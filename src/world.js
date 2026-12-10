@@ -171,6 +171,8 @@ function phiOf(dx, dy) {
   return p < 0 ? p + 360 : p;
 }
 
+// village buildings: [sprite, dx, dy, w, d] relative to the world centre
+export const VILLAGE_BLD = [['hall', -12, -6, 4, 4], ['tavern', -5, -12, 4, 3], ['smithy', 6, -9, 3, 3], ['house3', 10, -3, 3, 2], ['house1', 9, 12, 3, 3], ['house2', -13, 9, 3, 3], ['stallRed', 5, 6, 2, 1], ['stallBlue', 8, 9, 2, 1]];
 export const BIOMES = {
   meadow: { name: 'Hearthmeadow', lvl: [1, 4], music: 'meadow' },
   fields: { name: 'Goldenreach', lvl: [2, 5], music: 'meadow' },
@@ -300,6 +302,8 @@ export function genWorld(seed = 20261) {
     if (ter.water) c += m.t[i] === T.DEEP ? 80 : 14;
     if (m.t[i] === T.LAVA) c += 30;
     if (m.o[i]) c += OBJ[m.o[i]].name === 'gloamWall' ? 6 : 22;
+    const vx = x - C, vy = y - C;
+    if (Math.abs(vx) < 18 && Math.abs(vy) < 18) for (const b of VILLAGE_BLD) if (vx >= b[1] - 1 && vx <= b[1] + b[3] && vy >= b[2] - 1 && vy <= b[2] + b[4] + 1) { c += 300; break; }
     if (m.t[i] === T.DIRT || m.t[i] === T.PLANK) c = 0.6;
     return c;
   };

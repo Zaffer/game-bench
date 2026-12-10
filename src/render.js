@@ -52,7 +52,7 @@ export function resize() {
   R.ctx.imageSmoothingEnabled = false;
   // UI scale: root font-size follows the viewport so DOM UI reads equally on phones, desktops and TVs
   const vw = window.innerWidth, vh = window.innerHeight;
-  const base = clamp(Math.min(vw / 60, vh / 34), 10.5, 44) * (G.settings.uiScale || 1);
+  const base = clamp(Math.min(vw / 72, vh / 56), 12.5, 48) * (G.settings.uiScale || 1);
   document.documentElement.style.fontSize = base.toFixed(2) + 'px';
   document.documentElement.classList.toggle('portrait', vh > vw * 1.1);
   document.documentElement.classList.toggle('compact', vh < 480 || vw < 520);

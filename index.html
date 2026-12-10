@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14111c">
+<meta name="description" content="Wickbound — a real-time isometric pixel-art action RPG roguelike. Relight the Beacons of Vael.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Wickbound — Chapter One: The Hollow Lantern</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2314111c'/%3E%3Crect x='6' y='2' width='4' height='2' fill='%23807d8c'/%3E%3Crect x='4' y='4' width='8' height='9' fill='%235b5868'/%3E%3Crect x='5' y='5' width='6' height='7' fill='%23f29a4a'/%3E%3Crect x='6' y='6' width='4' height='5' fill='%23f8c96a'/%3E%3Crect x='7' y='7' width='2' height='3' fill='%23fdeeb0'/%3E%3Crect x='4' y='13' width='8' height='1' fill='%23807d8c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/cards.css">
+</head>
+<body>
+<canvas id="game" aria-label="Game view"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hud-tl">
+    <div id="pframe">
+      <div id="plevel" title="Level">1</div>
+      <div class="bars">
+        <div class="bar hp"><i id="hp-fill"></i><b id="hp-txt"></b></div>
+        <div class="bar mp"><i id="mp-fill"></i><b id="mp-txt"></b></div>
+        <div class="bar st"><i id="st-fill"></i></div>
+      </div>
+    </div>
+    <div id="buffs"></div>
+    <div id="petframe" class="hidden"><img id="pet-ic" class="ic" alt=""><div class="bar pet"><i id="pet-fill"></i></div><span id="pet-name"></span></div>
+  </div>
+  <div id="hud-tr">
+    <div id="minimap-wrap"><canvas id="minimap" width="96" height="96"></canvas><div id="clock"></div></div>
+    <div id="zone"></div>
+    <div id="tracker"></div>
+  </div>
+  <div id="menubar">
+    <button class="mb" data-menu="inv" title="Bag (I)"><img class="ic" data-ic="bag" alt="">Bag</button>
+    <button class="mb" data-menu="skills" title="Skills (K)"><img class="ic" data-ic="sk_spark" alt="">Skills</button>
+    <button class="mb" data-menu="map" title="Map (M)"><img class="ic" data-ic="camp" alt="">Map</button>
+    <button class="mb" data-menu="quests" title="Journal (L)"><img class="ic" data-ic="quest" alt="">Journal</button>
+    <button class="mb" data-menu="pets" title="Companions (P)"><img class="ic" data-ic="pet" alt="">Pets</button>
+    <button class="mb" data-menu="system" title="Menu (Esc)"><img class="ic" data-ic="key" alt="">Menu</button>
+  </div>
+  <div id="bossbar" class="hidden"><div id="boss-name"></div><div class="bar boss"><i id="boss-fill"></i></div><div id="boss-title"></div></div>
+  <div id="banner" class="hidden"><small id="banner-top"></small><div id="banner-title"></div><small id="banner-sub"></small></div>
+  <div id="toasts"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="hint" class="hidden"></div>
+  <div id="skillbar">
+    <button class="slot flask" data-act="flask" id="slot-flask"><img class="ic" data-ic="flask" alt=""><span class="key">Q</span><span class="cnt" id="flask-cnt">3</span></button>
+    <button class="slot" data-act="skill1" id="slot-0"><img class="ic" alt=""><i class="cd"></i><span class="key">1</span></button>
+    <button class="slot" data-act="skill2" id="slot-1"><img class="ic" alt=""><i class="cd"></i><span class="key">2</span></button>
+    <button class="slot" data-act="skill3" id="slot-2"><img class="ic" alt=""><i class="cd"></i><span class="key">3</span></button>
+    <button class="slot" data-act="skill4" id="slot-3"><img class="ic" alt=""><i class="cd"></i><span class="key">4</span></button>
+    <div id="xpbar"><i id="xp-fill"></i></div>
+  </div>
+  <div id="touch">
+    <button class="tb atk" data-act="attack" aria-label="Attack"><img class="ic" data-ic="sword" alt=""></button>
+    <button class="tb dodge" data-act="dodge" aria-label="Dodge">ROLL</button>
+    <button class="tb inter hidden" data-act="interact" id="tb-inter" aria-label="Interact">USE</button>
+    <button class="tb petb" data-act="pet" aria-label="Companion"><img class="ic" data-ic="pet" alt=""></button>
+  </div>
+</div>
+<div id="stick"><div id="stick-knob"></div></div>
+
+<div id="dialog" class="hidden" role="dialog" aria-live="polite">
+  <canvas id="dlg-face" width="20" height="28"></canvas>
+  <div class="dlg-body"><div id="dlg-who"></div><div id="dlg-text"></div><div id="dlg-opts"></div></div>
+</div>
+
+<div id="overlay-root"></div>
+<div id="screen-root"></div>
+<div id="loading"><div class="logo">WICKBOUND</div><div id="load-msg">Lighting the lantern…</div></div>
+<noscript>Wickbound needs JavaScript.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
