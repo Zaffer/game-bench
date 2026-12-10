@@ -16,7 +16,7 @@ export function skillCd(p, id) { return SKILLS[id].cd * (1 - p.stats.cdr / 100) 
 // description with numbers filled in for a rank
 export function skillDesc(id, r) {
   r = Math.max(1, r);
-  return SKILLS[id].desc.replace(/\{([^}]+)\}/g, (_, ex) => { try { return Math.round(Function('r', 'return ' + ex)(r)); } catch (e) { return ex; } });
+  return SKILLS[id].desc.replace(/\{([^}]+)\}/g, (_, ex) => { try { return Math.round(Function('r', 'return ' + ex.replace(/(\d)r/g, '$1*r'))(r)); } catch (e) { return ex; } });
 }
 export function passiveDesc(desc, r) {
   r = Math.max(1, r);

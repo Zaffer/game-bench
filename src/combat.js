@@ -201,7 +201,7 @@ export function damage(t, amt, o = {}) {
   const col = t.isPlayer ? '#ff6a5a' : o.crit ? '#f8c96a' : (ELEMENTS[elem] || ELEMENTS.phys).col;
   if (G.settings.showDmg && (!o.dot || dmg >= 1)) {
     floater(t.x, t.y, (o.crit ? dmg + '!' : dmg), col, { scale: o.crit ? 2 : 1, z: 18 + (t.h || 0) + (o.dot ? 6 : 0), life: o.dot ? 0.5 : 0.8 });
-    if (weak && !o.dot && (t.lastWeakMsg || 0) < G.time - 1.2) { t.lastWeakMsg = G.time; floater(t.x, t.y, 'WEAK', '#f8c96a', { z: 30 + (t.h || 0), life: 0.9 }); }
+    if (weak && !o.dot && (t.lastWeakMsg || 0) < G.time - 1.2) { t.lastWeakMsg = G.time; if (src && src.isPlayer && G.hint) G.hint('weak'); floater(t.x, t.y, 'WEAK', '#f8c96a', { z: 30 + (t.h || 0), life: 0.9 }); }
     if (blocked && (t.lastBlockMsg || 0) < G.time - 0.8) { t.lastBlockMsg = G.time; floater(t.x, t.y, 'GUARD', '#a9a6b3', { z: 30 }); }
   }
   if (!o.dot) {

@@ -58,7 +58,7 @@ export function hint(id, force) {
 }
 
 // ---------------------------------------------------------------- focus / navigation
-function topRoot() { return stack.length ? stack[stack.length - 1].node : dlg ? $('dialog') : null; }
+function topRoot() { return stack.length ? stack[stack.length - 1].node : dlg ? $('dialog') : G.screen ? $('screen-root') : null; }
 function focusables(root) { return [...root.querySelectorAll('button:not(:disabled), input, select, textarea, [tabindex="0"]')].filter((e) => e.offsetParent !== null); }
 export function focusFirst(root = topRoot(), sel) { if (!root) return; const t = (sel && root.querySelector(sel)) || root.querySelector('[data-autofocus]') || focusables(root)[0]; if (t) t.focus({ preventScroll: false }); }
 function navMove(dir) {
@@ -263,7 +263,7 @@ export function mapImage(map) {
   if (map.mapImg) return map.mapImg;
   const c = document.createElement('canvas'); c.width = map.w; c.height = map.h;
   map.mapImg = c; map.mapCtx = c.getContext('2d');
-  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const i = y * map.w + x; if (map.explored[i] && map.t[i]) { map.mapCtx.fillStyle = tileColor(map, i); map.mapCtx.fillRect(x, y, 1, 1); } }
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const i = y * map.w + x; if (!map.t[i]) continue; if (map.explored[i]) map.mapCtx.fillStyle = tileColor(map, i); else if (map.outdoor) map.mapCtx.fillStyle = TERRAIN[map.t[i]].water ? '#15121f' : '#2a2438'; else continue; map.mapCtx.fillRect(x, y, 1, 1); }
   return c;
 }
 export function explore(map, px, py, r = 11) {
@@ -463,7 +463,7 @@ const BUILD = {
     body.append(el('div', { class: 'col', style: { height: '100%' } }, el('div', { class: 'row' }, el('h3', { class: 'grow' }, map.outdoor ? 'The Island of Vael' : map.name), el('span', { class: 'dim', style: { fontSize: '0.8rem' } }, 'Rest at a waystone to travel between them')), wrap, legend));
     const draw = () => {
       if (!cv.isConnected) return;
-      const r = wrap.getBoundingClientRect(); const W = Math.max(64, Math.floor(r.width / 2)), H = Math.max(64, Math.floor(r.height / 2));
+      const r = wrap.getBoundingClientRect(); const dv = r.width > 900 ? 3 : 2; const W = Math.max(64, Math.floor(r.width / dv)), H = Math.max(64, Math.floor(r.height / dv));
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d0a12'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
       const sc = Math.min(W / (map.w * 1.42), H / (map.h * 0.72));
@@ -474,7 +474,7 @@ const BUILD = {
       const tf = (x, y) => [Math.round(W / 2 + (x - y) * cx), Math.round(H / 2 - map.h * cy + (x + y) * cy)];
       drawIcons(g, map, tf, true);
       g.font = '8px Pixelify, monospace'; g.textAlign = 'center';
-      for (const z of map.zones || []) { if (!map.explored[Math.floor(z[2]) * map.w + Math.floor(z[1])]) continue; const [x, y] = tf(z[1], z[2]); g.fillStyle = '#0d0a12'; g.fillText(z[0], x + 1, y + 1); g.fillStyle = '#fdeeb0'; g.fillText(z[0], x, y); }
+      for (const z of map.zones || []) { const seen = map.explored[Math.floor(z[2]) * map.w + Math.floor(z[1])]; const [x, y] = tf(z[1], z[2] - (z[0] === 'Emberrest' ? 6 : 0)); g.lineWidth = 3; g.strokeStyle = '#0d0a12'; g.strokeText(seen ? z[0] : '???', x, y); g.fillStyle = seen ? '#fdeeb0' : '#6a5a80'; g.fillText(seen ? z[0] : '???', x, y); }
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
