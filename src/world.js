@@ -203,7 +203,7 @@ export function biomeAt(x, y, seed) {
   const edge = 99 + (fbm(x / 30, y / 30, seed + 31, 3) - 0.5) * 20;
   if (r > edge + 3) return r > edge + 10 ? 'deep' : 'sea';
   if (r > edge - 2.5) return 'beach';
-  if (rr < 31) return 'meadow';
+  if (rr < 36) return 'meadow';
   phi = (phi + 360) % 360;
   if (phi >= 332 || phi < 28) return rr < 43 ? 'meadow' : 'ash';
   if (phi < 108) return 'peaks';
@@ -244,19 +244,24 @@ export function genWorld(seed = 20261) {
     m.t[y * N + x] = t;
     if (cliff) m.setObj(x, y, cliff);
   }
-  // ash is sealed off by the Gloamwall (cliffs + a gate on the north road)
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-    if (biome[y * N + x] !== 'ash') continue;
-    let border = false;
-    for (let dy = -2; dy <= 2 && !border; dy++) for (let dx = -2; dx <= 2; dx++) { const b = B(x + dx, y + dy); if (b !== 'ash' && b !== 'sea' && b !== 'deep' && b !== 'beach') { border = true; break; } }
-    if (border) { m.t[y * N + x] = T.ASH; m.setObj(x, y, 'gloamWall'); }
+  // The Ashen Reach is sealed by the Gloamwall. Its coast counts as part of it, so nobody sneaks round by the beach.
+  const inA = new Uint8Array(N * N);
+  const inland = (b) => b !== 'beach' && b !== 'sea' && b !== 'deep';
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const b = biome[y * N + x];
+    if (b === 'ash') { inA[y * N + x] = 1; continue; }
+    if (b !== 'beach') continue;
+    for (let r = 1; r <= 12; r++) { // nearest inland biome decides which coast this is
+      let ash = 0, other = 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const bb = B(x + dx, y + dy); if (bb === 'ash') ash++; else if (inland(bb)) other++; }
+      if (ash || other) { if (ash >= other) inA[y * N + x] = 1; break; }
+    }
   }
-  // beaches bordering ash are walled too (no sneaking round the coast)
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-    if (biome[y * N + x] !== 'beach') continue;
-    let nearAsh = false, nearOther = false;
-    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const b = B(x + dx, y + dy); if (b === 'ash') nearAsh = true; else if (b === 'peaks' || b === 'forest' || b === 'meadow') nearOther = true; }
-    if (nearAsh && nearOther) m.setObj(x, y, 'gloamWall');
+  for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) {
+    if (!inA[y * N + x]) continue;
+    let border = false;
+    for (let dy = -2; dy <= 2 && !border; dy++) for (let dx = -2; dx <= 2; dx++) { const j = (y + dy) * N + x + dx; const b = biome[j]; if (!inA[j] && b !== 'sea' && b !== 'deep') { border = true; break; } }
+    if (border) { if (biome[y * N + x] === 'ash') m.t[y * N + x] = T.ASH; m.setObj(x, y, 'gloamWall'); }
   }
 
   // --- points of interest
@@ -272,12 +277,12 @@ export function genWorld(seed = 20261) {
   place('hermit', 268, 58);
   place('witch', 182, 60);
   place('tower', 96, 60);
-  place('orefield', 46, 64);
+  place('orefield', 58, 64);
   place('shipwreck', 228, 84);
-  place('grove', 315, 62);
+  place('grove', 304, 62);
   place('ruins', 130, 60);
-  place('camp1', 310, 40); place('camp2', 200, 42); place('camp3', 120, 50); place('camp4', 88, 78); place('camp5', 345, 66); place('camp6', 250, 70);
-  place('hunt1', 262, 80); place('hunt2', 168, 84); place('hunt3', 50, 84);
+  place('camp1', 310, 40); place('camp2', 200, 42); place('camp3', 120, 50); place('camp4', 88, 78); place('camp5', 353, 66); place('camp6', 250, 70);
+  place('hunt1', 262, 80); place('hunt2', 168, 84); place('hunt3', 62, 84);
 
   const clearDisc = (cx, cy, r, terr, keepWater) => {
     for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
@@ -285,6 +290,7 @@ export function genWorld(seed = 20261) {
       const d = Math.hypot(x - cx, y - cy) + (hash2(x, y, 3) - 0.5) * 1.6;
       if (d > r) continue;
       const i = y * N + x;
+      if (m.o[i] && OBJ[m.o[i]].name === 'gloamWall') continue; // never punch holes in the Gloamwall
       m.o[i] = 0;
       const ter = TERRAIN[m.t[i]];
       if (terr !== undefined && !(keepWater && ter.water)) { if (!ter.walk || terr !== null) m.t[i] = terr ?? T.GRASS; }
@@ -320,7 +326,7 @@ export function genWorld(seed = 20261) {
   };
   const carveRoad = (a, b, width = 1, gate = false) => {
     const w = N, start = a[1] * w + a[0], goal = b[1] * w + b[0];
-    const open = new Heap(); const g = new Float32Array(N * N).fill(1e9); const came = new Int32Array(N * N).fill(-1);
+    const open = new Heap(); const g = new Float64Array(N * N).fill(1e9); const came = new Int32Array(N * N).fill(-1); // float64: float32 rounding can make a relaxation look like an improvement forever
     g[start] = 0; open.push(start, 0);
     while (open.size) {
       const cur = open.pop(); if (cur === goal) break;
@@ -469,7 +475,7 @@ export function genDungeon(id, opts) {
   const corridor = (a, b) => {
     const avoid = (x, y) => boss && a !== boss && b !== boss && x >= boss.x - 3 && x < boss.x + boss.w + 3 && y >= boss.y - 3 && y < boss.y + boss.h + 3;
     const start = a.cy * W + a.cx, goal = b.cy * W + b.cx;
-    const cost = new Float32Array(W * H).fill(1e9), came = new Int32Array(W * H).fill(-1);
+    const cost = new Float64Array(W * H).fill(1e9), came = new Int32Array(W * H).fill(-1);
     const open = new Heap(); cost[start] = 0; open.push(start, 0);
     while (open.size) {
       const cur = open.pop(); if (cur === goal) break;
@@ -526,6 +532,7 @@ export function genDungeon(id, opts) {
 export function roomFreeSpot(m, r, rng, margin = 1) {
   for (let k = 0; k < 60; k++) {
     const x = rng.int(r.x + margin, r.x + r.w - 1 - margin), y = rng.int(r.y + margin, r.y + r.h - 1 - margin);
+    if (Math.abs(x - r.cx) < 2 && Math.abs(y - r.cy) < 2) continue; // keep room centres free for objectives
     if (!m.isSolid(x, y) && !m.inter.some((it) => Math.abs(it.x - x - 0.5) < 2.1 && Math.abs(it.y - y - 0.5) < 2.1)) return [x + 0.5, y + 0.5];
   }
   return [r.cx + 0.5, r.cy + 0.5];

@@ -349,17 +349,19 @@ function helpPanel() {
     el('p', {}, el('b', { class: 'gold' }, 'Breathe: '), 'fish, cook, befriend beasts, play Kindle at the tavern, read the old tablets.'),
     el('p', { class: 'dim' }, 'Keyboard: WASD move · J/click attack · Space roll · 1-4 skills · Q flask · E interact · R companion · I/K/M/L/P menus. Gamepad and touch are fully supported — controls appear on screen.'))); } });
 }
+let shuffled = false;
 function originScreen() {
   G.screen = 'origin';
-  const mk = (k) => { const o = ORIGINS[k]; const cv = el('canvas', { width: 20, height: 28 }); cv.getContext('2d').drawImage(G.S.human[o.spr].fr.idle[0].c, 0, 0); return el('button', { class: 'btn origin', 'data-autofocus': k === 'blade', onclick: () => { sfx('uiClick'); introScreen(k); } }, cv, el('div', {}, el('b', {}, o.name), el('br'), el('small', {}, o.desc))); };
-  const s = el('div', { class: 'screen dark' }, el('div', { class: 'bigtitle' }, 'WHO CARRIES THE LANTERN?'), el('p', { class: 'dim', style: { margin: 0 } }, 'This only sets your first weapon and skill. Every path stays open.'), el('div', { class: 'origins' }, mk('blade'), mk('ember'), mk('hunt')), el('button', { class: 'btn small', onclick: () => titleScreen() }, 'Back'));
+  const mk = (k) => { const o = ORIGINS[k]; const cv = el('canvas', { width: 20, height: 28 }); cv.getContext('2d').drawImage(G.S.human[o.spr].fr.idle[0].c, 0, 0); return el('button', { class: 'btn origin', 'data-autofocus': k === 'blade', onclick: () => { sfx('uiClick'); introScreen(k, shuffled ? 1 + Math.floor(Math.random() * 1e9) : undefined); } }, cv, el('div', {}, el('b', {}, o.name), el('br'), el('small', {}, o.desc))); };
+  const s = el('div', { class: 'screen dark' }, el('div', { class: 'bigtitle' }, 'WHO CARRIES THE LANTERN?'), el('p', { class: 'dim', style: { margin: 0 } }, 'This only sets your first weapon and skill. Every path stays open.'), el('div', { class: 'origins' }, mk('blade'), mk('ember'), mk('hunt')),
+    el('div', { class: 'row' }, el('button', { class: 'btn small', title: 'Shuffled worlds keep the story but reshape the land, the dungeons and where things hide.', onclick: (e) => { shuffled = !shuffled; e.target.textContent = 'World: ' + (shuffled ? 'Shuffled — new land, new dungeons' : 'Canonical'); sfx('uiClick'); } }, 'World: ' + (shuffled ? 'Shuffled — new land, new dungeons' : 'Canonical')), el('button', { class: 'btn small', onclick: () => titleScreen() }, 'Back')));
   screenRoot().textContent = ''; screenRoot().append(s); setTimeout(() => focusFirst(s), 50);
 }
-function introScreen(origin) {
+function introScreen(origin, seed) {
   G.screen = 'intro';
   let i = 0;
   const text = el('div', { class: 'crawl' }, el('p', {}, INTRO[0]));
-  const go = () => { G.titleWorld = false; newGame(origin); };
+  const go = () => { G.titleWorld = false; newGame(origin, 'Wickbearer', { seed }); };
   const next = el('button', { class: 'btn gold', 'data-autofocus': true, onclick: () => { i++; sfx('uiClick'); if (i >= INTRO.length) go(); else { text.textContent = ''; text.append(el('p', {}, INTRO[i])); if (i === INTRO.length - 1) next.textContent = 'Wake'; } } }, 'Continue ▸');
   const s = el('div', { class: 'screen dark' }, text, el('div', { class: 'row' }, next, el('button', { class: 'btn small', onclick: go }, 'Skip')));
   screenRoot().textContent = ''; screenRoot().append(s); setTimeout(() => focusFirst(s), 50);
@@ -480,7 +482,7 @@ async function boot() {
   if (document.fonts && document.fonts.load) { try { await Promise.race([document.fonts.load('1rem Pixelify'), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { /* ignore */ } }
   resize();
   titleScreen();
-  if (q.has('new')) { G.titleWorld = false; newGame(q.get('new') || 'blade', 'Wickbearer', { quiet: q.has('quiet') }); }
+  if (q.has('new')) { G.titleWorld = false; newGame(q.get('new') || 'blade', 'Wickbearer', { quiet: q.has('quiet'), seed: +q.get('seed') || undefined }); }
   else if (q.has('continue') && readSave()) { G.titleWorld = false; loadGame(); }
   requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
   const ld = document.getElementById('loading'); ld.classList.add('out'); setTimeout(() => ld.remove(), 600);

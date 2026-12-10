@@ -155,9 +155,9 @@ export function populateWorld(map) {
 
   // pond: Pim, the waystone and the first fight
   const pf = free(map, P.pond[0] - 6, P.pond[1] - 1); npc('fisher', 'Old Pim', 'fisher', pf[0], pf[1], D.fisher, () => D.mark('fisher'));
-  const pc = free(map, P.pond[0] + 6, P.pond[1] + 4); P.pondCamp = [Math.floor(pc[0]), Math.floor(pc[1])];
+  const pc = free(map, P.pond[0] - 4, P.pond[1] + 7); P.pondCamp = [Math.floor(pc[0]), Math.floor(pc[1])]; // on the side facing away from the marsh
   camp('camp_pond', 'Pondside Waystone', P.pondCamp[0], P.pondCamp[1]);
-  for (let i = 0; i < 4; i++) { const f = free(map, pc[0] + 2.5 + rng.range(-1.5, 1.5), pc[1] + 2 + rng.range(-1.5, 1.5)); map.spawns.push({ x: f[0], y: f[1], mon: 'gloamling', level: 1, once: true, tag: 'pondpack', group: 9001, cond: () => isActive('m_first') || isDone('m_first') }); }
+  for (let i = 0; i < 4; i++) { const f = free(map, pc[0] - 2.5 + rng.range(-1.5, 1.5), pc[1] + 2.5 + rng.range(-1.5, 1.5)); map.spawns.push({ x: f[0], y: f[1], mon: 'gloamling', level: 1, once: true, tag: 'pondpack', group: 9001, cond: () => isActive('m_first') || isDone('m_first') }); }
 
   // waystones
   const camps = [['forest', 'Whisperwood Waystone', 'campForest'], ['marsh', 'Saltmarsh Waystone', 'campMarsh'], ['peaks', 'Frostpeak Waystone', 'campPeaks'], ['fields', 'Goldenreach Waystone', 'campFields'], ['ash', 'Ashen Waystone', 'campAsh']];
@@ -291,8 +291,9 @@ export const DUNGEONS = {
 export function dungeonLevel(id) { const d = DUNGEONS[id], p = G.player; return Math.max(d.level, Math.min(d.level + 6, p.level)) + (G.worldTier ? Math.max(0, p.level - d.level - 6) : 0); }
 export function buildDungeon(id) {
   const d = DUNGEONS[id];
-  const m = genDungeon(id, { theme: d.theme, seed: d.seed, rooms: d.rooms, boss: !!d.boss, size: d.size, bossRoom: d.bossRoom, name: d.name, music: d.music });
-  const rng = new RNG(d.seed + 7);
+  const wseed = G.maps.world && G.maps.world.seed !== 20261 ? G.maps.world.seed % 100000 : 0;
+  const m = genDungeon(id, { theme: d.theme, seed: d.seed + wseed, rooms: d.rooms, boss: !!d.boss, size: d.size, bossRoom: d.bossRoom, name: d.name, music: d.music });
+  const rng = new RNG(d.seed + wseed + 7);
   m.dun = id; m.fixedLevel = dungeonLevel(id); m.dangerLevel = m.fixedLevel; m.baseDark = m.dark;
   const th = THEMES[d.theme];
   const st = m.startRoom, br = m.bossRoom;
@@ -314,7 +315,9 @@ export function buildDungeon(id) {
     }
   });
   // chests in the two nearest side rooms... and the far ones hold the seal braziers
-  const chestRooms = rooms.filter((r, i) => i % 3 === 1).slice(0, 2);
+  const sealSet = d.boss ? rooms.slice(-2) : [];
+  const chestRooms = rooms.filter((r) => !sealSet.includes(r)).filter((r, i) => i % 3 === 1).slice(0, 2);
+  for (const r of sealSet) m.pois['seal' + sealSet.indexOf(r)] = [r.cx, r.cy];
   chestRooms.forEach((r, i) => { const f = roomFreeSpot(m, r, rng, 2); const cid = id + '_c' + i; mkInter(m, { kind: 'chest', id: cid, x: f[0], y: f[1], solid: 1, rare: i === 1 || !d.boss, level: m.fixedLevel, opened: !!G.flags['chest_' + cid], use: useChest, prompt: 'Open chest', mapIcon: 'chest' }); });
   if (d.boss) {
     // seal doors on the ring just outside the boss room

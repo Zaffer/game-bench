@@ -246,6 +246,7 @@ const MONSTER = {
     if ((this.elite || this.boss) && this.aggro) drawText(this.name, sx, top - 2, this.elite ? ELITE_AFFIX[this.elite[0]].col : '#f2a43c');
     statusPips(ctx, this, sx, top - (this.elite ? 14 : 6));
     if (this.alertT > 0) drawText('!', sx, top - 6, '#f8c96a', 2);
+    else if (!this.aggro && !this.elite && this.level >= G.player.level + 3 && dist(this.x, this.y, G.player.x, G.player.y) < 9) drawText('LV ' + this.level + ' !', sx, top - 2, '#ff6a5a');
     if (this.def.tame && !this.elite && this.hp / this.maxHp <= 0.35 && G.player.mats.charm > 0 && dist(this.x, this.y, G.player.x, G.player.y) < 5) drawText('TAME?', sx, top - 6, '#e58fb0');
   },
 };
@@ -538,7 +539,7 @@ export function updateSpawner(dt) {
     if (!s.ent) {
       if (s.once && s.deadAt !== undefined) continue;
       if (s.cond && !s.cond()) continue;
-      const far = map.outdoor ? d > 12.5 : true;
+      const far = map.outdoor && !s.tag ? d > 12.5 : true; // quest-tagged spawns may appear close by so objectives can never soft-lock
       if (d < (map.outdoor ? 26 : 60) && far && (s.deadAt === undefined || G.time - s.deadAt > (s.respawn || 170))) {
         const lvl = s.level || monLevelFor(map, s.x, s.y);
         s.ent = spawnMonster(s.mon, s.x, s.y, lvl + (s.plus || 0), { elite: s.elite || (map.outdoor && !s.boss && isNight() && chance(0.05)), group: s.group, spawnRef: s, home: [s.x, s.y] });
