@@ -23,6 +23,8 @@ creeping in. Relight the three Beacons, cross the Ashen Reach, and decide what b
 * **A slower pace when you want one** — fishing, cooking, gathering, bounties, side quests with choices,
   taming and training companions, a turn-based companion league, and **Kindle**, a full lane-based card game
   whose cards drop from the monsters they depict.
+* **Replayable** — three starting origins, two endings, a *Shuffled World* option that reshapes the land and
+  every dungeon while keeping the story, three difficulty settings, and loot that never rolls the same way twice.
 * **Endgame** — after the chapter's ending: Gloam Rifts (procedural roguelike runs with run-only boons and scaling
   tiers), night-only Gloamlord hunts, world tiers, and a level cap of 30.
 
