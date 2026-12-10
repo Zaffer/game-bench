@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>world view</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{image-rendering:pixelated;display:block}</style>
+<canvas id="game"></canvas>
+<script type="module">
+import { G } from '../src/state.js';
+import { buildWorldSprites } from '../src/sprites_world.js';
+import { buildCharSprites } from '../src/sprites_chars.js';
+import { defineObjects, genWorld, genDungeon, compass } from '../src/world.js';
+import { initRender, render, R } from '../src/render.js';
+const q = new URLSearchParams(location.search);
+const t0 = performance.now();
+G.S = { ...buildWorldSprites(), ...buildCharSprites() };
+defineObjects(G.S);
+const t1 = performance.now();
+if (q.get('dungeon')) { G.map = genDungeon('d', { theme: q.get('dungeon'), seed: +(q.get('seed') || 5), boss: true, rooms: 8 }); }
+else { G.map = genWorld(+(q.get('seed') || 20261)); G.map.refreshAllSolid(); }
+const t2 = performance.now();
+if (q.get('zoom')) R.zoom = +q.get('zoom');
+initRender(document.getElementById('game'));
+let [cx, cy] = q.get('at') ? q.get('at').split(',').map(Number) : (G.map.pois.village || G.map.pois.start);
+if (q.get('poi')) [cx, cy] = G.map.pois[q.get('poi')];
+R.cx = cx; R.cy = cy;
+G.dayTime = +(q.get('time') || 0.4);
+window.info = { sprites: t1 - t0, gen: t2 - t1, pois: G.map.pois };
+addEventListener('keydown', (e) => { const k = e.key; const s = 2; if (k === 'w') { R.cx -= s; R.cy -= s; } if (k === 's') { R.cx += s; R.cy += s; } if (k === 'a') { R.cx -= s; R.cy += s; } if (k === 'd') { R.cx += s; R.cy -= s; } });
+function loop() { G.time += 1 / 60; render(1 / 60); requestAnimationFrame(loop); }
+loop();
+document.title = 'ready';
+</script>

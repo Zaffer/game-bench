@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>sprite sheet</title>
+<style>body{background:#4a7a3a;margin:8px;font:10px monospace;color:#fff}canvas{image-rendering:pixelated;margin:3px;vertical-align:bottom}h3{margin:2px;display:inline-block;font-size:9px;vertical-align:bottom}.dk{background:#2a2438;padding:4px}</style>
+<div id="out"></div>
+<script type="module">
+import { buildWorldSprites } from '../src/sprites_world.js';
+import { buildCharSprites } from '../src/sprites_chars.js';
+const q = new URLSearchParams(location.search);
+const Z = +(q.get('z') || 3), only = q.get('only');
+const out = document.getElementById('out');
+function show(title, list) {
+  if (only && !title.startsWith(only)) return;
+  const h = document.createElement('h3'); h.textContent = title; out.append(h);
+  for (const s of list) {
+    if (!s) continue;
+    const src = s.c || s;
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    c.style.width = src.width * Z + 'px'; c.style.height = src.height * Z + 'px';
+    out.append(c);
+  }
+}
+const W = buildWorldSprites(), C = buildCharSprites();
+window.W = W; window.C = C;
+show('tiles', W.tiles.flat());
+show('fringe', W.fringe.filter(Boolean).map(e => e[0][0]).concat(W.shore.map(s => s[0])));
+for (const k in W.blocks) show('block ' + k, W.blocks[k]);
+const objs = []; for (const k in W.obj) { const v = W.obj[k]; if (Array.isArray(v)) objs.push(...v); else { objs.push(v.unlit, ...(v.lit || [])); } if (v.unlit && Array.isArray(v)) objs.push(v.unlit); }
+show('obj', objs);
+show('bld', Object.values(W.bld));
+for (const k in C.human) show('human ' + k, [...C.human[k].fr.idle, ...C.human[k].fr.walk, ...C.human[k].fr.atk, ...C.human[k].fr.cast, ...C.human[k].br.walk, ...C.human[k].fl.atk]);
+for (const k in C.mon) show('mon ' + k, [...C.mon[k].r.move, C.mon[k].l.move[0]]);
+show('weapon', Object.values(C.weapon));
+document.title = 'ready';
+</script>
