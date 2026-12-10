@@ -17,7 +17,7 @@ export const G = {
   paused: false,
   mode: 'title',      // title | play | dead | ending
   flags: {},          // story flags
-  settings: { master: 0.8, music: 0.5, sfx: 0.8, shake: 1, assist: false, autoLoot: true, showDmg: true, uiScale: 1, mouseMode: 'auto' },
+  settings: { master: 0.8, music: 0.5, sfx: 0.8, shake: 1, assist: false, autoLoot: true, showDmg: true, uiScale: 1, mouseMode: 'auto', difficulty: 1 },
   ui: { open: null },
   agentMode: false,
   speed: 1,

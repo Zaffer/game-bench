@@ -204,6 +204,11 @@ function botTarget() {
     }
   }
   if (isActive('m_spire') && p.level < 13 && G.map === w) return huntTarget();
+  if (G.flags.ending && G.map === w && !isActive('m_after')) {
+    const hunts = [['hunt_oldtusk', 'hunt1'], ['hunt_mothersilk', 'hunt2'], ['hunt_palewolf', 'hunt3']].filter(([f]) => !G.flags[f]);
+    if (isNight() && hunts.length) { const pt = w.pois[hunts[0][1]]; return { x: pt[0] + 0.5, y: pt[1] + 0.5, map: 'world', hunt: true }; }
+    const rs = w.inter.find((i) => i.id === 'riftstone'); return { x: rs.x, y: rs.y, map: 'world' };
+  }
   return trackTarget();
 }
 function huntTarget() {

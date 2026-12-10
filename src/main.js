@@ -12,9 +12,9 @@ import { createPlayer, restorePlayer, serializePlayer } from './player.js';
 import { updateSpawner, resetSpawns, spawnMonster } from './monsters.js';
 import { updateDrops, monsterLoot, makeItem, giveItem, rollItem, dropItem, addMat, randomLegend } from './items.js';
 import { spawnPetEntity, petGainXp, tryTame, tameTarget, restPets, spawnAlly, addPet } from './pets.js';
-import { populateWorld, buildDungeon, DUNGEONS, dungeonLevel, onMonsterKilled, openGate, mkInter, removeInter } from './content.js';
+import { populateWorld, buildDungeon, DUNGEONS, dungeonLevel, onMonsterKilled, openGate, mkInter, removeInter, addOrrin } from './content.js';
 import { initDialogs, INTRO, ENDINGS, CREDITS } from './story.js';
-import { QUESTS, startQuest, questEvent, setFlag, isActive, isDone, rewardXp } from './quests.js';
+import { QUESTS, startQuest, questEvent, setFlag, isActive, isDone, rewardXp, trackTarget } from './quests.js';
 import { initUI, updateHUD, uiNav, showHUD, toast, banner, hint, explore, closeAll, uiOpen, panel, confirmBox, focusFirst, talk, inDialog, mapImage } from './ui.js';
 import { loadAudio, audioInit, sfx, music, stinger, audioSuspend, applyVolumes } from './snd.js';
 import { ORIGINS, xpToNext, SKILLS, PASSIVES, ITEMS } from './data.js';
@@ -160,6 +160,7 @@ G.cureOrrin = () => {
   const w = G.maps.world, it = w.inter.find((i) => i.id === 'orrin');
   if (it) removeInter(w, it);
   setFlag('orrinFate', 'cured'); stinger('discover');
+  addOrrin(w);
   giveItem(rollItem(G.player.level + 1, { slot: 'armor', minRarity: 3 }));
   talk({ who: 'Mirelle', spr: 'witch', lines: ['Hold the lamp steady. Steady! ...There. Look at his eyes.', 'He\'ll walk back to Emberrest on his own. He left this for you — said a captain pays his debts.'] });
 };
@@ -202,6 +203,8 @@ function respawn() {
     const m = G.map;
     for (const s of m.spawns) if (s.boss && s.ent) { s.ent.gone = true; s.ent = null; }
     for (const e of G.ents) if (e.summoned || e.minionOf) e.gone = true;
+    if (m.baseDark !== undefined) m.dark = m.baseDark;
+    for (const b of m.inter) if (b.king) { b.lit = true; b.light = 4; }
     enterMap(m, m.pois.start[0] + 1.5, m.pois.start[1] + 1.5, { keepSpawns: true });
   } else {
     const w = G.maps.world;
@@ -235,7 +238,8 @@ function endingScreen(kind) {
   let i = 0;
   const text = el('div', { class: 'crawl' });
   const btn = el('button', { class: 'btn gold', 'data-autofocus': true }, 'Continue ▸');
-  const s = el('div', { class: 'screen dark' }, el('div', { class: 'bigtitle' }, E.title), text, btn);
+  closeAll(); showHUD(false);
+  const s = el('div', { class: 'screen solid' }, el('div', { class: 'bigtitle' }, E.title), text, btn);
   const show = () => {
     text.textContent = '';
     if (i < E.lines.length) text.append(el('p', {}, E.lines[i]));
@@ -243,7 +247,7 @@ function endingScreen(kind) {
     else { finish(); }
   };
   const finish = () => {
-    s.remove(); G.screen = null; G.cutscene = false;
+    s.remove(); G.screen = null; G.cutscene = false; showHUD(true);
     G.worldTier = Math.max(1, G.worldTier || 0);
     G.dayTime = 0.27;
     const w = G.maps.world; const c = w.inter.find((x) => x.id === 'village');
@@ -372,13 +376,14 @@ function updateZone(dt) {
   if (G.zoneName !== B.name) { const first = G.zoneName === null; G.zoneName = B.name; G.biome = b; if (!first || b !== 'village') banner('', B.name, 'zone', b === 'village' ? 'A safe haven' : `Levels ${B.lvl[0]}–${B.lvl[1]}` + (G.worldTier ? ' · scaled to you' : '')); }
   if (!G.boss) music(b === 'village' ? 'village' : isNight() && (b === 'meadow' || b === 'fields' || b === 'beach') ? 'night' : B.music);
   const night = isNight();
-  G.weather = b === 'marsh' ? { type: 'rain', amount: 1 } : b === 'peaks' ? { type: 'snow', amount: 0.8 } : b === 'ash' ? { type: 'ash', amount: 0.7 } : b === 'forest' ? { type: night ? 'firefly' : 'leaf', amount: 0.25 } : night && b !== 'village' ? { type: 'firefly', amount: 0.3 } : null;
+  G.weather = b === 'marsh' ? { type: 'rain', amount: 1 } : b === 'peaks' ? { type: 'snow', amount: 0.8 } : b === 'ash' ? { type: 'ash', amount: 0.7 } : b === 'forest' ? { type: night ? 'firefly' : 'leaf', amount: 0.25 } : night && b !== 'village' ? { type: 'firefly', amount: 0.3 } : (b === 'meadow' || b === 'fields') ? { type: 'leaf', amount: 0.08 } : null;
   if (night && !G._wasNight && b !== 'village') hint('night');
   G._wasNight = night;
   if (isActive('m_spire') && dist(p.x, p.y, m.pois.campAsh[0], m.pois.campAsh[1]) < 9) questEvent('reach', { poi: 'campAsh' });
 }
 function updateFocus() {
   const p = G.player, m = G.map;
+  { const tg = G.rift ? null : trackTarget(); G.questDir = tg && tg.map === m.id ? { a: Math.atan2(tg.y - p.y, tg.x - p.x), d: dist(p.x, p.y, tg.x, tg.y) } : null; }
   let best = null, bd = 1e9;
   for (const it of m.inter) {
     if (!it.use || it.hidden) continue;
@@ -434,7 +439,7 @@ function simulate(sec) { // advance the simulation by sec seconds (used by the l
     if (G.uiTick) G.uiTick(STEP);
     if (G.mode === 'play' || G.mode === 'dead') {
       const paused = (uiOpen() || G.screen) && !G.netActive;
-      if (G.hitstop > 0) { G.hitstop -= STEP; updateHUD(STEP); }
+      if (G.hitstop > 0 && !paused) { G.hitstop -= STEP; updateHUD(STEP); continue; } // keep buffered presses through the freeze
       else if (!paused) { tick(STEP); updateHUD(STEP); updateNet(STEP); }
       else updateNet(STEP);
       menuKeys();

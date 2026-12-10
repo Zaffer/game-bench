@@ -94,7 +94,7 @@ const METHODS = {
   },
   mitigate(elem) {
     const s = this.stats;
-    let m = s.dmgTaken;
+    let m = s.dmgTaken * [0.6, 1, 1.35][G.settings.difficulty ?? 1];
     const lv = G.map && G.map.dangerLevel ? G.map.dangerLevel : this.level;
     if (elem === 'phys') m *= 1 - s.armor / (s.armor + 50 + 15 * lv);
     else m *= (1 - Math.min(0.6, s.res / 100)) * (1 - 0.5 * s.armor / (s.armor + 50 + 15 * lv));

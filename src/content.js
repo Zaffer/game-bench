@@ -145,6 +145,7 @@ export function populateWorld(map) {
   npc('kid', 'Tam', 'kid', ...at(2, 5), D.kid, () => null);
   npc('villagerA', 'Ilse', 'villagerA', ...at(-3, 2), D.villagerA, () => null);
   npc('guard', 'Watchman Corwin', 'guard', ...at(-5, -7), D.guard, () => null);
+  if (G.flags.orrinFate === 'cured') addOrrin(map);
   mkInter(map, { kind: 'cookpot', sprK: 'cookpot', anim: 4, x: C - 1.5, y: C - 7.5, solid: 1, use: () => G.openCook(), prompt: 'Cook', light: 1.5, label: 'COOKING POT', lh: 22 });
   mkInter(map, { kind: 'cardtable', sprK: 'cardtable', x: C + 0.5, y: C - 8.5, solid: 1, use: () => G.openCardTable(), prompt: 'Kindle table', label: 'KINDLE', lh: 20 });
   mkInter(map, { kind: 'stash', sprK: 'stash', x: C - 4.5, y: C - 1.5, solid: 1, use: () => G.openStash(), prompt: 'Open stash', label: 'STASH', lh: 20 });
@@ -253,6 +254,11 @@ export function populateWorld(map) {
   // zone labels for the map
   map.zones = [['Emberrest', C, C], ['Hearthmeadow', C + 14, C + 18], ['Whisperwood', P.campForest[0] - 14, P.campForest[1] + 6], ['Saltmarsh', P.campMarsh[0] + 14, P.campMarsh[1] + 8], ['Frostpeak', P.campPeaks[0] + 8, P.campPeaks[1] - 14], ['Goldenreach', P.campFields[0], P.campFields[1] + 10], ['The Ashen Reach', P.campAsh[0] - 4, P.campAsh[1] - 4]];
 }
+export function addOrrin(map) {
+  if (map.inter.some((i) => i.id === 'orrinHome')) return;
+  mkInter(map, { kind: 'npc', id: 'orrinHome', name: 'Captain Orrin', spr: 'guard', x: WORLD_C - 6.5, y: WORLD_C - 4.5, prompt: 'Talk to Captain Orrin', mapIcon: 'npc',
+    use: () => G.talk({ who: 'Captain Orrin', spr: 'guard', lines: [pick(['I remember the causeway. I remember losing it. And I remember you.', 'My daughter is taller than me now. I missed all of it. I will not miss the rest.', 'If the Gloam comes to this gate, it will find the marsh-watch still standing. Both of us.'])] }) });
+}
 function towerBrazier(map, it, i) {
   if (G.flags.towerLit) return;
   const seq = (map.towerSeq = map.towerSeq || []);
@@ -287,7 +293,7 @@ export function buildDungeon(id) {
   const d = DUNGEONS[id];
   const m = genDungeon(id, { theme: d.theme, seed: d.seed, rooms: d.rooms, boss: !!d.boss, size: d.size, bossRoom: d.bossRoom, name: d.name, music: d.music });
   const rng = new RNG(d.seed + 7);
-  m.dun = id; m.fixedLevel = dungeonLevel(id); m.dangerLevel = m.fixedLevel;
+  m.dun = id; m.fixedLevel = dungeonLevel(id); m.dangerLevel = m.fixedLevel; m.baseDark = m.dark;
   const th = THEMES[d.theme];
   const st = m.startRoom, br = m.bossRoom;
   mkInter(m, { kind: 'exit', x: st.cx + 0.5, y: st.cy + 0.5, use: () => G.leaveDungeon(), prompt: 'Leave ' + d.name, light: 3, lightCol: '#f29a4a', reach: 1.6, mapIcon: 'exit' });
@@ -341,8 +347,7 @@ export function buildDungeon(id) {
     const far = rooms[rooms.length - 1];
     const cid = id + '_big';
     mkInter(m, { kind: 'chest', id: cid, x: far.cx + 0.5, y: far.cy + 0.5, solid: 1, rare: true, level: m.fixedLevel + 1, opened: !!G.flags['chest_' + cid], use: useChest, prompt: 'Open chest', mapIcon: 'chest' });
-    const f = roomFreeSpot(m, far, rng); m.spawns.push({ x: f[0], y: f[1], mon: 'slimeBig' in MON ? 'slimeBig' : 'slime', group: 99, elite: ['splitting'], respawn: 1e9 });
-    m.spawns[m.spawns.length - 1].mon = 'slime';
+    const f = roomFreeSpot(m, far, rng); m.spawns.push({ x: f[0], y: f[1], mon: 'slime', group: 99, elite: ['splitting'], respawn: 1e9 });
   }
   m.refreshAllSolid();
   return m;

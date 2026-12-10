@@ -316,7 +316,7 @@ export function render(dt) {
         ctx.drawImage(s.c, (x - y) * 16 - R.camX - s.ax, (x + y) * 8 - R.camY - s.ay);
       } else {
         const sx = (x - y) * 16 - R.camX, sy = (x + y) * 8 + 8 - R.camY;
-        if (d.fade && pl && a + 1 > plD && Math.abs(sx - plS[0]) < s.w * 0.42 && plS[1] < sy && plS[1] > sy - s.h + 6) { ctx.globalAlpha = 0.4; ctx.drawImage(s.c, sx - s.ax, sy - s.ay); ctx.globalAlpha = 1; }
+        if (d.fade && pl && a + 1 > plD && Math.abs(sx - plS[0]) < s.w * 0.4 && plS[1] < sy - 2 && plS[1] > sy - s.h * 0.7) { ctx.globalAlpha = 0.4; ctx.drawImage(s.c, sx - s.ax, sy - s.ay); ctx.globalAlpha = 1; }
         else ctx.drawImage(s.c, sx - s.ax, sy - s.ay);
       }
       if (d.light) glowList.push([x + 0.5, y + 0.5, 12, d.light[0], d.light[1], 0.0]);
@@ -391,6 +391,14 @@ export function render(dt) {
   // --- x-ray silhouette so the hero is never lost behind scenery
   if (pl && pl.render && !pl.dead) { ctx.globalAlpha = 0.25; pl.render(ctx, plS[0], plS[1] - (pl.z || 0), R, true); ctx.globalAlpha = 1; }
 
+  // --- a small chevron orbiting the hero points at the tracked objective when it is far away
+  if (pl && !pl.dead && G.questDir && G.questDir.d > 7) {
+    const q = G.questDir, pulse = 1 + Math.sin(time * 5) * 0.08;
+    const dx = (Math.cos(q.a) - Math.sin(q.a)), dy = (Math.cos(q.a) + Math.sin(q.a)) * 0.5, l = Math.hypot(dx, dy) || 1;
+    const ux = dx / l, uy = dy / l, cx2 = plS[0] + ux * 26 * pulse, cy2 = plS[1] - 8 + uy * 26 * pulse;
+    ctx.beginPath(); ctx.moveTo(cx2 + ux * 5, cy2 + uy * 5); ctx.lineTo(cx2 - ux * 3 - uy * 4, cy2 - uy * 3 + ux * 4); ctx.lineTo(cx2 - ux * 1, cy2 - uy * 1); ctx.lineTo(cx2 - ux * 3 + uy * 4, cy2 - uy * 3 - ux * 4); ctx.closePath();
+    ctx.fillStyle = 'rgba(242,193,78,0.9)'; ctx.fill(); ctx.strokeStyle = 'rgba(26,20,35,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+  }
   // --- overhead UI in world space
   for (const e of G.ents) if (e.overhead) { const [sx, sy] = toScreen(e.x, e.y, e.z || 0); if (sx > -40 && sy > -20 && sx < R.W + 40 && sy < R.H + 60) e.overhead(ctx, sx, sy, R); }
   for (const it of map.inter) if (it.overhead && !it.hidden) { const [sx, sy] = toScreen(it.x, it.y); if (sx > -40 && sy > -20 && sx < R.W + 40 && sy < R.H + 60) it.overhead(ctx, sx, sy, R); }

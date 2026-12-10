@@ -50,6 +50,8 @@ export function initInput(canvas, opts = {}) {
       const a = KEYMAP[e.code];
       if (a && ['inv', 'skills', 'map', 'quests', 'pets', 'cards', 'help'].includes(a) && !e.repeat) { Input.nav.push('hot:' + a); e.preventDefault(); }
       if (e.code === 'Tab') e.preventDefault();
+      // nothing focused (e.g. after a click on the canvas): Enter/Space still activate the default button
+      if ((e.code === 'Enter' || e.code === 'Space') && (!document.activeElement || document.activeElement === document.body || document.activeElement.tagName === 'CANVAS')) { Input.nav.push('ok'); e.preventDefault(); }
       return; // Enter/Space activate the focused button natively
     }
     if (MOVE_KEYS[e.code]) { Input.keys[e.code] = true; Input.lastKbMove = performance.now() / 1000; e.preventDefault(); return; }

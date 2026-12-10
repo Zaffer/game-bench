@@ -45,7 +45,7 @@ export function spawnMonster(id, x, y, level, o = {}) {
   if (def.big || def.boss) m.kbResist = def.boss ? 0.08 : 0.35;
   if (def.big || def.boss || def.ai === 'bomber') m.unstoppable = !!(def.big || def.boss);
   const tier = G.worldTier || 0;
-  m.maxHp = Math.round(hpStd(level) * hpM * (1 + tier * 0.12) * (rb && rb.hp ? rb.hp : 1) * (o.hpMult || 1));
+  m.maxHp = Math.round(hpStd(level) * hpM * [0.85, 1, 1.2][G.settings.difficulty ?? 1] * (1 + tier * 0.12) * (rb && rb.hp ? rb.hp : 1) * (o.hpMult || 1));
   m.hp = m.maxHp;
   m.dmg = dmgStd(level) * dmgM * (1 + tier * 0.08) * (rb && rb.dmg ? rb.dmg : 1);
   m.spd = def.spd * (m.elite && m.elite.includes('swift') ? 1.35 : 1) * (rb && rb.spd ? rb.spd : 1);

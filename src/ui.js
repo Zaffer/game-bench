@@ -14,6 +14,9 @@ import { OBJ } from './world.js';
 import { R, resize, isNight } from './render.js';
 
 const $ = (id) => document.getElementById(id);
+// DOM append() stringifies null/false; our builders pass optional children, so filter them out once here.
+const _append = Element.prototype.append;
+Element.prototype.append = function (...kids) { return _append.apply(this, kids.filter((k) => k != null && k !== false)); };
 export const ic = (name, cls = 'ic') => el('img', { class: cls, src: iconURL(G.S, name), alt: '' });
 const stack = []; // open modals: {node, close, onNav}
 let dlg = null;
@@ -89,7 +92,7 @@ export function uiNav() {
     const top = stack[stack.length - 1];
     if (top && top.onNav && top.onNav(ev)) continue;
     if (ev === 'up' || ev === 'down' || ev === 'left' || ev === 'right') navMove(ev);
-    else if (ev === 'ok') { const a = document.activeElement; if (a && a.click && topRoot() && topRoot().contains(a)) a.click(); else if (topRoot()) focusFirst(); }
+    else if (ev === 'ok') { const a = document.activeElement, root = topRoot(); if (a && a.click && root && root.contains(a)) a.click(); else if (root) { focusFirst(root); const b = document.activeElement; if (b && root.contains(b) && (G.screen || dlg) && !stack.length) b.click(); } }
     else if (ev === 'back') { if (top) { if (top.back) top.back(); else closeTop(); } else if (dlg) dlgBack(); }
     else if (ev === 'tabL' || ev === 'tabR') { if (top && top.tab) top.tab(ev === 'tabR' ? 1 : -1); else if (dlg && ev === 'tabR') { const a = document.activeElement; if (a && a.click) a.click(); } }
     else if (ev.startsWith('hot:')) { if (top && top.menu) { if (top.menuTab === ev.slice(4) || (ev.slice(4) === 'inv' && top.menuTab === 'inv')) closeTop(); else top.setTab(ev.slice(4)); } }
@@ -101,7 +104,7 @@ function pushModal(node, o = {}) {
   (o.root || $('overlay-root')).append(node);
   stack.push(m);
   Input.uiActive = true;
-  setTimeout(() => focusFirst(node), 0);
+  setTimeout(() => focusFirst(o.focusRoot || node), 0);
   m.close = () => { const i = stack.indexOf(m); if (i < 0) return; stack.splice(i, 1); node.remove(); if (o.onClose) o.onClose(); const t = topRoot(); if (t) focusFirst(t); else $('game').focus?.(); Input.uiActive = stack.length > 0 || !!dlg || !!G.screen; };
   return m;
 }
@@ -344,7 +347,7 @@ export function openMenu(tab = 'inv') {
     if (t) t.focus(); else focusFirst(body) ;
   };
   const setTab = (id) => { if (id === 'cards') { closeTop(); G.openDeck && G.openDeck(); return; } state.tab = id; state.sel = null; m.menuTab = id; sfx('uiTab'); render(); focusFirst(body); };
-  const m = pushModal(node, { menu: true, tab: (d) => { const i = TABS.findIndex((t) => t[0] === state.tab); setTab(TABS[(i + d + TABS.length) % TABS.length][0]); }, onClose: () => { menuApi = null; G.player.inv.forEach((x) => { x.isNew = false; }); } });
+  const m = pushModal(node, { menu: true, focusRoot: body, tab: (d) => { const i = TABS.findIndex((t) => t[0] === state.tab); setTab(TABS[(i + d + TABS.length) % TABS.length][0]); }, onClose: () => { menuApi = null; G.player.inv.forEach((x) => { x.isNew = false; }); } });
   m.menuTab = tab; m.setTab = setTab;
   menuApi = { modal: m, render };
   render(); sfx('uiOpen');
@@ -536,6 +539,7 @@ const BUILD = {
       slider('Master volume', 'master', applyVolumes), slider('Music', 'music', applyVolumes), slider('Sound effects', 'sfx', applyVolumes), slider('Screen shake', 'shake'),
       el('label', { class: 'opt' }, el('span', {}, 'Interface size'), el('input', { type: 'range', min: 70, max: 140, step: 5, value: Math.round((S.uiScale || 1) * 100), 'data-k': 'set_ui', oninput: (e) => { S.uiScale = e.target.value / 100; resize(); G.saveSettings && G.saveSettings(); } })),
       el('label', { class: 'opt' }, el('span', {}, 'Camera zoom'), el('input', { type: 'range', min: 60, max: 140, step: 10, value: Math.round((S.zoom || 1) * 100), 'data-k': 'set_zoom', oninput: (e) => { S.zoom = e.target.value / 100; R.zoom = S.zoom; resize(); G.saveSettings && G.saveSettings(); } })),
+      el('label', { class: 'opt' }, el('span', {}, 'Difficulty'), el('select', { 'data-k': 'set_diff', onchange: (e) => { S.difficulty = +e.target.value; G.saveSettings && G.saveSettings(); } }, ...[[0, 'Story — gentler foes'], [1, 'Adventurer — as intended'], [2, 'Veteran — harsher foes']].map(([v, t]) => el('option', { value: v, selected: (S.difficulty ?? 1) === v }, t)))),
       toggle('Auto-pickup gear', 'autoLoot'), toggle('Damage numbers', 'showDmg'),
       el('label', { class: 'opt' }, el('span', {}, 'Mouse'), el('select', { 'data-k': 'set_mouse', onchange: (e) => { S.mouseMode = e.target.value; G.saveSettings && G.saveSettings(); } }, ...[['auto', 'Auto (click-to-move until you use WASD)'], ['classic', 'Classic: click to move / attack'], ['action', 'Action: click always attacks']].map(([v, t]) => el('option', { value: v, selected: S.mouseMode === v }, t)))),
       el('h3', { style: { marginTop: '0.6rem' } }, 'Game'),

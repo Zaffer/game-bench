@@ -199,7 +199,7 @@ label.opt { display: flex; align-items: center; gap: 0.6rem; font-size: 0.92rem;
 /* ---------- full screens ---------- */
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; text-align: center; padding: 1rem; animation: fadeIn 0.5s; overflow: auto; }
 .screen.title { background: radial-gradient(ellipse at 50% 40%, #0d0a1200 0%, #0d0a12a0 70%, #0d0a12f0 100%); justify-content: flex-end; padding-bottom: 6dvh; }
-.screen.dark { background: #0d0a12f2; }
+.screen.dark { background: #0d0a12f2; } .screen.solid { background: radial-gradient(ellipse at 50% 60%, #2a1c14 0%, #14111c 55%, #0d0a12 100%); }
 .logo { font-size: clamp(2.6rem, 9vw, 6rem); font-weight: 700; letter-spacing: 0.12em; color: #fdeeb0; text-shadow: 0 0 1.2rem #f29a4a, 0 0 3rem #c4423a, 0 0.25rem 0 #5c1d2a; line-height: 1; }
 .sublogo { font-size: clamp(0.9rem, 2.4vw, 1.4rem); letter-spacing: 0.35em; color: #f2c14e; text-shadow: 0 0 0.6rem #000; margin-bottom: 1.2rem; }
 .title .menu { display: flex; flex-direction: column; gap: 0.45rem; width: min(18rem, 80vw); } .title .menu .btn { font-size: 1.15rem; min-height: 2.8rem; }
