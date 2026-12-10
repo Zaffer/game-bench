@@ -39,7 +39,7 @@ export function spawnMonster(id, x, y, level, o = {}) {
   const rb = G.rift ? G.rift.mods : null;
   if (o.elite) {
     m.elite = Array.isArray(o.elite) ? o.elite : rng.shuffle(Object.keys(ELITE_AFFIX)).slice(0, level >= 12 || G.rift ? 2 : 1);
-    hpM *= 2.6; dmgM *= 1.25; m.kbResist = 0.5;
+    hpM *= 3.0; dmgM *= 1.25; m.kbResist = 0.5;
     m.name = m.elite.map((a) => ELITE_AFFIX[a].name).join(' ') + ' ' + def.name;
   }
   if (def.big || def.boss) m.kbResist = def.boss ? 0.08 : 0.35;
@@ -50,7 +50,7 @@ export function spawnMonster(id, x, y, level, o = {}) {
   m.dmg = dmgStd(level) * dmgM * (1 + tier * 0.08) * (rb && rb.dmg ? rb.dmg : 1);
   m.spd = def.spd * (m.elite && m.elite.includes('swift') ? 1.35 : 1) * (rb && rb.spd ? rb.spd : 1);
   m.cdMult = m.elite && m.elite.includes('swift') ? 0.72 : 1;
-  m.xp = def.noXp ? 0 : Math.round(xpStd(level) * Math.min(3, 0.6 + 0.4 * def.hp) * (m.elite ? 4 : 1) * (def.boss ? (def.mini ? 10 : 22) : 1) / (def.boss ? def.hp / 6 : 1));
+  m.xp = def.noXp ? 0 : Math.round(xpStd(level) * Math.min(3, 0.6 + 0.4 * def.hp) * (m.elite ? 4 : 1) * (def.boss ? (def.mini ? 10 : 22) : 1) / (def.boss ? def.hp / 9 : 1));
   if (def.ai === 'shield') { m.guard = 0.3; m.guardUp = true; }
   if (def.boss && !def.mini) m.guard = undefined;
   if (o.aggro) m.aggro = true;
@@ -506,8 +506,8 @@ export function seedSpawns(map, rngSeed = 777) {
   const r = new (rng.constructor)(rngSeed);
   const N = map.w;
   let group = 1;
-  for (let ty = 8; ty < N - 8; ty += 11) for (let tx = 8; tx < N - 8; tx += 11) {
-    const x = tx + r.int(0, 10), y = ty + r.int(0, 10);
+  for (let ty = 8; ty < N - 8; ty += 9) for (let tx = 8; tx < N - 8; tx += 9) {
+    const x = tx + r.int(0, 8), y = ty + r.int(0, 8);
     const b = map.biomeAt(x, y);
     if (!SPAWNS[b] || b === 'village') continue;
     if (Math.hypot(x - N / 2, y - N / 2) < 24) continue;

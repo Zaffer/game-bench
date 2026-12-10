@@ -135,7 +135,7 @@ export function addStatus(t, type, dur, power = 0, src, force) {
     t.frost = (t.frost || 0) + 1;
     if (t.frost >= 3 && !t.st.freeze && !(t.freezeImmune > G.time)) { t.frost = 0; t.freezeImmune = G.time + 5; addStatus(t, 'freeze', t.isPlayer ? 1.0 : 1.6, 0, src); return; }
   }
-  if (cur) { cur.t = Math.max(cur.t, dur); cur.p = Math.max(cur.p, power); cur.src = src || cur.src; if (type === 'poison') cur.stacks = Math.min(5, (cur.stacks || 1) + 1); }
+  if (cur) { cur.t = Math.max(cur.t, dur); cur.p = Math.max(cur.p, power); cur.src = src || cur.src; if (type === 'poison') cur.stacks = Math.min(3, (cur.stacks || 1) + 1); }
   else {
     t.st[type] = { t: dur, p: power, src, tick: 0.5, stacks: 1 };
     if (type === 'freeze') { sfxAt('frost', t.x, t.y); burst(t.x, t.y, 8, ['#c2e6f5', '#86c9ea'], 8, 2); }
@@ -168,7 +168,7 @@ export function damage(t, amt, o = {}) {
   if (t.invuln > 0 || t.immune) { if (!o.dot && (t.lastImmuneMsg || 0) < G.time - 0.6) { t.lastImmuneMsg = G.time; floater(t.x, t.y, t.immuneMsg || 'IMMUNE', '#fdeeb0'); sfxAt('block', t.x, t.y, { vol: 0.5 }); } return 0; }
   const elem = o.elem || 'phys';
   let mult = 1, weak = false;
-  if (t.weak && t.weak.includes(elem)) { mult *= 1.5; weak = true; }
+  if (t.weak && t.weak.includes(elem)) { mult *= t.boss ? 1.3 : 1.5; weak = true; }
   if (t.resist && t.resist.includes(elem)) mult *= 0.5;
   if (t.st.shock) mult *= 1.2;
   if (t.st.freeze && o.shatter) mult *= 1.4;

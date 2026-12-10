@@ -111,22 +111,34 @@ function nearFoes(r) { const p = G.player; return foesOf(0).filter((e) => dist(p
 function assistTick(dt) {
   const p = G.player;
   if (!A.on || !p || p.dead || G.cutscene) return false;
-  // 1. get out of telegraphed danger
+  // 1. get out of telegraphed danger: walk out of slow telegraphs, roll out of fast ones
   if (!p.roll) {
     for (const z of G.zones) {
       if (z.team !== 1) continue;
-      const danger = (z.t > 0 && z.t < 0.42 && (z.dmg || z.tickDmg)) || (z.t <= 0 && z.dur > 0 && z.tickDmg && z.spin);
-      if (!danger || !inZone(z, p)) continue;
-      let dx, dy;
-      if (z.shape === 'line') { const c = Math.cos(z.ang), s = Math.sin(z.ang); const side = (-(p.x - z.x) * s + (p.y - z.y) * c) >= 0 ? 1 : -1; dx = -s * side; dy = c * side; }
-      else if (z.shape === 'cone' && dist(p.x, p.y, z.x, z.y) < 2.2) { const a = Math.atan2(p.y - z.y, p.x - z.x) + (angDiff(z.ang, Math.atan2(p.y - z.y, p.x - z.x)) >= 0 ? 1.3 : -1.3); dx = Math.cos(a); dy = Math.sin(a); }
-      else { dx = p.x - z.x; dy = p.y - z.y; const l = Math.hypot(dx, dy); if (l < 0.2) { dx = Math.cos(p.facing + Math.PI); dy = Math.sin(p.facing + Math.PI); } else { dx /= l; dy /= l; } }
-      // avoid rolling into walls: try rotated alternatives
-      for (const rot of [0, 0.8, -0.8, 1.6, -1.6, 3.14]) { const c = Math.cos(rot), s = Math.sin(rot); const ex = dx * c - dy * s, ey = dx * s + dy * c; if (G.map.free(p.x + ex * 1.6, p.y + ey * 1.6, 0.3)) { dx = ex; dy = ey; break; } }
-      p.dodgeDir = [dx, dy];
-      if (p.startDodge()) return true;
-      p.dodgeDir = null;
-      p.auto = { type: 'move', tx: p.x + dx * 3, ty: p.y + dy * 3, path: [[p.x + dx * 3, p.y + dy * 3]], i: 0, sticky: true }; A.flee = 0.5;
+      const hurts = z.dmg || z.tickDmg;
+      const warn = z.t > 0 && hurts, linger = z.t <= 0 && z.dur > 0 && z.tickDmg;
+      if (!(warn || linger) || !inZone(z, p)) continue;
+      // find the nearest safe spot by sampling directions
+      let best = null, bd = 1e9;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        for (const r of [1.2, 2.2, 3.2, 4.4, 6]) {
+          const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+          if (!G.map.free(x, y, 0.3) || !G.map.walkLine(p.x, p.y, x, y)) break;
+          if (inZone(z, { x, y, r: p.r + 0.35 })) continue;
+          let bad = false; for (const z2 of G.zones) if (z2 !== z && z2.team === 1 && (z2.dmg || z2.tickDmg) && z2.t < 0.8 && inZone(z2, { x, y, r: p.r })) { bad = true; break; }
+          if (bad) continue;
+          const cost = r + (z.spin ? Math.abs(angDiff(a, z.ang + Math.sign(z.spin) * 2)) : 0);
+          if (cost < bd) { bd = cost; best = [x, y, r, a]; }
+          break;
+        }
+      }
+      if (!best) continue;
+      const need = best[2] / (p.stats.moveSpd * 0.9);
+      if (warn && z.t > need + 0.25 && z.t > 0.45) continue; // plenty of time; keep fighting
+      const dx = Math.cos(best[3]), dy = Math.sin(best[3]);
+      if ((warn && z.t < Math.max(0.4, need)) || (linger && z.spin)) { p.dodgeDir = [dx, dy]; if (p.startDodge()) return true; p.dodgeDir = null; }
+      p.auto = { type: 'move', tx: best[0], ty: best[1], path: [[best[0], best[1]]], i: 0, sticky: true }; A.flee = Math.min(0.6, need + 0.1);
       return true;
     }
   }
@@ -140,6 +152,10 @@ function assistTick(dt) {
   const score = (e) => dist(p.x, p.y, e.x, e.y) + (e.def.ai === 'shaman' ? -3 : 0) + (e.def.obj ? -2 : 0) + (e.boss && !e.def.mini ? 2 : 0) + (e.immune ? 6 : 0) - (1 - e.hp / e.maxHp) * 1.5;
   const best = foes.slice().sort((a, b) => score(a) - score(b))[0];
   if (!t || t.immune || (score(best) < score(t) - 2.5)) t = best;
+  if (t.shield) { // the Lantern King's gloam shield: relight braziers instead of flailing
+    const b = G.map.inter.filter((i) => i.king && !i.lit).sort((x, y) => dist(p.x, p.y, x.x, x.y) - dist(p.x, p.y, y.x, y.y))[0];
+    if (b) { if (dist(p.x, p.y, b.x, b.y) < 1.7) G.interactWith(b); else if (!p.auto || p.auto.target !== b) p.auto = { type: 'interact', target: b, repath: 0, sticky: true }; return true; }
+  }
   if (!p.auto || p.auto.target !== t) p.auto = { type: 'attack', target: t, repath: 0 };
   p.target = t;
   // 4. skills
@@ -211,7 +227,7 @@ function botUi() {
   if (!btns.length) { if (uiOpen()) { closeAll(); return true; } return false; }
   const labels = btns.map(btnLabel);
   const find = (re) => btns[labels.findIndex((l) => re.test(l))];
-  const b = find(/^Continue|^Wake|^Rekindle|^Leave the arena|^Return to Emberrest|^Continue your journey/) || find(/^Rest a while/) || (document.querySelector('.boons') ? btns.find((x) => x.classList.contains('boon')) : null);
+  const b = find(/^Continue|^Wake|^Rekindle|^Leave the arena|^Return to Emberrest|^Continue your journey/) || find(/^Rest a while/) || find(/^Enter the Rift/) || (document.querySelector('.boons') ? btns.find((x) => x.classList.contains('boon')) : null);
   if (b) { b.click(); return true; }
   if (!document.getElementById('dialog').classList.contains('hidden')) { const safe = btns.find((x) => !x.classList.contains('danger')) || btns[0]; safe.click(); return true; }
   closeAll();
@@ -220,7 +236,7 @@ function botUi() {
 function botTick(dt) {
   const p = G.player; if (!p) return;
   A.t -= dt; if (A.t > 0) return; A.t = 0.2;
-  if (botUi()) return;
+  if (G.mode === 'dead' || uiOpen() || G.screen) return;
   if (G.cutscene || p.dead) return;
   if (p.skillPts || p.attrPts) spend();
   if (p.inv.length) equipBest();
@@ -234,8 +250,8 @@ function botTick(dt) {
   const m = G.map;
   if (p.flask === 0) { const c = m.inter.find((i) => i.kind === 'campfire' && i.lit && dist(p.x, p.y, i.x, i.y) < 30); if (c) { if (dist(p.x, p.y, c.x, c.y) < 1.8) { G.interactWith(c); return; } if (!p.auto || p.auto.tag !== c) { p.goTo(c.x + 1, c.y + 1); if (p.auto) p.auto.tag = c; } return; } }
   // grab loot
-  const loot = G.drops.find((d) => d.kind !== 'heart' && d.z <= 0 && dist(p.x, p.y, d.x, d.y) < 9 && (d.kind !== 'item' || p.inv.length < p.bagSize));
-  if (loot && dist(p.x, p.y, loot.x, loot.y) > 0.5) { if (!p.auto || p.auto.tag !== loot) { p.goTo(loot.x, loot.y); if (p.auto) p.auto.tag = loot; else loot.dead = true; } return; }
+  const loot = G.drops.find((d) => d.kind !== 'heart' && d.z <= 0 && !(d.botTries > 12) && dist(p.x, p.y, d.x, d.y) < 9 && (d.kind !== 'item' || p.inv.length < p.bagSize));
+  if (loot && dist(p.x, p.y, loot.x, loot.y) > 0.5) { if (!p.auto || p.auto.tag !== loot) { loot.botTries = (loot.botTries || 0) + 1; p.goTo(loot.x, loot.y); if (p.auto) p.auto.tag = loot; else loot.botTries = 99; } return; }
   // unlit waystones and chests close to our path are worth a detour
   const side = m.inter.find((i) => ((i.kind === 'campfire' && !i.lit) || (i.kind === 'chest' && !i.opened)) && dist(p.x, p.y, i.x, i.y) < 9 && !i.botSkip);
   if (side) { if (dist(p.x, p.y, side.x, side.y) < 1.7) { G.interactWith(side); return; } if (!p.auto || p.auto.tag !== side) { if (!p.goTo(side.x, side.y)) side.botSkip = true; else p.auto.tag = side; } return; }
@@ -246,7 +262,7 @@ function botTick(dt) {
   if (d < (tg.hunt ? 3 : 2.0)) {
     if (tg.hunt) { A.wait += 0.2; if (A.wait > 2) { A.wait = 0; const s = m.spawns.find((s2) => dist(s2.x, s2.y, tg.x, tg.y) < 1); if (s && !s.ent) s.deadAt = G.time; } return; }
     const it = m.inter.filter((i) => i.use && !i.hidden && dist(i.x, i.y, tg.x, tg.y) < 2.2 && (typeof i.prompt === 'function' ? i.prompt() : i.prompt)).sort((a, b) => dist(a.x, a.y, tg.x, tg.y) - dist(b.x, b.y, tg.x, tg.y))[0];
-    if (it) { if (dist(p.x, p.y, it.x, it.y) < (it.reach || 1.7)) G.interactWith(it); else p.auto = { type: 'interact', target: it, repath: 0 }; }
+    if (it) { if (dist(p.x, p.y, it.x, it.y) < (it.reach || 1.9)) G.interactWith(it); else p.auto = { type: 'interact', target: it, repath: 0 }; }
     return;
   }
   if (!p.auto || p.auto.type !== 'move' || dist(p.auto.tx, p.auto.ty, tg.x, tg.y) > 1.5) { if (!p.goTo(tg.x, tg.y)) { const f = m.nearestFree(tg.x, tg.y, 4); p.goTo(f[0], f[1]); } }
@@ -254,6 +270,8 @@ function botTick(dt) {
   A.stuckT += 0.2;
   if (A.stuckT > 3) { if (dist(A.lx, A.ly, p.x, p.y) < 0.5) { p.auto = null; const a = rand(6.28); p.x += 0; Input.virtual.mx = Math.cos(a); Input.virtual.my = Math.sin(a); setTimeout(() => { Input.virtual.mx = Input.virtual.my = 0; }, 300); A.unstick = 0.4; } A.stuckT = 0; A.lx = p.x; A.ly = p.y; }
 }
+// UI handling must run even while the world is paused behind a window
+G.uiTick = (dt) => { if (!A.botOn) return; A.uiT = (A.uiT || 0) - dt; if (A.uiT > 0) return; A.uiT = 0.12; if (G.mode === 'dead' || uiOpen() || G.screen) botUi(); };
 G.assistTick = (dt) => {
   if (A.unstick > 0) { A.unstick -= dt; if (A.unstick <= 0) Input.virtual.mx = Input.virtual.my = 0; }
   if (A.userAssist || A.botOn) { A.on = true; assistTick(dt); } else A.on = false;
@@ -277,7 +295,7 @@ export function initAgent(api) {
       if (cmd.skill) { G.agentAim = true; const r = p.cast(cmd.skill - 1); G.agentAim = false; return r; }
       if (cmd.dodge) { if (cmd.dodge === 'away') { const t = foesOf(0).sort((a, b) => dist(p.x, p.y, a.x, a.y) - dist(p.x, p.y, b.x, b.y))[0]; if (t) { const l = dist(p.x, p.y, t.x, t.y) || 1; p.dodgeDir = [(p.x - t.x) / l, (p.y - t.y) / l]; } } else { const l = Math.hypot(cmd.dodge[0], cmd.dodge[1]) || 1; p.dodgeDir = [cmd.dodge[0] / l, cmd.dodge[1] / l]; } return p.startDodge(); }
       if (cmd.flask) return p.useFlask();
-      if (cmd.interact) { const list = G.map.inter.filter((i) => i.use && !i.hidden); const t = cmd.interact === 'nearest' ? list.sort((a, b) => dist(p.x, p.y, a.x, a.y) - dist(p.x, p.y, b.x, b.y))[0] : list.find((i) => i.id === cmd.interact); if (!t) return false; if (dist(p.x, p.y, t.x, t.y) < (t.reach || 1.7)) G.interactWith(t); else p.auto = { type: 'interact', target: t, repath: 0, sticky: true }; return true; }
+      if (cmd.interact) { const list = G.map.inter.filter((i) => i.use && !i.hidden); const t = cmd.interact === 'nearest' ? list.sort((a, b) => dist(p.x, p.y, a.x, a.y) - dist(p.x, p.y, b.x, b.y))[0] : list.find((i) => i.id === cmd.interact); if (!t) return false; if (dist(p.x, p.y, t.x, t.y) < (t.reach || 1.9)) G.interactWith(t); else p.auto = { type: 'interact', target: t, repath: 0, sticky: true }; return true; }
       if (cmd.equipBest) return equipBest();
       if (cmd.spend) { spend(); return true; }
       if (cmd.track) { if (G.quests[cmd.track]) { G.tracked = cmd.track; return true; } return false; }

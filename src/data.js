@@ -11,10 +11,10 @@ export const ELEMENTS = {
   lumen: { name: 'Lumen', col: '#fdeeb0' },
 };
 
-export const hpStd = (L) => 24 * Math.pow(1.17, L - 1) + 6 * (L - 1);
-export const dmgStd = (L) => 6 * Math.pow(1.12, L - 1) + 1.5 * (L - 1);
+export const hpStd = (L) => 30 * Math.pow(1.17, L - 1) + 8 * (L - 1);
+export const dmgStd = (L) => 7 * Math.pow(1.12, L - 1) + 1.7 * (L - 1);
 export const xpStd = (L) => Math.round(10 * Math.pow(1.14, L - 1));
-export const xpToNext = (L) => Math.round(80 * Math.pow(1.21, L - 1));
+export const xpToNext = (L) => Math.round(80 * Math.pow(1.32, Math.min(L, 15) - 1) * Math.pow(1.22, Math.max(0, L - 15)));
 export const wpnScale = (L) => Math.pow(1.13, L - 1);
 export const MAX_LEVEL = 30;
 
@@ -66,14 +66,14 @@ export const MON = {
   treant: { name: 'Elderbark', fam: 'treant', spr: 'treant', ai: 'slam', hp: 3.3, dmg: 1.6, spd: 1.5, r: 0.55, elem: 'verdant', weak: ['fire'], resist: ['verdant', 'storm'], big: true, roots: true },
   treantBlight: { name: 'Blightbark', fam: 'treant', spr: 'treantBlight', ai: 'slam', hp: 3.6, dmg: 1.7, spd: 1.6, r: 0.55, elem: 'gloam', weak: ['fire'], resist: ['gloam', 'verdant'], big: true, roots: true },
   // bosses
-  thornmother: { name: 'Thornmother', title: 'Heart of the Rootwarren', fam: 'thornmother', spr: 'thornmother', ai: 'boss_thorn', hp: 26, dmg: 1.5, spd: 0, r: 1.1, elem: 'verdant', weak: ['fire'], resist: ['verdant'], boss: true, music: 'boss' },
-  brinemaw: { name: 'Old Brinemaw', title: 'Tyrant of the Drowned Chapel', fam: 'brinemaw', spr: 'brinemaw', ai: 'boss_brine', hp: 30, dmg: 1.6, spd: 2.6, r: 1.25, elem: 'phys', weak: ['storm'], resist: ['frost'], boss: true, music: 'boss' },
-  warden: { name: 'The Hoarfrost Warden', title: 'Keeper of the Frozen Beacon', fam: 'warden', spr: 'warden', ai: 'boss_warden', hp: 34, dmg: 1.7, spd: 2.0, r: 1.2, elem: 'frost', weak: ['fire'], resist: ['frost'], boss: true, music: 'boss' },
-  lanternking: { name: 'Aurel, the Lantern King', title: 'First of the Wickbearers', fam: 'lanternking', spr: 'lanternking', ai: 'boss_king', hp: 44, dmg: 1.8, spd: 3.0, r: 0.9, elem: 'gloam', weak: [], resist: ['gloam'], boss: true, music: 'finalboss', light: 3.5, lightCol: '#f29a4a' },
+  thornmother: { name: 'Thornmother', title: 'Heart of the Rootwarren', fam: 'thornmother', spr: 'thornmother', ai: 'boss_thorn', hp: 56, dmg: 1.5, spd: 0, r: 1.1, elem: 'verdant', weak: ['fire'], resist: ['verdant'], boss: true, music: 'boss' },
+  brinemaw: { name: 'Old Brinemaw', title: 'Tyrant of the Drowned Chapel', fam: 'brinemaw', spr: 'brinemaw', ai: 'boss_brine', hp: 64, dmg: 1.6, spd: 2.6, r: 1.25, elem: 'phys', weak: ['storm'], resist: ['frost'], boss: true, music: 'boss' },
+  warden: { name: 'The Hoarfrost Warden', title: 'Keeper of the Frozen Beacon', fam: 'warden', spr: 'warden', ai: 'boss_warden', hp: 70, dmg: 1.7, spd: 2.0, r: 1.2, elem: 'frost', weak: ['fire'], resist: ['frost'], boss: true, music: 'boss' },
+  lanternking: { name: 'Aurel, the Lantern King', title: 'First of the Wickbearers', fam: 'lanternking', spr: 'lanternking', ai: 'boss_king', hp: 90, dmg: 1.8, spd: 3.0, r: 0.9, elem: 'gloam', weak: [], resist: ['gloam'], boss: true, music: 'finalboss', light: 3.5, lightCol: '#f29a4a' },
   // world bosses (night hunts) reuse families
-  oldtusk: { name: 'Old Tusk', title: 'The Field-Breaker', fam: 'boar', spr: 'boarDire', ai: 'charger', hp: 14, dmg: 1.8, spd: 3.0, r: 0.6, elem: 'phys', boss: true, mini: true, scale: 1 },
-  mothersilk: { name: 'Mother Silk', title: 'Weaver of Whisperwood', fam: 'spider', spr: 'spiderVenom', ai: 'webber', hp: 14, dmg: 1.6, spd: 3.6, r: 0.55, elem: 'verdant', weak: ['fire'], boss: true, mini: true, range: 1.4, wind: 0.35, cd: 1.0, onHit: ['poison', 4], summons: 'spider' },
-  palewolf: { name: 'The Pale Wolf', title: 'Howl of Frostpeak', fam: 'wolf', spr: 'wolfFrost', ai: 'melee', hp: 14, dmg: 1.7, spd: 4.6, r: 0.5, elem: 'frost', weak: ['fire'], boss: true, mini: true, range: 1.3, wind: 0.3, cd: 0.8, flank: true, onHit: ['chill', 3], summons: 'wolfFrost' },
+  oldtusk: { name: 'Old Tusk', title: 'The Field-Breaker', fam: 'boar', spr: 'boarDire', ai: 'charger', hp: 26, dmg: 1.8, spd: 3.0, r: 0.6, elem: 'phys', boss: true, mini: true, scale: 1 },
+  mothersilk: { name: 'Mother Silk', title: 'Weaver of Whisperwood', fam: 'spider', spr: 'spiderVenom', ai: 'webber', hp: 26, dmg: 1.6, spd: 3.6, r: 0.55, elem: 'verdant', weak: ['fire'], boss: true, mini: true, range: 1.4, wind: 0.35, cd: 1.0, onHit: ['poison', 4], summons: 'spider' },
+  palewolf: { name: 'The Pale Wolf', title: 'Howl of Frostpeak', fam: 'wolf', spr: 'wolfFrost', ai: 'melee', hp: 26, dmg: 1.7, spd: 4.6, r: 0.5, elem: 'frost', weak: ['fire'], boss: true, mini: true, range: 1.3, wind: 0.3, cd: 0.8, flank: true, onHit: ['chill', 3], summons: 'wolfFrost' },
   // summoned helpers
   vine: { name: 'Thornvine', fam: 'thornmother', spr: 'thornvine', ai: 'turret', hp: 0.7, dmg: 1.0, spd: 0, r: 0.3, elem: 'verdant', weak: ['fire'], obj: true, noXp: true },
 };
@@ -118,7 +118,7 @@ export const WEAPONS = {
   spear: { name: 'Spear', spr: 'spear', icon: 'spear', style: 'thrust', dmg: [9, 13], spd: 1.9, range: 2.6, arc: 0.55, kb: 4, desc: 'Long thrusts that skewer everything in a line.' },
   hammer: { name: 'Maul', spr: 'hammer', icon: 'hammer', style: 'heavy', dmg: [15, 22], spd: 1.1, range: 1.7, arc: 2.2, kb: 7, stun: 0.25, desc: 'Ponderous blows that can stun.' },
   bow: { name: 'Bow', spr: 'bow', icon: 'bow', style: 'shoot', dmg: [7, 11], spd: 1.9, range: 9.5, proj: 'arrow', projSpd: 18, desc: 'Arrows from afar. Every third shot pierces.' },
-  staff: { name: 'Staff', spr: 'staff', icon: 'staff', style: 'cast', dmg: [7, 10], spd: 1.75, range: 8.5, proj: 'bolt', projSpd: 12.5, magic: true, desc: 'Seeking bolts of raw element that restore mana on hit.' },
+  staff: { name: 'Staff', spr: 'staff', icon: 'staff', style: 'cast', dmg: [6, 9], spd: 1.75, range: 8.5, proj: 'bolt', projSpd: 12.5, magic: true, desc: 'Seeking bolts of raw element that restore mana on hit.' },
 };
 export const ARMORS = {
   helm: [{ name: 'Leather Cap', armor: 4 }, { name: 'Iron Helm', armor: 6, tier: 5 }, { name: 'Warden Helm', armor: 8, tier: 11 }, { name: 'Circlet', armor: 3, mp: 12 }, { name: 'Hunter Hood', armor: 4, crit: 2 }],
@@ -195,7 +195,7 @@ export const SKILLS = {
   lunge: { name: 'Lunge', tree: 'blade', icon: 'sk_lunge', cd: 6, mp: 12, desc: 'Dash through enemies, untouchable, dealing {170+20r}% weapon damage.', r3: 'A kill refunds half the cooldown.', r5: 'Leaves a trail of fire.' },
   warcry: { name: 'War Cry', tree: 'blade', icon: 'sk_warcry', cd: 18, mp: 18, desc: 'Stun nearby enemies for 1.2s and gain +{24+4r}% damage and haste for 7s.', r3: 'Also heals 15% of your life.', r5: 'Your companion shares the fury; duration 10s.' },
   earthsplit: { name: 'Earthsplitter', tree: 'blade', icon: 'sk_earth', cd: 9, mp: 24, desc: 'Send a fissure forward for {240+30r}% weapon damage, staggering all it hits.', r3: 'Three fissures fan out.', r5: 'Fissures leave burning ground.' },
-  firebolt: { name: 'Firebolt', tree: 'ember', icon: 'sk_fire', cd: 2.5, mp: 11, desc: 'Hurl a bolt that explodes for {170+20r}% skill damage and burns.', r3: 'Larger explosion.', r5: 'Launches three bolts.' },
+  firebolt: { name: 'Firebolt', tree: 'ember', icon: 'sk_fire', cd: 2.5, mp: 11, desc: 'Hurl a bolt that explodes for {150+18r}% skill damage and burns.', r3: 'Larger explosion.', r5: 'Launches three bolts.' },
   frostnova: { name: 'Frost Nova', tree: 'ember', icon: 'sk_frost', cd: 10, mp: 22, desc: 'A ring of ice deals {110+15r}% skill damage and freezes for 1.6s.', r3: 'Frozen enemies take +40% damage.', r5: 'Leaves a chilling field.' },
   chainspark: { name: 'Chain Spark', tree: 'ember', icon: 'sk_spark', cd: 5, mp: 17, desc: 'Lightning leaps between {3+r>>1} enemies for {105+15r}% skill damage, shocking them.', r3: 'Two more jumps.', r5: 'Each jump can fork.' },
   meteor: { name: 'Meteor', tree: 'ember', icon: 'sk_meteor', cd: 14, mp: 34, desc: 'Call down a meteor for {400+50r}% skill damage in a wide blast.', r3: 'Leaves burning ground.', r5: 'Three aftershocks follow.' },

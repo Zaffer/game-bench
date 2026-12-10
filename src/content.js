@@ -53,7 +53,7 @@ const OVER = {
   label(ctx, sx, sy) { const p = G.player; if (p && this.label && dist(p.x, p.y, this.x, this.y) < 6) drawText(typeof this.label === 'function' ? this.label() : this.label, sx, sy - (this.lh || 34), this.lcol || '#fdeeb0'); },
 };
 export function mkInter(map, o) {
-  const it = { reach: 1.7, ...o };
+  const it = { reach: 1.9, ...o };
   it.render = REND[o.rend || o.kind] || REND.sprite;
   if (o.kind === 'npc') { it.overhead = OVER.npc; it.solid = 1; it.reach = 1.9; }
   else if (o.label) it.overhead = OVER.label;
@@ -75,7 +75,7 @@ function useCampfire(it) {
     G.banner && G.banner('WAYSTONE KINDLED', it.name, 'camp');
     G.setRespawn && G.setRespawn(it);
     questEvent('use', { id: it.id });
-    G.player.gainXp(Math.round(20 + G.player.level * 8));
+    G.player.gainXp(Math.round(10 + G.player.level * 4));
     return;
   }
   G.openRest && G.openRest(it);
@@ -276,10 +276,10 @@ export function openGate(map, quiet) {
 
 // ---- dungeons ------------------------------------------------------------------------------------------------------------
 export const DUNGEONS = {
-  warren: { theme: 'warren', level: 6, seed: 1101, rooms: 7, boss: 'thornmother', beacon: 'forest', name: 'The Rootwarren', poi: 'beaconForest', music: 'dungeon' },
-  chapel: { theme: 'chapel', level: 9, seed: 2203, rooms: 8, boss: 'brinemaw', beacon: 'marsh', name: 'The Drowned Chapel', poi: 'beaconMarsh' },
-  hollow: { theme: 'hollow', level: 12, seed: 3307, rooms: 8, boss: 'warden', beacon: 'peaks', name: 'Hoarfrost Hollow', poi: 'beaconPeaks' },
-  spire: { theme: 'spire', level: 15, seed: 4409, rooms: 9, boss: 'lanternking', name: 'The Hollow Spire', poi: 'spire', size: 62, bossRoom: 17 },
+  warren: { theme: 'warren', level: 6, seed: 1101, rooms: 8, boss: 'thornmother', beacon: 'forest', name: 'The Rootwarren', poi: 'beaconForest', music: 'dungeon' },
+  chapel: { theme: 'chapel', level: 9, seed: 2203, rooms: 9, boss: 'brinemaw', beacon: 'marsh', name: 'The Drowned Chapel', poi: 'beaconMarsh' },
+  hollow: { theme: 'hollow', level: 12, seed: 3307, rooms: 9, boss: 'warden', beacon: 'peaks', name: 'Hoarfrost Hollow', poi: 'beaconPeaks' },
+  spire: { theme: 'spire', level: 15, seed: 4409, rooms: 10, boss: 'lanternking', name: 'The Hollow Spire', poi: 'spire', size: 62, bossRoom: 17 },
   cellar: { theme: 'cave', level: 3, seed: 5501, rooms: 4, size: 40, name: 'The Root Cellar', poi: 'cellar' },
 };
 export function dungeonLevel(id) { const d = DUNGEONS[id], p = G.player; return Math.max(d.level, Math.min(d.level + 6, p.level)) + (G.worldTier ? Math.max(0, p.level - d.level - 6) : 0); }
@@ -298,7 +298,7 @@ export function buildDungeon(id) {
   let group = 1;
   const tbl = SPAWNS[d.theme === 'cave' ? 'cave' : d.theme];
   rooms.forEach((r, ri) => {
-    const packs = r.w * r.h > 80 ? 2 : 1;
+    const packs = r.w * r.h > 80 ? 3 : 2;
     for (let k = 0; k < packs; k++) {
       const [mid, , lo, hi] = rng.weighted(tbl.map((e) => [e, e[1]]));
       const n = rng.int(lo, hi);
@@ -323,6 +323,10 @@ export function buildDungeon(id) {
     sealRooms.forEach((r, i) => mkInter(m, { kind: 'brazier', id: id + '_b' + i, seal: true, x: r.cx + 0.5, y: r.cy + 0.5, solid: 1, lit: !!G.flags['dun_' + id + '_open'], light: G.flags['dun_' + id + '_open'] ? 3.5 : 0, label: 'SEAL BRAZIER', lh: 26, prompt: 'Light the seal brazier', mapIcon: 'brazier',
       use: (it) => { if (it.lit) return; it.lit = true; it.light = 3.5; sfx('campfire'); burst(it.x, it.y, 16, ['#f8c96a', '#f29a4a'], 14, 3, { up: 50 }); const lit = m.inter.filter((x) => x.seal && x.lit).length; if (lit >= m.sealNeed) { G.flags['dun_' + id + '_open'] = true; openDoors(m); } else G.toast && G.toast(`Seal brazier lit (${lit}/${m.sealNeed}). The boss door weakens.`, 'quest'); } }));
     if (G.flags['dun_' + id + '_open']) openDoors(m, true);
+    // safety net: every seal brazier must be reachable with the doors shut
+    m.refreshAllSolid();
+    for (const b of m.inter.filter((x) => x.seal)) { const pa = m.path(st.cx + 1.5, st.cy + 1.5, b.x, b.y, 20000); if (!pa || pa.partial) { console.warn('unreachable seal brazier in', id); b.lit = true; b.light = 3.5; m.sealNeed--; } }
+    if (m.sealNeed <= 0 && !m.sealOpen) openDoors(m, true);
     // the boss
     const bx = br.cx + 0.5, by = br.cy + 0.5;
     if (!G.flags['boss_' + id]) m.spawns.push({ x: bx, y: by, mon: d.boss, level: m.fixedLevel, once: true, boss: true, tag: 'boss_' + id });
@@ -359,7 +363,7 @@ function lightBeacon(m, it, dunId) {
   m.dark = Math.max(0.25, m.dark - 0.35);
   G.flags.beacons = (G.flags.beacons || 0) + 1;
   p.skillPts += 1; p.recalc(); p.flask = p.flaskMax; p.hp = p.maxHp; p.mp = p.maxMp;
-  p.gainXp(Math.round(G.xpToNext(p.level) * 1.3));
+  p.gainXp(Math.round(G.xpToNext(p.level) * 0.7));
   const names = { forest: 'Whisperwood', marsh: 'Saltmarsh', peaks: 'Frostpeak' };
   G.banner && G.banner('BEACON RELIT', `${names[it.id]} burns again · ${G.flags.beacons} of 3`, 'beacon');
   G.toast && G.toast('+1 Flask charge · +1 Skill point', 'quest', 'flask');

@@ -62,7 +62,7 @@ function buildFloor() {
     const id = pick(GUARDIANS);
     const br = m.bossRoom;
     if (id === 'lanternking') for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) mkInter(m, { kind: 'brazier', king: true, x: br.cx + 0.5 + dx, y: br.cy + 0.5 + dy, solid: 1, lit: true, light: 4, label: 'BRAZIER', lh: 26, prompt: function () { return this.lit ? '' : 'Relight the brazier'; }, use: (it) => { if (!it.lit) { it.lit = true; it.light = 4; sfx('campfire'); } } });
-    m.spawns.push({ x: br.cx + 0.5, y: br.cy + 0.5, mon: id, level: rf.level, once: true, boss: true, tag: 'riftboss', onSpawn: (e) => { e.name = 'Riftbound ' + e.name.replace(/^(The|Old) /, ''); e.maxHp = Math.round(e.maxHp * 0.62); e.hp = e.maxHp; } });
+    m.spawns.push({ x: br.cx + 0.5, y: br.cy + 0.5, mon: id, level: rf.level, once: true, boss: true, tag: 'riftboss', onSpawn: (e) => { e.name = 'Riftbound ' + e.name.replace(/^(The|Old) /, ''); e.maxHp = Math.round(e.maxHp * 0.55); e.hp = e.maxHp; } });
   }
   m.refreshAllSolid();
   G.maps.rift = m;

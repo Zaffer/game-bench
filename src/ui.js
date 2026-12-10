@@ -229,7 +229,8 @@ export function updateHUD(dt) {
     // tracker
     let tr = '';
     const qid = G.tracked;
-    if (G.rift) tr = `<div class="qn">Gloam Rift · Tier ${G.rift.tier}</div><div class="qs">${G.rift.bossUp ? 'Slay the Rift Guardian' : G.rift.exitOpen ? 'Enter the portal' : `Purge the Gloam: ${Math.floor(G.rift.progress * 100)}%`}</div>`;
+    if (G.boss && G.boss.shield) tr = `<div class="qn">Gloam Shield</div><div class="qs">Relight two braziers to break it (${G.map.inter.filter((i) => i.king && i.lit).length}/2)</div>`;
+    else if (G.rift) tr = `<div class="qn">Gloam Rift · Tier ${G.rift.tier}</div><div class="qs">${G.rift.bossUp ? 'Slay the Rift Guardian' : G.rift.exitOpen ? 'Enter the portal' : `Purge the Gloam: ${Math.floor(G.rift.progress * 100)}%`}</div>`;
     else if (qid && isActive(qid)) {
       const Q = QUESTS[qid], q = G.quests[qid], st = Q.steps[q.step];
       tr = `<div class="qn">${Q.name}</div><div class="qs">${questProgressText(qid)}</div>`;

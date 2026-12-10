@@ -7,13 +7,13 @@ import { sfx, stinger } from './snd.js';
 // step with subs: [{ t, flag, at, map }] completes when every flag is set.
 export const QUESTS = {
   m_wake: { main: true, name: 'Embers in the Dark', desc: 'You woke beside a dying hearth with a lantern at your hip and no memory of lighting it.',
-    steps: [{ t: 'Speak with Elder Maren', ev: 'talk', id: 'elder', at: 'npc:elder' }], reward: { xpLv: 0.35 } },
+    steps: [{ t: 'Speak with Elder Maren', ev: 'talk', id: 'elder', at: 'npc:elder' }], reward: { xpLv: 0.25 } },
   m_first: { main: true, name: 'First Light', desc: 'Gloamlings have snuffed the waystone fire by the pond. Drive them off and relight it.',
     steps: [
       { t: 'Drive off the gloamlings at the pond', ev: 'kill', tag: 'pondpack', n: 4, at: 'poi:pondCamp' },
       { t: 'Relight the waystone fire', ev: 'use', id: 'camp_pond', at: 'inter:camp_pond' },
       { t: 'Return to Elder Maren', ev: 'talk', id: 'elder', at: 'npc:elder' },
-    ], reward: { xpLv: 1.0, gold: 40, sp: 1 } },
+    ], reward: { xpLv: 0.6, gold: 40, sp: 1 } },
   m_beacons: { main: true, name: 'The Three Beacons', desc: 'Three Beacons once ringed the island and held the Gloam at bay. Relight them, in any order you dare.',
     steps: [
       { t: 'Relight the Beacons', subs: [
@@ -22,14 +22,14 @@ export const QUESTS = {
         { t: 'Frostpeak — Hoarfrost Hollow', flag: 'beacon_peaks', at: 'poi:beaconPeaks', dun: 'hollow' },
       ] },
       { t: 'Return to Elder Maren', ev: 'talk', id: 'elder', at: 'npc:elder' },
-    ], reward: { xpLv: 0.8, gold: 200 } },
+    ], reward: { xpLv: 0.5, gold: 200 } },
   m_spire: { main: true, name: 'The Hollow Lantern', desc: 'The Gloamwall has parted. Beyond the Ashen Reach stands the Hollow Spire, and in it, the Lantern King.',
     steps: [
-      { t: 'Pass the Gloam Gate', ev: 'reach', poi: 'campAsh', r: 9, at: 'poi:gate' },
+      { t: 'Pass the Gloam Gate and cross the Ashen Reach', ev: 'reach', poi: 'campAsh', r: 9, at: 'poi:campAsh' },
       { t: 'Enter the Hollow Spire', ev: 'enter', id: 'spire', at: 'poi:spire' },
       { t: 'Confront the Lantern King', ev: 'kill', mid: 'lanternking', n: 1, at: 'dun:boss', dun: 'spire' },
       { t: 'Decide the fate of the Great Lantern', ev: 'flag', flag: 'ending', at: 'dun:boss', dun: 'spire' },
-    ], reward: { xpLv: 1.5, gold: 500 } },
+    ], reward: { xpLv: 1.0, gold: 500 } },
   m_after: { main: true, name: 'What Light Remains', desc: 'The chapter is closed, but the Gloam still seeps through Rifts in the world.',
     steps: [
       { t: 'Speak with Elder Maren in Emberrest', ev: 'talk', id: 'elder', at: 'npc:elder' },
@@ -48,18 +48,18 @@ export const QUESTS = {
       { t: 'Win a match against any opponent', ev: 'cardwin', n: 1, at: 'npc:rook' },
     ], reward: { xpLv: 0.4, gold: 50, mats: { packCard: 2 } } },
   s_champion: { name: 'The Tavern Champion', desc: 'Vex has not lost a game of Kindle in nine years. She is bored. Entertain her.',
-    steps: [{ t: 'Defeat Vex at Kindle', ev: 'cardwin', id: 'champion_vex', n: 1, at: 'npc:vex' }], reward: { xpLv: 1, gold: 400, mats: { packCard: 5 } } },
+    steps: [{ t: 'Defeat Vex at Kindle', ev: 'cardwin', id: 'champion_vex', n: 1, at: 'npc:vex' }], reward: { xpLv: 0.6, gold: 400, mats: { packCard: 5 } } },
   s_fish: { name: 'The One That Got Away', desc: 'Old Pim has fished the pond for thirty years, chasing a glow beneath the water.',
     steps: [
       { t: 'Catch 3 fish (find ripples on the water)', ev: 'fish', n: 3, at: 'poi:pond' },
       { t: 'Catch the Lanternfish', ev: 'fish', id: 'fish_gold', n: 1, at: 'poi:pond' },
       { t: 'Show Pim the Lanternfish', ev: 'talk', id: 'fisher', at: 'npc:fisher' },
-    ], reward: { xpLv: 1, gold: 150, legend: 'wickring' } },
+    ], reward: { xpLv: 0.6, gold: 150, legend: 'wickring' } },
   s_smith: { name: 'Star-iron', desc: 'Something fell from the sky over Frostpeak last winter. Brann wants a piece of it.',
     steps: [
       { t: 'Gather Star-iron from the crater on Frostpeak', ev: 'have', id: 'stariron', n: 3, at: 'poi:orefield' },
       { t: 'Bring the Star-iron to Brann', ev: 'talk', id: 'smith', at: 'npc:smith' },
-    ], reward: { xpLv: 1, gold: 100, legend: 'stariron', take: { stariron: 3 } } },
+    ], reward: { xpLv: 0.6, gold: 100, legend: 'stariron', take: { stariron: 3 } } },
   s_cook: { name: 'Hearth and Home', desc: 'Hesta will teach you to cook, if you bring her something worth cooking.',
     steps: [
       { t: 'Bring Hesta 2 Raw Meat and 2 Glowleaf', ev: 'have2', needs: { meat: 2, herb: 2 }, at: 'npc:cook' },
@@ -69,21 +69,21 @@ export const QUESTS = {
     steps: [
       { t: 'Slay the Blightbark in the grove', ev: 'kill', tag: 'blightbark', n: 1, at: 'poi:grove' },
       { t: 'Return to the hermit', ev: 'talk', id: 'hermit', at: 'npc:hermit' },
-    ], reward: { xpLv: 1, gold: 120, item: { slot: 'charm', minRarity: 3 } } },
+    ], reward: { xpLv: 0.6, gold: 120, item: { slot: 'charm', minRarity: 3 } } },
   s_witch: { name: 'What the Marsh Keeps', desc: 'A husk in the old ruins still answers to its name. The marsh-witch thinks he can be brought back. Others would call it mercy to end him.',
     steps: [
       { t: 'Find Captain Orrin in the marsh ruins', ev: 'talk', id: 'orrin', at: 'poi:ruins' },
       { t: 'Bring 3 Gloam Essence to the witch — or end Orrin\'s suffering', ev: 'flag', flag: 'orrinFate', at: 'npc:witch' },
-    ], reward: { xpLv: 1.2, gold: 100 } },
+    ], reward: { xpLv: 0.7, gold: 100 } },
   s_ghost: { name: 'The Watch That Never Ended', desc: 'A watchman\'s ghost still waits on Frostpeak for a signal that never came.',
     steps: [
       { t: 'Light the three signal braziers: dawn, noon, then dusk', ev: 'flag', flag: 'towerLit', at: 'poi:tower' },
       { t: 'Speak with the watchman', ev: 'talk', id: 'ghost', at: 'npc:ghost' },
-    ], reward: { xpLv: 1, item: { slot: 'helm', minRarity: 3 } } },
+    ], reward: { xpLv: 0.6, item: { slot: 'helm', minRarity: 3 } } },
   s_tablets: { name: 'Words of the Wickbearers', desc: 'Stone tablets left by those who carried the lantern before you. Each one read makes you a little more.',
-    steps: [{ t: 'Find the lore tablets', ev: 'tablet', n: 8 }], reward: { xpLv: 1.5, legend: 'hollowlantern' } },
+    steps: [{ t: 'Find the lore tablets', ev: 'tablet', n: 8 }], reward: { xpLv: 1, legend: 'hollowlantern' } },
   s_arena: { name: 'The Emberrest League', desc: 'Odo runs a friendly league for companions. Mostly friendly.',
-    steps: [{ t: 'Win league matches at the Arena', ev: 'arena', n: 5, at: 'inter:arena' }], reward: { xpLv: 1, gold: 300, pet: 'slimeking' } },
+    steps: [{ t: 'Win league matches at the Arena', ev: 'arena', n: 5, at: 'inter:arena' }], reward: { xpLv: 0.6, gold: 300, pet: 'slimeking' } },
   s_hunts: { name: 'The Night Hunts', desc: 'With the King gone, old things grow bold after dark. Three Gloamlords prowl the wilds at night.',
     steps: [{ t: 'Slay the Gloamlords (they appear only at night)', subs: [
       { t: 'Old Tusk — Goldenreach', flag: 'hunt_oldtusk', at: 'poi:hunt1' },

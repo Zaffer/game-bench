@@ -88,9 +88,9 @@ const IMPL = {
   firebolt(p, aim, r) {
     const n = r >= 5 ? [-0.2, 0, 0.2] : [0];
     for (const off of n) {
-      const [d, crit] = sdmg(p, 170 + 20 * r, true);
+      const [d, crit] = sdmg(p, 150 + 18 * r, true);
       const dd = d * p.stats.elemMult * (off ? 0.7 : 1);
-      spawnProj({ x: p.x + Math.cos(aim.ang) * 0.5, y: p.y + Math.sin(aim.ang) * 0.5, ang: aim.ang + off, spd: 15, team: 0, src: p, dmg: dd, crit, elem: 'fire', kind: 'fire', life: 0.75, skill: true, scale: 1.2, kb: 3, status: ['burn', 4, dd * 0.2], aoe: { r: r >= 3 ? 2.2 : 1.6, dmg: dd * 0.8 } });
+      spawnProj({ x: p.x + Math.cos(aim.ang) * 0.5, y: p.y + Math.sin(aim.ang) * 0.5, ang: aim.ang + off, spd: 15, team: 0, src: p, dmg: dd, crit, elem: 'fire', kind: 'fire', life: 0.75, skill: true, scale: 1.2, kb: 3, status: ['burn', 4, dd * 0.2], aoe: { r: r >= 3 ? 2.2 : 1.6, dmg: dd * 0.6 } });
     }
     sfx('fire');
   },

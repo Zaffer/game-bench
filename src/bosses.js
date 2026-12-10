@@ -35,7 +35,7 @@ export const BOSS_AI = {
       phaseCheck(m, [0.5], () => { roar(m, 'THE ROOTS HUNGER'); m.moveCd = 1.2; });
       // living vines feed her
       const vines = minions(m).length;
-      if (vines && m.hp < m.maxHp) { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.0035 * vines * dt); if ((m._ht = (m._ht || 0) - dt) <= 0) { m._ht = 2.2; say(m, 'VINES FEED HER', '#94c55c'); for (const v of minions(m)) addFx({ kind: 'bolt', x: v.x, y: v.y, x2: m.x, y2: m.y, col: '#94c55c', life: 0.3 }); } }
+      if (vines && m.hp < m.maxHp) { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.002 * vines * dt); if ((m._ht = (m._ht || 0) - dt) <= 0) { m._ht = 2.2; say(m, 'VINES FEED HER', '#94c55c'); for (const v of minions(m)) addFx({ kind: 'bolt', x: v.x, y: v.y, x2: m.x, y2: m.y, col: '#94c55c', life: 0.3 }); } }
       if (runSeq(m, dt)) return;
       m.moveCd -= dt; if (m.moveCd > 0) return;
       const p2 = m.phase >= 2;
@@ -48,27 +48,27 @@ export const BOSS_AI = {
       const dm = m.dmg;
       if (mv === 'sweep') {
         const a = angTo(m, t);
-        seq(m, [[0, () => { spawnZone({ shape: 'cone', x: m.x, y: m.y, ang: a, arc: 2.3, r: 5.4, delay: 0.85, dmg: dm * 1.3, elem: 'verdant', team: 1, src: m, kb: 8, heavy: true, status: ['poison', 4, dm * 0.15] }); sfxAt('telegraph', m.x, m.y); }],
+        seq(m, [[0, () => { spawnZone({ shape: 'cone', x: m.x, y: m.y, ang: a, arc: 2.3, r: 5.4, delay: 0.85, dmg: dm * 1.3, elem: 'verdant', team: 1, src: m, kb: 8, heavy: true, status: ['poison', 4, dm * 0.06] }); sfxAt('telegraph', m.x, m.y); }],
           [p2 ? 1.0 : 99, () => spawnZone({ shape: 'cone', x: m.x, y: m.y, ang: a + Math.PI, arc: 2.3, r: 5.4, delay: 0.7, dmg: dm * 1.3, elem: 'verdant', team: 1, src: m, kb: 8, heavy: true })], [0.9, () => {}]].filter((s) => s[0] < 90));
         m.moveCd = p2 ? 0.9 : 1.5;
       } else if (mv === 'volley') {
         const steps = [];
-        for (let b = 0; b < (p2 ? 4 : 3); b++) steps.push([b ? 0.42 : 0.3, () => { const a = angTo(m, G.player); for (let i = -3; i <= 3; i++) spawnProj({ x: m.x, y: m.y, z: 20, ang: a + i * 0.2, spd: 8.5, team: 1, src: m, dmg: dm * 0.7, elem: 'verdant', kind: 'thorn', life: 1.5, status: ['poison', 3, dm * 0.12] }); sfxAt('bow', m.x, m.y, { pitch: 0.7 }); }]);
+        for (let b = 0; b < (p2 ? 4 : 3); b++) steps.push([b ? 0.42 : 0.3, () => { const a = angTo(m, G.player); for (let i = -3; i <= 3; i++) spawnProj({ x: m.x, y: m.y, z: 20, ang: a + i * 0.2, spd: 8.5, team: 1, src: m, dmg: dm * 0.42, elem: 'verdant', kind: 'thorn', life: 1.5, status: ['poison', 3, dm * 0.05] }); sfxAt('bow', m.x, m.y, { pitch: 0.7 }); }]);
         seq(m, steps); m.moveCd = 1.4;
       } else if (mv === 'roots') {
         const steps = [];
-        for (let i = 0; i < (p2 ? 7 : 5); i++) steps.push([i ? 0.34 : 0.1, () => { const p = G.player; spawnZone({ shape: 'circle', x: p.x + (p.moving ? Math.cos(p.facing) * 0.8 : 0), y: p.y + (p.moving ? Math.sin(p.facing) * 0.8 : 0), r: 1.35, delay: 0.75, dmg: dm * 1.0, elem: 'verdant', team: 1, src: m, kb: 3, status: ['root', 0.9, 0] }); }]);
+        for (let i = 0; i < (p2 ? 7 : 5); i++) steps.push([i ? 0.34 : 0.1, () => { const p = G.player; spawnZone({ shape: 'circle', x: p.x + (p.moving ? Math.cos(p.facing) * 0.8 : 0), y: p.y + (p.moving ? Math.sin(p.facing) * 0.8 : 0), r: 1.35, delay: 0.8, dmg: dm * 0.8, elem: 'verdant', team: 1, src: m, kb: 3, status: ['root', 0.9, 0] }); }]);
         seq(m, steps); m.moveCd = 1.6;
       } else if (mv === 'vines') {
         seq(m, [[0.5, () => { say(m, 'RISE, MY CHILDREN', '#94c55c'); summon(m, 'vine', p2 ? 3 : 2, 3.5, 6, { hp: 1 }); }]]); m.moveCd = 1.8;
       } else if (mv === 'rain') {
         const steps = [];
-        for (let i = 0; i < 12; i++) steps.push([i ? 0.16 : 0.2, () => { const [x, y] = i % 3 === 0 ? [G.player.x, G.player.y] : arenaPt(m, 1.5, 7); spawnZone({ shape: 'circle', x, y, r: 1.5, delay: 0.95, dmg: dm * 0.9, elem: 'verdant', team: 1, src: m, dur: 2.5, tick: 0.5, tickDmg: dm * 0.2, gcol: 'rgba(148,197,92,0.25)', partC: '#94c55c' }); }]);
+        for (let i = 0; i < 12; i++) steps.push([i ? 0.16 : 0.2, () => { const [x, y] = i % 3 === 0 ? [G.player.x, G.player.y] : arenaPt(m, 1.5, 7); spawnZone({ shape: 'circle', x, y, r: 1.5, delay: 1.0, dmg: dm * 0.8, elem: 'verdant', team: 1, src: m, dur: 2.5, tick: 0.5, tickDmg: dm * 0.12, gcol: 'rgba(148,197,92,0.25)', partC: '#94c55c' }); }]);
         seq(m, steps); m.moveCd = 2.0;
       } else if (mv === 'inhale') {
         say(m, 'SHE INHALES — GET CLEAR', '#ff8a70'); sfxAt('gloam', m.x, m.y);
         const pull = spawnZone({ shape: 'circle', x: m.x, y: m.y, r: 9, dmg: 0, team: 1, src: m, dur: 1.7, tick: 0.03, fx: false, gcol: 'rgba(148,197,92,0.06)', onTick: (e) => { const dd = dist(e.x, e.y, m.x, m.y) || 1; if (dd > 1.2 && !(e.iframes > 0)) moveEnt(e, ((m.x - e.x) / dd) * 5.2 * 0.03, ((m.y - e.y) / dd) * 5.2 * 0.03); } });
-        seq(m, [[0.3, () => spawnZone({ shape: 'circle', x: m.x, y: m.y, r: 3.6, delay: 1.5, dmg: dm * 2.0, elem: 'verdant', team: 1, src: m, kb: 10, heavy: true, boom: true })], [1.9, () => { pull.dead = true; }]]);
+        seq(m, [[0.3, () => spawnZone({ shape: 'circle', x: m.x, y: m.y, r: 3.6, delay: 1.5, dmg: dm * 1.6, elem: 'verdant', team: 1, src: m, kb: 10, heavy: true, boom: true })], [1.9, () => { pull.dead = true; }]]);
         m.moveCd = 1.8;
       }
     },

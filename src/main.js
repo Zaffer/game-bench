@@ -29,6 +29,7 @@ const SAVE_KEY = 'wickbound_save_v1', SET_KEY = 'wickbound_settings_v1';
 const DAY_LEN = 840;
 const screenRoot = () => document.getElementById('screen-root');
 G.isNight = isNight; G.xpToNext = xpToNext; G.frame = 0;
+G.tele = { dmgTaken: 0, flasks: 0, bosses: [], levels: [], src: {}, deathsAt: [] }; G.onFlask = () => { G.tele.flasks++; };
 
 // ---------------------------------------------------------------- map transitions
 export function enterMap(map, x, y, o = {}) {
@@ -121,10 +122,10 @@ G.onKill = (t, o = {}) => {
   if (G.bountyKill) G.bountyKill(t);
   if (G.rift && G.riftKill) G.riftKill(t);
   onMonsterKilled(t);
-  if (t === G.boss) { G.boss = null; zoneT = 0; }
+  if (t === G.boss) { const c = G.tele.cur; if (c) G.tele.bosses.push({ name: c.name, lvl: c.lvl, plvl: c.plvl, dur: Math.round(G.time - c.t0), dmgTakenPct: Math.round(((G.tele.dmgTaken - c.dmg0) / p.maxHp) * 100), flasks: G.tele.flasks - c.fl0, deaths: p.deaths - c.d0 }); G.boss = null; zoneT = 0; }
 };
-G.onBossAggro = (m) => { if (m.def.mini && G.boss) return; G.boss = m; music(m.def.music || 'boss'); banner(m.def.title || '', m.name, 'warn'); };
-G.onLevel = (lv) => { hint('level'); if (lv === 3) toast('Tip: every discipline is open to you. Mix skills freely.', 'info'); save(); };
+G.onBossAggro = (m) => { if (m.def.mini && G.boss) return; G.boss = m; G.tele.cur = { name: m.name, lvl: m.level, plvl: G.player.level, t0: G.time, dmg0: G.tele.dmgTaken, fl0: G.tele.flasks, d0: G.player.deaths }; music(m.def.music || 'boss'); banner(m.def.title || '', m.name, 'warn'); };
+G.onLevel = (lv) => { G.tele.levels.push([lv, Math.round(G.time), G.player.kills]); hint('level'); if (lv === 3) toast('Tip: every discipline is open to you. Mix skills freely.', 'info'); save(); };
 G.onItem = (it) => { if (it.rarity >= 1) hint('loot'); };
 G.grantReward = (r, Q) => {
   const p = G.player;
@@ -178,6 +179,7 @@ G.openGateCinematic = () => {
 };
 G.onPlayerDeath = () => {
   const p = G.player;
+  G.tele.deathsAt.push(`${G.map.id}@${Math.round(G.time)} L${p.level} by ${p.lastHurtBy ? p.lastHurtBy.name : '?'}`);
   G.mode = 'dead';
   const lost = Math.floor(p.gold * 0.25);
   p.gold -= lost;
@@ -381,7 +383,7 @@ function updateFocus() {
   for (const it of m.inter) {
     if (!it.use || it.hidden) continue;
     const d = dist(p.x, p.y, it.x, it.y);
-    if (d > (it.reach || 1.7)) continue;
+    if (d > (it.reach || 1.9)) continue;
     const pr = typeof it.prompt === 'function' ? it.prompt() : it.prompt;
     if (!pr) continue;
     if (d < bd) { bd = d; best = it; }
@@ -429,6 +431,7 @@ function simulate(sec) { // advance the simulation by sec seconds (used by the l
   let n = Math.round(sec / STEP);
   while (n-- > 0) {
     pollInput(STEP); uiNav();
+    if (G.uiTick) G.uiTick(STEP);
     if (G.mode === 'play' || G.mode === 'dead') {
       const paused = (uiOpen() || G.screen) && !G.netActive;
       if (G.hitstop > 0) { G.hitstop -= STEP; updateHUD(STEP); }

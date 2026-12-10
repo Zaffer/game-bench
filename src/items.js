@@ -198,7 +198,7 @@ export function updateDrops(dt) {
   if (!p) return;
   for (const d of G.drops) {
     d.t += dt;
-    if (d.z > 0 || d.vz > 0) { d.z += d.vz * dt; d.vz -= 400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (!G.map.free(d.x, d.y, 0.1)) { d.x -= d.vx * dt; d.y -= d.vy * dt; d.vx = d.vy = 0; } if (d.z <= 0) { d.z = 0; d.vz = 0; d.vx = d.vy = 0; } continue; }
+    if (d.z > 0 || d.vz > 0) { d.z += d.vz * dt; d.vz -= 400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (!G.map.free(d.x, d.y, 0.1)) { d.x -= d.vx * dt; d.y -= d.vy * dt; d.vx = d.vy = 0; } if (d.z <= 0) { d.z = 0; d.vz = 0; d.vx = d.vy = 0; if (!G.map.free(d.x, d.y, 0.2)) { const f = G.map.nearestFree(d.x, d.y, 3); d.x = f[0]; d.y = f[1]; } } continue; }
     if (p.dead) continue;
     const dd = dist(p.x, p.y, d.x, d.y);
     const auto = d.kind !== 'item' || G.settings.autoLoot;

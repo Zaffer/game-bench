@@ -99,6 +99,7 @@ const METHODS = {
     if (elem === 'phys') m *= 1 - s.armor / (s.armor + 50 + 15 * lv);
     else m *= (1 - Math.min(0.6, s.res / 100)) * (1 - 0.5 * s.armor / (s.armor + 50 + 15 * lv));
     if (this.roll) m *= 0.6;
+    if (G.time - (this._bigHitT || -9) < 0.4) m *= 0.45; // brief mercy after a heavy blow so overlapping hits can't delete you
     return m;
   },
   addBuff(b) { // {id, name, dur, ...stats}
@@ -288,6 +289,8 @@ const METHODS = {
     this.combatT = G.time;
   },
   onHurt(dmg, o) {
+    if (!o.dot && dmg > this.maxHp * 0.14 && G.time - (this._bigHitT || -9) > 0.4) this._bigHitT = G.time;
+    if (G.tele) { G.tele.dmgTaken += dmg; const k = (o.src && o.src.name ? o.src.name : '?') + (o.dot ? ' (dot)' : ''); G.tele.src[k] = (G.tele.src[k] || 0) + dmg; }
     this.combatT = G.time; this.staDelay = Math.max(this.staDelay, 0.3);
     const s = this.stats;
     if (!o.dot && o.src && o.src.hp !== undefined) {
@@ -391,6 +394,13 @@ const METHODS = {
       if (this.stepT <= 0) { this.stepT = 0.3; sfx('step', { vol: 0.25 }); if (ter && ter.slow) part(this.x, this.y, 1, 0, 0, 20, 0.3, '#5a8c7c', 2, 60); }
     }
     applyKnockback(this, dt);
+    for (const e of G.ents) {
+      if (!e.isMon || e.dead || e.fly || e.jumpZ) continue;
+      const dx = this.x - e.x, dy = this.y - e.y, rr = (this.r + e.r) * 0.8;
+      if (Math.abs(dx) > rr || Math.abs(dy) > rr) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < rr) { const push = (rr - d) * (e.boss || e.def.big || e.def.obj ? 1 : 0.5); if (d > 0.01) moveEnt(this, (dx / d) * push, (dy / d) * push); else moveEnt(this, push, 0); }
+    }
     this.updateDir();
   },
   updateDir() {
@@ -405,7 +415,7 @@ const METHODS = {
     if (fresh && G.findInteractAt) { const it = G.findInteractAt(wx, wy); if (it) { this.auto = { type: 'interact', target: it, repath: 0 }; return; } }
     if (this.auto && this.auto.type === 'attack' && !fresh) return;
     if (fresh || !this.auto || this.auto.type !== 'move' || dist(this.auto.tx, this.auto.ty, wx, wy) > 0.8) {
-      const direct = G.map.los(this.x, this.y, wx, wy) && G.map.free(wx, wy, 0.3);
+      const direct = G.map.free(wx, wy, 0.3) && G.map.walkLine(this.x, this.y, wx, wy);
       this.auto = { type: 'move', tx: wx, ty: wy, path: direct ? [[wx, wy]] : G.map.path(this.x, this.y, wx, wy, 2500), i: 0 };
       if (fresh) G.moveMarker = { x: wx, y: wy, t: 0.5 };
     }
@@ -425,15 +435,15 @@ const METHODS = {
     } else if (a.type === 'interact') {
       const t = a.target;
       if (!t || t.gone) { this.auto = null; return [0, 0, wantAtk]; }
-      if (dist(this.x, this.y, t.x, t.y) < (t.reach || 1.5)) { this.auto = null; if (G.interactWith) G.interactWith(t); return [0, 0, wantAtk]; }
+      if (dist(this.x, this.y, t.x, t.y) < (t.reach || 1.9)) { this.auto = null; if (G.interactWith) G.interactWith(t); return [0, 0, wantAtk]; }
       tx = t.x; ty = t.y;
     } else { tx = a.tx; ty = a.ty; }
     // follow path, repathing for moving targets
     if (a.type !== 'move') {
       a.repath -= dt;
-      if (a.repath <= 0 || !a.path) { a.repath = 0.4; a.path = G.map.los(this.x, this.y, tx, ty) ? [[tx, ty]] : G.map.path(this.x, this.y, tx, ty, 2500); a.i = 0; }
+      if (a.repath <= 0 || !a.path) { a.repath = 0.4; a.path = G.map.walkLine(this.x, this.y, tx, ty, 1.2) ? [[tx, ty]] : G.map.path(this.x, this.y, tx, ty, 2500); a.i = 0; }
     }
-    if (!a.path || !a.path.length) { if (a.type === 'move') this.auto = null; return [0, 0, wantAtk]; }
+    if (!a.path || !a.path.length) { if (a.type === 'move') { this.auto = null; return [0, 0, wantAtk]; } a.path = [[tx, ty]]; a.i = 0; }
     let n = a.path[a.i];
     while (n && dist(this.x, this.y, n[0], n[1]) < (a.i === a.path.length - 1 ? stopAt : 0.45)) { a.i++; n = a.path[a.i]; }
     if (!n) { if (a.type === 'move') this.auto = null; return [0, 0, wantAtk]; }

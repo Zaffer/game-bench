@@ -106,6 +106,17 @@ export class GameMap {
     }
     return true;
   }
+  // is the straight line walkable? (ignores the last `slack` tiles so solid targets can be approached)
+  walkLine(x0, y0, x1, y1, slack = 0) {
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.ceil(d * 3);
+    for (let i = 1; i < n; i++) {
+      const t = i / n; if (d * (1 - t) < slack) break;
+      const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      if (!this.free(x, y, 0.24)) return false;
+    }
+    return true;
+  }
   // can a circle of radius r stand at (x,y)?
   free(x, y, r = 0.28) {
     const x0 = Math.floor(x - r), x1 = Math.floor(x + r), y0 = Math.floor(y - r), y1 = Math.floor(y + r);
@@ -454,11 +465,26 @@ export function genDungeon(id, opts) {
     edges.push(best); conn.push(best.b); rest.splice(rest.indexOf(best.b), 1);
   }
   for (let i = 0; i < 2; i++) { const a = rng.pick(rooms), b = rng.pick(rooms); if (a !== b && a !== boss && b !== boss) edges.push({ a, b }); }
+  // corridors are routed with a small Dijkstra so they never tunnel through the (sealed) boss room
   const corridor = (a, b) => {
-    let x = a.cx, y = a.cy;
-    const horizFirst = rng.chance(0.5);
-    const step = (tx, ty) => { while (x !== tx || y !== ty) { if (x !== tx) x += Math.sign(tx - x); else y += Math.sign(ty - y); for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (m.inb(x + dx, y + dy) && !m.t[(y + dy) * W + x + dx]) m.t[(y + dy) * W + x + dx] = th.floor; } };
-    if (horizFirst) { step(b.cx, a.cy); step(b.cx, b.cy); } else { step(a.cx, b.cy); step(b.cx, b.cy); }
+    const avoid = (x, y) => boss && a !== boss && b !== boss && x >= boss.x - 3 && x < boss.x + boss.w + 3 && y >= boss.y - 3 && y < boss.y + boss.h + 3;
+    const start = a.cy * W + a.cx, goal = b.cy * W + b.cx;
+    const cost = new Float32Array(W * H).fill(1e9), came = new Int32Array(W * H).fill(-1);
+    const open = new Heap(); cost[start] = 0; open.push(start, 0);
+    while (open.size) {
+      const cur = open.pop(); if (cur === goal) break;
+      const cx = cur % W, cy = (cur / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 2 || ny < 2 || nx >= W - 3 || ny >= H - 3 || avoid(nx, ny)) continue;
+        const ni = ny * W + nx;
+        const turn = came[cur] >= 0 && (cur - came[cur]) !== (ni - cur) ? 0.6 : 0;
+        const c = cost[cur] + (m.t[ni] ? 0.4 : 1) + turn + rng.next() * 0.05;
+        if (c < cost[ni]) { cost[ni] = c; came[ni] = cur; open.push(ni, c + Math.abs(nx - b.cx) + Math.abs(ny - b.cy)); }
+      }
+    }
+    let c = goal;
+    while (c !== -1) { const x = c % W, y = (c / W) | 0; for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (m.inb(x + dx, y + dy) && !m.t[(y + dy) * W + x + dx]) m.t[(y + dy) * W + x + dx] = th.floor; if (c === start) break; c = came[c]; }
   };
   for (const e of edges) corridor(e.a, e.b);
   // pools / hazards
@@ -500,7 +526,7 @@ export function genDungeon(id, opts) {
 export function roomFreeSpot(m, r, rng, margin = 1) {
   for (let k = 0; k < 60; k++) {
     const x = rng.int(r.x + margin, r.x + r.w - 1 - margin), y = rng.int(r.y + margin, r.y + r.h - 1 - margin);
-    if (!m.isSolid(x, y) && !m.inter.some((it) => Math.floor(it.x) === x && Math.floor(it.y) === y)) return [x + 0.5, y + 0.5];
+    if (!m.isSolid(x, y) && !m.inter.some((it) => Math.abs(it.x - x - 0.5) < 2.1 && Math.abs(it.y - y - 0.5) < 2.1)) return [x + 0.5, y + 0.5];
   }
   return [r.cx + 0.5, r.cy + 0.5];
 }
