@@ -26,6 +26,7 @@ export class HudController {
       bossName: document.getElementById('boss-name'),
       bossHpText: document.getElementById('boss-hp-text'),
       bossFill: document.getElementById('boss-hp-fill'),
+      bossPostureFill: document.getElementById('boss-posture-fill'),
       minimap: document.getElementById('minimap-canvas'),
       fishingOverlay: document.getElementById('fishing-overlay'),
       fishZone: document.getElementById('fish-zone'),
@@ -38,6 +39,7 @@ export class HudController {
     this._setupTouchJoystick();
     this._setupTouchButtons();
     this._lastSkillKey = '';
+    this._lastBuffKey = '';
   }
 
   _setupTouchJoystick() {
@@ -132,7 +134,11 @@ export class HudController {
     if (p.buffs.wellFed > 0) pills.push(`🍲 Well-Fed ${Math.ceil(p.buffs.wellFed)}s`);
     if (g.player2 && g.player2.active) pills.push('🎮 P2 Co-op Active');
     if (g.mp.mode !== 'offline') pills.push(`🌐 Room ${g.mp.roomId} (${g.remotePeers.size + 1}p)`);
-    this.els.buffs.innerHTML = pills.map((t) => `<span class="buff-pill">${t}</span>`).join('');
+    const buffKey = pills.join('|');
+    if (buffKey !== this._lastBuffKey) {
+      this._lastBuffKey = buffKey;
+      this.els.buffs.innerHTML = pills.map((t) => `<span class="buff-pill">${t}</span>`).join('');
+    }
 
     // Biome & Quest
     const biome = g.getCurrentBiome();
@@ -163,6 +169,10 @@ export class HudController {
       this.els.bossName.textContent = `${boss.name}${boss.phase === 2 ? ' — PHASE II' : ''}`;
       this.els.bossHpText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
       this.els.bossFill.style.width = `${clamp((boss.hp / boss.maxHp) * 100, 0, 100)}%`;
+      if (this.els.bossPostureFill) {
+        const posturePct = clamp((1 - boss.posture / boss.maxPosture) * 100, 0, 100);
+        this.els.bossPostureFill.style.width = `${posturePct}%`;
+      }
     } else {
       this.els.bossBar.classList.remove('visible');
     }

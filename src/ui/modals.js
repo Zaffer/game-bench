@@ -5,7 +5,7 @@ import { ACTIVE_SKILLS, SUPPORT_RUNES, CONSTELLATION_NODES } from '../data/skill
 import { CONSUMABLES, MATERIALS, forgeRecipes } from '../data/items.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { MAIN_QUEST_STAGES, BOUNTY_CONTRACTS } from '../data/quests.js';
-import { PET_SPECIES, getPetCombatStats } from '../data/pets.js';
+import { PET_SPECIES, createPetInstance, getPetCombatStats } from '../data/pets.js';
 import { TCG_CARDS, TCG_OPPONENTS } from '../data/cards.js';
 import { equipItem, salvageItem, temperEquipped, craftForgeRecipe, brewConsumable, useConsumable, canUnlockNode, unlockNode, respecConstellation } from '../systems/progression.js';
 import { trainPet, feedPet, evolvePet, startPetBattle, stepPetBattle } from '../systems/petSystem.js';
@@ -119,6 +119,7 @@ export class ModalManager {
 
     const focusables = [...this.bodyEl.querySelectorAll('button:not(:disabled)')];
     if (!focusables.length) return;
+    if (this.focusIndex >= focusables.length) this.focusIndex = 0;
     if (input.actionJustPressed('uiDown') || input.actionJustPressed('uiRight')) {
       this.focusIndex = (this.focusIndex + 1) % focusables.length;
       this._applyFocus(focusables);
@@ -434,6 +435,10 @@ export class ModalManager {
                 <button class="btn btn-teal" data-feed="fish_abyss">🐍 Abyssal Eel (${g.materials.fish_abyss || 0})</button>
               </div>
               ${!activePet.evolved ? `<button class="btn btn-gold" id="btn-evolve-pet">✨ Evolve into ${PET_SPECIES[activePet.speciesId].evolvedName} (Req: Lv3 or 40 Bond)</button>` : '<div class="buff-pill">★ Fully Evolved Master Familiar!</div>'}
+              <hr style="border-color:#352b4a;margin:12px 0">
+              <h4>🥚 Spirit Egg Hatchery</h4>
+              <p style="font-size:11px;color:#bfb5d4;margin:4px 0 8px 0">Hatch a random unowned Spirit Familiar right at the Ranch! (80g + 2 Ember Dust)</p>
+              <button class="btn btn-teal" id="btn-hatch-pet">🥚 Hatch Mystery Familiar (80g, 2✨)</button>
             ` : '<p>No pets yet!</p>'}
           </div>
         </div>
@@ -486,6 +491,23 @@ export class ModalManager {
     this.bodyEl.querySelectorAll('[data-train]').forEach((b) => b.addEventListener('click', () => { const r = trainPet(g, g.activePetId, b.getAttribute('data-train')); g.showToast(r.msg); this.render(); }));
     this.bodyEl.querySelectorAll('[data-feed]').forEach((b) => b.addEventListener('click', () => { const r = feedPet(g, g.activePetId, b.getAttribute('data-feed')); g.showToast(r.msg); this.render(); }));
     document.getElementById('btn-evolve-pet')?.addEventListener('click', () => { const r = evolvePet(g, g.activePetId); g.showToast(r.msg); this.render(); });
+    document.getElementById('btn-hatch-pet')?.addEventListener('click', () => {
+      if (g.player.gold < 80 || (g.materials.ember_dust || 0) < 2) {
+        audio.play('error'); g.showToast('Need 80g and 2 Ember Dust to hatch a Spirit Egg!'); return;
+      }
+      const owned = new Set(g.pets.map((p) => p.speciesId));
+      const pool = Object.keys(PET_SPECIES).filter((id) => !owned.has(id));
+      const pickId = pool.length ? pool[Math.floor(Math.random() * pool.length)] : Object.keys(PET_SPECIES)[Math.floor(Math.random() * 6)];
+      g.player.gold -= 80;
+      g.materials.ember_dust -= 2;
+      const np = createPetInstance(pickId, Math.max(1, g.player.level));
+      g.pets.push(np);
+      g.activePetId = np.id;
+      audio.play('levelup');
+      g.showToast(`Hatched a Spirit Familiar: ${np.name}!`);
+      g.saveAuto();
+      this.render();
+    });
     this.bodyEl.querySelectorAll('[data-new-pb]').forEach((b) => b.addEventListener('click', () => { this.petBattle = startPetBattle(g, Number(b.getAttribute('data-new-pb'))); this.render(); }));
     this.bodyEl.querySelectorAll('[data-pb-move]').forEach((b) => b.addEventListener('click', () => { stepPetBattle(g, this.petBattle, Number(b.getAttribute('data-pb-move'))); this.render(); }));
   }
@@ -543,7 +565,10 @@ export class ModalManager {
     } else {
       content = `
         <div class="subcard">
-          <h4>Deck Builder (${g.tcg.deck.length}/10 cards) — Collection: ${g.tcg.collection.length}/${Object.keys(TCG_CARDS).length}</h4>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+            <h4 style="margin:0">Deck Builder (${g.tcg.deck.length}/10 cards) — Collection: ${g.tcg.collection.length}/${Object.keys(TCG_CARDS).length}</h4>
+            <button class="btn btn-gold" id="btn-buy-booster">🎁 Buy Tavern Booster Pack (60g)</button>
+          </div>
           <p style="font-size:12px;color:#b8add0">Click any unlocked card below to toggle it in your 10-card battle deck. Unlock rare Boss cards by defeating bosses, opening chests, and fishing!</p>
           <div class="grid-3">
             ${Object.values(TCG_CARDS).map((c) => {
@@ -571,6 +596,22 @@ export class ModalManager {
 
     document.getElementById('tab-tcg-play')?.addEventListener('click', () => { this.subTab = 'play'; this.render(); });
     document.getElementById('tab-tcg-deck')?.addEventListener('click', () => { this.subTab = 'deck'; this.render(); });
+    document.getElementById('btn-buy-booster')?.addEventListener('click', () => {
+      if (g.player.gold < 60) { audio.play('error'); g.showToast('Need 60g for a Tavern Booster Pack!'); return; }
+      g.player.gold -= 60;
+      const allIds = Object.keys(TCG_CARDS);
+      const unowned = allIds.filter((id) => !g.tcg.collection.includes(id));
+      const pulled = [];
+      for (let i = 0; i < 2; i++) {
+        const cid = unowned.length ? unowned.splice(Math.floor(Math.random() * unowned.length), 1)[0] : allIds[Math.floor(Math.random() * allIds.length)];
+        if (!g.tcg.collection.includes(cid)) g.tcg.collection.push(cid);
+        pulled.push(TCG_CARDS[cid].name);
+      }
+      audio.play('loot_legendary');
+      g.showToast(`Booster Opened: ${pulled.join(' & ')}!`);
+      g.saveAuto();
+      this.render();
+    });
     this.bodyEl.querySelectorAll('[data-tcg-opp]').forEach((b) => b.addEventListener('click', () => { this.tcgMatch = createCardMatch(g, b.getAttribute('data-tcg-opp')); this.selectedCardIdx = 0; this.render(); }));
     this.bodyEl.querySelectorAll('[data-sel-card]').forEach((b) => b.addEventListener('click', () => { this.selectedCardIdx = Number(b.getAttribute('data-sel-card')); this.render(); }));
     this.bodyEl.querySelectorAll('[data-play-lane]').forEach((b) => b.addEventListener('click', () => { playCardTurn(g, this.tcgMatch, this.selectedCardIdx, b.getAttribute('data-play-lane')); this.render(); }));
@@ -771,6 +812,13 @@ export class ModalManager {
               <button class="btn btn-teal" id="btn-apply-p2p-save" style="margin-top:6px">Apply Received Save</button>
             </div>
           ` : ''}
+          <hr style="border-color:#352b4a;margin:10px 0">
+          <h4>Display, Audio &amp; Controls</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button class="btn" id="btn-opt-music">🎵 Music: ${audio.musicEnabled ? 'ON' : 'OFF'}</button>
+            <button class="btn" id="btn-opt-tv">📺 TV Big UI: ${document.body.classList.contains('tv-mode') ? 'ON' : 'OFF'}</button>
+            <button class="btn" id="btn-opt-touch">📱 Touch Pad: ${g.input.touch.active ? 'ON' : 'AUTO'}</button>
+          </div>
         </div>
         <div class="subcard">
           <h4>Transfer Save Between Devices</h4>
@@ -845,6 +893,19 @@ export class ModalManager {
         g.pendingIncomingSave = null;
         this.closeModal();
       }
+    });
+    document.getElementById('btn-opt-music')?.addEventListener('click', () => {
+      audio.unlock();
+      audio.setMusicEnabled(!audio.musicEnabled);
+      this.render();
+    });
+    document.getElementById('btn-opt-tv')?.addEventListener('click', () => {
+      document.body.classList.toggle('tv-mode');
+      this.render();
+    });
+    document.getElementById('btn-opt-touch')?.addEventListener('click', () => {
+      g.input.touch.active = !g.input.touch.active;
+      this.render();
     });
   }
 

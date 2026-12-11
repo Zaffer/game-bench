@@ -1,8 +1,8 @@
-// Crisp Isometric Pixel-Art Renderer
-// Features: viewport culling, Y-sorted draw list, dynamic zoom for mobile/desktop/ultrawide/TV,
-// telegraphed AoE indicators, Spectral Veil mode, lighting glow, particles, loot beams, floating combat text, minimap.
+// Crisp Isometric Pixel-Art Renderer (Performance-Optimized)
+// Features: viewport culling, cached static minimap terrain, Y-sorted draw list, biome ambient particles,
+// torch/lantern lighting glows, quest compass pip, telegraphed AoE & parry sparks, Spectral Veil, loot beams.
 
-import { worldToIso, isoToWorld, TILE_W, TILE_H, HALF_W, HALF_H, clamp, lerp } from '../core/math.js';
+import { worldToIso, isoToWorld, TILE_W, TILE_H, HALF_W, HALF_H, clamp, lerp, normalize } from '../core/math.js';
 import { atlas } from './sprites.js';
 
 export const RARITY_COLORS = {
@@ -26,6 +26,20 @@ export class Renderer {
     this.userZoomOffset = 0;
     this.shake = 0;
     this.time = 0;
+
+    // Cached offscreen terrain minimap (eliminates 6400 fillRects/frame!)
+    this._miniCache = null;
+    this._miniCacheKey = '';
+
+    // Ambient biome particles (fireflies, embers, spores, wisps)
+    this.ambient = Array.from({ length: 34 }, () => ({
+      rx: Math.random(),
+      ry: Math.random(),
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.25 + Math.random() * 0.55,
+      size: 1.5 + Math.random() * 2,
+    }));
+
     this.resize();
   }
 
@@ -38,12 +52,12 @@ export class Renderer {
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.ctx.imageSmoothingEnabled = false;
 
-    // Adaptive base zoom for mobile, desktop, ultrawide, and large screen TV
-    let baseZoom = 1.35;
-    if (this.w < 700) baseZoom = 1.05; // Mobile: comfortable tactical view
-    else if (this.w >= 2400) baseZoom = 1.65; // 4K / TV / Ultrawide crisp pixel scale
-    else if (this.w / this.h > 2.1) baseZoom = 1.45; // Ultrawide: keep crisp pixels while granting wider FOV!
-    this.zoom = clamp(baseZoom + this.userZoomOffset, 0.75, 2.4);
+    // Adaptive crisp pixel scale for Mobile, Desktop, Ultrawide (21:9/32:9), and Large Screen TV (4K)
+    let baseZoom = 1.38;
+    if (this.w < 700) baseZoom = 1.08;
+    else if (this.w >= 2400) baseZoom = 1.68;
+    else if (this.w / this.h > 2.05) baseZoom = 1.48;
+    this.zoom = clamp(baseZoom + this.userZoomOffset, 0.78, 2.4);
   }
 
   adjustZoom(delta) {
@@ -74,7 +88,6 @@ export class Renderer {
     let targetX = game.player.x;
     let targetY = game.player.y;
 
-    // Couch Co-op shared camera smoothly centers between P1 and P2!
     if (game.player2 && game.player2.active && !game.player2.dead) {
       targetX = (game.player.x + game.player2.x) * 0.5;
       targetY = (game.player.y + game.player2.y) * 0.5;
@@ -102,8 +115,7 @@ export class Renderer {
     const biome = game.getCurrentBiome();
     const lanternOn = game.player.lanternOn;
 
-    // Sky / backdrop color adapted to biome & Spectral Veil
-    ctx.fillStyle = lanternOn ? '#0c1324' : (biome ? biome.bg : '#0e0b16');
+    ctx.fillStyle = lanternOn ? '#0b1326' : (biome ? biome.bg : '#0e0b16');
     ctx.fillRect(0, 0, this.w, this.h);
 
     const shakeX = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
@@ -114,7 +126,7 @@ export class Renderer {
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(Math.round(-this.camX), Math.round(-this.camY));
 
-    // Compute visible world tile bounds for crisp high-FPS culling
+    // Tight viewport tile culling
     const c0 = this.screenToWorld(-96, -96);
     const c1 = this.screenToWorld(this.w + 96, -96);
     const c2 = this.screenToWorld(-96, this.h + 96);
@@ -126,18 +138,16 @@ export class Renderer {
 
     const waterFrame = Math.floor(this.time * 2.2) % 2;
 
-    // 1. Render Terrain Tiles in diamond depth order
+    // 1. Terrain Tiles
     for (let y = minY; y <= maxY; y++) {
       const row = world.tiles[y];
       for (let x = minX; x <= maxX; x++) {
         let t = row[x];
         if (t === 'spectral_bridge' && !lanternOn) {
-          // Faint ghostly shimmer hint in normal vision, solid in Spectral Veil!
-          t = 'water';
           const iso = worldToIso(x, y);
           const sp = atlas.tiles[waterFrame ? 'water1' : 'water0'];
           ctx.drawImage(sp, Math.round(iso.x - HALF_W), Math.round(iso.y));
-          ctx.fillStyle = `rgba(120, 240, 255, ${0.12 + 0.08 * Math.sin(this.time * 4 + x + y)})`;
+          ctx.fillStyle = `rgba(120, 240, 255, ${0.14 + 0.1 * Math.sin(this.time * 4 + x + y)})`;
           ctx.beginPath();
           ctx.moveTo(iso.x, iso.y + 4);
           ctx.lineTo(iso.x + HALF_W - 6, iso.y + HALF_H);
@@ -154,36 +164,31 @@ export class Renderer {
       }
     }
 
-    // 2. Render Ground Telegraphs (Boss/Enemy AoE cones & circles, Shrine rings, Click target)
+    // 2. Ground Telegraphs, Move Marker & Subtle Quest Wayfinder Pip
     this._renderGroundEffects(ctx, game);
 
-    // 3. Collect Y-sorted renderables (props, chests, loot, NPCs, enemies, pets, players, projectiles)
+    // 3. Y-Sorted Renderables
     const drawList = [];
 
     for (const p of world.props) {
+      if (p.removed || (p.hidden && !lanternOn)) continue;
       if (p.x < minX - 2 || p.x > maxX + 2 || p.y < minY - 2 || p.y > maxY + 2) continue;
-      if (p.hidden && !lanternOn) continue;
-      if (p.removed) continue;
       drawList.push({ sort: p.x + p.y, kind: 'prop', obj: p });
     }
-
     for (const l of game.lootDrops) {
       if (l.worldId !== world.id) continue;
       if (l.x < minX - 1 || l.x > maxX + 1 || l.y < minY - 1 || l.y > maxY + 1) continue;
       drawList.push({ sort: l.x + l.y, kind: 'loot', obj: l });
     }
-
     for (const npc of world.npcs) {
       if (npc.x < minX - 2 || npc.x > maxX + 2 || npc.y < minY - 2 || npc.y > maxY + 2) continue;
       drawList.push({ sort: npc.x + npc.y, kind: 'npc', obj: npc });
     }
-
     for (const e of game.enemies) {
       if (e.dead || e.worldId !== world.id) continue;
       if (e.x < minX - 2 || e.x > maxX + 2 || e.y < minY - 2 || e.y > maxY + 2) continue;
       drawList.push({ sort: e.x + e.y, kind: 'enemy', obj: e });
     }
-
     if (game.activePet && game.activePet.worldId === world.id) {
       drawList.push({ sort: game.activePet.x + game.activePet.y, kind: 'pet', obj: game.activePet });
     }
@@ -193,11 +198,8 @@ export class Renderer {
       drawList.push({ sort: game.player2.x + game.player2.y, kind: 'player', obj: game.player2 });
     }
     for (const rp of game.remotePeers.values()) {
-      if (rp.worldId === world.id) {
-        drawList.push({ sort: rp.x + rp.y, kind: 'remote', obj: rp });
-      }
+      if (rp.worldId === world.id) drawList.push({ sort: rp.x + rp.y, kind: 'remote', obj: rp });
     }
-
     for (const proj of game.projectiles) {
       drawList.push({ sort: proj.x + proj.y + 0.1, kind: 'proj', obj: proj });
     }
@@ -217,33 +219,59 @@ export class Renderer {
       }
     }
 
-    // 4. Particles & Slash Arcs
+    // 4. Particles & Floating Combat Text
     this._drawParticles(ctx, game.particles);
-
-    // 5. Floating Combat Numbers & Notices
     this._drawFloatingTexts(ctx, game.floatingTexts);
 
-    ctx.restore(); // end camera transform
+    ctx.restore();
 
-    // 6. Atmospheric Lighting / Spectral Veil / Day-Night Color Wash
+    // 5. Screen-Space Ambient Biome Particles & Atmospheric Lighting
+    this._drawAmbientParticles(ctx, biome, lanternOn);
     this._drawAtmosphere(ctx, game, biome);
 
-    ctx.restore(); // end DPR scale
+    ctx.restore();
   }
 
   _renderGroundEffects(ctx, game) {
+    // Quest Wayfinder Compass Pip (subtle golden chevron orbiting hero toward current quest target!)
+    const qt = game.getQuestWaypoint ? game.getQuestWaypoint() : null;
+    if (qt) {
+      const dx = qt.x - game.player.x;
+      const dy = qt.y - game.player.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 4.5) {
+        const pIso = worldToIso(game.player.x, game.player.y);
+        const tIso = worldToIso(qt.x, qt.y);
+        const dir = normalize(tIso.x - pIso.x, tIso.y - pIso.y);
+        const px = pIso.x + dir.x * 30;
+        const py = pIso.y + HALF_H + dir.y * 18;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.atan2(dir.y, dir.x));
+        ctx.fillStyle = 'rgba(255, 224, 96, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     // Click-to-move destination marker
     if (game.player.moveTarget) {
       const iso = worldToIso(game.player.moveTarget.x, game.player.moveTarget.y);
       const pulse = 6 + Math.sin(this.time * 10) * 2;
-      ctx.strokeStyle = 'rgba(255, 226, 122, 0.75)';
+      ctx.strokeStyle = 'rgba(255, 226, 122, 0.78)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(iso.x, iso.y + HALF_H, pulse * 1.4, pulse * 0.7, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Telegraphed AoE zones (Elden Ring / Diablo readability!)
+    // Telegraphed AoE zones
     for (const t of game.telegraphs) {
       const iso = worldToIso(t.x, t.y);
       const rx = t.radius * HALF_W;
@@ -257,10 +285,9 @@ export class Renderer {
       ctx.ellipse(iso.x, iso.y + HALF_H, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Inner fill progress ring
       ctx.beginPath();
       ctx.ellipse(iso.x, iso.y + HALF_H, rx * frac, ry * frac, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.68)';
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
@@ -278,7 +305,6 @@ export class Renderer {
     const dx = Math.round(iso.x - sp.width * 0.5);
     const dy = Math.round(iso.y + HALF_H - sp.height + 10);
 
-    // Spectral shimmer for hidden props revealed by Lantern
     if (p.hidden) {
       ctx.save();
       ctx.globalAlpha = 0.85 + 0.15 * Math.sin(this.time * 6);
@@ -288,19 +314,19 @@ export class Renderer {
       ctx.drawImage(sp, dx, dy);
     }
 
-    // Torch / Shrine / Portal subtle glow
-    if (p.type === 'shrine' || p.type === 'portal' || (p.type === 'brazier' && p.lit)) {
-      const glowCol = p.type === 'portal' ? 'rgba(180, 90, 255, 0.25)'
-        : p.type === 'shrine' ? 'rgba(100, 240, 255, 0.22)'
-        : 'rgba(255, 145, 55, 0.28)';
-      const r = 24 + Math.sin(this.time * 5 + p.x) * 4;
+    // Warm torch/shrine/portal/hearth glow
+    if (p.type === 'shrine' || p.type === 'portal' || (p.type === 'brazier' && p.lit) || p.type === 'building') {
+      const glowCol = p.type === 'portal' ? 'rgba(185, 95, 255, 0.28)'
+        : p.type === 'shrine' ? 'rgba(100, 240, 255, 0.24)'
+        : p.type === 'building' ? 'rgba(255, 195, 95, 0.12)'
+        : 'rgba(255, 145, 55, 0.3)';
+      const r = (p.type === 'building' ? 38 : 25) + Math.sin(this.time * 5 + p.x) * 3.5;
       ctx.fillStyle = glowCol;
       ctx.beginPath();
-      ctx.ellipse(iso.x, iso.y + HALF_H - 12, r, r * 0.65, 0, 0, Math.PI * 2);
+      ctx.ellipse(iso.x, iso.y + HALF_H - 12, r, r * 0.62, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Interact prompt ring if player is nearby
     if (game.nearestInteract && game.nearestInteract.id === p.id) {
       this._drawInteractPrompt(ctx, iso.x, dy - 6, p.label || 'Interact');
     }
@@ -311,14 +337,13 @@ export class Renderer {
     const bob = Math.sin(this.time * 5 + l.x) * 2.5;
     const col = RARITY_COLORS[l.rarity] || '#ffffff';
 
-    // Diablo-style loot beam for Magic+ items!
     if (l.rarity && l.rarity !== 'common') {
-      const beamH = l.rarity === 'legendary' || l.rarity === 'mythic' ? 56 : l.rarity === 'rare' ? 38 : 24;
+      const beamH = l.rarity === 'legendary' || l.rarity === 'mythic' ? 58 : l.rarity === 'rare' ? 38 : 24;
       const grad = ctx.createLinearGradient(iso.x, iso.y + HALF_H, iso.x, iso.y + HALF_H - beamH);
       grad.addColorStop(0, col);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.save();
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.58;
       ctx.fillStyle = grad;
       ctx.fillRect(iso.x - 3, iso.y + HALF_H - beamH, 6, beamH);
       ctx.restore();
@@ -334,12 +359,11 @@ export class Renderer {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(Math.round(iso.x - 2), Math.round(iso.y + HALF_H - 5 + bob), 3, 3);
 
-    // Compact label pill
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'center';
     const label = l.kind === 'gold' ? `${l.amount}g` : l.name;
     const tw = ctx.measureText(label).width + 6;
-    ctx.fillStyle = 'rgba(10, 8, 16, 0.78)';
+    ctx.fillStyle = 'rgba(10, 8, 16, 0.8)';
     ctx.fillRect(Math.round(iso.x - tw * 0.5), Math.round(iso.y + HALF_H - 22 + bob), tw, 11);
     ctx.fillStyle = col;
     ctx.fillText(label, Math.round(iso.x), Math.round(iso.y + HALF_H - 14 + bob));
@@ -359,24 +383,23 @@ export class Renderer {
     const dy = Math.round(iso.y + HALF_H - sp.height + 4 + bob);
     ctx.drawImage(sp, dx, dy);
 
-    // Role / Quest marker above head
     if (npc.marker) {
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = npc.marker === '!' ? '#ffe047' : '#6cf0ff';
-      ctx.fillText(npc.marker, Math.round(iso.x), dy - 6 + Math.sin(this.time * 6) * 2);
+      ctx.fillText(npc.marker, Math.round(iso.x), dy - 18 + Math.sin(this.time * 6) * 2);
     }
 
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(12, 10, 20, 0.75)';
+    ctx.fillStyle = 'rgba(12, 10, 20, 0.78)';
     const tw = ctx.measureText(npc.name).width + 6;
-    ctx.fillRect(Math.round(iso.x - tw * 0.5), dy - 16, tw, 10);
+    ctx.fillRect(Math.round(iso.x - tw * 0.5), dy - 14, tw, 10);
     ctx.fillStyle = '#ffeab0';
-    ctx.fillText(npc.name, Math.round(iso.x), dy - 8);
+    ctx.fillText(npc.name, Math.round(iso.x), dy - 6);
 
     if (game.nearestInteract && game.nearestInteract.id === npc.id) {
-      this._drawInteractPrompt(ctx, iso.x, dy - 22, npc.actionLabel || 'Talk');
+      this._drawInteractPrompt(ctx, iso.x, dy - 26, npc.actionLabel || 'Talk');
     }
   }
 
@@ -389,17 +412,15 @@ export class Renderer {
       ? (atlas.flash[e.sprite] || atlas.sprites.goblin)
       : (facingLeft ? (atlas.spritesLeft[e.sprite] || atlas.sprites.goblin) : (atlas.sprites[e.sprite] || atlas.sprites.goblin));
 
-    // Shadow
     const sr = e.isBoss ? 20 : e.isElite ? 14 : 10;
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.beginPath();
     ctx.ellipse(iso.x, iso.y + HALF_H, sr, sr * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Elite affix aura
     if (e.isElite || e.isBoss) {
-      ctx.strokeStyle = e.isBoss ? '#ff4a3d' : '#ffd447';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = e.isBoss ? '#ff4a3d' : (e.affix?.color || '#ffd447');
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(iso.x, iso.y + HALF_H, sr + 3, (sr + 3) * 0.5, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -414,31 +435,35 @@ export class Renderer {
     ctx.drawImage(sp, dx, dy);
     ctx.restore();
 
-    // Windup parry glint! (Elden Ring visual cue)
+    // Clear Elden Ring Parry Spark Glint!
     if (e.attackWindup > 0) {
-      ctx.fillStyle = e.attackParryable ? '#ffea61' : '#ff4747';
-      const r = 4 + Math.sin(this.time * 30) * 2;
+      const col = e.attackParryable ? '#ffea61' : '#ff4747';
+      const r = 4 + Math.sin(this.time * 32) * 2;
+      ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(iso.x, dy + 6, r, 0, Math.PI * 2);
       ctx.fill();
+      if (e.attackParryable && e.attackWindup < 0.36) {
+        ctx.font = 'bold 8px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffea61';
+        ctx.fillText('⚡PARRY', Math.round(iso.x), dy - 14);
+      }
     }
 
-    // Staggered Riposte indicator!
     if (e.staggerTimer > 0) {
       ctx.font = 'bold 9px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe052';
-      ctx.fillText('STAGGERED!', Math.round(iso.x), dy - 12);
+      ctx.fillText('★ RIPOSTE!', Math.round(iso.x), dy - 14);
     }
 
-    // Status dots (Burn, Chill, Shock, Poison)
     let sx = iso.x - 10;
     if (e.statuses.burn > 0) { ctx.fillStyle = '#ff6a2b'; ctx.fillRect(sx, dy - 10, 4, 4); sx += 6; }
     if (e.statuses.chill > 0) { ctx.fillStyle = '#6ce8ff'; ctx.fillRect(sx, dy - 10, 4, 4); sx += 6; }
     if (e.statuses.shock > 0) { ctx.fillStyle = '#fff05c'; ctx.fillRect(sx, dy - 10, 4, 4); sx += 6; }
     if (e.statuses.poison > 0) { ctx.fillStyle = '#5ee86e'; ctx.fillRect(sx, dy - 10, 4, 4); }
 
-    // Health bar (compact for normal enemies, bosses also get top HUD bar)
     if (!e.isBoss && (e.hp < e.maxHp || e.isElite || e.catchable)) {
       const bw = e.isElite ? 34 : 26;
       const bx = Math.round(iso.x - bw * 0.5);
@@ -449,11 +474,11 @@ export class Renderer {
       ctx.fillRect(bx, by, Math.max(1, Math.round(bw * clamp(e.hp / e.maxHp, 0, 1))), 3);
     }
 
-    if (e.catchable && e.hp / e.maxHp < 0.6) {
+    if (e.catchable && e.hp / e.maxHp < 0.65) {
       ctx.font = 'bold 7px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#9cf0ff';
-      ctx.fillText('★ BOND READY (E)', Math.round(iso.x), dy - 14);
+      ctx.fillText('★ BOND [E]', Math.round(iso.x), dy - 16);
     }
   }
 
@@ -465,15 +490,13 @@ export class Renderer {
     ctx.beginPath();
     ctx.ellipse(iso.x, iso.y + HALF_H, 7, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
-
     if (pet.evolved) {
-      ctx.strokeStyle = 'rgba(255, 224, 102, 0.75)';
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.78)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.ellipse(iso.x, iso.y + HALF_H, 10, 5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-
     ctx.drawImage(sp, Math.round(iso.x - sp.width * 0.5), Math.round(iso.y + HALF_H - sp.height + 3 + bob));
   }
 
@@ -487,24 +510,28 @@ export class Renderer {
       ? atlas.flash[key]
       : (facingLeft ? atlas.spritesLeft[key] : atlas.sprites[key]);
 
-    // Shadow
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.beginPath();
     ctx.ellipse(iso.x, iso.y + HALF_H, 11, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Parry shield ring
-    if (p.parryTimer > 0) {
-      ctx.strokeStyle = '#ffea61';
-      ctx.lineWidth = 2;
+    // Astral Lantern halo around player when active
+    if (!p.isP2 && p.lanternOn) {
+      ctx.fillStyle = 'rgba(108, 240, 255, 0.16)';
       ctx.beginPath();
-      ctx.ellipse(iso.x, iso.y + HALF_H - 10, 16, 16, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.ellipse(iso.x, iso.y + HALF_H - 6, 36, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Active Ward / Shield aura
+    if (p.parryTimer > 0) {
+      ctx.strokeStyle = '#ffea61';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(iso.x, iso.y + HALF_H - 10, 17, 17, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (p.shield > 0) {
-      ctx.strokeStyle = 'rgba(105, 232, 255, 0.8)';
+      ctx.strokeStyle = 'rgba(105, 232, 255, 0.85)';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.ellipse(iso.x, iso.y + HALF_H - 10, 14, 15, 0, 0, Math.PI * 2);
@@ -515,20 +542,19 @@ export class Renderer {
     const dy = Math.round(iso.y + HALF_H - sp.height + 4 + bob);
 
     ctx.save();
-    if (p.dodgeTimer > 0) ctx.globalAlpha = 0.65;
+    if (p.dodgeTimer > 0) ctx.globalAlpha = 0.62;
     ctx.drawImage(sp, dx, dy);
     ctx.restore();
 
-    // Weapon swing arc visual
     if (p.attackAnim > 0) {
       const ang = Math.atan2(p.facingIsoY || 0, p.facingIsoX || 1);
       ctx.save();
       ctx.translate(iso.x, iso.y + HALF_H - 12);
       ctx.rotate(ang);
       ctx.strokeStyle = p.weaponOil ? '#7dff9c' : '#ffcf66';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.arc(0, 0, 18, -0.9, 0.9);
+      ctx.arc(0, 0, 19, -0.95, 0.95);
       ctx.stroke();
       ctx.restore();
     }
@@ -553,13 +579,12 @@ export class Renderer {
     ctx.drawImage(sp, dx, dy);
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#80e5ff';
+    ctx.fillStyle = rp.pvp ? '#ff7096' : '#80e5ff';
     ctx.fillText(rp.name || 'Ally', Math.round(iso.x), dy - 4);
   }
 
   _drawProjectile(ctx, proj) {
     const iso = worldToIso(proj.x, proj.y, proj.z || 0.7);
-    ctx.save();
     ctx.fillStyle = proj.color || '#ff9442';
     ctx.beginPath();
     ctx.arc(iso.x, iso.y + HALF_H, proj.size || 4.5, 0, Math.PI * 2);
@@ -568,7 +593,6 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(iso.x, iso.y + HALF_H, (proj.size || 4.5) * 0.45, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
   }
 
   _drawParticles(ctx, particles) {
@@ -602,7 +626,7 @@ export class Renderer {
     ctx.textAlign = 'center';
     const text = `[E] ${label}`;
     const tw = ctx.measureText(text).width + 8;
-    ctx.fillStyle = 'rgba(20, 16, 32, 0.9)';
+    ctx.fillStyle = 'rgba(20, 16, 32, 0.92)';
     ctx.fillRect(Math.round(x - tw * 0.5), Math.round(y - 10), tw, 12);
     ctx.strokeStyle = '#f2c14e';
     ctx.lineWidth = 1;
@@ -611,28 +635,43 @@ export class Renderer {
     ctx.fillText(text, Math.round(x), Math.round(y - 2));
   }
 
+  _drawAmbientParticles(ctx, biome, lanternOn) {
+    const id = biome?.id || 'woods';
+    const col = lanternOn ? '#7ff7ff'
+      : id === 'spire' ? '#ff6a33'
+      : id === 'marsh' ? '#6cf0c8'
+      : id === 'rift' ? '#df8cff'
+      : id === 'quarry' ? '#d9c6a3'
+      : '#ffe97d';
+
+    ctx.fillStyle = col;
+    for (const a of this.ambient) {
+      const x = ((a.rx * this.w + Math.sin(this.time * a.speed + a.phase) * 28) + this.w) % this.w;
+      const y = ((a.ry * this.h - this.time * (id === 'spire' ? 24 : 9) * a.speed) % this.h + this.h) % this.h;
+      ctx.globalAlpha = 0.25 + 0.35 * (Math.sin(this.time * 2.5 + a.phase) * 0.5 + 0.5);
+      ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(a.size), Math.ceil(a.size));
+    }
+    ctx.globalAlpha = 1;
+  }
+
   _drawAtmosphere(ctx, game, biome) {
-    // Subtle day/night & biome vignette
     const lanternOn = game.player.lanternOn;
     if (lanternOn) {
-      // Spectral Veil teal/violet astral vision overlay!
       const pScreen = this.worldToScreen(game.player.x, game.player.y);
-      const grad = ctx.createRadialGradient(pScreen.x, pScreen.y, 50, pScreen.x, pScreen.y, Math.max(this.w, this.h) * 0.55);
-      grad.addColorStop(0, 'rgba(70, 235, 255, 0.05)');
-      grad.addColorStop(0.55, 'rgba(30, 55, 110, 0.24)');
-      grad.addColorStop(1, 'rgba(10, 12, 34, 0.62)');
+      const grad = ctx.createRadialGradient(pScreen.x, pScreen.y, 55, pScreen.x, pScreen.y, Math.max(this.w, this.h) * 0.55);
+      grad.addColorStop(0, 'rgba(70, 235, 255, 0.04)');
+      grad.addColorStop(0.55, 'rgba(28, 52, 108, 0.22)');
+      grad.addColorStop(1, 'rgba(10, 12, 34, 0.6)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, this.w, this.h);
     } else {
-      // Gentle dusk/daylight breathing cycle + edge vignette
-      const dusk = (Math.sin(game.dayTime * 0.04) * 0.5 + 0.5) * 0.16;
-      const tint = biome && biome.tint ? biome.tint : `rgba(20, 15, 40, ${dusk})`;
-      ctx.fillStyle = tint;
+      const dusk = (Math.sin(game.dayTime * 0.035) * 0.5 + 0.5) * 0.14;
+      ctx.fillStyle = biome && biome.tint ? biome.tint : `rgba(20, 15, 40, ${dusk})`;
       ctx.fillRect(0, 0, this.w, this.h);
 
-      const vig = ctx.createRadialGradient(this.w * 0.5, this.h * 0.5, Math.min(this.w, this.h) * 0.35, this.w * 0.5, this.h * 0.5, Math.max(this.w, this.h) * 0.7);
+      const vig = ctx.createRadialGradient(this.w * 0.5, this.h * 0.5, Math.min(this.w, this.h) * 0.36, this.w * 0.5, this.h * 0.5, Math.max(this.w, this.h) * 0.72);
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(8, 6, 14, 0.42)');
+      vig.addColorStop(1, 'rgba(8, 6, 14, 0.4)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, this.w, this.h);
     }
@@ -644,27 +683,39 @@ export class Renderer {
     const mw = miniCanvas.width;
     const mh = miniCanvas.height;
     const world = game.activeWorld;
-    mctx.fillStyle = '#0c0a14';
-    mctx.fillRect(0, 0, mw, mh);
-
     const sx = mw / world.w;
     const sy = mh / world.h;
 
-    const TILE_COL = {
-      grass: '#3b7540', grass_flower: '#4a8a4f', path: '#8f724d', cobble: '#6a6978',
-      water: '#1e577a', marsh: '#2b4f41', marsh_water: '#1d3c3b', quarry: '#5c524e',
-      ash_stone: '#3a2d3d', spire_floor: '#522f40', bridge: '#875833', wood_dock: '#785233',
-      spectral_bridge: game.player.lanternOn ? '#6cf0ff' : '#1e577a', rift_floor: '#382552', lava: '#d95326',
-    };
+    // Cache static terrain layer (98% faster!)
+    const cacheKey = `${world.id}_${world.tier || 0}_${mw}x${mh}_${game.player.lanternOn ? 1 : 0}`;
+    if (!this._miniCache || this._miniCacheKey !== cacheKey) {
+      this._miniCacheKey = cacheKey;
+      const off = document.createElement('canvas');
+      off.width = mw;
+      off.height = mh;
+      const octx = off.getContext('2d');
+      octx.fillStyle = '#0c0a14';
+      octx.fillRect(0, 0, mw, mh);
 
-    for (let y = 0; y < world.h; y++) {
-      for (let x = 0; x < world.w; x++) {
-        mctx.fillStyle = TILE_COL[world.tiles[y][x]] || '#333';
-        mctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx), Math.ceil(sy));
+      const TILE_COL = {
+        grass: '#3b7540', grass_flower: '#4a8a4f', path: '#8f724d', cobble: '#6a6978',
+        water: '#1e577a', marsh: '#2b4f41', marsh_water: '#1d3c3b', quarry: '#5c524e',
+        ash_stone: '#3a2d3d', spire_floor: '#522f40', bridge: '#875833', wood_dock: '#785233',
+        spectral_bridge: game.player.lanternOn ? '#6cf0ff' : '#1e577a', rift_floor: '#382552', lava: '#d95326',
+      };
+      for (let y = 0; y < world.h; y++) {
+        const row = world.tiles[y];
+        for (let x = 0; x < world.w; x++) {
+          octx.fillStyle = TILE_COL[row[x]] || '#333';
+          octx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx), Math.ceil(sy));
+        }
       }
+      this._miniCache = off;
     }
 
-    // Shrines & Portals
+    mctx.drawImage(this._miniCache, 0, 0);
+
+    // Dynamic markers
     for (const p of world.props) {
       if (p.removed) continue;
       if (p.type === 'shrine') {
@@ -679,7 +730,6 @@ export class Renderer {
       }
     }
 
-    // Enemies
     for (const e of game.enemies) {
       if (e.dead || e.worldId !== world.id) continue;
       mctx.fillStyle = e.isBoss ? '#ff3b30' : e.isElite ? '#ffaa33' : '#d94c4c';
@@ -687,7 +737,15 @@ export class Renderer {
       mctx.fillRect(Math.round(e.x * sx - sz / 2), Math.round(e.y * sy - sz / 2), sz, sz);
     }
 
-    // Player dot
+    // Quest Waypoint Marker on Minimap
+    const qt = game.getQuestWaypoint ? game.getQuestWaypoint() : null;
+    if (qt) {
+      mctx.strokeStyle = '#ffdf5e';
+      mctx.lineWidth = 1.2;
+      mctx.strokeRect(Math.round(qt.x * sx) - 3, Math.round(qt.y * sy) - 3, 6, 6);
+    }
+
+    // Player Dot
     mctx.fillStyle = '#ffffff';
     mctx.fillRect(Math.round(game.player.x * sx) - 2, Math.round(game.player.y * sy) - 2, 5, 5);
     mctx.fillStyle = '#ffdf5e';

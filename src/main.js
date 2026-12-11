@@ -146,6 +146,24 @@ class AshenCrownGame {
     return getBiomeAt(this.activeWorld, this.player.x, this.player.y);
   }
 
+  getQuestWaypoint() {
+    if (this.activeWorld.id === 'rift') {
+      const guard = this.enemies.find((e) => !e.dead && e.isRiftGuardian && e.worldId === 'rift');
+      return guard ? { x: guard.x, y: guard.y } : { x: 6, y: 19 };
+    }
+    if (this.activeWorld.id !== 'overworld') return null;
+    const st = this.quest.stage;
+    if (st === 0 || st === 4) return { x: 16, y: 34 }; // Elder Rowan
+    if (st === 1) return { x: 38, y: 36 }; // Whispering Woods Shrine
+    if (st === 2) {
+      if (!this.quest.shards.includes('shard_woods')) return { x: 45, y: 36 }; // Brazier Puzzle
+      if (!this.quest.shards.includes('shard_marsh')) return { x: 49, y: 65 }; // Oakhart
+      if (!this.quest.shards.includes('shard_quarry')) return { x: 50, y: 12 }; // Varkos
+    }
+    if (st === 3) return { x: 70, y: 37 }; // Malakor in Sunken Spire
+    return null;
+  }
+
   startNewGame() {
     audio.unlock();
     this.resetWorldState();
@@ -222,6 +240,7 @@ class AshenCrownGame {
 
   _bindGlobalControls() {
     window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.renderer.resize(), 120));
 
     document.getElementById('btn-title-new')?.addEventListener('click', () => this.startNewGame());
     document.getElementById('btn-title-continue')?.addEventListener('click', () => {
@@ -554,6 +573,12 @@ class AshenCrownGame {
       case 'petSkill': return triggerPetCompanionSkill(this);
       case 'lantern':
         p.lanternOn = !p.lanternOn;
+        // Safety check: if turning off lantern while standing on a Spectral Bridge, gently warp to safe ground
+        if (!p.lanternOn && !isTileWalkable(this.activeWorld, Math.floor(p.x), Math.floor(p.y), false)) {
+          p.x = 14;
+          p.y = 42;
+          this.addFloatText(p.x, p.y, 'Returned to Shore', '#7ff7ff');
+        }
         audio.play('lantern');
         this.spawnParticles(p.x, p.y, '#6cf0ff', 16);
         this.showToast(p.lanternOn ? 'Astral Lantern LIT — Spectral Bridges, Hidden Chests & Wraiths revealed!' : 'Astral Lantern extinguished.');
@@ -722,16 +747,18 @@ class AshenCrownGame {
       }
     }
 
-    // Mouse Click-to-Move / Click-to-Attack (Diablo feel alongside WASD!)
-    if (!isP2 && this.input.mouse.justClicked) {
-      audio.unlock();
+    // Mouse Click-to-Move / Hold-to-Steer / Click-to-Attack (Diablo fluidity!)
+    if (!isP2 && (this.input.mouse.justClicked || this.input.mouse.down)) {
+      if (this.input.mouse.justClicked) audio.unlock();
       const wpt = this.renderer.screenToWorld(this.input.mouse.x, this.input.mouse.y);
-      const clickedEnemy = this.enemies.find((e) => !e.dead && e.worldId === this.activeWorld.id && dist(e.x, e.y, wpt.x, wpt.y) < 1.35);
+      const clickedEnemy = this.input.mouse.justClicked
+        ? this.enemies.find((e) => !e.dead && e.worldId === this.activeWorld.id && dist(e.x, e.y, wpt.x, wpt.y) < 1.35)
+        : null;
       if (clickedEnemy && dist(actor.x, actor.y, clickedEnemy.x, clickedEnemy.y) < 3.0) {
         const n = normalize(clickedEnemy.x - actor.x, clickedEnemy.y - actor.y);
         actor.facingX = n.x; actor.facingY = n.y;
         performBasicAttack(this, actor);
-      } else if (this.nearestInteract && dist(this.nearestInteract.x, this.nearestInteract.y, wpt.x, wpt.y) < 1.5) {
+      } else if (this.input.mouse.justClicked && this.nearestInteract && dist(this.nearestInteract.x, this.nearestInteract.y, wpt.x, wpt.y) < 1.5) {
         this.triggerInteract(this.nearestInteract.id);
       } else {
         actor.moveTarget = { x: wpt.x, y: wpt.y };
@@ -772,7 +799,19 @@ class AshenCrownGame {
 
     // Actions
     if (!isP2) {
-      if (this.input.actionJustPressed('attack')) this.executeActionByName('attack');
+      if (this.input.actionJustPressed('attack')) {
+        this.executeActionByName('attack');
+        // Live WebRTC PvP melee strike sync when in a PvP Room!
+        if (this.mp.pvpMode && this.mp.mode !== 'offline') {
+          for (const rp of this.remotePeers.values()) {
+            if (rp.worldId === this.activeWorld.id && dist(actor.x, actor.y, rp.x, rp.y) < 2.6) {
+              const s = this.getPlayerStats();
+              this.mp.broadcastAction({ kind: 'pvp_hit', dmg: Math.round(s.atk * 0.85) });
+              this.addFloatText(rp.x, rp.y, 'PvP HIT!', '#ff7096', true);
+            }
+          }
+        }
+      }
       if (this.input.actionJustPressed('dodge')) this.executeActionByName('dodge', moveVec);
       if (this.input.actionJustPressed('parry')) this.executeActionByName('parry');
       if (this.input.actionJustPressed('skill0')) this.executeActionByName('skill0');
