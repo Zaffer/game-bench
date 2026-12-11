@@ -1,0 +1,33 @@
+{
+  "name": "Ashen Crown: The Shattered Vale",
+  "short_name": "Ashen Crown",
+  "description": "Isometric pixel-art hybrid roguelike action-adventure RPG with open world exploration, tactical combat, pets, trading card game, and WebRTC multiplayer.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0d0b14",
+  "theme_color": "#1a1426",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

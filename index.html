@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a1426" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Ashen Crown: The Shattered Vale — Isometric Pixel ARPG Demo</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Ashen Crown Game Viewport"></canvas>
+
+  <!-- Boss Health Bar -->
+  <div id="boss-bar">
+    <div class="boss-name">
+      <span id="boss-name">Boss</span>
+      <span id="boss-hp-text">0 / 0</span>
+    </div>
+    <div class="boss-hp-track">
+      <div id="boss-hp-fill" class="boss-hp-fill" style="width:100%"></div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" aria-live="polite"></div>
+
+  <!-- Live HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <!-- Hero Vitals -->
+      <div class="hud-card vitals-panel">
+        <div class="vitals-header">
+          <span id="hud-level">LV 1 SEEKER</span>
+          <span id="hud-gold">🪙 45g</span>
+        </div>
+        <div class="bar-row"><div id="hud-hp-fill" class="bar-fill bar-hp" style="width:100%"></div><span id="hud-hp-text" class="bar-label">165/165</span></div>
+        <div class="bar-row"><div id="hud-mp-fill" class="bar-fill bar-mp" style="width:100%"></div><span id="hud-mp-text" class="bar-label">90/90</span></div>
+        <div class="bar-row" style="height:8px"><div id="hud-st-fill" class="bar-fill bar-st" style="width:100%"></div></div>
+        <div class="bar-row" style="height:6px;margin-bottom:0"><div id="hud-xp-fill" class="bar-fill bar-xp" style="width:0%"></div></div>
+        <div id="hud-buffs" class="buff-strip"></div>
+      </div>
+
+      <!-- Biome & Quest Tracker -->
+      <div class="hud-card quest-panel">
+        <div id="hud-biome" class="biome-name">Havenbrook Sanctuary</div>
+        <div id="hud-quest-title" class="quest-title">Awakening in Havenbrook</div>
+        <div id="hud-quest-obj" class="quest-obj">Speak with Elder Rowan in Havenbrook Square.</div>
+      </div>
+
+      <!-- Minimap & Quick Buttons -->
+      <div class="top-right-wrap">
+        <div class="hud-card minimap-wrap">
+          <canvas id="minimap-canvas" width="120" height="120" title="Click to open World Map [M]"></canvas>
+        </div>
+        <div class="quick-icons">
+          <button class="qbtn" data-hud-modal="inventory" title="Gear [I]">🎒</button>
+          <button class="qbtn" data-hud-modal="skills" title="Skills & Constellation [U]">★</button>
+          <button class="qbtn" data-hud-modal="craft" title="Forge & Alchemy [C]">⚒</button>
+          <button class="qbtn" data-hud-modal="pets" title="Spirit Pets [P]">🐾</button>
+          <button class="qbtn" data-hud-modal="cards" title="Crown & Ember TCG [G]">🃏</button>
+          <button class="qbtn" data-hud-modal="quests" title="Quests & Bestiary [O]">📜</button>
+          <button class="qbtn" data-hud-modal="multiplayer" title="Co-op & PvP">🌐</button>
+          <button class="qbtn" data-hud-modal="save" title="Save & Device Sync [Esc]">💾</button>
+          <button class="qbtn" id="btn-mute" title="Toggle Sound">🔊</button>
+          <button class="qbtn" id="btn-fullscreen" title="Fullscreen">⛶</button>
+          <button class="qbtn" id="btn-install-pwa" style="display:none" title="Install App">📲</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div style="margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:4px">
+        <div id="hud-skill-bar" class="hud-card skill-bar"></div>
+        <div id="hud-input-hint" style="font-size:10px;color:#b8add0;text-shadow:1px 1px 2px #000;background:rgba(12,9,20,0.65);padding:2px 8px;border-radius:4px">
+          ⌨ WASD/Click:Move Space:Atk Shift:Dodge RClick/T:Parry 1-4:Skills L:Lantern H:Flask E:Interact
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Virtual Touch Controls -->
+  <div id="touch-controls">
+    <div id="touch-joy-zone"><div id="touch-joy-knob"></div></div>
+    <div class="touch-right-pad">
+      <button class="tbtn" data-touch-action="skill0">🔥 1</button>
+      <button class="tbtn" data-touch-action="skill1">❄ 2</button>
+      <button class="tbtn" data-touch-action="lantern">🏮</button>
+      <button class="tbtn" data-touch-action="parry">🛡</button>
+      <button class="tbtn" data-touch-action="dodge">💨</button>
+      <button class="tbtn" data-touch-action="flask">🧪</button>
+      <button class="tbtn" data-touch-action="skill2">⚡ 3</button>
+      <button class="tbtn" data-touch-action="interact">✋ E</button>
+      <button class="tbtn" style="background:rgba(180,55,40,0.9)" data-touch-action="attack">⚔</button>
+    </div>
+  </div>
+
+  <!-- Fishing Mini-Game Overlay -->
+  <div id="fishing-overlay">
+    <div style="font-weight:800;color:#7ff7ff;font-size:14px">🎣 HAVENBROOK ANGLING</div>
+    <div style="font-size:12px;color:#d6cde8">Hit [SPACE / E / REEL] when the gold bobber enters the glowing teal catch zone!</div>
+    <div class="fish-track">
+      <div id="fish-zone" class="fish-zone" style="left:40%;width:22%"></div>
+      <div id="fish-cursor" class="fish-cursor" style="left:10%"></div>
+    </div>
+    <button class="btn btn-gold" id="btn-fish-reel" data-agent-action="reelFish">🎣 REEL IN!</button>
+  </div>
+
+  <!-- Dialogue Overlay -->
+  <div id="dialogue-box" role="dialog" aria-label="NPC Dialogue"></div>
+
+  <!-- Main Modal Window -->
+  <div id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div id="modal-tabs" class="modal-tabs"></div>
+        <button class="btn btn-danger" id="modal-close-btn">✕ Close</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Title Screen -->
+  <div id="title-screen">
+    <div class="title-card">
+      <img src="./icons/icon-192.png" alt="Ashen Crown Emblem" width="76" height="76" style="image-rendering:pixelated;border-radius:10px;border:2px solid #e6b84c;margin-bottom:8px" />
+      <h1 class="title-logo">ASHEN CROWN</h1>
+      <div class="title-sub">Chapter I: The Shattered Vale</div>
+      <p style="font-size:13px;line-height:1.55;color:#cfc6e3;margin:0 0 12px 0">
+        A real-time isometric pixel-art Action RPG &amp; Roguelike open-world adventure.<br>
+        Master <b>Parries, Elemental Combos &amp; Spectral Sight</b> — or unwind with <b>Fishing, Forge/Alchemy, Spirit Pet Training &amp; Crown &amp; Ember TCG</b>. Full Controller, Touch, Ultrawide, TV &amp; WebRTC Co-op/PvP support!
+      </p>
+      <div class="title-actions">
+        <button class="btn btn-gold" id="btn-title-continue" style="display:none;font-size:15px;padding:11px" data-agent-action="continueGame">▶ Continue Journey</button>
+        <button class="btn btn-gold" id="btn-title-new" style="font-size:15px;padding:11px" data-agent-action="startNewGame">⚔ Begin Chapter I: The Shattered Vale</button>
+        <button class="btn btn-teal" id="btn-title-import" style="font-size:13px">💾 Import Save from Another Device</button>
+      </div>
+      <div style="font-size:11px;color:#9b8fb8;margin-top:12px">
+        PWA Fullscreen Ready • Keyboard+Mouse / Gamepad / Touch • AI Agent API (<code>window.ASHEN_AGENT</code>)
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
