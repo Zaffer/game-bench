@@ -24,6 +24,7 @@ import { initArena } from './arena.js';
 import { initRift, updateRift } from './rift.js';
 import { initAgent } from './agent.js';
 import { initDuel, updateDuel } from './duel.js';
+import { initCoop, updateCoop } from './coop.js';
 import { initNet, updateNet } from './net.js';
 
 const SAVE_KEY = 'wickbound_save_v1', SET_KEY = 'wickbound_settings_v1';
@@ -42,6 +43,7 @@ export function enterMap(map, x, y, o = {}) {
   p.x = x; p.y = y; p.kx = p.ky = 0; p.auto = null; p.atk = null; p.roll = null; p.target = null;
   R.cx = x; R.cy = y; R.fade = 1; R.fadeTarget = 0;
   spawnPetEntity();
+  if (G.coopEnter) G.coopEnter();
   explore(map, x, y, 12, map.outdoor);
   G.zoneName = null; zoneT = 0;
   if (!map.outdoor) { music(map.music); G.weather = map.theme === 'rift' ? { type: 'mote', amount: 0.5 } : null; if (map.dun && DUNGEONS[map.dun] && DUNGEONS[map.dun].boss && !map.sealOpen) hint('dungeon'); banner('', map.name, 'zone', map.fixedLevel ? 'Level ' + map.fixedLevel : ''); }
@@ -425,7 +427,8 @@ function tick(dt) {
   saveT -= dt; if (saveT <= 0) { saveT = 60; if (G.map.outdoor && G.time - (p.combatT || -99) > 6 && !p.dead) save(); }
   // camera
   const lead = p.moving && !p.roll ? 0.9 : 0;
-  const tx = p.x + Math.cos(p.facing) * lead, ty = p.y + Math.sin(p.facing) * lead;
+  const duo = G.coopCam ? G.coopCam(p) : null; // couch co-op: frame both heroes
+  const tx = duo ? duo[0] : p.x + Math.cos(p.facing) * lead, ty = duo ? duo[1] : p.y + Math.sin(p.facing) * lead;
   const k = 1 - Math.exp(-dt * 7);
   R.cx = lerp(R.cx, tx, k); R.cy = lerp(R.cy, ty, k);
 }
@@ -444,7 +447,7 @@ function simulate(sec) { // advance the simulation by sec seconds (used by the l
     if (G.mode === 'play' || G.mode === 'dead') {
       const paused = (uiOpen() || G.screen) && !G.netActive;
       if (G.hitstop > 0 && !paused) { G.hitstop -= STEP; updateHUD(STEP); continue; } // keep buffered presses through the freeze
-      else if (!paused) { tick(STEP); updateDuel(STEP); updateHUD(STEP); updateNet(STEP); }
+      else if (!paused) { tick(STEP); updateDuel(STEP); updateCoop(STEP); updateHUD(STEP); updateNet(STEP); }
       else { updateNet(STEP); updateDuel(STEP); }
       menuKeys();
     } else if (G.mode === 'title') { G.time += STEP; const a = G.time * 0.05; R.cx = WORLD_C + Math.cos(a) * 7; R.cy = WORLD_C + Math.sin(a) * 7; }
@@ -476,7 +479,7 @@ async function boot() {
   const cv = document.getElementById('game');
   initRender(cv);
   initInput(cv, { onGesture: audioInit });
-  initUI(); initDialogs(); initActivities(); initArena(); initRift(); initDuel(); initNet(); initAgent({ newGame, loadGame, save, simulate, titleScreen });
+  initUI(); initDialogs(); initActivities(); initArena(); initRift(); initDuel(); initCoop(); initNet(); initAgent({ newGame, loadGame, save, simulate, titleScreen });
   await Promise.all([loadAudio(), initKindle()]);
   applyVolumes();
   document.addEventListener('visibilitychange', () => { audioSuspend(document.hidden); if (document.hidden) save(); });

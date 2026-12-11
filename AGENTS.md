@@ -49,6 +49,19 @@ Coordinates are world tiles. Screen-north is (−x, −y); `quest.target.dir` gi
 * **Fishing:** one button does everything — `WB.fishing.press()`; `WB.fishing.state()` shows the phase and the marker.
 * **Arena:** `WB.arena.state()`, `WB.arena.move('strike'|'special'|'guard'|'swap')`.
 
+## Couch co-op (a second hero on the same screen)
+
+```js
+WB.coop.join('ember')     // 'blade' | 'ember' | 'hunt'. Played by the computer unless you pass a device: 'kb' or a gamepad index
+WB.coop.input({ move: [1, 0], attack: true })   // drive player two yourself: move is a SCREEN direction ([0,0] stops),
+                                                // plus dodge:true, skill:1..4, flask:true; inputs add to the device's
+WB.coop.state()           // { active, origin, device, p2:{x,y,hp,maxHp,level,flask,down,revive,skills}, p1Down }
+WB.coop.leave()
+```
+
+Player two shares your camera, loot and experience and matches your level. A downed hero gets up when the other stands
+beside them for 2.5 s; `WB.state().coop` mirrors `WB.coop.state()` while a partner is present.
+
 ## Duels against other players
 
 Real-time player-versus-player over WebRTC, between two games in the same room.

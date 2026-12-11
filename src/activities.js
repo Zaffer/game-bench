@@ -19,6 +19,7 @@ export function doRest(camp, untilNight) {
   const p = G.player;
   p.hp = p.maxHp; p.mp = p.maxMp; p.sta = p.maxSta; p.flask = p.flaskMax; p.st = {};
   restPets();
+  if (G.coopRest) G.coopRest();
   if (untilNight === true) G.dayTime = 0.82; else if (untilNight === false) G.dayTime = 0.27;
   else G.dayTime = (G.dayTime + 0.04) % 1;
   for (const e of G.ents) if (e.isMon) e.gone = true;

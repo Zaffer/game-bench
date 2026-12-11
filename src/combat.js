@@ -215,7 +215,7 @@ export function damage(t, amt, o = {}) {
   if (!o.dot) {
     const pc = t.isPlayer ? ['#ff6a5a', '#c4423a'] : blocked ? ['#d2cfd9', '#807d8c'] : [(ELEMENTS[elem] || ELEMENTS.phys).col, '#ffffff'];
     burst(t.x, t.y, 10 + (t.h || 0) / 2, pc, o.crit ? 9 : 5, o.heavy ? 4.5 : 3);
-    if (t.isPlayer) { R.hurt = Math.min(1, R.hurt + 0.35 + dmg / t.maxHp); shake(3 + Math.min(5, (dmg / t.maxHp) * 20)); sfx('hurt'); G.hitstop = Math.max(G.hitstop, 0.05); }
+    if (t.isPlayer) { if (!t.isP2) R.hurt = Math.min(1, R.hurt + 0.35 + dmg / t.maxHp); shake(3 + Math.min(5, (dmg / t.maxHp) * 20)); sfx('hurt', t.isP2 ? { pitch: 1.2, vol: 0.7 } : undefined); G.hitstop = Math.max(G.hitstop, t.isP2 ? 0.03 : 0.05); }
     else {
       sfxAt(blocked ? 'block' : o.crit ? 'crit' : o.heavy ? 'hitHeavy' : elem === 'fire' ? 'fire' : elem === 'frost' ? 'frost' : elem === 'storm' ? 'spark' : 'hit', t.x, t.y, { vol: o.quiet ? 0.4 : 0.9 });
       if (src && src.isPlayer) { G.hitstop = Math.max(G.hitstop, o.crit ? 0.075 : o.heavy ? 0.06 : 0.035); shake(o.crit ? 3 : o.heavy ? 3.5 : 1.2); }

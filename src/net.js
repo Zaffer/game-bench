@@ -118,6 +118,7 @@ export function initNet() {
       const nm = el('input', { type: 'text', maxlength: 14, value: p.name || 'Wickbearer', 'data-k': 'mp-name', onchange: () => { p.name = nm.value.replace(/[<>&]/g, '').trim().slice(0, 14) || 'Wickbearer'; nm.value = p.name; } });
       const msg = el('input', { type: 'text', maxlength: 60, placeholder: 'say something…' });
       const go = async (c) => { await join(c); refreshMp(); };
+      if (G.coopPanel) { G.coopPanel(b, refreshMp); b.append(el('h3', { style: { marginTop: '0.7rem' } }, 'Online')); }
       b.append(el('p', { style: { marginTop: 0 } }, 'Pick a room code and share it. Anyone who joins the same code appears in your world (peer-to-peer, no accounts). Fighting side by side grants +10% damage and experience — or challenge them to a duel.'),
         el('label', { class: 'opt' }, el('span', {}, 'Your name'), nm),
         el('div', { class: 'row' }, inp, el('button', { class: 'btn gold', 'data-k': 'mp-join', onclick: () => go(inp.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '') || 'vael') }, on ? 'Switch' : 'Join')),

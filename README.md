@@ -76,6 +76,21 @@ Menu → Multiplayer: pick a room code and share it. Peers connect browser-to-br
 game works offline.
 
 
+### Couch co-op (two players, one screen)
+
+**Menu → Multiplayer → Couch co-op → Add player 2**, or simply press **Start** on a second controller while playing.
+Player two picks a class and plays a full hero: own health, mana, dodge-roll, flask and four skills.
+
+* **Controls:** a second controller (left stick move, right stick aim, A attack, B roll, LB/RB/LT/RT skills, Y flask);
+  the only controller while player one uses keyboard and mouse; or the keyboard's arrow keys
+  (`.` attack, `/` roll, `7 8 9 0` skills, `-` flask) next to player one's WASD.
+* **Shared:** camera (it frames both heroes, and player two is kept on screen), quests, loot and experience.
+  Player two always matches player one's level, learns skills automatically and wears plain gear of that level.
+* **Falling:** a downed hero can be picked up by the other standing beside them for a few seconds. Player one bleeds
+  out after 14 seconds if nobody comes; only when both are down does the usual death and respawn happen.
+* **Balance:** monsters have 55% more health (bosses 80%) while two heroes are in play, and go for whoever is hurting them.
+* Player two is not saved with the game; they rejoin with one button. Duels and the mini-games stay one-player.
+
 ### Duels (player versus player)
 
 Anyone in the same room can be challenged: **Menu → Multiplayer → Challenge** (or **Enter the public duelling hall**
@@ -111,6 +126,7 @@ src/audio.js          procedural sound effects and music
 src/agent.js          the WB agent interface, combat assist and autopilot
 src/net.js            optional WebRTC presence
 src/duel.js           player-versus-player duels (arena, opponent sync, hit rules, rounds, rating)
+src/coop.js           couch co-op: second hero on the same screen (input, camera, revive, scaling)
 dev/                  sprite-sheet and world viewers used during development
 ```
 

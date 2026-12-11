@@ -45,7 +45,7 @@ export function spawnMonster(id, x, y, level, o = {}) {
   if (def.big || def.boss) m.kbResist = def.boss ? 0.08 : 0.35;
   if (def.big || def.boss || def.ai === 'bomber') m.unstoppable = !!(def.big || def.boss);
   const tier = G.worldTier || 0;
-  m.maxHp = Math.round(hpStd(level) * hpM * [0.85, 1, 1.2][G.settings.difficulty ?? 1] * (1 + tier * 0.12) * (rb && rb.hp ? rb.hp : 1) * (o.hpMult || 1));
+  m.maxHp = Math.round(hpStd(level) * hpM * [0.85, 1, 1.2][G.settings.difficulty ?? 1] * (1 + tier * 0.12) * (rb && rb.hp ? rb.hp : 1) * (o.hpMult || 1) * (G.coop && G.coop.p2 ? (def.boss ? 1.8 : 1.55) : 1)); // tougher with two heroes
   m.hp = m.maxHp;
   m.dmg = dmgStd(level) * dmgM * (1 + tier * 0.08) * (rb && rb.dmg ? rb.dmg : 1);
   m.spd = def.spd * (m.elite && m.elite.includes('swift') ? 1.35 : 1) * (rb && rb.spd ? rb.spd : 1);
@@ -64,7 +64,7 @@ const tele = { light: { col: 'rgba(230,60,50,0.09)', edge: 'rgba(255,110,90,0.45
 const MONSTER = {
   target() {
     if (this.tauntT > 0 && this.tauntBy && !this.tauntBy.dead && !this.tauntBy.gone) return this.tauntBy;
-    const p = G.player;
+    const p = G.heroFor ? G.heroFor(this) : G.player; // couch co-op: whichever hero is closer
     const h = this.lastHurtBy;
     if (h && h.isAlly && !h.dead && !h.untarget && dist(this.x, this.y, h.x, h.y) < 3 && dist(this.x, this.y, p.x, p.y) > 2.5) return h;
     return p.dead ? null : p;
@@ -140,7 +140,8 @@ const MONSTER = {
     if (!this.aggro) {
       // idle wander & perception
       const sight = (this.sight || 7.2) + (G.map.outdoor && isNight() ? 1.5 : 0);
-      if (t && dp < sight && (dp < 3 || G.map.los(this.x, this.y, p.x, p.y))) { this.alert(); }
+      const dT = t ? dist(this.x, this.y, t.x, t.y) : 99;
+      if (t && dT < sight && (dT < 3 || G.map.los(this.x, this.y, t.x, t.y))) { this.alert(); }
       else if (this.def.spd > 0 && !this.boss) {
         this.stT -= dt;
         if (this.stT <= 0) { this.stT = rand(2, 5); const a = rand(TAU), rr = rand(0.5, 2.5); this.wx = this.home[0] + Math.cos(a) * rr; this.wy = this.home[1] + Math.sin(a) * rr; }
@@ -300,7 +301,7 @@ const AI = {
       const hitWall = moveEnt(m, Math.cos(m.facing) * v * dt, Math.sin(m.facing) * v * dt);
       if (R_frame() % 3 === 0) part(m.x, m.y, 1, rand(-1, 1), rand(-1, 1), 16, 0.3, '#d2cfd9', 2, 0, 0.6);
       if (m.def.trail === 'fire' && (m._tt = (m._tt || 0) - dt) <= 0) { m._tt = 0.08; spawnZone({ shape: 'circle', x: m.x, y: m.y, r: 0.7, dmg: 0, team: 1, src: m, dur: 2.5, tick: 0.5, tickDmg: m.dmg * 0.3, elem: 'fire', gcol: 'rgba(240,120,50,0.35)', partC: '#f29a4a', fx: false }); }
-      if (!m.chargeHit) for (const e of [G.player, G.pet].filter((x) => x && !x.dead)) if (dist(m.x, m.y, e.x, e.y) < m.r + e.r + 0.25) { m.chargeHit = true; damage(e, m.dmg * 1.35, { src: m, kb: 9, heavy: true, dir: [Math.cos(m.facing), Math.sin(m.facing)], ...m.hitOpts() }); }
+      if (!m.chargeHit) for (const e of [G.player, G.pet, G.coop && G.coop.p2].filter((x) => x && !x.dead && !x.gone)) if (dist(m.x, m.y, e.x, e.y) < m.r + e.r + 0.25) { m.chargeHit = true; damage(e, m.dmg * 1.35, { src: m, kb: 9, heavy: true, dir: [Math.cos(m.facing), Math.sin(m.facing)], ...m.hitOpts() }); }
       if (hitWall && !m.chargeHit && m.stT > 0.12) { addStatus(m, 'stun', 1.6, 0, null, true); floater(m.x, m.y, 'STUNNED', '#f8e08a', { z: m.h + 8 }); shake(3); sfxAt('hitHeavy', m.x, m.y); m.setState('recover', 0.4); m.lockFace = false; return; }
       if (hitWall || m.stT > 0.62 || dist(m.x, m.y, m.cx0, m.cy0) > 7.5) { m.setState('recover', rand(1.0, 1.5) * m.cdMult); m.lockFace = false; }
       return;

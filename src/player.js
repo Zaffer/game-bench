@@ -302,6 +302,10 @@ const METHODS = {
     if (this.auto && this.auto.type !== 'attack' && !G.agentMode) this.auto = null;
   },
   onDeath() {
+    if (G.coopDown && !this.isP2 && G.coopDown(this)) return; // couch co-op: a standing partner can still pick us up
+    this.die();
+  },
+  die() {
     this.deaths++; this.atk = null; this.roll = null; this.auto = null;
     clearStatuses(this);
     sfx('death'); stinger('death');

@@ -28,6 +28,8 @@ const HELP = `WICKBOUND agent interface (window.WB)
   WB.log()              -> recent game messages
   WB.room('code')       -> join a multiplayer room (no argument = the public duelling hall); WB.room(false) leaves
   WB.duel.state()       -> room peers, your duel rating, any incoming challenge, and the running duel (phase, round, score, opponent)
+  WB.coop.join('ember') -> add a second hero on the same screen (computer-played unless you pass a device: 'kb' or a gamepad index);
+                           WB.coop.input({move:[sx,sy], attack:true, dodge:true, skill:1, flask:true}) drives them; WB.coop.state(); WB.coop.leave()
   WB.duel.challenge(id) / .accept() / .decline() / .rematch() / .leave()   -> player-versus-player duels; fight with the normal actions or WB.assist(true)
 Coordinates are world tiles. Screen north is (-x,-y). state().quest.target tells you where to go next.
 Normal DOM also works: every menu button is a real <button>; keyboard: WASD, J attack, Space dodge, 1-4, Q, E.`;
@@ -79,6 +81,7 @@ function state() {
     threats, interactables: inter, focus: G.focus ? (G.focus.id || G.focus.kind) : null, drops: G.drops.length,
     rift: G.rift ? { tier: G.rift.tier, floor: G.rift.floor, progress: r1(G.rift.progress), exitOpen: G.rift.exitOpen } : null,
     duel: G.duel && G.duelApi ? G.duelApi.state() : null,
+    coop: G.coop && G.coop.p2 && G.coopApi ? G.coopApi.state() : null,
     ui,
   };
 }
@@ -325,7 +328,7 @@ export function initAgent(api) {
     assist(on = true, opts = {}) { A.userAssist = !!on; A.opts = opts; return A.userAssist; },
     bot(on = true) { A.botOn = !!on; if (!on && G.player) G.player.auto = null; return A.botOn; },
     get kindle() { return G.kindle ? G.kindle.CardAgent : null; },
-    get fishing() { return G.fishing; }, get arena() { return G.arenaBattle; }, get duel() { return G.duelApi; },
+    get fishing() { return G.fishing; }, get arena() { return G.arenaBattle; }, get duel() { return G.duelApi; }, get coop() { return G.coopApi; },
     room: (code) => (code === false ? (G.netLeave(), false) : G.netJoin(String(code || 'duel-hall'))),
     newGame: (origin = 'blade') => api.newGame(origin, 'Wickbearer', { quiet: true }),
     builds: BUILDS, _A: A, G,

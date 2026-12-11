@@ -48,6 +48,9 @@ html.touch #hud { left: 0; right: 0; } @media (pointer: coarse) { #hud { left: 0
 #petframe { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.3rem; width: 10rem; font-size: 0.75rem; color: var(--ui-dim); text-shadow: 0 0.06rem 0 #000; }
 #petframe .ic { width: 1.3rem; height: 1.3rem; }
 #petframe.down { opacity: 0.5; }
+#p2frame { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; width: 13rem; flex-wrap: wrap; } #p2frame .p2tag { width: 1.7rem; height: 1.7rem; line-height: 1.6rem; text-align: center; border-radius: 50%; background: #123a44; border: 0.1rem solid #5ae0e6; color: #5ae0e6; font-size: 0.8rem; }
+#p2frame .bar { height: 0.85rem; } #p2frame .bar b { font-size: 0.68rem; line-height: 0.7rem; } #p2frame .bar.mp { height: 0.45rem; } #p2frame.down .bar.hp i { background: #5a4a6e; }
+#p2frame .p2sk { display: flex; align-items: center; gap: 0.2rem; width: 100%; padding-left: 2.1rem; font-size: 0.75rem; color: var(--ui-dim); } #p2frame .p2sk .ic { width: 1.15rem; height: 1.15rem; } #p2frame .p2sk .ic.cd { opacity: 0.3; } #p2frame .p2sk .fl { display: inline-flex; align-items: center; gap: 0.1rem; margin-right: 0.3rem; }
 #hud-tr { position: absolute; right: calc(0.6rem + var(--sar)); top: calc(0.5rem + var(--sat)); width: 13rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; text-align: right; }
 #minimap-wrap { position: relative; width: 8rem; height: 8rem; border: 0.14rem solid var(--ui-border); border-radius: 50%; overflow: hidden; background: #0d0a12cc; box-shadow: 0 0 0.6rem #000a; }
 #minimap { width: 100%; height: 100%; image-rendering: pixelated; }

@@ -26,6 +26,7 @@ export const Input = {
   touchButtons: {},
   tap: null,              // {wx, wy} one-shot world tap (touch or classic click)
   padConnected: false,
+  p2Pad: null,            // gamepad index reserved for the couch co-op partner (see coop.js); player one ignores it
   virtual: { mx: 0, my: 0, held: {}, pressed: {} }, // for agents/bots
 };
 
@@ -125,7 +126,7 @@ export function pollInput(dt) {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let navX = 0, navY = 0;
   for (const p of pads) {
-    if (!p || !p.connected) continue;
+    if (!p || !p.connected || p.index === Input.p2Pad) continue;
     const dz = (v) => (Math.abs(v) < 0.22 ? 0 : v);
     const lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0), rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0);
     if (lx || ly) { x += lx; y += ly; Input.device = 'pad'; }
