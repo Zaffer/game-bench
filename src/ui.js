@@ -22,6 +22,28 @@ const stack = []; // open modals: {node, close, onNav}
 let dlg = null;
 
 // ---------------------------------------------------------------- toasts / banner / hint
+// Fullscreen and "install as app" helpers (the manifest makes the installed app fullscreen by itself)
+export const canFullscreen = () => !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+export const isInstalled = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+const fsLabel = () => (document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen');
+export function toggleFullscreen() {
+  if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+  return document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('Fullscreen is not available in this browser'));
+}
+export function fullscreenButton(cls = 'btn small') {
+  return el('button', { class: cls, 'data-k': 'fs', 'data-fs': 1, onclick: () => { sfx('uiClick'); toggleFullscreen(); } }, fsLabel());
+}
+export function installButton(cls = 'btn small') {
+  return el('button', { class: cls + ' install-only', 'data-k': 'install', onclick: async () => {
+    const ev = G.installPrompt; if (!ev) return;
+    sfx('uiClick'); ev.prompt(); try { await ev.userChoice; } catch (e) { /* dismissed */ }
+    G.installPrompt = null; document.documentElement.classList.remove('can-install');
+  } }, 'Install app');
+}
+document.addEventListener('fullscreenchange', () => { for (const b of document.querySelectorAll('[data-fs]')) b.textContent = fsLabel(); });
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); G.installPrompt = e; document.documentElement.classList.add('can-install'); });
+window.addEventListener('appinstalled', () => { G.installPrompt = null; document.documentElement.classList.remove('can-install'); });
+
 export function toast(text, type = 'info', icon) {
   const box = $('toasts');
   const t = el('div', { class: 'toast ' + type }, icon ? ic(icon) : null, text);
@@ -536,6 +558,7 @@ const BUILD = {
     const slider = (label, key, fn) => el('label', { class: 'opt' }, el('span', {}, label), el('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(S[key] * 100), 'data-k': 'set_' + key, oninput: (e) => { S[key] = e.target.value / 100; if (fn) fn(); G.saveSettings && G.saveSettings(); } }));
     const toggle = (label, key, fn) => el('label', { class: 'opt' }, el('span', {}, label), el('button', { class: 'btn small', 'data-k': 'tog_' + key, onclick: (e) => { S[key] = !S[key]; e.target.textContent = S[key] ? 'On' : 'Off'; if (fn) fn(); G.saveSettings && G.saveSettings(); } }, S[key] ? 'On' : 'Off'));
     const left = el('div', { class: 'col scroll' }, el('h3', {}, 'Settings'),
+      canFullscreen() ? el('label', { class: 'opt' }, el('span', {}, 'Fullscreen'), fullscreenButton()) : null,
       slider('Master volume', 'master', applyVolumes), slider('Music', 'music', applyVolumes), slider('Sound effects', 'sfx', applyVolumes), slider('Screen shake', 'shake'),
       el('label', { class: 'opt' }, el('span', {}, 'Interface size'), el('input', { type: 'range', min: 70, max: 140, step: 5, value: Math.round((S.uiScale || 1) * 100), 'data-k': 'set_ui', oninput: (e) => { S.uiScale = e.target.value / 100; resize(); G.saveSettings && G.saveSettings(); } })),
       el('label', { class: 'opt' }, el('span', {}, 'Camera zoom'), el('input', { type: 'range', min: 60, max: 140, step: 10, value: Math.round((S.zoom || 1) * 100), 'data-k': 'set_zoom', oninput: (e) => { S.zoom = e.target.value / 100; R.zoom = S.zoom; resize(); G.saveSettings && G.saveSettings(); } })),
@@ -543,7 +566,7 @@ const BUILD = {
       toggle('Auto-pickup gear', 'autoLoot'), toggle('Damage numbers', 'showDmg'),
       el('label', { class: 'opt' }, el('span', {}, 'Mouse'), el('select', { 'data-k': 'set_mouse', onchange: (e) => { S.mouseMode = e.target.value; G.saveSettings && G.saveSettings(); } }, ...[['auto', 'Auto (click-to-move until you use WASD)'], ['classic', 'Classic: click to move / attack'], ['action', 'Action: click always attacks']].map(([v, t]) => el('option', { value: v, selected: S.mouseMode === v }, t)))),
       el('h3', { style: { marginTop: '0.6rem' } }, 'Game'),
-      el('div', { class: 'row', style: { flexWrap: 'wrap' } }, el('button', { class: 'btn gold', 'data-k': 'save', onclick: () => { G.save && G.save(true); } }, 'Save now'), el('button', { class: 'btn', 'data-k': 'mp', onclick: () => G.openMultiplayer && G.openMultiplayer() }, 'Multiplayer'), el('button', { class: 'btn', 'data-k': 'exp', onclick: () => G.openSaveTools && G.openSaveTools() }, 'Export / Import'), el('button', { class: 'btn danger', 'data-k': 'quit', onclick: () => confirmBox('Return to the title screen? Your progress is saved.', () => { closeAll(); G.toTitle && G.toTitle(); }) }, 'Title screen')));
+      el('div', { class: 'row', style: { flexWrap: 'wrap' } }, el('button', { class: 'btn gold', 'data-k': 'save', onclick: () => { G.save && G.save(true); } }, 'Save now'), el('button', { class: 'btn', 'data-k': 'mp', onclick: () => G.openMultiplayer && G.openMultiplayer() }, 'Multiplayer'), el('button', { class: 'btn', 'data-k': 'exp', onclick: () => G.openSaveTools && G.openSaveTools() }, 'Export / Import'), installButton('btn'), el('button', { class: 'btn danger', 'data-k': 'quit', onclick: () => confirmBox('Return to the title screen? Your progress is saved.', () => { closeAll(); G.toTitle && G.toTitle(); }) }, 'Title screen')));
     const kb = [['Move', 'W A S D / arrows — or click the ground'], ['Attack', 'J or left click (hold)'], ['Dodge-roll', 'Space / Shift'], ['Skills', '1 2 3 4 (right click = 1)'], ['Flask', 'Q'], ['Interact', 'E / F / Enter'], ['Companion / Tame', 'R'], ['Bag · Skills · Map · Journal · Pets · Deck', 'I · K · M · L · P · C'], ['Menu / Close', 'Esc']];
     const pad = [['Move / Aim', 'Left stick / Right stick'], ['Attack · Dodge', 'A · B'], ['Interact · Flask', 'X · Y'], ['Skills', 'LB RB LT RT'], ['Companion', 'D-pad down'], ['Bag · Journal · Skills', 'D-pad up · left · right'], ['Map · Menu', 'Select · Start']];
     const tbl = (rows) => el('table', {}, ...rows.map(([a, b]) => el('tr', {}, el('td', { class: 'dim' }, a), el('td', {}, b))));

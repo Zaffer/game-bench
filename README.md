@@ -28,6 +28,10 @@ creeping in. Relight the three Beacons, cross the Ashen Reach, and decide what b
 * **Endgame** — after the chapter's ending: Gloam Rifts (procedural roguelike runs with run-only boons and scaling
   tiers), night-only Gloamlord hunts, world tiers, and a level cap of 30.
 
+## Install and fullscreen
+
+Wickbound is an installable web app (PWA). In Chrome on Android open the page, then **⋮ → Add to Home screen → Install** (or the **Install app** button on the title screen when Chrome offers it). The installed app opens fullscreen with no browser bars. In a normal tab, use the **Fullscreen** button on the title screen or under **Menu → Settings**; on desktop F11 also works. iPhone Safari has no fullscreen mode for tabs — use **Share → Add to Home Screen** there.
+
 ## Controls
 
 | | Keyboard & mouse | Gamepad | Touch |

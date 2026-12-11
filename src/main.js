@@ -15,7 +15,7 @@ import { spawnPetEntity, petGainXp, tryTame, tameTarget, restPets, spawnAlly, ad
 import { populateWorld, buildDungeon, DUNGEONS, dungeonLevel, onMonsterKilled, openGate, mkInter, removeInter, addOrrin } from './content.js';
 import { initDialogs, INTRO, ENDINGS, CREDITS } from './story.js';
 import { QUESTS, startQuest, questEvent, setFlag, isActive, isDone, rewardXp, trackTarget } from './quests.js';
-import { initUI, updateHUD, uiNav, showHUD, toast, banner, hint, explore, closeAll, uiOpen, panel, confirmBox, focusFirst, talk, inDialog, mapImage } from './ui.js';
+import { initUI, updateHUD, uiNav, showHUD, toast, banner, hint, explore, closeAll, uiOpen, panel, confirmBox, focusFirst, talk, inDialog, mapImage, canFullscreen, isInstalled, fullscreenButton, installButton } from './ui.js';
 import { loadAudio, audioInit, sfx, music, stinger, audioSuspend, applyVolumes } from './snd.js';
 import { ORIGINS, xpToNext, SKILLS, PASSIVES, ITEMS } from './data.js';
 import { initActivities } from './activities.js';
@@ -335,6 +335,7 @@ function titleScreen() {
   if (sv) menu.append(el('button', { class: 'btn gold', 'data-autofocus': true, onclick: () => { audioInit(); sfx('uiClick'); G.titleWorld = false; loadGame(sv); } }, `Continue · Lv ${sv.player.level} ${ORIGINS[sv.player.origin].name}`));
   menu.append(el('button', { class: 'btn' + (sv ? '' : ' gold'), 'data-autofocus': !sv, onclick: () => { audioInit(); sfx('uiClick'); const go = () => originScreen(); if (sv) confirmBox('Start a new game? Your current save will be overwritten.', go, 'New game'); else go(); } }, 'New Game'));
   menu.append(el('button', { class: 'btn', onclick: () => { audioInit(); helpPanel(); } }, 'How to Play'));
+  if (!isInstalled()) menu.append(el('div', { class: 'row appbtns' }, canFullscreen() ? fullscreenButton() : null, installButton()));
   const s = el('div', { class: 'screen title' }, el('div', { class: 'titletop' }, el('div', { class: 'logo' }, 'WICKBOUND'), el('div', { class: 'sublogo' }, 'CHAPTER ONE · THE HOLLOW LANTERN')), menu,
     el('div', { class: 'foot' }, 'An isometric action RPG roguelike · keyboard, mouse, touch & gamepad · everything you see and hear is generated in your browser'));
   screenRoot().textContent = ''; screenRoot().append(s);
