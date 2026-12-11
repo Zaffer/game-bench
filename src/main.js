@@ -215,7 +215,7 @@ function respawn() {
   save();
 }
 function deathScreen(lost) {
-  G.screen = 'dead';
+  G.screen = 'dead'; closeAll();
   const s = el('div', { class: 'screen dark' }, el('div', { class: 'deathtitle' }, 'YOUR LIGHT GUTTERS'),
     el('p', { class: 'dim', style: { maxWidth: '30rem' } }, G.rift ? 'The Rift spits you out. What you carried, you keep.' : (lost > 0 ? `You dropped ${lost} gold where you fell. Return to reclaim it. ` : '') + pick(['Roll through the red. It cannot touch you mid-roll.', 'Rest at a waystone to refill your flask — and bring food.', 'Elements matter. Watch for the word WEAK.', 'A companion can hold a foe\'s attention while you strike.', 'Shielded foes are open from behind, or just after they swing.', 'Upgrade your gear at the smith. Salvage what you don\'t wear.'])),
     el('button', { class: 'btn gold', style: { fontSize: '1.2rem', minWidth: '14rem' }, 'data-autofocus': true, onclick: respawn }, G.rift ? 'Return to Emberrest' : 'Rekindle'));
@@ -279,8 +279,8 @@ export function save(manual) {
 G.save = save;
 function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 G.saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(G.settings)); } catch (e) { /* ignore */ } };
-G.exportSave = () => JSON.stringify(save());
-G.importSave = (str) => { const d = JSON.parse(str); if (!d || !d.player) throw new Error('Not a Wickbound save'); localStorage.setItem(SAVE_KEY, JSON.stringify(d)); location.reload(); };
+G.exportSave = () => { save(); return localStorage.getItem(SAVE_KEY); };
+G.importSave = (str) => { const d = JSON.parse(str); if (!d || !d.player) throw new Error('Not a Wickbound save'); G.noSave = true; localStorage.setItem(SAVE_KEY, JSON.stringify(d)); location.href = location.pathname + '?continue'; };
 
 function resetState() {
   G.flags = {}; G.quests = {}; G.tracked = null; G.maps = {}; G.time = 0; G.dayTime = 0.31; G.worldTier = 0; G.riftBest = 0; G.rift = null; G.boss = null; G.cinder = null; G.bounties = null; G.arenaRank = 0; G.cardWins = {};
@@ -335,7 +335,7 @@ function titleScreen() {
   if (sv) menu.append(el('button', { class: 'btn gold', 'data-autofocus': true, onclick: () => { audioInit(); sfx('uiClick'); G.titleWorld = false; loadGame(sv); } }, `Continue · Lv ${sv.player.level} ${ORIGINS[sv.player.origin].name}`));
   menu.append(el('button', { class: 'btn' + (sv ? '' : ' gold'), 'data-autofocus': !sv, onclick: () => { audioInit(); sfx('uiClick'); const go = () => originScreen(); if (sv) confirmBox('Start a new game? Your current save will be overwritten.', go, 'New game'); else go(); } }, 'New Game'));
   menu.append(el('button', { class: 'btn', onclick: () => { audioInit(); helpPanel(); } }, 'How to Play'));
-  if (!isInstalled()) menu.append(el('div', { class: 'row appbtns' }, canFullscreen() ? fullscreenButton() : null, installButton()));
+  menu.append(el('div', { class: 'row appbtns' }, el('button', { class: 'btn small', 'data-k': 'xfer', onclick: () => { audioInit(); G.openSaveTools(); } }, 'Transfer save'), canFullscreen() && !isInstalled() ? fullscreenButton() : null, installButton()));
   const s = el('div', { class: 'screen title' }, el('div', { class: 'titletop' }, el('div', { class: 'logo' }, 'WICKBOUND'), el('div', { class: 'sublogo' }, 'CHAPTER ONE · THE HOLLOW LANTERN')), menu,
     el('div', { class: 'foot' }, 'An isometric action RPG roguelike · keyboard, mouse, touch & gamepad · everything you see and hear is generated in your browser' + (G.offlineReady ? ' · offline ready' : '')));
   screenRoot().textContent = ''; screenRoot().append(s);

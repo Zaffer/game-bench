@@ -34,6 +34,15 @@ Wickbound is an installable web app (PWA). In Chrome on Android open the page, t
 
 The game also works **offline**: after one visit with a connection, a service worker ([sw.js](sw.js)) keeps every file cached (the title screen shows "offline ready"). It always prefers the network, so online players get updates immediately. Saves live in the browser's local storage. Only multiplayer needs a connection.
 
+## Moving your save to another device
+
+There are no accounts; progress is stored in the browser. Open **Transfer save** (title screen, or Menu → Transfer save) on both devices:
+
+1. On the device that has the save, press **Show a transfer code**.
+2. On the other device, type the 6-character code and press **Receive**, then **Load this save**.
+
+The save goes directly from one device to the other over an encrypted WebRTC connection (both need to be online). The same screen can also save the game to a file, share it, load a file, or copy it as text. Loading a save replaces the one on that device — it is a copy, not a sync.
+
 ## Controls
 
 | | Keyboard & mouse | Gamepad | Touch |

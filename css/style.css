@@ -135,7 +135,7 @@ html.compact #dlg-face { width: 3.6rem; height: 5rem; } html.compact #dlg-text {
 
 /* ---------- windows ---------- */
 #overlay-root, #screen-root { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
-#screen-root { z-index: 40; }
+#screen-root { z-index: 28; } /* below #overlay-root: panels opened from a screen (title, origin) must sit on top of it */
 #overlay-root > *, #screen-root > * { pointer-events: auto; }
 .modal { position: fixed; inset: 0; background: #0d0a12b0; display: grid; place-items: center; animation: fadeIn 0.15s; }
 @keyframes fadeIn { from { opacity: 0; } }
@@ -202,6 +202,8 @@ label.opt { display: flex; align-items: center; gap: 0.6rem; font-size: 0.92rem;
 .screen.dark { background: #0d0a12f2; } .screen.solid { background: radial-gradient(ellipse at 50% 60%, #2a1c14 0%, #14111c 55%, #0d0a12 100%); }
 .logo { font-size: clamp(2.6rem, 9vw, 6rem); font-weight: 700; letter-spacing: 0.12em; color: #fdeeb0; text-shadow: 0 0 1.2rem #f29a4a, 0 0 3rem #c4423a, 0 0.25rem 0 #5c1d2a; line-height: 1; }
 .sublogo { font-size: clamp(0.9rem, 2.4vw, 1.4rem); letter-spacing: 0.35em; color: #f2c14e; text-shadow: 0 0 0.6rem #000; margin-bottom: 1.2rem; }
+.xcode, input[data-k=xinput] { font-family: ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace; font-weight: 700; } input[data-k=xinput]::placeholder { text-transform: none; font-family: var(--font); font-weight: 400; }
+.xcode { font-size: 2.4rem; letter-spacing: 0.35rem; text-align: center; color: var(--ui-gold); user-select: text; -webkit-user-select: text; padding: 0.2rem 0; }
 html:not(.can-install) .install-only { display: none !important; }
 .title .menu .appbtns { gap: 0.45rem; } .title .menu .appbtns .btn { flex: 1; font-size: 0.9rem; min-height: 2.2rem; }
 .title .menu { display: flex; flex-direction: column; gap: 0.45rem; width: min(18rem, 80vw); } .title .menu .btn { font-size: 1.15rem; min-height: 2.8rem; }
