@@ -49,6 +49,25 @@ Coordinates are world tiles. Screen-north is (−x, −y); `quest.target.dir` gi
 * **Fishing:** one button does everything — `WB.fishing.press()`; `WB.fishing.state()` shows the phase and the marker.
 * **Arena:** `WB.arena.state()`, `WB.arena.move('strike'|'special'|'guard'|'swap')`.
 
+## Duels against other players
+
+Real-time player-versus-player over WebRTC, between two games in the same room.
+
+```js
+WB.room('my-room')        // join a room (no argument: the public duelling hall); WB.room(false) leaves
+WB.duel.state()           // { online, room, peers:[{id,name,level,rating,inDuel}], record, incoming, outgoing, active, ... }
+WB.duel.challenge(id)     // challenge a peer (no id: the first free one); needs you to be in the open world, not busy
+WB.duel.accept()          // or .decline() when state().incoming is set
+// once state().active: phase is 'count' | 'fight' | 'over' | 'result'; round, score {me, them}, timeLeft,
+// opponent {name, hp %, x, y, dist, attacking, rolling}. Fight with the normal actions; WB.assist(true) helps.
+WB.duel.rematch()         // on the result screen; starts when both ask
+WB.duel.leave()           // leave the result screen, or forfeit a running duel
+```
+
+The opponent also appears in `WB.state().enemies` (id `duelist`) and their projectiles and ground attacks in
+`threats`, exactly like monsters. `WB.bot(true)` accepts challenges, fights, and leaves when the match is over.
+First to two rounds; damage and health are normalised, so level and gear numbers do not matter.
+
 ## How to play well
 
 1. Follow `state().quest.target`. Talk to people marked with `!` and `?`.

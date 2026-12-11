@@ -41,14 +41,14 @@ export function createPlayer(origin = 'blade', name = 'Wickbearer') {
 }
 export function restorePlayer(data) {
   const p = createPlayer(data.origin, data.name);
-  const keep = ['level', 'xp', 'gold', 'attr', 'attrPts', 'skillPts', 'skills', 'passives', 'bar', 'eq', 'inv', 'bagSize', 'mats', 'stash', 'cards', 'deck', 'pets', 'activePet', 'flask', 'flaskMax', 'kills', 'deaths', 'playTime', 'tablets', 'buffs', 'goldEarned'];
+  const keep = ['level', 'xp', 'gold', 'attr', 'attrPts', 'skillPts', 'skills', 'passives', 'bar', 'eq', 'inv', 'bagSize', 'mats', 'stash', 'cards', 'deck', 'pets', 'activePet', 'flask', 'flaskMax', 'kills', 'deaths', 'playTime', 'tablets', 'buffs', 'goldEarned', 'pvp'];
   for (const k of keep) if (data[k] !== undefined) p[k] = data[k];
   p.recalc(); p.hp = data.hp > 0 ? Math.min(data.hp, p.maxHp) : p.maxHp; p.mp = p.maxMp; p.sta = p.maxSta;
   return p;
 }
 export function serializePlayer(p) {
   const out = {};
-  for (const k of ['name', 'origin', 'level', 'xp', 'gold', 'attr', 'attrPts', 'skillPts', 'skills', 'passives', 'bar', 'eq', 'inv', 'bagSize', 'mats', 'stash', 'cards', 'deck', 'pets', 'activePet', 'flask', 'flaskMax', 'kills', 'deaths', 'playTime', 'tablets', 'hp', 'goldEarned']) out[k] = p[k];
+  for (const k of ['name', 'origin', 'level', 'xp', 'gold', 'attr', 'attrPts', 'skillPts', 'skills', 'passives', 'bar', 'eq', 'inv', 'bagSize', 'mats', 'stash', 'cards', 'deck', 'pets', 'activePet', 'flask', 'flaskMax', 'kills', 'deaths', 'playTime', 'tablets', 'hp', 'goldEarned', 'pvp']) out[k] = p[k];
   out.buffs = p.buffs.filter((b) => b.id === 'food');
   return out;
 }
@@ -92,12 +92,13 @@ const METHODS = {
     this.hp = Math.min(this.hp, this.maxHp); this.mp = Math.min(this.mp, this.maxMp);
     this.flaskMax = 3 + (G.flags.beacons || 0) + (boon.flask || 0);
   },
-  mitigate(elem) {
-    const s = this.stats;
-    let m = s.dmgTaken * [0.6, 1, 1.35][G.settings.difficulty ?? 1];
+  mitigate(elem, o) {
+    const s = this.stats, pvp = o && o.src && o.src.puppet; // duels: armour and resistances count, difficulty and mercy do not (see duel.js)
+    let m = s.dmgTaken * (pvp ? 1 : [0.6, 1, 1.35][G.settings.difficulty ?? 1]);
     const lv = G.map && G.map.dangerLevel ? G.map.dangerLevel : this.level;
     if (elem === 'phys') m *= 1 - s.armor / (s.armor + 50 + 15 * lv);
     else m *= (1 - Math.min(0.6, s.res / 100)) * (1 - 0.5 * s.armor / (s.armor + 50 + 15 * lv));
+    if (pvp) return m;
     if (this.roll) m *= 0.6;
     if (G.time - (this._bigHitT || -9) < 0.4) m *= 0.45; // brief mercy after a heavy blow so overlapping hits can't delete you
     return m;
@@ -289,12 +290,13 @@ const METHODS = {
     this.combatT = G.time;
   },
   onHurt(dmg, o) {
+    if (G.duelTook && o.src && o.src.puppet) G.duelTook(dmg, o);
     if (!o.dot && dmg > this.maxHp * 0.14 && G.time - (this._bigHitT || -9) > 0.4) this._bigHitT = G.time;
     if (G.tele) { G.tele.dmgTaken += dmg; const k = (o.src && o.src.name ? o.src.name : '?') + (o.dot ? ' (dot)' : ''); G.tele.src[k] = (G.tele.src[k] || 0) + dmg; }
     this.combatT = G.time; this.staDelay = Math.max(this.staDelay, 0.3);
     const s = this.stats;
     if (!o.dot && o.src && o.src.hp !== undefined) {
-      if (s.thorns && dist(this.x, this.y, o.src.x, o.src.y) < 2.5) damage(o.src, s.thorns, { src: this, noStagger: true, quiet: true });
+      if (s.thorns && !o.reflect && dist(this.x, this.y, o.src.x, o.src.y) < 2.5) damage(o.src, s.thorns, { src: this, noStagger: true, quiet: true, reflect: true });
       if (this._powers.thornheart && (this._thornCd || 0) < G.time) { this._thornCd = G.time + 4; spawnZone({ shape: 'circle', x: this.x, y: this.y, r: 2.6, dmg: s.wmax * 0.8, elem: 'verdant', team: 0, src: this, status: ['poison', 4, s.wmax * 0.3] }); sfx('poison'); }
     }
     if (this.auto && this.auto.type !== 'attack' && !G.agentMode) this.auto = null;

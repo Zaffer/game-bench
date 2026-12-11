@@ -254,7 +254,8 @@ export function updateHUD(dt) {
     // tracker
     let tr = '';
     const qid = G.tracked;
-    if (G.boss && G.boss.shield) tr = `<div class="qn">Gloam Shield</div><div class="qs">Relight two braziers to break it (${G.map.inter.filter((i) => i.king && i.lit).length}/2)</div>`;
+    if (G.duel) tr = G.duel.hud || '';
+    else if (G.boss && G.boss.shield) tr = `<div class="qn">Gloam Shield</div><div class="qs">Relight two braziers to break it (${G.map.inter.filter((i) => i.king && i.lit).length}/2)</div>`;
     else if (G.rift) tr = `<div class="qn">Gloam Rift · Tier ${G.rift.tier}</div><div class="qs">${G.rift.bossUp ? 'Slay the Rift Guardian' : G.rift.exitOpen ? 'Enter the portal' : `Purge the Gloam: ${Math.floor(G.rift.progress * 100)}%`}</div>`;
     else if (qid && isActive(qid)) {
       const Q = QUESTS[qid], q = G.quests[qid], st = Q.steps[q.step];
@@ -291,17 +292,19 @@ export function mapImage(map) {
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const i = y * map.w + x; if (!map.t[i]) continue; if (map.explored[i]) map.mapCtx.fillStyle = tileColor(map, i); else if (map.outdoor) map.mapCtx.fillStyle = TERRAIN[map.t[i]].water ? '#15121f' : '#2a2438'; else continue; map.mapCtx.fillRect(x, y, 1, 1); }
   return c;
 }
-export function explore(map, px, py, r = 11) {
+export function explore(map, px, py, r = 11, view = false) { // view: also chart everything the screen shows (wide screens see past r)
   mapImage(map);
   const g = map.mapCtx, x0 = Math.floor(px), y0 = Math.floor(py);
-  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    if (dx * dx + dy * dy > r * r) continue;
+  const hw = view ? R.W / 32 : 0, hh = view ? R.H / 16 : 0, n = view ? Math.max(r, Math.ceil(R.viewR)) : r;
+  const seen = (dx, dy) => dx * dx + dy * dy <= r * r || (Math.abs(dx - dy) < hw && Math.abs(dx + dy) < hh);
+  for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) {
+    if (!seen(dx, dy)) continue;
     const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
     const i = y * map.w + x; if (map.explored[i]) continue;
     map.explored[i] = 1;
     if (map.t[i]) { g.fillStyle = tileColor(map, i); g.fillRect(x, y, 1, 1); }
   }
-  for (const it of map.inter) if (!it.seen && it.mapIcon && Math.abs(it.x - px) < 13 && Math.abs(it.y - py) < 13) it.seen = true;
+  for (const it of map.inter) if (!it.seen && it.mapIcon && ((Math.abs(it.x - px) < 13 && Math.abs(it.y - py) < 13) || seen(it.x - px, it.y - py))) it.seen = true;
 }
 const ICON_COL = { camp: '#f29a4a', npc: '#f8e08a', dungeon: '#b783e6', chest: '#f2c14e', fish: '#5aa9e6', exit: '#f29a4a', brazier: '#f29a4a', tablet: '#fdeeb0', board: '#c8c2b4', arena: '#6cc56a', rift: '#b783e6' };
 function drawIcons(g, map, tf, big) {
@@ -562,6 +565,7 @@ const BUILD = {
       slider('Master volume', 'master', applyVolumes), slider('Music', 'music', applyVolumes), slider('Sound effects', 'sfx', applyVolumes), slider('Screen shake', 'shake'),
       el('label', { class: 'opt' }, el('span', {}, 'Interface size'), el('input', { type: 'range', min: 70, max: 140, step: 5, value: Math.round((S.uiScale || 1) * 100), 'data-k': 'set_ui', oninput: (e) => { S.uiScale = e.target.value / 100; resize(); G.saveSettings && G.saveSettings(); } })),
       el('label', { class: 'opt' }, el('span', {}, 'Camera zoom'), el('input', { type: 'range', min: 60, max: 140, step: 10, value: Math.round((S.zoom || 1) * 100), 'data-k': 'set_zoom', oninput: (e) => { S.zoom = e.target.value / 100; R.zoom = S.zoom; resize(); G.saveSettings && G.saveSettings(); } })),
+      document.documentElement.matches('.wide:not(.touch)') ? el('label', { class: 'opt', title: 'Wide screens: keep the HUD near the centre, or spread it out to the screen edges.' }, el('span', {}, 'HUD width'), el('input', { type: 'range', min: 0, max: 100, step: 10, value: Math.round((S.hudWide || 0) * 100), 'data-k': 'set_hudwide', oninput: (e) => { S.hudWide = e.target.value / 100; resize(); G.saveSettings && G.saveSettings(); } })) : null,
       el('label', { class: 'opt' }, el('span', {}, 'Difficulty'), el('select', { 'data-k': 'set_diff', onchange: (e) => { S.difficulty = +e.target.value; G.saveSettings && G.saveSettings(); } }, ...[[0, 'Story — gentler foes'], [1, 'Adventurer — as intended'], [2, 'Veteran — harsher foes']].map(([v, t]) => el('option', { value: v, selected: (S.difficulty ?? 1) === v }, t)))),
       toggle('Auto-pickup gear', 'autoLoot'), toggle('Damage numbers', 'showDmg'),
       el('label', { class: 'opt' }, el('span', {}, 'Mouse'), el('select', { 'data-k': 'set_mouse', onchange: (e) => { S.mouseMode = e.target.value; G.saveSettings && G.saveSettings(); } }, ...[['auto', 'Auto (click-to-move until you use WASD)'], ['classic', 'Classic: click to move / attack'], ['action', 'Action: click always attacks']].map(([v, t]) => el('option', { value: v, selected: S.mouseMode === v }, t)))),

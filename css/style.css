@@ -26,7 +26,9 @@ button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focu
 .btn.small { min-height: 1.8rem; padding: 0.2rem 0.5rem; font-size: 0.9rem; }
 
 /* ---------- HUD ---------- */
-#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+/* --hud-inset (set in render.js resize) keeps the HUD in a centred 16:9 area on ultrawide screens; touch controls stay at the edges for thumbs */
+#hud { position: fixed; top: 0; bottom: 0; left: var(--hud-inset, 0px); right: var(--hud-inset, 0px); pointer-events: none; z-index: 5; }
+html.touch #hud { left: 0; right: 0; }
 #hud button { pointer-events: auto; }
 #hud-tl { position: absolute; left: calc(0.6rem + var(--sal)); top: calc(0.5rem + var(--sat)); width: 15rem; }
 #pframe { display: flex; align-items: center; gap: 0.4rem; }
@@ -202,6 +204,10 @@ label.opt { display: flex; align-items: center; gap: 0.6rem; font-size: 0.92rem;
 .screen.dark { background: #0d0a12f2; } .screen.solid { background: radial-gradient(ellipse at 50% 60%, #2a1c14 0%, #14111c 55%, #0d0a12 100%); }
 .logo { font-size: clamp(2.6rem, 9vw, 6rem); font-weight: 700; letter-spacing: 0.12em; color: #fdeeb0; text-shadow: 0 0 1.2rem #f29a4a, 0 0 3rem #c4423a, 0 0.25rem 0 #5c1d2a; line-height: 1; }
 .sublogo { font-size: clamp(0.9rem, 2.4vw, 1.4rem); letter-spacing: 0.35em; color: #f2c14e; text-shadow: 0 0 0.6rem #000; margin-bottom: 1.2rem; }
+#duelbig { position: fixed; left: 0; right: 0; top: 33%; z-index: 26; text-align: center; pointer-events: none; text-shadow: 0 0.15rem 0 #000, 0 0 1.2rem #000; }
+#duelbig .a { font-size: 4rem; color: var(--ui-gold); letter-spacing: 0.3rem; line-height: 1; } #duelbig .b { font-size: 1.1rem; color: var(--ui-text); margin-top: 0.4rem; }
+.duel-result { font-size: 2.6rem; text-align: center; letter-spacing: 0.3rem; color: var(--ui-gold); } .duel-result.is-loss { color: var(--ui-red); } .duel-result.is-draw, .duel-result.is-void { color: var(--ui-dim); }
+.row.peer { padding: 0.25rem 0; border-top: 0.06rem solid var(--ui-border); }
 .xcode, input[data-k=xinput] { font-family: ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace; font-weight: 700; } input[data-k=xinput]::placeholder { text-transform: none; font-family: var(--font); font-weight: 400; }
 .xcode { font-size: 2.4rem; letter-spacing: 0.35rem; text-align: center; color: var(--ui-gold); user-select: text; -webkit-user-select: text; padding: 0.2rem 0; }
 html:not(.can-install) .install-only { display: none !important; }

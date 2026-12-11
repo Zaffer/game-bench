@@ -23,6 +23,7 @@ import { initKindle } from './kindle.js';
 import { initArena } from './arena.js';
 import { initRift, updateRift } from './rift.js';
 import { initAgent } from './agent.js';
+import { initDuel, updateDuel } from './duel.js';
 import { initNet, updateNet } from './net.js';
 
 const SAVE_KEY = 'wickbound_save_v1', SET_KEY = 'wickbound_settings_v1';
@@ -41,7 +42,7 @@ export function enterMap(map, x, y, o = {}) {
   p.x = x; p.y = y; p.kx = p.ky = 0; p.auto = null; p.atk = null; p.roll = null; p.target = null;
   R.cx = x; R.cy = y; R.fade = 1; R.fadeTarget = 0;
   spawnPetEntity();
-  explore(map, x, y, 12);
+  explore(map, x, y, 12, map.outdoor);
   G.zoneName = null; zoneT = 0;
   if (!map.outdoor) { music(map.music); G.weather = map.theme === 'rift' ? { type: 'mote', amount: 0.5 } : null; if (map.dun && DUNGEONS[map.dun] && DUNGEONS[map.dun].boss && !map.sealOpen) hint('dungeon'); banner('', map.name, 'zone', map.fixedLevel ? 'Level ' + map.fixedLevel : ''); }
   updateSpawner(1);
@@ -265,7 +266,7 @@ function endingScreen(kind) {
 function packBits(a) { const out = new Uint8Array(Math.ceil(a.length / 8)); for (let i = 0; i < a.length; i++) if (a[i]) out[i >> 3] |= 1 << (i & 7); let s = ''; for (let i = 0; i < out.length; i++) s += String.fromCharCode(out[i]); return btoa(s); }
 function unpackBits(str, a) { try { const s = atob(str); for (let i = 0; i < a.length; i++) a[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1; } catch (e) { /* ignore */ } }
 export function save(manual) {
-  if (!G.player || G.mode === 'title' || G.noSave) return;
+  if (!G.player || G.mode === 'title' || G.noSave || G.duel) return;
   const p = G.player, w = G.maps.world;
   const inWorld = G.map === w;
   const data = {
@@ -341,7 +342,7 @@ function titleScreen() {
   screenRoot().textContent = ''; screenRoot().append(s);
   setTimeout(() => focusFirst(s), 50);
 }
-G.toTitle = () => { save(); titleScreen(); };
+G.toTitle = () => { if (G.duelAbort) G.duelAbort(); save(); titleScreen(); };
 function helpPanel() {
   panel({ title: 'How to Play', cls: 'mid', build: (b) => { b.append(el('div', { class: 'help' },
     el('p', {}, 'You are a Wickbearer. Explore the island of Vael, fight what the Gloam has twisted, and relight three Beacons before facing the Lantern King.'),
@@ -420,7 +421,7 @@ function tick(dt) {
     if (consume('interact') && G.focus) G.interactWith(G.focus);
     if (consume('pet')) { if (!tryTame()) { if (G.pet && !G.pet.dead && G.pet.ability && G.pet.abCd <= 0) { const t = p.target && !p.target.dead ? p.target : null; G.pet.useAbility(t, t ? Math.atan2(t.y - G.pet.y, t.x - G.pet.x) : 0); } else floater(p.x, p.y, G.pet ? 'NOT READY' : 'NO COMPANION', '#9a8fa8'); } }
   }
-  exploreT -= dt; if (exploreT <= 0) { exploreT = 0.3; explore(G.map, p.x, p.y, G.map.outdoor ? 12 : 9); }
+  exploreT -= dt; if (exploreT <= 0) { exploreT = 0.3; explore(G.map, p.x, p.y, G.map.outdoor ? 12 : 9, G.map.outdoor); }
   saveT -= dt; if (saveT <= 0) { saveT = 60; if (G.map.outdoor && G.time - (p.combatT || -99) > 6 && !p.dead) save(); }
   // camera
   const lead = p.moving && !p.roll ? 0.9 : 0;
@@ -443,8 +444,8 @@ function simulate(sec) { // advance the simulation by sec seconds (used by the l
     if (G.mode === 'play' || G.mode === 'dead') {
       const paused = (uiOpen() || G.screen) && !G.netActive;
       if (G.hitstop > 0 && !paused) { G.hitstop -= STEP; updateHUD(STEP); continue; } // keep buffered presses through the freeze
-      else if (!paused) { tick(STEP); updateHUD(STEP); updateNet(STEP); }
-      else updateNet(STEP);
+      else if (!paused) { tick(STEP); updateDuel(STEP); updateHUD(STEP); updateNet(STEP); }
+      else { updateNet(STEP); updateDuel(STEP); }
       menuKeys();
     } else if (G.mode === 'title') { G.time += STEP; const a = G.time * 0.05; R.cx = WORLD_C + Math.cos(a) * 7; R.cy = WORLD_C + Math.sin(a) * 7; }
     endFrame();
@@ -475,7 +476,7 @@ async function boot() {
   const cv = document.getElementById('game');
   initRender(cv);
   initInput(cv, { onGesture: audioInit });
-  initUI(); initDialogs(); initActivities(); initArena(); initRift(); initNet(); initAgent({ newGame, loadGame, save, simulate, titleScreen });
+  initUI(); initDialogs(); initActivities(); initArena(); initRift(); initDuel(); initNet(); initAgent({ newGame, loadGame, save, simulate, titleScreen });
   await Promise.all([loadAudio(), initKindle()]);
   applyVolumes();
   document.addEventListener('visibilitychange', () => { audioSuspend(document.hidden); if (document.hidden) save(); });

@@ -196,6 +196,7 @@ const ALLY = {
 };
 
 export function spawnAlly(o) {
+  if (G.duel) return null; // duels are strictly one against one
   const e = { team: 0, isAlly: true, x: o.x, y: o.y, z: 0, r: 0.28, kx: 0, ky: 0, st: {}, flash: 0, stagger: 0, animT: rand(3), cd: 0.3, abCd: 3, facing: 0, faceR: true, heelX: rand(-0.8, 0.8), heelY: rand(-0.8, 0.8), hp: 50, maxHp: 50, mode: 'melee', spd: 5, ...o };
   Object.assign(e, ALLY);
   if (o.kind === 'spirit') { e.sprKey = 'wolf'; e.hp = e.maxHp = 9999; e.untarget = true; e.spd = 6.2; e.noShadow = false; }
@@ -208,7 +209,7 @@ export function spawnAlly(o) {
 export function spawnPetEntity() {
   if (G.pet) { G.pet.gone = true; G.pet = null; }
   const pet = activePet(), p = G.player;
-  if (!pet || !p || !G.map) return;
+  if (!pet || !p || !G.map || G.duel) return;
   const def = PETS[pet.sp];
   const f = G.map.nearestFree(p.x + 0.8, p.y + 0.8, 3);
   const e = spawnAlly({ kind: 'pet', pet, x: f[0], y: f[1], sprKey: def.spr, mode: def.mode, ability: def.ability, fly: !!def.fly, elem: { ember: 'fire', verdant: 'verdant', tide: 'frost', storm: 'storm', gloam: 'gloam', beast: 'phys' }[def.elem], name: pet.name });

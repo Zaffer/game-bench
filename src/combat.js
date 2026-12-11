@@ -24,8 +24,10 @@ export function floater(x, y, text, color = '#ffffff', o = {}) {
 export function shake(v) { R.shake = Math.max(R.shake, v); }
 
 // transient sprite effects. kind: slash | ring | bolt | pop | beam | text
+let fxLocal = false; // true while drawing effects that every duel client produces for itself
 export function addFx(o) {
   o.life = o.life || 0.2; o.max = o.life; o.z = o.z || 0;
+  if (G.duelFx && !fxLocal && !o.remote) G.duelFx(o);
   o.render = FX_RENDER[o.kind];
   G.fx.push(o);
   return o;
@@ -127,6 +129,11 @@ export const STATUS = {
 };
 export function addStatus(t, type, dur, power = 0, src, force) {
   if (!t || t.dead || !t.st) return;
+  if (t.puppet) { t.netStatus(type, dur, power); return; } // a duel opponent: their own game applies it
+  if (t.isPlayer && src && src.puppet && (type === 'freeze' || type === 'stun' || type === 'root')) { // duels: shorter hard control, then a breather
+    if ((t.ccImmune || 0) > G.time) return;
+    dur *= 0.55; t.ccImmune = G.time + dur + 3;
+  }
   if (t.boss && !force && (type === 'freeze' || type === 'stun' || type === 'root')) { if (type === 'freeze') type = 'chill'; else dur *= 0.35; }
   if (t.isPlayer && t.stats) dur *= 1 - Math.min(0.6, (t.stats.res || 0) / 200);
   if (t.unstoppable && !force && (type === 'stun' || type === 'root')) return;
@@ -163,6 +170,7 @@ export const speedMult = (e) => (e.st.freeze || e.st.root || e.st.stun ? 0 : 1) 
 // o: { src, elem, crit, kb, dir:[dx,dy], dot, status:[type,dur,power,chance], heavy, skill, noStagger, unavoidable, breakGuard }
 export function damage(t, amt, o = {}) {
   if (!t || t.dead || t.hp === undefined) return 0;
+  if (t.puppet) return t.netDamage(amt, o);
   const src = o.src;
   if (t.iframes > 0 && !o.unavoidable && !o.dot) { if (t.isPlayer && !t._dodgedFlash) { t._dodgedFlash = 1; floater(t.x, t.y, 'DODGE', '#c2e6f5'); t.perfectDodge = G.time; } return 0; }
   if (t.invuln > 0 || t.immune) { if (!o.dot && (t.lastImmuneMsg || 0) < G.time - 0.6) { t.lastImmuneMsg = G.time; floater(t.x, t.y, t.immuneMsg || 'IMMUNE', '#fdeeb0'); sfxAt('block', t.x, t.y, { vol: 0.5 }); } return 0; }
@@ -281,18 +289,19 @@ export function spawnProj(o) {
   p.render = projRender;
   p.trailC = L.trail;
   if (p.lob) { p.lob.t0 = p.lob.t; p.sx0 = p.x; p.sy0 = p.y; }
+  if (G.duelRep && p.team === 0 && !p.noRep) G.duelRep('pj', p);
   G.projs.push(p);
   return p;
 }
 function projHit(p, t) {
   const dir = [p.vx, p.vy];
-  const d = damage(t, p.dmg, { src: p.src, elem: p.elem, crit: p.crit, kb: p.kb ?? 1.5, dir, status: p.status, skill: p.skill, heavy: p.heavy, breakGuard: p.breakGuard });
+  const d = damage(t, p.dmg, { src: p.src, elem: p.elem, crit: p.crit, kb: p.kb ?? 1.5, dir, status: p.status, skill: p.skill, heavy: p.heavy, breakGuard: p.breakGuard, rep: p.rep });
   if (p.onHit) p.onHit(t, d, p);
   return d;
 }
 function projExplode(p) {
   if (p.aoe) {
-    spawnZone({ shape: 'circle', x: p.x, y: p.y, r: p.aoe.r, delay: 0, dmg: p.aoe.dmg ?? p.dmg, elem: p.elem, team: p.team, src: p.src, status: p.aoe.status || p.status, kb: 3, crit: p.crit, skill: p.skill, fx: p.aoe.fx || p.elem, dur: p.aoe.dur, tick: p.aoe.tick, tickDmg: p.aoe.tickDmg, gcol: p.aoe.gcol });
+    spawnZone({ shape: 'circle', x: p.x, y: p.y, r: p.aoe.r, delay: 0, dmg: p.aoe.dmg ?? p.dmg, elem: p.elem, team: p.team, src: p.src, status: p.aoe.status || p.status, kb: 3, crit: p.crit, skill: p.skill, fx: p.aoe.fx || p.elem, dur: p.aoe.dur, tick: p.aoe.tick, tickDmg: p.aoe.tickDmg, gcol: p.aoe.gcol, rep: p.rep, noRep: p.rep });
   }
   const col = (ELEMENTS[p.elem] || ELEMENTS.phys).col;
   burst(p.x, p.y, p.z, [col, '#ffffff'], 5, 2.5);
@@ -305,11 +314,13 @@ export function spawnZone(o) {
   const z = { delay: 0, dur: 0, tick: 0.5, elem: 'phys', team: 1, ...o };
   z.t = z.delay; z.age = 0; z.tk = 0;
   if (z.team === 0 && z.delay > 0 && !z.col) { z.col = 'rgba(120,190,255,0.12)'; z.edge = 'rgba(150,210,255,0.6)'; z.col2 = 'rgba(150,210,255,0.22)'; }
+  if (G.duelRep && z.team === 0 && !z.noRep) G.duelRep('zn', z);
   G.zones.push(z);
   if (z.delay <= 0) triggerZone(z);
   return z;
 }
-function zoneFx(z) {
+function zoneFx(z) { fxLocal = true; try { zoneFxDraw(z); } finally { fxLocal = false; } }
+function zoneFxDraw(z) {
   const fx = z.fx;
   if (fx === false) return;
   const col = fx && ELEMENTS[fx] ? ELEMENTS[fx].col : (ELEMENTS[z.elem] || ELEMENTS.phys).col;
@@ -332,8 +343,8 @@ function triggerZone(z) {
   if (z.dmg || z.onHit || z.status) {
     for (const e of foesOf(z.team)) {
       if (!inZone(z, e)) continue;
-      if (z.dmg) damage(e, z.dmg, { src: z.src, elem: z.elem, kb: z.kb ?? 2, dir: z.shape === 'line' ? [Math.cos(z.ang), Math.sin(z.ang)] : z.pull ? [z.x - e.x, z.y - e.y] : [e.x - z.x, e.y - z.y], status: z.status, crit: z.crit, heavy: z.heavy, skill: z.skill, shatter: z.shatter, breakGuard: z.breakGuard, unavoidable: z.unavoidable });
-      else if (z.status) addStatus(e, z.status[0], z.status[1], z.status[2], z.src);
+      if (z.dmg) damage(e, z.dmg, { src: z.src, elem: z.elem, kb: z.kb ?? 2, dir: z.shape === 'line' ? [Math.cos(z.ang), Math.sin(z.ang)] : z.pull ? [z.x - e.x, z.y - e.y] : [e.x - z.x, e.y - z.y], status: z.status, crit: z.crit, heavy: z.heavy, skill: z.skill, shatter: z.shatter, breakGuard: z.breakGuard, unavoidable: z.unavoidable, rep: z.rep });
+      else if (z.status && !(z.rep && e.puppet)) addStatus(e, z.status[0], z.status[1], z.status[2], z.src);
       if (z.onHit) z.onHit(e, z);
     }
     // friendly fire among monsters for explosions flagged ff (cinder ticks)
@@ -394,8 +405,8 @@ export function updateCombat(dt) {
         if (z.cancelIf && z.cancelIf()) { z.dead = true; continue; }
         for (const e of foesOf(z.team)) if (inZone(z, e)) {
           if (z.once) { if (z.once.has(e)) continue; z.once.add(e); }
-          if (z.tickDmg) damage(e, z.tickDmg, { src: z.src, elem: z.elem, dot: !z.tickHit, status: z.tickStatus || null, kb: z.tickKb || 0, skill: z.skill, dir: [e.x - z.x, e.y - z.y] });
-          else if (z.tickStatus) addStatus(e, z.tickStatus[0], z.tickStatus[1], z.tickStatus[2], z.src);
+          if (z.tickDmg) damage(e, z.tickDmg, { src: z.src, elem: z.elem, dot: !z.tickHit, status: z.tickStatus || null, kb: z.tickKb || 0, skill: z.skill, dir: [e.x - z.x, e.y - z.y], rep: z.rep });
+          else if (z.tickStatus && !(z.rep && e.puppet)) addStatus(e, z.tickStatus[0], z.tickStatus[1], z.tickStatus[2], z.src);
           if (z.onTick) z.onTick(e, z);
         }
         if (z.partC && chance(0.9)) { const a = rand(TAU), d = rand(z.r || 1); part(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, 1, 0, 0, rand(10, 30), 0.6, z.partC, 1, 0, 0.9); }

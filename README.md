@@ -71,6 +71,25 @@ Menu → Multiplayer: pick a room code and share it. Peers connect browser-to-br
 "Kindred Flame" bonus when fighting side by side. The library is loaded on demand from a CDN, so the rest of the
 game works offline.
 
+
+### Duels (player versus player)
+
+Anyone in the same room can be challenged: **Menu → Multiplayer → Challenge** (or **Enter the public duelling hall**
+to meet strangers). Both players are taken to the Proving Ring for a real-time duel with their own characters.
+
+* **Format:** first to win two rounds, 75 seconds a round (more health left wins on time), one flask per round,
+  no companions or summons. Nothing is lost if you fall, and you return to where you were.
+* **Fairness:** damage and health are evened out, so level and gear numbers do not decide the fight. What still
+  counts is the build you chose (weapon type, skills and their ranks, passives, speed, crit, armour) and how you play.
+  A higher-level character therefore still has more tools, just not bigger numbers.
+* **Rules that differ from the main game:** projectiles deal 20% less, stuns/freezes/roots last about half as long
+  and cannot be chained, and no single hit removes more than 40% of your health.
+* **Netcode:** each game is the authority on its own character. Projectiles and ground effects are copied to the
+  defender's game and resolved there, so what you see is what you can dodge; melee and instant hits are judged by the
+  attacker and rejected by the defender if they were mid-roll or had already moved away.
+* **Rating:** wins and losses move an Elo-style duel rating (start 1000) that is stored in your save and shown to
+  opponents. It is kept by each player's own game, so treat it as friendly, not tamper-proof.
+
 ## Project layout
 
 ```
@@ -87,6 +106,7 @@ src/ui.js activities.js arena.js rift.js kindle.js cards.js
 src/audio.js          procedural sound effects and music
 src/agent.js          the WB agent interface, combat assist and autopilot
 src/net.js            optional WebRTC presence
+src/duel.js           player-versus-player duels (arena, opponent sync, hit rules, rounds, rating)
 dev/                  sprite-sheet and world viewers used during development
 ```
 

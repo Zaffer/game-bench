@@ -26,6 +26,9 @@ const HELP = `WICKBOUND agent interface (window.WB)
   WB.assist(true)       -> combat assist: auto-target, dodge red zones, use skills & flask. You steer; it fights.
   WB.bot(true)          -> full autopilot that follows the tracked quest (uses assist). WB.bot(false) to stop.
   WB.log()              -> recent game messages
+  WB.room('code')       -> join a multiplayer room (no argument = the public duelling hall); WB.room(false) leaves
+  WB.duel.state()       -> room peers, your duel rating, any incoming challenge, and the running duel (phase, round, score, opponent)
+  WB.duel.challenge(id) / .accept() / .decline() / .rematch() / .leave()   -> player-versus-player duels; fight with the normal actions or WB.assist(true)
 Coordinates are world tiles. Screen north is (-x,-y). state().quest.target tells you where to go next.
 Normal DOM also works: every menu button is a real <button>; keyboard: WASD, J attack, Space dodge, 1-4, Q, E.`;
 
@@ -57,7 +60,7 @@ function state() {
   const ui = uiState();
   if (!p) return { mode: G.mode, ui };
   const m = G.map;
-  const foes = G.ents.filter((e) => e.isMon && !e.dead).map((e) => ({ e, d: dist(p.x, p.y, e.x, e.y) })).filter((o) => o.d < 16).sort((a, b) => a.d - b.d).slice(0, 12);
+  const foes = G.ents.filter((e) => (e.isMon || e.puppet) && !e.dead).map((e) => ({ e, d: dist(p.x, p.y, e.x, e.y) })).filter((o) => o.d < 16).sort((a, b) => a.d - b.d).slice(0, 12);
   const threats = [];
   for (const z of G.zones) if (z.team === 1 && (z.t > 0 || z.dur > 0)) { const inside = inZone(z, p); if (inside || dist(p.x, p.y, z.x, z.y) < 6) threats.push({ shape: z.shape, x: r1(z.x), y: r1(z.y), r: z.r || z.len, in: r1(Math.max(0, z.t)), inside }); }
   const inter = m.inter.filter((i) => i.use && !i.hidden).map((i) => ({ i, d: dist(p.x, p.y, i.x, i.y) })).filter((o) => o.d < 14).sort((a, b) => a.d - b.d).slice(0, 10)
@@ -75,6 +78,7 @@ function state() {
     enemies: foes.map(({ e, d }) => ({ id: e.id, name: e.name, lvl: e.level, hp: Math.round((e.hp / e.maxHp) * 100), x: r1(e.x), y: r1(e.y), dist: r1(d), aggro: e.aggro, elite: !!e.elite, boss: !!e.boss, winding: e.state === 'wind' || e.state === 'fuse', weak: e.weak, tameable: !!(e.def.tame && !e.elite) })),
     threats, interactables: inter, focus: G.focus ? (G.focus.id || G.focus.kind) : null, drops: G.drops.length,
     rift: G.rift ? { tier: G.rift.tier, floor: G.rift.floor, progress: r1(G.rift.progress), exitOpen: G.rift.exitOpen } : null,
+    duel: G.duel && G.duelApi ? G.duelApi.state() : null,
     ui,
   };
 }
@@ -226,6 +230,7 @@ function huntTarget() {
 }
 function botUi() {
   if (G.mode === 'dead') { G.respawnNow(); return true; }
+  if (G.duelUi && G.duelUi()) return true;
   if (G.kindle && G.kindle.CardAgent && G.kindle.CardAgent.active()) { const CA = G.kindle.CardAgent; const acts = CA.actions(); if (acts.length) { const s = CA.suggest ? CA.suggest() : null; CA.act(s && s.length ? s[0] : acts[acts.length - 1]); } return true; }
   if (G.arenaBattle && document.querySelector('.arena')) { const st = G.arenaBattle.state(); if (!st.over) { G.arenaBattle.move(st.specialReady ? 'special' : 'strike'); return true; } }
   const btns = uiButtons();
@@ -243,6 +248,14 @@ function botTick(dt) {
   A.t -= dt; if (A.t > 0) return; A.t = 0.2;
   if (G.mode === 'dead' || uiOpen() || G.screen) return;
   if (G.cutscene || p.dead) return;
+  if (G.duel) { // fight the other player: close in (melee rolls through their fire), the assist does the rest
+    const t = G.duel.puppet;
+    if (G.duel.phase !== 'fight' || !t) return;
+    if (!(p.auto && p.auto.sticky) && (!p.auto || p.auto.target !== t)) p.auto = { type: 'attack', target: t, repath: 0 };
+    const d = dist(p.x, p.y, t.x, t.y), melee = !['shoot', 'cast'].includes(p.weaponDef().style);
+    if (melee && d > 3.2 && p.sta > 55 && !p.roll && G.map.walkLine(p.x, p.y, t.x, t.y)) { p.dodgeDir = [(t.x - p.x) / d, (t.y - p.y) / d]; if (!p.startDodge()) p.dodgeDir = null; }
+    return;
+  }
   if (p.skillPts || p.attrPts) spend();
   if (p.inv.length) equipBest();
   if (p.inv.length > p.bagSize - 4) { const junk = p.inv.filter((it) => it.rarity <= 1); for (const it of junk) { p.inv.splice(p.inv.indexOf(it), 1); p.gold += 5; } }
@@ -312,7 +325,8 @@ export function initAgent(api) {
     assist(on = true, opts = {}) { A.userAssist = !!on; A.opts = opts; return A.userAssist; },
     bot(on = true) { A.botOn = !!on; if (!on && G.player) G.player.auto = null; return A.botOn; },
     get kindle() { return G.kindle ? G.kindle.CardAgent : null; },
-    get fishing() { return G.fishing; }, get arena() { return G.arenaBattle; },
+    get fishing() { return G.fishing; }, get arena() { return G.arenaBattle; }, get duel() { return G.duelApi; },
+    room: (code) => (code === false ? (G.netLeave(), false) : G.netJoin(String(code || 'duel-hall'))),
     newGame: (origin = 'blade') => api.newGame(origin, 'Wickbearer', { quiet: true }),
     builds: BUILDS, _A: A, G,
   };
