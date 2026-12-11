@@ -32,6 +32,8 @@ creeping in. Relight the three Beacons, cross the Ashen Reach, and decide what b
 
 Wickbound is an installable web app (PWA). In Chrome on Android open the page, then **⋮ → Add to Home screen → Install** (or the **Install app** button on the title screen when Chrome offers it). The installed app opens fullscreen with no browser bars. In a normal tab, use the **Fullscreen** button on the title screen or under **Menu → Settings**; on desktop F11 also works. iPhone Safari has no fullscreen mode for tabs — use **Share → Add to Home Screen** there.
 
+The game also works **offline**: after one visit with a connection, a service worker ([sw.js](sw.js)) keeps every file cached (the title screen shows "offline ready"). It always prefers the network, so online players get updates immediately. Saves live in the browser's local storage. Only multiplayer needs a connection.
+
 ## Controls
 
 | | Keyboard & mouse | Gamepad | Touch |

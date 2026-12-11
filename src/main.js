@@ -337,7 +337,7 @@ function titleScreen() {
   menu.append(el('button', { class: 'btn', onclick: () => { audioInit(); helpPanel(); } }, 'How to Play'));
   if (!isInstalled()) menu.append(el('div', { class: 'row appbtns' }, canFullscreen() ? fullscreenButton() : null, installButton()));
   const s = el('div', { class: 'screen title' }, el('div', { class: 'titletop' }, el('div', { class: 'logo' }, 'WICKBOUND'), el('div', { class: 'sublogo' }, 'CHAPTER ONE · THE HOLLOW LANTERN')), menu,
-    el('div', { class: 'foot' }, 'An isometric action RPG roguelike · keyboard, mouse, touch & gamepad · everything you see and hear is generated in your browser'));
+    el('div', { class: 'foot' }, 'An isometric action RPG roguelike · keyboard, mouse, touch & gamepad · everything you see and hear is generated in your browser' + (G.offlineReady ? ' · offline ready' : '')));
   screenRoot().textContent = ''; screenRoot().append(s);
   setTimeout(() => focusFirst(s), 50);
 }
@@ -488,6 +488,22 @@ async function boot() {
   requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
   const ld = document.getElementById('loading'); ld.classList.add('out'); setTimeout(() => ld.remove(), 600);
   G.ready = true;
+  initOffline();
+}
+// Offline play: a service worker caches the game's files; the page tells it what it loaded.
+function initOffline() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  const here = location.origin + location.pathname;
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (!e.data || !e.data.offlineReady) return;
+    G.offlineReady = true;
+    const f = document.querySelector('.title .foot'); if (f && !f.dataset.off) { f.dataset.off = 1; f.append(' · offline ready'); }
+  });
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
+    const files = [...new Set([here, new URL('manifest.webmanifest', here).href, ...performance.getEntriesByType('resource').map((r) => r.name.split('#')[0]).filter((u) => u.startsWith(location.origin + '/') && !u.endsWith('/sw.js'))])];
+    if (reg.active) reg.active.postMessage({ cache: files });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }).catch(() => { /* offline support is optional */ });
 }
 boot().catch((e) => { console.error(e); const m = document.getElementById('load-msg'); if (m) m.textContent = 'Failed to start: ' + e.message; });
 export { TAU, clamp, rand, SKILLS, PASSIVES, ITEMS, QUESTS, isDone, heal, mapImage, invalidateChunks, inDialog };
