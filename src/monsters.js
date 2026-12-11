@@ -4,7 +4,7 @@ import { MON, SPAWNS, ELITE_AFFIX, hpStd, dmgStd, xpStd, WEAPONS } from './data.
 import { damage, heal, addStatus, updateStatuses, spawnProj, spawnZone, addFx, burst, floater, part, moveEnt, applyKnockback, canAct, speedMult, statusParticles, statusPips, shake } from './combat.js';
 import { rand, randInt, chance, clamp, dist, angDiff, pick, rng, TAU, hash2 } from './util.js';
 import { sfxAt } from './snd.js';
-import { spr, sprRot, tinted, addGlow, hpBar, text as drawText, isNight } from './render.js';
+import { spr, sprRot, tinted, addGlow, hpBar, text as drawText, isNight, R, onScreen } from './render.js';
 import { BIOMES } from './world.js';
 import { BOSS_AI } from './bosses.js';
 
@@ -124,7 +124,7 @@ const MONSTER = {
     if (this.dead) { this.deadT += dt; if (this.deadT > 0.32) this.gone = true; return; }
     const p = G.player;
     const dp = dist(this.x, this.y, p.x, p.y);
-    if (dp > 30 && !this.boss) return; // asleep
+    if (dp > Math.max(30, R.viewR + 4) && !this.boss) return; // asleep (never while it could be on screen)
     updateStatuses(this, dt); if (this.dead) return;
     statusParticles(this);
     applyKnockback(this, dt);
@@ -533,20 +533,22 @@ export function updateSpawner(dt) {
   spT -= dt;
   if (spT > 0) return;
   spT = 0.5;
+  // Ranges follow the view: on a wide or zoomed-out screen monsters wake further out and never appear inside the picture.
+  const actR = map.outdoor ? Math.max(26, R.viewR + 7) : 60, goneR = Math.max(38, actR + 12);
   for (const s of map.spawns) {
     if (s.ent && (s.ent.gone || s.ent.dead)) { if (s.ent.dead && !s.ent.despawned) s.deadAt = G.time; s.ent = null; }
     const d = dist(p.x, p.y, s.x, s.y);
     if (!s.ent) {
       if (s.once && s.deadAt !== undefined) continue;
       if (s.cond && !s.cond()) continue;
-      const far = map.outdoor && !s.tag ? d > 12.5 : true; // quest-tagged spawns may appear close by so objectives can never soft-lock
-      if (d < (map.outdoor ? 26 : 60) && far && (s.deadAt === undefined || G.time - s.deadAt > (s.respawn || 170))) {
+      const far = map.outdoor && !s.tag ? d > 12.5 && !onScreen(s.x, s.y, 48) : true; // quest-tagged spawns may appear close by so objectives can never soft-lock
+      if (d < actR && far && (s.deadAt === undefined || G.time - s.deadAt > (s.respawn || 170))) {
         const lvl = s.level || monLevelFor(map, s.x, s.y);
         s.ent = spawnMonster(s.mon, s.x, s.y, lvl + (s.plus || 0), { elite: s.elite || (map.outdoor && !s.boss && isNight() && chance(0.05)), group: s.group, spawnRef: s, home: [s.x, s.y] });
         if (s.ent && s.tag) s.ent.tag = s.tag;
         if (s.ent && s.onSpawn) s.onSpawn(s.ent);
       }
-    } else if (map.outdoor && d > 38 && !s.ent.aggro) { s.ent.gone = true; s.ent.despawned = true; s.ent = null; }
+    } else if (map.outdoor && d > goneR && !s.ent.aggro) { s.ent.gone = true; s.ent.despawned = true; s.ent = null; }
   }
   // night prowlers on the overworld
   if (map.outdoor && isNight() && !p.dead) {
@@ -555,7 +557,8 @@ export function updateSpawner(dt) {
       nightT = rand(26, 44);
       const b = map.biomeAt(p.x, p.y);
       if (b !== 'village' && G.ents.filter((e) => e.isMon && e.night && !e.dead).length < 6) {
-        const a = rand(TAU), rr = rand(13, 16);
+        const a = rand(TAU); let rr = rand(13, 16);
+        while (rr < R.viewR + 2 && onScreen(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, 24)) rr += 1.5; // step out of the picture first
         const f = map.nearestFree(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, 5);
         if (map.biomeAt(f[0], f[1]) !== 'village' && !map.isSolid(Math.floor(f[0]), Math.floor(f[1]))) {
           const [id, , lo, hi] = rng.weighted(SPAWNS.night.map((e) => [e, e[1]]));

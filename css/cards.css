@@ -855,3 +855,10 @@
   .cg-root .cg-end.cg-ready, .cg-root .cg-end.cg-lethal, .cg-root .cg-slot.cg-target, .cg-root .cg-cast { animation: none; }
   .cg-root .cg-card { transition: none; }
 }
+
+/* =====================================================================
+   ULTRAWIDE — the table and deck builder keep to a centred 2:1 area so the
+   side panels and End Turn are not out at the far edges; the wood stays full-bleed.
+   ===================================================================== */
+.cg-root .cg-table,
+.cg-root .cg-b-wrap { left: max(0px, (100dvw - 200dvh) / 2); right: max(0px, (100dvw - 200dvh) / 2); }

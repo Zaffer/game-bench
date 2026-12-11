@@ -28,7 +28,7 @@ button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focu
 /* ---------- HUD ---------- */
 /* --hud-inset (set in render.js resize) keeps the HUD in a centred 16:9 area on ultrawide screens; touch controls stay at the edges for thumbs */
 #hud { position: fixed; top: 0; bottom: 0; left: var(--hud-inset, 0px); right: var(--hud-inset, 0px); pointer-events: none; z-index: 5; }
-html.touch #hud { left: 0; right: 0; }
+html.touch #hud { left: 0; right: 0; } @media (pointer: coarse) { #hud { left: 0; right: 0; } }
 #hud button { pointer-events: auto; }
 #hud-tl { position: absolute; left: calc(0.6rem + var(--sal)); top: calc(0.5rem + var(--sat)); width: 15rem; }
 #pframe { display: flex; align-items: center; gap: 0.4rem; }

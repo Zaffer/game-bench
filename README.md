@@ -59,6 +59,10 @@ The save goes directly from one device to the other over an encrypted WebRTC con
 
 Every menu is navigable with arrows / d-pad and Enter / `A`. The interface scales itself for phones, desktops and TVs.
 
+**Ultrawide monitors** (21:9, 32:9) show the same height of world as a 16:9 screen and more to the sides; monsters wake
+and appear beyond the wider view. The HUD stays in a centred 16:9 area so your bars and minimap are near the action —
+**Menu → Settings → HUD width** spreads it out to the screen edges if you prefer, and **Camera zoom** works at any shape.
+
 ## For AI agents
 
 The game exposes `window.WB`, a JSON interface designed for agents — see [AGENTS.md](AGENTS.md).

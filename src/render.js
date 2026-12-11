@@ -11,11 +11,12 @@ export const R = {
   shake: 0, shakeX: 0, shakeY: 0,
   fade: 0, fadeTarget: 0, fadeCol: '#0d0a12', flash: 0, flashCol: '#ffffff', hurt: 0,
   frame: 0, fps: 60, drawMs: 0,
-  zoom: 1,
+  zoom: 1, viewR: 17,
 };
 const PAD = 22;
 let light, lctx;
 const chunks = new Map();
+let keepR = 3, keepMax = 70; // cache reach in chunks; grows with the view so a wide or zoomed-out screen never evicts what it is drawing
 let chunkMap = null;
 const lightSprites = new Map();
 const weatherP = [];
@@ -43,20 +44,33 @@ export function resize() {
   const pw = Math.max(320, Math.round(window.innerWidth * dpr)), ph = Math.max(200, Math.round(window.innerHeight * dpr));
   const minD = Math.min(pw, ph), maxD = Math.max(pw, ph);
   let s = Math.max(1, Math.round(minD / (288 / R.zoom)));
-  while (maxD / s > 720) s++;
+  // Zoom-out limit: the view may not exceed 720 px on its long side AND 405 px on its short side. Up to 16:9 that is
+  // the old 720 px rule; wider screens keep the same height and simply see more to the sides (21:9, 32:9, ...).
+  while ((maxD / s > 720 && minD / s > 405) || maxD / s > 1600) s++;
   R.scale = s; R.dpr = dpr;
   R.W = Math.ceil(pw / s); R.H = Math.ceil(ph / s);
   R.cv.width = R.W; R.cv.height = R.H;
   R.cv.style.width = (R.W * s) / dpr + 'px'; R.cv.style.height = (R.H * s) / dpr + 'px';
   light.width = R.W; light.height = R.H;
   R.ctx.imageSmoothingEnabled = false;
+  R.viewR = Math.hypot((R.W / 16 + R.H / 8) / 4, (R.H / 8 - R.W / 16) / 4); // world tiles from the camera to a screen corner
   // UI scale: root font-size follows the viewport so DOM UI reads equally on phones, desktops and TVs
   const vw = window.innerWidth, vh = window.innerHeight;
   const base = clamp(Math.min(vw / 72, vh / 56), 12.5, 48) * (G.settings.uiScale || 1);
   document.documentElement.style.fontSize = base.toFixed(2) + 'px';
   document.documentElement.classList.toggle('portrait', vh > vw * 1.1);
   document.documentElement.classList.toggle('compact', vh < 480 || vw < 520);
+  // Wide screens: the HUD lives in a centred 16:9 area so bars and the minimap stay near the action, not in the far
+  // corners. The "HUD width" setting spreads it back out toward the screen edges.
+  const hudW = Math.min(vw, lerp(vh * 16 / 9, vw, clamp(G.settings.hudWide ?? 0, 0, 1)));
+  document.documentElement.style.setProperty('--hud-inset', Math.max(0, (vw - hudW) / 2).toFixed(1) + 'px');
+  document.documentElement.classList.toggle('wide', vw > vh * 16 / 9 + 1);
 }
+// is a world point inside the view (plus pad screen pixels)? Uses the camera centre, so screen shake does not matter.
+export function onScreen(x, y, pad = 0) {
+  return Math.abs(((x - y) - (R.cx - R.cy)) * 16) < R.W / 2 + pad && Math.abs(((x + y) - (R.cx + R.cy)) * 8) < R.H / 2 + pad;
+}
+R.onScreen = onScreen;
 
 // ---- chunk cache ---------------------------------------------------------------------------
 function buildChunk(map, cx, cy) {
@@ -102,9 +116,9 @@ function getChunk(map, cx, cy) {
   const key = cx + ',' + cy;
   let c = chunks.get(key);
   if (!c) {
-    if (chunks.size > 70) { // evict far chunks
+    if (chunks.size > keepMax) { // evict far chunks
       const pcx = Math.floor(R.cx / CHUNK), pcy = Math.floor(R.cy / CHUNK);
-      for (const k of chunks.keys()) { const [a, b] = k.split(',').map(Number); if (Math.abs(a - pcx) > 3 || Math.abs(b - pcy) > 3) chunks.delete(k); }
+      for (const k of chunks.keys()) { const [a, b] = k.split(',').map(Number); if (Math.abs(a - pcx) > keepR || Math.abs(b - pcy) > keepR) chunks.delete(k); }
     }
     c = buildChunk(map, cx, cy);
     chunks.set(key, c);
@@ -222,6 +236,7 @@ export function render(dt) {
   for (const c of corners) { minx = Math.min(minx, c[0]); maxx = Math.max(maxx, c[0]); miny = Math.min(miny, c[1]); maxy = Math.max(maxy, c[1]); }
   const c0x = Math.max(0, Math.floor(minx / CHUNK) - 1), c1x = Math.min(Math.ceil(map.w / CHUNK) - 1, Math.floor(maxx / CHUNK) + 1);
   const c0y = Math.max(0, Math.floor(miny / CHUNK) - 1), c1y = Math.min(Math.ceil(map.h / CHUNK) - 1, Math.floor(maxy / CHUNK) + 1);
+  { const span = Math.max(c1x - c0x, c1y - c0y); keepR = Math.max(3, Math.ceil(span / 2) + 1); keepMax = Math.max(70, (span + 1) * (span + 1) + 16); }
   for (let s = c0x + c0y; s <= c1x + c1y; s++) for (let cx = c0x; cx <= c1x; cx++) {
     const cy = s - cx; if (cy < c0y || cy > c1y) continue;
     const sx = (cx * CHUNK - cy * CHUNK) * 16 - CHUNK * 16 - R.camX, sy = (cx * CHUNK + cy * CHUNK) * 8 - PAD - R.camY;
@@ -418,12 +433,22 @@ export function render(dt) {
   drawWeather(ctx, dt);
 
   // --- screen effects
-  if (R.hurt > 0) { R.hurt = Math.max(0, R.hurt - dt * 2.2); const g = ctx.createRadialGradient(R.W / 2, R.H / 2, R.H * 0.3, R.W / 2, R.H / 2, R.W * 0.62); g.addColorStop(0, 'rgba(200,30,30,0)'); g.addColorStop(1, `rgba(200,30,30,${0.55 * R.hurt})`); ctx.fillStyle = g; ctx.fillRect(0, 0, R.W, R.H); }
-  if (pl && pl.hp > 0 && pl.hp / pl.maxHp < 0.3) { const k = (0.3 - pl.hp / pl.maxHp) / 0.3 * (0.5 + 0.2 * Math.sin(time * 6)); const g = ctx.createRadialGradient(R.W / 2, R.H / 2, R.H * 0.35, R.W / 2, R.H / 2, R.W * 0.65); g.addColorStop(0, 'rgba(160,20,30,0)'); g.addColorStop(1, `rgba(160,20,30,${0.4 * k})`); ctx.fillStyle = g; ctx.fillRect(0, 0, R.W, R.H); }
+  if (R.hurt > 0) { R.hurt = Math.max(0, R.hurt - dt * 2.2); vignette(ctx, 0.3, 0.62, '200,30,30', 0.55 * R.hurt); }
+  if (pl && pl.hp > 0 && pl.hp / pl.maxHp < 0.3) { const k = (0.3 - pl.hp / pl.maxHp) / 0.3 * (0.5 + 0.2 * Math.sin(time * 6)); vignette(ctx, 0.35, 0.65, '160,20,30', 0.4 * k); }
   if (R.flash > 0) { R.flash = Math.max(0, R.flash - dt * 3); ctx.globalAlpha = R.flash * 0.7; ctx.fillStyle = R.flashCol; ctx.fillRect(0, 0, R.W, R.H); ctx.globalAlpha = 1; }
   if (R.fade !== R.fadeTarget) R.fade = R.fade < R.fadeTarget ? Math.min(R.fadeTarget, R.fade + dt * 3.2) : Math.max(R.fadeTarget, R.fade - dt * 2.4);
   if (R.fade > 0) { ctx.globalAlpha = R.fade; ctx.fillStyle = R.fadeCol; ctx.fillRect(0, 0, R.W, R.H); ctx.globalAlpha = 1; }
   R.drawMs = lerp(R.drawMs, performance.now() - t0, 0.05);
+}
+
+// Edge tint. Up to 16:9 it is a circle sized from the view; on wider screens that circle is stretched sideways into an
+// ellipse, so the warning still frames the whole view instead of flooding the sides and missing the top and bottom.
+function vignette(ctx, inner, outer, rgb, alpha) {
+  const we = Math.min(R.W, R.H * 16 / 9);
+  ctx.save(); ctx.translate(R.W / 2, R.H / 2); ctx.scale(R.W / we, 1);
+  const g = ctx.createRadialGradient(0, 0, R.H * inner, 0, 0, we * outer);
+  g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${alpha})`);
+  ctx.fillStyle = g; ctx.fillRect(-we / 2, -R.H / 2, we, R.H); ctx.restore();
 }
 
 function drawWeather(ctx, dt) {
