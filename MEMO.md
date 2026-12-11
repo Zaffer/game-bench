@@ -21,16 +21,18 @@ Reference games in order most inspiration:
 - Pokemon, Monster Rancher
 
 It must have the following functionality:
-- browser based on Chrome
-- loads from Github Pages 
-- plays equally well on mobile, desktop, and large screen TV
+- browser based on Chrome, installable PWA with fullscreen
+- loads from Github Pages
+- plays equally well on mobile, ultrawide monitor, and large screen TV
+- proper controller support
 - easily playable by an agent like yourself
+- a mechanism to transfer saves between devices
 
 Nice to have features:
 - pets to train and battle
 - an in-game trading card game
-- multiplayer features through WebRTC and trystero
-- controller support
+- multiplayer features through WebRTC and trystero including couch co-op
+- player versus player capability to test my skills against others
 
 The demo must have a self-contained story that feels complete, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 
