@@ -12,13 +12,14 @@
 //   POST /link    { id, code }                join the person who has that code → { id }
 //   POST /save    { id, game, data, at }      keep a save (only with a code)
 //   GET  /save?id=&game=                      → { data, at }
+//   POST /unsave  { id, game }                  delete one save
 //   POST /forget  { id }                      delete everything about this person
 //
 // On the site's domain these are under /api (wrangler.jsonc), so the pages call their own origin.
 // Bodies are JSON sent as text/plain, so browsers send them without a CORS preflight and a page
 // that is closing can still send one.
 import { WORDS } from './words.js';
-import { games as gameStats, ratings, PLAYED } from './stats.js';
+import { games as gameStats, ratings, site, PLAYED } from './stats.js';
 
 const MIN_VOTE = 300; // seconds of play in each game of a pair before a vote on it counts
 const MAX_SAVE = 250_000; // characters in one cloud save
@@ -114,16 +115,19 @@ async function vote(env, body) {
 
 // Only votes by people who played both games long enough are counted, as things stand now.
 async function stats(env) {
-  const plays = await env.DB.prepare('SELECT game, seconds, input, days FROM play WHERE seconds >= ?1').bind(PLAYED).all();
+  const plays = await env.DB.prepare('SELECT person, game, seconds, input, days, last FROM play WHERE seconds >= ?1').bind(PLAYED).all();
   const votes = await env.DB.prepare(`
     SELECT v.a, v.b, v.winner, COUNT(*) AS n FROM vote v
     JOIN play pa ON pa.person = v.person AND pa.game = v.a AND pa.seconds >= ?1
     JOIN play pb ON pb.person = v.person AND pb.game = v.b AND pb.seconds >= ?1
     GROUP BY v.a, v.b, v.winner`).bind(MIN_VOTE).all();
   const live = await games(env);
+  const now = Math.floor(Date.now() / 1000);
+  const counted = plays.results.filter((p) => live.has(p.game));
   return {
     minVote: MIN_VOTE,
-    games: gameStats(plays.results.filter((p) => live.has(p.game))),
+    site: site(counted, now),
+    games: gameStats(counted, now),
     ratings: ratings(votes.results.filter((v) => live.has(v.a) && live.has(v.b))),
     pairs: votes.results,
   };
@@ -209,6 +213,12 @@ async function getSave(env, id, slug) {
   return row;
 }
 
+// Takes one game's save out of the cloud. The person's play time and votes stay.
+async function dropSave(env, body) {
+  await env.DB.prepare('DELETE FROM save WHERE person = ?1 AND game = ?2').bind(person(body.id), String(body.game)).run();
+  return { ok: true };
+}
+
 const forgetAll = (env, id) => ['play', 'vote', 'save'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE person = ?1`).bind(id))
   .concat(env.DB.prepare('DELETE FROM person WHERE id = ?1').bind(id));
 
@@ -219,7 +229,7 @@ async function forget(env, body) {
 
 // ---------------------------------------------------------------- requests
 
-const posts = { '/play': play, '/vote': vote, '/code': code, '/link': link, '/save': putSave, '/forget': forget };
+const posts = { '/play': play, '/vote': vote, '/code': code, '/link': link, '/save': putSave, '/unsave': dropSave, '/forget': forget };
 
 async function answer(request, env, ctx) {
   // On the site's own domain the Worker is at /api/…; on its own address there is no prefix.

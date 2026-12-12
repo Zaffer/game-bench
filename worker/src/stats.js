@@ -11,9 +11,14 @@ const median = (sorted) => {
   return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 };
 
-// plays: [{ game, seconds, input, days }] → { game: { players, seconds, median, reach, input, back } }
+const DAY = 86400;
+const MONTH = 30 * DAY;
+
+// plays: [{ game, seconds, input, days, last }], now in seconds →
+//   { game: { players, seconds, median, reach, input, back, day, month } }
 //   seconds: everyone's play time added up. reach: { 60: n, … }. back: how many played on a second day.
-export function games(plays) {
+//   day, month: how many played in the last 24 hours and the last 30 days.
+export function games(plays, now) {
   const by = new Map();
   for (const p of plays) {
     if (p.seconds < PLAYED) continue;
@@ -32,9 +37,25 @@ export function games(plays) {
       reach: Object.fromEntries(REACH.map((t) => [t, times.filter((s) => s >= t).length])),
       input,
       back: rows.filter((r) => r.days > 1).length,
+      day: rows.filter((r) => r.last > now - DAY).length,
+      month: rows.filter((r) => r.last > now - MONTH).length,
     };
   }
   return out;
+}
+
+// The same for the whole site, a person who played three games counted once:
+// plays: [{ person, seconds, last }] → { players, seconds, day, month }
+export function site(plays, now) {
+  const last = new Map(); // person → when they last played any game
+  let seconds = 0;
+  for (const p of plays) {
+    if (p.seconds < PLAYED) continue;
+    seconds += p.seconds;
+    last.set(p.person, Math.max(last.get(p.person) || 0, p.last));
+  }
+  const since = (t) => [...last.values()].filter((at) => at > now - t).length;
+  return { players: last.size, seconds, day: since(DAY), month: since(MONTH) };
 }
 
 // votes: [{ a, b, winner, n }] (n people chose winner from the pair a, b) →

@@ -108,6 +108,27 @@ async function start(slug, shot) {
   }
 }
 
+// ---------------------------------------------------------------- the work behind a game
+
+// A break between commits longer than this ends the first run: what comes after it is later edits.
+const BREAK = 6 * 3600;
+
+// From the times of the branch's own commits: { commits, built: { commits, seconds, date }, later }.
+//   built  the first run: its commits, the time from its first commit to its last, and its day. The work
+//          before the first commit isn't in any commit, so it isn't counted.
+//   later  the commits after a long break, or null: { commits, date }
+const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
+function work(commit) {
+  const times = git('log', '--reverse', '--format=%ct', commit, `^${git('merge-base', 'HEAD', commit)}`).split('\n').filter(Boolean).map(Number);
+  let first = times.findIndex((t, i) => i > 0 && t - times[i - 1] > BREAK);
+  if (first < 0) first = times.length;
+  return {
+    commits: times.length,
+    built: { commits: first, seconds: first ? times[first - 1] - times[0] : 0, date: first ? date(times[first - 1]) : null },
+    later: first < times.length ? { commits: times.length - first, date: date(times[times.length - 1]) } : null,
+  };
+}
+
 // ---------------------------------------------------------------- the build
 
 rmSync(dist, { recursive: true, force: true });
@@ -147,7 +168,7 @@ for (const g of games) {
     prompt: g.prompt,
     commit: g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),
-    commits: +git('rev-list', '--count', g.commit, `^${git('merge-base', 'HEAD', g.commit)}`),
+    ...work(g.commit),
     files: all.length,
     bytes: all.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
     lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),

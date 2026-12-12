@@ -1,15 +1,16 @@
 // The statistics and the ratings (src/stats.js). Run with: bun test
 import { expect, test } from 'bun:test';
-import { games, ratings } from '../src/stats.js';
+import { games, ratings, site } from '../src/stats.js';
 
 test('a game\'s numbers come from the people who played it for 10 seconds or more', () => {
+  const now = 100 * 86400;
   const out = games([
-    { game: 'a', seconds: 5, input: 'touch', days: 1 },
-    { game: 'a', seconds: 60, input: 'touch', days: 1 },
-    { game: 'a', seconds: 400, input: 'gamepad', days: 3 },
-    { game: 'a', seconds: 4000, input: null, days: 2 },
-    { game: 'b', seconds: 30, input: 'keyboard', days: 1 },
-  ]);
+    { game: 'a', seconds: 5, input: 'touch', days: 1, last: now },
+    { game: 'a', seconds: 60, input: 'touch', days: 1, last: now - 3600 },
+    { game: 'a', seconds: 400, input: 'gamepad', days: 3, last: now - 2 * 86400 },
+    { game: 'a', seconds: 4000, input: null, days: 2, last: now - 40 * 86400 },
+    { game: 'b', seconds: 30, input: 'keyboard', days: 1, last: now },
+  ], now);
   expect(out.a).toEqual({
     players: 3,
     seconds: 4460,
@@ -17,9 +18,21 @@ test('a game\'s numbers come from the people who played it for 10 seconds or mor
     reach: { 60: 3, 300: 2, 900: 1, 1800: 1, 3600: 1 },
     input: { touch: 1, gamepad: 1 },
     back: 2,
+    day: 1,
+    month: 2,
   });
   expect(out.b.players).toBe(1);
   expect(out.b.median).toBe(30);
+});
+
+test('the site\'s numbers count a person once, whatever number of games they played', () => {
+  const now = 100 * 86400;
+  expect(site([
+    { person: 'p', game: 'a', seconds: 100, last: now - 40 * 86400 },
+    { person: 'p', game: 'b', seconds: 200, last: now - 60 },
+    { person: 'q', game: 'a', seconds: 50, last: now - 3 * 86400 },
+    { person: 'r', game: 'a', seconds: 5, last: now },
+  ], now)).toEqual({ players: 2, seconds: 350, day: 1, month: 2 });
 });
 
 test('an even number of players: the median is between the middle two', () => {

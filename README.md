@@ -21,9 +21,17 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 
 The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
+The build time on a game's card comes from the commit times of its branch: from the first commit to the last. Commits that come after a break of more than six hours are counted apart, as later edits.
+
+## Play tests
+
+An AI model plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
+
 ## The ranking
 
 People vote between two games once they have played both for five minutes, and the votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
+
+The rank page also lists the saved games on the visitor's device, with their sizes, and can delete them one at a time.
 
 ## Building it locally
 
