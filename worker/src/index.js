@@ -14,6 +14,7 @@
 //   GET  /save?id=&game=                      → { data, at }
 //   POST /forget  { id }                      delete everything about this person
 //
+// On the site's domain these are under /api (wrangler.jsonc), so the pages call their own origin.
 // Bodies are JSON sent as text/plain, so browsers send them without a CORS preflight and a page
 // that is closing can still send one.
 import { WORDS } from './words.js';
@@ -221,7 +222,9 @@ async function forget(env, body) {
 const posts = { '/play': play, '/vote': vote, '/code': code, '/link': link, '/save': putSave, '/forget': forget };
 
 async function answer(request, env, ctx) {
+  // On the site's own domain the Worker is at /api/…; on its own address there is no prefix.
   const url = new URL(request.url);
+  url.pathname = url.pathname.replace(/^\/api(?=\/)/, '');
   if (request.method === 'POST' && posts[url.pathname]) {
     let body;
     try { body = JSON.parse(await request.text()); } catch (e) { throw new Refused(400, 'bad-json'); }

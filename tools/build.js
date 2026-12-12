@@ -8,7 +8,8 @@
 //   prompt  the version of MEMO.md the game was made from
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
 //
-// config.json: { api } the address of the data service (worker/), or "" while there is none.
+// config.json: { api } the address of the data service (worker/): "/api" on the site's own domain,
+// or "" while there is none.
 // GB_API in the environment replaces it, to try the site against a service on this computer.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
