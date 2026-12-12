@@ -11,28 +11,40 @@
 </head>
 <body>
 <header>
-  <h1>Game Bench</h1>
-  <p class="lede">One prompt, one attempt. Each game here was made by a different AI model from the same request. Play them and see which model made the better game.</p>
+  <h1>
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="14" height="3"/><rect x="2" y="8" width="3" height="6"/><rect x="11" y="8" width="3" height="6"/></svg>
+    Game Bench
+  </h1>
+  <p class="lede">One prompt, one attempt. Each game here was made by a different AI model from the same request.</p>
+  <ol class="steps" id="steps">
+    <li><p><b>Play</b> two games for <span id="need">5 min</span> each.</p></li>
+    <li><p><b>Choose</b> the better one.</p></li>
+    <li><p><b>See</b> which model made each game.</p></li>
+  </ol>
 </header>
 
 <main>
-  <div class="bar">
-    <h2>The games</h2>
-    <button id="reveal" type="button" aria-pressed="false">Show which model made each game</button>
-  </div>
-  <div id="games" class="games"></div>
-  <p id="error" class="note" hidden>The list of games didn't load. Reload the page to try again.</p>
-
   <section id="vote" hidden></section>
+
+  <section id="play">
+    <div class="bar">
+      <h2>Games</h2>
+      <button id="reveal" class="quiet" type="button" aria-pressed="false">Show the models</button>
+    </div>
+    <div id="games" class="games"></div>
+    <p id="error" class="note" hidden>The list of games didn't load. Reload the page to try again.</p>
+  </section>
+
   <section id="rank" hidden></section>
-  <section id="cloud" hidden></section>
-  <section id="saves" hidden></section>
+  <section id="yours" hidden></section>
 </main>
 
 <footer>
-  <p id="privacy" hidden>This site keeps a random id in your browser to count play time and votes, and nothing that says who you are.</p>
+  <p id="privacy" hidden></p>
   <a id="source" href="https://github.com/Zaffer/game-bench">Source on GitHub</a>
 </footer>
+
+<dialog id="detail" aria-label="About this game"></dialog>
 
 <script type="module" src="app.js"></script>
 </body>

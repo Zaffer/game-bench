@@ -4,6 +4,10 @@
 // votes, and carries saves between devices with a cloud save code.
 //
 // The model behind a game is shown once the visitor has voted on it, or asks to see them all.
+//
+// The page, top to bottom: the vote (while there is a pair to vote on), the games, the ranking,
+// the visitor's saves. A game's numbers, play test and maker are in its details window, which
+// opens from the address #<slug>.
 import { digest, mark, read, restore, synced, unpack, upload } from './save.js';
 
 const ls = localStorage;
@@ -50,6 +54,9 @@ let conflicts = []; // saves that differ between this device and the cloud: { ga
 let notice = { vote: '', cloud: '', saves: '' };
 const seen = new Set(json('gb:seen', [])); // games whose play test score this visitor opened
 let used = null; // what the site keeps on this device, from the browser: { bytes, copies }
+let open = null; // the game whose details window is open
+let wide = false; // the ranking shows all its numbers
+let draft = ''; // what the visitor typed in the code field, kept while the page is drawn again
 
 const title = (slug) => games.find((g) => g.slug === slug)?.title || slug;
 const played = (slug) => json(`gb:play:${slug}`, {}).seconds || 0;
@@ -72,15 +79,98 @@ async function call(path, body) {
 
 // ---------------------------------------------------------------- the games
 
+const picture = (g) => g.screens[0] || g.shot; // the game's own picture, else its first screen from the start test
+const meter = (share) => h('div', { className: 'meter' }, h('span', { style: `width:${Math.max(0, Math.min(100, 100 * share))}%` }));
+
+// How far this visitor is towards a vote on the game. Nothing until they have played it.
+function progress(slug) {
+  const mine = played(slug);
+  const need = minVote();
+  if (mine < 10) return null;
+  return h('div', { className: 'mine' }, meter(mine / need),
+    mine >= need ? `You played ${time(mine)}` : `You played ${time(mine)} of ${time(need)}`);
+}
+
+function card(g) {
+  const shot = picture(g);
+  return h('article', { className: 'game' },
+    h('a', { className: 'art', href: `${g.slug}/`, tabIndex: -1, ariaHidden: 'true' },
+      shot || g.icon ? h('img', { src: shot || g.icon, className: shot ? '' : 'icon', alt: '', loading: 'lazy' }) : null,
+      g.start && !g.start.ok ? h('span', { className: 'flag' }, 'May not work') : null),
+    h('div', { className: 'body' },
+      visible(g.slug) ? h('p', { className: 'by' }, g.model) : null,
+      h('h3', {}, g.title),
+      g.tagline ? h('p', { className: 'tagline' }, g.tagline) : null,
+      progress(g.slug),
+      h('div', { className: 'actions' },
+        h('a', { className: 'button primary', href: `${g.slug}/` }, 'Play'),
+        h('a', { className: 'button', href: `#${g.slug}` }, 'Details'))));
+}
+
+// ---------------------------------------------------------------- a game's details
+
+const block = (name, ...content) => h('div', { className: 'block' }, h('h3', {}, name), ...content);
+const fact = (label, value) => (value == null || value === '' ? null : h('div', {}, h('dt', {}, label), h('dd', {}, value)));
+const num = (n) => n.toLocaleString('en');
+
+function numbers(g) {
+  const s = stats && stats.games[g.slug];
+  const r = stats && stats.ratings[g.slug];
+  if (!s && !r) return null;
+  const need = minVote();
+  return block('Numbers',
+    h('dl', { className: 'facts' },
+      fact('Score', r && num(r.score)),
+      fact('Votes', r && num(r.votes)),
+      fact('Players', s && num(s.players)),
+      fact('Last 24 hours', s && num(s.day ?? 0)),
+      fact('Last 30 days', s && num(s.month ?? 0)),
+      fact('Total play', s && time(s.seconds)),
+      fact('Typical play', s && time(s.median)),
+      fact(`Played ${time(need)}+`, s && share(s.reach[need] ?? 0, s.players)),
+      fact('Came back', s && share(s.back, s.players))));
+}
+
+// What the play test found (playtests/ in the repo): a model played the game and gave it scores.
+// Closed until the visitor opens it, so that they can play the game first.
+function look(slug, show) {
+  if (show) seen.add(slug); else seen.delete(slug);
+  ls.setItem('gb:seen', JSON.stringify([...seen]));
+  draw();
+}
+
+function playtest(g) {
+  const t = g.test;
+  if (!t) return null;
+  if (!seen.has(g.slug)) {
+    return block('AI play test',
+      h('p', {}, 'An AI model played this game and gave it a score. Play the game first, so that the score doesn\'t change what you think of it.'),
+      h('button', { type: 'button', onclick: () => look(g.slug, true) }, 'Show the score'));
+  }
+  return block('AI play test',
+    h('p', { className: 'score' }, h('strong', {}, t.score.toFixed(1)), h('span', {}, 'of 10')),
+    h('p', { className: 'says' }, t.summary),
+    h('ul', { className: 'bars' }, t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n))))),
+    t.faults && t.faults.length ? [h('p', {}, 'Faults it found:'), h('ul', { className: 'faults' }, t.faults.map((f) => h('li', {}, f)))] : null,
+    h('p', {}, `${t.by} played this game on ${day(t.date)}, and did not know which model made it. ${t.progress}`,
+      t.untested ? ` Not tested: ${t.untested}` : ''),
+    h('p', {}, h('button', { type: 'button', className: 'quiet', onclick: () => look(g.slug, false) }, 'Hide the score')));
+}
+
 // Who made the game, and how big the work was.
-function made(g) {
+function maker(g) {
+  if (!visible(g.slug)) {
+    return block('Made by',
+      h('p', {}, 'The model stays hidden until you vote on this game.'),
+      h('button', { type: 'button', onclick: () => { shown.add(g.slug); draw(); } }, 'Show the model'));
+  }
   const at = `https://github.com/${repo}`;
-  return h('div', { className: 'made' },
-    h('strong', {}, g.model),
-    h('ul', {},
+  return block('Made by',
+    h('p', { className: 'maker' }, g.model),
+    h('ul', { className: 'work' },
       h('li', {}, day(g.built.date)),
-      h('li', { title: 'From the start of the model to its last commit.' },
-        g.built.seconds >= 60 ? `${count(g.built.commits, 'commit')} over ${span(g.built.seconds)}` : count(g.built.commits, 'commit')),
+      g.built.seconds >= 60 ? h('li', { title: 'From the start of the model to its last commit.' }, `built in ${span(g.built.seconds)}`) : null,
+      h('li', {}, count(g.built.commits, 'commit')),
       g.later ? h('li', { title: 'Changes that were asked for after the first attempt.' }, `then ${count(g.later.commits, 'commit')} of later edits, to ${day(g.later.date)}`) : null,
       h('li', {}, count(g.lines, 'line'), ' of code'),
       h('li', {}, size(g.bytes)),
@@ -88,45 +178,36 @@ function made(g) {
       h('li', {}, h('a', { href: `${at}/blob/${g.commit}/MEMO.md` }, `Prompt ${g.prompt}`))));
 }
 
-// What the play test found (playtests/ in the repo): a model played the game and gave it scores.
-// Closed until the visitor opens it, so that they can play the game first.
-function look(slug, open) {
-  if (open) seen.add(slug); else seen.delete(slug);
-  ls.setItem('gb:seen', JSON.stringify([...seen]));
+function details() {
+  const box = $('detail');
+  if (!open) {
+    if (box.open) box.close();
+    return;
+  }
+  const g = open;
+  const pics = g.screens.length ? g.screens : [g.shot].filter(Boolean);
+  box.replaceChildren(...[
+    h('button', { type: 'button', className: 'close', ariaLabel: 'Close', onclick: () => box.close() }, '×'),
+    h('div', { className: 'scroller' },
+      pics.length ? h('div', { className: 'shots' }, pics.map((src) => h('img', { src, alt: '' }))) : null,
+      h('div', { className: 'sheet' },
+      h('div', { className: 'head' },
+        h('div', {}, h('h2', {}, g.title), g.tagline ? h('p', {}, g.tagline) : null),
+        h('a', { className: 'button primary', href: `${g.slug}/` }, 'Play')),
+      progress(g.slug),
+      g.start && !g.start.ok ? h('p', { className: 'warn', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
+      numbers(g),
+        playtest(g),
+        maker(g))),
+  ].filter(Boolean));
+  if (!box.open) box.showModal();
 }
 
-function tested(g) {
-  const t = g.test;
-  return h('details', {
-    className: 'test',
-    open: seen.has(g.slug),
-    ontoggle: (e) => { look(g.slug, e.target.open); if (api) section('rank', stats ? ranking() : []); },
-  },
-    h('summary', {}, 'AI play test ', h('span', {}, 'Play first, then open this for the score.')),
-    h('p', { className: 'score' }, `${t.score.toFixed(1)} of 10`),
-    h('p', {}, t.summary),
-    h('ul', {}, t.scores.map(([name, n]) => h('li', {}, name, h('span', {}, String(n))))),
-    t.faults && t.faults.length ? h('p', {}, 'Faults found: ', t.faults.join(' ')) : null,
-    h('p', {}, `An AI model (${t.by}) played this game on ${day(t.date)}. ${t.progress} It did not know which model made the game.`,
-      t.untested ? ` Not tested: ${t.untested}` : ''));
-}
-
-function card(g) {
-  const shot = g.screens[0] || g.shot; // the game's own picture, else its first screen from the start test
-  const s = stats && stats.games[g.slug];
-  const mine = played(g.slug);
-  return h('article', { className: 'game' },
-    h('div', { className: 'art' },
-      shot || g.icon ? h('img', { src: shot || g.icon, className: shot ? '' : 'icon', alt: '', loading: 'lazy' }) : null),
-    h('div', { className: 'body' },
-      h('h3', {}, g.title),
-      g.tagline ? h('p', { className: 'tagline' }, g.tagline) : null,
-      s ? h('p', { className: 'numbers' }, `${count(s.players, 'player')}, half of them for ${time(s.median)} or more`) : null,
-      mine >= 10 ? h('p', { className: 'numbers' }, `You played ${time(mine)}`) : null,
-      g.start && !g.start.ok ? h('p', { className: 'numbers', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
-      g.test ? tested(g) : null,
-      h('a', { className: 'play', href: `${g.slug}/` }, 'Play')),
-    visible(g.slug) ? made(g) : null);
+// The details window follows the address: #<slug> opens that game's, anything else closes it.
+function route() {
+  const slug = decodeURIComponent(location.hash.slice(1));
+  open = games.find((g) => g.slug === slug) || null;
+  details();
 }
 
 // ---------------------------------------------------------------- voting
@@ -146,7 +227,8 @@ async function choose(winner, loser) {
   draw();
 }
 
-function voting() {
+// The pairs this visitor can vote on: they played both games long enough. Those without a vote first.
+function pairs() {
   const need = minVote();
   const ready = [];
   for (let i = 0; i < games.length; i += 1) {
@@ -154,23 +236,31 @@ function voting() {
       if (played(games[i].slug) >= need && played(games[j].slug) >= need) ready.push([games[i], games[j]]);
     }
   }
-  const started = games.filter((g) => played(g.slug) >= 10 && played(g.slug) < need);
+  const voted = ([x, y]) => Boolean(votes[pairKey(x.slug, y.slug)]);
+  return ready.sort((p, q) => voted(p) - voted(q));
+}
+
+function voting() {
+  const ready = pairs();
+  if (!ready.length) return [];
   const pick = (g, other, chosen) => h('button', {
     type: 'button',
-    className: chosen === g.slug ? 'chosen' : '',
+    className: `pick${chosen === g.slug ? ' chosen' : ''}`,
     ariaPressed: String(chosen === g.slug),
     onclick: () => choose(g.slug, other.slug),
-  }, g.title);
+  },
+    picture(g) ? h('img', { src: picture(g), alt: '' }) : null,
+    h('strong', {}, g.title),
+    h('span', {}, chosen ? `${chosen === g.slug ? '✓ ' : ''}${g.model}` : 'Choose this game'));
+  const pending = ready.some(([x, y]) => !votes[pairKey(x.slug, y.slug)]);
   return [
-    h('h2', {}, 'Which is the better game?'),
-    ready.length
-      ? h('ul', { className: 'pairs' }, ready.map(([x, y]) => {
-        const chosen = votes[pairKey(x.slug, y.slug)];
-        return h('li', {}, pick(x, y, chosen), h('span', {}, 'or'), pick(y, x, chosen));
-      }))
-      : h('p', { className: 'note' }, `Play two of the games for ${time(need)} each, then choose between them here. Your choice shows you which model made them.`),
-    started.length ? h('p', { className: 'note' }, started.map((g) => `${g.title}: ${time(played(g.slug))} of ${time(need)} played`).join('. '), '.') : null,
-    notice.vote ? h('p', { className: 'note', role: 'status' }, notice.vote) : null,
+    h('div', { className: 'bar' }, h('h2', {}, pending ? 'Which is the better game?' : 'Your votes')),
+    h('ul', { className: 'pairs' }, ready.map(([x, y]) => {
+      const chosen = votes[pairKey(x.slug, y.slug)];
+      return h('li', {}, pick(x, y, chosen), 'or', pick(y, x, chosen));
+    })),
+    h('p', { className: 'note', role: 'status' },
+      notice.vote || (pending ? 'Your choice shows you which model made each game. You can change it later.' : 'You can change a vote at any time.')),
   ];
 }
 
@@ -183,35 +273,45 @@ function ranking() {
     .sort((x, y) => (y.r ? y.r.score : -1) - (x.r ? x.r.score : -1) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0));
   if (!rows.length) return [];
   const need = minVote();
-  const cell = (text, numeric) => h('td', { className: numeric ? 'n' : '' }, text ?? '');
+  // more: only with all the numbers. extra: the first to go on a narrow screen.
+  const columns = [
+    { name: 'Score', value: ({ r }) => r && num(r.score) },
+    { name: 'Votes', extra: true, value: ({ r }) => r && num(r.votes) },
+    { name: 'Players', value: ({ s }) => s && num(s.players) },
+    { name: '24 hours', more: true, value: ({ s }) => s && num(s.day ?? 0) },
+    { name: '30 days', more: true, value: ({ s }) => s && num(s.month ?? 0) },
+    { name: 'Total play', more: true, value: ({ s }) => s && time(s.seconds) },
+    { name: 'Typical play', extra: true, value: ({ s }) => s && time(s.median) },
+    { name: `Played ${time(need)}+`, more: true, value: ({ s }) => s && share(s.reach[need] ?? 0, s.players) },
+    { name: 'Came back', more: true, value: ({ s }) => s && share(s.back, s.players) },
+    { name: 'AI test', value: ({ g }) => g.test && (seen.has(g.slug) ? g.test.score.toFixed(1)
+      : h('button', { type: 'button', className: 'quiet', title: 'Play the game first, if you can', onclick: () => look(g.slug, true) }, 'show')) },
+  ].filter((c) => (wide || !c.more) && rows.some((row) => c.value(row))); // a column with nothing in it is left out
+  const kind = (c) => `n${c.extra ? ' extra' : ''}`;
+  const ranked = rows.some((row) => row.r);
   const all = stats.site;
   return [
-    h('h2', {}, 'Ranking'),
-    all && all.players ? h('p', {}, `${count(all.players, 'player')} in all: ${all.day.toLocaleString('en')} in the last 24 hours and ${all.month.toLocaleString('en')} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
+    h('div', { className: 'bar' },
+      h('h2', {}, 'Ranking'),
+      rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null),
     h('div', { className: 'scroll' },
-      h('table', {},
+      h('table', { className: wide ? 'wide' : '' },
         h('thead', {}, h('tr', {},
-          h('th', {}, 'Game'), h('th', {}, 'Made by'), h('th', { className: 'n' }, 'Score'), h('th', { className: 'n' }, 'Votes'),
-          h('th', { className: 'n' }, 'Players'), h('th', { className: 'n' }, 'Last 24 hours'), h('th', { className: 'n' }, 'Last 30 days'),
-          h('th', { className: 'n' }, 'Total play'), h('th', { className: 'n' }, 'Typical play'),
-          h('th', { className: 'n' }, `Played ${time(need)}+`), h('th', { className: 'n' }, 'Came back'),
-          h('th', { className: 'n' }, 'Play test'))),
-        h('tbody', {}, rows.map(({ g, s, r }) => h('tr', {},
-          h('th', { scope: 'row' }, g.title),
-          cell(visible(g.slug) ? g.model : 'hidden'),
-          cell(r ? r.score.toLocaleString('en') : '', true),
-          cell(r ? r.votes.toLocaleString('en') : '', true),
-          cell(s ? s.players.toLocaleString('en') : '', true),
-          cell(s ? (s.day ?? 0).toLocaleString('en') : '', true),
-          cell(s ? (s.month ?? 0).toLocaleString('en') : '', true),
-          cell(s ? time(s.seconds) : '', true),
-          cell(s ? time(s.median) : '', true),
-          cell(s ? share(s.reach[need] ?? 0, s.players) : '', true),
-          cell(s ? share(s.back, s.players) : '', true),
-          cell(!g.test ? '' : seen.has(g.slug) ? g.test.score.toFixed(1)
-            : h('button', { type: 'button', className: 'plain', title: 'Play the game first, if you can', onclick: () => { look(g.slug, true); draw(); } }, 'show'), true)))))),
-    h('p', { className: 'note' },
-      `The score comes from the votes: 1500 is the middle, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count. "Came back" is the share of players who played on more than one day. "Typical play" is the play time that half of the players reached. "Play test" is the score out of 10 that an AI model gave the game after it played it; the votes do not use it.`),
+          ranked ? h('th', {}) : null, h('th', {}, 'Game'), h('th', {}, 'Made by'),
+          columns.map((c) => h('th', { className: kind(c) }, c.name)))),
+        h('tbody', {}, rows.map((row, i) => h('tr', {},
+          ranked ? h('td', { className: 'place' }, row.r ? String(i + 1) : '') : null,
+          h('th', { scope: 'row' }, h('a', { href: `#${row.g.slug}` }, row.g.title)),
+          h('td', { className: `model${visible(row.g.slug) ? ' known' : ''}` }, visible(row.g.slug) ? row.g.model : 'hidden'),
+          columns.map((c) => h('td', { className: kind(c) }, c.value(row) || ''))))))),
+    ranked ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
+    all && all.players ? h('p', { className: 'note' },
+      `${count(all.players, 'player')} in all, ${num(all.day)} in the last 24 hours and ${num(all.month)} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
+    h('details', {},
+      h('summary', {}, 'How the ranking works'),
+      h('p', {}, `The score comes from the votes: 1500 is the middle, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
+      h('p', {}, '"Typical play" is the play time that half of the players reached. "Came back" is the share of players who played on more than one day.'),
+      h('p', {}, '"AI test" is the score out of 10 that an AI model gave the game after it played it. The votes do not use it.')),
   ];
 }
 
@@ -300,32 +400,35 @@ const forget = () => act(async () => {
   Object.keys(votes).forEach((k) => delete votes[k]);
   cloudSaves = [];
   conflicts = [];
-}, () => 'That didn\'t work just now. Try again in a moment.');
+}, again);
 
-function cloud() {
+// The code that carries saves, play time and votes to another device.
+function cloudPanel() {
   const code = ls.getItem('gb:code');
-  const input = h('input', { type: 'text', name: 'code', placeholder: 'four-word-code', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, ariaLabel: 'Your code' });
-  return [
-    h('h2', {}, 'Play on another device'),
+  const input = h('input', {
+    type: 'text', name: 'code', value: draft, placeholder: 'four-word-code', autocomplete: 'off', autocapitalize: 'none', spellcheck: false,
+    ariaLabel: 'Your code', oninput: () => { draft = input.value; },
+  });
+  const copy = () => navigator.clipboard.writeText(code).then(() => { notice.cloud = 'Copied.'; }, () => {}).then(draw);
+  return h('div', { className: 'panel' },
+    h('h3', {}, 'Play on another device'),
     code
       ? [
-        h('p', {}, 'Your code is ', h('strong', { className: 'code' }, code), '. Enter it on another device to carry on there with your saved games, play time and votes. Anyone who has the code can do the same, so keep it to yourself.'),
-        conflicts.map((c) => h('p', { className: 'conflict' },
-          `${title(c.game)}: this device and the cloud (${when(c.at)}) have different saves. `,
-          h('button', { type: 'button', onclick: () => settle(c, true) }, 'Use the cloud save'), ' ',
+        h('div', { className: 'row' }, h('span', { className: 'code' }, code), h('button', { type: 'button', onclick: copy }, 'Copy')),
+        h('p', {}, 'Enter this code on another device to carry on there with your saved games, play time and votes. Anyone who has the code can do the same, so keep it to yourself.'),
+        conflicts.map((c) => h('div', { className: 'row' },
+          h('p', {}, `${title(c.game)}: this device and the cloud (${when(c.at)}) have different saves.`),
+          h('button', { type: 'button', onclick: () => settle(c, true) }, 'Use the cloud save'),
           h('button', { type: 'button', onclick: () => settle(c, false) }, 'Keep this device\'s'))),
-        cloudSaves.length ? h('p', { className: 'note' }, 'In the cloud: ', cloudSaves.map((s) => `${title(s.game)} (${when(s.at)})`).join(', '), '.') : null,
+        cloudSaves.length ? h('p', {}, 'In the cloud: ', cloudSaves.map((s) => `${title(s.game)} (${when(s.at)})`).join(', '), '.') : null,
       ]
       : [
         h('p', {}, 'A code carries your saved games, play time and votes to any other device.'),
-        h('div', { className: 'row' },
-          h('button', { type: 'button', onclick: getCode }, 'Get a code'),
-          h('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); if (tidy(input.value)) useCode(input.value); } },
-            input, h('button', { type: 'submit' }, 'Use my code'))),
+        h('div', { className: 'row' }, h('button', { type: 'button', onclick: getCode }, 'Get a code')),
+        h('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); if (tidy(input.value)) useCode(input.value); } },
+          input, h('button', { type: 'submit' }, 'Use my code')),
       ],
-    notice.cloud ? h('p', { className: 'note', role: 'status' }, notice.cloud) : null,
-    ls.getItem('gb:id') ? h('p', { className: 'note' }, h('button', { type: 'button', className: 'plain', onclick: forget }, 'Delete my play time, votes and cloud saves')) : null,
-  ];
+    notice.cloud ? h('p', { role: 'status' }, notice.cloud) : null);
 }
 
 // ---------------------------------------------------------------- what is kept on this device
@@ -369,24 +472,31 @@ const removeCopies = () => act(async () => {
   await measure();
 }, again, 'saves');
 
-function saves() {
+// The saved games on this device, or null if there is nothing here.
+function devicePanel() {
   const rows = games.map((g) => ({ g, size: kept(g.slug).size })).filter((x) => x.size);
-  if (!rows.length && !(used && used.copies)) return [];
+  const copies = used && used.copies;
+  if (!rows.length && !copies) return null;
   const all = Object.keys(ls).reduce((n, k) => n + chars(k), 0);
-  return [
-    h('h2', {}, 'Saved games on this device'),
+  return h('div', { className: 'panel' },
+    h('h3', {}, 'On this device'),
     rows.length
       ? h('ul', { className: 'saves' }, rows.map(({ g, size: n }) => h('li', {},
         h('span', {}, g.title), h('span', { className: 'n' }, size(n)),
         h('button', { type: 'button', onclick: () => removeSave(g) }, 'Delete'))))
-      : h('p', { className: 'note' }, 'No saved games.'),
-    h('p', { className: 'note' }, `The saved games of all the games share about 5 MB, and ${size(all)} of that is in use.`,
-      used && used.copies ? ` With the offline copies of the games, this site uses ${size(used.bytes)} on this device.` : ''),
-    used && used.copies ? h('p', { className: 'note' },
-      h('button', { type: 'button', className: 'plain', onclick: removeCopies }, 'Remove the offline copies of the games'),
+      : h('p', {}, 'No saved games.'),
+    meter(all / 5e6),
+    h('p', {}, `${size(all)} of about 5 MB for saved games is in use.`,
+      copies ? ` With the offline copies of the games, this site uses ${size(used.bytes)}.` : ''),
+    copies ? h('p', {},
+      h('button', { type: 'button', className: 'quiet', onclick: removeCopies }, 'Remove the offline copies'),
       '. Your saved games stay, and a game makes its copy again when you play it.') : null,
-    notice.saves ? h('p', { className: 'note', role: 'status' }, notice.saves) : null,
-  ];
+    notice.saves ? h('p', { role: 'status' }, notice.saves) : null);
+}
+
+function yours() {
+  const panels = [api ? cloudPanel() : null, devicePanel()].filter(Boolean);
+  return panels.length ? [h('div', { className: 'bar' }, h('h2', {}, 'Your saved games')), h('div', { className: 'panels' }, panels)] : [];
 }
 
 // ---------------------------------------------------------------- the page
@@ -398,18 +508,38 @@ function section(id, content) {
 }
 
 function draw() {
+  const need = minVote();
+  const ready = pairs();
+  const voted = Object.keys(votes).length > 0;
+  $('need').textContent = time(need);
+  [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
+    .forEach((done, i) => $('steps').children[i].classList.toggle('done', done));
+
   $('games').replaceChildren(...games.map(card));
-  $('reveal').textContent = showAll ? 'Hide the models' : 'Show which model made each game';
+  $('reveal').textContent = showAll ? 'Hide the models' : 'Show the models';
   $('reveal').setAttribute('aria-pressed', String(showAll));
-  section('saves', saves());
+  details();
+  section('yours', yours());
   if (!api) return;
-  section('vote', games.length > 1 ? voting() : []);
+
+  // A vote that is waiting goes above the games; votes already made go below them.
+  const pending = ready.some(([x, y]) => !votes[pairKey(x.slug, y.slug)]);
+  $('vote').parentNode.insertBefore($('vote'), pending ? $('play') : $('rank'));
+  section('vote', voting());
   section('rank', stats ? ranking() : []);
-  section('cloud', cloud());
+  $('privacy').replaceChildren(
+    'This site keeps a random id in your browser to count play time and votes, and nothing that says who you are. ',
+    ls.getItem('gb:id') ? h('button', { type: 'button', className: 'quiet', onclick: forget }, 'Delete my play time, votes and cloud saves') : '');
   $('privacy').hidden = false;
 }
 
 $('reveal').addEventListener('click', () => { showAll = !showAll; draw(); });
+$('detail').addEventListener('click', (e) => { if (e.target === $('detail')) $('detail').close(); }); // a click beside the window
+$('detail').addEventListener('close', () => {
+  open = null;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+});
+window.addEventListener('hashchange', route);
 
 try {
   const res = await fetch('data.json');
@@ -418,6 +548,7 @@ try {
   shuffle(games);
   $('source').href = `https://github.com/${repo}`;
   draw();
+  route();
   measure().then(draw);
 } catch (e) {
   $('reveal').hidden = true;
