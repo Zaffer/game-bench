@@ -1,9 +1,10 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, branch, commit, prompt, title?, tagline? }
+// games.json entry: { slug, branch, model, commit, prompt, title?, tagline? }
 //   slug    the folder the game is served from (the game's name, so the address doesn't say which model made it)
-//   branch  the model's branch; shown as the model name
+//   branch  the model's branch
+//   model   the model's full name, as its maker's model card writes it; the branch name if left out
 //   commit  the entry is frozen at this commit
 //   prompt  the version of MEMO.md the game was made from
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
@@ -164,7 +165,7 @@ for (const g of games) {
     shot: started ? `shots/${g.slug}.jpg` : null,
     start: started,
     test: tested ? { ...play, score: play.scores.reduce((n, [, x]) => n + x, 0) / play.scores.length } : null,
-    model: g.branch,
+    model: g.model || g.branch,
     prompt: g.prompt,
     commit: g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),

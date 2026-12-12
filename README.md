@@ -16,10 +16,10 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 2. Add an entry to `games.json` and push `main`:
 
    ```json
-   { "slug": "game-name", "branch": "model-name", "commit": "<full commit id>", "prompt": "0.1" }
+   { "slug": "game-name", "branch": "model-name", "model": "Full Model Name", "commit": "<full commit id>", "prompt": "0.1" }
    ```
 
-The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
+The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
 The build time on a game's card comes from the commit times of its branch: from the first commit to the last. Commits that come after a break of more than six hours are counted apart, as later edits.
 
