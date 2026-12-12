@@ -1,0 +1,91 @@
+// Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
+// in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
+//
+// games.json entry: { slug, branch, commit, prompt, title?, tagline? }
+//   slug    the folder the game is served from (the game's name, so the address doesn't say which model made it)
+//   branch  the model's branch; shown as the model name
+//   commit  the entry is frozen at this commit
+//   prompt  the version of MEMO.md the game was made from
+// title and tagline come from the game's game.json, else its web manifest, unless given here.
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
+import { dirname, join } from 'path';
+
+const root = new URL('..', import.meta.url).pathname;
+const dist = join(root, 'dist');
+
+function run(cmd, input) {
+  const r = Bun.spawnSync(cmd, { cwd: root, stdin: input });
+  if (r.exitCode !== 0) throw new Error(`${cmd.join(' ')}: ${r.stderr.toString().trim()}`);
+  return r.stdout;
+}
+const git = (...args) => run(['git', ...args]).toString().trim();
+
+// Every file under dir, as paths relative to it.
+function files(dir, under = '') {
+  return readdirSync(join(dir, under), { withFileTypes: true }).flatMap((e) => {
+    const p = under ? `${under}/${e.name}` : e.name;
+    return e.isDirectory() ? files(dir, p) : [p];
+  });
+}
+
+const readJson = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch (e) { return null; } };
+
+// The game's web manifest, found from its index.html: { json, dir } (dir: the manifest's folder, for its icon paths).
+function manifest(dir) {
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  const link = /<link\b[^>]*\brel=["']manifest["'][^>]*>/i.exec(html);
+  const href = link && /\bhref=["']([^"']+)["']/i.exec(link[0]);
+  if (!href) return null;
+  const json = readJson(join(dir, href[1]));
+  return json && { json, dir: dirname(href[1]) };
+}
+
+// The largest icon that isn't maskable (maskable ones have padding), as a path inside the game's folder.
+function icon(m) {
+  if (!m || !Array.isArray(m.json.icons)) return null;
+  const size = (i) => parseInt(i.sizes, 10) || 0;
+  const best = m.json.icons.filter((i) => i.src && !/maskable/.test(i.purpose || '')).sort((a, b) => size(b) - size(a))[0];
+  return best ? join(m.dir, best.src) : null;
+}
+
+const repo = process.env.GITHUB_REPOSITORY || /github\.com[:/](.+?)(\.git)?$/.exec(git('remote', 'get-url', 'origin'))[1];
+const games = JSON.parse(readFileSync(join(root, 'games.json'), 'utf8'));
+
+rmSync(dist, { recursive: true, force: true });
+cpSync(join(root, 'site'), dist, { recursive: true });
+writeFileSync(join(dist, '.nojekyll'), '');
+
+const out = [];
+for (const g of games) {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
+  const dir = join(dist, g.slug);
+  if (existsSync(dir)) throw new Error(`"${g.slug}" is used twice, or is the name of a file in site/`);
+  mkdirSync(dir);
+  run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', g.commit]));
+  if (!existsSync(join(dir, 'index.html'))) throw new Error(`${g.slug}: no index.html at ${g.commit}`);
+
+  const all = files(dir);
+  const code = all.filter((f) => /\.(m?js|html|css)$/.test(f));
+  const m = manifest(dir);
+  const own = readJson(join(dir, 'game.json')) || {};
+  const art = icon(m);
+  out.push({
+    slug: g.slug,
+    title: g.title || own.title || (m && (m.json.short_name || m.json.name)) || g.slug,
+    tagline: g.tagline || own.tagline || (m && m.json.description) || '',
+    icon: art && existsSync(join(dir, art)) ? `${g.slug}/${art}` : null,
+    screens: ['screen1.jpg', 'screen2.jpg', 'screen3.jpg'].filter((s) => existsSync(join(dir, s))).map((s) => `${g.slug}/${s}`),
+    model: g.branch,
+    prompt: g.prompt,
+    commit: g.commit,
+    date: git('log', '-1', '--format=%cs', g.commit),
+    commits: +git('rev-list', '--count', g.commit, `^${git('merge-base', 'HEAD', g.commit)}`),
+    files: all.length,
+    bytes: all.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
+    lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
+  });
+  console.log(`${g.slug}: ${g.branch} at ${g.commit.slice(0, 7)}, ${all.length} files`);
+}
+
+writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, games: out }, null, 1));
+console.log(`Wrote dist/ with ${out.length} games.`);

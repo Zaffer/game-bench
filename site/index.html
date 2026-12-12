@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Bench</title>
+<meta name="description" content="One prompt, one attempt: games made by different AI models. Play them and see which model made the better game.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2315131c'/%3E%3Crect x='2' y='6' width='12' height='2' fill='%23ffb454'/%3E%3Crect x='3' y='8' width='2' height='5' fill='%23ffb454'/%3E%3Crect x='11' y='8' width='2' height='5' fill='%23ffb454'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Game Bench</h1>
+  <p class="lede">One prompt, one attempt. Each game here was made by a different AI model from the same request. Play them and see which model made the better game.</p>
+</header>
+
+<main>
+  <div class="bar">
+    <h2>The games</h2>
+    <button id="reveal" type="button" aria-pressed="false">Show which model made each game</button>
+  </div>
+  <div id="games" class="games" aria-live="polite"></div>
+  <p id="error" class="error" hidden>The list of games didn't load. Reload the page to try again.</p>
+</main>
+
+<footer>
+  <a id="source" href="https://github.com/Zaffer/game-bench">Source on GitHub</a>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

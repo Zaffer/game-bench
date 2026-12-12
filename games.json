@@ -1,0 +1,4 @@
+[
+  { "slug": "wickbound", "branch": "fable-5.2", "commit": "92e075be66662b659f397445a47da5e8dbe46685", "prompt": "0.1" },
+  { "slug": "ashen-crown", "branch": "neon-4", "commit": "0a50ef838e123c08c580585e1835764f36cec47a", "prompt": "0.1" }
+]
