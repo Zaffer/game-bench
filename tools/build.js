@@ -11,8 +11,13 @@
 // config.json: { api } the address of the data service (worker/): "/api" on the site's own domain,
 // or "" while there is none.
 // GB_API in the environment replaces it, to try the site against a service on this computer.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
-import { dirname, join } from 'path';
+//
+// Each game is also opened once in a headless Chrome (the start test): script errors as it loads are
+// noted, and a picture of its first screen is kept for the rank page (dist/shots/). CHROME in the
+// environment names the browser; without one the test is skipped.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join, normalize } from 'path';
 
 const root = new URL('..', import.meta.url).pathname;
 const dist = join(root, 'dist');
@@ -66,15 +71,51 @@ function track(dir, slug) {
   writeFileSync(path, `${html.slice(0, at)}\n${tag}${html.slice(at)}`);
 }
 
+// ---------------------------------------------------------------- the start test
+
+const chrome = process.env.CHROME || ['google-chrome', 'chromium', 'chromium-browser'].map((name) => Bun.which(name)).find(Boolean);
+
+// dist/ over HTTP, so a game runs as it will on the site: in its own folder, next to the others.
+const server = chrome && Bun.serve({
+  port: 0,
+  async fetch(req) {
+    let path = normalize(decodeURIComponent(new URL(req.url).pathname));
+    if (path.endsWith('/')) path += 'index.html';
+    const file = Bun.file(join(dist, path));
+    return (await file.exists()) ? new Response(file) : new Response('Not found', { status: 404 });
+  },
+});
+
+// Opens the game and waits 8 seconds of the page's own time. → { ok, errors } (errors: the first few
+// uncaught script errors), or null if it couldn't be run. Writes the picture to shot.
+async function start(slug, shot) {
+  if (!chrome) return null;
+  const profile = mkdtempSync(join(tmpdir(), 'game-bench-'));
+  try {
+    const proc = Bun.spawn([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
+      `--user-data-dir=${profile}`, '--window-size=1280,720', '--virtual-time-budget=8000', '--enable-logging=stderr',
+      `--screenshot=${shot}`, `http://localhost:${server.port}/${slug}/`], { stdout: 'ignore', stderr: 'pipe', timeout: 90_000 });
+    const log = await new Response(proc.stderr).text();
+    await proc.exited;
+    const errors = [...log.matchAll(/CONSOLE[^"]*"(Uncaught [^"]*)"/g)].map((m) => m[1]);
+    return existsSync(shot) ? { ok: !errors.length, errors: [...new Set(errors)].slice(0, 3) } : null;
+  } finally {
+    rmSync(profile, { recursive: true, force: true });
+  }
+}
+
+// ---------------------------------------------------------------- the build
+
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, 'site'), dist, { recursive: true });
 writeFileSync(join(dist, '.nojekyll'), '');
+mkdirSync(join(dist, 'shots'));
 
 const out = [];
 for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
   const dir = join(dist, g.slug);
-  if (existsSync(dir)) throw new Error(`"${g.slug}" is used twice, or is the name of a file in site/`);
+  if (existsSync(dir) || g.slug === 'api') throw new Error(`"${g.slug}" is used twice, or is a name the site uses itself`);
   mkdirSync(dir);
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', g.commit]));
   if (!existsSync(join(dir, 'index.html'))) throw new Error(`${g.slug}: no index.html at ${g.commit}`);
@@ -84,12 +125,16 @@ for (const g of games) {
   const m = manifest(dir);
   const own = readJson(join(dir, 'game.json')) || {};
   const art = icon(m);
+  // Before the tracker goes in: the test is of the game as the model made it, and isn't a player.
+  const started = await start(g.slug, join(dist, 'shots', `${g.slug}.jpg`));
   out.push({
     slug: g.slug,
     title: g.title || own.title || (m && (m.json.short_name || m.json.name)) || g.slug,
     tagline: g.tagline || own.tagline || (m && m.json.description) || '',
     icon: art && existsSync(join(dir, art)) ? `${g.slug}/${art}` : null,
     screens: ['screen1.jpg', 'screen2.jpg', 'screen3.jpg'].filter((s) => existsSync(join(dir, s))).map((s) => `${g.slug}/${s}`),
+    shot: started ? `shots/${g.slug}.jpg` : null,
+    start: started,
     model: g.branch,
     prompt: g.prompt,
     commit: g.commit,
@@ -100,8 +145,10 @@ for (const g of games) {
     lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
   });
   track(dir, g.slug);
-  console.log(`${g.slug}: ${g.branch} at ${g.commit.slice(0, 7)}, ${all.length} files`);
+  const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;
+  console.log(`${g.slug}: ${g.branch} at ${g.commit.slice(0, 7)}, ${all.length} files, ${test}`);
 }
+if (server) server.stop(true);
 
 writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, games: out }, null, 1));
 console.log(`Wrote dist/ with ${out.length} games.`);

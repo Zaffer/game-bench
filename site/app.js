@@ -84,7 +84,7 @@ function made(g) {
 }
 
 function card(g) {
-  const shot = g.screens[0];
+  const shot = g.screens[0] || g.shot; // the game's own picture, else its first screen from the start test
   const s = stats && stats.games[g.slug];
   const mine = played(g.slug);
   return h('article', { className: 'game' },
@@ -95,6 +95,7 @@ function card(g) {
       g.tagline ? h('p', { className: 'tagline' }, g.tagline) : null,
       s ? h('p', { className: 'numbers' }, `${count(s.players, 'player')}, half of them for ${time(s.median)} or more`) : null,
       mine >= 10 ? h('p', { className: 'numbers' }, `You played ${time(mine)}`) : null,
+      g.start && !g.start.ok ? h('p', { className: 'numbers', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
       h('a', { className: 'play', href: `${g.slug}/` }, 'Play')),
     visible(g.slug) ? made(g) : null);
 }
