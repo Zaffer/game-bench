@@ -9,8 +9,7 @@
   "workers_dev": false,
   "routes": [{ "pattern": "gamebench.party/api/*", "zone_name": "gamebench.party" }],
   "d1_databases": [
-    // database_id is filled in when the database is made: bunx wrangler d1 create game-bench
-    { "binding": "DB", "database_name": "game-bench", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "game-bench", "database_id": "e4dd61ee-1270-4abf-b026-ca03c1317817" }
   ],
   "vars": {
     // The site: its data.json lists the games, and only its pages may call the Worker from a browser.
