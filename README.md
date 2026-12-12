@@ -21,7 +21,7 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 
 The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
-The build time on a game's card comes from the commit times of its branch: from the first commit to the last. Commits that come after a break of more than six hours are counted apart, as later edits.
+The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 
 ## Play tests
 

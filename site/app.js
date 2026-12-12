@@ -79,7 +79,7 @@ function made(g) {
     h('strong', {}, g.model),
     h('ul', {},
       h('li', {}, day(g.built.date)),
-      h('li', { title: 'From the first commit to the last. The work before the first commit is not counted.' },
+      h('li', { title: 'From the start of the model to its last commit.' },
         g.built.seconds >= 60 ? `${count(g.built.commits, 'commit')} over ${span(g.built.seconds)}` : count(g.built.commits, 'commit')),
       g.later ? h('li', { title: 'Changes that were asked for after the first attempt.' }, `then ${count(g.later.commits, 'commit')} of later edits, to ${day(g.later.date)}`) : null,
       h('li', {}, count(g.lines, 'line'), ' of code'),

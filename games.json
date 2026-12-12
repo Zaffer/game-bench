@@ -1,4 +1,4 @@
 [
   { "slug": "wickbound", "branch": "fable-5.2", "model": "Claude Fable 5.2", "commit": "92e075be66662b659f397445a47da5e8dbe46685", "prompt": "0.1" },
-  { "slug": "ashen-crown", "branch": "neon-4", "model": "Gemini 4 Neon", "commit": "0a50ef838e123c08c580585e1835764f36cec47a", "prompt": "0.1" }
+  { "slug": "ashen-crown", "branch": "neon-4", "model": "Gemini 4 Neon", "started": "2026-12-11T01:18:35-05:00", "commit": "0a50ef838e123c08c580585e1835764f36cec47a", "prompt": "0.1" }
 ]

@@ -1,12 +1,14 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, branch, model, commit, prompt, title?, tagline? }
+// games.json entry: { slug, branch, model, commit, prompt, started?, title?, tagline? }
 //   slug    the folder the game is served from (the game's name, so the address doesn't say which model made it)
 //   branch  the model's branch
 //   model   the model's full name, as its maker's model card writes it; the branch name if left out
 //   commit  the entry is frozen at this commit
 //   prompt  the version of MEMO.md the game was made from
+//   started when the model was started, if that wasn't straight after the commit its branch began from
+//           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
 //
 // playtests/<slug>.json: what a model found when it played the game, shown on the game's card and in
@@ -115,17 +117,24 @@ async function start(slug, shot) {
 const BREAK = 6 * 3600;
 
 // From the times of the branch's own commits: { commits, built: { commits, seconds, date }, later }.
-//   built  the first run: its commits, the time from its first commit to its last, and its day. The work
-//          before the first commit isn't in any commit, so it isn't counted.
+//   built  the first run: its commits, the time from its start to its last commit, and its day.
+//          The start is the entry's "started" time if it has one, else the commit the branch began
+//          from (the last one it shares with main: the commit of the prompt, made as the model was
+//          started). If that commit is a long break before the model's first commit, the model was
+//          started later than that, and the time is counted from its first commit.
 //   later  the commits after a long break, or null: { commits, date }
 const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
-function work(commit) {
-  const times = git('log', '--reverse', '--format=%ct', commit, `^${git('merge-base', 'HEAD', commit)}`).split('\n').filter(Boolean).map(Number);
+function work(commit, started) {
+  const base = git('merge-base', 'HEAD', commit);
+  const times = git('log', '--reverse', '--format=%ct', commit, `^${base}`).split('\n').filter(Boolean).map(Number);
   let first = times.findIndex((t, i) => i > 0 && t - times[i - 1] > BREAK);
   if (first < 0) first = times.length;
+  let from = started ? Date.parse(started) / 1000 : +git('log', '-1', '--format=%ct', base);
+  if (Number.isNaN(from)) throw new Error(`"${started}" is not a time`);
+  if (times.length && (times[0] - from > BREAK || from > times[0])) [from] = times;
   return {
     commits: times.length,
-    built: { commits: first, seconds: first ? times[first - 1] - times[0] : 0, date: first ? date(times[first - 1]) : null },
+    built: { commits: first, seconds: first ? times[first - 1] - from : 0, date: first ? date(times[first - 1]) : null },
     later: first < times.length ? { commits: times.length - first, date: date(times[times.length - 1]) } : null,
   };
 }
@@ -169,7 +178,7 @@ for (const g of games) {
     prompt: g.prompt,
     commit: g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),
-    ...work(g.commit),
+    ...work(g.commit, g.started),
     files: all.length,
     bytes: all.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
     lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
