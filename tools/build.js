@@ -8,6 +8,10 @@
 //   prompt  the version of MEMO.md the game was made from
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
 //
+// playtests/<slug>.json: what a model found when it played the game, shown on the game's card and in
+// the ranking: { commit, by, date, progress, summary, scores: [[name, 0 to 10], ...], faults: [text, ...], untested }.
+// It is left out when its commit is not the commit of the entry.
+//
 // config.json: { api } the address of the data service (worker/): "/api" on the site's own domain,
 // or "" while there is none.
 // GB_API in the environment replaces it, to try the site against a service on this computer.
@@ -125,6 +129,9 @@ for (const g of games) {
   const m = manifest(dir);
   const own = readJson(join(dir, 'game.json')) || {};
   const art = icon(m);
+  // A play test counts only for the commit it was done on (playtests/<slug>.json).
+  const play = readJson(join(root, 'playtests', `${g.slug}.json`));
+  const tested = play && play.commit === g.commit;
   // Before the tracker goes in: the test is of the game as the model made it, and isn't a player.
   const started = await start(g.slug, join(dist, 'shots', `${g.slug}.jpg`));
   out.push({
@@ -135,6 +142,7 @@ for (const g of games) {
     screens: ['screen1.jpg', 'screen2.jpg', 'screen3.jpg'].filter((s) => existsSync(join(dir, s))).map((s) => `${g.slug}/${s}`),
     shot: started ? `shots/${g.slug}.jpg` : null,
     start: started,
+    test: tested ? { ...play, score: play.scores.reduce((n, [, x]) => n + x, 0) / play.scores.length } : null,
     model: g.branch,
     prompt: g.prompt,
     commit: g.commit,

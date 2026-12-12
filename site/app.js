@@ -83,6 +83,17 @@ function made(g) {
       h('li', {}, h('a', { href: `${at}/blob/${g.commit}/MEMO.md` }, `Prompt ${g.prompt}`))));
 }
 
+// What the play test found (playtests/ in the repo): a model played the game and gave it scores.
+function tested(t) {
+  return h('details', { className: 'test' },
+    h('summary', {}, `Play test: ${t.score.toFixed(1)} of 10`),
+    h('p', {}, t.summary),
+    h('ul', {}, t.scores.map(([name, n]) => h('li', {}, name, h('span', {}, String(n))))),
+    t.faults && t.faults.length ? h('p', {}, 'Faults found: ', t.faults.join(' ')) : null,
+    h('p', {}, `An AI model (${t.by}) played this game on ${day(t.date)}. ${t.progress} It did not know which model made the game.`,
+      t.untested ? ` Not tested: ${t.untested}` : ''));
+}
+
 function card(g) {
   const shot = g.screens[0] || g.shot; // the game's own picture, else its first screen from the start test
   const s = stats && stats.games[g.slug];
@@ -96,6 +107,7 @@ function card(g) {
       s ? h('p', { className: 'numbers' }, `${count(s.players, 'player')}, half of them for ${time(s.median)} or more`) : null,
       mine >= 10 ? h('p', { className: 'numbers' }, `You played ${time(mine)}`) : null,
       g.start && !g.start.ok ? h('p', { className: 'numbers', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
+      g.test ? tested(g.test) : null,
       h('a', { className: 'play', href: `${g.slug}/` }, 'Play')),
     visible(g.slug) ? made(g) : null);
 }
@@ -150,8 +162,9 @@ function voting() {
 function ranking() {
   const rows = games
     .map((g) => ({ g, s: stats.games[g.slug], r: stats.ratings[g.slug] }))
-    .filter((x) => x.s || x.r)
-    .sort((x, y) => (y.r ? y.r.score : -1) - (x.r ? x.r.score : -1) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0));
+    .filter((x) => x.s || x.r || x.g.test)
+    .sort((x, y) => (y.r ? y.r.score : -1) - (x.r ? x.r.score : -1) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0)
+      || (y.g.test ? y.g.test.score : 0) - (x.g.test ? x.g.test.score : 0));
   if (!rows.length) return [];
   const need = minVote();
   const cell = (text, numeric) => h('td', { className: numeric ? 'n' : '' }, text ?? '');
@@ -162,7 +175,8 @@ function ranking() {
         h('thead', {}, h('tr', {},
           h('th', {}, 'Game'), h('th', {}, 'Made by'), h('th', { className: 'n' }, 'Score'), h('th', { className: 'n' }, 'Votes'),
           h('th', { className: 'n' }, 'Players'), h('th', { className: 'n' }, 'Typical play'),
-          h('th', { className: 'n' }, `Played ${time(need)}+`), h('th', { className: 'n' }, 'Came back'))),
+          h('th', { className: 'n' }, `Played ${time(need)}+`), h('th', { className: 'n' }, 'Came back'),
+          h('th', { className: 'n' }, 'Play test'))),
         h('tbody', {}, rows.map(({ g, s, r }) => h('tr', {},
           h('th', { scope: 'row' }, g.title),
           cell(visible(g.slug) ? g.model : 'hidden'),
@@ -171,9 +185,10 @@ function ranking() {
           cell(s ? s.players.toLocaleString('en') : '', true),
           cell(s ? time(s.median) : '', true),
           cell(s ? share(s.reach[need] ?? 0, s.players) : '', true),
-          cell(s ? share(s.back, s.players) : '', true)))))),
+          cell(s ? share(s.back, s.players) : '', true),
+          cell(g.test ? g.test.score.toFixed(1) : '', true)))))),
     h('p', { className: 'note' },
-      `The score comes from the votes: 1500 is the middle, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count. "Came back" is the share of players who played on more than one day.`),
+      `The score comes from the votes: 1500 is the middle, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count. "Came back" is the share of players who played on more than one day. "Play test" is the score out of 10 that an AI model gave the game after it played it; the votes do not use it.`),
   ];
 }
 

@@ -135,6 +135,14 @@ button:hover { border-color: var(--accent); }
 .made a { color: inherit; }
 .made a:hover { color: var(--accent); }
 
+/* The play test on a card: closed, it is one line with the score. */
+.test { color: var(--soft); font-size: 0.85rem; }
+.test summary { cursor: pointer; color: var(--text); }
+.test p { margin: 0.5rem 0 0; }
+.test ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.test li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.1rem 0; border-bottom: 1px solid var(--line); }
+.test li span { color: var(--text); font-variant-numeric: tabular-nums; }
+
 .error { color: var(--soft); }
 footer {
   margin-top: 4rem;

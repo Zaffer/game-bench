@@ -1,0 +1,24 @@
+{
+  "commit": "0a50ef838e123c08c580585e1835764f36cec47a",
+  "by": "fable-5.2",
+  "date": "2026-12-12",
+  "progress": "It finished the story chapter in 13 minutes of game time and played the endgame to level 40; this game has no autopilot.",
+  "summary": "Wide, clean and stable: everything the prompt lists is there and nearly all of it works. But the hero outgrows the world in five minutes. The three bosses died in seconds, so the parry, combo and build systems never had to be used. The story is five text boxes on one small map. The card game is the one part that asks for thought.",
+  "scores": [
+    ["Pick up and play", 7],
+    ["Combat", 4],
+    ["Calm activities", 6],
+    ["Progression", 5],
+    ["World and story", 4],
+    ["Look", 6],
+    ["Required functions", 8],
+    ["Extras: pets, cards, co-op, duels", 6],
+    ["Faults and performance", 7]
+  ],
+  "faults": [
+    "The bosses die in under three seconds with the starting skills; the last one in under one.",
+    "On a phone the touch controls cover part of the skill bar.",
+    "The interact key can open a different person than the prompt names."
+  ],
+  "untested": "online rooms and duels, and the install prompt."
+}

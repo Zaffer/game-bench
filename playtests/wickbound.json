@@ -1,0 +1,24 @@
+{
+  "commit": "92e075be66662b659f397445a47da5e8dbe46685",
+  "by": "fable-5.2",
+  "date": "2026-12-12",
+  "progress": "It finished the story chapter in 32 minutes of game time and went on into the endgame; the game's own autopilot played about a third of that.",
+  "summary": "Feels like a small version of a real game. Within three minutes there is a fight, a level, a fishing spot and a pet. The bosses and the card game are the high points. The chapter is short and generous, so gear and gold soon stop mattering, and the first boss is punishing by hand while the built-in assist makes the rest easy.",
+  "scores": [
+    ["Pick up and play", 8],
+    ["Combat", 7],
+    ["Calm activities", 7],
+    ["Progression", 7],
+    ["World and story", 7],
+    ["Look", 7],
+    ["Required functions", 9],
+    ["Extras: pets, cards, co-op, duels", 7],
+    ["Faults and performance", 6]
+  ],
+  "faults": [
+    "Winning a pet league battle leaves a window with no button, and only a reload gets out.",
+    "The font misprints \"fi\" and \"fl\" (\"fight\" reads \"Aght\") and some digits.",
+    "The text is small on a 1280 × 720 screen."
+  ],
+  "untested": "online rooms and duels, and the install prompt."
+}
