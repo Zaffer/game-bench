@@ -1,4 +1,4 @@
-Create a demo for the ultimate hybrid roguelike / action adventure role playing game game.
+Create a demo for the ultimate game that is a hybrid of a roguelike and action adventure role playing game.
 
 Game design choices:
 - real-time
@@ -8,11 +8,19 @@ Game design choices:
 - combat, adventure, progression
 
 Primary gameplay descriptions:
-- I want to be able to run around adventuring, exploring, and attacking monsters, while having enough other stuff to do if I want to work on something that does not need adrenaline.
-- I want it to be a combination of fast paced action and strategic thinking.
-- Prioritize making the game play excellent, I should be able to pick up and play.- Make sure the progression feels worthwhile, and does not feel like a grind.
+- I want to be able to run around adventuring, exploring, and fighting monsters, while having enough other stuff to do if I want to work on something that does not need adrenaline.
+- I want the combat to be a combination of fast paced action and strategic thinking.
+- Prioritize making the gameplay excellent and highly refined.
+- Make sure the progression feels worthwhile, and does not feel like a grind.
+- I should be able to pick up and play.
 
-Reference games in order most inspiration:
+Nice to have features:
+- pets to train and battle
+- an in-game trading card game
+- multiplayer features through WebRTC and trystero including couch co-op
+- player versus player capability to test my skills against others
+
+Reference games in order of most inspiration:
 - Diablo, Path of Exile
 - Final Fantasy, Zelda
 - The Witcher, Elder Scrolls
@@ -22,17 +30,19 @@ Reference games in order most inspiration:
 
 It must have the following functionality:
 - browser based on Chrome, installable PWA with fullscreen
-- loads from Github Pages
 - plays equally well on mobile, ultrawide monitor, and large screen TV
+- easily playable by an agent like yourself, add instructions in AGENTS.md
 - proper controller support
-- easily playable by an agent like yourself
-- a mechanism to transfer saves between devices
 
-Nice to have features:
-- pets to train and battle
-- an in-game trading card game
-- multiplayer features through WebRTC and trystero including couch co-op
-- player versus player capability to test my skills against others
+Hosting and game saves:
+- loads from Github Pages as static files with root index.html, only use relative paths, and total size below 10mb
+- Origin is shared so all keys, caches, channels must start with your id "<chosen-game-name-id>:".
+- Add game.json at the root: { "id", "title", "tagline" }.
+- Change and delete only your own local storage data and caches.
+- All saved data only in local storage, read it on start, and keep below 100 kb.
+- Save data to local storage, only edit only your own, read it on start, and keep below 100 kb.
+- Keep the service worker and the manifest in the game folder, with a relative scope.
+- Save three iconic screenshots from the game for it's promo page in the root as screen1/2/3.jpg at 1280×720 each.
 
 The demo must have a self-contained story that feels complete, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 
