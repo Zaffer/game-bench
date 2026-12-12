@@ -7,6 +7,9 @@
 //   commit  the entry is frozen at this commit
 //   prompt  the version of MEMO.md the game was made from
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
+//
+// config.json: { api } the address of the data service (worker/), or "" while there is none.
+// GB_API in the environment replaces it, to try the site against a service on this computer.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 
@@ -50,6 +53,17 @@ function icon(m) {
 
 const repo = process.env.GITHUB_REPOSITORY || /github\.com[:/](.+?)(\.git)?$/.exec(git('remote', 'get-url', 'origin'))[1];
 const games = JSON.parse(readFileSync(join(root, 'games.json'), 'utf8'));
+const api = process.env.GB_API ?? JSON.parse(readFileSync(join(root, 'config.json'), 'utf8')).api;
+
+// Adds the tracker (site/tracker.js) to a game's page, ahead of the game's own scripts.
+function track(dir, slug) {
+  const path = join(dir, 'index.html');
+  const html = readFileSync(path, 'utf8');
+  const tag = `<script src="../tracker.js" data-game="${slug}" data-api="${api}"></script>`;
+  const head = /<head\b[^>]*>/i.exec(html);
+  const at = head ? head.index + head[0].length : 0;
+  writeFileSync(path, `${html.slice(0, at)}\n${tag}${html.slice(at)}`);
+}
 
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, 'site'), dist, { recursive: true });
@@ -84,8 +98,9 @@ for (const g of games) {
     bytes: all.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
     lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
   });
+  track(dir, g.slug);
   console.log(`${g.slug}: ${g.branch} at ${g.commit.slice(0, 7)}, ${all.length} files`);
 }
 
-writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, games: out }, null, 1));
+writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, games: out }, null, 1));
 console.log(`Wrote dist/ with ${out.length} games.`);

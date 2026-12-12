@@ -143,3 +143,39 @@ footer {
   font-size: 0.85rem;
 }
 footer a { color: inherit; }
+
+/* Under the games: voting, the ranking and cloud saves. */
+section { margin-top: 3.5rem; }
+section h2 { margin-bottom: 0.75rem; }
+section p { max-width: 44rem; margin: 0.6rem 0; }
+.note { color: var(--soft); font-size: 0.9rem; }
+.numbers { margin: 0; color: var(--soft); font-size: 0.85rem; }
+
+.pairs { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.pairs li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: var(--soft); }
+.pairs button { font-size: 1rem; padding: 0.6rem 1.1rem; }
+button.chosen { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 650; }
+button.plain { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; white-space: nowrap; }
+th, td { padding: 0.55rem 0.9rem 0.55rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+thead th { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
+tbody th { font-weight: 650; }
+.n { text-align: right; font-variant-numeric: tabular-nums; }
+th:last-child, td:last-child { padding-right: 0; }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+input {
+  width: 16rem;
+  max-width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 1.05rem; color: var(--accent); }
+footer p { max-width: 44rem; margin: 0 0 0.5rem; }

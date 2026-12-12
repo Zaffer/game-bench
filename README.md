@@ -7,6 +7,8 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 - **Each model has a branch**, named after the model, holding the game it made.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
+- **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
+- **A Cloudflare Worker keeps the data** (`worker/`): play time, votes and cloud saves, in a D1 database. Its address goes in `config.json`; while that is empty the site only lists the games.
 
 ## Adding a game
 
@@ -19,9 +21,15 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 
 The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
+## The ranking
+
+People vote between two games once they have played both for five minutes, and the votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
+
 ## Building it locally
 
 ```sh
 bun tools/build.js
 python3 -m http.server -d dist
 ```
+
+The Worker's tests run with `bun test` in `worker/`. To run the Worker itself on your computer you need Node.js (`npx wrangler dev` in `worker/`; it doesn't run under Bun), then build the site with `GB_API=http://localhost:8787 bun tools/build.js`.

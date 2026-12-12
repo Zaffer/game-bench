@@ -20,11 +20,16 @@
     <h2>The games</h2>
     <button id="reveal" type="button" aria-pressed="false">Show which model made each game</button>
   </div>
-  <div id="games" class="games" aria-live="polite"></div>
-  <p id="error" class="error" hidden>The list of games didn't load. Reload the page to try again.</p>
+  <div id="games" class="games"></div>
+  <p id="error" class="note" hidden>The list of games didn't load. Reload the page to try again.</p>
+
+  <section id="vote" hidden></section>
+  <section id="rank" hidden></section>
+  <section id="cloud" hidden></section>
 </main>
 
 <footer>
+  <p id="privacy" hidden>This site keeps a random id in your browser to count play time and votes, and nothing that says who you are.</p>
   <a id="source" href="https://github.com/Zaffer/game-bench">Source on GitHub</a>
 </footer>
 

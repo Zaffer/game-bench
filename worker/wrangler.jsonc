@@ -1,0 +1,17 @@
+// The Cloudflare Worker that keeps play time, votes and cloud saves (src/index.js).
+//   bunx wrangler dev      run it on this computer, with a local database
+//   bunx wrangler deploy   publish it
+{
+  "name": "game-bench",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    // database_id is filled in when the database is made: bunx wrangler d1 create game-bench
+    { "binding": "DB", "database_name": "game-bench", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "vars": {
+    // The site: its data.json lists the games, and only its pages may call the Worker from a browser.
+    "SITE": "https://zaffer.github.io/game-bench",
+    "ORIGINS": "https://zaffer.github.io,https://gamebench.party,http://localhost:*"
+  }
+}
