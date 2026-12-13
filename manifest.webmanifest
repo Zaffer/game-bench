@@ -1,0 +1,6 @@
+{
+  "id":"./", "name":"Brasswake", "short_name":"Brasswake",
+  "description":"A skybound action RPG. Relight the storm beacon and guide the last convoy home.",
+  "start_url":"./", "scope":"./", "display":"fullscreen", "background_color":"#191d27", "theme_color":"#191d27",
+  "icons":[{"src":"./assets/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"./assets/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}
