@@ -164,6 +164,11 @@ if (counter) {
 }
 mkdirSync(join(dist, 'shots'));
 
+// A game runs on the site's own origin, so it could read the person's id and code and vote or forget
+// as them. Words a game has no reason to use: the data service, our "gb:" storage entries, Turnstile.
+// This stops a mistake or a plain attempt, not a game that hides the words (ROADMAP.md).
+const REACH_OUT = /\/api\/|['"`]gb:|turnstile|siteverify|challenges\.cloudflare/i;
+
 const out = [];
 for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
@@ -181,6 +186,8 @@ for (const g of games) {
 
   const all = files(dir);
   const code = all.filter((f) => /\.(m?js|html|css)$/.test(f));
+  const reach = code.find((f) => REACH_OUT.test(readFileSync(join(dir, f), 'utf8')));
+  if (reach) throw new Error(`${g.slug}: ${reach} names the data service, our own storage entries or the person check (${REACH_OUT}). A game must not touch them: look at it before it goes in`);
   const m = manifest(dir);
   const own = readJson(join(dir, 'game.json')) || {};
   if (own.id && own.id !== g.slug) throw new Error(`${g.slug}: the game's game.json has the id "${own.id}". The slug, the branch and the id are one name`);

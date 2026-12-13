@@ -207,6 +207,25 @@ test('a save goes to the cloud and comes back, only for a person with a code', a
   expect((await call('/load', { id: B, game: 'one' })).status).toBe(404);
 });
 
+test('play on two devices is added up when they join', async () => {
+  const { code } = await call('/code', { id: A });
+  await plays(A, 'one', 3);
+  await plays(B, 'one', 3);
+  expect((await call('/link', { id: B, code })).id).toBe(A);
+  expect((await call('/me', { id: A })).plays.one).toBe(360);
+});
+
+test('new ids joined into one don\'t add up to more than the time that passed', async () => {
+  const { code } = await call('/code', { id: A });
+  for (const n of [1, 2, 3]) {
+    const id = `cccccccc-cccc-4ccc-8ccc-cccccccccc0${n}`;
+    for (const g of ['one', 'two']) await call('/play', { id, game: g, add: 120, batch: 'x' });
+    await call('/link', { id, code });
+  }
+  expect((await call('/me', { id: A })).plays).toEqual({ one: 120, two: 120 });
+  expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 403, error: 'play-more' });
+});
+
 test('an id is never taken from the address', async () => {
   await call('/code', { id: A });
   expect((await call(`/me?id=${A}`, null, { method: 'GET' })).status).toBe(404);

@@ -234,7 +234,9 @@ async function code(env, body, request) {
 const tidy = (text) => String(text).toLowerCase().match(/[a-z]+/g)?.join('-') || '';
 
 // A second device joins the person who has the code: what this device did so far (play time, votes)
-// moves over to them, and from then on the device uses their id.
+// moves over to them, and from then on the device uses their id. The play time added up is no more than
+// the time from the first update to the last, plus two minutes, as in play(): else new ids, each with
+// its first two minutes, could be joined into one until it has enough to vote.
 async function link(env, body) {
   const id = person(body.id);
   const owner = await env.DB.prepare('SELECT id FROM person WHERE code = ?1').bind(await hash(tidy(body.code))).first();
@@ -245,7 +247,7 @@ async function link(env, body) {
         INSERT INTO play (person, game, seconds, input, first, last, days, day)
         SELECT ?1, game, seconds, input, first, last, days, day FROM play WHERE person = ?2
         ON CONFLICT (person, game) DO UPDATE SET
-          seconds = seconds + excluded.seconds,
+          seconds = MAX(seconds, MIN(seconds + excluded.seconds, MAX(last, excluded.last) - MIN(first, excluded.first) + 120)),
           first = MIN(first, excluded.first),
           last = MAX(last, excluded.last),
           days = MAX(days, excluded.days),
