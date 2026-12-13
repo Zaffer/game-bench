@@ -42,7 +42,7 @@ export class Entity {
     if (alpha < 1) ctx.globalAlpha = Math.max(0, alpha);
     const dx = Math.round(sx - fr.ax), dy = Math.round(sy - fr.ay);
     ctx.drawImage(fr.c, dx, dy);
-    if (this.flashT > 0) { ctx.globalAlpha = Math.min(0.8, this.flashT * 10) * alpha; ctx.drawImage(fr.fl, dx, dy); }
+    if (this.flashT > 0) { if (this.isPlayer) { ctx.globalAlpha = Math.min(0.5, this.flashT * 8) * alpha; ctx.drawImage(tinted(fr, '#ff3030'), dx, dy); } else { ctx.globalAlpha = Math.min(0.8, this.flashT * 10) * alpha; ctx.drawImage(fr.fl, dx, dy); } }
     ctx.globalAlpha = 1;
     // status overlays
     const st = this.st;
