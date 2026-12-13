@@ -11,6 +11,8 @@ import { sfx, playMusic } from './audio.js';
 import { ui, $, el } from './ui.js';
 import { game, xpToNext } from './game.js';
 import { story } from './story.js';
+import { farm } from './farm.js';
+import { siege } from './siege.js';
 import { makeItem, RARITY } from './items.js';
 import { prebake } from './render.js';
 import { spawnBoss } from './bosses.js';
@@ -313,7 +315,7 @@ export const rifts = {
       const keep = G.entities.filter((e) => e.isPlayer || e.isPet);
       G.entities = []; G.groundFx = []; G.airFx = []; G.textFx = [];
       G.level = G.overworld;
-      game.populateOverworld();
+      game.populateOverworld(); farm.init(); siege.init(); story.init();
       const [x, y] = run.returnPos;
       for (const e of keep) { G.entities.push(e); e.x = x + (e.isPet ? 0.7 : e.slot * 0.6); e.y = y + 1.5; e.computeStats && e.computeStats(); }
       camera.x = x; camera.y = y;
