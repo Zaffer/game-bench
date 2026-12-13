@@ -11,10 +11,13 @@
 </head>
 <body>
 <header>
-  <h1>
-    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="14" height="3"/><rect x="2" y="8" width="3" height="6"/><rect x="11" y="8" width="3" height="6"/></svg>
-    Game Bench
-  </h1>
+  <div class="top">
+    <h1>
+      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="5" width="14" height="3"/><rect x="2" y="8" width="3" height="6"/><rect x="11" y="8" width="3" height="6"/></svg>
+      Game Bench
+    </h1>
+    <a id="jump" href="#scoreboard" hidden>Scoreboard ↓</a>
+  </div>
   <p class="lede">One prompt, one attempt. Each game here was made by a different AI model from the same request.</p>
   <ol class="steps" id="steps">
     <li><p><b>Play</b> two games for <span id="need">5 min</span> each.</p></li>
@@ -36,12 +39,13 @@
   </section>
 
   <section id="rank" hidden></section>
+  <section id="scoreboard" hidden></section>
   <section id="yours" hidden></section>
 </main>
 
 <footer>
   <p id="privacy" hidden></p>
-  <a href="scoreboard/">Scoreboard</a> · <a id="source" href="https://github.com/Zaffer/game-bench">Source on GitHub</a>
+  <a id="source" href="https://github.com/Zaffer/game-bench">Source on GitHub</a>
 </footer>
 
 <dialog id="detail" aria-label="About this game"></dialog>

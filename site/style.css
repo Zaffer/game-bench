@@ -56,6 +56,9 @@ h1 {
   letter-spacing: -0.02em;
 }
 h1 svg { width: 1em; height: 1em; fill: var(--accent); }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; }
+.top a { color: var(--soft); font-size: 0.9rem; text-underline-offset: 0.2em; }
+.top a:hover { color: var(--text); }
 .lede { max-width: 36rem; margin-top: 0.6rem; color: var(--soft); font-size: 1.05rem; }
 
 /* How it works. A step that is done gets the accent line. */
@@ -307,10 +310,14 @@ input {
 
 /* ------------------------------------------------------------------ the scoreboard */
 
-.crumb { display: inline-flex; align-items: center; gap: 0.45rem; margin-bottom: 1.1rem; color: var(--soft); font-size: 0.9rem; font-weight: 650; text-decoration: none; }
-.crumb:hover { color: var(--text); }
-.crumb svg { width: 1em; height: 1em; fill: var(--accent); }
-.about { max-width: 44rem; margin: -0.5rem 0 1rem; }
+#scoreboard { scroll-margin-top: 1.25rem; }
+.about { max-width: 44rem; margin: -0.6rem 0 0; }
+.figure { margin-top: 1.75rem; }
+.figure h3 { font-size: 1.05rem; }
+.figure > .note { max-width: 44rem; margin: 0.25rem 0 0.9rem; }
+.figure > .scroll { margin-top: 0.4rem; }
+.figure > .scroll + .note { margin: 0.9rem 0 0; }
+#scoreboard > details { margin-top: 1.5rem; }
 .chart { margin: 0; padding: 1rem 1rem 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .chart.empty { padding: 2.5rem 1.25rem; color: var(--soft); font-size: 0.95rem; text-align: center; }
 .plot { position: relative; }
@@ -323,6 +330,9 @@ input {
 .plot .range { stroke: var(--mark); stroke-width: 6; stroke-linecap: round; opacity: 0.28; }
 .plot .dot { fill: var(--mark); stroke: var(--panel); stroke-width: 2; }
 .plot .dot.on { stroke: var(--text); }
+.plot .lead { stroke: var(--soft); stroke-width: 1; }
+.key { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; padding: 0.5rem 0 0.4rem; color: var(--soft); font-size: 0.8rem; list-style: decimal inside; }
+.key li::marker { color: var(--text); font-weight: 700; }
 .plot .hit { fill: transparent; cursor: default; outline-offset: -4px; }
 .tip {
   position: absolute;
@@ -344,11 +354,6 @@ input {
 .tip dt { color: var(--soft); }
 .tip dd { font-variant-numeric: tabular-nums; text-align: right; }
 .tag { margin-left: 0.5rem; padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 0.4rem; color: var(--soft); font-size: 0.72rem; font-weight: 500; }
-.gate { max-width: 34rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.gate p { margin: 0.5rem 0 1.1rem; color: var(--soft); }
-.links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.1rem; }
-.links a { color: var(--soft); font-size: 0.9rem; text-underline-offset: 0.2em; }
-.links a:hover { color: var(--text); }
 
 footer { margin-top: 4rem; padding-bottom: 2.5rem; color: var(--soft); font-size: 0.85rem; }
 footer p { max-width: 44rem; margin-bottom: 0.5rem; }
@@ -362,10 +367,14 @@ footer p { max-width: 44rem; margin-bottom: 0.5rem; }
   .panels { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr 1fr; }
   main > section { margin-top: 2.5rem; }
+  .chart { padding: 0.8rem 0.5rem 0.4rem; }
   .sheet { padding: 1.1rem 1.1rem 1.4rem; }
   .pairs li { gap: 0.5rem; }
   /* The numbers that matter least leave the table first. */
   table:not(.wide) .extra { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }
 @media (prefers-reduced-motion: reduce) {
   .art img { transition: none; }

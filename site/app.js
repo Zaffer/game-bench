@@ -6,9 +6,10 @@
 // The model behind a game is shown once the visitor has voted on it, or asks to see them all.
 //
 // The page, top to bottom: the vote (while there is a pair to vote on), the games, the ranking,
-// the visitor's saves. A game's numbers, play test and maker are in its details window, which
+// the scoreboard of the models over time (board.js), the visitor's saves. A game's numbers, play test and maker are in its details window, which
 // opens from the address #<slug>.
 import { digest, mark, read, restore, synced, unpack, upload } from './save.js';
+import { scoreboard } from './board.js';
 
 const ls = localStorage;
 const json = (key, fallback) => { try { return JSON.parse(ls.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
@@ -44,6 +45,7 @@ function shuffle(list) {
 
 let repo;
 let api;
+let reference = null; // the game the scores are measured from
 let games = []; // in the order shown
 let stats = null; // from the data service: { minVote, minRank, reference, site, games, ratings }
 const votes = {}; // "a|b" (a sorts first) → the game this visitor chose
@@ -57,6 +59,7 @@ let used = null; // what the site keeps on this device, from the browser: { byte
 let open = null; // the game whose details window is open
 let wide = false; // the ranking shows all its numbers
 let draft = ''; // what the visitor typed in the code field, kept while the page is drawn again
+let board = null; // what the scoreboard was last drawn from, so that it is drawn again only when that changes
 
 const title = (slug) => games.find((g) => g.slug === slug)?.title || slug;
 const played = (slug) => json(`gb:play:${slug}`, {}).seconds || 0;
@@ -295,14 +298,13 @@ function ranking() {
   const kind = (c) => `n${c.extra ? ' extra' : ''}`;
   const ranked = rows.some((row) => row.r && row.r.ranked);
   const voted = rows.some((row) => row.r);
-  const base = stats.reference && title(stats.reference);
+  // The reference game is named only once its model is shown: the scoreboard says which model made the reference.
+  const base = stats.reference && (visible(stats.reference) ? title(stats.reference) : 'one game');
   const all = stats.site;
   return [
     h('div', { className: 'bar' },
       h('h2', {}, 'Ranking'),
-      h('div', { className: 'links' },
-        rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null,
-        h('a', { href: 'scoreboard/', title: 'This page shows which model made each game.' }, 'Scoreboard: the models over time'))),
+      rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null),
     h('div', { className: 'scroll' },
       h('table', { className: wide ? 'wide' : '' },
         h('thead', {}, h('tr', {},
@@ -319,7 +321,7 @@ function ranking() {
       `${count(all.players, 'player')} in all, ${num(all.day)} in the last 24 hours and ${num(all.month)} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
     h('details', {},
       h('summary', {}, 'How the ranking works'),
-      h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference game, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
+      h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
       h('p', {}, '"Typical play" is the play time that half of the players reached. "Came back" is the share of players who played on more than one day.'),
       h('p', {}, '"AI test" is the score out of 10 that an AI model gave the game after it played it. The votes do not use it.')),
   ];
@@ -530,6 +532,13 @@ function draw() {
   $('reveal').setAttribute('aria-pressed', String(showAll));
   details();
   section('yours', yours());
+  // The charts are left as they are (with what the visitor is pointing at) unless their numbers changed.
+  const now = JSON.stringify([Boolean(stats), games.map((g) => visible(g.slug))]);
+  if (now !== board) {
+    board = now;
+    section('scoreboard', scoreboard({ repo, api, reference, games, stats, visible }));
+    $('jump').hidden = $('scoreboard').hidden;
+  }
   if (!api) return;
 
   // A vote that is waiting goes above the games; votes already made go below them.
@@ -554,7 +563,7 @@ window.addEventListener('hashchange', route);
 try {
   const res = await fetch('data.json');
   if (!res.ok) throw new Error(res.status);
-  ({ repo, api, games } = await res.json());
+  ({ repo, api, reference, games } = await res.json());
   shuffle(games);
   $('source').href = `https://github.com/${repo}`;
   draw();
@@ -573,3 +582,5 @@ if (api) {
   ]);
   draw();
 }
+// The address #scoreboard, when the scoreboard wasn't on the page yet as it loaded.
+if (location.hash === '#scoreboard') $('scoreboard').scrollIntoView();

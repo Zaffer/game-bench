@@ -1,15 +1,15 @@
-// The scoreboard: the models over time. Each model made one game from the prompt; the page sets
-// the score of that game against the day the model came out, so the progress of the models shows.
+// The scoreboard, the last numbers on the rank page: the models over time. Each model made one game
+// from the prompt; the scoreboard sets the score of that game against the day the model came out,
+// so the progress of the models shows.
 //
 // Two measures, each with its own chart, because they are on different scales:
 //   the score from people's votes (worker/src/stats.js), with the range it is in;
 //   the score of the AI play test (playtests/ in the repo), out of 10.
 // The table under the charts has every number the charts show.
 //
-// The page says which model made each game, which the rank page keeps hidden until a visitor has
-// voted. So it asks first, once on each device (gb:board in local storage).
+// The scoreboard names the models, and the rest of the page names the games. Which game a model
+// made stays hidden here until the rank page shows it (after a vote on the game, or on request).
 
-const ls = localStorage;
 const NS = 'http://www.w3.org/2000/svg';
 
 function h(tag, props, ...children) {
@@ -23,7 +23,6 @@ function svg(tag, attrs, ...children) {
   el.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
   return el;
 }
-const $ = (id) => document.getElementById(id);
 
 const DAY = 86400e3;
 const num = (n) => n.toLocaleString('en');
@@ -31,17 +30,19 @@ const day = (ms) => new Date(ms).toLocaleDateString('en', { day: 'numeric', mont
 const span = (seconds) => (seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
 const minutes = (seconds) => `${Math.round(seconds / 60)} min`;
 
+// What the scoreboard is drawn from, set by scoreboard().
 let repo;
 let api;
 let reference = null;
 let games = [];
 let stats = null;
+let visible = () => false; // whether the page shows which model made a game
 
 // ---------------------------------------------------------------- the chart
 
 const measure = document.createElement('canvas').getContext('2d');
-function textWidth(text, weight = 400) {
-  measure.font = `${weight} 12px ${getComputedStyle(document.body).fontFamily}`;
+function textWidth(text, weight = 400, size = 12) {
+  measure.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
   return measure.measureText(text).width;
 }
 
@@ -75,10 +76,12 @@ function monthStarts(from, to, every) {
 
 // A chart of points over time.
 //   points  [{ x (ms), y, low?, high?, name, lines: [[label, value], …] }]
-//   opts    { height, floor?, ceiling?, lines?: how many lines the y axis has, room?: the least space above
+//   opts    { height: [wide, narrow], floor?, ceiling?, lines?: how many lines the y axis has, room?: the least space above
 //           and below the values, line?: { y, name } a level to mark, label: what the chart shows }
 // The step line is the best value up to each date. Each point shows its details on hover and on
-// keyboard focus. Returns an element that draws itself again when its width changes.
+// keyboard focus. Every point is named: beside it where there is room, further off on a thin line
+// where there isn't, and as a last resort by a number that the key under the chart explains.
+// Returns an element that draws itself again when its width changes.
 function chart(points, opts) {
   const box = h('div', { className: 'plot' });
   const tip = h('div', { className: 'tip', hidden: true });
@@ -86,8 +89,10 @@ function chart(points, opts) {
 
   function draw() {
     const width = Math.max(280, Math.floor(box.clientWidth));
-    const { height } = opts;
-    const pad = { top: 18, right: 18, bottom: 30, left: 46 };
+    const narrow = width < 520; // a phone: smaller names, and more height to put them in
+    const height = opts.height[narrow ? 1 : 0];
+    const size = narrow ? 11 : 12;
+    const pad = { top: 18, right: narrow ? 10 : 18, bottom: 30, left: narrow ? 38 : 46 };
     const inner = { w: width - pad.left - pad.right, h: height - pad.top - pad.bottom };
 
     // Time: whole months, to today, so that the line of the best game runs up to now.
@@ -157,26 +162,48 @@ function chart(points, opts) {
       }
     }
     const names = [];
-    for (const p of sorted) {
-      const w = textWidth(p.name, 600);
+    const numbered = [];
+    const lineHeight = size + 4;
+    sorted.forEach((p, i) => {
+      const w = textWidth(p.name, 600, size);
       const [px, py] = [x(p.x), y(p.y)];
-      const ranged = p.low != null && p.high !== p.low;
-      const spots = [
-        { l: px + 11, t: py - 8, anchor: 'start', tx: px + 11 },
-        { l: px - 11 - w, t: py - 8, anchor: 'end', tx: px - 11 },
-        { l: px - w / 2, t: py - 27, anchor: 'middle', tx: px },
-        { l: px - w / 2, t: py + 11, anchor: 'middle', tx: px },
-      ];
-      if (!ranged) spots.push(spots.shift(), spots.shift()); // above or below first, when no range is in the way
+      const [top, bottom] = [y(p.high ?? p.y), y(p.low ?? p.y)];
+      const ranged = bottom - top > 1;
+      const inside = (l) => Math.max(pad.left, Math.min(width - 2 - w, l));
+      // Beside the point, then above and below it, then further off, joined to the point by a line.
+      const beside = [{ l: px + 11, t: py - lineHeight / 2 }, { l: px - 11 - w, t: py - lineHeight / 2 }];
+      const near = [{ l: inside(px - w / 2), t: top - 9 - lineHeight }, { l: inside(px - w / 2), t: bottom + 9 }];
+      const spots = ranged ? [...beside, ...near] : [...near, ...beside];
+      for (let level = 1; level <= 6; level += 1) {
+        for (const shift of [0, -0.5, 0.5]) {
+          const l = inside(px - w / 2 + shift * (w - 12));
+          spots.push({ l, t: top - 9 - lineHeight - level * (lineHeight + 2), lead: 'up' }, { l, t: bottom + 9 + level * (lineHeight + 2), lead: 'down' });
+        }
+      }
       const fits = spots.find((s) => {
-        const b = { l: s.l - 3, r: s.l + w + 3, t: s.t, b: s.t + 16 };
-        if (b.l < pad.left || b.r > width - 2 || b.t < 0 || b.b > pad.top + inner.h) return false;
-        return !hits(b);
+        const b = { l: s.l - 3, r: s.l + w + 3, t: s.t, b: s.t + lineHeight };
+        if (b.l < pad.left - 3 || b.r > width + 1 || b.t < 0 || b.b > pad.top + inner.h) return false;
+        if (hits(b)) return false;
+        if (!s.lead) return true;
+        // The line to the name: straight up or down from the point, clear of everything but its own point.
+        s.x = Math.max(s.l + 4, Math.min(s.l + w - 4, px));
+        const line = s.lead === 'up' ? { l: s.x - 2, r: s.x + 2, t: b.b, b: top - 8 } : { l: s.x - 2, r: s.x + 2, t: bottom + 8, b: b.t };
+        return !taken.some((o, n) => n !== i && line.l < o.r && line.r > o.l && line.t < o.b && line.b > o.t);
       });
-      if (!fits) continue;
-      taken.push({ l: fits.l - 3, r: fits.l + w + 3, t: fits.t, b: fits.t + 16 });
-      names.push(svg('text', { class: 'name', x: fits.tx, y: fits.t + 12, 'text-anchor': fits.anchor }, p.name));
-    }
+      if (!fits) { numbered.push(p); return; }
+      taken.push({ l: fits.l - 3, r: fits.l + w + 3, t: fits.t, b: fits.t + lineHeight });
+      if (fits.lead) {
+        const [from, to] = fits.lead === 'up' ? [top - 8, fits.t + lineHeight] : [bottom + 8, fits.t];
+        taken.push({ l: Math.min(px, fits.x) - 2, r: Math.max(px, fits.x) + 2, t: Math.min(from, to), b: Math.max(from, to) });
+        names.push(svg('line', { class: 'lead', x1: px, y1: from, x2: fits.x, y2: to }));
+      }
+      names.push(svg('text', { class: 'name', x: fits.l, y: fits.t + size, style: `font-size:${size}px` }, p.name));
+    });
+    // The points with no room for a name at all: a number, and the name in the key under the chart.
+    numbered.forEach((p, i) => {
+      const [px, py] = [x(p.x), y(p.y)];
+      names.push(svg('text', { class: 'name', x: px + 8, y: py - 7, style: `font-size:${size}px` }, String(i + 1)));
+    });
 
     const show = (p, dot) => {
       tip.replaceChildren(
@@ -218,42 +245,48 @@ function chart(points, opts) {
         marks.map((m) => m.dot),
         names,
         marks.map((m) => m.hit)),
+      ...(numbered.length ? [h('ol', { className: 'key' }, numbered.map((p) => h('li', {}, p.name)))] : []),
       tip);
   }
 
   let drawn = 0;
-  new ResizeObserver(() => {
+  box.fit = () => {
     const w = Math.floor(box.clientWidth);
     if (w && w !== drawn) { drawn = w; draw(); }
-  }).observe(box);
+  };
+  widths.observe(box);
   return box;
 }
 
-// ---------------------------------------------------------------- the page
+// Draws a chart again when its width changes, and lets go of a chart that has left the page.
+const widths = new ResizeObserver((entries) => {
+  for (const e of entries) {
+    if (e.target.isConnected) e.target.fit(); else widths.unobserve(e.target);
+  }
+});
+
+// ---------------------------------------------------------------- the scoreboard
 
 const rating = (g) => (stats && stats.ratings[g.slug]) || null;
 const scored = (g) => { const r = rating(g); return r && r.score != null ? r : null; };
 const places = (r) => (r && r.ranked ? (r.rank[0] === r.rank[1] ? String(r.rank[0]) : `${r.rank[0]}–${r.rank[1]}`) : '');
 const released = (g) => (g.released ? Date.parse(`${g.released}T00:00:00Z`) : null);
 const range = (g, r) => (g.slug === reference ? 'fixed' : `${num(r.low)} to ${num(r.high)}`);
+// The game a model made, for a chart's details: only when the page shows it.
+const game = (g) => (visible(g.slug) ? [['Game', g.title]] : []);
 
-function figure(name, about, content) {
-  return h('section', {},
-    h('div', { className: 'bar' }, h('h2', {}, name)),
-    h('p', { className: 'note about' }, about),
-    content);
-}
+const figure = (name, about, content) => h('div', { className: 'figure' }, h('h3', {}, name), h('p', { className: 'note' }, about), content);
 
 function votesChart() {
-  const name = games.find((g) => g.slug === reference)?.title;
   const points = games.filter((g) => scored(g) && released(g)).map((g) => {
     const r = rating(g);
     return {
       x: released(g), y: r.score, low: r.low, high: r.high, name: g.model, value: num(r.score),
-      lines: [['Game', g.title], ['Came out', day(released(g))], ['Range', range(g, r)], ['Votes', num(r.votes)], ['Place', places(r) || 'none yet']],
+      lines: [...game(g), ['Came out', day(released(g))], ['Range', range(g, r)], ['Votes', num(r.votes)], ['Place', places(r) || 'none yet']],
     };
   });
-  const about = `Each point is the game one model made. The bar through a point is the range its score is in, and the line is the best score up to each date.${name ? ` ${name} is the reference: its score is always 1500.` : ''}`;
+  const fixed = games.find((g) => g.slug === reference);
+  const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ` The game by ${fixed.model} is the reference: its score is always 1500.` : ''}`;
   if (!points.length) {
     const need = stats ? minutes(stats.minVote) : '5 min';
     return figure('Score from the votes', about,
@@ -261,20 +294,20 @@ function votesChart() {
   }
   return figure('Score from the votes', about,
     h('figure', { className: 'chart' }, chart(points, {
-      height: 340, room: 40, label: 'Score from the votes, by the date each model came out',
-      line: name && { y: 1500, name: `${name}, the reference: 1,500` },
+      height: [340, 400], room: 40, label: 'Score from the votes, by the date each model came out',
+      line: fixed && { y: 1500, name: 'Reference: 1,500' },
     })));
 }
 
 function testChart() {
   const points = games.filter((g) => g.test && released(g)).map((g) => ({
     x: released(g), y: Math.round(g.test.score * 10) / 10, name: g.model, value: `${g.test.score.toFixed(1)} of 10`,
-    lines: [['Game', g.title], ['Came out', day(released(g))], ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
+    lines: [...game(g), ['Came out', day(released(g))], ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
   }));
   if (!points.length) return null;
   return figure('AI play test',
     'An AI model played each game and gave it a score out of 10. This score needs no votes, but it is the opinion of one model. The line is the best score up to each date.',
-    h('figure', { className: 'chart' }, chart(points, { height: 250, floor: 0, ceiling: 10, lines: 5, label: 'AI play test score out of 10, by the date each model came out' })));
+    h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: 'AI play test score out of 10, by the date each model came out' })));
 }
 
 function table() {
@@ -284,8 +317,8 @@ function table() {
   const votes = any((g) => rating(g));
   const ranked = any((g) => scored(g)?.ranked);
   const cell = (value, n = true) => h('td', { className: n ? 'n' : '' }, value ?? '');
-  return h('section', {},
-    h('div', { className: 'bar' }, h('h2', {}, 'All models')),
+  return h('div', { className: 'figure' },
+    h('h3', {}, 'All models'),
     h('div', { className: 'scroll' },
       h('table', { className: 'wide' },
         h('thead', {}, h('tr', {},
@@ -300,7 +333,7 @@ function table() {
           return h('tr', {},
             ranked ? h('td', { className: 'place' }, places(s)) : null,
             h('th', { scope: 'row' }, g.model, g.slug === reference ? h('span', { className: 'tag' }, 'reference') : null),
-            h('td', {}, h('a', { href: `../#${g.slug}` }, g.title)),
+            h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden'),
             cell(released(g) ? day(released(g)) : '', false),
             votes ? [
               cell(s ? num(s.score) : r ? h('span', { title: 'No votes join this game to the reference game yet.' }, 'no score') : ''),
@@ -311,46 +344,31 @@ function table() {
             cell(g.built.seconds >= 60 ? span(g.built.seconds) : ''),
             cell(h('a', { href: `https://github.com/${repo}/blob/${g.commit}/MEMO.md` }, g.prompt)));
         })))),
-    stats && stats.minRank ? h('p', { className: 'note' }, `A game gets a place when it has ${num(stats.minRank)} votes.`) : null);
+    h('p', { className: 'note' }, 'Which game a model made stays hidden until you vote on the game, or select "Show the models".',
+      stats && stats.minRank ? ` A game gets a place when it has ${num(stats.minRank)} votes.` : ''));
 }
 
 function method() {
-  const name = games.find((g) => g.slug === reference)?.title;
   const need = stats ? minutes(stats.minVote) : '5 min';
   return h('details', {},
     h('summary', {}, 'How the scores work'),
-    h('p', {}, `People play two games and choose the better one. A vote counts only when the person played both games for ${need}. People don't see which model made a game before they vote on it.`),
-    h('p', {}, `A vote says only which of two games is better, so the scores are distances between games and one game has to be the fixed point. ${name ? `${name} is that reference: its score is 1500 for good, and a new game doesn't move the scores of the old ones.` : 'The middle of the games is 1500.'} A game 400 points above another is chosen over it 10 times in 11.`),
+    h('p', {}, `People play two games and choose the better one. A vote counts only when the person played both games for ${need}.`),
+    h('p', {}, `A vote says only which of two games is better, so the scores are distances between games and one game has to be the fixed point. ${reference ? 'The reference game is that point: its score is 1500 for good, and a new game doesn\'t move the scores of the old ones.' : 'The middle of the games is 1500.'} A game 400 points above another is chosen over it 10 times in 11.`),
     h('p', {}, 'The scores are worked out again from all the votes each time (the Bradley–Terry model), so the order the votes came in doesn\'t matter.'),
     h('p', {}, 'The range is where the score is 95 times in 100, given the votes so far. It gets narrower as more people vote. A game\'s place is one number only when its range is clear of the others; until then it is given as the places it could have, like 1–2.'),
     h('p', {}, 'Each game is one attempt by a model. Another attempt by the same model could be better or worse, so a score is about the game first, and about the model only as far as one game shows.'),
     h('p', {}, 'The AI play test is apart from the votes: one model played each game, without knowing which model made it, and scored it against the prompt.'));
 }
 
-function board() {
-  $('board').replaceChildren(...[votesChart(), testChart(), table(), h('section', {}, method())].filter(Boolean));
-}
-
-// Before the models are shown.
-function gate() {
-  $('board').replaceChildren(h('section', { className: 'gate' },
-    h('h2', {}, 'This page shows which model made each game'),
-    h('p', {}, 'It also shows the scores. If you want to judge the games yourself first, play them and vote before you look.'),
-    h('div', { className: 'row' },
-      h('button', { type: 'button', className: 'primary', onclick: () => { ls.setItem('gb:board', '1'); board(); } }, 'Show the scoreboard'),
-      h('a', { className: 'button', href: '../' }, 'Play the games first'))));
-}
-
-try {
-  const res = await fetch('../data.json');
-  if (!res.ok) throw new Error(res.status);
-  ({ repo, api, reference, games } = await res.json());
-  $('source').href = `https://github.com/${repo}`;
-  if (api) {
-    stats = await fetch(`${api}/stats`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
-  }
-  if (ls.getItem('gb:board')) board(); else gate();
-} catch (e) {
-  $('error').hidden = false;
+// What the scoreboard section holds, or nothing when there is nothing to show yet.
+//   from  { repo, api, reference, games, stats, visible(slug) }
+export function scoreboard(from) {
+  ({ repo, api, reference, games, stats, visible } = from);
+  if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
+  if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
+  return [
+    h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
+    h('p', { className: 'note about' }, 'How good a game each model made from the same prompt, against the date the model came out.'),
+    votesChart(), testChart(), table(), method(),
+  ];
 }

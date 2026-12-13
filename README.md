@@ -37,9 +37,7 @@ The votes only say how far apart two games are, so one game is the fixed point o
 
 ## The scoreboard
 
-`/scoreboard/` shows the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. It has one chart for the votes and one for the AI play tests, and a table with all the numbers. It names the model behind each game, so it asks before it shows anything.
-
-The rank page also lists the saved games on the visitor's device, with their sizes, and can delete them one at a time.
+The last numbers on the rank page (`site/board.js`) show the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. There is one chart for the votes and one for the AI play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
 
 ## Building it locally
 
