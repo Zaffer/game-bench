@@ -200,9 +200,10 @@ export function buildOverworld() {
   addProp({ type: 'shrine', shrineId: 'quarry', sprite: 'shrine', x: 37, y: 15, solid: false, label: 'Ironridge Wayshrine', discovered: false });
   addProp({ type: 'shrine', shrineId: 'spire', sprite: 'shrine', x: 60, y: 37, solid: false, label: 'Spire Gate Wayshrine', discovered: false });
 
-  // Endgame Ashen Rift Portal in Havenbrook
+  // Endgame Ashen Rift Portal & Bastion Raid Bell in Havenbrook
   addProp({ type: 'portal', sprite: 'portal', x: 10, y: 40, solid: false, label: 'Ashen Rift Portal' });
-  addProp({ type: 'signpost', sprite: 'signpost', x: 24, y: 35, solid: false, label: 'Read Signpost', text: 'EAST: Whispering Woods & Sunken Spire | NORTH: Ironridge Quarry | SOUTH: Moonwell Marsh | Press [L] for Spectral Sight!' });
+  addProp({ type: 'raid_bell', sprite: 'raid_bell', x: 22, y: 37, solid: false, label: 'Homestead & Bastion Defense' });
+  addProp({ type: 'signpost', sprite: 'signpost', x: 24, y: 35, solid: false, label: 'Read Signpost', text: 'EAST: Whispering Woods & Sunken Spire | NORTH: Ironridge Quarry | SOUTH: Moonwell Marsh | Ring the Bastion Bell for Base Defense Waves!' });
 
   // Fishing Spots
   addProp({ type: 'fishing', sprite: 'fishing_spot', x: 8, y: 45, solid: false, label: 'Go Fishing', biome: 'havenbrook' });

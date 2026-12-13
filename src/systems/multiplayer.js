@@ -1,7 +1,7 @@
-// Multiplayer System: WebRTC via Trystero (serverless P2P) + BroadcastChannel (same-device tab sync) + Local Couch Co-op + P2P Save Sync
+// Multiplayer System (Shared-Origin Safe: all channels & appIds prefixed with "ashen-crown:")
+// WebRTC via Trystero (serverless P2P) + BroadcastChannel (same-device tab sync) + Local Couch Co-op
 
 import { audio } from '../core/audio.js';
-import { exportSaveCode, parseSaveCode } from '../core/save.js';
 
 export class MultiplayerManager {
   constructor(game) {
@@ -26,9 +26,9 @@ export class MultiplayerManager {
     this.mode = 'connecting';
     this.statusText = `Connecting to Room ${clean}...`;
 
-    // Always open BroadcastChannel for instant local multi-tab testing / LAN fallback
+    // Shared-origin safe BroadcastChannel strictly prefixed with "ashen-crown:"
     try {
-      this.bc = new BroadcastChannel(`ashen_crown_room_${clean}`);
+      this.bc = new BroadcastChannel(`ashen-crown:room:${clean}`);
       this.bc.onmessage = (ev) => {
         const msg = ev.data;
         if (!msg || msg.from === this.peerName) return;
@@ -39,10 +39,10 @@ export class MultiplayerManager {
       // ignore unsupported
     }
 
-    // Attempt serverless WebRTC via Trystero (Nostr/Torrent signaling relays)
+    // Attempt serverless WebRTC via Trystero (strictly prefixed appId "ashen-crown:trystero-v1")
     try {
       const mod = await import('https://esm.sh/trystero@0.21.0/nostr');
-      const room = mod.joinRoom({ appId: 'ashen-crown-shattered-vale-v1' }, clean);
+      const room = mod.joinRoom({ appId: 'ashen-crown:trystero-v1' }, `ashen-crown:${clean}`);
       this.trysteroRoom = room;
 
       const [sendState, getState] = room.makeAction('state');
@@ -53,7 +53,7 @@ export class MultiplayerManager {
       getState((payload, peerId) => this._onPeerState(payload, peerId));
       getAction((payload, peerId) => this._onPeerAction(payload, peerId));
 
-      room.onPeerJoin((peerId) => {
+      room.onPeerJoin(() => {
         this.game.showToast(`Multiplayer: Peer joined Room ${clean}!`);
         audio.play('quest');
       });
@@ -66,9 +66,8 @@ export class MultiplayerManager {
       this.statusText = `WebRTC (Trystero) Room ${clean} Active (${this.pvpMode ? 'PvP Duel' : 'Co-op'})`;
       this.game.showToast(this.statusText);
     } catch {
-      // Offline / sandboxed environment gracefully uses BroadcastChannel
       this.mode = 'local_channel';
-      this.statusText = `Room ${clean} Ready (Local Tab/Offline P2P — Trystero activates automatically online)`;
+      this.statusText = `Room ${clean} Ready (Local Tab Sync — Trystero WebRTC activates online)`;
       this.game.showToast(`Joined Room ${clean} (Local Sync mode)`);
     }
     return this.statusText;
@@ -98,17 +97,6 @@ export class MultiplayerManager {
     if (this.bc) {
       try { this.bc.postMessage({ type: 'action', from: this.peerName, payload }); } catch { /* ignore */ }
     }
-  }
-
-  sendSaveToRoom() {
-    if (this.mode === 'offline') {
-      this.game.showToast('Join a Room first to sync your save to another device!');
-      return false;
-    }
-    const code = exportSaveCode(this.game);
-    this.broadcastAction({ kind: 'save_sync', code, sender: this.peerName });
-    this.game.showToast(`Sent save snapshot to Room ${this.roomId}!`);
-    return true;
   }
 
   update(now) {
@@ -156,12 +144,6 @@ export class MultiplayerManager {
       if (rp) this.game.addFloatText(rp.x, rp.y, payload.text, '#80e5ff', true);
     } else if (payload.kind === 'pvp_hit' && this.pvpMode) {
       this.game.damagePlayerDirect(payload.dmg || 14);
-    } else if (payload.kind === 'save_sync' && payload.code) {
-      try {
-        const parsed = parseSaveCode(payload.code);
-        this.game.pendingIncomingSave = { from: payload.sender || 'Peer', data: parsed };
-        this.game.showToast(`Received Save Sync from ${payload.sender || 'Peer'}! Open Save Transfer to apply.`);
-      } catch { /* ignore */ }
     }
   }
 

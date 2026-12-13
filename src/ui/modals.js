@@ -10,7 +10,8 @@ import { TCG_CARDS, TCG_OPPONENTS } from '../data/cards.js';
 import { equipItem, salvageItem, temperEquipped, craftForgeRecipe, brewConsumable, useConsumable, canUnlockNode, unlockNode, respecConstellation } from '../systems/progression.js';
 import { trainPet, feedPet, evolvePet, startPetBattle, stepPetBattle } from '../systems/petSystem.js';
 import { createCardMatch, playCardTurn, lanePower, LANES } from '../systems/cardGame.js';
-import { exportSaveCode, parseSaveCode, downloadSaveFile, buildShareLink, listSaveSlots, loadFromSlot, saveToSlot } from '../core/save.js';
+import { listSaveSlots, loadFromSlot, saveToSlot, deleteSlot, clearAllOwnStorage, getOwnStorageBytes, saveSettings } from '../core/save.js';
+import { CROP_TYPES, DEFENSE_TYPES, plantCrop, waterPlot, harvestPlot, harvestAllReady, buildDefense, upgradeDefense, repairAllDefenses, startDefenseWave } from '../systems/homestead.js';
 import { audio } from '../core/audio.js';
 
 export class ModalManager {
@@ -105,7 +106,7 @@ export class ModalManager {
       return;
     }
 
-    const tabs = ['inventory', 'skills', 'craft', 'pets', 'cards', 'quests', 'map', 'multiplayer', 'save'];
+    const tabs = ['inventory', 'skills', 'craft', 'homestead', 'pets', 'cards', 'quests', 'map', 'multiplayer', 'save'];
     if (input.actionJustPressed('uiNextTab')) {
       const idx = (tabs.indexOf(this.currentModal) + 1) % tabs.length;
       this.openModal(tabs[idx]);
@@ -143,12 +144,13 @@ export class ModalManager {
       ['inventory', '🎒 Gear'],
       ['skills', '★ Skills'],
       ['craft', '⚒ Craft'],
+      ['homestead', '🏡 Homestead'],
       ['pets', '🐾 Pets'],
       ['cards', '🃏 Cards'],
       ['quests', '📜 Quests'],
       ['map', '🗺 Map'],
       ['multiplayer', '🌐 Co-op/PvP'],
-      ['save', '💾 Save Sync'],
+      ['save', '💾 Save/Exit'],
     ];
 
     this.tabsEl.innerHTML = navTabs.map(([id, label]) => `
@@ -162,6 +164,7 @@ export class ModalManager {
       case 'inventory': this._renderInventory(); break;
       case 'skills': this._renderSkills(); break;
       case 'craft': this._renderCraft(); break;
+      case 'homestead': this._renderHomestead(); break;
       case 'pets': this._renderPets(); break;
       case 'cards': this._renderCards(); break;
       case 'quests': this._renderQuests(); break;
@@ -760,7 +763,6 @@ export class ModalManager {
           ${g.mp.mode !== 'offline' ? `
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button class="btn btn-teal" id="btn-mp-emote">Wave Emote 👋</button>
-              <button class="btn btn-teal" id="btn-mp-sync-save">Send Save to Room 📡</button>
             </div>
           ` : '<p style="font-size:11px;color:#a89ec2">Open this game in two browser tabs or two devices with the same Room Code to explore and battle together!</p>'}
         </div>
@@ -783,57 +785,152 @@ export class ModalManager {
       g.mp.broadcastAction({ kind: 'emote', text: '👋 Hail, Seeker!' });
       g.addFloatText(g.player.x, g.player.y, '👋 Hail!', '#80e5ff', true);
     });
-    document.getElementById('btn-mp-sync-save')?.addEventListener('click', () => g.mp.sendSaveToRoom());
+  }
+
+  _renderHomestead() {
+    const g = this.game;
+    const h = g.homestead;
+    const seedChoice = this._seedChoice || 'sunwheat';
+    const defChoice = this._defChoice || 'turret_flame';
+
+    this.bodyEl.innerHTML = `
+      <div class="grid-2">
+        <div class="subcard">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <h4 style="margin:0">🌾 Havenbrook Farm Plots (Crops: ${g.stats.cropsHarvested || 0})</h4>
+            <button class="btn btn-gold" id="btn-harvest-all">🌾 Harvest All Ready</button>
+          </div>
+          <p style="font-size:12px;color:#b8add0;margin:4px 0 8px 0">Gold: <b>${g.player.gold}g</b> • Sunwheat: <b>${g.materials.sunwheat || 0}</b> • Starbloom: <b>${g.materials.starbloom || 0}</b></p>
+          <div style="margin-bottom:8px">
+            <label style="font-size:11px;color:#ffe082">Seed to Plant:</label>
+            <select id="sel-farm-seed">
+              ${Object.values(CROP_TYPES).map((c) => `<option value="${c.id}" ${c.id === seedChoice ? 'selected' : ''}>${c.icon} ${c.name} (${c.seedCost}g) — ${c.desc}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid-3">
+            ${h.plots.map((pl, idx) => {
+              const crop = pl.crop ? CROP_TYPES[pl.crop] : null;
+              const pct = Math.round((pl.progress || 0) * 100);
+              return `<div class="subcard" style="padding:7px">
+                <div style="font-size:12px;font-weight:700">${crop ? `${crop.icon} ${crop.name}` : `🟫 Plot #${idx + 1} (Empty)`}</div>
+                <div style="font-size:11px;color:#bfb5d4;margin:3px 0">${crop ? (pct >= 100 ? '★ Ready to Harvest!' : `Growing ${pct}%`) : 'Ready to plant'}</div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                  ${!crop ? `<button class="btn btn-gold" data-plant="${pl.id}">Plant</button>`
+                    : pct >= 100 ? `<button class="btn btn-gold" data-harvest="${pl.id}">Harvest</button>`
+                    : `<button class="btn btn-teal" data-water="${pl.id}">💧 Water</button>`}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="subcard">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+            <h4 style="margin:0">🏰 Bastion Base Defense (Best Wave: ${h.bestWave || 0})</h4>
+            <button class="btn btn-danger" id="btn-start-wave">${h.raid.active ? `⚔ Wave ${h.raid.wave} In Progress!` : `🔔 Start Raid Wave ${(h.bestWave || 0) + 1}`}</button>
+          </div>
+          <p style="font-size:12px;color:#b8add0;margin:4px 0 8px 0">Timber: <b>${g.materials.timber || 0}🪵</b> • Iron: <b>${g.materials.iron_ore || 0}</b> • Mythril: <b>${g.materials.mythril_ore || 0}</b> • Dust: <b>${g.materials.ember_dust || 0}</b></p>
+          <div style="margin-bottom:8px">
+            <label style="font-size:11px;color:#ffe082">Defense Blueprint:</label>
+            <select id="sel-def-type">
+              ${Object.values(DEFENSE_TYPES).map((d) => `<option value="${d.id}" ${d.id === defChoice ? 'selected' : ''}>${d.icon} ${d.name} (${d.gold}g, ${Object.entries(d.cost).map(([k, v]) => `${v} ${k}`).join('+')})</option>`).join('')}
+            </select>
+            <div style="font-size:11px;color:#7ff7ff;margin-top:3px">${DEFENSE_TYPES[defChoice]?.desc}</div>
+          </div>
+          <div class="grid-2">
+            ${h.defenses.map((df, idx) => {
+              const d = df.type ? DEFENSE_TYPES[df.type] : null;
+              return `<div class="subcard" style="padding:7px">
+                <div style="font-size:12px;font-weight:700">${d ? `${d.icon} ${d.name} (T${df.level})` : `⬜ Pad #${idx + 1} (Empty)`}</div>
+                <div style="font-size:11px;color:#bfb5d4;margin:3px 0">${d ? `HP ${df.hp}/${df.maxHp} • Range ${d.range}` : 'Flanks Eastern Bridge'}</div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                  <button class="btn btn-gold" data-build-pad="${df.id}">${d ? 'Replace' : 'Build'}</button>
+                  ${d && df.level < 3 ? `<button class="btn btn-teal" data-upg-pad="${df.id}">Upgrade (${45 * df.level}g, 2🪵)</button>` : ''}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div style="margin-top:8px">
+            <button class="btn" id="btn-repair-all">🔧 Repair All Bastion Structures (Free)</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('sel-farm-seed')?.addEventListener('change', (e) => { this._seedChoice = e.target.value; });
+    document.getElementById('sel-def-type')?.addEventListener('change', (e) => { this._defChoice = e.target.value; this.render(); });
+    document.getElementById('btn-harvest-all')?.addEventListener('click', () => {
+      const n = harvestAllReady(g);
+      g.showToast(n > 0 ? `Harvested ${n} ready crop plots!` : 'No crops ready yet — water plots to speed up growth!');
+      this.render();
+    });
+    this.bodyEl.querySelectorAll('[data-plant]').forEach((b) => b.addEventListener('click', () => {
+      const r = plantCrop(g, b.getAttribute('data-plant'), this._seedChoice || 'sunwheat');
+      g.showToast(r.msg); this.render();
+    }));
+    this.bodyEl.querySelectorAll('[data-water]').forEach((b) => b.addEventListener('click', () => {
+      const r = waterPlot(g, b.getAttribute('data-water'));
+      g.showToast(r.msg); this.render();
+    }));
+    this.bodyEl.querySelectorAll('[data-harvest]').forEach((b) => b.addEventListener('click', () => {
+      const r = harvestPlot(g, b.getAttribute('data-harvest'));
+      g.showToast(r.msg); this.render();
+    }));
+    this.bodyEl.querySelectorAll('[data-build-pad]').forEach((b) => b.addEventListener('click', () => {
+      const r = buildDefense(g, b.getAttribute('data-build-pad'), this._defChoice || 'turret_flame');
+      g.showToast(r.msg); this.render();
+    }));
+    this.bodyEl.querySelectorAll('[data-upg-pad]').forEach((b) => b.addEventListener('click', () => {
+      const r = upgradeDefense(g, b.getAttribute('data-upg-pad'));
+      g.showToast(r.msg); this.render();
+    }));
+    document.getElementById('btn-repair-all')?.addEventListener('click', () => {
+      const n = repairAllDefenses(g);
+      g.showToast(n > 0 ? `Repaired ${n} structures!` : 'All defenses at full integrity!');
+      this.render();
+    });
+    document.getElementById('btn-start-wave')?.addEventListener('click', () => {
+      const r = startDefenseWave(g);
+      if (r.ok) this.closeModal();
+      else g.showToast(r.msg);
+    });
   }
 
   _renderSaveSync() {
     const g = this.game;
-    const code = exportSaveCode(g);
     const slots = listSaveSlots();
+    const usedKb = (getOwnStorageBytes() / 1024).toFixed(1);
     this.bodyEl.innerHTML = `
       <div class="grid-2">
         <div class="subcard">
-          <h4>Local Save Slots (Auto-saved)</h4>
+          <h4>💾 Local Save Slots (<code>ashen-crown:</code>)</h4>
+          <p style="font-size:11px;color:#7ff7ff;margin:4px 0 8px 0">Storage Used: <b>${usedKb} KB / 100 KB</b> (auto-saved &amp; isolated to <code>ashen-crown:</code>)</p>
           ${slots.map((s) => `
-            <div class="subcard" style="margin-bottom:6px;padding:7px;display:flex;justify-content:space-between;align-items:center">
+            <div class="subcard" style="margin-bottom:6px;padding:7px;display:flex;justify-content:space-between;align-items:center;gap:6px">
               <div style="font-size:12px">
                 <b>Slot ${s.slot + 1}</b> ${s.slot === g.saveSlot ? '(Active)' : ''}<br>
-                ${s.empty ? 'Empty' : `Lv${s.level} • ${s.gold}g • Rift T${s.maxRift}`}
+                ${s.empty ? 'Empty' : `Lv${s.level} • ${s.gold}g • Rift T${s.maxRift} • Wave ${s.bestWave || 0}`}
               </div>
               <div style="display:flex;gap:4px">
                 <button class="btn btn-gold" data-save-slot="${s.slot}">Save</button>
                 <button class="btn" ${s.empty ? 'disabled' : ''} data-load-slot="${s.slot}">Load</button>
+                <button class="btn btn-danger" ${s.empty ? 'disabled' : ''} data-del-slot="${s.slot}">✕</button>
               </div>
             </div>
           `).join('')}
-          ${g.pendingIncomingSave ? `
-            <div class="subcard" style="border-color:#6cf0ff;margin-top:8px">
-              <b>📡 Incoming P2P Save from ${g.pendingIncomingSave.from}</b>
-              <button class="btn btn-teal" id="btn-apply-p2p-save" style="margin-top:6px">Apply Received Save</button>
-            </div>
-          ` : ''}
-          <hr style="border-color:#352b4a;margin:10px 0">
-          <h4>Display, Audio &amp; Controls</h4>
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
+        </div>
+        <div class="subcard">
+          <h4>⚙ Display, Audio &amp; Controls</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
             <button class="btn" id="btn-opt-music">🎵 Music: ${audio.musicEnabled ? 'ON' : 'OFF'}</button>
+            <button class="btn" id="btn-opt-mute">🔊 Sound: ${audio.muted ? 'MUTED' : 'ON'}</button>
             <button class="btn" id="btn-opt-tv">📺 TV Big UI: ${document.body.classList.contains('tv-mode') ? 'ON' : 'OFF'}</button>
             <button class="btn" id="btn-opt-touch">📱 Touch Pad: ${g.input.touch.active ? 'ON' : 'AUTO'}</button>
           </div>
-        </div>
-        <div class="subcard">
-          <h4>Transfer Save Between Devices</h4>
-          <p style="font-size:12px;color:#bfb5d4">Copy your checksummed Save Code, share a direct Link, download a <code>.ashen.json</code> file, or push over WebRTC Room!</p>
-          <textarea id="save-code-out" rows="3" readonly>${code}</textarea>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 12px 0">
-            <button class="btn btn-gold" id="btn-copy-save">📋 Copy Code</button>
-            <button class="btn btn-teal" id="btn-copy-link">🔗 Copy Share URL</button>
-            <button class="btn" id="btn-dl-save">⬇ Download File</button>
-          </div>
-          <h4>Import Save Code or File</h4>
-          <textarea id="save-code-in" rows="2" placeholder="Paste ASHEN1:... code or JSON here"></textarea>
-          <div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">
-            <button class="btn btn-gold" id="btn-import-save">Import Save Code</button>
-            <input type="file" id="save-file-in" accept=".json" style="width:auto;font-size:11px" />
+          <h4>🧹 Reset Own Data &amp; Exit</h4>
+          <p style="font-size:12px;color:#bfb5d4">Clearing data deletes only <code>ashen-crown:</code> saves and leaves all other games untouched.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button class="btn btn-danger" id="btn-clear-own">Clear Ashen Crown Saves</button>
+            <button class="btn btn-danger" id="btn-exit-root" data-agent-action="exitGame">🚪 Exit Game (to "/")</button>
           </div>
         </div>
       </div>
@@ -851,62 +948,34 @@ export class ModalManager {
       const data = loadFromSlot(slot);
       if (data) { g.applyLoadedSave(data); g.saveSlot = slot; this.closeModal(); }
     }));
-    document.getElementById('btn-copy-save')?.addEventListener('click', () => {
-      navigator.clipboard?.writeText(code).catch(() => {});
-      g.showToast('Save Code copied to clipboard!');
-    });
-    document.getElementById('btn-copy-link')?.addEventListener('click', () => {
-      navigator.clipboard?.writeText(buildShareLink(g)).catch(() => {});
-      g.showToast('Direct Save Transfer URL copied!');
-    });
-    document.getElementById('btn-dl-save')?.addEventListener('click', () => downloadSaveFile(g));
-    document.getElementById('btn-import-save')?.addEventListener('click', () => {
-      const raw = document.getElementById('save-code-in')?.value;
-      try {
-        const parsed = parseSaveCode(raw);
-        g.applyLoadedSave(parsed);
-        g.saveAuto();
-        this.closeModal();
-      } catch (err) {
-        g.showToast(`Import failed: ${err.message}`);
-      }
-    });
-    document.getElementById('save-file-in')?.addEventListener('change', (ev) => {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = parseSaveCode(String(reader.result));
-          g.applyLoadedSave(parsed);
-          g.saveAuto();
-          this.closeModal();
-        } catch (err) {
-          g.showToast(`File import failed: ${err.message}`);
-        }
-      };
-      reader.readAsText(file);
-    });
-    document.getElementById('btn-apply-p2p-save')?.addEventListener('click', () => {
-      if (g.pendingIncomingSave) {
-        g.applyLoadedSave(g.pendingIncomingSave.data);
-        g.pendingIncomingSave = null;
-        this.closeModal();
-      }
+    this.bodyEl.querySelectorAll('[data-del-slot]').forEach((b) => b.addEventListener('click', () => {
+      deleteSlot(Number(b.getAttribute('data-del-slot')));
+      g.showToast('Deleted save slot.');
+      this.render();
+    }));
+    const persistPrefs = () => saveSettings({
+      muted: audio.muted,
+      musicEnabled: audio.musicEnabled,
+      tvMode: document.body.classList.contains('tv-mode'),
     });
     document.getElementById('btn-opt-music')?.addEventListener('click', () => {
-      audio.unlock();
-      audio.setMusicEnabled(!audio.musicEnabled);
-      this.render();
+      audio.unlock(); audio.setMusicEnabled(!audio.musicEnabled); persistPrefs(); this.render();
+    });
+    document.getElementById('btn-opt-mute')?.addEventListener('click', () => {
+      audio.unlock(); audio.setMuted(!audio.muted); persistPrefs(); this.render();
     });
     document.getElementById('btn-opt-tv')?.addEventListener('click', () => {
-      document.body.classList.toggle('tv-mode');
-      this.render();
+      document.body.classList.toggle('tv-mode'); persistPrefs(); this.render();
     });
     document.getElementById('btn-opt-touch')?.addEventListener('click', () => {
-      g.input.touch.active = !g.input.touch.active;
+      g.input.touch.active = !g.input.touch.active; this.render();
+    });
+    document.getElementById('btn-clear-own')?.addEventListener('click', () => {
+      clearAllOwnStorage();
+      g.showToast('Cleared all ashen-crown: localStorage saves.');
       this.render();
     });
+    document.getElementById('btn-exit-root')?.addEventListener('click', () => g.exitGame());
   }
 
   _renderEnding() {

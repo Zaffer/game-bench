@@ -1,9 +1,12 @@
-// Offline-first PWA Service Worker using relative paths for seamless GitHub Pages subpath hosting
-const CACHE_NAME = 'ashen-crown-v1';
+// Offline-first PWA Service Worker for Ashen Crown (Shared-Origin Safe: strictly scoped to "ashen-crown:" caches)
+const CACHE_PREFIX = 'ashen-crown:';
+const CACHE_NAME = 'ashen-crown:cache-v2';
+
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './game.json',
   './css/style.css',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -27,6 +30,7 @@ const ASSETS = [
   './src/systems/combat.js',
   './src/systems/progression.js',
   './src/systems/activities.js',
+  './src/systems/homestead.js',
   './src/systems/petSystem.js',
   './src/systems/cardGame.js',
   './src/systems/multiplayer.js',
@@ -41,9 +45,14 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  // Shared origin safety: ONLY delete caches owned by "ashen-crown:"
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
     ).then(() => self.clients.claim())
   );
 });
@@ -52,6 +61,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Only intercept requests within this game's relative scope
+  if (!url.href.startsWith(self.registration.scope)) return;
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

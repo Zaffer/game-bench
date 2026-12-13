@@ -175,6 +175,16 @@ export class Renderer {
       if (p.x < minX - 2 || p.x > maxX + 2 || p.y < minY - 2 || p.y > maxY + 2) continue;
       drawList.push({ sort: p.x + p.y, kind: 'prop', obj: p });
     }
+    if (world.id === 'overworld' && game.homestead) {
+      for (const pl of game.homestead.plots) {
+        if (pl.x < minX - 2 || pl.x > maxX + 2 || pl.y < minY - 2 || pl.y > maxY + 2) continue;
+        drawList.push({ sort: pl.x + pl.y, kind: 'farm', obj: pl });
+      }
+      for (const df of game.homestead.defenses) {
+        if (df.x < minX - 2 || df.x > maxX + 2 || df.y < minY - 2 || df.y > maxY + 2) continue;
+        drawList.push({ sort: df.x + df.y, kind: 'defense', obj: df });
+      }
+    }
     for (const l of game.lootDrops) {
       if (l.worldId !== world.id) continue;
       if (l.x < minX - 1 || l.x > maxX + 1 || l.y < minY - 1 || l.y > maxY + 1) continue;
@@ -209,6 +219,8 @@ export class Renderer {
     for (const item of drawList) {
       switch (item.kind) {
         case 'prop': this._drawProp(ctx, item.obj, game); break;
+        case 'farm': this._drawFarmPlot(ctx, item.obj); break;
+        case 'defense': this._drawDefenseStructure(ctx, item.obj); break;
         case 'loot': this._drawLoot(ctx, item.obj); break;
         case 'npc': this._drawNPC(ctx, item.obj, game); break;
         case 'enemy': this._drawEnemy(ctx, item.obj, lanternOn); break;
@@ -329,6 +341,49 @@ export class Renderer {
 
     if (game.nearestInteract && game.nearestInteract.id === p.id) {
       this._drawInteractPrompt(ctx, iso.x, dy - 6, p.label || 'Interact');
+    }
+  }
+
+  _drawFarmPlot(ctx, pl) {
+    const iso = worldToIso(pl.x, pl.y);
+    const key = !pl.crop ? 'crop_empty' : pl.progress >= 1 ? 'crop_ready' : 'crop_sprout';
+    const sp = atlas.props[key];
+    if (!sp) return;
+    const dx = Math.round(iso.x - sp.width * 0.5);
+    const dy = Math.round(iso.y + HALF_H - sp.height + 10);
+    ctx.drawImage(sp, dx, dy);
+    if (pl.crop && pl.progress >= 1) {
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffdf5e';
+      ctx.fillText('★ READY', Math.round(iso.x), dy + 2 + Math.sin(this.time * 5) * 1.5);
+    }
+  }
+
+  _drawDefenseStructure(ctx, df) {
+    const iso = worldToIso(df.x, df.y);
+    const key = df.type || 'defense_pad';
+    const sp = atlas.props[key] || atlas.props.defense_pad;
+    if (!sp) return;
+    const dx = Math.round(iso.x - sp.width * 0.5);
+    const dy = Math.round(iso.y + HALF_H - sp.height + 10);
+    ctx.drawImage(sp, dx, dy);
+    if (df.type) {
+      // Subtle turret glow & tier badge
+      const col = df.type === 'turret_flame' ? 'rgba(255,120,45,0.22)'
+        : df.type === 'turret_frost' ? 'rgba(105,230,255,0.22)'
+        : df.type === 'turret_tesla' ? 'rgba(255,240,90,0.22)'
+        : df.type === 'beacon_heal' ? 'rgba(90,235,140,0.22)' : null;
+      if (col) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.ellipse(iso.x, iso.y + HALF_H - 12, 18, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe999';
+      ctx.fillText(`T${df.level}`, Math.round(iso.x), dy + 2);
     }
   }
 

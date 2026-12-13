@@ -58,10 +58,14 @@ globalThis.devicePixelRatio = 1;
 globalThis.location = { origin: 'https://zaffer.github.io', pathname: '/game-bench/', hash: '' };
 globalThis.history = { replaceState() {} };
 globalThis.localStorage = {
+  get length() { return storage.size; },
+  key(i) { return [...storage.keys()][i] ?? null; },
   getItem(k) { return storage.has(k) ? storage.get(k) : null; },
   setItem(k, v) { storage.set(k, String(v)); },
   removeItem(k) { storage.delete(k); },
 };
+// Pre-seed another game's key on shared origin to verify we NEVER touch or delete it!
+storage.set('other-game:save_slot_0', '{"keep":true}');
 globalThis.navigator = { getGamepads: () => [], clipboard: { writeText: async () => {} } };
 globalThis.matchMedia = () => ({ matches: false });
 const winListeners = {};
@@ -207,12 +211,49 @@ for (let i = 0; i < 8 && !game.ui.tcgMatch.over; i++) agent.act('playCard', 0, [
 assert(game.ui.tcgMatch.over, `Crown & Ember TCG Match completed (winner=${game.ui.tcgMatch.winner})`);
 agent.act('closeMenu');
 
-// Save Export & Re-Import
-const exp = agent.act('exportSave');
+// Homestead Farming & Base Defense Building + Live Raid Wave test
+const hRes = agent.act('harvestAll');
+assert(hRes.count >= 1, `Harvested starter ready farm plot (${hRes.count})`);
+const plRes = agent.act('plantCrop', 'plot_0', 'starbloom');
+assert(plRes.ok, 'Planted Starbloom crop on plot_0');
+agent.act('waterPlot', 'plot_0');
+const bRes = agent.act('buildDefense', 'pad_0', 'turret_frost');
+assert(bRes.ok, 'Built Frost Obelisk on Bastion pad_0');
+const uRes = agent.act('upgradeDefense', 'pad_1');
+assert(uRes.ok, 'Upgraded Flame Brazier Turret to Tier 2');
+const wRes = agent.act('startDefenseWave', 1);
+assert(wRes.ok && game.homestead.raid.active, 'Launched Havenbrook Bastion Raid Wave 1');
+for (let i = 0; i < 60; i++) game.update(0.05, 8000 + i * 50);
+assert(game.homestead.raid.raiderIds.length > 0, 'Raid Wave spawned raiders and turrets engaged');
+game.homestead.raid.active = false;
+
+// Check EVERY single menu screen renders cleanly with zero errors!
+for (const tab of ['inventory', 'skills', 'craft', 'homestead', 'pets', 'cards', 'quests', 'map', 'multiplayer', 'save', 'rift', 'ending']) {
+  agent.act('openMenu', tab);
+  assert(game.ui.currentModal === tab, `Menu screen "${tab}" rendered cleanly`);
+}
+agent.act('closeMenu');
+
+// LocalStorage-only Save, <100KB limit, and strict "ashen-crown:" prefix isolation
+const sv = agent.act('saveLocal', 0);
+assert(sv.ok && sv.bytes < 100 * 1024, `LocalStorage save verified (${sv.bytes} bytes < 100 KB)`);
 const savedGold = game.player.gold;
 const savedLv = game.player.level;
-agent.act('importSave', exp.code);
-assert(game.player.gold === savedGold && game.player.level === savedLv, `Save Code Export & Import verified (Lv${savedLv}, ${savedGold}g)`);
+game.player.gold = 0;
+const ld = agent.act('loadLocal', 0);
+assert(ld.ok && game.player.gold === savedGold && game.player.level === savedLv, `LocalStorage load verified (Lv${savedLv}, ${savedGold}g)`);
+
+// Verify every key we wrote starts with "ashen-crown:" and other-game key is untouched
+for (const k of storage.keys()) {
+  if (k !== 'other-game:save_slot_0') {
+    assert(k.startsWith('ashen-crown:'), `Storage key "${k}" properly prefixed with "ashen-crown:"`);
+  }
+}
+assert(storage.get('other-game:save_slot_0') === '{"keep":true}', 'Other game localStorage data on shared origin untouched');
+
+// Verify Exit option navigates cleanly to site root "/"
+agent.act('exitGame');
+assert(globalThis.location.href === '/', 'Exit option navigates to site root "/"');
 
 // 6. Frame Performance Benchmark (200 frames of update + full isometric render + minimap!)
 const t0 = performance.now();

@@ -11,6 +11,9 @@ export const MATERIALS = {
   fish_silver: { id: 'fish_silver', name: 'Silverfin Trout', icon: '🐟', desc: 'Nutritious fish! Cook for buffs or feed to Pets (+XP & Bond).' },
   fish_ember:  { id: 'fish_ember', name: 'Ember Koi', icon: '🐠', desc: 'Rare glowing fish! Greatly boosts Pet stats & evolution.' },
   fish_abyss:  { id: 'fish_abyss', name: 'Abyssal Eel', icon: '🐍', desc: 'Legendary catch! Grants massive Pet Bond or sells for 120g.' },
+  timber:      { id: 'timber', name: 'Ironwood Timber', icon: '🪵', desc: 'Used to build & upgrade Havenbrook Homestead barricades and turrets.' },
+  sunwheat:    { id: 'sunwheat', name: 'Sunwheat', icon: '🌾', desc: 'Farm-grown grain for cooking hearty Homestead Feasts & feeding Pets.' },
+  starbloom:   { id: 'starbloom', name: 'Starbloom', icon: '🌟', desc: 'Rare farm flower! Grants massive Pet Bond or brews Starlight Elixir.' },
 };
 
 export const CONSUMABLES = {
@@ -33,6 +36,11 @@ export const CONSUMABLES = {
     id: 'stew_fish', name: 'Hearty Fish Stew', icon: '🍲', category: 'heal',
     healPct: 1.0, staminaPct: 1.0, desc: 'Fully restores HP, Mana & Stamina, plus +25 Max HP for 120s.',
     recipe: { fish_silver: 1, emberroot: 1 },
+  },
+  feast_farm: {
+    id: 'feast_farm', name: 'Homestead Harvest Feast', icon: '🍞', category: 'heal',
+    healPct: 1.0, staminaPct: 1.0, desc: 'Full restore + +25 Max HP & Fury buff for 90s! Made from farm crops.',
+    recipe: { sunwheat: 2, emberroot: 1 },
   },
 };
 

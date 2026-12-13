@@ -139,6 +139,11 @@ export function interactWithProp(game, prop) {
     return true;
   }
 
+  if (prop.type === 'raid_bell') {
+    game.ui.openModal('homestead');
+    return true;
+  }
+
   if (prop.type === 'signpost') {
     game.showToast(prop.text || 'Wayfarer Signpost');
     return true;

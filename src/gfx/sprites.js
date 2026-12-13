@@ -566,6 +566,91 @@ function makeSimpleProp(type) {
     ctx.fillRect(15, 24, 10, 10);
     ctx.fillStyle = '#3d1e12';
     ctx.fillRect(16, 24, 8, 3);
+  } else if (type === 'crop_empty') {
+    ctx.fillStyle = '#4f321c';
+    ctx.fillRect(8, 28, 24, 10);
+    ctx.fillStyle = '#382112';
+    ctx.fillRect(10, 30, 20, 2);
+    ctx.fillRect(10, 34, 20, 2);
+  } else if (type === 'crop_sprout') {
+    ctx.fillStyle = '#4f321c';
+    ctx.fillRect(8, 28, 24, 10);
+    ctx.fillStyle = '#47b854';
+    ctx.fillRect(13, 22, 4, 8);
+    ctx.fillRect(23, 23, 4, 7);
+    ctx.fillStyle = '#8ef086';
+    ctx.fillRect(11, 20, 4, 3);
+    ctx.fillRect(25, 21, 4, 3);
+  } else if (type === 'crop_ready') {
+    ctx.fillStyle = '#4f321c';
+    ctx.fillRect(8, 28, 24, 10);
+    ctx.fillStyle = '#3f9e48';
+    ctx.fillRect(11, 18, 18, 12);
+    ctx.fillStyle = '#ffdf5e';
+    ctx.fillRect(12, 13, 5, 6);
+    ctx.fillRect(18, 11, 5, 7);
+    ctx.fillRect(24, 14, 5, 6);
+    ctx.fillStyle = '#fff9d6';
+    ctx.fillRect(19, 12, 2, 3);
+  } else if (type === 'defense_pad') {
+    ctx.fillStyle = '#333042';
+    ctx.fillRect(8, 28, 24, 10);
+    ctx.fillStyle = '#5a5473';
+    ctx.fillRect(10, 30, 20, 6);
+    ctx.fillStyle = '#80e5ff';
+    ctx.fillRect(18, 32, 4, 2);
+  } else if (type === 'barricade') {
+    ctx.fillStyle = '#2b1b12';
+    ctx.fillRect(6, 18, 28, 20);
+    ctx.fillStyle = '#8a5933';
+    ctx.fillRect(8, 20, 24, 16);
+    ctx.fillStyle = '#b57b4a';
+    ctx.fillRect(8, 20, 24, 3);
+    ctx.fillStyle = '#8c8a99';
+    ctx.fillRect(10, 16, 4, 6);
+    ctx.fillRect(18, 15, 4, 7);
+    ctx.fillRect(26, 16, 4, 6);
+  } else if (type === 'turret_flame') {
+    ctx.fillStyle = '#3b3545';
+    ctx.fillRect(10, 22, 20, 16);
+    ctx.fillStyle = '#6b6278';
+    ctx.fillRect(12, 14, 16, 12);
+    ctx.fillStyle = '#ff6a2b';
+    ctx.fillRect(14, 6, 12, 10);
+    ctx.fillStyle = '#ffdf5e';
+    ctx.fillRect(17, 4, 6, 8);
+  } else if (type === 'turret_frost') {
+    ctx.fillStyle = '#2d3b54';
+    ctx.fillRect(11, 24, 18, 14);
+    ctx.fillStyle = '#59b2ff';
+    ctx.fillRect(14, 10, 12, 18);
+    ctx.fillStyle = '#b8f7ff';
+    ctx.fillRect(17, 5, 6, 10);
+  } else if (type === 'turret_tesla') {
+    ctx.fillStyle = '#3d384f';
+    ctx.fillRect(12, 22, 16, 16);
+    ctx.fillStyle = '#8a7ea6';
+    ctx.fillRect(16, 12, 8, 14);
+    ctx.fillStyle = '#fff05c';
+    ctx.fillRect(14, 6, 12, 7);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(18, 8, 4, 3);
+  } else if (type === 'beacon_heal') {
+    ctx.fillStyle = '#2c4a3e';
+    ctx.fillRect(11, 24, 18, 14);
+    ctx.fillStyle = '#4ad98b';
+    ctx.fillRect(15, 10, 10, 16);
+    ctx.fillStyle = '#d4ffe6';
+    ctx.fillRect(18, 6, 4, 8);
+  } else if (type === 'raid_bell') {
+    ctx.fillStyle = '#4a2e1a';
+    ctx.fillRect(10, 10, 4, 28);
+    ctx.fillRect(26, 10, 4, 28);
+    ctx.fillRect(10, 10, 20, 4);
+    ctx.fillStyle = '#e8b948';
+    ctx.fillRect(15, 16, 10, 11);
+    ctx.fillStyle = '#fff0a8';
+    ctx.fillRect(17, 18, 3, 6);
   }
   return c;
 }
@@ -611,7 +696,13 @@ export class SpriteAtlas {
     this.props.house_tavern = makeHouse('#3c5ea8', '#2c4885', '#c9a679', '#a3835a', '#ffcf61', 'tavern');
     this.props.house_ranch = makeHouse('#4a8748', '#386b36', '#c4a982', '#9c8360', '#a3f7b5');
 
-    for (const k of ['chest_closed', 'chest_open', 'shrine', 'brazier_off', 'brazier_on', 'ore_iron', 'ore_mythril', 'herb', 'rock', 'bush', 'portal', 'signpost', 'pillar', 'fishing_spot', 'pot']) {
+    for (const k of [
+      'chest_closed', 'chest_open', 'shrine', 'brazier_off', 'brazier_on',
+      'ore_iron', 'ore_mythril', 'herb', 'rock', 'bush', 'portal', 'signpost',
+      'pillar', 'fishing_spot', 'pot',
+      'crop_empty', 'crop_sprout', 'crop_ready',
+      'defense_pad', 'barricade', 'turret_flame', 'turret_frost', 'turret_tesla', 'beacon_heal', 'raid_bell',
+    ]) {
       this.props[k] = makeSimpleProp(k);
     }
 

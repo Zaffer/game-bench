@@ -4,10 +4,11 @@
 import { dist, normalize } from './math.js';
 import { MAIN_QUEST_STAGES } from '../data/quests.js';
 import { ACTIVE_SKILLS } from '../data/skills.js';
-import { exportSaveCode, parseSaveCode } from './save.js';
+import { saveToSlot, loadFromSlot, getOwnStorageBytes } from './save.js';
 import { trainPet, feedPet, evolvePet, startPetBattle, stepPetBattle } from '../systems/petSystem.js';
 import { createCardMatch, playCardTurn, lanePower, LANES } from '../systems/cardGame.js';
 import { equipItem, craftForgeRecipe, brewConsumable, useConsumable, unlockNode } from '../systems/progression.js';
+import { plantCrop, waterPlot, harvestPlot, harvestAllReady, buildDefense, upgradeDefense, startDefenseWave } from '../systems/homestead.js';
 
 export function attachAgentAPI(game) {
   const api = {
@@ -24,7 +25,9 @@ export function attachAgentAPI(game) {
           'equip(itemId)', 'unlockStar(nodeId)', 'craft(recipeId)', 'brew(consumableId)', 'useConsumable(consumableId)',
           'trainPet(drill)', 'feedPet(foodId)', 'evolvePet()', 'startPetBattle(tier)', 'petBattleMove(moveIdx)',
           'startCardMatch(opponentId)', 'playCard(handIdx, lane)', 'enterRift(tier)', 'startArenaDuel()',
-          'toggleCouchCoop()', 'joinMultiplayer(roomCode, pvp?)', 'exportSave()', 'importSave(code)',
+          'plantCrop(plotId, cropId)', 'waterPlot(plotId)', 'harvestPlot(plotId)', 'harvestAll()',
+          'buildDefense(padId, typeId)', 'upgradeDefense(padId)', 'startDefenseWave(waveNum?)',
+          'toggleCouchCoop()', 'joinMultiplayer(roomCode, pvp?)', 'saveLocal(slot?)', 'loadLocal(slot?)', 'exitGame()',
         ],
       };
     },
@@ -106,8 +109,16 @@ export function attachAgentAPI(game) {
         } : null,
         inventoryCount: game.inventory.length,
         materials: { ...game.materials },
+        homestead: game.homestead ? {
+          bestWave: game.homestead.bestWave,
+          raidActive: game.homestead.raid.active,
+          raidWave: game.homestead.raid.wave,
+          plots: game.homestead.plots.map((pl) => ({ id: pl.id, crop: pl.crop, progress: Number((pl.progress || 0).toFixed(2)) })),
+          defenses: game.homestead.defenses.map((d) => ({ id: d.id, type: d.type, level: d.level, hp: d.hp })),
+        } : null,
         pets: game.pets.map((pt) => ({ id: pt.id, name: pt.name, level: pt.level, bond: pt.bond, evolved: pt.evolved })),
         multiplayer: { mode: game.mp.mode, roomId: game.mp.roomId, peers: game.remotePeers.size, couchCoop: game.player2.active },
+        storageBytes: getOwnStorageBytes(),
         stats: { ...game.stats },
       };
     },
@@ -186,14 +197,26 @@ export function attachAgentAPI(game) {
           return { ok: true, over: game.ui.tcgMatch?.over, winner: game.ui.tcgMatch?.winner };
         case 'enterRift': game.enterRift(args[0] || 1); return { ok: true };
         case 'startArenaDuel': game.startArenaDuel(); return { ok: true };
+        case 'plantCrop': return plantCrop(game, args[0] || 'plot_1', args[1] || 'sunwheat');
+        case 'waterPlot': return waterPlot(game, args[0] || 'plot_1');
+        case 'harvestPlot': return harvestPlot(game, args[0] || 'plot_0');
+        case 'harvestAll': return { ok: true, count: harvestAllReady(game) };
+        case 'buildDefense': return buildDefense(game, args[0] || 'pad_0', args[1] || 'turret_flame');
+        case 'upgradeDefense': return upgradeDefense(game, args[0] || 'pad_1');
+        case 'startDefenseWave': return startDefenseWave(game, args[0] || null);
         case 'toggleCouchCoop': return { ok: true, active: game.mp.toggleCouchCoop() };
         case 'joinMultiplayer': return game.mp.joinRoom(args[0] || 'VALE', !!args[1]);
-        case 'exportSave': return { ok: true, code: exportSaveCode(game) };
-        case 'importSave': {
-          const parsed = parseSaveCode(args[0]);
-          game.applyLoadedSave(parsed);
+        case 'saveLocal': {
+          const slot = args[0] ?? game.saveSlot;
+          return { ok: saveToSlot(game, slot), bytes: getOwnStorageBytes() };
+        }
+        case 'loadLocal': {
+          const d = loadFromSlot(args[0] ?? game.saveSlot);
+          if (!d) return { ok: false, error: 'Empty slot' };
+          game.applyLoadedSave(d);
           return { ok: true };
         }
+        case 'exitGame': game.exitGame(); return { ok: true };
         default:
           return { ok: false, error: `Unknown command: ${command}` };
       }

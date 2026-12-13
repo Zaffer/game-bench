@@ -64,14 +64,16 @@
           <button class="qbtn" data-hud-modal="inventory" title="Gear [I]">🎒</button>
           <button class="qbtn" data-hud-modal="skills" title="Skills & Constellation [U]">★</button>
           <button class="qbtn" data-hud-modal="craft" title="Forge & Alchemy [C]">⚒</button>
+          <button class="qbtn" data-hud-modal="homestead" title="Homestead Farming & Base Defense [Y]">🏡</button>
           <button class="qbtn" data-hud-modal="pets" title="Spirit Pets [P]">🐾</button>
           <button class="qbtn" data-hud-modal="cards" title="Crown & Ember TCG [G]">🃏</button>
           <button class="qbtn" data-hud-modal="quests" title="Quests & Bestiary [O]">📜</button>
           <button class="qbtn" data-hud-modal="multiplayer" title="Co-op & PvP">🌐</button>
-          <button class="qbtn" data-hud-modal="save" title="Save & Device Sync [Esc]">💾</button>
+          <button class="qbtn" data-hud-modal="save" title="Save, System & Exit [Esc]">💾</button>
           <button class="qbtn" id="btn-mute" title="Toggle Sound">🔊</button>
           <button class="qbtn" id="btn-fullscreen" title="Fullscreen">⛶</button>
           <button class="qbtn" id="btn-install-pwa" style="display:none" title="Install App">📲</button>
+          <button class="qbtn" id="btn-hud-exit" title="Exit to Site Root">🚪</button>
         </div>
       </div>
     </div>
@@ -134,13 +136,13 @@
       <h1 class="title-logo">ASHEN CROWN</h1>
       <div class="title-sub">Chapter I: The Shattered Vale</div>
       <p style="font-size:13px;line-height:1.55;color:#cfc6e3;margin:0 0 12px 0">
-        A real-time isometric pixel-art Action RPG &amp; Roguelike open-world adventure.<br>
-        Master <b>Parries, Elemental Combos &amp; Spectral Sight</b> — or unwind with <b>Fishing, Forge/Alchemy, Spirit Pet Training &amp; Crown &amp; Ember TCG</b>. Full Controller, Touch, Ultrawide, TV &amp; WebRTC Co-op/PvP support!
+        The Ashen Crown shattered across the Vale—reclaim its three Ember Shards, peer into the Spectral Veil, and dethrone Malakor.<br>
+        Master <b>Parries, Elemental Combos &amp; Turret Base Defense</b> — or unwind with <b>Farming, Fishing, Forge/Alchemy, Spirit Pets &amp; Crown &amp; Ember TCG</b>!
       </p>
       <div class="title-actions">
         <button class="btn btn-gold" id="btn-title-continue" style="display:none;font-size:15px;padding:11px" data-agent-action="continueGame">▶ Continue Journey</button>
         <button class="btn btn-gold" id="btn-title-new" style="font-size:15px;padding:11px" data-agent-action="startNewGame">⚔ Begin Chapter I: The Shattered Vale</button>
-        <button class="btn btn-teal" id="btn-title-import" style="font-size:13px">💾 Import Save from Another Device</button>
+        <button class="btn btn-danger" id="btn-title-exit" style="font-size:13px" data-agent-action="exitGame">🚪 Exit</button>
       </div>
       <div style="font-size:11px;color:#9b8fb8;margin-top:12px">
         PWA Fullscreen Ready • Keyboard+Mouse / Gamepad / Touch • AI Agent API (<code>window.ASHEN_AGENT</code>)

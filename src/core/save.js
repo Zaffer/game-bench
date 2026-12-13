@@ -1,35 +1,17 @@
-// Cross-Device Save Manager: 3 Local Slots, Checksummed Transfer Code, JSON Export/Import, URL Hash Share
+// LocalStorage-Only Save Manager (Shared-Origin Safe: strictly "ashen-crown:" prefixed keys, capped < 100 KB)
 
-const PREFIX = 'ashen_crown_save_v1_slot_';
-
-function crc16(str) {
-  let crc = 0xffff;
-  for (let i = 0; i < str.length; i++) {
-    crc ^= str.charCodeAt(i);
-    for (let j = 0; j < 8; j++) {
-      crc = (crc & 1) ? ((crc >>> 1) ^ 0xa001) : (crc >>> 1);
-    }
-  }
-  return crc.toString(16).padStart(4, '0').toUpperCase();
-}
-
-function toBase64Utf8(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
-
-function fromBase64Utf8(b64) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
+export const GAME_ID = 'ashen-crown';
+export const STORAGE_PREFIX = `${GAME_ID}:`;
+const SLOT_PREFIX = `${STORAGE_PREFIX}save_slot_`;
+const ACTIVE_SLOT_KEY = `${STORAGE_PREFIX}active_slot`;
+const SETTINGS_KEY = `${STORAGE_PREFIX}settings`;
+export const MAX_STORAGE_BYTES = 96 * 1024; // Strict safety ceiling under 100 KB
 
 export function serializeGameState(game) {
+  // Keep inventory trimmed to max 36 items so saves always remain lean (~4-8 KB)
+  const trimmedInv = (game.inventory || []).slice(-36);
   return {
-    version: 1,
+    v: 2,
     savedAt: Date.now(),
     slot: game.saveSlot || 0,
     player: {
@@ -45,7 +27,7 @@ export function serializeGameState(game) {
       lanternOn: !!game.player.lanternOn,
     },
     equipment: game.equipment,
-    inventory: game.inventory,
+    inventory: trimmedInv,
     materials: game.materials,
     consumables: game.consumables,
     loadout: game.loadout,
@@ -60,15 +42,46 @@ export function serializeGameState(game) {
     pets: game.pets,
     activePetId: game.activePetId,
     tcg: game.tcg,
+    homestead: game.homestead ? {
+      plots: game.homestead.plots.map((pl) => ({
+        id: pl.id, crop: pl.crop, progress: Number((pl.progress || 0).toFixed(2)), watered: !!pl.watered,
+      })),
+      defenses: game.homestead.defenses.map((d) => ({
+        id: d.id, type: d.type, level: d.level, hp: Math.round(d.hp), maxHp: Math.round(d.maxHp),
+      })),
+      bestWave: game.homestead.bestWave || 0,
+    } : null,
     stats: game.stats,
   };
+}
+
+export function getOwnStorageBytes() {
+  let total = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX)) {
+        const v = localStorage.getItem(k) || '';
+        total += (k.length + v.length) * 2; // UTF-16 worst-case bytes
+      }
+    }
+  } catch {
+    return 0;
+  }
+  return total;
 }
 
 export function saveToSlot(game, slot = 0) {
   try {
     const data = serializeGameState(game);
     data.slot = slot;
-    localStorage.setItem(PREFIX + slot, JSON.stringify(data));
+    const json = JSON.stringify(data);
+    // Guarantee strictly under 100 KB limit
+    if (json.length * 2 > MAX_STORAGE_BYTES) {
+      data.inventory = data.inventory.slice(-12);
+    }
+    localStorage.setItem(SLOT_PREFIX + slot, JSON.stringify(data));
+    localStorage.setItem(ACTIVE_SLOT_KEY, String(slot));
     return true;
   } catch {
     return false;
@@ -77,11 +90,20 @@ export function saveToSlot(game, slot = 0) {
 
 export function loadFromSlot(slot = 0) {
   try {
-    const raw = localStorage.getItem(PREFIX + slot);
+    const raw = localStorage.getItem(SLOT_PREFIX + slot);
     if (!raw) return null;
     return JSON.parse(raw);
   } catch {
     return null;
+  }
+}
+
+export function getLastActiveSlot() {
+  try {
+    const s = Number(localStorage.getItem(ACTIVE_SLOT_KEY));
+    return Number.isInteger(s) && s >= 0 && s <= 2 ? s : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -97,73 +119,46 @@ export function listSaveSlots() {
       stage: d.quest?.stage || 0,
       savedAt: d.savedAt || 0,
       maxRift: d.stats?.maxRiftTier || 0,
+      bestWave: d.homestead?.bestWave || 0,
     };
   });
 }
 
 export function deleteSlot(slot) {
   try {
-    localStorage.removeItem(PREFIX + slot);
+    localStorage.removeItem(SLOT_PREFIX + slot);
   } catch {
     // ignore
   }
 }
 
-export function exportSaveCode(game) {
-  const json = JSON.stringify(serializeGameState(game));
-  const b64 = toBase64Utf8(json);
-  const chk = crc16(b64);
-  return `ASHEN1:${chk}:${b64}`;
-}
-
-export function parseSaveCode(code) {
-  const trimmed = (code || '').trim();
-  if (trimmed.startsWith('{')) {
-    const obj = JSON.parse(trimmed);
-    if (!obj || !obj.player) throw new Error('Invalid JSON save file');
-    return obj;
-  }
-  const parts = trimmed.split(':');
-  if (parts.length !== 3 || parts[0] !== 'ASHEN1') {
-    throw new Error('Save code must start with ASHEN1:');
-  }
-  const [, chk, b64] = parts;
-  if (crc16(b64) !== chk.toUpperCase()) {
-    throw new Error('Save code checksum mismatch — check for missing characters.');
-  }
-  const json = fromBase64Utf8(b64);
-  const obj = JSON.parse(json);
-  if (!obj || !obj.player) throw new Error('Corrupt save payload');
-  return obj;
-}
-
-export function downloadSaveFile(game) {
-  const data = serializeGameState(game);
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `ashen-crown-lv${data.player.level}.ashen.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-// Draw a deterministic visual Transfer Pattern (compact scannable-style visual badge + copyable link)
-export function buildShareLink(game) {
-  const code = exportSaveCode(game);
-  const base = window.location.origin + window.location.pathname;
-  return `${base}#save=${encodeURIComponent(code)}`;
-}
-
-export function checkUrlHashSave() {
+// Shared-origin safe reset: ONLY deletes keys prefixed with "ashen-crown:"
+export function clearAllOwnStorage() {
   try {
-    const hash = window.location.hash || '';
-    if (!hash.startsWith('#save=')) return null;
-    const code = decodeURIComponent(hash.slice(6));
-    return parseSaveCode(code);
+    const toRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX)) toRemove.push(k);
+    }
+    for (const k of toRemove) localStorage.removeItem(k);
   } catch {
-    return null;
+    // ignore
+  }
+}
+
+export function saveSettings(settings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
   }
 }

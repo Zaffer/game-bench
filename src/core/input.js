@@ -280,6 +280,7 @@ export class InputManager {
       case 'pets': return this.justPressed.has('KeyP');
       case 'cards': return this.justPressed.has('KeyG');
       case 'craft': return this.justPressed.has('KeyC');
+      case 'homestead': return this.justPressed.has('KeyY');
       case 'uiUp': return this.justPressed.has('ArrowUp') || this.justPressed.has('KeyW') || this.padJustPressed(0, 12);
       case 'uiDown': return this.justPressed.has('ArrowDown') || this.justPressed.has('KeyS') || this.padJustPressed(0, 13);
       case 'uiLeft': return this.justPressed.has('ArrowLeft') || this.justPressed.has('KeyA') || this.padJustPressed(0, 14);

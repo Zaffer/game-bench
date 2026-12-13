@@ -132,6 +132,7 @@ export class HudController {
     if (p.weaponOil && p.weaponOil.timer > 0) pills.push(`🧪 ${p.weaponOil.name} ${Math.ceil(p.weaponOil.timer)}s`);
     if (p.buffs.fury > 0) pills.push(`🍷 Fury ${Math.ceil(p.buffs.fury)}s`);
     if (p.buffs.wellFed > 0) pills.push(`🍲 Well-Fed ${Math.ceil(p.buffs.wellFed)}s`);
+    if (g.homestead?.raid?.active) pills.push(`🛡 Raid Wave ${g.homestead.raid.wave} Active`);
     if (g.player2 && g.player2.active) pills.push('🎮 P2 Co-op Active');
     if (g.mp.mode !== 'offline') pills.push(`🌐 Room ${g.mp.roomId} (${g.remotePeers.size + 1}p)`);
     const buffKey = pills.join('|');
@@ -202,12 +203,13 @@ export class HudController {
         const sk = ACTIVE_SKILLS[sid];
         const cd = p.skillCds[idx] || 0;
         const key = isPad ? ['RB', 'RT', 'LT', 'R3'][idx] : `${idx + 1}`;
-        return { action: `skill${idx}`, icon: sk?.icon || '?', key, sub: `${sk?.mana || 0}m`, cd };
+        const tint = sk?.elem === 'fire' ? '#ff944d' : sk?.elem === 'frost' ? '#7ff7ff' : sk?.elem === 'shock' ? '#fff05c' : sk?.elem === 'arcane' ? '#ffdf6b' : '#e6dcf5';
+        return { action: `skill${idx}`, icon: sk?.icon || '?', key, sub: `${sk?.mana || 0}m`, cd, tint };
       }),
-      { action: 'parry', icon: '🛡', key: isPad ? 'LB' : 'T', sub: 'Parry', cd: p.parryCd },
-      { action: 'flask', icon: '🧪', key: isPad ? 'Y' : 'H', sub: `${p.flasks}/${stats.maxFlasks}`, cd: 0 },
-      { action: 'lantern', icon: '🏮', key: isPad ? '↑' : 'L', sub: p.lanternOn ? 'ON' : 'OFF', cd: 0, active: p.lanternOn },
-      { action: 'petSkill', icon: '🐾', key: isPad ? '↓' : 'Z', sub: 'Pet', cd: g.activePet?.skillCd || 0 },
+      { action: 'parry', icon: '🛡', key: isPad ? 'LB' : 'T', sub: 'Parry', cd: p.parryCd, tint: '#ffe066' },
+      { action: 'flask', icon: '🧪', key: isPad ? 'Y' : 'H', sub: `${p.flasks}/${stats.maxFlasks}`, cd: 0, tint: '#ff7b8a' },
+      { action: 'lantern', icon: '🏮', key: isPad ? '↑' : 'L', sub: p.lanternOn ? 'ON' : 'OFF', cd: 0, active: p.lanternOn, tint: '#6cf0ff' },
+      { action: 'petSkill', icon: '🐾', key: isPad ? '↓' : 'Z', sub: 'Pet', cd: g.activePet?.skillCd || 0, tint: '#a3f7b5' },
     ];
 
     const keySig = slots.map((s) => `${s.icon}${s.key}${s.sub}${s.active ? 1 : 0}${s.cd > 0.05 ? s.cd.toFixed(1) : 0}`).join('|');
@@ -217,7 +219,7 @@ export class HudController {
     this.els.skillBar.innerHTML = slots.map((s) => `
       <button class="skill-slot ${s.active ? 'active-toggle' : ''}" data-skill-act="${s.action}" data-agent-action="${s.action}">
         <span class="s-key">${s.key}</span>
-        <span class="s-icon">${s.icon}</span>
+        <span class="s-icon" style="color:${s.tint}">${s.icon}</span>
         <span class="s-sub">${s.sub}</span>
         ${s.cd > 0.05 ? `<span class="s-cd">${s.cd.toFixed(1)}</span>` : ''}
       </button>

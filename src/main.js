@@ -3,7 +3,7 @@
 import { dist, normalize, randInt, uid, worldToIso } from './core/math.js';
 import { audio } from './core/audio.js';
 import { InputManager } from './core/input.js';
-import { saveToSlot, loadFromSlot, listSaveSlots, checkUrlHashSave } from './core/save.js';
+import { saveToSlot, loadFromSlot, listSaveSlots, getLastActiveSlot, loadSettings } from './core/save.js';
 import { attachAgentAPI } from './core/agent.js';
 import { Renderer } from './gfx/renderer.js';
 import { getStarterGear, generateEquipment, LEGENDARY_UNIQUES } from './data/items.js';
@@ -15,6 +15,7 @@ import { buildRiftWorld, buildArenaWorld } from './world/riftgen.js';
 import { performBasicAttack, performDodge, performParry, castActiveSkill, updateEnemies, damageEnemy, damagePlayer } from './systems/combat.js';
 import { computePlayerStats, grantXp } from './systems/progression.js';
 import { updateFishing, reelFishing, interactWithProp, checkFireBrazierHit } from './systems/activities.js';
+import { createInitialHomestead, updateHomestead, harvestPlot, plantCrop } from './systems/homestead.js';
 import { updateActivePet, triggerPetCompanionSkill, tryCaptureWildPet } from './systems/petSystem.js';
 import { MultiplayerManager } from './systems/multiplayer.js';
 import { HudController } from './ui/hud.js';
@@ -29,13 +30,12 @@ class AshenCrownGame {
     this.ui = new ModalManager(this);
     this.mp = new MultiplayerManager(this);
 
-    this.saveSlot = 0;
+    this.saveSlot = getLastActiveSlot();
     this.titleOpen = true;
     this.hitstop = 0;
     this.dayTime = 0;
     this.fps = 60;
     this.deferredInstallPrompt = null;
-    this.pendingIncomingSave = null;
     this.remotePeers = new Map();
 
     this.resetWorldState();
@@ -43,17 +43,17 @@ class AshenCrownGame {
     this._setupPWA();
     attachAgentAPI(this);
 
-    // Check URL hash save import (#save=ASHEN1:...)
-    const urlSave = checkUrlHashSave();
-    if (urlSave) {
-      this.applyLoadedSave(urlSave);
-      this.titleOpen = false;
-      document.getElementById('title-screen')?.classList.add('hidden');
-      this.showToast('Imported Save from Transfer Link!');
-      history.replaceState(null, '', window.location.pathname);
-    } else {
-      this.renderTitleSlots();
+    // Read saved data & settings from localStorage on start
+    const prefs = loadSettings();
+    if (prefs.tvMode) document.body.classList.add('tv-mode');
+    if (prefs.muted) audio.setMuted(true);
+    if (prefs.musicEnabled === false) audio.setMusicEnabled(false);
+
+    const existing = loadFromSlot(this.saveSlot);
+    if (existing) {
+      this.applyLoadedSave(existing, true);
     }
+    this.renderTitleSlots();
 
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -107,9 +107,11 @@ class AshenCrownGame {
     this.equipment = getStarterGear();
     this.inventory = [];
     this.materials = {
-      iron_ore: 2, mythril_ore: 0, moonpetal: 2, emberroot: 2,
+      iron_ore: 3, mythril_ore: 1, moonpetal: 2, emberroot: 2,
       ember_dust: 2, spirit_bell: 2, fish_silver: 1, fish_ember: 0, fish_abyss: 0,
+      timber: 6, sunwheat: 1, starbloom: 0,
     };
+    this.homestead = createInitialHomestead();
     this.consumables = { oil_beast: 1, oil_spectral: 0, elixir_fury: 0, stew_fish: 1 };
     this.loadout = {
       skills: ['cinder_wave', 'frost_nova', 'chain_lightning', 'sun_ward'],
@@ -131,7 +133,7 @@ class AshenCrownGame {
       deck: STARTER_COLLECTION.slice(0, 10),
     };
 
-    this.stats = { kills: 0, maxRiftTier: 0, fishCaught: 0, cardWins: 0, petWins: 0, arenaWins: 0 };
+    this.stats = { kills: 0, maxRiftTier: 0, fishCaught: 0, cardWins: 0, petWins: 0, arenaWins: 0, cropsHarvested: 0 };
     const st = this.getPlayerStats();
     this.player.hp = st.maxHp;
     this.player.mp = st.maxMp;
@@ -187,7 +189,7 @@ class AshenCrownGame {
     document.getElementById('title-screen')?.classList.add('hidden');
   }
 
-  applyLoadedSave(data) {
+  applyLoadedSave(data, silent = false) {
     this.resetWorldState();
     Object.assign(this.player, data.player || {});
     if (data.equipment) this.equipment = data.equipment;
@@ -204,6 +206,21 @@ class AshenCrownGame {
     if (data.activePetId) this.activePetId = data.activePetId;
     if (data.tcg) this.tcg = data.tcg;
     if (data.stats) this.stats = { ...this.stats, ...data.stats };
+    if (data.homestead) {
+      this.homestead.bestWave = data.homestead.bestWave || 0;
+      if (Array.isArray(data.homestead.plots)) {
+        for (const sp of data.homestead.plots) {
+          const target = this.homestead.plots.find((p) => p.id === sp.id);
+          if (target) Object.assign(target, { crop: sp.crop, progress: sp.progress || 0, watered: !!sp.watered });
+        }
+      }
+      if (Array.isArray(data.homestead.defenses)) {
+        for (const sd of data.homestead.defenses) {
+          const target = this.homestead.defenses.find((d) => d.id === sd.id);
+          if (target) Object.assign(target, { type: sd.type, level: sd.level || 1, hp: sd.hp || 0, maxHp: sd.maxHp || 0 });
+        }
+      }
+    }
 
     // Restore opened chests, lit braziers, defeated overworld bosses
     const openedSet = new Set(data.openedChests || []);
@@ -220,7 +237,12 @@ class AshenCrownGame {
     const st = this.getPlayerStats();
     this.player.hp = Math.min(st.maxHp, Math.max(20, this.player.hp));
     this.player.mp = Math.min(st.maxMp, this.player.mp);
-    this.showToast(`Loaded Hero Lv${this.player.level} (${this.player.gold}g)!`);
+    if (!silent) this.showToast(`Loaded Hero Lv${this.player.level} (${this.player.gold}g)!`);
+  }
+
+  exitGame() {
+    if (!this.titleOpen) this.saveAuto();
+    window.location.href = '/';
   }
 
   saveAuto() {
@@ -244,13 +266,11 @@ class AshenCrownGame {
 
     document.getElementById('btn-title-new')?.addEventListener('click', () => this.startNewGame());
     document.getElementById('btn-title-continue')?.addEventListener('click', () => {
-      const first = listSaveSlots().find((s) => !s.empty);
+      const first = listSaveSlots().find((s) => !s.empty && s.slot === this.saveSlot) || listSaveSlots().find((s) => !s.empty);
       this.continueGame(first ? first.slot : 0);
     });
-    document.getElementById('btn-title-import')?.addEventListener('click', () => {
-      this.startNewGame();
-      this.ui.openModal('save');
-    });
+    document.getElementById('btn-title-exit')?.addEventListener('click', () => this.exitGame());
+    document.getElementById('btn-hud-exit')?.addEventListener('click', () => this.exitGame());
 
     // Quick HUD buttons
     document.querySelectorAll('[data-hud-modal]').forEach((b) => {
@@ -456,6 +476,7 @@ class AshenCrownGame {
       this.spawnLootDrop(e.x, e.y, { kind: 'item', item, rarity: item.rarity, name: item.name });
     }
     if (e.isElite || e.isBoss) this.giveItemMaterial('ember_dust', e.isBoss ? 3 : 1);
+    if (Math.random() < 0.35 || e.isRaider) this.giveItemMaterial('timber', 1);
 
     // TCG Card drops from bosses!
     if (e.cardDrop && !this.tcg.collection.includes(e.cardDrop)) {
@@ -619,11 +640,33 @@ class AshenCrownGame {
     // 3. Check Interactive Props
     const prop = this.activeWorld.props.find((pr) =>
       !pr.removed && (!pr.hidden || p.lanternOn) &&
-      ['shrine', 'chest', 'gather', 'fishing', 'brazier', 'portal', 'signpost'].includes(pr.type) &&
+      ['shrine', 'chest', 'gather', 'fishing', 'brazier', 'portal', 'raid_bell', 'signpost'].includes(pr.type) &&
       (explicitId ? pr.id === explicitId : dist(p.x, p.y, pr.x, pr.y) < 2.6)
     );
     if (prop) {
       return interactWithProp(this, prop);
+    }
+
+    // 4. Direct Homestead farm plot harvest/plant on [E]
+    if (this.activeWorld.id === 'overworld' && this.homestead) {
+      const plot = this.homestead.plots.find((pl) => dist(p.x, p.y, pl.x, pl.y) < 1.8);
+      if (plot) {
+        if (plot.crop && plot.progress >= 1) {
+          const r = harvestPlot(this, plot.id);
+          if (r.msg) this.showToast(r.msg);
+        } else if (!plot.crop) {
+          const r = plantCrop(this, plot.id, 'sunwheat');
+          if (r.msg) this.showToast(r.msg);
+        } else {
+          this.ui.openModal('homestead');
+        }
+        return true;
+      }
+      const pad = this.homestead.defenses.find((d) => dist(p.x, p.y, d.x, d.y) < 1.8);
+      if (pad) {
+        this.ui.openModal('homestead', 'defense');
+        return true;
+      }
     }
     return false;
   }
@@ -679,6 +722,7 @@ class AshenCrownGame {
     if (this.input.actionJustPressed('inventory')) { this.ui.openModal('inventory'); return; }
     if (this.input.actionJustPressed('skills')) { this.ui.openModal('skills'); return; }
     if (this.input.actionJustPressed('craft')) { this.ui.openModal('craft'); return; }
+    if (this.input.actionJustPressed('homestead')) { this.ui.openModal('homestead'); return; }
     if (this.input.actionJustPressed('pets')) { this.ui.openModal('pets'); return; }
     if (this.input.actionJustPressed('cards')) { this.ui.openModal('cards'); return; }
     if (this.input.actionJustPressed('quests')) { this.ui.openModal('quests'); return; }
@@ -711,8 +755,9 @@ class AshenCrownGame {
       this._updateHero(this.player2, dt, true);
     }
 
-    // Update Pet Companion, Enemies, Projectiles, Telegraphs, Particles
+    // Update Pet Companion, Homestead (Farming + Base Defense Turrets/Raids), Enemies, Projectiles, Telegraphs, Particles
     updateActivePet(this, dt);
+    updateHomestead(this, dt);
     updateEnemies(this, dt);
     this._updateProjectiles(dt);
     this._updateTelegraphs(dt);
@@ -935,7 +980,7 @@ class AshenCrownGame {
     }
     for (const pr of this.activeWorld.props) {
       if (pr.removed || (pr.hidden && !p.lanternOn)) continue;
-      if (!['shrine', 'chest', 'gather', 'fishing', 'brazier', 'portal', 'signpost'].includes(pr.type)) continue;
+      if (!['shrine', 'chest', 'gather', 'fishing', 'brazier', 'portal', 'raid_bell', 'signpost'].includes(pr.type)) continue;
       const d = dist(p.x, p.y, pr.x, pr.y);
       if (d < bestD) { bestD = d; best = pr; }
     }

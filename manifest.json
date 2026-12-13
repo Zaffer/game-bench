@@ -1,7 +1,8 @@
 {
+  "id": "ashen-crown",
   "name": "Ashen Crown: The Shattered Vale",
   "short_name": "Ashen Crown",
-  "description": "Isometric pixel-art hybrid roguelike action-adventure RPG with open world exploration, tactical combat, pets, trading card game, and WebRTC multiplayer.",
+  "description": "The Ashen Crown shattered across the Vale—reclaim its three Ember Shards, peer into the Spectral Veil, defend Havenbrook, and dethrone Malakor.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
