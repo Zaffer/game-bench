@@ -1,39 +1,141 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#191d27"><title>Brasswake — The Silent Beacon</title>
-<link rel="icon" href="./assets/compass.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
-</head>
-<body>
-<header id="mast">
- <div class="brand"><img src="./assets/compass.png" alt=""><h1>Brasswake</h1></div>
- <span class="divider chapter-div"></span><div class="chapter"><span>CHAPTER I</span><strong>The Silent Beacon</strong></div>
- <div class="stretch"></div>
- <div class="wallet"><span title="Crowns"><img src="./assets/coin.png" alt="Crowns"><b id="gold">120</b></span><span title="Aether shards"><img src="./assets/shard.png" alt="Aether shards"><b id="shards">6</b></span></div>
- <span class="divider"></span>
- <button class="top-icon" id="sound" aria-label="Toggle sound" title="Toggle sound"></button>
- <button class="top-icon" id="fullscreen" aria-label="Fullscreen" title="Fullscreen"></button>
- <button class="top-icon" id="menu" aria-label="Game menu" title="Game menu (Esc)"></button>
-</header>
-<main id="stage" aria-label="Brasswake game world">
- <canvas id="terrain" aria-label="Isometric island landscape"></canvas>
- <canvas id="world" tabindex="0" aria-label="Play field. Move with WASD or click the ground. Press E to interact."></canvas>
- <div id="vignette"></div><div id="markers"></div>
- <section class="vitals panel" aria-label="Skyfarer status">
-  <div class="portrait"><img src="./assets/portrait.webp" alt="Wren, the skyfarer"></div>
-  <div class="stats"><div class="stats-name"><strong>Wren</strong><span class="level" id="level">LV. 01</span></div>
-  <div class="meter hp"><i></i><span></span></div><div class="meter en"><i></i><span></span></div></div>
- </section>
- <button id="buddy" class="panel" title="Companion"><img src="./assets/pip.png" alt=""><strong>Pip</strong><span class="status-light"></span><small>Companion</small></button>
- <button id="mini" class="panel" title="Open world map (M)" aria-label="Open world map"><span class="minihead"><span class="status-light"></span><b id="areaName">Aerie Landing</b></span><canvas id="minimap" width="162" height="92"></canvas><span class="minifoot"><span id="areaType">Sanctuary</span><kbd>M</kbd></span></button>
- <button id="quest" class="panel" title="Open journal (J)"><span class="overline"><span class="diamond">◆</span> <span id="questLabel">STORY QUEST</span></span><strong id="questName">The Silent Beacon</strong><span id="questText"></span><span class="questarrow">›</span></button>
- <div id="hotbar" aria-label="Action bar"></div>
- <div id="utility"><button id="journal" title="Journal (J)"><img src="./assets/book.png" alt=""><span>Journal</span><kbd>J</kbd></button><button id="satchel" title="Satchel (I)"><img src="./assets/pack.png" alt=""><span>Satchel</span><kbd>I</kbd></button></div>
- <button id="context" hidden></button><div id="alert" role="status" aria-live="polite"></div>
- <div id="stick" aria-label="Touch movement"><i></i></div>
- <div id="modalLayer" hidden><section id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
-</main>
-<footer><span class="footloc"><i></i><b id="footArea">Aerie Landing</b><em></em><span id="footState">Sanctuary</span></span><div class="footcontrols"><span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>SPACE</kbd> Dodge</span></div><button id="help"><b>?</b> Controls</button></footer>
-<script src="./game.js" defer></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#191d27" />
+    <title>Brasswake — The Silent Beacon</title>
+    <link rel="icon" href="./assets/compass.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header id="mast">
+      <div class="brand">
+        <img src="./assets/compass.png" alt="" />
+        <h1>Brasswake</h1>
+      </div>
+      <span class="divider chapter-div"></span>
+      <div class="chapter">
+        <span>CHAPTER I</span><strong>The Silent Beacon</strong>
+      </div>
+      <div class="stretch"></div>
+      <div class="wallet">
+        <span title="Crowns"
+          ><img src="./assets/coin.png" alt="Crowns" /><b id="gold"
+            >120</b
+          ></span
+        ><span title="Aether shards"
+          ><img src="./assets/shard.png" alt="Aether shards" /><b id="shards"
+            >6</b
+          ></span
+        >
+      </div>
+      <span class="divider"></span>
+      <button
+        class="top-icon"
+        id="sound"
+        aria-label="Toggle sound"
+        title="Toggle sound"
+      ></button>
+      <button
+        class="top-icon"
+        id="fullscreen"
+        aria-label="Fullscreen"
+        title="Fullscreen"
+      ></button>
+      <button
+        class="top-icon"
+        id="menu"
+        aria-label="Game menu"
+        title="Game menu (Esc)"
+      ></button>
+    </header>
+    <main id="stage" aria-label="Brasswake game world">
+      <canvas id="terrain" aria-label="Isometric island landscape"></canvas>
+      <canvas
+        id="world"
+        tabindex="0"
+        aria-label="Play field. Move with WASD or click the ground. Press E to interact."
+      ></canvas>
+      <div id="vignette"></div>
+      <div id="markers"></div>
+      <section class="vitals panel" aria-label="Skyfarer status">
+        <div class="portrait">
+          <img src="./assets/portrait.webp" alt="Wren, the skyfarer" />
+        </div>
+        <div class="stats">
+          <div class="stats-name">
+            <strong>Wren</strong><span class="level" id="level">LV. 01</span>
+          </div>
+          <div class="meter hp"><i></i><span></span></div>
+          <div class="meter en"><i></i><span></span></div>
+        </div>
+      </section>
+      <button id="buddy" class="panel" title="Companion">
+        <img src="./assets/pip.png" alt="" /><strong>Pip</strong
+        ><span class="status-light"></span><small>Companion</small>
+      </button>
+      <button
+        id="mini"
+        class="panel"
+        title="Open world map (M)"
+        aria-label="Open world map"
+      >
+        <span class="minihead"
+          ><span class="status-light"></span
+          ><b id="areaName">Aerie Landing</b></span
+        ><canvas id="minimap" width="162" height="92"></canvas
+        ><span class="minifoot"
+          ><span id="areaType">Sanctuary</span><kbd>M</kbd></span
+        >
+      </button>
+      <button id="quest" class="panel" title="Open journal (J)">
+        <span class="overline"
+          ><span class="diamond">◆</span>
+          <span id="questLabel">STORY QUEST</span></span
+        ><strong id="questName">The Silent Beacon</strong
+        ><span id="questText"></span><span class="questarrow">›</span>
+      </button>
+      <div id="bossBar" class="panel" hidden>
+        <div><span>◆</span><b>Storm Warden</b><span>◆</span></div>
+        <i><b></b></i><small></small>
+      </div>
+      <div id="hotbar" aria-label="Action bar"></div>
+      <div id="utility">
+        <button id="journal" title="Journal (J)">
+          <img src="./assets/book.png" alt="" /><span>Journal</span
+          ><kbd>J</kbd></button
+        ><button id="satchel" title="Satchel (I)">
+          <img src="./assets/pack.png" alt="" /><span>Satchel</span><kbd>I</kbd>
+        </button>
+      </div>
+      <button id="context" hidden></button>
+      <div id="alert" role="status" aria-live="polite"></div>
+      <div id="stick" aria-label="Touch movement"><i></i></div>
+      <div id="modalLayer" hidden>
+        <section
+          id="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modalTitle"
+        ></section>
+      </div>
+    </main>
+    <footer>
+      <span class="footloc"
+        ><i></i><b id="footArea">Aerie Landing</b><em></em
+        ><span id="footState">Sanctuary</span></span
+      >
+      <div class="footcontrols">
+        <span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span
+        ><span><kbd>SPACE</kbd> Dodge</span>
+      </div>
+      <button id="help"><b>?</b> Controls</button>
+    </footer>
+    <script src="./game.js" defer></script>
+  </body>
+</html>
