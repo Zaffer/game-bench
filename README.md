@@ -16,10 +16,10 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 2. Add an entry to `games.json` and push `main`:
 
    ```json
-   { "slug": "game-name", "branch": "model-name", "model": "Full Model Name", "commit": "<full commit id>", "prompt": "0.1" }
+   { "slug": "game-name", "branch": "model-name", "model": "Full Model Name", "released": "2026-11-09", "commit": "<full commit id>", "prompt": "0.1" }
    ```
 
-The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
+The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
 The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 
@@ -30,6 +30,14 @@ An AI model plays each game and scores it against the prompt. The result is a fi
 ## The ranking
 
 People vote between two games once they have played both for five minutes, and the votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
+
+The votes only say how far apart two games are, so one game is the fixed point of the scale: the entry with `"reference": true` in `games.json` is 1500 for good, and every other score is a distance from it. A new game then doesn't move the scores of the old ones. Each score comes with the range it is in, 95 times in 100, and each game with the places it could have (like 1–2) until the votes tell it apart from its neighbours. A game that no votes join to the reference has no score.
+
+`MIN_RANK` in `worker/src/index.js` is the number of votes a game needs before it gets a place. It is 0 for now; set it to about 20 once there are enough players.
+
+## The scoreboard
+
+`/scoreboard/` shows the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. It has one chart for the votes and one for the AI play tests, and a table with all the numbers. It names the model behind each game, so it asks before it shows anything.
 
 The rank page also lists the saved games on the visitor's device, with their sizes, and can delete them one at a time.
 

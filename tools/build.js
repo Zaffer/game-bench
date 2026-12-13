@@ -1,14 +1,17 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, branch, model, commit, prompt, started?, title?, tagline? }
+// games.json entry: { slug, branch, model, released, commit, prompt, reference?, started?, title?, tagline? }
 //   slug    the folder the game is served from (the game's name, so the address doesn't say which model made it)
 //   branch  the model's branch
 //   model   the model's full name, as its maker's model card writes it; the branch name if left out
+//   released  the day the model came out (2026-11-09), for the scoreboard's chart over time
 //   commit  the entry is frozen at this commit
 //   prompt  the version of MEMO.md the game was made from
 //   started when the model was started, if that wasn't straight after the commit its branch began from
 //           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
+//   reference  true for the one game the scores are measured from: it is 1500 for good, and every
+//           other score is a distance from it (worker/src/stats.js)
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
 //
 // playtests/<slug>.json: what a model found when it played the game, shown on the game's card and in
@@ -150,10 +153,11 @@ const out = [];
 for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
   const dir = join(dist, g.slug);
-  if (existsSync(dir) || g.slug === 'api') throw new Error(`"${g.slug}" is used twice, or is a name the site uses itself`);
+  if (existsSync(dir) || ['api', 'scoreboard', 'shots'].includes(g.slug)) throw new Error(`"${g.slug}" is used twice, or is a name the site uses itself`);
   mkdirSync(dir);
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', g.commit]));
   if (!existsSync(join(dir, 'index.html'))) throw new Error(`${g.slug}: no index.html at ${g.commit}`);
+  if (g.released && Number.isNaN(Date.parse(`${g.released}T00:00:00Z`))) throw new Error(`${g.slug}: "${g.released}" is not a day`);
 
   const all = files(dir);
   const code = all.filter((f) => /\.(m?js|html|css)$/.test(f));
@@ -175,6 +179,7 @@ for (const g of games) {
     start: started,
     test: tested ? { ...play, score: play.scores.reduce((n, [, x]) => n + x, 0) / play.scores.length } : null,
     model: g.model || g.branch,
+    released: g.released || null,
     prompt: g.prompt,
     commit: g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),
@@ -189,5 +194,8 @@ for (const g of games) {
 }
 if (server) server.stop(true);
 
-writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, games: out }, null, 1));
+const references = games.filter((g) => g.reference);
+if (references.length > 1) throw new Error('Only one game can be the reference');
+const reference = references.length ? references[0].slug : null;
+writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, reference, games: out }, null, 1));
 console.log(`Wrote dist/ with ${out.length} games.`);

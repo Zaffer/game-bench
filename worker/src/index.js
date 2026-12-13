@@ -22,6 +22,10 @@ import { WORDS } from './words.js';
 import { games as gameStats, ratings, site, PLAYED } from './stats.js';
 
 const MIN_VOTE = 300; // seconds of play in each game of a pair before a vote on it counts
+// Votes a game needs before it gets a place in the ranking. 0: a game has a place from its first vote.
+// Set it to about 20 when there are enough players: until a game has that many votes it then shows
+// its score and its range, but no place, and it is not counted in the places of the other games.
+const MIN_RANK = 0;
 const MAX_SAVE = 250_000; // characters in one cloud save
 const STATS_AGE = 300; // seconds the statistics are cached
 
@@ -37,21 +41,24 @@ const isId = (s) => typeof s === 'string' && /^[a-z0-9-]{16,40}$/.test(s);
 const hash = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
   .map((b) => b.toString(16).padStart(2, '0')).join('');
 
-// The games that exist: the folders in the site's data.json, re-read every few minutes.
-// (GAMES, a comma-separated list, replaces it when developing.)
-let known = { at: 0, set: null };
-async function games(env) {
-  if (env.GAMES) return new Set(env.GAMES.split(','));
-  if (known.set && Date.now() - known.at < 300_000) return known.set;
+// The games that exist, and the one the scores are measured from: the folders and the reference
+// in the site's data.json, re-read every few minutes.
+// (GAMES, a comma-separated list, and REFERENCE replace them when developing.)
+let known = { at: 0, set: null, reference: null };
+async function catalog(env) {
+  if (env.GAMES) return { set: new Set(env.GAMES.split(',')), reference: env.REFERENCE || null };
+  if (known.set && Date.now() - known.at < 300_000) return known;
   try {
     const res = await fetch(`${env.SITE}/data.json`);
     if (!res.ok) throw new Error(res.status);
-    known = { at: Date.now(), set: new Set((await res.json()).games.map((g) => g.slug)) };
+    const data = await res.json();
+    known = { at: Date.now(), set: new Set(data.games.map((g) => g.slug)), reference: data.reference || null };
   } catch (e) {
     if (!known.set) throw new Refused(503, 'no-games');
   }
-  return known.set;
+  return known;
 }
+const games = async (env) => (await catalog(env)).set;
 
 async function game(env, slug) {
   if (typeof slug !== 'string' || !(await games(env)).has(slug)) throw new Refused(400, 'unknown-game');
@@ -121,14 +128,16 @@ async function stats(env) {
     JOIN play pa ON pa.person = v.person AND pa.game = v.a AND pa.seconds >= ?1
     JOIN play pb ON pb.person = v.person AND pb.game = v.b AND pb.seconds >= ?1
     GROUP BY v.a, v.b, v.winner`).bind(MIN_VOTE).all();
-  const live = await games(env);
+  const { set: live, reference } = await catalog(env);
   const now = Math.floor(Date.now() / 1000);
   const counted = plays.results.filter((p) => live.has(p.game));
   return {
     minVote: MIN_VOTE,
+    minRank: MIN_RANK,
+    reference,
     site: site(counted, now),
     games: gameStats(counted, now),
-    ratings: ratings(votes.results.filter((v) => live.has(v.a) && live.has(v.b))),
+    ratings: ratings(votes.results.filter((v) => live.has(v.a) && live.has(v.b)), { reference, min: MIN_RANK }),
     pairs: votes.results,
   };
 }

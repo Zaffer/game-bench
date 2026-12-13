@@ -45,7 +45,7 @@ function shuffle(list) {
 let repo;
 let api;
 let games = []; // in the order shown
-let stats = null; // from the data service: { minVote, games, ratings }
+let stats = null; // from the data service: { minVote, minRank, reference, site, games, ratings }
 const votes = {}; // "a|b" (a sorts first) → the game this visitor chose
 const shown = new Set(); // games whose model is shown
 let showAll = false;
@@ -120,7 +120,8 @@ function numbers(g) {
   const need = minVote();
   return block('Numbers',
     h('dl', { className: 'facts' },
-      fact('Score', r && num(r.score)),
+      fact('Score', r && r.score != null && num(r.score)),
+      fact('Score range', r && r.score != null && r.low !== r.high && `${num(r.low)} to ${num(r.high)}`),
       fact('Votes', r && num(r.votes)),
       fact('Players', s && num(s.players)),
       fact('Last 24 hours', s && num(s.day ?? 0)),
@@ -266,16 +267,20 @@ function voting() {
 
 // ---------------------------------------------------------------- the ranking
 
+// A game has a score when votes join it to the reference game, and a place when it has enough votes.
+const points = (r) => (r && r.score != null ? r.score : -1);
+const place = (r) => (r && r.ranked ? r.place : Infinity);
+
 function ranking() {
   const rows = games
     .map((g) => ({ g, s: stats.games[g.slug], r: stats.ratings[g.slug] }))
     .filter((x) => x.s || x.r || x.g.test)
-    .sort((x, y) => (y.r ? y.r.score : -1) - (x.r ? x.r.score : -1) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0));
+    .sort((x, y) => place(x.r) - place(y.r) || points(y.r) - points(x.r) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0));
   if (!rows.length) return [];
   const need = minVote();
   // more: only with all the numbers. extra: the first to go on a narrow screen.
   const columns = [
-    { name: 'Score', value: ({ r }) => r && num(r.score) },
+    { name: 'Score', value: ({ r }) => r && r.score != null && num(r.score) },
     { name: 'Votes', extra: true, value: ({ r }) => r && num(r.votes) },
     { name: 'Players', value: ({ s }) => s && num(s.players) },
     { name: '24 hours', more: true, value: ({ s }) => s && num(s.day ?? 0) },
@@ -288,28 +293,33 @@ function ranking() {
       : h('button', { type: 'button', className: 'quiet', title: 'Play the game first, if you can', onclick: () => look(g.slug, true) }, 'show')) },
   ].filter((c) => (wide || !c.more) && rows.some((row) => c.value(row))); // a column with nothing in it is left out
   const kind = (c) => `n${c.extra ? ' extra' : ''}`;
-  const ranked = rows.some((row) => row.r);
+  const ranked = rows.some((row) => row.r && row.r.ranked);
+  const voted = rows.some((row) => row.r);
+  const base = stats.reference && title(stats.reference);
   const all = stats.site;
   return [
     h('div', { className: 'bar' },
       h('h2', {}, 'Ranking'),
-      rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null),
+      h('div', { className: 'links' },
+        rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null,
+        h('a', { href: 'scoreboard/', title: 'This page shows which model made each game.' }, 'Scoreboard: the models over time'))),
     h('div', { className: 'scroll' },
       h('table', { className: wide ? 'wide' : '' },
         h('thead', {}, h('tr', {},
           ranked ? h('th', {}) : null, h('th', {}, 'Game'), h('th', {}, 'Made by'),
           columns.map((c) => h('th', { className: kind(c) }, c.name)))),
-        h('tbody', {}, rows.map((row, i) => h('tr', {},
-          ranked ? h('td', { className: 'place' }, row.r ? String(i + 1) : '') : null,
+        h('tbody', {}, rows.map((row) => h('tr', {},
+          ranked ? h('td', { className: 'place' }, row.r && row.r.ranked ? String(row.r.place) : '') : null,
           h('th', { scope: 'row' }, h('a', { href: `#${row.g.slug}` }, row.g.title)),
           h('td', { className: `model${visible(row.g.slug) ? ' known' : ''}` }, visible(row.g.slug) ? row.g.model : 'hidden'),
           columns.map((c) => h('td', { className: kind(c) }, c.value(row) || ''))))))),
-    ranked ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
+    voted ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
+    stats.minRank && voted ? h('p', { className: 'note' }, `A game gets a place when it has ${num(stats.minRank)} votes.`) : null,
     all && all.players ? h('p', { className: 'note' },
       `${count(all.players, 'player')} in all, ${num(all.day)} in the last 24 hours and ${num(all.month)} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
     h('details', {},
       h('summary', {}, 'How the ranking works'),
-      h('p', {}, `The score comes from the votes: 1500 is the middle, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
+      h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference game, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
       h('p', {}, '"Typical play" is the play time that half of the players reached. "Came back" is the share of players who played on more than one day.'),
       h('p', {}, '"AI test" is the score out of 10 that an AI model gave the game after it played it. The votes do not use it.')),
   ];

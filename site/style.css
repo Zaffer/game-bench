@@ -8,6 +8,7 @@
   --soft: #a59fb8;
   --accent: #ffb454;
   --on-accent: #1b1405;
+  --mark: #d4852a; /* the accent for the marks of a chart: a step that is clear on the panel */
   --radius: 14px;
 }
 @media (prefers-color-scheme: light) {
@@ -20,6 +21,7 @@
     --soft: #625c72;
     --accent: #b45309;
     --on-accent: #ffffff;
+    --mark: #b45309;
   }
 }
 
@@ -302,6 +304,51 @@ input {
 .saves { display: grid; gap: 0.5rem; }
 .saves li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 1rem; }
 .saves .n { color: var(--soft); font-size: 0.9rem; }
+
+/* ------------------------------------------------------------------ the scoreboard */
+
+.crumb { display: inline-flex; align-items: center; gap: 0.45rem; margin-bottom: 1.1rem; color: var(--soft); font-size: 0.9rem; font-weight: 650; text-decoration: none; }
+.crumb:hover { color: var(--text); }
+.crumb svg { width: 1em; height: 1em; fill: var(--accent); }
+.about { max-width: 44rem; margin: -0.5rem 0 1rem; }
+.chart { margin: 0; padding: 1rem 1rem 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.chart.empty { padding: 2.5rem 1.25rem; color: var(--soft); font-size: 0.95rem; text-align: center; }
+.plot { position: relative; }
+.plot svg { display: block; overflow: visible; }
+.plot text { font-size: 12px; fill: var(--soft); font-variant-numeric: tabular-nums; }
+.plot .name { fill: var(--text); font-weight: 600; }
+.plot .grid { stroke: var(--line); stroke-width: 1; }
+.plot .ref { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.plot .best { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.plot .range { stroke: var(--mark); stroke-width: 6; stroke-linecap: round; opacity: 0.28; }
+.plot .dot { fill: var(--mark); stroke: var(--panel); stroke-width: 2; }
+.plot .dot.on { stroke: var(--text); }
+.plot .hit { fill: transparent; cursor: default; outline-offset: -4px; }
+.tip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  min-width: 11rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+.tip strong { font-size: 1.15rem; line-height: 1.2; }
+.tip > span { color: var(--soft); }
+.tip dl { display: grid; gap: 0.1rem; margin: 0.45rem 0 0; }
+.tip dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.tip dt { color: var(--soft); }
+.tip dd { font-variant-numeric: tabular-nums; text-align: right; }
+.tag { margin-left: 0.5rem; padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 0.4rem; color: var(--soft); font-size: 0.72rem; font-weight: 500; }
+.gate { max-width: 34rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.gate p { margin: 0.5rem 0 1.1rem; color: var(--soft); }
+.links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.1rem; }
+.links a { color: var(--soft); font-size: 0.9rem; text-underline-offset: 0.2em; }
+.links a:hover { color: var(--text); }
 
 footer { margin-top: 4rem; padding-bottom: 2.5rem; color: var(--soft); font-size: 0.85rem; }
 footer p { max-width: 44rem; margin-bottom: 0.5rem; }
