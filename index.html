@@ -1,41 +1,56 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#102131">
-<title>Emberwake</title>
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icon192.png">
-<link rel="stylesheet" href="./style.css">
-</head>
-<body>
-<canvas id="world" aria-label="Emberwake adventure"></canvas>
-<div id="hud">
- <div id="vitals">
-  <div class="stats"><div class="name">Kael <span id="level"></span></div>
-   <div class="bar"><i id="health"></i><span></span></div>
-   <div class="bar"><i id="mana"></i><span></span></div>
-   <div id="xp"><i></i></div>
-  </div><div class="portrait"></div>
- </div>
- <div id="purse"><img src="./art/coin.png" alt="Gold"><span></span></div>
- <div id="location"></div>
- <div class="tools">
-  <button id="sound" title="Toggle audio"></button>
-  <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
- </div>
- <button id="radar" title="World map (M)"><canvas id="mini" width="168" height="168"></canvas><b>N</b></button>
- <button id="task"></button>
- <div id="dock"><button class="slot" id="map" title="World map"><img src="./art/map.png" alt="World map"><kbd>M</kbd></button><button class="slot" id="bag" title="Inventory"><img src="./art/bag.png" alt="Inventory"><kbd>B</kbd></button></div>
- <div id="hotbar"></div>
- <button id="use"></button>
- <div id="notice" role="status"></div>
- <div id="stick"><i></i></div>
- <div id="boss"></div>
- <div id="ally"></div>
-</div>
-<div id="shade" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
-<script type="module" src="./game.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#102131" />
+    <title>Emberwake</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon192.png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Emberwake adventure"></canvas>
+    <div id="hud">
+      <div id="vitals">
+        <div class="stats">
+          <div class="name">Kael <span id="level"></span></div>
+          <div class="bar"><i id="health"></i><span></span></div>
+          <div class="bar"><i id="mana"></i><span></span></div>
+          <div id="xp"><i></i></div>
+        </div>
+        <div class="portrait"></div>
+      </div>
+      <div id="purse"><img src="./art/coin.png" alt="Gold" /><span></span></div>
+      <div id="location"></div>
+      <div class="tools">
+        <button id="sound" title="Toggle audio"></button>
+        <button id="pause" title="Pause (Esc)" aria-label="Pause">
+          <svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z" /></svg>
+        </button>
+      </div>
+      <button id="radar" title="World map (M)">
+        <canvas id="mini" width="168" height="168"></canvas><b>N</b>
+      </button>
+      <button id="task"></button>
+      <div id="dock">
+        <button class="slot" id="map" title="World map">
+          <img src="./art/map.png" alt="World map" /><kbd>M</kbd></button
+        ><button class="slot" id="bag" title="Inventory">
+          <img src="./art/bag.png" alt="Inventory" /><kbd>B</kbd>
+        </button>
+      </div>
+      <div id="hotbar"></div>
+      <button id="use"></button>
+      <div id="notice" role="status"></div>
+      <div id="stick"><i></i></div>
+      <div id="boss"></div>
+      <div id="ally"></div>
+    </div>
+    <div id="shade" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+    <script type="module" src="./game.js"></script>
+  </body>
 </html>
