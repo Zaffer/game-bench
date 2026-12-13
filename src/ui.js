@@ -400,7 +400,7 @@ const ATTR_INFO = { might: ['Might', '+2% weapon damage'], grace: ['Grace', '+cr
 const BUILD = {
   inv(body, st, render) {
     const p = G.player, s = p.stats;
-    const detail = el('div', { class: 'box', style: { minHeight: '9rem' } });
+    const detail = el('div', { class: 'box detail' });
     const showItem = (it, where) => {
       detail.textContent = '';
       if (!it) { detail.append(el('div', { class: 'dim' }, 'Select an item to inspect it. Activate it twice to equip.')); return; }
@@ -503,7 +503,8 @@ const BUILD = {
       const tf = (x, y) => [Math.round(W / 2 + (x - y) * cx), Math.round(H / 2 - map.h * cy + (x + y) * cy)];
       drawIcons(g, map, tf, true);
       g.font = '8px Pixelify, monospace'; g.textAlign = 'center';
-      for (const z of map.zones || []) { const seen = map.explored[Math.floor(z[2]) * map.w + Math.floor(z[1])]; const [x, y] = tf(z[1], z[2] - (z[0] === 'Emberrest' ? 6 : 0)); g.lineWidth = 3; g.strokeStyle = '#0d0a12'; g.strokeText(seen ? z[0] : '???', x, y); g.fillStyle = seen ? '#fdeeb0' : '#6a5a80'; g.fillText(seen ? z[0] : '???', x, y); }
+      const put = []; // on a small map (a phone held upright) names that would run into one another are left out
+      for (const z of map.zones || []) { const seen = map.explored[Math.floor(z[2]) * map.w + Math.floor(z[1])]; const [x, y] = tf(z[1], z[2] - (z[0] === 'Emberrest' ? 6 : 0)); const t = seen ? z[0] : '???', hw = g.measureText(t).width / 2 + 2; if (put.some((q) => Math.abs(q[0] - x) < q[2] + hw && Math.abs(q[1] - y) < 9)) continue; put.push([x, y, hw]); g.lineWidth = 3; g.strokeStyle = '#0d0a12'; g.strokeText(t, x, y); g.fillStyle = seen ? '#fdeeb0' : '#6a5a80'; g.fillText(t, x, y); }
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);

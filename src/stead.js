@@ -173,7 +173,6 @@ function populate(map) {
   // against the siege, not against every pack in the district). Three squatters hold it until the hearth is lit.
   map.spawns = map.spawns.filter((sp) => sp.tag || !map.atStead(sp.x, sp.y, 13));
   for (const [dx, dy] of [[-2.5, 1.5], [1.5, 2.5], [2.5, -1.5]]) map.spawns.push({ x: s.cx + 0.5 + dx, y: s.cy + 0.5 + dy, mon: 'gloamling', level: 2, once: true, tag: 'steadpack', group: 9003, cond: () => !claimed() });
-  map.zones.push(['The Hearthstead', s.cx, s.cy + 9]);
   G.stead = G.stead && G.stead.F ? G.stead : steadFrom(G.steadSaved);
   G.steadSaved = null;
   // anything the world put on these tiles before the steading existed stays, and cannot be built over
@@ -373,6 +372,7 @@ function drawBar() {
     : el('div', { class: 'bb-info' }, el('b', { class: 'gold' }, sel.name), el('span', { class: 'bb-desc' }, ' — ' + sel.desc), ' ', el('span', { class: canPay(sel.cost) ? 'good' : 'bad' }, sel.seed ? `You carry ${have(sel.id)}.` : 'Costs ' + costText(sel.cost) + '.'), sel.comfort ? el('span', { class: 'dim' }, ` +${sel.comfort} Comfort.`) : null);
   bar.append(tabs, list, info, el('div', { class: 'bb-foot' }, `Comfort ${c.n}: ${c.name}` + (c.next ? ` (next at ${c.next})` : ''), B.msg && B.msgT > G.time ? el('span', { class: 'bad' }, ' · ' + B.msg) : null));
   B.sig = barSig();
+  const on = list.querySelector('.bb-p.on'); if (on && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, on.offsetLeft - list.clientWidth / 2 + on.offsetWidth / 2); // keep the chosen piece in view where the row scrolls
   if (s) s.sel = B.sel;
 }
 const barSig = () => { const p = G.player; return ['wood', 'stone', 'ore', 'hide', 'essence', 'herb', 'wheat', ...Object.keys(CROPS).map((k) => CROPS[k].seed)].map((k) => p.mats[k] || 0).join(',') + (B.msgT > G.time ? B.msg : ''); };

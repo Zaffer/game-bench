@@ -41,7 +41,7 @@ export function initActivities() {
     if (G.steadSiege) { toast('No rest while the Gloam is at the gate.', 'warn'); return; }
     const w = G.maps.world;
     panel({ title: camp.name, cls: 'mid', icon: 'camp', build: (b, api) => {
-      const camps = w.inter.filter((i) => i.kind === 'campfire' && i.lit && i !== camp);
+      const camps = w.inter.filter((i) => i.kind === 'campfire' && i.lit && i !== camp).sort((a, c) => (c.id === 'stead') - (a.id === 'stead')); // home first
       const left = el('div', { class: 'col' }, el('h3', {}, 'Rest'),
         el('button', { class: 'btn gold', 'data-k': 'rest', 'data-autofocus': true, onclick: () => { api.close(); doRest(camp); } }, 'Rest a while'),
         el('button', { class: 'btn', 'data-k': 'restn', onclick: () => { api.close(); doRest(camp, true); } }, 'Rest until nightfall ☾'),
@@ -65,9 +65,12 @@ export function initActivities() {
         const it = ITEMS[r.id], ok = hasMats(r.needs);
         list.append(el('button', { class: 'li', 'data-k': 'ck_' + r.id, disabled: !ok, onclick: () => { takeMats(r.needs); addMat(r.id, 1, true); sfx('cook'); toast('Cooked ' + it.name + '.', 'loot', it.icon); questEvent('cook', { id: r.id }); p.gainXp(Math.round(4 + p.level * 2)); api.refresh(); } }, ic(it.icon), el('div', { class: 'grow' }, it.name + (p.mats[r.id] ? ` (have ${p.mats[r.id]})` : ''), el('small', {}, it.desc), el('small', { class: ok ? 'good' : 'bad' }, 'Needs ' + needsText(r.needs)))));
       }
-      const foods = el('div', { class: 'row', style: { flexWrap: 'wrap' } });
-      for (const id in p.mats) if (p.mats[id] > 0 && ITEMS[id] && ITEMS[id].kind === 'food') foods.append(el('button', { class: 'btn small', 'data-k': 'eat_' + id, onclick: () => { p.mats[id]--; p.addBuff(ITEMS[id].buff); sfx('potion'); toast('You eat the ' + ITEMS[id].name + '.', 'info', ITEMS[id].icon); api.refresh(); } }, ic(ITEMS[id].icon), ` Eat ${ITEMS[id].name} (${p.mats[id]})`));
-      b.append(el('div', { class: 'col', style: { height: '100%' } }, el('div', { class: 'dim', style: { fontSize: '0.85rem' } }, 'Food grants a long-lasting boon. Only one meal is active at a time.'), list, foods.children.length ? el('h3', {}, 'In your pack') : null, foods));
+      const foods = el('div', { class: 'list scroll' });
+      for (const id in p.mats) if (p.mats[id] > 0 && ITEMS[id] && ITEMS[id].kind === 'food') foods.append(el('button', { class: 'li', 'data-k': 'eat_' + id, onclick: () => { p.mats[id]--; p.addBuff(ITEMS[id].buff); sfx('potion'); toast('You eat the ' + ITEMS[id].name + '.', 'info', ITEMS[id].icon); api.refresh(); } }, ic(ITEMS[id].icon), el('div', { class: 'grow' }, `Eat ${ITEMS[id].name}`), el('span', { class: 'r' }, '×' + p.mats[id])));
+      const eating = p.buffs.find((x) => x.id === 'food');
+      b.append(el('div', { class: 'cols' },
+        el('div', { class: 'col' }, el('div', { class: 'dim', style: { fontSize: '0.85rem' } }, 'Food grants a long-lasting boon. Only one meal is active at a time.'), list),
+        el('div', { class: 'col fix' }, el('h3', {}, 'In your pack'), foods.children.length ? foods : el('div', { class: 'dim' }, 'No food yet. Cook something.'), eating ? el('div', { class: 'box dim', style: { fontSize: '0.82rem' } }, `Active: ${eating.name} (${Math.ceil(eating.t / 60)} min left)`) : null)));
     } });
   };
 

@@ -23,7 +23,7 @@ button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focu
 .btn.gold { background: linear-gradient(#b8862e, #8a6420); border-color: #f2c14e; color: #fff8e0; }
 .btn.gold:hover:not(:disabled), .btn.gold:focus-visible { background: linear-gradient(#d09a38, #a07426); }
 .btn.danger { border-color: #a83a3a; color: #ffb0a8; }
-.btn.small { min-height: 1.8rem; padding: 0.2rem 0.5rem; font-size: 0.9rem; }
+.btn.small { min-height: 1.8rem; min-width: 2rem; padding: 0.2rem 0.5rem; font-size: 0.9rem; }
 
 /* ---------- HUD ---------- */
 /* --hud-inset (set in render.js resize) keeps the HUD in a centred 16:9 area on ultrawide screens; touch controls stay at the edges for thumbs */
@@ -162,6 +162,8 @@ html.compact #dlg-face { width: 3.6rem; height: 5rem; } html.compact #dlg-text {
 h3 { margin: 0 0 0.3rem; font-size: 1rem; color: var(--ui-gold); font-weight: 700; letter-spacing: 0.05em; }
 .dim { color: var(--ui-dim); } .gold { color: var(--ui-gold); } .good { color: var(--ui-green); } .bad { color: var(--ui-red); }
 .box { background: #1c1626; border: 0.1rem solid #3a3050; border-radius: 0.3rem; padding: 0.5rem; }
+.box.detail { flex: none; min-height: 9rem; max-height: 56%; overflow-y: auto; scrollbar-width: thin; } /* the bag's item card never crowds out the bag itself */
+html.compact .box.detail { min-height: 4.5rem; max-height: 46%; }
 .row { display: flex; align-items: center; gap: 0.5rem; }
 .grow { flex: 1; min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.9rem, 1fr)); gap: 0.25rem; }
@@ -247,7 +249,7 @@ html.compact .win { height: 100dvh; width: 100vw; border-radius: 0; border-width
 .bb-tab.rm.on { color: #ff9a8a; border-color: #e0524a; }
 .bb-mats { flex: 1; display: flex; gap: 0.6rem; justify-content: flex-end; font-size: 0.82rem; color: var(--ui-text); white-space: nowrap; }
 .bb-mats .ic { width: 1rem; height: 1rem; vertical-align: -0.2rem; }
-.bb-list { display: flex; gap: 0.25rem; overflow-x: auto; padding-bottom: 0.1rem; scrollbar-width: thin; }
+.bb-list { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .bb-p { flex: 0 0 auto; width: 4.9rem; min-height: 3.9rem; background: #1c1626; border: 0.1rem solid var(--ui-border); border-radius: 0.3rem; padding: 0.2rem 0.15rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.1rem; position: relative; color: var(--ui-text); }
 .bb-p .ic { width: 2rem; height: 2rem; object-fit: contain; image-rendering: pixelated; }
 .bb-p .nm { font-size: 0.66rem; line-height: 1.05; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -261,5 +263,5 @@ html.building #hint { bottom: calc(13.5rem + var(--sab)); }
 html.touch #buildbar { width: min(46rem, calc(100vw - 0.8rem - var(--sal) - var(--sar))); }
 html.touch.building #hint { bottom: auto; top: 22%; }
 html.portrait #buildbar, html.compact #buildbar { width: calc(100vw - 0.6rem - var(--sal) - var(--sar)); left: calc(0.3rem + var(--sal)); transform: none; }
-html.compact .bb-desc, html.portrait .bb-desc { display: none; } html.compact .bb-info, html.portrait .bb-info { min-height: 0; } html.compact .bb-p { min-height: 3.2rem; width: 4.6rem; } html.compact .bb-p .ic { width: 1.6rem; height: 1.6rem; }
+html.compact .bb-desc, html.portrait .bb-desc { display: none; } html.compact .bb-info, html.portrait .bb-info { min-height: 0; } html.compact .bb-list, html.portrait .bb-list { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.1rem; scrollbar-width: thin; } html.compact .bb-p { min-height: 3.2rem; width: 4.6rem; } html.compact .bb-p .ic { width: 1.6rem; height: 1.6rem; }
 #steadbtn { color: var(--ui-gold); border-color: #8a6a2a; }
