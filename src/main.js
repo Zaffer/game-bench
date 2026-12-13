@@ -27,7 +27,24 @@ import { initDuel, updateDuel } from './duel.js';
 import { initCoop, updateCoop } from './coop.js';
 import { initNet, updateNet } from './net.js';
 
-const SAVE_KEY = 'wickbound_save_v1', SET_KEY = 'wickbound_settings_v1';
+// The site's origin is shared with other games: everything this game stores starts with its id.
+const ID = 'wickbound';
+const SAVE_KEY = ID + ':save', SET_KEY = ID + ':settings';
+const SAVE_MAX = 100000; // characters; all of the game's stored data must stay under 100 kB
+// Earlier builds stored under wickbound_save_v1 / wickbound_settings_v1. Move those entries (they are this game's own)
+// to the prefixed names once; if both exist, the newer save wins.
+function migrateStorage() {
+  try {
+    for (const [old, key] of [['wickbound_save_v1', SAVE_KEY], ['wickbound_settings_v1', SET_KEY]]) {
+      const v = localStorage.getItem(old); if (v === null) continue;
+      const cur = localStorage.getItem(key);
+      let take = cur === null;
+      if (!take && key === SAVE_KEY) { try { take = (JSON.parse(v).t || 0) > (JSON.parse(cur).t || 0); } catch (e) { take = false; } }
+      if (take) localStorage.setItem(key, v);
+      localStorage.removeItem(old);
+    }
+  } catch (e) { /* storage unavailable: the game still runs, it just cannot save */ }
+}
 const DAY_LEN = 840;
 const screenRoot = () => document.getElementById('screen-root');
 G.isNight = isNight; G.xpToNext = xpToNext; G.frame = 0;
@@ -276,14 +293,24 @@ export function save(manual) {
     worldTier: G.worldTier || 0, riftBest: G.riftBest || 0, respawnId: G.respawnId, seed: w.seed, cinder: G.cinder, bounties: G.bounties, arenaRank: G.arenaRank || 0, cardWins: G.cardWins || {},
     pos: inWorld ? { x: p.x, y: p.y } : (G.returnPt || null), explored: packBits(w.explored), seen: w.inter.filter((i) => i.seen && i.id).map((i) => i.id),
   };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (manual) { toast('Game saved.', 'info'); sfx('uiClick'); } } catch (e) { if (manual) toast('Could not save: ' + e.message, 'warn'); }
+  try {
+    let str = JSON.stringify(data);
+    // A full bag, stash, card collection and homestead come to about a third of the budget. This is only a safety net:
+    // should a save ever outgrow it, the oldest stash items are left out rather than losing the whole save.
+    const room = SAVE_MAX - 2000 - (localStorage.getItem(SET_KEY) || '').length;
+    if (str.length > room) {
+      data.player = { ...data.player, stash: [...data.player.stash] };
+      while (str.length > room && data.player.stash.length) { data.player.stash.shift(); str = JSON.stringify(data); }
+      if (!G.saveWarned) { G.saveWarned = true; toast('Your stash is too large to save in full. Sell or salvage some gear.', 'warn'); }
+    }
+    localStorage.setItem(SAVE_KEY, str); G.saveSize = str.length;
+    if (manual) { toast('Game saved.', 'info'); sfx('uiClick'); }
+  } catch (e) { if (manual) toast('Could not save: ' + e.message, 'warn'); }
   return data;
 }
 G.save = save;
 function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 G.saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(G.settings)); } catch (e) { /* ignore */ } };
-G.exportSave = () => { save(); return localStorage.getItem(SAVE_KEY); };
-G.importSave = (str) => { const d = JSON.parse(str); if (!d || !d.player) throw new Error('Not a Wickbound save'); G.noSave = true; localStorage.setItem(SAVE_KEY, JSON.stringify(d)); location.href = location.pathname + '?continue'; };
 
 function resetState() {
   G.flags = {}; G.quests = {}; G.tracked = null; G.maps = {}; G.time = 0; G.dayTime = 0.31; G.worldTier = 0; G.riftBest = 0; G.rift = null; G.boss = null; G.cinder = null; G.bounties = null; G.arenaRank = 0; G.cardWins = {};
@@ -338,7 +365,7 @@ function titleScreen() {
   if (sv) menu.append(el('button', { class: 'btn gold', 'data-autofocus': true, onclick: () => { audioInit(); sfx('uiClick'); G.titleWorld = false; loadGame(sv); } }, `Continue · Lv ${sv.player.level} ${ORIGINS[sv.player.origin].name}`));
   menu.append(el('button', { class: 'btn' + (sv ? '' : ' gold'), 'data-autofocus': !sv, onclick: () => { audioInit(); sfx('uiClick'); const go = () => originScreen(); if (sv) confirmBox('Start a new game? Your current save will be overwritten.', go, 'New game'); else go(); } }, 'New Game'));
   menu.append(el('button', { class: 'btn', onclick: () => { audioInit(); helpPanel(); } }, 'How to Play'));
-  menu.append(el('div', { class: 'row appbtns' }, el('button', { class: 'btn small', 'data-k': 'xfer', onclick: () => { audioInit(); G.openSaveTools(); } }, 'Transfer save'), canFullscreen() && !isInstalled() ? fullscreenButton() : null, installButton()));
+  menu.append(el('div', { class: 'row appbtns' }, canFullscreen() && !isInstalled() ? fullscreenButton() : null, installButton()));
   const s = el('div', { class: 'screen title' }, el('div', { class: 'titletop' }, el('div', { class: 'logo' }, 'WICKBOUND'), el('div', { class: 'sublogo' }, 'CHAPTER ONE · THE HOLLOW LANTERN')), menu,
     el('div', { class: 'foot' }, 'An isometric action RPG roguelike · keyboard, mouse, touch & gamepad · everything you see and hear is generated in your browser' + (G.offlineReady ? ' · offline ready' : '')));
   screenRoot().textContent = ''; screenRoot().append(s);
@@ -469,6 +496,7 @@ function frame(t) {
 }
 
 async function boot() {
+  migrateStorage();
   try { Object.assign(G.settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) { /* ignore */ }
   const q = new URLSearchParams(location.search);
   if (q.has('agent')) G.agentMode = q.get('agent') !== '0';
@@ -504,7 +532,8 @@ function initOffline() {
     const f = document.querySelector('.title .foot'); if (f && !f.dataset.off) { f.dataset.off = 1; f.append(' · offline ready'); }
   });
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
-    const files = [...new Set([here, new URL('manifest.webmanifest', here).href, ...performance.getEntriesByType('resource').map((r) => r.name.split('#')[0]).filter((u) => u.startsWith(location.origin + '/') && !u.endsWith('/sw.js'))])];
+    const dir = new URL('./', here).href; // only this game's own folder goes in its cache: the origin is shared
+    const files = [...new Set([here, new URL('manifest.webmanifest', here).href, ...performance.getEntriesByType('resource').map((r) => r.name.split('#')[0]).filter((u) => u.startsWith(dir) && !u.endsWith('/sw.js'))])];
     if (reg.active) reg.active.postMessage({ cache: files });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }).catch(() => { /* offline support is optional */ });

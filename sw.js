@@ -1,11 +1,16 @@
 // Wickbound service worker: makes the game playable offline.
 // Network-first, so an online player always gets the newest files; the cache is only the fallback.
-const CACHE = 'wickbound-v1';
+// The origin is shared with other games: the cache name starts with this game's id, and only files of this
+// game's own folder (the worker's scope) are stored or answered from it.
+const ID = 'wickbound:';
+const CACHE = ID + 'v2';
+const SCOPE = new URL('./', self.location.href).href;
+const mine = (url) => url.startsWith(SCOPE);
 const SLOW_MS = 4000; // on a very slow connection, answer from the cache after this long
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.add('./')).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('wickbound-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => (k.startsWith(ID) || k.startsWith('wickbound-')) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Pages are stored without their query string (?continue, ?agent=1 … all serve the same document).
@@ -35,7 +40,7 @@ async function respond(req) {
 }
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.method !== 'GET' || !mine(req.url)) return;
   e.respondWith(respond(req));
 });
 
@@ -49,7 +54,7 @@ self.addEventListener('message', (e) => {
     let ok = 0;
     await Promise.all(d.cache.map(async (u) => {
       try {
-        if (new URL(u).origin !== self.location.origin) return;
+        if (!mine(new URL(u, SCOPE).href)) return;
         if (await cache.match(u)) { ok++; return; }
         const res = await fetch(u);
         if (res.ok) { await cache.put(u, res); ok++; }
