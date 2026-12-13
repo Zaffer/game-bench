@@ -133,13 +133,15 @@ const BREAK = 6 * 3600;
 //   built  the first run: its commits, the time from its start to its last commit, and its day
 //          (at: that last commit's time, to list the games by age).
 //          The start is the entry's "started" time if it has one, else the commit the branch began
-//          from (the last one it shares with main: the commit of the prompt, made as the model was
+//          from (the last one it shares with main, or its first commit: the commit of the prompt, made as the model was
 //          started). If that commit is a long break before the model's first commit, the model was
 //          started later than that, and the time is counted from its first commit.
 //   later  the commits after a long break, or null: { commits, date }
 const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
+// A branch with no history of its own (git worktree add --orphan) begins from its own first commit,
+// the one with only MEMO.md in it: that commit then has the part of the commit of the prompt.
 function work(commit, started) {
-  const base = git('merge-base', 'HEAD', commit);
+  const base = gitOk('merge-base', 'HEAD', commit) ? git('merge-base', 'HEAD', commit) : git('rev-list', '--max-parents=0', commit);
   const times = git('log', '--reverse', '--format=%ct', commit, `^${base}`).split('\n').filter(Boolean).map(Number);
   let first = times.findIndex((t, i) => i > 0 && t - times[i - 1] > BREAK);
   if (first < 0) first = times.length;
