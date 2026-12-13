@@ -35,7 +35,7 @@ A game can get stuck in a way that stops play: a window that can't be closed, a 
 
 - The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The game's own branch stays as its model made it.
 - The entry lists it: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix.
-- The play test stays a test of the model's own commit, and each fix takes 0.5 off its score (`FIX_COST` in `tools/build.js`). The game's page lists the fixes under "Fixed after completion".
+- The play test stays a test of the model's own commit, and each fix takes 0.5 off its score (`FIX_COST` in `tools/build.js`). The game's page logs the fixes at the end of its details, under "Fixes after completion".
 
 Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
 

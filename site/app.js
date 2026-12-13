@@ -26,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 // agent (or anyone) who reads the page as a document. Set before the page is drawn (index.html).
 const plain = document.documentElement.hasAttribute('data-plain');
 
-const count = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
+const count = (n, word, more = 's') => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : more}`;
 const size = (bytes) => (bytes < 1e6 ? `${Math.round(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
 const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
 const when = (ms) => new Date(ms).toLocaleString('en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -221,7 +221,7 @@ function playtest(g) {
   }
   return block('Agent play test',
     h('p', { className: 'score' }, h('strong', {}, t.score.toFixed(1)), h('span', {}, 'of 10')),
-    t.cost ? h('p', { className: 'cost' }, `${t.raw.toFixed(1)} from the play test, less ${t.cost.toFixed(1)} for ${count(g.fixes.length, 'fault')} that stopped play and had to be fixed after the model had finished.`) : null,
+    t.cost ? h('p', { className: 'cost' }, `${t.raw.toFixed(1)} from the play test, less ${t.cost.toFixed(1)} for ${count(g.fixes.length, 'fix', 'es')} after completion.`) : null,
     h('p', { className: 'says' }, t.summary),
     h('ul', { className: 'bars' }, t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n))))),
     t.faults && t.faults.length ? [h('p', {}, 'Faults it found:'), h('ul', { className: 'faults' }, t.faults.map((f) => h('li', {}, f)))] : null,
@@ -230,14 +230,14 @@ function playtest(g) {
     h('p', {}, h('button', { type: 'button', className: 'quiet', onclick: () => look(g.slug, false) }, 'Hide the score')));
 }
 
-// Faults that stopped play, fixed by us after the model had finished (fixes in games.json). The game
-// that is served has the fixes; the play test and its score are of the game as the model made it.
+// The log of fixes, at the end of the details: faults that stopped play, fixed by us after the model had
+// finished (fixes in games.json), oldest first. The game that is served has the fixes; the play test and
+// its score are of the game as the model made it.
 function fixed(g) {
   if (!g.fixes || !g.fixes.length) return null;
-  const one = g.fixes.length === 1;
-  return block('Fixed after completion',
-    h('p', {}, `This game got stuck in ${one ? 'a way' : 'ways'} that stopped play, so ${one ? 'it was' : 'they were'} fixed after its model had finished. You play the fixed game. Each fix takes ${fixCost} off the agent's score.`),
-    h('ul', { className: 'faults' }, g.fixes.map((f) => h('li', {}, f.what, ' ', h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, `Fixed ${day(f.date)}`)))));
+  return block('Fixes after completion',
+    h('ul', { className: 'faults' }, g.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`))),
+    h('p', { className: 'cost' }, `Faults that stopped play, fixed after the model had finished. Each one takes ${fixCost} off the agent's score.`));
 }
 
 // Who made the game, and how big the work was.
@@ -280,9 +280,9 @@ function details() {
       progress(g.slug),
       g.start && !g.start.ok ? h('p', { className: 'warn', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
       numbers(g),
-        fixed(g),
         playtest(g),
         maker(g),
+        fixed(g),
         pics.length && plain ? block('Pictures', h('p', {}, pics.map((src, i) => [i ? ', ' : '', h('a', { href: src }, `Picture ${i + 1}`)]))) : null)),
   ].filter(Boolean));
   if (!box.open) box.showModal();

@@ -246,7 +246,8 @@ dialog::backdrop { background: rgb(8 6 14 / 0.72); }
 .score strong { color: var(--text); font-size: 2rem; line-height: 1; letter-spacing: -0.02em; }
 .score span { color: var(--soft); font-size: 0.9rem; }
 .block p.says { color: var(--text); }
-.block p.cost { color: var(--soft); font-size: 0.88rem; margin-top: -0.3rem; }
+.block p.cost { color: var(--soft); font-size: 0.88rem; }
+.score + p.cost { margin-top: -0.3rem; }
 .bars { display: grid; gap: 0.3rem; font-size: 0.88rem; }
 .bars li { display: grid; grid-template-columns: 1fr minmax(4rem, 9rem) 1.2rem; align-items: center; gap: 0.8rem; color: var(--soft); }
 .bars b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
