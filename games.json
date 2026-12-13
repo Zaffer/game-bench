@@ -1,4 +1,5 @@
 [
-  { "slug": "wickbound", "model": "Claude Fable 5.2", "released": "2026-11-09", "reference": true, "commit": "92e075be66662b659f397445a47da5e8dbe46685", "prompt": "0.1" },
-  { "slug": "ashen-crown", "model": "Gemini 4 Neon", "released": "2026-11-18", "started": "2026-12-11T01:18:35-05:00", "commit": "0a50ef838e123c08c580585e1835764f36cec47a", "prompt": "0.1" }
+  { "slug": "wickbound", "model": "Claude Fable 5.2", "released": "2026-11-09", "reference": true, "commit": "56a139ce8c3db5cb7cc5d154962aec4fb3f56a86", "prompt": "0.2" },
+  { "slug": "ashen-crown", "model": "Gemini 4 Neon", "released": "2026-11-18", "started": "2026-12-11T01:18:35-05:00", "commit": "332bfaed86c40af7ae93d5773bb22ff9770e70a7", "prompt": "0.3" },
+  { "slug": "emberwake", "model": "GPT-6.3 Astra", "released": "2026-12-11", "commit": "90846c011c67dd4ea280e3ad20d8f46be90d9eb6", "prompt": "0.3" }
 ]
