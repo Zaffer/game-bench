@@ -559,6 +559,7 @@ class AshenCrownGame {
     this.player.x = arena.spawnX;
     this.player.y = arena.spawnY;
     this.player.moveTarget = null;
+    if (this.player2.active) { this.player2.x = arena.spawnX + 1; this.player2.y = arena.spawnY; }
     this.refillFlasks();
     audio.play('boss');
     this.showToast('ARENA DUEL STARTED! Parry, Dodge & unleash your build!');
