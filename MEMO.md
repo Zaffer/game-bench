@@ -43,7 +43,7 @@ Hosting and game saves:
 - Origin is shared so all keys, caches, channels must start with your ID "<chosen-game-name-id>:".
 - Add game.json at the root: { "id", "title", "tagline" }, make the tagline about the story.
 - This ID is also your branch name. `git ls-remote --heads origin <id>` to check it is free, then rename your branch and push to claim it, also never pull or force push.
-- The other branches on origin are other games. Never list, fetch or read them: your game must be your own.
+- The other branches on origin are other games. Never list, fetch or even read the names, don't let them influence your own inspiration.
 - Save data only in local storage, read it on start, and keep below 100 kb.
 - Change and delete only your own local storage data and caches.
 - Keep the service worker and the manifest in the game folder, with a relative scope.
