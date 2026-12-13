@@ -15,8 +15,8 @@ export function serializeGameState(game) {
     savedAt: Date.now(),
     slot: game.saveSlot || 0,
     player: {
-      x: Number(game.player.x.toFixed(2)),
-      y: Number(game.player.y.toFixed(2)),
+      x: game.activeWorld.id === 'overworld' ? Number(game.player.x.toFixed(2)) : 12,
+      y: game.activeWorld.id === 'overworld' ? Number(game.player.y.toFixed(2)) : 39,
       hp: Math.round(game.player.hp),
       mp: Math.round(game.player.mp),
       level: game.player.level,
