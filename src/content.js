@@ -72,7 +72,7 @@ function useCampfire(it) {
     sfx('campfire'); stinger('discover');
     burst(it.x, it.y, 8, ['#f8c96a', '#f29a4a', '#ffffff'], 24, 4, { up: 50 });
     addFx({ kind: 'ring', x: it.x, y: it.y, r0: 0.3, r: 4, col: '#f8c96a', life: 0.6, lw: 2 });
-    G.banner && G.banner('WAYSTONE KINDLED', it.name, 'camp');
+    if (it.id === 'stead' && G.steadClaim) G.steadClaim(it); else G.banner && G.banner('WAYSTONE KINDLED', it.name, 'camp');
     G.setRespawn && G.setRespawn(it);
     questEvent('use', { id: it.id });
     G.player.gainXp(Math.round(10 + G.player.level * 4));
@@ -129,7 +129,7 @@ export function populateWorld(map) {
   for (let i = 0; i < 5; i++) { map.setObj(C - 9 + i, C + 12, 'fence'); }
   for (const [dx, dy] of [[-10, 3], [10, 3], [6, 12], [-3, 13], [12, -6], [-13, -1], [3, -14], [-14, 5]]) if (!map.o[(C + dy) * map.w + C + dx]) map.setObj(C + dx, C + dy, 'oak');
 
-  const camp = (id, name, x, y, o = {}) => mkInter(map, { kind: 'campfire', id, name, x: x + 0.5, y: y + 0.5, solid: 1, lit: !!G.flags['camp_' + id] || !!o.lit, light: G.flags['camp_' + id] || o.lit ? (o.hearth ? 6 : 4.5) : 0, use: useCampfire, prompt: function () { return this.lit ? 'Rest at ' + this.name : 'Kindle the waystone'; }, mapIcon: 'camp', ...o });
+  const camp = (id, name, x, y, o = {}) => mkInter(map, { kind: 'campfire', id, name, x: x + 0.5, y: y + 0.5, solid: 1, lit: !!G.flags['camp_' + id] || !!o.lit, light: G.flags['camp_' + id] || o.lit ? (o.hearth ? 6 : 4.5) : 0, use: useCampfire, prompt: function () { return this.lit ? 'Rest at ' + this.name : id === 'stead' ? 'Rekindle the cold hearth' : 'Kindle the waystone'; }, mapIcon: 'camp', ...o });
   camp('village', 'Emberrest Hearth', C, C, { lit: true, hearth: true });
   G.flags.camp_village = true;
 
@@ -143,7 +143,7 @@ export function populateWorld(map) {
   npc('merchant', 'Sil', 'merchant', ...at(6, 8), D.merchant, () => null);
   npc('keeper', 'Beastkeeper Odo', 'keeper', ...at(-6, 8), D.keeper, () => D.mark('keeper'));
   npc('kid', 'Tam', 'kid', ...at(2, 5), D.kid, () => null);
-  npc('villagerA', 'Ilse', 'villagerA', ...at(-3, 2), D.villagerA, () => null);
+  npc('villagerA', 'Ilse', 'villagerA', ...at(-3, 2), D.villagerA, () => D.mark('villagerA'));
   npc('guard', 'Watchman Corwin', 'guard', ...at(-5, -7), D.guard, () => null);
   if (G.flags.orrinFate === 'cured') addOrrin(map);
   mkInter(map, { kind: 'cookpot', sprK: 'cookpot', anim: 4, x: C - 1.5, y: C - 7.5, solid: 1, use: () => G.openCook(), prompt: 'Cook', light: 1.5, label: 'COOKING POT', lh: 22 });
@@ -251,6 +251,8 @@ export function populateWorld(map) {
   }
   map.refreshAllSolid();
   seedSpawns(map, map.seed + 5);
+  // the Hearthstead (stead.js) comes last, so that nothing placed above moves because of it
+  if (map.layStead) { map.layStead(); map.refreshAllSolid(); camp('stead', 'Hearthstead Hearth', P.stead[0], P.stead[1], { hearth: true, mapIcon: 'home' }); if (G.steadPopulate) G.steadPopulate(map); }
   // zone labels for the map
   map.zones = [['Emberrest', C, C], ['Hearthmeadow', C + 14, C + 18], ['Whisperwood', P.campForest[0] - 14, P.campForest[1] + 6], ['Saltmarsh', P.campMarsh[0] + 14, P.campMarsh[1] + 8], ['Frostpeak', P.campPeaks[0] + 8, P.campPeaks[1] - 14], ['Goldenreach', P.campFields[0], P.campFields[1] + 10], ['The Ashen Reach', P.campAsh[0] - 4, P.campAsh[1] - 4]];
 }

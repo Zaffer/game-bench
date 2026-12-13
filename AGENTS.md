@@ -43,11 +43,34 @@ Coordinates are world tiles. Screen-north is (−x, −y); `quest.target.dir` gi
 `{interact:'nearest'|id}` · `{ui:n|'label text'}` · `{menu:'inv'|'skills'|'map'|'quests'|'pets'|'system'}` · `{close:true}` ·
 `{equipBest:true}` · `{spend:true}` · `{rest:true}` · `{travel:'campId'}` · `{track:'questId'}`
 
+The Hearthstead's hearth is a waystone with the id `stead`.
+
 ## Mini-games
 
 * **Kindle (cards):** `WB.kindle.state()`, `WB.kindle.actions()`, `WB.kindle.act(indexOrAction)`, `WB.kindle.suggest()`.
 * **Fishing:** one button does everything — `WB.fishing.press()`; `WB.fishing.state()` shows the phase and the marker.
 * **Arena:** `WB.arena.state()`, `WB.arena.move('strike'|'special'|'guard'|'swap')`.
+
+## The Hearthstead (farming and building)
+
+East of the village is a steading you can claim: `WB.act({ interact: 'stead' })` walks to its hearth and lights it
+(three gloamlings squat there first). `WB.state().stead` gives `{ claimed, hearth:[x,y], here, building, ripe, growing, siege }`.
+
+```js
+WB.stead.state()                 // from/to (its 15x15 tiles, world coordinates), pieces [{id, group, cost, affordable}],
+                                 // placed [{id,x,y}], plots [{id,x,y,crop,grown %,ripe,watered}], mats, comfort, siege
+WB.stead.plant('sunroot', x, y)  // sunroot | glow | wheat | spore | melon | star — tills the tile if needed
+WB.stead.build('fence', x, y)    // any piece id from state().pieces; returns true, or the reason it was refused
+WB.stead.remove(x, y)            // takes up what is there (full refund; rocks, stumps and brambles give materials)
+WB.stead.tend()                  // harvest everything ripe and water everything dry (stand on the steading)
+WB.stead.gather('wood')          // or 'stone': walks to the nearest tree / rock and strikes it three times
+WB.stead.siege(1)                // dare the Gloam: 3–5 waves; fight with the normal actions, stay near the hearth
+WB.stead.mode(true)              // the human build mode (cursor + palette); not needed for the calls above
+```
+
+Build and plant calls work while you stand on or beside the steading. Crops ripen with play time wherever you are;
+a plot is also an interactable (`{ interact: plot.id }`) that harvests, waters or plants like the Interact key does.
+Seeds, Timber and Fieldstone are sold by Sil (`merchant`) once the hearth is lit.
 
 ## Couch co-op (a second hero on the same screen)
 

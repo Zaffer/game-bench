@@ -255,6 +255,7 @@ export function updateHUD(dt) {
     let tr = '';
     const qid = G.tracked;
     if (G.duel) tr = G.duel.hud || '';
+    else if (G.steadSiege) tr = G.steadHud();
     else if (G.boss && G.boss.shield) tr = `<div class="qn">Gloam Shield</div><div class="qs">Relight two braziers to break it (${G.map.inter.filter((i) => i.king && i.lit).length}/2)</div>`;
     else if (G.rift) tr = `<div class="qn">Gloam Rift · Tier ${G.rift.tier}</div><div class="qs">${G.rift.bossUp ? 'Slay the Rift Guardian' : G.rift.exitOpen ? 'Enter the portal' : `Purge the Gloam: ${Math.floor(G.rift.progress * 100)}%`}</div>`;
     else if (qid && isActive(qid)) {
@@ -306,7 +307,7 @@ export function explore(map, px, py, r = 11, view = false) { // view: also chart
   }
   for (const it of map.inter) if (!it.seen && it.mapIcon && ((Math.abs(it.x - px) < 13 && Math.abs(it.y - py) < 13) || seen(it.x - px, it.y - py))) it.seen = true;
 }
-const ICON_COL = { camp: '#f29a4a', npc: '#f8e08a', dungeon: '#b783e6', chest: '#f2c14e', fish: '#5aa9e6', exit: '#f29a4a', brazier: '#f29a4a', tablet: '#fdeeb0', board: '#c8c2b4', arena: '#6cc56a', rift: '#b783e6' };
+const ICON_COL = { camp: '#f29a4a', npc: '#f8e08a', dungeon: '#b783e6', chest: '#f2c14e', fish: '#5aa9e6', exit: '#f29a4a', brazier: '#f29a4a', tablet: '#fdeeb0', board: '#c8c2b4', arena: '#6cc56a', rift: '#b783e6', home: '#7ad86a' };
 function drawIcons(g, map, tf, big) {
   const p = G.player;
   for (const it of map.inter) {
@@ -316,7 +317,7 @@ function drawIcons(g, map, tf, big) {
     if (it.kind === 'tablet' && it.read) continue;
     if (it.kind === 'brazier' && it.lit) continue;
     const [x, y] = tf(it.x, it.y);
-    const s = big ? (it.mapIcon === 'camp' || it.mapIcon === 'dungeon' ? 3 : 2) : 2;
+    const s = big ? (it.mapIcon === 'camp' || it.mapIcon === 'home' || it.mapIcon === 'dungeon' ? 3 : 2) : 2;
     g.fillStyle = '#0d0a12'; g.fillRect(x - s - 1, y - s - 1, s * 2 + 2, s * 2 + 2);
     g.fillStyle = it.kind === 'campfire' && !it.lit ? '#7a5a4a' : ICON_COL[it.mapIcon] || '#fff'; g.fillRect(x - s, y - s, s * 2, s * 2);
   }
@@ -486,7 +487,7 @@ const BUILD = {
     const cv = el('canvas');
     const wrap = el('div', { class: 'mapwrap' }, cv);
     const legend = el('div', { class: 'legend' });
-    for (const [k, n] of [['camp', 'Waystone'], ['npc', 'Person'], ['dungeon', 'Dungeon'], ['chest', 'Chest'], ['fish', 'Fishing'], ['tablet', 'Tablet']]) legend.append(el('span', {}, el('i', { style: { background: ICON_COL[k] } }), n));
+    for (const [k, n] of [['camp', 'Waystone'], ['home', 'Hearthstead'], ['npc', 'Person'], ['dungeon', 'Dungeon'], ['chest', 'Chest'], ['fish', 'Fishing'], ['tablet', 'Tablet']]) legend.append(el('span', {}, el('i', { style: { background: ICON_COL[k] } }), n));
     legend.append(el('span', {}, el('i', { style: { background: '#fff' } }), 'You'), el('span', {}, el('i', { style: { background: 'transparent', border: '2px solid #f2c14e', borderRadius: 0 } }), 'Quest'));
     body.append(el('div', { class: 'col', style: { height: '100%' } }, el('div', { class: 'row' }, el('h3', { class: 'grow' }, map.outdoor ? 'The Island of Vael' : map.name), el('span', { class: 'dim', style: { fontSize: '0.8rem' } }, 'Rest at a waystone to travel between them')), wrap, legend));
     const draw = () => {
@@ -551,7 +552,7 @@ const BUILD = {
       el('div', { style: { margin: '0.4rem 0' } }, el('b', { class: 'gold' }, ab.name + ': '), ab.desc), def.evo ? el('div', { class: 'dim', style: { fontSize: '0.82rem' } }, `Evolves at level ${def.evoAt}.`) : null);
     const row = el('div', { class: 'row', style: { flexWrap: 'wrap', marginTop: '0.4rem' } });
     row.append(el('button', { class: 'btn gold small', 'data-k': 'petact', disabled: p.activePet === st.sel, onclick: () => { setActivePet(st.sel); sfx('tame'); render(); } }, 'Make active'));
-    for (const id of ['treat', 'meat', 'spore', 'fish_minnow', 'fish_perch', 'fish_eel', 'fish_ice']) if (p.mats[id] > 0) row.append(el('button', { class: 'btn small', 'data-k': 'feed_' + id, onclick: () => { feedPet(pet, id); render(); } }, ic(ITEMS[id].icon), ` Feed ${ITEMS[id].name} (${p.mats[id]})`));
+    for (const id of ['treat', 'meat', 'spore', 'sunroot', 'melon', 'fish_minnow', 'fish_perch', 'fish_eel', 'fish_ice']) if (p.mats[id] > 0) row.append(el('button', { class: 'btn small', 'data-k': 'feed_' + id, onclick: () => { feedPet(pet, id); render(); } }, ic(ITEMS[id].icon), ` Feed ${ITEMS[id].name} (${p.mats[id]})`));
     if (p.pets.length > 1) row.append(el('button', { class: 'btn small danger', 'data-k': 'petrel', onclick: () => confirmBox(`Release ${pet.name} back into the wild?`, () => { p.pets.splice(st.sel, 1); if (p.activePet === st.sel) setActivePet(0); else if (p.activePet > st.sel) p.activePet--; st.sel = 0; render(); }) }, 'Release'));
     det.append(row);
     body.append(el('div', { class: 'cols' }, el('div', { class: 'col scroll' }, el('h3', {}, `Companions ${p.pets.length}/8`), list), el('div', { class: 'col' }, det, el('div', { class: 'box dim', style: { fontSize: '0.8rem' } }, 'Your active companion fights beside you and gains experience with you. Feed fish for life, meat for attack, sporecaps for speed. Enter the Arena in Emberrest for turn-based league battles.'))));
@@ -571,7 +572,7 @@ const BUILD = {
       el('label', { class: 'opt' }, el('span', {}, 'Mouse'), el('select', { 'data-k': 'set_mouse', onchange: (e) => { S.mouseMode = e.target.value; G.saveSettings && G.saveSettings(); } }, ...[['auto', 'Auto (click-to-move until you use WASD)'], ['classic', 'Classic: click to move / attack'], ['action', 'Action: click always attacks']].map(([v, t]) => el('option', { value: v, selected: S.mouseMode === v }, t)))),
       el('h3', { style: { marginTop: '0.6rem' } }, 'Game'),
       el('div', { class: 'row', style: { flexWrap: 'wrap' } }, el('button', { class: 'btn gold', 'data-k': 'save', onclick: () => { G.save && G.save(true); } }, 'Save now'), el('button', { class: 'btn', 'data-k': 'mp', onclick: () => G.openMultiplayer && G.openMultiplayer() }, 'Multiplayer'), installButton('btn'), el('button', { class: 'btn danger', 'data-k': 'quit', onclick: () => confirmBox('Return to the title screen? Your progress is saved.', () => { closeAll(); G.toTitle && G.toTitle(); }) }, 'Title screen')));
-    const kb = [['Move', 'W A S D / arrows — or click the ground'], ['Attack', 'J or left click (hold)'], ['Dodge-roll', 'Space / Shift'], ['Skills', '1 2 3 4 (right click = 1)'], ['Flask', 'Q'], ['Interact', 'E / F / Enter'], ['Companion / Tame', 'R'], ['Bag · Skills · Map · Journal · Pets · Deck', 'I · K · M · L · P · C'], ['Menu / Close', 'Esc']];
+    const kb = [['Move', 'W A S D / arrows — or click the ground'], ['Attack', 'J or left click (hold)'], ['Dodge-roll', 'Space / Shift'], ['Skills', '1 2 3 4 (right click = 1)'], ['Flask', 'Q'], ['Interact', 'E / F / Enter'], ['Companion / Tame', 'R'], ['Build & plant (at your Hearthstead)', 'B'], ['Bag · Skills · Map · Journal · Pets · Deck', 'I · K · M · L · P · C'], ['Menu / Close', 'Esc']];
     const pad = [['Move / Aim', 'Left stick / Right stick'], ['Attack · Dodge', 'A · B'], ['Interact · Flask', 'X · Y'], ['Skills', 'LB RB LT RT'], ['Companion', 'D-pad down'], ['Bag · Journal · Skills', 'D-pad up · left · right'], ['Map · Menu', 'Select · Start']];
     const tbl = (rows) => el('table', {}, ...rows.map(([a, b]) => el('tr', {}, el('td', { class: 'dim' }, a), el('td', {}, b))));
     const right = el('div', { class: 'col scroll help' }, el('h3', {}, 'Keyboard & mouse'), tbl(kb), el('h3', { style: { marginTop: '0.5rem' } }, 'Gamepad'), tbl(pad), el('h3', { style: { marginTop: '0.5rem' } }, 'Touch'), el('div', {}, 'Drag on the left half to move. Buttons on the right. Tap the world to walk, attack or use.'),

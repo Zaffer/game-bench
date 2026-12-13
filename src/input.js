@@ -2,10 +2,10 @@
 import { G } from './state.js';
 import { clientToWorld } from './render.js';
 
-export const ACTIONS = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'flask', 'interact', 'pet', 'inv', 'skills', 'map', 'quests', 'pets', 'cards', 'pause', 'help'];
+export const ACTIONS = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'flask', 'interact', 'pet', 'inv', 'skills', 'map', 'quests', 'pets', 'cards', 'pause', 'help', 'build'];
 const KEYMAP = {
   KeyJ: 'attack', Space: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', Digit1: 'skill1', Digit2: 'skill2', Digit3: 'skill3', Digit4: 'skill4',
-  KeyQ: 'flask', KeyE: 'interact', KeyF: 'interact', KeyR: 'pet', KeyI: 'inv', Tab: 'inv', KeyK: 'skills', KeyM: 'map', KeyL: 'quests', KeyP: 'pets', KeyC: 'cards', Escape: 'pause', KeyH: 'help',
+  KeyQ: 'flask', KeyE: 'interact', KeyF: 'interact', KeyR: 'pet', KeyI: 'inv', Tab: 'inv', KeyK: 'skills', KeyM: 'map', KeyL: 'quests', KeyP: 'pets', KeyC: 'cards', Escape: 'pause', KeyH: 'help', KeyB: 'build',
   Numpad1: 'skill1', Numpad2: 'skill2', Numpad3: 'skill3', Numpad4: 'skill4', Enter: 'interact',
 };
 const MOVE_KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -33,7 +33,7 @@ export const Input = {
 function press(a) { if (!Input.held[a]) Input.pressed[a] = true; Input.held[a] = true; }
 function release(a) { Input.held[a] = false; }
 export function consume(a) { const v = !!Input.pressed[a]; Input.pressed[a] = false; return v; }
-export function endFrame() { for (const k in Input.pressed) Input.pressed[k] = false; Input.mouse.pressed = false; Input.tap = null; Input.virtual.pressed = {}; }
+export function endFrame() { for (const k in Input.pressed) Input.pressed[k] = false; Input.mouse.pressed = false; Input.mouse.rpressed = false; Input.tap = null; Input.virtual.pressed = {}; }
 
 let onFirstGesture = null;
 export function initInput(canvas, opts = {}) {
@@ -70,7 +70,7 @@ export function initInput(canvas, opts = {}) {
     gesture(); Input.device = 'mouse'; Input.mouse.seen = true;
     Input.mouse.x = e.clientX; Input.mouse.y = e.clientY; Input.mouse.shift = e.shiftKey;
     if (e.button === 0) { Input.mouse.down = true; Input.mouse.pressed = true; }
-    else if (e.button === 2) { Input.mouse.rdown = true; press('skill1'); }
+    else if (e.button === 2) { Input.mouse.rdown = true; Input.mouse.rpressed = true; press('skill1'); }
     e.preventDefault();
   });
   window.addEventListener('mouseup', (e) => { if (e.button === 0) Input.mouse.down = false; else if (e.button === 2) { Input.mouse.rdown = false; release('skill1'); } });
@@ -84,7 +84,7 @@ export function initInput(canvas, opts = {}) {
     gesture(); Input.device = 'touch'; document.documentElement.classList.add('touch');
     for (const t of e.changedTouches) {
       if (!Input.stick.active && t.clientX < window.innerWidth * 0.45) {
-        Object.assign(Input.stick, { active: true, id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 });
+        Object.assign(Input.stick, { active: true, id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0, t0: performance.now(), far: 0 });
       } else if (!Input.uiActive) {
         const [wx, wy] = clientToWorld(t.clientX, t.clientY);
         Input.tap = { wx, wy };
@@ -96,11 +96,19 @@ export function initInput(canvas, opts = {}) {
     for (const t of e.changedTouches) if (Input.stick.active && t.identifier === Input.stick.id) {
       let dx = (t.clientX - Input.stick.ox) / 44, dy = (t.clientY - Input.stick.oy) / 44;
       const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-      Input.stick.x = dx; Input.stick.y = dy;
+      Input.stick.x = dx; Input.stick.y = dy; Input.stick.far = Math.max(Input.stick.far || 0, l);
     }
     showStick(); e.preventDefault();
   }, { passive: false });
-  const tend = (e) => { for (const t of e.changedTouches) if (t.identifier === Input.stick.id) { Input.stick.active = false; Input.stick.x = Input.stick.y = 0; } showStick(); };
+  const tend = (e) => {
+    for (const t of e.changedTouches) if (t.identifier === Input.stick.id) {
+      const s = Input.stick;
+      // while building, a quick tap on the stick's side of the screen is a tap on that tile, not a nudge of the stick
+      if (G.building && s.active && !Input.uiActive && performance.now() - s.t0 < 300 && (s.far || 0) < 0.25) { const [wx, wy] = clientToWorld(s.ox, s.oy); Input.tap = { wx, wy }; }
+      s.active = false; s.x = s.y = 0;
+    }
+    showStick();
+  };
   canvas.addEventListener('touchend', tend); canvas.addEventListener('touchcancel', tend);
 
   // on-screen action buttons (data-act="attack" etc.)
@@ -171,7 +179,7 @@ export function screenDirToWorld(sx, sy) {
 // names of the control glyphs for prompts, by device
 export function glyph(action) {
   const d = Input.device;
-  const kb = { attack: 'J / Click', dodge: 'Space', skill1: '1', skill2: '2', skill3: '3', skill4: '4', flask: 'Q', interact: 'E', pet: 'R', inv: 'I', skills: 'K', map: 'M', quests: 'L', pets: 'P', cards: 'C', pause: 'Esc' };
+  const kb = { attack: 'J / Click', dodge: 'Space', skill1: '1', skill2: '2', skill3: '3', skill4: '4', flask: 'Q', interact: 'E', pet: 'R', inv: 'I', skills: 'K', map: 'M', quests: 'L', pets: 'P', cards: 'C', pause: 'Esc', build: 'B' };
   const pad = { attack: 'A', dodge: 'B', skill1: 'LB', skill2: 'RB', skill3: 'LT', skill4: 'RT', flask: 'Y', interact: 'X', pet: 'D-Down', inv: 'D-Up', skills: 'D-Right', map: 'Select', quests: 'D-Left', pause: 'Start' };
   if (d === 'pad') return pad[action] || '';
   if (d === 'touch') return '';

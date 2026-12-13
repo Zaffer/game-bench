@@ -23,6 +23,9 @@ creeping in. Relight the three Beacons, cross the Ashen Reach, and decide what b
 * **A slower pace when you want one** — fishing, cooking, gathering, bounties, side quests with choices,
   taming and training companions, a turn-based companion league, and **Kindle**, a full lane-based card game
   whose cards drop from the monsters they depict.
+* **A home of your own** — claim the abandoned **Hearthstead** east of the village: till soil and grow six crops,
+  build with timber and fieldstone you knock out of trees and rocks, furnish it for a Well Rested bonus, and
+  dare the Gloam to besiege it. See [The Hearthstead](#the-hearthstead).
 * **Replayable** — three starting origins, two endings, a *Shuffled World* option that reshapes the land and
   every dungeon while keeping the story, three difficulty settings, and loot that never rolls the same way twice.
 * **Endgame** — after the chapter's ending: Gloam Rifts (procedural roguelike runs with run-only boons and scaling
@@ -34,14 +37,21 @@ Wickbound is an installable web app (PWA). In Chrome on Android open the page, t
 
 The game also works **offline**: after one visit with a connection, a service worker ([sw.js](sw.js)) keeps every file cached (the title screen shows "offline ready"). It always prefers the network, so online players get updates immediately. Saves live in the browser's local storage. Only multiplayer needs a connection.
 
-## Moving your save to another device
+## Saves and hosting
 
-There are no accounts; progress is stored in the browser. Open **Transfer save** (title screen, or Menu → Transfer save) on both devices:
+Progress is kept in the browser's local storage and read when the game starts; there are no accounts.
+The game is made to share a web origin with other games, so everything it stores or names starts with its id:
 
-1. On the device that has the save, press **Show a transfer code**.
-2. On the other device, type the 6-character code and press **Receive**, then **Load this save**.
+| What | Name |
+|---|---|
+| Save, settings (local storage) | `wickbound:save`, `wickbound:settings` |
+| Offline cache | `wickbound:v2` (only files from the game's own folder go in it) |
+| Multiplayer app id and rooms | `wickbound:chapter-one`, `wickbound:<room code>` |
 
-The save goes directly from one device to the other over an encrypted WebRTC connection (both need to be online). The same screen can also save the game to a file, share it, load a file, or copy it as text. Loading a save replaces the one on that device — it is a copy, not a sync.
+It never reads, changes or deletes another game's entries. A save is 10–15 kB in normal play and about 40 kB with
+every bag, stash, collection and homestead tile full; a safety check keeps it under 100 kB whatever happens.
+Saves from before the prefix (`wickbound_save_v1`) are moved to the new name the first time the game starts.
+[game.json](game.json) names the game for a host page, and `screen1.jpg`–`screen3.jpg` are its promo pictures.
 
 ## Controls
 
@@ -54,6 +64,7 @@ The save goes directly from one device to the other over an encrypted WebRTC con
 | Flask | `Q` | `Y` | Flask button |
 | Interact | `E` / `F` / `Enter` | `X` | USE, or tap the thing |
 | Companion / tame | `R` | D-pad down | Paw button |
+| Build & plant (at your Hearthstead) | `B` | Rest at the hearth → Build & plant | **Build** button (top) |
 | Bag · Skills · Map · Journal · Pets · Deck | `I` `K` `M` `L` `P` `C` | D-pad / Select | Top buttons |
 | Menu | `Esc` | Start | Key button |
 
@@ -62,6 +73,31 @@ Every menu is navigable with arrows / d-pad and Enter / `A`. The interface scale
 **Ultrawide monitors** (21:9, 32:9) show the same height of world as a 16:9 screen and more to the sides; monsters wake
 and appear beyond the wider view. The HUD stays in a centred 16:9 area so your bars and minimap are near the action —
 **Menu → Settings → HUD width** spreads it out to the screen edges if you prefer, and **Camera zoom** works at any shape.
+
+## The Hearthstead
+
+Talk to **Ilse** in Emberrest once the Elder has sent you on your way (or just walk east along the cart track).
+Her grandmother's steading has stood empty since the Gloam came: drive out the gloamlings, rekindle the cold
+hearth, and its 15 × 15 tiles are yours. The hearth is a waystone like any other — rest, travel, respawn.
+
+* **Materials.** Any attack that lands on a tree gives **Timber**, on a rock **Fieldstone** (three hits, then it needs
+  a few minutes). Clearing the steading's brambles, stumps, rocks and ruined walls pays the same. Sil sells both.
+* **Build mode** (`B`, the **Build** button, or the hearth). A cursor moves over the tiles — mouse, `WASD`, left
+  stick, or just tap a tile — and four groups of pieces sit in a bar at the bottom:
+  **Farm** (tilled soil, seeds, well, scarecrow, beehive), **Build** (fence, hedge, low and full stone walls,
+  cobbles, boardwalk), **Comfort** (lamp, flower box, bench, table, barrel, crate, hay, pot, banner, tent, statue)
+  and **Works** (stash chest, cooking pot, ward-lantern). Place with click / `J` / `A`, take up with right-click /
+  `E` / `X`; hold the button and slide to lay a row. Everything you take up is refunded in full.
+* **Farming.** Sunroot, Glowleaf, Emberwheat, Sporecap, Moonmelon and Starbloom ripen in 2½–10 minutes of play,
+  wherever you are; the game tells you when something is ripe. One press of Interact harvests (or waters) the whole
+  patch around you. Watered crops grow half again as fast, and a Well waters everything within two tiles for you.
+  Crops resow themselves; harvests sometimes return a spare seed. Cook them (four new recipes: Roast Sunroot,
+  Hearthbread, Moonmelon Tart, Starbloom Elixir), sell them, or feed them to a companion.
+* **Comfort.** Furniture adds Comfort (variety counts — the fifth barrel adds nothing). Resting at a comfortable
+  hearth leaves you **Well Rested**: up to +20% experience and +40 life for ten minutes.
+* **Sieges.** *Dare the Gloam* at your hearth and waves of night-things come for the steading. Ward-lanterns burn
+  whatever comes within five tiles and walls turn what walks; nothing you built can be harmed. Each tier you break
+  opens the next (eight in all) and pays gold, gear, Gloam Essence and Starbloom Seeds — and Rift Shards in the endgame.
 
 ## For AI agents
 
@@ -122,11 +158,14 @@ src/combat.js         damage, statuses, projectiles, telegraphed zones
 src/player.js skills.js monsters.js bosses.js pets.js items.js
 src/quests.js story.js content.js      quests, dialogue, world population
 src/ui.js activities.js arena.js rift.js kindle.js cards.js
+src/stead.js          the Hearthstead: farming, build mode, comfort, sieges, timber and fieldstone
+src/sprites_stead.js  its crops, pieces and item icons
 src/audio.js          procedural sound effects and music
 src/agent.js          the WB agent interface, combat assist and autopilot
-src/net.js            optional WebRTC presence
+src/net.js            optional WebRTC presence (src/vendor/trystero-torrent.js is the bundled WebRTC library, MIT)
 src/duel.js           player-versus-player duels (arena, opponent sync, hit rules, rounds, rating)
 src/coop.js           couch co-op: second hero on the same screen (input, camera, revive, scaling)
+sw.js manifest.webmanifest game.json screen1-3.jpg   offline worker, app manifest, host page data and pictures
 dev/                  sprite-sheet and world viewers used during development
 ```
 

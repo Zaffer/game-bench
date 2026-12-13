@@ -418,6 +418,7 @@ export function render(dt) {
   for (const e of G.ents) if (e.overhead) { const [sx, sy] = toScreen(e.x, e.y, e.z || 0); if (sx > -40 && sy > -20 && sx < R.W + 40 && sy < R.H + 60) e.overhead(ctx, sx, sy, R); }
   for (const it of map.inter) if (it.overhead && !it.hidden) { const [sx, sy] = toScreen(it.x, it.y); if (sx > -40 && sy > -20 && sx < R.W + 40 && sy < R.H + 60) it.overhead(ctx, sx, sy, R); }
   for (const d of G.drops) if (d.overhead) { const [sx, sy] = toScreen(d.x, d.y); if (sx > -40 && sy > -20 && sx < R.W + 40 && sy < R.H + 40) d.overhead(ctx, sx, sy, R); }
+  if (G.drawOver) G.drawOver(ctx); // build mode: the cursor tile and a ghost of the piece
   if (G.net && G.net.peers) for (const id in G.net.peers) { const p = G.net.peers[id]; if (p.map === map.id && p.render) { const [sx, sy] = toScreen(p.x, p.y); p.render(ctx, sx, sy, R); } }
   for (const f of G.floaters) {
     const [sx, sy] = toScreen(f.x, f.y, f.z);

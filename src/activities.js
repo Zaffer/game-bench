@@ -27,6 +27,7 @@ export function doRest(camp, untilNight) {
   resetSpawns(G.map);
   G.respawnId = camp.id;
   G.shopStock = null;
+  if (camp.id === 'stead' && G.steadRested) G.steadRested();
   R.fade = 1; R.fadeTarget = 0;
   sfx('campfire'); sfx('heal');
   burst(p.x, p.y, 10, ['#f8c96a', '#6cc56a'], 20, 3, { up: 50 });
@@ -37,6 +38,7 @@ export function doRest(camp, untilNight) {
 
 export function initActivities() {
   G.openRest = (camp) => {
+    if (G.steadSiege) { toast('No rest while the Gloam is at the gate.', 'warn'); return; }
     const w = G.maps.world;
     panel({ title: camp.name, cls: 'mid', icon: 'camp', build: (b, api) => {
       const camps = w.inter.filter((i) => i.kind === 'campfire' && i.lit && i !== camp);
@@ -45,10 +47,11 @@ export function initActivities() {
         el('button', { class: 'btn', 'data-k': 'restn', onclick: () => { api.close(); doRest(camp, true); } }, 'Rest until nightfall ☾'),
         el('button', { class: 'btn', 'data-k': 'restd', onclick: () => { api.close(); doRest(camp, false); } }, 'Rest until dawn ☀'),
         el('button', { class: 'btn', 'data-k': 'cook', onclick: () => { G.openCook(); } }, 'Cook at the fire'),
-        el('div', { class: 'box dim', style: { fontSize: '0.82rem' } }, 'Resting restores you and refills your flask. The wilds stir again while you sleep — monsters return. If you fall, you wake at the last waystone you rested at.'));
+        camp.id === 'stead' ? null : el('div', { class: 'box dim', style: { fontSize: '0.82rem' } }, 'Resting restores you and refills your flask. The wilds stir again while you sleep — monsters return. If you fall, you wake at the last waystone you rested at.'));
       const list = el('div', { class: 'list scroll' });
       for (const c of camps) list.append(el('button', { class: 'li', 'data-k': 'tr_' + c.id, onclick: () => { api.close(); sfx('portal'); G.enterMap(w, c.x + 1.2, c.y + 1.2); G.respawnId = c.id; G.save(); } }, ic('camp'), el('div', { class: 'grow' }, c.name, el('small', {}, BIOMES[w.biomeAt(c.x, c.y)].name))));
       if (!camps.length) list.append(el('div', { class: 'dim' }, 'No other waystones kindled yet. Find them in the wilds.'));
+      if (camp.id === 'stead' && G.steadRestPanel) G.steadRestPanel(left, api);
       b.append(el('div', { class: 'cols' }, left, el('div', { class: 'col' }, el('h3', {}, 'Travel'), list)));
     } });
   };
@@ -90,6 +93,7 @@ export function initActivities() {
       const buyMat = (id, price, desc) => list.append(el('button', { class: 'li', 'data-k': 'bm_' + id, disabled: p.gold < price, onclick: () => { if (p.spend(price)) { addMat(id, 1); sfx('gold'); api.refresh(); } }, onfocus: () => { detail.textContent = ''; detail.append(el('div', { class: 'tip' }, el('div', { class: 'nm' }, ITEMS[id].name), el('div', {}, ITEMS[id].desc))); } }, ic(ITEMS[id].icon), el('div', { class: 'grow' }, ITEMS[id].name, el('small', {}, desc || ITEMS[id].desc)), el('span', { class: 'r gold' }, price + 'g')));
       if (kind === 'merchant') {
         buyMat('charm', 45); buyMat('treat', 35); buyMat('packCard', 60);
+        if (G.flags.camp_stead) { list.append(el('h3', { style: { marginTop: '0.4rem' } }, 'For your Hearthstead')); buyMat('seed_sunroot', 6); buyMat('seed_wheat', 9); buyMat('seed_glow', 10); buyMat('seed_spore', 12); buyMat('seed_melon', 28); buyMat('wood', 5); buyMat('stone', 5); }
         const crate = 40 + p.level * 18;
         list.append(el('button', { class: 'li', 'data-k': 'crate', disabled: p.gold < crate || p.inv.length >= p.bagSize, onclick: () => { if (p.spend(crate)) { const it = rollItem(p.level, { minRarity: 1, bonus: 0.5, mf: p.stats.mf }); giveItem(it); show(it); api.refresh(); } } }, ic('bag'), el('div', { class: 'grow' }, 'Sealed Crate', el('small', {}, 'A mystery item, magic or better. Sil is not sure what is inside either.')), el('span', { class: 'r gold' }, crate + 'g')));
       }

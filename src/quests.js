@@ -84,6 +84,19 @@ export const QUESTS = {
     steps: [{ t: 'Find the lore tablets', ev: 'tablet', n: 8 }], reward: { xpLv: 1, legend: 'hollowlantern' } },
   s_arena: { name: 'The Emberrest League', desc: 'Odo runs a friendly league for companions. Mostly friendly.',
     steps: [{ t: 'Win league matches at the Arena', ev: 'arena', n: 5, at: 'inter:arena' }], reward: { xpLv: 0.6, gold: 300, pet: 'slimeking' } },
+  s_stead: { name: 'A Hearth of Your Own', desc: 'East of Emberrest an old steading lies empty, its hearth cold since the Gloam came. Ilse says it belongs to whoever lights it.',
+    steps: [
+      { t: 'Kindle the cold hearth of the old steading, east of Emberrest', ev: 'flag', flag: 'camp_stead', at: 'inter:stead' },
+      { t: 'Plant 3 seeds (open Build at your steading and pick a seed)', ev: 'plant', n: 3, at: 'inter:stead' },
+      { t: 'Build 4 things for your home (strike trees and rocks for materials)', ev: 'build', n: 4, at: 'inter:stead' },
+      { t: 'Harvest a ripe crop (they ripen while you adventure)', ev: 'harvest', n: 1, at: 'inter:stead' },
+      { t: 'Tell Ilse the hearth is lit', ev: 'talk', id: 'villagerA', at: 'npc:villagerA' },
+    ], reward: { xpLv: 0.6, gold: 80, mats: { seed_wheat: 4, seed_melon: 2, wood: 10 } } },
+  s_siege: { name: 'What the Light Draws', desc: 'A lit hearth can be seen a long way off. Ilse\'s grandmother kept ward-lanterns for a reason.',
+    steps: [
+      { t: 'Dare the Gloam at your hearth and hold the steading', ev: 'siege', n: 1, at: 'inter:stead' },
+      { t: 'Return to Ilse', ev: 'talk', id: 'villagerA', at: 'npc:villagerA' },
+    ], reward: { xpLv: 0.7, gold: 150, mats: { seed_star: 2, essence: 3 } } },
   s_hunts: { name: 'The Night Hunts', desc: 'With the King gone, old things grow bold after dark. Three Gloamlords prowl the wilds at night.',
     steps: [{ t: 'Slay the Gloamlords (they appear only at night)', subs: [
       { t: 'Old Tusk — Goldenreach', flag: 'hunt_oldtusk', at: 'poi:hunt1' },

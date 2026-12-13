@@ -26,6 +26,8 @@ import { initAgent } from './agent.js';
 import { initDuel, updateDuel } from './duel.js';
 import { initCoop, updateCoop } from './coop.js';
 import { initNet, updateNet } from './net.js';
+import { buildSteadSprites } from './sprites_stead.js';
+import { initStead } from './stead.js';
 
 // The site's origin is shared with other games: everything this game stores starts with its id.
 const ID = 'wickbound';
@@ -53,6 +55,7 @@ G.tele = { dmgTaken: 0, flasks: 0, bosses: [], levels: [], src: {}, deathsAt: []
 // ---------------------------------------------------------------- map transitions
 export function enterMap(map, x, y, o = {}) {
   const p = G.player;
+  if (G.steadOff) G.steadOff();
   G.map = map; G.ents = []; G.projs = []; G.zones = []; G.drops = []; G.fx = []; G.parts = []; G.floaters = []; G.boss = null; G.focus = null; G.pet = null;
   for (const s of map.spawns) s.ent = null;
   if (!o.keepSpawns) resetSpawns(map);
@@ -291,7 +294,8 @@ export function save(manual) {
   const data = {
     v: 1, t: Date.now(), player: serializePlayer(p), flags: G.flags, quests: G.quests, tracked: G.tracked, time: G.time, dayTime: G.dayTime,
     worldTier: G.worldTier || 0, riftBest: G.riftBest || 0, respawnId: G.respawnId, seed: w.seed, cinder: G.cinder, bounties: G.bounties, arenaRank: G.arenaRank || 0, cardWins: G.cardWins || {},
-    pos: inWorld ? { x: p.x, y: p.y } : (G.returnPt || null), explored: packBits(w.explored), seen: w.inter.filter((i) => i.seen && i.id).map((i) => i.id),
+    pos: inWorld ? { x: p.x, y: p.y } : (G.returnPt || null), explored: packBits(w.explored), seen: w.inter.filter((i) => i.seen && i.id && i.kind !== 'plot' && i.kind !== 'work').map((i) => i.id),
+    stead: G.steadData ? G.steadData() : null,
   };
   try {
     let str = JSON.stringify(data);
@@ -315,6 +319,8 @@ G.saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(G.se
 function resetState() {
   G.flags = {}; G.quests = {}; G.tracked = null; G.maps = {}; G.time = 0; G.dayTime = 0.31; G.worldTier = 0; G.riftBest = 0; G.rift = null; G.boss = null; G.cinder = null; G.bounties = null; G.arenaRank = 0; G.cardWins = {};
   G.ents = []; G.projs = []; G.zones = []; G.drops = []; G.fx = []; G.parts = []; G.floaters = []; G.respawnId = 'village'; G.returnPt = null; G.cutscene = false; G.log = [];
+  if (G.steadOff) G.steadOff();
+  G.stead = null; G.steadSaved = null;
 }
 function buildWorld(seed) {
   const w = genWorld(seed);
@@ -342,6 +348,7 @@ export function loadGame(d = readSave()) {
   resetState();
   G.flags = d.flags || {}; G.quests = d.quests || {}; G.tracked = d.tracked; G.time = d.time || 0; G.dayTime = d.dayTime ?? 0.31; G.worldTier = d.worldTier || 0; G.riftBest = d.riftBest || 0; G.respawnId = d.respawnId || 'village'; G.cinder = d.cinder || null; G.bounties = d.bounties || null; G.arenaRank = d.arenaRank || 0; G.cardWins = d.cardWins || {};
   G.player = restorePlayer(d.player);
+  G.steadSaved = d.stead || null;
   const w = buildWorld(d.seed || 20261);
   if (d.explored) { unpackBits(d.explored, w.explored); w.mapImg = null; }
   if (d.seen) for (const it of w.inter) if (it.id && d.seen.includes(it.id)) it.seen = true;
@@ -371,14 +378,14 @@ function titleScreen() {
   screenRoot().textContent = ''; screenRoot().append(s);
   setTimeout(() => focusFirst(s), 50);
 }
-G.toTitle = () => { if (G.duelAbort) G.duelAbort(); save(); titleScreen(); };
+G.toTitle = () => { if (G.duelAbort) G.duelAbort(); if (G.steadOff) G.steadOff(); save(); titleScreen(); };
 function helpPanel() {
   panel({ title: 'How to Play', cls: 'mid', build: (b) => { b.append(el('div', { class: 'help' },
     el('p', {}, 'You are a Wickbearer. Explore the island of Vael, fight what the Gloam has twisted, and relight three Beacons before facing the Lantern King.'),
     el('p', {}, el('b', { class: 'gold' }, 'Fight: '), 'attack, dodge-roll through red warnings, use skills, drink your flask. Watch for the word WEAK.'),
     el('p', {}, el('b', { class: 'gold' }, 'Grow: '), 'level up, mix skills from three disciplines, hunt loot, upgrade it at the smith.'),
-    el('p', {}, el('b', { class: 'gold' }, 'Breathe: '), 'fish, cook, befriend beasts, play Kindle at the tavern, read the old tablets.'),
-    el('p', { class: 'dim' }, 'Keyboard: WASD move · J/click attack · Space roll · 1-4 skills · Q flask · E interact · R companion · I/K/M/L/P menus. Gamepad and touch are fully supported — controls appear on screen.'))); } });
+    el('p', {}, el('b', { class: 'gold' }, 'Breathe: '), 'fish, cook, befriend beasts, play Kindle at the tavern, read the old tablets — and claim the old steading east of the village to farm it and build a home.'),
+    el('p', { class: 'dim' }, 'Keyboard: WASD move · J/click attack · Space roll · 1-4 skills · Q flask · E interact · R companion · B build (at your steading) · I/K/M/L/P menus. Gamepad and touch are fully supported — controls appear on screen.'))); } });
 }
 let shuffled = false;
 function originScreen() {
@@ -404,13 +411,14 @@ function updateZone(dt) {
   zoneT -= dt; if (zoneT > 0) return; zoneT = 0.5;
   const m = G.map, p = G.player;
   if (!m.outdoor) return;
-  const b = m.biomeAt(p.x, p.y);
+  const home = m.atStead && m.atStead(p.x, p.y, 2);
+  const b = home ? 'stead' : m.biomeAt(p.x, p.y);
   const B = BIOMES[b] || BIOMES.meadow;
-  if (G.zoneName !== B.name) { const first = G.zoneName === null; G.zoneName = B.name; G.biome = b; if (!first || b !== 'village') banner('', B.name, 'zone', b === 'village' ? 'A safe haven' : `Levels ${B.lvl[0]}–${B.lvl[1]}` + (G.worldTier ? ' · scaled to you' : '')); }
-  if (!G.boss) music(b === 'village' ? 'village' : isNight() && (b === 'meadow' || b === 'fields' || b === 'beach') ? 'night' : B.music);
+  if (G.zoneName !== B.name) { const first = G.zoneName === null; G.zoneName = B.name; G.biome = b; if (!first || b !== 'village') banner('', B.name, 'zone', b === 'village' ? 'A safe haven' : home ? (G.flags.camp_stead ? 'Home' : 'An abandoned steading') : `Levels ${B.lvl[0]}–${B.lvl[1]}` + (G.worldTier ? ' · scaled to you' : '')); }
+  if (!G.boss && !G.steadSiege) music(b === 'village' || (home && G.flags.camp_stead) ? 'village' : isNight() && (b === 'meadow' || b === 'fields' || b === 'beach') ? 'night' : B.music);
   const night = isNight();
-  G.weather = b === 'marsh' ? { type: 'rain', amount: 1 } : b === 'peaks' ? { type: 'snow', amount: 0.8 } : b === 'ash' ? { type: 'ash', amount: 0.7 } : b === 'forest' ? { type: night ? 'firefly' : 'leaf', amount: 0.25 } : night && b !== 'village' ? { type: 'firefly', amount: 0.3 } : (b === 'meadow' || b === 'fields') ? { type: 'leaf', amount: 0.08 } : null;
-  if (night && !G._wasNight && b !== 'village') hint('night');
+  G.weather = b === 'marsh' ? { type: 'rain', amount: 1 } : b === 'peaks' ? { type: 'snow', amount: 0.8 } : b === 'ash' ? { type: 'ash', amount: 0.7 } : b === 'forest' ? { type: night ? 'firefly' : 'leaf', amount: 0.25 } : night && b !== 'village' && !home ? { type: 'firefly', amount: 0.3 } : (b === 'meadow' || b === 'fields') ? { type: 'leaf', amount: 0.08 } : null;
+  if (night && !G._wasNight && b !== 'village' && !home) hint('night');
   G._wasNight = night;
   if (isActive('m_spire') && dist(p.x, p.y, m.pois.campAsh[0], m.pois.campAsh[1]) < 9) questEvent('reach', { poi: 'campAsh' });
 }
@@ -437,6 +445,7 @@ function tick(dt) {
   G.dayTime = (G.dayTime + dt / DAY_LEN) % 1;
   if (G.moveMarker && G.moveMarker.t > 0) G.moveMarker.t -= dt;
   if (G.assistTick) G.assistTick(dt);
+  if (G.steadTick) G.steadTick(dt);
   p.update(dt);
   for (const e of G.ents) e.update(dt);
   if (G.ents.some((e) => e.gone)) G.ents = G.ents.filter((e) => !e.gone);
@@ -455,7 +464,9 @@ function tick(dt) {
   // camera
   const lead = p.moving && !p.roll ? 0.9 : 0;
   const duo = G.coopCam ? G.coopCam(p) : null; // couch co-op: frame both heroes
-  const tx = duo ? duo[0] : p.x + Math.cos(p.facing) * lead, ty = duo ? duo[1] : p.y + Math.sin(p.facing) * lead;
+  // build mode: the view follows the build cursor, held a little high because the palette covers the bottom of the screen
+  const bc = G.building && G.buildCam;
+  const tx = bc ? bc[0] + 2.2 : duo ? duo[0] : p.x + Math.cos(p.facing) * lead, ty = bc ? bc[1] + 2.2 : duo ? duo[1] : p.y + Math.sin(p.facing) * lead;
   const k = 1 - Math.exp(-dt * 7);
   R.cx = lerp(R.cx, tx, k); R.cy = lerp(R.cy, ty, k);
 }
@@ -503,11 +514,12 @@ async function boot() {
   R.zoom = G.settings.zoom || 1;
   G.S = { ...buildWorldSprites(), ...buildCharSprites() };
   buildIcons(G.S);
+  buildSteadSprites(G.S);
   defineObjects(G.S);
   const cv = document.getElementById('game');
   initRender(cv);
   initInput(cv, { onGesture: audioInit });
-  initUI(); initDialogs(); initActivities(); initArena(); initRift(); initDuel(); initCoop(); initNet(); initAgent({ newGame, loadGame, save, simulate, titleScreen });
+  initUI(); initDialogs(); initActivities(); initArena(); initRift(); initDuel(); initCoop(); initNet(); initStead(); initAgent({ newGame, loadGame, save, simulate, titleScreen });
   await Promise.all([loadAudio(), initKindle()]);
   applyVolumes();
   document.addEventListener('visibilitychange', () => { audioSuspend(document.hidden); if (document.hidden) save(); });

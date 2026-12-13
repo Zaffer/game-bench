@@ -49,7 +49,7 @@ export const CREDITS = ['WICKBOUND', 'Chapter One: The Hollow Lantern', '', 'Eve
 
 const FLAVOR = {
   kid: ['Are you a real Wickbearer? Does the lantern ever go out? Can I hold it? ...Please?', 'I found a cave past the golden fields! Ilse says there are slimes. I say there\'s TREASURE.', 'Odo says if you\'re nice to a monster when it\'s tired, it might follow you home. I tried it on a goose.', 'When the Beacons were lit you could see them from the roof. That\'s what Gran says.'],
-  villagerA: ['The nights are longer than they used to be. Don\'t stray far from a waystone after dark.', 'Gloamlings fear fire. Most things do, if you think about it.', 'Hesta\'s stew will put the heart back in you. Bring her meat and glowleaf.', 'If a beast lowers its head and paws the ground, do not stand in front of it. Step aside and let it meet a tree.'],
+  villagerA: ['The nights are longer than they used to be. Don\'t stray far from a waystone after dark.', 'Gloamlings fear fire. Most things do, if you think about it.', 'Hesta\'s stew will put the heart back in you. Bring her meat and glowleaf.', 'Strike a tree and you get timber, strike a rock and you get fieldstone. Gran built half a steading that way.', 'If a beast lowers its head and paws the ground, do not stand in front of it. Step aside and let it meet a tree.'],
   guard: ['The road north ends at the Gloamwall. Nothing gets through. Nothing I\'ve seen, anyway.', 'Shielded foes guard their front. Roll past them and strike the back.', 'Things glow red on the ground before they hurt you. Don\'t be standing there.', 'At night the Gloam sends hunting packs. Better loot on them, the old hands say. Worse teeth, too.'],
 };
 let flavorI = 0;
@@ -69,6 +69,7 @@ export function initDialogs() {
       case 'fisher': if (!q.s_fish) return '!'; if (turnIn('s_fish', 2)) return '?'; return null;
       case 'smith': if (!q.s_smith && G.player.level >= 5) return '!'; if (turnIn('s_smith', 1)) return '?'; return null;
       case 'cook': if (!q.s_cook && isDone('m_wake')) return '!'; if (turnIn('s_cook', 1)) return '?'; return null;
+      case 'villagerA': if (!q.s_stead && isDone('m_wake')) return '!'; if (turnIn('s_stead', 4) || turnIn('s_siege', 1)) return '?'; if (isDone('s_stead') && !q.s_siege) return '!'; return null;
       case 'hermit': if (!q.s_hermit) return '!'; if (turnIn('s_hermit', 1)) return '?'; return null;
       case 'witch': if (!q.s_witch) return '!'; if (turnIn('s_witch', 1) && G.flags.metOrrin) return '?'; return null;
       case 'orrin': if (turnIn('s_witch', 0)) return '?'; return null;
@@ -176,7 +177,14 @@ export function initDialogs() {
   };
   const flav = (id, who, sp) => () => T({ who, spr: sp, lines: [FLAVOR[id][flavorI++ % FLAVOR[id].length]] });
   D.kid = () => { if (!G.flags.knowCellar) G.flags.knowCellar = true; flav('kid', 'Tam', 'kid')(); };
-  D.villagerA = flav('villagerA', 'Ilse', 'villagerA');
+  D.villagerA = () => { // Ilse: the Hearthstead (stead.js) was her grandmother's
+    const who = 'Ilse', sp = 'villagerA';
+    if (!G.quests.s_stead && isDone('m_wake')) return T({ who, spr: sp, lines: ['You have the look of someone with nowhere to hang a lantern.', 'My grandmother\'s steading stands empty, east along the old cart track. Nobody has slept there since the Gloam came down. The hearth is cold, and there are gloamlings in her kitchen garden.', 'Light it and it is yours. A hearth belongs to whoever tends it — that is the oldest law on Vael.'], onDone: () => startQuest('s_stead') });
+    if (isActive('s_stead') && stepOf('s_stead') === 4) return T({ who, spr: sp, lines: ['Smoke from Gran\'s chimney. I saw it from the well and had to sit down.', 'Take these. She always said Emberwheat was the making of that soil, and the moonmelons were her secret.', 'One thing. A light like that gets *seen*. When you are ready, ask me what she kept the ward-lanterns for.'], onDone: () => questEvent('talk', { id: 'villagerA' }) });
+    if (isDone('s_stead') && !G.quests.s_siege) return T({ who, spr: sp, lines: ['The ward-lanterns. Yes.', 'Every few seasons the Gloam came for the steading. Not a prowler or two — a tide of them. Gran would feed the hearth high on purpose, so that they came when *she* chose, and found her waiting.', 'Build a ward-lantern or two, wall what you care to, and dare them from your hearth. What the Gloam leaves behind when it breaks is worth the night.'], onDone: () => startQuest('s_siege') });
+    if (isActive('s_siege') && stepOf('s_siege') === 1) return T({ who, spr: sp, lines: ['You held it. Of course you did.', 'Gran grew these along the south wall. They only ever opened for her. I think they have been waiting for another Wickbearer.'], onDone: () => questEvent('talk', { id: 'villagerA' }) });
+    return flav('villagerA', 'Ilse', 'villagerA')();
+  };
   D.guard = flav('guard', 'Watchman Corwin', 'guard');
   D.scout = () => T({ who: 'Scout Wren', spr: 'scout', lines: G.flags.gateOpen ? ['It just... came apart. Like smoke in a draft. I\'ve watched that wall for six years.', 'The Ashen Reach is past here. Everything in it is on fire or wishes you were. There\'s a waystone a little way in. Reach it before you do anything brave.'] : ['That\'s the Gloamwall. Don\'t touch it. I touched it once and forgot my mother\'s name for a week.', 'Maren says it\'ll fall if the three Beacons burn. Maren says a lot of things. ...I hope she\'s right.'] });
   D.hermit = () => {

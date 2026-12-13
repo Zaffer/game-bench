@@ -4,6 +4,7 @@ import { T, TERRAIN } from './sprites_world.js';
 
 export const WORLD_N = 224, WORLD_C = 112;
 export const CHUNK = 16;
+export const STEAD_N = 15; // the Hearthstead is a square of this many tiles a side (see stead.js)
 
 // ---- object registry ------------------------------------------------------------------------
 // kind: 'flat' (baked into ground), 'tall' (depth sorted), 'block' (raised cube)
@@ -15,6 +16,8 @@ function def(name, spr, kind, solid, extra = {}) {
   OBJ.push(d); OID[name] = d.i;
   return d;
 }
+// register one more object kind (used by modules that bring their own sprites); ids are never saved
+export function defObj(name, spr, kind, solid, extra) { return OID[name] ? OBJ[OID[name]] : def(name, spr, kind, solid, extra); }
 export function defineObjects(S) {
   if (OBJ.length > 1) return;
   const O = S.obj, B = S.blocks;
@@ -193,6 +196,7 @@ export const BIOMES = {
   ash: { name: 'The Ashen Reach', lvl: [13, 16], music: 'ash' },
   beach: { name: 'The Strand', lvl: [1, 4], music: 'meadow' },
   village: { name: 'Emberrest', lvl: [1, 1], music: 'village' },
+  stead: { name: 'The Hearthstead', lvl: [1, 1], music: 'village' },
 };
 
 export function biomeAt(x, y, seed) {
@@ -411,6 +415,25 @@ export function genWorld(seed = 20261) {
         break;
     }
   }
+  // --- the Hearthstead: an abandoned steading east of the village that the player can claim, farm and build on
+  // (stead.js). populateWorld lays it out after everything else is in place, and it draws no random numbers, so
+  // the rest of the island is exactly what it was before the steading existed (older saves find their world as it was).
+  m.layStead = () => {
+    const [sx, sy] = compass(118, 27), h = (STEAD_N - 1) / 2;
+    carveRoad(V, [sx, sy]);
+    P.stead = [sx, sy];
+    const st = m.stead = { x0: sx - h, y0: sy - h, cx: sx, cy: sy, base: new Uint8Array(STEAD_N * STEAD_N) };
+    for (let y = st.y0 - 2; y < st.y0 + STEAD_N + 2; y++) for (let x = st.x0 - 2; x < st.x0 + STEAD_N + 2; x++) {
+      if (!m.inb(x, y)) continue;
+      const i = y * N + x, inside = x >= st.x0 && y >= st.y0 && x < st.x0 + STEAD_N && y < st.y0 + STEAD_N;
+      const o = m.o[i] ? OBJ[m.o[i]] : null;
+      if (o && o.name === 'gloamWall') continue;
+      if (o && (inside || o.solid)) m.o[i] = 0;
+      const t = m.t[i];
+      if (t !== T.DIRT && t !== T.GRASS && t !== T.LUSH) m.t[i] = hash2(x, y, 41) > 0.72 ? T.LUSH : T.GRASS;
+      if (inside) st.base[(y - st.y0) * STEAD_N + (x - st.x0)] = m.t[i];
+    }
+  };
   m.biomeAt = (x, y) => { x = Math.floor(x); y = Math.floor(y); if (!m.inb(x, y)) return 'deep'; if (Math.hypot(x - C, y - C) < 19) return 'village'; return m.biomeIds[m.biome[y * N + x]]; };
   m.rngSeed = seed;
   return m;

@@ -4,6 +4,7 @@ import { PC, P, inDiamond, isoBlock, sprite, mix, darken, lighten, RNG } from '.
 export const T = {
   VOID: 0, GRASS: 1, LUSH: 2, FIELD: 3, DIRT: 4, SAND: 5, WATER: 6, DEEP: 7, SNOW: 8, ICE: 9, ASH: 10, LAVA: 11,
   MUD: 12, BOG: 13, STONE: 14, PLANK: 15, COBBLE: 16, OBSID: 17, RIFT: 18, ROOTF: 19, CRYPT: 20, FROSTF: 21, CAVE: 22,
+  SOIL: 23,
 };
 
 // pri: fringe priority (higher overlaps lower). walk=false blocks movement. water lets projectiles pass.
@@ -31,6 +32,8 @@ export const TERRAIN = [
   { id: 'crypt', cols: ['#4a6468', '#3e5558', '#5c7a7c'], style: 'slab', pri: -1, map: '#4a6468' },
   { id: 'frostf', cols: ['#9fb6d4', '#8aa2c4', '#c4d6ea'], style: 'slab', pri: -1, map: '#9fb6d4' },
   { id: 'cave', cols: ['#57525e', '#4a4552', '#69636f'], style: 'pebble', pri: -1, map: '#57525e' },
+  // tilled soil of the Hearthstead. seed: drawn with its own random stream, so adding it leaves every older sprite as it was
+  { id: 'soil', cols: ['#6b4a32', '#553a27', '#80593c'], style: 'furrow', pri: -1, map: '#6b4a32', seed: 4417 },
 ];
 for (let i = 0; i < TERRAIN.length; i++) { const t = TERRAIN[i]; t.i = i; if (t.walk === undefined) t.walk = true; }
 
@@ -57,6 +60,9 @@ function makeTile(def, rng) {
       c = (k & 1) ? c0 : mix(c0, c2, 0.35);
       if ((v * 4) % 1 > 0.82) c = c1;
       if (Math.abs(u - ((k * 0.37 + 0.2) % 1)) < 0.03) c = c1;
+    } else if (st === 'furrow') {
+      const k = (v * 4 + 0.1) % 1;
+      c = k > 0.72 ? c1 : k < 0.2 ? c2 : c0;
     } else if (st === 'cobble') {
       const row = Math.floor(v * 3);
       const uu = u * 3 + (row & 1 ? 0.5 : 0);
@@ -97,6 +103,8 @@ function makeTile(def, rng) {
     pc.speckle(rng, c1, 0.04); pc.speckle(rng, c2, 0.03);
     if (rng.chance(0.4)) { let x = rng.int(8, 20), y = rng.int(4, 10); for (let k = 0; k < 5; k++) { if (inDiamond(x, y)) pc.px(x, y, c1); x += rng.int(0, 1) ? 1 : -1; y += rng.int(0, 1); } }
     if (def.inlay && rng.chance(0.3)) { pc.px(15, 7, def.inlay); pc.px(16, 7, def.inlay); pc.px(15, 8, def.inlay); pc.px(16, 8, def.inlay); }
+  } else if (st === 'furrow') {
+    pc.speckle(rng, c1, 0.06); pc.speckle(rng, c2, 0.04);
   } else if (st === 'cobble' || st === 'plank') {
     pc.speckle(rng, c1, 0.04);
   } else if (st === 'rift') {
@@ -425,7 +433,7 @@ export function buildWorldSprites() {
   const S = {};
   const rng = new RNG(1234);
   // tiles
-  S.tiles = TERRAIN.map((def) => { const v = []; for (let i = 0; i < 4; i++) v.push(makeTile(def, rng).toCanvas()); return v; });
+  S.tiles = TERRAIN.map((def) => { const r = def.seed ? new RNG(def.seed) : rng; const v = []; for (let i = 0; i < 4; i++) v.push(makeTile(def, r).toCanvas()); return v; });
   S.fringe = TERRAIN.map((def) => {
     if (def.pri <= 0) return null;
     const e = []; for (let edge = 0; edge < 4; edge++) e.push([makeFringe(def, edge, rng).toCanvas(), makeFringe(def, edge, rng).toCanvas()]);

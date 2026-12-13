@@ -203,6 +203,7 @@ const METHODS = {
     const P = this._powers;
     const ang = a.ang;
     this.strikes++;
+    if (G.onSwing) G.onSwing(this, ang); // timber from trees, fieldstone from rocks
     if (w.style === 'shoot') {
       this.shots++;
       const fan = P.moonpetal && this.shots % 4 === 0 ? [-0.18, 0, 0.18] : [0];
@@ -340,7 +341,7 @@ const METHODS = {
     const act = canAct(this);
     // --- intents
     let wantAtk = false, aim = null;
-    if (!I.uiActive && act && !G.cutscene) {
+    if (!I.uiActive && act && !G.cutscene && !G.building) { // build mode reads these buttons itself (stead.js)
       if (consume('dodge')) this.startDodge();
       if (consume('flask')) this.useFlask();
       for (let i = 0; i < 4; i++) if (consume('skill' + (i + 1)) || (I.held['skill' + (i + 1)] && this.heldCast)) this.cast(i);
@@ -356,7 +357,7 @@ const METHODS = {
     // --- movement input
     let mvx = 0, mvy = 0;
     const im = Math.hypot(I.mx, I.my);
-    if (im > 0.15 && !G.cutscene) { [mvx, mvy] = screenDirToWorld(I.mx, I.my); const k = Math.min(1, im); mvx *= k; mvy *= k; if (this.auto && !this.auto.sticky) this.auto = null; }
+    if (im > 0.15 && !G.cutscene && !G.building) { [mvx, mvy] = screenDirToWorld(I.mx, I.my); const k = Math.min(1, im); mvx *= k; mvy *= k; if (this.auto && !this.auto.sticky) this.auto = null; }
     else if (this.auto) [mvx, mvy, wantAtk] = this.runAuto(dt, wantAtk);
 
     // --- roll

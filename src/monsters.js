@@ -557,7 +557,7 @@ export function updateSpawner(dt) {
     if (nightT <= 0) {
       nightT = rand(26, 44);
       const b = map.biomeAt(p.x, p.y);
-      if (b !== 'village' && G.ents.filter((e) => e.isMon && e.night && !e.dead).length < 6) {
+      if (b !== 'village' && !(map.atStead && map.atStead(p.x, p.y, 8)) && G.ents.filter((e) => e.isMon && e.night && !e.dead).length < 6) { // the village and the Hearthstead are safe from prowlers
         const a = rand(TAU); let rr = rand(13, 16);
         while (rr < R.viewR + 2 && onScreen(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, 24)) rr += 1.5; // step out of the picture first
         const f = map.nearestFree(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, 5);

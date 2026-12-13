@@ -283,6 +283,33 @@ export const ITEMS = {
   feast: { name: 'Beacon Feast', icon: 'feast', kind: 'food', desc: '+10% damage, +60 life, +20% magic find for 8 minutes.', price: 90, buff: { id: 'food', name: 'Feasted: Beacon Feast', dur: 480, dmgPct: 10, hp: 60, mf: 20 } },
   treat: { name: 'Companion Treat', icon: 'treat', kind: 'use', desc: 'Feed to your companion: +1 to a random stat (up to its level).', price: 35 },
   tablet: { name: 'Lore Tablet', icon: 'tablet', kind: 'key', desc: 'A rubbing of a Wickbearer stone.' },
+  // the Hearthstead: building materials, seeds, crops and what they cook into (see stead.js)
+  wood: { name: 'Timber', icon: 'wood', kind: 'mat', desc: 'Strike a tree to gather it. Used to build at your Hearthstead.', price: 3 },
+  stone: { name: 'Fieldstone', icon: 'stone', kind: 'mat', desc: 'Strike a rock or boulder to gather it. Used to build at your Hearthstead.', price: 3 },
+  seed_sunroot: { name: 'Sunroot Seeds', icon: 'seed_sunroot', kind: 'seed', crop: 'sunroot', desc: 'Quick and hardy. Plant in tilled soil at your Hearthstead.', price: 4 },
+  seed_wheat: { name: 'Emberwheat Seeds', icon: 'seed_wheat', kind: 'seed', crop: 'wheat', desc: 'Grain that ripens the colour of coals.', price: 6 },
+  seed_glow: { name: 'Glowleaf Cuttings', icon: 'seed_glow', kind: 'seed', crop: 'glow', desc: 'Glowleaf takes root wherever a hearth burns.', price: 6 },
+  seed_spore: { name: 'Sporecap Spawn', icon: 'seed_spore', kind: 'seed', crop: 'spore', desc: 'Grows a bed of sporecaps. Likes the dark.', price: 8 },
+  seed_melon: { name: 'Moonmelon Seeds', icon: 'seed_melon', kind: 'seed', crop: 'melon', desc: 'Slow to swell, and worth the wait.', price: 14 },
+  seed_star: { name: 'Starbloom Seed', icon: 'seed_star', kind: 'seed', crop: 'star', desc: 'A seed that hums. It only wakes in soil a Wickbearer tends.', price: 0 },
+  sunroot: { name: 'Sunroot', icon: 'sunroot', kind: 'mat', desc: 'Sweet and filling. Cook it, sell it, or feed it to a companion (+life).', price: 9, treat: 'hp' },
+  wheat: { name: 'Emberwheat', icon: 'wheat', kind: 'mat', desc: 'Warm to the touch. Bakes into Hearthbread.', price: 11 },
+  melon: { name: 'Moonmelon', icon: 'melon', kind: 'mat', desc: 'Pale, heavy and cold as well-water. Feed it to a companion (+speed).', price: 42, treat: 'spd' },
+  starbloom: { name: 'Starbloom', icon: 'starbloom', kind: 'mat', desc: 'It opened at midnight and has not stopped glowing since.', price: 90 },
+  honey: { name: 'Lantern Honey', icon: 'honey', kind: 'mat', desc: 'From the hive at your Hearthstead. Golden, and faintly luminous.', price: 18 },
+  bread: { name: 'Hearthbread', icon: 'bread', kind: 'food', desc: '+50 life and +30 armour for 8 minutes.', price: 34, buff: { id: 'food', name: 'Well Fed: Hearthbread', dur: 480, hp: 50, armor: 30 } },
+  roast: { name: 'Roast Sunroot', icon: 'roast', kind: 'food', desc: '+10% attack speed and +15% cooldown recovery for 5 minutes.', price: 30, buff: { id: 'food', name: 'Well Fed: Roast Sunroot', dur: 300, atkSpd: 10, cdr: 15 } },
+  tart: { name: 'Moonmelon Tart', icon: 'tart', kind: 'food', desc: '+40% gold, +30% magic find and +10% experience for 10 minutes.', price: 80, buff: { id: 'food', name: 'Lucky: Moonmelon Tart', dur: 600, gf: 40, mf: 30, xp: 10 } },
+  elixir: { name: 'Starbloom Elixir', icon: 'elixir', kind: 'food', desc: '+15% damage, +15% skill power, +6% crit and +60 life for 10 minutes.', price: 160, buff: { id: 'food', name: 'Starlit: Starbloom Elixir', dur: 600, dmgPct: 15, skill: 15, crit: 6, hp: 60 } },
+};
+// crops: grow = seconds of play to ripen, yield = [min, max], seedBack = chance of a spare seed on harvest
+export const CROPS = {
+  sunroot: { name: 'Sunroot', seed: 'seed_sunroot', gives: 'sunroot', grow: 150, yield: [2, 3], seedBack: 0.5 },
+  glow: { name: 'Glowleaf', seed: 'seed_glow', gives: 'herb', grow: 180, yield: [2, 3], seedBack: 0.5 },
+  wheat: { name: 'Emberwheat', seed: 'seed_wheat', gives: 'wheat', grow: 220, yield: [2, 4], seedBack: 0.5 },
+  spore: { name: 'Sporecap', seed: 'seed_spore', gives: 'spore', grow: 240, yield: [2, 3], seedBack: 0.4 },
+  melon: { name: 'Moonmelon', seed: 'seed_melon', gives: 'melon', grow: 420, yield: [1, 2], seedBack: 0.35 },
+  star: { name: 'Starbloom', seed: 'seed_star', gives: 'starbloom', grow: 600, yield: [1, 1], seedBack: 0.25 },
 };
 export const RECIPES = [
   { id: 'stew', needs: { meat: 1, herb: 1 } },
@@ -292,6 +319,10 @@ export const RECIPES = [
   { id: 'broth', needs: { fish_eel: 1, spore: 1 } },
   { id: 'feast', needs: { fish_perch: 1, meat: 1, herb: 1, spore: 1 } },
   { id: 'treat', needs: { meat: 1, spore: 1 } },
+  { id: 'roast', needs: { sunroot: 2 } },
+  { id: 'bread', needs: { wheat: 2 } },
+  { id: 'tart', needs: { melon: 1, wheat: 1, honey: 1 } },
+  { id: 'elixir', needs: { starbloom: 1, honey: 1, herb: 1 } },
 ];
 export const FISH_TABLE = {
   meadow: [['fish_minnow', 60], ['fish_perch', 35], ['fish_gold', 1.5]],
