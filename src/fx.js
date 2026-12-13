@@ -85,9 +85,21 @@ export function dmgText(x, y, n, col = '#ffffff', big = false) {
 }
 export function wordText(x, y, str, col = '#ffe08a', big = false, life = 1.1) {
   // stack words that pop up close together so they don't overlap
+  for (const f of G.textFx) if (f.word && f.str === str && f.life > f.max - 0.35 && Math.abs((f.x - f.y) - (x - y)) * 16 < 140) return;
   let z = 28;
-  for (const f of G.textFx) if (f.word && f.life > f.max - 0.5 && Math.abs(f.x - x) + Math.abs(f.y - y) < 2.5) z = Math.max(z, f.z + (big || f.big ? 18 : 11));
-  if (z > 80) return;
+  const sxy = (a, b2, zz) => [(a - b2) * 16, (a + b2) * 8 - zz];
+  for (let pass = 0; pass < 6; pass++) {
+    let moved = false;
+    const [nx, ny] = sxy(x, y, z);
+    for (const f of G.textFx) {
+      if (!f.word || f.life < f.max - 0.6) continue;
+      const [fx, fy] = sxy(f.x, f.y, f.z);
+      const w = (f.str.length + str.length) * (f.big || big ? 6 : 3);
+      if (Math.abs(fx - nx) < w && Math.abs(fy - ny) < (f.big || big ? 18 : 11)) { z = f.z + (f.big || big ? 18 : 11) + (ny - fy > 0 ? 0 : 0); moved = true; }
+    }
+    if (!moved) break;
+  }
+  if (z > 110) return;
   G.textFx.push(new FText(x, y, z, str, col, big, { word: true, life, vz: 18 }));
 }
 

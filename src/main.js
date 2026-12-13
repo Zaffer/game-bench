@@ -47,7 +47,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   frames++; fpsT += dt; if (fpsT >= 1) { G.fps = frames; frames = 0; fpsT = 0; }
   pollInput(dt);
-  if (!G.agentMode || !agent.manual) step(dt);
+  if (!agent.manual) step(dt);
   draw();
   requestAnimationFrame(loop);
 }

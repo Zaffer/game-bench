@@ -147,7 +147,7 @@ export class Mob extends Entity {
     this.unstickT = (this.unstickT || 0) + dt;
     if (this.unstickT > 1) { this.unstickT = 0; if (G.level.blocked(this.x, this.y, this.r * 0.6, this.moveMode)) { const [fx, fy] = G.level.findFree(this.x, this.y, 4); this.x = fx; this.y = fy; } }
     if (!canAct(this)) {
-      if (this.state === 'windup' || this.state === 'active') { this.state = 'recover'; this.stateT = 0; this.cancelTele(); }
+      if (this.state === 'windup' || this.state === 'active') { this.state = 'recover'; this.stateT = 0; this.cancelTele(); this.z = 0; }
       this.pose = this.st.frozen ? this.pose : 'hurt';
       return;
     }
