@@ -4,7 +4,7 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different language models, and 
 
 ## How it's put together
 
-- **Each model has a branch**, named after the model, holding the game it made.
+- **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
@@ -13,14 +13,14 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different language models, and 
 
 ## Adding a game
 
-1. The model pushes its game to its own branch.
+1. The model chooses the id of its game, checks that no branch has that name, renames its own branch to it and pushes its game there.
 2. Add an entry to `games.json` and push `main`:
 
    ```json
-   { "slug": "game-name", "branch": "model-name", "model": "Full Model Name", "released": "2026-11-09", "commit": "<full commit id>", "prompt": "0.1" }
+   { "slug": "game-name", "model": "Full Model Name", "released": "2026-11-09", "commit": "<full commit id>", "prompt": "0.1" }
    ```
 
-The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
+`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
 The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 

@@ -1,10 +1,11 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, branch, model, released, commit, prompt, reference?, started?, title?, tagline? }
-//   slug    the folder the game is served from (the game's name, so the address doesn't say which model made it)
-//   branch  the model's branch
-//   model   the model's full name, as its maker's model card writes it; the branch name if left out
+// games.json entry: { slug, model, released, commit, prompt, reference?, started?, title?, tagline? }
+//   slug    the game's id: the folder the game is served from and the name of its branch (the game's
+//           name, so neither says which model made it). The branch is what keeps the id from being
+//           used twice: a model sees that the branch is there before it takes the name (MEMO.md).
+//   model   the model's full name, as its maker's model card writes it
 //   released  the day the model came out (2026-11-09), for the scoreboard's chart over time
 //   commit  the entry is frozen at this commit
 //   prompt  the version of MEMO.md the game was made from
@@ -40,6 +41,8 @@ function run(cmd, input) {
   return r.stdout;
 }
 const git = (...args) => run(['git', ...args]).toString().trim();
+// For a git command that answers with its exit code.
+const gitOk = (...args) => Bun.spawnSync(['git', ...args], { cwd: root }).exitCode === 0;
 
 // Every file under dir, as paths relative to it.
 function files(dir, under = '') {
@@ -163,6 +166,11 @@ for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
   const dir = join(dist, g.slug);
   if (existsSync(dir) || ['api', 'scoreboard', 'shots'].includes(g.slug)) throw new Error(`"${g.slug}" is used twice, or is a name the site uses itself`);
+  if (!g.model) throw new Error(`${g.slug}: the entry has no model`);
+  // The game's branch has the game's name, so the name is seen as taken on GitHub.
+  if (!gitOk('merge-base', '--is-ancestor', g.commit, `refs/remotes/origin/${g.slug}`)) {
+    throw new Error(`${g.slug}: ${g.commit.slice(0, 7)} is not on the branch origin/${g.slug}. A game's branch is named after the game (git fetch, if it was only just pushed)`);
+  }
   mkdirSync(dir);
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', g.commit]));
   if (!existsSync(join(dir, 'index.html'))) throw new Error(`${g.slug}: no index.html at ${g.commit}`);
@@ -172,6 +180,7 @@ for (const g of games) {
   const code = all.filter((f) => /\.(m?js|html|css)$/.test(f));
   const m = manifest(dir);
   const own = readJson(join(dir, 'game.json')) || {};
+  if (own.id && own.id !== g.slug) throw new Error(`${g.slug}: the game's game.json has the id "${own.id}". The slug, the branch and the id are one name`);
   const art = icon(m);
   // A play test counts only for the commit it was done on (playtests/<slug>.json).
   const play = readJson(join(root, 'playtests', `${g.slug}.json`));
@@ -187,7 +196,7 @@ for (const g of games) {
     shot: started ? `shots/${g.slug}.jpg` : null,
     start: started,
     test: tested ? { ...play, score: play.scores.reduce((n, [, x]) => n + x, 0) / play.scores.length } : null,
-    model: g.model || g.branch,
+    model: g.model,
     released: g.released || null,
     prompt: g.prompt,
     commit: g.commit,
@@ -199,7 +208,7 @@ for (const g of games) {
   });
   track(dir, g.slug);
   const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;
-  console.log(`${g.slug}: ${g.branch} at ${g.commit.slice(0, 7)}, ${all.length} files, ${test}`);
+  console.log(`${g.slug}: ${g.model} at ${g.commit.slice(0, 7)}, ${all.length} files, ${test}`);
 }
 if (server) server.stop(true);
 
