@@ -4,7 +4,7 @@
 //
 // Two measures, each with its own chart, because they are on different scales:
 //   the score from people's votes (worker/src/stats.js), with the range it is in;
-//   the score of the AI play test (playtests/ in the repo), out of 10.
+//   the score of the agent play test (playtests/ in the repo), out of 10.
 // The table under the charts has every number the charts show.
 //
 // The scoreboard names the models, and the rest of the page names the games. Which game a model
@@ -37,7 +37,6 @@ let reference = null;
 let games = [];
 let stats = null;
 let visible = () => false; // whether the page shows which model made a game
-let order = 'best'; // how the table is ordered: best, worst, newest or oldest
 
 // ---------------------------------------------------------------- the chart
 
@@ -287,7 +286,7 @@ function votesChart() {
     };
   });
   const fixed = games.find((g) => g.slug === reference);
-  const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ` The game by ${fixed.model} is the reference: its score is always 1500.` : ''}`;
+  const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ' The first game is the reference: its score is always 1500.' : ''}`;
   if (!points.length) {
     const need = stats ? minutes(stats.minVote) : '5 min';
     return figure('Score from the votes', about,
@@ -306,25 +305,15 @@ function testChart() {
     lines: [...game(g), ['Came out', day(released(g))], ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
   }));
   if (!points.length) return null;
-  return figure('AI play test',
-    'An AI model played each game and gave it a score out of 10. This score needs no votes, but it is the opinion of one model. The line is the best score up to each date.',
-    h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: 'AI play test score out of 10, by the date each model came out' })));
+  return figure('Agent play test',
+    'An agent played each game by itself and gave it a score out of 10. This score needs no votes, but it is the opinion of one agent. The line is the best score up to each date.',
+    h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: 'Agent play test score out of 10, by the date each model came out' })));
 }
 
-// The games in the order the visitor chose.
-//   best, worst   by place, then by score; the games with no score come after them, by their AI play test.
-//   newest, oldest  by the day the model came out; a game with no day comes last.
+// The games from the best place down; the games with no score come after them, by their agent play test.
 function ordered() {
   const rank = (g) => { const r = scored(g); return r ? [r.ranked ? 0 : 1, r.place ?? 0, -r.score] : [2, 0, -(g.test ? g.test.score : 0)]; };
-  const flip = order === 'worst' || order === 'oldest' ? -1 : 1;
-  return [...games].sort((p, q) => {
-    if (order === 'newest' || order === 'oldest') {
-      const [a, b] = [released(p), released(q)];
-      if (a !== b) return a === null ? 1 : b === null ? -1 : flip * (b - a);
-    }
-    const [a, b] = [rank(p), rank(q)];
-    return a[0] - b[0] || flip * (a[1] - b[1] || a[2] - b[2]);
-  });
+  return [...games].sort((p, q) => { const [a, b] = [rank(p), rank(q)]; return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
 }
 
 function table() {
@@ -349,21 +338,17 @@ function table() {
       cell(g.built.seconds >= 60 ? span(g.built.seconds) : ''),
       cell(h('a', { href: `https://github.com/${repo}/blob/${g.commit}/MEMO.md` }, g.prompt)));
   };
-  const body = h('tbody', {}, ordered().map(row));
-  const choice = h('select', { onchange: () => { order = choice.value; body.replaceChildren(...ordered().map(row)); } },
-    [['best', 'Best first'], ['worst', 'Worst first'], ['newest', 'Newest first'], ['oldest', 'Oldest first']]
-      .map(([value, name]) => h('option', { value, selected: value === order }, name)));
   return h('div', { className: 'figure' },
-    h('div', { className: 'bar' }, h('h3', {}, 'All models'), games.length > 1 ? h('label', { className: 'order' }, 'Order ', choice) : null),
+    h('h3', {}, 'All models'),
     h('div', { className: 'scroll' },
       h('table', { className: 'wide' },
         h('thead', {}, h('tr', {},
           ranked ? h('th', {}, 'Place') : null,
           h('th', {}, 'Model'), h('th', {}, 'Game'), h('th', {}, 'Came out'),
           votes ? [h('th', { className: 'n' }, 'Score'), h('th', { className: 'n' }, 'Range'), h('th', { className: 'n' }, 'Votes')] : null,
-          any((g) => g.test) ? h('th', { className: 'n' }, 'AI test') : null,
+          any((g) => g.test) ? h('th', { className: 'n' }, 'Agent test') : null,
           h('th', { className: 'n' }, 'Built in'), h('th', { className: 'n' }, 'Prompt'))),
-        body)),
+        h('tbody', {}, ordered().map(row)))),
     h('p', { className: 'note' }, 'Which game a model made stays hidden until you vote on the game, or select "Show the models".',
       stats && stats.minRank ? ` A game gets a place when it has ${num(stats.minRank)} votes.` : ''));
 }
@@ -373,11 +358,11 @@ function method() {
   return h('details', {},
     h('summary', {}, 'How the scores work'),
     h('p', {}, `People play two games and choose the better one. A vote counts only when the person played both games for ${need}.`),
-    h('p', {}, `A vote says only which of two games is better, so the scores are distances between games and one game has to be the fixed point. ${reference ? 'The reference game is that point: its score is 1500 for good, and a new game doesn\'t move the scores of the old ones.' : 'The middle of the games is 1500.'} A game 400 points above another is chosen over it 10 times in 11.`),
+    h('p', {}, `A vote says only which of two games is better, so the scores are distances between games and one game has to be the fixed point. ${reference ? 'The first game is that point, the reference: its score is 1500 for good, and a new game doesn\'t move the scores of the old ones.' : 'The middle of the games is 1500.'} A game 400 points above another is chosen over it 10 times in 11.`),
     h('p', {}, 'The scores are worked out again from all the votes each time (the Bradley–Terry model), so the order the votes came in doesn\'t matter.'),
     h('p', {}, 'The range is where the score is 95 times in 100, given the votes so far. It gets narrower as more people vote. A game\'s place is one number only when its range is clear of the others; until then it is given as the places it could have, like 1–2.'),
     h('p', {}, 'Each game is one attempt by a model. Another attempt by the same model could be better or worse, so a score is about the game first, and about the model only as far as one game shows.'),
-    h('p', {}, 'The AI play test is apart from the votes: one model played each game, without knowing which model made it, and scored it against the prompt.'));
+    h('p', {}, 'The agent play test is apart from the votes: one agent played each game by itself, without knowing which model made it, and scored it against the prompt.'));
 }
 
 // What the scoreboard section holds, or nothing when there is nothing to show yet.

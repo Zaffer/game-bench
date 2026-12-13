@@ -1,3 +1,4 @@
 {
-  "api": "/api"
+  "api": "/api",
+  "count": "https://gamebench.goatcounter.com/count"
 }

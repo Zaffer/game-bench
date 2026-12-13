@@ -1,6 +1,6 @@
 # Game Bench
 
-The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each one makes a game from it in a single attempt. This site lists the games so people can play them and compare the models.
+The same prompt ([MEMO.md](MEMO.md)) is given to different language models, and each one makes a game from it in a single attempt. This site lists the games so people can play them and compare the models.
 
 ## How it's put together
 
@@ -9,6 +9,7 @@ The same prompt ([MEMO.md](MEMO.md)) is given to different AI models, and each o
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
 - **A Cloudflare Worker keeps the data** (`worker/`): play time, votes and cloud saves, in a D1 database. Its address goes in `config.json`; while that is empty the site only lists the games.
+- **Visits are counted by GoatCounter**, without cookies. The build adds its script to the rank page and to each game when `config.json` has a `count` address.
 
 ## Adding a game
 
@@ -25,7 +26,7 @@ The build time on a game's card comes from the commit times: from the commit the
 
 ## Play tests
 
-An AI model plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
+An agent (a model that plays by itself) plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
 
 ## The ranking
 
@@ -37,7 +38,7 @@ The votes only say how far apart two games are, so one game is the fixed point o
 
 ## The scoreboard
 
-The last numbers on the rank page (`site/board.js`) show the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. There is one chart for the votes and one for the AI play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
+The last numbers on the rank page (`site/board.js`) show the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. There is one chart for the votes and one for the agent play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
 
 ## Building it locally
 

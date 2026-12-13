@@ -18,8 +18,10 @@
 // the ranking: { commit, by, date, progress, summary, scores: [[name, 0 to 10], ...], faults: [text, ...], untested }.
 // It is left out when its commit is not the commit of the entry.
 //
-// config.json: { api } the address of the data service (worker/): "/api" on the site's own domain,
-// or "" while there is none.
+// config.json: { api, count }
+//   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
+//   count  the address visits are counted at (a GoatCounter site's /count), or left out to count nothing.
+//          The counter's script goes on the rank page and on each game's page. It sets no cookies.
 // GB_API in the environment replaces it, to try the site against a service on this computer.
 //
 // Each game is also opened once in a headless Chrome (the start test): script errors as it loads are
@@ -69,13 +71,15 @@ function icon(m) {
 
 const repo = process.env.GITHUB_REPOSITORY || /github\.com[:/](.+?)(\.git)?$/.exec(git('remote', 'get-url', 'origin'))[1];
 const games = JSON.parse(readFileSync(join(root, 'games.json'), 'utf8'));
-const api = process.env.GB_API ?? JSON.parse(readFileSync(join(root, 'config.json'), 'utf8')).api;
+const config = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8'));
+const api = process.env.GB_API ?? config.api;
+const counter = config.count ? `<script data-goatcounter="${config.count}" async src="https://gc.zgo.at/count.js"></script>` : '';
 
-// Adds the tracker (site/tracker.js) to a game's page, ahead of the game's own scripts.
+// Adds the tracker (site/tracker.js) to a game's page, ahead of the game's own scripts, and the visit counter.
 function track(dir, slug) {
   const path = join(dir, 'index.html');
   const html = readFileSync(path, 'utf8');
-  const tag = `<script src="../tracker.js" data-game="${slug}" data-api="${api}"></script>`;
+  const tag = `<script src="../tracker.js" data-game="${slug}" data-api="${api}"></script>${counter}`;
   const head = /<head\b[^>]*>/i.exec(html);
   const at = head ? head.index + head[0].length : 0;
   writeFileSync(path, `${html.slice(0, at)}\n${tag}${html.slice(at)}`);
@@ -120,7 +124,8 @@ async function start(slug, shot) {
 const BREAK = 6 * 3600;
 
 // From the times of the branch's own commits: { commits, built: { commits, seconds, date }, later }.
-//   built  the first run: its commits, the time from its start to its last commit, and its day.
+//   built  the first run: its commits, the time from its start to its last commit, and its day
+//          (at: that last commit's time, to list the games by age).
 //          The start is the entry's "started" time if it has one, else the commit the branch began
 //          from (the last one it shares with main: the commit of the prompt, made as the model was
 //          started). If that commit is a long break before the model's first commit, the model was
@@ -137,7 +142,7 @@ function work(commit, started) {
   if (times.length && (times[0] - from > BREAK || from > times[0])) [from] = times;
   return {
     commits: times.length,
-    built: { commits: first, seconds: first ? times[first - 1] - from : 0, date: first ? date(times[first - 1]) : null },
+    built: { commits: first, seconds: first ? times[first - 1] - from : 0, date: first ? date(times[first - 1]) : null, at: first ? times[first - 1] : 0 },
     later: first < times.length ? { commits: times.length - first, date: date(times[times.length - 1]) } : null,
   };
 }
@@ -147,6 +152,10 @@ function work(commit, started) {
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, 'site'), dist, { recursive: true });
 writeFileSync(join(dist, '.nojekyll'), '');
+if (counter) {
+  const page = join(dist, 'index.html');
+  writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', `${counter}\n</head>`));
+}
 mkdirSync(join(dist, 'shots'));
 
 const out = [];

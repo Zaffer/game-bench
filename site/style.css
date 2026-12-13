@@ -316,7 +316,7 @@ input {
 .figure h3 { font-size: 1.05rem; }
 .figure > .note { max-width: 44rem; margin: 0.25rem 0 0.9rem; }
 .figure > .scroll { margin-top: 0.4rem; }
-.figure > .bar { margin-bottom: 0.2rem; }
+.links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.25rem; }
 .order { color: var(--soft); font-size: 0.85rem; }
 select { padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--panel); color: var(--text); font: inherit; font-size: 0.85rem; }
 .figure > .scroll + .note { margin: 0.9rem 0 0; }

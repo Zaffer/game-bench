@@ -59,6 +59,7 @@ let used = null; // what the site keeps on this device, from the browser: { byte
 let open = null; // the game whose details window is open
 let wide = false; // the ranking shows all its numbers
 let draft = ''; // what the visitor typed in the code field, kept while the page is drawn again
+let order = 'random'; // how the games are listed: random, high, low, newest or oldest
 let board = null; // what the scoreboard was last drawn from, so that it is drawn again only when that changes
 
 const title = (slug) => games.find((g) => g.slug === slug)?.title || slug;
@@ -92,6 +93,22 @@ function progress(slug) {
   if (mine < 10) return null;
   return h('div', { className: 'mine' }, meter(mine / need),
     mine >= need ? `You played ${time(mine)}` : `You played ${time(mine)} of ${time(need)}`);
+}
+
+// The games in the order the visitor chose. The order they start in is random, so that no game gets
+// the first place on the page for every visitor.
+//   high, low       by place in the ranking, then by score; the games with no score come after them
+//   newest, oldest  by when the game was made
+function listed() {
+  const r = (g) => (stats && stats.ratings[g.slug]) || null;
+  const has = (g) => points(r(g)) >= 0;
+  const flip = order === 'low' || order === 'oldest' ? -1 : 1;
+  const by = {
+    random: () => 0,
+    rank: (x, y) => has(y) - has(x) || flip * (place(r(x)) - place(r(y)) || points(r(y)) - points(r(x))),
+    age: (x, y) => flip * (y.built.at - x.built.at),
+  }[order === 'random' ? 'random' : order === 'high' || order === 'low' ? 'rank' : 'age'];
+  return [...games].sort(by);
 }
 
 function card(g) {
@@ -147,11 +164,11 @@ function playtest(g) {
   const t = g.test;
   if (!t) return null;
   if (!seen.has(g.slug)) {
-    return block('AI play test',
-      h('p', {}, 'An AI model played this game and gave it a score. Play the game first, so that the score doesn\'t change what you think of it.'),
+    return block('Agent play test',
+      h('p', {}, 'An agent played this game by itself and gave it a score. Play the game first, so that the score doesn\'t change what you think of it.'),
       h('button', { type: 'button', onclick: () => look(g.slug, true) }, 'Show the score'));
   }
-  return block('AI play test',
+  return block('Agent play test',
     h('p', { className: 'score' }, h('strong', {}, t.score.toFixed(1)), h('span', {}, 'of 10')),
     h('p', { className: 'says' }, t.summary),
     h('ul', { className: 'bars' }, t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n))))),
@@ -292,14 +309,13 @@ function ranking() {
     { name: 'Typical play', extra: true, value: ({ s }) => s && time(s.median) },
     { name: `Played ${time(need)}+`, more: true, value: ({ s }) => s && share(s.reach[need] ?? 0, s.players) },
     { name: 'Came back', more: true, value: ({ s }) => s && share(s.back, s.players) },
-    { name: 'AI test', value: ({ g }) => g.test && (seen.has(g.slug) ? g.test.score.toFixed(1)
+    { name: 'Agent test', value: ({ g }) => g.test && (seen.has(g.slug) ? g.test.score.toFixed(1)
       : h('button', { type: 'button', className: 'quiet', title: 'Play the game first, if you can', onclick: () => look(g.slug, true) }, 'show')) },
   ].filter((c) => (wide || !c.more) && rows.some((row) => c.value(row))); // a column with nothing in it is left out
   const kind = (c) => `n${c.extra ? ' extra' : ''}`;
   const ranked = rows.some((row) => row.r && row.r.ranked);
   const voted = rows.some((row) => row.r);
-  // The reference game is named only once its model is shown: the scoreboard says which model made the reference.
-  const base = stats.reference && (visible(stats.reference) ? title(stats.reference) : 'one game');
+  const base = stats.reference && 'the first game';
   const all = stats.site;
   return [
     h('div', { className: 'bar' },
@@ -323,7 +339,7 @@ function ranking() {
       h('summary', {}, 'How the ranking works'),
       h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
       h('p', {}, '"Typical play" is the play time that half of the players reached. "Came back" is the share of players who played on more than one day.'),
-      h('p', {}, '"AI test" is the score out of 10 that an AI model gave the game after it played it. The votes do not use it.')),
+      h('p', {}, '"Agent test" is the score out of 10 that an agent gave the game after it played the game by itself. The votes do not use it.')),
   ];
 }
 
@@ -527,7 +543,11 @@ function draw() {
   [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
     .forEach((done, i) => $('steps').children[i].classList.toggle('done', done));
 
-  $('games').replaceChildren(...games.map(card));
+  $('games').replaceChildren(...listed().map(card));
+  // The order by rank can be chosen once there are votes.
+  const ranked = Boolean(stats) && games.some((g) => points(stats.ratings[g.slug]) >= 0);
+  for (const o of $('order').options) if (o.value === 'high' || o.value === 'low') o.disabled = !ranked;
+  $('order').parentNode.hidden = games.length < 2;
   $('reveal').textContent = showAll ? 'Hide the models' : 'Show the models';
   $('reveal').setAttribute('aria-pressed', String(showAll));
   details();
@@ -547,12 +567,13 @@ function draw() {
   section('vote', voting());
   section('rank', stats ? ranking() : []);
   $('privacy').replaceChildren(
-    'This site keeps a random id in your browser to count play time and votes, and nothing that says who you are. ',
+    'This site keeps a random id in your browser to count play time and votes, and nothing that says who you are. Visits are counted without cookies. ',
     ls.getItem('gb:id') ? h('button', { type: 'button', className: 'quiet', onclick: forget }, 'Delete my play time, votes and cloud saves') : '');
   $('privacy').hidden = false;
 }
 
 $('reveal').addEventListener('click', () => { showAll = !showAll; draw(); });
+$('order').addEventListener('change', () => { order = $('order').value; draw(); });
 $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) $('detail').close(); }); // a click beside the window
 $('detail').addEventListener('close', () => {
   open = null;

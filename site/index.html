@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Bench</title>
-<meta name="description" content="One prompt, one attempt: games made by different AI models. Play them and see which model made the better game.">
+<meta name="description" content="One prompt, one attempt: games made by different language models. Play them and see which model made the better game.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2315131c'/%3E%3Crect x='2' y='6' width='12' height='2' fill='%23ffb454'/%3E%3Crect x='3' y='8' width='2' height='5' fill='%23ffb454'/%3E%3Crect x='11' y='8' width='2' height='5' fill='%23ffb454'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -18,7 +18,7 @@
     </h1>
     <a id="jump" href="#scoreboard" hidden>Scoreboard ↓</a>
   </div>
-  <p class="lede">One prompt, one attempt. Each game here was made by a different AI model from the same request.</p>
+  <p class="lede">One prompt, one attempt. Each game here was made by a different language model from the same request.</p>
   <ol class="steps" id="steps">
     <li><p><b>Play</b> two games for <span id="need">5 min</span> each.</p></li>
     <li><p><b>Choose</b> the better one.</p></li>
@@ -32,7 +32,18 @@
   <section id="play">
     <div class="bar">
       <h2>Games</h2>
-      <button id="reveal" class="quiet" type="button" aria-pressed="false">Show the models</button>
+      <div class="links">
+        <label class="order" hidden>Order
+          <select id="order">
+            <option value="random">Random</option>
+            <option value="high">Highest rank</option>
+            <option value="low">Lowest rank</option>
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+          </select>
+        </label>
+        <button id="reveal" class="quiet" type="button" aria-pressed="false">Show the models</button>
+      </div>
     </div>
     <div id="games" class="games"></div>
     <p id="error" class="note" hidden>The list of games didn't load. Reload the page to try again.</p>
