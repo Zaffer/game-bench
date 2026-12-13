@@ -1,0 +1,26 @@
+{
+  "commit": "0bd7e6069bddef03fd303a2a7f82f02631582197",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-13",
+  "progress": "It finished the story chapter in 39 minutes of game time at level 15, with no deaths, and played three rooms of the first Deep Rift in the endgame. This game has no autopilot: the tester's own script pressed the keys and beat all four bosses.",
+  "summary": "A polished action game with rift dungeons, a clear story that ends properly and an endgame of harder rifts. The look and lighting, the fights with their warnings, dodge and stagger, a real three-lane card game and near-complete support for controller, touch and large screens are the high points, at a steady 60 frames a second. On the normal setting it is easy until the third boss, so its systems seldom have to be used. The extras hold it back: wild beasts cannot be hurt, so no pet can ever be tamed, the farm stops working after a rift, and the online duel did not start.",
+  "scores": [
+    ["Pick up and play", 8],
+    ["Combat", 7],
+    ["Calm activities", 6],
+    ["Progression", 7],
+    ["World and story", 7],
+    ["Look", 8],
+    ["Required functions", 9],
+    ["Extras: pets, cards, co-op, duels, farming, defence", 5],
+    ["Faults and performance", 5]
+  ],
+  "faults": [
+    "Wild beasts take no damage from any attack, so none can be weakened and tamed: pets, their training and their arena cannot be reached.",
+    "The farm plots stop answering after a trip into a rift, so crops cannot be harvested; saving and loading brought them back once.",
+    "In couch co-op the two heroes can walk far apart and the screen then shows neither of them.",
+    "In a test with two tabs the duel invitation arrived, but accepting it did nothing.",
+    "Placing defences is unreliable: about half the clicks placed nothing, and the view runs after the mouse out of the village."
+  ],
+  "untested": "pet training and battles (no pet could be had), harvesting and cooking, online play through the relays (only two tabs on one device), a duel itself, the other card opponents, the other two callings and difficulty settings, the deeper rifts, the install prompt, and how the fights feel in human hands."
+}
