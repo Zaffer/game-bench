@@ -1,5 +1,5 @@
 // Service worker: offline cache for Lanternfall. Only touches caches prefixed with "lanternfall:".
-const CACHE = 'lanternfall:115bb989f5';
+const CACHE = 'lanternfall:c9f25c4fc4';
 const FILES = [
   './',
   "./assets/icon-192.png",

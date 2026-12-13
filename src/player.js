@@ -187,7 +187,7 @@ export class Player extends Entity {
     if (this.pose === 'walk') { this.stepT += dt; if (this.stepT > 0.3) { this.stepT = 0; particle(this.x, this.y, 0, (R() - 0.5), (R() - 0.5), 2, G.level.g(Math.floor(this.x), Math.floor(this.y)) === 5 ? '#a9d6cc' : '#8a7a5a', 0.3, { g: 6 }); sfx('step', this); } }
     // lantern light scales with Ember Hearts
     const hearts = G.save ? G.save.world.hearts.length : 0;
-    this.light = 70 + hearts * 10 + (this.buffs.flareGlow ? 40 : 0);
+    this.light = 86 + hearts * 10 + (this.buffs.flareGlow ? 40 : 0);
   }
   updateAim(it) {
     let ax = this.aimx, ay = this.aimy;

@@ -41,7 +41,7 @@ export const ui = {
   get top() { return this.layers[this.layers.length - 1]; },
   autoFocus(L, prefer) {
     const items = this.navItems(L);
-    const pick = prefer || items.find((e) => e.dataset.default) || items[0];
+    const pick = prefer || items.find((e) => e.dataset.default) || items.find((e) => e.dataset.close === undefined) || items[0];
     if (pick && input.lastDevice !== 'touch') this.setFocus(L, pick, true);
   },
   navItems(L) { return [...L.root.querySelectorAll('[data-nav]')].filter((e) => e.offsetParent !== null && !e.disabled); },

@@ -66,7 +66,7 @@ export const rifts = {
     for (let t = Math.max(1, max - 5); t <= max; t++) tiers.push(t);
     const L = ui.panel(`<div class="hdr">The Deep Rifts</div><div class="dim">Endless, ever-shifting rifts. Each tier is harder and richer. Clear a tier to unlock the next.<br>Best cleared: <span class="gold">Tier ${E.best}</span></div>
       <div class="row wrap" style="margin:6px 0">${tiers.map((t) => `<button class="btn ${t === max ? 'primary' : ''}" data-nav data-t="${t}" ${t === max ? 'data-default="1"' : ''}>Tier ${t}</button>`).join('')}</div>
-      <div class="dim">Monster level +${'{'}tier{'}'} • Legendary drops increase with tier • Random modifiers</div><button class="btn" data-nav data-close>Leave</button>`.replace("+${'{'}tier{'}'}", 'scales with tier'), { narrow: true });
+      <div class="dim">Monster level and rewards scale with tier • Legendary drops increase with tier • Random modifiers from tier 3</div><button class="btn" data-nav data-close>Leave</button>`, { narrow: true });
     L.root.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { L.close(); this.start('deep', { tier: +b.dataset.t }); } };
   },
   start(k, o) {
