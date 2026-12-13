@@ -7,7 +7,7 @@ import { LEG } from './items.js';
 import { slash, ring, flashCircle, burst, particle, wordText, sparks, embers, addFx } from './fx.js';
 import { camera, ellipse, rect } from './gfx.js';
 import { sfx } from './audio.js';
-import { readIntent, padRumble } from './input.js';
+import { readIntent, padRumble, input } from './input.js';
 import { R, TAU, clamp, angDiff } from './util.js';
 
 export class Player extends Entity {
@@ -48,8 +48,9 @@ export class Player extends Entity {
     s.crit = 0.05 + (a.crit || 0) / 100 + (this.has('r_deadeye') ? 0.1 : 0);
     s.critMult = 1.5 + (a.critm || 0) / 100 + (this.has('r_deadeye') ? 0.3 : 0);
     s.aspd = 1 + (a.aspd || 0) / 100;
-    s.move = C.move * (1 + (a.move || 0) / 100 + (this.has('r_swift') ? 0.12 : 0));
-    s.cdr = Math.min(0.4, (a.cdr || 0) / 100);
+    const meal = G.save && G.save.buffMeal && this.local ? G.save.buffMeal : {};
+    s.move = C.move * (1 + (a.move || 0) / 100 + (this.has('r_swift') ? 0.12 : 0) + (meal.move || 0));
+    s.cdr = Math.min(0.5, (a.cdr || 0) / 100 + (meal.cdr || 0));
     s.armor = C.armor + ar + (a.armor || 0) + (this.has('v_jugg') ? 50 : 0) + lvl * 2;
     const res = Math.min(0.6, (a.res || 0) / 100);
     this.res = { fire: res, frost: res, storm: res, gloam: res * 0.5 };
@@ -57,10 +58,13 @@ export class Player extends Entity {
     s.poise = 1 + (a.poise || 0) / 100 + (this.has('v_exec') ? 0.3 : 0);
     s.flask = 1 + (a.flask || 0) / 100; s.pet = 1 + (a.pet || 0) / 100 + (this.legend('beastbond') ? 0.6 : 0);
     s.gold = 1 + (a.gold || 0) / 100; s.regen = (a.regen || 0) + lvl * 0.15;
+    s.mealRegen = meal.regen || 0;
     s.maxFocus = 100 + (this.has('a_focus') ? 40 : 0);
     let mh = C.hp + (lvl - 1) * 14 + (a.hp || 0);
     if (this.has('v_iron')) mh *= 1.2;
     if (this.legend('gloamshard')) mh *= 0.8;
+    if (meal.hp) mh *= 1 + meal.hp;
+    if (this.duelHp) mh *= 2.5;
     this.maxHp = Math.round(mh);
     this.armor = s.armor;
     this.stats = s;
@@ -118,7 +122,9 @@ export class Player extends Entity {
     if (this.puppet) { this.updatePuppet(dt); return; }
     tickStatus(this, dt);
     if (this.dead) { this.deadT += dt; return; }
-    const it = this.intent = (this.ctrl && this.ctrl.read) ? this.ctrl.read(this) : readIntent(this.ctrl, camera, this);
+    let it = (this.ctrl && this.ctrl.read) ? this.ctrl.read(this) : (input.agent && this.slot === 0 && this.local && input.agent(this)) || readIntent(this.ctrl, camera, this);
+    if (G.buildMode && this.local) it = Object.assign(it, { mx: 0, my: 0, attack: false, attackP: false, skill: [false, false, false, false], dodge: false, interact: false, interactA: false, flare: false, flask: false });
+    this.intent = it;
     // timers
     for (const k in this.cds) if (this.cds[k] > 0) this.cds[k] = Math.max(0, this.cds[k] - dt);
     for (const k in this.skillCharges) {
@@ -135,7 +141,7 @@ export class Player extends Entity {
     if (this.hurtIframes > 0) { this.hurtIframes -= dt; }
     if (this.dodgeCharges < this.maxDodge) { this.dodgeRecharge += dt; if (this.dodgeRecharge >= 1.1) { this.dodgeRecharge = 0; this.dodgeCharges++; } }
     this.focus = Math.min(this.focusMax, this.focus + this.stats.freg * dt);
-    if (this.stats.regen && !this.dead) this.heal(this.stats.regen * dt);
+    if (this.stats.regen && !this.dead) this.heal((this.stats.regen + this.stats.mealRegen * this.maxHp) * dt);
     if (this.legend('grulmoghide') && this.st.wet) this.heal(this.maxHp * 0.02 * dt);
     if (this.healOverTime > 0) { const h = Math.min(this.healOverTime, this.hotRate * dt); this.heal(h); this.healOverTime -= h; }
     this.buffs.lastStand = this.has('v_jugg') && this.hp < this.maxHp * 0.3 ? 0.1 : undefined;
@@ -245,6 +251,7 @@ export class Player extends Entity {
   onPerfectDodge(src) {
     this.perfectUsed = true;
     wordText(this.x, this.y, 'PERFECT', '#fff2a0', true);
+    if (G.save) G.save.stats.perfect++;
     sfx('perfect');
     G.slowmo = 0.7;
     this.forceCrit = true;

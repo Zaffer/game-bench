@@ -83,7 +83,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .save-ind.on { opacity: 1; }
 .menu-btn { position: absolute; pointer-events: auto !important; }
 
-#banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s; text-shadow: var(--u) var(--u) 0 var(--ink), calc(var(--u) * 2) calc(var(--u) * 2) 0 rgba(0,0,0,.5); }
+#banner { position: absolute; left: 0; right: 0; top: 11%; text-align: center; pointer-events: none; opacity: 0; transition: opacity .6s; text-shadow: var(--u) var(--u) 0 var(--ink), calc(var(--u) * 2) calc(var(--u) * 2) 0 rgba(0,0,0,.5); }
 #banner.on { opacity: 1; }
 #banner .t { font-size: calc(var(--u) * 30); color: var(--gold); letter-spacing: var(--u); }
 #banner .s { color: var(--dim); margin-top: calc(var(--u) * 3); }
@@ -149,8 +149,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 /* ---------- full screens (title, creation, death, ending) ---------- */
 #screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse at center, rgba(20,10,30,.35), rgba(8,4,12,.9)); }
 .title-logo { font-size: calc(var(--u) * 40); color: var(--gold); letter-spacing: calc(var(--u) * 2); text-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 #5a2a0a, calc(var(--u) * 4) calc(var(--u) * 4) 0 rgba(0,0,0,.5); text-align: center; }
-.title-sub { color: var(--dim); margin: calc(var(--u) * 4) 0 calc(var(--u) * 14); text-align: center; }
-.menu-list { display: flex; flex-direction: column; gap: calc(var(--u) * 3); min-width: calc(var(--u) * 120); }
+.title-sub { color: var(--dim); margin: calc(var(--u) * 3) 0 calc(var(--u) * 8); text-align: center; }
+.title-foot { position: absolute; bottom: calc(var(--u) * 4); left: 0; right: 0; text-align: center; color: var(--dim); }
+.menu-list .btn { padding: calc(var(--u) * 2) calc(var(--u) * 7) calc(var(--u) * 3); }
+.menu-list { display: flex; flex-direction: column; gap: calc(var(--u) * 2); min-width: calc(var(--u) * 120); }
 .menu-list .btn { font-size: var(--fs); }
 .callings { display: flex; gap: calc(var(--u) * 6); flex-wrap: wrap; justify-content: center; }
 .calling { width: calc(var(--u) * 110); padding: calc(var(--u) * 5); text-align: center; }

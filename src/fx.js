@@ -120,6 +120,7 @@ export function slash(x, y, ang, rad, width, col = '#ffffff', life = 0.16, z = 8
 // --- telegraphs (ground) ---
 // shape: {type:'circle', x,y,r} | {type:'cone', x,y,ang,r,width} | {type:'line', x,y,ang,len,w} | {type:'ring', x,y,r0,r1}
 export function telegraph(shape, dur, col = '#ff3a2a', follow) {
+  if (G.net && G.net.host && G.net.mode === 'coop') G.net.send('tele', { s: Object.assign({}, shape), d: dur, c: col });
   return addFx('ground', dur, (ctx, t, f) => {
     if (f.follow) { const s = f.follow(); if (s) Object.assign(shape, s); }
     const pulse = 0.18 + 0.1 * Math.sin(G.time * 20);

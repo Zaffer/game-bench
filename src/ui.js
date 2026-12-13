@@ -26,6 +26,7 @@ export const ui = {
   pushLayer(root, opts = {}) {
     const L = { root, onBack: opts.onBack, onTab: opts.onTab, focus: null, keepGame: opts.keepGame, name: opts.name };
     this.layers.push(L);
+    input.menuEvents.length = 0;
     G.paused = this.layers.some((l) => !l.keepGame) && !(G.net && G.net.room);
     root.addEventListener('mousemove', (e) => { const t = e.target.closest('[data-nav]'); if (t && t !== L.focus && input.lastDevice === 'kb') this.setFocus(L, t, false); });
     setTimeout(() => this.autoFocus(L), 0);

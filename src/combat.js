@@ -15,6 +15,14 @@ export function isFoe(a, b) { return a.team !== b.team && a.team !== 2 && b.team
 export function hit(t, h) {
   if (!t || t.dead || t.invuln) return 0;
   const src = h.src;
+  if (src && src.netGhost && !h.net) return 0; // remote puppets never deal damage locally
+  if ((t.netMob || t.netPuppet) && !h.net) {
+    if (t.iframes > 0) return 0;
+    if (hooks.netHurt) hooks.netHurt(t, h);
+    t.flashT = 0.1; t.hpBarT = 4;
+    if (h.tag !== 'dot') { const a = src ? Math.atan2(t.y - src.y, t.x - src.x) : 0; sparks(t.x, t.y, 10, Math.cos(a), Math.sin(a), 4, ELEM_COL[h.elem] || '#fff'); if (src && src.isPlayer) { G.hitstop = Math.max(G.hitstop, 0.03); sfx('hit', t); } }
+    return h.dmg;
+  }
   // dodge i-frames
   if (t.iframes > 0) {
     if (t.isPlayer && t.dodgeT > 0 && t.perfectWindow > 0 && src && src.team !== t.team && !t.perfectUsed) t.onPerfectDodge?.(src);
@@ -90,7 +98,7 @@ export function hit(t, h) {
   }
   // ---- feedback ----
   const col = crit ? '#ffe04a' : t.isPlayer ? '#ff5a5a' : ELEM_COL[elem] || '#ffffff';
-  if (h.tag !== 'dot' || dmg >= 2) dmgText(t.x, t.y, dmg, col, crit || dmg > (t.maxHp * 0.25));
+  if ((h.tag !== 'dot' || dmg >= 2) && !t.noNumbers && (!G.settings || G.settings.numbers !== 0)) dmgText(t.x, t.y, dmg, col, crit || dmg > (t.maxHp * 0.25));
   if (words) { wordText(t.x, t.y - 0.3, words, wcol, true); sfx('reaction'); G.hitstop = Math.max(G.hitstop, 0.07); camera.addShake(3); }
   if (h.tag !== 'dot') {
     const a = src ? Math.atan2(t.y - src.y, t.x - src.x) : R() * TAU;

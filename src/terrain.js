@@ -456,6 +456,29 @@ function makeProp(type, v) {
   return { c, ax: 2, ay: 2 };
 }
 
+// palisade: a cluster of sharpened vertical logs filling the tile
+function palisadeSprite(v) {
+  const [c, x] = canvasFor(36, 46);
+  const rr = rng(v * 131 + 7);
+  const pts = [];
+  // logs along the tile diamond, back to front so front logs overlap
+  for (let i = 0; i < 9; i++) {
+    const u = (i % 3) / 2, w = Math.floor(i / 3) / 2;
+    pts.push([u, w]);
+  }
+  pts.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  for (const [u, w] of pts) {
+    const gx = 18 + (u - w) * 12, gy = 34 + (u + w) * 6 - 6;
+    const h = 22 + Math.floor(rr() * 6);
+    const col = rr() < 0.5 ? '#8a5e36' : '#7a512e';
+    rect(x, gx - 2, gy - h, 5, h, col);
+    rect(x, gx - 2, gy - h, 1, h, '#a87a4a');
+    rect(x, gx + 2, gy - h, 1, h, '#5e3f24');
+    poly(x, [[gx - 2, gy - h], [gx + 0.5, gy - h - 4], [gx + 3, gy - h]], '#c8a070');
+    rect(x, gx - 2, gy - h + 6, 5, 1, '#4a3020');
+  }
+  return { c: outline(c), ax: 18, ay: 37 };
+}
 // ---------- wall blocks (iso cubes) ----------
 // block kinds: 1 rock, 2 cliff (biome tinted), 3 dungeon wall, 4 palisade, 5 hedge, 6 ice, 7 gloam wall, 8 house wall
 export const BLOCKS = {
@@ -475,6 +498,7 @@ export function blockSprite(kind, v = 0, topCol) {
   const k = kind + ':' + v + ':' + (topCol || '');
   let s = blockCache.get(k);
   if (s) return s;
+  if (kind === 4) { s = palisadeSprite(v); blockCache.set(k, s); return s; }
   const B = BLOCKS[kind] || BLOCKS[1];
   const h = B.h + (v % 3) * 2;
   const [c, x] = canvasFor(34, 18 + h);

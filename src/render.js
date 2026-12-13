@@ -3,6 +3,7 @@ import { gfx, camera, renderLighting, rect, ellipse, shade } from './gfx.js';
 import { propSprite, blockSprite, GROUND, T, CH, chunkOrigin } from './terrain.js';
 import { hash2, isoX, isoY, TW, TH, clamp } from './util.js';
 import { G } from './state.js';
+import { siege } from './siege.js';
 
 const drawList = [];
 let bakesThisFrame = 0;
@@ -144,6 +145,7 @@ export function renderWorld(ctx) {
     for (const f of G.groundFx) if (f.light) { const [sx, sy] = camera.toScreen(f.x, f.y, 0); lights.push({ sx, sy, r: f.light, col: f.lightCol || '#ffb050', i: 0.9 }); }
     renderLighting(ctx, dk, G.ambientTint(), lights);
   }
+  if (G.buildMode) siege.drawCursor(ctx);
   // ---- overlays (damage numbers, health bars) ----
   for (const e of G.entities) if (!e.hidden && e.overlay && inView(e)) e.overlay(ctx);
   for (const f of G.textFx) f.draw(ctx);

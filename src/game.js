@@ -42,7 +42,7 @@ export const game = {
     G.players.push(p1);
     addEntity(p1);
     let pos = profile.world.pos;
-    if (!pos || !G.level.walkable(Math.floor(pos[0]), Math.floor(pos[1]))) pos = [POI.home[0] - 1.5, POI.home[1] + 3.5];
+    if (!pos || !G.level.walkable(Math.floor(pos[0]), Math.floor(pos[1]))) pos = [106.5, 108.7];
     p1.x = pos[0]; p1.y = pos[1];
     camera.x = p1.x; camera.y = p1.y;
     prebake(G.level, p1.x, p1.y, 2);
@@ -161,8 +161,10 @@ export const game = {
       if (!L.walkable(x, y) || dist(x, y, 100, 100) < 17) continue;
       const bio = L.biome[y * L.w + x];
       const res = r.pick(RES[bio]);
-      addObj('node', x + 0.5, y + 0.5, { res, hpN: 3, draw: drawNode, hittable: true, team: 3, r: 0.35, label: 'Gather ' + res, range: 1.3, maxHp: 999, hp: 999, armor: 0,
+      const o = addObj('node', x + 0.5, y + 0.5, { res, hpN: 3, draw: drawNode, hittable: true, team: 3, r: 0.35, label: 'Gather ' + res, range: 1.3, maxHp: 999, hp: 999, armor: 0, untargetable: true, noNumbers: true,
         onUse: (p, o) => this.gather(p, o) });
+      o.onHurt = (dmg, h) => { o.hp = 999; o.flashT = 0; if (h.src && h.src.isPlayer && G.time - (o.lastG || 0) > 0.3) { o.lastG = G.time; this.gather(h.src, o); } };
+      o.canInteract = () => !o.depleted;
     }
   },
   gather(p, o) {
@@ -254,6 +256,7 @@ export const game = {
     if (t.type === 'mob' || t.boss) {
       const killer = src && (src.isPlayer ? src : src.owner) || null;
       G.save.stats.kills++;
+      if (G.net && G.net.host && G.net.mode === 'coop' && t.rewards !== false) G.net.send('kill', { xp: t.xp || 0, lvl: t.lvl || 1, rank: t.rank || 0, boss: !!t.boss, x: +t.x.toFixed(1), y: +t.y.toFixed(1), id: t.mobId || t.bossId });
       if (t.elite) G.save.stats.elites++;
       story.event('kill', t.mobId || t.bossId, t);
       if (G.rift) rifts.onKill(t);
@@ -307,7 +310,8 @@ export const game = {
   },
   giveXp(hero, n, p) {
     if (hero.level >= MAX_LEVEL) return;
-    hero.xp += Math.round(n);
+    const meal = G.save.buffMeal;
+    hero.xp += Math.round(n * (meal && meal.xp ? 1 + meal.xp : 1));
     while (hero.xp >= xpToNext(hero.level) && hero.level < MAX_LEVEL) {
       hero.xp -= xpToNext(hero.level);
       hero.level++;
@@ -329,6 +333,7 @@ export const game = {
     if (!this.started) return;
     G.time += dt;
     G.save.stats.time += dt;
+    if (G.save.buffMeal && G.save.stats.time > G.save.buffMeal.until) { G.save.buffMeal = null; for (const p of G.players) p.computeStats(); ui.toast('Your meal\u2019s effect has worn off.'); }
     if (G.level.kind === 'overworld' && !G.siege) G.dayTime = (G.dayTime + dt / 600) % 1; // 10 minute day
     G.save.world.dayTime = G.dayTime;
     tickTimers();
@@ -343,7 +348,7 @@ export const game = {
     // nodes respawn
     if (G.level.kind === 'overworld') {
       for (const e of G.entities) if (e.objKind === 'node' && e.depleted && G.time > e.respawnAt) { e.depleted = false; e.used = false; e.hpN = 3; }
-      updateSpawns(dt);
+      if (!G.netGuest) updateSpawns(dt);
     }
     pets.update(dt);
     farm.update(dt);
