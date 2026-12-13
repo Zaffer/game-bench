@@ -151,7 +151,8 @@ export const rifts = {
       const aff = rank ? pickAffixes(rank, run) : [];
       if (run.mods.some((m) => m.id === 'shroud')) aff.push('gloam');
       if (run.mods.some((m) => m.id === 'molten') && R() < 0.3) aff.push('molten');
-      const [x, y] = L.findFree(s[0] + (R() - 0.5) * 1.5, s[1] + (R() - 0.5) * 1.5, 3);
+      let [x, y] = L.findFree(s[0] + (R() - 0.5) * 1.5, s[1] + (R() - 0.5) * 1.5, 3);
+      if (L.reach && !L.reach[Math.floor(y) * L.w + Math.floor(x)]) [x, y] = s;
       telegraph({ type: 'circle', x, y, r: 0.6 }, 0.9, theme.col);
       run.pendingSpawns = (run.pendingSpawns || 0) + 1;
       setTimeoutG(0.9, () => {
@@ -393,11 +394,22 @@ function genRoom(theme, seed, kind, roomNo) {
   L.doors = doorA.map(([x, y]) => L.findFree(x, y, 3)).map(([x, y]) => [x, y]);
   if (kind === 'rest' || kind === 'boss') L.doors = [L.findFree(cx, cy - rad + 1.8, 3)];
   for (const [x, y] of [...L.doors, L.entry]) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const tx = Math.floor(x) + dx, ty = Math.floor(y) + dy; L.removeProp(tx, ty); if (L.block[ty * W + tx] && Math.hypot(dx, dy) < 1.2) L.setBlock(tx, ty, 0); if (L.g(tx, ty) === T.VOID || L.g(tx, ty) === T.LAVA) L.setG(tx, ty, theme.floor); }
+  // connectivity: only use tiles reachable from the entrance for doors and spawns
+  L.recomputeAll();
+  const reach = new Uint8Array(W * H);
+  { const q = [Math.floor(L.entry[1]) * W + Math.floor(L.entry[0])]; reach[q[0]] = 1;
+    for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % W, y = (i / W) | 0;
+      for (const j of [i - 1, i + 1, i - W, i + W]) { const jx = j % W, jy = (j / W) | 0; if (j < 0 || j >= W * H || Math.abs(jx - x) + Math.abs(jy - y) !== 1) continue; if (!reach[j] && !L.solid[j]) { reach[j] = 1; q.push(j); } } } }
+  const nearestReach = (x, y) => { let best = null, bd = 1e9; for (let i = 0; i < W * H; i++) if (reach[i]) { const tx = i % W + 0.5, ty = ((i / W) | 0) + 0.5, d = (tx - x) ** 2 + (ty - y) ** 2; if (d < bd) { bd = d; best = [tx, ty]; } } return best || [x, y]; };
+  L.doors = L.doors.map(([x, y]) => nearestReach(x, y));
+  if (L.doors.length === 2 && Math.hypot(L.doors[0][0] - L.doors[1][0], L.doors[0][1] - L.doors[1][1]) < 2) L.doors[1] = nearestReach(cx + 4.5, cy - 2);
+  L.center = nearestReach(cx, cy);
+  L.reach = reach;
   // spawn points
   L.spawns = [];
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * TAU + r() * 0.3, d = rad * (0.45 + r() * 0.35);
-    const [sx, sy] = L.findFree(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 3);
+    const [sx, sy] = nearestReach(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
     if (Math.hypot(sx - L.entry[0], sy - L.entry[1]) > 5) L.spawns.push([sx, sy]);
   }
   // lights: braziers around

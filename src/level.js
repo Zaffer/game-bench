@@ -196,6 +196,33 @@ export class Level {
     this.flow = dist;
     return dist;
   }
+  // BFS distance field from the players, limited to a window (used by monsters to path around obstacles)
+  buildPlayerFlow(srcs, rad = 22) {
+    const w = this.w, h = this.h;
+    if (!this.pflow) this.pflow = new Float32Array(w * h);
+    const f = this.pflow;
+    let minx = w, miny = h, maxx = 0, maxy = 0;
+    for (const [sx, sy] of srcs) { minx = Math.min(minx, sx - rad); miny = Math.min(miny, sy - rad); maxx = Math.max(maxx, sx + rad); maxy = Math.max(maxy, sy + rad); }
+    minx = Math.max(0, Math.floor(minx)); miny = Math.max(0, Math.floor(miny)); maxx = Math.min(w - 1, Math.ceil(maxx)); maxy = Math.min(h - 1, Math.ceil(maxy));
+    if (this.pbox) { const [a, b, c, d] = this.pbox; for (let y = b; y <= d; y++) f.fill(1e9, y * w + a, y * w + c + 1); } else f.fill(1e9);
+    this.pbox = [minx, miny, maxx, maxy];
+    const q = [];
+    for (const [sx, sy] of srcs) { const i = Math.floor(sy) * w + Math.floor(sx); if (i >= 0 && i < f.length) { f[i] = 0; q.push(i); } }
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi], x = i % w, y = (i / w) | 0, d = f[i] + 1;
+      if (x > minx && !this.solid[i - 1] && f[i - 1] > d) { f[i - 1] = d; q.push(i - 1); }
+      if (x < maxx && !this.solid[i + 1] && f[i + 1] > d) { f[i + 1] = d; q.push(i + 1); }
+      if (y > miny && !this.solid[i - w] && f[i - w] > d) { f[i - w] = d; q.push(i - w); }
+      if (y < maxy && !this.solid[i + w] && f[i + w] > d) { f[i + w] = d; q.push(i + w); }
+    }
+  }
+  pflowDir(x, y) {
+    if (!this.pflow) return null;
+    const save = this.flow; this.flow = this.pflow;
+    const r = this.flowDir(x, y);
+    this.flow = save;
+    return r;
+  }
   flowDir(x, y) {
     if (!this.flow) return null;
     const tx = Math.floor(x), ty = Math.floor(y);

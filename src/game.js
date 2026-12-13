@@ -144,7 +144,7 @@ export const game = {
       let n = 0, tries = 0;
       while (n < per[bio] && tries++ < 4000) {
         const x = r.int(10, 190), y = r.int(10, 190);
-        if (L.biome[y * L.w + x] != bio || !L.walkable(x, y) || dist(x, y, 100, 100) < 18) continue;
+        if (L.biome[y * L.w + x] != bio || !L.walkable(x, y) || dist(x, y, 100, 100) < 18 || !L.reach[y * L.w + x]) continue;
         if (L.g(x, y) === T.DIRT || L.g(x, y) === T.WOOD) continue;
         const cid = 'c' + id++;
         const tier = r() < 0.2 ? 2 : r() < 0.5 ? 1 : 0;
@@ -159,7 +159,7 @@ export const game = {
     const RES = { [B.MEADOW]: ['wood', 'stone', 'herb'], [B.FOREST]: ['wood', 'wood', 'herb', 'stone'], [B.FEN]: ['herb', 'wood', 'ore'], [B.PEAKS]: ['ore', 'stone', 'ember'], [B.GLOAM]: ['gloam', 'stone', 'gloam'], [B.FROST]: ['stone', 'ore', 'herb'] };
     for (let i = 0; i < 170; i++) {
       const x = r.int(8, 192), y = r.int(8, 192);
-      if (!L.walkable(x, y) || dist(x, y, 100, 100) < 17) continue;
+      if (!L.walkable(x, y) || dist(x, y, 100, 100) < 17 || !L.reach[y * L.w + x]) continue;
       const bio = L.biome[y * L.w + x];
       const res = r.pick(RES[bio]);
       const o = addObj('node', x + 0.5, y + 0.5, { res, hpN: 3, draw: drawNode, hittable: true, team: 3, r: 0.35, label: 'Gather ' + res, range: 1.3, maxHp: 999, hp: 999, armor: 0, untargetable: true, noNumbers: true,
@@ -351,6 +351,12 @@ export const game = {
     if (G.level.kind === 'overworld') {
       for (const e of G.entities) if (e.objKind === 'node' && e.depleted && G.time > e.respawnAt) { e.depleted = false; e.used = false; e.hpN = 3; }
       if (!G.netGuest) updateSpawns(dt);
+    }
+    this.pflowT = (this.pflowT || 0) - dt;
+    if (this.pflowT <= 0) {
+      this.pflowT = 0.4;
+      const srcs = G.players.filter((p) => !p.dead).map((p) => [p.x, p.y]);
+      if (srcs.length) G.level.buildPlayerFlow(srcs, G.level.kind === 'overworld' ? 22 : 40);
     }
     pets.update(dt);
     farm.update(dt);

@@ -251,6 +251,11 @@ export function generateOverworld() {
   for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (L.g(x, y) === T.LAVA && hash2(x, y, 5) < 0.3) L.lights.push({ x: x + 0.5, y: y + 0.5, r: 36, col: '#ff7a2a', flicker: 0.5, z: 0 });
   L.recomputeAll();
   ensureConnectivity(L);
+  // reachability map from the village (chests, nodes and camps are only placed on reachable ground)
+  L.reach = new Uint8Array(L.w * L.h);
+  { const q = [104 * L.w + 103]; L.reach[q[0]] = 1;
+    for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % L.w;
+      for (const j of [i - 1, i + 1, i - L.w, i + L.w]) { if (j < 0 || j >= L.w * L.h || Math.abs((j % L.w) - x) > 1) continue; if (!L.reach[j] && L.solid[j] !== 1 && L.solid[j] !== 2) { L.reach[j] = 1; q.push(j); } } } }
   // tune: ambient
   L.dark = 0;
   return L;

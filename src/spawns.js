@@ -37,7 +37,7 @@ function build() {
     let n = 0, tries = 0;
     while (n < COUNTS[bio] && tries++ < 6000) {
       const x = r.int(6, 194), y = r.int(6, 194);
-      if (L.biome[y * L.w + x] != bio || !L.walkable(x, y)) continue;
+      if (L.biome[y * L.w + x] != bio || !L.walkable(x, y) || !L.reach[y * L.w + x]) continue;
       if (dist(x, y, 100, 100) < 24) continue;
       if (camps.some((c) => dist(c.x, c.y, x, y) < 9)) continue;
       let ok = true;

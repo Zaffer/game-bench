@@ -223,7 +223,7 @@ export class Mob extends Entity {
         if (ai === 'ranged' || ai === 'caster') {
           const keep = d.keep || 5;
           if (dist < keep - 1.5) { const a = Math.atan2(this.y - t.y, this.x - t.x) + (this.id % 2 ? 0.5 : -0.5); this.moveToward(this.x + Math.cos(a) * 2, this.y + Math.sin(a) * 2, dt, 0.85); }
-          else if (dist > keep + 1 || !G.level.los(this.x, this.y, t.x, t.y)) this.moveToward(t.x, t.y, dt);
+          else if (dist > keep + 1 || !G.level.los(this.x, this.y, t.x, t.y)) this.chaseMove(t, dt);
           else { const a = Math.atan2(this.y - t.y, this.x - t.x) + (this.id % 2 ? 1.3 : -1.3); this.moveToward(t.x + Math.cos(a) * keep, t.y + Math.sin(a) * keep, dt, 0.5); }
           this.facing = Math.atan2(t.y - this.y, t.x - this.x);
         } else if (ai === 'blinker' && dist > 4 && this.stateT > 1.5 && R() < dt * 0.8) {
@@ -238,7 +238,7 @@ export class Mob extends Entity {
             const a = Math.atan2(this.y - t.y, this.x - t.x) + (this.id % 2 ? 1 : -1) * dt * 0.9;
             this.moveToward(t.x + Math.cos(a) * 2.8, t.y + Math.sin(a) * 2.8, dt, 0.6);
             this.facing = Math.atan2(t.y - this.y, t.x - this.x);
-          } else if (dist > 0.9) this.moveToward(t.x, t.y, dt);
+          } else if (dist > 0.9) this.chaseMove(t, dt);
         }
         return;
       }
@@ -249,6 +249,14 @@ export class Mob extends Entity {
         if (this.stateT >= (this.atk ? this.atk.recover : 0.4)) { this.state = 'chase'; this.stateT = 0; this.atk = null; this.atkTarget = null; }
         return;
     }
+  }
+  chaseMove(t, dt) {
+    // path around obstacles using the player flow field when blocked or out of sight
+    if (t.isPlayer && !G.siege && (this.stuckT > 0.15 || !G.level.los(this.x, this.y, t.x, t.y))) {
+      const d = G.level.pflowDir(this.x, this.y);
+      if (d) { this.moveToward(this.x + d[0], this.y + d[1], dt); this.facing = Math.atan2(t.y - this.y, t.x - this.x); return; }
+    }
+    this.moveToward(t.x, t.y, dt);
   }
   wardTarget() {
     let best = null;
