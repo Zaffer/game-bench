@@ -37,6 +37,7 @@ let reference = null;
 let games = [];
 let stats = null;
 let visible = () => false; // whether the page shows which model made a game
+let order = 'best'; // how the table is ordered: best, worst, newest or oldest
 
 // ---------------------------------------------------------------- the chart
 
@@ -310,15 +311,50 @@ function testChart() {
     h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: 'AI play test score out of 10, by the date each model came out' })));
 }
 
+// The games in the order the visitor chose.
+//   best, worst   by place, then by score; the games with no score come after them, by their AI play test.
+//   newest, oldest  by the day the model came out; a game with no day comes last.
+function ordered() {
+  const rank = (g) => { const r = scored(g); return r ? [r.ranked ? 0 : 1, r.place ?? 0, -r.score] : [2, 0, -(g.test ? g.test.score : 0)]; };
+  const flip = order === 'worst' || order === 'oldest' ? -1 : 1;
+  return [...games].sort((p, q) => {
+    if (order === 'newest' || order === 'oldest') {
+      const [a, b] = [released(p), released(q)];
+      if (a !== b) return a === null ? 1 : b === null ? -1 : flip * (b - a);
+    }
+    const [a, b] = [rank(p), rank(q)];
+    return a[0] - b[0] || flip * (a[1] - b[1] || a[2] - b[2]);
+  });
+}
+
 function table() {
-  const order = (g) => { const r = scored(g); return r ? [r.ranked ? 0 : 1, r.place ?? 0, -r.score] : [2, 0, -(g.test ? g.test.score : 0)]; };
-  const rows = [...games].sort((p, q) => { const [a, b] = [order(p), order(q)]; return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
-  const any = (f) => rows.some(f);
+  const any = (f) => games.some(f);
   const votes = any((g) => rating(g));
   const ranked = any((g) => scored(g)?.ranked);
   const cell = (value, n = true) => h('td', { className: n ? 'n' : '' }, value ?? '');
+  const row = (g) => {
+    const r = rating(g);
+    const s = scored(g);
+    return h('tr', {},
+      ranked ? h('td', { className: 'place' }, places(s)) : null,
+      h('th', { scope: 'row' }, g.model, g.slug === reference ? h('span', { className: 'tag' }, 'reference') : null),
+      h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden'),
+      cell(released(g) ? day(released(g)) : '', false),
+      votes ? [
+        cell(s ? num(s.score) : r ? h('span', { title: 'No votes join this game to the reference game yet.' }, 'no score') : ''),
+        cell(s && range(g, s)),
+        cell(r && num(r.votes)),
+      ] : null,
+      any((x) => x.test) ? cell(g.test && g.test.score.toFixed(1)) : null,
+      cell(g.built.seconds >= 60 ? span(g.built.seconds) : ''),
+      cell(h('a', { href: `https://github.com/${repo}/blob/${g.commit}/MEMO.md` }, g.prompt)));
+  };
+  const body = h('tbody', {}, ordered().map(row));
+  const choice = h('select', { onchange: () => { order = choice.value; body.replaceChildren(...ordered().map(row)); } },
+    [['best', 'Best first'], ['worst', 'Worst first'], ['newest', 'Newest first'], ['oldest', 'Oldest first']]
+      .map(([value, name]) => h('option', { value, selected: value === order }, name)));
   return h('div', { className: 'figure' },
-    h('h3', {}, 'All models'),
+    h('div', { className: 'bar' }, h('h3', {}, 'All models'), games.length > 1 ? h('label', { className: 'order' }, 'Order ', choice) : null),
     h('div', { className: 'scroll' },
       h('table', { className: 'wide' },
         h('thead', {}, h('tr', {},
@@ -327,23 +363,7 @@ function table() {
           votes ? [h('th', { className: 'n' }, 'Score'), h('th', { className: 'n' }, 'Range'), h('th', { className: 'n' }, 'Votes')] : null,
           any((g) => g.test) ? h('th', { className: 'n' }, 'AI test') : null,
           h('th', { className: 'n' }, 'Built in'), h('th', { className: 'n' }, 'Prompt'))),
-        h('tbody', {}, rows.map((g) => {
-          const r = rating(g);
-          const s = scored(g);
-          return h('tr', {},
-            ranked ? h('td', { className: 'place' }, places(s)) : null,
-            h('th', { scope: 'row' }, g.model, g.slug === reference ? h('span', { className: 'tag' }, 'reference') : null),
-            h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden'),
-            cell(released(g) ? day(released(g)) : '', false),
-            votes ? [
-              cell(s ? num(s.score) : r ? h('span', { title: 'No votes join this game to the reference game yet.' }, 'no score') : ''),
-              cell(s && range(g, s)),
-              cell(r && num(r.votes)),
-            ] : null,
-            any((x) => x.test) ? cell(g.test && g.test.score.toFixed(1)) : null,
-            cell(g.built.seconds >= 60 ? span(g.built.seconds) : ''),
-            cell(h('a', { href: `https://github.com/${repo}/blob/${g.commit}/MEMO.md` }, g.prompt)));
-        })))),
+        body)),
     h('p', { className: 'note' }, 'Which game a model made stays hidden until you vote on the game, or select "Show the models".',
       stats && stats.minRank ? ` A game gets a place when it has ${num(stats.minRank)} votes.` : ''));
 }
