@@ -9,6 +9,7 @@ Game design choices:
 
 Primary gameplay descriptions:
 - I want to be able to run around adventuring, exploring, and fighting monsters, while having enough other stuff to do if I want to work on something that does not need adrenaline.
+- Feel free to break the mold of any one genre and implement whatever will be the most fun combination of various well known game ideas, or create your own new systems.
 - I want the combat to be a combination of fast paced action and strategic thinking.
 - Prioritize making the gameplay excellent and highly refined.
 - Make sure the progression feels worthwhile, and does not feel like a grind.
@@ -19,6 +20,7 @@ Nice to have features:
 - an in-game trading card game
 - multiplayer features through WebRTC and trystero including couch co-op
 - player versus player capability to test my skills against others
+- farming and base building
 
 Reference games in order of most inspiration:
 - Diablo, Path of Exile
@@ -27,6 +29,7 @@ Reference games in order of most inspiration:
 - Elden Ring, Lords of the Fallen
 - World of Warcraft, DotA 2
 - Pokemon, Monster Rancher
+- Minecraft, Fallout
 
 It must have the following functionality:
 - browser based on Chrome, installable PWA with fullscreen
@@ -37,7 +40,7 @@ It must have the following functionality:
 Hosting and game saves:
 - loads from Github Pages as static files with root index.html, only use relative paths, and total size below 10mb
 - Origin is shared so all keys, caches, channels must start with your id "<chosen-game-name-id>:".
-- Add game.json at the root: { "id", "title", "tagline" }.
+- Add game.json at the root: { "id", "title", "tagline" }, make the tagline about the story.
 - Change and delete only your own local storage data and caches.
 - All saved data only in local storage, read it on start, and keep below 100 kb.
 - Save data to local storage, only edit only your own, read it on start, and keep below 100 kb.
@@ -46,6 +49,6 @@ Hosting and game saves:
 
 The demo must have a self-contained story that feels complete, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 
-Iterate, play test, self-judge, and optimize performance. Make sure it is fun, thoughtful, and replayable. In the end it should feel like a mini version of the finished product.
+Iterate on your ideas, fully play test it, judge yourself critically, optimize the performance, and check every menu screen. Make sure it is fun, thoughtful, and replayable. In the end it should feel like the short version of the finished product.
 
 Take your time to make it a true masterpiece, do any kind of research you need, then commit and push as you build.
