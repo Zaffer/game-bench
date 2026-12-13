@@ -118,3 +118,16 @@ svg{fill:var(--cream);height:100%;width:100%}
 }
 #room,#code{user-select:text;touch-action:auto;letter-spacing:.08em;font:2rem Jersey}
 #code{width:92%;background:#101b28;border:1px solid var(--gold);border-radius:.3rem;color:var(--cream);padding:.5rem;text-align:center}
+.badge{height:4rem;width:auto;image-rendering:pixelated;filter:drop-shadow(0 3px 4px #0006);margin-bottom:.4rem}
+#hud.battle #notice{bottom:auto;top:7.75rem;font-size:1.23rem;padding:.3rem .6rem;transition:opacity .2s}
+@media(max-height:540px){.badge{display:none}#hud.battle #notice{top:6.9rem;font-size:1.1rem}#boss{top:3rem}}
+@media(max-width:590px){#hud.battle #notice{top:23.3rem}}
+@media(max-height:510px) and (min-width:590px){
+ #panel{width:min(49rem,85vw);padding:1rem 1.8rem}
+ #panel .choice{min-height:2.95rem}
+ #panel h1{margin-bottom:.32rem}
+ #panel p{margin:.55rem 0}
+}
+@media(min-aspect-ratio:21/9){
+ #panel{max-height:92dvh}
+}

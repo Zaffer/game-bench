@@ -1,4 +1,4 @@
-const name='emberwake:assets-v1'
+const name='emberwake:assets-v2'
 const assets=['./','./index.html','./style.css','./game.js','./world.js','./trystero.js','./manifest.webmanifest','./icon192.png','./icon.png',...['jersey.woff2','scenery.png','props.png','units.png','skills.png','map.png','bag.png','coin.png'].map(f=>'./art/'+f)]
 const urls=new Set(assets.map(f=>new URL(f,self.location.href).href))
 self.addEventListener('install',event=>event.waitUntil(caches.open(name).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())))
