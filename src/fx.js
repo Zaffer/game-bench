@@ -84,7 +84,11 @@ export function dmgText(x, y, n, col = '#ffffff', big = false) {
   G.textFx.push(new FText(x, y, 22, String(Math.round(n)), col, big));
 }
 export function wordText(x, y, str, col = '#ffe08a', big = false, life = 1.1) {
-  G.textFx.push(new FText(x, y, 28, str, col, big, { word: true, life, vz: 18 }));
+  // stack words that pop up close together so they don't overlap
+  let z = 28;
+  for (const f of G.textFx) if (f.word && f.life > f.max - 0.5 && Math.abs(f.x - x) + Math.abs(f.y - y) < 2.5) z = Math.max(z, f.z + (big || f.big ? 18 : 11));
+  if (z > 80) return;
+  G.textFx.push(new FText(x, y, z, str, col, big, { word: true, life, vz: 18 }));
 }
 
 // --- generic timed effect ---

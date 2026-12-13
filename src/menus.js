@@ -357,12 +357,12 @@ ui.register('stash', (args) => {
 });
 
 // ---------------- couch co-op join ----------------
-ui.register('coopJoin', () => {
+ui.register('coopJoin', (args = {}) => {
   const L = ui.panel(`<div class="hdr">Couch Co-op</div><div class="col"><div>Player 2: press <span class="gold">START</span> on a second gamepad, or choose keyboard (if Player 1 uses a gamepad).</div>
     <div class="row wrap">${['vanguard', 'ranger', 'arcanist'].map((c) => `<button class="btn" data-nav data-c="${c}">${CALLINGS[c].name}</button>`).join('')}</div>
     <div class="dim join-st">Waiting for a device… (Player 2 uses: <span class="gold dev">none</span>)</div>
     <button class="btn" data-nav data-kb>Use Keyboard for Player 2</button><button class="btn" data-nav data-close>Cancel</button></div>`, { narrow: true });
-  let dev = null, calling = 'ranger';
+  let dev = args.dev || null, calling = 'ranger';
   const upd = () => { $('.dev', L.root).textContent = dev || 'none'; L.root.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('primary', b.dataset.c === calling)); };
   L.root.onclick = (e) => {
     const c = e.target.closest('[data-c]'); if (c) { calling = c.dataset.c; upd(); if (dev) go(); return; }

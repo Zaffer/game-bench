@@ -135,6 +135,8 @@ export const rifts = {
   },
   spawnWave() {
     const run = G.rift, L = G.level, theme = run.theme;
+    if (!run || run.type === 'boss' || run.type === 'rest') return;
+    const roomNo = run.room;
     run.wave++;
     const elite = run.type === 'elite' && run.wave === run.waves;
     const n = 4 + Math.floor(run.room * 0.7) + (run.deep ? Math.floor(run.tier / 3) : 0) + (G.players.length > 1 ? 2 : 0);
@@ -154,7 +156,7 @@ export const rifts = {
       run.pendingSpawns = (run.pendingSpawns || 0) + 1;
       setTimeoutG(0.9, () => {
         run.pendingSpawns--;
-        if (G.rift !== run) return;
+        if (G.rift !== run || run.room !== roomNo || G.level !== L) return;
         const m = addEntity(new Mob(id, x, y, run.lvl, { rank, affixes: aff, hostile: true, fadeIn: true, leashR: 99, aggroR: 99 }));
         if (run.mods.some((mo) => mo.id === 'haste')) m.speed *= 1.25;
         burst(x, y, 6, 10, [theme.col, '#ffffff'], 3, 0.5);

@@ -59,6 +59,7 @@ export function hit(t, h) {
   if (elem === 'phys') dmg *= 100 / (100 + Math.max(0, t.armor || 0));
   else if (t.res && t.res[elem]) dmg *= 1 - clamp(t.res[elem], -1, 0.8);
   if (t.dmgTakenMult) dmg *= t.dmgTakenMult;
+  if (t.type === 'struct' && src && src.team === 1) dmg *= t.r > 1 ? 0.25 : 0.5;
   // crit
   let crit = h.crit;
   if (crit === undefined && src && src.stats) crit = R() < (src.stats.crit || 0) + (h.critBonus || 0);
@@ -73,7 +74,8 @@ export function hit(t, h) {
   }
   dmg = Math.max(1, dmg);
   t.hp -= dmg;
-  t.flashT = 0.1; t.hpBarT = 4;
+  if (h.tag !== 'dot') t.flashT = 0.08;
+  t.hpBarT = 4;
   t.lastHitBy = src;
   // ---- status application ----
   if (!h.noStatus) applyElem(t, elem, dmg, h);
@@ -83,7 +85,7 @@ export function hit(t, h) {
     t.poise -= h.poise * (words ? 1.6 : 1) * (h.heavy ? 1.3 : 1);
     if (t.poise <= 0) {
       t.staggerT = t.boss ? 3.2 : 2.2; t.poise = t.maxPoise;
-      wordText(t.x, t.y, 'STAGGERED', '#ffe04a', true, 1.3);
+      wordText(t.x, t.y, 'STAGGERED', '#ffe04a', !!(t.elite || t.boss), 1.3);
       sfx('stagger'); G.hitstop = Math.max(G.hitstop, 0.1); camera.addShake(4);
       t.onStagger?.();
     }

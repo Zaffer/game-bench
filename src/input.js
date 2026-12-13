@@ -182,6 +182,10 @@ export function readIntent(ctrl, camera, playerPos) {
     for (const i of idxs) {
       const p = input.pads[i]; if (!p) continue;
       if (ctrl.excludePads && ctrl.excludePads.includes(i)) continue;
+      if (d === 'pad*') {
+        if (ctrl.primaryPad != null && ctrl.primaryPad !== i) continue;
+        if (ctrl.primaryPad == null && (p.buttons.some((b) => b) || p.lx || p.ly || p.rx || p.ry)) ctrl.primaryPad = i;
+      }
       const prev = input.padPrev[i] || [];
       const D = (a) => PADMAP[a].some((b) => p.buttons[b]);
       const P = (a) => PADMAP[a].some((b) => p.buttons[b] && !prev[b]);

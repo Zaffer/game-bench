@@ -41,7 +41,8 @@ export function resize() {
   gfx.light.width = W; gfx.light.height = H;
   // UI pixel unit in CSS px: one game pixel. Clamp so UI is legible on phones and not huge on TVs.
   const unit = scale / dpr;
-  const ui = clamp(Math.round(unit * 2) / 2, 1, 6);
+  const minCss = Math.min(cw, ch);
+  const ui = minCss >= 600 ? clamp(Math.round(minCss / 360), 2, 8) : 1.5;
   gfx.uiScale = ui;
   document.documentElement.style.setProperty('--u', ui + 'px');
   document.documentElement.style.setProperty('--gu', unit + 'px');

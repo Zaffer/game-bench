@@ -484,7 +484,7 @@ export function skillIcon(id) {
     case 'dodge': ellipse(x, 8, 9, 5, 4, '#6a7a92'); line(x, 2, 12, 13, 12, '#c8b890'); for (let i = 0; i < 3; i++) line(x, 1 + i * 2, 5 + i * 2, 4 + i * 2, 5 + i * 2, '#a898b8'); break;
     case 'flare': ellipse(x, 8, 8, 6, 6, '#c8402a'); ellipse(x, 8, 8, 4, 4, '#ffb03a'); ellipse(x, 8, 8, 2, 2, '#fff0a0'); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; dot(x, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, '#fff2a0'); } break;
     case 'dash': for (let i = 0; i < 3; i++) line(x, 2, 5 + i * 3, 8, 5 + i * 3, '#8a8a9a'); line(x, 7, 12, 14, 3, '#d8dce8'); line(x, 8, 12, 15, 3, W); break;
-    case 'shield': poly(x, [[3, 3], [13, 3], [13, 9], [8, 14], [3, 9]], '#7a5a3a'); poly(x, [[4, 4], [12, 4], [12, 9], [8, 13], [4, 9]], '#c8a040'); rect(x, 7, 5, 2, 6, '#7a5a3a'); break;
+    case 'bulwark': case 'shield': poly(x, [[3, 3], [13, 3], [13, 9], [8, 14], [3, 9]], '#7a5a3a'); poly(x, [[4, 4], [12, 4], [12, 9], [8, 13], [4, 9]], '#c8a040'); rect(x, 7, 5, 2, 6, '#7a5a3a'); break;
     case 'whirl': for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 3.5, r = 1 + i * 0.32; dot(x, 8 + Math.cos(a) * r, 8 + Math.sin(a) * r * 0.8, i > 14 ? W : '#d8dce8'); } break;
     case 'brand': line(x, 4, 13, 12, 3, '#d8dce8'); for (let i = 0; i < 6; i++) dot(x, 6 + i, 9 - i, '#ffb03a'); poly(x, [[10, 2], [14, 6], [11, 8]], '#ff6a2a'); dot(x, 12, 4, '#fff0a0'); break;
     case 'split': rect(x, 2, 11, 12, 3, '#6b5a42'); line(x, 8, 11, 5, 14, '#140c1c'); line(x, 8, 11, 11, 14, '#140c1c'); rect(x, 6, 2, 4, 6, '#8a92a4'); rect(x, 7, 7, 2, 4, '#6e4a2a'); break;

@@ -375,6 +375,7 @@ export const game = {
     // look-ahead toward aim for single player
     if (ps.length === 1 && !ps[0].dead) { x += ps[0].aimx * 0.6; y += ps[0].aimy * 0.6; }
     if (G.bossCam) { x = x * 0.7 + G.bossCam.x * 0.3; y = y * 0.7 + G.bossCam.y * 0.3; }
+    if (G.buildMode && G.buildCursor) { x = G.buildCursor.x + 0.5; y = G.buildCursor.y + 0.5; }
     const k = 1 - Math.exp(-dt * 7);
     camera.x += (x - camera.x) * k; camera.y += (y - camera.y) * k;
     G.leash = ps.length > 1 ? { w: gfx.W, h: gfx.H } : null;

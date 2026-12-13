@@ -11,10 +11,10 @@ import { T } from './terrain.js';
 import { R, TAU, clamp, angDiff, dist } from './util.js';
 
 const DEFS = {
-  thornmother: { name: 'The Thornmother', sub: 'Warden of the Wood-Heart', kind: 'thornmother', hp: 950, dmg: 12, poise: 220, r: 1.3, res: { fire: -0.4, frost: 0.2 }, speed: 0, armor: 30 },
-  bogking: { name: 'Grulmog', sub: 'The Bog King', kind: 'bogking', hp: 1300, dmg: 15, poise: 260, r: 1.4, res: { storm: -0.25, fire: 0.25 }, speed: 1.6, armor: 40 },
-  ashwing: { name: 'Ashwing', sub: 'Who Waits in Fire', kind: 'ashwing', hp: 1700, dmg: 17, poise: 300, r: 1.5, res: { fire: 0.6, frost: -0.35 }, speed: 2.2, armor: 50 },
-  sera: { name: 'Sera', sub: 'The Hollow Warden', kind: 'sera', hp: 2300, dmg: 19, poise: 190, r: 0.35, res: { gloam: 0.8 }, speed: 3.6, armor: 40 },
+  thornmother: { name: 'The Thornmother', sub: 'Warden of the Wood-Heart', kind: 'thornmother', hp: 1050, dmg: 12, poise: 220, r: 1.3, res: { fire: -0.4, frost: 0.2 }, speed: 0, armor: 20 },
+  bogking: { name: 'Grulmog', sub: 'The Bog King', kind: 'bogking', hp: 1250, dmg: 15, poise: 260, r: 1.4, res: { storm: -0.25, fire: 0.25 }, speed: 1.6, armor: 25 },
+  ashwing: { name: 'Ashwing', sub: 'Who Waits in Fire', kind: 'ashwing', hp: 1250, dmg: 17, poise: 300, r: 1.5, res: { fire: 0.6, frost: -0.35 }, speed: 2.2, armor: 30 },
+  sera: { name: 'Sera', sub: 'The Hollow Warden', kind: 'sera', hp: 1400, dmg: 19, poise: 190, r: 0.35, res: { gloam: 0.8 }, speed: 3.6, armor: 25 },
 };
 
 export function spawnBoss(id, x, y, lvl, run) {
@@ -32,7 +32,7 @@ class Boss extends Entity {
     this.team = 1; this.hittable = true; this.r = d.r; this.speed = d.speed;
     const ps = G.partyScale || 1;
     this.maxHp = this.hp = Math.round(d.hp * Math.pow(1.16, lvl - 1) * ps * (G.diffHp || 1));
-    this.dmg = d.dmg * Math.pow(1.11, lvl - 1) * (G.diffDmg || 1);
+    this.dmg = d.dmg * 1.15 * Math.pow(1.11, lvl - 1) * (G.diffDmg || 1);
     this.maxPoise = this.poise = Math.round(d.poise * (1 + lvl * 0.05));
     this.res = Object.assign({ fire: 0, frost: 0, storm: 0, gloam: 0 }, d.res); this.armor = d.armor * (1 + lvl * 0.05);
     this.phase = 1; this.cd = {}; this.queue = []; this.busy = false; this.nextT = 2.2; this.intro = 1.6; this.lavaImmune = true; this.immovable = true;
@@ -101,7 +101,7 @@ class Boss extends Entity {
     this.busy = true;
     const dur = this['p_' + id](t, d) || 1;
     const speed = this.phase >= 2 ? 0.8 : 1;
-    this.after(dur, () => { this.busy = false; this.nextT = (0.7 + R() * 0.6) * speed; this.pose = 'idle'; this.poseFrame = -1; });
+    this.after(dur, () => { this.busy = false; this.nextT = (0.45 + R() * 0.5) * speed * ({ story: 1.5, normal: 1, hard: 0.75 }[(G.settings && G.settings.difficulty) || 'normal'] || 1); this.pose = 'idle'; this.poseFrame = -1; });
   }
   onPhase2() {}
   onPhase3() {}

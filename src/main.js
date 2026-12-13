@@ -97,7 +97,9 @@ function hotkeys() {
   const pr = padsPressing(9);
   for (const i of pr) {
     if (G.players.some((p) => p.local && p.slot === 1)) break;
-    if (G.players[0].ctrl.devices.includes('pad*') && input.pads.filter(Boolean).length > 1 && i > 0) { ui.open('coopJoin', {}); break; }
+    const c = G.players[0].ctrl;
+    if (c.devices.includes('pad*') && c.primaryPad != null && c.primaryPad !== i) { ui.open('coopJoin', { dev: 'pad' + i }); break; }
+    if (!c.devices.includes('pad*') || (c.primaryPad == null && input.lastDevice === 'kb')) { ui.open('coopJoin', { dev: 'pad' + i }); break; }
   }
 }
 

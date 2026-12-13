@@ -91,8 +91,18 @@ export function drawStruct(ctx, k, x, y, a = 1, flash) {
 
 // the Great Lantern as a target
 class LanternTarget extends Entity {
-  constructor() { super('struct', 100, 100); this.team = 0; this.hittable = true; this.r = 1.1; this.maxHp = this.hp = 1500 + S().build.watch * 400; this.immovable = true; this.priority = 0.8; this.noBar = true; this.shadow = false; this.name = 'The Great Lantern'; }
-  update(dt) { if (this.flashT > 0) this.flashT -= dt; if (this.dead && G.siege && G.siege.active) siege.lose(); }
+  constructor() { super('struct', 100, 100); this.team = 0; this.hittable = true; this.r = 1.1; this.maxHp = this.hp = Math.round(2000 + G.players[0].hero.level * 200 + S().build.watch * 600); this.immovable = true; this.priority = 0.8; this.noBar = true; this.shadow = false; this.name = 'The Great Lantern'; }
+  update(dt) {
+    if (this.flashT > 0) this.flashT -= dt;
+    if (this.dead && G.siege && G.siege.active) { siege.lose(); return; }
+    // the Lantern's warmth sears Gloam that crowd it
+    this.burnT = (this.burnT || 0) - dt;
+    if (this.burnT <= 0 && G.siege && G.siege.active) {
+      this.burnT = 1;
+      const wd = G.players[0] ? G.players[0].stats.wd : 10;
+      query(this.x, this.y, 2.6, (e) => { if (e.type === 'mob' && e.team === 1 && !e.dead) { hit(e, { dmg: wd * 0.5 * (1 + G.save.world.hearts.length * 0.25), elem: 'light', src: this, tag: 'tower' }); } });
+    }
+  }
   render() {}
   onHurt() { if (!this._warn || G.time - this._warn > 6) { this._warn = G.time; ui.toast('<span class="red">The Great Lantern is under attack!</span>', 1800); } }
   preventDeath() { return false; }
@@ -160,8 +170,9 @@ export const siege = {
       s.alive = []; ui.toast('The last stragglers flee into the night.');
     } else if (!s.alive.length && !s.spawning) {
       if (s.wave >= s.waves) { this.win(); return; }
-      s.breakT = 10;
-      ui.toast(`Wave ${s.wave} repelled! Next wave in 10s — repair and rebuild.`);
+      s.breakT = 12;
+      if (this.lantern) this.lantern.hp = Math.min(this.lantern.maxHp, this.lantern.hp + this.lantern.maxHp * 0.15);
+      ui.toast(`Wave ${s.wave} repelled! The Lantern recovers. Next wave in 12s.`);
       sfx('quest');
     }
     // siege mobs path with flow field
@@ -189,7 +200,7 @@ export const siege = {
     s.wave++;
     s.spawning = true;
     const pool = s.wave < 2 ? ['shade', 'bandit'] : s.wave < 4 ? ['shade', 'bandit', 'wolf'] : ['shade', 'sentinel', 'wolf', 'bandit'];
-    const n = 5 + s.wave * 2 + (G.players.length - 1) * 2 + (s.kind === 'night' ? S().endgame.nights : 0);
+    const n = (s.kind === 'story' ? 3 : 5) + s.wave * 2 + (G.players.length - 1) * 2 + (s.kind === 'night' ? S().endgame.nights : 0);
     const dirs = [Math.atan2(-1, -1), Math.atan2(-1, 1), Math.atan2(1, -1), Math.atan2(1, 1)].sort(() => R() - 0.5).slice(0, s.wave >= 3 ? 3 : 2);
     ui.toast(`<span class="purple">Wave ${s.wave}</span>: the Gloam approaches from ${dirs.length} directions!`);
     sfx('roar');
@@ -247,7 +258,7 @@ export const siege = {
   enterBuild() {
     if (G.level !== G.overworld) return;
     const p = G.players[0];
-    const B = this.build = { k: 0, x: Math.floor(p.x + 2), y: Math.floor(p.y), mt: 0 };
+    const B = this.build = G.buildCursor = { k: 0, x: Math.floor(p.x + 2), y: Math.floor(p.y), mt: 0 };
     G.paused = false;
     const L = ui.pushLayer(this.buildBar(), { keepGame: true, onBack: () => this.exitBuild() });
     L.onTab = (d) => { B.k = (B.k + d + KEYS.length) % KEYS.length; this.updateBar(); };
@@ -255,18 +266,17 @@ export const siege = {
     this.buildLayer = L;
     G.buildMode = true;
     this.updateBar();
-    ui.hint('Build mode: move the cursor with <b>WASD/arrows/D-pad</b> or mouse • <b>Q/E</b> (LB/RB) change structure • <b>Enter/A/click</b> place • <b>X/Delete</b> remove • <b>Esc/B</b> exit', 9000);
+    ui.toast('Build: move cursor (WASD / D-pad / mouse) • Q/E or LB/RB change • Enter/A/click place • X/Delete remove • Esc/B finish', 7000);
   },
   moveCursor(dir) {
     const B = this.build;
     if (dir === 'up') { B.x--; B.y--; } else if (dir === 'down') { B.x++; B.y++; } else if (dir === 'left') { B.x--; B.y++; } else if (dir === 'right') { B.x++; B.y--; }
     const d = dist(B.x, B.y, 100, 100);
     if (d > 13) { const a = Math.atan2(B.y - 100, B.x - 100); B.x = Math.round(100 + Math.cos(a) * 13); B.y = Math.round(100 + Math.sin(a) * 13); }
-    camera.x += (B.x - camera.x) * 0.3; camera.y += (B.y - camera.y) * 0.3;
   },
   buildBar() {
     const bar = el('div', 'box dark buildbar');
-    bar.style.cssText = 'position:absolute;left:50%;bottom:calc(var(--u)*6);transform:translateX(-50%);display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw';
+    bar.style.cssText = 'position:absolute;left:50%;bottom:calc(var(--u)*4);transform:translateX(-50%);display:flex;gap:calc(var(--u)*2);align-items:center;flex-wrap:wrap;justify-content:center;max-width:98vw;padding:calc(var(--u)*3)';
     $('#ui').appendChild(bar);
     bar.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { this.build.k = +b.dataset.k; this.updateBar(); } if (e.target.closest('[data-place]')) this.place(); if (e.target.closest('[data-exit]')) this.exitBuild(); };
     return bar;
@@ -274,8 +284,10 @@ export const siege = {
   updateBar() {
     const bar = this.buildLayer.root, B = this.build;
     const m = S().mats;
-    bar.innerHTML = KEYS.map((k, i) => `<button class="btn ${i === B.k ? 'primary' : ''}" data-k="${i}">${STRUCTS[k].n}<br><span class="dim">${Object.entries(STRUCTS[k].cost).map(([a, b]) => `${b} ${a}`).join(', ')}</span></button>`).join('') +
-      `<div class="col" style="margin-left:6px"><div class="dim">${STRUCTS[KEYS[B.k]].d}</div><div>Wood ${m.wood} • Stone ${m.stone} • Ore ${m.ore} • Ember ${m.ember}</div></div><button class="btn primary" data-nav data-place data-default="1">Place</button><button class="btn" data-nav data-exit>Done</button>`;
+    const S0 = STRUCTS[KEYS[B.k]];
+    bar.innerHTML = KEYS.map((k, i) => `<button class="btn ${i === B.k ? 'primary' : ''}" data-k="${i}">${STRUCTS[k].n}</button>`).join('') +
+      `<button class="btn primary" data-nav data-place data-default="1">Place</button><button class="btn" data-nav data-exit>Done</button>` +
+      `<div style="flex-basis:100%;text-align:center"><span class="gold">${S0.n}</span> <span class="dim">(${Object.entries(S0.cost).map(([a, b]) => `${b} ${a}`).join(', ')})</span> — ${S0.d}<br><span class="dim">You have: wood ${m.wood}, stone ${m.stone}, ore ${m.ore}, ember ${m.ember}</span></div>`;
   },
   valid(x, y) {
     if (dist(x + 0.5, y + 0.5, 100, 100) > 13.5 || dist(x + 0.5, y + 0.5, 100, 100) < 2.2) return false;
@@ -310,7 +322,7 @@ export const siege = {
   },
   exitBuild() {
     if (!this.buildLayer) return;
-    this.buildLayer.root.remove(); ui.popLayer(this.buildLayer); this.buildLayer = null; G.buildMode = false; this.build = null;
+    this.buildLayer.root.remove(); ui.popLayer(this.buildLayer); this.buildLayer = null; G.buildMode = false; this.build = null; G.buildCursor = null;
   },
   // called every frame from render overlay
   drawCursor(ctx) {
