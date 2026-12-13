@@ -7,14 +7,34 @@
 <meta name="description" content="One prompt, one attempt: games made by different language models. Play them and see which model made the better game.">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2315131c'/%3E%3Cpath fill='%23ffb454' fill-rule='evenodd' d='M2 2h12v1h1v10h-4v-2h-6v2h-4v-10h1zM3 4v1h-1v2h1v1h2v-1h1v-2h-1v-1zM10 3h2v2h-2zM8 5h2v2h-2zM12 5h2v2h-2zM10 7h2v2h-2z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css" id="style">
+<script>
+// The visitor's choices, before the page is drawn: light or dark, and the plain page (no styles).
+// ?plain in the address turns the plain page on, ?plain=0 turns it off.
+(() => {
+  try {
+    const asked = new URLSearchParams(location.search).get('plain');
+    if (asked !== null) localStorage.setItem('gb:plain', asked === '0' ? '' : '1');
+    const theme = localStorage.getItem('gb:theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    if (localStorage.getItem('gb:plain')) {
+      document.documentElement.dataset.plain = '';
+      document.getElementById('style').disabled = true;
+    }
+  } catch (e) { /* no storage: the page as it comes */ }
+})();
+</script>
 </head>
 <body>
 <header>
+  <div class="prefs">
+    <button id="theme" class="quiet" type="button" title="Change between light and dark colours">Light</button>
+    <button id="plain" class="quiet" type="button" title="The page without styles, pictures and charts: simple to read for an agent or a screen reader">Plain</button>
+  </div>
   <div class="top">
     <h1>
       <!-- The mark: a gamepad. The left hole is the d-pad; the four holes on the right are the buttons. -->
-      <svg viewBox="0 2 16 11" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M1 2h14v1h1v9h-1v1h-4v-2h-6v2h-4v-1h-1v-9h1zM3 4v1h-1v2h1v1h2v-1h1v-2h-1v-1zM10 3h2v2h-2zM8 5h2v2h-2zM12 5h2v2h-2zM10 7h2v2h-2z"/></svg>
+      <svg viewBox="0 2 16 11" width="32" height="22" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M1 2h14v1h1v9h-1v1h-4v-2h-6v2h-4v-1h-1v-9h1zM3 4v1h-1v2h1v1h2v-1h1v-2h-1v-1zM10 3h2v2h-2zM8 5h2v2h-2zM12 5h2v2h-2zM10 7h2v2h-2z"/></svg>
       Game Bench
     </h1>
     <a id="jump" href="#scoreboard" hidden>Scoreboard ↓</a>

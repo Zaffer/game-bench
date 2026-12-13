@@ -16,10 +16,14 @@ const json = (key, fallback) => { try { return JSON.parse(ls.getItem(key)) ?? fa
 
 function h(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
-  el.append(...children.flat().filter((c) => c != null && c !== false));
+  el.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
   return el;
 }
 const $ = (id) => document.getElementById(id);
+
+// The plain page: no styles, pictures or charts, only the text, the tables and the controls. For an
+// agent (or anyone) who reads the page as a document. Set before the page is drawn (index.html).
+const plain = document.documentElement.hasAttribute('data-plain');
 
 const count = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
 const size = (bytes) => (bytes < 1e6 ? `${Math.round(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`);
@@ -83,7 +87,7 @@ async function call(path, body) {
 
 // ---------------------------------------------------------------- the games
 
-const picture = (g) => g.screens[0] || g.shot; // the game's own picture, else its first screen from the start test
+const picture = (g) => (plain ? null : g.screens[0] || g.shot); // the game's own picture, else its first screen from the start test
 const meter = (share) => h('div', { className: 'meter' }, h('span', { style: `width:${Math.max(0, Math.min(100, 100 * share))}%` }));
 
 // How far this visitor is towards a vote on the game. Nothing until they have played it.
@@ -113,24 +117,25 @@ function listed() {
 
 function card(g) {
   const shot = picture(g);
+  const flag = g.start && !g.start.ok ? h('span', { className: 'flag' }, 'May not work') : null;
   return h('article', { className: 'game' },
-    h('a', { className: 'art', href: `${g.slug}/`, tabIndex: -1, ariaHidden: 'true' },
+    plain ? flag : h('a', { className: 'art', href: `${g.slug}/`, tabIndex: -1, ariaHidden: 'true' },
       shot || g.icon ? h('img', { src: shot || g.icon, className: shot ? '' : 'icon', alt: '', loading: 'lazy' }) : null,
-      g.start && !g.start.ok ? h('span', { className: 'flag' }, 'May not work') : null),
+      flag),
     h('div', { className: 'body' },
       visible(g.slug) ? h('p', { className: 'by' }, g.model) : null,
       h('h3', {}, g.title),
       g.tagline ? h('p', { className: 'tagline' }, g.tagline) : null,
       progress(g.slug),
       h('div', { className: 'actions' },
-        h('a', { className: 'button primary', href: `${g.slug}/` }, 'Play'),
+        h('a', { className: 'button primary', href: `${g.slug}/` }, 'Play'), ' ',
         h('a', { className: 'button', href: `#${g.slug}` }, 'Details'))));
 }
 
 // ---------------------------------------------------------------- a game's details
 
 const block = (name, ...content) => h('div', { className: 'block' }, h('h3', {}, name), ...content);
-const fact = (label, value) => (value == null || value === '' ? null : h('div', {}, h('dt', {}, label), h('dd', {}, value)));
+const fact = (label, value) => (value == null || value === '' || value === false ? null : h('div', {}, h('dt', {}, label), h('dd', {}, value)));
 const num = (n) => n.toLocaleString('en');
 
 function numbers(g) {
@@ -210,7 +215,7 @@ function details() {
   box.replaceChildren(...[
     h('button', { type: 'button', className: 'close', ariaLabel: 'Close', onclick: () => box.close() }, '×'),
     h('div', { className: 'scroller' },
-      pics.length ? h('div', { className: 'shots' }, pics.map((src) => h('img', { src, alt: '' }))) : null,
+      pics.length && !plain ? h('div', { className: 'shots' }, pics.map((src) => h('img', { src, alt: '' }))) : null,
       h('div', { className: 'sheet' },
       h('div', { className: 'head' },
         h('div', {}, h('h2', {}, g.title), g.tagline ? h('p', {}, g.tagline) : null),
@@ -219,7 +224,8 @@ function details() {
       g.start && !g.start.ok ? h('p', { className: 'warn', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
       numbers(g),
         playtest(g),
-        maker(g))),
+        maker(g),
+        pics.length && plain ? block('Pictures', h('p', {}, pics.map((src, i) => [i ? ', ' : '', h('a', { href: src }, `Picture ${i + 1}`)]))) : null)),
   ].filter(Boolean));
   if (!box.open) box.showModal();
 }
@@ -556,7 +562,7 @@ function draw() {
   const now = JSON.stringify([Boolean(stats), games.map((g) => visible(g.slug))]);
   if (now !== board) {
     board = now;
-    section('scoreboard', scoreboard({ repo, api, reference, games, stats, visible }));
+    section('scoreboard', scoreboard({ repo, api, reference, games, stats, visible, plain }));
     $('jump').hidden = $('scoreboard').hidden;
   }
   if (!api) return;
@@ -571,6 +577,24 @@ function draw() {
     ls.getItem('gb:id') ? h('button', { type: 'button', className: 'quiet', onclick: forget }, 'Delete my play time, votes and cloud saves') : '');
   $('privacy').hidden = false;
 }
+
+// Light or dark: what the visitor chose, else what their device asks for.
+const dark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+const themed = () => { $('theme').textContent = dark() ? 'Light' : 'Dark'; };
+$('theme').addEventListener('click', () => {
+  const next = dark() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { ls.setItem('gb:theme', next); } catch (e) { /* not kept */ }
+  themed();
+});
+themed();
+$('theme').hidden = plain; // the plain page has no colours to change
+// The plain page and back: the page loads again, without ?plain in the address so that the choice holds.
+$('plain').textContent = plain ? 'Style' : 'Plain';
+$('plain').addEventListener('click', () => {
+  try { ls.setItem('gb:plain', plain ? '' : '1'); } catch (e) { /* not kept */ }
+  location.replace(location.pathname + location.hash);
+});
 
 $('reveal').addEventListener('click', () => { showAll = !showAll; draw(); });
 $('order').addEventListener('change', () => { order = $('order').value; draw(); });

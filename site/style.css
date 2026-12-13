@@ -1,5 +1,5 @@
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
   --bg: #121118;
   --panel: #1b1924;
   --sunk: #0d0b14;
@@ -11,8 +11,22 @@
   --mark: #d4852a; /* the accent for the marks of a chart: a step that is clear on the panel */
   --radius: 14px;
 }
+/* Light: when the visitor chose it (the button at the top), or their device asks for it and they chose nothing. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f5f0;
+  --panel: #ffffff;
+  --sunk: #ebe7df;
+  --line: #e0dacf;
+  --text: #1c1a24;
+  --soft: #625c72;
+  --accent: #b45309;
+  --on-accent: #ffffff;
+  --mark: #b45309;
+}
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme]) {
+    color-scheme: light;
     --bg: #f7f5f0;
     --panel: #ffffff;
     --sunk: #ebe7df;
@@ -46,7 +60,9 @@ a { color: inherit; }
 
 /* ------------------------------------------------------------------ the top */
 
-header { padding-top: 3rem; }
+header { padding-top: 0.9rem; }
+.prefs { display: flex; justify-content: flex-end; gap: 1.1rem; margin-bottom: 1.4rem; }
+.prefs .quiet { font-size: 0.85rem; }
 h1 {
   display: flex;
   align-items: center;
@@ -356,13 +372,13 @@ select { padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0
 .tip dl div { display: flex; justify-content: space-between; gap: 1rem; }
 .tip dt { color: var(--soft); }
 .tip dd { font-variant-numeric: tabular-nums; text-align: right; }
-.tag { margin-left: 0.5rem; padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 0.4rem; color: var(--soft); font-size: 0.72rem; font-weight: 500; }
+.tag { margin-left: 0.25rem; padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 0.4rem; color: var(--soft); font-size: 0.72rem; font-weight: 500; }
 
 footer { margin-top: 4rem; padding-bottom: 2.5rem; color: var(--soft); font-size: 0.85rem; }
 footer p { max-width: 44rem; margin-bottom: 0.5rem; }
 
 @media (max-width: 40rem) {
-  header { padding-top: 2rem; }
+  .prefs { margin-bottom: 0.8rem; }
   .steps { grid-template-columns: 1fr; gap: 0; margin-top: 1.5rem; }
   .steps li { display: flex; padding: 0.45rem 0 0.45rem 0.8rem; border-top: 0; border-left: 2px solid var(--line); }
   .steps li::before { font-size: 0.95rem; }

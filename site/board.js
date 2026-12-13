@@ -37,6 +37,7 @@ let reference = null;
 let games = [];
 let stats = null;
 let visible = () => false; // whether the page shows which model made a game
+let plain = false; // the page without styles: no charts, the table has their numbers
 
 // ---------------------------------------------------------------- the chart
 
@@ -326,7 +327,7 @@ function table() {
     const s = scored(g);
     return h('tr', {},
       ranked ? h('td', { className: 'place' }, places(s)) : null,
-      h('th', { scope: 'row' }, g.model, g.slug === reference ? h('span', { className: 'tag' }, 'reference') : null),
+      h('th', { scope: 'row' }, g.model, g.slug === reference ? [' ', h('span', { className: 'tag' }, 'reference')] : null),
       h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden'),
       cell(released(g) ? day(released(g)) : '', false),
       votes ? [
@@ -366,14 +367,15 @@ function method() {
 }
 
 // What the scoreboard section holds, or nothing when there is nothing to show yet.
-//   from  { repo, api, reference, games, stats, visible(slug) }
+//   from  { repo, api, reference, games, stats, visible(slug), plain }
 export function scoreboard(from) {
-  ({ repo, api, reference, games, stats, visible } = from);
+  ({ repo, api, reference, games, stats, visible, plain = false } = from);
   if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
   if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
   return [
     h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
     h('p', { className: 'note about' }, 'How good a game each model made from the same prompt, against the date the model came out.'),
-    votesChart(), testChart(), table(), method(),
+    plain ? h('p', {}, 'The charts are not on the plain page. The table has their numbers.') : [votesChart(), testChart()],
+    table(), method(),
   ];
 }

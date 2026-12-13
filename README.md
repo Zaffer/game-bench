@@ -40,6 +40,10 @@ The votes only say how far apart two games are, so one game is the fixed point o
 
 The last numbers on the rank page (`site/board.js`) show the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. There is one chart for the votes and one for the agent play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
 
+## The plain page
+
+The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, for an agent that reads the page. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
+
 ## Building it locally
 
 ```sh
