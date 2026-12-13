@@ -183,3 +183,6 @@ body.touch .skillbar { display: none; }
 body.touch #prompt { bottom: auto; top: calc(var(--u) * 30 + env(safe-area-inset-top)); }
 body.touch .tracker { left: calc(var(--u) * 6 + env(safe-area-inset-left)); right: auto; text-align: left; top: calc(var(--u) * 58 + env(safe-area-inset-top)); width: calc(var(--u) * 110); }
 body.touch .hint { bottom: auto; top: calc(var(--u) * 44); }
+
+#touch .pausebtn { right: calc(var(--u) * 6 + env(safe-area-inset-right)); top: calc(var(--u) * 84 + env(safe-area-inset-top)); }
+body.portrait #touch .pausebtn { top: calc(var(--u) * 66 + env(safe-area-inset-top)); }

@@ -47,7 +47,7 @@ export const MOBS = {
   // --- Cinder Peaks ---
   imp: { name: 'Ember Imp', kind: 'imp', hp: 28, dmg: 10, speed: 4, r: 0.28, xp: 8, poise: 10, ai: 'ranged', keep: 5, flying: 1, card: 1, res: { fire: 0.6 }, glow: '#ff8a3a',
     attacks: [{ shape: 'proj', range: 7, windup: 0.5, recover: 0.5, cd: 1.6, mult: 1, elem: 'fire', speed: 10, look: 'fireball', col: '#ffb03a', count: 1 }] },
-  golem: { name: 'Magma Golem', kind: 'golem', hp: 130, dmg: 17, speed: 2.1, r: 0.55, xp: 24, poise: 80, armor: 60, ai: 'melee', card: 1, res: { fire: 0.7, frost: -0.3 }, kbResist: 0.9, deathBoom: 1, glow: '#ff7a2a', lavaImmune: 1,
+  golem: { name: 'Magma Golem', kind: 'golem', hp: 130, dmg: 14, speed: 2.1, r: 0.55, xp: 24, poise: 80, armor: 60, ai: 'melee', card: 1, res: { fire: 0.7, frost: -0.3 }, kbResist: 0.9, deathBoom: 1, glow: '#ff7a2a', lavaImmune: 1,
     attacks: [{ shape: 'circle', range: 1.8, windup: 1.0, recover: 0.8, cd: 3, r: 2.3, mult: 1.6, kb: 6, poise: 30, elem: 'fire' },
       { shape: 'lob', range: 7, windup: 0.8, recover: 0.8, cd: 4, r: 1.5, mult: 1.2, elem: 'fire', look: 'rock', zone: 'fire' }] },
   harpy: { name: 'Ash Harpy', kind: 'harpy', hp: 32, dmg: 11, speed: 4.4, r: 0.32, xp: 9, poise: 12, ai: 'charger', flying: 1, card: 1,

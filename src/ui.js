@@ -418,7 +418,7 @@ export const ui = {
       B('attack', 22, 22, 64, '<canvas width="16" height="16"></canvas>') + B('skill1', 96, 18, 42, '<canvas width="16" height="16"></canvas>') + B('skill2', 92, 66, 42, '<canvas width="16" height="16"></canvas>') +
       B('skill3', 56, 98, 42, '<canvas width="16" height="16"></canvas>') + B('skill4', 10, 100, 42, '<canvas width="16" height="16"></canvas>') + B('dodge', 140, 14, 40, '<canvas width="16" height="16"></canvas>') +
       B('flare', 140, 60, 34, '<canvas width="16" height="16"></canvas>') + B('flask', 134, 104, 30, '♥') + B('interact', 96, 116, 34, '☛') +
-      `<div class="tb" data-b="pause" style="left:50%;margin-left:calc(var(--gu)*-15);top:calc(var(--gu)*6 + env(safe-area-inset-top));width:calc(var(--gu)*30);height:calc(var(--gu)*30)">≡</div>`;
+      `<div data-b="pause" class="tb pausebtn" style="width:calc(var(--gu)*30);height:calc(var(--gu)*30)">≡</div>`;
     const tc = input.touch;
     const zone = $('.stickzone', t), stick = $('.stick', t), knob = $('.knob', t);
     let sid = null, ox = 0, oy = 0;
