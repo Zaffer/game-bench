@@ -22,5 +22,9 @@
     "A save made in the duel arena loads the hero at the wrong place on the main map.",
     "On a phone the touch controls cover the skill bar and the menu icons, and there is no touch button for the fourth skill."
   ],
+  "fixes": [
+    { "commit": "cc1891d76e483aaa3e78de6ce26713ddf3462e80", "what": "With couch co-op on, the duel arena left the second hero behind on the main map, and the first hero was off the screen; fast travel from the map got out.", "free": true },
+    { "commit": "d9ebbb062543fc4d1346ab36b4efe3ac7a3734ef", "what": "A save made in a rift or the arena could load the hero at a place of the main map where it cannot stand, and it then could not move; fast travel from the map got out.", "free": true }
+  ],
   "untested": "the last boss's two phases as designed, catching wild pets, the higher pet arena tiers, the other two card opponents, online play and duels between people (two tabs joined a room, no more), menus by controller, and the install prompt."
 }

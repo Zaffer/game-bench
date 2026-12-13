@@ -232,8 +232,9 @@ function playtest(g) {
       paid ? h('li', { className: 'less' }, h('span', {}, `${count(paid, 'fix', 'es')} after completion, from the mean of ${t.raw.toFixed(1)}`), h('b', {}, `\u2212${t.cost.toFixed(1)}`)) : null),
     t.faults && t.faults.length ? [h('p', {}, 'Faults it found:'), h('ul', { className: 'faults' }, t.faults.map((f) => h('li', {}, f)))] : null,
     mended ? [
-      h('p', {}, `Fixed after completion, at ${fixCost} off the score each. These faults stopped play, so the game here has the fixes:`),
-      h('ul', { className: 'faults' }, t.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`, f.free ? ' There was a way round it, so this one costs nothing.' : ''))),
+      h('p', {}, paid ? `Fixed after completion, at ${fixCost} off the score each. These faults stopped play, so the game here has the fixes:`
+        : 'Fixed after completion, so the game here has the fixes. Each fault had a way round it, so they cost nothing:'),
+      h('ul', { className: 'faults' }, t.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`, f.free && paid ? ' There was a way round it, so this one costs nothing.' : ''))),
     ] : null,
     h('p', {}, `${t.by} played this game on ${day(t.date)}, and did not know which model made it. ${t.progress}`,
       t.untested ? ` Not tested: ${t.untested}` : ''),
