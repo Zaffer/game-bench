@@ -50,6 +50,6 @@ Hosting and game saves:
 
 The demo must have a self-contained story that feels complete, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 
-Iterate on your ideas, fully play test it, judge yourself critically, optimize the performance, and check every menu screen. Make sure it is fun, thoughtful, and replayable. In the end it should feel like the short version of the finished product.
+Iterate on your ideas, fully playtest it, judge yourself critically, optimize the performance, and check every menu screen. Make sure it is fun, thoughtful, and replayable. In the end it should feel like the short version of the finished product.
 
 Take your time to make it a true masterpiece, do any kind of research you need, then commit and push as you build.
