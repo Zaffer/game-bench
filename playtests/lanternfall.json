@@ -22,5 +22,10 @@
     "In a test with two tabs the duel invitation arrived, but accepting it did nothing.",
     "Placing defences is unreliable: about half the clicks placed nothing, and the view runs after the mouse out of the village."
   ],
+  "fixes": [
+    { "commit": "5668027c142b5520af0918c8e25fe23c9e2049e1", "what": "Wild beasts took no damage from any attack, so none could be weakened and tamed: pets, their training and their arena could not be reached." },
+    { "commit": "a6ca68a234c471a0f9784f568ed1acf298d013fc", "what": "After every trip into a rift the farm plots and the built defences were gone until the save was loaded again, so crops could not be harvested." },
+    { "commit": "4d26d920d6502a218a0e58a2fcba4a807c93977e", "what": "An invitation to a duel or a game came up under an open window, where the mouse could not reach its Accept button; the Enter key still could.", "free": true }
+  ],
   "untested": "pet training and battles (no pet could be had), harvesting and cooking, online play through the relays (only two tabs on one device), a duel itself, the other card opponents, the other two callings and difficulty settings, the deeper rifts, the install prompt, and how the fights feel in human hands."
 }

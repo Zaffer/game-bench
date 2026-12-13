@@ -223,16 +223,17 @@ function playtest(g) {
       h('button', { type: 'button', onclick: () => look(g.slug, true) }, 'Show the score'));
   }
   const mended = t.fixes && t.fixes.length;
+  const paid = mended ? t.fixes.filter((f) => !f.free).length : 0; // a free fix is of a fault that had a way round it
   return block('Agent play test',
     h('p', { className: 'score' }, h('strong', {}, t.score.toFixed(1)), h('span', {}, 'of 10')),
     h('p', { className: 'says' }, t.summary),
     h('ul', { className: 'bars' },
       t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n)))),
-      mended ? h('li', { className: 'less' }, h('span', {}, `${count(t.fixes.length, 'fix', 'es')} after completion, from the mean of ${t.raw.toFixed(1)}`), h('b', {}, `\u2212${t.cost.toFixed(1)}`)) : null),
+      paid ? h('li', { className: 'less' }, h('span', {}, `${count(paid, 'fix', 'es')} after completion, from the mean of ${t.raw.toFixed(1)}`), h('b', {}, `\u2212${t.cost.toFixed(1)}`)) : null),
     t.faults && t.faults.length ? [h('p', {}, 'Faults it found:'), h('ul', { className: 'faults' }, t.faults.map((f) => h('li', {}, f)))] : null,
     mended ? [
       h('p', {}, `Fixed after completion, at ${fixCost} off the score each. These faults stopped play, so the game here has the fixes:`),
-      h('ul', { className: 'faults' }, t.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`))),
+      h('ul', { className: 'faults' }, t.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`, f.free ? ' There was a way round it, so this one costs nothing.' : ''))),
     ] : null,
     h('p', {}, `${t.by} played this game on ${day(t.date)}, and did not know which model made it. ${t.progress}`,
       t.untested ? ` Not tested: ${t.untested}` : ''),

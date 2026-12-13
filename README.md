@@ -35,7 +35,7 @@ A game can get stuck in a way that stops play: a window that can't be closed, a 
 
 - The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The game's own branch stays as its model made it.
 - The game's play test lists it, in a part of its own: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix. The `faults` of the play test are what the tester found and stay as it wrote them. `fixes` is ours, and the fault may be one that the tester found or one that a player found later.
-- The scores stay those of the model's own commit, and each fix takes 0.5 off their mean (`FIX_COST` in `tools/build.js`). On the game's page the play test shows the sum as the last line of its scores, and lists the fixes after the faults.
+- The scores stay those of the model's own commit, and each fix takes 0.5 off their mean (`FIX_COST` in `tools/build.js`). On the game's page the play test shows the sum as the last line of its scores, and lists the fixes after the faults. A fault that had a way round it can be fixed too, with `"free": true` in its fix: it is listed, and costs nothing.
 
 A fix needs a play test of the entry's commit to be in, so the game is tested first. The fixes belong to that commit as the play test does: when the commit of the entry changes, both are left out. If a game is tested again at the same commit, carry `fixes` over to the new file: the build stops when the branch `fixes/<slug>` has a commit that the play test doesn't name.
 

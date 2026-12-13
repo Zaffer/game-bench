@@ -24,7 +24,8 @@
 //           The commits are on the branch fixes/<slug>, which begins from the entry's commit. The site
 //           serves the last of them; the scores, the build time and the source link stay with the
 //           model's own commit. Each fix takes FIX_COST off the score, and the play test on the game's
-//           page shows that as a line under the scores, with the list of the fixes.
+//           page shows that as a line under the scores, with the list of the fixes. A fix with
+//           "free": true is of a fault that had a way round it: it is listed, and costs nothing.
 //
 // config.json: { api, count, check }
 //   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
@@ -199,12 +200,12 @@ for (const g of games) {
   const fixes = [];
   let served = git('rev-parse', g.commit);
   for (const f of (tested && play.fixes) || []) {
-    if (!f.commit || !f.what) throw new Error(`${g.slug}: a fix is { commit, what }`);
+    if (!f.commit || !f.what) throw new Error(`${g.slug}: a fix is { commit, what, free? }`);
     const at = gitOk('rev-parse', '--verify', '--quiet', `${f.commit}^{commit}`) ? git('rev-parse', f.commit) : null;
     if (!at || at === served || !gitOk('merge-base', '--is-ancestor', served, at) || !gitOk('merge-base', '--is-ancestor', at, `refs/remotes/origin/fixes/${g.slug}`)) {
       throw new Error(`${g.slug}: the fix ${f.commit.slice(0, 7)} is not on the branch origin/fixes/${g.slug}, or does not come after ${served.slice(0, 7)}`);
     }
-    fixes.push({ commit: at, what: f.what, date: git('log', '-1', '--format=%cs', at) });
+    fixes.push({ commit: at, what: f.what, date: git('log', '-1', '--format=%cs', at), ...(f.free ? { free: true } : {}) });
     served = at;
   }
   // A fix that the play test doesn't name (a new test at the same commit can lose the list) must not go unseen.
@@ -227,7 +228,8 @@ for (const g of games) {
   const art = icon(m);
   // raw: the mean of the tester's scores. score: what the site shows, with the cost of the fixes taken off.
   const raw = tested ? play.scores.reduce((n, [, x]) => n + x, 0) / play.scores.length : 0;
-  const cost = FIX_COST * fixes.length;
+  // A free fix is of a fault that had a way round it: it is fixed and listed, and costs nothing.
+  const cost = FIX_COST * fixes.filter((f) => !f.free).length;
   // Before the tracker goes in: the test is of the game as the model made it, and isn't a player.
   const started = await start(g.slug, join(dist, 'shots', `${g.slug}.jpg`));
   out.push({
