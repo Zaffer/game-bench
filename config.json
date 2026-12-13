@@ -1,4 +1,5 @@
 {
   "api": "/api",
-  "count": "https://gamebench.goatcounter.com/count"
+  "count": "https://gamebench.goatcounter.com/count",
+  "check": "0x4AAAAAAGtLvNKKBW2E6TUO"
 }

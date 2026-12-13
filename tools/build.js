@@ -19,11 +19,13 @@
 // the ranking: { commit, by, date, progress, summary, scores: [[name, 0 to 10], ...], faults: [text, ...], untested }.
 // It is left out when its commit is not the commit of the entry.
 //
-// config.json: { api, count }
+// config.json: { api, count, check }
 //   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
+//   check  the site key of the Turnstile widget that checks a person is there before a vote or a new
+//          cloud save code, or left out for no check. (The widget's secret key is the Worker's.)
 //   count  the address visits are counted at (a GoatCounter site's /count), or left out to count nothing.
 //          The counter's script goes on the rank page and on each game's page. It sets no cookies.
-// GB_API in the environment replaces it, to try the site against a service on this computer.
+// GB_API and GB_CHECK in the environment replace api and check, to try the site against a service on this computer.
 //
 // Each game is also opened once in a headless Chrome (the start test): script errors as it loads are
 // noted, and a picture of its first screen is kept for the rank page (dist/shots/). CHROME in the
@@ -76,6 +78,7 @@ const repo = process.env.GITHUB_REPOSITORY || /github\.com[:/](.+?)(\.git)?$/.ex
 const games = JSON.parse(readFileSync(join(root, 'games.json'), 'utf8'));
 const config = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8'));
 const api = process.env.GB_API ?? config.api;
+const check = (api && (process.env.GB_CHECK ?? config.check)) || undefined;
 const counter = config.count ? `<script data-goatcounter="${config.count}" async src="https://gc.zgo.at/count.js"></script>` : '';
 
 // Adds the tracker (site/tracker.js) to a game's page, ahead of the game's own scripts, and the visit counter.
@@ -215,5 +218,5 @@ if (server) server.stop(true);
 const references = games.filter((g) => g.reference);
 if (references.length > 1) throw new Error('Only one game can be the reference');
 const reference = references.length ? references[0].slug : null;
-writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, reference, games: out }, null, 1));
+writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, check, reference, games: out }, null, 1));
 console.log(`Wrote dist/ with ${out.length} games.`);

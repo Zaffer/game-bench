@@ -61,8 +61,8 @@ a { color: inherit; }
 /* ------------------------------------------------------------------ the top */
 
 header { padding-top: 0.9rem; }
-.prefs { display: flex; justify-content: flex-end; gap: 1.1rem; margin-bottom: 1.4rem; }
-.prefs .quiet { font-size: 0.85rem; }
+.prefs { display: flex; justify-content: flex-end; gap: 0.7rem; margin-bottom: 1.4rem; }
+.prefs .quiet { padding: 0.2rem 0.3rem; font-size: 1.15rem; line-height: 1; text-decoration: none; } /* glyphs: a sun or moon, and a pilcrow */
 h1 {
   display: flex;
   align-items: center;
@@ -398,3 +398,6 @@ footer p { max-width: 44rem; margin-bottom: 0.5rem; }
 @media (prefers-reduced-motion: reduce) {
   .art img { transition: none; }
 }
+
+/* The check that a person is there: nothing to see, until it asks the person to do something. */
+#check { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 5; max-width: 100%; }

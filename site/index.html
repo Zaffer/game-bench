@@ -31,8 +31,8 @@
 <body>
 <header>
   <div class="prefs">
-    <button id="theme" class="quiet" type="button" title="Change between light and dark colours">Light</button>
-    <button id="plain" class="quiet" type="button" title="The page without styles, pictures and charts: simple to read for an agent or a screen reader">Plain</button>
+    <button id="theme" class="quiet" type="button" title="Change between light and dark colours" aria-label="Light colours">☀&#xFE0E;</button>
+    <button id="plain" class="quiet" type="button" title="The page without styles, pictures and charts: simple to read for an agent or a screen reader" aria-label="The plain page">¶</button>
   </div>
   <div class="top">
     <h1>
@@ -81,6 +81,8 @@
 </footer>
 
 <dialog id="detail" aria-label="About this game"></dialog>
+<!-- The check that a person is there (Cloudflare Turnstile) shows here when it has something to ask. -->
+<div id="check"></div>
 
 <script type="module" src="app.js"></script>
 </body>

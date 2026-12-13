@@ -1,62 +1,9 @@
-// What the rank page shows, worked out from the rows of the database. Pure functions, no database here.
+// The scores the rank page shows, worked out from the votes. Pure functions, no database here.
 
 // The play times people are counted at, in seconds: how many played at least this long.
 export const REACH = [60, 300, 900, 1800, 3600];
 // Shorter than this isn't counted as having played.
 export const PLAYED = 10;
-
-const median = (sorted) => {
-  if (!sorted.length) return 0;
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
-};
-
-const DAY = 86400;
-const MONTH = 30 * DAY;
-
-// plays: [{ game, seconds, input, days, last }], now in seconds →
-//   { game: { players, seconds, median, reach, input, back, day, month } }
-//   seconds: everyone's play time added up. reach: { 60: n, … }. back: how many played on a second day.
-//   day, month: how many played in the last 24 hours and the last 30 days.
-export function games(plays, now) {
-  const by = new Map();
-  for (const p of plays) {
-    if (p.seconds < PLAYED) continue;
-    if (!by.has(p.game)) by.set(p.game, []);
-    by.get(p.game).push(p);
-  }
-  const out = {};
-  for (const [game, rows] of by) {
-    const times = rows.map((r) => r.seconds).sort((x, y) => x - y);
-    const input = {};
-    for (const r of rows) if (r.input) input[r.input] = (input[r.input] || 0) + 1;
-    out[game] = {
-      players: rows.length,
-      seconds: times.reduce((n, t) => n + t, 0),
-      median: median(times),
-      reach: Object.fromEntries(REACH.map((t) => [t, times.filter((s) => s >= t).length])),
-      input,
-      back: rows.filter((r) => r.days > 1).length,
-      day: rows.filter((r) => r.last > now - DAY).length,
-      month: rows.filter((r) => r.last > now - MONTH).length,
-    };
-  }
-  return out;
-}
-
-// The same for the whole site, a person who played three games counted once:
-// plays: [{ person, seconds, last }] → { players, seconds, day, month }
-export function site(plays, now) {
-  const last = new Map(); // person → when they last played any game
-  let seconds = 0;
-  for (const p of plays) {
-    if (p.seconds < PLAYED) continue;
-    seconds += p.seconds;
-    last.set(p.person, Math.max(last.get(p.person) || 0, p.last));
-  }
-  const since = (t) => [...last.values()].filter((at) => at > now - t).length;
-  return { players: last.size, seconds, day: since(DAY), month: since(MONTH) };
-}
 
 // The points on the score scale for one unit of a game's log strength: 400 points is 10 times the strength.
 const POINTS = 400 / Math.LN10;

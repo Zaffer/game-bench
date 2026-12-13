@@ -12,8 +12,17 @@
     { "binding": "DB", "database_name": "game-bench", "database_id": "e4dd61ee-1270-4abf-b026-ca03c1317817" }
   ],
   "vars": {
-    // The site: its data.json lists the games, and only its pages may call the Worker from a browser.
+    // The site: its data.json lists the games, and only its pages may read the Worker's answers in a browser.
+    // (To develop: bunx wrangler dev --var "ORIGINS:http://localhost:*")
     "SITE": "https://gamebench.party",
-    "ORIGINS": "https://gamebench.party,http://localhost:*"
-  }
+    "ORIGINS": "https://gamebench.party"
+  },
+  // How many requests one network address may send in a minute: all that write (LIMIT), and those
+  // that make a cloud save code or try one (LIMIT_RARE). A game sends about one a minute.
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_RARE", "namespace_id": "1002", "simple": { "limit": 6, "period": 60 } }
+  ]
+  // One secret, not in this file: TURNSTILE_SECRET, the secret key of the site's Turnstile widget
+  // (bunx wrangler secret put TURNSTILE_SECRET). With it, a vote and a new code need the check.
 }

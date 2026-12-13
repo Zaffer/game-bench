@@ -50,6 +50,7 @@ function shuffle(list) {
 
 let repo;
 let api;
+let check; // the key of the site's Turnstile widget, if it has one
 let reference = null; // the game the scores are measured from
 let games = []; // in the order shown
 let stats = null; // from the data service: { minVote, minRank, reference, site, games, ratings }
@@ -85,6 +86,49 @@ async function call(path, body) {
   if (!res.ok) throw Object.assign(new Error(data.error || 'failed'), data);
   return data;
 }
+
+// A vote and a new cloud save code need a check that a person is there: Cloudflare Turnstile, when
+// the site has a key for it (data.json's check). Its script is loaded when the first check is needed.
+// Most people see nothing: the box (#check) shows only when Turnstile asks them to do something.
+// → the token to send with the request ('' without a key). A token works once.
+let turnstile = null;
+function human(action) {
+  if (!check) return Promise.resolve('');
+  if (!turnstile) {
+    turnstile = new Promise((ready, failed) => document.head.append(h('script', {
+      src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+      onload: () => ready(window.turnstile),
+      onerror: () => failed(new Error('check')),
+    })));
+    turnstile.catch(() => { turnstile = null; }); // blocked or offline: the next check tries again
+  }
+  return turnstile.then((t) => new Promise((passed, failed) => {
+    const slot = $('check').appendChild(h('div'));
+    let widget;
+    // When the check has something to ask, it gets a height: bring it into view (it is at the end of the plain page).
+    const asks = new ResizeObserver(() => { if (slot.offsetHeight) slot.scrollIntoView({ block: 'nearest' }); });
+    asks.observe(slot);
+    const end = (run, value) => {
+      asks.disconnect();
+      setTimeout(() => { t.remove(widget); slot.remove(); }); // not from inside the widget's own call
+      run(value);
+    };
+    const fail = () => end(failed, new Error('check'));
+    widget = t.render(slot, {
+      sitekey: check,
+      action,
+      theme: dark() ? 'dark' : 'light',
+      appearance: 'interaction-only',
+      'response-field': false,
+      callback: (token) => end(passed, token),
+      'error-callback': () => { fail(); return true; },
+      'timeout-callback': fail,
+      'unsupported-callback': fail,
+    });
+  }));
+}
+const NO_CHECK = 'The check that you are a person didn\'t pass. Try again in a moment.';
+const unchecked = (e) => e.message === 'check' || e.message === 'check-failed';
 
 // ---------------------------------------------------------------- the games
 
@@ -243,14 +287,14 @@ function route() {
 async function choose(winner, loser) {
   notice.vote = '';
   try {
-    await call('/vote', { id: person(), winner, loser });
+    await call('/vote', { id: person(), winner, loser, check: await human('vote') });
     votes[pairKey(winner, loser)] = winner;
     shown.add(winner);
     shown.add(loser);
   } catch (e) {
-    notice.vote = e.message === 'play-more'
-      ? 'Not all of your play time has been counted yet. Play a little more, then try again.'
-      : 'That vote didn\'t go through. Try again in a moment.';
+    if (e.message === 'play-more') notice.vote = 'Not all of your play time has been counted yet. Play a little more, then try again.';
+    else if (unchecked(e)) notice.vote = NO_CHECK;
+    else notice.vote = 'That vote didn\'t go through. Try again in a moment.';
   }
   draw();
 }
@@ -370,7 +414,7 @@ async function sync() {
       .then((d) => ls.setItem(`gb:play:${g.slug}`, JSON.stringify({ seconds: d.seconds + local.unsent - add, unsent: local.unsent - add, batch: null })))
       .catch(() => {});
   }
-  const me = await call(`/me?id=${encodeURIComponent(id)}`);
+  const me = await call('/me', { id });
   for (const [slug, seconds] of Object.entries(me.plays)) {
     const local = json(`gb:play:${slug}`, {});
     ls.setItem(`gb:play:${slug}`, JSON.stringify({ ...local, seconds: seconds + (local.unsent || 0) }));
@@ -388,7 +432,7 @@ async function sync() {
   for (const s of me.saves) {
     const was = synced(s.game);
     if (was && s.at <= was.at) continue; // the cloud has nothing newer
-    const { data, at } = await call(`/save?id=${encodeURIComponent(id)}&game=${encodeURIComponent(s.game)}`);
+    const { data, at } = await call('/load', { id, game: s.game });
     const text = await unpack(data);
     const local = read(s.game);
     if (local && digest(local) === digest(text)) mark(s.game, local, at);
@@ -410,10 +454,10 @@ async function act(run, failed, where = 'cloud') {
 }
 
 const getCode = () => act(async () => {
-  const { code } = await call('/code', { id: person() });
+  const { code } = await call('/code', { id: person(), check: await human('code') });
   ls.setItem('gb:code', code);
   await sync();
-}, () => 'A code couldn\'t be made just now. Try again in a moment.');
+}, (e) => (unchecked(e) ? NO_CHECK : 'A code couldn\'t be made just now. Try again in a moment.'));
 
 const useCode = (text) => act(async () => {
   const { id } = await call('/link', { id: person(), code: text });
@@ -574,14 +618,32 @@ function draw() {
   section('vote', voting());
   section('rank', stats ? ranking() : []);
   $('privacy').replaceChildren(
-    'This site keeps a random id in your browser to count play time and votes, and nothing that says who you are. Visits are counted without cookies. ',
+    `This site keeps a random id in your browser to count play time and votes, and nothing that says who you are. Visits are counted without cookies. ${check ? 'A vote or a new cloud save code runs a Cloudflare check that you are a person. ' : ''}`,
     ls.getItem('gb:id') ? h('button', { type: 'button', className: 'quiet', onclick: forget }, 'Delete my play time, votes and cloud saves') : '');
   $('privacy').hidden = false;
 }
 
 // Light or dark: what the visitor chose, else what their device asks for.
 const dark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
-const themed = () => { $('theme').textContent = dark() ? 'Light' : 'Dark'; };
+// Each of the two buttons shows a glyph for what a press gives. On the styled page that is the glyph
+// alone, with its name for a screen reader; on the plain page it is the glyph and the word.
+const CHOICES = {
+  light: ['☀\uFE0E', 'Light', 'Light colours'], // FE0E: the sun as text, not as a colour emoji
+  dark: ['☾', 'Dark', 'Dark colours'],
+  style: ['✦', 'Style', 'The page with its styles, pictures and charts'],
+  plain: ['¶', 'Plain', 'The plain page'],
+};
+function offer(button, choice) {
+  const [glyph, word, name] = CHOICES[choice];
+  if (plain) {
+    button.replaceChildren(h('span', { ariaHidden: 'true' }, glyph), ` ${word}`);
+    button.removeAttribute('aria-label');
+  } else {
+    button.textContent = glyph;
+    button.ariaLabel = name;
+  }
+}
+const themed = () => offer($('theme'), dark() ? 'light' : 'dark');
 $('theme').addEventListener('click', () => {
   const next = dark() ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
@@ -591,7 +653,8 @@ $('theme').addEventListener('click', () => {
 });
 themed();
 // The plain page and back: the page loads again, without ?plain in the address so that the choice holds.
-$('plain').textContent = plain ? 'Style' : 'Plain';
+offer($('plain'), plain ? 'style' : 'plain');
+if (plain) $('plain').title = CHOICES.style[2];
 $('plain').addEventListener('click', () => {
   try { ls.setItem('gb:plain', plain ? '' : '1'); } catch (e) { /* not kept */ }
   location.replace(location.pathname + location.hash);
@@ -609,7 +672,7 @@ window.addEventListener('hashchange', route);
 try {
   const res = await fetch('data.json');
   if (!res.ok) throw new Error(res.status);
-  ({ repo, api, reference, games } = await res.json());
+  ({ repo, api, check, reference, games } = await res.json());
   shuffle(games);
   $('source').href = `https://github.com/${repo}`;
   draw();

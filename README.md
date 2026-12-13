@@ -9,6 +9,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
 - **A Cloudflare Worker keeps the data** (`worker/`): play time, votes and cloud saves, in a D1 database. Its address goes in `config.json`; while that is empty the site only lists the games.
+- **Made-up votes are made slow and costly, not impossible.** Anyone can send requests to the Worker. Play time can't grow faster than the clock, a vote and a new cloud save code need a Cloudflare Turnstile check that a person is there, each network address has a limit of requests a minute, and saves have a size limit. The widget's site key is `check` in `config.json`; its secret key is the Worker's secret `TURNSTILE_SECRET`.
 - **Visits are counted by GoatCounter**, without cookies. The build adds its script to the rank page and to each game when `config.json` has a `count` address.
 
 ## Adding a game
@@ -51,4 +52,4 @@ bun tools/build.js
 python3 -m http.server -d dist
 ```
 
-The Worker's tests run with `bun test` in `worker/`. To run the Worker itself on your computer you need Node.js (`npx wrangler dev` in `worker/`; it doesn't run under Bun), then build the site with `GB_API=http://localhost:8787 bun tools/build.js`.
+The Worker's tests run with `bun test` in `worker/`. To run the Worker itself on your computer you need Node.js (`npx wrangler dev --var "ORIGINS:http://localhost:*"` in `worker/`; it doesn't run under Bun), then build the site with `GB_API=http://localhost:8787 GB_CHECK= bun tools/build.js`. The Worker on your computer has no Turnstile secret, so it asks for no check.
