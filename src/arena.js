@@ -73,6 +73,7 @@ export function initArena() {
         s.st.textContent = `${Math.max(0, Math.ceil(x.hp))}/${x.max} · ${team.filter((t) => t.hp > 0).length} left` + (tags.length ? ' · ' + tags.join(', ') : '');
         s.node.classList.toggle('ko', x.hp <= 0);
       }
+      if (over && moves.querySelector('.btn.gold')) return; // fix after completion: keep "Leave the arena" (finish() adds it, then the turn draws once more)
       moves.textContent = '';
       if (over) return;
       const em = elemMult(a.elem, f.elem);
