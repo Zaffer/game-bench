@@ -186,10 +186,13 @@ export class Pickup extends Entity {
     if (!w.item) return;
     const near = G.players.some((p) => p.local && Math.hypot(p.x - this.x, p.y - this.y) < 7);
     if (!near && w.item.r < 2) return;
-    const [sx, sy] = camera.toScreen(this.x, this.y, 16);
+    let [sx, sy] = camera.toScreen(this.x, this.y, 16);
     ctx.font = '10px Lantern'; ctx.textAlign = 'center';
     const name = w.item.n;
     const tw = ctx.measureText(name).width;
+    const labels = G.frameLabels || (G.frameLabels = []);
+    for (let k = 0; k < 8; k++) { const hitL = labels.find((r) => Math.abs(r[0] - sx) < (r[2] + tw) / 2 + 2 && Math.abs(r[1] - sy) < 11); if (!hitL) break; sy = hitL[1] - 12; }
+    labels.push([sx, sy, tw]);
     ctx.globalAlpha = 0.75; rect(ctx, sx - tw / 2 - 2, sy - 9, tw + 4, 11, '#140c1c'); ctx.globalAlpha = 1;
     ctx.fillStyle = RARITY[w.item.r].col; ctx.fillText(name, sx, sy);
   }

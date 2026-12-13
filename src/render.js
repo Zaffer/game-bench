@@ -155,6 +155,7 @@ export function renderWorld(ctx) {
   }
   if (G.buildMode) siege.drawCursor(ctx);
   // ---- overlays (damage numbers, health bars) ----
+  G.frameLabels = [];
   for (const e of G.entities) if (!e.hidden && e.overlay && inView(e)) e.overlay(ctx);
   for (const f of G.textFx) f.draw(ctx);
   // vignette/screen flash
