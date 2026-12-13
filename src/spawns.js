@@ -122,3 +122,4 @@ function spawnCamp(c) {
   });
 }
 export function campsInfo() { return camps; }
+export function respawnTutorial() { for (const c of camps) if (c.tutorial && !c.mobs) c.deadUntil = 0; }

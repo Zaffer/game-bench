@@ -9,6 +9,7 @@ import { sfx, playMusic } from './audio.js';
 import { ui } from './ui.js';
 import { T } from './terrain.js';
 import { R, TAU, clamp, angDiff, dist } from './util.js';
+import { setTimeoutG } from './skills.js';
 
 const DEFS = {
   thornmother: { name: 'The Thornmother', sub: 'Warden of the Wood-Heart', kind: 'thornmother', hp: 1050, dmg: 12, poise: 220, r: 1.3, res: { fire: -0.4, frost: 0.2 }, speed: 0, armor: 20 },
@@ -66,6 +67,7 @@ class Boss extends Entity {
     if (this.staggerT > 0 || this.st.frozen || this.st.stun) { this.pose = 'hurt'; return; }
     // phases
     const f = this.hp / this.maxHp;
+    if (this.spared) { this.pose = 'hurt'; return; }
     if (this.phase === 1 && f < 0.5) { this.phase = 2; this.clearQueue(); this.onPhase2(); return; }
     if (this.phase === 2 && f < 0.2 && this.bossId === 'sera') { this.phase = 3; this.clearQueue(); this.onPhase3(); return; }
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k] -= dt;
@@ -495,7 +497,8 @@ class Boss extends Entity {
       this.hp = 1; this.clearQueue(); this.busy = true; this.invuln = true; this.pose = 'hurt';
       for (const e of G.entities) if (e.type === 'mob' && e !== this && !e.dead) kill(e, null, {});
       G.slowmo = 1.5; camera.addShake(6);
-      this.after(1.2, () => { this.invuln = false; this.dead = true; this.hp = 0; this.pose = 'dead'; this.deathT = 0; G.bossFight = null; import('./game.js').then((m) => m.game.onKill(this, G.players[0], {})); });
+      this.staggerT = 0;
+      setTimeoutG(1.2, () => { this.invuln = false; this.dead = true; this.hp = 0; this.pose = 'dead'; this.deathT = 0; G.bossFight = null; import('./game.js').then((m) => m.game.onKill(this, G.players[0], {})); });
       return true;
     }
     return false;

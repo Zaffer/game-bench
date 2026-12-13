@@ -272,7 +272,7 @@ export const story = {
           ui.dialog([
             { who: 'Captain Ostrow', text: 'So you’re Sera’s apprentice. Thornlings have crept up to the east gate again — little brambly things, but they bite.' },
             { who: 'Captain Ostrow', html: `Clear them out. Remember: <span class="gold">attack</span> ${ui.key('attack')}, <span class="gold">dodge-roll</span> ${ui.key('dodge')} through red markings, and use your <span class="gold">skills</span> ${ui.key('skill1')}. Roll at the last moment and the world slows — a <span class="gold">perfect dodge</span>.` },
-          ], { onClose: () => { w.quest = 'q_trial2'; w.qstep = 0; this.refreshMarkers(); } });
+          ], { onClose: () => { w.quest = 'q_trial2'; w.qstep = 0; this.refreshMarkers(); import('./spawns.js').then((m) => m.respawnTutorial()); } });
           return;
         }
         if (w.quest === 'q_trial3') {

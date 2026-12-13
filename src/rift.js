@@ -18,10 +18,10 @@ import { R, rng, TAU, dist, clamp, esc } from './util.js';
 import { setTimeoutG } from './skills.js';
 
 const THEMES = {
-  forest: { name: 'Thornheart Hollow', floor: T.MOSS, alt: T.FOREST, wall: 1, hazard: T.SHALLOW, tint: '#0c1a14', dark: 0.36, col: '#7aaa52', props: ['shroom', 'stump', 'bush', 'pillar'], mobs: ['thornling', 'thornling', 'wolf', 'puffer', 'brute'], boss: 'thornmother', lvl: 4, music: 'rift', light: '#9ad84a' },
-  fen: { name: 'The Drowned Sanctum', floor: T.STONE, alt: T.MUD, wall: 3, hazard: T.SHALLOW, tint: '#0a1622', dark: 0.42, col: '#4ab0d0', props: ['reeds', 'deadtree', 'pillar', 'bones'], mobs: ['slime', 'drowned', 'wisp', 'lurker', 'slime'], boss: 'bogking', lvl: 7, music: 'rift', light: '#7af0ff' },
-  peaks: { name: 'Cinder Maw', floor: T.BASALT, alt: T.ASH, wall: 9, hazard: T.LAVA, tint: '#1a0a08', dark: 0.34, col: '#ff6a2a', props: ['stalag', 'charred', 'crystal', 'bones'], mobs: ['imp', 'golem', 'harpy', 'cultist', 'imp'], boss: 'ashwing', lvl: 10, music: 'rift', light: '#ff8a3a' },
-  final: { name: 'The Hollow Spire', floor: T.RUNE, alt: T.GLOAM, wall: 7, hazard: T.VOID, tint: '#0e0818', dark: 0.5, col: '#9b7bd0', props: ['gloamspire', 'crystal', 'pillar', 'deadtree'], mobs: ['shade', 'sentinel', 'shade', 'bandit'], boss: 'sera', lvl: 14, music: 'gloam', light: '#c8a0ff' },
+  forest: { name: 'Thornheart Hollow', floor: T.MOSS, alt: T.FOREST, wall: 1, hazard: T.SHALLOW, tint: '#0c1a14', dark: 0.36, col: '#7aaa52', props: ['shroom', 'stump', 'bush', 'pillar'], mobs: ['thornling', 'thornling', 'wolf', 'puffer', 'brute'], boss: 'thornmother', lvl: 3, music: 'rift', light: '#9ad84a' },
+  fen: { name: 'The Drowned Sanctum', floor: T.STONE, alt: T.MUD, wall: 3, hazard: T.SHALLOW, tint: '#0a1622', dark: 0.42, col: '#4ab0d0', props: ['reeds', 'deadtree', 'pillar', 'bones'], mobs: ['slime', 'drowned', 'wisp', 'lurker', 'slime'], boss: 'bogking', lvl: 6, music: 'rift', light: '#7af0ff' },
+  peaks: { name: 'Cinder Maw', floor: T.BASALT, alt: T.ASH, wall: 9, hazard: T.LAVA, tint: '#1a0a08', dark: 0.34, col: '#ff6a2a', props: ['stalag', 'charred', 'crystal', 'bones'], mobs: ['imp', 'golem', 'harpy', 'cultist', 'imp'], boss: 'ashwing', lvl: 9, music: 'rift', light: '#ff8a3a' },
+  final: { name: 'The Hollow Spire', floor: T.RUNE, alt: T.GLOAM, wall: 7, hazard: T.VOID, tint: '#0e0818', dark: 0.5, col: '#9b7bd0', props: ['gloamspire', 'crystal', 'pillar', 'deadtree'], mobs: ['shade', 'sentinel', 'shade', 'bandit'], boss: 'sera', lvl: 13, music: 'gloam', light: '#c8a0ff' },
 };
 export const BOONS = [
   { id: 'dmg', n: 'Ember Edge', d: (v) => `+${Math.round(v * 100)}% damage`, v: [0.12, 0.18, 0.25], col: '#ffb03a' },
@@ -139,7 +139,7 @@ export const rifts = {
     const roomNo = run.room;
     run.wave++;
     const elite = run.type === 'elite' && run.wave === run.waves;
-    const n = 4 + Math.floor(run.room * 0.7) + (run.deep ? Math.floor(run.tier / 3) : 0) + (G.players.length > 1 ? 2 : 0);
+    const n = 3 + Math.floor(run.room * 0.6) + (run.deep ? 1 + Math.floor(run.tier / 3) : 0) + (G.players.length > 1 ? 2 : 0);
     const spots = L.spawns.slice().sort(() => R() - 0.5);
     const p = G.players[0];
     let made = 0;
@@ -292,8 +292,9 @@ export const rifts = {
   },
   exit(won) {
     const run = G.rift;
-    if (G.debug) console.log('LOG rift exit', won, new Error().stack.slice(0, 400));
     if (!run) return;
+    const heart = G.entities.find((e) => e.type === 'pickup' && e.what.heart && !e.remove);
+    if (heart) { heart.remove = true; story.gotHeart(heart.what.heart); }
     ui.fade(() => {
       G.rift = null; G.bossFight = null; G.bossCam = null;
       game.applyDifficulty();
