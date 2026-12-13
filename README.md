@@ -1,6 +1,6 @@
 # Game Bench
 
-The same prompt ([MEMO.md](MEMO.md)) is given to different language models, and each one makes a game from it in a single attempt. This site lists the games so people can play them and compare the models.
+Ranking frontier models on one-shot games played by humans. Play and vote for your favourite games.
 
 ## How it's put together
 
