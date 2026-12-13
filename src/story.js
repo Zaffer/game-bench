@@ -217,6 +217,21 @@ export const story = {
       ], { onClose: () => { if (w.hearts.length >= 3) { w.quest = 'q_final'; this.openVeilHint(); } this.refreshMarkers(); } });
     }
   },
+  newGamePlus() {
+    ui.confirm('Relive the chapter at Ember Tier? You keep your hero, gear, companions, cards and village — but the Hearts are lost again and every foe is far stronger (+10 levels per tier).', () => {
+      const S0 = G.save, w = S0.world;
+      S0.endgame.ng = (S0.endgame.ng || 0) + 1;
+      Object.assign(w, { hearts: [], bosses: {}, quest: 'q_hearts', qstep: 0, carrying: null, ending: 0, opened: {}, echo: null });
+      for (const k of ['veilOpen', 'siegeDone', 'siegeReady', 'siegeTalked', 'seraHome']) delete w.flags[k];
+      const sera = G.entities.find((e) => e.npcId === 'sera'); if (sera) sera.remove = true;
+      game.applyDifficulty(); game.updateLantern(); game.updateVeil();
+      for (const e of G.entities) if (e.objKind === 'chest') e.used = false;
+      for (const e of G.entities) if (e.objKind === 'rift') e.done = false;
+      import('./spawns.js').then((m) => m.initSpawns(true));
+      this.refreshMarkers(); game.save();
+      ui.areaBanner(`Ember Tier ${S0.endgame.ng}`, 'The Hearts have been stolen once more');
+    });
+  },
   onFinalWon() {
     const w = W();
     w.quest = 'q_done'; w.ending = 1; w.flags.endgame = 1; w.flags.seraHome = 1;
@@ -247,6 +262,7 @@ export const story = {
         const opts = [{ t: 'Ask about the Gloam', fn: () => ui.dialog([{ who: 'Elder Maren', text: 'The Gloam is the dark between the stars. Not evil, perhaps — but hungry. Its creatures wear a shroud that turns aside steel and spell alike. Your Lantern Flare burns it away.' }]) },
           { t: 'Ask about Sera', fn: () => ui.dialog([{ who: 'Elder Maren', text: w.ending ? 'She is home. Every evening she sits by the Lantern and tells it stories. I think it listens.' : 'She was the best of us. Brave, stubborn, kind. In the weeks before she left she stopped sleeping. She said the dark was talking to her in my voice.' }]) }];
         if (!s.lore && w.quest !== 'q_trial') opts.push({ t: 'Ask about the old stones', fn: () => { s.lore = 1; ui.dialog([{ who: 'Elder Maren', text: 'Lore stones are scattered across the isle — the Wardens carved their wisdom into them. Read six and come back to me. There is something I’d like you to have.' }]); } });
+        if (w.ending) opts.push({ t: `Begin Ember Tier ${(G.save.endgame.ng || 0) + 1} (New Game+)`, fn: () => this.newGamePlus() });
         opts.push({ t: 'Farewell', fn: () => {} });
         ui.dialog([{ who: 'Elder Maren', text: w.ending ? 'The Lantern has never burned so bright, Warden. Thank you.' : `The Lantern holds ${w.hearts.length} of 3 Hearts. Every one you return gives us more nights.` }], { options: opts });
         return;

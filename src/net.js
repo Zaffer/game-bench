@@ -296,7 +296,7 @@ export const net = {
     const side = inviter ? 0 : 1;
     me.x = L.spots[side][0]; me.y = L.spots[side][1];
     me.pvp = true; me.pvpTeam = side; me.hp = me.maxHp; me.dead = false; me.toFree(); me.st = {};
-    me.duelHp = true;
+    me.duelHp = true; me.computeStats(); me.hp = me.maxHp;
     const hero = { name: peer.name, calling: peer.calling || 'vanguard', level: peer.level || 1, talents: {}, gear: {}, bag: [], skills: (await_skills(peer.calling)), flask: { max: 3, charges: 3 } };
     const op = this.makePuppet(peerId, hero, { x: L.spots[1 - side][0], y: L.spots[1 - side][1] });
     op.pvp = true; op.pvpTeam = 1 - side; op.hittable = true; op.team = 5; op.netProxy = true;
@@ -333,7 +333,7 @@ export const net = {
     if (this.mode !== 'duel') return;
     this.mode = null; G.duel = null;
     const me = G.players[0];
-    me.pvp = false; me.duelHp = false; me.dead = false; me.hp = me.maxHp; me.st = {}; me.toFree && me.toFree();
+    me.pvp = false; me.duelHp = false; me.computeStats(); me.dead = false; me.hp = me.maxHp; me.st = {}; me.toFree && me.toFree();
     for (const e of G.entities) if (e.netPuppet) e.remove = true;
     G.players = G.players.filter((p) => !p.netPuppet);
     const pre = this.preDuel;

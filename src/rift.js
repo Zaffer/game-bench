@@ -78,7 +78,7 @@ export const rifts = {
     const mods = deep ? pickMods(tier) : [];
     const run = G.rift = {
       key: k, deep, tier, name: deep ? `Deep Rift — Tier ${tier}` : theme.name, room: 0, rooms, boons: {}, boonList: [], replay: !!o.replay,
-      lvl: deep ? plv + Math.floor(tier / 2) : Math.max(theme.lvl, Math.min(plv, theme.lvl + 4)) + (o.replay ? 2 : 0),
+      lvl: deep ? plv + Math.floor(tier / 2) : Math.max(theme.lvl, Math.min(plv, theme.lvl + 4)) + (o.replay ? 2 : 0) + (G.save.endgame.ng || 0) * 10,
       mods, alive: [], state: 'enter', seed: (Math.random() * 1e9) | 0, returnPos: [G.players[0].x, G.players[0].y], gold: 0, kills: 0, startT: G.time,
       themeKey: k,
     };
