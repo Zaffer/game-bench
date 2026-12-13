@@ -52,6 +52,7 @@ let repo;
 let api;
 let check; // the key of the site's Turnstile widget, if it has one
 let reference = null; // the game the scores are measured from
+let fixCost = 0; // what one fix after completion takes off a play test's score
 let games = []; // in the order shown
 let stats = null; // from the data service: { minVote, minRank, reference, site, games, ratings }
 const votes = {}; // "a|b" (a sorts first) → the game this visitor chose
@@ -220,12 +221,23 @@ function playtest(g) {
   }
   return block('Agent play test',
     h('p', { className: 'score' }, h('strong', {}, t.score.toFixed(1)), h('span', {}, 'of 10')),
+    t.cost ? h('p', { className: 'cost' }, `${t.raw.toFixed(1)} from the play test, less ${t.cost.toFixed(1)} for ${count(g.fixes.length, 'fault')} that stopped play and had to be fixed after the model had finished.`) : null,
     h('p', { className: 'says' }, t.summary),
     h('ul', { className: 'bars' }, t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n))))),
     t.faults && t.faults.length ? [h('p', {}, 'Faults it found:'), h('ul', { className: 'faults' }, t.faults.map((f) => h('li', {}, f)))] : null,
     h('p', {}, `${t.by} played this game on ${day(t.date)}, and did not know which model made it. ${t.progress}`,
       t.untested ? ` Not tested: ${t.untested}` : ''),
     h('p', {}, h('button', { type: 'button', className: 'quiet', onclick: () => look(g.slug, false) }, 'Hide the score')));
+}
+
+// Faults that stopped play, fixed by us after the model had finished (fixes in games.json). The game
+// that is served has the fixes; the play test and its score are of the game as the model made it.
+function fixed(g) {
+  if (!g.fixes || !g.fixes.length) return null;
+  const one = g.fixes.length === 1;
+  return block('Fixed after completion',
+    h('p', {}, `This game got stuck in ${one ? 'a way' : 'ways'} that stopped play, so ${one ? 'it was' : 'they were'} fixed after its model had finished. You play the fixed game. Each fix takes ${fixCost} off the agent's score.`),
+    h('ul', { className: 'faults' }, g.fixes.map((f) => h('li', {}, f.what, ' ', h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, `Fixed ${day(f.date)}`)))));
 }
 
 // Who made the game, and how big the work was.
@@ -268,6 +280,7 @@ function details() {
       progress(g.slug),
       g.start && !g.start.ok ? h('p', { className: 'warn', title: g.start.errors.join('\n') }, 'This game had script errors when it was tested, and may not work.') : null,
       numbers(g),
+        fixed(g),
         playtest(g),
         maker(g),
         pics.length && plain ? block('Pictures', h('p', {}, pics.map((src, i) => [i ? ', ' : '', h('a', { href: src }, `Picture ${i + 1}`)]))) : null)),
@@ -390,7 +403,7 @@ function ranking() {
       h('summary', {}, 'How the ranking works'),
       h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
       h('p', {}, '"Typical play" is the play time that half of the players reached. "Came back" is the share of players who played on more than one day.'),
-      h('p', {}, '"Agent test" is the score out of 10 that an agent gave the game after it played the game by itself. The votes do not use it.')),
+      h('p', {}, `"Agent test" is the score out of 10 that an agent gave the game after it played the game by itself, less ${fixCost} for each fault that stopped play and had to be fixed after the model had finished. The votes do not use it.`)),
   ];
 }
 
@@ -607,7 +620,7 @@ function draw() {
   const now = JSON.stringify([Boolean(stats), games.map((g) => visible(g.slug))]);
   if (now !== board) {
     board = now;
-    section('scoreboard', scoreboard({ repo, api, reference, games, stats, visible, plain }));
+    section('scoreboard', scoreboard({ repo, api, reference, fixCost, games, stats, visible, plain }));
     $('jump').hidden = $('scoreboard').hidden;
   }
   if (!api) return;
@@ -672,7 +685,7 @@ window.addEventListener('hashchange', route);
 try {
   const res = await fetch('data.json');
   if (!res.ok) throw new Error(res.status);
-  ({ repo, api, check, reference, games } = await res.json());
+  ({ repo, api, check, reference, fixCost = 0, games } = await res.json());
   shuffle(games);
   $('source').href = `https://github.com/${repo}`;
   draw();

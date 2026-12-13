@@ -1,5 +1,6 @@
 [
-  { "slug": "wickbound", "model": "Claude Fable 5.2", "released": "2026-11-09", "reference": true, "commit": "56a139ce8c3db5cb7cc5d154962aec4fb3f56a86", "prompt": "0.2" },
+  { "slug": "wickbound", "model": "Claude Fable 5.2", "released": "2026-11-09", "reference": true, "commit": "56a139ce8c3db5cb7cc5d154962aec4fb3f56a86", "prompt": "0.2",
+    "fixes": [{ "commit": "c7c902638c81c53db8eeec17cb8dc162a704282f", "what": "After a pet arena battle ended, its window had no button and nothing closed it: only a reload got out." }] },
   { "slug": "ashen-crown", "model": "Gemini 4 Neon", "released": "2026-11-18", "started": "2026-12-11T01:18:35-05:00", "commit": "332bfaed86c40af7ae93d5773bb22ff9770e70a7", "prompt": "0.3" },
   { "slug": "emberwake", "model": "GPT-6.3 Astra", "released": "2026-12-11", "commit": "90846c011c67dd4ea280e3ad20d8f46be90d9eb6", "prompt": "0.3" },
   { "slug": "lanternfall", "model": "Claude Opus 5.5", "released": "2026-09-22", "commit": "0bd7e6069bddef03fd303a2a7f82f02631582197", "prompt": "0.3" }

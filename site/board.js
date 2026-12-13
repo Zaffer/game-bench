@@ -34,6 +34,7 @@ const minutes = (seconds) => `${Math.round(seconds / 60)} min`;
 let repo;
 let api;
 let reference = null;
+let fixCost = 0;
 let games = [];
 let stats = null;
 let visible = () => false; // whether the page shows which model made a game
@@ -363,13 +364,13 @@ function method() {
     h('p', {}, 'The scores are worked out again from all the votes each time (the Bradley–Terry model), so the order the votes came in doesn\'t matter.'),
     h('p', {}, 'The range is where the score is 95 times in 100, given the votes so far. It gets narrower as more people vote. A game\'s place is one number only when its range is clear of the others; until then it is given as the places it could have, like 1–2.'),
     h('p', {}, 'Each game is one attempt by a model. Another attempt by the same model could be better or worse, so a score is about the game first, and about the model only as far as one game shows.'),
-    h('p', {}, 'The agent play test is apart from the votes: one agent played each game by itself, without knowing which model made it, and scored it against the prompt.'));
+    h('p', {}, `The agent play test is apart from the votes: one agent played each game by itself, without knowing which model made it, and scored it against the prompt. A game that got stuck and had to be fixed after its model had finished loses ${fixCost} of that score for each fix.`));
 }
 
 // What the scoreboard section holds, or nothing when there is nothing to show yet.
 //   from  { repo, api, reference, games, stats, visible(slug), plain }
 export function scoreboard(from) {
-  ({ repo, api, reference, games, stats, visible, plain = false } = from);
+  ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
   if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
   if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
   return [

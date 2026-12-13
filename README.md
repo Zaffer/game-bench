@@ -29,6 +29,16 @@ The build time on a game's card comes from the commit times: from the commit the
 
 An agent (a model that plays by itself) plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
 
+## Fixes after completion
+
+A game can get stuck in a way that stops play: a window that can't be closed, a door that never opens. So that people can still play it, such a fault is fixed after the model has finished, and the fix is kept apart from the model's work:
+
+- The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The game's own branch stays as its model made it.
+- The entry lists it: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix.
+- The play test stays a test of the model's own commit, and each fix takes 0.5 off its score (`FIX_COST` in `tools/build.js`). The game's page lists the fixes under "Fixed after completion".
+
+Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
+
 ## The ranking
 
 People vote between two games once they have played both for five minutes, and the votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
