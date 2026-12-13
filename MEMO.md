@@ -20,7 +20,7 @@ Nice to have features:
 - an in-game trading card game
 - multiplayer features through WebRTC and trystero including couch co-op
 - player versus player capability to test my skills against others
-- farming and base defence building
+- farming and base building with defences
 
 Reference games in order of most inspiration:
 - Diablo, Path of Exile
@@ -38,15 +38,16 @@ It must have the following functionality:
 - proper controller support
 
 Hosting and game saves:
-- loads from Github Pages as static files with root index.html, only use relative paths, and total size below 10mb
+- Loads from Github Pages as static files with root index.html and total size below 10mb
+- Only use relative paths, but have an exit option, which just goes to site root "/"
 - Origin is shared so all keys, caches, channels must start with your ID "<chosen-game-name-id>:".
 - Add game.json at the root: { "id", "title", "tagline" }, make the tagline about the story.
-- This ID is also your branch name. `git ls-remote --heads origin <id>` to check it is free, then rename your branch and push to claim it. Never pull or force push.
+- This ID is also your branch name. `git ls-remote --heads origin <id>` to check it is free, then rename your branch and push to claim it, also never pull or force push.
+- The other branches on origin are other games. Never list, fetch or read them: your game must be your own.
 - Save data only in local storage, read it on start, and keep below 100 kb.
 - Change and delete only your own local storage data and caches.
 - Keep the service worker and the manifest in the game folder, with a relative scope.
-- Save three iconic screenshots from the game for it's promo page in the root as screen1/2/3.jpg at 1280×720 each.
-- You must have an exit option, it just goes to site root "/"
+- Save three iconic screenshots from the game for its promo page in the root as screen1/2/3.jpg at 1280×720 each.
 
 The demo must have a self-contained story that feels complete, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 

@@ -12,9 +12,32 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **Made-up votes are made slow and costly, not impossible.** Anyone can send requests to the Worker. Play time can't grow faster than the clock, a vote and a new cloud save code need a Cloudflare Turnstile check that a person is there, each network address has a limit of requests a minute, and saves have a size limit. The widget's site key is `check` in `config.json`; its secret key is the Worker's secret `TURNSTILE_SECRET`.
 - **Visits are counted by GoatCounter**, without cookies. The build adds its script to the rank page and to each game when `config.json` has a `count` address.
 
+## Starting a model
+
+The branch `start` holds only the prompt (`MEMO.md`), in one commit with no history. To start a model, make a new, empty folder and run this in it:
+
+```sh
+git clone --single-branch --branch start https://github.com/Zaffer/game-bench.git . && git commit --amend --no-edit --reset-author
+```
+
+- The clone gets `start` and nothing else. The folder has no names and no code of the other games, and a `git fetch` in it gets none.
+- The amend makes the folder's one commit again, at this moment: the build time of the game is counted from it. The folder's branch then no longer follows `start`, so GitHub refuses a push to `start` and the next model finds it as it was.
+
+Git can only keep the other games out of the folder. A model can still ask GitHub for the names of all the branches, or open the site, so the prompt tells it not to.
+
+When `MEMO.md` changes on `main`, make `start` again from it:
+
+```sh
+git switch --orphan fresh
+git checkout main -- MEMO.md
+git commit -m "MEMO v0.4"
+git push --force origin fresh:start
+git switch main && git branch -D fresh
+```
+
 ## Adding a game
 
-1. The model chooses the id of its game, checks that no branch has that name, renames its own branch to it and pushes its game there.
+1. The model chooses the id of its game, checks that no branch has that name, renames its own branch (`start` in its folder) to it and pushes its game there.
 2. Add an entry to `games.json` and push `main`:
 
    ```json
