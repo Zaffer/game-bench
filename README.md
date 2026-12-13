@@ -52,6 +52,8 @@ It never reads, changes or deletes another game's entries. A save is 10–15 kB 
 every bag, stash, collection and homestead tile full; a safety check keeps it under 100 kB whatever happens.
 Saves from before the prefix (`wickbound_save_v1`) are moved to the new name the first time the game starts.
 [game.json](game.json) names the game for a host page, and `screen1.jpg`–`screen3.jpg` are its promo pictures.
+**Exit** on the title screen and **Exit game** in the System menu save and go to the host site's home page (`/`),
+the only absolute path the game uses.
 
 ## Controls
 

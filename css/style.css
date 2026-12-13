@@ -215,7 +215,7 @@ label.opt { display: flex; align-items: center; gap: 0.6rem; font-size: 0.92rem;
 .duel-result { font-size: 2.6rem; text-align: center; letter-spacing: 0.3rem; color: var(--ui-gold); } .duel-result.is-loss { color: var(--ui-red); } .duel-result.is-draw, .duel-result.is-void { color: var(--ui-dim); }
 .row.peer { padding: 0.25rem 0; border-top: 0.06rem solid var(--ui-border); }
 html:not(.can-install) .install-only { display: none !important; }
-.title .menu .appbtns { gap: 0.45rem; } .title .menu .appbtns .btn { flex: 1; font-size: 0.9rem; min-height: 2.2rem; }
+.title .menu .appbtns { gap: 0.45rem; } .title .menu .appbtns .btn { flex: 1 1 auto; font-size: 0.9rem; min-height: 2.2rem; white-space: nowrap; }
 .title .menu { display: flex; flex-direction: column; gap: 0.45rem; width: min(18rem, 80vw); } .title .menu .btn { font-size: 1.15rem; min-height: 2.8rem; }
 .title .foot { font-size: 0.75rem; color: var(--ui-dim); margin-top: 0.8rem; text-shadow: 0 0 0.3rem #000; }
 .titletop { position: absolute; top: 12dvh; left: 0; right: 0; }

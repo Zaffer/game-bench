@@ -372,13 +372,15 @@ function titleScreen() {
   if (sv) menu.append(el('button', { class: 'btn gold', 'data-autofocus': true, onclick: () => { audioInit(); sfx('uiClick'); G.titleWorld = false; loadGame(sv); } }, `Continue · Lv ${sv.player.level} ${ORIGINS[sv.player.origin].name}`));
   menu.append(el('button', { class: 'btn' + (sv ? '' : ' gold'), 'data-autofocus': !sv, onclick: () => { audioInit(); sfx('uiClick'); const go = () => originScreen(); if (sv) confirmBox('Start a new game? Your current save will be overwritten.', go, 'New game'); else go(); } }, 'New Game'));
   menu.append(el('button', { class: 'btn', onclick: () => { audioInit(); helpPanel(); } }, 'How to Play'));
-  menu.append(el('div', { class: 'row appbtns' }, canFullscreen() && !isInstalled() ? fullscreenButton() : null, installButton()));
+  menu.append(el('div', { class: 'row appbtns' }, canFullscreen() && !isInstalled() ? fullscreenButton() : null, installButton(), el('button', { class: 'btn small', 'data-k': 'exit', onclick: () => { sfx('uiClick'); G.exitGame(); } }, 'Exit')));
   const s = el('div', { class: 'screen title' }, el('div', { class: 'titletop' }, el('div', { class: 'logo' }, 'WICKBOUND'), el('div', { class: 'sublogo' }, 'CHAPTER ONE · THE HOLLOW LANTERN')), menu,
     el('div', { class: 'foot' }, 'An isometric action RPG roguelike · keyboard, mouse, touch & gamepad · everything you see and hear is generated in your browser' + (G.offlineReady ? ' · offline ready' : '')));
   screenRoot().textContent = ''; screenRoot().append(s);
   setTimeout(() => focusFirst(s), 50);
 }
 G.toTitle = () => { if (G.duelAbort) G.duelAbort(); if (G.steadOff) G.steadOff(); save(); titleScreen(); };
+// Exit leaves the game for the host site's home page. The site root is the one absolute path the game uses.
+G.exitGame = () => { if (G.player) { if (G.duelAbort) G.duelAbort(); if (G.steadOff) G.steadOff(); save(); } location.href = '/'; };
 function helpPanel() {
   panel({ title: 'How to Play', cls: 'mid', build: (b) => { b.append(el('div', { class: 'help' },
     el('p', {}, 'You are a Wickbearer. Explore the island of Vael, fight what the Gloam has twisted, and relight three Beacons before facing the Lantern King.'),
