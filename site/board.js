@@ -349,7 +349,7 @@ function table() {
           any((g) => g.test) ? h('th', { className: 'n' }, 'Agent test') : null,
           h('th', { className: 'n' }, 'Built in'), h('th', { className: 'n' }, 'Prompt'))),
         h('tbody', {}, ordered().map(row)))),
-    h('p', { className: 'note' }, 'Which game a model made stays hidden until you vote on the game, or select "Show the models".',
+    h('p', { className: 'note' }, 'Which game a model made stays hidden until you vote on the game, or select "Show them now" in step 3 at the top of the page.',
       stats && stats.minRank ? ` A game gets a place when it has ${num(stats.minRank)} votes.` : ''));
 }
 

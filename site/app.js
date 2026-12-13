@@ -548,7 +548,7 @@ function draw() {
   const ranked = Boolean(stats) && games.some((g) => points(stats.ratings[g.slug]) >= 0);
   for (const o of $('order').options) if (o.value === 'high' || o.value === 'low') o.disabled = !ranked;
   $('order').parentNode.hidden = games.length < 2;
-  $('reveal').textContent = showAll ? 'Hide the models' : 'Show the models';
+  $('reveal').textContent = showAll ? 'Hide them' : 'Show them now';
   $('reveal').setAttribute('aria-pressed', String(showAll));
   details();
   section('yours', yours());

@@ -55,7 +55,7 @@ h1 {
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
-h1 svg { width: 1em; height: 1em; fill: var(--accent); }
+h1 svg { flex: none; width: 1.3em; height: auto; fill: var(--accent); } /* the mark is 16 by 11 */
 .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; }
 .top a { color: var(--soft); font-size: 0.9rem; text-underline-offset: 0.2em; }
 .top a:hover { color: var(--text); }
@@ -85,6 +85,7 @@ h1 svg { width: 1em; height: 1em; fill: var(--accent); }
   font-weight: 700;
 }
 .steps b { color: var(--text); }
+.steps .quiet { font-size: inherit; white-space: nowrap; }
 .steps li.done { border-color: var(--accent); }
 .steps li.done::before { content: counter(step) " \2713"; color: var(--accent); }
 
@@ -316,7 +317,6 @@ input {
 .figure h3 { font-size: 1.05rem; }
 .figure > .note { max-width: 44rem; margin: 0.25rem 0 0.9rem; }
 .figure > .scroll { margin-top: 0.4rem; }
-.links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.25rem; }
 .order { color: var(--soft); font-size: 0.85rem; }
 select { padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--panel); color: var(--text); font: inherit; font-size: 0.85rem; }
 .figure > .scroll + .note { margin: 0.9rem 0 0; }

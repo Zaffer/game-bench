@@ -22,7 +22,7 @@
   <ol class="steps" id="steps">
     <li><p><b>Play</b> two games for <span id="need">5 min</span> each.</p></li>
     <li><p><b>Choose</b> the better one.</p></li>
-    <li><p><b>See</b> which model made each game.</p></li>
+    <li><p><b>See</b> which model made each game. <button id="reveal" class="quiet" type="button" aria-pressed="false">Show them now</button></p></li>
   </ol>
 </header>
 
@@ -32,18 +32,15 @@
   <section id="play">
     <div class="bar">
       <h2>Games</h2>
-      <div class="links">
-        <label class="order" hidden>Order
-          <select id="order">
-            <option value="random">Random</option>
-            <option value="high">Highest rank</option>
-            <option value="low">Lowest rank</option>
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-          </select>
-        </label>
-        <button id="reveal" class="quiet" type="button" aria-pressed="false">Show the models</button>
-      </div>
+      <label class="order" hidden>Order
+        <select id="order">
+          <option value="random">Random</option>
+          <option value="high">Highest rank</option>
+          <option value="low">Lowest rank</option>
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+        </select>
+      </label>
     </div>
     <div id="games" class="games"></div>
     <p id="error" class="note" hidden>The list of games didn't load. Reload the page to try again.</p>
