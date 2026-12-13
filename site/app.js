@@ -205,6 +205,9 @@ function numbers(g) {
 
 // What the play test found (playtests/ in the repo): a model played the game and gave it scores.
 // Closed until the visitor opens it, so that they can play the game first.
+// The faults are the tester's own. The fixes are ours: faults that stopped play, fixed after the model
+// had finished. The game that is served has them, and the scores are of the game as the model made it,
+// so the fixes take their cost off the score: the last line of the scores is that sum.
 function look(slug, show) {
   if (show) seen.add(slug); else seen.delete(slug);
   ls.setItem('gb:seen', JSON.stringify([...seen]));
@@ -219,25 +222,21 @@ function playtest(g) {
       h('p', {}, 'An agent played this game by itself and gave it a score. Play the game first, so that the score doesn\'t change what you think of it.'),
       h('button', { type: 'button', onclick: () => look(g.slug, true) }, 'Show the score'));
   }
+  const mended = t.fixes && t.fixes.length;
   return block('Agent play test',
     h('p', { className: 'score' }, h('strong', {}, t.score.toFixed(1)), h('span', {}, 'of 10')),
-    t.cost ? h('p', { className: 'cost' }, `${t.raw.toFixed(1)} from the play test, less ${t.cost.toFixed(1)} for ${count(g.fixes.length, 'fix', 'es')} after completion.`) : null,
     h('p', { className: 'says' }, t.summary),
-    h('ul', { className: 'bars' }, t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n))))),
+    h('ul', { className: 'bars' },
+      t.scores.map(([name, n]) => h('li', {}, h('span', {}, name), meter(n / 10), h('b', {}, String(n)))),
+      mended ? h('li', { className: 'less' }, h('span', {}, `${count(t.fixes.length, 'fix', 'es')} after completion, from the mean of ${t.raw.toFixed(1)}`), h('b', {}, `\u2212${t.cost.toFixed(1)}`)) : null),
     t.faults && t.faults.length ? [h('p', {}, 'Faults it found:'), h('ul', { className: 'faults' }, t.faults.map((f) => h('li', {}, f)))] : null,
+    mended ? [
+      h('p', {}, `Fixed after completion, at ${fixCost} off the score each. These faults stopped play, so the game here has the fixes:`),
+      h('ul', { className: 'faults' }, t.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`))),
+    ] : null,
     h('p', {}, `${t.by} played this game on ${day(t.date)}, and did not know which model made it. ${t.progress}`,
       t.untested ? ` Not tested: ${t.untested}` : ''),
     h('p', {}, h('button', { type: 'button', className: 'quiet', onclick: () => look(g.slug, false) }, 'Hide the score')));
-}
-
-// The log of fixes, at the end of the details: faults that stopped play, fixed by us after the model had
-// finished (fixes in games.json), oldest first. The game that is served has the fixes; the play test and
-// its score are of the game as the model made it.
-function fixed(g) {
-  if (!g.fixes || !g.fixes.length) return null;
-  return block('Fixes after completion',
-    h('ul', { className: 'faults' }, g.fixes.map((f) => h('li', {}, h('a', { href: `https://github.com/${repo}/commit/${f.commit}` }, day(f.date)), `: ${f.what}`))),
-    h('p', { className: 'cost' }, `Faults that stopped play, fixed after the model had finished. Each one takes ${fixCost} off the agent's score.`));
 }
 
 // Who made the game, and how big the work was.
@@ -282,7 +281,6 @@ function details() {
       numbers(g),
         playtest(g),
         maker(g),
-        fixed(g),
         pics.length && plain ? block('Pictures', h('p', {}, pics.map((src, i) => [i ? ', ' : '', h('a', { href: src }, `Picture ${i + 1}`)]))) : null)),
   ].filter(Boolean));
   if (!box.open) box.showModal();

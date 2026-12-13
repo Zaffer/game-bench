@@ -11,7 +11,7 @@
     ["Progression", 7],
     ["World and story", 7],
     ["Look", 8],
-    ["Required functions", 8],
+    ["Required functions", 9],
     ["Extras: pets, cards, co-op, duels, farming, defence", 8],
     ["Faults and performance", 6]
   ],
@@ -21,6 +21,9 @@
     "Once the first boss's fight has started, her root attack keeps coming up under the hero anywhere in the dungeon, even far outside her room, and killed the tester twice there.",
     "The difficulty is uneven: ordinary monsters barely scratch the hero, the first boss killed the tester 5 times and the autopilot 7 times, and the three later bosses then fell at the first try.",
     "The text of the quest tracker and the menu bar is very small on a 1280 × 720 screen."
+  ],
+  "fixes": [
+    { "commit": "c7c902638c81c53db8eeec17cb8dc162a704282f", "what": "After a pet arena battle ended, its window had no button and nothing closed it: only a reload got out." }
   ],
   "untested": "fishing, cooking, bounties, the rifts and world tiers, the second ending, the other difficulty settings, a full duel of three rounds, a second controller, the install prompt, and how the fights feel in human hands at full speed."
 }

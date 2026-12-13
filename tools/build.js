@@ -1,7 +1,7 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, model, released, commit, prompt, reference?, started?, fixes?, title?, tagline? }
+// games.json entry: { slug, model, released, commit, prompt, reference?, started?, title?, tagline? }
 //   slug    the game's id: the folder the game is served from and the name of its branch (the game's
 //           name, so neither says which model made it). The branch is what keeps the id from being
 //           used twice: a model sees that the branch is there before it takes the name (MEMO.md).
@@ -13,17 +13,18 @@
 //           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
 //   reference  true for the one game the scores are measured from: it is 1500 for good, and every
 //           other score is a distance from it (worker/src/stats.js)
-//   fixes   faults that stopped play and were fixed by us after the model had finished, oldest first:
-//           [{ commit, what }]. The commits are on the branch fixes/<slug>, which begins from the
-//           entry's commit. The site serves the last of them; everything else about the entry (its
-//           play test, build time, source link) stays with the model's own commit. Each fix takes
-//           FIX_COST off the play test's score, and the game's page lists them.
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
 //
 // playtests/<slug>.json: what a model found when it played the game, shown on the game's card and in
-// the ranking: { commit, by, date, progress, summary, scores: [[name, 0 to 10], ...], faults: [text, ...], untested }.
-// It is left out when its commit is not the commit of the entry. It is a test of the game as the model made
-// it, without the entry's fixes: the fixes take FIX_COST each off its score.
+// the ranking: { commit, by, date, progress, summary, scores: [[name, 0 to 10], ...], faults: [text, ...], untested, fixes? }.
+// It is left out when its commit is not the commit of the entry.
+//   faults  what the tester found, in its own words. They stay as it wrote them.
+//   fixes   ours, and not the tester's: faults that stopped play and were fixed after the model had
+//           finished, oldest first: [{ commit, what }]. The tester may have found the fault, or a player.
+//           The commits are on the branch fixes/<slug>, which begins from the entry's commit. The site
+//           serves the last of them; the scores, the build time and the source link stay with the
+//           model's own commit. Each fix takes FIX_COST off the score, and the play test on the game's
+//           page shows that as a line under the scores, with the list of the fixes.
 //
 // config.json: { api, count, check }
 //   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
@@ -190,10 +191,14 @@ for (const g of games) {
   if (!gitOk('merge-base', '--is-ancestor', g.commit, `refs/remotes/origin/${g.slug}`)) {
     throw new Error(`${g.slug}: ${g.commit.slice(0, 7)} is not on the branch origin/${g.slug}. A game's branch is named after the game (git fetch, if it was only just pushed)`);
   }
+  if (g.fixes) throw new Error(`${g.slug}: the fixes of a game are in playtests/${g.slug}.json, and not in its entry`);
+  // A play test counts only for the commit it was done on (playtests/<slug>.json), and so do its fixes.
+  const play = readJson(join(root, 'playtests', `${g.slug}.json`));
+  const tested = play && play.commit === g.commit;
   // Fixes after completion: each one on top of the last, from the model's commit, on origin/fixes/<slug>.
   const fixes = [];
   let served = git('rev-parse', g.commit);
-  for (const f of g.fixes || []) {
+  for (const f of (tested && play.fixes) || []) {
     if (!f.commit || !f.what) throw new Error(`${g.slug}: a fix is { commit, what }`);
     const at = gitOk('rev-parse', '--verify', '--quiet', `${f.commit}^{commit}`) ? git('rev-parse', f.commit) : null;
     if (!at || at === served || !gitOk('merge-base', '--is-ancestor', served, at) || !gitOk('merge-base', '--is-ancestor', at, `refs/remotes/origin/fixes/${g.slug}`)) {
@@ -201,6 +206,11 @@ for (const g of games) {
     }
     fixes.push({ commit: at, what: f.what, date: git('log', '-1', '--format=%cs', at) });
     served = at;
+  }
+  // A fix that the play test doesn't name (a new test at the same commit can lose the list) must not go unseen.
+  const mended = `refs/remotes/origin/fixes/${g.slug}`;
+  if (gitOk('merge-base', '--is-ancestor', g.commit, mended) && git('rev-parse', mended) !== served) {
+    throw new Error(`${g.slug}: the branch origin/fixes/${g.slug} goes on after ${served.slice(0, 7)}, and playtests/${g.slug}.json doesn't name those fixes for ${g.commit.slice(0, 7)}`);
   }
   mkdirSync(dir);
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', served]));
@@ -215,9 +225,6 @@ for (const g of games) {
   const own = readJson(join(dir, 'game.json')) || {};
   if (own.id && own.id !== g.slug) throw new Error(`${g.slug}: the game's game.json has the id "${own.id}". The slug, the branch and the id are one name`);
   const art = icon(m);
-  // A play test counts only for the commit it was done on (playtests/<slug>.json).
-  const play = readJson(join(root, 'playtests', `${g.slug}.json`));
-  const tested = play && play.commit === g.commit;
   // raw: the mean of the tester's scores. score: what the site shows, with the cost of the fixes taken off.
   const raw = tested ? play.scores.reduce((n, [, x]) => n + x, 0) / play.scores.length : 0;
   const cost = FIX_COST * fixes.length;
@@ -231,8 +238,7 @@ for (const g of games) {
     screens: ['screen1.jpg', 'screen2.jpg', 'screen3.jpg'].filter((s) => existsSync(join(dir, s))).map((s) => `${g.slug}/${s}`),
     shot: started ? `shots/${g.slug}.jpg` : null,
     start: started,
-    test: tested ? { ...play, raw, cost, score: Math.max(0, raw - cost) } : null,
-    fixes,
+    test: tested ? { ...play, fixes, raw, cost, score: Math.max(0, raw - cost) } : null,
     served,
     model: g.model,
     released: g.released || null,

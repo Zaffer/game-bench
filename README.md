@@ -34,8 +34,10 @@ An agent (a model that plays by itself) plays each game and scores it against th
 A game can get stuck in a way that stops play: a window that can't be closed, a door that never opens. So that people can still play it, such a fault is fixed after the model has finished, and the fix is kept apart from the model's work:
 
 - The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The game's own branch stays as its model made it.
-- The entry lists it: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix.
-- The play test stays a test of the model's own commit, and each fix takes 0.5 off its score (`FIX_COST` in `tools/build.js`). The game's page logs the fixes at the end of its details, under "Fixes after completion".
+- The game's play test lists it, in a part of its own: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix. The `faults` of the play test are what the tester found and stay as it wrote them. `fixes` is ours, and the fault may be one that the tester found or one that a player found later.
+- The scores stay those of the model's own commit, and each fix takes 0.5 off their mean (`FIX_COST` in `tools/build.js`). On the game's page the play test shows the sum as the last line of its scores, and lists the fixes after the faults.
+
+A fix needs a play test of the entry's commit to be in, so the game is tested first. The fixes belong to that commit as the play test does: when the commit of the entry changes, both are left out. If a game is tested again at the same commit, carry `fixes` over to the new file: the build stops when the branch `fixes/<slug>` has a commit that the play test doesn't name.
 
 Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
 
