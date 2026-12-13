@@ -81,7 +81,7 @@ export class Mob extends Entity {
     const d = this.def = MOBS[id];
     this.mobId = id; this.kind = d.kind; this.name = d.name; this.lvl = lvl;
     this.team = d.ai === 'beast' && !opts.hostile ? 2 : 1;
-    this.hittable = true; this.r = d.r; this.speed = d.speed; this.flying = !!d.flying; this.moveMode = this.flying ? 'fly' : 'walk';
+    this.hittable = true; this.r = d.r; this.moveR = Math.min(d.r, 0.32); this.speed = d.speed; this.flying = !!d.flying; this.moveMode = this.flying ? 'fly' : 'walk';
     const ps = G.partyScale || 1;
     const hpS = Math.pow(1.16, lvl - 1), dS = Math.pow(1.11, lvl - 1);
     const rank = opts.rank || 0; // 0 normal, 1 champion, 2 elite
@@ -145,7 +145,7 @@ export class Mob extends Entity {
     }
     this.affixTick(dt);
     this.unstickT = (this.unstickT || 0) + dt;
-    if (this.unstickT > 1) { this.unstickT = 0; if (G.level.blocked(this.x, this.y, this.r * 0.6, this.moveMode)) { const [fx, fy] = G.level.findFree(this.x, this.y, 4); this.x = fx; this.y = fy; } }
+    if (this.unstickT > 1) { this.unstickT = 0; if (G.level.blocked(this.x, this.y, this.moveR * 0.8, this.moveMode)) { const [fx, fy] = G.level.findFree(this.x, this.y, 4); this.x = fx; this.y = fy; } }
     if (!canAct(this)) {
       if (this.state === 'windup' || this.state === 'active') { this.state = 'recover'; this.stateT = 0; this.cancelTele(); this.z = 0; }
       this.pose = this.st.frozen ? this.pose : 'hurt';

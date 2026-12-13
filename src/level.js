@@ -115,7 +115,7 @@ export class Level {
   }
   // move with sliding; returns true if collided
   move(e, dx, dy, mode = 'walk') {
-    const r = e.r || 0.3;
+    const r = e.moveR || e.r || 0.3;
     let hit = false;
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.25));
     const sx = dx / steps, sy = dy / steps;

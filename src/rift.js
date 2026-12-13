@@ -195,6 +195,16 @@ export const rifts = {
     }
     if (run.state === 'fight' && run.type !== 'boss') {
       run.alive = run.alive.filter((m) => !m.dead && !m.remove);
+      // safeguard against monsters wedged out of reach
+      const p0 = G.players.find((p) => !p.dead);
+      if (p0) for (const m of run.alive) {
+        if (!m.lastPos || Math.hypot(m.x - m.lastPos[0], m.y - m.lastPos[1]) > 0.6 || G.level.los(m.x, m.y, p0.x, p0.y)) { m.lastPos = [m.x, m.y]; m.lastMoveT = G.time; continue; }
+        if (G.time - m.lastMoveT > 12) {
+          const a = Math.random() * TAU; let [nx, ny] = G.level.findFree(p0.x + Math.cos(a) * 3.5, p0.y + Math.sin(a) * 3.5, 4);
+          if (G.level.reach && !G.level.reach[Math.floor(ny) * G.level.w + Math.floor(nx)]) [nx, ny] = [p0.x + 0.5, p0.y + 0.5];
+          burst(m.x, m.y, 8, 8, [run.theme.col], 3, 0.4); m.x = nx; m.y = ny; m.lastPos = [nx, ny]; m.lastMoveT = G.time; burst(nx, ny, 8, 8, [run.theme.col], 3, 0.4);
+        }
+      }
       const pending = G.entities.some((e) => e.type === 'mob' && !e.dead && e.team === 1);
       if (!run.alive.length && !pending && !run.pendingSpawns && G.time > (run.waveLock || 0)) {
         if (run.wave < run.waves) { run.waveLock = G.time + 1.5; run.pendingSpawns = 1; setTimeoutG(0.6, () => { run.pendingSpawns = 0; this.spawnWave(); }); }
@@ -207,7 +217,7 @@ export const rifts = {
     run.state = 'clear'; run.cleared = true;
     sfx('quest');
     wordText(G.players[0].x, G.players[0].y, 'ROOM CLEARED', '#ffe08a', true, 1.5);
-    if (run.boons.vital) for (const p of G.players) p.heal(p.maxHp * run.boons.vital);
+    for (const p of G.players) { if (p.dead) continue; p.heal(p.maxHp * (0.1 + (run.boons.vital || 0))); const f = p.hero.flask; f.charges = Math.min(f.max, f.charges + 1); }
     const [cx, cy] = L.center;
     const greed = 1 + (run.boons.greed || 0);
     const t = run.type;
@@ -235,7 +245,7 @@ export const rifts = {
     L.doors.slice(0, choices.length).forEach((d, i) => {
       const kind = choices[i];
       const info = REWARD_INFO[kind];
-      addObj('door', d[0], d[1], { label: `Go: ${info.n}`, light: 50, lightCol: info.c, range: 1.8, kind2: kind, draw: drawDoor, info, depthBias: 0.1,
+      addObj('door', d[0], d[1], { label: `Go: ${info.n}`, light: 50, lightCol: info.c, range: 2.4, kind2: kind, draw: drawDoor, info, depthBias: 0.1,
         onUse: (p, o) => {
           if (o.used) return; o.used = true;
           sfx('portal');
@@ -293,6 +303,7 @@ export const rifts = {
   },
   exit(won) {
     const run = G.rift;
+    if (G.debug) console.log('LOG rift exit ' + won + ' ' + new Error().stack.replace(/\n/g, ' | ').slice(0, 600));
     if (!run) return;
     const heart = G.entities.find((e) => e.type === 'pickup' && e.what.heart && !e.remove);
     if (heart) { heart.remove = true; story.gotHeart(heart.what.heart); }
@@ -417,6 +428,7 @@ function genRoom(theme, seed, kind, roomNo) {
   for (let i = 0; i < nl; i++) {
     const a = i / nl * TAU + 0.2;
     const [lx, ly] = L.findFree(cx + Math.cos(a) * (rad - 1.5), cy + Math.sin(a) * (rad - 1.5), 2);
+    if ([L.entry, ...L.doors].some(([ex, ey]) => Math.hypot(ex - lx, ey - ly) < 2.2)) continue;
     if (L.addProp(Math.floor(lx), Math.floor(ly), 'brazier', 0, 'round')) L.lights.push({ x: Math.floor(lx) + 0.5, y: Math.floor(ly) + 0.5, r: 76, col: theme.light, flicker: 0.6, z: 12 });
   }
   L.recomputeAll();

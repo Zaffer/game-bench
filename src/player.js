@@ -170,6 +170,8 @@ export class Player extends Entity {
       case 'whirl': this.whirlState(dt, it); break;
     }
     if (!acting && this.state !== 'free') { /* frozen/stunned: freeze in place */ }
+    this.unstickT = (this.unstickT || 0) + dt;
+    if (this.unstickT > 0.5) { this.unstickT = 0; if (this.state !== 'leap' && G.level.blocked(this.x, this.y, this.r * 0.7)) { const [fx, fy] = G.level.findFree(this.x, this.y, 4); this.x = fx; this.y = fy; } }
     // body-blocking: monsters stop you unless you are rolling or dashing through them
     if (this.state !== 'dash' && this.state !== 'leap' && !this.dead) {
       query(this.x, this.y, this.r + 1.6, (e) => {
