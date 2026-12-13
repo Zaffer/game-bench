@@ -319,7 +319,7 @@ export function playMatch(o) {
     ui.refocus(L);
     if (selH !== null) ui.autoFocus(L, lanes.children[1]);
   };
-  const mini = (id, pw) => { const d = el('div', '', ''); d.style.cssText = 'position:relative;width:calc(var(--u)*22);height:calc(var(--u)*14);border:var(--u) solid #140c1c;background:#2a2035'; const a = makeCanvas(40, 22); a.getContext('2d').drawImage(cardArt(id), 0, 0); a.style.cssText = 'width:100%;height:100%;image-rendering:pixelated'; d.appendChild(a); d.insertAdjacentHTML('beforeend', `<span style="position:absolute;right:0;bottom:-2px;background:#c8402a;color:#fff;padding:0 2px">${pw}</span>`); d.title = CARD[id].name + ': ' + CARD[id].tx; return d; };
+  const mini = (id, pw) => { const d = el('div', '', ''); d.style.cssText = 'position:relative;width:calc(var(--u)*30);height:calc(var(--u)*18);border:var(--u) solid #140c1c;background:#2a2035'; const a = makeCanvas(40, 22); a.getContext('2d').drawImage(cardArt(id), 0, 0); a.style.cssText = 'width:100%;height:100%;image-rendering:pixelated'; d.appendChild(a); d.insertAdjacentHTML('beforeend', `<span style="position:absolute;right:0;bottom:-2px;background:#c8402a;color:#fff;padding:0 2px">${pw}</span>`); d.title = CARD[id].name + ': ' + CARD[id].tx; return d; };
   const finish = () => {
     const res = M.result;
     const won = res === me;

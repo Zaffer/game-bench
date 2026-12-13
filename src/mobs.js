@@ -27,8 +27,8 @@ export const MOBS = {
   wolf: { name: 'Gloam Wolf', kind: 'wolf', hp: 36, dmg: 10, speed: 4.6, r: 0.36, xp: 7, poise: 18, ai: 'charger', card: 1,
     attacks: [{ shape: 'charge', range: 5.5, windup: 0.55, active: 0.35, recover: 0.55, cd: 3.2, len: 5, w: 0.8, mult: 1.2, kb: 4, poise: 15 },
       { shape: 'cone', range: 1.3, windup: 0.35, recover: 0.35, cd: 1.1, r: 1.4, width: 1.5, mult: 0.9 }] },
-  puffer: { name: 'Spore Puffer', kind: 'puffer', hp: 30, dmg: 8, speed: 2.2, r: 0.3, xp: 7, poise: 12, ai: 'ranged', keep: 5, card: 1,
-    attacks: [{ shape: 'lob', range: 7, windup: 0.6, recover: 0.8, cd: 2.6, r: 1.4, mult: 0.8, elem: 'poison', look: 'spore', zone: 'poison' }] },
+  puffer: { name: 'Spore Puffer', kind: 'puffer', hp: 30, dmg: 8, speed: 2.2, r: 0.3, xp: 7, poise: 12, ai: 'ranged', keep: 4, card: 1,
+    attacks: [{ shape: 'lob', range: 7, windup: 0.7, recover: 0.9, cd: 3.4, r: 1.3, mult: 0.7, elem: 'poison', look: 'spore', zone: 'poison' }] },
   brute: { name: 'Bramble Brute', kind: 'brute', hp: 110, dmg: 16, speed: 2.4, r: 0.55, xp: 22, poise: 70, armor: 40, ai: 'melee', card: 1, kbResist: 0.8,
     attacks: [{ shape: 'circle', range: 1.8, windup: 0.9, recover: 0.8, cd: 3, r: 2.2, mult: 1.6, kb: 6, poise: 30 },
       { shape: 'cone', range: 1.8, windup: 0.6, recover: 0.6, cd: 1.6, r: 2, width: 1.8, mult: 1.1, kb: 3 }] },
@@ -144,6 +144,8 @@ export class Mob extends Entity {
       if (Math.abs(this.kbx) + Math.abs(this.kby) < 0.05) this.kbx = this.kby = 0;
     }
     this.affixTick(dt);
+    this.unstickT = (this.unstickT || 0) + dt;
+    if (this.unstickT > 1) { this.unstickT = 0; if (G.level.blocked(this.x, this.y, this.r * 0.6, this.moveMode)) { const [fx, fy] = G.level.findFree(this.x, this.y, 4); this.x = fx; this.y = fy; } }
     if (!canAct(this)) {
       if (this.state === 'windup' || this.state === 'active') { this.state = 'recover'; this.stateT = 0; this.cancelTele(); }
       this.pose = this.st.frozen ? this.pose : 'hurt';
@@ -202,9 +204,10 @@ export class Mob extends Entity {
         const t = this.target && !this.target.dead ? this.target : tgt;
         this.target = t;
         if (!t) { this.state = 'return'; return; }
-        const dist = Math.hypot(t.x - this.x, t.y - this.y);
+        const dist = Math.hypot(t.x - this.x, t.y - this.y) - ((t.r || 0.3) > 0.5 ? t.r - 0.3 : 0);
         if (Math.hypot(this.x - this.home.x, this.y - this.home.y) > this.leashR && !G.siege && !G.rift) { this.state = 'return'; this.target = null; return; }
         if (t.isPlayer && t !== tgt && td < dist - 2) this.target = tgt;
+        if (G.siege && tgt && tgt !== t && td < 2.2 && dist > 2.5) this.target = tgt;
         // choose attack
         for (let i = 0; i < d.attacks.length; i++) {
           const a = d.attacks[i];
@@ -307,7 +310,7 @@ export class Mob extends Entity {
         shoot(this, this.x, this.y, 0, { lob: true, tx, ty, lobDur: 0.9, look: a.look || 'spore', trail: a.zone === 'poison' ? '#9ad84a' : '#ff7a2a', onEnd: () => {
           areaHit(tx, ty, a.r, this, info);
           burst(tx, ty, 3, 12, a.zone === 'poison' ? ['#9ad84a', '#5a8a2a'] : ['#ffb03a', '#4b4146'], 4, 0.5);
-          if (a.zone) zone(tx, ty, a.r * 0.85, 3, this, { kind: a.zone, dps: this.dmg * 0.2, elem: info.elem === 'poison' ? 'poison' : info.elem, light: a.zone === 'fire' ? 30 : 0 });
+          if (a.zone) zone(tx, ty, a.r * 0.85, 2.5, this, { kind: a.zone, dps: this.dmg * 0.15, elem: info.elem === 'poison' ? 'poison' : info.elem, light: a.zone === 'fire' ? 30 : 0 });
           sfx('hit', { x: tx, y: ty });
         } });
         break;

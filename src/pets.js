@@ -337,7 +337,10 @@ export function startPetBattle(ti, remote) {
   const draw = () => {
     if (!document.body.contains(cv)) return;
     const x = cv.getContext('2d');
-    x.fillStyle = '#4a6a32'; x.fillRect(0, 0, 240, 90); x.fillStyle = '#5a7a3a'; x.fillRect(0, 60, 240, 30);
+    x.imageSmoothingEnabled = false;
+    x.fillStyle = '#4a6a32'; x.fillRect(0, 0, 240, 90);
+    for (let i = 0; i < 60; i++) { x.fillStyle = i % 3 ? '#5a7a3a' : '#3a5a2a'; x.fillRect((i * 53) % 240, 8 + (i * 29) % 50, 2, 1); }
+    x.fillStyle = '#8ab0d0'; x.fillRect(0, 0, 240, 14); x.fillStyle = '#6a90b8'; x.fillRect(0, 10, 240, 4); x.fillStyle = '#5a7a3a'; x.fillRect(0, 60, 240, 30);
     x.fillStyle = '#3a5a2a'; x.beginPath(); x.ellipse(60, 70, 34, 8, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(180, 46, 30, 7, 0, 0, TAU); x.fill();
     const t = performance.now() / 1000;
     const pa = B.mine[B.a], pb = B.foe[B.b];

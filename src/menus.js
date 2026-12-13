@@ -15,7 +15,7 @@ import { saveSettings } from './save.js';
 import { esc, fmt, clamp, ID } from './util.js';
 
 const TABS = [
-  ['hero', 'Hero'], ['talents', 'Talents'], ['skills', 'Skills'], ['journal', 'Journal'], ['map', 'Map'], ['pets', 'Companions'], ['cards', 'Cards'], ['settings', 'Settings'], ['system', 'System'],
+  ['hero', 'Hero'], ['talents', 'Talents'], ['skills', 'Skills'], ['journal', 'Journal'], ['map', 'Map'], ['pets', 'Pets'], ['cards', 'Cards'], ['settings', 'Options'], ['system', 'System'],
 ];
 export const tabRenderers = {};
 
@@ -55,8 +55,9 @@ ui.register('menu', (args = {}) => {
       `<span class="dim">${input.lastDevice === 'pad' ? 'RB' : 'E'}</span><button class="btn x" data-nav data-close>×</button>`;
     body.innerHTML = '';
     (tabRenderers[tab] || (() => {}))(body, args, L, render);
-    ui.refocus(L);
-    L.focus = null; ui.autoFocus(L);
+    L.focus = null;
+    const first = body.querySelector('[data-nav][data-default]') || body.querySelector('[data-nav]:not([disabled])');
+    ui.autoFocus(L, (L.focusId && body.querySelector(`[data-nid="${L.focusId}"]`)) || first);
   };
   tabs.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; sfx('ui'); render(); } };
   L.onTab = (d) => {

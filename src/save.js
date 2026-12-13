@@ -10,7 +10,7 @@ export const VERSION = 3;
 export function newHero(name, calling) {
   return {
     name, calling, level: 1, xp: 0, talents: {}, glory: 0,
-    gear: { weapon: makeItem(1, calling, { slot: 'weapon', rarity: 0 }), helm: null, armor: makeItem(1, calling, { slot: 'armor', rarity: 0 }), charm: null },
+    gear: { weapon: makeItem(1, calling, { slot: 'weapon', rarity: 1 }), helm: null, armor: makeItem(1, calling, { slot: 'armor', rarity: 0 }), charm: null },
     bag: [], skills: [CALLING_SKILLS[calling][0], CALLING_SKILLS[calling][1], CALLING_SKILLS[calling][2], CALLING_SKILLS[calling][3]],
     flask: { max: 3, charges: 3 }, pts: 0,
   };

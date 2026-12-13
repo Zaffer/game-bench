@@ -42,7 +42,8 @@ export const game = {
     G.players.push(p1);
     addEntity(p1);
     let pos = profile.world.pos;
-    if (!pos || !G.level.walkable(Math.floor(pos[0]), Math.floor(pos[1]))) pos = [106.5, 108.7];
+    if (!pos || !G.level.walkable(Math.floor(pos[0]), Math.floor(pos[1]))) pos = [106.5, 109.8];
+    G.inputLockT = 0.6;
     p1.x = pos[0]; p1.y = pos[1];
     camera.x = p1.x; camera.y = p1.y;
     prebake(G.level, p1.x, p1.y, 2);
@@ -190,7 +191,7 @@ export const game = {
     for (let i = 0; i < 4 + o.tier * 3; i++) dropPickup(o.x, o.y, { gold: Math.ceil(gold / (4 + o.tier * 3)) });
     const items = 1 + o.tier;
     for (let i = 0; i < items; i++) dropPickup(o.x, o.y, { item: makeItem(lvl + o.tier, this.lootCalling(), { luck: o.tier * 0.5, rarity: o.tier === 2 && i === 0 ? (R() < 0.25 ? 3 : 2) : undefined }) });
-    if (R() < 0.5 + o.tier * 0.2) dropPickup(o.x, o.y, { card: this.randomCard(o.biome) });
+    if (G.save.world.flags.cards && R() < 0.5 + o.tier * 0.2) dropPickup(o.x, o.y, { card: this.randomCard(o.biome) });
     if (R() < 0.4) dropPickup(o.x, o.y, { mat: ['wood', 'stone', 'ore', 'herb'][Math.floor(R() * 4)], n: 1 });
     burst(o.x, o.y, 10, 14, ['#ffe08a', '#c8a040', '#ffffff'], 4, 0.6);
     story.event('chest');
@@ -285,7 +286,7 @@ export const game = {
     let n = rank === 2 ? 2 : rank === 3 ? 4 : 1;
     for (let i = 0; i < n; i++) if (R() < itemChance) dropPickup(t.x, t.y, { item: makeItem(lvl, this.lootCalling(), { luck: rank * 0.4, rarity: rank === 2 && i === 0 ? 2 : undefined }) });
     const card = cardDropFor(t.mobId);
-    if (card && R() < [0.07, 0.25, 0.45, 0][rank]) dropPickup(t.x, t.y, { card });
+    if (card && G.save.world.flags.cards && R() < [0.07, 0.25, 0.45, 0][rank]) dropPickup(t.x, t.y, { card });
     if (t.def && t.def.tame && R() < 0.2) dropPickup(t.x, t.y, { seed: 'sunwheat', n: 1 });
     const bio = G.level.kind === 'overworld' ? G.overworld.biome[Math.floor(t.y) * 200 + Math.floor(t.x)] : -1;
     const mat = { [B.MEADOW]: 'herb', [B.FOREST]: 'wood', [B.FEN]: 'herb', [B.PEAKS]: 'ember', [B.GLOAM]: 'gloam', [B.FROST]: 'ore' }[bio];
@@ -332,6 +333,7 @@ export const game = {
   update(dt) {
     if (!this.started) return;
     G.time += dt;
+    if (G.inputLockT > 0) G.inputLockT -= dt;
     G.save.stats.time += dt;
     if (G.save.buffMeal && G.save.stats.time > G.save.buffMeal.until) { G.save.buffMeal = null; for (const p of G.players) p.computeStats(); ui.toast('Your meal\u2019s effect has worn off.'); }
     if (G.level.kind === 'overworld' && !G.siege) G.dayTime = (G.dayTime + dt / 600) % 1; // 10 minute day

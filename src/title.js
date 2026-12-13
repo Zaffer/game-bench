@@ -127,8 +127,11 @@ export const title = {
     show();
   },
   begin(profile, fresh) {
+    if (this.beginning) return;
+    this.beginning = true;
     if (this.layer) ui.popLayer(this.layer);
     ui.layers.length = 0;
+    G.paused = false;
     const s = $('#screen');
     ui.fade(() => {
       s.classList.add('hidden'); s.innerHTML = '';
@@ -137,6 +140,8 @@ export const title = {
       if (input.lastDevice === 'touch' || ('ontouchstart' in window && navigator.maxTouchPoints > 0 && !matchMedia('(pointer:fine)').matches)) ui.enableTouch();
       if (fresh) { G.save.world.flags.fresh = 1; }
       game.save();
+      G.paused = false;
+      this.beginning = false;
     });
   },
 };

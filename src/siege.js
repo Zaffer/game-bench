@@ -154,7 +154,10 @@ export const siege = {
     s.alive = s.alive.filter((m) => !m.dead && !m.remove);
     if (s.breakT > 0) {
       s.breakT -= dt;
-      if (s.breakT <= 0) this.spawnWave();
+      if (s.breakT <= 0) { this.spawnWave(); s.waveT = 0; }
+    } else if ((s.waveT = (s.waveT || 0) + dt) > 110 && s.alive.length && !s.spawning) {
+      for (const m of s.alive) { m.remove = true; burst(m.x, m.y, 10, 8, ['#2a1f38', '#9b7bd0'], 3, 0.4); }
+      s.alive = []; ui.toast('The last stragglers flee into the night.');
     } else if (!s.alive.length && !s.spawning) {
       if (s.wave >= s.waves) { this.win(); return; }
       s.breakT = 10;

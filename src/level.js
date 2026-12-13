@@ -87,7 +87,7 @@ export class Level {
     c = bakeChunk(this, cx, cy);
     this.chunks.set(k, c);
     this.chunkOrder.push(k);
-    if (this.chunkOrder.length > 56) { const old = this.chunkOrder.shift(); this.chunks.delete(old); }
+    if (this.chunkOrder.length > 72) { const old = this.chunkOrder.shift(); this.chunks.delete(old); }
     return c;
   }
   invalidateChunkAt(x, y) {

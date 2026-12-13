@@ -78,11 +78,14 @@ class Boss extends Entity {
       if (this.speed && d > this.keepDist()) {
         this.pose = 'walk';
         const mx = (t.x - this.x) / d, my = (t.y - this.y) / d;
-        G.level.move(this, mx * this.speed * dt * (this.st.chill ? 0.7 : 1), my * this.speed * dt, 'walk');
+        this.x += mx * this.speed * dt * (this.st.chill ? 0.7 : 1); this.y += my * this.speed * dt * (this.st.chill ? 0.7 : 1);
       } else this.pose = 'idle';
       if (this.nextT <= 0) { this.choose(t, d); }
     }
     this.think && this.think(dt, t);
+    // keep inside the arena
+    const c = G.level.center;
+    if (c) { const dx = this.x - c[0], dy = this.y - c[1], d = Math.hypot(dx, dy), max = 9.2 - this.r * 0.5; if (d > max) { this.x = c[0] + dx / d * max; this.y = c[1] + dy / d * max; } }
   }
   keepDist() { return this.bossId === 'sera' ? 1.6 : 2.2; }
   pick(list, t, d) {

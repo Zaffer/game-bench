@@ -239,7 +239,7 @@ export function generateOverworld() {
   for (const k in P.waystones) clearAt(P.waystones[k], 2, T.STONE);
   for (const k in P.rifts) clearAt(P.rifts[k], 3, T.RUNE);
   clearAt(P.veil, 2, T.GLOAM);
-  for (const l of LORE) clearAt(l.at, 1, null);
+  for (const l of LORE) clearAt(l.at, 1, T.GRASS);
   for (const k in P.waystones) { const [x, y] = P.waystones[k]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) L.setG(x + dx, y + dy, T.STONE); }
   for (const k in P.rifts) { const [x, y] = P.rifts[k]; L.decal[y * W + x] = 7; }
   // braziers around rifts
@@ -370,7 +370,7 @@ function buildVillage(L, r) {
   bld(98, 112, 3, 2, 'workshop', {}, 'Builder’s Yard');
   bld(96, 106, 2, 2, 'stall', {}, 'Market Stall');
   // Great Lantern tower (2x2)
-  L.lanternBig = bld(99, 99, 2, 2, 'tower', { wallH: 54, roofH: 30, extra: 20 }, 'Great Lantern');
+  L.lanternBig = bld(99, 99, 2, 2, 'tower', { wallH: 72, roofH: 40, extra: 24 }, 'Great Lantern');
   // farm plots area (soil) 4x3
   for (let y = 100; y <= 102; y++) for (let x = 110; x <= 113; x++) L.setG(x, y, T.SOIL);
   // fences for pen
@@ -384,6 +384,6 @@ function buildVillage(L, r) {
   for (const [x, y, t] of P) { L.removeProp(x, y); L.addProp(x, y, t, 0, ['lamp', 'sign', 'well', 'cart', 'anvil', 'crate', 'haybale', 'barrel'].includes(t) ? 'round' : null); if (t === 'lamp') L.lights.push({ x: x + 0.5, y: y + 0.5, r: 56, col: '#ffc860', flicker: 0.3, z: 26 }); }
   // trees inside village edges
   for (const [x, y] of [[88, 92], [112, 112], [86, 106], [114, 94], [94, 114], [108, 88], [90, 88], [113, 106]]) L.addProp(x, y, 'oak', x % 3, 'round');
-  L.lights.push({ x: 100, y: 100, r: 220, col: '#ffd36b', flicker: 0.15, z: 70, lantern: true });
+  L.lights.push({ x: 100, y: 100, r: 220, col: '#ffd36b', flicker: 0.15, z: 90, lantern: true });
   L.lights.push({ x: 91, y: 105, r: 44, col: '#ff7a3a', flicker: 0.6, z: 8 });
 }

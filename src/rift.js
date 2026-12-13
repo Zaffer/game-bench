@@ -18,10 +18,10 @@ import { R, rng, TAU, dist, clamp, esc } from './util.js';
 import { setTimeoutG } from './skills.js';
 
 const THEMES = {
-  forest: { name: 'Thornheart Hollow', floor: T.MOSS, alt: T.FOREST, wall: 1, hazard: T.SHALLOW, tint: '#081410', dark: 0.5, col: '#7aaa52', props: ['shroom', 'stump', 'bush', 'pillar'], mobs: ['thornling', 'thornling', 'wolf', 'puffer', 'brute'], boss: 'thornmother', lvl: 4, music: 'rift', light: '#9ad84a' },
-  fen: { name: 'The Drowned Sanctum', floor: T.STONE, alt: T.MUD, wall: 3, hazard: T.SHALLOW, tint: '#06101a', dark: 0.55, col: '#4ab0d0', props: ['reeds', 'deadtree', 'pillar', 'bones'], mobs: ['slime', 'drowned', 'wisp', 'lurker', 'slime'], boss: 'bogking', lvl: 7, music: 'rift', light: '#7af0ff' },
-  peaks: { name: 'Cinder Maw', floor: T.BASALT, alt: T.ASH, wall: 9, hazard: T.LAVA, tint: '#140606', dark: 0.5, col: '#ff6a2a', props: ['stalag', 'charred', 'crystal', 'bones'], mobs: ['imp', 'golem', 'harpy', 'cultist', 'imp'], boss: 'ashwing', lvl: 10, music: 'rift', light: '#ff8a3a' },
-  final: { name: 'The Hollow Spire', floor: T.RUNE, alt: T.GLOAM, wall: 7, hazard: T.VOID, tint: '#0a0614', dark: 0.62, col: '#9b7bd0', props: ['gloamspire', 'crystal', 'pillar', 'deadtree'], mobs: ['shade', 'sentinel', 'shade', 'bandit'], boss: 'sera', lvl: 14, music: 'gloam', light: '#c8a0ff' },
+  forest: { name: 'Thornheart Hollow', floor: T.MOSS, alt: T.FOREST, wall: 1, hazard: T.SHALLOW, tint: '#0c1a14', dark: 0.36, col: '#7aaa52', props: ['shroom', 'stump', 'bush', 'pillar'], mobs: ['thornling', 'thornling', 'wolf', 'puffer', 'brute'], boss: 'thornmother', lvl: 4, music: 'rift', light: '#9ad84a' },
+  fen: { name: 'The Drowned Sanctum', floor: T.STONE, alt: T.MUD, wall: 3, hazard: T.SHALLOW, tint: '#0a1622', dark: 0.42, col: '#4ab0d0', props: ['reeds', 'deadtree', 'pillar', 'bones'], mobs: ['slime', 'drowned', 'wisp', 'lurker', 'slime'], boss: 'bogking', lvl: 7, music: 'rift', light: '#7af0ff' },
+  peaks: { name: 'Cinder Maw', floor: T.BASALT, alt: T.ASH, wall: 9, hazard: T.LAVA, tint: '#1a0a08', dark: 0.34, col: '#ff6a2a', props: ['stalag', 'charred', 'crystal', 'bones'], mobs: ['imp', 'golem', 'harpy', 'cultist', 'imp'], boss: 'ashwing', lvl: 10, music: 'rift', light: '#ff8a3a' },
+  final: { name: 'The Hollow Spire', floor: T.RUNE, alt: T.GLOAM, wall: 7, hazard: T.VOID, tint: '#0e0818', dark: 0.5, col: '#9b7bd0', props: ['gloamspire', 'crystal', 'pillar', 'deadtree'], mobs: ['shade', 'sentinel', 'shade', 'bandit'], boss: 'sera', lvl: 14, music: 'gloam', light: '#c8a0ff' },
 };
 export const BOONS = [
   { id: 'dmg', n: 'Ember Edge', d: (v) => `+${Math.round(v * 100)}% damage`, v: [0.12, 0.18, 0.25], col: '#ffb03a' },
@@ -127,7 +127,8 @@ export const rifts = {
     } else {
       playMusic(theme === THEMES.final ? 'gloam' : 'rift');
       run.waves = type === 'elite' ? 2 : 2 + (run.room > 2 ? 1 : 0);
-      setTimeoutG(0.8, () => this.spawnWave());
+      run.pendingSpawns = 1; run.waveLock = G.time + 2;
+      setTimeoutG(0.8, () => { run.pendingSpawns = 0; this.spawnWave(); });
     }
     game.lastBiome = -1;
     if (G.net && G.net.host && G.net.mode === 'coop') setTimeout(() => G.net.sendLevel(), 50);
@@ -148,9 +149,11 @@ export const rifts = {
       const aff = rank ? pickAffixes(rank, run) : [];
       if (run.mods.some((m) => m.id === 'shroud')) aff.push('gloam');
       if (run.mods.some((m) => m.id === 'molten') && R() < 0.3) aff.push('molten');
-      const x = s[0] + (R() - 0.5) * 1.5, y = s[1] + (R() - 0.5) * 1.5;
+      const [x, y] = L.findFree(s[0] + (R() - 0.5) * 1.5, s[1] + (R() - 0.5) * 1.5, 3);
       telegraph({ type: 'circle', x, y, r: 0.6 }, 0.9, theme.col);
+      run.pendingSpawns = (run.pendingSpawns || 0) + 1;
       setTimeoutG(0.9, () => {
+        run.pendingSpawns--;
         if (G.rift !== run) return;
         const m = addEntity(new Mob(id, x, y, run.lvl, { rank, affixes: aff, hostile: true, fadeIn: true, leashR: 99, aggroR: 99 }));
         if (run.mods.some((mo) => mo.id === 'haste')) m.speed *= 1.25;
@@ -190,8 +193,8 @@ export const rifts = {
     if (run.state === 'fight' && run.type !== 'boss') {
       run.alive = run.alive.filter((m) => !m.dead && !m.remove);
       const pending = G.entities.some((e) => e.type === 'mob' && !e.dead && e.team === 1);
-      if (!run.alive.length && !pending && G.time > (run.waveLock || 0)) {
-        if (run.wave < run.waves) { run.waveLock = G.time + 1.2; setTimeoutG(0.6, () => this.spawnWave()); }
+      if (!run.alive.length && !pending && !run.pendingSpawns && G.time > (run.waveLock || 0)) {
+        if (run.wave < run.waves) { run.waveLock = G.time + 1.5; run.pendingSpawns = 1; setTimeoutG(0.6, () => { run.pendingSpawns = 0; this.spawnWave(); }); }
         else this.roomCleared();
       }
     }
@@ -287,6 +290,7 @@ export const rifts = {
   },
   exit(won) {
     const run = G.rift;
+    if (G.debug) console.log('LOG rift exit', won, new Error().stack.slice(0, 400));
     if (!run) return;
     ui.fade(() => {
       G.rift = null; G.bossFight = null; G.bossCam = null;
@@ -398,7 +402,7 @@ function genRoom(theme, seed, kind, roomNo) {
   for (let i = 0; i < nl; i++) {
     const a = i / nl * TAU + 0.2;
     const [lx, ly] = L.findFree(cx + Math.cos(a) * (rad - 1.5), cy + Math.sin(a) * (rad - 1.5), 2);
-    if (L.addProp(Math.floor(lx), Math.floor(ly), 'brazier', 0, 'round')) L.lights.push({ x: Math.floor(lx) + 0.5, y: Math.floor(ly) + 0.5, r: 56, col: theme.light, flicker: 0.6, z: 12 });
+    if (L.addProp(Math.floor(lx), Math.floor(ly), 'brazier', 0, 'round')) L.lights.push({ x: Math.floor(lx) + 0.5, y: Math.floor(ly) + 0.5, r: 76, col: theme.light, flicker: 0.6, z: 12 });
   }
   L.recomputeAll();
   return L;

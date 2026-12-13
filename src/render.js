@@ -23,8 +23,15 @@ export function renderWorld(ctx) {
     const sx = ox + camera.ox, sy = oy + camera.oy;
     if (sx > W || sy > H || sx + CH * TW < 0 || sy + CH * TH < 0) continue;
     let c = L.getChunk(cx, cy, false);
-    if (!c && bakesThisFrame < 3) { c = L.getChunk(cx, cy, true); bakesThisFrame++; }
+    if (!c && bakesThisFrame < 1) { c = L.getChunk(cx, cy, true); bakesThisFrame++; }
     if (c) ctx.drawImage(c, sx, sy);
+  }
+  // predictive bake: one chunk just outside the view per frame when idle
+  if (!bakesThisFrame) {
+    outer: for (let cy = cy0 - 1; cy <= cy1 + 1; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) {
+      if (cx < 0 || cy < 0 || cx * CH >= L.w || cy * CH >= L.h) continue;
+      if (!L.getChunk(cx, cy, false)) { L.getChunk(cx, cy, true); break outer; }
+    }
   }
   const t = G.time;
   // ---- animated water / lava sparkles ----
@@ -67,7 +74,7 @@ export function renderWorld(ctx) {
         const s = propSprite(p.type, p.v);
         const [sx, sy] = camera.toScreen(p.x, p.y);
         const tall = s.c.height > 24;
-        drawList.push({ d: p.x + p.y, img: s.c, x: sx - s.ax, y: sy - s.ay, occ: tall, sway: p.type === 'grass' || p.type === 'reeds' });
+        drawList.push({ d: p.x + p.y, img: s.c, x: sx - s.ax, y: sy - s.ay, occ: tall, sway: p.type === 'grass' || p.type === 'reeds', flame: p.type === 'brazier' ? 7 : p.type === 'torch' ? 4 : 0 });
       }
     }
   }
@@ -115,6 +122,7 @@ export function renderWorld(ctx) {
       ctx.drawImage(it.img, 0, 0, it.img.width, it.img.height - 4, it.x + off, it.y, it.img.width, it.img.height - 4);
       ctx.drawImage(it.img, 0, it.img.height - 4, it.img.width, 4, it.x, it.y + it.img.height - 4, it.img.width, 4);
     } else ctx.drawImage(it.img, it.x, it.y);
+    if (it.flame) drawFlame(ctx, it.x + it.img.width / 2, it.y + it.flame, it.d);
     if (alpha < 1) ctx.globalAlpha = 1;
   }
   // ---- particles & air effects ----
@@ -153,6 +161,14 @@ export function renderWorld(ctx) {
   if (G.flash > 0) { ctx.globalAlpha = Math.min(0.6, G.flash); ctx.fillStyle = G.flashCol || '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
 }
 
+function drawFlame(ctx, x, y, seed) {
+  const t = G.time * 10 + seed * 7;
+  const h = 4 + Math.floor((Math.sin(t) + 1) * 1.5);
+  ctx.fillStyle = '#c8402a'; ctx.fillRect(Math.round(x - 3), Math.round(y - h + 1), 6, h);
+  ctx.fillStyle = '#ffb03a'; ctx.fillRect(Math.round(x - 2), Math.round(y - h), 4, h);
+  ctx.fillStyle = '#fff0a0'; ctx.fillRect(Math.round(x - 1), Math.round(y - h + 2), 2, h - 2);
+  if (Math.sin(t * 1.7) > 0.6) { ctx.fillStyle = '#ffb03a'; ctx.fillRect(Math.round(x + Math.sin(t) * 2), Math.round(y - h - 2), 1, 1); }
+}
 function inView(e) {
   const [sx, sy] = camera.toScreen(e.x, e.y);
   return sx > -80 && sx < gfx.W + 80 && sy > -40 && sy < gfx.H + 120;

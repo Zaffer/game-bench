@@ -123,7 +123,7 @@ export class Player extends Entity {
     tickStatus(this, dt);
     if (this.dead) { this.deadT += dt; return; }
     let it = (this.ctrl && this.ctrl.read) ? this.ctrl.read(this) : (input.agent && this.slot === 0 && this.local && input.agent(this)) || readIntent(this.ctrl, camera, this);
-    if (G.buildMode && this.local) it = Object.assign(it, { mx: 0, my: 0, attack: false, attackP: false, skill: [false, false, false, false], dodge: false, interact: false, interactA: false, flare: false, flask: false });
+    if ((G.buildMode || G.inputLockT > 0) && this.local) it = Object.assign(it, { mx: 0, my: 0, attack: false, attackP: false, skill: [false, false, false, false], dodge: false, interact: false, interactA: false, flare: false, flask: false });
     this.intent = it;
     // timers
     for (const k in this.cds) if (this.cds[k] > 0) this.cds[k] = Math.max(0, this.cds[k] - dt);
@@ -170,6 +170,19 @@ export class Player extends Entity {
       case 'whirl': this.whirlState(dt, it); break;
     }
     if (!acting && this.state !== 'free') { /* frozen/stunned: freeze in place */ }
+    // body-blocking: monsters stop you unless you are rolling or dashing through them
+    if (this.state !== 'dash' && this.state !== 'leap' && !this.dead) {
+      query(this.x, this.y, this.r + 1.6, (e) => {
+        if (e === this || !e.hittable || e.dead || e.team === this.team || e.type === 'obj' || e.type === 'struct' || e.flying || e.hidden) return;
+        if (!isFoe(this, e) && !e.isPlayer) return;
+        const dx = this.x - e.x, dy = this.y - e.y, d = Math.hypot(dx, dy), min = this.r + e.r * 0.9;
+        if (d < min && d > 0.001) {
+          const push = (min - d) * (e.boss || e.immovable ? 1 : 0.7);
+          G.level.move(this, dx / d * push, dy / d * push);
+          if (!e.boss && !e.immovable && e.type === 'mob') G.level.move(e, -dx / d * (min - d) * 0.3, -dy / d * (min - d) * 0.3, e.moveMode);
+        }
+      });
+    }
     // footsteps
     if (this.pose === 'walk') { this.stepT += dt; if (this.stepT > 0.3) { this.stepT = 0; particle(this.x, this.y, 0, (R() - 0.5), (R() - 0.5), 2, G.level.g(Math.floor(this.x), Math.floor(this.y)) === 5 ? '#a9d6cc' : '#8a7a5a', 0.3, { g: 6 }); sfx('step', this); } }
     // lantern light scales with Ember Hearts

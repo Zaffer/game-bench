@@ -109,17 +109,17 @@ export function drawNpc(ctx, o) {
   }
 }
 export function drawLanternCore(ctx, o) {
-  const [sx, sy] = camera.toScreen(o.x, o.y, 64);
+  const [sx, sy] = camera.toScreen(o.x, o.y, 89);
   const p = G.lanternPower;
-  const r = 3 + p * 4 + Math.sin(G.time * 3) * 0.6;
+  const r = 4 + p * 5 + Math.sin(G.time * 3) * 0.6;
   ellipse(ctx, sx, sy, r + 2, r + 3, '#c8402a'); ellipse(ctx, sx, sy, r, r + 1, '#ffb03a'); ellipse(ctx, sx, sy - 1, r * 0.5, r * 0.6, '#fff0a0');
-  if (R() < 0.2 + p * 0.5) particle(o.x + (R() - 0.5) * 0.4, o.y + (R() - 0.5) * 0.4, 64 + R() * 8, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5, 10, '#ffd36b', 1.2, { float: true, fade: true });
+  if (R() < 0.2 + p * 0.5) particle(o.x + (R() - 0.5) * 0.4, o.y + (R() - 0.5) * 0.4, 92 + R() * 8, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5, 10, '#ffd36b', 1.2, { float: true, fade: true });
   // heart sockets
   const hearts = G.save ? G.save.world.hearts : [];
   const cols = { forest: '#7aaa52', fen: '#4ab0d0', peaks: '#ff6a2a' };
   ['forest', 'fen', 'peaks'].forEach((h, i) => {
     const a = i / 3 * TAU + G.time * 0.8;
-    const [hx, hy] = camera.toScreen(o.x + Math.cos(a) * 0.55, o.y + Math.sin(a) * 0.55, 58);
+    const [hx, hy] = camera.toScreen(o.x + Math.cos(a) * 0.7, o.y + Math.sin(a) * 0.7, 78);
     rect(ctx, hx - 1, hy - 1, 3, 3, hearts.includes(h) ? cols[h] : '#2a2025');
   });
 }

@@ -86,16 +86,22 @@ function drawHouse(x, P, w, d, H, R, C, opts) {
 
 function drawTower(x, P, w, d, C) {
   // Great Lantern: stone base pillar with iron cage and glowing core on top
-  const H = 54;
-  poly(x, [P(0.1, d - 0.1, 0), P(w - 0.1, d - 0.1, 0), P(w - 0.1, d - 0.1, 8), P(0.1, d - 0.1, 8)], C.stoneD);
-  poly(x, [P(w - 0.1, 0.1, 0), P(w - 0.1, d - 0.1, 0), P(w - 0.1, d - 0.1, 8), P(w - 0.1, 0.1, 8)], shade(C.stoneD, -0.2));
-  poly(x, [P(0.1, 0.1, 8), P(w - 0.1, 0.1, 8), P(w - 0.1, d - 0.1, 8), P(0.1, d - 0.1, 8)], C.stone);
-  const s0 = 0.55, s1 = w - 0.55;
-  poly(x, [P(s0, s1, 8), P(s1, s1, 8), P(s1, s1, H), P(s0, s1, H)], C.stone);
-  poly(x, [P(s1, s0, 8), P(s1, s1, 8), P(s1, s1, H), P(s1, s0, H)], C.stoneD);
-  for (let z = 14; z < H; z += 8) { const a = P(s0, s1, z), b = P(s1, s1, z), c2 = P(s1, s0, z); line(x, a[0], a[1], b[0], b[1], C.stoneD); line(x, b[0], b[1], c2[0], c2[1], shade(C.stoneD, -0.25)); }
+  const H = 72;
+  // stepped plinth
+  poly(x, [P(-0.2, d + 0.2, 0), P(w + 0.2, d + 0.2, 0), P(w + 0.2, d + 0.2, 6), P(-0.2, d + 0.2, 6)], C.stoneD);
+  poly(x, [P(w + 0.2, -0.2, 0), P(w + 0.2, d + 0.2, 0), P(w + 0.2, d + 0.2, 6), P(w + 0.2, -0.2, 6)], shade(C.stoneD, -0.2));
+  poly(x, [P(-0.2, -0.2, 6), P(w + 0.2, -0.2, 6), P(w + 0.2, d + 0.2, 6), P(-0.2, d + 0.2, 6)], C.stoneL);
+  poly(x, [P(0.15, d - 0.15, 6), P(w - 0.15, d - 0.15, 6), P(w - 0.15, d - 0.15, 12), P(0.15, d - 0.15, 12)], C.stoneD);
+  poly(x, [P(w - 0.15, 0.15, 6), P(w - 0.15, d - 0.15, 6), P(w - 0.15, d - 0.15, 12), P(w - 0.15, 0.15, 12)], shade(C.stoneD, -0.2));
+  poly(x, [P(0.15, 0.15, 12), P(w - 0.15, 0.15, 12), P(w - 0.15, d - 0.15, 12), P(0.15, d - 0.15, 12)], C.stone);
+  const s0 = 0.5, s1 = w - 0.5;
+  poly(x, [P(s0, s1, 12), P(s1, s1, 12), P(s1, s1, H), P(s0, s1, H)], C.stone);
+  poly(x, [P(s1, s0, 12), P(s1, s1, 12), P(s1, s1, H), P(s1, s0, H)], C.stoneD);
+  { const a = P(s0 + 0.1, s1, H - 6), b = P(s1, s1, H - 6); line(x, a[0], a[1], b[0], b[1], '#c8a040'); const c2 = P(s1, s0 + 0.1, H - 6); line(x, b[0], b[1], c2[0], c2[1], '#a88030'); }
+  for (let z = 20; z < H - 8; z += 9) { const a = P(s0, s1, z), b = P(s1, s1, z), c2 = P(s1, s0, z); line(x, a[0], a[1], b[0], b[1], C.stoneD); line(x, b[0], b[1], c2[0], c2[1], shade(C.stoneD, -0.25)); }
   // cage
-  const c0 = 0.25, c1 = w - 0.25, z0 = H, z1 = H + 26;
+  const c0 = 0.1, c1 = w - 0.1, z0 = H, z1 = H + 34;
+  poly(x, [P(c0 - 0.15, c0 - 0.15, z0), P(c1 + 0.15, c0 - 0.15, z0), P(c1 + 0.15, c1 + 0.15, z0), P(c0 - 0.15, c1 + 0.15, z0)], '#c8a040');
   poly(x, [P(c0, c0, z0), P(c1, c0, z0), P(c1, c1, z0), P(c0, c1, z0)], C.metal);
   for (const [u, v] of [[c0, c1], [c1, c1], [c1, c0]]) { const a = P(u, v, z0), b = P(u, v, z1); line(x, a[0], a[1], b[0], b[1], C.metal); line(x, a[0] + 1, a[1], b[0] + 1, b[1], C.metal); }
   poly(x, [P(c0 - 0.15, c0 - 0.15, z1), P(c1 + 0.15, c0 - 0.15, z1), P(c1 + 0.15, c1 + 0.15, z1), P(c0 - 0.15, c1 + 0.15, z1)], C.metal);
