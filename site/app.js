@@ -21,7 +21,8 @@ function h(tag, props, ...children) {
 }
 const $ = (id) => document.getElementById(id);
 
-// The plain page: no styles, pictures or charts, only the text, the tables and the controls. For an
+// The plain page: no styles, pictures or charts, only the text, the tables and the controls, in the
+// browser's own light or dark. For an
 // agent (or anyone) who reads the page as a document. Set before the page is drawn (index.html).
 const plain = document.documentElement.hasAttribute('data-plain');
 
@@ -584,11 +585,11 @@ const themed = () => { $('theme').textContent = dark() ? 'Light' : 'Dark'; };
 $('theme').addEventListener('click', () => {
   const next = dark() ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
+  document.documentElement.style.colorScheme = next; // for the plain page: the browser's own light or dark
   try { ls.setItem('gb:theme', next); } catch (e) { /* not kept */ }
   themed();
 });
 themed();
-$('theme').hidden = plain; // the plain page has no colours to change
 // The plain page and back: the page loads again, without ?plain in the address so that the choice holds.
 $('plain').textContent = plain ? 'Style' : 'Plain';
 $('plain').addEventListener('click', () => {

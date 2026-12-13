@@ -42,7 +42,7 @@ The last numbers on the rank page (`site/board.js`) show the models over time: t
 
 ## The plain page
 
-The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, for an agent that reads the page. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
+The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, in the browser's own light or dark, for an agent that reads the page. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
 
 ## Building it locally
 

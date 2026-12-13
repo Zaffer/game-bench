@@ -16,7 +16,10 @@
     const asked = new URLSearchParams(location.search).get('plain');
     if (asked !== null) localStorage.setItem('gb:plain', asked === '0' ? '' : '1');
     const theme = localStorage.getItem('gb:theme');
-    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    if (theme === 'light' || theme === 'dark') {
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme; // the plain page gets the browser's own light or dark from this
+    }
     if (localStorage.getItem('gb:plain')) {
       document.documentElement.dataset.plain = '';
       document.getElementById('style').disabled = true;
