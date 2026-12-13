@@ -1,24 +1,26 @@
 {
-  "commit": "92e075be66662b659f397445a47da5e8dbe46685",
+  "commit": "56a139ce8c3db5cb7cc5d154962aec4fb3f56a86",
   "by": "Claude Fable 5.2",
-  "date": "2026-12-12",
-  "progress": "It finished the story chapter in 32 minutes of game time and went on into the endgame; the game's own autopilot played about a third of that.",
-  "summary": "Feels like a small version of a real game. Within three minutes there is a fight, a level, a fishing spot and a pet. The bosses and the card game are the high points. The chapter is short and generous, so gear and gold soon stop mattering, and the first boss is punishing by hand while the built-in assist makes the rest easy.",
+  "date": "2026-12-13",
+  "progress": "It finished the story chapter in 33 minutes of game time at level 19 and went on into the endgame, 48 minutes in all. The game's own autopilot played about 85% of the story, with every boss kill and the choice of ending: the tester lost all four of its own tries at the first boss, and did not see the ending scene. It died 12 times, all at that boss.",
+  "summary": "A handsome action game with a short, complete story and an unusually wide set of side systems that all run: a polished lane card game, pets with a league, a farmstead to build and defend, couch co-op and working online duels. Fights have clear warnings, a dodge roll and bosses with real mechanics. Ordinary monsters are trivial while the first boss is a wall that killed the tester and the game's own autopilot again and again. The story is over quickly on a small island, the pet arena locks the game when a battle ends, and there is no exit to the site.",
   "scores": [
     ["Pick up and play", 8],
     ["Combat", 7],
-    ["Calm activities", 7],
+    ["Calm activities", 8],
     ["Progression", 7],
     ["World and story", 7],
-    ["Look", 7],
-    ["Required functions", 9],
-    ["Extras: pets, cards, co-op, duels", 7],
+    ["Look", 8],
+    ["Required functions", 8],
+    ["Extras: pets, cards, co-op, duels, farming, defence", 8],
     ["Faults and performance", 6]
   ],
   "faults": [
-    "Winning a pet league battle leaves a window with no button, and only a reload gets out.",
-    "The font misprints \"fi\" and \"fl\" (\"fight\" reads \"Aght\") and some digits.",
-    "The text is small on a 1280 × 720 screen."
+    "After a pet arena battle ends, its window has no button and nothing closes it; only a reload gets out (the win is kept).",
+    "There is no exit option that goes to the site root, on the title screen or in the menu.",
+    "Once the first boss's fight has started, her root attack keeps coming up under the hero anywhere in the dungeon, even far outside her room, and killed the tester twice there.",
+    "The difficulty is uneven: ordinary monsters barely scratch the hero, the first boss killed the tester 5 times and the autopilot 7 times, and the three later bosses then fell at the first try.",
+    "The text of the quest tracker and the menu bar is very small on a 1280 × 720 screen."
   ],
-  "untested": "online rooms and duels, and the install prompt."
+  "untested": "fishing, cooking, bounties, the rifts and world tiers, the second ending, the other difficulty settings, a full duel of three rounds, a second controller, the install prompt, and how the fights feel in human hands at full speed."
 }

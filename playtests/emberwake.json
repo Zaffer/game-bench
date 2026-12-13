@@ -1,0 +1,26 @@
+{
+  "commit": "90846c011c67dd4ea280e3ad20d8f46be90d9eb6",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-13",
+  "progress": "It finished the story chapter twice: the first journey in about 4 minutes of play at level 10, the harder second journey in about 2.5 minutes at level 13, and saw both endings. It died once, on purpose, by standing still. This game has no autopilot.",
+  "summary": "A very good-looking, very small action game, playable within two seconds of loading. Everything the prompt lists is there and works, and controller, touch, offline play, couch and online co-op and duels are the strong part. Size and depth hold it back: the whole story is about four minutes long, there are two kinds of enemy and one boss, and no fight can be lost unless you stop pressing keys. The card game, farm, pet and defence are each one screen or one button deep, and the endgame is the same chapter again with stronger enemies.",
+  "scores": [
+    ["Pick up and play", 8],
+    ["Combat", 4],
+    ["Calm activities", 3],
+    ["Progression", 4],
+    ["World and story", 4],
+    ["Look", 7],
+    ["Required functions", 9],
+    ["Extras: pets, cards, co-op, duels, farming, defence", 6],
+    ["Faults and performance", 7]
+  ],
+  "faults": [
+    "The game cannot be lost in normal play: both kings and every shrine fell to holding the strike key alone, and dying took 14 seconds of standing still among five enemies.",
+    "After \"Install Emberwake\" was pressed in the pause menu, nothing in the menu answered until the page was loaded again (seen twice, in a browser that never shows the install prompt).",
+    "There is no new game or reset option, so a second person on the same browser cannot start from level 1.",
+    "Killed enemies do not come back, so after the story the valley is empty and all that is left is the same chapter again.",
+    "On a phone held sideways the pause menu is taller than the screen, and \"Exit game\" is hidden until the menu is scrolled."
+  ],
+  "untested": "sound, the real install prompt, online play between two computers (two tabs of one browser joined and stayed in step), two controllers at once, and journeys after the start of the third."
+}
