@@ -182,6 +182,7 @@ h3 { margin: 0 0 0.3rem; font-size: 1rem; color: var(--ui-gold); font-weight: 70
 .stat { display: flex; justify-content: space-between; font-size: 0.88rem; padding: 0.05rem 0; } .stat b { font-weight: 400; color: #fff; }
 .attr { display: flex; align-items: center; gap: 0.4rem; font-size: 0.92rem; } .attr .btn { min-height: 1.7rem; width: 1.9rem; padding: 0; } .attr b { width: 2rem; text-align: right; color: #fff; font-weight: 400; } .attr span { flex: 1; } .attr small { color: var(--ui-dim); font-size: 0.72rem; display: block; }
 .list { display: flex; flex-direction: column; gap: 0.25rem; }
+.list > * { flex-shrink: 0; } /* a long list scrolls; its rows are never squeezed */
 .li { display: flex; align-items: center; gap: 0.5rem; background: #1c1626; border: 0.1rem solid #3a3050; border-radius: 0.3rem; padding: 0.35rem 0.5rem; text-align: left; min-height: 2.4rem; width: 100%; }
 .li:hover, .li:focus-visible { border-color: var(--ui-gold); background: #2a2238; } .li.on { border-color: var(--ui-gold); background: #2e2640; }
 .li .ic { width: 1.6rem; height: 1.6rem; flex: none; } .li small { color: var(--ui-dim); display: block; font-size: 0.78rem; } .li .r { margin-left: auto; text-align: right; white-space: nowrap; flex: none; }
