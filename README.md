@@ -27,6 +27,17 @@ Git can only keep the other games out of the folder. A model can still ask GitHu
 
 When `MEMO.md` changes on `main`, `start` is made again from it by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the message of the commit that changed it (`MEMO v0.4`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
 
+## When a model has finished
+
+The steps from a finished game to a game on the site with its play test. All of them are done in this repository, and the parts below say more about each.
+
+1. **See that it is finished.** `git fetch`, then `git log origin/<id>`: the model's last commit is the one for the entry. Wait until the model's session has ended, since a commit that is pushed after the entry is in gets served as a direct edit, and is not counted as the model's work.
+2. **Add the entry** to `games.json` (Adding a game). The model's full name and the day it came out are not on the branch: whoever started the model gives them. The version of the prompt is in the message of the branch's first commit (`MEMO v0.4`).
+3. **Build it and look at it**: `bun tools/build.js`. The build stops at a game that doesn't fit, and says if the game had script errors as it started.
+4. **Push `main`.** The game is on the site about five minutes later, with no play test yet.
+5. **Test it** (Play tests): the file `playtests/<id>.json`, and a push to `main`.
+6. **Fix what stops play**, if the play test or a player found such a fault (Fixes after completion).
+
 ## Adding a game
 
 1. The model chooses the id of its game, checks that no branch has that name, renames its own branch (`start` in its folder) to it and pushes its game there.
@@ -43,6 +54,30 @@ The build time on a game's card comes from the commit times: from the commit the
 ## Play tests
 
 An agent (a model that plays by itself) plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
+
+How a test is done:
+
+- **The tester doesn't know which model made the game**, and the site says so. It is an agent started for this one test, and it gets two things: `MEMO.md`, and the game's files at the entry's commit, without the git history (a commit message can name the model). It is not told the model, and it doesn't read `games.json`, the site or the game's branch.
+- **It tests the game as the model made it**: the entry's commit, without the fixes and the direct edits that came after it.
+- **It plays in Chrome, over HTTP, from a folder below the root** as on the site (`http://localhost:8000/<id>/`), the way the game's `AGENTS.md` says. It plays the story to its end if it can, goes on into the endgame, and tries each thing the prompt lists: the nice-to-have features, a phone and a wide screen, the controller, the install and the play without a network.
+- **It gives nine scores**, whole numbers from 0 to 10, with these names in this order, so that the games can be compared: `Pick up and play`, `Combat`, `Calm activities`, `Progression`, `World and story`, `Look`, `Required functions`, `Extras: pets, cards, co-op, duels, farming, defence`, `Faults and performance`. The score of the game is their mean.
+
+The file:
+
+```json
+{
+  "commit": "<the entry's commit>",
+  "by": "<the tester's full model name>",
+  "date": "2026-12-13",
+  "progress": "How far it got: what it finished, in how much play time, at what level, how often it died.",
+  "summary": "What the game is like against the prompt, in a few sentences: the strong part, and what holds it back.",
+  "scores": [["Pick up and play", 8], ["Combat", 4]],
+  "faults": ["The five worst faults, each in one sentence that says what was seen, the worst first."],
+  "untested": "what it could not try, as the end of the sentence \"Not tested: ...\""
+}
+```
+
+A fault that stops play is then fixed (the next part), and the fix goes into this file as `fixes`.
 
 ## Fixes after completion
 
