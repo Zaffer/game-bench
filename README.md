@@ -44,7 +44,7 @@ git switch main && git branch -D fresh
    { "slug": "game-name", "model": "Full Model Name", "released": "2026-11-09", "commit": "<full commit id>", "prompt": "0.1" }
    ```
 
-`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. The entry is frozen at that commit. Later pushes to the branch change nothing until the commit here is changed. `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
+`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
 The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 
@@ -56,13 +56,21 @@ An agent (a model that plays by itself) plays each game and scores it against th
 
 A game can get stuck in a way that stops play: a window that can't be closed, a door that never opens. So that people can still play it, such a fault is fixed after the model has finished, and the fix is kept apart from the model's work:
 
-- The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The game's own branch stays as its model made it.
+- The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The entry's commit stays the game as its model made it.
 - The game's play test lists it, in a part of its own: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix. The `faults` of the play test are what the tester found and stay as it wrote them. `fixes` is ours, and the fault may be one that the tester found or one that a player found later.
 - The scores stay those of the model's own commit, and each fix takes 0.5 off their mean (`FIX_COST` in `tools/build.js`). On the game's page the play test shows the sum as the last line of its scores, and lists the fixes after the faults. A fault that had a way round it can be fixed too, with `"free": true` in its fix: it is listed, and costs nothing.
 
 A fix needs a play test of the entry's commit to be in, so the game is tested first. The fixes belong to that commit as the play test does: when the commit of the entry changes, both are left out. If a game is tested again at the same commit, carry `fixes` over to the new file: the build stops when the branch `fixes/<slug>` has a commit that the play test doesn't name.
 
 Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
+
+## Direct edits
+
+While the prompt is at 0.x, a game can also be changed by hand: a small thing the prompt should have asked for, like a way out of the game. Such an edit is a commit pushed to the game's own branch, after the entry's commit. It is not listed and costs nothing.
+
+- The site serves the branch at its latest commit. The entry's commit doesn't move, so the play test, the scores and the build time stay those of the model's own work.
+- If the game has fixes, merge `fixes/<slug>` into the game's branch, before or after the edit: the build stops when the branch goes on without them. A fix made after that goes on `fixes/<slug>` as before, and is merged in again.
+- A push to a game's branch doesn't start the build by itself, since the workflow is only on `main`. Run it by hand (`gh workflow run deploy.yml`), or it goes out with the next push to `main`.
 
 ## The ranking
 

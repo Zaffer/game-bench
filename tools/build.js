@@ -7,7 +7,9 @@
 //           used twice: a model sees that the branch is there before it takes the name (MEMO.md).
 //   model   the model's full name, as its maker's model card writes it
 //   released  the day the model came out (2026-11-09), for the scoreboard's chart over time
-//   commit  the entry is frozen at this commit
+//   commit  the model's last commit: the game as its model made it. The play test, the scores, the
+//           build time and the source link are of this commit. The site serves the branch at its last
+//           commit, which is this one until a direct edit is pushed to the branch after it.
 //   prompt  the version of MEMO.md the game was made from
 //   started when the model was started, if that wasn't straight after the commit its branch began from
 //           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
@@ -22,7 +24,8 @@
 //   fixes   ours, and not the tester's: faults that stopped play and were fixed after the model had
 //           finished, oldest first: [{ commit, what }]. The tester may have found the fault, or a player.
 //           The commits are on the branch fixes/<slug>, which begins from the entry's commit. The site
-//           serves the last of them; the scores, the build time and the source link stay with the
+//           serves the last of them (or the game's own branch, once that goes on after the entry's
+//           commit: it must then hold the fixes); the scores, the build time and the source link stay with the
 //           model's own commit. Each fix takes FIX_COST off the score, and the play test on the game's
 //           page shows that as a line under the scores, with the list of the fixes. A fix with
 //           "free": true is of a fault that had a way round it: it is listed, and costs nothing.
@@ -213,6 +216,17 @@ for (const g of games) {
   if (gitOk('merge-base', '--is-ancestor', g.commit, mended) && git('rev-parse', mended) !== served) {
     throw new Error(`${g.slug}: the branch origin/fixes/${g.slug} goes on after ${served.slice(0, 7)}, and playtests/${g.slug}.json doesn't name those fixes for ${g.commit.slice(0, 7)}`);
   }
+  // Direct edits: commits on the game's own branch after the entry's commit. They are not listed and
+  // cost nothing, and the site serves the branch at its last commit. That commit must hold the fixes
+  // too, so that an edit doesn't lose one.
+  const tip = git('rev-parse', `refs/remotes/origin/${g.slug}`);
+  const edits = +git('rev-list', '--count', '--no-merges', tip, `^${served}`);
+  if (tip !== git('rev-parse', g.commit)) {
+    if (!gitOk('merge-base', '--is-ancestor', served, tip)) {
+      throw new Error(`${g.slug}: the branch origin/${g.slug} goes on after ${g.commit.slice(0, 7)} without the fix ${served.slice(0, 7)}. Merge origin/fixes/${g.slug} into it, so the site can serve both`);
+    }
+    served = tip;
+  }
   mkdirSync(dir);
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', served]));
   if (!existsSync(join(dir, 'index.html'))) throw new Error(`${g.slug}: no index.html at ${served}`);
@@ -254,7 +268,8 @@ for (const g of games) {
   });
   track(dir, g.slug);
   const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;
-  console.log(`${g.slug}: ${g.model} at ${g.commit.slice(0, 7)}${fixes.length ? ` with ${fixes.length} fix${fixes.length > 1 ? 'es' : ''} (served at ${served.slice(0, 7)})` : ''}, ${all.length} files, ${test}`);
+  const since = [fixes.length && `${fixes.length} fix${fixes.length > 1 ? 'es' : ''}`, edits && `${edits} direct edit${edits > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+  console.log(`${g.slug}: ${g.model} at ${g.commit.slice(0, 7)}${since ? ` with ${since} (served at ${served.slice(0, 7)})` : ''}, ${all.length} files, ${test}`);
 }
 if (server) server.stop(true);
 
