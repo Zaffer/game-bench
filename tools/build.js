@@ -30,7 +30,9 @@
 //           page shows that as a line under the scores, with the list of the fixes. A fix with
 //           "free": true is of a fault that had a way round it: it is listed, and costs nothing.
 //
-// config.json: { api, count, check }
+// config.json: { site, api, count, check }
+//   site   the address the site is served at (https://gamebench.party), for the tags that say what a link
+//          to a page shows where it is shared (the share card, below). Left out: no such tags.
 //   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
 //   check  the site key of the Turnstile widget that checks a person is there before a vote or a new
 //          cloud save code, or left out for no check. (The widget's secret key is the Worker's.)
@@ -41,6 +43,10 @@
 // Each game is also opened once in a headless Chrome (the start test): script errors as it loads are
 // noted, and a picture of its first screen is kept for the rank page (dist/shots/). CHROME in the
 // environment names the browser; without one the test is skipped.
+//
+// The share card: what a link shows where it is shared (X, Slack, a chat). Each page gets Open Graph
+// tags for it, which X reads too. A game's card has the game's own first picture. The site's card is
+// dist/card.jpg: a picture the same Chrome takes of a page made here, with the games' pictures in it.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, normalize } from 'path';
@@ -92,13 +98,60 @@ const api = process.env.GB_API ?? config.api;
 const check = (api && (process.env.GB_CHECK ?? config.check)) || undefined;
 const counter = config.count ? `<script data-goatcounter="${config.count}" async src="https://gc.zgo.at/count.js"></script>` : '';
 
-// Adds the tracker (site/tracker.js) to a game's page, ahead of the game's own scripts, and the visit counter.
-function track(dir, slug) {
+// ---------------------------------------------------------------- the share card
+
+const site = config.site ? config.site.replace(/\/+$/, '') : '';
+const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// A page's own title and description, as text.
+const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+function about(html) {
+  const title = /<title>([^<]*)<\/title>/i.exec(html);
+  const says = /<meta\s+name="description"\s+content="([^"]*)"/i.exec(html);
+  return { title: title ? text(title[1]) : '', says: says ? text(says[1]) : '' };
+}
+// The tags for one page. path: the page's place on the site ('' for the rank page, 'legal/').
+// picture: { path, alt, width?, height? } with a path in dist/, or none for a card of words alone.
+// X takes the title, the words and the picture from the Open Graph tags, and only the card's kind from its own.
+function share({ path, title, says, picture }) {
+  if (!site) return '';
+  const tags = [
+    `<link rel="canonical" href="${attr(`${site}/${path}`)}">`,
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Game Bench">',
+    `<meta property="og:title" content="${attr(title)}">`,
+    `<meta property="og:description" content="${attr(says)}">`,
+    `<meta property="og:url" content="${attr(`${site}/${path}`)}">`,
+  ];
+  if (picture) {
+    tags.push(`<meta property="og:image" content="${attr(`${site}/${picture.path}`)}">`);
+    if (picture.width) tags.push(`<meta property="og:image:width" content="${picture.width}">`, `<meta property="og:image:height" content="${picture.height}">`);
+    tags.push(`<meta property="og:image:alt" content="${attr(picture.alt)}">`, `<meta name="twitter:image:alt" content="${attr(picture.alt)}">`);
+  }
+  tags.push(`<meta name="twitter:card" content="${picture ? 'summary_large_image' : 'summary'}">`);
+  return tags.join('\n');
+}
+// Puts tags at the end of the head of one of the site's own pages.
+function head(file, tags) {
+  if (!tags) return;
+  const page = join(dist, file);
+  writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', () => `${tags}\n</head>`)); // a function, so a $ in the tags is only a $
+}
+
+// Adds the tracker (site/tracker.js) to a game's page, ahead of the game's own scripts, and the visit
+// counter. The tags of the game's share card go at the end of the head, so the page's own first lines
+// (the one that says how its text is written, most of all) stay near the top. They take the place of
+// any the game has of its own: a picture's address in them must be the full one, which a game can't know.
+function track(dir, slug, card) {
   const path = join(dir, 'index.html');
-  const html = readFileSync(path, 'utf8');
+  let html = readFileSync(path, 'utf8');
+  if (card) {
+    html = html.replace(/<meta\b[^>]*\b(?:property|name)=["'](?:og|twitter):[^>]*>\s*|<link\b[^>]*\brel=["']canonical["'][^>]*>\s*/gi, '');
+    if (!/<\/head>/i.test(html)) throw new Error(`${slug}: index.html has no </head> for the tags of the share card`);
+    html = html.replace(/<\/head>/i, (end) => `${card}\n${end}`);
+  }
   const tag = `<script src="../tracker.js" data-game="${slug}" data-api="${api}"></script>${counter}`;
-  const head = /<head\b[^>]*>/i.exec(html);
-  const at = head ? head.index + head[0].length : 0;
+  const open = /<head\b[^>]*>/i.exec(html);
+  const at = open ? open.index + open[0].length : 0;
   writeFileSync(path, `${html.slice(0, at)}\n${tag}${html.slice(at)}`);
 }
 
@@ -121,18 +174,68 @@ const server = chrome && Bun.serve({
 // uncaught script errors), or null if it couldn't be run. Writes the picture to shot.
 async function start(slug, shot) {
   if (!chrome) return null;
+  const log = await snap(`${slug}/`, shot, 1280, 720, 8000);
+  const errors = [...log.matchAll(/CONSOLE[^"]*"(Uncaught [^"]*)"/g)].map((m) => m[1]);
+  return existsSync(shot) ? { ok: !errors.length, errors: [...new Set(errors)].slice(0, 3) } : null;
+}
+
+// Opens a page of dist/ in a window of the given size, waits that long of the page's own time, and
+// writes its picture to shot. → what the browser logged.
+async function snap(path, shot, width, height, wait) {
   const profile = mkdtempSync(join(tmpdir(), 'game-bench-'));
   try {
     const proc = Bun.spawn([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
-      `--user-data-dir=${profile}`, '--window-size=1280,720', '--virtual-time-budget=8000', '--enable-logging=stderr',
-      `--screenshot=${shot}`, `http://localhost:${server.port}/${slug}/`], { stdout: 'ignore', stderr: 'pipe', timeout: 90_000 });
+      `--user-data-dir=${profile}`, `--window-size=${width},${height}`, `--virtual-time-budget=${wait}`, '--enable-logging=stderr',
+      `--screenshot=${shot}`, `http://localhost:${server.port}/${path}`], { stdout: 'ignore', stderr: 'pipe', timeout: 90_000 });
     const log = await new Response(proc.stderr).text();
     await proc.exited;
-    const errors = [...log.matchAll(/CONSOLE[^"]*"(Uncaught [^"]*)"/g)].map((m) => m[1]);
-    return existsSync(shot) ? { ok: !errors.length, errors: [...new Set(errors)].slice(0, 3) } : null;
+    return log;
   } finally {
     rmSync(profile, { recursive: true, force: true });
   }
+}
+
+// The site's share card, 1200 by 630 (the shape X and the rest show a large card in): the mark, the
+// name and one line on the left, and a wall of the games' pictures on the right. Every game has the
+// same number of places on the wall, and no game is named. The type is Liberation Sans, which comes
+// with Chrome on Linux, so the card is the same from this computer and from the deploy.
+// → { path, alt, width, height }, or null when there is no browser to take the picture.
+const CARD = { width: 1200, height: 630 };
+async function card(list) {
+  if (!chrome || !site) return null;
+  const pictures = list.map((g) => (g.screens.length ? g.screens : [g.shot]).filter(Boolean)).filter((p) => p.length);
+  if (!pictures.length) return null;
+  const wall = Array.from({ length: 15 }, (_, i) => {
+    const own = pictures[i % pictures.length];
+    return own[Math.floor(i / pictures.length) % own.length];
+  });
+  const page = `<!doctype html>
+<meta charset="utf-8">
+<style>
+html, body { margin: 0; width: ${CARD.width}px; height: ${CARD.height}px; overflow: hidden; background: #121118; color: #eeeaf6; font-family: 'Liberation Sans', Arial, Helvetica, sans-serif; }
+.wall { position: absolute; left: 510px; top: -150px; width: 900px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; transform: rotate(-8deg); }
+.wall img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; box-shadow: 0 0 0 2px #2f2b3e; }
+.shade { position: absolute; inset: 0; background: linear-gradient(90deg, #121118 42%, rgb(18 17 24 / 0.85) 55%, rgb(18 17 24 / 0.15) 78%); }
+.words { position: absolute; left: 70px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 30px; }
+h1 { margin: 0; display: flex; align-items: center; gap: 22px; font-size: 80px; line-height: 1; letter-spacing: -2px; white-space: nowrap; }
+h1 svg { flex: none; width: 110px; height: auto; fill: #ffb454; }
+p { margin: 0; font-size: 36px; line-height: 1.3; color: #cfc9de; }
+b { align-self: flex-start; padding: 16px 30px; border-radius: 999px; background: #ffb454; color: #1b1405; font-size: 32px; }
+</style>
+<div class="wall">${wall.map((src) => `<img src="${attr(src)}" alt="">`).join('')}</div>
+<div class="shade"></div>
+<div class="words">
+<h1><svg viewBox="0 2 16 11" shape-rendering="crispEdges"><path fill-rule="evenodd" d="M1 2h14v1h1v9h-1v1h-4v-2h-6v2h-4v-1h-1v-9h1zM3 4v1h-1v2h1v1h2v-1h1v-2h-1v-1zM10 3h2v2h-2zM8 5h2v2h-2zM12 5h2v2h-2zM10 7h2v2h-2z"/></svg>Game Bench</h1>
+<p>Ranking frontier models on one-shot games played by humans.</p>
+<b>Play and vote</b>
+</div>`;
+  writeFileSync(join(dist, 'card.html'), page);
+  try {
+    await snap('card.html', join(dist, 'card.jpg'), CARD.width, CARD.height, 3000);
+  } finally {
+    rmSync(join(dist, 'card.html'));
+  }
+  return existsSync(join(dist, 'card.jpg')) ? { path: 'card.jpg', alt: 'Game Bench: ranking frontier models on one-shot games played by humans. Beside the name, screens from the games.', ...CARD } : null;
 }
 
 // ---------------------------------------------------------------- the work behind a game
@@ -171,11 +274,10 @@ function work(commit, started) {
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, 'site'), dist, { recursive: true });
 writeFileSync(join(dist, '.nojekyll'), '');
-if (counter) {
-  const page = join(dist, 'index.html');
-  writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', `${counter}\n</head>`));
-}
+head('index.html', counter);
 mkdirSync(join(dist, 'shots'));
+// The rank page's own title and description: for its card, and for the card of a game with no tagline.
+const front = about(readFileSync(join(dist, 'index.html'), 'utf8'));
 
 // What one fix after completion takes off a play test's score (of 10).
 const FIX_COST = 0.5;
@@ -266,11 +368,26 @@ for (const g of games) {
     bytes: all.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
     lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
   });
-  track(dir, g.slug);
+  // The game's card: its own first picture, else the picture of the start test. It names no model.
+  const made = out[out.length - 1];
+  const first = made.screens[0] || made.shot;
+  track(dir, g.slug, share({
+    path: `${g.slug}/`,
+    title: `${made.title} · Game Bench`,
+    says: made.tagline || front.says,
+    picture: first && { path: first, alt: `A screen from the game ${made.title}` },
+  }));
   const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;
   const since = [fixes.length && `${fixes.length} fix${fixes.length > 1 ? 'es' : ''}`, edits && `${edits} direct edit${edits > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
   console.log(`${g.slug}: ${g.model} at ${g.commit.slice(0, 7)}${since ? ` with ${since} (served at ${served.slice(0, 7)})` : ''}, ${all.length} files, ${test}`);
 }
+
+// The site's own pages: one card for all of them, each with its own title and description.
+const picture = await card(out);
+head('index.html', share({ path: '', ...front, picture }));
+head('scoreboard/index.html', share({ path: '', ...front, picture })); // this page only sends the visitor on to the rank page
+const legal = about(readFileSync(join(dist, 'legal/index.html'), 'utf8'));
+head('legal/index.html', share({ path: 'legal/', title: legal.title, says: legal.says || front.says, picture }));
 if (server) server.stop(true);
 
 const references = games.filter((g) => g.reference);
