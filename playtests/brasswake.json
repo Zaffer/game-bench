@@ -1,0 +1,26 @@
+{
+  "commit": "c82478d656d25eed2e87f0430598e3a4351b80b0",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-13",
+  "progress": "It finished the story in under 4 minutes of play at level 4, then played the endgame to storm 10 at level 15, about 30 minutes in all. It died three times, each time on purpose by standing still: once to the first sentinels and twice to the Storm Warden. It never died while it was fighting. A second run from a fresh save reached the end screen in 50 seconds. It got around with the game's agent helper (brasswake.visit and brasswake.state) and fought with real key presses, mouse clicks, touch taps and a simulated controller.",
+  "summary": "Brasswake is a small sky-island action game: a town, one combat arena and a garden island, each a single painted screen, with a six-step story about relighting a storm beacon. Its strong part is the finish: it starts at once, the painted islands and menus look very good, and it ran at 100 frames a second with no errors, offline, by touch and by controller. What holds it back is how little there is and how easy it is. There is one kind of enemy in three colours and one boss, the fights end in seconds, and the endgame repeats the same wave and boss. The garden, the card game, the pet, the co-op and the base defence all work, but each is one dialog deep, the characters have no animation frames, and there is no way to start a new game.",
+  "scores": [
+    ["Pick up and play", 8],
+    ["Combat", 4],
+    ["Calm activities", 4],
+    ["Progression", 4],
+    ["World and story", 3],
+    ["Look", 6],
+    ["Required functions", 8],
+    ["Extras", 4],
+    ["Faults and performance", 8]
+  ],
+  "faults": [
+    "The fights are over before they need thought: each sentinel wave died in 3 to 5 seconds and the Storm Warden in 7 to 14 seconds, from level 2 with nothing bought up to storm 10, I took no damage in most of them, and the boss fell in 14 seconds without one interrupt.",
+    "There is very little game: the story is six steps and took under 4 minutes, the world is three single-screen islands joined by a map menu with nothing to find outside the marked spots, there is one enemy kind in three colours and one boss, and the endgame repeats the same wave and boss with one of three weather changes and did not get harder through storm 10.",
+    "Getting stronger does not matter and then runs out: I cleared the story and storms 1 to 4 with no upgrade bought, had every upgrade by storm 5, and ended with 992 crowns and 79 shards and nothing to spend them on, while the workshop still showed a greyed 'Rank 6 → 7 for 160 crowns'.",
+    "The calm activities and extras are each one dialog deep: the garden is one bed with three clicks and a 10 second wait, the card keeper shows its card first so I won 4 hands of 4, the base defence is one purchase for 3 shards, and play against another person is only a three-round card duel that needs two codes of about 1000 letters pasted by hand.",
+    "The layout slips on the wide and the small screens: at 3440×1440 the scene is stretched about 28% wider, the place labels stay at 11 px and the boss hint covers the boss health bar, and on a sideways 844×390 phone the hero is about 30 px tall and the quest panel and action bar cover the lower part of the arena."
+  ],
+  "untested": "sound, the real install prompt and the installed app, a real controller (a simulated one was used), a real phone and a real TV (the screen shapes were emulated), and the card duel between two computers (it was played between two tabs on one computer)."
+}
