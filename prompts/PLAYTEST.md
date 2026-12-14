@@ -18,14 +18,14 @@ How to play:
 - Do not change the game's files, and do not fix anything. You may read the game's code to find out how to reach a thing, or why it failed. A score comes only from what happened in play.
 
 The nine scores, each a whole number from 0 to 10:
-- `Pick up and play`: how soon you are playing, and if the game shows you what to do and how, with no need to read anything first.
+- `Pick up and play`: how soon you are playing, and if the game shows you what to do and how, with little to read first.
 - `Combat`: if the fights are fast and also need thought. The kinds of enemy and boss, what your choices change, and if a fight can be lost.
 - `Calm activities`: what there is to do without adrenaline, and how deep each thing goes.
 - `Progression`: if getting stronger feels worth it and is not a grind. Levels, gear, skills, and choices that change how you play.
 - `World and story`: the open world and what there is to find in it, a story that feels complete in this one chapter, and an endgame worth going on with.
 - `Look`: the pixel art, the isometric view, the motion, and menus and text that are clear on each screen shape.
 - `Required functions`: the memo's list of what the game must have, and its list for hosting and game saves. Each line works, or doesn't.
-- `Extras: pets, cards, co-op, duels, farming, defence`: the memo's nice-to-have list. What is there, and how deep each one goes.
+- `Extras`: the memo's nice-to-have list. What is there, and how deep each one goes.
 - `Faults and performance`: the faults you met and how much they hurt the play, the speed of the game, and the time it takes to load. 10 is no fault found.
 
 What a number means, for all nine:
@@ -54,7 +54,7 @@ Write `playtest.json` in this form:
     ["World and story", 0],
     ["Look", 0],
     ["Required functions", 0],
-    ["Extras: pets, cards, co-op, duels, farming, defence", 0],
+    ["Extras", 0],
     ["Faults and performance", 0]
   ],
   "faults": ["...", "...", "...", "...", "..."],
