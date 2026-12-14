@@ -30,7 +30,7 @@
 import { WORDS } from './words.js';
 import { ratings, PLAYED, REACH } from './stats.js';
 
-const MIN_VOTE = 300; // seconds of play in each game of a pair before a vote on it counts
+const MIN_VOTE = 180; // seconds of play in each game of a pair before a vote on it counts
 // Votes a game needs before it gets a place in the ranking. 0: a game has a place from its first vote.
 // Set it to about 20 when there are enough players: until a game has that many votes it then shows
 // its score and its range, but no place, and it is not counted in the places of the other games.
@@ -147,6 +147,8 @@ async function vote(env, body, request) {
 //          day, month: how many played in the last 24 hours and the last 30 days.
 //   site   { players, seconds, day, month }: the same for the whole site, a person who played three
 //          games counted once.
+//   age    the seconds these numbers are kept before they are worked out again: a new vote can take
+//          that long to show. The rank page says so.
 async function stats(env) {
   const { set: live, reference } = await catalog(env);
   const now = Math.floor(Date.now() / 1000);
@@ -189,6 +191,7 @@ async function stats(env) {
   return {
     minVote: MIN_VOTE,
     minRank: MIN_RANK,
+    age: STATS_AGE,
     reference,
     site: whole.results[0],
     games,

@@ -29,6 +29,8 @@ const num = (n) => n.toLocaleString('en');
 const day = (ms) => new Date(ms).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const span = (seconds) => (seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
 const minutes = (seconds) => `${Math.round(seconds / 60)} min`;
+// How long a new vote can take to show: the data service works the scores out again that often.
+export const lag = (stats) => `A new vote shows within ${minutes(stats.age ?? 300)}.`;
 
 // What the scoreboard is drawn from, set by scoreboard().
 let repo;
@@ -288,9 +290,9 @@ function votesChart() {
     };
   });
   const fixed = games.find((g) => g.slug === reference);
-  const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ' The first game is the reference: its score is always 1500.' : ''}`;
+  const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ' The first game is the reference: its score is always 1500.' : ''}${stats ? ` ${lag(stats)}` : ''}`;
   if (!points.length) {
-    const need = stats ? minutes(stats.minVote) : '5 min';
+    const need = stats ? minutes(stats.minVote) : '3 min';
     return figure('Score from the votes', about,
       h('p', { className: 'chart empty' }, api ? `No votes yet. Play two games for ${need} each and choose the better one: the scores show here from the first vote.` : 'The votes are not counted yet.'));
   }
@@ -356,7 +358,7 @@ function table() {
 }
 
 function method() {
-  const need = stats ? minutes(stats.minVote) : '5 min';
+  const need = stats ? minutes(stats.minVote) : '3 min';
   return h('details', {},
     h('summary', {}, 'How the scores work'),
     h('p', {}, `People play two games and choose the better one. A vote counts only when the person played both games for ${need}.`),

@@ -5,11 +5,11 @@
 //
 // The model behind a game is shown once the visitor has voted on it, or asks to see them all.
 //
-// The page, top to bottom: the vote (while there is a pair to vote on), the games, the ranking,
+// The page, top to bottom: the vote (while there is a pair to vote on), the games, the votes made, the ranking,
 // the scoreboard of the models over time (board.js), the visitor's saves. A game's numbers, play test and maker are in its details window, which
 // opens from the address #<slug>.
 import { digest, mark, read, restore, synced, unpack, upload } from './save.js';
-import { scoreboard } from './board.js';
+import { lag, scoreboard } from './board.js';
 
 const ls = localStorage;
 const json = (key, fallback) => { try { return JSON.parse(ls.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
@@ -54,13 +54,13 @@ let check; // the key of the site's Turnstile widget, if it has one
 let reference = null; // the game the scores are measured from
 let fixCost = 0; // what one fix after completion takes off a play test's score
 let games = []; // in the order shown
-let stats = null; // from the data service: { minVote, minRank, reference, site, games, ratings }
+let stats = null; // from the data service: { minVote, minRank, age, reference, site, games, ratings }
 const votes = {}; // "a|b" (a sorts first) → the game this visitor chose
 const shown = new Set(); // games whose model is shown
 let showAll = false;
 let cloudSaves = []; // this person's saves in the cloud: { game, at }
 let conflicts = []; // saves that differ between this device and the cloud: { game, text, at }
-let notice = { vote: '', cloud: '', saves: '' };
+let notice = { vote: '', pair: '', cloud: '', saves: '' }; // pair: the pair the vote's notice is about
 const seen = new Set(json('gb:seen', [])); // games whose play test score this visitor opened
 let used = null; // what the site keeps on this device, from the browser: { bytes, copies }
 let open = null; // the game whose details window is open
@@ -71,7 +71,7 @@ let board = null; // what the scoreboard was last drawn from, so that it is draw
 
 const title = (slug) => games.find((g) => g.slug === slug)?.title || slug;
 const played = (slug) => json(`gb:play:${slug}`, {}).seconds || 0;
-const minVote = () => (stats ? stats.minVote : 300);
+const minVote = () => (stats ? stats.minVote : 180);
 const pairKey = (x, y) => [x, y].sort().join('|');
 const visible = (slug) => showAll || shown.has(slug);
 
@@ -297,19 +297,79 @@ function route() {
 
 // ---------------------------------------------------------------- voting
 
-async function choose(winner, loser) {
+const sending = {}; // "a|b" → the game of a choice that is on its way to the data service
+let featured = null; // "a|b" of the pair in the big vote at the top of the page
+const cast = new Set(); // "a|b" of the pairs voted on in this visit
+let known = false; // the visitor's votes have come from the data service: until then no pair is asked about
+const matches = new Map(); // "a|b" → the pair's element
+const BEAT = 500; // ms a choice shows as on its way at least, so that the page doesn't flicker
+const LINGER = 3000; // ms a pair stays in the big vote once its vote is in, before the vote goes on by itself
+let onward = 0; // the timer of that
+let hush = false; // the visitor closed the games to play next
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const keyOf = ([x, y]) => pairKey(x.slug, y.slug);
+
+// Puts a class on an element for one run of its animation.
+function once(el, name, ms) {
+  el.classList.remove(name);
+  el.getBoundingClientRect(); // so that the animation starts again if it was running
+  el.classList.add(name);
+  setTimeout(() => el.classList.remove(name), ms);
+}
+
+// A burst of small pieces from the place of the choice: the pointer, or the middle of the button
+// when the choice was made with the keyboard.
+function burst(e) {
+  if (plain || still.matches) return;
+  const box = e.currentTarget.getBoundingClientRect();
+  const [x, y] = e.detail ? [e.clientX, e.clientY] : [box.left + box.width / 2, box.top + box.height / 2];
+  const layer = h('div', { className: 'burst', ariaHidden: 'true', style: `left:${x}px;top:${y}px` });
+  const colours = ['var(--accent)', 'var(--text)', 'var(--mark)', 'var(--soft)'];
+  for (let i = 0; i < 22; i += 1) {
+    const turn = ((i + Math.random()) / 22) * 2 * Math.PI;
+    const far = 45 + Math.random() * 85;
+    const bit = h('i', { className: i % 3 ? '' : 'round' });
+    bit.style.setProperty('--x', `${Math.round(Math.cos(turn) * far)}px`);
+    bit.style.setProperty('--y', `${Math.round(Math.sin(turn) * far - 25)}px`);
+    bit.style.setProperty('--turn', `${Math.round(Math.random() * 720 - 360)}deg`);
+    bit.style.background = colours[i % colours.length];
+    bit.style.animationDelay = `${Math.round(Math.random() * 60)}ms`;
+    layer.append(bit);
+  }
+  document.body.append(layer);
+  setTimeout(() => layer.remove(), 1000);
+}
+
+// A choice shows on the page at once, and is sent after that. The pair's models show when the data
+// service has the vote. If the vote didn't go through, the choice is taken back.
+async function choose(winner, loser, e) {
+  const key = pairKey(winner, loser);
+  if (sending[key] || votes[key] === winner) return;
+  const button = e.currentTarget;
   notice.vote = '';
-  try {
-    await call('/vote', { id: person(), winner, loser, check: await human('vote') });
-    votes[pairKey(winner, loser)] = winner;
+  sending[key] = winner;
+  burst(e);
+  ballot();
+  once(button, 'pop', 450);
+  const sent = human('vote').then((token) => call('/vote', { id: person(), winner, loser, check: token }));
+  const [answer] = await Promise.allSettled([sent, wait(BEAT)]);
+  delete sending[key];
+  if (answer.status === 'fulfilled') {
+    votes[key] = winner;
+    cast.add(key);
     shown.add(winner);
     shown.add(loser);
-  } catch (e) {
-    if (e.message === 'play-more') notice.vote = 'Not all of your play time has been counted yet. Play a little more, then try again.';
-    else if (unchecked(e)) notice.vote = NO_CHECK;
+  } else {
+    const error = answer.reason;
+    if (error.message === 'play-more') notice.vote = 'Not all of your play time has been counted yet. Play a little more, then try again.';
+    else if (unchecked(error)) notice.vote = NO_CHECK;
     else notice.vote = 'That vote didn\'t go through. Try again in a moment.';
+    notice.pair = key;
   }
   draw();
+  const el = matches.get(key);
+  if (el) once(el, answer.status === 'fulfilled' ? 'reveal' : 'shake', 700);
 }
 
 // The pairs this visitor can vote on: they played both games long enough. Those without a vote first.
@@ -321,32 +381,158 @@ function pairs() {
       if (played(games[i].slug) >= need && played(games[j].slug) >= need) ready.push([games[i], games[j]]);
     }
   }
-  const voted = ([x, y]) => Boolean(votes[pairKey(x.slug, y.slug)]);
+  const voted = (p) => Boolean(votes[keyOf(p)]);
   return ready.sort((p, q) => voted(p) - voted(q));
 }
 
-function voting() {
-  const ready = pairs();
-  if (!ready.length) return [];
-  const pick = (g, other, chosen) => h('button', {
-    type: 'button',
-    className: `pick${chosen === g.slug ? ' chosen' : ''}`,
-    ariaPressed: String(chosen === g.slug),
-    onclick: () => choose(g.slug, other.slug),
-  },
+// One pair: two buttons with "vs" between them. The element is made once and then changed in place,
+// so that a choice moves on the page: the pair is not drawn again.
+function match(x, y) {
+  const key = pairKey(x.slug, y.slug);
+  let el = matches.get(key);
+  if (!el) {
+    const pick = (g, other) => h('button', { type: 'button', className: 'pick', onclick: (e) => choose(g.slug, other.slug, e) },
+      picture(g) ? h('img', { src: picture(g), alt: '' }) : null,
+      h('strong', {}, g.title), ' ',
+      h('span', {}));
+    el = h('li', { className: 'match' }, pick(x, y), h('span', { className: 'vs' }, 'vs'), pick(y, x));
+    matches.set(key, el);
+  }
+  const voted = votes[key];
+  const going = sending[key];
+  const chosen = going || voted;
+  el.classList.toggle('sending', Boolean(going));
+  el.classList.toggle('voted', Boolean(voted));
+  [x, y].forEach((g, i) => {
+    const button = el.children[2 * i];
+    const on = chosen === g.slug;
+    button.classList.toggle('chosen', on);
+    button.classList.toggle('passed', Boolean(chosen) && !on);
+    button.ariaPressed = String(on);
+    // The styled page marks the chosen game with a tick of its own.
+    const text = going && on ? 'Sending your vote…' : voted ? `${on && plain ? '✓ ' : ''}${g.model}` : going ? '' : 'Choose this game';
+    if (button.lastChild.textContent !== text) button.lastChild.textContent = text;
+  });
+  return el;
+}
+
+// Gives an element these children, and leaves it alone if it has them already: an element that is
+// put on the page again starts its animations again and loses the keyboard's place.
+function fill(el, nodes) {
+  if (nodes.length !== el.childNodes.length || nodes.some((n, i) => n !== el.childNodes[i])) el.replaceChildren(...nodes);
+}
+
+// The big vote, above the games: one pair, the first that waits for a vote. Once it has its vote it
+// stays for a moment (LINGER; its button fills from left to right), and then the vote goes on by itself:
+// to the next pair that waits, or away when there is none. Its parts are made once.
+const stage = {
+  lead: h('p', { className: 'lead' }),
+  title: h('h2', {}),
+  ring: h('ul', { className: 'pairs' }),
+  note: h('p', { className: 'note', role: 'status' }),
+  next: h('button', { type: 'button', style: `--linger:${LINGER}ms`, onclick: () => { featured = stage.next.value || null; ballot(); } }),
+};
+stage.box = h('div', { className: 'arena' }, stage.lead, stage.title, stage.ring, stage.note, stage.next);
+// When every vote is in, the big vote gives its place to a few games to play next: those the visitor
+// hasn't played long enough to vote on.
+const after = {
+  list: h('ul', { className: 'next' }),
+  note: h('p', { className: 'note' }),
+  from: '', // what the list was last drawn from
+};
+after.box = h('div', { className: 'arena' },
+  h('p', { className: 'lead' }, 'All your votes are in'),
+  h('h2', {}, 'What will you play next?'),
+  after.list, after.note,
+  h('button', { type: 'button', className: 'quiet', onclick: () => { hush = true; ballot(); } }, 'Close'));
+const works = (g) => !g.start || g.start.ok;
+function tile(g) {
+  const mine = played(g.slug);
+  return h('li', {}, h('a', { className: 'button pick', href: `${g.slug}/` },
     picture(g) ? h('img', { src: picture(g), alt: '' }) : null,
-    h('strong', {}, g.title),
-    h('span', {}, chosen ? `${chosen === g.slug ? '✓ ' : ''}${g.model}` : 'Choose this game'));
-  const pending = ready.some(([x, y]) => !votes[pairKey(x.slug, y.slug)]);
-  return [
-    h('div', { className: 'bar' }, h('h2', {}, pending ? 'Which is the better game?' : 'Your votes')),
-    h('ul', { className: 'pairs' }, ready.map(([x, y]) => {
-      const chosen = votes[pairKey(x.slug, y.slug)];
-      return h('li', {}, pick(x, y, chosen), 'or', pick(y, x, chosen));
-    })),
-    h('p', { className: 'note', role: 'status' },
-      notice.vote || (pending ? 'Your choice shows you which model made each game. You can change it later.' : 'You can change a vote at any time.')),
-  ];
+    h('strong', {}, g.title), ' ',
+    h('span', {}, mine >= 10 ? `Play ${span(minVote() - mine)} more` : 'Play')));
+}
+// The votes already made, below the games.
+const past = {
+  list: h('ul', { className: 'pairs' }),
+  note: h('p', { className: 'note', role: 'status' }),
+};
+past.parts = [h('div', { className: 'bar' }, h('h2', {}, 'Your votes')), past.list, past.note];
+
+function ballot() {
+  const ready = pairs();
+  const waiting = ready.filter((p) => !votes[keyOf(p)]);
+  const top = (known && (ready.find((p) => keyOf(p) === featured && (cast.has(featured) || waiting.includes(p))) || waiting[0])) || null;
+  featured = top && keyOf(top);
+  const held = stage.box.contains(document.activeElement) || after.box.contains(document.activeElement); // the keyboard is in the big vote
+  let box = null;
+  let voted = null;
+  if (top) {
+    voted = votes[featured];
+    const chosen = sending[featured] || voted;
+    const others = waiting.filter((p) => p !== top);
+    stage.lead.textContent = sending[featured] ? 'Your vote is on its way' : voted ? 'Your vote is in' : 'Your vote is ready';
+    stage.title.textContent = chosen ? `You chose ${title(chosen)}` : 'Which is the better game?';
+    stage.note.classList.toggle('failed', Boolean(notice.pair === featured && notice.vote));
+    stage.note.textContent = (notice.pair === featured && notice.vote)
+      || (voted ? 'Now you can see which model made each game. You can change your vote at any time.'
+        : 'Your choice shows you which model made each game. You can change it later.');
+    const el = match(...top);
+    const was = stage.ring.firstChild;
+    fill(stage.ring, [el]);
+    if (was && was !== el) { // another pair came in
+      once(el, 'enter', 450);
+      if (held) el.firstChild.focus({ preventScroll: true });
+    }
+    // The next pair that waits, after this one in the list.
+    const next = others.length ? others[(Math.max(0, waiting.indexOf(top)) % others.length)] : null;
+    stage.next.hidden = !next && !voted;
+    stage.next.value = next ? keyOf(next) : '';
+    stage.next.classList.toggle('primary', Boolean(voted));
+    stage.next.classList.toggle('quiet', !voted);
+    stage.next.textContent = !voted ? 'Another pair' : next ? `Next vote (${others.length} more)` : 'Done';
+    box = stage.box;
+  } else if (known && cast.size && !hush) {
+    // Every vote is in: the games to play next. First the ones the visitor has begun, last the ones that may not work.
+    const need = minVote();
+    const fresh = games.filter((g) => played(g.slug) < need)
+      .sort((x, y) => works(y) - works(x) || played(y.slug) - played(x.slug)).slice(0, 3);
+    const from = JSON.stringify(fresh.map((g) => [g.slug, Math.floor(played(g.slug))]));
+    if (from !== after.from) {
+      after.from = from;
+      after.list.replaceChildren(...fresh.map(tile));
+    }
+    const more = games.filter((g) => played(g.slug) >= need).length; // a new game makes a pair with each of these
+    after.note.textContent = `Play one more game for ${time(need)} and you can vote ${more === 1 ? 'again' : `${num(more)} more times`}.`;
+    if (fresh.length) box = after.box;
+  }
+  const was = $('vote').firstChild;
+  section('vote', box ? [box] : []);
+  if (box === after.box && was !== box) {
+    once(box, 'enter', 450);
+    if (held) after.list.querySelector('a').focus({ preventScroll: true });
+  }
+
+  // The timer of the big vote runs while its pair has a vote of this visit that is not being changed.
+  // The plain page has no timer: nothing moves there by itself.
+  const timed = Boolean(voted) && cast.has(featured) && !sending[featured] && !plain;
+  if (timed && !onward) {
+    onward = setTimeout(() => stage.next.click(), LINGER);
+    stage.next.classList.remove('timed');
+    stage.next.getBoundingClientRect(); // so that the button fills from empty again
+    stage.next.classList.add('timed');
+  } else if (!timed && onward) {
+    clearTimeout(onward);
+    onward = 0;
+    stage.next.classList.remove('timed');
+  }
+
+  const rest = ready.filter((p) => p !== top && (votes[keyOf(p)] || sending[keyOf(p)]));
+  fill(past.list, rest.map((p) => match(...p)));
+  past.note.classList.toggle('failed', Boolean(notice.pair !== featured && notice.vote));
+  past.note.textContent = (notice.pair !== featured && notice.vote) || 'You can change a vote at any time.';
+  section('votes', rest.length ? past.parts : []);
 }
 
 // ---------------------------------------------------------------- the ranking
@@ -401,7 +587,7 @@ function ranking() {
       `${count(all.players, 'player')} in all, ${num(all.day)} in the last 24 hours and ${num(all.month)} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
     h('details', {},
       h('summary', {}, 'How the ranking works'),
-      h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count.`),
+      h('p', {}, `The score comes from the votes: ${base ? `${base} is the reference, with 1500 for good` : '1500 is the middle'}, and a game 400 points above another is chosen over it 10 times in 11. Only votes by people who played both games for ${time(need)} count. ${lag(stats)}`),
       h('p', {}, '"Typical play" is the play time that half of the players reached. "Came back" is the share of players who played on more than one day.'),
       h('p', {}, `"Agent test" is the score out of 10 that an agent gave the game after it played the game by itself, less ${fixCost} for each fault that stopped play and had to be fixed after the model had finished. The votes do not use it.`)),
   ];
@@ -456,40 +642,58 @@ async function sync() {
   for (const g of games) if (!conflicts.some((c) => c.game === g.slug)) await upload(api, id, g.slug, false).catch(() => {});
 }
 
-async function act(run, failed, where = 'cloud') {
+// Something that takes a moment, most of all a request to the data service. While it runs, the
+// button that began it says so and takes no second press (doer), so that the page doesn't look stuck.
+const busy = new Set(); // the names of what is running
+async function act(name, run, failed, where = 'cloud') {
+  if (busy.has(name)) return;
   notice[where] = '';
+  busy.add(name);
+  draw();
   try {
     await run();
   } catch (e) {
     notice[where] = failed(e);
   }
+  busy.delete(name);
   draw();
 }
+// The button of such a thing: its label, and what it says while the thing runs. With held, it also
+// takes no press while that other thing runs (two buttons for one question).
+function doer(name, label, during, props, held) {
+  const on = busy.has(name);
+  return h('button', {
+    type: 'button', ...props,
+    className: `${props.className || ''}${on ? ' busy' : ''}`,
+    disabled: on || busy.has(held),
+    ariaBusy: String(on),
+  }, on ? during : label);
+}
 
-const getCode = () => act(async () => {
+const getCode = () => act('code', async () => {
   const { code } = await call('/code', { id: person(), check: await human('code') });
   ls.setItem('gb:code', code);
   await sync();
 }, (e) => (unchecked(e) ? NO_CHECK : 'A code couldn\'t be made just now. Try again in a moment.'));
 
-const useCode = (text) => act(async () => {
+const useCode = (text) => act('link', async () => {
   const { id } = await call('/link', { id: person(), code: text });
   ls.setItem('gb:id', id);
   ls.setItem('gb:code', tidy(text));
   await sync();
 }, (e) => (e.message === 'unknown-code' ? 'That code isn\'t known. Check the four words and try again.' : 'That didn\'t work just now. Try again in a moment.'));
 
-const settle = (c, useCloud) => act(async () => {
+const settle = (c, useCloud) => act(`settle:${c.game}:${useCloud ? 'cloud' : 'device'}`, async () => {
   if (useCloud) restore(c.game, c.text, c.at);
   else await upload(api, person(), c.game, false);
   conflicts = conflicts.filter((x) => x !== c);
 }, again);
 
-const forget = () => act(async () => {
-  if (!window.confirm('Delete your play time, votes and cloud saves? The saved games on this device stay.')) return;
+const forget = () => window.confirm('Delete your play time, votes and cloud saves? The saved games on this device stay.') && act('forget', async () => {
   await call('/forget', { id: person() });
   for (const key of Object.keys(ls)) if (/^gb:(id|code|play:|saved:)/.test(key)) ls.removeItem(key);
   Object.keys(votes).forEach((k) => delete votes[k]);
+  cast.clear();
   cloudSaves = [];
   conflicts = [];
 }, again);
@@ -503,22 +707,22 @@ function cloudPanel() {
   });
   const copy = () => navigator.clipboard.writeText(code).then(() => { notice.cloud = 'Copied.'; }, () => {}).then(draw);
   return h('div', { className: 'panel' },
-    h('h3', {}, 'Play on another device'),
+    h('h3', {}, 'Continue play on another device'),
     code
       ? [
         h('div', { className: 'row' }, h('span', { className: 'code' }, code), h('button', { type: 'button', onclick: copy }, 'Copy')),
         h('p', {}, 'Enter this code on another device to carry on there with your saved games, play time and votes. Anyone who has the code can do the same, so keep it to yourself.'),
         conflicts.map((c) => h('div', { className: 'row' },
           h('p', {}, `${title(c.game)}: this device and the cloud (${when(c.at)}) have different saves.`),
-          h('button', { type: 'button', onclick: () => settle(c, true) }, 'Use the cloud save'),
-          h('button', { type: 'button', onclick: () => settle(c, false) }, 'Keep this device\'s'))),
+          doer(`settle:${c.game}:cloud`, 'Use the cloud save', 'Getting the cloud save…', { onclick: () => settle(c, true) }, `settle:${c.game}:device`),
+          doer(`settle:${c.game}:device`, 'Keep this device\'s', 'Sending this device\'s…', { onclick: () => settle(c, false) }, `settle:${c.game}:cloud`))),
         cloudSaves.length ? h('p', {}, 'In the cloud: ', cloudSaves.map((s) => `${title(s.game)} (${when(s.at)})`).join(', '), '.') : null,
       ]
       : [
         h('p', {}, 'A code carries your saved games, play time and votes to any other device.'),
-        h('div', { className: 'row' }, h('button', { type: 'button', onclick: getCode }, 'Get a code')),
+        h('div', { className: 'row' }, doer('code', 'Get a code', 'Getting a code…', { onclick: getCode }, 'link')),
         h('form', { className: 'row', onsubmit: (e) => { e.preventDefault(); if (tidy(input.value)) useCode(input.value); } },
-          input, h('button', { type: 'submit' }, 'Use my code')),
+          input, doer('link', 'Use my code', 'Looking for the code…', { type: 'submit' }, 'code')),
       ],
     notice.cloud ? h('p', { role: 'status' }, notice.cloud) : null);
 }
@@ -546,9 +750,12 @@ async function measure() {
 
 const again = () => 'That didn\'t work just now. Try again in a moment.';
 
-const removeSave = (g) => act(async () => {
+const removeSave = (g) => {
   const cloudToo = api && ls.getItem('gb:code');
   if (!window.confirm(`Delete your saved game of ${g.title}${cloudToo ? ', on this device and in the cloud' : ''}? You can't get it back.`)) return;
+  act(`unsave:${g.slug}`, () => unsave(g, cloudToo), again, 'saves');
+};
+async function unsave(g, cloudToo) {
   if (cloudToo) {
     await call('/unsave', { id: person(), game: g.slug }); // first, or the next visit would bring the save back
     cloudSaves = cloudSaves.filter((s) => s.game !== g.slug);
@@ -557,9 +764,9 @@ const removeSave = (g) => act(async () => {
   for (const k of kept(g.slug).names) ls.removeItem(k);
   for (const k of ['keys', 'backup', 'saved']) ls.removeItem(`gb:${k}:${g.slug}`);
   await measure();
-}, again, 'saves');
+}
 
-const removeCopies = () => act(async () => {
+const removeCopies = () => act('copies', async () => {
   for (const name of await caches.keys()) await caches.delete(name);
   await measure();
 }, again, 'saves');
@@ -575,13 +782,13 @@ function devicePanel() {
     rows.length
       ? h('ul', { className: 'saves' }, rows.map(({ g, size: n }) => h('li', {},
         h('span', {}, g.title), h('span', { className: 'n' }, size(n)),
-        h('button', { type: 'button', onclick: () => removeSave(g) }, 'Delete'))))
+        doer(`unsave:${g.slug}`, 'Delete', 'Deleting…', { onclick: () => removeSave(g) }))))
       : h('p', {}, 'No saved games.'),
     meter(all / 5e6),
     h('p', {}, `${size(all)} of about 5 MB for saved games is in use.`,
       copies ? ` With the offline copies of the games, this site uses ${size(used.bytes)}.` : ''),
     copies ? h('p', {},
-      h('button', { type: 'button', className: 'quiet', onclick: removeCopies }, 'Remove the offline copies'),
+      doer('copies', 'Remove the offline copies', 'Removing the offline copies…', { className: 'quiet', onclick: removeCopies }),
       '. Your saved games stay, and a game makes its copy again when you play it.') : null,
     notice.saves ? h('p', { role: 'status' }, notice.saves) : null);
 }
@@ -595,13 +802,12 @@ function yours() {
 
 function section(id, content) {
   const el = $(id);
-  el.replaceChildren(...content.flat(Infinity).filter((c) => c != null && c !== false));
+  fill(el, content.flat(Infinity).filter((c) => c != null && c !== false));
   el.hidden = !el.childNodes.length;
 }
 
 function draw() {
   const need = minVote();
-  const ready = pairs();
   const voted = Object.keys(votes).length > 0;
   $('need').textContent = time(need);
   [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
@@ -625,14 +831,11 @@ function draw() {
   }
   if (!api) return;
 
-  // A vote that is waiting goes above the games; votes already made go below them.
-  const pending = ready.some(([x, y]) => !votes[pairKey(x.slug, y.slug)]);
-  $('vote').parentNode.insertBefore($('vote'), pending ? $('play') : $('rank'));
-  section('vote', voting());
+  ballot();
   section('rank', stats ? ranking() : []);
   $('privacy').replaceChildren(
     `This site keeps a random id in your browser to count play time and votes. It has no account, and never asks for your name or email. Visits are counted without cookies. ${check ? 'A vote or a new cloud save code runs a Cloudflare check that you are a person. ' : ''}`,
-    ls.getItem('gb:id') ? h('button', { type: 'button', className: 'quiet', onclick: forget }, 'Delete my play time, votes and cloud saves') : '');
+    ls.getItem('gb:id') ? doer('forget', 'Delete my play time, votes and cloud saves', 'Deleting your play time, votes and cloud saves…', { className: 'quiet', onclick: forget }) : '');
   $('privacy').hidden = false;
 }
 
@@ -702,6 +905,7 @@ if (api) {
     call('/stats').then((s) => { stats = s; }),
     sync(),
   ]);
+  known = true;
   draw();
 }
 // The address #scoreboard, when the scoreboard wasn't on the page yet as it loaded.

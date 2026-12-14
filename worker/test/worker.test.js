@@ -98,9 +98,9 @@ test('play time never goes down, also when two devices that played at the same t
 
 // ---------------------------------------------------------------- votes
 
-test('a vote needs five minutes of play in both games', async () => {
-  await plays(A, 'one', 5);
-  await plays(A, 'two', 4);
+test('a vote needs three minutes of play in both games', async () => {
+  await plays(A, 'one', 3);
+  await plays(A, 'two', 2);
   expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 403, error: 'play-more' });
   await plays(A, 'two', 1);
   expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 200, ok: true });
@@ -150,7 +150,7 @@ test('a game\'s numbers come from the people who played it for 10 seconds or mor
     players: 3,
     seconds: 4460,
     median: 400,
-    reach: { 60: 3, 300: 2, 900: 1, 1800: 1, 3600: 1 },
+    reach: { 60: 3, 180: 2, 900: 1, 1800: 1, 3600: 1 },
     input: { touch: 1, gamepad: 1 },
     back: 2,
     day: 1,
@@ -158,6 +158,7 @@ test('a game\'s numbers come from the people who played it for 10 seconds or mor
   });
   expect(out.games.two).toMatchObject({ players: 1, median: 30, input: { keyboard: 1 } });
   expect(out.games.gone).toBeUndefined();
+  expect(out.age).toBe(300); // the rank page tells its visitors how old the numbers can be
 });
 
 test('the site\'s numbers count a person once, whatever number of games they played', async () => {

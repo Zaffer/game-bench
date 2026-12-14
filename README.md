@@ -100,7 +100,7 @@ While the prompt is at 0.x, a game can also be changed by hand: a small thing th
 
 ## The ranking
 
-People vote between two games once they have played both for five minutes, and the votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
+People vote between two games once they have played both for three minutes, and the votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
 
 The votes only say how far apart two games are, so one game is the fixed point of the scale: the entry with `"reference": true` in `games.json` is 1500 for good, and every other score is a distance from it. A new game then doesn't move the scores of the old ones. Each score comes with the range it is in, 95 times in 100, and each game with the places it could have (like 1–2) until the votes tell it apart from its neighbours. A game that no votes join to the reference has no score.
 

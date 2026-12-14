@@ -1,7 +1,8 @@
 // The scores the rank page shows, worked out from the votes. Pure functions, no database here.
 
 // The play times people are counted at, in seconds: how many played at least this long.
-export const REACH = [60, 300, 900, 1800, 3600];
+// One of them is the play time a vote needs (MIN_VOTE in index.js): the rank page shows that share.
+export const REACH = [60, 180, 900, 1800, 3600];
 // Shorter than this isn't counted as having played.
 export const PLAYED = 10;
 
