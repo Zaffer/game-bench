@@ -1,12 +1,12 @@
-# Keeps the branch start in step with MEMO.md on main. start holds only the prompt, in one commit with
-# no history, and a model is started from it (README.md).
-# Runs when a push to main changes MEMO.md. "Run workflow" on the Actions tab runs it straight away.
+# Keeps the branch start in step with prompts/MEMO.md on main. start holds only the prompt, as MEMO.md
+# at its root, in one commit with no history, and a model is started from it (README.md).
+# Runs when a push to main changes prompts/MEMO.md. "Run workflow" on the Actions tab runs it straight away.
 name: Start
 
 on:
   push:
     branches: [main]
-    paths: [MEMO.md, .github/workflows/start.yml]
+    paths: [prompts/MEMO.md, .github/workflows/start.yml]
   workflow_dispatch:
 
 permissions:
@@ -20,21 +20,21 @@ jobs:
   start:
     runs-on: ubuntu-latest
     steps:
-      # The whole history, for the last commit that changed MEMO.md (its message has the version).
+      # The whole history, for the last commit that changed the prompt (its message has the version).
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Make start again from MEMO.md
         run: |
           set -eu
-          tree=$(printf '100644 blob %s\tMEMO.md\n' "$(git rev-parse HEAD:MEMO.md)" | git mktree)
+          tree=$(printf '100644 blob %s\tMEMO.md\n' "$(git rev-parse HEAD:prompts/MEMO.md)" | git mktree)
           old=$(git ls-remote origin refs/heads/start | cut -f1)
           if [ -n "$old" ] && [ "$(git rev-parse "$old^{tree}")" = "$tree" ]; then
             echo "start already holds this MEMO.md."
             exit 0
           fi
-          # "MEMO v0.4", if the commit that changed MEMO.md names a version, else "MEMO".
-          version=$(git log -1 --format=%s -- MEMO.md | grep -oiE 'v[0-9]+(\.[0-9]+)+' | head -n 1 || true)
+          # "MEMO v0.4", if the commit that changed the prompt names a version, else "MEMO".
+          version=$(git log -1 --format=%s -- prompts/MEMO.md | grep -oiE 'v[0-9]+(\.[0-9]+)+' | head -n 1 || true)
           export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
           export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
           commit=$(git commit-tree "$tree" -m "MEMO${version:+ $version}")

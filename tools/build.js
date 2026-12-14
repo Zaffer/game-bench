@@ -4,13 +4,13 @@
 // games.json entry: { slug, model, released, commit, prompt, reference?, started?, title?, tagline? }
 //   slug    the game's id: the folder the game is served from and the name of its branch (the game's
 //           name, so neither says which model made it). The branch is what keeps the id from being
-//           used twice: a model sees that the branch is there before it takes the name (MEMO.md).
+//           used twice: a model sees that the branch is there before it takes the name (prompts/MEMO.md).
 //   model   the model's full name, as its maker's model card writes it
 //   released  the day the model came out (2026-11-09), for the scoreboard's chart over time
 //   commit  the model's last commit: the game as its model made it. The play test, the scores, the
 //           build time and the source link are of this commit. The site serves the branch at its last
 //           commit, which is this one until a direct edit is pushed to the branch after it.
-//   prompt  the version of MEMO.md the game was made from
+//   prompt  the version of prompts/MEMO.md the game was made from
 //   started when the model was started, if that wasn't straight after the commit its branch began from
 //           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
 //   reference  true for the one game the scores are measured from: it is 1500 for good, and every

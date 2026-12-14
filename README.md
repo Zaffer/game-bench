@@ -6,6 +6,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 
 - **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
+- **`prompts/` holds the two prompts**: `MEMO.md`, which a model makes its game from, and `PLAYTEST.md`, which a model tests a game from.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
 - **A Cloudflare Worker keeps the data** (`worker/`): play time, votes and cloud saves, in a D1 database. Its address goes in `config.json`; while that is empty the site only lists the games.
@@ -14,7 +15,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 
 ## Starting a model
 
-The branch `start` holds only the prompt (`MEMO.md`), in one commit with no history. To start a model, make a new, empty folder and run this in it:
+The branch `start` holds only the prompt (`prompts/MEMO.md` on `main`, as `MEMO.md` at its root), in one commit with no history. To start a model, make a new, empty folder and run this in it:
 
 ```sh
 git clone --single-branch --branch start https://github.com/Zaffer/game-bench.git . && git commit --amend --no-edit --reset-author
@@ -25,7 +26,7 @@ git clone --single-branch --branch start https://github.com/Zaffer/game-bench.gi
 
 Git can only keep the other games out of the folder. A model can still ask GitHub for the names of all the branches, or open the site, so the prompt tells it not to.
 
-When `MEMO.md` changes on `main`, `start` is made again from it by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the message of the commit that changed it (`MEMO v0.4`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
+When `prompts/MEMO.md` changes on `main`, `start` is made again from it by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the message of the commit that changed it (`MEMO v0.4`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
 
 ## When a model has finished
 
@@ -55,29 +56,25 @@ The build time on a game's card comes from the commit times: from the commit the
 
 An agent (a model that plays by itself) plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
 
-How a test is done:
+The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and what a number means, and the file to write. To test a game:
 
-- **The tester doesn't know which model made the game**, and the site says so. It is an agent started for this one test, and it gets two things: `MEMO.md`, and the game's files at the entry's commit, without the git history (a commit message can name the model). It is not told the model, and it doesn't read `games.json`, the site or the game's branch.
-- **It tests the game as the model made it**: the entry's commit, without the fixes and the direct edits that came after it.
-- **It plays in Chrome, over HTTP, from a folder below the root** as on the site (`http://localhost:8000/<id>/`), the way the game's `AGENTS.md` says. It plays the story to its end if it can, goes on into the endgame, and tries each thing the prompt lists: the nice-to-have features, a phone and a wide screen, the controller, the install and the play without a network.
-- **It gives nine scores**, whole numbers from 0 to 10, with these names in this order, so that the games can be compared: `Pick up and play`, `Combat`, `Calm activities`, `Progression`, `World and story`, `Look`, `Required functions`, `Extras: pets, cards, co-op, duels, farming, defence`, `Faults and performance`. The score of the game is their mean.
+1. Make a folder outside this repository with the memo and the game in it, as plain files:
 
-The file:
+   ```sh
+   mkdir -p ../playtest/<id>
+   git archive <commit> | tar -x -C ../playtest/<id>
+   git show $(git rev-list --max-parents=0 <commit>):MEMO.md > ../playtest/MEMO.md
+   ```
 
-```json
-{
-  "commit": "<the entry's commit>",
-  "by": "<the tester's full model name>",
-  "date": "2026-12-13",
-  "progress": "How far it got: what it finished, in how much play time, at what level, how often it died.",
-  "summary": "What the game is like against the prompt, in a few sentences: the strong part, and what holds it back.",
-  "scores": [["Pick up and play", 8], ["Combat", 4]],
-  "faults": ["The five worst faults, each in one sentence that says what was seen, the worst first."],
-  "untested": "what it could not try, as the end of the sentence \"Not tested: ...\""
-}
-```
+   The game is the entry's commit, as the model made it, without the fixes and the direct edits that came after. The memo is the one the game was made from: the `MEMO.md` of its branch's first commit.
+2. Start a new agent in that folder, with `prompts/PLAYTEST.md` as its whole prompt.
+3. Add `"commit": "<the entry's commit>"` to the `playtest.json` that it writes, and keep the file as `playtests/<id>.json`.
 
-A fault that stops play is then fixed (the next part), and the fix goes into this file as `fixes`.
+**The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why it gets no git history (a commit message can name the model), and why it is told nothing about the game. An agent that has seen `games.json` can't be the tester.
+
+The nine scores have the same names in the same order for every game, so that the games can be compared, and the score of a game is their mean. The tester ends with the faults that stop play: those are then fixed (the next part), and the fixes go into the file as `fixes`.
+
+When `PLAYTEST.md` changes, give the version in the commit's message, as for the memo (`PLAYTEST v0.2`).
 
 ## Fixes after completion
 
