@@ -189,7 +189,7 @@ const out = [];
 for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
   const dir = join(dist, g.slug);
-  if (existsSync(dir) || ['api', 'scoreboard', 'shots'].includes(g.slug)) throw new Error(`"${g.slug}" is used twice, or is a name the site uses itself`);
+  if (existsSync(dir) || ['api', 'legal', 'scoreboard', 'shots'].includes(g.slug)) throw new Error(`"${g.slug}" is used twice, or is a name the site uses itself`);
   if (!g.model) throw new Error(`${g.slug}: the entry has no model`);
   // The game's branch has the game's name, so the name is seen as taken on GitHub.
   if (!gitOk('merge-base', '--is-ancestor', g.commit, `refs/remotes/origin/${g.slug}`)) {

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and terms · Game Bench</title>
+<meta name="description" content="What Game Bench keeps about its visitors, and the terms the site is used on.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2315131c'/%3E%3Cpath fill='%23ffb454' fill-rule='evenodd' d='M2 2h12v1h1v10h-4v-2h-6v2h-4v-10h1zM3 4v1h-1v2h1v1h2v-1h1v-2h-1v-1zM10 3h2v2h-2zM8 5h2v2h-2zM12 5h2v2h-2zM10 7h2v2h-2z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css" id="style">
+<script>
+// The visitor's choices from the rank page, before this page is drawn: light or dark, and the plain page.
+(() => {
+  try {
+    const theme = localStorage.getItem('gb:theme');
+    if (theme === 'light' || theme === 'dark') {
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    }
+    if (localStorage.getItem('gb:plain')) {
+      document.documentElement.dataset.plain = '';
+      document.getElementById('style').disabled = true;
+    }
+  } catch (e) { /* no storage: the page as it comes */ }
+})();
+</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Privacy and terms</h1>
+    <a href="../">← Game Bench</a>
+  </div>
+  <p class="lede">What this site keeps about you, and the terms you use it on. Last changed on 14 December 2026.</p>
+</header>
+
+<main class="text">
+  <section id="privacy">
+    <h2>Privacy</h2>
+    <p>Game Bench is a hobby project, run by one person in Ontario, Canada (<a href="https://github.com/Zaffer">Zaffer on GitHub</a>). It has no accounts, no adverts and no cookies, and it never asks for your name or your email address.</p>
+
+    <h3>What the site keeps</h3>
+    <ul>
+      <li><b>A random id.</b> Your browser makes it the first time you use the site, and keeps it in its local storage. Everything below is kept under this id. It says nothing about who you are, but it is the same each time you come back with the same browser.</li>
+      <li><b>Play time.</b> For each game you play: the seconds of active play, the first and the latest time you played, on how many days, and if you last played by keyboard, touch or controller.</li>
+      <li><b>Votes.</b> Which game of a pair you chose, and when.</li>
+      <li><b>Cloud saves</b>, only if you ask for a cloud save code. A copy of your saved game for each game. The code is four random words. The site keeps only a scrambled form of it (a hash), from which the code can't be read back.</li>
+    </ul>
+    <p>This is used to let you vote once you have played, to rank the games, to show totals on the site (such as the play time of a game), and to bring your saved games to another device. It is not sold, and not given to anyone else.</p>
+
+    <h3>What stays on your device</h3>
+    <p>Your saved games, your choice of light or dark and of the plain page, and the files a game keeps so that it can be played without a network. Only a cloud save sends a saved game anywhere.</p>
+
+    <h3>Others that handle your visit</h3>
+    <ul>
+      <li><b>GitHub and Cloudflare</b> serve the site, and Cloudflare runs its data service and database. Like every web host, they see your network address (IP address) and some details of your browser with each request, and they keep their own logs. Cloudflare uses the network address to limit how many requests one network can make in a minute. Our database holds no network addresses. See the privacy notes of <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> and <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>.</li>
+      <li><b>Cloudflare Turnstile</b> checks that a person is there when you vote or ask for a cloud save code. It runs in your browser and sends Cloudflare your network address and signals about your browser.</li>
+      <li><b>GoatCounter</b> counts the visits to the pages. It sets no cookies. See <a href="https://www.goatcounter.com/help/privacy">its privacy note</a>.</li>
+      <li><b>Online play in a game.</b> Some games let two people play together. To find the other player, such a game contacts public servers that we don't run (relay servers, address-finding servers, or a host of code libraries), and then joins the two browsers directly. Those servers and the other player can see your network address.</li>
+    </ul>
+    <p>These servers may be in another country than yours, such as the United States.</p>
+
+    <h3>How long, and how to delete it</h3>
+    <p>What is kept under your id stays until you delete it, or until the site closes.</p>
+    <ul>
+      <li><b>Delete my play time, votes and cloud saves</b>, at the foot of the <a href="../">main page</a>, deletes all that the site keeps under your id. Do this from the browser that has the id.</li>
+      <li>Clearing this site's data in your browser removes the id and the saved games from your device. After that the site can't tell which play time and votes were yours, so use the button first if you want them gone.</li>
+    </ul>
+
+    <h3>Children</h3>
+    <p>The site is not made for children under 13, and it doesn't knowingly keep personal information about them.</p>
+
+    <h3>Questions</h3>
+    <p>Open an issue on <a href="https://github.com/Zaffer/game-bench/issues">GitHub</a>. An issue is public, so don't put your cloud save code or your id in it.</p>
+  </section>
+
+  <section id="terms">
+    <h2>Terms</h2>
+    <p>By using the site you agree to these terms. The site is free, and may change or close at any time.</p>
+
+    <h3>The games</h3>
+    <p>Each game was made by an AI model, from one prompt and in one go. The site publishes it as the model made it. A fault that stops play may be fixed afterwards, and the game's page lists such fixes. Nobody has read each game line by line, so a game can have faults, and content that nobody chose.</p>
+
+    <h3>No warranty</h3>
+    <p>The site and the games are provided as they are, with no warranty of any kind. Saved games, cloud saves, play time and votes can be lost. As far as the law allows, the person who runs the site is not liable for any loss or damage that comes from using the site or a game.</p>
+
+    <h3>Fair play</h3>
+    <p>Vote for yourself, and once. Don't make votes or play time with a program, don't overload or attack the site, and don't try to reach what belongs to other visitors. Votes, play time and saves that look made-up or abusive may be removed.</p>
+
+    <h3>The ranking</h3>
+    <p>The ranks and scores come from the votes of visitors and from play tests done by AI models. They are opinions about these games, and not a measure of what a model can do in general.</p>
+
+    <h3>Names of models</h3>
+    <p>Game Bench is not affiliated with, sponsored by or endorsed by Anthropic, Google, OpenAI or any other maker of a model. The names of the models and of their makers are trademarks of their owners, and are used here only to say which model made which game.</p>
+
+    <h3>Source, and work that is yours</h3>
+    <p>The source of the site and of each game is public on <a href="https://github.com/Zaffer/game-bench">GitHub</a>, and the site's own code is under the <a href="https://github.com/Zaffer/game-bench/blob/main/LICENSE">MIT licence</a>. Software from others that a game includes stays under its own licence. If you think that something in a game copies your work, open an issue on <a href="https://github.com/Zaffer/game-bench/issues">GitHub</a> and say which game and what: it will be looked at, and taken down if that is right.</p>
+
+    <h3>Law</h3>
+    <p>These terms are under the laws of Ontario, Canada.</p>
+  </section>
+</main>
+
+<footer>
+  <a href="../">Game Bench</a>
+  <a href="https://github.com/Zaffer/game-bench">Source on GitHub</a>
+</footer>
+</body>
+</html>

@@ -631,7 +631,7 @@ function draw() {
   section('vote', voting());
   section('rank', stats ? ranking() : []);
   $('privacy').replaceChildren(
-    `This site keeps a random id in your browser to count play time and votes, and nothing that says who you are. Visits are counted without cookies. ${check ? 'A vote or a new cloud save code runs a Cloudflare check that you are a person. ' : ''}`,
+    `This site keeps a random id in your browser to count play time and votes. It has no account, and never asks for your name or email. Visits are counted without cookies. ${check ? 'A vote or a new cloud save code runs a Cloudflare check that you are a person. ' : ''}`,
     ls.getItem('gb:id') ? h('button', { type: 'button', className: 'quiet', onclick: forget }, 'Delete my play time, votes and cloud saves') : '');
   $('privacy').hidden = false;
 }
