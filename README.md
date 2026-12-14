@@ -58,19 +58,21 @@ An agent (a model that plays by itself) plays each game and scores it against th
 
 The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and what a number means, and the file to write. To test a game:
 
-1. Make a folder outside this repository with the memo and the game in it, as plain files:
+1. Make a folder for the test with the memo and the game in it, as plain files. It goes in `tmp/`, which git ignores:
 
    ```sh
-   mkdir -p ../playtest/<id>
-   git archive <commit> | tar -x -C ../playtest/<id>
-   git show $(git rev-list --max-parents=0 <commit>):MEMO.md > ../playtest/MEMO.md
+   mkdir -p tmp/playtest/<id>/<id>
+   git archive <commit> | tar -x -C tmp/playtest/<id>/<id>
+   git show $(git rev-list --max-parents=0 <commit>):MEMO.md > tmp/playtest/<id>/MEMO.md
    ```
 
+   Each test has a folder of its own, `tmp/playtest/<id>`, so the tester finds only the memo and the one game in it. The folder is working files only: the tester's scripts and pictures stay there, and it can be deleted once `playtests/<id>.json` is in.
+
    The game is the entry's commit, as the model made it, without the fixes and the direct edits that came after. The memo is the one the game was made from: the `MEMO.md` of its branch's first commit.
-2. Start a new agent in that folder, with `prompts/PLAYTEST.md` as its whole prompt.
+2. Start a new agent in `tmp/playtest/<id>`, with `prompts/PLAYTEST.md` as its whole prompt.
 3. Add `"commit": "<the entry's commit>"` to the `playtest.json` that it writes, and keep the file as `playtests/<id>.json`.
 
-**The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why it gets no git history (a commit message can name the model), and why it is told nothing about the game. An agent that has seen `games.json` can't be the tester.
+**The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why its folder holds no git history (a commit message can name the model), and why it is told nothing about the game. The folder is inside this repository, so `games.json` and the history are in the folders above it: the tester's prompt tells it to stay in its own folder and read nothing outside it. An agent that has seen `games.json` can't be the tester.
 
 The nine scores have the same names in the same order for every game, so that the games can be compared, and the score of a game is their mean. The tester ends with the faults that stop play: those are then fixed (the next part), and the fixes go into the file as `fixes`.
 
