@@ -25,15 +25,7 @@ git clone --single-branch --branch start https://github.com/Zaffer/game-bench.gi
 
 Git can only keep the other games out of the folder. A model can still ask GitHub for the names of all the branches, or open the site, so the prompt tells it not to.
 
-When `MEMO.md` changes on `main`, make `start` again from it:
-
-```sh
-git switch --orphan fresh
-git checkout main -- MEMO.md
-git commit -m "MEMO v0.4"
-git push --force origin fresh:start
-git switch main && git branch -D fresh
-```
+When `MEMO.md` changes on `main`, `start` is made again from it by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the message of the commit that changed it (`MEMO v0.4`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
 
 ## Adding a game
 
