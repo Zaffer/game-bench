@@ -1,0 +1,350 @@
+import {random,walkable,terrain,nearby,dist,len,clamp,pt,TAU,sites,camps,packs,places,chapters,bells,names,river,bank} from './world.js'
+export const id='emberwake-vale:'
+export const one=(x,y)=>{let n=len(x,y)||1;return pt(x/n,y/n)}
+export const dir=(a,b)=>one(b.x-a.x,b.y-a.y)
+export const polar=(a,d,t)=>pt(a.x+Math.cos(t)*d,a.y+Math.sin(t)*d)
+export const foeNames=['Needleback','Lantern wisp','Iron tusk','Cairn','Sentry','Choirmother']
+export const bosses=['The Kiln Hart','Ferryman Orin','Mother of Thorns','The Hollow Keeper']
+export const herbs=['Fireberry','Amber cap','Dewbell','Sunwort']
+export const skills=[
+ ['Red edge','Every third cut sends a wave through the pack.'],
+ ['Starfall','Loose two flanking arrows with each shot.'],
+ ['High water','Pulse heals the party and returns sooner.'],
+ ['Slipstream','Leave a burning wake behind every roll.'],
+ ['Heartwood','Gain 40 maximum health and resist hits during combos.'],
+ ['Night harvest','Recover life on every kill. Perfect rolls fill your focus.']]
+export const tasks=[
+ ['Break the hunters’ siege','Read the cinder stones','Keep the kiln alive','Silence the Kiln Hart'],
+ ['Ambush the ferry guard','Follow the rising tide','Catch the river lights','Face the Ferryman'],
+ ['Cut through the briars','Trace the thorn pattern','Shatter the thorn nests','Free the Choirmother'],
+ ['Cross the flooded gate','Sound the last refrain','Shelter the lost voices','Enter the belfry']]
+export const narratives=[
+ ['The hunters wore the keeper’s mark. Their arrows pointed home.','The first note is a warning. Someone opened the sluices.','A child’s voice in the coals. “She said I could sleep through it.”','The Hart falls to ash. In its ribs, a bell still warming a pair of tiny mittens.'],
+ ['The ferrymen carried no coin. Every boat was tied to the village side.','The water remembers an order. “Take the children first.”','Lanterns draw an old shoreline under your feet.','Orin lays down his oar. “We took them all. She never heard us leave.”'],
+ ['The thorns have grown around an empty cradle.','A lullaby, played backwards. It sounds like a call for help.','The last vine snaps. Air rushes into a room sealed for years.','A name blooms in the hush. The keeper’s daughter, Mara, survived.'],
+ ['Below the flood line, the towers still shine.','Three voices unlock the sluice. A fourth is still singing.','The villagers walk into the light. Only the keeper remains.','The keeper lowers her crown. “Is my little girl still out there?”']]
+export function fresh(){
+ return {time:0,stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
+}
+export function makePlayer(slot,x=0,y=0,hp=100){
+ return {x,y,slot,hp,face:1,aim:pt(1,0),cd:0,roll:0,inv:0,dash:0,pulse:0,heal:0,combo:0,chain:0,mp:100,run:0,move:pt(0,0),swing:0,down:0}
+}
+export function target(s){
+ if(s.ending)return null
+ let i=s.goal
+ if(s.stage[i]>=4)i=s.stage.findIndex(n=>n<4)
+ if(i<0)return sites.find(a=>a.type=='bell'&&a.region==4)
+ return sites.find(a=>a.region==i+1&&(s.stage[i]==3?a.type=='bell':a.type=='trial'&&a.stage==s.stage[i]))
+}
+export const maxHp=s=>100+(s.level-1)*5+(s.skills.includes(4)?40:0)
+export const points=s=>Math.min(6,Math.floor(s.level/2)+s.stage.filter(n=>n==4).length)-s.skills.length
+export const need=s=>50+25*s.level
+export const cap=s=>3+(s.forge>=2?1:0)
+const baseHP=[45,35,88,150,100,86]
+export function makeGame(s=fresh()){
+ let [x,y,hp]=s.hero
+ const g={s,players:[makePlayer(0,x,y,hp)],foes:[],shots:[],fx:[],fox:pt(x+29,y+61),packs:{},event:null,t:0,shake:0,stop:0,next:1,send:()=>{},sound:()=>{},menu:()=>{},save:()=>{}}
+ return g
+}
+function scatter(g,a,c,count=8){
+ for(let i=0;i<count;i++)g.fx.push({...pt(a.x,a.y),c,d:.22+Math.random()*.33,k:'spark',vx:(Math.random()-.5)*136,vy:-Math.random()*115,z:6})
+}
+function ring(g,a,c,r,d=.35){g.fx.push({x:a.x,y:a.y,c,r,d,life:d,k:'ring'})}
+function float(g,a,msg,c='#ffecae'){g.fx.push({x:a.x,y:a.y,z:30,c,msg,k:'text',d:.78})}
+function burst(g,a,c='#ffd45a'){scatter(g,a,c,18);ring(g,a,c,63);g.sound('find')}
+function earn(g,xp,coins){
+ const {s}=g;s.xp+=xp;s.coins+=coins
+ while(s.xp>=need(s)){
+ s.xp-=need(s);s.level++
+ for(let a of g.players){a.hp=maxHp(s);a.down=0;burst(g,a)}
+ g.send('Level '+s.level+(points(s)>0?'  ·  Choose a gift in your journal':'  ·  Vitality restored'))
+ }
+}
+function move(a,x,y,r=7){
+ if(walkable(a.x+x,a.y+y,r)){a.x+=x;a.y+=y;return}
+ if(x&&walkable(a.x+x,a.y,r))a.x+=x
+ else if(y&&walkable(a.x,a.y+y,r))a.y+=y
+ else{
+ let u=Math.sign(y)*Math.max(Math.abs(y),Math.abs(x)),v=Math.sign(x)*Math.max(Math.abs(y),Math.abs(x))
+ for(let i of [1,-1])if(walkable(a.x+u*i,a.y-v*i,r)){a.x+=u*i;a.y-=v*i;break}
+ }
+}
+export function freePoint(a){
+ if(walkable(a.x,a.y,10))return pt(a.x,a.y)
+ for(let r=8;r<300;r+=10)for(let i=0;i<16;i++){
+ let p=polar(a,r,i*TAU/16);if(walkable(p.x,p.y,10))return p
+ }
+ return pt(0,0)
+}
+export function spawn(g,type,pos,data={}){
+ const boss=data.boss||0,difficulty=g.s.mode
+ let hp=Math.round((boss?800+boss*170+g.s.rank*190:baseHP[type])*(1+(g.players.length-1)*.56)*(difficulty==2?1.23:difficulty==0?.8:1)*(data.elite?2:1))
+ let a={...freePoint(pos),type,id:g.next++,hp,max:hp,face:1,phase:'hunt',wait:.4+Math.random()*.75,hit:0,stun:0,age:0,atk:0,v:pt(0,0),home:pt(pos.x,pos.y),...data}
+ g.foes.push(a)
+ return a
+}
+function shot(g,a,v,speed,dmg,own=false,extra={}){
+ g.shots.push({x:a.x,y:a.y,vx:v.x*speed,vy:v.y*speed,dmg,own,life:1.7,...extra})
+}
+function fan(g,a,v,n,angle,speed,dmg,own=false,extra){
+ let t=Math.atan2(v.y,v.x)
+ for(let i=0;i<n;i++)shot(g,a,polar(pt(0,0),1,t+(i-(n-1)*.5)*angle),speed,dmg,own,extra)
+}
+function hit(g,a,dmg,v=pt(0,0),force=3){
+ if(a.hp<=0)return
+ let damage=Math.round(dmg)
+ a.hp-=damage;a.hit=.11
+ if(!a.boss&&!a.anchor)move(a,v.x*force,v.y*force,9)
+ scatter(g,a,'#ff9855',4);float(g,a,damage)
+ g.sound('hit')
+ if(a.hp>0)return
+ burst(g,a,a.boss?'#fff3a9':'#85ffe1')
+ if(a.boss)g.shake=6
+ g.s.kills++;earn(g,a.boss?110:a.elite?30:9,a.boss?45:a.elite?12:3)
+ for(let p of g.players)if(p.hp>0){
+ p.hp=Math.min(maxHp(g.s),p.hp+(g.s.skills.includes(5)?8:1));p.mp=Math.min(100,p.mp+10)
+ }
+}
+function hurt(g,p,amount,v){
+ if(p.hp<=0)return
+ if(p.inv>0){
+ if(p.dash>.045&&!p.perfect){
+ p.perfect=true;p.roll=.14;p.mp=g.s.skills.includes(5)?100:Math.min(100,p.mp+33)
+ float(g,p,'Perfect','#78fff1');ring(g,p,'#78fff1',65);g.sound('find')
+ }
+ return
+ }
+ let n=Math.ceil(amount*[.47,1,1.43][g.s.mode]*(g.s.skills.includes(4)&&p.chain>0?.74:1))
+ p.hp=Math.max(0,p.hp-n)
+ p.inv=.57;p.hurt=.22
+ g.shake=3;g.sound('hurt');float(g,p,'−'+n,'#ff6352');scatter(g,p,'#ff3c32')
+ move(p,v.x*7,v.y*7)
+ if(!p.hp){p.down=9;g.send('Fallen  ·  A friend can revive you')}
+}
+function closest(a,arr,max=1e6){
+ let best=null
+ for(let b of arr){let d=dist(a,b);if(d<max){max=d;best=b}}
+ return best
+}
+function tickHero(g,p,i,dt){
+ let {s}=g
+ for(let k of ['cd','roll','inv','dash','pulse','heal','chain','swing','hurt','down','buffer'])p[k]=Math.max(0,(p[k]||0)-dt)
+ if(p.hp<=0){
+ if(!p.down){
+ let ally=g.players.find(o=>o.hp>0)
+ if(ally){Object.assign(p,freePoint(ally));p.hp=Math.round(maxHp(s)*.5);p.inv=2}
+ else recover(g)
+ }
+ return
+ }
+ p.mp=Math.min(100,p.mp+dt*(s.food>0?23:14))
+ if(i.act)interact(g,p)
+ if(i.heal&&p.heal<=0&&s.potions>0&&p.hp<maxHp(s)){
+ s.potions--;p.heal=1;p.hp=Math.min(maxHp(s),p.hp+65);ring(g,p,'#64ffc6',33);float(g,p,'Mend','#64ffc6');g.sound('heal')
+ }
+ let m=pt(i.x||0,i.y||0),speed=Math.min(1,len(m.x,m.y))
+ if(speed)m=one(m.x,m.y)
+ p.move=m
+ let auto=closest(p,g.foes.filter(a=>a.hp>0),i.bow?330:108)
+ let aim=i.aim?one(i.aim.x,i.aim.y):auto?dir(p,auto):speed?m:p.aim
+ if(!p.swing&&len(aim.x,aim.y)>.1)p.aim=aim
+ if(i.roll)p.buffer=.15
+ if(p.buffer>0&&!p.roll){
+ p.buffer=0;p.roll=.87;p.inv=.28;p.dash=.155;p.perfect=false;p.dashV=speed?m:p.aim;p.swing=0
+ g.sound('roll')
+ }
+ if(p.dash>0){
+ let v=p.dashV
+ move(p,v.x*455*dt,v.y*455*dt)
+ if(!p.trail||g.t-p.trail>.028){
+ p.trail=g.t;g.fx.push({x:p.x,y:p.y,k:'after',d:.19,slot:p.slot,face:p.face})
+ if(s.skills.includes(3))g.shots.push({x:p.x,y:p.y,vx:0,vy:0,dmg:9,own:true,life:1.6,fire:true})
+ }
+ }else{
+ let step=dt*(p.swing>0?101:151)*speed
+ move(p,m.x*step,m.y*step)
+ if(speed)p.run+=step*.095
+ else p.run=0
+ }
+ if(!p.dash&&p.cd<=0&&(i.atk||i.bow)){
+ let power=(1+s.forge*.105+(s.level-1)*.022)*(s.food>0?1.2:1)
+ if(i.bow&&p.mp>=13){
+ p.mp-=13;p.cd=.245;p.aim=aim;p.swing=.16;p.weapon=1
+ shot(g,p,aim,418,23*power,true,{life:.94})
+ if(s.skills.includes(1))fan(g,p,aim,2,.42,401,15*power,true,{life:.91})
+ g.sound('bow')
+ }else if(i.atk){
+ p.combo=p.chain?(p.combo+1)%3:0;p.chain=.72;p.weapon=0;p.aim=aim
+ let heavy=p.combo==2
+ p.swing=.19;p.cd=heavy?.34:.22
+ let struck=false
+ for(let a of g.foes){
+ let v=dir(p,a)
+ if(dist(a,p)<(heavy?67:57)+(a.boss?15:0)&&(heavy||aim.x*v.x+aim.y*v.y>-.05)){
+ hit(g,a,(heavy?40:23)*power,v,heavy?12:4);struck=true
+ if(heavy&&!a.boss&&!a.anchor)a.stun=.35
+ }}
+ if(struck){g.stop=heavy?.044:.019;g.shake=heavy?2:1;p.mp=Math.min(100,p.mp+14)}
+ if(heavy&&s.skills.includes(0))shot(g,p,aim,330,59*power,true,{wave:true,life:.9,hits:[]})
+ g.sound(heavy?'heavy':'cut')
+ }}
+ if(i.pulse&&p.pulse<=0){
+ p.pulse=s.skills.includes(2)?4:6;p.mp=100
+ ring(g,p,'#72ffff',132,.42);ring(g,p,'#fff7cc',120,.28);scatter(g,p,'#95ffff',26)
+ for(let a of g.foes)if(dist(p,a)<132){
+ hit(g,a,42+s.forge*6,dir(p,a),20)
+ if(!a.boss)a.stun=1.1
+ }
+ for(let a of g.shots)if(!a.own&&dist(p,a)<152){a.own=true;a.vx*=-1.9;a.vy*=-1.9;a.dmg=64;a.life=1.3}
+ if(s.skills.includes(2))for(let a of g.players)if(a.hp>0&&dist(a,p)<230)a.hp=Math.min(maxHp(s),a.hp+24)
+ g.shake=3;g.sound('pulse')
+ }
+ if(Math.abs(p.aim.x)>.1)p.face=Math.sign(p.aim.x)
+}
+function tickFoe(g,a,dt,heroes){
+ const t=a.type
+ a.hit=Math.max(0,a.hit-dt);a.stun=Math.max(0,a.stun-dt);a.age+=dt
+ if(a.stun>0||!heroes.length||a.anchor)return
+ const p=closest(a,heroes)
+ let d=dist(a,p),v=dir(a,p)
+ if(!a.event&&d>320){
+ if(dist(a,a.home)>15){let k=dir(a,a.home);move(a,k.x*60*dt,k.y*60*dt)}
+ a.phase='hunt';a.wait=.6;return
+ }
+ a.wait-=dt
+ let rage=a.boss&&a.hp<a.max*.5
+ if(a.phase=='wind'){
+ if(a.wait>0)return
+ a.phase='rest';a.wait=rage?.48:.85
+ let v=a.v
+ if(a.kind=='charge'){a.phase='rush';a.wait=a.range/323;a.struck=[]}
+ if(a.kind=='smash'){
+ let radius=a.boss?101:t==3?74:46
+ ring(g,a,'#ff7046',radius);g.shake=3
+ for(let b of heroes)if(dist(a,b)<radius)hurt(g,b,a.boss?28:t==3?24:14,dir(a,b))
+ }
+ if(a.kind=='shoot')fan(g,a,v,t==5?5:3,.26,t==1?159:144,12)
+ if(a.kind=='summon'){
+ for(let i of [-1,1])spawn(g,0,polar(a,45,i*1.5),{event:a.event})
+ }
+ if(a.kind=='burst'){
+ let n=rage?18:13
+ fan(g,a,v,n,TAU/n,115,15)
+ if(rage)fan(g,a,v,4,.24,194,11)
+ }
+ if(a.kind=='mark'){
+ for(let u of a.marks){
+ ring(g,u,'#ff5242',47);scatter(g,u,'#ff8053',14)
+ for(let b of heroes)if(dist(b,u)<47)hurt(g,b,24,dir(u,b))
+ }
+ }
+ if(a.boss||d<240)g.sound('enemy')
+ return
+ }
+ if(a.phase=='rush'){
+ move(a,a.v.x*323*dt,a.v.y*323*dt,9)
+ for(let b of heroes)if(!a.struck.includes(b.slot)&&dist(a,b)<33){
+ hurt(g,b,a.boss?26:19,a.v);a.struck.push(b.slot)}
+ if(a.wait<=0){a.phase='rest';a.wait=1.12}
+ return
+ }
+ if(a.phase=='rest'&&a.wait>0)return
+ a.phase='hunt'
+ a.face=v.x>0?1:-1
+ let ranged=t==1||t==5,charge=t==2,reach=ranged?245:charge?185:t==3?60:37
+ if(a.wait<=0&&d<(a.boss?270:reach)){
+ a.v=dir(a,{x:p.x+p.move.x*19,y:p.y+p.move.y*19});a.atk++
+ a.kind=a.boss?([
+ [],['charge','smash','burst','charge','mark'],['burst','shoot','mark','charge'],['mark','summon','burst','smash'],['charge','mark','burst','summon','smash','burst']
+ ][a.boss])[ (a.atk-1)%[0,5,4,4,6][a.boss] ]:charge?'charge':t==5&&a.atk%4==0?'summon':ranged?'shoot':'smash'
+ if(a.kind=='summon'&&g.foes.length>12)a.kind='burst'
+ if(a.kind=='smash'&&a.boss&&d>112)a.kind='charge'
+ a.range=clamp(d+46,95,252)
+ a.marks=heroes.flatMap(b=>[pt(b.x,b.y),pt(b.x+b.move.x*73,b.y+b.move.y*73)])
+ a.phase='wind';a.wait=a.wind=(t==0?.41:a.boss?.91:.7)*(rage?.75:1)
+ return
+ }
+ let speed=([86,71,69,55,77,62][t]+(rage?26:0))*dt
+ let side=a.id%2?1:-1
+ let k=(t==0&&d>75?.74:ranged?.58:.17)*side
+ let f=ranged&&d<130?-.84:ranged&&d<180?.15:.94
+ let dx=v.x*f-v.y*k,dy=v.y*f+v.x*k
+ for(let b of g.foes)if(a!=b&&dist(a,b)<30){let u=dir(b,a);dx+=u.x*.83;dy+=u.y*.83}
+ let u=one(dx,dy)
+ move(a,u.x*speed,u.y*speed,9)
+}
+export const labels={camp:'Rest by fire',sign:'Read sign',fish:'Cast line',chest:'Open cache',plant:'Gather',vault:'Challenge',trial:'Enter trial',rune:'Strike stone',bell:'Ring bell',revive:'Revive'}
+export function available(s,a){
+ return a.type&&(!(a.id in s.taken)||a.type=='plant'&&s.time-s.taken[a.id]>200)
+}
+export function near(g,p){
+ let friend=g.players.find(a=>a.hp<=0&&dist(a,p)<57)
+ if(friend)return {...friend,type:'revive'}
+ return closest(p,nearby(p.x,p.y,60).filter(a=>available(g.s,a)),52)
+}
+export function interact(g,p){
+ const {s}=g,a=near(g,p)
+ if(!a)return
+ if(a.type=='revive'){
+ let b=g.players.find(b=>b.slot==a.slot);b.hp=Math.floor(maxHp(s)*.65);b.inv=2;b.down=0;burst(g,b);return
+ }
+ if(a.type=='plant'){s.bag[a.item]++;s.taken[a.id]=s.time;burst(g,a);float(g,a,'+1 '+herbs[a.item]);earn(g,4,0)}
+ else if(a.type=='chest'){s.taken[a.id]=s.time;burst(g,a);earn(g,34,22);g.send('Old cache  ·  22 crowns and 34 XP')}
+ else if(a.type=='camp'){
+ if(g.event)return g.send('Leave the trial before resting')
+ s.lastCamp=a.region
+ if(!s.known.includes(a.region)){s.known.push(a.region);earn(g,40,10)}
+ for(let b of g.players){b.hp=maxHp(s);b.mp=100;b.down=0}
+ s.potions=cap(s);g.menu('camp',p.slot)
+ }
+ else if(a.type=='sign')g.menu('map',p.slot)
+ else if(a.type=='fish')g.menu('fish',p.slot)
+ else trial(g,p,a)
+ g.save()
+}
+function recover(g){
+ const {s}=g
+ g.event=null;g.foes=[];g.shots=[];g.packs={}
+ for(let b of g.players){Object.assign(b,freePoint(pt(camps[s.lastCamp].x+50+b.slot*24,camps[s.lastCamp].y+30)));b.hp=maxHp(s);b.down=0}
+ s.potions=cap(s)
+ g.send('The fire called you home  ·  Progress kept');g.save()
+}
+export function tick(g,inputs,dt){
+ const {s}=g
+ g.shake=Math.max(0,g.shake-19*dt)
+ if(g.stop>0){g.stop-=dt;return}
+ g.t+=dt;s.time+=dt;s.food=Math.max(0,s.food-dt)
+ let p=g.players[0]
+ for(let a of g.players)tickHero(g,a,inputs[a.slot]||{},dt)
+ for(let a of g.players.slice(1))if(!a.remote&&dist(a,p)>315){Object.assign(a,freePoint(p));ring(g,a,'#87eaff',30)}
+ let v=dir(g.fox,p),d=dist(g.fox,p)
+ if(d>330)Object.assign(g.fox,pt(p.x+35,p.y+30))
+ if(d>65){g.fox.x+=v.x*dt*162;g.fox.y+=v.y*dt*162;g.fox.face=Math.sign(v.x)}
+ g.fox.run=d>65?Math.floor(g.t*10)%4:0
+ let heroes=g.players.filter(a=>a.hp>0)
+ for(let a of heroes)for(let [i,b] of packs.entries())if(dist(a,b)<372&&!(i in g.packs)){
+ g.packs[i]=s.time
+ let kinds=[[0,0,1],[2,0,1,0],[1,1,3],[5,0,0],[3,1,2,0]][b.region]
+ kinds.forEach((t,j)=>spawn(g,t,polar(b,51,j*2.4),{pack:i}))
+ }
+ for(let a of g.foes)if(a.hp>0)tickFoe(g,a,dt,heroes)
+ for(let a of g.shots){
+ a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt
+ for(let b of a.own?g.foes:heroes)if(dist(a,b)<(a.wave?28:a.fire?22:b.boss?30:16)&&!a.hits?.includes(b.id)){
+ let v=one(a.vx,a.vy)
+ if(a.own)hit(g,b,a.dmg,v)
+ else hurt(g,b,a.dmg,v)
+ if(a.wave)a.hits.push(b.id)
+ else{a.life=0;break}
+ }}
+ g.shots=g.shots.filter(a=>a.life>0)
+ g.foes=g.foes.filter(a=>a.hp>0&&(a.event||g.players.some(b=>dist(a,b)<620)))
+ for(let i in g.packs)if(s.time-g.packs[i]>180&&!g.foes.some(a=>a.pack==i))delete g.packs[i]
+ for(let a of g.fx){
+ a.d-=dt
+ if(a.k=='spark'){a.x+=a.vx*dt;a.z-=a.vy*dt;a.vy+=295*dt}
+ if(a.k=='text')a.z+=dt*30
+ }
+ g.fx=g.fx.filter(a=>a.d>0)
+ if(g.event)tickEvent(g,dt)
+}

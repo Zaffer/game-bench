@@ -1,0 +1,8 @@
+@font-face{font-family:Title;src:url(./cinzel.woff2)}
+@font-face{font-family:Pixel;src:url(./jersey-10.woff2)}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0c1c23;color:#ffe8b8;font-family:Pixel,sans-serif;overflow:hidden}
+canvas,#screen{position:fixed;inset:0;height:100%;width:100%}
+canvas{image-rendering:pixelated}
+#hud{image-rendering:auto}
+#live{position:absolute;left:-10000px}

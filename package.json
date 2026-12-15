@@ -1,0 +1,1 @@
+{"name":"emberwake-vale","type":"module","private":true,"scripts":{"build":"bun build.js","test":"bun tests/judge.js"},"devDependencies":{"playwright-core":"1.56.1","@fontsource/jersey-10":"5.3.1","@fontsource/cinzel":"5.2.5"}}
