@@ -83,6 +83,15 @@ export function render(g,p,t,opts){
  }
  let objects=nearby(X+W/2,(Y+H/2)/Z,W/2+104,H/(2*Z)+280).filter(a=>a.x>X-110&&a.x<X+W+110&&a.y*Z>Y-38&&a.y*Z<Y+H+180)
  let light=[]
+ if(g.event){
+ const e=g.event,a=e.site
+ ellipse(a.x-X,a.y*Z-Y,433,433*Z,'#ffd787aa',true)
+ for(let l of e.lights){
+ let x=l.x-X,y=l.y*Z-Y-15+Math.sin(t*6+l.x)*3
+ let c=l.bad?'255,38,25':e.region==1?'255,169,32':'37,218,255'
+ glow(x,y,28,c);ellipse(x,y,7,9,'rgb('+c+')');ellipse(x-1,y-1,4,6,'#fffdd7')
+ }
+ }
  objects.push(...g.players,...g.foes,g.fox)
  objects.sort((a,b)=>a.y-b.y)
  for(let a of objects){
@@ -133,6 +142,10 @@ export function render(g,p,t,opts){
  let size=sprites[s]
  if(g.players.some(b=>a.y>b.y&&Math.abs(a.x-b.x)<size[2]*.43&&(a.y-b.y)*Z<size[5]+3)&&size[3]>60)ctx.globalAlpha=.39
  sprite(ctx,s,x,y)
+ if(a.type=='rune'&&g.event?.active==a.order&&g.event.site.id==a.parent){
+ glow(x,y-41,62,['255,195,42','36,236,255','255,116,253'][a.order])
+ ellipse(x,y-41,7,10,'#fff8b3')
+ }
  ctx.globalAlpha=1
  if(a.type=='camp'){
  sprite(ctx,'flame'+Math.floor(t*11)%6,x,y-2)

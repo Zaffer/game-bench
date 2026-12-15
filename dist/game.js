@@ -348,3 +348,222 @@ export function tick(g,inputs,dt){
  g.fx=g.fx.filter(a=>a.d>0)
  if(g.event)tickEvent(g,dt)
 }
+export const trialHelp=[
+ ['The hunters return in packs. Stand your ground beneath the arch.','Watch the three stones light up. Touch them in the same order, twice.','The kiln is fading. Carry sparks back to the bell before its heat runs out.','Dodge across the charge. Strike while the Hart is catching its breath.'],
+ ['The ferry guard can shoot from safety. Use a pulse to send their bolts back.','The tide reverses. Watch the lights and play each sequence backwards.','Walk through the blue wisps before they drift away. Avoid the red ones.','Turn the Ferryman’s volleys back against him.'],
+ ['A choir of summoners feeds the vines. Hunt their conductors first.','The thorn song skips a beat. Copy the sequence, leaving out the middle note.','Destroy the four thorn nests. They shed needlebacks as long as they stand.','Hunt the brood before it surrounds you. Roll out of the red circles.'],
+ ['A last patrol guards the drowned stair. Beware their charging boars.','The final refrain is long. Watch and repeat it from the first note.','Draw the lost voices to safety. Lead each spirit back to the bell.','The keeper sings every song you’ve heard. Time your pulse to catch her volleys.']]
+const groups=[[2,0,0,1],[1,3,1,2],[5,0,0,1],[2,3,1,5]]
+export const completed=s=>s.stage.slice(0,3).every(n=>n==4)
+function trial(g,p,a){
+ const {s}=g
+ let region=a.region,idx=region-1,stage=a.stage??3
+ if(g.event){
+ const e=g.event
+ if(e.stage==1&&a.type=='rune'&&a.parent==e.site.id){
+ if(e.preview>0)return g.send('Wait for the last note')
+ if(e.seq[e.progress]===a.order){
+ burst(g,a);g.sound('note'+a.order);e.progress++
+ if(e.progress==e.seq.length){
+ if(e.round==2)return victory(g)
+ e.round++;sequence(g)
+ }
+ }else{e.progress=0;e.preview=e.raw.length*.86+.7;g.send('Listen again  ·  '+e.rule);g.sound('hurt')}
+ }else if(a.id==e.site.id&&e.stage==1){e.progress=0;e.preview=e.raw.length*.86+.7}
+ return
+ }
+ if(a.type=='rune')return g.send('Start at the tall stone in the center')
+ if(a.type=='vault'){
+ region=(a.id%4)+1;idx=region-1;stage=4
+ }else{
+ if(region==4&&!completed(s))return g.send('First free Ash, Tide and Thorn')
+ if(s.stage[idx]==4&&stage==3){
+ if(region==4&&!s.ending)return g.menu('choice',p.slot)
+ if(s.ending)stage=5
+ else return g.send('The bell is quiet')
+ }
+ if(stage<4&&s.stage[idx]!=stage){
+ if(s.stage[idx]>stage)return g.send('This voice is free')
+ s.goal=idx;return g.send('Follow the gold diamond  ·  '+tasks[idx][s.stage[idx]])
+ }
+ if(stage<4)s.goal=idx
+ }
+ let e=g.event={site:a,stage,region,elapsed:0,clock:0,wave:0,round:1,progress:0,lights:[],text:'Hold the arch',quota:0,rule:''}
+ if(stage==1)sequence(g)
+ if(stage==2){
+ e.heat=100
+ e.quota=[0,6,16,4,6][region]
+ if(region==3){
+ for(let j=0;j<4;j++)spawn(g,5,polar(a,160,j*TAU/4+.46),{anchor:true,event:true,elite:true})
+ }
+ }
+ if(stage==3||stage==5){
+ let b=spawn(g,[0,2,1,5,3][region],polar(a,129,Math.PI*1.48),{boss:region,event:true})
+ if(stage==5){b.hp=b.max=Math.round(b.max*(1.24+s.rank*.08))}
+ e.text=bosses[idx]
+ }
+ if(stage==4){e.text='Clear the ruin';g.send('Echo vault  ·  Survive four waves')}
+ else if(stage!=1)g.send(stage==5?'Echo returned  ·  Rank '+(s.rank+1):trialHelp[idx][stage])
+ g.sound('bell')
+}
+function sequence(g){
+ const e=g.event
+ const n=(e.region==4?5:e.region==3?5:3)+e.round-1
+ e.rule=['','Repeat the melody','Reverse the melody','Skip the middle note','Repeat the melody'][e.region]
+ e.raw=[]
+ for(let i=0;i<n+(e.region==3&&e.round==2?1:0);i++){
+ let q=Math.floor(Math.random()*3)
+ if(q==e.raw[i-1])q=(q+1)%3
+ e.raw.push(q)
+ }
+ e.seq=e.raw.slice()
+ if(e.region==2)e.seq.reverse()
+ if(e.region==3)e.seq.splice(Math.floor(e.seq.length/2),1)
+ e.progress=0;e.preview=e.raw.length*.86+.7;e.last=-1
+ e.text=e.rule;g.send('Listen  ·  '+e.rule)
+}
+function victory(g){
+ let e=g.event,{s}=g,{site,stage,region}=e
+ g.event=null;g.foes=g.foes.filter(a=>!a.event);g.shots=[]
+ burst(g,site);g.sound('win')
+ s.potions=cap(s)
+ for(let a of g.players){a.hp=maxHp(s);a.mp=100;a.down=0}
+ if(stage==4||stage==5){
+ if(stage==4)s.taken[site.id]=s.time
+ if(s.ending)s.rank++
+ earn(g,110,65)
+ g.send((s.ending?'Echo rank '+s.rank:'Vault cleared')+'  ·  65 crowns')
+ }else{
+ s.stage[region-1]++
+ s.history.push([region,stage])
+ earn(g,60+stage*20,18+stage*6)
+ if(stage==3&&region<4)s.goal=s.stage.findIndex(n=>n<4)
+ g.menu(region==4&&stage==3?'choice':'memory',0)
+ }
+ g.save()
+}
+function fail(g,msg){
+ g.foes=g.foes.filter(a=>!a.event);g.shots=[];g.event=null
+ g.send(msg+'  ·  Interact to retry')
+}
+function tickEvent(g,dt){
+ const {s,event:e}=g
+ const {region:r,stage:k,site:a}=e
+ const team=g.players.filter(b=>b.hp>0&&dist(b,a)<435)
+ if(!team.length&&g.players.some(b=>b.hp>0))return fail(g,'Trial left')
+ if(!team.length)return
+ e.elapsed+=dt;e.clock-=dt
+ const live=g.foes.filter(a=>a.event)
+ function wave(n){
+ for(let i=0;i<n;i++){
+ let t=(e.wave*2.1+i*TAU/n)
+ let pos=freePoint(polar(a,184,t))
+ let kind=groups[r-1][(i+e.wave)%4]
+ spawn(g,kind,pos,{event:true,elite:e.wave>=2&&i==0})
+ ring(g,pos,'#ff742a',42,.65)
+ }
+ e.wave++
+ }
+ if(k==3||k==5){
+ let b=live.find(a=>a.boss)
+ if(!b)return victory(g)
+ if(b.hp/b.max<.68-e.wave*.35&&e.wave<2){wave(2);g.send('The bell calls for help');g.sound('bell')}
+ }
+ if(k==0||k==4){
+ let total=k==4?4:3
+ if(!live.length){
+ if(e.wave>=total)return victory(g)
+ if(e.clock<0){wave((k==4?4:3)+e.wave);e.clock=6}
+ }
+ e.text='Wave '+e.wave+' / '+total+'   ·   '+g.foes.filter(a=>a.event).length+' left'
+ }
+ if(k==1){
+ let previous=e.preview
+ e.preview=Math.max(0,e.preview-dt)
+ let note=e.raw.length-1-Math.floor(e.preview/.86)
+ if(e.preview>0&&note>=0&&note!==e.last){
+ let i=e.raw[note],stone=sites.find(b=>b.type=='rune'&&b.parent==a.id&&b.order==i)
+ ring(g,stone,['#ffc042','#67efff','#ff92ed'][i],52,.7);g.sound('note'+i);e.last=note
+ }
+ e.active=e.preview>0&&note>=0?e.raw[note]:-1
+ e.text=e.preview>0?'Listen   '+(note+1)+' / '+e.raw.length:e.rule+'   '+e.progress+' / '+e.seq.length
+ if(previous>0&&!e.preview){e.last=-1;g.send(e.rule+'  ·  Use each short stone')}
+ }
+ if(k==2){
+ if(r==3){
+ e.progress=4-live.filter(b=>b.anchor).length
+ if(e.clock<0&&live.length<9){wave(2);e.clock=6}
+ }else{
+ if(e.clock<0){
+ const n=r==2?1:r==1?3:2
+ for(let j=0;j<n&&e.lights.length<9;j++){
+ let pos=freePoint(polar(a,102+Math.random()*96,Math.random()*TAU))
+ e.lights.push({...pos,life:r==2?7:18,bad:r==2&&Math.random()<.23,angle:Math.random()*TAU})
+ }
+ e.clock=r==2?.8:5
+ }
+ if(r==1){
+ e.heat-=dt*3.8
+ if(e.heat<0)return fail(g,'The kiln went cold')
+ }
+ if(r!=2&&e.elapsed>e.wave*9+4&&live.length<5)wave(2)
+ for(let l of e.lights){
+ l.life-=dt
+ if(r==2){l.x+=Math.cos(l.angle)*12*dt;l.y+=Math.sin(l.angle)*12*dt}
+ let carrier=team.find(b=>b.slot==l.owner)
+ if(!carrier){
+ let b=closest(l,team,30)
+ if(!b)continue
+ if(l.bad){hurt(g,b,16,dir(a,b));l.life=0;continue}
+ if(r!=2){l.owner=b.slot;l.life=20;g.sound('find');continue}
+ }else{
+ let v=dir(l,carrier)
+ if(dist(l,carrier)>16){l.x+=v.x*155*dt;l.y+=v.y*155*dt}
+ if(dist(l,a)>54)continue
+ }
+ l.life=0;burst(g,l);e.progress++;e.heat=Math.min(100,e.heat+18)
+ }
+ e.lights=e.lights.filter(l=>l.life>0)
+ }
+ e.text=['','Heat '+Math.ceil(e.heat)+'%','River lights','Nests','Spirits'][r]+'   ·   '+e.progress+' / '+e.quota
+ if(e.progress>=e.quota)victory(g)
+ }
+}
+export function command(g,p,k,arg){
+ const {s}=g
+ if(!Number.isInteger(arg))arg=0
+ if(k=='goal'&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
+ else if(k=='skill'&&arg>=0&&arg<skills.length&&points(s)>0&&!s.skills.includes(arg)){
+ s.skills.push(arg);if(arg==4)for(let b of g.players)b.hp+=40;g.sound('win')
+ }
+ else if(k=='recall'&&!g.event){recover(g)}
+ else if(k=='ending'&&!s.ending&&s.stage[3]==4){
+ s.ending=arg==1?'keeper':'dawn'
+ if(s.ending=='keeper')s.forge+=2
+ else s.level+=5
+ g.send('Main story complete  ·  The Hollow Bell')
+ g.sound('win');g.menu('complete',0)
+ }
+ else if(k=='catch'&&near(g,p)?.type=='fish'&&arg>=0&&arg<5){
+ s.fish[arg]++;earn(g,s.fish[arg]==1?40:12,6+arg*2);burst(g,p)
+ }
+ else if(camps.some(a=>dist(p,a)<60)){
+ if(k=='travel'&&s.known.includes(arg)){
+ s.lastCamp=arg;recover(g)
+ }
+ if(k=='cook'){
+ let have=s.bag.findIndex(n=>n>0),fish=s.fish.findIndex(n=>n>0)
+ if(have!=-1&&fish!=-1){s.bag[have]--;s.fish[fish]--;s.food+=360;g.sound('heal')}
+ else if(s.bag[0]&&s.bag[1]){s.bag[0]--;s.bag[1]--;s.food+=180;g.sound('heal')}
+ }
+ if(k=='forge'&&s.coins>=price(s)&&s.forge<8){
+ s.coins-=price(s);s.forge++;g.sound('win')
+ }
+ if(k=='respec'&&s.skills.length){
+ s.skills=[];for(let a of g.players)a.hp=Math.min(a.hp,maxHp(s))
+ }
+ if(k=='brew'&&s.bag[2]&&s.bag[3]){s.bag[2]--;s.bag[3]--;s.potions+=2;g.sound('heal')}
+ }
+ g.save()
+}
+export const price=s=>45+s.forge*27
