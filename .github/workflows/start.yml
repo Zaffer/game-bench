@@ -1,12 +1,14 @@
-# Keeps the branch start in step with prompts/MEMO.md on main. start holds only the prompt, as MEMO.md
-# at its root, in one commit with no history, and a model is started from it (README.md).
-# Runs when a push to main changes prompts/MEMO.md. "Run workflow" on the Actions tab runs it straight away.
+# Keeps the branch start in step with the newest memo on main. Each version of the memo is a file of
+# its own, prompts/MEMO_v0.5.md, and the newest is the one with the highest version in its name. start
+# holds only that file, as MEMO.md at its root, in one commit with no history, and a model is started
+# from it (README.md).
+# Runs when a push to main adds or changes a memo. "Run workflow" on the Actions tab runs it straight away.
 name: Start
 
 on:
   push:
     branches: [main]
-    paths: [prompts/MEMO.md, .github/workflows/start.yml]
+    paths: ['prompts/MEMO_v*.md', .github/workflows/start.yml]
   workflow_dispatch:
 
 permissions:
@@ -20,26 +22,29 @@ jobs:
   start:
     runs-on: ubuntu-latest
     steps:
-      # The whole history, for the last commit that changed the prompt (its message has the version).
+      # Every branch, for the commit that start is at now.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Make start again from MEMO.md
+      - name: Make start again from the newest memo
         run: |
           set -eu
-          tree=$(printf '100644 blob %s\tMEMO.md\n' "$(git rev-parse HEAD:prompts/MEMO.md)" | git mktree)
+          # The highest version, as numbers: v0.10 comes after v0.9.
+          memo=$(ls prompts/MEMO_v*.md | sort -V | tail -n 1)
+          version=$(basename "$memo" .md)
+          version=${version#MEMO_}
+          tree=$(printf '100644 blob %s\tMEMO.md\n' "$(git rev-parse "HEAD:$memo")" | git mktree)
           old=$(git ls-remote origin refs/heads/start | cut -f1)
           if [ -n "$old" ] && [ "$(git rev-parse "$old^{tree}")" = "$tree" ]; then
-            echo "start already holds this MEMO.md."
+            echo "start already holds $memo."
             exit 0
           fi
-          # "MEMO v0.4", if the commit that changed the prompt names a version, else "MEMO".
-          version=$(git log -1 --format=%s -- prompts/MEMO.md | grep -oiE 'v[0-9]+(\.[0-9]+)+' | head -n 1 || true)
           export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
           export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-          commit=$(git commit-tree "$tree" -m "MEMO${version:+ $version}")
+          # The message is the version ("MEMO v0.5"): the entry of a game takes its prompt from it.
+          commit=$(git commit-tree "$tree" -m "MEMO $version")
           # The new commit has no history, so it can't be pushed over the old one: the repository
           # refuses a forced push. The branch is taken away and made again.
           if [ -n "$old" ]; then git push origin --delete start; fi
           git push origin "$commit:refs/heads/start" || { sleep 5; git push origin "$commit:refs/heads/start"; }
-          echo "start is now $commit: MEMO${version:+ $version}"
+          echo "start is now $commit: MEMO $version, from $memo"

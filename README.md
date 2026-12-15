@@ -7,7 +7,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
 - **The site serves a game's `dist/` folder**, as its model committed it. The rest of the branch is the game's source. Nothing of a game is built on our side: a build would run code that a model wrote, with packages it chose, and the game that people play would not be the files the model tested. The games made before MEMO v0.5 have no such folder, and their whole branch is served.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
-- **`prompts/` holds the two prompts**: `MEMO.md`, which a model makes its game from, and `PLAYTEST.md`, which a model tests a game from.
+- **`prompts/` holds the two prompts**: the memo, which a model makes its game from, and `PLAYTEST.md`, which a model tests a game from. Each version of the memo is a file of its own, with the version in its name (`MEMO_v0.5.md`), and the newest is the one with the highest version.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build makes the share card of each page**: the tags that say what a link shows where it is shared (X, Slack, a chat). A game's card has the game's own first picture and names no model. The site's card is a picture the build makes from the games' pictures (`card.jpg`). The tags need the site's full address, which is `site` in `config.json`.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
@@ -17,7 +17,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 
 ## Starting a model
 
-The branch `start` holds only the prompt (`prompts/MEMO.md` on `main`, as `MEMO.md` at its root), in one commit with no history. To start a model, make a new, empty folder and run this in it:
+The branch `start` holds only the prompt (the newest memo in `prompts/` on `main`, as `MEMO.md` at its root), in one commit with no history. To start a model, make a new, empty folder and run this in it:
 
 ```sh
 git clone --single-branch --branch start https://github.com/Zaffer/game-bench.git . && git commit --amend --no-edit --reset-author
@@ -28,7 +28,7 @@ git clone --single-branch --branch start https://github.com/Zaffer/game-bench.gi
 
 Git can only keep the other games out of the folder. A model can still ask GitHub for the names of all the branches, or open the site, so the prompt tells it not to.
 
-When `prompts/MEMO.md` changes on `main`, `start` is made again from it by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the message of the commit that changed it (`MEMO v0.4`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
+To change the prompt, copy the newest memo to a file with the next version in its name (`prompts/MEMO_v0.6.md`), change the copy, and push `main`. The older files stay as they are, since games were made from them. `start` is then made again from the new file by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the file's name (`MEMO v0.6`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
 
 ## When a model has finished
 
@@ -80,7 +80,7 @@ The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and w
 
 The nine scores have the same names in the same order for every game, so that the games can be compared, and the score of a game is their mean. The tester ends with the faults that stop play: those are then fixed (the next part), and the fixes go into the file as `fixes`.
 
-When `PLAYTEST.md` changes, give the version in the commit's message, as for the memo (`PLAYTEST v0.2`).
+`PLAYTEST.md` is one file, and has no version in its name: when it changes, give the version in the commit's message (`PLAYTEST v0.2`).
 
 ## Fixes after completion
 
