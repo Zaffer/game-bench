@@ -54,7 +54,9 @@ export function network(api){
  if(data.input){
  const i=data.input,t=peer.input||{}
  const axis=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0
- let next={x:axis(i.x),y:axis(i.y),atk:!!i.atk,bow:!!i.bow}
+ // Preserve an attack tap when two input packets arrive between host frames.
+ peer.cut=!!(peer.cut||i.atk);peer.shot=!!(peer.shot||i.bow)
+ let next={x:axis(i.x),y:axis(i.y),atk:peer.cut,bow:peer.shot}
  if(i.aim)next.aim={x:axis(i.aim.x),y:axis(i.aim.y)}
  for(let k of ['act','pulse','heal','roll'])next[k]=!!(t[k]||i[k])
  peer.input=next;peer.last=performance.now();peer.serial=Number(data.serial)||0
@@ -116,7 +118,7 @@ export function network(api){
  command(cmd,arg){if(guest)send(peers[0],{cmd,arg})},
  read(inputs){
  for(let p of peers)if(p.host&&p.input&&performance.now()-p.last<270){
- inputs[p.slot]=p.input;p.ack=p.serial
+ inputs[p.slot]=p.input;p.ack=p.serial;p.cut=p.shot=false
  p.input={...p.input,roll:false,act:false,pulse:false,heal:false}
  }
  },

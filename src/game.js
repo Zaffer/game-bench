@@ -158,6 +158,25 @@ function closest(a,arr,max=1e6){
  for(let b of arr){let d=dist(a,b);if(d<max){max=d;best=b}}
  return best
 }
+// Purely player-side state, also used when replaying a guest's unacknowledged controls.
+export function attackAim(p,i,foes,speed,m){
+ let auto=closest(p,foes.filter(a=>a.hp>0&&!a.ward),i.bow?330:108)
+ return i.aim?one(i.aim.x,i.aim.y):auto?dir(p,auto):speed?m:p.aim
+}
+export function beginSwing(p,i,aim,s,dt){
+ if(i.atk||i.bow){p.bufferAttack=.108;p.shoot=!!i.bow}
+ else p.bufferAttack=Math.max(0,(p.bufferAttack||0)-dt)
+ if(p.dash||p.cd>0||!p.bufferAttack)return false
+ p.bufferAttack=0
+ const cost=s.relics[1]?9:13
+ if(p.shoot&&p.mp>=cost){
+ p.mp-=cost;p.cd=.245;p.aim=aim;p.swing=.16;p.weapon=1
+ }else if(!p.shoot||i.atk){
+ p.combo=p.chain?(p.combo+1)%3:0;p.chain=.72;p.weapon=0;p.aim=aim
+ p.swing=.19;p.cd=p.combo==2?.34:.22
+ }else return false
+ return true
+}
 function tickHero(g,p,i,dt){
  let {s}=g,song=s.songs[p.slot]
  for(let k of ['cd','roll','inv','dash','pulse','heal','chain','swing','hurt','down','buffer','shield'])p[k]=Math.max(0,(p[k]||0)-dt)
@@ -177,8 +196,7 @@ function tickHero(g,p,i,dt){
  let m=pt(i.x||0,i.y||0),speed=Math.min(1,len(m.x,m.y))
  if(speed)m=one(m.x,m.y)
  p.move=m
- let auto=closest(p,g.foes.filter(a=>a.hp>0&&!a.ward),i.bow?330:108)
- let aim=i.aim?one(i.aim.x,i.aim.y):auto?dir(p,auto):speed?m:p.aim
+ let aim=attackAim(p,i,g.foes,speed,m)
  if(!p.swing&&len(aim.x,aim.y)>.1)p.aim=aim
  if(i.roll)p.buffer=.15
  if(p.buffer>0&&!p.roll){
@@ -198,22 +216,15 @@ function tickHero(g,p,i,dt){
  if(speed)p.run+=step*.095
  else p.run=0
  }
- if(i.atk||i.bow){p.bufferAttack=.108;p.shoot=!!i.bow}
- else p.bufferAttack=Math.max(0,(p.bufferAttack||0)-dt)
- if(!p.dash&&p.cd<=0&&p.bufferAttack>0){
- p.bufferAttack=0
+ if(beginSwing(p,i,aim,s,dt)){
  let power=(1+s.forge*.105+(s.level-1)*.022)*(s.food>0?1.2:1)
- let cost=s.relics[1]?9:13
- if(p.shoot&&p.mp>=cost){
- p.mp-=cost;p.cd=.245;p.aim=aim;p.swing=.16;p.weapon=1
+ if(p.weapon){
  shot(g,p,aim,418,23*power,true,{life:.94,ember:p.hot>0})
  if(p.hot>0)p.hot--
  if(s.skills.includes(1))fan(g,p,aim,2,.42,401,15*power,true,{life:.91})
  g.sound('bow')
- }else if(!p.shoot||i.atk){
- p.combo=p.chain?(p.combo+1)%3:0;p.chain=.72;p.weapon=0;p.aim=aim
+ }else{
  let heavy=p.combo==2
- p.swing=.19;p.cd=heavy?.34:.22
  let struck=false
  for(let a of g.foes){
  let v=dir(p,a)

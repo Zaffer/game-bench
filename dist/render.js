@@ -47,6 +47,11 @@ function hero(p,x,y,t,single){
  let k=1-p.swing/.19
  if(single)ellipse(x,y,18,8,'#ffe496a0',true)
  else ellipse(x,y,18,8,['#ff6b4e','#4cfafa','#ea88ff','#ffc545'][p.slot],true)
+ if(p.localPulse){
+ const r=24+295*p.localPulse
+ ellipse(x,y,r,r*Z,'#97edff8a',true)
+ glow(x,y-10,57,'80,239,255',.52)
+ }
  if(p.shield>0){
  ellipse(x,y-19,26,29,'#76f6ff94',true);ellipse(x,y-19,26,29,'#76f6ff22')
  }

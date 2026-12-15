@@ -19,7 +19,7 @@ const online=network({
  receive(shared,slot,last,ack){
  const prior=p
  g=shared;p=g.players.find(a=>a.slot==slot)||g.players[0]
- predict.receive(p,ack,prior.remote?prior:null)
+ predict.receive(p,ack,prior.remote?prior:null,g)
  g.sound=sound;g.send=notify
  if(g.s.ending&&g.s.ending!=previousEnd){previousEnd=g.s.ending;menu.open('complete',false)}
  if(p.swing>0&&lastSwing<=0)sound(p.weapon?'bow':'cut')
@@ -227,7 +227,10 @@ function frame(t){
  if(!menu.page&&external&&external.until>=t)inputs[0]=external.i
  if(online.guest){
  const serial=online.input(inputs[0])
- if(p.remote)predict.frame(p,inputs[0],dt,serial)
+ if(p.remote){
+ predict.frame(p,inputs[0],dt,serial,g)
+ lastSwing=p.swing
+ }
  }else if(!menu.page||online.live){
  online.read(inputs)
  let steps=Math.ceil(dt*90)
