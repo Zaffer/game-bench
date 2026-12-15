@@ -1,3 +1,4 @@
+import {below,grid,room,worldPoint,TILE,PITCH,chambers,floor} from './depths.js'
 // Horizontal distances are measured in ground pixels. The renderer foreshortens Y.
 export const Z=.61, R=4650, TAU=Math.PI*2
 export const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
@@ -10,7 +11,7 @@ export function random(seed){
 export const names=['Hearthwood','Cinder Orchard','Glasswater Fen','Violet Reach','The Sunken Choir']
 export const bells=['Ash','Tide','Thorn','Hollow']
 export const places=[pt(0,0),pt(-3220,-1680),pt(3300,1550),pt(1840,-3450),pt(-1950,3440)]
-export const terrain=(x,y)=>y>1600-x*.25&&x<700?4:y<-1780+x*.34&&x>-850?3:x>1270?2:x<-1300?1:0
+export const terrain=(x,y)=>x>10000?below(x):y>1600-x*.25&&x<700?4:y<-1780+x*.34&&x>-850?3:x>1270?2:x<-1300?1:0
 export function river(y){return 179-y*.82+47*Math.sin(y/108)+110*Math.sin(y/270)-98*Math.sin(y/170)}
 export const crossings=[-3530,-2140,-970,68,920,2160,3650]
 export const bridges=crossings.map(y=>pt(river(y),y))
@@ -140,7 +141,59 @@ for(let i=0;i<18400;i++){
  add(s,x,y,t<60?12:t<80?0:15)
 }
 export function walkable(x,y,r=7){
- if(Math.abs(x)>R||Math.abs(y)>R||water(x,y))return false
+ if(below(x)?!floor(below(x),x,y):Math.abs(x)>R||Math.abs(y)>R||water(x,y))return false
  for(let a of nearby(x,y,80))if(a.r&&(x-a.x)**2+(y-a.y)**2<(a.r+r)**2)return false
  return true
+}
+export const underways=[null]
+for(let i=1;i<=4;i++){
+ const locks=[],pads=[],lamps=[],towers=[],traps=[]
+ const entry=room(i,0),exit=room(i,chambers[i][3])
+ const door=site('up','gate'+(i-1),entry.x,entry.y,0,{region:i})
+ const end=site('ascent','bell'+(i-1),exit.x,exit.y,20,{region:i})
+ for(let n=0;n<16;n++){
+ let {x,y}=room(i,n),c=chambers[i].indexOf(n)
+ let u=(n%4)*PITCH,v=Math.floor(n/4)*PITCH
+ for(let k of [-1,1])for(let j of [-1,1]){
+ let q=worldPoint(i,u+k*7,v+j*7)
+ let a=add(j==k?'banner'+(i-1):'pillar'+((n+i+k+j+4)%3),q.x,q.y,12)
+ add('candles'+(n%3),q.x-k*30,q.y-18*j)
+ if(c>=0){
+ let at=worldPoint(i,u+k*5,v+j*5)
+ if(k!=j)add('candles'+(n%3),at.x,at.y)
+ }
+ if(j<0)lamps.push(add('lamp',q.x+20,q.y,4))
+ if((n+j+k)%3==0)add('rock3',q.x-25,q.y-10,12)
+ }
+ if(c>=0&&c<3){
+ let type=['furnace','cipher','watch'][c]
+ let a=site(type,c==1?'pillar1':'fire',x,y,c==1?14:10,{region:i,order:c})
+ locks.push(a)
+ if(c==1)for(let j=0;j<5;j++){
+ let t=TAU*j/5-Math.PI*.5
+ pads.push(site('dial','brazier',x+Math.cos(t)*154,y+Math.sin(t)*154,11,{region:i,order:j}))
+ }
+ if(c==0)for(let j=0;j<4;j++){
+ let t=TAU*j/4
+ towers.push(site('coal','brazier',x+Math.cos(t)*173,y+Math.sin(t)*173,11,{region:i,order:j}))
+ }
+ }else if(c==4){
+ site('relic','chest0',x,y,10,{region:i})
+ }else if(n&&c<0){
+ if(n%3==0)site('chest','chest0',x-97,y-55,13)
+ if(n%2==0)add('gate'+(i-1),x,y-85)
+ for(let k=0;k<5;k++){
+ let t=k*TAU/5
+ if((k+n)%3)add(k%2?'crate2':'rock5',x+Math.cos(t)*205,y+Math.sin(t)*205,14)
+ }
+ packs.push({x,y,region:i})
+ }
+ }
+ for(let [a,b] of grid[i].edges){
+ let A=room(i,a),B=room(i,b)
+ let x=(A.x+B.x)/2,y=(A.y+B.y)/2
+ traps.push({x,y,off:rand()*3,angle:B.x>A.x?1:-1})
+ for(let k of [-1,1])add('post',x+43*k,y-43*k*(B.x>A.x?1:-1),4)
+ }
+ underways.push({door,end,pads,towers,traps,locks:locks.sort((a,b)=>a.order-b.order)})
 }

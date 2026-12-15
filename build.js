@@ -1,5 +1,6 @@
 import {cpSync,copyFileSync,readdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+await Bun.build({entrypoints:["src/main.js"],target:"browser",throw:true})
 cpSync('src','dist',{recursive:true})
 for(const [face,weight] of [['cinzel',700],['jersey-10',400]]){
  const dir='node_modules/@fontsource/'+face

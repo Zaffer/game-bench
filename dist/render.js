@@ -1,3 +1,6 @@
+import {underways} from './world.js'
+import {tones} from './depths.js'
+import {state} from './locks.js'
 import {sprites} from './atlas.js'
 import {drawGround} from './ground.js'
 import {Z,TAU,nearby,river,bank,bridges,bridge,terrain,dist,random,clamp,names} from './world.js'
@@ -83,6 +86,19 @@ export function render(g,p,t,opts){
  }
  let objects=nearby(X+W/2,(Y+H/2)/Z,W/2+104,H/(2*Z)+280).filter(a=>a.x>X-110&&a.x<X+W+110&&a.y*Z>Y-38&&a.y*Z<Y+H+180)
  let light=[]
+ const sub=g.s.depth
+ if(sub){
+ const C=tones[sub]
+ for(let a of underways[sub].traps){
+ let k=(g.s.time+a.off)%3.3,x=a.x-X,y=a.y*Z-Y
+ if(x<-90||x>W+90||y<-80||y>H+80)continue
+ let z=k<1.86?'#0c131d':k<2.83?'#ef5428':'#ffefa2'
+ line(x-45,y+45*Z*a.angle,x+45,y-45*Z*a.angle,'#170d20',12)
+ line(x-45,y+45*Z*a.angle,x+45,y-45*Z*a.angle,z,k>=2.83?9:3)
+ if(k>=2.83)glow(x,y,73,'255,82,36')
+ }
+ }
+ 
  if(g.event){
  const e=g.event,a=e.site
  ellipse(a.x-X,a.y*Z-Y,433,433*Z,'#ffd787aa',true)
@@ -102,6 +118,7 @@ export function render(g,p,t,opts){
  if(a.s?.startsWith('bush'))r=20
  ellipse(x+r*.24,y+1,r*1.3,r*.46,'#05162358')
  ellipse(x,y,r,r*.37,'#060f2280')
+ if(a.type=='dial'||a.type=='coal'||a.type=='rune')sprite(ctx,'crest'+(a.region-1),x,y,.74)
  if(a.phase=='wind'){
  let k=1-a.wait/a.wind
  if(a.kind=='charge'||a.kind=='shoot'){
@@ -143,12 +160,15 @@ export function render(g,p,t,opts){
  continue
  }
  if(a.type=='plant'&&!available(g.s,a))continue
- if(a.type=='chest'&&!available(g.s,a))s='chest1'
+ if((a.type=='chest'||a.type=='relic')&&!available(g.s,a))s='chest1'
  if(a.type=='bell'&&g.s.stage[a.region-1]>=4)s='bell4'
  if(a.type=='fish'){
  ellipse(x,y,13+Math.sin(t*3)*2,5,'#9afff0',true);sprite(ctx,'icon10',x,y-9+Math.sin(t*3)*2,.54);continue
  }
  if(!s)continue
+ if(a.type=='gate'||a.type=='vault'||s.startsWith('gate')){
+ light.push([x-36,y-80,29,'255,137,52',.51],[x+32,y-80,29,'255,137,52',.51])
+ }
  let size=sprites[s]
  if(g.players.some(b=>a.y>b.y&&Math.abs(a.x-b.x)<size[2]*.43&&(a.y-b.y)*Z<size[5]+3)&&size[3]>60)ctx.globalAlpha=.39
  sprite(ctx,s,x,y)
@@ -157,7 +177,22 @@ export function render(g,p,t,opts){
  ellipse(x,y-41,7,10,'#fff8b3')
  }
  ctx.globalAlpha=1
- if(a.type=='camp'){
+ if(sub){
+ if(s.startsWith('candles'))light.push([x,y-17,40,'255,154,46',.62])
+ if(s.startsWith('banner'))light.push([x,y-106,56,'255,171,45',.48])
+ let e=g.event,k=a.order,f=g.s.locks[sub]
+ if(a.type=='dial'||a.type=='coal'){
+ let on=a.type=='dial'?(f&2||e?.site.type=='cipher'&&e.mask&(1<<k)):(f&1||e?.site.type=='furnace'&&e.progress&(1<<k))
+ let u=y-28
+ if(on){
+ sprite(ctx,'flame'+Math.floor(t*11)%6,x,u)
+ light.push([x,u-17,54,'255,146,37',.85])
+ }else{ellipse(x,u-4,7,3,'#100f21');ellipse(x,u-4,7,3,'#6acafa',true)}
+ }
+ if(['watch','cipher','furnace'].includes(a.type)&&state(g.s,a))light.push([x,y-20,70,'81,255,185',.72])
+ if(['up','ascent'].includes(a.type))light.push([x,y-42,98,'63,192,255',.5])
+ }
+ if(a.type=='camp'||a.type=='furnace'||a.type=='watch'){
  sprite(ctx,'flame'+Math.floor(t*11)%6,x,y-2)
  light.push([x,y-14,83+Math.sin(t*8)*4,'255,97,12',.72])
  for(let j=0;j<9;j++){
@@ -166,7 +201,7 @@ export function render(g,p,t,opts){
  }else if(s=='lamp')light.push([x+23,y-38,40,'255,115,23',.84])
  else if(s.startsWith('house'))for(let [u,v] of [[-3,-1],[20,-10],[60,-30],[-60,-30],[40,-75]])light.push([x+u,y+v,37,'255,123,26',.5])
  else if(s=='chest0'||a.type=='plant'||a.type=='rune'){
- let k=Math.sin(t*3+a.x),v=y-size[5]-k*3
+ let k=Math.sin(t*3+a.x),v=y-(a.type=='rune'?42:size[5])-k*3
  ctx.fillStyle='#fffcb2';ctx.fillRect(x-2,v,5,1);ctx.fillRect(x,v-2,1,5)
  glow(x,v,13,'255,206,76',.61)
  }
@@ -175,6 +210,22 @@ export function render(g,p,t,opts){
  ctx.fillStyle=['#07263528','#40112726','#101c3d34','#33154630','#0e193a59'][zone];ctx.fillRect(0,0,W,H)
  for(let l of light)glow(...l)
  glow(p.x-X,p.y*Z-Y-13,85,'255,177,82',.14)
+ if(sub){
+ glow(p.x-X,p.y*Z-Y-12,153,'255,170,95',.16)
+ const e=g.event
+ if(e?.rays){
+ for(let [a,b] of e.rays){
+ line(a.x-X,a.y*Z-Y,b.x-X,b.y*Z-Y,'#ff662378',12)
+ line(a.x-X,a.y*Z-Y,b.x-X,b.y*Z-Y,'#ffcc50',3)
+ }
+ for(let b of g.players)if(e.carriers[b.slot]){sprite(ctx,'flame'+Math.floor(t*11)%6,b.x-X,b.y*Z-Y-43,.62);glow(b.x-X,b.y*Z-Y-52,31)}
+ }
+ if(e?.safe){
+ let x=e.safe.x-X,y=e.safe.y*Z-Y
+ ellipse(x,y,68,68*Z,'#32c7fc5f');ellipse(x,y,68,68*Z,'#8effff',true)
+ glow(x,y,60,'55,195,255',.42)
+ }
+ }
  for(let a of g.shots){
  let x=a.x-X,y=a.y*Z-Y-14
  let c=a.own?'#9affff':'#ff5737'
@@ -194,7 +245,7 @@ export function render(g,p,t,opts){
  let x=Math.floor((u*W*4+t*(3+6*f)-X*.8+Math.cos(t+v*15)*5+W*100)%W)
  let y=Math.floor((v*H*4+t*(l>.79?11:2)-Y*.8+H*100)%H)
  if(l>.79){
- ctx.fillStyle='#ffad3b';ctx.fillRect(x,y,3,1);ctx.fillStyle='#c45222';ctx.fillRect(x+1,y+1,2,1)
+ ctx.fillStyle=sub?tones[sub][7]:['#ffad3b','#ff9528','#87e5f8','#ef8cde','#b3d9ff'][zone];ctx.fillRect(x,y,3,1);ctx.fillStyle=sub?tones[sub][5]:['#c45222','#d84419','#4dafc2','#af6293','#87b4ef'][zone];ctx.fillRect(x+1,y+1,2,1)
  }else{
  ctx.globalAlpha=.55+.42*Math.sin(t*2+u*26)
  ctx.fillStyle=f>.5?'#ffe96d':'#cbffaf';ctx.fillRect(x,y,1,1);ctx.globalAlpha=1

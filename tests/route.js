@@ -1,3 +1,5 @@
+import {toggle} from '../dist/locks.js'
+import {underways} from '../dist/world.js'
 // Policy for a human-speed expedition. Only uses positions and walkability exposed to players.
 import {sites,dist,walkable,nearRoad,pt} from '../dist/world.js'
 import {dir,price,points,maxHp} from '../dist/game.js'
@@ -68,7 +70,22 @@ export function policy(){
  let goal=a,act=false,focus=false
  if(e){
  target=-1
- if(e.stage==1){
+ if(e.stage==6){
+ const d=underways[s.depth]
+ if(e.site.type=='watch')goal=e.safe||a
+ if(e.site.type=='furnace'){
+ goal=e.carriers[0]?d.towers.find(q=>!(e.progress&(1<<q.order))):e.site
+ act=near?.id==goal.id
+ }
+ if(e.site.type=='cipher'){
+ for(let n=1;n<32;n++){
+ let m=e.mask
+ for(let j=0;j<5;j++)if(n&(1<<j))m=toggle(m,j)
+ if(m==31){goal=d.pads.find(q=>n&(1<<q.order));break}
+ }
+ act=near?.id==goal.id
+ }
+ }else if(e.stage==1){
  goal=sites.find(c=>c.parent==a.id&&c.order==e.seq[e.progress])
  act=!e.preview&&near?.id==goal.id
  }else if(e.stage==2&&e.region!=3){
@@ -77,7 +94,7 @@ export function policy(){
  }else{
  goal=b||a;focus=!!b
  }
- }else if(near?.id==a.id)act=true
+ }else if(near?.id==a.id){target=-1;act=true}
  else{
  if(dist(last,p)>18){last=pt(p.x,p.y);stamp=s.time;retry=0}
  if(s.time-stamp>1){

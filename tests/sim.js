@@ -5,7 +5,7 @@ Math.random=randomSource
 function assert(x,msg){if(!x)throw Error(msg)}
 function run(mode=1,party=1){
  const g=makeGame(),s=g.s
- s.mode=mode
+ s.mode=mode;s.locks.fill(7)
  if(party>1)g.players.push(makePlayer(1))
  let menus=[],timings=[],p=g.players[0]
  g.menu=k=>menus.push(k)

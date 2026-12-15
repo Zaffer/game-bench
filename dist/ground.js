@@ -1,3 +1,4 @@
+import {stone} from './stone.js'
 import {terrain,random,Z,river,bank,bridges,nearRoad,roads,clamp} from './world.js'
 const size=256,cache=new Map()
 const colors=[
@@ -14,6 +15,7 @@ function ground(i,j){
  const c=document.createElement('canvas')
  c.width=c.height=size
  const g=c.getContext('2d'),x0=i*size,y0=j*size
+ if(x0>8000){stone(g,x0,y0,size);cache.set(id,c);if(cache.size>50)cache.delete(cache.keys().next().value);return c}
  const list=roads.filter(a=>x0+size>Math.min(a.x,a.x+a.u)-100&&x0<Math.max(a.x,a.x+a.u)+100&&y0+size>Math.min(a.y,a.y+a.v)*Z-100&&y0<Math.max(a.y,a.y+a.v)*Z+100)
  // Multi-scale soil patches, broken flagstones and leaves. Seed every strip separately for seamless edges.
  function rect(c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w,h)}

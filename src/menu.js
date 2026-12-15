@@ -1,3 +1,5 @@
+import {depths,chart,origin} from './depths.js'
+import {lockHelp,lockNames,relics,full} from './locks.js'
 import {id,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
 import {terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './world.js'
 const root=document.querySelector('#screen')
@@ -11,6 +13,11 @@ function map(g,p){
  function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
  function line(x,y,u,v,c,r=3){ctx.strokeStyle=c;ctx.lineWidth=r;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
  ctx.translate(210,210)
+ if(g.s.depth){
+ let i=g.s.depth;m=.105;ctx.translate(-origin(i)*m,0);chart(ctx,i,g.s,m)
+ for(let a of g.players){dot(a.x*m,a.y*m,6,'#101524');dot(a.x*m,a.y*m,4,a==p?'#fff':'#8effff')}
+ return
+ }
  for(let x=-210;x<210;x+=3)for(let y=-210;y<210;y+=3){
  ctx.fillStyle=['#284335','#583327','#1c4146','#372d4d','#232e41'][terrain(x/m,y/m)];ctx.fillRect(x,y,3,3)}
  for(let a of roads)line(a.x*m,a.y*m,(a.x+a.u)*m,(a.y+a.v)*m,'#a6805366',5)
@@ -86,13 +93,17 @@ export function menus(api){
  title='The Hollow Bell'
  let goal=target(s)
  content=tabs+info()
- if(s.ending)content+=cell('<b>Main story complete</b>'+note('Echo rank '+s.rank+'  ·  Ring a bell again or test your party at an unclaimed ruin.'))
+ if(s.depth){
+ const a=g.event?.site||goal
+ content+=cell('<b>'+depths[s.depth]+'  ·  '+(lockNames[a.order]||'The ascent')+'</b>'+note(lockHelp[a.order]||'The passage opens. Use the bell on the orange island.'))
+ }
+ else if(s.ending)content+=cell('<b>Main story complete</b>'+note('Echo rank '+s.rank+'  ·  Ring a bell again or test your party at an unclaimed ruin.'))
  else{
  let i=goal.region-1,n=Math.min(3,s.stage[i])
- content+=cell('<b>'+names[i+1]+'  ·  '+tasks[i][n]+'</b>'+note(g.event?trialHelp[g.event.region-1][Math.min(g.event.stage,3)]:s.stage[3]==4?'Return to the Hollow Bell to answer the keeper.':trialHelp[i][n]))
+ content+=cell('<b>'+names[i+1]+'  ·  '+tasks[i][n]+'</b>'+note(g.event?trialHelp[g.event.region-1][Math.min(g.event.stage,3)]:goal.type=='bell'&&!full(s,goal.region)?'Descend through the bell to open three seals. Follow the gold marker through the passages.':s.stage[3]==4?'Return to the Hollow Bell to answer the keeper.':trialHelp[i][n]))
  }
  content+=row(btn('gifts','Gifts  ·  '+points(s)+' available'),btn('story','Memories  ·  '+s.history.length))
- +heading('Choose a trail')+bells.map((b,i)=>btn('goal'+i,b+' Bell   ·   '+s.stage[i]+' / 4',s.stage[i]>=4?'Released':i==3&&!completed(s)?'Free the other three voices':tasks[i][s.stage[i]],s.stage[i]>=4||i==3&&!completed(s)||!!g.event,s.goal==i)).join('')+exit
+ +heading('Choose a trail')+bells.map((b,i)=>btn('goal'+i,b+' Bell   ·   '+s.stage[i]+' / 4',s.stage[i]>=4?'Released':i==3&&!completed(s)?'Free the other three voices':tasks[i][s.stage[i]],s.stage[i]>=4||i==3&&!completed(s)||!!g.event||!!s.depth,s.goal==i)).join('')+exit
  }
  if(page=='story'){
  title='Memories'
@@ -101,12 +112,12 @@ export function menus(api){
  }
  if(page=='map'){
  title='The vale'
- content=tabs+'<canvas width="420" height="420"></canvas>'+note('White · you　 Gold · objective　 Red · fire<br>Blue · fishing　 Squares · ruins')+exit
+ content=tabs+'<canvas width="420" height="420"></canvas>'+note(s.depth?'White · party and entrance　 Gold · seal<br>Green · opened　 Orange · exit　 Blue · relic':'White · you　 Gold · objective　 Red · fire<br>Blue · fishing　 Squares · ruins')+exit
  }
  if(page=='bag'){
  title='Field pack'
  content=tabs+info()+heading('Carried supplies')+cell(s.bag.map((n,i)=>herbs[i]+' × '+n).join('　 '))+heading('River catch')+cell(s.fish.map((n,i)=>fish[i]+' × '+n).join('　 '))
- +heading('Equipment')+note('Bellsteel  +'+s.forge+'   ·   '+s.potions+' tonics   ·   '+s.kills+' foes slain')
+ +heading('Relics')+note(s.relics.some(Boolean)?s.relics.map((yes,i)=>yes?relics[i].join(' · '):'').filter(Boolean).join('<br>'):'Seek blue islands beneath the bells.')+heading('Equipment')+note('Bellsteel  +'+s.forge+'   ·   '+s.potions+' tonics   ·   '+s.kills+' foes slain')
  +note(s.food>0?'Feast active for '+Math.ceil(s.food)+' seconds.':'Cook a feast at any campfire to raise damage and focus recovery.')+exit
  }
  if(page=='gifts'){
@@ -118,7 +129,7 @@ export function menus(api){
  let [r,j]=s.history.at(-1)
  sub=names[r];title=bells[r-1]+'  ·  '+(j+1)+' / 4'
  let a=target(s)
- content=cell(note(narratives[r-1][j]))+note('Next  ·  '+tasks[a.region-1][a.stage??3])+btn('resume','Continue')+(points(s)>0?btn('gifts','Choose a gift'):'')
+ content=cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(points(s)>0?btn('gifts','Choose a gift'):'')
  }
  if(page=='choice'){
  sub='The Hollow Bell';title='One last sound'

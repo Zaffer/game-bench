@@ -1,3 +1,5 @@
+import {enter,relocate,full,underground,tickDepth,useDepth,tickTraps} from './locks.js'
+import {underways} from './world.js'
 import {random,walkable,terrain,nearby,dist,len,clamp,pt,TAU,sites,camps,packs,places,chapters,bells,names,river,bank} from './world.js'
 export const id='emberwake-vale:'
 export const one=(x,y)=>{let n=len(x,y)||1;return pt(x/n,y/n)}
@@ -24,12 +26,13 @@ export const narratives=[
  ['The thorns have grown around an empty cradle.','A lullaby, played backwards. It sounds like a call for help.','The last vine snaps. Air rushes into a room sealed for years.','A name blooms in the hush. The keeper’s daughter, Mara, survived.'],
  ['Below the flood line, the towers still shine.','Three voices unlock the sluice. A fourth is still singing.','The villagers walk into the light. Only the keeper remains.','The keeper lowers her crown. “Is my little girl still out there?”']]
 export function fresh(){
- return {time:0,stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
+ return {time:0,depth:0,locks:[0,0,0,0,0],relics:[false,false,false,false],stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
 }
 export function makePlayer(slot,x=0,y=0,hp=100){
  return {x,y,slot,hp,face:1,aim:pt(1,0),cd:0,roll:0,inv:0,dash:0,pulse:0,heal:0,combo:0,chain:0,mp:100,run:0,move:pt(0,0),swing:0,down:0}
 }
 export function target(s){
+ if(s.depth)return underground(s)
  if(s.ending)return null
  let i=s.goal
  if(s.stage[i]>=4)i=s.stage.findIndex(n=>n<4)
@@ -49,10 +52,10 @@ export function makeGame(s=fresh()){
 function scatter(g,a,c,count=8){
  for(let i=0;i<count;i++)g.fx.push({...pt(a.x,a.y),c,d:.22+Math.random()*.33,k:'spark',vx:(Math.random()-.5)*136,vy:-Math.random()*115,z:6})
 }
-function ring(g,a,c,r,d=.35){g.fx.push({x:a.x,y:a.y,c,r,d,life:d,k:'ring'})}
+export function ring(g,a,c,r,d=.35){g.fx.push({x:a.x,y:a.y,c,r,d,life:d,k:'ring'})}
 function float(g,a,msg,c='#ffecae'){g.fx.push({x:a.x,y:a.y,z:30,c,msg,k:'text',d:.78})}
-function burst(g,a,c='#ffd45a'){scatter(g,a,c,18);ring(g,a,c,63);g.sound('find')}
-function earn(g,xp,coins){
+export function burst(g,a,c='#ffd45a'){scatter(g,a,c,18);ring(g,a,c,63);g.sound('find')}
+export function earn(g,xp,coins){
  const {s}=g;s.xp+=xp;s.coins+=coins
  while(s.xp>=need(s)){
  s.xp-=need(s);s.level++
@@ -92,7 +95,7 @@ export function spawn(g,type,pos,data={}){
 function shot(g,a,v,speed,dmg,own=false,extra={}){
  g.shots.push({x:a.x,y:a.y,vx:v.x*speed,vy:v.y*speed,dmg,own,life:1.7,...extra})
 }
-function fan(g,a,v,n,angle,speed,dmg,own=false,extra){
+export function fan(g,a,v,n,angle,speed,dmg,own=false,extra){
  let t=Math.atan2(v.y,v.x)
  for(let i=0;i<n;i++)shot(g,a,polar(pt(0,0),1,t+(i-(n-1)*.5)*angle),speed,dmg,own,extra)
 }
@@ -117,7 +120,7 @@ function hit(g,a,dmg,v=pt(0,0),force=3){
  p.hp=Math.min(maxHp(g.s),p.hp+(g.s.skills.includes(5)?8:1));p.mp=Math.min(100,p.mp+10)
  }
 }
-function hurt(g,p,amount,v){
+export function hurt(g,p,amount,v){
  if(p.hp<=0)return
  if(p.inv>0){
  if(p.dash>.045&&!p.perfect){
@@ -162,7 +165,7 @@ function tickHero(g,p,i,dt){
  if(!p.swing&&len(aim.x,aim.y)>.1)p.aim=aim
  if(i.roll)p.buffer=.15
  if(p.buffer>0&&!p.roll){
- p.buffer=0;p.roll=.87;p.inv=.28;p.dash=.155;p.perfect=false;p.dashV=speed?m:p.aim;p.swing=0
+ p.buffer=0;p.roll=s.relics[3]?.61:.87;p.inv=.28;p.dash=.155;p.perfect=false;p.dashV=speed?m:p.aim;p.swing=0
  g.sound('roll')
  }
  if(p.dash>0){
@@ -180,8 +183,9 @@ function tickHero(g,p,i,dt){
  }
  if(!p.dash&&p.cd<=0&&(i.atk||i.bow)){
  let power=(1+s.forge*.105+(s.level-1)*.022)*(s.food>0?1.2:1)
- if(i.bow&&p.mp>=13){
- p.mp-=13;p.cd=.245;p.aim=aim;p.swing=.16;p.weapon=1
+ let cost=s.relics[1]?9:13
+ if(i.bow&&p.mp>=cost){
+ p.mp-=cost;p.cd=.245;p.aim=aim;p.swing=.16;p.weapon=1
  shot(g,p,aim,418,23*power,true,{life:.94})
  if(s.skills.includes(1))fan(g,p,aim,2,.42,401,15*power,true,{life:.91})
  g.sound('bow')
@@ -193,7 +197,7 @@ function tickHero(g,p,i,dt){
  for(let a of g.foes){
  let v=dir(p,a)
  if(dist(a,p)<(heavy?67:57)+(a.boss?15:0)&&(heavy||aim.x*v.x+aim.y*v.y>-.05)){
- hit(g,a,(heavy?40:23)*power,v,heavy?12:4);struck=true
+ hit(g,a,(heavy?40:23)*power*(s.relics[0]?1.18:1),v,heavy?12:4);struck=true
  if(heavy&&!a.boss&&!a.anchor)a.stun=.35
  }}
  if(struck){g.stop=heavy?.044:.019;g.shake=heavy?2:1;p.mp=Math.min(100,p.mp+14)}
@@ -208,6 +212,7 @@ function tickHero(g,p,i,dt){
  if(!a.boss)a.stun=1.1
  }
  for(let a of g.shots)if(!a.own&&dist(p,a)<152){a.own=true;a.vx*=-1.9;a.vy*=-1.9;a.dmg=38;a.life=1.3}
+ if(s.relics[2])p.hp=Math.min(maxHp(s),p.hp+25)
  if(s.skills.includes(2))for(let a of g.players)if(a.hp>0&&dist(a,p)<230)a.hp=Math.min(maxHp(s),a.hp+24)
  g.shake=3;g.sound('pulse')
  }
@@ -289,7 +294,7 @@ function tickFoe(g,a,dt,heroes){
  let u=one(dx,dy)
  move(a,u.x*speed,u.y*speed,9)
 }
-export const labels={camp:'Rest by fire',sign:'Read sign',fish:'Cast line',chest:'Open cache',plant:'Gather',vault:'Challenge',trial:'Enter trial',rune:'Strike stone',bell:'Ring bell',revive:'Revive'}
+export const labels={camp:'Rest by fire',sign:'Read sign',fish:'Cast line',chest:'Open cache',plant:'Gather',vault:'Challenge',trial:'Enter trial',rune:'Strike stone',bell:'Ring bell',revive:'Revive',up:'Leave passage',ascent:'Ascend',coal:'Kindle column',dial:'Turn stone',watch:'Begin watch',furnace:'Take fire',cipher:'Read cipher',relic:'Claim relic'}
 export function available(s,a){
  return a.type&&(!(a.id in s.taken)||a.type=='plant'&&s.time-s.taken[a.id]>200)
 }
@@ -315,11 +320,13 @@ export function interact(g,p){
  }
  else if(a.type=='sign')g.menu('map',p.slot)
  else if(a.type=='fish')g.menu('fish',p.slot)
+ else if(s.depth)useDepth(g,p,a)
  else trial(g,p,a)
  g.save()
 }
 function recover(g){
  const {s}=g
+ if(s.depth){relocate(g,underways[s.depth].door);g.send('The arch brings you back');return}
  g.event=null;g.foes=[];g.shots=[];g.packs={}
  for(let b of g.players){Object.assign(b,freePoint(pt(camps[s.lastCamp].x+50+b.slot*24,camps[s.lastCamp].y+30)));b.hp=maxHp(s);b.down=0}
  s.potions=Math.max(s.potions,cap(s))
@@ -362,6 +369,7 @@ export function tick(g,inputs,dt){
  if(a.k=='text')a.z+=dt*30
  }
  g.fx=g.fx.filter(a=>a.d>0)
+ if(s.depth)tickTraps(g)
  if(g.event)tickEvent(g,dt)
 }
 export const trialHelp=[
@@ -402,6 +410,7 @@ function trial(g,p,a){
  if(s.stage[idx]>stage)return g.send('This voice is free')
  s.goal=idx;return g.send('Follow the gold diamond  ·  '+tasks[idx][s.stage[idx]])
  }
+ if(stage==3&&!full(s,region))return enter(g,region)
  if(stage<4)s.goal=idx
  }
  let e=g.event={site:a,stage,region,elapsed:0,clock:0,wave:0,round:1,progress:0,lights:[],text:'Hold the arch',quota:0,rule:''}
@@ -414,7 +423,8 @@ function trial(g,p,a){
  }
  }
  if(stage==3||stage==5){
- let b=spawn(g,[0,2,1,5,3][region],polar(a,129,Math.PI*1.48),{boss:region,event:true})
+ let b=spawn(g,[0,2,1,5,3][region],polar(a,138,.37),{boss:region,event:true})
+ b.face=-1;b.wait=1.15
  if(stage==5){b.hp=b.max=Math.round(b.max*(1.24+s.rank*.08))}
  e.text=bosses[idx]
  }
@@ -469,6 +479,7 @@ function tickEvent(g,dt){
  if(!team.length&&g.players.some(b=>b.hp>0))return fail(g,'Trial left')
  if(!team.length)return
  e.elapsed+=dt;e.clock-=dt
+ if(k==6)return tickDepth(g,e,team,dt)
  const live=g.foes.filter(a=>a.event)
  function wave(n){
  for(let i=0;i<n;i++){
@@ -580,11 +591,11 @@ function tickEvent(g,dt){
 export function command(g,p,k,arg){
  const {s}=g
  if(!Number.isInteger(arg))arg=0
- if(k=='goal'&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
+ if(k=='goal'&&!s.depth&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
  else if(k=='skill'&&arg>=0&&arg<skills.length&&points(s)>0&&!s.skills.includes(arg)){
  s.skills.push(arg);if(arg==4)for(let b of g.players)b.hp+=40;g.sound('win')
  }
- else if(k=='recall'&&!g.event){recover(g)}
+ else if(k=='recall'&&!g.event){s.depth=0;recover(g)}
  else if(k=='ending'&&!s.ending&&s.stage[3]==4){
  s.ending=arg==1?'keeper':'dawn'
  if(s.ending=='keeper')s.forge+=2

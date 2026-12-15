@@ -1,0 +1,41 @@
+begin(52,51)
+block(26,39,21,6);block(26,32,16,8)
+block(26,24,13,9,1)
+e(gold[0],26,15,18,10);e(gold[2],26,13,18,8)
+e(gold[4],26,11,18,7);e(ink,26,11,16,5)
+for j in range(5):
+ x=j*7+12;y=16+round(M.sin(j*.78)*4)
+ p(gold[1],x-4,y,x,y+8,x+4,y,x,y+1)
+ l(sun,x-3,y,x,y+5,x+3,y)
+gem(26,27,reds[1],5)
+finish('brazier',26,39,ink)
+for n in range(4):
+ begin(62,128)
+ block(30,114,23,11,1);block(30,103,18,9);block(30,94,12,64,1);block(30,31,20,7);block(30,24,23,6,1)
+ C=reds[n]
+ for j in range(4):
+  x=11+j*13
+  b(bone,x,9,x+2,16);e('ff9526',x,6,2,4);b('ffffba',x,4,x,7)
+ p(C[0],16,32,46,32,46,89,30,105,16,90)
+ p(C[1],17,34,44,34,43,88,30,101,17,89)
+ p(C[2],18,35,36,35,32,91,26,96,19,87)
+ l(gold[4],19,33,19,87,30,98,42,86,42,33)
+ for x in [17,23,30,37,44]:l(sun,x,32,x,36)
+ l(gold[3],30,42,30,86,w=2)
+ gem(30,63,C,9)
+ finish('banner'+str(n),30,114,ink)
+for n in range(3):
+ begin(46,45)
+ for i in range(6):
+  x=r(5,39);y=29+i*2;h=r(6,21)
+  e(wood[0],x,y,4,2)
+  b('a8714b',x-2,y-h,x+2,y);b('ead298',x-2,y-h,x,y);l(bone,x-2,y-h,x+1,y-h)
+  e('ffae24',x,y-h-4,2,3);l(bone,x,y-h-4,x,y-h-2)
+ finish('candles'+str(n),23,34)
+for n in range(4):
+ begin(88,52)
+ for j in range(16):
+  a=j*M.pi/8;u=44+int(38*M.cos(a));v=25+int(19*M.sin(a))
+  e(ink,u,v,5,3);e(reds[n][2],u,v,4,2)
+  l(reds[n][4],u-2,v-1,u+2,v-1)
+ finish('crest'+str(n),44,25)

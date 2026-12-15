@@ -1,3 +1,5 @@
+import {depths,chart,hint} from './depths.js'
+import {lockNames,full} from './locks.js'
 import {Z,TAU,nearby,terrain,dist,river,roads,sites,places,bridges,names,clamp,R} from './world.js'
 import {maxHp,points,need,target,tasks,labels,near,bosses,available} from './game.js'
 import {W,H,X,Y,atlas,sprite} from './render.js'
@@ -79,6 +81,7 @@ function mini(g,p,goal,t){
  c.save();circle(x,y,r-2,'#233734');c.clip()
  const u=r/552
  c.translate(x-p.x*u,y-p.y*u)
+ if(g.s.depth)chart(c,g.s.depth,g.s,u);else{
  for(let a of nearby(p.x,p.y,620))if(a.r>0)circle(a.x*u,a.y*u,a.r*u+2.2,a.s.startsWith('oak')?'#6b5432':'#132829')
  for(let a of roads)line(a.x*u,a.y*u,(a.x+a.u)*u,(a.y+a.v)*u,'#93784a',6)
  for(let v=Math.floor((p.y-610)/32)*32;v<p.y+610;v+=32)line(river(v)*u,v*u,river(v+33)*u,(v+33)*u,'#318792',13)
@@ -86,6 +89,7 @@ function mini(g,p,goal,t){
  for(let a of sites)if(available(g.s,a)&&dist(a,p)<610){
  if(a.type=='camp')sprite(c,'flame0',a.x*u,a.y*u,.49)
  else if(a.type=='chest'||a.type=='fish')diamond(a.x*u,a.y*u,3.6,a.type=='fish'?'#78e5ff':gold)
+ }
  }
  for(let a of g.foes)circle(a.x*u,a.y*u,3,'#fd5347')
  for(let a of g.players)if(a!=p)circle(a.x*u,a.y*u,4,'#6defff')
@@ -125,7 +129,7 @@ export function ui(g,p,t,o){
  words(bosses[boss.boss-1],cx,y-19,small?16:21,ivory,'center',true)
  bar(cx-141,y,282,22,boss.hp/boss.max,['#ff7540','#ce2f36','#761536'])
  }else if(!small){
- let title=names[terrain(p.x,p.y)]
+ let title=depths[s.depth]||names[terrain(p.x,p.y)]
  c.letterSpacing='2px';words(title,cx,39,24,ivory,'center',true);c.letterSpacing='0px'
  for(let i of [-1,1]){
  line(cx+i*10,62,cx+i*100,62,'#d2a660',1.5)
@@ -134,10 +138,12 @@ export function ui(g,p,t,o){
  }
  diamond(cx,62,5,gold,2)
  }
- mini(g,p,goal,t)
+ mini(g,p,hint(s.depth,p,goal),t)
  status(s,p,t)
  let qx=small?15:32,qy=small?101:139
  let quest=goal?tasks[goal.region-1][goal.stage??3]:'Hunt echoes in the ruins'
+ if(s.depth)quest=lockNames[goal.order]||'Find the ascent'
+ else if(goal?.type=='bell'&&!full(s,goal.region))quest='Descend beneath the bell'
  if(g.event)quest=g.event.text||quest
  const shade=c.createLinearGradient(0,qy,285,qy);shade.addColorStop(0,'#07111aca');shade.addColorStop(1,'#07111a00')
  rect(0,qy-19,285,65,shade)
@@ -182,8 +188,8 @@ export function ui(g,p,t,o){
  if(!i&&points(s)>0)circle(x+18,y-19,6,'#ff6434')
  }
  let a=near(g,p)
- if(a){
- let name=labels[a.type]
+ if(a&&(!g.event||a.type=='revive'||a.type=='dial'||a.type=='coal'||a.type=='furnace'||a.type=='rune'&&!g.event.preview)){
+ let name=a.type=='bell'&&!full(s,a.region)?'Descend':labels[a.type]
  let x=touch?w-173:cx,y=touch?h-186:h-143
  if(touch){frame(x,y,69,true);words('Use',x,y,24);button('act',x,y,42)}
  let msg=touch?name:(o.pad?'A':'E')+'   '+name

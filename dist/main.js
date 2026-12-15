@@ -7,6 +7,7 @@ import {network} from './net.js'
 import {unlock,score,sound} from './audio.js'
 const read=k=>{try{return JSON.parse(localStorage.getItem(id+k))}catch{return null}}
 let o={sound:true,music:true,touch:matchMedia('(pointer: coarse)').matches,shake:true,zoom:0,...read('settings'),pad:false,stick:null,note:''}
+let resetting=false
 let local=makeGame(Object.assign(fresh(),read('journey'))),g=local,p=g.players[0]
 let keys={},pressed={},held={},pointers=new Map(),padKeys={},padSlots={},controller=-1,installEvent,noticeUntil=0,dirty=0
 const online=network({
@@ -30,6 +31,7 @@ function notify(t){
  document.querySelector('#live').textContent=t
 }
 function save(){
+ if(resetting)return
  try{
  let {s}=local
  const a=local.players[0]
@@ -56,7 +58,7 @@ function couch(){
 }
 let menu=menus({
  get:()=>({g,p,o,net:online}),clear,save,couch,apply,
- reset(){localStorage.removeItem(id+'journey');location.reload()},
+ reset(){resetting=true;localStorage.removeItem(id+'journey');location.reload()},
  command(k,n){if(online.guest){online.command(k,n);setTimeout(()=>menu.draw(),180)}else command(g,p,k,n)},
  installable:()=>!!installEvent,
  async install(){if(installEvent){await installEvent.prompt();installEvent=null;menu.draw()}}
