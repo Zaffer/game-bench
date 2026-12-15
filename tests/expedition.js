@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import {itinerary} from './tour.js'
 import {policy} from './route.js'
 import {mkdirSync,writeFileSync,existsSync,readFileSync} from 'node:fs'
 import {fresh} from '../dist/game.js'
@@ -34,7 +35,8 @@ if(profile.pad||profile.duo)await p.addInitScript(duo=>{
 p.on('pageerror',e=>log('ERROR',e.stack))
 p.on('console',m=>{if(m.type()=='error')console.error(m.text())})
 let prev='',last=-1,shots=0,begin=Date.now()
-const drive=policy(),name=process.argv[2]||'run'
+const tour=process.argv[3]=='desktop',alternate=process.argv[3]=='wide'
+const drive=tour||alternate?itinerary(tour):policy(),name=process.argv[2]||'run'
 const checkpoint='.playtest/'+name+'-save.json'
 if(existsSync(checkpoint)){
  const data=JSON.parse(readFileSync(checkpoint))
@@ -54,7 +56,7 @@ try{
  await p.keyboard.press('Enter')
  await p.evaluate(()=>pads=control())
  }
- let count=0
+ let count=0,announced=false
  for(;;){
  let s=await p.evaluate(()=>emberwake.read())
  if(count%55==0||s.menu){
@@ -73,9 +75,29 @@ try{
  last=t;let filename='.playtest/'+name+'-'+String(shots++).padStart(3,'0')+'-'+s.world.stage.join('')+'.png'
  await p.screenshot({path:filename.replace('.png',long?'.jpg':'.png')})
  }
- if(s.mainStoryCompleted){log('Main story complete',name,s.world.time,s.world.kills,s.world.ending);break}
+ if(s.mainStoryCompleted&&!announced){
+ log('Main story complete',name,s.world.time,s.world.kills,s.world.ending)
+ announced=true
+ if(!tour)break
+ }
  const i=drive(s)
- if(typeof i=='string'){
+ if(i=='finished'){
+ const w=s.world
+ if(w.rank!=2||w.known.length!=5||!w.relics.every(Boolean)||!w.trained.every(Boolean))throw Error('Tour missed optional progress')
+ writeFileSync(checkpoint,JSON.stringify({world:{...w,hero:[s.player.x,s.player.y,s.player.hp]},shots}))
+ log('Tour complete',name,w.time,w.kills,w.rank,w.bond)
+ await p.screenshot({path:'.playtest/'+name+'-home.jpg'})
+ break
+ }
+ if(i=='cast'){
+ await p.waitForFunction(()=>{
+ const x=parseFloat(document.querySelector('#float').style.left)
+ const z=parseFloat(document.querySelector('#zone').style.left)
+ return x>=z+3&&x<=z+19
+ },null,{timeout:4800})
+ await p.keyboard.press('e')
+ }else if(i=='Tab')await p.keyboard.press('Tab')
+ else if(typeof i=='string'){
  if(profile.pad)await p.evaluate(()=>pads=control())
  if(i=='ending0'&&profile.mode==0){await p.evaluate(()=>emberwake.choose('ending1'));continue}
  await p.evaluate(k=>emberwake.choose(k=='resume'&&!emberwake.read().actions.some(a=>a[0]=='resume')?'back':k),i)
@@ -85,7 +107,7 @@ try{
  }else await p.evaluate(i=>emberwake.run(i,180),i)
  await Bun.sleep(62)
  if(++count%500==0)log('position',s.player.x,s.player.y,s.world.time,s.trial?.text)
- if(s.world.time>2300||count>26000)throw Error('Expedition timeout')
+ if(s.world.time>2300||count>30000)throw Error('Expedition timeout')
  }
  }finally{await browser.close()}
 }
