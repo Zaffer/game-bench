@@ -1,3 +1,4 @@
+import {grid,chambers,room} from './depths.js'
 import {target,near,narratives,available,labels,trialHelp} from './game.js'
 import {nearby,sites,bridges,roads,bank,walkable,dist} from './world.js'
 export function observe(g,p,menu,o){
@@ -7,7 +8,7 @@ export function observe(g,p,menu,o){
 }
 export function tools(read,run){
  window.emberwake=Object.freeze({
- read,run,walkable,world:()=>structuredClone({sites,bridges,roads}),
+ read,run,walkable,world:()=>structuredClone({sites,bridges,roads,depths:grid.map((g,i)=>g&&{rooms:g.links.map((links,n)=>({...room(i,n),links})),chambers:chambers[i]})}),
  choose(action){[...document.querySelectorAll('button:enabled')].find(e=>e.dataset.action==action)?.click()}
  })
 }

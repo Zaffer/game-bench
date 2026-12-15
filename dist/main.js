@@ -1,3 +1,5 @@
+import {prediction} from './predict.js'
+const predict=prediction()
 import {Z,dist,terrain,sites,names,clamp} from './world.js'
 import {id,fresh,makeGame,makePlayer,tick,command,maxHp,target,near,one,freePoint} from './game.js'
 import {render,resize,atlas,X,Y,W,H} from './render.js'
@@ -9,20 +11,22 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(id+k))}catch{return nu
 let o={sound:true,music:true,touch:matchMedia('(pointer: coarse)').matches,shake:true,zoom:0,...read('settings'),pad:false,stick:null,note:''}
 let resetting=false
 let local=makeGame(Object.assign(fresh(),read('journey'))),g=local,p=g.players[0]
-let keys={},pressed={},held={},pointers=new Map(),padKeys={},padSlots={},controller=-1,installEvent,noticeUntil=0,dirty=0
+let keys={},pressed={},held={},pointers=new Map(),padKeys={},padSlots={},keyboardUsed=false,installEvent,noticeUntil=0,dirty=0
 const online=network({
  game:()=>local,
  notice:notify,
  online(){menu.close(true);clear();notify('Party connected')},
- receive(shared,slot,last){
+ receive(shared,slot,last,ack){
+ const prior=p
  g=shared;p=g.players.find(a=>a.slot==slot)||g.players[0]
+ predict.receive(p,ack,prior.remote?prior:null)
  g.sound=sound;g.send=notify
  if(g.s.ending&&g.s.ending!=previousEnd){previousEnd=g.s.ending;menu.open('complete',false)}
  if(p.swing>0&&lastSwing<=0)sound(p.weapon?'bow':'cut')
  if(p.hurt>0&&lastHurt<=0)sound('hurt')
  lastSwing=p.swing;lastHurt=p.hurt
  },
- restore(){g=local;p=g.players[0];menu.close(true);previousEnd=''},
+ restore(){predict.clear();g=local;p=g.players[0];menu.close(true);previousEnd=''},
  screen(name){if(['camp','map','fish','memory','complete'].includes(name))menu.open(name,false)}
 })
 let previousEnd='',lastSwing=0,lastHurt=0
@@ -98,6 +102,7 @@ onkeydown=e=>{
  if(k){e.preventDefault();menu.key(k)}
  return
  }
+ keyboardUsed=true
  if(code=='Enter'&&!online.guest){couch();return}
  let k=(second()&&dual[code])||binds[code]
  if(k||code.startsWith('Arrow'))e.preventDefault()
@@ -138,6 +143,8 @@ hud.onpointermove=e=>{
 }
 hud.onpointerup=hud.onpointercancel=hud.onlostpointercapture=e=>{
  if(o.stick?.id==e.pointerId)o.stick=null
+ let a=pointers.get(e.pointerId)
+ if(a?.mouse&&pressed[a.k])pressed.aim=one(e.clientX/innerWidth*W+X-p.x,(e.clientY/innerHeight*H+Y+14)/Z-p.y)
  pointers.delete(e.pointerId)
 }
 function keyboard(){
@@ -145,11 +152,12 @@ function keyboard(){
  let arrows={x:h('ArrowRight')-h('ArrowLeft'),y:h('ArrowDown')-h('ArrowUp')}
  let i={x:h('KeyD')-h('KeyA')+(o.stick?.u||0),y:h('KeyS')-h('KeyW')+(o.stick?.v||0)}
  let j={...arrows}
+ if(pressed.aim)i.aim=pressed.aim
  if(!second()){i.x+=j.x;i.y+=j.y}
- for(let [code,k] of Object.entries(binds))if(!(second()&&dual[code]))i[k]=!!(keys[code]||pressed[k])
- if(second())for(let [code,k] of Object.entries(dual))j[k.slice(0,-1)]=!!(keys[code]||pressed[k])
+ for(let [code,k] of Object.entries(binds))if(!(second()&&dual[code]))i[k]=!!(i[k]||(['atk','bow'].includes(k)&&keys[code])||pressed[k])
+ if(second())for(let [code,k] of Object.entries(dual))j[k.slice(0,-1)]=!!((['atk2','bow2'].includes(k)&&keys[code])||pressed[k])
  for(let a of pointers.values()){
- i[a.k]=true
+ if(a.k=='atk'||a.k=='bow')i[a.k]=true
  if(a.mouse)i.aim=one(a.x/innerWidth*W+X-p.x,(a.y/innerHeight*H+Y+14)/Z-p.y)
  else if(a.aim)i.aim=a.aim
  }
@@ -168,7 +176,8 @@ function pads(inputs){
  o.pad=true;unlock(o)
  let slot=padSlots[a.index]
  if(slot==null){
- if(!Object.values(padSlots).includes(0))slot=0
+ if(second()&&!Object.values(padSlots).length&&keyboardUsed)slot=1
+ else if(!Object.values(padSlots).includes(0))slot=0
  else if(!online.guest&&!Object.values(padSlots).includes(1)){
  if(!second()){
  if(edge(9)){couch();padSlots[a.index]=1}
@@ -201,7 +210,7 @@ tools(()=>observe(g,p,menu,o), (input={},ms=100)=>{
  for(let k of ['atk','bow','act','pulse','roll','heal'])i[k]=!!input[k]
  external={i,until:performance.now()+clamp(ms,0,3000)}
 })
-let last=0,sendTime=0
+let last=0
 function frame(t){
  let dt=clamp((t-last)*.001,.001,.066);last=t
  if(t>noticeUntil)o.note=''
@@ -209,9 +218,8 @@ function frame(t){
  pads(inputs)
  if(!menu.page&&external&&external.until>=t)inputs[0]=external.i
  if(online.guest){
- if(t-sendTime>28||inputs[0].act||inputs[0].roll||inputs[0].pulse||inputs[0].heal){
- online.input(inputs[0]);sendTime=t
- }
+ const serial=online.input(inputs[0])
+ if(p.remote)predict.frame(p,inputs[0],dt,serial)
  }else if(!menu.page||online.live){
  online.read(inputs)
  let steps=Math.ceil(dt*90)

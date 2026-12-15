@@ -47,6 +47,9 @@ function hero(p,x,y,t,single){
  let k=1-p.swing/.19
  if(single)ellipse(x,y,18,8,'#ffe496a0',true)
  else ellipse(x,y,18,8,['#ff6b4e','#4cfafa','#ea88ff','#ffc545'][p.slot],true)
+ if(p.shield>0){
+ ellipse(x,y-19,26,29,'#76f6ff94',true);ellipse(x,y-19,26,29,'#76f6ff22')
+ }
  if(p.down){sprite(ctx,'hero'+p.slot+'00',x,y-7,.8,1,Math.PI/2);return}
  if(p.inv>0&&Math.sin(t*32)<0)ctx.globalAlpha=.65
  let angle=p.dash?(1-p.dash/.155)*TAU*face:0
@@ -233,7 +236,7 @@ export function render(g,p,t,opts){
  }
  for(let a of g.shots){
  let x=a.x-X,y=a.y*Z-Y-14
- let c=a.own?'#9affff':'#ff5737'
+ let c=a.thorn?'#ffaaff':a.ember?'#ffb035':a.own?'#9affff':'#ff5737'
  if(a.fire)sprite(ctx,'flame0',x,y+15,.5)
  else if(a.wave)ellipse(x,y,18,12,c,true)
  else line(x,y,x-a.vx*.063,y-a.vy*Z*.063,c,3)
@@ -242,7 +245,12 @@ export function render(g,p,t,opts){
  }
  for(let a of g.fx){
  let x=a.x-X,y=a.y*Z-Y
- if(a.k=='ring'){
+ if(a.k=='briar'){
+ sprite(ctx,'plant2',x,y,1.3);glow(x,y-25,36,'230,75,255')
+ }else if(a.k=='echo'){
+ ellipse(x,y,132,132*Z,'#ffc54b8a',true)
+ ellipse(x,y,132*a.d,132*Z*a.d,'#fff3ad',true)
+ }else if(a.k=='ring'){
  let r=a.r*(1-(a.d/a.life)**2);ctx.globalAlpha=clamp(a.d*5,0,1);ctx.lineWidth=3;ellipse(x,y,r,r*Z,a.c,true);ctx.lineWidth=1;ctx.globalAlpha=1
  }else if(a.k=='spark'){ctx.fillStyle=a.c;ctx.fillRect(Math.floor(x),Math.floor(y-a.z),2,2)}
  }

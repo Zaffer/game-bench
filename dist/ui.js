@@ -7,6 +7,7 @@ const hud=document.querySelector('#hud'),c=hud.getContext('2d')
 export const buttons=[]
 const ink='#0b111a',gold='#e3b565',ivory='#fff0c9',dim='#896338'
 let w,h,small,touch
+const capes=['#ff8264','#73e7fc','#efa0ff','#ffd477']
 export function fitHud(isTouch){
  touch=isTouch
  let scale=Math.max(.56,Math.min(innerWidth/1170,innerHeight/700))
@@ -68,7 +69,7 @@ function status(s,a,t){
  rect(77,66,142,5,ink);rect(78,67,s.xp/need(s)*140,3,'#ffbd4e')
  words(Math.ceil(a.hp)+' / '+m,172,23,21)
  for(let [r,color] of [[43,ink],[41,gold],[39,'#82502c'],[36,'#ffe092'],[35,ink]])circle(44,36,r,color)
- c.save();circle(44,36,32,ink);c.clip();sprite(c,'face',44,68,1.13);c.restore()
+ c.save();circle(44,36,32,ink);c.clip();if(a.slot)c.filter='hue-rotate('+[0,182,285,38][a.slot]+'deg)';sprite(c,'face',44,68,1.13);c.restore()
  for(let i of [-1,1])diamond(44+i*40,36,4,ivory)
  diamond(44,77,17,ink);diamond(44,77,15,gold,2);words(s.level,44,77,21)
  if(s.food>0)words('Feast   '+Math.ceil(s.food)+'s',91,83,19,'#94faba','left')
@@ -92,7 +93,7 @@ function mini(g,p,goal,t){
  }
  }
  for(let a of g.foes)circle(a.x*u,a.y*u,3,'#fd5347')
- for(let a of g.players)if(a!=p)circle(a.x*u,a.y*u,4,'#6defff')
+ for(let a of g.players)if(a!=p)circle(a.x*u,a.y*u,4,capes[a.slot])
  c.restore()
  for(let i=0;i<8;i++){
  let a=i*TAU/8;diamond(x+Math.sin(a)*(r+5),y+Math.cos(a)*(r+5),i%2?2.5:4,ivory)
@@ -125,7 +126,7 @@ export function ui(g,p,t,o){
  bg.addColorStop(0,'#04091494');bg.addColorStop(1,'#0a110e00');rect(0,0,w,119,bg)
  let boss=g.foes.find(a=>a.boss)
  if(boss){
- let y=small?170:53
+ let y=small?199:53
  words(bosses[boss.boss-1],cx,y-19,small?16:21,ivory,'center',true)
  bar(cx-141,y,282,22,boss.hp/boss.max,['#ff7540','#ce2f36','#761536'])
  }else if(!small){
@@ -152,17 +153,30 @@ export function ui(g,p,t,o){
  words(quest,qx+18,qy+28,small?20:23,ivory,'left')
  if(goal&&!g.event&&dist(goal,p)>160)words(Math.ceil(dist(p,goal)/10)+' m',qx+18,qy+50,18,'#ebcb90','left')
  button('journal',qx+112,qy+10,36)
- let py=qy+84
+ let py=qy+(small&&boss?145:84)
  for(let a of g.players)if(a!==p){
- words('P'+(a.slot+1),qx,py,20,'#79fafa','left')
- bar(qx+26,py-10,119,20,a.hp/maxHp(s),['#ff7043','#df2847','#9e1827']);py+=26
+ let co=!a.remote&&!p.remote
+ words('P'+(a.slot+1),qx,py,21,capes[a.slot],'left')
+ bar(qx+26,py-10,119,20,a.hp/maxHp(s),['#ff7043','#df2847','#9e1827'])
+ rect(qx+31,py+11,109,4,ink);rect(qx+31,py+11,109*a.mp/100,3,'#4ddcd8')
+ if(co){
+ sprite(c,'icon3',qx+166,py,.65)
+ if(a.pulse>0)words(Math.ceil(a.pulse),qx+166,py,20)
+ if(near(g,a)&&!near(g,p))words((o.pad?'A':'/')+'   '+labels[near(g,a).type],qx+32,py+30,20,ivory,'left')
+ }
+ py+=co?57:34
+ }
+ if(g.players.length>1)for(let a of g.players){
+ let x=(a.x-X)*w/W,y=(a.y*Z-Y-52)*h/H
+ if(a.down)words('Revive  '+Math.ceil(a.down),x,y,22,'#ff9179')
+ else if(!g.foes.some(b=>dist(a,b)<90))words('P'+(a.slot+1),x,y,18,capes[a.slot])
  }
  for(let a of g.fx)if(a.k=='text'){
  c.globalAlpha=clamp(a.d*4,0,1)
  words(a.msg,(a.x-X)*w/W,(a.y*Z-Y-a.z)*h/H,24,a.c);c.globalAlpha=1
  }
  let actions=['atk','bow','roll','pulse','heal']
- let cds=[0,p.mp<13?.1:0,p.roll,p.pulse,p.heal]
+ let cds=[0,p.mp<(s.relics[1]?9:13)?.1:0,p.roll,p.pulse,p.heal]
  if(!touch){
  let size=small?51:64,stride=size+6,y=h-(small?48:62)
  let width=stride*5+17
@@ -198,8 +212,26 @@ export function ui(g,p,t,o){
  button('act',x,y,55)
  }
  if(o.note){
- let y=small?h*.69:h-182
- let width=Math.min(w,Math.max(200,o.note.length*10+46))
- rect(cx-width*.5,y-18,width,38,'#09131cee');words(o.note,cx,y+1,Math.min(23,(w-14)*2/o.note.length),'#ffe39a')
+ let size=small?21:23,limit=Math.min(w-62,760)
+ c.font=size+'px Pixel'
+ let lines=['']
+ for(let k of o.note.split(' ')){
+ let v=lines.at(-1)+' '+k
+ if(c.measureText(v).width>limit)lines.push(k)
+ else lines[lines.length-1]=v.trimStart()
  }
+ let width=Math.max(...lines.map(l=>c.measureText(l).width))+38
+ let y=small?h*.73:h-174
+ if(touch&&!small)y=h-137
+ let top=y-(lines.length-1)*size
+ rect(cx-width*.5,top-16,width,32+(lines.length-1)*size,'#09131ce6')
+ lines.forEach((l,i)=>words(l,cx,top+i*size,size,'#ffe39a'))
+ }
+ if(!touch&&!small&&s.time<35&&!o.note&&!s.kills&&g.players.length==1){
+ let line1=o.pad?'Left stick   Move':'W A S D   Move'
+ let line2=o.pad?'Hold X   Combo':'Hold J   Combo'
+ words(line1,32,h-71,21,ivory,'left')
+ words(line2,32,h-44,21,'#ecc78b','left')
+ }
+ 
 }

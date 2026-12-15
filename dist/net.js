@@ -13,7 +13,7 @@ async function unpack(code,type){
  throw Error('Invalid '+(type=='offer'?'invitation':'reply')+' code')
 }
 export function network(api){
- let guest=false,pending=null,peers=[],shared=null,seq=0
+ let guest=false,pending=null,peers=[],shared=null,seq=0,serial=0
  const send=(peer,data)=>{
  if(peer.dc.readyState=='open'&&peer.dc.bufferedAmount<64000)peer.dc.send(JSON.stringify(data))
  }
@@ -38,7 +38,7 @@ export function network(api){
  let slot=[1,2,3].find(i=>!g.players.some(p=>p.slot==i))
  if(slot==null){remove(peer);return}
  let p=makePlayer(slot,g.players[0].x,g.players[0].y)
- p.remote=true;peer.slot=slot;g.players.push(p)
+ p.hp=g.players[0].hp||100;p.remote=true;peer.slot=slot;g.players.push(p)
  }else guest=true
  peers.push(peer)
  api.online()
@@ -56,17 +56,18 @@ export function network(api){
  const axis=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0
  let next={x:axis(i.x),y:axis(i.y),atk:!!i.atk,bow:!!i.bow}
  if(i.aim)next.aim={x:axis(i.aim.x),y:axis(i.aim.y)}
- for(let k of ['atk','bow','act','pulse','heal','roll'])next[k]=!!(t[k]||i[k])
- peer.input=next;peer.last=performance.now()
+ for(let k of ['act','pulse','heal','roll'])next[k]=!!(t[k]||i[k])
+ peer.input=next;peer.last=performance.now();peer.serial=Number(data.serial)||0
  }
- if(['forge','brew','cook','respec','skill','catch','train'].includes(data.cmd))command(g,p,data.cmd,data.arg)
+ if(['forge','brew','cook','respec','skill','catch','train','song'].includes(data.cmd))command(g,p,data.cmd,data.arg)
  }else if(data.world){
  const a=data.world
  if(!shared)shared=makeGame(a.s)
  let previous=shared.t
  Object.assign(shared,a)
  peer.slot=data.slot
- api.receive(shared,data.slot,previous)
+ api.receive(shared,data.slot,previous,data.ack||0)
+ if(data.menu)api.screen(data.menu)
  }else if(data.note)api.notice(String(data.note).slice(0,130))
  else if(data.menu)api.screen(data.menu)
  }catch{}
@@ -106,22 +107,34 @@ export function network(api){
  let desc=await unpack(code,'offer'),p=create(false);await p.pc.setRemoteDescription(desc)
  return local(p,await p.pc.createAnswer())
  },
- input(i){if(guest&&peers[0])send(peers[0],{input:i})},
+ input(i){if(guest&&peers[0])send(peers[0],{input:i,serial:++serial});return serial},
  command(cmd,arg){if(guest)send(peers[0],{cmd,arg})},
  read(inputs){
  for(let p of peers)if(p.host&&p.input&&performance.now()-p.last<270){
- inputs[p.slot]=p.input
- p.input={...p.input,roll:false,act:false,pulse:false,heal:false,atk:false,bow:false}
+ inputs[p.slot]=p.input;p.ack=p.serial
+ p.input={...p.input,roll:false,act:false,pulse:false,heal:false}
  }
  },
  snapshot(g,t){
- if(guest||!peers.length||t<seq+35)return
+ if(guest||!peers.length||t<seq+31)return
  seq=t
  const {s,players,foes,fx,fox,t:time,event,shots,shake}=g
  const world={s,players,foes,fox,t:time,event,shots,shake,fx:fx.slice(-54)}
- for(let p of peers)send(p,{world,slot:p.slot})
+ for(let p of peers){
+ if(p.dc.bufferedAmount>47000||p.dc.readyState!='open')continue
+ let state={...world}
+ let member=players.find(a=>a.slot==p.slot)
+ const close=a=>Math.abs(a.x-member.x)<1100&&Math.abs(a.y-member.y)<980
+ state.foes=foes.filter(close).slice(-44)
+ state.shots=shots.filter(close).slice(-115)
+ state.fx=state.fx.filter(close)
+ const data={world:state,slot:p.slot,menu:p.menu,ack:p.ack}
+ let msg=JSON.stringify(data,(_,x)=>typeof x=='number'?Math.round(x*1000)/1000:x)
+ if(msg.length>60000){state.fx=[];state.shots=state.shots.slice(0,60);msg=JSON.stringify(data)}
+ if(msg.length<64000){p.dc.send(msg);p.menu=null}
+ }
  },
- broadcast(data,slot){if(!guest)for(let p of peers)if(slot==null||p.slot==slot)send(p,data)},
+ broadcast(data,slot){if(!guest)for(let p of peers)if(slot==null||p.slot==slot){if(data.menu)p.menu=data.menu;else send(p,data)}},
  disconnect(){for(let p of [...peers])remove(p);if(pending)remove(pending)}
  }
 }

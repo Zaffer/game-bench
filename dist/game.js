@@ -16,6 +16,13 @@ export const skills=[
  ['Slipstream','Leave a burning wake behind every roll.'],
  ['Heartwood','Gain 40 maximum health and resist hits during combos.'],
  ['Night harvest','Recover life on every kill. Perfect rolls fill your focus.']]
+export const songs=[
+ ['Unbound','The original pulse.'],
+ ['Ash · Wildfire','Your pulse charges the next three arrows. Each explodes into sparks on impact.'],
+ ['Tide · Haven','Your pulse protects nearby friends and yourself from the next blow.'],
+ ['Thorn · Wild growth','A pulse plants a briar that shoots nearby enemies for six seconds.'],
+ ['Hollow · Reprise','After one second your pulse echoes, striking every enemy in its original circle.']]
+export const songColors=['#6effff','#ff9f35','#67e4ff','#e38aff','#ffe792']
 export const tasks=[
  ['Break the hunters’ siege','Read the cinder stones','Keep the kiln alive','Silence the Kiln Hart'],
  ['Ambush the ferry guard','Follow the rising tide','Catch the river lights','Face the Ferryman'],
@@ -27,7 +34,7 @@ export const narratives=[
  ['The thorns have grown around an empty cradle.','A lullaby, played backwards. It sounds like a call for help.','The last vine snaps. Air rushes into a room sealed for years.','A name blooms in the hush. The keeper’s daughter, Mara, survived.'],
  ['Below the flood line, the towers still shine.','Three voices unlock the sluice. A fourth is still singing.','The villagers walk into the light. Only the keeper remains.','The keeper lowers her crown. “Is my little girl still out there?”']]
 export function fresh(){
- return {time:0,depth:0,bond:0,trained:[false,false,false],caught:[0,0,0,0,0],trick:null,locks:[0,0,0,0,0],relics:[false,false,false,false],stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
+ return {time:0,songs:[0,0,0,0],depth:0,bond:0,trained:[false,false,false],caught:[0,0,0,0,0],trick:null,locks:[0,0,0,0,0],relics:[false,false,false,false],stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
 }
 export function makePlayer(slot,x=0,y=0,hp=100){
  return {x,y,slot,hp,face:1,aim:pt(1,0),cd:0,roll:0,inv:0,dash:0,pulse:0,heal:0,combo:0,chain:0,mp:100,run:0,move:pt(0,0),swing:0,down:0}
@@ -41,7 +48,7 @@ export function target(s){
  return sites.find(a=>a.region==i+1&&(s.stage[i]==3?a.type=='bell':a.type=='trial'&&a.stage==s.stage[i]))
 }
 export const maxHp=s=>100+(s.level-1)*5+(s.skills.includes(4)?40:0)
-export const points=s=>Math.min(6,Math.floor(s.level/2)+s.stage.filter(n=>n==4).length)-s.skills.length
+export const points=s=>Math.max(0,Math.min(6,Math.floor((s.level+1)/3)+s.stage.filter(n=>n==4).length)-s.skills.length)
 export const need=s=>50+25*s.level
 export const cap=s=>3+(s.forge>=2?1:0)
 const baseHP=[86,68,152,265,210,145]
@@ -64,7 +71,7 @@ export function earn(g,xp,coins){
  g.send('Level '+s.level+(points(s)>0?'  ·  Choose a gift in your journal':'  ·  Vitality restored'))
  }
 }
-function move(a,x,y,r=7){
+export function move(a,x,y,r=7){
  if(walkable(a.x+x,a.y+y,r)){a.x+=x;a.y+=y;return}
  const speed=len(x,y)
  if(speed<.0001)return
@@ -123,6 +130,9 @@ export function hit(g,a,dmg,v=pt(0,0),force=3){
 }
 export function hurt(g,p,amount,v){
  if(p.hp<=0)return
+ if(!p.inv&&p.shield>0){
+ p.shield=0;p.inv=.46;ring(g,p,'#9befff',53);float(g,p,'Guard','#9befff');g.sound('heal');return
+ }
  if(p.inv>0){
  if(p.dash>.045&&!p.perfect){
  p.perfect=true;p.roll=.14;p.mp=g.s.skills.includes(5)?100:Math.min(100,p.mp+33)
@@ -143,8 +153,8 @@ function closest(a,arr,max=1e6){
  return best
 }
 function tickHero(g,p,i,dt){
- let {s}=g
- for(let k of ['cd','roll','inv','dash','pulse','heal','chain','swing','hurt','down','buffer'])p[k]=Math.max(0,(p[k]||0)-dt)
+ let {s}=g,song=s.songs[p.slot]
+ for(let k of ['cd','roll','inv','dash','pulse','heal','chain','swing','hurt','down','buffer','shield'])p[k]=Math.max(0,(p[k]||0)-dt)
  if(p.hp<=0){
  if(!p.down){
  let ally=g.players.find(o=>o.hp>0)
@@ -182,15 +192,19 @@ function tickHero(g,p,i,dt){
  if(speed)p.run+=step*.095
  else p.run=0
  }
- if(!p.dash&&p.cd<=0&&(i.atk||i.bow)){
+ if(i.atk||i.bow){p.bufferAttack=.108;p.shoot=!!i.bow}
+ else p.bufferAttack=Math.max(0,(p.bufferAttack||0)-dt)
+ if(!p.dash&&p.cd<=0&&p.bufferAttack>0){
+ p.bufferAttack=0
  let power=(1+s.forge*.105+(s.level-1)*.022)*(s.food>0?1.2:1)
  let cost=s.relics[1]?9:13
- if(i.bow&&p.mp>=cost){
+ if(p.shoot&&p.mp>=cost){
  p.mp-=cost;p.cd=.245;p.aim=aim;p.swing=.16;p.weapon=1
- shot(g,p,aim,418,23*power,true,{life:.94})
+ shot(g,p,aim,418,23*power,true,{life:.94,ember:p.hot>0})
+ if(p.hot>0)p.hot--
  if(s.skills.includes(1))fan(g,p,aim,2,.42,401,15*power,true,{life:.91})
  g.sound('bow')
- }else if(i.atk){
+ }else if(!p.shoot||i.atk){
  p.combo=p.chain?(p.combo+1)%3:0;p.chain=.72;p.weapon=0;p.aim=aim
  let heavy=p.combo==2
  p.swing=.19;p.cd=heavy?.34:.22
@@ -207,7 +221,11 @@ function tickHero(g,p,i,dt){
  }}
  if(i.pulse&&p.pulse<=0){
  p.pulse=s.skills.includes(2)?4:6;p.mp=100
- ring(g,p,'#72ffff',132,.42);ring(g,p,'#fff7cc',120,.28);scatter(g,p,'#95ffff',26)
+ if(song==1)p.hot=3
+ if(song==2)for(let a of g.players)if(a.hp>0&&dist(p,a)<225){a.shield=9;ring(g,a,'#a3ffff',37)}
+ if(song==3)g.fx.push({k:'briar',x:p.x,y:p.y,d:6,next:0})
+ if(song==4)g.fx.push({k:'echo',x:p.x,y:p.y,d:1})
+ ring(g,p,songColors[song],132,.42);ring(g,p,'#fff7cc',120,.28);scatter(g,p,'#95ffff',26)
  for(let a of g.foes)if(dist(p,a)<132){
  hit(g,a,42+s.forge*6,dir(p,a),20)
  if(!a.boss)a.stun=1.1
@@ -336,11 +354,20 @@ function recover(g){
 export function tick(g,inputs,dt){
  const {s}=g
  g.shake=Math.max(0,g.shake-19*dt)
- if(g.stop>0){g.stop-=dt;return}
+ if(g.stop>0&&g.players.length==1){
+ g.stop-=dt
+ for(let k of ['atk','bow','act','heal','roll','pulse'])if(inputs[0]?.[k])(g.pending??={})[k]=true
+ return
+ }
+ if(g.pending){Object.assign(inputs[0]??={},g.pending);g.pending=null}
+ g.stop=0
  g.t+=dt;s.time+=dt;s.food=Math.max(0,s.food-dt)
  let p=g.players[0]
  for(let a of g.players)tickHero(g,a,inputs[a.slot]||{},dt)
- for(let a of g.players.slice(1))if(!a.remote&&dist(a,p)>315){Object.assign(a,freePoint(p));ring(g,a,'#87eaff',30)}
+ for(let a of g.players.slice(1))if(!a.remote&&dist(a,p)>315){
+ let v=dir(p,a)
+ Object.assign(a,freePoint(pt(p.x+v.x*74,p.y+v.y*74)));ring(g,a,'#87eaff',30)
+ }
  follow(g,dt)
  let heroes=g.players.filter(a=>a.hp>0)
  for(let a of heroes)for(let [i,b] of packs.entries())if(dist(a,b)<372&&!(i in g.packs)){
@@ -353,7 +380,13 @@ export function tick(g,inputs,dt){
  a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt
  for(let b of a.own?g.foes:heroes)if(!b.ward&&dist(a,b)<(a.wave?28:a.fire?22:b.boss?30:16)&&!a.hits?.includes(b.id)){
  let v=one(a.vx,a.vy)
- if(a.own)hit(g,b,a.dmg,v)
+ if(a.own){
+ hit(g,b,a.dmg,v)
+ if(a.ember){
+ ring(g,b,'#ff973c',83);scatter(g,b,'#ffba62',12)
+ for(let q of g.foes)if(dist(q,b)<83)hit(g,q,24,dir(b,q))
+ }
+ }
  else hurt(g,b,a.dmg,v)
  if(a.wave)a.hits.push(b.id)
  else{a.life=0;break}
@@ -363,6 +396,15 @@ export function tick(g,inputs,dt){
  for(let i in g.packs)if((s.ending||s.time-g.packs[i]>360)&&!g.foes.some(a=>a.pack==i)&&heroes.every(b=>dist(b,packs[i])>650))delete g.packs[i]
  for(let a of g.fx){
  a.d-=dt
+ if(a.k=='briar'&&a.next<g.t){
+ const b=closest(a,g.foes.filter(b=>b.hp>0&&!b.ward),240)
+ if(b){shot(g,a,dir(a,b),312,21,true,{thorn:true});a.next=g.t+.56}
+ }
+ if(a.k=='echo'&&a.d<=0){
+ ring(g,a,'#ffe792',132)
+ for(let q of g.foes)if(dist(a,q)<132)hit(g,q,79,dir(a,q))
+ g.sound('pulse')
+ }
  if(a.k=='spark'){a.x+=a.vx*dt;a.z-=a.vy*dt;a.vy+=295*dt}
  if(a.k=='text')a.z+=dt*30
  }
@@ -461,6 +503,7 @@ function victory(g){
  s.stage[region-1]++
  s.history.push([region,stage])
  earn(g,60+stage*20,18+stage*6)
+ if(stage==3)for(let a of g.players)if(!s.songs[a.slot])s.songs[a.slot]=region
  if(stage==3&&region<4)s.goal=s.stage.findIndex(n=>n<4)
  g.menu(region==4&&stage==3?'choice':'memory',0)
  }
@@ -590,6 +633,13 @@ export function command(g,p,k,arg){
  const {s}=g
  if(!Number.isInteger(arg))arg=0
  if(k=='goal'&&!s.depth&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
+ else if(k=='song'&&arg>=0&&arg<40){
+ let slot=arg>>3,n=arg%8
+ let member=g.players.find(b=>b.slot==slot)
+ if(member&&(member===p||p.slot==0&&!member.remote)&&(n==0||s.stage[n-1]==4)){
+ s.songs[slot]=n;member.hot=0;g.sound('note'+(n%3))
+ }
+ }
  else if(k=='skill'&&arg>=0&&arg<skills.length&&points(s)>0&&!s.skills.includes(arg)){
  s.skills.push(arg);if(arg==4)for(let b of g.players)b.hp+=40;g.sound('win')
  }

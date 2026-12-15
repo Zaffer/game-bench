@@ -2,7 +2,7 @@ import {tricks,level} from './pip.js'
 import {sprite} from './render.js'
 import {depths,chart,origin} from './depths.js'
 import {lockHelp,lockNames,relics,full} from './locks.js'
-import {id,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
+import {id,songs,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
 import {terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './world.js'
 const root=document.querySelector('#screen')
 const fish=['Copperfin','Moon trout','Glass eel','Crown carp','Star pike']
@@ -113,7 +113,16 @@ export function menus(api){
  content+=cell('<b>'+names[i+1]+'  ·  '+tasks[i][n]+'</b>'+note(g.event?trialHelp[g.event.region-1][Math.min(g.event.stage,3)]:goal.type=='bell'&&!full(s,goal.region)?'Descend through the bell to open three seals. Follow the gold marker through the passages.':s.stage[3]==4?'Return to the Hollow Bell to answer the keeper.':trialHelp[i][n]))
  }
  content+=row(btn('gifts','Gifts  ·  '+points(s)+' available'),btn('story','Memories  ·  '+s.history.length))
- +heading('Choose a trail')+bells.map((b,i)=>btn('goal'+i,b+' Bell   ·   '+s.stage[i]+' / 4',s.stage[i]>=4?'Released':i==3&&!completed(s)?'Free the other three voices':tasks[i][s.stage[i]],s.stage[i]>=4||i==3&&!completed(s)||!!g.event||!!s.depth,s.goal==i)).join('')+exit
+ +btn('songs','Bell songs','Tune your pulse with a freed voice')+heading('Choose a trail')+bells.map((b,i)=>btn('goal'+i,b+' Bell   ·   '+s.stage[i]+' / 4',s.stage[i]>=4?'Released':i==3&&!completed(s)?'Free the other three voices':tasks[i][s.stage[i]],s.stage[i]>=4||i==3&&!completed(s)||!!g.event||!!s.depth,s.goal==i)).join('')+exit
+ }
+ if(page=='songs'||page=='songs2'){
+ let slot=page=='songs2'?1:p.slot
+ const localPair=g.players.some(a=>a.slot==1&&!a.remote)&&!net.guest
+ sub='Pulse  ·  Player '+(slot+1)
+ title='Bell songs'
+ content=(localPair?row(btn('songs','Player 1','',false,slot==0),btn('songs2','Player 2','',false,slot==1)):'')
+ +songs.map(([n,d],i)=>btn('song'+(8*slot+i),n,s.stage[i-1]==4||!i?d:'Free the '+bells[i-1]+' Bell',!!i&&s.stage[i-1]!=4,s.songs[slot]==i)).join('')
+ +exit
  }
  if(page=='story'){
  title='Memories'
@@ -126,20 +135,20 @@ export function menus(api){
  }
  if(page=='bag'){
  title='Field pack'
- content=tabs+info()+heading('Carried supplies')+cell(s.bag.map((n,i)=>herbs[i]+' × '+n).join('　 '))+heading('River catch')+row(...s.fish.map((n,i)=>'<div class="fish">'+picture('fish'+i,64,47)+(s.caught[i]?fish[i]:'?')+'<br>× '+n+'</div>'))+btn('pip','Pip  ·  Bond '+level(s))
+ content=tabs+info()+heading('Carried supplies')+cell(s.bag.map((n,i)=>'<span style="display:inline-block;width:50%">'+herbs[i]+' × '+n+'</span>').join(''))+heading('River catch')+row(...s.fish.map((n,i)=>'<div class="fish">'+picture('fish'+i,64,47)+(s.caught[i]?fish[i]:'?')+'<br>× '+n+'</div>'))+btn('pip','Pip  ·  Bond '+level(s))
  +heading('Relics')+note(s.relics.some(Boolean)?s.relics.map((yes,i)=>yes?relics[i].join(' · '):'').filter(Boolean).join('<br>'):'Seek blue islands beneath the bells.')+heading('Equipment')+note('Bellsteel  +'+s.forge+'   ·   '+s.potions+' tonics   ·   '+s.kills+' foes slain')
  +note(s.food>0?'Feast active for '+Math.ceil(s.food)+' seconds.':'Cook a feast at any campfire to raise damage and focus recovery.')+exit
  }
  if(page=='gifts'){
  title='Gifts of the vale'
- content=info()+note(points(s)+' gift points  ·  Earn a point at even levels and when a bell falls quiet. Redistribute at a fire.')
+ content=info()+note(points(s)+' gift points  ·  Earn points at levels 2, 5, 8 and beyond, and when a bell falls quiet. Redistribute at a fire.')
  +skills.map(([n,d],i)=>btn('skill'+i,(s.skills.includes(i)?'◆  ':'')+n,d,!points(s)||s.skills.includes(i),s.skills.includes(i))).join('')+exit
  }
  if(page=='memory'){
  let [r,j]=s.history.at(-1)
  sub=names[r];title=bells[r-1]+'  ·  '+(j+1)+' / 4'
  let a=target(s)
- content=picture(j==3?'boss'+r+'0':j==2?'bell'+(r-1):j==1?'brazier':'gate'+(r-1),j==3?176:j==2?98:j==1?52:112,j==3?158:j==2?136:j==1?52:164)+cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(points(s)>0?btn('gifts','Choose a gift'):'')
+ content=picture(j==3?'boss'+r+'0':j==2?'bell'+(r-1):j==1?'brazier':'gate'+(r-1),j==3?176:j==2?98:j==1?52:112,j==3?158:j==2?136:j==1?52:164)+cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(j==3?btn('songs','New song  ·  '+bells[r-1]):'')+(points(s)>0?btn('gifts','Choose a gift'):'')
  }
  if(page=='choice'){
  sub='The Hollow Bell';title='One last sound'
@@ -290,7 +299,7 @@ export function menus(api){
  }else{cast.result=null;cast.msg='Slipped away  ·  Try again';cast.n=0}
  draw();return
  }
- let match=k.match(/^(skill|goal|travel|ending|train)(\d)$/)
+ let match=k.match(/^(skill|goal|travel|ending|train|song)(\d)$/)
  if(match||['cook','forge','brew','recall','respec'].includes(k)){
  let op=match?match[1]:k
  api.command(op,match?+match[2]:0)
