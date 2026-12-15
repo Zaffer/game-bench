@@ -45,4 +45,4 @@ For online play, the host selects **Invite online**. Send the private invitation
 - The pixel atlas is already checked in. To regenerate it after art changes use `python3 art/paint.py` with Pillow, then rebuild. The renderer uses Canvas 2D and an OffscreenCanvas worker. Sounds and the score are synthesized locally.
 - `bun run test` runs the scored regression suite. Browser probes use the system Chrome binary at `/usr/bin/google-chrome`, local loopback and Playwright Core. The scene probe uses Python and Pillow. Results go to `.playtest/judge.json`.
 - `bun tests/expedition.js journey` runs an on-foot Chrome campaign with checkpoints. Use a different final argument for a new recording. `bun tests/soak.js couch phone gamepad wide desktop` runs extended input and display profiles. `bun tests/profile.js` measures frames.
-- [Agent controls](dist/AGENTS.md) and [production plan](PLAN.md) describe the interface and scoring criteria.
+- [Agent controls](dist/AGENTS.md), [production plan](PLAN.md) and [playtest report](QA.md) cover the interface, scoring criteria and test results.
