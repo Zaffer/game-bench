@@ -1,3 +1,4 @@
+import {follow,train} from './pip.js'
 import {enter,relocate,full,underground,tickDepth,useDepth,tickTraps} from './locks.js'
 import {underways} from './world.js'
 import {random,walkable,terrain,nearby,dist,len,clamp,pt,TAU,sites,camps,packs,places,chapters,bells,names,river,bank} from './world.js'
@@ -26,7 +27,7 @@ export const narratives=[
  ['The thorns have grown around an empty cradle.','A lullaby, played backwards. It sounds like a call for help.','The last vine snaps. Air rushes into a room sealed for years.','A name blooms in the hush. The keeper’s daughter, Mara, survived.'],
  ['Below the flood line, the towers still shine.','Three voices unlock the sluice. A fourth is still singing.','The villagers walk into the light. Only the keeper remains.','The keeper lowers her crown. “Is my little girl still out there?”']]
 export function fresh(){
- return {time:0,depth:0,locks:[0,0,0,0,0],relics:[false,false,false,false],stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
+ return {time:0,depth:0,bond:0,trained:[false,false,false],caught:[0,0,0,0,0],trick:null,locks:[0,0,0,0,0],relics:[false,false,false,false],stage:[0,0,0,0],bag:[1,1,0,1],fish:[0,0,0,0,0],coins:0,xp:0,level:1,kills:0,known:[0],taken:{},skills:[],forge:0,potions:3,food:0,ending:'',rank:0,goal:0,mode:1,discover:{},history:[],lastCamp:0,hero:[0,0,100],visits:0}
 }
 export function makePlayer(slot,x=0,y=0,hp=100){
  return {x,y,slot,hp,face:1,aim:pt(1,0),cd:0,roll:0,inv:0,dash:0,pulse:0,heal:0,combo:0,chain:0,mp:100,run:0,move:pt(0,0),swing:0,down:0}
@@ -99,7 +100,7 @@ export function fan(g,a,v,n,angle,speed,dmg,own=false,extra){
  let t=Math.atan2(v.y,v.x)
  for(let i=0;i<n;i++)shot(g,a,polar(pt(0,0),1,t+(i-(n-1)*.5)*angle),speed,dmg,own,extra)
 }
-function hit(g,a,dmg,v=pt(0,0),force=3){
+export function hit(g,a,dmg,v=pt(0,0),force=3){
  if(a.hp<=0)return
  if(a.ward)return
  let damage=Math.round(dmg*(a.phase=='rest'&&a.boss?1.28:1))
@@ -340,10 +341,7 @@ export function tick(g,inputs,dt){
  let p=g.players[0]
  for(let a of g.players)tickHero(g,a,inputs[a.slot]||{},dt)
  for(let a of g.players.slice(1))if(!a.remote&&dist(a,p)>315){Object.assign(a,freePoint(p));ring(g,a,'#87eaff',30)}
- let v=dir(g.fox,p),d=dist(g.fox,p)
- if(d>330)Object.assign(g.fox,pt(p.x+35,p.y+30))
- if(d>65){g.fox.x+=v.x*dt*162;g.fox.y+=v.y*dt*162;g.fox.face=Math.sign(v.x)}
- g.fox.run=d>65?Math.floor(g.t*10)%4:0
+ follow(g,dt)
  let heroes=g.players.filter(a=>a.hp>0)
  for(let a of heroes)for(let [i,b] of packs.entries())if(dist(a,b)<372&&!(i in g.packs)){
  g.packs[i]=s.time
@@ -604,8 +602,9 @@ export function command(g,p,k,arg){
  g.sound('win');g.menu('complete',0)
  }
  else if(k=='catch'&&near(g,p)?.type=='fish'&&arg>=0&&arg<5){
- s.fish[arg]++;earn(g,s.fish[arg]==1?40:12,6+arg*2);burst(g,p)
+ s.fish[arg]++;s.caught[arg]++;earn(g,s.caught[arg]==1?40:7,6+arg*2);burst(g,p)
  }
+ else if(k=='train'&&(s.trained[arg]||camps.some(a=>dist(p,a)<60)))train(g,arg)
  else if(camps.some(a=>dist(p,a)<60)){
  if(k=='travel'&&s.known.includes(arg)){
  s.lastCamp=arg;recover(g)

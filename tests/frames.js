@@ -1,8 +1,10 @@
+import {serve} from './server.js'
+const {server,url}=serve()
 import {chromium} from 'playwright-core'
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']})
 const p=await browser.newPage({viewport:{width:1280,height:720}})
 p.on('pageerror',console.error)
-await p.goto('http://127.0.0.1:8140/')
+await p.goto(url)
 await p.waitForFunction(()=>window.emberwake)
 await p.waitForTimeout(700)
 let frames=await p.evaluate(async()=>{
@@ -24,4 +26,4 @@ for(let group of [frames.filter(f=>f[0]<1100),frames.filter(f=>f[0]>1100)]){
  console.log('frames',samples.length,'median',samples[Math.floor(samples.length*.5)],'95th',samples[Math.ceil(samples.length*.95)-1],'peak',samples.at(-1), 'endX',group.at(-1)[2])
 }
 await p.screenshot({path:'.playtest/road.png'})
-await browser.close()
+await browser.close();server.stop()

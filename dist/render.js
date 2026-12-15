@@ -137,7 +137,12 @@ export function render(g,p,t,opts){
  for(let a of objects){
  let x=Math.round(a.x-X),y=Math.round(a.y*Z-Y),s=a.s
  if(a.slot!=null){hero(a,x,y,t,g.players.length==1);continue}
- if(a==g.fox){sprite(ctx,'fox'+a.run,x,y,.86,a.face||-1);continue}
+ if(a==g.fox){
+ if(a.lock||a.run)sprite(ctx,'leap'+Math.floor(t*17)%8,x,y-Math.round(2+Math.cos(t*15)*2),.8,a.face||-1)
+ else sprite(ctx,'fox'+(a.run||0),x,y,.86,a.face||-1)
+ if(a.joy>0)sprite(ctx,'heart',x,y-36+(a.joy-1)*13,.53)
+ continue
+ }
  if(a.phase){
  let sc=a.boss?.94:a.captain?1.5:a.elite?1.19:1
  if(a.hit>0)ctx.filter='brightness(270%)'

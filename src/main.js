@@ -112,6 +112,7 @@ hud.onpointerdown=e=>{
  o.pad=false
  if(e.pointerType=='touch'&&!o.touch){o.touch=true;apply()}
  hud.setPointerCapture(e.pointerId)
+ e.preventDefault()
  let {clientX:x,clientY:y,pointerId:id}=e
  let button=at(x,y)
  if(button){

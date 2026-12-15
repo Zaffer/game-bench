@@ -37,3 +37,14 @@ textarea{user-select:all;-webkit-user-select:all;font:15px monospace;height:75px
  section{padding:12px 18px;font-size:20px} h1{font-size:22px;margin:3px 20px}h3{font-size:10px}
  button{padding:7px;margin:4px 0}h2{margin:9px 0}p{margin:7px 0}
 }
+section canvas.art{width:90px;height:auto;background:none;border:none}
+.fish{min-width:0;color:var(--soft);font-size:.82em}
+.fish canvas.art{width:100%;max-width:73px}
+.heroArt{display:flex;align-items:flex-end;justify-content:center;gap:0;margin:0 auto 14px;background:radial-gradient(ellipse 120px 55px at bottom,#fda8402b,#794c3800)}
+.heroArt canvas.art{width:85px;margin:0 -6px}
+.heroArt canvas.art+canvas{width:67px}
+section{background:radial-gradient(ellipse at top,#34444a55,transparent 60%),linear-gradient(160deg,#1c2b36,#0f1924 44%,#14252c)}
+h1::before,h1::after{display:inline-block;content:"";width:7px;height:7px;background:#ddb668;box-shadow:0 0 0 2px #1d2630,0 0 0 3px #b5884a;transform:rotate(45deg);margin:0 14px 5px}
+h1{line-height:1.25}
+@media(max-width:500px){h1{font-size:22px;margin:7px 27px}h1::before,h1::after{display:none}}
+@media(max-height:600px){.heroArt{display:none} section canvas.art{max-width:55px}}

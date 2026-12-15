@@ -1,3 +1,5 @@
+import {serve} from './server.js'
+const {server,url}=serve()
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
@@ -9,7 +11,7 @@ async function start(opts={}){
  page.setDefaultTimeout(5500)
  page.on('pageerror',e=>{console.error('pageerror',e);errors.push(e)})
  page.on('console',e=>{if(e.type()=='error')console.error(e.text())})
- await page.goto('http://127.0.0.1:8140/')
+ await page.goto(url)
  await page.waitForFunction(()=>window.emberwake)
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
  return page
@@ -32,8 +34,9 @@ for(let k of ['settings','help','map','journal','party']){
  await click(p,'reset');await press(p,'Escape')
  }
  if(k=='journal'){
- for(let a of ['story','gifts','bag']){await click(p,a);await shot(p,a);await press(p,'Escape')}
+ for(let a of ['story','gifts']){await click(p,a);await shot(p,a);await press(p,'Escape')}
  }
+ if(k=='journal'){await click(p,'bag');await shot(p,'bag');await click(p,'pip');await shot(p,'pip');await press(p,'Escape')}
  await press(p,'Escape')
  assert.equal((await read(p)).menu,'pause')
 }
@@ -91,4 +94,4 @@ await shot(p,'mobilePause')
 await p.close()
 assert.equal(errors.length,0)
 console.log('PASS')
-}finally{await browser.close()}
+}finally{await browser.close();server.stop()}

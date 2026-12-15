@@ -1,3 +1,5 @@
+import {tricks,level} from './pip.js'
+import {sprite} from './render.js'
 import {depths,chart,origin} from './depths.js'
 import {lockHelp,lockNames,relics,full} from './locks.js'
 import {id,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
@@ -5,6 +7,9 @@ import {terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './wor
 const root=document.querySelector('#screen')
 const fish=['Copperfin','Moon trout','Glass eel','Crown carp','Star pike']
 const btn=(k,t,small='',d=false,active=false)=>'<button data-action="'+k+'" '+(d?'disabled':'')+(active?' class="active"':'')+'>'+t+(small?'<small>'+small+'</small>':'')+'</button>'
+function picture(name,width,height){
+ return '<canvas aria-hidden="true" class="art" width="'+width+'" height="'+height+'" data-sprite="'+name+'"></canvas>'
+}
 const row=(...b)=>'<div class="row">'+b.join('')+'</div>'
 const note=t=>'<p>'+t+'</p>',heading=t=>'<h2>'+t+'</h2>',cell=t=>'<div class="cell">'+t+'</div>'
 function map(g,p){
@@ -41,24 +46,28 @@ function map(g,p){
  for(let a of g.players){dot(a.x*m,a.y*m,6,'#13202b');dot(a.x*m,a.y*m,4,a==p?'#fff':'#7bfff8')}
 }
 export function menus(api){
- let page='',back=[],focus=-1,cast=null,connection='',status='',last=''
+ let page='',back=[],focus=-1,cast=null,connection='',status=''
  function open(name,remember=true){
- if(remember&&page&&name!=page)back.push(page)
+ if(remember&&page&&name!=page){
+ if(['map','bag','journal'].includes(name)&&['map','bag','journal'].includes(page)){
+ if(back.at(-1)==name)back.pop()
+ }else back.push(page)
+ }
  if(!remember)back=[]
  if(page!=name){focus=-1;cast=null}
  page=name
  api.clear();draw()
  }
  function close(all=false){
- if(!all&&back.length){open(back.pop(),falseBack());return}
+ if(!all&&page=='choice')return
+ if(!all&&back.length){page='';open(back.pop());return}
  page='';root.hidden=true;root.innerHTML='';back=[];api.clear();api.save()
  }
- function falseBack(){page='';return true}
  function draw(){
  const {g,p,o,net}=api.get(),s=g.s
  if(!page)return
- let a=near(g,p),mode=['Story','Adventure','Tempest'][s.mode]
- let title='',content='',sub='Emberwake Vale',lock=false
+ let mode=['Story','Adventure','Tempest'][s.mode]
+ let title='',content='',sub='Emberwake Vale',lock=page=='choice'
  const help=btn('help','Controls & field guide')
  const exit=btn('back',back.length?'Back':'Return to the vale')
  const info=()=>'<h3>Level '+s.level+'   ·   '+s.xp+' / '+need(s)+' XP   ·   '+s.coins+' crowns</h3>'
@@ -66,9 +75,9 @@ export function menus(api){
  if(page=='pause'){
  title='The Hollow Bell'
  sub=net.live?'Online  ·  World active':'Emberwake Vale'
- content=btn('resume','Resume')+row(btn('journal','Journal'),btn('map','Map'),btn('party','Party'))+help+row(btn('settings','Settings'),btn('fullscreen',document.fullscreenElement?'Windowed':'Fullscreen'))
+ content='<div class="heroArt">'+picture('hero000',48,44)+picture('fox0',40,32)+'</div>'+btn('resume','Resume')+row(btn('journal','Journal'),btn('map','Map'),btn('party','Party'))+help+row(btn('settings','Settings'),btn('fullscreen',document.fullscreenElement?'Windowed':'Fullscreen'))
  if(api.installable())content+=btn('install','Install Emberwake Vale')
- content+=row(btn('recall','Return to fire','Ends the current journey to camp',!!g.event||net.guest),btn('exit','Save & exit'))
+ content+=row(btn('recall','Return to fire','Regroup at the last camp',!!g.event||net.guest),btn('exit','Save & exit'))
  }
  if(page=='settings'){
  title='Settings'
@@ -84,6 +93,7 @@ export function menus(api){
  content=note('Follow the golden diamond to a trial. Use the marked structure to begin. Open the map to change your route.')
  +'<table>'+[['Move','WASD','Left stick'],['Aim','Mouse','Right stick'],['Cut · hold for a combo','J / Click','X'],['Shoot · uses focus','K / Right click','RT'],['Roll through danger','Space','B'],['Pulse · reflect bolts','Q','Y'],['Drink a tonic','F','LB'],['Use · revive','E','A'],['Journal · map','Tab / M','View'],['Party · menu','P / Esc','Start']].map(([a,b,d])=>'<tr><td>'+a+'</td><td>'+b+'</td><td>'+d+'</td></tr>').join('')+'</table>'
  +note('Hold attack for automatic strikes. Without manual aim you target the nearest foe. A third cut staggers enemies. A last-second roll resets its cooldown. Pulse refills focus and reflects shots.')
+ +note('Below a bell, follow the diamond from island to island. Cross hot bridges between flashes. In the cipher room each brazier flips both neighbors. Each passage hides a relic.')
  +note('Touch the left half to move. Hold the sword or bow and drag to aim. Tap a nearby use prompt or the Use button.')
  +note('Rest at fires to heal, replenish tonics, cook, improve equipment and travel. Find herbs and caches off the road. Blue ripples mark fishing spots.')
  +note('Fallen friends can be revived with Use. If the party falls, you return to your fire with progress intact. Your world saves on this device.')
@@ -116,7 +126,7 @@ export function menus(api){
  }
  if(page=='bag'){
  title='Field pack'
- content=tabs+info()+heading('Carried supplies')+cell(s.bag.map((n,i)=>herbs[i]+' × '+n).join('　 '))+heading('River catch')+cell(s.fish.map((n,i)=>fish[i]+' × '+n).join('　 '))
+ content=tabs+info()+heading('Carried supplies')+cell(s.bag.map((n,i)=>herbs[i]+' × '+n).join('　 '))+heading('River catch')+row(...s.fish.map((n,i)=>'<div class="fish">'+picture('fish'+i,64,47)+(s.caught[i]?fish[i]:'?')+'<br>× '+n+'</div>'))+btn('pip','Pip  ·  Bond '+level(s))
  +heading('Relics')+note(s.relics.some(Boolean)?s.relics.map((yes,i)=>yes?relics[i].join(' · '):'').filter(Boolean).join('<br>'):'Seek blue islands beneath the bells.')+heading('Equipment')+note('Bellsteel  +'+s.forge+'   ·   '+s.potions+' tonics   ·   '+s.kills+' foes slain')
  +note(s.food>0?'Feast active for '+Math.ceil(s.food)+' seconds.':'Cook a feast at any campfire to raise damage and focus recovery.')+exit
  }
@@ -129,17 +139,17 @@ export function menus(api){
  let [r,j]=s.history.at(-1)
  sub=names[r];title=bells[r-1]+'  ·  '+(j+1)+' / 4'
  let a=target(s)
- content=cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(points(s)>0?btn('gifts','Choose a gift'):'')
+ content=picture(j==3?'boss'+r+'0':j==2?'bell'+(r-1):j==1?'brazier':'gate'+(r-1),j==3?176:j==2?98:j==1?52:112,j==3?158:j==2?136:j==1?52:164)+cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(points(s)>0?btn('gifts','Choose a gift'):'')
  }
  if(page=='choice'){
  sub='The Hollow Bell';title='One last sound'
- content=note('“Is my little girl still out there?”')+note('You show the keeper the ferryman’s mark. Mara lived. Her mother can finally let go.')
+ content=picture('boss40',168,154)+note('“Is my little girl still out there?”')+note('You show the keeper the ferryman’s mark. Mara lived. Her mother can finally let go.')
  +btn('ending0','Ring in the dawn','Release the keeper. Gain five levels.')
  +btn('ending1','Take her watch','Carry the bell yourself. Gain two forge ranks.')
  }
  if(page=='complete'){
  sub='Main story complete';title=s.ending=='keeper'?'The new keeper':'A morning at last'
- content=note(s.ending=='keeper'?'She sets the bronze crown in your hands. A thousand windows go dark beneath the water. Above it, Mara lights one for you.':'The last note breaks over the water. At a little house downstream, an old woman wakes to her mother’s voice and opens the shutters.')
+ content='<div class="heroArt">'+picture('hero000',48,44)+picture('fox0',40,32)+'</div>'+note(s.ending=='keeper'?'She sets the bronze crown in your hands. A thousand windows go dark beneath the water. Above it, Mara lights one for you.':'The last note breaks over the water. At a little house downstream, an old woman wakes to her mother’s voice and opens the shutters.')
  +cell('The Hollow Bell  ·  16 / 16'+note(s.kills+' foes defeated  ·  Level '+s.level))
  +note('The roads remain open. Ring a bell to challenge a stronger echo or seek the ruins around the vale.')+btn('resume','Continue exploring')
  }
@@ -149,7 +159,17 @@ export function menus(api){
  +btn('cook','Cook a feast',s.fish.some(Boolean)&&s.bag.some(Boolean)?'One fish and herb  ·  6 min damage and focus boost':'Fireberry + amber cap  ·  3 min damage and focus boost',!(s.fish.some(Boolean)&&s.bag.some(Boolean)||s.bag[0]&&s.bag[1]))
  +btn('brew','Brew two tonics','Dewbell + sunwort  ·  '+s.potions+' carried',!s.bag[2]||!s.bag[3])
  +row(btn('gifts','Gifts  ·  '+points(s)),btn('respec','Refund gifts','',!s.skills.length))
- +btn('travel','Travel by firelight',s.known.length+' / 5 fires lit',s.known.length<2||net.guest)
+ +btn('pip','Train Pip','Teach your fox a trick for one fish')+btn('travel','Travel by firelight',s.known.length+' / 5 fires lit',s.known.length<2||net.guest)
+ +exit
+ }
+ if(page=='pip'){
+ title='Pip'
+ let here=camps.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<60)
+ let available=s.fish.some(Boolean)&&here
+ sub='Ember fox  ·  Bond '+level(s)+' / 3'
+ content=picture('fox0',51,39)+note(level(s)==3?'Pip would follow you to the bottom of the sea.':'Bond grows each time Pip helps. '+s.bond+' / '+(level(s)==1?8:20))
+ +tricks.map(([n,d],i)=>btn('train'+i,(s.trick==i?'◆  ':'')+n+(s.trained[i]?'':'  ·  1 fish'),d,!available&&!s.trained[i],s.trick==i)).join('')
+ +note(here?'Fish in your pack  ·  '+s.fish.reduce((a,b)=>a+b,0):'Feed Pip at a campfire to teach a trick. Switch learned tricks anywhere.')
  +exit
  }
  if(page=='travel'){
@@ -161,7 +181,7 @@ export function menus(api){
  if(!cast)cast={start:performance.now(),zone:Math.random()*.56+.12,width:.24,n:0,msg:''}
  content=note('Reel when the gold line crosses the green water. Land two good pulls to bring a fish ashore.')
  +'<div id="rod"><div id="zone" style="left:'+cast.zone*100+'%;width:'+cast.width*100+'%"></div><div id="float"></div></div>'
- +cell(cast.msg||'Waiting for a bite')+btn('reel','Reel  ·  E / A')+exit
+ +(cast.result!=null?picture('fish'+cast.result,64,48):'')+cell(cast.msg||'Waiting for a bite')+btn('reel','Reel  ·  E / A')+exit
  }
  if(page=='party'){
  title='Travel together'
@@ -186,9 +206,18 @@ export function menus(api){
  root.hidden=false
  root.innerHTML='<section>'+(lock?'':'<button class="close" data-action="back" aria-label="Close">×</button>')+'<h3>'+sub+'</h3><h1>'+title+'</h1>'+content+'</section>'
  if(page=='map')map(g,p)
+ for(let can of root.querySelectorAll('.art')){
+ const c=can.getContext('2d');c.imageSmoothingEnabled=false
+ let name=can.dataset.sprite
+ let y=name.startsWith('fish')?.5:name.startsWith('hero')?.94:name=='brazier'?.8:.9
+ sprite(c,name,can.width/2,can.height*y)
+ 
+ }
  if(root.querySelector('#out'))root.querySelector('#out').value=connection
  setStatus(status)
- if(o.pad)select(Math.max(0,focus))
+ if(o.pad||focus>=0)select(Math.max(0,focus))
+ if(list().length==1)root.querySelector('section').scrollTop=0
+ if(!o.pad&&focus<0)root.querySelector('section').scrollTop=0
  }
  function setStatus(text){status=text;let el=root.querySelector('#netstatus');if(el)el.textContent=text}
  function list(){return [...root.querySelectorAll('button:enabled:not(.close)')]}
@@ -200,7 +229,12 @@ export function menus(api){
  }
  function key(k){
  if(k=='back')close()
- if(k=='up'||k=='down')select(focus+(k=='down'?1:-1))
+ if(k=='up'||k=='down'){
+ let section=root.querySelector('section')
+ if(list().length==1&&section.scrollHeight>section.clientHeight+20){
+ section.scrollBy({top:k=='down'?140:-140,behavior:'smooth'})
+ }else select(focus<0?0:focus+(k=='down'?1:-1))
+ }
  if(k=='ok')list()[Math.max(0,focus)]?.click()
  if(k=='use'&&page=='fish')act('reel')
  }
@@ -246,16 +280,17 @@ export function menus(api){
  api.apply();api.save();draw();return
  }
  if(k=='reel'){
+ if(!cast||cast.f==null)return
  if(cast.f>=cast.zone&&cast.f<=cast.zone+cast.width){
- cast.n++;cast.msg='Good pull  ·  1 / 2'
+ cast.n++;cast.result=null;cast.msg='Good pull  ·  1 / 2'
  if(cast.n>=2){
- let i=Math.floor(Math.random()*5);api.command('catch',i);cast.msg='Landed a '+fish[i]+'!';cast.n=0
+ let i=Math.floor(Math.random()*5);cast.result=i;api.command('catch',i);cast.msg='Landed a '+fish[i]+'!';cast.n=0
  }
  cast.zone=cast.f>.5?.09:.68
- }else{cast.msg='Slipped away  ·  Try again';cast.n=0}
+ }else{cast.result=null;cast.msg='Slipped away  ·  Try again';cast.n=0}
  draw();return
  }
- let match=k.match(/^(skill|goal|travel|ending)(\d)$/)
+ let match=k.match(/^(skill|goal|travel|ending|train)(\d)$/)
  if(match||['cook','forge','brew','recall','respec'].includes(k)){
  let op=match?match[1]:k
  api.command(op,match?+match[2]:0)
@@ -265,6 +300,8 @@ export function menus(api){
  }
  open(k)
  }
- root.addEventListener('click',e=>{if(e.target.dataset.action&&!e.target.disabled)act(e.target.dataset.action)})
+ let inside=false
+ root.addEventListener('pointerdown',()=>inside=true)
+ root.addEventListener('click',e=>{if(e.detail&&!inside)return;inside=false;if(e.target.dataset.action&&!e.target.disabled)act(e.target.dataset.action)})
  return {open,close,key,update,draw,get page(){return page}}
 }

@@ -59,7 +59,7 @@ export function network(api){
  for(let k of ['atk','bow','act','pulse','heal','roll'])next[k]=!!(t[k]||i[k])
  peer.input=next;peer.last=performance.now()
  }
- if(['forge','brew','cook','respec','skill','catch'].includes(data.cmd))command(g,p,data.cmd,data.arg)
+ if(['forge','brew','cook','respec','skill','catch','train'].includes(data.cmd))command(g,p,data.cmd,data.arg)
  }else if(data.world){
  const a=data.world
  if(!shared)shared=makeGame(a.s)
