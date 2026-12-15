@@ -11,8 +11,9 @@ const capes=['#ff8264','#73e7fc','#efa0ff','#ffd477']
 export function fitHud(isTouch){
  touch=isTouch
  let scale=Math.max(.56,Math.min(innerWidth/1170,innerHeight/700))
- if(innerWidth<620)scale=.78
- small=innerWidth/scale<960||innerHeight/scale<580
+ if(innerWidth<620&&innerHeight>=innerWidth)scale=.78
+ if(touch&&innerWidth>innerHeight)scale=Math.max(scale,Math.min(.78,innerHeight/545,innerWidth/920))
+ small=innerWidth/scale<960
  w=innerWidth/scale;h=innerHeight/scale
  const d=Math.min(2,devicePixelRatio)
  hud.width=innerWidth*d;hud.height=innerHeight*d;c.scale(d*scale,d*scale);c.imageSmoothingEnabled=false
@@ -119,6 +120,30 @@ function slot(k,x,y,d,j,key,cd,label){
  words(key,x,y+d*.5,18)
  }
 }
+// Pair sound and color with a numbered symbol, including when a player is out of view.
+function refrain(g,p,small){
+ const e=g.event,swatches=['#ffc34a','#64eff4','#ff9bff']
+ function symbol(x,y,n,on,r=13){
+ diamond(x,y,r+3,ink)
+ diamond(x,y,r,on?swatches[n]:'#514b48',2)
+ if(n!=null)words(n+1,x,y,20,on?swatches[n]:ivory)
+ }
+ let y=small?(h<580?62:180):99
+ let done=e.preview>0?e.raw.length-Math.floor(e.preview/.86):e.raw.length
+ let show=e.preview>0||g.s.mode==0
+ if(show){
+ let gap=small?29:35
+ for(let j=0;j<e.raw.length;j++){
+ let n=j<done?e.raw[j]:null
+ symbol(w/2+(j-(e.raw.length-1)*.5)*gap,y,n,n!=null,j==done-1&&e.preview>0?15:11)
+ }
+ }
+ for(let a of sites)if(a.type=='rune'&&a.parent==e.site.id){
+ let x=(a.x-X)*w/W,v=(a.y*Z-Y-38)*h/H
+ if(x<0||x>w||v<0||v>h)continue
+ symbol(x,v,a.order,true,e.active==a.order?20:13)
+ }
+}
 export function ui(g,p,t,o){
  c.clearRect(0,0,w,h);buttons.length=0
  const {s}=g,goal=target(s),cx=w*.5,keys=o.pad?['X','RT','B','Y','LB']:['J','K','Space','Q','F']
@@ -126,11 +151,11 @@ export function ui(g,p,t,o){
  bg.addColorStop(0,'#04091494');bg.addColorStop(1,'#0a110e00');rect(0,0,w,119,bg)
  let boss=g.foes.find(a=>a.boss)
  if(boss){
- let y=small?199:53
+ let y=small&&h>=580?199:53
  words(bosses[boss.boss-1],cx,y-19,small?16:21,ivory,'center',true)
  bar(cx-141,y,282,22,boss.hp/boss.max,['#ff7540','#ce2f36','#761536'])
  }else if(!small){
- let title=depths[s.depth]||names[terrain(p.x,p.y)]
+ let title=depths[s.depth]||names[g.event?.region||terrain(p.x,p.y)]
  c.letterSpacing='2px';words(title,cx,39,24,ivory,'center',true);c.letterSpacing='0px'
  for(let i of [-1,1]){
  line(cx+i*10,62,cx+i*100,62,'#d2a660',1.5)
@@ -139,6 +164,7 @@ export function ui(g,p,t,o){
  }
  diamond(cx,62,5,gold,2)
  }
+ if(g.event?.stage==1)refrain(g,p,small)
  mini(g,p,hint(s.depth,p,goal),t)
  status(s,p,t)
  let qx=small?15:32,qy=small?101:139
@@ -153,7 +179,7 @@ export function ui(g,p,t,o){
  words(quest,qx+18,qy+28,small?20:23,ivory,'left')
  if(goal&&!g.event&&dist(goal,p)>160)words(Math.ceil(dist(p,goal)/10)+' m',qx+18,qy+50,18,'#ebcb90','left')
  button('journal',qx+112,qy+10,36)
- let py=qy+(small&&boss?145:84)
+ let py=qy+(small&&boss?145:small&&h>=580&&g.event?.stage==1?117:84)
  for(let a of g.players)if(a!==p){
  let co=!a.remote&&!p.remote
  words('P'+(a.slot+1),qx,py,21,capes[a.slot],'left')
@@ -169,7 +195,8 @@ export function ui(g,p,t,o){
  if(g.players.length>1)for(let a of g.players){
  let x=(a.x-X)*w/W,y=(a.y*Z-Y-52)*h/H
  if(a.down)words('Revive  '+Math.ceil(a.down),x,y,22,'#ff9179')
- else if(!g.foes.some(b=>dist(a,b)<90))words('P'+(a.slot+1),x,y,18,capes[a.slot])
+ else if(g.foes.some(b=>dist(a,b)<90)){diamond(x,y,7,ink);diamond(x,y,4,capes[a.slot])}
+ else words('P'+(a.slot+1),x,y,18,capes[a.slot])
  }
  for(let a of g.fx)if(a.k=='text'){
  c.globalAlpha=clamp(a.d*4,0,1)
@@ -196,7 +223,7 @@ export function ui(g,p,t,o){
  let navY=touch?(small?170:223):h-55
  for(let i=0;i<3;i++){
  let x=w-46-(2-i)*58,y=navY
- if(touch&&small){x=w-36;y=navY+i*56}
+ if(touch&&small&&h>=580){x=w-36;y=navY+i*56}
  slot(['journal','party','pause'][i],x,y,48,i+5,null)
  if(!touch)words((o.pad?['View','Co-op','Start']:['Tab','P','Esc'])[i],x,y+36,17)
  if(!i&&points(s)>0)circle(x+18,y-19,6,'#ff6434')
@@ -204,7 +231,7 @@ export function ui(g,p,t,o){
  let a=near(g,p)
  if(a&&(!g.event||a.type=='revive'||a.type=='dial'||a.type=='coal'||a.type=='furnace'||a.type=='trial'&&a.stage==1&&!g.event.preview||a.type=='rune'&&!g.event.preview)){
  let name=a.type=='folk'?residents[a.region-1][0]:a.type=='bell'&&s.stage[a.region-1]==3&&!full(s,a.region)?'Descend':a.type=='trial'&&a.stage==1&&g.event?'Replay notes':labels[a.type]
- let x=touch?w-173:cx,y=touch?h-186:h-143
+ let x=touch?w-255:cx,y=touch?h-218:h-143
  if(touch){frame(x,y,69,true);words('Use',x,y,24);button('act',x,y,42)}
  let msg=touch?name:(o.pad?'A':'E')+'   '+name
  if(touch){x=cx;y=h*.62}
@@ -212,7 +239,7 @@ export function ui(g,p,t,o){
  button('act',x,y,55)
  }
  if(o.note){
- let size=small?21:23,limit=Math.min(w-62,760)
+ let size=small?21:23,limit=Math.min(w-62,touch&&w>840?w-580:760,760)
  c.font=size+'px Pixel'
  let lines=['']
  for(let k of o.note.split(' ')){
@@ -222,7 +249,7 @@ export function ui(g,p,t,o){
  }
  let width=Math.max(...lines.map(l=>c.measureText(l).width))+38
  let y=small?h*.73:h-174
- if(touch&&!small)y=h-137
+ if(touch)y=small&&h>=580?Math.min(h*.73,h-278):h-91
  let top=y-(lines.length-1)*size
  rect(cx-width*.5,top-16,width,32+(lines.length-1)*size,'#09131ce6')
  lines.forEach((l,i)=>words(l,cx,top+i*size,size,'#ffe39a'))

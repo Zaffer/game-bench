@@ -90,7 +90,7 @@ export function menus(api){
  if(page=='reset'){title='Erase this journey?';content=note('The party’s story, levels and discoveries on this device will be lost.')+exit+btn('erase','Erase & start over')}
  if(page=='help'){
  title='Field guide'
- content=note('Follow the golden diamond to a trial. Use the marked structure to begin. Open the map to change your route.')
+ content=note('Follow the golden diamond to a trial. Use the marked structure to begin. Choose a different trail in the journal.')
  +'<table>'+[['Move','WASD','Left stick'],['Aim','Mouse','Right stick'],['Cut · hold for a combo','J / Click','X'],['Shoot · uses focus','K / Right click','RT'],['Roll through danger','Space','B'],['Pulse · reflect bolts','Q','Y'],['Drink a tonic','F','LB'],['Use · revive','E','A'],['Journal · map','Tab / M','View'],['Party · menu','P / Esc','Start']].map(([a,b,d])=>'<tr><td>'+a+'</td><td>'+b+'</td><td>'+d+'</td></tr>').join('')+'</table>'
  +note('Hold attack for automatic strikes. Without manual aim you target the nearest foe. A third cut staggers enemies. A last-second roll resets its cooldown. Pulse refills focus and reflects shots.')
  +note('Below a bell, follow the diamond from island to island. Cross hot bridges between flashes. In the cipher room each brazier flips both neighbors. Each passage hides a relic.')

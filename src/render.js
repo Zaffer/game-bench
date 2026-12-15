@@ -78,6 +78,11 @@ function hero(p,x,y,t,single){
 export function render(g,p,t,opts){
  const team=p.remote?[p]:g.players.filter(b=>!b.remote)
  const cam=team.reduce((m,a)=>({x:m.x+a.x/team.length,y:m.y+a.y/team.length}),{x:0,y:0})
+ if(g.event?.stage==1&&g.event.preview>0&&dist(cam,g.event.site)<190){
+ let mix=clamp(g.event.preview*3,0,1)
+ cam.x+=(g.event.site.x-cam.x)*mix
+ cam.y+=(g.event.site.y-cam.y)*mix
+ }
  let shake=opts.shake?g.shake:0
  X=Math.round(cam.x-W*.5+shake*(Math.random()-.5));Y=Math.round(cam.y*Z-H*.53+shake*(Math.random()-.5))
  drawGround(ctx,X,Y,W,H)
@@ -150,7 +155,7 @@ export function render(g,p,t,opts){
  let sc=a.boss?.94:a.captain?1.5:a.elite?1.19:1
  if(a.hit>0)ctx.filter=a.boss?'brightness(147%)':'brightness(224%)'
  if(a.boss){
- if(g.players.some(p=>p.y<a.y&&p.y>a.y-202&&Math.abs(p.x-a.x)<52))ctx.globalAlpha=.53
+ if(g.players.some(p=>p.y<a.y&&p.y>a.y-202&&Math.abs(p.x-a.x)<52))ctx.globalAlpha=.36
  if(a.ward)ctx.globalAlpha=.34
  sprite(ctx,'boss'+a.boss+Math.floor(t*5)%4,x,y,sc,a.face)
  ctx.globalAlpha=1
@@ -187,7 +192,7 @@ export function render(g,p,t,opts){
  light.push([x-36,y-80,29,'255,137,52',.51],[x+32,y-80,29,'255,137,52',.51])
  }
  let size=sprites[s]
- if(g.players.some(b=>a.y>b.y&&Math.abs(a.x-b.x)<size[2]*.43&&(a.y-b.y)*Z<size[5]+3)&&size[3]>60)ctx.globalAlpha=.39
+ if(g.players.some(b=>a.y>b.y&&Math.abs(a.x-b.x)<size[2]*.43&&(a.y-b.y)*Z<size[5]+3)&&size[3]>60)ctx.globalAlpha=g.foes.length?.22:.36
  sprite(ctx,s,x,y)
  if(a.type=='rune'&&g.event?.active==a.order&&g.event.site.id==a.parent){
  glow(x,y-41,62,['255,195,42','36,236,255','255,116,253'][a.order])

@@ -436,7 +436,7 @@ export function tick(g,inputs,dt){
  if(g.event)tickEvent(g,dt)
 }
 export const trialHelp=[
- ['The hunters return in packs. Stand your ground beneath the arch.','Watch the three stones light up. Touch them in the same order, for each refrain.','The kiln is fading. Carry sparks back to the bell before its heat runs out.','Dodge across the charge. Strike while the Hart is catching its breath.'],
+ ['The hunters return in packs. Stand your ground beneath the arch.','Watch the numbered stones. Play them back in order. Use the tall stone to replay.','The kiln is fading. Carry sparks back to the bell before its heat runs out.','Dodge across the charge. Strike while the Hart is catching its breath.'],
  ['The ferry guard can shoot from safety. Use a pulse to send their bolts back.','The tide reverses. Watch the lights and play each sequence backwards.','Walk through the blue wisps before they drift away. Avoid the red ones.','Turn the Ferryman’s volleys back against him.'],
  ['A choir of summoners feeds the vines. Hunt their conductors first.','The thorn song skips a beat. Copy the sequence, leaving out the middle note.','Destroy the four thorn nests. They shed needlebacks as long as they stand.','Hunt the brood before it surrounds you. Roll out of the red circles.'],
  ['A last patrol guards the drowned stair. Beware their charging boars.','The final refrain is long. Watch and repeat it from the first note.','Draw the lost voices to safety. Lead each spirit back to the bell.','The keeper sings every song you’ve heard. Time your pulse to catch her volleys.']]
@@ -509,7 +509,7 @@ function sequence(g){
  if(e.region==2)e.seq.reverse()
  if(e.region==3)e.seq.splice(Math.floor(e.seq.length/2),1)
  e.progress=0;e.preview=e.raw.length*.86+.7;e.last=-1
- e.text=e.rule;g.send('Listen  ·  '+e.rule)
+ e.text=e.rule;g.send('Verse '+e.round+'   ·   '+e.rule)
 }
 function victory(g){
  let e=g.event,{s}=g,{site,stage,region}=e
@@ -610,7 +610,7 @@ function tickEvent(g,dt){
  }
  e.active=e.preview>0&&note>=0?e.raw[note]:-1
  e.text=e.preview>0?'Listen   '+(note+1)+' / '+e.raw.length:e.rule+'   '+e.progress+' / '+e.seq.length
- if(previous>0&&!e.preview){e.last=-1;g.send(e.rule+'  ·  Use each short stone')}
+ if(previous>0&&!e.preview){e.last=-1;g.send(e.rule+'  ·  Use the numbered stones')}
  }
  if(k==2){
  if(r==3){
