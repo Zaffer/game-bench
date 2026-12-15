@@ -48,7 +48,11 @@ function save(){
  }catch{notify('Save unavailable  ·  Check browser storage')}
 }
 let repaint=true
-function apply(){repaint=true;resize([1,1.2,.84][o.zoom]);fitHud(o.touch)}
+function apply(){
+ repaint=true;resize([1,1.2,.84][o.zoom]);fitHud(o.touch)
+ const scale=Math.max(1,Math.min(innerWidth/1170,innerHeight/765))
+ document.querySelector('#screen').style.setProperty('--menuScale',scale)
+}
 function clear(){keys={};held={};pressed={};o.stick=null;pointers.clear()}
 function couch(){
  if(online.guest)return

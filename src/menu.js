@@ -3,7 +3,7 @@ import {sprite} from './render.js'
 import {depths,chart,origin} from './depths.js'
 import {lockHelp,lockNames,relics,full} from './locks.js'
 import {id,songs,residents,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
-import {terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './world.js'
+import {random,nearRoad,bank,terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './world.js'
 const root=document.querySelector('#screen')
 const fish=['Copperfin','Moon trout','Glass eel','Crown carp','Star pike']
 const btn=(k,t,small='',d=false,active=false)=>'<button data-action="'+k+'" '+(d?'disabled':'')+(active?' class="active"':'')+'>'+t+(small?'<small>'+small+'</small>':'')+'</button>'
@@ -18,13 +18,27 @@ function map(g,p){
  function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
  function line(x,y,u,v,c,r=3){ctx.strokeStyle=c;ctx.lineWidth=r;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
  ctx.translate(210,210)
+ ctx.imageSmoothingEnabled=false
  if(g.s.depth){
  let i=g.s.depth;m=.105;ctx.translate(-origin(i)*m,0);chart(ctx,i,g.s,m)
  for(let a of g.players){dot(a.x*m,a.y*m,6,'#101524');dot(a.x*m,a.y*m,4,a==p?'#fff':'#8effff')}
  return
  }
+ const roll=random(914)
  for(let x=-210;x<210;x+=3)for(let y=-210;y<210;y+=3){
- ctx.fillStyle=['#284335','#583327','#1c4146','#372d4d','#232e41'][terrain(x/m,y/m)];ctx.fillRect(x,y,3,3)}
+ ctx.fillStyle=['#284335','#583327','#1c4146','#372d4d','#232e41'][terrain((x+9*Math.sin(y*.14))/m,(y+8*Math.sin(x*.15))/m)];ctx.fillRect(x,y,3,3)
+ if(roll()<.38){ctx.fillStyle=roll()<.5?'#ffcb6d0d':'#00001413';ctx.fillRect(x,y,3,3)}
+ }
+ ctx.save()
+ ctx.globalAlpha=.52
+ for(let i=0;i<680;i++){
+ const x=roll()*412-206,y=roll()*412-206
+ if(nearRoad(x/m,y/m)<300||bank(x/m,y/m)<210)continue
+ const zone=terrain(x/m,y/m)
+ sprite(ctx,roll()<.25?'rock3':'fir'+([0,0,5,10,5][zone]+Math.floor(roll()*4)),x,y,.11+roll()*.073)
+ }
+ ctx.restore()
+ for(let y=-211;y<211;y++)line(river(y/m)*m,y,river((y+1)/m)*m,y+1,'#122939',9)
  for(let a of roads)line(a.x*m,a.y*m,(a.x+a.u)*m,(a.y+a.v)*m,'#a6805366',5)
  for(let y=-211;y<211;y++)line(river(y/m)*m,y,river((y+1)/m)*m,y+1,'#3199b6',5)
  for(let a of bridges)line(a.x*m-5,a.y*m-4,a.x*m+5,a.y*m+4,'#f6af63',3)
@@ -32,13 +46,15 @@ function map(g,p){
  for(let a of sites){
  let x=a.x*m,y=a.y*m
  if(a.type=='vault'&&!(a.id in g.s.taken)){ctx.strokeStyle='#e3c797';ctx.lineWidth=1.4;ctx.strokeRect(x-3,y-3,6,6)}
- if(a.type=='camp')dot(x,y,4,'#ff7548')
+ if(a.type=='camp'){dot(x,y,5,'#25171c');dot(x,y,4,'#ff7548');dot(x,y,2,'#ffe5a6')}
  if(a.type=='fish')dot(x,y,3,'#79e7fa')
  if(a.type=='trial'||a.type=='bell'){
  let done=g.s.stage[a.region-1]>(a.stage??3)
  dot(x,y,6,'#10131b');dot(x,y,4,done?'#78ba8a':'#eed4a7')
  if(a.type=='bell'){
- ctx.font='19px Pixel';ctx.textAlign='center';ctx.fillStyle='#ffe8a5';ctx.fillText(bells[a.region-1],x,y-10)
+ ctx.font='23px Pixel';ctx.textAlign='center';ctx.fillStyle='#ffe8a5'
+ ctx.lineWidth=3;ctx.strokeStyle='#141520';ctx.strokeText(bells[a.region-1],x,y-10)
+ ctx.fillText(bells[a.region-1],x,y-10)
  }
  }
  }
@@ -131,7 +147,10 @@ export function menus(api){
  }
  if(page=='map'){
  title='The vale'
- content=tabs+'<canvas width="420" height="420"></canvas>'+note(s.depth?'White · party and entrance　 Gold · seal<br>Green · opened　 Orange · exit　 Blue · relic':'White · you　 Gold · objective　 Red · fire<br>Blue · fishing　 Squares · ruins')+exit
+ let entries=s.depth?
+ [['#faf2c5','Party & entrance'],['#fed866','Seal'],['#6ac39b','Open'],['#ff9469','Ascent'],['#84adff','Relic']]:
+ [['#ffffff','You'],['#ffbf23','Objective'],['#ff7548','Campfire'],['#79e7fa','Fishing'],['#e3c797','Ruin']]
+ content=tabs+'<div class="mapLayout"><canvas width="420" height="420"></canvas><div class="legend">'+entries.map(([color,label])=>'<span><i style="--marker:'+color+'"></i>'+label+'</span>').join('')+'</div></div>'+exit
  }
  if(page=='bag'){
  title='Field pack'
