@@ -59,7 +59,10 @@ export function network(api){
  for(let k of ['act','pulse','heal','roll'])next[k]=!!(t[k]||i[k])
  peer.input=next;peer.last=performance.now();peer.serial=Number(data.serial)||0
  }
- if(['forge','brew','cook','respec','skill','catch','train','song','revisit','rematch'].includes(data.cmd))command(g,p,data.cmd,data.arg)
+ if(['forge','brew','cook','respec','skill','catch','train','song','revisit','rematch','goal'].includes(data.cmd)){
+ command(g,p,data.cmd,data.arg)
+ peer.refresh=true
+ }
  }else if(data.world){
  const a=data.world
  if(!shared)shared=makeGame(a.s)
@@ -68,8 +71,10 @@ export function network(api){
  peer.slot=data.slot
  api.receive(shared,data.slot,previous,data.ack||0)
  if(data.menu)api.screen(data.menu)
+ else if(data.refresh)api.refresh()
  }else if(data.note)api.notice(String(data.note).slice(0,130))
  else if(data.menu)api.screen(data.menu)
+ else if(data.refresh)api.refresh()
  }catch{}
  }
  }
@@ -128,10 +133,10 @@ export function network(api){
  state.foes=foes.filter(close).slice(-44)
  state.shots=shots.filter(close).slice(-115)
  state.fx=state.fx.filter(close)
- const data={world:state,slot:p.slot,menu:p.menu,ack:p.ack}
+ const data={world:state,slot:p.slot,menu:p.menu,ack:p.ack,refresh:p.refresh}
  let msg=JSON.stringify(data,(_,x)=>typeof x=='number'?Math.round(x*1000)/1000:x)
  if(msg.length>60000){state.fx=[];state.shots=state.shots.slice(0,60);msg=JSON.stringify(data)}
- if(msg.length<64000){p.dc.send(msg);p.menu=null}
+ if(msg.length<64000){p.dc.send(msg);p.menu=null;p.refresh=false}
  }
  },
  broadcast(data,slot){if(!guest)for(let p of peers)if(slot==null||p.slot==slot){if(data.menu)p.menu=data.menu;else send(p,data)}},

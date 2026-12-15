@@ -27,6 +27,7 @@ const online=network({
  lastSwing=p.swing;lastHurt=p.hurt
  },
  restore(){predict.clear();g=local;p=g.players[0];menu.close(true);previousEnd=''},
+ refresh(){if(menu.page&&!['host','join','fish'].includes(menu.page))menu.draw()},
  screen(name){if(['camp','map','fish','memory','complete'].includes(name)||/^(folk[0-3]|echo[1-4])$/.test(name))menu.open(name,false)}
 })
 let previousEnd='',lastSwing=0,lastHurt=0
@@ -64,7 +65,7 @@ function couch(){
 let menu=menus({
  get:()=>({g,p,o,net:online}),clear,save,couch,apply,
  reset(){resetting=true;localStorage.removeItem(id+'journey');location.reload()},
- command(k,n){if(online.guest){online.command(k,n);setTimeout(()=>menu.draw(),180)}else command(g,p,k,n)},
+ command(k,n){if(online.guest)online.command(k,n);else command(g,p,k,n)},
  installable:()=>!!installEvent,
  async install(){if(installEvent){await installEvent.prompt();installEvent=null;menu.draw()}}
 })

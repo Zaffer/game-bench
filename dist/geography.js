@@ -37,3 +37,22 @@ path([-3650,-2400],[-3220,-1680],[-2500,-1040],[-1760,-1370],[-1050,-710],[-500,
 path([-2700,4000],[-1950,3440],[-1370,2640],[-1730,1900],[-930,1190],[-610,570],[0,0],[400,-358],[950,-630],[1060,-1540],[1680,-2200],[1340,-2820],[1840,-3450],[2690,-3910])
 path([-3220,-1680],[-2960,-2630],[-1980,-3110],[-790,-2670],[420,-3450],[1840,-3450],[3020,-2350],[2690,-1300],[3750,-690],[3370,340],[3300,1550],[2160,2500],[1250,3040],[90,2490],[-1950,3440],[-3290,2210],[-2780,1340],[-3680,280],[-3220,-1680])
 for(let {x,y} of bridges)path([x-210,y-160],[x+210,y+160])
+
+// When the trail changes banks, first aim for the approach, then the far end.
+// The map keeps the actual objective while the compass guides the crossing.
+export function crossing(p,goal){
+ if(!goal||p.x>R||goal.x>R)return
+ const side=Math.sign(goal.x-river(goal.y))
+ const on=bridge(p.x,p.y)
+ if((p.x-river(p.y))*side>0&&(!on||bank(p.x,p.y)>9))return
+ let route,score=Infinity
+ for(const b of on?[on]:bridges){
+ const approach=pt(b.x-88*side,b.y-67*side)
+ const exit=pt(b.x+88*side,b.y+67*side)
+ const cost=dist(p,approach)+dist(exit,goal)
+ if(cost>=score)continue
+ score=cost
+ route=on||dist(p,approach)<35?exit:approach
+ }
+ return route
+}

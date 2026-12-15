@@ -465,7 +465,7 @@ function trial(g,p,a,rematch=false){
  }else{
  if(region==4&&!completed(s))return g.send('First free Ash, Tide and Thorn')
  if(s.stage[idx]==4&&stage==3){
- if(region==4&&!s.ending)return g.menu('choice',p.slot)
+ if(region==4&&!s.ending)return g.menu('choice',0)
  if(!rematch)return g.menu('echo'+region,p.slot)
  if(s.ending)stage=5;else return
  }
@@ -661,7 +661,7 @@ export function command(g,p,k,arg){
  if(k=='revisit')enter(g,a.region)
  else if(s.ending)trial(g,p,a,true)
  }
- else if(k=='goal'&&!s.depth&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
+ else if(k=='goal'&&!g.event&&!s.depth&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
  else if(k=='song'&&arg>=0&&arg<40){
  let slot=arg>>3,n=arg%8
  let member=g.players.find(b=>b.slot==slot)

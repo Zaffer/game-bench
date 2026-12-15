@@ -1,6 +1,6 @@
 import {readdirSync,readFileSync,statSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {walkable,sites,bridges,underways,dist,pt,random} from '../dist/world.js'
+import {crossing,walkable,sites,bridges,underways,dist,pt,random} from '../dist/world.js'
 import {sprites} from '../dist/atlas.js'
 import {grid,room,depths} from '../dist/depths.js'
 import {makeGame,maxHp,command,spawn,interact,near,tick} from '../dist/game.js'
@@ -33,6 +33,14 @@ for(let i=1;i<=4;i++){
  }
 }
 console.log('PASS',sites.length,'accessible sites,',names.size,'interaction types,',grid.slice(1).reduce((s,a)=>s+a.edges.length,0),'room links')
+for(const b of bridges)for(let d of [-1,1]){
+ const far=pt(b.x+88*d,b.y+67*d)
+ const near=pt(b.x-88*d,b.y-67*d)
+ assert.deepEqual(crossing(near,far),far)
+ assert.equal(crossing(far,far),undefined)
+ for(let j=-88;j<=88;j++)assert(walkable(b.x+j,b.y+.76*j))
+}
+console.log('PASS compass and collision across all bridges both ways')
 p.x=0;p.y=0;let kinds={}
 for(let t=0;t<6;t++){
  let a=spawn(g,t,pt(15,-23))

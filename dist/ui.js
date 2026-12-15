@@ -1,6 +1,6 @@
 import {depths,chart,hint} from './depths.js'
 import {lockNames,full} from './locks.js'
-import {Z,TAU,nearby,terrain,dist,river,roads,sites,places,bridges,names,clamp,R} from './world.js'
+import {crossing,Z,TAU,nearby,terrain,dist,river,roads,sites,places,bridges,names,clamp,R} from './world.js'
 import {residents,maxHp,points,need,target,tasks,labels,near,bosses,available} from './game.js'
 import {W,H,X,Y,atlas,sprite} from './render.js'
 const hud=document.querySelector('#hud'),c=hud.getContext('2d')
@@ -165,7 +165,8 @@ export function ui(g,p,t,o){
  diamond(cx,62,5,gold,2)
  }
  if(g.event?.stage==1)refrain(g,p,small)
- mini(g,p,hint(s.depth,p,goal),t)
+ const bridgeTarget=!s.depth&&!g.event&&crossing(p,goal)
+ mini(g,p,bridgeTarget||hint(s.depth,p,goal),t)
  status(s,p,t)
  let qx=small?15:32,qy=small?101:139
  let quest=goal?tasks[goal.region-1][goal.stage??3]:'Hunt echoes in the ruins'
@@ -177,7 +178,8 @@ export function ui(g,p,t,o){
  diamond(qx,qy,8,gold,2);diamond(qx,qy,3,gold)
  words(s.ending?'After the Bell':'The Hollow Bell',qx+18,qy+1,small?17:19,'#ffd383','left',true)
  words(quest,qx+18,qy+28,small?20:23,ivory,'left')
- if(goal&&!g.event&&dist(goal,p)>160)words(Math.ceil(dist(p,goal)/10)+' m',qx+18,qy+50,18,'#ebcb90','left')
+ if(bridgeTarget)words('Cross the bridge',qx+18,qy+50,18,'#8fe3f1','left')
+ else if(goal&&!g.event&&dist(goal,p)>160)words(Math.ceil(dist(p,goal)/10)+' m',qx+18,qy+50,18,'#ebcb90','left')
  button('journal',qx+112,qy+10,36)
  let py=qy+(small&&boss?145:small&&h>=580&&g.event?.stage==1?117:84)
  for(let a of g.players)if(a!==p){
