@@ -115,7 +115,7 @@ export function render(g,p,t,opts){
  objects.sort((a,b)=>a.y-b.y)
  for(let a of objects){
  let x=a.x-X,y=a.y*Z-Y
- if(a.type=='plant'&&!available(g.s,a)||a.type=='fish'||a.s=='')continue
+ if((a.type=='plant'||a.type=='folk')&&!available(g.s,a)||a.type=='fish'||a.s=='')continue
  let r=a.boss?42:a.r||13
  if(a.s?.startsWith('fir')||a.s?.startsWith('oak'))r=36
  if(a.s?.startsWith('bush'))r=20
@@ -148,7 +148,7 @@ export function render(g,p,t,opts){
  }
  if(a.phase){
  let sc=a.boss?.94:a.captain?1.5:a.elite?1.19:1
- if(a.hit>0)ctx.filter='brightness(270%)'
+ if(a.hit>0)ctx.filter=a.boss?'brightness(147%)':'brightness(224%)'
  if(a.boss){
  if(g.players.some(p=>p.y<a.y&&p.y>a.y-202&&Math.abs(p.x-a.x)<52))ctx.globalAlpha=.53
  if(a.ward)ctx.globalAlpha=.34
@@ -167,8 +167,17 @@ export function render(g,p,t,opts){
  if(a.phase=='wind')glow(x,y-22,36,'255,66,16',.44)
  continue
  }
- if(a.type=='plant'&&!available(g.s,a))continue
+ if((a.type=='plant'||a.type=='folk')&&!available(g.s,a))continue
  if((a.type=='chest'||a.type=='relic')&&!available(g.s,a))s='chest1'
+ if(a.type=='folk'){
+ let j=a.region-1
+ sprite(ctx,'folk'+j+Math.floor(t*2+j)%2,x,y,1,j==1?-1:1)
+ if(!g.s.discover[j]){
+ let v=y-65+Math.sin(t*3)*2
+ ellipse(x,v,3,5,'#ffd55b');glow(x,v,15,'255,187,45',.6)
+ }
+ continue
+ }
  if(a.type=='bell'&&g.s.stage[a.region-1]>=4)s='bell4'
  if(a.type=='fish'){
  ellipse(x,y,13+Math.sin(t*3)*2,5,'#9afff0',true);sprite(ctx,'icon10',x,y-9+Math.sin(t*3)*2,.54);continue

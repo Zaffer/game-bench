@@ -20,7 +20,7 @@ function run(mode=1,party=1){
  }
  assert(near(g,p)?.id==b.id,'unreachable '+JSON.stringify(b))
  }
- for(let a of sites)approach(a)
+ for(let a of sites)if(a.type!="folk")approach(a)
  function play(a){
  approach(a)
  if(party==2)Object.assign(g.players[1],pt(p.x+5,p.y-4))

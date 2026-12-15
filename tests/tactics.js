@@ -54,7 +54,7 @@ command(g,p,'ending',1)
 assert(g.s.ending==='keeper')
 let site=sites.find(a=>a.type=='bell')
 p.x=site.x;p.y=site.y+41
-interact(g,p);assert.equal(g.event.stage,5)
+interact(g,p);command(g,p,'rematch');assert.equal(g.event.stage,5)
 let r=g.s.rank
 for(let i=0;i<13000&&g.event;i++){
  let b=g.foes.filter(a=>!a.ward).sort((a,b)=>dist(p,a)-dist(p,b))[0]

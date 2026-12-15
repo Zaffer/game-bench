@@ -1,12 +1,12 @@
 import {prediction} from './predict.js'
 const predict=prediction()
-import {Z,dist,terrain,sites,names,clamp} from './world.js'
+import {Z,dist,terrain,camps,bank,clamp} from './world.js'
 import {id,fresh,makeGame,makePlayer,tick,command,maxHp,target,near,one,freePoint} from './game.js'
 import {render,resize,atlas,X,Y,W,H} from './render.js'
 import {fitHud,ui,at} from './ui.js'
 import {menus} from './menu.js'
 import {network} from './net.js'
-import {unlock,score,sound} from './audio.js'
+import {unlock,score,sound,listen} from './audio.js'
 const read=k=>{try{return JSON.parse(localStorage.getItem(id+k))}catch{return null}}
 let o={sound:true,music:true,touch:matchMedia('(pointer: coarse)').matches,shake:true,zoom:0,...read('settings'),pad:false,stick:null,note:''}
 let resetting=false
@@ -27,7 +27,7 @@ const online=network({
  lastSwing=p.swing;lastHurt=p.hurt
  },
  restore(){predict.clear();g=local;p=g.players[0];menu.close(true);previousEnd=''},
- screen(name){if(['camp','map','fish','memory','complete'].includes(name))menu.open(name,false)}
+ screen(name){if(['camp','map','fish','memory','complete'].includes(name)||/^(folk[0-3]|echo[1-4])$/.test(name))menu.open(name,false)}
 })
 let previousEnd='',lastSwing=0,lastHurt=0
 function notify(t){
@@ -231,7 +231,9 @@ function frame(t){
  online.snapshot(g,t)
  if(t-dirty>4000){dirty=t;save()}
  }
- score(o,g.foes.some(b=>dist(b,p)<260),terrain(p.x,p.y))
+ let region=terrain(p.x,p.y)
+ score(o,g.foes.some(b=>dist(b,p)<260),region)
+ listen(o,g.s.depth,region,p.run,Math.max(0,1-Math.min(...camps.map(a=>dist(a,p)))/150),clamp(1-bank(p.x,p.y)/160,0,1),!menu.page)
  render(g,p,t*.001,o);ui(g,p,t*.001,o);menu.update(t)
  requestAnimationFrame(frame)
 }

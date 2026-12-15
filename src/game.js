@@ -8,6 +8,12 @@ export const dir=(a,b)=>one(b.x-a.x,b.y-a.y)
 export const polar=(a,d,t)=>pt(a.x+Math.cos(t)*d,a.y+Math.sin(t)*d)
 export const foeNames=['Needleback','Lantern wisp','Iron tusk','Cairn','Sentry','Choirmother']
 export const bosses=['The Kiln Hart','Ferryman Orin','Mother of Thorns','The Hollow Keeper']
+export const residents=[
+ ['Bram','The bell was the only thing keeping my forge hot. Now I can hear the birds.','His old striker gives you one free temper.'],
+ ['Nell','Every name on my passenger list has a face again.','The ferrymen leave two fresh fish.'],
+ ['Idra','I planted the first of those thorns. Little thing, hardly taller than your fox.','She packs sunwort and dewbells for four tonics.'],
+ ['Mara','That was my mother singing. I have been humming the other half for sixty years.','Mara teaches Pip a new trick and knots a golden thread around your wrist.']
+]
 export const herbs=['Fireberry','Amber cap','Dewbell','Sunwort']
 export const skills=[
  ['Red edge','Every third cut sends a wave through the pack.'],
@@ -145,7 +151,7 @@ export function hurt(g,p,amount,v){
  p.inv=.57;p.hurt=.22
  g.shake=3;g.sound('hurt');float(g,p,'−'+n,'#ff6352');scatter(g,p,'#ff3c32')
  move(p,v.x*7,v.y*7)
- if(!p.hp){p.down=9;g.send('Fallen  ·  A friend can revive you')}
+ if(!p.hp){p.down=g.players.length==1?2.8:9;g.send(g.players.length==1?'Fallen  ·  Returning to safety':'Fallen  ·  A friend can revive you')}
 }
 function closest(a,arr,max=1e6){
  let best=null
@@ -313,8 +319,9 @@ function tickFoe(g,a,dt,heroes){
  let u=one(dx,dy)
  move(a,u.x*speed,u.y*speed,9)
 }
-export const labels={camp:'Rest by fire',sign:'Read sign',fish:'Cast line',chest:'Open cache',plant:'Gather',vault:'Challenge',trial:'Enter trial',rune:'Strike stone',bell:'Ring bell',revive:'Revive',up:'Leave passage',ascent:'Ascend',coal:'Kindle column',dial:'Turn stone',watch:'Begin watch',furnace:'Take fire',cipher:'Read cipher',relic:'Claim relic'}
+export const labels={camp:'Rest by fire',sign:'Read sign',fish:'Cast line',chest:'Open cache',plant:'Gather',vault:'Challenge',trial:'Enter trial',rune:'Strike stone',bell:'Ring bell',revive:'Revive',up:'Leave passage',ascent:'Ascend',coal:'Kindle column',dial:'Turn stone',watch:'Begin watch',furnace:'Take fire',cipher:'Read cipher',relic:'Claim relic',folk:'Talk'}
 export function available(s,a){
+ if(a.type=='folk')return a.region==4?!!s.ending:s.stage[a.region-1]==4
  return a.type&&(!(a.id in s.taken)||a.type=='plant'&&s.time-s.taken[a.id]>200)
 }
 export function near(g,p){
@@ -330,6 +337,22 @@ export function interact(g,p){
  }
  if(a.type=='plant'){s.bag[a.item]++;s.taken[a.id]=s.time;burst(g,a);float(g,a,'+1 '+herbs[a.item]);earn(g,4,0)}
  else if(a.type=='chest'){s.taken[a.id]=s.time;burst(g,a);earn(g,34,22);g.send('Old cache  ·  22 crowns and 34 XP')}
+ else if(a.type=='folk'){
+ const i=a.region-1
+ if(!s.discover[i]){
+ s.discover[i]=true
+ if(i==0){if(s.forge<8)s.forge++;else s.coins+=100}
+ if(i==1){s.fish[2]++;s.fish[4]++}
+ if(i==2){s.bag[2]+=4;s.bag[3]+=4}
+ if(i==3){
+ let j=s.trained.indexOf(false)
+ if(j>=0){s.trained[j]=true;s.trick=j}
+ s.bond=Math.max(20,s.bond)
+ }
+ burst(g,a)
+ }
+ g.menu('folk'+i,p.slot)
+ }
  else if(a.type=='camp'){
  if(g.event)return g.send('Leave the trial before resting')
  s.lastCamp=a.region
@@ -419,7 +442,7 @@ export const trialHelp=[
  ['A last patrol guards the drowned stair. Beware their charging boars.','The final refrain is long. Watch and repeat it from the first note.','Draw the lost voices to safety. Lead each spirit back to the bell.','The keeper sings every song you’ve heard. Time your pulse to catch her volleys.']]
 const groups=[[2,0,0,1],[1,3,1,2],[5,0,0,1],[2,3,1,5]]
 export const completed=s=>s.stage.slice(0,3).every(n=>n==4)
-function trial(g,p,a){
+function trial(g,p,a,rematch=false){
  const {s}=g
  let region=a.region,idx=region-1,stage=a.stage??3
  if(g.event){
@@ -443,8 +466,8 @@ function trial(g,p,a){
  if(region==4&&!completed(s))return g.send('First free Ash, Tide and Thorn')
  if(s.stage[idx]==4&&stage==3){
  if(region==4&&!s.ending)return g.menu('choice',p.slot)
- if(s.ending)stage=5
- else return g.send('The bell is quiet')
+ if(!rematch)return g.menu('echo'+region,p.slot)
+ if(s.ending)stage=5;else return
  }
  if(stage<4&&s.stage[idx]!=stage){
  if(s.stage[idx]>stage)return g.send('This voice is free')
@@ -632,7 +655,13 @@ function tickEvent(g,dt){
 export function command(g,p,k,arg){
  const {s}=g
  if(!Number.isInteger(arg))arg=0
- if(k=='goal'&&!s.depth&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
+ if(k=='revisit'||k=='rematch'){
+ let a=near(g,p)
+ if(g.event||!a||a.type!='bell'||s.stage[a.region-1]!=4)return
+ if(k=='revisit')enter(g,a.region)
+ else if(s.ending)trial(g,p,a,true)
+ }
+ else if(k=='goal'&&!s.depth&&arg>=0&&arg<4&&s.stage[arg]<4&&(arg<3||completed(s)))s.goal=arg
  else if(k=='song'&&arg>=0&&arg<40){
  let slot=arg>>3,n=arg%8
  let member=g.players.find(b=>b.slot==slot)

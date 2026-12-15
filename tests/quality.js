@@ -8,6 +8,7 @@ import {plan} from './route.js'
 const g=makeGame(),s=g.s,p=g.players[0]
 Math.random=random(444)
 let names=new Set()
+s.stage.fill(4);s.ending="dawn"
 for(let a of sites){
  if(a.s)assert(sprites[a.s])
  names.add(a.type)

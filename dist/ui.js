@@ -1,7 +1,7 @@
 import {depths,chart,hint} from './depths.js'
 import {lockNames,full} from './locks.js'
 import {Z,TAU,nearby,terrain,dist,river,roads,sites,places,bridges,names,clamp,R} from './world.js'
-import {maxHp,points,need,target,tasks,labels,near,bosses,available} from './game.js'
+import {residents,maxHp,points,need,target,tasks,labels,near,bosses,available} from './game.js'
 import {W,H,X,Y,atlas,sprite} from './render.js'
 const hud=document.querySelector('#hud'),c=hud.getContext('2d')
 export const buttons=[]
@@ -202,8 +202,8 @@ export function ui(g,p,t,o){
  if(!i&&points(s)>0)circle(x+18,y-19,6,'#ff6434')
  }
  let a=near(g,p)
- if(a&&(!g.event||a.type=='revive'||a.type=='dial'||a.type=='coal'||a.type=='furnace'||a.type=='rune'&&!g.event.preview)){
- let name=a.type=='bell'&&!full(s,a.region)?'Descend':labels[a.type]
+ if(a&&(!g.event||a.type=='revive'||a.type=='dial'||a.type=='coal'||a.type=='furnace'||a.type=='trial'&&a.stage==1&&!g.event.preview||a.type=='rune'&&!g.event.preview)){
+ let name=a.type=='folk'?residents[a.region-1][0]:a.type=='bell'&&s.stage[a.region-1]==3&&!full(s,a.region)?'Descend':a.type=='trial'&&a.stage==1&&g.event?'Replay notes':labels[a.type]
  let x=touch?w-173:cx,y=touch?h-186:h-143
  if(touch){frame(x,y,69,true);words('Use',x,y,24);button('act',x,y,42)}
  let msg=touch?name:(o.pad?'A':'E')+'   '+name

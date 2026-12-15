@@ -52,13 +52,53 @@ export function score(o,combat,region){
  let scale=[0,2,3,7,10,14,15],base=[146.83,130.81,164.81,123.47,110][region]
  while(next<t+.17){
  let m=beat%32
- let root=base*2**([0,-5,3,-2][m>>3]/12)
+ let phrase=Math.floor(beat/32)%6
+ let root=base*2**([[0,-5,3,-2],[0,-2,-5,3],[3,-2,-5,0],[0,5,-2,-5],[3,0,-5,-2],[0,-2,-5,-5]][phrase][m>>3]/12)
  if(beat%8==0){tone(root/2,4,.19,'triangle',root/2,next,song);tone(root*1.5,3,.075,'sine',root*1.5,next,song)}
- if(m%4==0||m==7||m==11||m==18||m==27){
- let f=root*2**(scale[[3,2,3,1,4,2,4,5,0,1,2,0,3,5,4,3][(m>>1)]]/12)*2
+ if((m%4==0||m==7||m==11||m==18||m==27)&&(phrase!=5||m>20)){
+ let f=root*2**(scale[[3,2,3,1,4,2,4,5,0,1,2,0,3,5,4,3][((m>>1)+phrase*3)%16]]/12)*2
  tone(f,1.46,.092,'triangle',f,next,song);tone(f*2.003,.87,.025,'sine',f*2.003,next+.028,song)
+ }
+ if(phrase%2&&m%8==3){
+ let f=root*2**(scale[(m+phrase)%5]/12)
+ tone(f,2.7,.065,'sine',f*.999,next,song)
+ tone(f*1.5,2.7,.04,'triangle',f*1.498,next+.05,song)
  }
  if(combat&&beat%2==0)tone(111,.19,.22,'sine',43,next,song)
  next+=combat?.224:.334;beat++
  }
+}
+// Filtered environmental beds and incidental sounds track the listener on the ground.
+let ambience,water,embers,lastStep,crack=0,bird=0
+function bed(hz,type,rate){
+ let source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+ source.buffer=noise;source.loop=true;source.playbackRate.value=rate
+ filter.type=type;filter.frequency.value=hz;filter.Q.value=.72
+ gain.gain.value=0
+ source.connect(filter);filter.connect(gain);gain.connect(bus);source.start()
+ return gain.gain
+}
+export function listen(o,depth,region,step,fire,river,active){
+ if(!audio||audio.state!='running')return
+ if(!ambience){ambience=bed(350,'lowpass',.33);water=bed(1700,'bandpass',.74);embers=bed(630,'lowpass',.52)}
+ let t=audio.currentTime,scale=o.sound&&active?1:0
+ ambience.setTargetAtTime((depth?.07:.105+.03*Math.sin(t*.32))*scale,t,.21)
+ water.setTargetAtTime((depth?.017:river*.074+(region==2?.019:0))*scale,t,.25)
+ embers.setTargetAtTime(fire*.12*scale,t,.15)
+ if(!scale)return
+ if(fire>.15&&crack<t){
+ crack=t+.09+Math.random()*.47
+ rush(1750+Math.random()*4000,.05,.06*fire)
+ }
+ if(!depth&&bird<t){
+ bird=t+7+Math.random()*13
+ let f=1180+Math.random()*700
+ for(let j=0;j<3;j++)tone(f+j*210,.23,.023,'sine',f*(j%2?1.35:.93),t+j*.14)
+ }
+ let n=Math.floor(step/4)
+ if(n!==lastStep&&n>0){
+ rush(depth?1100:720,.117,.09)
+ tone(depth?156:96,.09,.065,'sine',47)
+ }
+ lastStep=n
 }

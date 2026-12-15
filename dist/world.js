@@ -197,3 +197,5 @@ for(let i=1;i<=4;i++){
  }
  underways.push({door,end,pads,towers,traps,locks:locks.sort((a,b)=>a.order-b.order)})
 }
+// Refuge inhabitants return as their bells fall silent. Keep permanent site IDs stable.
+export const villagers=[[-79,-74],[33,108],[-145,62],[-23,-74]].map(([x,y],i)=>site('folk','folk'+i+'0',x,y,0,{region:i+1}))

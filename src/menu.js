@@ -2,7 +2,7 @@ import {tricks,level} from './pip.js'
 import {sprite} from './render.js'
 import {depths,chart,origin} from './depths.js'
 import {lockHelp,lockNames,relics,full} from './locks.js'
-import {id,songs,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
+import {id,songs,residents,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
 import {terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './world.js'
 const root=document.querySelector('#screen')
 const fish=['Copperfin','Moon trout','Glass eel','Crown carp','Star pike']
@@ -148,7 +148,19 @@ export function menus(api){
  let [r,j]=s.history.at(-1)
  sub=names[r];title=bells[r-1]+'  ·  '+(j+1)+' / 4'
  let a=target(s)
- content=picture(j==3?'boss'+r+'0':j==2?'bell'+(r-1):j==1?'brazier':'gate'+(r-1),j==3?176:j==2?98:j==1?52:112,j==3?158:j==2?136:j==1?52:164)+cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(j==3?btn('songs','New song  ·  '+bells[r-1]):'')+(points(s)>0?btn('gifts','Choose a gift'):'')
+ content=picture(j==3?'boss'+r+'0':j==2?'bell'+(r-1):j==1?'brazier':'gate'+(r-1),j==3?176:j==2?98:j==1?52:112,j==3?158:j==2?136:j==1?52:164)+cell(note(narratives[r-1][j]))+note('Next  ·  '+(a.type=='bell'&&!full(s,a.region)?'Descend beneath the bell':tasks[a.region-1][a.stage??3]))+btn('resume','Continue')+(j==3?note(residents[r-1][0]+' has returned to the Hearthwood fire.')+btn('songs','New song  ·  '+bells[r-1]):'')+(points(s)>0?btn('gifts','Choose a gift'):'')
+ }
+ if(page.startsWith('folk')){
+ let i=+page.at(-1)
+ let [n,line,gift]=residents[i]
+ sub='Hearthwood';title=n
+ content=picture('folk'+i+'0',50,62)+note('“'+line+'”')+cell(gift)+exit
+ }
+ if(page.startsWith('echo')){
+ let i=+page.at(-1)
+ sub='Released';title=bells[i-1]+' Bell'
+ content=picture('bell4',92,125)+btn('revisit','Return below',depths[i]+(s.relics[i-1]?'  ·  Relic claimed':'  ·  A relic remains'))
+ +btn('rematch','Awaken echo  ·  Rank '+(s.rank+1),s.ending?'Challenge the guardian again':'Available after the final bell',!s.ending)+exit
  }
  if(page=='choice'){
  sub='The Hollow Bell';title='One last sound'
@@ -160,7 +172,7 @@ export function menus(api){
  sub='Main story complete';title=s.ending=='keeper'?'The new keeper':'A morning at last'
  content='<div class="heroArt">'+picture('hero000',48,44)+picture('fox0',40,32)+'</div>'+note(s.ending=='keeper'?'She sets the bronze crown in your hands. A thousand windows go dark beneath the water. Above it, Mara lights one for you.':'The last note breaks over the water. At a little house downstream, an old woman wakes to her mother’s voice and opens the shutters.')
  +cell('The Hollow Bell  ·  16 / 16'+note(s.kills+' foes defeated  ·  Level '+s.level))
- +note('The roads remain open. Ring a bell to challenge a stronger echo or seek the ruins around the vale.')+btn('resume','Continue exploring')
+ +note('The roads remain open. Find Mara at the Hearthwood fire. Ring a bell to challenge a stronger echo or seek the ruins around the vale.')+btn('resume','Continue exploring')
  }
  if(page=='camp'){
  title=names[s.lastCamp]+' fire';sub='Rested  ·  Health and tonics restored'
@@ -299,11 +311,11 @@ export function menus(api){
  }else{cast.result=null;cast.msg='Slipped away  ·  Try again';cast.n=0}
  draw();return
  }
- let match=k.match(/^(skill|goal|travel|ending|train|song)(\d)$/)
- if(match||['cook','forge','brew','recall','respec'].includes(k)){
+ let match=k.match(/^(skill|goal|travel|ending|train|song)(\d+)$/)
+ if(match||['cook','forge','brew','recall','respec','revisit','rematch'].includes(k)){
  let op=match?match[1]:k
  api.command(op,match?+match[2]:0)
- if(['travel','recall','goal'].includes(op))return close(true)
+ if(['travel','recall','goal','revisit','rematch'].includes(op))return close(true)
  if(op!='ending')draw()
  return
  }
@@ -311,6 +323,6 @@ export function menus(api){
  }
  let inside=false
  root.addEventListener('pointerdown',()=>inside=true)
- root.addEventListener('click',e=>{if(e.detail&&!inside)return;inside=false;if(e.target.dataset.action&&!e.target.disabled)act(e.target.dataset.action)})
+ root.addEventListener('click',e=>{if(e.detail&&!inside)return;inside=false;let b=e.target.closest('button[data-action]');if(b&&!b.disabled)act(b.dataset.action)})
  return {open,close,key,update,draw,get page(){return page}}
 }
