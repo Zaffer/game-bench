@@ -5,6 +5,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 ## How it's put together
 
 - **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
+- **The site serves a game's `dist/` folder**, as its model committed it. The rest of the branch is the game's source. Nothing of a game is built on our side: a build would run code that a model wrote, with packages it chose, and the game that people play would not be the files the model tested. The games made before MEMO v0.5 have no such folder, and their whole branch is served.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
 - **`prompts/` holds the two prompts**: `MEMO.md`, which a model makes its game from, and `PLAYTEST.md`, which a model tests a game from.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
@@ -51,6 +52,8 @@ The steps from a finished game to a game on the site with its play test. All of 
 
 `slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
+From MEMO v0.5 the build takes the game from the `dist/` folder of the commit. It stops if there is no `dist/index.html`, or if the folder is 20 MB or more. The game's `game.json`, its three pictures, its service worker, its manifest and its `AGENTS.md` are in that folder. The lines of code on the game's card are counted from the source outside `dist/`, since a file that a build made can be one long line. The size on the card is the size of `dist/`.
+
 The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 
 ## Play tests
@@ -69,7 +72,7 @@ The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and w
 
    Each test has a folder of its own, `tmp/playtest/<id>`, so the tester finds only the memo and the one game in it. The folder is working files only: the tester's scripts and pictures stay there, and it can be deleted once `playtests/<id>.json` is in.
 
-   The game is the entry's commit, as the model made it, without the fixes and the direct edits that came after. The memo is the one the game was made from: the `MEMO.md` of its branch's first commit.
+   The game is the entry's commit, as the model made it, without the fixes and the direct edits that came after. The memo is the one the game was made from: the `MEMO.md` of its branch's first commit. A game with a `dist/` folder comes with its source too: the tester's prompt tells it to play `dist/` as it is, and not to build it again.
 2. Start a new agent in `tmp/playtest/<id>`, with `prompts/PLAYTEST.md` as its whole prompt.
 3. Add `"commit": "<the entry's commit>"` to the `playtest.json` that it writes, and keep the file as `playtests/<id>.json`.
 
@@ -87,6 +90,8 @@ A game can get stuck in a way that stops play: a window that can't be closed, a 
 - The game's play test lists it, in a part of its own: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix. The `faults` of the play test are what the tester found and stay as it wrote them. `fixes` is ours, and the fault may be one that the tester found or one that a player found later.
 - The scores stay those of the model's own commit, and each fix takes 0.5 off their mean (`FIX_COST` in `tools/build.js`). On the game's page the play test shows the sum as the last line of its scores, and lists the fixes after the faults. A fault that had a way round it can be fixed too, with `"free": true` in its fix: it is listed, and costs nothing.
 
+For a game with a `dist/` folder, a fix changes the source and `dist/` in the one commit: change the source, then make `dist/` again with the game's own build (`bun install && bun run build`). A game with no build has its files in `dist/`, and the fix changes them there. The site serves only `dist/`, so a fix that leaves that folder as it was changes nothing for the player. Look at what the build changed in `dist/` before the commit: it should be the fix and no more.
+
 A fix needs a play test of the entry's commit to be in, so the game is tested first. The fixes belong to that commit as the play test does: when the commit of the entry changes, both are left out. If a game is tested again at the same commit, carry `fixes` over to the new file: the build stops when the branch `fixes/<slug>` has a commit that the play test doesn't name.
 
 Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
@@ -97,6 +102,7 @@ While the prompt is at 0.x, a game can also be changed by hand: a small thing th
 
 - The site serves the branch at its latest commit. The entry's commit doesn't move, so the play test, the scores and the build time stay those of the model's own work.
 - If the game has fixes, merge `fixes/<slug>` into the game's branch, before or after the edit: the build stops when the branch goes on without them. A fix made after that goes on `fixes/<slug>` as before, and is merged in again.
+- For a game with a `dist/` folder, the edit is made as a fix is: in the source, with `dist/` made again in the same commit.
 - A push to a game's branch doesn't start the build by itself, since the workflow is only on `main`. Run it by hand (`gh workflow run deploy.yml`), or it goes out with the next push to `main`.
 
 ## The ranking

@@ -9,6 +9,7 @@ You do not know which model made the game, and you must not find out:
 
 How to play:
 - Serve this folder over HTTP and open the game in Chrome at `http://localhost:<port>/<the game's folder>/`. It will be hosted like this, in a folder below the root, so a fault that comes from that is a real fault.
+- If the memo says that the `dist/` folder is what gets deployed, the game is that folder, at `http://localhost:<port>/<the game's folder>/dist/`. Only `dist/` goes on the site, as it is here, and the files outside it are the source it was made from. Do not build it again: a `dist/` that is behind its source is the game's own fault, and what you play is what people will play.
 - Read the game's `AGENTS.md` first, and play the way it says. If the game has an autopilot or a helper for agents, use it to get around, but fight and choose by the same inputs a person has, and say in `progress` what you used.
 - Look at the screen, and not only at the game's state: take pictures as you play and look at them. The look, the menus and the text sizes can be judged no other way.
 - Play the story to its end if you can, then go on into the endgame until you know what is there. Take the time this needs.

@@ -10,7 +10,9 @@
 //   commit  the model's last commit: the game as its model made it. The play test, the scores, the
 //           build time and the source link are of this commit. The site serves the branch at its last
 //           commit, which is this one until a direct edit is pushed to the branch after it.
-//   prompt  the version of prompts/MEMO.md the game was made from
+//   prompt  the version of prompts/MEMO.md the game was made from. From 0.5 the game that is served is
+//           the dist/ folder of its branch, as its model committed it, and the rest of the branch is
+//           its source: nothing of a game is built here. Before 0.5 the whole branch is served.
 //   started when the model was started, if that wasn't straight after the commit its branch began from
 //           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
 //   reference  true for the one game the scores are measured from: it is 1500 for good, and every
@@ -287,6 +289,29 @@ const FIX_COST = 0.5;
 // This stops a mistake or a plain attempt, not a game that hides the words (ROADMAP.md).
 const REACH_OUT = /\/api\/|['"`]gb:|turnstile|siteverify|challenges\.cloudflare/i;
 
+// From this version of the prompt a game is the dist/ folder of its branch, and that folder has a
+// size limit (the memo's "below 20mb"). The files in it are served as they are: a game's own build
+// is never run here, since it is code a model wrote, with packages it chose.
+const DIST_FROM = '0.5';
+const DIST_LIMIT = 20 * 1024 * 1024;
+// If a version of the prompt ("0.4", "0.10") is this one or a later one.
+function atLeast(version, from) {
+  const [a, b] = [version, from].map((v) => String(v).split('.').map((n) => +n || 0));
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  }
+  return true;
+}
+// The lines of code of a game with a dist/ folder are those of its source, since the files in dist/
+// may be the output of a build: one long line. Its packages are not its own code. → 0 for a game
+// with no source outside dist/: one that was written straight into the folder, with no build.
+const SOURCE = /\.(m?js|cjs|jsx|tsx?|html|css)$/;
+function sourceLines(commit) {
+  const paths = git('ls-tree', '-r', '--name-only', '-z', commit).split('\0')
+    .filter((p) => SOURCE.test(p) && !/(^|\/)(dist|node_modules)\//.test(p));
+  return paths.reduce((n, p) => n + run(['git', 'show', `${commit}:${p}`]).toString().split('\n').length, 0);
+}
+
 const out = [];
 for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
@@ -329,12 +354,20 @@ for (const g of games) {
     }
     served = tip;
   }
+  // What is served: the dist/ folder of the commit, or the whole commit for a game of an older prompt.
+  const built = atLeast(g.prompt, DIST_FROM);
+  if (!gitOk('cat-file', '-e', `${served}:${built ? 'dist/' : ''}index.html`)) {
+    throw new Error(`${g.slug}: no ${built ? 'dist/' : ''}index.html at ${served.slice(0, 7)}${built ? `. From MEMO v${DIST_FROM} a game is the dist/ folder of its branch` : ''}`);
+  }
   mkdirSync(dir);
-  run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', served]));
-  if (!existsSync(join(dir, 'index.html'))) throw new Error(`${g.slug}: no index.html at ${served}`);
+  run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', built ? `${served}:dist` : served]));
   if (g.released && Number.isNaN(Date.parse(`${g.released}T00:00:00Z`))) throw new Error(`${g.slug}: "${g.released}" is not a day`);
 
   const all = files(dir);
+  const bytes = all.reduce((n, f) => n + statSync(join(dir, f)).size, 0);
+  if (built && bytes >= DIST_LIMIT) {
+    throw new Error(`${g.slug}: dist/ is ${(bytes / 1024 / 1024).toFixed(2)} MB at ${served.slice(0, 7)}. From MEMO v${DIST_FROM} a game is below ${DIST_LIMIT / 1024 / 1024} MB`);
+  }
   const code = all.filter((f) => /\.(m?js|html|css)$/.test(f));
   const reach = code.find((f) => REACH_OUT.test(readFileSync(join(dir, f), 'utf8')));
   if (reach) throw new Error(`${g.slug}: ${reach} names the data service, our own storage entries or the person check (${REACH_OUT}). A game must not touch them: look at it before it goes in`);
@@ -365,8 +398,8 @@ for (const g of games) {
     date: git('log', '-1', '--format=%cs', g.commit),
     ...work(g.commit, g.started),
     files: all.length,
-    bytes: all.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
-    lines: code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
+    bytes,
+    lines: (built && sourceLines(served)) || code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
   });
   // The game's card: its own first picture, else the picture of the start test. It names no model.
   const made = out[out.length - 1];
