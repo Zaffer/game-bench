@@ -16,10 +16,10 @@ Primary gameplay descriptions:
 - Make sure the progression feels worthwhile, so that you want to come back to it, but it must not feel like a grind.
 - Prioritize making the gameplay enjoyable and rewarding, it must be the perfect game for a Friday night with friends.
 - The game must be designed to pick up and play, where a novice and expert can both get into it.
-- For the game design be diegetic and simulationist, avoiding cliche genre conventions where it does not add to the world.
 - Feel free to break the genre mold and implement elements from other genres like roguelite, soulslike, twin-stick shooter, tower defense, co-operative.
 - Make the characters enjoyable and keep dialogue to a minimum.
-- Don't be afraid to turn up the cuteness for when playing with my girlfriend.
+- For the game design be diegetic and simulationist, avoiding cliche genre conventions where it does not add to the world.
+- Select elements can have hints of cuteness for when playing with my wife, but overall the game theme can be mature for me.
 - The story must be structured in a way where it is not just a series of fetch quests.
 
 Nice to have features you should only implement if you will do it well, skip if it's going to be half done:
