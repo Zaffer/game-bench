@@ -6,6 +6,9 @@
 //           name, so neither says which model made it). The branch is what keeps the id from being
 //           used twice: a model sees that the branch is there before it takes the name (the memo in prompts/).
 //   model   the model's full name, as its maker's model card writes it
+//           A model can have more than one game: from another version of the prompt, or another attempt
+//           at the same one. Each is an entry of its own, with the same name here, written the same way:
+//           the scoreboard puts the games with one name together.
 //   released  the day the model came out (2026-11-09), for the scoreboard's chart over time
 //   commit  the model's last commit: the game as its model made it. The play test, the scores, the
 //           build time and the source link are of this commit. The site serves the branch at its last

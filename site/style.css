@@ -433,6 +433,10 @@ table.wide th, table.wide td { padding-right: 0.9rem; }
 table.wide th:last-child, table.wide td:last-child { padding-right: 0; }
 td.model { color: var(--soft); }
 td.model.known { color: var(--text); }
+/* The games of one model: no line between their rows, and the model's name and date in the first row only.
+   The others keep theirs for a screen reader and for the plain page. */
+tr.joined th, tr.joined td { border-bottom-color: transparent; }
+.again span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .n { text-align: right; font-variant-numeric: tabular-nums; }
 details summary { color: var(--soft); font-size: 0.9rem; cursor: pointer; }
 details p { margin-top: 0.5rem; color: var(--soft); font-size: 0.9rem; }
@@ -495,6 +499,7 @@ select { padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0
 .plot .dot { fill: var(--mark); stroke: var(--panel); stroke-width: 2; }
 .plot .dot.on { stroke: var(--text); }
 .plot .lead { stroke: var(--soft); stroke-width: 1; }
+.plot .join { stroke: var(--soft); stroke-width: 1; stroke-dasharray: 2 3; } /* between the games of one model */
 .key { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; padding: 0.5rem 0 0.4rem; color: var(--soft); font-size: 0.8rem; list-style: decimal inside; }
 .key li::marker { color: var(--text); font-weight: 700; }
 .plot .hit { fill: transparent; cursor: default; outline-offset: -4px; }

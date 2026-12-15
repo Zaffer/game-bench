@@ -4,6 +4,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 
 ## How it's put together
 
+- **Each game is one attempt by one model**, from one version of the prompt. A model can have more than one game: from another version of the prompt, or from another attempt at the same one. Each game is voted on and scored by itself, and a model has no score of its own.
 - **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
 - **The site serves a game's `dist/` folder**, as its model committed it. The rest of the branch is the game's source. Nothing of a game is built on our side: a build would run code that a model wrote, with packages it chose, and the game that people play would not be the files the model tested. The games made before MEMO v0.5 have no such folder, and their whole branch is served.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
@@ -50,7 +51,7 @@ The steps from a finished game to a game on the site with its play test. All of 
    { "slug": "game-name", "model": "Full Model Name", "released": "2026-11-09", "commit": "<full commit id>", "prompt": "0.1" }
    ```
 
-`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
+`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. A model that has a game already gets a new entry for each new game, with `model` and `released` written as they are in its other entries: the scoreboard puts the games with the same `model` together. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
 From MEMO v0.5 the build takes the game from the `dist/` folder of the commit. It stops if there is no `dist/index.html`, or if the folder is 20 MB or more. The game's `game.json`, its three pictures, its service worker, its manifest and its `AGENTS.md` are in that folder. The lines of code on the game's card are counted from the source outside `dist/`, since a file that a build made can be one long line. The size on the card is the size of `dist/`.
 
@@ -115,7 +116,9 @@ The votes only say how far apart two games are, so one game is the fixed point o
 
 ## The scoreboard
 
-The last numbers on the rank page (`site/board.js`) show the models over time: the score of each model's game against the day the model came out, with the best score so far as a line. There is one chart for the votes and one for the agent play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
+The last numbers on the rank page (`site/board.js`) show the models over time: the score of each game against the day its model came out, with the best score so far as a line. There is one chart for the votes and one for the agent play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
+
+When a model has more than one game, each game is a point of its own. The charts put the model's games side by side on the model's date, in the order of their prompt versions, with a thin line between them and the model's name once. A point's details give the version of its prompt. The table keeps a model's games in rows one after the other, with the version of the prompt beside the model's name.
 
 ## The plain page
 

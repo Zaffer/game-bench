@@ -1,6 +1,9 @@
-// The scoreboard, the last numbers on the rank page: the models over time. Each model made one game
-// from the prompt; the scoreboard sets the score of that game against the day the model came out,
-// so the progress of the models shows.
+// The scoreboard, the last numbers on the rank page: the models over time. It sets the score of each
+// game against the day its model came out, so the progress of the models shows.
+//
+// A model can have more than one game: from another version of the prompt, or another attempt at the
+// same one. Each game keeps its own score, and a model has no score of its own. The charts put a
+// model's games side by side on its date and name the model once, and the table keeps them together.
 //
 // Two measures, each with its own chart, because they are on different scales:
 //   the score from people's votes (worker/src/stats.js), with the range it is in;
@@ -79,12 +82,14 @@ function monthStarts(from, to, every) {
 }
 
 // A chart of points over time.
-//   points  [{ x (ms), y, low?, high?, name, lines: [[label, value], …] }]
+//   points  [{ x (ms), y, low?, high?, name, order?, lines: [[label, value], …] }]
 //   opts    { height: [wide, narrow], floor?, ceiling?, lines?: how many lines the y axis has, room?: the least space above
 //           and below the values, line?: { y, name } a level to mark, label: what the chart shows }
 // The step line is the best value up to each date. Each point shows its details on hover and on
 // keyboard focus. Every point is named: beside it where there is room, further off on a thin line
 // where there isn't, and as a last resort by a number that the key under the chart explains.
+// The points with one name and one date are one set (the games of one model): they are side by side,
+// in their `order`, joined by a thin line, and the name is there once for all of them.
 // Returns an element that draws itself again when its width changes.
 function chart(points, opts) {
   const box = h('div', { className: 'plot' });
@@ -133,13 +138,29 @@ function chart(points, opts) {
       ]),
     ];
 
-    // The best so far: a step up at each game that beats every game before it.
+    // The sets, and where each point is: the points of a set are side by side, around their date.
+    const sets = new Map();
+    for (const p of sorted) {
+      const key = `${p.name}\n${p.x}`;
+      sets.set(key, [...(sets.get(key) || []), p]);
+    }
+    const at = new Map();
+    for (const set of sets.values()) {
+      set.sort((p, q) => (p.order ?? 0) - (q.order ?? 0));
+      set.forEach((p, i) => at.set(p, x(p.x) + (i - (set.length - 1) / 2) * 11));
+    }
+    const px = (p) => at.get(p);
+    const joins = [...sets.values()].flatMap((set) => set.slice(1).map((p, i) => [set[i], p]));
+
+    // The best so far: a step up at each game that beats every game before it. A set has one step
+    // at the most, at its best point: its points are at one date, so none of them is before another.
     const corners = []; // [x, y] in pixels
     let best = -Infinity;
-    for (const p of sorted) {
+    const tops = [...sets.values()].map((set) => set.reduce((a, p) => (p.y > a.y ? p : a)));
+    for (const p of tops.sort((p, q) => px(p) - px(q) || p.y - q.y)) {
       if (p.y <= best) continue;
-      if (corners.length) corners.push([x(p.x), corners[corners.length - 1][1]]);
-      corners.push([x(p.x), y(p.y)]);
+      if (corners.length) corners.push([px(p), corners[corners.length - 1][1]]);
+      corners.push([px(p), y(p.y)]);
       best = p.y;
     }
     const tail = corners[corners.length - 1];
@@ -147,7 +168,8 @@ function chart(points, opts) {
     const path = `M${corners.map((c) => c.join(',')).join('L')}`;
 
     // Names beside the points, where one fits without lying on a point, a range, a line or another name.
-    const taken = sorted.map((p) => ({ l: x(p.x) - 8, r: x(p.x) + 8, t: y(p.high ?? p.y) - 8, b: y(p.low ?? p.y) + 8 }));
+    const taken = sorted.map((p) => ({ l: px(p) - 8, r: px(p) + 8, t: y(p.high ?? p.y) - 8, b: y(p.low ?? p.y) + 8 }));
+    joins.forEach(([p, q]) => taken.push({ l: px(p) - 2, r: px(q) + 2, t: Math.min(y(p.y), y(q.y)), b: Math.max(y(p.y), y(q.y)) }));
     corners.slice(1).forEach((c, i) => taken.push({
       l: Math.min(c[0], corners[i][0]) - 2, r: Math.max(c[0], corners[i][0]) + 2, t: Math.min(c[1], corners[i][1]) - 2, b: Math.max(c[1], corners[i][1]) + 2,
     }));
@@ -168,45 +190,53 @@ function chart(points, opts) {
     const names = [];
     const numbered = [];
     const lineHeight = size + 4;
-    sorted.forEach((p, i) => {
-      const w = textWidth(p.name, 600, size);
-      const [px, py] = [x(p.x), y(p.y)];
-      const [top, bottom] = [y(p.high ?? p.y), y(p.low ?? p.y)];
-      const ranged = bottom - top > 1;
+    for (const set of sets.values()) {
+      const name = set[0].name;
+      const w = textWidth(name, 600, size);
+      const own = new Set(set.map((p) => sorted.indexOf(p)));
+      // A name above is over the set's highest point, and a name below is under its lowest.
+      const up = set.reduce((a, p) => (y(p.high ?? p.y) < y(a.high ?? a.y) ? p : a));
+      const down = set.reduce((a, p) => (y(p.low ?? p.y) > y(a.low ?? a.y) ? p : a));
+      const [top, bottom] = [y(up.high ?? up.y), y(down.low ?? down.y)];
+      const [first, last] = [set[0], set[set.length - 1]];
+      const ranged = set.length === 1 && bottom - top > 1;
       const inside = (l) => Math.max(pad.left, Math.min(width - 2 - w, l));
       // Beside the point, then above and below it, then further off, joined to the point by a line.
-      const beside = [{ l: px + 11, t: py - lineHeight / 2 }, { l: px - 11 - w, t: py - lineHeight / 2 }];
-      const near = [{ l: inside(px - w / 2), t: top - 9 - lineHeight }, { l: inside(px - w / 2), t: bottom + 9 }];
-      const spots = ranged ? [...beside, ...near] : [...near, ...beside];
+      // A set has its name beside it only when nothing else fits, since that looks like the name of one point.
+      const beside = [{ l: px(last) + 11, t: y(last.y) - lineHeight / 2 }, { l: px(first) - 11 - w, t: y(first.y) - lineHeight / 2 }];
+      const near = [{ l: inside(px(up) - w / 2), t: top - 9 - lineHeight }, { l: inside(px(down) - w / 2), t: bottom + 9 }];
+      const spots = ranged ? [...beside, ...near] : set.length === 1 ? [...near, ...beside] : [...near];
       for (let level = 1; level <= 6; level += 1) {
         for (const shift of [0, -0.5, 0.5]) {
-          const l = inside(px - w / 2 + shift * (w - 12));
-          spots.push({ l, t: top - 9 - lineHeight - level * (lineHeight + 2), lead: 'up' }, { l, t: bottom + 9 + level * (lineHeight + 2), lead: 'down' });
+          spots.push(
+            { l: inside(px(up) - w / 2 + shift * (w - 12)), t: top - 9 - lineHeight - level * (lineHeight + 2), lead: 'up' },
+            { l: inside(px(down) - w / 2 + shift * (w - 12)), t: bottom + 9 + level * (lineHeight + 2), lead: 'down' });
         }
       }
+      if (set.length > 1) spots.push(...beside);
       const fits = spots.find((s) => {
         const b = { l: s.l - 3, r: s.l + w + 3, t: s.t, b: s.t + lineHeight };
         if (b.l < pad.left - 3 || b.r > width + 1 || b.t < 0 || b.b > pad.top + inner.h) return false;
         if (hits(b)) return false;
         if (!s.lead) return true;
-        // The line to the name: straight up or down from the point, clear of everything but its own point.
-        s.x = Math.max(s.l + 4, Math.min(s.l + w - 4, px));
+        // The line to the name: straight up or down from the point, clear of everything but its own points.
+        s.from = px(s.lead === 'up' ? up : down);
+        s.x = Math.max(s.l + 4, Math.min(s.l + w - 4, s.from));
         const line = s.lead === 'up' ? { l: s.x - 2, r: s.x + 2, t: b.b, b: top - 8 } : { l: s.x - 2, r: s.x + 2, t: bottom + 8, b: b.t };
-        return !taken.some((o, n) => n !== i && line.l < o.r && line.r > o.l && line.t < o.b && line.b > o.t);
+        return !taken.some((o, n) => !own.has(n) && line.l < o.r && line.r > o.l && line.t < o.b && line.b > o.t);
       });
-      if (!fits) { numbered.push(p); return; }
+      if (!fits) { numbered.push({ name, x: px(last) + 8, y: y(last.y) - 7 }); continue; }
       taken.push({ l: fits.l - 3, r: fits.l + w + 3, t: fits.t, b: fits.t + lineHeight });
       if (fits.lead) {
         const [from, to] = fits.lead === 'up' ? [top - 8, fits.t + lineHeight] : [bottom + 8, fits.t];
-        taken.push({ l: Math.min(px, fits.x) - 2, r: Math.max(px, fits.x) + 2, t: Math.min(from, to), b: Math.max(from, to) });
-        names.push(svg('line', { class: 'lead', x1: px, y1: from, x2: fits.x, y2: to }));
+        taken.push({ l: Math.min(fits.from, fits.x) - 2, r: Math.max(fits.from, fits.x) + 2, t: Math.min(from, to), b: Math.max(from, to) });
+        names.push(svg('line', { class: 'lead', x1: fits.from, y1: from, x2: fits.x, y2: to }));
       }
-      names.push(svg('text', { class: 'name', x: fits.l, y: fits.t + size, style: `font-size:${size}px` }, p.name));
-    });
-    // The points with no room for a name at all: a number, and the name in the key under the chart.
-    numbered.forEach((p, i) => {
-      const [px, py] = [x(p.x), y(p.y)];
-      names.push(svg('text', { class: 'name', x: px + 8, y: py - 7, style: `font-size:${size}px` }, String(i + 1)));
+      names.push(svg('text', { class: 'name', x: fits.l, y: fits.t + size, style: `font-size:${size}px` }, name));
+    }
+    // The names with no room at all: a number, and the name in the key under the chart.
+    numbered.forEach((n, i) => {
+      names.push(svg('text', { class: 'name', x: n.x, y: n.y, style: `font-size:${size}px` }, String(i + 1)));
     });
 
     const show = (p, dot) => {
@@ -215,7 +245,7 @@ function chart(points, opts) {
         h('span', {}, p.name),
         h('dl', {}, p.lines.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))));
       tip.hidden = false;
-      const left = x(p.x) + 14 + tip.offsetWidth > width ? x(p.x) - 14 - tip.offsetWidth : x(p.x) + 14;
+      const left = px(p) + 14 + tip.offsetWidth > width ? px(p) - 14 - tip.offsetWidth : px(p) + 14;
       tip.style.left = `${Math.max(0, left)}px`;
       tip.style.top = `${Math.max(0, Math.min(height - tip.offsetHeight, y(p.y) - tip.offsetHeight / 2))}px`;
       dot.classList.add('on');
@@ -223,15 +253,15 @@ function chart(points, opts) {
     const hide = (dot) => { tip.hidden = true; dot.classList.remove('on'); };
 
     const marks = sorted.map((p) => {
-      const dot = svg('circle', { class: 'dot', cx: x(p.x), cy: y(p.y), r: 5 });
-      const hit = svg('circle', { class: 'hit', cx: x(p.x), cy: y(p.y), r: 14, tabindex: 0, role: 'img',
+      const dot = svg('circle', { class: 'dot', cx: px(p), cy: y(p.y), r: 5 });
+      const hit = svg('circle', { class: 'hit', cx: px(p), cy: y(p.y), r: 14, tabindex: 0, role: 'img',
         'aria-label': `${p.name}: ${p.value}. ${p.lines.map(([k, v]) => `${k} ${v}`).join(', ')}.` });
       hit.addEventListener('pointerenter', () => show(p, dot));
       hit.addEventListener('pointerleave', () => hide(dot));
       hit.addEventListener('focus', () => show(p, dot));
       hit.addEventListener('blur', () => hide(dot));
       return {
-        range: p.low != null && p.high !== p.low ? svg('line', { class: 'range', x1: x(p.x), x2: x(p.x), y1: y(p.low), y2: y(p.high) }) : null,
+        range: p.low != null && p.high !== p.low ? svg('line', { class: 'range', x1: px(p), x2: px(p), y1: y(p.low), y2: y(p.high) }) : null,
         dot,
         hit,
       };
@@ -245,6 +275,7 @@ function chart(points, opts) {
           lineName,
         ] : null,
         svg('path', { class: 'best', d: path }),
+        joins.map(([p, q]) => svg('line', { class: 'join', x1: px(p), y1: y(p.y), x2: px(q), y2: y(q.y) })),
         marks.map((m) => m.range),
         marks.map((m) => m.dot),
         names,
@@ -276,16 +307,33 @@ const scored = (g) => { const r = rating(g); return r && r.score != null ? r : n
 const places = (r) => (r && r.ranked ? (r.rank[0] === r.rank[1] ? String(r.rank[0]) : `${r.rank[0]}–${r.rank[1]}`) : '');
 const released = (g) => (g.released ? Date.parse(`${g.released}T00:00:00Z`) : null);
 const range = (g, r) => (g.slug === reference ? 'fixed' : `${num(r.low)} to ${num(r.high)}`);
-// The game a model made, for a chart's details: only when the page shows it.
-const game = (g) => (visible(g.slug) ? [['Game', g.title]] : []);
+// The game a model made, for a chart's details: only when the page shows it. The version of the
+// prompt is always there, since it is what tells a model's games apart.
+const game = (g) => [...(visible(g.slug) ? [['Game', g.title]] : []), ['Prompt', g.prompt]];
+// A model's games in the order they are side by side in a chart: by the version of the prompt
+// ("0.4" before "0.10"), then by when they were made.
+const version = (g) => String(g.prompt).split('.').map((n) => +n || 0);
+function turn(p, q) {
+  const [a, b] = [version(p), version(q)];
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+  return p.built.at - q.built.at;
+}
+const turns = () => new Map([...games].sort(turn).map((g, i) => [g.slug, i]));
+// The games of each model together, in the order they have in `list`.
+function byModel(list) {
+  const sets = new Map();
+  for (const g of list) sets.set(g.model, [...(sets.get(g.model) || []), g]);
+  return [...sets.values()];
+}
 
 const figure = (name, about, content) => h('div', { className: 'figure' }, h('h3', {}, name), h('p', { className: 'note' }, about), content);
 
 function votesChart() {
+  const order = turns();
   const points = games.filter((g) => scored(g) && released(g)).map((g) => {
     const r = rating(g);
     return {
-      x: released(g), y: r.score, low: r.low, high: r.high, name: g.model, value: num(r.score),
+      x: released(g), y: r.score, low: r.low, high: r.high, name: g.model, order: order.get(g.slug), value: num(r.score),
       lines: [...game(g), ['Came out', day(released(g))], ['Range', range(g, r)], ['Votes', num(r.votes)], ['Place', places(r) || 'none yet']],
     };
   });
@@ -304,8 +352,9 @@ function votesChart() {
 }
 
 function testChart() {
+  const order = turns();
   const points = games.filter((g) => g.test && released(g)).map((g) => ({
-    x: released(g), y: Math.round(g.test.score * 10) / 10, name: g.model, value: `${g.test.score.toFixed(1)} of 10`,
+    x: released(g), y: Math.round(g.test.score * 10) / 10, name: g.model, order: order.get(g.slug), value: `${g.test.score.toFixed(1)} of 10`,
     lines: [...game(g), ['Came out', day(released(g))], ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
   }));
   if (!points.length) return null;
@@ -325,34 +374,38 @@ function table() {
   const votes = any((g) => rating(g));
   const ranked = any((g) => scored(g)?.ranked);
   const cell = (value, n = true) => h('td', { className: n ? 'n' : '' }, value ?? '');
-  const row = (g) => {
+  // A model's games are rows one after the other. Each row has the model's name, so that a row can be
+  // read by itself. The styled page shows the name in the first of them only.
+  const row = (g, i, set) => {
     const r = rating(g);
     const s = scored(g);
-    return h('tr', {},
+    const again = i ? ' again' : '';
+    return h('tr', { className: i < set.length - 1 ? 'joined' : '' },
       ranked ? h('td', { className: 'place' }, places(s)) : null,
-      h('th', { scope: 'row' }, g.model, g.slug === reference ? [' ', h('span', { className: 'tag' }, 'reference')] : null),
-      h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden'),
-      cell(released(g) ? day(released(g)) : '', false),
+      h('th', { scope: 'row', className: again.trim() }, h('span', {}, g.model)),
+      cell(h('a', { href: `https://github.com/${repo}/blob/${g.commit}/MEMO.md` }, g.prompt), false),
+      h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden',
+        g.slug === reference ? [' ', h('span', { className: 'tag' }, 'reference')] : null),
+      h('td', { className: again.trim() }, h('span', {}, released(g) ? day(released(g)) : '')),
       votes ? [
         cell(s ? num(s.score) : r ? h('span', { title: 'No votes join this game to the reference game yet.' }, 'no score') : ''),
         cell(s && range(g, s)),
         cell(r && num(r.votes)),
       ] : null,
       any((x) => x.test) ? cell(g.test && g.test.score.toFixed(1)) : null,
-      cell(g.built.seconds >= 60 ? span(g.built.seconds) : ''),
-      cell(h('a', { href: `https://github.com/${repo}/blob/${g.commit}/MEMO.md` }, g.prompt)));
+      cell(g.built.seconds >= 60 ? span(g.built.seconds) : ''));
   };
   return h('div', { className: 'figure' },
-    h('h3', {}, 'All models'),
+    h('h3', {}, 'All games, by model'),
     h('div', { className: 'scroll' },
       h('table', { className: 'wide' },
         h('thead', {}, h('tr', {},
           ranked ? h('th', {}, 'Place') : null,
-          h('th', {}, 'Model'), h('th', {}, 'Game'), h('th', {}, 'Came out'),
+          h('th', {}, 'Model'), h('th', {}, 'Prompt'), h('th', {}, 'Game'), h('th', {}, 'Came out'),
           votes ? [h('th', { className: 'n' }, 'Score'), h('th', { className: 'n' }, 'Range'), h('th', { className: 'n' }, 'Votes')] : null,
           any((g) => g.test) ? h('th', { className: 'n' }, 'Agent test') : null,
-          h('th', { className: 'n' }, 'Built in'), h('th', { className: 'n' }, 'Prompt'))),
-        h('tbody', {}, ordered().map(row)))),
+          h('th', { className: 'n' }, 'Built in'))),
+        h('tbody', {}, byModel(ordered()).map((set) => set.map(row))))),
     h('p', { className: 'note' }, 'Which game a model made stays hidden until you vote on the game, or select "Show them now" in step 3 at the top of the page.',
       stats && stats.minRank ? ` A game gets a place when it has ${num(stats.minRank)} votes.` : ''));
 }
@@ -365,7 +418,7 @@ function method() {
     h('p', {}, `A vote says only which of two games is better, so the scores are distances between games and one game has to be the fixed point. ${reference ? 'The first game is that point, the reference: its score is 1500 for good, and a new game doesn\'t move the scores of the old ones.' : 'The middle of the games is 1500.'} A game 400 points above another is chosen over it 10 times in 11.`),
     h('p', {}, 'The scores are worked out again from all the votes each time (the Bradley–Terry model), so the order the votes came in doesn\'t matter.'),
     h('p', {}, 'The range is where the score is 95 times in 100, given the votes so far. It gets narrower as more people vote. A game\'s place is one number only when its range is clear of the others; until then it is given as the places it could have, like 1–2.'),
-    h('p', {}, 'Each game is one attempt by a model. Another attempt by the same model could be better or worse, so a score is about the game first, and about the model only as far as one game shows.'),
+    h('p', {}, 'Each game is one attempt by a model at one version of the prompt. Another attempt could be better or worse, and the versions of the prompt are not the same, so a score is about the game first, and about the model only as far as its games show. A model with more than one game has no score of its own: each of its games has one.'),
     h('p', {}, `The agent play test is apart from the votes: one agent played each game by itself, without knowing which model made it, and scored it against the prompt. A game that got stuck and had to be fixed after its model had finished loses ${fixCost} of that score for each fix.`));
 }
 
@@ -377,7 +430,8 @@ export function scoreboard(from) {
   if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
   return [
     h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
-    h('p', { className: 'note about' }, 'How good a game each model made from the same prompt, against the date the model came out.'),
+    h('p', { className: 'note about' }, 'How good the games of each model are, against the date the model came out.',
+      byModel(games).some((set) => set.length > 1) ? ` A model can have more than one game, each from its own attempt at the prompt.${plain ? '' : ' In the charts they are side by side on the model\'s date, joined by a line.'}` : ''),
     plain ? h('p', {}, 'The charts are not on the plain page. The table has their numbers.') : [votesChart(), testChart()],
     table(), method(),
   ];
