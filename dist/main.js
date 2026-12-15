@@ -62,7 +62,8 @@ function couch(){
  for(let k in padSlots)if(padSlots[k]==1)delete padSlots[k]
  notify('Player two left')
  }else if(i==-1){
- local.players.push(makePlayer(1,p.x,p.y,maxHp(g.s)))
+ const start=freePoint({x:p.x+34,y:p.y+6})
+ local.players.push(makePlayer(1,start.x,start.y,maxHp(g.s)))
  notify('Player two joined  ·  Arrows or controller')
  }
 }

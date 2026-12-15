@@ -440,6 +440,44 @@ export const trialHelp=[
  ['The ferry guard can shoot from safety. Use a pulse to send their bolts back.','The tide reverses. Watch the lights and play each sequence backwards.','Walk through the blue wisps before they drift away. Avoid the red ones.','Turn the Ferryman’s volleys back against him.'],
  ['A choir of summoners feeds the vines. Hunt their conductors first.','The thorn song skips a beat. Copy the sequence, leaving out the middle note.','Destroy the four thorn nests. They shed needlebacks as long as they stand.','Hunt the brood before it surrounds you. Roll out of the red circles.'],
  ['A last patrol guards the drowned stair. Beware their charging boars.','The final refrain is long. Watch and repeat it from the first note.','Draw the lost voices to safety. Lead each spirit back to the bell.','The keeper sings every song you’ve heard. Time your pulse to catch her volleys.']]
+export const omens=[
+ ['Cinderfall','Lead foes into the red circle, then roll clear before the fire lands.'],
+ ['High tide','Stand in the blue pool when it crests to heal. It also mends enemies.'],
+ ['Thorn snare','Draw enemies into the violet ring. When it blooms the thorns hold them still.'],
+ ['Chorus','Meet inside the golden circle when it rings to recharge your pulse and focus.']
+]
+// The four old workings of the bells still haunt their vaults and echoes.
+function omen(g,e,team){
+ const k=e.region,age=e.elapsed
+ if(age<(e.nextSign??1))return
+ if(!e.sign){
+ const count=e.beat=(e.beat||0)+1
+ const p=team[(count-1)%team.length]
+ const start=k==1?pt(p.x+p.move.x*54,p.y+p.move.y*54):
+ k==3?polar(p,65,count*2.4):polar(e.site,108,count*2.4)
+ e.sign={...freePoint(start),r:k==1?76:85,begin:age,span:k==1?1.7:2.65}
+ g.sound('note'+(k-1)%3)
+ }
+ const a=e.sign
+ if(age<a.begin+a.span)return
+ const color=['#ff6732','#5de8ff','#ef91ff','#ffd269'][k-1]
+ ring(g,a,color,a.r,.62);scatter(g,a,color,24)
+ for(const p of team)if(dist(p,a)<a.r){
+ if(k==1)hurt(g,p,20,dir(a,p))
+ if(k==2){p.hp=Math.min(maxHp(g.s),p.hp+42);float(g,p,'Mend',color)}
+ if(k==4){p.pulse=0;p.mp=100;float(g,p,'Recharged',color)}
+ }
+ for(const b of g.foes)if(!b.ward&&b.hp>0&&dist(b,a)<a.r){
+ if(k==1)hit(g,b,b.boss?420:175,dir(a,b),12)
+ if(k==2){b.hp=Math.min(b.max,b.hp+42);float(g,b,'Mend',color)}
+ if(k==3){
+ b.stun=b.boss?1.65:3.1;b.phase='rest';b.wait=.32
+ hit(g,b,72);float(g,b,'Bound',color)
+ }
+ }
+ g.sound(k==1?'enemy':'bell')
+ e.nextSign=age+2.65;e.sign=null
+}
 const groups=[[2,0,0,1],[1,3,1,2],[5,0,0,1],[2,3,1,5]]
 export const completed=s=>s.stage.slice(0,3).every(n=>n==4)
 function trial(g,p,a,rematch=false){
@@ -491,8 +529,11 @@ function trial(g,p,a,rematch=false){
  if(stage==5){b.hp=b.max=Math.round(b.max*(1.24+s.rank*.08))}
  e.text=bosses[idx]
  }
- if(stage==4){e.text='Clear the ruin';g.send('Echo vault  ·  Survive four waves')}
- else if(stage!=1)g.send(stage==5?'Echo returned  ·  Rank '+(s.rank+1):trialHelp[idx][stage])
+ if(stage>=4){
+ const [name,rule]=omens[idx]
+ if(stage==4)e.text='Clear the ruin'
+ g.send(name+'  ·  '+rule)
+ }else if(stage!=1)g.send(trialHelp[idx][stage])
  g.sound('bell')
 }
 function sequence(g){
@@ -544,7 +585,8 @@ function tickEvent(g,dt){
  if(!team.length)return
  e.elapsed+=dt;e.clock-=dt
  if(k==6)return tickDepth(g,e,team,dt)
- const live=g.foes.filter(a=>a.event)
+ if(k==4||k==5)omen(g,e,team)
+ const live=g.foes.filter(a=>a.event&&a.hp>0)
  function wave(n){
  for(let i=0;i<n;i++){
  let t=(e.wave*2.1+i*TAU/n)
@@ -586,7 +628,7 @@ function tickEvent(g,dt){
  
  }
  if(k==0||k==4){
- let total=k==4?4:4
+ const total=4
  if(!live.length){
  if(e.wave>=total)return victory(g)
  if(e.clock<0){

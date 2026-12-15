@@ -109,6 +109,19 @@ export function render(g,p,t,opts){
  
  if(g.event){
  const e=g.event,a=e.site
+ if(e.sign){
+ const {x:u,y:v,r,begin,span}=e.sign
+ const x=u-X,y=v*Z-Y,q=clamp((e.elapsed-begin)/span,0,1)
+ const hue=['#ff5829','#4be7ff','#e57dff','#ffcc5e'][e.region-1]
+ ellipse(x,y,r,r*Z,hue+'55')
+ ellipse(x,y,r,r*Z,hue,true)
+ ellipse(x,y,q*r,q*r*Z,'#fff6d2',true)
+ for(let j=0;j<12;j++){
+ const theta=j*TAU/12+q*3
+ ellipse(x+r*Math.cos(theta),y+r*Z*Math.sin(theta),2,1.5,hue)
+ }
+ sprite(ctx,'crest'+(e.region-1),x,y,.87)
+ }
  ellipse(a.x-X,a.y*Z-Y,433,433*Z,'#ffd787aa',true)
  for(let l of e.lights){
  let x=l.x-X,y=l.y*Z-Y-15+Math.sin(t*6+l.x)*3
@@ -154,6 +167,7 @@ export function render(g,p,t,opts){
  if(a.phase){
  let sc=a.boss?.94:a.captain?1.5:a.elite?1.19:1
  if(a.hit>0)ctx.filter=a.boss?'brightness(147%)':'brightness(224%)'
+ if(!a.boss&&g.players.some(p=>p.y<=a.y&&p.y>a.y-(a.seal?144:68)*sc&&Math.abs(p.x-a.x)<22*sc))ctx.globalAlpha=.42
  if(a.boss){
  if(g.players.some(p=>p.y<a.y&&p.y>a.y-202&&Math.abs(p.x-a.x)<52))ctx.globalAlpha=.36
  if(a.ward)ctx.globalAlpha=.34
@@ -165,6 +179,7 @@ export function render(g,p,t,opts){
  glow(x,y-58,45,'24,192,255')
  ellipse(x,y-58,8,12,'#56eeff');ellipse(x,y-58,4,8,'#ecfffe')
  }else sprite(ctx,'foe'+a.type+Math.floor(t*6)%4,x,y,sc,a.face)
+ ctx.globalAlpha=1
  if(a.hit>0)ctx.filter='none'
  if(a.hp<a.max&&!a.boss){
  ctx.fillStyle='#141023';ctx.fillRect(x-15,y-49,30,4);ctx.fillStyle='#ff5142';ctx.fillRect(x-14,y-48,Math.ceil(28*a.hp/a.max),2)

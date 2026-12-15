@@ -18,7 +18,9 @@ function award(category,test,value,ok,feedback){
 }
 const feel='Feel and tactics',world='World and presentation',growth='Chapter and growth',party='Cooperation',devices='Devices',safety='Reliability'
 const qa=await probe('tests/quality.js')
+const scope=await probe('tests/scope.js')
 const tactic=await probe('tests/tactics.js')
+const vaults=await probe('tests/vaults.js')
 const companion=await probe('tests/companion.js')
 const story=await probe('tests/journey.js 1')
 const both=await probe('tests/sim.js')
@@ -50,7 +52,7 @@ award(world,'Promotional images from play at requested size',4,staticCheck&&prom
 award(world,'Independent art and audio critique',3,false,'Needs independent listeners and viewers.')
 award(growth,'All 16 encounters and 12 locks on foot',6,story&&probes['tests/journey.js 1'].output.includes('4444 travel'),'Check the blocked route or encounter.')
 award(growth,'Ending recorded by real-time browser expedition',3,real||long.includes('Main story complete'),'Run tests/expedition.js to the ending.')
-award(growth,'Two choices, echoes and recovery',4,both&&tactic&&after,'Verify both endings and a stronger rematch.')
+award(growth,'Two choices, echoes and recovery',4,both&&tactic&&after&&vaults,'Verify both endings and a stronger rematch.')
 award(growth,'Companion behaviors and fishing',4,companion&&controls,'Test each learned trick, timing and supplies.')
 award(growth,'Gear, gifts and travel',3,controls,'Exercise camp options and travel.')
 award(party,'Shared-screen movement and two pads',5,local&&controls,'Check pairing, separate motion and pause.')
@@ -61,7 +63,7 @@ award(devices,'Portrait and landscape multitouch',4,controls&&hud,'Exercise both
 award(devices,'Ultrawide and television dimensions',2,controls&&panels,'Check display variants.')
 award(devices,'Twin sticks, controls and menu navigation',4,controls&&local,'Run controller and browser regression tests.')
 award(safety,'Storage size and namespace',3,audit&&a.offline.bytes<500000&&[...a.offline.keys,...a.offline.store].every(k=>k.startsWith(tags.id+':')),'Inspect keys and byte counts.')
-award(safety,'Chrome installation, offline restart and exit',4,audit&&a.exit&&a.resume&&!a.installable.length,'Check the origin, scope and manifest.')
+award(safety,'Chrome installation, offline restart and exit',4,scope&&audit&&a.exit&&a.resume&&!a.installable.length,'Check the origin, scope and manifest.')
 award(safety,'Size, source parity and deployment contract',4,qa&&size<20000000&&tags.id=='emberwake-vale'&&tags.tagline&&files.includes('AGENTS.md')&&promo,'Ensure dist contains all delivery files.')
 award(safety,'No errors during automated probes',4,!errors.length&&!a.errors?.length,'Review the failing probe logs.')
 const score=results.reduce((v,a)=>v+a.score,0)

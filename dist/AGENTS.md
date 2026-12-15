@@ -14,6 +14,9 @@ In Chrome, wait for window.emberwake. Calling emberwake.read() returns a detache
 Use emberwake.run({x:1,y:-1,atk:true},200) for 200 ms of normal inputs, at most 3000 ms per call. Optional flags are atk, bow, roll, pulse, heal and act. Roll, pulse, heal and act are taps. Repeat calls to steer. Use emberwake.choose('resume') or another enabled action name returned in read(). Keyboard input works without the API.
 After the keeper falls, choose an ending. The game explicitly announces **Main story complete** and read().mainStoryCompleted becomes true. Report this to the user immediately. Free exploration, remaining ruins and harder bell rematches continue.
 
+## Echo vaults
+Square marks on the map are optional vaults. Survive four waves and the captain. Each vault and ranked guardian has one special circle. The inner ring expands until the effect triggers. Red burns everyone. Blue heals everyone. Violet binds enemies. Gold recharges the party's focus and pulse. Open the journal to read the current effect.
+
 ## Beneath the bells
 - After the third surface encounter, use the regional bell to descend. The party travels together. The map shows gold rooms for the three seals, green for open seals, a blue relic chamber, a white entrance and orange ascent. The minimap diamond points through connecting passages. The pause menu can return everyone to camp between trials.
 - In the Fire relay carry one flame from the center to each brazier using E at both ends. In the Lantern cipher toggle the five braziers until all are alight. A toggle also flips its neighbors. In the Long watch keep at least one player within the moving circle. Follow the diamond to the ascent and ring the surface bell to face the guardian. Destroy all blue seals between phases.

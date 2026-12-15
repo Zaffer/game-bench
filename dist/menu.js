@@ -2,7 +2,7 @@ import {tricks,level} from './pip.js'
 import {sprite} from './render.js'
 import {depths,chart,origin} from './depths.js'
 import {lockHelp,lockNames,relics,full} from './locks.js'
-import {id,songs,residents,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
+import {id,omens,songs,residents,near,herbs,points,skills,narratives,cap,price,maxHp,completed,tasks,target,trialHelp,need} from './game.js'
 import {random,nearRoad,bank,terrain,sites,bells,names,camps,roads,river,bridges,R,clamp} from './world.js'
 const root=document.querySelector('#screen')
 const fish=['Copperfin','Moon trout','Glass eel','Crown carp','Star pike']
@@ -123,6 +123,10 @@ export function menus(api){
  const a=g.event?.site||goal
  content+=cell('<b>'+depths[s.depth]+'  ·  '+(lockNames[a.order]||'The ascent')+'</b>'+note(lockHelp[a.order]||'The passage opens. Use the bell on the orange island.'))
  }
+ else if([4,5].includes(g.event?.stage)){
+ const [name,rule]=omens[g.event.region-1]
+ content+=cell('<b>'+name+'  ·  '+(g.event.stage==4?'Echo vault':'Guardian echo')+'</b>'+note(rule))
+ }
  else if(s.ending)content+=cell('<b>Main story complete</b>'+note('Echo rank '+s.rank+'  ·  Ring a bell again or test your party at an unclaimed ruin.'))
  else{
  let i=goal.region-1,n=Math.min(3,s.stage[i])
@@ -179,7 +183,7 @@ export function menus(api){
  let i=+page.at(-1)
  sub='Released';title=bells[i-1]+' Bell'
  content=picture('bell4',92,125)+btn('revisit','Return below',depths[i]+(s.relics[i-1]?'  ·  Relic claimed':'  ·  A relic remains'))
- +btn('rematch','Awaken echo  ·  Rank '+(s.rank+1),s.ending?'Challenge the guardian again':'Available after the final bell',!s.ending)+exit
+ +btn('rematch','Awaken echo  ·  Rank '+(s.rank+1),s.ending?omens[i-1].join('  ·  '):'Available after the final bell',!s.ending)+exit
  }
  if(page=='choice'){
  sub='The Hollow Bell';title='One last sound'
