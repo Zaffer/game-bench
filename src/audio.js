@@ -69,7 +69,7 @@ export function score(o,combat,region){
  }
 }
 // Filtered environmental beds and incidental sounds track the listener on the ground.
-let ambience,water,embers,lastStep,crack=0,bird=0
+let ambience,water,embers,lastStep,crack=0,bird=0,lastAmbience=-1
 function bed(hz,type,rate){
  let source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
  source.buffer=noise;source.loop=true;source.playbackRate.value=rate
@@ -82,9 +82,12 @@ export function listen(o,depth,region,step,fire,river,active){
  if(!audio||audio.state!='running')return
  if(!ambience){ambience=bed(350,'lowpass',.33);water=bed(1700,'bandpass',.74);embers=bed(630,'lowpass',.52)}
  let t=audio.currentTime,scale=o.sound&&active?1:0
+ if(t-lastAmbience>.12){
+ lastAmbience=t
  ambience.setTargetAtTime((depth?.07:.105+.03*Math.sin(t*.32))*scale,t,.21)
  water.setTargetAtTime((depth?.017:river*.074+(region==2?.019:0))*scale,t,.25)
  embers.setTargetAtTime(fire*.12*scale,t,.15)
+ }
  if(!scale)return
  if(fire>.15&&crack<t){
  crack=t+.09+Math.random()*.47

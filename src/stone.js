@@ -1,5 +1,5 @@
 import {TILE,tones,worldPoint,tilePoint,below,grid,key} from './depths.js'
-import {Z,random} from './world.js'
+import {Z,random} from './geography.js'
 export function stone(g,x,y,size){
  let region=below(x+size/2)||1
  region=Math.max(1,Math.min(4,region))

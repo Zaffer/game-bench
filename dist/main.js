@@ -46,7 +46,8 @@ function save(){
  localStorage.setItem(id+'settings',JSON.stringify({sound,music,touch,shake,zoom}))
  }catch{notify('Save unavailable  ·  Check browser storage')}
 }
-function apply(){resize([1,1.2,.84][o.zoom]);fitHud(o.touch)}
+let repaint=true
+function apply(){repaint=true;resize([1,1.2,.84][o.zoom]);fitHud(o.touch)}
 function clear(){keys={};held={};pressed={};o.stick=null;pointers.clear()}
 function couch(){
  if(online.guest)return
@@ -173,7 +174,8 @@ function pads(inputs){
  const axis=k=>Math.abs(a.axes[k])>.19?a.axes[k]:0
  let mx=axis(0),my=axis(1),rx=axis(2),ry=axis(3)
  if(!down.some(Boolean)&&!mx&&!my&&!rx&&!ry)continue
- o.pad=true;unlock(o)
+ if(!o.pad)unlock(o)
+ o.pad=true
  let slot=padSlots[a.index]
  if(slot==null){
  if(second()&&!Object.values(padSlots).length&&keyboardUsed)slot=1
@@ -234,7 +236,11 @@ function frame(t){
  let region=terrain(p.x,p.y)
  score(o,g.foes.some(b=>dist(b,p)<260),region)
  listen(o,g.s.depth,region,p.run,Math.max(0,1-Math.min(...camps.map(a=>dist(a,p)))/150),clamp(1-bank(p.x,p.y)/160,0,1),!menu.page)
- render(g,p,t*.001,o);ui(g,p,t*.001,o);menu.update(t)
+ if(!menu.page||online.live||repaint){
+ render(g,p,t*.001,o);ui(g,p,t*.001,o)
+ repaint=false
+ }
+ menu.update(t)
  requestAnimationFrame(frame)
 }
 await Promise.all([atlas.decode(),document.fonts.load('22px Pixel'),document.fonts.load('21px Title')])
