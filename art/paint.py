@@ -336,6 +336,155 @@ for n in range(5):
  e('a3ffff' if n==4 else 'eb642d',44,52,2,4)
  finish('bell'+str(n),44,111,ink)
 # ATLAS
+# The four voices. Geometry in an articulated local frame.
+def gem(x,y,a,n=7):
+ p(ink,x-n-2,y,x,y-n-4,x+n+2,y,x,y+n+4)
+ p(a[1],x-n,y,x,y-n-2,x+n,y,x,y+n+2)
+ p(a[3],x-n+2,y,x,y-n,x+n-1,y,x,y+n-1)
+ l(a[4],x-n+1,y,x,y-n-1,x+1,y-1,w=2)
+ l(bone,x-1,y-2,x-1,y+1)
+def taper(x,y,X,Y,w,a):
+ ang=M.atan2(Y-y,X-x)
+ c=M.sin(ang);s=M.cos(ang)
+ def f(u,v):return (x+(X-x)*u+v*w*c,y+(Y-y)*u-v*w*s)
+ p(a[0],*f(0,-1),*f(.6,-.55),X,Y,*f(.67,.55),*f(.1,1))
+ p(a[2],*f(.03,-.55),X,Y,*f(.12,.9))
+ l(a[4],*f(0,.35),*f(.6,.31),X,Y)
+def chain(x,y,X,Y):
+ for i in range(13):
+  z=round(x+(X-x)*i/12);k=round(y+(Y-y)*i/12)
+  e(ink,z,k,3,3);e(gold[2],z,k,2,2);dot(ink,z,k);l(gold[3],z-1,k-2,z+1,k-2)
+def cloak(x,y,C,h,w,t):
+ for j in range(-5,6):
+  X=round(x+w*j/5);Y=round(y+h-abs(j)*2+M.sin(t*M.pi/2+j)*4)
+  p(C[0],x+j*2-9,y,X-8,Y-7,X+2,Y,X+10,Y-9,x+j*2+4,y)
+  p(C[1],x+j*2-7,y,X-7,Y-9,X+1,Y-2,X+7,Y-9,x+j*2+3,y)
+  l(C[2 if j%3 else 3],x+j*2-1,y,X-4,Y-9,X,Y-5,w=2)
+  l(gold[3],X-7,Y-11,X,Y-5,X+5,Y-11)
+def crown(x,y,C,t):
+ for j in range(-2,3):
+  taper(x+j*6,y+5,x+j*10,y-12+abs(j)*3,5,gold)
+ e(ink,x,y+11,14,14);e(C[1],x,y+9,13,13)
+ p(ink,x-9,y+10,x,y+3,x+11,y+10,x+8,y+19,x+1,y+23,x-7,y+19)
+ l(gold[3],x-12,y+10,x,y+2,x+12,y+10,w=2)
+ for i in [-1,1]:
+  l(C[3],x+4*i,y+13,x+8*i,y+11,w=3)
+  l(bone,x+4*i,y+13,x+7*i,y+12)
+ gem(x,y,C,5)
+def arm(x,y,C,i):
+ e(ink,x,y,11,10);e(C[1],x,y,10,9)
+ for j in range(3):
+  l(C[3],x-7,y+j*4-6,x+2,y+j*4-3,x+7,y+j*4-6,w=2)
+ l(gold[3],x-8,y-8,x+7,y-8)
+for t in range(4):
+ begin(154,148)
+ h=[0,2,0,-2][t]
+ C=reds[0]
+ # kiln hart
+ for j in range(4):
+  x=41+j*17;y=94+h
+  X=x+round(M.sin(t*1.57+j)*7)
+  l(ink,x,y,X,132,w=9);l(wood[2],x,y,X,132,w=6)
+  l(gold[3],x-3,y+7,X-3,130,w=2)
+  b(ink,X-4,126,X+6,134);b(gold[1],X-2,129,X+4,132)
+  gem(x,114,C,3)
+ for j in range(9):
+  x=24+j*8;Y=73+h
+  p(C[1],x,Y+11,x-11,Y-28-(j+t)%3*6,x+10,Y-8,x+11,Y+7)
+  l(C[4],x-10,Y-27-(j+t)%3*6,x+10,Y-8,w=2)
+  l(gold[3],x-6,Y-20-(j+t)%3*5,x+4,Y-4,w=2)
+ e(ink,68,84+h,43,24);e(C[0],68,81+h,42,22)
+ for x in range(34,100,12):
+  p(wood[0],x,68+h,x+13,65+h,x+18,90+h,x+6,104+h,x-3,88+h)
+  l(gold[2],x,69+h,x-2,88+h,x+6,101+h,x+16,90+h,w=2)
+  l(C[3],x,73+h,x+4,89+h,x+10,92+h,w=2)
+ gem(64,79+h,C,10)
+ x=98;y=55+h
+ for i in [-1,1]:
+  def ant(dx,dy):return (x+i*dx,y+dy)
+  for a,w in [([(7,5),(21,-13),(27,-29),(38,-35),(38,-46)],5), ([(21,-13),(41,-23),(50,-38)],4), ([(22,-15),(16,-29),(19,-40)],4), ([(40,-24),(39,-31)],3)]:
+   for c,k in [(wood[0],w+3),(gold[2],w),(bone,1)]:l(c,*sum([ant(u,v) for u,v in a],()),w=k)
+  taper(x+i*12,y+13,x+i*33,y-1,6,C)
+ e(ink,x,y+18,22,26)
+ p('acc2ac',x-20,y+8,x-11,y,x+12,y,x+20,y+11,x+9,y+36,x+4,y+46,x-5,y+46,x-11,y+33)
+ p('f7e7b8',x-18,y+10,x-10,y,x+6,y,x+5,y+19,x-1,y+39,x-9,y+28)
+ for i in [-1,1]:
+  p(ink,x+i*18,y+11,x+i*6,y+18,x+i*6,y+29,x+i*14,y+24)
+  l(C[3],x+i*14,y+17,x+i*8,y+21,w=3)
+  b(ink,x+i*3-1,y+38,x+i*3+1,y+41)
+  taper(x+i*9,y+31,x+i*16,y+46,4,gold)
+ gem(x,y+9,C,5)
+ finish('boss1'+str(t),74,134,ink)
+ # ferryman
+ begin(154,148)
+ C=reds[1];x=75;y=46+h
+ cloak(x,y+25,C,55,41,t)
+ for i in [-1,1]:
+  taper(x+i*9,y+33,x+i*49,y+58+h,13,steel)
+  arm(x+i*36,y+50+h,C,i)
+  chain(x+i*21,y+35,x+i*35,y+72)
+  lamp(x+i*35,y+78)
+  e(C[4],x+i*35,y+78,4,5)
+ e(ink,x,y+40,22,28)
+ for j in [0,8,16]:
+  for i in [-1,1]:taper(x+i*18,y+30+j,x,y+53+j,7,steel)
+ crown(x,y+2,C,t)
+ p(ink,x-42,y+14,x-21,y-6,x-10,y-13,x+14,y-12,x+43,y+14,x+30,y+18,x-33,y+18)
+ for j in range(-6,7):
+  taper(x+j*6,y+13,x+j*2,y-11,4,wood)
+ l(gold[3],x-42,y+14,x+42,y+14,w=3)
+ gem(x,y+7,C)
+ beam(18,136,114,31)
+ p(steel[1],105,32,118,10,139,5,133,27,116,40)
+ l(C[4],107,30,117,11,138,6,w=2);l(gold[3],116,36,131,25,136,8,w=2);gem(122,21,C)
+ arm(46,105,C,-1);arm(99,55,C,1)
+ finish('boss2'+str(t),75,136,ink)
+ # choirmother
+ begin(174,148)
+ x=87;y=48+h;C=reds[2]
+ for i in [-1,1]:
+  for j in range(8):
+   X=x+i*(79-abs(j-3)*8+t%2*3);Y=y-32+16*j+abs(3-j)*h
+   taper(X,Y,x+i*5,y+37,13,C)
+   taper(x+i*17,y+28,X+i*3,Y-8,8,decid[3])
+  for j in range(4):
+   X=x+i*(52-abs(j-1)*7);Y=y+24*j-10+h
+   gem(X,Y,C,7)
+  for j in range(3):
+   X=x+i*(32+9*j);Y=y+21+12*j
+   l(ink,x,y+28,X,Y,X+i*12,Y-19,w=6)
+   l(moss[4],x,y+26,X,Y,X+i*12,Y-19,w=3)
+   taper(X+i*12,Y-19,X+i*9,Y-31,4,steel)
+ cloak(x,y+32,C,45,22,t)
+ crown(x,y,C,t)
+ for i in [-1,1]:
+  l(gold[2],x+i*9,y,x+i*22,y-21,x+i*18,y-32,w=3)
+  gem(x+i*18,y-32,C,5)
+ gem(x,y+37,C,12)
+ finish('boss3'+str(t),87,132,ink)
+ # Keeper, clad in a bell
+ begin(156,160);x=78;y=51+h;C=reds[3]
+ for j in range(24):
+  a=j*TAU/24 if 'TAU' in globals() else j*M.pi/12
+  def pt(u):return (x+u*M.cos(a),y+u*M.sin(a))
+  taper(*pt(38),*pt(49 if j%3 else 52),4,gold)
+ for rad,color in [(40,gold[0]),(38,gold[3]),(36,gold[1]),(33,ink),(29,gold[2]),(26,ink)]:e(color,x,y,rad,rad)
+ cloak(x,y+27,reds[0],64,58,t)
+ for i in [-1,1]:
+  taper(x+i*21,y+26,x+i*60,y+48,13,steel)
+  chain(x+i*19,y+25,x+i*52,y+4)
+  arm(x+i*50,y+42,C,i)
+  gem(x+i*48,y+5,reds[1],8)
+ for j in range(-4,5):
+  X=x+j*9
+  p(gold[0],x+j*4-6,y+33,X-6,y+76,X,y+82,X+6,y+76,x+j*4+6,y+33)
+  taper(X,y+77,x+j*3,y+30,7,steel)
+  l(gold[2],X-5,y+76,X,y+81,X+5,y+76,w=2)
+  if j%2==0:gem(X,y+69,reds[1],4)
+ for i in [-1,1]:taper(x+i*22,y+20,x+i*9,y+56,11,gold)
+ crown(x,y-6,C,t)
+ gem(x,y+33,reds[1],10)
+ finish('boss4'+str(t),78,143,ink)
 begin(24,44)
 beam(12,40,12,8,8)
 for j in [11,16,32]:l(gold[3],8,j,16,j)

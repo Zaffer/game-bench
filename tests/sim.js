@@ -29,7 +29,7 @@ function run(mode=1,party=1){
  let t=g.t
  for(let i=0;i<15000&&g.event;i++){
  let e=g.event,action=false
- let enemies=g.foes.filter(a=>a.hp>0&&(a.event||dist(a,p)<80)).sort((a,b)=>dist(a,p)-dist(b,p)),b=enemies[0]
+ let enemies=g.foes.filter(a=>a.hp>0&&!a.ward&&(a.event||dist(a,p)<80)).sort((a,b)=>dist(a,p)-dist(b,p)),b=enemies[0]
  let goal=b||a
  if(e.stage==1){
  let stone=sites.find(c=>c.parent==a.id&&c.order==e.seq[e.progress])

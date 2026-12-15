@@ -97,7 +97,7 @@ export function render(g,p,t,opts){
  for(let a of objects){
  let x=a.x-X,y=a.y*Z-Y
  if(a.type=='plant'&&!available(g.s,a)||a.type=='fish'||a.s=='')continue
- let r=a.r||13
+ let r=a.boss?42:a.r||13
  if(a.s?.startsWith('fir')||a.s?.startsWith('oak'))r=36
  if(a.s?.startsWith('bush'))r=20
  ellipse(x+r*.24,y+1,r*1.3,r*.46,'#05162358')
@@ -108,7 +108,7 @@ export function render(g,p,t,opts){
  let u=a.v.x*(a.range||160),v=a.v.y*Z*(a.range||160)
  line(x,y,x+u,y+v,'#ff321f66',14);line(x,y,x+u*k,y+v*k,'#ffbb62',2)
  }else for(let q of a.kind=='mark'?a.marks:[a]){
- let r=a.kind=='mark'?47:a.boss?101:a.type==3?74:46
+ let r=a.kind=='mark'?47:a.boss?101:a.type==3||a.captain?74:46
  let u=q.x-X,v=q.y*Z-Y
  ellipse(u,v,r,r*Z,'#f124333b');ellipse(u,v,r,r*Z,'#ff6946',true);ellipse(u,v,k*r,k*r*Z,'#ffdf86',true)
  }
@@ -122,9 +122,19 @@ export function render(g,p,t,opts){
  if(a.slot!=null){hero(a,x,y,t,g.players.length==1);continue}
  if(a==g.fox){sprite(ctx,'fox'+a.run,x,y,.86,a.face||-1);continue}
  if(a.phase){
- let sc=a.boss?1.75:a.elite?1.22:1
+ let sc=a.boss?.94:a.captain?1.5:a.elite?1.19:1
  if(a.hit>0)ctx.filter='brightness(270%)'
- sprite(ctx,'foe'+a.type+Math.floor(t*6)%4,x,y,sc,a.face)
+ if(a.boss){
+ if(g.players.some(p=>p.y<a.y&&p.y>a.y-202&&Math.abs(p.x-a.x)<52))ctx.globalAlpha=.53
+ if(a.ward)ctx.globalAlpha=.34
+ sprite(ctx,'boss'+a.boss+Math.floor(t*5)%4,x,y,sc,a.face)
+ ctx.globalAlpha=1
+ if(a.ward){ellipse(x,y-53,70,72,'#72faff',true);glow(x,y-57,90,'37,167,255',.35)}
+ }else if(a.seal){
+ sprite(ctx,'pillar1',x,y)
+ glow(x,y-58,45,'24,192,255')
+ ellipse(x,y-58,8,12,'#56eeff');ellipse(x,y-58,4,8,'#ecfffe')
+ }else sprite(ctx,'foe'+a.type+Math.floor(t*6)%4,x,y,sc,a.face)
  if(a.hit>0)ctx.filter='none'
  if(a.hp<a.max&&!a.boss){
  ctx.fillStyle='#141023';ctx.fillRect(x-15,y-49,30,4);ctx.fillStyle='#ff5142';ctx.fillRect(x-14,y-48,Math.ceil(28*a.hp/a.max),2)

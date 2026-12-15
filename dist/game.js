@@ -40,7 +40,7 @@ export const maxHp=s=>100+(s.level-1)*5+(s.skills.includes(4)?40:0)
 export const points=s=>Math.min(6,Math.floor(s.level/2)+s.stage.filter(n=>n==4).length)-s.skills.length
 export const need=s=>50+25*s.level
 export const cap=s=>3+(s.forge>=2?1:0)
-const baseHP=[45,35,88,150,100,86]
+const baseHP=[86,68,152,265,210,145]
 export function makeGame(s=fresh()){
  let [x,y,hp]=s.hero
  const g={s,players:[makePlayer(0,x,y,hp)],foes:[],shots:[],fx:[],fox:pt(x+29,y+61),packs:{},event:null,t:0,shake:0,stop:0,next:1,send:()=>{},sound:()=>{},menu:()=>{},save:()=>{}}
@@ -62,12 +62,18 @@ function earn(g,xp,coins){
 }
 function move(a,x,y,r=7){
  if(walkable(a.x+x,a.y+y,r)){a.x+=x;a.y+=y;return}
- if(x&&walkable(a.x+x,a.y,r))a.x+=x
- else if(y&&walkable(a.x,a.y+y,r))a.y+=y
- else{
- let u=Math.sign(y)*Math.max(Math.abs(y),Math.abs(x)),v=Math.sign(x)*Math.max(Math.abs(y),Math.abs(x))
- for(let i of [1,-1])if(walkable(a.x+u*i,a.y-v*i,r)){a.x+=u*i;a.y-=v*i;break}
+ const speed=len(x,y)
+ if(speed<.0001)return
+ // Slide parallel to a trunk or wall, keeping a slight bias on head-on contact.
+ for(let o of nearby(a.x,a.y,78)){
+ if(!o.r||dist(o,{x:a.x+x,y:a.y+y})>=o.r+r)continue
+ let v=dir(o,a),side=Math.sign(x*v.y-y*v.x)||1
+ let u=(v.y*side+.1*v.x)*speed,w=(-v.x*side+.1*v.y)*speed
+ if(walkable(a.x+u,a.y+w,r)){a.x+=u;a.y+=w;return}
  }
+ if(Math.abs(x)>.01&&walkable(a.x+x,a.y,r))a.x+=x
+ else if(Math.abs(y)>.01&&walkable(a.x,a.y+y,r))a.y+=y
+ else for(let i of [1,-1])if(walkable(a.x+y*i,a.y-x*i,r)){a.x+=y*i;a.y-=x*i;break}
 }
 export function freePoint(a){
  if(walkable(a.x,a.y,10))return pt(a.x,a.y)
@@ -78,7 +84,7 @@ export function freePoint(a){
 }
 export function spawn(g,type,pos,data={}){
  const boss=data.boss||0,difficulty=g.s.mode
- let hp=Math.round((boss?800+boss*170+g.s.rank*190:baseHP[type])*(1+(g.players.length-1)*.56)*(difficulty==2?1.23:difficulty==0?.8:1)*(data.elite?2:1))
+ let hp=Math.round((boss?3000+boss*1170+g.s.rank*320:baseHP[type]*(data.anchor?2:data.event?1.25:1))*(1+(g.players.length-1)*.72)*(difficulty==2?1.23:difficulty==0?.8:1)*(data.elite?2:1))
  let a={...freePoint(pos),type,id:g.next++,hp,max:hp,face:1,phase:'hunt',wait:.4+Math.random()*.75,hit:0,stun:0,age:0,atk:0,v:pt(0,0),home:pt(pos.x,pos.y),...data}
  g.foes.push(a)
  return a
@@ -92,8 +98,14 @@ function fan(g,a,v,n,angle,speed,dmg,own=false,extra){
 }
 function hit(g,a,dmg,v=pt(0,0),force=3){
  if(a.hp<=0)return
- let damage=Math.round(dmg)
- a.hp-=damage;a.hit=.11
+ if(a.ward)return
+ let damage=Math.round(dmg*(a.phase=='rest'&&a.boss?1.28:1))
+ if(a.boss&&g.event&&g.event.wave<2){
+ const limit=Math.ceil(a.max*(.68-g.event.wave*.35))
+ damage=Math.min(damage,Math.max(0,a.hp-limit))
+ if(!damage)return
+ }
+ a.hp-=damage;a.hit=.068
  if(!a.boss&&!a.anchor)move(a,v.x*force,v.y*force,9)
  scatter(g,a,'#ff9855',4);float(g,a,damage)
  g.sound('hit')
@@ -145,7 +157,7 @@ function tickHero(g,p,i,dt){
  let m=pt(i.x||0,i.y||0),speed=Math.min(1,len(m.x,m.y))
  if(speed)m=one(m.x,m.y)
  p.move=m
- let auto=closest(p,g.foes.filter(a=>a.hp>0),i.bow?330:108)
+ let auto=closest(p,g.foes.filter(a=>a.hp>0&&!a.ward),i.bow?330:108)
  let aim=i.aim?one(i.aim.x,i.aim.y):auto?dir(p,auto):speed?m:p.aim
  if(!p.swing&&len(aim.x,aim.y)>.1)p.aim=aim
  if(i.roll)p.buffer=.15
@@ -195,7 +207,7 @@ function tickHero(g,p,i,dt){
  hit(g,a,42+s.forge*6,dir(p,a),20)
  if(!a.boss)a.stun=1.1
  }
- for(let a of g.shots)if(!a.own&&dist(p,a)<152){a.own=true;a.vx*=-1.9;a.vy*=-1.9;a.dmg=64;a.life=1.3}
+ for(let a of g.shots)if(!a.own&&dist(p,a)<152){a.own=true;a.vx*=-1.9;a.vy*=-1.9;a.dmg=38;a.life=1.3}
  if(s.skills.includes(2))for(let a of g.players)if(a.hp>0&&dist(a,p)<230)a.hp=Math.min(maxHp(s),a.hp+24)
  g.shake=3;g.sound('pulse')
  }
@@ -204,10 +216,10 @@ function tickHero(g,p,i,dt){
 function tickFoe(g,a,dt,heroes){
  const t=a.type
  a.hit=Math.max(0,a.hit-dt);a.stun=Math.max(0,a.stun-dt);a.age+=dt
- if(a.stun>0||!heroes.length||a.anchor)return
+ if(a.stun>0||!heroes.length||a.anchor||a.ward)return
  const p=closest(a,heroes)
  let d=dist(a,p),v=dir(a,p)
- if(!a.event&&d>320){
+ if(!a.event&&d>300){
  if(dist(a,a.home)>15){let k=dir(a,a.home);move(a,k.x*60*dt,k.y*60*dt)}
  a.phase='hunt';a.wait=.6;return
  }
@@ -219,7 +231,7 @@ function tickFoe(g,a,dt,heroes){
  let v=a.v
  if(a.kind=='charge'){a.phase='rush';a.wait=a.range/323;a.struck=[]}
  if(a.kind=='smash'){
- let radius=a.boss?101:t==3?74:46
+ let radius=a.boss?101:t==3||a.captain?74:46
  ring(g,a,'#ff7046',radius);g.shake=3
  for(let b of heroes)if(dist(a,b)<radius)hurt(g,b,a.boss?28:t==3?24:14,dir(a,b))
  }
@@ -229,7 +241,7 @@ function tickFoe(g,a,dt,heroes){
  }
  if(a.kind=='burst'){
  let n=rage?18:13
- fan(g,a,v,n,TAU/n,115,15)
+ fan(g,a,v,n,TAU/n,115,13)
  if(rage)fan(g,a,v,4,.24,194,11)
  }
  if(a.kind=='mark'){
@@ -250,11 +262,15 @@ function tickFoe(g,a,dt,heroes){
  }
  if(a.phase=='rest'&&a.wait>0)return
  a.phase='hunt'
+ if(a.event&&g.event&&dist(g.event.site,a)>274){
+ let back=dir(a,g.event.site)
+ move(a,back.x*110*dt,back.y*110*dt,9);return
+ }
  a.face=v.x>0?1:-1
- let ranged=t==1||t==5,charge=t==2,reach=ranged?245:charge?185:t==3?60:37
+ let ranged=!a.boss&&(t==1||t==5),charge=t==2,reach=ranged?245:charge?185:t==3||a.captain?60:37
  if(a.wait<=0&&d<(a.boss?270:reach)){
  a.v=dir(a,{x:p.x+p.move.x*19,y:p.y+p.move.y*19});a.atk++
- a.kind=a.boss?([
+ a.kind=a.captain?(a.atk%2?'burst':'smash'):a.boss?([
  [],['charge','smash','burst','charge','mark'],['burst','shoot','mark','charge'],['mark','summon','burst','smash'],['charge','mark','burst','summon','smash','burst']
  ][a.boss])[ (a.atk-1)%[0,5,4,4,6][a.boss] ]:charge?'charge':t==5&&a.atk%4==0?'summon':ranged?'shoot':'smash'
  if(a.kind=='summon'&&g.foes.length>12)a.kind='burst'
@@ -295,7 +311,7 @@ export function interact(g,p){
  s.lastCamp=a.region
  if(!s.known.includes(a.region)){s.known.push(a.region);earn(g,40,10)}
  for(let b of g.players){b.hp=maxHp(s);b.mp=100;b.down=0}
- s.potions=cap(s);g.menu('camp',p.slot)
+ s.potions=Math.max(s.potions,cap(s));g.menu('camp',p.slot)
  }
  else if(a.type=='sign')g.menu('map',p.slot)
  else if(a.type=='fish')g.menu('fish',p.slot)
@@ -306,7 +322,7 @@ function recover(g){
  const {s}=g
  g.event=null;g.foes=[];g.shots=[];g.packs={}
  for(let b of g.players){Object.assign(b,freePoint(pt(camps[s.lastCamp].x+50+b.slot*24,camps[s.lastCamp].y+30)));b.hp=maxHp(s);b.down=0}
- s.potions=cap(s)
+ s.potions=Math.max(s.potions,cap(s))
  g.send('The fire called you home  ·  Progress kept');g.save()
 }
 export function tick(g,inputs,dt){
@@ -330,7 +346,7 @@ export function tick(g,inputs,dt){
  for(let a of g.foes)if(a.hp>0)tickFoe(g,a,dt,heroes)
  for(let a of g.shots){
  a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt
- for(let b of a.own?g.foes:heroes)if(dist(a,b)<(a.wave?28:a.fire?22:b.boss?30:16)&&!a.hits?.includes(b.id)){
+ for(let b of a.own?g.foes:heroes)if(!b.ward&&dist(a,b)<(a.wave?28:a.fire?22:b.boss?30:16)&&!a.hits?.includes(b.id)){
  let v=one(a.vx,a.vy)
  if(a.own)hit(g,b,a.dmg,v)
  else hurt(g,b,a.dmg,v)
@@ -339,7 +355,7 @@ export function tick(g,inputs,dt){
  }}
  g.shots=g.shots.filter(a=>a.life>0)
  g.foes=g.foes.filter(a=>a.hp>0&&(a.event||g.players.some(b=>dist(a,b)<620)))
- for(let i in g.packs)if(s.time-g.packs[i]>180&&!g.foes.some(a=>a.pack==i))delete g.packs[i]
+ for(let i in g.packs)if((s.ending||s.time-g.packs[i]>360)&&!g.foes.some(a=>a.pack==i)&&heroes.every(b=>dist(b,packs[i])>650))delete g.packs[i]
  for(let a of g.fx){
  a.d-=dt
  if(a.k=='spark'){a.x+=a.vx*dt;a.z-=a.vy*dt;a.vy+=295*dt}
@@ -349,7 +365,7 @@ export function tick(g,inputs,dt){
  if(g.event)tickEvent(g,dt)
 }
 export const trialHelp=[
- ['The hunters return in packs. Stand your ground beneath the arch.','Watch the three stones light up. Touch them in the same order, twice.','The kiln is fading. Carry sparks back to the bell before its heat runs out.','Dodge across the charge. Strike while the Hart is catching its breath.'],
+ ['The hunters return in packs. Stand your ground beneath the arch.','Watch the three stones light up. Touch them in the same order, for each refrain.','The kiln is fading. Carry sparks back to the bell before its heat runs out.','Dodge across the charge. Strike while the Hart is catching its breath.'],
  ['The ferry guard can shoot from safety. Use a pulse to send their bolts back.','The tide reverses. Watch the lights and play each sequence backwards.','Walk through the blue wisps before they drift away. Avoid the red ones.','Turn the Ferryman’s volleys back against him.'],
  ['A choir of summoners feeds the vines. Hunt their conductors first.','The thorn song skips a beat. Copy the sequence, leaving out the middle note.','Destroy the four thorn nests. They shed needlebacks as long as they stand.','Hunt the brood before it surrounds you. Roll out of the red circles.'],
  ['A last patrol guards the drowned stair. Beware their charging boars.','The final refrain is long. Watch and repeat it from the first note.','Draw the lost voices to safety. Lead each spirit back to the bell.','The keeper sings every song you’ve heard. Time your pulse to catch her volleys.']]
@@ -365,7 +381,7 @@ function trial(g,p,a){
  if(e.seq[e.progress]===a.order){
  burst(g,a);g.sound('note'+a.order);e.progress++
  if(e.progress==e.seq.length){
- if(e.round==2)return victory(g)
+ if(e.round==(s.mode==0?2:3))return victory(g)
  e.round++;sequence(g)
  }
  }else{e.progress=0;e.preview=e.raw.length*.86+.7;g.send('Listen again  ·  '+e.rule);g.sound('hurt')}
@@ -392,7 +408,7 @@ function trial(g,p,a){
  if(stage==1)sequence(g)
  if(stage==2){
  e.heat=100
- e.quota=[0,6,16,4,6][region]
+ e.quota=[0,10,20,4,9][region]
  if(region==3){
  for(let j=0;j<4;j++)spawn(g,5,polar(a,160,j*TAU/4+.46),{anchor:true,event:true,elite:true})
  }
@@ -408,10 +424,10 @@ function trial(g,p,a){
 }
 function sequence(g){
  const e=g.event
- const n=(e.region==4?5:e.region==3?5:3)+e.round-1
+ const n=(e.region>=3?5:3)+Math.floor(e.round*.67)
  e.rule=['','Repeat the melody','Reverse the melody','Skip the middle note','Repeat the melody'][e.region]
  e.raw=[]
- for(let i=0;i<n+(e.region==3&&e.round==2?1:0);i++){
+ for(let i=0;i<n+(e.region==3&&n%2==0?1:0);i++){
  let q=Math.floor(Math.random()*3)
  if(q==e.raw[i-1])q=(q+1)%3
  e.raw.push(q)
@@ -426,7 +442,7 @@ function victory(g){
  let e=g.event,{s}=g,{site,stage,region}=e
  g.event=null;g.foes=g.foes.filter(a=>!a.event);g.shots=[]
  burst(g,site);g.sound('win')
- s.potions=cap(s)
+ s.potions=Math.max(s.potions,cap(s))
  for(let a of g.players){a.hp=maxHp(s);a.mp=100;a.down=0}
  if(stage==4||stage==5){
  if(stage==4)s.taken[site.id]=s.time
@@ -467,13 +483,45 @@ function tickEvent(g,dt){
  if(k==3||k==5){
  let b=live.find(a=>a.boss)
  if(!b)return victory(g)
- if(b.hp/b.max<.68-e.wave*.35&&e.wave<2){wave(2);g.send('The bell calls for help');g.sound('bell')}
+ if(e.wave<2&&b.hp<=Math.ceil(b.max*(.68-e.wave*.35))){
+ b.ward=true;b.phase='rest';b.wait=1.5
+ for(let i=0;i<3;i++){
+ let spot=freePoint(polar(a,175,i*TAU/3+e.wave*1.2))
+ spawn(g,i==1?5:1,spot,{event:true,seal:true,anchor:true})
+ ring(g,spot,'#82f0ff',44,.8)
+ }
+ e.wave++;e.clock=.4
+ g.send('Break the three blue seals');g.sound('bell')
+ }
+ if(b.ward){
+ let seals=live.filter(a=>a.seal)
+ if(!seals.length&&e.clock<=0){
+ b.ward=false;b.wait=2.1;burst(g,b);g.send('Guard broken  ·  Strike now')
+ g.shots=g.shots.filter(a=>a.own)
+ for(let a of team){a.hp=Math.min(maxHp(s),a.hp+25);a.mp=100}
+ }else{
+ e.text='Break the seals  ·  '+(seals.length||3)+' left'
+ if(e.clock<0){
+ let n=8+2*r
+ fan(g,b,dir(b,team[0]),n,TAU/n,115,10)
+ e.clock=2.1
+ }
+ }
+ }else e.text=bosses[r-1]+'   ·   '+(e.wave+1)+' / 3'
+ 
  }
  if(k==0||k==4){
- let total=k==4?4:3
+ let total=k==4?4:4
  if(!live.length){
  if(e.wave>=total)return victory(g)
- if(e.clock<0){wave((k==4?4:3)+e.wave);e.clock=6}
+ if(e.clock<0){
+ wave((k==4?4:3)+Math.min(2,e.wave));e.clock=7
+ if(e.wave==total){
+ let guard=spawn(g,4,polar(a,143,3.1),{event:true,elite:true,captain:true})
+ guard.hp=guard.max*=2
+ g.send('The last sentinel  ·  Roll through its shockwave')
+ }
+ }
  }
  e.text='Wave '+e.wave+' / '+total+'   ·   '+g.foes.filter(a=>a.event).length+' left'
  }
@@ -495,12 +543,12 @@ function tickEvent(g,dt){
  if(e.clock<0&&live.length<9){wave(2);e.clock=6}
  }else{
  if(e.clock<0){
- const n=r==2?1:r==1?3:2
+ const n=r==2?1:2
  for(let j=0;j<n&&e.lights.length<9;j++){
  let pos=freePoint(polar(a,102+Math.random()*96,Math.random()*TAU))
  e.lights.push({...pos,life:r==2?7:18,bad:r==2&&Math.random()<.23,angle:Math.random()*TAU})
  }
- e.clock=r==2?.8:5
+ e.clock=r==2?1.06:6
  }
  if(r==1){
  e.heat-=dt*3.8
