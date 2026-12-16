@@ -4,7 +4,7 @@ Run through a static HTTP server in Chrome. The title screen accepts Enter or co
 
 ## Playing
 * WASD moves. Hold W+A or W+D to follow the upper isometric roads. J holds auto-aimed sword strikes and K fires lantern flares. Left and right mouse buttons aim manually. Space dashes in your travel direction, Q drinks a flask, E interacts. Strike just before a hit to interrupt it or reflect a projectile. M opens the sea chart, I the pack, Esc pauses. F toggles fullscreen. Use arrows and Enter to choose menu items.
-* Controller left stick moves, right aims, X and Y strike and fire, B dashes, LB heals, A interacts, View opens the chart, D-pad up opens the pack, Start pauses. Extra controllers join with Start. Enter in the field adds a second keyboard player. See Play Together for their keys.
+* Controller left stick moves, right aims, X and Y strike and fire, B dashes, LB heals, A interacts, View opens the chart, D-pad up opens the pack, Start pauses. Extra controllers join with Start. Hold Enter in the field to add a second keyboard player. If the crew separates, the camera splits automatically until the players regroup. See Play Together for their keys.
 * On a touch display use the left thumbstick, sword, star, chevrons, flask and diamond buttons. Tap the on-screen prompt to interact.
 * In Play Together choose Online crew to exchange a WebRTC invitation and reply with a friend. The host owns shared progression. Online play continues behind menus.
 

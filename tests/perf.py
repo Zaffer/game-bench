@@ -33,7 +33,7 @@ def profile(w,h,viewport,secs=15):
   return {frame:stats(total),draw:stats(draws),long:stats(long),fps:Math.round(total.length*1000/duration),speed:+(sims.reduce((s,v)=>s+v,0)/duration).toFixed(3)}
  }
 }""")
- if viewport=='couch':p.keyboard.press('Enter')
+ if viewport=='couch':p.keyboard.press('Enter',delay=700)
  if viewport!='idle':
   for k in ['w','a','j','k']:p.keyboard.down(k)
   if viewport=='couch':

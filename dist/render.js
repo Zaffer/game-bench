@@ -117,7 +117,7 @@ function pier(g,x,y){
 }
 export class View{
  constructor(canvas){
-   this.canvas=canvas
+   this.canvas=canvas;this.others=[];this.split=false;this.columns=1;this.rows=1
    this.g=canvas.getContext('2d',{alpha:false})
    this.fx=[];this.shake=0;this.cx=0;this.cy=0;this.init=false
  }
@@ -128,13 +128,75 @@ export class View{
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
-  const dx=x*this.canvas.width/innerWidth+this.left-a.x,dy=(y*this.canvas.height/innerHeight+this.top+9)/Y-a.y
+  const dx=x*this.columns*this.canvas.width/innerWidth+this.left-a.x,dy=(y*this.rows*this.canvas.height/innerHeight+this.top+9)/Y-a.y
   return Math.atan2(dy,dx)
  }
+ dispatch(e){
+   let near=false
+   for(const camera of [this,...this.others]){
+     if(camera.canvas.hidden)continue
+     if(Math.abs(e.x-camera.cx)<camera.canvas.width/2+100&&Math.abs(e.y*Y-camera.cy)<camera.canvas.height/2+95){
+       camera.effect(e);near=true
+     }
+   }
+   return near
+ }
+ layout(count){
+   const columns=count===1||count===2&&innerWidth<innerHeight?1:2
+   if(count===this.count&&this.columns===columns)return
+   this.count=count
+   this.split=count>1
+   while(this.others.length<count-1){
+     const panel=document.createElement('canvas')
+     panel.className='splitCanvas'
+     this.canvas.after(panel)
+     this.others.push(new View(panel))
+   }
+   const cameras=[this,...this.others]
+   cameras.forEach((v,i)=>{
+     const c=v.canvas
+     if(i)c.hidden=i>=count
+     v.init=false;v.scale=1
+     if(i>=count){v.fx=[];return}
+     const rows=Math.ceil(count/columns)
+     const span=count===3&&i===2?1:columns
+     v.columns=span;v.rows=rows
+     c.style.cssText='width:'+100/span+'%;height:'+100/rows+'%;left:'+100*(i%span)/span+'%;top:'+100*Math.floor(i/columns)/rows+'%'
+     c.classList.toggle('bordered',count>1)
+   })
+ }
  frame(s,ids,dt,opt){
+   const local=ids.map(i=>s.players[i]).filter(Boolean)
+   const width=innerWidth/innerHeight,h=clamp(570/width,304,510)/opt.zoom
+   const w=Math.max(292,h*width)
+   const limit=this.split?1.02:1.38
+   const split=local.length>1&&local.some(a=>local.some(b=>
+      Math.abs(a.x-b.x)+110>w*limit||Math.abs(a.y-b.y)*Y+140>Math.max(h,w/width)*limit))
+   this.layout(split?local.length:1)
+   if(!split){this.frames=null;this.draw(s,ids,dt,opt);return}
+   this.frames={}
+   local.forEach((b,i)=>{
+     const v=i?this.others[i-1]:this
+     this.frames[b.id]={x:100*(i%v.columns)/v.columns,y:100*Math.floor(i/this.columns)/v.rows,w:100/v.columns,h:100/v.rows}
+     v.draw(s,[b.id],dt,opt)
+     v.label(s,b)
+   })
+ }
+ label(s,a){
+   const g=this.g,w=this.canvas.width,h=this.canvas.height
+   const dest=waypoint(s,a)
+   if(!dest||s.p.won&&!below(a)&&!mooring(s))return
+   const dx=dest.x-a.x,dy=(dest.y-a.y)*Y
+   if(Math.abs(dx)<w*.41&&Math.abs(dy)<h*.35)return
+   const f=Math.min(w*.42/Math.abs(dx),h*.34/Math.abs(dy))
+   g.save();g.translate(w/2+dx*f,h/2+dy*f);g.rotate(Math.atan2(dy,dx))
+   g.beginPath();g.moveTo(7,0);g.lineTo(-6,-6);g.lineTo(-3,0);g.lineTo(-6,6);g.closePath()
+   g.lineWidth=2;g.strokeStyle='#131020';g.stroke();g.fillStyle='#ffdc86';g.fill();g.restore()
+ }
+ draw(s,ids,dt,opt){
    const g=this.g,c=this.canvas,t=s.t,local=ids.map(id=>s.players[id]).filter(Boolean),a=local[0]
    if(!a)return
-   const wide=innerWidth/innerHeight
+   const wide=innerWidth/innerHeight*this.rows/this.columns
    let h=clamp(570/wide,304,510)/opt.zoom,w=wide*h
    if(w<292){w=292;h=w/wide}
    let x0=a.x,x1=a.x,y0=a.y,y1=a.y

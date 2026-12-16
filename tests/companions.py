@@ -3,7 +3,7 @@ for w,h in [(1280,720),(390,844),(844,390)]:
  p=connect(w,h,w<900)
  p.keyboard.press('Enter')
  p.wait_for_timeout(500)
- if w>1000:p.keyboard.press('Enter')
+ if w>1000:p.keyboard.press('Enter',delay=700)
  p.keyboard.down('a');p.keyboard.down('s')
  p.wait_for_function('window["brinewake:status"]().players[0].interact==="Befriend Pip"',timeout=2000)
  p.keyboard.up('a');p.keyboard.up('s')

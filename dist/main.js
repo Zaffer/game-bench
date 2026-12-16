@@ -62,7 +62,8 @@ const crew=new Crew({
 })
 let viewingGuest=false
 const controls=new Controls({
- menu:()=>!!screen||crew.visible,
+ menu:()=>!!screen||crew.visible,guest:()=>guest,
+ inviteHint:()=>notice(guest?'Host manages local seats':'Hold Enter to add a keyboard player',1800),
  online:()=>crew.visible,nav,unlock:()=>audio.unlock(),mode:legend,
  blur:()=>{if(playing&&!screen&&crew.role==='solo'&&!crew.visible)pause()},
  join:device=>{
@@ -181,7 +182,7 @@ function nav(k){
 function title(){
  if(playing)save()
  quit=true;crew.close();quit=false
- playing=false;screen='title';s=null;back=null;remote={};viewingGuest=false
+ view.layout(1);playing=false;screen='title';s=null;back=null;remote={};viewingGuest=false
  for(let k in controls.slots)if(controls.slots[k])delete controls.slots[k]
  $('#title').hidden=false;$('#prologue').hidden=true
  $('#sea').hidden=$('#hud').hidden=$('#modal').hidden=true
@@ -259,7 +260,7 @@ function together(){
   },'exit'])
  }
  items.push(['Online crew',()=>crew.open(),'anchor'],['Back',exit,'back'])
- sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or Enter on a keyboard.</p><p>P2 uses arrow keys, / strike, . flare, , dash, Enter to interact and right Shift to heal.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
+ sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or hold Enter on a keyboard.</p><p>P2 uses arrows to move, / to strike, period to flare, comma to dash, Enter to interact and right Shift to heal. Move apart to split the view.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
 }
 function sendAction(cmd,id=crew.id){
  if(guest)crew.send(0,{cmd})
@@ -367,11 +368,10 @@ function ending(){
 }
 function events(list){
  for(const e of list){
-   const x=(e.x-view.cx)/240,near=Math.abs(x)<1.6&&Math.abs(e.y*Y-view.cy)<245
-   if(near)view.effect(e)
+   const x=(e.x-view.cx)/240,near=view.dispatch(e)
    if(e.type==='message')notice(e.text,3900)
    else if(e.type==='descent'&&localIds().includes(e.player)){
-     if(!guest){
+     if(!guest&&!view.split){
        for(const i of localIds())if(i!==e.player&&s.players[i]){
          Object.assign(s.players[i],{x:e.x+15*(i-e.player),y:e.y,inv:1.5,fish:null,dash:0})
        }
@@ -413,13 +413,6 @@ function step(dt){
  }
  for(const id in remote)inputs[id]=remote[id].tick()
  tick(s,inputs,dt)
- // Separated couch players regroup instead of vanishing off a shared screen.
- for(const id of localIds().slice(1)){
-   const a=s.players[id],b=s.players[0]
-   if(a&&!a.down&&(Math.abs(a.x-b.x)>view.canvas.width*.86||Math.abs(a.y-b.y)*Y>view.canvas.height*.78)){
-     a.x=b.x;a.y=b.y;notice('Crew regrouped')
-   }
- }
  if(s.events.length){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
@@ -449,7 +442,7 @@ function frame(time){
     if(time-lastSave>2000){lastSave=time;save()}
    }else if(!view.init)view.frame(s,localIds(),dt,opt)
    const a=s.players[crew.id]
-   const danger=a&&s.mobs.some(m=>m.state!=='idle'&&D(a,m)<210)
+   const danger=localIds().some(i=>s.players[i]&&s.mobs.some(m=>m.state!=='idle'&&D(s.players[i],m)<210))
    if(danger||a?.fish)$('#prologue').hidden=true
    audio.scene(freeze?'pause':s.trial||s.angler?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
@@ -465,7 +458,7 @@ window['brinewake:status']=()=>{
    notice:document.querySelector('#notice.show')?.textContent}
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
- return {...info,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
+ return {...info,splitScreen:view.split,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,
    players:party(s).map(b=>({...xy(b),seat:b.id,hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,

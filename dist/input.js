@@ -25,14 +25,21 @@ export class Controls{
     const k=e.code
     if(e.repeat)return
     if(!nav[k]&&!one[k]&&!two[k]&&k!=='KeyF')return
-    e.preventDefault();api.unlock();this.selectMode('keyboard')
+    e.preventDefault();api.unlock()
+    if(!two[k]||!this.slots.second||api.menu())this.selectMode('keyboard')
     if(k==='KeyF'){api.nav('full');return}
     if(api.menu()){if(nav[k])api.nav(nav[k]);return}
     if(nav[k]&&['map','pack','back'].includes(nav[k])){api.nav(nav[k]);return}
     const device=one[k]?'keyboard':'second'
     const what=one[k]||two[k]
     if(device==='second'&&this.slots.second==null){
-      if(k==='Enter'){api.join('second');return}
+      if(k==='Enter'){
+        this.joinKey=setTimeout(()=>{
+          if(!api.menu()&&this.slots.second==null)api.join('second')
+          this.joinKey=null
+        },560)
+        return
+      }
       if(what&&['left','right','up','down'].includes(what)){
         this.held.keyboard[what]=true
       }
@@ -42,6 +49,10 @@ export class Controls{
    })
    window.addEventListener('keyup',e=>{
     const k=e.code
+    if(k==='Enter'&&this.joinKey!=null){
+      clearTimeout(this.joinKey);this.joinKey=null
+      if(!api.menu())api.inviteHint()
+    }
     if(one[k])delete this.held.keyboard[one[k]]
     if(two[k]){
       delete this.held.second[two[k]]
@@ -81,6 +92,7 @@ export class Controls{
    if(k in names)this.buffer(d,k)
  }
  clear(){
+   clearTimeout(this.joinKey);this.joinKey=null
    this.held={keyboard:{},second:{},touch:{}}
    this.mouse.hit=this.mouse.flare=false
    this.pending={}
@@ -130,8 +142,8 @@ export class Controls{
     const menu=this.api.menu()
     if(b.some((p,j)=>p&&!old[j])||Math.hypot(x,y)>.45){
       this.api.unlock()
-      this.selectMode('pad')
-      if(!Object.keys(this.slots).some(id=>id.startsWith('pad'))&&(menu||!b[9]))this.slots[d]=0
+      if(!Object.keys(this.slots).some(id=>id.startsWith('pad'))&&(menu||!b[9]||this.api.guest()))this.slots[d]=0
+      if(this.slots[d]===0||menu)this.selectMode('pad')
     }
     if(menu){
       const key=tap(12)?'up':tap(13)?'down':tap(14)?'left':tap(15)?'right':tap(0)?'accept':tap(1)||tap(9)?'back':null
