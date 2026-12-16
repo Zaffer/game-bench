@@ -10,6 +10,8 @@ assert len(status()['players'])==1
 p.keyboard.press('Enter',delay=680)
 assert len(status()['players'])==2
 assert 'Arrows' in p.locator('#hints').inner_text()
+p.keyboard.down('d');p.keyboard.press('ArrowRight');p.wait_for_timeout(400);p.keyboard.up('d')
+assert status()['players'][0]['x']>30,'P2 released P1 movement'
 p.keyboard.press('o')
 assert 'Briar’s pack' in p.locator('#modal h2').inner_text()
 p.keyboard.press('Enter')

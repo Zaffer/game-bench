@@ -114,7 +114,10 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=
  async function travelHome(){
    if(watch().screen!=='field')tap('Escape')
    await sleep(250)
-   tap('KeyM');await sleep(180);tap('ArrowDown');await sleep(150);tap('Enter')
+   tap('KeyM');await sleep(180)
+   const group=Array.from(document.querySelectorAll('#modal nav button')).find(b=>b.textContent.includes('Return together'))
+   if(group)group.click()
+   else {tap('ArrowDown');await sleep(150);tap('Enter')}
    await sleep(420)
    if(D(me(),features[1])>250)await walk({x:0,y:30,name:'village'})
  }

@@ -58,7 +58,7 @@ export class Controls{
     if(one[k])delete this.held.keyboard[one[k]]
     if(two[k]){
       delete this.held.second[two[k]]
-      if(k.startsWith('Arrow'))delete this.held.keyboard[two[k]]
+      if(k.startsWith('Arrow')&&this.slots.second==null)delete this.held.keyboard[two[k]]
     }
    })
    const canvas=document.querySelector('#sea')
