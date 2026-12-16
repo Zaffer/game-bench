@@ -580,7 +580,7 @@ export class GameUI {
         ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
       `;
     }
-    // Live Parry & Skill readiness pips so cooldowns and 35-Ember Skill threshold are unmistakable!
+    // Live Parry & Skill readiness pips (matches exact 25-Ember Skill cost in combat.ts!)
     const parryInd = this.hudRoot.querySelector<HTMLElement>('#hud-parry-ind');
     if (parryInd) {
       parryInd.style.opacity = p0.parryCooldown > 0 ? '0.48' : '1';
@@ -591,7 +591,7 @@ export class GameUI {
     }
     const skillInd = this.hudRoot.querySelector<HTMLElement>('#hud-skill-ind');
     if (skillInd) {
-      const skillReady = p0.skillCooldown <= 0 && p0.energy >= 35;
+      const skillReady = p0.skillCooldown <= 0 && p0.energy >= 25;
       skillInd.style.opacity = skillReady ? '1' : '0.52';
       skillInd.style.color = skillReady ? 'var(--gold)' : '';
       skillInd.innerHTML =
@@ -1492,7 +1492,7 @@ export class GameUI {
         `
         <div class="stat-bar">
           <span>Turn: <b style="color:${m.turn === 0 ? '#7db0eb' : '#eb6c75'}">${m.finished ? (m.winner === 0 ? 'VICTORY!' : m.winner === 1 ? 'DEFEAT' : 'DRAW') : m.turn === 0 ? 'Player 1' : m.opponentName}</b></span>
-          <span id="sigil-hover-info" style="color:var(--gold)">· ${m.lastComboText}</span>
+          <span id="sigil-hover-info" style="color:var(--gold)">${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
           <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:#7db0eb">Your Slates (${m.hands[0].length}${window.innerWidth <= 720 ? ' · scroll →' : ''})</b><div class="sigil-hand-list">${renderHand(0)}</div></div>

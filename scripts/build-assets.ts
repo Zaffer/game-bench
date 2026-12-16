@@ -392,37 +392,42 @@ function buildTiles(): void {
     );
   }
 
-  // Rich Continuous Molten Magma (full glowing crimson-orange lava currents + small drifting slag islands — ZERO white runway dashes!)
+  // Volcanic Dark-Obsidian Crusted Magma (irregular cooled basalt plates floating over glowing ember fissures — ZERO repeating zig-zag stripes!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const wave = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.5) * 0.9);
-        const h = hash2(x >> 1, y >> 1, 940);
-        // Small floating charred slag crust island
-        if (h < 0.14 && wave < -0.25) return PAL.stone0;
-        if (wave > 0.82 && h > 0.52) return PAL.fire4;
-        if (wave > 0.35) return PAL.fire3;
-        if (wave > -0.35) return PAL.fire2;
-        return PAL.fire1;
+        // Organic cellular cooled-crust islands surrounded by rich glowing volcanic fissures
+        const c1 = Math.hypot((x - 10) * 0.72, (y - 6) * 1.15);
+        const c2 = Math.hypot((x - 22) * 0.76, (y - 10) * 1.15);
+        const c3 = Math.hypot((x - 16) * 0.85, (y - 11.5) * 1.3);
+        const crust = Math.min(c1, c2, c3);
+        const h = hash2(x >> 1, y >> 1, 940 + f * 7);
+        const pulse = Math.sin(dx * 2.4 - dy * 2.1 + f * 2.09);
+        if (crust < 2.6 + (h - 0.5) * 0.85) return h < 0.35 ? PAL.inkWarm : PAL.stone0;
+        if (crust < 3.45) return PAL.fire0;
+        if (crust < 4.35) return pulse > 0.25 ? PAL.fire2 : PAL.fire1;
+        if (pulse > 0.55 && h > 0.58) return PAL.fire4;
+        if (pulse > -0.15) return PAL.fire3;
+        return PAL.fire2;
       },
       () => PAL.fire1,
       () => PAL.fire0,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const wave = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.5) * 0.9);
-        const h = hash2(x >> 1, y >> 1, 940);
-        if (wave > 0.82 && h > 0.52) return PAL.fire4;
-        if (wave > 0.35) return PAL.fire2;
-        if (wave > -0.25) return PAL.fire1;
-        return PAL.clear;
+        const c1 = Math.hypot((x - 10) * 0.72, (y - 6) * 1.15);
+        const c2 = Math.hypot((x - 22) * 0.76, (y - 10) * 1.15);
+        const c3 = Math.hypot((x - 16) * 0.85, (y - 11.5) * 1.3);
+        const crust = Math.min(c1, c2, c3);
+        const h = hash2(x >> 1, y >> 1, 940 + f * 7);
+        const pulse = Math.sin(dx * 2.4 - dy * 2.1 + f * 2.09);
+        if (crust < 3.35) return PAL.clear;
+        if (pulse > 0.55 && h > 0.58) return PAL.fire4;
+        if (crust > 4.2) return PAL.fire2;
+        return PAL.fire1;
       }
     );
   }

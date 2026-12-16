@@ -109,17 +109,17 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     if (bleedTick) damageEnemy(ctx, e, 5, 0, 'none', 0, 0, null);
     if (e.hp <= 0) continue;
 
-    // Active Dash/Charge sweeping hit detection (FIXES Captain Vaelen's charge + Wall-Crash Stagger!)
+    // Active Dash/Charge sweeping hit detection (noSlide=true for bosses so diagonal Wall-Crash into walls & pillars ALWAYS staggers Vaelen!)
     if (e.aiState === 'attack' && e.attackType === 'charge') {
       e.stateTimer -= dt;
-      const moved = moveWithCollisions(ctx.tiles, ctx.props, e, e.vx * dt, e.vy * dt);
+      const moved = moveWithCollisions(ctx.tiles, ctx.props, e, e.vx * dt, e.vy * dt, undefined, e.isBoss);
       if (!moved && e.isBoss) {
         // Baited Vaelen into crashing into a solid wall/pillar -> Staggers himself for a Riposte!
         e.vx = 0;
         e.vy = 0;
         e.aiState = 'staggered';
         e.stateTimer = 2.0;
-        ctx.audio.playParry();
+        ctx.audio.playParry(stereoPan(ctx, e.x, e.y));
         ctx.onCameraShake(8);
         ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'WALL CRASH! STAGGERED!', color: '#ffe27a', life: 1.3, maxLife: 1.3, scale: 1.25 });
         continue;

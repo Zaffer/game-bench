@@ -146,7 +146,8 @@ export function moveWithCollisions(
   entity: { x: number; y: number; radius?: number },
   dx: number,
   dy: number,
-  solidDefenseNodes?: DefenseNode[]
+  solidDefenseNodes?: DefenseNode[],
+  noSlide = false
 ): boolean {
   const r = entity.radius ?? 0.34;
   const sampleOff = r * 0.72;
@@ -184,6 +185,7 @@ export function moveWithCollisions(
     entity.y += dy;
     return true;
   }
+  if (noSlide) return false;
   if (isPointFree(entity.x + dx, entity.y)) {
     entity.x += dx;
     return true;
@@ -624,20 +626,10 @@ export function updatePlayer(
 
   if (p.state === 'parry') {
     p.stateTimer -= dt;
-    const faceAng = Math.atan2(p.facingY, p.facingX);
     for (const pr of ctx.projectiles) {
       if (pr.team === p.team || !pr.reflectable) continue;
       if (dist(p.x, p.y, pr.x, pr.y) < 1.55) {
-        const toPr = Math.atan2(pr.y - p.y, pr.x - p.x);
-        if (Math.abs(angleDiff(faceAng, toPr)) > 1.58) continue;
-        pr.team = p.team;
-        pr.ownerId = p.id;
-        pr.vx = -pr.vx * 1.5;
-        pr.vy = -pr.vy * 1.5;
-        pr.damage = Math.round(pr.damage * 2.2);
-        pr.color = '#ffe27a';
-        pr.life = pr.maxLife;
-        onParrySuccess(ctx, p, null);
+        tryReflectProjectile(ctx, p, pr);
       }
     }
     if (p.stateTimer <= 0) {
@@ -1542,6 +1534,26 @@ export function damagePlayer(
   }
 }
 
+function tryReflectProjectile(ctx: CombatContext, p: PlayerEntity, pr: Projectile): boolean {
+  if (!pr.reflectable || pr.team === p.team) return false;
+  const faceAng = Math.atan2(p.facingY, p.facingX);
+  const toPr = Math.atan2(pr.y - p.y, pr.x - p.x);
+  if (Math.abs(angleDiff(faceAng, toPr)) > 1.62) return false;
+  pr.team = p.team;
+  pr.ownerId = p.id;
+  pr.vx = -pr.vx * 1.5;
+  pr.vy = -pr.vy * 1.5;
+  pr.damage = Math.round(pr.damage * 2.2);
+  pr.color = '#ffe27a';
+  pr.life = pr.maxLife;
+  pr.hitIds.clear();
+  onParrySuccess(ctx, p, null);
+  if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+    ctx.onNetProjectile(pr.x, pr.y, pr.vx, pr.vy, pr.damage, 30, pr.element, '#ffe27a', 1);
+  }
+  return true;
+}
+
 export function updateProjectiles(ctx: CombatContext, dt: number): void {
   for (let i = ctx.projectiles.length - 1; i >= 0; i--) {
     const pr = ctx.projectiles[i];
@@ -1625,17 +1637,8 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       const hostile = p.team !== pr.team;
       if (!hostile && !ctx.friendlyFire) continue;
       if (dist(pr.x, pr.y, p.x, p.y) <= 0.48 + pr.radius) {
-        if (p.state === 'parry' && pr.reflectable) {
-          pr.team = p.team;
-          pr.ownerId = p.id;
-          pr.vx = -pr.vx * 1.45;
-          pr.vy = -pr.vy * 1.45;
-          pr.damage = Math.round(pr.damage * 2.2);
-          pr.color = '#ffe27a';
-          onParrySuccess(ctx, p, null);
-          if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-            ctx.onNetProjectile(pr.x, pr.y, pr.vx, pr.vy, pr.damage, 30, pr.element, '#ffe27a', 1);
-          }
+        if (p.state === 'parry' && tryReflectProjectile(ctx, p, pr)) {
+          // Reflected cleanly with directional guard check + WebRTC sync!
         } else if (p.state === 'dash' && p.invulnTimer > 0) {
           // Phase cleanly through enemy bolts during Dash i-frames -> SHADOW-STEP!
           triggerPerfectDodge(ctx, p);

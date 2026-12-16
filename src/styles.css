@@ -333,6 +333,11 @@ body,
   left: max(12px, env(safe-area-inset-left));
   right: auto;
 }
+@media (max-height: 460px) {
+  #app.touch-active .hud-weapon-dock {
+    display: none;
+  }
+}
 
 /* ---- Story Complete Banner (Docked cleanly above bottom-right hint — ZERO collision with Boss/Siege/Key Legend!) ---- */
 #story-complete-banner {
@@ -499,10 +504,11 @@ body,
   box-shadow: 0 0 0 2px rgba(245, 206, 91, 0.55);
   outline: none;
 }
-g.gp-focus circle {
+g.gp-focus circle,
+.bp-node.gp-focus circle {
   stroke: #ffe27a !important;
   stroke-width: 3.5 !important;
-  filter: drop-shadow(0 0 5px #ffe27a);
+  filter: drop-shadow(0 0 6px #ffe27a);
 }
 
 .sigil-cell.preview-flip {

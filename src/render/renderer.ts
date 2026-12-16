@@ -980,6 +980,43 @@ export class IsoRenderer {
     drawList.sort((a, b) => a.depth - b.depth);
     for (let i = 0; i < drawList.length; i++) drawList[i].draw(sctx, ectx);
 
+    // 4b. Anti-Occlusion Silhouette & Feet Halo when a Warden steps behind a towering boss (Barrow Revenant / Vesper / Matriarch)!
+    for (const pl of st.players) {
+      if (pl.state === 'downed') continue;
+      const prx = pl.prevX !== undefined ? lerp(pl.prevX, pl.x, alpha) : pl.x;
+      const pry = pl.prevY !== undefined ? lerp(pl.prevY, pl.y, alpha) : pl.y;
+      const pp = worldToIso(prx, pry);
+      const psx = Math.round(pp.x + ox);
+      const psy = Math.round(pp.y + oy);
+      let occludedByBoss = false;
+      for (const e of st.enemies) {
+        if (!e.isBoss || e.hp <= 0 || e.submerged) continue;
+        if (pl.x + pl.y >= e.x + e.y) continue;
+        const ep = worldToIso(e.x, e.y);
+        const esx = Math.round(ep.x + ox);
+        const esy = Math.round(ep.y + oy);
+        if (Math.abs(psx - esx) < 28 && psy <= esy + 6 && psy >= esy - 54) {
+          occludedByBoss = true;
+          break;
+        }
+      }
+      if (occludedByBoss) {
+        const pCols = st.colorblindMode
+          ? ['#4ce0ff', '#ffb347', '#f078e8', '#e6e2eb']
+          : ['#ff7d88', '#8ad8ff', '#93ba6a', '#f5ce5b'];
+        const col = pCols[pl.slot % 4];
+        this.drawPixelRing(sctx, psx, psy + 1, 10, 5, null, col);
+        this.drawPixelRing(ectx, psx, psy + 1, 10, 5, null, col, true);
+        // Subtle head-crown chevron so the player's position behind a giant boss is 100% readable!
+        sctx.fillStyle = col;
+        sctx.fillRect(psx - 2, psy - 28, 5, 1);
+        sctx.fillRect(psx - 1, psy - 27, 3, 1);
+        sctx.fillRect(psx, psy - 26, 1, 1);
+        ectx.fillStyle = col;
+        ectx.fillRect(psx - 1, psy - 28, 3, 2);
+      }
+    }
+
     // 5. Crisp Pixel-Stepped Smeared Sword Crescents (ZERO anti-aliased mixels!)
     for (const sl of st.slashes) {
       const p = worldToIso(sl.x, sl.y);
@@ -1646,7 +1683,7 @@ export class IsoRenderer {
       }
     }
 
-    // B. True Outer-Rim Compass Chevrons (clamped to centered 1840px ergonomic frame on Ultrawide & outer rim on Desktop/Mobile!)
+    // B. True Outer-Rim Compass Chevrons (pinned cleanly to the true outer viewport rim on ALL monitors including 2560x1080 Ultrawide!)
     if (!st.pvpActive && !(isNarrow && st.hasActiveToast)) {
       const shortLabels: Record<string, string> = {
         mill: 'MILL',
@@ -1655,10 +1692,12 @@ export class IsoRenderer {
         kiln: 'KILN',
       };
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-      const padX = (isNarrow ? 12 : 14) * dpr;
-      const padTop = (isNarrow ? 116 : 18) * dpr;
-      const padBot = (isNarrow ? 228 : 66) * dpr;
-      const frameW = Math.max(120, hudFrameR - hudFrameL);
+      const padX = (isNarrow ? 12 : 16) * dpr;
+      const padTop = (isNarrow ? 116 : 20) * dpr;
+      const padBot = (isNarrow ? 228 : 68) * dpr;
+      const rimL = 0;
+      const rimR = cw;
+      const rimW = cw;
       const topCenterHalf = (st.hasActiveToast ? 320 : 230) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;
       const topCenterR = cw * 0.5 + topCenterHalf;
@@ -1687,7 +1726,7 @@ export class IsoRenderer {
         const dy = sy - ch * 0.5;
         const angle = Math.atan2(dy, dx);
         const arrow = arrows[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
-        const halfW = Math.max(40, frameW * 0.5 - padX);
+        const halfW = Math.max(40, rimW * 0.5 - padX);
         const halfH = Math.max(40, (ch - padTop - padBot) * 0.5);
         const cyMid = padTop + halfH;
         const tx = Math.abs(dx) > 0.001 ? halfW / Math.abs(dx) : 1e6;
@@ -1706,37 +1745,37 @@ export class IsoRenderer {
         ctx.textAlign = 'center';
         const tw = ctx.measureText(txt).width + 12 * dpr;
         const th = 18 * dpr;
-        bx = clamp(bx, hudFrameL + tw * 0.5 + 8 * dpr, hudFrameR - tw * 0.5 - 8 * dpr);
-        let effPadBot = !isNarrow && (bx < hudFrameL + 460 * dpr || bx > hudFrameR - 430 * dpr) ? 94 * dpr : padBot;
-        by = clamp(by, padTop, ch - effPadBot);
+        const botClear = (xPos: number) =>
+          !isNarrow && ((xPos >= hudFrameL && xPos <= hudFrameL + 500 * dpr) || (xPos <= hudFrameR && xPos >= hudFrameR - 460 * dpr))
+            ? 118 * dpr
+            : padBot;
+        bx = clamp(bx, rimL + tw * 0.5 + 10 * dpr, rimR - tw * 0.5 - 10 * dpr);
+        by = clamp(by, padTop, ch - botClear(bx));
 
         // Route cleanly around top-left player cards, top-center boss/toast bar & top-right quick buttons!
-        if (bx - tw * 0.5 < topLeftHudW && by - th * 0.5 < topLeftHudH) {
+        if (bx - tw * 0.5 < hudFrameL + topLeftHudW && bx + tw * 0.5 > hudFrameL && by - th * 0.5 < topLeftHudH) {
           by = Math.max(by, topLeftHudH + th * 0.7);
         }
-        if (bx + tw * 0.5 > hudFrameR - topRightHudW && by - th * 0.5 < topRightHudH) {
+        if (bx + tw * 0.5 > hudFrameR - topRightHudW && bx - tw * 0.5 < hudFrameR && by - th * 0.5 < topRightHudH) {
           by = Math.max(by, topRightHudH + th * 0.7);
         }
         if (!isNarrow && bx > topCenterL && bx < topCenterR && by < topCenterH) {
-          // Shift horizontally to clear the top-center toast/boss bar instead of dropping into the playfield!
           bx = bx < cw * 0.5 ? topCenterL - tw * 0.6 : topCenterR + tw * 0.6;
         }
         for (const nb of npcBoxes) {
           if (Math.abs(bx - nb.x) < nb.w * 0.5 + tw * 0.5 + 16 * dpr && Math.abs(by - nb.y) < 42 * dpr) {
-            return; // Never draw a compass badge near an NPC nameplate or head!
+            return;
           }
         }
-        // Slide compass badge neatly clear of cottages, hearths & braziers along the outer rail!
         for (const fb of focalBoxes) {
           if (Math.hypot(bx - fb.x, by - fb.y) < fb.r + tw * 0.45) {
-            const onHorizontalEdge = by <= padTop + 14 * dpr || by >= ch - padBot - 14 * dpr;
+            const onHorizontalEdge = by <= padTop + 14 * dpr || by >= ch - botClear(bx) - 14 * dpr;
             if (onHorizontalEdge) bx = bx < fb.x ? fb.x - fb.r - tw * 0.65 : fb.x + fb.r + tw * 0.65;
             else by = by < fb.y ? fb.y - fb.r - th : fb.y + fb.r + th;
           }
         }
-        bx = clamp(bx, hudFrameL + tw * 0.5 + 8 * dpr, hudFrameR - tw * 0.5 - 8 * dpr);
-        effPadBot = !isNarrow && (bx < hudFrameL + 460 * dpr || bx > hudFrameR - 430 * dpr) ? 94 * dpr : padBot;
-        by = clamp(by, padTop, ch - effPadBot);
+        bx = clamp(bx, rimL + tw * 0.5 + 10 * dpr, rimR - tw * 0.5 - 10 * dpr);
+        by = clamp(by, padTop, ch - botClear(bx));
         for (const prev of placed) {
           if (Math.hypot(bx - prev.x, by - prev.y) < 34 * dpr) return;
         }

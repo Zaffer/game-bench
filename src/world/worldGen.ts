@@ -606,7 +606,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       radius: 0.6,
       interactable: 'valve',
       tag: `mill_valve_${i + 1}`,
-      label: `Aqueduct Sluice Valve ${i + 1} (Strips Matriarch Armor)`,
+      label: `Sluice Valve ${i + 1} (Strip Armor)`,
       activated: false,
     });
   });

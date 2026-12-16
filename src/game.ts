@@ -205,6 +205,7 @@ export class KindlefellGame {
   private npcSiegeCooldowns = new Map<string, number>();
   private petPettingCooldowns = new Map<string, number>();
   private humanIdleTimers: number[] = [0, 0, 0, 0];
+  private aiPartnerPaths = new Map<number, { path: Waypoint[]; timer: number }>();
 
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -2818,8 +2819,35 @@ export class KindlefellGame {
         out.moveY = out.aimX;
         out.dashBuffer = 0.12;
       } else if (bestD > desiredRange + 0.35) {
-        out.moveX = out.aimX;
-        out.moveY = out.aimY;
+        // Real A* Pathfinding around palisades/walls so AI partner enters Thornwatch & boss arenas cleanly!
+        let stepX = nearest.x;
+        let stepY = nearest.y;
+        const midTile = this.world.tiles[Math.floor((p.y + nearest.y) * 0.5) * WORLD_SIZE + Math.floor((p.x + nearest.x) * 0.5)];
+        const blockedDirect = midTile === 'wall' || midTile === 'palisade' || bestD > 5.0;
+        if (blockedDirect) {
+          let cache = this.aiPartnerPaths.get(p.slot);
+          if (!cache || cache.timer <= 0 || cache.path.length === 0) {
+            const path = findGridPath(this.navGrid, p.x, p.y, nearest.x, nearest.y, { ignoreBarricades: true, maxNodes: 600 });
+            cache = { path, timer: 0.45 };
+            this.aiPartnerPaths.set(p.slot, cache);
+          } else {
+            cache.timer -= dt;
+            while (cache.path.length > 0 && dist(p.x, p.y, cache.path[0].x, cache.path[0].y) < 0.75) {
+              cache.path.shift();
+            }
+          }
+          if (cache.path.length > 0) {
+            stepX = cache.path[0].x;
+            stepY = cache.path[0].y;
+          }
+        }
+        const pdx = stepX - p.x;
+        const pdy = stepY - p.y;
+        const psx = pdx - pdy;
+        const psy = pdx + pdy;
+        const pslen = Math.hypot(psx, psy) || 1;
+        out.moveX = psx / pslen;
+        out.moveY = psy / pslen;
       } else if (bestD < desiredRange - 1.2) {
         out.moveX = -out.aimX;
         out.moveY = -out.aimY;
@@ -3152,13 +3180,22 @@ export class KindlefellGame {
             ? 'Amber Dusk'
             : 'Twilight';
 
-    const interactPill =
-      this.modal === null && this.interactPrompt
-        ? {
-            ...this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, 34),
-            text: this.interactPrompt.text,
-          }
-        : null;
+    let interactPill: { x: number; y: number; text: string } | null = null;
+    const activeBossNow = this.findActiveBoss();
+    if (this.modal === null && this.interactPrompt) {
+      const basePos = this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, 34);
+      let ix = basePos.x;
+      let iy = basePos.y;
+      // Offset [E] interact pill neatly clear of an active boss's head so it NEVER covers Mire-Matriarch/Vaelen/Vesper's face!
+      if (activeBossNow) {
+        const bPos = this.renderer.worldToScreenCss(activeBossNow.x, activeBossNow.y, this.cameraX, this.cameraY, 36);
+        if (Math.abs(ix - bPos.x) < 165 && Math.abs(iy - bPos.y) < 58) {
+          iy = bPos.y + 42;
+          ix = ix < bPos.x ? Math.max(110, bPos.x - 145) : Math.min(window.innerWidth - 110, bPos.x + 145);
+        }
+      }
+      interactPill = { x: ix, y: iy, text: this.interactPrompt.text };
+    }
 
     this.ui.render({
       modal: this.modal,
@@ -3171,7 +3208,7 @@ export class KindlefellGame {
       selectedForgeSlot: this.selectedForgeSlot,
       pets: this.pets,
       petBattle: this.petBattle,
-      activeBoss: this.findActiveBoss(),
+      activeBoss: activeBossNow,
       hearthHp: this.hearthHp,
       hearthMaxHp: this.hearthMaxHp,
       raidersRemaining: this.story.siegeActive ? this.world.enemies.filter((e) => e.isRaider && e.hp > 0).length : undefined,
