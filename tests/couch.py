@@ -10,6 +10,14 @@ assert len(status()['players'])==1
 p.keyboard.press('Enter',delay=680)
 assert len(status()['players'])==2
 assert 'Arrows' in p.locator('#hints').inner_text()
+p.keyboard.press('o')
+assert 'Briar’s pack' in p.locator('#modal h2').inner_text()
+p.keyboard.press('Enter')
+p.keyboard.press('Escape')
+assert [a['charm'] for a in status()['players']]==['Ember','Rime']
+p.keyboard.press('p')
+assert 'Briar' in p.locator('#modal nav').inner_text()
+p.keyboard.press('Escape')
 p.keyboard.down('ArrowUp');p.keyboard.down('ArrowRight')
 p.keyboard.down('w');p.keyboard.down('a')
 p.wait_for_function('testing.view.split',timeout=10000)

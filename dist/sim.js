@@ -13,6 +13,7 @@ export function fresh(){
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar']
+export const runeOf=(p,id)=>id?p.charms?.[id]??0:p.rune
 export const maxHP=p=>100+20*p.coat+(album(p)===4?20:0)
 export const maxHeal=p=>3+p.coat
 export const party=s=>s.players.filter(Boolean)
@@ -119,7 +120,12 @@ export function action(s,a,cmd){
   if(s.trial||s.angler||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
   a.x=0;a.y=26;a.fish=null;restore(s,a);emit(s,'heal',a);return
  }
- if(cmd==='cycle'){p.rune=(p.rune+1)%3;emit(s,'craft',a);return}
+ if(cmd==='cycle'){
+   const next=(runeOf(p,a.id)+1)%3
+   if(!a.id)p.rune=next
+   else (p.charms??={})[a.id]=next
+   emit(s,'craft',a);return
+ }
  if(cmd==='aid'&&p.herbs>0&&a.vials<maxHeal(p)){
   p.herbs--;a.vials++;emit(s,'craft',a);return
  }
@@ -268,7 +274,17 @@ function nearest(s,a,range){
  return best
 }
 function fire(s,a,dir,speed,n,side){
- s.bolts.push({x:a.x,y:a.y,vx:Math.cos(dir)*speed,vy:Math.sin(dir)*speed,n,side,time:1.8})
+ s.bolts.push({x:a.x,y:a.y,vx:Math.cos(dir)*speed,vy:Math.sin(dir)*speed,n,side,...(side?{rune:runeOf(s.p,a.id),source:a.id}:{}),time:1.8})
+}
+// Elemental reactions depend on the charm at the instant the bolt was
+// launched. Changing gear during flight cannot rewrite an existing attack.
+function thaw(s,m,source){
+ if(!m.slow||m.hp<=0||m.locked||m.state==='submerge')return 0
+ m.slow=0
+ emit(s,'thaw',m)
+ const ally=s.players[m.chiller]
+ if(ally&&source!==ally.id&&!ally.down)ally.mp=Math.min(100,ally.mp+6)
+ return 24
 }
 function strike(s,a){
  const p=s.p,heavy=a.combo===3
@@ -290,11 +306,18 @@ function strike(s,a){
   damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
   if(heavy)mark(s,a,m)
   a.mp=Math.min(100,a.mp+4)
-  if(p.rune===2)a.hp=Math.min(maxHP(p),a.hp+1)
+  if(runeOf(p,a.id)===2&&!m.locked&&m.state!=='submerge'){
+    a.hp=Math.min(maxHP(p),a.hp+1)
+    if(heavy){
+      for(const b of party(s))if(b!==a&&!b.down&&D(a,b)<120&&b.hp<maxHP(p)){
+        b.hp=Math.min(maxHP(p),b.hp+4);emit(s,'heal',b)
+      }
+    }
+  }
  }
  for(const b of s.bolts){
   if(b.side||D(a,b)>42||(b.x-a.x)*b.vx+(b.y-a.y)*b.vy>0)continue
-  b.side=true;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
+  b.side=true;b.rune=runeOf(p,a.id);b.source=a.id;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
   emit(s,'parry',b);break
  }
  a.empower=0
@@ -582,9 +605,10 @@ function projectiles(s,team,dt){
     for(const m of s.mobs){
      if(!active(s,m)||m.hp<=0||D(b,m)>radius(m)+6)continue
      emit(s,'burst',b)
-     for(const n of s.mobs)if(active(s,n)&&D(b,n)<(s.p.rune===0?55:31)){
-      damage(s,n,b.n+(s.p.west?10:0),angle(b,n),110)
-      if(s.p.rune===1)n.slow=2.8
+     for(const n of s.mobs)if(active(s,n)&&D(b,n)<(b.rune===0?55:31)){
+      const bonus=b.rune===0?thaw(s,n,b.source):0
+      damage(s,n,b.n+(s.p.west?10:0)+bonus,angle(b,n),110)
+      if(b.rune===1){n.slow=2.8;n.chiller=b.source}
      }
      b.time=0;break
     }

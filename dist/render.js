@@ -124,7 +124,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71}
+   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -280,6 +280,10 @@ export class View{
        }
      }
      items.push(m)
+     if(m.slow){
+       oval(g,x,y,24,'#8de8ff',Y,1)
+       for(let j=-1;j<=1;j++)diamond(g,x+j*8,y-9-round(7*Math.sin(t*3+j*2)),'#9dfaff')
+     }
      if(m.state==='wind'){
        const b=m.kind==='warden'||m.kind==='maw',r=m.action==='tide'?110:b?78:m.elite?54:42,k=1-m.timer/m.total
        const color=k>.7?'#ffd79a':'#ff6a53'
@@ -359,15 +363,23 @@ export class View{
    if(below(a))drawCave(g,s,L,T,t,team,glow,oval,Y)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9
-    glow(g,x,y,19,b.side?'80,251,255':'255,60,70',.88)
-    oval(g,x,y,4,b.side?'#73f4ff':'#ff6255',1)
+    glow(g,x,y,19,b.side?['255,165,72','80,221,255','120,255,174'][b.rune]:'255,60,70',.88)
+    oval(g,x,y,4,b.side?['#ffd472','#73f4ff','#8fffbd'][b.rune]:'#ff6255',1)
     oval(g,x,y,2,'#fffbd3',1)
    }
    for(const f of this.fx){
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='snap'){
+     if(f.type==='thaw'){
+       glow(g,x,y,45,'190,246,255',.8)
+       for(let j=0;j<12;j++){
+         const u=x+Math.cos(j*2.1)*k*42,v=y+Math.sin(j*2.1)*k*22-8
+         diamond(g,round(u),round(v),j%2?'#ffaf65':'#baf8ff')
+       }
+       g.font='bold 11px Harbor';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#221732'
+       g.strokeText('SHATTER',x,y-25-k*25);g.fillStyle='#fff3c1';g.fillText('SHATTER',x,y-25-k*25)
+     }else if(f.type==='snap'){
        glow(g,x,y,72,'255,194,69')
        for(let j=0;j<18;j++){
          const u=x+Math.cos(j*9.16)*k*50,v=y+Math.sin(j*9.16)*k*33

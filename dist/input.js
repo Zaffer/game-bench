@@ -3,6 +3,7 @@ import {Y} from './world.js'
 
 const one={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',KeyJ:'hit',KeyK:'flare',KeyE:'use',Space:'dash',ShiftLeft:'dash',KeyQ:'heal'}
 const two={ArrowUp:'up',ArrowLeft:'left',ArrowDown:'down',ArrowRight:'right',Numpad1:'hit',Numpad2:'flare',Numpad3:'dash',Numpad0:'use',Numpad4:'heal',Slash:'hit',Period:'flare',Comma:'dash',Enter:'use',ShiftRight:'heal'}
+const otherMenu={KeyO:'pack',KeyP:'map',Numpad5:'pack',Numpad6:'map'}
 const nav={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowUp:'up',ArrowDown:'down',Enter:'accept',Space:'accept',KeyJ:'accept',Escape:'back',Backspace:'back',KeyM:'map',KeyI:'pack',Tab:'pack'}
 const names={hit:'Strike',dash:'Dash',flare:'Flare',use:'Use',heal:'Heal'}
 export const binds={
@@ -24,9 +25,10 @@ export class Controls{
     if(api.online()||e.ctrlKey||e.metaKey||e.altKey)return
     const k=e.code
     if(e.repeat)return
-    if(!nav[k]&&!one[k]&&!two[k]&&k!=='KeyF')return
+    if(!nav[k]&&!one[k]&&!two[k]&&!otherMenu[k]&&k!=='KeyF')return
     e.preventDefault();api.unlock()
     if(!two[k]||!this.slots.second||api.menu())this.selectMode('keyboard')
+    if(otherMenu[k]&&this.slots.second){api.nav(otherMenu[k],this.slots.second);return}
     if(k==='KeyF'){api.nav('full');return}
     if(api.menu()){if(nav[k])api.nav(nav[k]);return}
     if(nav[k]&&['map','pack','back'].includes(nav[k])){api.nav(nav[k]);return}
@@ -151,9 +153,9 @@ export class Controls{
     }else if(this.slots[d]==null){
       if(tap(9))this.api.join(d)
     }else{
-      if(tap(9))this.api.nav('back')
-      if(tap(8))this.api.nav('map')
-      if(tap(12)&&pad.buttons[12]?.pressed)this.api.nav('pack')
+      if(tap(9))this.api.nav('back',this.slots[d])
+      if(tap(8))this.api.nav('map',this.slots[d])
+      if(tap(12)&&pad.buttons[12]?.pressed)this.api.nav('pack',this.slots[d])
       const h=this.held[d]={}
       for(let [j,k] of [[0,'use'],[1,'dash'],[2,'hit'],[3,'flare'],[4,'heal'],[5,'dash'],[6,'flare'],[7,'hit']]){
         if(tap(j))this.press(d,k)
