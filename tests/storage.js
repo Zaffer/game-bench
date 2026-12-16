@@ -4,7 +4,7 @@ import {features,braziers,rng,islands} from '../dist/world.js'
 import {species} from '../dist/fishing.js'
 import assert from 'node:assert/strict'
 const random=rng(1745123)
-const record={...fresh(),time:270.21,east:true,west:true,won:true,depth:67,tide:2,arms:3,coat:3,glass:3,gems:3,watch:3,pip:7,trick:2,rune:1,follows:true,prism:true,memorial:true,aims:[3,0,1,2],charms:{1:2,2:1,3:2},
+const record={...fresh(),time:270.21,east:true,west:true,won:true,depth:67,tide:2,arms:3,coat:3,glass:3,gems:3,watch:3,pip:7,trick:2,rune:1,follows:true,prism:true,memorial:true,beams:[3,0,2,3],charms:{1:2,2:1,3:2},
  open:features.filter(f=>f.type==='chest').map(f=>f.id),visited:islands.map((_,i)=>i),
  fires:braziers.map(f=>f.id),records:Object.fromEntries(species.map(f=>[f.id,f.high])),
  picked:Object.fromEntries(features.filter(f=>f.type==='herb').map(f=>[f.id,371.82]))}

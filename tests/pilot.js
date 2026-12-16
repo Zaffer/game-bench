@@ -195,11 +195,11 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
      await interact(ore[0])
      await walk(lamps[0],56)
      await combat(()=>!nearest())
-     for(let i=0;i<4;i++){
-       await reach(lamps[i])
-       for(let j=0;j<[2,1,2,3][i];j++){
-         tap('KeyE');await sleep(350)
-       }
+     for(let i of [0,1,3,2]){
+       const f=lamps[i],name=['north','east','west','north'][i]
+       await walk({x:f.x+[0,-32,32,0][i],y:f.y+[31,0,0,31][i],name},11)
+       if(!me().interact?.endsWith(name))throw Error('Misaligned lens at '+i+' '+me().interact)
+       tap('KeyE');await sleep(350)
        report('lens '+i)
      }
      await walk(ore[1],56)

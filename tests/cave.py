@@ -18,10 +18,10 @@ snap(p,'gate')
 key();snap(p,'entrance')
 p.keyboard.press('m');snap(p,'cavemap')
 p.keyboard.press('Escape')
-for i in range(4):
- p.evaluate(f'go(mirrors[{i}].x,mirrors[{i}].y+27)')
+for i in [0,1,3,2]:
+ p.evaluate(f'go(mirrors[{i}].x+{[0,-32,32,0][i]},mirrors[{i}].y+{[32,0,0,32][i]})')
  snap(p,'mirror'+str(i))
- for _ in range([2,1,2,3][i]):key()
+ key()
 p.evaluate('go(0,-4140)')
 snap(p,'circuit')
 p.evaluate('go(0,-4738)')

@@ -247,7 +247,9 @@ for(const [x,y,r] of islands.slice(cellarStart))for(let j=0;j<110;j++){
  if(minPath(u,v,2)<62||props.some(p=>Math.abs(p.x-u)<80&&Math.hypot(u-p.x,v-p.y)<p.r+22))continue
  const k=[14,21,27,27,14,26,21][Math.floor(caveRandom()*7)]
  const size=Math.floor(25+caveRandom()*(k===21?52:28))
- place(k,u,v,size,Math.floor(size*.19),caveRandom()<.5)
+ const flip=caveRandom()<.5
+ if(lamps.some(f=>Math.hypot(u-f.x,v-f.y)<67))continue
+ place(k,u,v,size,Math.floor(size*.19),flip)
 }
 
 // The crew of the last ferry disembark on the east side of the pier.

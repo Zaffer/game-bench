@@ -6,6 +6,7 @@ args.add_argument('--cpu',type=float,default=1)
 args.add_argument('--width',type=int,default=1280)
 args.add_argument('--height',type=int,default=720)
 args.add_argument('--cave',action='store_true')
+args.add_argument('--rope',action='store_true')
 args.add_argument('--echoes',type=int,default=0)
 args.add_argument('--cycles',type=int,default=1)
 args.add_argument('--continuous',action='store_true')
@@ -69,7 +70,7 @@ for i in range(opt.cycles):
   page.get_by_text('New journey',exact=True).click()
   page.get_by_text('Erase & begin',exact=False).click()
  try:
-  result=page.evaluate(pilot,dict(eastFirst=bool(i%2),cave=opt.cave,echoes=opt.echoes))
+  result=page.evaluate(pilot,dict(eastFirst=bool(i%2),cave=opt.cave,rope=opt.rope,echoes=opt.echoes))
   print('Chapter complete',i+1,result['clock'],flush=True)
   assert result['mainStoryComplete']
  finally:report(i)

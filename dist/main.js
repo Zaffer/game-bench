@@ -344,7 +344,7 @@ function sendAction(cmd,id=crew.id){
 }
 function map(){
  const id=menuSeat,mine=below(s.players[id])
- sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?'Link the lenses in a loop. The stair leads back to Cinder Hollow.':'Dashes mark submerged roads. Look for the works board west of the light and the forge to the east.')+'</p>',[
+ sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?'Stand behind a lens and push. Aim each beam north, then in toward the diamond.':'Dashes mark submerged roads. Look for the works board west of the light and the forge to the east.')+'</p>',[
   ['Return to the field',resume,'back'],[(localIds().length>1?names[id]+' · ':'')+'Travel to Gullhaven',()=>{sendAction('home',id);resume()},'anchor'],
   ...(repaired(s.p,1)&&!mine?[['Hail a boat',()=>passages(id),'journey']]:[]),
   ...(localIds().length>1?[['Return together',()=>{
@@ -495,7 +495,7 @@ function events(list){
        }
      }
      view.init=false;audio.play('open')
-     notice(e.exiting?'Cinder Hollow':'A wheel cut into the stone. Four lenses above, one hungry light below.',4800)
+     notice(e.exiting?'Cinder Hollow':'Follow either tunnel to the wheel that splits the light.',4800)
    }else if(e.type==='prism'){
      save();audio.play('win')
      if(below(s.players[crew.id]))sheet('prism','The storm lens','<p>Behind the Angler’s lure, you find the first lighthouse lens. Its three facets still hold a charge.</p><p><em>Each flare now splits into three bolts.</em> The whole crew shares the lens.</p>',[['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']],resume)

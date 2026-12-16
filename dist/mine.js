@@ -1,19 +1,37 @@
 import {angle,D,below,lamps,shaft,exitShaft,pool,ore,walkable,features} from './world.js'
 
-export const nextLight=(p,i)=>p.aims[i]===[3,0,1,2][i]
-export function links(p){
- let lit=0
- while(lit<4&&nextLight(p,lit))lit++
- return lit
+const initial=[2,3,3,0],solution=[3,0,2,3]
+const activeLens=(p,i)=>i===0||i===3||aligned(p,i===1?0:3)
+export const aligned=(p,i)=>p.beams[i]===solution[i]&&activeLens(p,i)
+export const links=p=>Number(aligned(p,0))+Number(aligned(p,1))+Number(aligned(p,2))+Number(aligned(p,3))
+export const pushDir=(a,f)=>(Math.round(angle(a,f)*2/Math.PI)+4)%4
+export const direction=['east','south','west','north']
+export function readBeams(raw){
+ if(raw.prism)return solution.slice()
+ // Translate already secured links from the old single circuit.
+ if(raw.aims&&!raw.beams){
+   const beams=initial.slice()
+   for(const i of [0,1,2,3]){
+     if(raw.aims[i]!==[3,0,1,2][i])break
+     const j=[0,1,3,2][i]
+     beams[j]=solution[j]
+   }
+   return beams
+ }
+ return initial.map((v,i)=>{
+   const d=raw.beams?.[i]
+   return Number.isInteger(d)&&d>=0&&d<4?d:v
+ })
 }
 export function loadMine(p){
- if(!p.aims)p.aims=[1,3,3,3]
+ p.beams=readBeams(p)
+ delete p.aims
  p.gems??=0;p.prism??=false
 }
 export function caveGoal(s,a){
  if(s.p.prism)return 'Storm lens recovered · Return through the stair'
  if(!links(s.p)&&a.y>-3860)return 'Follow either passage to the Lensworks'
- if(links(s.p)<4)return 'Connect the four lenses · '+links(s.p)+' / 4'
+ if(links(s.p)<4)return 'Join the beams at the diamond · '+links(s.p)+' / 4'
  if(!s.angler)return 'Wake the lure in the Black Pool'
  return 'Defeat the Hollow Angler'
 }
@@ -23,7 +41,13 @@ export function caveTarget(s,a){
  const n=links(s.p)
  if(n===4)return pool
  if(a.y>-3580)return {x:a.x>0?440:-440,y:-3690}
- return lamps[n]
+ let best
+ for(const f of lamps){
+   const i=f.order
+   if(!activeLens(s.p,i)||aligned(s.p,i))continue
+   if(!best||D(a,f)<D(a,best))best=f
+ }
+ return best
 }
 function fx(s,type,at,more){s.events.push({type,x:at.x,y:at.y,...more})}
 function message(s,a,text){fx(s,'message',a,{text})}
@@ -31,7 +55,7 @@ export function gate(s,a){
  if(!below(a)||links(s.p)===4)return
  if(a.y<-4414){
    a.y=-4414
-   if(!a.warn||a.warn<s.t){message(s,a,'The seal is dark. Close the circuit at the lenses.');a.warn=s.t+4}
+   if(!a.warn||a.warn<s.t){message(s,a,'The seal is dark. Join the two beams at the diamond.');a.warn=s.t+4}
  }
 }
 export function interact(s,a,f,spawn){
@@ -48,15 +72,18 @@ export function interact(s,a,f,spawn){
   fx(s,'descent',a,{player:a.id,exiting})
  }else if(f.type==='mirror'){
    const n=links(p)
-   if(f.order<n||n===4)return
-   p.aims[f.order]=(p.aims[f.order]+1)%4
+   if(aligned(p,f.order))return
+   const dir=pushDir(a,f)
+   p.beams[f.order]=dir
    const now=links(p)
-   fx(s,'crystal'+(1+now%3),f)
+   if(now>n)fx(s,'crystal'+Math.min(3,now),f)
+   else fx(s,'block',f)
    if(now===4){
-    fx(s,'bell',f)
-    message(s,f,'Light pours through the north seal. The way is open.')
+     fx(s,'bell',f)
+     message(s,f,'Light pours through the north seal. The way is open.')
    }else if(now>n)message(s,f,'The light catches · '+now+' / 4 linked')
-   else if(f.order>n)message(s,f,'This lens needs light. Start at the glowing one.')
+   else if(!activeLens(p,f.order))message(s,f,'The lower lens must send light here first.')
+   else message(s,f,'Push from another side. The light travels away from you.')
  }else if(f.type==='ore'){
    const choice=ore.indexOf(f)
    if(p.gems&(1<<choice))return
@@ -70,40 +97,101 @@ export function interact(s,a,f,spawn){
    fx(s,'thunder',a)
  }
 }
-export function drawCave(g,s,L,T,t,party,glow,oval,Y){
+export function drawCave(g,s,L,T,t,party,glow,oval,Y,local){
  const X=p=>Math.round(p.x-L),Z=p=>Math.round(p.y*Y-T)
  const n=links(s.p)
- // Lens arrows and the light path they redirect.
- function ray(x,y,u,v,lit){
+ // A line of light starts from each side of the water wheel. Beams
+ // latch into aligned sockets, so two people can work independently.
+ const paint=['85,254,244','255,150,43','236,216,255']
+ const ink=['#aafffe','#ffee96','#ffffff']
+ function ray(x,y,u,v,j,power=1){
+   const lit=power>0
    g.beginPath();g.moveTo(x,y);g.lineTo(u,v)
-   g.strokeStyle=lit?'#00b3f779':'#89f3dd58';g.lineWidth=lit?7:2;g.stroke()
-   g.strokeStyle=lit?'#bffff5':'#75f0e995';g.lineWidth=1;g.stroke()
-   if(lit)for(let j=0;j<4;j++){
-     const k=(t*.7+j*.25)%1
-     glow(g,x+(u-x)*k,y+(v-y)*k,9,'85,254,244',.63)
+   g.strokeStyle=lit?'rgba('+paint[j]+',.32)':'#aa99d16a';g.lineWidth=lit?5:2;g.stroke()
+   g.strokeStyle=lit?ink[j]:'#958cbc';g.lineWidth=1;g.stroke()
+   if(lit){
+     const count=power===1?4:2
+     for(let h=0;h<count;h++){
+       const k=(t*.7+h/count)%1
+       glow(g,x+(u-x)*k,y+(v-y)*k,9,paint[j],.62)
+     }
    }
  }
- if(T<-3600*Y&&T>-4700*Y){
-   const basis={x:0,y:-4074}
-   ray(X(basis),Z(basis)-29,X(lamps[0]),Z(lamps[0])-29,true)
+ function tip(x,y,r,color){
+   g.save();g.translate(x,y);g.rotate(r)
+   g.beginPath();g.moveTo(6,0);g.lineTo(-4,-4);g.lineTo(-2,0);g.lineTo(-4,4);g.closePath()
+   g.strokeStyle='#0a0d1b';g.lineWidth=2;g.stroke()
+   g.fillStyle=color;g.fill()
+   g.restore()
+ }
+ if(T<-3600*Y&&T>-4800*Y){
+   const center={x:0,y:lamps[1].y},cx=X(center),cy=Z(center)-29
+   const top=Z({y:-4414})
+   for(const i of [0,3]){
+     const f=lamps[i]
+     ray(cx,Z(f)-29,X(f),Z(f)-29,i===0?0:1)
+   }
    for(const f of lamps){
-     const i=f.order,x=X(f),y=Z(f)-29,b=lamps[(i+1)%4],r=s.p.aims[i]*Math.PI*.5
-     const lit=i<=n
-     if(i<n)ray(x,y,X(b),Z(b)-29,true)
-     else{
-       const u=x+Math.cos(r)*39,v=y+Math.sin(r)*23
-       ray(x,y,u,v,lit)
-       g.fillStyle=lit?'#fff8bc':'#b8b7b9'
-       g.save();g.translate(u,v);g.rotate(r);g.beginPath();g.moveTo(5,0);g.lineTo(-3,-4);g.lineTo(-3,4);g.fill();g.restore()
+     const i=f.order,x=X(f),y=Z(f)-29,r=s.p.beams[i]*Math.PI*.5
+     const j=i<2?0:1,lit=activeLens(s.p,i)
+     const to=i===0?lamps[1]:i===3?lamps[2]:center
+     if(aligned(s.p,i)){
+       ray(x,y,X(to),Z(to)-29,j)
+       oval(g,x,y+29,16,ink[j],Y,1.5)
+       continue
      }
-     if(i===n)oval(g,x,y+29,18+Math.sin(t*5)*2,'#ffd471',Y,1.6)
+     const u=x+Math.cos(r)*39,v=y+Math.sin(r)*25
+     ray(x,y,u,v,j,lit?.5:0)
+     tip(u,v,r,lit?ink[j]:'#b6a1c8')
+     if(lit)oval(g,x,y+29,18+Math.sin(t*5)*2,ink[j],Y,1.35)
+     for(const a of local){
+       if(a.down||D(a,f)>51)continue
+       const dir=pushDir(a,f)*Math.PI*.5
+       const xx=x+Math.cos(dir)*56,yy=y+Math.sin(dir)*35
+       g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy)
+       g.strokeStyle='#fff7cd';g.lineWidth=1.5
+       g.setLineDash([3,3]);g.lineDashOffset=-t*13;g.stroke();g.setLineDash([]);g.lineDashOffset=0
+       tip(xx,yy,dir,'#fff6cd')
+     }
+   }
+   if(n===4){
+     ray(cx,cy,cx,top-55,2)
+     glow(g,cx,top-55,34,paint[2],.86)
+   }
+   // The two halves of the receiving crystal match the colour of the branch.
+   // Gold collars surround the socket. The upper facets take the light
+   // separately and turn white when the seal releases.
+   oval(g,cx,cy+30,17,'#0e0a2090',Y)
+   for(let h=0;h<3;h++){
+     oval(g,cx,cy+28-h*3,13-h*2,'#33233e',.44)
+     oval(g,cx,cy+27-h*3,13-h*2,h===2?'#b4ae9c':'#866347',.44,1.5)
+   }
+   for(let j=0;j<2;j++){
+     const on=aligned(s.p,j+1)
+     const side=j?1:-1
+     for(let h=0;h<6;h++){
+       const x=cx+side*(7+h)
+       g.fillStyle='#301a2e';g.fillRect(x-1,cy+7+h,3,16-h)
+       g.fillStyle='#eab563';g.fillRect(x,cy+6+h*2,1,12-h)
+     }
+     if(on)glow(g,cx,cy,30,paint[j],.75)
+     const dark=['#123345','#643023'][j],medium=['#26849d','#d96236'][j]
+     for(let h=0;h<11;h++){
+       const x=cx+(j?h:-1-h),high=14-Math.floor(h*1.31)
+       g.fillStyle='#130e21';g.fillRect(x,cy-high-2,1,high*2+5)
+       g.fillStyle=on?medium:dark;g.fillRect(x,cy-high,1,high*2+1)
+       g.fillStyle=on?ink[j]:medium;g.fillRect(x,cy-high,1,high+1)
+       g.fillStyle=on?'#fffed7':'#99becc';g.fillRect(x,cy-high,1,1)
+       if(h<3){
+         g.fillStyle=on?'#fffceb':'#cda867';g.fillRect(x,cy-4+h,1,9-h*2)
+       }
+     }
    }
    if(n<4){
-     const y=Z({y:-4414})
      for(let i=-54;i<=54;i+=6){
        const h=27+Math.round(8*Math.cos(t*2+i))
-       g.fillStyle='#d174ff99';g.fillRect(i-L,y-h,2,h)
-       glow(g,i-L,y-h/2,19,'155,75,235',.23)
+       g.fillStyle='#d174ff99';g.fillRect(i-L,top-h,2,h)
+       glow(g,i-L,top-h/2,19,'155,75,235',.23)
      }
    }
  }

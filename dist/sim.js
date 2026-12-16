@@ -1,7 +1,7 @@
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
 import {prices,improve,repaired,teaOf,unsafe,workCommands} from './works.js'
-import {loadMine,interact,gate,caveGoal,caveTarget,links} from './mine.js'
+import {loadMine,interact,gate,caveGoal,caveTarget,aligned,pushDir,direction} from './mine.js'
 import {below,ore,pool,lio} from './world.js'
 import {land,album} from './fishing.js'
 import {companion,mark,trick,updateFox} from './pip.js'
@@ -76,10 +76,14 @@ export function target(s,a){
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
-  if(d>({home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(d>({mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
-  if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='crystal'&&s.p.east||f.type==='anchor'&&s.trial)continue
-  if(f.type==='mirror'&&f.order<links(s.p)||f.type==='pool'&&(s.angler||s.p.prism)||f.type==='ore'&&s.p.gems&(1<<ore.indexOf(f)))continue
+  if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='anchor'&&s.trial)continue
+  if(f.type==='mirror'){
+    if(aligned(s.p,f.order))continue
+    return {...f,name:'Push light '+direction[pushDir(a,f)]}
+  }
+  if(f.type==='pool'&&(s.angler||s.p.prism)||f.type==='ore'&&s.p.gems&(1<<ore.indexOf(f)))continue
   if(f.type==='brazier'&&(s.west!==2||s.fires.includes(f.id)))continue
   if(f.type==='brazier')return f
   min=d;closest=f
@@ -122,6 +126,37 @@ function ring(s,a,side){
  p[side]=true;p.tide++;s[side]=0
  for(let b of party(s))restore(s,b)
  emit(s,'bell',a);emit(s,'signal',a,{side})
+}
+const instruments=features.slice(6,9)
+function soundChime(s,f){
+  ;(s.ringing??={})[f.tone]=s.t
+  emit(s,'crystal'+f.tone,f)
+}
+function playChime(s,f){
+  // A second keeper can hit the same note on the same beat.
+  if(s.lastTone===f.tone&&s.t-s.lastPlay<(s.east?.58:.16))return
+  s.lastTone=f.tone;s.lastPlay=s.t
+  soundChime(s,f)
+  if(s.p.east)return
+  if(!s.east){msg(s,f,'The bell holds the melody. Ring it first.');return}
+  s.beat=4
+  if(f.tone===tones[s.east-1]){
+    if(++s.east>tones.length)ring(s,f,'east')
+  }else{
+    s.east=f.tone===tones[0]?2:1
+    s.coach=true
+    msg(s,f,'Follow the ripple at the next chime.')
+  }
+}
+// Only deliberate attacks can play. Collateral shots and held combos never
+// erase the melody. Players can play freely after the abbey is awake.
+function attackChime(s,x,reach){
+ if(!(s.east||s.p.east)||x.x<665||x.x>1030||x.y< -805||x.y> -555)return false
+ if(s.mobs.some(m=>m.zone===4&&m.hp>0&&m.state!=='idle'))return false
+ const f=instruments.find(f=>D(f,x)<reach)
+ if(!f)return false
+ playChime(s,f)
+ return true
 }
 export function action(s,a,cmd){
  const p=s.p
@@ -214,15 +249,8 @@ export function action(s,a,cmd){
    break
  case 'east':
    emit(s,'bell',a);s.east=1;s.song=s.t;s.beat=0
-   msg(s,a,'The bell answers in four notes. Echo them on the crystals.');break
- case 'crystal':
-   emit(s,'crystal'+f.tone,f)
-   if(!s.east){msg(s,a,'The bell holds the melody. Ring it first.');break}
-   s.beat=4
-   if(f.tone===tones[s.east-1]){
-     if(++s.east>tones.length)ring(s,f,'east')
-   }else{s.east=1;msg(s,a,'The sound fades. Begin at the low chime.')}
-   break
+   msg(s,a,'Echo the bell. Use the pipes up close or aim flares at them.');break
+ case 'crystal':playChime(s,f);break
  case 'stone':
    p.memorial=true;msg(s,a,'“Here lies Edda, who held the chain so the ferry could cross.”');break
  case 'anchor':
@@ -340,6 +368,7 @@ function strike(s,a){
  const p=s.p,heavy=a.combo===3
  emit(s,'swing',a,{face:a.face,heavy,owner:a.id})
  if(s.preview)return
+ if(a.precise)attackChime(s,a,46)
  const pin=mooring(s)
  if(pin&&D(a,pin)<=52)release(s,s.mobs.find(m=>m.kind==='warden'),pin)
  for(const m of s.mobs){
@@ -436,11 +465,14 @@ function playerStep(s,a,i,dt){
    if(len)a.face=dir
    if(i.aim!=null)a.face=i.aim
  }
+ if(!i.flare)a.flaring=false
  if(i.flare&&!a.cast&&a.mp>=flareCost){
   a.mp-=flareCost;a.cast=flareTime
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
+  if(!a.flaring)s.bolts[s.bolts.length-1].tune=true
+  a.flaring=true
   if(p.prism){
     for(let side of [-1,1])fire(s,a,a.face+side*.32,260,11+3*p.glass,true)
   }
@@ -696,6 +728,7 @@ function projectiles(s,team,dt){
    if(b.time<=0)continue
    b.x+=dt*b.vx;b.y+=dt*b.vy;b.time-=dt
    if(b.side){
+    if(b.tune&&attackChime(s,b,21)){b.time=0;continue}
     for(const m of s.mobs){
      if(!active(s,m)||m.hp<=0||m.state==='submerge'||D(b,m)>radius(m)+6)continue
      emit(s,'burst',b)
@@ -767,7 +800,7 @@ export function tick(s,inputs,dt){
  }
  if(s.east&&s.beat<tones.length&&s.t-s.song>.52+s.beat*.68){
    const tone=tones[s.beat++]
-   emit(s,'crystal'+tone,features[5+tone])
+   soundChime(s,features[5+tone])
  }
  if(s.west){
    if(!team.some(a=>!a.down&&D(a,features[3])<310)){

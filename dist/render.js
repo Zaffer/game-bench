@@ -4,8 +4,8 @@ import {projects,repaired} from './works.js'
 import {homecoming,lanterns} from './gullhaven.js'
 import {drawCave} from './mine.js'
 import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
-import {drawActor,drawFerry} from './actors.js'
-import {party,colors,active,target,waypoint,mooring,runeOf} from './sim.js'
+import {drawActor,drawFerry,drawChime} from './actors.js'
+import {party,tones,colors,active,target,waypoint,mooring,runeOf} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
 import {terrain,forecast} from './terrain.js'
 
@@ -29,6 +29,7 @@ const cuts=[
  [0,625,318,312],[347,626,249,309],[623,636,323,297],[946,664,308,270],
  [20,955,290,292],[375,937,194,317],[621,940,317,308],[1008,944,189,302]
 ]
+const instruments=new Map(features.filter(f=>f.tone).map(f=>[f.x,f.tone]))
 const atlasCache=new Map()
 const tau=Math.PI*2
 const round=Math.round
@@ -141,8 +142,14 @@ export class View{
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
-  const dx=x*this.columns*this.canvas.width/innerWidth+this.left-a.x,dy=(y*this.rows*this.canvas.height/innerHeight+this.top+9)/Y-a.y
-  return Math.atan2(dy,dx)
+  const u=x*this.columns*this.canvas.width/innerWidth+this.left,v=y*this.rows*this.canvas.height/innerHeight+this.top
+  // The screen shows a tall sprite. The simulation aims in the ground
+  // plane. Accept clicks anywhere on a visible body, including its head.
+  for(let i=(this.aimPoints?.length||0)-1;i>=0;i--){
+    const target=this.aimPoints[i]
+    if(Math.abs(target.x-u)<=target.r&&v>=target.y*Y-target.h&&v<=target.y*Y+4)return angle(a,target)
+  }
+  return Math.atan2((v+9)/Y-a.y,u-a.x)
  }
  dispatch(e){
    let near=false
@@ -329,7 +336,7 @@ export class View{
    for(const v of s.surges)surge(g,X(v),Z(v),v.r,1-v.time/v.total)
    for(const v of s.waves)oval(g,X(v),Z(v),v.r,'#ff805f',Y,4)
    items.sort((a,b)=>a.y-b.y)
-   const front=[],labels=[]
+   const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
     if(k==='ferry'){
@@ -346,7 +353,26 @@ export class View{
      const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<r*.44
      const fade=r>37&&(team.some(blocks)||s.mobs.some(m=>m.state!=='idle'&&blocks(m)))
      if(fade)g.globalAlpha=.34
-     sprite(g,k,x,y+Math.floor(p.r*.24),r,p.flip)
+     if(k===9&&instruments.has(p.x)){
+       if(s.east||s.p.east)aimPoints.push({x:p.x,y:p.y,h:57,r:19})
+       const tone=instruments.get(p.x),played=s.ringing?.[tone]
+       const pulse=played===undefined?0:clamp(1-(t-played)/.72,0,1)
+       drawChime(g,x,y,t,tone,{pulse,lit:s.p.east})
+       if(s.east&&tone===tones[s.east-1]&&(s.coach||t-(s.lastPlay||s.song)>6)){
+         const wave=t%1
+         oval(g,x,y,18+wave*11,'#ffda73',Y,2-wave)
+       }
+       if(pulse>0){
+         const bell=features[4]
+         for(let i=0;i<9;i++){
+           const q=1-pulse-i*.033
+           if(q<0)continue
+           const u=round(x+q*(X(bell)-x)),v=round(y-37+q*(Z(bell)-y)-sin(q*Math.PI)*27)
+           glow(g,u,v,8,'98,237,255',.45)
+           g.fillStyle='#e2ffff';g.fillRect(u-1,v-1,2,2)
+         }
+       }
+     }else sprite(g,k,x,y+Math.floor(p.r*.24),r,p.flip)
      g.globalAlpha=1
      if(k===35)mark(g,x,y-r-5,t,s.p.works===7?'#b3fffb':'#ffe58e')
      if(k===32)lights.push([x+27,y-47,26])
@@ -373,6 +399,10 @@ export class View{
     }
     if(k!=='skiff')oval(g,x,y,k==='maw'?32:k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
     const keeper=k==='keeper'
+    if(p.max&&!keeper){
+      const big=k==='warden'||k==='maw'
+      aimPoints.push({x:p.x,y:p.y,r:big?31:p.elite?20:15,h:big?69:k==='siren'?58:k==='heron'?48:p.elite?41:30})
+    }
     const face=p.fish?Math.PI/4:Math.atan2(sin(p.face)*Y,cos(p.face))
     const hop=k==='fox'&&p.bounce?Math.abs(sin(p.bounce*10))*6:0
     if(k==='lio'&&!(s.t-s.ceremony<24))mark(g,x,y-40,t,s.p.lantern?'#b3edff':'#ffdd63')
@@ -398,7 +428,7 @@ export class View{
       g.fillStyle=p.slow?'#75faff':p.elite?'#ffb43a':'#ff6250';g.fillRect(x-12,dy+1,Math.ceil(p.hp/p.max*24),2)
     }
    }
-   if(below(a))drawCave(g,s,L,T,t,team,glow,oval,Y)
+   if(below(a))drawCave(g,s,L,T,t,team,glow,oval,Y,local)
    for(const v of front)drawActor(g,'keeper',v.x,v.y,t,v.opts)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9

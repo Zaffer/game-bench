@@ -2840,3 +2840,337 @@ export function drawFerry(g,x,y,t=0,opts={}){
   g.drawImage(frame,-96,-108)
   g.restore()
 }
+
+// Chime Abbey. One wide bass pipe, two sister pipes and a little set of
+// three trebles. The same glass is cut thinner as the register climbs.
+const seaGlass=[
+  colors('122e59 0e5488 087db5 13b8e5 6cecff e4ffff'),
+  colors('123951 106680 009cac 1cd7dc 74fff0 e6ffff'),
+  colors('103e47 096b71 04a59a 1ce3cb 80ffea f2fff1')
+]
+const bellMetal=colors('392031 74332a b36532 e7983c ffc958 fff4a2')
+const limestone=colors('29243b 453c4a 605560 887570 ae9885 d2bf99 f5e4bf')
+const lichen=colors('2b3931 526333 86953d a4bf4e')
+const chimeCache=new Map()
+function chimeFrame(tone,step,lit,pulse){
+  size=64
+  const base=61
+  origin=base*size+32
+  data=new Uint32Array(size*size)
+  const glass=seaGlass[tone-1]
+  const [deep,shade,body,bright,rim,glint]=glass
+  const [iron,red,bronze,copper,gold,sun]=bellMetal
+  const [slate,shadow,stone,grey,dust,sand,frost]=limestone
+  const ring=pulse/16
+  const phase=step*PI/8
+  const light=ring>.45?glint:lit?sun:gold
+  const sway=sin((16-pulse)*(.9+.3*tone))*ring
+  palette={...common,...cloth(glass),A:slate,H:shadow,L:stone,S:grey,P:dust,T:sand,W:frost,
+    R:iron,O:red,B:bronze,G:copper,Y:gold,U:sun,M:lichen[1],V:lichen[2],X:lichen[3]}
+  // Dressed limestone with clipped corners. The sun picks out the left
+  // edges of the worn steps. Salt and old lichen collect around the base.
+  function dais(y,w,h){
+    for(let x=-w;x<=w;x++){
+      const f=abs(x)/w
+      const lip=y-r(Math.max(0,f-.36)*6)
+      const back=y-8+r(Math.max(0,f-.36)*6)
+      rect(x,back,1,h+lip-back,shadow)
+      rect(x,back,1,lip-back,stone)
+      pixel(x,back,dust)
+      const facing=f>.41?x>0?2:4:3
+      rect(x,lip,1,h-1,limestone[facing])
+      pixel(x,lip,limestone[facing+2])
+      if((x+30)%7===0||abs(x)===r(w*.4))rect(x,lip+1,1,h-2,shadow)
+      if((x+34)%11===0)pixel(x,lip+1,sand)
+    }
+  }
+  const width=18-tone
+  dais(-5,width,5)
+  dais(-9,width-3,5)
+  stamp(-width+1,-7,`..VVX.
+.MVXXV
+MVMMVMM
+VM..M
+M`)
+  stamp(width-8,-8,`..MMV
+.MVVXMM
+.M..MV
+....M`)
+  stamp(-5,-11,`..TGTTGTT
+.WPBSLLBLP
+.PBHAAAHLB
+.PAHABAHAB
+.PAHABAHAB
+.LAHABAHAL
+.HAHAHAAAL
+.SLSSSSSLL`)
+  for(let k=1-tone;k<tone;k+=2){
+    const x=k*3
+    rect(x-1,-8,3,5,iron)
+    rect(x,-7,1,3,lit?sun:rim)
+    pixel(x,-6,light)
+  }
+  // Bronze yokes hold the instrument clear of the stone.
+  function yoke(j){
+    if(tone===1)stamp(17*j,-37,`...Y
+..YU
+..GY
+..BY
+.BOG
+BORY
+O#RG
+O#RB
+O#RB
+O#RB
+O#RB
+B#RO
+G#RO
+YGOB
+.YGO
+..YG
+..YG
+..BYG
+..OBYGG
+...ROYGG
+....ROYGG
+.....ROYGG
+......ROBGG
+.......ROOBG
+........RRRO`,j===1)
+    if(tone===2)stamp(j*16,-30,`Y
+GY
+.GY
+.OGY
+..OGY
+...OB
+...RY
+...RY
+...RG
+...RG
+...OG
+...OBY
+....OBY
+.....OBY
+......OBY`,j===1)
+  }
+  yoke(-1);yoke(1)
+  if(tone===1){
+    for(const j of [-1,1]){
+      const x=j*14, a=x-j*r(1+2*abs(sway))
+      line(x,-26,a,-39,iron,3)
+      line(x,-26,a,-39,copper)
+      oval(a,-39,3,3,iron)
+      oval(a,-39,2,2,bronze)
+      oval(a,-40,2,1,gold)
+      pixel(a-j,-40,sun)
+      stamp(x+j*2,-32,`UY
+.GY
+..BY
+..OGY
+..OBUG
+...OGYG
+...OBYYG
+....OBYGG`,j===1)
+    }
+  }
+  // The heavy flared bell at the foot acts as a resonator.
+  oval(0,-14,width-4,5,iron)
+  oval(0,-15,width-4,4,bronze)
+  oval(0,-16,width-5,4,copper)
+  oval(0,-16,width-6,3,iron)
+  oval(0,-16,width-7,2,lit?bright:deep)
+  function pipe(x,top,w,index){
+    const bottom=-17
+    const lean=sway*(tone===1?1.4:1)
+    const lipX=x+r(lean)
+    const lip=top-r(ring*(tone===1?1:2))
+    for(let y=lip;y<=bottom;y++){
+      const u=(bottom-y)/(bottom-lip)
+      const a=x+r(lean*u)
+      const glimmer=r(((step+index*4)%16)/16*(bottom-lip+12))-2
+      rect(a-w-1,y,w*2+3,1,ink)
+      rect(a-w,y,w*2+1,1,deep)
+      const glow=lit||ring>.55
+      rect(a-w+1,y,w*2-1,1,glow?body:shade)
+      rect(a-w+1,y,w,1,glow?bright:body)
+      rect(a-w+1,y,Math.max(1,w-2),1,glow?rim:bright)
+      pixel(a-w+1,y,glow?glint:rim)
+      pixel(a+w-1,y,glow?bright:body)
+      if(w>3){
+        pixel(a-w+2,y,u>.6?rim:bright)
+        if(w>4)pixel(a+w-2,y,glow?rim:bright)
+        if((y+60)%11<3)pixel(a-w+1,y,glint)
+        if(y>bottom-5)rect(a-r(w*.5),y,r(w*.5),1,bright)
+      }
+      const mote=r(sin(index*1.7+phase+y*.2)*w*.6)
+      if((y+step*2)%8===0)pixel(a+mote,y,glow?sun:rim)
+      // Slanting caustic streaks move through the glass.
+      for(let j=-w+1;j<w;j++){
+        const f=y-top+r(j*.65)
+        if(f===glimmer||f===glimmer-3)pixel(a+j,y,glint)
+        else if(f===glimmer+1)pixel(a+j,y,rim)
+        if(ring>.12&&abs(f-(1-ring)*(bottom-lip))<ring*8)pixel(a+j,y,glint)
+      }
+      if(lit||ring>.25)pixel(a,y,lit?glint:rim)
+    }
+    const mouth=w>=6?3:2
+    // Open bell mouth and a pair of hammered brass collars.
+    for(const y of [lip+5,bottom-4]){
+      const a=y===lip+5?lipX:x
+      rect(a-w-1,y-1,w*2+3,3,iron)
+      rect(a-w,y,w*2+1,1,copper)
+      rect(a-w+1,y,2,1,light)
+      pixel(a+w-2,y,light)
+    }
+    // The wind speaks at a slot beneath a little brass labium.
+    const mouthWidth=Math.max(2,r(w*1.2))
+    const slot=lipX-r(mouthWidth/2)
+    rect(slot,lip+7,mouthWidth,2,iron)
+    rect(slot+1,lip+7,mouthWidth-1,1,ink)
+    rect(slot,lip+9,mouthWidth,1,copper)
+    pixel(slot,lip+9,sun)
+    if(w>5){
+      pixel(slot,lip+7,gold)
+      pixel(slot+mouthWidth-1,lip+7,bronze)
+    }
+    oval(lipX,lip,w+2,mouth+1,red)
+    oval(lipX,lip-1,w+2,mouth,copper)
+    oval(lipX,lip-1,w+1,mouth,light)
+    oval(lipX,lip-1,w,mouth-1,iron)
+    oval(lipX,lip,w-1,mouth-2,lit?glint:bright)
+    pixel(lipX-w-1,lip-2,sun)
+    if(ring>.3){
+      const a=lipX-r(w*.55),b=lip-mouth-1
+      line(a-2,b,a+2,b,glint)
+      line(a,b-1,a,b+2,glint)
+    }
+    if(w>3){
+      pixel(lipX+w,lip,glint)
+      rect(lipX-w+2,lip-mouth-1,3,1,sun)
+    }
+    // Brass flared feet seat the pipes in a common wind chest.
+    oval(x,bottom,w+2,2,iron)
+    oval(x,bottom-1,w+1,1,bronze)
+    rect(x-w,bottom-2,w*2,1,copper)
+    pixel(x-w+1,bottom-2,light)
+    if(w>=6){
+      stamp(x-6,-37,`G.....Y.....G
+.G...YUY...G
+..G.YOhOY.G
+...YOhshOY
+...YhppphY
+...GOhshOG
+....GOhOG
+.....GYG
+......O`)
+    }
+    if(lit){
+      // Once the sequence is solved, the conductor warms in every pipe.
+      const yy=lip+11+r((bottom-lip-14)*(.5+.36*sin(phase+index)))
+      rect(x-1,yy,3,1,sun)
+      rect(x,yy-2,1,5,glint)
+    }
+  }
+  if(tone===1) {
+    pipe(0,-52,7,0)
+    stamp(-11,-20,`U..........G..........U
+YG........GYG........GY
+OGY......GYUYG......YGO
+.OGYBBBBGUYYUYGGBBBYGO
+..OBGYUGBRGhGRBGUYGBO
+....RBOGyBlslBYGOBR
+......RBOGYUYGOBOR
+.........RBGOBR
+..........ROR`)
+  }else if(tone===2){
+    pipe(-7,-49,4,0)
+    pipe(7,-41,4,1)
+    stamp(-6,-27,`U.....Y.....U
+OY...GYG...YO
+.GY.GYUYg.YG
+..GYGUhUGYG
+...GYhphYG
+....GYUYg
+.....GYG
+......O`)
+  }else{
+    pipe(-10,-38,2,0)
+    pipe(10,-38,2,2)
+    pipe(0,-44,3,1)
+    stamp(-13,-20,`Y...........Y...........Y
+GY.........GYG.........YG
+.GY.......GYUYg.......YG
+..GY....OGYOhOYG....GY
+...GYBBBGYOhphOYGGBYG
+.....GGYBGYOhOYGBYGG
+.........BGYUYGB
+...........GYG`)
+  }
+  if(tone===2){
+    for(let j=-1;j<=1;j+=2){
+      stamp(j*15,-35,`.U
+YGY
+.BY
+.GY
+.RO
+.OG
+..G
+..O`,j===1)
+    }
+    stamp(-4,-18,`.YYGGGYY
+..BYsYB
+..GYpYG
+..BOsOB
+...YGY`)
+  }
+  if(tone===3){
+    for(let j=-1;j<=1;j+=2){
+      stamp(j*16,-32,`Y
+GG
+.OY
+.BY
+..GY
+..OGY
+.GOY
+..OY
+...GY
+...OG
+....B`,j===1)
+    }
+  }
+  if(lit){
+    for(let j=-1;j<=1;j+=2){
+      const u=width-4
+      line(j*u,-12,j*(u-4),-9,gold)
+      pixel(j*u,-13,sun)
+    }
+    rect(-4,-10,9,1,gold)
+    rect(-4,-5,9,1,light)
+    for(let j=1-tone;j<tone;j+=2){
+      const u=j*3
+      rect(u-1,-8,3,3,bright)
+      rect(u,-8,1,3,glint)
+    }
+  }
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=size
+  const g=sprite.getContext('2d'),img=g.createImageData(size,size)
+  const pixels=new Uint32Array(img.data.buffer)
+  for(let i=0;i<data.length;i++){
+    pixels[i]=data[i]||((data[i-1]||data[i+1]||data[i-size]||data[i+size])?ink:0)
+  }
+  g.putImageData(img,0,0)
+  return sprite
+}
+export function drawChime(g,x,y,t,tone,{pulse=0,lit=false}={}){
+  // At most 192 distinct frames (3 MiB) including both unsolved and lit.
+  const strike=r(Math.max(0,Math.min(1,pulse))*16)
+  const step=strike?16-strike:floor(t*7+tone*2)&15
+  const key=tone*128+(lit?64:0)+(strike?16+strike:step)
+  let sprite=chimeCache.get(key)
+  if(!sprite){
+    sprite=chimeFrame(tone,step,lit,strike)
+    chimeCache.set(key,sprite)
+  }
+  g.drawImage(sprite,r(x)-32,r(y)-61)
+}

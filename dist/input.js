@@ -12,6 +12,7 @@ export class Controls{
    this.mode=matchMedia('(pointer: coarse)').matches?'touch':'keyboard'
    this.held={keyboard:{},second:{},touch:{}}
    this.pending={};this.slots={};this.prev={}
+   this.clicks={}
    this.mouse={x:0,y:0,hit:false,flare:false}
    this.stick={x:0,y:0}
    this.profile=fromSave(api.layout)
@@ -75,7 +76,11 @@ export class Controls{
     this.mouse.x=e.clientX;this.mouse.y=e.clientY
     if(e.button===0)this.mouse.hit=true
     if(e.button===2)this.mouse.flare=true
-    this.buffer('keyboard',e.button===2?'flare':'hit')
+    if(e.button===0||e.button===2){
+      const key=e.button===2?'flare':'hit'
+      this.buffer('keyboard',key)
+      this.clicks[key]={x:e.clientX,y:e.clientY}
+    }
    }
    window.addEventListener('pointermove',e=>{
     if(e.pointerType==='mouse'){this.mouse.x=e.clientX;this.mouse.y=e.clientY}
@@ -121,7 +126,7 @@ export class Controls{
    clearTimeout(this.joinKey);this.joinKey=null
    this.held={keyboard:{},second:{},touch:{}}
    this.mouse.hit=this.mouse.flare=false
-   this.pending={}
+   this.pending={};this.clicks={}
    this.stick={x:0,y:0}
    document.querySelectorAll('#touch .pressed').forEach(el=>el.classList.remove('pressed'))
    document.querySelector('#knob').style.transform=''
@@ -235,8 +240,11 @@ export class Controls{
     for(let k in this.pending[d]){
      if(this.pending[d][k]>=performance.now()){
       result[k]=true
+      const click=d==='keyboard'&&this.clicks[k]
+      if(click&&!this.mouse[k])result.aim=view.aim(a,click.x,click.y)
       if(k==='dash'&&a.roll>0||k==='hit'&&a.delay>0||k==='flare'&&a.cast>0)continue
      }
+     if(d==='keyboard')delete this.clicks[k]
      delete this.pending[d][k]
     }
    }

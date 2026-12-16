@@ -1,3 +1,4 @@
+import {readBeams} from './mine.js'
 import {fresh} from './sim.js'
 import {species} from './fishing.js'
 import {features,braziers,islands} from './world.js'
@@ -47,7 +48,6 @@ export function restoreProgress(raw){
  }
  p.watch=count(raw.watch,3)
  p.fires=braziers.filter(f=>p.watch===3||p.watch===2&&owns(raw.fires,f.id)).map(f=>f.id)
- p.aims=[1,3,3,3].map((v,i)=>count(raw.aims?.[i],3,v))
- if(p.prism)p.aims=[3,0,1,2]
+ p.beams=readBeams(raw)
  return p
 }
