@@ -69,6 +69,7 @@ export class InputManager {
 
   private prevPadButtons: Map<number, boolean[]> = new Map();
   private padToPlayer: Map<number, number> = new Map();
+  private stickNavCooldown = 0;
   private canvas: HTMLCanvasElement;
   private onUnlockAudio: () => void;
   private p2KeyboardSplit = false;
@@ -401,6 +402,15 @@ export class InputManager {
         if (justPressed(13)) this.uiEvents.push('down');
         if (justPressed(14)) this.uiEvents.push('left');
         if (justPressed(15)) this.uiEvents.push('right');
+        // Smooth debounced Left-Stick menu navigation for full TV / couch controller comfort!
+        this.stickNavCooldown = Math.max(0, this.stickNavCooldown - dt);
+        if (this.stickNavCooldown <= 0 && (Math.abs(lx) > 0.58 || Math.abs(ly) > 0.58)) {
+          if (Math.abs(lx) > Math.abs(ly)) this.uiEvents.push(lx > 0 ? 'right' : 'left');
+          else this.uiEvents.push(ly > 0 ? 'down' : 'up');
+          this.stickNavCooldown = 0.2;
+        } else if (Math.abs(lx) < 0.25 && Math.abs(ly) < 0.25) {
+          this.stickNavCooldown = 0;
+        }
       }
 
       this.prevPadButtons.set(gp.index, cur);

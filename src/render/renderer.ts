@@ -376,14 +376,19 @@ export class IsoRenderer {
         const px = Math.round(sx + Math.cos(ang) * rx * 0.72 * rad);
         const py = Math.round(sy + Math.sin(ang) * ry * 0.72 * rad);
         if (h.kind === 'fire') {
-          const flick = Math.round(Math.sin(st.time * 14 + k * 2.1) * 2);
-          const fh = 4 + ((k + Math.floor(st.time * 10)) % 4);
-          sctx.fillStyle = '#e85f1c';
-          sctx.fillRect(px - 1, py - fh, 3, fh);
-          sctx.fillStyle = '#ffe27a';
-          sctx.fillRect(px, py - Math.max(2, fh - 2) + flick, 2, 2);
-          ectx.fillStyle = '#ffae3b';
-          ectx.fillRect(px, py - fh + 1, 2, Math.max(2, fh - 1));
+          // Layered pixel-art campfire flame tongues (charred crimson rim -> orange body -> bright gold/cream dancing tip!)
+          const sway = Math.round(Math.sin(st.time * 12 + k * 1.9) * 1.6);
+          const fh = 5 + ((k * 3 + Math.floor(st.time * 9)) % 4);
+          sctx.fillStyle = '#a82b1c';
+          sctx.fillRect(px - 2, py - 2, 5, 3);
+          sctx.fillStyle = '#f2721d';
+          sctx.fillRect(px - 1, py - fh, 4, fh);
+          sctx.fillStyle = '#ffe066';
+          sctx.fillRect(px + sway * 0.5, py - fh + 1, 2, Math.max(2, fh - 2));
+          sctx.fillStyle = '#fff9d6';
+          sctx.fillRect(px + Math.round(sway * 0.5), py - Math.max(2, fh - 3), 2, 2);
+          ectx.fillStyle = '#ff9c2a';
+          ectx.fillRect(px - 1, py - fh + 1, 3, Math.max(2, fh - 1));
         } else if (h.kind === 'frost') {
           sctx.fillStyle = hiCol;
           sctx.fillRect(px, py - 3, 2, 4);
@@ -624,14 +629,50 @@ export class IsoRenderer {
         lights.push({ sx, sy: sy - 14, radius: 34, color: '#7cc9f5', intensity: 0.45 });
       }
       const shadowR = pr.kind === 'cottage' || pr.kind === 'hearth' ? 24 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
+      const isTallProp =
+        pr.kind === 'obelisk' ||
+        pr.kind === 'cottage' ||
+        pr.kind === 'waterwheel' ||
+        pr.kind === 'gatehouse' ||
+        pr.kind === 'cairn' ||
+        pr.kind === 'furnace' ||
+        pr.kind === 'birch0' ||
+        pr.kind === 'birch1' ||
+        pr.kind === 'pine' ||
+        pr.kind === 'ashtree';
+      let occludesActor = false;
+      if (isTallProp) {
+        const pDepth = pr.x + pr.y;
+        const checkBehind = (ax: number, ay: number) => {
+          if (ax + ay >= pDepth - 0.1) return false;
+          const ap = worldToIso(ax, ay);
+          const asx = ap.x + ox;
+          const asy = ap.y + oy;
+          return Math.abs(asx - sx) < 24 && sy - asy > -4 && sy - asy < 58;
+        };
+        occludesActor =
+          st.players.some((pl) => checkBehind(pl.x, pl.y)) ||
+          st.enemies.some((en) => en.hp > 0 && en.isBoss && checkBehind(en.x, en.y));
+      }
       drawList.push({
         depth: pr.x + pr.y,
         draw: (c, em) => {
           this.drawContactShadow(c, sx, sy, shadowR, Math.round(shadowR * 0.44));
-          // Subtle wind sway on birch trees!
+          // Subtle wind sway on birch trees + smooth foreground occlusion fade when heroes/bosses fight behind tall props!
           const sway = pr.kind.startsWith('birch') ? Math.round(Math.sin(st.time * 1.8 + pr.x) * 0.7) : 0;
-          this.drawSprite(c, sp, sx + sway, sy);
-          this.drawEmissive(em, sp, sx + sway, sy);
+          if (occludesActor) {
+            c.save();
+            em.save();
+            c.globalAlpha = 0.42;
+            em.globalAlpha = 0.42;
+            this.drawSprite(c, sp, sx + sway, sy);
+            this.drawEmissive(em, sp, sx + sway, sy);
+            c.restore();
+            em.restore();
+          } else {
+            this.drawSprite(c, sp, sx + sway, sy);
+            this.drawEmissive(em, sp, sx + sway, sy);
+          }
         },
       });
     }
@@ -1476,9 +1517,10 @@ export class IsoRenderer {
       const topLeftHudH = (st.players.length > 1 ? 232 : 146) * dpr;
       const topRightHudW = 258 * dpr;
       const topRightHudH = 118 * dpr;
-      const topCenterL = cw * 0.5 - 220 * dpr;
-      const topCenterR = cw * 0.5 + 220 * dpr;
-      const topCenterH = 88 * dpr;
+      const topCenterHalf = (st.hasActiveToast ? 320 : 230) * dpr;
+      const topCenterL = cw * 0.5 - topCenterHalf;
+      const topCenterR = cw * 0.5 + topCenterHalf;
+      const topCenterH = (st.hasActiveToast ? 104 : 88) * dpr;
       const placed: Array<{ x: number; y: number }> = [];
 
       const drawEdgeBadge = (wx: number, wy: number, color: string, label: string) => {

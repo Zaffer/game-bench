@@ -382,7 +382,8 @@ export function updatePlayer(
   const wep = getActiveWeapon(p);
   const canCancelAttack =
     (p.state === 'attack' && p.attackHitApplied && p.stateTimer <= wep.recovery * 0.85) ||
-    (p.state === 'skill' && p.stateTimer <= 0.11);
+    (p.state === 'skill' && p.stateTimer <= 0.11) ||
+    (p.state === 'heavy_windup' && p.stateTimer >= 0.08);
   const canComboChain =
     p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
   const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
@@ -959,8 +960,9 @@ function executePlayerAttackHit(
     const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
     const kb = normalize(e.x - p.x, e.y - p.y);
 
-    // Parry-Stance Counter Check (Captain Vaelen & Ser Aldric counter greedy frontal spam!)
-    if (e.aiState === 'windup' && e.attackType === 'parry_stance' && !isFinisher) {
+    // Directional Parry-Stance Counter Check (Captain Vaelen & Ser Aldric ONLY parry frontal attacks — backstabs punish them!)
+    const facingPlayer = e.facingX * -kb.x + e.facingY * -kb.y > 0.25;
+    if (e.aiState === 'windup' && e.attackType === 'parry_stance' && !isFinisher && facingPlayer) {
       ctx.audio.playParry();
       ctx.onHitstop(0.06);
       ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'PARRIED!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.25 });
@@ -972,7 +974,6 @@ function executePlayerAttackHit(
     }
 
     // Shield Vanguard / Captain Vaelen / Ser Aldric directional front-guard check!
-    const facingPlayer = e.facingX * -kb.x + e.facingY * -kb.y > 0.35;
     const isShielded =
       (e.kind === 'vanguard' || e.kind === 'boss_vaelen') &&
       !isFinisher &&
@@ -1438,7 +1439,7 @@ export function damagePlayer(
   ctx.onRumble(p.slot, 0.7, 0.5, 130);
   spawnBurstParticles(ctx.particles, p.x, p.y, '#eb6c75', 8, 2.2, false);
   if (ctx.damageNumbers) {
-    ctx.texts.push({ x: p.x, y: p.y - 0.6, text: `-${dmg}`, color: '#ff6b78', life: 0.75, maxLife: 0.75, scale: 1.05 });
+    ctx.texts.push({ x: p.x, y: p.y - 0.65, text: `-${dmg}`, color: '#ff9ca6', life: 0.72, maxLife: 0.72, scale: 1.02 });
   }
   if (el === 'fire') spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 5, 1.5, true);
 

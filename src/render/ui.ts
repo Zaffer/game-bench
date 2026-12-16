@@ -1738,11 +1738,17 @@ export class GameUI {
       ctx.fillRect(0, i * bandH, W, bandH + 1);
     });
 
-    // 2. Glowing celestial sun / Cinder-Eclipse moon + twinkling stars
-    ctx.fillStyle = isGolden ? '#fff3c4' : '#f2c4ff';
-    ctx.fillRect(184, 24, 16, 16);
-    ctx.fillStyle = isGolden ? 'rgba(255,210,110,0.28)' : 'rgba(200,110,240,0.28)';
-    ctx.fillRect(176, 16, 32, 32);
+    // 2. Pixel-stepped round setting sun / Cinder-Eclipse moon + concentric warm halo rings + stars!
+    const drawPixelDisc = (cx: number, cy: number, r: number, col: string) => {
+      ctx.fillStyle = col;
+      for (let dy = -r; dy <= r; dy += 2) {
+        const hw = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+        ctx.fillRect(cx - hw, cy + dy, hw * 2, 2);
+      }
+    };
+    drawPixelDisc(190, 34, 20, isGolden ? 'rgba(255,196,92,0.22)' : 'rgba(196,102,240,0.22)');
+    drawPixelDisc(190, 34, 13, isGolden ? 'rgba(255,222,138,0.42)' : 'rgba(220,145,255,0.42)');
+    drawPixelDisc(190, 34, 8, isGolden ? '#fff6d1' : '#f5d4ff');
     for (let i = 0; i < 24; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#fff6dc' : '#d8c4eb';
       ctx.fillRect((i * 47 + 19) % W, (i * 17 + 7) % 42, 2, 2);

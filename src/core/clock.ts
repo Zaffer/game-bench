@@ -23,7 +23,7 @@ export class SimClock {
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       onHitstopFrame?.(dt);
-      return 0;
+      return 1;
     }
 
     this.accumulator += dt;

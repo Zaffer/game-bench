@@ -109,7 +109,8 @@ export type NetCombatPacket = {
     | 'pvp_end'
     | 'client_proj'
     | 'client_defense'
-    | 'client_siege';
+    | 'client_siege'
+    | 'resource_grant';
   targetId: string;
   damage: number;
   poise: number;
@@ -119,6 +120,7 @@ export type NetCombatPacket = {
   angle: number;
   vx?: number;
   vy?: number;
+  pierce?: number;
   color?: string;
   action?: string;
 };

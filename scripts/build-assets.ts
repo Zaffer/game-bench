@@ -88,17 +88,30 @@ function makeTile(
 }
 
 function buildTiles(): void {
-  // Velvety Seamless Painterly Meadow Grass (65% pure calm meadow + occasional hand-crafted blades/wildflowers — ZERO seams, ZERO polka-dots!)
+  // Lush Painterly Meadow Grass (uniform PAL.grass2 border + organic grass-tuft clusters, clover & tiny wildflowers!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_grass_${v}`,
       (x, y) => {
-        // Subtle 1-2px grass blades & wildflowers on sparse variants only; uniform PAL.grass2 across all borders!
-        if (v === 1 && ((x === 12 && y === 7) || (x === 13 && y === 6) || (x === 19 && y === 9))) return PAL.grass3;
-        if (v === 2 && ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 15 && y === 9))) return PAL.grass1;
-        if (v === 2 && x === 16 && y === 7) return PAL.grass3;
-        if (v === 3 && ((x === 14 && y === 7) || (x === 15 && y === 7))) return x === 14 ? PAL.autumn4 : PAL.cream;
-        if (v === 3 && ((x === 19 && y === 8) || (x === 18 && y === 9))) return PAL.grass4;
+        if (v === 0) {
+          if ((x === 14 && y === 8) || (x === 15 && y === 7)) return PAL.grass3;
+          return PAL.grass2;
+        }
+        if (v === 1) {
+          if ((x === 11 && y === 7) || (x === 12 && y === 6) || (x === 13 && y === 7) || (x === 19 && y === 9) || (x === 20 && y === 8)) return PAL.grass3;
+          if ((x === 12 && y === 8) || (x === 19 && y === 10)) return PAL.grass1;
+          return PAL.grass2;
+        }
+        if (v === 2) {
+          if ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 17 && y === 9) || (x === 14 && y === 9)) return PAL.grass1;
+          if ((x === 15 && y === 7) || (x === 16 && y === 7)) return PAL.grass3;
+          if (x === 21 && y === 8) return PAL.grass4;
+          return PAL.grass2;
+        }
+        // v === 3: delicate sunlit wildflower cluster + clover blades
+        if ((x === 14 && y === 7) || (x === 15 && y === 7)) return x === 14 ? PAL.autumn4 : PAL.cream;
+        if ((x === 13 && y === 8) || (x === 15 && y === 8) || (x === 19 && y === 8) || (x === 18 && y === 9)) return PAL.grass4;
+        if ((x === 14 && y === 8) || (x === 20 && y === 9)) return PAL.grass1;
         return PAL.grass2;
       },
       () => PAL.grass2,
@@ -106,32 +119,62 @@ function buildTiles(): void {
     );
   }
 
-  // Velvety Seamless Autumn Birch Floor (rich warm mossy-ochre meadow + sparse delicate fallen birch leaves — ZERO stripes, ZERO polka-dots!)
+  // Lush Warm Golden-Ochre Amber Birchwoods Floor (TRUE golden-russet autumn meadow + fallen amber leaf clusters + moss tufts — ZERO flat green!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_autumn_${v}`,
       (x, y) => {
-        if (v === 1 && ((x === 11 && y === 7) || (x === 12 && y === 7) || (x === 20 && y === 8))) return PAL.autumn2;
-        if (v === 2 && ((x === 14 && y === 6) || (x === 15 && y === 7) || (x === 16 && y === 7))) return PAL.autumn3;
-        if (v === 2 && (x === 13 && y === 9)) return PAL.grass1;
-        if (v === 3 && ((x === 17 && y === 8) || (x === 18 && y === 8))) return PAL.autumn4;
-        if (v === 3 && ((x === 12 && y === 8) || (x === 13 && y === 8))) return PAL.autumn2;
-        return PAL.grass2;
+        // Warm mossy-autumn ochre base (PAL.autumn1) across all borders so seams vanish 100% while Amber Birchwoods glows warm autumn!
+        if (v === 0) {
+          if ((x === 14 && y === 8) || (x === 15 && y === 7) || (x === 16 && y === 8)) return PAL.autumn2;
+          return PAL.autumn1;
+        }
+        if (v === 1) {
+          if ((x === 11 && y === 7) || (x === 12 && y === 7) || (x === 13 && y === 8) || (x === 19 && y === 8) || (x === 20 && y === 8)) return PAL.autumn2;
+          if ((x === 12 && y === 6) || (x === 19 && y === 7)) return PAL.autumn3;
+          return PAL.autumn1;
+        }
+        if (v === 2) {
+          // Fallen golden birch leaf drift + warm moss edge
+          if ((x === 14 && y === 6) || (x === 15 && y === 7) || (x === 16 && y === 7) || (x === 17 && y === 8)) return PAL.autumn3;
+          if ((x === 15 && y === 6) || (x === 17 && y === 7)) return PAL.autumn4;
+          if ((x === 12 && y === 9) || (x === 13 && y === 9) || (x === 14 && y === 9)) return PAL.grass1;
+          return PAL.autumn1;
+        }
+        // v === 3: sunlit amber & gold leaf pile
+        if ((x === 17 && y === 8) || (x === 18 && y === 8) || (x === 16 && y === 7)) return PAL.autumn4;
+        if ((x === 12 && y === 8) || (x === 13 && y === 8) || (x === 14 && y === 8)) return PAL.autumn2;
+        if (x === 18 && y === 7) return PAL.autumn5;
+        return PAL.autumn1;
       },
-      () => PAL.grass2,
-      () => PAL.grass1
+      () => PAL.autumn1,
+      () => PAL.autumn0
     );
   }
 
-  // Smooth Seamless Packed Dirt Road (clean frontier ochre path + rare flat pebbles & wagon rut accent — ZERO checkerboard, ZERO dots!)
+  // Smooth Frontier Footpath Road (uniform PAL.earth3 border + worn sunlit treads & smooth flat stepping cobbles!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_road_${v}`,
       (x, y) => {
-        if (v === 1 && ((x === 13 && y === 7) || (x === 14 && y === 7) || (x === 18 && y === 9))) return PAL.earth4;
-        if (v === 2 && ((x === 15 && y === 8) || (x === 16 && y === 8))) return PAL.stone3;
-        if (v === 2 && x === 15 && y === 9) return PAL.earth2;
-        if (v === 3 && ((x === 11 && y === 8) || (x === 12 && y === 9) || (x === 19 && y === 7))) return PAL.earth2;
+        if (v === 0) {
+          if ((x === 15 && y === 8) || (x === 16 && y === 8)) return PAL.earth4;
+          return PAL.earth3;
+        }
+        if (v === 1) {
+          if ((x === 12 && y === 7) || (x === 13 && y === 7) || (x === 14 && y === 8) || (x === 18 && y === 9) || (x === 19 && y === 9)) return PAL.earth4;
+          if (x === 13 && y === 8) return PAL.earth2;
+          return PAL.earth3;
+        }
+        if (v === 2) {
+          // Smooth flat stepping pebble + soft shadow
+          if ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 16 && y === 7)) return PAL.stone3;
+          if ((x === 15 && y === 9) || (x === 17 && y === 8)) return PAL.earth2;
+          if (x === 11 && y === 8) return PAL.stone2;
+          return PAL.earth3;
+        }
+        if ((x === 11 && y === 8) || (x === 12 && y === 9) || (x === 19 && y === 7) || (x === 20 && y === 8)) return PAL.earth2;
+        if ((x === 14 && y === 7) || (x === 15 && y === 7)) return PAL.earth4;
         return PAL.earth3;
       },
       () => PAL.earth3,
@@ -239,14 +282,33 @@ function buildTiles(): void {
     );
   }
 
-  // Smooth Seamless River-Silt Mud (clean damp riverbank + sparse moss/pebble specks — ZERO dots!)
+  // Textured Riverbank Silt Mud (glistening water puddle reflections, river pebbles & mossy reeds — ZERO flat brown slab!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_mud_${v}`,
       (x, y) => {
-        if (v === 1 && ((x === 13 && y === 8) || (x === 14 && y === 8))) return PAL.earth2;
-        if (v === 2 && ((x === 16 && y === 7) || (x === 17 && y === 7) || (x === 15 && y === 8))) return PAL.mire1;
-        if (v === 3 && ((x === 12 && y === 7) || (x === 18 && y === 9))) return PAL.earth0;
+        if (v === 0) {
+          if ((x === 14 && y === 8) || (x === 15 && y === 8)) return PAL.earth2;
+          return PAL.earth1;
+        }
+        if (v === 1) {
+          // Small shimmering rainwater puddle reflecting sky + dark mud rim!
+          if ((x >= 13 && x <= 17) && y === 8) return x === 15 ? PAL.water2 : PAL.water1;
+          if ((x >= 14 && x <= 16) && y === 7) return PAL.water1;
+          if ((x === 12 && y === 8) || (x === 18 && y === 8)) return PAL.earth0;
+          return PAL.earth1;
+        }
+        if (v === 2) {
+          // Mossy river reed tuft & damp pebbles
+          if ((x === 16 && y === 7) || (x === 17 && y === 6) || (x === 18 && y === 7)) return PAL.mire2;
+          if ((x === 15 && y === 8) || (x === 17 && y === 8)) return PAL.mire1;
+          if ((x === 11 && y === 8) || (x === 12 && y === 8)) return PAL.stone1;
+          return PAL.earth1;
+        }
+        // v === 3: flat smooth river stones + dark wet furrow
+        if ((x === 13 && y === 7) || (x === 14 && y === 7)) return PAL.stone2;
+        if ((x === 12 && y === 8) || (x === 18 && y === 9) || (x === 19 && y === 8)) return PAL.earth0;
+        if (x === 16 && y === 9) return PAL.earth2;
         return PAL.earth1;
       },
       () => PAL.earth1,

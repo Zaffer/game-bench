@@ -82,6 +82,7 @@ export class AudioEngine {
   private ambBedGain: GainNode | null = null;
   private ambBedFilter: BiquadFilterNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
+  private pluckCache = new Map<number, AudioBuffer>();
   private settings: SettingsData;
   private mood: MusicMood = 'hearth';
   private pendingMood: MusicMood | null = null;
@@ -287,26 +288,31 @@ export class AudioEngine {
     const tNote = now + swingOff;
     if (!shouldRest) {
       const freq = chord[noteIdx % chord.length];
-      // Warm dual-detuned acoustic plucked lute/harp voice (aggressive sawtooth in Boss & Phase II!)
-      for (const detune of [-4, 4]) {
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        const filt = this.ctx.createBiquadFilter();
-        osc.type = isBossMood ? 'sawtooth' : 'triangle';
-        osc.frequency.setValueAtTime(freq, tNote);
-        osc.detune.setValueAtTime(detune, tNote);
-        filt.type = 'lowpass';
-        filt.frequency.setValueAtTime((this.mood === 'hearth' ? 920 : this.mood === 'boss_p2' ? 1680 : this.mood === 'boss' ? 1320 : 1080) * velocity, tNote);
-        filt.frequency.exponentialRampToValueAtTime(320, tNote + tempo * 1.9);
-        g.gain.setValueAtTime(0.001, tNote);
-        g.gain.linearRampToValueAtTime((this.mood === 'boss_p2' ? 0.072 : isBossMood ? 0.062 : 0.048) * velocity, tNote + 0.014);
-        g.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.1);
-        osc.connect(filt);
-        filt.connect(g);
-        g.connect(this.musicGain);
-        if (this.reverbSend) g.connect(this.reverbSend);
-        osc.start(tNote);
-        osc.stop(tNote + tempo * 2.2);
+      if (!isBossMood) {
+        // Real Karplus-Strong plucked acoustic folk lute / harp string (rich woody timbre, zero raw oscillator buzz!)
+        this.playPluckedString(freq, tNote, 0.14 * velocity);
+      } else {
+        // Aggressive dual-detuned sawtooth power-strings in Boss & Phase II!
+        for (const detune of [-5, 5]) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const filt = this.ctx.createBiquadFilter();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, tNote);
+          osc.detune.setValueAtTime(detune, tNote);
+          filt.type = 'lowpass';
+          filt.frequency.setValueAtTime((this.mood === 'boss_p2' ? 1680 : 1320) * velocity, tNote);
+          filt.frequency.exponentialRampToValueAtTime(320, tNote + tempo * 1.9);
+          g.gain.setValueAtTime(0.001, tNote);
+          g.gain.linearRampToValueAtTime((this.mood === 'boss_p2' ? 0.068 : 0.056) * velocity, tNote + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.1);
+          osc.connect(filt);
+          filt.connect(g);
+          g.connect(this.musicGain);
+          if (this.reverbSend) g.connect(this.reverbSend);
+          osc.start(tNote);
+          osc.stop(tNote + tempo * 2.2);
+        }
       }
     }
 
@@ -367,24 +373,25 @@ export class AudioEngine {
     const leadStep = leadMotifs[this.mood][beat];
     const isIntense = this.mood === 'boss' || this.mood === 'boss_p2';
     if (leadStep !== null && (isIntense || this.mood === 'victory' || this.barIndex % 2 === 1)) {
-      const leadFreq = chord[leadStep % chord.length] * (this.mood === 'hearth' || this.mood === 'explore' || this.mood === 'barrow' ? 2 : 1);
+      const leadFreq = chord[leadStep % chord.length];
       const lead = this.ctx.createOscillator();
       const lfo = this.ctx.createOscillator();
       const lfoGain = this.ctx.createGain();
       const lg = this.ctx.createGain();
       const lf = this.ctx.createBiquadFilter();
-      lead.type = isBossMood ? 'sawtooth' : 'sine';
-      lead.frequency.setValueAtTime(leadFreq, now);
+      // Warm low-pass filtered triangle folk-flute (zero harsh high-octave pure sine screech!)
+      lead.type = isBossMood ? 'sawtooth' : 'triangle';
+      lead.frequency.setValueAtTime(leadFreq, tNote);
       lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(this.mood === 'boss_p2' ? 6.4 : 5.2, now);
-      lfoGain.gain.setValueAtTime(leadFreq * 0.008, now);
+      lfo.frequency.setValueAtTime(this.mood === 'boss_p2' ? 6.2 : 4.8, tNote);
+      lfoGain.gain.setValueAtTime(leadFreq * 0.007, tNote);
       lfo.connect(lfoGain);
       lfoGain.connect(lead.frequency);
       lf.type = 'lowpass';
-      lf.frequency.setValueAtTime(this.mood === 'boss_p2' ? 1900 : this.mood === 'boss' ? 1400 : 1800, now);
-      lg.gain.setValueAtTime(0.001, now);
-      lg.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.062 : isBossMood ? 0.05 : 0.036, now + 0.055);
-      lg.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.4);
+      lf.frequency.setValueAtTime(this.mood === 'boss_p2' ? 1650 : isBossMood ? 1280 : 1120, tNote);
+      lg.gain.setValueAtTime(0.001, tNote);
+      lg.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.056 : isBossMood ? 0.046 : 0.042, tNote + 0.065);
+      lg.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.4);
       lead.connect(lf);
       lf.connect(lg);
       lg.connect(this.musicGain);
@@ -422,6 +429,38 @@ export class AudioEngine {
     g.connect(this.musicGain);
     src.start(now);
     src.stop(now + (isSnare ? 0.1 : 0.048));
+  }
+
+  private playPluckedString(freq: number, when: number, vol: number): void {
+    if (!this.ctx || !this.musicGain) return;
+    const key = Math.round(freq * 2);
+    let buf = this.pluckCache.get(key);
+    if (!buf) {
+      const sr = this.ctx.sampleRate;
+      const len = Math.floor(sr * 0.65);
+      buf = this.ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      const period = Math.max(16, Math.round(sr / Math.max(60, freq)));
+      for (let i = 0; i < period; i++) data[i] = (Math.random() * 2 - 1) * 0.85;
+      for (let i = period; i < len; i++) {
+        data[i] = 0.495 * (data[i - period] + data[i - period - 1]);
+      }
+      if (this.pluckCache.size > 48) this.pluckCache.clear();
+      this.pluckCache.set(key, buf);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(2200, when);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, when);
+    g.gain.exponentialRampToValueAtTime(0.001, when + 0.62);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.musicGain);
+    if (this.reverbSend) g.connect(this.reverbSend);
+    src.start(when);
   }
 
   private playDrumPulse(now: number, freq: number): void {

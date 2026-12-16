@@ -946,7 +946,7 @@ body.colorblind-mode .sigil-cell.owner-1 {
 .touch-quick-pills {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
-  bottom: 162px;
+  bottom: 170px;
   display: flex;
   gap: 5px;
   pointer-events: auto;
@@ -963,10 +963,10 @@ body.colorblind-mode .sigil-cell.owner-1 {
 }
 .touch-action-arc {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
+  right: max(10px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
-  width: 158px;
-  height: 156px;
+  width: 174px;
+  height: 168px;
   pointer-events: none;
 }
 .touch-action-arc .touch-btn {
@@ -974,10 +974,11 @@ body.colorblind-mode .sigil-cell.owner-1 {
   pointer-events: auto;
 }
 .arc-atk { right: 0; bottom: 0; }
-.arc-dash { right: 76px; bottom: 4px; }
-.arc-parry { right: 68px; bottom: 64px; }
-.arc-skill { right: 6px; bottom: 80px; }
-.arc-act { right: 112px; bottom: 108px; }
+.arc-dash { right: 74px; bottom: 4px; }
+.arc-parry { right: 64px; bottom: 62px; }
+.arc-skill { right: 4px; bottom: 76px; }
+.arc-heavy { right: 62px; bottom: 118px; }
+.arc-act { right: 120px; bottom: 108px; }
 .touch-btn {
   width: 48px;
   height: 48px;
@@ -1055,11 +1056,9 @@ body.colorblind-mode .sigil-cell.owner-1 {
     display: none;
   }
   .hud-toast {
-    font-size: 10.5px;
+    font-size: 10px;
     padding: 4px 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.25;
   }
   .hud-bottom-bar {
     bottom: 132px;
@@ -1071,6 +1070,10 @@ body.colorblind-mode .sigil-cell.owner-1 {
   }
   #story-complete-banner {
     top: 84px;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
     font-size: 9px;
     padding: 3px 8px;
   }

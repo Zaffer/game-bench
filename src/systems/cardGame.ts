@@ -69,6 +69,7 @@ export interface CardMatchState {
   finished: boolean;
   winner: 0 | 1 | 'draw' | null;
   rewardCardId?: string;
+  opponentDeckIds?: string[];
 }
 
 // Themed varied AI decks (zero duplicate twin starter cards!)
@@ -123,6 +124,7 @@ export function createCardMatch(
     lastComboText: 'Rules: Rank · SAME · PLUS · COMBO Cascade · Elemental (+1 / -1)',
     finished: false,
     winner: null,
+    opponentDeckIds: p2Hand.map((c) => c.id),
   };
 }
 
@@ -266,9 +268,9 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
     const scores = getCardScores(match);
     if (scores[0] > scores[1]) {
       match.winner = 0;
-      const prizePool = SIGIL_CARDS.filter((c) => c.tier >= match.difficulty && c.tier <= match.difficulty + 1);
-      const chosenPool = prizePool.length > 0 ? prizePool : SIGIL_CARDS;
-      match.rewardCardId = chosenPool[Math.floor(Math.random() * chosenPool.length)].id;
+      // True FFVIII Triple Triad Spoils: claim a signature slate straight from the defeated opponent's deck!
+      const oppIds = match.opponentDeckIds && match.opponentDeckIds.length > 0 ? match.opponentDeckIds : OPPONENT_DECKS[match.difficulty];
+      match.rewardCardId = oppIds[Math.floor(Math.random() * oppIds.length)];
     } else if (scores[1] > scores[0]) {
       match.winner = 1;
     } else {

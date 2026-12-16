@@ -724,19 +724,21 @@ function updateBespokeBossAI(
         ctx.audio.playDash();
         return;
       } else if (e.attackType === 'burrow') {
-        // Mire-Matriarch physically resurfaces beneath player's telegraphed spot with oil-silt geyser!
+        // Mire-Matriarch physically resurfaces at telegraphed spot; geyser hazard & damage ALWAYS align 1:1 with the green ring!
         e.submerged = false;
-        const probe = { x: e.telegraphX, y: e.telegraphY, radius: e.radius };
+        const gx = e.telegraphX;
+        const gy = e.telegraphY;
+        const probe = { x: gx, y: gy, radius: e.radius };
         if (moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0)) {
-          e.x = e.telegraphX;
-          e.y = e.telegraphY;
+          e.x = gx;
+          e.y = gy;
         }
         ctx.audio.playElement('water');
         ctx.onCameraShake(7.5);
-        spawnHazard(ctx.chem, e.x, e.y, 2.6, 'oil', 7, e.team);
-        spawnBurstParticles(ctx.particles, e.x, e.y, '#a7d962', 22, 3.6, true);
+        spawnHazard(ctx.chem, gx, gy, 2.6, 'oil', 7, e.team);
+        spawnBurstParticles(ctx.particles, gx, gy, '#a7d962', 22, 3.6, true);
         for (const p of ctx.players) {
-          if (p.team !== e.team && dist(e.x, e.y, p.x, p.y) <= 2.7) {
+          if (p.team !== e.team && dist(gx, gy, p.x, p.y) <= 2.7) {
             damagePlayer(ctx, p, Math.round(e.damage * 1.15), 'oil', e);
           }
         }
@@ -945,8 +947,8 @@ function updateBespokeBossAI(
         e.aiState = 'windup';
         e.stateTimer = 0.62;
         e.attackCooldown = 1.65;
-      } else if (r < 0.54) {
-        e.attackType = 'beam'; // Sweeping Molten Furnace Beam!
+      } else if (d <= 8.5 && r < 0.56) {
+        e.attackType = 'beam'; // Range-gated Sweeping Molten Furnace Beam (NEVER whiffs at 14 tiles!)
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = e.phase === 2 ? 0.62 : 0.75;

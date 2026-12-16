@@ -120,6 +120,8 @@ interface SaveFileV1 {
   farmPlots: Array<{ id: string; crop: CropId | null; growth: number; watered: boolean }>;
   defenses: Array<{ id: string; kind: DefenseKind | null; hp: number; level: number }>;
   activatedProps: string[];
+  activeRiftBoons?: string[];
+  pendingRiftDraft?: string[] | null;
   dayPhase: number;
 }
 
@@ -197,6 +199,7 @@ export class KindlefellGame {
   private lastFrameMs = 0;
   private lootSeq = 1;
   private killedEnemyIds: string[] = [];
+  private activatedPropIds = new Set<string>();
   private wayshrineCooldowns = new Map<string, number>();
   private npcSiegeCooldowns = new Map<string, number>();
   private petPettingCooldowns = new Map<string, number>();
@@ -277,10 +280,16 @@ export class KindlefellGame {
             life: 0.65,
             maxLife: 0.65,
             color: pkt.color ?? '#96e8ff',
-            pierce: 0,
+            pierce: pkt.pierce ?? 0,
             reflectable: true,
             hitIds: new Set(),
           });
+        } else if (pkt.type === 'resource_grant' && !this.net.isHost) {
+          // Real delta currency/loot grant from Host (prevents infinite-spend refund exploits!)
+          if (pkt.action === 'ember') this.inventory.embers += pkt.damage;
+          else if (pkt.action === 'wood') this.inventory.wood += pkt.damage;
+          else if (pkt.action === 'iron') this.inventory.iron += pkt.damage;
+          else if (pkt.action === 'card' && pkt.targetId) this.inventory.collectedCards.push(pkt.targetId);
         } else if (pkt.type === 'client_defense' && this.net.isHost) {
           if (pkt.action === 'upgrade') this.handleUpgradeDefense(pkt.targetId);
           else if (pkt.action === 'demolish') this.handleDemolishDefense(pkt.targetId);
@@ -296,9 +305,17 @@ export class KindlefellGame {
           this.pvp.suddenDeathTimer = 0;
           this.pvp.scores = [0, 0];
           const p0 = this.players[0];
-          p0.team = 1;
-          p0.x = CRUCIBLE_CENTER.x + 3.5;
-          p0.y = CRUCIBLE_CENTER.y;
+          // Distinct 2-4P Online PvP spawns & team IDs per peer!
+          const peerIdx = 1 + (Math.abs(this.net.localPeerId.charCodeAt(0) + this.net.localPeerId.charCodeAt(1)) % 3);
+          const spawnOffsets = [
+            [3.5, 0],
+            [0, -3.5],
+            [0, 3.5],
+          ];
+          const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
+          p0.team = peerIdx;
+          p0.x = CRUCIBLE_CENTER.x + ox;
+          p0.y = CRUCIBLE_CENTER.y + oy;
           p0.hp = p0.maxHp;
           p0.state = 'idle';
           this.snapCameraToPlayers();
@@ -309,8 +326,15 @@ export class KindlefellGame {
           if (this.pvp.active) {
             this.clearArenaTransientEffects();
             const p0 = this.players[0];
-            p0.x = CRUCIBLE_CENTER.x + 3.5;
-            p0.y = CRUCIBLE_CENTER.y;
+            const peerIdx = Math.max(1, p0.team);
+            const spawnOffsets = [
+              [3.5, 0],
+              [0, -3.5],
+              [0, 3.5],
+            ];
+            const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
+            p0.x = CRUCIBLE_CENTER.x + ox;
+            p0.y = CRUCIBLE_CENTER.y + oy;
             p0.hp = p0.maxHp;
             p0.stamina = p0.maxStamina;
             p0.state = 'idle';
@@ -402,12 +426,6 @@ export class KindlefellGame {
               });
             }
           }
-        }
-        // Host-Authoritative Party Resources sync so online WebRTC Clients receive party embers/mats from kills!
-        if (worldPkt.partyResources) {
-          this.inventory.embers = Math.max(this.inventory.embers, worldPkt.partyResources.embers);
-          this.inventory.wood = Math.max(this.inventory.wood, worldPkt.partyResources.wood);
-          this.inventory.iron = Math.max(this.inventory.iron, worldPkt.partyResources.iron);
         }
         // Host-Authoritative Online PvP score/round sync (prevents inverted Host vs Client scores!)
         if (worldPkt.pvpState && this.pvp.active) {
@@ -810,6 +828,16 @@ export class KindlefellGame {
           this.audio.updateSettings(this.settings);
           this.input.setP2KeyboardSplit(this.settings.p2KeyboardSplit);
           document.body.classList.toggle('colorblind-mode', Boolean(this.settings.colorblindMode));
+    // Support instant 1-click WebRTC invite links (?room=HEARTH-123)!
+    try {
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      if (urlRoom && urlRoom.trim().length >= 3) {
+        this.net.connect(urlRoom.trim(), false);
+        this.showToast(`Joining WebRTC Co-op Room ${urlRoom.trim().toUpperCase()}...`);
+      }
+    } catch {
+      // Ignore invalid URL query
+    }
           if (k === 'pixelScaleMode') this.renderer.resize(this.settings.pixelScaleMode);
           this.ui.invalidateModal();
         },
@@ -893,6 +921,8 @@ export class KindlefellGame {
     this.inventory = { ...this.createInitialInventory(), ...s.inventory };
     this.story = { ...createInitialStory(), ...s.story };
     if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
+    this.activeRiftBoons = s.activeRiftBoons ?? [];
+    this.pendingRiftDraft = s.pendingRiftDraft ?? null;
     this.dayPhase = s.dayPhase ?? 0.28;
 
     for (const sp of s.pets) {
@@ -912,11 +942,18 @@ export class KindlefellGame {
         if (df.kind) node.maxHp = Math.round(DEFENSES[df.kind].maxHp * (1 + (df.level - 1) * 0.45));
       }
     }
+    this.activatedPropIds.clear();
     for (const tag of s.activatedProps) {
-      const pr = this.world.props.find((x) => x.tag === tag || x.id === tag);
-      if (pr) {
+      this.activatedPropIds.add(tag);
+      const idx = this.world.props.findIndex((x) => x.tag === tag || x.id === tag);
+      if (idx >= 0) {
+        const pr = this.world.props[idx];
         pr.activated = true;
         if (pr.kind === 'brazier_off') pr.kind = 'brazier_on';
+        // Permanently remove already-opened chests & freed pet cages on reload (ZERO infinite respawn exploit!)
+        if (pr.interactable === 'chest' || pr.interactable === 'rescue_owl' || pr.interactable === 'rescue_pup') {
+          this.world.props.splice(idx, 1);
+        }
       }
     }
     if (this.story.millPurified) this.purifyMillWaterTiles();
@@ -978,7 +1015,14 @@ export class KindlefellGame {
         hp: Math.round(d.hp),
         level: d.level,
       })),
-      activatedProps: this.world.props.filter((pr) => pr.activated).map((pr) => pr.tag ?? pr.id),
+      activatedProps: Array.from(
+        new Set([
+          ...this.activatedPropIds,
+          ...this.world.props.filter((pr) => pr.activated).map((pr) => pr.tag ?? pr.id),
+        ])
+      ),
+      activeRiftBoons: this.activeRiftBoons,
+      pendingRiftDraft: this.pendingRiftDraft,
       dayPhase: Math.round(this.dayPhase * 1000) / 1000,
     };
     const res = saveGamePayload(payload);
@@ -992,6 +1036,16 @@ export class KindlefellGame {
     // Lock non-pause modals during active Crucible PvP duels!
     if (this.pvp.active && m !== null && m !== 'pause' && m !== 'pvp' && m !== 'title') return;
     this.modal = m;
+    // Flush combat action buffers whenever closing a modal so Gamepad A/B NEVER bleed a dash or re-open NPC dialog!
+    if (m === null) {
+      for (const inp of this.input.players) {
+        inp.attackBuffer = 0;
+        inp.heavyBuffer = 0;
+        inp.dashBuffer = 0;
+        inp.parryBuffer = 0;
+        inp.interactBuffer = 0;
+      }
+    }
     this.audio.playUiClick();
     this.ui.invalidateModal();
   }
@@ -1167,7 +1221,7 @@ export class KindlefellGame {
       },
       riftBoons: this.activeRiftBoons,
       isNetClient: this.net.connected && !this.net.isHost,
-      onNetProjectile: (x, y, vx, vy, dmg, poise, el, color) => {
+      onNetProjectile: (x, y, vx, vy, dmg, poise, el, color, pierce) => {
         if (this.net.connected && !this.net.isHost) {
           this.net.broadcastCombat({
             type: 'client_proj',
@@ -1179,6 +1233,7 @@ export class KindlefellGame {
             y,
             vx,
             vy,
+            pierce,
             color,
             angle: Math.atan2(vy, vx),
           });
@@ -1408,7 +1463,15 @@ export class KindlefellGame {
       if (inp.petBuffer > 0) {
         inp.petBuffer = 0;
         const activePet = this.pets.find((pt) => pt.active && pt.unlocked);
-        if (activePet) petCompanion(ctx, p, activePet);
+        if (activePet) {
+          const cd = this.petPettingCooldowns.get(activePet.id) ?? 0;
+          if (cd > 0) {
+            this.showToast(`♥ ${activePet.name} is still glowing from pets! (${Math.ceil(cd)}s)`);
+          } else {
+            this.petPettingCooldowns.set(activePet.id, 30);
+            petCompanion(ctx, p, activePet);
+          }
+        }
       }
       if (inp.interactBuffer > 0) {
         inp.interactBuffer = 0;
@@ -1422,6 +1485,12 @@ export class KindlefellGame {
       updatePets(ctx, dt);
       updateDefenseNodes(ctx, this.world.defenseNodes, dt);
       updateHazards(ctx.chem, dt);
+    } else {
+      // Tick down synced hazard visual lifetimes on WebRTC Clients so fire/frost pools expire cleanly!
+      for (let i = this.hazards.length - 1; i >= 0; i--) {
+        this.hazards[i].life -= dt;
+        if (this.hazards[i].life <= 0) this.hazards.splice(i, 1);
+      }
     }
     separateActors(ctx, dt);
     updateProjectiles(ctx, dt);
@@ -1516,9 +1585,18 @@ export class KindlefellGame {
           team: p0.team,
         });
         if (this.net.isHost) {
+          // Include enemies near ANY active player (Host OR remote online peers!) so exploring Clients never see foes vanish!
           const activeEnemies = this.world.enemies
-            .filter((e) => e.hp > 0 && (e.isBoss || e.isRaider || e.isRift || e.isPvpBot || dist(e.x, e.y, p0.x, p0.y) < 26))
-            .slice(0, 32)
+            .filter(
+              (e) =>
+                e.hp > 0 &&
+                (e.isBoss ||
+                  e.isRaider ||
+                  e.isRift ||
+                  e.isPvpBot ||
+                  this.players.some((pl) => dist(e.x, e.y, pl.x, pl.y) < 26))
+            )
+            .slice(0, 42)
             .map((e) => ({
               id: e.id,
               kind: e.kind,
@@ -1730,6 +1808,7 @@ export class KindlefellGame {
 
       if (pr.interactable === 'chest' && !pr.activated) {
         pr.activated = true;
+        this.activatedPropIds.add(pr.tag ?? pr.id);
         if (this.net.connected && !this.net.isHost) {
           this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
         }
@@ -1748,6 +1827,7 @@ export class KindlefellGame {
 
       if ((pr.interactable === 'rescue_owl' || pr.interactable === 'rescue_pup') && !pr.activated) {
         pr.activated = true;
+        this.activatedPropIds.add(pr.tag ?? pr.id);
         if (this.net.connected && !this.net.isHost) {
           this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
         }
@@ -2156,6 +2236,20 @@ export class KindlefellGame {
           else if (l.kind === 'wood') this.inventory.wood += l.amount;
           else if (l.kind === 'iron') this.inventory.iron += l.amount;
           else if (l.kind === 'card' && l.itemId) this.inventory.collectedCards.push(l.itemId);
+          // Share delta loot pickups with connected online WebRTC co-op friends!
+          if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+            this.net.broadcastCombat({
+              type: 'resource_grant',
+              action: l.kind,
+              targetId: l.itemId ?? '',
+              damage: l.amount,
+              poise: 0,
+              element: 'none',
+              x: l.x,
+              y: l.y,
+              angle: 0,
+            });
+          }
           this.audio.playLootPickup(l.kind === 'card');
           this.texts.push({ x: l.x, y: l.y - 0.5, text: l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.9 });
           this.loots.splice(i, 1);

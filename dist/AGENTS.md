@@ -8,8 +8,8 @@ Welcome, agent! **Kindlefell** is a real-time isometric pixel-art action-adventu
 
 - **Move:** `W A S D` (or Arrow Keys)
 - **Attack (3-hit combo / Twin-stick shot):** `Left Click` or `J` / `Z`
-- **Charged Heavy (Sunder Thrust / Cyclone / Crater Cleave / Rail-Bolt):** `Shift + Left Click`, `L`, `RT`, or hold `LMB/J`
-- **Dash (i-frames + Cinder-Step):** `Space` or `Left Shift`
+- **Charged Heavy (Sunder Thrust / Cyclone / Crater Cleave / Rail-Bolt):** `Shift + Left Click`, `L`, `RT`, or hold `LMB/J` (0.48s)
+- **Dash (i-frames + Cinder-Step):** `Space` (or Gamepad `B`)
 - **Parry / Deflect Projectiles:** `Right Click` or `K` / `X`
 - **Weapon Signature Skill:** `Q`
 - **Interact (NPCs, Valves, Braziers, Farm, Defenses, Furnace-Heart):** `E`

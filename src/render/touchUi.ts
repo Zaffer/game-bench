@@ -49,6 +49,7 @@ export class TouchOverlay {
       </div>
       <div class="touch-action-arc">
         <button class="touch-btn arc-act" data-act="interact">ACT</button>
+        <button class="touch-btn arc-heavy" data-act="heavy">HVY</button>
         <button class="touch-btn arc-skill" data-act="skill">SKILL</button>
         <button class="touch-btn arc-parry" data-act="parry">PARRY</button>
         <button class="touch-btn arc-dash" data-act="dash">DASH</button>

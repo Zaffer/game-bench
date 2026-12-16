@@ -110,11 +110,13 @@ function elementalMultiplier(
 export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBattleState {
   const meta = PET_META[pet.species];
   const cup = CUP_TIERS[cupTier];
-  const pool = cupTier === 3 ? RIVALS.slice(2) : pet.level >= 3 || cupTier === 2 ? RIVALS : RIVALS.slice(0, 4);
+  const pool = cupTier === 3 ? RIVALS.slice(2) : cupTier === 2 ? RIVALS : RIVALS.slice(0, 4);
   const pick = pool[Math.floor(Math.random() * pool.length)];
   const petMaxHp = 58 + pet.level * 14 + Math.round(pet.power * 1.4 + pet.focus * 0.8);
-  const rivalMaxHp = 54 + pet.level * 13 + (pick.evolved ? 28 : 0) + cup.hpBonus;
-  const rivalAgi = 10 + pet.level * 2 + cup.agiBonus;
+  // Fixed Cup-Tier rival stats (ZERO level rubber-banding — leveling & training your Hearth-Kin genuinely powers you up!)
+  const tierLevel = cupTier === 1 ? 1 : cupTier === 2 ? 3 : 5;
+  const rivalMaxHp = 58 + tierLevel * 14 + (pick.evolved ? 22 : 0) + cup.hpBonus;
+  const rivalAgi = 9 + tierLevel * 2 + cup.agiBonus;
   const faster = pet.agility >= rivalAgi;
 
   return {
@@ -124,7 +126,7 @@ export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBatt
     petSprite: `pet_${pet.species}${pet.evolved ? '_apex' : ''}_r_0`,
     petElement: meta.element,
     petElementLabel: PET_ELEMENT_LABEL[meta.element],
-    petBurstName: SPECIES_BURST[pet.species].name,
+    petBurstName: pet.evolved ? `Apex ${SPECIES_BURST[pet.species].name}` : SPECIES_BURST[pet.species].name,
     petHp: petMaxHp,
     petMaxHp,
     petAgility: pet.agility,
@@ -141,7 +143,7 @@ export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBatt
       element: pick.element,
       hp: rivalMaxHp,
       maxHp: rivalMaxHp,
-      power: 10 + pet.level * 3 + (pick.evolved ? 6 : 0) + cup.powBonus,
+      power: 10 + tierLevel * 3 + (pick.evolved ? 4 : 0) + cup.powBonus,
       agility: rivalAgi,
       nextIntent: 'strike',
     },
