@@ -506,7 +506,11 @@ export class GameUI {
       if (activePet && !isNarrow && !snap.pvp.active) {
         petEl.hidden = false;
         const pIco = this.miniIcon(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, '🐾');
-        petEl.innerHTML = `<span>${pIco} <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span><span style="color:#ff94a8">♥${activePet.affection}</span><span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`;
+        const isTouchUi =
+          this.input.activeDevice === 'touch' ||
+          Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 920);
+        const petKeyBadge = isTouchUi ? '' : `<span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`;
+        petEl.innerHTML = `<span>${pIco} <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span><span style="color:#ff94a8">♥${activePet.affection}</span>${petKeyBadge}`;
       } else {
         petEl.hidden = true;
       }
@@ -677,7 +681,11 @@ export class GameUI {
             </p>
           </div>
           <div class="title-menu">
-            <button class="btn btn-primary btn-span2" id="t-play">${snap.hasSave ? 'Continue Journey' : 'Begin Chapter I'}</button>
+            ${
+              snap.hasSave
+                ? `<button class="btn btn-primary" id="t-play">Continue Journey</button><button class="btn" id="t-new">New Chapter I</button>`
+                : `<button class="btn btn-primary btn-span2" id="t-play">Begin Chapter I</button>`
+            }
             <button class="btn" id="t-couch">Couch Co-op (2P)</button>
             <button class="btn" id="t-online">Online Co-op (WebRTC)</button>
             <button class="btn" id="t-pvp">Crucible Arena (PvP)</button>
@@ -691,6 +699,7 @@ export class GameUI {
         </div>
       `;
       this.bind('#t-play', () => this.actions.startOrContinue(false));
+      this.bind('#t-new', () => this.actions.startOrContinue(true));
       this.bind('#t-couch', () => {
         this.actions.startOrContinue(false);
         this.actions.addLocalPlayer();
@@ -965,13 +974,16 @@ export class GameUI {
 
       const curHearthLv = Math.max(1, Math.min(3, snap.inventory.hearthLevel ?? 1));
       const nextHearth = HEARTH_TIERS.find((h) => h.level === curHearthLv + 1);
+      const wIco = this.miniIcon('loot_wood', '🪵');
+      const iIco = this.miniIcon('loot_iron', '⛏');
+      const eIco = this.miniIcon('loot_ember', '🔥');
       const hearthBanner = nextHearth
         ? `<div class="stat-bar" style="border-color:var(--fire);justify-content:space-between;align-items:center;gap:8px">
-             <span>🔥 <b>Hearthfire Tier ${curHearthLv}/3</b> → Upgrade to <b>${nextHearth.name}</b>: ${nextHearth.desc}</span>
-             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px;white-space:nowrap" id="btn-upg-hearth" ${awayFromOakhaven ? 'disabled' : ''}>Upgrade (${nextHearth.wood}🪵 ${nextHearth.iron}⛏ ${nextHearth.embers}🔥)</button>
+             <span>${eIco} <b>Hearthfire Tier ${curHearthLv}/3</b> → Upgrade to <b>${nextHearth.name}</b>: ${nextHearth.desc}</span>
+             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px;white-space:nowrap" id="btn-upg-hearth" ${awayFromOakhaven ? 'disabled' : ''}>Upgrade (${nextHearth.wood}${wIco} ${nextHearth.iron}${iIco} ${nextHearth.embers}${eIco})</button>
            </div>`
         : `<div class="stat-bar" style="border-color:var(--gold)">
-             <span>🔥 <b>Oakhaven Sovereign Hearth (Tier 3 MAX)</b> — +2 Max Flasks · +20 Max HP · +50% Farm Growth · +4 Masterwork Tempering Unlocked!</span>
+             <span>${eIco} <b>Oakhaven Sovereign Hearth (Tier 3 MAX)</b> — +2 Max Flasks · +20 Max HP · +50% Farm Growth · +4 Masterwork Tempering Unlocked!</span>
            </div>`;
 
       const forgeSubTabs = `
@@ -1095,7 +1107,7 @@ export class GameUI {
           <div class="item-card"><div class="item-title">Ember Blade Oil</div><div class="item-desc">Coats weapons in fire (150s) — detonates oiled foes!</div><button class="btn btn-primary" data-cook="fire_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Root / 12🔥)</button></div>
           <div class="item-card"><div class="item-title">Frost Blade Oil</div><div class="item-desc">Chills foes & primes devastating Thermal Shatter!</div><button class="btn btn-primary" data-cook="frost_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Mint / 12🔥)</button></div>
           <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Herb / 14🔥)</button></div>
-          <div class="item-card"><div class="item-title">Refill Hearth Flasks</div><div class="item-desc">Refills every Warden's healing flasks.</div><button class="btn" data-cook="flask" ${awayHome ? 'disabled' : ''}>Brew (2 Herbs / 10🔥)</button></div>
+          <div class="item-card"><div class="item-title">Hearth Overfill Tonic</div><div class="item-desc">Overfills every Warden +1 bonus Flask above cap &amp; fills 100% Ember Energy!</div><button class="btn" data-cook="flask" ${awayHome ? 'disabled' : ''}>Brew (2 Herbs / 12🔥)</button></div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:2px">
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
@@ -1160,6 +1172,8 @@ export class GameUI {
         const burstColor = elTagColor[pb.petElement] ?? '#ff9c2a';
         const statusBadges = [
           pb.rivalBurn > 0 ? `<span style="color:#ff9c2a;font-size:10px;font-weight:700">[BURN ${pb.rivalBurn}T]</span>` : '',
+          (pb.rivalDrench ?? 0) > 0 ? `<span style="color:#7cc9f5;font-size:10px;font-weight:700">[DRENCH ${pb.rivalDrench}T]</span>` : '',
+          (pb.rivalShock ?? 0) > 0 ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[SHOCK ${pb.rivalShock}T]</span>` : '',
           pb.rivalStaggered ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[STAGGERED]</span>` : '',
         ].join(' ');
         const benchPets = snap.pets.filter((pt) => pt.unlocked && pt.id !== pb.petId);
@@ -1201,18 +1215,18 @@ export class GameUI {
             <div class="pet-fighter ${pb.lastFlash === 'pet' ? 'flash' : ''}">
               <b style="color:var(--gold);text-shadow:0 1px 4px #000">${pb.petName} · <span style="color:${burstColor}">${pb.petElementLabel}</span></b>
               <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.petSprite)}" alt="${pb.petName}" /></div>
-              <div style="width:100%">
+              <div class="pet-stats-card">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
                 <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
-                <div class="pet-intent-pill" style="color:${pb.petFocus >= 50 ? '#ffe07d' : '#b8e0ff'};border-color:${pb.petFocus >= 50 ? 'var(--gold)' : 'rgba(138,196,255,0.45)'}">${pb.finished ? (pb.won ? '★ CHAMPION!' : 'FAINTED') : pb.awaitingNextBout ? '★ READY FOR NEXT BOUT' : pb.petFocus >= 50 ? '★ BURST READY!' : 'Ready — Choose Move'}</div>
+                <div class="pet-intent-pill" style="color:${pb.petFocus >= 35 ? '#ffe07d' : '#b8e0ff'};border-color:${pb.petFocus >= 35 ? 'var(--gold)' : 'rgba(138,196,255,0.45)'}">${pb.finished ? (pb.won ? '★ CHAMPION!' : 'FAINTED') : pb.awaitingNextBout ? '★ READY FOR NEXT BOUT' : pb.petFocus >= 35 ? '★ BURST READY!' : 'Ready — Choose Move'}</div>
               </div>
             </div>
             <div class="pet-vs" style="font-size:20px;font-weight:900;color:var(--gold);text-shadow:0 2px 8px #000;align-self:center">VS</div>
             <div class="pet-fighter ${pb.lastFlash === 'rival' ? 'flash' : ''}">
               <b style="color:#eb6c75;text-shadow:0 1px 4px #000">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
               <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" /></div>
-              <div style="width:100%">
+              <div class="pet-stats-card">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
                 <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.rival.agility} ${pb.rival.agility > pb.petAgility ? '⚡ Faster' : ''}</div>
@@ -1402,8 +1416,8 @@ export class GameUI {
       };
       const blueprintNodes = snap.defenseNodes
         .map((n) => {
-          const sx = Math.round(230 + (n.x - 64) * 14.2);
-          const sy = Math.round(98 + (n.y - 64) * 6.8);
+          const sx = Math.round(230 + (n.x - 64) * 14.0);
+          const sy = Math.round(100 + (n.y - 64) * 5.2);
           const sel = n.id === targetNode.id;
           const info = n.kind ? kindCode[n.kind] : { ch: '+', col: '#7d7588' };
           const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 7.8) : 0;
@@ -1424,15 +1438,15 @@ export class GameUI {
           <svg viewBox="0 0 460 196" width="100%" height="148" aria-label="Oakhaven Defense Blueprint">
             <rect x="2" y="2" width="456" height="192" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
             <line x1="230" y1="8" x2="230" y2="188" stroke="#2c2438" stroke-dasharray="4 4" />
-            <line x1="16" y1="98" x2="444" y2="98" stroke="#2c2438" stroke-dasharray="4 4" />
+            <line x1="16" y1="100" x2="444" y2="100" stroke="#2c2438" stroke-dasharray="4 4" />
             <!-- Corner Incoming Raid Arrows (ZERO overlap with turret posts!) -->
-            <text x="14" y="20" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">↘ NW MILL APPROACH</text>
-            <text x="320" y="20" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">NE BASTION RAID ↙</text>
-            <text x="14" y="182" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">↗ SW BARROW PATH</text>
-            <text x="336" y="182" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">SE KILN GATE ↖</text>
+            <text x="12" y="17" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">↘ NW MILL APPROACH</text>
+            <text x="328" y="17" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">NE BASTION RAID ↙</text>
+            <text x="12" y="185" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">↗ SW BARROW PATH</text>
+            <text x="342" y="185" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">SE KILN GATE ↖</text>
             <!-- Wide Central Oakhaven Hearthfire Ring (text fits cleanly inside!) -->
-            <circle cx="230" cy="98" r="23" fill="rgba(255,156,42,0.18)" stroke="#ff9c2a" stroke-width="2" />
-            <text x="230" y="101.5" text-anchor="middle" fill="#ffe27a" font-size="9.5" font-family="monospace" font-weight="800">HEARTH</text>
+            <circle cx="230" cy="100" r="22" fill="rgba(255,156,42,0.18)" stroke="#ff9c2a" stroke-width="2" />
+            <text x="230" y="103.5" text-anchor="middle" fill="#ffe27a" font-size="9.5" font-family="monospace" font-weight="800">HEARTH</text>
             ${blueprintNodes}
           </svg>
           <div style="font-size:11px;color:var(--muted);text-align:center;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
@@ -1920,7 +1934,7 @@ export class GameUI {
               Architect Vesper broke the ancient ward trying to hoard an undying flame—sacrificing Oakhaven to feed the Kiln. Now the molten core responds to your hand.
             </div>
           </div>
-          <div class="card-grid-2">
+          <div class="card-grid-even">
             <div class="item-card active">
               <div class="item-title">Rekindle the Hearth-Ward</div>
               <div class="item-desc">Seal the Kiln with golden warmth, restoring clear autumn skies over Oakhaven (+100 Embers &amp; Golden Hearth Blessing: +20 Max HP, +1 Max Flask &amp; +12% Stamina Regen!).</div>
@@ -1951,7 +1965,7 @@ export class GameUI {
           <span>Local Save: <b>${saveKb} kB / 500 kB</b></span>
           <span>Input: <b>${this.input.activeDevice.toUpperCase()}</b></span>
         </div>
-        <div class="card-grid-2">
+        <div class="card-grid-even">
           <div class="item-card">
             <div class="item-title">Audio & Game Feel</div>
             <label style="font-size:11px">Master Volume (${Math.round(snap.settings.masterVolume * 100)}%)<input type="range" id="s-master" min="0" max="1" step="0.05" value="${snap.settings.masterVolume}" style="width:100%" /></label>
@@ -1972,7 +1986,7 @@ export class GameUI {
           <div class="item-title">Controls Quick-Reference (Keyboard · Controller · Couch Co-op)</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;font-size:10.5px;color:#dfd6e6;font-family:var(--font-mono)">
             <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Hold LMB/J or L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping · M Map · I Pack</div>
-            <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · Start Drop-In</div>
+            <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · L3 Ping · View Map · LB+View Pack · Start Drop-In</div>
             <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · R-Shift Dash · . Parry · , Skill · ' Swap · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
           </div>
         </div>
@@ -2058,9 +2072,16 @@ export class GameUI {
     drawPixelDisc(cx, 34, 22, isGolden ? 'rgba(255,196,92,0.22)' : 'rgba(196,102,240,0.22)');
     drawPixelDisc(cx, 34, 14, isGolden ? 'rgba(255,222,138,0.42)' : 'rgba(220,145,255,0.42)');
     drawPixelDisc(cx, 34, 8, isGolden ? '#fff6d1' : '#f5d4ff');
-    for (let i = 0; i < 30; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#fff6dc' : '#d8c4eb';
-      ctx.fillRect((i * 47 + 19) % W, (i * 17 + 7) % 42, 2, 2);
+    for (let i = 0; i < 34; i++) {
+      // Deterministic 2D bit-hash scatter (ZERO linear diagonal star stripes!)
+      const hx = Math.imul(i + 17, 2654435761) >>> 0;
+      const hy = Math.imul(i + 41, 2246822519) >>> 0;
+      const sx = 6 + ((hx >>> 9) % (W - 12));
+      const sy = 4 + ((hy >>> 11) % 38);
+      if (Math.hypot(sx - cx, sy - 34) < 26) continue;
+      ctx.fillStyle = i % 3 === 0 ? '#fff6dc' : i % 3 === 1 ? '#ffe3a8' : '#d8c4eb';
+      const sz = i % 5 === 0 ? 2 : 1;
+      ctx.fillRect(sx, sy, sz, sz);
     }
 
     // 3. Distant Kindlefell Valley mountain ridge silhouettes

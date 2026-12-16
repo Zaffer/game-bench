@@ -73,12 +73,22 @@ export interface CombatContext {
   onBrazierIgnited?: (propId: string) => void;
   onDefenseDestroyed?: () => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
-  onNetHit?: (kind: 'enemy_hit' | 'pvp_hit' | 'player_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
+  onNetHit?: (
+    kind: 'enemy_hit' | 'pvp_hit' | 'player_hit' | 'parry_stagger',
+    targetId: string,
+    dmg: number,
+    poise: number,
+    el: ElementType,
+    sourceX?: number,
+    sourceY?: number,
+    sourceId?: string
+  ) => void;
   onNetRevive?: (targetId: string) => void;
   onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
   onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
   isNetClient?: boolean;
   riftBoons?: string[];
+  riftMutators?: string[];
   chem: ChemistryContext;
 }
 
@@ -1042,7 +1052,9 @@ function executePlayerAttackHit(
       continue;
     }
     if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate') continue;
-    if (dist(p.x, p.y, pr.x, pr.y) <= wep.range + 0.65) {
+    const dProp = dist(p.x, p.y, pr.x, pr.y);
+    const toProp = Math.atan2(pr.y - p.y, pr.x - p.x);
+    if (dProp <= wep.range + 0.65 && (Math.abs(angleDiff(angle, toProp)) <= wep.arc * 0.68 || dProp <= 0.85)) {
       ctx.props.splice(i, 1);
       if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
@@ -1376,6 +1388,9 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
     const kb = normalize(attacker.x - p.x, attacker.y - p.y);
     attacker.vx = kb.x * 5;
     attacker.vy = kb.y * 5;
+    if (ctx.isNetClient && ctx.onNetHit) {
+      ctx.onNetHit('parry_stagger', attacker.id, 0, 100, 'none', p.x, p.y, p.id);
+    }
   }
 
   // Boss-Forged Relic: Vaelen's Iron Crest — Perfect Parries unleash a blazing crimson war-shockwave!
@@ -1445,7 +1460,7 @@ export function damageEnemy(
         (ctx.story.thornwatchReclaimed ? 0 : 1) +
         (ctx.story.barrowUnlocked ? 0 : 1);
       if (unresolved > 0) {
-        armorMult = Math.max(0.46, 1 - unresolved * 0.18);
+        armorMult *= Math.max(0.46, 1 - unresolved * 0.18);
       }
     }
     if (e.kilnShieldActive) {
@@ -1512,7 +1527,7 @@ export function damageEnemy(
   }
 
   if (!skipReaction && e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {
-    triggerThermalShatter(ctx.chem, e);
+    triggerThermalShatter(ctx.chem, e, sourceTeam ?? attacker?.team ?? 0);
   }
   const shockMult = e.status.shocked > 0 ? 1.25 : 1;
   const finalDmg = Math.max(1, Math.round(dmg * shockMult * armorMult));
@@ -1629,10 +1644,12 @@ export function damagePlayer(
   }
   if (p.state === 'parry') {
     let canParry = true;
+    const wepId = p.loadout[p.weaponIndex];
+    const parryHalfArc = wepId === 'ashblade' ? 1.9 : 1.58;
     if (attacker) {
       const faceAng = Math.atan2(p.facingY, p.facingX);
       const toAtk = Math.atan2(attacker.y - p.y, attacker.x - p.x);
-      if (Math.abs(angleDiff(faceAng, toAtk)) > 1.58) canParry = false;
+      if (Math.abs(angleDiff(faceAng, toAtk)) > parryHalfArc) canParry = false;
     }
     if (canParry) {
       onParrySuccess(ctx, p, attacker && 'kind' in attacker ? attacker : null);
@@ -1647,7 +1664,7 @@ export function damagePlayer(
   p.hurtFlash = 0.22;
   // Broadcast Host AI/hazard hits to remote WebRTC co-op clients (PvP player-vs-player uses dedicated pvp_hit to prevent double-damage!)
   if (p.isRemote && ctx.onNetHit && (!attacker || 'kind' in attacker)) {
-    ctx.onNetHit('player_hit', p.id, dmg, 0, el);
+    ctx.onNetHit('player_hit', p.id, dmg, 0, el, attacker?.x, attacker?.y, attacker?.id);
   }
   p.invulnTimer = 0.45;
   // Tactile directional hurt recoil!

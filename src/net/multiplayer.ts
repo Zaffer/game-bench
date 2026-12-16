@@ -127,7 +127,8 @@ export type NetCombatPacket = {
     | 'client_siege'
     | 'resource_grant'
     | 'ping'
-    | 'revive';
+    | 'revive'
+    | 'parry_stagger';
   targetId: string;
   damage: number;
   poise: number;

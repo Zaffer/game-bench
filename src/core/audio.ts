@@ -118,6 +118,11 @@ export class AudioEngine {
         window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) this.ctx.suspend().catch(() => {});
+        else if (this.unlocked) this.ctx.resume().catch(() => {});
+      });
       this.masterGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
@@ -548,7 +553,10 @@ export class AudioEngine {
       for (let i = period; i < len; i++) {
         data[i] = damp * (data[i - period] + data[i - period - 1]);
       }
-      if (this.pluckCache.size > 48) this.pluckCache.clear();
+      if (this.pluckCache.size >= 48) {
+        const oldestKey = this.pluckCache.keys().next().value;
+        if (oldestKey !== undefined) this.pluckCache.delete(oldestKey);
+      }
       this.pluckCache.set(key, buf);
     }
     const src = this.ctx.createBufferSource();

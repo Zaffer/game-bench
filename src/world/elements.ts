@@ -261,7 +261,7 @@ export function triggerArcLightning(
   }
 }
 
-export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): void {
+export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity, team = 0): void {
   if (reactionDepth >= 2) return;
   reactionDepth++;
   try {
@@ -299,8 +299,8 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): vo
         gravity: 40,
       });
     }
-    const reactMult = getReactionMult(ctx, 0);
-    ctx.damageEnemy(e, Math.round((45 + e.maxHp * 0.12) * reactMult), Math.round(75 * reactMult), 'none', 0, 0, 0, true);
+    const reactMult = getReactionMult(ctx, team);
+    ctx.damageEnemy(e, Math.round((45 + e.maxHp * 0.12) * reactMult), Math.round(75 * reactMult), 'none', 0, 0, team, true);
   } finally {
     reactionDepth--;
   }
@@ -353,7 +353,7 @@ export function applyElementToEntity(
       e.status.oiled = 0;
       triggerBlazeExplosion(ctx, e.x, e.y, 2.6, team);
     } else if (e.status.frosted > 0) {
-      triggerThermalShatter(ctx, e);
+      triggerThermalShatter(ctx, e, team);
     } else if (e.status.wet > 0) {
       e.status.wet = 0;
       spawnSteam(ctx, e.x, e.y);
@@ -438,7 +438,6 @@ export function updateHazards(ctx: ChemistryContext, dt: number): void {
       if (dist(h.x, h.y, e.x, e.y) <= h.radius + e.radius) {
         if (h.kind === 'fire') {
           ctx.damageEnemy(e, 7, 4, 'fire', 0, 0, h.team, false);
-          applyElementToEntity(ctx, e, 'fire', h.team);
         } else if (h.kind === 'oil') {
           e.status.oiled = Math.max(e.status.oiled, 5);
         } else if (h.kind === 'frost') {

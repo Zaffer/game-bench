@@ -28,7 +28,7 @@ import {
   saveGamePayload,
   saveSettings,
 } from './core/storage';
-import { updateEnemiesAI } from './entities/ai';
+import { resetBossIntroState, updateEnemiesAI } from './entities/ai';
 import {
   cookHearthRecipe,
   CROPS,
@@ -122,6 +122,7 @@ interface SaveFileV1 {
     power: number;
     agility: number;
     focus: number;
+    drillsThisLevel?: number;
   }>;
   farmPlots: Array<{ id: string; crop: CropId | null; growth: number; watered: boolean }>;
   defenses: Array<{ id: string; kind: DefenseKind | null; hp: number; level: number; fortified?: boolean }>;
@@ -245,6 +246,17 @@ export class KindlefellGame {
             const kb = sender ? normalize(en.x - sender.x, en.y - sender.y) : { x: 0, y: 0 };
             damageEnemy(this.makeCombatContext(), en, pkt.damage, pkt.poise, pkt.element as ElementType, kb.x * 2.4, kb.y * 2.4, sender);
           }
+        } else if (pkt.type === 'parry_stagger' && this.net.isHost) {
+          const en = this.world.enemies.find((e) => e.id === pkt.targetId);
+          if (en && en.hp > 0 && dist(en.x, en.y, pkt.x, pkt.y) <= 4.2) {
+            en.poise = 0;
+            en.aiState = 'staggered';
+            en.stateTimer = 1.65;
+            const kb = normalize(en.x - pkt.x, en.y - pkt.y);
+            en.vx = kb.x * 5;
+            en.vy = kb.y * 5;
+            this.audio.playParry(stereoPan(this.makeCombatContext(), en.x, en.y));
+          }
         } else if (pkt.type === 'pvp_hit' || pkt.type === 'player_hit') {
           const localP = this.players[0];
           if (localP && (pkt.targetId === this.net.localPeerId || pkt.targetId === localP.id)) {
@@ -252,7 +264,11 @@ export class KindlefellGame {
               this.openModal(null);
               this.showToast('⚠ Under attack! Menu closed!');
             }
-            damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType);
+            const resolvedAttacker =
+              (pkt.action ? this.world.enemies.find((e) => e.id === pkt.action) : undefined) ??
+              (pkt.type === 'pvp_hit' ? this.players.find((pl) => pl.id === peerId) : undefined) ??
+              (pkt.x || pkt.y ? ({ x: pkt.x, y: pkt.y, id: pkt.action ?? peerId } as unknown as EnemyEntity) : undefined);
+            damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType, resolvedAttacker);
           }
         } else if (pkt.type === 'slash') {
           this.slashes.push({ x: pkt.x, y: pkt.y, angle: pkt.angle, arc: 2.0, radius: 1.9, color: pkt.color ?? '#7db0eb', life: 0.18, maxLife: 0.18 });
@@ -272,6 +288,7 @@ export class KindlefellGame {
               pr.activated = true;
               pr.kind = 'brazier_on';
               this.story.barrowBraziersLit++;
+              this.checkBarrowUnlocked();
             } else if (pr.interactable === 'signal') {
               pr.activated = true;
               pr.kind = 'brazier_on';
@@ -285,9 +302,12 @@ export class KindlefellGame {
               this.inventory.embers += 28;
               this.inventory.iron += 6;
               this.inventory.wood += 8;
+              const chestCard = SIGIL_CARDS[Math.floor(Math.random() * 12)];
+              this.inventory.collectedCards.push(chestCard.id);
               this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 28, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
               this.net.broadcastCombat({ type: 'resource_grant', action: 'iron', targetId: '', damage: 6, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
               this.net.broadcastCombat({ type: 'resource_grant', action: 'wood', targetId: '', damage: 8, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+              this.net.broadcastCombat({ type: 'resource_grant', action: 'card', targetId: chestCard.id, damage: 1, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
             } else if (pr.interactable === 'rescue_owl' || pr.interactable === 'rescue_pup') {
               pr.activated = true;
               this.activatedPropIds.add(pr.tag ?? pr.id);
@@ -626,6 +646,10 @@ export class KindlefellGame {
           this.ui.invalidateModal();
         },
         upgradeWeapon: (id) => {
+          if (!this.isNearOakhaven()) {
+            this.showToast('Return to Oakhaven Forge to craft or temper weapons!');
+            return;
+          }
           const p = this.players[this.selectedForgeSlot] ?? this.players[0];
           if (!this.inventory.unlockedWeapons.includes(id)) {
             if (this.inventory.iron < 6 || this.inventory.embers < 25) {
@@ -675,6 +699,10 @@ export class KindlefellGame {
           this.ui.invalidateModal();
         },
         unlockRune: (id) => {
+          if (!this.isNearOakhaven()) {
+            this.showToast('Return to Oakhaven Forge to unlock new Skill Runes!');
+            return;
+          }
           const p = this.players[this.selectedForgeSlot] ?? this.players[0];
           if (this.inventory.embers < 30) {
             this.showToast('Need 30 Embers to forge this Skill Rune.');
@@ -690,7 +718,12 @@ export class KindlefellGame {
         forgeOrEquipCharm: (id) => {
           const p = this.players[this.selectedForgeSlot] ?? this.players[0];
           const def = CHARMS[id];
-          if (!this.inventory.unlockedCharms.includes(id)) {
+          const newlyForged = !this.inventory.unlockedCharms.includes(id);
+          if (newlyForged) {
+            if (!this.isNearOakhaven()) {
+              this.showToast('Return to Oakhaven Forge to craft new Charms!');
+              return;
+            }
             if (this.inventory.iron < def.costIron || this.inventory.embers < def.costEmbers) {
               this.showToast(`Need ${def.costIron} Iron & ${def.costEmbers} Embers!`);
               return;
@@ -701,8 +734,10 @@ export class KindlefellGame {
           }
           p.charm = id;
           this.recomputePlayerDerivedStats(p, false);
-          p.hp = Math.min(p.maxHp, p.hp + 30);
-          p.potions = p.maxPotions;
+          if (newlyForged && this.isNearOakhaven()) {
+            p.hp = Math.min(p.maxHp, p.hp + 30);
+            p.potions = p.maxPotions;
+          }
           this.audio.playQuestChime();
           this.showToast(`${p.name} equipped ${def.name}!`);
           this.ui.invalidateModal();
@@ -1098,9 +1133,51 @@ export class KindlefellGame {
     }
   }
 
+  private resetSessionState(): void {
+    resetBossIntroState();
+    this.world = generateWorld();
+    this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
+    this.inventory = this.createInitialInventory();
+    this.story = createInitialStory();
+    this.pets = createInitialPets();
+    this.players = [createPlayer(0, 'Warden P1', 64, 67.5)];
+    this.cardDeck = ['c_fox', 'c_toad', 'c_stag', 'c_hound', 'c_vanguard'];
+    this.cardMatch = null;
+    this.petBattle = null;
+    this.projectiles = [];
+    this.hazards = [];
+    this.particles = [];
+    this.slashes = [];
+    this.texts = [];
+    this.loots = [];
+    this.decals = [];
+    this.activeRiftBoons = [];
+    this.activeRiftMutators = [];
+    this.pendingRiftDraft = null;
+    this.savedExtraPlayers = [];
+    this.killedEnemyIds = [];
+    this.removedPropIds = [];
+    this.activatedPropIds.clear();
+    this.wayshrineCooldowns.clear();
+    this.npcSiegeCooldowns.clear();
+    this.petPettingCooldowns.clear();
+    this.hearthHp = this.hearthMaxHp;
+    this.dayPhase = 0.28;
+    this.pvp.active = false;
+    this.pvp.countdown = 0;
+    this.pvp.scores = [0, 0, 0, 0];
+    this.bossBarkText = '';
+    this.bossBarkTimer = 0;
+    this.selectedForgeSlot = 0;
+    this.selectedDefenseNodeId = null;
+    this.snapCameraToPlayers();
+  }
+
   startGame(forceNew = false): void {
     this.audio.unlock();
-    if (!forceNew && this.hasSave) {
+    if (forceNew) {
+      this.resetSessionState();
+    } else if (this.hasSave) {
       const saved = loadGamePayload<SaveFileV1>();
       if (saved && saved.version === 1) this.applySave(saved);
     }
@@ -1221,6 +1298,7 @@ export class KindlefellGame {
         power: pt.power,
         agility: pt.agility,
         focus: pt.focus,
+        drillsThisLevel: pt.drillsThisLevel ?? 0,
       })),
       farmPlots: this.world.farmPlots.map((f) => ({
         id: f.id,
@@ -1507,8 +1585,9 @@ export class KindlefellGame {
         this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
         if (this.decals.length > 24) this.decals.shift();
       },
-      // Disable open-world roguelite Rift Boons during competitive Crucible PvP matches!
+      // Disable open-world roguelite Rift Boons & Mutators during competitive Crucible PvP matches!
       riftBoons: this.pvp.active ? [] : this.activeRiftBoons,
+      riftMutators: this.pvp.active ? [] : this.activeRiftMutators,
       isNetClient: this.net.connected && !this.net.isHost,
       onNetProjectile: (x, y, vx, vy, dmg, poise, el, color, pierce) => {
         if (this.net.connected && !this.net.isHost) {
@@ -1528,16 +1607,17 @@ export class KindlefellGame {
           });
         }
       },
-      onNetHit: (kind, targetId, dmg, poise, el) => {
+      onNetHit: (kind, targetId, dmg, poise, el, sourceX, sourceY, sourceId) => {
         if (this.net.connected) {
           this.net.broadcastCombat({
             type: kind,
             targetId,
+            action: sourceId,
             damage: dmg,
             poise,
             element: el,
-            x: this.players[0].x,
-            y: this.players[0].y,
+            x: sourceX ?? this.players[0].x,
+            y: sourceY ?? this.players[0].y,
             angle: 0,
           });
         }
@@ -1715,8 +1795,22 @@ export class KindlefellGame {
     }
 
     if (this.modal === 'title') {
-      this.cameraX = 64 + Math.sin(this.clock.elapsed * 0.25) * 1.4;
-      this.cameraY = 64 + Math.cos(this.clock.elapsed * 0.2) * 1.1;
+      this.cameraX = 63.0 + Math.sin(this.clock.elapsed * 0.28) * 0.75;
+      this.cameraY = 67.4 + Math.cos(this.clock.elapsed * 0.22) * 0.55;
+      if (Math.random() < 0.22) {
+        spawnBurstParticles(this.particles, 64 + (Math.random() - 0.5) * 0.8, 63.8 + (Math.random() - 0.5) * 0.6, '#ffae3b', 1, 1.3, true);
+      }
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.z = Math.max(0, pt.z + pt.vz * dt);
+      }
       this.touchUi.syncVisibility(false);
       return;
     }
@@ -1954,7 +2048,7 @@ export class KindlefellGame {
     this.netSyncTimer = 0.066;
     const p0 = this.players[0];
     this.net.broadcastLocalState({
-      name: p0.name,
+      name: this.net.isHost ? 'Host Warden' : `Warden-${this.net.localPeerId.slice(0, 4)}`,
       x: p0.x,
       y: p0.y,
       facingX: p0.facingX,
@@ -2202,17 +2296,26 @@ export class KindlefellGame {
         pr.activated = true;
         this.activatedPropIds.add(pr.tag ?? pr.id);
         this.removedPropIds.push(pr.id);
-        if (this.net.connected && !this.net.isHost) {
-          this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
-        }
         this.world.props.splice(i, 1);
+        this.audio.playQuestChime();
+        spawnBurstParticles(this.particles, pr.x, pr.y, '#ffe27a', 18, 2.6, true);
+        if (this.net.connected && !this.net.isHost) {
+          // Host authoritatively grants chest loot via resource_grant (prevents 2x client chest duplication!)
+          this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+          this.showToast('Opened Chest — spoils shared with party!');
+          return;
+        }
         this.inventory.embers += 28;
         this.inventory.iron += 6;
         this.inventory.wood += 8;
         const card = SIGIL_CARDS[Math.floor(Math.random() * 12)];
         this.inventory.collectedCards.push(card.id);
-        this.audio.playQuestChime();
-        spawnBurstParticles(this.particles, pr.x, pr.y, '#ffe27a', 18, 2.6, true);
+        if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 28, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'iron', targetId: '', damage: 6, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'wood', targetId: '', damage: 8, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'card', targetId: card.id, damage: 1, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+        }
         this.showToast(`Opened Chest: +28🔥, +6⛏, +8🪵 & Slate: ${card.name}!`);
         this.saveNow(true);
         return;
@@ -2580,6 +2683,9 @@ export class KindlefellGame {
           this.world.enemies = this.world.enemies.filter((x) => !x.isPvpBot);
           this.respawnCrucibleBarrels();
           setupPvpPositions(this.players, 'ai_duel');
+          if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+            this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', action: 'ai_duel', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+          }
           this.snapCameraToPlayers();
           this.spawnPvpRoundBots();
         }
@@ -2930,7 +3036,7 @@ export class KindlefellGame {
     this.inventory.iron -= 6;
     this.inventory.embers -= 18;
     node.level++;
-    node.maxHp = Math.round(DEFENSES[node.kind].maxHp * (1 + (node.level - 1) * 0.45));
+    node.maxHp = Math.round(DEFENSES[node.kind].maxHp * (1 + (node.level - 1) * 0.45) * (node.fortified ? 1.6 : 1));
     node.hp = node.maxHp;
     this.audio.playQuestChime();
     this.showToast(`Upgraded ${node.label} to Tier ${node.level}!`);
@@ -2999,6 +3105,12 @@ export class KindlefellGame {
 
   private checkCardMatchEnd(): void {
     if (!this.cardMatch || !this.cardMatch.finished) return;
+    if (this.cardMatch.mode === 'local2p') {
+      this.cardMatch.prizeChoices = [];
+      this.cardMatch.prizeClaimed = true;
+      this.audio.playQuestChime();
+      return;
+    }
     if (this.cardMatch.winner === 0) {
       this.story.cardWins++;
       const sdBonus = this.cardMatch.isSuddenDeath ? 10 : 0;
@@ -3242,8 +3354,10 @@ export class KindlefellGame {
         out.moveY = sy / slen + (sx / slen) * weave;
       }
     }
-    // Even if engaged with a stray roadside foe, rejoin immediately if P1 rushed >12 tiles ahead into a boss arena!
-    if (!this.pvp.active && lead && dist(p.x, p.y, lead.x, lead.y) > 12.0) {
+    // Even if engaged with a stray roadside foe, rejoin immediately if P1 rushed ahead into a boss arena (prevents palisade snagging!)
+    const inBossFight = Boolean(this.findActiveBoss());
+    const rejoinDist = inBossFight ? 8.2 : 12.0;
+    if (!this.pvp.active && lead && dist(p.x, p.y, lead.x, lead.y) > rejoinDist) {
       p.x = lead.x + 1.25;
       p.y = lead.y + 0.85;
       spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
@@ -3302,6 +3416,7 @@ export class KindlefellGame {
     this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
     this.pvp.active = true;
     this.pvp.mode = mode;
+    for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
     this.pvp.championId = champId ?? 'champ_aldric';
     this.pvp.round = 1;
     this.pvp.countdown = 1.6;
@@ -3346,7 +3461,7 @@ export class KindlefellGame {
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     for (const p of this.players) {
       p.team = 0;
-      p.hp = p.maxHp;
+      this.recomputePlayerDerivedStats(p, true);
       p.state = 'idle';
       const saved = this.pvp.savedPositions.find((s) => s.id === p.id);
       if (saved) {
@@ -3450,17 +3565,20 @@ export class KindlefellGame {
     this.bossBarkTimer = 0;
     this.toastText = '';
     this.toastTimer = 0;
+    const alreadyCompleted = this.story.storyCompleted;
     this.story.vesperDefeated = true;
     this.story.storyCompleted = true;
     this.story.endingChoice = choice;
-    if (choice === 'rekindle') {
-      this.inventory.embers += 100;
-      this.dayPhase = 0.28;
-      // Grant the real persistent Golden Hearth Blessing (+20 Max HP, +1 Max Flask, +12% stamina regen)!
-      for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
-    } else {
-      this.inventory.embers += 120;
-      this.inventory.unlockedRunes = Object.keys(RUNES) as RuneId[];
+    if (!alreadyCompleted) {
+      if (choice === 'rekindle') {
+        this.inventory.embers += 100;
+        this.dayPhase = 0.28;
+        // Grant the real persistent Golden Hearth Blessing (+20 Max HP, +1 Max Flask, +12% stamina regen)!
+        for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
+      } else {
+        this.inventory.embers += 120;
+        this.inventory.unlockedRunes = Object.keys(RUNES) as RuneId[];
+      }
     }
     this.audio.setMood('victory');
     this.audio.playQuestChime();
@@ -3473,14 +3591,17 @@ export class KindlefellGame {
   private updateMusicAndAmbience(): void {
     const p0 = this.players[0];
     const biome = getBiomeAt(p0.x, p0.y);
+    const hasActiveRift = this.world.enemies.some((e) => e.isRift && e.hp > 0);
     this.audio.setAmbientZone(
-      biome === 'oakhaven'
-        ? 'hearth'
-        : biome === 'kiln'
-          ? 'kiln'
-          : biome === 'mill' && !this.story.millPurified
-            ? 'rain'
-            : 'woods'
+      hasActiveRift && this.activeRiftMutators.includes('mut_storm_squall')
+        ? 'rain'
+        : biome === 'oakhaven'
+          ? 'hearth'
+          : biome === 'kiln' || hasActiveRift
+            ? 'kiln'
+            : biome === 'mill' && !this.story.millPurified
+              ? 'rain'
+              : 'woods'
     );
 
     const boss = this.findActiveBoss();
@@ -3526,22 +3647,27 @@ export class KindlefellGame {
       barrow: 'The Whispering Barrow',
       kiln: 'The Sunken Kiln',
     };
+    const hasActiveRift = this.world.enemies.some((e) => e.isRift && e.hp > 0);
     const weather =
-      this.story.siegeActive || biome === 'kiln'
-        ? 'ash'
-        : biome === 'mill' && !this.story.millPurified
-          ? 'rain'
-          : biome === 'barrow'
-            ? 'mist'
-            : 'clear';
+      hasActiveRift && this.activeRiftMutators.includes('mut_storm_squall')
+        ? 'rain'
+        : hasActiveRift && (this.activeRiftMutators.includes('mut_oil_seep') || this.activeRiftMutators.includes('mut_volatile'))
+          ? 'ash'
+          : this.story.siegeActive || biome === 'kiln'
+            ? 'ash'
+            : biome === 'mill' && !this.story.millPurified
+              ? 'rain'
+              : biome === 'barrow'
+                ? 'mist'
+                : 'clear';
 
     const shakeScale = this.settings.reducedFlash ? this.settings.screenShake * 0.3 : this.settings.screenShake;
     const shakeX = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
     const shakeY = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
 
-    // Frame Title Screen so the glowing Oakhaven Hearthfire & cozy cottage sit cleanly visible above/beside the wordmark!
-    const camX = this.modal === 'title' ? 63.0 : lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
-    const camY = this.modal === 'title' ? 67.4 : lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
+    // Smooth interpolated camera (including gentle living Title Screen sway around Oakhaven Hearthfire!)
+    const camX = lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
+    const camY = lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
 
     this.renderer.render({
       time: this.clock.elapsed,
@@ -3570,6 +3696,7 @@ export class KindlefellGame {
       colorblindMode: this.settings.colorblindMode,
       reducedFlash: this.settings.reducedFlash,
       decals: this.decals,
+      activeRiftMutators: this.activeRiftMutators,
       weaponUpgrades: this.inventory.weaponUpgrades,
       hearthLevel: this.inventory.hearthLevel ?? 1,
       alpha: this.renderAlpha,
@@ -3676,6 +3803,7 @@ export class KindlefellGame {
             stamina: Math.round(p.stamina),
             energy: Math.round(p.energy),
             potions: p.potions,
+            maxPotions: p.maxPotions,
             weapon: p.loadout[p.weaponIndex],
             state: p.state,
             kills: p.kills,

@@ -144,6 +144,11 @@ export class InputManager {
       }
     });
 
+    window.addEventListener('gamepaddisconnected', (e: GamepadEvent) => {
+      this.padToPlayer.delete(e.gamepad.index);
+      this.prevPadButtons.delete(e.gamepad.index);
+    });
+
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
@@ -406,7 +411,8 @@ export class InputManager {
 
       if (slot === 0) {
         if (justPressed(9)) this.uiEvents.push('pause');
-        if (justPressed(8)) this.uiEvents.push('map');
+        if (justPressed(8)) this.uiEvents.push(cur[4] ? 'inventory' : 'map');
+        if (justPressed(10)) this.uiEvents.push('ping');
         if (justPressed(0)) this.uiEvents.push('confirm');
         if (justPressed(1)) this.uiEvents.push('cancel');
         if (justPressed(12)) this.uiEvents.push('up');

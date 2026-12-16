@@ -185,13 +185,20 @@ export function updateDefenseNodes(
     const def = DEFENSES[n.kind];
     if (n.cooldown > 0) continue;
 
-    // Healing Hearth-Shrine heals wounded nearby wardens!
+    // Healing Hearth-Shrine heals wounded nearby wardens & refreshes nearby Hearth-Kin companions!
     if (n.kind === 'healshrine') {
       let healed = false;
       for (const p of ctx.players) {
         if (p.state !== 'downed' && p.hp < p.maxHp && dist(n.x, n.y, p.x, p.y) <= def.range) {
           p.hp = Math.min(p.maxHp, p.hp + 12 * n.level);
           spawnBurstParticles(ctx.particles, p.x, p.y, '#93ba6a', 5, 1.1, true);
+          healed = true;
+        }
+      }
+      for (const pet of ctx.pets) {
+        if (pet.unlocked && (pet.active || pet.stationedAtBase) && pet.abilityCooldown > 0 && dist(n.x, n.y, pet.x, pet.y) <= def.range) {
+          pet.abilityCooldown = Math.max(0, pet.abilityCooldown - 1.8 * n.level);
+          spawnBurstParticles(ctx.particles, pet.x, pet.y, '#ff94a8', 4, 1.0, true);
           healed = true;
         }
       }
@@ -361,11 +368,14 @@ export function cookHearthRecipe(
     return 'Applied Storm Blade Oil (chains lightning through wet foes & puddles!).';
   }
   if (recipe === 'flask') {
-    if (inv.herbs < 2 && inv.embers < 10) return null;
+    if (inv.herbs < 2 && inv.embers < 12) return null;
     if (inv.herbs >= 2) inv.herbs -= 2;
-    else inv.embers -= 10;
-    for (const p of players) p.potions = p.maxPotions;
-    return 'Refilled all Hearth Flasks!';
+    else inv.embers -= 12;
+    for (const p of players) {
+      p.potions = Math.max(p.potions, p.maxPotions + 1);
+      p.energy = 100;
+    }
+    return 'Brewed Hearth Overfill Tonic! (+1 Overfill Flask above cap & 100% Ember Energy!)';
   }
   return null;
 }

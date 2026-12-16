@@ -55,6 +55,8 @@ export interface PetBattleState {
   rival: PetBattleRival;
   rivalElementLabel: string;
   rivalBurn: number;
+  rivalDrench?: number;
+  rivalShock?: number;
   rivalStaggered: boolean;
   turn: number;
   log: string[];
@@ -100,15 +102,22 @@ export function advancePetCupBout(battle: PetBattleState, pet: PetEntity): void 
   if (!battle.awaitingNextBout) return;
   battle.bout++;
   battle.awaitingNextBout = false;
-  // Heal active fighter +35% HP between Cup Bouts!
+  // Heal active fighter + bench companions (+35% HP) between Cup Bouts!
   const recover = Math.round(battle.petMaxHp * 0.35);
   battle.petHp = Math.min(battle.petMaxHp, battle.petHp + recover);
   battle.petHpMap[battle.petId] = battle.petHp;
+  for (const bid of Object.keys(battle.petHpMap)) {
+    if (bid === battle.petId) continue;
+    const prev = battle.petHpMap[bid];
+    if (prev > 0) battle.petHpMap[bid] = Math.min(Math.max(prev, battle.petMaxHp), prev + Math.round(recover * 0.85));
+  }
   battle.petFocus = Math.min(100, battle.petFocus + 25);
   battle.rival = buildCupRival(battle.cupTier, battle.bout, battle.rival.species);
   battle.rivalElementLabel = PET_ELEMENT_LABEL[battle.rival.element];
   battle.rivalFocus = 25;
   battle.rivalBurn = 0;
+  battle.rivalDrench = 0;
+  battle.rivalShock = 0;
   battle.rivalStaggered = false;
   battle.turn = 1;
   battle.log = [
@@ -280,9 +289,12 @@ export function executePetBattleMove(
       } else if (spec.status === 'soak') {
         const heal = Math.round(battle.petMaxHp * 0.14);
         battle.petHp = Math.min(battle.petMaxHp, battle.petHp + heal);
-        extra = ` · +${heal} HP!`;
+        battle.rivalDrench = 2;
+        extra = ` · Drenched (-20% ATK) & +${heal} HP!`;
       } else if (spec.status === 'shock') {
-        extra = ' · Pierced Guard!';
+        battle.rivalShock = 2;
+        battle.rivalFocus = Math.max(0, (battle.rivalFocus ?? 25) - 15);
+        extra = ' · Pierced Guard & Shocked (-15 FOC)!';
       } else if (spec.status === 'stagger' && r.nextIntent === 'heavy') {
         battle.rivalStaggered = true;
         extra = ' · INTERRUPTED CHARGE!';
@@ -349,7 +361,8 @@ function executeRivalTurn(
       lines.push(`${pet.name} nimbly DODGED ${r.name}’s attack! (High Agility!)`);
     } else {
       const rElMult = r.nextIntent === 'heavy' ? elementalMultiplier(r.element, battle.petElement) : 1.0;
-      const raw = (r.nextIntent === 'heavy' ? r.power * 1.5 : r.power * 1.0) * rElMult;
+      const debuffMult = ((battle.rivalDrench ?? 0) > 0 ? 0.8 : 1.0) * ((battle.rivalShock ?? 0) > 0 ? 0.85 : 1.0);
+      const raw = (r.nextIntent === 'heavy' ? r.power * 1.5 : r.power * 1.0) * rElMult * debuffMult;
       const guardCut = battle.petGuarding ? 0.35 : 1.0;
       const incoming = Math.max(3, Math.round(raw * guardCut));
       battle.petHp = Math.max(0, battle.petHp - incoming);
@@ -419,7 +432,9 @@ function resolveRivalAndTurnEnd(
   const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
   const cupXp = 42 + ((battle.cupTier ?? 1) - 1) * 14;
 
-  // Tick Burn DoT with full tier-accurate Cup rewards!
+  // Tick Burn DoT & Drench/Shock debuffs with full tier-accurate Cup rewards!
+  if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
+  if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);
   if (battle.rivalBurn > 0 && r.hp > 0) {
     battle.rivalBurn--;
     const bd = Math.max(4, Math.round(r.maxHp * 0.08));

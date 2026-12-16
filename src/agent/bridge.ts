@@ -15,6 +15,7 @@ export interface AgentObservation {
     stamina: number;
     energy: number;
     potions: number;
+    maxPotions: number;
     weapon: WeaponId;
     state: string;
     kills: number;

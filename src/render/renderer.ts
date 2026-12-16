@@ -48,6 +48,7 @@ export interface RenderState {
   colorblindMode?: boolean;
   reducedFlash?: boolean;
   decals?: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }>;
+  activeRiftMutators?: string[];
   weaponUpgrades?: Record<string, number>;
   hearthLevel?: number;
   alpha?: number;
@@ -1253,10 +1254,22 @@ export class IsoRenderer {
         ctx.fillStyle = '#33283b';
         ctx.fillRect(isoX + ((mh >> 4) % 9) - 5, isoY + ((mh >> 8) % 5) - 3, 5, 3);
       }
-      if (nN !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 2);
-      if (nW !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 2);
-      if (nS !== 'magma') drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#5e1612', 3, 2, 2);
-      if (nE !== 'magma') drawPixelEdge(isoX + 15, isoY, isoX, isoY + 7, '#5e1612', 3, 2, 2);
+      if (nN !== 'magma') {
+        drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY - 1, '#2a2233', 2, 3, 2);
+        drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 2);
+      }
+      if (nW !== 'magma') {
+        drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY - 1, '#2a2233', 2, 3, 2);
+        drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 2);
+      }
+      if (nS !== 'magma') {
+        drawPixelEdge(isoX - 16, isoY + 1, isoX, isoY + 8, '#261e2e', 2, 3, 2);
+        drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#6b1c14', 3, 2, 2);
+      }
+      if (nE !== 'magma') {
+        drawPixelEdge(isoX + 16, isoY + 1, isoX, isoY + 8, '#261e2e', 2, 3, 2);
+        drawPixelEdge(isoX + 15, isoY, isoX, isoY + 7, '#6b1c14', 3, 2, 2);
+      }
       return;
     }
 
@@ -1614,26 +1627,40 @@ export class IsoRenderer {
     const duskWave = Math.sin(st.dayPhase * Math.PI * 2 - Math.PI * 0.5) * 0.5 + 0.5;
     const inKiln = dist(st.cameraX, st.cameraY, 106, 88) < 25;
     const inBarrow = dist(st.cameraX, st.cameraY, 24, 102) < 22;
-    const barrowRestored = inBarrow && st.story.barrowUnlocked;
+    const hasActiveRift = (st.activeRiftMutators?.length ?? 0) > 0 && st.enemies.some((e) => e.isRift && e.hp > 0);
+    const barrowRestored = inBarrow && st.story.barrowUnlocked && !hasActiveRift;
     const darkness = st.story.siegeActive
       ? 0.52
-      : inKiln
-        ? 0.54
-        : inBarrow
-          ? barrowRestored
-            ? 0.24
-            : 0.45
-          : lerp(0.48, 0.14, duskWave);
+      : hasActiveRift
+        ? 0.46
+        : inKiln
+          ? 0.54
+          : inBarrow
+            ? barrowRestored
+              ? 0.24
+              : 0.45
+            : lerp(0.48, 0.14, duskWave);
 
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, vw, vh);
-    lctx.fillStyle = inKiln
-      ? `rgba(38, 16, 26, ${darkness})`
-      : st.story.siegeActive
-        ? `rgba(34, 15, 38, ${darkness})`
-        : barrowRestored
-          ? `rgba(28, 36, 58, ${darkness})`
-          : `rgba(18, 16, 36, ${darkness})`;
+    const riftStormFlash =
+      hasActiveRift &&
+      !st.reducedFlash &&
+      st.activeRiftMutators?.includes('mut_storm_squall') &&
+      Math.sin(st.time * 2.1) > 0.96;
+    lctx.fillStyle = riftStormFlash
+      ? 'rgba(130, 178, 235, 0.18)'
+      : hasActiveRift
+        ? st.activeRiftMutators?.includes('mut_storm_squall')
+          ? `rgba(14, 24, 52, ${darkness})`
+          : `rgba(46, 16, 44, ${darkness})`
+        : inKiln
+          ? `rgba(38, 16, 26, ${darkness})`
+          : st.story.siegeActive
+            ? `rgba(34, 15, 38, ${darkness})`
+            : barrowRestored
+              ? `rgba(28, 36, 58, ${darkness})`
+              : `rgba(18, 16, 36, ${darkness})`;
     lctx.fillRect(0, 0, vw, vh);
 
     // Pre-baked cached light stamps — ZERO per-frame createRadialGradient allocations!

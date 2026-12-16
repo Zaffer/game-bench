@@ -9,7 +9,7 @@ import {
   stereoPan,
   type CombatContext,
 } from '../systems/combat';
-import { spawnHazard, tickStatuses, triggerBlazeExplosion } from '../world/elements';
+import { applyElementToEntity, isTileWet, spawnHazard, tickStatuses, triggerBlazeExplosion } from '../world/elements';
 import { findGridPath } from '../world/pathfinding';
 import { createEnemy, isTileWalkable } from '../world/worldGen';
 
@@ -33,10 +33,14 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     const e = ctx.enemies[i];
     if (e.hp <= 0) continue;
 
+    const hasteRate = e.isRift && ctx.riftMutators?.includes('mut_ash_haste') ? 1.18 : 1;
     e.animTime += dt;
     e.hurtFlash = Math.max(0, e.hurtFlash - dt);
     e.poiseImmuneTimer = Math.max(0, (e.poiseImmuneTimer ?? 0) - dt);
-    e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+    e.attackCooldown = Math.max(0, e.attackCooldown - dt * hasteRate);
+    if (hasteRate > 1 && (e.aiState === 'windup' || e.aiState === 'recover')) {
+      e.stateTimer = Math.max(0, e.stateTimer - dt * (hasteRate - 1));
+    }
     e.alertTimer = Math.max(0, e.alertTimer - dt);
     if (e.evadeCooldown && e.evadeCooldown > 0) e.evadeCooldown = Math.max(0, e.evadeCooldown - dt);
     if (e.pathTimer && e.pathTimer > 0) e.pathTimer = Math.max(0, e.pathTimer - dt);
@@ -90,13 +94,19 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    // Simulationist Vesper Phase II Overheated Shield: cooling him with Water/Frost shatters his shield!
+    // Simulationist Terrain Chemistry: standing in water/mire/cisterns genuinely wets enemies (& quenches burning into Steam!)
+    if (!e.submerged && isTileWet(ctx.tiles, e.x, e.y)) {
+      if (e.status.burning > 0) applyElementToEntity(ctx.chem, e, 'water', -1);
+      else e.status.wet = Math.max(e.status.wet, 1.5);
+    }
+
+    // Simulationist Vesper Phase II Overheated Shield: cooling him with Water/Frost OR luring him into the Kiln Quench Cisterns shatters his shield!
     if (e.kind === 'boss_vesper' && e.kilnShieldActive && (e.status.frosted > 0 || e.status.wet > 0)) {
       e.kilnShieldActive = false;
       e.aiState = 'staggered';
       e.stateTimer = 2.4;
       e.poise = 0;
-      ctx.audio.playElement('frost');
+      ctx.audio.playElement('frost', stereoPan(ctx, e.x, e.y));
       ctx.onCameraShake(9);
       ctx.onHitstop(0.08);
       spawnBurstParticles(ctx.particles, e.x, e.y, '#dce6ee', 26, 3.8, true);
