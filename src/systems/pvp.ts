@@ -99,10 +99,11 @@ export interface PvpMatchState {
 
 export function spawnBossRushBoss(stageIndex: number): EnemyEntity {
   const entry = BOSS_RUSH_ORDER[stageIndex % BOSS_RUSH_ORDER.length];
-  const boss = createEnemy(entry.kind, CRUCIBLE_CENTER.x + 3.4, CRUCIBLE_CENTER.y, 'pvp_boss_rush', { scale: 0.92, isRift: true });
+  // NEVER set isRift=true here (decoupled cleanly via !e.isPvpBot so Boss Rush never triggers Ashen Rift completion or Rift Boon Drafts!)
+  const boss = createEnemy(entry.kind, CRUCIBLE_CENTER.x + 3.4, CRUCIBLE_CENTER.y, 'pvp_boss_rush', { scale: 0.92, isRift: false });
   boss.id = `boss_rush_${stageIndex}_${entry.kind}`;
-  boss.isPvpBot = true; // Cleanly scoped to Crucible match lifecycle
-  boss.isRift = true; // Disables open-world landmark valve/brazier invulnerability shields inside the Crucible!
+  boss.isPvpBot = true;
+  boss.isRift = false;
   boss.name = `Trial ${stageIndex + 1}/4: ${entry.label}`;
   boss.team = 10;
   boss.alertTimer = 99;

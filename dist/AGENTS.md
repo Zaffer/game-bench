@@ -38,10 +38,11 @@ When the page loads, `window.KINDLEFELL` exposes:
 - `window.KINDLEFELL.moveTo(worldX, worldY)` — Smoothly walks Player 1 toward world tile coordinates `(worldX, worldY)` using bounded A* pathfinding.
 - `window.KINDLEFELL.stopMove()` — Stops automated movement.
 - `window.KINDLEFELL.action(name)` — Fires buffered combat/world action: `'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'`.
-- `window.KINDLEFELL.openModal(name)` — Opens or closes UI screens: `null | 'map' | 'forge' | 'cook' | 'pets' | 'cards' | 'pvp' | 'coop' | 'defense' | 'rift' | 'pause'`.
+- `window.KINDLEFELL.openModal(name)` — Opens or closes UI screens: `null | 'map' | 'forge' | 'cook' | 'pets' | 'cards' | 'pvp' | 'coop' | 'defense' | 'rift' | 'codex' | 'pause'`.
 - `window.KINDLEFELL.chooseEnding('rekindle' | 'cinder_crown')` — Selects the final Furnace-Heart choice after defeating Vesper.
 - `window.KINDLEFELL.addLocalCoopPlayer()` — Drops in a local couch co-op companion immediately.
 - `window.KINDLEFELL.startPvpDuel(champId?)` — Enters the Crucible Arena against an AI Champion.
+- `window.KINDLEFELL.startBossRush()` — Launches the 4-boss Crucible **Trial of Four Hearths** Boss Rush gauntlet.
 - `window.KINDLEFELL.startCardGame(difficulty?)` — Starts a Sigil-Board match.
 
 ---

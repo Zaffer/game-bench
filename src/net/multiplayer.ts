@@ -113,10 +113,16 @@ export type NetWorldSyncPacket = {
   pendingRiftDraft?: string[] | null;
   pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean; unlocked?: boolean }>;
   bossBarkText?: string;
+  valleyWeatherMode?: 'breeze' | 'rain' | 'gust';
+  reactionsDiscovered?: string[];
   pvpState?: {
     active: boolean;
+    mode?: 'ai_duel' | 'local_pvp' | 'online_pvp' | 'boss_rush';
+    modifier?: 'standard' | 'oil_chaos' | 'sekiro_parry';
     round: number;
     countdown: number;
+    bossRushStage?: number;
+    bossRushTime?: number;
     hostScore: number;
     clientScore: number;
     scores?: number[];
@@ -144,6 +150,7 @@ export type NetCombatPacket = {
     | 'client_prop_hit'
     | 'client_hazard'
     | 'client_homestead'
+    | 'client_pvp'
     | 'reflect_proj'
     | 'party_buff'
     | 'card_invite'

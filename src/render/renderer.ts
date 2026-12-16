@@ -25,7 +25,7 @@ import type { SpriteAtlas } from './atlas';
 export interface RenderState {
   time: number;
   dayPhase: number;
-  weather: 'clear' | 'mist' | 'rain' | 'ash';
+  weather: 'clear' | 'mist' | 'rain' | 'ash' | 'gust';
   tiles: TileKind[];
   tileVariant: Uint8Array;
   props: WorldProp[];
@@ -733,8 +733,10 @@ export class IsoRenderer {
         depth: pr.x + pr.y,
         draw: (c, em) => {
           this.drawContactShadow(c, sx, pr.kind === 'cottage' ? sy - 5 : sy, shadowR, Math.round(shadowR * 0.44));
-          // Subtle wind sway on birch trees + smooth foreground occlusion fade when heroes/bosses fight behind tall props!
-          const sway = pr.kind.startsWith('birch') ? Math.round(Math.sin(st.time * 1.8 + pr.x) * 0.7) : 0;
+          // Subtle wind sway on birch trees (amplified during Amber Wind-Gusts!) + smooth foreground occlusion fade!
+          const sway = pr.kind.startsWith('birch')
+            ? Math.round(Math.sin(st.time * (st.weather === 'gust' ? 4.4 : 1.8) + pr.x) * (st.weather === 'gust' ? 1.8 : 0.7))
+            : 0;
           if (occludesActor) {
             c.save();
             em.save();
@@ -918,7 +920,7 @@ export class IsoRenderer {
         [64.6, 61.6, 69.0, 62.0],
       ];
       if ((st.hearthLevel ?? 1) >= 3) {
-        garlands.push([59.4, 66.8, 63.8, 67.4], [64.2, 67.4, 68.6, 66.8]);
+        garlands.push([59.4, 68.8, 63.8, 69.2], [64.2, 69.2, 68.6, 68.8]);
       }
       // Draw grounded pixel-art timber lantern poles at each garland anchor
       const postKeys = new Set<string>();
@@ -939,9 +941,9 @@ export class IsoRenderer {
             draw: (c) => {
               this.drawContactShadow(c, psx, psy, 4, 2);
               c.fillStyle = '#241a16';
-              c.fillRect(psx - 2, psy - 25, 4, 25);
+              c.fillRect(psx - 2, psy - 28, 4, 28);
               c.fillStyle = '#694732';
-              c.fillRect(psx - 1, psy - 24, 2, 23);
+              c.fillRect(psx - 1, psy - 27, 2, 26);
               c.fillStyle = '#3c3347';
               c.fillRect(psx - 3, psy - 3, 6, 3);
             },
@@ -952,11 +954,11 @@ export class IsoRenderer {
         const p1 = worldToIso(x1, y1);
         const p2 = worldToIso(x2, y2);
         const sx1 = Math.round(p1.x + ox);
-        const sy1 = Math.round(p1.y + oy - 23);
+        const sy1 = Math.round(p1.y + oy - 26);
         const sx2 = Math.round(p2.x + ox);
-        const sy2 = Math.round(p2.y + oy - 23);
+        const sy2 = Math.round(p2.y + oy - 26);
         const mx = Math.round((sx1 + sx2) * 0.5);
-        const my = Math.round((sy1 + sy2) * 0.5 + 7);
+        const my = Math.round((sy1 + sy2) * 0.5 + 6);
         if (!isOnScreen(mx, my, 90)) continue;
         lights.push({ sx: mx, sy: my, radius: 34, color: '#ffcf6b', intensity: 0.32 });
         drawList.push({
@@ -1171,9 +1173,9 @@ export class IsoRenderer {
             em.fillRect(sx + poseX - 1, sy + poseY - 28, 3, 3);
           }
 
-          // Crisp Pixel-Stepped In-World Visual Boss Shields (Chapter-I open-world bosses ONLY — never unbreakable on Rift Echoes!)
-          const hasSilt = !e.isRift && e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
-          const hasVeil = !e.isRift && e.kind === 'boss_revenant' && st.story.barrowBraziersLit < 3;
+          // Crisp Pixel-Stepped In-World Visual Boss Shields (Chapter-I open-world bosses ONLY — never unbreakable on Rift Echoes or Boss Rush!)
+          const hasSilt = !e.isRift && !e.isPvpBot && e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
+          const hasVeil = !e.isRift && !e.isPvpBot && e.kind === 'boss_revenant' && st.story.barrowBraziersLit < 3;
           const hasKiln = e.kind === 'boss_vesper' && Boolean(e.kilnShieldActive);
           if (hasSilt || hasVeil || hasKiln) {
             const shieldCol = st.colorblindMode
@@ -1807,8 +1809,8 @@ export class IsoRenderer {
     const wdt = this.lastWeatherTime > 0 ? clamp(st.time - this.lastWeatherTime, 0, 0.05) : 0.016;
     this.lastWeatherTime = st.time;
     for (const lf of this.ambientLeaves) {
-      const speedMult = st.weather === 'rain' ? 4.2 : st.weather === 'ash' ? 1.8 : 1.0;
-      lf.x += lf.vx * wdt * speedMult;
+      const speedMult = st.weather === 'rain' ? 4.2 : st.weather === 'gust' ? 2.8 : st.weather === 'ash' ? 1.8 : 1.0;
+      lf.x += lf.vx * wdt * (st.weather === 'gust' ? speedMult * 1.8 : speedMult);
       lf.y += lf.vy * wdt * speedMult;
       if (lf.x < -8) lf.x = vw + 8;
       if (lf.y > vh + 8) {
@@ -1824,6 +1826,16 @@ export class IsoRenderer {
         if (lf.size > 1) {
           ectx.fillStyle = '#ff9c2a';
           ectx.fillRect(Math.round(lf.x), Math.round(lf.y), lf.size, lf.size);
+        }
+      } else if (st.weather === 'gust') {
+        // Sweeping Amber Wind-Gust golden leaves + crisp translucent air streak!
+        const gx = Math.round(lf.x);
+        const gy = Math.round(lf.y);
+        sctx.fillStyle = lf.color;
+        sctx.fillRect(gx, gy, lf.size + 1, lf.size);
+        if (lf.size > 1) {
+          sctx.fillStyle = 'rgba(255, 240, 200, 0.22)';
+          sctx.fillRect(gx + 3, gy, 7, 1);
         }
       } else {
         sctx.fillStyle = lf.color;
@@ -2265,8 +2277,9 @@ export class IsoRenderer {
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
     // Reserve the active in-world interact pill rectangle so floating pings/combat callouts NEVER stamp over '[E] Oakhaven Hearthfire'!
     if (st.interactPillScreen) {
-      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 20) * dpr, w: 250 * dpr });
-      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 6) * dpr, w: 250 * dpr });
+      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 34) * dpr, w: 265 * dpr });
+      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 18) * dpr, w: 265 * dpr });
+      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 2) * dpr, w: 265 * dpr });
     }
     // Prioritize big reaction/parry callouts first so damage numbers gracefully step aside around them!
     const orderedTexts = [...st.texts].sort((a, b) => (b.scale > 1.05 ? 1 : 0) - (a.scale > 1.05 ? 1 : 0));
@@ -2287,6 +2300,15 @@ export class IsoRenderer {
       if (inTopLeftHudBand) minY = Math.max(minY, topLeftHudH + 14 * dpr);
       if (inTopRightHudBand) minY = Math.max(minY, topRightHudH + 14 * dpr);
       if (sy < minY) sy = minY;
+      // Guarantee floating callouts/pings (like '★ GROUP UP!') lift cleanly ABOVE the DOM '[E]' interact pill with crisp daylight!
+      if (st.interactPillScreen) {
+        const px = st.interactPillScreen.x * dpr;
+        const py = st.interactPillScreen.y * dpr;
+        if (Math.abs(sx - px) < (tw + 270 * dpr) * 0.5 && sy > py - 50 * dpr && sy < py + 14 * dpr) {
+          const aboveY = py - 52 * dpr;
+          sy = aboveY >= minY ? aboveY : py + 18 * dpr;
+        }
+      }
       // Prefer lateral separation first & cap vertical drift to ±28*dpr so combat numbers NEVER drift up onto peaceful NPCs!
       const origSx = sx;
       const origSy = sy;

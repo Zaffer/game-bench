@@ -410,6 +410,24 @@ export class KindlefellGame {
               p0.potions = Math.max(p0.potions, p0.maxPotions + 1);
               p0.energy = 100;
               this.showToast('Party brewed Hearth Overfill Tonic! (+1 Overfill Flask & Full Energy!)');
+            } else if (act === 'hearthlink') {
+              p0.stamina = Math.min(p0.maxStamina, p0.stamina + 25);
+              p0.energy = Math.min(100, p0.energy + 18);
+              this.story.coopSynergiesCount = (this.story.coopSynergiesCount ?? 0) + 1;
+              if (!this.inventory.reactionsDiscovered) this.inventory.reactionsDiscovered = [];
+              if (!this.inventory.reactionsDiscovered.includes('hearthlink')) this.inventory.reactionsDiscovered.push('hearthlink');
+              if (pkt.vx !== undefined && pkt.vy !== undefined) {
+                this.lightningArcs.push({
+                  x1: pkt.vx,
+                  y1: pkt.vy,
+                  x2: pkt.x,
+                  y2: pkt.y,
+                  color: pkt.element === 'pet' ? '#96e8ff' : '#ffe27a',
+                  life: 0.34,
+                  maxLife: 0.34,
+                });
+              }
+              this.audio.playQuestChime();
             } else if (act === 'wayshrine') {
               p0.bladeOil = (pkt.element as ElementType) || 'fire';
               p0.bladeOilTimer = 140;
@@ -547,11 +565,23 @@ export class KindlefellGame {
             }
           }
           this.ui.invalidateModal();
+        } else if (pkt.type === 'client_pvp' && this.net.isHost) {
+          if (pkt.element === 'standard' || pkt.element === 'oil_chaos' || pkt.element === 'sekiro_parry') {
+            this.pvp.modifier = pkt.element;
+          }
+          if (pkt.action === 'boss_rush') this.startBossRushTrial();
+          else if (pkt.action === 'ai_duel' || pkt.action === 'local_pvp') this.startPvpMatch(pkt.action, pkt.targetId || undefined);
         } else if (pkt.type === 'pvp_start') {
           this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
           this.pvp.active = true;
-          const isCoopAiDuel = pkt.action === 'ai_duel';
-          this.pvp.mode = isCoopAiDuel ? 'ai_duel' : 'local_pvp';
+          const isBossRush = pkt.action === 'boss_rush';
+          const isCoopAiDuel = pkt.action === 'ai_duel' || isBossRush;
+          this.pvp.mode = isBossRush ? 'boss_rush' : isCoopAiDuel ? 'ai_duel' : 'local_pvp';
+          if (pkt.element === 'standard' || pkt.element === 'oil_chaos' || pkt.element === 'sekiro_parry') {
+            this.pvp.modifier = pkt.element;
+          }
+          this.pvp.bossRushStage = 0;
+          this.pvp.bossRushTime = 0;
           this.pvp.round = 1;
           this.pvp.countdown = 1.6;
           this.pvp.suddenDeathTimer = 0;
@@ -561,6 +591,7 @@ export class KindlefellGame {
           this.recomputePlayerDerivedStats(p0, true);
           p0.stamina = p0.maxStamina;
           p0.energy = 50;
+          if (isBossRush) p0.potions = Math.max(p0.potions, p0.maxPotions);
           if (isCoopAiDuel) {
             p0.team = 0;
             p0.x = CRUCIBLE_CENTER.x - 3.2;
@@ -585,30 +616,38 @@ export class KindlefellGame {
           this.revealFogAround(p0.x, p0.y);
           this.openModal(null);
           this.audio.playWarHorn();
-          this.showToast(isCoopAiDuel ? 'ONLINE CO-OP CRUCIBLE DUEL — READY!' : 'ONLINE CRUCIBLE PVP — READY!');
+          this.showToast(isBossRush ? '🔥 ONLINE CO-OP TRIAL OF FOUR HEARTHS — READY!' : isCoopAiDuel ? 'ONLINE CO-OP CRUCIBLE DUEL — READY!' : 'ONLINE CRUCIBLE PVP — READY!');
         } else if (pkt.type === 'pvp_round_reset') {
           if (this.pvp.active) {
             this.clearArenaTransientEffects();
             const p0 = this.players[0];
-            if (this.pvp.mode === 'ai_duel' || p0.team === 0) {
-              p0.x = CRUCIBLE_CENTER.x - 3.2;
-              p0.y = CRUCIBLE_CENTER.y + 1.8;
+            if (this.pvp.mode === 'boss_rush') {
+              p0.hp = Math.min(p0.maxHp, p0.hp + Math.round(p0.maxHp * 0.4));
+              p0.stamina = p0.maxStamina;
+              p0.potions = Math.min(p0.maxPotions, p0.potions + 1);
+              p0.state = 'idle';
+              this.snapCameraToPlayers();
             } else {
-              const peerIdx = Math.max(1, p0.team);
-              const spawnOffsets = [
-                [3.5, 0],
-                [0, -3.5],
-                [0, 3.5],
-              ];
-              const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
-              p0.x = CRUCIBLE_CENTER.x + ox;
-              p0.y = CRUCIBLE_CENTER.y + oy;
+              if (this.pvp.mode === 'ai_duel' || p0.team === 0) {
+                p0.x = CRUCIBLE_CENTER.x - 3.2;
+                p0.y = CRUCIBLE_CENTER.y + 1.8;
+              } else {
+                const peerIdx = Math.max(1, p0.team);
+                const spawnOffsets = [
+                  [3.5, 0],
+                  [0, -3.5],
+                  [0, 3.5],
+                ];
+                const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
+                p0.x = CRUCIBLE_CENTER.x + ox;
+                p0.y = CRUCIBLE_CENTER.y + oy;
+              }
+              p0.hp = p0.maxHp;
+              p0.stamina = p0.maxStamina;
+              p0.energy = 50;
+              p0.state = 'idle';
+              this.snapCameraToPlayers();
             }
-            p0.hp = p0.maxHp;
-            p0.stamina = p0.maxStamina;
-            p0.energy = 50;
-            p0.state = 'idle';
-            this.snapCameraToPlayers();
           }
         } else if (pkt.type === 'pvp_end') {
           if (this.pvp.active) this.endPvpMatch(true);
@@ -796,12 +835,16 @@ export class KindlefellGame {
             }
           }
         }
-        // Reconcile dead enemies on Client so killed mobs NEVER linger as invincible ghosts!
+        // Reconcile dead enemies on Client so killed mobs NEVER linger as invincible ghosts & Client Codex tracks Bestiary kills!
         if (worldPkt.deadEnemyIds && worldPkt.deadEnemyIds.length > 0) {
           const deadSet = new Set(worldPkt.deadEnemyIds);
           for (const en of this.world.enemies) {
             if (en.hp > 0 && deadSet.has(en.id)) {
               en.hp = 0;
+              if (!en.isWildlife && !en.isPvpBot) {
+                if (!this.inventory.bestiaryKills) this.inventory.bestiaryKills = {};
+                this.inventory.bestiaryKills[en.kind] = (this.inventory.bestiaryKills[en.kind] ?? 0) + 1;
+              }
               spawnBurstParticles(this.particles, en.x, en.y, '#d6534a', 12, 3.0, true);
             }
           }
@@ -865,10 +908,23 @@ export class KindlefellGame {
             }
           }
         }
-        // Host-Authoritative Online PvP score/round sync (full 2-4P score array!)
+        if (worldPkt.valleyWeatherMode) {
+          this.valleyWeatherMode = worldPkt.valleyWeatherMode;
+        }
+        if (worldPkt.reactionsDiscovered && worldPkt.reactionsDiscovered.length > 0) {
+          if (!this.inventory.reactionsDiscovered) this.inventory.reactionsDiscovered = [];
+          for (const rid of worldPkt.reactionsDiscovered) {
+            if (!this.inventory.reactionsDiscovered.includes(rid)) this.inventory.reactionsDiscovered.push(rid);
+          }
+        }
+        // Host-Authoritative Online PvP & Boss Rush state sync (full 2-4P score array, modifier, stage & timer!)
         if (worldPkt.pvpState && this.pvp.active) {
           this.pvp.round = worldPkt.pvpState.round;
           this.pvp.countdown = worldPkt.pvpState.countdown;
+          if (worldPkt.pvpState.mode) this.pvp.mode = worldPkt.pvpState.mode;
+          if (worldPkt.pvpState.modifier) this.pvp.modifier = worldPkt.pvpState.modifier;
+          if (worldPkt.pvpState.bossRushStage !== undefined) this.pvp.bossRushStage = worldPkt.pvpState.bossRushStage;
+          if (worldPkt.pvpState.bossRushTime !== undefined) this.pvp.bossRushTime = worldPkt.pvpState.bossRushTime;
           this.pvp.scores = worldPkt.pvpState.scores ? [...worldPkt.pvpState.scores] : [worldPkt.pvpState.hostScore, worldPkt.pvpState.clientScore, 0, 0];
         }
         if (worldPkt.defenses) {
@@ -2186,10 +2242,11 @@ export class KindlefellGame {
           this.net.broadcastCombat({ type: 'revive', targetId, damage: 0, poise: 0, element: 'none', x: this.players[0].x, y: this.players[0].y, angle: 0 });
         }
       },
-      onNetSynergy: (x, y) => {
+      onNetSynergy: (x, y, fromX, fromY, isPet) => {
         if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
           this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 8, poise: 0, element: 'none', x, y, angle: 0 });
-          this.net.broadcastCombat({ type: 'ping', targetId: '', action: '★ CO-OP SYNERGY! +8🔥', damage: 0, poise: 0, element: 'none', x, y, angle: 0 });
+          this.net.broadcastCombat({ type: 'party_buff', targetId: 'all', action: 'hearthlink', damage: 25, poise: 18, element: isPet ? 'pet' : 'none', x, y, vx: fromX ?? x, vy: fromY ?? y, angle: 0 });
+          this.net.broadcastCombat({ type: 'ping', targetId: '', action: isPet ? '★ PET HEARTH-LINK! +8🔥' : '★ HEARTH-LINK! +8🔥', damage: 0, poise: 0, element: 'none', x, y, angle: 0 });
         }
       },
       chem,
@@ -2532,8 +2589,24 @@ export class KindlefellGame {
       // Dynamic Rain Weather Chemistry: pouring Mill rain, Passing Valley Rain & Storm Squall Rifts wet outdoor foes & shorten open-air fire!
       const stormRift = this.world.enemies.some((e) => e.isRift && e.hp > 0) && this.activeRiftMutators.includes('mut_storm_squall');
       const valleyRain = this.valleyWeatherMode === 'rain' && !this.story.siegeActive && !this.pvp.active;
+      const valleyGust = this.valleyWeatherMode === 'gust' && !this.story.siegeActive && !this.pvp.active;
       if (valleyRain) {
         for (const fp of this.world.farmPlots) fp.watered = true;
+      }
+      if (valleyGust) {
+        // Simulationist Amber Wind-Gust: fans outdoor fires & grants Wardens Tailwind (+stamina regen)!
+        for (const h of this.hazards) {
+          const hb = getBiomeAt(h.x, h.y);
+          if (h.kind === 'fire' && (hb === 'oakhaven' || hb === 'birchwoods')) {
+            h.life = Math.min(h.maxLife, h.life + dt * 0.25);
+          }
+        }
+        for (const pl of this.players) {
+          const pb = getBiomeAt(pl.x, pl.y);
+          if (pl.state !== 'downed' && (pb === 'oakhaven' || pb === 'birchwoods')) {
+            pl.stamina = Math.min(pl.maxStamina, pl.stamina + dt * 3.6);
+          }
+        }
       }
       if (stormRift || !this.story.millPurified || valleyRain) {
         for (const e of this.world.enemies) {
@@ -2621,8 +2694,8 @@ export class KindlefellGame {
     avgX /= camPlayers.length;
     avgY /= camPlayers.length;
 
-    // Dynamic Boss-Fight & Crucible Arena Camera Framing + Dynamic 2-4P Co-op Boss HP/Poise Scaling!
-    const activeBoss = !this.pvp.active ? this.findActiveBoss() : null;
+    // Dynamic Boss-Fight & Crucible Arena Camera Framing + Dynamic 2-4P Co-op Boss HP/Poise Scaling (including Boss Rush!)
+    const activeBoss = !this.pvp.active || this.pvp.mode === 'boss_rush' ? this.findActiveBoss() : null;
     if (activeBoss && (!this.net.connected || this.net.isHost)) {
       const partySize = Math.max(1, this.players.length);
       const prevScaled = activeBoss.coopScaledPlayers ?? 1;
@@ -2845,11 +2918,17 @@ export class KindlefellGame {
           unlocked: pt.unlocked,
         })),
         bossBarkText: this.bossBarkTimer > 0 ? this.bossBarkText : undefined,
+        valleyWeatherMode: this.valleyWeatherMode,
+        reactionsDiscovered: this.inventory.reactionsDiscovered,
         pvpState: this.pvp.active
           ? {
               active: true,
+              mode: this.pvp.mode,
+              modifier: this.pvp.modifier,
               round: this.pvp.round,
               countdown: Math.round(this.pvp.countdown * 10) / 10,
+              bossRushStage: this.pvp.bossRushStage,
+              bossRushTime: this.pvp.bossRushTime !== undefined ? Math.round(this.pvp.bossRushTime * 10) / 10 : undefined,
               hostScore: this.pvp.scores[0],
               clientScore: this.pvp.scores[1],
               scores: [...this.pvp.scores],
@@ -2920,6 +2999,30 @@ export class KindlefellGame {
   }
 
   private tryInteract(p: PlayerEntity): void {
+    // Priority 0: Instant '[E] Rekindle Surge' when pressing Interact beside a downed co-op ally!
+    for (const ally of this.players) {
+      if (ally.id === p.id || ally.team !== p.team || ally.state !== 'downed') continue;
+      if (dist(p.x, p.y, ally.x, ally.y) <= 2.7) {
+        ally.reviveProgress = Math.min(1, ally.reviveProgress + 0.38);
+        spawnBurstParticles(this.particles, ally.x, ally.y, '#ffe27a', 12, 2.2, true);
+        if (ally.reviveProgress >= 1) {
+          ally.reviveProgress = 0;
+          ally.hp = Math.round(ally.maxHp * 0.55);
+          ally.state = 'idle';
+          ally.invulnTimer = 1.4;
+          this.audio.playQuestChime();
+          this.texts.push({ x: ally.x, y: ally.y - 0.6, text: 'REKINDLED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.15 });
+          if (ally.isRemote && this.net.connected) {
+            this.net.broadcastCombat({ type: 'revive', targetId: ally.id, damage: 0, poise: 0, element: 'none', x: ally.x, y: ally.y, angle: 0 });
+          }
+        } else {
+          this.audio.playUiClick();
+          this.texts.push({ x: ally.x, y: ally.y - 0.5, text: 'REKINDLE SURGE!', color: '#ffe27a', life: 0.7, maxLife: 0.7, scale: 1.05 });
+        }
+        return;
+      }
+    }
+
     for (const npc of this.world.npcs) {
       if (dist(p.x, p.y, npc.x, npc.y) <= 2.7) {
         const line = this.getReactiveNpcLine(npc);
@@ -3160,6 +3263,8 @@ export class KindlefellGame {
     if (e.isPvpBot) {
       // Handle Crucible Boss Rush ("Trial of Four Hearths") 4-boss sequential gauntlet!
       if (this.pvp.active && this.pvp.mode === 'boss_rush') {
+        // Ignore summoned Phase 2 adds (mire/spectral) — stage advances ONLY when the Boss itself falls!
+        if (!e.isBoss) return;
         this.clock.triggerHitstop(0.18);
         this.killcamTimer = 0.72;
         this.shakeMag = Math.max(this.shakeMag, 10.0);
@@ -3174,6 +3279,10 @@ export class KindlefellGame {
           this.inventory.embers += 80;
           const bossCard = ['c_matriarch', 'c_vaelen', 'c_revenant', 'c_vesper'][Math.floor(Math.random() * 4)];
           this.inventory.collectedCards.push(bossCard);
+          if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+            this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 80, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+            this.net.broadcastCombat({ type: 'resource_grant', action: 'card', targetId: bossCard, damage: 1, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+          }
           this.audio.playQuestChime();
           const mm = Math.floor(secs / 60);
           const ss = String(secs % 60).padStart(2, '0');
@@ -3190,6 +3299,9 @@ export class KindlefellGame {
             pl.stamina = pl.maxStamina;
             pl.potions = Math.min(pl.maxPotions, pl.potions + 1);
             pl.state = 'idle';
+          }
+          if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+            this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', action: 'boss_rush', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
           }
           const nextBoss = spawnBossRushBoss(nextStage);
           this.world.enemies.push(nextBoss);
@@ -4306,6 +4418,12 @@ export class KindlefellGame {
   }
 
   private startBossRushTrial(): void {
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_pvp', targetId: '', action: 'boss_rush', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+      this.openModal(null);
+      this.showToast('Requested Host to launch Trial of Four Hearths (Boss Rush)!');
+      return;
+    }
     this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
     this.pvp.active = true;
     this.pvp.mode = 'boss_rush';
@@ -4319,9 +4437,13 @@ export class KindlefellGame {
     this.clearArenaTransientEffects();
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     this.respawnCrucibleBarrels();
-    setupPvpPositions(this.players, 'boss_rush');
     for (const pl of this.players) {
+      this.recomputePlayerDerivedStats(pl, true);
       pl.potions = Math.max(pl.potions, pl.maxPotions);
+    }
+    setupPvpPositions(this.players, 'boss_rush');
+    if (this.net.connected && this.net.peers.size > 0) {
+      this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'boss_rush', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
     }
     this.world.enemies.push(spawnBossRushBoss(0));
     this.snapCameraToPlayers();
@@ -4331,6 +4453,12 @@ export class KindlefellGame {
   }
 
   private startPvpMatch(mode: 'ai_duel' | 'local_pvp', champId?: string): void {
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_pvp', targetId: champId ?? 'champ_aldric', action: mode, damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+      this.openModal(null);
+      this.showToast('Requested Host to start Crucible Arena match!');
+      return;
+    }
     const isOnlinePvp = mode === 'local_pvp' && this.net.connected && this.net.peers.size > 0;
     if (mode === 'local_pvp' && !isOnlinePvp && this.players.length < 2) {
       this.addLocalCoopPlayer();
@@ -4360,11 +4488,11 @@ export class KindlefellGame {
       this.players[0].y = CRUCIBLE_CENTER.y;
       this.players[0].hp = this.players[0].maxHp;
       this.players[0].state = 'idle';
-      this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'local_pvp', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+      this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'local_pvp', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
     } else {
       setupPvpPositions(this.players, mode);
       if (isOnlineCoopDuel) {
-        this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'ai_duel', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+        this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'ai_duel', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
       }
     }
     this.snapCameraToPlayers();
@@ -4528,13 +4656,15 @@ export class KindlefellGame {
     this.audio.setAmbientZone(
       hasActiveRift && this.activeRiftMutators.includes('mut_storm_squall')
         ? 'rain'
-        : biome === 'oakhaven'
-          ? 'hearth'
-          : biome === 'kiln' || hasActiveRift
-            ? 'kiln'
-            : biome === 'mill' && !this.story.millPurified
-              ? 'rain'
-              : 'woods'
+        : this.valleyWeatherMode === 'rain' && !this.pvp.active && !this.story.siegeActive && (biome === 'oakhaven' || biome === 'birchwoods')
+          ? 'rain'
+          : biome === 'oakhaven'
+            ? 'hearth'
+            : biome === 'kiln' || hasActiveRift
+              ? 'kiln'
+              : biome === 'mill' && !this.story.millPurified
+                ? 'rain'
+                : 'woods'
     );
 
     const boss = this.findActiveBoss();
@@ -4591,9 +4721,11 @@ export class KindlefellGame {
             ? 'ash'
             : (biome === 'mill' && !this.story.millPurified) || (this.valleyWeatherMode === 'rain' && !this.pvp.active && (biome === 'oakhaven' || biome === 'birchwoods'))
               ? 'rain'
-              : biome === 'barrow'
-                ? 'mist'
-                : 'clear';
+              : this.valleyWeatherMode === 'gust' && !this.pvp.active && (biome === 'oakhaven' || biome === 'birchwoods')
+                ? 'gust'
+                : biome === 'barrow'
+                  ? 'mist'
+                  : 'clear';
 
     const shakeScale = this.settings.reducedFlash ? this.settings.screenShake * 0.3 : this.settings.screenShake;
     const shakeX = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
@@ -4853,6 +4985,7 @@ export class KindlefellGame {
       chooseEnding: (choice) => this.completeChapterOne(choice),
       addLocalCoopPlayer: () => this.addLocalCoopPlayer(),
       startPvpDuel: (champId) => this.startPvpMatch('ai_duel', champId),
+      startBossRush: () => this.startBossRushTrial(),
       startCardGame: (diff = 1) => {
         this.openModal('cards');
         this.cardMatch = createCardMatch(this.inventory.collectedCards, 'ai', diff, 'Old Orin', this.cardDeck);

@@ -100,7 +100,7 @@ export interface CombatContext {
   onNetReflect?: (projId: string, x: number, y: number, vx: number, vy: number, dmg: number) => void;
   onNetPartyBuff?: (targetId: string, action: 'heal' | 'stew' | 'loaf' | 'oil' | 'flask' | 'wayshrine', amount: number, el?: ElementType) => void;
   onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
-  onNetSynergy?: (x: number, y: number) => void;
+  onNetSynergy?: (x: number, y: number, fromX?: number, fromY?: number, isPet?: boolean) => void;
   onNetPropHit?: (propId: string, dmg: number, el: ElementType, px: number, py: number) => void;
   isNetClient?: boolean;
   pvpModifier?: 'standard' | 'oil_chaos' | 'sekiro_parry';
@@ -1600,7 +1600,8 @@ export function damageEnemy(
   kbY: number,
   attacker: PlayerEntity | null,
   skipReaction = false,
-  sourceTeam?: number
+  sourceTeam?: number,
+  applierId?: string
 ): void {
   if (e.hp <= 0 || e.submerged) return;
 
@@ -1609,12 +1610,12 @@ export function damageEnemy(
   if (e.isBoss && dist(e.x, e.y, e.homeX, e.homeY) > 10.5) {
     armorMult *= 0.25; // Anti-leash kiting guard aligned tightly with ai.ts home leash (10.5 tiles)!
   }
-  if (!e.isRift && e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
+  if (!e.isRift && !e.isPvpBot && e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
     armorMult *= 0.42;
-  } else if (!e.isRift && e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
+  } else if (!e.isRift && !e.isPvpBot && e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
     armorMult *= 0.42;
   } else if (e.kind === 'boss_vesper') {
-    if (!e.isRift) {
+    if (!e.isRift && !e.isPvpBot) {
       const unresolved =
         (ctx.story.millPurified ? 0 : 1) +
         (ctx.story.thornwatchReclaimed ? 0 : 1) +
@@ -1683,11 +1684,16 @@ export function damageEnemy(
     return;
   }
 
-  // Host-Authoritative Hearth-Link Resonance Burst (Co-op Partner OR Active Hearth-Kin Pet duo elemental finisher!)
-  if (attacker && el !== 'none') {
+  // Host-Authoritative Bidirectional Hearth-Link Resonance Burst (Co-op Partner <-> Partner AND Player <-> Hearth-Kin Pet!)
+  const actorId = applierId ?? attacker?.id;
+  if (actorId && el !== 'none') {
     const primerId = e.lastElementApplierId;
-    const isPetPrimer = Boolean(primerId && primerId.startsWith('pet_'));
-    const isPartnerPrimer = Boolean(primerId && !isPetPrimer && primerId !== attacker.id && ctx.players.length > 1);
+    const isPetLink = Boolean(
+      primerId &&
+        primerId !== actorId &&
+        (primerId.startsWith('pet_') || actorId.startsWith('pet_'))
+    );
+    const isPartnerLink = Boolean(primerId && !isPetLink && primerId !== actorId && ctx.players.length > 1);
     const isSynergyPair =
       (el === 'fire' && e.status.oiled > 0) ||
       (el === 'oil' && e.status.burning > 0) ||
@@ -1695,19 +1701,19 @@ export function damageEnemy(
       (el === 'water' && e.status.shocked > 0) ||
       (el === 'fire' && e.status.frosted > 0) ||
       (el === 'frost' && e.status.burning > 0);
-    if ((isPartnerPrimer || isPetPrimer) && (e.synergyCooldown ?? 0) <= 0 && isSynergyPair) {
+    if ((isPartnerLink || isPetLink) && (e.synergyCooldown ?? 0) <= 0 && isSynergyPair) {
       e.synergyCooldown = 2.6;
       poiseDmg += 35;
       ctx.story.coopSynergiesCount = (ctx.story.coopSynergiesCount ?? 0) + 1;
       ctx.chem.onReactionDiscovered?.('hearthlink');
       ctx.onHitstop(0.082);
       ctx.onCameraShake(5.5);
-      ctx.slashes.push({ x: e.x, y: e.y, angle: 0, arc: Math.PI * 2, radius: 2.3, color: isPetPrimer ? '#96e8ff' : '#ffe27a', life: 0.22, maxLife: 0.22 });
+      ctx.slashes.push({ x: e.x, y: e.y, angle: 0, arc: Math.PI * 2, radius: 2.3, color: isPetLink ? '#96e8ff' : '#ffe27a', life: 0.22, maxLife: 0.22 });
       ctx.texts.push({
         x: e.x,
         y: e.y - 1.15,
-        text: isPetPrimer ? '★ PET HEARTH-LINK! +8🔥' : '★ HEARTH-LINK! +8🔥',
-        color: isPetPrimer ? '#96e8ff' : '#ffe27a',
+        text: isPetLink ? '★ PET HEARTH-LINK! +8🔥' : '★ HEARTH-LINK! +8🔥',
+        color: isPetLink ? '#96e8ff' : '#ffe27a',
         life: 1.05,
         maxLife: 1.05,
         scale: 1.15,
@@ -1717,24 +1723,25 @@ export function damageEnemy(
         pl.energy = Math.min(100, pl.energy + 18);
         pl.stamina = Math.min(pl.maxStamina, pl.stamina + 25);
       }
-      const primerActor = isPetPrimer
-        ? ctx.pets.find((pt) => pt.id === primerId)
-        : ctx.players.find((pl) => pl.id === primerId && pl.state !== 'downed');
-      if (primerActor) {
+      const resolveActor = (id: string) =>
+        id.startsWith('pet_') ? ctx.pets.find((pt) => pt.id === id) : ctx.players.find((pl) => pl.id === id && pl.state !== 'downed');
+      const primerActor = resolveActor(primerId!);
+      const finisherActor = resolveActor(actorId) ?? attacker;
+      if (primerActor && finisherActor) {
         ctx.chem.lightningArcs?.push({
           x1: primerActor.x,
           y1: primerActor.y,
-          x2: attacker.x,
-          y2: attacker.y,
-          color: isPetPrimer ? '#96e8ff' : '#ffe27a',
+          x2: finisherActor.x,
+          y2: finisherActor.y,
+          color: isPetLink ? '#96e8ff' : '#ffe27a',
           life: 0.34,
           maxLife: 0.34,
         });
       }
       ctx.audio.playQuestChime();
-      ctx.onNetSynergy?.(e.x, e.y);
+      ctx.onNetSynergy?.(finisherActor?.x ?? e.x, finisherActor?.y ?? e.y, primerActor?.x ?? e.x, primerActor?.y ?? e.y, isPetLink);
     }
-    e.lastElementApplierId = attacker.id;
+    e.lastElementApplierId = actorId;
   }
 
   if (!skipReaction && e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {
@@ -1872,6 +1879,13 @@ export function damagePlayer(
     if (Math.abs(angleDiff(faceAng, toAtk)) > parryHalfArc) canParry = false;
     if (canParry) {
       onParrySuccess(ctx, p, 'kind' in attacker ? attacker : null);
+      // Human PvP Parry Stagger (and full Sekiro Parry Duel parity!): briefly stagger human attacker so defender can riposte!
+      if ('pvpScore' in attacker && attacker.state !== 'downed') {
+        attacker.state = 'hurt';
+        attacker.stateTimer = ctx.pvpModifier === 'sekiro_parry' ? 0.85 : 0.62;
+        attacker.hurtFlash = 0.35;
+        ctx.texts.push({ x: attacker.x, y: attacker.y - 0.9, text: 'STAGGERED!', color: '#ffe27a', life: 0.85, maxLife: 0.85, scale: 1.1 });
+      }
       p.state = 'idle';
       p.stateTimer = 0;
       p.parryCooldown = 0.25;
@@ -1879,11 +1893,14 @@ export function damagePlayer(
     }
   }
 
-  p.hp = Math.max(0, p.hp - dmg);
+  // Sekiro Parry Duel modifier applies 1.6x riposte counter damage against staggered human Wardens too!
+  const sekiroPvpCounter = ctx.pvpModifier === 'sekiro_parry' && p.state === 'hurt' ? 1.6 : 1.0;
+  const finalPlayerDmg = Math.max(1, Math.round(dmg * sekiroPvpCounter));
+  p.hp = Math.max(0, p.hp - finalPlayerDmg);
   p.hurtFlash = 0.22;
   // Broadcast Host AI/hazard hits to remote WebRTC co-op clients (PvP player-vs-player uses dedicated pvp_hit to prevent double-damage!)
   if (p.isRemote && ctx.onNetHit && (!attacker || 'kind' in attacker)) {
-    ctx.onNetHit('player_hit', p.id, dmg, 0, el, attacker?.x, attacker?.y, attacker?.id);
+    ctx.onNetHit('player_hit', p.id, finalPlayerDmg, 0, el, attacker?.x, attacker?.y, attacker?.id);
   }
   p.invulnTimer = 0.45;
   // Tactile directional hurt recoil!
@@ -1896,7 +1913,7 @@ export function damagePlayer(
   ctx.onRumble(p.slot, 0.7, 0.5, 130);
   spawnBurstParticles(ctx.particles, p.x, p.y, '#eb6c75', 8, 2.2, false);
   if (ctx.damageNumbers) {
-    ctx.texts.push({ x: p.x, y: p.y - 0.65, text: `-${dmg}`, color: '#ff9ca6', life: 0.72, maxLife: 0.72, scale: 1.02 });
+    ctx.texts.push({ x: p.x, y: p.y - 0.65, text: `-${finalPlayerDmg}`, color: '#ff9ca6', life: 0.72, maxLife: 0.72, scale: 1.02 });
   }
   if (el === 'fire') spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 5, 1.5, true);
 

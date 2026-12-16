@@ -94,6 +94,7 @@ export interface KindlefellAgentAPI {
   chooseEnding: (choice: 'rekindle' | 'cinder_crown') => void;
   addLocalCoopPlayer: () => void;
   startPvpDuel: (champId?: string) => void;
+  startBossRush: () => void;
   startCardGame: (difficulty?: 1 | 2 | 3) => void;
 }
 

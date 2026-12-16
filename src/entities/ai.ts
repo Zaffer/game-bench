@@ -891,7 +891,12 @@ function updateBespokeBossAI(
         const probe = { x: e.x + ox, y: e.y, radius: 0.48 };
         const sx = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0) ? probe.x : e.x;
         const sy = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0) ? probe.y : e.y;
-        ctx.enemies.push(createEnemy('mire', sx, sy, e.squadId, { isRift: e.isRift }));
+        const add = createEnemy('mire', sx, sy, e.squadId, { isRift: e.isRift });
+        if (e.isPvpBot) {
+          add.isPvpBot = true;
+          add.team = e.team;
+        }
+        ctx.enemies.push(add);
       }
     } else if (e.kind === 'boss_vaelen') {
       ctx.onBossBark('Captain Vaelen: “Ignite the edge! Break their line!”');
@@ -901,7 +906,7 @@ function updateBespokeBossAI(
     } else if (e.kind === 'boss_vesper') {
       e.kilnShieldActive = true;
       const unbrokenWards =
-        !e.isRift && !ctx.story.millPurified && !ctx.story.thornwatchReclaimed && !ctx.story.barrowUnlocked;
+        !e.isRift && !e.isPvpBot && !ctx.story.millPurified && !ctx.story.thornwatchReclaimed && !ctx.story.barrowUnlocked;
       if (unbrokenWards) {
         for (let k = 0; k < 3; k++) {
           const a = (Math.PI * 2 * k) / 3;
@@ -997,7 +1002,12 @@ function updateBespokeBossAI(
         if (e.phase === 2 && ctx.enemies.filter((m) => m.kind === 'spectral' && m.hp > 0).length < 2) {
           const probe = { x: e.x + 2, y: e.y - 1.5, radius: 0.52 };
           const ok = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0);
-          ctx.enemies.push(createEnemy('spectral', ok ? probe.x : e.x, ok ? probe.y : e.y, e.squadId, { scale: 0.7, isRift: e.isRift }));
+          const add = createEnemy('spectral', ok ? probe.x : e.x, ok ? probe.y : e.y, e.squadId, { scale: 0.7, isRift: e.isRift });
+          if (e.isPvpBot) {
+            add.isPvpBot = true;
+            add.team = e.team;
+          }
+          ctx.enemies.push(add);
         }
         e.attackType = 'blink_strike';
         e.aiState = 'windup';

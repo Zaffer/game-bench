@@ -372,7 +372,9 @@ export class GameUI {
         snap.inventory.wood,
         snap.inventory.iron,
         snap.story.siegeActive ? `${snap.story.siegeWave}:${Math.round(snap.hearthHp)}:${snap.raidersRemaining ?? 0}` : 0,
-        snap.pvp.active ? `${snap.pvp.round}:${Math.ceil(snap.pvp.countdown)}:${snap.pvp.scores.join('-')}` : 'nopvp',
+        snap.pvp.active
+          ? `${snap.pvp.mode}:${snap.pvp.modifier}:${snap.pvp.round}:${Math.ceil(snap.pvp.countdown)}:${snap.pvp.scores.join('-')}:${snap.pvp.bossRushStage ?? 0}:${Math.floor(snap.pvp.bossRushTime ?? 0)}:${Math.ceil(42 - snap.pvp.suddenDeathTimer)}`
+          : 'nopvp',
       ].join('#');
 
       if (layoutKey !== this.lastHudLayoutKey) {
@@ -531,12 +533,20 @@ export class GameUI {
       const hpPct = Math.max(0, Math.round((snap.activeBoss.hp / snap.activeBoss.maxHp) * 100));
       const poisePct = Math.max(0, Math.round((snap.activeBoss.poise / snap.activeBoss.maxPoise) * 100));
       let bossStatusPill = '';
-      if (!snap.activeBoss.isRift && snap.activeBoss.kind === 'boss_matriarch' && snap.story.millValvesTurned < 3) {
+      if (!snap.activeBoss.isRift && !snap.activeBoss.isPvpBot && snap.activeBoss.kind === 'boss_matriarch' && snap.story.millValvesTurned < 3) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#a7d962;color:#c9f58c">◆ SILT ARMOR · ${snap.story.millValvesTurned}/3 VALVES</span>`;
-      } else if (!snap.activeBoss.isRift && snap.activeBoss.kind === 'boss_revenant' && snap.story.barrowBraziersLit < 3) {
+      } else if (!snap.activeBoss.isRift && !snap.activeBoss.isPvpBot && snap.activeBoss.kind === 'boss_revenant' && snap.story.barrowBraziersLit < 3) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#8ad8ff;color:#c5ecff">❄ SPECTRAL VEIL · ${snap.story.barrowBraziersLit}/3 BRAZIERS</span>`;
       } else if (snap.activeBoss.kind === 'boss_vesper' && snap.activeBoss.kilnShieldActive) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#ff9c2a;color:#ffe27a">★ OVERHEATED SHIELD · COOL WITH FROST/WATER</span>`;
+      }
+      let rushHeaderHtml = '';
+      if (snap.pvp.active && snap.pvp.mode === 'boss_rush') {
+        const secs = Math.floor(snap.pvp.bossRushTime ?? 0);
+        const mm = Math.floor(secs / 60);
+        const ss = String(secs % 60).padStart(2, '0');
+        const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
+        rushHeaderHtml = `<div style="font-size:9.5px;letter-spacing:0.06em;color:#ffe27a;margin-bottom:2px">★ TRIAL OF FOUR HEARTHS · BOSS ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}${cd}</div>`;
       }
       const mutPillsHtml =
         snap.activeBoss.isRift && (snap.activeRiftMutators?.length ?? 0) > 0
@@ -546,6 +556,7 @@ export class GameUI {
           : '';
       centerItems.push(`
         <div class="hud-boss-bar">
+          ${rushHeaderHtml}
           <div class="hud-boss-name">${snap.activeBoss.phase === 2 ? '<span style="color:#ff9c2a">✦</span> ' : ''}${snap.activeBoss.name} ${bossStatusPill}</div>
           <div class="vial-track" style="height:10px;margin-bottom:2px"><div class="vial-fill vial-hp" style="width:${hpPct}%"></div></div>
           <div class="vial-track" style="height:4px"><div class="vial-fill vial-poise" style="width:${poisePct}%"></div></div>
@@ -572,14 +583,16 @@ export class GameUI {
     }
     if (snap.pvp.active) {
       if (snap.pvp.mode === 'boss_rush') {
-        const secs = Math.floor(snap.pvp.bossRushTime ?? 0);
-        const mm = Math.floor(secs / 60);
-        const ss = String(secs % 60).padStart(2, '0');
-        const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
-        centerItems.push(`
-          <div class="hud-boss-bar">
-            <div class="hud-boss-name">★ TRIAL OF FOUR HEARTHS · Boss ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}<span style="color:#ffe27a">${cd}</span></div>
-          </div>`);
+        if (!snap.activeBoss) {
+          const secs = Math.floor(snap.pvp.bossRushTime ?? 0);
+          const mm = Math.floor(secs / 60);
+          const ss = String(secs % 60).padStart(2, '0');
+          const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
+          centerItems.push(`
+            <div class="hud-boss-bar">
+              <div class="hud-boss-name">★ TRIAL OF FOUR HEARTHS · Boss ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}<span style="color:#ffe27a">${cd}</span></div>
+            </div>`);
+        }
       } else {
         const sdRem = Math.max(0, Math.ceil(42 - snap.pvp.suddenDeathTimer));
         const sdTag = snap.pvp.countdown > 0 ? '' : sdRem > 0 ? ` · Ring ${sdRem}s` : ' · 🔥 SUDDEN DEATH!';
@@ -1875,10 +1888,10 @@ export class GameUI {
         return `<div class="item-card ${be.isBoss && encountered ? 'active' : ''}" style="${encountered ? '' : 'opacity:0.62'}">
           <div class="item-head-row">
             ${this.portraitHtml(be.sprite)}
-            <div>
-              <div class="item-title">
-                <span style="color:${be.isBoss ? 'var(--gold)' : 'var(--text)'}">${be.isBoss ? '★ ' : ''}${be.name}</span>
-                <span style="font-size:10.5px;color:${encountered ? '#93ba6a' : 'var(--muted)'}">${encountered ? `Slain: ${kCount}` : be.biome}</span>
+            <div style="flex:1;min-width:0">
+              <div class="item-title" style="gap:6px">
+                <span style="color:${be.isBoss ? 'var(--gold)' : 'var(--text)'};overflow:hidden;text-overflow:ellipsis">${be.isBoss ? '★ ' : ''}${be.name}</span>
+                <span style="font-size:10.5px;white-space:nowrap;flex-shrink:0;color:${encountered ? '#93ba6a' : 'var(--muted)'}">${encountered ? `Slain: ${kCount}` : be.biome}</span>
               </div>
               <div class="item-desc">${be.tactic}</div>
             </div>
@@ -1886,8 +1899,22 @@ export class GameUI {
         </div>`;
       }).join('');
 
+      const loreSet = new Set(snap.story.cluesFound);
+      const loreHtml = Object.entries(LORE_ENTRIES)
+        .map(([lid, entry]) => {
+          const found = loreSet.has(lid);
+          return `<div class="item-card ${found ? 'active' : ''}" style="${found ? '' : 'opacity:0.6'}">
+            <div class="item-title" style="gap:6px">
+              <span style="color:${found ? '#a6e9ff' : 'var(--muted)'}">${found ? '◆ ' : '◇ '}${found ? entry.title : 'Unread Frontier Stele'}</span>
+              <span style="font-size:10px;white-space:nowrap;flex-shrink:0;color:${found ? '#93ba6a' : 'var(--muted)'}">${found ? 'RECORDED' : 'UNREAD'}</span>
+            </div>
+            <div class="item-desc">${found ? entry.text : 'Explore the valley roads and ruins to uncover this carved inscription.'}</div>
+          </div>`;
+        })
+        .join('');
+
       wrap(
-        'Surveyor’s Field Codex — Bestiary & Elemental Chemistry',
+        'Surveyor’s Field Codex — Bestiary, Lore & Elemental Chemistry',
         `
         <div class="stat-bar">
           <span>Bestiary: <b>${seenCount}/${BESTIARY_ENTRIES.length}</b></span>
@@ -1900,6 +1927,8 @@ export class GameUI {
         <div class="card-grid-2">${reactHtml}</div>
         <h3 style="margin:6px 0 2px;color:var(--gold);font-size:13px">Kindlefell Valley Bestiary &amp; Boss Field Notes (${seenCount}/${BESTIARY_ENTRIES.length})</h3>
         <div class="card-grid-2">${bestiaryHtml}</div>
+        <h3 style="margin:6px 0 2px;color:var(--gold);font-size:13px">Valley Lore Steles &amp; Frontier Inscriptions (${loreCount}/6)</h3>
+        <div class="card-grid-2">${loreHtml}</div>
       `
       );
       return;
