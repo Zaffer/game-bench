@@ -232,31 +232,74 @@ export class IsoRenderer {
       const fade = Math.min(1, h.life / Math.min(1, h.maxLife));
       sctx.save();
       sctx.globalAlpha = fade * (h.kind === 'steam' ? 0.52 : 0.68);
-      sctx.fillStyle =
+      // Crisp Pixel-Art Elemental Ground Hazards (ZERO flat vector ellipses!)
+      const step = 2;
+      const baseCol =
         h.kind === 'fire'
-          ? '#e85f1c'
+          ? '#a82d16'
           : h.kind === 'oil'
             ? '#1b141a'
             : h.kind === 'frost'
-              ? '#6ca1c9'
+              ? '#5c93bf'
               : h.kind === 'thorns'
                 ? '#2d4a34'
                 : h.kind === 'steam'
                   ? '#dce6ee'
                   : '#2a6385';
-      sctx.beginPath();
-      sctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-      sctx.fill();
-      if (h.kind === 'fire') {
-        sctx.fillStyle = '#ffe27a';
-        sctx.globalAlpha = fade * 0.45;
-        sctx.beginPath();
-        sctx.ellipse(sx, sy, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2);
-        sctx.fill();
-      } else if (h.kind === 'oil') {
-        sctx.strokeStyle = '#483b54';
-        sctx.lineWidth = 1;
-        sctx.stroke();
+      const hiCol =
+        h.kind === 'fire'
+          ? '#ff9c2a'
+          : h.kind === 'oil'
+            ? '#473654'
+            : h.kind === 'frost'
+              ? '#c5ecff'
+              : h.kind === 'thorns'
+                ? '#4c7344'
+                : h.kind === 'steam'
+                  ? '#ffffff'
+                  : '#6cb8d4';
+      // Pixel-stepped isometric ground bed
+      for (let dy = -ry; dy <= ry; dy += step) {
+        const span = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / Math.max(1, ry * ry))));
+        if (span <= 0) continue;
+        const jag = ((Math.abs(dy * 7 + Math.round(h.x * 13)) % 3) - 1) * 2;
+        sctx.fillStyle = baseCol;
+        sctx.fillRect(sx - span + jag, sy + dy, Math.max(2, span * 2 - jag), step);
+      }
+      // Animated pixel details per element
+      const count = Math.max(5, Math.min(12, Math.round(rx * 0.45)));
+      for (let k = 0; k < count; k++) {
+        const ang = (k / count) * Math.PI * 2 + (h.x + h.y);
+        const rad = ((k * 37) % 100) / 100;
+        const px = Math.round(sx + Math.cos(ang) * rx * 0.72 * rad);
+        const py = Math.round(sy + Math.sin(ang) * ry * 0.72 * rad);
+        if (h.kind === 'fire') {
+          const flick = Math.round(Math.sin(st.time * 14 + k * 2.1) * 2);
+          const fh = 4 + ((k + Math.floor(st.time * 10)) % 4);
+          sctx.fillStyle = '#e85f1c';
+          sctx.fillRect(px - 1, py - fh, 3, fh);
+          sctx.fillStyle = '#ffe27a';
+          sctx.fillRect(px, py - Math.max(2, fh - 2) + flick, 2, 2);
+          ectx.fillStyle = '#ffae3b';
+          ectx.fillRect(px, py - fh + 1, 2, Math.max(2, fh - 1));
+        } else if (h.kind === 'frost') {
+          sctx.fillStyle = hiCol;
+          sctx.fillRect(px, py - 3, 2, 4);
+          sctx.fillRect(px - 1, py - 1, 4, 1);
+          ectx.fillStyle = '#b0e6ff';
+          ectx.fillRect(px, py - 2, 1, 2);
+        } else if (h.kind === 'oil') {
+          const bub = Math.floor(st.time * 4 + k) % 3 === 0;
+          sctx.fillStyle = bub ? '#6f5285' : hiCol;
+          sctx.fillRect(px, py, bub ? 3 : 2, 1);
+        } else if (h.kind === 'steam') {
+          const rise = Math.round(((st.time * 10 + k * 5) % 10));
+          sctx.fillStyle = hiCol;
+          sctx.fillRect(px - 2, py - rise, 4, 3);
+        } else {
+          sctx.fillStyle = hiCol;
+          sctx.fillRect(px, py - 2, 2, 3);
+        }
       }
       sctx.restore();
       if (h.kind === 'fire') lights.push({ sx, sy, radius: rx + 28, color: '#ff8a24', intensity: 0.72 });
@@ -581,14 +624,8 @@ export class IsoRenderer {
           } else {
             this.drawSprite(c, sp, sx, sy, pl.hurtFlash > 0);
             this.drawEmissive(em, sp, sx, sy);
-            // Render visible equipped weapon sprite right in the Warden's hand!
-            if (pl.state !== 'parry') {
-              const wepId = pl.loadout[pl.weaponIndex];
-              const wepX = sx + (facing === 'se' || facing === 'ne' ? 7 : -7);
-              const wepY = sy - 15 + (pl.state === 'attack' ? -3 : 0);
-              this.drawSprite(c, `icon_${wepId}`, wepX, wepY);
-              this.drawEmissive(em, `icon_${wepId}`, wepX, wepY);
-            }
+            // Pose-aware directional pixel-art weapon held cleanly in the Warden's hand (NO pasted icon sticker!)
+            this.drawHeldWeapon(c, em, pl, sx, sy, st.time);
           }
           // Glowing Hold-Charge Heavy Stance Aura!
           if (pl.chargeRatio > 0) {
@@ -739,8 +776,9 @@ export class IsoRenderer {
     sctx.globalAlpha = 1;
     ectx.globalAlpha = 1;
 
-    // 8. Atmospheric Weather + Dusk Fireflies
+    // 8. Atmospheric Weather + Dusk Fireflies + In-World Rising Horizon Smoke Plumes!
     this.renderWeather(sctx, ectx, st);
+    this.renderLandmarkSmokePlumes(sctx, ectx, st, ox, oy);
 
     // 9. Dynamic Lighting & Atmospheric Vignette
     this.renderLightingPass(sctx, ectx, st, lights);
@@ -838,6 +876,157 @@ export class IsoRenderer {
         ctx.fillRect(isoX - 6, isoY - 6, 3, 2);
         ctx.fillRect(isoX - 11, isoY - 3, 2, 2);
       }
+    }
+  }
+
+  private drawHeldWeapon(
+    c: CanvasRenderingContext2D,
+    em: CanvasRenderingContext2D,
+    pl: PlayerEntity,
+    sx: number,
+    sy: number,
+    time: number
+  ): void {
+    const wep = pl.loadout[pl.weaponIndex];
+    const isoDirX = pl.facingX - pl.facingY;
+    const isoDirY = (pl.facingX + pl.facingY) * 0.5;
+    const baseAng = Math.atan2(isoDirY, isoDirX);
+    const side = isoDirX >= 0 ? 1 : -1;
+    const handX = sx + side * 6;
+    const handY = sy - 13;
+
+    // Swing offset during attack/charge/parry!
+    let swingOff = 0;
+    if (pl.state === 'attack' || pl.state === 'skill') {
+      swingOff = (pl.attackHitApplied ? 0.95 : -0.85) * side;
+    } else if (pl.chargeRatio > 0) {
+      swingOff = -0.75 * pl.chargeRatio * side;
+    } else if (pl.state === 'parry') {
+      swingOff = -0.35 * side;
+    } else {
+      swingOff = Math.sin(time * 4 + pl.slot) * 0.08;
+    }
+
+    const ang = baseAng + swingOff;
+    const drawPixelSeg = (
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      col: string,
+      thick = 1,
+      glow?: string
+    ) => {
+      const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+      c.fillStyle = '#120e17';
+      for (let i = 0; i <= steps; i++) {
+        const px = Math.round(lerp(x0, x1, i / steps));
+        const py = Math.round(lerp(y0, y1, i / steps));
+        c.fillRect(px - 1, py - 1, thick + 2, thick + 2);
+      }
+      c.fillStyle = col;
+      for (let i = 0; i <= steps; i++) {
+        const px = Math.round(lerp(x0, x1, i / steps));
+        const py = Math.round(lerp(y0, y1, i / steps));
+        c.fillRect(px, py, thick, thick);
+        if (glow) {
+          em.fillStyle = glow;
+          em.fillRect(px, py, thick, thick);
+        }
+      }
+    };
+
+    const oilGlow =
+      pl.bladeOil === 'fire'
+        ? '#ff8a24'
+        : pl.bladeOil === 'frost'
+          ? '#8ad8ff'
+          : pl.bladeOil === 'lightning'
+            ? '#ffe27a'
+            : undefined;
+
+    if (wep === 'ashblade') {
+      const tipX = handX + Math.cos(ang) * 12;
+      const tipY = handY + Math.sin(ang) * 9 - 4;
+      drawPixelSeg(handX, handY, tipX, tipY, '#e6e2eb', 1, oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : undefined));
+      // Brass crossguard
+      c.fillStyle = '#e5b14c';
+      c.fillRect(Math.round(handX - 1), Math.round(handY - 1), 3, 2);
+    } else if (wep === 'emberknives') {
+      // Main-hand ember dagger extending cleanly outward
+      const tx1 = handX + Math.cos(ang) * 8;
+      const ty1 = handY + Math.sin(ang) * 6 - 2;
+      drawPixelSeg(handX, handY, tx1, ty1, '#ff9c2a', 1, oilGlow ?? '#ff6e1f');
+      // Off-hand dagger cleanly on opposite hip/hand (NOT across face!)
+      const ohX = sx - side * 6;
+      const ohY = sy - 11;
+      const tx2 = ohX - side * 5;
+      const ty2 = ohY + 2;
+      drawPixelSeg(ohX, ohY, tx2, ty2, '#ffae3b', 1, '#ff6e1f');
+    } else if (wep === 'halberd') {
+      const backX = handX - Math.cos(ang) * 6;
+      const backY = handY - Math.sin(ang) * 4 + 3;
+      const tipX = handX + Math.cos(ang) * 15;
+      const tipY = handY + Math.sin(ang) * 11 - 5;
+      drawPixelSeg(backX, backY, tipX, tipY, '#7d593c', 1);
+      // Gleaming poleaxe blade head
+      drawPixelSeg(
+        tipX - Math.cos(ang) * 4,
+        tipY - Math.sin(ang) * 3,
+        tipX + Math.cos(ang + 0.45) * 4,
+        tipY + Math.sin(ang + 0.45) * 4,
+        '#d9e2ec',
+        2,
+        oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : undefined)
+      );
+    } else {
+      // Storm-Sling crossbow
+      const tx = handX + Math.cos(ang) * 9;
+      const ty = handY + Math.sin(ang) * 6;
+      drawPixelSeg(handX, handY, tx, ty, '#6e4e34', 1);
+      // Crossbow prod arms perpendicular to barrel
+      const px = Math.cos(ang + Math.PI * 0.5) * 4;
+      const py = Math.sin(ang + Math.PI * 0.5) * 3;
+      drawPixelSeg(tx - px, ty - py, tx + px, ty + py, '#9be0ff', 1, '#7cc9f5');
+    }
+  }
+
+  private renderLandmarkSmokePlumes(
+    sctx: CanvasRenderingContext2D,
+    ectx: CanvasRenderingContext2D,
+    st: RenderState,
+    ox: number,
+    oy: number
+  ): void {
+    if (st.pvpActive) return;
+    for (const lm of st.landmarks) {
+      if (!lm.smokeColor || lm.id === 'oakhaven') continue;
+      if (lm.id === 'mill' && st.story.millPurified) continue;
+      if (lm.id === 'thornwatch' && st.story.thornwatchReclaimed) continue;
+      if (lm.id === 'barrow' && st.story.barrowUnlocked) continue;
+      if (lm.id === 'kiln' && st.story.vesperDefeated) continue;
+      const p = worldToIso(lm.x, lm.y);
+      const sx = Math.round(p.x + ox);
+      const sy = Math.round(p.y + oy - 22);
+      if (sx < -60 || sx > this.vw + 60 || sy < -140 || sy > this.vh + 160) continue;
+      // Rising BotW-style diegetic smoke column (8 drifting pixel puffs)
+      for (let i = 0; i < 8; i++) {
+        const phase = (st.time * 0.45 + i / 8) % 1;
+        const py = Math.round(sy - phase * 115);
+        const px = Math.round(sx + Math.sin(st.time * 1.4 + i * 1.1) * (3 + phase * 12));
+        const sz = Math.round(3 + phase * 6);
+        sctx.save();
+        sctx.globalAlpha = (1 - phase) * 0.48;
+        sctx.fillStyle = lm.smokeColor;
+        sctx.fillRect(px - (sz >> 1), py - (sz >> 1), sz, sz);
+        if (i % 2 === 0) {
+          ectx.globalAlpha = (1 - phase) * 0.35;
+          ectx.fillStyle = lm.smokeColor;
+          ectx.fillRect(px - 1, py - 1, 2, 2);
+        }
+        sctx.restore();
+      }
+      ectx.globalAlpha = 1;
     }
   }
 
@@ -984,6 +1173,7 @@ export class IsoRenderer {
     ctx.textBaseline = 'middle';
 
     // A. Crisp NPC Nameplates (only when close — zero fuzzy upscaled pixels!)
+    const npcBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
     if (st.players[0]) {
       ctx.font = `700 ${Math.round(11 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
@@ -995,6 +1185,7 @@ export class IsoRenderer {
         if (nx < 30 || nx > cw - 30 || ny < 30 || ny > ch - 30) continue;
         const tw = ctx.measureText(npc.name).width + 12 * dpr;
         const th = 17 * dpr;
+        npcBoxes.push({ x: nx, y: ny, w: tw, h: th });
         ctx.fillStyle = 'rgba(18, 14, 23, 0.84)';
         ctx.fillRect(nx - tw / 2, ny - th / 2, tw, th);
         ctx.strokeStyle = 'rgba(209, 165, 92, 0.55)';
@@ -1005,7 +1196,7 @@ export class IsoRenderer {
       }
     }
 
-    // B. Crisp Edge-Compass Badges (pinned cleanly to outer rim, hidden in Crucible PvP!)
+    // B. Crisp Edge-Compass Badges (pinned cleanly to outer rim, avoids NPC nameplates & mobile touch cluster!)
     if (!st.pvpActive) {
       const shortLabels: Record<string, string> = {
         mill: 'MILL',
@@ -1015,8 +1206,8 @@ export class IsoRenderer {
       };
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
       const padX = (isNarrow ? 34 : 54) * dpr;
-      const padTop = (isNarrow ? 156 : 108) * dpr;
-      const padBot = (isNarrow ? 215 : 88) * dpr;
+      const padTop = (isNarrow ? 172 : 108) * dpr;
+      const padBot = (isNarrow ? 248 : 88) * dpr;
       const placed: Array<{ x: number; y: number }> = [];
 
       const drawEdgeBadge = (wx: number, wy: number, color: string, label: string) => {
@@ -1028,7 +1219,6 @@ export class IsoRenderer {
         const dy = sy - ch * 0.5;
         const angle = Math.atan2(dy, dx);
         const arrow = arrows[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
-        // Project neatly onto the safe outer border rectangle!
         const halfW = Math.max(40, cw * 0.5 - padX);
         const halfH = Math.max(40, (ch - padTop - padBot) * 0.5);
         const cyMid = padTop + halfH;
@@ -1038,7 +1228,12 @@ export class IsoRenderer {
         let bx = cw * 0.5 + dx * t;
         let by = cyMid + dy * t;
 
-        // Avoid stacking overlapping RAID badges
+        // Avoid colliding with nearby NPC nameplates!
+        for (const nb of npcBoxes) {
+          if (Math.abs(bx - nb.x) < (nb.w * 0.5 + 36 * dpr) && Math.abs(by - nb.y) < 26 * dpr) {
+            by = nb.y - 26 * dpr;
+          }
+        }
         for (const prev of placed) {
           if (Math.hypot(bx - prev.x, by - prev.y) < 34 * dpr) return;
         }

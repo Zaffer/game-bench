@@ -43,6 +43,7 @@ export interface CombatContext {
   tiles: TileKind[];
   props: WorldProp[];
   defenseNodes: DefenseNode[];
+  navGrid: Uint8Array;
   players: PlayerEntity[];
   enemies: EnemyEntity[];
   pets: PetEntity[];
@@ -123,13 +124,14 @@ export function getActiveWeapon(p: PlayerEntity) {
   return WEAPONS[p.loadout[p.weaponIndex]];
 }
 
-// Accurate circle-vs-tile-grid + circle-vs-prop wall sliding (ZERO wall clipping!)
+// Accurate circle-vs-tile-grid + circle-vs-prop + optional solid Spike Barricade wall sliding!
 export function moveWithCollisions(
   tiles: TileKind[],
   props: WorldProp[],
   entity: { x: number; y: number; radius?: number },
   dx: number,
-  dy: number
+  dy: number,
+  solidDefenseNodes?: DefenseNode[]
 ): boolean {
   const r = entity.radius ?? 0.34;
   const sampleOff = r * 0.72;
@@ -150,6 +152,14 @@ export function moveWithCollisions(
       if (!pr.solid) continue;
       if (Math.abs(pr.x - cx) > 2.2 || Math.abs(pr.y - cy) > 2.2) continue;
       if (dist(cx, cy, pr.x, pr.y) < r + pr.radius) return false;
+    }
+    if (solidDefenseNodes) {
+      for (let i = 0; i < solidDefenseNodes.length; i++) {
+        const n = solidDefenseNodes[i];
+        if (n.kind !== 'barricade' || n.hp <= 0) continue;
+        if (Math.abs(n.x - cx) > 1.8 || Math.abs(n.y - cy) > 1.8) continue;
+        if (dist(cx, cy, n.x, n.y) < r + 0.65) return false;
+      }
     }
     return true;
   };
@@ -254,7 +264,9 @@ export function updatePlayer(
     return;
   }
 
-  const stamRegen = p.hearthBuffTimer > 0 ? 40 : 31;
+  const loafBonus = p.hearthBuffTimer > 0 && p.hearthBuffName.includes('Loaf') ? 1.38 : p.hearthBuffTimer > 0 ? 1.25 : 1.0;
+  const spurBonus = p.charm === 'charm_spur' ? 1.32 : 1.0;
+  const stamRegen = 31 * loafBonus * spurBonus;
   if (p.state === 'idle' || p.state === 'move') {
     p.stamina = Math.min(p.maxStamina, p.stamina + stamRegen * dt);
   }
@@ -332,19 +344,24 @@ export function updatePlayer(
     return;
   }
 
-  // Parry / Deflect (Iron-Oak Brooch widens parry window!)
+  // Directional Sekiro/Elden Ring Parry (10 Stamina cost, refunded + bonus on Perfect Parry; Iron-Oak widens window!)
   if (
     input.parryBuffer > 0 &&
     p.parryCooldown <= 0 &&
+    p.stamina >= 10 &&
     (p.state === 'idle' || p.state === 'move' || canCancelAttack)
   ) {
     input.parryBuffer = 0;
+    p.stamina -= 10;
     p.state = 'parry';
     p.stateTimer = p.charm === 'charm_oak' ? PARRY_WINDOW * 1.25 : PARRY_WINDOW;
-    p.parryCooldown = PARRY_COOLDOWN;
+    p.parryCooldown = PARRY_COOLDOWN + 0.14;
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
       p.facingY = aimDir.y;
+    } else if (isMoving) {
+      p.facingX = moveDir.x;
+      p.facingY = moveDir.y;
     }
     ctx.audio.playSwing(1.35);
     return;
@@ -373,8 +390,14 @@ export function updatePlayer(
     return;
   }
 
-  // TRUE Hold-Charge Heavy Attack (4 unique signature weapon moves!)
-  if (input.attackReleased && p.stamina >= wep.staminaCost && (p.state === 'idle' || p.state === 'move' || canComboChain)) {
+  // TRUE Hold-Charge Heavy Attack with 140ms release buffer (4 unique signature weapon moves!)
+  if (
+    (input.heavyBuffer > 0 || input.attackReleased) &&
+    p.stamina >= wep.staminaCost &&
+    (p.state === 'idle' || p.state === 'move' || canComboChain || canCancelAttack)
+  ) {
+    input.heavyBuffer = 0;
+    input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.25);
     p.state = 'skill';
     p.stateTimer = 0.28;
@@ -438,9 +461,12 @@ export function updatePlayer(
 
   if (p.state === 'parry') {
     p.stateTimer -= dt;
+    const faceAng = Math.atan2(p.facingY, p.facingX);
     for (const pr of ctx.projectiles) {
       if (pr.team === p.team || !pr.reflectable) continue;
-      if (dist(p.x, p.y, pr.x, pr.y) < 1.45) {
+      if (dist(p.x, p.y, pr.x, pr.y) < 1.55) {
+        const toPr = Math.atan2(pr.y - p.y, pr.x - p.x);
+        if (Math.abs(angleDiff(faceAng, toPr)) > 1.58) continue;
         pr.team = p.team;
         pr.ownerId = p.id;
         pr.vx = -pr.vx * 1.5;
@@ -451,7 +477,13 @@ export function updatePlayer(
         onParrySuccess(ctx, p, null);
       }
     }
-    if (p.stateTimer <= 0) p.state = 'idle';
+    if (p.stateTimer <= 0) {
+      // Whiffed parry leaves a brief 0.14s vulnerable beat so timing matters!
+      p.state = 'hurt';
+      p.stateTimer = 0.14;
+      p.vx = 0;
+      p.vy = 0;
+    }
     return;
   }
 
@@ -526,10 +558,54 @@ export function updatePlayer(
   }
 }
 
+function hitPlayersAndPropsInRadius(
+  ctx: CombatContext,
+  p: PlayerEntity,
+  cx: number,
+  cy: number,
+  radius: number,
+  dmg: number,
+  poise: number,
+  el: ElementType
+): void {
+  // Smash Oil Barrels & Supply Crates!
+  for (let i = ctx.props.length - 1; i >= 0; i--) {
+    const pr = ctx.props[i];
+    if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate') continue;
+    if (dist(cx, cy, pr.x, pr.y) <= radius + 0.5) {
+      ctx.props.splice(i, 1);
+      if (pr.kind === 'oilbarrel') {
+        if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
+        else {
+          spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
+          ctx.audio.playElement('water');
+          ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
+        }
+      } else {
+        ctx.audio.playHit(false);
+        spawnBurstParticles(ctx.particles, pr.x, pr.y, '#ba865c', 10, 2.2, false);
+        ctx.onCrateBroken(pr.x, pr.y);
+      }
+    }
+  }
+  // Full PvP / Friendly-Fire hit parity for Charged Heavies, Skills & Runes!
+  for (const other of ctx.players) {
+    if (other.id === p.id || other.state === 'downed') continue;
+    const hostile = other.team !== p.team;
+    if (!hostile && !ctx.friendlyFire) continue;
+    if (dist(cx, cy, other.x, other.y) <= radius + 0.4) {
+      const pdmg = Math.round(dmg * (hostile ? 0.68 : 0.3));
+      damagePlayer(ctx, other, pdmg, el, p);
+      if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, pdmg, poise, el);
+    }
+  }
+}
+
 function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   const wep = getActiveWeapon(p);
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
   const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
+  const stormPoise = p.charm === 'charm_storm' ? 1.3 : 1.0;
   const mult = (1 + upg * 0.22) * charmDmg;
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
@@ -543,11 +619,14 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     p.vy = p.facingY * 11;
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'SUNDER THRUST!', color: '#ffe27a', life: 0.8, maxLife: 0.8, scale: 1.1 });
     ctx.slashes.push({ x: p.x + p.facingX * 0.8, y: p.y + p.facingY * 0.8, angle, arc: 1.2, radius: 2.6, color: '#ffe27a', life: 0.2, maxLife: 0.2 });
+    const cx = p.x + p.facingX * 1.1;
+    const cy = p.y + p.facingY * 1.1;
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(p.x + p.facingX * 1.1, p.y + p.facingY * 1.1, e.x, e.y) <= 2.3) {
-        damageEnemy(ctx, e, Math.round(48 * mult), 90, el, p.facingX * 6, p.facingY * 6, p);
+      if (e.hp > 0 && e.team !== p.team && dist(cx, cy, e.x, e.y) <= 2.3) {
+        damageEnemy(ctx, e, Math.round(48 * mult), Math.round(90 * stormPoise), el, p.facingX * 6, p.facingY * 6, p);
       }
     }
+    hitPlayersAndPropsInRadius(ctx, p, cx, cy, 2.3, Math.round(48 * mult), Math.round(90 * stormPoise), el);
   } else if (wep.id === 'emberknives') {
     // BLAZING CYCLONE — 360° fiery bleed whirlwind!
     p.vx = p.facingX * 9;
@@ -557,10 +636,11 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     spawnHazard(ctx.chem, p.x, p.y, 1.8, 'fire', 3.5, p.team);
     for (const e of ctx.enemies) {
       if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 2.6) {
-        damageEnemy(ctx, e, Math.round(38 * mult), 50, 'fire', 0, 0, p);
+        damageEnemy(ctx, e, Math.round(38 * mult), Math.round(50 * stormPoise), 'fire', 0, 0, p);
         e.status.bleeding = Math.max(e.status.bleeding, 5);
       }
     }
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 2.6, Math.round(38 * mult), Math.round(50 * stormPoise), 'fire');
   } else if (wep.id === 'halberd') {
     // CRATER CLEAVE — massive seismic overhead smash!
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'CRATER CLEAVE!', color: '#dfd9e2', life: 0.8, maxLife: 0.8, scale: 1.15 });
@@ -568,9 +648,10 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     for (const e of ctx.enemies) {
       if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4) {
         const kb = normalize(e.x - p.x, e.y - p.y);
-        damageEnemy(ctx, e, Math.round(62 * mult), 110, el, kb.x * 7, kb.y * 7, p);
+        damageEnemy(ctx, e, Math.round(62 * mult), Math.round(110 * stormPoise), el, kb.x * 7, kb.y * 7, p);
       }
     }
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.3, Math.round(62 * mult), Math.round(110 * stormPoise), el);
   } else {
     // RAIL-BOLT — hyper-velocity piercing lightning lance!
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'RAIL-BOLT!', color: '#96e8ff', life: 0.8, maxLife: 0.8, scale: 1.1 });
@@ -583,14 +664,14 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       vy: p.facingY * 22,
       radius: 0.42,
       damage: Math.round(46 * mult),
-      poiseDamage: 65,
+      poiseDamage: Math.round(65 * stormPoise),
       element: 'lightning',
       team: p.team,
       ownerId: p.id,
       life: 0.65,
       maxLife: 0.65,
       color: '#b0dbf5',
-      pierce: 5,
+      pierce: 5 + (p.charm === 'charm_storm' ? 1 : 0),
       reflectable: true,
       hitIds: new Set(),
     });
@@ -676,8 +757,20 @@ function executePlayerAttackHit(
 
     const isRiposte = e.aiState === 'staggered';
     const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.15 : 1));
-    const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1);
+    const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
     const kb = normalize(e.x - p.x, e.y - p.y);
+
+    // Parry-Stance Counter Check (Captain Vaelen & Ser Aldric counter greedy frontal spam!)
+    if (e.aiState === 'windup' && e.attackType === 'parry_stance' && !isFinisher) {
+      ctx.audio.playParry();
+      ctx.onHitstop(0.06);
+      ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'PARRIED!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.25 });
+      damagePlayer(ctx, p, Math.round(e.damage * 0.85), 'none', e);
+      e.aiState = 'recover';
+      e.stateTimer = 0.45;
+      landed = true;
+      continue;
+    }
 
     // Shield Vanguard / Captain Vaelen / Ser Aldric directional front-guard check!
     const facingPlayer = e.facingX * -kb.x + e.facingY * -kb.y > 0.35;
@@ -728,14 +821,16 @@ function executePlayerAttackHit(
       maxLife: 0.22,
     });
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.15) {
+      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.15) {
         damageEnemy(ctx, e, Math.round(wep.damage * 0.78), 18, 'none', 0, 0, p);
       }
     }
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, wep.range + 1.0, Math.round(wep.damage * 0.78), 18, 'none');
   }
 
   if (landed) {
-    p.energy = Math.min(100, p.energy + (isFinisher ? 18 : 11));
+    const energyGain = (isFinisher ? 18 : 11) * (p.charm === 'charm_ember' ? 1.35 : 1);
+    p.energy = Math.min(100, p.energy + energyGain);
     ctx.audio.playHit(isFinisher);
     ctx.onHitstop(isFinisher ? 0.068 : 0.038);
     ctx.onCameraShake(isFinisher ? 5.8 : 2.8);
@@ -797,6 +892,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         damageEnemy(ctx, e, Math.round(48 * mult), 78, 'frost', kb.x * 6, kb.y * 6, p);
       }
     }
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, Math.round(48 * mult), 78, 'frost');
   } else {
     ctx.audio.playElement('lightning');
     const base = Math.atan2(p.facingY, p.facingX);
@@ -861,11 +957,12 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
     ctx.audio.playElement('frost');
     spawnHazard(ctx.chem, p.x, p.y, 2.8, 'frost', 4.5, p.team);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= 3.2) {
+      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.2) {
         e.status.frosted = Math.max(e.status.frosted, 4.5);
         damageEnemy(ctx, e, 20, 35, 'frost', 0, 0, p);
       }
     }
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, 20, 35, 'frost');
   }
 }
 
@@ -1001,13 +1098,29 @@ export function damagePlayer(
 ): void {
   if (p.state === 'downed' || p.invulnTimer > 0) return;
   if (p.state === 'parry') {
-    onParrySuccess(ctx, p, attacker && 'kind' in attacker ? attacker : null);
-    return;
+    let canParry = true;
+    if (attacker) {
+      const faceAng = Math.atan2(p.facingY, p.facingX);
+      const toAtk = Math.atan2(attacker.y - p.y, attacker.x - p.x);
+      if (Math.abs(angleDiff(faceAng, toAtk)) > 1.58) canParry = false;
+    }
+    if (canParry) {
+      onParrySuccess(ctx, p, attacker && 'kind' in attacker ? attacker : null);
+      p.state = 'idle';
+      p.stateTimer = 0;
+      p.parryCooldown = 0.25;
+      return;
+    }
   }
 
   p.hp = Math.max(0, p.hp - dmg);
   p.hurtFlash = 0.22;
   p.invulnTimer = 0.45;
+  // Tactile directional hurt recoil!
+  if (attacker) {
+    const kb = normalize(p.x - attacker.x, p.y - attacker.y);
+    moveWithCollisions(ctx.tiles, ctx.props, p, kb.x * 0.36, kb.y * 0.36);
+  }
   ctx.audio.playHurt();
   ctx.onCameraShake(4.8);
   ctx.onRumble(p.slot, 0.7, 0.5, 130);

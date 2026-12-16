@@ -16,17 +16,37 @@ export interface PetBattleRival {
   nextIntent: 'strike' | 'heavy' | 'guard';
 }
 
+export const PET_ELEMENT_LABEL: Record<'fire' | 'water' | 'lightning' | 'none', string> = {
+  fire: 'Flame',
+  water: 'Tide',
+  lightning: 'Storm',
+  none: 'Iron',
+};
+
+export const SPECIES_BURST: Record<PetSpecies, { name: string; status: 'burn' | 'soak' | 'shock' | 'stagger'; desc: string }> = {
+  fox: { name: 'Ember Nova', status: 'burn', desc: 'Scorches rival + Burn DoT' },
+  toad: { name: 'Spore Surge', status: 'soak', desc: 'Drenches rival + self-heals' },
+  owl: { name: 'Arc Feather', status: 'shock', desc: 'Pierces Guard + Shock' },
+  pup: { name: 'Iron Fang Rush', status: 'stagger', desc: 'Crushes Charge + Stagger' },
+};
+
 export interface PetBattleState {
   petId: string;
   petName: string;
+  petSpecies: PetSpecies;
   petSprite: string;
   petElement: 'fire' | 'water' | 'lightning' | 'none';
+  petElementLabel: string;
+  petBurstName: string;
   petHp: number;
   petMaxHp: number;
-  petFocus: number; // 0..100, Elemental Burst costs 35
+  petFocus: number; // 0..100, Signature Burst costs 35
   petGuarding: boolean;
   petBuffed: boolean;
   rival: PetBattleRival;
+  rivalElementLabel: string;
+  rivalBurn: number;
+  rivalStaggered: boolean;
   turn: number;
   log: string[];
   lastFlash: 'none' | 'pet' | 'rival';
@@ -64,8 +84,11 @@ export function createPetBattle(pet: PetEntity): PetBattleState {
   return {
     petId: pet.id,
     petName: pet.name,
+    petSpecies: pet.species,
     petSprite: `pet_${pet.species}${pet.evolved ? '_apex' : ''}_r_0`,
     petElement: meta.element,
+    petElementLabel: PET_ELEMENT_LABEL[meta.element],
+    petBurstName: SPECIES_BURST[pet.species].name,
     petHp: petMaxHp,
     petMaxHp,
     petFocus: 50,
@@ -83,8 +106,11 @@ export function createPetBattle(pet: PetEntity): PetBattleState {
       agility: 10 + pet.level * 2,
       nextIntent: 'strike',
     },
+    rivalElementLabel: PET_ELEMENT_LABEL[pick.element],
+    rivalBurn: 0,
+    rivalStaggered: false,
     turn: 1,
-    log: [`Pip rings the brass bell! ${pet.name} faces ${pick.name}!`],
+    log: [`Pip rings the brass bell! ${pet.name} (${PET_ELEMENT_LABEL[meta.element]}) faces ${pick.name} (${PET_ELEMENT_LABEL[pick.element]})!`],
     lastFlash: 'none',
     finished: false,
     won: false,
@@ -121,12 +147,28 @@ export function executePetBattleMove(
       battle.petFocus = Math.min(100, battle.petFocus + 20);
     } else {
       battle.petFocus -= 35;
+      const spec = SPECIES_BURST[pet.species];
       const mult = elementalMultiplier(battle.petElement, r.element);
-      const dmg = Math.max(10, Math.round((pet.focus * 1.55 + pet.power * 0.6) * mult * buffMult * rivalGuardMult));
+      const pierceGuard = spec.status === 'shock' ? 1.0 : rivalGuardMult;
+      const dmg = Math.max(10, Math.round((pet.focus * 1.55 + pet.power * 0.6) * mult * buffMult * pierceGuard));
       r.hp = Math.max(0, r.hp - dmg);
       battle.lastFlash = 'rival';
       const tag = mult > 1.1 ? ' SUPER EFFECTIVE!' : mult < 0.9 ? ' (Resisted)' : '';
-      lines.push(`${pet.name} unleashes ${battle.petElement.toUpperCase()} BURST for ${dmg} DMG!${tag}`);
+      let extra = '';
+      if (spec.status === 'burn') {
+        battle.rivalBurn = 2;
+        extra = ' · Burned!';
+      } else if (spec.status === 'soak') {
+        const heal = Math.round(battle.petMaxHp * 0.14);
+        battle.petHp = Math.min(battle.petMaxHp, battle.petHp + heal);
+        extra = ` · +${heal} HP!`;
+      } else if (spec.status === 'shock') {
+        extra = ' · Pierced Guard!';
+      } else if (spec.status === 'stagger' && r.nextIntent === 'heavy') {
+        battle.rivalStaggered = true;
+        extra = ' · INTERRUPTED CHARGE!';
+      }
+      lines.push(`${pet.name} unleashes ${spec.name} for ${dmg} DMG!${tag}${extra}`);
     }
   } else if (move === 'guard') {
     battle.petGuarding = true;
@@ -154,8 +196,30 @@ export function executePetBattleMove(
     return { embersEarned: 18 };
   }
 
-  // 2. Rival executes its telegraphed move!
-  if (r.nextIntent === 'guard') {
+  // Tick Burn DoT before rival acts!
+  if (battle.rivalBurn > 0 && r.hp > 0) {
+    battle.rivalBurn--;
+    const bd = Math.max(4, Math.round(r.maxHp * 0.08));
+    r.hp = Math.max(0, r.hp - bd);
+    lines.push(`${r.name} suffers ${bd} Burn damage!`);
+    if (r.hp <= 0) {
+      battle.finished = true;
+      battle.won = true;
+      const evolved = grantPetXp(pet, 42, 14);
+      battle.rewardSummary =
+        evolved && pet.evolved
+          ? `★ VICTORY! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+18 Embers)`
+          : `★ VICTORY! ${pet.name} gained +42 XP, +14♥ Affection & +18 Embers!`;
+      battle.log = [...lines, battle.rewardSummary];
+      return { embersEarned: 18 };
+    }
+  }
+
+  // 2. Rival executes its telegraphed move (unless staggered by Iron Fang Rush!)
+  if (battle.rivalStaggered) {
+    battle.rivalStaggered = false;
+    lines.push(`${r.name} is Staggered and loses its turn!`);
+  } else if (r.nextIntent === 'guard') {
     const rheal = Math.round(r.maxHp * 0.1);
     r.hp = Math.min(r.maxHp, r.hp + rheal);
     lines.push(`${r.name} held guard and caught its breath (+${rheal} HP).`);

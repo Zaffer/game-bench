@@ -56,14 +56,28 @@ function makeTile(
   topFn: (x: number, y: number, u: number, v: number) => RGBA,
   leftFn: (x: number, y: number, d: number) => RGBA,
   rightFn: (x: number, y: number, d: number) => RGBA,
-  emissiveFn?: (x: number, y: number) => RGBA
+  emissiveFn?: (x: number, y: number) => RGBA,
+  elevated = false
 ): void {
   const c = new PixelCanvas(32, 24);
   c.isoDiamond(0, 0, 32, 16, topFn);
-  c.isoSkirt(0, 0, 32, 16, 8, leftFn, rightFn);
-  for (let i = 0; i < 16; i++) {
-    c.px(15 - i, Math.floor(i / 2), [255, 246, 215, 16]);
-    c.px(16 + i, Math.floor(i / 2), [255, 246, 215, 8]);
+  if (elevated) {
+    c.isoSkirt(0, 0, 32, 16, 8, leftFn, rightFn);
+    for (let i = 0; i < 16; i++) {
+      c.px(15 - i, Math.floor(i / 2), [255, 246, 215, 18]);
+      c.px(16 + i, Math.floor(i / 2), [255, 246, 215, 10]);
+    }
+  } else {
+    // 2px self-colored anti-seam lip prevents 1px gaps without creating dark checkerboard waffle lines!
+    c.isoSkirt(
+      0,
+      0,
+      32,
+      16,
+      2,
+      (x, d) => topFn(x, Math.min(15, 8 + Math.floor(x / 2) - d), x / 32, 0.8),
+      (x, d) => topFn(x, Math.min(15, 15 - Math.floor((x - 16) / 2) - d), x / 32, 0.8)
+    );
   }
   let em: PixelCanvas | undefined;
   if (emissiveFn) {
@@ -174,16 +188,19 @@ function buildTiles(): void {
     () => PAL.inkWarm
   );
 
-  // Shimmering Water (3 caustic frames)
+  // Calm Shimmering River Water (3 frames — smooth deep azure with delicate horizontal sparkle ripples, ZERO zebra stripes!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_water_${f}`,
       (x, y) => {
-        const wave = Math.sin((x + f * 5) * 0.4 + y * 0.7) + Math.cos((x - y) * 0.28 + f) * 0.35;
-        if (wave > 1.0) return PAL.frost4;
-        if (wave > 0.65) return PAL.water4;
-        if (wave > 0.25) return PAL.water3;
-        if (wave < -0.45) return PAL.water1;
+        const shift = (x + f * 4) % 32;
+        const rippleRow = (y + f) % 5 === 0;
+        const sparkle = rippleRow && shift >= 10 && shift <= 15 && hash2(shift >> 1, y, 610) > 0.45;
+        const shimmer = (y + f * 2) % 6 === 2 && shift >= 18 && shift <= 22;
+        const depth = Math.sin(x * 0.14 + y * 0.22 + f * 0.8);
+        if (sparkle) return PAL.water4;
+        if (shimmer) return PAL.water3;
+        if (depth < -0.55) return PAL.water1;
         return PAL.water2;
       },
       () => PAL.water1,
@@ -191,21 +208,21 @@ function buildTiles(): void {
     );
   }
 
-  // Corrupted Blackwater Mire (3 frames)
+  // Corrupted Blackwater Mire (3 frames — murky bubbling swamp, ZERO diagonal zebra stripes!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_mire_${f}`,
       (x, y) => {
-        const n = hash2(x >> 1, y >> 1, 700 + f * 7);
-        const wave = Math.sin((x - f * 4) * 0.35 + y * 0.65);
-        if (n > 0.94) return PAL.mire4;
-        if (wave > 0.65) return PAL.mire3;
-        if (wave < -0.3) return PAL.mire0;
+        const n = hash2((x + f * 2) >> 2, y >> 1, 700 + f * 7);
+        const bubble = x === 13 + f * 3 && y === 7 + (f % 2);
+        if (bubble) return PAL.mire4;
+        if (n > 0.78) return PAL.mire2;
+        if (n < 0.22) return PAL.mire0;
         return PAL.mire1;
       },
       () => PAL.mire1,
       () => PAL.mire0,
-      (x, y) => (hash2(x >> 1, y >> 1, 700 + f * 7) > 0.94 ? PAL.mire4 : PAL.clear)
+      (x, y) => (x === 13 + f * 3 && y === 7 + (f % 2) ? PAL.mire4 : PAL.clear)
     );
   }
 
@@ -283,7 +300,9 @@ function buildTiles(): void {
     'tile_bridge_0',
     (x, y) => ((x + y) % 5 === 0 ? PAL.earth1 : (x + y) % 5 === 1 ? PAL.earth4 : PAL.earth3),
     () => PAL.earth2,
-    () => PAL.earth1
+    () => PAL.earth1,
+    undefined,
+    true
   );
 
   // Sculpted Crenellated Stone Fortress Wall (32x40)
@@ -977,65 +996,114 @@ function buildPetsAndNPCs(): void {
 
   mkNpc('bram', (f, c, em) => {
     const b = f;
-    c.rect(12, 30, 4, 9, PAL.earth1);
-    c.rect(19, 30, 4, 9, PAL.earth1);
-    shadedEllipse(c, 18, 22 + b, 8, 9, PAL.earth1, PAL.earth2, PAL.earth3);
-    c.rect(12, 16 + b, 12, 5, PAL.skin1);
-    shadedEllipse(c, 18, 12 + b, 5, 5, PAL.skin0, PAL.skin2, PAL.skin3);
-    c.rect(13, 14 + b, 10, 5, PAL.stone3);
-    c.rect(14, 11 + b, 4, 2, PAL.ink);
+    // Sturdy leather boots & legs
+    c.rect(11, 31, 5, 8, PAL.stone0);
+    c.rect(19, 31, 5, 8, PAL.stone0);
+    c.rect(12, 32, 3, 6, PAL.earth1);
+    c.rect(20, 32, 3, 6, PAL.earth1);
+    // Broad blacksmith chest (warm linen tunic + thick leather forge apron!)
+    c.rect(10, 17 + b, 15, 14, PAL.earth3);
+    c.rect(12, 18 + b, 11, 14, PAL.earth1); // leather apron
+    c.rect(13, 19 + b, 9, 11, PAL.earth2);
+    c.rect(12, 24 + b, 11, 2, PAL.gold2); // brass forge belt
+    // Muscular left & right arms clearly separated from torso!
+    c.rect(7, 18 + b, 4, 9, PAL.skin1);
+    c.rect(7, 18 + b, 3, 4, PAL.skin2);
+    c.rect(24, 18 + b, 4, 8, PAL.skin1);
+    c.rect(25, 18 + b, 3, 4, PAL.skin2);
+    // Left hand iron forge tongs with glowing ember tip
+    c.line(8, 26 + b, 5, 31 + b, PAL.stone3);
+    c.px(5, 31 + b, PAL.fire4);
+    em.px(5, 31 + b, PAL.fire4);
+    // Distinct bearded blacksmith head + dark hair + expressive eyes
+    shadedEllipse(c, 18, 12 + b, 5, 5, PAL.skin1, PAL.skin2, PAL.skin3);
+    c.rect(13, 7 + b, 10, 3, PAL.earth1); // hair
+    c.rect(14, 14 + b, 8, 5, PAL.stone2); // thick iron-grey beard
+    c.rect(15, 15 + b, 6, 3, PAL.stone3);
+    c.px(15, 11 + b, PAL.ink);
     c.px(20, 11 + b, PAL.ink);
-    // Animated forging hammer raise/strike!
-    c.line(25, 26 + b, 30, (f === 0 ? 14 : 21) + b, PAL.earth3);
-    c.rect(28, (f === 0 ? 12 : 19) + b, 6, 4, PAL.stone4);
-    em.rect(29, (f === 0 ? 13 : 20) + b, 2, 2, PAL.fire3);
+    // Animated heavy forging hammer raising & striking!
+    const hy = f === 0 ? 12 : 20;
+    c.line(26, 24 + b, 30, hy + b, PAL.earth4);
+    c.rect(28, hy - 2 + b, 6, 4, PAL.stone3);
+    c.rect(29, hy - 2 + b, 4, 1, PAL.stone5);
+    if (f === 1) em.rect(31, hy + 1 + b, 2, 2, PAL.fire4);
   });
 
   mkNpc('mira', (f, c) => {
     const b = f;
-    c.rect(14, 30, 3, 9, PAL.earth1);
-    c.rect(19, 30, 3, 9, PAL.earth1);
+    // Boots & pleated indigo frontier ranger coat
+    c.rect(13, 31, 3, 8, PAL.earth1);
+    c.rect(19, 31, 3, 8, PAL.earth1);
     for (let y = 0; y < 15; y++)
-      c.rect(13 - Math.floor(y * 0.15), 17 + y + b, 10 + Math.floor(y * 0.3), 1, y < 5 ? PAL.cobalt2 : PAL.cobalt1);
-    c.line(13, 18 + b, 22, 27 + b, PAL.earth4);
-    shadedEllipse(c, 18, 12 + b, 5, 5, PAL.autumn1, PAL.autumn2, PAL.autumn3);
-    c.rect(15, 11 + b, 6, 4, PAL.skin2);
+      c.rect(13 - Math.floor(y * 0.16), 17 + y + b, 10 + Math.floor(y * 0.32), 1, y < 5 ? PAL.cobalt2 : PAL.cobalt1);
+    // Ranger mantle & cross-strap satchel
+    c.rect(11, 17 + b, 14, 4, PAL.cobalt3);
+    c.line(12, 18 + b, 22, 28 + b, PAL.earth4);
+    // Distinct arms
+    c.rect(9, 19 + b, 3, 8, PAL.cobalt2);
+    c.rect(23, 19 + b, 3, 7, PAL.cobalt2);
+    // Auburn hair + warm face
+    shadedEllipse(c, 18, 11 + b, 5, 5, PAL.autumn0, PAL.autumn2, PAL.autumn3);
+    c.rect(15, 10 + b, 6, 5, PAL.skin2);
     c.px(16, 12 + b, PAL.ink);
     c.px(19, 12 + b, PAL.ink);
-    c.rect(23, 21 + b, 6, 7, PAL.cream);
-    c.rect(24, 23 + b, 4, 1, PAL.earth2);
-    c.rect(24, 25 + b, 3, 1, PAL.crimson2);
+    // Rolled surveyor parchment map
+    c.rect(24, 21 + b, 6, 7, PAL.cream);
+    c.rect(25, 23 + b, 4, 1, PAL.earth2);
+    c.rect(25, 25 + b, 3, 1, PAL.crimson2);
   });
 
   mkNpc('orin', (f, c, em) => {
     const b = f;
+    // Layered archivist robe + gold stole
     for (let y = 0; y < 21; y++)
-      c.rect(13 - Math.floor(y * 0.15), 18 + y + b, 10 + Math.floor(y * 0.3), 1, y < 7 ? PAL.autumn1 : PAL.earth2);
-    c.rect(16, 19 + b, 4, 17, PAL.gold2);
-    shadedEllipse(c, 18, 12 + b, 5, 5, PAL.skin1, PAL.skin2, PAL.skin3);
-    c.rect(14, 14 + b, 8, 6, PAL.cream);
-    c.rect(12, 7 + b, 12, 3, PAL.earth1);
-    c.line(26, 37, 27, 12 + b, PAL.earth3);
-    c.rect(25, 15 + b, 5, 6, PAL.gold2);
-    c.rect(26, 16 + b, 3, 4, PAL.fire4);
-    em.rect(26, 16 + b, 3, 4, PAL.fire4);
+      c.rect(12 - Math.floor(y * 0.16), 18 + y + b, 12 + Math.floor(y * 0.32), 1, y < 7 ? PAL.autumn1 : PAL.earth2);
+    c.rect(16, 19 + b, 4, 18, PAL.gold2);
+    c.rect(17, 19 + b, 2, 18, PAL.gold3);
+    // Sleeved arms
+    c.rect(9, 19 + b, 4, 9, PAL.earth2);
+    c.rect(23, 19 + b, 4, 9, PAL.earth2);
+    // Hooded sage head & long flowing beard
+    shadedEllipse(c, 18, 12 + b, 5.5, 5, PAL.earth1, PAL.autumn1, PAL.skin2);
+    c.rect(15, 10 + b, 6, 4, PAL.skin2);
+    c.px(16, 11 + b, PAL.ink);
+    c.px(19, 11 + b, PAL.ink);
+    c.rect(14, 14 + b, 8, 7, PAL.cream);
+    c.rect(15, 19 + b, 6, 2, PAL.stone4);
+    // Glowing brass lantern staff
+    c.line(27, 38, 28, 11 + b, PAL.earth3);
+    c.rect(26, 14 + b, 5, 6, PAL.gold2);
+    c.rect(27, 15 + b, 3, 4, PAL.fire4);
+    em.rect(27, 15 + b, 3, 4, PAL.fire4);
   });
 
   mkNpc('pip', (f, c, em) => {
     const b = f;
-    c.rect(15, 32, 2, 7, PAL.earth1);
-    c.rect(19, 32, 2, 7, PAL.earth1);
-    shadedEllipse(c, 18, 27 + b, 5, 6, PAL.grass1, PAL.grass2, PAL.grass3);
-    c.rect(12, 22 + b, 12, 3, PAL.crimson2);
-    c.rect(11, 24 + b, 3, 4, PAL.crimson1);
-    shadedEllipse(c, 18, 19 + b, 4.5, 4, PAL.skin2, PAL.skin3, PAL.cream);
-    c.rect(13, 14 + b, 10, 4, PAL.autumn3);
-    c.px(16, 19 + b, PAL.ink);
-    c.px(20, 19 + b, PAL.ink);
-    c.px(15, 20 + b, PAL.rose);
-    c.px(21, 20 + b, PAL.rose);
-    c.rect(23, 26 + b, 4, 5, PAL.fire4);
-    em.rect(23, 26 + b, 4, 5, PAL.fire4);
+    // Cozy boots & green caretaker tunic + berry scarf
+    c.rect(14, 32, 3, 7, PAL.earth1);
+    c.rect(19, 32, 3, 7, PAL.earth1);
+    c.rect(12, 21 + b, 12, 11, PAL.grass2);
+    c.rect(13, 22 + b, 10, 9, PAL.grass3);
+    c.rect(12, 26 + b, 12, 2, PAL.earth3); // belt
+    // Cozy sleeves & crimson scarf
+    c.rect(9, 22 + b, 3, 7, PAL.grass2);
+    c.rect(24, 22 + b, 3, 7, PAL.grass2);
+    c.rect(12, 20 + b, 12, 3, PAL.crimson2);
+    c.rect(11, 22 + b, 3, 5, PAL.crimson1);
+    // Expressive cheerful face + wide-brimmed straw garden hat!
+    shadedEllipse(c, 18, 16 + b, 4.5, 4, PAL.skin2, PAL.skin3, PAL.cream);
+    c.px(16, 16 + b, PAL.ink);
+    c.px(20, 16 + b, PAL.ink);
+    c.px(15, 17 + b, PAL.rose);
+    c.px(21, 17 + b, PAL.rose);
+    c.rect(10, 12 + b, 16, 2, PAL.autumn4); // straw hat brim
+    c.rect(13, 8 + b, 10, 4, PAL.autumn3); // hat crown
+    c.rect(13, 11 + b, 10, 1, PAL.crimson2); // ribbon
+    // Warm woven sunberry basket in right hand
+    c.rect(25, 26 + b, 6, 6, PAL.earth3);
+    c.rect(26, 25 + b, 4, 2, PAL.fire4);
+    em.rect(26, 25 + b, 4, 2, PAL.fire4);
   });
 }
 
@@ -1247,15 +1315,27 @@ function buildProps(): void {
   {
     const ob = new PixelCanvas(36, 62);
     const obEm = new PixelCanvas(36, 62);
-    ob.rect(11, 14, 14, 42, PAL.stone1);
-    ob.rect(12, 14, 6, 40, PAL.stone2);
-    ob.rect(13, 10, 10, 6, PAL.stone3);
-    ob.rect(15, 7, 6, 4, PAL.stone4);
-    for (let y = 18; y < 50; y += 6) {
-      ob.rect(16, y, 4, 3, PAL.blight3);
-      obEm.rect(16, y, 4, 3, PAL.blight4);
-    }
-    ob.outline(PAL.ink);
+    // Weathered Carved Ancient Stone Pillar (replaces server-rack squares!)
+    ob.rect(7, 50, 22, 6, PAL.stone0);
+    ob.rect(9, 46, 18, 5, PAL.stone2);
+    ob.rect(9, 46, 9, 4, PAL.stone3);
+    // Fluted column shaft
+    ob.rect(11, 16, 14, 31, PAL.stone1);
+    ob.rect(12, 16, 5, 30, PAL.stone2);
+    ob.rect(14, 17, 2, 28, PAL.stone3);
+    ob.rect(19, 17, 2, 28, PAL.stone0);
+    // Cracked mossy stone capital
+    ob.rect(8, 11, 20, 5, PAL.stone2);
+    ob.rect(9, 10, 15, 3, PAL.stone3);
+    ob.rect(10, 9, 8, 2, PAL.stone4);
+    // Warm moss patches & single delicate golden-amber ward band
+    ob.rect(11, 14, 4, 3, PAL.grass1);
+    ob.rect(20, 44, 5, 3, PAL.grass1);
+    ob.rect(21, 45, 3, 2, PAL.grass2);
+    ob.rect(11, 29, 14, 2, PAL.gold2);
+    ob.rect(16, 28, 4, 4, PAL.gold3);
+    obEm.rect(17, 29, 2, 2, PAL.fire4);
+    ob.outline(PAL.inkWarm);
     addSprite('prop_obelisk', ob, 18, 56, obEm);
 
     const ls = new PixelCanvas(28, 36);

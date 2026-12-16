@@ -156,13 +156,17 @@ export interface EnemyEntity {
   aiState: EnemyAIState;
   stateTimer: number;
   attackCooldown: number;
-  attackType: 'melee' | 'heavy' | 'ranged' | 'aoe' | 'charge' | 'summon' | 'heal';
+  attackType: 'melee' | 'heavy' | 'ranged' | 'aoe' | 'charge' | 'summon' | 'heal' | 'parry_stance' | 'burrow' | 'beam' | 'frost_ring';
   telegraphAngle: number;
   telegraphX: number;
   telegraphY: number;
   telegraphRadius: number;
   phase: 1 | 2;
   hurtFlash: number;
+  evadeCooldown?: number;
+  pathCache?: Array<{ x: number; y: number }>;
+  pathTimer?: number;
+  kilnShieldActive?: boolean;
   status: StatusEffects;
   animTime: number;
   team: number; // 1 = Hostile monsters, 2 = Neutral wildlife, 10+ = PvP AI bot

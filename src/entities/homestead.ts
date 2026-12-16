@@ -289,7 +289,7 @@ export function spawnSiegeWave(
 }
 
 export function cookHearthRecipe(
-  recipe: 'stew' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask',
+  recipe: 'stew' | 'loaf' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask',
   inv: InventoryState,
   players: PlayerEntity[]
 ): string | null {
@@ -303,6 +303,18 @@ export function cookHearthRecipe(
       p.stamina = p.maxStamina;
     }
     return 'Cooked Sun-Berry Stew! Full HP + 3 min regen & speed buff.';
+  }
+  if (recipe === 'loaf') {
+    if (inv.ironwheat < 1 && inv.embers < 12) return null;
+    if (inv.ironwheat >= 1) inv.ironwheat -= 1;
+    else inv.embers -= 12;
+    for (const p of players) {
+      p.hearthBuffName = 'Iron-Wheat Loaf';
+      p.hearthBuffTimer = 210;
+      p.maxStamina = Math.max(p.maxStamina, 125);
+      p.stamina = p.maxStamina;
+    }
+    return 'Baked Iron-Wheat Stamina Loaf! +25 Max Stamina & rapid stamina recovery for 3.5 min!';
   }
   if (recipe === 'fire_oil') {
     if (inv.emberroot < 1 && inv.embers < 12) return null;
@@ -325,8 +337,8 @@ export function cookHearthRecipe(
     return 'Applied Frost Blade Oil (chills & primes Thermal Shatter!).';
   }
   if (recipe === 'storm_oil') {
-    if (inv.ironwheat < 1 && inv.embers < 14) return null;
-    if (inv.ironwheat >= 1) inv.ironwheat -= 1;
+    if (inv.herbs < 1 && inv.embers < 14) return null;
+    if (inv.herbs >= 1) inv.herbs -= 1;
     else inv.embers -= 14;
     for (const p of players) {
       p.bladeOil = 'lightning';

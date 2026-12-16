@@ -11,6 +11,7 @@ export interface PlayerInputState {
   attackHeld: boolean;
   attackChargeTime: number;
   attackReleased: boolean;
+  heavyBuffer: number;
   attackBuffer: number;
   dashBuffer: number;
   parryBuffer: number;
@@ -31,6 +32,7 @@ function emptyInput(): PlayerInputState {
     attackHeld: false,
     attackChargeTime: 0,
     attackReleased: false,
+    heavyBuffer: 0,
     attackBuffer: 0,
     dashBuffer: 0,
     parryBuffer: 0,
@@ -231,6 +233,7 @@ export class InputManager {
     for (const p of this.players) {
       const wasHeld = p.attackHeld;
       p.attackBuffer = Math.max(0, p.attackBuffer - dt);
+      p.heavyBuffer = Math.max(0, p.heavyBuffer - dt);
       p.dashBuffer = Math.max(0, p.dashBuffer - dt);
       p.parryBuffer = Math.max(0, p.parryBuffer - dt);
       p.skillBuffer = Math.max(0, p.skillBuffer - dt);
@@ -379,12 +382,15 @@ export class InputManager {
     }
     this.connectedGamepads = count;
 
-    // Track hold-charge heavy attack timer across all players!
+    // Track hold-charge heavy attack timer across all players with a 140ms release buffer!
     for (const p of this.players) {
       if (p.attackHeld) {
         p.attackChargeTime += dt;
       } else {
-        if (p.attackChargeTime >= 0.42) p.attackReleased = true;
+        if (p.attackChargeTime >= 0.36) {
+          p.attackReleased = true;
+          p.heavyBuffer = INPUT_BUFFER_WINDOW;
+        }
         p.attackChargeTime = 0;
       }
     }

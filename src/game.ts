@@ -75,6 +75,7 @@ import {
 } from './systems/combat';
 import { setupPvpPositions, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
 import { spawnHazard, updateHazards, type ChemistryContext } from './world/elements';
+import { buildNavGrid, findGridPath, type Waypoint } from './world/pathfinding';
 import { createInitialStory, getDiegeticHint, getResolvedAnomalyCount } from './world/story';
 import {
   createEnemy,
@@ -132,6 +133,7 @@ export class KindlefellGame {
   private net: WebRTCMultiplayer;
 
   private world: GeneratedWorld;
+  private navGrid: Uint8Array;
   private players: PlayerEntity[] = [];
   private selectedForgeSlot = 0;
   private pets: PetEntity[] = [];
@@ -180,6 +182,7 @@ export class KindlefellGame {
   private bramSparkTimer = 0;
   private interactPrompt: { x: number; y: number; text: string } | null = null;
   private agentTarget: { x: number; y: number } | null = null;
+  private agentPath: Waypoint[] = [];
   private agentMoveVec: { x: number; y: number } | null = null;
   private lastFrameMs = 0;
   private lootSeq = 1;
@@ -195,6 +198,7 @@ export class KindlefellGame {
     this.renderer.resize(this.settings.pixelScaleMode);
 
     this.world = generateWorld();
+    this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.inventory = this.createInitialInventory();
     this.story = createInitialStory();
     this.pets = createInitialPets();
@@ -210,7 +214,7 @@ export class KindlefellGame {
           }
         } else if (pkt.type === 'pvp_hit') {
           const localP = this.players[0];
-          if (localP && pkt.targetId === localP.id) {
+          if (localP && (pkt.targetId === this.net.localPeerId || pkt.targetId === localP.id)) {
             damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType);
           }
         } else if (pkt.type === 'slash') {
@@ -228,13 +232,54 @@ export class KindlefellGame {
         this.story.vesperDefeated = worldPkt.vesperDefeated;
         this.story.storyCompleted = worldPkt.storyCompleted;
         for (const ed of worldPkt.enemies) {
-          const en = this.world.enemies.find((x) => x.id === ed.id);
+          let en = this.world.enemies.find((x) => x.id === ed.id);
+          if (!en && ed.hp > 0) {
+            en = createEnemy(ed.kind as EnemyEntity['kind'], ed.x, ed.y, 'sq_net', {
+              isRaider: ed.isRaider,
+              isRift: ed.isRift,
+            });
+            en.id = ed.id;
+            en.maxHp = ed.maxHp;
+            en.isPvpBot = ed.isPvpBot;
+            this.world.enemies.push(en);
+          }
           if (en) {
-            en.x = lerp(en.x, ed.x, 0.45);
-            en.y = lerp(en.y, ed.y, 0.45);
+            en.x = lerp(en.x, ed.x, 0.48);
+            en.y = lerp(en.y, ed.y, 0.48);
+            en.facingX = ed.facingX;
+            en.facingY = ed.facingY;
             en.hp = ed.hp;
             en.aiState = ed.aiState as EnemyEntity['aiState'];
             en.phase = ed.phase;
+          }
+        }
+        if (worldPkt.defenses) {
+          for (const dd of worldPkt.defenses) {
+            const dn = this.world.defenseNodes.find((n) => n.id === dd.id);
+            if (dn) {
+              dn.kind = dd.kind as DefenseKind | null;
+              dn.hp = dd.hp;
+              dn.maxHp = dd.maxHp;
+              dn.level = dd.level;
+            }
+          }
+        }
+        if (worldPkt.hazards) {
+          for (const hz of worldPkt.hazards) {
+            const exists = this.hazards.some((h) => h.kind === hz.kind && dist(h.x, h.y, hz.x, hz.y) < 1.2);
+            if (!exists) {
+              this.hazards.push({
+                id: `nhz_${Math.random().toString(36).slice(2, 7)}`,
+                x: hz.x,
+                y: hz.y,
+                radius: hz.radius,
+                kind: hz.kind as SurfaceHazard['kind'],
+                life: 1.6,
+                maxLife: 1.6,
+                team: -1,
+                tickTimer: 0,
+              });
+            }
           }
         }
       },
@@ -444,6 +489,26 @@ export class KindlefellGame {
           this.showToast('All Oakhaven defenses & Hearthfire repaired!');
           this.ui.invalidateModal();
         },
+        reinforceBarricades: () => {
+          if (this.inventory.ironwheat < 1) {
+            this.showToast('Need 1 Iron-Wheat to fortify barricades! Plant Iron-Wheat in Oakhaven Farm.');
+            return;
+          }
+          const barricades = this.world.defenseNodes.filter((n) => n.kind === 'barricade');
+          if (barricades.length === 0) {
+            this.showToast('Build at least one Spike Barricade first!');
+            return;
+          }
+          this.inventory.ironwheat -= 1;
+          for (const b of barricades) {
+            b.maxHp = Math.round(b.maxHp * 1.6);
+            b.hp = b.maxHp;
+          }
+          this.audio.playParry();
+          this.showToast(`Fortified ${barricades.length} Spike Barricade(s) (+60% Max HP)!`);
+          this.ui.invalidateModal();
+          this.saveNow(true);
+        },
         startSiege: (endless) => this.launchSiege(endless),
         startCardMatch: (mode, diff) => {
           const name =
@@ -565,6 +630,8 @@ export class KindlefellGame {
       const saved = loadGamePayload<SaveFileV1>();
       if (saved && saved.version === 1) this.applySave(saved);
     }
+    this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
+    this.saveNow(true);
     this.openModal(null);
     this.showToast('Welcome to Kindlefell — follow the edge compass or explore Oakhaven!');
   }
@@ -768,6 +835,7 @@ export class KindlefellGame {
       tiles: this.world.tiles,
       props: this.world.props,
       defenseNodes: this.world.defenseNodes,
+      navGrid: this.navGrid,
       players: this.players,
       enemies: this.world.enemies,
       pets: this.pets,
@@ -993,8 +1061,8 @@ export class KindlefellGame {
         const p = this.players[i];
         if (p.isRemote) continue;
         const dLead = dist(p.x, p.y, lead.x, lead.y);
-        if (p.state === 'idle' && dLead > 6.0) {
-          if (dLead > 13.5) {
+        if (p.state === 'idle' && dLead > 5.2) {
+          if (dLead > 10.5) {
             p.x = lead.x - 1.2 + (i % 2) * 0.8;
             p.y = lead.y + 1.0;
             spawnBurstParticles(this.particles, p.x, p.y, '#7cc9f5', 6, 1.5, true);
@@ -1002,7 +1070,11 @@ export class KindlefellGame {
             const dir = normalize(lead.x - p.x, lead.y - p.y);
             p.facingX = dir.x;
             p.facingY = dir.y;
-            moveWithCollisions(this.world.tiles, this.world.props, p, dir.x * 5.2 * dt, dir.y * 5.2 * dt);
+            const moved = moveWithCollisions(this.world.tiles, this.world.props, p, dir.x * 5.6 * dt, dir.y * 5.6 * dt);
+            if (!moved) {
+              p.x = lead.x - 1.1;
+              p.y = lead.y + 0.9;
+            }
           }
         }
       }
@@ -1021,6 +1093,7 @@ export class KindlefellGame {
 
     if (this.players.length > 1) {
       for (const p of this.players) {
+        if (p.slot === 0 && !this.pvp.active && this.players.slice(1).every((o) => o.state === 'idle')) continue;
         const d = dist(p.x, p.y, this.cameraX, this.cameraY);
         if (d > 11.5) {
           const pull = normalize(this.cameraX - p.x, this.cameraY - p.y);
@@ -1051,18 +1124,40 @@ export class KindlefellGame {
         });
         if (this.net.isHost) {
           const activeEnemies = this.world.enemies
-            .filter((e) => e.hp > 0 && (e.isBoss || dist(e.x, e.y, p0.x, p0.y) < 26))
-            .slice(0, 28)
+            .filter((e) => e.hp > 0 && (e.isBoss || e.isRaider || e.isRift || e.isPvpBot || dist(e.x, e.y, p0.x, p0.y) < 26))
+            .slice(0, 32)
             .map((e) => ({
               id: e.id,
+              kind: e.kind,
               x: Math.round(e.x * 10) / 10,
               y: Math.round(e.y * 10) / 10,
+              facingX: Math.round(e.facingX * 10) / 10,
+              facingY: Math.round(e.facingY * 10) / 10,
               hp: Math.round(e.hp),
+              maxHp: e.maxHp,
               aiState: e.aiState,
               phase: e.phase,
+              isRaider: e.isRaider,
+              isRift: e.isRift,
+              isPvpBot: e.isPvpBot,
             }));
+          const defenses = this.world.defenseNodes.map((n) => ({
+            id: n.id,
+            kind: n.kind,
+            hp: Math.round(n.hp),
+            maxHp: n.maxHp,
+            level: n.level,
+          }));
+          const hazards = this.hazards.slice(0, 16).map((h) => ({
+            x: Math.round(h.x * 10) / 10,
+            y: Math.round(h.y * 10) / 10,
+            radius: Math.round(h.radius * 10) / 10,
+            kind: h.kind,
+          }));
           this.net.broadcastWorldSync({
             enemies: activeEnemies,
+            defenses,
+            hazards,
             hearthHp: Math.round(this.hearthHp),
             millPurified: this.story.millPurified,
             thornwatchReclaimed: this.story.thornwatchReclaimed,
@@ -1087,21 +1182,26 @@ export class KindlefellGame {
   private applyAgentAutoMove(): void {
     const p0 = this.players[0];
     if (this.agentTarget) {
-      const dx = this.agentTarget.x - p0.x;
-      const dy = this.agentTarget.y - p0.y;
-      if (Math.hypot(dx, dy) < 0.75) {
+      if (dist(p0.x, p0.y, this.agentTarget.x, this.agentTarget.y) < 0.85) {
         this.agentTarget = null;
+        this.agentPath = [];
         this.input.agentMove.active = false;
         this.input.agentMove.x = 0;
         this.input.agentMove.y = 0;
-      } else {
-        const sdx = dx - dy;
-        const sdy = dx + dy;
-        const n = normalize(sdx, sdy);
-        this.input.agentMove.active = true;
-        this.input.agentMove.x = n.x;
-        this.input.agentMove.y = n.y;
+        return;
       }
+      while (this.agentPath.length > 0 && dist(p0.x, p0.y, this.agentPath[0].x, this.agentPath[0].y) < 0.72) {
+        this.agentPath.shift();
+      }
+      const nextPt = this.agentPath[0] ?? this.agentTarget;
+      const dx = nextPt.x - p0.x;
+      const dy = nextPt.y - p0.y;
+      const sdx = dx - dy;
+      const sdy = dx + dy;
+      const n = normalize(sdx, sdy);
+      this.input.agentMove.active = true;
+      this.input.agentMove.x = n.x;
+      this.input.agentMove.y = n.y;
     } else if (this.agentMoveVec) {
       this.input.agentMove.active = true;
       this.input.agentMove.x = this.agentMoveVec.x;
@@ -1679,6 +1779,7 @@ export class KindlefellGame {
     node.maxHp = def.maxHp;
     node.hp = def.maxHp;
     node.level = 1;
+    this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.audio.playParry();
     this.showToast(`Built ${def.name} at ${node.label}!`);
     this.ui.invalidateModal();
@@ -1713,6 +1814,7 @@ export class KindlefellGame {
     node.kind = null;
     node.hp = 0;
     node.level = 1;
+    this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.audio.playUiClick();
     this.showToast(`Demolished ${node.label} (+75% materials refunded).`);
     this.ui.invalidateModal();
@@ -2063,9 +2165,13 @@ export class KindlefellGame {
       moveTo: (wx, wy) => {
         this.agentMoveVec = null;
         this.agentTarget = { x: wx, y: wy };
+        const p0 = this.players[0];
+        this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
+        this.agentPath = findGridPath(this.navGrid, p0.x, p0.y, wx, wy, { ignoreBarricades: true, maxNodes: 3200 });
       },
       stopMove: () => {
         this.agentTarget = null;
+        this.agentPath = [];
         this.agentMoveVec = null;
         this.input.agentMove.active = false;
         this.input.agentMove.x = 0;

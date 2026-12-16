@@ -49,6 +49,8 @@ export class AudioEngine {
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private reverbSend: DelayNode | null = null;
+  private ambBedGain: GainNode | null = null;
+  private ambBedFilter: BiquadFilterNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private settings: SettingsData;
   private mood: MusicMood = 'hearth';
@@ -108,10 +110,35 @@ export class AudioEngine {
       this.musicGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
-      const len = this.ctx.sampleRate;
-      this.noiseBuf = this.ctx.createBuffer(1, len, len);
+      const len = this.ctx.sampleRate * 2;
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      // Pink-tilted smooth noise buffer (much warmer than harsh white static!)
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.95 * b2 + w * 0.048;
+        data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.12) * 0.9));
+      }
+
+      // Continuous smoothly crossfaded ambient bed (ZERO choppy 0.42s bursts!)
+      const ambSrc = this.ctx.createBufferSource();
+      ambSrc.buffer = this.noiseBuf;
+      ambSrc.loop = true;
+      this.ambBedFilter = this.ctx.createBiquadFilter();
+      this.ambBedFilter.type = 'bandpass';
+      this.ambBedFilter.frequency.value = 520;
+      this.ambBedFilter.Q.value = 0.85;
+      this.ambBedGain = this.ctx.createGain();
+      this.ambBedGain.gain.value = 0.018;
+      ambSrc.connect(this.ambBedFilter);
+      this.ambBedFilter.connect(this.ambBedGain);
+      this.ambBedGain.connect(this.sfxGain);
+      ambSrc.start();
       this.unlocked = true;
     } catch {
       // Headless fallback
@@ -131,18 +158,35 @@ export class AudioEngine {
   tickMusic(dt: number): void {
     if (!this.ctx || !this.musicGain || this.ctx.state !== 'running') return;
 
-    // Subtle Continuous Environmental Ambience (hearth crackle, autumn wind, rain, kiln rumble!)
+    // Smooth Continuous Environmental Ambience Bed (gliding filter + delicate crackles, ZERO choppy noise pulses!)
+    if (this.ambBedGain && this.ambBedFilter) {
+      const now = this.ctx.currentTime;
+      const targetFreq =
+        this.ambientZone === 'rain'
+          ? 1250
+          : this.ambientZone === 'kiln'
+            ? 145
+            : this.ambientZone === 'hearth'
+              ? 360
+              : 490;
+      const targetGain =
+        this.ambientZone === 'rain'
+          ? 0.042
+          : this.ambientZone === 'kiln'
+            ? 0.038
+            : this.ambientZone === 'hearth'
+              ? 0.022
+              : 0.016;
+      this.ambBedFilter.frequency.setTargetAtTime(targetFreq, now, 0.35);
+      this.ambBedGain.gain.setTargetAtTime(targetGain, now, 0.35);
+    }
     this.ambientTimer += dt;
-    if (this.ambientTimer >= 0.45 && this.settings.sfxVolume > 0.05) {
+    if (this.ambientTimer >= 0.55 && this.settings.sfxVolume > 0.05) {
       this.ambientTimer = 0;
-      if (this.ambientZone === 'hearth' && Math.random() < 0.45) {
-        this.playNoise(0.06, 2600 + Math.random() * 1400, 'bandpass', 0.035);
-      } else if (this.ambientZone === 'rain') {
-        this.playNoise(0.42, 1100 + Math.random() * 400, 'bandpass', 0.04);
-      } else if (this.ambientZone === 'kiln' && Math.random() < 0.35) {
-        this.playTone(58, 42, 0.45, 'sine', 0.045);
-      } else if (this.ambientZone === 'woods' && Math.random() < 0.25) {
-        this.playNoise(0.35, 480 + Math.random() * 180, 'lowpass', 0.025);
+      if (this.ambientZone === 'hearth' && Math.random() < 0.42) {
+        this.playNoise(0.038, 2800 + Math.random() * 1400, 'bandpass', 0.024);
+      } else if (this.ambientZone === 'kiln' && Math.random() < 0.28) {
+        this.playTone(54, 38, 0.55, 'sine', 0.035);
       }
     }
 

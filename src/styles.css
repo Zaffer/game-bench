@@ -719,7 +719,28 @@ body,
   display: block;
 }
 
-/* ---- Mobile Touch Controls ---- */
+/* ---- Interactive Oakhaven Defense Blueprint & Sigil Mini-Ranks ---- */
+.defense-blueprint {
+  background: #14101c;
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  padding: 6px;
+}
+.sigil-mini-ranks {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.05;
+  font-weight: 800;
+  color: var(--gold);
+  background: rgba(12, 9, 17, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 2px 3px;
+  text-align: center;
+  min-width: 24px;
+}
+
+/* ---- Ergonomic Mobile Thumb-Arc Touch Controls ---- */
 .touch-stick-zone {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
@@ -745,27 +766,44 @@ body,
 }
 .touch-action-cluster {
   position: fixed;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(3, 52px);
-  gap: 7px;
+  grid-template-columns: 48px 52px 62px;
+  grid-template-rows: 48px 58px 48px;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
   pointer-events: auto;
 }
 .touch-btn {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: rgba(24, 18, 32, 0.8);
+  background: rgba(24, 18, 32, 0.84);
   border: 2px solid var(--border-hi);
   color: #fff6dc;
   font-weight: 800;
-  font-size: 10px;
+  font-size: 9.5px;
   font-family: var(--font-mono);
 }
 .touch-btn.primary {
-  background: rgba(168, 52, 34, 0.88);
+  width: 62px;
+  height: 62px;
+  font-size: 12px;
+  background: radial-gradient(circle at 35% 30%, #d9552b, #8f2318);
   border-color: var(--gold);
+  box-shadow: 0 0 14px rgba(255, 140, 42, 0.4);
+}
+
+/* ---- Ultrawide Safe Ergonomic HUD Framing (2560px+) ---- */
+@media (min-width: 1920px) {
+  .hud-top-bar,
+  .hud-bottom-bar {
+    max-width: 1840px;
+    margin-left: auto;
+    margin-right: auto;
+  }
 }
 
 /* ---- Responsive Mobile Portrait (390x844) Zero-Overlap Guarantee! ---- */
@@ -783,7 +821,7 @@ body,
     padding: 4px 6px;
   }
   .hud-biome-sub {
-    display: none;
+    font-size: 9px;
   }
   .hud-bottom-hint,
   .hud-key-legend {
@@ -805,12 +843,42 @@ body,
   }
 }
 
-input[type='text'],
-input[type='range'] {
+input[type='text'] {
   background: #140f1c;
   border: 1px solid var(--border);
   color: var(--text);
   padding: 6px 8px;
   border-radius: 3px;
   font-family: var(--font-mono);
+}
+
+/* Custom Amber & Wrought-Iron Sliders (NO default Chrome blue sliders!) */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  background: #140f1c;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  outline: none;
+  margin-top: 4px;
+  accent-color: var(--gold);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ffe07d, #c97a29);
+  border: 2px solid #2b1d14;
+  cursor: pointer;
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ffe07d, #c97a29);
+  border: 2px solid #2b1d14;
+  cursor: pointer;
 }

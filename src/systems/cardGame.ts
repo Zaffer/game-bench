@@ -98,12 +98,18 @@ export function createCardMatch(
   }
 
   const p2Hand = OPPONENT_DECKS[difficulty].map(getCardById);
-  const els: CardElement[] = ['none', 'fire', 'water', 'frost', 'blight'];
-  const board: BoardCell[] = Array.from({ length: 9 }, (_, i) => ({
+  // Randomize 3-4 elemental sigil tiles per match (true Triple Triad board variety!)
+  const els: CardElement[] = ['fire', 'water', 'frost', 'blight'];
+  const board: BoardCell[] = Array.from({ length: 9 }, () => ({
     card: null,
     owner: null,
-    element: i % 2 === 0 ? els[((i / 2) + difficulty) % els.length] : 'none',
+    element: 'none' as CardElement,
   }));
+  const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+  const elCount = 3 + (difficulty >= 2 ? 1 : 0);
+  for (let i = 0; i < elCount; i++) {
+    board[indices[i]].element = els[i % els.length];
+  }
 
   return {
     board,
@@ -284,7 +290,8 @@ export function getCardScores(match: CardMatchState): [number, number] {
 export function computeBestAIMove(match: CardMatchState): { cellIdx: number; handIdx: number } | null {
   const hand = match.hands[1];
   if (hand.length === 0) return null;
-  let best = { cellIdx: -1, handIdx: 0, score: -999 };
+  let best = { cellIdx: -1, handIdx: 0, score: -9999 };
+  const useLookahead = match.difficulty >= 2;
 
   for (let cellIdx = 0; cellIdx < 9; cellIdx++) {
     if (match.board[cellIdx].card !== null) continue;
@@ -294,13 +301,35 @@ export function computeBestAIMove(match: CardMatchState): { cellIdx: number; han
         board: match.board.map((c) => ({ ...c })),
         hands: [[...match.hands[0]], [...match.hands[1]]],
       };
-      const before = getCardScores(sim)[1];
       placeSigilCard(sim, cellIdx, hi);
-      const after = getCardScores(sim)[1];
-      let score = (after - before) * 10;
+      const [s0, s1] = getCardScores(sim);
+      let score = (s1 - s0) * 10;
       score += getElementDelta(hand[hi].element, match.board[cellIdx].element) * 2.5;
-      if (match.difficulty >= 3 && (cellIdx === 0 || cellIdx === 2 || cellIdx === 6 || cellIdx === 8)) score += 1.5;
-      score += Math.random() * (4 - match.difficulty);
+      if (cellIdx === 0 || cellIdx === 2 || cellIdx === 6 || cellIdx === 8) score += 1.2;
+
+      // 2-Ply Alpha-Beta Lookahead for Veteran & Master opponents (avoids exposing weak edges to SAME/PLUS/COMBO!)
+      if (useLookahead && !sim.finished && sim.hands[0].length > 0) {
+        let worstReply = 9999;
+        for (let rCell = 0; rCell < 9; rCell++) {
+          if (sim.board[rCell].card !== null) continue;
+          for (let rHi = 0; rHi < sim.hands[0].length; rHi++) {
+            const sim2: CardMatchState = {
+              ...sim,
+              board: sim.board.map((c) => ({ ...c })),
+              hands: [[...sim.hands[0]], [...sim.hands[1]]],
+            };
+            placeSigilCard(sim2, rCell, rHi);
+            const [r0, r1] = getCardScores(sim2);
+            const val = (r1 - r0) * 10;
+            if (val < worstReply) worstReply = val;
+            if (worstReply <= best.score - 4) break; // Alpha-beta prune!
+          }
+          if (worstReply <= best.score - 4) break;
+        }
+        if (worstReply < 9999) score = score * 0.35 + worstReply * 0.65;
+      }
+
+      score += Math.random() * (match.difficulty === 1 ? 3.5 : match.difficulty === 2 ? 0.9 : 0.15);
       if (score > best.score) best = { cellIdx, handIdx: hi, score };
     }
   }

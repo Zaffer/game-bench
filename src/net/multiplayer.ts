@@ -1,4 +1,4 @@
-import { joinRoom, type Room } from 'trystero/nostr';
+import { joinRoom, selfId, type Room } from 'trystero/nostr';
 import { GAME_ID } from '../config';
 
 export type NetPlayerSnapshot = {
@@ -17,15 +17,39 @@ export type NetPlayerSnapshot = {
 
 export type NetEnemyDelta = {
   id: string;
+  kind: string;
   x: number;
   y: number;
+  facingX: number;
+  facingY: number;
   hp: number;
+  maxHp: number;
   aiState: string;
   phase: 1 | 2;
+  isRaider?: boolean;
+  isRift?: boolean;
+  isPvpBot?: boolean;
+};
+
+export type NetDefenseDelta = {
+  id: string;
+  kind: string | null;
+  hp: number;
+  maxHp: number;
+  level: number;
+};
+
+export type NetHazardDelta = {
+  x: number;
+  y: number;
+  radius: number;
+  kind: string;
 };
 
 export type NetWorldSyncPacket = {
   enemies: NetEnemyDelta[];
+  defenses: NetDefenseDelta[];
+  hazards: NetHazardDelta[];
   hearthHp: number;
   millPurified: boolean;
   thornwatchReclaimed: boolean;
@@ -48,6 +72,7 @@ export type NetCombatPacket = {
 };
 
 export class WebRTCMultiplayer {
+  readonly localPeerId = selfId;
   room: Room | null = null;
   roomCode = '';
   connected = false;

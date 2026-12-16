@@ -9,6 +9,7 @@ import {
   type CombatContext,
 } from '../systems/combat';
 import { spawnHazard, tickStatuses } from '../world/elements';
+import { findGridPath } from '../world/pathfinding';
 import { createEnemy } from '../world/worldGen';
 
 let aiProjSeq = 1;
@@ -31,6 +32,22 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     e.hurtFlash = Math.max(0, e.hurtFlash - dt);
     e.attackCooldown = Math.max(0, e.attackCooldown - dt);
     e.alertTimer = Math.max(0, e.alertTimer - dt);
+    if (e.evadeCooldown && e.evadeCooldown > 0) e.evadeCooldown = Math.max(0, e.evadeCooldown - dt);
+    if (e.pathTimer && e.pathTimer > 0) e.pathTimer = Math.max(0, e.pathTimer - dt);
+
+    // Simulationist Vesper Phase II Overheated Shield: cooling him with Water/Frost shatters his shield!
+    if (e.kind === 'boss_vesper' && e.kilnShieldActive && (e.status.frosted > 0 || e.status.wet > 0)) {
+      e.kilnShieldActive = false;
+      e.aiState = 'staggered';
+      e.stateTimer = 2.4;
+      e.poise = 0;
+      ctx.audio.playElement('frost');
+      ctx.onCameraShake(9);
+      ctx.onHitstop(0.08);
+      spawnBurstParticles(ctx.particles, e.x, e.y, '#dce6ee', 26, 3.8, true);
+      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'QUENCHED! SHIELD SHATTERED!', color: '#96e8ff', life: 1.5, maxLife: 1.5, scale: 1.3 });
+      continue;
+    }
 
     const { burnTick, bleedTick } = tickStatuses(e.status, dt);
     if (burnTick) damageEnemy(ctx, e, 6, 0, 'none', 0, 0, null);
@@ -89,11 +106,13 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
 
       if (!nearPlayer && defTarget) {
         const dd = dist(e.x, e.y, defTarget.x, defTarget.y);
-        if (dd <= e.attackRange + 0.75) {
+        if (dd <= e.attackRange + 0.85) {
           if (e.attackCooldown <= 0) {
-            e.attackCooldown = 1.4;
+            e.attackCooldown = 1.35;
+            const ang = Math.atan2(defTarget.y - e.y, defTarget.x - e.x);
+            ctx.slashes.push({ x: e.x, y: e.y, angle: ang, arc: 1.6, radius: e.attackRange + 0.4, color: '#ff6b57', life: 0.16, maxLife: 0.16 });
             defTarget.hp = Math.max(0, defTarget.hp - e.damage);
-            spawnBurstParticles(ctx.particles, defTarget.x, defTarget.y, '#ff9c2a', 6, 1.8, false);
+            spawnBurstParticles(ctx.particles, defTarget.x, defTarget.y, '#ff9c2a', 7, 2.0, false);
             if (defTarget.hp <= 0) {
               ctx.texts.push({ x: defTarget.x, y: defTarget.y - 0.6, text: 'DEFENSE DESTROYED!', color: '#ff6b78', life: 1.2, maxLife: 1.2, scale: 1.05 });
               defTarget.kind = null;
@@ -388,14 +407,39 @@ function steerWithWallAvoidance(
   }
 
   dir = normalize(dir.x + sepX, dir.y + sepY);
-  if (moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt)) return;
+  const blockDefs = e.isRaider ? ctx.defenseNodes : undefined;
 
-  // Try angled feeler rays (±45°, ±80°) to glide cleanly around gates & obstacles!
+  // Use cached A* waypoints when navigating around fortress walls, cottages, or Crucible pillars!
+  if (e.pathCache && e.pathCache.length > 0) {
+    const wp = e.pathCache[0];
+    if (dist(e.x, e.y, wp.x, wp.y) < 0.7) {
+      e.pathCache.shift();
+    } else {
+      const pDir = normalize(wp.x - e.x + sepX * 0.4, wp.y - e.y + sepY * 0.4);
+      if (moveWithCollisions(ctx.tiles, ctx.props, e, pDir.x * speed * dt, pDir.y * speed * dt, blockDefs)) return;
+    }
+  }
+
+  if (moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt, blockDefs)) return;
+
+  // Direct line blocked -> compute fast bounded A* detour around obstacle!
+  if (!e.pathTimer || e.pathTimer <= 0) {
+    e.pathTimer = 0.65;
+    const path = findGridPath(ctx.navGrid, e.x, e.y, tx, ty, { ignoreBarricades: !e.isRaider, maxNodes: 260 });
+    if (path.length > 0) {
+      e.pathCache = path;
+      const wp = path[0];
+      const pDir = normalize(wp.x - e.x, wp.y - e.y);
+      if (moveWithCollisions(ctx.tiles, ctx.props, e, pDir.x * speed * dt, pDir.y * speed * dt, blockDefs)) return;
+    }
+  }
+
+  // Fallback angled feeler rays (±45°, ±80°) for micro-sliding
   const baseAng = Math.atan2(dir.y, dir.x);
   for (const off of [0.75 * e.flankSide, -0.75 * e.flankSide, 1.35 * e.flankSide, -1.35 * e.flankSide]) {
     const nx = Math.cos(baseAng + off);
     const ny = Math.sin(baseAng + off);
-    if (moveWithCollisions(ctx.tiles, ctx.props, e, nx * speed * dt, ny * speed * dt)) return;
+    if (moveWithCollisions(ctx.tiles, ctx.props, e, nx * speed * dt, ny * speed * dt, blockDefs)) return;
   }
 }
 
@@ -555,15 +599,19 @@ function updateBespokeBossAI(
       ctx.onBossBark('Barrow Revenant shatters the frost into a freezing ring!');
       spawnHazard(ctx.chem, e.x, e.y, 3.6, 'frost', 6, e.team);
     } else if (e.kind === 'boss_vesper') {
-      ctx.onBossBark('Vesper: “BEHOLD THE FURNACE HEART! Cool my flame if you dare!”');
+      e.kilnShieldActive = true;
+      ctx.onBossBark('Vesper: “BEHOLD THE FURNACE HEART! Cool my flame with Frost or Water if you dare!”');
     }
   }
 
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
-      if (e.attackType === 'charge') {
-        // Active directional sweeping charge state!
+      if (e.attackType === 'parry_stance') {
+        // Parry stance ended without being triggered -> follow-up slash!
+        e.attackType = 'melee';
+        executeEnemyStrike(ctx, e);
+      } else if (e.attackType === 'charge') {
         const a = e.telegraphAngle;
         e.vx = Math.cos(a) * 15.5;
         e.vy = Math.sin(a) * 15.5;
@@ -571,14 +619,55 @@ function updateBespokeBossAI(
         e.stateTimer = 0.36;
         ctx.audio.playDash();
         return;
-      }
-
-      if (e.kind === 'boss_revenant' && e.attackType === 'summon') {
-        // Safe walkable blink behind player (NEVER clips into walls or out of bounds!)
+      } else if (e.attackType === 'burrow') {
+        // Mire-Matriarch erupts beneath player's telegraphed spot with oil-silt geyser!
+        const probe = { x: e.telegraphX, y: e.telegraphY, radius: e.radius };
+        if (moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0)) {
+          e.x = e.telegraphX;
+          e.y = e.telegraphY;
+        }
+        ctx.audio.playElement('water');
+        ctx.onCameraShake(7.5);
+        spawnHazard(ctx.chem, e.x, e.y, 2.6, 'oil', 7, e.team);
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#a7d962', 22, 3.6, true);
+        for (const p of ctx.players) {
+          if (p.team !== e.team && dist(e.x, e.y, p.x, p.y) <= 2.7) {
+            damagePlayer(ctx, p, Math.round(e.damage * 1.15), 'oil', e);
+          }
+        }
+      } else if (e.attackType === 'frost_ring') {
+        // Barrow Revenant conjures a Frost-Pillar Prison Ring around target!
+        ctx.audio.playElement('frost');
+        for (let k = 0; k < 4; k++) {
+          const a = (Math.PI * 2 * k) / 4 + 0.4;
+          spawnHazard(ctx.chem, e.telegraphX + Math.cos(a) * 2.1, e.telegraphY + Math.sin(a) * 2.1, 1.35, 'frost', 5.5, e.team);
+        }
+        for (const p of ctx.players) {
+          if (p.team !== e.team && dist(e.telegraphX, e.telegraphY, p.x, p.y) <= 2.5) {
+            damagePlayer(ctx, p, Math.round(e.damage * 0.9), 'frost', e);
+          }
+        }
+      } else if (e.attackType === 'beam') {
+        // Vesper sweeps a blistering Molten Furnace Beam across the kiln!
+        ctx.audio.playElement('fire');
+        ctx.onCameraShake(8);
+        const a = e.telegraphAngle;
+        for (let step = 1; step <= 6; step++) {
+          const bx = e.x + Math.cos(a) * step * 1.35;
+          const by = e.y + Math.sin(a) * step * 1.35;
+          spawnHazard(ctx.chem, bx, by, 1.15, 'fire', 3.8, e.team);
+          for (const p of ctx.players) {
+            if (p.team !== e.team && dist(bx, by, p.x, p.y) <= 1.3) {
+              damagePlayer(ctx, p, Math.round(e.damage * 1.15), 'fire', e);
+            }
+          }
+        }
+      } else if (e.kind === 'boss_revenant' && e.attackType === 'summon') {
+        // Safe walkable shadow-blink behind player + directional frost cleave + Phase II spectral decoy!
         const backA = Math.atan2(target.facingY, target.facingX) + Math.PI;
         for (const tryOff of [0, 0.8, -0.8, 1.6, -1.6]) {
-          const bx = target.x + Math.cos(backA + tryOff) * 3.2;
-          const by = target.y + Math.sin(backA + tryOff) * 3.2;
+          const bx = target.x + Math.cos(backA + tryOff) * 2.6;
+          const by = target.y + Math.sin(backA + tryOff) * 2.6;
           const probe = { x: bx, y: by, radius: e.radius };
           if (bx > 6 && by > 6 && bx < 122 && by < 122 && moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0)) {
             e.x = bx;
@@ -586,20 +675,51 @@ function updateBespokeBossAI(
             break;
           }
         }
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.7;
         spawnBurstParticles(ctx.particles, e.x, e.y, '#b0dbf5', 18, 3.2, true);
-        fireRadialVolley(ctx, e, e.phase === 2 ? 8 : 5, 'frost', '#b0dbf5');
+        executeEnemyStrike(ctx, e);
+        if (e.phase === 2 && ctx.enemies.filter((m) => m.kind === 'spectral' && m.hp > 0).length < 2) {
+          ctx.enemies.push(createEnemy('spectral', e.x + 2, e.y - 1.5, e.squadId, { scale: 0.7 }));
+        }
+      } else if (e.kind === 'boss_vaelen' && e.attackType === 'summon') {
+        // Vaelen unleashes a directional 3-wave crimson shockwave fan (NOT a generic radial circle!)
+        ctx.audio.playElement('fire');
+        const base = Math.atan2(target.y - e.y, target.x - e.x);
+        for (const off of [-0.36, 0, 0.36]) {
+          const a = base + off;
+          ctx.projectiles.push({
+            id: `bp_${aiProjSeq++}`,
+            x: e.x + Math.cos(a) * 0.9,
+            y: e.y + Math.sin(a) * 0.9,
+            vx: Math.cos(a) * 11.5,
+            vy: Math.sin(a) * 11.5,
+            radius: 0.42,
+            damage: Math.round(e.damage * 0.9),
+            poiseDamage: 24,
+            element: 'fire',
+            team: e.team,
+            ownerId: e.id,
+            life: 1.1,
+            maxLife: 1.1,
+            color: '#ff9c2a',
+            pierce: 1,
+            reflectable: true,
+            hitIds: new Set(),
+          });
+        }
       } else if (e.kind === 'boss_vesper' && e.attackType === 'summon') {
-        spawnHazard(ctx.chem, target.x, target.y, 2.2, 'fire', 5, e.team);
-        spawnHazard(ctx.chem, target.x + 2.6, target.y - 1.5, 1.8, 'fire', 5, e.team);
-        fireRadialVolley(ctx, e, e.phase === 2 ? 12 : 7, 'fire', '#ff9c2a');
-      } else if (e.attackType === 'summon') {
-        fireRadialVolley(ctx, e, e.phase === 2 ? 9 : 5, e.kind === 'boss_matriarch' ? 'oil' : 'fire', e.kind === 'boss_matriarch' ? '#a7d962' : '#ff9c2a');
+        // Cascading magma vents erupting along player's flank!
+        spawnHazard(ctx.chem, target.x, target.y, 2.0, 'fire', 5, e.team);
+        spawnHazard(ctx.chem, target.x + 2.4, target.y - 1.4, 1.7, 'fire', 5, e.team);
+        spawnHazard(ctx.chem, target.x - 2.2, target.y + 1.6, 1.7, 'fire', 5, e.team);
+        ctx.audio.playElement('fire');
       } else {
         executeEnemyStrike(ctx, e);
       }
       if ((e.aiState as string) !== 'staggered') {
         e.aiState = 'recover';
-        e.stateTimer = e.phase === 2 ? 0.5 : 0.72;
+        e.stateTimer = e.phase === 2 ? 0.48 : 0.7;
       }
     }
     return;
@@ -611,11 +731,19 @@ function updateBespokeBossAI(
     return;
   }
 
-  // Bespoke Boss Pattern Selection
+  // Bespoke 4-Boss Tactical Setpieces!
   if (e.attackCooldown <= 0) {
     const r = Math.random();
     if (e.kind === 'boss_vaelen') {
-      if (d > 3.2 && r < 0.45) {
+      if (d <= 3.0 && r < 0.34) {
+        // Directional Iron Parry Stance (punishes greedy light spam; broken by Heavy Charge/flank!)
+        e.attackType = 'parry_stance';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.aiState = 'windup';
+        e.stateTimer = 0.85;
+        e.attackCooldown = 2.4;
+        ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'PARRY STANCE!', color: '#ffe07d', life: 0.85, maxLife: 0.85, scale: 1.05 });
+      } else if (d > 3.2 && r < 0.68) {
         e.attackType = 'charge';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
@@ -626,74 +754,83 @@ function updateBespokeBossAI(
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.7;
         e.aiState = 'windup';
-        e.stateTimer = e.phase === 2 ? 0.58 : 0.72;
+        e.stateTimer = e.phase === 2 ? 0.56 : 0.7;
         e.attackCooldown = 1.6;
       } else {
-        e.attackType = 'summon'; // Fiery crescent fan!
+        e.attackType = 'summon';
         e.aiState = 'windup';
-        e.stateTimer = 0.62;
-        e.attackCooldown = 2.2;
+        e.stateTimer = 0.58;
+        e.attackCooldown = 2.1;
       }
     } else if (e.kind === 'boss_matriarch') {
-      if (r < 0.45) {
-        e.attackType = 'aoe'; // Oil-silt pools!
+      if (r < 0.38) {
+        e.attackType = 'burrow'; // Silt Burrow Dive!
+        e.telegraphX = target.x + target.vx * 0.25;
+        e.telegraphY = target.y + target.vy * 0.25;
+        e.telegraphRadius = 2.6;
+        e.aiState = 'windup';
+        e.stateTimer = 0.78;
+        e.attackCooldown = 2.6;
+        ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'SILT DIVE!', color: '#a7d962', life: 0.8, maxLife: 0.8, scale: 1.05 });
+      } else if (r < 0.72) {
+        e.attackType = 'aoe';
         e.telegraphX = target.x + target.vx * 0.25;
         e.telegraphY = target.y + target.vy * 0.25;
         e.telegraphRadius = 2.4;
         e.aiState = 'windup';
-        e.stateTimer = 0.75;
-        e.attackCooldown = 2.0;
-      } else if (d <= e.attackRange + 0.6) {
+        e.stateTimer = 0.72;
+        e.attackCooldown = 1.95;
+      } else {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.85;
+        e.aiState = 'windup';
+        e.stateTimer = 0.7;
+        e.attackCooldown = 1.8;
+      }
+    } else if (e.kind === 'boss_revenant') {
+      if (r < 0.4) {
+        e.attackType = 'frost_ring'; // Frost-Pillar Prison Ring!
+        e.telegraphX = target.x;
+        e.telegraphY = target.y;
+        e.telegraphRadius = 2.4;
+        e.aiState = 'windup';
+        e.stateTimer = 0.72;
+        e.attackCooldown = 2.4;
+      } else if (r < 0.74) {
+        e.attackType = 'summon'; // Shadow Blink Cleave + Phase II Decoy!
+        e.aiState = 'windup';
+        e.stateTimer = 0.65;
+        e.attackCooldown = e.phase === 2 ? 2.2 : 2.8;
+      } else {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.8;
         e.aiState = 'windup';
-        e.stateTimer = 0.72;
-        e.attackCooldown = 1.85;
-      } else {
-        e.attackType = 'summon';
-        e.aiState = 'windup';
-        e.stateTimer = 0.72;
-        e.attackCooldown = 2.6;
-      }
-    } else if (e.kind === 'boss_revenant') {
-      if (r < 0.48) {
-        e.attackType = 'summon'; // Blink behind + frost shards!
-        e.aiState = 'windup';
-        e.stateTimer = 0.68;
-        e.attackCooldown = e.phase === 2 ? 2.2 : 2.9;
-      } else {
-        e.attackType = d <= e.attackRange + 0.7 ? 'heavy' : 'aoe';
-        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-        e.telegraphX = target.x;
-        e.telegraphY = target.y;
-        e.telegraphRadius = 2.5;
-        e.aiState = 'windup';
-        e.stateTimer = 0.68;
-        e.attackCooldown = 1.9;
+        e.stateTimer = 0.66;
+        e.attackCooldown = 1.8;
       }
     } else {
       // Vesper, Cinder-Architect!
-      if (r < 0.42) {
+      if (r < 0.36) {
+        e.attackType = 'beam'; // Sweeping Molten Furnace Beam!
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.aiState = 'windup';
+        e.stateTimer = e.phase === 2 ? 0.62 : 0.75;
+        e.attackCooldown = 2.4;
+        ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'FURNACE BEAM!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.1 });
+      } else if (r < 0.68) {
         e.attackType = 'summon';
         e.aiState = 'windup';
-        e.stateTimer = e.phase === 2 ? 0.65 : 0.8;
-        e.attackCooldown = e.phase === 2 ? 2.1 : 2.7;
-      } else if (d <= e.attackRange + 0.8 && r < 0.76) {
+        e.stateTimer = e.phase === 2 ? 0.62 : 0.76;
+        e.attackCooldown = e.phase === 2 ? 2.0 : 2.5;
+      } else {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.9;
         e.aiState = 'windup';
-        e.stateTimer = 0.64;
+        e.stateTimer = 0.62;
         e.attackCooldown = 1.65;
-      } else {
-        e.attackType = 'aoe';
-        e.telegraphX = target.x + target.vx * 0.3;
-        e.telegraphY = target.y + target.vy * 0.3;
-        e.telegraphRadius = e.phase === 2 ? 2.8 : 2.2;
-        e.aiState = 'windup';
-        e.stateTimer = 0.72;
-        e.attackCooldown = 1.9;
       }
     }
     return;
@@ -702,34 +839,7 @@ function updateBespokeBossAI(
   steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * (e.phase === 2 ? 1.15 : 1), dt, false);
 }
 
-function fireRadialVolley(ctx: CombatContext, e: EnemyEntity, bolts: number, el: ElementType, color: string): void {
-  ctx.audio.playElement(el === 'frost' ? 'frost' : 'fire');
-  const base = Math.atan2(e.facingY, e.facingX);
-  for (let b = 0; b < bolts; b++) {
-    const a = base + (Math.PI * 2 * b) / bolts;
-    ctx.projectiles.push({
-      id: `bp_${aiProjSeq++}`,
-      x: e.x + Math.cos(a) * 0.8,
-      y: e.y + Math.sin(a) * 0.8,
-      vx: Math.cos(a) * (e.phase === 2 ? 10.2 : 8.5),
-      vy: Math.sin(a) * (e.phase === 2 ? 10.2 : 8.5),
-      radius: 0.34,
-      damage: Math.round(e.damage * 0.75),
-      poiseDamage: 18,
-      element: el,
-      team: e.team,
-      ownerId: e.id,
-      life: 1.35,
-      maxLife: 1.35,
-      color,
-      pierce: 0,
-      reflectable: true,
-      hitIds: new Set(),
-    });
-  }
-}
-
-// Distinct Smart Crucible PvP Champion AI!
+// Distinct Smart Crucible PvP Champion AI (including real Parry-Knight Ser Aldric + Evade Cooldown!)
 function updatePvpBotAI(
   ctx: CombatContext,
   e: EnemyEntity,
@@ -740,15 +850,16 @@ function updatePvpBotAI(
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
-      if (e.pvpWeapon === 'stormsling' && Math.random() < 0.45) {
-        // Orla fires 3-bolt Tempest fan!
+      if (e.attackType === 'parry_stance') {
+        e.attackType = 'melee';
+        executeEnemyStrike(ctx, e);
+      } else if (e.pvpWeapon === 'stormsling' && Math.random() < 0.45) {
         const base = e.telegraphAngle;
         for (const off of [-0.22, 0, 0.22]) {
           e.telegraphAngle = base + off;
           executeEnemyStrike(ctx, e);
         }
       } else if (e.pvpWeapon === 'halberd' && e.attackType === 'heavy') {
-        // Vex triggers Frost Earthshaker!
         spawnHazard(ctx.chem, e.x, e.y, 2.3, 'frost', 4, e.team);
         executeEnemyStrike(ctx, e);
       } else {
@@ -772,8 +883,25 @@ function updatePvpBotAI(
     return;
   }
 
-  // Reactive dash-evade + Nyx Cinder-Blink oil drop!
-  if (target.state === 'attack' && d < 2.5 && e.attackCooldown < 0.6 && Math.random() < 0.1) {
+  // Ser Aldric ("Parry-Knight") actually raises a timed Parry Stance when rushed!
+  if (
+    e.pvpWeapon === 'ashblade' &&
+    target.state === 'attack' &&
+    d < 2.6 &&
+    (!e.evadeCooldown || e.evadeCooldown <= 0)
+  ) {
+    e.evadeCooldown = 3.6;
+    e.attackType = 'parry_stance';
+    e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+    e.aiState = 'windup';
+    e.stateTimer = 0.55;
+    ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'PARRY GUARD!', color: '#ffe07d', life: 0.65, maxLife: 0.65, scale: 0.95 });
+    return;
+  }
+
+  // Cooldown-gated reactive dash-evade + Nyx Cinder-Blink oil drop (NO 60Hz spam!)
+  if (target.state === 'attack' && d < 2.5 && (!e.evadeCooldown || e.evadeCooldown <= 0)) {
+    e.evadeCooldown = 3.2;
     const away = normalize(e.x - target.x, e.y - target.y);
     e.vx = away.x * 10;
     e.vy = away.y * 10;

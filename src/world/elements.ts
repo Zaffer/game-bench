@@ -76,6 +76,10 @@ export function spawnHazard(
   return h;
 }
 
+function getReactionMult(ctx: ChemistryContext, team: number): number {
+  return ctx.players.some((p) => p.team === team && p.charm === 'charm_storm') ? 1.3 : 1.0;
+}
+
 export function triggerBlazeExplosion(
   ctx: ChemistryContext,
   x: number,
@@ -83,6 +87,7 @@ export function triggerBlazeExplosion(
   radius: number,
   team: number
 ): void {
+  const reactMult = getReactionMult(ctx, team);
   ctx.audio.playElement('explosion');
   ctx.onCameraShake(9);
   ctx.onHitstop(0.065);
@@ -122,15 +127,13 @@ export function triggerBlazeExplosion(
     if (d <= radius + e.radius) {
       const nx = (e.x - x) / Math.max(0.1, d);
       const ny = (e.y - y) / Math.max(0.1, d);
-      ctx.damageEnemy(e, 58, 52, 'fire', nx * 6, ny * 6);
+      ctx.damageEnemy(e, Math.round(58 * reactMult), Math.round(52 * reactMult), 'fire', nx * 6, ny * 6);
       e.status.burning = Math.max(e.status.burning, 4.5);
     }
   }
-  if (team !== 0) {
-    for (const p of ctx.players) {
-      if (p.hp <= 0 || p.state === 'downed') continue;
-      if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, 22, 'fire');
-    }
+  for (const p of ctx.players) {
+    if (p.hp <= 0 || p.state === 'downed' || p.team === team) continue;
+    if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire');
   }
 
   // Lingering fire patch
@@ -154,6 +157,7 @@ export function triggerArcLightning(
   radius: number,
   team: number
 ): void {
+  const reactMult = getReactionMult(ctx, team);
   ctx.audio.playElement('lightning');
   ctx.onCameraShake(5);
   ctx.onHitstop(0.055);
@@ -190,16 +194,14 @@ export function triggerArcLightning(
     if (e.hp <= 0) continue;
     const d = dist(originX, originY, e.x, e.y);
     if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || d < 2.2)) {
-      ctx.damageEnemy(e, 42, 48, 'lightning', 0, 0);
+      ctx.damageEnemy(e, Math.round(42 * reactMult), Math.round(48 * reactMult), 'lightning', 0, 0);
       e.status.shocked = Math.max(e.status.shocked, 2.2);
     }
   }
-  if (team !== 0) {
-    for (const p of ctx.players) {
-      if (p.hp <= 0) continue;
-      if (dist(originX, originY, p.x, p.y) <= radius * 0.7 && isTileWet(ctx.tiles, p.x, p.y)) {
-        ctx.damagePlayer(p, 14, 'lightning');
-      }
+  for (const p of ctx.players) {
+    if (p.hp <= 0 || p.state === 'downed' || p.team === team) continue;
+    if (dist(originX, originY, p.x, p.y) <= radius * 0.75 && isTileWet(ctx.tiles, p.x, p.y)) {
+      ctx.damagePlayer(p, Math.round(16 * reactMult), 'lightning');
     }
   }
 }
@@ -236,7 +238,8 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): vo
       gravity: 40,
     });
   }
-  ctx.damageEnemy(e, Math.round(45 + e.maxHp * 0.12), 75, 'none', 0, 0);
+  const reactMult = getReactionMult(ctx, 0);
+  ctx.damageEnemy(e, Math.round((45 + e.maxHp * 0.12) * reactMult), Math.round(75 * reactMult), 'none', 0, 0);
 }
 
 function spawnSteam(ctx: ChemistryContext, x: number, y: number): void {

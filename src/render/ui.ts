@@ -68,7 +68,7 @@ export interface UIActions {
   toggleRune: (id: RuneId) => void;
   unlockRune: (id: RuneId) => void;
   forgeOrEquipCharm: (id: CharmId) => void;
-  cookRecipe: (r: 'stew' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask') => void;
+  cookRecipe: (r: 'stew' | 'loaf' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask') => void;
   plantCrop: (plotId: string, crop: CropId) => void;
   waterAllCrops: () => void;
   harvestAllCrops: () => void;
@@ -83,6 +83,7 @@ export interface UIActions {
   upgradeDefense: (nodeId: string) => void;
   demolishDefense: (nodeId: string) => void;
   repairAllDefenses: () => void;
+  reinforceBarricades: () => void;
   startSiege: (endless: boolean) => void;
   startCardMatch: (mode: 'ai' | 'local2p', diff: 1 | 2 | 3) => void;
   toggleDeckCard: (cardId: string) => void;
@@ -475,7 +476,7 @@ export class GameUI {
         ).join('')}</div>`
       : '';
 
-    const wrap = (title: string, body: string) => {
+    const wrap = (title: string, body: string, hideTabs = false) => {
       this.modalRoot.innerHTML = `
         <div class="overlay-backdrop" id="modal-bg">
           <div class="modal-panel" role="dialog" aria-label="${title}">
@@ -483,7 +484,7 @@ export class GameUI {
               <h2>${title}</h2>
               <button class="btn" id="modal-close" style="padding:5px 10px">Close [Esc/B]</button>
             </div>
-            ${tabsHtml}
+            ${hideTabs ? '' : tabsHtml}
             <div class="modal-body">${body}</div>
           </div>
         </div>
@@ -502,6 +503,14 @@ export class GameUI {
 
     if (snap.modal === 'map') {
       const resolved = getResolvedAnomalyCount(snap.story);
+      const diegeticDir: Record<string, string> = {
+        oakhaven: 'Heart of Valley',
+        crossroads: 'South Road',
+        mill: 'NW · Mire Creek',
+        thornwatch: 'NE · High Crags',
+        barrow: 'SW · Mist Woods',
+        kiln: 'SE · Ash Trench',
+      };
       const lmList = snap.landmarks
         .map((lm) => {
           const done =
@@ -511,7 +520,7 @@ export class GameUI {
             (lm.id === 'barrow' && snap.story.barrowUnlocked) ||
             (lm.id === 'kiln' && snap.story.vesperDefeated);
           return `<div class="item-card ${done ? 'active' : ''}">
-            <div class="item-title"><span>${lm.name}</span><span>${done ? '✓' : `(${lm.x}, ${lm.y})`}</span></div>
+            <div class="item-title"><span>${lm.name}</span><span style="color:var(--muted);font-size:11px">${done ? '✓ Restored' : diegeticDir[lm.id] ?? 'Frontier'}</span></div>
             <div class="item-desc">${lm.desc}</div>
             ${done ? `<button class="btn" data-ft="${lm.x}:${lm.y}:${lm.name}">Fast Travel Here</button>` : ''}
           </div>`;
@@ -699,9 +708,10 @@ export class GameUI {
         </div>
         <div class="card-grid-2">
           <div class="item-card"><div class="item-title">Sun-Berry Hearth Stew</div><div class="item-desc">Full HP + 3 min regen, speed & +15% damage for all co-op Wardens.</div><button class="btn btn-primary" data-cook="stew">Cook (2 Sun-Berry)</button></div>
+          <div class="item-card"><div class="item-title">Iron-Wheat Stamina Loaf</div><div class="item-desc">+25 Max Stamina & +38% faster stamina recovery for 3.5 min!</div><button class="btn btn-primary" data-cook="loaf">Bake (1 Wheat / 12🔥)</button></div>
           <div class="item-card"><div class="item-title">Ember Blade Oil</div><div class="item-desc">Coats weapons in fire (150s) — detonates oiled foes!</div><button class="btn btn-primary" data-cook="fire_oil">Brew (1 Root / 12🔥)</button></div>
           <div class="item-card"><div class="item-title">Frost Blade Oil</div><div class="item-desc">Chills foes & primes devastating Thermal Shatter!</div><button class="btn btn-primary" data-cook="frost_oil">Brew (1 Mint / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil">Brew (1 Wheat / 14🔥)</button></div>
+          <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil">Brew (1 Herb / 14🔥)</button></div>
           <div class="item-card"><div class="item-title">Refill Hearth Flasks</div><div class="item-desc">Refills every Warden's healing flasks.</div><button class="btn" data-cook="flask">Brew (2 Herbs / 10🔥)</button></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px">
@@ -716,7 +726,7 @@ export class GameUI {
       );
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-cook]').forEach((b) => {
         b.onclick = () =>
-          this.actions.cookRecipe(b.dataset.cook as 'stew' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask');
+          this.actions.cookRecipe(b.dataset.cook as 'stew' | 'loaf' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask');
       });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-plant]').forEach((b) => {
         const [plotId, crop] = b.dataset.plant!.split(':');
@@ -730,19 +740,32 @@ export class GameUI {
     if (snap.modal === 'pets') {
       const pb = snap.petBattle;
       if (pb) {
-        // PLAYABLE HEARTH-KIN BEAST SPARRING ARENA!
+        // PLAYABLE HEARTH-KIN BEAST SPARRING ARENA (Clean focused stage — no journal tabs, no NONE enum!)
         const intentLabel =
-          pb.rival.nextIntent === 'heavy'
-            ? '⚠️ Preparing HEAVY CHARGE! (Use Bristle Guard!)'
-            : pb.rival.nextIntent === 'guard'
-              ? '🛡️ Bracing in Guard (Good turn to Cheer!)'
-              : '⚔ Ready to Strike';
+          pb.rivalStaggered
+            ? '★ STAGGERED! (Loses next turn!)'
+            : pb.rival.nextIntent === 'heavy'
+              ? '▲ Preparing HEAVY CHARGE! (Use Bristle Guard!)'
+              : pb.rival.nextIntent === 'guard'
+                ? '◆ Bracing in Guard (Good turn to Cheer!)'
+                : '⚔ Ready to Strike';
+        const elTagColor: Record<string, string> = {
+          fire: '#ff9c2a',
+          water: '#7cc9f5',
+          lightning: '#ffe27a',
+          none: '#cfc8d9',
+        };
+        const burstColor = elTagColor[pb.petElement] ?? '#ff9c2a';
+        const statusBadges = [
+          pb.rivalBurn > 0 ? `<span style="color:#ff9c2a;font-size:10px;font-weight:700">[BURN ${pb.rivalBurn}T]</span>` : '',
+          pb.rivalStaggered ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[STAGGERED]</span>` : '',
+        ].join(' ');
         wrap(
           `Pip's Beast Sparring Ring — Turn ${pb.turn}`,
           `
           <div class="pet-arena-stage">
             <div class="pet-fighter ${pb.lastFlash === 'pet' ? 'flash' : ''}">
-              <b style="color:var(--gold)">${pb.petName} (${pb.petElement.toUpperCase()})</b>
+              <b style="color:var(--gold)">${pb.petName} · <span style="color:${burstColor}">${pb.petElementLabel}</span></b>
               <img src="${this.atlas.getPortraitUrl(pb.petSprite)}" alt="${pb.petName}" />
               <div style="width:100%">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
@@ -751,7 +774,7 @@ export class GameUI {
             </div>
             <div style="font-size:20px;font-weight:900;color:var(--gold)">VS</div>
             <div class="pet-fighter ${pb.lastFlash === 'rival' ? 'flash' : ''}">
-              <b style="color:#eb6c75">${pb.rival.name} (${pb.rival.element.toUpperCase()})</b>
+              <b style="color:#eb6c75">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
               <img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" />
               <div style="width:100%">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
@@ -767,13 +790,14 @@ export class GameUI {
                 </div>`
               : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                   <button class="btn btn-primary" data-pb="strike">⚔ Quick Pounce (+28 Focus)</button>
-                  <button class="btn btn-primary" data-pb="element">🔥 Elemental Burst (35 Focus)</button>
-                  <button class="btn" data-pb="guard">🛡️ Bristle Guard (-65% DMG + Heal)</button>
+                  <button class="btn btn-primary" data-pb="element" style="border-color:${burstColor}">★ ${pb.petBurstName} (35 Focus)</button>
+                  <button class="btn" data-pb="guard">◆ Bristle Guard (-65% DMG + Heal)</button>
                   <button class="btn" data-pb="cheer">♥ Warden Cheer (+Heal & +40% Next Hit)</button>
                 </div>
                 <div style="text-align:center"><button class="btn" id="pb-close">Leave Sparring Ring</button></div>`
           }
-        `
+        `,
+          true
         );
         this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pb]').forEach((b) => {
           b.onclick = () => this.actions.petBattleMove(b.dataset.pb as PetMoveKind);
@@ -881,26 +905,74 @@ export class GameUI {
           </div>`
         : '';
 
+      // Interactive Top-Down Spatial Oakhaven Defense Blueprint SVG!
+      const kindCode: Record<DefenseKind, { ch: string; col: string }> = {
+        watchtower: { ch: 'A', col: '#ffe27a' },
+        flametower: { ch: 'F', col: '#ff8a24' },
+        frostward: { ch: 'I', col: '#8ad8ff' },
+        barricade: { ch: 'B', col: '#c49b6c' },
+        healshrine: { ch: 'H', col: '#93ba6a' },
+        oiltrap: { ch: 'O', col: '#c48f5a' },
+      };
+      const blueprintNodes = snap.defenseNodes
+        .map((n) => {
+          const sx = Math.round(160 + (n.x - 64) * 9.5);
+          const sy = Math.round(92 + (n.y - 64) * 5.8);
+          const sel = n.id === targetNode.id;
+          const info = n.kind ? kindCode[n.kind] : { ch: '+', col: '#7d7588' };
+          const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 7.5) : 0;
+          return `
+            ${rng > 0 ? `<circle cx="${sx}" cy="${sy}" r="${rng}" fill="none" stroke="${info.col}" stroke-opacity="0.24" stroke-dasharray="3 3" />` : ''}
+            <g class="bp-node" data-sel-node="${n.id}" style="cursor:pointer">
+              <circle cx="${sx}" cy="${sy}" r="${sel ? 11 : 9}" fill="${n.kind ? '#2b2238' : '#181321'}" stroke="${sel ? '#ffe07d' : info.col}" stroke-width="${sel ? 2.5 : 1.5}" />
+              <text x="${sx}" y="${sy + 3.5}" text-anchor="middle" fill="${sel ? '#ffe07d' : info.col}" font-size="10" font-family="monospace" font-weight="800">${info.ch}</text>
+            </g>`;
+        })
+        .join('');
+
+      const blueprintHtml = `
+        <div class="defense-blueprint">
+          <svg viewBox="0 0 320 184" width="100%" height="154" aria-label="Oakhaven Defense Blueprint">
+            <rect x="2" y="2" width="316" height="180" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
+            <line x1="160" y1="8" x2="160" y2="176" stroke="#2c2438" stroke-dasharray="4 4" />
+            <line x1="16" y1="92" x2="304" y2="92" stroke="#2c2438" stroke-dasharray="4 4" />
+            <!-- Incoming Raid Approach Arrows -->
+            <text x="16" y="22" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">↘ NW MILL RAID</text>
+            <text x="224" y="22" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">NE KEEP RAID ↙</text>
+            <text x="16" y="170" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">↗ SW BARROW</text>
+            <text x="234" y="170" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">SE KILN ↖</text>
+            <!-- Central Oakhaven Hearthfire -->
+            <circle cx="160" cy="92" r="14" fill="rgba(255,156,42,0.2)" stroke="#ff9c2a" stroke-width="2" />
+            <text x="160" y="95.5" text-anchor="middle" fill="#ffe27a" font-size="9" font-family="monospace" font-weight="800">HEARTH</text>
+            ${blueprintNodes}
+          </svg>
+          <div style="font-size:11px;color:var(--muted);text-align:center">Click any post on the tactical blueprint (or list below) · Selected: <b style="color:var(--gold)">${targetNode.label}</b></div>
+        </div>
+      `;
+
       wrap(
         'Oakhaven Homestead Defenses & Dusk-Tide Siege',
         `
         <div class="stat-bar">
-          <span>🪵 Wood: <b>${snap.inventory.wood}</b></span>
-          <span>⛏ Iron: <b>${snap.inventory.iron}</b></span>
-          <span>🔥 Embers: <b>${snap.inventory.embers}</b></span>
+          <span>Wood: <b>${snap.inventory.wood}</b></span>
+          <span>Iron: <b>${snap.inventory.iron}</b></span>
+          <span>Embers: <b>${snap.inventory.embers}</b></span>
+          <span>Iron-Wheat: <b>${snap.inventory.ironwheat}</b></span>
           <span>Hearth HP: <b>${Math.round(snap.hearthHp)}/${snap.hearthMaxHp}</b></span>
           <span>Posts: <b>${snap.defenseNodes.filter((n) => n.kind).length}/${snap.defenseNodes.length}</b></span>
         </div>
+        ${blueprintHtml}
         <div style="display:flex;gap:5px;flex-wrap:wrap">${nodeSummary}</div>
         ${manageBuiltHtml}
         <div class="card-grid-2">${buildOptions}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-          <button class="btn" id="btn-repair-def">Repair All Structures & Hearth (10🪵)</button>
+          <button class="btn" id="btn-repair-def">Repair Structures & Hearth (10 Wood)</button>
+          <button class="btn" id="btn-reinforce-def">Fortify Barricades +60% HP (1 Iron-Wheat)</button>
           <button class="btn btn-primary" id="btn-start-siege">${snap.story.siegeCleared ? 'Sound Horn — Endless Siege Wave!' : 'Sound Horn — Begin Dusk-Tide Siege!'}</button>
         </div>
       `
       );
-      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-sel-node]').forEach((b) => {
+      this.modalRoot.querySelectorAll<HTMLElement>('[data-sel-node]').forEach((b) => {
         b.onclick = () => this.actions.selectDefenseNode(b.dataset.selNode!);
       });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-build]').forEach((b) => {
@@ -910,6 +982,7 @@ export class GameUI {
       this.bind('#btn-upg-def', () => this.actions.upgradeDefense(targetNode.id));
       this.bind('#btn-dem-def', () => this.actions.demolishDefense(targetNode.id));
       this.bind('#btn-repair-def', () => this.actions.repairAllDefenses());
+      this.bind('#btn-reinforce-def', () => this.actions.reinforceBarricades());
       this.bind('#btn-start-siege', () => this.actions.startSiege(snap.story.siegeCleared));
       return;
     }
@@ -976,10 +1049,11 @@ export class GameUI {
             const active = m.turn === side && m.selectedHandIdx === idx;
             const url = this.atlas.getPortraitUrl(c.sprite);
             return `<button class="sigil-hand-card ${active ? 'selected' : ''}" data-hand="${side}:${idx}">
-              ${url ? `<img src="${url}" style="width:30px;height:30px;object-fit:contain;image-rendering:pixelated" alt="" />` : ''}
-              <div>
-                <div style="font-weight:700;color:${side === 0 ? '#7db0eb' : '#eb6c75'}">${c.name} ${EL_ICON[c.element]}</div>
-                <div style="font-family:var(--font-mono);color:var(--gold);font-size:10px">N:${formatRank(c.top)} E:${formatRank(c.right)} S:${formatRank(c.bottom)} W:${formatRank(c.left)}</div>
+              <div class="sigil-mini-ranks">${formatRank(c.top)}<br/>${formatRank(c.left)}·${formatRank(c.right)}<br/>${formatRank(c.bottom)}</div>
+              ${url ? `<img src="${url}" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated" alt="" />` : ''}
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;color:${side === 0 ? '#7db0eb' : '#eb6c75'};font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.name}</div>
+                <div style="font-size:10px;color:var(--muted)">Tier ${c.tier} ${EL_ICON[c.element]}</div>
               </div>
             </button>`;
           })
@@ -1115,6 +1189,7 @@ export class GameUI {
             <input type="text" id="webrtc-code" value="${snap.net.roomCode || 'HEARTH-404'}" maxlength="16" style="width:150px" />
             <button class="btn btn-primary" id="webrtc-host">Host Room</button>
             <button class="btn" id="webrtc-join">Join Room</button>
+            <button class="btn" id="webrtc-copy">Copy Code</button>
             ${snap.net.connected ? `<button class="btn btn-danger" id="webrtc-leave">Disconnect</button>` : ''}
           </div>
         </div>
@@ -1131,6 +1206,10 @@ export class GameUI {
       this.bind('#webrtc-join', () => {
         const val = this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? '';
         this.actions.joinWebRTC(val);
+      });
+      this.bind('#webrtc-copy', () => {
+        const val = this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? 'HEARTH-404';
+        navigator.clipboard?.writeText(val).catch(() => {});
       });
       this.bind('#webrtc-leave', () => this.actions.leaveWebRTC());
       return;
@@ -1220,6 +1299,7 @@ export class GameUI {
           <div class="item-card">
             <div class="item-title">Audio & Game Feel</div>
             <label style="font-size:11px">Master Volume (${Math.round(snap.settings.masterVolume * 100)}%)<input type="range" id="s-master" min="0" max="1" step="0.05" value="${snap.settings.masterVolume}" style="width:100%" /></label>
+            <label style="font-size:11px">SFX Volume (${Math.round(snap.settings.sfxVolume * 100)}%)<input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${snap.settings.sfxVolume}" style="width:100%" /></label>
             <label style="font-size:11px">Music Volume (${Math.round(snap.settings.musicVolume * 100)}%)<input type="range" id="s-music" min="0" max="1" step="0.05" value="${snap.settings.musicVolume}" style="width:100%" /></label>
             <label style="font-size:11px">Screen Shake (${Math.round(snap.settings.screenShake * 100)}%)<input type="range" id="s-shake" min="0" max="1" step="0.1" value="${snap.settings.screenShake}" style="width:100%" /></label>
           </div>
@@ -1256,11 +1336,12 @@ export class GameUI {
         const next = order[(order.indexOf(snap.settings.pixelScaleMode) + 1) % order.length];
         this.actions.updateSetting('pixelScaleMode', next);
       });
-      const bindRange = (sel: string, k: 'masterVolume' | 'musicVolume' | 'screenShake') => {
+      const bindRange = (sel: string, k: 'masterVolume' | 'sfxVolume' | 'musicVolume' | 'screenShake') => {
         const el = this.modalRoot.querySelector<HTMLInputElement>(sel);
         if (el) el.oninput = () => this.actions.updateSetting(k, parseFloat(el.value));
       };
       bindRange('#s-master', 'masterVolume');
+      bindRange('#s-sfx', 'sfxVolume');
       bindRange('#s-music', 'musicVolume');
       bindRange('#s-shake', 'screenShake');
     }
