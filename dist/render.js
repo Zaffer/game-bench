@@ -1,3 +1,4 @@
+import {threads} from './packs.js'
 import {drawFarewell} from './edda.js'
 import {drawSurf,pinMarker,releaseLight} from './court.js'
 import {ship,rigging,wheel} from './ferry.js'
@@ -140,7 +141,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -341,16 +342,11 @@ export class View{
        for(let j=-1;j<=1;j++)diamond(g,x+j*8,y-9-round(7*Math.sin(t*3+j*2)),'#9dfaff')
      }
      if(m.state==='wind')warn(g,m,x,y,L,T,surge,oval,glow)
-     if(m.state==='stun'){
-       for(let j=0;j<3;j++){
-         let a=t*6+j*tau/3
-         diamond(g,round(x+cos(a)*12),round(y-(m.kind==='warden'?64:32)+sin(a)*3),'#ffea90')
-       }
-     }
      if(m.state==='brace')oval(g,x,y-8,16,'#ffe591aa',.78,2)
    }
    for(const v of s.surges)surge(g,X(v),Z(v),v.r,1-v.time/v.total)
    for(const v of s.waves)oval(g,X(v),Z(v),v.r,'#ff805f',Y,4)
+   threads(g,s,L,T,Y,glow,oval)
    items.sort((a,b)=>a.y-b.y)
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
@@ -456,7 +452,15 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='wake'){
+     if(f.type==='sever'||f.type==='crash'){
+       const violet=f.type==='sever'
+       glow(g,x,y,37,violet?'210,91,255':'255,175,93',.56)
+       for(let j=0;j<16;j++){
+         const a=j*8.42,r=13+k*(24+9*cos(j*2.7))
+         g.fillStyle=violet?(j%2?'#f9aaff':'#fff2fc'):(j%2?'#ffc86e':'#fff8a2')
+         g.fillRect(round(x+r*cos(a)),round(y+r*Y*sin(a)-12*sin(k*3.14)),2,3)
+       }
+     }else if(f.type==='wake'){
        oval(g,x,y+9,8+k*33,'#abfaff',Y,2)
        for(let i=0;i<10;i++){
          let a=i*4.8,h=5+21*(.5+.5*sin(i*31))
@@ -551,6 +555,17 @@ export class View{
      g.fillStyle='#060915de';g.fillRect(x-7,y-8,15,10)
      g.fillStyle=colors[id];g.font='bold 9px Harbor';g.textAlign='center'
      g.fillText('P'+(id+1),x,y)
+   }
+   for(const m of s.mobs)if(m.state==='stun'&&visible(m,96)){
+     const x=X(m),y=Z(m)-(m.kind==='maw'||m.kind==='warden'||m.kind==='siren'?70:m.kind==='heron'?62:m.elite?55:43)
+     for(let j=0;j<3;j++){
+       const a=j*tau/3+t*6
+       const u=round(x+cos(a)*11),v=round(y+sin(a)*3)
+       diamond(g,u,v,'#291c36')
+       g.fillStyle='#ffe27e'
+       g.fillRect(u-2,v,5,1);g.fillRect(u,v-2,1,5)
+       g.fillStyle='#fffee4';g.fillRect(u,v,1,1)
+     }
    }
    if(currentPin)pinMarker(g,currentPin,L,T,t)
    for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))

@@ -54,7 +54,7 @@ driver="""count=>{
  }
  return stats
 }"""
-for w,h in [(928,522),(1280,720),(1920,1080),(844,390),(2560,1080),(390,844)]:
+for w,h in [(928,522),(1280,720),(1920,1080),(844,390),(2560,1080),(390,844),(3840,2160),(3440,1440)]:
  p.set_viewport_size(dict(width=w,height=h))
  for count in [2,4]:
   m=p.evaluate(driver,count)

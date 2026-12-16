@@ -1,0 +1,21 @@
+from browser import *
+for w,h in [(1920,1080),(3840,2160),(3440,1440),(1024,576),(1280,720)]:
+ p=connect(w,h,False,True)
+ snap(p,'entrance'+str(w))
+ p.keyboard.press('Enter')
+ p.keyboard.press('Escape');p.keyboard.press('Escape')
+ snap(p,'harbor'+str(w),500)
+ p.evaluate('testing.forge(0)')
+ snap(p,'smith'+str(w))
+ p.keyboard.press('Escape')
+ p.keyboard.press('m')
+ snap(p,'chart'+str(w))
+ p.keyboard.press('Escape')
+ p.keyboard.press('i')
+ snap(p,'satchel'+str(w))
+ p.keyboard.press('Escape')
+ p.keyboard.press('Escape')
+ snap(p,'paused'+str(w))
+ p.close()
+browser.close();pw.stop()
+assert not errors,errors

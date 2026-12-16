@@ -1,3 +1,4 @@
+import {covered,hear,hunt,tetherStep,collision} from './packs.js'
 import {pins,takeStrain,undertow,brace} from './court.js'
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
@@ -295,6 +296,13 @@ function damage(s,m,n,dir,k=50){
    if(m.state==='wind'||m.state==='rush')n=Math.ceil(n*.56)
    if(m.state==='stun')n=Math.ceil(n*1.24)
  }
+ if(m.guardedBy){
+   n=Math.ceil(n*.31)
+   if(!m.deflect||s.t-m.deflect>.35){
+     m.deflect=s.t
+     emit(s,'block',m)
+   }
+ }
  if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
  m.hp-=n;m.flash=.12
  if(m.kind==='warden'&&m.freed!==2){
@@ -513,6 +521,7 @@ function playerStep(s,a,i,dt){
  const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)
  a.move=len
  if(len){
+  a.heading=dir
   let [ux,uy]=unit(dx,dy)
   move(a,ux*len*dt*speed,uy*len*dt*speed,p.tide)
   a.walk+=dt*len;a.step-=dt
@@ -530,8 +539,8 @@ function wind(s,m,type,time,dir){
  emit(s,'danger',m)
 }
 function enemyStep(s,m,team,dt){
- const boss=m.kind==='warden',hound=m.kind==='hound',wisp=m.kind==='wisp'
- const angler=m.kind==='maw',siren=m.kind==='siren',heron=m.kind==='heron'
+ const boss=m.kind==='warden',wisp=m.kind==='wisp'
+ const angler=m.kind==='maw',siren=m.kind==='siren',pack=!boss&&!siren&&!angler
  const rage=(boss||siren||angler)&&m.hp<m.max*.5
  const speed=m.speed*(m.elite?1.13:1)*(rage?1.35:1)
  m.move=0;m.attack=0
@@ -542,6 +551,10 @@ function enemyStep(s,m,team,dt){
   if(dist<d){d=dist;target=a}
  }
  if(d>350&&m.state==='idle')return
+ if(pack&&target&&(d<234||m.state!=='idle')){
+   target=covered(s,m,team,target,d)
+   d=D(m,target)
+ }
  const close=team.filter(a=>Math.abs(a.x-m.x)<400&&D(m,a)<420).length
  const max=Math.round(m.base*(1+Math.max(0,close-1)*(angler?1.02:boss?.82:.66)))
  if(max!==m.max){
@@ -617,7 +630,7 @@ function enemyStep(s,m,team,dt){
    }
  }
  if(m.state==='idle'){
-   if(d>(m.group?275:175)){
+   if(pack?d>275||!hear(s,m,d):d>(m.group?275:175)){
     if(m.timer<0){
      m.face=D(m,home)>46?angle(m,home):m.face+2.1
      m.timer=1.7+(m.id%4)*.34
@@ -625,6 +638,7 @@ function enemyStep(s,m,team,dt){
     if(m.timer<.8)drift(m.face,speed*.4)
     return
    }
+   if(pack)m.alert=s.t
    setState(m,'hunt',.2)
  }
  if(m.state==='stun'||m.state==='rest'){
@@ -632,8 +646,9 @@ function enemyStep(s,m,team,dt){
    if(m.timer<=0)setState(m,'hunt',.12)
    return
  }
+ if(m.state==='weave')return
  if(m.state==='brace'){
-   if(m.timer<=0)wind(s,m,'claw',.48,m.face)
+   if(m.timer<=0)wind(s,m,'claw',.54,m.face)
    return
  }
  if(m.state==='lure'){
@@ -697,7 +712,10 @@ function enemyStep(s,m,team,dt){
   return
  }
  if(m.state==='rush'){
+   const x=m.x,y=m.y
    m.attack=.56;drift(m.face,rushSpeed(m))
+   const forward=(m.x-x)*Math.cos(m.face)+(m.y-y)*Math.sin(m.face)
+   if(m.kind==='hound'&&collision(s,m,damage,forward<dt*rushSpeed(m)*.48))return
    for(const a of team)if(D(a,m)<rushRadius(m))hurt(s,a,m.power)
    if(m.timer<=0)setState(m,'rest',boss?.73:.85)
    return
@@ -714,21 +732,11 @@ function enemyStep(s,m,team,dt){
      else if(d>60)wind(s,m,'charge',.51,dir)
      else wind(s,m,'bite',.6,dir)
    }else drift(dir,speed)
- }else if(heron){
-  if(m.timer<-.37&&d<162){
-    m.landX=target.x;m.landY=target.y
-    wind(s,m,'dive',.67,dir)
-  }else drift(dir+(d>141?.55:1.74)*sign,speed)
  }else if(siren){
   if(m.timer<0&&d<234){
    m.turn++
    wind(s,m,m.turn%3===0?'tide':m.turn%3===2?'breakers':'shoot',rage?.65:.85,dir)
   }else drift(dir+(d>166?.82:d<102?2.28:1.5)*sign,speed)
- }else if(wisp){
-  if(m.timer<=0&&d<190){
-   const lead=target.move?Math.min(d*.36,46):0
-   wind(s,m,'shoot',.74,angle(m,{x:target.x+lead*Math.cos(target.face),y:target.y+lead*Math.sin(target.face)}))
-  }else drift(dir+(d<88?2.54:d<145?1.35:.4)*sign,speed)
  }else if(boss){
   if(m.locked){brace(s,m,dt,target,wind,emit);return}
   if(m.timer<=0&&d<172){
@@ -738,17 +746,11 @@ function enemyStep(s,m,team,dt){
    else if(d>74)wind(s,m,'charge',.71,dir)
    else wind(s,m,'sweep',rage?.55:.8,dir)
   }else drift(dir,speed)
- }else if(hound){
-   if(d<113&&m.timer<-.24)wind(s,m,'charge',.52,dir)
-   else drift(dir+(d>92?.55:1.32)*sign,speed)
- }else if(d<40&&m.timer<0){
-   if(m.turn++%2===0)setState(m,'brace',.33)
-   else wind(s,m,'claw',.56,dir)
- }else drift(dir,speed)
+ }else if(hunt(s,m,target,drift,wind,speed))return
  // Maintain space between members of the pack.
  for(const o of s.mobs){
-   if(o===m||Math.abs(o.x-m.x)>36)continue
-   const l=D(m,o),overlap=radius(m)+radius(o)+4-l
+   if(o===m||Math.abs(o.x-m.x)>60||o.hp<=0)continue
+   const l=D(m,o),overlap=radius(m)+radius(o)+(pack?26:4)-l
    if(overlap>0&&l>.1)move(m,(m.x-o.x)/l*overlap*dt*6,(m.y-o.y)/l*overlap*dt*6,s.p.tide)
  }
 }
@@ -824,6 +826,7 @@ export function tick(s,inputs,dt){
  projectiles(s,team,dt)
  undertow(s,team,dt,hurt,emit)
  updateFox(s,team,dt,damage,maxHP(p))
+ tetherStep(s,team,damage)
  s.mobs=s.mobs.filter(m=>m.hp>0)
  if(s.chord<12&&s.t-s.ceremony>1.72+s.chord*1.33){
    emit(s,'crystal'+tones[s.chord++%4],lio)

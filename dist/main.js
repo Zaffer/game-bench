@@ -547,6 +547,10 @@ function events(list){
      save();audio.play('win')
      if(below(s.players[crew.id]))sheet('prism','The storm lens','<p>Behind the Angler’s lure, you find the first lighthouse lens. Its three facets still hold a charge.</p><p><em>Each flare now splits into three bolts.</em> The whole crew shares the lens.</p>',[['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']],resume)
    }
+   else if(e.type==='sever'&&near){
+     audio.play('parry')
+     notice(e.player!=null?'Thread cut · Your next strike is stronger':'The wisp’s shield breaks!',1850)
+   }
    else if(e.type==='secured'){save();audio.play('win')}
    else if(e.type==='catch'){
      const label=indexFish(e.spot).name
@@ -566,7 +570,7 @@ function events(list){
     save()
     if(e.first)seeEdda(e)
     else{notice('Echo defeated · Depth '+s.p.depth);audio.play('win')}
-   }else if(near||e.type==='bell')audio.play(({perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
+   }else if(near||e.type==='bell')audio.play(({weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function snapshot(){
@@ -644,7 +648,7 @@ window['brinewake:status']=()=>{
    players:party(s).map(b=>({...xy(b),seat:b.id,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<300).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
-     intent:m.state,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
+     intent:m.state,shielded:!!m.guardedBy,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
    nearby:features.filter(f=>D(a,f)<185&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
