@@ -1,8 +1,9 @@
 # Brinewake
 
-Run through a static HTTP server in Chrome. The title screen accepts Enter or controller A. Continue restores lasting progress at Gullhaven. Save data lives only in localStorage under brinewake:save and preferences under brinewake:options. Use a fresh browser context for a new run.
+Run through a static HTTP server in Chrome. The title screen accepts Enter or controller A. Continue restores lasting progress at Gullhaven. Save data lives only in localStorage under brinewake:save and preferences under brinewake:options and custom controls under brinewake:keys. Use a fresh browser context for a new run.
 
 ## Playing
+These are the default bindings. Settings → Controls shows current keys, allows changing either keyboard seat or gamepad actions, and provides stick dead zone and vibration options. Menu navigation always uses the default controls.
 * WASD moves. Hold W+A or W+D to follow the upper isometric roads. J holds auto-aimed sword strikes and K fires lantern flares. Left and right mouse buttons aim manually. Space dashes in your travel direction, Q drinks a flask, E interacts. Release and tap strike as the warning flashes gold to interrupt it. Time a fresh strike to reflect a projectile. A held heavy finisher can block a bolt. M opens the sea chart, I the pack, Esc pauses. F toggles fullscreen. Use arrows and Enter to choose menu items.
 * Controller left stick moves, right aims, X and Y strike and fire, B dashes, LB heals, A interacts, View opens the chart, D-pad up opens the pack, Start pauses. Extra controllers join with Start. Hold Enter in the field to add a second keyboard player. If the crew separates, the camera splits automatically until the players regroup. P2 opens their pack with O and chart with P. See Play Together for their other keys.
 * On a touch display use the left thumbstick, sword, star, chevrons, flask and diamond buttons. Tap the on-screen prompt to interact.

@@ -1,3 +1,4 @@
+import {bindingNames,pretty} from './bindings.js'
 import {prime} from './terrain.js'
 import {prices,projects,repaired,workCommands,destinations,blends,teaOf} from './works.js'
 import {restoreProgress,options} from './storage.js'
@@ -73,6 +74,7 @@ const crew=new Crew({
 })
 let viewingGuest=false,menuSeat=0,receipt=0
 const controls=new Controls({
+ layout:read('keys'),deadzone:opt.deadzone,
  menu:()=>!!screen||crew.visible,guest:()=>guest,
  inviteHint:()=>notice(guest?'Host manages local seats':'Hold Enter to add a keyboard player',1800),
  online:()=>crew.visible,nav,unlock:()=>audio.unlock(),mode:legend,
@@ -158,6 +160,7 @@ function navAction(){
  actions[selection]?.()
 }
 function sheet(key,heading,body,items,exit,start=0){
+ controls.capture=null
  screen=key;back=exit;$('#prologue').hidden=true
  $('#notice').classList.remove('show')
  controls.clear()
@@ -192,6 +195,7 @@ function nav(k,seat=0){
  if(k==='accept')navAction()
 }
 function title(){
+ controls.capture=null
  prime(progress?.tide||0,opt.zoom)
  if(playing)save()
  quit=true;crew.close();quit=false
@@ -226,6 +230,7 @@ function begin(){
  if(first)prologue()
 }
 function resume(){
+ controls.capture=null
  menuSeat=crew.id
  screen='';back=null;actions=[];$('#modal').hidden=true
  controls.clear();legend()
@@ -256,9 +261,51 @@ function reset(){
   ['Keep my save',settings,'back'],['Erase & begin',()=>{progress=null;begin()},'sword']
  ],settings)
 }
+const deviceNames={keyboard:'Player one keys',second:'Player two keys',pad:'Controller'}
+function remap(device,exit,idx=0){
+ const pad=device==='pad'
+ const items=Object.keys(controls.profile[device]).map((action,i)=>{
+   const val=pretty(controls.profile[device][action])
+   return [bindingNames[action],()=>{
+     const cancel=()=>remap(device,exit,i)
+     const text=pad?'Press a face button, shoulder button, trigger or stick click. Start cancels.':'Press a new key. Escape cancels.'
+     sheet('listen',bindingNames[action],'<p>'+text+'</p><p class="tip">If already assigned to this player, the two actions swap.</p>',[['Cancel',cancel,'back']],cancel)
+     controls.capture={device,apply:code=>{
+       const problem=controls.rebind(device,action,code)
+       if(problem){notice(problem);return}
+       write('keys',controls.profile)
+       cancel()
+     }}
+   },null,val]
+ })
+ if(pad)items.push(['Stick dead zone',()=>{
+    const levels=[.1,.16,.23,.3]
+    controls.deadzone=opt.deadzone=levels[(levels.indexOf(controls.deadzone)+1)%levels.length]
+    mix();remap(device,exit,8)
+ },null,Math.round(controls.deadzone*100)+'%'])
+ if(pad)items.push(['Vibration',()=>{
+    opt.vibration=!opt.vibration
+    mix()
+    if(opt.vibration)controls.vibrate(0,{type:'parry'})
+    remap(device,exit,9)
+ },null,opt.vibration?'On':'Off'])
+ const reset=()=>sheet('reset','Default controls','<p>Restore both keyboard layouts, controller buttons and stick sensitivity?</p>',[
+   ['Keep my controls',()=>remap(device,exit),'back'],
+   ['Reset controls',()=>{
+     controls.reset();opt.vibration=true;opt.deadzone=controls.deadzone=.16;mix()
+     write('keys',controls.profile);remap(device,exit)
+   },'settings']
+ ],()=>remap(device,exit))
+ items.push(['Reset all controls',reset,'settings'],['Back',exit,'back'])
+ const text=pad?'Button names use the standard layout. Start, View and D-pad shortcuts stay fixed.':'Pick a field action to change its key. Arrow keys, Enter and Escape always navigate menus.'
+ sheet('bindings',deviceNames[device],'<p class="tip">'+text+'</p>',items,exit,idx)
+}
 function help(exit){
  const rows=Object.keys(binds.keyboard).map(key=>'<span>'+key.toUpperCase()+'</span><span>'+binds.keyboard[key]+'</span><span>'+binds.pad[key]+'</span>').join('')
- sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Release and tap strike at the gold flash to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[['Back',exit,'back']],exit)
+ sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Release and tap strike at the gold flash to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[
+   ...Object.entries(deviceNames).map(([device,name])=>[name,()=>remap(device,()=>help(exit)),'settings']),
+   ['Back',exit,'back']
+ ],exit)
 }
 function together(){
  const exit=playing?pause:title
@@ -274,7 +321,7 @@ function together(){
   },'exit'])
  }
  items.push(['Online crew',()=>crew.open(),'anchor'],['Back',exit,'back'])
- sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or hold Enter on a keyboard.</p><p>P2 uses arrows to move, / to strike, period to flare, comma to dash, Enter to interact and right Shift to heal. O opens their pack and P their chart. Move apart to split the view.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
+ sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or hold Enter on a keyboard.</p><p>P2 · '+binds.second.move+' to move, '+binds.second.hit+' to strike, '+binds.second.flare+' to flare, '+binds.second.dash+' to dash, '+binds.second.use+' to interact and '+binds.second.heal+' to heal. Pack on '+binds.second.pack+', chart on '+binds.second.map+'. Move apart to split the view.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
 }
 function sendAction(cmd,id=crew.id){
  if(guest)crew.send(0,{cmd,receipt:++receipt})
@@ -423,6 +470,8 @@ function reunion(id){
 }
 function events(list){
  for(const e of list){
+   const seat=e.owner??e.player
+   if(opt.vibration&&seat!=null&&(!guest||seat===crew.id))controls.vibrate(guest?0:seat,e)
    const x=(e.x-view.cx)/240,near=view.dispatch(e)
    if(e.type==='message')notice(e.text,3900)
    else if(e.type==='descent'&&localIds().includes(e.player)){

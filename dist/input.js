@@ -1,17 +1,11 @@
 import {icon} from './icons.js'
 import {Y} from './world.js'
 
-const one={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',KeyJ:'hit',KeyK:'flare',KeyE:'use',Space:'dash',ShiftLeft:'dash',KeyQ:'heal'}
-const two={ArrowUp:'up',ArrowLeft:'left',ArrowDown:'down',ArrowRight:'right',Numpad1:'hit',Numpad2:'flare',Numpad3:'dash',Numpad0:'use',Numpad4:'heal',Slash:'hit',Period:'flare',Comma:'dash',Enter:'use',ShiftRight:'heal'}
-const otherMenu={KeyO:'pack',KeyP:'map',Numpad5:'pack',Numpad6:'map'}
-const nav={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowUp:'up',ArrowDown:'down',Enter:'accept',Space:'accept',KeyJ:'accept',Escape:'back',Backspace:'back',KeyM:'map',KeyI:'pack',Tab:'pack'}
+import {fromSave,configured,describe,assign} from './bindings.js'
+export {binds} from './bindings.js'
+const nav={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowUp:'up',ArrowDown:'down',Enter:'accept',Space:'accept',KeyJ:'accept',Escape:'back',Backspace:'back',Tab:'pack'}
+const pulses={perfect:[65,.1,.65],parry:[85,.21,.6],hurt:[105,.42,.2],down:[220,.56,.16],catch:[150,.25,.42],swing:[42,.15,.18],dash:[35,0,.24],fish:[56,0,.5]}
 const names={hit:'Strike',dash:'Dash',flare:'Flare',use:'Use',heal:'Heal'}
-export const binds={
- keyboard:{move:'WASD',aim:'Mouse',hit:'J',dash:'Space',flare:'K',use:'E',heal:'Q',map:'M',pack:'I',menu:'Esc'},
- second:{move:'Arrows',aim:'Auto',hit:'/',dash:',',flare:'.',use:'Enter',heal:'R Shift'},
- pad:{move:'L stick',aim:'R stick',hit:'X / RT',dash:'B',flare:'Y / LT',use:'A',heal:'LB',map:'View',pack:'D-pad ↑',menu:'Start'},
- touch:{move:'Left thumb',aim:'Auto',hit:'Sword',dash:'Chevrons',flare:'Star',use:'Diamond',heal:'Flask',map:'Map',pack:'Pack',menu:'Menu'}
-}
 export class Controls{
  constructor(api){
    this.api=api
@@ -20,34 +14,45 @@ export class Controls{
    this.pending={};this.slots={};this.prev={}
    this.mouse={x:0,y:0,hit:false,flare:false}
    this.stick={x:0,y:0}
-   this.ignore=new Set()
+   this.profile=fromSave(api.layout)
+   this.deadzone=api.deadzone||.16
+   this.setup()
+   this.keys=new Map()
    window.addEventListener('keydown',e=>{
     if(api.online()||e.ctrlKey||e.metaKey||e.altKey)return
     const k=e.code
     if(e.repeat)return
-    if(!nav[k]&&!one[k]&&!two[k]&&!otherMenu[k]&&k!=='KeyF')return
-    e.preventDefault();api.unlock()
-    if(!two[k]||!this.slots.second||api.menu())this.selectMode('keyboard')
-    if(otherMenu[k]&&this.slots.second){api.nav(otherMenu[k],this.slots.second);return}
-    if(k==='KeyF'){api.nav('full');return}
-    if(api.menu()){if(nav[k])api.nav(nav[k]);return}
-    if(nav[k]&&['map','pack','back'].includes(nav[k])){api.nav(nav[k]);return}
-    const device=one[k]?'keyboard':'second'
-    const what=one[k]||two[k]
-    if(device==='second'&&this.slots.second==null){
-      if(k==='Enter'){
-        this.joinKey=setTimeout(()=>{
-          if(!api.menu()&&this.slots.second==null)api.join('second')
-          this.joinKey=null
-        },560)
-        return
-      }
-      if(what&&['left','right','up','down'].includes(what)){
-        this.held.keyboard[what]=true
-      }
+    if(this.capture){
+      e.preventDefault()
+      if(k==='Escape')api.nav('back')
+      else if(this.capture.device!=='pad')this.capture.apply(k)
       return
     }
-    if(what)this.press(device,what)
+    const binding=this.bindings.get(k)
+    if(!binding&&!nav[k]&&k!=='KeyF')return
+    e.preventDefault();api.unlock()
+    const [device,what]=binding||[]
+    if(device!=='second'||!this.slots.second||api.menu())this.selectMode('keyboard')
+    if(k==='KeyF'){api.nav('full');return}
+    if(api.menu()){
+      const command=nav[k]||(['map','pack'].includes(what)?what:null)
+      if(command)api.nav(command)
+      return
+    }
+    if(nav[k]==='back'){api.nav('back');return}
+    if(k==='Enter'&&this.slots.second==null){
+      this.joinKey=setTimeout(()=>{
+        if(!api.menu()&&this.slots.second==null)api.join('second')
+        this.joinKey=null
+      },560)
+      return
+    }
+    if(device==='second'&&this.slots.second==null){
+      if(k.startsWith('Arrow'))this.keyDown(k,'keyboard',nav[k])
+      return
+    }
+    if(['map','pack'].includes(what)){api.nav(what,this.slots[device]||0);return}
+    if(what)this.keyDown(k,device,what)
    })
    window.addEventListener('keyup',e=>{
     const k=e.code
@@ -55,11 +60,12 @@ export class Controls{
       clearTimeout(this.joinKey);this.joinKey=null
       if(!api.menu())api.inviteHint()
     }
-    if(one[k])delete this.held.keyboard[one[k]]
-    if(two[k]){
-      delete this.held.second[two[k]]
-      if(k.startsWith('Arrow')&&this.slots.second==null)delete this.held.keyboard[two[k]]
-    }
+    const mapping=this.keys.get(k)
+    if(!mapping)return
+    this.keys.delete(k)
+    const [device,action]=mapping
+    for(const [d,a] of this.keys.values())if(d===device&&a===action)return
+    delete this.held[device][action]
    })
    const canvas=document.querySelector('#sea')
    canvas.oncontextmenu=e=>e.preventDefault()
@@ -84,6 +90,23 @@ export class Controls{
    window.addEventListener('blur',()=>{this.clear();api.blur()})
    this.touchUI()
  }
+ keyDown(code,device,action){
+   this.keys.set(code,[device,action])
+   this.press(device,action)
+ }
+ setup(){
+   this.bindings=configured(this.profile)
+   this.pad=Object.entries(this.profile.pad).map(([action,j])=>[j,action.replace('2','')])
+   describe(this.profile)
+ }
+ rebind(device,action,code){
+   const problem=assign(this.profile,device,action,code)
+   if(!problem)this.setup()
+   return problem
+ }
+ reset(){
+   this.profile=fromSave(null);this.setup()
+ }
  selectMode(mode){if(this.mode!==mode){this.mode=mode;this.api.mode(mode)}}
  buffer(d,k){
   if(!this.pending[d])this.pending[d]={}
@@ -94,6 +117,7 @@ export class Controls{
    if(k in names)this.buffer(d,k)
  }
  clear(){
+   this.keys.clear()
    clearTimeout(this.joinKey);this.joinKey=null
    this.held={keyboard:{},second:{},touch:{}}
    this.mouse.hit=this.mouse.flare=false
@@ -128,10 +152,21 @@ export class Controls{
      document.querySelector('#knob').style.transform=''
    }
  }
+ vibrate(seat,event){
+   const pulse=pulses[event.type]
+   if(!pulse||event.type==='swing'&&!event.heavy||document.hidden)return
+   const [duration,strongMagnitude,weakMagnitude]=pulse
+   for(const key in this.slots){
+     if(this.slots[key]!==seat||!key.startsWith('pad'))continue
+     const motor=navigator.getGamepads?.()[Number(key.slice(3))]?.vibrationActuator
+     if(!motor?.playEffect)continue
+     try{motor.playEffect('dual-rumble',{duration,startDelay:0,strongMagnitude,weakMagnitude})?.catch(()=>{})}catch{}
+   }
+ }
  poll(){
    const pads=navigator.getGamepads?.()||[]
    for(const device in this.slots)if(device.startsWith('pad')&&!pads[+device.slice(3)]){
-     this.api.leave(device);delete this.slots[device];delete this.prev[device]
+     this.api.leave(device);delete this.slots[device];delete this.prev[device];delete this.pending[device];delete this.held[device]
    }
    for(const pad of pads){
     if(!pad?.connected)continue
@@ -147,6 +182,15 @@ export class Controls{
       if(!Object.keys(this.slots).some(id=>id.startsWith('pad'))&&(menu||!b[9]||this.api.guest()))this.slots[d]=0
       if(this.slots[d]===0||menu)this.selectMode('pad')
     }
+    if(this.capture){
+      this.prev[d]=b
+      if(tap(9)||tap(1)&&this.capture.device!=='pad')this.api.nav('back')
+      else if(this.capture.device==='pad'){
+        const j=pad.buttons.findIndex((button,i)=>button.pressed&&tap(i))
+        if(j!==-1)this.capture.apply(j)
+      }
+      continue
+    }
     if(menu){
       const key=tap(12)?'up':tap(13)?'down':tap(14)?'left':tap(15)?'right':tap(0)?'accept':tap(1)||tap(9)?'back':null
       if(key)this.api.nav(key)
@@ -157,12 +201,12 @@ export class Controls{
       if(tap(8))this.api.nav('map',this.slots[d])
       if(tap(12)&&pad.buttons[12]?.pressed)this.api.nav('pack',this.slots[d])
       const h=this.held[d]={}
-      for(let [j,k] of [[0,'use'],[1,'dash'],[2,'hit'],[3,'flare'],[4,'heal'],[5,'dash'],[6,'flare'],[7,'hit']]){
+      for(let [j,k] of this.pad){
         if(tap(j))this.press(d,k)
         else if(b[j]&&(k==='hit'||k==='flare'))h[k]=true
       }
-      h.x=Math.abs(x)>.16?x:(+!!b[15]- +!!b[14])
-      h.y=Math.abs(y)>.16?y:(+!!pad.buttons[13]?.pressed- +!!pad.buttons[12]?.pressed)
+      h.x=Math.abs(x)>this.deadzone?x:(+!!b[15]- +!!b[14])
+      h.y=Math.abs(y)>this.deadzone?y:(+!!pad.buttons[13]?.pressed- +!!pad.buttons[12]?.pressed)
       if(Math.hypot(u,v)>.32)h.aim=Math.atan2(v/Y,u)
     }
     this.prev[d]=b

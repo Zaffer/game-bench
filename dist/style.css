@@ -176,3 +176,20 @@ canvas.bordered{border:1px solid #151223}
  .sheet:is(.board,.garden,.passages) nav .row{min-height:2.75em}
  .sheet:is(.board,.garden,.passages,.reunion) h2{font-size:1.4rem;margin:.1em 0 .32em}
 }
+.sheet.bindings{width:min(32rem,91vw)}
+@media(min-width:540px){
+ .sheet.bindings nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.35em}
+}
+@media(orientation:landscape) and (max-height:530px){
+ .sheet.bindings .row{font-size:.88rem;min-height:2.25em}
+ .sheet.bindings{width:min(43rem,91vw)}
+ .sheet.bindings h2{font-size:1.25em;margin-block:.14em}
+ .sheet.controls{grid-template-columns:1fr 1fr}
+ .sheet.controls nav{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:0 1.45em}
+}
+@media(min-width:760px) and (min-height:530px){
+ .sheet.controls{width:min(38rem,91vw);display:grid;grid-template-columns:1.1fr 1fr;column-gap:2em}
+ .sheet.controls h2,.sheet.controls nav{grid-column:1/3}
+ .sheet.controls .bindingGrid{grid-column:1;grid-row:2/4}
+ .sheet.controls nav{display:grid;grid-template-columns:1fr 1fr;column-gap:1.5em;margin-top:1em}
+}

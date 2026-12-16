@@ -61,7 +61,7 @@ export class Hud{
      const other=target(s,player)
      if(other){
        const label=player.fish?player.fish.time>=player.fish.wait?'Reel now!':'Watch the float…':other.name
-       prompts+='<div class="otherPrompt" style="'+anchor(player,true)+'color:'+colors[seat]+'">P'+(seat+1)+' <kbd>'+(device==='second'?'Enter':'A')+'</kbd> '+label+'</div>'
+       prompts+='<div class="otherPrompt" style="'+anchor(player,true)+'color:'+colors[seat]+'">P'+(seat+1)+' <kbd>'+(device==='second'?binds.second.use:binds.pad.use)+'</kbd> '+label+'</div>'
      }
    }
    this.set('#context',prompts)

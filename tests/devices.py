@@ -2,10 +2,11 @@ from browser import *
 def padtest():
  p=connect(debug=True)
  p.evaluate('''()=>{
- window.pads=[]
+ window.pads=[];window.rumbles=[]
  window.add=()=>{
    const buttons=Array.from({length:17},()=>({value:0,pressed:false}))
-   pads.push({axes:[0,0,0,0],buttons,connected:true,mapping:'standard',index:pads.length})
+   const id=pads.length
+   pads.push({vibrationActuator:{playEffect:async(kind,data)=>{rumbles.push([id,kind,data])}},axes:[0,0,0,0],buttons,connected:true,mapping:'standard',index:pads.length})
  }
  window.press=(id,button,state)=>Object.assign(pads[id].buttons[button],{pressed:state,value:+state})
  Object.defineProperty(navigator,'getGamepads',{value:()=>pads})
@@ -42,6 +43,11 @@ def padtest():
  tap(1,1)
  snap(p,'gamepad')
  assert p.evaluate('testing.s.players[1].roll>0')
+ assert p.evaluate("rumbles.some(([i,k,d])=>i===1&&k==='dual-rumble'&&d.duration===35)")
+ p.evaluate('rumbles.length=0;testing.events([{type:"hurt",x:0,y:0,player:0}])')
+ assert p.evaluate("rumbles[0][0]===0&&rumbles[0][2].duration===105")
+ p.evaluate('testing.opt.vibration=false;rumbles.length=0;testing.events([{type:"hurt",x:0,y:0,player:1}])')
+ assert p.evaluate('rumbles.length===0')
  p.evaluate('pads.pop()')
  p.wait_for_timeout(200)
  assert p.evaluate('!testing.s.players[1]')

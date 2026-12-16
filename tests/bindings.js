@@ -1,0 +1,22 @@
+import {defaults,fromSave,assign,configured,describe,binds} from '../dist/bindings.js'
+import assert from 'node:assert/strict'
+const profile=fromSave()
+assert.deepEqual(profile,defaults)
+assert.match(assign(profile,'second','up','KeyW'),/other player/)
+assert.ok(assign(profile,'keyboard','hit','KeyF'))
+assert.ok(assign(profile,'keyboard','hit','Enter'))
+assert.ok(assign(profile,'pad','hit',9))
+assert.equal(assign(profile,'pad','hit',7),null)
+assert.equal(profile.pad.hit2,2)
+assert.equal(assign(profile,'keyboard','right','KeyW'),null)
+assert.equal(profile.keyboard.up,'KeyD')
+assert.equal(assign(profile,'second','use','KeyL'),null)
+assert.equal(assign(profile,'keyboard','dash','Numpad2'),null)
+assert.deepEqual(configured(profile).get('Numpad2'),['keyboard','dash'])
+describe(profile)
+assert.equal(binds.second.use,'L')
+assert.equal(binds.pad.hit,'RT / X')
+assert.deepEqual(fromSave(JSON.parse(JSON.stringify(profile))),profile)
+profile.keyboard.hit=null
+assert.deepEqual(fromSave(profile),defaults)
+console.log('Swap, protected keyboard partitions, alternate controls, save and corruption passed')

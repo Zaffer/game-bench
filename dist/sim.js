@@ -173,7 +173,7 @@ export function action(s,a,cmd){
  case 'home':
    restore(s,a);emit(s,'heal',a);msg(s,a,p.won?'All hands home. The light still burns.':'Lightkeeper’s rest  ·  Health & flasks restored');break
  case 'pier':
-   a.face=Math.PI/4;a.fish={time:0,wait:1.5+Math.random()*2.8,spot:f.id};emit(s,'fish',a);break
+   a.face=Math.PI/4;a.fish={time:0,wait:1.5+Math.random()*2.8,spot:f.id};emit(s,'fish',a,{player:a.id});break
  case 'reel':{
    const t=a.fish.time-a.fish.wait
    if(t>=0&&t<1.3){
@@ -289,7 +289,7 @@ function hurt(s,a,n){
  if(a.inv>0){
    if(a.dash>0&&!a.perfect){
      a.perfect=true;a.roll=.15;a.mp=Math.min(100,a.mp+25);a.empower=2
-     emit(s,'perfect',a)
+     emit(s,'perfect',a,{player:a.id})
    }
    return
  }
@@ -299,8 +299,8 @@ function hurt(s,a,n){
    if(!n){a.inv=.62;emit(s,'block',a);return}
  }
  a.hp=Math.max(0,a.hp-n);a.flash=.22;a.inv=.62;a.fish=null
- if(!a.hp){a.down=12;emit(s,'down',a)}
- else emit(s,'hurt',a,{n})
+ if(!a.hp){a.down=12;emit(s,'down',a,{player:a.id})}
+ else emit(s,'hurt',a,{n,player:a.id})
 }
 const unit=(x,y)=>{
  const len=Math.hypot(x,y)||1
@@ -343,7 +343,7 @@ function strike(s,a){
   const parry=a.precise&&m.state==='wind'&&m.timer<counterTime&&canCounter(m)
   if(parry){
    if(m.locked)release(s,m,m)
-   m.state='stun';m.timer=m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35;emit(s,'parry',m);a.mp=Math.min(100,a.mp+26);a.inv=.25
+   m.state='stun';m.timer=m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35;emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
   }else if(guard)emit(s,'block',m)
   const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
   damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
@@ -365,7 +365,7 @@ function strike(s,a){
     continue
   }
   b.side=true;b.rune=runeOf(p,a.id);b.source=a.id;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
-  emit(s,'parry',b);break
+  emit(s,'parry',b,{player:a.id});break
  }
  a.empower=0
 }
@@ -388,7 +388,7 @@ function playerStep(s,a,i,dt){
  if(i.use)action(s,a,'use')
  if(a.fish){
    const f=a.fish
-   if(f.time<f.wait&&f.time+dt>=f.wait)emit(s,'fish',a)
+   if(f.time<f.wait&&f.time+dt>=f.wait)emit(s,'fish',a,{player:a.id})
    f.time+=dt
    if(f.time>f.wait+1.3){a.fish=null;msg(s,a,'It got away…')}
  }

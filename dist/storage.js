@@ -10,7 +10,7 @@ const owns=(data,id)=>Array.isArray(data)&&data.includes(id)
 export function options(raw){
  const o=raw||{}
  return {music:level(o.music,.6),sfx:level(o.sfx,.8),mute:o.mute===true,
-  shake:o.shake!==false,zoom:[.84,1,1.2].includes(o.zoom)?o.zoom:1}
+  shake:o.shake!==false,vibration:o.vibration!==false,deadzone:[.1,.16,.23,.3].includes(o.deadzone)?o.deadzone:.16,zoom:[.84,1,1.2].includes(o.zoom)?o.zoom:1}
 }
 export function restoreProgress(raw){
  if(raw?.version!==1||!Array.isArray(raw.open))return null

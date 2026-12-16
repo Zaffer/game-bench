@@ -8,6 +8,7 @@ args.add_argument('--height',type=int,default=720)
 args.add_argument('--cave',action='store_true')
 args.add_argument('--echoes',type=int,default=0)
 args.add_argument('--cycles',type=int,default=1)
+args.add_argument('--continuous',action='store_true')
 args.add_argument('--label',default='profile')
 opt=args.parse_args()
 page=connect(opt.width,opt.height,False,True)
@@ -16,6 +17,7 @@ if opt.cpu>1:cdp.send('Emulation.setCPUThrottlingRate',dict(rate=opt.cpu))
 pilot=Path(__file__).with_name('pilot.js').read_text()
 def monitor():
  page.evaluate("""()=>{
+ if(window.samples){window.samples.length=window.delays.length=0;return}
  const view=testing.view,draw=view.frame.bind(view)
  const records=window.samples=[],pending=[],delays=window.delays=[]
  let last=0,tide,old={},before=0,current=0
@@ -55,6 +57,8 @@ def report(iteration):
  print('Draws over 12ms',Counter(a[3] for a in data if a[1]>12))
  print('Slowest draws',sorted(data,key=lambda a:a[1])[-5:])
  cdp.send('HeapProfiler.collectGarbage')
+ page.evaluate("samples.length=delays.length=0")
+ cdp.send('HeapProfiler.collectGarbage')
  print('After GC',cdp.send('Runtime.getHeapUsage'),'DOM',cdp.send('Memory.getDOMCounters'),flush=True)
  path=Path('/tmp')/('brine-'+opt.label+'-'+str(iteration)+'.json')
  path.write_text(json.dumps([data,times]))
@@ -70,6 +74,9 @@ for i in range(opt.cycles):
   assert result['mainStoryComplete']
  finally:report(i)
  if i+1<opt.cycles:
-  page.reload()
+  if opt.continuous:
+   page.keyboard.press('Escape')
+   page.get_by_text('Save & title',exact=True).click()
+  else:page.reload()
   page.wait_for_selector('#mainMenu button')
 browser.close();pw.stop();assert not errors,errors
