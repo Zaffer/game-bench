@@ -111,6 +111,7 @@ export interface PlayerEntity {
   pvpScore: number;
   perfectDodgeCooldown?: number;
   shadowChargeTimer?: number;
+  flashSwapTimer?: number;
   magmaTickTimer?: number;
   netTargetX?: number;
   netTargetY?: number;

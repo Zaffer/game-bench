@@ -1209,6 +1209,21 @@ export class IsoRenderer {
 
           const topY = sy - (e.isBoss ? 62 : e.kind === 'brute' ? 46 : 38);
           if (e.aiState === 'staggered') {
+            // Crisp pulsing Sekiro/Souls 4-corner golden Riposte Diamond Reticle over chest!
+            const rcy = sy - (e.isBoss ? 22 : 13);
+            const pulse = 7 + Math.round(Math.sin(st.time * 12) * 1.5);
+            const drawCorner = (g: CanvasRenderingContext2D, col: string) => {
+              g.fillStyle = col;
+              // Top, Bottom, Left, Right crisp diamond chevrons
+              g.fillRect(sx - 1, rcy - pulse, 3, 2);
+              g.fillRect(sx - 1, rcy + pulse - 1, 3, 2);
+              g.fillRect(sx - pulse, rcy - 1, 2, 3);
+              g.fillRect(sx + pulse - 1, rcy - 1, 2, 3);
+              // Radiant golden core dot
+              g.fillRect(sx - 1, rcy - 1, 3, 3);
+            };
+            drawCorner(c, '#ffe27a');
+            drawCorner(em, '#fff3b0');
             // Crisp orbiting golden stagger stars (no blurry low-res canvas text!)
             for (let k = 0; k < 3; k++) {
               const a = st.time * 7 + (k * Math.PI * 2) / 3;

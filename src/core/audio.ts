@@ -809,6 +809,22 @@ export class AudioEngine {
     this.playTone(1320, 1760, 0.18, 'triangle', 0.14, 0.04, pan);
   }
 
+  playRiposteCrit(pan = 0): void {
+    // Visceral Sekiro/Souls Deathblow metallic rend + sub-impact + radiant high shimmer!
+    this.duckMusic(0.45);
+    this.playTone(105, 34, 0.28, 'sawtooth', 0.36, 0, pan);
+    this.playNoise(0.16, 1850, 'bandpass', 0.32, pan);
+    this.playTone(988, 1480, 0.22, 'triangle', 0.2, 0.02, pan);
+    this.playTone(1480, 1975, 0.26, 'sine', 0.14, 0.05, pan);
+  }
+
+  playFlashSwap(pan = 0): void {
+    // Crisp DMC/Hades steel-draw unsheathe chime!
+    this.playNoise(0.06, 3600, 'highpass', 0.18, pan);
+    this.playTone(660, 1180, 0.12, 'triangle', 0.16, 0, pan);
+    this.playTone(1320, 1760, 0.1, 'sine', 0.1, 0.03, pan);
+  }
+
   playAnvilClink(pan = 0): void {
     const jitter = 0.96 + Math.random() * 0.08;
     this.playTone(1480 * jitter, 1390 * jitter, 0.24, 'triangle', 0.045, 0, pan);

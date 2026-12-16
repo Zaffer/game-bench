@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'kindlefell:';
-const CACHE_NAME = 'kindlefell:v2-oa08ae';
+const CACHE_NAME = 'kindlefell:v2-1xpy0rh';
 
 const CORE_ASSETS = [
   './',
@@ -11,7 +11,7 @@ const CORE_ASSETS = [
   './assets/atlas.png',
   './assets/atlas-emissive.png',
   './assets/atlas.json',
-  './assets/index-D-TcFFrR.js',
+  './assets/index-DNuI5GU0.js',
   './assets/index-DatngXiS.css',
   './assets/net-Cf5N3ET0.js',
 ];

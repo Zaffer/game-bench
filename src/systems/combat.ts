@@ -95,7 +95,8 @@ export interface CombatContext {
     el: ElementType,
     color: string,
     pierce: number,
-    breaksGuard?: boolean
+    breaksGuard?: boolean,
+    volleyTag?: string
   ) => void;
   onNetReflect?: (projId: string, x: number, y: number, vx: number, vy: number, dmg: number) => void;
   onNetPartyBuff?: (targetId: string, action: 'heal' | 'stew' | 'loaf' | 'oil' | 'flask' | 'wayshrine', amount: number, el?: ElementType) => void;
@@ -333,6 +334,7 @@ export function updatePlayer(
   p.dashCooldown = Math.max(0, p.dashCooldown - dt);
   p.parryCooldown = Math.max(0, p.parryCooldown - dt);
   p.skillCooldown = Math.max(0, p.skillCooldown - dt);
+  p.flashSwapTimer = Math.max(0, (p.flashSwapTimer ?? 0) - dt);
   p.invulnTimer = Math.max(0, p.invulnTimer - dt);
   p.perfectDodgeCooldown = Math.max(0, (p.perfectDodgeCooldown ?? 0) - dt);
   p.shadowChargeTimer = Math.max(0, (p.shadowChargeTimer ?? 0) - dt);
@@ -389,8 +391,7 @@ export function updatePlayer(
           p.state = 'idle';
           p.invulnTimer = 1.4;
           p.reviveProgress = 0;
-          ctx.audio.playQuestChime();
-          ctx.texts.push({ x: p.x, y: p.y - 0.6, text: 'REKINDLED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.15 });
+          triggerPhoenixRekindle(ctx, p, ally);
           ctx.onNetRevive?.(p.id);
         }
       }
@@ -429,7 +430,7 @@ export function updatePlayer(
   const isMoving = Math.hypot(input.moveX, input.moveY) > 0.08;
   const aimDir = input.hasAimVector ? screenDirToWorldDir(input.aimX, input.aimY) : moveDir;
 
-  // Weapon-Swap Cancel (R/Tab/RB): silky flow even out of late attack/skill recovery!
+  // Weapon-Swap Cancel (R/Tab/RB): silky flow out of late attack/skill recovery -> arms Hades/DMC FLASH-SWAP STRIKE!
   const canSwapCancel = (p.state === 'attack' || p.state === 'skill') && p.stateTimer <= 0.16;
   if (input.swapBuffer > 0 && (p.state === 'idle' || p.state === 'move' || canSwapCancel)) {
     input.swapBuffer = 0;
@@ -437,18 +438,30 @@ export function updatePlayer(
     if (canSwapCancel) {
       p.state = 'idle';
       p.stateTimer = 0;
-      spawnBurstParticles(ctx.particles, p.x, p.y, getActiveWeapon(p).color, 6, 2.0, true);
+      p.flashSwapTimer = 1.35;
+      ctx.audio.playFlashSwap(stereoPan(ctx, p.x, p.y));
+      spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 10, 2.5, true);
+      ctx.texts.push({
+        x: p.x,
+        y: p.y - 0.72,
+        text: `FLASH-SWAP · ${getActiveWeapon(p).name}!`,
+        color: '#ffe27a',
+        life: 0.82,
+        maxLife: 0.82,
+        scale: 1.02,
+      });
+    } else {
+      ctx.audio.playUiClick();
+      ctx.texts.push({
+        x: p.x,
+        y: p.y - 0.5,
+        text: getActiveWeapon(p).name,
+        color: '#ffe07d',
+        life: 0.75,
+        maxLife: 0.75,
+        scale: 0.9,
+      });
     }
-    ctx.audio.playUiClick();
-    ctx.texts.push({
-      x: p.x,
-      y: p.y - 0.5,
-      text: getActiveWeapon(p).name,
-      color: '#ffe07d',
-      life: 0.75,
-      maxLife: 0.75,
-      scale: 0.9,
-    });
   }
 
   if (input.potionBuffer > 0) {
@@ -988,9 +1001,14 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 16, 3.4, true);
     ctx.texts.push({ x: p.x, y: p.y - 1.1, text: 'SHADOW HEAVY CRIT!', color: '#ffe27a', life: 0.9, maxLife: 0.9, scale: 1.22 });
   }
-  const stormPoise = (p.charm === 'charm_storm' ? 1.3 : 1.0) * (isShadowHeavy ? 1.35 : 1.0);
-  const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
-  const mult = (1 + upg * 0.22) * charmDmg * cardArchiveMult * (isShadowHeavy ? 1.45 : 1.0);
+  const isFlashSwap = (p.flashSwapTimer ?? 0) > 0;
+  if (isFlashSwap) {
+    p.flashSwapTimer = 0;
+    ctx.texts.push({ x: p.x, y: p.y - 1.0, text: 'FLASH-SWAP!', color: '#ffe27a', life: 0.75, maxLife: 0.75, scale: 1.1 });
+  }
+  const stormPoise = (p.charm === 'charm_storm' ? 1.3 : 1.0) * (isShadowHeavy ? 1.35 : 1.0) * (isFlashSwap ? 1.35 : 1.0);
+  const cardArchiveMult = !ctx.pvpModifier && new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+  const mult = (1 + upg * 0.22) * charmDmg * cardArchiveMult * (isShadowHeavy ? 1.45 : 1.0) * (isFlashSwap ? 1.25 : 1.0);
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
   ctx.audio.playHeavyRelease(stereoPan(ctx, p.x, p.y));
@@ -1108,8 +1126,20 @@ function executePlayerAttackHit(
   const wep = WEAPONS[weaponId];
   const upg = ctx.inventory.weaponUpgrades[weaponId] ?? 0;
   const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
-  const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
-  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1) * charmDmg * cardArchiveMult;
+  const cardArchiveMult = !ctx.pvpModifier && new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+  const isFlashSwap = isFirstFrame && (p.flashSwapTimer ?? 0) > 0;
+  if (isFlashSwap) {
+    p.flashSwapTimer = 0;
+    spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 10, 2.6, true);
+    ctx.texts.push({ x: p.x, y: p.y - 0.95, text: 'FLASH-SWAP!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
+  }
+  const dmgMult =
+    (1 + upg * 0.2) *
+    (isFinisher ? 1.5 : 1) *
+    (p.hearthBuffTimer > 0 ? 1.15 : 1) *
+    charmDmg *
+    cardArchiveMult *
+    (isFlashSwap ? 1.25 : 1.0);
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   // Distinct 3-hit directional slash choreography (step 1 forehand, step 2 backhand, step 3 wide golden finisher!)
   const angleOffset = p.comboStep === 1 ? -0.18 : p.comboStep === 2 ? 0.22 : 0;
@@ -1275,7 +1305,14 @@ function executePlayerAttackHit(
       ctx.texts.push({ x: e.x, y: e.y - 0.6, text: 'GUARDED', color: '#b5aebc', life: 0.65, maxLife: 0.65, scale: 0.85 });
     } else {
       if (isRiposte) {
-        ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'RIPOSTE!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.32 });
+        ctx.audio.playRiposteCrit(stereoPan(ctx, e.x, e.y));
+        ctx.onHitstop(0.105);
+        ctx.onCameraShake(8.5);
+        ctx.onRumble(p.slot, 0.85, 0.65, 145);
+        p.stamina = Math.min(p.maxStamina, p.stamina + 18);
+        ctx.slashes.push({ x: e.x, y: e.y, angle: 0, arc: Math.PI * 2, radius: 2.1, color: '#ffe27a', life: 0.2, maxLife: 0.2 });
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 18, 3.8, true);
+        ctx.texts.push({ x: e.x, y: e.y - 0.9, text: '★ RIPOSTE!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.36 });
         if (p.runes.includes('vampiric_ember')) healCoopAllies(ctx, p, 20);
       } else if (isShadowCrit) {
         p.shadowChargeTimer = 0;
@@ -1409,7 +1446,7 @@ function executePlayerAttackHit(
   }
 
   if (landed) {
-    const crownBoost = !ctx.friendlyFire && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
+    const crownBoost = !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
     const energyGain = (isFinisher ? 18 : 11) * (p.charm === 'charm_ember' ? 1.35 : 1) * crownBoost;
     p.energy = Math.min(100, p.energy + energyGain);
     ctx.audio.playHit(isFinisher, stereoPan(ctx, p.x, p.y), weaponId);
@@ -1422,8 +1459,8 @@ function executePlayerAttackHit(
 function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
   const wep = getActiveWeapon(p);
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
-  const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
-  const crownMult = !ctx.friendlyFire && ctx.story.endingChoice === 'cinder_crown' ? 1.15 : 1.0;
+  const cardArchiveMult = !ctx.pvpModifier && new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+  const crownMult = !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.15 : 1.0;
   const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult;
   if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
@@ -1502,6 +1539,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     const base = Math.atan2(p.facingY, p.facingX);
     const volleyDmg = Math.round(27 * mult);
     const volleyHitCounts = new Map<string, number>();
+    const volleyTag = `v_${p.id}_${projSeq}`;
     for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
       const a = base + off;
       ctx.projectiles.push({
@@ -1526,7 +1564,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         hitIds: new Set(),
       });
       if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-        ctx.onNetProjectile(p.x + Math.cos(a) * 0.5, p.y + Math.sin(a) * 0.5, Math.cos(a) * 16.5, Math.sin(a) * 16.5, volleyDmg, 24, 'lightning', '#b0dbf5', 2);
+        ctx.onNetProjectile(p.x + Math.cos(a) * 0.5, p.y + Math.sin(a) * 0.5, Math.cos(a) * 16.5, Math.sin(a) * 16.5, volleyDmg, 24, 'lightning', '#b0dbf5', 2, false, volleyTag);
       }
     }
   }
@@ -1602,6 +1640,27 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
       }
     }
     hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, 20, 35, 'frost');
+  }
+}
+
+export function triggerPhoenixRekindle(ctx: CombatContext, revived: PlayerEntity, reviver?: PlayerEntity | null): void {
+  // Heroic Co-op Phoenix Rekindle Shockwave: blasts back & staggers nearby foes + grants brief invulnerability to BOTH Wardens!
+  revived.invulnTimer = Math.max(revived.invulnTimer, 1.4);
+  if (reviver && reviver.state !== 'downed') {
+    reviver.invulnTimer = Math.max(reviver.invulnTimer, 1.2);
+  }
+  ctx.audio.playQuestChime();
+  ctx.audio.playElement('fire', stereoPan(ctx, revived.x, revived.y));
+  ctx.onCameraShake(5.2);
+  ctx.slashes.push({ x: revived.x, y: revived.y, angle: 0, arc: Math.PI * 2, radius: 3.2, color: '#ffe27a', life: 0.26, maxLife: 0.26 });
+  spawnBurstParticles(ctx.particles, revived.x, revived.y, '#ffe27a', 24, 3.8, true);
+  ctx.texts.push({ x: revived.x, y: revived.y - 0.72, text: '★ PHOENIX REKINDLE!', color: '#ffe27a', life: 1.1, maxLife: 1.1, scale: 1.18 });
+  for (const e of ctx.enemies) {
+    if (e.hp <= 0 || e.submerged || e.team === revived.team) continue;
+    if (dist(revived.x, revived.y, e.x, e.y) <= 3.4) {
+      const kb = normalize(e.x - revived.x || 1, e.y - revived.y || 0);
+      damageEnemy(ctx, e, 18, 55, 'fire', kb.x * 6.5, kb.y * 6.5, reviver ?? revived);
+    }
   }
 }
 
@@ -2086,8 +2145,14 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       if (e.hp <= 0 || e.submerged || e.team === pr.team || pr.hitIds.has(e.id)) continue;
       if (dist(pr.x, pr.y, e.x, e.y) <= e.radius + pr.radius) {
         if (pr.isClientPredicted) {
-          // Visual tracer impact only — Host's authoritative cpr_ projectile applies 1x damage & chemistry!
+          // Visual tracer impact + local Client ranged Ember Energy parity (Host's authoritative cpr_ applies 1x damage & chemistry!)
           pr.hitIds.add(e.id);
+          if (owner && !owner.isRemote && !pr.volleyHitCounts) {
+            const crownBoost = !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
+            const baseGain = pr.breaksGuard || pr.damage >= 35 ? 14 : 8;
+            const gain = baseGain * (owner.charm === 'charm_ember' ? 1.35 : 1) * crownBoost;
+            owner.energy = Math.min(100, owner.energy + gain);
+          }
           spawnBurstParticles(ctx.particles, pr.x, pr.y, pr.color, 5, 1.8, true);
           if (pr.pierce > 0) pr.pierce--;
           else {
@@ -2129,7 +2194,7 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
         damageEnemy(ctx, e, boltDmg, boltPoise, pr.element, kb.x * 2.5, kb.y * 2.5, owner);
         // Ranged Twin-Stick Ember Energy Parity: Storm-Sling bolts & Rail-Bolts charge Q Skill gauge on hit!
         if (owner && !pr.volleyHitCounts) {
-          const crownBoost = !ctx.friendlyFire && !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
+          const crownBoost = !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
           const baseGain = pr.breaksGuard || pr.damage >= 35 ? 14 : 8;
           const gain = baseGain * (owner.charm === 'charm_ember' ? 1.35 : 1) * crownBoost;
           owner.energy = Math.min(100, owner.energy + gain);

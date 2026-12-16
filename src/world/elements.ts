@@ -223,7 +223,7 @@ export function triggerBlazeExplosion(
           ctx.props.splice(i, 1);
           ctx.onPropRemoved?.(pr.id);
           ctx.onSecretBroken(pr.x, pr.y, pr.id);
-        } else if (pr.kind === 'oilbarrel' && dist(x, y, pr.x, pr.y) <= radius + 0.85) {
+        } else if (pr.kind === 'oilbarrel' && pr.tag !== 'quench_urn' && dist(x, y, pr.x, pr.y) <= radius + 0.85) {
           ctx.props.splice(i, 1);
           ctx.onPropRemoved?.(pr.id);
           chainBarrels.push({ x: pr.x, y: pr.y });

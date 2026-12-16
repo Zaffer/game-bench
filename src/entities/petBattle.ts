@@ -123,6 +123,7 @@ export function advancePetCupBout(battle: PetBattleState, pet: PetEntity, benchP
   battle.rivalBurn = 0;
   battle.rivalDrench = 0;
   battle.rivalShock = 0;
+  battle.rivalArmorCrack = 0;
   battle.rivalStaggered = false;
   battle.turn = 1;
   battle.log = [
@@ -315,6 +316,7 @@ export function executePetBattleMove(
   battle.petBuffed = false;
   const crackMult = (battle.rivalArmorCrack ?? 0) > 0 ? 1.25 : 1.0;
   const rivalGuardMult = r.nextIntent === 'guard' ? 0.5 : 1.0;
+  let justAppliedCrack = false;
 
   if (move === 'strike') {
     const critChance = Math.max(0.08, Math.min(0.35, 0.12 + (pet.agility - r.agility) * 0.025));
@@ -353,6 +355,7 @@ export function executePetBattleMove(
         battle.rivalFocus = Math.max(0, (battle.rivalFocus ?? 25) - 15);
         extra = ' · Pierced Guard & Shocked (-15 FOC)!';
       } else if (spec.status === 'stagger') {
+        justAppliedCrack = true;
         if (r.nextIntent === 'heavy') {
           battle.rivalStaggered = true;
           battle.rivalArmorCrack = 2;
@@ -382,7 +385,7 @@ export function executePetBattleMove(
     return awardCupVictory(battle, pet, benchPets, lines);
   }
 
-  return resolveRivalAndTurnEnd(battle, pet, lines, rivalGoesFirst, benchPets);
+  return resolveRivalAndTurnEnd(battle, pet, lines, rivalGoesFirst, benchPets, justAppliedCrack);
 }
 
 function executeRivalTurn(
@@ -473,16 +476,12 @@ function resolveRivalAndTurnEnd(
   pet: PetEntity,
   lines: string[],
   rivalAlreadyActed = false,
-  benchPets: PetEntity[] = []
+  benchPets: PetEntity[] = [],
+  justAppliedCrack = false
 ): { embersEarned: number } {
   const r = battle.rival;
-  const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
-  const cupXp = 42 + ((battle.cupTier ?? 1) - 1) * 14;
 
-  // Tick Burn DoT & Drench/Shock debuffs with full tier-accurate Cup rewards!
-  if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
-  if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);
-  if ((battle.rivalArmorCrack ?? 0) > 0) battle.rivalArmorCrack = Math.max(0, (battle.rivalArmorCrack ?? 0) - 1);
+  // Tick Burn DoT before rival acts; decrement Drench/Shock AFTER rival's turn & Armor Crack only if NOT freshly applied this turn!
   if (battle.rivalBurn > 0 && r.hp > 0) {
     battle.rivalBurn--;
     const bd = Math.max(4, Math.round(r.maxHp * 0.08));
@@ -496,6 +495,11 @@ function resolveRivalAndTurnEnd(
   if (!rivalAlreadyActed) {
     const ko = executeRivalTurn(battle, pet, lines, benchPets);
     if (ko) return ko;
+    if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
+    if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);
+  }
+  if (!justAppliedCrack && (battle.rivalArmorCrack ?? 0) > 0) {
+    battle.rivalArmorCrack = Math.max(0, (battle.rivalArmorCrack ?? 0) - 1);
   }
 
   // Reactive Tactical Rival AI: reads player Focus, HP & elemental matchup instead of blind RNG!

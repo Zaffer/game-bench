@@ -56,6 +56,7 @@ export type ModalKind =
   | 'defense'
   | 'cards'
   | 'pvp'
+  | 'pvp_result'
   | 'coop'
   | 'codex'
   | 'rift'
@@ -108,6 +109,7 @@ export interface UIActions {
   startPvp: (mode: 'ai_duel' | 'local_pvp', champId?: string) => void;
   setPvpModifier: (mod: PvpModifierId) => void;
   startBossRush: () => void;
+  rematchPvp: () => void;
   stopPvp: () => void;
   addLocalPlayer: () => void;
   removeLastLocalPlayer: () => void;
@@ -151,6 +153,16 @@ export interface UISnapshot {
   cardDeck: string[];
   cardMatch: CardMatchState | null;
   pvp: PvpMatchState;
+  pvpSummary?: {
+    title: string;
+    subtitle: string;
+    won: boolean;
+    mode: 'ai_duel' | 'local_pvp' | 'online_pvp' | 'boss_rush';
+    modifierLabel: string;
+    medalLabel?: string;
+    medalColor?: string;
+    rewardText?: string;
+  } | null;
   pvpOpponentNames?: string;
   pvpOpponents?: Array<{ name: string; hp: number; maxHp: number; poise: number; maxPoise: number }>;
   net: WebRTCMultiplayer;
@@ -365,7 +377,7 @@ export class GameUI {
           .join('|'),
         pet ? `${pet.name}:${pet.level}:${pet.affection}:${pet.evolved}` : 'none',
         snap.activeBoss
-          ? `${snap.activeBoss.name}:${Math.round(snap.activeBoss.hp)}/${snap.activeBoss.maxHp}:${Math.round(snap.activeBoss.poise)}:${snap.activeBoss.phase}:${snap.activeBoss.kilnShieldActive ? 1 : 0}`
+          ? `${snap.activeBoss.name}:${Math.round(snap.activeBoss.hp)}/${snap.activeBoss.maxHp}:${Math.round(snap.activeBoss.poise)}:${snap.activeBoss.phase}:${snap.activeBoss.kilnShieldActive ? 1 : 0}:${snap.activeBoss.status.burning > 0 ? 1 : 0}${snap.activeBoss.status.oiled > 0 ? 1 : 0}${snap.activeBoss.status.wet > 0 ? 1 : 0}${snap.activeBoss.status.frosted > 0 ? 1 : 0}${snap.activeBoss.status.shocked > 0 ? 1 : 0}`
           : 'noboss',
         snap.activeRiftEnemies ? `${snap.activeRiftEnemies}:${(snap.activeRiftMutators ?? []).join(',')}` : 'norift',
         snap.inventory.embers,
@@ -550,6 +562,22 @@ export class GameUI {
         const modTag = snap.pvp.modifier === 'oil_chaos' ? ' · 🛢 OIL CHAOS' : snap.pvp.modifier === 'sekiro_parry' ? ' · ⚔ PARRY DUEL' : '';
         rushHeaderHtml = `<div style="font-size:9.5px;letter-spacing:0.06em;color:#ffe27a;margin-bottom:2px">★ TRIAL OF FOUR HEARTHS · BOSS ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}${modTag}${cd}</div>`;
       }
+      const bossSubtitles: Record<string, string> = {
+        boss_matriarch: 'Corrupted Guardian of the Sluice',
+        boss_vaelen: 'Oathbreaker of the Iron-Covenant',
+        boss_revenant: 'The Frost-Bound Founder',
+        boss_vesper: 'Architect of the Cracked Kiln',
+      };
+      const bossSub = bossSubtitles[snap.activeBoss.kind] ?? '';
+      const st = snap.activeBoss.status;
+      const elemPills = [
+        st.burning > 0 ? `<span class="boss-mech-pill" style="border-color:#ff9c2a;color:#ffbe6b">🔥 BURN</span>` : '',
+        st.oiled > 0 ? `<span class="boss-mech-pill" style="border-color:#c48f5a;color:#e8c196">🛢 OIL</span>` : '',
+        st.wet > 0 ? `<span class="boss-mech-pill" style="border-color:#7cc9f5;color:#bce8ff">💧 WET</span>` : '',
+        st.frosted > 0 ? `<span class="boss-mech-pill" style="border-color:#96e8ff;color:#d6f5ff">❄ FROST</span>` : '',
+        st.shocked > 0 ? `<span class="boss-mech-pill" style="border-color:#ffe27a;color:#fff2a8">⚡ SHOCK</span>` : '',
+      ].filter(Boolean);
+      const elemRowHtml = elemPills.length > 0 ? `<div class="rift-mut-row" style="margin-top:2px">${elemPills.join('')}</div>` : '';
       const mutPillsHtml =
         snap.activeBoss.isRift && (snap.activeRiftMutators?.length ?? 0) > 0
           ? `<div class="rift-mut-row">${snap.activeRiftMutators!
@@ -560,8 +588,10 @@ export class GameUI {
         <div class="hud-boss-bar">
           ${rushHeaderHtml}
           <div class="hud-boss-name">${snap.activeBoss.phase === 2 ? '<span style="color:#ff9c2a">✦</span> ' : ''}${snap.activeBoss.name} ${bossStatusPill}</div>
+          ${bossSub && !rushHeaderHtml ? `<div style="font-size:9.5px;letter-spacing:0.04em;color:#cfc4ba;margin:-1px 0 2px;font-style:italic">${bossSub}</div>` : ''}
           <div class="vial-track" style="height:10px;margin-bottom:2px"><div class="vial-fill vial-hp" style="width:${hpPct}%"></div></div>
           <div class="vial-track" style="height:4px"><div class="vial-fill vial-poise" style="width:${poisePct}%"></div></div>
+          ${elemRowHtml}
           ${mutPillsHtml}
         </div>`);
     } else if ((snap.activeRiftEnemies ?? 0) > 0 && (snap.activeRiftMutators?.length ?? 0) > 0) {
@@ -1244,6 +1274,7 @@ export class GameUI {
           pb.rivalBurn > 0 ? `<span style="color:#ff9c2a;font-size:10px;font-weight:700">[BURN ${pb.rivalBurn}T]</span>` : '',
           (pb.rivalDrench ?? 0) > 0 ? `<span style="color:#7cc9f5;font-size:10px;font-weight:700">[DRENCH ${pb.rivalDrench}T]</span>` : '',
           (pb.rivalShock ?? 0) > 0 ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[SHOCK ${pb.rivalShock}T]</span>` : '',
+          (pb.rivalArmorCrack ?? 0) > 0 ? `<span style="color:#eb6c75;font-size:10px;font-weight:700">[CRACKED ${pb.rivalArmorCrack}T]</span>` : '',
           pb.rivalStaggered ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[STAGGERED]</span>` : '',
         ].join(' ');
         const benchPets = snap.pets.filter((pt) => pt.unlocked && pt.id !== pb.petId);
@@ -1865,6 +1896,44 @@ export class GameUI {
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-champ]').forEach((b) => {
         b.onclick = () => this.actions.startPvp('ai_duel', b.dataset.champ);
       });
+      return;
+    }
+
+    if (snap.modal === 'pvp_result' && snap.pvpSummary) {
+      const sum = snap.pvpSummary;
+      const partyCards = snap.players
+        .slice(0, 4)
+        .map(
+          (pl) => `<div class="item-card" style="padding:8px 10px">
+            <div class="item-title"><span>${pl.name}</span><span style="color:var(--gold);font-size:11px">${WEAPONS[pl.loadout[pl.weaponIndex]].name}</span></div>
+            <div style="font-size:11px;color:var(--muted)">Kills: <b>${pl.kills}</b> · Parries (Party): <b>${snap.story.parriesCount ?? 0}</b> · Hearth-Links: <b>${snap.story.coopSynergiesCount ?? 0}</b></div>
+          </div>`
+        )
+        .join('');
+      wrap(
+        sum.won ? 'Crucible Victory — Post-Match Scorecard' : 'Crucible Match Concluded',
+        `
+        <div class="item-card active" style="text-align:center;padding:14px 12px;border-color:${sum.won ? 'var(--gold)' : '#eb6c75'}">
+          <div style="font-size:19px;font-weight:800;color:${sum.won ? 'var(--gold)' : '#eb6c75'};letter-spacing:0.03em">${sum.title}</div>
+          <div style="font-size:13px;color:var(--text);margin-top:4px">${sum.subtitle}</div>
+          ${sum.medalLabel ? `<div style="margin-top:8px;font-size:13px;font-weight:800;color:${sum.medalColor ?? 'var(--gold)'}">${sum.medalLabel}</div>` : ''}
+          <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted)">
+            <span>Ruleset: <b style="color:var(--text)">${sum.modifierLabel}</b></span>
+            ${sum.rewardText ? `<span>Reward: <b style="color:#ffe27a">${sum.rewardText}</b></span>` : ''}
+            <span>Crucible Wins: <b style="color:var(--text)">${snap.story.pvpWins}</b></span>
+          </div>
+        </div>
+        <div class="card-grid-2">${partyCards}</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px">
+          <button class="btn btn-primary" id="pvpr-rematch">⚔ Instant Rematch</button>
+          <button class="btn" id="pvpr-rules">🏆 Change Champion / Rules</button>
+          <button class="btn" id="pvpr-exit">Return to Oakhaven</button>
+        </div>
+      `
+      );
+      this.bind('#pvpr-rematch', () => this.actions.rematchPvp());
+      this.bind('#pvpr-rules', () => this.actions.openModal('pvp'));
+      this.bind('#pvpr-exit', () => this.actions.closeModal());
       return;
     }
 

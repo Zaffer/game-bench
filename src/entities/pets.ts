@@ -220,8 +220,18 @@ export function updatePets(ctx: CombatContext, dt: number): void {
     }
 
     const owner = ctx.players[pet.ownerSlot] ?? ctx.players[0];
-    const anchorX = pet.active && owner ? owner.x : 63.2;
-    const anchorY = pet.active && owner ? owner.y : 66.5;
+    // Living Oakhaven Homestead Pets: stationed Hearth-Kin roam cozy village waypoints instead of piling on one static tile!
+    const roamPhase = Math.floor(performance.now() / 6500);
+    const homeSpots: Record<string, Array<[number, number]>> = {
+      fox: [[62.4, 66.2], [58.6, 65.8], [63.8, 67.2]],
+      toad: [[58.2, 62.6], [61.2, 62.6], [59.8, 66.2]],
+      owl: [[67.6, 65.4], [60.2, 63.4], [65.2, 62.4]],
+      pup: [[58.8, 66.6], [62.2, 65.2], [65.4, 67.2]],
+    };
+    const spots = homeSpots[pet.species] ?? [[63.2, 66.5]];
+    const [hx, hy] = spots[roamPhase % spots.length];
+    const anchorX = pet.active && owner ? owner.x : hx;
+    const anchorY = pet.active && owner ? owner.y : hy;
 
     const siegeNow = Boolean(ctx.story.siegeActive);
     if (siegeNow && pet.moodIcon === 'sleep') {
