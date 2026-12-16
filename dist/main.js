@@ -1,3 +1,4 @@
+import {restoreProgress,options} from './storage.js'
 import {Seat,Predictor} from './net.js'
 import {species,drawFish,indexFish,album} from './fishing.js'
 import {tricks,trait,lessons} from './pip.js'
@@ -21,9 +22,8 @@ function write(key,data){
  try{localStorage.setItem(prefix+key,JSON.stringify(data))}
  catch{notice('Storage unavailable. Keep this tab open to play.')}
 }
-const opt={music:.6,sfx:.8,mute:false,shake:true,zoom:1,...read('options')}
-let progress=read('save')
-if(progress?.version!==1||!Array.isArray(progress.open))progress=null
+const opt=options(read('options'))
+let progress=restoreProgress(read('save'))
 let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,timeout
 let remote={},lastSync=0,predictor=null,now=0,quit=false
 const view=new View($('#sea'))

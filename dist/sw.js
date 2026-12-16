@@ -1,5 +1,5 @@
-const cacheName='brinewake:10'
-const files=['./','./index.html','./main.js','./style.css','./world.js','./sim.js','./terrain.js','./render.js','./actors.js','./icons.js','./input.js','./sound.js','./rtc.js','./net.js','./pip.js','./mine.js','./fishing.js','./hud.js','./story.js','./crossing.png','./game.json','./coast.png','./harbour.png','./outposts.png','./icon192.png','./icon512.png','./Cinzel.ttf','./Barlow.ttf','./manifest.webmanifest']
+const cacheName='brinewake:11'
+const files=['./','./index.html','./main.js','./storage.js','./style.css','./world.js','./sim.js','./terrain.js','./render.js','./actors.js','./icons.js','./input.js','./sound.js','./rtc.js','./net.js','./pip.js','./mine.js','./fishing.js','./hud.js','./story.js','./crossing.png','./game.json','./coast.png','./harbour.png','./outposts.png','./icon192.png','./icon512.png','./Cinzel.ttf','./Barlow.ttf','./manifest.webmanifest']
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('brinewake:')&&k!==cacheName)await caches.delete(k)

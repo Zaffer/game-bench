@@ -1,0 +1,50 @@
+import {fresh} from './sim.js'
+import {species} from './fishing.js'
+import {features,braziers,islands} from './world.js'
+
+// Save only durable things. A reloaded party starts together at the light,
+// without projectiles or combat clocks left behind by another session.
+const count=(v,limit=1e9,dflt=0)=>Number.isSafeInteger(v)&&v>=0&&v<=limit?v:dflt
+const level=(v,dflt)=>Number.isFinite(v)&&v>=0&&v<=1?v:dflt
+const owns=(data,id)=>Array.isArray(data)&&data.includes(id)
+export function options(raw){
+ const o=raw||{}
+ return {music:level(o.music,.6),sfx:level(o.sfx,.8),mute:o.mute===true,
+  shake:o.shake!==false,zoom:[.84,1,1.2].includes(o.zoom)?o.zoom:1}
+}
+export function restoreProgress(raw){
+ if(raw?.version!==1||!Array.isArray(raw.open))return null
+ const p=fresh()
+ for(const key of ['kills','scrap','herbs','fish','depth'])p[key]=count(raw[key],1e9,p[key])
+ for(const key of ['arms','coat','glass','gems'])p[key]=count(raw[key],3)
+ for(const key of ['east','west','memorial','prism','won'])p[key]=raw[key]===true
+ if(p.won){
+  p.depth=Math.max(1,p.depth)
+  p.east=p.west=true
+ }else p.depth=0
+ p.tide=Number(p.east)+Number(p.west)
+ p.time=Number.isFinite(raw.time)&&raw.time>0&&raw.time<1e10?raw.time:0
+ p.pip=count(raw.pip,7)
+ if(!(p.pip&1))p.pip=0
+ p.trick=count(raw.trick,2)
+ if(!(p.pip&(1<<p.trick)))p.trick=0
+ p.follows=!!p.pip&&raw.follows===true
+ p.rune=count(raw.rune,2)
+ p.charms={}
+ for(let i=1;i<4;i++)p.charms[i]=count(raw.charms?.[i],2)
+ for(const f of features){
+  if(f.type==='chest'&&owns(raw.open,f.id))p.open.push(f.id)
+  const expiry=raw.picked?.[f.id]
+  if(f.type==='herb'&&Number.isFinite(expiry)&&expiry>p.time&&expiry<=p.time+151)p.picked[f.id]=expiry
+ }
+ for(let i=1;i<islands.length;i++)if(owns(raw.visited,i))p.visited.push(i)
+ for(const fish of species){
+  const length=count(raw.records?.[fish.id],fish.high)
+  if(length>=fish.low)p.records[fish.id]=length
+ }
+ p.watch=count(raw.watch,3)
+ p.fires=braziers.filter(f=>p.watch===3||p.watch===2&&owns(raw.fires,f.id)).map(f=>f.id)
+ p.aims=[1,3,3,3].map((v,i)=>count(raw.aims?.[i],3,v))
+ if(p.prism)p.aims=[3,0,1,2]
+ return p
+}
