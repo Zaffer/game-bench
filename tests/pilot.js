@@ -124,7 +124,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=
    if(watch().screen!=='forge')throw Error('Cannot enter forge')
    for(let tier=0;tier<3;tier++){
      for(let i=0;i<3;i++){
-       if(watch().brass>=2+2*tier){
+       if(watch().brass>=[2,5,9][tier]){
          tap('Enter');await sleep(139)
        }
        tap('ArrowDown');await sleep(95)

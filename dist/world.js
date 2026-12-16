@@ -252,3 +252,5 @@ for(const [x,y,r] of islands.slice(cellarStart))for(let j=0;j<110;j++){
 
 // The crew of the last ferry disembark on the east side of the pier.
 export const lio=feature('lio','Talk to Lio',36,226)
+export const board=feature('board','Harbour works',-46,-96,35,37,9)
+export const garden=feature('garden','Choose an infusion',167,117)

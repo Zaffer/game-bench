@@ -30,6 +30,8 @@ export function restoreProgress(raw){
  if(!(p.pip&(1<<p.trick)))p.trick=0
  p.follows=!!p.pip&&raw.follows===true
  p.rune=count(raw.rune,2)
+ p.works=count(raw.works,7)
+ for(let i=0;i<4;i++)if(count(raw.tea?.[i],2))p.tea[i]=raw.tea[i]
  p.charms={}
  for(let i=1;i<4;i++)p.charms[i]=count(raw.charms?.[i],2)
  for(const f of features){

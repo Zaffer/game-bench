@@ -29,3 +29,6 @@ Use the piers at Gullhaven, Lantern Reach, Widow’s Strand and Salt Garden. Eac
 
 ## The sea cave
 Optional detour from Cinder Hollow, south of Ember Watch. Clear threats and interact at the shaft. Either fork reaches the Lensworks. Gems off both passages improve flasks and lantern recharge. Near the wheel, turn the lower-left lens until it shines north. Continue clockwise, turning each illuminated lens to point at the next. Go through the opened northern seal and interact near the whale skeleton. Escaping the Hollow Angler’s pull or countering its bite will help. Defeat it for the Storm Lens. Use the sea chart to travel home or leave by the southern stair.
+
+## Harbour works
+Interact by the board at (−46,−96), west of the lighthouse. Repairing the fish market for 8 brass adds 32 guard to everyone when you cook a fish. The signal mast costs 12 brass and unlocks Hail a boat in the sea chart when outside the cave. Return to previously visited islands outside combat. The glasshouse costs 10 brass. Visit it at (167,117) to choose an extra effect when you heal. Each player can choose their own.

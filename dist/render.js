@@ -1,3 +1,4 @@
+import {projects,repaired} from './works.js'
 import {homecoming,lanterns} from './gullhaven.js'
 import {drawCave} from './mine.js'
 import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
@@ -131,7 +132,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57}
+   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -242,11 +243,14 @@ export class View{
      if(!visible(p,p.size)||!propVisible(p,s))continue
      const x=X(p),y=Z(p),r=p.r
      oval(g,x+3,y-r*.4,Math.max(5,r*1.3),'#08132677',.46)
-     items.push(p)
+     const i=Math.abs(p.x)<250?projects.findIndex(o=>o.x===p.x&&o.y===p.y):-1
+     items.push(i>=0&&repaired(s.p,i)?{...p,...projects[i],flip:false}:p)
    }
    for(const b of team){
     if(!visible(b,45))continue
     items.push(b)
+    if(b.haste)glow(g,X(b),Z(b),23,'78,255,158')
+    if(b.ward)oval(g,X(b),Z(b),15,'#fbc974',Y,1.5)
     if(b.empower)oval(g,X(b),Z(b),15,'#86fff5',Y,2)
     if(b.dash)glow(g,X(b),Z(b)-6,23,'92,241,233')
     if(local.length>1||team.length>1)oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
@@ -331,6 +335,12 @@ export class View{
      if(fade)g.globalAlpha=.34
      sprite(g,k,x,y+Math.floor(p.r*.24),r,p.flip)
      g.globalAlpha=1
+     if(k===35)mark(g,x,y-r-5,t,s.p.works===7?'#b3fffb':'#ffe58e')
+     if(k===32)lights.push([x+27,y-47,26])
+     if(k===39){
+       lights.push([x,y-21,40,'94,241,162'])
+       mark(g,x,y-r-5,t,'#82f2b2')
+     }
      if(k===13)lights.push([x+(p.flip?-8:8),y-22,31])
      if(k===16||k===19)lights.push([x-17,y-r*.37,30])
      if(k===23)lights.push([x+(p.flip?1:-1)*.24*r,y-.79*r,33])
@@ -379,7 +389,10 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='thaw'){
+     if(f.type==='frost'){
+       oval(g,x,y,240*k,'#bdeaea',Y,2)
+       glow(g,x,y,240*k,'123,237,255',.6)
+     }else if(f.type==='thaw'){
        glow(g,x,y,45,'190,246,255',.8)
        for(let j=0;j<12;j++){
          const u=x+Math.cos(j*2.1)*k*42,v=y+Math.sin(j*2.1)*k*22-8

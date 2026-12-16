@@ -35,7 +35,7 @@ export class Hud{
    }
    this.set('.roster',team.map(b=>{
      const pane=panelFor(b)
-     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+Math.ceil(b.hp/maxHP(p)*100)+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(pane?'<div class="location">'+islands[b.zone][3]+'</div>':'')+'</div>'
+     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+Math.ceil(b.hp/maxHP(p)*100)+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')+(pane?'<div class="location">'+islands[b.zone][3]+'</div>':'')+'</div>'
    }).join(''))
    const boss=s.mobs.find(m=>['warden','maw'].includes(m.kind)&&[a,...Object.values(slots).map(i=>s.players[i]).filter(Boolean)].some(b=>D(m,b)<365))
    const pin=mooring(s)

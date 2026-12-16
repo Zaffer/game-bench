@@ -1,3 +1,4 @@
+import {prices,improve,repaired,teaOf,unsafe,workCommands} from './works.js'
 import {loadMine,interact,gate,caveGoal,caveTarget,links} from './mine.js'
 import {below,ore,pool,lio} from './world.js'
 import {land,album} from './fishing.js'
@@ -9,7 +10,7 @@ export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
  return {version:1,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
-  scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  works:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar']
@@ -19,7 +20,7 @@ export const maxHeal=p=>3+p.coat
 export const party=s=>s.players.filter(Boolean)
 export function player(id,p,at={x:0,y:26}){
  return {id,x:at.x,y:at.y,kind:'keeper',hp:maxHP(p),vials:maxHeal(p),mp:100,face:Math.PI/2,
-  flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:0,fish:null}
+  ward:0,haste:0,flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:0,fish:null}
 }
 export function create(p=fresh()){
  loadMine(p)
@@ -66,9 +67,10 @@ export function target(s,a){
  if(a.fish)return {type:'reel',name:'Reel in'}
  let closest=null,min=1e5
  for(const f of features){
+  if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
-  if(d>({home:76,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(d>({home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
   if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='crystal'&&s.p.east||f.type==='anchor'&&s.trial)continue
   if(f.type==='mirror'&&f.order<links(s.p)||f.type==='pool'&&(s.angler||s.p.prism)||f.type==='ore'&&s.p.gems&(1<<ore.indexOf(f)))continue
@@ -118,6 +120,7 @@ export function action(s,a,cmd){
  const p=s.p
  if(!a||a.down)return
  if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
+ if(workCommands.includes(cmd)){improve(s,a,cmd);return}
  if(cmd==='lantern'){
   if(!p.won||D(a,lio)>66||s.t-s.ceremony<29)return
   p.lantern=true;s.ceremony=s.t;s.chord=0
@@ -125,7 +128,7 @@ export function action(s,a,cmd){
   return
  }
  if(cmd==='home'||cmd==='pier'&&p.won){
-  if(s.trial||s.angler||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
+  if(unsafe(s,a)){msg(s,a,'Too dangerous to travel');return}
   a.x=cmd==='pier'?[10,65,-27,90][a.id]:a.id*21
   a.y=cmd==='pier'?[248,241,233,251][a.id]:26
   a.zone=0;a.dash=0;a.fish=null;restore(s,a)
@@ -142,9 +145,14 @@ export function action(s,a,cmd){
  if(cmd==='aid'&&p.herbs>0&&a.vials<maxHeal(p)){
   p.herbs--;a.vials++;emit(s,'craft',a);return
  }
- if(cmd==='meal'&&p.fish>0){p.fish--;for(let b of party(s))restore(s,b);emit(s,'heal',a);return}
+ if(cmd==='meal'&&p.fish>0){p.fish--
+  for(let b of party(s)){
+   restore(s,b)
+   if(repaired(p,0))b.ward=32
+  }
+  emit(s,'heal',a);return}
  if(cmd!=='use'){
-  let cost=2+p[cmd]*2
+  let cost=prices[p[cmd]]
   if(['arms','coat','glass'].includes(cmd)&&p[cmd]<3&&p.scrap>=cost&&D(a,features[1])<85){
    p.scrap-=cost;p[cmd]++;emit(s,'craft',a)
    if(cmd==='coat')for(let b of party(s)){b.hp+=20;b.vials++}
@@ -180,7 +188,7 @@ export function action(s,a,cmd){
  case 'herb':
    p.herbs++;p.picked[f.id]=s.t+150;emit(s,'pick',a);msg(s,a,'Tidewort  ·  Brew a flask in your pack');break
  case 'lio':emit(s,'lio',lio,{player:a.id});break
- case 'forge':emit(s,'forge',a,{player:a.id});break
+ case 'board':case 'garden':case 'forge':emit(s,f.type,a,{player:a.id});break
  case 'west':
    if(s.mobs.some(m=>m.zone===2)){msg(s,a,'Clear the creatures around the bell');break}
    s.west=p.watch||1;s.fires=p.fires||[];s.waveTime=1;emit(s,'bell',a)
@@ -269,6 +277,11 @@ function hurt(s,a,n){
    }
    return
  }
+ if(a.ward){
+   const absorbed=Math.min(n,a.ward)
+   a.ward-=absorbed;n-=absorbed
+   if(!n){a.inv=.62;emit(s,'block',a);return}
+ }
  a.hp=Math.max(0,a.hp-n);a.flash=.22;a.inv=.62;a.fish=null
  if(!a.hp){a.down=12;emit(s,'down',a)}
  else emit(s,'hurt',a,{n})
@@ -346,7 +359,7 @@ export function projectKeeper(s,a,input){
 }
 function playerStep(s,a,i,dt){
  const p=s.p
- decay(a,['flash','inv','roll','delay','cast','drink','chain','empower','intent'],dt)
+ decay(a,['flash','inv','roll','delay','cast','drink','chain','empower','intent','haste'],dt)
  if(a.down){
    a.down=Math.max(0,a.down-dt)
    if(!a.down){a.x=0;a.y=30;restore(s,a);emit(s,'revive',a)}
@@ -361,6 +374,15 @@ function playerStep(s,a,i,dt){
  }
  if(i.heal&&a.vials&&!a.drink&&a.hp<maxHP(p)){
    a.hp=Math.min(maxHP(p),a.hp+52+(p.gems&1?10:0));a.vials--;a.drink=.65;emit(s,'heal',a)
+   if(repaired(p,2)){
+     const tea=teaOf(p,a.id)
+     if(tea===0)a.mp=100
+     if(tea===1)a.haste=8
+     if(tea===2){
+       for(const m of s.mobs)if(active(s,m)&&D(a,m)<240){m.slow=4;m.chiller=a.id}
+       emit(s,'frost',a)
+     }
+   }
  }
  a.mp=Math.min(100,a.mp+dt*(9+3*p.glass+(p.gems&2?3:0)))
  let dx=i.x||0,dy=i.y||0,len=Math.min(1,Math.hypot(dx,dy))
@@ -404,7 +426,7 @@ function playerStep(s,a,i,dt){
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
    if(m&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
- const speed=115*(a.swing?.78:1)
+ const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)
  a.move=len
  if(len){
   let [ux,uy]=unit(dx,dy)

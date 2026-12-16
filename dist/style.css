@@ -168,3 +168,11 @@ canvas.bordered{border:1px solid #151223}
  #hud.split #objective,#hud.split #boss{top:4px;left:50%;right:auto;transform:translateX(-50%);max-width:35vw;white-space:normal}
  #hud.split{--offset:60px}
 }
+.ward{font-size:.85em;color:var(--gold);border:1px solid #edc277a1;padding:.08em .18em;background:#2b2020}
+.sheet.board,.sheet.garden{width:min(27rem,90vw)}
+@media(orientation:landscape) and (max-height:530px){
+ .sheet:is(.board,.garden,.passages,.reunion){width:min(43rem,91vw)}
+ .sheet:is(.board,.garden,.passages) nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.6em}
+ .sheet:is(.board,.garden,.passages) nav .row{min-height:2.75em}
+ .sheet:is(.board,.garden,.passages,.reunion) h2{font-size:1.4rem;margin:.1em 0 .32em}
+}
