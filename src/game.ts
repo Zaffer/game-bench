@@ -632,11 +632,41 @@ export class KindlefellGame {
               this.showToast(`🔥 Co-op partner kindled Hearthfire to Tier ${next.level}: ${next.name.toUpperCase()}!`);
               this.saveNow(true);
             }
+          } else if (act === 'repair') {
+            const needsRepair =
+              this.hearthHp < this.hearthMaxHp ||
+              this.world.defenseNodes.some((dn) => dn.kind && dn.hp < dn.maxHp);
+            if (needsRepair && this.inventory.wood >= 10) {
+              this.inventory.wood -= 10;
+              this.hearthHp = this.hearthMaxHp;
+              for (const dn of this.world.defenseNodes) {
+                if (dn.kind) dn.hp = dn.maxHp;
+              }
+              this.audio.playParry();
+              this.showToast('Co-op partner repaired all Oakhaven defenses & Hearthfire!');
+              this.saveNow(true);
+            }
+          } else if (act === 'reinforce') {
+            const unfortified = this.world.defenseNodes.filter((n) => n.kind === 'barricade' && !n.fortified);
+            if (this.inventory.ironwheat >= 1 && unfortified.length > 0) {
+              this.inventory.ironwheat -= 1;
+              for (const b of unfortified) {
+                b.fortified = true;
+                b.maxHp = Math.round(b.maxHp * 1.6);
+                b.hp = b.maxHp;
+              }
+              this.audio.playParry();
+              this.showToast(`Co-op partner fortified ${unfortified.length} Spike Barricade(s) (+60% Max HP)!`);
+              this.saveNow(true);
+            }
           }
           this.ui.invalidateModal();
         } else if (pkt.type === 'client_pvp' && this.net.isHost) {
           if (pkt.element === 'standard' || pkt.element === 'oil_chaos' || pkt.element === 'sekiro_parry') {
             this.pvp.modifier = pkt.element;
+          }
+          if (pkt.targetId && pkt.targetId !== 'online') {
+            this.pvp.championId = pkt.targetId;
           }
           if (pkt.action === 'boss_rush') this.startBossRushTrial();
           else if (pkt.action === 'ai_duel' || pkt.action === 'local_pvp') this.startPvpMatch(pkt.action, pkt.targetId || undefined);
@@ -648,6 +678,9 @@ export class KindlefellGame {
           this.pvp.mode = isBossRush ? 'boss_rush' : isCoopAiDuel ? 'ai_duel' : 'local_pvp';
           if (pkt.element === 'standard' || pkt.element === 'oil_chaos' || pkt.element === 'sekiro_parry') {
             this.pvp.modifier = pkt.element;
+          }
+          if (pkt.targetId && pkt.targetId !== 'online') {
+            this.pvp.championId = pkt.targetId;
           }
           this.pvp.bossRushStage = 0;
           this.pvp.bossRushTime = 0;
@@ -1160,12 +1193,18 @@ export class KindlefellGame {
           this.showToast(`Fast-traveled to ${label}. (Rest at Hearthfire to restore HP & Flasks)`);
         },
         selectForgePlayer: (slot) => {
-          this.selectedForgeSlot = clamp(slot, 0, this.players.length - 1);
+          const idx = clamp(slot, 0, this.players.length - 1);
+          if (this.players[idx]?.isRemote) {
+            this.selectedForgeSlot = 0;
+            this.ui.invalidateModal();
+            return;
+          }
+          this.selectedForgeSlot = idx;
           this.audio.playUiClick();
           this.ui.invalidateModal();
         },
         equipWeapon: (id, slotIdx) => {
-          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          const p = (!this.players[this.selectedForgeSlot]?.isRemote ? this.players[this.selectedForgeSlot] : null) ?? this.players[0];
           if (!this.inventory.unlockedWeapons.includes(id) && !p.loadout.includes(id)) return;
           if (slotIdx === 0 || slotIdx === 1) {
             p.loadout[slotIdx] = id;
@@ -1183,7 +1222,7 @@ export class KindlefellGame {
             this.showToast('Return to Oakhaven Forge to craft or temper weapons!');
             return;
           }
-          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          const p = (!this.players[this.selectedForgeSlot]?.isRemote ? this.players[this.selectedForgeSlot] : null) ?? this.players[0];
           if (!this.inventory.unlockedWeapons.includes(id)) {
             if (this.inventory.iron < 6 || this.inventory.embers < 25) {
               this.showToast('Need 6 Iron & 25 Embers to forge this weapon!');
@@ -1220,7 +1259,7 @@ export class KindlefellGame {
           this.saveNow(true);
         },
         toggleRune: (id) => {
-          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          const p = (!this.players[this.selectedForgeSlot]?.isRemote ? this.players[this.selectedForgeSlot] : null) ?? this.players[0];
           const idx = p.runes.indexOf(id);
           if (idx >= 0) p.runes.splice(idx, 1);
           else if (p.runes.length < 3) p.runes.push(id);
@@ -1236,20 +1275,22 @@ export class KindlefellGame {
             this.showToast('Return to Oakhaven Forge to unlock new Skill Runes!');
             return;
           }
-          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          if (this.inventory.unlockedRunes.includes(id)) return;
+          const p = (!this.players[this.selectedForgeSlot]?.isRemote ? this.players[this.selectedForgeSlot] : null) ?? this.players[0];
           if (this.inventory.embers < 30) {
             this.showToast('Need 30 Embers to forge this Skill Rune.');
             return;
           }
           this.inventory.embers -= 30;
-          if (!this.inventory.unlockedRunes.includes(id)) this.inventory.unlockedRunes.push(id);
-          if (p.runes.length < 3) p.runes.push(id);
+          this.inventory.unlockedRunes.push(id);
+          if (p.runes.length < 3 && !p.runes.includes(id)) p.runes.push(id);
           this.audio.playQuestChime();
           this.showToast(`Forged Rune: ${RUNES[id].name}!`);
           this.ui.invalidateModal();
+          this.saveNow(true);
         },
         forgeOrEquipCharm: (id) => {
-          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          const p = (!this.players[this.selectedForgeSlot]?.isRemote ? this.players[this.selectedForgeSlot] : null) ?? this.players[0];
           const def = CHARMS[id];
           const newlyForged = !this.inventory.unlockedCharms.includes(id);
           if (newlyForged) {
@@ -1277,7 +1318,7 @@ export class KindlefellGame {
           this.saveNow(true);
         },
         equipRelic: (id) => {
-          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          const p = (!this.players[this.selectedForgeSlot]?.isRemote ? this.players[this.selectedForgeSlot] : null) ?? this.players[0];
           const owned = this.inventory.unlockedRelics ?? [];
           if (!owned.includes(id)) return;
           p.relic = p.relic === id ? null : id;
@@ -1501,6 +1542,11 @@ export class KindlefellGame {
             this.showToast('Need 10 Wood to repair defenses & Hearth.');
             return;
           }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'repair', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            this.showToast('Requested Host to repair Oakhaven defenses!');
+            return;
+          }
           this.inventory.wood -= 10;
           this.hearthHp = this.hearthMaxHp;
           for (const dn of this.world.defenseNodes) {
@@ -1509,6 +1555,7 @@ export class KindlefellGame {
           this.audio.playParry();
           this.showToast('All Oakhaven defenses & Hearthfire repaired!');
           this.ui.invalidateModal();
+          this.saveNow(true);
         },
         reinforceBarricades: () => {
           if (!this.isNearOakhaven()) {
@@ -1522,6 +1569,11 @@ export class KindlefellGame {
           const unfortified = this.world.defenseNodes.filter((n) => n.kind === 'barricade' && !n.fortified);
           if (unfortified.length === 0) {
             this.showToast('All built Spike Barricades are already Iron-Wheat fortified (or build one first)!');
+            return;
+          }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'reinforce', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            this.showToast('Requested Host to reinforce Oakhaven barricades!');
             return;
           }
           this.inventory.ironwheat -= 1;
@@ -1855,7 +1907,14 @@ export class KindlefellGame {
         reactionsDiscovered: Array.isArray(rawInv.reactionsDiscovered)
           ? rawInv.reactionsDiscovered.filter((r): r is string => typeof r === 'string')
           : [],
-        bestiaryKills: rawInv.bestiaryKills && typeof rawInv.bestiaryKills === 'object' ? { ...rawInv.bestiaryKills } : {},
+        bestiaryKills:
+          rawInv.bestiaryKills && typeof rawInv.bestiaryKills === 'object'
+            ? Object.fromEntries(
+                Object.entries(rawInv.bestiaryKills)
+                  .filter(([k]) => typeof k === 'string' && k.length > 0)
+                  .map(([k, v]) => [k, Math.max(0, Math.round(finiteNum(v, 0)))])
+              )
+            : {},
         weaponUpgrades: {
           ashblade: clamp(Math.round(finiteNum(rawUpgrades.ashblade, 0)), 0, 4),
           emberknives: clamp(Math.round(finiteNum(rawUpgrades.emberknives, 0)), 0, 4),
@@ -1886,7 +1945,9 @@ export class KindlefellGame {
       } else {
         p0.loadout = ['ashblade', 'stormsling'];
       }
-      p0.runes = Array.isArray(s.player.runes) ? s.player.runes : [];
+      p0.runes = Array.isArray(s.player.runes)
+        ? s.player.runes.filter((r): r is RuneId => Boolean(RUNES[r as RuneId])).slice(0, 3)
+        : [];
       p0.kills = Number.isFinite(s.player.kills) ? Math.max(0, s.player.kills) : 0;
       this.savedExtraPlayers = Array.isArray(s.extraPlayers) ? s.extraPlayers : [];
 
@@ -2057,6 +2118,15 @@ export class KindlefellGame {
   openModal(m: ModalKind): void {
     // Lock non-pause modals during active Crucible PvP duels!
     if (this.pvp.active && m !== null && m !== 'pause' && m !== 'pvp' && m !== 'title') return;
+    if (this.modal === 'pets' && m !== 'pets' && this.petBattle?.finished) {
+      this.petBattle = null;
+    }
+    if (this.modal === 'cards' && m !== 'cards' && this.cardMatch?.finished && this.cardMatch.prizeClaimed) {
+      this.cardMatch = null;
+    }
+    if (m === 'forge' && (!this.players[this.selectedForgeSlot] || this.players[this.selectedForgeSlot]?.isRemote)) {
+      this.selectedForgeSlot = 0;
+    }
     this.modal = m;
     this.input.uiEvents.length = 0;
     // Flush combat action buffers whenever closing a modal so Gamepad A/B NEVER bleed a dash or re-open NPC dialog!
@@ -4215,8 +4285,14 @@ export class KindlefellGame {
       const available = allBoons.filter((b) => !this.activeRiftBoons.includes(b)).sort(() => Math.random() - 0.5);
       this.pendingRiftDraft = available.slice(0, 3);
       this.audio.playQuestChime();
-      this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} Choose an Ember Boon!`);
-      if (this.pendingRiftDraft.length > 0) this.openModal('rift');
+      if (this.pendingRiftDraft.length > 0) {
+        this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} Choose an Ember Boon!`);
+        this.openModal('rift');
+      } else {
+        this.pendingRiftDraft = null;
+        this.inventory.embers += 25;
+        this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} All 10 Boons Mastered (+25🔥 Mastery Bonus)!`);
+      }
       this.saveNow(true);
     }
   }
@@ -4884,7 +4960,7 @@ export class KindlefellGame {
     } else {
       setupPvpPositions(this.players, mode);
       if (isOnlineCoopDuel) {
-        this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'ai_duel', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+        this.net.broadcastCombat({ type: 'pvp_start', targetId: this.pvp.championId || 'online', action: 'ai_duel', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
       }
     }
     this.snapCameraToPlayers();

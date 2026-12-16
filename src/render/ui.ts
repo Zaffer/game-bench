@@ -209,6 +209,7 @@ export class GameUI {
   private lastHudStamp = '';
   private lastHudLayoutKey = '';
   private lastModalKey = '';
+  private lastRenderedModal: ModalKind = null;
   private gpFocusIdx = 0;
   private selectedSeed: CropId = 'sunberry';
   private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' | 'relics' = 'weapons';
@@ -264,6 +265,17 @@ export class GameUI {
     }
 
     if (ev === 'confirm') {
+      if (
+        this.input.activeDevice === 'keyboard' &&
+        this.lastRenderedModal !== 'title' &&
+        !this.modalRoot.querySelector('.gp-focus')
+      ) {
+        const primaryIdx = controls.findIndex((b) => b.classList.contains('btn-primary'));
+        this.gpFocusIdx = primaryIdx >= 0 ? primaryIdx : 0;
+        this.actions.onFocusTick?.();
+        this.applyGamepadFocus(controls);
+        return;
+      }
       curEl?.click();
       return;
     }
@@ -404,22 +416,40 @@ export class GameUI {
       }
     }
 
-    const ripeFarmCount = snap.modal === 'cook' ? snap.farmPlots.filter((pl) => pl.growth >= 1).length : 0;
+    const modalChanged = snap.modal !== this.lastRenderedModal;
+    if (modalChanged) {
+      this.lastRenderedModal = snap.modal;
+      this.gpFocusIdx = 0;
+      this.confirmResetSave = false;
+      this.touchPreviewCell = null;
+    }
+
+    const cookDigest =
+      snap.modal === 'cook'
+        ? `${snap.inventory.frostmint}:${snap.inventory.emberroot}:${snap.inventory.ironwheat}:${snap.inventory.herbs}:${snap.farmPlots.map((pl) => `${pl.crop ?? ''}${pl.watered ? 'w' : ''}${pl.growth >= 1 ? 'r' : ''}`).join(',')}`
+        : '';
     const bestiaryTotal = snap.modal === 'codex' ? Object.values(snap.inventory.bestiaryKills ?? {}).reduce((a, b) => a + b, 0) : 0;
     const modalKey =
       snap.modal === null
         ? 'none'
-        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.story.cluesFound.length}|${(snap.inventory.reactionsDiscovered ?? []).length}|${bestiaryTotal}|${snap.net.statusText}|${ripeFarmCount}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
+        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.story.cluesFound.length}|${(snap.inventory.reactionsDiscovered ?? []).length}|${bestiaryTotal}|${snap.net.statusText}|${cookDigest}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
 
     if (modalKey !== this.lastModalKey) {
       this.lastModalKey = modalKey;
       this.renderModal(snap);
-      if (this.input.activeDevice === 'gamepad' && snap.modal !== null) {
+      if (snap.modal !== null) {
         const btns = Array.from(
           this.modalRoot.querySelectorAll<HTMLElement>('button:not(:disabled):not(.ai-preview), input[type="range"], [data-sel-node]')
         ).filter((el) => el.getBoundingClientRect().width > 0);
-        this.gpFocusIdx = Math.min(this.gpFocusIdx, Math.max(0, btns.length - 1));
-        this.applyGamepadFocus(btns);
+        if (modalChanged && btns.length > 0) {
+          const primaryIdx = btns.findIndex((b) => b.classList.contains('btn-primary'));
+          this.gpFocusIdx = primaryIdx >= 0 ? primaryIdx : 0;
+        } else {
+          this.gpFocusIdx = Math.min(this.gpFocusIdx, Math.max(0, btns.length - 1));
+        }
+        if (this.input.activeDevice === 'gamepad') {
+          this.applyGamepadFocus(btns);
+        }
       }
     }
   }
@@ -929,13 +959,19 @@ export class GameUI {
     }
 
     if (snap.modal === 'forge') {
-      const targetP = snap.players[snap.selectedForgeSlot] ?? snap.players[0];
+      const localPlayers = snap.players
+        .map((pl, idx) => ({ pl, idx }))
+        .filter((x) => !x.pl.isRemote);
+      const targetP =
+        (!snap.players[snap.selectedForgeSlot]?.isRemote ? snap.players[snap.selectedForgeSlot] : null) ??
+        localPlayers[0]?.pl ??
+        snap.players[0];
       const playerTabs =
-        snap.players.length > 1
-          ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${snap.players
+        localPlayers.length > 1
+          ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${localPlayers
               .map(
-                (pl) =>
-                  `<button class="btn ${pl.slot === targetP.slot ? 'btn-primary' : ''}" data-fplayer="${pl.slot}">Customize ${pl.name}</button>`
+                ({ pl, idx }) =>
+                  `<button class="btn ${pl.id === targetP.id ? 'btn-primary' : ''}" data-fplayer="${idx}">Customize ${pl.name}</button>`
               )
               .join('')}</div>`
           : '';
@@ -2042,7 +2078,7 @@ export class GameUI {
           <div class="item-desc">Press <b>Start</b> or <b>A</b> on any Xbox/PlayStation/Switch controller to drop in anytime, or use Split-Keyboard (Arrows + Slash/Shift/Period/Comma/Quote).</div>
           <div style="display:flex;gap:7px;flex-wrap:wrap">
             <button class="btn btn-primary" id="coop-add">+ Drop-In Local Player (${snap.players.length}/4)</button>
-            ${snap.players.length > 1 ? `<button class="btn" id="coop-rem">Remove Last Local Player</button>` : ''}
+            ${snap.players.some((pl, idx) => idx > 0 && !pl.isRemote) ? `<button class="btn" id="coop-rem">Remove Last Local Player</button>` : ''}
             ${snap.players.length > 1 && !snap.players[1].isRemote ? `<button class="btn ${snap.players[1].aiControlled ? 'btn-primary' : ''}" id="coop-p2-ai">P2 AI Partner: ${snap.players[1].aiControlled ? 'ACTIVE ★' : 'AUTO (4s idle)'}</button>` : ''}
             <button class="btn" id="coop-split">P2 Split-Keyboard: ${snap.settings.p2KeyboardSplit ? 'ON ✓' : 'OFF'}</button>
             <button class="btn" id="coop-ff">Friendly Fire: ${snap.settings.friendlyFire ? 'ON 🔥' : 'OFF'}</button>
