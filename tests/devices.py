@@ -27,7 +27,12 @@ def padtest():
  assert p.evaluate('testing.s.players[0].y>48')
  tap(8);screen('map');tap(1);screen('')
  tap(12);screen('pack');tap(1);screen('')
- tap(9);screen('pause');tap(0);screen('')
+ tap(9);screen('pause')
+ p.set_viewport_size(dict(width=844,height=390))
+ tap(15);tap(13)
+ assert p.evaluate("window['brinewake:status']().selected")== 'Keeper’s log'
+ tap(0);screen('journal');tap(1);screen('pause');tap(0);screen('')
+ p.set_viewport_size(dict(width=1280,height=720))
  p.evaluate("add()");tap(9,1)
  assert p.evaluate('testing.s.players.length')==2
  p.evaluate("pads[1].axes[0]=-.8;pads[1].axes[2]=1;press(1,7,true)")

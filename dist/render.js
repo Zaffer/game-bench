@@ -111,7 +111,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44}
+   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -170,7 +170,7 @@ export class View{
     if(local.length>1||team.length>1)oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
    }
    if(visible({x:85,y:-21},45))items.push({x:85,y:-21,kind:'smith',face:2.5})
-   items.push({x:-62+sin(t*.71)*8,y:72+cos(t*.71)*6,kind:'fox',face:cos(t*.71)<0?3:.2,move:.4})
+   if(visible(s.fox,32))items.push(s.fox)
    if(s.p.won)items.push({x:81,y:350,kind:'skiff',face:3})
    for(const m of s.mobs){
      if(!active(s,m)||!visible(m,95))continue
@@ -243,7 +243,9 @@ export class View{
     if(k!=='skiff')oval(g,x,y,k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
     const keeper=k==='keeper'
     const face=p.fish?Math.PI/4:Math.atan2(sin(p.face)*Y,cos(p.face))
-    drawActor(g,k,x,y,t,{face,move:p.move||0,attack:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:s.p,fishing:!!p.fish})
+    const hop=k==='fox'&&p.bounce?Math.abs(sin(p.bounce*10))*6:0
+    if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
+    drawActor(g,k,x,y-hop,t,{face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:s.p,fishing:!!p.fish})
     if(p.fish){
       const fx=x+32,fy=y+42+round(sin(t*4)*2)
       g.strokeStyle='#ffebc8a6';g.lineWidth=1;g.beginPath()
@@ -271,7 +273,13 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='note'){
+     if(f.type==='heart'){
+       const h=round(y-15-k*20)
+       g.fillStyle='#ff7575'
+       g.fillRect(x-4,h,3,3);g.fillRect(x+1,h,3,3)
+       for(let i=0;i<4;i++)g.fillRect(x-4+i,h+2+i,8-i*2,1)
+       g.fillStyle='#ffdab8';g.fillRect(x-3,h+1,2,1)
+     }else if(f.type==='note'){
        glow(g,x,y-36,45,'82,255,226',.93)
        oval(g,x,y+5,14+k*37,'#b8ffff',Y,2)
        g.font='11px Harbor';g.textAlign='center';g.fillStyle='#edfff3'

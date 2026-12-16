@@ -3,7 +3,7 @@ import {Y} from './world.js'
 
 const one={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',KeyJ:'hit',KeyK:'flare',KeyE:'use',Space:'dash',ShiftLeft:'dash',KeyQ:'heal'}
 const two={ArrowUp:'up',ArrowLeft:'left',ArrowDown:'down',ArrowRight:'right',Numpad1:'hit',Numpad2:'flare',Numpad3:'dash',Numpad0:'use',Numpad4:'heal',Slash:'hit',Period:'flare',Comma:'dash',Enter:'use',ShiftRight:'heal'}
-const nav={KeyW:'up',KeyS:'down',ArrowUp:'up',ArrowDown:'down',Enter:'accept',Space:'accept',KeyJ:'accept',Escape:'back',Backspace:'back',KeyM:'map',KeyI:'pack',Tab:'pack'}
+const nav={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowUp:'up',ArrowDown:'down',Enter:'accept',Space:'accept',KeyJ:'accept',Escape:'back',Backspace:'back',KeyM:'map',KeyI:'pack',Tab:'pack'}
 const names={hit:'Strike',dash:'Dash',flare:'Flare',use:'Use',heal:'Heal'}
 export const binds={
  keyboard:{move:'WASD',aim:'Mouse',hit:'J',dash:'Space',flare:'K',use:'E',heal:'Q',map:'M',pack:'I',menu:'Esc'},
@@ -124,6 +124,7 @@ export class Controls{
     const d='pad'+pad.index,[x=0,y=0,u=0,v=0]=pad.axes
     const b=pad.buttons.map(b=>b.pressed)
     b[12]||=y<-.58;b[13]||=y>.58
+    if(this.api.menu()){b[14]||=x<-.58;b[15]||=x>.58}
     const old=this.prev[d]||[]
     const tap=j=>b[j]&&!old[j]
     const menu=this.api.menu()
@@ -133,7 +134,7 @@ export class Controls{
       if(!Object.keys(this.slots).some(id=>id.startsWith('pad'))&&(menu||!b[9]))this.slots[d]=0
     }
     if(menu){
-      const key=tap(12)?'up':tap(13)?'down':tap(0)?'accept':tap(1)||tap(9)?'back':null
+      const key=tap(12)?'up':tap(13)?'down':tap(14)?'left':tap(15)?'right':tap(0)?'accept':tap(1)||tap(9)?'back':null
       if(key)this.api.nav(key)
     }else if(this.slots[d]==null){
       if(tap(9))this.api.join(d)

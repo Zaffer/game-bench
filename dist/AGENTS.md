@@ -20,3 +20,6 @@ Exit on the title screen navigates to the site root. To restart, use Settings �
 
 ## Read-only observations
 For browser automation, evaluate `window["brinewake:status"]()`. It returns the screen, selected menu row, current objective, mainStoryComplete, party positions, current interactions, nearby objects and enemy intentions. Coordinates use ground units with positive x right and positive y down. This interface cannot drive the game or write saves. Use normal keyboard down and up events for movement. Start at (0,26), travel diagonally toward the bell at (−855,−795) or (855,−795). The northern anchor is at (0,−1510). Use M for a chart or a return to the village outside combat. A saved completed story also shows in the keeper’s log.
+
+## Pip
+Approach the fox beside the west cottage in Gullhaven and interact to befriend Pip. Open your pack for training and to switch tricks. Track brings back tidewort. A third sword hit with Pip nearby teaches Pounce. Give Pip a fish to teach Rescue. The crew shares this companion.

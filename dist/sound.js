@@ -418,6 +418,14 @@ function play(name,pan=0) {
       harp(out,t,81,.1,.6);
       bell(out,t+.044,hz(86),.061,.61);
       break;
+    case 'heart':
+      harp(out,t,81,.1,.45);harp(out,t+.105,86,.075,.52);
+      break;
+    case 'yip':
+      rush(1450,2220,.093,.075);
+      note('bow',660,1190,.101,.096);
+      note('sine',900,660,.136,.062,.057);
+      break;
     case 'fish':
       rush(480,2600,.46,.183,0,.034);
       for(let i=0;i<7;i++){

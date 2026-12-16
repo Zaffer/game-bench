@@ -29,6 +29,16 @@ def pair(host,guest):
 host=connect(debug=True)
 guests=[connect(debug=True) for _ in range(3)]
 for g in guests:pair(host,g)
+# Test the menu event on one guest and ensure the other screens stay in the field.
+g=guests[0]
+host.evaluate('Object.assign(testing.s.players[1],{x:-52,y:72})')
+g.wait_for_function('window["brinewake:status"]().players[1].interact==="Befriend Pip"',timeout=4000)
+g.keyboard.press('e')
+g.wait_for_function('testing.screen==="fox"',timeout=5000)
+assert g.evaluate('testing.s.p.pip===1')
+assert host.evaluate("testing.screen===''")
+assert guests[1].evaluate("testing.screen===''")
+g.keyboard.press('Escape')
 for g in guests:
  assert g.evaluate('localStorage.getItem("brinewake:save")===null')
  g.evaluate('testing.crew.close()')

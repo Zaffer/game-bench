@@ -1,4 +1,6 @@
 import {Seat,Predictor} from './net.js'
+import {tricks,trait,lessons} from './pip.js'
+import {drawActor} from './actors.js'
 import {story,intro,entries,page} from './story.js'
 import {audio} from './sound.js'
 import {Crew} from './rtc.js'
@@ -21,7 +23,7 @@ function write(key,data){
 const opt={music:.6,sfx:.8,mute:false,shake:true,zoom:1,...read('options')}
 let progress=read('save')
 if(progress?.version!==1||!Array.isArray(progress.open))progress=null
-let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,shown='',timeout,focusId=0
+let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,timeout
 let remote={},lastSync=0,predictor=null,now=0,quit=false
 const view=new View($('#sea'))
 const hud=new Hud($('#hud'),k=>k==='use'?sendAction('use'):nav(({bag:'pack',menu:'back'})[k]||k))
@@ -46,14 +48,14 @@ const crew=new Crew({
  },
  onData(id,msg){
    if(guest){
-     if(msg.state){
+     if(msg.state&&(!viewingGuest||msg.state.t>=s.t)){
        s=predictor.reconcile(msg.state,crew.id,msg.acks?.[crew.id]||0,viewingGuest?s:null)
        if(!playing||!viewingGuest){viewingGuest=true;showGame();resume();if(!s.p.tide)prologue();else notice('Joined the crew as '+names[crew.id])}
      }
      if(msg.fx&&s)events(msg.fx.filter(e=>e.owner!==crew.id))
    }else if(s&&id&&s.players[id]){
      if(msg.rows)remote[id]?.receive(msg)
-     if(['arms','coat','glass','cycle','aid','meal','home','use'].includes(msg.cmd))action(s,s.players[id],msg.cmd)
+     if(['arms','coat','glass','cycle','aid','meal','home','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd))action(s,s.players[id],msg.cmd)
    }
  }
 })
@@ -133,7 +135,7 @@ function buttons(nav,items,start){
  actions=items.map(it=>it[1])
  nav.innerHTML=items.map(([label,_,ic,val])=>'<button class="row">'+(ic?icon(ic):'')+label+(val!=null?'<b>'+val+'</b>':'')+'</button>').join('')
  Array.from(nav.children).forEach((el,i)=>{
-   el.onpointerenter=e=>{if(e.pointerType==='mouse'&&i!==selection)select(i)}
+   el.onpointermove=e=>{if(e.pointerType==='mouse'&&i!==selection)select(i)}
    el.onclick=()=>{select(i,false);navAction()}
  })
  select(start,false)
@@ -161,8 +163,18 @@ function nav(k){
   return
  }
  if(k==='back'||screen==='map'&&k==='map'||screen==='pack'&&k==='pack')back?.()
- if(k==='up')select(selection-1)
- if(k==='down')select(selection+1)
+ if(['up','down','left','right'].includes(k)){
+   const rows=$('#modal nav')
+   const two=screen!=='title'&&rows&&getComputedStyle(rows).display==='grid'
+   if(k==='left'||k==='right'){
+     if(two)select(selection+(k==='right'?1:-1))
+   }else if(!two)select(selection+(k==='up'?-1:1))
+   else{
+     const columns=Math.ceil(actions.length/2)
+     const row=(Math.floor(selection/2)+(k==='up'?-1:1)+columns)%columns
+     select(Math.min(row*2+selection%2,actions.length-1))
+   }
+ }
  if(k==='accept')navAction()
 }
 function title(){
@@ -230,7 +242,7 @@ function reset(){
 }
 function help(exit){
  const rows=Object.keys(binds.keyboard).map(key=>'<span>'+key.toUpperCase()+'</span><span>'+binds.keyboard[key]+'</span><span>'+binds.pad[key]+'</span>').join('')
- sheet('controls','Controls','<div class="controls"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Strike just before impact to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[['Back',exit,'back']],exit)
+ sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Strike just before impact to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[['Back',exit,'back']],exit)
 }
 function together(){
  const exit=playing?pause:title
@@ -264,6 +276,42 @@ function journal(index=0){
  items.push(['Back',pause,'back'])
  sheet('journal','Keeper’s log','<p class="tip">'+objective(s)+'</p>',items,pause,index)
 }
+function companion(id=crew.id,index=0){
+ const p=s.p
+ const items=[]
+ const update=(cmd,i)=>{
+   sendAction(cmd,id)
+   if(!guest)companion(id,i)
+   else setTimeout(()=>{if(screen==='fox')companion(id,i)},230)
+ }
+ for(let i=0;i<3;i++){
+   const known=p.pip&(1<<i)
+   const label=known?tricks[i]:i===1?'Learn Pounce':'Teach Rescue'
+   const use=()=>{
+     if(known)update('lesson'+i,i)
+     else if(i===2&&p.fish)update('share',i)
+     else notice(i===1?lessons[1]:'Catch a fish at the south pier.')
+   }
+   items.push([label,use,['compass','sword','heal'][i],!known?(i===1?'Third strike':'1 fish'):p.trick===i&&p.follows?'Active':'Equip'])
+ }
+ const mine=p.follows&&s.fox.owner===id
+ items.push([mine?'Rest at Gullhaven':'Call Pip',()=>update('recall',3),'anchor'])
+ items.push(['Pet Pip',()=>{sendAction('pet',id);resume()},'heart'])
+ items.push(['Back to the field',resume,'back'])
+ const progress=tricks.filter((_,i)=>p.pip&(1<<i)).length
+ const name=p.follows?'With '+names[s.fox.owner]:'At Gullhaven'
+ const status=p.trick===2?' · '+(s.fox.recover>0?Math.ceil(s.fox.recover)+'s':'Ready'):''
+ sheet('fox','Pip, the shore fox','<div class="pet"><canvas width="50" height="36"></canvas><p><em>'+name+'</em> · '+progress+' / 3 tricks<br>'+trait[p.trick]+status+'</p></div>',items,resume,index)
+ const canvas=$('.pet canvas')
+ function animate(t){
+   if(!canvas.isConnected)return
+   const g=canvas.getContext('2d')
+   g.clearRect(0,0,50,36)
+   drawActor(g,'fox',25,28,t/1000,{face:.95,move:0})
+   requestAnimationFrame(animate)
+ }
+ animate(performance.now())
+}
 function pack(index=0){
  const p=s.p,a=s.players[crew.id]
  const info=['Flares burst over a wider area.','Flares slow enemies for 3 seconds.','Each blade hit restores 2 health.'][p.rune]
@@ -271,6 +319,7 @@ function pack(index=0){
   ['Change crew charm',()=>{sendAction('cycle');pack(0)},'flare',runeNames[p.rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else sendAction('aid');pack(1)},'heal',a.vials+' / '+maxHeal(p)],
   ['Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else sendAction('meal');pack(2)},'crew','1 fish'],
+  ...(p.pip?[['Pip’s training',()=>companion(),'heart',tricks[p.trick]]]:[]),
   ['Back',resume,'back']
  ],resume,index)
 }
@@ -302,6 +351,7 @@ function events(list){
    const x=(e.x-view.cx)/240,near=Math.abs(x)<1.6&&Math.abs(e.y*Y-view.cy)<245
    if(near)view.effect(e)
    if(e.type==='message')notice(e.text,3900)
+   else if(e.type==='friend'&&localIds().includes(e.player)){save();companion(e.player)}
    else if(e.type==='forge'&&localIds().includes(e.player))forge(e.player)
    else if(e.type==='signal'){save();signal(e.side);setTimeout(()=>audio.play('ferry'),750)}
    else if(e.type==='win'){
@@ -311,6 +361,9 @@ function events(list){
     audio.play('win')
    }else if(near||e.type==='bell')audio.play(({perfect:'parry',breaker:'fish'})[e.type]||e.type,clamp(x,-1,1))
  }
+}
+function snapshot(){
+ return {state:s,acks:Object.fromEntries(Object.entries(remote).map(([id,seat])=>[id,seat.ack]))}
 }
 function step(dt){
  const inputs={}
@@ -334,10 +387,14 @@ function step(dt){
  }
  if(s.events.length){
    const fx=s.events.splice(0)
-   if(crew.role==='host')crew.broadcast({fx},true)
+   if(crew.role==='host'){
+     // Any event that opens a menu must carry the progression it describes.
+     const ui=fx.some(e=>['forge','friend','signal','win'].includes(e.type))
+     crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
+   }
    events(fx)
  }
- if(crew.role==='host'&&now-lastSync>=48){crew.broadcast({state:s,acks:Object.fromEntries(Object.entries(remote).map(([id,seat])=>[id,seat.ack]))});lastSync=now}
+ if(crew.role==='host'&&now-lastSync>=48){crew.broadcast(snapshot());lastSync=now}
 }
 let last=performance.now(),acc=0,lastSave=0
 function frame(time){
@@ -374,6 +431,7 @@ window['brinewake:status']=()=>{
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
  return {...info,seat:crew.id,objective:objective(s),west:s.p.west,east:s.p.east,
+   fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,
    players:party(s).map(b=>({...xy(b),seat:b.id,hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),

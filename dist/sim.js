@@ -1,10 +1,11 @@
+import {companion,mark,trick,updateFox} from './pip.js'
 import {D,angle,clamp,islands,features,braziers,move,walkable,region} from './world.js'
 
 export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
- return {version:1,time:0,west:false,east:false,tide:0,won:false,depth:0,
+ return {version:1,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,depth:0,
   scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
@@ -18,7 +19,7 @@ export function player(id,p,at={x:0,y:26}){
 }
 export function create(p=fresh()){
  for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
- const s={p,players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
+ const s={p,fox:companion(),players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
  for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr']]){
    if(i===2&&p.west||i===4&&p.east)continue
    const [cx,cy]=islands[i]
@@ -68,6 +69,7 @@ export function target(s,a){
   if(f.type==='brazier')return f
   min=d;closest=f
  }
+ if(!closest&&D(a,s.fox)<36&&!s.p.follows)return {type:'fox',name:s.p.pip?'Call Pip':'Befriend Pip'}
  return closest
 }
 export function objective(s){
@@ -103,6 +105,7 @@ function ring(s,a,side){
 export function action(s,a,cmd){
  const p=s.p
  if(!a||a.down)return
+ if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
  if(cmd==='home'){
   if(s.trial||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
   a.x=0;a.y=26;a.fish=null;restore(s,a);emit(s,'heal',a);return
@@ -127,6 +130,7 @@ export function action(s,a,cmd){
    const b=s.players[f.id]
    b.down=0;b.hp=maxHP(p)*.6;b.inv=2;emit(s,'revive',b);break
  }
+ case 'fox':trick(s,p.pip?'recall':'meet',a);break
  case 'home':
    restore(s,a);emit(s,'heal',a);msg(s,a,p.won?'All hands home. The light still burns.':'Lightkeeper’s rest  ·  Health & flasks restored');break
  case 'pier':
@@ -238,6 +242,7 @@ function strike(s,a){
   }else if(guard)emit(s,'block',m)
   const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
   damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
+  if(heavy)mark(s,a,m)
   a.mp=Math.min(100,a.mp+4)
   if(p.rune===2)a.hp=Math.min(maxHP(p),a.hp+1)
  }
@@ -539,6 +544,7 @@ export function tick(s,inputs,dt){
  for(const a of team)playerStep(s,a,inputs[a.id]||{},dt)
  for(const m of s.mobs)if(m.hp>0&&active(s,m))enemyStep(s,m,team,dt)
  projectiles(s,team,dt)
+ updateFox(s,team,dt,damage,maxHP(p))
  s.mobs=s.mobs.filter(m=>m.hp>0)
  if(s.east&&s.beat<tones.length&&s.t-s.song>.52+s.beat*.68){
    const tone=tones[s.beat++]
