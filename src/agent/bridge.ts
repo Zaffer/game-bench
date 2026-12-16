@@ -56,6 +56,7 @@ export interface AgentObservation {
     hp: number;
     maxHp: number;
     aiState: string;
+    submerged?: boolean;
     dist: number;
   }>;
   nearbyInteractables: Array<{

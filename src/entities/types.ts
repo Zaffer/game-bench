@@ -109,6 +109,7 @@ export interface PlayerEntity {
   kills: number;
   pvpScore: number;
   perfectDodgeCooldown?: number;
+  shadowChargeTimer?: number;
 }
 
 export type EnemyKind =

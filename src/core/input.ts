@@ -66,7 +66,7 @@ export class InputManager {
   readonly agentMove = { x: 0, y: 0, active: false };
   readonly agentAim = { x: 1, y: 0, active: false };
 
-  uiEvents: Array<'pause' | 'map' | 'inventory' | 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right'> = [];
+  uiEvents: Array<'pause' | 'map' | 'inventory' | 'ping' | 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right'> = [];
   joinRequests: number[] = [];
 
   private prevPadButtons: Map<number, boolean[]> = new Map();
@@ -135,6 +135,7 @@ export class InputManager {
         if (e.code === 'Escape') this.uiEvents.push('pause');
         if (e.code === 'KeyM') this.uiEvents.push('map');
         if (e.code === 'KeyI') this.uiEvents.push('inventory');
+        if (e.code === 'KeyG') this.uiEvents.push('ping');
         if (e.code === 'ArrowUp') this.uiEvents.push('up');
         if (e.code === 'ArrowDown') this.uiEvents.push('down');
         if (e.code === 'ArrowLeft') this.uiEvents.push('left');

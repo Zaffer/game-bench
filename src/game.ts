@@ -214,6 +214,7 @@ export class KindlefellGame {
   private petPettingCooldowns = new Map<string, number>();
   private humanIdleTimers: number[] = [0, 0, 0, 0];
   private aiPartnerPaths = new Map<number, { path: Waypoint[]; timer: number }>();
+  private coopPingCycle = 0;
 
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -252,7 +253,12 @@ export class KindlefellGame {
             damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType);
           }
         } else if (pkt.type === 'slash') {
-          this.slashes.push({ x: pkt.x, y: pkt.y, angle: pkt.angle, arc: 1.8, radius: 1.6, color: '#7db0eb', life: 0.16, maxLife: 0.16 });
+          this.slashes.push({ x: pkt.x, y: pkt.y, angle: pkt.angle, arc: 2.0, radius: 1.9, color: pkt.color ?? '#7db0eb', life: 0.18, maxLife: 0.18 });
+        } else if (pkt.type === 'ping') {
+          const sender = this.players.find((pl) => pl.id === peerId);
+          this.audio.playCoopPing();
+          this.texts.push({ x: sender?.x ?? pkt.x, y: (sender?.y ?? pkt.y) - 1.15, text: pkt.action ?? '★ GROUP UP!', color: '#ffe27a', life: 1.8, maxLife: 1.8, scale: 1.18 });
+          spawnBurstParticles(this.particles, sender?.x ?? pkt.x, sender?.y ?? pkt.y, '#ffe27a', 10, 2.2, true);
         } else if (pkt.type === 'interact' && this.net.isHost) {
           const pr = this.world.props.find((x) => x.id === pkt.targetId);
           if (pr && !pr.activated) {
@@ -1320,18 +1326,20 @@ export class KindlefellGame {
         this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
         if (this.decals.length > 24) this.decals.shift();
       },
-      damageEnemy: (e, d, po, el, kx, ky, sourceTeam, skipReaction) =>
+      damageEnemy: (e, d, po, el, kx, ky, sourceTeam, skipReaction) => {
+        const cardElemMult = (sourceTeam === undefined || sourceTeam === 0) && new Set(this.inventory.collectedCards).size >= 12 ? 1.15 : 1.0;
         damageEnemy(
           combat,
           e,
-          d,
+          Math.round(d * cardElemMult),
           po,
           el,
           kx,
           ky,
           sourceTeam === undefined || sourceTeam === 0 ? this.players[0] : null,
           Boolean(skipReaction)
-        ),
+        );
+      },
       damagePlayer: (p, d, el) => damagePlayer(combat, p, d, el),
     };
     const combat: CombatContext = {
@@ -1362,8 +1370,31 @@ export class KindlefellGame {
       onPlayerDowned: (p) => this.handlePlayerDowned(p),
       onHearthDamaged: (dmg) => this.handleHearthDamaged(dmg),
       onBossBark: (line) => {
-        this.audio.playBossRoar();
+        const b = this.findActiveBoss();
+        const pan = b ? clamp(((b.x - this.cameraX) - (b.y - this.cameraY)) * 0.085, -0.8, 0.8) : 0;
+        this.audio.playBossRoar(pan);
         this.showBossBark(line);
+      },
+      onSecretBroken: (x, y, propId) => {
+        this.activatedPropIds.add(propId);
+        this.removedPropIds.push(propId);
+        this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
+        this.audio.playQuestChime();
+        this.shakeMag = Math.max(this.shakeMag, 7);
+        spawnBurstParticles(this.particles, x, y, '#ffe27a', 24, 3.4, true);
+        const rarePool = SIGIL_CARDS.filter((c) => c.tier >= 2 && c.tier <= 3);
+        const card = rarePool[Math.floor(Math.random() * rarePool.length)] ?? SIGIL_CARDS[6];
+        this.inventory.embers += 35;
+        this.inventory.iron += 6;
+        this.inventory.collectedCards.push(card.id);
+        this.texts.push({ x, y: y - 0.9, text: '★ SECRET DISCOVERED!', color: '#ffe27a', life: 1.4, maxLife: 1.4, scale: 1.25 });
+        this.showToast(`★ SECRET WALL SHATTERED! +35🔥, +6⛏ & Rare Slate: ${card.name}!`);
+        this.saveNow(true);
+      },
+      onNetSlash: (x, y, angle, color) => {
+        if (this.net.connected) {
+          this.net.broadcastCombat({ type: 'slash', targetId: '', damage: 0, poise: 0, element: 'none', x, y, angle, color });
+        }
       },
       onCrateBroken: (x, y) => {
         this.loots.push(
@@ -1528,6 +1559,17 @@ export class KindlefellGame {
         this.openModal(this.modal === 'map' ? null : 'map');
       } else if (ev === 'inventory' && (this.modal === null || this.modal === 'forge')) {
         this.openModal(this.modal === 'forge' ? null : 'forge');
+      } else if (ev === 'ping' && this.modal === null) {
+        const pings = ['★ GROUP UP!', '🔥 COMBO OIL / FROST!', '♥ NEED HEAL!'];
+        const msg = pings[this.coopPingCycle % pings.length];
+        this.coopPingCycle++;
+        const p0 = this.players[0];
+        this.audio.playCoopPing();
+        this.texts.push({ x: p0.x, y: p0.y - 1.15, text: msg, color: '#ffe27a', life: 1.7, maxLife: 1.7, scale: 1.16 });
+        spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 10, 2.2, true);
+        if (this.net.connected) {
+          this.net.broadcastCombat({ type: 'ping', targetId: '', action: msg, damage: 0, poise: 0, element: 'none', x: p0.x, y: p0.y, angle: 0 });
+        }
       } else if (
         this.modal !== null &&
         (ev === 'up' || ev === 'down' || ev === 'left' || ev === 'right' || ev === 'confirm' || ev === 'cancel')
@@ -2191,7 +2233,8 @@ export class KindlefellGame {
     }
 
     const hasteEmberMult = e.isRift && this.activeRiftMutators.includes('mut_ash_haste') ? 1.4 : 1;
-    const emberDrop = Math.round((e.isBoss ? 65 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8) * hasteEmberMult);
+    const cardEmberMult = new Set(this.inventory.collectedCards).size >= 6 ? 1.1 : 1.0;
+    const emberDrop = Math.round((e.isBoss ? 65 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8) * hasteEmberMult * cardEmberMult);
     // Volatile Elites Rift Mutator: Affixed Elites detonate in a fiery shockwave on death!
     if (e.isRift && e.eliteAffix && this.activeRiftMutators.includes('mut_volatile')) {
       spawnHazard(this.makeCombatContext().chem, e.x, e.y, 2.2, 'fire', 3.5, 1);
@@ -3411,6 +3454,7 @@ export class KindlefellGame {
               hp: Math.round(e.hp),
               maxHp: e.maxHp,
               aiState: e.aiState,
+              submerged: Boolean(e.submerged),
               dist: Math.round(dist(p0.x, p0.y, e.x, e.y) * 10) / 10,
             }))
             .sort((a, b) => a.dist - b.dist),

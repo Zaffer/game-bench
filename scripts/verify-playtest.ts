@@ -291,15 +291,15 @@ try {
     });
     await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
     await page.waitForTimeout(100);
-    // Wait cleanly if Matriarch is mid-burrow/windup AND let P2 catch up into the paved Millstone Courtyard!
-    for (let w = 0; w < 12; w++) {
+    // Wait cleanly until Matriarch is surfaced (not submerged/windup) AND P2 is inside the paved Millstone Courtyard!
+    for (let w = 0; w < 18; w++) {
       await page.waitForTimeout(220);
       const ready = await page.evaluate(() => {
         const st = (window as any).KINDLEFELL.getState();
         const b = st.nearbyEnemies.find((e: any) => e.isBoss);
         const p2 = st.players[1];
         const p2Close = !p2 || Math.hypot(p2.x - 24, p2.y - 25.5) < 5.5;
-        return Boolean(b && b.aiState !== 'windup' && p2Close);
+        return Boolean(b && !b.submerged && b.aiState !== 'windup' && p2Close);
       });
       if (ready) break;
     }

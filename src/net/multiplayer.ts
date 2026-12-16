@@ -118,7 +118,8 @@ export type NetCombatPacket = {
     | 'client_proj'
     | 'client_defense'
     | 'client_siege'
-    | 'resource_grant';
+    | 'resource_grant'
+    | 'ping';
   targetId: string;
   damage: number;
   poise: number;

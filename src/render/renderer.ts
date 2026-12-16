@@ -649,6 +649,9 @@ export class IsoRenderer {
         lights.push({ sx, sy: sy - 24, radius: 58, color: '#bf5ced', intensity: 0.65 });
       } else if (pr.kind === 'lorestone') {
         lights.push({ sx, sy: sy - 14, radius: 34, color: '#7cc9f5', intensity: 0.45 });
+      } else if (pr.tag?.startsWith('secret_wall')) {
+        // Subtle glowing fissure shimmer hinting observant players can smash cracked secret walls with Charged Heavy!
+        lights.push({ sx, sy: sy - 8, radius: 24, color: '#ffe27a', intensity: 0.35 + Math.sin(st.time * 5 + pr.x) * 0.12 });
       }
       const shadowR = pr.kind === 'cottage' || pr.kind === 'hearth' ? 24 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
       const isTallProp =
@@ -859,6 +862,11 @@ export class IsoRenderer {
           if (pl.state === 'parry') {
             this.drawPixelRing(c, sx, sy - 15, 13, 15, null, '#ffe27a');
             this.drawPixelRing(em, sx, sy - 15, 13, 15, null, '#ffe27a', true);
+          }
+          // Glowing Golden Shadow-Charged Momentum Aura after landing SHADOW-STEP Perfect Dodge!
+          if ((pl.shadowChargeTimer ?? 0) > 0) {
+            this.drawPixelRing(c, sx, sy + 1, 13, 6, null, '#ffe27a');
+            this.drawPixelRing(em, sx, sy + 1, 13, 6, null, '#ffe27a', true);
           }
         },
       });

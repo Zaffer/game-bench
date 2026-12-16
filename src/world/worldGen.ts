@@ -907,7 +907,11 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     // Southern Meadow Woodcutter Clearing
     { id: 'camp_fence_1', kind: 'fence', x: 60, y: 92, solid: false, radius: 0.4 },
     { id: 'camp_wood_1', kind: 'woodpile', x: 65, y: 92, solid: false, radius: 0.4 },
-    { id: 'camp_south_berry', kind: 'berrybush', x: 58, y: 90, solid: false, radius: 0.5, interactable: 'forage', label: 'Forage Wild Sun-Berries' }
+    { id: 'camp_south_berry', kind: 'berrybush', x: 58, y: 90, solid: false, radius: 0.5, interactable: 'forage', label: 'Forage Wild Sun-Berries' },
+    // 3 Tunic/BotW Breakable Cracked Secret Boulders (shatter with Charged Heavy or Blaze Detonation for secret treasure!)
+    { id: 'secret_wall_1', kind: 'boulder', x: 52, y: 74, solid: true, radius: 0.65, hp: 2, tag: 'secret_wall_1', label: 'Cracked Ruin Wall' },
+    { id: 'secret_wall_2', kind: 'boulder', x: 33, y: 99, solid: true, radius: 0.65, hp: 2, tag: 'secret_wall_2', label: 'Cracked Crypt Seal' },
+    { id: 'secret_wall_3', kind: 'boulder', x: 91, y: 84, solid: true, radius: 0.65, hp: 2, tag: 'secret_wall_3', label: 'Cracked Basalt Vault' }
   );
 
   const guideBraziers: Array<[number, number]> = [

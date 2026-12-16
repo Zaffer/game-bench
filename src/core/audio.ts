@@ -724,6 +724,24 @@ export class AudioEngine {
     this.playTone(260, 520, 0.09, 'sine', 0.1, 0, pan);
   }
 
+  playShadowStep(pan = 0): void {
+    // Crisp shimmering time-slip harmonic whoosh for Hades-style SHADOW-STEP Perfect Dodge!
+    this.playNoise(0.14, 2400, 'bandpass', 0.16, pan);
+    this.playTone(520, 1180, 0.14, 'triangle', 0.2, 0, pan);
+    this.playTone(1040, 1560, 0.18, 'sine', 0.14, 0.03, pan);
+  }
+
+  playFlankCrit(pan = 0): void {
+    // Sharp steel puncture crunch for directional Backstab / Flank Crits!
+    this.playTone(920, 1480, 0.09, 'triangle', 0.2, 0, pan);
+    this.playNoise(0.06, 3600, 'highpass', 0.22, pan);
+  }
+
+  playCoopPing(): void {
+    this.playTone(660, 880, 0.12, 'triangle', 0.18);
+    this.playTone(880, 1320, 0.15, 'sine', 0.14, 0.06);
+  }
+
   playElement(el: 'fire' | 'lightning' | 'frost' | 'water' | 'explosion', pan = 0): void {
     if (el === 'explosion' || el === 'fire') {
       this.playTone(110, 32, 0.34, 'sawtooth', 0.35, 0, pan);

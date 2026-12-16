@@ -15,7 +15,7 @@ import {
 import type { InputManager } from '../core/input';
 import { getSaveSizeBytes } from '../core/storage';
 import { CROPS, DEFENSES } from '../entities/homestead';
-import type { PetBattleState, PetMoveKind } from '../entities/petBattle';
+import { PET_ELEMENT_LABEL, type PetBattleState, type PetMoveKind } from '../entities/petBattle';
 import { PET_META } from '../entities/pets';
 import type {
   CropId,
@@ -1132,11 +1132,18 @@ export class GameUI {
           pb.rivalStaggered ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[STAGGERED]</span>` : '',
         ].join(' ');
         const benchPets = snap.pets.filter((pt) => pt.unlocked && pt.id !== pb.petId);
+        const renderBenchBtn = (bp: PetEntity, forced = false) => {
+          const bMax = 58 + bp.level * 14 + Math.round(bp.power * 1.4 + bp.focus * 0.8);
+          const bHp = pb.petHpMap[bp.id] !== undefined ? pb.petHpMap[bp.id] : bMax;
+          const fainted = bHp <= 0;
+          const elLbl = PET_ELEMENT_LABEL[PET_META[bp.species].element];
+          return `<button class="btn ${forced && !fainted ? 'btn-primary' : ''}" style="padding:5px 9px;font-size:11px;${fainted ? 'opacity:0.42;cursor:not-allowed' : ''}" data-pb-swap="${bp.id}" ${fainted ? 'disabled' : ''}>⇄ ${bp.name} (${elLbl} · ${fainted ? 'FAINTED' : `${bHp}/${bMax} HP`})</button>`;
+        };
         const tagSwitchHtml =
-          !pb.finished && benchPets.length > 0
+          !pb.finished && !pb.awaitingForcedSwitch && benchPets.length > 0
             ? `<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px">
                  <span style="font-size:11px;color:var(--muted);align-self:center">Tag-Switch Partner:</span>
-                 ${benchPets.map((bp) => `<button class="btn" style="padding:4px 8px;font-size:11px" data-pb-swap="${bp.id}">⇄ ${bp.name} (AGI ${bp.agility})</button>`).join('')}
+                 ${benchPets.map((bp) => renderBenchBtn(bp, false)).join('')}
                </div>`
             : '';
         wrap(
@@ -1176,7 +1183,14 @@ export class GameUI {
                     <button class="btn btn-primary" id="pb-next-bout">⚔ Advance to Bout ${pb.bout + 1}/${pb.totalBouts} (+35% HP)</button>
                     <button class="btn" id="pb-close">Retire to Pen</button>
                   </div>`
-                : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                : pb.awaitingForcedSwitch
+                  ? `<div class="item-card active" style="gap:8px;text-align:center">
+                      <b style="color:var(--gold);font-size:12px">💔 ${pb.petName} fainted! Choose your next Hearth-Kin to send into the Ring:</b>
+                      <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap">
+                        ${benchPets.map((bp) => renderBenchBtn(bp, true)).join('')}
+                      </div>
+                    </div>`
+                  : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                     <button class="btn btn-primary" data-pb="strike">⚔ Quick Pounce (+28 Focus)</button>
                     <button class="btn ${pb.petFocus >= 35 ? 'btn-primary' : ''}" data-pb="element" ${pb.petFocus < 35 ? 'disabled style="opacity:0.48;cursor:not-allowed"' : `style="border-color:${burstColor}"`}>★ ${pb.petBurstName} (${pb.petFocus}/35 Focus)</button>
                     <button class="btn" data-pb="guard">◆ Bristle Guard (-65% DMG + Heal)</button>
@@ -1447,6 +1461,14 @@ export class GameUI {
             </div>`;
           })
           .join('');
+        const masteryBadge =
+          uniqueOwned.length >= 18
+            ? '★ Grand Archivist (+10% DMG · +15% Elem · +10%🔥)'
+            : uniqueOwned.length >= 12
+              ? '★ Sigil Tactician (+15% Elem · +10%🔥)'
+              : uniqueOwned.length >= 6
+                ? '★ Slate Scholar (+10%🔥 Ember Drops)'
+                : `Collect ${6 - uniqueOwned.length} more for +10%🔥 Mastery`;
         wrap(
           'Sigil-Board — Frontier Trading Card Game',
           `
@@ -1455,7 +1477,7 @@ export class GameUI {
             <span>Collected: <b>${uniqueOwned.length}/${SIGIL_CARDS.length}</b></span>
             <span>Deck: <b>${snap.cardDeck.length}/5</b></span>
             <span>Wins: <b>${snap.story.cardWins}</b></span>
-            <span>Rules: Higher Edge · SAME · PLUS · COMBO Cascade · Elemental (+1/-1)</span>
+            <span style="color:var(--gold)">${masteryBadge}</span>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap">
             <button class="btn btn-primary" id="cg-ai1" ${awayHome ? 'disabled' : ''}>Pip · Hearth-Kin (Novice)</button>
@@ -1780,7 +1802,14 @@ export class GameUI {
       if (snap.story.millPurified) deeds.push('🌊 The Flooded Mill sluices run clear again and Mira’s fields thrive.');
       if (snap.story.thornwatchReclaimed) deeds.push('🔥 Thornwatch’s Highland Signal-Fire shines across the northern ridge.');
       if (snap.story.barrowUnlocked) deeds.push('❄ The Whispering Barrow’s ancient Founder rests in peace.');
+      if (getResolvedAnomalyCount(snap.story) === 0) {
+        deeds.push('⚡ Defied the Unbroken Wards — marched directly into the Sunken Kiln and toppled Architect Vesper against all odds!');
+      }
       if (snap.story.siegeCleared) deeds.push('🛡 Oakhaven’s ramparts withstood the Dusk-Tide Siege unbroken.');
+      const builtDefs = snap.defenseNodes.filter((n) => n.kind).length;
+      if (builtDefs > 0) deeds.push(`🏰 Fortified Oakhaven’s approaches with ${builtDefs} frontier defense post${builtDefs === 1 ? '' : 's'}.`);
+      if ((snap.inventory.hearthLevel ?? 1) >= 2) deeds.push(`🔥 Kindled Oakhaven’s Hearthfire to Tier ${snap.inventory.hearthLevel}.`);
+      if (snap.story.riftDepth > 0) deeds.push(`🌀 Pierced the Ashen Rift to Depth ${snap.story.riftDepth}.`);
       const rescued = snap.pets.filter((pt) => pt.unlocked && (pt.species === 'owl' || pt.species === 'pup'));
       if (rescued.length > 0) deeds.push(`🐾 Rescued frontier Hearth-Kin (${rescued.map((p) => p.name).join(' & ')}) now call Oakhaven home.`);
       if ((snap.story.petCupsWon?.length ?? 0) > 0) deeds.push(`🏆 Valley Beast Cup Champion (${snap.story.petCupsWon!.length}/3 Trophies claimed).`);

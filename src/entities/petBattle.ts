@@ -50,6 +50,7 @@ export interface PetBattleState {
   bout: number;
   totalBouts: number;
   awaitingNextBout?: boolean;
+  awaitingForcedSwitch?: boolean;
   rivalFocus: number;
   rival: PetBattleRival;
   rivalElementLabel: string;
@@ -139,7 +140,15 @@ export function switchPetBattleFighter(
   battle.petHpMap[nextPet.id] = battle.petHp;
   battle.petAgility = nextPet.agility;
   battle.petGuarding = false;
-  // Tag-Switch consumes the turn (ZERO infinite Focus farming!) — rival immediately takes its telegraphed turn!
+  if (battle.awaitingForcedSwitch) {
+    // Forced replacement after a faint is FREE — new Hearth-Kin enters cleanly ready for the next turn!
+    battle.awaitingForcedSwitch = false;
+    battle.petFocus = Math.max(40, battle.petFocus);
+    battle.turn++;
+    battle.log = [`🐾 ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, HP ${battle.petHp}/${newMaxHp}) leaps into the Ring!`];
+    return { embersEarned: 0 };
+  }
+  // Voluntary Tag-Switch consumes the turn (ZERO infinite Focus farming!) — rival immediately takes its telegraphed turn!
   const lines = [`★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, HP ${battle.petHp}/${newMaxHp})!`];
   return resolveRivalAndTurnEnd(battle, nextPet, lines, false, benchPets);
 }
@@ -355,13 +364,20 @@ function executeRivalTurn(
   }
   if (battle.petHp <= 0) {
     battle.petHpMap[pet.id] = 0;
-    // Check for any living unlocked bench Hearth-Kin — auto-tag in instead of instant Cup forfeit!
-    const backup = benchPets.find((b) => {
+    // Check ALL living unlocked bench Hearth-Kin!
+    const livingBackups = benchPets.filter((b) => {
       if (!b.unlocked || b.id === pet.id) return false;
       const bMax = 58 + b.level * 14 + Math.round(b.power * 1.4 + b.focus * 0.8);
       const bHp = battle.petHpMap[b.id] !== undefined ? battle.petHpMap[b.id] : bMax;
       return bHp > 0;
     });
+    if (livingBackups.length >= 2) {
+      // Tactical Player Agency: 2+ bench companions alive -> let player choose their elemental counter!
+      battle.awaitingForcedSwitch = true;
+      battle.log = [...lines, `💔 ${pet.name} fainted! Choose your next Hearth-Kin to send into the Ring!`].slice(-3);
+      return { embersEarned: 0 };
+    }
+    const backup = livingBackups[0];
     if (backup) {
       const bMeta = PET_META[backup.species];
       const bMax = 58 + backup.level * 14 + Math.round(backup.power * 1.4 + backup.focus * 0.8);

@@ -69,11 +69,13 @@ export interface CombatContext {
   onHearthDamaged: (dmg: number) => void;
   onBossBark: (line: string) => void;
   onCrateBroken: (x: number, y: number) => void;
+  onSecretBroken?: (x: number, y: number, propId: string) => void;
   onBrazierIgnited?: (propId: string) => void;
   onDefenseDestroyed?: () => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onNetHit?: (kind: 'enemy_hit' | 'pvp_hit' | 'player_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
   onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
+  onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
   isNetClient?: boolean;
   riftBoons?: string[];
   chem: ChemistryContext;
@@ -278,6 +280,7 @@ export function updatePlayer(
   p.skillCooldown = Math.max(0, p.skillCooldown - dt);
   p.invulnTimer = Math.max(0, p.invulnTimer - dt);
   p.perfectDodgeCooldown = Math.max(0, (p.perfectDodgeCooldown ?? 0) - dt);
+  p.shadowChargeTimer = Math.max(0, (p.shadowChargeTimer ?? 0) - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
   p.bladeOilTimer = Math.max(0, p.bladeOilTimer - dt);
   if (p.bladeOilTimer <= 0) p.bladeOil = 'none';
@@ -357,9 +360,16 @@ export function updatePlayer(
   const isMoving = Math.hypot(input.moveX, input.moveY) > 0.08;
   const aimDir = input.hasAimVector ? screenDirToWorldDir(input.aimX, input.aimY) : moveDir;
 
-  if (input.swapBuffer > 0 && (p.state === 'idle' || p.state === 'move')) {
+  // Weapon-Swap Cancel (R/Tab/RB): silky flow even out of late attack/skill recovery!
+  const canSwapCancel = (p.state === 'attack' || p.state === 'skill') && p.stateTimer <= 0.16;
+  if (input.swapBuffer > 0 && (p.state === 'idle' || p.state === 'move' || canSwapCancel)) {
     input.swapBuffer = 0;
     p.weaponIndex = p.weaponIndex === 0 ? 1 : 0;
+    if (canSwapCancel) {
+      p.state = 'idle';
+      p.stateTimer = 0;
+      spawnBurstParticles(ctx.particles, p.x, p.y, getActiveWeapon(p).color, 6, 2.0, true);
+    }
     ctx.audio.playUiClick();
     ctx.texts.push({
       x: p.x,
@@ -772,13 +782,16 @@ function hitPlayersAndPropsInRadius(
   poise: number,
   el: ElementType
 ): void {
-  // Smash Oil Barrels & Supply Crates!
+  // Smash Oil Barrels, Supply Crates & Cracked Secret Boulders (Tunic/BotW Heavy-Break Secrets!)
   for (let i = ctx.props.length - 1; i >= 0; i--) {
     const pr = ctx.props[i];
-    if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate') continue;
-    if (dist(cx, cy, pr.x, pr.y) <= radius + 0.5) {
+    const isSecretWall = Boolean(pr.tag?.startsWith('secret_wall') && dmg >= 34);
+    if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate' && !isSecretWall) continue;
+    if (dist(cx, cy, pr.x, pr.y) <= radius + 0.55) {
       ctx.props.splice(i, 1);
-      if (pr.kind === 'oilbarrel') {
+      if (isSecretWall) {
+        ctx.onSecretBroken?.(pr.x, pr.y, pr.id);
+      } else if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
         else {
           spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
@@ -814,6 +827,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
   ctx.audio.playHeavyRelease(stereoPan(ctx, p.x, p.y));
+  if (!p.isRemote) ctx.onNetSlash?.(p.x + p.facingX * 0.7, p.y + p.facingY * 0.7, angle, '#ffe27a');
 
   if (wep.id === 'ashblade') {
     // SUNDER THRUST — sweeping multi-frame shield-shattering lunge (hits along entire travel path, hitstop ONLY on impact!)
@@ -1020,13 +1034,20 @@ function executePlayerAttackHit(
     hitSet.add(e.id);
 
     const isRiposte = e.aiState === 'staggered';
+    const isShadowCrit = (p.shadowChargeTimer ?? 0) > 0;
     const kb = normalize(e.x - p.x, e.y - p.y);
     const faceDot = e.facingX * -kb.x + e.facingY * -kb.y;
     // Directional Parry-Stance Counter Check (Captain Vaelen & Ser Aldric ONLY parry frontal attacks — backstabs punish them!)
     const facingPlayer = faceDot > 0.25;
-    const isFlankCrit = !isRiposte && !e.isWildlife && faceDot < -0.22;
-    const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.15 : isFlankCrit ? 1.35 : 1));
-    const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1) * (isFlankCrit ? 1.25 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
+    const isFlankCrit = !isRiposte && !isShadowCrit && !e.isWildlife && faceDot < -0.22;
+    const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+    const critMult = isRiposte ? 2.15 : isShadowCrit ? 1.45 : isFlankCrit ? 1.35 : 1;
+    const finalDmg = Math.round(wep.damage * dmgMult * critMult * cardArchiveMult);
+    const finalPoise =
+      wep.poiseDamage *
+      (isFinisher ? 1.55 : 1) *
+      (isShadowCrit ? 1.4 : isFlankCrit ? 1.25 : 1) *
+      (p.charm === 'charm_storm' ? 1.3 : 1);
 
     if (e.aiState === 'windup' && e.attackType === 'parry_stance' && !isFinisher && facingPlayer) {
       ctx.audio.playParry(stereoPan(ctx, e.x, e.y));
@@ -1055,7 +1076,13 @@ function executePlayerAttackHit(
       if (isRiposte) {
         ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'RIPOSTE!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.32 });
         if (p.runes.includes('vampiric_ember')) healCoopAllies(ctx, p, 20);
+      } else if (isShadowCrit) {
+        p.shadowChargeTimer = 0;
+        ctx.audio.playFlankCrit(stereoPan(ctx, e.x, e.y));
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 14, 3.2, true);
+        ctx.texts.push({ x: e.x, y: e.y - 0.95, text: 'SHADOW CRIT!', color: '#ffe27a', life: 0.85, maxLife: 0.85, scale: 1.18 });
       } else if (isFlankCrit) {
+        ctx.audio.playFlankCrit(stereoPan(ctx, e.x, e.y));
         spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 9, 2.8, true);
         ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'FLANK CRIT!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
       }
@@ -1179,6 +1206,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
   const wep = getActiveWeapon(p);
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
   const mult = 1 + upg * 0.22;
+  if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
   if (wep.id === 'ashblade') {
     ctx.audio.playElement('fire');
@@ -1294,7 +1322,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
 }
 
 export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: EnemyEntity | null): void {
-  ctx.audio.playParry();
+  ctx.audio.playParry(stereoPan(ctx, p.x, p.y));
   ctx.onHitstop(0.088);
   ctx.onCameraShake(6.5);
   ctx.onRumble(p.slot, 0.85, 0.7, 140);
@@ -1519,13 +1547,13 @@ export function damageEnemy(
 export function triggerPerfectDodge(ctx: CombatContext, p: PlayerEntity): void {
   if ((p.perfectDodgeCooldown ?? 0) > 0) return;
   p.perfectDodgeCooldown = 0.55;
+  p.shadowChargeTimer = 1.85;
   p.stamina = Math.min(p.maxStamina, p.stamina + 18);
   p.energy = Math.min(100, p.energy + 12);
-  ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
-  ctx.audio.playQuestChime();
+  ctx.audio.playShadowStep(stereoPan(ctx, p.x, p.y));
   ctx.onHitstop(0.032);
   ctx.onRumble(p.slot, 0.25, 0.45, 70);
-  spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 12, 3.1, true);
+  spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 14, 3.2, true);
   ctx.texts.push({ x: p.x, y: p.y - 0.9, text: 'SHADOW-STEP!', color: '#ffe27a', life: 0.78, maxLife: 0.78, scale: 1.15 });
 }
 
