@@ -59,6 +59,7 @@ export type NetDefenseDelta = {
   hp: number;
   maxHp: number;
   level: number;
+  fortified?: boolean;
 };
 
 export type NetHazardDelta = {

@@ -2199,12 +2199,12 @@ export class IsoRenderer {
       // Collect on-screen architectural focal boxes (cottages, hearth, waterwheel, furnace) so compass badges NEVER stamp over doors/flames!
       const focalBoxes: Array<{ x: number; y: number; r: number }> = [];
       for (const pr of st.props) {
-        if (pr.kind === 'cottage' || pr.kind === 'hearth' || pr.kind === 'brazier_on' || pr.kind === 'waterwheel' || pr.kind === 'furnace') {
+        if (pr.kind === 'cottage' || pr.kind === 'hearth' || pr.kind === 'brazier_on' || pr.kind === 'waterwheel' || pr.kind === 'furnace' || pr.kind === 'boulder') {
           const pi = worldToIso(pr.x, pr.y);
           const fx = toScreenX(pi.x + ox);
-          const fy = toScreenY(pi.y + oy - (pr.kind === 'cottage' ? 18 : 10));
+          const fy = toScreenY(pi.y + oy - (pr.kind === 'cottage' ? 18 : pr.kind === 'boulder' ? 4 : 10));
           if (fx >= -40 && fx <= cw + 40 && fy >= -40 && fy <= ch + 40) {
-            focalBoxes.push({ x: fx, y: fy, r: (pr.kind === 'cottage' ? 48 : 26) * dpr });
+            focalBoxes.push({ x: fx, y: fy, r: (pr.kind === 'cottage' ? 48 : pr.kind === 'boulder' ? 22 : 26) * dpr });
           }
         }
       }

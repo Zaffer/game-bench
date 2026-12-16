@@ -321,10 +321,23 @@ export class KindlefellGame {
         } else if (pkt.type === 'slash') {
           this.slashes.push({ x: pkt.x, y: pkt.y, angle: pkt.angle, arc: 2.0, radius: 1.9, color: pkt.color ?? '#7db0eb', life: 0.18, maxLife: 0.18 });
         } else if (pkt.type === 'ping') {
-          const sender = this.players.find((pl) => pl.id === peerId);
-          this.audio.playCoopPing();
-          this.texts.push({ x: sender?.x ?? pkt.x, y: (sender?.y ?? pkt.y) - 1.15, text: pkt.action ?? '★ GROUP UP!', color: '#ffe27a', life: 1.8, maxLife: 1.8, scale: 1.18 });
-          spawnBurstParticles(this.particles, sender?.x ?? pkt.x, sender?.y ?? pkt.y, '#ffe27a', 10, 2.2, true);
+          if (pkt.targetId === 'rift' && !this.net.isHost) {
+            const p0 = this.players[0];
+            p0.x = pkt.x + 1;
+            p0.y = pkt.y;
+            p0.hp = p0.maxHp;
+            p0.state = 'idle';
+            this.snapCameraToPlayers();
+            this.revealFogAround(p0.x, p0.y);
+            this.openModal(null);
+            this.audio.playWarHorn();
+            this.showToast(`ASHEN RIFT DEPTH ${Math.max(1, Math.round(pkt.damage || 1))} UNSEALED BY HOST!`);
+          } else {
+            const sender = this.players.find((pl) => pl.id === peerId);
+            this.audio.playCoopPing();
+            this.texts.push({ x: sender?.x ?? pkt.x, y: (sender?.y ?? pkt.y) - 1.15, text: pkt.action ?? '★ GROUP UP!', color: '#ffe27a', life: 1.8, maxLife: 1.8, scale: 1.18 });
+            spawnBurstParticles(this.particles, sender?.x ?? pkt.x, sender?.y ?? pkt.y, '#ffe27a', 10, 2.2, true);
+          }
         } else if (pkt.type === 'interact' && this.net.isHost) {
           const pr = this.world.props.find((x) => x.id === pkt.targetId);
           if (pr && !pr.activated) {
@@ -365,6 +378,11 @@ export class KindlefellGame {
               const sp = pr.interactable === 'rescue_owl' ? 'owl' : 'pup';
               const pet = this.pets.find((pt) => pt.species === sp);
               if (pet) pet.unlocked = true;
+            } else if (pr.interactable === 'forage') {
+              pr.activated = true;
+              this.removedPropIds.push(pr.id);
+              const idx = this.world.props.indexOf(pr);
+              if (idx >= 0) this.world.props.splice(idx, 1);
             }
           }
         } else if (pkt.type === 'client_proj' && this.net.isHost) {
@@ -1086,6 +1104,7 @@ export class KindlefellGame {
               dn.hp = dd.hp;
               dn.maxHp = dd.maxHp;
               dn.level = dd.level;
+              if (dd.fortified !== undefined) dn.fortified = dd.fortified;
             }
           }
         }
@@ -1538,13 +1557,13 @@ export class KindlefellGame {
             this.showToast('Oakhaven Hearthfire & all defense posts are already at full HP!');
             return;
           }
-          if (this.inventory.wood < 10) {
-            this.showToast('Need 10 Wood to repair defenses & Hearth.');
-            return;
-          }
           if (this.net.connected && !this.net.isHost) {
             this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'repair', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
             this.showToast('Requested Host to repair Oakhaven defenses!');
+            return;
+          }
+          if (this.inventory.wood < 10) {
+            this.showToast('Need 10 Wood to repair defenses & Hearth.');
             return;
           }
           this.inventory.wood -= 10;
@@ -1562,10 +1581,6 @@ export class KindlefellGame {
             this.showToast('Return to Oakhaven to reinforce barricades!');
             return;
           }
-          if (this.inventory.ironwheat < 1) {
-            this.showToast('Need 1 Iron-Wheat to fortify barricades! Plant Iron-Wheat in Oakhaven Farm.');
-            return;
-          }
           const unfortified = this.world.defenseNodes.filter((n) => n.kind === 'barricade' && !n.fortified);
           if (unfortified.length === 0) {
             this.showToast('All built Spike Barricades are already Iron-Wheat fortified (or build one first)!');
@@ -1574,6 +1589,10 @@ export class KindlefellGame {
           if (this.net.connected && !this.net.isHost) {
             this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'reinforce', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
             this.showToast('Requested Host to reinforce Oakhaven barricades!');
+            return;
+          }
+          if (this.inventory.ironwheat < 1) {
+            this.showToast('Need 1 Iron-Wheat to fortify barricades! Plant Iron-Wheat in Oakhaven Farm.');
             return;
           }
           this.inventory.ironwheat -= 1;
@@ -1688,11 +1707,11 @@ export class KindlefellGame {
           }
         },
         toggleP2AiCompanion: () => {
-          const p2 = this.players[1];
-          if (!p2 || p2.isRemote) return;
+          const p2 = this.players.find((pl, idx) => idx > 0 && !pl.isRemote);
+          if (!p2) return;
           p2.aiControlled = !p2.aiControlled;
           this.audio.playUiClick();
-          this.showToast(p2.aiControlled ? 'Warden P2 AI Companion ON (fights & combos beside you!)' : 'Warden P2 returned to Human control.');
+          this.showToast(p2.aiControlled ? `${p2.name} AI Companion ON (fights & combos beside you!)` : `${p2.name} returned to Human control.`);
           this.ui.invalidateModal();
         },
         hostWebRTC: (code) => this.net.connect(code || generateRoomCode(), true),
@@ -3198,6 +3217,7 @@ export class KindlefellGame {
         hp: Math.round(n.hp),
         maxHp: n.maxHp,
         level: n.level,
+        fortified: Boolean(n.fortified),
       }));
       const hazards = this.hazards.slice(0, 18).map((h) => ({
         id: h.id,
@@ -3550,7 +3570,11 @@ export class KindlefellGame {
       if (pr.interactable === 'rift') return this.openModal('rift');
 
       if (pr.interactable === 'forage') {
+        this.removedPropIds.push(pr.id);
         this.world.props.splice(i, 1);
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+        }
         this.inventory.sunberry += 2;
         this.inventory.herbs += 1;
         this.audio.playPetHappy();
@@ -4156,7 +4180,8 @@ export class KindlefellGame {
             existing.life = 0.95;
             existing.maxLife = 0.95;
           } else {
-            this.texts.push({ x: l.x, y: l.y - 0.5, text: lootSuffix ? `+${l.amount}${lootSuffix}` : l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.92 });
+            const nearbyLoots = this.texts.filter((t) => t.life > 0.05 && t.text.startsWith('+') && dist(t.x, t.y, p.x, p.y) < 2.4).length;
+            this.texts.push({ x: p.x, y: p.y - 0.55 - nearbyLoots * 0.48, text: lootSuffix ? `+${l.amount}${lootSuffix}` : l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.92 });
           }
           this.loots.splice(i, 1);
           break;
@@ -4291,6 +4316,9 @@ export class KindlefellGame {
       } else {
         this.pendingRiftDraft = null;
         this.inventory.embers += 25;
+        if (this.net.connected && this.net.isHost) {
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 25, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
+        }
         this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} All 10 Boons Mastered (+25🔥 Mastery Bonus)!`);
       }
       this.saveNow(true);
@@ -5036,6 +5064,7 @@ export class KindlefellGame {
     this.snapCameraToPlayers();
     if (enrichedSummary) {
       this.lastPvpSummary = enrichedSummary;
+      this.input.uiEvents.length = 0;
       this.modal = 'pvp_result';
     }
     this.ui.invalidateModal();
@@ -5128,6 +5157,9 @@ export class KindlefellGame {
       this.world.enemies.push(overlord);
     }
     const mutLabels = chosen.map((id) => RIFT_MUTATORS[id].name).join(' · ');
+    if (this.net.connected && this.net.isHost) {
+      this.net.broadcastCombat({ type: 'ping', targetId: 'rift', action: `★ ASHEN RIFT D${depth}!`, damage: depth, poise: 0, element: 'none', x: 24, y: 99, angle: 0 });
+    }
     this.audio.playWarHorn();
     this.showToast(`ASHEN RIFT DEPTH ${depth} — ${mutLabels}!`);
   }
@@ -5158,6 +5190,7 @@ export class KindlefellGame {
     this.audio.setMood('victory');
     this.audio.playQuestChime();
     this.saveNow(true);
+    this.input.uiEvents.length = 0;
     this.modal = 'ending';
     this.ui.invalidateModal();
     window.dispatchEvent(new CustomEvent(`${GAME_ID}:story-complete`, { detail: { endingChoice: choice } }));

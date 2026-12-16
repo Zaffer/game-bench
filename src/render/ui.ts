@@ -428,11 +428,15 @@ export class GameUI {
       snap.modal === 'cook'
         ? `${snap.inventory.frostmint}:${snap.inventory.emberroot}:${snap.inventory.ironwheat}:${snap.inventory.herbs}:${snap.farmPlots.map((pl) => `${pl.crop ?? ''}${pl.watered ? 'w' : ''}${pl.growth >= 1 ? 'r' : ''}`).join(',')}`
         : '';
+    const defenseDigest =
+      snap.modal === 'defense'
+        ? `${Math.round(snap.hearthHp)}:${snap.defenseNodes.map((n) => `${n.kind ?? ''}${n.level}:${Math.round(n.hp)}:${n.fortified ? 1 : 0}`).join(',')}`
+        : '';
     const bestiaryTotal = snap.modal === 'codex' ? Object.values(snap.inventory.bestiaryKills ?? {}).reduce((a, b) => a + b, 0) : 0;
     const modalKey =
       snap.modal === null
         ? 'none'
-        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.story.cluesFound.length}|${(snap.inventory.reactionsDiscovered ?? []).length}|${bestiaryTotal}|${snap.net.statusText}|${cookDigest}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
+        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.story.cluesFound.length}|${(snap.inventory.reactionsDiscovered ?? []).length}|${bestiaryTotal}|${snap.net.statusText}|${cookDigest}|${defenseDigest}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
 
     if (modalKey !== this.lastModalKey) {
       this.lastModalKey = modalKey;
@@ -1542,7 +1546,7 @@ export class GameUI {
 
       const manageBuiltHtml = targetNode.kind
         ? `<div class="stat-bar" style="align-items:center;justify-content:space-between">
-            <span>Selected: <b>${targetNode.label}</b> — ${DEFENSES[targetNode.kind].name} (Tier ${targetNode.level}/3 · HP ${Math.round(targetNode.hp)}/${targetNode.maxHp})</span>
+            <span>Selected: <b>${targetNode.label}</b> — ${DEFENSES[targetNode.kind].name} (Tier ${targetNode.level}/3${targetNode.fortified ? ' · ★ Fortified' : ''} · HP ${Math.round(targetNode.hp)}/${targetNode.maxHp})</span>
             <div style="display:flex;gap:6px">
               ${targetNode.level < 3 ? `<button class="btn btn-primary" id="btn-upg-def" ${awayHome ? 'disabled' : ''}>Upgrade Tier ${targetNode.level + 1} (6${iIco} 18${eIco})</button>` : ''}
               <button class="btn btn-danger" id="btn-dem-def" ${awayHome ? 'disabled' : ''}>Demolish (+75% Refund)</button>
@@ -2079,7 +2083,7 @@ export class GameUI {
           <div style="display:flex;gap:7px;flex-wrap:wrap">
             <button class="btn btn-primary" id="coop-add">+ Drop-In Local Player (${snap.players.length}/4)</button>
             ${snap.players.some((pl, idx) => idx > 0 && !pl.isRemote) ? `<button class="btn" id="coop-rem">Remove Last Local Player</button>` : ''}
-            ${snap.players.length > 1 && !snap.players[1].isRemote ? `<button class="btn ${snap.players[1].aiControlled ? 'btn-primary' : ''}" id="coop-p2-ai">P2 AI Partner: ${snap.players[1].aiControlled ? 'ACTIVE ★' : 'AUTO (4s idle)'}</button>` : ''}
+            ${(() => { const sec = snap.players.find((pl, idx) => idx > 0 && !pl.isRemote); return sec ? `<button class="btn ${sec.aiControlled ? 'btn-primary' : ''}" id="coop-p2-ai">${sec.name} AI Partner: ${sec.aiControlled ? 'ACTIVE ★' : 'AUTO (4s idle)'}</button>` : ''; })()}
             <button class="btn" id="coop-split">P2 Split-Keyboard: ${snap.settings.p2KeyboardSplit ? 'ON ✓' : 'OFF'}</button>
             <button class="btn" id="coop-ff">Friendly Fire: ${snap.settings.friendlyFire ? 'ON 🔥' : 'OFF'}</button>
           </div>
