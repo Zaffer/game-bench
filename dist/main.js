@@ -1,0 +1,358 @@
+import {audio} from './sound.js'
+import {Crew} from './rtc.js'
+import {View} from './render.js'
+import {Controls,binds} from './input.js'
+import {Hud,button,chart} from './hud.js'
+import {icon} from './icons.js'
+import {D,clamp,features,walkable,Y} from './world.js'
+import {fresh,create,tick,player,action,party,names,objective,maxHeal,runeNames} from './sim.js'
+
+const $=sel=>document.querySelector(sel)
+const prefix='brinewake:'
+function read(key){
+ try{return JSON.parse(localStorage.getItem(prefix+key))}catch{return null}
+}
+function write(key,data){
+ try{localStorage.setItem(prefix+key,JSON.stringify(data))}
+ catch{notice('Storage unavailable. Keep this tab open to play.')}
+}
+const opt={music:.6,sfx:.8,mute:false,shake:true,zoom:1,...read('options')}
+let progress=read('save')
+if(progress?.version!==1||!Array.isArray(progress.open))progress=null
+let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,shown='',timeout,focusId=0
+let remote={},lastSync=0,guestInput='',lastInput=0,now=0,quit=false
+const view=new View($('#sea'))
+const hud=new Hud($('#hud'),k=>k==='use'?sendAction('use'):nav(({bag:'pack',menu:'back'})[k]||k))
+const crew=new Crew({
+ canInvite:id=>!s?.players[id],
+ onPanel:()=>controls.clear(),
+ onJoin:id=>{
+   if(id){
+     if(!playing)begin()
+     resume()
+     add(id);crew.send(id,{state:s})
+   }else{
+     guest=true;controls.clear();controls.slots={};guestInput=''
+   }
+ },
+ onLeave:id=>{if(s){s.players[id]=null;delete remote[id];notice('P'+(id+1)+' left the crew')}},
+ onClose:reason=>{
+   if(!guest)return
+   guest=false
+   if(!quit)title()
+   if(reason)notice(reason)
+ },
+ onData(id,msg){
+   if(guest){
+     if(msg.state){
+       s=msg.state
+       if(!playing||!viewingGuest){viewingGuest=true;showGame();resume();notice('Joined the crew as '+names[crew.id])}
+     }
+     if(msg.fx&&s)events(msg.fx)
+   }else if(s&&id&&s.players[id]){
+     if(msg.input){
+       const i=msg.input,axis=v=>Number.isFinite(v)?clamp(v,-1,1):0
+       const input={x:axis(i.x),y:axis(i.y),hit:!!i.hit,flare:!!i.flare}
+       if(Number.isFinite(i.aim))input.aim=i.aim
+       remote[id]={input,at:performance.now(),edges:remote[id]?.edges||{}}
+     }
+     if(msg.edge&&remote[id])for(const k of ['dash','heal','use','hit','flare'])if(msg.edge[k])remote[id].edges[k]=true
+     if(['arms','coat','glass','cycle','aid','meal','home','use'].includes(msg.cmd))action(s,s.players[id],msg.cmd)
+   }
+ }
+})
+let viewingGuest=false
+const controls=new Controls({
+ menu:()=>!!screen||crew.visible,
+ online:()=>crew.visible,nav,unlock:()=>audio.unlock(),mode:legend,
+ blur:()=>{if(playing&&!screen&&crew.role==='solo'&&!crew.visible)pause()},
+ join:device=>{
+   if(guest){notice('Local seats are managed by the host');return}
+   const id=[1,2,3].find(i=>crew.available(i)&&!s.players[i])
+   if(!id){notice('Crew is full');return}
+   controls.slots[device]=id;add(id)
+ },
+ leave:device=>{
+   const id=controls.slots[device]
+   if(id&&s)s.players[id]=null
+   if(!id&&playing&&!screen)pause()
+   notice('Controller disconnected')
+ }
+})
+const localIds=()=>guest?[crew.id]:[...new Set([0,...Object.values(controls.slots)])]
+function add(id){
+ s.players[id]=player(id,s.p,s.players[0])
+ notice('P'+(id+1)+' · '+names[id]+' joined the crew')
+}
+function save(){
+ if(!s||guest||viewingGuest)return
+ progress=s.p
+ write('save',progress)
+}
+function mix(){
+ audio.mix(opt.mute?0:opt.music,opt.mute?0:opt.sfx)
+ write('options',opt)
+ $('#quick').innerHTML=button(opt.mute?'muted':'sound',opt.mute?'Unmute':'Mute')+button('full','Fullscreen')
+}
+function notice(text,duration=3200){
+ clearTimeout(timeout)
+ $('#notice').textContent=text;$('#notice').classList.add('show')
+ timeout=setTimeout(()=>$('#notice').classList.remove('show'),duration)
+}
+function legend(mode=controls.mode){
+ $('#legend').innerHTML=mode==='touch'?'':mode==='pad'?'<span class="key"><kbd>↑ ↓</kbd> Navigate</span><span class="key"><kbd>A</kbd> Select</span>':'<span class="key"><kbd>↑ ↓</kbd> Navigate</span><span class="key"><kbd>Enter</kbd> Select</span>'
+ $('#touch').hidden=!playing||mode!=='touch'||!!screen
+}
+async function full(){
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await document.documentElement.requestFullscreen({navigationUI:'hide'})
+ }catch{notice('Fullscreen is unavailable in this window')}
+}
+$('#quick').onclick=e=>{
+ const k=e.target.closest('button')?.dataset.do
+ if(k==='full')full()
+ else if(k){opt.mute=!opt.mute;mix()}
+}
+for(let i=0;i<56;i++){
+ const m=document.createElement('i')
+ m.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*110+'%;animation-delay:-'+Math.random()*18+'s;animation-duration:'+(8+Math.random()*11)+'s'
+ $('#motes').append(m)
+}
+function select(i,sound=true){
+ const rows=document.querySelectorAll(screen==='title'?'#mainMenu .row':'#modal .row')
+ if(!rows.length)return
+ selection=(i+rows.length)%rows.length
+ rows.forEach((r,j)=>r.classList.toggle('sel',j===selection))
+ if(screen!=='title')rows[selection].scrollIntoView({block:'nearest'})
+ if(sound)audio.play('select')
+}
+function buttons(nav,items,start){
+ actions=items.map(it=>it[1])
+ nav.innerHTML=items.map(([label,_,ic,val])=>'<button class="row">'+(ic?icon(ic):'')+label+(val!=null?'<b>'+val+'</b>':'')+'</button>').join('')
+ Array.from(nav.children).forEach((el,i)=>{
+   el.onpointerenter=e=>{if(e.pointerType==='mouse'&&i!==selection)select(i)}
+   el.onclick=()=>{select(i,false);navAction()}
+ })
+ select(start,false)
+}
+function navAction(){
+ audio.play('open')
+ actions[selection]?.()
+}
+function sheet(key,heading,body,items,exit,start=0){
+ screen=key;back=exit
+ controls.clear()
+ $('#modal').hidden=false
+ $('#modal').innerHTML='<div class="sheet"><h2>'+heading+'</h2>'+body+'<nav></nav></div>'
+ buttons($('#modal nav'),items,start)
+ legend()
+}
+function nav(k){
+ if(crew.visible){crew.navigate(k);return}
+ if(k==='full'){full();return}
+ if(!screen){
+  if(k==='back')pause()
+  if(k==='map')map()
+  if(k==='pack')pack()
+  return
+ }
+ if(k==='back'||screen==='map'&&k==='map'||screen==='pack'&&k==='pack')back?.()
+ if(k==='up')select(selection-1)
+ if(k==='down')select(selection+1)
+ if(k==='accept')navAction()
+}
+function title(){
+ if(playing)save()
+ quit=true;crew.close();quit=false
+ playing=false;screen='title';s=null;back=null;remote={};viewingGuest=false
+ for(let k in controls.slots)if(controls.slots[k])delete controls.slots[k]
+ $('#title').hidden=false
+ $('#sea').hidden=$('#hud').hidden=$('#modal').hidden=true
+ $('#notice').classList.remove('show')
+ controls.clear();legend()
+ buttons($('#mainMenu'),[
+   [progress?'Continue':'Begin Journey',begin,progress?'play':'sword'],
+   ['Play Together',together,'crew'],['Settings',settings,'settings'],['Exit',()=>location.assign('/'),'exit']
+ ],0)
+}
+function showGame(){
+ playing=true;view.init=false;view.fx=[]
+ $('#title').hidden=true
+ $('#sea').hidden=$('#hud').hidden=false
+}
+function begin(){
+ const first=!progress
+ s=create(progress||fresh())
+ showGame();resume();save()
+ if(first)notice('Your sister’s ferry is lost in fog. Ring both bells to guide her home.',6000)
+}
+function resume(){
+ screen='';back=null;actions=[];$('#modal').hidden=true
+ controls.clear();legend()
+}
+function pause(){
+ sheet('pause',crew.role==='solo'?'Paused':'Crew menu',crew.role==='solo'?'':'<p class="tip">Online play continues.</p>',[
+  ['Resume',resume,'play'],['Sea chart',map,'map'],['Keeper’s pack',pack,'bag'],['Play together',together,'crew'],['Controls',()=>help(pause),'gamepad'],['Settings',settings,'settings'],['Save & title',title,'exit']
+ ],resume)
+}
+function settings(index=0){
+ const exit=playing?pause:title
+ const volume=(key,i)=>()=>{
+   opt[key]=opt[key]>=.99?0:Math.round(opt[key]*5+1)/5;opt.mute=false;mix();settings(i)
+ }
+ const items=[
+  ['Music',volume('music',0),'sound',opt.mute?'Muted':Math.round(100*opt.music)+'%'],
+  ['Effects',volume('sfx',1),'sound',opt.mute?'Muted':Math.round(100*opt.sfx)+'%'],
+  ['Camera shake',()=>{opt.shake=!opt.shake;mix();settings(2)},'dash',opt.shake?'On':'Off'],
+  ['View scale',()=>{opt.zoom=opt.zoom===1?1.2:opt.zoom===1.2?.84:1;mix();settings(3)},'compass',Math.round(opt.zoom*100)+'%'],
+  ['Fullscreen',full,'full'],['Controls',()=>help(settings),'gamepad']
+ ]
+ if(!playing&&progress)items.push(['New journey',reset,'sword'])
+ items.push(['Back',exit,'back'])
+ sheet('settings','Settings','',items,exit,index)
+}
+function reset(){
+ sheet('reset','New journey','<p>Replace the saved crossing on this device? This will erase your progress.</p>',[
+  ['Keep my save',settings,'back'],['Erase & begin',()=>{progress=null;begin()},'sword']
+ ],settings)
+}
+function help(exit){
+ const rows=Object.keys(binds.keyboard).map(key=>'<span>'+key.toUpperCase()+'</span><span>'+binds.keyboard[key]+'</span><span>'+binds.pad[key]+'</span>').join('')
+ sheet('controls','Controls','<div class="controls"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Strike just before impact to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[['Back',exit,'back']],exit)
+}
+function together(){
+ const exit=playing?pause:title
+ let items=[]
+ if(!guest){
+  if(controls.slots.second==null)items.push(['Two on keyboard',()=>{
+    if(!playing)begin()
+    resume();controls.api.join('second')
+  },'crew'])
+  if(!playing)items.push(['Start with gamepads',begin,'gamepad'])
+  for(const d in controls.slots)if(controls.slots[d])items.push(['Remove P'+(controls.slots[d]+1),()=>{
+    s.players[controls.slots[d]]=null;delete controls.slots[d];together()
+  },'exit'])
+ }
+ items.push(['Online crew',()=>crew.open(),'anchor'],['Back',exit,'back'])
+ sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or Enter on a keyboard.</p><p>P2 uses arrow keys, / strike, . flare, , dash, Enter to interact and right Shift to heal.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
+}
+function sendAction(cmd,id=crew.id){
+ if(guest)crew.send(0,{cmd})
+ else action(s,s.players[id],cmd)
+ save()
+}
+function map(){
+ sheet('map','Sea chart',chart(s)+'<p class="tip">'+objective(s)+' · '+s.p.tide+' / 2 bells</p><p class="tip">Dashed routes lie beneath the tide. The forge is east of the light.</p>',[
+  ['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']
+ ],resume)
+}
+function pack(index=0){
+ const p=s.p,a=s.players[crew.id]
+ const info=['Flares burst over a wider area.','Flares slow enemies for 3 seconds.','Each blade hit restores 2 health.'][p.rune]
+ sheet('pack','Keeper’s pack','<p><em>'+p.scrap+' brass · '+p.herbs+' tidewort · '+p.fish+' fish</em></p><p>Blade '+p.arms+' · Coat '+p.coat+' · Lens '+p.glass+'<br>'+p.open.length+' / 9 caches found · '+p.kills+' foes felled</p><p><em>'+runeNames[p.rune]+' charm</em> · '+info+'</p>',[
+  ['Change crew charm',()=>{sendAction('cycle');pack(0)},'flare',runeNames[p.rune]],
+  ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else sendAction('aid');pack(1)},'heal',a.vials+' / '+maxHeal(p)],
+  ['Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else sendAction('meal');pack(2)},'crew','1 fish'],
+  ['Back',resume,'back']
+ ],resume,index)
+}
+function forge(id,index=0){
+ const p=s.p
+ const items=['arms','coat','glass'].map((k,i)=>{
+   let cost=2+2*p[k]
+   return [['Blade','Coat','Lens'][i]+' · '+p[k],()=>{
+    if(p[k]>=3)notice('Fully upgraded')
+    else if(cost>p.scrap)notice('Not enough brass')
+    else sendAction(k,id)
+    forge(id,i)
+   },['sword','anchor','flare'][i],p[k]>=3?'Max':cost+' brass']
+ })
+ items.push(['Leave forge',resume,'back'])
+ sheet('forge','Mara’s forge','<p><em>'+p.scrap+' brass</em> · Upgrades benefit the whole crew.</p><p>Blade adds 5 damage. Coat adds 20 health and a flask. Lens adds 8 flare damage and faster recharge.</p>',items,resume,index)
+}
+function signal(side){
+ const west=side==='west'
+ sheet('signal',west?'Ember Watch':'Chime Abbey','<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'A ferry horn answers twice. The sea peels back from the northern court. Something still holds the chain.':'The water falls. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
+}
+function ending(){
+ sheet('ending','The Last Crossing','<p class="tip">MAIN STORY COMPLETE</p><p>Edda lets the anchor fall. At first light your sister ties up at the pier with every passenger aboard.</p><p>“I heard you all the way out there.”</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
+  ['See the ferry',()=>{sendAction('home');resume()},'anchor'],['Stay at the court',resume,'sword']
+ ],resume)
+}
+function events(list){
+ for(const e of list){
+   const x=(e.x-view.cx)/240,near=Math.abs(x)<1.6&&Math.abs(e.y*Y-view.cy)<245
+   if(near)view.effect(e)
+   if(e.type==='message')notice(e.text,3900)
+   else if(e.type==='forge'&&localIds().includes(e.player))forge(e.player)
+   else if(e.type==='signal'){save();signal(e.side);setTimeout(()=>audio.play('ferry'),750)}
+   else if(e.type==='win'){
+    save()
+    if(e.first)ending()
+    else notice('Echo defeated · Depth '+s.p.depth)
+    audio.play('win')
+   }else if(near||e.type==='bell')audio.play(e.type,clamp(x,-1,1))
+ }
+}
+function step(dt){
+ const inputs={}
+ if(!screen&&!crew.visible)for(const id of localIds()){
+   if(s.players[id])inputs[id]=controls.read(guest?0:id,s.players[id],view)
+ }
+ if(guest){
+   const input=inputs[crew.id]||{}
+   const key=JSON.stringify(input)
+   if(key!==guestInput||now-lastInput>80){
+    crew.send(0,{input},false);lastInput=now;guestInput=key
+    if(input.dash||input.heal||input.use||input.hit||input.flare)crew.send(0,{edge:input})
+   }
+   return
+ }
+ for(const id in remote){
+   const r=remote[id]
+   if(now-r.at<400)inputs[id]={...r.input,...r.edges}
+   r.edges={}
+ }
+ tick(s,inputs,dt)
+ // Separated couch players regroup instead of vanishing off a shared screen.
+ for(const id of localIds().slice(1)){
+   const a=s.players[id],b=s.players[0]
+   if(a&&!a.down&&(Math.abs(a.x-b.x)>view.canvas.width*.86||Math.abs(a.y-b.y)*Y>view.canvas.height*.78)){
+     a.x=b.x;a.y=b.y;notice('Crew regrouped')
+   }
+ }
+ if(s.events.length){
+   const fx=s.events.splice(0)
+   if(crew.role==='host')crew.broadcast({fx},true)
+   events(fx)
+ }
+ if(crew.role==='host'&&now-lastSync>=48){crew.broadcast({state:s});lastSync=now}
+}
+let last=performance.now(),acc=0,lastSave=0
+function frame(time){
+ const dt=Math.min(.08,Math.max(.001,(time-last)*.001))
+ last=time;now=time
+ controls.poll()
+ if(playing&&s){
+   const freeze=(screen||crew.visible)&&crew.role==='solo'
+   if(!freeze){
+    acc+=dt
+    while(acc>=1/120){
+     step(1/120);acc-=1/120
+     if(screen&&crew.role==='solo'){acc=0;break}
+    }
+    view.frame(s,localIds(),dt,opt)
+    hud.update(s,view,crew.id,controls.mode)
+    if(time-lastSave>2000){lastSave=time;save()}
+   }else if(!view.init)view.frame(s,localIds(),dt,opt)
+   const a=s.players[crew.id]
+   const danger=a&&s.mobs.some(m=>m.state!=='idle'&&D(a,m)<210)
+   audio.scene(freeze?'pause':s.trial?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
+ }else audio.scene('harbor')
+ requestAnimationFrame(frame)
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+window.addEventListener('pagehide',save)
+mix();title();requestAnimationFrame(frame)
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notice('Offline play unavailable'))

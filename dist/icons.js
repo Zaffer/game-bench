@@ -1,0 +1,22 @@
+const glyphs={
+ journey:'M13 2 3 13 7 12 12 7 11 11 8 14M12 17l-6-6m3 3-6 6m-1-2 3 3M12 7l5 5 4-10-9 5ZM15 17h7l-3 4h-7m5-5v-4l4 4',
+ sword:'M20 3 19 8 9 17 6 14 15 5Z M4 12l8 8m-5-4-5 5m-1-2 4 4',
+ crew:'M14 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M3 20v-2c0-7 14-7 14 0v2H3M17 5a3 3 0 0 1 0 6m1 3q4 1 4 6h-2',
+ settings:'M10 2h4l.6 3 2 .9 2.8-1.2 2 3.3-2.2 2 .1 3.3 2.3 2-2 3.5-3-1.1-2 1.1-.6 3.2h-4l-.7-3.2-2.3-1.2-2.8 1.2-2-3.5 2.4-2V10L2.3 8l2-3.3L7 6l2.3-1.1z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ exit:'M12 4H4v16h8M9 12h12m-5-5 5 5-5 5',
+ full:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
+ sound:'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m2-11q7 7 0 14',
+ muted:'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
+ map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6 2V5',
+ back:'M10 5l-7 7 7 7M3 12h18',gamepad:'M3 9q1-6 9-4 8-2 9 4l2 9q-1 5-7-2H8q-6 7-7 2ZM6 10h4m-2-2v4m7-1h.2m2-2h.2',
+ menu:'M4 5h16M4 12h16M4 19h16',play:'M6 3v18l14-9Z',
+ flare:'M12 1l2 8 8 3-8 2-2 9-2-9-8-2 8-3zM4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ dash:'M3 5l7 7-7 7 5-7zM11 3l9 9-9 9 6-9z',
+ use:'M12 2l9 10-9 10-9-10zM12 8l3 4-3 4-3-4z',
+ heal:'M9 2h6v5l4 4q4 10-7 11Q1 21 5 11l4-4zM7 2h10M6 13q2-2 6 0t6 0',
+ bell:'M4 18q2-3 2-6 0-8 6-8t6 8q0 3 2 6ZM12 2v2m-2 16q2 4 4 0',
+ anchor:'M12 7a2.5 2.5 0 1 0-.1 0V22M7 10h10M2 14q10 15 20 0m-4 1 4-1v4M2 18v-4l4 1',
+ bag:'M8 6q-1-5 4-5t4 5M4 8q0-3 8-3t8 3v12H4ZM4 11h16m-8-1v4M7 17h3',
+ plus:'M12 3v18M3 12h18',compass:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M17 7l-3 7-7 3 3-7zM10 10l4 4',
+}
+export function icon(name){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="'+glyphs[name]+'"/></svg>'}

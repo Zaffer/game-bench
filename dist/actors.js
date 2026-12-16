@@ -1,0 +1,1089 @@
+// Brinewake sprite workshop. All geometry is drawn on a whole-pixel grid.
+// Poses are baked on demand. Left-handed facings reuse a reflected frame.
+// Two independent pools bound backing-store allocation to 14 MiB. Keep a
+// recently drawn boss pose from displacing the common walk cycles.
+const small={capacity:320,frames:new Map()},large={capacity:32,frames:new Map()}
+const {sin, cos, abs, PI, round: r, floor} = Math
+const colors = str => str.split(' ').map(hex => {
+  const rgb = parseInt(hex,16)
+  return (0xff000000 | (rgb & 255)<<16 | (rgb & 65280) | rgb>>16) >>>0
+})
+const [ink,black,navy,blue,mist,ice,white] = colors('100f20 18182c 21304b 345172 5884a4 b2deed fbfeda')
+const [rust,bronze,gold,lemon] = colors('572e36 9c4f32 e49b43 ffe486')
+const [deep,green,cyan,foam] = colors('123845 19747a 2edbd0 b2fff3')
+const cloths = [
+  colors('601c36 a82532 ef3931 ff743b ffc278'),
+  colors('4a255c 7f358d c759c5 ff86dd ffd4ef'),
+  colors('133959 066773 0cbea4 5de89c f1ffad'),
+  colors('753134 bb592a f6982b ffda41 fff7a0')
+]
+const common = {
+  '#':ink, k:black, n:navy, b:blue, m:mist, i:ice, w:white,
+  r:rust, o:bronze, g:gold, y:lemon, d:deep, t:green, c:cyan, f:foam
+}
+const cloth = ([a,h,l,s,p]) => ({a,h,l,s,p})
+let data, size, origin, palette
+function pixel(x,y,c) { data[origin + r(x) + r(y)*size] = c }
+function rect(x,y,w,h,c) {
+  let i = origin+r(x)+r(y)*size
+  for(let j=0;j<h;j++,i+=size) data.fill(c,i,i+w)
+}
+function line(x,y,X,Y,c,b=1) {
+  const n = Math.ceil(Math.max(abs(X-x),abs(Y-y))) || 1
+  for(let i=0;i<=n;i++) {
+    const u = x+(X-x)*i/n, v = y+(Y-y)*i/n
+    if (b===1) pixel(u,v,c)
+    else rect(u-(b>>1),v-(b>>1),b,b,c)
+  }
+}
+function oval(x,y,a,b,c) {
+  for(let j=-b;j<=b;j++){
+    const h = r(a*Math.sqrt(1-(j/(b+.25))**2))
+    rect(x-h,y+j,2*h+1,1,c)
+  }
+}
+function stamp(x,y,s,mirror=false) {
+  let i=0,j=0
+  for(let k=0;k<s.length;k++) {
+    const ch=s[k]
+    if(ch==='\n'){i=0;j++;continue}
+    const c = palette[ch]
+    if(c) pixel(x+(mirror?-i:i),y+j,c)
+    i++
+  }
+}
+// Face 0 looks north, 2 east, 4 south. Positive stride starts with the right boot.
+const runeColors = [
+  colors('af2f32 ff732c fff278'),
+  colors('237aaa 43ebfb dffeff'),
+  colors('2a773c 73e65b deffa6')
+]
+function keeper({dir,phase,moving,swing,dash,player,dead,gear={},fishing}) {
+  const {arms=0,coat=0,glass=0,rune=0}=gear
+  const [dark,light,spark]=runeColors[rune] || runeColors[0]
+  const side = r(2*sin(dir*PI/4)), front = dir>1
+  const run = moving||dash, gait = run ? sin(phase) : 0
+  const lean = dash ? 4 : swing ? r(sin(swing*PI)*3) : run ? 1 : 0
+  const x = r(lean*side*.5)
+  const y = dead ? -8 : dash ? -12 : -17 + (run?r(abs(gait)*2)-1:r(sin(phase)*.7))
+  const dyes = cloths[player%4], [a,h,l,s,p]=dyes
+  Object.assign(palette,cloth(dyes))
+  // Boots and split coat.
+  for(let j=1;j>=-1;j-=2){
+    const bx=r(j*(3-side+gait*side*2.5))
+    const by=r(-1-Math.max(0,j*cos(phase)*4)*(run?1:0)+gait*(dir-2)*j)
+    line(2*j,y+7,bx,by-1,black,4)
+    line(2*j,y+7,bx,by-2,blue,2)
+    rect(bx-2,by-2,5,3,black)
+    rect(bx-1,by-2,3,1,bronze)
+    rect(bx-1+(side?1:0),by-1,3,1,mist)
+    pixel(bx+(side?2:-1),by-1,ice)
+  }
+  const lift = dash ? 5 : run ? 3 : 0
+  function cape(){
+    for(let i=0;i<12;i++){
+      const f = i/11, dx=r(-f*(lift+side*1.5)+sin(phase-3*f)), w=r(5+f*2)
+      const dy=y+i-r(f*lift)
+      rect(x+dx-w,dy,2*w,2,a)
+      rect(x+dx-w,dy,2*w-3,1,h)
+      rect(x+dx-w,dy,2+r(f*3),1,l)
+      rect(x+dx-w+1,dy,1,1,s)
+      rect(x+dx,dy,2,1,l)
+      if(coat>0){
+        pixel(x+dx-w+1,dy,lemon)
+        if(i===10)rect(x+dx-w+1,dy,2*w-3,1,gold)
+      }
+    }
+    if(!front) stamp(x-4-r(side*.5+lift*.5),y+3-r(lift*.5),`...p
+..pyp
+.paaap
+...y
+..pyp
+...p`)
+  }
+  if(front) cape()
+  stamp(x-5,y-1,`..knnbbnk
+.kbbmmbbnk
+.kbbinmbbk
+..nbgobbn
+.knbbbmbnk
+.knbbinbnk
+.krroygork
+.gogrrrogg
+knnbbgnnbnk
+kbbnngbbmnk
+.bm.nobb.bn
+.m..nnnb..b`)
+  const reach = swing ? sin(PI*swing) : 0
+  const angle = dead ? .23 : swing ? (dir-2)*PI/4 + (swing-.5)*4.1 : dash ? 2.92 : run ? .75 : 1.04
+  const ax = fishing?5:r(x+5 + reach*(cos(angle)*8-4))
+  const ay = Math.max(-20,r(y+5+reach*(sin(angle)*(sin(angle)<0?12:6)+2)))
+  function blade(){
+    if(fishing){
+      const tip = -24
+      line(ax-2,ay+3,ax+10,tip+1,rust,3)
+      line(ax+10,tip+1,ax+16,tip,bronze,2)
+      line(ax+16,tip,ax+20,tip+1,gold,2)
+      line(ax-2,ay+3,ax+10,tip,lemon)
+      line(ax+10,tip-1,ax+16,tip-1,lemon)
+      rect(ax+2,ay-1,3,3,bronze)
+      pixel(ax+3,ay,lemon)
+      return
+    }
+    const dx=cos(angle),dy=sin(angle)
+    const seg=(d,e,q,c,w)=>line(ax+dx*d-dy*q,ay+dy*d+dx*q,ax+dx*e-dy*q,ay+dy*e+dx*q,c,w)
+    seg(-3,15,0,ink,4)
+    seg(-3,2,0,bronze,2)
+    seg(3,14,0,mist,3)
+    seg(3,15,-1,ice,1)
+    seg(4,15,0,white,1)
+    seg(5,11,1,blue,1)
+    seg(13,16,0,ice,1)
+    pixel(ax+dx*16,ay+dy*16,white)
+    line(ax+dx*3-dy*3,ay+dy*3+dx*3,ax+dx*3+dy*3,ay+dy*3-dx*3,ink,3)
+    line(ax+dx*3-dy*3,ay+dy*3+dx*3,ax+dx*3+dy*3,ay+dy*3-dx*3,gold,1)
+    seg(2,3,0,lemon,2)
+    seg(-3,-3,0,gold,2)
+    if(arms){
+      seg(4,12,1,gold,1)
+      seg(4,7,-1,lemon,2)
+      for(const side of [-1,1]){
+        seg(3,4,side*3,gold,2)
+        seg(4,4,side*4,lemon,1)
+      }
+      if(arms>=2){
+        seg(4,13,0,light,1)
+        seg(6,10,0,spark,1)
+        seg(-3,-3,0,light,2)
+      }
+      if(arms===3){
+        seg(5,8,-2,light,2)
+        seg(9,12,-2,spark,1)
+        seg(5,8,2,dark,1)
+        seg(3,4,0,light,2)
+        seg(4,4,0,spark,1)
+      }
+    }
+    oval(ax,ay,2,2,black)
+    rect(ax-1,ay-1,2,2,bronze)
+  }
+  if(!front||dash) blade()
+  line(x+4,y+2,ax,ay,ink,5)
+  line(x+4,y+2,ax,ay,blue,3)
+  stamp(x+3,y,`.gyg
+gymgo
+ogoor
+.nbmk`)
+  const off = r(gait*1.5)
+  stamp(x-8,y+1+off,`.ygy
+gmbgo
+ogook
+.kbnk
+.knbk
+.rogk
+.orrk
+.kkk`)
+  if(coat>=2){
+    stamp(x+4,y,`..gyy
+.yggo
+.goo`)
+    stamp(x-9,y+off,`yyg
+.ogg
+..oo`)
+  }
+  if (!front) cape()
+  if(glass){
+    const gx=x-8,gy=y+8+off
+    rect(gx-1,gy-2,3,1,gold)
+    oval(gx,gy,2,2,bronze)
+    rect(gx-1,gy-1,3,3,light)
+    pixel(gx,gy,spark)
+    if(glass>=2){
+      rect(gx-2,gy-2,5,1,lemon)
+      rect(gx-2,gy+2,5,1,gold)
+      rect(gx,gy-1,1,3,spark)
+    }
+    if(glass===3){
+      pixel(gx,gy+3,lemon)
+      pixel(gx-4,gy+r(2*sin(phase)),spark)
+      pixel(gx+3,gy-r(2*cos(phase)),light)
+    }
+  }
+  // Scarf streams behind, catches the breeze even at rest.
+  for(let j=0;j<2;j++){
+    const len = (run?17:12)-j*4
+    for(let i=len;i>=0;i--){
+      const u=i/len
+      const sx=x-4-i
+      const sy=y-2+r(sin(phase*(run?2:1)-u*5)*1.6+u*(j*4+1-lift))
+      rect(sx,sy,1,4,a)
+      rect(sx,sy,1,3,j?h:l)
+      pixel(sx,sy,s)
+      if(i===len-2) rect(sx,sy,1,3,p)
+    }
+  }
+  if(front&&!dash) blade()
+  // Hood, deep eye wells and gilt headband.
+  stamp(x-7,y-13,`......bbbb
+....bmmmimb
+...bmmbbbnbb
+..bmmbbbnnnnb
+..mbbbnnnkkkn
+.bbbnnnkkkkkkn
+.bnnnnkkkkkkkn
+.nnnnkkkkkkkkn
+.bnnnkkkkkkknn
+.bnknnkkkkknnb
+nnbknnnkkknbbnk
+knnbknnnnnbbnk
+.kknnnnnnnbnk`)
+  if(front) {
+    const ex=x+(dir===2?3:dir===3?2:0)
+    stamp(ex-5,y-10,`....oyg
+...oggyg
+..og#c#go
+.og#####go
+og#######go
+o#########o
+b#########b
+.n#######n
+..nn###nn`)
+    const sep=dir===2?3:5
+    if(dead){
+      rect(ex-3,y-3,2,1,green)
+      rect(ex-3+sep,y-3,2,1,green)
+    }else{
+      rect(ex-3,y-4,sep+2,1,deep)
+      rect(ex-3,y-4,2,2,cyan)
+      rect(ex-3+sep,y-4,2,2,cyan)
+      pixel(ex-2,y-4,foam)
+      pixel(ex-3+sep,y-4,foam)
+    }
+  } else {
+    stamp(x-4,y-8,`mmbbbnnnb
+bbbbbnnnk
+nbbnnnnnk
+knnnnnnnb
+kknnnnnbm
+.nkkknbm`)
+    if(dir===1) stamp(x+3,y-10,`og
+.og
+..og
+..bog
+..b#o
+..b##
+..bfc
+..bcc`)
+  }
+  if(coat===3){
+    stamp(x-7,y-14,`y
+gyy
+.ogy
+.rog
+..o`)
+    stamp(x+7,y-14,`y
+gyy
+.ogy
+.rog
+..o`,true)
+  }
+  stamp(x-7,y-2,`sslhhaaaahhlls
+.lslllhhllssh
+.hllssslshhhg
+..ahhhhlhlgyo
+....aaha..og`)
+}
+const actors = {skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
+function bake(kind, pose,recycled){
+  size=kind==='warden'||kind==='skiff'?128:64
+  const pivot=size===128?83:38
+  origin=pivot*size+(size>>1)
+  const pool=size===128?large:small
+  if(!pool.scratch){
+    pool.scratch=new ImageData(size,size)
+    pool.pixels=new Uint32Array(pool.scratch.data.buffer)
+    pool.source=new Uint32Array(size*size)
+  }
+  const {scratch,pixels,source}=pool
+  data=source
+  data.fill(0)
+  palette={...common}
+  actors[kind](pose)
+  const sprite=recycled||document.createElement('canvas')
+  if(!recycled) {
+    sprite.width=size*2
+    sprite.height=size
+  }
+  const ctx=sprite.getContext('2d')
+  for(let i=0;i<pixels.length;i++) {
+    pixels[i]=data[i]||((data[i-1]||data[i+1]||data[i-size]||data[i+size])?ink:0)
+  }
+  ctx.putImageData(scratch,0,0)
+  for(let i=0;i<pixels.length;i++) if(pixels[i]) pixels[i]=white
+  ctx.putImageData(scratch,size,0)
+  return {sprite,size,pivot}
+}
+export function drawActor(ctx,kind,x,y,t=0,opts={}) {
+  if(!actors[kind]) return
+  const {face=0,move=0,attack=0,dash=0,hurt=0,player=0,dead=false,elite=false,gear,fishing=false} = opts
+  const heading = ((r(face*4/PI)+2)%8+8)%8
+  const flip=heading>4, dir=kind==='skiff'?2:flip?8-heading:heading
+  const moving=move>.05
+  const step=floor(t*(kind==='skiff'?4:moving?18:6))&7
+  const swing=attack>0?Math.max(1,Math.min(11,r(12*attack))):0
+  const {capacity,frames}=kind==='warden'||kind==='skiff'?large:small
+  const kit=gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0) : 0
+  const key=[kind,dir,step,+moving,swing,+!!dash,player,+!!dead,+!!elite,kit,+!!fishing].join('/')
+  let frame=frames.get(key)
+  if(!frame){
+    let recycled
+    if(frames.size>=capacity) {
+      const oldest=frames.keys().next().value
+      recycled=frames.get(oldest).sprite
+      frames.delete(oldest)
+    }
+    frame=bake(kind,{dir,moving,phase:step*PI/4,swing:swing/12,dash:!!dash,player,dead,elite,gear,fishing},recycled)
+  }else frames.delete(key)
+  frames.set(key,frame)
+  const {sprite,size:s,pivot}=frame
+  ctx.save()
+  ctx.translate(r(x),r(y))
+  if(flip) ctx.scale(-1,1)
+  if(elite) { ctx.scale(1.25,1.25); ctx.imageSmoothingEnabled=false }
+  ctx.drawImage(sprite,0,0,s,s,-s/2,-pivot,s,s)
+  if(hurt>0){
+    ctx.globalAlpha*=Math.min(1,hurt)
+    ctx.drawImage(sprite,s,0,s,s,-s/2,-pivot,s,s)
+  }
+  ctx.restore()
+}
+
+const carapace = colors('5c1f36 a12f37 e44f30 ff8635 ffd36a')
+function crown(x,y) {
+  stamp(x-5,y-6,`.....w
+w....y....w
+yg..gyg..gy
+.ogyygyygo
+.gggocoggg
+.gyoofyoog
+..ogggooo`)
+}
+function crab({dir,phase,moving,swing,dead,elite}){
+  Object.assign(palette,cloth(carapace))
+  const thrust=sin(swing*PI)
+  const X=r(sin(dir*PI/4)*4*thrust)
+  const Y=dead?-4:-8+r((dir-2)*thrust+(moving?abs(sin(phase)):cos(phase)*.6))
+  for(let j=-1;j<2;j+=2) {
+    for(let n=0;n<3;n++){
+      const step=moving ? sin(phase+PI*n)*j:0
+      const x=j*(13-n*2)+r(step*2)
+      const y=-2+n-r(Math.max(0,step)*3)
+      line(X+j*5,Y,x-j*2,y-4,ink,4)
+      line(X+j*5,Y-1,x-j*2,y-4,blue,2)
+      line(x-j*2,y-4,x,y,black,2)
+      line(x-j*2,y-4,x-j,y-2,carapace[2],1)
+      pixel(x-j*2,y-5,carapace[4])
+    }
+  }
+  function claw(j){
+    const opening = swing && swing<.45?2:0
+    const x=X+j*(11+r(cos(phase)+opening-thrust*2))+r(sin(dir*PI/4)*thrust*6)
+    const y=Y-2+r(j*sin(phase)-opening+(dir-2)*2.2*thrust+(dir-2)*1.5)
+    line(X+j*5,Y,x,y,black,5)
+    line(X+j*5,Y-1,x,y,carapace[1],3)
+    stamp(x+4*j,y-5,`...p...p
+..ps..ps
+.spl..sl
+.psh..lh
+sslhhslh
+sllsllha
+lllhhha#
+hlhaaa#
+.aahh#`,j===1)
+  }
+  if(dir<2) {claw(-1);claw(1)}
+  stamp(X-9,Y-9,`....i....m....i
+....m..bimi...m
+.i..bmimmmmb.mb..i
+.mmbmmmbbbmbmmbbmb
+..bmmbbnnbbbnbmmb
+.mmmnbmbbnnbbbbmbb
+.mbnnnnkkknnnnnbbn
+bbnnkkkkkkkkkkknnbb
+.bnkkknnbbnnkkknnb
+..nknbbbmmbbnknnk
+...kkrrogoorrkkk
+....kkroooorkkk
+......kkkkkkk`)
+  if(dir>=2) {
+    claw(-1);claw(1)
+    stamp(X-6+(dir===2?1:0),Y-4,`ggg#######ggg
+.yygg###ggyy
+.wwyy###yyww
+..rrr###rrr
+....i.i.i`)
+  }
+  if(dir===1) stamp(X+5,Y-4,`#####
+##gyg
+#ywy
+.rrr`)
+  if(elite) crown(X,Y-8)
+}
+
+const bloom=colors('45215b 82377c c34990 ff72b1 ffc6de')
+function wisp({dir,phase,swing,dead,elite}){
+  Object.assign(palette,cloth(bloom))
+  const pulse=sin(swing*PI)
+  const y=dead?-6:r(-20+sin(phase)*2-(elite?1:5)*pulse)
+  for(let j=-2;j<=2;j++) {
+    const len = 14+r(cos(phase+j)*2-j*j*1.05+pulse*4)
+    for(let i=0;i<len;i++) {
+      const a=i/len
+      const x=j*3+r(sin(phase-a*6+j/2)*(1+2*a)+j*a*2*pulse)
+      const c=j%2===0?bloom: [deep,green,cyan,foam,white]
+      pixel(x,y+3+i,c[i===len-1?4:i>len-4?3:1])
+      if(i<len-2) pixel(x+1,y+3+i,c[0])
+    }
+  }
+  stamp(-9,y-9,`.........p
+......pppsps
+.....psssslsp
+....psslllhhsl
+...psslllhhhlsp
+..psslhsllhhlssl
+..sslhslhhahhlsl
+.sslhlshaahahllsl
+.pshlshaaaahhslhsp
+.slhlhaakkkaahlhll
+slhlhaaakkkaaahlhsl
+lhlhaaakkkkkaaahlhl
+hshallakkkkkallahlh
+pshppshahahahhppssp
+.s..slpslhlpsll..s
+.......spsps`)
+  if(elite) crown(0,y-8)
+  const eye=r(sin(dir*PI/4)*3)
+  oval(eye,y+2,4,3,ink)
+  oval(eye,y+1,3,2,deep)
+  oval(eye,y+1,2,2,pulse>.6?gold:cyan)
+  rect(eye,y,1,3,white)
+  for(let j=-1;j<=1;j+=2) {
+    const x=j*r(10+2*pulse)
+    pixel(x,y+r(sin(phase)*2),foam)
+    rect(x+j,y-7+r(cos(phase)*2),2,2,bloom[3])
+    pixel(x+j*3,y+5+r(cos(phase)*2),cyan)
+  }
+}
+
+const silver=colors('16304a 21596c 398d92 61bbaa 99e8d1')
+const ginger=colors('6c2533 b64227 e87335 ffaf48 ffdda2')
+function quadruped(pose,fox) {
+  const {dir,phase,moving,swing,dead}=pose
+  const dye=fox?ginger:silver
+  Object.assign(palette,cloth(dye))
+  const gait=moving?sin(phase):0, side=sin(dir*PI/4)
+  const leap=sin(swing*PI)
+  const y=dead?-3:r((fox?-6:-10)-abs(gait)*1.5-leap*3+sin(phase)*.75)
+  const x=r(side*leap*4)
+  const w=fox?4:7
+  function tail(){
+    const xx=x-r(side*w)
+    const yy=y-r((dir-2)*2)
+    for(let i=0;i<=10;i++){
+      const f=i/10
+      const a=xx-i
+      const b=yy-r(f*(6+sin(phase)*2.5)+sin(f*PI)*-2)
+      const radius = r(1+2*sin(f*PI)-f)
+      oval(a,b,radius,radius,fox?(i>6?white:dye[2]):dye[1])
+      pixel(a,b-radius,fox?(i>5?white:dye[3]):dye[3])
+      pixel(a,b+radius,fox?(i>6?dye[4]:dye[1]):dye[0])
+    }
+    if(!fox) stamp(xx-12,yy-11-r(sin(phase)*2),`..p
+s.sl
+phsl
+.slh.s
+..lhh
+...h`)
+  }
+  function head(){
+    const X=x+r(side*(w+1+leap*3))
+    const Y=y-2+r((dir-2)*(fox?1:2)+leap*2)
+    if(fox){
+      stamp(X-6,Y-9,`s.........s
+sl.......ls
+spl.....lps
+lpysssslwpl
+hosspssslol
+.lspsssssl
+.sllspssll
+pllllslllpw
+.wwpplppww
+...wwwww`)
+      if(dir>=2) stamp(X-3+(dir===2?2:dir===3?1:0),Y-3,`#.lsl.#
+#.pwp.#
+wwwwwww
+..w#w`)
+    } else {
+      stamp(X-8,Y-11,`p..............p
+sl............ls
+lsl...ppps...lsl
+hpsl.pssssl.lsph
+.hlspsllllssslh
+.ahslhhshhhhhhha
+.aahllhhlhhlhhaa
+.hhhaahllhhaaahl
+.ahlhhallhahhha
+.ahlllhaahlllha
+..pislhhhlhlip
+...aipllhhlipa
+....aalhhlaa
+.....aahhaa`)
+      if(dir>=2) {
+        const ex=X-6+(dir===2?3:dir===3?2:0)
+        stamp(ex,Y-5,`.l########l
+.oog####goo
+..yyg##gyy
+.b###ll###b
+.iamhpphmaw
+..wbbkkbbw
+...i####i`)
+        stamp(ex+1,Y+1+r(leap*2),`.w#r##r#w
+..i#oo#i
+...ihhi`)
+      }
+      if(dir===1) stamp(X+3,Y-5,`..ah#
+.a##go
+.h#yyg
+..lha#
+..hhi`)
+      if(pose.elite) crown(X,Y-8)
+    }
+  }
+  if(dir>=2) tail()
+  if(dir<2) head()
+  for(let j=-1;j<=1;j+=2)for(let n=-1;n<=1;n+=2){
+    const bx=x+r(n*side*(w-1)+j*(1+(1-side)*3))
+    const by=y+n*r((dir-2)*1.5)
+    const fx=bx+r(gait*(n*3+j*2)+n*leap*4)
+    const fy=dead?0:r(-1+n*(dir-2)*.8-Math.max(0,gait*n*j)*(fox?2:3)-leap*2)
+    line(bx,by,fx-1,fy-1,dye[0],fox?2:3)
+    rect(fx-1,fy-1,3,2,black)
+    rect(fx,fy,2,1,fox?dye[4]:mist)
+  }
+  const width = r(w*side)+(fox?2:4)
+  oval(x,y,width,fox?3:5,dye[0])
+  oval(x,y-1,width,fox?2:4,dye[1])
+  oval(x-1,y-2,width-1,fox?2:3,dye[2])
+  if(!fox) {
+    stamp(x-9,y-12,`........p
+....s...sl..p
+.s..sl..sll.sl.s
+..slslh.lhhlhhll
+..llhlhshahhahhp
+...hlaalhaalhpsl
+...ahhhhlpslllha
+....gplssllhahaa
+.....hllhahaahhl
+......ahhalhlhs
+.......hhahls
+........ahh
+.........s`)
+  }
+  if(dir>=2) head()
+  if(dir<2) tail()
+}
+
+function smith({dir,phase}){
+  Object.assign(palette,cloth(ginger))
+  const bob=r(sin(phase)*.7)
+  stamp(-8,-11,`.nbbbmmkknnbmnk
+..bnnbbkkbnnbb
+..bnbnnkknnbnb
+..kbbnnkknbbbk
+..kbbbnkknbbbk
+..roorrkkrroor
+...orrk..krro
+..kbbbk..kbbbk
+..knnnk..knnnk
+.kbnbbk..kbbnbk
+.kmmmbk..kbmmmk
+.kkkkkk..kkkkkk`)
+  stamp(-10,-21+bob,`.....mnngggnnmm
+...mbimllhhllmmmbm
+..bmmbogkkkkkgbbmmb
+..wmmrogyyyygooimmmb
+..mmboonbmbbnorobmb
+..bbrombbmbbnnoorrr
+..ssrombbmbbnnorlls
+..slrombbmbbnnorhls
+..lhrogyggggygorrlh
+..loorrrogyoorrrrro
+..gyyygooooooologyg
+..oroorroooooolorro
+..rrrkorllooolorrrr
+...oo.oloolooooroo
+......ogroooorg
+.......rrroorr`)
+  // Mara ties her hair back with a copper band.
+  stamp(-7,-34+bob,`..........imi
+........iwwmmmb
+.....miwwimmbbb
+...miwwiimmbbygb
+..mwiimibbbbmmm
+.mwiimimmbbmbbmb
+.iwimmibbbmmbbbm
+.mimmibpssmlbbmb
+.mimbpsssslhbbbm
+.mmbppssllh#lbbn
+.mm#oolhol##lmbb
+.bl##plh####lso
+.olwwpllh##lllo
+.c.lssplllllhc
+....lsahlhlh
+.....lssllh
+......llhh`)
+  stamp(6,-22+bob,`.mi
+.mimb
+.imbb
+.bbmb
+mimb
+mbbb
+.ggo
+.ibb
+.mb
+.b`)
+  const x=-9-r(sin(phase))
+  line(x,-6,x-3,-17,ink,4)
+  line(x,-6,x-3,-17,bronze,2)
+  stamp(x-7,-21,`.immmimmb
+immmbmmmn
+immmbmmmn
+mbbbnbbbn
+bnnnknnnn
+.kkk.kkk`)
+  stamp(x-2,-12+bob,`rooog
+rlslo
+rhlho
+.orr`)
+}
+
+const coral=colors('5c213c 97384d d94c55 fa7969 ffc087')
+function warden({dir,moving,phase,swing,dead}){
+  Object.assign(palette,cloth(coral))
+  const step=moving ? sin(phase) : 0, side=sin(dir*PI/4)
+  const smash = sin(PI*swing)
+  const X=r(side*smash*5)
+  const Y=dead?-18:r(-35+2*abs(step)+smash*5+sin(phase)*.8)
+  function boot(j){
+    const x=j*(8+r(side*step*5))
+    const y=dead?0:r((dir-2)*j*step-Math.max(0,j*step*4))
+    line(X+j*7,Y+9,x,y-6,ink,11)
+    line(X+j*7,Y+9,x,y-6,navy,9)
+    line(X+j*7,Y+9,x,y-6,blue,5)
+    stamp(x+j*6,y-16,`..mmmbbbbnn
+.mimbnnnnkb
+bmmbbnkykkk
+bmbbnnogorn
+ogyygggoork
+roooorrkknk
+.kkkooonnkk
+.gbnobbbnbk
+.bbnnooonkk
+.mbnnbbbnnk
+.bnnnnnnnnk
+bbmmmbbnnnk
+mmmbbbnnnnk
+gggyyggggok
+ooogooooork
+kkkrrkkkkk`,j===1)
+  }
+  boot(-1);boot(1)
+  // Ragged funeral shroud, sodden tassels.
+  for(let i=-12;i<=12;i++) {
+    const h = 18+r(5*sin(i*.7)+2*sin(i*2.5)+cos(phase-i/4))
+    const x = X+i
+    line(x,Y+3,x-3,Y+h, i%5===0?green:i%3===0?navy:deep,2)
+    if(i%4===0) pixel(x-3,Y+h,cyan)
+  }
+  oval(X,Y,15,14,black)
+  stamp(X-14,Y-4,`....mmbbbbbmmimmmmbbnnbb
+...mmbbbbbmmmmbbbnbnnnnbn
+..mbmbbnnnnbbbbbnnnbbbbnnb
+.bmmmbbbnnnggoognnnnbbnbbnb
+.mbbnnnkkogyygyygokknnnbbnb
+.bbnkkkrogyk###kygorkkkknnb
+.nkkoogogk##dtd##kgogoookkn
+.oooggoyk#dtcfctd#kyogggook
+.gggooogk#dtffftd#kgooogggo
+.ooorrrogk#dtctd#kgorrrroo
+.rkkknnrogk#####kgornnnkkk
+..bbbnbnrogygggygornnnbbb
+..nbbnknknoogggooknkknnnb
+...gognnkkkroorkkkknnogg
+...rooggggggggggggggggoo
+....krrrooorrrooooorrkk
+....gknbbnnnngnnnnbnngo
+....bnnkknnnggnnnknnnbk
+....nnnnbbogogobbnnbbnk
+...knnnnboogkggoonbnnbnk
+...nbbbogookkkgoogoggooo
+...googookk...kkkorrrooo
+...ooor`)
+  // Coiled diving hose and riveted bell.
+  line(X-11,Y-3,X-13,Y-17,rust,5)
+  line(X-13,Y-17,X-4,Y-19,bronze,4)
+  for(let i=0;i<4;i++) line(X-14,Y-5-i*3,X-11,Y-5-i*3,gold,2)
+  const hx=X+r(2*side), hy=Y-14+r(smash*2)
+  stamp(hx-11,hy-12,`.........oggyo
+.......oggyyyggo
+.....gynyygoggygoo
+....gymggoggoggoogo
+...gyyygggygoggooooo
+..gyyggogyygggrooogoo
+..ygggogggooorrroooor
+.ogygogoogggggggooooor
+.ogygooogggoooooogooor
+ogygygoggoooooooogogggo
+gooyogoggoooooooogoyygo
+grogyoogggooooooggrooogr
+groggroogggggggggorrrogr
+gooygrooogggggggoorrooor
+ogggrooooooooooorrrrooo
+.oooogoooooooooorrrrro
+.roggoooooooorrrrrooro
+..rogyggoooooorroooor
+...rooogggggygggooor
+....rroooooooooorrr
+....ggrrrrrrrrrrroo
+...oggyyyyggggggoooo
+...rooggggggggggooor
+....rroooooooooorrr`)
+  const ex=hx+r(side*4)
+  if(dir>1) {
+    stamp(ex-8,hy-7,`.....ooyyyoo
+...ogyymmmmygo
+..gygkkk##kkkgo
+.ogok########kgo
+.gok#dddddddd#ko
+ogg#dddttttddd#go
+gyk#ttccccccct#og
+ggk#fccfffffcf#gg
+oyk#ccffffffcc#go
+ogk#ttccccccct#go
+.og#ddttttttdd#o
+.ook#dddddddd#ko
+..ogk########kg
+...roggkoookgo
+.....rogggor`)
+    for(let i=-4;i<=4;i+=4) {
+      line(ex+i,hy-4,ex+i,hy+4,black,2)
+      pixel(ex+i,hy-4,mist)
+      pixel(ex+i,hy+3,green)
+    }
+  } else {
+    stamp(ex-6,hy-6,`...bbmmmmmbb
+..bmnnkkknnmb
+.bmnkbbbknnnb
+.bnkmmmbbbknb
+.bnkggooggknb
+.bnkmmmbbbknb
+.bnkggooggknb
+.bnkmmmbbbknb
+.bnkbbbbbnknb
+..bnknnkkknb
+...bbmmmmmb`)
+  }
+  function shoulder(j){
+    const x=X+15*j
+    const y=Y-5+r(j*cos(phase))
+    if(j<0){
+      stamp(x-12,y-23,`........p
+...p....ls
+...s...psl
+...sl..hs...p
+...sl..hl..ps
+..p.ls.sl..sl...p
+..sl.hlsl.ls....l
+..lsl.hsl.hl...sl
+...hllhsllh....l
+....ahhlllh..lls
+s..p..ahlhl.lhs
+ll.sl..hsllhlh
+.lhlh..hslhha
+..hlshhlhhha
+...hlshllha
+....ahhlhha
+.....hhlah
+......alh`)
+    } else stamp(x-5,y-14,`......s...p
+....s.hl..s
+....l.hl.sl
+....hlhlhlh
+.....hllhha.p
+......hhahhls
+....s..ahahh
+....lhlahla`)
+    stamp(x+j*9,y-8,`.....mbbmmmmbb
+...gogggyygggggo
+..gybbmmmbbbbbbgo
+.gymibmbbbmbbnnbgo
+.gmmibbbbbnnnnnbbo
+ommbbbbbbnknnnbnnn
+gnbnmmbbkkoknbbbnn
+ybnmbbnkkooobbbnn
+gmbbbnngoggogbnnb
+gmbbnnnnooogonnb
+obnnngnnnroornn
+gnbbnnnnnnnnkn
+oggyggggoogoo
+.ooggggggooo
+..rrooooor`,j===1)
+    if(j<0) stamp(x-7,y-10,`..i
+.immb..ii
+.ikmb.imbb
+.bbbnbiknb
+..bbi.bbbn
+..immb..n
+..bknb
+...bb`)
+  }
+  if(dir<2) {
+    for(let j=-1;j<=1;j+=2) {
+      stamp(X+j*5-4,Y-3,`..oggygo
+.gyyggogo
+.gymmbbbo
+.gmbbbnno
+.oggggggo
+.ommmbbbo
+.ommbbnno
+.ombbnnno
+.obnnnnko
+.obnnnnko
+.oggggggo
+.oobbnnoo
+..oooooo`)
+    }
+  }
+  // Left bracer and claws
+  const by=Y+7+r(sin(phase)*2)
+  line(X-15,Y-4,X-16,by,ink,12)
+  stamp(X-22,by-5,`..bmbbnnnnn
+.bmimbbnnnnb
+.bmbbnnnknnb
+.ggyyyggggoo
+.ooggggggoor
+brrooooorrrr
+.bmmmbbnnbn
+.bmbnnbnnbk
+nbnnnbnnnbk
+ggyygggggoo
+ooggggggoor
+.orrrrooor
+.mbmbmbnbk
+.nbnbnbnbk
+.ikiikiink
+.k.i.ki.k`)
+  shoulder(-1)
+  // Heavy anchor with a curved crown, stock and barbed palms.
+  const theta = swing ? (dir-2)*PI/4+(swing-.5)*4.3 : .97+sin(phase)*.05
+  const dx=cos(theta),dy=sin(theta)
+  const ax = r(X+17+smash*(dx*12-10))
+  const ay = r(Y+10+smash*(dy*9+2))
+  const u=(d,q)=>ax+d*dx-q*dy, v=(d,q)=>ay+d*dy+q*dx
+  const seg=(d,q,e,p,c,w=1)=>line(u(d,q),v(d,q),u(e,p),v(e,p),c,w)
+  function anchor(){
+    seg(-7,0,27,0,ink,7)
+    seg(-7,0,27,0,blue,5)
+    seg(-7,-1,25,-1,mist,2)
+    seg(-6,1,24,1,navy)
+    for(let i=1;i<4;i++) seg(i*4,-2,i*4+1,2,i===1?lemon:gold,2)
+    seg(6,-8,6,8,ink,5)
+    seg(6,-8,6,8,bronze,3)
+    seg(5,-8,5,8,gold)
+    oval(u(-8,0),v(-8,0),3,3,gold)
+    oval(u(-8,0),v(-8,0),2,2,ink)
+    for(const j of [-1,1]){
+      seg(27,0,24,8*j,ink,7)
+      seg(24,8*j,19,13*j,ink,7)
+      seg(19,13*j,16,14*j,ink,5)
+      seg(27,0,24,8*j,blue,5)
+      seg(24,8*j,18,13*j,blue,5)
+      seg(28,0,25,8*j,mist,2)
+      seg(25,8*j,17,15*j,ice,2)
+      for(let k=0;k<8;k++)seg(15+k,(15-k)*j,16+k,14*j,k<2?ice:mist)
+      seg(15,15*j,21,9*j,white)
+    }
+    oval(u(26,0),v(26,0),4,4,bronze)
+    oval(u(26,0),v(26,0),3,3,gold)
+    oval(u(26,0),v(26,0),2,2,deep)
+    rect(u(26,0)-1,v(26,0)-1,2,2,cyan)
+    stamp(ax-5,ay-4,`.bbmmmbbbn
+.mmbmmnbbn
+.ogoyggggo
+bmkbnnbnbb
+mbnbnbnbnb
+mbnbnbnbnb
+bnknknknkn
+.nknknknnk
+..kkkkkkk`)
+  }
+  line(X+15,Y-4,ax,ay,ink,12)
+  line(X+15,Y-4,ax,ay,blue,9)
+  line(X+15,Y-4,ax,ay,navy,6)
+  line(X+12,Y-5,ax-3,ay-2,gold,2)
+  if(dy<0) anchor()
+  shoulder(1)
+  if(dy>=0) anchor()
+}
+
+const sailcloth=colors('5c2034 9f2f35 da4135 f8643f ffa04d')
+function skiff({phase}){
+  Object.assign(palette,cloth(sailcloth))
+  const bob=r(sin(phase)*.8)
+  const shift = r(cos(phase))
+  const plank=colors('372039 5b3543 94503b c87842 fbbe69')
+  origin+=bob*size
+  // Hull cross sections rise toward the prow.
+  for(let i=-40;i<=41;i++){
+    const u=(i+40)/81
+    const arc=sin(u*PI)
+    const y=r(-17+arc*8-u*3)
+    const w=1+r(12*arc)
+    const h=r(4+arc*7)
+    rect(i,y-w,1,w+h,plank[0])
+    rect(i,y-w,1,w,plank[(i+40)%6===0?1:2])
+    if(w>1) rect(i,y-w,1,1,plank[4])
+    for(let j=0;j<3;j++){
+      const row=y+r(j*h/3)
+      rect(i,row,1,2,plank[3-j])
+      pixel(i,row+2,plank[1])
+      if((i+j*5)%14===0){
+        rect(i,row,1,2,plank[0])
+        pixel(i-2,row,plank[4-j])
+      }
+    }
+    pixel(i,y-1,plank[4])
+    pixel(i,y+h-2,navy)
+    pixel(i,y+h-1,blue)
+  }
+  for(let j=-3;j<=3;j++) {
+    const x=j*10
+    const y=-10-r(j*j*.47+j*.4)
+    rect(x-1,y-2,3,9,plank[0])
+    rect(x,y-2,2,8,plank[1])
+    rect(x,y-2,1,7,plank[3])
+    rect(x-1,y-3,3,2,plank[4])
+    rect(x-1,y-1,3,1,bronze)
+  }
+  // Swept stern post, figurehead and gilt scrollwork.
+  stamp(-44,-27,`gg
+oyg
+.oyg
+.rog
+.oro
+..ogy
+..roy
+..rog
+...ogg
+...oygggo
+....roooggg
+....rrooogggg
+.....rrooogg
+......rrroo`)
+  stamp(34,-31,`.....g
+...g.ogo
+...ygoogo
+....gggyyyg
+....goookyggo
+...ooogggooog
+...gogyooogy
+...ggogr..r
+..gygoo
+..ygoor
+..ggoo
+.gygoo
+gygoor
+ygooor
+ggoro
+goro
+ooor
+oor`)
+  // Rigging and mast.
+  line(-4,-64,34,-19,plank[0])
+  line(-4,-62,-35,-18,plank[0])
+  line(-4,-51,-29,-16,lemon)
+  rect(-6,-67,4,53,plank[0])
+  rect(-5,-67,2,52,plank[3])
+  rect(-5,-66,1,45,plank[4])
+  // Curved main, scarlet panels pulled over three stays.
+  for(let i=0;i<=37;i++){
+    const u=i/37
+    const left=-8-r(17*u+sin(PI*u)*(7+shift))
+    const right=-1+r(19*u+sin(PI*u)*(11+shift))
+    const y=-59+i
+    for(let x=left;x<=right;x++) {
+      const f=(x-left)/(right-left)
+      const yy=y+r(u*u*sin(f*PI)*4)
+      let color=f<.1?3:f<.25?2:f<.38?1:f<.44?2:f<.7?3:f<.93?2:1
+      if(i===1||i===35) color=4
+      if(i===0||i===37||x===right)color=0
+      rect(x,yy,1,2,sailcloth[color])
+      if(x===left)pixel(x,yy,lemon)
+      if(i===10||i===21||i===33)pixel(x,yy,sailcloth[1])
+      if((x===right-2||x===left+2)&&i<35)pixel(x,yy,sailcloth[4])
+    }
+  }
+  // Beacon insignia.
+  stamp(-8,-48,`.......y
+......ywy
+......www
+.....wwwww
+..w.wwwwwww.w
+....w.w.w.w
+ww..w.w.w.w..ww
+....wwwwwww
+.....ywwwy
+.....ywwwy
+.....wwwww
+....ywwwwwy
+....wwwwwww
+...yyyyyyyyy
+..wwwwwwwwwww
+ww...........ww`)
+  line(-11,-59,0,-60,rust,2)
+  line(-11,-60,0,-61,plank[4])
+  stamp(-6,-69,`.ygy
+ygygg
+.ogo`)
+  for(let i=1;i<=22;i++){
+    const y=-67+r(sin(phase-i*.28)*1.5)
+    const h=6-r(i*.2)
+    rect(-5-i,y,1,h,sailcloth[2])
+    pixel(-5-i,y,sailcloth[4])
+    if(h>2)pixel(-5-i,y+h-1,sailcloth[1])
+    if(i===4||i===7)rect(-5-i,y,1,h,lemon)
+  }
+  for(const j of [-1,1]){
+    const x=j*30, y=j===1?-29:-27
+    rect(x-1,y-3,3,14,rust)
+    rect(x,y-3,1,13,gold)
+    stamp(x-3,y-4,`...y
+..gog
+.ggggg
+gooooog
+.oyyyo
+.ywwwy
+.ywwwy
+.ywwwy
+.oywyo
+.ogogo
+..ogo`)
+  }
+  // Lace of white foam along the waterline.
+  for(let i=-32;i<=32;i++) {
+    const y=2-r((i+3)**2*.009)
+    const wave=sin(i*.4-phase)
+    if(wave>.2) pixel(i,y,wave>.85?foam:cyan)
+    if(wave<-.25) pixel(i,y+2,green)
+  }
+}

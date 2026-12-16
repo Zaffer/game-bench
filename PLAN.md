@@ -1,0 +1,38 @@
+# Brinewake · The Last Crossing
+
+**Play promise**  A friend can take a second cloak mid-swing. Together you read the surf, turn an enemy charge into a counter and save the last ferry before morning. A first-time player can hold one button to fight and follow the lit trails. An expert can aim through packs, punish windups and experiment with builds. A quiet evening can be spent on a pier, in the forge or charting hidden coves. Original adventure, one continuous landscape.
+
+## Direction and chapter beats
+* The sea has swallowed the causeway. The lighthouse keeper's sibling is piloting the last evacuation boat. Start at home in Gullhaven. A red scarf, brass lanterns, plank piers and smoke in the salt wind give each safe return a sense of place.
+* Shore bells on opposite sides of the bay carry the ferry signal. Let players take either route first. A stand at the west bell and a sequence of resounding crystals in the east ask different things of the player. Each signal also pulls the water back. Show the change in the world, change the chart and provide a new move modifier. Short lines and physical evidence tell what happened.
+* Descend the revealed road. The enormous anchor that once held the ferry is caught in a drowned diver's grip. Learn the diver's patterns and break the curse. Give the voyage a visible ending, explicitly announce completion and save it before offering free play. Let the player seek harder fights, lost caches and fishing records.
+* Optional detours grant permanent power without repeating kills. Aim for 15–40 minutes including exploration, less for focused runs. Avoid timers forcing frantic play across a long session. Scope optional features only after core feel and endgame are tested.
+* Paint an old nautical adventure in ink blue, copper and lantern gold. Clear silhouettes, warm refuge against cold surf, hand-authored focal points. Layer readable type and iconography over real pixel art. Fit tall and wide screens. Sound should tell the player what connected even with eyes on a friend's character.
+
+## Implementation milestones
+1. Claim branch, plan, establish illustration and sprite language, controls and transport contracts. Ship direct modules in dist, no bundle or install. Keep testing tools outside.
+2. Walking slice in Chrome. Cached terrain at an isometric 2 to 1 projection, water animation, occlusion, collisions, fallback for stranded players. Eight directions plus analog and independent aim, immediate start and stop, fixed steps. Inspect screenshots and profile.
+3. Complete the encounter loop with readable preparation and recovery, flanking, retreat, ranged prediction, guarding, invulnerable dash and short buffering, recoil, sound, optional shake. Revive, solo recovery, shared rewards. Check novice hold-to-fight, expert timing and kiting.
+4. Wire the chapter, interactions, incentives, party progression and post-story. Test every route in simulation and through actual browser input. Persist compact data locally and recover from bad saves. No required server.
+5. Test couch drop-in, mixed devices, online WebRTC host authority and guest feedback. Test menus by controller, touch and mouse, visibility loss and fullscreen. Add relative PWA assets, cache isolation, instructions and screenshots. Verify from a nested URL offline and repeat on a clean save.
+6. Repeat blind critique, measured changes, regression checks and releases. Start 2026-12-16 19:26 UTC, requested finish 2026-12-17 07:26 UTC. Check each iteration into the log. Never fetch other refs. Update service worker with every release.
+
+## Scorecard and blind review protocol
+Give a fresh reviewer the served game URL, controls available in the browser and rubric only. No source, intended solutions, progress log, previous scores or leading examples. Judge the shipped experience against acclaimed indie/AAA standards. Require observable failures, repros, score per category and a prioritized recommendation. Record untested areas. Independent AI reviews supplement, never stand in for human play.
+* 20 combat and physical response
+* 18 art, motion and sound
+* 15 co-op and input accessibility
+* 13 exploration and readable world
+* 12 encounter design and AI
+* 10 authored story and payoff
+* 7 progression and return value
+* 5 reliability, persistence and performance
+
+Target 90/100, no release blockers. Check frame times at 720p, controls by next rendered frame, no console errors, no unwinnable saves, no repeated mandatory resource farming. Loop through play, record friction, pick highest-impact issue, revise, test and rescore. Above target, stress new combinations and improve weakest area.
+
+## Research decisions
+* [Game feel](https://gamedesignskills.com/game-design/game-feel/) led to testing acceleration, reach and hit response before adding camera effects.
+* [GDC on environmental narrative](https://www.gdcvault.com/play/1012712/Environmental-Narrative-Your-World-is) and [environmental reaction](https://www.gdcvault.com/play/1012647) informed the vanishing water, ferry and scattered maritime objects.
+* [Fixed step](https://gafferongames.com/post/fix_your_timestep/) and [canvas performance](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) inform bounded simulation steps, integer rendering and pre-rendered scenery.
+* [Gamepads](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API) and [installation](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) guide frame polling and the scoped PWA.
+* [OpenAI on coding workflows](https://cdn.openai.com/pdf/6a2631dc-783e-479b-b1a4-af0cfbd38630/how-openai-uses-codex.pdf) informed separate work areas, executable checks, concrete outcomes and small feedback loops.

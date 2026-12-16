@@ -1,0 +1,5 @@
+{
+ "id":"./","name":"Brinewake","short_name":"Brinewake","scope":"./","start_url":"./",
+ "display":"fullscreen","background_color":"#030a1d","theme_color":"#060e20",
+ "icons":[{"src":"./icon192.png","sizes":"192x192","type":"image/png"},{"src":"./icon512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}

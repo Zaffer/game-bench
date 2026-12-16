@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#060e20">
+<title>Brinewake</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon192.png">
+<link rel="preload" href="./coast.png" as="image">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="game">
+<canvas id="sea" hidden></canvas>
+<div id="hud" hidden></div><div id="touch" hidden></div>
+<section id="title">
+ <div id="art"><div id="sun"></div></div>
+ <div id="motes"></div>
+ <div id="front">
+  <svg id="crest" viewBox="0 0 300 66" fill="none" stroke="currentColor">
+   <path d="M150 0v12m-18-7 9 11m-20-2 16 8m31-17-9 11m20-2-16 8M30 28l106-2v3zm240 0-106-2v3z" fill="currentColor"/>
+   <path d="m150 11-9 10h18zM141 33h18l-3 3 3 15-9-3-9 3 3-15z" fill="currentColor"/>
+   <path d="M140 24v7m20-7v7m-14-7v7m8-7v7" stroke-width="2"/>
+   <path d="M8 40h92q13 0 22 7t16 6m-50-8q14 0 23 7t15 6m-8-20q11 2 17 9m157-7H200q-13 0-22 7t-16 6m50-8q-14 0-23 7t-15 6m8-20q-11 2-17 9M130 58q20-9 40 0m-31 3q11-5 22 0"/>
+   <path fill="currentColor" d="m150 24 2 4-2 3-2-3zM1 40l4-2 4 2-4 2zm298 0-4-2-4 2 4 2z"/>
+  </svg>
+  <h1>Brinewake</h1>
+  <div id="subtitle">The Last Crossing</div>
+  <nav id="mainMenu" aria-label="Main menu"></nav>
+ </div>
+ <footer><div id="legend"></div><div id="quick"></div></footer>
+</section>
+<section id="modal" hidden></section>
+<div id="notice" role="status"></div>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Brinewake
+
+Run through a static HTTP server in Chrome. The title screen accepts Enter or controller A. Continue restores lasting progress at Gullhaven. Save data lives only in localStorage under brinewake:save and preferences under brinewake:options. Use a fresh browser context for a new run.
+
+## Playing
+* WASD moves. On the isometric paths, tap or alternate the vertical key while holding a horizontal key. J holds auto-aimed sword strikes and K fires lantern flares. Left and right mouse buttons aim manually. Space dashes in your travel direction, Q drinks a flask, E interacts. Strike just before a hit to interrupt it or reflect a projectile. M opens the sea chart, I the pack, Esc pauses. F toggles fullscreen. Use arrows and Enter to choose menu items.
+* Controller left stick moves, right aims, X and Y strike and fire, B dashes, LB heals, A interacts, View opens the chart, D-pad up opens the pack, Start pauses. Extra controllers join with Start. Enter in the field adds a second keyboard player. See Play Together for their keys.
+* On a touch display use the left thumbstick, sword, star, chevrons, flask and diamond buttons. Tap the on-screen prompt to interact.
+* In Play Together choose Online crew to exchange a WebRTC invitation and reply with a friend. The host owns shared progression. Online play continues behind menus.
+
+## Chapter route
+Take either upper diagonal road out of the village. Keep following the path through the first island to the next. Hold J and use K to clear threats. Collect brass from fallen monsters and caches. Use the map to travel back between objectives and visit the forge just east of spawn. In the pack, change the shared charm for life recovery on hit, slowing shots or wider bursts. The south pier offers fishing. Press E to cast and E again at the splash.
+
+1. West at Ember Watch, clear the area, interact by the bell and remain nearby to defend it through three waves. Finish any stragglers.
+2. East at Chime Abbey, ring the bell. Interact with the crystals in order of low (left), high (bottom), middle (right), high (bottom). Follow the notes on the HUD.
+3. With two bells, the sea recedes. Go north past the village lighthouse and memorial to the Drowned Court. Interact beside the great anchor. Defeat Edda. Dash across red telegraphs and expanding ripples. Open the pack for more healing.
+4. **Main story complete** appears in the chapter ending. Always tell the user when this happens. Persisted progress has won set to true. Visit the ferry at the south pier or return to the anchor for escalating challenges.
+
+Exit on the title screen navigates to the site root. To restart, use Settings → New journey and confirm erasure only when intended.

@@ -1,0 +1,153 @@
+// Coordinates are in ground pixels. Only the renderer foreshortens the north axis.
+export const Y=.56
+export const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+export const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
+export const mix=(a,b,t)=>a+(b-a)*t
+export const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
+export function rng(seed) {
+  return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+}
+export const islands=[
+  // x y radius name biome
+  [0,0,292,'Gullhaven',0],
+  [-430,-375,201,'Foxwood',1],[-855,-735,245,'Ember Watch',1],
+  [430,-375,207,'The Wash',2],[855,-735,245,'Chime Abbey',2],
+  [0,-815,181,'The Breakwater',3],[0,-1420,294,'Drowned Court',3],
+  [-425,380,175,'Lantern Reach',0],[425,380,175,'Widow’s Strand',2],
+  [-1100,-255,152,'Cinder Hollow',1],[1100,-255,152,'Salt Garden',2],
+  [-550,-1210,155,'The Narrows',3],[550,-1210,155,'The Narrows',3],
+]
+export const routes=[
+  [0,1,60],[1,2,54],[0,3,60],[3,4,54],
+  [0,7,43],[0,8,43],[2,9,45],[4,10,45],
+  [0,5,70,1],[5,6,69,2],[2,11,51,2],[4,12,51,2],[11,6,44,2],[12,6,44,2]
+].map(([a,b,w,level=0])=>{
+  let [x,y]=islands[a],[u,v]=islands[b],dx=u-x,dy=v-y
+  return {x,y,dx,dy,den:1/(dx*dx+dy*dy),w,level}
+})
+export const features=[]
+export const props=[]
+function place(kind,x,y,size,r=0,flip=false){props.push({kind,x,y,size,r,flip})}
+function feature(type,name,x,y,sprite,size,r=0){
+ const f={type,name,x,y,id:features.length}
+ features.push(f)
+ if(sprite!=null)place(sprite,x,y,size,r)
+ return f
+}
+feature('home','Gullhaven Light',0,-161,1,159,33)
+feature('forge','Mara’s forge',124,-48,2,106,39)
+feature('pier','Fish the shallows',-27,268)
+feature('west','Ember bell',-855,-795,3,99,31)
+feature('east','Glass bell',855,-795,3,99,31)
+feature('anchor','The chained anchor',0,-1510,11,88,27)
+feature('crystal','Low chime',731,-733,9,53,12).tone=1
+feature('crystal','Middle chime',970,-726,9,53,12).tone=2
+feature('crystal','High chime',856,-622,9,53,12).tone=3
+for(let [x,y] of [[-450,-410],[450,-410],[0,-865],[-435,323],[470,345],[-1120,-307],[1120,-307],[-530,-1240],[530,-1240]]){
+ feature('chest','Salvage',x,y,15,27,7)
+}
+feature('pier','Fish by the lanterns',-482,490)
+feature('pier','Fish the wreck',511,465)
+feature('pier','Fish in the salt pools',1190,-192)
+feature('stone','Read the memorial',0,-770,8,64,18)
+place(0,-128,-52,106,36)
+place(0,-238,39,83,30,true)
+place(0,223,65,85,30)
+place(12,-90,-10,33,9)
+place(12,181,-18,40,12,true)
+place(12,37,181,32,9)
+place(10,383,357,115,38)
+place(10,149,-1443,100,32,true)
+place(10,518,-323,84,26)
+place(8,1003,-801,84,24)
+place(8,752,-850,94,25,true)
+place(8,-970,-840,77,25)
+place(8,-1101,-222,67,19)
+place(8,1120,-220,67,19)
+place(8,-145,-1430,80,23,true)
+place(8,0,-1665,103,32)
+for(let [x,y] of [[-72,18],[76,8],[-90,145],[113,129],[-57,232],[-158,-185],[158,-185],[52,-227],[-52,-227],[-399,-445],[399,-445],[-785,-778],[785,-778],[-489,447],[-360,433],[519,421]]){
+ place(13,x,y,42,4,x>0)
+}
+place(5,-216,-57,115,14)
+place(5,207,-39,111,13,true)
+place(6,-162,113,90,12)
+place(4,167,117,82,12)
+place(4,-75,-175,93,13)
+place(4,102,-169,99,11,true)
+place(4,78,-158,75,8)
+const rand=rng(112347)
+for(let i=0;i<islands.length;i++){
+  let [cx,cy,r,,zone]=islands[i]
+  for(let j=0;j<95;j++){
+    const a=rand()*6.283,b=(.46+rand()*.51)*r
+    const x=Math.round(cx+b*Math.cos(a)),y=Math.round(cy+b*Math.sin(a))
+    if(!i&&b<216||minPath(x,y,2)<62||Math.abs(x)<47&&i===0)continue
+    if(features.some(f=>Math.hypot(f.x-x,f.y-y)<50))continue
+    let kind=rand()<.37?14:[[4,6,5],[5,5,4],[6,7,7],[7,14,14]][zone][Math.floor(rand()*3)]
+    let size=kind===14?22+rand()*33:55+rand()*51
+    if(props.some(p=>Math.hypot(p.x-x,p.y-y)<Math.max(p.r*1.6+10,size*.38)))continue
+    place(kind,x,y,Math.floor(size),Math.round(size*(kind===14?.26:.105)),rand()<.5)
+  }
+}
+for(let i=1;i<13;i++){
+  const [cx,cy,r]=islands[i]
+  for(let j=0;j<3;j++){
+    const a=rand()*6.28, x=Math.round(cx+r*.59*Math.cos(a)),y=Math.round(cy+r*.59*Math.sin(a))
+    if(props.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+15))continue
+    feature('herb','Pick tidewort',x,y)
+  }
+}
+function pathSq(x,y,r){
+ const dx=x-r.x,dy=y-r.y
+ let t=(dx*r.dx+dy*r.dy)*r.den
+ t=t<0?0:t>1?1:t
+ return (dx-t*r.dx)**2+(dy-t*r.dy)**2
+}
+export function minPath(x,y,tide){
+ let d=1e9
+ for(const r of routes)if(tide>=r.level)d=Math.min(d,pathSq(x,y,r))
+ return Math.sqrt(d)
+}
+export function region(x,y){
+ let best=1e10,idx=0
+ for(let i=0;i<islands.length;i++){
+   const a=islands[i],d=(x-a[0])**2+(y-a[1])**2
+   if(d<best){best=d;idx=i}
+ }
+ return idx
+}
+export function coast(x,y,tide){
+ let d=-1e6
+ for(let i=0;i<islands.length;i++){
+   if((i===5&&tide<1)||((i===6||i>10)&&tide<2))continue
+   const a=islands[i],u=Math.abs(a[0]-x),v=Math.abs(a[1]-y)
+   if(u>470||v>470)continue
+   d=Math.max(d,a[2]-Math.max(u*.94+v*.32,v*.94+u*.32,(u+v)*.75))
+ }
+ for(let i=0;i<routes.length;i++){
+   const r=routes[i]
+   if(tide>=r.level)d=Math.max(d,r.w-Math.sqrt(pathSq(x,y,r)))
+ }
+ if(d<-55||d>58)return d
+ return d+Math.sin(x*.039+y*.026)*6+Math.cos(y*.055-x*.012)*4+Math.sin(x*.14-y*.08)*2
+}
+export function obstacle(x,y,r){
+ for(const p of props)if(p.r&&Math.abs(x-p.x)<r+p.r&&((x-p.x)**2+(y-p.y+p.r*.38)**2)<(p.r+r)**2)return p
+}
+export const walkable=(x,y,tide,r=5)=>coast(x,y,tide)>r&&!obstacle(x,y,r)
+export function move(actor,dx,dy,tide,r=5){
+ // Axis sliding and overlapping-prop escape prevent a corner from catching a dash.
+ const len=Math.hypot(dx,dy)
+ if(!len)return
+ let x=actor.x+dx,y=actor.y+dy
+ const p=obstacle(x,y,r)
+ if(p){
+   const a=Math.atan2(y-p.y+p.r*.38,x-p.x)
+   x=p.x+Math.cos(a)*(p.r+r+.01)
+   y=p.y-p.r*.38+Math.sin(a)*(p.r+r+.01)
+ }
+ if(walkable(x,y,tide,r)){actor.x=x;actor.y=y}
+ else if(walkable(actor.x+dx,actor.y,tide,r))actor.x+=dx
+ else if(walkable(actor.x,actor.y+dy,tide,r))actor.y+=dy
+}

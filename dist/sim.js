@@ -1,0 +1,456 @@
+import {D,angle,clamp,islands,features,move,walkable,region} from './world.js'
+
+export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
+export const names=['Rowan','Briar','Finn','Sol']
+export const tones=[1,3,2,3]
+export function fresh(){
+ return {version:1,time:0,west:false,east:false,tide:0,won:false,depth:0,
+  scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
+}
+export const runeNames=['Ember','Rime','Briar']
+export const maxHP=p=>100+20*p.coat
+export const maxHeal=p=>3+p.coat
+export const party=s=>s.players.filter(Boolean)
+export function player(id,p,at={x:0,y:26}){
+ return {id,x:at.x,y:at.y,kind:'keeper',hp:maxHP(p),vials:maxHeal(p),mp:100,face:Math.PI/2,
+  flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:0,fish:null}
+}
+export function create(p=fresh()){
+ const s={p,players:[player(0,p)],mobs:[],bolts:[],waves:[],events:[],west:0,east:0,trial:0,t:0,seq:1,loss:0}
+ for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wwh'],[5,'hchw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cww']]){
+   if(i===2&&p.west||i===4&&p.east)continue
+   const [cx,cy]=islands[i]
+   for(let j=0;j<spec.length;j++){
+     const a=(j+.12)*Math.PI*2/spec.length
+     spawn(s,spec[j],cx+Math.cos(a)*75,cy+Math.sin(a)*77,i)
+   }
+ }
+ return s
+}
+const stats={c:['crab',64,36,14],h:['hound',44,65,13],w:['wisp',39,43,10],b:['warden',790,39,23]}
+function spawn(s,k,x,y,zone,group=''){
+ const [kind,hp,speed,power]=stats[k.toLowerCase()],elite=k.toUpperCase()===k
+ const max=Math.floor(hp*(elite?2.25:1)*(group==='boss'?1+s.p.depth*.26:1)*(1+(party(s).length-1)*.55))
+ const a={id:s.seq++,kind,elite,x,y,zone,homeX:x,homeY:y,max,hp:max,speed,power,face:Math.PI/2,state:'idle',timer:.3,
+  flash:0,slow:0,move:0,group,turn:0,walk:0,action:'',attack:0,vx:0,vy:0}
+ s.mobs.push(a)
+ return a
+}
+export function active(s,m){
+ return !(m.zone===5&&s.p.tide<1||(m.zone===6||m.zone>10)&&s.p.tide<2)
+}
+export function emit(s,type,a,extra={}){
+ s.events.push({type,x:a.x,y:a.y,...extra})
+}
+function msg(s,a,text){emit(s,'message',a,{text})}
+const radius=m=>m.kind==='warden'?19:m.elite?14:9
+export function target(s,a){
+ if(a.down)return
+ const friend=s.players.find(b=>b&&b.down&&D(a,b)<50)
+ if(friend)return {type:'revive',name:'Revive '+names[friend.id],id:friend.id}
+ if(a.fish)return {type:'reel',name:'Reel in'}
+ let closest=null,min=1e5
+ for(const f of features){
+  const d=D(a,f)
+  if(d>({home:76,forge:78,anchor:58,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
+  if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='crystal'&&s.p.east||f.type==='anchor'&&s.trial)continue
+  min=d;closest=f
+ }
+ return closest
+}
+export function objective(s){
+ const p=s.p
+ if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):'Free sail  ·  Challenge the anchor again'
+ if(s.trial)return 'Break the Warden’s hold'
+ if(s.west)return 'Defend Ember Watch  ·  Wave '+s.west+' / 3'
+ if(s.east)return 'Play the chimes  ·  '+s.east+' / 4'
+ if(p.tide===2)return 'Wake the anchor in the Drowned Court'
+ if(p.west)return 'Sound the eastern bell'
+ if(p.east)return 'Sound the western bell'
+ return 'Ring the two shore bells'
+}
+export function waypoint(s,a){
+ const p=s.p
+ if(p.tide>=2)return features[5]
+ if(p.west||s.east)return features[4]
+ if(p.east||s.west)return features[3]
+ return features[a.x>0?4:3]
+}
+function restore(s,a){
+ a.hp=maxHP(s.p);a.mp=100;a.vials=maxHeal(s.p);a.down=0;a.inv=2
+}
+function ring(s,a,side){
+ const p=s.p
+ p[side]=true;p.tide++;s[side]=0
+ for(let b of party(s))restore(s,b)
+ emit(s,'bell',a);emit(s,'signal',a,{side})
+}
+export function action(s,a,cmd){
+ const p=s.p
+ if(!a||a.down)return
+ if(cmd==='home'){
+  if(s.trial||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
+  a.x=0;a.y=26;a.fish=null;restore(s,a);emit(s,'heal',a);return
+ }
+ if(cmd==='cycle'){p.rune=(p.rune+1)%3;emit(s,'craft',a);return}
+ if(cmd==='aid'&&p.herbs>0&&a.vials<maxHeal(p)){
+  p.herbs--;a.vials++;emit(s,'craft',a);return
+ }
+ if(cmd==='meal'&&p.fish>0){p.fish--;for(let b of party(s))restore(s,b);emit(s,'heal',a);return}
+ if(cmd!=='use'){
+  let cost=2+p[cmd]*2
+  if(['arms','coat','glass'].includes(cmd)&&p[cmd]<3&&p.scrap>=cost&&D(a,features[1])<85){
+   p.scrap-=cost;p[cmd]++;emit(s,'craft',a)
+   if(cmd==='coat')for(let b of party(s)){b.hp+=20;b.vials++}
+  }
+  return
+ }
+ const f=target(s,a)
+ if(!f)return
+ switch(f.type){
+ case 'revive':{
+   const b=s.players[f.id]
+   b.down=0;b.hp=maxHP(p)*.6;b.inv=2;emit(s,'revive',b);break
+ }
+ case 'home':
+   restore(s,a);emit(s,'heal',a);msg(s,a,p.won?'All hands home. The light still burns.':'Lightkeeper’s rest  ·  Health & flasks restored');break
+ case 'pier':
+   a.fish={time:0,wait:1.5+Math.random()*2.8,spot:f.id};emit(s,'fish',a);break
+ case 'reel':{
+   const t=a.fish.time-a.fish.wait
+   if(t>=0&&t<1.15){
+    const id=a.fish.spot,w=Math.floor(21+Math.random()*35+(1-t)*30),name=({2:'Sun bass',18:'Lantern ray',19:'Rustfin',20:'Glass eel'})[id]||'Sea trout'
+    p.fish++;p.scrap+=2
+    msg(s,a,name+' · '+w+' cm'+(w>(p.records[id]||0)?' · New record!':'')+'  +2 brass')
+    p.records[id]=Math.max(w,p.records[id]||0);emit(s,'pick',a)
+   }else msg(s,a,'Too soon. Wait for the splash!')
+   a.fish=null;break
+ }
+ case 'chest':
+   p.open.push(f.id);p.scrap+=4;emit(s,'pick',a);msg(s,a,'Ferry salvage  ·  +4 brass');break
+ case 'herb':
+   p.herbs++;p.picked[f.id]=s.t+150;emit(s,'pick',a);msg(s,a,'Tidewort  ·  Brew a flask in your pack');break
+ case 'forge':emit(s,'forge',a,{player:a.id});break
+ case 'west':
+   if(s.mobs.some(m=>m.zone===2)){msg(s,a,'Clear the creatures around the bell');break}
+   s.west=1;s.waveTime=1;emit(s,'bell',a);msg(s,a,'They heard us. Hold the bell for three waves!');break
+ case 'east':
+   emit(s,'bell',a);s.east=1
+   msg(s,a,'The bell answers in four notes. Echo them on the crystals.');break
+ case 'crystal':
+   emit(s,'crystal'+f.tone,f)
+   if(!s.east){msg(s,a,'The bell holds the melody. Ring it first.');break}
+   if(f.tone===tones[s.east-1]){
+     if(++s.east>tones.length)ring(s,f,'east')
+   }else{s.east=1;msg(s,a,'The sound fades. Begin at the low chime.')}
+   break
+ case 'stone':
+   p.memorial=true;msg(s,a,'“Here lies Edda, who held the chain so the ferry could cross.”');break
+ case 'anchor':
+   s.trial=1;spawn(s,'b',0,-1380,6,'boss');emit(s,'thunder',a);msg(s,a,'The chain pulls tight. Edda still holds on.');break
+ }
+}
+function damage(s,m,n,dir,k=50){
+ if(m.hp<=0)return
+ m.hp-=n;m.flash=.12
+ if(m.kind!=='warden'){
+   m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
+ }
+ emit(s,m.hp<=0?'kill':'hit',m,{n})
+ if(m.hp>0)return
+ const p=s.p
+ p.kills++;p.scrap+=m.elite?4:1
+ if(m.kind==='warden'){
+  s.trial=0;p.depth++;p.scrap+=6
+  const first=!p.won;p.won=true
+  emit(s,'win',m,{first})
+  for(let b of party(s))restore(s,b)
+ }
+}
+function hurt(s,a,n){
+ if(a.inv>0||a.down)return
+ a.hp=Math.max(0,a.hp-n);a.flash=.22;a.inv=.62;a.fish=null
+ if(!a.hp){a.down=12;emit(s,'down',a)}
+ else emit(s,'hurt',a,{n})
+}
+const unit=(x,y)=>{
+ const len=Math.hypot(x,y)||1
+ return [x/len,y/len]
+}
+const decay=(a,keys,dt)=>{for(const key of keys)if(a[key]>0)a[key]=Math.max(0,a[key]-dt)}
+function nearest(s,a,range){
+ let best=null,d=range
+ for(const m of s.mobs){
+  if(m.hp<=0||!active(s,m))continue
+  const l=D(m,a)-radius(m)
+  if(l<d){best=m;d=l}
+ }
+ return best
+}
+function fire(s,a,dir,speed,n,side){
+ s.bolts.push({x:a.x,y:a.y,vx:Math.cos(dir)*speed,vy:Math.sin(dir)*speed,n,side,time:1.8})
+}
+function strike(s,a){
+ const p=s.p,heavy=a.combo===3
+ emit(s,'swing',a,{face:a.face,heavy})
+ for(const m of s.mobs){
+  if(!active(s,m)||m.hp<=0)continue
+  const d=D(a,m),dir=angle(a,m)
+  if(d>radius(m)+(heavy?47:38)||!heavy&&d>15&&Math.cos(dir-a.face)<.08)continue
+  const guard=m.kind==='crab'&&m.state==='brace'&&Math.cos(angle(m,a)-m.face)>.1
+  const parry=m.state==='wind'&&m.timer<.17
+  if(parry){
+   m.state='stun';m.timer=m.kind==='warden'?.55:1.2;emit(s,'parry',m);a.mp=Math.min(100,a.mp+26);a.inv=.25
+  }else if(guard)emit(s,'block',m)
+  const raw=17+5*p.arms+(heavy?14:0)
+  damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
+  a.mp=Math.min(100,a.mp+7)
+  if(p.rune===2)a.hp=Math.min(maxHP(p),a.hp+2)
+ }
+ for(const b of s.bolts){
+  if(b.side||D(a,b)>45)continue
+  b.side=true;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
+  emit(s,'parry',b)
+ }
+}
+function playerStep(s,a,i,dt){
+ const p=s.p
+ decay(a,['flash','inv','roll','delay','cast','drink','chain'],dt)
+ if(a.down){
+   a.down=Math.max(0,a.down-dt)
+   if(!a.down){a.x=0;a.y=30;restore(s,a);emit(s,'revive',a)}
+   return
+ }
+ if(i.use)action(s,a,'use')
+ if(a.fish){
+   const f=a.fish
+   if(f.time<f.wait&&f.time+dt>=f.wait)emit(s,'fish',a)
+   f.time+=dt
+   if(f.time>f.wait+1.15){a.fish=null;msg(s,a,'It got away…')}
+ }
+ if(i.heal&&a.vials&&!a.drink&&a.hp<maxHP(p)){
+   a.hp=Math.min(maxHP(p),a.hp+52);a.vials--;a.drink=.65;emit(s,'heal',a)
+ }
+ a.mp=Math.min(100,a.mp+dt*(9+3*p.glass))
+ let dx=i.x||0,dy=i.y||0,len=Math.min(1,Math.hypot(dx,dy))
+ if(len||i.hit||i.dash||i.flare)a.fish=null
+ let dir=Math.atan2(dy,dx)
+ if(i.dash&&!a.roll){
+  a.dash=.145;a.inv=.255;a.roll=p.east?.53:.74;a.swing=0;a.delay=0
+  a.face=len?dir:i.aim??a.face
+  a.dd=a.face;emit(s,'dash',a)
+ }
+ if(a.dash>0){
+   a.dash=Math.max(0,a.dash-dt)
+   move(a,Math.cos(a.dd)*dt*392,Math.sin(a.dd)*dt*392,p.tide)
+   return
+ }
+ if(a.swing>0){
+   a.swing=Math.max(0,a.swing-dt)
+   if(a.swing<=.16&&!a.struck){a.struck=true;strike(s,a)}
+ }
+ if(!a.swing){
+   if(len)a.face=dir
+   if(i.aim!=null)a.face=i.aim
+ }
+ if(i.flare&&!a.cast&&a.mp>=32){
+  a.mp-=32;a.cast=.38
+  const m=nearest(s,a,240)
+  a.face=i.aim??(m?angle(a,m):a.face)
+  fire(s,a,a.face,252,34+8*p.glass,true)
+  emit(s,'cast',a)
+ }
+ if(i.hit&&!a.delay){
+   const m=nearest(s,a,63)
+   a.face=i.aim??(m?angle(a,m):a.face)
+   a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
+   if(m&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
+ }
+ const speed=115*(a.swing?.78:1)
+ a.move=len
+ if(len){
+  let [ux,uy]=unit(dx,dy)
+  move(a,ux*len*dt*speed,uy*len*dt*speed,p.tide)
+  a.walk+=dt*len;a.step-=dt
+  if(a.step<=0){a.step=.28;emit(s,'step',a)}
+ }
+ const z=region(a.x,a.y)
+ if(!p.visited.includes(z))p.visited.push(z)
+ a.zone=z
+}
+function setState(m,state,time){
+ m.state=state;m.timer=time;m.total=time
+}
+function wind(s,m,type,time,dir){
+ m.action=type;m.face=dir;setState(m,'wind',time)
+ emit(s,'danger',m)
+}
+function enemyStep(s,m,team,dt){
+ const boss=m.kind==='warden',hound=m.kind==='hound',wisp=m.kind==='wisp'
+ const rage=boss&&m.hp<m.max*.5
+ const speed=m.speed*(m.elite?1.13:1)*(rage?1.35:1)
+ m.move=0;m.attack=0
+ let target=null,d=1e5
+ for(const a of team){
+  if(a.down)continue
+  let dist=D(m,a)
+  if(dist<d){d=dist;target=a}
+ }
+ if(d>350&&m.state==='idle')return
+ decay(m,['flash','slow'],dt)
+ dt*=m.slow?.5:1
+ const drift=(dir,v)=>{
+   const b=m.x,c=m.y
+   move(m,Math.cos(dir)*v*dt,Math.sin(dir)*v*dt,s.p.tide,6)
+   if(Math.hypot(b-m.x,c-m.y)<v*dt*.28){
+    const a=dir+(m.id%2?1:-1)*1.18
+    move(m,Math.cos(a)*v*dt,Math.sin(a)*v*dt,s.p.tide,6)
+   }
+   m.move=1;m.walk+=dt
+ }
+ if(Math.abs(m.vx)+Math.abs(m.vy)>.5){
+   move(m,m.vx*dt,m.vy*dt,s.p.tide)
+   m.vx*=1-10*dt;m.vy*=1-10*dt
+ }
+ m.timer-=dt
+ const home={x:m.homeX,y:m.homeY}
+ if(!target||d>310||D(m,home)>(boss?252:272)){
+  if(D(m,home)>7){m.face=angle(m,home);drift(m.face,speed)}
+  if(d>310)m.hp=Math.min(m.max,m.hp+dt*18)
+  setState(m,'idle',.4);return
+ }
+ const dir=angle(m,target)
+ if(m.state==='idle'){
+   if(d>(m.group?275:175)){
+    if(m.timer<0){
+     m.face=D(m,home)>46?angle(m,home):m.face+2.1
+     m.timer=1.7+(m.id%4)*.34
+    }
+    if(m.timer<.8)drift(m.face,speed*.4)
+    return
+   }
+   setState(m,'hunt',.2)
+ }
+ if(m.state==='stun'||m.state==='rest'){
+   if(m.state==='rest'&&m.total-m.timer<.24)m.attack=.5+(m.total-m.timer)*2
+   if(m.timer<=0)setState(m,'hunt',.12)
+   return
+ }
+ if(m.state==='brace'){
+   if(m.timer<=0)wind(s,m,'claw',.48,m.face)
+   return
+ }
+ if(m.state==='wind'){
+  m.attack=.05+.32*(1-m.timer/m.total)
+  if(m.timer>0)return
+  if(m.action==='charge'){
+   setState(m,'rush',boss?.42:.32);return
+  }
+  if(m.action==='shoot'){
+   for(let i=m.elite?-1:0;i<=(m.elite?1:0);i++)fire(s,m,m.face+i*.3,125,m.power,false)
+   emit(s,'shot',m)
+  }else if(m.action==='tide'){
+   s.waves.push({x:m.x,y:m.y,r:0})
+   for(let j=0;j<(rage?12:8);j++)fire(s,m,m.face+2*Math.PI*j/(rage?12:8),96,12,false)
+   emit(s,'thunder',m)
+  }else{
+   const range=boss?78:m.elite?54:42
+   for(const a of team)if(D(a,m)<=range&&(boss||Math.cos(angle(m,a)-m.face)>-.1))hurt(s,a,m.power)
+   emit(s,'swing',m,{heavy:boss,face:m.face,enemy:true})
+  }
+  setState(m,'rest',boss?(rage?.54:.83):wisp?1:.78)
+  return
+ }
+ if(m.state==='rush'){
+   m.attack=.56;drift(m.face,boss?314:365)
+   for(const a of team)if(D(a,m)<(boss?35:23))hurt(s,a,m.power)
+   if(m.timer<=0)setState(m,'rest',boss?.73:.85)
+   return
+ }
+ m.face=dir
+ const sign=m.id%2?1:-1
+ if(wisp){
+  if(m.timer<=0&&d<190){
+   const lead=target.move?Math.min(d*.36,46):0
+   wind(s,m,'shoot',.74,angle(m,{x:target.x+lead*Math.cos(target.face),y:target.y+lead*Math.sin(target.face)}))
+  }else drift(dir+(d<88?2.54:d<145?1.35:.4)*sign,speed)
+ }else if(boss){
+  if(m.timer<=0&&d<172){
+   m.turn++
+   if(m.turn%3===0)wind(s,m,'tide',rage?.69:.97,dir)
+   else if(d>74)wind(s,m,'charge',.71,dir)
+   else wind(s,m,'sweep',rage?.55:.8,dir)
+  }else drift(dir,speed)
+ }else if(hound){
+   if(d<113&&m.timer<-.42)wind(s,m,'charge',.52,dir)
+   else drift(dir+(d>92?.55:1.32)*sign,speed)
+ }else if(d<41&&m.timer<0){
+   if(m.turn++%2===0)setState(m,'brace',.5)
+   else wind(s,m,'claw',.56,dir)
+ }else drift(dir,speed)
+ // Maintain space between members of the pack.
+ for(const o of s.mobs){
+   if(o===m||Math.abs(o.x-m.x)>36)continue
+   const l=D(m,o),overlap=radius(m)+radius(o)+4-l
+   if(overlap>0&&l>.1)move(m,(m.x-o.x)/l*overlap*dt*6,(m.y-o.y)/l*overlap*dt*6,s.p.tide)
+ }
+}
+function projectiles(s,team,dt){
+ for(const b of s.bolts){
+   b.x+=dt*b.vx;b.y+=dt*b.vy;b.time-=dt
+   if(b.side){
+    for(const m of s.mobs){
+     if(!active(s,m)||m.hp<=0||D(b,m)>radius(m)+6)continue
+     emit(s,'burst',b)
+     for(const n of s.mobs)if(active(s,n)&&D(b,n)<(s.p.rune===0?55:31)){
+      damage(s,n,b.n+(s.p.west?10:0),angle(b,n),110)
+      if(s.p.rune===1)n.slow=2.8
+     }
+     b.time=0;break
+    }
+   }else{
+    for(const a of team)if(!a.down&&D(a,b)<11){hurt(s,a,b.n);b.time=0;break}
+   }
+ }
+ s.bolts=s.bolts.filter(b=>b.time>0)
+ for(const w of s.waves){
+  w.r+=dt*128
+  for(const a of team)if(Math.abs(D(a,w)-w.r)<6)hurt(s,a,17)
+ }
+ s.waves=s.waves.filter(w=>w.r<220)
+}
+export function tick(s,inputs,dt){
+ const p=s.p,team=party(s)
+ s.t+=dt;p.time+=dt
+ for(const a of team)playerStep(s,a,inputs[a.id]||{},dt)
+ for(const m of s.mobs)if(m.hp>0&&active(s,m))enemyStep(s,m,team,dt)
+ projectiles(s,team,dt)
+ s.mobs=s.mobs.filter(m=>m.hp>0)
+ if(s.west){
+   if(!team.some(a=>!a.down&&D(a,features[3])<310)){
+     s.west=0;s.mobs=s.mobs.filter(m=>m.group!=='west')
+     msg(s,features[3],'The bell fell silent. Ring it to try again.')
+   }else if(!s.mobs.some(m=>m.group==='west')){
+     if(s.waveTime>0){
+       if((s.waveTime-=dt)<=0){
+        const spec=['','ch','hwc','Chw'][s.west]
+        for(let j=0;j<spec.length;j++)spawn(s,spec[j],-955+j*93,-675,2,'west')
+       }
+     }else if(s.west<3){s.west++;s.waveTime=1.3}
+     else ring(s,features[3],'west')
+   }
+ }
+ if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){
+   s.trial=0;s.mobs=s.mobs.filter(m=>m.group!=='boss')
+ }
+ if(team.every(a=>a.down)){
+   s.loss+=dt
+   if(s.loss>2.1){
+     for(const a of team){a.x=20*a.id;a.y=28;restore(s,a)}
+     s.loss=0;s.bolts=[];s.waves=[]
+     emit(s,'revive',team[0]);msg(s,team[0],'The light called you home. All progress kept.')
+   }
+ }else s.loss=0
+}
