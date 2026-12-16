@@ -1,3 +1,5 @@
+import {drawFarewell} from './edda.js'
+import {drawSurf,pinMarker,releaseLight} from './court.js'
 import {ship,rigging,wheel} from './ferry.js'
 import {warn,counterCue,carapace} from './warnings.js'
 import {projects,repaired} from './works.js'
@@ -138,7 +140,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -190,7 +192,7 @@ export class View{
    const width=innerWidth/innerHeight,h=clamp(570/width,304,510)/opt.zoom
    const w=Math.max(292,h*width)
    const limit=this.split?1.04:1.34
-   const split=local.length>1&&local.some(a=>local.some(b=>
+   const split=!s.finale&&local.length>1&&local.some(a=>local.some(b=>
       Math.abs(a.x-b.x)+110>w*limit||(Math.abs(a.y-b.y)*Y+44)>Math.max(h,w/width)*limit*span(local.length)))
    this.layout(split?local.length:1)
    if(!split){this.frames=null;this.draw(s,ids,dt,opt);return}
@@ -214,7 +216,7 @@ export class View{
    g.lineWidth=2;g.strokeStyle='#131020';g.stroke();g.fillStyle='#ffdc86';g.fill();g.restore()
  }
  draw(s,ids,dt,opt){
-   const g=this.g,c=this.canvas,t=s.t,local=ids.map(id=>s.players[id]).filter(Boolean),a=local[0]
+   const g=this.g,c=this.canvas,t=s.t,local=s.finale?[s.finale]:ids.map(id=>s.players[id]).filter(Boolean),a=local[0]
    if(!a)return
    const wide=innerWidth/innerHeight*this.rows/this.columns
    let h=clamp(570/wide,304,510)/opt.zoom,w=wide*h
@@ -224,9 +226,12 @@ export class View{
    const vertical=local.length>1?((y1-y0)*Y+44)/span(local.length):0
    const scale=clamp(Math.max((x1-x0+110)/w,vertical/h),1,1.75)
    this.scale=Math.max(scale,(this.scale||1)-dt*.4)
+   if(s.finale){
+     h=Math.max(146,163/wide);w=wide*h;this.scale=1
+   }
    w=round(w*this.scale);h=round(h*this.scale)
    if(c.width!==w||c.height!==h){c.width=w;c.height=h;g.imageSmoothingEnabled=false}
-   const cx=(x0+x1)/2,cy=(y0+y1)*.5*Y-(local.length>1?h*.078:8)
+   const cx=(x0+x1)/2,cy=(y0+y1)*.5*Y-(s.finale?26+8*sin(s.finale.age*.53):local.length>1?h*.078:8)
    const follow=!this.init||Math.hypot(this.cx-cx,this.cy-cy)>260?1:1-Math.exp(-dt*15)
    this.init=true
    this.cx+=(cx-this.cx)*follow;this.cy+=(cy-this.cy)*follow
@@ -240,7 +245,14 @@ export class View{
    }
    const X=p=>round(p.x-L),Z=p=>round(p.y*Y-T)
    const visible=(p,r)=>p.x>=L-r&&p.x<L+w+r&&p.y*Y>=T-35&&p.y*Y<T+h+r
-   const team=party(s),items=[],lights=[]
+   // Reframe the close-up without moving any networked keeper. Keep
+   // blades at rest and the centre clear as the suit falls away.
+   const team=s.finale?party(s).filter(b=>D(b,a)<460).map((b,i)=>{
+     const x=a.x+(i%2?1:-1)*Math.min(w/2-14,i<2?67:93)
+     const y=a.y+(i<2?27:-32)
+     return {x,y,kind:'keeper',face:angle({x,y},{x:a.x,y:a.y-46}),id:b.id,move:0}
+   }):party(s)
+   const items=[],lights=[]
    for(const f of features){
     if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
@@ -262,6 +274,7 @@ export class View{
       mark(g,x,y-14,t,'#8df5dc')
     }
    }
+   drawSurf(g,s,L,T,glow)
    for(let p of props){
      if(!visible(p,p.size)||!propVisible(p,s))continue
      const x=X(p),y=Z(p),r=p.r
@@ -276,18 +289,26 @@ export class View{
     if(b.ward)oval(g,X(b),Z(b),15,'#fbc974',Y,1.5)
     if(b.empower)oval(g,X(b),Z(b),15,'#86fff5',Y,2)
     if(b.dash)glow(g,X(b),Z(b)-6,23,'92,241,233')
-    if(local.length>1||team.length>1)oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
+    if(!s.finale&&(local.length>1||team.length>1))oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
    }
    if(visible({x:85,y:-21},45))items.push({x:85,y:-21,kind:'smith',face:2.5})
-   if(visible(s.fox,32))items.push(s.fox)
+   if(s.finale&&s.p.follows&&D(s.fox,a)<390)items.push({...s.fox,x:a.x+34,y:a.y+41,move:0,face:-2.6,bounce:0,attack:0})
+   else if(!s.finale&&visible(s.fox,32))items.push(s.fox)
    const ferry=ship(s)
    if(ferry&&visible(ferry,220)){
      rigging(g,s,ferry,L,T,lights)
      items.push(ferry)
    }else if(ferry&&!ferry.docked&&a.zone===6)rigging(g,s,ferry,L,T,lights)
    homecoming(s,a,items)
+   const currentPin=mooring(s)
+   if(currentPin){
+     const u=X(currentPin),v=Z(currentPin)
+     glow(g,u,v-7,38)
+     oval(g,u,v,19+sin(t*7)*2,'#ffdc85',Y,1.6)
+     sprite(g,31,u,v+3,31)
+   }
    for(const m of s.mobs){
-     if(!active(s,m)||!visible(m,95))continue
+     if(!active(s,m)||!visible(m,95)&&!m.locked)continue
      const x=X(m),y=Z(m)
      if(m.state==='submerge'){
        surge(g,round(m.landX-L),round(m.landY*Y-T),67,1-m.timer/m.total)
@@ -307,11 +328,6 @@ export class View{
        if(m.locked){
          oval(g,x,y,35,'#81c8ff',Y,2)
          glow(g,x,y-20,51,'88,157,242',.41)
-         const u=X(post),v=Z(post)
-         glow(g,u,v-7,38)
-         oval(g,u,v,19+sin(t*7)*2,'#ffdc85',Y,1.6)
-         sprite(g,31,u,v+3,31)
-         mark(g,u,v-37,t,'#ffee64')
        }
        for(let j=1;j<n;j++){
          let u=x+(X(post)-x)*j/n,v=y+(Z(post)-y)*j/n-4
@@ -393,7 +409,7 @@ export class View{
        else mark(g,x,y-r-3,t,'#ffd67d')
      }
      if(k===18||k===21&&ore.some(f=>f.x===p.x&&f.y===p.y))mark(g,x,y-r-5,t,'#87eee5')
-     if(k===15||k===11&&!s.trial)mark(g,x,y-r-5,t,'#ffd67d')
+     if(!s.finale&&(k===15||k===11&&!s.trial))mark(g,x,y-r-5,t,'#ffd67d')
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue
     }
@@ -408,7 +424,7 @@ export class View{
     if(k==='lio'&&!(s.t-s.ceremony<24))mark(g,x,y-40,t,s.p.lantern?'#b3edff':'#ffdd63')
     if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
     const pose={face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish}
-    const hidden=keeper&&items.some(b=>{
+    const hidden=keeper&&!s.finale&&items.some(b=>{
       if(p===b||b.kind==='keeper'||b.y<p.y)return false
       const large=b.kind==='warden'||b.kind==='maw'
       const h=b.size||(large?65:36),r=b.size?Math.max(b.r,b.size*.45):large?37:17
@@ -440,7 +456,14 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='block'){
+     if(f.type==='wake'){
+       oval(g,x,y+9,8+k*33,'#abfaff',Y,2)
+       for(let i=0;i<10;i++){
+         let a=i*4.8,h=5+21*(.5+.5*sin(i*31))
+         g.fillStyle=i%2?'#49bcc8':'#bcffff'
+         g.fillRect(round(x+cos(a)*k*31),round(y+sin(a)*k*15-h*sin(k*3)),2,4)
+       }
+     }else if(f.type==='block'){
        const h=round(y-14-k*11)
        for(let j=-2;j<=2;j++){
          g.fillStyle=j%2?'#8dc5ec':'#fffccc'
@@ -520,11 +543,16 @@ export class View{
    for(const [x,y,r,c] of lights)glow(g,x,y,r+2*sin(t*5+x),c,.37)
    for(let b of team)glow(g,X(b),Z(b)-9,47,'255,165,66',.12)
    g.globalCompositeOperation='source-over'
+   if(s.finale){
+     releaseLight(g,s.finale,L,T,drawFarewell,glow,oval)
+     return
+   }
    for(let {x,y,id} of labels){
      g.fillStyle='#060915de';g.fillRect(x-7,y-8,15,10)
      g.fillStyle=colors[id];g.font='bold 9px Harbor';g.textAlign='center'
      g.fillText('P'+(id+1),x,y)
    }
+   if(currentPin)pinMarker(g,currentPin,L,T,t)
    for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))
    lanterns(g,s,this,sprite,glow)
    for(let j=0;j<34;j++){

@@ -3,7 +3,7 @@ export const healTime=.65,flareTime=.5,flareCost=32
 export const dashTime=p=>p.east?.53:.74
 export const impactDelay=.07,counterTime=.19
 export const chill=m=>m.slow>0?(m.kind==='warden'?.83:.56):1
-export const canCounter=m=>m.action!=='tide'
+export const canCounter=m=>m.action!=='tide'&&(!m.locked||m.action==='sweep')
 export const counterWindow=m=>{
  if(!canCounter(m))return false
  const impact=impactDelay*chill(m)

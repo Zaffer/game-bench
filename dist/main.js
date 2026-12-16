@@ -29,6 +29,7 @@ function write(key,data){
 const opt=options(read('options'))
 let progress=restoreProgress(read('save'))
 let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,timeout
+let farewell=null
 let remote={},lastSync=0,predictor=null,now=0,quit=false
 const view=new View($('#sea'))
 const hud=new Hud($('#hud'),k=>k==='use'?sendAction('use'):nav(({bag:'pack',menu:'back'})[k]||k))
@@ -194,6 +195,7 @@ function navAction(){
  actions[selection]?.()
 }
 function sheet(key,heading,body,items,exit,start=0){
+ clearFarewell()
  controls.capture=null
  screen=key;back=exit;$('#prologue').hidden=true
  $('#notice').classList.remove('show')
@@ -204,6 +206,7 @@ function sheet(key,heading,body,items,exit,start=0){
  legend()
 }
 function nav(k,seat=0){
+ if(screen==='farewell'&&(k==='back'||k==='accept')){if(farewell.age>.45)ending();return}
  if(crew.visible){crew.navigate(k);return}
  if(k==='full'){full();return}
  if(!screen){
@@ -229,6 +232,7 @@ function nav(k,seat=0){
  if(k==='accept')navAction()
 }
 function title(){
+ clearFarewell()
  controls.capture=null
  prime(progress?.tide||0,opt.zoom)
  if(progress?.tide)prime(0,opt.zoom)
@@ -265,6 +269,7 @@ function begin(){
  if(first)prologue()
 }
 function resume(){
+ clearFarewell()
  controls.capture=null
  menuSeat=crew.id
  screen='';back=null;actions=[];$('#modal').hidden=true;$('#modal').replaceChildren()
@@ -491,6 +496,26 @@ function signal(side){
  const west=side==='west'
  sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'Lio’s horn answers twice. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
+function seeEdda(e){
+  if(!playing)return
+  controls.clear()
+  screen='farewell';back=ending
+  farewell={x:e.x,y:e.y,from:now,age:0}
+  $('#skip').hidden=false
+  $('#modal').hidden=$('#hud').hidden=$('#prologue').hidden=true
+  $('#notice').classList.remove('show')
+  view.fx=[];view.init=false
+  legend()
+  audio.play('release')
+}
+$('#skip').onclick=()=>{if(screen==='farewell')ending()}
+function clearFarewell(){
+  if(!farewell)return
+  farewell=null
+  $('#skip').hidden=true
+  $('#hud').hidden=false
+  view.init=false
+}
 function ending(){
  sheet('ending','The Last Crossing',story(2)+'<p class="completed">Main story complete</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
   ['Meet Lio at the pier',()=>{for(const id of localIds())sendAction('pier',id);resume()},'anchor'],['Stay at the court',resume,'sword']
@@ -539,9 +564,8 @@ function events(list){
    else if(e.type==='signal'){save();signal(e.side);setTimeout(()=>audio.play('ferry'),750)}
    else if(e.type==='win'){
     save()
-    if(e.first)ending()
-    else notice('Echo defeated · Depth '+s.p.depth)
-    audio.play('win')
+    if(e.first)seeEdda(e)
+    else{notice('Echo defeated · Depth '+s.p.depth);audio.play('win')}
    }else if(near||e.type==='bell')audio.play(({perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
@@ -586,14 +610,21 @@ function frame(time){
      step(1/120);acc-=1/120
      if(screen&&crew.role==='solo'){acc=0;break}
     }
-    view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
-    hud.update(s,view,crew.id,controls.mode,controls.slots)
+    if(!farewell){
+      view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
+      hud.update(s,view,crew.id,controls.mode,controls.slots)
+    }
     if(time-lastSave>2000){lastSave=time;save()}
-   }else if(!view.init)view.frame(s,localIds(),dt,opt)
+   }else if(!view.init&&!farewell)view.frame(s,localIds(),dt,opt)
+   if(farewell){
+     farewell.age=(time-farewell.from)*.001
+     if(farewell.age>=4.8)ending()
+     else view.frame({...s,t:freeze?s.t+farewell.age:s.t,finale:farewell},localIds(),dt,opt)
+   }
    const a=s.players[crew.id]
    const danger=localIds().some(i=>s.players[i]&&s.mobs.some(m=>m.state!=='idle'&&D(s.players[i],m)<210))
    if(danger||a?.fish)$('#prologue').hidden=true
-   audio.scene(freeze?'pause':s.trial||s.angler?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
+   audio.scene(farewell?'pause':freeze?'pause':s.trial||s.angler?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
  requestAnimationFrame(frame)
 }

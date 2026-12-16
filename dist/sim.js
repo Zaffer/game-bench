@@ -1,3 +1,4 @@
+import {pins,takeStrain,undertow,brace} from './court.js'
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
 import {prices,improve,repaired,teaOf,unsafe,workCommands} from './works.js'
@@ -95,7 +96,7 @@ export function objective(s,a=s.players[0]){
  if(below(a))return caveGoal(s,a)
  const p=s.p
  const pin=mooring(s)
- if(pin)return 'Strike the '+pin.label+' chain or counter Edda'
+ if(pin)return 'Strike the '+pin.label+' pin or counter Edda'
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Challenge the anchor again'
  if(s.trial)return 'Break the Warden’s hold'
  if(s.west===2&&s.fires.length<2)return 'Light both braziers  ·  '+s.fires.length+' / 2'
@@ -259,7 +260,6 @@ export function action(s,a,cmd){
 }
 // The ferry chain can be cut at the pin, or sent back through Edda's
 // gauntlets with a timed counter. Keeper damage alone cannot bypass it.
-const pins=[{x:-120,y:-1347,label:'west'},{x:117,y:-1456,label:'east'}]
 export function mooring(s){
  if(!s.trial)return null
  const m=s.mobs.find(m=>m.kind==='warden')
@@ -269,8 +269,16 @@ function release(s,m,at){
  if(!m.locked)return
  emit(s,'snap',at)
  m.locked=false;m.freed=(m.freed||0)+1
- setState(m,'stun',1.38)
+ setState(m,'stun',at===m?1.45:2.14)
+ m.turn=2
+ m.nextBlow=0
  msg(s,at,m.freed===1?'The first chain gives. Edda staggers.':'Both chains are free. Break the curse!')
+}
+function calmCourt(s){
+ s.trial=0;s.sweeps=[]
+ const away=b=>D(b,features[5])>410
+ s.surges=s.surges.filter(away);s.waves=s.waves.filter(away)
+ for(const b of s.bolts)if(!b.side&&!away(b))b.time=0
 }
 function damage(s,m,n,dir,k=50){
  if(m.hp<=0)return
@@ -284,19 +292,19 @@ function damage(s,m,n,dir,k=50){
  }
  if(m.kind==='warden'){
    if(m.state==='submerge'||m.locked)return
-   if(m.state==='wind'||m.state==='rush')n=Math.ceil(n*.62)
-   if(m.state==='stun')n=Math.ceil(n*1.35)
+   if(m.state==='wind'||m.state==='rush')n=Math.ceil(n*.56)
+   if(m.state==='stun')n=Math.ceil(n*1.24)
  }
  if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
  m.hp-=n;m.flash=.12
  if(m.kind==='warden'&&m.freed!==2){
    const threshold=Math.floor(m.max*(m.freed?.31:.68))
    if(m.hp<=threshold){
-    m.hp=threshold;m.locked=true
+    m.hp=threshold
     const pin=pins[m.freed||0]
     emit(s,'lock',pin)
-    msg(s,m,'Her chain shields her. Strike the glowing pin or time a counter.')
-    setState(m,'rest',1.05)
+    msg(s,m,'Strike the pin, or pause your swings and counter on gold.')
+    takeStrain(s,m,pin)
    }
  }
  if(m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
@@ -313,10 +321,11 @@ function damage(s,m,n,dir,k=50){
    for(let b of party(s))if(below(b))restore(s,b)
  }
  if(m.kind==='warden'){
-  s.trial=0;s.surges=[];s.waves=[];p.depth++;p.scrap+=6
+  calmCourt(s)
+  p.depth++;p.scrap+=6
   const first=!p.won;p.won=true
   emit(s,'win',m,{first})
-  for(let b of party(s))restore(s,b)
+  for(const b of party(s)){restore(s,b);if(first)b.inv=6}
  }
 }
 function hurt(s,a,n){
@@ -376,7 +385,14 @@ function strike(s,a){
   const d=D(a,m),dir=angle(a,m)
   if(d>radius(m)+(heavy?47:38)||!heavy&&d>15&&Math.cos(dir-a.face)<.08)continue
   const guard=m.kind==='crab'&&m.state==='brace'&&Math.cos(angle(m,a)-m.face)>.1
-  const parry=a.precise&&m.state==='wind'&&m.timer<counterTime&&canCounter(m)
+  const parry=a.precise&&(!m.locked||a.poised)&&m.state==='wind'&&m.timer<counterTime&&canCounter(m)
+  if(m.locked&&!parry){
+    if(m.state==='wind'&&m.action==='sweep'){
+      a.repel=.2;a.away=angle(m,a)
+      emit(s,'block',a)
+    }
+    continue
+  }
   if(parry){
    if(m.locked)release(s,m,m)
    m.state='stun';m.timer=m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35;emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
@@ -415,7 +431,7 @@ export function projectKeeper(s,a,input){
 }
 function playerStep(s,a,i,dt){
  const p=s.p
- decay(a,['flash','inv','roll','delay','cast','drink','chain','empower','intent','haste'],dt)
+ decay(a,['flash','inv','roll','delay','cast','drink','chain','empower','intent','haste','settle'],dt)
  if(a.down){
    a.down=Math.max(0,a.down-dt)
    if(!a.down){a.x=0;a.y=30;restore(s,a);emit(s,'revive',a)}
@@ -452,6 +468,14 @@ function playerStep(s,a,i,dt){
   a.face=len?dir:i.aim??a.face
   a.dd=a.face;emit(s,'dash',a,{owner:a.id})
  }
+ if(a.repel){
+   if(a.dash)a.repel=0
+   else{
+     const push=dt*a.repel*2100
+     move(a,Math.cos(a.away)*push,Math.sin(a.away)*push,p.tide)
+     a.repel=Math.max(0,a.repel-dt)
+   }
+ }
  if(a.dash>0){
    a.dash=Math.max(0,a.dash-dt)
    move(a,Math.cos(a.dd)*dt*392,Math.sin(a.dd)*dt*392,p.tide)
@@ -481,9 +505,10 @@ function playerStep(s,a,i,dt){
  if(i.hit&&!a.delay){
    const m=nearest(s,a,63)
    a.face=i.aim??(m?angle(a,m):a.face)
+   a.poised=!a.settle;a.settle=.53
    a.precise=!!a.intent;a.intent=0
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
-   if(m&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
+   if(m&&!m.locked&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
  const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)
  a.move=len
@@ -539,7 +564,7 @@ function enemyStep(s,m,team,dt){
  }
  m.timer-=dt
  const home={x:m.homeX,y:m.homeY}
- if(!target||d>310||D(m,home)>(boss?252:272)){
+ if(!target||!m.locked&&(d>310||D(m,home)>(boss?252:272))){
   if(D(m,home)>7){m.face=angle(m,home);drift(m.face,speed)}
   if(d>310)m.hp=Math.min(m.max,m.hp+dt*18)
   setState(m,'idle',.4);return
@@ -568,6 +593,10 @@ function enemyStep(s,m,team,dt){
    }
  }
  if(boss){
+   if(m.state==='haul'){
+     brace(s,m,dt,target,wind,emit)
+     return
+   }
    // At the phase break Edda dives, then erupts where a keeper stood.
    if(m.state==='submerge'){
      if(m.timer<=0){
@@ -701,10 +730,10 @@ function enemyStep(s,m,team,dt){
    wind(s,m,'shoot',.74,angle(m,{x:target.x+lead*Math.cos(target.face),y:target.y+lead*Math.sin(target.face)}))
   }else drift(dir+(d<88?2.54:d<145?1.35:.4)*sign,speed)
  }else if(boss){
+  if(m.locked){brace(s,m,dt,target,wind,emit);return}
   if(m.timer<=0&&d<172){
    m.turn++
-   if(m.locked&&m.turn%2===1)wind(s,m,d>70?'charge':'sweep',.74,dir)
-   else if(m.turn%4===0||rage&&m.turn%4===1)wind(s,m,'breakers',.47,dir)
+   if(m.turn%4===0||rage&&m.turn%4===1)wind(s,m,'breakers',.47,dir)
    else if(m.turn%4===3)wind(s,m,'tide',rage?.69:.97,dir)
    else if(d>74)wind(s,m,'charge',.71,dir)
    else wind(s,m,'sweep',rage?.55:.8,dir)
@@ -769,7 +798,7 @@ export function tick(s,inputs,dt){
  // Give solid creatures a footprint. A rolling keeper can pass through,
  // then settle into melee reach without being buried under a large sprite.
  for(const m of s.mobs){
-   if(m.hp<=0||m.state==='submerge'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
+   if(m.hp<=0||m.state==='submerge'||m.state==='haul'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
    for(const a of team){
      if(a.down||a.dash||Math.abs(a.x-m.x)>40)continue
      const r=radius(m)+8,d=D(a,m)
@@ -793,6 +822,7 @@ export function tick(s,inputs,dt){
    }
  }
  projectiles(s,team,dt)
+ undertow(s,team,dt,hurt,emit)
  updateFox(s,team,dt,damage,maxHP(p))
  s.mobs=s.mobs.filter(m=>m.hp>0)
  if(s.chord<12&&s.t-s.ceremony>1.72+s.chord*1.33){
@@ -833,7 +863,8 @@ export function tick(s,inputs,dt){
  }
  updateFerry(s,team,maxHP)
  if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){
-   s.trial=0;s.mobs=s.mobs.filter(m=>m.group!=='boss')
+   calmCourt(s)
+   s.mobs=s.mobs.filter(m=>m.group!=='boss')
  }
  if(team.every(a=>a.down)){
    s.loss+=dt

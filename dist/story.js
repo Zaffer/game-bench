@@ -27,7 +27,7 @@ export function entries(p){
 export function page(p,key){
  switch(key){
  case 'The last ferry':return story(0)+'<p class="tip">The west road runs through Foxwood. Take the east road through the wrecks to Chime Abbey.</p>'
- case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash over the waves. Strike a glowing chain pin, or time a counter as Edda’s circle turns gold.</p>'
+ case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash through the surf or take the gap marked in gold. Strike a glowing chain pin, or face Edda. Let your blade rest half a second, then strike as she flashes gold.</p>'
  case 'A light for Edda':return '<p>We lit one lantern for Edda. By the time it cleared the mast, every window in Gullhaven had opened. I lost count of the others.</p><p><em>Low, high, middle, high.</em> Lio still hums it when the wind gets up.</p>'
  case 'A line to shore':return '<p>Three turns on the drum. Each time the swell came up, the hands on deck pulled with me. When the strain came off the chain, Lio looped the spare rope round her waist.</p><p><em>“My turn to pull.”</em></p>'
  case 'First light':return story(2)+'<p class="tip">The ferry lies just beyond the village pier. The deepest echo you’ve beaten is '+p.depth+'.</p>'

@@ -218,3 +218,4 @@ canvas.bordered{border:1px solid #151223}
 @media(min-width:721px){
  #hud.abbey:not(.split):not(.mobile) #context{left:var(--edge);transform:none;align-items:flex-start;bottom:21%}
 }
+#skip{position:absolute;right:max(2vw,env(safe-area-inset-right));bottom:max(1vh,env(safe-area-inset-bottom));font-size:.92rem;padding:.48em 1em;color:#ffe7b2;text-shadow:0 2px 2px #050613;background:#070c1bbc;animation:appear .8s ease-out}

@@ -461,6 +461,21 @@ function play(name,pan=0) {
       note('horn',186,218,.31,.129,0,.029);
       note('horn',185,226,.35,.143,.153,.027);
       break;
+    case 'release':
+      // One last weight on the links, then Lio's four-note song.
+      for(const delay of [.58,1,1.42]){
+        drum(out,t+delay,54,.165);
+        note('hull',192,75,.26,.14,delay);
+        rush(1200,240,.26,.15,delay,.004,.65);
+      }
+      air(out,t+1.36,428,1850,3.2,.13,.21,.6,'bandpass');
+      [62,74,69,74].forEach((n,i)=>{
+        const start=t+1.44+i*.68;
+        harp(out,start,n,.139,3.34);
+        bell(out,start+.05,hz(n),.113,3.44);
+        tone(out,start,'bow',hz(n-12),hz(n-12),2.4,.056,.19);
+      });
+      break;
     case 'win':
       [50,57,62,66,69,74,78,81].forEach((n,i)=>{
         const delay=.123*i+(i>=5?.14:0);

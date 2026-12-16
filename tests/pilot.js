@@ -237,6 +237,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
      const depth=watch().depth
      await interact(features[5])
      await combat(()=>watch().depth>depth)
+     while(watch().screen==='farewell')await sleep(80)
      report('victory')
      if(watch().screen==='ending'){tap('Escape');await sleep(180)}
    }

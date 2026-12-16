@@ -257,3 +257,11 @@ export const lio=feature('lio','Talk to Lio',36,226)
 export const board=feature('board','Harbour works',-46,-96,35,37,9)
 export const garden=feature('garden','Choose an infusion',167,117)
 export const capstan=feature('capstan','Secure the ferry',46,-1034)
+
+// Preserve the original scattering sequence and durable item IDs while
+// pulling high silhouettes back from the two ends of the ferry chain.
+for(const p of props){
+ if(p.x===149&&p.y===-1443){p.x=190;p.y=-1480}
+ else if(p.x===-145&&p.y===-1430){p.x=-196;p.y=-1480}
+ else if(p.x===92&&p.y===-1318){p.x=73;p.y=-1203}
+}
