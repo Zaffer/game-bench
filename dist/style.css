@@ -142,3 +142,11 @@ h2{font-size:1.72rem;text-align:center;color:var(--gold);line-height:1.2;margin:
  .sheet.fox .pet p{margin-block:.25em}
 }
 @media(max-width:650px) and (orientation:landscape){.sheet:is(.pause,.fox,.settings,.pack) nav .row{font-size:.82rem}}
+.entry{display:flex;gap:.7em;align-items:center;border-bottom:1px solid #cfb38455;padding:.45em 0}
+.entry canvas{position:static;width:4.6em;height:auto;image-rendering:pixelated}
+.entry b{font-weight:normal;color:var(--sea);margin-left:auto}
+@media(max-height:520px) and (orientation:landscape){
+ .sheet.catches{width:min(43rem,91vw)}
+ .sheet .catches{display:grid;grid-template-columns:1fr 1fr;column-gap:1.2em}
+ .entry canvas{width:3em}
+}

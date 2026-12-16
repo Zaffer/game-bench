@@ -23,3 +23,6 @@ For browser automation, evaluate `window["brinewake:status"]()`. It returns the 
 
 ## Pip
 Approach the fox beside the west cottage in Gullhaven and interact to befriend Pip. Open your pack for training and to switch tricks. Track brings back tidewort. A third sword hit with Pip nearby teaches Pounce. Give Pip a fish to teach Rescue. The crew shares this companion.
+
+## Fishing log
+Use the piers at Gullhaven, Lantern Reach, Widow’s Strand and Salt Garden. Each has a different species. Interact to cast and again when the float splashes. Catch all four species for 20 more maximum health. View your largest catches from the pack.

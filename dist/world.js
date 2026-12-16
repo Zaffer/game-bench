@@ -172,3 +172,39 @@ export const braziers=[
  feature('brazier','Light the west fire',-960,-728),
  feature('brazier','Light the east fire',-750,-728)
 ]
+
+// Landmark overrides come after scattering so adding one cannot reshuffle an
+// unrelated island, change a forage spot or invalidate a saved cache ID.
+function landmark(oldX,oldY,kind,size,r,x=oldX,y=oldY){
+ const p=props.find(o=>o.x===oldX&&o.y===oldY)
+ if(!p)throw Error('Missing scenery at '+oldX+','+oldY)
+ Object.assign(p,{kind,size,r,x,y})
+}
+landmark(-238,39,19,108,33)
+landmark(223,65,16,80,26)
+landmark(-90,-10,30,35,10)
+landmark(207,-39,20,106,13)
+landmark(-75,-175,25,69,5)
+landmark(-970,-840,22,103,24)
+landmark(1003,-801,22,107,26)
+landmark(0,-770,23,83,17)
+landmark(-145,-1430,22,111,27)
+landmark(-1101,-222,18,99,26,-1170,-297)
+landmark(1120,-220,23,81,18,1030,-232)
+landmark(407,304,17,88,27,416,293)
+landmark(-501,336,16,84,24,-503,329)
+landmark(-503,-311,20,90,10)
+place(31,-53,258,30,4)
+place(24,-106,289,48,0)
+place(31,492,460,30,3)
+place(25,144,-136,60,6)
+place(28,469,-326,45,10)
+place(23,-608,-1265,89,18)
+place(22,629,-1285,105,24)
+for(const p of props){
+ if(p.kind===14&&p.x>260&&p.y<-280&&p.y>-590&&p.size>30)p.kind=26
+ if(p.kind===14&&p.x>960&&p.y>-440)p.kind=p.x%2?27:26
+ if(p.kind===14&&p.y<-1080&&Math.abs(p.x)>339&&p.size>32)p.kind=p.y%2?21:27
+ if(p.kind===14&&p.x<-970&&p.y>-450)p.kind=p.x%2?20:21
+ if(p.kind===7&&p.x>940&&p.y>-440){p.kind=27;p.size=32;p.r=6}
+}

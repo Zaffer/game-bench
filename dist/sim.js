@@ -1,3 +1,4 @@
+import {land,album} from './fishing.js'
 import {companion,mark,trick,updateFox} from './pip.js'
 import {D,angle,clamp,islands,features,braziers,move,walkable,region} from './world.js'
 
@@ -10,7 +11,7 @@ export function fresh(){
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar']
-export const maxHP=p=>100+20*p.coat
+export const maxHP=p=>100+20*p.coat+(album(p)===4?20:0)
 export const maxHeal=p=>3+p.coat
 export const party=s=>s.players.filter(Boolean)
 export function player(id,p,at={x:0,y:26}){
@@ -137,11 +138,11 @@ export function action(s,a,cmd){
    a.face=Math.PI/4;a.fish={time:0,wait:1.5+Math.random()*2.8,spot:f.id};emit(s,'fish',a);break
  case 'reel':{
    const t=a.fish.time-a.fish.wait
-   if(t>=0&&t<1.15){
-    const id=a.fish.spot,w=Math.floor(21+Math.random()*35+(1-t)*30),name=({2:'Sun bass',18:'Lantern ray',19:'Rustfin',20:'Glass eel'})[id]||'Sea trout'
-    p.fish++;p.scrap+=2
-    msg(s,a,name+' · '+w+' cm'+(w>(p.records[id]||0)?' · New record!':'')+'  +2 brass')
-    p.records[id]=Math.max(w,p.records[id]||0);emit(s,'pick',a)
+   if(t>=0&&t<1.3){
+    const catchInfo=land(p,a.fish.spot,t)
+    if(catchInfo.complete)for(let b of party(s))if(!b.down)b.hp+=20
+    emit(s,'catch',a,{...catchInfo,player:a.id})
+    emit(s,'pick',a)
    }else msg(s,a,'Too soon. Wait for the splash!')
    a.fish=null;break
  }
@@ -273,7 +274,7 @@ function playerStep(s,a,i,dt){
    const f=a.fish
    if(f.time<f.wait&&f.time+dt>=f.wait)emit(s,'fish',a)
    f.time+=dt
-   if(f.time>f.wait+1.15){a.fish=null;msg(s,a,'It got away…')}
+   if(f.time>f.wait+1.3){a.fish=null;msg(s,a,'It got away…')}
  }
  if(i.heal&&a.vials&&!a.drink&&a.hp<maxHP(p)){
    a.hp=Math.min(maxHP(p),a.hp+52);a.vials--;a.drink=.65;emit(s,'heal',a)

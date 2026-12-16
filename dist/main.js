@@ -1,4 +1,5 @@
 import {Seat,Predictor} from './net.js'
+import {species,drawFish,indexFish,album} from './fishing.js'
 import {tricks,trait,lessons} from './pip.js'
 import {drawActor} from './actors.js'
 import {story,intro,entries,page} from './story.js'
@@ -312,6 +313,22 @@ function companion(id=crew.id,index=0){
  }
  animate(performance.now())
 }
+function catches(){
+ const p=s.p
+ const book=species.map(f=>'<div class="entry"><canvas width="40" height="24"></canvas><div><em>'+f.place+'</em><br>'+(p.records[f.id]?f.name:'Uncharted')+'</div><b>'+(p.records[f.id]?p.records[f.id]+' cm':'—')+'</b></div>').join('')
+ sheet('catches','Fishing log','<div class="catches">'+book+'</div><p class="tip">'+(album(p)===4?'All four species found · Crew health increased by 20':'Fish every pier for +20 crew health. Reel at the first splash for a bigger catch.')+'</p>',[['Back to pack',pack,'back']],pack)
+ const cards=$('.catches').querySelectorAll('canvas')
+ function animate(t){
+   if(!cards[0]?.isConnected)return
+   cards.forEach((canvas,i)=>{
+      const g=canvas.getContext('2d')
+      g.clearRect(0,0,40,24)
+      drawFish(g,species[i].id,20,12,t/1000,!p.records[species[i].id])
+   })
+   requestAnimationFrame(animate)
+ }
+ animate(performance.now())
+}
 function pack(index=0){
  const p=s.p,a=s.players[crew.id]
  const info=['Flares burst over a wider area.','Flares slow enemies for 3 seconds.','Each blade hit restores 2 health.'][p.rune]
@@ -319,6 +336,7 @@ function pack(index=0){
   ['Change crew charm',()=>{sendAction('cycle');pack(0)},'flare',runeNames[p.rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else sendAction('aid');pack(1)},'heal',a.vials+' / '+maxHeal(p)],
   ['Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else sendAction('meal');pack(2)},'crew','1 fish'],
+  ['Fishing log',catches,'fish',album(p)+' / 4'],
   ...(p.pip?[['Pip’s training',()=>companion(),'heart',tricks[p.trick]]]:[]),
   ['Back',resume,'back']
  ],resume,index)
@@ -351,6 +369,10 @@ function events(list){
    const x=(e.x-view.cx)/240,near=Math.abs(x)<1.6&&Math.abs(e.y*Y-view.cy)<245
    if(near)view.effect(e)
    if(e.type==='message')notice(e.text,3900)
+   else if(e.type==='catch'){
+     const label=indexFish(e.spot).name
+     notice((e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass')
+   }
    else if(e.type==='friend'&&localIds().includes(e.player)){save();companion(e.player)}
    else if(e.type==='forge'&&localIds().includes(e.player))forge(e.player)
    else if(e.type==='signal'){save();signal(e.side);setTimeout(()=>audio.play('ferry'),750)}
