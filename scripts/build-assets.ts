@@ -392,7 +392,7 @@ function buildTiles(): void {
     );
   }
 
-  // Seamless Velvety Volcanic Magma Pool (deep molten crimson-orange with organic dark basalt crust islands — ZERO barber-pole diagonal stripes!)
+  // Seamless Velvety Volcanic Magma Pool (deep molten crimson-orange rivers with rich dark obsidian crust slabs — ZERO noisy yellow dither!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
@@ -400,13 +400,12 @@ function buildTiles(): void {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
         const edge = Math.abs(dx) + Math.abs(dy);
-        const h1 = hash2((x + f * 3) >> 2, (y + f * 2) >> 1, 940);
-        const h2 = hash2(x >> 1, y >> 1, 947 + f * 7);
-        // Continuous deep molten crimson base with sparse dark cooled crust islands & soft ember pockets
-        if (h1 > 0.78 && edge < 0.84) return PAL.stone0;
-        if (h1 > 0.71 && edge < 0.88) return PAL.fire0;
-        if (h2 > 0.86 && edge < 0.78) return PAL.fire3;
-        if (h1 < 0.34) return PAL.fire2;
+        const h1 = hash2((x + f * 2) >> 2, (y + f) >> 1, 940);
+        const h2 = hash2((x + 5) >> 2, (y + f * 2) >> 2, 947);
+        if (h1 > 0.68 && edge < 0.86) return PAL.stone0;
+        if (h1 > 0.6 && edge < 0.9) return PAL.fire0;
+        if (h2 > 0.84 && h1 < 0.35 && edge < 0.72) return PAL.fire3;
+        if (h1 < 0.32) return PAL.fire2;
         return PAL.fire1;
       },
       () => PAL.fire0,
@@ -415,9 +414,9 @@ function buildTiles(): void {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
         const edge = Math.abs(dx) + Math.abs(dy);
-        const h1 = hash2((x + f * 3) >> 2, (y + f * 2) >> 1, 940);
-        const h2 = hash2(x >> 1, y >> 1, 947 + f * 7);
-        if (h2 > 0.86 && edge < 0.78) return PAL.fire3;
+        const h1 = hash2((x + f * 2) >> 2, (y + f) >> 1, 940);
+        const h2 = hash2((x + 5) >> 2, (y + f * 2) >> 2, 947);
+        if (h2 > 0.84 && h1 < 0.35 && edge < 0.72) return PAL.fire3;
         if (h1 < 0.24 && edge < 0.82) return PAL.fire2;
         return PAL.clear;
       }
@@ -2600,13 +2599,26 @@ function buildProps(): void {
     c.rect(15, 7, 9, 4, PAL.stone4);
   });
 
+  // Sculpted Gothic Wrought-Iron Flame Brazier Turret (stepped stone plinth + brass collars + iron cage prongs!)
   mkDef('flametower', (c, em) => {
-    c.isoDiamond(7, 34, 24, 12, () => PAL.stone1);
-    c.rect(12, 22, 14, 19, PAL.stone2);
-    c.rect(13, 22, 5, 18, PAL.stone3);
-    c.isoDiamond(7, 17, 24, 12, () => PAL.stone3);
-    shadedEllipse(c, 19, 13, 6.5, 7.5, PAL.fire1, PAL.fire2, PAL.fire4);
-    em.ellipse(19, 13, 6, 7, PAL.fire3);
+    c.isoDiamond(5, 34, 28, 14, () => PAL.stone1);
+    c.isoSkirt(5, 34, 28, 14, 4, () => PAL.stone2, () => PAL.stone0);
+    c.rect(12, 20, 14, 20, PAL.stone1);
+    c.rect(13, 20, 6, 19, PAL.stone3);
+    c.rect(11, 25, 16, 2, PAL.gold2);
+    c.rect(11, 33, 16, 2, PAL.gold1);
+    // Flared wrought-iron fire cauldron + curved iron cage prongs
+    c.isoDiamond(7, 16, 24, 11, () => PAL.stone0);
+    c.rect(9, 17, 20, 4, PAL.stone2);
+    c.rect(10, 17, 9, 3, PAL.stone4);
+    c.line(10, 18, 8, 9, PAL.stone3);
+    c.line(28, 18, 30, 9, PAL.stone2);
+    c.line(19, 19, 19, 7, PAL.stone4);
+    // Layered roaring ember plume
+    shadedEllipse(c, 19, 12, 6, 7.5, PAL.fire1, PAL.fire2, PAL.fire4);
+    shadedEllipse(c, 19, 13, 3.2, 4.5, PAL.fire3, PAL.fire4, PAL.fire5);
+    em.ellipse(19, 12, 6, 7, PAL.fire3);
+    em.ellipse(19, 13, 3, 4, PAL.fire5);
   });
 
   mkDef('frostward', (c, em) => {

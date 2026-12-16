@@ -196,6 +196,7 @@ export class KindlefellGame {
   private activeRiftBoons: string[] = [];
   private activeRiftMutators: RiftMutatorId[] = [];
   private pendingRiftDraft: string[] | null = null;
+  private claimedRiftDraftDepth = -1;
   private savedExtraPlayers: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null; relic?: RelicId | null }> = [];
   private toastText = '';
   private toastTimer = 0;
@@ -376,6 +377,31 @@ export class KindlefellGame {
           if (!this.story.siegeActive) this.launchSiege(pkt.action === 'endless', sender);
         } else if (pkt.type === 'client_rift' && this.net.isHost) {
           this.launchAshenRift();
+        } else if (pkt.type === 'client_prop_hit' && this.net.isHost) {
+          // Host-Authoritative Destructibles & Chemistry Sync (oilbarrels, crates & secret walls smashed by WebRTC Clients!)
+          const idx = this.world.props.findIndex((x) => x.id === pkt.targetId);
+          if (idx >= 0) {
+            const pr = this.world.props[idx];
+            const el = (pkt.element as ElementType) || 'none';
+            const isSecret = Boolean(pr.tag?.startsWith('secret_wall') && pkt.damage >= 34);
+            if (pr.kind === 'oilbarrel' || pr.kind === 'crate' || isSecret) {
+              this.world.props.splice(idx, 1);
+              this.removedPropIds.push(pr.id);
+              const cctx = this.makeCombatContext();
+              if (isSecret) {
+                cctx.onSecretBroken?.(pr.x, pr.y, pr.id);
+              } else if (pr.kind === 'oilbarrel') {
+                if (el === 'fire' || el === 'lightning') {
+                  spawnHazard(cctx.chem, pr.x, pr.y, 2.4, 'oil', 2, 0);
+                  spawnHazard(cctx.chem, pr.x, pr.y, 2.2, 'fire', 3, 0);
+                } else {
+                  spawnHazard(cctx.chem, pr.x, pr.y, 2.4, 'oil', 12, 0);
+                }
+              } else {
+                cctx.onCrateBroken(pr.x, pr.y);
+              }
+            }
+          }
         } else if (pkt.type === 'pvp_start') {
           this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
           this.pvp.active = true;
@@ -386,6 +412,10 @@ export class KindlefellGame {
           this.pvp.suddenDeathTimer = 0;
           this.pvp.scores = [0, 0, 0, 0];
           const p0 = this.players[0];
+          // Normalize Client stats for fair Crucible PvP (strips Rift Boons & Golden Hearth + refills HP/Stamina/Flasks!)
+          this.recomputePlayerDerivedStats(p0, true);
+          p0.stamina = p0.maxStamina;
+          p0.energy = 50;
           if (isCoopAiDuel) {
             p0.team = 0;
             p0.x = CRUCIBLE_CENTER.x - 3.2;
@@ -431,6 +461,7 @@ export class KindlefellGame {
             }
             p0.hp = p0.maxHp;
             p0.stamina = p0.maxStamina;
+            p0.energy = 50;
             p0.state = 'idle';
             this.snapCameraToPlayers();
           }
@@ -512,7 +543,13 @@ export class KindlefellGame {
         }
         if (worldPkt.riftDepth !== undefined) this.story.riftDepth = worldPkt.riftDepth;
         if (worldPkt.activeRiftMutators) this.activeRiftMutators = worldPkt.activeRiftMutators as RiftMutatorId[];
-        if (worldPkt.pendingRiftDraft && worldPkt.pendingRiftDraft.length > 0 && !this.pendingRiftDraft) {
+        // Guard Client Rift Boon Draft by riftDepth so a Client can NEVER re-claim the same Depth draft 10x!
+        if (
+          worldPkt.pendingRiftDraft &&
+          worldPkt.pendingRiftDraft.length > 0 &&
+          !this.pendingRiftDraft &&
+          this.claimedRiftDraftDepth !== this.story.riftDepth
+        ) {
           this.pendingRiftDraft = [...worldPkt.pendingRiftDraft];
           this.audio.playQuestChime();
           this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! Choose an Ember Boon!`);
@@ -985,7 +1022,9 @@ export class KindlefellGame {
           if (this.petBattle.finished) {
             if (this.petBattle.won) {
               this.story.petCupsWon = Array.from(new Set([...(this.story.petCupsWon ?? []), this.petBattle.cupTier]));
-              pet.drillsThisLevel = 0;
+              for (const pPart of this.pets) {
+                if (pPart.id === pet.id || this.petBattle.participatedPetIds?.includes(pPart.id)) pPart.drillsThisLevel = 0;
+              }
               this.audio.playQuestChime();
             } else this.audio.playHurt();
             this.saveNow(true);
@@ -1011,7 +1050,9 @@ export class KindlefellGame {
           if (this.petBattle.finished) {
             if (this.petBattle.won) {
               this.story.petCupsWon = Array.from(new Set([...(this.story.petCupsWon ?? []), this.petBattle.cupTier]));
-              nextPet.drillsThisLevel = 0;
+              for (const pPart of this.pets) {
+                if (pPart.id === nextPet.id || this.petBattle.participatedPetIds?.includes(pPart.id)) pPart.drillsThisLevel = 0;
+              }
               this.audio.playQuestChime();
             } else this.audio.playHurt();
             this.saveNow(true);
@@ -1203,6 +1244,7 @@ export class KindlefellGame {
             }
           }
           this.pendingRiftDraft = null;
+          this.claimedRiftDraftDepth = this.story.riftDepth;
           this.audio.playQuestChime();
           this.showToast('Rift Ember Boon claimed! Unseal the next Depth whenever ready.');
           this.ui.invalidateModal();
@@ -1306,6 +1348,7 @@ export class KindlefellGame {
     this.activeRiftBoons = [];
     this.activeRiftMutators = [];
     this.pendingRiftDraft = null;
+    this.claimedRiftDraftDepth = -1;
     this.savedExtraPlayers = [];
     this.killedEnemyIds = [];
     this.removedPropIds = [];
@@ -1582,7 +1625,8 @@ export class KindlefellGame {
       pl.potions = pl.maxPotions;
     } else {
       pl.hp = Math.min(pl.maxHp, pl.hp);
-      pl.potions = Math.min(pl.maxPotions, pl.potions);
+      // Preserve brewed Hearth Overfill Tonic (+1 above maxPotions) across Charm/Relic swaps!
+      pl.potions = Math.min(pl.maxPotions + 1, pl.potions);
     }
   }
 
@@ -1753,6 +1797,11 @@ export class KindlefellGame {
       onNetSlash: (x, y, angle, color) => {
         if (this.net.connected) {
           this.net.broadcastCombat({ type: 'slash', targetId: '', damage: 0, poise: 0, element: 'none', x, y, angle, color });
+        }
+      },
+      onNetPropHit: (propId, dmg, el, px, py) => {
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({ type: 'client_prop_hit', targetId: propId, damage: dmg, poise: 0, element: el, x: px, y: py, angle: 0 });
         }
       },
       onCrateBroken: (x, y) => {
@@ -2148,7 +2197,24 @@ export class KindlefellGame {
       // Disable Hearth-Kin combat companions during competitive Crucible PvP duels!
       if (!this.pvp.active) updatePets(ctx, dt);
       updateDefenseNodes(ctx, this.world.defenseNodes, dt);
-      updateHazards(ctx.chem, dt);
+      // Dynamic Rain Weather Chemistry: pouring Mill rain & Storm Squall Rifts wet outdoor enemies & shorten open-air fire patches!
+    if (!this.net.connected || this.net.isHost) {
+      const stormRift = this.world.enemies.some((e) => e.isRift && e.hp > 0) && this.activeRiftMutators.includes('mut_storm_squall');
+      if (stormRift || !this.story.millPurified) {
+        for (const e of this.world.enemies) {
+          if (e.hp > 0 && !e.submerged && (stormRift || getBiomeAt(e.x, e.y) === 'mill')) {
+            e.status.wet = Math.max(e.status.wet, 1.5);
+          }
+        }
+        for (const h of this.hazards) {
+          if (h.kind === 'fire' && (stormRift || getBiomeAt(h.x, h.y) === 'mill')) {
+            h.life -= dt * 0.45;
+          }
+        }
+      }
+    }
+
+    updateHazards(ctx.chem, dt);
     } else {
       // Tick down synced hazard visual lifetimes on WebRTC Clients so fire/frost pools expire cleanly!
       for (let i = this.hazards.length - 1; i >= 0; i--) {
@@ -3698,25 +3764,7 @@ export class KindlefellGame {
     } else if (!this.pvp.active && lead) {
       const dLead = dist(p.x, p.y, lead.x, lead.y);
       if (dLead > 9.2) {
-        // Safe Walkable Co-op Leash Rejoin: probe walkable non-magma tiles around lead so P2 NEVER drops into Kiln lava or walls!
-        const offsets = [
-          [1.25, 0.85],
-          [-1.25, 0.85],
-          [0.85, -1.25],
-          [-0.85, -1.25],
-          [0, 0],
-        ];
-        for (const [ox, oy] of offsets) {
-          const cx = clamp(lead.x + ox, 2, WORLD_SIZE - 3);
-          const cy = clamp(lead.y + oy, 2, WORLD_SIZE - 3);
-          const tile = this.world.tiles[Math.floor(cy) * WORLD_SIZE + Math.floor(cx)];
-          if (tile !== 'wall' && tile !== 'palisade' && tile !== 'magma') {
-            p.x = cx;
-            p.y = cy;
-            break;
-          }
-        }
-        spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
+        this.teleportPartnerSafelyNear(p, lead);
       } else if (dLead > 3.0) {
         const dx = lead.x - p.x;
         const dy = lead.y - p.y;
@@ -3733,11 +3781,30 @@ export class KindlefellGame {
     const inBossFight = Boolean(this.findActiveBoss());
     const rejoinDist = inBossFight ? 8.2 : 12.0;
     if (!this.pvp.active && lead && dist(p.x, p.y, lead.x, lead.y) > rejoinDist) {
-      p.x = lead.x + 1.25;
-      p.y = lead.y + 0.85;
-      spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
+      this.teleportPartnerSafelyNear(p, lead);
     }
     return out;
+  }
+
+  private teleportPartnerSafelyNear(p: PlayerEntity, lead: { x: number; y: number }): void {
+    const offsets = [
+      [1.25, 0.85],
+      [-1.25, 0.85],
+      [0.85, -1.25],
+      [-0.85, -1.25],
+      [0, 0],
+    ];
+    for (const [ox, oy] of offsets) {
+      const cx = clamp(lead.x + ox, 2, WORLD_SIZE - 3);
+      const cy = clamp(lead.y + oy, 2, WORLD_SIZE - 3);
+      const tile = this.world.tiles[Math.floor(cy) * WORLD_SIZE + Math.floor(cx)];
+      if (tile !== 'wall' && tile !== 'palisade' && tile !== 'magma') {
+        p.x = cx;
+        p.y = cy;
+        break;
+      }
+    }
+    spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
   }
 
   private updateLivingSiegeNpcs(ctx: CombatContext, dt: number): void {
@@ -3791,7 +3858,11 @@ export class KindlefellGame {
     this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
     this.pvp.active = true;
     this.pvp.mode = mode;
-    for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
+    for (const pl of this.players) {
+      this.recomputePlayerDerivedStats(pl, true);
+      pl.stamina = pl.maxStamina;
+      pl.energy = 50;
+    }
     this.pvp.championId = champId ?? 'champ_aldric';
     this.pvp.round = 1;
     this.pvp.countdown = 1.6;
@@ -4104,7 +4175,8 @@ export class KindlefellGame {
     let interactPill: { x: number; y: number; text: string } | null = null;
     const activeBossNow = this.findActiveBoss();
     if (this.modal === null && this.interactPrompt) {
-      const basePos = this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, 34);
+      const tallPrompt = this.interactPrompt.text.includes('Hearthfire') || this.interactPrompt.text.includes('Furnace-Heart');
+      const basePos = this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, tallPrompt ? 50 : 34);
       let ix = basePos.x;
       let iy = basePos.y;
       // Offset [E] interact pill neatly clear of an active boss's head so it NEVER covers Mire-Matriarch/Vaelen/Vesper's face!

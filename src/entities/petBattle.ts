@@ -64,6 +64,7 @@ export interface PetBattleState {
   finished: boolean;
   won: boolean;
   rewardSummary: string;
+  participatedPetIds?: string[];
 }
 
 const CUP_TIERS: Record<
@@ -150,6 +151,8 @@ export function switchPetBattleFighter(
   battle.petMaxHp = newMaxHp;
   battle.petHp = Math.min(newMaxHp, incomingHp);
   battle.petHpMap[nextPet.id] = battle.petHp;
+  if (!battle.participatedPetIds) battle.participatedPetIds = [battle.petId];
+  if (!battle.participatedPetIds.includes(nextPet.id)) battle.participatedPetIds.push(nextPet.id);
   battle.petAgility = nextPet.agility;
   battle.petGuarding = false;
   if (battle.awaitingForcedSwitch) {
@@ -227,6 +230,7 @@ export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBatt
     finished: false,
     won: false,
     rewardSummary: '',
+    participatedPetIds: [pet.id],
   };
 }
 
@@ -249,8 +253,18 @@ export function executePetBattleMove(
     lines.push(`⚡ ${r.name} (AGI ${r.agility}) strikes first!`);
     const ko = executeRivalTurn(battle, pet, lines, benchPets);
     if (ko) return ko;
-    // If active pet fainted and a bench companion auto-tagged in, re-roll rival intent & end turn cleanly!
+    // If active pet fainted and a bench companion auto-tagged in, still tick Rival status debuffs & re-roll intent cleanly!
     if (battle.petId !== pet.id) {
+      if (!battle.participatedPetIds) battle.participatedPetIds = [pet.id];
+      if (!battle.participatedPetIds.includes(battle.petId)) battle.participatedPetIds.push(battle.petId);
+      if (battle.rivalBurn > 0 && r.hp > 0) {
+        const burnDmg = Math.max(4, Math.round(r.maxHp * 0.08));
+        r.hp = Math.max(0, r.hp - burnDmg);
+        battle.rivalBurn--;
+        lines.push(`🔥 ${r.name} takes ${burnDmg} Burn damage!`);
+      }
+      if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
+      if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);
       const rivalBurstReady = (battle.rivalFocus ?? 0) >= 35;
       r.nextIntent = rivalBurstReady && Math.random() < 0.4 ? 'heavy' : Math.random() < 0.35 ? 'guard' : 'strike';
       battle.turn++;
@@ -332,6 +346,12 @@ export function executePetBattleMove(
     battle.finished = true;
     battle.won = true;
     const evolved = grantPetXp(pet, cupXp, 14);
+    // Share Cup XP & affection (65%) with every tagged-in teammate who fought in this Cup!
+    for (const bp of benchPets) {
+      if (bp.id !== pet.id && battle.participatedPetIds?.includes(bp.id)) {
+        grantPetXp(bp, Math.round(cupXp * 0.65), 8);
+      }
+    }
     battle.rewardSummary =
       evolved && pet.evolved
         ? `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`

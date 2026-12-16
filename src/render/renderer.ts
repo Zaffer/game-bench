@@ -725,7 +725,7 @@ export class IsoRenderer {
         };
         occludesActor =
           st.players.some((pl) => checkBehind(pl.x, pl.y)) ||
-          st.enemies.some((en) => en.hp > 0 && en.isBoss && checkBehind(en.x, en.y));
+          st.enemies.some((en) => en.hp > 0 && (en.isBoss || en.isPvpBot) && checkBehind(en.x, en.y));
       }
       drawList.push({
         depth: pr.x + pr.y,
@@ -868,6 +868,35 @@ export class IsoRenderer {
           }
         },
       });
+    }
+
+    // Physical Oakhaven Beast Cup Trophies gleaming beside Pip's Pen as you win Bronze / Silver / Gold Cups!
+    const cupsWon = st.story.petCupsWon ?? [];
+    if (cupsWon.length > 0) {
+      const trophyCols: Record<number, string> = { 1: '#d98c4a', 2: '#d9e3f0', 3: '#ffe27a' };
+      for (const tier of cupsWon) {
+        const tx = 58.2 + (tier - 1) * 0.85;
+        const ty = 64.2;
+        const tp = worldToIso(tx, ty);
+        const tsx = Math.round(tp.x + ox);
+        const tsy = Math.round(tp.y + oy);
+        if (isOnScreen(tsx, tsy, 24)) {
+          const col = trophyCols[tier] ?? '#ffe27a';
+          drawList.push({
+            depth: tx + ty,
+            draw: (c, em) => {
+              this.drawContactShadow(c, tsx, tsy, 4, 2);
+              c.fillStyle = '#3c3347';
+              c.fillRect(tsx - 3, tsy - 5, 6, 5);
+              c.fillStyle = col;
+              c.fillRect(tsx - 3, tsy - 10, 6, 4);
+              c.fillRect(tsx - 1, tsy - 6, 2, 2);
+              em.fillStyle = col;
+              em.fillRect(tsx - 2, tsy - 9, 4, 2);
+            },
+          });
+        }
+      }
     }
 
     for (const pl of st.players) {
@@ -1265,14 +1294,36 @@ export class IsoRenderer {
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.drawImage(this.sceneCanvas, 0, 0, vw, vh, 0, 0, this.canvas.width, this.canvas.height);
 
-    // Subtle Crimson Danger Edge Pulse when P1 takes a hit!
-    if (st.players[0] && st.players[0].hurtFlash > 0) {
-      const a = clamp(st.players[0].hurtFlash * 1.6, 0, 0.35);
-      const cw = this.canvas.width;
-      const ch = this.canvas.height;
+    // Dramatic Boss Phase II Arena Rim Mood Shift + Low-HP Rhythmic Heartbeat / Hurt Danger Pulse!
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const p2Boss = st.enemies.find((e) => e.isBoss && e.phase === 2 && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 18);
+    if (p2Boss && !st.reducedFlash) {
+      const p2Rgb =
+        p2Boss.kind === 'boss_revenant'
+          ? '72,135,235'
+          : p2Boss.kind === 'boss_matriarch'
+            ? '92,188,82'
+            : p2Boss.kind === 'boss_vesper'
+              ? '255,112,32'
+              : '215,52,64';
+      const pulse = 0.14 + Math.sin(st.time * 3.4) * 0.04;
+      const g2 = this.ctx.createRadialGradient(cw * 0.5, ch * 0.5, ch * 0.38, cw * 0.5, ch * 0.5, cw * 0.68);
+      g2.addColorStop(0, `rgba(${p2Rgb},0)`);
+      g2.addColorStop(1, `rgba(${p2Rgb},${pulse.toFixed(3)})`);
+      this.ctx.fillStyle = g2;
+      this.ctx.fillRect(0, 0, cw, ch);
+    }
+    const p0 = st.players[0];
+    const lowHpPulse =
+      p0 && p0.hp > 0 && p0.state !== 'downed' && p0.hp <= p0.maxHp * 0.25 && !st.reducedFlash
+        ? 0.12 + Math.max(0, Math.sin(st.time * 5.2)) * 0.14
+        : 0;
+    const dangerA = Math.max(p0 && p0.hurtFlash > 0 ? clamp(p0.hurtFlash * 1.6, 0, 0.35) : 0, lowHpPulse);
+    if (dangerA > 0.01) {
       const g = this.ctx.createRadialGradient(cw * 0.5, ch * 0.5, ch * 0.34, cw * 0.5, ch * 0.5, cw * 0.65);
       g.addColorStop(0, 'rgba(220,38,48,0)');
-      g.addColorStop(1, `rgba(220,38,48,${a.toFixed(3)})`);
+      g.addColorStop(1, `rgba(220,38,48,${dangerA.toFixed(3)})`);
       this.ctx.fillStyle = g;
       this.ctx.fillRect(0, 0, cw, ch);
     }
@@ -1860,7 +1911,7 @@ export class IsoRenderer {
 
     // A. Crisp NPC Nameplates (only when close & never colliding with top-left/top-right HUD cards!)
     const npcBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
-    const hudFrameL = Math.max(0, (cw - 1840 * dpr) * 0.5);
+    const hudFrameL = Math.max(0, (cw - 1760 * dpr) * 0.5);
     const hudFrameR = cw - hudFrameL;
     const topLeftHudW = hudFrameL + (st.players.length > 1 ? 248 : 222) * dpr;
     const topLeftHudH = (st.players.length > 1 ? 232 : 146) * dpr;
@@ -1903,7 +1954,7 @@ export class IsoRenderer {
       const isShortLandscape = !isNarrow && window.innerHeight <= 460;
       const padX = (isNarrow ? 12 : 16) * dpr;
       const padTop = (isNarrow ? 116 : isShortLandscape ? 14 : 20) * dpr;
-      const padBot = (isNarrow ? 228 : isShortLandscape ? 18 : 68) * dpr;
+      const padBot = (isNarrow ? 228 : isShortLandscape ? 18 : 20) * dpr;
       const rimL = 0;
       const rimR = cw;
       const rimW = cw;
@@ -1983,7 +2034,7 @@ export class IsoRenderer {
         if (!isNarrow && hasTopCenterBanner && bx > topCenterL && bx < topCenterR && by < topCenterH) {
           bx = bx < cw * 0.5 ? topCenterL - tw * 0.6 : topCenterR + tw * 0.6;
         }
-        if (bx - tw * 0.5 < hudFrameL + topLeftHudW && bx + tw * 0.5 > hudFrameL && by - th * 0.5 < topLeftHudH) {
+        if (bx - tw * 0.5 < topLeftHudW && bx + tw * 0.5 > hudFrameL && by - th * 0.5 < topLeftHudH) {
           by = Math.max(by, topLeftHudH + th * 0.7);
         }
         if (bx + tw * 0.5 > hudFrameR - topRightHudW && bx - tw * 0.5 < hudFrameR && by - th * 0.5 < topRightHudH) {
@@ -2095,21 +2146,31 @@ export class IsoRenderer {
       if (inTopLeftHudBand) minY = Math.max(minY, topLeftHudH + 14 * dpr);
       if (inTopRightHudBand) minY = Math.max(minY, topRightHudH + 14 * dpr);
       if (sy < minY) sy = minY;
-      // Monotonic de-stacking with horizontal stagger fallback so dense bursts NEVER collide!
+      // Non-oscillating spiral de-stacking (monotonically growing offsets from origSx — ZERO back-and-forth overlap collisions!)
+      const origSx = sx;
       const stepDir = sy <= minY + 26 * dpr ? 1 : -1;
       let tries = 0;
-      while (tries < 6) {
+      let collided = false;
+      while (tries < 7) {
         const hit = placedTexts.find(
           (prev) => Math.abs(sx - prev.x) < (tw + prev.w) * 0.5 + 12 * dpr && Math.abs(sy - prev.y) < 22 * dpr
         );
-        if (!hit) break;
-        if (tries >= 3) {
-          sx += (tries % 2 === 0 ? 1 : -1) * 34 * dpr;
-        } else {
+        if (!hit) {
+          collided = false;
+          break;
+        }
+        collided = true;
+        if (tries < 3) {
           sy = hit.y + stepDir * 24 * dpr;
+        } else {
+          const ring = Math.ceil((tries - 2) / 2);
+          const sign = tries % 2 === 0 ? 1 : -1;
+          sx = origSx + sign * ring * 48 * dpr;
         }
         tries++;
       }
+      // Drop excess low-priority numbers if still crowded rather than stamping over major callouts!
+      if (collided && ft.scale <= 1.0) continue;
       placedTexts.push({ x: sx, y: sy, w: tw });
       if (sx < -80 || sx > cw + 80 || sy < minY - 4 || sy > ch - 44 * dpr) continue;
       ctx.globalAlpha = clamp((ft.life / ft.maxLife) / 0.3, 0, 1);

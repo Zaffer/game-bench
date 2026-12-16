@@ -87,6 +87,7 @@ export interface CombatContext {
   onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
   onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
   onNetSynergy?: (x: number, y: number) => void;
+  onNetPropHit?: (propId: string, dmg: number, el: ElementType, px: number, py: number) => void;
   isNetClient?: boolean;
   riftBoons?: string[];
   riftMutators?: string[];
@@ -341,11 +342,17 @@ export function updatePlayer(
     if (p.dashTrail[i].alpha <= 0) p.dashTrail.splice(i, 1);
   }
 
+  // Reset hold-charge cleanly if hurt, downed, or parrying (prevents phantom Heavy release after staggering!)
+  if (p.state === 'downed' || p.state === 'hurt' || p.state === 'parry') {
+    input.attackChargeTime = 0;
+    input.chargeReleaseBuffer = 0;
+    p.chargeRatio = 0;
+  }
   // Visible Hold-Charge Heavy Stance ratio (0..1) + Crisp Charge-Ready Bell Chime (synced at 0.48s & during heavy_windup!)
   const prevCharge = p.chargeRatio;
   if (p.state === 'heavy_windup') {
     p.chargeRatio = clamp(1 - p.stateTimer / 0.3, 0.2, 1);
-  } else {
+  } else if (p.state !== 'downed' && p.state !== 'hurt' && p.state !== 'parry') {
     p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.22 ? clamp((input.attackChargeTime - 0.22) / 0.28, 0.12, 1) : 0;
   }
   if (prevCharge < 0.95 && p.chargeRatio >= 0.95) {
@@ -857,6 +864,10 @@ function hitPlayersAndPropsInRadius(
     const isSecretWall = Boolean(pr.tag?.startsWith('secret_wall') && dmg >= 34);
     if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate' && !isSecretWall) continue;
     if (dist(cx, cy, pr.x, pr.y) <= radius + 0.55) {
+      if (ctx.isNetClient && ctx.onNetPropHit) {
+        ctx.onNetPropHit(pr.id, dmg, el, p.x, p.y);
+        continue;
+      }
       ctx.props.splice(i, 1);
       if (isSecretWall) {
         ctx.onSecretBroken?.(pr.x, pr.y, pr.id);
@@ -1142,6 +1153,10 @@ function executePlayerAttackHit(
     const dProp = dist(p.x, p.y, pr.x, pr.y);
     const toProp = Math.atan2(pr.y - p.y, pr.x - p.x);
     if (dProp <= wep.range + 0.65 && (Math.abs(angleDiff(angle, toProp)) <= wep.arc * 0.68 || dProp <= 0.85)) {
+      if (ctx.isNetClient && ctx.onNetPropHit) {
+        ctx.onNetPropHit(pr.id, Math.round(wep.damage * dmgMult), el, p.x, p.y);
+        continue;
+      }
       ctx.props.splice(i, 1);
       if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
@@ -1295,7 +1310,7 @@ function executePlayerAttackHit(
   } else if (isFirstFrame && isFinisher && upg >= 2 && weaponId === 'halberd') {
     ctx.onCameraShake(5.5);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.0) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.0 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
         damageEnemy(ctx, e, Math.round(22 * dmgMult), 55, el, 0, 0, p);
       }
     }
@@ -1329,9 +1344,13 @@ function executePlayerAttackHit(
       maxLife: 0.22,
     });
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.15) {
-        damageEnemy(ctx, e, Math.round(wep.damage * 0.78), 18, 'none', 0, 0, p);
-      }
+      if (e.hp <= 0 || e.submerged || e.team === p.team) continue;
+      const de = dist(p.x, p.y, e.x, e.y);
+      if (de > wep.range + 1.15) continue;
+      const toE = Math.atan2(e.y - p.y, e.x - p.x);
+      if (de > 1.0 && Math.abs(angleDiff(angle, toE)) > wep.arc * 0.68) continue;
+      if (!hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) continue;
+      damageEnemy(ctx, e, Math.round(wep.damage * 0.78), 18, 'none', 0, 0, p);
     }
     hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, wep.range + 1.0, Math.round(wep.damage * 0.78), 18, 'none');
   }
@@ -1499,7 +1518,7 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
     ctx.slashes.push({ x: p.x, y: p.y, angle: 0, arc: Math.PI * 2, radius: 3.1, color: '#eb6c75', life: 0.24, maxLife: 0.24 });
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ff8a24', 20, 3.6, true);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.3) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.3 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
         const kb = normalize(e.x - p.x, e.y - p.y);
         damageEnemy(ctx, e, 32, 55, 'fire', kb.x * 5, kb.y * 5, p);
       }
@@ -1511,7 +1530,7 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
     ctx.audio.playElement('frost', stereoPan(ctx, p.x, p.y));
     spawnHazard(ctx.chem, p.x, p.y, 2.8, 'frost', 4.5, p.team);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.2) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.2 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
         e.status.frosted = Math.max(e.status.frosted, 4.5);
         damageEnemy(ctx, e, 20, 35, 'frost', 0, 0, p);
       }

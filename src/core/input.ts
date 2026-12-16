@@ -50,7 +50,13 @@ export class InputManager {
   readonly keys = new Set<string>();
   readonly mouse = { x: 0, y: 0, left: false, leftShift: false, right: false, active: false, lastMoveMs: 0 };
   readonly players: PlayerInputState[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
-  activeDevice: InputDeviceKind = 'keyboard';
+  activeDevice: InputDeviceKind =
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    window.innerWidth <= 920
+      ? 'touch'
+      : 'keyboard';
   connectedGamepads = 0;
 
   readonly touch = {

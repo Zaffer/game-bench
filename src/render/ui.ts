@@ -445,7 +445,7 @@ export class GameUI {
         </div>
       </div>
 
-      <div class="world-interact-pill" id="hud-interact-pill" hidden></div>
+      <button type="button" class="world-interact-pill" id="hud-interact-pill" hidden></button>
 
       <div class="hud-bottom-bar">
         <div class="hud-bottom-left">
@@ -469,6 +469,8 @@ export class GameUI {
     });
     const fsBtn = this.hudRoot.querySelector<HTMLButtonElement>('[data-act="fullscreen"]');
     if (fsBtn) fsBtn.onclick = () => this.actions.toggleFullscreen();
+    const pillBtn = this.hudRoot.querySelector<HTMLButtonElement>('#hud-interact-pill');
+    if (pillBtn) pillBtn.onclick = () => this.input.triggerTouchAction('interact');
   }
 
   private patchHudValues(snap: UISnapshot, isNarrow: boolean): void {
@@ -746,12 +748,15 @@ export class GameUI {
       : '';
 
     const wrap = (title: string, body: string, hideTabs = false) => {
+      const isTouchDevice =
+        this.input.activeDevice === 'touch' ||
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 920);
       this.modalRoot.innerHTML = `
         <div class="overlay-backdrop" id="modal-bg">
           <div class="modal-panel" role="dialog" aria-label="${title}">
             <div class="modal-header">
               <h2>${title}</h2>
-              <button class="btn" id="modal-close" style="padding:5px 10px">Close [Esc/B]</button>
+              <button class="btn" id="modal-close" style="padding:5px 10px">${isTouchDevice ? 'Close ✕' : 'Close [Esc/B]'}</button>
             </div>
             ${hideTabs ? '' : tabsHtml}
             <div class="modal-body">${body}</div>
@@ -994,9 +999,9 @@ export class GameUI {
       const curHearthLv = Math.max(1, Math.min(3, snap.inventory.hearthLevel ?? 1));
       const nextHearth = HEARTH_TIERS.find((h) => h.level === curHearthLv + 1);
       const hearthBanner = nextHearth
-        ? `<div class="stat-bar" style="border-color:var(--fire);justify-content:space-between;align-items:center;gap:8px">
-             <span>${eIco} <b>Hearthfire Tier ${curHearthLv}/3</b> → Upgrade to <b>${nextHearth.name}</b>: ${nextHearth.desc}</span>
-             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px;white-space:nowrap" id="btn-upg-hearth" ${awayFromOakhaven ? 'disabled' : ''}>Upgrade (${nextHearth.wood}${wIco} ${nextHearth.iron}${iIco} ${nextHearth.embers}${eIco})</button>
+        ? `<div class="stat-bar" style="border-color:var(--fire);justify-content:space-between;align-items:center;gap:10px;flex-wrap:nowrap">
+             <span style="flex:1;min-width:0">${eIco} <b>Hearthfire Tier ${curHearthLv}/3</b> → <b>${nextHearth.name}</b>: ${nextHearth.desc}</span>
+             <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;white-space:nowrap;flex-shrink:0" id="btn-upg-hearth" ${awayFromOakhaven ? 'disabled' : ''}>Upgrade (${nextHearth.wood}${wIco} ${nextHearth.iron}${iIco} ${nextHearth.embers}${eIco})</button>
            </div>`
         : `<div class="stat-bar" style="border-color:var(--gold)">
              <span>${eIco} <b>Oakhaven Sovereign Hearth (Tier 3 MAX)</b> — +2 Max Flasks · +20 Max HP · +50% Farm Growth · +4 Masterwork Tempering Unlocked!</span>
@@ -1212,43 +1217,44 @@ export class GameUI {
           `${pb.cupName} — Bout ${pb.bout}/${pb.totalBouts} · Turn ${pb.turn}`,
           `
           <div class="pet-arena-stage">
-            <svg class="pet-arena-backdrop" viewBox="0 0 560 160" preserveAspectRatio="none" aria-hidden="true">
+            <svg class="pet-arena-backdrop" viewBox="0 0 560 156" preserveAspectRatio="none" aria-hidden="true">
               <!-- Distant twilight pine hills & Oakhaven timber sparring fence with glowing lanterns -->
-              <path d="M0 54 L60 36 L130 50 L210 32 L300 48 L390 30 L470 46 L560 34 L560 64 L0 64 Z" fill="#1d1828" />
-              <rect x="0" y="60" width="560" height="6" fill="#4f3524" />
-              <rect x="0" y="72" width="560" height="4" fill="#3a2518" />
+              <path d="M0 44 L60 26 L130 40 L210 22 L300 38 L390 20 L470 36 L560 24 L560 56 L0 56 Z" fill="#1d1828" />
+              <rect x="0" y="50" width="560" height="5" fill="#4f3524" />
+              <rect x="0" y="61" width="560" height="4" fill="#3a2518" />
               <g fill="#6b4831" stroke="#1c120d" stroke-width="1.5">
-                <rect x="28" y="46" width="10" height="36" /><rect x="116" y="46" width="10" height="36" />
-                <rect x="210" y="46" width="10" height="36" /><rect x="340" y="46" width="10" height="36" />
-                <rect x="434" y="46" width="10" height="36" /><rect x="522" y="46" width="10" height="36" />
+                <rect x="28" y="38" width="10" height="32" /><rect x="116" y="38" width="10" height="32" />
+                <rect x="210" y="38" width="10" height="32" /><rect x="340" y="38" width="10" height="32" />
+                <rect x="434" y="38" width="10" height="32" /><rect x="522" y="38" width="10" height="32" />
               </g>
-              <!-- Warm hanging amber ring lanterns (framed on outer posts clear of fighter silhouettes!) -->
-              <circle cx="33" cy="44" r="5" fill="#ffe27a" /><circle cx="33" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
-              <circle cx="527" cy="44" r="5" fill="#ffe27a" /><circle cx="527" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
-              <!-- Packed golden-clay timber sparring ring floor -->
-              <ellipse cx="280" cy="126" rx="228" ry="42" fill="#593d28" stroke="#8a6240" stroke-width="3" />
-              <ellipse cx="280" cy="126" rx="188" ry="30" fill="#6b4b32" stroke="#d1a55c" stroke-width="1.5" stroke-dasharray="6 5" />
+              <circle cx="33" cy="36" r="5" fill="#ffe27a" /><circle cx="33" cy="36" r="14" fill="rgba(255,190,72,0.22)" />
+              <circle cx="527" cy="36" r="5" fill="#ffe27a" /><circle cx="527" cy="36" r="14" fill="rgba(255,190,72,0.22)" />
+              <!-- Packed golden-clay timber sparring ring floor cleanly beneath BOTH fighters & VS! -->
+              <ellipse cx="280" cy="116" rx="232" ry="38" fill="#593d28" stroke="#8a6240" stroke-width="3" />
+              <ellipse cx="280" cy="116" rx="194" ry="27" fill="#6b4b32" stroke="#d1a55c" stroke-width="1.5" stroke-dasharray="6 5" />
             </svg>
             <div class="pet-fighter ${pb.lastFlash === 'pet' ? 'flash' : ''}">
-              <b style="color:var(--gold);text-shadow:0 1px 4px #000">${pb.petName} · <span style="color:${burstColor}">${pb.petElementLabel}</span></b>
+              <b class="pet-stage-name" style="color:var(--gold)">${pb.petName} · <span style="color:${burstColor}">${pb.petElementLabel}</span></b>
               <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.petSprite)}" alt="${pb.petName}" /></div>
-              <div class="pet-stats-card">
-                <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
-                <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
-                <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
-                <div class="pet-intent-pill" style="color:${pb.petFocus >= 35 ? '#ffe07d' : '#b8e0ff'};border-color:${pb.petFocus >= 35 ? 'var(--gold)' : 'rgba(138,196,255,0.45)'}">${pb.finished ? (pb.won ? '★ CHAMPION!' : 'FAINTED') : pb.awaitingNextBout ? '★ READY FOR NEXT BOUT' : pb.petFocus >= 35 ? '★ BURST READY!' : 'Ready — Choose Move'}</div>
-              </div>
             </div>
-            <div class="pet-vs" style="font-size:20px;font-weight:900;color:var(--gold);text-shadow:0 2px 8px #000;align-self:center">VS</div>
+            <div class="pet-vs">VS</div>
             <div class="pet-fighter ${pb.lastFlash === 'rival' ? 'flash' : ''}">
-              <b style="color:#eb6c75;text-shadow:0 1px 4px #000">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
+              <b class="pet-stage-name" style="color:#eb6c75">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
               <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" /></div>
-              <div class="pet-stats-card">
-                <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
-                <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
-                <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.rival.agility} ${pb.rival.agility > pb.petAgility ? '⚡ Faster' : ''}</div>
-                <div class="pet-intent-pill">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : pb.awaitingNextBout ? 'BOUT CLEARED!' : intentLabel}</div>
-              </div>
+            </div>
+          </div>
+          <div class="pet-stats-row">
+            <div class="pet-stats-card">
+              <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
+              <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
+              <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
+              <div class="pet-intent-pill" style="color:${pb.petFocus >= 35 ? '#ffe07d' : '#b8e0ff'};border-color:${pb.petFocus >= 35 ? 'var(--gold)' : 'rgba(138,196,255,0.45)'}">${pb.finished ? (pb.won ? '★ CHAMPION!' : 'FAINTED') : pb.awaitingNextBout ? '★ READY FOR NEXT BOUT' : pb.petFocus >= 35 ? '★ BURST READY!' : 'Ready — Choose Move'}</div>
+            </div>
+            <div class="pet-stats-card">
+              <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
+              <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
+              <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.rival.agility} ${pb.rival.agility > pb.petAgility ? '⚡ Faster' : ''}</div>
+              <div class="pet-intent-pill">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : pb.awaitingNextBout ? 'BOUT CLEARED!' : intentLabel}</div>
             </div>
           </div>
           <div style="text-align:center;font-size:11px;color:var(--muted)">Elemental Advantage: <b style="color:#ff9c2a">Flame</b> › <b style="color:#ffe27a">Storm</b> › <b style="color:#7cc9f5">Tide</b> › <b style="color:#ff9c2a">Flame</b></div>
@@ -1353,7 +1359,7 @@ export class GameUI {
           <span>Sun-Berries: <b>${snap.inventory.sunberry}</b></span>
           <span>Embers: <b>${snap.inventory.embers}</b></span>
           <span>Cup Trophies: <b>${trophyStr}</b></span>
-          <span>Press <b>[C]</b> in the world to pet your companion, or rescue caged beasts in the Mill & Bastion!</span>
+          <span>${this.input.activeDevice === 'touch' ? 'Tap PET in the world to pet your companion, or rescue caged beasts in the Mill & Bastion!' : 'Press <b>[C]</b> in the world to pet your companion, or rescue caged beasts in the Mill & Bastion!'}</span>
         </div>
         <div class="card-grid-even">${petCards}</div>
       `
@@ -1718,6 +1724,7 @@ export class GameUI {
         cellBtns.forEach((x) => x.classList.remove('preview-flip'));
         if (m.finished || m.board[ci].card !== null) return;
         if (m.mode === 'ai' && m.turn === 1) return;
+        if (m.mode === 'online_pvp' && m.turn !== mySide) return;
         const flips = previewCellCaptures(m, ci, m.selectedHandIdx);
         for (const fi of flips) cellBtns[fi]?.classList.add('preview-flip');
         const selCard = m.hands[m.turn][m.selectedHandIdx];
@@ -1726,10 +1733,10 @@ export class GameUI {
           const elNote = delta > 0 ? ' (+1 Elemental Bonus!)' : delta < 0 ? ' (-1 Elemental Penalty)' : '';
           hoverInfo.textContent =
             flips.length >= 2
-              ? `★ PREVIEW: COMBO ×${flips.length} FLIPS!${elNote}`
+              ? `★ PREVIEW: Flips ${flips.length} Slates!${elNote}`
               : flips.length === 1
                 ? `→ PREVIEW: Flips 1 Slate${elNote}`
-                : `· Safe Placement${elNote}`;
+                : `Safe Placement${elNote}`;
         }
       };
       cellBtns.forEach((b) => {
@@ -1748,7 +1755,7 @@ export class GameUI {
         b.onmouseleave = () => {
           if (!isTouchUi) {
             cellBtns.forEach((x) => x.classList.remove('preview-flip'));
-            if (hoverInfo) hoverInfo.textContent = `· ${m.lastComboText}`;
+            if (hoverInfo) hoverInfo.textContent = m.lastComboText;
           }
         };
       });
@@ -2009,7 +2016,7 @@ export class GameUI {
           </div>
         `
       );
-      if (snap.story.storyCompleted) this.drawEndingSceneCanvas(isGolden, activePet);
+      if (snap.story.storyCompleted) this.drawEndingSceneCanvas(isGolden, activePet, snap.players.length);
       this.bind('#choose-rekindle', () => this.actions.chooseEnding('rekindle'));
       this.bind('#choose-crown', () => this.actions.chooseEnding('cinder_crown'));
       this.bind('#end-continue', () => this.actions.closeModal());
@@ -2111,7 +2118,7 @@ export class GameUI {
     }
   }
 
-  private drawEndingSceneCanvas(isGolden: boolean, activePet: PetEntity | undefined): void {
+  private drawEndingSceneCanvas(isGolden: boolean, activePet: PetEntity | undefined, playerCount = 1): void {
     const cv = this.modalRoot.querySelector<HTMLCanvasElement>('#ending-scene-canvas');
     if (!cv) return;
     const ctx = cv.getContext('2d')!;
@@ -2200,8 +2207,12 @@ export class GameUI {
     drawAtlasSp('prop_pine', 388, 103, 1);
     drawAtlasSp('prop_cottage', 326, 116, 1);
     drawAtlasSp('prop_hearth_0', 184, 116, 1);
-    drawAtlasSp('hero0_se_idle0', 228, 116, 1);
-    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 258, 116, 1);
+    drawAtlasSp('hero0_se_idle0', 224, 116, 1);
+    // Celebrate Co-op runs by rendering ALL active Wardens beside the restored Hearthfire!
+    if (playerCount > 1) drawAtlasSp('hero1_sw_idle0', 146, 116, 1);
+    if (playerCount > 2) drawAtlasSp('hero2_se_idle0', 284, 116, 1);
+    if (playerCount > 3) drawAtlasSp('hero3_sw_idle0', 124, 116, 1);
+    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 254, 116, 1);
 
     // 6. Floating celebratory golden/violet embers
     for (let i = 0; i < 18; i++) {
@@ -2341,8 +2352,8 @@ export class GameUI {
         ctx.fill();
       }
 
-      // Offset Oakhaven Outpost label cleanly ABOVE its pin & clamp horizontally inside parchment frame (TV-legible 10.5px!)
-      const labelY = lm.id === 'oakhaven' ? ly - 13 : ly + 16;
+      // Offset Oakhaven & Amber Crossroads labels cleanly ABOVE their pins so they never crowd player pin or Crucible Ring!
+      const labelY = lm.id === 'oakhaven' ? ly - 13 : lm.id === 'birchwoods' ? ly - 12 : ly + 16;
       const pinText = lmCharted || lm.id === 'oakhaven' ? lm.name : `${lm.name} (Plume)`;
       ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10.5px Trebuchet MS, sans-serif' : 'bold 10.5px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';

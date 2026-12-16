@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Copy promo screenshots if generated into assets-promo/ so clean builds include them
@@ -9,6 +9,24 @@ for (const name of ['screen1.jpg', 'screen2.jpg', 'screen3.jpg']) {
   const src = join(promoDir, name);
   if (existsSync(src)) {
     copyFileSync(src, join(distDir, name));
+  }
+}
+
+// Auto-inject Vite's hashed JS & CSS bundles into dist/sw.js CORE_ASSETS so first-visit offline PWA works immediately!
+const swPath = join(distDir, 'sw.js');
+const assetsDir = join(distDir, 'assets');
+if (existsSync(swPath) && existsSync(assetsDir)) {
+  const hashedBundles = readdirSync(assetsDir)
+    .filter((f) => f.endsWith('.js') || f.endsWith('.css'))
+    .sort()
+    .map((f) => `  './assets/${f}',`);
+  if (hashedBundles.length > 0) {
+    let swText = readFileSync(swPath, 'utf8');
+    swText = swText.replace(
+      "  './assets/atlas.json',\n];",
+      `  './assets/atlas.json',\n${hashedBundles.join('\n')}\n];`
+    );
+    writeFileSync(swPath, swText, 'utf8');
   }
 }
 

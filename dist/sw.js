@@ -11,6 +11,9 @@ const CORE_ASSETS = [
   './assets/atlas.png',
   './assets/atlas-emissive.png',
   './assets/atlas.json',
+  './assets/index-Bc_vynXj.css',
+  './assets/index-xqRSln8p.js',
+  './assets/net-Cf5N3ET0.js',
 ];
 
 self.addEventListener('install', (event) => {

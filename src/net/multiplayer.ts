@@ -139,6 +139,7 @@ export type NetCombatPacket = {
     | 'ping'
     | 'revive'
     | 'parry_stagger'
+    | 'client_prop_hit'
     | 'card_invite'
     | 'card_move';
   targetId: string;
