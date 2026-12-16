@@ -1,3 +1,4 @@
+import {horn,canHaul} from './ferry.js'
 import {bindingNames,pretty} from './bindings.js'
 import {prime} from './terrain.js'
 import {prices,projects,repaired,workCommands,destinations,blends,teaOf} from './works.js'
@@ -5,7 +6,7 @@ import {restoreProgress,options} from './storage.js'
 import {Seat,Predictor} from './net.js'
 import {species,drawFish,indexFish,album} from './fishing.js'
 import {tricks,trait,lessons} from './pip.js'
-import {drawActor} from './actors.js'
+import {drawActor,drawFerry} from './actors.js'
 import {story,intro,entries,page} from './story.js'
 import {audio} from './sound.js'
 import {Crew} from './rtc.js'
@@ -466,7 +467,7 @@ function forge(id,index=0){
 }
 function signal(side){
  const west=side==='west'
- sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'The Drowned Court lies north of the lighthouse.':'Lio’s horn answers twice. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
+ sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'Lio’s horn answers twice. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
 function ending(){
  sheet('ending','The Last Crossing',story(2)+'<p class="completed">Main story complete</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
@@ -499,6 +500,7 @@ function events(list){
      save();audio.play('win')
      if(below(s.players[crew.id]))sheet('prism','The storm lens','<p>Behind the Angler’s lure, you find the first lighthouse lens. Its three facets still hold a charge.</p><p><em>Each flare now splits into three bolts.</em> The whole crew shares the lens.</p>',[['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']],resume)
    }
+   else if(e.type==='secured'){save();audio.play('win')}
    else if(e.type==='catch'){
      const label=indexFish(e.spot).name
      notice((e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass')
@@ -554,6 +556,7 @@ function frame(time){
  last=time;now=time
  controls.poll()
  if(playing&&s){
+   if(screen==='signal'&&$('#horn'))horn($('#horn'),time,drawFerry)
    const freeze=(screen||crew.visible)&&crew.role==='solo'
    if(!freeze){
     acc+=dt
@@ -584,12 +587,12 @@ window['brinewake:status']=()=>{
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
  return {...info,splitScreen:view.split,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
-   clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
+   clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
    players:party(s).map(b=>({...xy(b),seat:b.id,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<300).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
-   nearby:features.filter(f=>D(a,f)<185&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+   nearby:features.filter(f=>D(a,f)<185&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
 mix();title();requestAnimationFrame(frame)

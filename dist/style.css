@@ -214,3 +214,4 @@ canvas.bordered{border:1px solid #151223}
  #hud.multi:not(.split) .vital:nth-child(n+3){position:static;background:linear-gradient(100deg,#071124ed 68%,#08152800)}
  #hud.multi #objective,#hud.multi #boss{font-size:11px}
 }
+#horn{display:block;position:static;height:auto;background:none;image-rendering:pixelated;border:1px solid #ffc4675c}

@@ -1,6 +1,6 @@
 // Browser playtester. Read the same observation provided to agents and send keys.
-async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=>{
- const {features,walkable,D,braziers,shaft,ore,lamps,pool}=await import('./world.js')
+async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,rope=false})=>{
+ const {features,walkable,D,braziers,shaft,ore,lamps,pool,capstan}=await import('./world.js')
  const watch=window['brinewake:status']
  let held=new Set()
  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true,cancelable:true}))
@@ -221,6 +221,18 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=
    await walk(features[21],48)
    await combat(()=>!nearest())
    await interact(features[21])
+   if(rope&&watch().rope<3){
+     await walk(capstan,48)
+     await combat(()=>!nearest())
+     await interact(capstan)
+     const until=performance.now()+16000
+     while(watch().rope<3){
+       if(performance.now()>until)throw Error('No rope')
+       if(watch().crest){tap('KeyE');await sleep(150)}
+       await sleep(48)
+     }
+     report('secured')
+   }
    for(let i=0;i<=echoes;i++){
      const depth=watch().depth
      await interact(features[5])

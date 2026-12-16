@@ -1,10 +1,10 @@
-"""Local Chrome inspection. Serve dist at http://127.0.0.1:8761 first."""
+"""Local Chrome inspection. Set BRINE_URL for an external deployment."""
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import sys,time,os
 SCREEN=Path('/tmp/brine-pics')
 SCREEN.mkdir(exist_ok=True)
-BASE=os.getenv('BRINE_URL','http://127.0.0.1:8761/')
+from local import BASE
 pw=sync_playwright().start()
 browser=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--disable-dev-shm-usage'])
 errors=[]

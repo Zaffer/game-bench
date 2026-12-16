@@ -23,7 +23,6 @@ export function resident(kind,t){
 }
 export function homecoming(s,a,items){
  if(!s.p.won||D(a,lio)>1250)return
- items.push({x:81,y:350,kind:'skiff',face:3})
  items.push({...lio,kind:'lio',face:D(a,lio)<82?angle(lio,a):1.89})
  for(const k of ['baker','sailor'])items.push(resident(k,s.t))
 }

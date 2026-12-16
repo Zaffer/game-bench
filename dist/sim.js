@@ -1,3 +1,4 @@
+import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
 import {prices,improve,repaired,teaOf,unsafe,workCommands} from './works.js'
 import {loadMine,interact,gate,caveGoal,caveTarget,links} from './mine.js'
@@ -11,7 +12,7 @@ export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
  return {version:1,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
-  works:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar']
@@ -68,6 +69,10 @@ export function target(s,a){
  if(a.fish)return {type:'reel',name:'Reel in'}
  let closest=null,min=1e5
  for(const f of features){
+  if(f.type==='capstan'){
+    if(inReach(s,a))return {...f,name:hauling(s)?canHaul(s)?'Haul now!':'Wait for the crest':f.name}
+    continue
+  }
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
@@ -93,6 +98,7 @@ export function objective(s,a=s.players[0]){
  if(s.west===3)return 'Silence the siren'
  if(s.west)return 'Defend Ember Watch  ·  Wave '+s.west+' / 3'
  if(s.east)return 'Play the chimes  ·  '+(s.east-1)+' / 4'
+ if(hauling(s)&&inReach(s,a))return 'Haul at the crest · '+p.tow+' / 3'
  if(p.tide===2)return 'Wake the anchor in the Drowned Court'
  if(p.west)return 'Sound the eastern bell'
  if(p.east)return 'Sound the western bell'
@@ -188,6 +194,7 @@ export function action(s,a,cmd){
    p.open.push(f.id);p.scrap+=4;emit(s,'pick',a);msg(s,a,'Ferry salvage  ·  +4 brass');break
  case 'herb':
    p.herbs++;p.picked[f.id]=s.t+150;emit(s,'pick',a);msg(s,a,'Tidewort  ·  Brew a flask in your pack');break
+ case 'capstan':pull(s,a);break
  case 'lio':emit(s,'lio',lio,{player:a.id});break
  case 'board':case 'garden':case 'forge':emit(s,f.type,a,{player:a.id});break
  case 'west':
@@ -219,7 +226,7 @@ export function action(s,a,cmd){
  case 'stone':
    p.memorial=true;msg(s,a,'“Here lies Edda, who held the chain so the ferry could cross.”');break
  case 'anchor':
-   s.trial=1;spawn(s,'b',0,-1380,6,'boss');emit(s,'thunder',a);msg(s,a,'The chain pulls tight. Edda still holds on.');break
+   s.trial=1;s.lifeline=p.tow===3&&!p.won;spawn(s,'b',0,-1380,6,'boss');emit(s,'thunder',a);msg(s,a,'The chain pulls tight. Edda still holds on.');break
  }
 }
 // The ferry chain can be cut at the pin, or sent back through Edda's
@@ -791,6 +798,7 @@ export function tick(s,inputs,dt){
  if(s.angler&&!team.some(a=>!a.down&&D(a,pool)<392)){
    s.angler=false;s.mobs=s.mobs.filter(m=>m.group!=='angler')
  }
+ updateFerry(s,team,maxHP)
  if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){
    s.trial=0;s.mobs=s.mobs.filter(m=>m.group!=='boss')
  }

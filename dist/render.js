@@ -1,9 +1,10 @@
+import {ship,rigging,wheel} from './ferry.js'
 import {warn,counterCue,carapace} from './warnings.js'
 import {projects,repaired} from './works.js'
 import {homecoming,lanterns} from './gullhaven.js'
 import {drawCave} from './mine.js'
 import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
-import {drawActor} from './actors.js'
+import {drawActor,drawFerry} from './actors.js'
 import {party,colors,active,target,waypoint,mooring,runeOf} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
 import {terrain,forecast} from './terrain.js'
@@ -236,6 +237,7 @@ export class View{
    for(const f of features){
     if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
+    if(f.type==='capstan'&&s.p.tide===2&&!s.p.won)items.push({...f,kind:'capstan'})
     if(f.type==='pier')pier(g,x,y)
     if(f.type==='brazier'&&s.west>=2&&s.fires.includes(f.id)){
       oval(g,x,y,53,'#ffcf6a36',Y)
@@ -271,6 +273,11 @@ export class View{
    }
    if(visible({x:85,y:-21},45))items.push({x:85,y:-21,kind:'smith',face:2.5})
    if(visible(s.fox,32))items.push(s.fox)
+   const ferry=ship(s)
+   if(ferry&&visible(ferry,220)){
+     rigging(g,s,ferry,L,T,lights)
+     items.push(ferry)
+   }else if(ferry&&!ferry.docked&&a.zone===6)rigging(g,s,ferry,L,T,lights)
    homecoming(s,a,items)
    for(const m of s.mobs){
      if(!active(s,m)||!visible(m,95))continue
@@ -325,6 +332,15 @@ export class View{
    const front=[],labels=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='ferry'){
+      if(p.docked&&team.some(b=>Math.abs(b.x-p.x-14)<49&&b.y>p.y-175&&b.y<p.y-65))g.globalAlpha=.42
+      drawFerry(g,x,y,t,{facing:-1,docked:p.docked,distress:p.distress})
+      g.globalAlpha=1
+      continue
+    }
+    if(k==='capstan'){
+      wheel(g,s,x,y,glow,mark);continue
+    }
     if(typeof k==='number'){
      const r=p.size
      const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<r*.44

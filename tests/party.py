@@ -3,6 +3,7 @@ import argparse,json
 parser=argparse.ArgumentParser()
 parser.add_argument('--guests',type=int,default=0)
 parser.add_argument('--east',action='store_true')
+parser.add_argument('--rope',action='store_true')
 parser.add_argument('--cave',action='store_true')
 parser.add_argument('--echoes',type=int,default=0)
 parser.add_argument('--width',type=int,default=1280)
@@ -31,7 +32,7 @@ for i,g in enumerate(seats):
   g.keyboard.press('Escape')
  g.evaluate(escort,dict(local=g==p,seat=i+1,delay=50+6*i))
 try:
- state=p.evaluate(pilot,dict(eastFirst=args.east,echoes=args.echoes,cave=args.cave,fish=1))
+ state=p.evaluate(pilot,dict(eastFirst=args.east,echoes=args.echoes,cave=args.cave,rope=args.rope,fish=1))
  assert state['mainStoryComplete']
  print('Finished',state['clock'],flush=True)
 finally:

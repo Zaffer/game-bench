@@ -2225,3 +2225,618 @@ LLLSL
 HSL
 .HH`)
 }
+
+// Lio's ferry. The hull is carved in vertical sections so the same rising
+// sheer line guides the planking, the rail, and the feet of each passenger.
+const teak=colors('281a30 492332 733531 9c4831 c36a34 e98f43 f6bc68 ffeb9c')
+const cinnabar=colors('501630 811f30 aa1e29 d7292d f1402d ff6937 ff9754')
+const storm=colors('14223b 1c344d 315171 4c7085 829bb6')
+const peacock=colors('0e2c40 114b59 037c78 0cb2a0 6ee2c0')
+const linen=colors('51333d 825443 bd8258 e5b36f ffd694 fff7cf')
+const beacon=colors('632635 c47a27 fbb432 ffed77 fff6d3')
+const shipFrames=new Map()
+function ferryCanvas(step,docked,distress){
+  const w=192,h=128,baseline=108
+  size=w
+  data=new Uint32Array(w*h)
+  origin=baseline*w+w/2
+  palette={...common}
+  const t=step*PI/16
+  const deck=x=>-19-r((x+5)**2*.00235)
+  const aft=x=>-40+r((x-12)**2*.0019)
+  const paint=a=>Object.assign(palette,cloth(a))
+  const rope=(x1,y1,x2,y2,sag=0,c=linen[2],weight=1)=>{
+    const n=Math.max(3,r(Math.max(abs(x2-x1),abs(y2-y1))/3))
+    let x=x1,y=y1
+    for(let i=1;i<=n;i++){
+      const f=i/n,X=r(x1+(x2-x1)*f),Y=r(y1+(y2-y1)*f+sag*4*f*(1-f))
+      line(x,y,X,Y,c,weight)
+      x=X;y=Y
+    }
+  }
+  function timber(x1,y1,x2,y2,d){
+    line(x1,y1,x2,y2,teak[0],d)
+    line(x1,y1-1,x2,y2-1,teak[3],d-2)
+    line(x1,y1-(d>>1),x2,y2-(d>>1),teak[5])
+  }
+  function lamp(x,y){
+    paint(beacon)
+    stamp(x-5,y-7,`....ogo
+...royor
+...gyyyg
+..oggyggo
+.gyygygyyg
+ooooogooooo
+.gllsssllg
+.oslppplso
+.ospwwwpso
+.ospwpwpso
+.ospwwwpso
+.oslppplso
+.gllsssllg
+.ogggogggo
+..orogoro
+....ogo`)
+  }
+  function pennant(x,y,len,dyes){
+    for(let i=0;i<len;i++){
+      const f=i/len,yy=y+r(sin(t*3-f*5)*1.8+f)
+      const n=8-r(f*6)
+      rect(x-i,yy,1,n,dyes[2])
+      pixel(x-i,yy,dyes[4])
+      pixel(x-i,yy+n-1,dyes[1])
+      if(i===4||i===7)rect(x-i,yy+1,1,n-2,lemon)
+    }
+  }
+  function post(x,y){
+    rect(x-2,y,5,10,teak[1])
+    rect(x-1,y,3,9,teak[4])
+    rect(x-1,y,1,7,teak[6])
+    rect(x-2,y-1,5,2,teak[3])
+    rect(x-2,y-2,5,1,teak[7])
+    pixel(x,y+4,teak[1])
+  }
+  function deckwood(){
+    // At the transom the rudder sweeps into the water behind the hull.
+    timber(-65,-29,-74,-9,6)
+    line(-69,-14,-74,-8,teak[4],4)
+    line(-69,-10,-75,-10,teak[1],2)
+    for(let x=-70;x<=72;x++){
+      const a=aft(x),b=deck(x)
+      rect(x,a,1,Math.max(0,b-a+2),teak[2])
+      rect(x,a,1,4,teak[0])
+      pixel(x,a,teak[6])
+      for(let y=a+4;y<=b;y++){
+        const n=(88+x+floor(y*.6))%7
+        pixel(x,y,teak[n===0?2:n===1?5:n===6?3:4])
+      }
+    }
+    for(let i=-4;i<=4;i++){
+      const x=i*15
+      post(x,aft(x)-3)
+      if(i<4)line(x,aft(x)-2,x+15,aft(x+15)-2,teak[5])
+    }
+  }
+  function hull(){
+    for(let x=-71;x<=73;x++){
+      const a=deck(x),bottom=-1-r(14*(x/72)**4+1.8*sin(x*.033)**2)
+      const n=bottom-a
+      rect(x,a,1,n,teak[1])
+      for(let j=0;j<n;j++){
+        const row=floor(j/4),v=(x+97+row*12)%28
+        const grain=sin(x*.13+j*3)+cos(x*.33-row)
+        let c=(j%4===3)?1:(j%4===0)?5:4
+        if(c>1&&grain<-.3)c--
+        if(row>1)c--
+        if(x<-53||x>58)c--
+        if(v===0)c=1
+        if(v===1&&j%4===1)c=6
+        if(j>n-4)c=1
+        pixel(x,a+j,teak[Math.max(0,c)])
+      }
+      rect(x,a,1,2,teak[0])
+      pixel(x,a-1,teak[6])
+      pixel(x,bottom-3,storm[2])
+      if(x%7!==0)pixel(x,bottom-2,storm[1])
+    }
+    // Copper ribs, bolted through the strakes. A pale bead follows the gunwale.
+    for(let i=-5;i<=5;i++){
+      const x=i*13,y=deck(x),dx=-r(x*.09),h=13-r((x/65)**6*2)
+      line(x,y,x+dx,y+h,teak[0],4)
+      line(x,y,x+dx,y+h,teak[3],2)
+      line(x-1,y,x+dx-1,y+h,teak[5])
+      rect(x-2,y+3,5,3,teak[1])
+      rect(x-1,y+3,3,1,teak[5])
+      pixel(x,y+4,teak[7])
+    }
+    for(let x=-69;x<=70;x++){
+      const y=deck(x)
+      pixel(x,y+7,teak[1])
+      pixel(x,y+8,teak[5])
+      pixel(x,y+9,teak[2])
+    }
+    for(let x=-63;x<=63;x+=14){
+      const y=deck(x)
+      post(x,y-6)
+      if(x<63) {
+        const v=deck(x+14)
+        timber(x,y-6,x+14,v-6,4)
+        line(x,y-8,x+14,v-8,teak[7])
+      }
+    }
+    // Sweeping prow and raised counter.
+    for(const j of [-1,1]){
+      const a=j===1?-35:-30
+      timber(j*72,a,j*62,-12,7)
+      timber(j*62,-12,j*46,-6,6)
+      line(j*73,a,j*61,-11,teak[6],2)
+      line(j*61,-11,j*48,-6,teak[6])
+      line(j*70,a,j*59,-15,teak[3],2)
+      for(let k=0;k<4;k++)line(j*(66-k),-24+k*2,j*(71-k),-22+k*2,linen[k%2+2],2)
+    }
+    // Gilded sea horse. Its curled tail disappears into the prow.
+    stamp(61,-49,`......y
+......gy..y
+......ggg.go
+......gyygogo
+....y.ggyyyggo
+....gyogyygyyygo
+.....gygookooyygo
+...y..gygooogygoo
+...gygygoorggroyg
+....gyggoogg..gg
+.....yggoo
+....ygorog
+...gyggrog
+..gyggoor
+..yggoror
+.gyggooor
+.yggooror
+.ggoooro
+ggooorro
+gooorrr
+gooorrr
+gooorr`)
+    for(const i of [-1,1]){
+      const x=i*22,y=deck(x)+5
+      oval(x,y,5,5,ink)
+      oval(x,y,4,4,teak[3])
+      oval(x,y,3,3,teak[5])
+      oval(x,y,2,2,navy)
+      pixel(x-1,y-1,lemon)
+      pixel(x,y-1,white)
+      pixel(x,y,teak[6])
+    }
+    // A pair of braided mooring warps with a little slack.
+    for(const j of [-1,1]){
+      const x=j*36,u=j*55
+      rope(x,deck(x)-6,u,deck(u)-6,12,teak[0],4)
+      rope(x,deck(x)-6,u,deck(u)-6,12,linen[2],2)
+      rope(x,deck(x)-7,u,deck(u)-7,12,linen[4])
+      for(let i=0;i<3;i++)line(x-1,deck(x)-7+i*2,x+2,deck(x)-6+i*2,linen[3])
+    }
+    // Lighthouse boss at the centre of the beam.
+    stamp(-9,-24,`.......ggg
+..g...gyyyg...g
+.yogogyygyygogoy
+.gooooodddoooogo
+..goroogygororg
+...ggodyyydogg
+..gogodgygdgog
+ggyygodgygdgoyygg
+..oggodgygdggo
+....gooyyyogo
+.....ogyyyggo
+......oggggo
+........g`)
+  }
+  function sail(){
+    rope(-18,-85,62,-35,5,linen[2])
+    rope(-19,-85,-62,-32,4,linen[2])
+    rope(-13,-80,34,-35,3,linen[3])
+    rope(-23,-75,-54,-26,4,linen[1])
+    timber(-19,-88,-16,-24,6)
+    rect(-20,-87,1,60,teak[6])
+    line(-16,-87,-16,-25,teak[1])
+    for(let i=0;i<4;i++)line(-20,-40+i*2,-14,-39+i*2,linen[3])
+    // A broad red mainsail, partly furled clear of the shelter below.
+    const top=x=>-77-r((x+51)*.12)
+    const swell=sin(3*t)
+    for(let y=-87;y<=-44;y++){
+      const f=(y+87)/43
+      const x1=-50+r(f*8-(2+swell)*sin(PI*f))
+      const x2=17+r((7+swell)*sin(PI*f)-f*4)
+      for(let x=x1;x<=x2;x++){
+        const u=(x-x1)/(x2-x1)
+        const bottom=-48+r(2*sin(u*PI)+1.6*sin(5*u*PI+2*t))
+        if(y<top(x)||y>bottom)continue
+        const light=sin(PI*(u-.09))*2+.3*cos(t*2+u*13)+sin(PI*f)
+        const seam=(x+62+r(f*4))%12
+        const fold=sin(u*27+f*3)*cos(f*6+u)
+        let c=1+floor(light+fold*.78)
+        if(seam===0)c--
+        if(seam===1)c++
+        if(y>bottom-4)c-=2
+        if(y===top(x)+2)c=5
+        if(u<.12&&y%6===0)c++
+        if(y===bottom-5&&u<.18)c=4
+        pixel(x,y,cinnabar[Math.max(0,Math.min(5,c))])
+        if(x===x1||x===x2||y===bottom-2)pixel(x,y,cinnabar[5])
+        if(x===x2-2||x===x1+1)pixel(x,y,cinnabar[2])
+      }
+    }
+    stamp(-27,-78,`..........y
+....y.....y.....y
+.....y....w....y
+.........ywy
+........yywyy
+..yy...yywwwyy...yy
+......ywwwwwwwy
+.....ywwwwwwwwwy
+........yyyyy
+........yw.wy
+yyy.....yw.wy.....yyy
+........yyyyy
+.......yyyyyyy
+........wwwww
+........wwwww
+........wwwww
+.......wwwwwww
+.......wwwwwww
+......wwwwwwwww
+....yyyyyyyyyyyyy
+...yyyyyyyyyyyyyyy
+yyy...............yyy`)
+    timber(-55,-77,21,-86,4)
+    rope(-48,-76,-61,-32,2,linen[3])
+    rope(16,-84,13,-46,4,teak[1])
+    for(let j=0;j<6;j++){
+      const y=-71+j*6
+      line(-56,y,-50-j*2,y+1,linen[3])
+    }
+    for(let x=-49;x<=16;x+=13){
+      const y=top(x)
+      line(x-1,y-3,x,y+2,linen[4])
+      line(x+1,y-3,x+2,y+2,linen[3])
+    }
+    stamp(-22,-95,`...gy
+..gyyg
+.ogyygo
+.oggggo
+..roor
+..oggo`)
+    pennant(-21,-93,28,peacock)
+    rope(-54,-77,-62,-31,1,linen[4])
+    rope(20,-86,61,-30,5,linen[4])
+    if(docked){
+      rope(-34,-80,-67,-49,9,teak[6])
+      for(let i=0;i<=5;i++){
+        const u=(i+1)/8
+        for(const j of [-1,1]){
+          const x=j===1?r(20+41*u):r(-34-33*u)
+          const y=j===1?r(-86+56*u+20*u*(1-u)):r(-80+31*u+36*u*(1-u))
+          const dyes=[peacock,marigold,cloths[0]][i%3]
+          for(let k=0;k<7;k++){
+            const xx=x+j*r(.7*k),yy=y+k
+            line(xx,yy,xx-j*7,y+6+r(sin(t*3+i)),dyes[k===0?4:k===6?1:2])
+          }
+        }
+      }
+    }
+  }
+  // Smaller members of the cast share a base shape. Different faces,
+  // wrapped shawls and a few gestures tie them to the returning villagers.
+  function bundled(x,y,dyes,skin,style,small=false){
+    const shiver=r(.8*sin(t*2+x*.28))
+    const u=x+(small?-1:0),v=y+shiver+(small?-1:0)
+    const [a,b,c,d]=dyes
+    paint(dyes)
+    Object.assign(palette,{A:skin[0],H:skin[1],L:skin[2],S:skin[3],P:skin[4]})
+    const len=small?7:11
+    for(let j=0;j<len;j++){
+      const rw=2+r(j*.5)
+      rect(u-rw,v+j,rw*2,1,a)
+      rect(u-rw,v+j,rw*2-2,1,b)
+      rect(u-rw+1,v+j,2,1,c)
+      pixel(u-rw+1,v+j,d)
+      if(j>2)pixel(u+2,v+j,c)
+      if(j>4)pixel(u-1,v+j,d)
+    }
+    if(style===0)stamp(u-6,v-10,`....ssspp
+...sslphhh
+..slspaakk
+..sllahLPSL
+.shhaLSSLSS
+.slhaLS#LL#
+.sllahLLSSL
+llslaHLHHLL
+llslhlaLLH
+lllhhlhha
+.hhssllhh
+.allspsslsh
+...ahhhlaa`)
+    if(style===1)stamp(u-6,v-10,`...knkkkin
+..kbbnnnkkn
+.nnbkkkkkkk
+.kknkLHLLLk
+.kbnLLSSSLL
+.nnLSAALHAA
+.kkLS#LSLL#
+.ahHLLLSLLL
+..kkhLLLLH
+..khhlaHAH
+.ppsllhhhah
+..ssppssslh
+...hhhlhll`)
+    if(style===2)stamp(u-7,v-10,`......wwww
+....wwiiwww
+...wiwwiiiiw
+..iwiimmwwim
+..iwimLPSLSL
+.iwiLSLLSSLS
+.iwiL##LSL##
+.iwiSSPSPLLS
+.imimSLHHHL
+..miimLLSL
+..lmiwwiimm
+.lhlhmmiiim
+...hhlhlhla`)
+    if(style===3)stamp(u-6,v-10,`....ppss
+...pssslh
+..pslllhhl
+..sshhllllh
+.lslllllhhh
+.lhkhkhhHLHL
+.khkhLSLSLSL
+.kkkH#LHLL#
+..nnHHHLSHH
+..kaaAkkkAk
+..khkkkkkn
+.llhhnnkn
+..llhhkn`)
+    if(style===4)stamp(u-5,v-8,`...ppsss
+..spsllhh
+..slhknkk
+.lslkLSSL
+.slhaSSSSS
+.lhlaL#SL#
+lslhlLSSSL
+.lhlhhLLL
+..hlllha
+...sllhh`)
+    if(style===4&&x<0&&x>-35){
+      pixel(u+1,v-3,white)
+      pixel(u+3,v-3,white)
+    }
+    if(small)stamp(u-2,v+3,`LSS..LL
+HLL..HL`)
+    if(style===1&&x>0){
+      // A small hand holding on to the coat.
+      rect(u+3,v+4,3,2,skin[3])
+    }
+  }
+  function helm(){
+    // The deckhand leans into the sweep of the tiller.
+    const i=r(1.5*sin(t)),x=-54+i
+    bundled(x,-39,cloths[0],umberSkin,3)
+    paint(storm)
+    stamp(x-6,-39,`..miihhhii
+.mmibbbhbbm
+.mibbnnhbbb
+.ibnbnbbbnnb
+.bbbnnbmbbnnb
+.abbnnimibnba
+..aannnmbnbna
+..anbbbnnbba
+..aabbnnbbna
+..roogggrooo
+..abbbnanbna`)
+    timber(-72,-30,-45+i,-36,5)
+    line(x-3,-38,x,-33,storm[1],4)
+    line(x-3,-39,x,-34,ice,2)
+    rect(x-1,-35,3,3,umberSkin[3])
+    rect(x+6,-37,3,3,umberSkin[3])
+  }
+  function captain(){
+    // At the bow Lio holds her lantern clear of the spray.
+    const bob=r(.65*sin(t*2))
+    const ox=43,oy=-49+bob
+    const wave=distress?sin(t*4):sin(t)*.32
+    const lx=64+r(3*wave),ly=-55+r(wave*4)
+    paint(marigold)
+    Object.assign(palette,{A:sunSkin[0],H:sunSkin[1],L:sunSkin[2],S:sunSkin[3],P:sunSkin[4]})
+    for(let i=0;i<17;i++){
+      const left=ox-6-r(.68*i)+r(sin(t*3+i*.25))
+      const h=oy+i
+      rect(left,h,ox-left+6,1,marigold[1])
+      rect(left+1,h,3,1,marigold[3])
+      rect(left+6,h,2,1,marigold[2])
+      pixel(left,h,marigold[4])
+      if(i>7)pixel(left+5,h,marigold[4])
+    }
+    stamp(ox-6,oy,`ppsslslsssss
+llspplhsyisy
+hlllpslspywi
+hlhlpshpshwi
+slhhllshpshi
+slhhlsllpshi
+llhllslllsih
+lahlhlpsllih
+ahahalplllih
+hllhaorogggr
+llhhlorooogr
+hhhlhhnbnbnb
+hhahlhbnnnbn
+llhlhhbnbnnb
+hlhlhhbmibnb
+ahllhhmbibnb
+hhahhlmbnbna
+haahhlmmnbna`)
+    stamp(ox-8,oy-14,`.....yypssss
+....yyysllhhh
+...yyspplhkkkn
+..yspsllhkknkkk
+.sypssllknkLLkk
+.spsslhaknSSSSk
+.hlpslhaknLLSLS
+.lhllhakHHLH#SS
+..hlhahkgLLLLSSL
+....kknkLLLSLHH
+....nnkkHLLLHLL
+....kknkaHLLLH
+.....aahkanHH
+.......aahhh`)
+    // Teal scarf follows the wind, with a second short tail.
+    for(let i=0;i<=19;i++) {
+      const v=oy+r(sin(t*3-i*.42)*1.5)-r(i*.21)
+      const x=ox-5-i
+      rect(x,v,1,i<15?5:3,peacock[0])
+      rect(x,v,1,i<16?4:2,peacock[2])
+      pixel(x,v,peacock[4])
+      if(i<12)rect(x,v+4,1,2,peacock[1])
+    }
+    stamp(ox-7,oy-1,`ttccctdddtt
+dttcccctttgo
+.dttttcccygg
+..ddtttttgo`)
+    const ex=ox+11,ey=oy-3+r(wave*2)
+    line(ox+5,oy+3,ex,ey,marigold[0],6)
+    line(ox+5,oy+2,ex,ey,marigold[2],5)
+    line(ox+5,oy+1,ex,ey-1,marigold[4],2)
+    line(ex,ey,lx,ly-8,ink,5)
+    line(ex,ey,lx,ly-8,sunSkin[1],3)
+    line(ex,ey-1,lx,ly-9,sunSkin[4],2)
+    line(ex,ey-2,ex+2,ey,white,3)
+    rect(lx-1,ly-10,4,3,sunSkin[3])
+    lamp(lx,ly)
+    if(distress&&wave<-.65){
+      line(lx-10,ly,lx+10,ly,lemon)
+      line(lx,ly-10,lx,ly+10,lemon)
+      rect(lx-3,ly-3,7,7,white)
+      if(wave<-.9){
+        for(let j of [-1,1]){
+          line(lx+8*j,ly+7,lx+10*j,ly+10,lemon)
+          line(lx+8*j,ly-7,lx+10*j,ly-10,lemon)
+        }
+      }
+    }
+    // One hand on the rail.
+    line(ox,oy+6,ox+4,-37,teak[0],6)
+    line(ox,oy+6,ox+4,-37,linen[2],4)
+    line(ox-1,oy+6,ox+3,-37,linen[5],2)
+    line(ox+4,-37,ox+10,-37,sunSkin[2],3)
+    rect(ox+7,-39,1,4,lemon)
+    rect(ox+9,-38,4,3,sunSkin[3])
+    rect(ox+9,-38,4,1,sunSkin[4])
+  }
+  function company(){
+    if(!docked){
+      bundled(-38,-39,plumWool,roseSkin,0)
+      bundled(-24,-39,storm,sunSkin,1)
+      bundled(-9,-38,ginger,roseSkin,3)
+      bundled(7,-40,peacock,umberSkin,1)
+      bundled(20,-39,amethyst,sunSkin,0)
+      helm()
+      bundled(-41,-32,peacock,roseSkin,4,true)
+      bundled(-29,-30,plumWool,roseSkin,2)
+      bundled(-16,-28,cloths[3],sunSkin,4,true)
+      bundled(-5,-30,storm,umberSkin,3)
+      bundled(9,-30,cloths[0],sunSkin,0)
+      bundled(19,-31,peacock,sunSkin,4,true)
+      if(distress){
+        const x=21+r(3*cos(4*t)),y=-53+r(3*sin(4*t))
+        line(21,-37,26,-41,amethyst[1],5)
+        line(21,-38,26,-42,amethyst[3],2)
+        line(26,-41,x+6,y,ink,4)
+        line(26,-41,x+6,y,sunSkin[3],2)
+        rect(x+5,y-2,3,4,sunSkin[3])
+        rect(x+4,y-1,1,2,sunSkin[2])
+      }
+      captain()
+    }else{
+      helm()
+      // Lashed luggage and bundles of rolled canvas left on the deck.
+      for(let i=0;i<3;i++){
+        const xx=5+i*13,yy=-34-r(sin(i)*4)
+        stamp(xx,yy,`..oggyyggggo
+.ggooroogoggo
+.googggygoogo
+.oorogggrooro
+.ogogogogogoo
+.rorrooyorror
+.roogogygogor
+.roogogygogor
+.roogogygogor
+.rororogororr
+.ogogogygogor
+.rooorogoroor
+..rrrrrrrrrr`)
+      }
+      stamp(30,-41,`..iiiimmim
+.imwwiwimmb
+miimimiiimi
+mimwbwmbwmmb
+bmibitiiitmb
+.nbmmnmimmb
+.bmimibmimmb
+bmiimibmiimib
+mmiiiiimimmbb
+bmibmbbbmbbbn
+.bbbbbbbbbnn`)
+      for(const j of [-1,1]){
+        const x=j<0?-62:54
+        timber(x,-55,x,-27,4)
+        stamp(x-2,-58,`.gyg
+gyyyg
+.ogo`)
+        pennant(x-1,-54,18,j<0?marigold:cloths[0])
+      }
+    }
+  }
+
+  deckwood()
+  sail()
+  company()
+  hull()
+  if(!docked){
+    // Small fingers grip the rail above the bobbing deck.
+    Object.assign(palette,{H:sunSkin[1],L:sunSkin[2],S:sunSkin[3]})
+    stamp(-19,-29,`.LSS..LSL
+SLSS..SLS
+HLLH..HLH`)
+    stamp(17,-28,`.LSS..LSL
+SLSS..SLS
+HLLH..HLH`)
+  }
+  timber(-68,-45,-67,-24,4)
+  lamp(-68,-46)
+
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const g=canvas.getContext('2d'),img=g.createImageData(w,h),pixels=new Uint32Array(img.data.buffer)
+  for(let i=0;i<data.length;i++){
+    const v=data[i]||((data[i-1]||data[i+1]||data[i-w]||data[i+w])?ink:0)
+    if(!v)continue
+    const dy=r(sin(t)*.9+cos(t)*(i%w-w/2)*(docked ? .009 : .019))
+    pixels[i+dy*w]=v
+  }
+  g.putImageData(img,0,0)
+  return canvas
+}
+export function drawFerry(g,x,y,t=0,opts={}){
+  const {facing=1,docked=false,distress=false}=opts
+  const step=floor(t*8)&31
+  // Retain at most one full cycle of pixel art, about 3 MiB.
+  const key=step+(docked?32:distress?64:0)
+  let frame=shipFrames.get(key)
+  if(!frame){
+    if(shipFrames.size===32)shipFrames.delete(shipFrames.keys().next().value)
+    frame=ferryCanvas(step,docked,!docked&&distress)
+    shipFrames.set(key,frame)
+  }
+  g.save()
+  g.translate(r(x),r(y))
+  if(facing<0)g.scale(-1,1)
+  g.drawImage(frame,-96,-108)
+  g.restore()
+}

@@ -7,6 +7,7 @@ parser.add_argument('--echoes',type=int,default=0)
 parser.add_argument('--fish',type=int,default=0)
 parser.add_argument('--detour',action='store_true')
 parser.add_argument('--cave',action='store_true')
+parser.add_argument('--rope',action='store_true')
 parser.add_argument('--east',action='store_true')
 args=parser.parse_args()
 driver=Path(__file__).with_name('pilot.js').read_text()
@@ -17,7 +18,7 @@ for i in range(args.count):
  p.on('console',lambda m:print(m.text.split('{')[0],json.loads(m.text[m.text.index('{'):])['clock'],flush=True) if m.text.startswith('Pilot') else None)
  if args.slow>1:p.context.new_cdp_session(p).send('Emulation.setCPUThrottlingRate',{'rate':args.slow})
  try:
-  result=p.evaluate(driver,dict(eastFirst=bool(i%2)^args.east,echoes=args.echoes,fish=args.fish,sightsee=args.detour,cave=args.cave))
+  result=p.evaluate(driver,dict(eastFirst=bool(i%2)^args.east,echoes=args.echoes,fish=args.fish,sightsee=args.detour,cave=args.cave,rope=args.rope))
   assert result['mainStoryComplete']
   p.reload();p.wait_for_selector('#mainMenu button')
   assert p.evaluate("window['brinewake:status']().mainStoryComplete")
