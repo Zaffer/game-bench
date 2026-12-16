@@ -40,7 +40,7 @@ The steps from a finished game to a game on the site with its play test. All of 
 3. **Build it and look at it**: `bun tools/build.js`. The build stops at a game that doesn't fit, and says if the game had script errors as it started.
 4. **Push `main`.** The game is on the site about five minutes later, with no play test yet.
 5. **Test it** (Play tests): the file `playtests/<id>.json`, and a push to `main`.
-6. **Fix what stops play**, if the play test or a player found such a fault (Fixes after completion).
+6. **Have what stops play fixed**, if the play test or a player found such a fault. The list of faults is looked at first, and the model that made the game then fixes them from a report (Fixes after completion).
 
 ## Adding a game
 
@@ -79,19 +79,33 @@ The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and w
 
 **The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why its folder holds no git history (a commit message can name the model), and why it is told nothing about the game. The folder is inside this repository, so `games.json` and the history are in the folders above it: the tester's prompt tells it to stay in its own folder and read nothing outside it. An agent that has seen `games.json` can't be the tester.
 
-The nine scores have the same names in the same order for every game, so that the games can be compared, and the score of a game is their mean. The tester ends with the faults that stop play: those are then fixed (the next part), and the fixes go into the file as `fixes`.
+The nine scores have the same names in the same order for every game, so that the games can be compared, and the score of a game is their mean. The tester ends with the faults that stop play: those go back to the model that made the game, as a report, and its fixes go into the file as `fixes` (the next part).
 
 `PLAYTEST.md` is one file, and has no version in its name: when it changes, give the version in the commit's message (`PLAYTEST v0.2`).
 
 ## Fixes after completion
 
-A game can get stuck in a way that stops play: a window that can't be closed, a door that never opens. So that people can still play it, such a fault is fixed after the model has finished, and the fix is kept apart from the model's work:
+A game can get stuck in a way that stops play: a window that can't be closed, a door that never opens. So that people can still play it, such a fault is fixed after the model has finished. As a rule the model that made the game makes the fix too, from a report of the faults, and the fix is kept apart from its first work.
+
+From a fault to a fix:
+
+1. **The list is looked at first.** The faults that stop play come from the tester's last message, or from a player. Whoever runs the benchmark reads the list and chooses the faults to fix. Nothing goes to the model before that.
+2. **The report is written** from the faults that were chosen: for each one, what was seen, the steps that lead to it, and the cause if it was found. It also says where the fix goes (the next step).
+3. **The model that made the game gets the report**, in the folder it made the game in. It makes the fix as a commit on top of its last one, and pushes it to the branch `fixes/<slug>`, and not to the game's own branch:
+
+   ```sh
+   git push origin HEAD:refs/heads/fixes/<slug>
+   ```
+
+4. **The fix is looked at and listed.** `git fetch`, then look at what the commit changed: it should be the fix and no more. It then goes into the game's play test as `fixes`, with a push to `main`.
+
+How a fix is kept:
 
 - The fix is a commit on the branch `fixes/<slug>`, which begins from the entry's commit. The entry's commit stays the game as its model made it.
-- The game's play test lists it, in a part of its own: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix. The `faults` of the play test are what the tester found and stay as it wrote them. `fixes` is ours, and the fault may be one that the tester found or one that a player found later.
+- The game's play test lists it, in a part of its own: `"fixes": [{ "commit": "<full commit id>", "what": "What was wrong, in one sentence." }]`, oldest first. The site serves the game at the last fix. The `faults` of the play test are what the tester found and stay as it wrote them. The `fixes` list is written on our side, from the model's commits, and the fault may be one that the tester found or one that a player found later.
 - The scores stay those of the model's own commit, and each fix takes 0.5 off their mean (`FIX_COST` in `tools/build.js`). On the game's page the play test shows the sum as the last line of its scores, and lists the fixes after the faults. A fault that had a way round it can be fixed too, with `"free": true` in its fix: it is listed, and costs nothing.
 
-For a game with a `dist/` folder, a fix changes the source and `dist/` in the one commit: change the source, then make `dist/` again with the game's own build (`bun install && bun run build`). A game with no build has its files in `dist/`, and the fix changes them there. The site serves only `dist/`, so a fix that leaves that folder as it was changes nothing for the player. Look at what the build changed in `dist/` before the commit: it should be the fix and no more.
+For a game with a `dist/` folder, a fix changes the source and `dist/` in the one commit: the model changes the source, then makes `dist/` again with the game's own build (`bun install && bun run build`). A game with no build has its files in `dist/`, and the fix changes them there. The site serves only `dist/`, so a fix that leaves that folder as it was changes nothing for the player. The report says so, and the look at the commit (step 4) is at `dist/` too: what the build changed there should be the fix and no more.
 
 A fix needs a play test of the entry's commit to be in, so the game is tested first. The fixes belong to that commit as the play test does: when the commit of the entry changes, both are left out. If a game is tested again at the same commit, carry `fixes` over to the new file: the build stops when the branch `fixes/<slug>` has a commit that the play test doesn't name.
 
