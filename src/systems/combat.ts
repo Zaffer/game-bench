@@ -69,7 +69,9 @@ export interface CombatContext {
   onHearthDamaged: (dmg: number) => void;
   onBossBark: (line: string) => void;
   onCrateBroken: (x: number, y: number) => void;
-  onNetHit?: (kind: 'enemy_hit' | 'pvp_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
+  onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
+  onNetHit?: (kind: 'enemy_hit' | 'pvp_hit' | 'player_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
+  riftBoons?: string[];
   chem: ChemistryContext;
 }
 
@@ -375,14 +377,19 @@ export function updatePlayer(
     p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
   const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
 
-  // Dash (i-frames + Cinder-Step + cancels recovery + afterimage ghosts!)
+  // Dash (i-frames + Cinder-Step + cancels recovery + afterimage ghosts + out-of-stamina cue!)
   const dashCd = p.charm === 'charm_spur' ? DASH_COOLDOWN * 0.78 : DASH_COOLDOWN;
   if (
     input.dashBuffer > 0 &&
     p.dashCooldown <= 0 &&
-    p.stamina >= 15 &&
     (p.state === 'idle' || p.state === 'move' || canCancelAttack)
   ) {
+    if (p.stamina < 15) {
+      input.dashBuffer = 0;
+      ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      ctx.texts.push({ x: p.x, y: p.y - 0.65, text: 'LOW STM', color: '#a89eb0', life: 0.45, maxLife: 0.45, scale: 0.78 });
+      return;
+    }
     input.dashBuffer = 0;
     p.stamina -= 15;
     p.state = 'dash';
@@ -397,8 +404,8 @@ export function updatePlayer(
     p.dashTrail.push({ x: p.x, y: p.y, alpha: 0.72 });
     ctx.audio.playDash();
     spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
-    if (p.runes.includes('cinder_step')) {
-      spawnHazard(ctx.chem, p.x, p.y, 1.15, 'fire', 3.2, p.team);
+    if (p.runes.includes('cinder_step') || ctx.riftBoons?.includes('boon_blaze_dash')) {
+      spawnHazard(ctx.chem, p.x, p.y, 1.25, 'fire', 3.4, p.team);
     }
     return;
   }
@@ -471,12 +478,16 @@ export function updatePlayer(
     return;
   }
 
-  // Crisp Tap-Combo Chain + Dash-Attack (NEVER clashes with Hold-Charge!)
+  // Crisp Tap-Combo Chain + Dash-Attack + Subtle Isometric Melee Aim-Magnetism!
   if (
     input.attackBuffer > 0 &&
-    p.stamina >= wep.staminaCost &&
     (p.state === 'idle' || p.state === 'move' || canComboChain || canDashAttack)
   ) {
+    if (p.stamina < wep.staminaCost) {
+      input.attackBuffer = 0;
+      ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      return;
+    }
     const isDashStrike = canDashAttack;
     input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost);
@@ -494,6 +505,25 @@ export function updatePlayer(
     } else if (isMoving) {
       p.facingX = moveDir.x;
       p.facingY = moveDir.y;
+    }
+    // Subtle Isometric Melee Aim-Magnetism: gently locks onto nearby foe in front cone so diagonal swings feel super crisp!
+    if (!wep.ranged && !input.hasAimVector) {
+      let bestE: EnemyEntity | null = null;
+      let bestD = 3.1;
+      const fAng = Math.atan2(p.facingY, p.facingX);
+      for (const e of ctx.enemies) {
+        if (e.hp <= 0 || e.submerged || e.team === p.team) continue;
+        const d = dist(p.x, p.y, e.x, e.y);
+        if (d < bestD && Math.abs(angleDiff(fAng, Math.atan2(e.y - p.y, e.x - p.x))) < 1.25) {
+          bestD = d;
+          bestE = e;
+        }
+      }
+      if (bestE) {
+        const snap = normalize(bestE.x - p.x, bestE.y - p.y);
+        p.facingX = snap.x;
+        p.facingY = snap.y;
+      }
     }
     if (!wep.ranged) {
       const lunge = isDashStrike ? 7.2 : isFinisher ? 5.6 : 3.4;
@@ -546,8 +576,8 @@ export function updatePlayer(
       }
     }
     if (p.stateTimer <= 0) {
-      // Whiffed parry leaves a brief 0.14s vulnerable beat so timing matters!
-      p.state = 'hurt';
+      // Dedicated brief 0.14s parry recovery beat (no fake 'hurt' state!)
+      p.state = 'parry_recovery';
       p.stateTimer = 0.14;
       p.vx = 0;
       p.vy = 0;
@@ -592,7 +622,7 @@ export function updatePlayer(
     return;
   }
 
-  if (p.state === 'skill' || p.state === 'hurt' || p.state === 'petting') {
+  if (p.state === 'skill' || p.state === 'hurt' || p.state === 'parry_recovery' || p.state === 'petting') {
     p.stateTimer -= dt;
     moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
     p.vx *= 0.84;
@@ -787,25 +817,29 @@ function executePlayerAttackHit(
   const hitSet = p.attackHitIds ?? (p.attackHitIds = new Set());
 
   if (wep.ranged) {
-    ctx.projectiles.push({
-      id: `pr_${projSeq++}`,
-      x: p.x + p.facingX * 0.45,
-      y: p.y + p.facingY * 0.45,
-      vx: p.facingX * 16,
-      vy: p.facingY * 16,
-      radius: 0.3,
-      damage: Math.round(wep.damage * dmgMult),
-      poiseDamage: wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1),
-      element: el,
-      team: p.team,
-      ownerId: p.id,
-      life: 0.65,
-      maxLife: 0.65,
-      color: el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color,
-      pierce: (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0),
-      reflectable: true,
-      hitIds: new Set(),
-    });
+    const twinShot = (upg >= 2 || ctx.riftBoons?.includes('boon_twin_bolts')) && p.comboStep % 2 === 0;
+    const angles = twinShot ? [angle - 0.11, angle + 0.11] : [angle];
+    for (const a of angles) {
+      ctx.projectiles.push({
+        id: `pr_${projSeq++}`,
+        x: p.x + Math.cos(a) * 0.45,
+        y: p.y + Math.sin(a) * 0.45,
+        vx: Math.cos(a) * 16,
+        vy: Math.sin(a) * 16,
+        radius: 0.3,
+        damage: Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1)),
+        poiseDamage: wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1),
+        element: el,
+        team: p.team,
+        ownerId: p.id,
+        life: 0.65,
+        maxLife: 0.65,
+        color: el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color,
+        pierce: (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0),
+        reflectable: true,
+        hitIds: new Set(),
+      });
+    }
     spawnBurstParticles(ctx.particles, p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, wep.color, 5, 1.6, true);
     return;
   }
@@ -899,9 +933,43 @@ function executePlayerAttackHit(
         if (p.runes.includes('vampiric_ember')) healCoopAllies(ctx, p, 20);
       }
       damageEnemy(ctx, e, finalDmg, finalPoise, el, kb.x * (isFinisher ? 5.6 : 3.2), kb.y * (isFinisher ? 5.6 : 3.2), p);
-      if (weaponId === 'emberknives') e.status.bleeding = Math.max(e.status.bleeding, 4);
+      if (weaponId === 'emberknives') {
+        e.status.bleeding = Math.max(e.status.bleeding, 4);
+        // Temper +2 Ember-Knives Mastery Perk (Viper Flurry): bleed strikes restore +8 Stamina!
+        if (upg >= 2) p.stamina = Math.min(p.maxStamina, p.stamina + 8);
+      }
     }
     landed = true;
+  }
+
+  // Temper +2 Ashblade & Halberd Mastery Perks on 3rd Combo Finisher!
+  if (isFirstFrame && isFinisher && upg >= 2 && weaponId === 'ashblade') {
+    ctx.projectiles.push({
+      id: `pr_${projSeq++}`,
+      x: p.x + p.facingX * 0.6,
+      y: p.y + p.facingY * 0.6,
+      vx: p.facingX * 12,
+      vy: p.facingY * 12,
+      radius: 0.65,
+      damage: Math.round(28 * dmgMult),
+      poiseDamage: 30,
+      element: 'fire',
+      team: p.team,
+      ownerId: p.id,
+      life: 0.42,
+      maxLife: 0.42,
+      color: '#ff9c2a',
+      pierce: 3,
+      reflectable: false,
+      hitIds: new Set(),
+    });
+  } else if (isFirstFrame && isFinisher && upg >= 2 && weaponId === 'halberd') {
+    ctx.onCameraShake(5.5);
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.0) {
+        damageEnemy(ctx, e, Math.round(22 * dmgMult), 55, el, 0, 0, p);
+      }
+    }
   }
 
   // PvP / Friendly-Fire hits (deduplicated per swing via hitSet!)
@@ -976,11 +1044,23 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     });
     spawnHazard(ctx.chem, p.x + p.facingX * 1.4, p.y + p.facingY * 1.4, 1.3, 'fire', 3.5, p.team);
   } else if (wep.id === 'emberknives') {
+    // Blazing Lunge Cleave + Oil Trap (deals real direct damage + bleed along the dash!)
     ctx.audio.playDash();
+    ctx.audio.playWeaponAttack('emberknives', 3, stereoPan(ctx, p.x, p.y));
     spawnHazard(ctx.chem, p.x, p.y, 1.9, 'oil', 7, p.team);
     p.vx = p.facingX * 16;
     p.vy = p.facingY * 16;
     p.invulnTimer = 0.28;
+    const tx = p.x + p.facingX * 1.4;
+    const ty = p.y + p.facingY * 1.4;
+    ctx.slashes.push({ x: tx, y: ty, angle: Math.atan2(p.facingY, p.facingX), arc: 2.1, radius: 2.1, color: '#ff9c2a', life: 0.18, maxLife: 0.18 });
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(tx, ty, e.x, e.y) <= 2.3) {
+        damageEnemy(ctx, e, Math.round(34 * mult), 32, 'fire', p.facingX * 3, p.facingY * 3, p);
+        e.status.bleeding = Math.max(e.status.bleeding, 5);
+      }
+    }
+    hitPlayersAndPropsInRadius(ctx, p, tx, ty, 2.2, Math.round(34 * mult), 32, 'fire');
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 14, 3, true);
   } else if (wep.id === 'halberd') {
     ctx.audio.playHit(true);
@@ -1054,7 +1134,8 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
   spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 18, 3.8, true);
   ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'PERFECT PARRY!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.3 });
 
-  if (attacker) {
+  // Only stagger/knock back melee attackers within 3.6 tiles (long-range beams deflect without teleport-staggering Vesper!)
+  if (attacker && dist(p.x, p.y, attacker.x, attacker.y) <= 3.6) {
     attacker.poise = 0;
     attacker.aiState = 'staggered';
     attacker.stateTimer = RIPOSTE_WINDOW;
@@ -1096,7 +1177,7 @@ export function damageEnemy(
   kbY: number,
   attacker: PlayerEntity | null
 ): void {
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || e.submerged) return;
 
   // Landmark Puzzle -> Boss Armor / Veil Mechanics (displayed cleanly as Boss HP Bar pills + in-world shields — ZERO text pileup!)
   let armorMult = 1.0;
@@ -1119,13 +1200,22 @@ export function damageEnemy(
     }
   }
 
-  // Co-op Elemental Combo bonus when multiple Wardens trigger elemental reactions!
+  // Genuine Co-op Elemental Synergy: requires TWO DISTINCT players/allies priming & detonating (never farmable solo!)
   if (ctx.players.length > 1 && attacker && el !== 'none') {
-    if ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0)) {
+    const differentActor = e.lastElementApplierId && e.lastElementApplierId !== attacker.id;
+    if (
+      differentActor &&
+      ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0))
+    ) {
       ctx.texts.push({ x: e.x, y: e.y - 1.05, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.1, maxLife: 1.1, scale: 1.15 });
       ctx.inventory.embers += 8;
       for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
     }
+    e.lastElementApplierId = attacker.id;
+  }
+  if (ctx.riftBoons?.includes('boon_titan_poise')) poiseDmg *= 1.45;
+  if (ctx.riftBoons?.includes('boon_vampiric') && attacker && attacker.hp < attacker.maxHp) {
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + 2);
   }
 
   // Broadcast online WebRTC enemy hits from clients to Host!
@@ -1206,7 +1296,8 @@ export function damageEnemy(
       credit.kills++;
       if (attacker && attacker.runes.includes('vampiric_ember')) healCoopAllies(ctx, attacker, 12);
     }
-    // Crisp ember/ash death dissolve burst!
+    // Crisp ember/ash death dissolve burst + dedicated death SFX!
+    ctx.audio.playEnemyDeath(e.isBoss, stereoPan(ctx, e.x, e.y));
     spawnBurstParticles(ctx.particles, e.x, e.y, e.isBoss ? '#ffe27a' : '#d6534a', e.isBoss ? 36 : 16, 3.6, true);
     ctx.onEnemyKilled(e, attacker);
   }
@@ -1238,6 +1329,10 @@ export function damagePlayer(
 
   p.hp = Math.max(0, p.hp - dmg);
   p.hurtFlash = 0.22;
+  // Broadcast Host enemy/boss hits to remote WebRTC co-op clients so online players are NEVER invincible!
+  if (p.isRemote && ctx.onNetHit) {
+    ctx.onNetHit('player_hit', p.id, dmg, 0, el);
+  }
   p.invulnTimer = 0.45;
   // Tactile directional hurt recoil!
   if (attacker) {

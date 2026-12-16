@@ -310,29 +310,35 @@ body,
   max-width: 460px;
 }
 
-/* Automatically hide keyboard dock when touch controls are mounted (ZERO overlap!) */
-#app.touch-active .hud-bottom-bar {
+/* On touch devices, hide desktop key-legend & hint while keeping compact active Weapon + Oil/Buff pill cleanly above the thumbstick! */
+#app.touch-active .hud-key-legend,
+#app.touch-active .hud-bottom-hint {
   display: none;
 }
+#app.touch-active .hud-bottom-bar {
+  bottom: 136px;
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+}
 
-/* ---- Story Complete Banner (Clean non-overlapping ribbon) ---- */
+/* ---- Story Complete Banner (Sleek unobtrusive endgame ribbon) ---- */
 #story-complete-banner {
   position: fixed;
-  bottom: max(48px, env(safe-area-inset-bottom));
+  bottom: max(10px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
-  background: linear-gradient(90deg, #4a2016, #85361d, #4a2016);
+  background: linear-gradient(90deg, rgba(74, 32, 22, 0.92), rgba(133, 54, 29, 0.94), rgba(74, 32, 22, 0.92));
   border: 1px solid #ffe27a;
   color: #fff6dc;
-  padding: 4px 14px;
-  font-size: 11px;
+  padding: 3px 12px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.7px;
   border-radius: 3px;
   pointer-events: none;
   white-space: nowrap;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.65);
 }
 
 /* ---- Fullscreen Modals & Title Screen ---- */
@@ -375,11 +381,15 @@ body,
 }
 
 .title-subtitle {
-  margin: 8px auto 0;
-  font-size: clamp(13px, 1.8vw, 16px);
+  margin: 10px auto 0;
+  padding: 6px 14px;
+  background: rgba(16, 12, 22, 0.72);
+  border: 1px solid rgba(207, 152, 43, 0.28);
+  border-radius: 4px;
+  font-size: clamp(13px, 1.75vw, 15px);
   color: #f3e4cb;
   line-height: 1.45;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
 }
 
 .title-menu {
@@ -706,7 +716,7 @@ body,
 .map-canvas-wrap {
   position: relative;
   width: 100%;
-  max-width: 420px;
+  max-width: 276px;
   aspect-ratio: 1;
   margin: 0 auto;
   border: 3px solid var(--border-hi);
@@ -921,31 +931,31 @@ body.colorblind-mode .sigil-cell.owner-1 {
 }
 .touch-action-cluster {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: 48px 52px 62px;
-  grid-template-rows: 48px 58px 48px;
-  gap: 6px;
+  grid-template-columns: 44px 46px 56px;
+  grid-template-rows: 42px 54px 42px;
+  gap: 5px;
   align-items: center;
   justify-items: center;
   pointer-events: auto;
 }
 .touch-btn {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: rgba(24, 18, 32, 0.84);
   border: 2px solid var(--border-hi);
   color: #fff6dc;
   font-weight: 800;
-  font-size: 9.5px;
+  font-size: 9px;
   font-family: var(--font-mono);
 }
 .touch-btn.primary {
-  width: 62px;
-  height: 62px;
-  font-size: 12px;
+  width: 56px;
+  height: 56px;
+  font-size: 11px;
   background: radial-gradient(circle at 35% 30%, #d9552b, #8f2318);
   border-color: var(--gold);
   box-shadow: 0 0 14px rgba(255, 140, 42, 0.4);

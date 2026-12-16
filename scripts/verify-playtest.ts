@@ -86,11 +86,11 @@ try {
   await page.evaluate(() => (window as any).KINDLEFELL.startGame());
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(OUT_DIR, '02_oakhaven.png') });
-  // Compose iconic Promo Screen 1 (1280x720): Cozy Oakhaven Hearth + Co-op Wardens + Pets + 3D Cottage + Bram (ZERO toast clutter!)
+  // Compose iconic Promo Screen 1 (1280x720): Full Bram + 3D Cottage + Hearthfire + Co-op Wardens + Pippin (ZERO [E] tooltip & ZERO head clip!)
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
-    k.moveTo(64.8, 65.2);
+    k.moveTo(62.4, 65.4);
   });
   // Wait cleanly for drop-in toast (3.2s) to fade out, then pet Pippin for pink heart delight!
   await page.waitForTimeout(3600);
@@ -262,9 +262,19 @@ try {
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
       k.stopMove();
-      k.action('heavy');
+      k.action('attack');
     });
-    await page.waitForTimeout(140);
+    // Wait briefly if Matriarch submerged into Silt Dive so promo shot frames her full body emerging!
+    for (let w = 0; w < 6; w++) {
+      await page.waitForTimeout(180);
+      const isWindup = await page.evaluate(() => {
+        const b = (window as any).KINDLEFELL.getState().nearbyEnemies.find((e: any) => e.isBoss);
+        return b && b.aiState === 'windup';
+      });
+      if (!isWindup) break;
+    }
+    await page.evaluate(() => (window as any).KINDLEFELL.action('attack'));
+    await page.waitForTimeout(105);
   }
   await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });

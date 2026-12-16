@@ -1,6 +1,6 @@
 import type { SettingsData } from '../config';
 
-export type MusicMood = 'hearth' | 'explore' | 'combat' | 'boss' | 'cards' | 'victory';
+export type MusicMood = 'hearth' | 'explore' | 'mill' | 'thornwatch' | 'barrow' | 'kiln' | 'combat' | 'boss' | 'boss_p2' | 'cards' | 'victory';
 export type AmbientZone = 'hearth' | 'woods' | 'rain' | 'kiln';
 
 // Multi-bar D Dorian / A Aeolian harmonic chord progressions (Hz)
@@ -12,10 +12,34 @@ const PROGRESSIONS: Record<MusicMood, number[][]> = {
     [110.0, 164.81, 220.0, 261.63, 329.63, 392.0], // Am7
   ],
   explore: [
-    [146.83, 220.0, 293.66, 349.23, 440.0, 523.25], // Dm
+    [146.83, 220.0, 293.66, 349.23, 440.0, 523.25], // Dm (Birchwoods)
     [164.81, 246.94, 293.66, 392.0, 493.88, 587.33], // Em7
     [174.61, 220.0, 261.63, 349.23, 440.0, 523.25], // Fmaj7
     [130.81, 196.0, 261.63, 329.63, 392.0, 440.0], // C6
+  ],
+  mill: [
+    [130.81, 196.0, 233.08, 293.66, 392.0, 466.16], // Cm9 (Misty Flooded Mill)
+    [116.54, 174.61, 233.08, 293.66, 349.23, 466.16], // Bbmaj7
+    [103.83, 155.56, 207.65, 261.63, 311.13, 392.0], // Abmaj7
+    [98.0, 146.83, 196.0, 233.08, 293.66, 392.0], // Gm7
+  ],
+  thornwatch: [
+    [110.0, 164.81, 220.0, 261.63, 329.63, 440.0], // Am (Martial Highland Keep)
+    [146.83, 220.0, 293.66, 349.23, 440.0, 587.33], // Dm
+    [130.81, 196.0, 261.63, 329.63, 392.0, 523.25], // C
+    [123.47, 185.0, 246.94, 329.63, 369.99, 493.88], // E/B
+  ],
+  barrow: [
+    [123.47, 185.0, 246.94, 293.66, 369.99, 493.88], // Bm (Spectral Whispering Barrow)
+    [110.0, 164.81, 220.0, 277.18, 329.63, 440.0], // A
+    [98.0, 146.83, 196.0, 246.94, 293.66, 440.0], // Gmaj9
+    [138.59, 185.0, 246.94, 277.18, 369.99, 493.88], // F#m7
+  ],
+  kiln: [
+    [82.41, 123.47, 164.81, 196.0, 246.94, 329.63], // Em (Volcanic Sunken Kiln)
+    [87.31, 130.81, 174.61, 220.0, 261.63, 349.23], // F Phrygian tension!
+    [98.0, 146.83, 196.0, 246.94, 293.66, 392.0], // G
+    [110.0, 164.81, 196.0, 246.94, 311.13, 392.0], // B7alt
   ],
   combat: [
     [110.0, 164.81, 220.0, 261.63, 329.63, 392.0], // Am
@@ -25,9 +49,15 @@ const PROGRESSIONS: Record<MusicMood, number[][]> = {
   ],
   boss: [
     [98.0, 146.83, 196.0, 233.08, 293.66, 392.0], // Gm
-    [103.83, 155.56, 207.65, 246.94, 311.13, 415.3], // Abmaj7 (Phrygian tension!)
+    [103.83, 155.56, 207.65, 246.94, 311.13, 415.3], // Abmaj7
     [116.54, 174.61, 233.08, 293.66, 349.23, 466.16], // Bb
     [110.0, 146.83, 185.0, 220.0, 293.66, 369.99], // D/A
+  ],
+  boss_p2: [
+    [110.0, 164.81, 220.0, 261.63, 329.63, 440.0], // Escalated Am!
+    [116.54, 174.61, 233.08, 293.66, 349.23, 466.16], // Bb Phrygian drive!
+    [130.81, 196.0, 261.63, 311.13, 392.0, 523.25], // Cm tension!
+    [123.47, 185.0, 246.94, 329.63, 392.0, 493.88], // E7 climax!
   ],
   cards: [
     [196.0, 246.94, 293.66, 392.0, 493.88, 587.33], // G
@@ -164,7 +194,7 @@ export class AudioEngine {
       return;
     }
     // Immediate dramatic shift for Boss & Victory; bar-aligned smooth musical transition for exploration/hearth/combat!
-    if (mood === 'boss' || mood === 'victory') {
+    if (mood === 'boss' || mood === 'boss_p2' || mood === 'victory') {
       this.mood = mood;
       this.pendingMood = null;
     } else {
@@ -214,17 +244,21 @@ export class AudioEngine {
     if (this.settings.musicVolume <= 0.01) return;
 
     const tempo =
-      this.mood === 'boss'
-        ? 0.175
-        : this.mood === 'combat'
-          ? 0.22
-          : this.mood === 'cards'
-            ? 0.27
-            : this.mood === 'victory'
-              ? 0.3
-              : this.mood === 'hearth'
-                ? 0.36
-                : 0.42;
+      this.mood === 'boss_p2'
+        ? 0.15
+        : this.mood === 'boss'
+          ? 0.175
+          : this.mood === 'combat'
+            ? 0.22
+            : this.mood === 'cards'
+              ? 0.27
+              : this.mood === 'victory'
+                ? 0.3
+                : this.mood === 'hearth'
+                  ? 0.36
+                  : this.mood === 'kiln'
+                    ? 0.32
+                    : 0.41;
 
     this.musicTimer += dt;
     if (this.musicTimer < tempo) return;
@@ -315,14 +349,20 @@ export class AudioEngine {
     const leadMotifs: Record<MusicMood, (number | null)[]> = {
       hearth: [4, null, 5, 4, 3, null, 2, null],
       explore: [3, null, 4, null, 5, 4, 3, null],
+      mill: [2, null, 3, 4, null, 3, 2, null],
+      thornwatch: [4, 4, 5, null, 3, 4, 2, null],
+      barrow: [5, null, 3, null, 4, null, 2, null],
+      kiln: [2, 3, null, 4, 3, 2, null, 1],
       combat: [5, 4, 3, null, 5, 4, 2, 3],
       boss: [5, null, 4, 3, 2, null, 5, 4],
+      boss_p2: [5, 4, 5, 3, 4, 2, 5, 4],
       cards: [4, 5, 3, null, 4, 2, 3, null],
       victory: [3, 4, 5, null, 5, 4, 5, null],
     };
     const leadStep = leadMotifs[this.mood][beat];
-    if (leadStep !== null && (this.mood === 'boss' || this.mood === 'victory' || this.barIndex % 2 === 1)) {
-      const leadFreq = chord[leadStep % chord.length] * (this.mood === 'hearth' || this.mood === 'explore' ? 2 : 1);
+    const isIntense = this.mood === 'boss' || this.mood === 'boss_p2';
+    if (leadStep !== null && (isIntense || this.mood === 'victory' || this.barIndex % 2 === 1)) {
+      const leadFreq = chord[leadStep % chord.length] * (this.mood === 'hearth' || this.mood === 'explore' || this.mood === 'barrow' ? 2 : 1);
       const lead = this.ctx.createOscillator();
       const lfo = this.ctx.createOscillator();
       const lfoGain = this.ctx.createGain();
@@ -350,9 +390,9 @@ export class AudioEngine {
       lead.stop(now + tempo * 2.5);
     }
 
-    // Driving frame-drum & war-tom percussion during Combat & Bosses!
-    if ((this.mood === 'combat' || this.mood === 'boss') && (beat % 2 === 0 || (this.mood === 'boss' && beat === 7))) {
-      this.playDrumPulse(now, beat === 0 ? 84 : beat === 4 ? 70 : 54);
+    // Driving frame-drum & war-tom percussion during Combat, Bosses & Phase II Escalation!
+    if ((this.mood === 'combat' || this.mood === 'boss' || this.mood === 'boss_p2') && (beat % 2 === 0 || (this.mood === 'boss' && beat === 7) || this.mood === 'boss_p2')) {
+      this.playDrumPulse(now, beat === 0 ? 88 : beat === 4 ? 72 : 56);
     }
 
     this.stepIndex++;
@@ -584,5 +624,30 @@ export class AudioEngine {
   playBossRoar(): void {
     this.playTone(95, 36, 0.65, 'sawtooth', 0.24);
     this.playNoise(0.55, 420, 'lowpass', 0.26);
+  }
+
+  playStaminaEmpty(pan = 0): void {
+    // Tactile dull hollow click when trying to swing/dash out of stamina!
+    this.playTone(155, 95, 0.07, 'triangle', 0.14, 0, pan);
+  }
+
+  playEnemyDeath(isBoss = false, pan = 0): void {
+    if (isBoss) {
+      this.playTone(220, 48, 0.72, 'sawtooth', 0.28, 0, pan);
+      this.playNoise(0.5, 650, 'lowpass', 0.28, pan);
+      this.playQuestChime();
+    } else {
+      this.playTone(240, 74, 0.16, 'triangle', 0.18, 0, pan);
+      this.playNoise(0.14, 1100, 'bandpass', 0.14, pan);
+    }
+  }
+
+  playLootPickup(rare = false, pan = 0): void {
+    if (rare) {
+      this.playTone(587.33, 880, 0.14, 'triangle', 0.22, 0, pan);
+      this.playTone(880, 1174.66, 0.22, 'sine', 0.2, 0.08, pan);
+    } else {
+      this.playTone(660, 990, 0.09, 'sine', 0.14, 0, pan);
+    }
   }
 }

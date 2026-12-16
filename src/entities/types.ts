@@ -40,6 +40,7 @@ export type PlayerActionState =
   | 'attack'
   | 'dash'
   | 'parry'
+  | 'parry_recovery'
   | 'skill'
   | 'hurt'
   | 'downed'
@@ -52,6 +53,8 @@ export interface PlayerEntity {
   isRemote: boolean;
   x: number;
   y: number;
+  prevX?: number;
+  prevY?: number;
   vx: number;
   vy: number;
   facingX: number;
@@ -139,6 +142,8 @@ export interface EnemyEntity {
   pvpWeapon?: WeaponId;
   x: number;
   y: number;
+  prevX?: number;
+  prevY?: number;
   homeX: number;
   homeY: number;
   vx: number;
@@ -173,6 +178,12 @@ export interface EnemyEntity {
   pathGoalY?: number;
   pathTimer?: number;
   kilnShieldActive?: boolean;
+  submerged?: boolean;
+  retreatTimer?: number;
+  retreatCooldown?: number;
+  beamSweepTimer?: number;
+  beamSweepDir?: number;
+  lastElementApplierId?: string;
   status: StatusEffects;
   animTime: number;
   team: number; // 1 = Hostile monsters, 2 = Neutral wildlife, 10+ = PvP AI bot
@@ -198,6 +209,8 @@ export interface PetEntity {
   focus: number;
   x: number;
   y: number;
+  prevX?: number;
+  prevY?: number;
   vx: number;
   vy: number;
   facingX: number;
@@ -286,6 +299,7 @@ export interface DefenseNode {
   maxHp: number;
   cooldown: number;
   level: number;
+  fortified?: boolean;
 }
 
 export interface Projectile {

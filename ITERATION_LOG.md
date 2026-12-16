@@ -126,3 +126,28 @@
   - Fixed Sigil-Board ownership borders (Cobalt Blue vs Crimson Red + gold tier stars), aligned Siege spawns to NW/NE/SW/SE blueprint arrows, widened Spike Barricade collision (`1.05`), added Bram's Forge sub-tabs & explicit `Slot 1 / Slot 2` equip buttons, 2-step `Reset Save` confirmation, Colorblind Mode & Reduced Flash toggles, outer-rail mobile compass + visible weapon dock, complete pet elemental resistance triangle, Bramble/Water farm plot watering, and `'heavy'` + `setAim()` in `window.KINDLEFELL` & `dist/AGENTS.md`.
 - **Verification**: `bun run build && bun run test:playtest && bun run build` passed 100% (60 FPS, `dist/` `1.59 MB`, `saveBytes: 2632`, 0 console/page errors, 0 TS/CSS warnings, fresh `dist/screen1..3.jpg` with full-body centered Mire-Matriarch boss clash).
 - **Next**: Commit, push, and run Blind Critical Judge Cycle 7!
+- **Blind Critical Judge Cycle 7 (`01fe72a6`)**: **68.71 / 100** (ruthless zero-curve audit uncovering Mira/Kettle pixel overlap, mid-combat offscreen canvas GPU reallocation, remaining `c.ellipse()`/`ctx.stroke()` mixels, sawtooth terrain seams, uninterpolated 60Hz rendering, permanent `<28% HP` retreat wall-lock, stale `squadAggressors`, distance-blind boss melee whiffs, static Vesper beam, non-submerging Matriarch, invincible remote online co-op clients, permanently deleted Crucible oil barrels, solo-farmable Co-op Synergy, 2v1 PvP imbalance, infinite Barricade HP fortify exploit, single-bed harvest bug, unused Pet Battle `agility`, mobile HUD/toast overlaps, clipped Map button, and 4-icon Ending bar).
+
+### Cycle 8 — AAA Craft, 120Hz Interpolation, Boss Setpieces, Roguelite Boon Drafts & Illustrated Ending (`01:58 EST`)
+- **Zero Mixels, Pre-Allocated Buffers & Feathered Biome Seams (`scripts/build-assets.ts`, `renderer.ts`, `worldGen.ts`)**:
+  - Pre-allocated `sceneCanvas`, `emCanvas`, and `lightCanvas` ONCE on `resize()` at max zoom-out (`0.80x`) — zero mid-combat GPU texture reallocations.
+  - Eliminated ALL remaining smooth `c.ellipse()` and `ctx.stroke()` mixels (`drawPixelRing` across shadows, co-op rings, charge auras, parry halos, Phase II rings, boss shields, submerged silt vortex, persistent scorch/frost battle decals).
+  - Upgraded `drawTileEdgeTransitions` to 100% pixel-stepped multi-edge feathered biome fringe blending across grass/autumn/road/mud/crag/basalt/cobble/water.
+  - Repositioned `oakhaven_kettle` away from Mira's silhouette & refined Bram/Mira pixel portraits; added true Canvas2D `colorblindMode` palette recoloring.
+- **120Hz Render Interpolation & Combat Mastery (`types.ts`, `combat.ts`, `renderer.ts`, `game.ts`)**:
+  - Wired `SimClock` `alpha` (`renderAlpha`) + `prevX/prevY` across players, enemies, pets, and camera for buttery 120Hz/144Hz/240Hz motion.
+  - Added isometric melee aim-magnetism (`3.1` tiles), distance-checked melee parry stagger (`<= 3.6` tiles), dedicated `parry_recovery` state, direct-damage blazing lunge on Ember-Knives `Q` skill, out-of-stamina feedback (`playStaminaEmpty` + `LOW STM`), and **Temper +2 Weapon Mastery Perks** for all 4 weapons.
+- **Boss & Squad AI Overhaul (`ai.ts`, `worldGen.ts`)**:
+  - Fixed permanent `<28% HP` `retreat` wall-lock (`1.9s` duration + `9s` cooldown), live-incremented `squadAggressors`, wired real squad combos (Acolyte oil ignition, Vanguard screening).
+  - Distance-gated all 4 boss movesets, made Mire-Matriarch physically submerge (`e.submerged = true`, untargetable bubbling silt vortex) during Silt Dive, and made Vesper's Furnace Beam genuinely sweep `1.15 rad` across `0.68–0.82s`.
+  - Added stone aqueduct sluice channels + boulders at Flooded Mill and 4 Birchwoods roadside micro-encounters.
+- **Online Co-op, PvP & Roguelite Depth (`multiplayer.ts`, `game.ts`, `combat.ts`, `ui.ts`, `petBattle.ts`)**:
+  - Fixed Remote Online Co-op Invincibility (`player_hit` packet + synced enemy projectile damage), respawned Crucible oil barrels every round, upgraded co-op `ai_duel` to **2v2 Tag Team**, required distinct player appliers for Co-op Synergy, randomized default WebRTC room code, persisted P2–P4 loadouts in `SaveFileV1` (`extraPlayers`), and displayed P2 Flasks/Oil/Meal Buffs on HUD.
+  - Upgraded **Ashen Rifts** with **Hades-style Choose-1-of-3 Ember Boon Drafts** between waves + **Rift Overlord Mini-Boss** every 3rd Depth!
+  - Capped `reinforceBarricades` to 1× per barricade, added live `Raiders Left` Siege HUD counter, fixed single-bed `Harvest` button + in-world `[E]` bed planting/watering, wired `agility` into Pet Battle Crit & Dodge chance, and fixed Sigil-Board turn text spacing.
+- **Audio, Mobile HUD, Custom Ending Canvas & Agent Observability (`audio.ts`, `elements.ts`, `ui.ts`, `styles.css`, `bridge.ts`)**:
+  - Added **4 biome music motifs** (`mill`, `thornwatch`, `barrow`, `kiln`) + **Boss Phase II (`boss_p2`) escalation layer** + `playEnemyDeath`/`playStaminaEmpty`/`playLootPickup` + persistent ground scorch/frost battle decals.
+  - Fixed `08_mobile.png` overlaps & `modal_map.png` button clipping (`Fast Travel Here` 100% visible!), capped top-center HUD stacks, halted active Siege cleanly on Chapter I completion, added Title subtitle dark scrim, dynamic Gamepad glyphs, and built a **custom pixel-art HTML5 Canvas Chapter I Ending Scene** (`drawEndingSceneCanvas`).
+  - Expanded `window.KINDLEFELL.getState()` with `hazards`, `projectiles`, `defenseNodes`, `cardMatch`, and `petBattle`.
+- **Verification**: `bun run test:playtest && bun run build` passed 100% (60 FPS, `dist/` `1.60 MB`, `saveBytes: 2731`, 0 console/page errors, 0 TS/CSS warnings, fresh `dist/screen1..3.jpg`).
+- **Next**: Commit, push, and run Blind Critical Judge Cycle 8!

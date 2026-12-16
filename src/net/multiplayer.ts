@@ -62,6 +62,7 @@ export type NetProjectileDelta = {
   y: number;
   vx: number;
   vy: number;
+  damage?: number;
   color: string;
   team: number;
 };
@@ -84,7 +85,7 @@ export type NetWorldSyncPacket = {
 };
 
 export type NetCombatPacket = {
-  type: 'enemy_hit' | 'pvp_hit' | 'slash' | 'interact' | 'pvp_start' | 'pvp_end';
+  type: 'enemy_hit' | 'pvp_hit' | 'player_hit' | 'slash' | 'interact' | 'pvp_start' | 'pvp_end';
   targetId: string;
   damage: number;
   poise: number;

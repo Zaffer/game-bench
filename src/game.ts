@@ -99,6 +99,7 @@ interface SaveFileV1 {
     charm: CharmId | null;
     kills: number;
   };
+  extraPlayers?: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null }>;
   inventory: InventoryState;
   story: StoryState;
   cardDeck: string[];
@@ -172,8 +173,15 @@ export class KindlefellGame {
   private dayPhase = 0.28;
   private cameraX = 64;
   private cameraY = 65;
+  private prevCameraX = 64;
+  private prevCameraY = 65;
+  private renderAlpha = 1;
   private cameraZoom = 1;
   private shakeMag = 0;
+  private decals: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }> = [];
+  private activeRiftBoons: string[] = [];
+  private pendingRiftDraft: string[] | null = null;
+  private savedExtraPlayers: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null }> = [];
   private toastText = '';
   private toastTimer = 0;
   private bossBarkText = '';
@@ -215,7 +223,7 @@ export class KindlefellGame {
           if (en && en.hp > 0) {
             damageEnemy(this.makeCombatContext(), en, pkt.damage, pkt.poise, pkt.element as ElementType, 0, 0, null);
           }
-        } else if (pkt.type === 'pvp_hit') {
+        } else if (pkt.type === 'pvp_hit' || pkt.type === 'player_hit') {
           const localP = this.players[0];
           if (localP && (pkt.targetId === this.net.localPeerId || pkt.targetId === localP.id)) {
             damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType);
@@ -334,8 +342,8 @@ export class KindlefellGame {
                 vx: pd.vx,
                 vy: pd.vy,
                 radius: 0.3,
-                damage: 0,
-                poiseDamage: 0,
+                damage: pd.damage ?? 12,
+                poiseDamage: 12,
                 element: 'none',
                 team: pd.team,
                 ownerId: 'net',
@@ -548,6 +556,17 @@ export class KindlefellGame {
           } else this.showToast('No crops fully ripe yet!');
           this.ui.invalidateModal();
         },
+        harvestSingleCrop: (plotId) => {
+          const pl = this.world.farmPlots.find((x) => x.id === plotId);
+          if (pl && pl.growth >= 1) {
+            const msg = harvestPlot(pl, this.inventory);
+            if (msg) {
+              this.audio.playQuestChime();
+              this.showToast(msg);
+            }
+          }
+          this.ui.invalidateModal();
+        },
         petAction: (petId, act) => this.handlePetModalAction(petId, act),
         petBattleMove: (move) => {
           if (!this.petBattle) return;
@@ -595,18 +614,19 @@ export class KindlefellGame {
             this.showToast('Need 1 Iron-Wheat to fortify barricades! Plant Iron-Wheat in Oakhaven Farm.');
             return;
           }
-          const barricades = this.world.defenseNodes.filter((n) => n.kind === 'barricade');
-          if (barricades.length === 0) {
-            this.showToast('Build at least one Spike Barricade first!');
+          const unfortified = this.world.defenseNodes.filter((n) => n.kind === 'barricade' && !n.fortified);
+          if (unfortified.length === 0) {
+            this.showToast('All built Spike Barricades are already Iron-Wheat fortified (or build one first)!');
             return;
           }
           this.inventory.ironwheat -= 1;
-          for (const b of barricades) {
+          for (const b of unfortified) {
+            b.fortified = true;
             b.maxHp = Math.round(b.maxHp * 1.6);
             b.hp = b.maxHp;
           }
           this.audio.playParry();
-          this.showToast(`Fortified ${barricades.length} Spike Barricade(s) (+60% Max HP)!`);
+          this.showToast(`Fortified ${unfortified.length} Spike Barricade(s) (+60% Max HP cap)!`);
           this.ui.invalidateModal();
           this.saveNow(true);
         },
@@ -665,6 +685,19 @@ export class KindlefellGame {
         joinWebRTC: (code) => this.net.connect(code, false),
         leaveWebRTC: () => this.net.disconnect(),
         launchRift: () => this.launchAshenRift(),
+        pickRiftBoon: (boonId) => {
+          if (!this.activeRiftBoons.includes(boonId)) this.activeRiftBoons.push(boonId);
+          if (boonId === 'boon_iron_heart') {
+            for (const pl of this.players) {
+              pl.maxHp += 30;
+              pl.hp = pl.maxHp;
+            }
+          }
+          this.pendingRiftDraft = null;
+          this.audio.playQuestChime();
+          this.showToast('Rift Ember Boon claimed! Unseal the next Depth whenever ready.');
+          this.ui.invalidateModal();
+        },
         chooseEnding: (choice) => this.completeChapterOne(choice),
         updateSetting: (k, v) => {
           this.settings[k] = v;
@@ -751,6 +784,7 @@ export class KindlefellGame {
     p0.loadout = s.player.loadout;
     p0.runes = s.player.runes;
     p0.kills = s.player.kills;
+    this.savedExtraPlayers = s.extraPlayers ?? [];
     this.inventory = { ...this.createInitialInventory(), ...s.inventory };
     this.story = { ...createInitialStory(), ...s.story };
     if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
@@ -805,6 +839,12 @@ export class KindlefellGame {
         charm: p0.charm,
         kills: p0.kills,
       },
+      extraPlayers: this.players.slice(1).filter((p) => !p.isRemote).map((p) => ({
+        slot: p.slot,
+        loadout: p.loadout,
+        runes: p.runes,
+        charm: p.charm,
+      })),
       inventory: this.inventory,
       story: this.story,
       cardDeck: this.cardDeck,
@@ -889,8 +929,21 @@ export class KindlefellGame {
     const p0 = this.players[0];
     const slot = this.players.length;
     const np = createPlayer(slot, `Warden P${slot + 1}`, p0.x + 1.4, p0.y + 0.6, false);
-    np.loadout = slot === 1 ? ['emberknives', 'stormsling'] : slot === 2 ? ['halberd', 'ashblade'] : ['stormsling', 'ashblade'];
-    np.runes = ['frost_aegis'];
+    const savedExtra = this.savedExtraPlayers.find((ep) => ep.slot === slot);
+    if (savedExtra) {
+      np.loadout = savedExtra.loadout;
+      np.runes = savedExtra.runes;
+      np.charm = savedExtra.charm;
+      if (np.charm === 'charm_oak') {
+        np.maxHp = 165;
+        np.hp = 165;
+        np.maxPotions = 4;
+        np.potions = 4;
+      }
+    } else {
+      np.loadout = slot === 1 ? ['emberknives', 'stormsling'] : slot === 2 ? ['halberd', 'ashblade'] : ['stormsling', 'ashblade'];
+      np.runes = ['frost_aegis'];
+    }
     this.players.push(np);
     if (slot === 1 && this.input.connectedGamepads < 2) {
       this.settings.p2KeyboardSplit = true;
@@ -938,6 +991,10 @@ export class KindlefellGame {
       audio: this.audio,
       onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
       onHitstop: (s) => this.clock.triggerHitstop(s),
+      onSpawnDecal: (x, y, kind) => {
+        this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
+        if (this.decals.length > 24) this.decals.shift();
+      },
       damageEnemy: (e, d, po, el, kx, ky) => damageEnemy(combat, e, d, po, el, kx, ky, this.players[0]),
       damagePlayer: (p, d, el) => damagePlayer(combat, p, d, el),
     };
@@ -978,6 +1035,11 @@ export class KindlefellGame {
           { id: `lt_${this.lootSeq++}`, x: x + 0.3, y, kind: 'ember', amount: 10, label: '+10 Embers', life: 45 }
         );
       },
+      onSpawnDecal: (x, y, kind) => {
+        this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
+        if (this.decals.length > 24) this.decals.shift();
+      },
+      riftBoons: this.activeRiftBoons,
       onNetHit: (kind, targetId, dmg, poise, el) => {
         if (this.net.connected) {
           this.net.broadcastCombat({
@@ -1014,7 +1076,7 @@ export class KindlefellGame {
     const rawDt = Math.min((nowMs - this.lastFrameMs) / 1000, 0.05);
     this.lastFrameMs = nowMs;
 
-    this.clock.step(
+    this.renderAlpha = this.clock.step(
       rawDt,
       (dt) => this.simTick(dt),
       () => {
@@ -1028,6 +1090,24 @@ export class KindlefellGame {
   }
 
   private simTick(dt: number): void {
+    // Snapshot previous tick positions for silky 120Hz/144Hz render interpolation!
+    this.prevCameraX = this.cameraX;
+    this.prevCameraY = this.cameraY;
+    for (const pl of this.players) {
+      pl.prevX = pl.x;
+      pl.prevY = pl.y;
+    }
+    for (const en of this.world.enemies) {
+      if (en.hp > 0) {
+        en.prevX = en.x;
+        en.prevY = en.y;
+      }
+    }
+    for (const pt of this.pets) {
+      pt.prevX = pt.x;
+      pt.prevY = pt.y;
+    }
+
     this.audio.tickMusic(dt);
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     if (this.toastTimer <= 0) this.toastText = '';
@@ -1313,6 +1393,7 @@ export class KindlefellGame {
             y: Math.round(pr.y * 10) / 10,
             vx: Math.round(pr.vx * 10) / 10,
             vy: Math.round(pr.vy * 10) / 10,
+            damage: pr.damage,
             color: pr.color,
             team: pr.team,
           }));
@@ -1394,6 +1475,8 @@ export class KindlefellGame {
     }
     for (const pl of this.world.farmPlots) {
       if (pl.growth >= 1) consider(pl.x, pl.y, `Harvest ${CROPS[pl.crop!].name}`, 1.8);
+      else if (pl.crop && !pl.watered) consider(pl.x, pl.y, `Water ${CROPS[pl.crop].name}`, 1.8);
+      else if (!pl.crop) consider(pl.x, pl.y, 'Plant Sun-Berry (6🔥)', 1.8);
     }
     for (const dn of this.world.defenseNodes) {
       consider(dn.x, dn.y, dn.kind ? `${dn.label} (${DEFENSES[dn.kind].name} T${dn.level})` : `Build Defense · ${dn.label}`, 2.1);
@@ -1413,13 +1496,28 @@ export class KindlefellGame {
     }
 
     for (const pl of this.world.farmPlots) {
-      if (pl.growth >= 1 && dist(p.x, p.y, pl.x, pl.y) <= 2.0) {
+      if (dist(p.x, p.y, pl.x, pl.y) > 2.0) continue;
+      if (pl.growth >= 1) {
         const msg = harvestPlot(pl, this.inventory);
         if (msg) {
           this.audio.playQuestChime();
           this.showToast(msg);
           return;
         }
+      } else if (pl.crop && !pl.watered) {
+        pl.watered = true;
+        this.audio.playElement('water');
+        spawnBurstParticles(this.particles, pl.x, pl.y, '#96e8ff', 8, 1.5, true);
+        this.showToast(`Watered ${CROPS[pl.crop].name}!`);
+        return;
+      } else if (!pl.crop && this.inventory.embers >= 6) {
+        this.inventory.embers -= 6;
+        pl.crop = 'sunberry';
+        pl.growth = 0.05;
+        pl.watered = false;
+        this.audio.playUiClick();
+        this.showToast('Planted Sun-Berry in raised bed!');
+        return;
       }
     }
 
@@ -1597,21 +1695,25 @@ export class KindlefellGame {
     spawnBurstParticles(this.particles, e.x, e.y, e.isBoss ? '#ffe27a' : '#ff9c2a', e.isBoss ? 32 : 12, e.isBoss ? 4 : 2.4, true);
 
     if (e.isPvpBot) {
+      // Wait for ALL PvP bots in the round (supports balanced 2v2 co-op tag teams!)
+      const remainingBots = this.world.enemies.filter((x) => x.isPvpBot && x.hp > 0);
+      if (remainingBots.length > 0) return;
       this.pvp.scores[0]++;
       this.story.pvpWins++;
       this.inventory.embers += 25;
       this.audio.playQuestChime();
       if (this.pvp.scores[0] >= 2) {
-        this.showToast(`CRUCIBLE CHAMPION! Defeated ${e.name} (+25 Embers)!`);
+        this.showToast(`CRUCIBLE CHAMPION! Won Match (${this.pvp.scores[0]}-${this.pvp.scores[1]}) (+25 Embers)!`);
         this.endPvpMatch();
       } else {
         this.pvp.round++;
-        this.pvp.countdown = 2.4;
+        this.pvp.countdown = 2.2;
         this.pvp.suddenDeathTimer = 0;
         this.showToast(`Round won! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next round!`);
+        this.respawnCrucibleBarrels();
         setupPvpPositions(this.players, 'ai_duel');
         this.snapCameraToPlayers();
-        this.world.enemies.push(spawnPvpChampion(this.pvp.championId));
+        this.spawnPvpRoundBots();
       }
       return;
     }
@@ -1831,12 +1933,17 @@ export class KindlefellGame {
           else if (l.kind === 'wood') this.inventory.wood += l.amount;
           else if (l.kind === 'iron') this.inventory.iron += l.amount;
           else if (l.kind === 'card' && l.itemId) this.inventory.collectedCards.push(l.itemId);
-          this.audio.playUiClick();
+          this.audio.playLootPickup(l.kind === 'card');
           this.texts.push({ x: l.x, y: l.y - 0.5, text: l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.9 });
           this.loots.splice(i, 1);
           break;
         }
       }
+    }
+
+    for (let i = this.decals.length - 1; i >= 0; i--) {
+      this.decals[i].life -= dt;
+      if (this.decals[i].life <= 0) this.decals.splice(i, 1);
     }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -1898,8 +2005,13 @@ export class KindlefellGame {
       this.inventory.iron += 8;
       const prizeCard = SIGIL_CARDS[(this.story.riftDepth * 5) % SIGIL_CARDS.length];
       this.inventory.collectedCards.push(prizeCard.id);
+      // Hades-Style Roguelite Ember Boon Draft between Ashen Rift waves!
+      const allBoons = ['boon_twin_bolts', 'boon_blaze_dash', 'boon_titan_poise', 'boon_vampiric', 'boon_iron_heart'];
+      const available = allBoons.filter((b) => !this.activeRiftBoons.includes(b));
+      this.pendingRiftDraft = available.slice(0, 3);
       this.audio.playQuestChime();
-      this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! (+Embers, Slate: ${prizeCard.name})`);
+      this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! Choose an Ember Boon!`);
+      if (this.pendingRiftDraft.length > 0) this.openModal('rift');
       this.saveNow(true);
     }
   }
@@ -2022,6 +2134,8 @@ export class KindlefellGame {
   private launchSiege(endless: boolean): void {
     if (this.pvp.active) this.endPvpMatch();
     this.openModal(null);
+    this.bossBarkText = '';
+    this.bossBarkTimer = 0;
     this.hearthHp = this.hearthMaxHp;
     this.players.forEach((p, i) => {
       p.x = 64 + i;
@@ -2057,6 +2171,31 @@ export class KindlefellGame {
     }
   }
 
+  private respawnCrucibleBarrels(): void {
+    const spots: Array<[string, number, number]> = [
+      ['arena_oil_1', CRUCIBLE_CENTER.x - 3, CRUCIBLE_CENTER.y + 3],
+      ['arena_oil_2', CRUCIBLE_CENTER.x + 3, CRUCIBLE_CENTER.y - 3],
+    ];
+    for (const [id, x, y] of spots) {
+      if (!this.world.props.some((pr) => pr.id === id)) {
+        this.world.props.push({ id, kind: 'oilbarrel', x, y, solid: true, radius: 0.5, hp: 1 });
+      }
+    }
+  }
+
+  private spawnPvpRoundBots(): void {
+    const primary = spawnPvpChampion(this.pvp.championId);
+    this.world.enemies.push(primary);
+    // Balanced 2v2 Co-op Tag Team when 2+ Wardens enter Crucible AI Duel!
+    if (this.players.length >= 2) {
+      const partnerId = this.pvp.championId === 'champ_lyra' ? 'champ_torg' : 'champ_lyra';
+      const partner = spawnPvpChampion(partnerId);
+      partner.x = CRUCIBLE_CENTER.x + 3.2;
+      partner.y = CRUCIBLE_CENTER.y + 2.2;
+      this.world.enemies.push(partner);
+    }
+  }
+
   private startPvpMatch(mode: 'ai_duel' | 'local_pvp', champId?: string): void {
     const isOnlinePvp = mode === 'local_pvp' && this.net.connected && this.net.peers.size > 0;
     if (mode === 'local_pvp' && !isOnlinePvp && this.players.length < 2) {
@@ -2070,7 +2209,10 @@ export class KindlefellGame {
     this.pvp.countdown = 1.6;
     this.pvp.suddenDeathTimer = 0;
     this.pvp.scores = [0, 0];
+    this.bossBarkText = '';
+    this.bossBarkTimer = 0;
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
+    this.respawnCrucibleBarrels();
     if (isOnlinePvp) {
       this.players[0].team = 0;
       this.players[0].x = CRUCIBLE_CENTER.x - 3.5;
@@ -2083,7 +2225,7 @@ export class KindlefellGame {
     }
     this.snapCameraToPlayers();
     if (mode === 'ai_duel') {
-      this.world.enemies.push(spawnPvpChampion(this.pvp.championId));
+      this.spawnPvpRoundBots();
     }
     this.openModal(null);
     this.audio.playWarHorn();
@@ -2126,7 +2268,7 @@ export class KindlefellGame {
       p.hp = p.maxHp;
     });
     this.snapCameraToPlayers();
-    const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'brute'] as const;
+    const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'cinder_golem', 'ash_slinger'] as const;
     const count = 4 + depth;
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count;
@@ -2137,11 +2279,24 @@ export class KindlefellGame {
         })
       );
     }
+    if (depth % 3 === 0) {
+      const overlord = createEnemy('cinder_golem', 24, 104, `sq_rift_boss_${depth}`, { isRift: true, scale: 1.55 + depth * 0.15 });
+      overlord.name = `Rift Overlord (Depth ${depth})`;
+      overlord.isBoss = true;
+      this.world.enemies.push(overlord);
+    }
     this.audio.playWarHorn();
     this.showToast(`ASHEN RIFT DEPTH ${depth} UNSEALED!`);
   }
 
   completeChapterOne(choice: 'rekindle' | 'cinder_crown'): void {
+    // Cleanly halt any active Dusk-Tide Siege or boss bark so the Chapter I Finale is serene & unobstructed!
+    this.story.siegeActive = false;
+    this.world.enemies = this.world.enemies.filter((e) => !e.isRaider);
+    this.bossBarkText = '';
+    this.bossBarkTimer = 0;
+    this.toastText = '';
+    this.toastTimer = 0;
     this.story.vesperDefeated = true;
     this.story.storyCompleted = true;
     this.story.endingChoice = choice;
@@ -2175,7 +2330,7 @@ export class KindlefellGame {
 
     const boss = this.findActiveBoss();
     if (boss) {
-      this.audio.setMood('boss');
+      this.audio.setMood(boss.phase === 2 ? 'boss_p2' : 'boss');
       return;
     }
     const fighting = this.world.enemies.some((e) => e.hp > 0 && !e.isWildlife && dist(p0.x, p0.y, e.x, e.y) < 10.5);
@@ -2183,6 +2338,8 @@ export class KindlefellGame {
       this.audio.setMood('combat');
     } else if (biome === 'oakhaven') {
       this.audio.setMood('hearth');
+    } else if (biome === 'mill' || biome === 'thornwatch' || biome === 'barrow' || biome === 'kiln') {
+      this.audio.setMood(biome);
     } else {
       this.audio.setMood('explore');
     }
@@ -2220,6 +2377,9 @@ export class KindlefellGame {
     const shakeX = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
     const shakeY = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
 
+    const camX = this.modal === 'title' ? 66.2 : lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
+    const camY = this.modal === 'title' ? 62.2 : lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
+
     this.renderer.render({
       time: this.clock.elapsed,
       dayPhase: this.dayPhase,
@@ -2243,9 +2403,14 @@ export class KindlefellGame {
       story: this.story,
       pvpActive: this.pvp.active,
       hideWorldOverlays: this.modal === 'title' || this.modal === 'cards' || this.modal === 'ending',
+      hasActiveToast: Boolean(this.toastText || this.bossBarkText),
+      colorblindMode: this.settings.colorblindMode,
+      reducedFlash: this.settings.reducedFlash,
+      decals: this.decals,
+      alpha: this.renderAlpha,
       currentBiome: biome,
-      cameraX: this.modal === 'title' ? 66.2 : this.cameraX,
-      cameraY: this.modal === 'title' ? 62.2 : this.cameraY,
+      cameraX: camX,
+      cameraY: camY,
       cameraZoom: this.cameraZoom,
       shakeX,
       shakeY,
@@ -2281,6 +2446,9 @@ export class KindlefellGame {
       activeBoss: this.findActiveBoss(),
       hearthHp: this.hearthHp,
       hearthMaxHp: this.hearthMaxHp,
+      raidersRemaining: this.story.siegeActive ? this.world.enemies.filter((e) => e.isRaider && e.hp > 0).length : undefined,
+      activeRiftBoons: this.activeRiftBoons,
+      pendingRiftDraft: this.pendingRiftDraft,
       inventory: this.inventory,
       story: this.story,
       farmPlots: this.world.farmPlots,
@@ -2368,6 +2536,13 @@ export class KindlefellGame {
               dist: Math.round(dist(p0.x, p0.y, pr.x, pr.y) * 10) / 10,
             })),
           landmarks: this.world.landmarks.map((l) => ({ id: l.id, name: l.name, x: l.x, y: l.y })),
+          hazards: this.hazards.map((h) => ({ kind: h.kind, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, radius: h.radius })),
+          projectiles: this.projectiles.map((pr) => ({ x: Math.round(pr.x * 10) / 10, y: Math.round(pr.y * 10) / 10, team: pr.team })),
+          defenseNodes: this.world.defenseNodes.map((d) => ({ id: d.id, label: d.label, kind: d.kind, hp: Math.round(d.hp), level: d.level })),
+          cardMatch: this.cardMatch ? { turn: this.cardMatch.turn, finished: this.cardMatch.finished, winner: this.cardMatch.winner } : null,
+          petBattle: this.petBattle
+            ? { turn: this.petBattle.turn, petHp: this.petBattle.petHp, rivalHp: this.petBattle.rival.hp, finished: this.petBattle.finished, won: this.petBattle.won }
+            : null,
           fps: this.clock.fps,
           saveBytes: getSaveSizeBytes(),
         };

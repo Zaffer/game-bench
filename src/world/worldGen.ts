@@ -399,7 +399,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'cottage_forge', kind: 'cottage', x: 58, y: 58, solid: true, radius: 1.6 },
     { id: 'cottage_tavern', kind: 'cottage', x: 70, y: 58, solid: true, radius: 1.6 },
     { id: 'oakhaven_anvil', kind: 'anvil', x: 59.5, y: 61.5, solid: true, radius: 0.7, interactable: 'forge', label: 'Bram’s Forge' },
-    { id: 'oakhaven_kettle', kind: 'kettle', x: 68.5, y: 61.5, solid: true, radius: 0.7, interactable: 'cook', label: 'Hearth Kettle & Farm' },
+    { id: 'oakhaven_kettle', kind: 'kettle', x: 67.4, y: 59.8, solid: true, radius: 0.7, interactable: 'cook', label: 'Hearth Kettle & Farm' },
     { id: 'oakhaven_sign', kind: 'signpost', x: 66.2, y: 73.5, solid: true, radius: 0.4, interactable: 'map', label: 'Valley Signpost (Surveyor Map)' },
     { id: 'crucible_brazier', kind: 'brazier_on', x: 73, y: 69, solid: true, radius: 0.6, interactable: 'pvp', label: 'Crucible Ring Gate (PvP Arena)' }
   );
@@ -540,7 +540,12 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'oak_banner_1', kind: 'banner', x: 69.2, y: 61.2, solid: false, radius: 0.35 }
   );
 
-  // Landmark 1: The Flooded Mill (NW 24,26)
+  // Landmark 1: The Flooded Mill (NW 24,26) — Framed with stone aqueduct sluice channels!
+  for (let mx = 17; mx <= 29; mx++) {
+    setTile(mx, 21, 'mire');
+    setTile(mx, 22, 'cobble');
+  }
+  for (let my = 20; my <= 32; my++) setTile(18, my, 'mire');
   const valveSpots: Array<[number, number]> = [
     [17, 22],
     [29, 19],
@@ -563,6 +568,8 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
   });
   props.push(
     { id: 'mill_waterwheel', kind: 'waterwheel', x: 22, y: 20, solid: true, radius: 1.6 },
+    { id: 'mill_boulder_1', kind: 'boulder', x: 16, y: 26, solid: true, radius: 0.65 },
+    { id: 'mill_boulder_2', kind: 'boulder', x: 30, y: 27, solid: true, radius: 0.65 },
     { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 24, solid: true, radius: 0.5, hp: 1 },
     { id: 'mill_oil_2', kind: 'oilbarrel', x: 27, y: 28, solid: true, radius: 0.5, hp: 1 },
     { id: 'mill_crate_1', kind: 'crate', x: 26, y: 22, solid: true, radius: 0.5, hp: 1 }
@@ -780,6 +787,18 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       }
     }
   }
+
+  // Frontier Roadside Micro-Encounters (ruined ranger camps, bonus caches & oil ambush traps across Birchwoods!)
+  props.push(
+    { id: 'camp_chest_1', kind: 'chest', x: 47, y: 45, solid: true, radius: 0.55, interactable: 'chest', tag: 'camp_chest_1', label: 'Ranger Cache (Embers & Slate)' },
+    { id: 'camp_oil_1', kind: 'oilbarrel', x: 45, y: 49, solid: true, radius: 0.5, hp: 1 },
+    { id: 'camp_chest_2', kind: 'chest', x: 84, y: 48, solid: true, radius: 0.55, interactable: 'chest', tag: 'camp_chest_2', label: 'Deserter Supply Chest' },
+    { id: 'camp_oil_2', kind: 'oilbarrel', x: 81, y: 46, solid: true, radius: 0.5, hp: 1 },
+    { id: 'camp_fence_1', kind: 'fence', x: 60, y: 92, solid: false, radius: 0.4 },
+    { id: 'camp_wood_1', kind: 'woodpile', x: 65, y: 92, solid: false, radius: 0.4 },
+    { id: 'camp_boulder_1', kind: 'boulder', x: 42, y: 80, solid: true, radius: 0.6 },
+    { id: 'camp_boulder_2', kind: 'boulder', x: 88, y: 74, solid: true, radius: 0.6 }
+  );
 
   const guideBraziers: Array<[number, number]> = [
     [56, 56],

@@ -44,6 +44,11 @@ export interface RenderState {
   story: StoryState;
   pvpActive: boolean;
   hideWorldOverlays: boolean;
+  hasActiveToast?: boolean;
+  colorblindMode?: boolean;
+  reducedFlash?: boolean;
+  decals?: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }>;
+  alpha?: number;
   currentBiome: string;
   cameraX: number;
   cameraY: number;
@@ -133,9 +138,12 @@ export class IsoRenderer {
     this.vw = this.baseVw;
     this.vh = this.baseVh;
 
+    // Pre-allocate offscreen buffers at max zoom-out (0.80x) ONCE on resize — ZERO mid-combat GPU texture reallocations!
+    const maxVw = Math.ceil(this.baseVw / 0.8);
+    const maxVh = Math.ceil(this.baseVh / 0.8);
     for (const buf of [this.sceneCanvas, this.emCanvas, this.lightCanvas]) {
-      buf.width = this.vw;
-      buf.height = this.vh;
+      buf.width = maxVw;
+      buf.height = maxVh;
     }
     this.sceneCtx.imageSmoothingEnabled = false;
     this.emCtx.imageSmoothingEnabled = false;
@@ -154,31 +162,45 @@ export class IsoRenderer {
     };
   }
 
+  private drawPixelRing(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    fillCol: string | null,
+    strokeCol: string | null,
+    dash = false
+  ): void {
+    if (rx < 2 || ry < 1) return;
+    if (fillCol) {
+      ctx.fillStyle = fillCol;
+      for (let dy = -ry; dy <= ry; dy += 2) {
+        const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry + 0.01))));
+        if (span > 0) ctx.fillRect(cx - span, cy + dy, span * 2, 2);
+      }
+    }
+    if (strokeCol) {
+      ctx.fillStyle = strokeCol;
+      const pts = Math.max(16, Math.round((rx + ry) * 1.4));
+      for (let i = 0; i < pts; i++) {
+        if (dash && (i >> 1) % 2 === 1) continue;
+        const a = (Math.PI * 2 * i) / pts;
+        ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1);
+      }
+    }
+  }
+
   private drawContactShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, rx: number, ry: number): void {
-    ctx.save();
-    ctx.fillStyle = 'rgba(12, 8, 18, 0.44)';
-    ctx.beginPath();
-    ctx.ellipse(sx, sy + 1, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    this.drawPixelRing(ctx, sx, sy + 1, Math.round(rx), Math.max(2, Math.round(ry)), 'rgba(12, 8, 18, 0.44)', null);
   }
 
   render(st: RenderState): void {
     if (!this.atlas.ready || !this.atlas.diffuse) return;
-    // True Borderless Dynamic Co-op Camera Zoom (expands visible viewport — ZERO black letterbox bars!)
-    const zoom = clamp(st.cameraZoom || 1, 0.82, 1.0);
-    const targetVw = Math.round(this.baseVw / zoom);
-    const targetVh = Math.round(this.baseVh / zoom);
-    if (Math.abs(targetVw - this.vw) >= 4 || Math.abs(targetVh - this.vh) >= 4) {
-      this.vw = targetVw;
-      this.vh = targetVh;
-      for (const buf of [this.sceneCanvas, this.emCanvas, this.lightCanvas]) {
-        buf.width = this.vw;
-        buf.height = this.vh;
-      }
-      this.sceneCtx.imageSmoothingEnabled = false;
-      this.emCtx.imageSmoothingEnabled = false;
-    }
+    // True Borderless Dynamic Co-op & Boss Camera Zoom using pre-allocated buffers (ZERO reallocation hitches!)
+    const zoom = clamp(st.cameraZoom || 1, 0.8, 1.0);
+    this.vw = Math.min(this.sceneCanvas.width, Math.round(this.baseVw / zoom));
+    this.vh = Math.min(this.sceneCanvas.height, Math.round(this.baseVh / zoom));
 
     const sctx = this.sceneCtx;
     const ectx = this.emCtx;
@@ -267,7 +289,26 @@ export class IsoRenderer {
       }
     }
 
-    // 2. Ground Surface Hazards (Fire, Oil, Water, Frost, Thorns, Steam)
+    // 2. Persistent Battle Ground Decals (Blaze Scorch Marks & Frost Shatter Cracks!)
+    if (st.decals && st.decals.length > 0) {
+      for (const dc of st.decals) {
+        const p = worldToIso(dc.x, dc.y);
+        const sx = Math.round(p.x + ox);
+        const sy = Math.round(p.y + oy);
+        if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
+        const a = clamp((dc.life / dc.maxLife) * 0.65, 0, 0.65);
+        sctx.save();
+        sctx.globalAlpha = a;
+        if (dc.kind === 'scorch') {
+          this.drawPixelRing(sctx, sx, sy, 14, 7, '#1a1216', '#3d221c', true);
+        } else {
+          this.drawPixelRing(sctx, sx, sy, 13, 6, 'rgba(138,216,255,0.22)', '#c5ecff', true);
+        }
+        sctx.restore();
+      }
+    }
+
+    // 2b. Ground Surface Hazards (Fire, Oil, Water, Frost, Thorns, Steam)
     for (const h of st.hazards) {
       const p = worldToIso(h.x, h.y);
       const sx = Math.round(p.x + ox);
@@ -683,9 +724,12 @@ export class IsoRenderer {
       });
     }
 
+    const alpha = clamp(st.alpha ?? 1, 0, 1);
     for (const pet of st.pets) {
       if (!pet.unlocked || (!pet.active && !pet.stationedAtBase)) continue;
-      const p = worldToIso(pet.x, pet.y);
+      const rx = pet.prevX !== undefined ? lerp(pet.prevX, pet.x, alpha) : pet.x;
+      const ry = pet.prevY !== undefined ? lerp(pet.prevY, pet.y, alpha) : pet.y;
+      const p = worldToIso(rx, ry);
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy);
       if (!isOnScreen(sx, sy, 36)) continue;
@@ -717,7 +761,9 @@ export class IsoRenderer {
     }
 
     for (const pl of st.players) {
-      const p = worldToIso(pl.x, pl.y);
+      const rx = pl.prevX !== undefined ? lerp(pl.prevX, pl.x, alpha) : pl.x;
+      const ry = pl.prevY !== undefined ? lerp(pl.prevY, pl.y, alpha) : pl.y;
+      const p = worldToIso(rx, ry);
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy);
       const facing = worldDirToFacing4(pl.facingX, pl.facingY);
@@ -745,13 +791,10 @@ export class IsoRenderer {
           }
           this.drawContactShadow(c, sx, sy, 8, 4);
           if (st.players.length > 1) {
-            c.save();
-            c.strokeStyle = ['#eb6c75', '#7db0eb', '#93ba6a', '#f5ce5b'][pl.slot % 4];
-            c.globalAlpha = 0.78;
-            c.beginPath();
-            c.ellipse(sx, sy + 1, 10, 5, 0, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
+            const pCols = st.colorblindMode
+              ? ['#4ce0ff', '#ffb347', '#f078e8', '#e6e2eb']
+              : ['#eb6c75', '#7db0eb', '#93ba6a', '#f5ce5b'];
+            this.drawPixelRing(c, sx, sy + 1, 10, 5, null, pCols[pl.slot % 4]);
           }
           if (pl.state === 'downed') {
             c.save();
@@ -765,30 +808,18 @@ export class IsoRenderer {
           } else {
             this.drawSprite(c, sp, sx, sy, pl.hurtFlash > 0);
             this.drawEmissive(em, sp, sx, sy);
-            // Pose-aware directional pixel-art weapon held cleanly in the Warden's hand (NO pasted icon sticker!)
             this.drawHeldWeapon(c, em, pl, sx, sy, st.time);
           }
-          // Glowing Hold-Charge Heavy Stance Aura!
+          // Glowing Pixel-Stepped Hold-Charge Heavy Stance Aura!
           if (pl.chargeRatio > 0) {
-            const cr = Math.round(10 + pl.chargeRatio * 7);
-            c.save();
-            c.strokeStyle = pl.chargeRatio >= 0.95 ? '#fff8d6' : '#ffae3b';
-            c.lineWidth = 1;
-            c.beginPath();
-            c.ellipse(sx, sy - 12, cr, Math.round(cr * 0.6), 0, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
+            const cr = Math.round(10 + pl.chargeRatio * 6);
+            this.drawPixelRing(c, sx, sy - 12, cr, Math.round(cr * 0.55), null, pl.chargeRatio >= 0.95 ? '#fff8d6' : '#ffae3b');
             em.fillStyle = '#ffe27a';
             em.fillRect(sx - 2, sy - 16, 4, 4);
           }
           if (pl.state === 'parry') {
-            c.save();
-            c.strokeStyle = '#ffe27a';
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.ellipse(sx, sy - 15, 13, 15, 0, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
+            this.drawPixelRing(c, sx, sy - 15, 13, 15, null, '#ffe27a');
+            this.drawPixelRing(em, sx, sy - 15, 13, 15, null, '#ffe27a', true);
           }
         },
       });
@@ -796,7 +827,9 @@ export class IsoRenderer {
 
     for (const e of st.enemies) {
       if (e.hp <= 0) continue;
-      const p = worldToIso(e.x, e.y);
+      const rx = e.prevX !== undefined ? lerp(e.prevX, e.x, alpha) : e.x;
+      const ry = e.prevY !== undefined ? lerp(e.prevY, e.y, alpha) : e.y;
+      const p = worldToIso(rx, ry);
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy);
       if (!isOnScreen(sx, sy, 90)) continue;
@@ -816,51 +849,54 @@ export class IsoRenderer {
       drawList.push({
         depth: e.x + e.y,
         draw: (c, em) => {
+          // Physically Submerged Silt-Dive State (Mire-Matriarch dives under black silt!)
+          if (e.submerged) {
+            const bub = Math.round(Math.sin(st.time * 18) * 2);
+            this.drawPixelRing(c, sx, sy + 1, 18 + bub, 9, 'rgba(65, 92, 48, 0.72)', st.colorblindMode ? '#4ce0ff' : '#a7d962', true);
+            this.drawPixelRing(em, sx, sy + 1, 14, 7, null, st.colorblindMode ? '#4ce0ff' : '#a7d962', true);
+            return;
+          }
           this.drawContactShadow(c, sx, sy, shR, Math.round(shR * 0.44));
           // Silhouette animation offsets for windup lean-back & stagger wobble!
           const poseX = e.aiState === 'staggered' ? Math.round(Math.sin(st.time * 38) * 1.8) : 0;
           const poseY = e.aiState === 'windup' ? -2 : 0;
 
-          // Boss Phase II pulsing ground aura ring!
+          // Boss Phase II pulsing pixel-stepped ground aura ring!
           if (e.isBoss && e.phase === 2) {
-            const pCol = e.kind === 'boss_revenant' ? '#8ad8ff' : e.kind === 'boss_matriarch' ? '#a7d962' : '#ff8a24';
-            c.save();
-            c.strokeStyle = pCol;
-            c.globalAlpha = 0.55 + Math.sin(st.time * 8) * 0.25;
-            c.lineWidth = 1.5;
-            c.beginPath();
-            c.ellipse(sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), 0, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
+            const pCol = st.colorblindMode
+              ? '#ffb347'
+              : e.kind === 'boss_revenant'
+                ? '#8ad8ff'
+                : e.kind === 'boss_matriarch'
+                  ? '#a7d962'
+                  : '#ff8a24';
+            this.drawPixelRing(c, sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), null, pCol);
+            this.drawPixelRing(em, sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), null, pCol, true);
           }
 
           this.drawSprite(c, sp, sx + poseX, sy + poseY, e.hurtFlash > 0 || (e.aiState === 'windup' && Math.floor(st.time * 16) % 2 === 0));
           this.drawEmissive(em, sp, sx + poseX, sy + poseY);
 
-          // In-World Visual Boss Shields (Silt Armor, Spectral Veil, Overheated Kiln Shield!)
+          // Crisp Pixel-Stepped In-World Visual Boss Shields (ZERO smooth vector mixels!)
           const hasSilt = e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
           const hasVeil = e.kind === 'boss_revenant' && st.story.barrowBraziersLit < 3;
           const hasKiln = e.kind === 'boss_vesper' && Boolean(e.kilnShieldActive);
           if (hasSilt || hasVeil || hasKiln) {
-            const shieldCol = hasSilt ? '#a7d962' : hasVeil ? '#96e8ff' : '#ff9c2a';
-            const rX = 24 + Math.sin(st.time * 5) * 1.5;
-            const rY = 26 + Math.cos(st.time * 5) * 1.5;
-            c.save();
-            c.strokeStyle = shieldCol;
-            c.globalAlpha = 0.72;
-            c.lineWidth = 1.5;
-            c.setLineDash([4, 3]);
-            c.beginPath();
-            c.ellipse(sx, sy - 24, rX, rY, 0, 0, Math.PI * 2);
-            c.stroke();
-            c.restore();
-            em.save();
-            em.strokeStyle = shieldCol;
-            em.globalAlpha = 0.35;
-            em.beginPath();
-            em.ellipse(sx, sy - 24, rX, rY, 0, 0, Math.PI * 2);
-            em.stroke();
-            em.restore();
+            const shieldCol = st.colorblindMode
+              ? hasSilt
+                ? '#4ce0ff'
+                : hasVeil
+                  ? '#f078e8'
+                  : '#ffb347'
+              : hasSilt
+                ? '#a7d962'
+                : hasVeil
+                  ? '#96e8ff'
+                  : '#ff9c2a';
+            const rX = Math.round(23 + Math.sin(st.time * 5) * 1.5);
+            const rY = Math.round(25 + Math.cos(st.time * 5) * 1.5);
+            this.drawPixelRing(c, sx, sy - 24, rX, rY, null, shieldCol, true);
+            this.drawPixelRing(em, sx, sy - 24, rX, rY, null, shieldCol, true);
           }
 
           const topY = sy - (e.isBoss ? 62 : e.kind === 'brute' ? 46 : 38);
@@ -1011,7 +1047,7 @@ export class IsoRenderer {
     isoY: number,
     time: number
   ): void {
-    // Soften jagged transitions along cobble curbs, shorelines, and grass-to-road edges!
+    // 100% Pixel-Stepped Isometric Biome Fringe Blending (eliminates sawtooth diamond zig-zags & smooth vector strokes!)
     const get = (x: number, y: number): TileKind =>
       x < 0 || y < 0 || x >= WORLD_SIZE || y >= WORLD_SIZE ? kind : tiles[y * WORLD_SIZE + x];
 
@@ -1020,73 +1056,51 @@ export class IsoRenderer {
     const nS = get(tx, ty + 1);
     const nE = get(tx + 1, ty);
 
-    // Water & Mire animated shoreline foam along land borders!
+    const drawPixelEdge = (x0: number, y0: number, x1: number, y1: number, col: string, step = 2, w = 2, h = 1) => {
+      ctx.fillStyle = col;
+      const count = Math.max(2, Math.floor(Math.abs(x1 - x0) / step));
+      for (let i = 1; i < count; i++) {
+        const t = i / count;
+        const jitter = ((tx * 7 + ty * 13 + i * 5) % 3) - 1;
+        ctx.fillRect(Math.round(lerp(x0, x1, t)), Math.round(lerp(y0, y1, t)) + jitter, w, h);
+      }
+    };
+
     if (kind === 'water' || kind === 'mire') {
-      const foam = kind === 'water' ? 'rgba(182, 234, 248, 0.55)' : 'rgba(167, 217, 98, 0.42)';
+      const foam = kind === 'water' ? '#b6eaf8' : '#a7d962';
       const wave = Math.sin(time * 3 + tx + ty) > 0 ? 1 : 0;
-      ctx.strokeStyle = foam;
-      ctx.lineWidth = 1;
-      if (nN !== kind && nN !== 'bridge') {
-        ctx.beginPath();
-        ctx.moveTo(isoX, isoY - 7 + wave);
-        ctx.lineTo(isoX + 14, isoY + wave);
-        ctx.stroke();
-      }
-      if (nW !== kind && nW !== 'bridge') {
-        ctx.beginPath();
-        ctx.moveTo(isoX, isoY - 7 + wave);
-        ctx.lineTo(isoX - 14, isoY + wave);
-        ctx.stroke();
-      }
+      if (nN !== kind && nN !== 'bridge') drawPixelEdge(isoX, isoY - 7 + wave, isoX + 15, isoY + wave, foam, 3, 2, 1);
+      if (nW !== kind && nW !== 'bridge') drawPixelEdge(isoX, isoY - 7 + wave, isoX - 15, isoY + wave, foam, 3, 2, 1);
       return;
     }
 
-    // Stone curb trim separating cobble/barrow plazas from grass/road!
     if (kind === 'cobble' || kind === 'barrow') {
-      ctx.strokeStyle = 'rgba(215, 209, 214, 0.35)';
-      ctx.lineWidth = 1;
-      if (nN !== kind) {
-        ctx.beginPath();
-        ctx.moveTo(isoX, isoY - 8);
-        ctx.lineTo(isoX + 16, isoY);
-        ctx.stroke();
-      }
-      if (nW !== kind) {
-        ctx.beginPath();
-        ctx.moveTo(isoX, isoY - 8);
-        ctx.lineTo(isoX - 16, isoY);
-        ctx.stroke();
-      }
-      if (nS !== kind) {
-        ctx.strokeStyle = 'rgba(26, 43, 32, 0.45)';
-        ctx.beginPath();
-        ctx.moveTo(isoX - 15, isoY);
-        ctx.lineTo(isoX, isoY + 8);
-        ctx.stroke();
-      }
-      if (nE !== kind) {
-        ctx.strokeStyle = 'rgba(26, 43, 32, 0.45)';
-        ctx.beginPath();
-        ctx.moveTo(isoX + 15, isoY);
-        ctx.lineTo(isoX, isoY + 8);
-        ctx.stroke();
-      }
+      if (nN !== kind) drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY, '#a69faa', 2, 2, 1);
+      if (nW !== kind) drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY, '#a69faa', 2, 2, 1);
+      if (nS !== kind) drawPixelEdge(isoX - 15, isoY, isoX, isoY + 8, '#282330', 2, 2, 1);
+      if (nE !== kind) drawPixelEdge(isoX + 15, isoY, isoX, isoY + 8, '#282330', 2, 2, 1);
       return;
     }
 
-    // Organic grass/autumn overhang tufts softening dirt roads & mud borders!
-    if (kind === 'road' || kind === 'mud') {
-      if (nN === 'grass' || nN === 'autumn') {
-        ctx.fillStyle = nN === 'autumn' ? '#bf5724' : '#426942';
-        ctx.fillRect(isoX + 3, isoY - 6, 3, 2);
-        ctx.fillRect(isoX + 9, isoY - 3, 2, 2);
-      }
-      if (nW === 'grass' || nW === 'autumn') {
-        ctx.fillStyle = nW === 'autumn' ? '#bf5724' : '#426942';
-        ctx.fillRect(isoX - 6, isoY - 6, 3, 2);
-        ctx.fillRect(isoX - 11, isoY - 3, 2, 2);
-      }
-    }
+    // Organic feathered pixel tufts blending ALL natural terrain seams (road, mud, autumn, grass, crag, basalt)!
+    const fringeColor = (nb: TileKind): string | null => {
+      if (nb === kind || nb === 'wall' || nb === 'palisade' || nb === 'bridge') return null;
+      if (nb === 'grass') return '#3d633d';
+      if (nb === 'autumn') return '#8c4b24';
+      if (nb === 'road') return '#7a593d';
+      if (nb === 'mud') return '#4d3629';
+      if (nb === 'crag') return '#5c5866';
+      if (nb === 'basalt') return '#2e2736';
+      return null;
+    };
+    const cN = fringeColor(nN);
+    const cW = fringeColor(nW);
+    const cS = fringeColor(nS);
+    const cE = fringeColor(nE);
+    if (cN) drawPixelEdge(isoX + 1, isoY - 7, isoX + 14, isoY - 1, cN, 3, 3, 2);
+    if (cW) drawPixelEdge(isoX - 1, isoY - 7, isoX - 14, isoY - 1, cW, 3, 3, 2);
+    if (cS) drawPixelEdge(isoX - 13, isoY + 1, isoX - 1, isoY + 7, cS, 4, 2, 2);
+    if (cE) drawPixelEdge(isoX + 13, isoY + 1, isoX + 1, isoY + 7, cE, 4, 2, 2);
   }
 
   private drawHeldWeapon(
@@ -1432,8 +1446,8 @@ export class IsoRenderer {
       }
     }
 
-    // B. True Outer-Rim Compass Chevrons (hug the outer viewport border — ZERO mid-screen collisions with NPCs/Hearth!)
-    if (!st.pvpActive) {
+    // B. True Outer-Rim Compass Chevrons (hug viewport border — suppressed on narrow phones during top toasts!)
+    if (!st.pvpActive && !(isNarrow && st.hasActiveToast)) {
       const shortLabels: Record<string, string> = {
         mill: 'MILL',
         thornwatch: 'KEEP',
@@ -1497,8 +1511,8 @@ export class IsoRenderer {
           bx = bx < cw * 0.5 ? topCenterL - tw * 0.6 : topCenterR + tw * 0.6;
         }
         for (const nb of npcBoxes) {
-          if (Math.abs(bx - nb.x) < nb.w * 0.5 + tw * 0.5 + 8 * dpr && Math.abs(by - nb.y) < 26 * dpr) {
-            return; // Never draw a compass badge on top of an NPC nameplate!
+          if (Math.abs(bx - nb.x) < nb.w * 0.5 + tw * 0.5 + 16 * dpr && Math.abs(by - nb.y) < 42 * dpr) {
+            return; // Never draw a compass badge near an NPC nameplate or head!
           }
         }
         by = clamp(by, padTop, ch - padBot);
@@ -1533,7 +1547,8 @@ export class IsoRenderer {
           if (lm.id === 'thornwatch' && st.story.thornwatchReclaimed) continue;
           if (lm.id === 'barrow' && st.story.barrowUnlocked) continue;
           if (lm.id === 'kiln' && st.story.vesperDefeated) continue;
-          drawEdgeBadge(lm.x, lm.y, lm.smokeColor, shortLabels[lm.id] ?? 'WAY');
+          const cbColor: Record<string, string> = { mill: '#4ce0ff', thornwatch: '#ffb347', barrow: '#e6e2eb', kiln: '#f078e8' };
+          drawEdgeBadge(lm.x, lm.y, st.colorblindMode ? cbColor[lm.id] ?? '#ffe27a' : lm.smokeColor, shortLabels[lm.id] ?? 'WAY');
         }
       }
     }

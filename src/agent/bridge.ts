@@ -66,6 +66,11 @@ export interface AgentObservation {
     dist: number;
   }>;
   landmarks: Array<{ id: string; name: string; x: number; y: number }>;
+  hazards?: Array<{ kind: string; x: number; y: number; radius: number }>;
+  projectiles?: Array<{ x: number; y: number; team: number }>;
+  defenseNodes?: Array<{ id: string; label: string; kind: string | null; hp: number; level: number }>;
+  cardMatch?: { turn: number; finished: boolean; winner: number | 'draw' | null } | null;
+  petBattle?: { turn: number; petHp: number; rivalHp: number; finished: boolean; won: boolean } | null;
   fps: number;
   saveBytes: number;
 }

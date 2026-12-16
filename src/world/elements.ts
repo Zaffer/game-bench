@@ -21,6 +21,7 @@ export interface ChemistryContext {
   audio: AudioEngine;
   onCameraShake: (amount: number) => void;
   onHitstop: (sec: number) => void;
+  onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   damageEnemy: (e: EnemyEntity, dmg: number, poise: number, el: ElementType, kbX: number, kbY: number) => void;
   damagePlayer: (p: PlayerEntity, dmg: number, el: ElementType) => void;
 }
@@ -91,6 +92,7 @@ export function triggerBlazeExplosion(
   ctx.audio.playElement('explosion');
   ctx.onCameraShake(9);
   ctx.onHitstop(0.065);
+  ctx.onSpawnDecal?.(x, y, 'scorch');
   ctx.texts.push({
     x,
     y: y - 0.5,
@@ -210,6 +212,7 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): vo
   ctx.audio.playElement('frost');
   ctx.onCameraShake(7);
   ctx.onHitstop(0.075);
+  ctx.onSpawnDecal?.(e.x, e.y, 'frost');
   e.status.frosted = 0;
   ctx.texts.push({
     x: e.x,

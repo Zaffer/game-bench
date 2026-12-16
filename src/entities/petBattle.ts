@@ -137,11 +137,13 @@ export function executePetBattleMove(
   const rivalGuardMult = r.nextIntent === 'guard' ? 0.5 : 1.0;
 
   if (move === 'strike') {
-    const dmg = Math.max(6, Math.round((pet.power * 1.15 + pet.agility * 0.45) * buffMult * rivalGuardMult));
+    const critChance = Math.max(0.08, Math.min(0.35, 0.12 + (pet.agility - r.agility) * 0.025));
+    const isCrit = Math.random() < critChance;
+    const dmg = Math.max(6, Math.round((pet.power * 1.15 + pet.agility * 0.45) * buffMult * rivalGuardMult * (isCrit ? 1.45 : 1)));
     r.hp = Math.max(0, r.hp - dmg);
     battle.petFocus = Math.min(100, battle.petFocus + 28);
     battle.lastFlash = 'rival';
-    lines.push(`${pet.name} pounces for ${dmg} DMG! (+28 Focus)`);
+    lines.push(`${pet.name} pounces for ${dmg} DMG!${isCrit ? ' ★ AGI CRIT!' : ''} (+28 Focus)`);
   } else if (move === 'element') {
     if (battle.petFocus < 35) {
       lines.push(`Not enough Focus (need 35) — ${pet.name} uses Quick Strike instead!`);
@@ -227,16 +229,21 @@ export function executePetBattleMove(
     r.hp = Math.min(r.maxHp, r.hp + rheal);
     lines.push(`${r.name} held guard and caught its breath (+${rheal} HP).`);
   } else {
-    const raw = r.nextIntent === 'heavy' ? r.power * 1.55 : r.power * 1.0;
-    const guardCut = battle.petGuarding ? 0.35 : 1.0;
-    const incoming = Math.max(3, Math.round(raw * guardCut));
-    battle.petHp = Math.max(0, battle.petHp - incoming);
-    battle.lastFlash = 'pet';
-    lines.push(
-      r.nextIntent === 'heavy'
-        ? `${r.name} lunges with a HEAVY CHARGE for ${incoming} DMG!${battle.petGuarding ? ' (Blocked!)' : ''}`
-        : `${r.name} strikes back for ${incoming} DMG!`
-    );
+    const evadeChance = Math.max(0.04, Math.min(0.26, 0.06 + (pet.agility - r.agility) * 0.022));
+    if (!battle.petGuarding && Math.random() < evadeChance) {
+      lines.push(`${pet.name} nimbly DODGED ${r.name}’s attack! (High Agility!)`);
+    } else {
+      const raw = r.nextIntent === 'heavy' ? r.power * 1.55 : r.power * 1.0;
+      const guardCut = battle.petGuarding ? 0.35 : 1.0;
+      const incoming = Math.max(3, Math.round(raw * guardCut));
+      battle.petHp = Math.max(0, battle.petHp - incoming);
+      battle.lastFlash = 'pet';
+      lines.push(
+        r.nextIntent === 'heavy'
+          ? `${r.name} lunges with a HEAVY CHARGE for ${incoming} DMG!${battle.petGuarding ? ' (Blocked!)' : ''}`
+          : `${r.name} strikes back for ${incoming} DMG!`
+      );
+    }
   }
 
   // Check Defeat

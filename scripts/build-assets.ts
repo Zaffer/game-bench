@@ -1105,31 +1105,29 @@ function buildPetsAndNPCs(): void {
   mkNpc('bram', (f, c, em) => {
     const b = f;
     // Sturdy leather boots & legs
-    c.rect(11, 31, 5, 8, PAL.stone0);
-    c.rect(19, 31, 5, 8, PAL.stone0);
-    c.rect(12, 32, 3, 6, PAL.earth1);
-    c.rect(20, 32, 3, 6, PAL.earth1);
-    // Broad blacksmith chest (warm linen tunic + thick leather forge apron!)
-    c.rect(10, 17 + b, 15, 14, PAL.earth3);
-    c.rect(12, 18 + b, 11, 14, PAL.earth1); // leather apron
-    c.rect(13, 19 + b, 9, 11, PAL.earth2);
-    c.rect(12, 24 + b, 11, 2, PAL.gold2); // brass forge belt
-    // Muscular left & right arms clearly separated from torso!
-    c.rect(7, 18 + b, 4, 9, PAL.skin1);
-    c.rect(7, 18 + b, 3, 4, PAL.skin2);
-    c.rect(24, 18 + b, 4, 8, PAL.skin1);
-    c.rect(25, 18 + b, 3, 4, PAL.skin2);
+    c.rect(12, 31, 4, 8, PAL.stone0);
+    c.rect(19, 31, 4, 8, PAL.stone0);
+    c.rect(13, 32, 2, 6, PAL.earth1);
+    c.rect(20, 32, 2, 6, PAL.earth1);
+    // Tapered blacksmith shoulders & broad leather forge apron!
+    shadedEllipse(c, 18, 22 + b, 8, 6.5, PAL.earth1, PAL.earth2, PAL.earth3);
+    c.rect(12, 20 + b, 11, 12, PAL.earth1); // leather apron
+    c.rect(13, 21 + b, 9, 9, PAL.earth2);
+    c.rect(12, 25 + b, 11, 2, PAL.gold2); // brass forge belt
+    c.px(17, 25 + b, PAL.gold3);
+    // Rounded muscular arms
+    shadedEllipse(c, 9, 22 + b, 2.5, 4.5, PAL.skin1, PAL.skin2, PAL.skin3);
+    shadedEllipse(c, 26, 22 + b, 2.5, 4.5, PAL.skin1, PAL.skin2, PAL.skin3);
     // Left hand iron forge tongs with glowing ember tip
     c.line(8, 26 + b, 5, 31 + b, PAL.stone3);
     c.px(5, 31 + b, PAL.fire4);
     em.px(5, 31 + b, PAL.fire4);
-    // Distinct bearded blacksmith head + dark hair + expressive eyes
+    // Distinct bearded blacksmith head + dark hair + eye patch + expressive eye
     shadedEllipse(c, 18, 12 + b, 5, 5, PAL.skin1, PAL.skin2, PAL.skin3);
-    c.rect(13, 7 + b, 10, 3, PAL.earth1); // hair
-    c.rect(14, 14 + b, 8, 5, PAL.stone2); // thick iron-grey beard
-    c.rect(15, 15 + b, 6, 3, PAL.stone3);
-    c.px(15, 11 + b, PAL.ink);
-    c.px(20, 11 + b, PAL.ink);
+    shadedEllipse(c, 18, 9 + b, 5, 2.5, PAL.earth0, PAL.earth1, PAL.earth2);
+    shadedEllipse(c, 18, 16 + b, 4.5, 3, PAL.stone1, PAL.stone2, PAL.stone3); // sculpted iron-grey beard
+    c.rect(14, 11 + b, 3, 2, PAL.inkWarm); // signature one-eyed smith eyepatch!
+    c.px(20, 12 + b, PAL.ink);
     // Animated heavy forging hammer raising & striking!
     const hy = f === 0 ? 12 : 20;
     c.line(26, 24 + b, 30, hy + b, PAL.earth4);
@@ -1140,20 +1138,20 @@ function buildPetsAndNPCs(): void {
 
   mkNpc('mira', (f, c) => {
     const b = f;
-    // Boots & pleated indigo frontier ranger coat
+    // Tapered ranger boots & layered indigo surveyor cloak
     c.rect(13, 31, 3, 8, PAL.earth1);
     c.rect(19, 31, 3, 8, PAL.earth1);
     for (let y = 0; y < 15; y++)
       c.rect(13 - Math.floor(y * 0.16), 17 + y + b, 10 + Math.floor(y * 0.32), 1, y < 5 ? PAL.cobalt2 : PAL.cobalt1);
-    // Ranger mantle & cross-strap satchel
-    c.rect(11, 17 + b, 14, 4, PAL.cobalt3);
-    c.line(12, 18 + b, 22, 28 + b, PAL.earth4);
-    // Distinct arms
-    c.rect(9, 19 + b, 3, 8, PAL.cobalt2);
-    c.rect(23, 19 + b, 3, 7, PAL.cobalt2);
-    // Auburn hair + warm face
+    // Rounded ranger capelet & diagonal leather cross-strap
+    shadedEllipse(c, 18, 19 + b, 7.5, 3, PAL.cobalt1, PAL.cobalt2, PAL.cobalt3);
+    c.line(13, 18 + b, 22, 28 + b, PAL.earth4);
+    // Slim arms
+    c.rect(10, 20 + b, 3, 7, PAL.cobalt2);
+    c.rect(23, 20 + b, 3, 7, PAL.cobalt2);
+    // Sculpted auburn hair + warm face
     shadedEllipse(c, 18, 11 + b, 5, 5, PAL.autumn0, PAL.autumn2, PAL.autumn3);
-    c.rect(15, 10 + b, 6, 5, PAL.skin2);
+    shadedEllipse(c, 18, 12 + b, 3.2, 3, PAL.skin1, PAL.skin2, PAL.skin3);
     c.px(16, 12 + b, PAL.ink);
     c.px(19, 12 + b, PAL.ink);
     // Rolled surveyor parchment map

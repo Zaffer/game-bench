@@ -72,6 +72,7 @@ export interface UIActions {
   plantCrop: (plotId: string, crop: CropId) => void;
   waterAllCrops: () => void;
   harvestAllCrops: () => void;
+  harvestSingleCrop: (plotId: string) => void;
   petAction: (
     petId: string,
     act: 'pet' | 'feed' | 'train_pow' | 'train_agi' | 'train_foc' | 'activate' | 'station' | 'adopt' | 'spar'
@@ -99,6 +100,7 @@ export interface UIActions {
   joinWebRTC: (code: string) => void;
   leaveWebRTC: () => void;
   launchRift: () => void;
+  pickRiftBoon: (boonId: string) => void;
   chooseEnding: (choice: 'rekindle' | 'cinder_crown') => void;
   updateSetting: <K extends keyof SettingsData>(k: K, v: SettingsData[K]) => void;
   manualSave: () => void;
@@ -117,6 +119,9 @@ export interface UISnapshot {
   activeBoss: EnemyEntity | null;
   hearthHp: number;
   hearthMaxHp: number;
+  raidersRemaining?: number;
+  activeRiftBoons?: string[];
+  pendingRiftDraft?: string[] | null;
   inventory: InventoryState;
   story: StoryState;
   farmPlots: FarmPlot[];
@@ -166,6 +171,7 @@ export class GameUI {
   private selectedSeed: CropId = 'sunberry';
   private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' = 'all';
   private confirmResetSave = false;
+  private defaultRoomCode = `HEARTH-${Math.floor(100 + Math.random() * 900)}`;
 
   constructor(
     hudRoot: HTMLElement,
@@ -362,11 +368,14 @@ export class GameUI {
     const playersHtml = snap.players
       .map((p) => {
         const pw = WEAPONS[p.loadout[p.weaponIndex]];
+        const oilBadge =
+          p.bladeOil === 'fire' ? ' 🔥' : p.bladeOil === 'frost' ? ' ❄' : p.bladeOil === 'lightning' ? ' ⚡' : '';
+        const mealBadge = p.hearthBuffTimer > 0 || (p.loafBuffTimer ?? 0) > 0 ? ' 🍲' : '';
         return `
       <div class="hud-player-card">
         <div class="hud-player-header">
-          <span>${p.name}${p.state === 'downed' ? ' (DOWN)' : ''}</span>
-          <span style="color:${pw.color};font-size:10px">${p.slot > 0 ? pw.name : `🧪 ${p.potions}/${p.maxPotions}`}</span>
+          <span>${p.name}${p.state === 'downed' ? ' (DOWN)' : ''}${oilBadge}${mealBadge}</span>
+          <span style="color:${pw.color};font-size:10px">${p.slot > 0 ? `${pw.name} · 🧪${p.potions}` : `🧪 ${p.potions}/${p.maxPotions}`}</span>
         </div>
         <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((p.hp / p.maxHp) * 100)}%"></div></div></div>
         <div class="vial-row"><span class="vial-label">STM</span><div class="vial-track"><div class="vial-fill vial-stam" style="width:${Math.round((p.stamina / p.maxStamina) * 100)}%"></div></div></div>
@@ -396,9 +405,10 @@ export class GameUI {
     }
     if (snap.story.siegeActive) {
       const hPct = Math.max(0, Math.round((snap.hearthHp / snap.hearthMaxHp) * 100));
+      const raidersTag = snap.raidersRemaining !== undefined ? ` · ${snap.raidersRemaining} Raiders Left` : '';
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">OAKHAVEN HEARTH · DUSK-TIDE WAVE ${snap.story.siegeWave}</div>
+          <div class="hud-boss-name">OAKHAVEN HEARTH · DUSK-TIDE WAVE ${snap.story.siegeWave}${raidersTag}</div>
           <div class="vial-track" style="height:9px"><div class="vial-fill vial-eng" style="width:${hPct}%"></div></div>
         </div>`);
     }
@@ -411,10 +421,10 @@ export class GameUI {
           <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span>${cd}</div>
         </div>`);
     }
-    if (snap.bossBarkText) {
+    // Cap top-center stack to max 2 crisp items (NEVER 4 stacked overlays down dead-center!)
+    if (snap.bossBarkText && centerItems.length < 2) {
       centerItems.push(`<div class="hud-toast" style="border-color:#eb6c75;color:#ffd9c2">“${snap.bossBarkText}”</div>`);
-    }
-    if (snap.toastText) {
+    } else if (snap.toastText && centerItems.length < 2) {
       centerItems.push(`<div class="hud-toast">${snap.toastText}</div>`);
     }
 
@@ -449,7 +459,7 @@ export class GameUI {
               ? `<div class="hud-pet-pill">
                   <span>🐾 <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span>
                   <span style="color:#ff94a8">♥${activePet.affection}</span>
-                  ${isNarrow ? '' : '<span class="hud-key">C</span>'}
+                  ${isNarrow ? '' : `<span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`}
                 </div>`
               : ''
           }
@@ -487,7 +497,7 @@ export class GameUI {
             ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
           </div>
           <div class="hud-weapon-dock hud-key-legend" style="gap:7px;flex-wrap:wrap">
-            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">Shift+LMB</span> Heavy</span>
+            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'RT' : 'Shift+LMB/L'}</span> Heavy</span>
             <span><span class="hud-key">${g('dash')}</span> Dash</span>
             <span><span class="hud-key">${g('parry')}</span> Parry</span>
             <span><span class="hud-key">${g('skill')}</span> Skill</span>
@@ -628,7 +638,7 @@ export class GameUI {
           <span>Oakhaven Siege: <b>${snap.story.siegeCleared ? 'Survived ✓' : snap.story.siegeActive ? 'ACTIVE!' : 'Pending'}</b></span>
           <span>Furnace-Heart: <b>${snap.story.storyCompleted ? 'Decided ★' : snap.story.vesperDefeated ? 'Open!' : 'Sealed'}</b></span>
         </div>
-        <div class="map-canvas-wrap"><canvas id="parchment-map" width="384" height="384" style="cursor:pointer" title="Click any restored landmark pin to Fast Travel"></canvas></div>
+        <div class="map-canvas-wrap"><canvas id="parchment-map" width="320" height="320" style="cursor:pointer" title="Click any restored landmark pin to Fast Travel"></canvas></div>
         <div style="text-align:center;font-size:11px;color:var(--muted)">Click any restored landmark pin directly on the parchment to Fast Travel</div>
         ${cluesHtml}
         <div class="card-grid-2">${lmList}</div>
@@ -818,7 +828,7 @@ export class GameUI {
               </div>
               ${
                 pl.growth >= 1
-                  ? `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px" data-harvest-one="1">Harvest</button>`
+                  ? `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px" data-harvest-one="${pl.id}">Harvest</button>`
                   : !pl.crop
                     ? `<button class="btn" style="padding:5px 8px;font-size:11px" data-plant="${pl.id}:${this.selectedSeed}">Plant</button>`
                     : ''
@@ -882,7 +892,7 @@ export class GameUI {
       this.bind('#btn-water-all', () => this.actions.waterAllCrops());
       this.bind('#btn-harvest-all', () => this.actions.harvestAllCrops());
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-harvest-one]').forEach((b) => {
-        b.onclick = () => this.actions.harvestAllCrops();
+        b.onclick = () => this.actions.harvestSingleCrop(b.dataset.harvestOne!);
       });
       return;
     }
@@ -1241,7 +1251,7 @@ export class GameUI {
         `
         <div class="stat-bar">
           <span>Turn: <b style="color:${m.turn === 0 ? '#7db0eb' : '#eb6c75'}">${m.finished ? (m.winner === 0 ? 'VICTORY!' : m.winner === 1 ? 'DEFEAT' : 'DRAW') : m.turn === 0 ? 'Player 1' : m.opponentName}</b></span>
-          <span style="color:var(--gold)">${m.lastComboText}</span>
+          <span style="color:var(--gold)">· ${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
           <div class="sigil-hand"><b style="color:#7db0eb">Your Slates</b>${renderHand(0)}</div>
@@ -1345,7 +1355,7 @@ export class GameUI {
           <div class="item-title">Online Co-op & PvP (Peer-to-Peer WebRTC)</div>
           <div class="item-desc">Share a room code with friends to play co-op or Crucible PvP directly in Chrome—no server account needed.</div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
-            <input type="text" id="webrtc-code" value="${snap.net.roomCode || 'HEARTH-404'}" maxlength="16" style="width:150px" />
+            <input type="text" id="webrtc-code" value="${snap.net.roomCode || this.defaultRoomCode}" maxlength="16" style="width:150px" />
             <button class="btn btn-primary" id="webrtc-host">Host Room</button>
             <button class="btn" id="webrtc-join">Join Room</button>
             <button class="btn" id="webrtc-copy">Copy Code</button>
@@ -1375,20 +1385,47 @@ export class GameUI {
     }
 
     if (snap.modal === 'rift') {
+      const boonMeta: Record<string, { name: string; desc: string }> = {
+        boon_twin_bolts: { name: '★ Twin-Bolt Resonance', desc: 'Storm-Sling fires twin forked lightning bolts every 2nd shot!' },
+        boon_blaze_dash: { name: '🔥 Blaze-Step Trail', desc: 'Every Dash ignites a lingering ring of Cinder Fire beneath you!' },
+        boon_titan_poise: { name: '⚔ Titan Poise-Breaker', desc: '+45% Poise Break damage against Rift elites & bosses!' },
+        boon_vampiric: { name: '♥ Siphon of Ash', desc: 'Every strike against foes restores +2 HP to keep the run alive!' },
+        boon_iron_heart: { name: '🛡 Iron-Hearth Blessing', desc: '+30 Max HP & instant full heal for all active co-op Wardens!' },
+      };
+      const draft = snap.pendingRiftDraft ?? [];
+      const activeNames = (snap.activeRiftBoons ?? []).map((id) => boonMeta[id]?.name ?? id).join(' · ');
       wrap(
         'Ashen Rift Obelisk — Roguelite Gauntlet',
         `
         <div class="stat-bar">
           <span>Deepest Rift Cleared: <b>Depth ${snap.story.riftDepth}</b></span>
-          <span>Next Trial: <b>Depth ${snap.story.riftDepth + 1}</b></span>
+          <span>Active Boons: <b>${activeNames || 'None yet'}</b></span>
         </div>
-        <div class="item-card">
-          <div class="item-title">Unseal Rift Depth ${snap.story.riftDepth + 1}</div>
-          <div class="item-desc">Summons an elite, escalating wave of tactical squads right inside the Whispering Barrow. Rewards rich Embers, Iron, rare Sigil-Board slates, and Skill Runes!</div>
-          <button class="btn btn-primary" id="rift-go">Begin Rift Trial</button>
-        </div>
+        ${
+          draft.length > 0
+            ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Choose 1 Roguelite Ember Boon for Your Run!</h3>
+               <div class="card-grid-2">
+                 ${draft
+                   .map(
+                     (bid) => `<div class="item-card active">
+                       <div class="item-title" style="color:var(--gold)">${boonMeta[bid]?.name ?? bid}</div>
+                       <div class="item-desc">${boonMeta[bid]?.desc ?? ''}</div>
+                       <button class="btn btn-primary" data-pick-boon="${bid}">Claim Boon</button>
+                     </div>`
+                   )
+                   .join('')}
+               </div>`
+            : `<div class="item-card active">
+                 <div class="item-title">Unseal Rift Depth ${snap.story.riftDepth + 1}${(snap.story.riftDepth + 1) % 3 === 0 ? ' (★ RIFT OVERLORD BOSS!)' : ''}</div>
+                 <div class="item-desc">Summons an escalating wave of tactical squads inside the Whispering Barrow. Clear waves to draft Hades-style Roguelite Ember Boons, rare Sigil Slates & Boss Relics!</div>
+                 <button class="btn btn-primary" id="rift-go">Begin Rift Trial</button>
+               </div>`
+        }
       `
       );
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pick-boon]').forEach((b) => {
+        b.onclick = () => this.actions.pickRiftBoon(b.dataset.pickBoon!);
+      });
       this.bind('#rift-go', () => this.actions.launchRift());
       return;
     }
@@ -1400,14 +1437,8 @@ export class GameUI {
         snap.story.storyCompleted ? 'CHAPTER I COMPLETE — KINDLEFELL CHRONICLE' : 'The Cracked Furnace-Heart',
         snap.story.storyCompleted
           ? `
-          <div class="ending-diorama ${isGolden ? 'golden' : 'violet'}">
-            <div class="ending-sky-glow"></div>
-            <div class="ending-diorama-row">
-              ${this.portraitHtml('prop_hearth_0')}
-              ${this.portraitHtml('hero0_se_idle0')}
-              ${activePet ? this.portraitHtml(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`) : ''}
-              ${this.portraitHtml('prop_cottage')}
-            </div>
+          <div class="ending-diorama ${isGolden ? 'golden' : 'violet'}" style="padding:8px">
+            <canvas id="ending-scene-canvas" width="380" height="128" style="width:100%;max-width:620px;height:auto;image-rendering:pixelated;border-radius:3px;display:block;margin:0 auto"></canvas>
             <div class="ending-caption">${isGolden ? '★ THE GOLDEN HEARTH RESTORED ★' : '★ THE CINDER-CROWN CLAIMED ★'}</div>
           </div>
           <div class="item-card active">
@@ -1451,6 +1482,7 @@ export class GameUI {
           </div>
         `
       );
+      if (snap.story.storyCompleted) this.drawEndingSceneCanvas(isGolden, activePet);
       this.bind('#choose-rekindle', () => this.actions.chooseEnding('rekindle'));
       this.bind('#choose-crown', () => this.actions.chooseEnding('cinder_crown'));
       this.bind('#end-continue', () => this.actions.closeModal());
@@ -1534,6 +1566,83 @@ export class GameUI {
       bindRange('#s-sfx', 'sfxVolume');
       bindRange('#s-music', 'musicVolume');
       bindRange('#s-shake', 'screenShake');
+    }
+  }
+
+  private drawEndingSceneCanvas(isGolden: boolean, activePet: PetEntity | undefined): void {
+    const cv = this.modalRoot.querySelector<HTMLCanvasElement>('#ending-scene-canvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    const W = cv.width;
+
+    // 1. Hand-painted pixel-stepped twilight / golden dawn sky gradient
+    const skyBands = isGolden
+      ? ['#2d1f36', '#4a2a3d', '#753d34', '#ad5e34', '#d98a42', '#f2be6b']
+      : ['#110b1c', '#211338', '#3a1a59', '#5e277d', '#873ba3', '#b85cd6'];
+    const bandH = Math.ceil(78 / skyBands.length);
+    skyBands.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, i * bandH, W, bandH + 1);
+    });
+
+    // 2. Glowing celestial sun / Cinder-Eclipse moon + twinkling stars
+    ctx.fillStyle = isGolden ? '#fff3c4' : '#f2c4ff';
+    ctx.fillRect(184, 24, 16, 16);
+    ctx.fillStyle = isGolden ? 'rgba(255,210,110,0.28)' : 'rgba(200,110,240,0.28)';
+    ctx.fillRect(176, 16, 32, 32);
+    for (let i = 0; i < 24; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#fff6dc' : '#d8c4eb';
+      ctx.fillRect((i * 47 + 19) % W, (i * 17 + 7) % 42, 2, 2);
+    }
+
+    // 3. Distant Kindlefell Valley mountain ridge silhouettes
+    ctx.fillStyle = isGolden ? '#3c2938' : '#1d132b';
+    for (let x = 0; x < W; x += 4) {
+      const mh = Math.round(18 + Math.sin(x * 0.025) * 11 + Math.cos(x * 0.065) * 6);
+      ctx.fillRect(x, 78 - mh, 4, mh);
+    }
+
+    // 4. Oakhaven autumn meadow & flagstone plaza foreground
+    ctx.fillStyle = isGolden ? '#30472e' : '#241e30';
+    ctx.fillRect(0, 78, W, 50);
+    ctx.fillStyle = isGolden ? '#48633e' : '#332a42';
+    ctx.fillRect(0, 82, W, 12);
+    ctx.fillStyle = '#474252';
+    ctx.fillRect(92, 92, 196, 36);
+    ctx.fillStyle = '#5c5669';
+    for (let gx = 98; gx < 282; gx += 16) {
+      ctx.fillRect(gx, 96, 12, 8);
+      ctx.fillRect(gx + 6, 108, 12, 8);
+    }
+
+    // 5. Composite actual pixel-art atlas sprites onto the living Oakhaven plaza!
+    const drawAtlasSp = (name: string, x: number, y: number, scale = 1) => {
+      const f = this.atlas.get(name);
+      if (!f || !this.atlas.diffuse) return;
+      ctx.drawImage(
+        this.atlas.diffuse,
+        f.x,
+        f.y,
+        f.w,
+        f.h,
+        Math.round(x - f.ax * scale),
+        Math.round(y - f.ay * scale),
+        Math.round(f.w * scale),
+        Math.round(f.h * scale)
+      );
+    };
+    drawAtlasSp('prop_birch_0', 46, 102, 1.2);
+    drawAtlasSp('prop_pine', 332, 104, 1.2);
+    drawAtlasSp('prop_cottage', 274, 114, 1.15);
+    drawAtlasSp('prop_hearth_0', 142, 112, 1.15);
+    drawAtlasSp('hero0_se_idle0', 184, 114, 1.3);
+    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 214, 115, 1.35);
+
+    // 6. Floating celebratory golden/violet embers
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = isGolden ? '#ffe27a' : '#e69cff';
+      ctx.fillRect((i * 23 + 34) % W, 46 + ((i * 19) % 58), 2, 2);
     }
   }
 

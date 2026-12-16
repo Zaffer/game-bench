@@ -39,6 +39,32 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     e.alertTimer = Math.max(0, e.alertTimer - dt);
     if (e.evadeCooldown && e.evadeCooldown > 0) e.evadeCooldown = Math.max(0, e.evadeCooldown - dt);
     if (e.pathTimer && e.pathTimer > 0) e.pathTimer = Math.max(0, e.pathTimer - dt);
+    if (e.retreatCooldown && e.retreatCooldown > 0) e.retreatCooldown = Math.max(0, e.retreatCooldown - dt);
+
+    // Active Sweeping Molten Furnace Beam (Vesper genuinely sweeps across a 1.15 rad arc!)
+    if (e.aiState === 'attack' && e.attackType === 'beam' && (e.beamSweepTimer ?? 0) > 0) {
+      e.beamSweepTimer = Math.max(0, (e.beamSweepTimer ?? 0) - dt);
+      e.telegraphAngle += (e.beamSweepDir ?? 1) * 1.55 * dt;
+      const a = e.telegraphAngle;
+      if (Math.random() < 0.45) {
+        for (let step = 1; step <= 6; step++) {
+          const bx = e.x + Math.cos(a) * step * 1.35;
+          const by = e.y + Math.sin(a) * step * 1.35;
+          spawnBurstParticles(ctx.particles, bx, by, '#ff9c2a', 1, 1.2, true);
+          for (const p of ctx.players) {
+            if (p.team !== e.team && p.state !== 'downed' && dist(bx, by, p.x, p.y) <= 1.25) {
+              damagePlayer(ctx, p, Math.round(e.damage * 0.45), 'fire', e);
+            }
+          }
+        }
+        spawnHazard(ctx.chem, e.x + Math.cos(a) * 4.5, e.y + Math.sin(a) * 4.5, 1.15, 'fire', 3.4, e.team);
+      }
+      if (e.beamSweepTimer <= 0) {
+        e.aiState = 'recover';
+        e.stateTimer = e.phase === 2 ? 0.55 : 0.78;
+      }
+      continue;
+    }
 
     // Simulationist Vesper Phase II Overheated Shield: cooling him with Water/Frost shatters his shield!
     if (e.kind === 'boss_vesper' && e.kilnShieldActive && (e.status.frosted > 0 || e.status.wet > 0)) {
@@ -216,11 +242,17 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    // Wounded intelligent foes fall back behind allies!
+    // Wounded intelligent foes execute a TIMED 1.9s tactical retreat (with 9s cooldown — NEVER permanently wall-locked!)
     const isIntelligent = e.role !== 'wildlife' && e.kind !== 'mire';
-    if (isIntelligent && e.hp < e.maxHp * 0.28 && d < 6.5 && !e.isRaider) {
+    if (isIntelligent && e.hp < e.maxHp * 0.28 && d < 6.5 && !e.isRaider && (e.retreatCooldown ?? 0) <= 0) {
+      if ((e.retreatTimer ?? 0) <= 0) e.retreatTimer = 1.9;
+      e.retreatTimer = Math.max(0, (e.retreatTimer ?? 0) - dt);
       e.aiState = 'retreat';
-      steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 4, e.y - toTarget.y * 4, e.speed * 0.9 * moveMult, dt, true);
+      steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 4, e.y - toTarget.y * 4, e.speed * 0.92 * moveMult, dt, true);
+      if (e.retreatTimer <= 0) {
+        e.retreatCooldown = 9.0;
+        e.aiState = 'idle';
+      }
       continue;
     }
 
@@ -238,13 +270,22 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
         e.attackCooldown = 4.2;
         continue;
       }
-      if (d < 4.5) {
+      // Real Squad Combo: Cinder-Acolytes prioritize igniting oil puddles under players for enemy Blaze Detonations!
+      const oiledTarget = ctx.players.find(
+        (pl) =>
+          pl.state !== 'downed' &&
+          pl.team !== e.team &&
+          dist(e.x, e.y, pl.x, pl.y) <= e.attackRange + 1.5 &&
+          ctx.hazards.some((h) => h.kind === 'oil' && dist(h.x, h.y, pl.x, pl.y) <= h.radius + 1.0)
+      );
+      const aimTarget = oiledTarget ?? target;
+      if (d < 4.5 && !oiledTarget) {
         e.aiState = 'kite';
         steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 3, e.y - toTarget.y * 3, e.speed * 0.85 * moveMult, dt, true);
-      } else if (d <= e.attackRange && e.attackCooldown <= 0) {
+      } else if (dist(e.x, e.y, aimTarget.x, aimTarget.y) <= e.attackRange + 1.2 && e.attackCooldown <= 0) {
         e.attackType = 'aoe';
-        e.telegraphX = target.x + target.vx * 0.35;
-        e.telegraphY = target.y + target.vy * 0.35;
+        e.telegraphX = aimTarget.x + aimTarget.vx * 0.3;
+        e.telegraphY = aimTarget.y + aimTarget.vy * 0.3;
         e.telegraphRadius = 1.65;
         e.aiState = 'windup';
         e.stateTimer = 0.75;
@@ -318,15 +359,37 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     }
 
     const currentAgg = squadAggressors.get(e.squadId) ?? 0;
+    // Vanguard Screening: if a backline caller/marksman squadmate is hurt, shield vanguard steps between them and the player!
+    const vulnerableMate =
+      e.role === 'vanguard' && d > 2.4
+        ? ctx.enemies.find(
+            (m) =>
+              m.id !== e.id &&
+              m.squadId === e.squadId &&
+              m.hp > 0 &&
+              m.hp < m.maxHp * 0.6 &&
+              (m.role === 'caller' || m.role === 'marksman') &&
+              dist(e.x, e.y, m.x, m.y) < 7
+          )
+        : null;
+
     if (d <= e.attackRange + 0.15 && e.attackCooldown <= 0) {
-      e.attackType = e.kind === 'brute' ? 'heavy' : 'melee';
+      e.attackType = e.kind === 'brute' || e.kind === 'cinder_golem' ? 'heavy' : 'melee';
       e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
       e.telegraphRadius = e.attackRange + 0.35;
       e.aiState = 'windup';
-      e.stateTimer = e.kind === 'brute' ? 0.78 : 0.52;
-      e.attackCooldown = e.kind === 'brute' ? 2.2 : 1.5;
+      e.stateTimer = e.kind === 'brute' || e.kind === 'cinder_golem' ? 0.78 : 0.52;
+      e.attackCooldown = e.kind === 'brute' || e.kind === 'cinder_golem' ? 2.2 : 1.5;
+      squadAggressors.set(e.squadId, currentAgg + 1);
+      if (e.attackType === 'heavy') ctx.audio.playEnemyWindup('heavy', stereoPan(ctx, e.x, e.y));
+    } else if (vulnerableMate) {
+      const screenX = (vulnerableMate.x + target.x) * 0.5;
+      const screenY = (vulnerableMate.y + target.y) * 0.5;
+      e.aiState = 'approach';
+      steerWithWallAvoidance(ctx, e, screenX, screenY, e.speed * 1.05 * moveMult, dt, true);
     } else if (currentAgg < 2 || d < 3.4) {
       e.aiState = 'approach';
+      squadAggressors.set(e.squadId, currentAgg + 1);
       steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * moveMult, dt, true);
     } else {
       e.aiState = 'stalk';
@@ -649,7 +712,8 @@ function updateBespokeBossAI(
         ctx.audio.playDash();
         return;
       } else if (e.attackType === 'burrow') {
-        // Mire-Matriarch erupts beneath player's telegraphed spot with oil-silt geyser!
+        // Mire-Matriarch physically resurfaces beneath player's telegraphed spot with oil-silt geyser!
+        e.submerged = false;
         const probe = { x: e.telegraphX, y: e.telegraphY, radius: e.radius };
         if (moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0)) {
           e.x = e.telegraphX;
@@ -677,20 +741,14 @@ function updateBespokeBossAI(
           }
         }
       } else if (e.attackType === 'beam') {
-        // Vesper sweeps a blistering Molten Furnace Beam across the kiln!
+        // Vesper sweeps a blistering Molten Furnace Beam smoothly across a 1.15 rad arc!
         ctx.audio.playElement('fire');
         ctx.onCameraShake(8);
-        const a = e.telegraphAngle;
-        for (let step = 1; step <= 6; step++) {
-          const bx = e.x + Math.cos(a) * step * 1.35;
-          const by = e.y + Math.sin(a) * step * 1.35;
-          spawnHazard(ctx.chem, bx, by, 1.15, 'fire', 3.8, e.team);
-          for (const p of ctx.players) {
-            if (p.team !== e.team && dist(bx, by, p.x, p.y) <= 1.3) {
-              damagePlayer(ctx, p, Math.round(e.damage * 1.15), 'fire', e);
-            }
-          }
-        }
+        e.aiState = 'attack';
+        e.beamSweepTimer = e.phase === 2 ? 0.82 : 0.68;
+        e.beamSweepDir = Math.random() < 0.5 ? 1 : -1;
+        e.telegraphAngle -= e.beamSweepDir * 0.55;
+        return;
       } else if (e.kind === 'boss_revenant' && e.attackType === 'summon') {
         // Safe walkable shadow-blink behind player + directional frost cleave + Phase II spectral decoy!
         const backA = Math.atan2(target.facingY, target.facingX) + Math.PI;
@@ -809,16 +867,25 @@ function updateBespokeBossAI(
         e.attackCooldown = 2.1;
       }
     } else if (e.kind === 'boss_matriarch') {
-      if (r < 0.38) {
-        e.attackType = 'burrow'; // Silt Burrow Dive!
+      // Distance-gated Matriarch moveset: ONLY rolls melee cleave when within 3.8 tiles!
+      if (d <= e.attackRange + 1.4 && r < 0.42) {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.85;
+        e.aiState = 'windup';
+        e.stateTimer = 0.7;
+        e.attackCooldown = 1.8;
+      } else if (r < 0.54) {
+        e.attackType = 'burrow'; // Physical Submerged Silt Burrow Dive!
+        e.submerged = true;
         e.telegraphX = target.x + target.vx * 0.25;
         e.telegraphY = target.y + target.vy * 0.25;
         e.telegraphRadius = 2.6;
         e.aiState = 'windup';
-        e.stateTimer = 0.78;
+        e.stateTimer = 0.82;
         e.attackCooldown = 2.6;
         ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'SILT DIVE!', color: '#a7d962', life: 0.8, maxLife: 0.8, scale: 1.05 });
-      } else if (r < 0.72) {
+      } else {
         e.attackType = 'aoe';
         e.telegraphX = target.x + target.vx * 0.25;
         e.telegraphY = target.y + target.vy * 0.25;
@@ -826,16 +893,17 @@ function updateBespokeBossAI(
         e.aiState = 'windup';
         e.stateTimer = 0.72;
         e.attackCooldown = 1.95;
-      } else {
-        e.attackType = 'heavy';
-        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-        e.telegraphRadius = e.attackRange + 0.85;
-        e.aiState = 'windup';
-        e.stateTimer = 0.7;
-        e.attackCooldown = 1.8;
       }
     } else if (e.kind === 'boss_revenant') {
-      if (r < 0.4) {
+      // Distance-gated Barrow Revenant moveset!
+      if (d <= e.attackRange + 1.5 && r < 0.42) {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.8;
+        e.aiState = 'windup';
+        e.stateTimer = 0.66;
+        e.attackCooldown = 1.8;
+      } else if (r < 0.54) {
         e.attackType = 'frost_ring'; // Frost-Pillar Prison Ring!
         e.telegraphX = target.x;
         e.telegraphY = target.y;
@@ -843,30 +911,30 @@ function updateBespokeBossAI(
         e.aiState = 'windup';
         e.stateTimer = 0.72;
         e.attackCooldown = 2.4;
-      } else if (r < 0.74) {
+      } else {
         e.attackType = 'summon'; // Shadow Blink Cleave + Phase II Decoy!
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = 0.65;
         e.attackCooldown = e.phase === 2 ? 2.2 : 2.8;
-      } else {
-        e.attackType = 'heavy';
-        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-        e.telegraphRadius = e.attackRange + 0.8;
-        e.aiState = 'windup';
-        e.stateTimer = 0.66;
-        e.attackCooldown = 1.8;
       }
     } else {
-      // Vesper, Cinder-Architect!
-      if (r < 0.36) {
+      // Distance-gated Vesper, Cinder-Architect moveset!
+      if (d <= e.attackRange + 1.5 && r < 0.42) {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.9;
+        e.aiState = 'windup';
+        e.stateTimer = 0.62;
+        e.attackCooldown = 1.65;
+      } else if (r < 0.54) {
         e.attackType = 'beam'; // Sweeping Molten Furnace Beam!
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = e.phase === 2 ? 0.62 : 0.75;
-        e.attackCooldown = 2.4;
+        e.attackCooldown = 2.5;
         ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'FURNACE BEAM!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.1 });
-      } else if (r < 0.68) {
+      } else {
         e.attackType = 'summon';
         e.telegraphX = target.x;
         e.telegraphY = target.y;
@@ -874,13 +942,6 @@ function updateBespokeBossAI(
         e.aiState = 'windup';
         e.stateTimer = e.phase === 2 ? 0.68 : 0.8;
         e.attackCooldown = e.phase === 2 ? 2.0 : 2.5;
-      } else {
-        e.attackType = 'heavy';
-        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-        e.telegraphRadius = e.attackRange + 0.9;
-        e.aiState = 'windup';
-        e.stateTimer = 0.62;
-        e.attackCooldown = 1.65;
       }
     }
     ctx.audio.playEnemyWindup(
