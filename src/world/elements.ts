@@ -1,0 +1,403 @@
+import { WORLD_SIZE, type ElementType } from '../config';
+import type { AudioEngine } from '../core/audio';
+import { dist } from '../core/math';
+import type {
+  EnemyEntity,
+  FloatingText,
+  Particle,
+  PlayerEntity,
+  StatusEffects,
+  SurfaceHazard,
+  TileKind,
+} from '../entities/types';
+
+export interface ChemistryContext {
+  tiles: TileKind[];
+  hazards: SurfaceHazard[];
+  particles: Particle[];
+  texts: FloatingText[];
+  players: PlayerEntity[];
+  enemies: EnemyEntity[];
+  audio: AudioEngine;
+  onCameraShake: (amount: number) => void;
+  onHitstop: (sec: number) => void;
+  damageEnemy: (e: EnemyEntity, dmg: number, poise: number, el: ElementType, kbX: number, kbY: number) => void;
+  damagePlayer: (p: PlayerEntity, dmg: number, el: ElementType) => void;
+}
+
+let hazardSeq = 1;
+
+export function spawnHazard(
+  ctx: ChemistryContext,
+  x: number,
+  y: number,
+  radius: number,
+  kind: SurfaceHazard['kind'],
+  life: number,
+  team = -1
+): SurfaceHazard {
+  // Check immediate cross-element reactions against existing overlapping hazards!
+  if (kind === 'fire') {
+    for (const h of ctx.hazards) {
+      if (h.life <= 0) continue;
+      if (dist(x, y, h.x, h.y) <= radius + h.radius + 0.4) {
+        if (h.kind === 'oil') {
+          h.life = 0;
+          triggerBlazeExplosion(ctx, h.x, h.y, h.radius + 1.8, team);
+        } else if (h.kind === 'water') {
+          h.life = Math.min(h.life, 0.2);
+          spawnSteam(ctx, (x + h.x) * 0.5, (y + h.y) * 0.5);
+        }
+      }
+    }
+  } else if (kind === 'oil') {
+    for (const h of ctx.hazards) {
+      if (h.kind === 'fire' && h.life > 0 && dist(x, y, h.x, h.y) <= radius + h.radius + 0.4) {
+        triggerBlazeExplosion(ctx, x, y, radius + 1.8, team);
+        return h;
+      }
+    }
+  }
+
+  // Cap total active hazards to preserve 60fps
+  if (ctx.hazards.length > 90) ctx.hazards.shift();
+  const h: SurfaceHazard = {
+    id: `hz_${hazardSeq++}`,
+    x,
+    y,
+    radius,
+    kind,
+    life,
+    maxLife: life,
+    team,
+    tickTimer: 0,
+  };
+  ctx.hazards.push(h);
+  return h;
+}
+
+export function triggerBlazeExplosion(
+  ctx: ChemistryContext,
+  x: number,
+  y: number,
+  radius: number,
+  team: number
+): void {
+  ctx.audio.playElement('explosion');
+  ctx.onCameraShake(9);
+  ctx.onHitstop(0.065);
+  ctx.texts.push({
+    x,
+    y: y - 0.5,
+    text: 'BLAZE DETONATION!',
+    color: '#ffae3b',
+    life: 1.1,
+    maxLife: 1.1,
+    scale: 1.25,
+  });
+
+  for (let i = 0; i < 28; i++) {
+    const a = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;
+    const sp = 1.6 + Math.random() * 3.8;
+    ctx.particles.push({
+      x,
+      y,
+      z: 4,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      vz: 14 + Math.random() * 24,
+      size: 2 + Math.floor(Math.random() * 3),
+      color: i % 2 === 0 ? '#ff9c2a' : '#ffe27a',
+      alpha: 1,
+      life: 0.4 + Math.random() * 0.35,
+      maxLife: 0.75,
+      emissive: true,
+      gravity: 38,
+    });
+  }
+
+  for (const e of ctx.enemies) {
+    if (e.hp <= 0) continue;
+    const d = dist(x, y, e.x, e.y);
+    if (d <= radius + e.radius) {
+      const nx = (e.x - x) / Math.max(0.1, d);
+      const ny = (e.y - y) / Math.max(0.1, d);
+      ctx.damageEnemy(e, 58, 52, 'fire', nx * 6, ny * 6);
+      e.status.burning = Math.max(e.status.burning, 4.5);
+    }
+  }
+  if (team !== 0) {
+    for (const p of ctx.players) {
+      if (p.hp <= 0 || p.state === 'downed') continue;
+      if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, 22, 'fire');
+    }
+  }
+
+  // Lingering fire patch
+  ctx.hazards.push({
+    id: `hz_${hazardSeq++}`,
+    x,
+    y,
+    radius: radius * 0.65,
+    kind: 'fire',
+    life: 4.5,
+    maxLife: 4.5,
+    team,
+    tickTimer: 0,
+  });
+}
+
+export function triggerArcLightning(
+  ctx: ChemistryContext,
+  originX: number,
+  originY: number,
+  radius: number,
+  team: number
+): void {
+  ctx.audio.playElement('lightning');
+  ctx.onCameraShake(5);
+  ctx.onHitstop(0.055);
+  ctx.texts.push({
+    x: originX,
+    y: originY - 0.5,
+    text: 'ARC CONDUCT!',
+    color: '#96e8ff',
+    life: 0.95,
+    maxLife: 0.95,
+    scale: 1.15,
+  });
+
+  for (let i = 0; i < 20; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * radius;
+    ctx.particles.push({
+      x: originX + Math.cos(a) * r,
+      y: originY + Math.sin(a) * r,
+      z: 8 + Math.random() * 14,
+      vx: (Math.random() - 0.5) * 2,
+      vy: (Math.random() - 0.5) * 2,
+      vz: 4,
+      size: 2,
+      color: i % 2 === 0 ? '#b0dbf5' : '#ffffff',
+      alpha: 1,
+      life: 0.22 + Math.random() * 0.18,
+      maxLife: 0.4,
+      emissive: true,
+    });
+  }
+
+  for (const e of ctx.enemies) {
+    if (e.hp <= 0) continue;
+    const d = dist(originX, originY, e.x, e.y);
+    if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || d < 2.2)) {
+      ctx.damageEnemy(e, 42, 48, 'lightning', 0, 0);
+      e.status.shocked = Math.max(e.status.shocked, 2.2);
+    }
+  }
+  if (team !== 0) {
+    for (const p of ctx.players) {
+      if (p.hp <= 0) continue;
+      if (dist(originX, originY, p.x, p.y) <= radius * 0.7 && isTileWet(ctx.tiles, p.x, p.y)) {
+        ctx.damagePlayer(p, 14, 'lightning');
+      }
+    }
+  }
+}
+
+export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): void {
+  ctx.audio.playElement('frost');
+  ctx.onCameraShake(7);
+  ctx.onHitstop(0.075);
+  e.status.frosted = 0;
+  ctx.texts.push({
+    x: e.x,
+    y: e.y - 0.6,
+    text: 'SHATTER!',
+    color: '#b3f0ff',
+    life: 1.0,
+    maxLife: 1.0,
+    scale: 1.3,
+  });
+  for (let i = 0; i < 18; i++) {
+    const a = (Math.PI * 2 * i) / 18;
+    ctx.particles.push({
+      x: e.x,
+      y: e.y,
+      z: 10,
+      vx: Math.cos(a) * 3.2,
+      vy: Math.sin(a) * 3.2,
+      vz: 16 + Math.random() * 14,
+      size: 2,
+      color: i % 2 === 0 ? '#b0dbf5' : '#edf9ff',
+      alpha: 1,
+      life: 0.4,
+      maxLife: 0.4,
+      emissive: true,
+      gravity: 40,
+    });
+  }
+  ctx.damageEnemy(e, Math.round(45 + e.maxHp * 0.12), 75, 'none', 0, 0);
+}
+
+function spawnSteam(ctx: ChemistryContext, x: number, y: number): void {
+  ctx.hazards.push({
+    id: `hz_${hazardSeq++}`,
+    x,
+    y,
+    radius: 2.2,
+    kind: 'steam',
+    life: 4.0,
+    maxLife: 4.0,
+    team: -1,
+    tickTimer: 0,
+  });
+  ctx.texts.push({ x, y: y - 0.4, text: 'STEAM CLOUD', color: '#dfe8f0', life: 0.85, maxLife: 0.85, scale: 0.95 });
+}
+
+export function isTileWet(tiles: TileKind[], x: number, y: number): boolean {
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
+  if (tx < 0 || ty < 0 || tx >= WORLD_SIZE || ty >= WORLD_SIZE) return false;
+  const t = tiles[ty * WORLD_SIZE + tx];
+  return t === 'water' || t === 'mire' || t === 'mud';
+}
+
+export function applyElementToEntity(
+  ctx: ChemistryContext,
+  e: EnemyEntity,
+  el: ElementType,
+  team: number
+): void {
+  if (el === 'none') return;
+  if (el === 'water') {
+    e.status.wet = Math.max(e.status.wet, 5);
+    if (e.status.burning > 0) {
+      e.status.burning = 0;
+      spawnSteam(ctx, e.x, e.y);
+    }
+  } else if (el === 'oil') {
+    e.status.oiled = Math.max(e.status.oiled, 7);
+    if (e.status.burning > 0) {
+      e.status.oiled = 0;
+      triggerBlazeExplosion(ctx, e.x, e.y, 2.5, team);
+    }
+  } else if (el === 'fire') {
+    if (e.status.oiled > 0) {
+      e.status.oiled = 0;
+      triggerBlazeExplosion(ctx, e.x, e.y, 2.6, team);
+    } else if (e.status.frosted > 0) {
+      triggerThermalShatter(ctx, e);
+    } else if (e.status.wet > 0) {
+      e.status.wet = 0;
+      spawnSteam(ctx, e.x, e.y);
+    } else {
+      e.status.burning = Math.max(e.status.burning, 3.8);
+    }
+  } else if (el === 'frost') {
+    e.status.frosted = Math.max(e.status.frosted, e.status.wet > 0 ? 5.5 : 3.5);
+  } else if (el === 'lightning') {
+    if (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y)) {
+      triggerArcLightning(ctx, e.x, e.y, 3.8, team);
+    } else {
+      e.status.shocked = Math.max(e.status.shocked, 1.4);
+    }
+  }
+}
+
+export function tickStatuses(st: StatusEffects, dt: number): { burnTick: boolean; bleedTick: boolean } {
+  const prevBurn = Math.floor(st.burning * 2);
+  const prevBleed = Math.floor(st.bleeding * 2);
+  st.wet = Math.max(0, st.wet - dt);
+  st.oiled = Math.max(0, st.oiled - dt);
+  st.burning = Math.max(0, st.burning - dt);
+  st.frosted = Math.max(0, st.frosted - dt);
+  st.shocked = Math.max(0, st.shocked - dt);
+  st.bleeding = Math.max(0, st.bleeding - dt);
+  st.rooted = Math.max(0, st.rooted - dt);
+  return {
+    burnTick: st.burning > 0 && Math.floor(st.burning * 2) !== prevBurn,
+    bleedTick: st.bleeding > 0 && Math.floor(st.bleeding * 2) !== prevBleed,
+  };
+}
+
+export function updateHazards(ctx: ChemistryContext, dt: number): void {
+  for (let i = ctx.hazards.length - 1; i >= 0; i--) {
+    const h = ctx.hazards[i];
+    h.life -= dt;
+    if (h.life <= 0) {
+      ctx.hazards.splice(i, 1);
+      continue;
+    }
+
+    // Visual ambiance particles
+    if (Math.random() < (h.kind === 'fire' ? 0.45 : h.kind === 'steam' ? 0.35 : 0.15)) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * h.radius;
+      const col =
+        h.kind === 'fire'
+          ? Math.random() > 0.4
+            ? '#ff9c2a'
+            : '#ffe27a'
+          : h.kind === 'frost'
+            ? '#b0dbf5'
+            : h.kind === 'steam'
+              ? '#dce6ee'
+              : h.kind === 'thorns'
+                ? '#668f52'
+                : '#362d38';
+      ctx.particles.push({
+        x: h.x + Math.cos(a) * r,
+        y: h.y + Math.sin(a) * r,
+        z: 2,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        vz: h.kind === 'fire' || h.kind === 'steam' ? 14 + Math.random() * 10 : 4,
+        size: h.kind === 'steam' ? 4 : 2,
+        color: col,
+        alpha: h.kind === 'steam' ? 0.45 : 0.9,
+        life: 0.45,
+        maxLife: 0.45,
+        emissive: h.kind === 'fire' || h.kind === 'frost',
+      });
+    }
+
+    h.tickTimer -= dt;
+    if (h.tickTimer > 0) continue;
+    h.tickTimer = 0.35;
+
+    for (const e of ctx.enemies) {
+      if (e.hp <= 0) continue;
+      if (dist(h.x, h.y, e.x, e.y) <= h.radius + e.radius) {
+        if (h.kind === 'fire') {
+          ctx.damageEnemy(e, 7, 4, 'fire', 0, 0);
+          applyElementToEntity(ctx, e, 'fire', h.team);
+        } else if (h.kind === 'oil') {
+          e.status.oiled = Math.max(e.status.oiled, 5);
+        } else if (h.kind === 'frost') {
+          e.status.frosted = Math.max(e.status.frosted, 2.5);
+        } else if (h.kind === 'thorns') {
+          e.status.rooted = Math.max(e.status.rooted, 1.4);
+          e.status.bleeding = Math.max(e.status.bleeding, 2.5);
+          ctx.damageEnemy(e, 6, 6, 'none', 0, 0);
+        } else if (h.kind === 'water') {
+          e.status.wet = Math.max(e.status.wet, 4);
+        }
+      }
+    }
+
+    // Fire gently spreads onto dry autumn leaf-litter grass!
+    if (h.kind === 'fire' && h.life > 2.2 && ctx.hazards.length < 48 && Math.random() < 0.08) {
+      const a = Math.random() * Math.PI * 2;
+      const nx = h.x + Math.cos(a) * 1.4;
+      const ny = h.y + Math.sin(a) * 1.4;
+      const tx = Math.floor(nx);
+      const ty = Math.floor(ny);
+      if (tx > 2 && ty > 2 && tx < WORLD_SIZE - 2 && ty < WORLD_SIZE - 2) {
+        const t = ctx.tiles[ty * WORLD_SIZE + tx];
+        if (t === 'autumn') {
+          spawnHazard(ctx, nx, ny, 1.0, 'fire', 2.6, h.team);
+        }
+      }
+    }
+  }
+}

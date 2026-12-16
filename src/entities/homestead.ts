@@ -1,0 +1,345 @@
+import { WORLD_SIZE } from '../config';
+import { dist, normalize } from '../core/math';
+import type {
+  CropId,
+  DefenseKind,
+  DefenseNode,
+  FarmPlot,
+  InventoryState,
+  PlayerEntity,
+  StoryState,
+  TileKind,
+} from './types';
+import { damageEnemy, spawnBurstParticles, type CombatContext } from '../systems/combat';
+import { spawnHazard } from '../world/elements';
+import { createEnemy } from '../world/worldGen';
+
+export interface CropDef {
+  id: CropId;
+  name: string;
+  growSeconds: number;
+  seedCostEmbers: number;
+  yieldAmount: number;
+  desc: string;
+}
+
+export const CROPS: Record<CropId, CropDef> = {
+  sunberry: {
+    id: 'sunberry',
+    name: 'Sun-Berry',
+    growSeconds: 26,
+    seedCostEmbers: 6,
+    yieldAmount: 3,
+    desc: 'Sweet golden berries for Hearth Stew & Hearth-Kin pet treats.',
+  },
+  frostmint: {
+    id: 'frostmint',
+    name: 'Frost-Mint',
+    growSeconds: 30,
+    seedCostEmbers: 8,
+    yieldAmount: 2,
+    desc: 'Cool silvery leaves brewed into Frost Blade Oil & Frost-Wards.',
+  },
+  emberroot: {
+    id: 'emberroot',
+    name: 'Ember-Root',
+    growSeconds: 32,
+    seedCostEmbers: 10,
+    yieldAmount: 2,
+    desc: 'Spicy crimson root distilled into Fire Blade Oil & Flame Braziers.',
+  },
+  ironwheat: {
+    id: 'ironwheat',
+    name: 'Iron-Wheat',
+    growSeconds: 28,
+    seedCostEmbers: 8,
+    yieldAmount: 3,
+    desc: 'Hearty frontier grain baked into Stamina Loaves & fortifies barricades.',
+  },
+};
+
+export interface DefenseDef {
+  kind: DefenseKind;
+  name: string;
+  wood: number;
+  iron: number;
+  embers: number;
+  maxHp: number;
+  range: number;
+  cooldown: number;
+  desc: string;
+}
+
+export const DEFENSES: Record<DefenseKind, DefenseDef> = {
+  watchtower: {
+    kind: 'watchtower',
+    name: 'Arrow Watchtower',
+    wood: 10,
+    iron: 4,
+    embers: 12,
+    maxHp: 150,
+    range: 9.5,
+    cooldown: 0.95,
+    desc: 'High-perch ballista firing rapid piercing bolts at raiders.',
+  },
+  flametower: {
+    kind: 'flametower',
+    name: 'Flame Brazier Turret',
+    wood: 8,
+    iron: 6,
+    embers: 18,
+    maxHp: 140,
+    range: 7.5,
+    cooldown: 1.8,
+    desc: 'Lobs fiery embers that ignite oil spills into Blaze Detonations!',
+  },
+  frostward: {
+    kind: 'frostward',
+    name: 'Frost-Ward Pillar',
+    wood: 6,
+    iron: 8,
+    embers: 20,
+    maxHp: 160,
+    range: 6.5,
+    cooldown: 2.0,
+    desc: 'Chills encroaching foes, slowing rushes & priming Thermal Shatter.',
+  },
+  barricade: {
+    kind: 'barricade',
+    name: 'Spike Barricade',
+    wood: 8,
+    iron: 4,
+    embers: 6,
+    maxHp: 280,
+    range: 2.2,
+    cooldown: 0.7,
+    desc: 'Sturdy timber wall that blocks raiders & inflicts thorn bleed.',
+  },
+  healshrine: {
+    kind: 'healshrine',
+    name: 'Healing Hearth-Shrine',
+    wood: 8,
+    iron: 5,
+    embers: 22,
+    maxHp: 140,
+    range: 6.5,
+    cooldown: 2.2,
+    desc: 'Radiates warm golden light, steadily healing nearby players & pets.',
+  },
+  oiltrap: {
+    kind: 'oiltrap',
+    name: 'Oil Spill Dispenser',
+    wood: 6,
+    iron: 4,
+    embers: 10,
+    maxHp: 130,
+    range: 5.5,
+    cooldown: 3.2,
+    desc: 'Coats raiders in flammable oil—pair with Flame Turrets or Fire attacks!',
+  },
+};
+
+let defProjSeq = 1;
+
+export function updateFarmPlots(
+  plots: FarmPlot[],
+  tiles: TileKind[],
+  millPurified: boolean,
+  dt: number
+): void {
+  const speedMult = (millPurified ? 1.85 : 1.0);
+  for (const pl of plots) {
+    const tx = Math.floor(pl.x);
+    const ty = Math.floor(pl.y);
+    tiles[ty * WORLD_SIZE + tx] = pl.watered ? 'soil_wet' : 'soil_dry';
+    if (!pl.crop || pl.growth >= 1) continue;
+    const def = CROPS[pl.crop];
+    const rate = (pl.watered ? 1.6 : 1.0) * speedMult;
+    pl.growth = Math.min(1, pl.growth + (dt * rate) / def.growSeconds);
+  }
+}
+
+export function harvestPlot(pl: FarmPlot, inv: InventoryState): string | null {
+  if (!pl.crop || pl.growth < 1) return null;
+  const def = CROPS[pl.crop];
+  inv[pl.crop] += def.yieldAmount;
+  inv.herbs += 1;
+  pl.crop = null;
+  pl.growth = 0;
+  pl.watered = false;
+  return `Harvested +${def.yieldAmount} ${def.name}!`;
+}
+
+export function updateDefenseNodes(
+  ctx: CombatContext,
+  nodes: DefenseNode[],
+  dt: number
+): void {
+  for (const n of nodes) {
+    if (!n.kind || n.hp <= 0) continue;
+    n.cooldown = Math.max(0, n.cooldown - dt);
+    const def = DEFENSES[n.kind];
+    if (n.cooldown > 0) continue;
+
+    // Healing Hearth-Shrine heals wounded nearby wardens!
+    if (n.kind === 'healshrine') {
+      let healed = false;
+      for (const p of ctx.players) {
+        if (p.state !== 'downed' && p.hp < p.maxHp && dist(n.x, n.y, p.x, p.y) <= def.range) {
+          p.hp = Math.min(p.maxHp, p.hp + 12 * n.level);
+          spawnBurstParticles(ctx.particles, p.x, p.y, '#93ba6a', 5, 1.1, true);
+          healed = true;
+        }
+      }
+      if (healed) n.cooldown = def.cooldown;
+      continue;
+    }
+
+    // Find closest hostile enemy in range
+    let target = null as (typeof ctx.enemies)[number] | null;
+    let bestD = def.range;
+    for (const e of ctx.enemies) {
+      if (e.hp <= 0 || e.isWildlife || e.team === 0) continue;
+      const d = dist(n.x, n.y, e.x, e.y);
+      if (d < bestD) {
+        bestD = d;
+        target = e;
+      }
+    }
+    if (!target) continue;
+
+    n.cooldown = def.cooldown;
+    const dir = normalize(target.x - n.x, target.y - n.y);
+
+    if (n.kind === 'barricade') {
+      damageEnemy(ctx, target, 14 * n.level, 18, 'none', dir.x * 2, dir.y * 2, null);
+      target.status.bleeding = Math.max(target.status.bleeding, 3);
+    } else if (n.kind === 'oiltrap') {
+      spawnHazard(ctx.chem, target.x, target.y, 2.2, 'oil', 9, 0);
+      spawnBurstParticles(ctx.particles, target.x, target.y, '#66402e', 7, 1.6, false);
+    } else if (n.kind === 'frostward') {
+      spawnHazard(ctx.chem, target.x, target.y, 2.0, 'frost', 4.5, 0);
+      damageEnemy(ctx, target, 16 * n.level, 22, 'frost', 0, 0, null);
+      ctx.audio.playElement('frost');
+    } else {
+      // Arrow Watchtower or Flame Brazier projectile!
+      const isFire = n.kind === 'flametower';
+      ctx.projectiles.push({
+        id: `dp_${defProjSeq++}`,
+        x: n.x,
+        y: n.y,
+        vx: dir.x * (isFire ? 10 : 15),
+        vy: dir.y * (isFire ? 10 : 15),
+        radius: isFire ? 0.45 : 0.25,
+        damage: (isFire ? 24 : 18) * n.level,
+        poiseDamage: isFire ? 24 : 14,
+        element: isFire ? 'fire' : 'none',
+        team: 0,
+        ownerId: n.id,
+        life: 0.9,
+        maxLife: 0.9,
+        color: isFire ? '#ff9c2a' : '#ffe27a',
+        pierce: isFire ? 0 : 1,
+        reflectable: false,
+        hitIds: new Set(),
+      });
+      ctx.audio.playSwing(isFire ? 0.85 : 1.5);
+    }
+  }
+}
+
+export function spawnSiegeWave(
+  ctx: CombatContext,
+  story: StoryState,
+  waveNum: number,
+  endless = false
+): void {
+  const dirs = [
+    [64, 42],
+    [86, 64],
+    [42, 64],
+    [64, 86],
+  ];
+  const count = 4 + waveNum * 2;
+  const scale = 1 + (waveNum - 1) * 0.16 + (endless ? 0.25 : 0);
+  const pool = ['hound', 'flanker', 'vanguard', 'arbalest', 'acolyte', 'brute'] as const;
+
+  for (let i = 0; i < count; i++) {
+    const [bx, by] = dirs[i % dirs.length];
+    const kind = pool[(i + waveNum) % (waveNum >= 2 ? pool.length : 4)];
+    const en = createEnemy(
+      kind,
+      bx + (Math.random() - 0.5) * 4,
+      by + (Math.random() - 0.5) * 4,
+      `sq_siege_${waveNum}_${i % 2}`,
+      { isRaider: true, scale }
+    );
+    ctx.enemies.push(en);
+  }
+  ctx.audio.playQuestChime();
+  ctx.texts.push({
+    x: 64,
+    y: 62,
+    text: endless ? `ENDLESS SIEGE WAVE ${waveNum}!` : `DUSK-TIDE SIEGE — WAVE ${waveNum}/3!`,
+    color: '#ff9c2a',
+    life: 2.2,
+    maxLife: 2.2,
+    scale: 1.4,
+  });
+}
+
+export function cookHearthRecipe(
+  recipe: 'stew' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask',
+  inv: InventoryState,
+  players: PlayerEntity[]
+): string | null {
+  if (recipe === 'stew') {
+    if (inv.sunberry < 2) return null;
+    inv.sunberry -= 2;
+    for (const p of players) {
+      p.hearthBuffName = 'Sun-Berry Stew';
+      p.hearthBuffTimer = 180;
+      p.hp = p.maxHp;
+      p.stamina = p.maxStamina;
+    }
+    return 'Cooked Sun-Berry Stew! Full HP + 3 min regen & speed buff.';
+  }
+  if (recipe === 'fire_oil') {
+    if (inv.emberroot < 1 && inv.embers < 12) return null;
+    if (inv.emberroot >= 1) inv.emberroot -= 1;
+    else inv.embers -= 12;
+    for (const p of players) {
+      p.bladeOil = 'fire';
+      p.bladeOilTimer = 150;
+    }
+    return 'Applied Ember Blade Oil (ignites oiled foes for Blaze Detonations!).';
+  }
+  if (recipe === 'frost_oil') {
+    if (inv.frostmint < 1 && inv.embers < 12) return null;
+    if (inv.frostmint >= 1) inv.frostmint -= 1;
+    else inv.embers -= 12;
+    for (const p of players) {
+      p.bladeOil = 'frost';
+      p.bladeOilTimer = 150;
+    }
+    return 'Applied Frost Blade Oil (chills & primes Thermal Shatter!).';
+  }
+  if (recipe === 'storm_oil') {
+    if (inv.ironwheat < 1 && inv.embers < 14) return null;
+    if (inv.ironwheat >= 1) inv.ironwheat -= 1;
+    else inv.embers -= 14;
+    for (const p of players) {
+      p.bladeOil = 'lightning';
+      p.bladeOilTimer = 150;
+    }
+    return 'Applied Storm Blade Oil (chains lightning through wet foes & puddles!).';
+  }
+  if (recipe === 'flask') {
+    if (inv.herbs < 2 && inv.embers < 10) return null;
+    if (inv.herbs >= 2) inv.herbs -= 2;
+    else inv.embers -= 10;
+    for (const p of players) p.potions = p.maxPotions;
+    return 'Refilled all Hearth Flasks!';
+  }
+  return null;
+}

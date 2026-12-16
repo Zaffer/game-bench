@@ -1,0 +1,109 @@
+import type { InputManager } from '../core/input';
+
+export class TouchOverlay {
+  private root: HTMLElement;
+  private input: InputManager;
+  private mounted = false;
+  private stickTouchId: number | null = null;
+  private stickCenter = { x: 0, y: 0 };
+  private knobEl: HTMLElement | null = null;
+
+  constructor(root: HTMLElement, input: InputManager) {
+    this.root = root;
+    this.input = input;
+  }
+
+  syncVisibility(showGameplayControls: boolean): void {
+    const isTouchDevice =
+      this.input.activeDevice === 'touch' ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const shouldShow = showGameplayControls && isTouchDevice;
+
+    if (shouldShow && !this.mounted) {
+      this.mount();
+    } else if (!shouldShow && this.mounted) {
+      this.root.innerHTML = '';
+      this.mounted = false;
+      this.input.touch.moveX = 0;
+      this.input.touch.moveY = 0;
+      this.input.touch.attackHeld = false;
+    }
+  }
+
+  private mount(): void {
+    this.mounted = true;
+    this.root.innerHTML = `
+      <div class="touch-stick-zone" id="touch-stick">
+        <div class="touch-stick-knob" id="touch-knob"></div>
+      </div>
+      <div class="touch-action-cluster">
+        <button class="touch-btn" data-act="swap">SWAP</button>
+        <button class="touch-btn" data-act="skill">SKILL</button>
+        <button class="touch-btn" data-act="potion">HEAL</button>
+        <button class="touch-btn" data-act="parry">PARRY</button>
+        <button class="touch-btn" data-act="dash">DASH</button>
+        <button class="touch-btn primary" data-act="attack">ATK</button>
+        <button class="touch-btn" data-act="pet">PET</button>
+        <button class="touch-btn" data-act="interact">ACT</button>
+      </div>
+    `;
+    const stick = this.root.querySelector<HTMLElement>('#touch-stick')!;
+    this.knobEl = this.root.querySelector<HTMLElement>('#touch-knob')!;
+
+    stick.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      const rect = stick.getBoundingClientRect();
+      this.stickTouchId = t.identifier;
+      this.stickCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      this.updateStick(t.clientX, t.clientY);
+    });
+
+    stick.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier === this.stickTouchId) this.updateStick(t.clientX, t.clientY);
+      }
+    });
+
+    const resetStick = (e: TouchEvent) => {
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier === this.stickTouchId) {
+          this.stickTouchId = null;
+          this.input.touch.moveX = 0;
+          this.input.touch.moveY = 0;
+          if (this.knobEl) this.knobEl.style.transform = 'translate(0px, 0px)';
+        }
+      }
+    };
+    stick.addEventListener('touchend', resetStick);
+    stick.addEventListener('touchcancel', resetStick);
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
+      const act = btn.dataset.act as 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        this.input.triggerTouchAction(act);
+        if (act === 'attack') this.input.touch.attackHeld = true;
+      });
+      btn.addEventListener('touchend', () => {
+        if (act === 'attack') this.input.touch.attackHeld = false;
+      });
+    });
+  }
+
+  private updateStick(cx: number, cy: number): void {
+    const maxR = 42;
+    const dx = cx - this.stickCenter.x;
+    const dy = cy - this.stickCenter.y;
+    const d = Math.hypot(dx, dy);
+    const clamped = Math.min(d, maxR);
+    const nx = d > 1 ? dx / d : 0;
+    const ny = d > 1 ? dy / d : 0;
+    this.input.touch.moveX = (nx * clamped) / maxR;
+    this.input.touch.moveY = (ny * clamped) / maxR;
+    if (this.knobEl) {
+      this.knobEl.style.transform = `translate(${Math.round(nx * clamped)}px, ${Math.round(ny * clamped)}px)`;
+    }
+  }
+}

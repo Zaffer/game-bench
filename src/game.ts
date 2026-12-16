@@ -1,0 +1,1624 @@
+import {
+  GAME_ID,
+  RUNES,
+  WEAPONS,
+  WORLD_SIZE,
+  type RuneId,
+  type SettingsData,
+  type WeaponId,
+} from './config';
+import type { AgentObservation } from './agent/bridge';
+import { AudioEngine } from './core/audio';
+import { SimClock } from './core/clock';
+import { InputManager } from './core/input';
+import { clamp, dist, lerp, normalize } from './core/math';
+import {
+  clearKindlefellSave,
+  getSaveSizeBytes,
+  loadGamePayload,
+  loadSettings,
+  saveGamePayload,
+  saveSettings,
+} from './core/storage';
+import { updateEnemiesAI } from './entities/ai';
+import {
+  cookHearthRecipe,
+  CROPS,
+  DEFENSES,
+  harvestPlot,
+  spawnSiegeWave,
+  updateDefenseNodes,
+  updateFarmPlots,
+} from './entities/homestead';
+import { createInitialPets, grantPetXp, petCompanion, updatePets } from './entities/pets';
+import type {
+  CropId,
+  DefenseKind,
+  EnemyEntity,
+  FloatingText,
+  InventoryState,
+  LootDrop,
+  Particle,
+  PetEntity,
+  PlayerEntity,
+  Projectile,
+  SlashArcVfx,
+  StoryState,
+  SurfaceHazard,
+} from './entities/types';
+import { generateRoomCode, WebRTCMultiplayer } from './net/multiplayer';
+import { SpriteAtlas } from './render/atlas';
+import { IsoRenderer } from './render/renderer';
+import { TouchOverlay } from './render/touchUi';
+import { GameUI, type ModalKind } from './render/ui';
+import {
+  computeBestAIMove,
+  createCardMatch,
+  getCardById,
+  placeSigilCard,
+  SIGIL_CARDS,
+  type CardMatchState,
+} from './systems/cardGame';
+import {
+  createPlayer,
+  damageEnemy,
+  damagePlayer,
+  spawnBurstParticles,
+  updatePlayer,
+  updateProjectiles,
+  type CombatContext,
+} from './systems/combat';
+import { setupPvpPositions, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
+import { updateHazards, type ChemistryContext } from './world/elements';
+import { createInitialStory, getDiegeticHint, getResolvedAnomalyCount } from './world/story';
+import { createEnemy, generateWorld, getBiomeAt, type GeneratedWorld } from './world/worldGen';
+
+interface SaveFileV1 {
+  version: 1;
+  player: {
+    x: number;
+    y: number;
+    hp: number;
+    potions: number;
+    loadout: [WeaponId, WeaponId];
+    runes: RuneId[];
+    kills: number;
+  };
+  inventory: InventoryState;
+  story: StoryState;
+  pets: Array<{
+    id: string;
+    unlocked: boolean;
+    active: boolean;
+    stationedAtBase: boolean;
+    evolved: boolean;
+    level: number;
+    xp: number;
+    affection: number;
+    power: number;
+    agility: number;
+    focus: number;
+  }>;
+  farmPlots: Array<{ id: string; crop: CropId | null; growth: number; watered: boolean }>;
+  defenses: Array<{ id: string; kind: DefenseKind | null; hp: number; level: number }>;
+  activatedProps: string[];
+  dayPhase: number;
+}
+
+export class KindlefellGame {
+  private canvas: HTMLCanvasElement;
+  private atlas = new SpriteAtlas();
+  private renderer: IsoRenderer;
+  private settings: SettingsData;
+  private audio: AudioEngine;
+  private input: InputManager;
+  private touchUi: TouchOverlay;
+  private clock = new SimClock();
+  private ui: GameUI;
+  private net: WebRTCMultiplayer;
+
+  private world: GeneratedWorld;
+  private players: PlayerEntity[] = [];
+  private pets: PetEntity[] = [];
+  private projectiles: Projectile[] = [];
+  private hazards: SurfaceHazard[] = [];
+  private particles: Particle[] = [];
+  private slashes: SlashArcVfx[] = [];
+  private texts: FloatingText[] = [];
+  private loots: LootDrop[] = [];
+  private inventory: InventoryState;
+  private story: StoryState;
+
+  private modal: ModalKind = 'title';
+  private hasSave = false;
+  private selectedDefenseNodeId: string | null = null;
+  private cardMatch: CardMatchState | null = null;
+  private cardAiTimer = 0;
+  private pvp: PvpMatchState = {
+    active: false,
+    mode: 'ai_duel',
+    championId: 'champ_aldric',
+    round: 1,
+    maxRounds: 3,
+    scores: [0, 0],
+    savedPositions: [],
+  };
+
+  private dayPhase = 0.28; // Warm golden morning light at start!
+  private cameraX = 64;
+  private cameraY = 65;
+  private cameraZoom = 1;
+  private shakeMag = 0;
+  private toastText = '';
+  private toastTimer = 0;
+  private autosaveTimer = 18;
+  private netSyncTimer = 0;
+  private interactPrompt: { x: number; y: number; text: string } | null = null;
+  private agentTarget: { x: number; y: number } | null = null;
+  private agentMoveVec: { x: number; y: number } | null = null;
+  private lastFrameMs = 0;
+  private lootSeq = 1;
+
+  constructor() {
+    this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+    this.settings = loadSettings();
+    this.audio = new AudioEngine(this.settings);
+    this.input = new InputManager(this.canvas, () => this.audio.unlock());
+    this.input.setP2KeyboardSplit(this.settings.p2KeyboardSplit);
+    this.touchUi = new TouchOverlay(document.getElementById('touch-root')!, this.input);
+    this.renderer = new IsoRenderer(this.canvas, this.atlas);
+    this.renderer.resize(this.settings.pixelScaleMode);
+
+    this.world = generateWorld();
+    this.inventory = this.createInitialInventory();
+    this.story = createInitialStory();
+    this.pets = createInitialPets();
+    this.players = [createPlayer(0, 'Warden P1', 64, 67.5)];
+    this.hasSave = loadGamePayload<SaveFileV1>() !== null;
+
+    this.net = new WebRTCMultiplayer(
+      (peerId, pkt) => {
+        if (pkt.type === 'attack') {
+          spawnBurstParticles(this.particles, pkt.x, pkt.y, '#ffe07d', 6, 2.0, true);
+        }
+      },
+      () => {
+        this.syncRemotePlayers();
+        this.ui.invalidateModal();
+      }
+    );
+
+    this.ui = new GameUI(
+      document.getElementById('hud-root')!,
+      document.getElementById('modal-root')!,
+      document.getElementById('story-complete-banner')!,
+      {
+        startOrContinue: (forceNew) => this.startGame(forceNew),
+        closeModal: () => this.openModal(null),
+        openModal: (m) => this.openModal(m),
+        toggleFullscreen: () => this.toggleFullscreen(),
+        exitToRoot: () => {
+          this.saveNow(true);
+          window.location.href = '/';
+        },
+        fastTravelOakhaven: () => {
+          this.players.forEach((p, i) => {
+            p.x = 64 + (i % 2 === 0 ? -1 : 1) * Math.floor((i + 1) / 2);
+            p.y = 67.5;
+            p.hp = p.maxHp;
+            p.state = 'idle';
+          });
+          this.openModal(null);
+          this.showToast('Returned to Oakhaven Hearthfire.');
+        },
+        equipWeapon: (id) => {
+          const p0 = this.players[0];
+          const curIdx = p0.loadout.indexOf(id);
+          if (curIdx >= 0) p0.weaponIndex = curIdx as 0 | 1;
+          else p0.loadout[p0.weaponIndex] = id;
+          this.audio.playUiClick();
+          this.ui.invalidateModal();
+        },
+        upgradeWeapon: (id) => {
+          const upg = this.inventory.weaponUpgrades[id] ?? 0;
+          const costIron = 4 + upg * 4;
+          const costEmb = 15 + upg * 12;
+          if (this.inventory.iron < costIron || this.inventory.embers < costEmb) {
+            this.showToast('Not enough Iron or Embers!');
+            return;
+          }
+          this.inventory.iron -= costIron;
+          this.inventory.embers -= costEmb;
+          this.inventory.weaponUpgrades[id] = upg + 1;
+          this.audio.playParry();
+          this.showToast(`${WEAPONS[id].name} tempered to +${upg + 1}!`);
+          this.ui.invalidateModal();
+          this.saveNow(true);
+        },
+        toggleRune: (id) => {
+          const p0 = this.players[0];
+          const idx = p0.runes.indexOf(id);
+          if (idx >= 0) p0.runes.splice(idx, 1);
+          else if (p0.runes.length < 3) p0.runes.push(id);
+          else {
+            p0.runes.shift();
+            p0.runes.push(id);
+          }
+          this.audio.playUiClick();
+          this.ui.invalidateModal();
+        },
+        unlockRune: (id) => {
+          if (this.inventory.embers < 30) {
+            this.showToast('Need 30 Embers to forge this Skill Rune.');
+            return;
+          }
+          this.inventory.embers -= 30;
+          if (!this.inventory.unlockedRunes.includes(id)) this.inventory.unlockedRunes.push(id);
+          if (this.players[0].runes.length < 3) this.players[0].runes.push(id);
+          this.audio.playQuestChime();
+          this.showToast(`Forged Rune: ${RUNES[id].name}!`);
+          this.ui.invalidateModal();
+        },
+        cookRecipe: (r) => {
+          const msg = cookHearthRecipe(r, this.inventory, this.players);
+          if (!msg) this.showToast('Missing ingredients — harvest Oakhaven crops or forage!');
+          else {
+            this.audio.playPetHappy();
+            this.showToast(msg);
+          }
+          this.ui.invalidateModal();
+        },
+        plantCrop: (plotId, crop) => {
+          const pl = this.world.farmPlots.find((f) => f.id === plotId);
+          const def = CROPS[crop];
+          if (!pl || pl.crop || this.inventory.embers < def.seedCostEmbers) {
+            this.showToast('Not enough Embers for seeds!');
+            return;
+          }
+          this.inventory.embers -= def.seedCostEmbers;
+          pl.crop = crop;
+          pl.growth = 0.05;
+          pl.watered = true;
+          this.audio.playUiClick();
+          this.ui.invalidateModal();
+        },
+        waterAllCrops: () => {
+          for (const pl of this.world.farmPlots) pl.watered = true;
+          this.audio.playElement('water');
+          this.showToast('Watered all Oakhaven farm plots!');
+          this.ui.invalidateModal();
+        },
+        harvestAllCrops: () => {
+          let count = 0;
+          for (const pl of this.world.farmPlots) {
+            if (harvestPlot(pl, this.inventory)) count++;
+          }
+          if (count > 0) {
+            this.audio.playQuestChime();
+            this.showToast(`Harvested ${count} mature crop plot${count === 1 ? '' : 's'}!`);
+          } else this.showToast('No crops fully ripe yet!');
+          this.ui.invalidateModal();
+        },
+        petAction: (petId, act) => this.handlePetModalAction(petId, act),
+        buildDefense: (nodeId, kind) => this.handleBuildDefense(nodeId, kind),
+        repairAllDefenses: () => {
+          if (this.inventory.wood < 10) {
+            this.showToast('Need 10 Wood to repair defenses.');
+            return;
+          }
+          this.inventory.wood -= 10;
+          for (const dn of this.world.defenseNodes) {
+            if (dn.kind) dn.hp = dn.maxHp;
+          }
+          this.audio.playParry();
+          this.showToast('All Oakhaven defenses repaired!');
+          this.ui.invalidateModal();
+        },
+        startSiege: (endless) => this.launchSiege(endless),
+        startCardMatch: (mode, diff) => {
+          const name = mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Old Orin' : diff === 2 ? 'Smith Bram' : 'Vesper Echo';
+          this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name);
+          this.audio.setMood('cards');
+          this.audio.playCardFlip();
+          this.ui.invalidateModal();
+        },
+        selectCardHand: (idx) => {
+          if (!this.cardMatch) return;
+          this.cardMatch.selectedHandIdx = idx;
+          this.audio.playUiClick();
+          this.ui.invalidateModal();
+        },
+        playCardCell: (cellIdx) => this.handleCardPlacement(cellIdx),
+        distillCard: (cardId) => {
+          const i = this.inventory.collectedCards.indexOf(cardId);
+          if (i >= 0 && this.inventory.collectedCards.filter((c) => c === cardId).length > 1) {
+            this.inventory.collectedCards.splice(i, 1);
+            const card = getCardById(cardId);
+            this.inventory.embers += card.distillEmbers;
+            this.audio.playQuestChime();
+            this.showToast(`Distilled ${card.name} into +${card.distillEmbers} Embers!`);
+            this.ui.invalidateModal();
+          }
+        },
+        startPvp: (mode, champId) => this.startPvpMatch(mode, champId),
+        stopPvp: () => this.endPvpMatch(),
+        addLocalPlayer: () => this.addLocalCoopPlayer(),
+        removeLastLocalPlayer: () => {
+          if (this.players.length > 1) {
+            this.players.pop();
+            this.ui.invalidateModal();
+          }
+        },
+        hostWebRTC: (code) => this.net.connect(code || generateRoomCode(), true),
+        joinWebRTC: (code) => this.net.connect(code, false),
+        leaveWebRTC: () => this.net.disconnect(),
+        launchRift: () => this.launchAshenRift(),
+        chooseEnding: (choice) => this.completeChapterOne(choice),
+        updateSetting: (k, v) => {
+          this.settings[k] = v;
+          saveSettings(this.settings);
+          this.audio.updateSettings(this.settings);
+          this.input.setP2KeyboardSplit(this.settings.p2KeyboardSplit);
+          if (k === 'pixelScaleMode') this.renderer.resize(this.settings.pixelScaleMode);
+          this.ui.invalidateModal();
+        },
+        manualSave: () => {
+          this.saveNow(false);
+          this.ui.invalidateModal();
+        },
+        resetSave: () => {
+          clearKindlefellSave();
+          window.location.reload();
+        },
+      },
+      this.input
+    );
+
+    window.addEventListener('resize', () => this.renderer.resize(this.settings.pixelScaleMode));
+    this.registerAgentBridge();
+  }
+
+  private createInitialInventory(): InventoryState {
+    return {
+      embers: 45,
+      wood: 28,
+      iron: 16,
+      herbs: 6,
+      sunberry: 4,
+      frostmint: 2,
+      emberroot: 2,
+      ironwheat: 2,
+      oils: 2,
+      unlockedWeapons: ['ashblade', 'emberknives', 'halberd', 'stormsling'],
+      unlockedRunes: ['cinder_step', 'frost_aegis'],
+      weaponUpgrades: { ashblade: 0, emberknives: 0, halberd: 0, stormsling: 0 },
+      collectedCards: ['c_fox', 'c_toad', 'c_stag', 'c_hound', 'c_vanguard', 'c_fox'],
+      hearthLevel: 1,
+      discoveries: [],
+    };
+  }
+
+  async init(): Promise<void> {
+    await this.atlas.load();
+    this.registerServiceWorker();
+    this.lastFrameMs = performance.now();
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private registerServiceWorker(): void {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    }
+  }
+
+  startGame(forceNew = false): void {
+    this.audio.unlock();
+    if (!forceNew && this.hasSave) {
+      const saved = loadGamePayload<SaveFileV1>();
+      if (saved && saved.version === 1) this.applySave(saved);
+    }
+    this.openModal(null);
+    this.showToast('Welcome to Kindlefell — follow the horizon smoke or explore Oakhaven!');
+  }
+
+  private applySave(s: SaveFileV1): void {
+    const p0 = this.players[0];
+    p0.x = clamp(s.player.x, 5, WORLD_SIZE - 5);
+    p0.y = clamp(s.player.y, 5, WORLD_SIZE - 5);
+    p0.hp = clamp(s.player.hp, 20, p0.maxHp);
+    p0.potions = s.player.potions;
+    p0.loadout = s.player.loadout;
+    p0.runes = s.player.runes;
+    p0.kills = s.player.kills;
+    this.inventory = { ...this.createInitialInventory(), ...s.inventory };
+    this.story = { ...createInitialStory(), ...s.story };
+    this.dayPhase = s.dayPhase ?? 0.28;
+
+    for (const sp of s.pets) {
+      const pet = this.pets.find((x) => x.id === sp.id);
+      if (pet) Object.assign(pet, sp);
+    }
+    for (const fp of s.farmPlots) {
+      const plot = this.world.farmPlots.find((x) => x.id === fp.id);
+      if (plot) Object.assign(plot, fp);
+    }
+    for (const df of s.defenses) {
+      const node = this.world.defenseNodes.find((x) => x.id === df.id);
+      if (node) {
+        node.kind = df.kind;
+        node.hp = df.hp;
+        node.level = df.level;
+        if (df.kind) node.maxHp = DEFENSES[df.kind].maxHp;
+      }
+    }
+    for (const tag of s.activatedProps) {
+      const pr = this.world.props.find((x) => x.tag === tag || x.id === tag);
+      if (pr) {
+        pr.activated = true;
+        if (pr.kind === 'brazier_off') pr.kind = 'brazier_on';
+      }
+    }
+    if (this.story.millPurified) this.purifyMillWaterTiles();
+    // Remove already defeated story bosses from loaded world
+    this.world.enemies = this.world.enemies.filter((e) => {
+      if (e.kind === 'boss_matriarch' && this.story.millPurified) return false;
+      if (e.kind === 'boss_vaelen' && this.story.thornwatchReclaimed) return false;
+      if (e.kind === 'boss_revenant' && this.story.barrowUnlocked) return false;
+      if (e.kind === 'boss_vesper' && this.story.vesperDefeated) return false;
+      return true;
+    });
+  }
+
+  saveNow(silent = false): void {
+    const p0 = this.players[0];
+    const payload: SaveFileV1 = {
+      version: 1,
+      player: {
+        x: Math.round(p0.x * 10) / 10,
+        y: Math.round(p0.y * 10) / 10,
+        hp: Math.round(p0.hp),
+        potions: p0.potions,
+        loadout: p0.loadout,
+        runes: p0.runes,
+        kills: p0.kills,
+      },
+      inventory: this.inventory,
+      story: this.story,
+      pets: this.pets.map((pt) => ({
+        id: pt.id,
+        unlocked: pt.unlocked,
+        active: pt.active,
+        stationedAtBase: pt.stationedAtBase,
+        evolved: pt.evolved,
+        level: pt.level,
+        xp: pt.xp,
+        affection: pt.affection,
+        power: pt.power,
+        agility: pt.agility,
+        focus: pt.focus,
+      })),
+      farmPlots: this.world.farmPlots.map((f) => ({
+        id: f.id,
+        crop: f.crop,
+        growth: Math.round(f.growth * 100) / 100,
+        watered: f.watered,
+      })),
+      defenses: this.world.defenseNodes.map((d) => ({
+        id: d.id,
+        kind: d.kind,
+        hp: Math.round(d.hp),
+        level: d.level,
+      })),
+      activatedProps: this.world.props.filter((pr) => pr.activated).map((pr) => pr.tag ?? pr.id),
+      dayPhase: Math.round(this.dayPhase * 1000) / 1000,
+    };
+    const res = saveGamePayload(payload);
+    if (res.ok) {
+      this.hasSave = true;
+      if (!silent) this.showToast(`Saved (${(res.bytes / 1024).toFixed(1)} kB)`);
+    }
+  }
+
+  openModal(m: ModalKind): void {
+    this.modal = m;
+    this.audio.playUiClick();
+    this.ui.invalidateModal();
+  }
+
+  private toggleFullscreen(): void {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  private showToast(text: string): void {
+    this.toastText = text;
+    this.toastTimer = 3.2;
+  }
+
+  addLocalCoopPlayer(): void {
+    const localCount = this.players.filter((p) => !p.isRemote).length;
+    if (this.players.length >= 4) {
+      this.showToast('Max 4 Wardens active!');
+      return;
+    }
+    const p0 = this.players[0];
+    const slot = this.players.length;
+    const np = createPlayer(slot, `Warden P${slot + 1}`, p0.x + 1.4, p0.y + 0.6, false);
+    np.loadout = slot === 1 ? ['emberknives', 'stormsling'] : slot === 2 ? ['halberd', 'ashblade'] : ['stormsling', 'ashblade'];
+    np.runes = ['frost_aegis'];
+    this.players.push(np);
+    if (slot === 1 && this.input.connectedGamepads < 2) {
+      this.settings.p2KeyboardSplit = true;
+      this.input.setP2KeyboardSplit(true);
+    }
+    this.audio.playQuestChime();
+    this.showToast(`Warden P${slot + 1} dropped in! (${localCount + 1} local players)`);
+    this.ui.invalidateModal();
+  }
+
+  private syncRemotePlayers(): void {
+    // Remove disconnected remote players
+    this.players = this.players.filter((p) => !p.isRemote || this.net.peers.has(p.id));
+    for (const [peerId, snap] of this.net.peers.entries()) {
+      let rp = this.players.find((p) => p.id === peerId);
+      if (!rp && this.players.length < 4) {
+        rp = createPlayer(this.players.length, snap.name, snap.x, snap.y, true);
+        rp.id = peerId;
+        this.players.push(rp);
+      }
+      if (rp) {
+        rp.x = lerp(rp.x, snap.x, 0.35);
+        rp.y = lerp(rp.y, snap.y, 0.35);
+        rp.facingX = snap.facingX;
+        rp.facingY = snap.facingY;
+        rp.hp = snap.hp;
+        rp.maxHp = snap.maxHp;
+        rp.team = snap.team;
+      }
+    }
+  }
+
+  private makeCombatContext(): CombatContext {
+    const chem: ChemistryContext = {
+      tiles: this.world.tiles,
+      hazards: this.hazards,
+      particles: this.particles,
+      texts: this.texts,
+      players: this.players,
+      enemies: this.world.enemies,
+      audio: this.audio,
+      onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
+      onHitstop: (s) => this.clock.triggerHitstop(s),
+      damageEnemy: (e, d, po, el, kx, ky) => damageEnemy(combat, e, d, po, el, kx, ky, this.players[0]),
+      damagePlayer: (p, d, el) => damagePlayer(combat, p, d, el),
+    };
+    const combat: CombatContext = {
+      tiles: this.world.tiles,
+      props: this.world.props,
+      players: this.players,
+      enemies: this.world.enemies,
+      pets: this.pets,
+      projectiles: this.projectiles,
+      hazards: this.hazards,
+      particles: this.particles,
+      slashes: this.slashes,
+      texts: this.texts,
+      inventory: this.inventory,
+      audio: this.audio,
+      friendlyFire: this.settings.friendlyFire,
+      damageNumbers: this.settings.damageNumbers,
+      onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
+      onHitstop: (s) => this.clock.triggerHitstop(s),
+      onRumble: (slot, s, w, ms) => this.input.rumble(slot, s, w, ms),
+      onEnemyKilled: (e, killer) => this.handleEnemyKilled(e, killer),
+      onPlayerDowned: (p) => this.handlePlayerDowned(p),
+      chem,
+    };
+    return combat;
+  }
+
+  private loop(nowMs: number): void {
+    const rawDt = Math.min((nowMs - this.lastFrameMs) / 1000, 0.05);
+    this.lastFrameMs = nowMs;
+
+    this.clock.step(rawDt, (dt) => this.simTick(dt));
+    this.renderFrame();
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private simTick(dt: number): void {
+    this.audio.tickMusic(dt);
+    this.toastTimer = Math.max(0, this.toastTimer - dt);
+    if (this.toastTimer <= 0) this.toastText = '';
+    this.shakeMag = Math.max(0, this.shakeMag - dt * 24);
+
+    // Poll UI shortcuts & Gamepad drop-ins
+    const p0Screen = this.renderer.worldToScreenCss(this.players[0].x, this.players[0].y, this.cameraX, this.cameraY);
+    this.input.poll(dt, this.players.length, p0Screen);
+
+    while (this.input.joinRequests.length > 0) {
+      this.input.joinRequests.shift();
+      if (this.modal !== 'title') this.addLocalCoopPlayer();
+    }
+
+    while (this.input.uiEvents.length > 0) {
+      const ev = this.input.uiEvents.shift()!;
+      if (ev === 'pause') {
+        if (this.modal === null) this.openModal('pause');
+        else if (this.modal !== 'title') this.openModal(null);
+      } else if (ev === 'map' && (this.modal === null || this.modal === 'map')) {
+        this.openModal(this.modal === 'map' ? null : 'map');
+      } else if (ev === 'inventory' && (this.modal === null || this.modal === 'forge')) {
+        this.openModal(this.modal === 'forge' ? null : 'forge');
+      }
+    }
+
+    // AI card game turn delay when Sigil-Board is open
+    if (this.modal === 'cards' && this.cardMatch && !this.cardMatch.finished && this.cardMatch.mode === 'ai' && this.cardMatch.turn === 1) {
+      this.cardAiTimer += dt;
+      if (this.cardAiTimer >= 0.55) {
+        this.cardAiTimer = 0;
+        const move = computeBestAIMove(this.cardMatch);
+        if (move) {
+          placeSigilCard(this.cardMatch, move.cellIdx, move.handIdx);
+          this.audio.playCardFlip();
+          this.checkCardMatchEnd();
+          this.ui.invalidateModal();
+        }
+      }
+    }
+
+    // Keep live hearth ambiance animating on Title Screen!
+    if (this.modal === 'title') {
+      this.cameraX = 64 + Math.sin(this.clock.elapsed * 0.25) * 1.4;
+      this.cameraY = 64 + Math.cos(this.clock.elapsed * 0.2) * 1.1;
+      this.touchUi.syncVisibility(false);
+      return;
+    }
+
+    // Pause simulation during modal overlays (except title)
+    if (this.modal !== null) {
+      this.touchUi.syncVisibility(false);
+      return;
+    }
+
+    this.touchUi.syncVisibility(true);
+
+    // Apply programmatic AI Agent movement override if set
+    this.applyAgentAutoMove();
+
+    // Advance Day/Night cycle & Oakhaven farm crops!
+    this.dayPhase = (this.dayPhase + dt * 0.0042) % 1;
+    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt);
+
+    const ctx = this.makeCombatContext();
+
+    // Update Local Players + Interactions + Petting!
+    for (let i = 0; i < this.players.length; i++) {
+      const p = this.players[i];
+      if (p.isRemote) continue;
+      const inp = this.input.players[i];
+      updatePlayer(ctx, p, inp, dt);
+
+      if (inp.petBuffer > 0) {
+        inp.petBuffer = 0;
+        const activePet = this.pets.find((pt) => pt.active && pt.unlocked);
+        if (activePet) petCompanion(ctx, p, activePet);
+      }
+      if (inp.interactBuffer > 0) {
+        inp.interactBuffer = 0;
+        this.tryInteract(p);
+      }
+    }
+
+    // Update Smart AI, Bosses, Pets, Projectiles, Defenses & Elemental Chemistry!
+    updateEnemiesAI(ctx, dt);
+    updatePets(ctx, dt);
+    updateProjectiles(ctx, dt);
+    updateDefenseNodes(ctx, this.world.defenseNodes, dt);
+    updateHazards(ctx.chem, dt);
+
+    // Update Loot Pickups, Particles, Slashes, Floating Texts
+    this.updateEffectsAndLoot(dt);
+
+    // Check Siege Waves, Rift Clear & PvP Round transitions
+    this.checkDynamicEvents();
+
+    // Dynamic Shared Co-op Camera smoothly tracks all active players!
+    let avgX = 0;
+    let avgY = 0;
+    for (const p of this.players) {
+      avgX += p.x;
+      avgY += p.y;
+    }
+    avgX /= this.players.length;
+    avgY /= this.players.length;
+    this.cameraX = lerp(this.cameraX, avgX, Math.min(1, dt * 8));
+    this.cameraY = lerp(this.cameraY, avgY, Math.min(1, dt * 8));
+
+    // Gentle couch co-op leash so nobody gets stranded off-screen!
+    if (this.players.length > 1) {
+      for (const p of this.players) {
+        const d = dist(p.x, p.y, this.cameraX, this.cameraY);
+        if (d > 10.5) {
+          const pull = normalize(this.cameraX - p.x, this.cameraY - p.y);
+          p.x += pull.x * (d - 10.5) * 0.5;
+          p.y += pull.y * (d - 10.5) * 0.5;
+        }
+      }
+    }
+
+    // Update Adaptive Music Mood!
+    this.updateMusicMood();
+
+    // Update nearby interactable prompt
+    this.interactPrompt = this.findNearestInteractablePrompt(this.players[0]);
+
+    // Periodic WebRTC state broadcast (20Hz) & gentle Autosave (every 20s)
+    if (this.net.connected) {
+      this.netSyncTimer -= dt;
+      if (this.netSyncTimer <= 0) {
+        this.netSyncTimer = 0.05;
+        const p0 = this.players[0];
+        this.net.broadcastLocalState({
+          name: p0.name,
+          x: p0.x,
+          y: p0.y,
+          facingX: p0.facingX,
+          facingY: p0.facingY,
+          hp: p0.hp,
+          maxHp: p0.maxHp,
+          state: p0.state,
+          weaponIndex: p0.weaponIndex,
+          team: p0.team,
+        });
+        this.syncRemotePlayers();
+      }
+    }
+
+    this.autosaveTimer -= dt;
+    if (this.autosaveTimer <= 0) {
+      this.autosaveTimer = 20;
+      this.saveNow(true);
+    }
+  }
+
+  private applyAgentAutoMove(): void {
+    const p0 = this.players[0];
+    if (this.agentTarget) {
+      const dx = this.agentTarget.x - p0.x;
+      const dy = this.agentTarget.y - p0.y;
+      if (Math.hypot(dx, dy) < 0.75) {
+        this.agentTarget = null;
+        this.input.touch.moveX = 0;
+        this.input.touch.moveY = 0;
+      } else {
+        // World delta -> screen delta (inverse of screenDirToWorldDir!)
+        const sdx = dx - dy;
+        const sdy = dx + dy;
+        const n = normalize(sdx, sdy);
+        this.input.touch.moveX = n.x;
+        this.input.touch.moveY = n.y;
+      }
+    } else if (this.agentMoveVec) {
+      this.input.touch.moveX = this.agentMoveVec.x;
+      this.input.touch.moveY = this.agentMoveVec.y;
+    }
+  }
+
+  private findNearestInteractablePrompt(p: PlayerEntity): { x: number; y: number; text: string } | null {
+    const k = this.input.glyph('interact');
+    type BestPrompt = { x: number; y: number; text: string; d: number };
+    let best: BestPrompt | null = null;
+    const consider = (x: number, y: number, text: string, maxD = 2.6) => {
+      const d = dist(p.x, p.y, x, y);
+      if (d <= maxD && (!best || d < best.d)) best = { x, y, text: `[${k}] ${text}`, d };
+    };
+
+    for (const npc of this.world.npcs) consider(npc.x, npc.y, `${npc.name} (${npc.role})`, 2.6);
+    for (const pr of this.world.props) {
+      if (!pr.interactable || !pr.label) continue;
+      if (pr.activated && (pr.interactable === 'valve' || pr.interactable === 'brazier' || pr.interactable === 'signal')) continue;
+      consider(pr.x, pr.y, pr.label, 2.7);
+    }
+    for (const pl of this.world.farmPlots) {
+      if (pl.growth >= 1) consider(pl.x, pl.y, `Harvest ${CROPS[pl.crop!].name}`, 1.8);
+    }
+    for (const dn of this.world.defenseNodes) {
+      consider(dn.x, dn.y, dn.kind ? `Manage ${DEFENSES[dn.kind].name}` : 'Build Defense', 2.0);
+    }
+    const found = best as BestPrompt | null;
+    return found ? { x: found.x, y: found.y, text: found.text } : null;
+  }
+
+  private tryInteract(p: PlayerEntity): void {
+    // 1. Check NPCs
+    for (const npc of this.world.npcs) {
+      if (dist(p.x, p.y, npc.x, npc.y) <= 2.7) {
+        this.showToast(`${npc.name}: "${npc.lines[Math.floor(Math.random() * npc.lines.length)]}"`);
+        this.openModal(npc.action);
+        return;
+      }
+    }
+
+    // 2. Check Mature Farm Plots (instant harvest!)
+    for (const pl of this.world.farmPlots) {
+      if (pl.growth >= 1 && dist(p.x, p.y, pl.x, pl.y) <= 2.0) {
+        const msg = harvestPlot(pl, this.inventory);
+        if (msg) {
+          this.audio.playQuestChime();
+          this.showToast(msg);
+          return;
+        }
+      }
+    }
+
+    // 3. Check Interactive World Props (Hearth, Valves, Braziers, Signal, Obelisk, Furnace-Heart, Berries)
+    for (let i = this.world.props.length - 1; i >= 0; i--) {
+      const pr = this.world.props[i];
+      if (!pr.interactable || dist(p.x, p.y, pr.x, pr.y) > 2.9) continue;
+
+      if (pr.interactable === 'hearth') {
+        for (const pl of this.players) {
+          pl.hp = pl.maxHp;
+          pl.stamina = pl.maxStamina;
+          pl.potions = pl.maxPotions;
+          pl.state = 'idle';
+        }
+        this.saveNow(true);
+        this.audio.playQuestChime();
+        if (getResolvedAnomalyCount(this.story) >= 2 && !this.story.siegeCleared && !this.story.siegeActive) {
+          this.openModal('defense');
+          this.showToast('The Ash-Tide gathers! Fortify Oakhaven or sound the horn for the Siege!');
+        } else {
+          this.showToast('Rested at Oakhaven Hearthfire — HP, Flasks & Save restored!');
+        }
+        return;
+      }
+      if (pr.interactable === 'forge') return this.openModal('forge');
+      if (pr.interactable === 'cook') return this.openModal('cook');
+      if (pr.interactable === 'map') return this.openModal('map');
+      if (pr.interactable === 'pvp') return this.openModal('pvp');
+      if (pr.interactable === 'rift') return this.openModal('rift');
+
+      if (pr.interactable === 'forage') {
+        this.world.props.splice(i, 1);
+        this.inventory.sunberry += 2;
+        this.inventory.herbs += 1;
+        this.audio.playPetHappy();
+        this.showToast('Foraged +2 Sun-Berries & +1 Herb!');
+        return;
+      }
+
+      if (pr.interactable === 'valve' && !pr.activated) {
+        pr.activated = true;
+        this.story.millValvesTurned++;
+        this.audio.playQuestChime();
+        spawnBurstParticles(this.particles, pr.x, pr.y, '#96d1e3', 14, 2.2, true);
+        this.showToast(`Aqueduct Valve turned (${this.story.millValvesTurned}/3)!`);
+        this.checkMillPurified();
+        return;
+      }
+
+      if (pr.interactable === 'brazier' && !pr.activated) {
+        pr.activated = true;
+        pr.kind = 'brazier_on';
+        this.story.barrowBraziersLit++;
+        this.audio.playElement('fire');
+        spawnBurstParticles(this.particles, pr.x, pr.y, '#ff9c2a', 14, 2.2, true);
+        this.showToast(`Barrow Ward Brazier lit (${this.story.barrowBraziersLit}/3)!`);
+        this.checkBarrowUnlocked();
+        return;
+      }
+
+      if (pr.interactable === 'signal' && !pr.activated) {
+        pr.activated = true;
+        pr.kind = 'brazier_on';
+        this.audio.playElement('fire');
+        spawnBurstParticles(this.particles, pr.x, pr.y, '#ff9c2a', 20, 3.0, true);
+        this.checkThornwatchReclaimed();
+        return;
+      }
+
+      if (pr.interactable === 'kiln_heart') {
+        if (!this.story.vesperDefeated) {
+          this.showToast('Vesper, the Cinder-Architect still guards the Furnace-Heart!');
+        } else {
+          this.openModal('ending');
+        }
+        return;
+      }
+    }
+
+    // 4. Check Defense Build Nodes
+    for (const dn of this.world.defenseNodes) {
+      if (dist(p.x, p.y, dn.x, dn.y) <= 2.2) {
+        this.selectedDefenseNodeId = dn.id;
+        this.openModal('defense');
+        return;
+      }
+    }
+  }
+
+  private handleEnemyKilled(e: EnemyEntity, killer: PlayerEntity | null): void {
+    spawnBurstParticles(this.particles, e.x, e.y, e.isBoss ? '#ffe27a' : '#ff9c2a', e.isBoss ? 32 : 12, e.isBoss ? 4 : 2.4, true);
+
+    if (e.isPvpBot) {
+      this.pvp.scores[0]++;
+      this.story.pvpWins++;
+      this.inventory.embers += 25;
+      this.audio.playQuestChime();
+      if (this.pvp.scores[0] >= 2) {
+        this.showToast(`CRUCIBLE VICTORY! Defeated ${e.name} (+25 Embers)!`);
+        this.endPvpMatch();
+      } else {
+        this.pvp.round++;
+        this.showToast(`Round won! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next round!`);
+        setupPvpPositions(this.players, 'ai_duel');
+        this.world.enemies.push(spawnPvpChampion(this.pvp.championId, 77, 71));
+      }
+      return;
+    }
+
+    // Drop tangible loot & grant pet XP!
+    const emberDrop = e.isBoss ? 65 : e.kind === 'brute' ? 18 : 8;
+    this.loots.push({
+      id: `lt_${this.lootSeq++}`,
+      x: e.x,
+      y: e.y,
+      kind: 'ember',
+      amount: emberDrop,
+      label: `+${emberDrop} Embers`,
+      life: 45,
+    });
+    if (Math.random() < 0.65 || e.isBoss) {
+      this.loots.push({
+        id: `lt_${this.lootSeq++}`,
+        x: e.x + 0.4,
+        y: e.y - 0.3,
+        kind: Math.random() < 0.5 ? 'wood' : 'iron',
+        amount: e.isBoss ? 12 : 3,
+        label: e.isBoss ? '+12 Mats' : '+3 Mats',
+        life: 45,
+      });
+    }
+    // Collect matching Sigil-Board card from defeated enemy/boss!
+    const cardMap: Partial<Record<EnemyEntity['kind'], string>> = {
+      hound: 'c_hound',
+      mire: 'c_mire',
+      vanguard: 'c_vanguard',
+      flanker: 'c_flanker',
+      arbalest: 'c_arbalest',
+      acolyte: 'c_acolyte',
+      brute: 'c_brute',
+      spectral: 'c_spectral',
+      boss_matriarch: 'c_matriarch',
+      boss_vaelen: 'c_vaelen',
+      boss_revenant: 'c_revenant',
+      boss_vesper: 'c_vesper',
+    };
+    const cid = cardMap[e.kind];
+    if (cid && (e.isBoss || Math.random() < 0.25)) {
+      this.loots.push({
+        id: `lt_${this.lootSeq++}`,
+        x: e.x - 0.4,
+        y: e.y + 0.3,
+        kind: 'card',
+        amount: 1,
+        itemId: cid,
+        label: `Slate: ${getCardById(cid).name}`,
+        life: 60,
+      });
+    }
+
+    // Grant active Hearth-Kin XP
+    const activePet = this.pets.find((pt) => pt.active && pt.unlocked);
+    if (activePet) grantPetXp(activePet, e.isBoss ? 45 : 10, e.isBoss ? 10 : 1);
+
+    // Boss story progression!
+    if (e.kind === 'boss_matriarch') {
+      this.checkMillPurified(true);
+    } else if (e.kind === 'boss_vaelen') {
+      this.checkThornwatchReclaimed(true);
+    } else if (e.kind === 'boss_revenant') {
+      this.checkBarrowUnlocked(true);
+    } else if (e.kind === 'boss_vesper') {
+      this.story.vesperDefeated = true;
+      this.audio.playQuestChime();
+      this.showToast('VESPER DEFEATED! Approach the Cracked Furnace-Heart (112, 88) to decide the valley’s fate!');
+      this.saveNow(true);
+    }
+    void killer;
+  }
+
+  private checkMillPurified(bossJustSlain = false): void {
+    const bossAlive = this.world.enemies.some((e) => e.kind === 'boss_matriarch' && e.hp > 0);
+    if (!this.story.millPurified && (!bossAlive || bossJustSlain || this.story.millValvesTurned >= 3)) {
+      if (!bossAlive || bossJustSlain) {
+        this.story.millPurified = true;
+        this.purifyMillWaterTiles();
+        const pup = this.pets.find((pt) => pt.species === 'pup');
+        if (pup && !pup.unlocked) {
+          pup.unlocked = true;
+          this.showToast('THE FLOODED MILL PURIFIED! Clean water boosts crops & Tinder the Cinder-Pup joined your Pen!');
+        } else {
+          this.showToast('THE FLOODED MILL PURIFIED! First Ward-Sigil uncovered — the Kiln was sabotaged!');
+        }
+        if (!this.inventory.unlockedRunes.includes('chain_spark')) this.inventory.unlockedRunes.push('chain_spark');
+        this.audio.playQuestChime();
+        this.saveNow(true);
+      }
+    }
+  }
+
+  private purifyMillWaterTiles(): void {
+    for (let i = 0; i < this.world.tiles.length; i++) {
+      if (this.world.tiles[i] === 'mire') this.world.tiles[i] = 'water';
+    }
+  }
+
+  private checkThornwatchReclaimed(bossJustSlain = false): void {
+    const bossAlive = this.world.enemies.some((e) => e.kind === 'boss_vaelen' && e.hp > 0);
+    if (!this.story.thornwatchReclaimed && (!bossAlive || bossJustSlain)) {
+      this.story.thornwatchReclaimed = true;
+      const sig = this.world.props.find((pr) => pr.tag === 'highland_signal');
+      if (sig) {
+        sig.activated = true;
+        sig.kind = 'brazier_on';
+      }
+      const owl = this.pets.find((pt) => pt.species === 'owl');
+      if (owl && !owl.unlocked) {
+        owl.unlocked = true;
+        this.showToast('THORNWATCH RECLAIMED! Rescued Lumen the Lantern-Owl & found Vesper’s Covenant Ledger!');
+      } else {
+        this.showToast('THORNWATCH BASTION RECLAIMED! Highland Signal-Fire lit!');
+      }
+      if (!this.inventory.unlockedRunes.includes('vampiric_ember')) this.inventory.unlockedRunes.push('vampiric_ember');
+      this.audio.playQuestChime();
+      this.saveNow(true);
+    }
+  }
+
+  private checkBarrowUnlocked(bossJustSlain = false): void {
+    const bossAlive = this.world.enemies.some((e) => e.kind === 'boss_revenant' && e.hp > 0);
+    if (!this.story.barrowUnlocked && (!bossAlive || bossJustSlain)) {
+      this.story.barrowUnlocked = true;
+      if (!this.inventory.unlockedRunes.includes('twin_echo')) this.inventory.unlockedRunes.push('twin_echo');
+      if (!this.inventory.unlockedRunes.includes('bramble_nova')) this.inventory.unlockedRunes.push('bramble_nova');
+      this.audio.playQuestChime();
+      this.showToast('WHISPERING BARROW UNLOCKED! Obtained Resonance Key & Twin-Echo / Bramble-Nova Runes!');
+      this.saveNow(true);
+    }
+  }
+
+  private handlePlayerDowned(p: PlayerEntity): void {
+    if (this.pvp.active) {
+      if (this.pvp.mode === 'ai_duel') {
+        this.pvp.scores[1]++;
+        if (this.pvp.scores[1] >= 2) {
+          this.showToast('Crucible Defeat — heal up & challenge again!');
+          this.endPvpMatch();
+        } else {
+          this.pvp.round++;
+          setupPvpPositions(this.players, 'ai_duel');
+        }
+      } else {
+        const survivors = this.players.filter((pl) => pl.state !== 'downed');
+        if (survivors.length <= 1) {
+          const champ = survivors[0];
+          this.showToast(champ ? `${champ.name} wins the Crucible Round!` : 'Draw Round!');
+          setupPvpPositions(this.players, 'local_pvp');
+        }
+      }
+      return;
+    }
+
+    // If all co-op Wardens are downed, rekindle cleanly at Oakhaven Hearthfire (no frustrating game-over wipe!)
+    const allDown = this.players.every((pl) => pl.state === 'downed');
+    if (allDown) {
+      for (let i = 0; i < this.players.length; i++) {
+        const pl = this.players[i];
+        pl.x = 64 + i;
+        pl.y = 67.5;
+        pl.hp = pl.maxHp;
+        pl.stamina = pl.maxStamina;
+        pl.potions = pl.maxPotions;
+        pl.state = 'idle';
+        pl.invulnTimer = 2.0;
+      }
+      this.showToast('Rekindled at Oakhaven Hearthfire — try blade oils, parries, or flanking!');
+    } else {
+      this.showToast(`${p.name} is downed! Stand beside them to rekindle!`);
+    }
+  }
+
+  private updateEffectsAndLoot(dt: number): void {
+    // Loot magnetic pickup
+    for (let i = this.loots.length - 1; i >= 0; i--) {
+      const l = this.loots[i];
+      l.life -= dt;
+      if (l.life <= 0) {
+        this.loots.splice(i, 1);
+        continue;
+      }
+      for (const p of this.players) {
+        if (p.state === 'downed') continue;
+        const d = dist(p.x, p.y, l.x, l.y);
+        if (d < 3.2) {
+          const dir = normalize(p.x - l.x, p.y - l.y);
+          l.x += dir.x * 7 * dt;
+          l.y += dir.y * 7 * dt;
+        }
+        if (d < 0.75) {
+          if (l.kind === 'ember') this.inventory.embers += l.amount;
+          else if (l.kind === 'wood') this.inventory.wood += l.amount;
+          else if (l.kind === 'iron') this.inventory.iron += l.amount;
+          else if (l.kind === 'card' && l.itemId) this.inventory.collectedCards.push(l.itemId);
+          this.audio.playUiClick();
+          this.texts.push({ x: l.x, y: l.y - 0.5, text: l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.9 });
+          this.loots.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z = Math.max(0, pt.z + pt.vz * dt);
+      if (pt.gravity) pt.vz -= pt.gravity * dt;
+    }
+
+    for (let i = this.slashes.length - 1; i >= 0; i--) {
+      this.slashes[i].life -= dt;
+      if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
+    }
+
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      this.texts[i].life -= dt;
+      if (this.texts[i].life <= 0) this.texts.splice(i, 1);
+    }
+  }
+
+  private checkDynamicEvents(): void {
+    // Check Siege wave completion
+    if (this.story.siegeActive) {
+      const raidersLeft = this.world.enemies.some((e) => e.isRaider && e.hp > 0);
+      if (!raidersLeft) {
+        if (!this.story.siegeCleared && this.story.siegeWave < 3) {
+          this.story.siegeWave++;
+          spawnSiegeWave(this.makeCombatContext(), this.story, this.story.siegeWave, false);
+        } else {
+          this.story.siegeActive = false;
+          if (!this.story.siegeCleared) {
+            this.story.siegeCleared = true;
+            this.inventory.embers += 75;
+            this.inventory.iron += 12;
+            this.audio.playQuestChime();
+            this.showToast('OAKHAVEN STANDS! Dusk-Tide Siege survived (+75 Embers)! March east to the Sunken Kiln!');
+          } else {
+            this.story.endlessSiegeBest = Math.max(this.story.endlessSiegeBest, this.story.siegeWave);
+            this.inventory.embers += 50;
+            this.audio.playQuestChime();
+            this.showToast(`Endless Siege Wave ${this.story.siegeWave} Cleared! (+50 Embers)`);
+          }
+          this.saveNow(true);
+        }
+      }
+    }
+
+    // Check Ashen Rift wave completion
+    const riftFoes = this.world.enemies.filter((e) => e.isRift && e.hp > 0);
+    if (this.world.enemies.some((e) => e.isRift) && riftFoes.length === 0) {
+      this.world.enemies = this.world.enemies.filter((e) => !e.isRift);
+      this.story.riftDepth++;
+      this.inventory.embers += 45 + this.story.riftDepth * 15;
+      this.inventory.iron += 8;
+      const prizeCard = SIGIL_CARDS[(this.story.riftDepth * 5) % SIGIL_CARDS.length];
+      this.inventory.collectedCards.push(prizeCard.id);
+      this.audio.playQuestChime();
+      this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! (+Embers, +Iron, Slate: ${prizeCard.name})`);
+      this.saveNow(true);
+    }
+  }
+
+  private handlePetModalAction(
+    petId: string,
+    act: 'pet' | 'feed' | 'train_pow' | 'train_agi' | 'train_foc' | 'activate' | 'station' | 'adopt'
+  ): void {
+    const pet = this.pets.find((pt) => pt.id === petId);
+    if (!pet) return;
+    if (act === 'adopt') {
+      if (this.inventory.embers < 35) {
+        this.showToast('Need 35 Embers to adopt (or rescue free in the valley!).');
+        return;
+      }
+      this.inventory.embers -= 35;
+      pet.unlocked = true;
+      this.audio.playPetHappy();
+      this.showToast(`${pet.name} joined your Hearth-Kin Pen!`);
+    } else if (act === 'pet') {
+      grantPetXp(pet, 10, 12);
+      this.audio.playPetHappy();
+      this.showToast(`♥ ${pet.name} wags happily! (Affection ${pet.affection})`);
+    } else if (act === 'feed') {
+      if (this.inventory.sunberry < 1) {
+        this.showToast('No Sun-Berries left — harvest Oakhaven Farm or forage bushes!');
+        return;
+      }
+      this.inventory.sunberry--;
+      const lv = grantPetXp(pet, 28, 18);
+      this.audio.playPetHappy();
+      this.showToast(lv && pet.evolved ? `★ ${pet.name} EVOLVED INTO APEX FORM!` : `${pet.name} gobbled a Sun-Berry! (+28 XP, +18♥)`);
+    } else if (act === 'train_pow' || act === 'train_agi' || act === 'train_foc') {
+      if (this.inventory.embers < 8) {
+        this.showToast('Need 8 Embers for training drill.');
+        return;
+      }
+      this.inventory.embers -= 8;
+      if (act === 'train_pow') pet.power += 3;
+      if (act === 'train_agi') pet.agility += 3;
+      if (act === 'train_foc') pet.focus += 3;
+      grantPetXp(pet, 20, 4);
+      this.audio.playQuestChime();
+      this.showToast(`Trained ${pet.name}!`);
+    } else if (act === 'activate') {
+      for (const other of this.pets) other.active = false;
+      pet.active = true;
+      pet.x = this.players[0].x - 1;
+      pet.y = this.players[0].y + 0.6;
+      this.audio.playPetHappy();
+    } else if (act === 'station') {
+      pet.stationedAtBase = !pet.stationedAtBase;
+      this.audio.playUiClick();
+    }
+    this.ui.invalidateModal();
+    this.saveNow(true);
+  }
+
+  private handleBuildDefense(nodeId: string, kind: DefenseKind): void {
+    const node = this.world.defenseNodes.find((n) => n.id === nodeId);
+    const def = DEFENSES[kind];
+    if (!node) return;
+    if (this.inventory.wood < def.wood || this.inventory.iron < def.iron || this.inventory.embers < def.embers) {
+      this.showToast(`Need ${def.wood} Wood, ${def.iron} Iron, ${def.embers} Embers.`);
+      return;
+    }
+    this.inventory.wood -= def.wood;
+    this.inventory.iron -= def.iron;
+    this.inventory.embers -= def.embers;
+    node.kind = kind;
+    node.maxHp = def.maxHp;
+    node.hp = def.maxHp;
+    node.level = 1;
+    this.audio.playParry();
+    this.showToast(`Constructed ${def.name} at Oakhaven perimeter!`);
+    this.ui.invalidateModal();
+    this.saveNow(true);
+  }
+
+  private launchSiege(endless: boolean): void {
+    this.openModal(null);
+    this.players.forEach((p, i) => {
+      p.x = 64 + i;
+      p.y = 66;
+    });
+    this.story.siegeTriggered = true;
+    this.story.siegeActive = true;
+    this.story.siegeWave = endless ? this.story.endlessSiegeBest + 1 : 1;
+    spawnSiegeWave(this.makeCombatContext(), this.story, this.story.siegeWave, endless);
+  }
+
+  private handleCardPlacement(cellIdx: number): void {
+    if (!this.cardMatch || this.cardMatch.finished) return;
+    if (this.cardMatch.mode === 'ai' && this.cardMatch.turn === 1) return;
+    if (placeSigilCard(this.cardMatch, cellIdx, this.cardMatch.selectedHandIdx)) {
+      this.audio.playCardFlip();
+      this.checkCardMatchEnd();
+      this.ui.invalidateModal();
+    }
+  }
+
+  private checkCardMatchEnd(): void {
+    if (!this.cardMatch || !this.cardMatch.finished) return;
+    if (this.cardMatch.winner === 0) {
+      this.story.cardWins++;
+      this.inventory.embers += 18;
+      if (this.cardMatch.rewardCardId) this.inventory.collectedCards.push(this.cardMatch.rewardCardId);
+      this.audio.playQuestChime();
+      this.saveNow(true);
+    }
+  }
+
+  private startPvpMatch(mode: 'ai_duel' | 'local_pvp', champId?: string): void {
+    if (mode === 'local_pvp' && this.players.length < 2) {
+      this.addLocalCoopPlayer();
+    }
+    this.pvp.active = true;
+    this.pvp.mode = mode;
+    this.pvp.championId = champId ?? 'champ_aldric';
+    this.pvp.round = 1;
+    this.pvp.scores = [0, 0];
+    this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
+    setupPvpPositions(this.players, mode);
+    if (mode === 'ai_duel') {
+      this.world.enemies.push(spawnPvpChampion(this.pvp.championId, 77, 71));
+    }
+    this.openModal(null);
+    this.audio.playQuestChime();
+    this.showToast(mode === 'ai_duel' ? 'CRUCIBLE DUEL — FIGHT!' : 'CRUCIBLE HUMAN PVP — FIGHT!');
+  }
+
+  private endPvpMatch(): void {
+    this.pvp.active = false;
+    this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
+    for (const p of this.players) {
+      p.team = 0;
+      p.hp = p.maxHp;
+      p.state = 'idle';
+    }
+    this.ui.invalidateModal();
+  }
+
+  private launchAshenRift(): void {
+    const depth = this.story.riftDepth + 1;
+    this.openModal(null);
+    this.players.forEach((p, i) => {
+      p.x = 24 + i;
+      p.y = 99;
+      p.hp = p.maxHp;
+    });
+    const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'brute'] as const;
+    const count = 4 + depth;
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count;
+      this.world.enemies.push(
+        createEnemy(pool[i % pool.length], 24 + Math.cos(a) * 6, 102 + Math.sin(a) * 6, `sq_rift_${depth}`, {
+          isRift: true,
+          scale: 1 + depth * 0.22,
+        })
+      );
+    }
+    this.audio.playQuestChime();
+    this.showToast(`ASHEN RIFT DEPTH ${depth} UNSEALED!`);
+  }
+
+  completeChapterOne(choice: 'rekindle' | 'cinder_crown'): void {
+    this.story.vesperDefeated = true;
+    this.story.storyCompleted = true;
+    this.story.endingChoice = choice;
+    if (choice === 'rekindle') {
+      this.inventory.embers += 100;
+      this.dayPhase = 0.28;
+    } else {
+      this.inventory.embers += 120;
+      this.inventory.unlockedRunes = Object.keys(RUNES) as RuneId[];
+    }
+    this.audio.setMood('victory');
+    this.audio.playQuestChime();
+    this.saveNow(true);
+    this.modal = 'ending';
+    this.ui.invalidateModal();
+    window.dispatchEvent(new CustomEvent(`${GAME_ID}:story-complete`, { detail: { endingChoice: choice } }));
+  }
+
+  private updateMusicMood(): void {
+    const p0 = this.players[0];
+    const boss = this.findActiveBoss();
+    if (boss) {
+      this.audio.setMood('boss');
+      return;
+    }
+    const fighting = this.world.enemies.some((e) => e.hp > 0 && !e.isWildlife && dist(p0.x, p0.y, e.x, e.y) < 10.5);
+    if (fighting || this.story.siegeActive || this.pvp.active) {
+      this.audio.setMood('combat');
+    } else if (dist(p0.x, p0.y, 64, 64) < 17) {
+      this.audio.setMood('hearth');
+    } else {
+      this.audio.setMood('explore');
+    }
+  }
+
+  private findActiveBoss(): EnemyEntity | null {
+    const p0 = this.players[0];
+    for (const e of this.world.enemies) {
+      if (e.isBoss && e.hp > 0 && dist(p0.x, p0.y, e.x, e.y) < 18) return e;
+    }
+    return null;
+  }
+
+  private renderFrame(): void {
+    const p0 = this.players[0];
+    const biome = getBiomeAt(p0.x, p0.y);
+    const biomeNames: Record<string, string> = {
+      oakhaven: 'Oakhaven Outpost',
+      birchwoods: 'Amber Birchwoods',
+      mill: 'The Flooded Mill',
+      thornwatch: 'Thornwatch Bastion',
+      barrow: 'The Whispering Barrow',
+      kiln: 'The Sunken Kiln',
+    };
+    const weather =
+      this.story.siegeActive || biome === 'kiln'
+        ? 'ash'
+        : biome === 'mill' && !this.story.millPurified
+          ? 'rain'
+          : biome === 'barrow'
+            ? 'mist'
+            : 'clear';
+
+    const shakeScale = this.settings.screenShake;
+    const shakeX = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
+    const shakeY = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
+
+    this.renderer.render({
+      time: this.clock.elapsed,
+      dayPhase: this.dayPhase,
+      weather,
+      tiles: this.world.tiles,
+      tileVariant: this.world.tileVariant,
+      props: this.world.props,
+      npcs: this.world.npcs,
+      farmPlots: this.world.farmPlots,
+      defenseNodes: this.world.defenseNodes,
+      players: this.players,
+      enemies: this.world.enemies,
+      pets: this.pets,
+      projectiles: this.projectiles,
+      hazards: this.hazards,
+      particles: this.particles,
+      slashes: this.slashes,
+      texts: this.texts,
+      loots: this.loots,
+      landmarks: this.world.landmarks,
+      story: this.story,
+      cameraX: this.cameraX,
+      cameraY: this.cameraY,
+      cameraZoom: this.cameraZoom,
+      shakeX,
+      shakeY,
+      interactPrompt: this.modal === null ? this.interactPrompt : null,
+    });
+
+    const tod =
+      this.dayPhase < 0.22
+        ? 'Dawn'
+        : this.dayPhase < 0.58
+          ? 'Autumn Day'
+          : this.dayPhase < 0.78
+            ? 'Amber Dusk'
+            : 'Twilight';
+
+    this.ui.render({
+      modal: this.modal,
+      hasSave: this.hasSave,
+      biomeTitle: biomeNames[biome] ?? 'Kindlefell Valley',
+      timeOfDayLabel: tod,
+      players: this.players,
+      pets: this.pets,
+      activeBoss: this.findActiveBoss(),
+      inventory: this.inventory,
+      story: this.story,
+      farmPlots: this.world.farmPlots,
+      defenseNodes: this.world.defenseNodes,
+      selectedDefenseNodeId: this.selectedDefenseNodeId,
+      cardMatch: this.cardMatch,
+      pvp: this.pvp,
+      net: this.net,
+      settings: this.settings,
+      toastText: this.toastText,
+      fps: this.clock.fps,
+      tiles: this.world.tiles,
+      landmarks: this.world.landmarks,
+    });
+  }
+
+  private registerAgentBridge(): void {
+    window.KINDLEFELL = {
+      version: '1.0.0',
+      getState: (): AgentObservation => {
+        const p0 = this.players[0];
+        const activePet = this.pets.find((pt) => pt.active && pt.unlocked) ?? null;
+        return {
+          screen: this.modal === 'title' ? 'title' : this.modal === 'ending' ? 'ending' : this.modal ? 'modal' : 'playing',
+          storyCompleted: this.story.storyCompleted,
+          endingChoice: this.story.endingChoice,
+          biome: getBiomeAt(p0.x, p0.y),
+          diegeticHint: getDiegeticHint(this.story),
+          players: this.players.map((p) => ({
+            slot: p.slot,
+            x: Math.round(p.x * 100) / 100,
+            y: Math.round(p.y * 100) / 100,
+            hp: Math.round(p.hp),
+            maxHp: p.maxHp,
+            stamina: Math.round(p.stamina),
+            energy: Math.round(p.energy),
+            potions: p.potions,
+            weapon: p.loadout[p.weaponIndex],
+            state: p.state,
+            kills: p.kills,
+          })),
+          activePet: activePet
+            ? {
+                name: activePet.name,
+                species: activePet.species,
+                level: activePet.level,
+                affection: activePet.affection,
+                evolved: activePet.evolved,
+              }
+            : null,
+          inventory: {
+            embers: this.inventory.embers,
+            wood: this.inventory.wood,
+            iron: this.inventory.iron,
+            sunberry: this.inventory.sunberry,
+            cards: new Set(this.inventory.collectedCards).size,
+            weapons: this.inventory.unlockedWeapons,
+            runes: this.inventory.unlockedRunes,
+          },
+          story: { ...this.story },
+          nearbyEnemies: this.world.enemies
+            .filter((e) => e.hp > 0 && dist(p0.x, p0.y, e.x, e.y) < 18)
+            .map((e) => ({
+              id: e.id,
+              name: e.name,
+              isBoss: e.isBoss,
+              x: Math.round(e.x * 10) / 10,
+              y: Math.round(e.y * 10) / 10,
+              hp: Math.round(e.hp),
+              maxHp: e.maxHp,
+              aiState: e.aiState,
+              dist: Math.round(dist(p0.x, p0.y, e.x, e.y) * 10) / 10,
+            }))
+            .sort((a, b) => a.dist - b.dist),
+          nearbyInteractables: this.world.props
+            .filter((pr) => pr.interactable && dist(p0.x, p0.y, pr.x, pr.y) < 12)
+            .map((pr) => ({
+              id: pr.id,
+              label: pr.label ?? pr.interactable ?? '',
+              x: pr.x,
+              y: pr.y,
+              dist: Math.round(dist(p0.x, p0.y, pr.x, pr.y) * 10) / 10,
+            })),
+          landmarks: this.world.landmarks.map((l) => ({ id: l.id, name: l.name, x: l.x, y: l.y })),
+          fps: this.clock.fps,
+          saveBytes: getSaveSizeBytes(),
+        };
+      },
+      startGame: () => this.startGame(false),
+      setMove: (dx, dy) => {
+        this.agentTarget = null;
+        this.agentMoveVec = { x: clamp(dx, -1, 1), y: clamp(dy, -1, 1) };
+      },
+      moveTo: (wx, wy) => {
+        this.agentMoveVec = null;
+        this.agentTarget = { x: wx, y: wy };
+      },
+      stopMove: () => {
+        this.agentTarget = null;
+        this.agentMoveVec = null;
+        this.input.touch.moveX = 0;
+        this.input.touch.moveY = 0;
+      },
+      action: (act) => this.input.triggerTouchAction(act),
+      openModal: (m) => this.openModal(m as ModalKind),
+      chooseEnding: (choice) => this.completeChapterOne(choice),
+      addLocalCoopPlayer: () => this.addLocalCoopPlayer(),
+      startPvpDuel: (champId) => this.startPvpMatch('ai_duel', champId),
+      startCardGame: (diff = 1) => {
+        this.openModal('cards');
+        this.cardMatch = createCardMatch(this.inventory.collectedCards, 'ai', diff, 'Old Orin');
+        this.ui.invalidateModal();
+      },
+    };
+  }
+}

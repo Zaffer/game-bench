@@ -1,0 +1,400 @@
+import { INPUT_BUFFER_WINDOW } from '../config';
+
+export type InputDeviceKind = 'keyboard' | 'gamepad' | 'touch';
+
+export interface PlayerInputState {
+  moveX: number; // screen-space -1..1
+  moveY: number; // screen-space -1..1
+  aimX: number; // screen-space aim direction
+  aimY: number;
+  hasAimVector: boolean;
+  attackHeld: boolean;
+  attackBuffer: number;
+  dashBuffer: number;
+  parryBuffer: number;
+  skillBuffer: number;
+  interactBuffer: number;
+  swapBuffer: number;
+  potionBuffer: number;
+  petBuffer: number;
+}
+
+function emptyInput(): PlayerInputState {
+  return {
+    moveX: 0,
+    moveY: 0,
+    aimX: 1,
+    aimY: 0,
+    hasAimVector: false,
+    attackHeld: false,
+    attackBuffer: 0,
+    dashBuffer: 0,
+    parryBuffer: 0,
+    skillBuffer: 0,
+    interactBuffer: 0,
+    swapBuffer: 0,
+    potionBuffer: 0,
+    petBuffer: 0,
+  };
+}
+
+export class InputManager {
+  readonly keys = new Set<string>();
+  readonly mouse = { x: 0, y: 0, left: false, right: false, active: false };
+  readonly players: PlayerInputState[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
+  activeDevice: InputDeviceKind = 'keyboard';
+  connectedGamepads = 0;
+
+  // Touch overlay inputs (for P0 on mobile/tablets)
+  readonly touch = {
+    moveX: 0,
+    moveY: 0,
+    aimX: 0,
+    aimY: 0,
+    aiming: false,
+    attackHeld: false,
+  };
+
+  // Edge-triggered UI events (for full controller + keyboard navigation)
+  uiEvents: Array<'pause' | 'map' | 'inventory' | 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right'> = [];
+  joinRequests: number[] = []; // player slot index requested via gamepad Start/A
+
+  private prevPadButtons: Map<number, boolean[]> = new Map();
+  private padToPlayer: Map<number, number> = new Map();
+  private canvas: HTMLCanvasElement;
+  private onUnlockAudio: () => void;
+  private p2KeyboardSplit = false;
+
+  constructor(canvas: HTMLCanvasElement, onUnlockAudio: () => void) {
+    this.canvas = canvas;
+    this.onUnlockAudio = onUnlockAudio;
+    this.bindEvents();
+  }
+
+  setP2KeyboardSplit(enabled: boolean): void {
+    this.p2KeyboardSplit = enabled;
+  }
+
+  private bindEvents(): void {
+    window.addEventListener('keydown', (e) => {
+      this.onUnlockAudio();
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        if ((document.activeElement?.tagName ?? '') !== 'INPUT') e.preventDefault();
+      }
+      const wasDown = this.keys.has(e.code);
+      this.keys.add(e.code);
+      this.activeDevice = 'keyboard';
+
+      if (!wasDown) {
+        // Player 1 keyboard buffers (ultra-responsive on keydown!)
+        if (e.code === 'KeyJ' || e.code === 'KeyZ') this.players[0].attackBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'Space' || e.code === 'ShiftLeft') this.players[0].dashBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'KeyK' || e.code === 'KeyX') this.players[0].parryBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'KeyQ') this.players[0].skillBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'KeyE') this.players[0].interactBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'KeyR' || e.code === 'Tab') {
+          if (e.code === 'Tab') e.preventDefault();
+          this.players[0].swapBuffer = INPUT_BUFFER_WINDOW;
+        }
+        if (e.code === 'KeyF' || e.code === 'Digit1') this.players[0].potionBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'KeyC') this.players[0].petBuffer = INPUT_BUFFER_WINDOW;
+
+        // Optional P2 split keyboard (Arrows + Numpad / Slash / Period / Comma / Enter)
+        if (this.p2KeyboardSplit) {
+          if (e.code === 'Slash' || e.code === 'Numpad1') this.players[1].attackBuffer = INPUT_BUFFER_WINDOW;
+          if (e.code === 'ShiftRight' || e.code === 'Numpad0') this.players[1].dashBuffer = INPUT_BUFFER_WINDOW;
+          if (e.code === 'Period' || e.code === 'Numpad2') this.players[1].parryBuffer = INPUT_BUFFER_WINDOW;
+          if (e.code === 'Comma' || e.code === 'Numpad3') this.players[1].skillBuffer = INPUT_BUFFER_WINDOW;
+          if (e.code === 'Enter' || e.code === 'NumpadEnter') this.players[1].interactBuffer = INPUT_BUFFER_WINDOW;
+        }
+
+        // UI navigation & shortcuts
+        if (e.code === 'Escape') this.uiEvents.push('pause');
+        if (e.code === 'KeyM') this.uiEvents.push('map');
+        if (e.code === 'KeyI') this.uiEvents.push('inventory');
+        if (e.code === 'ArrowUp' && !this.p2KeyboardSplit) this.uiEvents.push('up');
+        if (e.code === 'ArrowDown' && !this.p2KeyboardSplit) this.uiEvents.push('down');
+        if (e.code === 'ArrowLeft' && !this.p2KeyboardSplit) this.uiEvents.push('left');
+        if (e.code === 'ArrowRight' && !this.p2KeyboardSplit) this.uiEvents.push('right');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.mouse.left = false;
+      this.mouse.right = false;
+    });
+
+    this.canvas.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.mouse.x = e.clientX - rect.left;
+      this.mouse.y = e.clientY - rect.top;
+      this.mouse.active = true;
+    });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      this.onUnlockAudio();
+      this.activeDevice = 'keyboard';
+      const rect = this.canvas.getBoundingClientRect();
+      this.mouse.x = e.clientX - rect.left;
+      this.mouse.y = e.clientY - rect.top;
+      this.mouse.active = true;
+      if (e.button === 0) {
+        this.mouse.left = true;
+        this.players[0].attackBuffer = INPUT_BUFFER_WINDOW;
+      } else if (e.button === 2) {
+        this.mouse.right = true;
+        this.players[0].parryBuffer = INPUT_BUFFER_WINDOW;
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouse.left = false;
+      if (e.button === 2) this.mouse.right = false;
+    });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('touchstart', () => {
+      this.onUnlockAudio();
+      this.activeDevice = 'touch';
+    });
+
+    window.addEventListener('gamepadconnected', () => {
+      this.activeDevice = 'gamepad';
+    });
+  }
+
+  triggerTouchAction(action: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'): void {
+    this.onUnlockAudio();
+    this.activeDevice = 'touch';
+    const p = this.players[0];
+    if (action === 'attack') p.attackBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'dash') p.dashBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'parry') p.parryBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'skill') p.skillBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'interact') p.interactBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'swap') p.swapBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'potion') p.potionBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'pet') p.petBuffer = INPUT_BUFFER_WINDOW;
+  }
+
+  rumble(playerIdx: number, strong: number, weak: number, ms: number): void {
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const [padIndex, slot] of this.padToPlayer.entries()) {
+        if (slot !== playerIdx) continue;
+        const gp = pads[padIndex];
+        const act = gp?.vibrationActuator as
+          | { playEffect?: (type: string, params: Record<string, number>) => Promise<void> }
+          | undefined;
+        act?.playEffect?.('dual-rumble', {
+          startDelay: 0,
+          duration: ms,
+          weakMagnitude: Math.min(1, weak),
+          strongMagnitude: Math.min(1, strong),
+        });
+      }
+    } catch {
+      // Ignore browsers without gamepad haptics
+    }
+  }
+
+  // Poll all input sources at 60Hz (zero-lag polling + decay input buffers)
+  poll(dt: number, activePlayerCount: number, player0ScreenPos?: { x: number; y: number }): void {
+    for (const p of this.players) {
+      p.attackBuffer = Math.max(0, p.attackBuffer - dt);
+      p.dashBuffer = Math.max(0, p.dashBuffer - dt);
+      p.parryBuffer = Math.max(0, p.parryBuffer - dt);
+      p.skillBuffer = Math.max(0, p.skillBuffer - dt);
+      p.interactBuffer = Math.max(0, p.interactBuffer - dt);
+      p.swapBuffer = Math.max(0, p.swapBuffer - dt);
+      p.potionBuffer = Math.max(0, p.potionBuffer - dt);
+      p.petBuffer = Math.max(0, p.petBuffer - dt);
+      p.moveX = 0;
+      p.moveY = 0;
+      p.hasAimVector = false;
+      p.attackHeld = false;
+    }
+
+    // ---- Player 0 Keyboard + Mouse ----
+    const p0 = this.players[0];
+    let kx = 0;
+    let ky = 0;
+    if (this.keys.has('KeyA') || (!this.p2KeyboardSplit && this.keys.has('ArrowLeft'))) kx -= 1;
+    if (this.keys.has('KeyD') || (!this.p2KeyboardSplit && this.keys.has('ArrowRight'))) kx += 1;
+    if (this.keys.has('KeyW') || (!this.p2KeyboardSplit && this.keys.has('ArrowUp'))) ky -= 1;
+    if (this.keys.has('KeyS') || (!this.p2KeyboardSplit && this.keys.has('ArrowDown'))) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      const len = Math.hypot(kx, ky);
+      p0.moveX = kx / len;
+      p0.moveY = ky / len;
+    }
+    p0.attackHeld = this.mouse.left || this.keys.has('KeyJ') || this.keys.has('KeyZ') || this.touch.attackHeld;
+
+    if (this.mouse.active && player0ScreenPos) {
+      const dx = this.mouse.x - player0ScreenPos.x;
+      const dy = this.mouse.y - player0ScreenPos.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 6) {
+        p0.aimX = dx / d;
+        p0.aimY = dy / d;
+        p0.hasAimVector = true;
+      }
+    }
+
+    // Touch override for P0
+    if (Math.hypot(this.touch.moveX, this.touch.moveY) > 0.08) {
+      p0.moveX = this.touch.moveX;
+      p0.moveY = this.touch.moveY;
+    }
+    if (this.touch.aiming) {
+      p0.aimX = this.touch.aimX;
+      p0.aimY = this.touch.aimY;
+      p0.hasAimVector = true;
+    }
+
+    // ---- Optional P2 Split Keyboard ----
+    if (this.p2KeyboardSplit) {
+      const p1 = this.players[1];
+      let x2 = 0;
+      let y2 = 0;
+      if (this.keys.has('ArrowLeft')) x2 -= 1;
+      if (this.keys.has('ArrowRight')) x2 += 1;
+      if (this.keys.has('ArrowUp')) y2 -= 1;
+      if (this.keys.has('ArrowDown')) y2 += 1;
+      if (x2 !== 0 || y2 !== 0) {
+        const l = Math.hypot(x2, y2);
+        p1.moveX = x2 / l;
+        p1.moveY = y2 / l;
+      }
+      p1.attackHeld = this.keys.has('Slash') || this.keys.has('Numpad1');
+    }
+
+    // ---- Multi-Gamepad Polling (Xbox / DualSense / Switch Pro standard mapping) ----
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let count = 0;
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (!gp || !gp.connected) continue;
+      count++;
+      // Assign gamepad slot: pad 0 defaults to P0 (or P1 if user opted into KB+Gamepad couch co-op)
+      let slot = this.padToPlayer.get(gp.index);
+      if (slot === undefined) {
+        // First pad controls P0 unless P0 is already actively using keyboard and another pad connects
+        const used = new Set(this.padToPlayer.values());
+        slot = used.size === 0 ? 0 : [1, 2, 3, 0].find((s) => !used.has(s)) ?? 0;
+        this.padToPlayer.set(gp.index, slot);
+      }
+
+      const prev = this.prevPadButtons.get(gp.index) ?? [];
+      const cur = gp.buttons.map((b) => b.pressed || b.value > 0.5);
+      const justPressed = (idx: number) => Boolean(cur[idx] && !prev[idx]);
+
+      // Any newly pressed Start (9) or A (0) on an unassigned/extra controller can drop-in P2..P4!
+      if (slot >= activePlayerCount && (justPressed(9) || justPressed(0))) {
+        this.joinRequests.push(slot);
+      }
+      // If Pad 0 presses Start+Select or RB+Start while solo, or Pad 1 presses Start -> drop-in P2
+      if (gp.index === 0 && activePlayerCount === 1 && cur[8] && justPressed(9)) {
+        this.padToPlayer.set(gp.index, 1);
+        slot = 1;
+        this.joinRequests.push(1);
+      }
+
+      const p = this.players[slot];
+      const dz = 0.18;
+      const lx = Math.abs(gp.axes[0] ?? 0) > dz ? gp.axes[0] : 0;
+      const ly = Math.abs(gp.axes[1] ?? 0) > dz ? gp.axes[1] : 0;
+      const rx = Math.abs(gp.axes[2] ?? 0) > dz ? gp.axes[2] : 0;
+      const ry = Math.abs(gp.axes[3] ?? 0) > dz ? gp.axes[3] : 0;
+
+      if (Math.hypot(lx, ly) > dz) {
+        p.moveX = lx;
+        p.moveY = ly;
+        this.activeDevice = 'gamepad';
+      }
+      if (Math.hypot(rx, ry) > dz) {
+        const l = Math.hypot(rx, ry);
+        p.aimX = rx / l;
+        p.aimY = ry / l;
+        p.hasAimVector = true;
+        this.activeDevice = 'gamepad';
+      }
+
+      // Standard Gamepad Layout:
+      // 0:A(Interact/Confirm), 1:B(Dash/Cancel), 2:X(Attack), 3:Y(Skill),
+      // 4:LB(Parry), 5:RB(Swap Weapon), 6:LT(Potion), 7:RT(Attack/Shoot), 8:Back(Map), 9:Start(Pause), 12..15:D-Pad
+      if (justPressed(2) || justPressed(7)) {
+        p.attackBuffer = INPUT_BUFFER_WINDOW;
+        this.activeDevice = 'gamepad';
+      }
+      if (cur[2] || cur[7]) p.attackHeld = true;
+      if (justPressed(1)) p.dashBuffer = INPUT_BUFFER_WINDOW;
+      if (justPressed(4)) p.parryBuffer = INPUT_BUFFER_WINDOW;
+      if (justPressed(3)) p.skillBuffer = INPUT_BUFFER_WINDOW;
+      if (justPressed(0)) p.interactBuffer = INPUT_BUFFER_WINDOW;
+      if (justPressed(5)) p.swapBuffer = INPUT_BUFFER_WINDOW;
+      if (justPressed(6)) p.potionBuffer = INPUT_BUFFER_WINDOW;
+      if (justPressed(11)) p.petBuffer = INPUT_BUFFER_WINDOW; // R3 to pet/command Hearth-Kin
+
+      if (slot === 0) {
+        if (justPressed(9)) this.uiEvents.push('pause');
+        if (justPressed(8)) this.uiEvents.push('map');
+        if (justPressed(0)) this.uiEvents.push('confirm');
+        if (justPressed(1)) this.uiEvents.push('cancel');
+        if (justPressed(12)) this.uiEvents.push('up');
+        if (justPressed(13)) this.uiEvents.push('down');
+        if (justPressed(14)) this.uiEvents.push('left');
+        if (justPressed(15)) this.uiEvents.push('right');
+      }
+
+      this.prevPadButtons.set(gp.index, cur);
+    }
+    this.connectedGamepads = count;
+  }
+
+  glyph(action: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'map'): string {
+    if (this.activeDevice === 'gamepad') {
+      const m = {
+        attack: 'X/RT',
+        dash: 'B',
+        parry: 'LB',
+        skill: 'Y',
+        interact: 'A',
+        swap: 'RB',
+        potion: 'LT',
+        map: 'View',
+      };
+      return m[action];
+    }
+    if (this.activeDevice === 'touch') {
+      const m = {
+        attack: 'ATK',
+        dash: 'DASH',
+        parry: 'PARRY',
+        skill: 'SKILL',
+        interact: 'ACT',
+        swap: 'SWAP',
+        potion: 'HEAL',
+        map: 'MAP',
+      };
+      return m[action];
+    }
+    const m = {
+      attack: 'LMB/J',
+      dash: 'SPACE',
+      parry: 'RMB/K',
+      skill: 'Q',
+      interact: 'E',
+      swap: 'R',
+      potion: 'F',
+      map: 'M',
+    };
+    return m[action];
+  }
+}
