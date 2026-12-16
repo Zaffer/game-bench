@@ -10,15 +10,15 @@ Game design choices:
 Primary gameplay descriptions:
 - The main play style is for it to be fun as a couch co-op with a friend or online with a couple of friends.
 - I want to be able to run around adventuring, exploring, and fighting monsters, while having enough other useful stuff to do if I want to have a session that is not adrenaline inducing.
-- I want the combat to be a combination of fast-paced action and strategic thinking, I can out-react or out-think the enemy.
+- I want the combat to be a combination of fast-paced action and strategic thinking, I can win with reaction or thinking.
 - Really prioritize game feel; I need ultra low latency input with tight controls, crisp fluid responsiveness, I want to feel like the character is a physical reactive extension of my hands through the controls.
-- The AI needs to be more interesting than enemies just doing beelines with dumb aggro.
+- The AI needs to be more interesting than just doing beelines with dumb aggro.
 - Make sure the progression feels worthwhile, so that you want to come back to it, but it must not feel like a grind.
-- Prioritize making the gameplay enjoyable and rewarding, it must be the perfect game for a Friday night with friends.
+- Make sure the gameplay enjoyable and rewarding, it must be the perfect game for a Friday night with friends.
 - The game must be designed to pick up and play, where a novice and expert can both get into it.
 - Feel free to break the genre mold and implement elements from other genres like roguelite, soulslike, twin-stick shooter, tower defense, co-operative.
 - Make the characters enjoyable and keep dialogue to a minimum.
-- For the game design be diegetic and simulationist, avoiding cliche genre conventions where it does not add to the world.
+- For the game design be diegetic and simulationist, avoiding cliche genre conventions why maintaining self-consistent reality.
 - Select elements can have hints of cuteness for when playing with my wife, but overall the game theme can be mature for me.
 - The story must be structured in a way where it is not just a series of fetch quests.
 
@@ -38,10 +38,10 @@ Reference games in order of most inspiration:
 - Pokemon Red, Monster Rancher
 
 It must have the following functionality:
+- Proper controller support.
 - Browser-based for Chrome, installable PWA with fullscreen.
 - Plays equally well on mobile, ultrawide monitor, and large screen TV.
 - Easily playable by an agent like yourself, add instructions in dist/AGENTS.md, must inform when the main story is completed.
-- Proper controller support.
 
 Hosting and game saves:
 - The dist/ folder at the root of your branch is deployed as static files, exactly as you committed it, with dist/index.html as the entry point.
@@ -63,10 +63,22 @@ Use any well-trusted JavaScript packages you need to make your life easier or im
 for example Three.js, Rapier, trystero etc. and if needed use GPU acceleration and WebAssembly.
 Use any reliable tooling you need from packages under Bun and Python, I also have Blender and Aseprite installed.
 
-The demo must have a self-contained story that feels complete in an hour, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
+The demo must have a self-contained story that feels complete within an hour of play, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 
-You need to work on this for an extended period of time, up to 12 hours if needed, and you must commit and push as you build. This means you should be comprehensive; do background research, set up a plan, and create an iteration cycle to improve, refine, or redo aspects necessary to make this the best version of the game possible in all areas you choose to implement. You must playtest the game thoroughly and then create an impartial judge to critically score and provide feedback for improvement. When you think the game is complete then optimize performance and check for bugs in every single menu screen and interaction. You are in a competition to benchmark your ability to make a game one-shot from a single prompt, so you must set up your workflow to keep working on it over multiple hours so that you have the best chance to make the end result incredible with no shortcuts.
-That means you might have to compact your context multiple times, manage your 5 hour usage limits, and create a scored persistent goal.
-Consider every design decision from the perspective of what a AAA game studio or critically acclaimed indie studio would implement, and remember that the game must be above all fun to play.
+Process:
+- Expand this memo to full plan with more details and eloborate so that you can flesh out and full capture all the things I want.
+- Do online research on game development, story telling, game design, game mechanics, browser based web game optimisation etc. actually do research and look for inpspiration, even make sure you understand the best way to do an coding agent one-shot task.
+- Take your time to flesh out everything and make very sure you have progressing in the correct direction at every decision point, agonise your decisions so that you deliver exceptionally not fast.
+- Setup scored goals for the game that you must work towards achieving.
+- Setup an iteration loop to achieve and exeed your goal so that you keep working continuously within for the full allowed timeframe.
+- You need keep imporving the game for a full 12 hours, even if you score highly go beyond your original goal, add to it or create additional goals, you are not done until the clock runs out.
+- Setup an impartial blind critical judge that evaluates and scores the game against what a AAA or critically acclaimed indie game studio would produce.
+- Playtest many many times thoroughly and comprehensively.
+- Every time you get feedback for improvement you must be willing heavily redo any or even all aspects of the game in order to make it exceptional in all areas.
+- Once you think the game is complete then optimize performance and check for bugs in every single menu screen and interaction.
+- Manage your context limit by compacting occusionally, manage your 5 hour usage limits, and use sug-agents when needed.
+- Commit and push as you build.
 
-Now proceed to make this a true masterpiece.
+You are in a competition with other coding agents and this challenge will benchmark your ability to make the best possible game one-shot from a single prompt, so you must set up your workflow to keep working on it over many hours so that you have the best chance to make the end result incredible with no shortcuts. If you stop iterating or become lazy for any reason and don't fully utilise your alloted time, there is strong chance the game will just be slop flop instead of the masterpiece you need to make in order to meet the passing mark.
+
+Remember that above all the game must be fun to play.
