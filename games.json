@@ -3,5 +3,6 @@
   { "slug": "ashen-crown", "model": "Gemini 4 Neon", "released": "2026-11-18", "started": "2026-12-11T01:18:35-05:00", "commit": "332bfaed86c40af7ae93d5773bb22ff9770e70a7", "prompt": "0.3" },
   { "slug": "emberwake", "model": "GPT-6.3 Astra", "released": "2026-12-11", "commit": "90846c011c67dd4ea280e3ad20d8f46be90d9eb6", "prompt": "0.3" },
   { "slug": "lanternfall", "model": "Claude Opus 5.5", "released": "2026-09-22", "commit": "0bd7e6069bddef03fd303a2a7f82f02631582197", "prompt": "0.3" },
-  { "slug": "brasswake", "model": "GPT-6.2 Astra", "released": "2026-11-17", "commit": "c82478d656d25eed2e87f0430598e3a4351b80b0", "prompt": "0.4" }
+  { "slug": "brasswake", "model": "GPT-6.2 Astra", "released": "2026-11-17", "commit": "c82478d656d25eed2e87f0430598e3a4351b80b0", "prompt": "0.4" },
+  { "slug": "kindlefell", "model": "Gemini 4 Neon", "released": "2026-11-18", "commit": "ea34fd9e1fe0a065ddbca71c5840d647b85fc3b8", "prompt": "0.5" }
 ]
