@@ -164,6 +164,7 @@ export function grantPetXp(pet: PetEntity, xp: number, affectionGain = 0): boole
   while (pet.xp >= pet.level * 45) {
     pet.xp -= pet.level * 45;
     pet.level++;
+    pet.drillsThisLevel = 0;
     pet.power += 3;
     pet.agility += 2;
     pet.focus += 3;

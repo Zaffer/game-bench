@@ -117,6 +117,7 @@ export interface UIActions {
   updateSetting: <K extends keyof SettingsData>(k: K, v: SettingsData[K]) => void;
   manualSave: () => void;
   resetSave: () => void;
+  onFocusTick?: () => void;
 }
 
 export interface UISnapshot {
@@ -136,6 +137,7 @@ export interface UISnapshot {
   raidersRemaining?: number;
   activeRiftBoons?: string[];
   activeRiftMutators?: RiftMutatorId[];
+  activeRiftEnemies?: number;
   pendingRiftDraft?: string[] | null;
   inventory: InventoryState;
   story: StoryState;
@@ -288,6 +290,7 @@ export class GameUI {
       const delta = ev === 'right' || ev === 'down' ? 1 : -1;
       this.gpFocusIdx = (curIdx + delta + controls.length) % controls.length;
     }
+    this.actions.onFocusTick?.();
     this.applyGamepadFocus(controls);
   }
 
@@ -355,6 +358,7 @@ export class GameUI {
         snap.activeBoss
           ? `${snap.activeBoss.name}:${Math.round(snap.activeBoss.hp)}/${snap.activeBoss.maxHp}:${Math.round(snap.activeBoss.poise)}:${snap.activeBoss.phase}:${snap.activeBoss.kilnShieldActive ? 1 : 0}`
           : 'noboss',
+        snap.activeRiftEnemies ? `${snap.activeRiftEnemies}:${(snap.activeRiftMutators ?? []).join(',')}` : 'norift',
         snap.inventory.embers,
         snap.inventory.wood,
         snap.inventory.iron,
@@ -518,11 +522,27 @@ export class GameUI {
       } else if (snap.activeBoss.kind === 'boss_vesper' && snap.activeBoss.kilnShieldActive) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#ff9c2a;color:#ffe27a">★ OVERHEATED SHIELD · COOL WITH FROST/WATER</span>`;
       }
+      const mutPillsHtml =
+        snap.activeBoss.isRift && (snap.activeRiftMutators?.length ?? 0) > 0
+          ? `<div class="rift-mut-row">${snap.activeRiftMutators!
+              .map((mid) => `<span class="rift-mut-pill" style="border-color:${RIFT_MUTATORS[mid].color};color:${RIFT_MUTATORS[mid].color}">${RIFT_MUTATORS[mid].name}</span>`)
+              .join('')}</div>`
+          : '';
       centerItems.push(`
         <div class="hud-boss-bar">
           <div class="hud-boss-name">${snap.activeBoss.name}${snap.activeBoss.phase === 2 ? ' · PHASE II' : ''} ${bossStatusPill}</div>
           <div class="vial-track" style="height:10px;margin-bottom:2px"><div class="vial-fill vial-hp" style="width:${hpPct}%"></div></div>
           <div class="vial-track" style="height:4px"><div class="vial-fill vial-poise" style="width:${poisePct}%"></div></div>
+          ${mutPillsHtml}
+        </div>`);
+    } else if ((snap.activeRiftEnemies ?? 0) > 0 && (snap.activeRiftMutators?.length ?? 0) > 0) {
+      const mutPillsHtml = snap.activeRiftMutators!
+        .map((mid) => `<span class="rift-mut-pill" style="border-color:${RIFT_MUTATORS[mid].color};color:${RIFT_MUTATORS[mid].color}">${RIFT_MUTATORS[mid].name}</span>`)
+        .join('');
+      centerItems.push(`
+        <div class="hud-boss-bar">
+          <div class="hud-boss-name">ASHEN RIFT DEPTH ${snap.story.riftDepth + 1} · ${snap.activeRiftEnemies} Rift Foes Left</div>
+          <div class="rift-mut-row">${mutPillsHtml}</div>
         </div>`);
     }
     if (snap.story.siegeActive) {
@@ -1243,6 +1263,7 @@ export class GameUI {
             <div class="item-desc" style="color:#e6d5b8">${meta.combatRole}</div>
             <div class="stat-bar" style="padding:4px 7px;font-size:10px">
               <span>POW ${pet.power}</span><span>AGI ${pet.agility}</span><span>FOC ${pet.focus}</span>
+              <span>Drills: <b>${Math.max(0, 2 - (pet.drillsThisLevel ?? 0))}/2</b></span>
               <span>${pet.evolved ? '★ APEX FORM' : 'Evolves Lv.4 / ♥80'}</span>
             </div>
             ${
@@ -1257,9 +1278,9 @@ export class GameUI {
                   <div style="display:flex;gap:4px;flex-wrap:wrap">
                     <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:pet">♥ Pet</button>
                     <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:feed">🍓 Feed</button>
-                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_pow" ${awayHome ? 'disabled' : ''}>+POW 8🔥</button>
-                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_agi" ${awayHome ? 'disabled' : ''}>+AGI 8🔥</button>
-                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_foc" ${awayHome ? 'disabled' : ''}>+FOC 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_pow" ${awayHome || (pet.drillsThisLevel ?? 0) >= 2 ? 'disabled' : ''}>+POW 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_agi" ${awayHome || (pet.drillsThisLevel ?? 0) >= 2 ? 'disabled' : ''}>+AGI 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_foc" ${awayHome || (pet.drillsThisLevel ?? 0) >= 2 ? 'disabled' : ''}>+FOC 8🔥</button>
                   </div>`
                 : `<button class="btn btn-primary" data-pet="${pet.id}:adopt">Befriend (35🔥 or Free Cage in Valley)</button>`
             }
@@ -1854,8 +1875,11 @@ export class GameUI {
           <div class="stat-bar">
             <span>Enemies Vanquished: <b>${snap.players.reduce((s, p) => s + p.kills, 0)}</b></span>
             <span>Anomalies Restored: <b>${getResolvedAnomalyCount(snap.story)}/3</b></span>
-            <span>Defenses Built: <b>${snap.defenseNodes.filter((n) => n.kind).length}</b></span>
+            <span>Perfect Parries: <b>${snap.story.parriesCount ?? 0}</b></span>
+            <span>Shadow-Steps: <b>${snap.story.shadowStepsCount ?? 0}</b></span>
+            <span>Secrets Found: <b>${secretsFound}/3</b></span>
             <span>Sigil Slates: <b>${new Set(snap.inventory.collectedCards).size}/${SIGIL_CARDS.length}</b></span>
+            <span>Clear Time: <b>${Math.floor((snap.story.playSeconds ?? 0) / 60)}m ${String(Math.floor((snap.story.playSeconds ?? 0) % 60)).padStart(2, '0')}s</b></span>
             <span>Companion: <b>${activePet?.name ?? 'Pippin'} Lv.${activePet?.level ?? 1}</b></span>
           </div>
           <div style="display:flex;gap:8px;justify-content:center">

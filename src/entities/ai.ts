@@ -777,7 +777,12 @@ function updateBespokeBossAI(
 
     if (e.kind === 'boss_matriarch') {
       ctx.onBossBark('Mire-Matriarch sheds toxic broodlings across the flooded mill!');
-      ctx.enemies.push(createEnemy('mire', e.x + 2.5, e.y, e.squadId), createEnemy('mire', e.x - 2.5, e.y, e.squadId));
+      for (const ox of [2.5, -2.5]) {
+        const probe = { x: e.x + ox, y: e.y, radius: 0.48 };
+        const sx = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0) ? probe.x : e.x;
+        const sy = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0) ? probe.y : e.y;
+        ctx.enemies.push(createEnemy('mire', sx, sy, e.squadId, { isRift: e.isRift }));
+      }
     } else if (e.kind === 'boss_vaelen') {
       ctx.onBossBark('Captain Vaelen: “Ignite the edge! Break their line!”');
     } else if (e.kind === 'boss_revenant') {
@@ -870,7 +875,9 @@ function updateBespokeBossAI(
         e.telegraphRadius = e.attackRange + 0.7;
         spawnBurstParticles(ctx.particles, e.x, e.y, '#b0dbf5', 18, 3.2, true);
         if (e.phase === 2 && ctx.enemies.filter((m) => m.kind === 'spectral' && m.hp > 0).length < 2) {
-          ctx.enemies.push(createEnemy('spectral', e.x + 2, e.y - 1.5, e.squadId, { scale: 0.7 }));
+          const probe = { x: e.x + 2, y: e.y - 1.5, radius: 0.52 };
+          const ok = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0);
+          ctx.enemies.push(createEnemy('spectral', ok ? probe.x : e.x, ok ? probe.y : e.y, e.squadId, { scale: 0.7, isRift: e.isRift }));
         }
         e.attackType = 'blink_strike';
         e.aiState = 'windup';
@@ -906,11 +913,16 @@ function updateBespokeBossAI(
           });
         }
       } else if (e.kind === 'boss_vesper' && e.attackType === 'summon') {
-        // Cascading magma vents erupting at the EXACT 3 telegraphed ground circles!
+        // Cascading magma vents erupting at the EXACT 3 telegraphed walkable spots!
         for (let k = 0; k < 3; k++) {
           const a = (Math.PI * 2 * k) / 3;
-          const vx = e.telegraphX + Math.cos(a) * 2.1;
-          const vy = e.telegraphY + Math.sin(a) * 2.1;
+          let vx = e.telegraphX + Math.cos(a) * 2.1;
+          let vy = e.telegraphY + Math.sin(a) * 2.1;
+          const tTile = ctx.tiles[Math.floor(vy) * 128 + Math.floor(vx)];
+          if (tTile === 'wall' || tTile === 'magma' || tTile === 'water') {
+            vx = e.telegraphX;
+            vy = e.telegraphY;
+          }
           spawnHazard(ctx.chem, vx, vy, 1.75, 'fire', 5, e.team);
           for (const pl of ctx.players) {
             if (pl.state !== 'downed' && dist(pl.x, pl.y, vx, vy) <= 1.75) {
@@ -918,7 +930,7 @@ function updateBespokeBossAI(
             }
           }
         }
-        ctx.audio.playElement('fire');
+        ctx.audio.playElement('fire', stereoPan(ctx, e.x, e.y));
       } else {
         executeEnemyStrike(ctx, e);
       }

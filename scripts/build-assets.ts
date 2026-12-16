@@ -392,49 +392,39 @@ function buildTiles(): void {
     );
   }
 
-  // Volcanic Dark-Obsidian Crusted Magma (deep molten crimson rivers & asymmetric basalt plates — ZERO honeycomb wallpaper!)
+  // Volcanic Deep-Obsidian Caldera Magma (moody dark basalt crust ~62% + glowing crimson-amber lava veins — ZERO bright checkerboard!)
   for (let f = 0; f < 3; f++) {
-    const ox1 = 9 + f * 3;
-    const oy1 = 5 + (f % 2) * 2;
-    const ox2 = 22 - f * 2;
-    const oy2 = 10 - (f === 1 ? 2 : 0);
-    const ox3 = 15 + (f === 2 ? -3 : f * 2);
-    const oy3 = 11 - (f === 2 ? 3 : 0);
     makeTile(
       `tile_magma_${f}`,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        // Asymmetric cooled basalt slabs floating over deep molten crimson-orange lava veins
-        const c1 = Math.hypot((x - ox1) * 0.68, (y - oy1) * 1.12);
-        const c2 = Math.hypot((x - ox2) * 0.72, (y - oy2) * 1.18);
-        const c3 = Math.hypot((x - ox3) * 0.82, (y - oy3) * 1.25);
-        const crust = Math.min(c1, c2, c3);
-        const h = hash2((x + f * 5) >> 1, (y + f * 3) >> 1, 940 + f * 19);
-        const flow = Math.sin(dx * 2.8 - dy * 2.2 + f * 2.09 + (h - 0.5) * 0.9);
-        if (crust < 2.85 + (h - 0.5) * 0.9) return h < 0.42 ? PAL.inkWarm : PAL.stone0;
-        if (crust < 3.55) return PAL.fire0;
-        if (flow > 0.74 && h > 0.62) return PAL.fire4;
-        if (flow > 0.32 && crust < 4.55) return PAL.fire3;
-        if (flow > -0.25) return PAL.fire2;
-        return PAL.fire1;
+        const edge = Math.abs(dx) + Math.abs(dy);
+        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 23);
+        // Smooth meandering molten river vein cutting across dark volcanic obsidian plates
+        const vein1 = Math.abs(dy * 1.55 - Math.sin(dx * 3.1 + f * 2.09) * 0.42);
+        const vein2 = Math.abs(dx * 0.9 + dy * 1.2 - 0.18 + Math.cos(dy * 3.6 - f * 1.8) * 0.28);
+        const vein = Math.min(vein1, vein2);
+        if (edge > 0.88) return PAL.inkWarm;
+        if (vein < 0.13) return h > 0.72 ? PAL.fire3 : PAL.fire2;
+        if (vein < 0.25) return PAL.fire1;
+        if (vein < 0.36) return PAL.fire0;
+        return h < 0.48 ? PAL.inkWarm : PAL.stone0;
       },
-      () => PAL.fire0,
       () => PAL.inkWarm,
+      () => PAL.ink,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const c1 = Math.hypot((x - ox1) * 0.68, (y - oy1) * 1.12);
-        const c2 = Math.hypot((x - ox2) * 0.72, (y - oy2) * 1.18);
-        const c3 = Math.hypot((x - ox3) * 0.82, (y - oy3) * 1.25);
-        const crust = Math.min(c1, c2, c3);
-        const h = hash2((x + f * 5) >> 1, (y + f * 3) >> 1, 940 + f * 19);
-        const flow = Math.sin(dx * 2.8 - dy * 2.2 + f * 2.09 + (h - 0.5) * 0.9);
-        if (crust < 3.45) return PAL.clear;
-        if (flow > 0.74 && h > 0.62) return PAL.fire4;
-        if (flow > 0.32 && crust < 4.55) return PAL.fire3;
-        if (flow > -0.1) return PAL.fire2;
-        return PAL.fire1;
+        const edge = Math.abs(dx) + Math.abs(dy);
+        if (edge > 0.88) return PAL.clear;
+        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 23);
+        const vein1 = Math.abs(dy * 1.55 - Math.sin(dx * 3.1 + f * 2.09) * 0.42);
+        const vein2 = Math.abs(dx * 0.9 + dy * 1.2 - 0.18 + Math.cos(dy * 3.6 - f * 1.8) * 0.28);
+        const vein = Math.min(vein1, vein2);
+        if (vein < 0.13) return h > 0.72 ? PAL.fire3 : PAL.fire2;
+        if (vein < 0.24) return PAL.fire1;
+        return PAL.clear;
       }
     );
   }
@@ -487,20 +477,23 @@ function buildTiles(): void {
   for (let i = 0; i < 12; i++) wall.px(6 + (i * 7) % 20, 14 + (i * 5) % 14, PAL.grass1);
   addSprite('tile_wall', wall, 16, 24);
 
-  // Sharpened Timber Palisade (32x38)
+  // Interlocking Full-Width Sharpened Timber Palisade (32x38 — seamless iso earth plinth + 10 tight stakes, ZERO stair-step gaps!)
   const pali = new PixelCanvas(32, 38);
-  for (let i = 0; i < 8; i++) {
-    const px = Math.round(2 + i * 3.5);
-    const py = Math.round(11 - Math.abs(i - 3.5) * 1.4);
-    pali.rect(px, py, 3, 21, i % 2 === 0 ? PAL.earth3 : PAL.earth2);
+  pali.isoDiamond(0, 20, 32, 16, () => PAL.earth0);
+  for (let i = 0; i < 10; i++) {
+    const px = Math.round(i * 3.1);
+    const py = Math.round(9 - Math.abs(i - 4.5) * 0.9);
+    const h = 23 + Math.round(Math.abs(i - 4.5) * 0.4);
+    pali.rect(px, py, 3, h, i % 2 === 0 ? PAL.earth3 : PAL.earth2);
     pali.px(px + 1, py - 2, PAL.earth5);
     pali.px(px + 1, py - 1, PAL.earth4);
-    pali.rect(px + 2, py, 1, 21, PAL.earth1);
+    pali.rect(px + 2, py, 1, h, PAL.earth1);
   }
-  pali.rect(2, 19, 28, 3, PAL.earth4);
-  pali.rect(2, 20, 28, 1, PAL.stone2);
+  pali.rect(0, 18, 32, 3, PAL.earth4);
+  pali.rect(0, 19, 32, 1, PAL.stone2);
+  pali.rect(0, 27, 32, 2, PAL.earth1);
   pali.outline(PAL.inkWarm);
-  addSprite('tile_palisade', pali, 16, 30);
+  addSprite('tile_palisade', pali, 16, 29);
 }
 
 // ============================================================================

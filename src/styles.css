@@ -243,16 +243,35 @@ body,
 }
 
 .hud-toast {
-  background: rgba(20, 15, 28, 0.94);
+  background: rgba(20, 15, 28, 0.92);
   border: 1px solid var(--gold);
   color: #fff3cf;
-  padding: 5px 12px;
-  font-size: 12px;
+  padding: 3px 10px;
+  font-size: 11px;
   font-weight: 700;
   border-radius: 3px;
   text-align: center;
-  max-width: min(460px, 100%);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  max-width: min(410px, 100%);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+}
+
+.rift-mut-row {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.rift-mut-pill {
+  background: rgba(16, 12, 22, 0.92);
+  border: 1px solid var(--gold);
+  border-radius: 2px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  letter-spacing: 0.3px;
 }
 
 /* ---- Crisp CSS-Projected In-World Interact Pill (Never blurry canvas text!) ---- */

@@ -15,6 +15,7 @@ export type NetPlayerSnapshot = {
   weaponId?: string;
   bladeOil?: string;
   chargeRatio?: number;
+  reviveProgress?: number;
   team: number;
 };
 
@@ -44,6 +45,7 @@ export type NetEnemyDelta = {
   isSapper?: boolean;
   isRift?: boolean;
   isPvpBot?: boolean;
+  eliteAffix?: 'molten' | 'frost_warded' | 'storm_linked';
   customSprite?: string;
   name?: string;
   pvpWeapon?: string;
@@ -95,6 +97,9 @@ export type NetWorldSyncPacket = {
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
+  riftDepth?: number;
+  activeRiftMutators?: string[];
+  pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean }>;
   bossBarkText?: string;
   pvpState?: {
     active: boolean;
@@ -119,7 +124,8 @@ export type NetCombatPacket = {
     | 'client_defense'
     | 'client_siege'
     | 'resource_grant'
-    | 'ping';
+    | 'ping'
+    | 'revive';
   targetId: string;
   damage: number;
   poise: number;

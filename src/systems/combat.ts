@@ -74,6 +74,7 @@ export interface CombatContext {
   onDefenseDestroyed?: () => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onNetHit?: (kind: 'enemy_hit' | 'pvp_hit' | 'player_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
+  onNetRevive?: (targetId: string) => void;
   onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
   onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
   isNetClient?: boolean;
@@ -330,6 +331,7 @@ export function updatePlayer(
           p.reviveProgress = 0;
           ctx.audio.playQuestChime();
           ctx.texts.push({ x: p.x, y: p.y - 0.6, text: 'REKINDLED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.15 });
+          ctx.onNetRevive?.(p.id);
         }
       }
     }
@@ -350,10 +352,16 @@ export function updatePlayer(
     p.hp = Math.min(p.maxHp, p.hp + 2.4 * dt);
   }
 
-  // Magma floor hazard for players too (simulationist world!)
+  // Deterministic Magma floor hazard tick (0.45s cadence — fair & predictable!)
   const standTile = ctx.tiles[Math.floor(p.y) * WORLD_SIZE + Math.floor(p.x)];
-  if (standTile === 'magma' && p.state !== 'dash' && p.invulnTimer <= 0 && Math.random() < 0.04) {
-    damagePlayer(ctx, p, 5, 'fire');
+  if (standTile === 'magma' && p.state !== 'dash') {
+    p.magmaTickTimer = (p.magmaTickTimer ?? 0.25) - dt;
+    if (p.magmaTickTimer <= 0 && p.invulnTimer <= 0) {
+      p.magmaTickTimer = 0.45;
+      damagePlayer(ctx, p, 6, 'fire');
+    }
+  } else {
+    p.magmaTickTimer = 0.2;
   }
 
   const moveDir = screenDirToWorldDir(input.moveX, input.moveY);
@@ -397,16 +405,19 @@ export function updatePlayer(
     (p.state === 'attack' && p.attackHitApplied && p.stateTimer <= wep.recovery * 0.85) ||
     (p.state === 'skill' && p.stateTimer <= 0.11) ||
     (p.state === 'heavy_windup' && p.stateTimer >= 0.08);
+  // Early melee windup cancel (first 65% of swing startup) lets Halberd/Ashblade cancel cleanly into clutch Dash or Parry!
+  const canWindupCancel =
+    p.state === 'attack' && !p.attackHitApplied && p.stateTimer >= wep.active + wep.recovery + wep.windup * 0.35;
   const canComboChain =
     p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
   const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
 
-  // Dash (i-frames + Cinder-Step + cancels recovery + afterimage ghosts + out-of-stamina cue!)
+  // Dash (i-frames + Cinder-Step + cancels recovery & early melee windup + afterimage ghosts + out-of-stamina cue!)
   const dashCd = p.charm === 'charm_spur' ? DASH_COOLDOWN * 0.78 : DASH_COOLDOWN;
   if (
     input.dashBuffer > 0 &&
     p.dashCooldown <= 0 &&
-    (p.state === 'idle' || p.state === 'move' || canCancelAttack)
+    (p.state === 'idle' || p.state === 'move' || canCancelAttack || canWindupCancel)
   ) {
     if (p.stamina < 15) {
       input.dashBuffer = 0;
@@ -435,11 +446,11 @@ export function updatePlayer(
     return;
   }
 
-  // Directional Sekiro/Elden Ring Parry (10 Stamina cost, refunded + bonus on Perfect Parry; Iron-Oak widens window!)
+  // Directional Sekiro/Elden Ring Parry (10 Stamina cost, refunded + bonus on Perfect Parry; cancels early windup!)
   if (
     input.parryBuffer > 0 &&
     p.parryCooldown <= 0 &&
-    (p.state === 'idle' || p.state === 'move' || canCancelAttack)
+    (p.state === 'idle' || p.state === 'move' || canCancelAttack || canWindupCancel)
   ) {
     if (p.stamina < 10) {
       input.parryBuffer = 0;
@@ -492,10 +503,11 @@ export function updatePlayer(
     return;
   }
 
-  // TRUE Charged Heavy Attack: Hold-Release (chargeReleaseBuffer survives hitstop & recovery!) unleashes immediately; dedicated Shift+LMB/L/RT enters 0.30s heavy_windup anticipation (ZERO frame-1 spam!)
+  // TRUE Charged Heavy Attack: Hold-Release unleashes immediately; dedicated Shift+LMB/L/RT enters 0.30s heavy_windup (NEVER re-triggers mid-heavy_windup!)
   const heavyCost = wep.staminaCost * 1.25;
   if (
     (input.heavyBuffer > 0 || input.chargeReleaseBuffer > 0 || input.attackReleased) &&
+    p.state !== 'heavy_windup' &&
     (p.state === 'idle' || p.state === 'move' || canComboChain || canCancelAttack)
   ) {
     if (p.stamina < heavyCost) {
@@ -1329,6 +1341,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
 }
 
 export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: EnemyEntity | null): void {
+  ctx.story.parriesCount = (ctx.story.parriesCount ?? 0) + 1;
   ctx.audio.playParry(stereoPan(ctx, p.x, p.y));
   ctx.onHitstop(0.088);
   ctx.onCameraShake(6.5);
@@ -1571,6 +1584,7 @@ export function damageEnemy(
 export function triggerPerfectDodge(ctx: CombatContext, p: PlayerEntity): void {
   if ((p.perfectDodgeCooldown ?? 0) > 0) return;
   p.perfectDodgeCooldown = 0.55;
+  ctx.story.shadowStepsCount = (ctx.story.shadowStepsCount ?? 0) + 1;
   p.shadowChargeTimer = 1.85;
   p.stamina = Math.min(p.maxStamina, p.stamina + 18);
   p.energy = Math.min(100, p.energy + 12);
@@ -1687,6 +1701,10 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       if (dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
         if (pr.element === 'fire' && prop.interactable === 'brazier' && !prop.activated) {
           ctx.onBrazierIgnited?.(prop.id);
+        } else if (prop.tag?.startsWith('secret_wall') && pr.damage >= 34) {
+          // Charged Storm-Sling Rail-Bolt shatters Cracked Secret Ruin Walls just like melee Charged Heavies!
+          ctx.props.splice(k, 1);
+          ctx.onSecretBroken?.(prop.x, prop.y, prop.id);
         } else if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
           ctx.props.splice(k, 1);
           if (prop.kind === 'oilbarrel') triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);

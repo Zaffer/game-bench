@@ -110,6 +110,7 @@ export interface PlayerEntity {
   pvpScore: number;
   perfectDodgeCooldown?: number;
   shadowChargeTimer?: number;
+  magmaTickTimer?: number;
 }
 
 export type EnemyKind =
@@ -231,6 +232,7 @@ export interface PetEntity {
   power: number;
   agility: number;
   focus: number;
+  drillsThisLevel?: number;
   x: number;
   y: number;
   prevX?: number;
@@ -445,4 +447,7 @@ export interface StoryState {
   pvpWins: number;
   cardWins: number;
   petCupsWon?: number[];
+  parriesCount?: number;
+  shadowStepsCount?: number;
+  playSeconds?: number;
 }

@@ -235,10 +235,24 @@ export class AudioEngine {
     this.ambientTimer += dt;
     if (this.ambientTimer >= 0.55 && this.settings.sfxVolume > 0.05) {
       this.ambientTimer = 0;
+      const pan = (Math.random() - 0.5) * 1.1;
       if (this.ambientZone === 'hearth' && Math.random() < 0.42) {
-        this.playNoise(0.038, 2800 + Math.random() * 1400, 'bandpass', 0.024);
+        this.playNoise(0.038, 2800 + Math.random() * 1400, 'bandpass', 0.024, pan);
       } else if (this.ambientZone === 'kiln' && Math.random() < 0.28) {
-        this.playTone(54, 38, 0.55, 'sine', 0.035);
+        this.playTone(54, 38, 0.55, 'sine', 0.035, 0, pan);
+      } else if (this.ambientZone === 'rain' && Math.random() < 0.14) {
+        // Wooden waterwheel creak at the Flooded Mill!
+        this.playTone(136, 98, 0.3, 'triangle', 0.018, 0, pan);
+      } else if (this.ambientZone === 'woods' && Math.random() < 0.1) {
+        if (this.mood === 'barrow') {
+          // Distant twilight owl hoot in the Whispering Barrow!
+          this.playTone(465, 392, 0.34, 'sine', 0.02, 0, pan);
+          this.playTone(392, 370, 0.24, 'sine', 0.016, 0.24, pan);
+        } else {
+          // Soft autumn frontier bird chirp in the Amber Birchwoods!
+          this.playTone(1720, 2180, 0.075, 'sine', 0.013, 0, pan);
+          this.playTone(2180, 1860, 0.065, 'sine', 0.011, 0.08, pan);
+        }
       }
     }
 
@@ -783,6 +797,10 @@ export class AudioEngine {
 
   playUiClick(): void {
     this.playTone(620, 480, 0.045, 'triangle', 0.12);
+  }
+
+  playUiTick(): void {
+    this.playTone(580, 740, 0.035, 'sine', 0.06);
   }
 
   playCardFlip(): void {

@@ -649,11 +649,13 @@ export class IsoRenderer {
         lights.push({ sx, sy: sy - 24, radius: 58, color: '#bf5ced', intensity: 0.65 });
       } else if (pr.kind === 'lorestone') {
         lights.push({ sx, sy: sy - 14, radius: 34, color: '#7cc9f5', intensity: 0.45 });
+      } else if (pr.kind === 'furnace' && st.story.vesperDefeated && !st.story.storyCompleted) {
+        lights.push({ sx, sy: sy - 18, radius: 74 + Math.sin(st.time * 6) * 8, color: '#ffe27a', intensity: 0.95 });
       } else if (pr.tag?.startsWith('secret_wall')) {
-        // Subtle glowing fissure shimmer hinting observant players can smash cracked secret walls with Charged Heavy!
-        lights.push({ sx, sy: sy - 8, radius: 24, color: '#ffe27a', intensity: 0.35 + Math.sin(st.time * 5 + pr.x) * 0.12 });
+        // Warm golden ancient fissure beacon so observant players spot breakable secret walls on sight!
+        lights.push({ sx, sy: sy - 8, radius: 34, color: '#ffe27a', intensity: 0.5 + Math.sin(st.time * 4.5 + pr.x) * 0.16 });
       }
-      const shadowR = pr.kind === 'cottage' || pr.kind === 'hearth' ? 24 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
+      const shadowR = pr.kind === 'cottage' ? 32 : pr.kind === 'hearth' ? 24 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
       const isTallProp =
         pr.kind === 'obelisk' ||
         pr.kind === 'cottage' ||
@@ -682,7 +684,7 @@ export class IsoRenderer {
       drawList.push({
         depth: pr.x + pr.y,
         draw: (c, em) => {
-          this.drawContactShadow(c, sx, sy, shadowR, Math.round(shadowR * 0.44));
+          this.drawContactShadow(c, sx, pr.kind === 'cottage' ? sy + 3 : sy, shadowR, Math.round(shadowR * 0.44));
           // Subtle wind sway on birch trees + smooth foreground occlusion fade when heroes/bosses fight behind tall props!
           const sway = pr.kind.startsWith('birch') ? Math.round(Math.sin(st.time * 1.8 + pr.x) * 0.7) : 0;
           if (occludesActor) {
@@ -698,25 +700,40 @@ export class IsoRenderer {
             this.drawSprite(c, sp, sx + sway, sy);
             this.drawEmissive(em, sp, sx + sway, sy);
           }
-          // Unmistakable glowing golden ancient fissure cracks on Tunic/BotW Breakable Secret Walls!
+          // Unmistakable Tunic/BotW glowing golden ancient rune-seal fissure + orbiting dust mote on Breakable Secret Walls!
           if (pr.tag?.startsWith('secret_wall')) {
             const pulse = Math.sin(st.time * 4.5 + pr.x) > 0;
-            const crackCol = pulse ? '#fffbe0' : '#ffe27a';
-            c.fillStyle = '#1f151c';
-            c.fillRect(sx - 5, sy - 11, 2, 3);
-            c.fillRect(sx - 3, sy - 9, 3, 2);
-            c.fillRect(sx, sy - 10, 2, 4);
-            c.fillRect(sx + 2, sy - 7, 3, 2);
+            const crackCol = pulse ? '#fffbe0' : '#ffcf54';
+            c.fillStyle = '#1a1119';
+            c.fillRect(sx - 6, sy - 13, 3, 4);
+            c.fillRect(sx - 4, sy - 10, 4, 3);
+            c.fillRect(sx - 1, sy - 12, 3, 7);
+            c.fillRect(sx + 2, sy - 9, 4, 3);
+            c.fillRect(sx - 5, sy - 6, 4, 2);
             c.fillStyle = crackCol;
-            c.fillRect(sx - 4, sy - 10, 1, 2);
-            c.fillRect(sx - 3, sy - 8, 3, 1);
-            c.fillRect(sx, sy - 9, 1, 3);
-            c.fillRect(sx + 1, sy - 7, 3, 1);
+            c.fillRect(sx - 5, sy - 12, 2, 2);
+            c.fillRect(sx - 3, sy - 9, 3, 2);
+            c.fillRect(sx, sy - 11, 2, 5);
+            c.fillRect(sx + 2, sy - 8, 3, 2);
+            c.fillRect(sx - 4, sy - 6, 3, 1);
             em.fillStyle = '#ffe27a';
-            em.fillRect(sx - 4, sy - 10, 1, 2);
-            em.fillRect(sx - 3, sy - 8, 3, 1);
-            em.fillRect(sx, sy - 9, 1, 3);
-            em.fillRect(sx + 1, sy - 7, 3, 1);
+            em.fillRect(sx - 5, sy - 12, 2, 2);
+            em.fillRect(sx - 3, sy - 9, 3, 2);
+            em.fillRect(sx, sy - 11, 2, 5);
+            em.fillRect(sx + 2, sy - 8, 3, 2);
+            const sparkX = Math.round(sx + Math.cos(st.time * 2.6 + pr.x) * 8);
+            const sparkY = Math.round(sy - 11 + Math.sin(st.time * 3.4 + pr.y) * 4);
+            em.fillStyle = '#fffbe0';
+            em.fillRect(sparkX, sparkY, 2, 2);
+          }
+          // Post-Anomaly Visual World Transformation: Thornwatch Bastion banners switch to radiant Oakhaven Gold once reclaimed!
+          if (pr.kind === 'banner' && st.story.thornwatchReclaimed && pr.x > 80 && pr.y < 52) {
+            c.fillStyle = '#e8b84b';
+            c.fillRect(sx - 3, sy - 22, 6, 11);
+            c.fillStyle = '#fff3b0';
+            c.fillRect(sx - 1, sy - 19, 2, 5);
+            em.fillStyle = '#ffe27a';
+            em.fillRect(sx - 1, sy - 19, 2, 5);
           }
           // Cozy drifting pixel chimney smoke above Oakhaven cottages!
           if (pr.kind === 'cottage') {
@@ -1561,12 +1578,15 @@ export class IsoRenderer {
     const duskWave = Math.sin(st.dayPhase * Math.PI * 2 - Math.PI * 0.5) * 0.5 + 0.5;
     const inKiln = dist(st.cameraX, st.cameraY, 106, 88) < 25;
     const inBarrow = dist(st.cameraX, st.cameraY, 24, 102) < 22;
+    const barrowRestored = inBarrow && st.story.barrowUnlocked;
     const darkness = st.story.siegeActive
       ? 0.52
       : inKiln
         ? 0.54
         : inBarrow
-          ? 0.45
+          ? barrowRestored
+            ? 0.24
+            : 0.45
           : lerp(0.48, 0.14, duskWave);
 
     lctx.globalCompositeOperation = 'source-over';
@@ -1575,7 +1595,9 @@ export class IsoRenderer {
       ? `rgba(38, 16, 26, ${darkness})`
       : st.story.siegeActive
         ? `rgba(34, 15, 38, ${darkness})`
-        : `rgba(18, 16, 36, ${darkness})`;
+        : barrowRestored
+          ? `rgba(28, 36, 58, ${darkness})`
+          : `rgba(18, 16, 36, ${darkness})`;
     lctx.fillRect(0, 0, vw, vh);
 
     // Pre-baked cached light stamps — ZERO per-frame createRadialGradient allocations!
@@ -1802,8 +1824,8 @@ export class IsoRenderer {
         const botClear = (xPos: number) => {
           if (isNarrow) return padBot;
           if (isShortLandscape) {
-            // On 844x390 Mobile Landscape, stay clear ONLY of bottom-left thumbstick & bottom-right touch arc (center bottom stays cleanly on the rim!)
-            if (xPos < 165 * dpr) return 155 * dpr;
+            // On 844x390 Mobile Landscape, stay clear of bottom-left thumbstick + [SWAP/FLASK/PET] row AND bottom-right touch arc!
+            if (xPos < 210 * dpr) return 238 * dpr;
             if (xPos > cw - 245 * dpr) return 185 * dpr;
             return 18 * dpr;
           }
@@ -1855,9 +1877,10 @@ export class IsoRenderer {
 
       if (st.story.siegeActive) {
         let count = 0;
+        const pulseCol = Math.sin(st.time * 10) > 0 ? '#ff645c' : '#ffe27a';
         for (const e of st.enemies) {
           if (e.isRaider && e.hp > 0 && count < 4) {
-            drawEdgeBadge(e.x, e.y, '#ff645c', 'RAID');
+            drawEdgeBadge(e.x, e.y, pulseCol, e.isSapper ? 'SAPPER!' : 'RAID');
             count++;
           }
         }
@@ -1876,7 +1899,29 @@ export class IsoRenderer {
       }
     }
 
-    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (ZERO wide-banner overlap!)
+    // B2. Crisp High-DPI Affix Tags above Crowned Rift Elites (MOLTEN / FROST / STORM)
+    ctx.textAlign = 'center';
+    for (const e of st.enemies) {
+      if (e.hp <= 0 || !e.eliteAffix) continue;
+      const ep = worldToIso(e.x, e.y);
+      const ex = toScreenX(ep.x + ox);
+      const ey = toScreenY(ep.y + oy - 44);
+      if (ex < 24 * dpr || ex > cw - 24 * dpr || ey < 48 * dpr || ey > ch - 48 * dpr) continue;
+      const tag = e.eliteAffix === 'molten' ? 'MOLTEN' : e.eliteAffix === 'frost_warded' ? 'FROST' : 'STORM';
+      const col = e.eliteAffix === 'molten' ? '#ff9c2a' : e.eliteAffix === 'frost_warded' ? '#8ad8ff' : '#ffe27a';
+      ctx.font = `800 ${Math.round(9 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const tw = ctx.measureText(tag).width + 8 * dpr;
+      const th = 13 * dpr;
+      ctx.fillStyle = 'rgba(18, 14, 23, 0.88)';
+      ctx.fillRect(ex - tw / 2, ey - th / 2, tw, th);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1, dpr);
+      ctx.strokeRect(ex - tw / 2, ey - th / 2, tw, th);
+      ctx.fillStyle = col;
+      ctx.fillText(tag, ex, ey + 0.5 * dpr);
+    }
+
+    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (with crisp 4-way dark outline for dark basalt readability!)
     ctx.textAlign = 'center';
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
     for (const ft of st.texts) {
@@ -1897,8 +1942,10 @@ export class IsoRenderer {
       placedTexts.push({ x: sx, y: sy, w: tw });
       if (sx < -80 || sx > cw + 80 || sy < 48 * dpr || sy > ch + 60) continue;
       ctx.globalAlpha = clamp((ft.life / ft.maxLife) * 1.4, 0, 1);
-      ctx.fillStyle = '#120e17';
-      ctx.fillText(ft.text, sx + 1.5 * dpr, sy + 1.5 * dpr);
+      ctx.strokeStyle = '#120e17';
+      ctx.lineWidth = 3.2 * dpr;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(ft.text, sx, sy);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, sx, sy);
     }

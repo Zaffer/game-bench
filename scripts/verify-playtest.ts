@@ -140,6 +140,7 @@ try {
   await page.evaluate(() => (window as any).KINDLEFELL.action('dash'));
   await page.waitForTimeout(110);
   await page.screenshot({ path: join(OUT_DIR, '03_birchwoods_action.png') });
+  await page.screenshot({ path: join(OUT_DIR, '03_combat.png') });
 
   // 4. Test Crucible Stone Ring 2v2 Co-op PvP Duel vs Distinct Champions (Ser Aldric + Nyx!) -> LIVE Round 1 Mid-Clash Promo Screen 3!
   await page.evaluate(() => (window as any).KINDLEFELL.startPvpDuel('champ_aldric'));
@@ -163,6 +164,7 @@ try {
   });
   await page.waitForTimeout(125);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
+  await page.screenshot({ path: join(OUT_DIR, '09_pvp.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 93 });
 
   // Leave Crucible PvP cleanly via the real Pause modal button!
@@ -291,20 +293,25 @@ try {
     });
     await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
     await page.waitForTimeout(100);
-    // Wait cleanly until Matriarch is surfaced (not submerged/windup) AND P2 is inside the paved Millstone Courtyard!
+    // Wait cleanly until Matriarch is surfaced, P2 is inside courtyard, AND P1 is healthy/alive (heal if needed so screen2.jpg NEVER shows a downed hero!)
     for (let w = 0; w < 18; w++) {
       await page.waitForTimeout(220);
       const ready = await page.evaluate(() => {
-        const st = (window as any).KINDLEFELL.getState();
+        const k = (window as any).KINDLEFELL;
+        const st = k.getState();
+        const p0 = st.players[0];
+        if (p0 && p0.hp < p0.maxHp * 0.72 && p0.potions > 0) k.action('potion');
         const b = st.nearbyEnemies.find((e: any) => e.isBoss);
         const p2 = st.players[1];
         const p2Close = !p2 || Math.hypot(p2.x - 24, p2.y - 25.5) < 5.5;
-        return Boolean(b && !b.submerged && b.aiState !== 'windup' && p2Close);
+        return Boolean(b && !b.submerged && b.aiState !== 'windup' && p2Close && p0 && p0.state !== 'downed');
       });
       if (ready) break;
     }
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
+      const st = k.getState();
+      if (st.players[0]?.hp < st.players[0]?.maxHp * 0.75) k.action('potion');
       k.action('attack');
       k.action('skill');
     });
