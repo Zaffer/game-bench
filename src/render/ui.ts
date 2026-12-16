@@ -389,10 +389,11 @@ export class GameUI {
     }
 
     const ripeFarmCount = snap.modal === 'cook' ? snap.farmPlots.filter((pl) => pl.growth >= 1).length : 0;
+    const bestiaryTotal = snap.modal === 'codex' ? Object.values(snap.inventory.bestiaryKills ?? {}).reduce((a, b) => a + b, 0) : 0;
     const modalKey =
       snap.modal === null
         ? 'none'
-        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.net.statusText}|${ripeFarmCount}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
+        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.story.cluesFound.length}|${(snap.inventory.reactionsDiscovered ?? []).length}|${bestiaryTotal}|${snap.net.statusText}|${ripeFarmCount}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
 
     if (modalKey !== this.lastModalKey) {
       this.lastModalKey = modalKey;
@@ -546,7 +547,8 @@ export class GameUI {
         const mm = Math.floor(secs / 60);
         const ss = String(secs % 60).padStart(2, '0');
         const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
-        rushHeaderHtml = `<div style="font-size:9.5px;letter-spacing:0.06em;color:#ffe27a;margin-bottom:2px">★ TRIAL OF FOUR HEARTHS · BOSS ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}${cd}</div>`;
+        const modTag = snap.pvp.modifier === 'oil_chaos' ? ' · 🛢 OIL CHAOS' : snap.pvp.modifier === 'sekiro_parry' ? ' · ⚔ PARRY DUEL' : '';
+        rushHeaderHtml = `<div style="font-size:9.5px;letter-spacing:0.06em;color:#ffe27a;margin-bottom:2px">★ TRIAL OF FOUR HEARTHS · BOSS ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}${modTag}${cd}</div>`;
       }
       const mutPillsHtml =
         snap.activeBoss.isRift && (snap.activeRiftMutators?.length ?? 0) > 0
@@ -1902,7 +1904,7 @@ export class GameUI {
       const loreSet = new Set(snap.story.cluesFound);
       const loreHtml = Object.entries(LORE_ENTRIES)
         .map(([lid, entry]) => {
-          const found = loreSet.has(lid);
+          const found = loreSet.has(entry.text) || loreSet.has(lid);
           return `<div class="item-card ${found ? 'active' : ''}" style="${found ? '' : 'opacity:0.6'}">
             <div class="item-title" style="gap:6px">
               <span style="color:${found ? '#a6e9ff' : 'var(--muted)'}">${found ? '◆ ' : '◇ '}${found ? entry.title : 'Unread Frontier Stele'}</span>
@@ -1913,6 +1915,9 @@ export class GameUI {
         })
         .join('');
 
+      const masterChemist = discovered.size >= REACTION_CODEX.length;
+      const ancientInsight = loreCount >= 6;
+
       wrap(
         'Surveyor’s Field Codex — Bestiary, Lore & Elemental Chemistry',
         `
@@ -1922,6 +1927,10 @@ export class GameUI {
           <span>Lore Steles: <b>${loreCount}/6</b></span>
           <span>Secret Vaults: <b>${secretsCount}/3</b></span>
           <span>Boss Relics: <b>${relicsCount}/4</b></span>
+        </div>
+        <div class="stat-bar" style="font-size:11px;padding:6px 10px">
+          <span style="color:${masterChemist ? '#93ba6a' : 'var(--muted)'}">${masterChemist ? '★ ACTIVE' : '◇ 6/6 Reactions'}: <b>Master Chemist</b> (+12% Elemental Reaction DMG)</span>
+          <span style="color:${ancientInsight ? '#93ba6a' : 'var(--muted)'}">${ancientInsight ? '★ ACTIVE' : '◇ 6/6 Lore Steles'}: <b>Ancient Ward Insight</b> (+10 Max HP & +50🔥)</span>
         </div>
         <h3 style="margin:2px 0;color:var(--gold);font-size:13px">Simulationist Elemental Chemistry Matrix (${discovered.size}/6)</h3>
         <div class="card-grid-2">${reactHtml}</div>

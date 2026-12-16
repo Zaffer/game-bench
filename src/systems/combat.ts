@@ -862,6 +862,20 @@ export function updatePlayer(
   }
 }
 
+export function burstGlacialQuenchUrn(ctx: CombatContext, x: number, y: number, team: number): void {
+  spawnHazard(ctx.chem, x, y, 3.0, 'water', 11, team);
+  spawnHazard(ctx.chem, x, y, 2.5, 'frost', 7.5, team);
+  ctx.audio.playElement('frost', stereoPan(ctx, x, y));
+  spawnBurstParticles(ctx.particles, x, y, '#96e8ff', 22, 3.6, true);
+  ctx.texts.push({ x, y: y - 0.65, text: 'GLACIAL QUENCH!', color: '#96e8ff', life: 0.95, maxLife: 0.95, scale: 1.12 });
+  for (const e of ctx.enemies) {
+    if (e.hp <= 0 || e.submerged || e.team === team) continue;
+    if (dist(x, y, e.x, e.y) <= 4.3) {
+      damageEnemy(ctx, e, 24, 38, 'frost', 0, 0, null, false, team);
+    }
+  }
+}
+
 function hitPlayersAndPropsInRadius(
   ctx: CombatContext,
   p: PlayerEntity,
@@ -891,6 +905,8 @@ function hitPlayersAndPropsInRadius(
       ctx.onPropRemoved?.(pr.id);
       if (isSecretWall) {
         ctx.onSecretBroken?.(pr.x, pr.y, pr.id);
+      } else if (pr.kind === 'oilbarrel' && pr.tag === 'quench_urn') {
+        burstGlacialQuenchUrn(ctx, pr.x, pr.y, p.team);
       } else if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
         else if (dmg >= 34) {
@@ -1191,7 +1207,9 @@ function executePlayerAttackHit(
       }
       ctx.props.splice(i, 1);
       ctx.onPropRemoved?.(pr.id);
-      if (pr.kind === 'oilbarrel') {
+      if (pr.kind === 'oilbarrel' && pr.tag === 'quench_urn') {
+        burstGlacialQuenchUrn(ctx, pr.x, pr.y, p.team);
+      } else if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
         else {
           spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
@@ -1547,6 +1565,12 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
     const kb = normalize(attacker.x - p.x, attacker.y - p.y);
     attacker.vx = kb.x * 5;
     attacker.vy = kb.y * 5;
+    if (attacker.kind === 'boss_vesper' && attacker.kilnShieldActive) {
+      attacker.kilnShieldActive = false;
+      ctx.audio.playElement('water', stereoPan(ctx, attacker.x, attacker.y));
+      spawnBurstParticles(ctx.particles, attacker.x, attacker.y, '#96e8ff', 22, 3.8, true);
+      ctx.texts.push({ x: attacker.x, y: attacker.y - 1.25, text: 'PARRY QUENCH!', color: '#96e8ff', life: 1.05, maxLife: 1.05, scale: 1.18 });
+    }
     if (ctx.isNetClient && ctx.onNetHit) {
       ctx.onNetHit('parry_stagger', attacker.id, 0, 100, 'none', p.x, p.y, p.id);
     }
@@ -2016,7 +2040,9 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
         } else if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
           ctx.props.splice(k, 1);
           ctx.onPropRemoved?.(prop.id);
-          if (prop.kind === 'oilbarrel') {
+          if (prop.kind === 'oilbarrel' && prop.tag === 'quench_urn') {
+            burstGlacialQuenchUrn(ctx, prop.x, prop.y, pr.team);
+          } else if (prop.kind === 'oilbarrel') {
             if (pr.element === 'fire' || pr.element === 'lightning') {
               triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
             } else {

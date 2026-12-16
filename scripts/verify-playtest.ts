@@ -86,11 +86,11 @@ try {
   await page.evaluate(() => (window as any).KINDLEFELL.startGame());
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(OUT_DIR, '02_oakhaven.png') });
-  // Compose iconic Promo Screen 1 (1280x720): Full Bram + Bram nameplate (100% clear of P2 HUD & top edge!) + Cottage + Hearthfire + Spaced Wardens + Pippin
+  // Compose iconic Promo Screen 1 (1280x720): Full Bram (clear of P2 HUD!) + Spaced Side-by-Side Wardens + Cottage + Hearthfire + Pippin
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
-    k.moveTo(63.8, 65.0);
+    k.moveTo(62.4, 65.4);
   });
   // Wait cleanly for drop-in toast (3.2s) to fade out, then snap a razor-clean sunlit Oakhaven shot!
   await page.waitForTimeout(3700);

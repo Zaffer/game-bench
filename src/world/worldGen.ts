@@ -389,9 +389,9 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'arena_braz_2', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y - 5, solid: true, radius: 0.5 },
     { id: 'arena_braz_3', kind: 'brazier_on', x: CRUCIBLE_CENTER.x - 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 },
     { id: 'arena_braz_4', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 },
-    // Tactical cover pillars + explosive oil barrels inside Crucible Ring!
-    { id: 'arena_pil_1', kind: 'obelisk', x: CRUCIBLE_CENTER.x - 2.6, y: CRUCIBLE_CENTER.y - 2.8, solid: true, radius: 0.55 },
-    { id: 'arena_pil_2', kind: 'obelisk', x: CRUCIBLE_CENTER.x + 2.6, y: CRUCIBLE_CENTER.y + 2.8, solid: true, radius: 0.55 },
+    // Tactical cover pillars (offset off-diagonal so they NEVER occlude corner brazier flames!) + explosive oil barrels inside Crucible Ring!
+    { id: 'arena_pil_1', kind: 'obelisk', x: CRUCIBLE_CENTER.x - 3.2, y: CRUCIBLE_CENTER.y - 2.0, solid: true, radius: 0.55 },
+    { id: 'arena_pil_2', kind: 'obelisk', x: CRUCIBLE_CENTER.x + 3.2, y: CRUCIBLE_CENTER.y + 2.0, solid: true, radius: 0.55 },
     { id: 'arena_oil_1', kind: 'oilbarrel', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y - 3.6, solid: true, radius: 0.45, hp: 1 },
     { id: 'arena_oil_2', kind: 'oilbarrel', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y + 3.6, solid: true, radius: 0.45, hp: 1 }
   );

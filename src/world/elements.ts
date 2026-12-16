@@ -26,6 +26,7 @@ export interface ChemistryContext {
   cameraX?: number;
   cameraY?: number;
   cinderCrown?: boolean;
+  reactionDamageMult?: number;
   onCameraShake: (amount: number) => void;
   onHitstop: (sec: number) => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
@@ -136,7 +137,8 @@ export function spawnHazard(
 function getReactionMult(ctx: ChemistryContext, team: number): number {
   const charm = ctx.players.some((p) => p.team === team && p.charm === 'charm_storm') ? 1.3 : 1.0;
   const crown = ctx.cinderCrown && team === 0 ? 1.15 : 1.0;
-  return charm * crown;
+  const codex = team === 0 && ctx.reactionDamageMult ? ctx.reactionDamageMult : 1.0;
+  return charm * crown * codex;
 }
 
 function chemPan(ctx: ChemistryContext, x: number, y: number): number {

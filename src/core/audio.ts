@@ -1,7 +1,7 @@
 import type { SettingsData } from '../config';
 
 export type MusicMood = 'hearth' | 'explore' | 'mill' | 'thornwatch' | 'barrow' | 'kiln' | 'combat' | 'boss' | 'boss_p2' | 'cards' | 'victory';
-export type AmbientZone = 'hearth' | 'woods' | 'rain' | 'kiln';
+export type AmbientZone = 'hearth' | 'woods' | 'rain' | 'kiln' | 'gust';
 
 // Multi-bar D Dorian / A Aeolian harmonic chord progressions (Hz)
 const PROGRESSIONS: Record<MusicMood, number[][]> = {
@@ -281,22 +281,27 @@ export class AudioEngine {
     // Smooth Continuous Environmental Ambience Bed (gliding filter + delicate crackles, ZERO choppy noise pulses!)
     if (this.ambBedGain && this.ambBedFilter) {
       const now = this.ctx.currentTime;
+      const gustSwell = Math.sin(now * 0.85) * 260;
       const targetFreq =
         this.ambientZone === 'rain'
           ? 1250
-          : this.ambientZone === 'kiln'
-            ? 145
-            : this.ambientZone === 'hearth'
-              ? 360
-              : 490;
+          : this.ambientZone === 'gust'
+            ? 740 + gustSwell
+            : this.ambientZone === 'kiln'
+              ? 145
+              : this.ambientZone === 'hearth'
+                ? 360
+                : 490;
       const targetGain =
         this.ambientZone === 'rain'
           ? 0.042
-          : this.ambientZone === 'kiln'
-            ? 0.038
-            : this.ambientZone === 'hearth'
-              ? 0.022
-              : 0.016;
+          : this.ambientZone === 'gust'
+            ? 0.032 + Math.max(0, Math.sin(now * 0.85)) * 0.012
+            : this.ambientZone === 'kiln'
+              ? 0.038
+              : this.ambientZone === 'hearth'
+                ? 0.022
+                : 0.016;
       this.ambBedFilter.frequency.setTargetAtTime(targetFreq, now, 0.35);
       this.ambBedGain.gain.setTargetAtTime(targetGain, now, 0.35);
     }
@@ -306,6 +311,9 @@ export class AudioEngine {
       const pan = (Math.random() - 0.5) * 1.1;
       if (this.ambientZone === 'hearth' && Math.random() < 0.42) {
         this.playNoise(0.038, 2800 + Math.random() * 1400, 'bandpass', 0.024, pan);
+      } else if (this.ambientZone === 'gust' && Math.random() < 0.32) {
+        // Sweeping autumn birch leaf rustle during Amber Wind-Gusts!
+        this.playNoise(0.18, 1650 + Math.random() * 900, 'bandpass', 0.02, pan);
       } else if (this.ambientZone === 'kiln' && Math.random() < 0.28) {
         this.playTone(54, 38, 0.55, 'sine', 0.035, 0, pan);
       } else if (this.ambientZone === 'rain' && Math.random() < 0.14) {

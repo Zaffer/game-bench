@@ -70,6 +70,7 @@ import {
   type CardMatchState,
 } from './systems/cardGame';
 import {
+  burstGlacialQuenchUrn,
   createPlayer,
   damageEnemy,
   damagePlayer,
@@ -82,6 +83,7 @@ import {
   updateProjectiles,
   type CombatContext,
 } from './systems/combat';
+import { REACTION_CODEX } from './systems/codex';
 import { BOSS_RUSH_ORDER, setupPvpPositions, spawnBossRushBoss, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
 import { spawnHazard, triggerBlazeExplosion, updateHazards, type ChemistryContext } from './world/elements';
 import { buildNavGrid, findGridPath, type Waypoint } from './world/pathfinding';
@@ -483,6 +485,8 @@ export class KindlefellGame {
               const cctx = this.makeCombatContext();
               if (isSecret) {
                 cctx.onSecretBroken?.(pr.x, pr.y, pr.id);
+              } else if (pr.kind === 'oilbarrel' && pr.tag === 'quench_urn') {
+                burstGlacialQuenchUrn(cctx, pr.x, pr.y, team);
               } else if (pr.kind === 'oilbarrel') {
                 if (el === 'fire' || el === 'lightning') {
                   triggerBlazeExplosion(cctx.chem, pr.x, pr.y, 3.1, team);
@@ -650,7 +654,7 @@ export class KindlefellGame {
             }
           }
         } else if (pkt.type === 'pvp_end') {
-          if (this.pvp.active) this.endPvpMatch(true);
+          if (this.pvp.active) this.endPvpMatch(true, pkt.action);
         } else if (pkt.type === 'card_invite' && pkt.action) {
           // Live Online WebRTC 1v1 Sigil-Board challenge sync — invited friend brings their OWN crafted 5-slate deck!
           try {
@@ -1915,7 +1919,13 @@ export class KindlefellGame {
     const hasIronHeart = !this.pvp.active && this.activeRiftBoons.includes('boon_iron_heart');
     const hasExtraFlask = !this.pvp.active && this.activeRiftBoons.includes('boon_hearth_flask');
     const hasGoldenHearth = !this.pvp.active && this.story.endingChoice === 'rekindle';
-    pl.maxHp = (pl.charm === 'charm_oak' ? 165 : 120) + (hl >= 3 ? 20 : 0) + (hasIronHeart ? 30 : 0) + (hasGoldenHearth ? 20 : 0);
+    const hasAncientInsight = !this.pvp.active && this.story.cluesFound.length >= 6;
+    pl.maxHp =
+      (pl.charm === 'charm_oak' ? 165 : 120) +
+      (hl >= 3 ? 20 : 0) +
+      (hasIronHeart ? 30 : 0) +
+      (hasGoldenHearth ? 20 : 0) +
+      (hasAncientInsight ? 10 : 0);
     pl.maxPotions = (pl.charm === 'charm_oak' ? 4 : 3) + (hl - 1) + (hasExtraFlask ? 1 : 0) + (hasGoldenHearth ? 1 : 0);
     if (refillToCap) {
       pl.hp = pl.maxHp;
@@ -2012,6 +2022,7 @@ export class KindlefellGame {
       cameraX: this.cameraX,
       cameraY: this.cameraY,
       cinderCrown: !this.pvp.active && this.story.endingChoice === 'cinder_crown',
+      reactionDamageMult: !this.pvp.active && (this.inventory.reactionsDiscovered?.length ?? 0) >= REACTION_CODEX.length ? 1.12 : 1.0,
       onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
       onHitstop: (s) => this.clock.triggerHitstop(s),
       onSecretBroken: (x, y, propId) => combat.onSecretBroken?.(x, y, propId),
@@ -2023,6 +2034,14 @@ export class KindlefellGame {
         if (!this.inventory.reactionsDiscovered) this.inventory.reactionsDiscovered = [];
         if (!this.inventory.reactionsDiscovered.includes(id)) {
           this.inventory.reactionsDiscovered.push(id);
+          const meta = REACTION_CODEX.find((r) => r.id === id);
+          const count = this.inventory.reactionsDiscovered.length;
+          if (count >= REACTION_CODEX.length) {
+            this.audio.playQuestChime();
+            this.showToast(`★ MASTER CHEMIST UNLOCKED (6/6 Reactions) — +12% Elemental Reaction DMG!`);
+          } else if (meta && !this.pvp.active) {
+            this.showToast(`📖 Field Codex: ${meta.name} Discovered! (${count}/${REACTION_CODEX.length})`);
+          }
         }
       },
       onNetHazard:
@@ -2594,17 +2613,16 @@ export class KindlefellGame {
         for (const fp of this.world.farmPlots) fp.watered = true;
       }
       if (valleyGust) {
-        // Simulationist Amber Wind-Gust: fans outdoor fires & grants Wardens Tailwind (+stamina regen)!
+        // Simulationist Amber Wind-Gust: fans outdoor fires, drifts steam clouds & kicks warm sparks!
         for (const h of this.hazards) {
           const hb = getBiomeAt(h.x, h.y);
-          if (h.kind === 'fire' && (hb === 'oakhaven' || hb === 'birchwoods')) {
+          if (hb !== 'oakhaven' && hb !== 'birchwoods') continue;
+          if (h.kind === 'fire') {
             h.life = Math.min(h.maxLife, h.life + dt * 0.25);
-          }
-        }
-        for (const pl of this.players) {
-          const pb = getBiomeAt(pl.x, pl.y);
-          if (pl.state !== 'downed' && (pb === 'oakhaven' || pb === 'birchwoods')) {
-            pl.stamina = Math.min(pl.maxStamina, pl.stamina + dt * 3.6);
+            if (Math.random() < 0.14) spawnBurstParticles(this.particles, h.x, h.y, '#ffbe55', 1, 1.4, true);
+          } else if (h.kind === 'steam') {
+            h.x += dt * 0.52;
+            h.y += dt * 0.22;
           }
         }
       }
@@ -2631,6 +2649,16 @@ export class KindlefellGame {
       for (let i = this.hazards.length - 1; i >= 0; i--) {
         this.hazards[i].life -= dt;
         if (this.hazards[i].life <= 0) this.hazards.splice(i, 1);
+      }
+    }
+    // Symmetric Host + WebRTC Client Amber Gust Tailwind stamina regen outdoors!
+    if (this.valleyWeatherMode === 'gust' && !this.story.siegeActive && !this.pvp.active) {
+      for (const pl of this.players) {
+        if (pl.isRemote || pl.state === 'downed') continue;
+        const pb = getBiomeAt(pl.x, pl.y);
+        if (pb === 'oakhaven' || pb === 'birchwoods') {
+          pl.stamina = Math.min(pl.maxStamina, pl.stamina + dt * 3.6);
+        }
       }
     }
     separateActors(ctx, dt);
@@ -3143,6 +3171,12 @@ export class KindlefellGame {
             this.story.cluesFound.push(entry.text);
             this.inventory.embers += 10;
             this.audio.playQuestChime();
+            if (this.story.cluesFound.length === 6) {
+              this.inventory.embers += 50;
+              for (const pl of this.players) this.recomputePlayerDerivedStats(pl, false);
+              this.showToast('★ ALL 6 LORE STELES RECORDED! (+50🔥 & Ancient Ward Insight: +10 Max HP!)');
+              this.saveNow(true);
+            }
           }
           this.showBossBark(`${entry.title}: ${entry.text}`);
         }
@@ -3286,9 +3320,10 @@ export class KindlefellGame {
           this.audio.playQuestChime();
           const mm = Math.floor(secs / 60);
           const ss = String(secs % 60).padStart(2, '0');
-          this.showToast(`🏆 TRIAL OF FOUR HEARTHS CONQUERED in ${mm}m ${ss}s!${isRecord ? ' ★ NEW RECORD!' : ''} (+80🔥 & Boss Slate!)`);
+          const modTag = this.pvp.modifier === 'oil_chaos' ? ' [Oil Chaos]' : this.pvp.modifier === 'sekiro_parry' ? ' [Parry Duel]' : '';
+          const winMsg = `🏆 TRIAL OF FOUR HEARTHS CONQUERED${modTag} in ${mm}m ${ss}s!${isRecord ? ' ★ NEW RECORD!' : ''} (+80🔥 & Boss Slate!)`;
           this.saveNow(true);
-          this.endPvpMatch();
+          this.endPvpMatch(false, winMsg);
         } else {
           this.pvp.bossRushStage = nextStage;
           this.pvp.countdown = 2.0;
@@ -3305,7 +3340,8 @@ export class KindlefellGame {
           }
           const nextBoss = spawnBossRushBoss(nextStage);
           this.world.enemies.push(nextBoss);
-          this.showToast(`★ Boss ${nextStage}/4 Vanquished (+40% HP & +1 Flask)! Next: ${BOSS_RUSH_ORDER[nextStage].label}!`);
+          const stageHint = nextStage === 3 ? ' · Smash Glacial Quench Urns or Parry to cool Vesper’s Shield!' : '';
+          this.showToast(`★ Boss ${nextStage}/4 Vanquished (+40% HP & +1 Flask)! Next: ${BOSS_RUSH_ORDER[nextStage].label}!${stageHint}`);
         }
         return;
       }
@@ -3326,8 +3362,7 @@ export class KindlefellGame {
         if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
           this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 25, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
         }
-        this.showToast(`CRUCIBLE CHAMPION! Won Match (${this.pvp.scores[0]}-${this.pvp.scores[1]}) (+25 Embers)!`);
-        this.endPvpMatch();
+        this.endPvpMatch(false, `🏆 CRUCIBLE CHAMPION! Won Match (${this.pvp.scores[0]}-${this.pvp.scores[1]}) (+25 Embers)!`);
       } else {
         this.pvp.round++;
         this.pvp.countdown = 2.2;
@@ -3566,8 +3601,7 @@ export class KindlefellGame {
           this.showToast(`${p.name} fell in the Trial! Revive with [E] or defeat the Boss!`);
           return;
         }
-        this.showToast(`Trial of Four Hearths ended on Boss ${(this.pvp.bossRushStage ?? 0) + 1}/4 — regroup & try again!`);
-        this.endPvpMatch();
+        this.endPvpMatch(false, `Trial of Four Hearths ended on Boss ${(this.pvp.bossRushStage ?? 0) + 1}/4 — regroup & try again!`);
         return;
       }
       if (this.pvp.mode === 'ai_duel') {
@@ -3579,8 +3613,7 @@ export class KindlefellGame {
         }
         this.pvp.scores[1]++;
         if (this.pvp.scores[1] >= 2) {
-          this.showToast('Crucible Defeat — regroup at Oakhaven & challenge again!');
-          this.endPvpMatch();
+          this.endPvpMatch(false, 'Crucible Defeat — regroup at Oakhaven & challenge again!');
         } else {
           this.pvp.round++;
           this.pvp.countdown = 2.4;
@@ -3610,8 +3643,7 @@ export class KindlefellGame {
             this.story.pvpWins++;
             this.inventory.embers += 20;
             this.audio.playQuestChime();
-            this.showToast(`${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${scoreLine})! (+20🔥)`);
-            this.endPvpMatch();
+            this.endPvpMatch(false, `🏆 ${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${scoreLine})! (+20🔥)`);
           } else {
             this.pvp.round++;
             this.pvp.countdown = 2.4;
@@ -4110,6 +4142,8 @@ export class KindlefellGame {
   }
 
   private respawnCrucibleBarrels(): void {
+    // Clean any previous Stage 4 Glacial Quench Urns before respawning round props
+    this.world.props = this.world.props.filter((pr) => pr.tag !== 'quench_urn');
     const spots: Array<[string, number, number]> = [
       ['arena_oil_1', CRUCIBLE_CENTER.x - 3, CRUCIBLE_CENTER.y + 3],
       ['arena_oil_2', CRUCIBLE_CENTER.x + 3, CRUCIBLE_CENTER.y - 3],
@@ -4126,6 +4160,13 @@ export class KindlefellGame {
       if (!this.world.props.some((pr) => pr.id === id)) {
         this.world.props.push({ id, kind: 'oilbarrel', x, y, solid: true, radius: 0.5, hp: 1 });
       }
+    }
+    // Boss Rush Stage 4 (Vesper, Cinder-Architect): spawn 2 smashable Glacial Quench Urns so ANY weapon loadout can quench Vesper's Phase 2 Shield!
+    if (this.pvp.active && this.pvp.mode === 'boss_rush' && (this.pvp.bossRushStage ?? 0) === 3) {
+      this.world.props.push(
+        { id: 'arena_quench_1', kind: 'oilbarrel', tag: 'quench_urn', x: CRUCIBLE_CENTER.x - 3.8, y: CRUCIBLE_CENTER.y, solid: true, radius: 0.48, hp: 1 },
+        { id: 'arena_quench_2', kind: 'oilbarrel', tag: 'quench_urn', x: CRUCIBLE_CENTER.x + 3.8, y: CRUCIBLE_CENTER.y, solid: true, radius: 0.48, hp: 1 }
+      );
     }
   }
 
@@ -4504,14 +4545,17 @@ export class KindlefellGame {
     this.showToast(mode === 'ai_duel' ? 'CRUCIBLE DUEL — READY!' : isOnlinePvp ? 'ONLINE CRUCIBLE PVP — READY!' : 'CRUCIBLE HUMAN PVP — READY!');
   }
 
-  private endPvpMatch(fromNet = false): void {
+  private endPvpMatch(fromNet = false, resultToast?: string): void {
     this.pvp.active = false;
     this.pvp.countdown = 0;
-    this.toastText = '';
-    this.toastTimer = 0;
-    if (!fromNet && this.net.connected && this.net.peers.size > 0) {
-      this.net.broadcastCombat({ type: 'pvp_end', targetId: 'online', damage: 0, poise: 0, element: 'none', x: 0, y: 0, angle: 0 });
+    if (!resultToast) {
+      this.toastText = '';
+      this.toastTimer = 0;
     }
+    if (!fromNet && this.net.connected && this.net.peers.size > 0) {
+      this.net.broadcastCombat({ type: 'pvp_end', targetId: 'online', action: resultToast, damage: 0, poise: 0, element: 'none', x: 0, y: 0, angle: 0 });
+    }
+    this.world.props = this.world.props.filter((pr) => pr.tag !== 'quench_urn');
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     for (const p of this.players) {
       p.team = 0;
@@ -4528,6 +4572,10 @@ export class KindlefellGame {
     }
     this.snapCameraToPlayers();
     this.ui.invalidateModal();
+    if (resultToast) {
+      this.showToast(resultToast);
+      this.toastTimer = 5.4;
+    }
   }
 
   private launchAshenRift(): void {
@@ -4658,13 +4706,15 @@ export class KindlefellGame {
         ? 'rain'
         : this.valleyWeatherMode === 'rain' && !this.pvp.active && !this.story.siegeActive && (biome === 'oakhaven' || biome === 'birchwoods')
           ? 'rain'
-          : biome === 'oakhaven'
-            ? 'hearth'
-            : biome === 'kiln' || hasActiveRift
-              ? 'kiln'
-              : biome === 'mill' && !this.story.millPurified
-                ? 'rain'
-                : 'woods'
+          : this.valleyWeatherMode === 'gust' && !this.pvp.active && !this.story.siegeActive && (biome === 'oakhaven' || biome === 'birchwoods')
+            ? 'gust'
+            : biome === 'oakhaven'
+              ? 'hearth'
+              : biome === 'kiln' || hasActiveRift
+                ? 'kiln'
+                : biome === 'mill' && !this.story.millPurified
+                  ? 'rain'
+                  : 'woods'
     );
 
     const boss = this.findActiveBoss();
@@ -4802,7 +4852,7 @@ export class KindlefellGame {
       ? 'Dusk-Tide Siege'
       : weather === 'rain' && (biome === 'oakhaven' || biome === 'birchwoods')
         ? '🌧 Passing Rain'
-        : this.valleyWeatherMode === 'gust' && (biome === 'oakhaven' || biome === 'birchwoods')
+        : weather === 'gust' && (biome === 'oakhaven' || biome === 'birchwoods')
           ? '🍃 Amber Gust'
           : this.dayPhase < 0.22
             ? 'Dawn'

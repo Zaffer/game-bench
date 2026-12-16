@@ -332,7 +332,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    if (e.isPvpBot) {
+    if (e.isPvpBot && e.pvpWeapon) {
       updatePvpBotAI(ctx, e, target, d, dt);
       continue;
     }

@@ -704,6 +704,9 @@ export class IsoRenderer {
       } else if (pr.tag?.startsWith('secret_wall') || pr.kind === 'secret_wall') {
         // Warm golden ancient fissure beacon so observant players spot breakable secret walls on sight!
         lights.push({ sx, sy: sy - 14, radius: 38, color: '#ffe27a', intensity: 0.54 + Math.sin(st.time * 4.5 + pr.x) * 0.16 });
+      } else if (pr.kind === 'oilbarrel' && pr.tag === 'quench_urn') {
+        // Glacial Quench Urn in Boss Rush Stage 4: crisp frosty cyan beacon!
+        lights.push({ sx, sy: sy - 12, radius: 36, color: '#96e8ff', intensity: 0.62 + Math.sin(st.time * 5 + pr.x) * 0.15 });
       }
       const shadowR = pr.kind === 'cottage' ? 30 : pr.kind === 'hearth' ? 24 : pr.kind === 'secret_wall' ? 14 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
       const tallHeight =
@@ -770,6 +773,15 @@ export class IsoRenderer {
             c.fillRect(sx - 2, my - 1, 5, 3);
             em.fillStyle = '#c2f0ff';
             em.fillRect(sx - 1, my - 1, 3, 3);
+          }
+          // Glacial Quench Urn icy frost crown & shimmer motes (Boss Rush Stage 4 Vesper Shield counterplay!)
+          if (pr.kind === 'oilbarrel' && pr.tag === 'quench_urn') {
+            this.drawPixelRing(c, sx, sy - 2, 9, 5, null, '#96e8ff');
+            const fy = sy - 16 + Math.round(Math.sin(st.time * 4 + pr.x) * 2);
+            c.fillStyle = '#c2f0ff';
+            c.fillRect(sx - 4, fy, 8, 2);
+            em.fillStyle = '#96e8ff';
+            em.fillRect(sx - 2, fy - 2, 4, 4);
           }
           // Post-Anomaly Visual World Transformation: Thornwatch Bastion banners switch to radiant Oakhaven Gold once reclaimed!
           if (pr.kind === 'banner' && st.story.thornwatchReclaimed && pr.x > 80 && pr.y < 52) {
@@ -916,11 +928,11 @@ export class IsoRenderer {
     // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Pixel-Stepped Warm Lantern Garlands!
     if ((st.hearthLevel ?? 1) >= 2 && dist(st.cameraX, st.cameraY, 64, 64) < 22) {
       const garlands: Array<[number, number, number, number]> = [
-        [58.8, 62.0, 63.4, 61.6],
-        [64.6, 61.6, 69.0, 62.0],
+        [58.8, 62.0, 64.0, 61.6],
+        [64.0, 61.6, 69.0, 62.0],
       ];
       if ((st.hearthLevel ?? 1) >= 3) {
-        garlands.push([59.4, 68.8, 63.8, 69.2], [64.2, 69.2, 68.6, 68.8]);
+        garlands.push([59.4, 68.8, 64.0, 69.2], [64.0, 69.2, 68.6, 68.8]);
       }
       // Draw grounded pixel-art timber lantern poles at each garland anchor
       const postKeys = new Set<string>();
@@ -2256,8 +2268,8 @@ export class IsoRenderer {
       const ey = toScreenY(ep.y + oy - 44);
       const maxAffixY = isNarrow ? ch - 220 * dpr : ch - 48 * dpr;
       if (ex < 24 * dpr || ex > cw - 24 * dpr || ey < 48 * dpr || ey > maxAffixY) continue;
-      const tag = e.eliteAffix === 'molten' ? 'MOLTEN' : e.eliteAffix === 'frost_warded' ? 'FROST' : 'STORM';
-      const col = e.eliteAffix === 'molten' ? '#ff9c2a' : e.eliteAffix === 'frost_warded' ? '#8ad8ff' : '#ffe27a';
+      const tag = e.isEmberRunner ? '★ RUNNER' : e.eliteAffix === 'molten' ? 'MOLTEN' : e.eliteAffix === 'frost_warded' ? 'FROST' : 'STORM';
+      const col = e.isEmberRunner ? '#ffe27a' : e.eliteAffix === 'molten' ? '#ff9c2a' : e.eliteAffix === 'frost_warded' ? '#8ad8ff' : '#ffe27a';
       ctx.font = `800 ${Math.round(9 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const tw = ctx.measureText(tag).width + 8 * dpr;
       const th = 13 * dpr;
@@ -2300,13 +2312,13 @@ export class IsoRenderer {
       if (inTopLeftHudBand) minY = Math.max(minY, topLeftHudH + 14 * dpr);
       if (inTopRightHudBand) minY = Math.max(minY, topRightHudH + 14 * dpr);
       if (sy < minY) sy = minY;
-      // Guarantee floating callouts/pings (like '★ GROUP UP!') lift cleanly ABOVE the DOM '[E]' interact pill with crisp daylight!
+      // Guarantee floating callouts/pings (like '★ GROUP UP!') lift cleanly ABOVE the DOM '[E]' interact pill with generous daylight!
       if (st.interactPillScreen) {
         const px = st.interactPillScreen.x * dpr;
         const py = st.interactPillScreen.y * dpr;
-        if (Math.abs(sx - px) < (tw + 270 * dpr) * 0.5 && sy > py - 50 * dpr && sy < py + 14 * dpr) {
-          const aboveY = py - 52 * dpr;
-          sy = aboveY >= minY ? aboveY : py + 18 * dpr;
+        if (Math.abs(sx - px) < (tw + 280 * dpr) * 0.5 && sy > py - 68 * dpr && sy < py + 16 * dpr) {
+          const aboveY = py - 72 * dpr;
+          sy = aboveY >= minY ? aboveY : py + 20 * dpr;
         }
       }
       // Prefer lateral separation first & cap vertical drift to ±28*dpr so combat numbers NEVER drift up onto peaceful NPCs!
