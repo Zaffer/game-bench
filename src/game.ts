@@ -249,6 +249,10 @@ export class KindlefellGame {
     wardenScores?: Array<{ name: string; weapon: string; kos: number; rounds: number }>;
   } | null = null;
   private pvpMatchBaselines = { parries: 0, shadowSteps: 0, synergies: 0 };
+  private lastPvpAttackerIds = new Map<string, string>();
+  private recentReactions: Array<{ id: string; t: number }> = [];
+  private grandReactionCooldown = 0;
+  private coopCheerCooldown = 0;
   private coopPingCycle = 0;
 
   constructor() {
@@ -299,6 +303,9 @@ export class KindlefellGame {
             this.audio.playParry(stereoPan(this.makeCombatContext(), en.x, en.y));
           }
         } else if (pkt.type === 'pvp_hit' || pkt.type === 'player_hit') {
+          if (pkt.type === 'pvp_hit' && pkt.targetId) {
+            this.lastPvpAttackerIds.set(pkt.targetId, peerId);
+          }
           const localP = this.players[0];
           if (localP && (pkt.targetId === this.net.localPeerId || pkt.targetId === localP.id)) {
             if (this.modal !== null && this.modal !== 'pause' && this.modal !== 'title' && this.modal !== 'ending') {
@@ -466,6 +473,16 @@ export class KindlefellGame {
                   maxLife: 0.34,
                 });
               }
+              this.audio.playQuestChime();
+            } else if (act === 'cheer') {
+              p0.stamina = Math.min(p0.maxStamina, p0.stamina + 25);
+              p0.energy = Math.min(100, p0.energy + 10);
+              if (p0.hearthBuffTimer < 8) {
+                p0.hearthBuffTimer = 8;
+                p0.hearthBuffName = 'Warden Cheer';
+              }
+              spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 14, 2.4, true);
+              this.texts.push({ x: p0.x, y: p0.y - 1.0, text: '★ WARDEN CHEER!', color: '#ffe27a', life: 1.4, maxLife: 1.4, scale: 1.15 });
               this.audio.playQuestChime();
             } else if (act === 'wayshrine') {
               p0.bladeOil = (pkt.element as ElementType) || 'fire';
@@ -1785,85 +1802,108 @@ export class KindlefellGame {
   }
 
   private applySave(s: SaveFileV1): void {
-    this.inventory = { ...this.createInitialInventory(), ...s.inventory };
-    this.story = { ...createInitialStory(), ...s.story, siegeActive: false, siegeWave: 0 };
-    if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
-    this.activeRiftBoons = s.activeRiftBoons ?? [];
-    this.activeRiftMutators = s.activeRiftMutators ?? [];
-    this.pendingRiftDraft = s.pendingRiftDraft ?? null;
-    this.dayPhase = s.dayPhase ?? 0.28;
-
-    const p0 = this.players[0];
-    p0.x = clamp(s.player.x, 5, WORLD_SIZE - 5);
-    p0.y = clamp(s.player.y, 5, WORLD_SIZE - 5);
-    p0.charm = s.player.charm ?? null;
-    p0.relic = s.player.relic ?? null;
-    // Canonical derived stats (Charm + Hearthfire Tier + Rift Boons) BEFORE clamping saved HP & Potions!
-    this.recomputePlayerDerivedStats(p0, false);
-    p0.hp = clamp(s.player.hp, 20, p0.maxHp);
-    // Preserve brewed Hearth Overfill Tonic (+1 above maxPotions) across save/reload!
-    p0.potions = clamp(s.player.potions, 0, p0.maxPotions + 1);
-    p0.loadout = s.player.loadout;
-    p0.runes = s.player.runes;
-    p0.kills = s.player.kills;
-    this.savedExtraPlayers = s.extraPlayers ?? [];
-
-    for (const sp of s.pets) {
-      const pet = this.pets.find((x) => x.id === sp.id);
-      if (pet) Object.assign(pet, sp);
-    }
-    for (const fp of s.farmPlots) {
-      const plot = this.world.farmPlots.find((x) => x.id === fp.id);
-      if (plot) Object.assign(plot, fp);
-    }
-    for (const df of s.defenses) {
-      const node = this.world.defenseNodes.find((x) => x.id === df.id);
-      if (node) {
-        node.kind = df.kind;
-        node.level = df.level;
-        node.fortified = Boolean(df.fortified);
-        if (df.kind) {
-          const baseMax = Math.round(DEFENSES[df.kind].maxHp * (1 + (df.level - 1) * 0.45));
-          node.maxHp = node.fortified ? Math.round(baseMax * 1.6) : baseMax;
-        }
-        node.hp = Math.min(df.hp, node.maxHp || df.hp);
+    try {
+      if (!s || typeof s !== 'object' || !s.player || typeof s.player !== 'object') {
+        this.resetSessionState();
+        return;
       }
-    }
-    this.activatedPropIds.clear();
-    for (const tag of s.activatedProps) {
-      this.activatedPropIds.add(tag);
-      const idx = this.world.props.findIndex((x) => x.tag === tag || x.id === tag);
-      if (idx >= 0) {
-        const pr = this.world.props[idx];
-        pr.activated = true;
-        if (pr.kind === 'brazier_off') pr.kind = 'brazier_on';
-        // Permanently remove already-opened chests, freed pet cages & shattered secret walls on reload (ZERO infinite respawn exploit!)
-        if (
-          pr.interactable === 'chest' ||
-          pr.interactable === 'rescue_owl' ||
-          pr.interactable === 'rescue_pup' ||
-          pr.tag?.startsWith('secret_wall')
-        ) {
-          this.world.props.splice(idx, 1);
+      this.inventory = { ...this.createInitialInventory(), ...(s.inventory && typeof s.inventory === 'object' ? s.inventory : {}) };
+      this.story = { ...createInitialStory(), ...(s.story && typeof s.story === 'object' ? s.story : {}), siegeActive: false, siegeWave: 0 };
+      if (Array.isArray(s.cardDeck) && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
+      this.activeRiftBoons = Array.isArray(s.activeRiftBoons) ? s.activeRiftBoons : [];
+      this.activeRiftMutators = Array.isArray(s.activeRiftMutators) ? s.activeRiftMutators : [];
+      this.pendingRiftDraft = Array.isArray(s.pendingRiftDraft) ? s.pendingRiftDraft : null;
+      this.dayPhase = Number.isFinite(s.dayPhase) ? s.dayPhase : 0.28;
+
+      const p0 = this.players[0];
+      p0.x = Number.isFinite(s.player.x) ? clamp(s.player.x, 5, WORLD_SIZE - 5) : 64;
+      p0.y = Number.isFinite(s.player.y) ? clamp(s.player.y, 5, WORLD_SIZE - 5) : 66.4;
+      p0.charm = s.player.charm ?? null;
+      p0.relic = s.player.relic ?? null;
+      // Canonical derived stats (Charm + Hearthfire Tier + Rift Boons) BEFORE clamping saved HP & Potions!
+      this.recomputePlayerDerivedStats(p0, false);
+      p0.hp = Number.isFinite(s.player.hp) ? clamp(s.player.hp, 20, p0.maxHp) : p0.maxHp;
+      // Preserve brewed Hearth Overfill Tonic (+1 above maxPotions) across save/reload!
+      p0.potions = Number.isFinite(s.player.potions) ? clamp(s.player.potions, 0, p0.maxPotions + 1) : p0.maxPotions;
+      if (Array.isArray(s.player.loadout) && s.player.loadout.length === 2 && WEAPONS[s.player.loadout[0]] && WEAPONS[s.player.loadout[1]]) {
+        p0.loadout = s.player.loadout;
+      } else {
+        p0.loadout = ['ashblade', 'stormsling'];
+      }
+      p0.runes = Array.isArray(s.player.runes) ? s.player.runes : [];
+      p0.kills = Number.isFinite(s.player.kills) ? Math.max(0, s.player.kills) : 0;
+      this.savedExtraPlayers = Array.isArray(s.extraPlayers) ? s.extraPlayers : [];
+
+      if (Array.isArray(s.pets)) {
+        for (const sp of s.pets) {
+          if (!sp || !sp.id) continue;
+          const pet = this.pets.find((x) => x.id === sp.id);
+          if (pet) Object.assign(pet, sp);
         }
       }
+      if (Array.isArray(s.farmPlots)) {
+        for (const fp of s.farmPlots) {
+          if (!fp || !fp.id) continue;
+          const plot = this.world.farmPlots.find((x) => x.id === fp.id);
+          if (plot) Object.assign(plot, fp);
+        }
+      }
+      if (Array.isArray(s.defenses)) {
+        for (const df of s.defenses) {
+          if (!df || !df.id) continue;
+          const node = this.world.defenseNodes.find((x) => x.id === df.id);
+          if (node) {
+            node.kind = df.kind && DEFENSES[df.kind] ? df.kind : null;
+            node.level = Number.isFinite(df.level) ? Math.max(1, df.level) : 1;
+            node.fortified = Boolean(df.fortified);
+            if (node.kind) {
+              const baseMax = Math.round(DEFENSES[node.kind].maxHp * (1 + (node.level - 1) * 0.45));
+              node.maxHp = node.fortified ? Math.round(baseMax * 1.6) : baseMax;
+            }
+            node.hp = Number.isFinite(df.hp) ? Math.min(df.hp, node.maxHp || df.hp) : node.maxHp;
+          }
+        }
+      }
+      this.activatedPropIds.clear();
+      if (Array.isArray(s.activatedProps)) {
+        for (const tag of s.activatedProps) {
+          this.activatedPropIds.add(tag);
+          const idx = this.world.props.findIndex((x) => x.tag === tag || x.id === tag);
+          if (idx >= 0) {
+            const pr = this.world.props[idx];
+            pr.activated = true;
+            if (pr.kind === 'brazier_off') pr.kind = 'brazier_on';
+            // Permanently remove already-opened chests, freed pet cages & shattered secret walls on reload (ZERO infinite respawn exploit!)
+            if (
+              pr.interactable === 'chest' ||
+              pr.interactable === 'rescue_owl' ||
+              pr.interactable === 'rescue_pup' ||
+              pr.tag?.startsWith('secret_wall')
+            ) {
+              this.world.props.splice(idx, 1);
+            }
+          }
+        }
+      }
+      if (this.story.millPurified) this.purifyMillWaterTiles();
+      this.world.enemies = this.world.enemies.filter((e) => {
+        if (e.kind === 'boss_matriarch' && this.story.millPurified) return false;
+        if (e.kind === 'boss_vaelen' && this.story.thornwatchReclaimed) return false;
+        if (e.kind === 'boss_revenant' && this.story.barrowUnlocked) return false;
+        if (e.kind === 'boss_vesper' && this.story.vesperDefeated) return false;
+        return true;
+      });
+      this.snapCameraToPlayers();
+      this.exploredChunks.clear();
+      if (Array.isArray(s.exploredChunks) && s.exploredChunks.length > 0) {
+        for (const c of s.exploredChunks) this.exploredChunks.add(c);
+      } else {
+        this.seedInitialExploredChunks();
+      }
+      this.revealFogAround(p0.x, p0.y);
+    } catch {
+      this.resetSessionState();
     }
-    if (this.story.millPurified) this.purifyMillWaterTiles();
-    this.world.enemies = this.world.enemies.filter((e) => {
-      if (e.kind === 'boss_matriarch' && this.story.millPurified) return false;
-      if (e.kind === 'boss_vaelen' && this.story.thornwatchReclaimed) return false;
-      if (e.kind === 'boss_revenant' && this.story.barrowUnlocked) return false;
-      if (e.kind === 'boss_vesper' && this.story.vesperDefeated) return false;
-      return true;
-    });
-    this.snapCameraToPlayers();
-    this.exploredChunks.clear();
-    if (s.exploredChunks && s.exploredChunks.length > 0) {
-      for (const c of s.exploredChunks) this.exploredChunks.add(c);
-    } else {
-      this.seedInitialExploredChunks();
-    }
-    this.revealFogAround(p0.x, p0.y);
   }
 
   private seedInitialExploredChunks(): void {
@@ -2095,8 +2135,12 @@ export class KindlefellGame {
         }
         rp.team = snap.team;
         if (this.net.isHost && this.pvp.active && prevRemoteState !== 'downed' && rp.state === 'downed') {
-          const opp = this.players.find((pl) => pl.team !== rp.team && pl.state !== 'downed');
+          const attackerId = this.lastPvpAttackerIds.get(rp.id);
+          const opp =
+            (attackerId ? this.players.find((pl) => pl.id === attackerId && pl.team !== rp.team) : undefined) ??
+            this.players.find((pl) => pl.team !== rp.team && pl.state !== 'downed');
           if (opp) opp.pvpScore++;
+          this.lastPvpAttackerIds.delete(rp.id);
           this.handlePlayerDowned(rp);
         }
       }
@@ -2126,6 +2170,26 @@ export class KindlefellGame {
         if (this.removedPropIds.length > 96) this.removedPropIds.shift();
       },
       onReactionDiscovered: (id) => {
+        // Grand Elemental Reaction Climax: chaining 2+ distinct elemental reactions within 4.5s fires a golden climax burst!
+        const nowT = this.clock.elapsed;
+        this.recentReactions = this.recentReactions.filter((r) => nowT - r.t <= 4.5);
+        this.recentReactions.push({ id, t: nowT });
+        const distinctRecent = new Set(this.recentReactions.map((r) => r.id));
+        if (!this.pvp.active && this.grandReactionCooldown <= 0 && distinctRecent.size >= 2) {
+          this.grandReactionCooldown = 5.5;
+          this.recentReactions = [];
+          const p0 = this.players[0];
+          this.inventory.embers += 10;
+          for (const pl of this.players) {
+            if (pl.state !== 'downed') pl.energy = Math.min(100, pl.energy + 15);
+          }
+          this.clock.triggerHitstop(0.055);
+          this.shakeMag = Math.max(this.shakeMag, 6.0);
+          this.slashes.push({ x: p0.x, y: p0.y, angle: 0, arc: Math.PI * 2, radius: 2.8, color: '#ffe27a', life: 0.24, maxLife: 0.24 });
+          spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 18, 3.4, true);
+          this.texts.push({ x: p0.x, y: p0.y - 1.15, text: '✦ GRAND REACTION! +10🔥', color: '#ffe27a', life: 1.15, maxLife: 1.15, scale: 1.24 });
+          this.audio.playQuestChime();
+        }
         if (!this.inventory.reactionsDiscovered) this.inventory.reactionsDiscovered = [];
         if (!this.inventory.reactionsDiscovered.includes(id)) {
           this.inventory.reactionsDiscovered.push(id);
@@ -2422,6 +2486,8 @@ export class KindlefellGame {
 
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     if (this.toastTimer <= 0) this.toastText = '';
+    this.grandReactionCooldown = Math.max(0, this.grandReactionCooldown - dt);
+    this.coopCheerCooldown = Math.max(0, this.coopCheerCooldown - dt);
     this.bossBarkTimer = Math.max(0, this.bossBarkTimer - dt);
     if (this.bossBarkTimer <= 0) this.bossBarkText = '';
     this.shakeMag = Math.max(0, this.shakeMag - dt * 24);
@@ -2493,14 +2559,39 @@ export class KindlefellGame {
       } else if (ev === 'ping' && this.modal === null) {
         const p0 = this.players[0];
         const anyBuddyDown = this.players.some((pl) => pl.id !== p0.id && pl.state === 'downed');
-        const pings = ['★ GROUP UP!', '🔥 COMBO OIL / FROST!', '♥ NEED HEAL!'];
-        const msg = p0.state === 'downed' ? '♥ REVIVE ME!' : anyBuddyDown ? '♥ ON MY WAY TO REVIVE!' : pings[this.coopPingCycle % pings.length];
-        this.coopPingCycle++;
-        this.audio.playCoopPing();
-        this.texts.push({ x: p0.x, y: p0.y - 1.15, text: msg, color: p0.state === 'downed' ? '#ff645c' : '#ffe27a', life: 1.7, maxLife: 1.7, scale: 1.16 });
-        spawnBurstParticles(this.particles, p0.x, p0.y, p0.state === 'downed' ? '#ff645c' : '#ffe27a', 10, 2.2, true);
-        if (this.net.connected) {
-          this.net.broadcastCombat({ type: 'ping', targetId: '', action: msg, damage: 0, poise: 0, element: 'none', x: p0.x, y: p0.y, angle: 0 });
+        const nearbyBuddy =
+          p0.state !== 'downed' && !anyBuddyDown
+            ? this.players.find((pl) => pl.id !== p0.id && pl.team === p0.team && pl.state !== 'downed' && dist(p0.x, p0.y, pl.x, pl.y) <= 2.8)
+            : undefined;
+        if (nearbyBuddy && this.coopCheerCooldown <= 0) {
+          // Friday-Night Co-op Joy: "★ WARDEN CHEER!" High-Five burst between nearby allies!
+          this.coopCheerCooldown = 14;
+          const mx = (p0.x + nearbyBuddy.x) * 0.5;
+          const my = (p0.y + nearbyBuddy.y) * 0.5;
+          for (const ally of [p0, nearbyBuddy]) {
+            ally.stamina = Math.min(ally.maxStamina, ally.stamina + 25);
+            ally.energy = Math.min(100, ally.energy + 10);
+            if (ally.hearthBuffTimer < 8) {
+              ally.hearthBuffTimer = 8;
+              ally.hearthBuffName = 'Warden Cheer';
+            }
+          }
+          this.audio.playQuestChime();
+          spawnBurstParticles(this.particles, mx, my, '#ffe27a', 18, 2.8, true);
+          this.texts.push({ x: mx, y: my - 1.05, text: '★ WARDEN CHEER!', color: '#ffe27a', life: 1.5, maxLife: 1.5, scale: 1.18 });
+          if (this.net.connected) {
+            this.net.broadcastCombat({ type: 'party_buff', targetId: 'all', action: 'cheer', damage: 25, poise: 10, element: 'none', x: mx, y: my, angle: 0 });
+          }
+        } else {
+          const pings = ['★ GROUP UP!', '🔥 COMBO OIL / FROST!', '♥ NEED HEAL!'];
+          const msg = p0.state === 'downed' ? '♥ REVIVE ME!' : anyBuddyDown ? '♥ ON MY WAY TO REVIVE!' : pings[this.coopPingCycle % pings.length];
+          this.coopPingCycle++;
+          this.audio.playCoopPing();
+          this.texts.push({ x: p0.x, y: p0.y - 1.15, text: msg, color: p0.state === 'downed' ? '#ff645c' : '#ffe27a', life: 1.7, maxLife: 1.7, scale: 1.16 });
+          spawnBurstParticles(this.particles, p0.x, p0.y, p0.state === 'downed' ? '#ff645c' : '#ffe27a', 10, 2.2, true);
+          if (this.net.connected) {
+            this.net.broadcastCombat({ type: 'ping', targetId: '', action: msg, damage: 0, poise: 0, element: 'none', x: p0.x, y: p0.y, angle: 0 });
+          }
         }
       } else if (
         this.modal !== null &&
@@ -4290,7 +4381,12 @@ export class KindlefellGame {
     if (this.cardMatch.mode === 'local2p' || this.cardMatch.mode === 'online_pvp') {
       this.cardMatch.prizeChoices = [];
       this.cardMatch.prizeClaimed = true;
-      this.audio.playQuestChime();
+      const localWon =
+        this.cardMatch.mode === 'local2p'
+          ? this.cardMatch.winner !== 'draw'
+          : this.cardMatch.winner === (this.cardMatch.localSide ?? 0);
+      if (localWon) this.audio.playQuestChime();
+      else this.audio.playCardFlip();
       return;
     }
     if (this.cardMatch.winner === 0) {
@@ -4309,6 +4405,7 @@ export class KindlefellGame {
     this.projectiles.length = 0;
     this.slashes.length = 0;
     this.texts.length = 0;
+    this.lastPvpAttackerIds.clear();
   }
 
   private respawnCrucibleBarrels(): void {
@@ -5063,6 +5160,7 @@ export class KindlefellGame {
       activeRiftMutators: this.activeRiftMutators,
       weaponUpgrades: this.inventory.weaponUpgrades,
       hearthLevel: this.inventory.hearthLevel ?? 1,
+      uniqueCardCount: new Set(this.inventory.collectedCards).size,
       readLoreTags: new Set(
         Object.entries(LORE_ENTRIES)
           .filter(([, entry]) => this.story.cluesFound.includes(entry.text))

@@ -390,9 +390,15 @@ export class InputManager {
       const rx = Math.abs(gp.axes[2] ?? 0) > dz ? gp.axes[2] : 0;
       const ry = Math.abs(gp.axes[3] ?? 0) > dz ? gp.axes[3] : 0;
 
-      if (Math.hypot(lx, ly) > dz) {
-        p.moveX = lx;
-        p.moveY = ly;
+      const lMag = Math.hypot(lx, ly);
+      if (lMag > dz) {
+        if (lMag > 1) {
+          p.moveX = lx / lMag;
+          p.moveY = ly / lMag;
+        } else {
+          p.moveX = lx;
+          p.moveY = ly;
+        }
         this.activeDevice = 'gamepad';
       }
       if (Math.hypot(rx, ry) > dz) {

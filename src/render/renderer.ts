@@ -53,6 +53,7 @@ export interface RenderState {
   activeRiftMutators?: string[];
   weaponUpgrades?: Record<string, number>;
   hearthLevel?: number;
+  uniqueCardCount?: number;
   readLoreTags?: Set<string>;
   interactPillScreen?: { x: number; y: number } | null;
   alpha?: number;
@@ -925,15 +926,89 @@ export class IsoRenderer {
       }
     }
 
+    // Diegetic Oakhaven Mastery Monuments (zero-clutter physical milestones in the village square!)
+    if (dist(st.cameraX, st.cameraY, 64, 64) < 22) {
+      // 1. Crucible Champion / Boss Rush Medal Standard (SE plaza flank, clear of NPCs!)
+      if (st.story.pvpWins > 0 || (st.story.bestBossRushSec ?? 0) > 0) {
+        const bp = worldToIso(68.6, 67.6);
+        const bsx = Math.round(bp.x + ox);
+        const bsy = Math.round(bp.y + oy);
+        if (isOnScreen(bsx, bsy, 32)) {
+          const secs = st.story.bestBossRushSec ?? 999;
+          const medalCol = secs <= 90 ? '#ffe27a' : secs <= 135 ? '#d9e3f0' : secs <= 210 ? '#e0a26b' : '#eb6c75';
+          lights.push({ sx: bsx, sy: bsy - 18, radius: 24, color: medalCol, intensity: 0.34 });
+          drawList.push({
+            depth: 68.6 + 67.6,
+            draw: (c, em) => {
+              this.drawContactShadow(c, bsx, bsy, 5, 2);
+              c.fillStyle = '#3c3347';
+              c.fillRect(bsx - 3, bsy - 3, 6, 3);
+              c.fillStyle = '#5c4030';
+              c.fillRect(bsx - 1, bsy - 24, 2, 21);
+              c.fillStyle = medalCol;
+              c.fillRect(bsx + 1, bsy - 22, 7, 10);
+              c.fillStyle = '#fff8cf';
+              c.fillRect(bsx + 3, bsy - 19, 3, 4);
+              em.fillStyle = medalCol;
+              em.fillRect(bsx + 2, bsy - 20, 5, 6);
+            },
+          });
+        }
+      }
+      // 2. Grandmaster Sigil-Slate Prism Pedestal beside Old Orin (12+ unique slates; radiant gold at 18/18!)
+      if ((st.uniqueCardCount ?? 0) >= 12) {
+        const sp = worldToIso(66.2, 66.2);
+        const ssx = Math.round(sp.x + ox);
+        const ssy = Math.round(sp.y + oy);
+        if (isOnScreen(ssx, ssy, 26)) {
+          const isMaster = (st.uniqueCardCount ?? 0) >= 18;
+          const prismCol = isMaster ? '#ffe27a' : '#8ad8ff';
+          const bob = Math.round(Math.sin(st.time * 3.4) * 1.5);
+          lights.push({ sx: ssx, sy: ssy - 12, radius: 22, color: prismCol, intensity: 0.38 });
+          drawList.push({
+            depth: 66.2 + 66.2,
+            draw: (c, em) => {
+              this.drawContactShadow(c, ssx, ssy, 4, 2);
+              c.fillStyle = '#474154';
+              c.fillRect(ssx - 3, ssy - 6, 6, 6);
+              c.fillStyle = prismCol;
+              c.fillRect(ssx - 2, ssy - 13 + bob, 4, 5);
+              c.fillStyle = '#ffffff';
+              c.fillRect(ssx - 1, ssy - 12 + bob, 2, 2);
+              em.fillStyle = prismCol;
+              em.fillRect(ssx - 2, ssy - 13 + bob, 4, 5);
+            },
+          });
+        }
+      }
+      // 3. Post-Story Monumental Hearthfire Aura around (64, 64) after Chapter I Completion!
+      if (st.story.storyCompleted) {
+        const hp = worldToIso(64, 64);
+        const hsx = Math.round(hp.x + ox);
+        const hsy = Math.round(hp.y + oy);
+        if (isOnScreen(hsx, hsy, 40)) {
+          const auraCol = st.story.endingChoice === 'cinder_crown' ? '#ff6a3d' : '#ffe27a';
+          const pulse = Math.round(Math.sin(st.time * 3.2) * 1.5);
+          drawList.push({
+            depth: 64 + 64 - 0.6,
+            draw: (c, em) => {
+              this.drawPixelRing(c, hsx, hsy + 2, 26 + pulse, 13 + Math.round(pulse * 0.5), null, auraCol);
+              this.drawPixelRing(em, hsx, hsy + 2, 26 + pulse, 13 + Math.round(pulse * 0.5), null, auraCol, true);
+            },
+          });
+        }
+      }
+    }
+
     // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Seamless Continuous North Backdrop Lantern Garlands!
     if ((st.hearthLevel ?? 1) >= 2 && dist(st.cameraX, st.cameraY, 64, 64) < 22) {
       const garlands: Array<[number, number, number, number]> = [
         [60.2, 61.0, 64.0, 60.6],
-        [64.0, 60.6, 67.8, 61.0],
+        [64.0, 60.6, 66.8, 60.2],
       ];
       if ((st.hearthLevel ?? 1) >= 3) {
-        // Seamless shared corner posts along the north courtyard rim (ZERO double posts, clear of Bram's anvil AND clear of Mira's head!)
-        garlands.push([57.2, 61.8, 60.2, 61.0], [67.8, 61.0, 70.2, 62.0]);
+        // Seamless shared corner posts along the north courtyard rim (ZERO double posts, clear of Bram's anvil AND 100% clear of Mira & her nameplate!)
+        garlands.push([57.2, 61.8, 60.2, 61.0], [66.8, 60.2, 69.6, 59.6]);
       }
       // Draw grounded pixel-art timber lantern poles at each garland anchor
       const postKeys = new Set<string>();
