@@ -1,7 +1,22 @@
 import type { WeaponId } from '../config';
 import type { EnemyEntity, PlayerEntity } from '../entities/types';
 import { emptyStatuses } from '../entities/types';
-import { CRUCIBLE_CENTER } from '../world/worldGen';
+import { createEnemy, CRUCIBLE_CENTER } from '../world/worldGen';
+
+export type PvpModifierId = 'standard' | 'oil_chaos' | 'sekiro_parry';
+
+export const PVP_MODIFIERS: Array<{ id: PvpModifierId; name: string; desc: string }> = [
+  { id: 'standard', name: 'Standard Ring', desc: 'Balanced Crucible Stone Ring (2 Oil Kegs & Cover Pillars).' },
+  { id: 'oil_chaos', name: '🔥 Oil Keg Chaos', desc: '6 volatile Oil Barrels packed into the arena for explosive chain blasts!' },
+  { id: 'sekiro_parry', name: '⚔ Sekiro Parry Duel', desc: '2× Posture Break & 1.6× Riposte damage — pure steel precision!' },
+];
+
+export const BOSS_RUSH_ORDER: Array<{ kind: EnemyEntity['kind']; label: string }> = [
+  { kind: 'boss_matriarch', label: 'Mire-Matriarch' },
+  { kind: 'boss_vaelen', label: 'Captain Vaelen' },
+  { kind: 'boss_revenant', label: 'Barrow Revenant' },
+  { kind: 'boss_vesper', label: 'Vesper, Cinder-Architect' },
+];
 
 export interface PvpChampionDef {
   id: string;
@@ -69,14 +84,29 @@ export const PVP_CHAMPIONS: PvpChampionDef[] = [
 
 export interface PvpMatchState {
   active: boolean;
-  mode: 'ai_duel' | 'local_pvp' | 'online_pvp';
+  mode: 'ai_duel' | 'local_pvp' | 'online_pvp' | 'boss_rush';
+  modifier: PvpModifierId;
   championId: string;
   round: number;
   maxRounds: number;
   countdown: number; // 3-2-1-FIGHT crisp round opener!
   suddenDeathTimer: number;
+  bossRushStage?: number;
+  bossRushTime?: number;
   scores: number[];
   savedPositions: Array<{ id: string; x: number; y: number }>;
+}
+
+export function spawnBossRushBoss(stageIndex: number): EnemyEntity {
+  const entry = BOSS_RUSH_ORDER[stageIndex % BOSS_RUSH_ORDER.length];
+  const boss = createEnemy(entry.kind, CRUCIBLE_CENTER.x + 3.4, CRUCIBLE_CENTER.y, 'pvp_boss_rush', { scale: 0.92, isRift: true });
+  boss.id = `boss_rush_${stageIndex}_${entry.kind}`;
+  boss.isPvpBot = true; // Cleanly scoped to Crucible match lifecycle
+  boss.isRift = true; // Disables open-world landmark valve/brazier invulnerability shields inside the Crucible!
+  boss.name = `Trial ${stageIndex + 1}/4: ${entry.label}`;
+  boss.team = 10;
+  boss.alertTimer = 99;
+  return boss;
 }
 
 export function spawnPvpChampion(champId: string, slotSuffix = 0): EnemyEntity {
@@ -133,7 +163,7 @@ export function setupPvpPositions(players: PlayerEntity[], mode: PvpMatchState['
   const cx = CRUCIBLE_CENTER.x;
   const cy = CRUCIBLE_CENTER.y;
   const spots: Array<[number, number]> =
-    mode === 'ai_duel'
+    mode === 'ai_duel' || mode === 'boss_rush'
       ? [
           [cx - 3.6, cy - 1.2],
           [cx - 3.6, cy + 1.4],
@@ -155,6 +185,6 @@ export function setupPvpPositions(players: PlayerEntity[], mode: PvpMatchState['
     p.energy = 60;
     p.state = 'idle';
     p.invulnTimer = 0.6;
-    p.team = mode === 'ai_duel' ? 0 : i;
+    p.team = mode === 'ai_duel' || mode === 'boss_rush' ? 0 : i;
   });
 }

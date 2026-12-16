@@ -40,7 +40,8 @@ import {
   type CardElement,
   type CardMatchState,
 } from '../systems/cardGame';
-import { PVP_CHAMPIONS, type PvpMatchState } from '../systems/pvp';
+import { BESTIARY_ENTRIES, REACTION_CODEX } from '../systems/codex';
+import { PVP_CHAMPIONS, PVP_MODIFIERS, type PvpMatchState, type PvpModifierId } from '../systems/pvp';
 import { getDiegeticHint, getResolvedAnomalyCount } from '../world/story';
 import { CRUCIBLE_CENTER, LORE_ENTRIES, type WorldLandmark } from '../world/worldGen';
 import type { SpriteAtlas } from './atlas';
@@ -56,6 +57,7 @@ export type ModalKind =
   | 'cards'
   | 'pvp'
   | 'coop'
+  | 'codex'
   | 'rift'
   | 'pause'
   | 'ending';
@@ -104,6 +106,8 @@ export interface UIActions {
   closeCardMatch: () => void;
   distillCard: (cardId: string) => void;
   startPvp: (mode: 'ai_duel' | 'local_pvp', champId?: string) => void;
+  setPvpModifier: (mod: PvpModifierId) => void;
+  startBossRush: () => void;
   stopPvp: () => void;
   addLocalPlayer: () => void;
   removeLastLocalPlayer: () => void;
@@ -176,6 +180,7 @@ const JOURNAL_TABS: Array<{ id: ModalKind; label: string }> = [
   { id: 'cards', label: '🃏 Sigil-Board' },
   { id: 'pvp', label: '⚔ Crucible PvP' },
   { id: 'coop', label: '👥 Co-op' },
+  { id: 'codex', label: '📖 Field Codex' },
 ];
 
 export class GameUI {
@@ -566,40 +571,52 @@ export class GameUI {
         </div>`);
     }
     if (snap.pvp.active) {
-      const sdRem = Math.max(0, Math.ceil(42 - snap.pvp.suddenDeathTimer));
-      const sdTag = snap.pvp.countdown > 0 ? '' : sdRem > 0 ? ` · Ring ${sdRem}s` : ' · 🔥 SUDDEN DEATH!';
-      const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : snap.toastText ? ` · ${snap.toastText}` : '';
-      const oppTag = snap.pvpOpponentNames ? ` vs ${snap.pvpOpponentNames}` : '';
-      const isFfaMulti = snap.pvp.mode !== 'ai_duel' && snap.players.length > 2;
-      const pipCols = ['#7db0eb', '#eb6c75', '#93ba6a', '#ffe27a'];
-      const scoreHtml = isFfaMulti
-        ? snap.players
-            .slice(0, 4)
-            .map((pl, idx) => {
-              const sc = snap.pvp.scores[pl.team] ?? 0;
-              const pips = '●'.repeat(sc) + '○'.repeat(Math.max(0, 2 - sc));
-              return `<span style="color:${pipCols[idx % 4]}">P${idx + 1}:${pips}</span>`;
-            })
-            .join(' · ')
-        : `<span style="color:#7db0eb">${'●'.repeat(snap.pvp.scores[0] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[0] ?? 0)))}</span> vs <span style="color:#eb6c75">${'●'.repeat(snap.pvp.scores[1] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[1] ?? 0)))}</span>`;
-      const oppBarsHtml =
-        snap.pvpOpponents && snap.pvpOpponents.length > 0
-          ? `<div class="pvp-opp-bars">${snap.pvpOpponents
-              .slice(0, 3)
-              .map(
-                (o) => `<div class="pvp-opp-chip">
-                  <div class="pvp-opp-head"><span>${o.name}</span><span>${Math.max(0, Math.round(o.hp))}/${o.maxHp}</span></div>
-                  <div class="pvp-opp-track"><div class="pvp-opp-hp" style="width:${Math.max(0, Math.min(100, Math.round((o.hp / Math.max(1, o.maxHp)) * 100)))}%"></div></div>
-                  <div class="pvp-opp-poise-track"><div class="pvp-opp-poise" style="width:${Math.max(0, Math.min(100, Math.round((o.poise / Math.max(1, o.maxPoise)) * 100)))}%"></div></div>
-                </div>`
-              )
-              .join('')}</div>`
-          : '';
-      centerItems.push(`
-        <div class="hud-boss-bar">
-          <div class="hud-boss-name">CRUCIBLE ARENA${oppTag} · Rd ${snap.pvp.round}/${snap.pvp.maxRounds} · ${scoreHtml}<span style="color:${sdRem === 0 && snap.pvp.countdown <= 0 ? '#ff7d6b' : '#cfc8d9'}">${sdTag}</span><span style="color:#ffe27a">${cd}</span></div>
-          ${oppBarsHtml}
-        </div>`);
+      if (snap.pvp.mode === 'boss_rush') {
+        const secs = Math.floor(snap.pvp.bossRushTime ?? 0);
+        const mm = Math.floor(secs / 60);
+        const ss = String(secs % 60).padStart(2, '0');
+        const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
+        centerItems.push(`
+          <div class="hud-boss-bar">
+            <div class="hud-boss-name">★ TRIAL OF FOUR HEARTHS · Boss ${(snap.pvp.bossRushStage ?? 0) + 1}/4 · ⏱ ${mm}:${ss}<span style="color:#ffe27a">${cd}</span></div>
+          </div>`);
+      } else {
+        const sdRem = Math.max(0, Math.ceil(42 - snap.pvp.suddenDeathTimer));
+        const sdTag = snap.pvp.countdown > 0 ? '' : sdRem > 0 ? ` · Ring ${sdRem}s` : ' · 🔥 SUDDEN DEATH!';
+        const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : snap.toastText ? ` · ${snap.toastText}` : '';
+        const oppTag = snap.pvpOpponentNames ? ` vs ${snap.pvpOpponentNames}` : '';
+        const modTag = snap.pvp.modifier === 'oil_chaos' ? ' · 🛢 OIL CHAOS' : snap.pvp.modifier === 'sekiro_parry' ? ' · ⚔ PARRY DUEL' : '';
+        const isFfaMulti = snap.pvp.mode !== 'ai_duel' && snap.players.length > 2;
+        const pipCols = ['#7db0eb', '#eb6c75', '#93ba6a', '#ffe27a'];
+        const scoreHtml = isFfaMulti
+          ? snap.players
+              .slice(0, 4)
+              .map((pl, idx) => {
+                const sc = snap.pvp.scores[pl.team] ?? 0;
+                const pips = '●'.repeat(sc) + '○'.repeat(Math.max(0, 2 - sc));
+                return `<span style="color:${pipCols[idx % 4]}">P${idx + 1}:${pips}</span>`;
+              })
+              .join(' · ')
+          : `<span style="color:#7db0eb">${'●'.repeat(snap.pvp.scores[0] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[0] ?? 0)))}</span> vs <span style="color:#eb6c75">${'●'.repeat(snap.pvp.scores[1] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[1] ?? 0)))}</span>`;
+        const oppBarsHtml =
+          snap.pvpOpponents && snap.pvpOpponents.length > 0
+            ? `<div class="pvp-opp-bars">${snap.pvpOpponents
+                .slice(0, 3)
+                .map(
+                  (o) => `<div class="pvp-opp-chip">
+                    <div class="pvp-opp-head"><span>${o.name}</span><span>${Math.max(0, Math.round(o.hp))}/${o.maxHp}</span></div>
+                    <div class="pvp-opp-track"><div class="pvp-opp-hp" style="width:${Math.max(0, Math.min(100, Math.round((o.hp / Math.max(1, o.maxHp)) * 100)))}%"></div></div>
+                    <div class="pvp-opp-poise-track"><div class="pvp-opp-poise" style="width:${Math.max(0, Math.min(100, Math.round((o.poise / Math.max(1, o.maxPoise)) * 100)))}%"></div></div>
+                  </div>`
+                )
+                .join('')}</div>`
+            : '';
+        centerItems.push(`
+          <div class="hud-boss-bar">
+            <div class="hud-boss-name">CRUCIBLE ARENA${oppTag}${modTag} · Rd ${snap.pvp.round}/${snap.pvp.maxRounds} · ${scoreHtml}<span style="color:${sdRem === 0 && snap.pvp.countdown <= 0 ? '#ff7d6b' : '#cfc8d9'}">${sdTag}</span><span style="color:#ffe27a">${cd}</span></div>
+            ${oppBarsHtml}
+          </div>`);
+      }
     }
     if (!snap.pvp.active) {
       if (snap.bossBarkText && centerItems.length < 2) {
@@ -1794,27 +1811,97 @@ export class GameUI {
           <button class="btn btn-primary" data-champ="${c.id}">Duel ${c.name} (Best of 3)</button>
         </div>`
       ).join('');
+      const bestRush = snap.story.bestBossRushSec
+        ? `${Math.floor(snap.story.bestBossRushSec / 60)}m ${String(Math.floor(snap.story.bestBossRushSec % 60)).padStart(2, '0')}s`
+        : 'Unclaimed';
+      const modBtns = PVP_MODIFIERS.map(
+        (m) =>
+          `<button class="btn ${snap.pvp.modifier === m.id ? 'btn-primary' : ''}" data-pvp-mod="${m.id}" title="${m.desc}">${m.name}</button>`
+      ).join('');
+      const activeModDesc = PVP_MODIFIERS.find((m) => m.id === snap.pvp.modifier)?.desc ?? '';
       wrap(
-        'The Walled Crucible Ring — PvP Duels (Human & Smart AI)',
+        'The Walled Crucible Ring — PvP Duels & Boss Rush',
         `
         <div class="stat-bar">
           <span>Crucible Wins: <b>${snap.story.pvpWins}</b></span>
+          <span>Boss Rush Best: <b>${bestRush}</b></span>
           <span>Active Wardens: <b>${snap.players.length}</b></span>
-          <span>Enclosed Stone Arena · Cover Pillars & Oil Barrels!</span>
+        </div>
+        <div class="item-card">
+          <div class="item-title"><span>Arena Ruleset Modifier</span><span style="font-size:11px;color:var(--muted)">${activeModDesc}</span></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${modBtns}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-primary" id="pvp-local">Couch / Online Human PvP (Best of 3)</button>
+          <button class="btn btn-primary" id="pvp-local">⚔ Couch / Online Human PvP (Best of 3)</button>
+          <button class="btn btn-primary" id="pvp-boss-rush" style="border-color:#ff9c2a">🔥 Trial of Four Hearths (4-Boss Rush)</button>
           ${snap.pvp.active ? `<button class="btn btn-danger" id="pvp-stop">Leave Crucible Match</button>` : ''}
         </div>
         <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Smart AI Crucible Champions</h3>
-        <div class="card-grid-2">${champs}</div>
+        <div class="card-grid-even">${champs}</div>
       `
       );
       this.bind('#pvp-local', () => this.actions.startPvp('local_pvp'));
+      this.bind('#pvp-boss-rush', () => this.actions.startBossRush());
       this.bind('#pvp-stop', () => this.actions.stopPvp());
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pvp-mod]').forEach((b) => {
+        b.onclick = () => this.actions.setPvpModifier(b.dataset.pvpMod as PvpModifierId);
+      });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-champ]').forEach((b) => {
         b.onclick = () => this.actions.startPvp('ai_duel', b.dataset.champ);
       });
+      return;
+    }
+
+    if (snap.modal === 'codex') {
+      const kills = snap.inventory.bestiaryKills ?? {};
+      const discovered = new Set(snap.inventory.reactionsDiscovered ?? []);
+      const seenCount = BESTIARY_ENTRIES.filter((b) => (kills[b.kind] ?? 0) > 0).length;
+      const loreCount = snap.story.cluesFound.length;
+      const secretsCount = snap.inventory.discoveries.filter((d) => d.startsWith('secret_wall')).length;
+      const relicsCount = (snap.inventory.unlockedRelics ?? []).length;
+
+      const reactHtml = REACTION_CODEX.map((rc) => {
+        const known = discovered.has(rc.id);
+        return `<div class="item-card ${known ? 'active' : ''}" style="${known ? `border-color:${rc.color}` : 'opacity:0.78'}">
+          <div class="item-title"><span style="color:${rc.color}">${rc.name}</span><span style="font-size:10px;color:${known ? '#93ba6a' : 'var(--muted)'}">${known ? '✓ DISCOVERED' : 'UNDISCOVERED'}</span></div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:#ffe07d">${rc.formula}</div>
+          <div class="item-desc">${rc.effect}</div>
+        </div>`;
+      }).join('');
+
+      const bestiaryHtml = BESTIARY_ENTRIES.map((be) => {
+        const kCount = kills[be.kind] ?? 0;
+        const encountered = kCount > 0;
+        return `<div class="item-card ${be.isBoss && encountered ? 'active' : ''}" style="${encountered ? '' : 'opacity:0.62'}">
+          <div class="item-head-row">
+            ${this.portraitHtml(be.sprite)}
+            <div>
+              <div class="item-title">
+                <span style="color:${be.isBoss ? 'var(--gold)' : 'var(--text)'}">${be.isBoss ? '★ ' : ''}${be.name}</span>
+                <span style="font-size:10.5px;color:${encountered ? '#93ba6a' : 'var(--muted)'}">${encountered ? `Slain: ${kCount}` : be.biome}</span>
+              </div>
+              <div class="item-desc">${be.tactic}</div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+      wrap(
+        'Surveyor’s Field Codex — Bestiary & Elemental Chemistry',
+        `
+        <div class="stat-bar">
+          <span>Bestiary: <b>${seenCount}/${BESTIARY_ENTRIES.length}</b></span>
+          <span>Reactions: <b>${discovered.size}/${REACTION_CODEX.length}</b></span>
+          <span>Lore Steles: <b>${loreCount}/6</b></span>
+          <span>Secret Vaults: <b>${secretsCount}/3</b></span>
+          <span>Boss Relics: <b>${relicsCount}/4</b></span>
+        </div>
+        <h3 style="margin:2px 0;color:var(--gold);font-size:13px">Simulationist Elemental Chemistry Matrix (${discovered.size}/6)</h3>
+        <div class="card-grid-2">${reactHtml}</div>
+        <h3 style="margin:6px 0 2px;color:var(--gold);font-size:13px">Kindlefell Valley Bestiary &amp; Boss Field Notes (${seenCount}/${BESTIARY_ENTRIES.length})</h3>
+        <div class="card-grid-2">${bestiaryHtml}</div>
+      `
+      );
       return;
     }
 

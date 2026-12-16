@@ -94,6 +94,7 @@ export type NetWorldSyncPacket = {
   removedPropIds?: string[];
   defenses: NetDefenseDelta[];
   hazards: NetHazardDelta[];
+  loots?: Array<{ id: string; x: number; y: number; kind: string; amount: number; label: string }>;
   hearthHp: number;
   millPurified: boolean;
   millValvesTurned?: number;

@@ -103,6 +103,7 @@ export interface CombatContext {
   onNetSynergy?: (x: number, y: number) => void;
   onNetPropHit?: (propId: string, dmg: number, el: ElementType, px: number, py: number) => void;
   isNetClient?: boolean;
+  pvpModifier?: 'standard' | 'oil_chaos' | 'sekiro_parry';
   riftBoons?: string[];
   riftMutators?: string[];
   chem: ChemistryContext;
@@ -938,7 +939,7 @@ function hitPlayersAndPropsInRadius(
       hitIds?.add(other.id);
       const pdmg = Math.round(dmg * (hostile ? 0.68 : 0.3));
       damagePlayer(ctx, other, pdmg, el, p);
-      if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, pdmg, poise, el);
+      if (hostile && other.isRemote && !p.isRemote && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, pdmg, poise, el);
     }
   }
 }
@@ -1362,7 +1363,7 @@ function executePlayerAttackHit(
     if (!hasMeleeLineOfSight(ctx.tiles, p.x, p.y, other.x, other.y, ctx.props)) continue;
     hitSet.add(other.id);
     damagePlayer(ctx, other, Math.round(wep.damage * dmgMult * (hostile ? 0.72 : 0.35)), el, p);
-    if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, Math.round(wep.damage * dmgMult * 0.72), wep.poiseDamage, el);
+    if (hostile && other.isRemote && !p.isRemote && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, Math.round(wep.damage * dmgMult * 0.72), wep.poiseDamage, el);
     landed = true;
   }
 
@@ -1682,9 +1683,11 @@ export function damageEnemy(
     return;
   }
 
-  // Host-Authoritative Symmetric Co-op Elemental Synergy ("Hearth-Link" tether arc + resonant chord + Chronicle tracker!)
-  if (ctx.players.length > 1 && attacker && el !== 'none') {
-    const differentActor = e.lastElementApplierId && e.lastElementApplierId !== attacker.id;
+  // Host-Authoritative Hearth-Link Resonance Burst (Co-op Partner OR Active Hearth-Kin Pet duo elemental finisher!)
+  if (attacker && el !== 'none') {
+    const primerId = e.lastElementApplierId;
+    const isPetPrimer = Boolean(primerId && primerId.startsWith('pet_'));
+    const isPartnerPrimer = Boolean(primerId && !isPetPrimer && primerId !== attacker.id && ctx.players.length > 1);
     const isSynergyPair =
       (el === 'fire' && e.status.oiled > 0) ||
       (el === 'oil' && e.status.burning > 0) ||
@@ -1692,15 +1695,41 @@ export function damageEnemy(
       (el === 'water' && e.status.shocked > 0) ||
       (el === 'fire' && e.status.frosted > 0) ||
       (el === 'frost' && e.status.burning > 0);
-    if (differentActor && (e.synergyCooldown ?? 0) <= 0 && isSynergyPair) {
-      e.synergyCooldown = 2.5;
+    if ((isPartnerPrimer || isPetPrimer) && (e.synergyCooldown ?? 0) <= 0 && isSynergyPair) {
+      e.synergyCooldown = 2.6;
+      poiseDmg += 35;
       ctx.story.coopSynergiesCount = (ctx.story.coopSynergiesCount ?? 0) + 1;
-      ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.12 });
+      ctx.chem.onReactionDiscovered?.('hearthlink');
+      ctx.onHitstop(0.082);
+      ctx.onCameraShake(5.5);
+      ctx.slashes.push({ x: e.x, y: e.y, angle: 0, arc: Math.PI * 2, radius: 2.3, color: isPetPrimer ? '#96e8ff' : '#ffe27a', life: 0.22, maxLife: 0.22 });
+      ctx.texts.push({
+        x: e.x,
+        y: e.y - 1.15,
+        text: isPetPrimer ? '★ PET HEARTH-LINK! +8🔥' : '★ HEARTH-LINK! +8🔥',
+        color: isPetPrimer ? '#96e8ff' : '#ffe27a',
+        life: 1.05,
+        maxLife: 1.05,
+        scale: 1.15,
+      });
       ctx.inventory.embers += 8;
-      for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
-      const primerPartner = ctx.players.find((pl) => pl.id === e.lastElementApplierId && pl.state !== 'downed');
-      if (primerPartner) {
-        ctx.chem.lightningArcs?.push({ x1: primerPartner.x, y1: primerPartner.y, x2: attacker.x, y2: attacker.y, color: '#ffe27a', life: 0.32, maxLife: 0.32 });
+      for (const pl of ctx.players) {
+        pl.energy = Math.min(100, pl.energy + 18);
+        pl.stamina = Math.min(pl.maxStamina, pl.stamina + 25);
+      }
+      const primerActor = isPetPrimer
+        ? ctx.pets.find((pt) => pt.id === primerId)
+        : ctx.players.find((pl) => pl.id === primerId && pl.state !== 'downed');
+      if (primerActor) {
+        ctx.chem.lightningArcs?.push({
+          x1: primerActor.x,
+          y1: primerActor.y,
+          x2: attacker.x,
+          y2: attacker.y,
+          color: isPetPrimer ? '#96e8ff' : '#ffe27a',
+          life: 0.34,
+          maxLife: 0.34,
+        });
       }
       ctx.audio.playQuestChime();
       ctx.onNetSynergy?.(e.x, e.y);
@@ -1712,7 +1741,9 @@ export function damageEnemy(
     triggerThermalShatter(ctx.chem, e, sourceTeam ?? attacker?.team ?? 0);
   }
   const shockMult = e.status.shocked > 0 ? 1.25 : 1;
-  const finalDmg = Math.max(1, Math.round(dmg * shockMult * armorMult));
+  const sekiroRiposteMult = ctx.pvpModifier === 'sekiro_parry' && e.aiState === 'staggered' ? 1.6 : 1.0;
+  if (ctx.pvpModifier === 'sekiro_parry') poiseDmg = Math.round(poiseDmg * 2.0);
+  const finalDmg = Math.max(1, Math.round(dmg * shockMult * armorMult * sekiroRiposteMult));
   e.hp -= finalDmg;
   e.hurtFlash = 0.14;
   e.alertTimer = 8;

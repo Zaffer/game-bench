@@ -450,6 +450,8 @@ export interface InventoryState {
   collectedCards: string[];
   hearthLevel: number;
   discoveries: string[];
+  bestiaryKills?: Record<string, number>;
+  reactionsDiscovered?: string[];
 }
 
 export interface StoryState {
@@ -474,5 +476,6 @@ export interface StoryState {
   parriesCount?: number;
   shadowStepsCount?: number;
   coopSynergiesCount?: number;
+  bestBossRushSec?: number;
   playSeconds?: number;
 }

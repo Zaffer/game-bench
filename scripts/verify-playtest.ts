@@ -194,8 +194,8 @@ try {
     await page.waitForTimeout(220);
   }
 
-  // 5. Exercise Every Key Modal Screen (Map, Forge, Cook/Farm, Pets, Defense, Co-op, Pause)
-  const modals = ['map', 'forge', 'cook', 'pets', 'defense', 'coop', 'pause'] as const;
+  // 5. Exercise Every Key Modal Screen (Map, Forge, Cook/Farm, Pets, Defense, PvP, Co-op, Codex, Pause)
+  const modals = ['map', 'forge', 'cook', 'pets', 'defense', 'pvp', 'coop', 'codex', 'pause'] as const;
   let webrtcInputClean = false;
   for (const m of modals) {
     await page.evaluate((name) => (window as any).KINDLEFELL.openModal(name), m);
@@ -342,7 +342,7 @@ try {
     await ftKilnStart.click();
     await page.waitForTimeout(220);
   }
-  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(106, 88));
+  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(104.2, 90.2));
   for (let step = 0; step < 44; step++) {
     await page.waitForTimeout(450);
     const kilnPos = await page.evaluate(() => {
@@ -352,8 +352,16 @@ try {
       if (p0 && p0.hp < p0.maxHp * 0.55 && p0.potions > 0) k.action('potion');
       return p0 ? [p0.x, p0.y] : null;
     });
-    if (kilnPos && Math.hypot(kilnPos[0] - 106, kilnPos[1] - 88) < 5.5) break;
+    if (kilnPos && Math.hypot(kilnPos[0] - 104.2, kilnPos[1] - 90.2) < 4.5) break;
   }
+  // Position P1 cleanly on Vesper's foreground south-west apron so P1 is NEVER occluded behind Vesper's tall sprite!
+  await page.evaluate(() => {
+    const k = (window as any).KINDLEFELL;
+    const st = k.getState();
+    const v = st.nearbyEnemies.find((e: any) => e.isBoss);
+    if (v) k.moveTo(v.x - 1.2, v.y + 2.3);
+  });
+  await page.waitForTimeout(650);
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(80);
   await page.keyboard.up('ArrowRight');
@@ -363,7 +371,7 @@ try {
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(210);
+  await page.waitForTimeout(190);
   await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
 
   // 7. Fast-Travel back to Oakhaven -> Test Interactive Defense Blueprint + Live Dusk-Tide Siege!

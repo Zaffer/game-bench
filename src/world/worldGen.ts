@@ -806,10 +806,10 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   }
 
-  // Wandering Covenant Ember-Runners (Diablo-style frontier treasure runners along the roads!)
+  // Wandering Covenant Ember-Runners (Diablo-style frontier treasure runners safely out on Birchwoods/Highland roads!)
   const runnerSpots: Array<[number, number, string]> = [
-    [79, 54, 'runner_north'],
-    [76, 86, 'runner_south'],
+    [84, 46, 'runner_north'],
+    [48, 96, 'runner_south'],
   ];
   for (const [rx, ry, rid] of runnerSpots) {
     const runner = createEnemy('flanker', rx, ry, rid);

@@ -73,6 +73,7 @@ import {
   createPlayer,
   damageEnemy,
   damagePlayer,
+  hasMeleeLineOfSight,
   moveWithCollisions,
   separateActors,
   spawnBurstParticles,
@@ -81,7 +82,7 @@ import {
   updateProjectiles,
   type CombatContext,
 } from './systems/combat';
-import { setupPvpPositions, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
+import { BOSS_RUSH_ORDER, setupPvpPositions, spawnBossRushBoss, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
 import { spawnHazard, triggerBlazeExplosion, updateHazards, type ChemistryContext } from './world/elements';
 import { buildNavGrid, findGridPath, type Waypoint } from './world/pathfinding';
 import { createInitialStory, getDiegeticHint, getResolvedAnomalyCount } from './world/story';
@@ -175,16 +176,21 @@ export class KindlefellGame {
   private pvp: PvpMatchState = {
     active: false,
     mode: 'ai_duel',
+    modifier: 'standard',
     championId: 'champ_aldric',
     round: 1,
     maxRounds: 3,
     countdown: 0,
     suddenDeathTimer: 0,
+    bossRushStage: 0,
+    bossRushTime: 0,
     scores: [0, 0, 0, 0],
     savedPositions: [],
   };
 
   private dayPhase = 0.28;
+  private valleyWeatherMode: 'breeze' | 'rain' | 'gust' = 'breeze';
+  private valleyWeatherTimer = 58;
   private cameraX = 64;
   private cameraY = 65;
   private prevCameraX = 64;
@@ -222,6 +228,7 @@ export class KindlefellGame {
   private npcSiegeCooldowns = new Map<string, number>();
   private petPettingCooldowns = new Map<string, number>();
   private humanIdleTimers: number[] = [0, 0, 0, 0];
+  private aiPartnerStuckTimers: number[] = [0, 0, 0, 0];
   private aiPartnerPaths = new Map<number, { path: Waypoint[]; timer: number }>();
   private coopPingCycle = 0;
 
@@ -255,7 +262,8 @@ export class KindlefellGame {
           }
         } else if (pkt.type === 'parry_stagger' && this.net.isHost) {
           const en = this.world.enemies.find((e) => e.id === pkt.targetId);
-          if (en && en.hp > 0 && dist(en.x, en.y, pkt.x, pkt.y) <= 4.2) {
+          // 11.0-tile range supports BOTH melee parries AND ranged Storm-Sling Rail-Bolt guard shatters!
+          if (en && en.hp > 0 && dist(en.x, en.y, pkt.x, pkt.y) <= 11.0) {
             en.poise = 0;
             en.aiState = 'staggered';
             en.stateTimer = 1.65;
@@ -901,9 +909,25 @@ export class KindlefellGame {
             if (!hostHzIds.has(this.hazards[i].id)) this.hazards.splice(i, 1);
           }
         }
+        if (worldPkt.loots) {
+          // Sync visible Host loot drops so WebRTC Clients see embers, iron & Sigil Slates on the ground!
+          this.loots = worldPkt.loots.map((ld) => ({
+            id: ld.id,
+            x: ld.x,
+            y: ld.y,
+            kind: ld.kind as LootDrop['kind'],
+            amount: ld.amount,
+            label: ld.label,
+            life: 40,
+          }));
+        }
       },
       () => {
         this.syncRemotePlayers();
+        if (this.cardMatch && this.cardMatch.mode === 'online_pvp' && !this.cardMatch.finished && this.net.peers.size === 0) {
+          this.cardMatch = null;
+          this.showToast('Online opponent disconnected — Sigil-Board match ended.');
+        }
         this.ui.invalidateModal();
       },
       (becameHost) => {
@@ -930,24 +954,29 @@ export class KindlefellGame {
             this.showToast('Cannot fast-travel while Oakhaven is under Dusk-Tide Siege!');
             return;
           }
-          // Fleeing an active boss resets the boss's HP (zero chip-and-retreat cheese!) and Fast Travel NEVER free-heals!
+          // Only reset boss HP if NO remaining online teammate is still fighting that boss!
           const nearBoss = this.findActiveBoss();
-          if (nearBoss) {
+          const remoteStillFighting =
+            nearBoss && this.players.some((pl) => pl.isRemote && pl.state !== 'downed' && dist(pl.x, pl.y, nearBoss.x, nearBoss.y) < 18);
+          if (nearBoss && !remoteStillFighting) {
             nearBoss.hp = nearBoss.maxHp;
             nearBoss.poise = nearBoss.maxPoise;
             nearBoss.aiState = 'idle';
           }
           if (this.pvp.active) this.endPvpMatch();
-          this.players.forEach((p, i) => {
-            p.x = x + (i % 2 === 0 ? -1 : 1) * Math.floor((i + 1) / 2);
+          let localIdx = 0;
+          for (const p of this.players) {
+            if (p.isRemote) continue;
+            p.x = x + (localIdx % 2 === 0 ? -1 : 1) * Math.floor((localIdx + 1) / 2);
             p.y = y + 3;
+            localIdx++;
             if (p.state === 'downed') {
               p.state = 'idle';
               p.hp = Math.max(20, Math.round(p.maxHp * 0.25));
             } else {
               p.state = 'idle';
             }
-          });
+          }
           this.snapCameraToPlayers();
           this.revealFogAround(x, y);
           this.openModal(null);
@@ -1407,6 +1436,12 @@ export class KindlefellGame {
           }
         },
         startPvp: (mode, champId) => this.startPvpMatch(mode, champId),
+        setPvpModifier: (mod) => {
+          this.pvp.modifier = mod;
+          this.audio.playUiClick();
+          this.ui.invalidateModal();
+        },
+        startBossRush: () => this.startBossRushTrial(),
         stopPvp: () => this.endPvpMatch(),
         addLocalPlayer: () => this.addLocalCoopPlayer(),
         removeLastLocalPlayer: () => {
@@ -1928,6 +1963,12 @@ export class KindlefellGame {
         this.removedPropIds.push(propId);
         if (this.removedPropIds.length > 96) this.removedPropIds.shift();
       },
+      onReactionDiscovered: (id) => {
+        if (!this.inventory.reactionsDiscovered) this.inventory.reactionsDiscovered = [];
+        if (!this.inventory.reactionsDiscovered.includes(id)) {
+          this.inventory.reactionsDiscovered.push(id);
+        }
+      },
       onNetHazard:
         this.net.connected && !this.net.isHost
           ? (x, y, radius, kind, life) => {
@@ -2074,6 +2115,7 @@ export class KindlefellGame {
       riftBoons: this.pvp.active ? [] : this.activeRiftBoons,
       riftMutators: this.pvp.active ? [] : this.activeRiftMutators,
       isNetClient: this.net.connected && !this.net.isHost,
+      pvpModifier: this.pvp.active ? this.pvp.modifier : undefined,
       onNetProjectile: (x, y, vx, vy, dmg, poise, el, color, pierce, breaksGuard) => {
         if (this.net.connected && !this.net.isHost) {
           this.net.broadcastCombat({
@@ -2217,16 +2259,16 @@ export class KindlefellGame {
       else this.petPettingCooldowns.set(pid, cd - dt);
     }
 
-    // Cozy Oakhaven ambient life: Pip tosses a tiny floating heart/golden seed near Hearth-Kin when calm!
+    // Cozy Oakhaven ambient life: Pip tosses a tiny floating heart/golden seed near Hearth-Kin at Pip's Pen (59.5, 69.2)!
     this.pipCozyTimer -= dt;
     if (this.pipCozyTimer <= 0) {
       this.pipCozyTimer = 6.2 + Math.random() * 2.8;
-      if (!this.story.siegeActive && !this.pvp.active && dist(this.cameraX, this.cameraY, 69, 66) < 15) {
-        const cozyPet = this.pets.find((pt) => pt.unlocked && dist(pt.x, pt.y, 69, 66) < 11);
-        const cx = cozyPet ? cozyPet.x : 69.2;
-        const cy = cozyPet ? cozyPet.y : 66.2;
+      if (!this.story.siegeActive && !this.pvp.active && dist(this.cameraX, this.cameraY, 59.5, 69.2) < 15) {
+        const cozyPet = this.pets.find((pt) => pt.unlocked && dist(pt.x, pt.y, 59.5, 69.2) < 11);
+        const cx = cozyPet ? cozyPet.x : 59.5;
+        const cy = cozyPet ? cozyPet.y : 69.2;
         spawnBurstParticles(this.particles, cx, cy, '#ff94a8', 3, 1.0, true);
-        spawnBurstParticles(this.particles, 69.2, 66.4, '#ffe27a', 3, 1.2, true);
+        spawnBurstParticles(this.particles, 59.5, 69.2, '#ffe27a', 3, 1.2, true);
       }
     }
 
@@ -2247,14 +2289,14 @@ export class KindlefellGame {
         }
       }
     }
-    // Bram's organic living forge anvil sparks + natural randomized smithy cadence (2.1s–4.4s + occasional double-tap!)
+    // Bram's organic living forge anvil sparks at exact oakhaven_anvil coords (58.6, 63.4)!
     this.bramSparkTimer -= dt;
-    const bramDist = dist(this.cameraX, this.cameraY, 59.5, 61.5);
+    const bramDist = dist(this.cameraX, this.cameraY, 58.6, 63.4);
     if (this.bramSparkTimer <= 0 && bramDist < 16) {
       this.bramSparkTimer = Math.random() < 0.28 ? 0.36 : 2.1 + Math.random() * 2.3;
-      spawnBurstParticles(this.particles, 59.5, 61.5, '#ffae3b', 4, 1.4, true);
+      spawnBurstParticles(this.particles, 58.6, 63.4, '#ffae3b', 4, 1.4, true);
       if (this.modal === null && bramDist < 10.5) {
-        const pan = clamp(((59.5 - this.cameraX) - (61.5 - this.cameraY)) * 0.085, -0.8, 0.8);
+        const pan = clamp(((58.6 - this.cameraX) - (63.4 - this.cameraY)) * 0.085, -0.8, 0.8);
         this.audio.playAnvilClink(pan);
       }
     }
@@ -2367,18 +2409,22 @@ export class KindlefellGame {
         this.tickNetworkSync(dt);
         return;
       }
-      this.pvp.suddenDeathTimer += dt;
-      if (this.pvp.suddenDeathTimer > 42 && Math.random() < 0.06) {
-        const a = Math.random() * Math.PI * 2;
-        spawnHazard(
-          this.makeCombatContext().chem,
-          CRUCIBLE_CENTER.x + Math.cos(a) * 5.2,
-          CRUCIBLE_CENTER.y + Math.sin(a) * 5.2,
-          1.4,
-          'fire',
-          4,
-          -1
-        );
+      if (this.pvp.mode === 'boss_rush') {
+        this.pvp.bossRushTime = (this.pvp.bossRushTime ?? 0) + dt;
+      } else {
+        this.pvp.suddenDeathTimer += dt;
+        if (this.pvp.suddenDeathTimer > 42 && Math.random() < 0.06) {
+          const a = Math.random() * Math.PI * 2;
+          spawnHazard(
+            this.makeCombatContext().chem,
+            CRUCIBLE_CENTER.x + Math.cos(a) * 5.2,
+            CRUCIBLE_CENTER.y + Math.sin(a) * 5.2,
+            1.4,
+            'fire',
+            4,
+            -1
+          );
+        }
       }
     }
 
@@ -2465,22 +2511,46 @@ export class KindlefellGame {
       // Disable Hearth-Kin combat companions during competitive Crucible PvP duels!
       if (!this.pvp.active) updatePets(ctx, dt);
       updateDefenseNodes(ctx, this.world.defenseNodes, dt);
-      // Dynamic Rain Weather Chemistry: pouring Mill rain & Storm Squall Rifts wet outdoor enemies & shorten open-air fire patches!
-    if (!this.net.connected || this.net.isHost) {
+      // Rolling Dynamic Valley Weather Front (Sunlit Breeze -> Passing Autumn Rain -> Amber Wind-Gust!)
+      this.valleyWeatherTimer -= dt;
+      if (this.valleyWeatherTimer <= 0) {
+        if (this.valleyWeatherMode === 'breeze') {
+          this.valleyWeatherMode = 'rain';
+          this.valleyWeatherTimer = 36;
+          for (const fp of this.world.farmPlots) fp.watered = true;
+          if (getBiomeAt(this.players[0].x, this.players[0].y) === 'oakhaven' || getBiomeAt(this.players[0].x, this.players[0].y) === 'birchwoods') {
+            this.showToast('🌧 Passing Autumn Rain — Oakhaven farm beds watered & outdoor foes drenched!');
+          }
+        } else if (this.valleyWeatherMode === 'rain') {
+          this.valleyWeatherMode = 'gust';
+          this.valleyWeatherTimer = 32;
+        } else {
+          this.valleyWeatherMode = 'breeze';
+          this.valleyWeatherTimer = 64;
+        }
+      }
+      // Dynamic Rain Weather Chemistry: pouring Mill rain, Passing Valley Rain & Storm Squall Rifts wet outdoor foes & shorten open-air fire!
       const stormRift = this.world.enemies.some((e) => e.isRift && e.hp > 0) && this.activeRiftMutators.includes('mut_storm_squall');
-      if (stormRift || !this.story.millPurified) {
+      const valleyRain = this.valleyWeatherMode === 'rain' && !this.story.siegeActive && !this.pvp.active;
+      if (valleyRain) {
+        for (const fp of this.world.farmPlots) fp.watered = true;
+      }
+      if (stormRift || !this.story.millPurified || valleyRain) {
         for (const e of this.world.enemies) {
-          if (e.hp > 0 && !e.submerged && (stormRift || getBiomeAt(e.x, e.y) === 'mill')) {
+          const eb = getBiomeAt(e.x, e.y);
+          const wetByRain = stormRift || (!this.story.millPurified && eb === 'mill') || (valleyRain && (eb === 'oakhaven' || eb === 'birchwoods'));
+          if (e.hp > 0 && !e.submerged && wetByRain) {
             e.status.wet = Math.max(e.status.wet, 1.5);
           }
         }
         for (const h of this.hazards) {
-          if (h.kind === 'fire' && (stormRift || getBiomeAt(h.x, h.y) === 'mill')) {
+          const hb = getBiomeAt(h.x, h.y);
+          const rainHere = stormRift || (!this.story.millPurified && hb === 'mill') || (valleyRain && (hb === 'oakhaven' || hb === 'birchwoods'));
+          if (h.kind === 'fire' && rainHere) {
             h.life -= dt * 0.45;
           }
         }
       }
-    }
 
     updateHazards(ctx.chem, dt);
     } else {
@@ -2741,6 +2811,14 @@ export class KindlefellGame {
         removedPropIds: this.removedPropIds.slice(-48),
         defenses,
         hazards,
+        loots: this.loots.slice(0, 16).map((l) => ({
+          id: l.id,
+          x: Math.round(l.x * 10) / 10,
+          y: Math.round(l.y * 10) / 10,
+          kind: l.kind,
+          amount: l.amount,
+          label: l.label,
+        })),
         hearthHp: Math.round(this.hearthHp),
         millPurified: this.story.millPurified,
         millValvesTurned: this.story.millValvesTurned,
@@ -3073,9 +3151,52 @@ export class KindlefellGame {
   private handleEnemyKilled(e: EnemyEntity, killer: PlayerEntity | null): void {
     this.killedEnemyIds.push(e.id);
     if (this.killedEnemyIds.length > 64) this.killedEnemyIds.shift();
+    if (!e.isWildlife && !e.isPvpBot) {
+      if (!this.inventory.bestiaryKills) this.inventory.bestiaryKills = {};
+      this.inventory.bestiaryKills[e.kind] = (this.inventory.bestiaryKills[e.kind] ?? 0) + 1;
+    }
     spawnBurstParticles(this.particles, e.x, e.y, e.isBoss ? '#ffe27a' : '#ff9c2a', e.isBoss ? 32 : 12, e.isBoss ? 4 : 2.4, true);
 
     if (e.isPvpBot) {
+      // Handle Crucible Boss Rush ("Trial of Four Hearths") 4-boss sequential gauntlet!
+      if (this.pvp.active && this.pvp.mode === 'boss_rush') {
+        this.clock.triggerHitstop(0.18);
+        this.killcamTimer = 0.72;
+        this.shakeMag = Math.max(this.shakeMag, 10.0);
+        this.audio.playBossPhaseSting();
+        const nextStage = (this.pvp.bossRushStage ?? 0) + 1;
+        this.world.enemies = this.world.enemies.filter((x) => !x.isPvpBot);
+        if (nextStage >= BOSS_RUSH_ORDER.length) {
+          const secs = Math.max(1, Math.round(this.pvp.bossRushTime ?? 0));
+          const isRecord = !this.story.bestBossRushSec || secs < this.story.bestBossRushSec;
+          if (isRecord) this.story.bestBossRushSec = secs;
+          this.story.pvpWins++;
+          this.inventory.embers += 80;
+          const bossCard = ['c_matriarch', 'c_vaelen', 'c_revenant', 'c_vesper'][Math.floor(Math.random() * 4)];
+          this.inventory.collectedCards.push(bossCard);
+          this.audio.playQuestChime();
+          const mm = Math.floor(secs / 60);
+          const ss = String(secs % 60).padStart(2, '0');
+          this.showToast(`🏆 TRIAL OF FOUR HEARTHS CONQUERED in ${mm}m ${ss}s!${isRecord ? ' ★ NEW RECORD!' : ''} (+80🔥 & Boss Slate!)`);
+          this.saveNow(true);
+          this.endPvpMatch();
+        } else {
+          this.pvp.bossRushStage = nextStage;
+          this.pvp.countdown = 2.0;
+          this.clearArenaTransientEffects();
+          this.respawnCrucibleBarrels();
+          for (const pl of this.players) {
+            pl.hp = Math.min(pl.maxHp, pl.hp + Math.round(pl.maxHp * 0.4));
+            pl.stamina = pl.maxStamina;
+            pl.potions = Math.min(pl.maxPotions, pl.potions + 1);
+            pl.state = 'idle';
+          }
+          const nextBoss = spawnBossRushBoss(nextStage);
+          this.world.enemies.push(nextBoss);
+          this.showToast(`★ Boss ${nextStage}/4 Vanquished (+40% HP & +1 Flask)! Next: ${BOSS_RUSH_ORDER[nextStage].label}!`);
+        }
+        return;
+      }
       // Wait for ALL PvP bots in the round (supports balanced 2v2 co-op tag teams!)
       const remainingBots = this.world.enemies.filter((x) => x.isPvpBot && x.hp > 0);
       if (remainingBots.length > 0) return;
@@ -3327,6 +3448,16 @@ export class KindlefellGame {
 
   private handlePlayerDowned(p: PlayerEntity): void {
     if (this.pvp.active) {
+      if (this.pvp.mode === 'boss_rush') {
+        const allWardensDown = this.players.every((pl) => pl.state === 'downed');
+        if (!allWardensDown) {
+          this.showToast(`${p.name} fell in the Trial! Revive with [E] or defeat the Boss!`);
+          return;
+        }
+        this.showToast(`Trial of Four Hearths ended on Boss ${(this.pvp.bossRushStage ?? 0) + 1}/4 — regroup & try again!`);
+        this.endPvpMatch();
+        return;
+      }
       if (this.pvp.mode === 'ai_duel') {
         // Allow living co-op partner to clutch or revive before forfeiting the round!
         const allWardensDown = this.players.every((pl) => pl.state === 'downed');
@@ -3871,6 +4002,14 @@ export class KindlefellGame {
       ['arena_oil_1', CRUCIBLE_CENTER.x - 3, CRUCIBLE_CENTER.y + 3],
       ['arena_oil_2', CRUCIBLE_CENTER.x + 3, CRUCIBLE_CENTER.y - 3],
     ];
+    if (this.pvp.modifier === 'oil_chaos') {
+      spots.push(
+        ['arena_oil_3', CRUCIBLE_CENTER.x - 3, CRUCIBLE_CENTER.y - 3],
+        ['arena_oil_4', CRUCIBLE_CENTER.x + 3, CRUCIBLE_CENTER.y + 3],
+        ['arena_oil_5', CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y - 3.6],
+        ['arena_oil_6', CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y + 3.6]
+      );
+    }
     for (const [id, x, y] of spots) {
       if (!this.world.props.some((pr) => pr.id === id)) {
         this.world.props.push({ id, kind: 'oilbarrel', x, y, solid: true, radius: 0.5, hp: 1 });
@@ -3992,7 +4131,19 @@ export class KindlefellGame {
         }
       }
       const desiredRange = p.loadout[p.weaponIndex] === 'stormsling' ? 5.2 : 1.75;
-      if (nearest.aiState === 'windup' && bestD < (nearest.telegraphRadius ?? 2.2) + 0.9) {
+      const hasTargetLos = hasMeleeLineOfSight(this.world.tiles, p.x, p.y, nearest.x, nearest.y, this.world.props);
+      // If separated from lead behind a palisade/wall during a boss fight for >1.4s, warp safely inside the arena!
+      if (!this.pvp.active && lead && this.findActiveBoss() && !hasMeleeLineOfSight(this.world.tiles, p.x, p.y, lead.x, lead.y, this.world.props)) {
+        this.aiPartnerStuckTimers[p.slot] = (this.aiPartnerStuckTimers[p.slot] ?? 0) + dt;
+        if (this.aiPartnerStuckTimers[p.slot] > 1.4) {
+          this.aiPartnerStuckTimers[p.slot] = 0;
+          this.teleportPartnerSafelyNear(p, lead);
+        }
+      } else {
+        this.aiPartnerStuckTimers[p.slot] = 0;
+      }
+
+      if (hasTargetLos && nearest.aiState === 'windup' && bestD < (nearest.telegraphRadius ?? 2.2) + 0.9) {
         if (bestD < 2.6 && p.parryCooldown <= 0 && p.stamina >= 15 && Math.random() < 0.35) {
           // Clutch directional Sekiro Parry against close melee windups!
           out.parryBuffer = 0.14;
@@ -4002,26 +4153,15 @@ export class KindlefellGame {
           out.moveY = out.aimX;
           out.dashBuffer = 0.12;
         }
-      } else if (bestD > desiredRange + 0.35) {
-        // Real A* Pathfinding around palisades/walls/moats (4-sample raycast!) so AI partner enters Thornwatch & boss arenas cleanly!
+      } else if (!hasTargetLos || bestD > desiredRange + 0.35) {
+        // Real A* Pathfinding around palisades/walls/moats whenever LOS is blocked OR distance > desiredRange!
         let stepX = nearest.x;
         let stepY = nearest.y;
-        let blockedDirect = bestD > 5.0;
-        if (!blockedDirect) {
-          for (const t of [0.2, 0.4, 0.6, 0.8]) {
-            const sxTile = Math.floor(p.x + (nearest.x - p.x) * t);
-            const syTile = Math.floor(p.y + (nearest.y - p.y) * t);
-            const sampleTile = this.world.tiles[syTile * WORLD_SIZE + sxTile];
-            if (sampleTile === 'wall' || sampleTile === 'palisade' || sampleTile === 'water' || sampleTile === 'magma') {
-              blockedDirect = true;
-              break;
-            }
-          }
-        }
+        const blockedDirect = !hasTargetLos || bestD > 5.0;
         if (blockedDirect) {
           let cache = this.aiPartnerPaths.get(p.slot);
           if (!cache || cache.timer <= 0 || cache.path.length === 0) {
-            const path = findGridPath(this.navGrid, p.x, p.y, nearest.x, nearest.y, { ignoreBarricades: true, maxNodes: 600 });
+            const path = findGridPath(this.navGrid, p.x, p.y, nearest.x, nearest.y, { ignoreBarricades: true, maxNodes: 650 });
             cache = { path, timer: 0.45 };
             this.aiPartnerPaths.set(p.slot, cache);
           } else {
@@ -4051,7 +4191,7 @@ export class KindlefellGame {
         out.moveX = -out.aimY * 0.55 * orbit;
         out.moveY = out.aimX * 0.55 * orbit;
       }
-      if (bestD <= desiredRange + 1.4) {
+      if (hasTargetLos && bestD <= desiredRange + 1.4) {
         if (nearest.aiState === 'staggered' && p.stamina >= 24 && Math.random() < dt * 4.5) {
           // Punish staggered enemies & bosses with Charged Heavy finishers!
           out.heavyBuffer = 0.14;
@@ -4163,6 +4303,31 @@ export class KindlefellGame {
         }
       }
     }
+  }
+
+  private startBossRushTrial(): void {
+    this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
+    this.pvp.active = true;
+    this.pvp.mode = 'boss_rush';
+    this.pvp.bossRushStage = 0;
+    this.pvp.bossRushTime = 0;
+    this.pvp.countdown = 1.6;
+    this.pvp.suddenDeathTimer = 0;
+    this.pvp.scores = [0, 0, 0, 0];
+    this.bossBarkText = '';
+    this.bossBarkTimer = 0;
+    this.clearArenaTransientEffects();
+    this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
+    this.respawnCrucibleBarrels();
+    setupPvpPositions(this.players, 'boss_rush');
+    for (const pl of this.players) {
+      pl.potions = Math.max(pl.potions, pl.maxPotions);
+    }
+    this.world.enemies.push(spawnBossRushBoss(0));
+    this.snapCameraToPlayers();
+    this.openModal(null);
+    this.audio.playWarHorn();
+    this.showToast('🔥 TRIAL OF FOUR HEARTHS — Boss 1/4: Mire-Matriarch!');
   }
 
   private startPvpMatch(mode: 'ai_duel' | 'local_pvp', champId?: string): void {
@@ -4424,7 +4589,7 @@ export class KindlefellGame {
           ? 'ash'
           : this.story.siegeActive || biome === 'kiln'
             ? 'ash'
-            : biome === 'mill' && !this.story.millPurified
+            : (biome === 'mill' && !this.story.millPurified) || (this.valleyWeatherMode === 'rain' && !this.pvp.active && (biome === 'oakhaven' || biome === 'birchwoods'))
               ? 'rain'
               : biome === 'barrow'
                 ? 'mist'
@@ -4437,6 +4602,23 @@ export class KindlefellGame {
     // Smooth interpolated camera (including gentle living Title Screen sway around Oakhaven Hearthfire!)
     const camX = lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
     const camY = lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
+
+    let interactPill: { x: number; y: number; text: string } | null = null;
+    const activeBossNow = this.findActiveBoss();
+    if (this.modal === null && this.interactPrompt) {
+      const tallPrompt = this.interactPrompt.text.includes('Hearthfire') || this.interactPrompt.text.includes('Furnace-Heart');
+      const basePos = this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, tallPrompt ? 50 : 34);
+      let ix = basePos.x;
+      let iy = basePos.y;
+      if (activeBossNow) {
+        const bPos = this.renderer.worldToScreenCss(activeBossNow.x, activeBossNow.y, this.cameraX, this.cameraY, 36);
+        if (Math.abs(ix - bPos.x) < 165 && Math.abs(iy - bPos.y) < 58) {
+          iy = bPos.y + 42;
+          ix = ix < bPos.x ? Math.max(110, bPos.x - 145) : Math.min(window.innerWidth - 110, bPos.x + 145);
+        }
+      }
+      interactPill = { x: ix, y: iy, text: this.interactPrompt.text };
+    }
 
     this.renderer.render({
       time: this.clock.elapsed,
@@ -4474,6 +4656,7 @@ export class KindlefellGame {
           .filter(([, entry]) => this.story.cluesFound.includes(entry.text))
           .map(([tag]) => tag)
       ),
+      interactPillScreen: interactPill ? { x: interactPill.x, y: interactPill.y } : null,
       alpha: this.renderAlpha,
       currentBiome: biome,
       cameraX: camX,
@@ -4485,31 +4668,17 @@ export class KindlefellGame {
 
     const tod = this.story.siegeActive
       ? 'Dusk-Tide Siege'
-      : this.dayPhase < 0.22
-        ? 'Dawn'
-        : this.dayPhase < 0.58
-          ? 'Autumn Day'
-          : this.dayPhase < 0.78
-            ? 'Amber Dusk'
-            : 'Twilight';
-
-    let interactPill: { x: number; y: number; text: string } | null = null;
-    const activeBossNow = this.findActiveBoss();
-    if (this.modal === null && this.interactPrompt) {
-      const tallPrompt = this.interactPrompt.text.includes('Hearthfire') || this.interactPrompt.text.includes('Furnace-Heart');
-      const basePos = this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, tallPrompt ? 50 : 34);
-      let ix = basePos.x;
-      let iy = basePos.y;
-      // Offset [E] interact pill neatly clear of an active boss's head so it NEVER covers Mire-Matriarch/Vaelen/Vesper's face!
-      if (activeBossNow) {
-        const bPos = this.renderer.worldToScreenCss(activeBossNow.x, activeBossNow.y, this.cameraX, this.cameraY, 36);
-        if (Math.abs(ix - bPos.x) < 165 && Math.abs(iy - bPos.y) < 58) {
-          iy = bPos.y + 42;
-          ix = ix < bPos.x ? Math.max(110, bPos.x - 145) : Math.min(window.innerWidth - 110, bPos.x + 145);
-        }
-      }
-      interactPill = { x: ix, y: iy, text: this.interactPrompt.text };
-    }
+      : weather === 'rain' && (biome === 'oakhaven' || biome === 'birchwoods')
+        ? '🌧 Passing Rain'
+        : this.valleyWeatherMode === 'gust' && (biome === 'oakhaven' || biome === 'birchwoods')
+          ? '🍃 Amber Gust'
+          : this.dayPhase < 0.22
+            ? 'Dawn'
+            : this.dayPhase < 0.58
+              ? 'Autumn Day'
+              : this.dayPhase < 0.78
+                ? 'Amber Dusk'
+                : 'Twilight';
 
     this.touchUi.updateState(this.players[0], this.players.length > 1 || this.net.connected);
 

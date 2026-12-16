@@ -32,6 +32,7 @@ export interface ChemistryContext {
   onSecretBroken?: (x: number, y: number, propId: string) => void;
   onPropRemoved?: (propId: string) => void;
   onNetHazard?: (x: number, y: number, radius: number, kind: SurfaceHazard['kind'], life: number, team: number) => void;
+  onReactionDiscovered?: (id: 'blaze' | 'arc' | 'shatter' | 'steam' | 'frozen' | 'hearthlink') => void;
   damageEnemy: (
     e: EnemyEntity,
     dmg: number,
@@ -155,6 +156,7 @@ export function triggerBlazeExplosion(
   reactionDepth++;
   try {
     const reactMult = getReactionMult(ctx, team);
+    ctx.onReactionDiscovered?.('blaze');
     ctx.audio.playElement('explosion', chemPan(ctx, x, y));
     ctx.onCameraShake(9);
     ctx.onHitstop(0.065);
@@ -259,6 +261,7 @@ export function triggerArcLightning(
   try {
     const reactMult = getReactionMult(ctx, team);
     ctx.audio.playElement('lightning', chemPan(ctx, originX, originY));
+    ctx.onReactionDiscovered?.('arc');
     ctx.onCameraShake(5);
     ctx.onHitstop(0.055);
     if (!ctx.texts.some((t) => t.text === 'ARC CONDUCT!' && dist(t.x, t.y, originX, originY) < 4.5 && t.life > 0.45)) {
@@ -324,6 +327,7 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity, tea
   reactionDepth++;
   try {
     ctx.audio.playElement('frost', chemPan(ctx, e.x, e.y));
+    ctx.onReactionDiscovered?.('shatter');
     ctx.onCameraShake(7);
     ctx.onHitstop(0.075);
     ctx.onSpawnDecal?.(e.x, e.y, 'frost');
@@ -365,6 +369,7 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity, tea
 }
 
 function spawnSteam(ctx: ChemistryContext, x: number, y: number): void {
+  ctx.onReactionDiscovered?.('steam');
   const existing = ctx.hazards.find((h) => h.kind === 'steam' && h.life > 1.8 && dist(h.x, h.y, x, y) < 2.6);
   if (existing) {
     existing.life = Math.max(existing.life, 4.0);
@@ -434,6 +439,7 @@ export function applyElementToEntity(
       e.status.frosted = Math.max(e.status.frosted, 5.5);
       if (!e.isBoss && e.status.rooted <= 0) {
         e.status.rooted = 1.1;
+        ctx.onReactionDiscovered?.('frozen');
         ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'FROZEN!', color: '#96e8ff', life: 0.75, maxLife: 0.75, scale: 0.96 });
       }
     } else {

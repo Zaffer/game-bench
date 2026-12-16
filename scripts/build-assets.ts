@@ -392,32 +392,26 @@ function buildTiles(): void {
     );
   }
 
-  // Seamless Velvety Volcanic Magma Pool (deep molten crimson-orange rivers with rich dark obsidian crust slabs — ZERO noisy yellow dither!)
+  // Seamless Flowing Volcanic Magma River (broad molten ribbons + dark cooled obsidian crust islands — ZERO noisy yellow confetti!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
       (x, y) => {
-        const dx = (x - 16) / 16;
-        const dy = (y - 8) / 8;
-        const edge = Math.abs(dx) + Math.abs(dy);
-        const h1 = hash2((x + f * 2) >> 2, (y + f) >> 1, 940);
-        const h2 = hash2((x + 5) >> 2, (y + f * 2) >> 2, 947);
-        if (h1 > 0.68 && edge < 0.86) return PAL.stone0;
-        if (h1 > 0.6 && edge < 0.9) return PAL.fire0;
-        if (h2 > 0.84 && h1 < 0.35 && edge < 0.72) return PAL.fire3;
-        if (h1 < 0.32) return PAL.fire2;
-        return PAL.fire1;
+        const phase = f * 2.1;
+        const ribbon = Math.sin((x + y * 2) * 0.22 + phase) + Math.cos((x - y * 2) * 0.14 - phase * 0.6) * 0.55;
+        if (ribbon > 0.78) return PAL.fire2;
+        if (ribbon > 0.22) return PAL.fire1;
+        if (ribbon > -0.35) return PAL.fire0;
+        return PAL.stone0;
       },
       () => PAL.fire0,
       () => PAL.inkWarm,
       (x, y) => {
-        const dx = (x - 16) / 16;
-        const dy = (y - 8) / 8;
-        const edge = Math.abs(dx) + Math.abs(dy);
-        const h1 = hash2((x + f * 2) >> 2, (y + f) >> 1, 940);
-        const h2 = hash2((x + 5) >> 2, (y + f * 2) >> 2, 947);
-        if (h2 > 0.84 && h1 < 0.35 && edge < 0.72) return PAL.fire3;
-        if (h1 < 0.24 && edge < 0.82) return PAL.fire2;
+        const phase = f * 2.1;
+        const ribbon = Math.sin((x + y * 2) * 0.22 + phase) + Math.cos((x - y * 2) * 0.14 - phase * 0.6) * 0.55;
+        if (ribbon > 0.94) return PAL.fire3;
+        if (ribbon > 0.55) return PAL.fire2;
+        if (ribbon > 0.12) return PAL.fire0;
         return PAL.clear;
       }
     );

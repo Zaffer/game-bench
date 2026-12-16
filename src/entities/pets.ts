@@ -258,10 +258,12 @@ export function updatePets(ctx: CombatContext, dt: number): void {
         if (Math.random() < 0.45) ctx.audio.playPetVoice(pet.species, stereoPan(ctx, pet.x, pet.y));
         if (pet.species === 'fox') {
           damageEnemy(ctx, targetEnemy, dmg, 16, 'fire', dir.x * 2, dir.y * 2, owner);
+          targetEnemy.lastElementApplierId = pet.id;
           spawnHazard(ctx.chem, targetEnemy.x, targetEnemy.y, 1.0, 'fire', 2.2, owner?.team ?? 0);
           spawnBurstParticles(ctx.particles, targetEnemy.x, targetEnemy.y, '#ff9c2a', 8, 2.2, true);
         } else if (pet.species === 'toad') {
           damageEnemy(ctx, targetEnemy, Math.round(dmg * 0.8), 14, 'water', 0, 0, owner);
+          targetEnemy.lastElementApplierId = pet.id;
           spawnHazard(ctx.chem, targetEnemy.x, targetEnemy.y, 1.5, 'water', 4.5, owner?.team ?? 0);
           if (owner && owner.hp < owner.maxHp && owner.state !== 'downed') {
             const heal = 8 + Math.round(pet.focus * 0.45);
@@ -271,6 +273,7 @@ export function updatePets(ctx: CombatContext, dt: number): void {
           }
         } else if (pet.species === 'owl') {
           damageEnemy(ctx, targetEnemy, dmg, 20, 'lightning', 0, 0, owner);
+          targetEnemy.lastElementApplierId = pet.id;
           if (pet.evolved) triggerArcLightning(ctx.chem, targetEnemy.x, targetEnemy.y, 2.8, owner?.team ?? 0);
           spawnBurstParticles(ctx.particles, targetEnemy.x, targetEnemy.y, '#b0dbf5', 9, 2.4, true);
         } else {

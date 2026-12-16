@@ -666,12 +666,18 @@ function steerWithWallAvoidance(
     }
   }
 
-  if (moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt, blockDefs)) return;
+  // Only take direct step when line-of-sight is clear and unblocked (no wall-slide bypass of A* around Thornwatch palisades!)
+  if (
+    hasMeleeLineOfSight(ctx.tiles, e.x, e.y, tx, ty) &&
+    moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt, blockDefs, true)
+  ) {
+    return;
+  }
 
   // Direct line blocked -> compute fast bounded A* detour around obstacle!
   if (!e.pathTimer || e.pathTimer <= 0) {
-    e.pathTimer = 0.65;
-    const path = findGridPath(ctx.navGrid, e.x, e.y, tx, ty, { ignoreBarricades: !e.isRaider, maxNodes: 260 });
+    e.pathTimer = 0.55;
+    const path = findGridPath(ctx.navGrid, e.x, e.y, tx, ty, { ignoreBarricades: !e.isRaider, maxNodes: 380 });
     if (path.length > 0) {
       e.pathCache = path;
       e.pathGoalX = tx;
@@ -681,6 +687,9 @@ function steerWithWallAvoidance(
       if (moveWithCollisions(ctx.tiles, ctx.props, e, pDir.x * speed * dt, pDir.y * speed * dt, blockDefs)) return;
     }
   }
+
+  // Fallback smooth wall-slide if A* had no alternate route
+  if (moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt, blockDefs)) return;
 
   // Fallback angled feeler rays (±45°, ±80°) for micro-sliding
   const baseAng = Math.atan2(dir.y, dir.x);

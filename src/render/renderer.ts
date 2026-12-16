@@ -54,6 +54,7 @@ export interface RenderState {
   weaponUpgrades?: Record<string, number>;
   hearthLevel?: number;
   readLoreTags?: Set<string>;
+  interactPillScreen?: { x: number; y: number } | null;
   alpha?: number;
   currentBiome: string;
   cameraX: number;
@@ -910,42 +911,83 @@ export class IsoRenderer {
       }
     }
 
-    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Festive Golden Lantern Garlands strung across the plaza!
+    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Pixel-Stepped Warm Lantern Garlands!
     if ((st.hearthLevel ?? 1) >= 2 && dist(st.cameraX, st.cameraY, 64, 64) < 22) {
       const garlands: Array<[number, number, number, number]> = [
-        [58.5, 61.8, 63.6, 61.5],
-        [64.4, 61.5, 69.2, 61.8],
+        [58.8, 62.0, 63.4, 61.6],
+        [64.6, 61.6, 69.0, 62.0],
       ];
       if ((st.hearthLevel ?? 1) >= 3) {
-        garlands.push([59.2, 66.8, 63.8, 67.6], [64.2, 67.6, 68.8, 66.8]);
+        garlands.push([59.4, 66.8, 63.8, 67.4], [64.2, 67.4, 68.6, 66.8]);
+      }
+      // Draw grounded pixel-art timber lantern poles at each garland anchor
+      const postKeys = new Set<string>();
+      for (const [x1, y1, x2, y2] of garlands) {
+        for (const [px, py] of [
+          [x1, y1],
+          [x2, y2],
+        ]) {
+          const pk = `${px.toFixed(1)},${py.toFixed(1)}`;
+          if (postKeys.has(pk)) continue;
+          postKeys.add(pk);
+          const pp = worldToIso(px, py);
+          const psx = Math.round(pp.x + ox);
+          const psy = Math.round(pp.y + oy);
+          if (!isOnScreen(psx, psy, 36)) continue;
+          drawList.push({
+            depth: px + py,
+            draw: (c) => {
+              this.drawContactShadow(c, psx, psy, 4, 2);
+              c.fillStyle = '#241a16';
+              c.fillRect(psx - 2, psy - 25, 4, 25);
+              c.fillStyle = '#694732';
+              c.fillRect(psx - 1, psy - 24, 2, 23);
+              c.fillStyle = '#3c3347';
+              c.fillRect(psx - 3, psy - 3, 6, 3);
+            },
+          });
+        }
       }
       for (const [x1, y1, x2, y2] of garlands) {
         const p1 = worldToIso(x1, y1);
         const p2 = worldToIso(x2, y2);
         const sx1 = Math.round(p1.x + ox);
-        const sy1 = Math.round(p1.y + oy - 26);
+        const sy1 = Math.round(p1.y + oy - 23);
         const sx2 = Math.round(p2.x + ox);
-        const sy2 = Math.round(p2.y + oy - 26);
-        if (!isOnScreen((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5, 90)) continue;
+        const sy2 = Math.round(p2.y + oy - 23);
+        const mx = Math.round((sx1 + sx2) * 0.5);
+        const my = Math.round((sy1 + sy2) * 0.5 + 7);
+        if (!isOnScreen(mx, my, 90)) continue;
+        lights.push({ sx: mx, sy: my, radius: 34, color: '#ffcf6b', intensity: 0.32 });
         drawList.push({
           depth: Math.max(x1 + y1, x2 + y2) + 0.5,
           draw: (c, em) => {
-            c.strokeStyle = 'rgba(72, 50, 38, 0.72)';
-            c.lineWidth = 1;
-            c.beginPath();
-            c.moveTo(sx1, sy1);
-            c.quadraticCurveTo((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5 + 8, sx2, sy2);
-            c.stroke();
-            for (let k = 1; k <= 4; k++) {
-              const t = k / 5;
+            // Strictly integer pixel-stepped sagged rope segments (ZERO anti-aliased mixels!)
+            let prevX = sx1;
+            let prevY = sy1;
+            for (let s = 1; s <= 6; s++) {
+              const t = s / 6;
               const inv = 1 - t;
-              const bx = Math.round(inv * inv * sx1 + 2 * inv * t * ((sx1 + sx2) * 0.5) + t * t * sx2);
-              const by = Math.round(inv * inv * sy1 + 2 * inv * t * ((sy1 + sy2) * 0.5 + 8) + t * t * sy2);
+              const nx = Math.round(inv * inv * sx1 + 2 * inv * t * mx + t * t * sx2);
+              const ny = Math.round(inv * inv * sy1 + 2 * inv * t * my + t * t * sy2);
+              this.drawPixelLine(c, prevX, prevY, nx, ny, '#3b2920', 1, false);
+              prevX = nx;
+              prevY = ny;
+            }
+            for (let k = 1; k <= 3; k++) {
+              const t = k / 4;
+              const inv = 1 - t;
+              const bx = Math.round(inv * inv * sx1 + 2 * inv * t * mx + t * t * sx2);
+              const by = Math.round(inv * inv * sy1 + 2 * inv * t * my + t * t * sy2);
               const glow = Math.sin(st.time * 4.2 + k * 1.4 + x1) > -0.2 ? '#ffe68c' : '#ffad42';
+              // Pixel-art iron lantern cap + warm amber bulb
+              c.fillStyle = '#241a16';
+              c.fillRect(bx - 2, by, 5, 1);
+              c.fillRect(bx - 2, by + 4, 5, 1);
               c.fillStyle = glow;
-              c.fillRect(bx - 1, by, 3, 3);
+              c.fillRect(bx - 1, by + 1, 3, 3);
               em.fillStyle = glow;
-              em.fillRect(bx - 1, by, 3, 3);
+              em.fillRect(bx - 1, by + 1, 3, 3);
             }
           },
         });
@@ -1988,7 +2030,7 @@ export class IsoRenderer {
       ctx.font = `700 ${Math.round(11 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
       for (const npc of st.npcs) {
-        if (!st.players.some((pl) => dist(pl.x, pl.y, npc.x, npc.y) < 6.2)) continue;
+        if (!st.players.some((pl) => dist(pl.x, pl.y, npc.x, npc.y) < 9.5)) continue;
         const p = worldToIso(npc.x, npc.y);
         const nx = toScreenX(p.x + ox);
         const ny = toScreenY(p.y + oy - 40);
@@ -2022,9 +2064,10 @@ export class IsoRenderer {
       const padX = (isNarrow ? 12 : 16) * dpr;
       const padTop = (isNarrow ? 116 : isShortLandscape ? 14 : 20) * dpr;
       const padBot = (isNarrow ? 228 : isShortLandscape ? 18 : 20) * dpr;
-      // Align compass rails cleanly to the ergonomic HUD frame (max 1760px centered on Ultrawide) so HUD & compass feel unified!
-      const rimL = hudFrameL;
-      const rimR = hudFrameR;
+      // Keep directional compass wayfinders genuinely peripheral on 21:9 Ultrawide while staying clear of outer bezels!
+      const rimPad = Math.max(0, hudFrameL * 0.35);
+      const rimL = rimPad;
+      const rimR = cw - rimPad;
       const rimW = Math.max(320, rimR - rimL);
       const hasTopCenterBanner = Boolean(st.hasActiveToast || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 15));
       const topCenterHalf = (st.hasActiveToast ? 312 : 235) * dpr;
@@ -2199,7 +2242,8 @@ export class IsoRenderer {
       const ep = worldToIso(e.x, e.y);
       const ex = toScreenX(ep.x + ox);
       const ey = toScreenY(ep.y + oy - 44);
-      if (ex < 24 * dpr || ex > cw - 24 * dpr || ey < 48 * dpr || ey > ch - 48 * dpr) continue;
+      const maxAffixY = isNarrow ? ch - 220 * dpr : ch - 48 * dpr;
+      if (ex < 24 * dpr || ex > cw - 24 * dpr || ey < 48 * dpr || ey > maxAffixY) continue;
       const tag = e.eliteAffix === 'molten' ? 'MOLTEN' : e.eliteAffix === 'frost_warded' ? 'FROST' : 'STORM';
       const col = e.eliteAffix === 'molten' ? '#ff9c2a' : e.eliteAffix === 'frost_warded' ? '#8ad8ff' : '#ffe27a';
       ctx.font = `800 ${Math.round(9 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -2219,6 +2263,11 @@ export class IsoRenderer {
     const hasTopBossHud = st.pvpActive || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 18);
     const centerTopSafe = (hasTopBossHud && st.hasActiveToast ? 160 : hasTopBossHud || st.hasActiveToast ? 96 : 52) * dpr;
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
+    // Reserve the active in-world interact pill rectangle so floating pings/combat callouts NEVER stamp over '[E] Oakhaven Hearthfire'!
+    if (st.interactPillScreen) {
+      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 20) * dpr, w: 250 * dpr });
+      placedTexts.push({ x: st.interactPillScreen.x * dpr, y: (st.interactPillScreen.y - 6) * dpr, w: 250 * dpr });
+    }
     // Prioritize big reaction/parry callouts first so damage numbers gracefully step aside around them!
     const orderedTexts = [...st.texts].sort((a, b) => (b.scale > 1.05 ? 1 : 0) - (a.scale > 1.05 ? 1 : 0));
     for (const ft of orderedTexts) {
@@ -2238,8 +2287,9 @@ export class IsoRenderer {
       if (inTopLeftHudBand) minY = Math.max(minY, topLeftHudH + 14 * dpr);
       if (inTopRightHudBand) minY = Math.max(minY, topRightHudH + 14 * dpr);
       if (sy < minY) sy = minY;
-      // Non-oscillating spiral de-stacking (monotonically growing offsets from origSx — ZERO back-and-forth overlap collisions!)
+      // Prefer lateral separation first & cap vertical drift to ±28*dpr so combat numbers NEVER drift up onto peaceful NPCs!
       const origSx = sx;
+      const origSy = sy;
       const stepDir = sy <= minY + 26 * dpr ? 1 : -1;
       let tries = 0;
       let collided = false;
@@ -2252,12 +2302,13 @@ export class IsoRenderer {
           break;
         }
         collided = true;
-        if (tries < 3) {
-          sy = hit.y + stepDir * 24 * dpr;
-        } else {
-          const ring = Math.ceil((tries - 2) / 2);
+        if (tries < 4) {
+          const ring = Math.ceil((tries + 1) / 2);
           const sign = tries % 2 === 0 ? 1 : -1;
-          sx = origSx + sign * ring * 48 * dpr;
+          sx = origSx + sign * ring * 44 * dpr;
+        } else {
+          sx = origSx;
+          sy = clamp(hit.y + stepDir * 24 * dpr, Math.max(minY, origSy - 28 * dpr), origSy + 28 * dpr);
         }
         tries++;
       }
