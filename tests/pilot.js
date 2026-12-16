@@ -51,7 +51,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=
    const state=watch(),enemy=state.enemies.sort((b,c)=>D(a,b)-D(a,c))[0]
    if(!opts.calm&&enemy){
     const d=D(a,enemy)
-    if(d<57)keys.push('KeyJ')
+    if(d<57||state.chain&&D(state.chain,a)<48)keys.push('KeyJ')
     if(d<157&&a.lantern>=32)keys.push('KeyK')
     if(a.hp<52&&a.flasks)tap('KeyQ')
     if(opts.evade&&enemy.intent==='wind'&&enemy.remaining<.17&&enemy.remaining>.05&&d<80&&a.readyToDash){
@@ -105,7 +105,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=
      if(performance.now()-start>timeout)throw Error('Combat timeout')
      if(me().down)throw Error('Player down')
      if(watch().screen!=='field')throw Error('Unexpected screen '+watch().screen)
-     const m=nearest()
+     const m=watch().chain||nearest()
      stepToward(m&&D(m,me())>25?m:null,{evade:true})
      await sleep(49)
    }

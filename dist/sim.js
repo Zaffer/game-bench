@@ -25,7 +25,7 @@ export function create(p=fresh()){
  for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
  const s={p,fox:companion(),players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
  for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr'],[14,'Wch'],[15,'Hrr'],[16,'rwC']]){
-   if(i===2&&p.west||i===4&&p.east)continue
+   if(i===2&&(p.west||p.watch)||i===4&&p.east)continue
    const [cx,cy]=islands[i]
    for(let j=0;j<spec.length;j++){
      const a=(j+.12)*Math.PI*2/spec.length
@@ -80,6 +80,8 @@ export function target(s,a){
 export function objective(s,a=s.players[0]){
  if(below(a))return caveGoal(s,a)
  const p=s.p
+ const pin=mooring(s)
+ if(pin)return 'Strike the '+pin.label+' chain or counter Edda'
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):'Free sail  ·  Challenge the anchor again'
  if(s.trial)return 'Break the Warden’s hold'
  if(s.west===2&&s.fires.length<2)return 'Light both braziers  ·  '+s.fires.length+' / 2'
@@ -94,7 +96,7 @@ export function objective(s,a=s.players[0]){
 export function waypoint(s,a){
  if(below(a))return caveTarget(s,a)
  const p=s.p
- if(p.tide>=2)return features[5]
+ if(p.tide>=2)return mooring(s)||features[5]
  if(s.west===2&&s.fires.length<2)return braziers.find(f=>!s.fires.includes(f.id))
  if(p.west||s.east)return features[4]
  if(p.east||s.west)return features[3]
@@ -161,9 +163,11 @@ export function action(s,a,cmd){
  case 'forge':emit(s,'forge',a,{player:a.id});break
  case 'west':
    if(s.mobs.some(m=>m.zone===2)){msg(s,a,'Clear the creatures around the bell');break}
-   s.west=1;s.fires=[];s.waveTime=1;emit(s,'bell',a);msg(s,a,'The bell drew a pack from the water. Hold the watch!');break
+   s.west=p.watch||1;s.fires=p.fires||[];s.waveTime=1;emit(s,'bell',a)
+   msg(s,a,s.west===1?'The bell drew a pack from the water. Hold the watch!':s.west===2?'Finish lighting the braziers. Hold the watch!':'The siren returns. Dash through her waves!')
+   break
  case 'brazier':
-   s.fires.push(f.id);emit(s,'cast',f)
+   s.fires.push(f.id);p.fires=s.fires.slice();emit(s,'cast',f)
    for(const m of s.mobs)if(m.group==='west'&&D(m,f)<124){damage(s,m,64,angle(f,m),190)}
    emit(s,'bell',f);break
  case 'east':
@@ -183,15 +187,40 @@ export function action(s,a,cmd){
    s.trial=1;spawn(s,'b',0,-1380,6,'boss');emit(s,'thunder',a);msg(s,a,'The chain pulls tight. Edda still holds on.');break
  }
 }
+// The ferry chain can be cut at the pin, or sent back through Edda's
+// gauntlets with a timed counter. Keeper damage alone cannot bypass it.
+const pins=[{x:-120,y:-1347,label:'west'},{x:117,y:-1456,label:'east'}]
+export function mooring(s){
+ if(!s.trial)return null
+ const m=s.mobs.find(m=>m.kind==='warden')
+ return m?.locked?pins[m.freed||0]:null
+}
+function release(s,m,at){
+ if(!m.locked)return
+ emit(s,'snap',at)
+ m.locked=false;m.freed=(m.freed||0)+1
+ setState(m,'stun',1.38)
+ msg(s,at,m.freed===1?'The first chain gives. Edda staggers.':'Both chains are free. Break the curse!')
+}
 function damage(s,m,n,dir,k=50){
  if(m.hp<=0)return
  if(m.kind==='warden'){
-   if(m.state==='submerge')return
+   if(m.state==='submerge'||m.locked)return
    if(m.state==='wind'||m.state==='rush')n=Math.ceil(n*.62)
    if(m.state==='stun')n=Math.ceil(n*1.35)
  }
  if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
  m.hp-=n;m.flash=.12
+ if(m.kind==='warden'&&m.freed!==2){
+   const threshold=Math.floor(m.max*(m.freed?.31:.68))
+   if(m.hp<=threshold){
+    m.hp=threshold;m.locked=true
+    const pin=pins[m.freed||0]
+    emit(s,'lock',pin)
+    msg(s,m,'Her chain shields her. Strike the glowing pin or time a counter.')
+    setState(m,'rest',1.05)
+   }
+ }
  if(m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
@@ -245,6 +274,8 @@ function strike(s,a){
  const p=s.p,heavy=a.combo===3
  emit(s,'swing',a,{face:a.face,heavy,owner:a.id})
  if(s.preview)return
+ const pin=mooring(s)
+ if(pin&&D(a,pin)<=52)release(s,s.mobs.find(m=>m.kind==='warden'),pin)
  for(const m of s.mobs){
   if(!active(s,m)||m.hp<=0)continue
   const d=D(a,m),dir=angle(a,m)
@@ -252,6 +283,7 @@ function strike(s,a){
   const guard=m.kind==='crab'&&m.state==='brace'&&Math.cos(angle(m,a)-m.face)>.1
   const parry=a.precise&&m.state==='wind'&&m.timer<.19&&m.action!=='tide'
   if(parry){
+   if(m.locked)release(s,m,m)
    m.state='stun';m.timer=m.kind==='warden'?1.15:1.35;emit(s,'parry',m);a.mp=Math.min(100,a.mp+26);a.inv=.25
   }else if(guard)emit(s,'block',m)
   const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
@@ -410,7 +442,7 @@ function enemyStep(s,m,team,dt){
      m.phase=2;m.turn=0
      m.landX=target.x;m.landY=target.y
      setState(m,'submerge',1.35)
-     msg(s,m,'The chain snaps. Get clear of the undertow!')
+     msg(s,m,'The seabed heaves. Get clear of the undertow!')
      emit(s,'thunder',m)
      return
    }
@@ -523,7 +555,8 @@ function enemyStep(s,m,team,dt){
  }else if(boss){
   if(m.timer<=0&&d<172){
    m.turn++
-   if(m.turn%4===0||rage&&m.turn%4===1)wind(s,m,'breakers',.47,dir)
+   if(m.locked&&m.turn%2===1)wind(s,m,d>70?'charge':'sweep',.74,dir)
+   else if(m.turn%4===0||rage&&m.turn%4===1)wind(s,m,'breakers',.47,dir)
    else if(m.turn%4===3)wind(s,m,'tide',rage?.69:.97,dir)
    else if(d>74)wind(s,m,'charge',.71,dir)
    else wind(s,m,'sweep',rage?.55:.8,dir)
@@ -618,10 +651,10 @@ export function tick(s,inputs,dt){
      }
    }else if(!s.mobs.some(m=>m.group==='west')){
      if(s.west===1){
-       s.west=2;s.waveTime=1.4
+       s.west=p.watch=2;s.waveTime=1.4
        msg(s,features[3],'Relight the two iron bowls. Fire burns nearby creatures.')
      }else if(s.west===2&&s.fires.length===2){
-       s.west=3;s.waveTime=1.5;emit(s,'thunder',features[3])
+       s.west=p.watch=3;s.waveTime=1.5;emit(s,'thunder',features[3])
        msg(s,features[3],'A siren is drowning out the bell. Dash through her waves!')
      }else if(s.west===3)ring(s,features[3],'west')
    }
@@ -637,7 +670,7 @@ export function tick(s,inputs,dt){
    if(s.loss>2.1){
      for(const a of team){a.x=20*a.id;a.y=28;restore(s,a)}
      s.loss=0;s.bolts=[];s.waves=[];s.surges=[]
-     emit(s,'revive',team[0]);msg(s,team[0],'The light called you home. All progress kept.')
+     emit(s,'revive',team[0]);msg(s,team[0],'Back at the light · Gear, finds and cleared waves kept')
    }
  }else s.loss=0
 }

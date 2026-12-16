@@ -1,5 +1,5 @@
 import {Y,D,features,routes,islands,region,below} from './world.js'
-import {target,objective,waypoint,party,colors,names,maxHP,tones} from './sim.js'
+import {target,objective,waypoint,party,colors,names,maxHP,tones,mooring} from './sim.js'
 import {icon} from './icons.js'
 import {binds} from './input.js'
 
@@ -27,9 +27,10 @@ export class Hud{
    this.el.classList.toggle('multi',team.length>1)
    this.set('.roster',team.map(b=>'<div class="vital"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+b.hp/maxHP(p)*100+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div></div>').join(''))
    const boss=s.mobs.find(m=>['warden','maw'].includes(m.kind)&&D(m,a)<365)
+   const pin=mooring(s)
    const puzzle=s.east&&D(a,features[4])<365
    const sub=puzzle?'<small>'+tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')+'</small>':''
-   this.set('#quest',boss?'<div id="boss"><strong>'+(boss?.kind==='maw'?'The Hollow Angler':s.p.won?'Edda · Echo '+(p.depth+1):'Edda, the Drowned Warden')+'</strong><div class="bar"><i style="width:'+boss.hp/boss.max*100+'%"></i></div></div>':'<div id="objective"><strong>'+(below(a)?'The Lensworks':p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s,a)+sub+'</div>')
+   this.set('#quest',boss?'<div id="boss"><strong>'+(boss?.kind==='maw'?'The Hollow Angler':s.p.won?'Edda · Echo '+(p.depth+1):'Edda, the Drowned Warden')+'</strong><div class="bar '+(boss.locked?'mp':'')+'"><i style="width:'+boss.hp/boss.max*100+'%"></i></div>'+(boss.locked?'<small>'+objective(s,a)+'</small>':'')+'</div>':'<div id="objective"><strong>'+(below(a)?'The Lensworks':p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s,a)+sub+'</div>')
    this.set('#area',icon('compass')+islands[a.zone][3])
    this.set('#hints',entries(bind,[['move','Move'],['hit','Strike'],['flare','Flare'],['dash','Dash'],['heal','Heal'],['use','Use']]))
    let prompt=f?.name
@@ -38,7 +39,7 @@ export class Hud{
    let prompts=prompt?'<button id="prompt" data-do="use">'+(a.down?'':'<kbd>'+bind.use+'</kbd>')+prompt+'</button>':''
    for(let device in slots){
      const seat=slots[device],player=s.players[seat]
-     if(!seat||!player)continue
+     if(!seat||!player||seat===id)continue
      const other=target(s,player)
      if(other){
        const label=player.fish?player.fish.time>=player.fish.wait?'Reel now!':'Watch the float…':other.name
@@ -49,7 +50,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=Math.hypot(dx,dy)<134||boss||p.won&&!below(a)
+   guide.hidden=Math.hypot(dx,dy)<134||boss&&!pin||p.won&&!below(a)&&!pin
    if(!guide.hidden){
      const l=Math.min(.42*innerWidth/(Math.abs(Math.cos(r))||.001),.31*innerHeight/(Math.abs(Math.sin(r))||.001))
      guide.style.left=50+l*Math.cos(r)/innerWidth*100+'%'

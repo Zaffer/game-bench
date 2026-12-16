@@ -1,7 +1,7 @@
 import {drawCave} from './mine.js'
 import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
 import {drawActor} from './actors.js'
-import {party,colors,active,target,waypoint} from './sim.js'
+import {party,colors,active,target,waypoint,mooring} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
 import {terrain} from './terrain.js'
 
@@ -124,7 +124,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6}
+   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -200,12 +200,21 @@ export class View{
        }
        glow(g,x,y-32,70,'88,255,228')
      }
-     if(m.kind==='warden'&&!m.phase){
-       const post=features[5],n=round(D(post,m)/7)
+     if(m.kind==='warden'&&(m.locked||!m.freed)){
+       const post=mooring(s)||features[5],n=round(D(post,m)/7)
+       if(m.locked){
+         oval(g,x,y,35,'#81c8ff',Y,2)
+         glow(g,x,y-20,51,'88,157,242',.41)
+         const u=X(post),v=Z(post)
+         glow(g,u,v-7,38)
+         oval(g,u,v,19+sin(t*7)*2,'#ffdc85',Y,1.6)
+         sprite(g,31,u,v+3,31)
+         mark(g,u,v-37,t,'#ffee64')
+       }
        for(let j=1;j<n;j++){
          let u=x+(X(post)-x)*j/n,v=y+(Z(post)-y)*j/n-4
          oval(g,u,v,3.8,'#14192a',j%2?.85:.35,2.5)
-         oval(g,u,v-1,3.1,'#91775d',j%2?.85:.35,1)
+         oval(g,u,v-1,3.1,m.locked?'#ffda6f':'#91775d',j%2?.85:.35,1)
        }
      }
      items.push(m)
@@ -296,7 +305,13 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='catch'){
+     if(f.type==='snap'){
+       glow(g,x,y,72,'255,194,69')
+       for(let j=0;j<18;j++){
+         const u=x+Math.cos(j*9.16)*k*50,v=y+Math.sin(j*9.16)*k*33
+         g.fillStyle='#fff4a1';g.fillRect(round(u),round(v),3,4)
+       }
+     }else if(f.type==='catch'){
        g.globalAlpha=Math.min(1,4*(1-k))
        const h=round(y-34-8*Math.sin(k*3))
        glow(g,x,h,26,'255,225,117')

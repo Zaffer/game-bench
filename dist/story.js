@@ -22,7 +22,7 @@ export function entries(p){
 export function page(p,key){
  switch(key){
  case 'The last ferry':return story(0)+'<p class="tip">The west road runs through Foxwood. Take the east road through the wrecks to Chime Abbey.</p>'
- case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash over the waves. Counter the anchor when its circle turns gold.</p>'
+ case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash over the waves. Strike a glowing chain pin, or time a counter as Edda’s circle turns gold.</p>'
  case 'First light':return story(2)+'<p class="tip">The ferry lies just beyond the village pier. The deepest echo you’ve beaten is '+p.depth+'.</p>'
  case 'Ember Watch':return '<p>The old watch bell shook the leaves from the trees. A horn answered once from the fog, then twice. Lio’s signal.</p><p><em>Hot glass</em> · The lantern burns brighter. Every flare deals 10 more damage.</p>'
  case 'Chime Abbey':return '<p>Low, high, middle, high. The glass answered with the notes we used to whistle to each other on the walk home.</p><p><em>Salt wind</em> · Your cloak lifts you off the ground. Dash recharges in just over half a second.</p>'

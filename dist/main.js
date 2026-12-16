@@ -10,7 +10,7 @@ import {Controls,binds} from './input.js'
 import {Hud,button,chart} from './hud.js'
 import {icon} from './icons.js'
 import {D,clamp,features,walkable,Y,below} from './world.js'
-import {fresh,create,tick,player,projectKeeper,action,party,names,objective,target,active,maxHeal,runeNames} from './sim.js'
+import {fresh,create,tick,player,projectKeeper,action,party,names,objective,mooring,target,active,maxHeal,runeNames} from './sim.js'
 
 const $=sel=>document.querySelector(sel)
 const prefix='brinewake:'
@@ -394,7 +394,7 @@ function events(list){
     if(e.first)ending()
     else notice('Echo defeated · Depth '+s.p.depth)
     audio.play('win')
-   }else if(near||e.type==='bell')audio.play(({perfect:'parry',breaker:'fish'})[e.type]||e.type,clamp(x,-1,1))
+   }else if(near||e.type==='bell')audio.play(({perfect:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function snapshot(){
@@ -465,7 +465,7 @@ window['brinewake:status']=()=>{
    notice:document.querySelector('#notice.show')?.textContent}
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
- return {...info,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,
+ return {...info,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,
    players:party(s).map(b=>({...xy(b),seat:b.id,hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
