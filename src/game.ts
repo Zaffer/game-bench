@@ -236,6 +236,10 @@ export class KindlefellGame {
         } else if (pkt.type === 'pvp_hit' || pkt.type === 'player_hit') {
           const localP = this.players[0];
           if (localP && (pkt.targetId === this.net.localPeerId || pkt.targetId === localP.id)) {
+            if (this.modal !== null && this.modal !== 'pause' && this.modal !== 'title' && this.modal !== 'ending') {
+              this.openModal(null);
+              this.showToast('⚠ Under attack! Menu closed!');
+            }
             damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType);
           }
         } else if (pkt.type === 'slash') {
@@ -386,9 +390,15 @@ export class KindlefellGame {
             en.maxHp = ed.maxHp;
             en.isPvpBot = ed.isPvpBot;
             en.isSapper = ed.isSapper;
+            if (ed.customSprite) en.customSprite = ed.customSprite;
+            if (ed.name) en.name = ed.name;
+            if (ed.pvpWeapon) en.pvpWeapon = ed.pvpWeapon as WeaponId;
             this.world.enemies.push(en);
           }
           if (en) {
+            if (ed.customSprite) en.customSprite = ed.customSprite;
+            if (ed.name) en.name = ed.name;
+            if (ed.pvpWeapon) en.pvpWeapon = ed.pvpWeapon as WeaponId;
             en.x = lerp(en.x, ed.x, 0.48);
             en.y = lerp(en.y, ed.y, 0.48);
             en.facingX = ed.facingX;
@@ -453,7 +463,7 @@ export class KindlefellGame {
                 maxLife: 0.55,
                 color: pd.color,
                 pierce: 0,
-                reflectable: false,
+                reflectable: pd.reflectable ?? true,
                 hitIds: new Set(),
               });
             }
@@ -700,7 +710,7 @@ export class KindlefellGame {
           if (!this.petBattle) return;
           const pet = this.pets.find((pt) => pt.id === this.petBattle!.petId);
           if (!pet) return;
-          const res = executePetBattleMove(this.petBattle, pet, move);
+          const res = executePetBattleMove(this.petBattle, pet, move, this.pets);
           if (res.embersEarned > 0) this.inventory.embers += res.embersEarned;
           if (this.petBattle.finished) {
             if (this.petBattle.won) {
@@ -725,7 +735,7 @@ export class KindlefellGame {
           if (!this.petBattle) return;
           const nextPet = this.pets.find((pt) => pt.id === nextPetId && pt.unlocked);
           if (!nextPet) return;
-          const res = switchPetBattleFighter(this.petBattle, nextPet);
+          const res = switchPetBattleFighter(this.petBattle, nextPet, this.pets);
           if (res.embersEarned > 0) this.inventory.embers += res.embersEarned;
           if (this.petBattle.finished) {
             if (this.petBattle.won) this.audio.playQuestChime();
@@ -803,14 +813,15 @@ export class KindlefellGame {
           this.saveNow(true);
         },
         startSiege: (endless) => this.launchSiege(endless),
-        startCardMatch: (mode, diff) => {
+        startCardMatch: (mode, diff, challengerName, isSuddenDeath) => {
           if (!this.isNearOakhaven()) {
             this.showToast('Return to Old Orin’s table in Oakhaven to play Sigil-Board!');
             return;
           }
           const name =
-            mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Old Orin' : diff === 2 ? 'Smith Bram' : 'Vesper Echo';
-          this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name, this.cardDeck);
+            challengerName ??
+            (mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Pip (Hearth-Kin)' : diff === 2 ? 'Smith Bram (Iron)' : 'Vesper Echo (Master)');
+          this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name, this.cardDeck, Boolean(isSuddenDeath));
           this.audio.setMood('cards');
           this.audio.playCardFlip();
           this.ui.invalidateModal();
@@ -1751,6 +1762,9 @@ export class KindlefellGame {
           isSapper: e.isSapper,
           isRift: e.isRift,
           isPvpBot: e.isPvpBot,
+          customSprite: e.customSprite,
+          name: e.name,
+          pvpWeapon: e.pvpWeapon,
         }));
       const defenses = this.world.defenseNodes.map((n) => ({
         id: n.id,
@@ -1775,6 +1789,7 @@ export class KindlefellGame {
         element: pr.element,
         color: pr.color,
         team: pr.team,
+        reflectable: pr.reflectable,
       }));
       const activatedProps = this.world.props.filter((pr) => pr.activated).map((pr) => pr.id);
       this.net.broadcastWorldSync({
@@ -2683,7 +2698,9 @@ export class KindlefellGame {
     if (!this.cardMatch || !this.cardMatch.finished) return;
     if (this.cardMatch.winner === 0) {
       this.story.cardWins++;
-      this.inventory.embers += 18;
+      const sdBonus = this.cardMatch.isSuddenDeath ? 10 : 0;
+      this.inventory.embers += 18 + sdBonus;
+      if (sdBonus > 0) this.showToast('⚡ SUDDEN DEATH VICTORY! +28 Embers & choose 1 Prize Slate!');
       if (this.cardMatch.rewardCardId) this.inventory.collectedCards.push(this.cardMatch.rewardCardId);
       this.audio.playQuestChime();
       this.saveNow(true);
@@ -3102,6 +3119,7 @@ export class KindlefellGame {
       colorblindMode: this.settings.colorblindMode,
       reducedFlash: this.settings.reducedFlash,
       decals: this.decals,
+      weaponUpgrades: this.inventory.weaponUpgrades,
       alpha: this.renderAlpha,
       currentBiome: biome,
       cameraX: camX,

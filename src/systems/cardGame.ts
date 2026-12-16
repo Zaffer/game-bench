@@ -73,6 +73,7 @@ export interface CardMatchState {
   prizeChoices?: string[];
   prizeClaimed?: boolean;
   opponentDeckIds?: string[];
+  isSuddenDeath?: boolean;
 }
 
 // Themed varied AI decks (zero duplicate twin starter cards!)
@@ -82,12 +83,20 @@ const OPPONENT_DECKS: Record<1 | 2 | 3, string[]> = {
   3: ['c_spectral', 'c_matriarch', 'c_vaelen', 'c_revenant', 'c_vesper'],
 };
 
+const NAMED_DECKS: Record<string, string[]> = {
+  'Pip (Hearth-Kin)': ['c_fox', 'c_toad', 'c_owl', 'c_pup', 'c_stag'],
+  'Mira (Mill & Frost)': ['c_toad', 'c_mire', 'c_arbalest', 'c_spectral', 'c_matriarch'],
+  'Smith Bram (Iron)': ['c_vanguard', 'c_flanker', 'c_brute', 'c_bram', 'c_vaelen'],
+  'Vesper Echo (Master)': ['c_spectral', 'c_matriarch', 'c_vaelen', 'c_revenant', 'c_vesper'],
+};
+
 export function createCardMatch(
   playerCollection: string[],
   mode: 'ai' | 'local2p',
   difficulty: 1 | 2 | 3,
   opponentName: string,
-  customDeck?: string[]
+  customDeck?: string[],
+  isSuddenDeath = false
 ): CardMatchState {
   const uniqueOwned = Array.from(new Set(playerCollection))
     .map(getCardById)
@@ -102,7 +111,8 @@ export function createCardMatch(
     fillIdx++;
   }
 
-  const p2Hand = OPPONENT_DECKS[difficulty].map(getCardById);
+  const oppList = NAMED_DECKS[opponentName] ?? OPPONENT_DECKS[difficulty];
+  const p2Hand = oppList.map(getCardById);
   // Randomize 3-4 elemental sigil tiles per match (true Triple Triad board variety!)
   const els: CardElement[] = ['fire', 'water', 'frost', 'blight'];
   const board: BoardCell[] = Array.from({ length: 9 }, () => ({
@@ -111,7 +121,7 @@ export function createCardMatch(
     element: 'none' as CardElement,
   }));
   const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
-  const elCount = 3 + (difficulty >= 2 ? 1 : 0);
+  const elCount = isSuddenDeath ? 5 : 3 + (difficulty >= 2 ? 1 : 0);
   for (let i = 0; i < elCount; i++) {
     board[indices[i]].element = els[i % els.length];
   }
@@ -124,10 +134,13 @@ export function createCardMatch(
     mode,
     difficulty,
     opponentName,
-    lastComboText: 'Rules: Rank · SAME · PLUS · COMBO Cascade · Elemental (+1 / -1)',
+    lastComboText: isSuddenDeath
+      ? '⚡ SUDDEN DEATH! 5 Elemental Tiles · Winner claims +10 Bonus Embers & 1 Prize Slate!'
+      : 'Rules: Rank · SAME · PLUS · COMBO Cascade · Elemental (+1 / -1)',
     finished: false,
     winner: null,
     opponentDeckIds: p2Hand.map((c) => c.id),
+    isSuddenDeath,
   };
 }
 

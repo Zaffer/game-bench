@@ -48,6 +48,7 @@ export interface RenderState {
   colorblindMode?: boolean;
   reducedFlash?: boolean;
   decals?: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }>;
+  weaponUpgrades?: Record<string, number>;
   alpha?: number;
   currentBiome: string;
   cameraX: number;
@@ -844,7 +845,7 @@ export class IsoRenderer {
           } else {
             this.drawSprite(c, sp, sx, sy, pl.hurtFlash > 0);
             this.drawEmissive(em, sp, sx, sy);
-            this.drawHeldWeapon(c, em, pl, sx, sy, st.time);
+            this.drawHeldWeapon(c, em, pl, sx, sy, st.time, st.weaponUpgrades?.[pl.loadout[pl.weaponIndex]] ?? 0);
           }
           // Glowing Pixel-Stepped Hold-Charge Heavy Stance Aura!
           if (pl.chargeRatio > 0) {
@@ -1190,7 +1191,8 @@ export class IsoRenderer {
     pl: PlayerEntity,
     sx: number,
     sy: number,
-    time: number
+    time: number,
+    temperLevel = 0
   ): void {
     const wep = pl.loadout[pl.weaponIndex];
     const isoDirX = pl.facingX - pl.facingY;
@@ -1220,7 +1222,8 @@ export class IsoRenderer {
       y1: number,
       col: string,
       thick = 1,
-      glow?: string
+      glow?: string,
+      highlight?: string
     ) => {
       const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
       c.fillStyle = '#120e17';
@@ -1234,6 +1237,11 @@ export class IsoRenderer {
         const px = Math.round(lerp(x0, x1, i / steps));
         const py = Math.round(lerp(y0, y1, i / steps));
         c.fillRect(px, py, thick, thick);
+        if (highlight && i > 1) {
+          c.fillStyle = highlight;
+          c.fillRect(px, py, 1, 1);
+          c.fillStyle = col;
+        }
         if (glow) {
           em.fillStyle = glow;
           em.fillRect(px, py, thick, thick);
@@ -1249,60 +1257,70 @@ export class IsoRenderer {
           : pl.bladeOil === 'lightning'
             ? '#ffe27a'
             : undefined;
+    const temperGlow = temperLevel >= 2 ? (wep === 'stormsling' ? '#8ad8ff' : wep === 'halberd' ? '#b0dbf5' : '#ff9c2a') : undefined;
+    const activeGlow = oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : temperGlow);
 
     if (wep === 'ashblade') {
-      // Heroic diagonal guard carry (tilted cleanly upward-outward instead of a horizontal belly stick!)
+      // Sculpted 2px beveled frontier broadsword with ember fuller & brass crossguard!
       const idleTilt = pl.state === 'idle' || pl.state === 'move' ? -0.58 * side : 0;
       const a2 = ang + idleTilt;
       const hx = sx + side * 6;
       const hy = sy - 11;
-      const tipX = hx + Math.cos(a2) * 10 + side * 2;
-      const tipY = hy + Math.sin(a2) * 6 - 7;
-      drawPixelSeg(hx, hy, tipX, tipY, '#ece8f2', 1, oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : undefined));
+      const tipX = hx + Math.cos(a2) * 11 + side * 2;
+      const tipY = hy + Math.sin(a2) * 6 - 8;
+      drawPixelSeg(hx, hy, tipX, tipY, '#b5aebc', 2, activeGlow, '#fffbe0');
       // Brass crossguard & pommel
-      c.fillStyle = '#e5b14c';
-      c.fillRect(Math.round(hx - 1), Math.round(hy - 1), 3, 2);
+      c.fillStyle = '#cf982b';
+      c.fillRect(Math.round(hx - 2), Math.round(hy - 1), 5, 2);
+      c.fillStyle = '#f5ce5b';
+      c.fillRect(Math.round(hx - 1), Math.round(hy - 1), 3, 1);
     } else if (wep === 'emberknives') {
-      // Sleek slender curved fiery daggers held cleanly downward-forward (ZERO horizontal handlebar outlines!)
+      // Twin chunky 2px curved glowing ember-daggers with dark iron hilts!
       const drawBlade = (bx: number, by: number, dx: number, dy: number) => {
-        for (let i = 0; i <= 5; i++) {
-          const px = Math.round(bx + (dx * i) / 5);
-          const py = Math.round(by + (dy * i) / 5);
-          c.fillStyle = i >= 3 ? '#ffe27a' : '#ff8a24';
-          c.fillRect(px, py, 1, 1);
-          em.fillStyle = '#ff9c2a';
+        c.fillStyle = '#433d4f';
+        c.fillRect(Math.round(bx - 1), Math.round(by - 1), 2, 2);
+        for (let i = 1; i <= 6; i++) {
+          const t = i / 6;
+          const px = Math.round(bx + dx * t);
+          const py = Math.round(by + dy * t - Math.sin(t * Math.PI) * 1.5);
+          c.fillStyle = i >= 4 ? '#ffe27a' : '#e85f1c';
+          c.fillRect(px, py, i < 5 ? 2 : 1, i < 5 ? 2 : 1);
+          em.fillStyle = activeGlow ?? '#ff9c2a';
           em.fillRect(px, py, 1, 1);
         }
       };
       const fdx = Math.cos(ang);
       const fdy = Math.sin(ang);
-      drawBlade(sx + side * 6, sy - 11, fdx * 5 + side * 2, fdy * 3 + 3);
-      drawBlade(sx - side * 5, sy - 10, fdx * 4 - side * 1, fdy * 3 + 3);
+      drawBlade(sx + side * 6, sy - 11, fdx * 6 + side * 2, fdy * 3 + 3);
+      drawBlade(sx - side * 5, sy - 10, fdx * 5 - side * 1, fdy * 3 + 3);
     } else if (wep === 'halberd') {
+      // Thick 2px ashwood pole + beveled crescent poleaxe blade & gleaming spear tip!
       const backX = handX - Math.cos(ang) * 6;
       const backY = handY - Math.sin(ang) * 4 + 3;
       const tipX = handX + Math.cos(ang) * 15;
       const tipY = handY + Math.sin(ang) * 11 - 5;
-      drawPixelSeg(backX, backY, tipX, tipY, '#7d593c', 1);
-      // Gleaming poleaxe blade head
+      drawPixelSeg(backX, backY, tipX, tipY, '#8f5d40', 2, undefined, '#ba865c');
       drawPixelSeg(
         tipX - Math.cos(ang) * 4,
         tipY - Math.sin(ang) * 3,
-        tipX + Math.cos(ang + 0.45) * 4,
-        tipY + Math.sin(ang + 0.45) * 4,
-        '#d9e2ec',
-        2,
-        oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : undefined)
+        tipX + Math.cos(ang + 0.5) * 5,
+        tipY + Math.sin(ang + 0.5) * 5,
+        '#b5aebc',
+        3,
+        activeGlow,
+        '#edf9ff'
       );
     } else {
-      // Storm-Sling crossbow
-      const tx = handX + Math.cos(ang) * 9;
+      // Sculpted Storm-Sling crossbow with steel prod limbs & glowing nocked storm-bolt!
+      const tx = handX + Math.cos(ang) * 10;
       const ty = handY + Math.sin(ang) * 6;
-      drawPixelSeg(handX, handY, tx, ty, '#6e4e34', 1);
-      // Crossbow prod arms perpendicular to barrel
-      const px = Math.cos(ang + Math.PI * 0.5) * 4;
-      const py = Math.sin(ang + Math.PI * 0.5) * 3;
-      drawPixelSeg(tx - px, ty - py, tx + px, ty + py, '#9be0ff', 1, '#7cc9f5');
+      drawPixelSeg(handX, handY, tx, ty, '#8f5d40', 2);
+      const px = Math.cos(ang + Math.PI * 0.5) * 5;
+      const py = Math.sin(ang + Math.PI * 0.5) * 3.5;
+      drawPixelSeg(tx - px, ty - py, tx + px, ty + py, '#b0dbf5', 2, activeGlow ?? '#7cc9f5', '#edf9ff');
+      // Glowing nocked lightning bolt tip
+      em.fillStyle = '#edf9ff';
+      em.fillRect(Math.round(tx), Math.round(ty), 2, 2);
     }
   }
 

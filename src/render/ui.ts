@@ -89,7 +89,7 @@ export interface UIActions {
   repairAllDefenses: () => void;
   reinforceBarricades: () => void;
   startSiege: (endless: boolean) => void;
-  startCardMatch: (mode: 'ai' | 'local2p', diff: 1 | 2 | 3) => void;
+  startCardMatch: (mode: 'ai' | 'local2p', diff: 1 | 2 | 3, challengerName?: string, isSuddenDeath?: boolean) => void;
   toggleDeckCard: (cardId: string) => void;
   selectCardHand: (idx: number) => void;
   playCardCell: (cellIdx: number) => void;
@@ -340,7 +340,7 @@ export class GameUI {
         snap.players
           .map(
             (p) =>
-              `${Math.round(p.hp)}/${p.maxHp}/${Math.round(p.stamina)}/${Math.round(p.energy)}/${p.potions}/${p.weaponIndex}/${p.loadout.join(',')}/${p.bladeOil}/${p.hearthBuffTimer > 0 ? 1 : 0}/${p.state === 'downed' ? 1 : 0}`
+              `${Math.round(p.hp)}/${p.maxHp}/${Math.round(p.stamina)}/${Math.round(p.energy)}/${p.potions}/${p.weaponIndex}/${p.loadout.join(',')}/${p.bladeOil}/${p.hearthBuffTimer > 0 ? 1 : 0}/${p.state === 'downed' ? 1 : 0}/${Math.ceil(p.parryCooldown * 10)}/${Math.ceil(p.skillCooldown * 10)}`
           )
           .join('|'),
         pet ? `${pet.name}:${pet.level}:${pet.affection}:${pet.evolved}` : 'none',
@@ -374,7 +374,9 @@ export class GameUI {
       this.lastModalKey = modalKey;
       this.renderModal(snap);
       if (this.input.activeDevice === 'gamepad' && snap.modal !== null) {
-        const btns = Array.from(this.modalRoot.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+        const btns = Array.from(
+          this.modalRoot.querySelectorAll<HTMLElement>('button:not(:disabled):not(.ai-preview), input[type="range"], [data-sel-node]')
+        ).filter((el) => el.getBoundingClientRect().width > 0);
         this.gpFocusIdx = Math.min(this.gpFocusIdx, Math.max(0, btns.length - 1));
         this.applyGamepadFocus(btns);
       }
@@ -435,8 +437,8 @@ export class GameUI {
           <div class="hud-weapon-dock hud-key-legend" style="gap:7px;flex-wrap:wrap">
             <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'RT' : 'Shift+LMB/L'}</span> Heavy</span>
             <span><span class="hud-key">${g('dash')}</span> Dash</span>
-            <span><span class="hud-key">${g('parry')}</span> Parry</span>
-            <span><span class="hud-key">${g('skill')}</span> Skill</span>
+            <span id="hud-parry-ind"><span class="hud-key">${g('parry')}</span> Parry</span>
+            <span id="hud-skill-ind"><span class="hud-key">${g('skill')}</span> Skill</span>
             <span><span class="hud-key">${g('potion')}</span> Flask</span>
             <span><span class="hud-key">${g('interact')}</span> Act</span>
           </div>
@@ -577,6 +579,27 @@ export class GameUI {
         ${p0.bladeOil !== 'none' ? `<span style="color:var(--fire)">● ${p0.bladeOil.toUpperCase()} OIL</span>` : ''}
         ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
       `;
+    }
+    // Live Parry & Skill readiness pips so cooldowns and 35-Ember Skill threshold are unmistakable!
+    const parryInd = this.hudRoot.querySelector<HTMLElement>('#hud-parry-ind');
+    if (parryInd) {
+      parryInd.style.opacity = p0.parryCooldown > 0 ? '0.48' : '1';
+      parryInd.innerHTML =
+        p0.parryCooldown > 0
+          ? `<span class="hud-key">${g('parry')}</span> ${p0.parryCooldown.toFixed(1)}s`
+          : `<span class="hud-key">${g('parry')}</span> Parry`;
+    }
+    const skillInd = this.hudRoot.querySelector<HTMLElement>('#hud-skill-ind');
+    if (skillInd) {
+      const skillReady = p0.skillCooldown <= 0 && p0.energy >= 35;
+      skillInd.style.opacity = skillReady ? '1' : '0.52';
+      skillInd.style.color = skillReady ? 'var(--gold)' : '';
+      skillInd.innerHTML =
+        p0.skillCooldown > 0
+          ? `<span class="hud-key">${g('skill')}</span> ${p0.skillCooldown.toFixed(1)}s`
+          : skillReady
+            ? `<span class="hud-key" style="border-color:var(--gold);color:var(--gold)">${g('skill')}</span> <b>Skill ★</b>`
+            : `<span class="hud-key">${g('skill')}</span> Skill`;
     }
 
     let bottomHint = getDiegeticHint(snap.story);
@@ -1384,9 +1407,10 @@ export class GameUI {
             <span>Rules: Higher Edge · SAME · PLUS · COMBO Cascade · Elemental (+1/-1)</span>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap">
-            <button class="btn btn-primary" id="cg-ai1" ${awayHome ? 'disabled' : ''}>Challenge Old Orin (Novice)</button>
-            <button class="btn btn-primary" id="cg-ai2" ${awayHome ? 'disabled' : ''}>Challenge Smith Bram (Adept)</button>
-            <button class="btn btn-primary" id="cg-ai3" ${awayHome ? 'disabled' : ''}>Challenge Vesper Echo (Master)</button>
+            <button class="btn btn-primary" id="cg-ai1" ${awayHome ? 'disabled' : ''}>Pip · Hearth-Kin (Novice)</button>
+            <button class="btn btn-primary" id="cg-ai2m" ${awayHome ? 'disabled' : ''}>Mira · Mill & Frost (Veteran)</button>
+            <button class="btn btn-primary" id="cg-ai2" ${awayHome ? 'disabled' : ''}>Smith Bram · Iron (Veteran)</button>
+            <button class="btn btn-primary" id="cg-ai3" ${awayHome ? 'disabled' : ''}>Vesper Echo (Master)</button>
             <button class="btn" id="cg-2p" ${awayHome ? 'disabled' : ''}>Local 2-Player Couch Duel</button>
           </div>
           <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Your Deck & Slate Collection (Toggle 5 cards or Distill spares!)</h3>
@@ -1394,10 +1418,11 @@ export class GameUI {
         `
         );
         this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
-        this.bind('#cg-ai1', () => this.actions.startCardMatch('ai', 1));
-        this.bind('#cg-ai2', () => this.actions.startCardMatch('ai', 2));
-        this.bind('#cg-ai3', () => this.actions.startCardMatch('ai', 3));
-        this.bind('#cg-2p', () => this.actions.startCardMatch('local2p', 2));
+        this.bind('#cg-ai1', () => this.actions.startCardMatch('ai', 1, 'Pip (Hearth-Kin)'));
+        this.bind('#cg-ai2m', () => this.actions.startCardMatch('ai', 2, 'Mira (Mill & Frost)'));
+        this.bind('#cg-ai2', () => this.actions.startCardMatch('ai', 2, 'Smith Bram (Iron)'));
+        this.bind('#cg-ai3', () => this.actions.startCardMatch('ai', 3, 'Vesper Echo (Master)'));
+        this.bind('#cg-2p', () => this.actions.startCardMatch('local2p', 2, 'Player 2'));
         this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-deck]').forEach((b) => {
           b.onclick = () => this.actions.toggleDeckCard(b.dataset.deck!);
         });
@@ -1479,7 +1504,8 @@ export class GameUI {
           m.finished
             ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:6px;flex-wrap:wrap">
                 ${m.rewardCardId ? `<span style="color:var(--gold);font-weight:700;align-self:center">★ Claimed Prize Slate: ${getCardById(m.rewardCardId).name}!</span>` : ''}
-                <button class="btn btn-primary" id="cg-rematch">Play Again</button>
+                ${m.winner === 'draw' ? `<button class="btn btn-primary" id="cg-sd">⚡ Sudden Death Rematch (+10🔥)</button>` : ''}
+                <button class="btn ${m.winner === 'draw' ? '' : 'btn-primary'}" id="cg-rematch">Play Again</button>
                 <button class="btn" id="cg-back">Back to Deck</button>
               </div>`
             : `<div style="text-align:center"><button class="btn" id="cg-back">Return to Deck</button></div>`
@@ -1541,7 +1567,8 @@ export class GameUI {
           }
         };
       });
-      this.bind('#cg-rematch', () => this.actions.startCardMatch(m.mode, m.difficulty));
+      this.bind('#cg-sd', () => this.actions.startCardMatch(m.mode, m.difficulty, m.opponentName, true));
+      this.bind('#cg-rematch', () => this.actions.startCardMatch(m.mode, m.difficulty, m.opponentName, false));
       this.bind('#cg-back', () => this.actions.closeCardMatch());
       return;
     }

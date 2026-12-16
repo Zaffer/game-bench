@@ -221,8 +221,14 @@ export function updatePets(ctx: CombatContext, dt: number): void {
     const anchorX = pet.active && owner ? owner.x : 63.2;
     const anchorY = pet.active && owner ? owner.y : 66.5;
 
+    const siegeNow = Boolean(ctx.story.siegeActive);
+    if (siegeNow && pet.moodIcon === 'sleep') {
+      pet.moodIcon = 'alert';
+      pet.moodTimer = 1.2;
+    }
+
     let targetEnemy = null as (typeof ctx.enemies)[number] | null;
-    let bestD = pet.stationedAtBase && !pet.active ? 16 : 9.0;
+    let bestD = siegeNow || (pet.stationedAtBase && !pet.active) ? 16 : 9.0;
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || e.isWildlife || e.team === (owner?.team ?? 0)) continue;
       const d = dist(anchorX, anchorY, e.x, e.y);
@@ -279,7 +285,7 @@ export function updatePets(ctx: CombatContext, dt: number): void {
         pet.facingX = dir.x >= 0 ? 1 : -1;
         const sp = 4.6 + (dToAnchor > 4 ? 2.0 : 0);
         moveWithCollisions(ctx.tiles, ctx.props, pet, dir.x * sp * dt, dir.y * sp * dt);
-      } else if (dist(pet.x, pet.y, 64, 64) < 7 && pet.moodTimer <= 0 && Math.random() < 0.008) {
+      } else if (!siegeNow && dist(pet.x, pet.y, 64, 64) < 7 && pet.moodTimer <= 0 && Math.random() < 0.008) {
         pet.moodIcon = 'sleep';
         pet.moodTimer = 3.5;
       }

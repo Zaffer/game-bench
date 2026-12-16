@@ -44,6 +44,9 @@ export type NetEnemyDelta = {
   isSapper?: boolean;
   isRift?: boolean;
   isPvpBot?: boolean;
+  customSprite?: string;
+  name?: string;
+  pvpWeapon?: string;
 };
 
 export type NetDefenseDelta = {
@@ -71,6 +74,7 @@ export type NetProjectileDelta = {
   element?: string;
   color: string;
   team: number;
+  reflectable?: boolean;
 };
 
 export type NetWorldSyncPacket = {

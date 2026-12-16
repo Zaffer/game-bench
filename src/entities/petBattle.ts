@@ -115,7 +115,11 @@ export function advancePetCupBout(battle: PetBattleState, pet: PetEntity): void 
   ];
 }
 
-export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntity): { embersEarned: number } {
+export function switchPetBattleFighter(
+  battle: PetBattleState,
+  nextPet: PetEntity,
+  benchPets: PetEntity[] = []
+): { embersEarned: number } {
   if (battle.finished || battle.petId === nextPet.id) return { embersEarned: 0 };
   const meta = PET_META[nextPet.species];
   // Save outgoing pet's exact HP independently & restore incoming pet's own HP (ZERO shared-HP bug!)
@@ -137,7 +141,7 @@ export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntit
   battle.petGuarding = false;
   // Tag-Switch consumes the turn (ZERO infinite Focus farming!) — rival immediately takes its telegraphed turn!
   const lines = [`★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, HP ${battle.petHp}/${newMaxHp})!`];
-  return resolveRivalAndTurnEnd(battle, nextPet, lines);
+  return resolveRivalAndTurnEnd(battle, nextPet, lines, false, benchPets);
 }
 
 const RIVALS: Array<{ name: string; species: PetSpecies; element: PetBattleRival['element']; evolved?: boolean }> = [
@@ -208,7 +212,8 @@ export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBatt
 export function executePetBattleMove(
   battle: PetBattleState,
   pet: PetEntity,
-  move: PetMoveKind
+  move: PetMoveKind,
+  benchPets: PetEntity[] = []
 ): { embersEarned: number } {
   if (battle.finished) return { embersEarned: 0 };
   battle.petGuarding = move === 'guard';
@@ -221,8 +226,14 @@ export function executePetBattleMove(
   const rivalGoesFirst = r.agility > pet.agility && move !== 'guard' && !pupChargeInterrupt && !battle.rivalStaggered;
   if (rivalGoesFirst) {
     lines.push(`⚡ ${r.name} (AGI ${r.agility}) strikes first!`);
-    const ko = executeRivalTurn(battle, pet, lines);
+    const ko = executeRivalTurn(battle, pet, lines, benchPets);
     if (ko) return ko;
+    // If active pet fainted and a bench companion auto-tagged in, end the turn cleanly so the fresh companion acts next turn!
+    if (battle.petId !== pet.id) {
+      battle.turn++;
+      battle.log = lines.slice(-3);
+      return { embersEarned: 0 };
+    }
   }
 
   // Player Hearth-Kin executes chosen command!
@@ -303,10 +314,15 @@ export function executePetBattleMove(
     return { embersEarned: cupReward };
   }
 
-  return resolveRivalAndTurnEnd(battle, pet, lines, rivalGoesFirst);
+  return resolveRivalAndTurnEnd(battle, pet, lines, rivalGoesFirst, benchPets);
 }
 
-function executeRivalTurn(battle: PetBattleState, pet: PetEntity, lines: string[]): { embersEarned: number } | null {
+function executeRivalTurn(
+  battle: PetBattleState,
+  pet: PetEntity,
+  lines: string[],
+  benchPets: PetEntity[] = []
+): { embersEarned: number } | null {
   const r = battle.rival;
   if (battle.rivalStaggered) {
     battle.rivalStaggered = false;
@@ -338,6 +354,34 @@ function executeRivalTurn(battle: PetBattleState, pet: PetEntity, lines: string[
     }
   }
   if (battle.petHp <= 0) {
+    battle.petHpMap[pet.id] = 0;
+    // Check for any living unlocked bench Hearth-Kin — auto-tag in instead of instant Cup forfeit!
+    const backup = benchPets.find((b) => {
+      if (!b.unlocked || b.id === pet.id) return false;
+      const bMax = 58 + b.level * 14 + Math.round(b.power * 1.4 + b.focus * 0.8);
+      const bHp = battle.petHpMap[b.id] !== undefined ? battle.petHpMap[b.id] : bMax;
+      return bHp > 0;
+    });
+    if (backup) {
+      const bMeta = PET_META[backup.species];
+      const bMax = 58 + backup.level * 14 + Math.round(backup.power * 1.4 + backup.focus * 0.8);
+      const bHp = battle.petHpMap[backup.id] !== undefined ? battle.petHpMap[backup.id] : bMax;
+      battle.petId = backup.id;
+      battle.petName = backup.name;
+      battle.petSpecies = backup.species;
+      battle.petSprite = `pet_${backup.species}${backup.evolved ? '_apex' : ''}_r_0`;
+      battle.petElement = bMeta.element;
+      battle.petElementLabel = PET_ELEMENT_LABEL[bMeta.element];
+      battle.petBurstName = backup.evolved ? `Apex ${SPECIES_BURST[backup.species].name}` : SPECIES_BURST[backup.species].name;
+      battle.petMaxHp = bMax;
+      battle.petHp = Math.min(bMax, bHp);
+      battle.petHpMap[backup.id] = battle.petHp;
+      battle.petAgility = backup.agility;
+      battle.petFocus = Math.max(40, battle.petFocus);
+      battle.petGuarding = false;
+      lines.push(`💔 ${pet.name} fainted! 🐾 ${backup.name} leaps from the bench into the Ring (${battle.petHp}/${bMax} HP)!`);
+      return null;
+    }
     battle.finished = true;
     battle.won = false;
     grantPetXp(pet, 18, 5);
@@ -352,7 +396,8 @@ function resolveRivalAndTurnEnd(
   battle: PetBattleState,
   pet: PetEntity,
   lines: string[],
-  rivalAlreadyActed = false
+  rivalAlreadyActed = false,
+  benchPets: PetEntity[] = []
 ): { embersEarned: number } {
   const r = battle.rival;
   const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
@@ -384,7 +429,7 @@ function resolveRivalAndTurnEnd(
   }
 
   if (!rivalAlreadyActed) {
-    const ko = executeRivalTurn(battle, pet, lines);
+    const ko = executeRivalTurn(battle, pet, lines, benchPets);
     if (ko) return ko;
   }
 

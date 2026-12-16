@@ -107,6 +107,7 @@ export interface PlayerEntity {
   team: number; // 0 = Co-op Wardens; PvP uses 0..3
   kills: number;
   pvpScore: number;
+  perfectDodgeCooldown?: number;
 }
 
 export type EnemyKind =

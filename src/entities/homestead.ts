@@ -257,12 +257,12 @@ export function spawnSiegeWave(
   waveNum: number,
   endless = false
 ): void {
-  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid arrows (11-12 tiles out -> immediate ON-SCREEN turret clashes!)
+  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid arrows (9.5-10.5 tiles out -> immediate dramatic ON-SCREEN turret & barricade clashes!)
   const dirs = [
-    [53, 53],
-    [75, 53],
-    [53, 75],
-    [75, 75],
+    [55, 55],
+    [73, 55],
+    [55, 73],
+    [73, 73],
   ];
   const count = 4 + waveNum * 2;
   const scale = 1 + (waveNum - 1) * 0.16 + (endless ? 0.25 : 0);

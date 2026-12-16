@@ -275,6 +275,7 @@ export function updatePlayer(
   p.parryCooldown = Math.max(0, p.parryCooldown - dt);
   p.skillCooldown = Math.max(0, p.skillCooldown - dt);
   p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+  p.perfectDodgeCooldown = Math.max(0, (p.perfectDodgeCooldown ?? 0) - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
   p.bladeOilTimer = Math.max(0, p.bladeOilTimer - dt);
   if (p.bladeOilTimer <= 0) p.bladeOil = 'none';
@@ -480,16 +481,25 @@ export function updatePlayer(
   }
 
   // TRUE Charged Heavy Attack: Hold-Release (chargeReleaseBuffer survives hitstop & recovery!) unleashes immediately; dedicated Shift+LMB/L/RT enters 0.30s heavy_windup anticipation (ZERO frame-1 spam!)
+  const heavyCost = wep.staminaCost * 1.25;
   if (
     (input.heavyBuffer > 0 || input.chargeReleaseBuffer > 0 || input.attackReleased) &&
-    p.stamina >= wep.staminaCost &&
     (p.state === 'idle' || p.state === 'move' || canComboChain || canCancelAttack)
   ) {
+    if (p.stamina < heavyCost) {
+      input.heavyBuffer = 0;
+      input.chargeReleaseBuffer = 0;
+      ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      if (!ctx.texts.some((t) => t.text === 'LOW STM' && t.life > 0.3)) {
+        ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW STM', color: '#eb6c75', life: 0.55, maxLife: 0.55, scale: 0.82 });
+      }
+      return;
+    }
     const fromHoldRelease = input.chargeReleaseBuffer > 0 || input.attackReleased;
     input.heavyBuffer = 0;
     input.chargeReleaseBuffer = 0;
     input.attackBuffer = 0;
-    p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.25);
+    p.stamina = Math.max(0, p.stamina - heavyCost);
     p.staminaRegenDelay = 0.45;
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
@@ -519,6 +529,9 @@ export function updatePlayer(
     if (p.stamina < wep.staminaCost) {
       input.attackBuffer = 0;
       ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      if (!ctx.texts.some((t) => t.text === 'LOW STM' && t.life > 0.3)) {
+        ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW STM', color: '#eb6c75', life: 0.55, maxLife: 0.55, scale: 0.82 });
+      }
       return;
     }
     const isDashStrike = canDashAttack;
@@ -993,7 +1006,7 @@ function executePlayerAttackHit(
 
   let landed = false;
   for (const e of ctx.enemies) {
-    if (e.hp <= 0 || e.team === p.team || hitSet.has(e.id)) continue;
+    if (e.hp <= 0 || e.submerged || e.team === p.team || hitSet.has(e.id)) continue;
     const d = dist(p.x, p.y, e.x, e.y);
     if (d > wep.range + e.radius + 0.15) continue;
     const toE = Math.atan2(e.y - p.y, e.x - p.x);
@@ -1001,14 +1014,16 @@ function executePlayerAttackHit(
     hitSet.add(e.id);
 
     const isRiposte = e.aiState === 'staggered';
-    const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.15 : 1));
-    const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
     const kb = normalize(e.x - p.x, e.y - p.y);
-
+    const faceDot = e.facingX * -kb.x + e.facingY * -kb.y;
     // Directional Parry-Stance Counter Check (Captain Vaelen & Ser Aldric ONLY parry frontal attacks — backstabs punish them!)
-    const facingPlayer = e.facingX * -kb.x + e.facingY * -kb.y > 0.25;
+    const facingPlayer = faceDot > 0.25;
+    const isFlankCrit = !isRiposte && !e.isWildlife && faceDot < -0.22;
+    const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.15 : isFlankCrit ? 1.35 : 1));
+    const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1) * (isFlankCrit ? 1.25 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
+
     if (e.aiState === 'windup' && e.attackType === 'parry_stance' && !isFinisher && facingPlayer) {
-      ctx.audio.playParry();
+      ctx.audio.playParry(stereoPan(ctx, e.x, e.y));
       ctx.onHitstop(0.06);
       ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'PARRIED!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.25 });
       damagePlayer(ctx, p, Math.round(e.damage * 0.85), 'none', e);
@@ -1034,6 +1049,9 @@ function executePlayerAttackHit(
       if (isRiposte) {
         ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'RIPOSTE!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.32 });
         if (p.runes.includes('vampiric_ember')) healCoopAllies(ctx, p, 20);
+      } else if (isFlankCrit) {
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 9, 2.8, true);
+        ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'FLANK CRIT!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
       }
       damageEnemy(ctx, e, finalDmg, finalPoise, el, kb.x * (isFinisher ? 5.6 : 3.2), kb.y * (isFinisher ? 5.6 : 3.2), p);
       if (weaponId === 'emberknives') {
@@ -1106,7 +1124,7 @@ function executePlayerAttackHit(
       maxLife: 0.22,
     });
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.15) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.15) {
         damageEnemy(ctx, e, Math.round(wep.damage * 0.78), 18, 'none', 0, 0, p);
       }
     }
@@ -1190,7 +1208,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     });
     spawnHazard(ctx.chem, p.x, p.y, 2.5, 'frost', 4.5, p.team);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1) {
         const kb = normalize(e.x - p.x, e.y - p.y);
         damageEnemy(ctx, e, Math.round(48 * mult), 78, 'frost', kb.x * 6, kb.y * 6, p);
       }
@@ -1263,10 +1281,10 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
   }
 
   if (p.runes.includes('frost_aegis')) {
-    ctx.audio.playElement('frost');
+    ctx.audio.playElement('frost', stereoPan(ctx, p.x, p.y));
     spawnHazard(ctx.chem, p.x, p.y, 2.8, 'frost', 4.5, p.team);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.2) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.2) {
         e.status.frosted = Math.max(e.status.frosted, 4.5);
         damageEnemy(ctx, e, 20, 35, 'frost', 0, 0, p);
       }
@@ -1450,6 +1468,19 @@ export function damageEnemy(
   }
 }
 
+export function triggerPerfectDodge(ctx: CombatContext, p: PlayerEntity): void {
+  if ((p.perfectDodgeCooldown ?? 0) > 0) return;
+  p.perfectDodgeCooldown = 0.55;
+  p.stamina = Math.min(p.maxStamina, p.stamina + 18);
+  p.energy = Math.min(100, p.energy + 12);
+  ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
+  ctx.audio.playQuestChime();
+  ctx.onHitstop(0.032);
+  ctx.onRumble(p.slot, 0.25, 0.45, 70);
+  spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 12, 3.1, true);
+  ctx.texts.push({ x: p.x, y: p.y - 0.9, text: 'SHADOW-STEP!', color: '#ffe27a', life: 0.78, maxLife: 0.78, scale: 1.15 });
+}
+
 export function damagePlayer(
   ctx: CombatContext,
   p: PlayerEntity,
@@ -1457,7 +1488,14 @@ export function damagePlayer(
   el: ElementType,
   attacker?: PlayerEntity | EnemyEntity
 ): void {
-  if (p.state === 'downed' || p.invulnTimer > 0) return;
+  if (p.state === 'downed') return;
+  // Hades-style Perfect Dodge (SHADOW-STEP!) when dashing cleanly through an enemy attack during i-frames!
+  if (p.invulnTimer > 0) {
+    if (p.state === 'dash' && dmg > 0 && attacker) {
+      triggerPerfectDodge(ctx, p);
+    }
+    return;
+  }
   if (p.state === 'parry') {
     let canParry = true;
     if (attacker) {
@@ -1594,8 +1632,18 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           pr.damage = Math.round(pr.damage * 2.2);
           pr.color = '#ffe27a';
           onParrySuccess(ctx, p, null);
+          if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+            ctx.onNetProjectile(pr.x, pr.y, pr.vx, pr.vy, pr.damage, 30, pr.element, '#ffe27a', 1);
+          }
+        } else if (p.state === 'dash' && p.invulnTimer > 0) {
+          // Phase cleanly through enemy bolts during Dash i-frames -> SHADOW-STEP!
+          triggerPerfectDodge(ctx, p);
         } else {
-          damagePlayer(ctx, p, pr.damage, pr.element, owner ?? undefined);
+          // Host-Authoritative WebRTC: Clients do NOT locally double-damage on Host-synced ('net') projectiles; Host sends authoritative player_hit!
+          const skipClientDupDmg = Boolean(ctx.isNetClient && (pr.ownerId === 'net' || p.isRemote));
+          if (!skipClientDupDmg) {
+            damagePlayer(ctx, p, pr.damage, pr.element, owner ?? undefined);
+          }
           ctx.projectiles.splice(i, 1);
         }
         break;
