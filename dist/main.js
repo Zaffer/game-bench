@@ -149,11 +149,22 @@ function select(i,sound=true){
 function buttons(nav,items,start){
  actions=items.map(it=>it[1])
  nav.innerHTML=items.map(([label,_,ic,val])=>'<button class="row">'+(ic?icon(ic):'')+label+(val!=null?'<b>'+val+'</b>':'')+'</button>').join('')
- Array.from(nav.children).forEach((el,i)=>{
-   el.onpointermove=e=>{if(e.pointerType==='mouse'&&i!==selection)select(i)}
-   el.onclick=()=>{select(i,false);navAction()}
- })
  select(start,false)
+}
+for(const panel of [$('#mainMenu'),$('#modal')]){
+ const rowIndex=e=>{
+   const row=e.target.closest('button.row')
+   return row&&row.isConnected?[...row.parentElement.children].indexOf(row):-1
+ }
+ panel.addEventListener('pointermove',e=>{
+   if(e.pointerType!=='mouse')return
+   const i=rowIndex(e)
+   if(i!==-1&&i!==selection)select(i)
+ })
+ panel.addEventListener('click',e=>{
+   const i=rowIndex(e)
+   if(i!==-1){select(i,false);navAction()}
+ })
 }
 function navAction(){
  audio.play('open')
@@ -197,12 +208,13 @@ function nav(k,seat=0){
 function title(){
  controls.capture=null
  prime(progress?.tide||0,opt.zoom)
+ if(progress?.tide)prime(0,opt.zoom)
  if(playing)save()
  quit=true;crew.close();quit=false
  view.layout(1);playing=false;screen='title';s=null;back=null;remote={};viewingGuest=false
  for(let k in controls.slots)if(controls.slots[k])delete controls.slots[k]
  $('#title').hidden=false;$('#prologue').hidden=true
- $('#sea').hidden=$('#hud').hidden=$('#modal').hidden=true
+ $('#sea').hidden=$('#hud').hidden=$('#modal').hidden=true;$('#modal').replaceChildren()
  $('#notice').classList.remove('show')
  controls.clear();legend()
  buttons($('#mainMenu'),[
@@ -232,7 +244,7 @@ function begin(){
 function resume(){
  controls.capture=null
  menuSeat=crew.id
- screen='';back=null;actions=[];$('#modal').hidden=true
+ screen='';back=null;actions=[];$('#modal').hidden=true;$('#modal').replaceChildren()
  controls.clear();legend()
 }
 function pause(){
@@ -257,6 +269,7 @@ function settings(index=0){
  sheet('settings','Settings','',items,exit,index)
 }
 function reset(){
+ prime(0,opt.zoom)
  sheet('reset','New journey','<p>Replace the saved crossing on this device? This will erase your progress.</p>',[
   ['Keep my save',settings,'back'],['Erase & begin',()=>{progress=null;begin()},'sword']
  ],settings)

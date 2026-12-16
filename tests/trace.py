@@ -65,7 +65,7 @@ def report(iteration):
 for i in range(opt.cycles):
  monitor()
  if i:
-  page.get_by_text('Settings',exact=True).click()
+  page.locator('#mainMenu').get_by_text('Settings',exact=True).click()
   page.get_by_text('New journey',exact=True).click()
   page.get_by_text('Erase & begin',exact=False).click()
  try:
