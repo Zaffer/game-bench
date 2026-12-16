@@ -420,7 +420,9 @@ export class KindlefellGame {
           }
         } else if (pkt.type === 'party_buff') {
           const p0 = this.players[0];
-          if (p0 && p0.state !== 'downed' && (pkt.targetId === 'all' || pkt.targetId === this.net.localPeerId || pkt.targetId === p0.id)) {
+          const sender = this.players.find((pl) => pl.id === peerId);
+          const sameTeamOrPve = !this.pvp.active || !sender || sender.team === p0?.team;
+          if (p0 && p0.state !== 'downed' && sameTeamOrPve && (pkt.targetId === 'all' || pkt.targetId === this.net.localPeerId || pkt.targetId === p0.id)) {
             const act = pkt.action ?? 'heal';
             if (act === 'heal') {
               if (pkt.damage >= 900) {
@@ -475,14 +477,23 @@ export class KindlefellGame {
               }
               this.audio.playQuestChime();
             } else if (act === 'cheer') {
-              p0.stamina = Math.min(p0.maxStamina, p0.stamina + 25);
-              p0.energy = Math.min(100, p0.energy + 10);
-              if (p0.hearthBuffTimer < 8) {
-                p0.hearthBuffTimer = 8;
-                p0.hearthBuffName = 'Warden Cheer';
+              if (!this.pvp.active || this.pvp.mode !== 'local_pvp') {
+                p0.stamina = Math.min(p0.maxStamina, p0.stamina + 25);
+                p0.energy = Math.min(100, p0.energy + 10);
+                if (p0.hearthBuffTimer < 8) {
+                  p0.hearthBuffTimer = 8;
+                  p0.hearthBuffName = 'Warden Cheer';
+                }
               }
               spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 14, 2.4, true);
               this.texts.push({ x: p0.x, y: p0.y - 1.0, text: '★ WARDEN CHEER!', color: '#ffe27a', life: 1.4, maxLife: 1.4, scale: 1.15 });
+              this.audio.playQuestChime();
+            } else if (act === 'grand_reaction') {
+              p0.energy = Math.min(100, p0.energy + 15);
+              this.shakeMag = Math.max(this.shakeMag, 5.5);
+              this.slashes.push({ x: pkt.x || p0.x, y: pkt.y || p0.y, angle: 0, arc: Math.PI * 2, radius: 2.8, color: '#ffe27a', life: 0.24, maxLife: 0.24 });
+              spawnBurstParticles(this.particles, pkt.x || p0.x, pkt.y || p0.y, '#ffe27a', 18, 3.4, true);
+              this.texts.push({ x: pkt.x || p0.x, y: (pkt.y || p0.y) - 1.15, text: '✦ GRAND REACTION! +10🔥', color: '#ffe27a', life: 1.15, maxLife: 1.15, scale: 1.24 });
               this.audio.playQuestChime();
             } else if (act === 'wayshrine') {
               p0.bladeOil = (pkt.element as ElementType) || 'fire';
@@ -1807,9 +1818,54 @@ export class KindlefellGame {
         this.resetSessionState();
         return;
       }
-      this.inventory = { ...this.createInitialInventory(), ...(s.inventory && typeof s.inventory === 'object' ? s.inventory : {}) };
+      const baseInv = this.createInitialInventory();
+      const rawInv = s.inventory && typeof s.inventory === 'object' ? (s.inventory as Partial<InventoryState>) : {};
+      const finiteNum = (v: unknown, fb: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : fb);
+      const rawUpgrades = (rawInv.weaponUpgrades && typeof rawInv.weaponUpgrades === 'object' ? rawInv.weaponUpgrades : {}) as Partial<Record<WeaponId, number>>;
+      this.inventory = {
+        ...baseInv,
+        embers: finiteNum(rawInv.embers, baseInv.embers),
+        wood: finiteNum(rawInv.wood, baseInv.wood),
+        iron: finiteNum(rawInv.iron, baseInv.iron),
+        herbs: finiteNum(rawInv.herbs, baseInv.herbs),
+        sunberry: finiteNum(rawInv.sunberry, baseInv.sunberry),
+        frostmint: finiteNum(rawInv.frostmint, baseInv.frostmint),
+        emberroot: finiteNum(rawInv.emberroot, baseInv.emberroot),
+        ironwheat: finiteNum(rawInv.ironwheat, baseInv.ironwheat),
+        oils: finiteNum(rawInv.oils, baseInv.oils),
+        hearthLevel: clamp(Math.round(finiteNum(rawInv.hearthLevel, 1)), 1, 3),
+        unlockedWeapons: Array.isArray(rawInv.unlockedWeapons)
+          ? rawInv.unlockedWeapons.filter((w): w is WeaponId => Boolean(WEAPONS[w as WeaponId]))
+          : baseInv.unlockedWeapons,
+        unlockedRunes: Array.isArray(rawInv.unlockedRunes)
+          ? rawInv.unlockedRunes.filter((r): r is RuneId => Boolean(RUNES[r as RuneId]))
+          : baseInv.unlockedRunes,
+        unlockedCharms: Array.isArray(rawInv.unlockedCharms)
+          ? rawInv.unlockedCharms.filter((c): c is CharmId => Boolean(CHARMS[c as CharmId]))
+          : baseInv.unlockedCharms,
+        unlockedRelics: Array.isArray(rawInv.unlockedRelics)
+          ? rawInv.unlockedRelics.filter((r): r is RelicId => Boolean(BOSS_RELICS[r as RelicId]))
+          : baseInv.unlockedRelics,
+        collectedCards: Array.isArray(rawInv.collectedCards)
+          ? rawInv.collectedCards.filter((c): c is string => typeof c === 'string')
+          : baseInv.collectedCards,
+        discoveries: Array.isArray(rawInv.discoveries)
+          ? rawInv.discoveries.filter((d): d is string => typeof d === 'string')
+          : baseInv.discoveries,
+        reactionsDiscovered: Array.isArray(rawInv.reactionsDiscovered)
+          ? rawInv.reactionsDiscovered.filter((r): r is string => typeof r === 'string')
+          : [],
+        bestiaryKills: rawInv.bestiaryKills && typeof rawInv.bestiaryKills === 'object' ? { ...rawInv.bestiaryKills } : {},
+        weaponUpgrades: {
+          ashblade: clamp(Math.round(finiteNum(rawUpgrades.ashblade, 0)), 0, 4),
+          emberknives: clamp(Math.round(finiteNum(rawUpgrades.emberknives, 0)), 0, 4),
+          halberd: clamp(Math.round(finiteNum(rawUpgrades.halberd, 0)), 0, 4),
+          stormsling: clamp(Math.round(finiteNum(rawUpgrades.stormsling, 0)), 0, 4),
+        },
+      };
+      if (this.inventory.unlockedWeapons.length === 0) this.inventory.unlockedWeapons = [...baseInv.unlockedWeapons];
       this.story = { ...createInitialStory(), ...(s.story && typeof s.story === 'object' ? s.story : {}), siegeActive: false, siegeWave: 0 };
-      if (Array.isArray(s.cardDeck) && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
+      if (Array.isArray(s.cardDeck) && s.cardDeck.length > 0) this.cardDeck = s.cardDeck.filter((c): c is string => typeof c === 'string');
       this.activeRiftBoons = Array.isArray(s.activeRiftBoons) ? s.activeRiftBoons : [];
       this.activeRiftMutators = Array.isArray(s.activeRiftMutators) ? s.activeRiftMutators : [];
       this.pendingRiftDraft = Array.isArray(s.pendingRiftDraft) ? s.pendingRiftDraft : null;
@@ -1818,8 +1874,8 @@ export class KindlefellGame {
       const p0 = this.players[0];
       p0.x = Number.isFinite(s.player.x) ? clamp(s.player.x, 5, WORLD_SIZE - 5) : 64;
       p0.y = Number.isFinite(s.player.y) ? clamp(s.player.y, 5, WORLD_SIZE - 5) : 66.4;
-      p0.charm = s.player.charm ?? null;
-      p0.relic = s.player.relic ?? null;
+      p0.charm = s.player.charm && CHARMS[s.player.charm] ? s.player.charm : null;
+      p0.relic = s.player.relic && BOSS_RELICS[s.player.relic] ? s.player.relic : null;
       // Canonical derived stats (Charm + Hearthfire Tier + Rift Boons) BEFORE clamping saved HP & Potions!
       this.recomputePlayerDerivedStats(p0, false);
       p0.hp = Number.isFinite(s.player.hp) ? clamp(s.player.hp, 20, p0.maxHp) : p0.maxHp;
@@ -2170,15 +2226,16 @@ export class KindlefellGame {
         if (this.removedPropIds.length > 96) this.removedPropIds.shift();
       },
       onReactionDiscovered: (id) => {
-        // Grand Elemental Reaction Climax: chaining 2+ distinct elemental reactions within 4.5s fires a golden climax burst!
+        // Grand Elemental Reaction Climax: strictly IN ACTIVE COMBAT (no out-of-combat Ember farming!) + full WebRTC co-op sync!
         const nowT = this.clock.elapsed;
         this.recentReactions = this.recentReactions.filter((r) => nowT - r.t <= 4.5);
         this.recentReactions.push({ id, t: nowT });
         const distinctRecent = new Set(this.recentReactions.map((r) => r.id));
-        if (!this.pvp.active && this.grandReactionCooldown <= 0 && distinctRecent.size >= 2) {
+        const p0 = this.players[0];
+        const inActiveCombat = this.world.enemies.some((e) => e.hp > 0 && !e.isWildlife && dist(e.x, e.y, p0.x, p0.y) <= 16);
+        if (!this.pvp.active && inActiveCombat && this.grandReactionCooldown <= 0 && distinctRecent.size >= 2) {
           this.grandReactionCooldown = 5.5;
           this.recentReactions = [];
-          const p0 = this.players[0];
           this.inventory.embers += 10;
           for (const pl of this.players) {
             if (pl.state !== 'downed') pl.energy = Math.min(100, pl.energy + 15);
@@ -2189,6 +2246,10 @@ export class KindlefellGame {
           spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 18, 3.4, true);
           this.texts.push({ x: p0.x, y: p0.y - 1.15, text: '✦ GRAND REACTION! +10🔥', color: '#ffe27a', life: 1.15, maxLife: 1.15, scale: 1.24 });
           this.audio.playQuestChime();
+          if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+            this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 10, poise: 0, element: 'none', x: p0.x, y: p0.y, angle: 0 });
+            this.net.broadcastCombat({ type: 'party_buff', targetId: 'all', action: 'grand_reaction', damage: 15, poise: 0, element: 'none', x: p0.x, y: p0.y, angle: 0 });
+          }
         }
         if (!this.inventory.reactionsDiscovered) this.inventory.reactionsDiscovered = [];
         if (!this.inventory.reactionsDiscovered.includes(id)) {
@@ -2401,6 +2462,9 @@ export class KindlefellGame {
         }
       },
       onNetHit: (kind, targetId, dmg, poise, el, sourceX, sourceY, sourceId) => {
+        if (kind === 'pvp_hit' && targetId && this.net.isHost) {
+          this.lastPvpAttackerIds.set(targetId, sourceId ?? this.players[0].id);
+        }
         if (this.net.connected) {
           this.net.broadcastCombat({
             type: kind,
@@ -2563,8 +2627,8 @@ export class KindlefellGame {
           p0.state !== 'downed' && !anyBuddyDown
             ? this.players.find((pl) => pl.id !== p0.id && pl.team === p0.team && pl.state !== 'downed' && dist(p0.x, p0.y, pl.x, pl.y) <= 2.8)
             : undefined;
-        if (nearbyBuddy && this.coopCheerCooldown <= 0) {
-          // Friday-Night Co-op Joy: "★ WARDEN CHEER!" High-Five burst between nearby allies!
+        if (nearbyBuddy && this.coopCheerCooldown <= 0 && !(this.pvp.active && this.pvp.mode === 'local_pvp')) {
+          // Friday-Night Co-op Joy: "★ WARDEN CHEER!" High-Five burst between nearby allies (disabled in competitive Human PvP)!
           this.coopCheerCooldown = 14;
           const mx = (p0.x + nearbyBuddy.x) * 0.5;
           const my = (p0.y + nearbyBuddy.y) * 0.5;

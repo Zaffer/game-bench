@@ -928,9 +928,9 @@ export class IsoRenderer {
 
     // Diegetic Oakhaven Mastery Monuments (zero-clutter physical milestones in the village square!)
     if (dist(st.cameraX, st.cameraY, 64, 64) < 22) {
-      // 1. Crucible Champion / Boss Rush Medal Standard (SE plaza flank, clear of NPCs!)
+      // 1. Crucible Champion / Boss Rush Medal Standard (SE plaza flank, cleanly clear of Old Orin, Mira & Crucible Brazier!)
       if (st.story.pvpWins > 0 || (st.story.bestBossRushSec ?? 0) > 0) {
-        const bp = worldToIso(68.6, 67.6);
+        const bp = worldToIso(70.4, 67.8);
         const bsx = Math.round(bp.x + ox);
         const bsy = Math.round(bp.y + oy);
         if (isOnScreen(bsx, bsy, 32)) {
@@ -938,7 +938,7 @@ export class IsoRenderer {
           const medalCol = secs <= 90 ? '#ffe27a' : secs <= 135 ? '#d9e3f0' : secs <= 210 ? '#e0a26b' : '#eb6c75';
           lights.push({ sx: bsx, sy: bsy - 18, radius: 24, color: medalCol, intensity: 0.34 });
           drawList.push({
-            depth: 68.6 + 67.6,
+            depth: 70.4 + 67.8,
             draw: (c, em) => {
               this.drawContactShadow(c, bsx, bsy, 5, 2);
               c.fillStyle = '#3c3347';
