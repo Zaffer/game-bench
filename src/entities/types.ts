@@ -129,6 +129,8 @@ export type EnemyKind =
   | 'spectral'
   | 'cinder_golem'
   | 'ash_slinger'
+  | 'silt_spitter'
+  | 'slag_hound'
   | 'stag'
   | 'boss_matriarch'
   | 'boss_vaelen'

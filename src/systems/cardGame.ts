@@ -117,8 +117,9 @@ export function createCardMatch(
   if (mode === 'local2p' || mode === 'online_pvp') {
     // Fair balanced PvP draft: shuffle P2's 5-card hand from unlocked cards (prioritizing cards not in P1's hand!)
     const p1Ids = new Set(p1Hand.map((c) => c.id));
-    const pool = [...uniqueOwned.filter((c) => !p1Ids.has(c.id)), ...uniqueOwned.filter((c) => p1Ids.has(c.id))];
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const nonOverlap = uniqueOwned.filter((c) => !p1Ids.has(c.id)).sort(() => Math.random() - 0.5);
+    const overlap = uniqueOwned.filter((c) => p1Ids.has(c.id)).sort(() => Math.random() - 0.5);
+    const shuffled = [...nonOverlap, ...overlap];
     p2Hand = [];
     for (let i = 0; i < 5; i++) {
       p2Hand.push(shuffled[i] ?? SIGIL_CARDS[(i + 5) % SIGIL_CARDS.length]);

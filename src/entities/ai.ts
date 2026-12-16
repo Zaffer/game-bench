@@ -115,6 +115,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       e.kind !== 'boss_vesper' &&
       e.kind !== 'cinder_golem' &&
       e.kind !== 'ash_slinger' &&
+      e.kind !== 'slag_hound' &&
       (e.magmaTickTimer ?? 0) <= 0
     ) {
       e.magmaTickTimer = 0.75;
@@ -759,15 +760,16 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
   if (e.attackType === 'ranged') {
     const a = e.telegraphAngle;
     const isOilLob = e.kind === 'ash_slinger';
-    // Oil Jar spills physically on impact/landing (inside updateProjectiles) so dodging or parrying prevents instant foot-oil!
-    ctx.audio.playSwing(isOilLob ? 1.15 : 1.4, stereoPan(ctx, e.x, e.y));
+    const isWaterLob = e.kind === 'silt_spitter';
+    // Oil Jar & Silt Glob spill physically on impact/landing (inside updateProjectiles) so dodging or parrying prevents instant status!
+    ctx.audio.playSwing(isOilLob || isWaterLob ? 1.15 : 1.4, stereoPan(ctx, e.x, e.y));
     ctx.projectiles.push({
       id: `ep_${aiProjSeq++}`,
       x: e.x + Math.cos(a) * 0.5,
       y: e.y + Math.sin(a) * 0.5,
-      vx: Math.cos(a) * (isOilLob ? 9.5 : 11.8),
-      vy: Math.sin(a) * (isOilLob ? 9.5 : 11.8),
-      radius: isOilLob ? 0.36 : 0.28,
+      vx: Math.cos(a) * (isOilLob || isWaterLob ? 9.6 : 11.8),
+      vy: Math.sin(a) * (isOilLob || isWaterLob ? 9.6 : 11.8),
+      radius: isOilLob || isWaterLob ? 0.36 : 0.28,
       damage: e.damage,
       poiseDamage: 15,
       element:
@@ -779,7 +781,9 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
               ? 'frost'
               : isOilLob
                 ? 'oil'
-                : 'none',
+                : isWaterLob
+                  ? 'water'
+                  : 'none',
       team: e.team,
       ownerId: e.id,
       life: 1.1,
@@ -791,7 +795,9 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
             ? '#b0dbf5'
             : isOilLob
               ? '#9668c7'
-              : '#ff9c2a',
+              : isWaterLob
+                ? '#5ec5ff'
+                : '#ff9c2a',
       pierce: 0,
       reflectable: true,
       hitIds: new Set(),
@@ -840,10 +846,14 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
     if ((Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) && hasMeleeLineOfSight(ctx.tiles, e.x, e.y, p.x, p.y, ctx.props)) {
       const meleeEl: ElementType =
-        e.pvpWeapon === 'emberknives' ? 'fire' : e.pvpWeapon === 'halberd' && e.attackType === 'heavy' ? 'frost' : 'none';
+        e.pvpWeapon === 'emberknives' || e.kind === 'slag_hound'
+          ? 'fire'
+          : e.pvpWeapon === 'halberd' && e.attackType === 'heavy'
+            ? 'frost'
+            : 'none';
       damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, meleeEl, e);
-      // Nyx's fiery Cinder-Knives spark ground oil slicks for real elemental Crucible combos!
-      if (e.pvpWeapon === 'emberknives') {
+      // Nyx's Cinder-Knives & Kiln Slag-Hounds spark ground oil slicks for real elemental combos!
+      if (e.pvpWeapon === 'emberknives' || e.kind === 'slag_hound') {
         spawnHazard(ctx.chem, p.x, p.y, 1.0, 'fire', 2.0, e.team);
       }
     }

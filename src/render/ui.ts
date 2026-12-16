@@ -2154,7 +2154,12 @@ export class GameUI {
         boon_fire_oil: { name: '🔥 Wildfire Blade Coating', desc: 'Coats all Wardens’ blades in Ember Oil for 4 minutes (blaze blasts!).' },
       };
       const draft = snap.pendingRiftDraft ?? [];
-      const activeNames = (snap.activeRiftBoons ?? []).map((id) => boonMeta[id]?.name ?? id).join(' · ');
+      const boonCounts = new Map<string, number>();
+      for (const bid of snap.activeRiftBoons ?? []) boonCounts.set(bid, Math.min(3, (boonCounts.get(bid) ?? 0) + 1));
+      const roman = (n: number) => (n >= 3 ? ' III' : n === 2 ? ' II' : '');
+      const activeNames = Array.from(boonCounts.entries())
+        .map(([id, cnt]) => `${boonMeta[id]?.name ?? id}${roman(cnt)}`)
+        .join(' · ');
       const activeMuts = (snap.activeRiftMutators ?? [])
         .map((id) => `<span style="color:${RIFT_MUTATORS[id]?.color ?? 'var(--gold)'};font-weight:700">${RIFT_MUTATORS[id]?.name ?? id}</span>`)
         .join(' · ');
@@ -2171,16 +2176,18 @@ export class GameUI {
         </div>
         ${
           draft.length > 0
-            ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Choose 1 Roguelite Ember Boon for Your Run!</h3>
+            ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Choose 1 Roguelite Ember Boon (Stackable up to Rank III!)</h3>
                <div class="card-grid-2">
                  ${draft
-                   .map(
-                     (bid) => `<div class="item-card active">
-                       <div class="item-title" style="color:var(--gold)">${boonMeta[bid]?.name ?? bid}</div>
+                   .map((bid) => {
+                     const curR = boonCounts.get(bid) ?? 0;
+                     const rankTag = curR === 0 ? '' : ` <span style="color:#96e8ff;font-size:10px">[UPGRADE → RANK ${curR + 1 === 3 ? 'III' : 'II'}]</span>`;
+                     return `<div class="item-card active">
+                       <div class="item-title" style="color:var(--gold)">${boonMeta[bid]?.name ?? bid}${rankTag}</div>
                        <div class="item-desc">${boonMeta[bid]?.desc ?? ''}</div>
-                       <button class="btn btn-primary" data-pick-boon="${bid}">Claim Boon</button>
-                     </div>`
-                   )
+                       <button class="btn btn-primary" data-pick-boon="${bid}">${curR > 0 ? `Upgrade to Rank ${curR + 1 === 3 ? 'III' : 'II'}` : 'Claim Boon'}</button>
+                     </div>`;
+                   })
                    .join('')}
                </div>`
             : !snap.story.barrowUnlocked

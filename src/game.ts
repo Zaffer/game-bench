@@ -1719,7 +1719,9 @@ export class KindlefellGame {
         leaveWebRTC: () => this.net.disconnect(),
         launchRift: () => this.launchAshenRift(),
         pickRiftBoon: (boonId) => {
-          if (!this.activeRiftBoons.includes(boonId)) this.activeRiftBoons.push(boonId);
+          const curRank = this.activeRiftBoons.filter((b) => b === boonId).length;
+          if (curRank < 3) this.activeRiftBoons.push(boonId);
+          const nextRank = Math.min(3, curRank + 1);
           if (boonId === 'boon_iron_heart' || boonId === 'boon_hearth_flask') {
             for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
           } else if (boonId === 'boon_ember_surge') {
@@ -1727,19 +1729,21 @@ export class KindlefellGame {
           } else if (boonId === 'boon_frost_oil') {
             for (const pl of this.players) {
               pl.bladeOil = 'frost';
-              pl.bladeOilTimer = 240;
+              pl.bladeOilTimer = 240 + (nextRank - 1) * 90;
             }
           } else if (boonId === 'boon_fire_oil') {
             for (const pl of this.players) {
               pl.bladeOil = 'fire';
-              pl.bladeOilTimer = 240;
+              pl.bladeOilTimer = 240 + (nextRank - 1) * 90;
             }
           }
           this.pendingRiftDraft = null;
           this.claimedRiftDraftDepth = this.story.riftDepth;
           this.audio.playQuestChime();
-          this.showToast('Rift Ember Boon claimed! Unseal the next Depth whenever ready.');
+          const rn = nextRank === 3 ? 'Rank III (MAX)' : nextRank === 2 ? 'Rank II' : 'Rank I';
+          this.showToast(`Rift Ember Boon claimed (${rn})! Unseal the next Depth whenever ready.`);
           this.ui.invalidateModal();
+          this.saveNow(true);
         },
         chooseEnding: (choice) => this.completeChapterOne(choice),
         updateSetting: (k, v) => {
@@ -2194,17 +2198,17 @@ export class KindlefellGame {
 
   private recomputePlayerDerivedStats(pl: PlayerEntity, refillToCap = false): void {
     const hl = Math.max(1, Math.min(3, this.inventory.hearthLevel ?? 1));
-    const hasIronHeart = !this.pvp.active && this.activeRiftBoons.includes('boon_iron_heart');
-    const hasExtraFlask = !this.pvp.active && this.activeRiftBoons.includes('boon_hearth_flask');
+    const ironHeartRank = !this.pvp.active ? Math.min(3, this.activeRiftBoons.filter((b) => b === 'boon_iron_heart').length) : 0;
+    const extraFlaskRank = !this.pvp.active ? Math.min(3, this.activeRiftBoons.filter((b) => b === 'boon_hearth_flask').length) : 0;
     const hasGoldenHearth = !this.pvp.active && this.story.endingChoice === 'rekindle';
     const hasAncientInsight = !this.pvp.active && this.story.cluesFound.length >= 6;
     pl.maxHp =
       (pl.charm === 'charm_oak' ? 165 : 120) +
       (hl >= 3 ? 20 : 0) +
-      (hasIronHeart ? 30 : 0) +
+      ironHeartRank * 30 +
       (hasGoldenHearth ? 20 : 0) +
       (hasAncientInsight ? 10 : 0);
-    pl.maxPotions = (pl.charm === 'charm_oak' ? 4 : 3) + (hl - 1) + (hasExtraFlask ? 1 : 0) + (hasGoldenHearth ? 1 : 0);
+    pl.maxPotions = (pl.charm === 'charm_oak' ? 4 : 3) + (hl - 1) + extraFlaskRank + (hasGoldenHearth ? 1 : 0);
     if (refillToCap) {
       pl.hp = pl.maxHp;
       pl.potions = pl.maxPotions;
@@ -3824,6 +3828,8 @@ export class KindlefellGame {
       spectral: 'c_spectral',
       cinder_golem: 'c_brute',
       ash_slinger: 'c_arbalest',
+      silt_spitter: 'c_mire',
+      slag_hound: 'c_hound',
       boss_matriarch: 'c_matriarch',
       boss_vaelen: 'c_vaelen',
       boss_revenant: 'c_revenant',
@@ -4307,8 +4313,16 @@ export class KindlefellGame {
         'boon_frost_oil',
         'boon_fire_oil',
       ];
-      const available = allBoons.filter((b) => !this.activeRiftBoons.includes(b)).sort(() => Math.random() - 0.5);
-      this.pendingRiftDraft = available.slice(0, 3);
+      // Prioritize unowned Boons first (Depth 1-10), then stackable Rank II -> III upgrades (Depth 11-30)!
+      const unowned = allBoons.filter((b) => !this.activeRiftBoons.includes(b)).sort(() => Math.random() - 0.5);
+      const upgradeable = allBoons
+        .filter((b) => {
+          const cnt = this.activeRiftBoons.filter((x) => x === b).length;
+          return cnt >= 1 && cnt < 3;
+        })
+        .sort(() => Math.random() - 0.5);
+      const draftPool = [...unowned, ...upgradeable];
+      this.pendingRiftDraft = draftPool.slice(0, 3);
       this.audio.playQuestChime();
       if (this.pendingRiftDraft.length > 0) {
         this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} Choose an Ember Boon!`);
@@ -4319,7 +4333,7 @@ export class KindlefellGame {
         if (this.net.connected && this.net.isHost) {
           this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 25, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
         }
-        this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} All 10 Boons Mastered (+25🔥 Mastery Bonus)!`);
+        this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED!${relicMsg} All 10 Boons Rank III (+25🔥 Mastery Bonus)!`);
       }
       this.saveNow(true);
     }
@@ -5120,7 +5134,7 @@ export class KindlefellGame {
       for (const [hx, hy] of [[21, 104], [27, 104]]) spawnHazard(chem, hx, hy, 2.1, 'oil', 28, -1);
     }
 
-    const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'cinder_golem', 'ash_slinger'] as const;
+    const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'cinder_golem', 'ash_slinger', 'silt_spitter', 'slag_hound'] as const;
     const affixes: Array<'molten' | 'frost_warded' | 'storm_linked'> = ['molten', 'frost_warded', 'storm_linked'];
     const hasteMult = chosen.includes('mut_ash_haste') ? 1.18 : 1.0;
     const count = 4 + depth;

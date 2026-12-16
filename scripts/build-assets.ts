@@ -1656,6 +1656,70 @@ function buildEnemies(): void {
     40,
     36
   );
+
+  // Bespoke Flooded Mill Amphibious Artillery: Silt-Spitter Toad!
+  mkPair(
+    'enemy_silt_spitter',
+    (f, c, em) => {
+      const b = f === 1 ? -2 : 0;
+      // Webbed amphibious hind & fore feet
+      c.rect(6, 26, 7, 3, PAL.grass0);
+      c.rect(19, 26, 7, 3, PAL.grass0);
+      c.rect(7, 25, 5, 2, PAL.grass1);
+      c.rect(20, 25, 5, 2, PAL.grass1);
+      // Plump moss-jade toad body + dark silt back warts
+      shadedEllipse(c, 15, 20 + b, 10, 7.5, PAL.inkCool, PAL.grass1, PAL.grass3);
+      c.px(10, 16 + b, PAL.grass0);
+      c.px(13, 14 + b, PAL.grass0);
+      c.px(17, 15 + b, PAL.grass0);
+      // Glowing aqua vocal throat sac (puffs up on frame 1!)
+      shadedEllipse(c, 22, 21 + b, f === 1 ? 5.2 : 3.8, f === 1 ? 4.2 : 3.0, PAL.water0, PAL.water2, PAL.water4);
+      em.ellipse(22, 21 + b, f === 1 ? 4 : 2.8, f === 1 ? 3 : 2, PAL.water4);
+      // Bulging amber amphibian eyes
+      shadedEllipse(c, 18, 12 + b, 3.2, 2.8, PAL.inkCool, PAL.grass2, PAL.grass4);
+      c.rect(18, 11 + b, 2, 2, PAL.gold3);
+      em.px(19, 11 + b, PAL.gold3);
+    },
+    32,
+    34,
+    29
+  );
+
+  // Bespoke Sunken Kiln Volcanic Pack-Stalker: Slag-Hound!
+  mkPair(
+    'enemy_slag_hound',
+    (f, c, em) => {
+      const stride = f === 1 ? 2 : -1;
+      // Obsidian legs in stalking stride
+      c.line(10, 22, 8 - stride, 30, PAL.inkWarm);
+      c.line(11, 22, 9 - stride, 30, PAL.stone0);
+      c.line(23, 22, 25 + stride, 30, PAL.inkWarm);
+      c.line(24, 22, 26 + stride, 30, PAL.stone0);
+      // Volcanic ember tail
+      c.line(7, 18, 2, 14 + (f === 1 ? -1 : 1), PAL.stone0);
+      c.px(2, 13 + (f === 1 ? -1 : 1), PAL.fire4);
+      em.rect(1, 13 + (f === 1 ? -1 : 1), 2, 2, PAL.fire4);
+      // Basalt-plated hound torso with glowing magma rib-vents
+      shadedEllipse(c, 17, 19, 10, 5.5, PAL.inkWarm, PAL.stone0, PAL.stone1);
+      c.rect(12, 18, 2, 3, PAL.fire3);
+      c.rect(16, 17, 2, 4, PAL.fire4);
+      c.rect(20, 18, 2, 3, PAL.fire3);
+      em.rect(12, 18, 2, 3, PAL.fire3);
+      em.rect(16, 17, 2, 4, PAL.fire5);
+      em.rect(20, 18, 2, 3, PAL.fire3);
+      // Angular basalt wolf head + burning amber eye + molten fangs
+      shadedEllipse(c, 27, 14, 5.5, 4.5, PAL.inkWarm, PAL.stone0, PAL.stone2);
+      c.line(24, 10, 23, 6, PAL.stone1);
+      c.line(27, 10, 28, 6, PAL.stone2);
+      c.rect(28, 13, 2, 2, PAL.fire5);
+      em.rect(28, 13, 2, 2, PAL.fire5);
+      c.rect(29, 17, 3, 1, PAL.fire3);
+      em.px(30, 17, PAL.fire4);
+    },
+    36,
+    34,
+    31
+  );
 }
 
 // ============================================================================

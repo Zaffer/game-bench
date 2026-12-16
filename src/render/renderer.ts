@@ -1317,6 +1317,29 @@ export class IsoRenderer {
               em.fillRect(stx, sty, 2, 2);
             }
           }
+          // Diegetic Co-op / Pet Hearth-Link Combo Primer Diamond: pulses above primed foes whenever synergyCooldown <= 0!
+          const hasPrimerStatus =
+            e.status.oiled > 0 || e.status.burning > 0 || e.status.wet > 0 || e.status.shocked > 0 || e.status.frosted > 0;
+          const primedByPartnerOrPet =
+            hasPrimerStatus &&
+            (e.synergyCooldown ?? 0) <= 0 &&
+            Boolean(e.lastElementApplierId) &&
+            e.lastElementApplierId !== st.players[0]?.id;
+          if (primedByPartnerOrPet) {
+            const isPetPrime = e.lastElementApplierId!.startsWith('pet_');
+            const pulse = Math.sin(st.time * 9) > 0;
+            const py = topY - (e.aiState === 'staggered' ? 12 : 7);
+            const col = isPetPrime ? '#96e8ff' : '#ffe27a';
+            c.fillStyle = '#120e17';
+            c.fillRect(sx - 2, py - 2, 5, 5);
+            c.fillStyle = pulse ? '#fff8e8' : col;
+            c.fillRect(sx, py - 2, 1, 5);
+            c.fillRect(sx - 2, py, 5, 1);
+            c.fillRect(sx - 1, py - 1, 3, 3);
+            em.fillStyle = col;
+            em.fillRect(sx - 1, py - 1, 3, 3);
+          }
+
           if (!e.isBoss && (e.hp < e.maxHp || e.isPvpBot)) {
             const bw = e.isPvpBot ? 26 : 18;
             const showPoise = e.isPvpBot || e.kind === 'brute' || e.kind === 'vanguard';

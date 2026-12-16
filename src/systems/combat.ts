@@ -522,8 +522,11 @@ export function updatePlayer(
       p.dashTrail.push({ x: p.x, y: p.y, alpha: 0.72 });
       ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
       spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
-      if (p.runes.includes('cinder_step') || ctx.riftBoons?.includes('boon_blaze_dash')) {
-        spawnHazard(ctx.chem, p.x, p.y, 1.25, 'fire', 3.4, p.team);
+      const blazeDashRank = Math.min(3, (ctx.riftBoons ?? []).filter((b) => b === 'boon_blaze_dash').length);
+      if (p.runes.includes('cinder_step') || blazeDashRank > 0) {
+        const bRad = 1.25 + Math.max(0, blazeDashRank - 1) * 0.4;
+        const bDur = 3.4 + Math.max(0, blazeDashRank - 1) * 1.2;
+        spawnHazard(ctx.chem, p.x, p.y, bRad, 'fire', bDur, p.team);
       }
       return;
     }
@@ -1159,10 +1162,12 @@ function executePlayerAttackHit(
       ctx.audio.playFlankCrit(stereoPan(ctx, p.x, p.y));
       ctx.texts.push({ x: p.x, y: p.y - 0.95, text: 'SHADOW BOLT!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
     }
-    const twinShot = (upg >= 2 || ctx.riftBoons?.includes('boon_twin_bolts')) && p.comboStep % 2 === 0;
-    const angles = twinShot ? [angle - 0.11, angle + 0.11] : [angle];
+    const twinBoonRank = Math.min(3, (ctx.riftBoons ?? []).filter((b) => b === 'boon_twin_bolts').length);
+    const tripleShot = twinBoonRank >= 3 && p.comboStep % 2 === 0;
+    const twinShot = !tripleShot && (twinBoonRank >= 2 || ((upg >= 2 || twinBoonRank >= 1) && p.comboStep % 2 === 0));
+    const angles = tripleShot ? [angle - 0.16, angle, angle + 0.16] : twinShot ? [angle - 0.11, angle + 0.11] : [angle];
     for (const a of angles) {
-      const boltDmg = Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1) * (shadowEmpowered ? 1.45 : 1));
+      const boltDmg = Math.round(wep.damage * dmgMult * (tripleShot ? 0.72 : twinShot ? 0.8 : 1) * (shadowEmpowered ? 1.45 : 1));
       const boltPoise =
         wep.poiseDamage *
         (isFinisher ? 1.45 : 1) *
@@ -1480,7 +1485,9 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 12, 2.8, true);
     ctx.texts.push({ x: p.x, y: p.y - 1.0, text: 'FLASH-SWAP SKILL!', color: '#ffe27a', life: 0.8, maxLife: 0.8, scale: 1.12 });
   }
-  const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult * (isFlashSkill ? 1.25 : 1.0);
+  const emberSurgeRank = Math.min(3, (ctx.riftBoons ?? []).filter((b) => b === 'boon_ember_surge').length);
+  const surgeSkillMult = emberSurgeRank >= 2 ? 1 + (emberSurgeRank - 1) * 0.15 : 1.0;
+  const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult * surgeSkillMult * (isFlashSkill ? 1.25 : 1.0);
   const flashPoise = isFlashSkill ? 1.35 : 1.0;
   if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
@@ -1766,10 +1773,13 @@ export function damageEnemy(
     }
   }
 
-  if (ctx.riftBoons?.includes('boon_titan_poise')) poiseDmg *= 1.45;
-  if (ctx.riftBoons?.includes('boon_execute_edge') && e.hp <= e.maxHp * 0.45) dmg *= 1.38;
-  if (ctx.riftBoons?.includes('boon_vampiric') && attacker && attacker.hp < attacker.maxHp) {
-    attacker.hp = Math.min(attacker.maxHp, attacker.hp + 2);
+  const titanPoiseRank = Math.min(3, (ctx.riftBoons ?? []).filter((b) => b === 'boon_titan_poise').length);
+  if (titanPoiseRank > 0) poiseDmg *= 1 + 0.45 + (titanPoiseRank - 1) * 0.3;
+  const executeRank = Math.min(3, (ctx.riftBoons ?? []).filter((b) => b === 'boon_execute_edge').length);
+  if (executeRank > 0 && e.hp <= e.maxHp * 0.45) dmg *= 1 + 0.38 + (executeRank - 1) * 0.22;
+  const vampRank = Math.min(3, (ctx.riftBoons ?? []).filter((b) => b === 'boon_vampiric').length);
+  if (vampRank > 0 && attacker && attacker.hp < attacker.maxHp) {
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + 2 * vampRank);
   }
 
   // Host-Authoritative Online WebRTC: ONLY Clients emit enemy_hit (raw un-armored dmg) AND show crisp predicted damage numbers locally!
@@ -2068,6 +2078,9 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
         spawnHazard(ctx.chem, pr.x, pr.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
         ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
         ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: pr.isOilKeg ? 'KEG SMASHED!' : 'OIL JAR!', color: '#c48f5a', life: 0.75, maxLife: 0.75, scale: 0.92 });
+      } else if (pr.element === 'water' && pr.team !== 0) {
+        spawnHazard(ctx.chem, pr.x, pr.y, 1.9, 'water', 8, pr.team);
+        ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
       }
       ctx.projectiles.splice(i, 1);
       continue;
@@ -2081,6 +2094,9 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     if (tx < 2 || ty < 2 || tx >= WORLD_SIZE - 2 || ty >= WORLD_SIZE - 2 || !isTileWalkable(ctx.tiles[ty * WORLD_SIZE + tx])) {
       if (pr.element === 'oil') {
         spawnHazard(ctx.chem, pr.x, pr.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
+        ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
+      } else if (pr.element === 'water' && pr.team !== 0) {
+        spawnHazard(ctx.chem, pr.x, pr.y, 1.9, 'water', 8, pr.team);
         ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
       }
       spawnBurstParticles(ctx.particles, pr.x, pr.y, pr.color, 5, 1.5, true);

@@ -136,6 +136,20 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
     tactic: 'Lobs volatile Oil Jars before igniting — parry the jar back or ignite it beneath their squad!',
   },
   {
+    kind: 'silt_spitter',
+    name: 'Silt-Spitter Toad',
+    biome: 'The Flooded Mill',
+    sprite: 'enemy_silt_spitter_r_0',
+    tactic: 'Lobs conductive Water-Silt globs from the banks — electrify its own puddles with Storm-Sling or freeze them solid!',
+  },
+  {
+    kind: 'slag_hound',
+    name: 'Slag-Hound',
+    biome: 'The Sunken Kiln',
+    sprite: 'enemy_slag_hound_r_0',
+    tactic: 'Magma-proof flanker whose fiery pounce ignites Oil trails — counter with timed Parry or Frost Shatter!',
+  },
+  {
     kind: 'boss_matriarch',
     name: 'Mire-Matriarch',
     biome: 'The Flooded Mill',
