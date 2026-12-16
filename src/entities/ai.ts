@@ -753,13 +753,17 @@ function updateBespokeBossAI(
   // Speak brief atmospheric intro bark once on first engagement!
   if (!bossIntroSpoken.has(e.id) && d < 13) {
     bossIntroSpoken.add(e.id);
-    const intros: Partial<Record<EnemyEntity['kind'], string>> = {
-      boss_matriarch: 'The sluice waters churn—the Mire-Matriarch rises from the black silt!',
-      boss_vaelen: 'Captain Vaelen: “Oakhaven’s hearth is dead weight. Draw steel, Warden.”',
-      boss_revenant: 'Barrow Revenant: “Cold stone remembers what the Architect broke...”',
-      boss_vesper: 'Vesper: “One eternal Kiln saves the valley—step aside or burn with Oakhaven!”',
-    };
-    if (intros[e.kind]) ctx.onBossBark(intros[e.kind]!);
+    if (e.isRift) {
+      ctx.onBossBark(`The Ashen Rift fractures—an empowered ${e.name} tears into the Barrow!`);
+    } else {
+      const intros: Partial<Record<EnemyEntity['kind'], string>> = {
+        boss_matriarch: 'The sluice waters churn—the Mire-Matriarch rises from the black silt!',
+        boss_vaelen: 'Captain Vaelen: “Oakhaven’s hearth is dead weight. Draw steel, Warden.”',
+        boss_revenant: 'Barrow Revenant: “Cold stone remembers what the Architect broke...”',
+        boss_vesper: 'Vesper: “One eternal Kiln saves the valley—step aside or burn with Oakhaven!”',
+      };
+      if (intros[e.kind]) ctx.onBossBark(intros[e.kind]!);
+    }
   }
 
   // Phase II transition with bespoke mechanics & bark!

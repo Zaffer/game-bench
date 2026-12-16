@@ -615,15 +615,19 @@ export class GameUI {
     if (snap.pvp.active) {
       bottomHint = 'CRUCIBLE DUEL — Use stone pillars to block bolts, detonate oil barrels, and time directional Parries!';
     } else if (snap.activeBoss) {
-      const bk = snap.activeBoss.kind;
-      bottomHint =
-        bk === 'boss_matriarch'
-          ? 'MIRE-MATRIARCH — Turn the 3 aqueduct sluice valves to strip Silt Armor; dodge green Silt Dive rings!'
-          : bk === 'boss_vaelen'
-            ? 'CAPTAIN VAELEN — Bait his Charge into bastion walls to stagger; break his golden Parry Stance with Heavy Charge!'
-            : bk === 'boss_revenant'
-              ? 'BARROW REVENANT — Light all 3 Ward Braziers to dispel Spectral Veil; dash clear of Frost-Pillar rings!'
-              : 'ARCHITECT VESPER — Dodge the Furnace Beam; quench his Phase II Overheated Shield with Frost or Water!';
+      if (snap.activeBoss.isRift) {
+        bottomHint = 'RIFT ECHO — Empowered multi-phase Echo! Exploit active Rift Mutators & vanquish all Rift foes to draft an Ember Boon!';
+      } else {
+        const bk = snap.activeBoss.kind;
+        bottomHint =
+          bk === 'boss_matriarch'
+            ? 'MIRE-MATRIARCH — Turn the 3 aqueduct sluice valves to strip Silt Armor; dodge green Silt Dive rings!'
+            : bk === 'boss_vaelen'
+              ? 'CAPTAIN VAELEN — Bait his Charge into bastion walls to stagger; break his golden Parry Stance with Heavy Charge!'
+              : bk === 'boss_revenant'
+                ? 'BARROW REVENANT — Light all 3 Ward Braziers to dispel Spectral Veil; dash clear of Frost-Pillar rings!'
+                : 'ARCHITECT VESPER — Dodge the Furnace Beam; quench his Phase II Overheated Shield with Frost or Water!';
+      }
     }
     const hintEl = this.hudRoot.querySelector<HTMLElement>('#hud-bottom-hint');
     if (hintEl) hintEl.textContent = bottomHint;
@@ -1781,11 +1785,16 @@ export class GameUI {
                    )
                    .join('')}
                </div>`
-            : `<div class="item-card active">
-                 <div class="item-title">Unseal Rift Depth ${nextDepth}${nextDepth % 3 === 0 ? ` (★ RIFT ECHO: ${nextEcho.toUpperCase()}!)` : ''}</div>
-                 <div class="item-desc">Rolls live <b>Rift Mutators</b> (Storm-Squall, Oil-Seep, Volatile Elites, Ash-Haste) &amp; crowned <b>Affixed Elites</b> inside the Whispering Barrow. Every 3rd Depth summons an empowered multi-phase <b>Rift Echo Boss</b> dropping Boons &amp; Boss Relics!</div>
-                 <button class="btn btn-primary" id="rift-go">Begin Mutated Rift Trial</button>
-               </div>`
+            : !snap.story.barrowUnlocked
+              ? `<div class="item-card">
+                   <div class="item-title" style="color:#8ad8ff">❄ Rift Seal Held by the Barrow Revenant</div>
+                   <div class="item-desc">The Ashen Rift Obelisk inside the Whispering Barrow cannot be safely unsealed while the <b>Barrow Revenant</b> still haunts these flagstones. Ignite the 3 Ward Braziers and vanquish the Barrow Revenant first!</div>
+                 </div>`
+              : `<div class="item-card active">
+                   <div class="item-title">Unseal Rift Depth ${nextDepth}${nextDepth % 3 === 0 ? ` (★ RIFT ECHO: ${nextEcho.toUpperCase()}!)` : ''}</div>
+                   <div class="item-desc">Rolls live <b>Rift Mutators</b> (Storm-Squall, Oil-Seep, Volatile Elites, Ash-Haste) &amp; crowned <b>Affixed Elites</b> inside the Whispering Barrow. Every 3rd Depth summons an empowered multi-phase <b>Rift Echo Boss</b> dropping Boons &amp; Boss Relics!</div>
+                   <button class="btn btn-primary" id="rift-go">Begin Mutated Rift Trial</button>
+                 </div>`
         }
       `
       );

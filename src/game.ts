@@ -3158,7 +3158,13 @@ export class KindlefellGame {
   }
 
   private launchAshenRift(): void {
+    if (!this.story.barrowUnlocked) {
+      this.showToast('Vanquish the Barrow Revenant first to unseal the Ashen Rift!');
+      return;
+    }
     if (this.pvp.active) this.endPvpMatch();
+    // Clear any leftover Rift foes/hazards before unsealing the new Depth so waves never double-stack!
+    this.world.enemies = this.world.enemies.filter((e) => !e.isRift);
     const depth = this.story.riftDepth + 1;
     this.openModal(null);
     this.players.forEach((p, i) => {
@@ -3283,10 +3289,17 @@ export class KindlefellGame {
 
   private findActiveBoss(): EnemyEntity | null {
     const p0 = this.players[0];
+    let best: EnemyEntity | null = null;
+    let bestD = 18;
     for (const e of this.world.enemies) {
-      if (e.isBoss && e.hp > 0 && dist(p0.x, p0.y, e.x, e.y) < 18) return e;
+      if (!e.isBoss || e.hp <= 0) continue;
+      const d = dist(p0.x, p0.y, e.x, e.y);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
     }
-    return null;
+    return best;
   }
 
   private renderFrame(): void {
