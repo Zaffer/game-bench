@@ -107,6 +107,15 @@ body,
   border-radius: 3px;
 }
 
+.hud-ico {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin-right: 1px;
+}
+
 .hud-player-header {
   display: flex;
   justify-content: space-between;
@@ -1038,12 +1047,22 @@ body.colorblind-mode .sigil-cell.owner-1 {
   .hud-top-center {
     grid-column: 1 / -1;
     order: 3;
+    margin-top: 6px;
   }
   .hud-player-card {
     padding: 3px 6px;
     min-width: 146px;
   }
-  .hud-player-header {
+  .hud-ico {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin-right: 1px;
+}
+
+.hud-player-header {
     font-size: 10px;
     margin-bottom: 2px;
   }

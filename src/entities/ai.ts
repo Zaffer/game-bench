@@ -952,9 +952,9 @@ function updateBespokeBossAI(
     return;
   }
 
-  // Boss Arena Leashing! Keeps bosses inside their landmark arena (~17.5 tiles from home) instead of kiting across the valley!
+  // Tight Boss Arena Leashing (~10.5 tiles) keeps every boss framed squarely inside its signature landmark architecture!
   const homeDist = dist(e.x, e.y, e.homeX, e.homeY);
-  if (homeDist > 17.5) {
+  if (homeDist > 10.5) {
     steerWithWallAvoidance(ctx, e, e.homeX, e.homeY, e.speed * 1.25, dt, false);
     if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.04 * dt);
     return;

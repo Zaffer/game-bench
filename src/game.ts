@@ -1668,7 +1668,7 @@ export class KindlefellGame {
 
   private isNearOakhaven(): boolean {
     const p0 = this.players[0];
-    return !p0 || dist(p0.x, p0.y, 64, 64) <= 22;
+    return !p0 || dist(p0.x, p0.y, 64, 64) <= 18;
   }
 
   private tickNetworkSync(dt: number): void {
@@ -3036,8 +3036,9 @@ export class KindlefellGame {
     const shakeX = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
     const shakeY = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
 
-    const camX = this.modal === 'title' ? 66.2 : lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
-    const camY = this.modal === 'title' ? 62.2 : lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
+    // Frame Title Screen so the glowing Oakhaven Hearthfire & cozy cottage sit cleanly visible above/beside the menu!
+    const camX = this.modal === 'title' ? 63.4 : lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
+    const camY = this.modal === 'title' ? 66.0 : lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
 
     this.renderer.render({
       time: this.clock.elapsed,

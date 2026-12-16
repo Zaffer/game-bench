@@ -86,6 +86,7 @@ export function spawnPvpChampion(champId: string, slotSuffix = 0): EnemyEntity {
   return {
     id: `pvp_bot_${c.id}_${slotSuffix}`,
     kind: c.spriteKind,
+    customSprite: `enemy_${c.id}`,
     name: `${c.name}, ${c.title}`,
     isBoss: false,
     isPvpBot: true,

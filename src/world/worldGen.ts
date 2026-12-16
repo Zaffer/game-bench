@@ -333,8 +333,17 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
           const ty = ry + dy;
           if (tx <= 3 || ty <= 3 || tx >= size - 4 || ty >= size - 4) continue;
           const cur = tiles[idx(tx, ty)];
-          if (cur === 'water' || cur === 'mire') setTile(tx, ty, 'bridge');
-          else if (cur !== 'cobble' && cur !== 'barrow') setTile(tx, ty, 'road');
+          if (cur === 'water' || cur === 'mire') {
+            // Only place a real timber bridge when crossing an actual river/channel (at least 1 water neighbor), avoiding stray 1-tile doormats!
+            const waterNeighbors =
+              (tiles[idx(tx + 1, ty)] === 'water' || tiles[idx(tx + 1, ty)] === 'mire' ? 1 : 0) +
+              (tiles[idx(tx - 1, ty)] === 'water' || tiles[idx(tx - 1, ty)] === 'mire' ? 1 : 0) +
+              (tiles[idx(tx, ty + 1)] === 'water' || tiles[idx(tx, ty + 1)] === 'mire' ? 1 : 0) +
+              (tiles[idx(tx, ty - 1)] === 'water' || tiles[idx(tx, ty - 1)] === 'mire' ? 1 : 0);
+            setTile(tx, ty, waterNeighbors >= 1 ? 'bridge' : 'road');
+          } else if (cur !== 'cobble' && cur !== 'barrow') {
+            setTile(tx, ty, 'road');
+          }
         }
       }
     }
@@ -346,7 +355,16 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
   carveRoad(64, 64, 106, 88);
   carveRoad(64, 64, 62, 94);
 
-  // 3. Dedicated Walled Stone Crucible Arena (SE corner of Birchwoods at 86,110 — ZERO mob interference!)
+  // 3. Dedicated Walled Stone Crucible Arena (SE Birchwoods at 86,110 — uniform verdant grove apron, ZERO jagged basalt/water cuts!)
+  for (let dy = -12; dy <= 12; dy++) {
+    for (let dx = -12; dx <= 12; dx++) {
+      const ax = CRUCIBLE_CENTER.x + dx;
+      const ay = CRUCIBLE_CENTER.y + dy;
+      if (ax > 2 && ay > 2 && ax < size - 2 && ay < size - 2 && Math.hypot(dx, dy) <= 12.2) {
+        setTile(ax, ay, (Math.abs(dx + dy) % 3 === 0 ? 'autumn' : 'grass'));
+      }
+    }
+  }
   for (let dy = -7; dy <= 7; dy++) {
     for (let dx = -7; dx <= 7; dx++) {
       const ax = CRUCIBLE_CENTER.x + dx;
@@ -451,7 +469,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     [70, 70, 'SE Hearth Flank', null],
     [64, 71, 'South Plaza Gate', null],
     [54, 53, 'Outer NW Choke', null],
-    [74, 74, 'Outer SE Choke', null],
+    [72, 72, 'Outer SE Choke', null],
   ];
   defCoords.forEach(([dx, dy, label, starter], i) => {
     const startMax = starter === 'barricade' ? 280 : starter ? 160 : 160;
@@ -559,19 +577,19 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'oak_banner_1', kind: 'banner', x: 69.2, y: 61.2, solid: false, radius: 0.35 }
   );
 
-  // Landmark 1: The Flooded Mill (NW 24,26) — Framed with stone aqueduct sluice channels & paved mill courtyard!
-  for (let my = 22; my <= 26; my++) {
-    for (let mx = 20; mx <= 26; mx++) setTile(mx, my, 'cobble');
+  // Landmark 1: The Flooded Mill (NW 24,25) — Expansive paved Millstone Courtyard framed by Waterwheel, Sluice Aqueduct & Valves!
+  for (let my = 22; my <= 29; my++) {
+    for (let mx = 19; mx <= 28; mx++) setTile(mx, my, 'cobble');
   }
   for (let mx = 17; mx <= 29; mx++) {
     setTile(mx, 21, 'mire');
     setTile(mx, 22, 'cobble');
   }
-  for (let my = 20; my <= 32; my++) setTile(18, my, 'mire');
+  for (let my = 20; my <= 31; my++) setTile(18, my, 'mire');
   const valveSpots: Array<[number, number]> = [
-    [17, 22],
-    [29, 19],
-    [19, 32],
+    [19, 23],
+    [28, 22],
+    [20, 29],
   ];
   valveSpots.forEach(([vx, vy], i) => {
     setTile(vx, vy, 'cobble');
@@ -589,14 +607,14 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     });
   });
   props.push(
-    { id: 'mill_waterwheel', kind: 'waterwheel', x: 22, y: 22, solid: true, radius: 1.5 },
-    { id: 'mill_boulder_1', kind: 'boulder', x: 16, y: 26, solid: true, radius: 0.65 },
-    { id: 'mill_boulder_2', kind: 'boulder', x: 30, y: 27, solid: true, radius: 0.65 },
-    { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 24, solid: true, radius: 0.5, hp: 1 },
-    { id: 'mill_oil_2', kind: 'oilbarrel', x: 27, y: 28, solid: true, radius: 0.5, hp: 1 },
-    { id: 'mill_crate_1', kind: 'crate', x: 26, y: 22, solid: true, radius: 0.5, hp: 1 }
+    { id: 'mill_waterwheel', kind: 'waterwheel', x: 23.5, y: 21.8, solid: true, radius: 1.5 },
+    { id: 'mill_boulder_1', kind: 'boulder', x: 17.5, y: 26, solid: true, radius: 0.65 },
+    { id: 'mill_boulder_2', kind: 'boulder', x: 29.5, y: 27, solid: true, radius: 0.65 },
+    { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 25, solid: true, radius: 0.5, hp: 1 },
+    { id: 'mill_oil_2', kind: 'oilbarrel', x: 27, y: 26.5, solid: true, radius: 0.5, hp: 1 },
+    { id: 'mill_crate_1', kind: 'crate', x: 26.5, y: 22.5, solid: true, radius: 0.5, hp: 1 }
   );
-  enemies.push(createEnemy('boss_matriarch', 24, 26, 'sq_mill_boss'));
+  enemies.push(createEnemy('boss_matriarch', 24, 25.2, 'sq_mill_boss'));
   enemies.push(
     createEnemy('mire', 20, 30, 'sq_mill_1'),
     createEnemy('mire', 28, 22, 'sq_mill_1'),

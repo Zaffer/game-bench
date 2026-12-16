@@ -692,6 +692,19 @@ export class IsoRenderer {
             this.drawSprite(c, sp, sx + sway, sy);
             this.drawEmissive(em, sp, sx + sway, sy);
           }
+          // Cozy drifting pixel chimney smoke above Oakhaven cottages!
+          if (pr.kind === 'cottage') {
+            for (let k = 0; k < 3; k++) {
+              const ph = (st.time * 0.55 + k * 0.33 + pr.x * 0.1) % 1;
+              const smX = Math.round(sx + 15 + Math.sin(st.time * 1.8 + k * 2.1) * (2 + ph * 4));
+              const smY = Math.round(sy - 76 - ph * 18);
+              c.save();
+              c.globalAlpha = (1 - ph) * 0.52;
+              c.fillStyle = '#e8e2d8';
+              c.fillRect(smX, smY, ph > 0.5 ? 4 : 3, ph > 0.5 ? 3 : 2);
+              c.restore();
+            }
+          }
         },
       });
     }
@@ -858,7 +871,7 @@ export class IsoRenderer {
       if (!isOnScreen(sx, sy, 90)) continue;
       const side = e.facingX - e.facingY >= 0 ? 'r' : 'l';
       const ef = e.aiState === 'windup' || e.aiState === 'attack' ? 2 : Math.floor(e.animTime * 4.5) % 2;
-      const sp = enemySpriteName(e.kind, side, ef);
+      const sp = e.customSprite ? `${e.customSprite}_${side}_${ef}` : enemySpriteName(e.kind, side, ef);
       if (e.isBoss) {
         lights.push({
           sx,
@@ -1111,7 +1124,7 @@ export class IsoRenderer {
       return;
     }
 
-    // Organic feathered pixel tufts blending ALL natural terrain seams (road, mud, autumn, grass, crag, basalt)!
+    // Organic feathered multi-row dithered pixel tufts blending ALL natural terrain seams (dissolves 45° sawtooth edges!)
     const fringeColor = (nb: TileKind): string | null => {
       if (nb === kind || nb === 'wall' || nb === 'palisade' || nb === 'bridge') return null;
       if (nb === 'grass') return '#3d633d';
@@ -1122,14 +1135,32 @@ export class IsoRenderer {
       if (nb === 'basalt') return '#2e2736';
       return null;
     };
+    const drawDitheredSeam = (x0: number, y0: number, x1: number, y1: number, inX: number, inY: number, col: string) => {
+      ctx.fillStyle = col;
+      const count = 8;
+      for (let i = 1; i < count; i++) {
+        const t = i / count;
+        const bx = Math.round(lerp(x0, x1, t));
+        const by = Math.round(lerp(y0, y1, t));
+        const j = ((tx * 7 + ty * 13 + i * 5) % 3) - 1;
+        // Row 1 right on edge + Row 2 staggered organically 2-3px inward!
+        ctx.fillRect(bx, by + j, 3, 2);
+        if ((tx + ty + i) % 2 === 0) {
+          ctx.fillRect(bx + inX * 2, by + inY * 2 + j, 2, 2);
+        }
+        if ((tx * 3 + ty + i) % 3 === 0) {
+          ctx.fillRect(bx + inX * 4, by + inY * 3, 2, 1);
+        }
+      }
+    };
     const cN = fringeColor(nN);
     const cW = fringeColor(nW);
     const cS = fringeColor(nS);
     const cE = fringeColor(nE);
-    if (cN) drawPixelEdge(isoX + 1, isoY - 7, isoX + 14, isoY - 1, cN, 3, 3, 2);
-    if (cW) drawPixelEdge(isoX - 1, isoY - 7, isoX - 14, isoY - 1, cW, 3, 3, 2);
-    if (cS) drawPixelEdge(isoX - 13, isoY + 1, isoX - 1, isoY + 7, cS, 4, 2, 2);
-    if (cE) drawPixelEdge(isoX + 13, isoY + 1, isoX + 1, isoY + 7, cE, 4, 2, 2);
+    if (cN) drawDitheredSeam(isoX + 1, isoY - 7, isoX + 14, isoY - 1, -1, 1, cN);
+    if (cW) drawDitheredSeam(isoX - 1, isoY - 7, isoX - 14, isoY - 1, 1, 1, cW);
+    if (cS) drawDitheredSeam(isoX - 13, isoY + 1, isoX - 1, isoY + 7, 1, -1, cS);
+    if (cE) drawDitheredSeam(isoX + 13, isoY + 1, isoX + 1, isoY + 7, -1, -1, cE);
   }
 
   private drawHeldWeapon(

@@ -88,30 +88,37 @@ function makeTile(
 }
 
 function buildTiles(): void {
-  // Lush Painterly Meadow Grass (uniform PAL.grass2 border + organic grass-tuft clusters, clover & tiny wildflowers!)
+  // Lush Painterly Meadow Grass (rich clustered micro-texture across ALL 4 variants — ZERO flat 1-color slabs!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_grass_${v}`,
       (x, y) => {
+        const edge = Math.abs(x - 16) / 16 + Math.abs(y - 8) / 8 > 0.78;
+        if (edge) return PAL.grass2;
+        const h = hash2((x + v * 7) >> 1, (y + v * 5) >> 1, 210 + v * 31);
         if (v === 0) {
-          if ((x === 14 && y === 8) || (x === 15 && y === 7)) return PAL.grass3;
+          if (h > 0.82 && (x + y) % 2 === 0) return PAL.grass3;
+          if (h < 0.14) return PAL.grass1;
+          if ((x === 14 && y === 8) || (x === 15 && y === 7) || (x === 21 && y === 8)) return PAL.grass3;
           return PAL.grass2;
         }
         if (v === 1) {
           if ((x === 11 && y === 7) || (x === 12 && y === 6) || (x === 13 && y === 7) || (x === 19 && y === 9) || (x === 20 && y === 8)) return PAL.grass3;
-          if ((x === 12 && y === 8) || (x === 19 && y === 10)) return PAL.grass1;
+          if ((x === 12 && y === 8) || (x === 19 && y === 10) || h < 0.18) return PAL.grass1;
+          if (h > 0.85) return PAL.grass3;
           return PAL.grass2;
         }
         if (v === 2) {
-          if ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 17 && y === 9) || (x === 14 && y === 9)) return PAL.grass1;
-          if ((x === 15 && y === 7) || (x === 16 && y === 7)) return PAL.grass3;
-          if (x === 21 && y === 8) return PAL.grass4;
+          if ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 17 && y === 9) || (x === 14 && y === 9) || h < 0.16) return PAL.grass1;
+          if ((x === 15 && y === 7) || (x === 16 && y === 7) || (x === 21 && y === 8)) return PAL.grass4;
+          if (h > 0.8) return PAL.grass3;
           return PAL.grass2;
         }
-        // v === 3: delicate sunlit wildflower cluster + clover blades
+        // v === 3: delicate sunlit wildflower cluster + clover tufts
         if ((x === 14 && y === 7) || (x === 15 && y === 7)) return x === 14 ? PAL.autumn4 : PAL.cream;
+        if (x === 20 && y === 8) return PAL.autumn5;
         if ((x === 13 && y === 8) || (x === 15 && y === 8) || (x === 19 && y === 8) || (x === 18 && y === 9)) return PAL.grass4;
-        if ((x === 14 && y === 8) || (x === 20 && y === 9)) return PAL.grass1;
+        if ((x === 14 && y === 8) || (x === 20 && y === 9) || h < 0.18) return PAL.grass1;
         return PAL.grass2;
       },
       () => PAL.grass2,
@@ -119,32 +126,37 @@ function buildTiles(): void {
     );
   }
 
-  // Lush Warm Golden-Ochre Amber Birchwoods Floor (TRUE golden-russet autumn meadow + fallen amber leaf clusters + moss tufts — ZERO flat green!)
+  // Lush Warm Golden-Ochre Amber Birchwoods Floor (clustered fallen birch leaf carpets & moss flecks across ALL 4 variants!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_autumn_${v}`,
       (x, y) => {
-        // Warm mossy-autumn ochre base (PAL.autumn1) across all borders so seams vanish 100% while Amber Birchwoods glows warm autumn!
+        const edge = Math.abs(x - 16) / 16 + Math.abs(y - 8) / 8 > 0.78;
+        if (edge) return PAL.autumn1;
+        const h = hash2((x + v * 5) >> 1, (y + v * 3) >> 1, 310 + v * 29);
         if (v === 0) {
-          if ((x === 14 && y === 8) || (x === 15 && y === 7) || (x === 16 && y === 8)) return PAL.autumn2;
+          if (h > 0.8) return PAL.autumn2;
+          if (h < 0.14) return PAL.earth1;
+          if ((x === 14 && y === 8) || (x === 15 && y === 7) || (x === 16 && y === 8)) return PAL.autumn3;
           return PAL.autumn1;
         }
         if (v === 1) {
           if ((x === 11 && y === 7) || (x === 12 && y === 7) || (x === 13 && y === 8) || (x === 19 && y === 8) || (x === 20 && y === 8)) return PAL.autumn2;
-          if ((x === 12 && y === 6) || (x === 19 && y === 7)) return PAL.autumn3;
+          if ((x === 12 && y === 6) || (x === 19 && y === 7) || h > 0.86) return PAL.autumn3;
+          if (h < 0.15) return PAL.autumn0;
           return PAL.autumn1;
         }
         if (v === 2) {
-          // Fallen golden birch leaf drift + warm moss edge
           if ((x === 14 && y === 6) || (x === 15 && y === 7) || (x === 16 && y === 7) || (x === 17 && y === 8)) return PAL.autumn3;
           if ((x === 15 && y === 6) || (x === 17 && y === 7)) return PAL.autumn4;
-          if ((x === 12 && y === 9) || (x === 13 && y === 9) || (x === 14 && y === 9)) return PAL.grass1;
+          if ((x === 12 && y === 9) || (x === 13 && y === 9) || (x === 14 && y === 9) || h < 0.16) return PAL.grass1;
           return PAL.autumn1;
         }
-        // v === 3: sunlit amber & gold leaf pile
+        // v === 3: sunlit amber & gold leaf drift
         if ((x === 17 && y === 8) || (x === 18 && y === 8) || (x === 16 && y === 7)) return PAL.autumn4;
-        if ((x === 12 && y === 8) || (x === 13 && y === 8) || (x === 14 && y === 8)) return PAL.autumn2;
+        if ((x === 12 && y === 8) || (x === 13 && y === 8) || (x === 14 && y === 8) || h > 0.82) return PAL.autumn2;
         if (x === 18 && y === 7) return PAL.autumn5;
+        if (h < 0.14) return PAL.autumn0;
         return PAL.autumn1;
       },
       () => PAL.autumn1,
@@ -152,29 +164,32 @@ function buildTiles(): void {
     );
   }
 
-  // Smooth Frontier Footpath Road (uniform PAL.earth3 border + worn sunlit treads & smooth flat stepping cobbles!)
+  // Smooth Frontier Footpath Road (subtle worn tread texture, grit flecks & embedded flat stones across ALL 4 variants!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_road_${v}`,
       (x, y) => {
+        const edge = Math.abs(x - 16) / 16 + Math.abs(y - 8) / 8 > 0.78;
+        if (edge) return PAL.earth3;
+        const h = hash2((x + v * 3) >> 1, (y + v * 5) >> 1, 410 + v * 23);
         if (v === 0) {
-          if ((x === 15 && y === 8) || (x === 16 && y === 8)) return PAL.earth4;
+          if (h > 0.83) return PAL.earth4;
+          if (h < 0.14) return PAL.earth2;
           return PAL.earth3;
         }
         if (v === 1) {
           if ((x === 12 && y === 7) || (x === 13 && y === 7) || (x === 14 && y === 8) || (x === 18 && y === 9) || (x === 19 && y === 9)) return PAL.earth4;
-          if (x === 13 && y === 8) return PAL.earth2;
+          if (x === 13 && y === 8 || h < 0.16) return PAL.earth2;
           return PAL.earth3;
         }
         if (v === 2) {
-          // Smooth flat stepping pebble + soft shadow
           if ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 16 && y === 7)) return PAL.stone3;
-          if ((x === 15 && y === 9) || (x === 17 && y === 8)) return PAL.earth2;
+          if ((x === 15 && y === 9) || (x === 17 && y === 8) || h < 0.15) return PAL.earth2;
           if (x === 11 && y === 8) return PAL.stone2;
           return PAL.earth3;
         }
-        if ((x === 11 && y === 8) || (x === 12 && y === 9) || (x === 19 && y === 7) || (x === 20 && y === 8)) return PAL.earth2;
-        if ((x === 14 && y === 7) || (x === 15 && y === 7)) return PAL.earth4;
+        if ((x === 11 && y === 8) || (x === 12 && y === 9) || (x === 19 && y === 7) || (x === 20 && y === 8) || h < 0.16) return PAL.earth2;
+        if ((x === 14 && y === 7) || (x === 15 && y === 7) || h > 0.84) return PAL.earth4;
         return PAL.earth3;
       },
       () => PAL.earth3,
@@ -316,23 +331,25 @@ function buildTiles(): void {
     );
   }
 
-  // 4 Highland Stone Crag Variants
+  // 4 Highland Stone Crag Variants (calm weathered slate strata & heather moss — ZERO noisy diagonal gravel stripes!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_crag_${v}`,
       (x, y) => {
-        const h = hash2((x + v * 4) >> 1, (y + v * 3) >> 1, 800 + v * 17);
-        const ridge = Math.sin(x * 0.22 + y * 0.35 + v * 1.9);
-        if (h > 0.84 || ridge > 0.72) return PAL.stone3;
-        if (h < 0.22 || ridge < -0.68) return PAL.stone0;
+        const edge = Math.abs(x - 16) / 16 + Math.abs(y - 8) / 8 > 0.78;
+        if (edge) return PAL.stone1;
+        const h = hash2((x + v * 5) >> 2, (y + v * 3) >> 1, 800 + v * 17);
+        if (v === 2 && ((x >= 13 && x <= 16 && y === 8) || (x === 15 && y === 7))) return PAL.grass1;
+        if (h > 0.82) return PAL.stone2;
+        if (h < 0.16) return PAL.stone0;
         return PAL.stone1;
       },
-      (x, d) => (hash2(x >> 1, d, 801) > 0.5 ? PAL.stone1 : PAL.stone0),
-      () => PAL.inkCool
+      () => PAL.stone1,
+      () => PAL.stone0
     );
   }
 
-  // 4 Ancient Whispering Barrow Flagstone Variants (true 2:1 isometric slabs + frost moss!)
+  // 4 Ancient Whispering Barrow Flagstone Variants (softened weathered runic slabs + frost moss — ZERO harsh checkerboard!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_barrow_${v}`,
@@ -341,11 +358,11 @@ function buildTiles(): void {
         const dy = (y - 8) / 8;
         const iu = (dx + dy) * 0.5 + 0.5;
         const iv = (dy - dx) * 0.5 + 0.5;
-        const seam = iu < 0.09 || iv < 0.09 || Math.abs(iu - 0.5) < 0.05;
+        const seam = iu < 0.07 || iv < 0.07;
         const h = hash2((x + v * 5) >> 2, (y + v * 3) >> 2, 850 + v * 19);
-        if (seam) return v === 2 && h > 0.4 ? PAL.frost1 : PAL.stone0;
-        if (h > 0.78) return PAL.stone3;
-        if (h < 0.24) return PAL.stone1;
+        if (seam) return v === 2 && h > 0.45 ? PAL.frost1 : PAL.stone1;
+        if (v === 3 && x >= 14 && x <= 17 && y === 8) return PAL.frost2; // subtle ancient frost rune etching
+        if (h > 0.84) return PAL.stone3;
         return PAL.stone2;
       },
       () => PAL.stone1,
@@ -353,15 +370,17 @@ function buildTiles(): void {
     );
   }
 
-  // 4 Volcanic Sunken Kiln Basalt Variants
+  // 4 Volcanic Sunken Kiln Basalt Variants (deep charcoal volcanic stone + rare glowing ash fissures!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_basalt_${v}`,
       (x, y) => {
-        const h = hash2((x + v * 5) >> 1, (y + v * 3) >> 1, 900 + v * 29);
-        if (v === 3 && x === 15 && y === 8) return PAL.fire1;
+        const edge = Math.abs(x - 16) / 16 + Math.abs(y - 8) / 8 > 0.78;
+        if (edge) return PAL.stone0;
+        const h = hash2((x + v * 5) >> 2, (y + v * 3) >> 2, 900 + v * 29);
+        if (v === 3 && ((x === 15 && y === 8) || (x === 16 && y === 8))) return PAL.fire2;
         if (h > 0.82) return PAL.stone1;
-        if (h < 0.22) return PAL.ink;
+        if (h < 0.2) return PAL.inkWarm;
         return PAL.stone0;
       },
       () => PAL.inkWarm,
@@ -369,30 +388,48 @@ function buildTiles(): void {
     );
   }
 
+  // Organic Flowing Molten Magma (rich continuous glowing magma veins interlaced with dark volcanic crust!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
       (x, y) => {
-        const vein = Math.abs(Math.sin(x * 0.26 + y * 0.55 + f * 0.7));
-        if (vein < 0.13) return PAL.fire5;
-        if (vein < 0.23) return PAL.fire3;
-        if (vein < 0.34) return PAL.fire1;
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const flow = Math.sin(dx * 3.2 + Math.cos(dy * 3.0 + f * 2.09) * 1.4);
+        if (flow > 0.62) return PAL.fire5;
+        if (flow > 0.18) return PAL.fire3;
+        if (flow > -0.25) return PAL.fire1;
         return PAL.stone0;
       },
+      () => PAL.fire1,
       () => PAL.fire0,
-      () => PAL.ink,
       (x, y) => {
-        const vein = Math.abs(Math.sin(x * 0.26 + y * 0.55 + f * 0.7));
-        if (vein < 0.13) return PAL.fire5;
-        if (vein < 0.24) return PAL.fire2;
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const flow = Math.sin(dx * 3.2 + Math.cos(dy * 3.0 + f * 2.09) * 1.4);
+        if (flow > 0.62) return PAL.fire5;
+        if (flow > 0.15) return PAL.fire2;
         return PAL.clear;
       }
     );
   }
 
+  // Sculpted Timber Plank Bridge Deck with Dark Oak Side Curbs & Iron Nail Studs!
   makeTile(
     'tile_bridge_0',
-    (x, y) => ((x + y) % 5 === 0 ? PAL.earth1 : (x + y) % 5 === 1 ? PAL.earth4 : PAL.earth3),
+    (x, y) => {
+      const dx = (x - 16) / 16;
+      const dy = (y - 8) / 8;
+      const iu = (dx + dy) * 0.5 + 0.5;
+      const iv = (dy - dx) * 0.5 + 0.5;
+      if (iv < 0.12 || iv > 0.88) return PAL.earth1; // timber curb beams
+      const plank = Math.floor(iu * 6);
+      const frac = iu * 6 - plank;
+      if (frac < 0.16) return PAL.earth1;
+      if (frac < 0.34) return PAL.earth4;
+      if ((iv < 0.2 || iv > 0.8) && frac > 0.45 && frac < 0.65) return PAL.stone3; // iron nail studs
+      return PAL.earth3;
+    },
     () => PAL.earth2,
     () => PAL.earth1,
     undefined,
@@ -928,39 +965,63 @@ function buildEnemies(): void {
     65
   );
 
+  // SCULPTED CAPTAIN VAELEN — Armored Iron-Covenant Warlord Knight in Heroic 3/4 Stance!
   mkPair(
     'boss_vaelen',
     (f, c, em) => {
       const isAtk = f === 2;
       const b = isAtk ? -3 : f;
-      for (let y = 0; y < 38; y++) {
-        const sp = Math.floor(y * 0.35);
-        c.rect(20 - sp, 22 + y + b, 26 + sp * 2, 1, y < 10 ? PAL.crimson2 : y < 24 ? PAL.crimson1 : PAL.crimson0);
+      // Billowing crimson war-cloak sweeping cleanly behind (asymmetrical 3/4 cape, NOT a flat trapezoid!)
+      for (let y = 0; y < 34; y++) {
+        const sway = Math.round(Math.sin(y * 0.18 + f) * 1.5);
+        const left = 17 - Math.floor(y * 0.28) + sway;
+        const width = 22 + Math.floor(y * 0.42);
+        c.rect(left, 23 + y + b, width, 1, y > 30 ? PAL.gold2 : y < 10 ? PAL.crimson2 : y < 22 ? PAL.crimson1 : PAL.crimson0);
       }
-      c.rect(23, 46, 7, 18, PAL.stone0);
-      c.rect(25, 46, 3, 16, PAL.stone3);
-      c.rect(36, 46, 7, 18, PAL.stone0);
-      c.rect(38, 46, 3, 16, PAL.stone3);
-      shadedEllipse(c, 33, 34 + b, 12, 14, PAL.stone0, PAL.stone1, PAL.stone3, PAL.stone4);
-      c.rect(23, 25 + b, 20, 3, PAL.gold3);
-      c.rect(31, 25 + b, 4, 18, PAL.gold2);
-      shadedEllipse(c, 19, 27 + b, 6.5, 5.5, PAL.stone0, PAL.gold1, PAL.gold3);
-      shadedEllipse(c, 47, 27 + b, 6.5, 5.5, PAL.stone0, PAL.gold1, PAL.gold3);
-      shadedEllipse(c, 33, 17 + b, 6.5, 7, PAL.stone0, PAL.stone2, PAL.stone4);
-      c.rect(30, 7 + b, 6, 8, PAL.crimson2);
-      c.rect(29, 17 + b, 8, 2, PAL.fire4);
-      em.rect(29, 17 + b, 8, 2, isAtk ? PAL.fire5 : PAL.fire4);
+      // Fluted steel greaves & armored war-boots in wide combat stance
+      c.rect(22, 46, 7, 17, PAL.stone0);
+      c.rect(24, 46, 3, 15, PAL.stone3);
+      c.rect(23, 52, 5, 2, PAL.gold2); // knee cop
+      c.rect(37, 45, 7, 18, PAL.stone0);
+      c.rect(39, 45, 3, 16, PAL.stone3);
+      c.rect(38, 51, 5, 2, PAL.gold2);
+      // Sculpted steel cuirass + layered iron tassets + gilded warlord cross-baldric
+      c.rect(24, 24 + b, 19, 21, PAL.stone1);
+      c.rect(26, 25 + b, 11, 18, PAL.stone3);
+      c.rect(27, 26 + b, 5, 13, PAL.stone4);
+      c.rect(23, 41 + b, 21, 5, PAL.stone2); // armored waist tassets
+      c.line(24, 25 + b, 42, 42 + b, PAL.gold2);
+      c.line(25, 25 + b, 43, 42 + b, PAL.gold3);
+      // Angular beveled steel-and-brass pauldrons (ZERO yellow circle balls!)
+      c.rect(14, 23 + b, 11, 7, PAL.stone2);
+      c.rect(15, 22 + b, 9, 3, PAL.stone4);
+      c.rect(14, 29 + b, 11, 2, PAL.gold2);
+      c.rect(42, 23 + b, 11, 7, PAL.stone2);
+      c.rect(43, 22 + b, 9, 3, PAL.stone4);
+      c.rect(42, 29 + b, 11, 2, PAL.gold2);
+      // Horned Greathelm + Sweeping Crimson Horsehair Crest + Blazing Visor Slit
+      c.rect(28, 12 + b, 11, 11, PAL.stone2);
+      c.rect(29, 13 + b, 6, 9, PAL.stone4);
+      c.line(28, 13 + b, 22, 6 + b, PAL.stone4); // left helm horn
+      c.line(39, 13 + b, 45, 6 + b, PAL.stone4); // right helm horn
+      for (let p = 0; p < 12; p++) {
+        c.rect(31 - Math.floor(p * 0.45), 6 + Math.floor(p * 0.5) + b, 5, 3, p < 5 ? PAL.crimson3 : PAL.crimson2);
+      }
+      c.rect(30, 17 + b, 8, 2, PAL.fire4);
+      em.rect(30, 17 + b, 8, 2, isAtk ? PAL.fire5 : PAL.fire4);
+      // Massive Ember-Forged Two-Handed Greatsword (dramatic overhead windup on f===2!)
       if (isAtk) {
-        // Greatsword raised dramatically high & blazing bright gold-crimson!
-        c.line(42, 26 + b, 10, 4, PAL.stone5);
-        c.line(43, 26 + b, 11, 4, PAL.fire4);
-        c.line(44, 26 + b, 12, 4, PAL.fire3);
-        em.line(43, 25 + b, 11, 4, PAL.fire5);
+        c.line(43, 25 + b, 10, 4, PAL.stone5);
+        c.line(44, 25 + b, 11, 4, PAL.fire4);
+        c.line(45, 25 + b, 12, 4, PAL.fire3);
+        c.rect(37, 21 + b, 9, 3, PAL.gold3);
+        em.line(44, 24 + b, 11, 4, PAL.fire5);
       } else {
-        c.line(48, 44 + b, 64, 8 + b, PAL.stone5);
-        c.line(49, 44 + b, 65, 8 + b, PAL.fire3);
-        c.line(50, 44 + b, 66, 8 + b, PAL.fire2);
-        em.line(49, 42 + b, 65, 8 + b, PAL.fire3);
+        c.line(48, 42 + b, 63, 7 + b, PAL.stone5);
+        c.line(49, 42 + b, 64, 7 + b, PAL.fire4);
+        c.line(50, 42 + b, 65, 7 + b, PAL.fire2);
+        c.rect(45, 38 + b, 8, 3, PAL.gold3);
+        em.line(49, 40 + b, 64, 7 + b, PAL.fire3);
       }
     },
     68,
@@ -968,30 +1029,65 @@ function buildEnemies(): void {
     65
   );
 
+  // SCULPTED BARROW REVENANT — Haunting Spectral Lich Sovereign with Ribcage Frost-Core & Crescent Scythe!
   mkPair(
     'boss_revenant',
     (f, c, em) => {
-      const fl = f === 1 ? -3 : 0;
-      for (let y = 0; y < 34; y++) {
-        const sp = Math.floor(y * 0.3);
-        c.rect(22 - sp, 24 + y + fl, 24 + sp * 2, 1, y < 10 ? PAL.frost2 : y < 22 ? PAL.frost1 : PAL.frost0);
+      const isAtk = f === 2;
+      const fl = isAtk ? -4 : f === 1 ? -2 : 0;
+      // Tattered floating spectral shroud with ragged wisps tapering into mist (ZERO snowman oval!)
+      for (let y = 0; y < 38; y++) {
+        const half = 9 + Math.floor(y * 0.24);
+        const col = y < 12 ? PAL.stone1 : y < 26 ? PAL.frost0 : PAL.inkCool;
+        if (y > 28) {
+          // Ragged tattered cloak hems
+          for (let x = 34 - half; x <= 34 + half; x++) {
+            if ((x + y) % 5 !== 0 && hash2(x >> 1, y >> 1, 777) > 0.28) c.px(x, 24 + y + fl, col);
+          }
+        } else {
+          c.rect(34 - half, 24 + y + fl, half * 2, 1, col);
+        }
       }
-      shadedEllipse(c, 34, 34 + fl, 11, 10, PAL.frost0, PAL.frost1, PAL.frost3);
-      shadedEllipse(c, 34, 17 + fl, 7.5, 8, PAL.frost1, PAL.frost2, PAL.frost4);
-      c.rect(26, 7 + fl, 3, 7, PAL.gold2);
-      c.rect(32, 4 + fl, 4, 10, PAL.gold3);
-      c.rect(39, 7 + fl, 3, 7, PAL.gold2);
-      c.rect(29, 16 + fl, 3, 2, PAL.frost4);
-      c.rect(36, 16 + fl, 3, 2, PAL.frost4);
-      em.rect(29, 16 + fl, 3, 2, PAL.frost4);
-      em.rect(36, 16 + fl, 3, 2, PAL.frost4);
+      // Ancient tarnished shoulder mantle + exposed glowing frost ribcage & soul heart
+      c.rect(20, 23 + fl, 28, 5, PAL.stone2);
+      c.rect(22, 22 + fl, 24, 2, PAL.frost3);
+      for (let r = 0; r < 4; r++) {
+        c.rect(27, 29 + r * 3 + fl, 14, 2, PAL.frost2);
+        c.rect(31, 29 + r * 3 + fl, 6, 2, PAL.frost4);
+      }
+      em.ellipse(34, 34 + fl, 4.5, 6, isAtk ? PAL.frost4 : PAL.frost3);
+      // Hollow skeletal hood + jagged tarnished-gold & ice sovereign crown + piercing glacial eyes
+      c.rect(26, 11 + fl, 16, 12, PAL.stone0);
+      c.rect(28, 12 + fl, 12, 10, PAL.inkCool);
+      c.rect(29, 13 + fl, 10, 7, PAL.frost2);
+      c.rect(30, 15 + fl, 3, 2, PAL.frost4);
+      c.rect(36, 15 + fl, 3, 2, PAL.frost4);
+      em.rect(30, 15 + fl, 3, 2, PAL.frost4);
+      em.rect(36, 15 + fl, 3, 2, PAL.frost4);
+      // Jagged 3-spire lich crown
+      c.rect(26, 6 + fl, 3, 6, PAL.gold2);
+      c.rect(32, 3 + fl, 4, 9, PAL.gold3);
+      c.rect(39, 6 + fl, 3, 6, PAL.gold2);
+      // Crescent Glacial Frost-Scythe sweeping dramatically on f===2!
+      if (isAtk) {
+        c.line(22, 34 + fl, 58, 10 + fl, PAL.stone3);
+        c.line(58, 10 + fl, 44, 4 + fl, PAL.frost4);
+        c.line(58, 11 + fl, 40, 8 + fl, PAL.frost3);
+        em.line(58, 10 + fl, 42, 6 + fl, PAL.frost4);
+      } else {
+        c.line(50, 56 + fl, 56, 10 + fl, PAL.stone3);
+        c.line(56, 10 + fl, 42, 6 + fl, PAL.frost4);
+        c.line(56, 11 + fl, 44, 12 + fl, PAL.frost3);
+        em.line(56, 10 + fl, 43, 8 + fl, PAL.frost4);
+      }
+      // Orbiting diamond frost-shards
       for (const [cx, cy] of [
-        [10, 24 - fl],
-        [58, 28 + fl],
-        [14, 44 + fl],
+        [12, 24 - fl],
+        [15, 42 + fl],
       ]) {
-        shadedEllipse(c, cx, cy, 4, 7, PAL.frost1, PAL.frost3, PAL.frost4);
-        em.ellipse(cx, cy, 3, 5.5, PAL.frost4);
+        c.line(cx, cy - 5, cx, cy + 5, PAL.frost4);
+        c.rect(cx - 2, cy - 2, 5, 4, PAL.frost3);
+        em.rect(cx - 1, cy - 3, 3, 6, PAL.frost4);
       }
     },
     68,
@@ -999,42 +1095,138 @@ function buildEnemies(): void {
     65
   );
 
+  // SCULPTED ARCHITECT VESPER — Monumental Brass-and-Obsidian Furnace Seraph with Articulated Pinions!
   mkPair(
     'boss_vesper',
     (f, c, em) => {
-      const fl = f === 1 ? -2 : 0;
-      for (let w = 0; w < 3; w++) {
-        c.line(20, 30 + w * 5 + fl, 4 + w * 2, 12 + w * 8 + fl, PAL.gold2);
-        c.line(20, 31 + w * 5 + fl, 4 + w * 2, 13 + w * 8 + fl, PAL.fire3);
-        c.line(48, 30 + w * 5 + fl, 64 - w * 2, 12 + w * 8 + fl, PAL.gold2);
-        c.line(48, 31 + w * 5 + fl, 64 - w * 2, 13 + w * 8 + fl, PAL.fire3);
-        em.line(18, 30 + w * 5 + fl, 5 + w * 2, 13 + w * 8 + fl, PAL.fire3);
-        em.line(50, 30 + w * 5 + fl, 63 - w * 2, 13 + w * 8 + fl, PAL.fire3);
+      const isAtk = f === 2;
+      const fl = isAtk ? -3 : f === 1 ? -2 : 0;
+      // Articulated layered brass-and-flame mechanical seraph pinions (sculpted feathered wings, ZERO stick lines!)
+      for (let w = 0; w < 4; w++) {
+        const wy = 24 + w * 5 + fl;
+        const reach = 18 - w * 2 + (isAtk ? 4 : 0);
+        // Left wing feathers
+        c.line(22, wy, 22 - reach, wy - 10 + w * 2, PAL.gold2);
+        c.line(22, wy + 1, 22 - reach, wy - 9 + w * 2, PAL.fire3);
+        c.line(22, wy + 2, 22 - reach + 3, wy - 7 + w * 2, PAL.fire1);
+        em.line(20, wy, 22 - reach, wy - 9 + w * 2, isAtk ? PAL.fire5 : PAL.fire3);
+        // Right wing feathers
+        c.line(46, wy, 46 + reach, wy - 10 + w * 2, PAL.gold2);
+        c.line(46, wy + 1, 46 + reach, wy - 9 + w * 2, PAL.fire3);
+        c.line(46, wy + 2, 46 + reach - 3, wy - 7 + w * 2, PAL.fire1);
+        em.line(48, wy, 46 + reach, wy - 9 + w * 2, isAtk ? PAL.fire5 : PAL.fire3);
       }
-      for (let y = 0; y < 40; y++) {
-        const sp = Math.floor(y * 0.32);
-        c.rect(22 - sp, 24 + y + fl, 24 + sp * 2, 1, y < 12 ? PAL.stone0 : PAL.inkWarm);
+      // Sculpted obsidian architect mantle with gilded filigree trim & armored greaves
+      for (let y = 0; y < 38; y++) {
+        const half = 11 + Math.floor(y * 0.24);
+        const col = y > 34 ? PAL.gold2 : y < 12 ? PAL.stone1 : PAL.inkWarm;
+        c.rect(34 - half, 25 + y + fl, half * 2, 1, col);
       }
-      c.rect(22, 24 + fl, 24, 5, PAL.gold2);
-      c.rect(24, 24 + fl, 20, 2, PAL.gold3);
-      shadedEllipse(c, 34, 38 + fl, 7, 8, PAL.fire1, PAL.fire2, PAL.fire4, PAL.fire5);
-      em.ellipse(34, 38 + fl, 6.5, 7.5, PAL.fire3);
-      em.ellipse(34, 38 + fl, 3.5, 4.5, PAL.fire5);
-      c.ellipse(34, 15 + fl, 11, 11, PAL.gold1);
-      c.ellipse(34, 15 + fl, 9, 9, PAL.inkWarm);
-      shadedEllipse(c, 34, 16 + fl, 7, 8, PAL.gold1, PAL.gold2, PAL.gold3, PAL.fire5);
-      c.rect(30, 15 + fl, 3, 2, PAL.blight4);
-      c.rect(36, 15 + fl, 3, 2, PAL.blight4);
-      em.rect(30, 15 + fl, 3, 2, PAL.blight4);
-      em.rect(36, 15 + fl, 3, 2, PAL.blight4);
+      c.rect(25, 25 + fl, 18, 36, PAL.stone0);
+      c.rect(22, 23 + fl, 24, 5, PAL.gold2); // gilded collar yoke
+      c.rect(24, 23 + fl, 20, 2, PAL.gold3);
+      // Caged molten crucible heart behind vertical wrought-iron ribs!
+      shadedEllipse(c, 34, 39 + fl, 7.5, 8.5, PAL.fire1, PAL.fire3, PAL.fire5);
+      c.rect(30, 32 + fl, 2, 14, PAL.stone0);
+      c.rect(36, 32 + fl, 2, 14, PAL.stone0);
+      em.ellipse(34, 39 + fl, 6, 7.5, PAL.fire3);
+      em.ellipse(34, 39 + fl, 3, 4.5, PAL.fire5);
+      // Ornate Horned Brass Foundry Mask + Radiant Halo Crown
+      c.ellipse(34, 14 + fl, 12, 11, PAL.gold1);
+      c.ellipse(34, 14 + fl, 10, 9, PAL.inkWarm);
+      c.rect(28, 10 + fl, 12, 12, PAL.gold2);
+      c.rect(30, 11 + fl, 8, 10, PAL.gold3);
+      c.line(27, 11 + fl, 22, 4 + fl, PAL.gold3); // brass foundry horns
+      c.line(41, 11 + fl, 46, 4 + fl, PAL.gold3);
+      c.rect(30, 15 + fl, 3, 2, PAL.fire5);
+      c.rect(35, 15 + fl, 3, 2, PAL.fire5);
+      em.rect(30, 15 + fl, 3, 2, PAL.fire5);
+      em.rect(35, 15 + fl, 3, 2, PAL.fire5);
+      // Imposing Furnace-Scepter blazing brightly on f===2!
       c.line(54, 58 + fl, 58, 12 + fl, PAL.gold2);
-      shadedEllipse(c, 58, 10 + fl, 5.5, 5.5, PAL.blight1, PAL.blight3, PAL.fire4);
-      em.ellipse(58, 10 + fl, 5, 5, PAL.fire4);
+      c.rect(54, 10 + fl, 8, 3, PAL.gold3);
+      shadedEllipse(c, 58, 9 + fl, 5.5, 5.5, PAL.fire2, PAL.fire4, PAL.fire5);
+      em.ellipse(58, 9 + fl, isAtk ? 6.5 : 4.5, isAtk ? 6.5 : 4.5, isAtk ? PAL.fire5 : PAL.fire4);
     },
     68,
     74,
     66
   );
+
+  // 4 BESPOKE CRUCIBLE PVP CHAMPION SPRITES (unique armor, cloaks, plumes & silhouettes — ZERO recycled trash-mob art!)
+  mkPair('enemy_champ_aldric', (f, c, em) => {
+    const b = f === 2 ? -2 : f;
+    // Flowing royal sapphire duelist cape + gleaming silver-trimmed plate + plumed knight helm!
+    for (let y = 0; y < 18; y++) c.rect(9 - Math.floor(y * 0.14), 16 + y + b, 14 + Math.floor(y * 0.2), 1, y < 7 ? PAL.cobalt2 : PAL.cobalt1);
+    c.rect(13, 29, 4, 8, PAL.stone1);
+    c.rect(20, 29, 4, 8, PAL.stone1);
+    c.rect(12, 16 + b, 13, 14, PAL.stone3);
+    c.rect(14, 17 + b, 6, 12, PAL.stone5);
+    c.rect(12, 24 + b, 13, 2, PAL.gold3);
+    // Heraldic tower kite shield (cobalt & gold!)
+    c.rect(6, 16 + b, 7, 14, PAL.cobalt2);
+    c.rect(7, 17 + b, 5, 12, PAL.gold3);
+    c.rect(8, 18 + b, 3, 10, PAL.cobalt1);
+    // Silver knight helm + billowing azure plume
+    shadedEllipse(c, 18, 11 + b, 5, 5, PAL.stone2, PAL.stone4, PAL.stone5);
+    c.rect(16, 4 + b, 4, 5, PAL.cobalt3);
+    c.rect(16, 11 + b, 6, 2, PAL.gold3);
+    em.px(19, 11 + b, PAL.gold3);
+    // Gleaming duelist Ashblade
+    c.line(25, 25 + b, f === 2 ? 16 : 33, f === 2 ? 6 : 9 + b, PAL.stone5);
+    em.line(26, 23 + b, f === 2 ? 17 : 33, f === 2 ? 7 : 9 + b, PAL.frost4);
+  });
+
+  mkPair('enemy_champ_nyx', (f, c, em) => {
+    const b = f === 2 ? -2 : f;
+    // Sleek crimson-and-obsidian hooded Cinder-Assassin with twin glowing curved daggers!
+    c.rect(12, 28, 3, 8, PAL.inkWarm);
+    c.rect(19, 28, 3, 8, PAL.inkWarm);
+    for (let y = 0; y < 14; y++) c.rect(11 - Math.floor(y * 0.15), 16 + y + b, 12 + Math.floor(y * 0.3), 1, y < 5 ? PAL.crimson2 : PAL.inkWarm);
+    c.rect(12, 21 + b, 11, 2, PAL.fire3); // ember sash
+    shadedEllipse(c, 18, 11 + b, 5, 5, PAL.crimson0, PAL.crimson1, PAL.crimson2);
+    c.rect(15, 11 + b, 6, 2, PAL.fire4);
+    em.rect(15, 11 + b, 6, 2, PAL.fire5);
+    // Twin blazing curved Ember-Knives
+    c.line(8, 24 + b, 3, 17 + b, PAL.fire4);
+    c.line(27, 24 + b, 33, f === 2 ? 13 : 18 + b, PAL.fire4);
+    em.line(8, 24 + b, 3, 17 + b, PAL.fire4);
+    em.line(27, 24 + b, 33, f === 2 ? 13 : 18 + b, PAL.fire5);
+  });
+
+  mkPair('enemy_champ_orla', (f, c, em) => {
+    const b = f === 2 ? -2 : f;
+    // Feathered ranger hat, forest-green storm-cloak & glowing runic Storm-Sling crossbow!
+    c.rect(13, 29, 3, 8, PAL.earth1);
+    c.rect(19, 29, 3, 8, PAL.earth1);
+    for (let y = 0; y < 15; y++) c.rect(12 - Math.floor(y * 0.15), 16 + y + b, 12 + Math.floor(y * 0.28), 1, y < 6 ? PAL.grass2 : PAL.grass1);
+    c.line(13, 17 + b, 22, 27 + b, PAL.earth4); // quiver strap
+    shadedEllipse(c, 18, 12 + b, 4.5, 4.5, PAL.skin1, PAL.skin2, PAL.skin3);
+    c.rect(10, 8 + b, 16, 2, PAL.earth2); // wide ranger hat brim
+    c.rect(14, 5 + b, 8, 4, PAL.grass2);
+    c.line(21, 5 + b, 25, 2 + b, PAL.frost4); // bright storm feather!
+    // Glowing runic Storm-Sling
+    c.rect(23, 20 + b, 9, 3, PAL.earth3);
+    c.rect(29, 16 + b, 2, 11, PAL.frost3);
+    em.rect(29, 17 + b, 2, 9, PAL.frost4);
+  });
+
+  mkPair('enemy_champ_vex', (f, c, em) => {
+    const b = f === 2 ? -2 : f;
+    // Frost-forged heavy ironclad Warden Halberdier with fur mantle & crystalline poleaxe!
+    c.rect(12, 29, 4, 8, PAL.stone0);
+    c.rect(20, 29, 4, 8, PAL.stone0);
+    c.rect(11, 16 + b, 14, 14, PAL.stone1);
+    c.rect(13, 17 + b, 8, 11, PAL.frost1);
+    c.rect(10, 15 + b, 16, 4, PAL.cream); // snow-wolf fur shoulder mantle!
+    shadedEllipse(c, 18, 10 + b, 5, 5, PAL.stone1, PAL.frost2, PAL.frost3);
+    c.rect(16, 10 + b, 6, 2, PAL.frost4);
+    em.rect(16, 10 + b, 6, 2, PAL.frost4);
+    // Towering Frost-Halberd
+    c.line(26, 35, f === 2 ? 12 : 31, 4 + b, PAL.earth3);
+    c.rect(f === 2 ? 10 : 28, 5 + b, 7, 6, PAL.frost3);
+    em.rect(f === 2 ? 11 : 29, 6 + b, 5, 4, PAL.frost4);
+  });
 
   // Bespoke Sunken Kiln Volcanic Enemies: Cinder-Golem & Ash-Slinger!
   mkPair(
@@ -1229,80 +1421,75 @@ function buildPetsAndNPCs(): void {
     if (f === 1) em.rect(31, hy + 1 + b, 2, 2, PAL.fire4);
   });
 
+  // SCULPTED 3/4 ISOMETRIC OAKHAVEN NPCS (grounded silhouettes, warm clothing folds & living props!)
   mkNpc('mira', (f, c) => {
     const b = f;
-    // Tapered ranger boots & layered indigo surveyor cloak
-    c.rect(13, 31, 3, 8, PAL.earth1);
-    c.rect(19, 31, 3, 8, PAL.earth1);
-    for (let y = 0; y < 15; y++)
-      c.rect(13 - Math.floor(y * 0.16), 17 + y + b, 10 + Math.floor(y * 0.32), 1, y < 5 ? PAL.cobalt2 : PAL.cobalt1);
-    // Rounded ranger capelet & diagonal leather cross-strap
-    shadedEllipse(c, 18, 19 + b, 7.5, 3, PAL.cobalt1, PAL.cobalt2, PAL.cobalt3);
-    c.line(13, 18 + b, 22, 28 + b, PAL.earth4);
-    // Slim arms
-    c.rect(10, 20 + b, 3, 7, PAL.cobalt2);
-    c.rect(23, 20 + b, 3, 7, PAL.cobalt2);
-    // Sculpted auburn hair + warm face
-    shadedEllipse(c, 18, 11 + b, 5, 5, PAL.autumn0, PAL.autumn2, PAL.autumn3);
-    shadedEllipse(c, 18, 12 + b, 3.2, 3, PAL.skin1, PAL.skin2, PAL.skin3);
-    c.px(16, 12 + b, PAL.ink);
-    c.px(19, 12 + b, PAL.ink);
-    // Rolled surveyor parchment map
-    c.rect(24, 21 + b, 6, 7, PAL.cream);
-    c.rect(25, 23 + b, 4, 1, PAL.earth2);
-    c.rect(25, 25 + b, 3, 1, PAL.crimson2);
+    // 3/4 stance ranger boots & layered indigo surveyor cloak
+    c.rect(12, 31, 4, 8, PAL.earth1);
+    c.rect(19, 30, 4, 9, PAL.earth0);
+    for (let y = 0; y < 16; y++)
+      c.rect(12 - Math.floor(y * 0.14), 17 + y + b, 11 + Math.floor(y * 0.28), 1, y < 5 ? PAL.cobalt2 : y < 11 ? PAL.cobalt1 : PAL.inkCool);
+    shadedEllipse(c, 17, 19 + b, 7.5, 3.2, PAL.cobalt1, PAL.cobalt2, PAL.cobalt3);
+    c.line(12, 18 + b, 22, 28 + b, PAL.earth4); // surveyor leather baldric
+    c.px(17, 23 + b, PAL.gold3); // brass compass clasp
+    // Expressive 3/4 auburn braid + warm face
+    shadedEllipse(c, 17, 11 + b, 5.2, 5, PAL.autumn0, PAL.autumn2, PAL.autumn3);
+    c.rect(11, 13 + b, 3, 7, PAL.autumn1); // flowing side braid
+    shadedEllipse(c, 19, 12 + b, 3.2, 3, PAL.skin1, PAL.skin2, PAL.skin3);
+    c.px(18, 12 + b, PAL.ink);
+    c.px(21, 12 + b, PAL.ink);
+    // Unrolled frontier parchment chart held out
+    c.rect(23, 20 + b, 7, 8, PAL.cream);
+    c.rect(23, 20 + b, 7, 1, PAL.earth3);
+    c.rect(24, 22 + b, 5, 1, PAL.earth2);
+    c.rect(24, 25 + b, 4, 1, PAL.crimson2);
   });
 
   mkNpc('orin', (f, c, em) => {
     const b = f;
-    // Layered archivist robe + gold stole
-    for (let y = 0; y < 21; y++)
-      c.rect(12 - Math.floor(y * 0.16), 18 + y + b, 12 + Math.floor(y * 0.32), 1, y < 7 ? PAL.autumn1 : PAL.earth2);
-    c.rect(16, 19 + b, 4, 18, PAL.gold2);
-    c.rect(17, 19 + b, 2, 18, PAL.gold3);
-    // Sleeved arms
-    c.rect(9, 19 + b, 4, 9, PAL.earth2);
-    c.rect(23, 19 + b, 4, 9, PAL.earth2);
-    // Hooded sage head & long flowing beard
-    shadedEllipse(c, 18, 12 + b, 5.5, 5, PAL.earth1, PAL.autumn1, PAL.skin2);
-    c.rect(15, 10 + b, 6, 4, PAL.skin2);
-    c.px(16, 11 + b, PAL.ink);
-    c.px(19, 11 + b, PAL.ink);
-    c.rect(14, 14 + b, 8, 7, PAL.cream);
-    c.rect(15, 19 + b, 6, 2, PAL.stone4);
-    // Glowing brass lantern staff
+    // Warm 3/4 archivist sage mantle with hood folds & gilded stole
+    for (let y = 0; y < 22; y++)
+      c.rect(11 - Math.floor(y * 0.14), 18 + y + b, 13 + Math.floor(y * 0.28), 1, y < 7 ? PAL.autumn1 : y < 15 ? PAL.earth2 : PAL.earth1);
+    c.rect(17, 19 + b, 4, 19, PAL.gold2);
+    c.rect(18, 19 + b, 2, 19, PAL.gold3);
+    c.rect(9, 20 + b, 4, 9, PAL.earth1);
+    c.rect(23, 20 + b, 4, 9, PAL.earth2);
+    // Expressive sage hood + flowing white beard + soft crinkled eyes
+    shadedEllipse(c, 17, 12 + b, 5.5, 5, PAL.earth1, PAL.autumn1, PAL.autumn2);
+    shadedEllipse(c, 19, 12 + b, 3.2, 2.8, PAL.skin1, PAL.skin2, PAL.skin3);
+    c.px(18, 11 + b, PAL.ink);
+    c.px(21, 11 + b, PAL.ink);
+    shadedEllipse(c, 19, 17 + b, 4, 4.5, PAL.stone4, PAL.cream, PAL.cream);
+    // Glowing brass Sigil-lantern staff
     c.line(27, 38, 28, 11 + b, PAL.earth3);
-    c.rect(26, 14 + b, 5, 6, PAL.gold2);
-    c.rect(27, 15 + b, 3, 4, PAL.fire4);
-    em.rect(27, 15 + b, 3, 4, PAL.fire4);
+    c.rect(26, 13 + b, 5, 6, PAL.gold2);
+    c.rect(27, 14 + b, 3, 4, PAL.fire4);
+    em.rect(27, 14 + b, 3, 4, PAL.fire4);
   });
 
   mkNpc('pip', (f, c, em) => {
     const b = f;
-    // Cozy boots & green caretaker tunic + berry scarf
-    c.rect(14, 32, 3, 7, PAL.earth1);
-    c.rect(19, 32, 3, 7, PAL.earth1);
-    c.rect(12, 21 + b, 12, 11, PAL.grass2);
-    c.rect(13, 22 + b, 10, 9, PAL.grass3);
-    c.rect(12, 26 + b, 12, 2, PAL.earth3); // belt
-    // Cozy sleeves & crimson scarf
-    c.rect(9, 22 + b, 3, 7, PAL.grass2);
-    c.rect(24, 22 + b, 3, 7, PAL.grass2);
-    c.rect(12, 20 + b, 12, 3, PAL.crimson2);
-    c.rect(11, 22 + b, 3, 5, PAL.crimson1);
-    // Expressive cheerful face + wide-brimmed straw garden hat!
-    shadedEllipse(c, 18, 16 + b, 4.5, 4, PAL.skin2, PAL.skin3, PAL.cream);
-    c.px(16, 16 + b, PAL.ink);
+    // Cozy 3/4 frontier caretaker stance with straw sunhat, red scarf & brimming berry basket!
+    c.rect(13, 32, 3, 7, PAL.earth1);
+    c.rect(19, 31, 3, 8, PAL.earth0);
+    for (let y = 0; y < 13; y++) c.rect(11 - Math.floor(y * 0.1), 20 + y + b, 12 + Math.floor(y * 0.2), 1, y < 5 ? PAL.grass3 : PAL.grass2);
+    c.rect(11, 26 + b, 13, 2, PAL.earth3);
+    c.rect(11, 19 + b, 13, 3, PAL.crimson2);
+    c.rect(10, 21 + b, 4, 6, PAL.crimson1); // fluttering crimson scarf tail
+    shadedEllipse(c, 18, 16 + b, 4.2, 3.8, PAL.skin1, PAL.skin2, PAL.skin3);
+    c.px(17, 16 + b, PAL.ink);
     c.px(20, 16 + b, PAL.ink);
-    c.px(15, 17 + b, PAL.rose);
+    c.px(16, 17 + b, PAL.rose);
     c.px(21, 17 + b, PAL.rose);
-    c.rect(10, 12 + b, 16, 2, PAL.autumn4); // straw hat brim
-    c.rect(13, 8 + b, 10, 4, PAL.autumn3); // hat crown
-    c.rect(13, 11 + b, 10, 1, PAL.crimson2); // ribbon
-    // Warm woven sunberry basket in right hand
-    c.rect(25, 26 + b, 6, 6, PAL.earth3);
-    c.rect(26, 25 + b, 4, 2, PAL.fire4);
-    em.rect(26, 25 + b, 4, 2, PAL.fire4);
+    // Sculpted woven straw hat (curved brim, NOT a flat bar!)
+    shadedEllipse(c, 18, 12 + b, 8, 2.5, PAL.autumn2, PAL.autumn3, PAL.autumn4);
+    shadedEllipse(c, 18, 9 + b, 5, 3, PAL.autumn2, PAL.autumn3, PAL.autumn5);
+    c.rect(13, 11 + b, 10, 1, PAL.crimson2);
+    // Woven sunberry satchel basket
+    c.rect(24, 25 + b, 7, 7, PAL.earth2);
+    c.rect(25, 26 + b, 5, 5, PAL.earth3);
+    c.rect(25, 24 + b, 5, 2, PAL.fire4);
+    em.rect(25, 24 + b, 5, 2, PAL.fire4);
   });
 }
 
@@ -1384,11 +1571,21 @@ function buildProps(): void {
         c.px(x, baseY - h, isTimber ? PAL.earth0 : h < 6 ? PAL.stone1 : PAL.earth5);
       }
     }
+    // Grounded dark cobblestone foundation plinth & porch stoop (grounds cottage naturally into earth!)
+    for (let x = 10; x <= 46; x++) {
+      const baseY = Math.round(67 + (x - 10) * 0.5);
+      for (let h = 0; h < 6; h++) c.px(x, baseY - h, (x + h) % 6 === 0 ? PAL.stone0 : PAL.stone1);
+    }
+    for (let x = 46; x <= 82; x++) {
+      const baseY = Math.round(85 - (x - 46) * 0.5);
+      for (let h = 0; h < 6; h++) c.px(x, baseY - h, (x + h) % 6 === 0 ? PAL.inkWarm : PAL.stone0);
+    }
+    // Softened warm leaded glass window panes (warm oak mullions instead of harsh black grid!)
     for (let x = 53; x <= 71; x++) {
       const baseY = Math.round(83 - (x - 46) * 0.5);
       for (let h = 11; h <= 21; h++) {
         const frame = x === 53 || x === 62 || x === 71 || h === 11 || h === 16 || h === 21;
-        c.px(x, baseY - h, frame ? PAL.earth1 : PAL.fire4);
+        c.px(x, baseY - h, frame ? PAL.earth2 : h > 16 ? PAL.fire5 : PAL.fire4);
         if (!frame) em.px(x, baseY - h, PAL.fire3);
       }
     }
@@ -1519,24 +1716,39 @@ function buildProps(): void {
     addSprite('prop_cairn', c, 38, 72, em);
   }
 
-  // MONUMENTAL LANDMARK 4: Colossal Cracked Furnace-Heart Crucible (84x86)
+  // MONUMENTAL LANDMARK 4: Cathedral-Grade Cracked Furnace-Heart Crucible (84x86)
   {
     const c = new PixelCanvas(84, 86);
     const em = new PixelCanvas(84, 86);
-    // Basalt & wrought-iron furnace forge housing
-    shadedEllipse(c, 42, 64, 30, 14, PAL.ink, PAL.stone0, PAL.stone2);
-    c.rect(18, 22, 48, 44, PAL.stone0);
-    c.rect(20, 22, 18, 42, PAL.stone1);
-    c.rect(14, 16, 56, 8, PAL.stone2);
-    c.rect(16, 42, 52, 4, PAL.gold2); // brass binding ring
-    // Glowing cracked molten heart core visible inside the iron ribs!
-    shadedEllipse(c, 42, 46, 15, 17, PAL.fire1, PAL.fire3, PAL.fire5);
-    em.ellipse(42, 46, 16, 18, PAL.fire3);
-    em.ellipse(42, 46, 9, 11, PAL.fire5);
-    for (const gx of [32, 42, 52]) c.rect(gx - 1, 28, 3, 34, PAL.stone0);
-    // Molten exhaust crown
-    shadedEllipse(c, 42, 13, 12, 9, PAL.blight1, PAL.fire2, PAL.fire4);
-    em.ellipse(42, 13, 10, 7, PAL.fire4);
+    // Stepped volcanic basalt altar plinth + carved ironwork buttresses
+    shadedEllipse(c, 42, 68, 34, 14, PAL.ink, PAL.stone0, PAL.stone1);
+    shadedEllipse(c, 42, 63, 28, 11, PAL.stone0, PAL.stone1, PAL.stone2);
+    // Tapered ironstone furnace cathedral ribs (NOT a plain rectangle!)
+    for (let y = 18; y <= 62; y++) {
+      const half = 17 + Math.floor((y - 18) * 0.16);
+      c.rect(42 - half, y, half * 2, 1, y % 9 === 0 ? PAL.stone0 : PAL.stone1);
+      c.rect(42 - half + 2, y, 6, 1, PAL.stone2);
+    }
+    // Arched brass containment crown & twin foundry buttresses
+    c.rect(14, 48, 8, 18, PAL.stone2);
+    c.rect(62, 48, 8, 18, PAL.stone2);
+    c.rect(17, 15, 50, 6, PAL.stone2);
+    c.rect(19, 14, 46, 3, PAL.gold2);
+    c.rect(18, 38, 48, 3, PAL.gold2);
+    c.rect(18, 53, 48, 3, PAL.gold2);
+    // Cracked glowing molten heart core visible inside arched iron ribs + jagged fault lines!
+    shadedEllipse(c, 42, 46, 13, 15, PAL.fire1, PAL.fire3, PAL.fire5);
+    em.ellipse(42, 46, 13, 15, PAL.fire3);
+    em.ellipse(42, 46, 7, 9, PAL.fire5);
+    for (const gx of [34, 42, 50]) c.rect(gx - 1, 26, 3, 36, PAL.stone0);
+    // Jagged golden fracture cracks radiating across outer stone!
+    c.line(24, 32, 31, 40, PAL.fire4);
+    c.line(58, 30, 52, 42, PAL.fire4);
+    em.line(24, 32, 31, 40, PAL.fire4);
+    em.line(58, 30, 52, 42, PAL.fire4);
+    // Swirling volcanic exhaust flame spire at crown
+    shadedEllipse(c, 42, 11, 10, 7, PAL.fire1, PAL.fire3, PAL.fire5);
+    em.ellipse(42, 11, 9, 6, PAL.fire4);
     c.outline(PAL.ink);
     addSprite('prop_furnace', c, 42, 74, em);
   }

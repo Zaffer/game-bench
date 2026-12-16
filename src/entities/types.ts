@@ -145,6 +145,7 @@ export type EnemyAIState =
 export interface EnemyEntity {
   id: string;
   kind: EnemyKind;
+  customSprite?: string;
   name: string;
   isBoss: boolean;
   isWildlife?: boolean;

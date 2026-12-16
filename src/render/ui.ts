@@ -294,6 +294,11 @@ export class GameUI {
     return url ? `<div class="pixel-portrait"><img src="${url}" alt="" /></div>` : '';
   }
 
+  private miniIcon(spriteName: string, fallback = ''): string {
+    const url = this.atlas.getPortraitUrl(spriteName);
+    return url ? `<img class="hud-ico" src="${url}" alt="" />` : fallback;
+  }
+
   render(snap: UISnapshot): void {
     if (snap.story.storyCompleted) {
       // Hide banner visually whenever any modal is open so it NEVER collides with Ending/Journal/HUD!
@@ -468,7 +473,8 @@ export class GameUI {
       if (nm) nm.textContent = `${p.name}${isAiActive ? ' (AI)' : ''}${p.state === 'downed' ? ' (DOWN)' : ''}${oilBadge}${mealBadge}`;
       if (mt) {
         mt.style.color = pw.color;
-        mt.textContent = p.slot > 0 ? `${pw.name} · 🧪${p.potions}` : `🧪 ${p.potions}/${p.maxPotions}`;
+        const flaskIco = this.miniIcon('loot_potion', '🧪');
+        mt.innerHTML = p.slot > 0 ? `${pw.name} · ${flaskIco}${p.potions}` : `${flaskIco} ${p.potions}/${p.maxPotions}`;
       }
       if (hp) hp.style.width = `${Math.round((p.hp / p.maxHp) * 100)}%`;
       if (stm) stm.style.width = `${Math.round((p.stamina / p.maxStamina) * 100)}%`;
@@ -479,7 +485,8 @@ export class GameUI {
     if (petEl) {
       if (activePet && !isNarrow && !snap.pvp.active) {
         petEl.hidden = false;
-        petEl.innerHTML = `<span>🐾 <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span><span style="color:#ff94a8">♥${activePet.affection}</span><span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`;
+        const pIco = this.miniIcon(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, '🐾');
+        petEl.innerHTML = `<span>${pIco} <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span><span style="color:#ff94a8">♥${activePet.affection}</span><span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`;
       } else {
         petEl.hidden = true;
       }
@@ -537,9 +544,12 @@ export class GameUI {
     const biomeSubEl = this.hudRoot.querySelector<HTMLElement>('#hud-biome-sub');
     if (biomeTitleEl) biomeTitleEl.textContent = snap.biomeTitle;
     if (biomeSubEl) {
-      biomeSubEl.textContent = isNarrow
-        ? `🔥${snap.inventory.embers} 🪵${snap.inventory.wood} ⛏${snap.inventory.iron}`
-        : `${snap.timeOfDayLabel} · 🔥${snap.inventory.embers} · 🪵${snap.inventory.wood} · ⛏${snap.inventory.iron}`;
+      const eIco = this.miniIcon('loot_ember', '🔥');
+      const wIco = this.miniIcon('loot_wood', '🪵');
+      const iIco = this.miniIcon('loot_iron', '⛏');
+      biomeSubEl.innerHTML = isNarrow
+        ? `${eIco}${snap.inventory.embers} ${wIco}${snap.inventory.wood} ${iIco}${snap.inventory.iron}`
+        : `${snap.timeOfDayLabel} · ${eIco}${snap.inventory.embers} · ${wIco}${snap.inventory.wood} · ${iIco}${snap.inventory.iron}`;
     }
 
     const safeMinY = isNarrow ? 116 : centerItems.length >= 2 ? 150 : 122;
@@ -1489,7 +1499,7 @@ export class GameUI {
       const champs = PVP_CHAMPIONS.map(
         (c) => `<div class="item-card">
           <div class="item-head-row">
-            ${this.portraitHtml(`enemy_${c.spriteKind}_r_0`)}
+            ${this.portraitHtml(`enemy_${c.id}_r_0`)}
             <div>
               <div class="item-title"><span>${c.name}</span><span>${c.title}</span></div>
               <div class="item-desc">${c.desc}</div>

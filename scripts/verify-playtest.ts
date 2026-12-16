@@ -263,18 +263,18 @@ try {
     });
     if (bossState.pos && Math.hypot(bossState.pos[0] - 23.2, bossState.pos[1] - 23.8) < 3.5 && bossState.bosses.length > 0) break;
   }
-  // Engage Mire-Matriarch right beside the Waterwheel, verifying Storm-Sling ARC CONDUCT does NOT insta-kill her!
+  // Engage Mire-Matriarch right beside the Waterwheel inside the paved Millstone Courtyard for an iconic Screen 2!
   let matriarchSurvivedStormSling = false;
   if (bossState.bosses.length > 0) {
     const b = bossState.bosses[0];
     await page.evaluate(
       ([bx, by]) => {
         const k = (window as any).KINDLEFELL;
-        k.moveTo(Math.max(21.5, Math.min(25.5, bx - 1.5)), Math.max(22.8, Math.min(25.8, by + 0.5)));
+        k.moveTo(Math.max(21.5, Math.min(25.2, bx - 1.4)), Math.max(23.5, Math.min(26.5, by + 0.6)));
       },
       [b.x, b.y]
     );
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(750);
     // Fire Storm-Sling bolt at wet Mire-Matriarch -> confirm NO infinite recursion insta-kill!
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
@@ -290,7 +290,7 @@ try {
     });
     await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
     await page.waitForTimeout(100);
-    // Wait cleanly if Matriarch is mid-burrow/windup so promo shot frames her full armored River-Leviathan body!
+    // Wait cleanly if Matriarch is mid-burrow/windup so promo shot frames her full armored River-Leviathan body + Waterwheel!
     for (let w = 0; w < 10; w++) {
       await page.waitForTimeout(180);
       const surfaced = await page.evaluate(() => {
@@ -299,8 +299,12 @@ try {
       });
       if (surfaced) break;
     }
-    await page.evaluate(() => (window as any).KINDLEFELL.action('attack'));
-    await page.waitForTimeout(105);
+    await page.evaluate(() => {
+      const k = (window as any).KINDLEFELL;
+      k.action('attack');
+      k.action('skill');
+    });
+    await page.waitForTimeout(125);
   }
   await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
