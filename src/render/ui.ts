@@ -565,11 +565,21 @@ export class GameUI {
       const sdTag = snap.pvp.countdown > 0 ? '' : sdRem > 0 ? ` · Ring ${sdRem}s` : ' · 🔥 SUDDEN DEATH!';
       const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : snap.toastText ? ` · ${snap.toastText}` : '';
       const oppTag = snap.pvpOpponentNames ? ` vs ${snap.pvpOpponentNames}` : '';
-      const pips0 = '●'.repeat(snap.pvp.scores[0]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[0]));
-      const pips1 = '●'.repeat(snap.pvp.scores[1]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[1]));
+      const isFfaMulti = snap.pvp.mode !== 'ai_duel' && snap.players.length > 2;
+      const pipCols = ['#7db0eb', '#eb6c75', '#93ba6a', '#ffe27a'];
+      const scoreHtml = isFfaMulti
+        ? snap.players
+            .slice(0, 4)
+            .map((pl, idx) => {
+              const sc = snap.pvp.scores[pl.team] ?? 0;
+              const pips = '●'.repeat(sc) + '○'.repeat(Math.max(0, 2 - sc));
+              return `<span style="color:${pipCols[idx % 4]}">P${idx + 1}:${pips}</span>`;
+            })
+            .join(' · ')
+        : `<span style="color:#7db0eb">${'●'.repeat(snap.pvp.scores[0] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[0] ?? 0)))}</span> vs <span style="color:#eb6c75">${'●'.repeat(snap.pvp.scores[1] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[1] ?? 0)))}</span>`;
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">CRUCIBLE ARENA${oppTag} · Rd ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span><span style="color:${sdRem === 0 && snap.pvp.countdown <= 0 ? '#ff7d6b' : '#cfc8d9'}">${sdTag}</span><span style="color:#ffe27a">${cd}</span></div>
+          <div class="hud-boss-name">CRUCIBLE ARENA${oppTag} · Rd ${snap.pvp.round}/${snap.pvp.maxRounds} · ${scoreHtml}<span style="color:${sdRem === 0 && snap.pvp.countdown <= 0 ? '#ff7d6b' : '#cfc8d9'}">${sdTag}</span><span style="color:#ffe27a">${cd}</span></div>
         </div>`);
     }
     if (!snap.pvp.active) {
@@ -1057,10 +1067,11 @@ export class GameUI {
            </div>`
         : '';
       const seedIds: CropId[] = ['sunberry', 'frostmint', 'emberroot', 'ironwheat'];
+      const eIco = this.miniIcon('loot_ember', '🔥');
       const seedBrushHtml = seedIds
         .map(
           (cid) =>
-            `<button class="hud-btn ${this.selectedSeed === cid ? 'active-seed' : ''}" data-sel-seed="${cid}">${CROPS[cid].name} (${CROPS[cid].seedCostEmbers}🔥)</button>`
+            `<button class="hud-btn ${this.selectedSeed === cid ? 'active-seed' : ''}" data-sel-seed="${cid}">${CROPS[cid].name} (${CROPS[cid].seedCostEmbers}${eIco})</button>`
         )
         .join('');
       const plotsHtml = snap.farmPlots
@@ -1102,11 +1113,11 @@ export class GameUI {
         </div>
         <div class="card-grid-2">
           <div class="item-card"><div class="item-title">Sun-Berry Hearth Stew</div><div class="item-desc">Full HP + 3 min regen, speed & +15% damage for all co-op Wardens.</div><button class="btn btn-primary" data-cook="stew" ${awayHome ? 'disabled' : ''}>Cook (2 Sun-Berry)</button></div>
-          <div class="item-card"><div class="item-title">Iron-Wheat Stamina Loaf</div><div class="item-desc">+25 Max Stamina & +38% faster stamina recovery for 3.5 min!</div><button class="btn btn-primary" data-cook="loaf" ${awayHome ? 'disabled' : ''}>Bake (1 Wheat / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Ember Blade Oil</div><div class="item-desc">Coats weapons in fire (150s) — detonates oiled foes!</div><button class="btn btn-primary" data-cook="fire_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Root / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Frost Blade Oil</div><div class="item-desc">Chills foes & primes devastating Thermal Shatter!</div><button class="btn btn-primary" data-cook="frost_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Mint / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Herb / 14🔥)</button></div>
-          <div class="item-card"><div class="item-title">Hearth Overfill Tonic</div><div class="item-desc">Overfills every Warden +1 bonus Flask above cap &amp; fills 100% Ember Energy!</div><button class="btn" data-cook="flask" ${awayHome ? 'disabled' : ''}>Brew (2 Herbs / 12🔥)</button></div>
+          <div class="item-card"><div class="item-title">Iron-Wheat Stamina Loaf</div><div class="item-desc">+25 Max Stamina & +38% faster stamina recovery for 3.5 min!</div><button class="btn btn-primary" data-cook="loaf" ${awayHome ? 'disabled' : ''}>Bake (1 Wheat / 12${eIco})</button></div>
+          <div class="item-card"><div class="item-title">Ember Blade Oil</div><div class="item-desc">Coats weapons in fire (150s) — detonates oiled foes!</div><button class="btn btn-primary" data-cook="fire_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Root / 12${eIco})</button></div>
+          <div class="item-card"><div class="item-title">Frost Blade Oil</div><div class="item-desc">Chills foes & primes devastating Thermal Shatter!</div><button class="btn btn-primary" data-cook="frost_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Mint / 12${eIco})</button></div>
+          <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Herb / 14${eIco})</button></div>
+          <div class="item-card"><div class="item-title">Hearth Overfill Tonic</div><div class="item-desc">Overfills every Warden +1 bonus Flask above cap &amp; fills 100% Ember Energy!</div><button class="btn" data-cook="flask" ${awayHome ? 'disabled' : ''}>Brew (2 Herbs / 12${eIco})</button></div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:2px">
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
@@ -1204,9 +1215,9 @@ export class GameUI {
                 <rect x="210" y="46" width="10" height="36" /><rect x="340" y="46" width="10" height="36" />
                 <rect x="434" y="46" width="10" height="36" /><rect x="522" y="46" width="10" height="36" />
               </g>
-              <!-- Warm hanging amber ring lanterns -->
-              <circle cx="121" cy="44" r="5" fill="#ffe27a" /><circle cx="121" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
-              <circle cx="439" cy="44" r="5" fill="#ffe27a" /><circle cx="439" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
+              <!-- Warm hanging amber ring lanterns (framed on outer posts clear of fighter silhouettes!) -->
+              <circle cx="33" cy="44" r="5" fill="#ffe27a" /><circle cx="33" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
+              <circle cx="527" cy="44" r="5" fill="#ffe27a" /><circle cx="527" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
               <!-- Packed golden-clay timber sparring ring floor -->
               <ellipse cx="280" cy="126" rx="228" ry="42" fill="#593d28" stroke="#8a6240" stroke-width="3" />
               <ellipse cx="280" cy="126" rx="188" ry="30" fill="#6b4b32" stroke="#d1a55c" stroke-width="1.5" stroke-dasharray="6 5" />
@@ -1369,6 +1380,9 @@ export class GameUI {
         snap.defenseNodes.find((n) => !n.kind) ??
         snap.defenseNodes[0];
 
+      const wIco = this.miniIcon('loot_wood', '🪵');
+      const iIco = this.miniIcon('loot_iron', '⛏');
+      const eIco = this.miniIcon('loot_ember', '🔥');
       const buildOptions = (Object.keys(DEFENSES) as DefenseKind[])
         .map((k) => {
           const d = DEFENSES[k];
@@ -1378,7 +1392,7 @@ export class GameUI {
             <div class="item-head-row">
               ${this.portraitHtml(`def_${k}`)}
               <div style="flex:1;min-width:0">
-                <div class="item-title"><span>${d.name}</span><span class="cost-pill">${d.wood}🪵 ${d.iron}⛏ ${d.embers}🔥</span></div>
+                <div class="item-title"><span>${d.name}</span><span class="cost-pill">${d.wood}${wIco} ${d.iron}${iIco} ${d.embers}${eIco}</span></div>
                 <div class="item-desc">${d.desc}</div>
               </div>
             </div>
@@ -1398,7 +1412,7 @@ export class GameUI {
         ? `<div class="stat-bar" style="align-items:center;justify-content:space-between">
             <span>Selected: <b>${targetNode.label}</b> — ${DEFENSES[targetNode.kind].name} (Tier ${targetNode.level}/3 · HP ${Math.round(targetNode.hp)}/${targetNode.maxHp})</span>
             <div style="display:flex;gap:6px">
-              ${targetNode.level < 3 ? `<button class="btn btn-primary" id="btn-upg-def">Upgrade Tier ${targetNode.level + 1} (6⛏ 18🔥)</button>` : ''}
+              ${targetNode.level < 3 ? `<button class="btn btn-primary" id="btn-upg-def">Upgrade Tier ${targetNode.level + 1} (6${iIco} 18${eIco})</button>` : ''}
               <button class="btn btn-danger" id="btn-dem-def">Demolish (+75% Refund)</button>
             </div>
           </div>`
@@ -1950,7 +1964,7 @@ export class GameUI {
             </div>
             <div class="item-card">
               <div class="item-title">Claim the Cinder-Crown</div>
-              <div class="item-desc">Absorb the Kiln’s volatile flame (unlocks all 6 Skill Runes & +120 Embers for Endless Rifts).</div>
+              <div class="item-desc">Absorb the Kiln’s volatile flame (all 6 Skill Runes, +120 Embers &amp; Cinder-Crown Aspect: +15% Weapon Skill &amp; Reaction DMG + +25% Ember Energy Gain!).</div>
               <button class="btn btn-danger" id="choose-crown">Claim the Cinder-Crown</button>
             </div>
           </div>

@@ -86,6 +86,7 @@ export interface CombatContext {
   onNetRevive?: (targetId: string) => void;
   onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
   onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
+  onNetSynergy?: (x: number, y: number) => void;
   isNetClient?: boolean;
   riftBoons?: string[];
   riftMutators?: string[];
@@ -318,7 +319,7 @@ export function updatePlayer(
   if (p.state === 'heavy_windup') {
     p.chargeRatio = clamp(1 - p.stateTimer / 0.3, 0.2, 1);
   } else {
-    p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.16 ? clamp((input.attackChargeTime - 0.16) / 0.34, 0.12, 1) : 0;
+    p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.22 ? clamp((input.attackChargeTime - 0.22) / 0.28, 0.12, 1) : 0;
   }
   if (prevCharge < 0.95 && p.chargeRatio >= 0.95) {
     ctx.audio.playChargeReady(stereoPan(ctx, p.x, p.y));
@@ -1248,7 +1249,8 @@ function executePlayerAttackHit(
   }
 
   if (landed) {
-    const energyGain = (isFinisher ? 18 : 11) * (p.charm === 'charm_ember' ? 1.35 : 1);
+    const crownBoost = !ctx.friendlyFire && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
+    const energyGain = (isFinisher ? 18 : 11) * (p.charm === 'charm_ember' ? 1.35 : 1) * crownBoost;
     p.energy = Math.min(100, p.energy + energyGain);
     ctx.audio.playHit(isFinisher, stereoPan(ctx, p.x, p.y));
     ctx.onHitstop(isFinisher ? 0.068 : 0.038);
@@ -1261,7 +1263,8 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
   const wep = getActiveWeapon(p);
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
   const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
-  const mult = (1 + upg * 0.22) * cardArchiveMult;
+  const crownMult = !ctx.friendlyFire && ctx.story.endingChoice === 'cinder_crown' ? 1.15 : 1.0;
+  const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult;
   if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
   if (wep.id === 'ashblade') {
@@ -1516,6 +1519,7 @@ export function damageEnemy(
       ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.1 });
       ctx.inventory.embers += 8;
       for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
+      ctx.onNetSynergy?.(e.x, e.y);
     }
     e.lastElementApplierId = attacker.id;
   }
@@ -1525,14 +1529,24 @@ export function damageEnemy(
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + 2);
   }
 
-  // Host-Authoritative Online WebRTC: Clients send raw un-armored dmg so Host applies boss armor ONCE (zero double-armor nerf!)
-  if (attacker && !attacker.isRemote && ctx.onNetHit) {
+  // Host-Authoritative Online WebRTC: ONLY Clients emit enemy_hit (raw un-armored dmg) AND show crisp predicted damage numbers locally!
+  if (ctx.isNetClient && attacker && !attacker.isRemote && ctx.onNetHit) {
     ctx.onNetHit('enemy_hit', e.id, Math.round(dmg), poiseDmg, el);
-    if (ctx.isNetClient) {
-      e.hurtFlash = 0.14;
-      spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 5, 1.8, true);
-      return;
+    e.hurtFlash = 0.14;
+    spawnBurstParticles(ctx.particles, e.x, e.y, el === 'fire' ? '#ff9c2a' : el === 'lightning' ? '#96e8ff' : '#ffe27a', 5, 1.8, true);
+    if (ctx.damageNumbers) {
+      const predDmg = Math.max(1, Math.round(dmg * (e.status.shocked > 0 ? 1.25 : 1) * armorMult));
+      ctx.texts.push({
+        x: e.x + (Math.random() - 0.5) * 0.65,
+        y: e.y - 0.78,
+        text: `${predDmg}`,
+        color: el === 'fire' ? '#ff9c2a' : el === 'lightning' ? '#96e8ff' : el === 'frost' ? '#b0dbf5' : '#fff8e8',
+        life: 0.56,
+        maxLife: 0.56,
+        scale: predDmg >= 38 ? 1.08 : 0.88,
+      });
     }
+    return;
   }
 
   if (!skipReaction && e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {

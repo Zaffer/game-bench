@@ -774,6 +774,11 @@ export class AudioEngine {
     this.playTone(880, 1320, 0.15, 'sine', 0.14, 0.06);
   }
 
+  playBeamSizzle(pan = 0): void {
+    this.playNoise(0.11, 1650, 'bandpass', 0.12, pan);
+    this.playTone(135, 118, 0.11, 'sawtooth', 0.08, 0, pan);
+  }
+
   playRelicForge(): void {
     this.duckMusic(0.7);
     // Deep heroic anvil-bell triad for Boss-Forged Masterwork Relics!

@@ -277,17 +277,37 @@ export class IsoRenderer {
               }
             }
           }
+          const isPalisade = kind === 'palisade';
+          const palSE = isPalisade && tx + 1 < WORLD_SIZE && st.tiles[ty * WORLD_SIZE + (tx + 1)] === 'palisade';
+          const palSW = isPalisade && ty + 1 < WORLD_SIZE && st.tiles[(ty + 1) * WORLD_SIZE + tx] === 'palisade';
           drawList.push({
             depth: tx + ty + 1.0,
             draw: (c) => {
               if (occluding) {
                 c.save();
                 c.globalAlpha = 0.46;
-                this.drawSprite(c, spName, isoX, isoY + 4);
-                c.restore();
-              } else {
-                this.drawSprite(c, spName, isoX, isoY + 4);
               }
+              // Connect adjacent palisade fortress sections with solid diagonal timber stakes & crossbeams (ZERO daylight gaps!)
+              if (palSE) {
+                c.fillStyle = '#5c3c28';
+                c.fillRect(isoX + 6, isoY - 12, 12, 18);
+                c.fillStyle = '#7d5338';
+                c.fillRect(isoX + 8, isoY - 13, 3, 18);
+                c.fillRect(isoX + 13, isoY - 10, 3, 18);
+                c.fillStyle = '#a3714d';
+                c.fillRect(isoX + 5, isoY - 4, 14, 2);
+              }
+              if (palSW) {
+                c.fillStyle = '#4d3221';
+                c.fillRect(isoX - 18, isoY - 12, 12, 18);
+                c.fillStyle = '#6e4931';
+                c.fillRect(isoX - 16, isoY - 10, 3, 18);
+                c.fillRect(isoX - 11, isoY - 13, 3, 18);
+                c.fillStyle = '#946543';
+                c.fillRect(isoX - 19, isoY - 4, 14, 2);
+              }
+              this.drawSprite(c, spName, isoX, isoY + 4);
+              if (occluding) c.restore();
             },
           });
           continue;
@@ -1253,40 +1273,28 @@ export class IsoRenderer {
     };
 
     if (kind === 'magma') {
-      // Glowing charred volcanic rock rim + organic multi-tile cooled basalt crusts & magma rivers (ZERO wallpaper tiling!)
-      const glow = Math.sin(time * 4 + tx + ty) > 0 ? '#e85f1c' : '#ab2917';
+      // Seamless glowing volcanic lava trench shoreline (feathered charred basalt banks + gentle shimmering ember filaments!)
+      const glow = Math.sin(time * 3.6 + tx * 0.6 + ty * 0.4) > 0 ? '#ff7d26' : '#c93818';
       const mh = ((tx * 2654435761) ^ (ty * 2246822519)) >>> 0;
-      const cluster = Math.sin(tx * 0.48 + ty * 0.27) + Math.cos(tx * 0.23 - ty * 0.51);
-      if (cluster > 0.55) {
-        // Large cooled volcanic obsidian slab spanning the tile center
-        ctx.fillStyle = '#2d2536';
-        ctx.fillRect(isoX - 7 + ((mh >> 4) % 4), isoY - 3 + ((mh >> 7) % 3), 11, 5);
-        ctx.fillStyle = '#1d1624';
-        ctx.fillRect(isoX - 5 + ((mh >> 4) % 4), isoY - 2 + ((mh >> 7) % 3), 7, 3);
-      } else if (cluster < -0.55) {
-        // Bright incandescent molten vein flowing organically through the magma channel
-        const shimmer = Math.sin(time * 3.2 + tx * 0.7 + ty * 0.5) > 0;
-        ctx.fillStyle = shimmer ? '#fff099' : '#ffbd4a';
-        ctx.fillRect(isoX - 5 + ((mh >> 5) % 5), isoY - 1 + ((mh >> 9) % 3), 8, 2);
-      } else if (mh % 3 === 0) {
-        ctx.fillStyle = '#33283b';
-        ctx.fillRect(isoX + ((mh >> 4) % 9) - 5, isoY + ((mh >> 8) % 5) - 3, 5, 3);
+      if (mh % 5 === 0) {
+        ctx.fillStyle = '#ffe585';
+        ctx.fillRect(isoX + ((mh >> 5) % 9) - 4, isoY + ((mh >> 9) % 5) - 2, 4, 1);
       }
       if (nN !== 'magma') {
-        drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY - 1, '#2a2233', 2, 3, 2);
-        drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 2);
+        drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY - 1, '#261e2e', 2, 3, 2);
+        drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 1);
       }
       if (nW !== 'magma') {
-        drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY - 1, '#2a2233', 2, 3, 2);
-        drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 2);
+        drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY - 1, '#261e2e', 2, 3, 2);
+        drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 1);
       }
       if (nS !== 'magma') {
         drawPixelEdge(isoX - 16, isoY + 1, isoX, isoY + 8, '#261e2e', 2, 3, 2);
-        drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#6b1c14', 3, 2, 2);
+        drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#751f14', 3, 2, 1);
       }
       if (nE !== 'magma') {
         drawPixelEdge(isoX + 16, isoY + 1, isoX, isoY + 8, '#261e2e', 2, 3, 2);
-        drawPixelEdge(isoX + 15, isoY, isoX, isoY + 7, '#6b1c14', 3, 2, 2);
+        drawPixelEdge(isoX + 15, isoY, isoX, isoY + 7, '#751f14', 3, 2, 1);
       }
       return;
     }
@@ -1328,6 +1336,7 @@ export class IsoRenderer {
       if (nb === 'mire') return '#2a4530';
       if (nb === 'crag') return '#5c5866';
       if (nb === 'basalt') return '#2e2736';
+      if (nb === 'magma') return '#8a2b14';
       return null;
     };
     const drawDitheredSeam = (x0: number, y0: number, x1: number, y1: number, inX: number, inY: number, col: string) => {
@@ -2020,7 +2029,10 @@ export class IsoRenderer {
     for (const ft of st.texts) {
       const p = worldToIso(ft.x, ft.y);
       const sx = toScreenX(p.x + ox);
-      let sy = toScreenY(p.y + oy - 44 - (1 - ft.life / ft.maxLife) * 14);
+      const rawSy = toScreenY(p.y + oy - 44 - (1 - ft.life / ft.maxLife) * 14);
+      // Reject off-screen floating combat texts BEFORE clamping so distant burn ticks NEVER leak onto viewport borders!
+      if (sx < -60 * dpr || sx > cw + 60 * dpr || rawSy < -12 * dpr || rawSy > ch + 12 * dpr) continue;
+      let sy = rawSy;
       ctx.font = `800 ${Math.round(14 * ft.scale * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const tw = ctx.measureText(ft.text).width;
       const inCenterHudBand = Math.abs(sx - cw * 0.5) < 280 * dpr;

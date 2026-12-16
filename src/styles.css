@@ -1119,10 +1119,18 @@ body.colorblind-mode .sigil-cell.owner-1 {
   background: rgba(245, 206, 91, 0.74);
   border: 2px solid #fff3cf;
 }
+.cost-pill {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
 .touch-quick-pills {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
-  bottom: 138px;
+  bottom: 146px;
   display: flex;
   gap: 5px;
   pointer-events: auto;

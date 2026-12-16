@@ -392,7 +392,7 @@ function buildTiles(): void {
     );
   }
 
-  // Seamless Flowing Volcanic Magma River (NO per-tile dark border seams — melts continuously across adjacent lava tiles!)
+  // Seamless Velvety Volcanic Magma River (deep crimson-amber molten surface with gentle glowing current ripples — ZERO checkerboard tiling!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
@@ -402,13 +402,11 @@ function buildTiles(): void {
         const iu = (dx + dy) * 0.5 + 0.5;
         const iv = (dy - dx) * 0.5 + 0.5;
         const h = hash2(x >> 1, y >> 1, 940 + f * 19);
-        // Smooth continuous molten flow waves (aligned with iso channels) + small dark basalt slag islands
-        const flow = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.4) * 0.75);
-        const core = Math.cos(iv * 4.8 - iu * 2.2 + f * 2.09);
-        if (flow > 0.62 && core > 0.25 && h > 0.35) return PAL.fire3;
-        if (flow > 0.22 || core > 0.55) return PAL.fire2;
-        if (flow < -0.58 && h < 0.45) return PAL.inkWarm;
-        if (flow < -0.18) return PAL.fire0;
+        const ripple = Math.sin(iu * 3.8 + f * 2.09 + Math.sin(iv * 3.6) * 0.65);
+        const glint = Math.cos(iv * 4.2 - iu * 1.8 + f * 2.09);
+        if (ripple > 0.72 && glint > 0.42 && h > 0.45) return PAL.fire3;
+        if (ripple > 0.25) return PAL.fire2;
+        if (ripple < -0.52) return PAL.fire0;
         return PAL.fire1;
       },
       () => PAL.fire0,
@@ -419,10 +417,10 @@ function buildTiles(): void {
         const iu = (dx + dy) * 0.5 + 0.5;
         const iv = (dy - dx) * 0.5 + 0.5;
         const h = hash2(x >> 1, y >> 1, 940 + f * 19);
-        const flow = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.4) * 0.75);
-        const core = Math.cos(iv * 4.8 - iu * 2.2 + f * 2.09);
-        if (flow > 0.62 && core > 0.25 && h > 0.35) return PAL.fire3;
-        if (flow > 0.28) return PAL.fire2;
+        const ripple = Math.sin(iu * 3.8 + f * 2.09 + Math.sin(iv * 3.6) * 0.65);
+        const glint = Math.cos(iv * 4.2 - iu * 1.8 + f * 2.09);
+        if (ripple > 0.72 && glint > 0.42 && h > 0.45) return PAL.fire3;
+        if (ripple > 0.45) return PAL.fire2;
         return PAL.clear;
       }
     );

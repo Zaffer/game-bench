@@ -73,6 +73,9 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       e.beamTickTimer = (e.beamTickTimer ?? 0) - dt;
       if (e.beamTickTimer <= 0) {
         e.beamTickTimer = 0.08;
+        if (Math.floor((e.beamSweepTimer ?? 0) * 12) % 2 === 0) {
+          ctx.audio.playBeamSizzle(stereoPan(ctx, e.x, e.y));
+        }
         for (let r = 1.0; r <= clipLen; r += 1.15) {
           const bx = e.x + Math.cos(a) * r;
           const by = e.y + Math.sin(a) * r;

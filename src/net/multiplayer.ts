@@ -77,6 +77,7 @@ export type NetProjectileDelta = {
   element?: string;
   color: string;
   team: number;
+  life?: number;
   reflectable?: boolean;
 };
 
@@ -102,7 +103,7 @@ export type NetWorldSyncPacket = {
   farmPlots?: Array<{ id: string; crop: string | null; growth: number; watered: boolean }>;
   riftDepth?: number;
   activeRiftMutators?: string[];
-  pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean }>;
+  pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean; unlocked?: boolean }>;
   bossBarkText?: string;
   pvpState?: {
     active: boolean;
@@ -110,6 +111,7 @@ export type NetWorldSyncPacket = {
     countdown: number;
     hostScore: number;
     clientScore: number;
+    scores?: number[];
   };
 };
 
