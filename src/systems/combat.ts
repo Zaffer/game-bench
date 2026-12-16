@@ -651,6 +651,15 @@ export function updatePlayer(
       p.state = 'attack';
       p.attackHitApplied = false;
       p.attackHitIds = new Set();
+      // Latch Flash-Swap buff across ALL active frames of multi-frame melee swings (never whiffs on frame 2+!)
+      if ((p.flashSwapTimer ?? 0) > 0) {
+        p.flashSwapTimer = 0;
+        p.flashSwapSwingActive = true;
+        spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 10, 2.6, true);
+        ctx.texts.push({ x: p.x, y: p.y - 0.95, text: 'FLASH-SWAP!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
+      } else {
+        p.flashSwapSwingActive = false;
+      }
       p.comboStep = isDashStrike ? 2 : (p.comboStep % 3) + 1;
       // Scale combo continuation window by weapon swing duration so heavy Halberd combos feel silky-smooth!
       p.comboResetTimer = wep.windup + wep.active + wep.recovery + 0.52;
@@ -784,6 +793,7 @@ export function updatePlayer(
     }
     if (p.stateTimer <= 0) {
       p.state = 'idle';
+      p.flashSwapSwingActive = false;
       p.attackHitIds?.clear();
     }
     return;
@@ -1127,12 +1137,7 @@ function executePlayerAttackHit(
   const upg = ctx.inventory.weaponUpgrades[weaponId] ?? 0;
   const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
   const cardArchiveMult = !ctx.pvpModifier && new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
-  const isFlashSwap = isFirstFrame && (p.flashSwapTimer ?? 0) > 0;
-  if (isFlashSwap) {
-    p.flashSwapTimer = 0;
-    spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 10, 2.6, true);
-    ctx.texts.push({ x: p.x, y: p.y - 0.95, text: 'FLASH-SWAP!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
-  }
+  const isFlashSwap = Boolean(p.flashSwapSwingActive);
   const dmgMult =
     (1 + upg * 0.2) *
     (isFinisher ? 1.5 : 1) *
@@ -1158,7 +1163,12 @@ function executePlayerAttackHit(
     const angles = twinShot ? [angle - 0.11, angle + 0.11] : [angle];
     for (const a of angles) {
       const boltDmg = Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1) * (shadowEmpowered ? 1.45 : 1));
-      const boltPoise = wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1) * (shadowEmpowered ? 1.35 : 1);
+      const boltPoise =
+        wep.poiseDamage *
+        (isFinisher ? 1.45 : 1) *
+        (p.charm === 'charm_storm' ? 1.3 : 1) *
+        (shadowEmpowered ? 1.35 : 1) *
+        (isFlashSwap ? 1.35 : 1);
       const boltCol = shadowEmpowered ? '#ffe27a' : el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color;
       const boltPierce = (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0) + (shadowEmpowered ? 2 : 0);
       const spd = shadowEmpowered ? 20 : 16;
@@ -1278,7 +1288,8 @@ function executePlayerAttackHit(
       wep.poiseDamage *
       (isFinisher ? 1.55 : 1) *
       (isShadowCrit ? 1.4 : isFlankCrit ? 1.25 : 1) *
-      (p.charm === 'charm_storm' ? 1.3 : 1);
+      (p.charm === 'charm_storm' ? 1.3 : 1) *
+      (isFlashSwap ? 1.35 : 1);
 
     if (e.aiState === 'windup' && e.attackType === 'parry_stance' && !isFinisher && facingPlayer) {
       ctx.audio.playParry(stereoPan(ctx, e.x, e.y));
@@ -1312,7 +1323,9 @@ function executePlayerAttackHit(
         p.stamina = Math.min(p.maxStamina, p.stamina + 18);
         ctx.slashes.push({ x: e.x, y: e.y, angle: 0, arc: Math.PI * 2, radius: 2.1, color: '#ffe27a', life: 0.2, maxLife: 0.2 });
         spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 18, 3.8, true);
-        ctx.texts.push({ x: e.x, y: e.y - 0.9, text: '★ RIPOSTE!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.36 });
+        if (!ctx.texts.some((t) => t.text === '★ RIPOSTE!' && dist(t.x, t.y, e.x, e.y) < 2.8 && t.life > 0.5)) {
+          ctx.texts.push({ x: e.x, y: e.y - 0.9, text: '★ RIPOSTE!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.36 });
+        }
         if (p.runes.includes('vampiric_ember')) healCoopAllies(ctx, p, 20);
       } else if (isShadowCrit) {
         p.shadowChargeTimer = 0;
@@ -1461,7 +1474,13 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
   const cardArchiveMult = !ctx.pvpModifier && new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
   const crownMult = !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.15 : 1.0;
-  const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult;
+  const isFlashSkill = (p.flashSwapTimer ?? 0) > 0;
+  if (isFlashSkill) {
+    p.flashSwapTimer = 0;
+    spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 12, 2.8, true);
+    ctx.texts.push({ x: p.x, y: p.y - 1.0, text: 'FLASH-SWAP SKILL!', color: '#ffe27a', life: 0.8, maxLife: 0.8, scale: 1.12 });
+  }
+  const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult * (isFlashSkill ? 1.25 : 1.0);
   if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
   if (wep.id === 'ashblade') {

@@ -220,12 +220,12 @@ export function updatePets(ctx: CombatContext, dt: number): void {
     }
 
     const owner = ctx.players[pet.ownerSlot] ?? ctx.players[0];
-    // Living Oakhaven Homestead Pets: stationed Hearth-Kin roam cozy village waypoints instead of piling on one static tile!
-    const roamPhase = Math.floor(performance.now() / 6500);
+    // Living Oakhaven Homestead Pets: stationed Hearth-Kin stroll cozy perimeter waypoints (never blocking Hearthfire or ticking while paused!)
+    const roamPhase = Math.floor(pet.animTime / 6.5);
     const homeSpots: Record<string, Array<[number, number]>> = {
       fox: [[62.4, 66.2], [58.6, 65.8], [63.8, 67.2]],
       toad: [[58.2, 62.6], [61.2, 62.6], [59.8, 66.2]],
-      owl: [[67.6, 65.4], [60.2, 63.4], [65.2, 62.4]],
+      owl: [[67.8, 65.2], [67.4, 62.0], [63.4, 61.6]],
       pup: [[58.8, 66.6], [62.2, 65.2], [65.4, 67.2]],
     };
     const spots = homeSpots[pet.species] ?? [[63.2, 66.5]];
@@ -298,10 +298,10 @@ export function updatePets(ctx: CombatContext, dt: number): void {
         // Gentle lateral separation so Pippin trots beside the hero instead of clipping fox ears behind P1's head!
         const away = dToAnchor > 0.05 ? normalize(pet.x - owner.x, pet.y - owner.y) : { x: -0.8, y: 0.6 };
         moveWithCollisions(ctx.tiles, ctx.props, pet, away.x * 2.8 * dt, away.y * 2.8 * dt);
-      } else if (dToAnchor > 1.85) {
+      } else if (dToAnchor > (pet.active ? 1.85 : 0.45)) {
         const dir = normalize(anchorX - pet.x, anchorY - pet.y);
         pet.facingX = dir.x >= 0 ? 1 : -1;
-        const sp = 4.6 + (dToAnchor > 4 ? 2.0 : 0);
+        const sp = pet.active ? 4.6 + (dToAnchor > 4 ? 2.0 : 0) : 1.75;
         moveWithCollisions(ctx.tiles, ctx.props, pet, dir.x * sp * dt, dir.y * sp * dt);
       } else if (!siegeNow && dist(pet.x, pet.y, 64, 64) < 7 && pet.moodTimer <= 0 && Math.random() < 0.008) {
         pet.moodIcon = 'sleep';

@@ -162,6 +162,10 @@ export interface UISnapshot {
     medalLabel?: string;
     medalColor?: string;
     rewardText?: string;
+    matchParries?: number;
+    matchShadowSteps?: number;
+    matchSynergies?: number;
+    wardenScores?: Array<{ name: string; weapon: string; kos: number; rounds: number }>;
   } | null;
   pvpOpponentNames?: string;
   pvpOpponents?: Array<{ name: string; hp: number; maxHp: number; poise: number; maxPoise: number }>;
@@ -1901,12 +1905,18 @@ export class GameUI {
 
     if (snap.modal === 'pvp_result' && snap.pvpSummary) {
       const sum = snap.pvpSummary;
-      const partyCards = snap.players
-        .slice(0, 4)
+      const ws = sum.wardenScores ?? snap.players.slice(0, 4).map((pl) => ({
+        name: pl.name,
+        weapon: WEAPONS[pl.loadout[pl.weaponIndex]].name,
+        kos: pl.pvpScore,
+        rounds: snap.pvp.scores[pl.team] ?? 0,
+      }));
+      const koLabel = sum.mode === 'boss_rush' ? 'Bosses Slain' : sum.mode === 'ai_duel' ? 'Champions Slain' : 'Match KOs';
+      const partyCards = ws
         .map(
-          (pl) => `<div class="item-card" style="padding:8px 10px">
-            <div class="item-title"><span>${pl.name}</span><span style="color:var(--gold);font-size:11px">${WEAPONS[pl.loadout[pl.weaponIndex]].name}</span></div>
-            <div style="font-size:11px;color:var(--muted)">Kills: <b>${pl.kills}</b> · Parries (Party): <b>${snap.story.parriesCount ?? 0}</b> · Hearth-Links: <b>${snap.story.coopSynergiesCount ?? 0}</b></div>
+          (w) => `<div class="item-card" style="padding:8px 10px">
+            <div class="item-title"><span>${w.name}</span><span style="color:var(--gold);font-size:11px">${w.weapon}</span></div>
+            <div style="font-size:11px;color:var(--muted)">${koLabel}: <b>${w.kos}</b>${sum.mode !== 'boss_rush' ? ` · Rounds Won: <b>${w.rounds}</b>` : ''}</div>
           </div>`
         )
         .join('');
@@ -1921,6 +1931,11 @@ export class GameUI {
             <span>Ruleset: <b style="color:var(--text)">${sum.modifierLabel}</b></span>
             ${sum.rewardText ? `<span>Reward: <b style="color:#ffe27a">${sum.rewardText}</b></span>` : ''}
             <span>Crucible Wins: <b style="color:var(--text)">${snap.story.pvpWins}</b></span>
+          </div>
+          <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:11px;color:#cfc4ba">
+            <span>Match Parries: <b style="color:#ffe27a">${sum.matchParries ?? 0}</b></span>
+            <span>Shadow-Steps: <b style="color:#96e8ff">${sum.matchShadowSteps ?? 0}</b></span>
+            <span>Hearth-Links: <b style="color:#ffbe6b">${sum.matchSynergies ?? 0}</b></span>
           </div>
         </div>
         <div class="card-grid-2">${partyCards}</div>
@@ -2566,8 +2581,8 @@ export class GameUI {
         ctx.fill();
       }
 
-      // Offset Oakhaven, Amber Crossroads & Sunken Kiln labels cleanly ABOVE their pins so they NEVER crowd player pin or Crucible Ring!
-      const labelY = lm.id === 'oakhaven' || lm.id === 'kiln' ? ly - 13 : lm.id === 'birchwoods' ? ly - 12 : ly + 16;
+      // Offset Oakhaven & Amber Crossroads ABOVE their pins; Sunken Kiln cleanly BELOW in SE uncharted ash (zero overlap with Oakhaven or Crucible Ring!)
+      const labelY = lm.id === 'oakhaven' ? ly - 13 : lm.id === 'birchwoods' ? ly - 12 : lm.id === 'kiln' ? ly + 15 : ly + 16;
       const pinText = lmCharted || lm.id === 'oakhaven' ? lm.name : `${lm.name} (Plume)`;
       ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10.5px Trebuchet MS, sans-serif' : 'bold 10.5px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';

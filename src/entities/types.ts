@@ -112,6 +112,7 @@ export interface PlayerEntity {
   perfectDodgeCooldown?: number;
   shadowChargeTimer?: number;
   flashSwapTimer?: number;
+  flashSwapSwingActive?: boolean;
   magmaTickTimer?: number;
   netTargetX?: number;
   netTargetY?: number;

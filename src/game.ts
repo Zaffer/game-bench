@@ -243,7 +243,12 @@ export class KindlefellGame {
     medalLabel?: string;
     medalColor?: string;
     rewardText?: string;
+    matchParries?: number;
+    matchShadowSteps?: number;
+    matchSynergies?: number;
+    wardenScores?: Array<{ name: string; weapon: string; kos: number; rounds: number }>;
   } | null = null;
+  private pvpMatchBaselines = { parries: 0, shadowSteps: 0, synergies: 0 };
   private coopPingCycle = 0;
 
   constructor() {
@@ -691,15 +696,33 @@ export class KindlefellGame {
             }
           }
         } else if (pkt.type === 'pvp_end') {
+          let toastStr = pkt.action;
+          let netSummary: KindlefellGame['lastPvpSummary'] | undefined;
+          let coopWin = pkt.poise > 0;
+          if (pkt.action && pkt.action.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(pkt.action) as {
+                toast?: string;
+                summary?: KindlefellGame['lastPvpSummary'];
+                coopWin?: boolean;
+              };
+              toastStr = parsed.toast;
+              netSummary = parsed.summary ?? undefined;
+              if (parsed.coopWin) coopWin = true;
+            } catch {
+              // Fallback to raw toast string
+            }
+          }
           if (pkt.damage > 0) {
-            // Sync Boss Rush PB clear time & Crucible win credit to Online Co-op Clients!
             if (!this.story.bestBossRushSec || pkt.damage < this.story.bestBossRushSec) {
               this.story.bestBossRushSec = pkt.damage;
             }
+          }
+          if (pkt.damage > 0 || coopWin) {
             this.story.pvpWins++;
             this.saveNow(true);
           }
-          if (this.pvp.active) this.endPvpMatch(true, pkt.action);
+          if (this.pvp.active) this.endPvpMatch(true, toastStr, netSummary);
         } else if (pkt.type === 'card_invite' && pkt.action) {
           // Live Online WebRTC 1v1 Sigil-Board challenge sync — invited friend brings their OWN crafted 5-slate deck!
           try {
@@ -763,8 +786,12 @@ export class KindlefellGame {
             p0.invulnTimer = 1.6;
             p0.reviveProgress = 0;
             this.audio.playQuestChime();
-            this.texts.push({ x: p0.x, y: p0.y - 0.6, text: 'REKINDLED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.15 });
-            this.showToast('Rekindled by your online co-op partner!');
+            this.audio.playElement('fire', 0);
+            this.shakeMag = Math.max(this.shakeMag, 5.0);
+            this.slashes.push({ x: p0.x, y: p0.y, angle: 0, arc: Math.PI * 2, radius: 3.2, color: '#ffe27a', life: 0.26, maxLife: 0.26 });
+            spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 24, 3.8, true);
+            this.texts.push({ x: p0.x, y: p0.y - 0.72, text: '★ PHOENIX REKINDLE!', color: '#ffe27a', life: 1.1, maxLife: 1.1, scale: 1.18 });
+            this.showToast('Phoenix Rekindled by your online co-op partner!');
           }
         }
         void peerId;
@@ -819,7 +846,7 @@ export class KindlefellGame {
             const localPet = this.pets.find((pt) => pt.id === sp.id);
             if (localPet) {
               if (sp.unlocked !== undefined) localPet.unlocked = localPet.unlocked || sp.unlocked;
-              if (sp.active) {
+              if (sp.active || sp.unlocked) {
                 localPet.x = lerp(localPet.x, sp.x, 0.45);
                 localPet.y = lerp(localPet.y, sp.y, 0.45);
               }
@@ -2570,9 +2597,8 @@ export class KindlefellGame {
             if (p.reviveProgress >= 1) {
               p.reviveProgress = 0;
               p.state = 'idle';
-              this.audio.playQuestChime();
+              triggerPhoenixRekindle(ctx, p, p0);
               this.net.broadcastCombat({ type: 'revive', targetId: p.id, damage: 0, poise: 0, element: 'none', x: p.x, y: p.y, angle: 0 });
-              this.texts.push({ x: p.x, y: p.y - 0.6, text: 'REKINDLED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.15 });
             }
           }
         }
@@ -3365,6 +3391,11 @@ export class KindlefellGame {
     spawnBurstParticles(this.particles, e.x, e.y, e.isBoss ? '#ffe27a' : '#ff9c2a', e.isBoss ? 32 : 12, e.isBoss ? 4 : 2.4, true);
 
     if (e.isPvpBot) {
+      // Credit per-match Boss/Champion KO to killer Warden for the Crucible Scorecard!
+      if (e.isBoss || e.pvpWeapon) {
+        const creditWarden = killer ?? this.players[0];
+        if (creditWarden) creditWarden.pvpScore++;
+      }
       // Handle Crucible Boss Rush ("Trial of Four Hearths") 4-boss sequential gauntlet!
       if (this.pvp.active && this.pvp.mode === 'boss_rush') {
         // Ignore summoned Phase 2 adds (mire/spectral) — stage advances ONLY when the Boss itself falls!
@@ -3731,7 +3762,8 @@ export class KindlefellGame {
         // In Online WebRTC PvP, Host is authoritative for round scores (team 0 = Host, team 1 = Client) so scores NEVER invert!
         if (this.net.connected && !this.net.isHost) return;
         const survivors = this.players.filter((pl) => pl.state !== 'downed');
-        if (survivors.length <= 1) {
+        const survivingTeams = new Set(survivors.map((pl) => pl.team));
+        if (survivingTeams.size <= 1) {
           const champ = survivors[0];
           const winSlot = champ ? clamp(champ.team, 0, 3) : 0;
           if (champ) {
@@ -3758,14 +3790,17 @@ export class KindlefellGame {
             this.respawnCrucibleBarrels();
             this.showToast(`${champ?.name ?? 'Round'} scores! (${scoreLine}) — Next Round!`);
             if (this.net.connected && this.net.peers.size > 0) {
-              // Preserve deterministic Online WebRTC team IDs across Round 2+ (do NOT let setupPvpPositions scramble team order!)
-              const hostP = this.players[0];
-              hostP.team = 0;
-              hostP.x = CRUCIBLE_CENTER.x - 3.5;
-              hostP.y = CRUCIBLE_CENTER.y;
-              hostP.hp = hostP.maxHp;
-              hostP.stamina = hostP.maxStamina;
-              hostP.state = 'idle';
+              // Preserve deterministic Online WebRTC team IDs across Round 2+ for ALL local Host Wardens!
+              const localWardens = this.players.filter((pl) => !pl.isRemote);
+              localWardens.forEach((lw, idx) => {
+                lw.team = 0;
+                lw.x = CRUCIBLE_CENTER.x - 3.5;
+                lw.y = CRUCIBLE_CENTER.y + (idx === 0 ? 0 : idx % 2 === 1 ? 1.5 : -1.5);
+                lw.hp = lw.maxHp;
+                lw.stamina = lw.maxStamina;
+                lw.energy = 50;
+                lw.state = 'idle';
+              });
               this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
             } else {
               setupPvpPositions(this.players, 'local_pvp');
@@ -4584,12 +4619,18 @@ export class KindlefellGame {
     this.pvp.countdown = 1.6;
     this.pvp.suddenDeathTimer = 0;
     this.pvp.scores = [0, 0, 0, 0];
+    this.pvpMatchBaselines = {
+      parries: this.story.parriesCount ?? 0,
+      shadowSteps: this.story.shadowStepsCount ?? 0,
+      synergies: this.story.coopSynergiesCount ?? 0,
+    };
     this.bossBarkText = '';
     this.bossBarkTimer = 0;
     this.clearArenaTransientEffects();
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     this.respawnCrucibleBarrels();
     for (const pl of this.players) {
+      pl.pvpScore = 0;
       this.recomputePlayerDerivedStats(pl, true);
       pl.potions = Math.max(pl.potions, pl.maxPotions);
     }
@@ -4618,7 +4659,13 @@ export class KindlefellGame {
     this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
     this.pvp.active = true;
     this.pvp.mode = mode;
+    this.pvpMatchBaselines = {
+      parries: this.story.parriesCount ?? 0,
+      shadowSteps: this.story.shadowStepsCount ?? 0,
+      synergies: this.story.coopSynergiesCount ?? 0,
+    };
     for (const pl of this.players) {
+      pl.pvpScore = 0;
       this.recomputePlayerDerivedStats(pl, true);
       pl.stamina = pl.maxStamina;
       pl.energy = 50;
@@ -4671,8 +4718,38 @@ export class KindlefellGame {
       this.toastText = '';
       this.toastTimer = 0;
     }
+    const enrichedSummary: KindlefellGame['lastPvpSummary'] = summary
+      ? {
+          ...summary,
+          matchParries: summary.matchParries ?? Math.max(0, (this.story.parriesCount ?? 0) - this.pvpMatchBaselines.parries),
+          matchShadowSteps: summary.matchShadowSteps ?? Math.max(0, (this.story.shadowStepsCount ?? 0) - this.pvpMatchBaselines.shadowSteps),
+          matchSynergies: summary.matchSynergies ?? Math.max(0, (this.story.coopSynergiesCount ?? 0) - this.pvpMatchBaselines.synergies),
+          wardenScores:
+            summary.wardenScores ??
+            this.players.slice(0, 4).map((pl) => ({
+              name: pl.name,
+              weapon: WEAPONS[pl.loadout[pl.weaponIndex]].name,
+              kos: pl.pvpScore,
+              rounds: this.pvp.scores[pl.team] ?? 0,
+            })),
+        }
+      : null;
     if (!fromNet && this.net.connected && this.net.peers.size > 0) {
-      this.net.broadcastCombat({ type: 'pvp_end', targetId: 'online', action: resultToast, damage: bossRushClearSecs, poise: 0, element: 'none', x: 0, y: 0, angle: 0 });
+      const coopWin = Boolean(enrichedSummary?.won && (enrichedSummary.mode === 'boss_rush' || enrichedSummary.mode === 'ai_duel'));
+      const payload = enrichedSummary
+        ? JSON.stringify({ toast: resultToast, summary: enrichedSummary, coopWin })
+        : resultToast;
+      this.net.broadcastCombat({
+        type: 'pvp_end',
+        targetId: 'online',
+        action: payload,
+        damage: bossRushClearSecs,
+        poise: coopWin ? 1 : 0,
+        element: 'none',
+        x: 0,
+        y: 0,
+        angle: 0,
+      });
     }
     this.world.props = this.world.props.filter((pr) => pr.tag !== 'quench_urn');
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
@@ -4690,8 +4767,8 @@ export class KindlefellGame {
       }
     }
     this.snapCameraToPlayers();
-    if (summary) {
-      this.lastPvpSummary = summary;
+    if (enrichedSummary) {
+      this.lastPvpSummary = enrichedSummary;
       this.modal = 'pvp_result';
     }
     this.ui.invalidateModal();

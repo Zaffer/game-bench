@@ -925,14 +925,15 @@ export class IsoRenderer {
       }
     }
 
-    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Pixel-Stepped Warm Lantern Garlands!
+    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Pixel-Stepped Warm Lantern Garlands framing the plaza perimeter!
     if ((st.hearthLevel ?? 1) >= 2 && dist(st.cameraX, st.cameraY, 64, 64) < 22) {
       const garlands: Array<[number, number, number, number]> = [
-        [58.8, 62.0, 64.0, 61.6],
-        [64.0, 61.6, 69.0, 62.0],
+        [58.8, 61.6, 64.0, 61.2],
+        [64.0, 61.2, 69.0, 61.6],
       ];
       if ((st.hearthLevel ?? 1) >= 3) {
-        garlands.push([59.4, 68.8, 64.0, 69.2], [64.0, 69.2, 68.6, 68.8]);
+        // Frame the NW & NE plaza flanks cleanly (zero foreground ropes cutting across P1 or the open south courtyard!)
+        garlands.push([58.2, 61.6, 57.6, 65.4], [69.0, 61.6, 69.6, 65.4]);
       }
       // Draw grounded pixel-art timber lantern poles at each garland anchor
       const postKeys = new Set<string>();
@@ -1073,6 +1074,12 @@ export class IsoRenderer {
           if ((pl.shadowChargeTimer ?? 0) > 0) {
             this.drawPixelRing(c, sx, sy + 1, 13, 6, null, '#ffe27a');
             this.drawPixelRing(em, sx, sy + 1, 13, 6, null, '#ffe27a', true);
+          }
+          // Shimmering Silver-Gold Flash-Swap Strike Aura while 1.35s swap-cancel momentum is armed!
+          if ((pl.flashSwapTimer ?? 0) > 0) {
+            const fPulse = Math.sin(st.time * 18) > 0 ? '#fff6c8' : '#b8e7ff';
+            this.drawPixelRing(c, sx, sy - 10, 12, 8, null, fPulse);
+            this.drawPixelRing(em, sx, sy - 10, 12, 8, null, fPulse, true);
           }
         },
       });
