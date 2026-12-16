@@ -1,4 +1,4 @@
-const cacheName='brinewake:1'
+const cacheName='brinewake:2'
 const files=['./','./index.html','./main.js','./style.css','./world.js','./sim.js','./terrain.js','./render.js','./actors.js','./icons.js','./input.js','./sound.js','./rtc.js','./hud.js','./game.json','./coast.png','./harbour.png','./icon192.png','./icon512.png','./Cinzel.ttf','./Barlow.ttf','./manifest.webmanifest']
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

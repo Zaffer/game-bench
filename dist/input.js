@@ -161,8 +161,10 @@ export class Controls{
     let x=h.x||(+!!h.right- +!!h.left),y=h.y||(+!!h.down- +!!h.up)
     if(d==='touch'){x=this.stick.x;y=this.stick.y}
     if(x||y){
-     const l=Math.min(1,Math.hypot(x,y)),scale=l/Math.hypot(x,y/Y)
-     result.x=x*scale;result.y=y/Y*scale
+     const digital=d==='keyboard'||d==='second'
+     y*=digital?.87:1/Y
+     const l=digital?1:Math.min(1,Math.hypot(x,y*Y)),scale=l/Math.hypot(x,y)
+     result.x=x*scale;result.y=y*scale
     }
     if(h.aim!=null)result.aim=h.aim
     for(const k of ['hit','flare'])if(h[k])result[k]=true

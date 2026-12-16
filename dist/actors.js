@@ -293,9 +293,10 @@ gyy
 ..ahhhhlhlgyo
 ....aaha..og`)
 }
-const actors = {skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
+const actors = {heron,siren,skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
+const bigSprite=kind=>kind==='warden'||kind==='skiff'||kind==='heron'||kind==='siren'
 function bake(kind, pose,recycled){
-  size=kind==='warden'||kind==='skiff'?128:64
+  size=bigSprite(kind)?128:64
   const pivot=size===128?83:38
   origin=pivot*size+(size>>1)
   const pool=size===128?large:small
@@ -329,11 +330,11 @@ export function drawActor(ctx,kind,x,y,t=0,opts={}) {
   const heading = ((r(face*4/PI)+2)%8+8)%8
   const flip=heading>4, dir=kind==='skiff'?2:flip?8-heading:heading
   const moving=move>.05
-  const step=floor(t*(kind==='skiff'?4:moving?18:6))&7
+  const step=floor(t*(kind==='skiff'?4:kind==='siren'?8:moving?18:6))&7
   const swing=attack>0?Math.max(1,Math.min(11,r(12*attack))):0
-  const {capacity,frames}=kind==='warden'||kind==='skiff'?large:small
-  const kit=gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0) : 0
-  const key=[kind,dir,step,+moving,swing,+!!dash,player,+!!dead,+!!elite,kit,+!!fishing].join('/')
+  const {capacity,frames}=bigSprite(kind)?large:small
+  const kit=kind==='keeper'&&gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0) : 0
+  const key=[kind,dir,step,+moving,swing,+!!dash,kind==='keeper'?player:0,+!!dead,+!!elite,kit,+!!fishing].join('/')
   let frame=frames.get(key)
   if(!frame){
     let recycled
@@ -1085,5 +1086,350 @@ gooooog
     const wave=sin(i*.4-phase)
     if(wave>.2) pixel(i,y,wave>.85?foam:cyan)
     if(wave<-.25) pixel(i,y+2,green)
+  }
+}
+
+// A shorebird assembled like a mobile: the humerus lifts first, then the
+// wrist turns and the long flight feathers trail the stroke by one frame.
+const rime=colors('183275 175eb3 1996ff 69e2ff f8fffb')
+function heron({dir,moving,phase,swing,elite}){
+  Object.assign(palette,cloth(rime))
+  const [abyss,cold,electric,sky,snow]=rime
+  const fly=moving||swing>0
+  const dive=sin(PI*swing)**4, flare=sin(PI*swing)
+  const fd=dir*PI/4, fx=sin(fd),fy=-cos(fd)
+  const beat=fly?cos(phase):0
+  const X=r(4*dive*fx)
+  const Y=fly?r(-19+7*dive+1.7*beat+2*dive*fy):-15+r(.6*cos(phase))
+  // Long stilt legs fold behind the pelvis.
+  for(const j of [-1,1]){
+    const a=X+j*3,b=Y+2
+    const kx=r(a-2-fx*(fly?5:0)),ky=fly?b+4:b+5
+    const tx=fly?kx-r(4*fx-j):a-1,ty=fly?ky+2-r(fy*2):j+0
+    line(a,b,kx,ky,abyss,3)
+    line(a-1,b,kx-1,ky,sky)
+    line(kx,ky,tx,ty-1,cold,2)
+    line(kx,ky,tx,ty-1,electric)
+    rect(kx-1,ky-1,2,2,sky)
+    line(tx,ty,tx+2,ty,cold)
+    pixel(tx+1,ty,sky)
+    pixel(tx-1,ty-1,ice)
+  }
+  // Fine pennants and tail fan.
+  for(let j=-2;j<=2;j++){
+    const len=15-j*j
+    const x=X-r(len*fx+j*fy*1.5),y=Y+r(3-len*fy*.52+2*j)
+    line(X-2,Y,x,y,navy,3)
+    line(X-2,Y-1,x,y,mist,2)
+    line(X-2,Y-1,x+1,y-1,j%2?ice:snow)
+  }
+  function wing(j){
+    if(!fly){
+      const bx=X+j*4-r(3*fx),by=Y-4+r(j*sin(phase)*.64)
+      stamp(bx+j*7,by,`.....ippii
+....ipiwimi
+...ipwimimm
+..ipwiimmmb
+..iwimmmibb
+.iwbmimmbb
+.imibibnb
+.mimbiib
+.ibimmb
+mb.ibm
+b.ibm
+..mb
+..b`,j===1)
+      return
+    }
+    const lift=(swing?flare:beat)
+    const drop=(swing?flare:cos(phase-.85))
+    const sx=X+j*4,sy=Y-2
+    const ex=X+j*8-r(2*fx),ey=Y-3+r(fx*j*4-4*lift)
+    const wx=X+j*15-r((j>0?11:6)*fx),wy=Y-5+r(fx*j*6-8*lift)
+    const wingTipX=r(X+j*(29-6*abs(drop))-fx*(j>0?24:5))
+    const wingTipY=r(Y-7+fx*j*7-14*drop)
+    // Primary and secondary feathers. The notches stay legible even in profile.
+    for(let i=0;i<=8;i++) {
+      const f=i/8
+      const ax=r(sx+(wx-sx)*f),ay=r(sy+(wy-sy)*f)
+      const bx=r(X+(wingTipX-X)*f+j*(3+7*sin(f*PI))-fx*(1-f)*9)
+      const by=r(Y+(wingTipY-Y)*f+(1-f*f)*9+7*sin(f*PI)-fy*2*(1-f)+(i%2?2:0))
+      const mx=r((ax+bx)*.5+2*j),my=r((ay+by)*.5)
+      line(ax,ay,mx,my,navy,4)
+      line(mx,my,bx,by,blue,2)
+      line(ax,ay,mx,my,mist,3)
+      line(mx,my,bx,by,i%3===0?sky:ice,1)
+      line(ax,ay,mx,my-1,i%2?ice:snow,2)
+      if(i>3)line(mx,my-1,bx,by-1,snow)
+    }
+    for(const [x,y,u,v] of [[sx,sy,ex,ey],[ex,ey,wx,wy]]){
+      line(x,y,u,v,blue,4)
+      line(x,y-1,u,v-1,ice,3)
+      line(x,y-1,u,v-1,snow)
+    }
+    line(wx,wy,wingTipX,wingTipY,blue,3)
+    line(wx,wy,wingTipX,wingTipY,ice,2)
+    line(wx,wy-1,wingTipX,wingTipY-1,snow)
+    oval(wx,wy-1,2,2,ice)
+    rect(wx-1,wy-2,2,2,snow)
+    pixel(wx,wy+1,electric)
+  }
+  wing(-1)
+  if(dir!==2)wing(1)
+  const nx=X+r(5*fx),ny=Y-2
+  const hx=X+r(fx*((fly?10:5)+5*dive)),hy=Y+r((fly?-8:-13)+dive*9+fy*(2+dive*3))
+  function neck() {
+    // Serpentine neck doubles back at rest, unfolds to spear its prey.
+    const elbowX=nx-r(fly?0:4),elbowY=r((ny+hy)*.5)
+    for(const [x,y,u,v] of [[nx,ny,elbowX,elbowY],[elbowX,elbowY,hx,hy]]){
+      line(x,y,u,v,navy,6)
+      line(x,y,u,v,ice,4)
+      line(x+1,y,u+1,v,snow)
+      line(x-1,y,u-1,v,mist)
+    }
+    if(!fly) stamp(elbowX-4,elbowY-2,`..ii
+.iim
+.imm
+.im
+.m
+m`)
+  }
+  function head() {
+    const tx=hx+r((12+dive*2)*fx),ty=hy+r(3+5*fy+dive*6)
+    // Black occipital plumes.
+    line(hx-2,hy-3,hx-12,hy-4+r(sin(phase)),blue,2)
+    line(hx-3,hy-3,hx-13,hy-5+r(sin(phase)),ice)
+    line(hx-1,hy-2,hx-9,hy-1,cold)
+    line(hx-3,hy-4,hx-7,hy-7,ice)
+    stamp(hx-5,hy-5,`...ipppi
+..ipppppi
+.ipwiiiipi
+.ipmmmbbmi
+immbn##nmi
+.ib####kbi
+..imbbbmi
+...immm
+....im`)
+    if(dir===0)stamp(hx-4,hy-2,`wiiiiiim
+mibbbimb
+..mimb
+...im`)
+    if(dir!==0){
+      line(hx+2*fx,hy+1,tx,ty,bronze,3)
+      line(hx+2*fx,hy,tx,ty,gold,2)
+      line(hx+2*fx,hy,tx,ty-1,lemon)
+      pixel(tx+1,ty+1,gold)
+      if(dir===4) {
+        for(const j of [-1,1]){
+          rect(hx+j*3-1,hy-1,3,3,ink)
+          rect(hx+j*3-1,hy-1,2,2,electric)
+          pixel(hx+j*3,hy-1,foam)
+        }
+      } else {
+        stamp(hx-4,hy-2,`b######
+.##lll#
+..#pfsh
+...hhl`)
+      }
+    }
+    if(elite)crown(hx,hy-5)
+  }
+  if(dir<2){neck();head()}
+  stamp(X-6,Y-5,`...miiiiim
+..iippiippim
+.mipwwppwimp
+.ipibmimmibi
+mimbbnbbnbmm
+bmbimnbbimmb
+bimnbminbmmi
+.biibnibmmb
+..mibnbbim
+...mimimm
+....mbbm
+.....bb`)
+  if(dir===2)wing(1)
+  if(dir>=2){neck();head()}
+}
+
+
+
+// A tidal oracle carried by eight arms. A shifting mantle frames the face.
+// Each arm follows its own arc. The distal curl lags the lift at the root.
+const amethyst=colors('2a1745 502261 823889 bd50af ef8ece')
+const pearl=colors('675585 9899cc bdeefa fcf7f3')
+function siren({dir,phase,swing}){
+  Object.assign(palette,cloth(amethyst))
+  const [shade,dark,plum,lilac,pink]=amethyst
+  const force=sin(swing*PI), surge=force**4
+  const side=sin(dir*PI/4), down=-cos(dir*PI/4)
+  const X=r(1.3*cos(phase)+3*side*surge),Y=r(-25+1.6*sin(phase)-3*force+3*surge)
+  const hx=X+r(2*side),hy=Y-8
+  function orb(x,y,big=false){
+    oval(x,y,big?3:2,big?3:2,pearl[0])
+    oval(x,y,big?2:1,big?2:1,pearl[1])
+    oval(x,y-1,big?2:1,big?2:1,pearl[2])
+    rect(x-1,y-2,2,2,pearl[3])
+    pixel(x+1,y+1,pink)
+  }
+  function arm(j,k){
+    const theta=phase+j*.85+k*1.33
+    const sway=sin(theta), bend=cos(theta)
+    const startX=X+j*(k===3?1:5),startY=Y+[12,7,3,13][k]
+    const shape=[
+      // Farthest pair hangs beneath the mantle.
+      [27,3, 12,25, 26+sway*2,13+bend*3],
+      // Flared hem pools beneath her with the tide.
+      [13,23, 34+4*bend,22+sway*3, 26+bend*3,12+sway*2],
+      // Upper arms bear a pair of hovering pearls.
+      [16,-1, 18+2*sway,-15-9*force, 24+2*bend,-7-9*force+2*sway],
+      // Closer pair curls backward on itself.
+      [5,27+sway*3, 19+2*bend,27+bend, 13+sway*2,21+sway*2]
+    ][k]
+    const [u,v,w,z,endX,endY]=shape
+    const strike=k===2?surge:0
+    const ex=X+j*(endX-5*strike)+strike*side*12
+    const ey=Y+endY+strike*(9+down*9)
+    const pts=[]
+    for(let i=0;i<=36;i++){
+      const f=i/36,g=1-f
+      const ax=startX*g**3+3*f*g*g*(X+j*u)+3*f*f*g*(X+j*w)+ex*f**3
+      const ay=startY*g**3+3*f*g*g*(Y+v)+3*f*f*g*(Y+z)+ey*f**3
+      const a=r((k===0?3:k===2?3.5:4.2)*(1-f*.9))
+      pts.push([r(ax),r(ay),a])
+    }
+    for(const [x,y,a] of pts) oval(x,y,a+1,a+1,ink)
+    for(const [x,y,a] of pts){
+      oval(x,y,a,a,shade)
+      if(a>0)oval(x,y-1,a,a-1,k===0?dark:plum)
+      if(a>1)oval(x,y-1,a-1,a-2,k===0?plum:lilac)
+    }
+    for(let i=2;i<35;i+=4){
+      const [x,y,a]=pts[i]
+      if(k!==0){
+        pixel(x,y-a,pink)
+        rect(x-1,y+a-1,2,1,i%8===2?pink:lilac)
+      }
+    }
+    if(k===2) {
+      if(force>.5){
+        oval(ex,ey-6,5,5,plum)
+        oval(ex,ey-6,4,4,pink)
+      }
+      orb(ex,ey-6,true)
+      rect(ex-2,ey,5,1,gold)
+      pixel(ex,ey+1,lemon)
+    }
+  }
+  for(const j of [-1,1])arm(j,0)
+  for(const j of [-1,1])arm(j,1)
+  // Loose strands of the mantle are always in motion.
+  for(const j of [-1,1]) {
+    for(let i=0;i<24;i++) {
+      const xx=hx+j*(8+r(sin(phase+i*.34+j*.4)*2+sin(i*.13)*3))
+      const yy=hy+i-2
+      rect(xx-2,yy,5,1,shade)
+      rect(xx-1,yy,3,1,plum)
+      pixel(xx+j,yy,lilac)
+      if(i%6===0) pixel(xx,yy,pink)
+    }
+  }
+  for(const j of [-1,1])arm(j,2)
+  stamp(X-11,Y-3,`s.....................s
+sl...s...........s...ls
+plll.sl.........ls.lllp
+.splhlsg.......gslhlps
+..slhhpyogggggoyphhls
+..hslhaggoyyyoggahls
+...ashhkgoyyyogkhhsa
+...ahhhakgooogkahhha
+....ahhakaogokahhha
+....ahlhaagcgaahlha
+....ahshkgofogkhsha
+....ahlkgyfcfygklha
+....ahhkgoyfyogkhha
+...ahhkgahgyghagkhha
+...ahlgkalhgahlkglha
+..ahlgohahlglhahoglha
+..hlgohlhlagahlhholghh
+..hsglhlhakkklahlhlgsh
+.hslhhhlakk#kkalhhhlsh
+.hlhlahak.....kahalhlh
+llhlhaa.........aahlhll`)
+  for(const j of [-1,1])arm(j,3)
+  // Concentric flutes of a violet scallop.
+  stamp(hx-13,hy-11,`..........l..s..l
+.......s..sl.ps.ls..s
+....s..sl.slpsslls.ls..s
+.s..sl.lslsspspsslssl.ls..s
+.sl.lslhlslslplslsslhlsl.ls
+.lslhllhlhlhlslhlhlhlllhlsl
+..lhlhllhhhahhhahhhllhlhhl
+..hlhhlhaaahhhahhhahlhhlhh
+...ahlhhalhhhhhhhlahalhha
+...hhllhlhhhhhhhlhhhllhha
+...ahlhhahhhhhhhhahhhlhha
+....ahhhlllllllhhlhlhhha
+....hahlaahhhhlhhhlahlha
+....hlhahhhhhhhhhhhhalha
+....lahhhhhhhhhhhhhhhahl
+.....hhhhhahhhaahhhhhhh
+......hhhhhhhhhhhhhhhh
+.......ahhhhaahhhhhaa
+........ahhhhhhhhha`)
+  if(dir>0){
+    // The pearl mask has dark recessed eye sockets and a gilded third eye.
+    const mx=hx+r(side*3)
+    stamp(mx-8,hy-7,`g......ygy......g
+og...ogycygo...go
+.ogogywfifywgogo
+..gymwfffffwmyg
+..gmwwwiwiwwwmg
+..giwwiiyiiwwig
+..gmmiwiyiwimmg
+.go##kmwgwk##og
+.gm#cckigikccmg
+..gi#f#iyi#f#ig
+..ogmiwiyiwimgo
+...ogiwiyiwigo
+....ogiwmwigo
+.....ogiiigo
+......ogiog
+.......ogo
+........y`)
+    if(surge>.6){
+      rect(mx-4,hy+1,3,2,white)
+      rect(mx+2,hy+1,3,2,white)
+    }
+  }else{
+    stamp(hx-6,hy-7,`.....gyg
+...ogyyyggo
+..gphhghhlpg
+.ophhahgaahpo
+.ghhahhghaahg
+.ghahalglahahg
+.ghahalgllahhg
+.ogahalglahago
+..oghhaghhhgo
+...oggyyyggo
+.....oggo
+......g`)
+    orb(hx,hy,true)
+  }
+  for(let j=-1;j<=1;j+=2){
+    const e=hx+j*10
+    rect(e,hy+1,1,8,gold)
+    pixel(e,hy+3,lemon)
+    orb(e,hy+8)
+  }
+  // Constellation of drifting salt pearls.
+  for(let i=0;i<9;i++){
+    const a=2*PI*i/9+phase*.11
+    const x=hx+r((16+2*surge)*cos(a))
+    const y=hy-13+r(3*sin(a)+sin(phase+i*2)*1.1)
+    orb(x,y,i===2)
+    if(sin(phase+i*3)>.8){
+      pixel(x-1,y-3,white)
+      pixel(x-2,y-2,white)
+    }
   }
 }

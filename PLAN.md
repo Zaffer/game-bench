@@ -36,3 +36,9 @@ Target 90/100, no release blockers. Check frame times at 720p, controls by next 
 * [Fixed step](https://gafferongames.com/post/fix_your_timestep/) and [canvas performance](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) inform bounded simulation steps, integer rendering and pre-rendered scenery.
 * [Gamepads](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API) and [installation](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) guide frame polling and the scoped PWA.
 * [OpenAI on coding workflows](https://cdn.openai.com/pdf/6a2631dc-783e-479b-b1a4-af0cfbd38630/how-openai-uses-codex.pdf) informed separate work areas, executable checks, concrete outcomes and small feedback loops.
+
+## Iteration log
+
+**19:43 UTC · First playable**  Tested title and village in Chrome. A 4.6 MB static game runs from dist with no build tooling. Panel and animation checks at 390×844, 360×640, 844×390, 1024×768, 1280×720 and 2560×1080.
+
+**19:51 UTC · Controls and balance**  The first reviewer could beat Edda stationary by holding two buttons. A 24-case simulation matrix reproduced the failure. Reworked the timing of counters, enemy strength with nearby party size, dive and area attacks, perfect dodges and enemy starting positions. The same baseline solo bot with no forge gear now loses by holding both buttons and wins with timed counters. Four full-route simulation runs passed. Holding upper diagonals now follows the roads. The updated chart separates labels, couch players spawn apart and get individual prompts. WebRTC test with four local Chrome windows checked matching guest coordinates and no guest save writes. Network conditions beyond localhost, physical controls, hardware audio latency and human judgment still require separate verification.

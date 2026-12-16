@@ -39,7 +39,7 @@ function chunk(cx,cy,tide){
    f[k]=coast(x,y,tide)
    if(f[k]<-14)continue
    path[k]=groundPath(x,y,tide)
-   zone[k]=islands[region(x,y)][4]
+   zone[k]=islands[region(x+(noise(x,y,37)-.5)*70,y+(noise(x+72,y,41)-.5)*70)][4]
  }
  const interp=(a,k,dx,dy)=>mix(mix(a[k],a[k+1],dx),mix(a[k+n],a[k+n+1],dx),dy)
  const details=[]

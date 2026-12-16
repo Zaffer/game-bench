@@ -52,6 +52,16 @@ function mark(g,x,y,t,color){
  diamond(g,x,y-1,color)
  g.fillStyle='#603924';g.fillRect(x-1,y-2,3,3)
 }
+function surge(g,x,y,r,k){
+ oval(g,x,y,r,'#f020483f')
+ oval(g,x,y,r,'#ff8358',Y,1.4)
+ oval(g,x,y,r*k,'#ffdfa6',Y,1.5)
+ for(let j=0;j<18;j++){
+   let a=j*tau/18+k*1.3
+   const u=round(x+cos(a)*r),v=round(y+sin(a)*r*Y)
+   g.fillStyle='#ff9d62';g.fillRect(u-1,v-1,3,2)
+ }
+}
 function propVisible(p,s){
  if(p.kind===15&&s.p.open.some(id=>features[id]?.x===p.x&&features[id]?.y===p.y))return false
  if(p.y<-994&&s.p.tide<2)return false
@@ -80,7 +90,7 @@ export class View{
  }
  effect(e){
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1}
+   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -111,7 +121,7 @@ export class View{
    const visible=(p,r)=>p.x>=L-r&&p.x<L+w+r&&p.y*Y>=T-35&&p.y*Y<T+h+r
    const team=party(s),items=[],lights=[]
    for(const f of features){
-    if(!visible(f,90))continue
+    if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
     if(f.type==='pier')pier(g,x,y)
     if(f.type==='herb'&&!(s.p.picked[f.id]>t)){
@@ -133,6 +143,7 @@ export class View{
    for(const b of team){
     if(!visible(b,45))continue
     items.push(b)
+    if(b.empower)oval(g,X(b),Z(b),15,'#86fff5',Y,2)
     if(b.dash)glow(g,X(b),Z(b)-6,23,'92,241,233')
     if(local.length>1||team.length>1)oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
    }
@@ -142,11 +153,26 @@ export class View{
    for(const m of s.mobs){
      if(!active(s,m)||!visible(m,95))continue
      const x=X(m),y=Z(m)
+     if(m.state==='submerge'){
+       surge(g,round(m.landX-L),round(m.landY*Y-T),67,1-m.timer/m.total)
+       continue
+     }
+     if(m.kind==='warden'&&!m.phase){
+       const post=features[5],n=round(D(post,m)/7)
+       for(let j=1;j<n;j++){
+         let u=x+(X(post)-x)*j/n,v=y+(Z(post)-y)*j/n-4
+         oval(g,u,v,3.8,'#14192a',j%2?.85:.35,2.5)
+         oval(g,u,v-1,3.1,'#91775d',j%2?.85:.35,1)
+       }
+     }
      items.push(m)
      if(m.state==='wind'){
        const b=m.kind==='warden',r=m.action==='tide'?110:b?78:m.elite?54:42,k=1-m.timer/m.total
        const color=k>.7?'#ffd79a':'#ff6a53'
-       if(m.action==='charge'||m.action==='shoot'){
+       if(m.action==='breakers'){
+         oval(g,x,y,24,'#fa6a56',Y,2)
+         glow(g,x,y-20,45,'254,85,127',k)
+       }else if(m.action==='charge'||m.action==='shoot'){
          const len=m.action==='shoot'?186:b?132:113,v=m.action==='shoot'?4:b?22:13
          g.save();g.translate(x,y);g.scale(1,Y);g.rotate(m.face)
          g.fillStyle='#fa372c4f';g.fillRect(0,-v,len,v*2)
@@ -158,8 +184,15 @@ export class View{
          oval(g,x,y,r*k,color,Y,1.7)
        }
      }
+     if(m.state==='stun'){
+       for(let j=0;j<3;j++){
+         let a=t*6+j*tau/3
+         diamond(g,round(x+cos(a)*12),round(y-(m.kind==='warden'?64:32)+sin(a)*3),'#ffea90')
+       }
+     }
      if(m.state==='brace')oval(g,x,y-8,16,'#ffe591aa',.78,2)
    }
+   for(const v of s.surges)surge(g,X(v),Z(v),v.r,1-v.time/v.total)
    for(const v of s.waves)oval(g,X(v),Z(v),v.r,'#ff805f',Y,4)
    items.sort((a,b)=>a.y-b.y)
    for(let p of items){
@@ -184,8 +217,16 @@ export class View{
     }
     if(k!=='skiff')oval(g,x,y,k==='warden'?23:10,'#08162999',.39)
     const keeper=k==='keeper'
-    const face=Math.atan2(sin(p.face)*Y,cos(p.face))
+    const face=p.fish?Math.PI/4:Math.atan2(sin(p.face)*Y,cos(p.face))
     drawActor(g,k,x,y,t,{face,move:p.move||0,attack:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:s.p,fishing:!!p.fish})
+    if(p.fish){
+      const fx=x+32,fy=y+42+round(sin(t*4)*2)
+      g.strokeStyle='#ffebc8a6';g.lineWidth=1;g.beginPath()
+      g.moveTo(x+25,y-23);g.quadraticCurveTo(fx+4,y-12,fx,fy);g.stroke()
+      oval(g,fx,fy,4+8*(t%1),'#c7ffffad',Y,1)
+      g.fillStyle='#ff6d44';g.fillRect(fx-2,fy-4,4,4)
+      g.fillStyle='#ffe8c7';g.fillRect(fx-2,fy-2,4,2)
+    }
     if(keeper&&team.length>1){
       g.fillStyle=colors[p.id];g.font='10px Harbor';g.textAlign='center';g.fillText('P'+(p.id+1),x,y-37)
     }
@@ -205,7 +246,21 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='swing'){
+     if(f.type==='breaker'){
+       oval(g,x,y+8,38*(1-k*.5),'#b0ffff',Y,3)
+       glow(g,x,y,42,'73,228,253')
+       for(let i=0;i<22;i++){
+        let a=i*8.41,h=12+38*(.5+.5*sin(i*31))
+        const u=round(x+cos(a)*k*40),v=round(y+sin(a)*k*22-h*sin(k*2.58))
+        g.fillStyle='#64cadc';g.fillRect(u-2,v,4,6)
+        g.fillStyle='#daffff';g.fillRect(u-1,v-2,3,4)
+       }
+     }else if(f.type==='parry'||f.type==='perfect'){
+       glow(g,x,y,40,'80,240,220')
+       const label=f.type==='parry'?'PARRY':'PERFECT'
+       g.font='bold 10px Harbor';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#112642'
+       g.strokeText(label,x,y-32-k*16);g.fillStyle='#a6fff2';g.fillText(label,x,y-32-k*16)
+     }else if(f.type==='swing'){
        g.save();g.translate(x,y);g.scale(1,.65)
        const dir=cos(f.face)<0?-1:1,r=f.heavy?43:33
        g.rotate(f.face+(k-.5)*dir*2)
@@ -220,7 +275,7 @@ export class View{
         const r=(j%3+1)*k*12
         g.fillRect(round(x+cos(j*2.4)*r),round(y+sin(j*2.4)*r*.65-10*k),2,2)
        }
-       if(f.n){
+       if(f.n&&f.type!=='kill'){
         g.font='bold 10px Harbor';g.textAlign='center';g.fillText(f.n,x,y-15-k*21)
        }
      }

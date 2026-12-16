@@ -1,4 +1,4 @@
-import {Y,D,features,routes,islands} from './world.js'
+import {Y,D,features,routes,islands,region} from './world.js'
 import {target,objective,waypoint,party,colors,names,maxHP,tones} from './sim.js'
 import {icon} from './icons.js'
 import {binds} from './input.js'
@@ -19,13 +19,13 @@ export class Hud{
     this.el.querySelector(q).innerHTML=html;this[q]=html
   }
  }
- update(s,view,id,mode){
+ update(s,view,id,mode,slots){
    const team=party(s),a=s.players[id],p=s.p
    if(!a)return
    const f=target(s,a),bind=binds[mode]
    this.el.classList.toggle('mobile',mode==='touch')
    this.el.classList.toggle('multi',team.length>1)
-   this.set('.roster',team.map(b=>'<div class="vital"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+b.hp/maxHP(p)*100+'%"></i></div><div class="bar mp"><i style="width:'+b.mp+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div></div>').join(''))
+   this.set('.roster',team.map(b=>'<div class="vital"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+b.hp/maxHP(p)*100+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div></div>').join(''))
    const boss=s.mobs.find(m=>m.kind==='warden')
    const puzzle=s.east&&D(a,features[4])<365
    const sub=puzzle?'<small>'+tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')+'</small>':''
@@ -35,7 +35,17 @@ export class Hud{
    let prompt=f?.name
    if(a.down)prompt=team.every(b=>b.down)?'Returning to the light…':'Down · '+Math.ceil(a.down)+'s'
    if(a.fish)prompt=a.fish.time>=a.fish.wait?'Reel now!':'Watch the float…'
-   this.set('#context',prompt?'<button id="prompt" data-do="use">'+(a.down?'':'<kbd>'+bind.use+'</kbd>')+prompt+'</button>':'')
+   let prompts=prompt?'<button id="prompt" data-do="use">'+(a.down?'':'<kbd>'+bind.use+'</kbd>')+prompt+'</button>':''
+   for(let device in slots){
+     const seat=slots[device],player=s.players[seat]
+     if(!seat||!player)continue
+     const other=target(s,player)
+     if(other){
+       const label=player.fish?player.fish.time>=player.fish.wait?'Reel now!':'Watch the float…':other.name
+       prompts+='<div class="otherPrompt" style="color:'+colors[seat]+'">P'+(seat+1)+' <kbd>'+(device==='second'?'Enter':'A')+'</kbd> '+label+'</div>'
+     }
+   }
+   this.set('#context',prompts)
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
@@ -48,28 +58,58 @@ export class Hud{
    }
  }
 }
-export function chart(s){
- const p=s.p,screen=(x,y)=>[280+x*.2,308+y*.177]
- let body='<rect width="560" height="440" fill="#091e31"/>'
- for(let i=0;i<20;i++)body+='<path d="M0 '+i*25+'h560M'+i*30+' 0v440" stroke="#132e43"/>'
+function chartArt(p){
+ // A printed coastal survey. Tidal lanes become solid as the sea falls.
+ const point=(x,y)=>[330+x*.235,341+y*.19]
+ const text=(x,y,label,color='#ffeecc',size=16)=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" stroke="#081320" stroke-width="4" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-size="'+size+'">'+label+'</text>'
+ let art='<rect width="660" height="476" fill="#0c273b"/>'
+ for(let i=0;i<26;i++)art+='<path d="M0 '+i*30+'h660M'+i*30+' 0v476" stroke="#173448"/>'
+ art+='<path d="M12 12H648V464H12Z" fill="none" stroke="#bc975f70"/>'
+ for(let i=0;i<48;i++){
+   const x=25+i*159%593,y=30+i*87%410
+   art+='<path d="M'+x+' '+y+'q5 5 10 0q5 5 10 0m-17 5q4 4 8 0q4 4 8 0" stroke="#285064" fill="none"/>'
+ }
+ art+='<g transform="translate(65 73)" fill="none" stroke="#d4b06e"><circle r="28"/><circle r="23"/>'
+ for(let i=0;i<8;i++)art+='<g transform="rotate('+i*45+')"><path d="M-6 0 0 -'+(i%2?19:34)+' 6 0Z" fill="#193144"/><path d="M0 0 0 -'+(i%2?18:33)+' 5 0Z" fill="#d4b06e"/></g>'
+ art+='</g>'+text(65,34,'N','#ffd993',14)
  for(const r of routes){
-   const [x,y]=screen(r.x,r.y)
-   body+='<path d="M'+x+' '+y+'l'+r.dx*.2+' '+r.dy*.177+'" stroke="'+(p.tide>=r.level?'#97875b':'#356079')+'" stroke-width="10" '+(p.tide<r.level?'stroke-dasharray="3 6"':'')+'/>'
+  const [x,y]=point(r.x,r.y),flood=p.tide<r.level
+  art+='<path d="M'+x+' '+y+'l'+r.dx*.235+' '+r.dy*.19+'" stroke="'+(flood?'#418199':'#817754')+'" stroke-width="'+(flood?4:13)+'" '+(flood?'stroke-dasharray="5 6"':'')+'/>'
  }
  for(let i=0;i<islands.length;i++){
-  const [u,v,r,name,z]=islands[i],[x,y]=screen(u,v)
+  const [u,v,r,name,z]=islands[i],[x,y]=point(u,v)
   const flood=(i===5&&!p.tide)||(i===6||i>10)&&p.tide<2
-  body+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+r*.2+'" ry="'+r*.16+'" fill="'+(flood?'#153149':['#446c54','#9a523b','#317277','#334052'][z])+'" stroke="'+(flood?'#28516b':'#ae9864')+'" stroke-width="2"/>'
-  body+='<text x="'+x+'" y="'+(y+(i===6?17:-12))+'" fill="'+(flood?'#86adbb':'#ffedbb')+'" font-size="16" text-anchor="middle">'+name+'</text>'
+  let pts=[]
+  for(let j=0;j<28;j++){
+   const a=j*Math.PI/14,dr=r*(1+.08*Math.sin(i+j*1.6)+.03*Math.cos(j*4.1))
+   pts.push(point(u+dr*Math.cos(a),v+dr*Math.sin(a)).map(Math.round).join(','))
+  }
+  art+='<polygon points="'+pts.join(' ')+'" fill="'+(flood?'#123448':['#3d6b51','#974f36','#2e6e6d','#344155'][z])+'" stroke="'+(flood?'#3a6578':'#bfb176')+'" stroke-width="2"/>'
  }
- for(const f of features.slice(0,6)){
-  const [x,y]=screen(f.x,f.y)
-  if(f.type==='home'||f.type==='pier'||f.type==='forge')continue
-  body+='<text x="'+x+'" y="'+(y+26)+'" text-anchor="middle" font-size="17" fill="#ffe390">'+(p[f.type]?'✓':f.type==='anchor'?'Anchor':'Bell')+'</text>'
+ // Defer lettering to keep the outer coast from covering its neighbours.
+ for(let i=0;i<islands.length;i++){
+  const [u,v,r,name]=islands[i],[x,y]=point(u,v)
+  const flood=i===5&&!p.tide||(i===6||i>10)&&p.tide<2
+  const labelY=y+(i===6?31:i===0?-31:-15)
+  art+=text(x,labelY,name,flood?'#9cc3d1':'#fff1d0',i===0?20:17)
+  if(i===2||i===4){
+   const on=i===2?p.west:p.east
+   art+=text(x,y+20,on?'Bell lit':'Bell',on?'#90ffe2':'#ffc267',16)
+  }
+  if(i===6)art+=text(x,y-14,p.won?'Echo':'Anchor','#ffc267',16)
+  if(i===0)art+=text(x+33,y+10,'Forge','#ffd38d',14)+text(x,y+43,'Pier','#aee7e1',14)
  }
+ for(let f of features)if(f.type==='chest'&&!p.open.includes(f.id)&&p.visited.includes(region(f.x,f.y))){
+   const [x,y]=point(f.x,f.y)
+   art+='<rect x="'+(x-4)+'" y="'+(y-4)+'" width="8" height="8" stroke="#031225" stroke-width="2" fill="#ffc471"/>'
+ }
+ return art
+}
+export function chart(s){
+ let art=chartArt(s.p)
  for(let a of party(s)){
-  const [x,y]=screen(a.x,a.y)
-  body+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+colors[a.id]+'" stroke="white" stroke-width="2"/>'
+   const x=330+a.x*.235,y=341+a.y*.19
+   art+='<g transform="translate('+x+' '+y+') rotate('+a.face*180/Math.PI+')"><path d="M11 0-7-7-4 0-7 7Z" stroke="#02111d" stroke-width="4"/><path d="M11 0-7-7-4 0-7 7Z" fill="'+colors[a.id]+'" stroke="white" stroke-width="1.4"/></g>'
  }
- return '<svg class="chart" viewBox="0 0 560 440" style="width:100%;height:auto">'+body+'</svg>'
+ return '<svg class="chart" viewBox="0 0 660 476" style="width:100%;height:auto" aria-label="Map of the crossing">'+art+'</svg>'
 }

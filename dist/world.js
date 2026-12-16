@@ -94,7 +94,7 @@ for(let i=1;i<13;i++){
   const [cx,cy,r]=islands[i]
   for(let j=0;j<3;j++){
     const a=rand()*6.28, x=Math.round(cx+r*.59*Math.cos(a)),y=Math.round(cy+r*.59*Math.sin(a))
-    if(props.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+15))continue
+    if(props.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+15)||features.some(f=>Math.hypot(f.x-x,f.y-y)<32))continue
     feature('herb','Pick tidewort',x,y)
   }
 }

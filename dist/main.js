@@ -81,7 +81,13 @@ const controls=new Controls({
 })
 const localIds=()=>guest?[crew.id]:[...new Set([0,...Object.values(controls.slots)])]
 function add(id){
- s.players[id]=player(id,s.p,s.players[0])
+ const lead=s.players[0]
+ const b=s.players[id]=player(id,s.p,lead)
+ for(let j=0;j<16;j++){
+   const dir=j*Math.PI/8
+   let x=lead.x+Math.cos(dir)*33,y=lead.y+Math.sin(dir)*33
+   if(walkable(x,y,s.p.tide)&&party(s).every(a=>a===b||D(a,{x,y})>25)){b.x=x;b.y=y;break}
+ }
  notice('P'+(id+1)+' · '+names[id]+' joined the crew')
 }
 function save(){
@@ -142,9 +148,10 @@ function navAction(){
 }
 function sheet(key,heading,body,items,exit,start=0){
  screen=key;back=exit
+ $('#notice').classList.remove('show')
  controls.clear()
  $('#modal').hidden=false
- $('#modal').innerHTML='<div class="sheet"><h2>'+heading+'</h2>'+body+'<nav></nav></div>'
+ $('#modal').innerHTML='<div class="sheet '+key+'"><h2>'+heading+'</h2>'+body+'<nav></nav></div>'
  buttons($('#modal nav'),items,start)
  legend()
 }
@@ -292,7 +299,7 @@ function events(list){
     if(e.first)ending()
     else notice('Echo defeated · Depth '+s.p.depth)
     audio.play('win')
-   }else if(near||e.type==='bell')audio.play(e.type,clamp(x,-1,1))
+   }else if(near||e.type==='bell')audio.play(({perfect:'parry',breaker:'fish'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function step(dt){
@@ -343,7 +350,7 @@ function frame(time){
      if(screen&&crew.role==='solo'){acc=0;break}
     }
     view.frame(s,localIds(),dt,opt)
-    hud.update(s,view,crew.id,controls.mode)
+    hud.update(s,view,crew.id,controls.mode,controls.slots)
     if(time-lastSave>2000){lastSave=time;save()}
    }else if(!view.init)view.frame(s,localIds(),dt,opt)
    const a=s.players[crew.id]

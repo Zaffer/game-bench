@@ -17,7 +17,8 @@ export function player(id,p,at={x:0,y:26}){
   flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:0,fish:null}
 }
 export function create(p=fresh()){
- const s={p,players:[player(0,p)],mobs:[],bolts:[],waves:[],events:[],west:0,east:0,trial:0,t:0,seq:1,loss:0}
+ for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
+ const s={p,players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,east:0,trial:0,t:p.time,seq:1,loss:0}
  for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wwh'],[5,'hchw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cww']]){
    if(i===2&&p.west||i===4&&p.east)continue
    const [cx,cy]=islands[i]
@@ -28,11 +29,18 @@ export function create(p=fresh()){
  }
  return s
 }
-const stats={c:['crab',64,36,14],h:['hound',44,65,13],w:['wisp',39,43,10],b:['warden',790,39,23]}
+const stats={c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],b:['warden',1890,58,27]}
 function spawn(s,k,x,y,zone,group=''){
  const [kind,hp,speed,power]=stats[k.toLowerCase()],elite=k.toUpperCase()===k
- const max=Math.floor(hp*(elite?2.25:1)*(group==='boss'?1+s.p.depth*.26:1)*(1+(party(s).length-1)*.55))
- const a={id:s.seq++,kind,elite,x,y,zone,homeX:x,homeY:y,max,hp:max,speed,power,face:Math.PI/2,state:'idle',timer:.3,
+ const base=Math.floor(hp*(elite?2.25:1)*(group==='boss'?1+s.p.depth*.23:1))
+ const max=base
+ if(!walkable(x,y,2,6)){
+   seek:for(let r=8;r<=80;r+=8)for(let j=0;j<10;j++){
+     const u=x+r*Math.cos(j*.628),v=y+r*Math.sin(j*.628)
+     if(walkable(u,v,2,6)){x=u;y=v;break seek}
+   }
+ }
+ const a={id:s.seq++,kind,elite,x,y,zone,homeX:x,homeY:y,base,max,hp:max,speed,power,face:Math.PI/2,state:'idle',timer:.3,
   flash:0,slow:0,move:0,group,turn:0,walk:0,action:'',attack:0,vx:0,vy:0}
  s.mobs.push(a)
  return a
@@ -65,7 +73,7 @@ export function objective(s){
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):'Free sail  ·  Challenge the anchor again'
  if(s.trial)return 'Break the Warden’s hold'
  if(s.west)return 'Defend Ember Watch  ·  Wave '+s.west+' / 3'
- if(s.east)return 'Play the chimes  ·  '+s.east+' / 4'
+ if(s.east)return 'Play the chimes  ·  '+(s.east-1)+' / 4'
  if(p.tide===2)return 'Wake the anchor in the Drowned Court'
  if(p.west)return 'Sound the eastern bell'
  if(p.east)return 'Sound the western bell'
@@ -117,7 +125,7 @@ export function action(s,a,cmd){
  case 'home':
    restore(s,a);emit(s,'heal',a);msg(s,a,p.won?'All hands home. The light still burns.':'Lightkeeper’s rest  ·  Health & flasks restored');break
  case 'pier':
-   a.fish={time:0,wait:1.5+Math.random()*2.8,spot:f.id};emit(s,'fish',a);break
+   a.face=Math.PI/4;a.fish={time:0,wait:1.5+Math.random()*2.8,spot:f.id};emit(s,'fish',a);break
  case 'reel':{
    const t=a.fish.time-a.fish.wait
    if(t>=0&&t<1.15){
@@ -154,6 +162,12 @@ export function action(s,a,cmd){
 }
 function damage(s,m,n,dir,k=50){
  if(m.hp<=0)return
+ if(m.kind==='warden'){
+   if(m.state==='submerge')return
+   if(m.state==='wind'||m.state==='rush')n=Math.ceil(n*.62)
+   if(m.state==='stun')n=Math.ceil(n*1.35)
+ }
+ if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
  m.hp-=n;m.flash=.12
  if(m.kind!=='warden'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
@@ -163,14 +177,21 @@ function damage(s,m,n,dir,k=50){
  const p=s.p
  p.kills++;p.scrap+=m.elite?4:1
  if(m.kind==='warden'){
-  s.trial=0;p.depth++;p.scrap+=6
+  s.trial=0;s.surges=[];s.waves=[];p.depth++;p.scrap+=6
   const first=!p.won;p.won=true
   emit(s,'win',m,{first})
   for(let b of party(s))restore(s,b)
  }
 }
 function hurt(s,a,n){
- if(a.inv>0||a.down)return
+ if(a.down)return
+ if(a.inv>0){
+   if(a.dash>0&&!a.perfect){
+     a.perfect=true;a.roll=.15;a.mp=Math.min(100,a.mp+25);a.empower=2
+     emit(s,'perfect',a)
+   }
+   return
+ }
  a.hp=Math.max(0,a.hp-n);a.flash=.22;a.inv=.62;a.fish=null
  if(!a.hp){a.down=12;emit(s,'down',a)}
  else emit(s,'hurt',a,{n})
@@ -200,24 +221,25 @@ function strike(s,a){
   const d=D(a,m),dir=angle(a,m)
   if(d>radius(m)+(heavy?47:38)||!heavy&&d>15&&Math.cos(dir-a.face)<.08)continue
   const guard=m.kind==='crab'&&m.state==='brace'&&Math.cos(angle(m,a)-m.face)>.1
-  const parry=m.state==='wind'&&m.timer<.17
+  const parry=a.precise&&m.state==='wind'&&m.timer<.19&&m.action!=='tide'
   if(parry){
-   m.state='stun';m.timer=m.kind==='warden'?.55:1.2;emit(s,'parry',m);a.mp=Math.min(100,a.mp+26);a.inv=.25
+   m.state='stun';m.timer=m.kind==='warden'?1.15:1.35;emit(s,'parry',m);a.mp=Math.min(100,a.mp+26);a.inv=.25
   }else if(guard)emit(s,'block',m)
-  const raw=17+5*p.arms+(heavy?14:0)
+  const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
   damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
-  a.mp=Math.min(100,a.mp+7)
-  if(p.rune===2)a.hp=Math.min(maxHP(p),a.hp+2)
+  a.mp=Math.min(100,a.mp+4)
+  if(p.rune===2)a.hp=Math.min(maxHP(p),a.hp+1)
  }
  for(const b of s.bolts){
-  if(b.side||D(a,b)>45)continue
+  if(b.side||D(a,b)>42||(b.x-a.x)*b.vx+(b.y-a.y)*b.vy>0)continue
   b.side=true;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
-  emit(s,'parry',b)
+  emit(s,'parry',b);break
  }
+ a.empower=0
 }
 function playerStep(s,a,i,dt){
  const p=s.p
- decay(a,['flash','inv','roll','delay','cast','drink','chain'],dt)
+ decay(a,['flash','inv','roll','delay','cast','drink','chain','empower','intent'],dt)
  if(a.down){
    a.down=Math.max(0,a.down-dt)
    if(!a.down){a.x=0;a.y=30;restore(s,a);emit(s,'revive',a)}
@@ -237,7 +259,10 @@ function playerStep(s,a,i,dt){
  let dx=i.x||0,dy=i.y||0,len=Math.min(1,Math.hypot(dx,dy))
  if(len||i.hit||i.dash||i.flare)a.fish=null
  let dir=Math.atan2(dy,dx)
+ if(i.hit&&!a.holding)a.intent=.17
+ a.holding=!!i.hit
  if(i.dash&&!a.roll){
+  a.perfect=false
   a.dash=.145;a.inv=.255;a.roll=p.east?.53:.74;a.swing=0;a.delay=0
   a.face=len?dir:i.aim??a.face
   a.dd=a.face;emit(s,'dash',a)
@@ -256,15 +281,16 @@ function playerStep(s,a,i,dt){
    if(i.aim!=null)a.face=i.aim
  }
  if(i.flare&&!a.cast&&a.mp>=32){
-  a.mp-=32;a.cast=.38
+  a.mp-=32;a.cast=.5
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
-  fire(s,a,a.face,252,34+8*p.glass,true)
+  fire(s,a,a.face,252,28+8*p.glass,true)
   emit(s,'cast',a)
  }
  if(i.hit&&!a.delay){
    const m=nearest(s,a,63)
    a.face=i.aim??(m?angle(a,m):a.face)
+   a.precise=!!a.intent;a.intent=0
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
    if(m&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
@@ -299,8 +325,13 @@ function enemyStep(s,m,team,dt){
   if(dist<d){d=dist;target=a}
  }
  if(d>350&&m.state==='idle')return
+ const close=team.filter(a=>Math.abs(a.x-m.x)<400&&D(m,a)<420).length
+ const max=Math.round(m.base*(1+Math.max(0,close-1)*(boss?.82:.66)))
+ if(max!==m.max){
+   m.hp=Math.ceil(m.hp*max/m.max);m.max=max
+ }
  decay(m,['flash','slow'],dt)
- dt*=m.slow?.5:1
+ dt*=m.slow?(boss?.83:.56):1
  const drift=(dir,v)=>{
    const b=m.x,c=m.y
    move(m,Math.cos(dir)*v*dt,Math.sin(dir)*v*dt,s.p.tide,6)
@@ -322,6 +353,26 @@ function enemyStep(s,m,team,dt){
   setState(m,'idle',.4);return
  }
  const dir=angle(m,target)
+ if(boss){
+   // At the phase break Edda dives, then erupts where a keeper stood.
+   if(m.state==='submerge'){
+     if(m.timer<=0){
+       m.x=m.landX;m.y=m.landY
+       for(let b of team)if(D(b,m)<67)hurt(s,b,m.power)
+       s.waves.push({x:m.x,y:m.y,r:6})
+       setState(m,'rest',.84);emit(s,'thunder',m)
+     }
+     return
+   }
+   if(rage&&!m.phase){
+     m.phase=2;m.turn=0
+     m.landX=target.x;m.landY=target.y
+     setState(m,'submerge',1.35)
+     msg(s,m,'The chain snaps. Get clear of the undertow!')
+     emit(s,'thunder',m)
+     return
+   }
+ }
  if(m.state==='idle'){
    if(d>(m.group?275:175)){
     if(m.timer<0){
@@ -348,7 +399,15 @@ function enemyStep(s,m,team,dt){
   if(m.action==='charge'){
    setState(m,'rush',boss?.42:.32);return
   }
-  if(m.action==='shoot'){
+  if(m.action==='breakers'){
+   for(let b of team)if(D(b,m)<260){
+     for(let j=-1;j<=1;j++){
+       const x=b.x+Math.cos(m.face)*j*66,y=b.y+Math.sin(m.face)*j*66
+       s.surges.push({x,y,r:38,time:.76+Math.abs(j)*.34,total:.76+Math.abs(j)*.34})
+     }
+   }
+   emit(s,'shot',m)
+  }else if(m.action==='shoot'){
    for(let i=m.elite?-1:0;i<=(m.elite?1:0);i++)fire(s,m,m.face+i*.3,125,m.power,false)
    emit(s,'shot',m)
   }else if(m.action==='tide'){
@@ -379,15 +438,16 @@ function enemyStep(s,m,team,dt){
  }else if(boss){
   if(m.timer<=0&&d<172){
    m.turn++
-   if(m.turn%3===0)wind(s,m,'tide',rage?.69:.97,dir)
+   if(m.turn%4===0||rage&&m.turn%4===1)wind(s,m,'breakers',.47,dir)
+   else if(m.turn%4===3)wind(s,m,'tide',rage?.69:.97,dir)
    else if(d>74)wind(s,m,'charge',.71,dir)
    else wind(s,m,'sweep',rage?.55:.8,dir)
   }else drift(dir,speed)
  }else if(hound){
-   if(d<113&&m.timer<-.42)wind(s,m,'charge',.52,dir)
+   if(d<113&&m.timer<-.24)wind(s,m,'charge',.52,dir)
    else drift(dir+(d>92?.55:1.32)*sign,speed)
- }else if(d<41&&m.timer<0){
-   if(m.turn++%2===0)setState(m,'brace',.5)
+ }else if(d<40&&m.timer<0){
+   if(m.turn++%2===0)setState(m,'brace',.33)
    else wind(s,m,'claw',.56,dir)
  }else drift(dir,speed)
  // Maintain space between members of the pack.
@@ -420,6 +480,14 @@ function projectiles(s,team,dt){
   for(const a of team)if(Math.abs(D(a,w)-w.r)<6)hurt(s,a,17)
  }
  s.waves=s.waves.filter(w=>w.r<220)
+ for(let v of s.surges){
+   v.time-=dt
+   if(v.time<=0){
+     for(let a of team)if(D(a,v)<v.r)hurt(s,a,22)
+     emit(s,'breaker',v)
+   }
+ }
+ s.surges=s.surges.filter(v=>v.time>0)
 }
 export function tick(s,inputs,dt){
  const p=s.p,team=party(s)
@@ -449,7 +517,7 @@ export function tick(s,inputs,dt){
    s.loss+=dt
    if(s.loss>2.1){
      for(const a of team){a.x=20*a.id;a.y=28;restore(s,a)}
-     s.loss=0;s.bolts=[];s.waves=[]
+     s.loss=0;s.bolts=[];s.waves=[];s.surges=[]
      emit(s,'revive',team[0]);msg(s,team[0],'The light called you home. All progress kept.')
    }
  }else s.loss=0
