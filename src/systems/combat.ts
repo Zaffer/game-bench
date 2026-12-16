@@ -742,7 +742,8 @@ export function updatePlayer(
     if (p.stepTimer <= 0) {
       p.stepTimer = 0.28;
       ctx.audio.playStep(
-        standTile === 'water' || standTile === 'mire' ? 'water' : standTile === 'cobble' || standTile === 'barrow' ? 'stone' : 'grass'
+        standTile === 'water' || standTile === 'mire' ? 'water' : standTile === 'cobble' || standTile === 'barrow' ? 'stone' : 'grass',
+        stereoPan(ctx, p.x, p.y)
       );
       ctx.particles.push({
         x: p.x,

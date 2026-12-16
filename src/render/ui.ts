@@ -1718,6 +1718,22 @@ export class GameUI {
     if (snap.modal === 'ending') {
       const activePet = snap.pets.find((pt) => pt.active && pt.unlocked) ?? snap.pets[0];
       const isGolden = snap.story.endingChoice === 'rekindle';
+      const deeds: string[] = [];
+      if (snap.story.millPurified) deeds.push('🌊 The Flooded Mill sluices run clear again and Mira’s fields thrive.');
+      if (snap.story.thornwatchReclaimed) deeds.push('🔥 Thornwatch’s Highland Signal-Fire shines across the northern ridge.');
+      if (snap.story.barrowUnlocked) deeds.push('❄ The Whispering Barrow’s ancient Founder rests in peace.');
+      if (snap.story.siegeCleared) deeds.push('🛡 Oakhaven’s ramparts withstood the Dusk-Tide Siege unbroken.');
+      const rescued = snap.pets.filter((pt) => pt.unlocked && (pt.species === 'owl' || pt.species === 'pup'));
+      if (rescued.length > 0) deeds.push(`🐾 Rescued frontier Hearth-Kin (${rescued.map((p) => p.name).join(' & ')}) now call Oakhaven home.`);
+      if ((snap.story.petCupsWon?.length ?? 0) > 0) deeds.push(`🏆 Valley Beast Cup Champion (${snap.story.petCupsWon!.length}/3 Trophies claimed).`);
+      if (snap.story.cardWins > 0) deeds.push(`🃏 Old Orin tells tales of your ${snap.story.cardWins} Sigil-Board triumph${snap.story.cardWins === 1 ? '' : 's'}.`);
+      const deedsHtml =
+        deeds.length > 0
+          ? `<div class="item-card" style="gap:4px">
+               <div class="item-title"><span>Valley Chronicle — Echoes of Your Deeds</span></div>
+               ${deeds.map((d) => `<div class="item-desc" style="color:var(--text);font-size:12px">${d}</div>`).join('')}
+             </div>`
+          : '';
       wrap(
         snap.story.storyCompleted ? 'CHAPTER I COMPLETE — KINDLEFELL CHRONICLE' : 'The Cracked Furnace-Heart',
         snap.story.storyCompleted
@@ -1735,6 +1751,7 @@ export class GameUI {
               }
             </div>
           </div>
+          ${deedsHtml}
           <div class="stat-bar">
             <span>Enemies Vanquished: <b>${snap.players.reduce((s, p) => s + p.kills, 0)}</b></span>
             <span>Anomalies Restored: <b>${getResolvedAnomalyCount(snap.story)}/3</b></span>

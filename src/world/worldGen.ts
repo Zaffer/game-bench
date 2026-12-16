@@ -612,6 +612,11 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
   });
   props.push(
     { id: 'mill_waterwheel', kind: 'waterwheel', x: 23.5, y: 21.8, solid: true, radius: 1.5 },
+    { id: 'mill_brazier_w', kind: 'brazier_on', x: 20.5, y: 22.2, solid: true, radius: 0.45 },
+    { id: 'mill_brazier_e', kind: 'brazier_on', x: 26.5, y: 22.2, solid: true, radius: 0.45 },
+    { id: 'mill_fence_w', kind: 'fence', x: 19.4, y: 25.6, solid: false, radius: 0.35 },
+    { id: 'mill_fence_e', kind: 'fence', x: 28.4, y: 25.4, solid: false, radius: 0.35 },
+    { id: 'mill_wood_1', kind: 'woodpile', x: 27.6, y: 28.4, solid: false, radius: 0.45 },
     { id: 'mill_boulder_1', kind: 'boulder', x: 17.5, y: 26, solid: true, radius: 0.65 },
     { id: 'mill_boulder_2', kind: 'boulder', x: 29.5, y: 27, solid: true, radius: 0.65 },
     { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 25, solid: true, radius: 0.5, hp: 1 },
@@ -642,6 +647,15 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'thornwatch_gatehouse', kind: 'gatehouse', x: 102, y: 19, solid: true, radius: 1.6 },
     { id: 'tw_banner_1', kind: 'banner', x: 99, y: 24, solid: false, radius: 0.35 },
     { id: 'tw_banner_2', kind: 'banner', x: 105, y: 24, solid: false, radius: 0.35 },
+    { id: 'tw_banner_3', kind: 'banner', x: 96, y: 31, solid: false, radius: 0.35 },
+    { id: 'tw_banner_4', kind: 'banner', x: 108, y: 31, solid: false, radius: 0.35 },
+    // Bastion tactical pillars for baiting Captain Vaelen's Wall-Crash stagger!
+    { id: 'tw_pillar_w', kind: 'obelisk', x: 97.5, y: 26, solid: true, radius: 0.7 },
+    { id: 'tw_pillar_e', kind: 'obelisk', x: 106.5, y: 26, solid: true, radius: 0.7 },
+    { id: 'tw_brazier_1', kind: 'brazier_on', x: 99, y: 21, solid: true, radius: 0.45 },
+    { id: 'tw_brazier_2', kind: 'brazier_on', x: 105, y: 21, solid: true, radius: 0.45 },
+    { id: 'tw_wood_1', kind: 'woodpile', x: 95.5, y: 22.5, solid: false, radius: 0.45 },
+    { id: 'tw_fence_1', kind: 'fence', x: 107.8, y: 23.2, solid: false, radius: 0.4 },
     {
       id: 'highland_signal',
       kind: 'brazier_off',
@@ -705,7 +719,14 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       radius: 0.85,
       interactable: 'rift',
       label: 'Ashen Rift Obelisk (Roguelite Gauntlet)',
-    }
+    },
+    // Ancient Barrow perimeter standing stones & mossy crypt markers!
+    { id: 'barrow_stone_ne', kind: 'obelisk', x: 29.5, y: 95.5, solid: true, radius: 0.72 },
+    { id: 'barrow_stone_sw', kind: 'obelisk', x: 18.5, y: 106.5, solid: true, radius: 0.72 },
+    { id: 'barrow_stone_se', kind: 'obelisk', x: 29.5, y: 106.5, solid: true, radius: 0.72 },
+    { id: 'barrow_boulder_1', kind: 'boulder', x: 16.5, y: 102.5, solid: true, radius: 0.6 },
+    { id: 'barrow_boulder_2', kind: 'boulder', x: 31.5, y: 102.5, solid: true, radius: 0.6 },
+    { id: 'barrow_oil_1', kind: 'oilbarrel', x: 21.5, y: 102.5, solid: true, radius: 0.5, hp: 1 }
   );
   enemies.push(createEnemy('boss_revenant', 24, 102, 'sq_barrow_boss'));
   enemies.push(
@@ -808,16 +829,16 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
 
       const r = rng.next();
       const b = biomes[idx(x, y)];
-      if (b === 'birchwoods' && r < 0.16) {
+      if (b === 'birchwoods' && r < 0.2) {
         props.push({
           id: `tree_${x}_${y}`,
-          kind: r < 0.08 ? 'birch0' : r < 0.13 ? 'birch1' : 'pine',
+          kind: r < 0.1 ? 'birch0' : r < 0.16 ? 'birch1' : 'pine',
           x: x + rng.range(-0.3, 0.3),
           y: y + rng.range(-0.3, 0.3),
           solid: true,
           radius: 0.55,
         });
-      } else if (b === 'birchwoods' && r > 0.965) {
+      } else if (b === 'birchwoods' && r > 0.948) {
         props.push({
           id: `bush_${x}_${y}`,
           kind: 'berrybush',
@@ -828,14 +849,30 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
           interactable: 'forage',
           label: 'Forage Wild Sun-Berries',
         });
-      } else if (b === 'kiln' && r < 0.09) {
-        props.push({ id: `ash_${x}_${y}`, kind: 'ashtree', x: x + 0.5, y: y + 0.5, solid: true, radius: 0.5 });
-      } else if ((b === 'mill' || b === 'barrow') && r < 0.08) {
-        props.push({ id: `pine_${x}_${y}`, kind: 'pine', x: x + 0.5, y: y + 0.5, solid: true, radius: 0.55 });
-      } else if (r > 0.986) {
+      } else if (b === 'birchwoods' && r > 0.91 && r <= 0.948) {
+        props.push({
+          id: `clutter_${x}_${y}`,
+          kind: r > 0.93 ? 'boulder' : 'woodpile',
+          x: x + 0.5,
+          y: y + 0.5,
+          solid: false,
+          radius: 0.45,
+        });
+      } else if (b === 'kiln' && r < 0.13) {
+        props.push({ id: `ash_${x}_${y}`, kind: r < 0.09 ? 'ashtree' : 'boulder', x: x + 0.5, y: y + 0.5, solid: true, radius: 0.55 });
+      } else if ((b === 'mill' || b === 'barrow' || b === 'thornwatch') && r < 0.12) {
+        props.push({
+          id: `wild_${x}_${y}`,
+          kind: b === 'thornwatch' && r > 0.07 ? 'boulder' : 'pine',
+          x: x + 0.5,
+          y: y + 0.5,
+          solid: true,
+          radius: 0.55,
+        });
+      } else if (r > 0.982) {
         props.push({
           id: `prop_${x}_${y}`,
-          kind: r > 0.993 ? 'oilbarrel' : 'crate',
+          kind: r > 0.991 ? 'oilbarrel' : 'crate',
           x: x + 0.5,
           y: y + 0.5,
           solid: true,
@@ -846,16 +883,31 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   }
 
-  // Frontier Roadside Micro-Encounters (ruined ranger camps, bonus caches & oil ambush traps across Birchwoods!)
+  // Frontier Roadside Micro-Encounters (abandoned ranger camps, ancient ruins, bonus caches & oil ambush traps across all 4 approaches!)
   props.push(
+    // NW Mill Approach Ranger Outpost
     { id: 'camp_chest_1', kind: 'chest', x: 47, y: 45, solid: true, radius: 0.55, interactable: 'chest', tag: 'camp_chest_1', label: 'Ranger Cache (Embers & Slate)' },
     { id: 'camp_oil_1', kind: 'oilbarrel', x: 45, y: 49, solid: true, radius: 0.5, hp: 1 },
+    { id: 'camp_nw_fire', kind: 'brazier_on', x: 48, y: 47, solid: true, radius: 0.45 },
+    { id: 'camp_nw_wood', kind: 'woodpile', x: 49.5, y: 46, solid: false, radius: 0.4 },
+    { id: 'camp_nw_fence', kind: 'fence', x: 46, y: 43.5, solid: false, radius: 0.4 },
+    // NE Thornwatch Deserter Camp
     { id: 'camp_chest_2', kind: 'chest', x: 84, y: 48, solid: true, radius: 0.55, interactable: 'chest', tag: 'camp_chest_2', label: 'Deserter Supply Chest' },
     { id: 'camp_oil_2', kind: 'oilbarrel', x: 81, y: 46, solid: true, radius: 0.5, hp: 1 },
+    { id: 'camp_ne_banner', kind: 'banner', x: 83, y: 45, solid: false, radius: 0.35 },
+    { id: 'camp_ne_wood', kind: 'woodpile', x: 85.5, y: 46.5, solid: false, radius: 0.4 },
+    // SW Barrow Ruined Waystation
+    { id: 'camp_sw_ruin', kind: 'obelisk', x: 42, y: 83, solid: true, radius: 0.72 },
+    { id: 'camp_boulder_1', kind: 'boulder', x: 40.5, y: 81.5, solid: true, radius: 0.6 },
+    { id: 'camp_sw_crate', kind: 'crate', x: 43.5, y: 84, solid: true, radius: 0.5, hp: 1 },
+    // SE Kiln Foundry Checkpoint
+    { id: 'camp_boulder_2', kind: 'boulder', x: 88, y: 74, solid: true, radius: 0.6 },
+    { id: 'camp_se_banner', kind: 'banner', x: 86, y: 76, solid: false, radius: 0.35 },
+    { id: 'camp_se_fire', kind: 'brazier_on', x: 88.5, y: 77, solid: true, radius: 0.45 },
+    // Southern Meadow Woodcutter Clearing
     { id: 'camp_fence_1', kind: 'fence', x: 60, y: 92, solid: false, radius: 0.4 },
     { id: 'camp_wood_1', kind: 'woodpile', x: 65, y: 92, solid: false, radius: 0.4 },
-    { id: 'camp_boulder_1', kind: 'boulder', x: 42, y: 80, solid: true, radius: 0.6 },
-    { id: 'camp_boulder_2', kind: 'boulder', x: 88, y: 74, solid: true, radius: 0.6 }
+    { id: 'camp_south_berry', kind: 'berrybush', x: 58, y: 90, solid: false, radius: 0.5, interactable: 'forage', label: 'Forage Wild Sun-Berries' }
   );
 
   const guideBraziers: Array<[number, number]> = [

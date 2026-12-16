@@ -267,14 +267,15 @@ try {
   let matriarchSurvivedStormSling = false;
   if (bossState.bosses.length > 0) {
     const b = bossState.bosses[0];
+    // Position P1 cleanly on the front (south-west) cobble apron facing Mire-Matriarch so P1, P2, Pippin & the Waterwheel ALL frame cleanly!
     await page.evaluate(
       ([bx, by]) => {
         const k = (window as any).KINDLEFELL;
-        k.moveTo(Math.max(21.5, Math.min(25.2, bx - 1.4)), Math.max(23.5, Math.min(26.5, by + 0.6)));
+        k.moveTo(Math.max(21.2, Math.min(24.8, bx - 1.1)), Math.max(25.2, Math.min(27.2, by + 1.5)));
       },
       [b.x, b.y]
     );
-    await page.waitForTimeout(750);
+    await page.waitForTimeout(1150);
     // Fire Storm-Sling bolt at wet Mire-Matriarch -> confirm NO infinite recursion insta-kill!
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
@@ -290,21 +291,24 @@ try {
     });
     await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
     await page.waitForTimeout(100);
-    // Wait cleanly if Matriarch is mid-burrow/windup so promo shot frames her full armored River-Leviathan body + Waterwheel!
-    for (let w = 0; w < 10; w++) {
-      await page.waitForTimeout(180);
-      const surfaced = await page.evaluate(() => {
-        const b = (window as any).KINDLEFELL.getState().nearbyEnemies.find((e: any) => e.isBoss);
-        return b && b.aiState !== 'windup';
+    // Wait cleanly if Matriarch is mid-burrow/windup AND let P2 catch up into the paved Millstone Courtyard!
+    for (let w = 0; w < 12; w++) {
+      await page.waitForTimeout(220);
+      const ready = await page.evaluate(() => {
+        const st = (window as any).KINDLEFELL.getState();
+        const b = st.nearbyEnemies.find((e: any) => e.isBoss);
+        const p2 = st.players[1];
+        const p2Close = !p2 || Math.hypot(p2.x - 24, p2.y - 25.5) < 5.5;
+        return Boolean(b && b.aiState !== 'windup' && p2Close);
       });
-      if (surfaced) break;
+      if (ready) break;
     }
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
       k.action('attack');
       k.action('skill');
     });
-    await page.waitForTimeout(125);
+    await page.waitForTimeout(110);
   }
   await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });

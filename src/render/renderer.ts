@@ -1183,6 +1183,32 @@ export class IsoRenderer {
     if (cW) drawDitheredSeam(isoX - 1, isoY - 7, isoX - 14, isoY - 1, 1, 1, cW);
     if (cS) drawDitheredSeam(isoX - 13, isoY + 1, isoX - 1, isoY + 7, 1, -1, cS);
     if (cE) drawDitheredSeam(isoX + 13, isoY + 1, isoX + 1, isoY + 7, -1, -1, cE);
+
+    // Subtle non-colliding painterly micro-clutter (wildflowers, autumn leaves, pebbles) so every open stretch feels handcrafted!
+    const clHash = ((tx * 374761393 + ty * 668265263) ^ (tx * ty)) >>> 0;
+    if (kind === 'grass' && clHash % 11 === 0) {
+      const fx = isoX + ((clHash >> 4) % 9) - 4;
+      const fy = isoY + ((clHash >> 8) % 5) - 2;
+      ctx.fillStyle = '#2a4530';
+      ctx.fillRect(fx - 1, fy, 3, 1);
+      ctx.fillStyle = clHash % 22 === 0 ? '#f7be45' : '#f7ead5';
+      ctx.fillRect(fx, fy - 1, 1, 1);
+      if (clHash % 3 === 0) ctx.fillRect(fx + 2, fy, 1, 1);
+    } else if (kind === 'autumn' && clHash % 9 === 0) {
+      const lx = isoX + ((clHash >> 5) % 10) - 5;
+      const ly = isoY + ((clHash >> 9) % 5) - 2;
+      ctx.fillStyle = clHash % 18 === 0 ? '#e6872e' : '#bf5724';
+      ctx.fillRect(lx, ly, 2, 1);
+      ctx.fillStyle = '#f7be45';
+      ctx.fillRect(lx + 3, ly + 1, 1, 1);
+    } else if (kind === 'crag' && clHash % 13 === 0) {
+      const px = isoX + ((clHash >> 3) % 8) - 4;
+      const py = isoY + ((clHash >> 7) % 4) - 2;
+      ctx.fillStyle = '#877f91';
+      ctx.fillRect(px, py, 2, 1);
+      ctx.fillStyle = '#2c2736';
+      ctx.fillRect(px, py + 1, 2, 1);
+    }
   }
 
   private drawHeldWeapon(
@@ -1629,15 +1655,27 @@ export class IsoRenderer {
         kiln: 'KILN',
       };
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-      const padX = (isNarrow ? 12 : 22) * dpr;
-      const padTop = (isNarrow ? 116 : 22) * dpr;
-      const padBot = (isNarrow ? 228 : 96) * dpr;
+      const padX = (isNarrow ? 12 : 14) * dpr;
+      const padTop = (isNarrow ? 116 : 18) * dpr;
+      const padBot = (isNarrow ? 228 : 66) * dpr;
       const frameW = Math.max(120, hudFrameR - hudFrameL);
       const topCenterHalf = (st.hasActiveToast ? 320 : 230) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;
       const topCenterR = cw * 0.5 + topCenterHalf;
       const topCenterH = (st.hasActiveToast ? 104 : 88) * dpr;
       const placed: Array<{ x: number; y: number }> = [];
+      // Collect on-screen architectural focal boxes (cottages, hearth, waterwheel, furnace) so compass badges NEVER stamp over doors/flames!
+      const focalBoxes: Array<{ x: number; y: number; r: number }> = [];
+      for (const pr of st.props) {
+        if (pr.kind === 'cottage' || pr.kind === 'hearth' || pr.kind === 'brazier_on' || pr.kind === 'waterwheel' || pr.kind === 'furnace') {
+          const pi = worldToIso(pr.x, pr.y);
+          const fx = toScreenX(pi.x + ox);
+          const fy = toScreenY(pi.y + oy - (pr.kind === 'cottage' ? 18 : 10));
+          if (fx >= -40 && fx <= cw + 40 && fy >= -40 && fy <= ch + 40) {
+            focalBoxes.push({ x: fx, y: fy, r: (pr.kind === 'cottage' ? 48 : 26) * dpr });
+          }
+        }
+      }
 
       const drawEdgeBadge = (wx: number, wy: number, color: string, label: string) => {
         const iso = worldToIso(wx, wy);
@@ -1669,7 +1707,8 @@ export class IsoRenderer {
         const tw = ctx.measureText(txt).width + 12 * dpr;
         const th = 18 * dpr;
         bx = clamp(bx, hudFrameL + tw * 0.5 + 8 * dpr, hudFrameR - tw * 0.5 - 8 * dpr);
-        by = clamp(by, padTop, ch - padBot);
+        let effPadBot = !isNarrow && (bx < hudFrameL + 460 * dpr || bx > hudFrameR - 430 * dpr) ? 94 * dpr : padBot;
+        by = clamp(by, padTop, ch - effPadBot);
 
         // Route cleanly around top-left player cards, top-center boss/toast bar & top-right quick buttons!
         if (bx - tw * 0.5 < topLeftHudW && by - th * 0.5 < topLeftHudH) {
@@ -1687,7 +1726,17 @@ export class IsoRenderer {
             return; // Never draw a compass badge near an NPC nameplate or head!
           }
         }
-        by = clamp(by, padTop, ch - padBot);
+        // Slide compass badge neatly clear of cottages, hearths & braziers along the outer rail!
+        for (const fb of focalBoxes) {
+          if (Math.hypot(bx - fb.x, by - fb.y) < fb.r + tw * 0.45) {
+            const onHorizontalEdge = by <= padTop + 14 * dpr || by >= ch - padBot - 14 * dpr;
+            if (onHorizontalEdge) bx = bx < fb.x ? fb.x - fb.r - tw * 0.65 : fb.x + fb.r + tw * 0.65;
+            else by = by < fb.y ? fb.y - fb.r - th : fb.y + fb.r + th;
+          }
+        }
+        bx = clamp(bx, hudFrameL + tw * 0.5 + 8 * dpr, hudFrameR - tw * 0.5 - 8 * dpr);
+        effPadBot = !isNarrow && (bx < hudFrameL + 460 * dpr || bx > hudFrameR - 430 * dpr) ? 94 * dpr : padBot;
+        by = clamp(by, padTop, ch - effPadBot);
         for (const prev of placed) {
           if (Math.hypot(bx - prev.x, by - prev.y) < 34 * dpr) return;
         }

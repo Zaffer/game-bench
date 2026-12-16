@@ -371,51 +371,121 @@ export class AudioEngine {
       }
     }
 
-    // Expressive Folk Flute / Bowed Melodic Lead Phrase (breathes across 4-bar phrases!)
+    // Expressive 16-Step A/B Call-and-Response Melodic Phrases with Distinct Biome Lead Timbres!
     const leadMotifs: Record<MusicMood, (number | null)[]> = {
-      hearth: [4, null, 5, 4, 3, null, 2, null],
-      explore: [3, null, 4, null, 5, 4, 3, null],
-      mill: [2, null, 3, 4, null, 3, 2, null],
-      thornwatch: [4, 4, 5, null, 3, 4, 2, null],
-      barrow: [5, null, 3, null, 4, null, 2, null],
-      kiln: [2, 3, null, 4, 3, 2, null, 1],
-      combat: [5, 4, 3, null, 5, 4, 2, 3],
-      boss: [5, null, 4, 3, 2, null, 5, 4],
-      boss_p2: [5, 4, 5, 3, 4, 2, 5, 4],
-      cards: [4, 5, 3, null, 4, 2, 3, null],
-      victory: [3, 4, 5, null, 5, 4, 5, null],
+      hearth:     [4, null, 5, 4, 3, null, 2, null, 3, 4, 5, null, 4, 3, 2, null],
+      explore:    [3, null, 4, null, 5, 4, 3, null, 2, 3, 4, null, 5, 3, 2, null],
+      mill:       [2, null, 3, 4, null, 3, 2, null, 4, null, 5, 3, null, 2, 1, null],
+      thornwatch: [4, 4, 5, null, 3, 4, 2, null, 5, 5, 4, 3, 4, null, 2, null],
+      barrow:     [5, null, 3, null, 4, null, 2, null, 3, null, 5, null, 4, 2, 1, null],
+      kiln:       [2, 3, null, 4, 3, 2, null, 1, 3, 4, null, 5, 4, 2, 1, null],
+      combat:     [5, 4, 3, null, 5, 4, 2, 3, 5, 3, 4, 5, 4, 2, 3, null],
+      boss:       [5, null, 4, 3, 2, null, 5, 4, 3, 4, 5, null, 4, 2, 3, 1],
+      boss_p2:    [5, 4, 5, 3, 4, 2, 5, 4, 5, 5, 4, 3, 5, 4, 3, 2],
+      cards:      [4, 5, 3, null, 4, 2, 3, null, 5, 4, 3, 2, 4, 5, 3, null],
+      victory:    [3, 4, 5, null, 5, 4, 5, null, 4, 5, 5, 4, 3, 4, 5, null],
     };
-    const leadStep = leadMotifs[this.mood][beat];
+    const phraseStep = (this.barIndex % 2) * 8 + beat;
+    const leadStep = leadMotifs[this.mood][phraseStep];
     const isIntense = this.mood === 'boss' || this.mood === 'boss_p2';
-    if (leadStep !== null && (isIntense || this.mood === 'victory' || this.barIndex % 2 === 1)) {
+    if (leadStep !== null && (isIntense || this.mood === 'victory' || this.mood === 'cards' || this.barIndex % 3 !== 0)) {
       const leadFreq = chord[leadStep % chord.length];
-      const lead = this.ctx.createOscillator();
-      const lfo = this.ctx.createOscillator();
-      const lfoGain = this.ctx.createGain();
-      const lg = this.ctx.createGain();
-      const lf = this.ctx.createBiquadFilter();
-      // Warm low-pass filtered triangle folk-flute (zero harsh high-octave pure sine screech!)
-      lead.type = isBossMood ? 'sawtooth' : 'triangle';
-      lead.frequency.setValueAtTime(leadFreq, tNote);
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(this.mood === 'boss_p2' ? 6.2 : 4.8, tNote);
-      lfoGain.gain.setValueAtTime(leadFreq * 0.007, tNote);
-      lfo.connect(lfoGain);
-      lfoGain.connect(lead.frequency);
-      lf.type = 'lowpass';
-      lf.frequency.setValueAtTime(this.mood === 'boss_p2' ? 1650 : isBossMood ? 1280 : 1120, tNote);
-      lg.gain.setValueAtTime(0.001, tNote);
-      lg.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.056 : isBossMood ? 0.046 : 0.042, tNote + 0.065);
-      lg.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.4);
-      lead.connect(lf);
-      lf.connect(lg);
-      lg.connect(this.musicGain);
-      if (this.reverbSend) lg.connect(this.reverbSend);
-      // Start & stop strictly at tNote so swung beats NEVER fire 18ms of default 440Hz before snapping!
-      lfo.start(tNote);
-      lead.start(tNote);
-      lfo.stop(tNote + tempo * 2.5);
-      lead.stop(tNote + tempo * 2.5);
+      if (this.mood === 'barrow') {
+        // Whispering Barrow: Crystalline Spectral Bell Chime (fundamental + 2.756x bell partial!)
+        for (const [ratio, amp, dur] of [
+          [1, 0.038, tempo * 3.1],
+          [2.756, 0.015, tempo * 1.45],
+        ] as const) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(leadFreq * ratio, tNote);
+          g.gain.setValueAtTime(0.001, tNote);
+          g.gain.linearRampToValueAtTime(amp, tNote + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0008, tNote + dur);
+          osc.connect(g);
+          g.connect(this.musicGain);
+          if (this.reverbSend) g.connect(this.reverbSend);
+          osc.start(tNote);
+          osc.stop(tNote + dur + 0.04);
+        }
+      } else if (this.mood === 'mill') {
+        // Flooded Mill: Rippling Misty Celtic Harp high-octave shimmer!
+        this.playPluckedString(leadFreq * 2, tNote, 0.075 * velocity);
+      } else if (this.mood === 'kiln') {
+        // Sunken Kiln: Dark Volcanic Foundry Anvil-Pulse + low octave shadow!
+        const osc = this.ctx.createOscillator();
+        const sub = this.ctx.createOscillator();
+        const lf = this.ctx.createBiquadFilter();
+        const lg = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        sub.type = 'triangle';
+        osc.frequency.setValueAtTime(leadFreq * 0.5, tNote);
+        sub.frequency.setValueAtTime(leadFreq * 1.5, tNote);
+        lf.type = 'lowpass';
+        lf.frequency.setValueAtTime(980, tNote);
+        lf.frequency.exponentialRampToValueAtTime(240, tNote + tempo * 1.8);
+        lg.gain.setValueAtTime(0.001, tNote);
+        lg.gain.linearRampToValueAtTime(0.046, tNote + 0.015);
+        lg.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.1);
+        osc.connect(lf);
+        sub.connect(lf);
+        lf.connect(lg);
+        lg.connect(this.musicGain);
+        if (this.reverbSend) lg.connect(this.reverbSend);
+        osc.start(tNote);
+        sub.start(tNote);
+        osc.stop(tNote + tempo * 2.2);
+        sub.stop(tNote + tempo * 2.2);
+      } else if (this.mood === 'thornwatch') {
+        // Thornwatch Bastion: Warm Brassy Martial Horn Fifths!
+        for (const mult of [1, 1.498]) {
+          const horn = this.ctx.createOscillator();
+          const hf = this.ctx.createBiquadFilter();
+          const hg = this.ctx.createGain();
+          horn.type = 'sawtooth';
+          horn.frequency.setValueAtTime(leadFreq * 0.5 * mult, tNote);
+          hf.type = 'lowpass';
+          hf.frequency.setValueAtTime(860, tNote);
+          hg.gain.setValueAtTime(0.001, tNote);
+          hg.gain.linearRampToValueAtTime(mult === 1 ? 0.036 : 0.02, tNote + 0.045);
+          hg.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.1);
+          horn.connect(hf);
+          hf.connect(hg);
+          hg.connect(this.musicGain);
+          if (this.reverbSend) hg.connect(this.reverbSend);
+          horn.start(tNote);
+          horn.stop(tNote + tempo * 2.2);
+        }
+      } else {
+        const lead = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const lg = this.ctx.createGain();
+        const lf = this.ctx.createBiquadFilter();
+        // Warm low-pass filtered triangle folk-flute (zero harsh high-octave pure sine screech!)
+        lead.type = isBossMood ? 'sawtooth' : 'triangle';
+        lead.frequency.setValueAtTime(leadFreq, tNote);
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(this.mood === 'boss_p2' ? 6.2 : 4.8, tNote);
+        lfoGain.gain.setValueAtTime(leadFreq * 0.007, tNote);
+        lfo.connect(lfoGain);
+        lfoGain.connect(lead.frequency);
+        lf.type = 'lowpass';
+        lf.frequency.setValueAtTime(this.mood === 'boss_p2' ? 1650 : isBossMood ? 1280 : 1120, tNote);
+        lg.gain.setValueAtTime(0.001, tNote);
+        lg.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.056 : isBossMood ? 0.046 : 0.042, tNote + 0.065);
+        lg.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.4);
+        lead.connect(lf);
+        lf.connect(lg);
+        lg.connect(this.musicGain);
+        if (this.reverbSend) lg.connect(this.reverbSend);
+        // Start & stop strictly at tNote so swung beats NEVER fire 18ms of default 440Hz before snapping!
+        lfo.start(tNote);
+        lead.start(tNote);
+        lfo.stop(tNote + tempo * 2.5);
+        lead.stop(tNote + tempo * 2.5);
+      }
     }
 
     // Driving frame-drum, war-tom & filtered shaker/snare groove during Combat, Bosses & Phase II Escalation!
@@ -669,9 +739,9 @@ export class AudioEngine {
     }
   }
 
-  playStep(surface: 'grass' | 'stone' | 'water'): void {
+  playStep(surface: 'grass' | 'stone' | 'water', pan = 0): void {
     const freq = surface === 'water' ? 950 : surface === 'stone' ? 1900 : 620;
-    this.playNoise(0.045, freq + Math.random() * 200, 'bandpass', surface === 'water' ? 0.1 : 0.055);
+    this.playNoise(0.045, freq + Math.random() * 200, 'bandpass', surface === 'water' ? 0.1 : 0.055, pan);
   }
 
   playPetHappy(): void {
@@ -705,9 +775,9 @@ export class AudioEngine {
     this.playTone(220, 218, 0.85, 'sine', 0.12, 0.12);
   }
 
-  playBossRoar(): void {
-    this.playTone(95, 36, 0.65, 'sawtooth', 0.24);
-    this.playNoise(0.55, 420, 'lowpass', 0.26);
+  playBossRoar(pan = 0): void {
+    this.playTone(95, 36, 0.65, 'sawtooth', 0.24, 0, pan);
+    this.playNoise(0.55, 420, 'lowpass', 0.26, pan);
   }
 
   playStaminaEmpty(pan = 0): void {

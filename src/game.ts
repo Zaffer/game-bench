@@ -2852,15 +2852,28 @@ export class KindlefellGame {
       }
     } else if (!this.pvp.active && lead) {
       const dLead = dist(p.x, p.y, lead.x, lead.y);
-      if (dLead > 3.2) {
+      if (dLead > 9.2) {
+        // Smart Co-op Leash Rejoin: never leave AI partner snagged behind distant trees or dragging the boss camera off-arena!
+        p.x = lead.x + 1.25;
+        p.y = lead.y + 0.85;
+        spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
+      } else if (dLead > 3.0) {
         const dx = lead.x - p.x;
         const dy = lead.y - p.y;
         const sx = dx - dy;
         const sy = dx + dy;
         const slen = Math.hypot(sx, sy) || 1;
-        out.moveX = sx / slen;
-        out.moveY = sy / slen;
+        // Subtle lateral weave prevents snagging dead-center on roadside lore stones or trees!
+        const weave = Math.sin(this.clock.elapsed * 2.2) * 0.25;
+        out.moveX = sx / slen - (sy / slen) * weave;
+        out.moveY = sy / slen + (sx / slen) * weave;
       }
+    }
+    // Even if engaged with a stray roadside foe, rejoin immediately if P1 rushed >12 tiles ahead into a boss arena!
+    if (!this.pvp.active && lead && dist(p.x, p.y, lead.x, lead.y) > 12.0) {
+      p.x = lead.x + 1.25;
+      p.y = lead.y + 0.85;
+      spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
     }
     return out;
   }
