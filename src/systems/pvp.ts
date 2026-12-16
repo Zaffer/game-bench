@@ -79,12 +79,12 @@ export interface PvpMatchState {
   savedPositions: Array<{ id: string; x: number; y: number }>;
 }
 
-export function spawnPvpChampion(champId: string): EnemyEntity {
+export function spawnPvpChampion(champId: string, slotSuffix = 0): EnemyEntity {
   const c = PVP_CHAMPIONS.find((ch) => ch.id === champId) ?? PVP_CHAMPIONS[0];
   const x = CRUCIBLE_CENTER.x + 3.5;
   const y = CRUCIBLE_CENTER.y;
   return {
-    id: `pvp_bot_${c.id}`,
+    id: `pvp_bot_${c.id}_${slotSuffix}`,
     kind: c.spriteKind,
     name: `${c.name}, ${c.title}`,
     isBoss: false,

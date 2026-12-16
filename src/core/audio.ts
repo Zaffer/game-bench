@@ -280,21 +280,22 @@ export class AudioEngine {
     const noteIdx = (isBSection ? patternB : patternA)[beat];
     const shouldRest = this.mood === 'explore' && (beat === 3 || beat === 7) && this.barIndex % 2 === 0;
 
+    const isBossMood = this.mood === 'boss' || this.mood === 'boss_p2';
     if (!shouldRest) {
       const freq = chord[noteIdx % chord.length];
-      // Warm dual-detuned acoustic plucked lute/harp voice (richer than a raw single oscillator!)
+      // Warm dual-detuned acoustic plucked lute/harp voice (aggressive sawtooth in Boss & Phase II!)
       for (const detune of [-4, 4]) {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
         const filt = this.ctx.createBiquadFilter();
-        osc.type = this.mood === 'boss' ? 'sawtooth' : 'triangle';
+        osc.type = isBossMood ? 'sawtooth' : 'triangle';
         osc.frequency.setValueAtTime(freq, now);
         osc.detune.setValueAtTime(detune, now);
         filt.type = 'lowpass';
-        filt.frequency.setValueAtTime(this.mood === 'hearth' ? 920 : this.mood === 'boss' ? 1320 : 1080, now);
+        filt.frequency.setValueAtTime(this.mood === 'hearth' ? 920 : this.mood === 'boss_p2' ? 1680 : this.mood === 'boss' ? 1320 : 1080, now);
         filt.frequency.exponentialRampToValueAtTime(340, now + tempo * 1.9);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.062 : 0.048, now + 0.014);
+        g.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.072 : isBossMood ? 0.062 : 0.048, now + 0.014);
         g.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.1);
         osc.connect(filt);
         filt.connect(g);
@@ -311,12 +312,12 @@ export class AudioEngine {
       const bass = this.ctx.createOscillator();
       const bg = this.ctx.createGain();
       const bf = this.ctx.createBiquadFilter();
-      bass.type = 'triangle';
+      bass.type = this.mood === 'boss_p2' ? 'sawtooth' : 'triangle';
       bass.frequency.setValueAtTime(bassFreq, now);
       bf.type = 'lowpass';
-      bf.frequency.value = 280;
+      bf.frequency.value = this.mood === 'boss_p2' ? 420 : 280;
       bg.gain.setValueAtTime(0.001, now);
-      bg.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.11 : 0.085, now + 0.04);
+      bg.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.13 : isBossMood ? 0.11 : 0.085, now + 0.04);
       bg.gain.exponentialRampToValueAtTime(0.001, now + tempo * 3.8);
       bass.connect(bf);
       bf.connect(bg);
@@ -368,17 +369,17 @@ export class AudioEngine {
       const lfoGain = this.ctx.createGain();
       const lg = this.ctx.createGain();
       const lf = this.ctx.createBiquadFilter();
-      lead.type = this.mood === 'boss' ? 'sawtooth' : 'sine';
+      lead.type = isBossMood ? 'sawtooth' : 'sine';
       lead.frequency.setValueAtTime(leadFreq, now);
       lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(5.2, now);
+      lfo.frequency.setValueAtTime(this.mood === 'boss_p2' ? 6.4 : 5.2, now);
       lfoGain.gain.setValueAtTime(leadFreq * 0.008, now);
       lfo.connect(lfoGain);
       lfoGain.connect(lead.frequency);
       lf.type = 'lowpass';
-      lf.frequency.setValueAtTime(this.mood === 'boss' ? 1400 : 1800, now);
+      lf.frequency.setValueAtTime(this.mood === 'boss_p2' ? 1900 : this.mood === 'boss' ? 1400 : 1800, now);
       lg.gain.setValueAtTime(0.001, now);
-      lg.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.05 : 0.036, now + 0.055);
+      lg.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.062 : isBossMood ? 0.05 : 0.036, now + 0.055);
       lg.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.4);
       lead.connect(lf);
       lf.connect(lg);

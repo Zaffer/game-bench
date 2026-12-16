@@ -93,15 +93,17 @@ export function triggerBlazeExplosion(
   ctx.onCameraShake(9);
   ctx.onHitstop(0.065);
   ctx.onSpawnDecal?.(x, y, 'scorch');
-  ctx.texts.push({
-    x,
-    y: y - 0.5,
-    text: 'BLAZE DETONATION!',
-    color: '#ffae3b',
-    life: 1.1,
-    maxLife: 1.1,
-    scale: 1.25,
-  });
+  if (!ctx.texts.some((t) => t.text === 'BLAZE DETONATION!' && dist(t.x, t.y, x, y) < 4.5 && t.life > 0.45)) {
+    ctx.texts.push({
+      x,
+      y: y - 0.6,
+      text: 'BLAZE DETONATION!',
+      color: '#ffae3b',
+      life: 1.0,
+      maxLife: 1.0,
+      scale: 1.18,
+    });
+  }
 
   for (let i = 0; i < 28; i++) {
     const a = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;

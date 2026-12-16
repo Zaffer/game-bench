@@ -195,9 +195,9 @@ export function updateDefenseNodes(
       continue;
     }
 
-    // Find closest hostile enemy in range
+    // Find closest hostile enemy in range (Spike Barricades only thorn enemies physically pressing against them!)
     let target = null as (typeof ctx.enemies)[number] | null;
-    let bestD = def.range;
+    let bestD = n.kind === 'barricade' ? 1.28 : def.range;
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || e.isWildlife || e.team === 0) continue;
       const d = dist(n.x, n.y, e.x, e.y);
@@ -254,12 +254,12 @@ export function spawnSiegeWave(
   waveNum: number,
   endless = false
 ): void {
-  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid approach arrows!
+  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid approach arrows (18–20 tiles out so towers/barricades shape the siege!)
   const dirs = [
-    [53, 53],
-    [75, 53],
-    [53, 75],
-    [75, 75],
+    [47, 47],
+    [81, 47],
+    [47, 81],
+    [81, 81],
   ];
   const count = 4 + waveNum * 2;
   const scale = 1 + (waveNum - 1) * 0.16 + (endless ? 0.25 : 0);

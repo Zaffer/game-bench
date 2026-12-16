@@ -78,6 +78,8 @@ export interface UIActions {
     act: 'pet' | 'feed' | 'train_pow' | 'train_agi' | 'train_foc' | 'activate' | 'station' | 'adopt' | 'spar'
   ) => void;
   petBattleMove: (move: PetMoveKind) => void;
+  petBattleSwitch: (nextPetId: string) => void;
+  startPetCup: (petId: string, tier: 1 | 2 | 3) => void;
   closePetBattle: () => void;
   selectDefenseNode: (nodeId: string) => void;
   buildDefense: (nodeId: string, kind: DefenseKind) => void;
@@ -96,6 +98,7 @@ export interface UIActions {
   stopPvp: () => void;
   addLocalPlayer: () => void;
   removeLastLocalPlayer: () => void;
+  toggleP2AiCompanion: () => void;
   hostWebRTC: (code: string) => void;
   joinWebRTC: (code: string) => void;
   leaveWebRTC: () => void;
@@ -166,6 +169,7 @@ export class GameUI {
   private input: InputManager;
   private atlas: SpriteAtlas;
   private lastHudStamp = '';
+  private lastHudLayoutKey = '';
   private lastModalKey = '';
   private gpFocusIdx = 0;
   private selectedSeed: CropId = 'sunberry';
@@ -290,7 +294,8 @@ export class GameUI {
 
   render(snap: UISnapshot): void {
     if (snap.story.storyCompleted) {
-      this.bannerEl.hidden = false;
+      // Hide banner visually whenever any modal is open so it NEVER collides with Ending/Journal/HUD!
+      this.bannerEl.hidden = snap.modal !== null;
       this.bannerEl.dataset.storyCompleted = 'true';
       this.bannerEl.dataset.ending = snap.story.endingChoice;
       this.bannerEl.textContent =
@@ -306,13 +311,17 @@ export class GameUI {
       if (this.lastHudStamp !== 'empty') {
         this.hudRoot.innerHTML = '';
         this.lastHudStamp = 'empty';
+        this.lastHudLayoutKey = '';
       }
     } else {
       const pet = snap.pets.find((pt) => pt.active && pt.unlocked);
       const pillKey = snap.interactPill
-        ? `${Math.round(snap.interactPill.x / 4)}:${Math.round(snap.interactPill.y / 4)}:${snap.interactPill.text}`
+        ? `${Math.round(snap.interactPill.x / 3)}:${Math.round(snap.interactPill.y / 3)}:${snap.interactPill.text}`
         : 'none';
+      const isNarrow = window.innerWidth <= 720;
+      const layoutKey = `${snap.players.length}|${snap.pvp.active ? 1 : 0}|${isNarrow ? 1 : 0}|${this.input.activeDevice}`;
       const stamp = [
+        layoutKey,
         snap.biomeTitle,
         snap.timeOfDayLabel,
         snap.toastText,
@@ -321,22 +330,28 @@ export class GameUI {
         snap.players
           .map(
             (p) =>
-              `${Math.round(p.hp)}/${p.maxHp}/${Math.round(p.stamina)}/${Math.round(p.energy)}/${p.potions}/${p.weaponIndex}/${p.loadout.join(',')}/${p.bladeOil}/${p.hearthBuffTimer > 0 ? 1 : 0}`
+              `${Math.round(p.hp)}/${p.maxHp}/${Math.round(p.stamina)}/${Math.round(p.energy)}/${p.potions}/${p.weaponIndex}/${p.loadout.join(',')}/${p.bladeOil}/${p.hearthBuffTimer > 0 ? 1 : 0}/${p.state === 'downed' ? 1 : 0}`
           )
           .join('|'),
         pet ? `${pet.name}:${pet.level}:${pet.affection}:${pet.evolved}` : 'none',
         snap.activeBoss
-          ? `${snap.activeBoss.name}:${Math.round(snap.activeBoss.hp)}/${snap.activeBoss.maxHp}:${Math.round(snap.activeBoss.poise)}:${snap.activeBoss.phase}`
+          ? `${snap.activeBoss.name}:${Math.round(snap.activeBoss.hp)}/${snap.activeBoss.maxHp}:${Math.round(snap.activeBoss.poise)}:${snap.activeBoss.phase}:${snap.activeBoss.kilnShieldActive ? 1 : 0}`
           : 'noboss',
         snap.inventory.embers,
-        snap.story.siegeActive ? `${snap.story.siegeWave}:${Math.round(snap.hearthHp)}` : 0,
+        snap.inventory.wood,
+        snap.inventory.iron,
+        snap.story.siegeActive ? `${snap.story.siegeWave}:${Math.round(snap.hearthHp)}:${snap.raidersRemaining ?? 0}` : 0,
         snap.pvp.active ? `${snap.pvp.round}:${Math.ceil(snap.pvp.countdown)}:${snap.pvp.scores.join('-')}` : 'nopvp',
-        this.input.activeDevice,
       ].join('#');
 
-      if (stamp !== this.lastHudStamp) {
+      if (layoutKey !== this.lastHudLayoutKey) {
+        this.lastHudLayoutKey = layoutKey;
         this.lastHudStamp = stamp;
-        this.renderHUD(snap);
+        this.mountHudSkeleton(snap, isNarrow);
+        this.patchHudValues(snap, isNarrow);
+      } else if (stamp !== this.lastHudStamp) {
+        this.lastHudStamp = stamp;
+        this.patchHudValues(snap, isNarrow);
       }
     }
 
@@ -356,33 +371,116 @@ export class GameUI {
     }
   }
 
-  private renderHUD(snap: UISnapshot): void {
+  private mountHudSkeleton(snap: UISnapshot, isNarrow: boolean): void {
+    const g = (a: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'map') =>
+      this.input.glyph(a);
+    const playerCards = snap.players
+      .map(
+        (_, i) => `
+      <div class="hud-player-card" data-pcard="${i}">
+        <div class="hud-player-header">
+          <span data-pname="${i}"></span>
+          <span data-pmeta="${i}" style="font-size:10px"></span>
+        </div>
+        <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" data-php="${i}"></div></div></div>
+        <div class="vial-row"><span class="vial-label">STM</span><div class="vial-track"><div class="vial-fill vial-stam" data-pstm="${i}"></div></div></div>
+        <div class="vial-row"><span class="vial-label">EMB</span><div class="vial-track"><div class="vial-fill vial-eng" data-peng="${i}"></div></div></div>
+      </div>`
+      )
+      .join('');
+
+    const quickBtns = snap.pvp.active
+      ? `<button class="hud-btn" data-open="pause">☰</button>`
+      : isNarrow
+        ? `<button class="hud-btn" data-open="map">Map</button>
+           <button class="hud-btn" data-open="forge">Journal</button>
+           <button class="hud-btn" data-open="pause">☰</button>`
+        : `<button class="hud-btn" data-open="map">Map</button>
+           <button class="hud-btn" data-open="forge">Journal</button>
+           <button class="hud-btn" data-open="coop">Co-op (${snap.players.length})</button>
+           <button class="hud-btn" data-act="fullscreen" title="Fullscreen">⛶</button>
+           <button class="hud-btn" data-open="pause">☰</button>`;
+
+    this.hudRoot.innerHTML = `
+      <div class="hud-top-bar">
+        <div class="hud-top-left">
+          ${playerCards}
+          <div class="hud-pet-pill" id="hud-pet-pill" hidden></div>
+        </div>
+        <div class="hud-top-center" id="hud-top-center"></div>
+        <div class="hud-top-right">
+          <div class="hud-biome-badge">
+            <div class="hud-biome-title" id="hud-biome-title"></div>
+            <div class="hud-biome-sub" id="hud-biome-sub"></div>
+          </div>
+          <div class="hud-quick-btns">${quickBtns}</div>
+        </div>
+      </div>
+
+      <div class="world-interact-pill" id="hud-interact-pill" hidden></div>
+
+      <div class="hud-bottom-bar">
+        <div class="hud-bottom-left">
+          <div class="hud-weapon-dock" id="hud-weapon-dock"></div>
+          <div class="hud-weapon-dock hud-key-legend" style="gap:7px;flex-wrap:wrap">
+            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'RT' : 'Shift+LMB/L'}</span> Heavy</span>
+            <span><span class="hud-key">${g('dash')}</span> Dash</span>
+            <span><span class="hud-key">${g('parry')}</span> Parry</span>
+            <span><span class="hud-key">${g('skill')}</span> Skill</span>
+            <span><span class="hud-key">${g('potion')}</span> Flask</span>
+            <span><span class="hud-key">${g('interact')}</span> Act</span>
+          </div>
+        </div>
+        <div class="hud-bottom-hint" id="hud-bottom-hint"></div>
+      </div>
+    `;
+
+    // Bind button click handlers ONCE per layout mount — NEVER dropped mid-combat!
+    this.hudRoot.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => {
+      b.onclick = () => this.actions.openModal(b.dataset.open as ModalKind);
+    });
+    const fsBtn = this.hudRoot.querySelector<HTMLButtonElement>('[data-act="fullscreen"]');
+    if (fsBtn) fsBtn.onclick = () => this.actions.toggleFullscreen();
+  }
+
+  private patchHudValues(snap: UISnapshot, isNarrow: boolean): void {
     const g = (a: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'map') =>
       this.input.glyph(a);
     const p0 = snap.players[0];
     const wep = WEAPONS[p0.loadout[p0.weaponIndex]];
     const altWep = WEAPONS[p0.loadout[p0.weaponIndex === 0 ? 1 : 0]];
     const activePet = snap.pets.find((pt) => pt.active && pt.unlocked);
-    const isNarrow = window.innerWidth <= 720;
 
-    const playersHtml = snap.players
-      .map((p) => {
-        const pw = WEAPONS[p.loadout[p.weaponIndex]];
-        const oilBadge =
-          p.bladeOil === 'fire' ? ' 🔥' : p.bladeOil === 'frost' ? ' ❄' : p.bladeOil === 'lightning' ? ' ⚡' : '';
-        const mealBadge = p.hearthBuffTimer > 0 || (p.loafBuffTimer ?? 0) > 0 ? ' 🍲' : '';
-        return `
-      <div class="hud-player-card">
-        <div class="hud-player-header">
-          <span>${p.name}${p.state === 'downed' ? ' (DOWN)' : ''}${oilBadge}${mealBadge}</span>
-          <span style="color:${pw.color};font-size:10px">${p.slot > 0 ? `${pw.name} · 🧪${p.potions}` : `🧪 ${p.potions}/${p.maxPotions}`}</span>
-        </div>
-        <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((p.hp / p.maxHp) * 100)}%"></div></div></div>
-        <div class="vial-row"><span class="vial-label">STM</span><div class="vial-track"><div class="vial-fill vial-stam" style="width:${Math.round((p.stamina / p.maxStamina) * 100)}%"></div></div></div>
-        <div class="vial-row"><span class="vial-label">EMB</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${Math.round(p.energy)}%"></div></div></div>
-      </div>`;
-      })
-      .join('');
+    for (let i = 0; i < snap.players.length; i++) {
+      const p = snap.players[i];
+      const pw = WEAPONS[p.loadout[p.weaponIndex]];
+      const oilBadge =
+        p.bladeOil === 'fire' ? ' 🔥' : p.bladeOil === 'frost' ? ' ❄' : p.bladeOil === 'lightning' ? ' ⚡' : '';
+      const mealBadge = p.hearthBuffTimer > 0 || (p.loafBuffTimer ?? 0) > 0 ? ' 🍲' : '';
+      const nm = this.hudRoot.querySelector<HTMLElement>(`[data-pname="${i}"]`);
+      const mt = this.hudRoot.querySelector<HTMLElement>(`[data-pmeta="${i}"]`);
+      const hp = this.hudRoot.querySelector<HTMLElement>(`[data-php="${i}"]`);
+      const stm = this.hudRoot.querySelector<HTMLElement>(`[data-pstm="${i}"]`);
+      const eng = this.hudRoot.querySelector<HTMLElement>(`[data-peng="${i}"]`);
+      if (nm) nm.textContent = `${p.name}${p.aiControlled ? ' (AI)' : ''}${p.state === 'downed' ? ' (DOWN)' : ''}${oilBadge}${mealBadge}`;
+      if (mt) {
+        mt.style.color = pw.color;
+        mt.textContent = p.slot > 0 ? `${pw.name} · 🧪${p.potions}` : `🧪 ${p.potions}/${p.maxPotions}`;
+      }
+      if (hp) hp.style.width = `${Math.round((p.hp / p.maxHp) * 100)}%`;
+      if (stm) stm.style.width = `${Math.round((p.stamina / p.maxStamina) * 100)}%`;
+      if (eng) eng.style.width = `${Math.round(p.energy)}%`;
+    }
+
+    const petEl = this.hudRoot.querySelector<HTMLElement>('#hud-pet-pill');
+    if (petEl) {
+      if (activePet && !isNarrow) {
+        petEl.hidden = false;
+        petEl.innerHTML = `<span>🐾 <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span><span style="color:#ff94a8">♥${activePet.affection}</span><span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`;
+      } else {
+        petEl.hidden = true;
+      }
+    }
 
     const centerItems: string[] = [];
     if (snap.activeBoss) {
@@ -421,20 +519,46 @@ export class GameUI {
           <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span>${cd}</div>
         </div>`);
     }
-    // Cap top-center stack to max 2 crisp items (NEVER 4 stacked overlays down dead-center!)
     if (snap.bossBarkText && centerItems.length < 2) {
       centerItems.push(`<div class="hud-toast" style="border-color:#eb6c75;color:#ffd9c2">“${snap.bossBarkText}”</div>`);
     } else if (snap.toastText && centerItems.length < 2) {
       centerItems.push(`<div class="hud-toast">${snap.toastText}</div>`);
     }
+    const centerEl = this.hudRoot.querySelector<HTMLElement>('#hud-top-center');
+    if (centerEl) centerEl.innerHTML = centerItems.join('');
 
-    // Clamp in-world interact pill strictly below top HUD safe-zone (ZERO mobile/desktop overlap!)
-    const safeMinY = isNarrow ? 210 : 122;
-    const interactHtml = snap.interactPill
-      ? `<div class="world-interact-pill" style="left:${Math.round(Math.max(96, Math.min(window.innerWidth - 96, snap.interactPill.x)))}px;top:${Math.round(Math.max(safeMinY, Math.min(window.innerHeight - 90, snap.interactPill.y)))}px">${snap.interactPill.text}</div>`
-      : '';
+    const biomeTitleEl = this.hudRoot.querySelector<HTMLElement>('#hud-biome-title');
+    const biomeSubEl = this.hudRoot.querySelector<HTMLElement>('#hud-biome-sub');
+    if (biomeTitleEl) biomeTitleEl.textContent = snap.biomeTitle;
+    if (biomeSubEl) {
+      biomeSubEl.textContent = isNarrow
+        ? `🔥${snap.inventory.embers} 🪵${snap.inventory.wood} ⛏${snap.inventory.iron}`
+        : `${snap.timeOfDayLabel} · 🔥${snap.inventory.embers} · 🪵${snap.inventory.wood} · ⛏${snap.inventory.iron}`;
+    }
 
-    // Context-aware bottom-right diegetic hint (NEVER shows generic Oakhaven smoke hint inside PvP or Boss fights!)
+    const safeMinY = isNarrow ? 112 : 122;
+    const pillEl = this.hudRoot.querySelector<HTMLElement>('#hud-interact-pill');
+    if (pillEl) {
+      if (snap.interactPill) {
+        pillEl.hidden = false;
+        pillEl.style.left = `${Math.round(Math.max(96, Math.min(window.innerWidth - 96, snap.interactPill.x)))}px`;
+        pillEl.style.top = `${Math.round(Math.max(safeMinY, Math.min(window.innerHeight - 90, snap.interactPill.y)))}px`;
+        pillEl.textContent = snap.interactPill.text;
+      } else {
+        pillEl.hidden = true;
+      }
+    }
+
+    const dockEl = this.hudRoot.querySelector<HTMLElement>('#hud-weapon-dock');
+    if (dockEl) {
+      dockEl.innerHTML = `
+        <b style="color:${wep.color}">${wep.name}</b>
+        <span style="color:var(--muted)">/ ${altWep.name}${isNarrow ? '' : ` <span class="hud-key">${g('swap')}</span>`}</span>
+        ${p0.bladeOil !== 'none' ? `<span style="color:var(--fire)">● ${p0.bladeOil.toUpperCase()} OIL</span>` : ''}
+        ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
+      `;
+    }
+
     let bottomHint = getDiegeticHint(snap.story);
     if (snap.pvp.active) {
       bottomHint = 'CRUCIBLE DUEL — Use stone pillars to block bolts, detonate oil barrels, and time directional Parries!';
@@ -449,71 +573,8 @@ export class GameUI {
               ? 'BARROW REVENANT — Light all 3 Ward Braziers to dispel Spectral Veil; dash clear of Frost-Pillar rings!'
               : 'ARCHITECT VESPER — Dodge the Furnace Beam; quench his Phase II Overheated Shield with Frost or Water!';
     }
-
-    this.hudRoot.innerHTML = `
-      <div class="hud-top-bar">
-        <div class="hud-top-left">
-          ${playersHtml}
-          ${
-            activePet
-              ? `<div class="hud-pet-pill">
-                  <span>🐾 <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span>
-                  <span style="color:#ff94a8">♥${activePet.affection}</span>
-                  ${isNarrow ? '' : `<span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`}
-                </div>`
-              : ''
-          }
-        </div>
-
-        <div class="hud-top-center">${centerItems.join('')}</div>
-
-        <div class="hud-top-right">
-          <div class="hud-biome-badge">
-            <div class="hud-biome-title">${snap.biomeTitle}</div>
-            <div class="hud-biome-sub">${snap.timeOfDayLabel} · 🔥${snap.inventory.embers} · 🪵${snap.inventory.wood} · ⛏${snap.inventory.iron}</div>
-          </div>
-          <div class="hud-quick-btns">
-            ${
-              snap.pvp.active
-                ? `<button class="hud-btn" data-open="pause">☰</button>`
-                : `<button class="hud-btn" data-open="map">Map</button>
-                   <button class="hud-btn" data-open="forge">Journal</button>
-                   <button class="hud-btn" data-open="coop">Co-op (${snap.players.length})</button>
-                   <button class="hud-btn" data-act="fullscreen" title="Fullscreen">⛶</button>
-                   <button class="hud-btn" data-open="pause">☰</button>`
-            }
-          </div>
-        </div>
-      </div>
-
-      ${interactHtml}
-
-      <div class="hud-bottom-bar">
-        <div class="hud-bottom-left">
-          <div class="hud-weapon-dock">
-            <b style="color:${wep.color}">${wep.name}</b>
-            <span style="color:var(--muted)">/ ${altWep.name}${isNarrow ? '' : ` <span class="hud-key">${g('swap')}</span>`}</span>
-            ${p0.bladeOil !== 'none' ? `<span style="color:var(--fire)">● ${p0.bladeOil.toUpperCase()} OIL</span>` : ''}
-            ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
-          </div>
-          <div class="hud-weapon-dock hud-key-legend" style="gap:7px;flex-wrap:wrap">
-            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'RT' : 'Shift+LMB/L'}</span> Heavy</span>
-            <span><span class="hud-key">${g('dash')}</span> Dash</span>
-            <span><span class="hud-key">${g('parry')}</span> Parry</span>
-            <span><span class="hud-key">${g('skill')}</span> Skill</span>
-            <span><span class="hud-key">${g('potion')}</span> Flask</span>
-            <span><span class="hud-key">${g('interact')}</span> Act</span>
-          </div>
-        </div>
-        <div class="hud-bottom-hint">${bottomHint}</div>
-      </div>
-    `;
-
-    this.hudRoot.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((b) => {
-      b.onclick = () => this.actions.openModal(b.dataset.open as ModalKind);
-    });
-    const fsBtn = this.hudRoot.querySelector<HTMLButtonElement>('[data-act="fullscreen"]');
-    if (fsBtn) fsBtn.onclick = () => this.actions.toggleFullscreen();
+    const hintEl = this.hudRoot.querySelector<HTMLElement>('#hud-bottom-hint');
+    if (hintEl) hintEl.textContent = bottomHint;
   }
 
   private renderModal(snap: UISnapshot): void {
@@ -605,7 +666,7 @@ export class GameUI {
       const resolved = getResolvedAnomalyCount(snap.story);
       const diegeticDir: Record<string, string> = {
         oakhaven: 'Heart of Valley',
-        crossroads: 'South Road',
+        birchwoods: 'South Road',
         mill: 'NW · Mire Creek',
         thornwatch: 'NE · High Crags',
         barrow: 'SW · Mist Woods',
@@ -684,9 +745,40 @@ export class GameUI {
               .join('')}</div>`
           : '';
 
+      const WEAPON_KIT_META: Record<WeaponId, { skill: string; heavy: string; mastery: string }> = {
+        ashblade: {
+          skill: 'Q: Ember Cleave',
+          heavy: 'Heavy: Sunder Thrust',
+          mastery: '+2 Perk: Finisher Flame Wave',
+        },
+        emberknives: {
+          skill: 'Q: Blazing Lunge',
+          heavy: 'Heavy: Blazing Cyclone',
+          mastery: '+2 Perk: +8 Stamina on Bleed',
+        },
+        halberd: {
+          skill: 'Q: Frost Earthshaker',
+          heavy: 'Heavy: Crater Cleave',
+          mastery: '+2 Perk: Seismic Stagger Wave',
+        },
+        stormsling: {
+          skill: 'Q: 5-Bolt Storm Volley',
+          heavy: 'Heavy: Piercing Rail-Bolt',
+          mastery: '+2 Perk: Twin Forked Bolts',
+        },
+      };
+      const awayFromOakhaven = Math.hypot(snap.players[0].x - 64, snap.players[0].y - 64) > 20;
+      const awayBanner = awayFromOakhaven
+        ? `<div class="stat-bar" style="border-color:var(--gold);justify-content:space-between;align-items:center">
+             <span>🏕 Away from Oakhaven Outpost — swap equipped gear anytime, or return home to forge at Bram’s Anvil!</span>
+             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px" id="btn-home-ft">Fast Travel to Oakhaven</button>
+           </div>`
+        : '';
+
       const weps = (Object.keys(WEAPONS) as WeaponId[])
         .map((id) => {
           const w = WEAPONS[id];
+          const kit = WEAPON_KIT_META[id];
           const unlocked = snap.inventory.unlockedWeapons.includes(id);
           const upg = snap.inventory.weaponUpgrades[id] ?? 0;
           const costIron = 4 + upg * 4;
@@ -694,6 +786,7 @@ export class GameUI {
           const curDmg = Math.round(w.damage * (1 + upg * 0.2));
           const nextDmg = Math.round(w.damage * (1 + (upg + 1) * 0.2));
           const equipped = targetP.loadout.includes(id);
+          const spdLabel = w.recovery <= 0.22 ? 'Fast' : w.recovery <= 0.34 ? 'Balanced' : 'Heavy';
           return `<div class="item-card ${equipped ? 'active' : ''}">
             <div class="item-head-row">
               ${this.portraitHtml(`icon_${id}`)}
@@ -702,13 +795,20 @@ export class GameUI {
                 <div class="item-desc">${w.desc}</div>
               </div>
             </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:10px;color:#d6cce0;font-family:var(--font-mono)">
+              <span>SPD: <b>${spdLabel}</b></span><span>REACH: <b>${w.range.toFixed(1)}</b></span><span>POISE: <b>${w.poiseDamage}</b></span>
+            </div>
+            <div style="font-size:10px;color:var(--muted);line-height:1.35">
+              <b>${kit.skill}</b> · <b>${kit.heavy}</b><br/>
+              <span style="color:${upg >= 2 ? 'var(--moss)' : 'var(--gold)'}">${upg >= 2 ? '★ UNLOCKED: ' : '🔒 '}${kit.mastery}</span>
+            </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:auto">
               ${
                 unlocked
                   ? `<button class="btn ${targetP.loadout[0] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:0">${targetP.loadout[0] === id ? 'Slot 1 ✓' : 'Slot 1'}</button>
                      <button class="btn ${targetP.loadout[1] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:1">${targetP.loadout[1] === id ? 'Slot 2 ✓' : 'Slot 2'}</button>
-                     <button class="btn btn-primary" style="padding:5px 8px;font-size:11px;margin-left:auto" data-upg="${id}">Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
-                  : `<button class="btn btn-primary" data-upg="${id}">Forge Weapon (6⛏ 25🔥)</button>`
+                     <button class="btn btn-primary" style="padding:5px 8px;font-size:11px;margin-left:auto" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to temper at Bram’s Forge"' : ''}>Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
+                  : `<button class="btn btn-primary" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to forge"' : ''}>Forge Weapon (6⛏ 25🔥)</button>`
               }
             </div>
           </div>`;
@@ -761,6 +861,7 @@ export class GameUI {
       wrap(
         `Bram's Forge & Warden Pack (${targetP.name})`,
         `
+        ${awayBanner}
         ${playerTabs}
         <div class="stat-bar">
           <span>Embers: <b>${snap.inventory.embers}</b></span>
@@ -776,6 +877,7 @@ export class GameUI {
         ${this.forgeTab === 'all' || this.forgeTab === 'charms' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Frontier Charms & Trinkets</h3><div class="card-grid-even">${charmsHtml}</div>` : ''}
       `
       );
+      this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-fplayer]').forEach((b) => {
         b.onclick = () => this.actions.selectForgePlayer(Number(b.dataset.fplayer));
       });
@@ -920,8 +1022,16 @@ export class GameUI {
           pb.rivalBurn > 0 ? `<span style="color:#ff9c2a;font-size:10px;font-weight:700">[BURN ${pb.rivalBurn}T]</span>` : '',
           pb.rivalStaggered ? `<span style="color:#ffe27a;font-size:10px;font-weight:700">[STAGGERED]</span>` : '',
         ].join(' ');
+        const benchPets = snap.pets.filter((pt) => pt.unlocked && pt.id !== pb.petId);
+        const tagSwitchHtml =
+          !pb.finished && benchPets.length > 0
+            ? `<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px">
+                 <span style="font-size:11px;color:var(--muted);align-self:center">Tag-Switch Partner:</span>
+                 ${benchPets.map((bp) => `<button class="btn" style="padding:4px 8px;font-size:11px" data-pb-swap="${bp.id}">⇄ ${bp.name} (AGI ${bp.agility})</button>`).join('')}
+               </div>`
+            : '';
         wrap(
-          `Pip's Beast Sparring Ring — Turn ${pb.turn}`,
+          `${pb.cupName} — Turn ${pb.turn}`,
           `
           <div class="pet-arena-stage">
             <div class="pet-fighter ${pb.lastFlash === 'pet' ? 'flash' : ''}">
@@ -930,6 +1040,7 @@ export class GameUI {
               <div style="width:100%">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
+                <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
               </div>
             </div>
             <div style="font-size:20px;font-weight:900;color:var(--gold)">VS</div>
@@ -955,6 +1066,7 @@ export class GameUI {
                   <button class="btn" data-pb="guard">◆ Bristle Guard (-65% DMG + Heal)</button>
                   <button class="btn" data-pb="cheer">♥ Warden Cheer (+Heal & +40% Next Hit)</button>
                 </div>
+                ${tagSwitchHtml}
                 <div style="text-align:center"><button class="btn" id="pb-close">Leave Sparring Ring</button></div>`
           }
         `,
@@ -962,6 +1074,9 @@ export class GameUI {
         );
         this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pb]').forEach((b) => {
           b.onclick = () => this.actions.petBattleMove(b.dataset.pb as PetMoveKind);
+        });
+        this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pb-swap]').forEach((b) => {
+          b.onclick = () => this.actions.petBattleSwitch(b.dataset.pbSwap!);
         });
         this.bind('#pb-close', () => this.actions.closePetBattle());
         return;
@@ -990,7 +1105,9 @@ export class GameUI {
             ${
               pet.unlocked
                 ? `<div style="display:flex;gap:5px;flex-wrap:wrap">
-                    <button class="btn btn-primary" data-pet="${pet.id}:spar">⚔ Beast Sparring</button>
+                    <button class="btn btn-primary" data-pet-cup="${pet.id}:1">🥉 Bronze Cup</button>
+                    <button class="btn" data-pet-cup="${pet.id}:2">🥈 Silver Cup</button>
+                    <button class="btn" data-pet-cup="${pet.id}:3">🥇 Gold Cup</button>
                     <button class="btn" data-pet="${pet.id}:activate">${pet.active ? 'Following ✓' : 'Follow Me'}</button>
                     <button class="btn" data-pet="${pet.id}:station">${pet.stationedAtBase ? 'Guarding ✓' : 'Guard Base'}</button>
                   </div>
@@ -1018,6 +1135,10 @@ export class GameUI {
         <div class="card-grid-even">${petCards}</div>
       `
       );
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pet-cup]').forEach((b) => {
+        const [petId, tier] = b.dataset.petCup!.split(':');
+        b.onclick = () => this.actions.startPetCup(petId, Number(tier) as 1 | 2 | 3);
+      });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pet]').forEach((b) => {
         const [petId, act] = b.dataset.pet!.split(':');
         b.onclick = () =>
@@ -1038,7 +1159,8 @@ export class GameUI {
       const buildOptions = (Object.keys(DEFENSES) as DefenseKind[])
         .map((k) => {
           const d = DEFENSES[k];
-          return `<div class="item-card">
+          const occupied = Boolean(targetNode.kind);
+          return `<div class="item-card" ${occupied ? 'style="opacity:0.62"' : ''}>
             <div class="item-head-row">
               ${this.portraitHtml(`def_${k}`)}
               <div style="flex:1;min-width:0">
@@ -1046,7 +1168,7 @@ export class GameUI {
                 <div class="item-desc">${d.desc}</div>
               </div>
             </div>
-            <button class="btn btn-primary" data-build="${targetNode.id}:${k}">Build at ${targetNode.label}</button>
+            <button class="btn ${occupied ? '' : 'btn-primary'}" data-build="${targetNode.id}:${k}" ${occupied ? 'disabled title="Demolish existing structure first (+75% refund)"' : ''}>${occupied ? 'Post Occupied (Demolish First)' : `Build at ${targetNode.label}`}</button>
           </div>`;
         })
         .join('');
@@ -1251,7 +1373,7 @@ export class GameUI {
         `
         <div class="stat-bar">
           <span>Turn: <b style="color:${m.turn === 0 ? '#7db0eb' : '#eb6c75'}">${m.finished ? (m.winner === 0 ? 'VICTORY!' : m.winner === 1 ? 'DEFEAT' : 'DRAW') : m.turn === 0 ? 'Player 1' : m.opponentName}</b></span>
-          <span style="color:var(--gold)">· ${m.lastComboText}</span>
+          <span id="sigil-hover-info" style="color:var(--gold)">· ${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
           <div class="sigil-hand"><b style="color:#7db0eb">Your Slates</b>${renderHand(0)}</div>
@@ -1276,8 +1398,9 @@ export class GameUI {
           if (side === m.turn) this.actions.selectCardHand(hi);
         };
       });
-      // Live FFVIII Hover Capture Preview on every empty board cell!
+      // Live FFVIII Hover Capture Preview + Elemental Delta Callout on every empty board cell!
       const cellBtns = Array.from(this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-cell]'));
+      const hoverInfo = this.modalRoot.querySelector<HTMLElement>('#sigil-hover-info');
       cellBtns.forEach((b) => {
         const ci = Number(b.dataset.cell);
         b.onclick = () => this.actions.playCardCell(ci);
@@ -1287,8 +1410,22 @@ export class GameUI {
           if (m.mode === 'ai' && m.turn === 1) return;
           const flips = previewCellCaptures(m, ci, m.selectedHandIdx);
           for (const fi of flips) cellBtns[fi]?.classList.add('preview-flip');
+          const selCard = m.hands[m.turn][m.selectedHandIdx];
+          if (hoverInfo && selCard) {
+            const delta = getElementDelta(selCard.element, m.board[ci].element);
+            const elNote = delta > 0 ? ' (+1 Elemental Bonus!)' : delta < 0 ? ' (-1 Elemental Penalty)' : '';
+            hoverInfo.textContent =
+              flips.length >= 2
+                ? `★ PREVIEW: COMBO ×${flips.length} FLIPS!${elNote}`
+                : flips.length === 1
+                  ? `→ PREVIEW: Flips 1 Slate${elNote}`
+                  : `· Safe Placement${elNote}`;
+          }
         };
-        b.onmouseleave = () => cellBtns.forEach((x) => x.classList.remove('preview-flip'));
+        b.onmouseleave = () => {
+          cellBtns.forEach((x) => x.classList.remove('preview-flip'));
+          if (hoverInfo) hoverInfo.textContent = `· ${m.lastComboText}`;
+        };
       });
       this.bind('#cg-rematch', () => this.actions.startCardMatch(m.mode, m.difficulty));
       this.bind('#cg-back', () => this.actions.closeCardMatch());
@@ -1347,6 +1484,7 @@ export class GameUI {
           <div style="display:flex;gap:7px;flex-wrap:wrap">
             <button class="btn btn-primary" id="coop-add">+ Drop-In Local Player (${snap.players.length}/4)</button>
             ${snap.players.length > 1 ? `<button class="btn" id="coop-rem">Remove Last Local Player</button>` : ''}
+            ${snap.players.length > 1 && !snap.players[1].isRemote ? `<button class="btn ${snap.players[1].aiControlled ? 'btn-primary' : ''}" id="coop-p2-ai">P2 AI Partner: ${snap.players[1].aiControlled ? 'ACTIVE ★' : 'AUTO (4s idle)'}</button>` : ''}
             <button class="btn" id="coop-split">P2 Split-Keyboard: ${snap.settings.p2KeyboardSplit ? 'ON ✓' : 'OFF'}</button>
             <button class="btn" id="coop-ff">Friendly Fire: ${snap.settings.friendlyFire ? 'ON 🔥' : 'OFF'}</button>
           </div>
@@ -1366,6 +1504,7 @@ export class GameUI {
       );
       this.bind('#coop-add', () => this.actions.addLocalPlayer());
       this.bind('#coop-rem', () => this.actions.removeLastLocalPlayer());
+      this.bind('#coop-p2-ai', () => this.actions.toggleP2AiCompanion());
       this.bind('#coop-split', () => this.actions.updateSetting('p2KeyboardSplit', !snap.settings.p2KeyboardSplit));
       this.bind('#coop-ff', () => this.actions.updateSetting('friendlyFire', !snap.settings.friendlyFire));
       this.bind('#webrtc-host', () => {
@@ -1391,6 +1530,11 @@ export class GameUI {
         boon_titan_poise: { name: '⚔ Titan Poise-Breaker', desc: '+45% Poise Break damage against Rift elites & bosses!' },
         boon_vampiric: { name: '♥ Siphon of Ash', desc: 'Every strike against foes restores +2 HP to keep the run alive!' },
         boon_iron_heart: { name: '🛡 Iron-Hearth Blessing', desc: '+30 Max HP & instant full heal for all active co-op Wardens!' },
+        boon_execute_edge: { name: '💀 Executioner’s Edge', desc: '+38% damage against wounded enemies below 45% HP!' },
+        boon_hearth_flask: { name: '🧪 Extra Hearth Flask', desc: '+1 Max Hearth Flask & instant refill for every active Warden!' },
+        boon_ember_surge: { name: '⚡ Full Ember Surge', desc: 'Instantly fills every Warden’s Ember Skill Gauge to 100%!' },
+        boon_frost_oil: { name: '❄️ Glacial Blade Coating', desc: 'Coats all Wardens’ blades in Frost Oil for 4 minutes (shatter combos!).' },
+        boon_fire_oil: { name: '🔥 Wildfire Blade Coating', desc: 'Coats all Wardens’ blades in Ember Oil for 4 minutes (blaze blasts!).' },
       };
       const draft = snap.pendingRiftDraft ?? [];
       const activeNames = (snap.activeRiftBoons ?? []).map((id) => boonMeta[id]?.name ?? id).join(' · ');
@@ -1632,12 +1776,13 @@ export class GameUI {
         Math.round(f.h * scale)
       );
     };
-    drawAtlasSp('prop_birch_0', 46, 102, 1.2);
-    drawAtlasSp('prop_pine', 332, 104, 1.2);
-    drawAtlasSp('prop_cottage', 274, 114, 1.15);
-    drawAtlasSp('prop_hearth_0', 142, 112, 1.15);
-    drawAtlasSp('hero0_se_idle0', 184, 114, 1.3);
-    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 214, 115, 1.35);
+    // Strict integer 1x sprite compositing on pixel-art ending canvas (ZERO fractional pixel warping!)
+    drawAtlasSp('prop_birch_0', 48, 106, 1);
+    drawAtlasSp('prop_pine', 332, 108, 1);
+    drawAtlasSp('prop_cottage', 274, 114, 1);
+    drawAtlasSp('prop_hearth_0', 142, 114, 1);
+    drawAtlasSp('hero0_se_idle0', 184, 114, 1);
+    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 212, 114, 1);
 
     // 6. Floating celebratory golden/violet embers
     for (let i = 0; i < 18; i++) {

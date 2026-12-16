@@ -40,9 +40,12 @@ export interface PetBattleState {
   petBurstName: string;
   petHp: number;
   petMaxHp: number;
+  petAgility: number;
   petFocus: number; // 0..100, Signature Burst costs 35
   petGuarding: boolean;
   petBuffed: boolean;
+  cupTier: 1 | 2 | 3;
+  cupName: string;
   rival: PetBattleRival;
   rivalElementLabel: string;
   rivalBurn: number;
@@ -53,6 +56,31 @@ export interface PetBattleState {
   finished: boolean;
   won: boolean;
   rewardSummary: string;
+}
+
+const CUP_TIERS: Record<1 | 2 | 3, { name: string; hpBonus: number; powBonus: number; agiBonus: number; rewardEmbers: number }> = {
+  1: { name: 'Bronze Meadow Cup', hpBonus: 0, powBonus: 0, agiBonus: 0, rewardEmbers: 18 },
+  2: { name: 'Silver Bastion Cup', hpBonus: 26, powBonus: 4, agiBonus: 3, rewardEmbers: 30 },
+  3: { name: 'Gold Hearth Championship', hpBonus: 54, powBonus: 8, agiBonus: 6, rewardEmbers: 48 },
+};
+
+export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntity): void {
+  if (battle.finished || battle.petId === nextPet.id) return;
+  const meta = PET_META[nextPet.species];
+  const hpRatio = Math.max(0.25, battle.petHp / Math.max(1, battle.petMaxHp));
+  const newMaxHp = 58 + nextPet.level * 14 + Math.round(nextPet.power * 1.4 + nextPet.focus * 0.8);
+  battle.petId = nextPet.id;
+  battle.petName = nextPet.name;
+  battle.petSpecies = nextPet.species;
+  battle.petSprite = `pet_${nextPet.species}${nextPet.evolved ? '_apex' : ''}_r_0`;
+  battle.petElement = meta.element;
+  battle.petElementLabel = PET_ELEMENT_LABEL[meta.element];
+  battle.petBurstName = SPECIES_BURST[nextPet.species].name;
+  battle.petMaxHp = newMaxHp;
+  battle.petHp = Math.min(newMaxHp, Math.max(12, Math.round(newMaxHp * hpRatio)));
+  battle.petAgility = nextPet.agility;
+  battle.petFocus = Math.min(100, battle.petFocus + 15);
+  battle.log = [...battle.log.slice(-2), `★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${nextPet.agility})! (+15 Focus)`];
 }
 
 const RIVALS: Array<{ name: string; species: PetSpecies; element: PetBattleRival['element']; evolved?: boolean }> = [
@@ -77,12 +105,15 @@ function elementalMultiplier(
   return 1.0;
 }
 
-export function createPetBattle(pet: PetEntity): PetBattleState {
+export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBattleState {
   const meta = PET_META[pet.species];
-  const pool = pet.level >= 3 ? RIVALS : RIVALS.slice(0, 4);
+  const cup = CUP_TIERS[cupTier];
+  const pool = cupTier === 3 ? RIVALS.slice(2) : pet.level >= 3 || cupTier === 2 ? RIVALS : RIVALS.slice(0, 4);
   const pick = pool[Math.floor(Math.random() * pool.length)];
   const petMaxHp = 58 + pet.level * 14 + Math.round(pet.power * 1.4 + pet.focus * 0.8);
-  const rivalMaxHp = 54 + pet.level * 13 + (pick.evolved ? 28 : 0);
+  const rivalMaxHp = 54 + pet.level * 13 + (pick.evolved ? 28 : 0) + cup.hpBonus;
+  const rivalAgi = 10 + pet.level * 2 + cup.agiBonus;
+  const faster = pet.agility >= rivalAgi;
 
   return {
     petId: pet.id,
@@ -94,26 +125,31 @@ export function createPetBattle(pet: PetEntity): PetBattleState {
     petBurstName: SPECIES_BURST[pet.species].name,
     petHp: petMaxHp,
     petMaxHp,
+    petAgility: pet.agility,
     petFocus: 50,
     petGuarding: false,
     petBuffed: false,
+    cupTier,
+    cupName: cup.name,
     rival: {
       name: pick.name,
       species: pick.species,
-      evolved: Boolean(pick.evolved),
-      sprite: `pet_${pick.species}${pick.evolved ? '_apex' : ''}_l_0`,
+      evolved: Boolean(pick.evolved || cupTier === 3),
+      sprite: `pet_${pick.species}${pick.evolved || cupTier === 3 ? '_apex' : ''}_l_0`,
       element: pick.element,
       hp: rivalMaxHp,
       maxHp: rivalMaxHp,
-      power: 10 + pet.level * 3 + (pick.evolved ? 6 : 0),
-      agility: 10 + pet.level * 2,
+      power: 10 + pet.level * 3 + (pick.evolved ? 6 : 0) + cup.powBonus,
+      agility: rivalAgi,
       nextIntent: 'strike',
     },
     rivalElementLabel: PET_ELEMENT_LABEL[pick.element],
     rivalBurn: 0,
     rivalStaggered: false,
     turn: 1,
-    log: [`Pip rings the brass bell! ${pet.name} (${PET_ELEMENT_LABEL[meta.element]}) faces ${pick.name} (${PET_ELEMENT_LABEL[pick.element]})!`],
+    log: [
+      `${cup.name}! ${pet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${pet.agility}) vs ${pick.name} (${PET_ELEMENT_LABEL[pick.element]}, AGI ${rivalAgi}) — ${faster ? `${pet.name} holds Initiative!` : `${pick.name} is faster!`}`,
+    ],
     lastFlash: 'none',
     finished: false,
     won: false,
@@ -189,16 +225,17 @@ export function executePetBattleMove(
   }
 
   // Check Victory!
+  const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
   if (r.hp <= 0) {
     battle.finished = true;
     battle.won = true;
-    const evolved = grantPetXp(pet, 42, 14);
+    const evolved = grantPetXp(pet, 42 + (battle.cupTier - 1) * 14, 14);
     battle.rewardSummary =
       evolved && pet.evolved
-        ? `★ VICTORY! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+18 Embers)`
-        : `★ VICTORY! ${pet.name} gained +42 XP, +14♥ Affection & +18 Embers!`;
+        ? `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
+        : `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} gained XP, +14♥ & +${cupReward} Embers!`;
     battle.log = [...lines, battle.rewardSummary];
-    return { embersEarned: 18 };
+    return { embersEarned: cupReward };
   }
 
   // Tick Burn DoT before rival acts!
@@ -233,14 +270,16 @@ export function executePetBattleMove(
     if (!battle.petGuarding && Math.random() < evadeChance) {
       lines.push(`${pet.name} nimbly DODGED ${r.name}’s attack! (High Agility!)`);
     } else {
-      const raw = r.nextIntent === 'heavy' ? r.power * 1.55 : r.power * 1.0;
+      const rElMult = r.nextIntent === 'heavy' ? elementalMultiplier(r.element, battle.petElement) : 1.0;
+      const raw = (r.nextIntent === 'heavy' ? r.power * 1.5 : r.power * 1.0) * rElMult;
       const guardCut = battle.petGuarding ? 0.35 : 1.0;
       const incoming = Math.max(3, Math.round(raw * guardCut));
       battle.petHp = Math.max(0, battle.petHp - incoming);
       battle.lastFlash = 'pet';
+      const rSpec = SPECIES_BURST[r.species].name;
       lines.push(
         r.nextIntent === 'heavy'
-          ? `${r.name} lunges with a HEAVY CHARGE for ${incoming} DMG!${battle.petGuarding ? ' (Blocked!)' : ''}`
+          ? `${r.name} unleashes ${rSpec} for ${incoming} DMG!${rElMult > 1.1 ? ' (Super Effective!)' : ''}${battle.petGuarding ? ' (Blocked!)' : ''}`
           : `${r.name} strikes back for ${incoming} DMG!`
       );
     }

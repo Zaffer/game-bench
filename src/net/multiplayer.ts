@@ -63,6 +63,7 @@ export type NetProjectileDelta = {
   vx: number;
   vy: number;
   damage?: number;
+  element?: string;
   color: string;
   team: number;
 };
@@ -82,10 +83,27 @@ export type NetWorldSyncPacket = {
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
+  pvpState?: {
+    active: boolean;
+    round: number;
+    countdown: number;
+    hostScore: number;
+    clientScore: number;
+  };
 };
 
 export type NetCombatPacket = {
-  type: 'enemy_hit' | 'pvp_hit' | 'player_hit' | 'slash' | 'interact' | 'pvp_start' | 'pvp_end';
+  type:
+    | 'enemy_hit'
+    | 'pvp_hit'
+    | 'player_hit'
+    | 'slash'
+    | 'interact'
+    | 'pvp_start'
+    | 'pvp_end'
+    | 'client_proj'
+    | 'client_defense'
+    | 'client_siege';
   targetId: string;
   damage: number;
   poise: number;
@@ -93,6 +111,10 @@ export type NetCombatPacket = {
   x: number;
   y: number;
   angle: number;
+  vx?: number;
+  vy?: number;
+  color?: string;
+  action?: string;
 };
 
 export class WebRTCMultiplayer {

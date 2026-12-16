@@ -23,6 +23,10 @@
   touch-action: none;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body,
 #app {
@@ -321,10 +325,10 @@ body,
   right: auto;
 }
 
-/* ---- Story Complete Banner (Sleek unobtrusive endgame ribbon) ---- */
+/* ---- Story Complete Banner (Sleek unobtrusive top-center ribbon — never collides with bottom key legend!) ---- */
 #story-complete-banner {
   position: fixed;
-  bottom: max(10px, env(safe-area-inset-bottom));
+  top: max(68px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
@@ -661,8 +665,10 @@ body,
 }
 
 .sigil-art {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
+  margin-left: 18px;
+  margin-top: 2px;
   object-fit: contain;
   image-rendering: pixelated;
   pointer-events: none;
@@ -934,8 +940,8 @@ body.colorblind-mode .sigil-cell.owner-1 {
   right: max(10px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: 44px 46px 56px;
-  grid-template-rows: 42px 54px 42px;
+  grid-template-columns: 44px 44px 54px;
+  grid-template-rows: 42px 42px 54px;
   gap: 5px;
   align-items: center;
   justify-items: center;
@@ -971,22 +977,47 @@ body.colorblind-mode .sigil-cell.owner-1 {
   }
 }
 
-/* ---- Responsive Mobile Portrait (390x844) Zero-Overlap Guarantee! ---- */
+/* ---- Responsive Mobile Portrait (390x844) Sleek <=86px Top HUD + Zero-Overlap Guarantee! ---- */
 @media (max-width: 720px) {
   .hud-top-bar {
     grid-template-columns: 1fr auto;
     grid-template-rows: auto auto;
-    gap: 5px;
+    gap: 4px;
+    top: max(6px, env(safe-area-inset-top));
   }
   .hud-top-center {
     grid-column: 1 / -1;
     order: 3;
   }
   .hud-player-card {
-    padding: 4px 6px;
+    padding: 3px 6px;
+    min-width: 146px;
+  }
+  .hud-player-header {
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+  .vial-row {
+    margin-bottom: 2px;
+  }
+  .vial-track {
+    height: 6px;
+  }
+  .hud-biome-badge {
+    padding: 3px 7px;
+  }
+  .hud-biome-title {
+    font-size: 11px;
   }
   .hud-biome-sub {
     font-size: 9px;
+  }
+  .hud-quick-btns {
+    gap: 3px;
+  }
+  .hud-btn {
+    padding: 3px 6px;
+    font-size: 10px;
   }
   .hud-bottom-hint,
   .hud-key-legend {
@@ -1001,7 +1032,7 @@ body.colorblind-mode .sigil-cell.owner-1 {
     font-size: 11px;
   }
   #story-complete-banner {
-    bottom: 44px;
+    top: 84px;
     font-size: 9px;
     padding: 3px 8px;
   }

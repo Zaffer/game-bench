@@ -69,8 +69,11 @@ export interface CombatContext {
   onHearthDamaged: (dmg: number) => void;
   onBossBark: (line: string) => void;
   onCrateBroken: (x: number, y: number) => void;
+  onDefenseDestroyed?: () => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onNetHit?: (kind: 'enemy_hit' | 'pvp_hit' | 'player_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
+  onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
+  isNetClient?: boolean;
   riftBoons?: string[];
   chem: ChemistryContext;
 }
@@ -292,9 +295,9 @@ export function updatePlayer(
     if (p.dashTrail[i].alpha <= 0) p.dashTrail.splice(i, 1);
   }
 
-  // Visible Hold-Charge Heavy Stance ratio (0..1) + Crisp Charge-Ready Bell Chime!
+  // Visible Hold-Charge Heavy Stance ratio (0..1) + Crisp Charge-Ready Bell Chime (synced at 0.48s!)
   const prevCharge = p.chargeRatio;
-  p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.24 ? clamp((input.attackChargeTime - 0.24) / 0.35, 0.15, 1) : 0;
+  p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.16 ? clamp((input.attackChargeTime - 0.16) / 0.34, 0.12, 1) : 0;
   if (prevCharge < 0.95 && p.chargeRatio >= 0.95) {
     ctx.audio.playChargeReady(stereoPan(ctx, p.x, p.y));
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 6, 1.5, true);
@@ -327,8 +330,9 @@ export function updatePlayer(
 
   const loafBonus = p.loafBuffTimer > 0 ? 1.38 : p.hearthBuffTimer > 0 ? 1.25 : 1.0;
   const spurBonus = p.charm === 'charm_spur' ? 1.32 : 1.0;
-  const stamRegen = 31 * loafBonus * spurBonus;
-  if (p.state === 'idle' || p.state === 'move') {
+  const stamRegen = 34 * loafBonus * spurBonus;
+  p.staminaRegenDelay = Math.max(0, (p.staminaRegenDelay ?? 0) - dt);
+  if ((p.state === 'idle' || p.state === 'move') && p.staminaRegenDelay <= 0) {
     p.stamina = Math.min(p.maxStamina, p.stamina + stamRegen * dt);
   }
   if (p.hearthBuffTimer > 0 && p.hp < p.maxHp) {
@@ -392,6 +396,7 @@ export function updatePlayer(
     }
     input.dashBuffer = 0;
     p.stamina -= 15;
+    p.staminaRegenDelay = 0.36;
     p.state = 'dash';
     p.stateTimer = DASH_DURATION;
     p.dashCooldown = dashCd;
@@ -419,6 +424,7 @@ export function updatePlayer(
   ) {
     input.parryBuffer = 0;
     p.stamina -= 10;
+    p.staminaRegenDelay = 0.32;
     p.state = 'parry';
     p.stateTimer = p.charm === 'charm_oak' ? PARRY_WINDOW * 1.25 : PARRY_WINDOW;
     p.parryCooldown = PARRY_COOLDOWN + 0.14;
@@ -465,6 +471,7 @@ export function updatePlayer(
     input.heavyBuffer = 0;
     input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.25);
+    p.staminaRegenDelay = 0.45;
     p.state = 'skill';
     p.stateTimer = 0.28;
     if (input.hasAimVector) {
@@ -491,6 +498,7 @@ export function updatePlayer(
     const isDashStrike = canDashAttack;
     input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost);
+    p.staminaRegenDelay = 0.34;
     p.state = 'attack';
     p.attackHitApplied = false;
     p.attackHitIds = new Set();
@@ -777,6 +785,9 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     // RAIL-BOLT — hyper-velocity piercing lightning lance!
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'RAIL-BOLT!', color: '#96e8ff', life: 0.8, maxLife: 0.8, scale: 1.1 });
     ctx.audio.playElement('lightning');
+    const railDmg = Math.round(46 * mult);
+    const railPoise = Math.round(65 * stormPoise);
+    const railPierce = 5 + (p.charm === 'charm_storm' ? 1 : 0);
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
       x: p.x + p.facingX * 0.5,
@@ -784,18 +795,21 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       vx: p.facingX * 22,
       vy: p.facingY * 22,
       radius: 0.42,
-      damage: Math.round(46 * mult),
-      poiseDamage: Math.round(65 * stormPoise),
+      damage: railDmg,
+      poiseDamage: railPoise,
       element: 'lightning',
       team: p.team,
       ownerId: p.id,
       life: 0.65,
       maxLife: 0.65,
       color: '#b0dbf5',
-      pierce: 5 + (p.charm === 'charm_storm' ? 1 : 0),
+      pierce: railPierce,
       reflectable: true,
       hitIds: new Set(),
     });
+    if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+      ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 22, p.facingY * 22, railDmg, railPoise, 'lightning', '#b0dbf5', railPierce);
+    }
   }
 }
 
@@ -820,6 +834,10 @@ function executePlayerAttackHit(
     const twinShot = (upg >= 2 || ctx.riftBoons?.includes('boon_twin_bolts')) && p.comboStep % 2 === 0;
     const angles = twinShot ? [angle - 0.11, angle + 0.11] : [angle];
     for (const a of angles) {
+      const boltDmg = Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1));
+      const boltPoise = wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
+      const boltCol = el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color;
+      const boltPierce = (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0);
       ctx.projectiles.push({
         id: `pr_${projSeq++}`,
         x: p.x + Math.cos(a) * 0.45,
@@ -827,18 +845,21 @@ function executePlayerAttackHit(
         vx: Math.cos(a) * 16,
         vy: Math.sin(a) * 16,
         radius: 0.3,
-        damage: Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1)),
-        poiseDamage: wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1),
+        damage: boltDmg,
+        poiseDamage: boltPoise,
         element: el,
         team: p.team,
         ownerId: p.id,
         life: 0.65,
         maxLife: 0.65,
-        color: el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color,
-        pierce: (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0),
+        color: boltCol,
+        pierce: boltPierce,
         reflectable: true,
         hitIds: new Set(),
       });
+      if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+        ctx.onNetProjectile(p.x + Math.cos(a) * 0.45, p.y + Math.sin(a) * 0.45, Math.cos(a) * 16, Math.sin(a) * 16, boltDmg, boltPoise, el, boltCol, boltPierce);
+      }
     }
     spawnBurstParticles(ctx.particles, p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, wep.color, 5, 1.6, true);
     return;
@@ -1193,10 +1214,22 @@ export function damageEnemy(
     if (unresolved > 0) {
       armorMult = Math.max(0.46, 1 - unresolved * 0.18);
     }
-    if (e.phase === 2 && (el === 'frost' || el === 'water')) {
-      armorMult *= 1.45;
-      poiseDmg *= 2.2;
-      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'KILN COOLED!', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 1.1 });
+    if (e.kilnShieldActive) {
+      if (el === 'frost' || el === 'water') {
+        e.kilnShieldActive = false;
+        armorMult *= 1.45;
+        poiseDmg *= 2.4;
+        ctx.audio.playElement('water');
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#96e8ff', 22, 3.8, true);
+        ctx.texts.push({ x: e.x, y: e.y - 1.15, text: 'SHIELD QUENCHED!', color: '#96e8ff', life: 1.1, maxLife: 1.1, scale: 1.15 });
+      } else {
+        // Real Overheated Kiln Shield: 55% damage reduction + poise immunity until cooled by Frost/Water!
+        armorMult *= 0.45;
+        poiseDmg = 0;
+      }
+    } else if (e.phase === 2 && (el === 'frost' || el === 'water')) {
+      armorMult *= 1.25;
+      poiseDmg *= 1.6;
     }
   }
 
@@ -1207,20 +1240,26 @@ export function damageEnemy(
       differentActor &&
       ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0))
     ) {
-      ctx.texts.push({ x: e.x, y: e.y - 1.05, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.1, maxLife: 1.1, scale: 1.15 });
+      ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.1 });
       ctx.inventory.embers += 8;
       for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
     }
     e.lastElementApplierId = attacker.id;
   }
   if (ctx.riftBoons?.includes('boon_titan_poise')) poiseDmg *= 1.45;
+  if (ctx.riftBoons?.includes('boon_execute_edge') && e.hp <= e.maxHp * 0.45) dmg *= 1.38;
   if (ctx.riftBoons?.includes('boon_vampiric') && attacker && attacker.hp < attacker.maxHp) {
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + 2);
   }
 
-  // Broadcast online WebRTC enemy hits from clients to Host!
+  // Host-Authoritative Online WebRTC: Clients send enemy_hit to Host and play immediate visual feedback without double-damaging!
   if (attacker && !attacker.isRemote && ctx.onNetHit) {
     ctx.onNetHit('enemy_hit', e.id, Math.round(dmg * armorMult), poiseDmg, el);
+    if (ctx.isNetClient) {
+      e.hurtFlash = 0.14;
+      spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 5, 1.8, true);
+      return;
+    }
   }
 
   if (e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {
@@ -1246,33 +1285,36 @@ export function damageEnemy(
         ctx.audio.playGuardClank(stereoPan(ctx, e.x, e.y));
         ctx.onCameraShake(4.2);
         spawnBurstParticles(ctx.particles, e.x, e.y, '#dfd9e2', 10, 2.4, false);
-        ctx.texts.push({ x: e.x, y: e.y - 0.95, text: 'WALL SLAM! +22', color: '#ffe27a', life: 0.85, maxLife: 0.85, scale: 1.1 });
+        ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'WALL SLAM! +22', color: '#ffe27a', life: 0.85, maxLife: 0.85, scale: 1.05 });
       }
     }
   }
 
-  e.poise -= poiseDmg;
+  // Boss post-stagger poise armor (3.5s) prevents infinite stagger-locking!
+  if ((e.poiseImmuneTimer ?? 0) <= 0) {
+    e.poise -= poiseDmg;
+  }
   if (e.poise <= 0 && e.aiState !== 'staggered') {
     e.aiState = 'staggered';
     e.stateTimer = e.isBoss ? 1.65 : RIPOSTE_WINDOW;
     e.poise = e.maxPoise;
+    if (e.isBoss) e.poiseImmuneTimer = 5.2; // 1.65s stagger + 3.55s post-stagger poise armor!
     ctx.audio.playParry();
-    ctx.texts.push({ x: e.x, y: e.y - 0.75, text: 'STAGGERED!', color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 1.15 });
+    ctx.texts.push({ x: e.x, y: e.y - 0.95, text: 'STAGGERED!', color: '#ffe07d', life: 0.8, maxLife: 0.8, scale: 1.05 });
   }
 
   if (ctx.damageNumbers) {
-    const crowded =
-      finalDmg <= 8 &&
-      ctx.texts.some((t) => Math.abs(t.x - e.x) < 1.1 && Math.abs(t.y - (e.y - 0.55)) < 1.1 && t.life > 0.35);
-    if (!crowded) {
+    // Cap concurrent floating numbers near each actor to max 2 so bosses/heroes are NEVER buried under text!
+    const nearbyNums = ctx.texts.filter((t) => Math.abs(t.x - e.x) < 1.35 && Math.abs(t.y - e.y) < 1.35);
+    if (nearbyNums.length < 2) {
       ctx.texts.push({
         x: e.x + (Math.random() - 0.5) * 0.75,
-        y: e.y - 0.55 - (Math.random() * 0.2),
+        y: e.y - 0.75 - nearbyNums.length * 0.35,
         text: `${finalDmg}`,
         color: el === 'fire' ? '#ff9c2a' : el === 'lightning' ? '#96e8ff' : el === 'frost' ? '#b0dbf5' : '#fff8e8',
-        life: 0.62,
-        maxLife: 0.62,
-        scale: finalDmg >= 38 ? 1.15 : 0.92,
+        life: 0.56,
+        maxLife: 0.56,
+        scale: finalDmg >= 38 ? 1.08 : 0.88,
       });
     }
   }

@@ -51,6 +51,8 @@ export interface PlayerEntity {
   slot: number; // 0..3
   name: string;
   isRemote: boolean;
+  aiControlled?: boolean;
+  staminaRegenDelay?: number;
   x: number;
   y: number;
   prevX?: number;
@@ -165,13 +167,14 @@ export interface EnemyEntity {
   aiState: EnemyAIState;
   stateTimer: number;
   attackCooldown: number;
-  attackType: 'melee' | 'heavy' | 'ranged' | 'aoe' | 'charge' | 'summon' | 'heal' | 'parry_stance' | 'burrow' | 'beam' | 'frost_ring';
+  attackType: 'melee' | 'heavy' | 'ranged' | 'aoe' | 'charge' | 'summon' | 'heal' | 'parry_stance' | 'burrow' | 'beam' | 'frost_ring' | 'blink_strike';
   telegraphAngle: number;
   telegraphX: number;
   telegraphY: number;
   telegraphRadius: number;
   phase: 1 | 2;
   hurtFlash: number;
+  poiseImmuneTimer?: number;
   evadeCooldown?: number;
   pathCache?: Array<{ x: number; y: number }>;
   pathGoalX?: number;

@@ -80,6 +80,11 @@ export class IsoRenderer {
   private lightCanvas: HTMLCanvasElement;
   private lightCtx: CanvasRenderingContext2D;
   private atlas: SpriteAtlas;
+  private maskStamp: HTMLCanvasElement;
+  private lightStampCache = new Map<string, HTMLCanvasElement>();
+  private vignetteCanvas: HTMLCanvasElement;
+  private vignetteW = 0;
+  private vignetteH = 0;
 
   vw = 480;
   vh = 270;
@@ -102,6 +107,8 @@ export class IsoRenderer {
     this.emCtx = this.emCanvas.getContext('2d')!;
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d')!;
+    this.maskStamp = this.buildRadialStamp('#ffffff', true);
+    this.vignetteCanvas = document.createElement('canvas');
 
     for (let i = 0; i < 44; i++) {
       this.ambientLeaves.push({
@@ -453,19 +460,8 @@ export class IsoRenderer {
         // Blistering molten Furnace Beam corridor preview!
         const p0 = worldToIso(e.x, e.y);
         const p1 = worldToIso(e.x + Math.cos(e.telegraphAngle) * 8.4, e.y + Math.sin(e.telegraphAngle) * 8.4);
-        sctx.save();
-        sctx.strokeStyle = `rgba(255, 110, 32, ${pulse * 0.55})`;
-        sctx.lineWidth = 10;
-        sctx.lineCap = 'butt';
-        sctx.beginPath();
-        sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy - 8));
-        sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy - 8));
-        sctx.stroke();
-        sctx.strokeStyle = '#fff5b8';
-        sctx.lineWidth = 2;
-        sctx.setLineDash([4, 3]);
-        sctx.stroke();
-        sctx.restore();
+        this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy - 8), Math.round(p1.x + ox), Math.round(p1.y + oy - 8), `rgba(255, 110, 32, ${(pulse * 0.52).toFixed(2)})`, 8, false);
+        this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy - 8), Math.round(p1.x + ox), Math.round(p1.y + oy - 8), '#fff5b8', 2, true);
       } else if (e.attackType === 'parry_stance') {
         // Unmistakable golden pixel-stepped Counter-Parry halo + star glint over Vaelen / Ser Aldric!
         const p = worldToIso(e.x, e.y);
@@ -492,75 +488,44 @@ export class IsoRenderer {
             );
           }
         } else {
-          // Accurate directional shockwave fan / shadow-blink warning lines!
+          // Accurate pixel-stepped directional shockwave fan / shadow-blink warning lines!
           const p0 = worldToIso(e.x, e.y);
           const col = e.kind === 'boss_revenant' ? '#96e8ff' : '#ff9c2a';
-          sctx.save();
-          sctx.strokeStyle = col;
-          sctx.globalAlpha = pulse;
-          sctx.setLineDash([3, 2]);
           for (const off of [-0.36, 0, 0.36]) {
             const a = e.telegraphAngle + off;
             const p1 = worldToIso(e.x + Math.cos(a) * 5.2, e.y + Math.sin(a) * 5.2);
-            sctx.beginPath();
-            sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy - 8));
-            sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy - 8));
-            sctx.stroke();
+            this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy - 8), Math.round(p1.x + ox), Math.round(p1.y + oy - 8), col, 2, true);
           }
-          sctx.restore();
         }
       } else if (e.attackType === 'ranged') {
         const p0 = worldToIso(e.x, e.y);
         const p1 = worldToIso(e.x + Math.cos(e.telegraphAngle) * 8.0, e.y + Math.sin(e.telegraphAngle) * 8.0);
-        sctx.save();
-        sctx.strokeStyle = `rgba(255, 224, 125, ${pulse})`;
-        sctx.setLineDash([4, 3]);
-        sctx.beginPath();
-        sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy - 12));
-        sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy - 12));
-        sctx.stroke();
-        sctx.restore();
+        this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy - 12), Math.round(p1.x + ox), Math.round(p1.y + oy - 12), '#ffe07d', 1, true);
       } else if (e.attackType === 'charge') {
-        // Directional charge corridor lane!
+        // Pixel-stepped directional charge corridor lane!
         const p0 = worldToIso(e.x, e.y);
         const p1 = worldToIso(e.x + Math.cos(e.telegraphAngle) * 5.8, e.y + Math.sin(e.telegraphAngle) * 5.8);
-        sctx.save();
-        sctx.strokeStyle = `rgba(255, 110, 56, ${pulse + 0.15})`;
-        sctx.lineWidth = 14;
-        sctx.lineCap = 'round';
-        sctx.globalAlpha = 0.34;
-        sctx.beginPath();
-        sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy));
-        sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy));
-        sctx.stroke();
-        sctx.globalAlpha = 0.85;
-        sctx.lineWidth = 1;
-        sctx.strokeStyle = '#ffe27a';
-        sctx.setLineDash([3, 3]);
-        sctx.stroke();
-        sctx.restore();
+        this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy), Math.round(p1.x + ox), Math.round(p1.y + oy), `rgba(255, 110, 56, ${(pulse * 0.42).toFixed(2)})`, 10, false);
+        this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy), Math.round(p1.x + ox), Math.round(p1.y + oy), '#ffe27a', 1, true);
       } else {
-        // Accurate directional melee cleave wedge!
+        // 100% Pixel-Stepped Directional Melee Cleave Wedge (matches combat.ts hitHalfArc 1:1!)
         const p = worldToIso(e.x, e.y);
         const sx = Math.round(p.x + ox);
         const sy = Math.round(p.y + oy);
-        const halfArc = e.attackType === 'heavy' ? 1.15 : 0.85;
-        sctx.save();
-        sctx.fillStyle = `rgba(255, 82, 64, ${pulse * 0.34})`;
-        sctx.strokeStyle = `rgba(255, 198, 92, ${pulse + 0.15})`;
-        sctx.lineWidth = 1;
-        sctx.beginPath();
-        sctx.moveTo(sx, sy);
-        const steps = 8;
-        for (let k = 0; k <= steps; k++) {
-          const a = e.telegraphAngle - halfArc + (halfArc * 2 * k) / steps;
+        const halfArc = e.attackType === 'heavy' ? 1.08 : 0.85;
+        const fillCol = `rgba(255, 82, 64, ${(pulse * 0.34).toFixed(2)})`;
+        const edgeCol = `rgba(255, 198, 92, ${Math.min(1, pulse + 0.18).toFixed(2)})`;
+        const rays = 9;
+        let prevPt: { x: number; y: number } | null = null;
+        for (let k = 0; k <= rays; k++) {
+          const a = e.telegraphAngle - halfArc + (halfArc * 2 * k) / rays;
           const pt = worldToIso(e.x + Math.cos(a) * e.telegraphRadius, e.y + Math.sin(a) * e.telegraphRadius);
-          sctx.lineTo(Math.round(pt.x + ox), Math.round(pt.y + oy));
+          const rx = Math.round(pt.x + ox);
+          const ry = Math.round(pt.y + oy);
+          this.drawPixelLine(sctx, sx, sy, rx, ry, k === 0 || k === rays ? edgeCol : fillCol, k === 0 || k === rays ? 1 : 2, false);
+          if (prevPt) this.drawPixelLine(sctx, prevPt.x, prevPt.y, rx, ry, edgeCol, 1, false);
+          prevPt = { x: rx, y: ry };
         }
-        sctx.closePath();
-        sctx.fill();
-        sctx.stroke();
-        sctx.restore();
       }
     }
 
@@ -590,26 +555,14 @@ export class IsoRenderer {
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy);
       if (!isOnScreen(sx, sy, 48)) continue;
-      // Show tactical range ring when player is near a built defense post!
+      // Pixel-stepped tactical range ring when player is near a defense post!
       const p0Near = st.players[0] && dist(st.players[0].x, st.players[0].y, dn.x, dn.y) < 3.4;
       if (dn.kind && p0Near) {
         const range = DEFENSES[dn.kind].range;
-        sctx.save();
-        sctx.strokeStyle = 'rgba(245, 206, 91, 0.34)';
-        sctx.setLineDash([3, 3]);
-        sctx.beginPath();
-        sctx.ellipse(sx, sy, Math.round(range * 14), Math.round(range * 7), 0, 0, Math.PI * 2);
-        sctx.stroke();
-        sctx.restore();
+        this.drawPixelRing(sctx, sx, sy, Math.round(range * 14), Math.round(range * 7), null, 'rgba(245, 206, 91, 0.38)', true);
       }
       if (!dn.kind) {
-        sctx.save();
-        sctx.strokeStyle = 'rgba(245, 206, 91, 0.42)';
-        sctx.setLineDash([2, 2]);
-        sctx.beginPath();
-        sctx.ellipse(sx, sy, 10, 5, 0, 0, Math.PI * 2);
-        sctx.stroke();
-        sctx.restore();
+        this.drawPixelRing(sctx, sx, sy, 10, 5, null, 'rgba(245, 206, 91, 0.48)', true);
       } else {
         const sp = `def_${dn.kind}`;
         if (dn.kind === 'flametower') lights.push({ sx, sy: sy - 20, radius: 54, color: '#ff9630', intensity: 0.72 });
@@ -834,7 +787,7 @@ export class IsoRenderer {
       const sy = Math.round(p.y + oy);
       if (!isOnScreen(sx, sy, 90)) continue;
       const side = e.facingX - e.facingY >= 0 ? 'r' : 'l';
-      const ef = Math.floor(e.animTime * (e.aiState === 'windup' ? 9 : 4.5)) % 2;
+      const ef = e.aiState === 'windup' || e.aiState === 'attack' ? 2 : Math.floor(e.animTime * 4.5) % 2;
       const sp = enemySpriteName(e.kind, side, ef);
       if (e.isBoss) {
         lights.push({
@@ -968,24 +921,17 @@ export class IsoRenderer {
       ectx.restore();
     }
 
-    // 6. Crisp Glowing Projectiles with velocity trails
+    // 6. Crisp Pixel-Stepped Glowing Projectiles with velocity trails (ZERO smooth vector mixels!)
     for (const pr of st.projectiles) {
       const p = worldToIso(pr.x, pr.y);
       const prev = worldToIso(pr.x - pr.vx * 0.04, pr.y - pr.vy * 0.04);
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy - 12);
-      sctx.save();
-      sctx.strokeStyle = pr.color;
-      sctx.lineWidth = 2;
-      sctx.beginPath();
-      sctx.moveTo(Math.round(prev.x + ox), Math.round(prev.y + oy - 12));
-      sctx.lineTo(sx, sy);
-      sctx.stroke();
+      this.drawPixelLine(sctx, Math.round(prev.x + ox), Math.round(prev.y + oy - 12), sx, sy, pr.color, 2, false);
       sctx.fillStyle = '#ffffff';
       sctx.fillRect(sx - 2, sy - 2, 4, 4);
       ectx.fillStyle = pr.color;
       ectx.fillRect(sx - 3, sy - 3, 6, 6);
-      sctx.restore();
       lights.push({ sx, sy, radius: 24, color: pr.color, intensity: 0.52 });
     }
 
@@ -1356,37 +1302,95 @@ export class IsoRenderer {
         : `rgba(18, 16, 36, ${darkness})`;
     lctx.fillRect(0, 0, vw, vh);
 
+    // Pre-baked cached light stamps — ZERO per-frame createRadialGradient allocations!
     lctx.globalCompositeOperation = 'destination-out';
     for (const l of lights) {
-      const g = lctx.createRadialGradient(l.sx, l.sy, l.radius * 0.12, l.sx, l.sy, l.radius);
-      g.addColorStop(0, `rgba(255,255,255,${l.intensity})`);
-      g.addColorStop(0.55, `rgba(255,255,255,${l.intensity * 0.55})`);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      lctx.fillStyle = g;
-      lctx.fillRect(l.sx - l.radius, l.sy - l.radius, l.radius * 2, l.radius * 2);
+      lctx.globalAlpha = clamp(l.intensity, 0.05, 1);
+      lctx.drawImage(this.maskStamp, Math.round(l.sx - l.radius), Math.round(l.sy - l.radius), Math.round(l.radius * 2), Math.round(l.radius * 2));
     }
+    lctx.globalAlpha = 1;
 
     sctx.drawImage(this.lightCanvas, 0, 0);
 
     sctx.save();
     sctx.globalCompositeOperation = 'lighter';
     for (const l of lights) {
-      const g = sctx.createRadialGradient(l.sx, l.sy, 2, l.sx, l.sy, l.radius * 0.72);
-      g.addColorStop(0, hexAlpha(l.color, l.intensity * 0.22));
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      sctx.fillStyle = g;
-      sctx.fillRect(l.sx - l.radius, l.sy - l.radius, l.radius * 2, l.radius * 2);
+      const stamp = this.getColorLightStamp(l.color);
+      const r = Math.round(l.radius * 0.72);
+      sctx.globalAlpha = clamp(l.intensity * 0.24, 0.02, 0.35);
+      sctx.drawImage(stamp, Math.round(l.sx - r), Math.round(l.sy - r), r * 2, r * 2);
     }
     sctx.globalAlpha = 0.88;
     sctx.drawImage(this.emCanvas, 0, 0);
     sctx.restore();
 
-    // Subtle atmospheric corner vignette framing the hearth world!
-    const vig = sctx.createRadialGradient(vw * 0.5, vh * 0.5, vh * 0.36, vw * 0.5, vh * 0.5, vw * 0.68);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(10,7,14,0.34)');
-    sctx.fillStyle = vig;
-    sctx.fillRect(0, 0, vw, vh);
+    // Cached atmospheric corner vignette framing the hearth world!
+    if (this.vignetteW !== vw || this.vignetteH !== vh) {
+      this.vignetteW = vw;
+      this.vignetteH = vh;
+      this.vignetteCanvas.width = vw;
+      this.vignetteCanvas.height = vh;
+      const vctx = this.vignetteCanvas.getContext('2d')!;
+      const vig = vctx.createRadialGradient(vw * 0.5, vh * 0.5, vh * 0.36, vw * 0.5, vh * 0.5, vw * 0.68);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(10,7,14,0.34)');
+      vctx.fillStyle = vig;
+      vctx.fillRect(0, 0, vw, vh);
+    }
+    sctx.drawImage(this.vignetteCanvas, 0, 0);
+  }
+
+  private buildRadialStamp(color: string, isMask: boolean): HTMLCanvasElement {
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    const half = size * 0.5;
+    const g = ctx.createRadialGradient(half, half, isMask ? half * 0.12 : 2, half, half, half);
+    if (isMask) {
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+    } else {
+      g.addColorStop(0, hexAlpha(color, 1));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    return c;
+  }
+
+  private getColorLightStamp(color: string): HTMLCanvasElement {
+    let stamp = this.lightStampCache.get(color);
+    if (!stamp) {
+      stamp = this.buildRadialStamp(color, false);
+      this.lightStampCache.set(color, stamp);
+    }
+    return stamp;
+  }
+
+  private drawPixelLine(
+    ctx: CanvasRenderingContext2D,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    color: string,
+    thick = 1,
+    dashed = false
+  ): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, thick > 2 ? 2 : 1)));
+    const half = Math.floor(thick * 0.5);
+    ctx.fillStyle = color;
+    for (let i = 0; i <= steps; i++) {
+      if (dashed && Math.floor(i / 3) % 2 === 1) continue;
+      const px = Math.round(x0 + (dx * i) / steps);
+      const py = Math.round(y0 + (dy * i) / steps);
+      ctx.fillRect(px - half, py - half, thick, thick);
+    }
   }
 
   private renderCrispNativeOverlays(st: RenderState, ox: number, oy: number, zoom = 1): void {

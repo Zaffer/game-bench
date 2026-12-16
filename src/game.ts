@@ -13,7 +13,7 @@ import {
 import type { AgentObservation } from './agent/bridge';
 import { AudioEngine } from './core/audio';
 import { SimClock } from './core/clock';
-import { InputManager } from './core/input';
+import { InputManager, type PlayerInputState } from './core/input';
 import { clamp, dist, lerp, normalize } from './core/math';
 import {
   clearKindlefellSave,
@@ -33,7 +33,7 @@ import {
   updateDefenseNodes,
   updateFarmPlots,
 } from './entities/homestead';
-import { createPetBattle, executePetBattleMove, type PetBattleState } from './entities/petBattle';
+import { createPetBattle, executePetBattleMove, switchPetBattleFighter, type PetBattleState } from './entities/petBattle';
 import { createInitialPets, grantPetXp, petCompanion, updatePets } from './entities/pets';
 import type {
   CropId,
@@ -70,6 +70,7 @@ import {
   moveWithCollisions,
   separateActors,
   spawnBurstParticles,
+  stereoPan,
   updatePlayer,
   updateProjectiles,
   type CombatContext,
@@ -197,6 +198,8 @@ export class KindlefellGame {
   private lootSeq = 1;
   private killedEnemyIds: string[] = [];
   private wayshrineCooldowns = new Map<string, number>();
+  private npcSiegeCooldowns = new Map<string, number>();
+  private p2HumanIdleTimer = 0;
 
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -250,8 +253,39 @@ export class KindlefellGame {
               this.inventory.embers += 28;
               this.inventory.iron += 6;
               this.inventory.wood += 8;
+            } else if (pr.interactable === 'rescue_owl' || pr.interactable === 'rescue_pup') {
+              pr.activated = true;
+              const sp = pr.interactable === 'rescue_owl' ? 'owl' : 'pup';
+              const pet = this.pets.find((pt) => pt.species === sp);
+              if (pet) pet.unlocked = true;
             }
           }
+        } else if (pkt.type === 'client_proj' && this.net.isHost) {
+          this.projectiles.push({
+            id: `cpr_${this.lootSeq++}`,
+            x: pkt.x,
+            y: pkt.y,
+            vx: pkt.vx ?? Math.cos(pkt.angle) * 16,
+            vy: pkt.vy ?? Math.sin(pkt.angle) * 16,
+            radius: 0.32,
+            damage: pkt.damage,
+            poiseDamage: pkt.poise,
+            element: (pkt.element as ElementType) || 'none',
+            team: 0,
+            ownerId: peerId,
+            life: 0.65,
+            maxLife: 0.65,
+            color: pkt.color ?? '#96e8ff',
+            pierce: 0,
+            reflectable: true,
+            hitIds: new Set(),
+          });
+        } else if (pkt.type === 'client_defense' && this.net.isHost) {
+          if (pkt.action === 'upgrade') this.handleUpgradeDefense(pkt.targetId);
+          else if (pkt.action === 'demolish') this.handleDemolishDefense(pkt.targetId);
+          else if (pkt.action) this.handleBuildDefense(pkt.targetId, pkt.action as DefenseKind);
+        } else if (pkt.type === 'client_siege' && this.net.isHost) {
+          if (!this.story.siegeActive) this.launchSiege(pkt.action === 'endless');
         } else if (pkt.type === 'pvp_start') {
           this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
           this.pvp.active = true;
@@ -344,7 +378,7 @@ export class KindlefellGame {
                 radius: 0.3,
                 damage: pd.damage ?? 12,
                 poiseDamage: 12,
-                element: 'none',
+                element: (pd.element as ElementType) || 'none',
                 team: pd.team,
                 ownerId: 'net',
                 life: 0.55,
@@ -356,6 +390,12 @@ export class KindlefellGame {
               });
             }
           }
+        }
+        // Host-Authoritative Online PvP score/round sync (prevents inverted Host vs Client scores!)
+        if (worldPkt.pvpState && this.pvp.active) {
+          this.pvp.round = worldPkt.pvpState.round;
+          this.pvp.countdown = worldPkt.pvpState.countdown;
+          this.pvp.scores = [worldPkt.pvpState.hostScore, worldPkt.pvpState.clientScore];
         }
         if (worldPkt.defenses) {
           for (const dd of worldPkt.defenses) {
@@ -583,6 +623,21 @@ export class KindlefellGame {
           }
           this.ui.invalidateModal();
         },
+        petBattleSwitch: (nextPetId) => {
+          if (!this.petBattle) return;
+          const nextPet = this.pets.find((pt) => pt.id === nextPetId && pt.unlocked);
+          if (!nextPet) return;
+          switchPetBattleFighter(this.petBattle, nextPet);
+          this.audio.playPetHappy();
+          this.ui.invalidateModal();
+        },
+        startPetCup: (petId, tier) => {
+          const pet = this.pets.find((pt) => pt.id === petId && pt.unlocked);
+          if (!pet) return;
+          this.petBattle = createPetBattle(pet, tier);
+          this.audio.playWarHorn();
+          this.ui.invalidateModal();
+        },
         closePetBattle: () => {
           this.petBattle = null;
           this.ui.invalidateModal();
@@ -681,6 +736,14 @@ export class KindlefellGame {
             this.ui.invalidateModal();
           }
         },
+        toggleP2AiCompanion: () => {
+          const p2 = this.players[1];
+          if (!p2 || p2.isRemote) return;
+          p2.aiControlled = !p2.aiControlled;
+          this.audio.playUiClick();
+          this.showToast(p2.aiControlled ? 'Warden P2 AI Companion ON (fights & combos beside you!)' : 'Warden P2 returned to Human control.');
+          this.ui.invalidateModal();
+        },
         hostWebRTC: (code) => this.net.connect(code || generateRoomCode(), true),
         joinWebRTC: (code) => this.net.connect(code, false),
         leaveWebRTC: () => this.net.disconnect(),
@@ -691,6 +754,23 @@ export class KindlefellGame {
             for (const pl of this.players) {
               pl.maxHp += 30;
               pl.hp = pl.maxHp;
+            }
+          } else if (boonId === 'boon_hearth_flask') {
+            for (const pl of this.players) {
+              pl.maxPotions += 1;
+              pl.potions = pl.maxPotions;
+            }
+          } else if (boonId === 'boon_ember_surge') {
+            for (const pl of this.players) pl.energy = 100;
+          } else if (boonId === 'boon_frost_oil') {
+            for (const pl of this.players) {
+              pl.bladeOil = 'frost';
+              pl.bladeOilTimer = 240;
+            }
+          } else if (boonId === 'boon_fire_oil') {
+            for (const pl of this.players) {
+              pl.bladeOil = 'fire';
+              pl.bladeOilTimer = 240;
             }
           }
           this.pendingRiftDraft = null;
@@ -1035,11 +1115,32 @@ export class KindlefellGame {
           { id: `lt_${this.lootSeq++}`, x: x + 0.3, y, kind: 'ember', amount: 10, label: '+10 Embers', life: 45 }
         );
       },
+      onDefenseDestroyed: () => {
+        this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
+      },
       onSpawnDecal: (x, y, kind) => {
         this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
         if (this.decals.length > 24) this.decals.shift();
       },
       riftBoons: this.activeRiftBoons,
+      isNetClient: this.net.connected && !this.net.isHost,
+      onNetProjectile: (x, y, vx, vy, dmg, poise, el, color) => {
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({
+            type: 'client_proj',
+            targetId: '',
+            damage: dmg,
+            poise,
+            element: el,
+            x,
+            y,
+            vx,
+            vy,
+            color,
+            angle: Math.atan2(vy, vx),
+          });
+        }
+      },
       onNetHit: (kind, targetId, dmg, poise, el) => {
         if (this.net.connected) {
           this.net.broadcastCombat({
@@ -1222,7 +1323,23 @@ export class KindlefellGame {
     for (let i = 0; i < this.players.length; i++) {
       const p = this.players[i];
       if (p.isRemote) continue;
-      const inp = this.input.players[i];
+      let inp = this.input.players[i];
+      if (i > 0) {
+        const hasHumanInput =
+          Math.abs(inp.moveX) > 0.1 ||
+          Math.abs(inp.moveY) > 0.1 ||
+          inp.attackBuffer > 0 ||
+          inp.dashBuffer > 0 ||
+          inp.parryBuffer > 0 ||
+          inp.skillBuffer > 0 ||
+          inp.heavyBuffer > 0;
+        if (hasHumanInput) {
+          this.p2HumanIdleTimer = 0;
+        } else if (p.aiControlled || (this.p2HumanIdleTimer += dt) >= 4.0) {
+          // Intelligent Co-op Partner AI takes over when P2 is in AI Companion mode or idle in battle (instantly yields to human!)
+          inp = this.computeAiPartnerInput(p, dt);
+        }
+      }
       const prevState = p.state;
       updatePlayer(ctx, p, inp, dt);
 
@@ -1252,6 +1369,7 @@ export class KindlefellGame {
 
     if (!this.net.connected || this.net.isHost) {
       updateEnemiesAI(ctx, dt);
+      if (this.story.siegeActive) this.updateLivingSiegeNpcs(ctx, dt);
     }
     separateActors(ctx, dt);
     updatePets(ctx, dt);
@@ -1394,6 +1512,7 @@ export class KindlefellGame {
             vx: Math.round(pr.vx * 10) / 10,
             vy: Math.round(pr.vy * 10) / 10,
             damage: pr.damage,
+            element: pr.element,
             color: pr.color,
             team: pr.team,
           }));
@@ -1413,6 +1532,15 @@ export class KindlefellGame {
             siegeCleared: this.story.siegeCleared,
             vesperDefeated: this.story.vesperDefeated,
             storyCompleted: this.story.storyCompleted,
+            pvpState: this.pvp.active
+              ? {
+                  active: true,
+                  round: this.pvp.round,
+                  countdown: Math.round(this.pvp.countdown * 10) / 10,
+                  hostScore: this.pvp.scores[0],
+                  clientScore: this.pvp.scores[1],
+                }
+              : undefined,
           });
         }
         this.syncRemotePlayers();
@@ -1566,6 +1694,9 @@ export class KindlefellGame {
 
       if ((pr.interactable === 'rescue_owl' || pr.interactable === 'rescue_pup') && !pr.activated) {
         pr.activated = true;
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+        }
         this.world.props.splice(i, 1);
         const sp = pr.interactable === 'rescue_owl' ? 'owl' : 'pup';
         const pet = this.pets.find((pt) => pt.species === sp);
@@ -1664,6 +1795,9 @@ export class KindlefellGame {
       if (pr.interactable === 'signal' && !pr.activated) {
         pr.activated = true;
         pr.kind = 'brazier_on';
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
+        }
         this.audio.playElement('fire');
         spawnBurstParticles(this.particles, pr.x, pr.y, '#ff9c2a', 20, 3.0, true);
         this.checkThornwatchReclaimed();
@@ -1804,10 +1938,17 @@ export class KindlefellGame {
     if (!this.story.millPurified && (!bossAlive || bossJustSlain)) {
       this.story.millPurified = true;
       this.purifyMillWaterTiles();
-      if (!this.inventory.unlockedWeapons.includes('emberknives')) this.inventory.unlockedWeapons.push('emberknives');
+      let bonusNote = 'Unlocked Ember-Knives';
+      if (!this.inventory.unlockedWeapons.includes('emberknives')) {
+        this.inventory.unlockedWeapons.push('emberknives');
+      } else {
+        this.inventory.weaponUpgrades.emberknives = Math.min(3, (this.inventory.weaponUpgrades.emberknives ?? 0) + 1);
+        this.inventory.embers += 35;
+        bonusNote = 'Ember-Knives Master-Tempered (+1 Tier, +35🔥)';
+      }
       if (!this.inventory.unlockedRunes.includes('chain_spark')) this.inventory.unlockedRunes.push('chain_spark');
       this.audio.playQuestChime();
-      this.showToast('FLOODED MILL PURIFIED! Unlocked Ember-Knives & Chain-Spark Rune — free Tinder from the Mill cage!');
+      this.showToast(`FLOODED MILL PURIFIED! ${bonusNote} & Chain-Spark Rune — free Tinder from the Mill cage!`);
       this.saveNow(true);
     }
   }
@@ -1827,10 +1968,17 @@ export class KindlefellGame {
         sig.activated = true;
         sig.kind = 'brazier_on';
       }
-      if (!this.inventory.unlockedWeapons.includes('halberd')) this.inventory.unlockedWeapons.push('halberd');
+      let bonusNote = 'Claimed Warden Halberd';
+      if (!this.inventory.unlockedWeapons.includes('halberd')) {
+        this.inventory.unlockedWeapons.push('halberd');
+      } else {
+        this.inventory.weaponUpgrades.halberd = Math.min(3, (this.inventory.weaponUpgrades.halberd ?? 0) + 1);
+        this.inventory.embers += 35;
+        bonusNote = 'Warden Halberd Master-Tempered (+1 Tier, +35🔥)';
+      }
       if (!this.inventory.unlockedRunes.includes('vampiric_ember')) this.inventory.unlockedRunes.push('vampiric_ember');
       this.audio.playQuestChime();
-      this.showToast('THORNWATCH RECLAIMED! Claimed Warden Halberd — free Lumen from the Bastion cage nearby!');
+      this.showToast(`THORNWATCH RECLAIMED! ${bonusNote} — free Lumen from the Bastion cage nearby!`);
       this.saveNow(true);
     }
   }
@@ -1861,11 +2009,13 @@ export class KindlefellGame {
           this.snapCameraToPlayers();
         }
       } else {
+        // In Online WebRTC PvP, Host is authoritative for round scores (team 0 = Host, team 1 = Client) so scores NEVER invert!
+        if (this.net.connected && !this.net.isHost) return;
         const survivors = this.players.filter((pl) => pl.state !== 'downed');
         if (survivors.length <= 1) {
           const champ = survivors[0];
           if (champ) {
-            if (champ.slot === 0) this.pvp.scores[0]++;
+            if (champ.team === 0) this.pvp.scores[0]++;
             else this.pvp.scores[1]++;
           }
           if (this.pvp.scores[0] >= 2 || this.pvp.scores[1] >= 2) {
@@ -2005,9 +2155,20 @@ export class KindlefellGame {
       this.inventory.iron += 8;
       const prizeCard = SIGIL_CARDS[(this.story.riftDepth * 5) % SIGIL_CARDS.length];
       this.inventory.collectedCards.push(prizeCard.id);
-      // Hades-Style Roguelite Ember Boon Draft between Ashen Rift waves!
-      const allBoons = ['boon_twin_bolts', 'boon_blaze_dash', 'boon_titan_poise', 'boon_vampiric', 'boon_iron_heart'];
-      const available = allBoons.filter((b) => !this.activeRiftBoons.includes(b));
+      // Hades-Style Roguelite Ember Boon Draft between Ashen Rift waves (10 stackable synergies!)
+      const allBoons = [
+        'boon_twin_bolts',
+        'boon_blaze_dash',
+        'boon_titan_poise',
+        'boon_vampiric',
+        'boon_iron_heart',
+        'boon_execute_edge',
+        'boon_hearth_flask',
+        'boon_ember_surge',
+        'boon_frost_oil',
+        'boon_fire_oil',
+      ];
+      const available = allBoons.filter((b) => !this.activeRiftBoons.includes(b)).sort(() => Math.random() - 0.5);
       this.pendingRiftDraft = available.slice(0, 3);
       this.audio.playQuestChime();
       this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! Choose an Ember Boon!`);
@@ -2078,6 +2239,15 @@ export class KindlefellGame {
     const node = this.world.defenseNodes.find((n) => n.id === nodeId);
     const def = DEFENSES[kind];
     if (!node) return;
+    if (node.kind) {
+      this.showToast(`${node.label} already holds a ${DEFENSES[node.kind].name}. Demolish first (+75% refund).`);
+      return;
+    }
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_defense', targetId: nodeId, action: kind, damage: 0, poise: 0, element: 'none', x: node.x, y: node.y, angle: 0 });
+      this.showToast(`Requested ${def.name} at ${node.label}...`);
+      return;
+    }
     if (this.inventory.wood < def.wood || this.inventory.iron < def.iron || this.inventory.embers < def.embers) {
       this.showToast(`Need ${def.wood} Wood, ${def.iron} Iron, ${def.embers} Embers.`);
       return;
@@ -2089,6 +2259,7 @@ export class KindlefellGame {
     node.maxHp = def.maxHp;
     node.hp = def.maxHp;
     node.level = 1;
+    node.fortified = false;
     this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.audio.playParry();
     this.showToast(`Built ${def.name} at ${node.label}!`);
@@ -2099,6 +2270,10 @@ export class KindlefellGame {
   private handleUpgradeDefense(nodeId: string): void {
     const node = this.world.defenseNodes.find((n) => n.id === nodeId);
     if (!node || !node.kind || node.level >= 3) return;
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_defense', targetId: nodeId, action: 'upgrade', damage: 0, poise: 0, element: 'none', x: node.x, y: node.y, angle: 0 });
+      return;
+    }
     if (this.inventory.iron < 6 || this.inventory.embers < 18) {
       this.showToast('Need 6 Iron & 18 Embers to upgrade defense.');
       return;
@@ -2117,6 +2292,10 @@ export class KindlefellGame {
   private handleDemolishDefense(nodeId: string): void {
     const node = this.world.defenseNodes.find((n) => n.id === nodeId);
     if (!node || !node.kind) return;
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_defense', targetId: nodeId, action: 'demolish', damage: 0, poise: 0, element: 'none', x: node.x, y: node.y, angle: 0 });
+      return;
+    }
     const def = DEFENSES[node.kind];
     this.inventory.wood += Math.round(def.wood * 0.75);
     this.inventory.iron += Math.round(def.iron * 0.75);
@@ -2124,6 +2303,7 @@ export class KindlefellGame {
     node.kind = null;
     node.hp = 0;
     node.level = 1;
+    node.fortified = false;
     this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.audio.playUiClick();
     this.showToast(`Demolished ${node.label} (+75% materials refunded).`);
@@ -2132,6 +2312,10 @@ export class KindlefellGame {
   }
 
   private launchSiege(endless: boolean): void {
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_siege', targetId: '', action: endless ? 'endless' : 'story', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+      return;
+    }
     if (this.pvp.active) this.endPvpMatch();
     this.openModal(null);
     this.bossBarkText = '';
@@ -2184,15 +2368,141 @@ export class KindlefellGame {
   }
 
   private spawnPvpRoundBots(): void {
-    const primary = spawnPvpChampion(this.pvp.championId);
+    const primary = spawnPvpChampion(this.pvp.championId, 0);
     this.world.enemies.push(primary);
-    // Balanced 2v2 Co-op Tag Team when 2+ Wardens enter Crucible AI Duel!
+    // Balanced 2v2 Co-op Tag Team: pick a guaranteed DISTINCT valid champion with a unique ID!
     if (this.players.length >= 2) {
-      const partnerId = this.pvp.championId === 'champ_lyra' ? 'champ_torg' : 'champ_lyra';
-      const partner = spawnPvpChampion(partnerId);
+      const pool = ['champ_nyx', 'champ_orla', 'champ_vex', 'champ_aldric'].filter((id) => id !== this.pvp.championId);
+      const partnerId = pool[(this.pvp.round - 1) % pool.length];
+      const partner = spawnPvpChampion(partnerId, 1);
       partner.x = CRUCIBLE_CENTER.x + 3.2;
-      partner.y = CRUCIBLE_CENTER.y + 2.2;
+      partner.y = CRUCIBLE_CENTER.y + 2.4;
+      partner.homeX = partner.x;
+      partner.homeY = partner.y;
       this.world.enemies.push(partner);
+    }
+  }
+
+  private computeAiPartnerInput(p: PlayerEntity, dt: number): PlayerInputState {
+    const out: PlayerInputState = {
+      moveX: 0,
+      moveY: 0,
+      aimX: p.facingX,
+      aimY: p.facingY,
+      hasAimVector: false,
+      attackBuffer: 0,
+      heavyBuffer: 0,
+      attackHeld: false,
+      attackChargeTime: 0,
+      attackReleased: false,
+      dashBuffer: 0,
+      parryBuffer: 0,
+      skillBuffer: 0,
+      interactBuffer: 0,
+      swapBuffer: 0,
+      potionBuffer: 0,
+      petBuffer: 0,
+    };
+    const lead = this.players[0];
+    let nearest: EnemyEntity | null = null;
+    let bestD = 12.5;
+    for (const e of this.world.enemies) {
+      if (e.hp <= 0 || e.isWildlife || e.team === p.team || e.submerged) continue;
+      const d = dist(p.x, p.y, e.x, e.y);
+      if (d < bestD) {
+        bestD = d;
+        nearest = e;
+      }
+    }
+    if (p.hp < p.maxHp * 0.45 && p.potions > 0) out.potionBuffer = 0.1;
+    if (nearest) {
+      const dx = nearest.x - p.x;
+      const dy = nearest.y - p.y;
+      // Convert world delta to screen-space input vector (inverse of screenDirToWorldDir: sx = dx - dy, sy = dx + dy)
+      const sx = dx - dy;
+      const sy = dx + dy;
+      const slen = Math.hypot(sx, sy) || 1;
+      out.aimX = sx / slen;
+      out.aimY = sy / slen;
+      out.hasAimVector = true;
+      const desiredRange = p.loadout[p.weaponIndex] === 'stormsling' ? 5.2 : 1.75;
+      if (nearest.aiState === 'windup' && bestD < nearest.telegraphRadius + 0.9 && p.dashCooldown <= 0 && p.stamina >= 18) {
+        // Evade boss/enemy telegraphs sideways!
+        out.moveX = -out.aimY;
+        out.moveY = out.aimX;
+        out.dashBuffer = 0.12;
+      } else if (bestD > desiredRange + 0.35) {
+        out.moveX = out.aimX;
+        out.moveY = out.aimY;
+      } else if (bestD < desiredRange - 1.2) {
+        out.moveX = -out.aimX;
+        out.moveY = -out.aimY;
+      } else {
+        // Flank smoothly around target
+        const orbit = Math.sin(this.clock.elapsed * 1.4 + p.slot) >= 0 ? 1 : -1;
+        out.moveX = -out.aimY * 0.55 * orbit;
+        out.moveY = out.aimX * 0.55 * orbit;
+      }
+      if (bestD <= desiredRange + 1.4) {
+        if (p.energy >= 25 && p.skillCooldown <= 0 && Math.random() < dt * 2.2) {
+          out.skillBuffer = 0.12;
+        } else if (p.stamina >= 18 && Math.random() < dt * 5.2) {
+          out.attackBuffer = 0.12;
+        }
+      }
+    } else if (!this.pvp.active && lead) {
+      const dLead = dist(p.x, p.y, lead.x, lead.y);
+      if (dLead > 3.2) {
+        const dx = lead.x - p.x;
+        const dy = lead.y - p.y;
+        const sx = dx - dy;
+        const sy = dx + dy;
+        const slen = Math.hypot(sx, sy) || 1;
+        out.moveX = sx / slen;
+        out.moveY = sy / slen;
+      }
+    }
+    return out;
+  }
+
+  private updateLivingSiegeNpcs(ctx: CombatContext, dt: number): void {
+    for (const [id, cd] of this.npcSiegeCooldowns.entries()) {
+      this.npcSiegeCooldowns.set(id, Math.max(0, cd - dt));
+    }
+    for (const npc of this.world.npcs) {
+      if ((this.npcSiegeCooldowns.get(npc.id) ?? 0) > 0) continue;
+      if (npc.id === 'npc_bram') {
+        const raider = this.world.enemies.find((e) => e.hp > 0 && e.isRaider && dist(npc.x, npc.y, e.x, e.y) <= 3.6);
+        if (raider) {
+          this.npcSiegeCooldowns.set(npc.id, 1.55);
+          const ang = Math.atan2(raider.y - npc.y, raider.x - npc.x);
+          this.slashes.push({ x: npc.x, y: npc.y, angle: ang, arc: 2.0, radius: 2.6, color: '#ff9c2a', life: 0.2, maxLife: 0.2 });
+          damageEnemy(ctx, raider, 22, 42, 'fire', Math.cos(ang) * 4.5, Math.sin(ang) * 4.5, null);
+          this.audio.playGuardClank(stereoPan(ctx, npc.x, npc.y));
+          spawnBurstParticles(this.particles, raider.x, raider.y, '#ff9c2a', 10, 2.4, true);
+        }
+      } else if (npc.id === 'npc_orin') {
+        const nearbyRaider = this.world.enemies.find((e) => e.hp > 0 && e.isRaider && dist(npc.x, npc.y, e.x, e.y) <= 6.2);
+        const woundedPlayer = this.players.find((pl) => pl.state !== 'downed' && pl.hp < pl.maxHp && dist(npc.x, npc.y, pl.x, pl.y) <= 7.5);
+        if (nearbyRaider || woundedPlayer) {
+          this.npcSiegeCooldowns.set(npc.id, 4.4);
+          if (woundedPlayer) {
+            woundedPlayer.hp = Math.min(woundedPlayer.maxHp, woundedPlayer.hp + 12);
+            spawnBurstParticles(this.particles, woundedPlayer.x, woundedPlayer.y, '#ffe27a', 8, 1.6, true);
+          }
+          if (nearbyRaider) {
+            nearbyRaider.status.frosted = Math.max(nearbyRaider.status.frosted, 2.5);
+            spawnBurstParticles(this.particles, nearbyRaider.x, nearbyRaider.y, '#96e8ff', 8, 1.6, true);
+          }
+        }
+      } else if (npc.id === 'npc_pip') {
+        const activePet = this.pets.find((pt) => pt.unlocked && pt.active);
+        if (activePet && dist(npc.x, npc.y, activePet.x, activePet.y) <= 9) {
+          this.npcSiegeCooldowns.set(npc.id, 6.0);
+          activePet.abilityCooldown = Math.max(0, activePet.abilityCooldown - 2.0);
+          spawnBurstParticles(this.particles, activePet.x, activePet.y, '#ff94a8', 6, 1.4, true);
+        }
+      }
     }
   }
 

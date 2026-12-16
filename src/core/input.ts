@@ -102,7 +102,7 @@ export class InputManager {
           this.mouse.active = false;
           this.players[0].heavyBuffer = INPUT_BUFFER_WINDOW;
         }
-        if (e.code === 'Space' || e.code === 'ShiftLeft') this.players[0].dashBuffer = INPUT_BUFFER_WINDOW;
+        if (e.code === 'Space') this.players[0].dashBuffer = INPUT_BUFFER_WINDOW;
         if (e.code === 'KeyK' || e.code === 'KeyX') this.players[0].parryBuffer = INPUT_BUFFER_WINDOW;
         if (e.code === 'KeyQ') this.players[0].skillBuffer = INPUT_BUFFER_WINDOW;
         if (e.code === 'KeyE') this.players[0].interactBuffer = INPUT_BUFFER_WINDOW;
@@ -407,12 +407,12 @@ export class InputManager {
     }
     this.connectedGamepads = count;
 
-    // Track hold-charge heavy attack timer across all players with a 140ms release buffer!
+    // Track hold-charge heavy attack timer across all players (synced 1:1 with chargeRatio & playChargeReady at 0.50s!)
     for (const p of this.players) {
       if (p.attackHeld) {
         p.attackChargeTime += dt;
       } else {
-        if (p.attackChargeTime >= 0.36) {
+        if (p.attackChargeTime >= 0.48) {
           p.attackReleased = true;
           p.heavyBuffer = INPUT_BUFFER_WINDOW;
         }

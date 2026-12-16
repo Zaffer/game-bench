@@ -86,20 +86,16 @@ try {
   await page.evaluate(() => (window as any).KINDLEFELL.startGame());
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(OUT_DIR, '02_oakhaven.png') });
-  // Compose iconic Promo Screen 1 (1280x720): Full Bram + 3D Cottage + Hearthfire + Co-op Wardens + Pippin (ZERO [E] tooltip & ZERO head clip!)
+  // Compose iconic Promo Screen 1 (1280x720): Full Bram + Full 3D Cottage + Hearthfire + Co-op Wardens + Pippin (ZERO [E] tooltip!)
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
-    k.moveTo(62.4, 65.4);
+    k.moveTo(64.9, 66.8);
   });
-  // Wait cleanly for drop-in toast (3.2s) to fade out, then pet Pippin for pink heart delight!
-  await page.waitForTimeout(3600);
-  await page.evaluate(() => {
-    const k = (window as any).KINDLEFELL;
-    k.stopMove();
-    k.action('pet');
-  });
-  await page.waitForTimeout(260);
+  // Wait cleanly for drop-in toast (3.2s) to fade out, then snap a razor-clean sunlit Oakhaven shot!
+  await page.waitForTimeout(3700);
+  await page.evaluate(() => (window as any).KINDLEFELL.stopMove());
+  await page.waitForTimeout(160);
   await page.screenshot({ path: join(PROMO_DIR, 'screen1.jpg'), type: 'jpeg', quality: 93 });
 
   const desktopTouchVisible = await page.evaluate(() => {
@@ -145,16 +141,17 @@ try {
   await page.waitForTimeout(110);
   await page.screenshot({ path: join(OUT_DIR, '03_birchwoods_action.png') });
 
-  // 4. Test Crucible Stone Ring Co-op PvP Duel vs Parry-Knight Ser Aldric -> Live Mid-Clash Promo Screen 3!
+  // 4. Test Crucible Stone Ring 2v2 Co-op PvP Duel vs Distinct Champions (Ser Aldric + Nyx!) -> Live Mid-Clash Promo Screen 3!
   await page.evaluate(() => (window as any).KINDLEFELL.startPvpDuel('champ_aldric'));
   await page.waitForTimeout(2100);
   const pvpCheck = await page.evaluate(() => {
     const st = (window as any).KINDLEFELL.getState();
     const p2 = st.players[1];
     const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
+    const pvpBotNames = st.nearbyEnemies.map((e: any) => e.name);
     const p2DistToAldric = p2 && aldric ? Math.hypot(p2.x - aldric.x, p2.y - aldric.y) : -1;
     if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.6, aldric.y + 0.3);
-    return { playerCount: st.players.length, p2DistToAldric };
+    return { playerCount: st.players.length, p2DistToAldric, pvpBotNames };
   });
   // Wait cleanly for P1 to close distance & 'FIGHT!' toast to fade out, then clash mid-slash + fire wave!
   await page.waitForTimeout(3300);
@@ -205,10 +202,10 @@ try {
   await page.screenshot({ path: join(OUT_DIR, '05_sigil_board.png') });
   await page.evaluate(() => (window as any).KINDLEFELL.openModal(null));
 
-  // 5c. Test Playable Hearth-Kin Beast Sparring Ring!
+  // 5c. Test Playable Hearth-Kin Beast Sparring Cup!
   await page.evaluate(() => (window as any).KINDLEFELL.openModal('pets'));
   await page.waitForTimeout(220);
-  const sparBtn = await page.$('[data-pet="pet_fox:spar"]');
+  const sparBtn = await page.$('[data-pet-cup="pet_fox:1"]');
   let petBattleStarted = false;
   if (sparBtn) {
     await sparBtn.click();
@@ -296,10 +293,13 @@ try {
   await page.waitForTimeout(2400);
   await page.screenshot({ path: join(OUT_DIR, '09_siege_defense.png') });
 
-  // 8. Test Main Story Completion Flow & Explicit Agent Notification!
+  // 8. Test Main Story Completion Flow, Explicit Agent Notification & Save-Reload Persistence!
   await page.evaluate(() => (window as any).KINDLEFELL.chooseEnding('rekindle'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(OUT_DIR, '06_story_complete.png') });
+  // Close ending modal so unobtrusive #story-complete-banner appears cleanly above gameplay!
+  await page.evaluate(() => (window as any).KINDLEFELL.openModal(null));
+  await page.waitForTimeout(220);
   const endState = await page.evaluate(() => {
     const banner = document.getElementById('story-complete-banner');
     const keys: string[] = [];
@@ -311,6 +311,13 @@ try {
       storageKeys: keys,
     };
   });
+
+  // Verify real page.reload() persistence from localStorage (kindlefell:save:v1)!
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as any).KINDLEFELL));
+  await page.evaluate(() => (window as any).KINDLEFELL.startGame());
+  await page.waitForTimeout(350);
+  const reloadPersisted = await page.evaluate(() => (window as any).KINDLEFELL.getState().storyCompleted === true);
 
   // 9. Test Ultrawide (2560x1080) and Mobile Portrait (390x844) Viewports!
   await page.evaluate(() => (window as any).KINDLEFELL.openModal(null));
@@ -348,6 +355,8 @@ try {
     ultrawideTouchVisible,
     pvpPlayerCount: pvpCheck.playerCount,
     pvpP2DistToAldric: Math.round(pvpCheck.p2DistToAldric * 100) / 100,
+    pvpBotNames: pvpCheck.pvpBotNames,
+    reloadPersisted,
     birchBiome: birchState.biome,
     birchPos: birchState.pos,
     birchFoesNearby: birchState.foes.length,

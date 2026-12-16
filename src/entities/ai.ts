@@ -35,6 +35,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
 
     e.animTime += dt;
     e.hurtFlash = Math.max(0, e.hurtFlash - dt);
+    e.poiseImmuneTimer = Math.max(0, (e.poiseImmuneTimer ?? 0) - dt);
     e.attackCooldown = Math.max(0, e.attackCooldown - dt);
     e.alertTimer = Math.max(0, e.alertTimer - dt);
     if (e.evadeCooldown && e.evadeCooldown > 0) e.evadeCooldown = Math.max(0, e.evadeCooldown - dt);
@@ -147,6 +148,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
             if (defTarget.hp <= 0) {
               ctx.texts.push({ x: defTarget.x, y: defTarget.y - 0.6, text: 'DEFENSE DESTROYED!', color: '#ff6b78', life: 1.2, maxLife: 1.2, scale: 1.05 });
               defTarget.kind = null;
+              ctx.onDefenseDestroyed?.();
             }
           }
         } else {
@@ -640,12 +642,13 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     maxLife: 0.17,
   });
 
+  const hitHalfArc = e.attackType === 'heavy' ? 1.08 : 0.85;
   for (const p of ctx.players) {
     if (p.team === e.team || p.state === 'downed') continue;
     const d = dist(e.x, e.y, p.x, p.y);
-    if (d > e.telegraphRadius + 0.4) continue;
+    if (d > e.telegraphRadius + 0.35) continue;
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
-    if (Math.abs(angleDiff(e.telegraphAngle, ang)) <= 1.2 || d < 1.05) {
+    if (Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) {
       damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, 'none', e);
     }
   }
@@ -750,7 +753,7 @@ function updateBespokeBossAI(
         e.telegraphAngle -= e.beamSweepDir * 0.55;
         return;
       } else if (e.kind === 'boss_revenant' && e.attackType === 'summon') {
-        // Safe walkable shadow-blink behind player + directional frost cleave + Phase II spectral decoy!
+        // Safe walkable shadow-blink behind player -> FAIR 0.44s telegraphed windup before frost cleave!
         const backA = Math.atan2(target.facingY, target.facingX) + Math.PI;
         for (const tryOff of [0, 0.8, -0.8, 1.6, -1.6]) {
           const bx = target.x + Math.cos(backA + tryOff) * 2.6;
@@ -765,10 +768,16 @@ function updateBespokeBossAI(
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.7;
         spawnBurstParticles(ctx.particles, e.x, e.y, '#b0dbf5', 18, 3.2, true);
-        executeEnemyStrike(ctx, e);
         if (e.phase === 2 && ctx.enemies.filter((m) => m.kind === 'spectral' && m.hp > 0).length < 2) {
           ctx.enemies.push(createEnemy('spectral', e.x + 2, e.y - 1.5, e.squadId, { scale: 0.7 }));
         }
+        e.attackType = 'blink_strike';
+        e.aiState = 'windup';
+        e.stateTimer = 0.44;
+        ctx.audio.playEnemyWindup('boss', stereoPan(ctx, e.x, e.y));
+        return;
+      } else if (e.attackType === 'blink_strike') {
+        executeEnemyStrike(ctx, e);
       } else if (e.kind === 'boss_vaelen' && e.attackType === 'summon') {
         // Vaelen unleashes a directional 3-wave crimson shockwave fan along his EXACT telegraphed angle!
         ctx.audio.playElement('fire');

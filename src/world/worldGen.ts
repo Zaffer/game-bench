@@ -380,7 +380,24 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'chest_marsh', kind: 'chest', x: 35, y: 58, solid: true, radius: 0.55, interactable: 'chest', tag: 'chest_marsh', label: 'Sunken Wayfarer Chest' },
     // Physical in-world Pet Rescue Cages (rescue Lumen at Thornwatch & Tinder at Flooded Mill!)
     { id: 'cage_owl', kind: 'petcage', x: 105, y: 21, solid: true, radius: 0.65, interactable: 'rescue_owl', tag: 'cage_owl', label: 'Free Trapped Lantern-Owl (Lumen)' },
-    { id: 'cage_pup', kind: 'petcage', x: 27, y: 21, solid: true, radius: 0.65, interactable: 'rescue_pup', tag: 'cage_pup', label: 'Free Trapped Cinder-Pup (Tinder)' }
+    { id: 'cage_pup', kind: 'petcage', x: 27, y: 21, solid: true, radius: 0.65, interactable: 'rescue_pup', tag: 'cage_pup', label: 'Free Trapped Cinder-Pup (Tinder)' },
+    // 6 Handcrafted Roadside Wilderness Micro-Vignettes (dense environmental storytelling & tactical ambushes!)
+    // 1. Collapsed NW Aqueduct Roadblock (on path to Flooded Mill)
+    { id: 'vig_nw_b1', kind: 'boulder', x: 43, y: 45, solid: true, radius: 0.72 },
+    { id: 'vig_nw_cr', kind: 'crate', x: 44.5, y: 46.2, solid: true, radius: 0.45, hp: 1 },
+    { id: 'vig_nw_oil', kind: 'oilbarrel', x: 42.2, y: 47.4, solid: true, radius: 0.45, hp: 1 },
+    // 2. Burned NE Ranger Outpost (on path to Thornwatch Bastion)
+    { id: 'vig_ne_ban', kind: 'banner', x: 82, y: 44, solid: true, radius: 0.45 },
+    { id: 'vig_ne_f1', kind: 'fence', x: 80.5, y: 45.2, solid: true, radius: 0.5 },
+    { id: 'vig_ne_cr', kind: 'crate', x: 83.2, y: 45.6, solid: true, radius: 0.45, hp: 1 },
+    // 3. Overturned SW Lantern-Wagon Ambush (on path to Whispering Barrow)
+    { id: 'vig_sw_oil', kind: 'oilbarrel', x: 43, y: 84, solid: true, radius: 0.45, hp: 1 },
+    { id: 'vig_sw_wp', kind: 'woodpile', x: 45.2, y: 83.2, solid: true, radius: 0.55 },
+    { id: 'vig_sw_cr', kind: 'crate', x: 44.4, y: 85.4, solid: true, radius: 0.45, hp: 1 },
+    // 4. Sunken Kiln Ash-Trench Barricade (on eastern Kiln approach)
+    { id: 'vig_se_b1', kind: 'boulder', x: 87, y: 76, solid: true, radius: 0.72 },
+    { id: 'vig_se_oil', kind: 'oilbarrel', x: 85.8, y: 77.6, solid: true, radius: 0.45, hp: 1 },
+    { id: 'vig_se_ban', kind: 'banner', x: 88.2, y: 74.8, solid: true, radius: 0.45 }
   );
 
   // 4. Oakhaven Outpost Layout (Center 64,64)

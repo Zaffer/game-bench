@@ -47,10 +47,11 @@ export class TouchOverlay {
         <button class="touch-btn" data-act="skill">SKILL</button>
         <button class="touch-btn" data-act="potion">HEAL</button>
         <button class="touch-btn" data-act="parry">PARRY</button>
+        <button class="touch-btn" data-act="heavy">HVY</button>
         <button class="touch-btn" data-act="dash">DASH</button>
-        <button class="touch-btn primary" data-act="attack">ATK</button>
         <button class="touch-btn" data-act="pet">PET</button>
         <button class="touch-btn" data-act="interact">ACT</button>
+        <button class="touch-btn primary" data-act="attack">ATK</button>
       </div>
     `;
     const stick = this.root.querySelector<HTMLElement>('#touch-stick')!;
@@ -86,7 +87,7 @@ export class TouchOverlay {
     stick.addEventListener('touchcancel', resetStick);
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
-      const act = btn.dataset.act as 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
+      const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
       let aimOrigin = { x: 0, y: 0 };
       btn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -95,7 +96,7 @@ export class TouchOverlay {
         this.input.triggerTouchAction(act);
         if (act === 'attack') this.input.touch.attackHeld = true;
       });
-      if (act === 'attack' || act === 'skill') {
+      if (act === 'attack' || act === 'skill' || act === 'heavy') {
         btn.addEventListener('touchmove', (e) => {
           e.preventDefault();
           const t = e.changedTouches[0];
@@ -109,12 +110,14 @@ export class TouchOverlay {
           }
         });
       }
-      btn.addEventListener('touchend', () => {
-        if (act === 'attack') {
-          this.input.touch.attackHeld = false;
+      const clearTouch = () => {
+        if (act === 'attack') this.input.touch.attackHeld = false;
+        if (act === 'attack' || act === 'skill' || act === 'heavy') {
           this.input.touch.aiming = false;
         }
-      });
+      };
+      btn.addEventListener('touchend', clearTouch);
+      btn.addEventListener('touchcancel', clearTouch);
     });
   }
 
