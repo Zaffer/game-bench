@@ -42,7 +42,7 @@ import {
 } from '../systems/cardGame';
 import { PVP_CHAMPIONS, type PvpMatchState } from '../systems/pvp';
 import { getDiegeticHint, getResolvedAnomalyCount } from '../world/story';
-import { CRUCIBLE_CENTER, type WorldLandmark } from '../world/worldGen';
+import { CRUCIBLE_CENTER, LORE_ENTRIES, type WorldLandmark } from '../world/worldGen';
 import type { SpriteAtlas } from './atlas';
 
 export type ModalKind =
@@ -767,7 +767,7 @@ export class GameUI {
         .join('');
       const cluesHtml =
         snap.story.cluesFound.length > 0
-          ? `<div class="item-card active"><div class="item-title">Field Notes — The Architect's Betrayal (${snap.story.cluesFound.length}/5)</div>${snap.story.cluesFound.map((c) => `<div class="item-desc" style="color:var(--text)">• ${c}</div>`).join('')}</div>`
+          ? `<div class="item-card active"><div class="item-title">Field Notes — The Architect's Betrayal (${snap.story.cluesFound.length}/${Object.keys(LORE_ENTRIES).length})</div>${snap.story.cluesFound.map((c) => `<div class="item-desc" style="color:var(--text)">• ${c}</div>`).join('')}</div>`
           : '';
       wrap(
         "Surveyor's Parchment — Kindlefell Valley",
@@ -1177,19 +1177,36 @@ export class GameUI {
           `${pb.cupName} — Bout ${pb.bout}/${pb.totalBouts} · Turn ${pb.turn}`,
           `
           <div class="pet-arena-stage">
+            <svg class="pet-arena-backdrop" viewBox="0 0 560 160" preserveAspectRatio="none" aria-hidden="true">
+              <!-- Distant twilight pine hills & Oakhaven timber sparring fence with glowing lanterns -->
+              <path d="M0 54 L60 36 L130 50 L210 32 L300 48 L390 30 L470 46 L560 34 L560 64 L0 64 Z" fill="#1d1828" />
+              <rect x="0" y="60" width="560" height="6" fill="#4f3524" />
+              <rect x="0" y="72" width="560" height="4" fill="#3a2518" />
+              <g fill="#6b4831" stroke="#1c120d" stroke-width="1.5">
+                <rect x="28" y="46" width="10" height="36" /><rect x="116" y="46" width="10" height="36" />
+                <rect x="210" y="46" width="10" height="36" /><rect x="340" y="46" width="10" height="36" />
+                <rect x="434" y="46" width="10" height="36" /><rect x="522" y="46" width="10" height="36" />
+              </g>
+              <!-- Warm hanging amber ring lanterns -->
+              <circle cx="121" cy="44" r="5" fill="#ffe27a" /><circle cx="121" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
+              <circle cx="439" cy="44" r="5" fill="#ffe27a" /><circle cx="439" cy="44" r="14" fill="rgba(255,190,72,0.22)" />
+              <!-- Packed golden-clay timber sparring ring floor -->
+              <ellipse cx="280" cy="126" rx="228" ry="42" fill="#593d28" stroke="#8a6240" stroke-width="3" />
+              <ellipse cx="280" cy="126" rx="188" ry="30" fill="#6b4b32" stroke="#d1a55c" stroke-width="1.5" stroke-dasharray="6 5" />
+            </svg>
             <div class="pet-fighter ${pb.lastFlash === 'pet' ? 'flash' : ''}">
-              <b style="color:var(--gold)">${pb.petName} · <span style="color:${burstColor}">${pb.petElementLabel}</span></b>
-              <img src="${this.atlas.getPortraitUrl(pb.petSprite)}" alt="${pb.petName}" />
+              <b style="color:var(--gold);text-shadow:0 1px 4px #000">${pb.petName} · <span style="color:${burstColor}">${pb.petElementLabel}</span></b>
+              <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.petSprite)}" alt="${pb.petName}" /></div>
               <div style="width:100%">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
                 <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
               </div>
             </div>
-            <div style="font-size:20px;font-weight:900;color:var(--gold)">VS</div>
+            <div class="pet-vs" style="font-size:20px;font-weight:900;color:var(--gold);text-shadow:0 2px 8px #000">VS</div>
             <div class="pet-fighter ${pb.lastFlash === 'rival' ? 'flash' : ''}">
-              <b style="color:#eb6c75">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
-              <img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" />
+              <b style="color:#eb6c75;text-shadow:0 1px 4px #000">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
+              <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" /></div>
               <div style="width:100%">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
@@ -1898,7 +1915,7 @@ export class GameUI {
           <div class="card-grid-2">
             <div class="item-card active">
               <div class="item-title">Rekindle the Hearth-Ward</div>
-              <div class="item-desc">Seal the Kiln with golden warmth, restoring clear autumn skies over Oakhaven (+100 Embers & Golden Hearth blessing).</div>
+              <div class="item-desc">Seal the Kiln with golden warmth, restoring clear autumn skies over Oakhaven (+100 Embers &amp; Golden Hearth Blessing: +20 Max HP, +1 Max Flask &amp; +12% Stamina Regen!).</div>
               <button class="btn btn-primary" id="choose-rekindle">Rekindle the Hearth-Ward</button>
             </div>
             <div class="item-card">
@@ -1957,7 +1974,7 @@ export class GameUI {
           <button class="btn" id="p-save">Save Now</button>
           <button class="btn" id="p-title">Title Screen</button>
           <button class="btn btn-danger" id="p-reset">${this.confirmResetSave ? 'Confirm Wipe Save? (Click Again)' : 'Reset Save'}</button>
-          <button class="btn" id="p-exit" style="margin-left:auto">Exit to "/" Root</button>
+          <button class="btn" id="p-exit" style="margin-left:auto" title="Return to site root (/)">Exit Game</button>
         </div>
       `
       );

@@ -521,14 +521,36 @@ export class IsoRenderer {
               true
             );
           }
-        } else {
-          // Accurate pixel-stepped directional shockwave fan / shadow-blink warning lines!
+        } else if (e.kind === 'boss_revenant') {
+          // Bespoke Shadow-Blink Frost-Violet Vortex around Revenant + pulsing arrival glyph!
           const p0 = worldToIso(e.x, e.y);
-          const col = e.kind === 'boss_revenant' ? '#96e8ff' : '#ff9c2a';
+          const shrink = clamp(e.stateTimer / 0.65, 0.25, 1.0);
+          drawPixelRing(
+            Math.round(p0.x + ox),
+            Math.round(p0.y + oy),
+            Math.round(24 * shrink),
+            Math.round(12 * shrink),
+            'rgba(126, 206, 255, 0.22)',
+            '#96e8ff',
+            true
+          );
+          const pDest = worldToIso(e.telegraphX, e.telegraphY);
+          drawPixelRing(
+            Math.round(pDest.x + ox),
+            Math.round(pDest.y + oy),
+            Math.round(10 + (1 - shrink) * 10),
+            Math.round(5 + (1 - shrink) * 5),
+            'rgba(182, 128, 255, 0.28)',
+            '#d2a8ff',
+            true
+          );
+        } else {
+          // Captain Vaelen's 3-wave crimson shockwave fan along his exact telegraphed angle!
+          const p0 = worldToIso(e.x, e.y);
           for (const off of [-0.36, 0, 0.36]) {
             const a = e.telegraphAngle + off;
             const p1 = worldToIso(e.x + Math.cos(a) * 5.2, e.y + Math.sin(a) * 5.2);
-            this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy - 8), Math.round(p1.x + ox), Math.round(p1.y + oy - 8), col, 2, true);
+            this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy - 8), Math.round(p1.x + ox), Math.round(p1.y + oy - 8), '#ff9c2a', 2, true);
           }
         }
       } else if (e.attackType === 'ranged') {
@@ -542,23 +564,45 @@ export class IsoRenderer {
         this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy), Math.round(p1.x + ox), Math.round(p1.y + oy), `rgba(255, 110, 56, ${(pulse * 0.42).toFixed(2)})`, 10, false);
         this.drawPixelLine(sctx, Math.round(p0.x + ox), Math.round(p0.y + oy), Math.round(p1.x + ox), Math.round(p1.y + oy), '#ffe27a', 1, true);
       } else {
-        // 100% Pixel-Stepped Directional Melee Cleave Wedge (matches combat.ts hitHalfArc 1:1!)
+        // Hades-Grade Filled Pixel-Stepped Isometric Danger Sector + Expanding Timing Wave (ZERO spiderweb spokes!)
         const p = worldToIso(e.x, e.y);
         const sx = Math.round(p.x + ox);
         const sy = Math.round(p.y + oy);
         const halfArc = e.attackType === 'heavy' ? 1.08 : 0.85;
-        const fillCol = `rgba(255, 82, 64, ${(pulse * 0.34).toFixed(2)})`;
-        const edgeCol = `rgba(255, 198, 92, ${Math.min(1, pulse + 0.18).toFixed(2)})`;
-        const rays = 9;
-        let prevPt: { x: number; y: number } | null = null;
-        for (let k = 0; k <= rays; k++) {
-          const a = e.telegraphAngle - halfArc + (halfArc * 2 * k) / rays;
+        const fillCol = `rgba(235, 62, 54, ${(0.2 + pulse * 0.16).toFixed(2)})`;
+        const waveCol = `rgba(255, 226, 122, ${(0.58 + pulse * 0.36).toFixed(2)})`;
+        const edgeCol = `rgba(255, 178, 84, ${Math.min(1, pulse + 0.25).toFixed(2)})`;
+        const fillProgress = clamp(1 - e.stateTimer / (e.attackType === 'heavy' ? 0.65 : 0.44), 0.15, 1.0);
+        const segs = 12;
+        // Soft translucent pixel-stepped polygon fill (snapped to virtual pixel grid!)
+        sctx.save();
+        sctx.fillStyle = fillCol;
+        sctx.beginPath();
+        sctx.moveTo(sx, sy);
+        for (let k = 0; k <= segs; k++) {
+          const a = e.telegraphAngle - halfArc + (halfArc * 2 * k) / segs;
+          const pt = worldToIso(e.x + Math.cos(a) * e.telegraphRadius, e.y + Math.sin(a) * e.telegraphRadius);
+          sctx.lineTo(Math.round(pt.x + ox), Math.round(pt.y + oy));
+        }
+        sctx.closePath();
+        sctx.fill();
+        sctx.restore();
+        // Crisp pixel-stepped outer rim, side edges & expanding Parry-timing inner wave!
+        let prevOuter: { x: number; y: number } | null = null;
+        let prevWave: { x: number; y: number } | null = null;
+        for (let k = 0; k <= segs; k++) {
+          const a = e.telegraphAngle - halfArc + (halfArc * 2 * k) / segs;
           const pt = worldToIso(e.x + Math.cos(a) * e.telegraphRadius, e.y + Math.sin(a) * e.telegraphRadius);
           const rx = Math.round(pt.x + ox);
           const ry = Math.round(pt.y + oy);
-          this.drawPixelLine(sctx, sx, sy, rx, ry, k === 0 || k === rays ? edgeCol : fillCol, k === 0 || k === rays ? 1 : 2, false);
-          if (prevPt) this.drawPixelLine(sctx, prevPt.x, prevPt.y, rx, ry, edgeCol, 1, false);
-          prevPt = { x: rx, y: ry };
+          if (k === 0 || k === segs) this.drawPixelLine(sctx, sx, sy, rx, ry, edgeCol, 1, false);
+          if (prevOuter) this.drawPixelLine(sctx, prevOuter.x, prevOuter.y, rx, ry, edgeCol, 1, false);
+          prevOuter = { x: rx, y: ry };
+          const wpt = worldToIso(e.x + Math.cos(a) * e.telegraphRadius * fillProgress, e.y + Math.sin(a) * e.telegraphRadius * fillProgress);
+          const wx = Math.round(wpt.x + ox);
+          const wy = Math.round(wpt.y + oy);
+          if (prevWave) this.drawPixelLine(sctx, prevWave.x, prevWave.y, wx, wy, waveCol, 2, false);
+          prevWave = { x: wx, y: wy };
         }
       }
     }
@@ -1774,6 +1818,15 @@ export class IsoRenderer {
           if (fx >= -40 && fx <= cw + 40 && fy >= -40 && fy <= ch + 40) {
             focalBoxes.push({ x: fx, y: fy, r: (pr.kind === 'cottage' ? 48 : 26) * dpr });
           }
+        }
+      }
+      // Also guard ALL on-screen NPCs so edge compass pills (like → KEEP) NEVER stamp over Mira, Bram, Pip, or Orin!
+      for (const npc of st.npcs) {
+        const ni = worldToIso(npc.x, npc.y);
+        const nx = toScreenX(ni.x + ox);
+        const ny = toScreenY(ni.y + oy - 16);
+        if (nx >= -20 && nx <= cw + 20 && ny >= -20 && ny <= ch + 20) {
+          focalBoxes.push({ x: nx, y: ny, r: 34 * dpr });
         }
       }
 

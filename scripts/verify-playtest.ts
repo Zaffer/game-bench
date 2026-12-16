@@ -293,32 +293,43 @@ try {
     });
     await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
     await page.waitForTimeout(100);
-    // Wait cleanly until Matriarch is surfaced, P2 is inside courtyard, AND P1 is healthy/alive (heal if needed so screen2.jpg NEVER shows a downed hero!)
-    for (let w = 0; w < 18; w++) {
-      await page.waitForTimeout(220);
-      const ready = await page.evaluate(() => {
+    // Guaranteed Towering Visible Boss Clash for dist/screen2.jpg: retry cleanly if Mire-Matriarch dives!
+    for (let attempt = 0; attempt < 3; attempt++) {
+      for (let w = 0; w < 22; w++) {
+        await page.waitForTimeout(180);
+        const ready = await page.evaluate(() => {
+          const k = (window as any).KINDLEFELL;
+          const st = k.getState();
+          const p0 = st.players[0];
+          if (p0 && p0.hp < p0.maxHp * 0.72 && p0.potions > 0) k.action('potion');
+          const b = st.nearbyEnemies.find((e: any) => e.isBoss);
+          const p2 = st.players[1];
+          const p2Close = !p2 || Math.hypot(p2.x - 24, p2.y - 25.5) < 6.0;
+          return Boolean(b && !b.submerged && b.aiState !== 'windup' && p2Close && p0 && p0.state !== 'downed');
+        });
+        if (ready) break;
+      }
+      await page.evaluate(() => {
         const k = (window as any).KINDLEFELL;
         const st = k.getState();
-        const p0 = st.players[0];
-        if (p0 && p0.hp < p0.maxHp * 0.72 && p0.potions > 0) k.action('potion');
-        const b = st.nearbyEnemies.find((e: any) => e.isBoss);
-        const p2 = st.players[1];
-        const p2Close = !p2 || Math.hypot(p2.x - 24, p2.y - 25.5) < 5.5;
-        return Boolean(b && !b.submerged && b.aiState !== 'windup' && p2Close && p0 && p0.state !== 'downed');
+        if (st.players[0]?.hp < st.players[0]?.maxHp * 0.75) k.action('potion');
+        k.action('attack');
+        k.action('skill');
       });
-      if (ready) break;
+      await page.waitForTimeout(55);
+      const stillVisible = await page.evaluate(() => {
+        const st = (window as any).KINDLEFELL.getState();
+        const b = st.nearbyEnemies.find((e: any) => e.isBoss);
+        return Boolean(b && !b.submerged && st.players[0]?.state !== 'downed');
+      });
+      await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
+      await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
+      if (stillVisible) break;
     }
-    await page.evaluate(() => {
-      const k = (window as any).KINDLEFELL;
-      const st = k.getState();
-      if (st.players[0]?.hp < st.players[0]?.maxHp * 0.75) k.action('potion');
-      k.action('attack');
-      k.action('skill');
-    });
-    await page.waitForTimeout(110);
+  } else {
+    await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
+    await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
   }
-  await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
-  await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
 
   // 7. Fast-Travel back to Oakhaven -> Test Interactive Defense Blueprint + Live Dusk-Tide Siege!
   await page.evaluate(() => (window as any).KINDLEFELL.openModal('map'));

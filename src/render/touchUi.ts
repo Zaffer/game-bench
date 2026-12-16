@@ -88,6 +88,11 @@ export class TouchOverlay {
     stick.addEventListener('touchend', resetStick);
     stick.addEventListener('touchcancel', resetStick);
 
+    const aimArrow = document.createElement('div');
+    aimArrow.className = 'touch-aim-arrow';
+    aimArrow.textContent = '➤';
+    this.root.appendChild(aimArrow);
+
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
       let aimOrigin = { x: 0, y: 0 };
@@ -102,9 +107,12 @@ export class TouchOverlay {
         draggedAim = false;
         this.input.activeDevice = 'touch';
         if (act === 'attack') {
-          // Instant 0ms attack responsiveness on touchstart (HVY button already handles Charged Heavy cleanly!)
+          // Instant 0ms attack responsiveness on touchstart!
           this.input.touch.attackHeld = true;
           this.input.triggerTouchAction('attack');
+        } else if (act === 'heavy') {
+          // Instant 0ms Heavy Windup start on touchstart — player can still drag-steer aim during the 0.30s windup!
+          this.input.triggerTouchAction('heavy');
         } else if (!isAimable) {
           // Instant 0ms responsiveness for Dash, Parry, Act, Swap, Flask, Pet!
           this.input.triggerTouchAction(act);
@@ -122,19 +130,27 @@ export class TouchOverlay {
             this.input.touch.aimX = dx / d;
             this.input.touch.aimY = dy / d;
             this.input.touch.aiming = true;
+            const angDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+            const rect = btn.getBoundingClientRect();
+            const r = Math.max(rect.width, rect.height) * 0.65;
+            aimArrow.style.display = 'block';
+            aimArrow.style.left = `${rect.left + rect.width * 0.5 + (dx / d) * r}px`;
+            aimArrow.style.top = `${rect.top + rect.height * 0.5 + (dy / d) * r}px`;
+            aimArrow.style.transform = `rotate(${angDeg}deg)`;
           }
         });
       }
       const clearTouch = (cancelled = false) => {
         const heldMs = performance.now() - startMs;
+        aimArrow.style.display = 'none';
         if (act === 'attack') {
           this.input.touch.attackHeld = false;
           // If player dragged to aim a follow-up ranged shot, fire cleanly in the aimed direction on release!
           if (!cancelled && draggedAim && heldMs < 470) {
             this.input.triggerTouchAction('attack');
           }
-        } else if (isAimable && !cancelled) {
-          this.input.triggerTouchAction(act);
+        } else if (act === 'skill' && !cancelled) {
+          this.input.triggerTouchAction('skill');
         }
         if (isAimable) {
           // Retain drag-aim vector for 1 frame so the released shot/skill reads it cleanly

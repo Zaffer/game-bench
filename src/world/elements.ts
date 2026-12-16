@@ -117,7 +117,12 @@ export function triggerBlazeExplosion(
     ctx.onCameraShake(9);
     ctx.onHitstop(0.065);
     ctx.onSpawnDecal?.(x, y, 'scorch');
-    if (!ctx.texts.some((t) => t.text === 'BLAZE DETONATION!' && dist(t.x, t.y, x, y) < 4.5 && t.life > 0.45)) {
+    const existingBlaze = ctx.texts.find((t) => t.text.startsWith('BLAZE DETONATION') && dist(t.x, t.y, x, y) < 6.5 && t.life > 0.35);
+    if (existingBlaze) {
+      existingBlaze.text = 'BLAZE DETONATION ×2!';
+      existingBlaze.life = existingBlaze.maxLife;
+      existingBlaze.scale = 1.28;
+    } else {
       ctx.texts.push({
         x,
         y: y - 0.6,

@@ -343,7 +343,8 @@ export function updatePlayer(
 
   const loafBonus = p.loafBuffTimer > 0 ? 1.38 : p.hearthBuffTimer > 0 ? 1.25 : 1.0;
   const spurBonus = p.charm === 'charm_spur' ? 1.32 : 1.0;
-  const stamRegen = 34 * loafBonus * spurBonus;
+  const goldenBlessingBonus = !ctx.story.siegeActive && ctx.story.endingChoice === 'rekindle' ? 1.12 : 1.0;
+  const stamRegen = 34 * loafBonus * spurBonus * goldenBlessingBonus;
   p.staminaRegenDelay = Math.max(0, (p.staminaRegenDelay ?? 0) - dt);
   if ((p.state === 'idle' || p.state === 'move') && p.staminaRegenDelay <= 0) {
     p.stamina = Math.min(p.maxStamina, p.stamina + stamRegen * dt);

@@ -457,14 +457,15 @@ function resolveRivalAndTurnEnd(
   const hasAdvantage = elementalMultiplier(r.element, battle.petElement) > 1.1;
   const playerLow = battle.petHp < battle.petMaxHp * 0.42;
   const playerBurstReady = battle.petFocus >= 35;
+  const rivalBurstReady = (battle.rivalFocus ?? 0) >= 35;
   if (playerBurstReady && r.hp < r.maxHp * 0.72 && prevIntent !== 'guard' && roll < 0.52) {
     r.nextIntent = 'guard';
-  } else if ((playerLow || hasAdvantage) && prevIntent !== 'heavy' && roll < 0.62) {
+  } else if (rivalBurstReady && (playerLow || hasAdvantage) && prevIntent !== 'heavy' && roll < 0.62) {
     r.nextIntent = 'heavy';
   } else if (prevIntent === 'guard') {
-    r.nextIntent = roll < 0.55 ? 'heavy' : 'strike';
+    r.nextIntent = rivalBurstReady && roll < 0.55 ? 'heavy' : 'strike';
   } else {
-    r.nextIntent = roll < 0.34 ? 'heavy' : roll < 0.54 ? 'guard' : 'strike';
+    r.nextIntent = rivalBurstReady && roll < 0.34 ? 'heavy' : roll < 0.54 ? 'guard' : 'strike';
   }
   battle.log = lines.slice(-3);
   return { embersEarned: 0 };

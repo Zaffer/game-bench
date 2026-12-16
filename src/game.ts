@@ -176,7 +176,7 @@ export class KindlefellGame {
     maxRounds: 3,
     countdown: 0,
     suddenDeathTimer: 0,
-    scores: [0, 0],
+    scores: [0, 0, 0, 0],
     savedPositions: [],
   };
 
@@ -333,30 +333,37 @@ export class KindlefellGame {
         } else if (pkt.type === 'pvp_start') {
           this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
           this.pvp.active = true;
-          this.pvp.mode = 'local_pvp';
+          const isCoopAiDuel = pkt.action === 'ai_duel';
+          this.pvp.mode = isCoopAiDuel ? 'ai_duel' : 'local_pvp';
           this.pvp.round = 1;
           this.pvp.countdown = 1.6;
           this.pvp.suddenDeathTimer = 0;
-          this.pvp.scores = [0, 0];
+          this.pvp.scores = [0, 0, 0, 0];
           const p0 = this.players[0];
-          // Deterministic non-colliding 2-4P Online PvP spawns & team IDs derived from sorted room peer IDs!
-          const sortedPeers = [this.net.localPeerId, ...Array.from(this.net.peers.keys())].sort();
-          const peerIdx = Math.max(1, sortedPeers.indexOf(this.net.localPeerId) + 1);
-          const spawnOffsets = [
-            [3.5, 0],
-            [0, -3.5],
-            [0, 3.5],
-          ];
-          const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
-          p0.team = peerIdx;
-          p0.x = CRUCIBLE_CENTER.x + ox;
-          p0.y = CRUCIBLE_CENTER.y + oy;
+          if (isCoopAiDuel) {
+            p0.team = 0;
+            p0.x = CRUCIBLE_CENTER.x - 3.2;
+            p0.y = CRUCIBLE_CENTER.y + 1.8;
+          } else {
+            // Deterministic non-colliding 2-4P Online PvP spawns & team IDs derived from sorted room peer IDs!
+            const sortedPeers = [this.net.localPeerId, ...Array.from(this.net.peers.keys())].sort();
+            const peerIdx = Math.max(1, sortedPeers.indexOf(this.net.localPeerId) + 1);
+            const spawnOffsets = [
+              [3.5, 0],
+              [0, -3.5],
+              [0, 3.5],
+            ];
+            const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
+            p0.team = peerIdx;
+            p0.x = CRUCIBLE_CENTER.x + ox;
+            p0.y = CRUCIBLE_CENTER.y + oy;
+          }
           p0.hp = p0.maxHp;
           p0.state = 'idle';
           this.snapCameraToPlayers();
           this.openModal(null);
           this.audio.playWarHorn();
-          this.showToast('ONLINE CRUCIBLE PVP — READY!');
+          this.showToast(isCoopAiDuel ? 'ONLINE CO-OP CRUCIBLE DUEL — READY!' : 'ONLINE CRUCIBLE PVP — READY!');
         } else if (pkt.type === 'pvp_round_reset') {
           if (this.pvp.active) {
             this.clearArenaTransientEffects();
@@ -1291,8 +1298,9 @@ export class KindlefellGame {
     const hl = Math.max(1, Math.min(3, this.inventory.hearthLevel ?? 1));
     const hasIronHeart = !this.pvp.active && this.activeRiftBoons.includes('boon_iron_heart');
     const hasExtraFlask = !this.pvp.active && this.activeRiftBoons.includes('boon_hearth_flask');
-    pl.maxHp = (pl.charm === 'charm_oak' ? 165 : 120) + (hl >= 3 ? 20 : 0) + (hasIronHeart ? 30 : 0);
-    pl.maxPotions = (pl.charm === 'charm_oak' ? 4 : 3) + (hl - 1) + (hasExtraFlask ? 1 : 0);
+    const hasGoldenHearth = !this.pvp.active && this.story.endingChoice === 'rekindle';
+    pl.maxHp = (pl.charm === 'charm_oak' ? 165 : 120) + (hl >= 3 ? 20 : 0) + (hasIronHeart ? 30 : 0) + (hasGoldenHearth ? 20 : 0);
+    pl.maxPotions = (pl.charm === 'charm_oak' ? 4 : 3) + (hl - 1) + (hasExtraFlask ? 1 : 0) + (hasGoldenHearth ? 1 : 0);
     if (refillToCap) {
       pl.hp = pl.maxHp;
       pl.potions = pl.maxPotions;
@@ -1447,7 +1455,12 @@ export class KindlefellGame {
         this.inventory.embers += 35;
         this.inventory.iron += 6;
         this.inventory.collectedCards.push(card.id);
-        this.texts.push({ x, y: y - 0.9, text: '★ SECRET DISCOVERED!', color: '#ffe27a', life: 1.4, maxLife: 1.4, scale: 1.25 });
+        // Tactile physical treasure burst onto the shattered vault rubble!
+        this.loots.push(
+          { id: `lt_${this.lootSeq++}`, x: x + 0.4, y: y - 0.2, kind: 'ember', amount: 15, label: '+15 Vault Embers', life: 60 },
+          { id: `lt_${this.lootSeq++}`, x: x - 0.35, y: y + 0.35, kind: 'iron', amount: 4, label: '+4 Vault Iron', life: 60 }
+        );
+        this.texts.push({ x, y: y - 0.9, text: '★ SECRET VAULT OPENED!', color: '#ffe27a', life: 1.4, maxLife: 1.4, scale: 1.25 });
         this.showToast(`★ SECRET WALL SHATTERED! +35🔥, +6⛏ & Rare Slate: ${card.name}!`);
         this.saveNow(true);
       },
@@ -2534,15 +2547,16 @@ export class KindlefellGame {
         const survivors = this.players.filter((pl) => pl.state !== 'downed');
         if (survivors.length <= 1) {
           const champ = survivors[0];
+          const winSlot = champ ? clamp(champ.team, 0, 3) : 0;
           if (champ) {
-            if (champ.team === 0) this.pvp.scores[0]++;
-            else this.pvp.scores[1]++;
+            this.pvp.scores[winSlot] = (this.pvp.scores[winSlot] ?? 0) + 1;
           }
-          if (this.pvp.scores[0] >= 2 || this.pvp.scores[1] >= 2) {
+          const scoreLine = this.players.slice(0, 4).map((pl, idx) => `P${idx + 1}:${this.pvp.scores[pl.team] ?? 0}`).join(' · ');
+          if ((this.pvp.scores[winSlot] ?? 0) >= 2) {
             this.story.pvpWins++;
             this.inventory.embers += 20;
             this.audio.playQuestChime();
-            this.showToast(`${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${this.pvp.scores[0]}-${this.pvp.scores[1]})! (+20🔥)`);
+            this.showToast(`${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${scoreLine})! (+20🔥)`);
             this.endPvpMatch();
           } else {
             this.pvp.round++;
@@ -2550,7 +2564,7 @@ export class KindlefellGame {
             this.pvp.suddenDeathTimer = 0;
             this.clearArenaTransientEffects();
             this.respawnCrucibleBarrels();
-            this.showToast(`${champ?.name ?? 'Round'} scores! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next Round!`);
+            this.showToast(`${champ?.name ?? 'Round'} scores! (${scoreLine}) — Next Round!`);
             if (this.net.connected && this.net.peers.size > 0) {
               // Preserve deterministic Online WebRTC team IDs across Round 2+ (do NOT let setupPvpPositions scramble team order!)
               const hostP = this.players[0];
@@ -3245,21 +3259,25 @@ export class KindlefellGame {
     this.pvp.round = 1;
     this.pvp.countdown = 1.6;
     this.pvp.suddenDeathTimer = 0;
-    this.pvp.scores = [0, 0];
+    this.pvp.scores = [0, 0, 0, 0];
     this.bossBarkText = '';
     this.bossBarkTimer = 0;
     this.clearArenaTransientEffects();
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     this.respawnCrucibleBarrels();
+    const isOnlineCoopDuel = mode === 'ai_duel' && this.net.connected && this.net.peers.size > 0;
     if (isOnlinePvp) {
       this.players[0].team = 0;
       this.players[0].x = CRUCIBLE_CENTER.x - 3.5;
       this.players[0].y = CRUCIBLE_CENTER.y;
       this.players[0].hp = this.players[0].maxHp;
       this.players[0].state = 'idle';
-      this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+      this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'local_pvp', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
     } else {
       setupPvpPositions(this.players, mode);
+      if (isOnlineCoopDuel) {
+        this.net.broadcastCombat({ type: 'pvp_start', targetId: 'online', action: 'ai_duel', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+      }
     }
     this.snapCameraToPlayers();
     if (mode === 'ai_duel') {
@@ -3390,6 +3408,8 @@ export class KindlefellGame {
     if (choice === 'rekindle') {
       this.inventory.embers += 100;
       this.dayPhase = 0.28;
+      // Grant the real persistent Golden Hearth Blessing (+20 Max HP, +1 Max Flask, +12% stamina regen)!
+      for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
     } else {
       this.inventory.embers += 120;
       this.inventory.unlockedRunes = Object.keys(RUNES) as RuneId[];
@@ -3471,9 +3491,9 @@ export class KindlefellGame {
     const shakeX = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
     const shakeY = (Math.random() - 0.5) * 2 * this.shakeMag * shakeScale;
 
-    // Frame Title Screen so the glowing Oakhaven Hearthfire & cozy cottage sit cleanly visible above/beside the menu!
-    const camX = this.modal === 'title' ? 63.4 : lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
-    const camY = this.modal === 'title' ? 66.0 : lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
+    // Frame Title Screen so the glowing Oakhaven Hearthfire & cozy cottage sit cleanly visible above/beside the wordmark!
+    const camX = this.modal === 'title' ? 63.0 : lerp(this.prevCameraX, this.cameraX, this.renderAlpha);
+    const camY = this.modal === 'title' ? 67.4 : lerp(this.prevCameraY, this.cameraY, this.renderAlpha);
 
     this.renderer.render({
       time: this.clock.elapsed,

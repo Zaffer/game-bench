@@ -2102,22 +2102,22 @@ function buildProps(): void {
     sw.rect(22, 21, 1, 7, PAL.stone0);
     sw.rect(6, 9, 6, 3, PAL.grass1);
     sw.rect(24, 10, 5, 2, PAL.grass2);
-    // Dramatic jagged glowing golden-amber fissure fault splitting the ancient seal!
+    // Subtle weathered warm amber-gold ancient rune fissure splitting the stone vault seal (natural, NOT stark white!)
     const crackPts: Array<[number, number, number, number]> = [
-      [17, 12, 14, 19],
-      [14, 19, 21, 24],
-      [21, 24, 15, 33],
-      [18, 22, 24, 18],
-      [15, 25, 10, 28],
+      [17, 13, 14, 19],
+      [14, 19, 20, 24],
+      [20, 24, 15, 32],
+      [18, 22, 23, 19],
+      [15, 25, 11, 28],
     ];
     for (const [x0, y0, x1, y1] of crackPts) {
       sw.line(x0 - 1, y0, x1 - 1, y1, PAL.inkWarm);
       sw.line(x0 + 1, y0, x1 + 1, y1, PAL.inkWarm);
-      sw.line(x0, y0, x1, y1, PAL.fire4);
-      swEm.line(x0, y0, x1, y1, PAL.fire4);
+      sw.line(x0, y0, x1, y1, PAL.fire2);
+      swEm.line(x0, y0, x1, y1, PAL.fire3);
     }
-    sw.rect(16, 22, 4, 4, PAL.fire5);
-    swEm.rect(16, 22, 4, 4, PAL.fire5);
+    sw.rect(16, 22, 3, 3, PAL.fire4);
+    swEm.rect(16, 22, 3, 3, PAL.fire4);
     sw.outline(PAL.inkWarm);
     addSprite('prop_secret_wall', sw, 18, 37, swEm);
   }

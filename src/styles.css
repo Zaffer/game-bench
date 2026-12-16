@@ -871,8 +871,54 @@ body.colorblind-mode .sigil-cell.owner-1 {
   border-color: #ffb347 !important;
 }
 .pet-arena-stage {
-  background: radial-gradient(ellipse at 50% 75%, rgba(168, 92, 42, 0.28), rgba(24, 16, 30, 0.92) 72%) !important;
-  box-shadow: inset 0 0 28px rgba(255, 146, 48, 0.16);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #271b33 0%, #3d2840 34%, #263826 35%, #2b3d27 52%, #4a3322 53%, #362318 100%) !important;
+  box-shadow: inset 0 0 28px rgba(255, 146, 48, 0.22);
+}
+.pet-arena-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.92;
+}
+.pet-arena-stage > .pet-fighter,
+.pet-arena-stage > .pet-vs {
+  position: relative;
+  z-index: 1;
+}
+.pet-sprite-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pet-sprite-wrap::after {
+  content: '';
+  width: 48px;
+  height: 10px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: rgba(12, 8, 16, 0.62);
+}
+.touch-aim-arrow {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  pointer-events: none;
+  z-index: 40;
+  display: none;
+  color: #ffe27a;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+  text-shadow: 0 0 8px rgba(255, 180, 60, 0.9), 0 1px 2px #000;
 }
 .ending-diorama {
   position: relative;
@@ -1119,7 +1165,7 @@ body.colorblind-mode .sigil-cell.owner-1 {
   .hud-top-center {
     grid-column: 1 / -1;
     order: 3;
-    margin-top: 6px;
+    margin-top: 12px;
   }
   .hud-player-card {
     padding: 3px 6px;

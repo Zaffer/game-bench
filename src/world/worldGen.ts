@@ -913,10 +913,17 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'camp_fence_1', kind: 'fence', x: 60, y: 92, solid: false, radius: 0.4 },
     { id: 'camp_wood_1', kind: 'woodpile', x: 65, y: 92, solid: false, radius: 0.4 },
     { id: 'camp_south_berry', kind: 'berrybush', x: 58, y: 90, solid: false, radius: 0.5, interactable: 'forage', label: 'Forage Wild Sun-Berries' },
-    // 3 Tunic/BotW Breakable Cracked Ancient Ruin Monolith Vaults (shatter with Charged Heavy, Rail-Bolt, or Blaze Detonation!)
+    // 3 Tunic/BotW Breakable Cracked Ancient Ruin Vault Alcoves (embedded in mossy cliff/rock pockets — never isolated on open dirt!)
     { id: 'secret_wall_1', kind: 'secret_wall', x: 52, y: 74, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_1', label: 'Cracked Ruin Wall' },
+    { id: 'secret_alcove_1a', kind: 'boulder', x: 53.3, y: 73.2, solid: true, radius: 0.58 },
+    { id: 'secret_alcove_1b', kind: 'boulder', x: 53.1, y: 75.2, solid: true, radius: 0.58 },
+    { id: 'secret_alcove_1c', kind: 'obelisk', x: 52.4, y: 72.4, solid: true, radius: 0.65 },
     { id: 'secret_wall_2', kind: 'secret_wall', x: 33, y: 99, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_2', label: 'Cracked Crypt Seal' },
-    { id: 'secret_wall_3', kind: 'secret_wall', x: 91, y: 84, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_3', label: 'Cracked Basalt Vault' }
+    { id: 'secret_alcove_2a', kind: 'boulder', x: 34.3, y: 98.2, solid: true, radius: 0.58 },
+    { id: 'secret_alcove_2b', kind: 'boulder', x: 34.2, y: 100.1, solid: true, radius: 0.58 },
+    { id: 'secret_wall_3', kind: 'secret_wall', x: 91, y: 84, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_3', label: 'Cracked Basalt Vault' },
+    { id: 'secret_alcove_3a', kind: 'boulder', x: 92.2, y: 83.0, solid: true, radius: 0.58 },
+    { id: 'secret_alcove_3b', kind: 'boulder', x: 92.3, y: 85.1, solid: true, radius: 0.58 }
   );
 
   const guideBraziers: Array<[number, number]> = [

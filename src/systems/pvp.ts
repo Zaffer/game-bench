@@ -75,7 +75,7 @@ export interface PvpMatchState {
   maxRounds: number;
   countdown: number; // 3-2-1-FIGHT crisp round opener!
   suddenDeathTimer: number;
-  scores: [number, number];
+  scores: number[];
   savedPositions: Array<{ id: string; x: number; y: number }>;
 }
 
