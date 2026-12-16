@@ -66,7 +66,7 @@ export function interact(s,a,f,spawn){
  }else if(f.type==='pool'&&!s.angler&&!p.prism){
    s.angler=true
    spawn(s,'m',0,-4675,17,'angler')
-   message(s,a,'The light is a lure. Keep clear of its jaws!')
+   message(s,a,'Get behind its shell or dodge the bite to stun it!')
    fx(s,'thunder',a)
  }
 }

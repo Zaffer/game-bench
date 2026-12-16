@@ -34,4 +34,13 @@ frames(120)
 assert.ok(!p.follows&&D(fox,{x:-62,y:72})<18)
 const loaded=create(JSON.parse(JSON.stringify(p)))
 assert.equal(loaded.p.pip,7);assert.ok(!loaded.p.follows)
+const crew=create(),lead=crew.players[0]
+lead.x=-51;lead.y=65
+action(crew,lead,'use')
+crew.p.fish=1
+action(crew,lead,'share')
+const {mark}=await import('../dist/pip.js')
+mark(crew,lead,crew.mobs[0])
+assert.equal(crew.p.pip,7)
+assert.equal(crew.p.trick,2)
 console.log('Pip passed · three lessons, tracking, pounce, rescue, resting and save.')

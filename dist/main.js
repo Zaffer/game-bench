@@ -5,7 +5,7 @@ import {Seat,Predictor} from './net.js'
 import {species,drawFish,indexFish,album} from './fishing.js'
 import {tricks,trait,lessons} from './pip.js'
 import {drawActor} from './actors.js'
-import {story,illustration,intro,entries,page} from './story.js'
+import {story,intro,entries,page} from './story.js'
 import {audio} from './sound.js'
 import {Crew} from './rtc.js'
 import {View} from './render.js'
@@ -258,7 +258,7 @@ function reset(){
 }
 function help(exit){
  const rows=Object.keys(binds.keyboard).map(key=>'<span>'+key.toUpperCase()+'</span><span>'+binds.keyboard[key]+'</span><span>'+binds.pad[key]+'</span>').join('')
- sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Strike just before impact to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[['Back',exit,'back']],exit)
+ sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare for auto-aim. Mouse buttons aim and fire. Release and tap strike at the gold flash to counter, or dash through danger.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[['Back',exit,'back']],exit)
 }
 function together(){
  const exit=playing?pause:title
@@ -416,7 +416,7 @@ function ending(){
 function reunion(id){
  const lit=s.t-s.ceremony<29
  const body=s.p.lantern?'“We still light them every time a boat makes it back.”':'Lio holds a paper lantern out to you. The handle is a link from the old chain.<br><em>“One for Edda?”</em>'
- sheet('reunion','At the ferry',illustration(2)+'<p>'+body+'</p>',[
+ sheet('reunion','At the ferry','<p>'+body+'</p>',[
    ...(!lit?[['Release a lantern',()=>{sendAction('lantern',id);resume()},'flare']]:[]),
    ['Stay on the pier',resume,'back']
  ],resume)

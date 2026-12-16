@@ -353,6 +353,18 @@ export function drawActor(ctx,kind,x,y,t=0,opts={}) {
   ctx.translate(r(x),r(y))
   if(flip) ctx.scale(-1,1)
   if(elite) { ctx.scale(1.25,1.25); ctx.imageSmoothingEnabled=false }
+  if(opts.outline){
+    if(!frame.rim){
+      const rim=frame.rim=document.createElement('canvas')
+      rim.width=rim.height=s
+      const g=rim.getContext('2d')
+      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])g.drawImage(sprite,s,0,s,s,dx,dy,s,s)
+      g.globalCompositeOperation='source-in'
+      g.fillStyle=opts.outline
+      g.fillRect(0,0,s,s)
+    }
+    ctx.drawImage(frame.rim,-s/2,-pivot)
+  }
   ctx.drawImage(sprite,0,0,s,s,-s/2,-pivot,s,s)
   if(hurt>0){
     ctx.globalAlpha*=Math.min(1,hurt)

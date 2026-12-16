@@ -78,6 +78,12 @@ async ({local=false,seat=1,delay=50})=>{
      else hitch=0
      if(hitch>8&&a.readyToDash){tap(k[6]);hitch=0;trail=[]}
    }
+   if(enemy?.kind==='maw'&&D(a,enemy)<55&&enemy.intent!=='stun'){
+     const dir=Math.atan2(enemy.y-a.y,enemy.x-a.x)+Math.PI*.45*(seat%2?1:-1)
+     keys.length=0
+     if(Math.abs(Math.cos(dir))>.38)keys.push(k[Math.cos(dir)>0?1:0])
+     if(Math.abs(Math.sin(dir))>.39)keys.push(k[Math.sin(dir)>0?3:2])
+   }
    if(danger||state.chain&&D(a,state.chain)<45){
      if(danger&&D(a,enemy)<58||state.chain&&D(a,state.chain)<48)keys.push(k[4])
      if(danger&&a.lantern>=32)keys.push(k[5])

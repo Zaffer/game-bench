@@ -5,7 +5,7 @@ export const prices=[2,5,9]
 export const projects=[
  {name:'Fish market',key:'market',cost:8,icon:'fish',x:-162,y:113,kind:32,size:70,hint:'Cooking one fish protects every keeper from 32 damage.'},
  {name:'Signal mast',key:'mast',cost:12,icon:'anchor',x:106,y:199,kind:33,size:95,hint:'Hail a boat from the chart to revisit islands you have reached.'},
- {name:'Glasshouse',key:'glasshouse',cost:10,icon:'heal',x:garden.x,y:garden.y,kind:39,size:76,hint:'Grow three herbs. Each keeper can give their flasks an extra effect.'}
+ {name:'Glasshouse',key:'glasshouse',cost:10,icon:'heal',x:garden.x,y:garden.y,kind:39,size:76,hint:'Choose one of three flask infusions for each keeper.'}
 ]
 export const blends=[
  ['Starglass','Restore all lantern charge.'],

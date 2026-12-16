@@ -39,9 +39,10 @@ export class Hud{
    }).join(''))
    const boss=s.mobs.find(m=>['warden','maw'].includes(m.kind)&&[a,...Object.values(slots).map(i=>s.players[i]).filter(Boolean)].some(b=>D(m,b)<365))
    const pin=mooring(s)
+   const anglerHint=boss?.state==='submerge'?'Watch the water':boss?.state==='stun'?'Exposed · Strike now!':boss?.state==='lure'||boss?.action==='bite'?'Dodge or counter the bite':'Strike the green flank'
    const puzzle=s.east&&D(a,features[4])<365
    const sub=puzzle?'<small>'+tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')+'</small>':''
-   this.set('#quest',boss?'<div id="boss"><strong>'+(boss?.kind==='maw'?'The Hollow Angler':s.p.won?'Edda · Echo '+(p.depth+1):'Edda, the Drowned Warden')+'</strong><div class="bar '+(boss.locked?'mp':'')+'"><i style="width:'+boss.hp/boss.max*100+'%"></i></div>'+(boss.locked?'<small>'+objective(s,a)+'</small>':'')+'</div>':'<div id="objective"><strong>'+(below(a)?'The Lensworks':p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s,a)+sub+'</div>')
+   this.set('#quest',boss?'<div id="boss"><strong>'+(boss?.kind==='maw'?'The Hollow Angler':s.p.won?'Edda · Echo '+(p.depth+1):'Edda, the Drowned Warden')+'</strong><div class="bar '+(boss.locked?'mp':'')+'"><i style="width:'+boss.hp/boss.max*100+'%"></i></div>'+(boss.kind==='maw'?'<small>'+anglerHint+'</small>':boss.locked?'<small>'+objective(s,a)+'</small>':'')+'</div>':'<div id="objective"><strong>'+(below(a)?'The Lensworks':p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s,a)+sub+'</div>')
    this.set('#area',icon('compass')+islands[a.zone][3])
    const moves=[['move','Move'],['hit','Strike'],['flare','Flare'],['dash','Dash'],['heal','Heal'],['use','Use']]
    const bindings=(b,seats)=>'<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,moves)+'</div>'

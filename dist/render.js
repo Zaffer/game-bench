@@ -1,3 +1,4 @@
+import {warn,counterCue,carapace} from './warnings.js'
 import {projects,repaired} from './works.js'
 import {homecoming,lanterns} from './gullhaven.js'
 import {drawCave} from './mine.js'
@@ -132,7 +133,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,frost:.55}
+   const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -232,6 +233,11 @@ export class View{
     if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
     if(f.type==='pier')pier(g,x,y)
+    if(f.type==='brazier'&&s.west>=2&&s.fires.includes(f.id)){
+      oval(g,x,y,53,'#ffcf6a36',Y)
+      oval(g,x,y,53,'#ffe989aa',Y,1)
+      glow(g,x,y-4,43)
+    }
     if(f.type==='brazier'&&(s.west>=2||s.p.west))brazier(g,x,y,t,s.p.west||s.fires.includes(f.id))
     if(f.type==='herb'&&!(s.p.picked[f.id]>t)){
       oval(g,x,y,6,'#13172666')
@@ -269,6 +275,7 @@ export class View{
        surge(g,round(m.landX-L),round(m.landY*Y-T),67,1-m.timer/m.total)
        continue
      }
+     if(m.kind==='maw')carapace(g,m,x,y,t)
      if(m.state==='lure'){
        oval(g,x,y,192,'#2eeee520')
        for(let j=0;j<4;j++){
@@ -299,26 +306,7 @@ export class View{
        oval(g,x,y,24,'#8de8ff',Y,1)
        for(let j=-1;j<=1;j++)diamond(g,x+j*8,y-9-round(7*Math.sin(t*3+j*2)),'#9dfaff')
      }
-     if(m.state==='wind'){
-       const b=m.kind==='warden'||m.kind==='maw',r=m.action==='tide'?110:b?78:m.elite?54:42,k=1-m.timer/m.total
-       const color=k>.7?'#ffd79a':'#ff6a53'
-       if(m.action==='dive'){
-         surge(g,round(m.landX-L),round(m.landY*Y-T),36,k)
-       }else if(m.action==='breakers'){
-         oval(g,x,y,24,'#fa6a56',Y,2)
-         glow(g,x,y-20,45,'254,85,127',k)
-       }else if(m.action==='charge'||m.action==='shoot'){
-         const len=m.action==='shoot'?186:b?132:113,v=m.action==='shoot'?4:b?22:13
-         g.save();g.translate(x,y);g.scale(1,Y);g.rotate(m.face)
-         g.fillStyle='#fa372c4f';g.fillRect(0,-v,len,v*2)
-         g.strokeStyle=color;g.lineWidth=1.5;g.strokeRect(0,-v,len,v*2)
-         g.fillStyle='#ff876388';g.fillRect(0,-v,len*k,v*2);g.restore()
-       }else{
-         oval(g,x,y,r,'#ff412839')
-         oval(g,x,y,r,color,Y,1)
-         oval(g,x,y,r*k,color,Y,1.7)
-       }
-     }
+     if(m.state==='wind')warn(g,m,x,y,L,T,surge,oval,glow)
      if(m.state==='stun'){
        for(let j=0;j<3;j++){
          let a=t*6+j*tau/3
@@ -330,6 +318,7 @@ export class View{
    for(const v of s.surges)surge(g,X(v),Z(v),v.r,1-v.time/v.total)
    for(const v of s.waves)oval(g,X(v),Z(v),v.r,'#ff805f',Y,4)
    items.sort((a,b)=>a.y-b.y)
+   const front=[],labels=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
     if(typeof k==='number'){
@@ -365,16 +354,23 @@ export class View{
     if(k!=='skiff')oval(g,x,y,k==='maw'?32:k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
     const keeper=k==='keeper'
     const face=p.fish?Math.PI/4:Math.atan2(sin(p.face)*Y,cos(p.face))
-    const under=p.max&&team.some(b=>b.y<p.y&&p.y-b.y<((k==='warden'||k==='maw')?90:47)&&Math.abs(p.x-b.x)<((k==='warden'||k==='maw')?30:13))
-    if(under)g.globalAlpha=.56
     const hop=k==='fox'&&p.bounce?Math.abs(sin(p.bounce*10))*6:0
     if(k==='lio'&&!(s.t-s.ceremony<24))mark(g,x,y-40,t,s.p.lantern?'#b3edff':'#ffdd63')
     if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
-    drawActor(g,k,x,y-hop,t,{face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish})
-    if(under)g.globalAlpha=1
+    const pose={face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish}
+    const hidden=keeper&&items.some(b=>{
+      if(p===b||b.kind==='keeper'||b.y<p.y)return false
+      const large=b.kind==='warden'||b.kind==='maw'
+      const h=b.size||(large?65:36),r=b.size?Math.max(b.r,b.size*.45):large?37:17
+      return (b.y-p.y)*Y<h+4&&Math.abs(p.x-b.x)<r+6
+    })
+    if(hidden)front.push({x,y,opts:{...pose,outline:colors[p.id]}})
+    else drawActor(g,k,x,y-hop,t,pose)
     if(p.fish)fishingLine(g,p,x,y,t,oval)
     if(keeper&&team.length>1){
-      g.fillStyle=colors[p.id];g.font='10px Harbor';g.textAlign='center';g.fillText('P'+(p.id+1),x,y-37)
+      let top=y-36
+      while(labels.some(v=>Math.abs(x-v.x)<18&&Math.abs(top-v.y)<13))top-=13
+      labels.push({x,y:top,id:p.id})
     }
     if(!keeper&&p.max&&k!=='warden'&&k!=='maw'&&p.state!=='idle'){
       const dy=y-(k==='siren'?62:k==='heron'?52:p.elite?46:34)
@@ -383,6 +379,7 @@ export class View{
     }
    }
    if(below(a))drawCave(g,s,L,T,t,team,glow,oval,Y)
+   for(const v of front)drawActor(g,'keeper',v.x,v.y,t,v.opts)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9
     glow(g,x,y,19,b.side?['255,165,72','80,221,255','120,255,174'][b.rune]:'255,60,70',.88)
@@ -393,7 +390,13 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='frost'){
+     if(f.type==='block'){
+       const h=round(y-14-k*11)
+       for(let j=-2;j<=2;j++){
+         g.fillStyle=j%2?'#8dc5ec':'#fffccc'
+         g.fillRect(x+round(j*k*13),h+round(6*Math.abs(j)),2,3)
+       }
+     }else if(f.type==='frost'){
        oval(g,x,y,240*k,'#bdeaea',Y,2)
        glow(g,x,y,240*k,'123,237,255',.6)
      }else if(f.type==='thaw'){
@@ -467,6 +470,12 @@ export class View{
    for(const [x,y,r,c] of lights)glow(g,x,y,r+2*sin(t*5+x),c,.37)
    for(let b of team)glow(g,X(b),Z(b)-9,47,'255,165,66',.12)
    g.globalCompositeOperation='source-over'
+   for(let {x,y,id} of labels){
+     g.fillStyle='#060915de';g.fillRect(x-7,y-8,15,10)
+     g.fillStyle=colors[id];g.font='bold 9px Harbor';g.textAlign='center'
+     g.fillText('P'+(id+1),x,y)
+   }
+   for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))
    lanterns(g,s,this,sprite,glow)
    for(let j=0;j<34;j++){
     const x=round(((j*131+t*9-L*.72)%w+w)%w),y=round(((j*57+sin(j+t)*4-t*4-T*.72)%h+h)%h)

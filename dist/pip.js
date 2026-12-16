@@ -52,8 +52,9 @@ export function mark(s,a,m){
  const p=s.p,f=s.fox
  if(!p.follows||D(a,f)>166)return
  if(!(p.pip&2)){
-   p.pip|=2;p.trick=1
-   praise(s,'Pip learned Pounce · Follow up a third strike')
+   p.pip|=2
+   if(p.trick!==2)p.trick=1
+   praise(s,p.trick===2?'Pip learned Pounce · Rescue stays active':'Pip learned Pounce · Now following up your third strike')
  }
  if(p.trick===1&&!f.cool&&m.hp>0)f.mark=m.id
 }

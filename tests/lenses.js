@@ -30,7 +30,8 @@ assert.ok(a.y<-4414)
 use(pool,45)
 assert.ok(s.angler)
 const enemy=s.mobs.find(m=>m.kind==='maw')
-enemy.hp=1
+// Last hit after the second dive, with its shell open. See angler.js for full fights.
+Object.assign(enemy,{hp:1,dives:2,state:'stun',timer:1})
 for(let i=0;i<60;i++)tick(s,[{flare:true}],1/120)
 assert.ok(!s.angler&&s.p.prism)
 s=create(JSON.parse(JSON.stringify(s.p)));a=s.players[0]

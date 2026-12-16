@@ -51,6 +51,12 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=
    const state=watch(),enemy=state.enemies.sort((b,c)=>D(a,b)-D(a,c))[0]
    if(!opts.calm&&enemy){
     const d=D(a,enemy)
+    if(enemy.kind==='maw'&&d<55&&enemy.intent!=='stun'){
+      const dir=Math.atan2(enemy.y-a.y,enemy.x-a.x)+Math.PI*.45
+      keys.length=0
+      if(Math.abs(Math.cos(dir))>.38)keys.push(Math.cos(dir)>0?'KeyD':'KeyA')
+      if(Math.abs(Math.sin(dir))>.39)keys.push(Math.sin(dir)>0?'KeyS':'KeyW')
+    }
     if(d<57||state.chain&&D(state.chain,a)<48)keys.push('KeyJ')
     if(d<157&&a.lantern>=32)keys.push('KeyK')
     if(a.hp<52&&a.flasks)tap('KeyQ')
