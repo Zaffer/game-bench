@@ -467,11 +467,50 @@ body,
   transition: transform 60ms, border-color 80ms, background 80ms;
 }
 .btn:hover,
-.btn:focus-visible {
-  border-color: var(--gold);
-  background: #3a2b49;
-  color: var(--gold);
+.btn:focus-visible,
+.gp-focus {
+  border-color: var(--gold) !important;
+  background: #3d2c4f !important;
+  color: var(--gold) !important;
+  box-shadow: 0 0 0 2px rgba(245, 206, 91, 0.55);
   outline: none;
+}
+
+.sigil-cell.preview-flip {
+  box-shadow: 0 0 0 2px #ffe27a, inset 0 0 12px rgba(255, 226, 122, 0.45);
+}
+
+.pet-arena-stage {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  background: radial-gradient(circle, #2a2138, #140f1d);
+  border: 2px solid var(--border-hi);
+  padding: 14px;
+  border-radius: 4px;
+}
+.pet-fighter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.pet-fighter img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.pet-fighter.flash img {
+  filter: brightness(2.2);
+}
+
+.cost-pill {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text);
 }
 .btn:active {
   transform: translateY(1px);

@@ -64,6 +64,7 @@ export interface CombatContext {
   onHearthDamaged: (dmg: number) => void;
   onBossBark: (line: string) => void;
   onCrateBroken: (x: number, y: number) => void;
+  onNetHit?: (kind: 'enemy_hit' | 'pvp_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
   chem: ChemistryContext;
 }
 
@@ -91,6 +92,10 @@ export function createPlayer(slot: number, name: string, x: number, y: number, i
     weaponIndex: 0,
     loadout: ['ashblade', 'stormsling'],
     runes: ['cinder_step'],
+    charm: null,
+    chargeRatio: 0,
+    lastElementApplied: 'none',
+    dashTrail: [],
     bladeOil: 'none',
     bladeOilTimer: 0,
     hearthBuffTimer: 0,
@@ -215,6 +220,15 @@ export function updatePlayer(
   p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
   if (p.comboResetTimer <= 0) p.comboStep = 0;
 
+  // Fade dash afterimages
+  for (let i = p.dashTrail.length - 1; i >= 0; i--) {
+    p.dashTrail[i].alpha -= dt * 4.5;
+    if (p.dashTrail[i].alpha <= 0) p.dashTrail.splice(i, 1);
+  }
+
+  // Visible Hold-Charge Heavy Stance ratio (0..1)
+  p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.24 ? clamp((input.attackChargeTime - 0.24) / 0.35, 0.15, 1) : 0;
+
   if (p.state === 'downed') {
     const livingAllies = ctx.players.filter((o) => o.id !== p.id && o.team === p.team && o.state !== 'downed');
     let beingRevived = false;
@@ -290,7 +304,8 @@ export function updatePlayer(
     p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
   const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
 
-  // Dash (i-frames + Cinder-Step + cancels recovery!)
+  // Dash (i-frames + Cinder-Step + cancels recovery + afterimage ghosts!)
+  const dashCd = p.charm === 'charm_spur' ? DASH_COOLDOWN * 0.78 : DASH_COOLDOWN;
   if (
     input.dashBuffer > 0 &&
     p.dashCooldown <= 0 &&
@@ -301,13 +316,14 @@ export function updatePlayer(
     p.stamina -= 15;
     p.state = 'dash';
     p.stateTimer = DASH_DURATION;
-    p.dashCooldown = DASH_COOLDOWN;
+    p.dashCooldown = dashCd;
     p.invulnTimer = Math.max(p.invulnTimer, DASH_IFRAMES);
     const dir = isMoving ? moveDir : normalize(p.facingX, p.facingY);
     p.facingX = dir.x;
     p.facingY = dir.y;
     p.vx = dir.x * 13.8;
     p.vy = dir.y * 13.8;
+    p.dashTrail.push({ x: p.x, y: p.y, alpha: 0.72 });
     ctx.audio.playDash();
     spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
     if (p.runes.includes('cinder_step')) {
@@ -316,7 +332,7 @@ export function updatePlayer(
     return;
   }
 
-  // Parry / Deflect
+  // Parry / Deflect (Iron-Oak Brooch widens parry window!)
   if (
     input.parryBuffer > 0 &&
     p.parryCooldown <= 0 &&
@@ -324,7 +340,7 @@ export function updatePlayer(
   ) {
     input.parryBuffer = 0;
     p.state = 'parry';
-    p.stateTimer = PARRY_WINDOW;
+    p.stateTimer = p.charm === 'charm_oak' ? PARRY_WINDOW * 1.25 : PARRY_WINDOW;
     p.parryCooldown = PARRY_COOLDOWN;
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
@@ -357,14 +373,11 @@ export function updatePlayer(
     return;
   }
 
-  // Hold-Release Charged Heavy Attack (huge poise break & elemental surge!)
+  // TRUE Hold-Charge Heavy Attack (4 unique signature weapon moves!)
   if (input.attackReleased && p.stamina >= wep.staminaCost && (p.state === 'idle' || p.state === 'move' || canComboChain)) {
-    p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.3);
-    p.state = 'attack';
-    p.attackHitApplied = false;
-    p.comboStep = 3;
-    p.comboResetTimer = 0.8;
-    p.stateTimer = wep.windup * 1.1 + wep.active + wep.recovery * 1.1;
+    p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.25);
+    p.state = 'skill';
+    p.stateTimer = 0.28;
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
       p.facingY = aimDir.y;
@@ -372,18 +385,13 @@ export function updatePlayer(
       p.facingX = moveDir.x;
       p.facingY = moveDir.y;
     }
-    if (!wep.ranged) {
-      p.vx = p.facingX * 6.5;
-      p.vy = p.facingY * 6.5;
-    }
-    ctx.texts.push({ x: p.x, y: p.y - 0.7, text: 'CHARGED!', color: '#ffe27a', life: 0.55, maxLife: 0.55, scale: 1.0 });
-    ctx.audio.playSwing(0.72);
+    executeChargedHeavy(ctx, p);
     return;
   }
 
-  // Crisp Combo Chain + Dash-Attack!
+  // Crisp Tap-Combo Chain + Dash-Attack (NEVER clashes with Hold-Charge!)
   if (
-    (input.attackBuffer > 0 || input.attackHeld) &&
+    input.attackBuffer > 0 &&
     p.stamina >= wep.staminaCost &&
     (p.state === 'idle' || p.state === 'move' || canComboChain || canDashAttack)
   ) {
@@ -470,8 +478,10 @@ export function updatePlayer(
     return;
   }
 
-  // Zero-lag responsive movement
-  const baseSpeed = p.hearthBuffTimer > 0 ? 6.2 : 5.65;
+  // Zero-lag responsive movement (Quicksilver Spur + slow walk during Charge Stance!)
+  const charmSpeed = p.charm === 'charm_spur' ? 1.16 : 1.0;
+  const chargeSlow = p.chargeRatio > 0 ? 0.58 : 1.0;
+  const baseSpeed = (p.hearthBuffTimer > 0 ? 6.2 : 5.65) * charmSpeed * chargeSlow;
   const wetSlow = isTileWet(ctx.tiles, p.x, p.y) ? 0.88 : 1.0;
   if (isMoving) {
     p.state = 'move';
@@ -516,6 +526,77 @@ export function updatePlayer(
   }
 }
 
+function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
+  const wep = getActiveWeapon(p);
+  const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
+  const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
+  const mult = (1 + upg * 0.22) * charmDmg;
+  const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
+  const angle = Math.atan2(p.facingY, p.facingX);
+  ctx.audio.playSwing(0.68);
+  ctx.onCameraShake(6.5);
+  ctx.onHitstop(0.055);
+
+  if (wep.id === 'ashblade') {
+    // SUNDER THRUST — long shield-shattering lunge!
+    p.vx = p.facingX * 11;
+    p.vy = p.facingY * 11;
+    ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'SUNDER THRUST!', color: '#ffe27a', life: 0.8, maxLife: 0.8, scale: 1.1 });
+    ctx.slashes.push({ x: p.x + p.facingX * 0.8, y: p.y + p.facingY * 0.8, angle, arc: 1.2, radius: 2.6, color: '#ffe27a', life: 0.2, maxLife: 0.2 });
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && e.team !== p.team && dist(p.x + p.facingX * 1.1, p.y + p.facingY * 1.1, e.x, e.y) <= 2.3) {
+        damageEnemy(ctx, e, Math.round(48 * mult), 90, el, p.facingX * 6, p.facingY * 6, p);
+      }
+    }
+  } else if (wep.id === 'emberknives') {
+    // BLAZING CYCLONE — 360° fiery bleed whirlwind!
+    p.vx = p.facingX * 9;
+    p.vy = p.facingY * 9;
+    ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'BLAZING CYCLONE!', color: '#ff9c2a', life: 0.8, maxLife: 0.8, scale: 1.1 });
+    ctx.slashes.push({ x: p.x, y: p.y, angle: 0, arc: Math.PI * 2, radius: 2.4, color: '#ff9c2a', life: 0.22, maxLife: 0.22 });
+    spawnHazard(ctx.chem, p.x, p.y, 1.8, 'fire', 3.5, p.team);
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 2.6) {
+        damageEnemy(ctx, e, Math.round(38 * mult), 50, 'fire', 0, 0, p);
+        e.status.bleeding = Math.max(e.status.bleeding, 5);
+      }
+    }
+  } else if (wep.id === 'halberd') {
+    // CRATER CLEAVE — massive seismic overhead smash!
+    ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'CRATER CLEAVE!', color: '#dfd9e2', life: 0.8, maxLife: 0.8, scale: 1.15 });
+    ctx.slashes.push({ x: p.x + p.facingX * 0.7, y: p.y + p.facingY * 0.7, angle, arc: 2.6, radius: 3.2, color: '#ffe07d', life: 0.22, maxLife: 0.22 });
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4) {
+        const kb = normalize(e.x - p.x, e.y - p.y);
+        damageEnemy(ctx, e, Math.round(62 * mult), 110, el, kb.x * 7, kb.y * 7, p);
+      }
+    }
+  } else {
+    // RAIL-BOLT — hyper-velocity piercing lightning lance!
+    ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'RAIL-BOLT!', color: '#96e8ff', life: 0.8, maxLife: 0.8, scale: 1.1 });
+    ctx.audio.playElement('lightning');
+    ctx.projectiles.push({
+      id: `pr_${projSeq++}`,
+      x: p.x + p.facingX * 0.5,
+      y: p.y + p.facingY * 0.5,
+      vx: p.facingX * 22,
+      vy: p.facingY * 22,
+      radius: 0.42,
+      damage: Math.round(46 * mult),
+      poiseDamage: 65,
+      element: 'lightning',
+      team: p.team,
+      ownerId: p.id,
+      life: 0.65,
+      maxLife: 0.65,
+      color: '#b0dbf5',
+      pierce: 5,
+      reflectable: true,
+      hitIds: new Set(),
+    });
+  }
+}
+
 function executePlayerAttackHit(
   ctx: CombatContext,
   p: PlayerEntity,
@@ -524,7 +605,8 @@ function executePlayerAttackHit(
 ): void {
   const wep = WEAPONS[weaponId];
   const upg = ctx.inventory.weaponUpgrades[weaponId] ?? 0;
-  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1);
+  const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
+  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1) * charmDmg;
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
 
@@ -537,14 +619,14 @@ function executePlayerAttackHit(
       vy: p.facingY * 16,
       radius: 0.3,
       damage: Math.round(wep.damage * dmgMult),
-      poiseDamage: wep.poiseDamage * (isFinisher ? 1.45 : 1),
+      poiseDamage: wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1),
       element: el,
       team: p.team,
       ownerId: p.id,
       life: 0.65,
       maxLife: 0.65,
       color: el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color,
-      pierce: isFinisher ? 2 : 0,
+      pierce: (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0),
       reflectable: true,
       hitIds: new Set(),
     });
@@ -630,6 +712,7 @@ function executePlayerAttackHit(
     const toO = Math.atan2(other.y - p.y, other.x - p.x);
     if (Math.abs(angleDiff(angle, toO)) > wep.arc * 0.55) continue;
     damagePlayer(ctx, other, Math.round(wep.damage * dmgMult * (hostile ? 0.72 : 0.35)), el, p);
+    if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, Math.round(wep.damage * dmgMult * 0.72), wep.poiseDamage, el);
     landed = true;
   }
 
@@ -820,11 +903,37 @@ export function damageEnemy(
     if (Math.random() < 0.28) {
       ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SPECTRAL VEIL (Light 3 Braziers!)', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 0.85 });
     }
-  } else if (e.kind === 'boss_vesper' && e.phase === 2 && (el === 'frost' || el === 'water')) {
-    // Exploiting cooling chemistry against Phase II Vesper triggers Thermal Overload Stagger!
-    armorMult = 1.45;
-    poiseDmg *= 2.2;
-    ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'KILN COOLED!', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 1.1 });
+  } else if (e.kind === 'boss_vesper') {
+    // BotW-style systemic story payoff: unresolved anomalies empower Vesper's Kiln Shield!
+    const unresolved =
+      (ctx.story.millPurified ? 0 : 1) +
+      (ctx.story.thornwatchReclaimed ? 0 : 1) +
+      (ctx.story.barrowUnlocked ? 0 : 1);
+    if (unresolved > 0) {
+      armorMult = Math.max(0.46, 1 - unresolved * 0.18);
+      if (Math.random() < 0.2) {
+        ctx.texts.push({ x: e.x, y: e.y - 1.1, text: `KILN WARD (${unresolved} Anomalies Left!)`, color: '#c86ef0', life: 0.9, maxLife: 0.9, scale: 0.85 });
+      }
+    }
+    if (e.phase === 2 && (el === 'frost' || el === 'water')) {
+      armorMult *= 1.45;
+      poiseDmg *= 2.2;
+      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'KILN COOLED!', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 1.1 });
+    }
+  }
+
+  // Co-op Elemental Combo bonus when multiple Wardens trigger elemental reactions!
+  if (ctx.players.length > 1 && attacker && el !== 'none') {
+    if ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0)) {
+      ctx.texts.push({ x: e.x, y: e.y - 1.05, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.1, maxLife: 1.1, scale: 1.15 });
+      ctx.inventory.embers += 8;
+      for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
+    }
+  }
+
+  // Broadcast online WebRTC enemy hits from clients to Host!
+  if (attacker && !attacker.isRemote && ctx.onNetHit) {
+    ctx.onNetHit('enemy_hit', e.id, Math.round(dmg * armorMult), poiseDmg, el);
   }
 
   if (e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {

@@ -31,7 +31,6 @@ function addSprite(
   sprites.push({ name, diffuse, emissive, ax, ay });
 }
 
-// Helper: shaded rounded body polygon/capsule with directional top-left warm rim lighting!
 function shadedEllipse(
   c: PixelCanvas,
   cx: number,
@@ -50,7 +49,7 @@ function shadedEllipse(
 }
 
 // ============================================================================
-// 1. RICH ISOMETRIC TILES + GROUND DECALS + ARCHITECTURAL PROPS
+// 1. PAINTERLY CLUSTERED ISOMETRIC TILES (ZERO TV-STATIC NOISE, 4 COBBLE VARS!)
 // ============================================================================
 function makeTile(
   name: string,
@@ -62,10 +61,9 @@ function makeTile(
   const c = new PixelCanvas(32, 24);
   c.isoDiamond(0, 0, 32, 16, topFn);
   c.isoSkirt(0, 0, 32, 16, 8, leftFn, rightFn);
-  // Subtle organic bevel along top diamond ridge
   for (let i = 0; i < 16; i++) {
-    c.px(15 - i, Math.floor(i / 2), [255, 246, 215, 22]);
-    c.px(16 + i, Math.floor(i / 2), [255, 246, 215, 11]);
+    c.px(15 - i, Math.floor(i / 2), [255, 246, 215, 16]);
+    c.px(16 + i, Math.floor(i / 2), [255, 246, 215, 8]);
   }
   let em: PixelCanvas | undefined;
   if (emissiveFn) {
@@ -76,37 +74,41 @@ function makeTile(
 }
 
 function buildTiles(): void {
-  // Lush Meadow Grass (4 organic variations with blades, clover & wildflowers)
+  // Painterly Grass (4 organic clustered meadow variants — NO raw per-pixel static!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_grass_${v}`,
       (x, y) => {
-        const n = hash2(x, y, 100 + v * 37);
-        const clump = Math.sin((x + v * 7) * 0.4) * Math.cos((y + v * 3) * 0.55);
-        if (v === 2 && n > 0.968) return PAL.autumn4;
-        if (v === 3 && n > 0.972) return PAL.cream;
-        if (clump > 0.55 && n > 0.45) return PAL.grass3;
-        if (n > 0.87) return PAL.grass4;
-        if (clump < -0.45 || n < 0.14) return PAL.grass1;
+        const cx = (x + v * 5) >> 2;
+        const cy = (y + v * 3) >> 1;
+        const patch = Math.sin(cx * 1.1 + cy * 0.8 + v * 2.1);
+        const blade = hash2(x >> 1, y >> 1, 100 + v * 29);
+        if (v === 2 && x === 14 && y === 7) return PAL.autumn4; // delicate buttercup cluster
+        if (v === 2 && x === 15 && y === 7) return PAL.autumn5;
+        if (v === 3 && x === 18 && y === 9) return PAL.cream; // tiny white clover
+        if (v === 3 && x === 19 && y === 9) return PAL.grass4;
+        if (patch > 0.55 || (blade > 0.84 && (y & 1) === 0)) return PAL.grass3;
+        if (patch < -0.52) return PAL.grass1;
         return PAL.grass2;
       },
-      (x, d) => (d < 2 ? PAL.grass0 : hash2(x, d, 11) > 0.5 ? PAL.earth2 : PAL.earth1),
-      (x, d) => (d < 2 ? PAL.inkWarm : hash2(x, d, 12) > 0.5 ? PAL.earth1 : PAL.earth0)
+      (x, d) => (d < 2 ? PAL.grass0 : hash2(x >> 1, d, 11) > 0.5 ? PAL.earth2 : PAL.earth1),
+      (x, d) => (d < 2 ? PAL.inkWarm : hash2(x >> 1, d, 12) > 0.5 ? PAL.earth1 : PAL.earth0)
     );
   }
 
-  // Autumn Leaf-Litter Meadow (3 painterly warm gold/rust variants)
+  // Painterly Autumn Birch Meadow (3 warm leaf-clump variants)
   for (let v = 0; v < 3; v++) {
     makeTile(
       `tile_autumn_${v}`,
       (x, y) => {
-        const n = hash2(x, y, 300 + v * 29);
-        const leaf = hash2(x >> 1, y >> 1, 310 + v * 17);
-        if (n > 0.91) return PAL.autumn4;
-        if (leaf > 0.72 && n > 0.45) return PAL.autumn3;
-        if (leaf > 0.48 && n > 0.4) return PAL.autumn2;
-        if (n > 0.62) return PAL.autumn1;
-        if (n < 0.2) return PAL.grass1;
+        const gx = (x + v * 3) >> 1;
+        const gy = (y + v * 5) >> 1;
+        const clump = hash2(gx, gy, 300 + v * 19);
+        const wave = Math.sin(x * 0.25 + y * 0.35 + v * 1.7);
+        if (clump > 0.86) return PAL.autumn4;
+        if (clump > 0.72) return PAL.autumn3;
+        if (clump > 0.54 || wave > 0.55) return PAL.autumn2;
+        if (wave < -0.35) return PAL.grass1;
         return PAL.grass2;
       },
       (x, d) => (d < 2 ? PAL.autumn0 : PAL.earth1),
@@ -114,16 +116,18 @@ function buildTiles(): void {
     );
   }
 
-  // Packed Frontier Dirt Road with wheel ruts & pebbles
+  // Smooth Packed Dirt Road (2 subtle sunlit frontier path variants)
   for (let v = 0; v < 2; v++) {
     makeTile(
       `tile_road_${v}`,
       (x, y) => {
-        const n = hash2(x, y, 400 + v * 23);
-        const pebble = hash2(x >> 1, y >> 1, 412 + v);
-        if (pebble > 0.92 && n > 0.5) return PAL.stone3;
-        if (n > 0.84) return PAL.earth4;
-        if (n < 0.16) return PAL.earth2;
+        const bx = (x + v * 4) >> 1;
+        const by = (y + v * 2) >> 1;
+        const h = hash2(bx, by, 401 + v * 13);
+        const rut = Math.abs(y - 8) < 2;
+        if (h > 0.9) return PAL.stone3; // smooth flat stone
+        if (h > 0.72 || rut) return PAL.earth4;
+        if (h < 0.22) return PAL.earth2;
         return PAL.earth3;
       },
       () => PAL.earth2,
@@ -131,45 +135,52 @@ function buildTiles(): void {
     );
   }
 
-  // Weathered Oakhaven Cobblestone with warm mossy mortar
-  makeTile(
-    'tile_cobble_0',
-    (x, y) => {
-      const gx = (x + ((y >> 2) & 1) * 4) % 8;
-      const gy = y % 4;
-      const moss = hash2(x, y, 512);
-      if (gx === 0 || gy === 0) return moss > 0.72 ? PAL.grass1 : PAL.stone0;
-      const n = hash2(x >> 2, y >> 2, 501);
-      if (gy === 1 && gx > 1 && gx < 6 && n > 0.45) return PAL.stone4; // sunlit top bevel!
-      if (n > 0.72) return PAL.stone3;
-      if (n < 0.24) return PAL.stone1;
-      return PAL.stone2;
-    },
-    (x, d) => (d % 3 === 0 ? PAL.stone0 : PAL.stone1),
-    () => PAL.stone0
-  );
+  // 4 Distinct Weathered Flagstone / Cobblestone Variants (ZERO repeating dot-grid wallpaper!)
+  for (let v = 0; v < 4; v++) {
+    makeTile(
+      `tile_cobble_${v}`,
+      (x, y) => {
+        // Large staggered limestone flagstones (10x5 blocks) with subtle bevel & mossy joints
+        const row = Math.floor((y + v) / 5);
+        const gx = (x + (row & 1) * 5 + v * 3) % 10;
+        const gy = (y + v) % 5;
+        const stoneSeed = hash2(Math.floor((x + (row & 1) * 5) / 10), row, 520 + v * 17);
+        if (gx === 0 || gy === 0) {
+          return v === 2 && stoneSeed > 0.55 ? PAL.grass1 : PAL.stone0;
+        }
+        // Subtle sunlit top-left stone bevel
+        if (gy === 1 && gx > 1 && gx < 8 && stoneSeed > 0.45) return PAL.stone3;
+        if (v === 3 && gx === 4 && gy === 3) return PAL.stone1; // weathered crack
+        if (stoneSeed > 0.72) return PAL.stone3;
+        if (stoneSeed < 0.24) return PAL.stone1;
+        return PAL.stone2;
+      },
+      (x, d) => (d % 4 === 0 ? PAL.stone0 : PAL.stone1),
+      () => PAL.stone0
+    );
+  }
 
-  // Tilled Soil (dry & watered)
+  // Tilled Farm Soil
   makeTile(
     'tile_soil_dry',
-    (x, y) => ((x + y * 2) % 6 < 2 ? PAL.earth1 : hash2(x, y, 601) > 0.7 ? PAL.earth3 : PAL.earth2),
+    (x, y) => ((x + y * 2) % 6 < 2 ? PAL.earth1 : (x + y * 2) % 6 === 2 ? PAL.earth3 : PAL.earth2),
     () => PAL.earth1,
     () => PAL.earth0
   );
   makeTile(
     'tile_soil_wet',
-    (x, y) => ((x + y * 2) % 6 < 2 ? PAL.earth0 : hash2(x, y, 602) > 0.75 ? PAL.earth2 : PAL.earth1),
+    (x, y) => ((x + y * 2) % 6 < 2 ? PAL.earth0 : (x + y * 2) % 6 === 2 ? PAL.earth2 : PAL.earth1),
     () => PAL.earth0,
     () => PAL.inkWarm
   );
 
-  // Shimmering Clean Water (3 animated caustic frames)
+  // Shimmering Water (3 caustic frames)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_water_${f}`,
       (x, y) => {
-        const wave = Math.sin((x + f * 5) * 0.45 + y * 0.75) + Math.cos((x - y) * 0.3 + f) * 0.35;
-        if (wave > 0.98) return PAL.frost4;
+        const wave = Math.sin((x + f * 5) * 0.4 + y * 0.7) + Math.cos((x - y) * 0.28 + f) * 0.35;
+        if (wave > 1.0) return PAL.frost4;
         if (wave > 0.65) return PAL.water4;
         if (wave > 0.25) return PAL.water3;
         if (wave < -0.45) return PAL.water1;
@@ -180,30 +191,30 @@ function buildTiles(): void {
     );
   }
 
-  // Corrupted Blackwater Mire (3 animated luminescent frames)
+  // Corrupted Blackwater Mire (3 frames)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_mire_${f}`,
       (x, y) => {
-        const n = hash2(x, y, 700 + f * 7);
+        const n = hash2(x >> 1, y >> 1, 700 + f * 7);
         const wave = Math.sin((x - f * 4) * 0.35 + y * 0.65);
-        if (n > 0.955) return PAL.mire4;
+        if (n > 0.94) return PAL.mire4;
         if (wave > 0.65) return PAL.mire3;
         if (wave < -0.3) return PAL.mire0;
         return PAL.mire1;
       },
       () => PAL.mire1,
       () => PAL.mire0,
-      (x, y) => (hash2(x, y, 700 + f * 7) > 0.955 ? PAL.mire4 : PAL.clear)
+      (x, y) => (hash2(x >> 1, y >> 1, 700 + f * 7) > 0.94 ? PAL.mire4 : PAL.clear)
     );
   }
 
   makeTile(
     'tile_mud_0',
     (x, y) => {
-      const n = hash2(x, y, 750);
-      if (n > 0.84) return PAL.mire2;
-      if (n < 0.25) return PAL.earth0;
+      const h = hash2(x >> 1, y >> 1, 750);
+      if (h > 0.82) return PAL.mire2;
+      if (h < 0.25) return PAL.earth0;
       return PAL.earth1;
     },
     () => PAL.earth1,
@@ -213,22 +224,22 @@ function buildTiles(): void {
   makeTile(
     'tile_crag_0',
     (x, y) => {
-      const n = hash2(x, y, 800);
-      if (n > 0.85) return PAL.stone3;
-      if (n < 0.2) return PAL.stone0;
+      const h = hash2(x >> 1, y >> 1, 800);
+      if (h > 0.8) return PAL.stone3;
+      if (h < 0.22) return PAL.stone0;
       return PAL.stone1;
     },
-    (x, d) => (hash2(x, d, 801) > 0.5 ? PAL.stone1 : PAL.stone0),
+    (x, d) => (hash2(x >> 1, d, 801) > 0.5 ? PAL.stone1 : PAL.stone0),
     () => PAL.inkCool
   );
 
   makeTile(
     'tile_barrow_0',
     (x, y) => {
-      const n = hash2(x, y, 850);
-      if (x === 16 || y === 8) return n > 0.45 ? PAL.frost1 : PAL.grass1;
-      if (n > 0.85) return PAL.stone4;
-      if (n < 0.2) return PAL.stone1;
+      const h = hash2(x >> 2, y >> 2, 850);
+      if (x === 16 || y === 8) return h > 0.45 ? PAL.frost1 : PAL.grass1;
+      if (h > 0.8) return PAL.stone4;
+      if (h < 0.22) return PAL.stone1;
       return PAL.stone2;
     },
     () => PAL.stone1,
@@ -238,9 +249,9 @@ function buildTiles(): void {
   makeTile(
     'tile_basalt_0',
     (x, y) => {
-      const n = hash2(x, y, 900);
-      if (n > 0.86) return PAL.stone1;
-      if (n < 0.24) return PAL.ink;
+      const h = hash2(x >> 1, y >> 1, 900);
+      if (h > 0.82) return PAL.stone1;
+      if (h < 0.22) return PAL.ink;
       return PAL.stone0;
     },
     () => PAL.inkWarm,
@@ -278,9 +289,9 @@ function buildTiles(): void {
   // Sculpted Crenellated Stone Fortress Wall (32x40)
   const wall = new PixelCanvas(32, 40);
   wall.isoDiamond(0, 2, 32, 16, (x, y) => {
-    const n = hash2(x, y, 950);
+    const n = hash2(x >> 1, y >> 1, 950);
     if (x < 4 || x > 27 || y < 3) return PAL.stone4;
-    return n > 0.7 ? PAL.stone3 : PAL.stone2;
+    return n > 0.65 ? PAL.stone3 : PAL.stone2;
   });
   wall.isoSkirt(
     0,
@@ -291,18 +302,17 @@ function buildTiles(): void {
     (x, d) => {
       if (d < 2) return PAL.stone4;
       if (d % 5 === 0 || (x + (d > 10 ? 4 : 0)) % 8 === 0) return PAL.stone0;
-      return hash2(x, d, 951) > 0.7 ? PAL.stone3 : PAL.stone2;
+      return hash2(x >> 1, d, 951) > 0.65 ? PAL.stone3 : PAL.stone2;
     },
     (x, d) => {
       if (d % 5 === 0 || (x + (d > 10 ? 4 : 0)) % 8 === 0) return PAL.ink;
-      return hash2(x, d, 952) > 0.7 ? PAL.stone2 : PAL.stone1;
+      return hash2(x >> 1, d, 952) > 0.65 ? PAL.stone2 : PAL.stone1;
     }
   );
-  // Subtle moss patches on weathered wall
-  for (let i = 0; i < 14; i++) wall.px(6 + (i * 7) % 20, 14 + (i * 5) % 14, PAL.grass1);
+  for (let i = 0; i < 12; i++) wall.px(6 + (i * 7) % 20, 14 + (i * 5) % 14, PAL.grass1);
   addSprite('tile_wall', wall, 16, 24);
 
-  // Sharpened Timber Palisade with iron cross-bands (32x38)
+  // Sharpened Timber Palisade (32x38)
   const pali = new PixelCanvas(32, 38);
   for (let i = 0; i < 8; i++) {
     const px = Math.round(2 + i * 3.5);
@@ -313,13 +323,13 @@ function buildTiles(): void {
     pali.rect(px + 2, py, 1, 21, PAL.earth1);
   }
   pali.rect(2, 19, 28, 3, PAL.earth4);
-  pali.rect(2, 20, 28, 1, PAL.stone2); // iron band
+  pali.rect(2, 20, 28, 1, PAL.stone2);
   pali.outline(PAL.inkWarm);
   addSprite('tile_palisade', pali, 16, 30);
 }
 
 // ============================================================================
-// 2. SCULPTED HEROES (4 Warden Cloak Colors × Detailed Weapon Overlays!)
+// 2. HEROES + DEDICATED PIXEL WEAPON / RUNE / CHARM UI ICONS!
 // ============================================================================
 interface HeroColors {
   cloak0: RGBA;
@@ -348,7 +358,6 @@ function drawHeroFrame(
   const cx = 18 + lean;
   const baseY = 39;
 
-  // Boots & leather greaves with stride articulation
   const stride = pose === 'run0' ? 3 : pose === 'run2' ? -3 : pose === 'dash' ? 5 : 0;
   const liftL = pose === 'run0' ? -2 : 0;
   const liftR = pose === 'run2' ? -2 : 0;
@@ -359,7 +368,6 @@ function drawHeroFrame(
   c.rect(cx + 2 - stride, baseY - 8 + liftR, 1, 5, PAL.earth3);
   c.rect(cx + 1 - stride, baseY - 2 + liftR, 3, 2, PAL.inkWarm);
 
-  // Flowing multi-layered weathered frontier cloak with ragged wind-swept hem
   const capeSway = pose === 'dash' ? -7 : pose === 'run0' || pose === 'run2' ? -3 : bob;
   for (let y = 0; y < 16; y++) {
     const spread = Math.floor(y * 0.28);
@@ -367,32 +375,27 @@ function drawHeroFrame(
     const sw = 12 + spread * 2;
     const col = y < 3 ? pal.cloak3 : y < 8 ? pal.cloak2 : y < 13 ? pal.cloak1 : pal.cloak0;
     c.rect(sx, baseY - 22 + y + bob, sw, 1, col);
-    // Warm left rim highlight
     c.px(sx, baseY - 22 + y + bob, pal.cloak3);
   }
   c.rect(cx - 6 + Math.floor(capeSway * 0.85), baseY - 7 + bob, 12, 1, pal.trim);
 
-  // Sculpted steel cuirass + leather baldric + belt pouch
   c.rect(cx - 4, baseY - 21 + bob, 8, 11, PAL.stone1);
   c.rect(cx - 3, baseY - 20 + bob, 6, 5, PAL.stone3);
-  c.rect(cx - 3, baseY - 20 + bob, 4, 2, PAL.stone4); // specular chest rim
-  c.line(cx - 4, baseY - 20 + bob, cx + 3, baseY - 12 + bob, PAL.earth3); // diagonal strap
+  c.rect(cx - 3, baseY - 20 + bob, 4, 2, PAL.stone4);
+  c.line(cx - 4, baseY - 20 + bob, cx + 3, baseY - 12 + bob, PAL.earth3);
   c.rect(cx - 5, baseY - 12 + bob, 10, 2, PAL.earth2);
   c.px(cx, baseY - 12 + bob, pal.trim);
 
-  // Glowing Belt Hearth-Lantern (diegetic signature!)
   c.rect(cx - 7, baseY - 13 + bob, 3, 5, PAL.gold1);
   c.rect(cx - 6, baseY - 12 + bob, 2, 3, PAL.fire4);
   em.rect(cx - 6, baseY - 12 + bob, 2, 3, PAL.fire3);
 
-  // Sculpted layered pauldrons + scarf collar
   shadedEllipse(c, cx - 5, baseY - 21 + bob, 3, 2.5, pal.cloak0, pal.cloak2, pal.cloak3);
   shadedEllipse(c, cx + 5, baseY - 21 + bob, 3, 2.5, pal.cloak0, pal.cloak2, pal.cloak3);
   c.rect(cx - 4, baseY - 23 + bob, 8, 2, pal.trim);
 
-  // Sculpted Ranger Hood + Expressive Face
   shadedEllipse(c, cx, baseY - 27 + bob, 5, 5, pal.cloak0, pal.cloak1, pal.cloak2, pal.cloak3);
-  c.px(cx - 2, baseY - 32 + bob, pal.cloak2); // hood tip
+  c.px(cx - 2, baseY - 32 + bob, pal.cloak2);
   if (!facingUp) {
     c.rect(cx - 3, baseY - 28 + bob, 6, 5, PAL.skin1);
     c.rect(cx - 2, baseY - 27 + bob, 5, 3, PAL.skin2);
@@ -404,32 +407,18 @@ function drawHeroFrame(
     c.rect(cx - 2, baseY - 24 + bob, 4, 2, pal.trim);
   }
 
-  // Dynamic Weapon / Buckler Pose
   if (pose === 'guard') {
     c.rect(cx + 4, baseY - 24 + bob, 5, 13, PAL.stone4);
     c.rect(cx + 5, baseY - 23 + bob, 3, 11, PAL.frost3);
     c.rect(cx + 6, baseY - 22 + bob, 1, 9, PAL.frost4);
     em.rect(cx + 5, baseY - 22 + bob, 3, 9, PAL.frost3);
-  } else if (pose === 'atk1') {
-    // Sweeping steel blade + glowing motion edge
-    c.line(cx + 5, baseY - 17, cx + 17, baseY - 25, PAL.stone5);
-    c.line(cx + 5, baseY - 16, cx + 17, baseY - 24, PAL.fire4);
-    c.line(cx + 5, baseY - 15, cx + 15, baseY - 22, PAL.fire2);
-    em.line(cx + 6, baseY - 16, cx + 17, baseY - 24, PAL.fire3);
-  } else if (pose === 'atk0') {
-    c.line(cx - 5, baseY - 20, cx - 14, baseY - 32, PAL.stone4);
-    c.line(cx - 6, baseY - 20, cx - 15, baseY - 32, PAL.stone5);
-  } else {
-    c.line(cx + 6, baseY - 15 + bob, cx + 13, baseY - 25 + bob, PAL.stone4);
-    c.line(cx + 6, baseY - 16 + bob, cx + 12, baseY - 25 + bob, PAL.stone5);
-    c.rect(cx + 5, baseY - 16 + bob, 3, 2, PAL.gold2);
   }
 
   c.outline(PAL.ink);
   return { diffuse: c, emissive: em };
 }
 
-function buildHeroes(): void {
+function buildHeroesAndIcons(): void {
   const poses: Array<'idle0' | 'idle1' | 'run0' | 'run1' | 'run2' | 'run3' | 'atk0' | 'atk1' | 'dash' | 'guard'> = [
     'idle0',
     'idle1',
@@ -452,10 +441,86 @@ function buildHeroes(): void {
       addSprite(`hero${idx}_nw_${pose}`, up.diffuse.flipX(), 18, 39, up.emissive.flipX());
     }
   });
+
+  // ---- BESPOKE PIXEL-ART WEAPON ICONS (24x24 — rendered in Forge AND in-hand on Heroes!) ----
+  // 1. Ashblade (gilded frontier broadsword with ember fuller)
+  {
+    const c = new PixelCanvas(24, 24);
+    const em = new PixelCanvas(24, 24);
+    c.line(5, 19, 19, 5, PAL.stone4);
+    c.line(6, 19, 20, 5, PAL.stone5);
+    c.line(5, 18, 18, 5, PAL.stone3);
+    c.line(9, 15, 16, 8, PAL.fire3); // ember fuller!
+    em.line(10, 14, 16, 8, PAL.fire4);
+    c.line(4, 14, 10, 20, PAL.gold2); // crossguard
+    c.line(5, 14, 10, 19, PAL.gold3);
+    c.line(3, 21, 7, 17, PAL.earth2); // leather grip
+    c.rect(2, 20, 2, 2, PAL.gold3); // pommel
+    c.outline(PAL.ink);
+    addSprite('icon_ashblade', c, 12, 12, em);
+  }
+
+  // 2. Twin Ember-Knives (crossed glowing heated daggers!)
+  {
+    const c = new PixelCanvas(24, 24);
+    const em = new PixelCanvas(24, 24);
+    c.line(5, 18, 17, 6, PAL.fire2);
+    c.line(6, 18, 18, 6, PAL.fire4);
+    c.line(19, 18, 7, 6, PAL.fire2);
+    c.line(18, 18, 6, 6, PAL.fire4);
+    em.line(9, 14, 17, 6, PAL.fire3);
+    em.line(15, 14, 7, 6, PAL.fire3);
+    c.rect(4, 17, 3, 3, PAL.earth3);
+    c.rect(17, 17, 3, 3, PAL.earth3);
+    c.outline(PAL.ink);
+    addSprite('icon_emberknives', c, 12, 12, em);
+  }
+
+  // 3. Warden Halberd (long polearm with crescent axe-head & steel spear tip!)
+  {
+    const c = new PixelCanvas(24, 24);
+    c.line(4, 20, 18, 6, PAL.earth3);
+    c.line(5, 20, 19, 6, PAL.earth4);
+    c.line(17, 7, 21, 3, PAL.stone5); // spear spike
+    c.ellipse(14, 8, 4.5, 3, PAL.stone4);
+    c.ellipse(15, 7, 3, 2, PAL.stone5);
+    c.line(16, 10, 20, 13, PAL.stone3); // back beak
+    c.outline(PAL.ink);
+    addSprite('icon_halberd', c, 12, 12);
+  }
+
+  // 4. Storm-Sling (runic twin-stick crossbow with crackling blue lightning bolt!)
+  {
+    const c = new PixelCanvas(24, 24);
+    const em = new PixelCanvas(24, 24);
+    c.line(5, 19, 17, 7, PAL.earth3); // stock
+    c.line(7, 7, 17, 17, PAL.stone3); // steel bow limbs
+    c.line(8, 7, 17, 16, PAL.stone4);
+    c.line(7, 7, 10, 14, PAL.frost3); // bowstring
+    c.line(17, 17, 10, 14, PAL.frost3);
+    c.line(10, 14, 20, 4, PAL.frost4); // lightning bolt!
+    em.line(12, 12, 20, 4, PAL.frost4);
+    c.outline(PAL.ink);
+    addSprite('icon_stormsling', c, 12, 12, em);
+  }
+
+  // ---- BESPOKE CHARM & RUNE ICONS ----
+  const mkOrb = (name: string, c0: RGBA, c1: RGBA, c2: RGBA) => {
+    const c = new PixelCanvas(20, 20);
+    const em = new PixelCanvas(20, 20);
+    shadedEllipse(c, 10, 10, 6.5, 6.5, c0, c1, c2, PAL.white);
+    em.ellipse(10, 10, 4, 4, c2);
+    c.outline(PAL.ink);
+    addSprite(name, c, 10, 10, em);
+  };
+  mkOrb('icon_charm_ember', PAL.fire0, PAL.fire2, PAL.fire4);
+  mkOrb('icon_charm_oak', PAL.grass0, PAL.grass2, PAL.grass4);
+  mkOrb('icon_charm_spur', PAL.gold0, PAL.gold2, PAL.gold3);
+  mkOrb('icon_charm_storm', PAL.frost0, PAL.frost2, PAL.frost4);
 }
 
 // ============================================================================
-// 3. SCULPTED DARK-FANTASY ENEMIES & 4 TOWERING BOSSES (Zero Boxy Shapes!)
+// 3. ENEMIES & 4 TOWERING SCULPTED BOSSES
 // ============================================================================
 function buildEnemies(): void {
   const mkPair = (
@@ -475,39 +540,32 @@ function buildEnemies(): void {
     }
   };
 
-  // 1. Ash-Hound (sculpted feral predator with bristling charcoal mane & glowing ember spine)
   mkPair('enemy_hound', (f, c, em) => {
     const hop = f === 1 ? -2 : 0;
     shadedEllipse(c, 16, 28 + hop, 9, 5, PAL.inkWarm, PAL.stone0, PAL.stone2);
-    // Haunch + muscular forelegs
     c.line(10, 30 + hop, 8 + f * 3, 38, PAL.stone0);
     c.line(11, 30 + hop, 9 + f * 3, 38, PAL.stone1);
     c.line(21, 30 + hop, 23 - f * 3, 38, PAL.stone0);
     c.line(22, 30 + hop, 24 - f * 3, 38, PAL.stone2);
-    // Bristling ember ridge
     for (let x = 11; x <= 20; x += 3) {
       c.px(x, 22 + hop, PAL.fire2);
       em.px(x, 22 + hop, PAL.fire3);
     }
-    // Wolf head, pointed ears, snarling jaw
     shadedEllipse(c, 25, 23 + hop, 4.5, 4, PAL.stone0, PAL.stone1, PAL.stone3);
     c.line(22, 19 + hop, 21, 15 + hop, PAL.stone2);
     c.line(25, 19 + hop, 26, 15 + hop, PAL.stone2);
     c.rect(28, 23 + hop, 4, 2, PAL.stone1);
-    c.px(29, 25 + hop, PAL.cream); // fang
+    c.px(29, 25 + hop, PAL.cream);
     c.px(26, 22 + hop, PAL.fire4);
     em.px(26, 22 + hop, PAL.fire4);
-    // Whip-like flame tail
     c.line(7, 27 + hop, 3, 21 + hop, PAL.fire1);
     c.line(6, 26 + hop, 3, 20 + hop, PAL.fire3);
     em.ellipse(3, 20 + hop, 2, 2, PAL.fire3);
   });
 
-  // 2. Mire-Stalker (hunched amphibious bog horror with luminescent poison pods & long claws)
   mkPair('enemy_mire', (f, c, em) => {
     const b = f;
     shadedEllipse(c, 17, 27 + b, 8.5, 8, PAL.mire0, PAL.mire1, PAL.mire2, PAL.mire3);
-    // Hunched spiny dorsal ridge + glowing toxin sacs
     for (const [sx, sy] of [
       [12, 20],
       [17, 18],
@@ -516,33 +574,27 @@ function buildEnemies(): void {
       shadedEllipse(c, sx, sy + b, 3, 2.5, PAL.mire1, PAL.mire3, PAL.mire4);
       em.ellipse(sx, sy + b, 2, 1.5, PAL.mire4);
     }
-    // Webbed legs & hooked claws
     c.rect(10, 32, 3, 7, PAL.mire0);
     c.rect(21, 32, 3, 7, PAL.mire0);
     c.line(24, 28 + b, 30, 32 - f * 2, PAL.mire2);
     c.px(31, 31 - f * 2, PAL.cream);
-    // Jaw & 3 glowing amber bog eyes
     c.px(22, 26 + b, PAL.fire4);
     c.px(25, 26 + b, PAL.fire4);
     em.px(22, 26 + b, PAL.fire4);
     em.px(25, 26 + b, PAL.fire4);
   });
 
-  // 3. Covenant Vanguard (sculpted gothic iron knight with crested greathelm, kite shield & poleaxe)
   mkPair('enemy_vanguard', (f, c, em) => {
     const b = f;
-    // Armored greaves
     c.rect(12, 30, 4, 9, PAL.stone0);
     c.rect(13, 30, 2, 8, PAL.stone2);
     c.rect(19, 30, 4, 9, PAL.stone0);
     c.rect(20, 30, 2, 8, PAL.stone2);
-    // Tattered crimson tabard + dark steel plate
     c.rect(11, 16 + b, 13, 15, PAL.stone0);
     c.rect(12, 17 + b, 11, 8, PAL.stone2);
-    c.rect(13, 17 + b, 7, 3, PAL.stone4); // chest sheen
+    c.rect(13, 17 + b, 7, 3, PAL.stone4);
     c.rect(14, 24 + b, 7, 8, PAL.crimson1);
     c.rect(16, 25 + b, 3, 6, PAL.gold2);
-    // Sculpted pauldrons & horned greathelm
     shadedEllipse(c, 10, 18 + b, 4, 3.5, PAL.stone0, PAL.stone2, PAL.stone4);
     shadedEllipse(c, 24, 18 + b, 4, 3.5, PAL.stone0, PAL.stone2, PAL.stone4);
     shadedEllipse(c, 17, 11 + b, 4.5, 5, PAL.stone0, PAL.stone2, PAL.stone4);
@@ -550,116 +602,94 @@ function buildEnemies(): void {
     em.rect(15, 11 + b, 5, 1, PAL.fire4);
     c.line(13, 9 + b, 9, 4 + b, PAL.stone4);
     c.line(21, 9 + b, 25, 4 + b, PAL.stone4);
-    // Ornate kite tower shield
     c.rect(21, 16 + b, 8, 16, PAL.stone3);
     c.rect(22, 17 + b, 6, 14, PAL.crimson0);
     c.rect(23, 18 + b, 4, 10, PAL.crimson2);
     c.line(25, 18 + b, 25, 30 + b, PAL.gold3);
-    // Tall iron poleaxe
     c.line(9, 37, 6, 4 + b, PAL.earth3);
     c.rect(3, 5 + b, 6, 6, PAL.stone4);
     c.rect(3, 5 + b, 2, 6, PAL.stone5);
   });
 
-  // 4. Covenant Flanker (crouched lithe assassin with flowing scarf, curved steel sabers & glowing mask!)
   mkPair('enemy_flanker', (f, c, em) => {
     const st = f === 1 ? 3 : -1;
-    // Agile crouching legs
     c.line(14, 29, 11 + st, 39, PAL.stone0);
     c.line(15, 29, 12 + st, 39, PAL.stone1);
     c.line(20, 29, 23 - st, 39, PAL.stone0);
     c.line(21, 29, 24 - st, 39, PAL.stone2);
-    // Tapered leather jerkin + fluttering crimson scarf!
     shadedEllipse(c, 18, 22, 6, 7.5, PAL.crimson0, PAL.crimson1, PAL.crimson2);
-    c.rect(14, 24, 8, 2, PAL.earth3); // sash
+    c.rect(14, 24, 8, 2, PAL.earth3);
     c.line(13, 17, 6, 20 + f * 2, PAL.crimson2);
     c.line(13, 18, 5, 22 + f * 2, PAL.crimson1);
-    // Pointed hood + iron beak mask with glowing eyes
     shadedEllipse(c, 19, 13, 4.5, 4.5, PAL.stone0, PAL.stone1, PAL.stone3);
-    c.rect(17, 13, 5, 3, PAL.stone4); // iron face mask
+    c.rect(17, 13, 5, 3, PAL.stone4);
     c.px(20, 14, PAL.fire4);
     em.px(20, 14, PAL.fire4);
-    // Twin gleaming curved blades
     c.line(23, 23, 33, 16 - f * 3, PAL.stone4);
     c.line(23, 22, 33, 15 - f * 3, PAL.stone5);
     c.line(12, 24, 4, 29 + f * 2, PAL.stone4);
     c.line(12, 23, 4, 28 + f * 2, PAL.stone5);
   });
 
-  // 5. Covenant Arbalest (sculpted witch-hunter silhouette: wide buckled hat, trench coat & heavy crossbow)
   mkPair('enemy_arbalest', (f, c, em) => {
     const b = f;
     c.rect(13, 31, 3, 8, PAL.earth0);
     c.rect(19, 31, 3, 8, PAL.earth1);
-    // Flared leather trenchcoat
     for (let y = 0; y < 16; y++) {
       const sp = Math.floor(y * 0.2);
       c.rect(13 - sp, 17 + y + b, 10 + sp * 2, 1, y < 5 ? PAL.earth3 : PAL.earth2);
     }
-    c.rect(14, 18 + b, 8, 5, PAL.crimson1); // shoulder mantle
-    // Wide-brimmed frontier hunter hat + face
+    c.rect(14, 18 + b, 8, 5, PAL.crimson1);
     c.rect(14, 12 + b, 7, 5, PAL.skin1);
     c.px(19, 14 + b, PAL.ink);
     c.rect(9, 11 + b, 18, 2, PAL.earth1);
     c.rect(13, 6 + b, 10, 5, PAL.earth2);
-    c.rect(13, 10 + b, 10, 1, PAL.gold2); // hat buckle band
-    // Heavy iron arbalest + glowing incendiary bolt!
+    c.rect(13, 10 + b, 10, 1, PAL.gold2);
     c.rect(20, 21 + b, 12, 3, PAL.earth4);
     c.rect(26, 16 + b, 2, 12, PAL.stone4);
     c.rect(31, 21 + b, 3, 2, PAL.fire4);
     em.rect(31, 21 + b, 3, 2, PAL.fire4);
   });
 
-  // 6. Cinder-Acolyte (hovering tattered cultist in layered violet vestments, brass censer & arcane runes!)
   mkPair('enemy_acolyte', (f, c, em) => {
     const fl = f === 1 ? -2 : 0;
-    // Layered fluttering tattered robe hems
     for (let y = 0; y < 19; y++) {
       const sp = Math.floor(y * 0.25);
       const col = y < 5 ? PAL.blight2 : y < 12 ? PAL.blight1 : PAL.blight0;
       c.rect(14 - sp, 16 + y + fl, 8 + sp * 2, 1, col);
     }
-    // Gold rune stole down center
     c.rect(16, 17 + fl, 4, 14, PAL.gold1);
     c.rect(17, 18 + fl, 2, 12, PAL.blight3);
     em.rect(17, 20 + fl, 2, 8, PAL.blight3);
-    // Sculpted pointed cowl + dark void face + twin glowing runes
     shadedEllipse(c, 18, 11 + fl, 5, 5.5, PAL.blight0, PAL.blight1, PAL.blight2);
     c.ellipse(18, 12 + fl, 3, 3.5, PAL.ink);
     c.px(17, 11 + fl, PAL.blight4);
     c.px(20, 11 + fl, PAL.blight4);
     em.px(17, 11 + fl, PAL.blight4);
     em.px(20, 11 + fl, PAL.blight4);
-    // Twisted gnarled staff + blazing violet censer orb
     c.line(26, 35 + fl, 28, 10 + fl, PAL.earth3);
     shadedEllipse(c, 28, 9 + fl, 4, 4, PAL.blight1, PAL.blight3, PAL.blight4);
     em.ellipse(28, 9 + fl, 3.5, 3.5, PAL.blight4);
   });
 
-  // 7. Thorn-Brute (hulking mossy forest-iron colossus with asymmetrical horned pauldron & spiked log club!)
   mkPair(
     'enemy_brute',
     (f, c, em) => {
       const b = f;
-      // Heavy tree-trunk legs
       c.rect(13, 35, 7, 12, PAL.earth1);
       c.rect(14, 35, 3, 10, PAL.earth2);
       c.rect(25, 35, 7, 12, PAL.earth1);
       c.rect(26, 35, 3, 10, PAL.earth2);
-      // Massive hunched mossy torso + strapped iron plates
       shadedEllipse(c, 23, 25 + b, 13, 12, PAL.earth0, PAL.earth2, PAL.earth3);
-      shadedEllipse(c, 20, 18 + b, 11, 7, PAL.grass0, PAL.grass2, PAL.grass3); // mossy hunched shoulders
-      c.line(14, 20 + b, 30, 32 + b, PAL.stone3); // iron chain across chest
-      // Spiked iron pauldron
+      shadedEllipse(c, 20, 18 + b, 11, 7, PAL.grass0, PAL.grass2, PAL.grass3);
+      c.line(14, 20 + b, 30, 32 + b, PAL.stone3);
       shadedEllipse(c, 12, 20 + b, 5, 5, PAL.stone0, PAL.stone2, PAL.stone4);
       c.line(10, 16 + b, 7, 11 + b, PAL.stone5);
-      // Brutal iron-masked head sunken between shoulders
       shadedEllipse(c, 25, 16 + b, 5.5, 5, PAL.stone0, PAL.stone2, PAL.stone4);
       c.px(24, 16 + b, PAL.fire4);
       c.px(28, 16 + b, PAL.fire4);
       em.px(24, 16 + b, PAL.fire4);
       em.px(28, 16 + b, PAL.fire4);
-      // Colossal iron-banded greatclub
       c.rect(34, 12 + b, 6, 30, PAL.earth2);
       c.rect(35, 12 + b, 3, 28, PAL.earth3);
       c.rect(33, 13 + b, 8, 5, PAL.stone3);
@@ -672,7 +702,6 @@ function buildEnemies(): void {
     48
   );
 
-  // 8. Spectral Warden (ancient Barrow frost-knight with translucent tattered cloak & glowing runeblade)
   mkPair('enemy_spectral', (f, c, em) => {
     const fl = f === 1 ? -2 : 0;
     for (let y = 0; y < 18; y++) {
@@ -691,7 +720,6 @@ function buildEnemies(): void {
     em.line(26, 28 + fl, 32, 7 + fl, PAL.frost4);
   });
 
-  // 9. Graceful Birch Stag (ambient woodland wildlife!)
   mkPair('wildlife_stag', (f, c) => {
     const st = f * 2;
     shadedEllipse(c, 16, 26, 8, 4.5, PAL.earth1, PAL.earth3, PAL.earth4);
@@ -704,22 +732,19 @@ function buildEnemies(): void {
     c.line(21, 9, 18, 8, PAL.earth5);
     c.line(27, 9, 30, 8, PAL.earth5);
     c.px(26, 15, PAL.ink);
-    c.px(8, 25, PAL.cream); // white tail tuft
+    c.px(8, 25, PAL.cream);
   });
 
-  // ---- 4 TOWERING SCULPTED BOSSES (68x74) ----
-  // Boss 1: Mire-Matriarch (bog leviathan with glowing luminescent spore crown & dripping maw)
+  // Bosses
   mkPair(
     'boss_matriarch',
     (f, c, em) => {
       const b = f * 2;
       shadedEllipse(c, 32, 42 + b, 22, 16, PAL.mire0, PAL.mire1, PAL.mire2, PAL.mire3);
-      // Heavy clawed bog legs
       c.rect(13, 50, 8, 14, PAL.mire0);
       c.rect(15, 50, 4, 12, PAL.mire1);
       c.rect(42, 50, 9, 14, PAL.mire0);
       c.rect(44, 50, 4, 12, PAL.mire1);
-      // Glowing venomous spore blisters across carapace
       for (const [px, py, r] of [
         [20, 30, 5],
         [31, 24, 5.5],
@@ -729,7 +754,6 @@ function buildEnemies(): void {
         shadedEllipse(c, px, py + b, r, r * 0.85, PAL.mire1, PAL.mire3, PAL.mire4, PAL.fire5);
         em.ellipse(px, py + b, r * 0.7, r * 0.6, PAL.mire4);
       }
-      // Horned skull maw + fangs + 4 burning eyes
       shadedEllipse(c, 48, 40 + b, 11, 9, PAL.mire0, PAL.mire1, PAL.mire2);
       c.line(44, 32 + b, 53, 18 + b, PAL.earth5);
       c.line(39, 30 + b, 45, 16 + b, PAL.earth5);
@@ -744,17 +768,14 @@ function buildEnemies(): void {
     65
   );
 
-  // Boss 2: Captain Vaelen (gilded dark-plate commander with billowing crimson cloak, winged helm & flaming greatsword!)
   mkPair(
     'boss_vaelen',
     (f, c, em) => {
       const b = f;
-      // Billowing torn commander cape
       for (let y = 0; y < 38; y++) {
         const sp = Math.floor(y * 0.35);
         c.rect(20 - sp, 22 + y + b, 26 + sp * 2, 1, y < 10 ? PAL.crimson2 : y < 24 ? PAL.crimson1 : PAL.crimson0);
       }
-      // Armored legs + sculpted cuirass + gilded pauldrons
       c.rect(23, 46, 7, 18, PAL.stone0);
       c.rect(25, 46, 3, 16, PAL.stone3);
       c.rect(36, 46, 7, 18, PAL.stone0);
@@ -764,12 +785,10 @@ function buildEnemies(): void {
       c.rect(31, 25 + b, 4, 18, PAL.gold2);
       shadedEllipse(c, 19, 27 + b, 6.5, 5.5, PAL.stone0, PAL.gold1, PAL.gold3);
       shadedEllipse(c, 47, 27 + b, 6.5, 5.5, PAL.stone0, PAL.gold1, PAL.gold3);
-      // Winged commander helm
       shadedEllipse(c, 33, 17 + b, 6.5, 7, PAL.stone0, PAL.stone2, PAL.stone4);
       c.rect(30, 7 + b, 6, 8, PAL.crimson2);
       c.rect(29, 17 + b, 8, 2, PAL.fire4);
       em.rect(29, 17 + b, 8, 2, PAL.fire4);
-      // Flaming Greatsword held high!
       c.line(48, 44 + b, 64, 8 + b, PAL.stone5);
       c.line(49, 44 + b, 65, 8 + b, PAL.fire3);
       c.line(50, 44 + b, 66, 8 + b, PAL.fire2);
@@ -780,7 +799,6 @@ function buildEnemies(): void {
     65
   );
 
-  // Boss 3: Barrow Revenant (ancient floating lich-king in sculpted frost-plate, jagged gold crown & orbiting ice shards!)
   mkPair(
     'boss_revenant',
     (f, c, em) => {
@@ -790,7 +808,6 @@ function buildEnemies(): void {
         c.rect(22 - sp, 24 + y + fl, 24 + sp * 2, 1, y < 10 ? PAL.frost2 : y < 22 ? PAL.frost1 : PAL.frost0);
       }
       shadedEllipse(c, 34, 34 + fl, 11, 10, PAL.frost0, PAL.frost1, PAL.frost3);
-      // Crowned spectral visage
       shadedEllipse(c, 34, 17 + fl, 7.5, 8, PAL.frost1, PAL.frost2, PAL.frost4);
       c.rect(26, 7 + fl, 3, 7, PAL.gold2);
       c.rect(32, 4 + fl, 4, 10, PAL.gold3);
@@ -799,7 +816,6 @@ function buildEnemies(): void {
       c.rect(36, 16 + fl, 3, 2, PAL.frost4);
       em.rect(29, 16 + fl, 3, 2, PAL.frost4);
       em.rect(36, 16 + fl, 3, 2, PAL.frost4);
-      // Orbiting runic frost crystal shards!
       for (const [cx, cy] of [
         [10, 24 - fl],
         [58, 28 + fl],
@@ -814,12 +830,10 @@ function buildEnemies(): void {
     65
   );
 
-  // Boss 4: Vesper, the Cinder-Architect (obsidian-and-brass Furnace Sovereign with molten furnace wings & glowing heart!)
   mkPair(
     'boss_vesper',
     (f, c, em) => {
       const fl = f === 1 ? -2 : 0;
-      // Articulated brass-and-fire furnace wings
       for (let w = 0; w < 3; w++) {
         c.line(20, 30 + w * 5 + fl, 4 + w * 2, 12 + w * 8 + fl, PAL.gold2);
         c.line(20, 31 + w * 5 + fl, 4 + w * 2, 13 + w * 8 + fl, PAL.fire3);
@@ -828,18 +842,15 @@ function buildEnemies(): void {
         em.line(18, 30 + w * 5 + fl, 5 + w * 2, 13 + w * 8 + fl, PAL.fire3);
         em.line(50, 30 + w * 5 + fl, 63 - w * 2, 13 + w * 8 + fl, PAL.fire3);
       }
-      // Sculpted obsidian sovereign robe
       for (let y = 0; y < 40; y++) {
         const sp = Math.floor(y * 0.32);
         c.rect(22 - sp, 24 + y + fl, 24 + sp * 2, 1, y < 12 ? PAL.stone0 : PAL.inkWarm);
       }
       c.rect(22, 24 + fl, 24, 5, PAL.gold2);
       c.rect(24, 24 + fl, 20, 2, PAL.gold3);
-      // Exposed Furnace-Heart Core in ribcage!
       shadedEllipse(c, 34, 38 + fl, 7, 8, PAL.fire1, PAL.fire2, PAL.fire4, PAL.fire5);
       em.ellipse(34, 38 + fl, 6.5, 7.5, PAL.fire3);
       em.ellipse(34, 38 + fl, 3.5, 4.5, PAL.fire5);
-      // Radiant Brass Architect Mask + Halo
       c.ellipse(34, 15 + fl, 11, 11, PAL.gold1);
       c.ellipse(34, 15 + fl, 9, 9, PAL.inkWarm);
       shadedEllipse(c, 34, 16 + fl, 7, 8, PAL.gold1, PAL.gold2, PAL.gold3, PAL.fire5);
@@ -847,7 +858,6 @@ function buildEnemies(): void {
       c.rect(36, 15 + fl, 3, 2, PAL.blight4);
       em.rect(30, 15 + fl, 3, 2, PAL.blight4);
       em.rect(36, 15 + fl, 3, 2, PAL.blight4);
-      // Kiln Scepter Staff
       c.line(54, 58 + fl, 58, 12 + fl, PAL.gold2);
       shadedEllipse(c, 58, 10 + fl, 5.5, 5.5, PAL.blight1, PAL.blight3, PAL.fire4);
       em.ellipse(58, 10 + fl, 5, 5, PAL.fire4);
@@ -859,19 +869,16 @@ function buildEnemies(): void {
 }
 
 // ============================================================================
-// 4. ADORABLE HEARTH-KIN COMPANIONS (4 Species × Base & Apex Evolved!)
+// 4. PETS & NPCS
 // ============================================================================
-function buildPets(): void {
-  const mkPet = (
-    name: string,
-    drawFn: (f: number, evolved: boolean, c: PixelCanvas, em: PixelCanvas) => void
-  ) => {
-    for (const evolved of [false, true]) {
-      const suf = evolved ? '_apex' : '';
+function buildPetsAndNPCs(): void {
+  const mkPet = (name: string, drawFn: (f: number, ev: boolean, c: PixelCanvas, em: PixelCanvas) => void) => {
+    for (const ev of [false, true]) {
+      const suf = ev ? '_apex' : '';
       for (let f = 0; f < 2; f++) {
         const c = new PixelCanvas(28, 28);
         const em = new PixelCanvas(28, 28);
-        drawFn(f, evolved, c, em);
+        drawFn(f, ev, c, em);
         c.outline(PAL.inkWarm);
         addSprite(`pet_${name}${suf}_r_${f}`, c, 14, 24, em);
         addSprite(`pet_${name}${suf}_l_${f}`, c.flipX(), 14, 24, em.flipX());
@@ -956,12 +963,8 @@ function buildPets(): void {
       em.px(10, 10 + hop, PAL.fire4);
     }
   });
-}
 
-// ============================================================================
-// 5. EXPRESSIVE NPCS (Bram, Mira, Old Orin, Pip)
-// ============================================================================
-function buildNPCs(): void {
+  // NPCs
   const mkNpc = (name: string, fn: (f: number, c: PixelCanvas, em: PixelCanvas) => void) => {
     for (let f = 0; f < 2; f++) {
       const c = new PixelCanvas(36, 44);
@@ -977,22 +980,24 @@ function buildNPCs(): void {
     c.rect(12, 30, 4, 9, PAL.earth1);
     c.rect(19, 30, 4, 9, PAL.earth1);
     shadedEllipse(c, 18, 22 + b, 8, 9, PAL.earth1, PAL.earth2, PAL.earth3);
-    c.rect(12, 16 + b, 12, 5, PAL.skin1); // broad muscular arms
+    c.rect(12, 16 + b, 12, 5, PAL.skin1);
     shadedEllipse(c, 18, 12 + b, 5, 5, PAL.skin0, PAL.skin2, PAL.skin3);
-    c.rect(13, 14 + b, 10, 5, PAL.stone3); // lush forged grey beard
-    c.rect(14, 11 + b, 4, 2, PAL.ink); // eyepatch
+    c.rect(13, 14 + b, 10, 5, PAL.stone3);
+    c.rect(14, 11 + b, 4, 2, PAL.ink);
     c.px(20, 11 + b, PAL.ink);
-    c.line(25, 26 + b, 30, 15 + b, PAL.earth3);
-    c.rect(28, 13 + b, 6, 4, PAL.stone4);
-    em.rect(29, 14 + b, 2, 2, PAL.fire3);
+    // Animated forging hammer raise/strike!
+    c.line(25, 26 + b, 30, (f === 0 ? 14 : 21) + b, PAL.earth3);
+    c.rect(28, (f === 0 ? 12 : 19) + b, 6, 4, PAL.stone4);
+    em.rect(29, (f === 0 ? 13 : 20) + b, 2, 2, PAL.fire3);
   });
 
   mkNpc('mira', (f, c) => {
     const b = f;
     c.rect(14, 30, 3, 9, PAL.earth1);
     c.rect(19, 30, 3, 9, PAL.earth1);
-    for (let y = 0; y < 15; y++) c.rect(13 - Math.floor(y * 0.15), 17 + y + b, 10 + Math.floor(y * 0.3), 1, y < 5 ? PAL.cobalt2 : PAL.cobalt1);
-    c.line(13, 18 + b, 22, 27 + b, PAL.earth4); // leather satchel strap
+    for (let y = 0; y < 15; y++)
+      c.rect(13 - Math.floor(y * 0.15), 17 + y + b, 10 + Math.floor(y * 0.3), 1, y < 5 ? PAL.cobalt2 : PAL.cobalt1);
+    c.line(13, 18 + b, 22, 27 + b, PAL.earth4);
     shadedEllipse(c, 18, 12 + b, 5, 5, PAL.autumn1, PAL.autumn2, PAL.autumn3);
     c.rect(15, 11 + b, 6, 4, PAL.skin2);
     c.px(16, 12 + b, PAL.ink);
@@ -1004,7 +1009,8 @@ function buildNPCs(): void {
 
   mkNpc('orin', (f, c, em) => {
     const b = f;
-    for (let y = 0; y < 21; y++) c.rect(13 - Math.floor(y * 0.15), 18 + y + b, 10 + Math.floor(y * 0.3), 1, y < 7 ? PAL.autumn1 : PAL.earth2);
+    for (let y = 0; y < 21; y++)
+      c.rect(13 - Math.floor(y * 0.15), 18 + y + b, 10 + Math.floor(y * 0.3), 1, y < 7 ? PAL.autumn1 : PAL.earth2);
     c.rect(16, 19 + b, 4, 17, PAL.gold2);
     shadedEllipse(c, 18, 12 + b, 5, 5, PAL.skin1, PAL.skin2, PAL.skin3);
     c.rect(14, 14 + b, 8, 6, PAL.cream);
@@ -1021,7 +1027,7 @@ function buildNPCs(): void {
     c.rect(19, 32, 2, 7, PAL.earth1);
     shadedEllipse(c, 18, 27 + b, 5, 6, PAL.grass1, PAL.grass2, PAL.grass3);
     c.rect(12, 22 + b, 12, 3, PAL.crimson2);
-    c.rect(11, 24 + b, 3, 4, PAL.crimson1); // scarf tail!
+    c.rect(11, 24 + b, 3, 4, PAL.crimson1);
     shadedEllipse(c, 18, 19 + b, 4.5, 4, PAL.skin2, PAL.skin3, PAL.cream);
     c.rect(13, 14 + b, 10, 4, PAL.autumn3);
     c.px(16, 19 + b, PAL.ink);
@@ -1034,76 +1040,120 @@ function buildNPCs(): void {
 }
 
 // ============================================================================
-// 6. ORGANIC TREES, ARCHITECTURE, PROPS, LORE STONES & 6 DEFENSE TURRETS
+// 5. TRUE 2:1 ISOMETRIC ARCHITECTURE, CIRCULAR RUNIC HEARTH BASIN & POI PROPS!
 // ============================================================================
 function buildProps(): void {
-  // Oakhaven Great Hearthfire Shrine (68x68, 3 roaring frames)
+  // SCULPTED CIRCULAR RUNIC STONE HEARTHFIRE BASIN (NO GOALPOST! 68x64)
   for (let f = 0; f < 3; f++) {
-    const c = new PixelCanvas(68, 68);
-    const em = new PixelCanvas(68, 68);
-    c.ellipse(34, 54, 24, 11, PAL.stone0);
-    c.ellipse(34, 52, 22, 9.5, PAL.stone2);
-    c.ellipse(34, 51, 20, 8, PAL.stone3);
-    c.ellipse(34, 51, 14, 6, PAL.stone0);
-    c.ellipse(34, 50, 11, 4.5, PAL.fire1);
-    c.ellipse(34, 49, 8, 3, PAL.fire3);
-    em.ellipse(34, 50, 10, 4, PAL.fire2);
-    // Carved rune arch with moss
-    c.rect(16, 20, 7, 29, PAL.stone2);
-    c.rect(17, 20, 3, 28, PAL.stone3);
-    c.rect(45, 20, 7, 29, PAL.stone2);
-    c.rect(46, 20, 3, 28, PAL.stone3);
-    c.rect(14, 15, 40, 8, PAL.stone3);
-    c.rect(15, 15, 38, 3, PAL.stone4);
-    c.rect(29, 17, 10, 4, PAL.gold3);
-    em.rect(31, 18, 6, 2, PAL.fire4);
-    // Roaring organic flame tongues
+    const c = new PixelCanvas(68, 64);
+    const em = new PixelCanvas(68, 64);
+    // Stepped concentric carved basalt & limestone altar basin
+    c.ellipse(34, 48, 26, 12, PAL.stone0);
+    c.ellipse(34, 46, 25, 11, PAL.stone1);
+    c.ellipse(34, 44, 22, 9.5, PAL.stone3);
+    // 4 carved brass/rune cornerstone bollards around the hearth ring!
+    for (const [bx, by] of [
+      [15, 42],
+      [53, 42],
+      [25, 35],
+      [43, 35],
+    ]) {
+      c.rect(bx - 2, by - 7, 5, 9, PAL.stone2);
+      c.rect(bx - 2, by - 8, 5, 2, PAL.gold2);
+      c.px(bx, by - 4, PAL.fire4);
+      em.px(bx, by - 4, PAL.fire4);
+    }
+    // Deep glowing iron brazier firepit + crossed charred oak logs
+    c.ellipse(34, 43, 16, 7, PAL.stone0);
+    c.ellipse(34, 43, 13, 5.5, PAL.fire0);
+    c.line(23, 42, 45, 45, PAL.earth1);
+    c.line(24, 45, 44, 41, PAL.earth2);
+    c.ellipse(34, 42, 10, 4, PAL.fire2);
+    em.ellipse(34, 42, 11, 4.5, PAL.fire2);
+    // Roaring sculpted multi-tongue bonfire flames!
     const sw = f === 0 ? -2 : f === 2 ? 2 : 0;
-    shadedEllipse(c, 34 + sw, 39, 9, 12, PAL.fire1, PAL.fire2, PAL.fire3, PAL.fire5);
-    c.ellipse(34 - sw, 32, 4, 6, PAL.fire3);
-    c.ellipse(34, 41, 4, 6, PAL.fire5);
-    em.ellipse(34 + sw, 38, 9, 12, PAL.fire3);
-    em.ellipse(34, 40, 4.5, 6.5, PAL.fire5);
+    shadedEllipse(c, 34 + sw, 33, 9.5, 12, PAL.fire1, PAL.fire2, PAL.fire3, PAL.fire5);
+    shadedEllipse(c, 28 - sw, 37, 5, 7, PAL.fire1, PAL.fire2, PAL.fire4);
+    shadedEllipse(c, 40 + sw, 37, 5, 7, PAL.fire1, PAL.fire2, PAL.fire4);
+    c.ellipse(34 - sw, 21, 3.5, 5, PAL.fire3);
+    c.ellipse(34, 36, 4.5, 6.5, PAL.fire5);
+    em.ellipse(34 + sw, 32, 9, 12, PAL.fire3);
+    em.ellipse(34, 35, 5, 7, PAL.fire5);
+    // Rising embers
+    c.px(25 + f * 4, 15 - f, PAL.fire4);
+    c.px(42 - f * 3, 13 + f, PAL.fire5);
+    em.px(25 + f * 4, 15 - f, PAL.fire4);
+    em.px(42 - f * 3, 13 + f, PAL.fire5);
     c.outline(PAL.inkWarm);
-    addSprite(`prop_hearth_${f}`, c, 34, 56, em);
+    addSprite(`prop_hearth_${f}`, c, 34, 52, em);
   }
 
-  // Sculpted Half-Timber Frontier Cottage (68x68 with shingled gable & warm glowing windows)
-  const house = new PixelCanvas(68, 68);
-  const houseEm = new PixelCanvas(68, 68);
-  house.rect(12, 32, 44, 26, PAL.earth2);
-  house.rect(14, 34, 40, 22, PAL.cream);
-  // Subtle plaster weathering
-  for (let i = 0; i < 20; i++) house.px(16 + (i * 11) % 36, 36 + (i * 7) % 18, PAL.earth5);
-  // Dark timber framing
-  house.rect(12, 32, 4, 26, PAL.earth1);
-  house.rect(32, 32, 4, 26, PAL.earth1);
-  house.rect(52, 32, 4, 26, PAL.earth1);
-  house.rect(12, 44, 44, 3, PAL.earth1);
-  house.line(14, 34, 32, 44, PAL.earth1);
-  // Arched oak door + glowing leaded windows
-  house.rect(20, 41, 9, 17, PAL.earth1);
-  house.rect(21, 42, 7, 15, PAL.earth3);
-  house.px(26, 49, PAL.gold3);
-  house.rect(39, 36, 10, 8, PAL.fire4);
-  house.rect(43, 36, 2, 8, PAL.earth1);
-  house.rect(39, 39, 10, 2, PAL.earth1);
-  houseEm.rect(39, 36, 10, 8, PAL.fire3);
-  // Overhanging shingled pitched roof with sunlit ridge
-  for (let y = 0; y < 24; y++) {
-    const span = 7 + y * 1.2;
-    const col = y < 3 ? PAL.crimson3 : y % 3 === 0 ? PAL.crimson0 : PAL.crimson1;
-    house.rect(34 - span, 10 + y, span * 2, 1, col);
-  }
-  house.rect(45, 6, 8, 15, PAL.stone2);
-  house.rect(44, 5, 10, 3, PAL.stone4);
-  house.outline(PAL.inkWarm);
-  addSprite('prop_cottage', house, 34, 58, houseEm);
+  // TRUE 2:1 ISOMETRIC 3D TIMBER-FRAME FRONTIER COTTAGE (76x76!)
+  {
+    const c = new PixelCanvas(76, 76);
+    const em = new PixelCanvas(76, 76);
+    // Isometric footprint: center bottom (38, 68), SW corner (10, 54), SE corner (66, 54), N corner (38, 40)
+    // Left SW wall (sunlit warm plaster + dark timber framing + oak door!)
+    for (let x = 12; x <= 38; x++) {
+      const t = (x - 12) / 26;
+      const baseY = Math.round(54 + t * 13);
+      for (let h = 0; h < 22; h++) {
+        const isTimber = x === 12 || x === 13 || x === 25 || x === 37 || x === 38 || h === 0 || h === 1 || h === 11 || h === 21;
+        c.px(x, baseY - h, isTimber ? PAL.earth1 : h < 4 ? PAL.stone2 : PAL.cream);
+      }
+    }
+    // Arched oak front door on SW wall
+    for (let x = 18; x <= 24; x++) {
+      const baseY = Math.round(54 + ((x - 12) / 26) * 13);
+      for (let h = 1; h < 13; h++) c.px(x, baseY - h, h === 12 ? PAL.earth1 : PAL.earth2);
+    }
+    c.px(23, 55, PAL.gold3);
 
-  // Organic Wind-Swept Autumn Birch Trees (2 lush asymmetrical painterly variants, 56x72!)
+    // Right SE wall (shaded cool plaster + warm glowing mullioned window!)
+    for (let x = 38; x <= 64; x++) {
+      const t = (x - 38) / 26;
+      const baseY = Math.round(67 - t * 13);
+      for (let h = 0; h < 22; h++) {
+        const isTimber = x === 38 || x === 51 || x === 63 || x === 64 || h === 0 || h === 1 || h === 11 || h === 21;
+        c.px(x, baseY - h, isTimber ? PAL.earth0 : h < 4 ? PAL.stone1 : PAL.earth5);
+      }
+    }
+    // Glowing candlelit window on SE wall!
+    for (let x = 44; x <= 56; x++) {
+      const baseY = Math.round(67 - ((x - 38) / 26) * 13);
+      for (let h = 8; h <= 15; h++) {
+        const frame = x === 44 || x === 50 || x === 56 || h === 8 || h === 12 || h === 15;
+        c.px(x, baseY - h, frame ? PAL.earth1 : PAL.fire4);
+        if (!frame) em.px(x, baseY - h, PAL.fire3);
+      }
+    }
+
+    // True 2:1 Isometric Pitched Shingled Roof (angled ridge running NW->SE!)
+    for (let ry = 0; ry < 24; ry++) {
+      // Front-left roof slope (bright crimson-autumn shingles)
+      const ridgeX0 = 24 + Math.round(ry * 0.65);
+      const ridgeY0 = 14 + Math.round(ry * 0.35);
+      const eaveX = 8 + Math.round(ry * 1.3);
+      const eaveY = 34 + Math.round(ry * 0.65);
+      c.line(ridgeX0, ridgeY0, eaveX, eaveY, ry % 3 === 0 ? PAL.crimson2 : PAL.crimson1);
+      c.line(ridgeX0, ridgeY0 + 1, eaveX, eaveY + 1, PAL.crimson1);
+      // Shaded right gable slope
+      const eaveRX = 40 + Math.round(ry * 1.2);
+      const eaveRY = 18 + Math.round(ry * 0.62);
+      c.line(ridgeX0, ridgeY0, eaveRX, eaveRY, ry % 3 === 0 ? PAL.crimson0 : PAL.crimson1);
+    }
+    // Ridge beam highlight + tall stone chimney with warm ember glow!
+    c.line(23, 14, 41, 23, PAL.earth4);
+    c.rect(48, 8, 8, 17, PAL.stone2);
+    c.rect(49, 8, 3, 16, PAL.stone3);
+    c.rect(47, 7, 10, 3, PAL.stone4);
+    c.outline(PAL.inkWarm);
+    addSprite('prop_cottage', c, 38, 66, em);
+  }
+
+  // Organic Wind-Swept Autumn Birch Trees (2 variants)
   for (let v = 0; v < 2; v++) {
     const c = new PixelCanvas(56, 72);
-    // Flared roots + slender peeling birch trunk + visible branches
     c.rect(25, 34, 6, 30, PAL.cream);
     c.rect(29, 34, 2, 30, PAL.stone4);
     c.line(25, 62, 21, 65, PAL.stone4);
@@ -1111,7 +1161,6 @@ function buildProps(): void {
     c.line(27, 38, 18, 28, PAL.cream);
     c.line(28, 35, 37, 26, PAL.cream);
     for (let y = 37; y < 60; y += 5) c.rect(26, y, 3, 1, PAL.stone1);
-    // Asymmetrical painterly foliage clouds with deep under-shadowing!
     const clouds: Array<[number, number, number, number, RGBA, RGBA, RGBA]> =
       v === 0
         ? [
@@ -1130,7 +1179,6 @@ function buildProps(): void {
             [34, 16, 9, 6, PAL.autumn3, PAL.autumn4, PAL.autumn5],
           ];
     for (const [cx, cy, rx, ry, d, m, l] of clouds) shadedEllipse(c, cx, cy, rx, ry, d, m, l);
-    // Scattered pixel leaf edge stipple (breaks up smooth ovals!)
     for (let y = 6; y < 38; y++) {
       for (let x = 6; x < 50; x++) {
         if (c.get(x, y)[3] > 0 && hash2(x, y, 1200 + v) > 0.9) c.px(x, y, PAL.autumn5);
@@ -1140,7 +1188,7 @@ function buildProps(): void {
     addSprite(`prop_birch_${v}`, c, 28, 65);
   }
 
-  // Tall Layered Evergreen Pine (50x70)
+  // Evergreen Pine
   {
     const c = new PixelCanvas(50, 70);
     c.rect(22, 48, 6, 16, PAL.earth1);
@@ -1153,8 +1201,7 @@ function buildProps(): void {
         for (let dx = -Math.ceil(span); dx <= Math.ceil(span); dx++) {
           const jagged = hash2(dx + 30, dy + tier * 7, 133);
           if (dy > 9 && jagged > 0.55) continue;
-          const col = dx < 0 && dy < 6 ? PAL.grass3 : dy < 8 ? PAL.grass2 : PAL.grass1;
-          c.px(25 + dx, ty + dy, col);
+          c.px(25 + dx, ty + dy, dx < 0 && dy < 6 ? PAL.grass3 : dy < 8 ? PAL.grass2 : PAL.grass1);
         }
       }
     }
@@ -1162,7 +1209,7 @@ function buildProps(): void {
     addSprite('prop_pine', c, 25, 64);
   }
 
-  // Gnarled Scorched Ash Tree with glowing ember cracks
+  // Scorched Ash Tree
   {
     const c = new PixelCanvas(48, 64);
     const em = new PixelCanvas(48, 64);
@@ -1178,7 +1225,7 @@ function buildProps(): void {
     addSprite('prop_ashtree', c, 24, 58, em);
   }
 
-  // Stone Brazier (unlit & lit 2f)
+  // Stone Brazier
   for (let st = 0; st < 3; st++) {
     const c = new PixelCanvas(28, 36);
     const em = new PixelCanvas(28, 36);
@@ -1196,40 +1243,70 @@ function buildProps(): void {
     addSprite(st === 0 ? 'prop_brazier_off' : `prop_brazier_on_${st - 1}`, c, 14, 32, em);
   }
 
-  // Ancient Runic Obelisk / Lore Monolith (36x62)
+  // Obelisk, Lore Stone, Wayshrine, Treasure Chest, Pet Cage!
   {
-    const c = new PixelCanvas(36, 62);
-    const em = new PixelCanvas(36, 62);
-    c.rect(11, 14, 14, 42, PAL.stone1);
-    c.rect(12, 14, 6, 40, PAL.stone2);
-    c.rect(13, 10, 10, 6, PAL.stone3);
-    c.rect(15, 7, 6, 4, PAL.stone4);
+    const ob = new PixelCanvas(36, 62);
+    const obEm = new PixelCanvas(36, 62);
+    ob.rect(11, 14, 14, 42, PAL.stone1);
+    ob.rect(12, 14, 6, 40, PAL.stone2);
+    ob.rect(13, 10, 10, 6, PAL.stone3);
+    ob.rect(15, 7, 6, 4, PAL.stone4);
     for (let y = 18; y < 50; y += 6) {
-      c.rect(16, y, 4, 3, PAL.blight3);
-      em.rect(16, y, 4, 3, PAL.blight4);
+      ob.rect(16, y, 4, 3, PAL.blight3);
+      obEm.rect(16, y, 4, 3, PAL.blight4);
     }
-    c.outline(PAL.ink);
-    addSprite('prop_obelisk', c, 18, 56, em);
-  }
+    ob.outline(PAL.ink);
+    addSprite('prop_obelisk', ob, 18, 56, obEm);
 
-  // Carved Diegetic Lore Stone (standing frontier stele with warm glowing script!)
-  {
-    const c = new PixelCanvas(28, 36);
-    const em = new PixelCanvas(28, 36);
-    c.rect(9, 10, 10, 22, PAL.stone2);
-    c.rect(10, 8, 8, 4, PAL.stone3);
-    c.rect(10, 10, 4, 21, PAL.stone3);
-    c.rect(12, 14, 4, 2, PAL.frost3);
-    c.rect(11, 19, 6, 2, PAL.frost3);
-    c.rect(12, 24, 4, 2, PAL.frost3);
-    em.rect(12, 14, 4, 2, PAL.frost3);
-    em.rect(11, 19, 6, 2, PAL.frost3);
-    c.outline(PAL.ink);
-    addSprite('prop_lorestone', c, 14, 32, em);
-  }
+    const ls = new PixelCanvas(28, 36);
+    const lsEm = new PixelCanvas(28, 36);
+    ls.rect(9, 10, 10, 22, PAL.stone2);
+    ls.rect(10, 8, 8, 4, PAL.stone3);
+    ls.rect(10, 10, 4, 21, PAL.stone3);
+    ls.rect(12, 14, 4, 2, PAL.frost3);
+    ls.rect(11, 19, 6, 2, PAL.frost3);
+    lsEm.rect(12, 14, 4, 2, PAL.frost3);
+    lsEm.rect(11, 19, 6, 2, PAL.frost3);
+    ls.outline(PAL.ink);
+    addSprite('prop_lorestone', ls, 14, 32, lsEm);
 
-  // Destructible Supply Crate + Oil Barrel + Aqueduct Valve + Berry Bush + Kettle + Anvil + Signpost
-  {
+    // Elemental Wayshrine (Micro-POI!)
+    const ws = new PixelCanvas(32, 46);
+    const wsEm = new PixelCanvas(32, 46);
+    ws.rect(10, 24, 12, 16, PAL.stone2);
+    ws.rect(8, 22, 16, 4, PAL.stone3);
+    shadedEllipse(ws, 16, 14, 6, 8, PAL.frost1, PAL.frost3, PAL.fire4);
+    wsEm.ellipse(16, 14, 4.5, 6, PAL.frost4);
+    ws.outline(PAL.ink);
+    addSprite('prop_wayshrine', ws, 16, 40, wsEm);
+
+    // Ironbound Frontier Treasure Chest (Micro-POI!)
+    const ch = new PixelCanvas(28, 26);
+    const chEm = new PixelCanvas(28, 26);
+    ch.rect(6, 11, 16, 11, PAL.earth2);
+    ch.rect(6, 9, 16, 4, PAL.earth3);
+    ch.rect(6, 13, 16, 2, PAL.gold2);
+    ch.rect(12, 12, 4, 4, PAL.gold3);
+    chEm.rect(13, 13, 2, 2, PAL.fire4);
+    ch.outline(PAL.inkWarm);
+    addSprite('prop_chest', ch, 14, 22, chEm);
+
+    // Physical Wooden Pet Rescue Cage (for freeing Lumen & Tinder in-world!)
+    const cg = new PixelCanvas(32, 34);
+    const cgEm = new PixelCanvas(32, 34);
+    cg.rect(6, 10, 20, 18, PAL.earth2);
+    cg.rect(8, 12, 16, 14, PAL.stone0);
+    // Cute glowing eyes peeking out from inside cage!
+    cg.rect(13, 18, 2, 2, PAL.fire4);
+    cg.rect(17, 18, 2, 2, PAL.fire4);
+    cgEm.rect(13, 18, 2, 2, PAL.fire4);
+    cgEm.rect(17, 18, 2, 2, PAL.fire4);
+    // Iron bars
+    for (let x = 9; x <= 21; x += 4) cg.rect(x, 10, 2, 18, PAL.stone3);
+    cg.rect(5, 8, 22, 3, PAL.earth3);
+    cg.outline(PAL.ink);
+    addSprite('prop_petcage', cg, 16, 28, cgEm);
+
     const crate = new PixelCanvas(24, 26);
     crate.rect(5, 9, 14, 14, PAL.earth2);
     crate.rect(6, 10, 12, 12, PAL.earth3);
@@ -1328,7 +1405,7 @@ function buildProps(): void {
     }
   }
 
-  // 6 HOMESTEAD DEFENSE STRUCTURES (38x50)
+  // 6 Defense Structures
   const mkDef = (name: string, fn: (c: PixelCanvas, em: PixelCanvas) => void) => {
     const c = new PixelCanvas(38, 50);
     const em = new PixelCanvas(38, 50);
@@ -1391,9 +1468,6 @@ function buildProps(): void {
   });
 }
 
-// ============================================================================
-// 7. PWA APP ICONS
-// ============================================================================
 function buildAppIcons(): void {
   const base = new PixelCanvas(32, 32);
   base.rect(0, 0, 32, 32, PAL.ink);
@@ -1419,9 +1493,6 @@ function buildAppIcons(): void {
   writeFileSync(join(process.cwd(), 'public/icon-512.png'), encodePNG(base.scaleNearest(16)));
 }
 
-// ============================================================================
-// SHELF PACKER -> public/assets/atlas.png + atlas-emissive.png + atlas.json
-// ============================================================================
 function packAtlas(): void {
   const PAD = 2;
   const MAX_W = 1024;
@@ -1467,15 +1538,14 @@ function packAtlas(): void {
   writeFileSync(join(outDir, 'atlas-emissive.png'), encodePNG(emissive));
   writeFileSync(join(outDir, 'atlas.json'), JSON.stringify({ width: MAX_W, height: totalH, sprites: meta }));
   console.log(
-    `[build-assets] Packed ${placements.length} sculpted sprites into ${MAX_W}x${totalH} atlas (diffuse + emissive)`
+    `[build-assets] Packed ${placements.length} Cycle-3A pixel sprites into ${MAX_W}x${totalH} atlas`
   );
 }
 
 buildTiles();
-buildHeroes();
+buildHeroesAndIcons();
 buildEnemies();
-buildPets();
-buildNPCs();
+buildPetsAndNPCs();
 buildProps();
 buildAppIcons();
 packAtlas();

@@ -349,4 +349,16 @@ export class AudioEngine {
     this.playTone(170, 68, 0.18, 'sawtooth', 0.28);
     this.playNoise(0.1, 700, 'lowpass', 0.22);
   }
+
+  playWarHorn(): void {
+    // Deep resonant frontier brass fifth for Dusk-Tide Siege & Crucible fights!
+    this.playTone(110, 108, 0.95, 'sawtooth', 0.18);
+    this.playTone(164.81, 162, 0.9, 'triangle', 0.16, 0.06);
+    this.playTone(220, 218, 0.85, 'sine', 0.12, 0.12);
+  }
+
+  playBossRoar(): void {
+    this.playTone(95, 36, 0.65, 'sawtooth', 0.24);
+    this.playNoise(0.55, 420, 'lowpass', 0.26);
+  }
 }

@@ -37,15 +37,28 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     if (bleedTick) damageEnemy(ctx, e, 5, 0, 'none', 0, 0, null);
     if (e.hp <= 0) continue;
 
-    // Active Dash/Charge sweeping hit detection (FIXES Captain Vaelen's charge hitbox!)
+    // Active Dash/Charge sweeping hit detection (FIXES Captain Vaelen's charge + Wall-Crash Stagger!)
     if (e.aiState === 'attack' && e.attackType === 'charge') {
       e.stateTimer -= dt;
-      moveWithCollisions(ctx.tiles, ctx.props, e, e.vx * dt, e.vy * dt);
+      const moved = moveWithCollisions(ctx.tiles, ctx.props, e, e.vx * dt, e.vy * dt);
+      if (!moved && e.isBoss) {
+        // Baited Vaelen into crashing into a solid wall/pillar -> Staggers himself for a Riposte!
+        e.vx = 0;
+        e.vy = 0;
+        e.aiState = 'staggered';
+        e.stateTimer = 2.0;
+        ctx.audio.playParry();
+        ctx.onCameraShake(8);
+        ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'WALL CRASH! STAGGERED!', color: '#ffe27a', life: 1.3, maxLife: 1.3, scale: 1.25 });
+        continue;
+      }
       for (const p of ctx.players) {
         if (p.team !== e.team && p.state !== 'downed' && dist(e.x, e.y, p.x, p.y) < e.radius + 0.72) {
           damagePlayer(ctx, p, Math.round(e.damage * 1.25), 'fire', e);
+          if ((e.aiState as string) === 'staggered') break; // Player parried the charge!
         }
       }
+      if ((e.aiState as string) === 'staggered') continue;
       if (Math.random() < 0.5) spawnBurstParticles(ctx.particles, e.x, e.y, '#ff9c2a', 1, 1.2, true);
       if (e.stateTimer <= 0) {
         e.vx = 0;
@@ -155,8 +168,11 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         executeEnemyStrike(ctx, e);
-        e.aiState = 'recover';
-        e.stateTimer = 0.52;
+        // CRITICAL FIX: Never overwrite 'staggered' set by Perfect Parry!
+        if ((e.aiState as string) !== 'staggered') {
+          e.aiState = 'recover';
+          e.stateTimer = 0.52;
+        }
       }
       continue;
     }
@@ -558,14 +574,21 @@ function updateBespokeBossAI(
       }
 
       if (e.kind === 'boss_revenant' && e.attackType === 'summon') {
-        // Revenant signature: spectral blink teleport behind player + 8-shard frost burst!
+        // Safe walkable blink behind player (NEVER clips into walls or out of bounds!)
         const backA = Math.atan2(target.facingY, target.facingX) + Math.PI;
-        e.x = target.x + Math.cos(backA) * 3.4;
-        e.y = target.y + Math.sin(backA) * 3.4;
+        for (const tryOff of [0, 0.8, -0.8, 1.6, -1.6]) {
+          const bx = target.x + Math.cos(backA + tryOff) * 3.2;
+          const by = target.y + Math.sin(backA + tryOff) * 3.2;
+          const probe = { x: bx, y: by, radius: e.radius };
+          if (bx > 6 && by > 6 && bx < 122 && by < 122 && moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0)) {
+            e.x = bx;
+            e.y = by;
+            break;
+          }
+        }
         spawnBurstParticles(ctx.particles, e.x, e.y, '#b0dbf5', 18, 3.2, true);
         fireRadialVolley(ctx, e, e.phase === 2 ? 8 : 5, 'frost', '#b0dbf5');
       } else if (e.kind === 'boss_vesper' && e.attackType === 'summon') {
-        // Vesper signature: cross-arena molten vents + 10-orb spiral!
         spawnHazard(ctx.chem, target.x, target.y, 2.2, 'fire', 5, e.team);
         spawnHazard(ctx.chem, target.x + 2.6, target.y - 1.5, 1.8, 'fire', 5, e.team);
         fireRadialVolley(ctx, e, e.phase === 2 ? 12 : 7, 'fire', '#ff9c2a');
@@ -574,8 +597,10 @@ function updateBespokeBossAI(
       } else {
         executeEnemyStrike(ctx, e);
       }
-      e.aiState = 'recover';
-      e.stateTimer = e.phase === 2 ? 0.5 : 0.72;
+      if ((e.aiState as string) !== 'staggered') {
+        e.aiState = 'recover';
+        e.stateTimer = e.phase === 2 ? 0.5 : 0.72;
+      }
     }
     return;
   }
@@ -729,8 +754,10 @@ function updatePvpBotAI(
       } else {
         executeEnemyStrike(ctx, e);
       }
-      e.aiState = 'recover';
-      e.stateTimer = 0.34;
+      if ((e.aiState as string) !== 'staggered') {
+        e.aiState = 'recover';
+        e.stateTimer = 0.34;
+      }
     }
     return;
   }

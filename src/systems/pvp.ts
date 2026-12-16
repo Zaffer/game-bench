@@ -73,6 +73,8 @@ export interface PvpMatchState {
   championId: string;
   round: number;
   maxRounds: number;
+  countdown: number; // 3-2-1-FIGHT crisp round opener!
+  suddenDeathTimer: number;
   scores: [number, number];
   savedPositions: Array<{ id: string; x: number; y: number }>;
 }
@@ -125,16 +127,24 @@ export function spawnPvpChampion(champId: string): EnemyEntity {
   };
 }
 
-// Spawn combatants cleanly inside the enclosed stone Crucible Ring (ZERO wild mobs!)
+// Spawn combatants cleanly inside the enclosed stone Crucible Ring (FIXES P2 vs AI Champion overlap!)
 export function setupPvpPositions(players: PlayerEntity[], mode: PvpMatchState['mode']): void {
   const cx = CRUCIBLE_CENTER.x;
   const cy = CRUCIBLE_CENTER.y;
-  const spots: Array<[number, number]> = [
-    [cx - 3.5, cy],
-    [cx + 3.5, cy],
-    [cx, cy - 3.5],
-    [cx, cy + 3.5],
-  ];
+  const spots: Array<[number, number]> =
+    mode === 'ai_duel'
+      ? [
+          [cx - 3.6, cy - 1.2],
+          [cx - 3.6, cy + 1.4],
+          [cx - 2.2, cy - 3.0],
+          [cx - 2.2, cy + 3.0],
+        ]
+      : [
+          [cx - 3.8, cy],
+          [cx + 3.8, cy],
+          [cx, cy - 3.8],
+          [cx, cy + 3.8],
+        ];
   players.forEach((p, i) => {
     const [sx, sy] = spots[i % spots.length];
     p.x = sx;

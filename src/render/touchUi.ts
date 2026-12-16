@@ -87,13 +87,33 @@ export class TouchOverlay {
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act as 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
+      let aimOrigin = { x: 0, y: 0 };
       btn.addEventListener('touchstart', (e) => {
         e.preventDefault();
+        const t = e.changedTouches[0];
+        aimOrigin = { x: t.clientX, y: t.clientY };
         this.input.triggerTouchAction(act);
         if (act === 'attack') this.input.touch.attackHeld = true;
       });
+      if (act === 'attack' || act === 'skill') {
+        btn.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          const t = e.changedTouches[0];
+          const dx = t.clientX - aimOrigin.x;
+          const dy = t.clientY - aimOrigin.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 10) {
+            this.input.touch.aimX = dx / d;
+            this.input.touch.aimY = dy / d;
+            this.input.touch.aiming = true;
+          }
+        });
+      }
       btn.addEventListener('touchend', () => {
-        if (act === 'attack') this.input.touch.attackHeld = false;
+        if (act === 'attack') {
+          this.input.touch.attackHeld = false;
+          this.input.touch.aiming = false;
+        }
       });
     });
   }

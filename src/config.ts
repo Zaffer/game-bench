@@ -32,6 +32,52 @@ export type RuneId =
   | 'vampiric_ember'
   | 'twin_echo';
 
+export type CharmId = 'charm_ember' | 'charm_oak' | 'charm_spur' | 'charm_storm';
+
+export interface CharmDef {
+  id: CharmId;
+  name: string;
+  desc: string;
+  icon: string;
+  costEmbers: number;
+  costIron: number;
+}
+
+export const CHARMS: Record<CharmId, CharmDef> = {
+  charm_ember: {
+    id: 'charm_ember',
+    name: 'Ember-Heart Charm',
+    desc: '+22% Attack & Heavy Charge damage; faster Skill Energy gain.',
+    icon: 'icon_charm_ember',
+    costEmbers: 35,
+    costIron: 6,
+  },
+  charm_oak: {
+    id: 'charm_oak',
+    name: 'Iron-Oak Brooch',
+    desc: '+45 Max HP, +1 Hearth Flask & wider Perfect Parry window.',
+    icon: 'icon_charm_oak',
+    costEmbers: 30,
+    costIron: 8,
+  },
+  charm_spur: {
+    id: 'charm_spur',
+    name: 'Quicksilver Spur',
+    desc: '+16% Move Speed, lower Dash cooldown & quicker stamina recovery.',
+    icon: 'icon_charm_spur',
+    costEmbers: 32,
+    costIron: 5,
+  },
+  charm_storm: {
+    id: 'charm_storm',
+    name: 'Storm-Glass Lens',
+    desc: '+30% Elemental Reaction & Poise Break damage; Storm-Sling bolts pierce +1.',
+    icon: 'icon_charm_storm',
+    costEmbers: 38,
+    costIron: 7,
+  },
+};
+
 export interface WeaponDef {
   id: WeaponId;
   name: string;

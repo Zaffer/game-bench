@@ -360,7 +360,25 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'arena_braz_1', kind: 'brazier_on', x: CRUCIBLE_CENTER.x - 5, y: CRUCIBLE_CENTER.y - 5, solid: true, radius: 0.5 },
     { id: 'arena_braz_2', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y - 5, solid: true, radius: 0.5 },
     { id: 'arena_braz_3', kind: 'brazier_on', x: CRUCIBLE_CENTER.x - 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 },
-    { id: 'arena_braz_4', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 }
+    { id: 'arena_braz_4', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 },
+    // Tactical cover pillars + explosive oil barrels inside Crucible Ring!
+    { id: 'arena_pil_1', kind: 'obelisk', x: CRUCIBLE_CENTER.x - 2.6, y: CRUCIBLE_CENTER.y - 2.8, solid: true, radius: 0.55 },
+    { id: 'arena_pil_2', kind: 'obelisk', x: CRUCIBLE_CENTER.x + 2.6, y: CRUCIBLE_CENTER.y + 2.8, solid: true, radius: 0.55 },
+    { id: 'arena_oil_1', kind: 'oilbarrel', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y - 3.6, solid: true, radius: 0.45, hp: 1 },
+    { id: 'arena_oil_2', kind: 'oilbarrel', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y + 3.6, solid: true, radius: 0.45, hp: 1 }
+  );
+
+  // Handcrafted Valley Micro-POIs (Elemental Wayshrines + Treasure Chests + Physical Pet Rescue Cages!)
+  props.push(
+    { id: 'wayshrine_fire', kind: 'wayshrine', x: 78, y: 50, solid: true, radius: 0.65, interactable: 'wayshrine_fire', label: 'Ember Wayshrine (Fire Blessing + Energy)' },
+    { id: 'wayshrine_frost', kind: 'wayshrine', x: 46, y: 78, solid: true, radius: 0.65, interactable: 'wayshrine_frost', label: 'Frost Wayshrine (Frost Blessing + Heal)' },
+    { id: 'wayshrine_storm', kind: 'wayshrine', x: 52, y: 40, solid: true, radius: 0.65, interactable: 'wayshrine_storm', label: 'Storm Wayshrine (Lightning Blessing + Speed)' },
+    { id: 'chest_woods', kind: 'chest', x: 64, y: 97, solid: true, radius: 0.55, interactable: 'chest', tag: 'chest_woods', label: 'Frontier Supply Chest' },
+    { id: 'chest_crags', kind: 'chest', x: 86, y: 42, solid: true, radius: 0.55, interactable: 'chest', tag: 'chest_crags', label: 'Covenant Iron Strongbox' },
+    { id: 'chest_marsh', kind: 'chest', x: 35, y: 58, solid: true, radius: 0.55, interactable: 'chest', tag: 'chest_marsh', label: 'Sunken Wayfarer Chest' },
+    // Physical in-world Pet Rescue Cages (rescue Lumen at Thornwatch & Tinder at Flooded Mill!)
+    { id: 'cage_owl', kind: 'petcage', x: 105, y: 21, solid: true, radius: 0.65, interactable: 'rescue_owl', tag: 'cage_owl', label: 'Free Trapped Lantern-Owl (Lumen)' },
+    { id: 'cage_pup', kind: 'petcage', x: 27, y: 21, solid: true, radius: 0.65, interactable: 'rescue_pup', tag: 'cage_pup', label: 'Free Trapped Cinder-Pup (Tinder)' }
   );
 
   // 4. Oakhaven Outpost Layout (Center 64,64)

@@ -1,5 +1,6 @@
 import { TILE_H, TILE_W, WORLD_SIZE } from '../config';
 import { clamp, dist, lerp, worldDirToFacing4, worldToIso } from '../core/math';
+import { DEFENSES } from '../entities/homestead';
 import type {
   DefenseNode,
   EnemyEntity,
@@ -41,6 +42,7 @@ export interface RenderState {
   loots: LootDrop[];
   landmarks: WorldLandmark[];
   story: StoryState;
+  pvpActive: boolean;
   cameraX: number;
   cameraY: number;
   cameraZoom: number;
@@ -367,6 +369,18 @@ export class IsoRenderer {
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy);
       if (!isOnScreen(sx, sy, 48)) continue;
+      // Show tactical range ring when player is near a built defense post!
+      const p0Near = st.players[0] && dist(st.players[0].x, st.players[0].y, dn.x, dn.y) < 3.4;
+      if (dn.kind && p0Near) {
+        const range = DEFENSES[dn.kind].range;
+        sctx.save();
+        sctx.strokeStyle = 'rgba(245, 206, 91, 0.34)';
+        sctx.setLineDash([3, 3]);
+        sctx.beginPath();
+        sctx.ellipse(sx, sy, Math.round(range * 14), Math.round(range * 7), 0, 0, Math.PI * 2);
+        sctx.stroke();
+        sctx.restore();
+      }
       if (!dn.kind) {
         sctx.save();
         sctx.strokeStyle = 'rgba(245, 206, 91, 0.42)';
@@ -405,7 +419,18 @@ export class IsoRenderer {
       if (!isOnScreen(sx, sy, 84)) continue;
       const sp = propSpriteName(pr.kind, animFrame3, animFrame2);
       if (pr.kind === 'hearth') {
-        lights.push({ sx, sy: sy - 16, radius: 112 + Math.sin(st.time * 7) * 5, color: '#ff9b38', intensity: 0.95 });
+        const crown = st.story.endingChoice === 'cinder_crown';
+        lights.push({
+          sx,
+          sy: sy - 16,
+          radius: 118 + Math.sin(st.time * 7) * 5,
+          color: crown ? '#c86ef0' : '#ff9b38',
+          intensity: 0.96,
+        });
+      } else if (pr.kind === 'wayshrine') {
+        lights.push({ sx, sy: sy - 20, radius: 52, color: '#7cc9f5', intensity: 0.65 });
+      } else if (pr.kind === 'chest' || pr.kind === 'petcage') {
+        lights.push({ sx, sy: sy - 10, radius: 34, color: '#ffe27a', intensity: 0.5 });
       } else if (pr.kind === 'brazier_on') {
         lights.push({ sx, sy: sy - 14, radius: 58 + Math.sin(st.time * 9 + pr.x) * 3, color: '#ff9c2a', intensity: 0.72 });
       } else if (pr.kind === 'cottage') {
@@ -470,14 +495,6 @@ export class IsoRenderer {
           this.drawContactShadow(c, sx, sy, 8, 4);
           this.drawSprite(c, sp, sx, sy);
           this.drawEmissive(em, sp, sx, sy);
-          if (st.players[0] && dist(st.players[0].x, st.players[0].y, npc.x, npc.y) < 6) {
-            c.font = 'bold 6px monospace';
-            c.textAlign = 'center';
-            c.fillStyle = '#120e17';
-            c.fillText(npc.name, sx + 1, sy - 39);
-            c.fillStyle = '#ffe07d';
-            c.fillText(npc.name, sx, sy - 40);
-          }
         },
       });
     }
@@ -534,11 +551,19 @@ export class IsoRenderer {
       drawList.push({
         depth: pl.x + pl.y,
         draw: (c, em) => {
+          // Crisp dash afterimage ghosts!
+          for (const tr of pl.dashTrail) {
+            const tp = worldToIso(tr.x, tr.y);
+            c.save();
+            c.globalAlpha = tr.alpha * 0.45;
+            this.drawSprite(c, sp, Math.round(tp.x + ox), Math.round(tp.y + oy));
+            c.restore();
+          }
           this.drawContactShadow(c, sx, sy, 8, 4);
           if (st.players.length > 1) {
             c.save();
             c.strokeStyle = ['#eb6c75', '#7db0eb', '#93ba6a', '#f5ce5b'][pl.slot % 4];
-            c.globalAlpha = 0.75;
+            c.globalAlpha = 0.78;
             c.beginPath();
             c.ellipse(sx, sy + 1, 10, 5, 0, 0, Math.PI * 2);
             c.stroke();
@@ -556,6 +581,27 @@ export class IsoRenderer {
           } else {
             this.drawSprite(c, sp, sx, sy, pl.hurtFlash > 0);
             this.drawEmissive(em, sp, sx, sy);
+            // Render visible equipped weapon sprite right in the Warden's hand!
+            if (pl.state !== 'parry') {
+              const wepId = pl.loadout[pl.weaponIndex];
+              const wepX = sx + (facing === 'se' || facing === 'ne' ? 7 : -7);
+              const wepY = sy - 15 + (pl.state === 'attack' ? -3 : 0);
+              this.drawSprite(c, `icon_${wepId}`, wepX, wepY);
+              this.drawEmissive(em, `icon_${wepId}`, wepX, wepY);
+            }
+          }
+          // Glowing Hold-Charge Heavy Stance Aura!
+          if (pl.chargeRatio > 0) {
+            const cr = Math.round(10 + pl.chargeRatio * 7);
+            c.save();
+            c.strokeStyle = pl.chargeRatio >= 0.95 ? '#fff8d6' : '#ffae3b';
+            c.lineWidth = 1;
+            c.beginPath();
+            c.ellipse(sx, sy - 12, cr, Math.round(cr * 0.6), 0, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+            em.fillStyle = '#ffe27a';
+            em.fillRect(sx - 2, sy - 16, 4, 4);
           }
           if (pl.state === 'parry') {
             c.save();
@@ -616,7 +662,7 @@ export class IsoRenderer {
     drawList.sort((a, b) => a.depth - b.depth);
     for (let i = 0; i < drawList.length; i++) drawList[i].draw(sctx, ectx);
 
-    // 5. Tapered Multi-Layered Smeared Sword Crescents (Hades / Hyper Light Drifter style!)
+    // 5. Crisp Pixel-Stepped Smeared Sword Crescents (ZERO anti-aliased mixels!)
     for (const sl of st.slashes) {
       const p = worldToIso(sl.x, sl.y);
       const sx = Math.round(p.x + ox);
@@ -626,25 +672,31 @@ export class IsoRenderer {
       const isoAng = Math.atan2((vx + vy) * 0.5, vx - vy);
       const alpha = clamp(sl.life / sl.maxLife, 0, 1);
       const outerR = sl.radius * 13.5;
-      const innerR = outerR * (0.58 + (1 - alpha) * 0.25);
+      const steps = 16;
       const startA = isoAng - sl.arc * 0.48;
       const endA = isoAng + sl.arc * 0.48;
 
-      const drawCrescent = (c: CanvasRenderingContext2D, col: string, al: number, rOut: number, rIn: number) => {
-        c.save();
-        c.globalAlpha = al;
-        c.fillStyle = col;
-        c.beginPath();
-        c.arc(sx, sy, rOut, startA, endA);
-        c.arc(sx, sy, rIn, endA, startA, true);
-        c.closePath();
-        c.fill();
-        c.restore();
-      };
-
-      drawCrescent(sctx, sl.color, alpha * 0.65, outerR, innerR);
-      drawCrescent(sctx, '#fff8e2', alpha * 0.92, outerR, outerR - Math.max(2, (outerR - innerR) * 0.38));
-      drawCrescent(ectx, sl.color, alpha * 0.85, outerR, innerR);
+      sctx.save();
+      ectx.save();
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        const a = startA + (endA - startA) * t;
+        const taper = Math.sin(t * Math.PI); // thick center, crisp razor tips!
+        const thick = Math.max(1, Math.round(taper * 5 * alpha));
+        const px = Math.round(sx + Math.cos(a) * outerR);
+        const py = Math.round(sy + Math.sin(a) * outerR * 0.62);
+        sctx.globalAlpha = alpha * 0.78;
+        sctx.fillStyle = sl.color;
+        sctx.fillRect(px - thick, py - thick, thick * 2, thick * 2);
+        sctx.globalAlpha = alpha;
+        sctx.fillStyle = '#fff8e2';
+        sctx.fillRect(px - Math.max(1, thick - 2), py - Math.max(1, thick - 2), Math.max(2, thick), Math.max(2, thick));
+        ectx.globalAlpha = alpha * 0.9;
+        ectx.fillStyle = sl.color;
+        ectx.fillRect(px - thick, py - thick, thick * 2, thick * 2);
+      }
+      sctx.restore();
+      ectx.restore();
     }
 
     // 6. Crisp Glowing Projectiles with velocity trails
@@ -693,29 +745,12 @@ export class IsoRenderer {
     // 9. Dynamic Lighting & Atmospheric Vignette
     this.renderLightingPass(sctx, ectx, st, lights);
 
-    // 10. Diegetic Horizon Smoke Cues
-    this.renderHorizonSmokeCues(sctx, st, ox, oy);
-
-    // 11. Floating Combat Numbers
-    for (const ft of st.texts) {
-      const p = worldToIso(ft.x, ft.y);
-      const sx = Math.round(p.x + ox);
-      const sy = Math.round(p.y + oy - 26 - (1 - ft.life / ft.maxLife) * 14);
-      if (!isOnScreen(sx, sy, 48)) continue;
-      sctx.save();
-      sctx.globalAlpha = clamp((ft.life / ft.maxLife) * 1.4, 0, 1);
-      sctx.font = `bold ${Math.round(7 * ft.scale)}px monospace`;
-      sctx.textAlign = 'center';
-      sctx.fillStyle = '#120e17';
-      sctx.fillText(ft.text, sx + 1, sy + 1);
-      sctx.fillStyle = ft.color;
-      sctx.fillText(ft.text, sx, sy);
-      sctx.restore();
-    }
-
-    // 12. Blit Nearest-Neighbor to Display Canvas
+    // 10. Blit Nearest-Neighbor Pixel World to Native Display Canvas
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.drawImage(this.sceneCanvas, 0, 0, vw, vh, 0, 0, this.canvas.width, this.canvas.height);
+
+    // 11. Crisp Native-DPI Overlays (NPC Nameplates, Edge Compass Badges, Floating Combat Numbers)
+    this.renderCrispNativeOverlays(st, ox, oy);
   }
 
   private drawTileEdgeTransitions(
@@ -936,34 +971,132 @@ export class IsoRenderer {
     sctx.fillRect(0, 0, vw, vh);
   }
 
-  private renderHorizonSmokeCues(sctx: CanvasRenderingContext2D, st: RenderState, ox: number, oy: number): void {
-    const { vw, vh } = this;
-    for (const lm of st.landmarks) {
-      if (!lm.smokeColor || lm.id === 'oakhaven') continue;
-      if (lm.id === 'mill' && st.story.millPurified) continue;
-      if (lm.id === 'thornwatch' && st.story.thornwatchReclaimed) continue;
-      if (lm.id === 'barrow' && st.story.barrowUnlocked) continue;
-      if (lm.id === 'kiln' && st.story.vesperDefeated) continue;
+  private renderCrispNativeOverlays(st: RenderState, ox: number, oy: number): void {
+    const ctx = this.ctx;
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const scaleX = cw / this.vw;
+    const scaleY = ch / this.vh;
+    const dpr = window.devicePixelRatio || 1;
+    const isNarrow = window.innerWidth <= 720;
 
-      const iso = worldToIso(lm.x, lm.y);
-      const sx = iso.x + ox;
-      const sy = iso.y + oy;
-      if (sx >= 16 && sx <= vw - 16 && sy >= 16 && sy <= vh - 16) continue;
+    ctx.save();
+    ctx.textBaseline = 'middle';
 
-      const dx = sx - vw * 0.5;
-      const dy = sy - vh * 0.5;
-      const len = Math.hypot(dx, dy) || 1;
-      const px = clamp(vw * 0.5 + (dx / len) * (vw * 0.44), 14, vw - 14);
-      const py = clamp(vh * 0.5 + (dy / len) * (vh * 0.4), 18, vh - 18);
-      sctx.save();
-      sctx.globalAlpha = 0.62 + Math.sin(st.time * 3 + lm.x) * 0.2;
-      sctx.fillStyle = '#120e17';
-      sctx.fillRect(Math.round(px - 3), Math.round(py - 3), 6, 6);
-      sctx.fillStyle = lm.smokeColor;
-      sctx.fillRect(Math.round(px - 2), Math.round(py - 2), 4, 4);
-      sctx.fillRect(Math.round(px - 1), Math.round(py - 5), 2, 2);
-      sctx.restore();
+    // A. Crisp NPC Nameplates (only when close — zero fuzzy upscaled pixels!)
+    if (st.players[0]) {
+      ctx.font = `700 ${Math.round(11 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.textAlign = 'center';
+      for (const npc of st.npcs) {
+        if (dist(st.players[0].x, st.players[0].y, npc.x, npc.y) >= 6.2) continue;
+        const p = worldToIso(npc.x, npc.y);
+        const nx = (p.x + ox) * scaleX;
+        const ny = (p.y + oy - 40) * scaleY;
+        if (nx < 30 || nx > cw - 30 || ny < 30 || ny > ch - 30) continue;
+        const tw = ctx.measureText(npc.name).width + 12 * dpr;
+        const th = 17 * dpr;
+        ctx.fillStyle = 'rgba(18, 14, 23, 0.84)';
+        ctx.fillRect(nx - tw / 2, ny - th / 2, tw, th);
+        ctx.strokeStyle = 'rgba(209, 165, 92, 0.55)';
+        ctx.lineWidth = Math.max(1, dpr);
+        ctx.strokeRect(nx - tw / 2, ny - th / 2, tw, th);
+        ctx.fillStyle = '#ffe07d';
+        ctx.fillText(npc.name, nx, ny + 0.5 * dpr);
+      }
     }
+
+    // B. Crisp Edge-Compass Badges (pinned cleanly to outer rim, hidden in Crucible PvP!)
+    if (!st.pvpActive) {
+      const shortLabels: Record<string, string> = {
+        mill: 'MILL',
+        thornwatch: 'KEEP',
+        barrow: 'BARROW',
+        kiln: 'KILN',
+      };
+      const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+      const padX = (isNarrow ? 34 : 54) * dpr;
+      const padTop = (isNarrow ? 156 : 108) * dpr;
+      const padBot = (isNarrow ? 215 : 88) * dpr;
+      const placed: Array<{ x: number; y: number }> = [];
+
+      const drawEdgeBadge = (wx: number, wy: number, color: string, label: string) => {
+        const iso = worldToIso(wx, wy);
+        const sx = (iso.x + ox) * scaleX;
+        const sy = (iso.y + oy) * scaleY;
+        if (sx >= padX && sx <= cw - padX && sy >= padTop && sy <= ch - padBot) return;
+        const dx = sx - cw * 0.5;
+        const dy = sy - ch * 0.5;
+        const angle = Math.atan2(dy, dx);
+        const arrow = arrows[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
+        // Project neatly onto the safe outer border rectangle!
+        const halfW = Math.max(40, cw * 0.5 - padX);
+        const halfH = Math.max(40, (ch - padTop - padBot) * 0.5);
+        const cyMid = padTop + halfH;
+        const tx = Math.abs(dx) > 0.001 ? halfW / Math.abs(dx) : 1e6;
+        const ty = Math.abs(dy) > 0.001 ? halfH / Math.abs(dy) : 1e6;
+        const t = Math.min(tx, ty);
+        let bx = cw * 0.5 + dx * t;
+        let by = cyMid + dy * t;
+
+        // Avoid stacking overlapping RAID badges
+        for (const prev of placed) {
+          if (Math.hypot(bx - prev.x, by - prev.y) < 34 * dpr) return;
+        }
+        placed.push({ x: bx, y: by });
+
+        const txt = `${arrow} ${label}`;
+        ctx.font = `700 ${Math.round(10.5 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(txt).width + 14 * dpr;
+        const th = 20 * dpr;
+        bx = clamp(bx, tw * 0.5 + 8 * dpr, cw - tw * 0.5 - 8 * dpr);
+        by = clamp(by, padTop, ch - padBot);
+
+        ctx.fillStyle = 'rgba(18, 14, 23, 0.88)';
+        ctx.fillRect(bx - tw / 2, by - th / 2, tw, th);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1.5, 1.5 * dpr);
+        ctx.strokeRect(bx - tw / 2, by - th / 2, tw, th);
+        ctx.fillStyle = color;
+        ctx.fillText(txt, bx, by + 0.5 * dpr);
+      };
+
+      if (st.story.siegeActive) {
+        let count = 0;
+        for (const e of st.enemies) {
+          if (e.isRaider && e.hp > 0 && count < 4) {
+            drawEdgeBadge(e.x, e.y, '#ff645c', 'RAID');
+            count++;
+          }
+        }
+      } else {
+        for (const lm of st.landmarks) {
+          if (!lm.smokeColor || lm.id === 'oakhaven') continue;
+          if (lm.id === 'mill' && st.story.millPurified) continue;
+          if (lm.id === 'thornwatch' && st.story.thornwatchReclaimed) continue;
+          if (lm.id === 'barrow' && st.story.barrowUnlocked) continue;
+          if (lm.id === 'kiln' && st.story.vesperDefeated) continue;
+          drawEdgeBadge(lm.x, lm.y, lm.smokeColor, shortLabels[lm.id] ?? 'WAY');
+        }
+      }
+    }
+
+    // C. Crisp High-DPI Floating Combat Numbers
+    ctx.textAlign = 'center';
+    for (const ft of st.texts) {
+      const p = worldToIso(ft.x, ft.y);
+      const sx = (p.x + ox) * scaleX;
+      const sy = (p.y + oy - 26 - (1 - ft.life / ft.maxLife) * 16) * scaleY;
+      if (sx < -60 || sx > cw + 60 || sy < -60 || sy > ch + 60) continue;
+      ctx.globalAlpha = clamp((ft.life / ft.maxLife) * 1.4, 0, 1);
+      ctx.font = `800 ${Math.round(14 * ft.scale * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = '#120e17';
+      ctx.fillText(ft.text, sx + 1.5 * dpr, sy + 1.5 * dpr);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, sx, sy);
+    }
+
+    ctx.restore();
   }
 }
 
@@ -976,7 +1109,7 @@ function tileSpriteName(kind: TileKind, variant: number, f3: number): string {
     case 'road':
       return `tile_road_${variant % 2}`;
     case 'cobble':
-      return 'tile_cobble_0';
+      return `tile_cobble_${variant % 4}`;
     case 'soil_dry':
       return 'tile_soil_dry';
     case 'soil_wet':

@@ -1,4 +1,4 @@
-import type { ElementType, RuneId, WeaponId } from '../config';
+import type { CharmId, ElementType, RuneId, WeaponId } from '../config';
 
 export type TileKind =
   | 'grass'
@@ -66,6 +66,10 @@ export interface PlayerEntity {
   weaponIndex: 0 | 1;
   loadout: [WeaponId, WeaponId];
   runes: RuneId[];
+  charm: CharmId | null;
+  chargeRatio: number; // 0..1 visible hold-charge heavy aura!
+  lastElementApplied: ElementType;
+  dashTrail: Array<{ x: number; y: number; alpha: number }>;
   bladeOil: ElementType;
   bladeOilTimer: number;
   hearthBuffTimer: number;
@@ -210,7 +214,10 @@ export type PropKind =
   | 'anvil'
   | 'signpost'
   | 'lorestone'
-  | 'crate';
+  | 'crate'
+  | 'wayshrine'
+  | 'chest'
+  | 'petcage';
 
 export interface WorldProp {
   id: string;
@@ -355,6 +362,7 @@ export interface InventoryState {
   oils: number;
   unlockedWeapons: WeaponId[];
   unlockedRunes: RuneId[];
+  unlockedCharms: CharmId[];
   weaponUpgrades: Record<WeaponId, number>;
   collectedCards: string[];
   hearthLevel: number;

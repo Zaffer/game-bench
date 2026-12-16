@@ -40,3 +40,22 @@
 - Export crisp pixel portraits for Sigil-Board cards, Pets, Weapons & Runes.
 - Overhaul Renderer: contact shadows on every entity, smooth tile-border transitions & ground decals, multi-layered tapered crescent sword slashes, directional cone/lane telegraphs, crisp CSS-projected interact pill.
 - Overhaul HUD & Modals: zero overlaps on 390x844, 1280x720, 2560x1080; compact diegetic dock; proper touch-only overlay; named defense posts with tactical diagram; illustrated aged-parchment map; Sigil-Board deckbuilder + pixel card portraits!
+
+### Cycle 2 Blind Critical Judge Audit (00:04 EST)
+- **Score:** **62.8 / 100** (+14.6 jump! Pixel Art 5.2, Combat Feel 6.0, Strategy/Chem 7.4, AI/Bosses 6.4, World/Story 6.2, Co-op/WebRTC 5.4, Side Systems 6.5, UI/Gamepad/Mobile 5.5, Audio 6.0, Perf/Pkg 8.2)
+- **Critical Bugs & High-Impact Directives Identified:**
+  1. Melee Parry-Stagger immediately overwritten by `recover` in `ai.ts:158, 577, 732`.
+  2. Online WebRTC clients never send `enemy_hit`/`pvp_hit`; projectiles/hazards/telegraphs unsynced.
+  3. Gamepad menu navigation (`uiEvents` up/down/left/right/confirm/cancel) completely unconsumed in `game.ts`.
+  4. PvP P2 spawns inside Ser Aldric (`pvp.ts:82, 134`); hold-charge heavy clashes with combo spam; Defense node selection resets; Barrow Revenant blinks into walls; Co-op tether pulls P2 through walls.
+  5. Visual polish: 4 cobble variants (kill wallpaper grid), painterly clustered grass (kill TV static), true 2:1 iso 3D cottages, sculpted circular runic Hearthfire basin (kill goalpost), dedicated pixel weapon/rune icons in Forge, kill smooth mixel slashes, readable edge-compass badges.
+  6. Side systems & Audio: Real playable Hearth-Kin Sparring Mini-Battle (replace RNG toast!), physical in-world pet rescues, FFVIII Sigil-Board COMBO chain + hover previews + elemental `+1` tinting, Tier 2/3 tower upgrades + range rings, BotW-style Vesper anomaly payoff, micro-POIs, stereo-panned plucked audio + war horns.
+
+### Cycle 3 Plan — Masterpiece Overhaul (All 6 Directives!)
+- **Cycle 3 Completed (00:22 EST)**:
+  - **Pixel Art & Rendering Overhaul (325 sprites in 1024×624 atlas)**: 4 weathered flagstone cobble variants (zero checkerboard), clustered painterly meadow/autumn grass, true 2:1 isometric 3D timber-frame cottage, circular runic stone Hearthfire basin, 4 bespoke weapon icons, 4 Frontier Charm orb icons, Wayshrines, Treasure Chests, and physical Pet Rescue Cages.
+  - **Crisp Native-DPI Overlays**: Moved NPC nameplates, outer-rim Edge-Compass badges (`↑ MILL`, `→ KEEP`, `← BARROW`, `↘ KILN`, `⚠ RAID`), and floating combat numbers to a crisp native-DPI post-blit pass (hidden cleanly in Crucible PvP), eliminating blurry upscaled canvas text.
+  - **Combat, Parry & Boss Fixes**: Fixed critical parry-stagger overwrite bug in `src/entities/ai.ts`, added Captain Vaelen wall-crash self-stagger, validated Barrow Revenant blink tiles, separated Tap Combo from 4 unique Hold-Charge Heavy Attacks (*Sunder Thrust*, *Blazing Cyclone*, *Crater Cleave*, *Rail-Bolt*), added visible equipped weapons in-hand, pixel-stepped slash crescents, Dash afterimages, 4 forgeable Frontier Charms, BotW-style Vesper anomaly shield, Co-op Elemental Synergy callouts, and active WebRTC `enemy_hit`/`pvp_hit` broadcasting.
+  - **Integrated Pillar Depth**: Built playable turn-based **Hearth-Kin Beast Sparring Ring** (`src/entities/petBattle.ts`) with animated duelists, rival telegraphed intents, and 2×2 tactical console; upgraded **Sigil-Board TCG** with FFVIII COMBO chain cascades, live hover capture previews, colored `+1/-1` elemental modifiers, and themed varied AI decks; added Forge P1–P4 co-op customization tabs + Charms; fixed Base Defense node selection + Tier 2/3 upgrades + Demolish (75% refund) + Tower Range Rings; fixed Crucible PvP P2 spawn separation (`5.32` tiles from Aldric), 3-2-1 countdown, Sudden Death fire ring, cover pillars & oil barrels; added idle co-op auto-follow tether; 100% Gamepad menu navigation (`.gp-focus`) across Title & all Modals; mobile drag-to-aim Attack button.
+  - **Playtest Telemetry**: 60 FPS, `dist/` = `0.42 MB`, save = `2.6 kB`, `0` console/page errors, `desktopTouchVisible: false`, `ultrawideTouchVisible: false`, `pvpP2DistToAldric: 5.32`, `petBattleStarted: true`, `storyCompleted: true`, `allKeysPrefixed: true`.
+  - **Next**: Run Blind Critical Judge Cycle 3 to score and direct Cycle 4 deep upgrades.

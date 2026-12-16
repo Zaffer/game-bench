@@ -1,11 +1,12 @@
-// SIGIL-BOARD — Final Fantasy VIII Triple Triad-inspired 3x3 tactical frontier card game!
+// SIGIL-BOARD — Complete FFVIII Triple Triad-inspired 3x3 tactical card game
+// Includes Directional Capture + SAME + PLUS + COMBO Chain Cascade + Elemental Tile (+1/-1) + Hover Preview!
 export type CardElement = 'none' | 'fire' | 'water' | 'frost' | 'blight';
 
 export interface SigilCard {
   id: string;
   name: string;
   tier: 1 | 2 | 3 | 4;
-  top: number; // 1..10 (10 displays as 'A')
+  top: number;
   right: number;
   bottom: number;
   left: number;
@@ -40,18 +41,23 @@ export function getCardById(id: string): SigilCard {
 }
 
 export function formatRank(n: number): string {
-  return n >= 10 ? 'A' : String(n);
+  return n >= 10 ? 'A' : String(Math.max(1, n));
+}
+
+export function getElementDelta(cardEl: CardElement, cellEl: CardElement): -1 | 0 | 1 {
+  if (cellEl === 'none') return 0;
+  return cardEl === cellEl ? 1 : -1;
 }
 
 export interface BoardCell {
   card: SigilCard | null;
-  owner: 0 | 1 | null; // 0 = Player 1 (Gold/Blue), 1 = Opponent / P2 (Crimson)
+  owner: 0 | 1 | null;
   element: CardElement;
   justFlipped?: boolean;
 }
 
 export interface CardMatchState {
-  board: BoardCell[]; // 9 cells (3x3)
+  board: BoardCell[];
   hands: [SigilCard[], SigilCard[]];
   turn: 0 | 1;
   selectedHandIdx: number;
@@ -64,6 +70,13 @@ export interface CardMatchState {
   rewardCardId?: string;
 }
 
+// Themed varied AI decks (zero duplicate twin starter cards!)
+const OPPONENT_DECKS: Record<1 | 2 | 3, string[]> = {
+  1: ['c_owl', 'c_pup', 'c_stag', 'c_mire', 'c_flanker'],
+  2: ['c_vanguard', 'c_arbalest', 'c_acolyte', 'c_brute', 'c_bram'],
+  3: ['c_spectral', 'c_matriarch', 'c_vaelen', 'c_revenant', 'c_vesper'],
+};
+
 export function createCardMatch(
   playerCollection: string[],
   mode: 'ai' | 'local2p',
@@ -71,30 +84,25 @@ export function createCardMatch(
   opponentName: string,
   customDeck?: string[]
 ): CardMatchState {
-  // Use player's custom 5-card deck if chosen, filling any open slots with strongest collected cards
-  const owned = playerCollection.map(getCardById).sort((a, b) => b.tier - a.tier);
+  const uniqueOwned = Array.from(new Set(playerCollection))
+    .map(getCardById)
+    .sort((a, b) => b.tier - a.tier);
   const p1Hand: SigilCard[] = [];
   if (customDeck && customDeck.length > 0) {
     for (const cid of customDeck.slice(0, 5)) p1Hand.push(getCardById(cid));
   }
   let fillIdx = 0;
   while (p1Hand.length < 5) {
-    p1Hand.push(owned[fillIdx % owned.length] ?? SIGIL_CARDS[fillIdx]);
+    p1Hand.push(uniqueOwned[fillIdx % uniqueOwned.length] ?? SIGIL_CARDS[fillIdx]);
     fillIdx++;
   }
 
-  // Build opponent hand scaled to difficulty
-  const pool = SIGIL_CARDS.filter((c) => c.tier <= difficulty + 1);
-  const p2Hand: SigilCard[] = [];
-  for (let i = 0; i < 5; i++) {
-    p2Hand.push(pool[(i * 3 + difficulty * 2) % pool.length]);
-  }
-
+  const p2Hand = OPPONENT_DECKS[difficulty].map(getCardById);
   const els: CardElement[] = ['none', 'fire', 'water', 'frost', 'blight'];
   const board: BoardCell[] = Array.from({ length: 9 }, (_, i) => ({
     card: null,
     owner: null,
-    element: i % 2 === 0 ? els[(i / 2 + difficulty) % els.length] : 'none',
+    element: i % 2 === 0 ? els[((i / 2) + difficulty) % els.length] : 'none',
   }));
 
   return {
@@ -105,15 +113,37 @@ export function createCardMatch(
     mode,
     difficulty,
     opponentName,
-    lastComboText: 'Rules: Directional Rank · SAME · PLUS · Elemental Tile (+1)',
+    lastComboText: 'Rules: Rank · SAME · PLUS · COMBO Cascade · Elemental (+1 / -1)',
     finished: false,
     winner: null,
   };
 }
 
 function effRank(card: SigilCard, cellEl: CardElement, base: number): number {
-  if (cellEl !== 'none' && card.element === cellEl) return base + 1;
-  return base;
+  return Math.max(1, base + getElementDelta(card.element, cellEl));
+}
+
+function getNeighbors(board: BoardCell[], cellIdx: number) {
+  const row = Math.floor(cellIdx / 3);
+  const col = cellIdx % 3;
+  const res: Array<{ idx: number; mySide: 'top' | 'right' | 'bottom' | 'left'; oppSide: 'top' | 'right' | 'bottom' | 'left' }> = [];
+  if (row > 0) res.push({ idx: (row - 1) * 3 + col, mySide: 'top', oppSide: 'bottom' });
+  if (col < 2) res.push({ idx: row * 3 + (col + 1), mySide: 'right', oppSide: 'left' });
+  if (row < 2) res.push({ idx: (row + 1) * 3 + col, mySide: 'bottom', oppSide: 'top' });
+  if (col > 0) res.push({ idx: row * 3 + (col - 1), mySide: 'left', oppSide: 'right' });
+  return res.filter((n) => board[n.idx].card !== null);
+}
+
+// Simulate & return exact cells captured if placing handIdx onto cellIdx (for live hover preview!)
+export function previewCellCaptures(match: CardMatchState, cellIdx: number, handIdx: number): number[] {
+  if (match.finished || match.board[cellIdx]?.card !== null) return [];
+  const sim: CardMatchState = {
+    ...match,
+    board: match.board.map((c) => ({ ...c, justFlipped: false })),
+    hands: [[...match.hands[0]], [...match.hands[1]]],
+  };
+  placeSigilCard(sim, cellIdx, handIdx);
+  return sim.board.map((c, idx) => (c.justFlipped ? idx : -1)).filter((i) => i >= 0);
 }
 
 export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: number): boolean {
@@ -129,51 +159,39 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
   match.board[cellIdx].card = card;
   match.board[cellIdx].owner = owner;
 
-  const row = Math.floor(cellIdx / 3);
-  const col = cellIdx % 3;
-  const neighbors: Array<{ idx: number; myVal: number; theirVal: number }> = [];
-
-  const checkDir = (nr: number, nc: number, mySide: 'top' | 'right' | 'bottom' | 'left', oppSide: 'top' | 'right' | 'bottom' | 'left') => {
-    if (nr < 0 || nr > 2 || nc < 0 || nc > 2) return;
-    const ni = nr * 3 + nc;
-    const nb = match.board[ni];
-    if (!nb.card) return;
-    neighbors.push({
-      idx: ni,
-      myVal: effRank(card, match.board[cellIdx].element, card[mySide]),
-      theirVal: effRank(nb.card, nb.element, nb.card[oppSide]),
-    });
-  };
-
-  checkDir(row - 1, col, 'top', 'bottom');
-  checkDir(row, col + 1, 'right', 'left');
-  checkDir(row + 1, col, 'bottom', 'top');
-  checkDir(row, col - 1, 'left', 'right');
+  const neighbors = getNeighbors(match.board, cellIdx).map((n) => {
+    const nb = match.board[n.idx];
+    return {
+      idx: n.idx,
+      myVal: effRank(card, match.board[cellIdx].element, card[n.mySide]),
+      theirVal: effRank(nb.card!, nb.element, nb.card![n.oppSide]),
+    };
+  });
 
   const toFlip = new Set<number>();
-  const combos: string[] = [];
+  const comboQueue: number[] = [];
+  const tags: string[] = [];
 
-  // 1. Standard higher-rank capture
+  // 1. Standard directional rank capture
   for (const n of neighbors) {
-    if (match.board[n.idx].owner !== owner && n.myVal > n.theirVal) {
-      toFlip.add(n.idx);
-    }
+    if (match.board[n.idx].owner !== owner && n.myVal > n.theirVal) toFlip.add(n.idx);
   }
 
-  // 2. SAME rule (2+ neighbors have equal opposing ranks -> flip those enemy neighbors!)
+  // 2. SAME rule (triggers COMBO cascade!)
   const sameMatches = neighbors.filter((n) => n.myVal === n.theirVal);
   if (sameMatches.length >= 2) {
-    let flippedAny = false;
+    let any = false;
     for (const n of sameMatches) {
       if (match.board[n.idx].owner !== owner) {
         toFlip.add(n.idx);
-        flippedAny = true;
+        comboQueue.push(n.idx);
+        any = true;
       }
     }
-    if (flippedAny) combos.push('SAME!');
+    if (any) tags.push('SAME!');
   }
 
-  // 3. PLUS rule (2+ neighbors share identical sum -> flip!)
+  // 3. PLUS rule (triggers COMBO cascade!)
   const sumMap = new Map<number, typeof neighbors>();
   for (const n of neighbors) {
     const s = n.myVal + n.theirVal;
@@ -183,14 +201,15 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
   }
   for (const group of sumMap.values()) {
     if (group.length >= 2) {
-      let flippedAny = false;
+      let any = false;
       for (const n of group) {
         if (match.board[n.idx].owner !== owner) {
           toFlip.add(n.idx);
-          flippedAny = true;
+          comboQueue.push(n.idx);
+          any = true;
         }
       }
-      if (flippedAny) combos.push('PLUS!');
+      if (any) tags.push('PLUS!');
     }
   }
 
@@ -199,14 +218,39 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
     match.board[fi].justFlipped = true;
   }
 
+  // 4. FFVIII COMBO CHAIN CASCADE (cards flipped by SAME/PLUS capture their weaker adjacent enemy cards!)
+  let comboFlips = 0;
+  const visited = new Set<number>(comboQueue);
+  while (comboQueue.length > 0) {
+    const curIdx = comboQueue.shift()!;
+    const curCell = match.board[curIdx];
+    if (!curCell.card) continue;
+    for (const nbInfo of getNeighbors(match.board, curIdx)) {
+      const nbCell = match.board[nbInfo.idx];
+      if (!nbCell.card || nbCell.owner === owner) continue;
+      const vMine = effRank(curCell.card, curCell.element, curCell.card[nbInfo.mySide]);
+      const vTheirs = effRank(nbCell.card, nbCell.element, nbCell.card[nbInfo.oppSide]);
+      if (vMine > vTheirs) {
+        nbCell.owner = owner;
+        nbCell.justFlipped = true;
+        toFlip.add(nbInfo.idx);
+        comboFlips++;
+        if (!visited.has(nbInfo.idx)) {
+          visited.add(nbInfo.idx);
+          comboQueue.push(nbInfo.idx);
+        }
+      }
+    }
+  }
+  if (comboFlips > 0) tags.push(`COMBO ×${comboFlips}!`);
+
   match.lastComboText =
-    combos.length > 0
-      ? `${combos.join(' + ')} Flipped ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
+    tags.length > 0
+      ? `${tags.join(' ')} Flipped ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
       : toFlip.size > 0
         ? `Captured ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
         : `${card.name} placed.`;
 
-  // Check game end (all 9 cells filled)
   const filled = match.board.every((c) => c.card !== null);
   if (filled) {
     match.finished = true;
@@ -237,7 +281,6 @@ export function getCardScores(match: CardMatchState): [number, number] {
   return [s0, s1];
 }
 
-// Tactical AI move evaluator (scores captures + SAME/PLUS combos + corner safety!)
 export function computeBestAIMove(match: CardMatchState): { cellIdx: number; handIdx: number } | null {
   const hand = match.hands[1];
   if (hand.length === 0) return null;
@@ -246,7 +289,6 @@ export function computeBestAIMove(match: CardMatchState): { cellIdx: number; han
   for (let cellIdx = 0; cellIdx < 9; cellIdx++) {
     if (match.board[cellIdx].card !== null) continue;
     for (let hi = 0; hi < hand.length; hi++) {
-      // Simulate clone placement quickly
       const sim: CardMatchState = {
         ...match,
         board: match.board.map((c) => ({ ...c })),
@@ -256,8 +298,7 @@ export function computeBestAIMove(match: CardMatchState): { cellIdx: number; han
       placeSigilCard(sim, cellIdx, hi);
       const after = getCardScores(sim)[1];
       let score = (after - before) * 10;
-      // Elemental bonus & corner preference on higher difficulties
-      if (match.difficulty >= 2 && match.board[cellIdx].element === hand[hi].element) score += 2.5;
+      score += getElementDelta(hand[hi].element, match.board[cellIdx].element) * 2.5;
       if (match.difficulty >= 3 && (cellIdx === 0 || cellIdx === 2 || cellIdx === 6 || cellIdx === 8)) score += 1.5;
       score += Math.random() * (4 - match.difficulty);
       if (score > best.score) best = { cellIdx, handIdx: hi, score };
