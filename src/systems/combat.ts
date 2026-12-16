@@ -1481,11 +1481,13 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     ctx.texts.push({ x: p.x, y: p.y - 1.0, text: 'FLASH-SWAP SKILL!', color: '#ffe27a', life: 0.8, maxLife: 0.8, scale: 1.12 });
   }
   const mult = (1 + upg * 0.22) * cardArchiveMult * crownMult * (isFlashSkill ? 1.25 : 1.0);
+  const flashPoise = isFlashSkill ? 1.35 : 1.0;
   if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
   if (wep.id === 'ashblade') {
     ctx.audio.playElement('fire', stereoPan(ctx, p.x, p.y));
     const fireDmg = Math.round(42 * mult);
+    const firePoise = Math.round(44 * flashPoise);
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
       x: p.x + p.facingX * 0.5,
@@ -1494,7 +1496,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
       vy: p.facingY * 11.5,
       radius: 0.85,
       damage: fireDmg,
-      poiseDamage: 44,
+      poiseDamage: firePoise,
       element: 'fire',
       team: p.team,
       ownerId: p.id,
@@ -1507,7 +1509,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
       hitIds: new Set(),
     });
     if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-      ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 11.5, p.facingY * 11.5, fireDmg, 44, 'fire', '#ff9c2a', 4);
+      ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 11.5, p.facingY * 11.5, fireDmg, firePoise, 'fire', '#ff9c2a', 4);
     }
     spawnHazard(ctx.chem, p.x + p.facingX * 1.4, p.y + p.facingY * 1.4, 1.3, 'fire', 3.5, p.team);
   } else if (wep.id === 'emberknives') {
@@ -1523,7 +1525,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     ctx.slashes.push({ x: tx, y: ty, angle: Math.atan2(p.facingY, p.facingX), arc: 2.1, radius: 2.1, color: '#ff9c2a', life: 0.2, maxLife: 0.2 });
     p.activeLunge = {
       dmg: Math.round(34 * mult),
-      poise: 32,
+      poise: Math.round(32 * flashPoise),
       el: 'fire',
       radius: 1.9,
       bleed: true,
@@ -1545,18 +1547,20 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
       maxLife: 0.22,
     });
     spawnHazard(ctx.chem, p.x, p.y, 2.5, 'frost', 4.5, p.team);
+    const halberdPoise = Math.round(78 * flashPoise);
     for (const e of ctx.enemies) {
       if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
         const kb = normalize(e.x - p.x, e.y - p.y);
-        damageEnemy(ctx, e, Math.round(48 * mult), 78, 'frost', kb.x * 6, kb.y * 6, p);
+        damageEnemy(ctx, e, Math.round(48 * mult), halberdPoise, 'frost', kb.x * 6, kb.y * 6, p);
       }
     }
-    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, Math.round(48 * mult), 78, 'frost');
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, Math.round(48 * mult), halberdPoise, 'frost');
   } else {
     // True 5-Bolt Storm Volley (shared volleyHitCounts prevents point-blank 5x boss-melting while keeping spread AoE awesome!)
     ctx.audio.playElement('lightning', stereoPan(ctx, p.x, p.y));
     const base = Math.atan2(p.facingY, p.facingX);
     const volleyDmg = Math.round(27 * mult);
+    const volleyPoise = Math.round(24 * flashPoise);
     const volleyHitCounts = new Map<string, number>();
     const volleyTag = `v_${p.id}_${projSeq}`;
     for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
@@ -1569,7 +1573,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         vy: Math.sin(a) * 16.5,
         radius: 0.34,
         damage: volleyDmg,
-        poiseDamage: 24,
+        poiseDamage: volleyPoise,
         element: 'lightning',
         team: p.team,
         ownerId: p.id,
@@ -1583,7 +1587,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         hitIds: new Set(),
       });
       if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-        ctx.onNetProjectile(p.x + Math.cos(a) * 0.5, p.y + Math.sin(a) * 0.5, Math.cos(a) * 16.5, Math.sin(a) * 16.5, volleyDmg, 24, 'lightning', '#b0dbf5', 2, false, volleyTag);
+        ctx.onNetProjectile(p.x + Math.cos(a) * 0.5, p.y + Math.sin(a) * 0.5, Math.cos(a) * 16.5, Math.sin(a) * 16.5, volleyDmg, volleyPoise, 'lightning', '#b0dbf5', 2, false, volleyTag);
       }
     }
   }

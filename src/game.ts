@@ -699,16 +699,19 @@ export class KindlefellGame {
           let toastStr = pkt.action;
           let netSummary: KindlefellGame['lastPvpSummary'] | undefined;
           let coopWin = pkt.poise > 0;
+          let winnerTeam: number | undefined;
           if (pkt.action && pkt.action.startsWith('{')) {
             try {
               const parsed = JSON.parse(pkt.action) as {
                 toast?: string;
                 summary?: KindlefellGame['lastPvpSummary'];
                 coopWin?: boolean;
+                winnerTeam?: number;
               };
               toastStr = parsed.toast;
               netSummary = parsed.summary ?? undefined;
               if (parsed.coopWin) coopWin = true;
+              if (parsed.winnerTeam !== undefined) winnerTeam = parsed.winnerTeam;
             } catch {
               // Fallback to raw toast string
             }
@@ -718,8 +721,17 @@ export class KindlefellGame {
               this.story.bestBossRushSec = pkt.damage;
             }
           }
-          if (pkt.damage > 0 || coopWin) {
+          const clientWonHumanPvp = winnerTeam !== undefined && this.players[0].team === winnerTeam;
+          if (winnerTeam !== undefined && netSummary) {
+            netSummary = {
+              ...netSummary,
+              won: clientWonHumanPvp,
+              rewardText: clientWonHumanPvp ? '+20🔥 Embers' : undefined,
+            };
+          }
+          if (pkt.damage > 0 || coopWin || clientWonHumanPvp) {
             this.story.pvpWins++;
+            if (clientWonHumanPvp) this.inventory.embers += 20;
             this.saveNow(true);
           }
           if (this.pvp.active) this.endPvpMatch(true, toastStr, netSummary);
@@ -846,6 +858,8 @@ export class KindlefellGame {
             const localPet = this.pets.find((pt) => pt.id === sp.id);
             if (localPet) {
               if (sp.unlocked !== undefined) localPet.unlocked = localPet.unlocked || sp.unlocked;
+              if (sp.stationedAtBase !== undefined) localPet.stationedAtBase = sp.stationedAtBase;
+              if (sp.facingX !== undefined) localPet.facingX = sp.facingX;
               if (sp.active || sp.unlocked) {
                 localPet.x = lerp(localPet.x, sp.x, 0.45);
                 localPet.y = lerp(localPet.y, sp.y, 0.45);
@@ -2081,6 +2095,8 @@ export class KindlefellGame {
         }
         rp.team = snap.team;
         if (this.net.isHost && this.pvp.active && prevRemoteState !== 'downed' && rp.state === 'downed') {
+          const opp = this.players.find((pl) => pl.team !== rp.team && pl.state !== 'downed');
+          if (opp) opp.pvpScore++;
           this.handlePlayerDowned(rp);
         }
       }
@@ -3022,6 +3038,8 @@ export class KindlefellGame {
           evolved: pt.evolved,
           active: pt.active,
           unlocked: pt.unlocked,
+          stationedAtBase: pt.stationedAtBase,
+          facingX: pt.facingX,
         })),
         bossBarkText: this.bossBarkTimer > 0 ? this.bossBarkText : undefined,
         valleyWeatherMode: this.valleyWeatherMode,
@@ -3771,17 +3789,28 @@ export class KindlefellGame {
           }
           const scoreLine = this.players.slice(0, 4).map((pl, idx) => `P${idx + 1}:${this.pvp.scores[pl.team] ?? 0}`).join(' · ');
           if ((this.pvp.scores[winSlot] ?? 0) >= 2) {
-            this.story.pvpWins++;
-            this.inventory.embers += 20;
+            const isOnlinePvp = this.net.connected && this.net.peers.size > 0;
+            const hostWon = !isOnlinePvp || winSlot === 0;
+            if (hostWon) {
+              this.story.pvpWins++;
+              this.inventory.embers += 20;
+              this.saveNow(true);
+            }
             this.audio.playQuestChime();
-            this.endPvpMatch(false, `🏆 ${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${scoreLine})! (+20🔥)`, {
-              title: `🏆 ${champ?.name ?? 'Warden'} WINS!`,
-              subtitle: `Crucible Best-of-3 Final Score: ${scoreLine}`,
-              won: true,
-              mode: 'local_pvp',
-              modifierLabel: PVP_MODIFIERS.find((m) => m.id === this.pvp.modifier)?.name ?? 'Standard Ring',
-              rewardText: '+20🔥 Embers',
-            });
+            this.endPvpMatch(
+              false,
+              `🏆 ${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${scoreLine})! (+20🔥)`,
+              {
+                title: `🏆 ${champ?.name ?? 'Warden'} WINS!`,
+                subtitle: `Crucible Best-of-3 Final Score: ${scoreLine}`,
+                won: hostWon,
+                mode: 'local_pvp',
+                modifierLabel: PVP_MODIFIERS.find((m) => m.id === this.pvp.modifier)?.name ?? 'Standard Ring',
+                rewardText: hostWon ? '+20🔥 Embers' : undefined,
+              },
+              0,
+              isOnlinePvp ? winSlot : undefined
+            );
           } else {
             this.pvp.round++;
             this.pvp.countdown = 2.4;
@@ -4710,7 +4739,8 @@ export class KindlefellGame {
     fromNet = false,
     resultToast?: string,
     summary?: KindlefellGame['lastPvpSummary'],
-    bossRushClearSecs = 0
+    bossRushClearSecs = 0,
+    winnerTeam?: number
   ): void {
     this.pvp.active = false;
     this.pvp.countdown = 0;
@@ -4737,7 +4767,7 @@ export class KindlefellGame {
     if (!fromNet && this.net.connected && this.net.peers.size > 0) {
       const coopWin = Boolean(enrichedSummary?.won && (enrichedSummary.mode === 'boss_rush' || enrichedSummary.mode === 'ai_duel'));
       const payload = enrichedSummary
-        ? JSON.stringify({ toast: resultToast, summary: enrichedSummary, coopWin })
+        ? JSON.stringify({ toast: resultToast, summary: enrichedSummary, coopWin, winnerTeam })
         : resultToast;
       this.net.broadcastCombat({
         type: 'pvp_end',

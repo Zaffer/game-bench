@@ -925,15 +925,15 @@ export class IsoRenderer {
       }
     }
 
-    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Pixel-Stepped Warm Lantern Garlands framing the plaza perimeter!
+    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Grounded Pixel-Art Timber Posts + Seamless Continuous North Backdrop Lantern Garlands!
     if ((st.hearthLevel ?? 1) >= 2 && dist(st.cameraX, st.cameraY, 64, 64) < 22) {
       const garlands: Array<[number, number, number, number]> = [
-        [58.8, 61.6, 64.0, 61.2],
-        [64.0, 61.2, 69.0, 61.6],
+        [60.2, 61.0, 64.0, 60.6],
+        [64.0, 60.6, 67.8, 61.0],
       ];
       if ((st.hearthLevel ?? 1) >= 3) {
-        // Frame the NW & NE plaza flanks cleanly (zero foreground ropes cutting across P1 or the open south courtyard!)
-        garlands.push([58.2, 61.6, 57.6, 65.4], [69.0, 61.6, 69.6, 65.4]);
+        // Seamless shared corner posts along the north courtyard rim (ZERO double posts, clear of Bram's anvil AND clear of Mira's head!)
+        garlands.push([57.2, 61.8, 60.2, 61.0], [67.8, 61.0, 70.2, 62.0]);
       }
       // Draw grounded pixel-art timber lantern poles at each garland anchor
       const postKeys = new Set<string>();

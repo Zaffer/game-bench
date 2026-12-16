@@ -111,7 +111,17 @@ export type NetWorldSyncPacket = {
   riftDepth?: number;
   activeRiftMutators?: string[];
   pendingRiftDraft?: string[] | null;
-  pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean; unlocked?: boolean }>;
+  pets?: Array<{
+    id: string;
+    x: number;
+    y: number;
+    species: string;
+    evolved: boolean;
+    active: boolean;
+    unlocked?: boolean;
+    stationedAtBase?: boolean;
+    facingX?: number;
+  }>;
   bossBarkText?: string;
   valleyWeatherMode?: 'breeze' | 'rain' | 'gust';
   reactionsDiscovered?: string[];
