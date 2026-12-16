@@ -200,6 +200,8 @@ export class KindlefellGame {
   private autosaveTimer = 18;
   private netSyncTimer = 0;
   private bramSparkTimer = 0;
+  private pipCozyTimer = 5.5;
+  private riftMutatorRefreshTimer = 12;
   private interactPrompt: { x: number; y: number; text: string } | null = null;
   private agentTarget: { x: number; y: number } | null = null;
   private agentPath: Waypoint[] = [];
@@ -368,15 +370,20 @@ export class KindlefellGame {
           if (this.pvp.active) {
             this.clearArenaTransientEffects();
             const p0 = this.players[0];
-            const peerIdx = Math.max(1, p0.team);
-            const spawnOffsets = [
-              [3.5, 0],
-              [0, -3.5],
-              [0, 3.5],
-            ];
-            const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
-            p0.x = CRUCIBLE_CENTER.x + ox;
-            p0.y = CRUCIBLE_CENTER.y + oy;
+            if (this.pvp.mode === 'ai_duel' || p0.team === 0) {
+              p0.x = CRUCIBLE_CENTER.x - 3.2;
+              p0.y = CRUCIBLE_CENTER.y + 1.8;
+            } else {
+              const peerIdx = Math.max(1, p0.team);
+              const spawnOffsets = [
+                [3.5, 0],
+                [0, -3.5],
+                [0, 3.5],
+              ];
+              const [ox, oy] = spawnOffsets[(peerIdx - 1) % spawnOffsets.length];
+              p0.x = CRUCIBLE_CENTER.x + ox;
+              p0.y = CRUCIBLE_CENTER.y + oy;
+            }
             p0.hp = p0.maxHp;
             p0.stamina = p0.maxStamina;
             p0.state = 'idle';
@@ -1100,7 +1107,7 @@ export class KindlefellGame {
     this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.saveNow(true);
     this.openModal(null);
-    this.showToast('Oakhaven Outpost — Follow the horizon smoke or speak with Bram & Mira.');
+    this.showToast('Oakhaven — Follow the horizon smoke or talk to Bram & Mira.');
   }
 
   private applySave(s: SaveFileV1): void {
@@ -1607,6 +1614,36 @@ export class KindlefellGame {
       else this.petPettingCooldowns.set(pid, cd - dt);
     }
 
+    // Cozy Oakhaven ambient life: Pip tosses a tiny floating heart/golden seed near Hearth-Kin when calm!
+    this.pipCozyTimer -= dt;
+    if (this.pipCozyTimer <= 0) {
+      this.pipCozyTimer = 6.2 + Math.random() * 2.8;
+      if (!this.story.siegeActive && !this.pvp.active && dist(this.cameraX, this.cameraY, 69, 66) < 15) {
+        const cozyPet = this.pets.find((pt) => pt.unlocked && dist(pt.x, pt.y, 69, 66) < 11);
+        const cx = cozyPet ? cozyPet.x : 69.2;
+        const cy = cozyPet ? cozyPet.y : 66.2;
+        spawnBurstParticles(this.particles, cx, cy, '#ff94a8', 3, 1.0, true);
+        spawnBurstParticles(this.particles, 69.2, 66.4, '#ffe27a', 3, 1.2, true);
+      }
+    }
+
+    // Refresh environmental Rift Mutator hazards periodically so Storm Squall & Oil Seep stay alive throughout long delves!
+    if ((!this.net.connected || this.net.isHost) && this.activeRiftMutators.length > 0 && this.world.enemies.some((e) => e.isRift && e.hp > 0)) {
+      this.riftMutatorRefreshTimer -= dt;
+      if (this.riftMutatorRefreshTimer <= 0) {
+        this.riftMutatorRefreshTimer = 12;
+        const chem = this.makeCombatContext().chem;
+        const a = Math.random() * Math.PI * 2;
+        const rx = 24 + Math.cos(a) * (2.6 + Math.random() * 3.0);
+        const ry = 102 + Math.sin(a) * (2.2 + Math.random() * 2.8);
+        if (this.activeRiftMutators.includes('mut_storm_squall')) {
+          spawnHazard(chem, rx, ry, 2.2, 'water', 22, -1);
+        }
+        if (this.activeRiftMutators.includes('mut_oil_seep')) {
+          spawnHazard(chem, 24 - Math.cos(a) * 3.0, 102 - Math.sin(a) * 2.6, 2.0, 'oil', 22, -1);
+        }
+      }
+    }
     // Bram's organic living forge anvil sparks + natural randomized smithy cadence (2.1s–4.4s + occasional double-tap!)
     this.bramSparkTimer -= dt;
     const bramDist = dist(this.cameraX, this.cameraY, 59.5, 61.5);
@@ -2340,6 +2377,9 @@ export class KindlefellGame {
         this.showToast(`Round won! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next round!`);
         this.respawnCrucibleBarrels();
         setupPvpPositions(this.players, 'ai_duel');
+        if (this.net.connected && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', action: 'ai_duel', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+        }
         this.snapCameraToPlayers();
         this.spawnPvpRoundBots();
       }
@@ -2464,7 +2504,8 @@ export class KindlefellGame {
       if (!this.inventory.unlockedWeapons.includes('emberknives')) {
         this.inventory.unlockedWeapons.push('emberknives');
       } else {
-        this.inventory.weaponUpgrades.emberknives = Math.min(3, (this.inventory.weaponUpgrades.emberknives ?? 0) + 1);
+        const maxT = (this.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
+        this.inventory.weaponUpgrades.emberknives = Math.min(maxT, (this.inventory.weaponUpgrades.emberknives ?? 0) + 1);
         this.inventory.embers += 35;
         bonusNote = 'Ember-Knives Master-Tempered (+1 Tier, +35🔥)';
       }
@@ -2494,7 +2535,8 @@ export class KindlefellGame {
       if (!this.inventory.unlockedWeapons.includes('halberd')) {
         this.inventory.unlockedWeapons.push('halberd');
       } else {
-        this.inventory.weaponUpgrades.halberd = Math.min(3, (this.inventory.weaponUpgrades.halberd ?? 0) + 1);
+        const maxT = (this.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
+        this.inventory.weaponUpgrades.halberd = Math.min(maxT, (this.inventory.weaponUpgrades.halberd ?? 0) + 1);
         this.inventory.embers += 35;
         bonusNote = 'Warden Halberd Master-Tempered (+1 Tier, +35🔥)';
       }
@@ -2723,7 +2765,8 @@ export class KindlefellGame {
       if (this.story.riftDepth % 3 === 0) {
         const activeWep = this.players[0].loadout[this.players[0].weaponIndex];
         const curTier = this.inventory.weaponUpgrades[activeWep] ?? 0;
-        if (curTier < 3) {
+        const maxT = (this.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
+        if (curTier < maxT) {
           this.inventory.weaponUpgrades[activeWep] = curTier + 1;
           relicMsg = ` · RIFT RELIC: ${WEAPONS[activeWep].name} +${curTier + 1}!`;
         } else {
@@ -2994,8 +3037,12 @@ export class KindlefellGame {
       const pool = ['champ_nyx', 'champ_orla', 'champ_vex', 'champ_aldric'].filter((id) => id !== this.pvp.championId);
       const partnerId = pool[(this.pvp.round - 1) % pool.length];
       const partner = spawnPvpChampion(partnerId, 1);
-      partner.x = CRUCIBLE_CENTER.x + 3.2;
-      partner.y = CRUCIBLE_CENTER.y + 2.4;
+      primary.x = CRUCIBLE_CENTER.x + 3.6;
+      primary.y = CRUCIBLE_CENTER.y - 2.1;
+      primary.homeX = primary.x;
+      primary.homeY = primary.y;
+      partner.x = CRUCIBLE_CENTER.x + 3.6;
+      partner.y = CRUCIBLE_CENTER.y + 2.3;
       partner.homeX = partner.x;
       partner.homeY = partner.y;
       this.world.enemies.push(partner);
@@ -3345,6 +3392,7 @@ export class KindlefellGame {
       if (chosen.join(',') !== this.activeRiftMutators.join(',')) break;
     }
     this.activeRiftMutators = chosen;
+    this.riftMutatorRefreshTimer = 12;
     const chem = this.makeCombatContext().chem;
     if (chosen.includes('mut_storm_squall')) {
       for (const [hx, hy] of [[21, 101], [27, 101], [24, 105]]) spawnHazard(chem, hx, hy, 2.3, 'water', 28, -1);
@@ -3560,6 +3608,14 @@ export class KindlefellGame {
       interactPill = { x: ix, y: iy, text: this.interactPrompt.text };
     }
 
+    this.touchUi.updateState(this.players[0]);
+
+    const pvpOppList = this.pvp.active
+      ? this.pvp.mode === 'ai_duel'
+        ? this.world.enemies.filter((e) => e.isPvpBot && e.hp > 0).map((e) => e.name.split(',')[0].trim())
+        : this.players.filter((pl) => pl.team !== this.players[0].team).map((pl) => pl.name)
+      : [];
+
     this.ui.render({
       modal: this.modal,
       hasSave: this.hasSave,
@@ -3587,6 +3643,7 @@ export class KindlefellGame {
       cardDeck: this.cardDeck,
       cardMatch: this.cardMatch,
       pvp: this.pvp,
+      pvpOpponentNames: pvpOppList.length > 0 ? pvpOppList.join(' & ') : undefined,
       net: this.net,
       settings: this.settings,
       toastText: this.toastText,

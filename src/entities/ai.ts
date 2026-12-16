@@ -806,14 +806,7 @@ function updateBespokeBossAI(
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
-      if (e.attackType === 'heal') {
-        // Interruptible Crucible Champion Hearth Flask (1 per round!)
-        const heal = Math.round(e.maxHp * 0.34);
-        e.hp = Math.min(e.maxHp, e.hp + heal);
-        ctx.audio.playPetHappy();
-        spawnBurstParticles(ctx.particles, e.x, e.y, '#93ba6a', 12, 2.0, true);
-        ctx.texts.push({ x: e.x, y: e.y - 0.85, text: `+${heal} FLASK`, color: '#93ba6a', life: 0.85, maxLife: 0.85, scale: 0.95 });
-      } else if (e.attackType === 'parry_stance') {
+      if (e.attackType === 'parry_stance') {
         // Parry stance ended without being triggered -> follow-up slash!
         e.attackType = 'melee';
         executeEnemyStrike(ctx, e);
@@ -823,7 +816,7 @@ function updateBespokeBossAI(
         e.vy = Math.sin(a) * 15.5;
         e.aiState = 'attack';
         e.stateTimer = 0.36;
-        ctx.audio.playDash();
+        ctx.audio.playDash(stereoPan(ctx, e.x, e.y));
         return;
       } else if (e.attackType === 'burrow') {
         // Mire-Matriarch physically resurfaces at telegraphed spot; geyser hazard & damage ALWAYS align 1:1 with the green ring!
@@ -835,7 +828,7 @@ function updateBespokeBossAI(
           e.x = gx;
           e.y = gy;
         }
-        ctx.audio.playElement('water');
+        ctx.audio.playElement('water', stereoPan(ctx, gx, gy));
         ctx.onCameraShake(7.5);
         spawnHazard(ctx.chem, gx, gy, 2.6, 'oil', 7, e.team);
         spawnBurstParticles(ctx.particles, gx, gy, '#a7d962', 22, 3.6, true);
@@ -846,7 +839,7 @@ function updateBespokeBossAI(
         }
       } else if (e.attackType === 'frost_ring') {
         // Barrow Revenant conjures a Frost-Pillar Prison Ring around target!
-        ctx.audio.playElement('frost');
+        ctx.audio.playElement('frost', stereoPan(ctx, e.telegraphX, e.telegraphY));
         for (let k = 0; k < 4; k++) {
           const a = (Math.PI * 2 * k) / 4 + 0.4;
           spawnHazard(ctx.chem, e.telegraphX + Math.cos(a) * 2.1, e.telegraphY + Math.sin(a) * 2.1, 1.35, 'frost', 5.5, e.team);
@@ -858,7 +851,7 @@ function updateBespokeBossAI(
         }
       } else if (e.attackType === 'beam') {
         // Vesper sweeps a blistering Molten Furnace Beam smoothly across a 1.15 rad arc!
-        ctx.audio.playElement('fire');
+        ctx.audio.playElement('fire', stereoPan(ctx, e.x, e.y));
         ctx.onCameraShake(8);
         e.aiState = 'attack';
         e.beamSweepTimer = e.phase === 2 ? 0.82 : 0.68;

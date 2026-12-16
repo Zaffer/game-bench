@@ -144,25 +144,25 @@ try {
 
   // 4. Test Crucible Stone Ring 2v2 Co-op PvP Duel vs Distinct Champions (Ser Aldric + Nyx!) -> LIVE Round 1 Mid-Clash Promo Screen 3!
   await page.evaluate(() => (window as any).KINDLEFELL.startPvpDuel('champ_aldric'));
-  await page.waitForTimeout(2050);
+  await page.waitForTimeout(1750);
   const pvpCheck = await page.evaluate(() => {
     const st = (window as any).KINDLEFELL.getState();
     const p2 = st.players[1];
     const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
     const pvpBotNames = st.nearbyEnemies.map((e: any) => e.name);
     const p2DistToAldric = p2 && aldric ? Math.hypot(p2.x - aldric.x, p2.y - aldric.y) : -1;
-    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.5, aldric.y + 0.2);
+    // Step cleanly onto the upper arena lane facing Ser Aldric so P1 vs Aldric (north) and P2 vs Nyx (south) stay cleanly separated!
+    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 2.2, aldric.y - 0.6);
     return { playerCount: st.players.length, p2DistToAldric, pvpBotNames };
   });
-  // Close distance right during live Round 1 (before bots die!), clash mid-slash + Ember Wave for iconic Screen 3!
-  await page.waitForTimeout(1150);
+  await page.waitForTimeout(480);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(125);
+  await page.waitForTimeout(110);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
   await page.screenshot({ path: join(OUT_DIR, '09_pvp.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 93 });

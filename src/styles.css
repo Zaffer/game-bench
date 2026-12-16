@@ -873,8 +873,53 @@ body.colorblind-mode .sigil-cell.owner-1 {
 .pet-arena-stage {
   position: relative;
   overflow: hidden;
+  align-items: start;
   background: linear-gradient(180deg, #271b33 0%, #3d2840 34%, #263826 35%, #2b3d27 52%, #4a3322 53%, #362318 100%) !important;
   box-shadow: inset 0 0 28px rgba(255, 146, 48, 0.22);
+}
+.pet-intent-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffe07d;
+  text-align: center;
+  margin-top: 4px;
+  padding: 2px 7px;
+  background: rgba(14, 10, 20, 0.88);
+  border: 1px solid rgba(245, 206, 91, 0.65);
+  border-radius: 3px;
+  min-height: 20px;
+  line-height: 15px;
+}
+.sigil-mod-pill {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 12px;
+  border-radius: 2px;
+  background: rgba(12, 9, 17, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.sigil-mod-pill.pos {
+  color: #a6e37a;
+  border-color: rgba(166, 227, 122, 0.7);
+}
+.sigil-mod-pill.neg {
+  color: #ff8c96;
+  border-color: rgba(255, 140, 150, 0.7);
+}
+.sigil-rules-key {
+  font-size: 10px;
+  color: #cfc8d9;
+  background: rgba(16, 12, 24, 0.86);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 3px 8px;
+  text-align: center;
+}
+.sigil-rules-key b {
+  color: var(--gold);
 }
 .pet-arena-backdrop {
   position: absolute;
@@ -1069,6 +1114,12 @@ body.colorblind-mode .sigil-cell.owner-1 {
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 800;
+  transition: opacity 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.touch-pill.empty {
+  opacity: 0.48;
+  border-color: #5c4b59;
+  color: #a899ad;
 }
 .touch-action-arc {
   position: fixed;
@@ -1098,6 +1149,17 @@ body.colorblind-mode .sigil-cell.owner-1 {
   font-weight: 800;
   font-size: 9.5px;
   font-family: var(--font-mono);
+  transition: opacity 100ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+.touch-btn.ready {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(255, 206, 91, 0.55);
+  color: #ffe68c;
+}
+.touch-btn.on-cd {
+  opacity: 0.5;
+  border-color: #5a4e61;
+  color: #b4a9bf;
 }
 .touch-btn.primary {
   width: 64px;

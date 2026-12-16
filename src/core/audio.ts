@@ -717,9 +717,9 @@ export class AudioEngine {
   private duckMusic(durationSec = 0.65): void {
     if (!this.ctx || !this.musicGain) return;
     const now = this.ctx.currentTime;
-    const base = this.settings.musicVolume * 0.42;
+    const base = this.settings.musicVolume;
     this.musicGain.gain.cancelScheduledValues(now);
-    this.musicGain.gain.setTargetAtTime(base * 0.58, now, 0.03);
+    this.musicGain.gain.setTargetAtTime(base * 0.62, now, 0.03);
     this.musicGain.gain.setTargetAtTime(base, now + durationSec, 0.22);
   }
 

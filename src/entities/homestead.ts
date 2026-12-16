@@ -225,7 +225,7 @@ export function updateDefenseNodes(
     } else if (n.kind === 'frostward') {
       spawnHazard(ctx.chem, target.x, target.y, 2.0, 'frost', 4.5, 0);
       damageEnemy(ctx, target, 16 * n.level, 22, 'frost', 0, 0, null);
-      ctx.audio.playElement('frost');
+      ctx.audio.playElement('frost', stereoPan(ctx, target.x, target.y));
     } else {
       // Arrow Watchtower or Flame Brazier projectile!
       const isFire = n.kind === 'flametower';

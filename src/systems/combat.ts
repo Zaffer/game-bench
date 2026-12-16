@@ -391,14 +391,21 @@ export function updatePlayer(
     });
   }
 
-  if (input.potionBuffer > 0 && p.potions > 0 && p.hp < p.maxHp) {
+  if (input.potionBuffer > 0) {
     input.potionBuffer = 0;
-    p.potions--;
-    const heal = Math.round(p.maxHp * 0.55);
-    p.hp = Math.min(p.maxHp, p.hp + heal);
-    ctx.audio.playPetHappy();
-    spawnBurstParticles(ctx.particles, p.x, p.y, '#93ba6a', 12, 1.8, true);
-    ctx.texts.push({ x: p.x, y: p.y - 0.6, text: `+${heal} HP`, color: '#93ba6a', life: 0.9, maxLife: 0.9, scale: 1.05 });
+    if (p.potions <= 0) {
+      ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      if (!ctx.texts.some((t) => t.text === 'NO FLASKS' && t.life > 0.35)) {
+        ctx.texts.push({ x: p.x, y: p.y - 0.75, text: 'NO FLASKS', color: '#eb6c75', life: 0.6, maxLife: 0.6, scale: 0.85 });
+      }
+    } else if (p.hp < p.maxHp) {
+      p.potions--;
+      const heal = Math.round(p.maxHp * 0.55);
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      ctx.audio.playPetHappy();
+      spawnBurstParticles(ctx.particles, p.x, p.y, '#93ba6a', 12, 1.8, true);
+      ctx.texts.push({ x: p.x, y: p.y - 0.6, text: `+${heal} HP`, color: '#93ba6a', life: 0.9, maxLife: 0.9, scale: 1.05 });
+    }
   }
 
   const wep = getActiveWeapon(p);
@@ -814,7 +821,7 @@ function hitPlayersAndPropsInRadius(
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
         else {
           spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
-          ctx.audio.playElement('water');
+          ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
           ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
         }
       } else {
@@ -849,7 +856,8 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     ctx.texts.push({ x: p.x, y: p.y - 1.1, text: 'SHADOW HEAVY CRIT!', color: '#ffe27a', life: 0.9, maxLife: 0.9, scale: 1.22 });
   }
   const stormPoise = (p.charm === 'charm_storm' ? 1.3 : 1.0) * (isShadowHeavy ? 1.35 : 1.0);
-  const mult = (1 + upg * 0.22) * charmDmg * (isShadowHeavy ? 1.45 : 1.0);
+  const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+  const mult = (1 + upg * 0.22) * charmDmg * cardArchiveMult * (isShadowHeavy ? 1.45 : 1.0);
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
   ctx.audio.playHeavyRelease(stereoPan(ctx, p.x, p.y));
@@ -960,7 +968,8 @@ function executePlayerAttackHit(
   const wep = WEAPONS[weaponId];
   const upg = ctx.inventory.weaponUpgrades[weaponId] ?? 0;
   const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
-  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1) * charmDmg;
+  const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1) * charmDmg * cardArchiveMult;
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   // Distinct 3-hit directional slash choreography (step 1 forehand, step 2 backhand, step 3 wide golden finisher!)
   const angleOffset = p.comboStep === 1 ? -0.18 : p.comboStep === 2 ? 0.22 : 0;
@@ -1039,7 +1048,7 @@ function executePlayerAttackHit(
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
         else {
           spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
-          ctx.audio.playElement('water');
+          ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
           ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
         }
       } else {
@@ -1066,9 +1075,8 @@ function executePlayerAttackHit(
     // Directional Parry-Stance Counter Check (Captain Vaelen & Ser Aldric ONLY parry frontal attacks — backstabs punish them!)
     const facingPlayer = faceDot > 0.25;
     const isFlankCrit = !isRiposte && !isShadowCrit && !e.isWildlife && faceDot < -0.22;
-    const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
     const critMult = isRiposte ? 2.15 : isShadowCrit ? 1.45 : isFlankCrit ? 1.35 : 1;
-    const finalDmg = Math.round(wep.damage * dmgMult * critMult * cardArchiveMult);
+    const finalDmg = Math.round(wep.damage * dmgMult * critMult);
     const finalPoise =
       wep.poiseDamage *
       (isFinisher ? 1.55 : 1) *
@@ -1231,11 +1239,12 @@ function executePlayerAttackHit(
 function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
   const wep = getActiveWeapon(p);
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
-  const mult = 1 + upg * 0.22;
+  const cardArchiveMult = new Set(ctx.inventory.collectedCards).size >= 18 ? 1.1 : 1.0;
+  const mult = (1 + upg * 0.22) * cardArchiveMult;
   if (!p.isRemote) ctx.onNetSlash?.(p.x, p.y, Math.atan2(p.facingY, p.facingX), wep.color);
 
   if (wep.id === 'ashblade') {
-    ctx.audio.playElement('fire');
+    ctx.audio.playElement('fire', stereoPan(ctx, p.x, p.y));
     const fireDmg = Math.round(42 * mult);
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
@@ -1304,7 +1313,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, Math.round(48 * mult), 78, 'frost');
   } else {
     // True 5-Bolt Storm Volley (matches Forge tooltip 1:1 & syncs across WebRTC!)
-    ctx.audio.playElement('lightning');
+    ctx.audio.playElement('lightning', stereoPan(ctx, p.x, p.y));
     const base = Math.atan2(p.facingY, p.facingX);
     const volleyDmg = Math.round(27 * mult);
     for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
@@ -1492,9 +1501,9 @@ export function damageEnemy(
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + 2);
   }
 
-  // Host-Authoritative Online WebRTC: Clients send enemy_hit to Host and play immediate visual feedback without double-damaging!
+  // Host-Authoritative Online WebRTC: Clients send raw un-armored dmg so Host applies boss armor ONCE (zero double-armor nerf!)
   if (attacker && !attacker.isRemote && ctx.onNetHit) {
-    ctx.onNetHit('enemy_hit', e.id, Math.round(dmg * armorMult), poiseDmg, el);
+    ctx.onNetHit('enemy_hit', e.id, Math.round(dmg), poiseDmg, el);
     if (ctx.isNetClient) {
       e.hurtFlash = 0.14;
       spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 5, 1.8, true);
@@ -1636,8 +1645,8 @@ export function damagePlayer(
 
   p.hp = Math.max(0, p.hp - dmg);
   p.hurtFlash = 0.22;
-  // Broadcast Host enemy/boss hits to remote WebRTC co-op clients so online players are NEVER invincible!
-  if (p.isRemote && ctx.onNetHit) {
+  // Broadcast Host AI/hazard hits to remote WebRTC co-op clients (PvP player-vs-player uses dedicated pvp_hit to prevent double-damage!)
+  if (p.isRemote && ctx.onNetHit && (!attacker || 'kind' in attacker)) {
     ctx.onNetHit('player_hit', p.id, dmg, 0, el);
   }
   p.invulnTimer = 0.45;

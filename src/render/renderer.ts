@@ -1234,17 +1234,24 @@ export class IsoRenderer {
     };
 
     if (kind === 'magma') {
-      // Glowing charred volcanic rock rim + deterministic per-tile dark crust variation (breaks up wallpaper tiling!)
+      // Glowing charred volcanic rock rim + organic multi-tile cooled basalt crusts & magma rivers (ZERO wallpaper tiling!)
       const glow = Math.sin(time * 4 + tx + ty) > 0 ? '#e85f1c' : '#ab2917';
       const mh = ((tx * 2654435761) ^ (ty * 2246822519)) >>> 0;
-      if (mh % 3 === 0) {
-        ctx.fillStyle = '#2c2736';
+      const cluster = Math.sin(tx * 0.48 + ty * 0.27) + Math.cos(tx * 0.23 - ty * 0.51);
+      if (cluster > 0.55) {
+        // Large cooled volcanic obsidian slab spanning the tile center
+        ctx.fillStyle = '#2d2536';
+        ctx.fillRect(isoX - 7 + ((mh >> 4) % 4), isoY - 3 + ((mh >> 7) % 3), 11, 5);
+        ctx.fillStyle = '#1d1624';
+        ctx.fillRect(isoX - 5 + ((mh >> 4) % 4), isoY - 2 + ((mh >> 7) % 3), 7, 3);
+      } else if (cluster < -0.55) {
+        // Bright incandescent molten vein flowing organically through the magma channel
+        const shimmer = Math.sin(time * 3.2 + tx * 0.7 + ty * 0.5) > 0;
+        ctx.fillStyle = shimmer ? '#fff099' : '#ffbd4a';
+        ctx.fillRect(isoX - 5 + ((mh >> 5) % 5), isoY - 1 + ((mh >> 9) % 3), 8, 2);
+      } else if (mh % 3 === 0) {
+        ctx.fillStyle = '#33283b';
         ctx.fillRect(isoX + ((mh >> 4) % 9) - 5, isoY + ((mh >> 8) % 5) - 3, 5, 3);
-        ctx.fillStyle = '#1f151c';
-        ctx.fillRect(isoX + ((mh >> 4) % 9) - 4, isoY + ((mh >> 8) % 5) - 2, 3, 2);
-      } else if (mh % 3 === 1) {
-        ctx.fillStyle = '#ffe27a';
-        ctx.fillRect(isoX + ((mh >> 5) % 7) - 3, isoY + ((mh >> 9) % 4) - 2, 3, 1);
       }
       if (nN !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 2);
       if (nW !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 2);
@@ -1913,6 +1920,7 @@ export class IsoRenderer {
         ctx.fillText(txt, bx, by + 0.5 * dpr);
       };
 
+      const hasActiveBoss = st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 18);
       if (st.story.siegeActive) {
         let count = 0;
         const pulseCol = Math.sin(st.time * 10) > 0 ? '#ff645c' : '#ffe27a';
@@ -1922,7 +1930,7 @@ export class IsoRenderer {
             count++;
           }
         }
-      } else {
+      } else if (!hasActiveBoss) {
         for (const lm of st.landmarks) {
           if (!lm.smokeColor || lm.id === 'oakhaven') continue;
           // Suppress badge for the landmark/biome we are ALREADY inside!

@@ -147,6 +147,7 @@ export interface UISnapshot {
   cardDeck: string[];
   cardMatch: CardMatchState | null;
   pvp: PvpMatchState;
+  pvpOpponentNames?: string;
   net: WebRTCMultiplayer;
   settings: SettingsData;
   toastText: string;
@@ -556,12 +557,15 @@ export class GameUI {
         </div>`);
     }
     if (snap.pvp.active) {
+      const sdRem = Math.max(0, Math.ceil(42 - snap.pvp.suddenDeathTimer));
+      const sdTag = snap.pvp.countdown > 0 ? '' : sdRem > 0 ? ` · Ring ${sdRem}s` : ' · 🔥 SUDDEN DEATH!';
       const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : snap.toastText ? ` · ${snap.toastText}` : '';
+      const oppTag = snap.pvpOpponentNames ? ` vs ${snap.pvpOpponentNames}` : '';
       const pips0 = '●'.repeat(snap.pvp.scores[0]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[0]));
       const pips1 = '●'.repeat(snap.pvp.scores[1]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[1]));
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span><span style="color:#ffe27a">${cd}</span></div>
+          <div class="hud-boss-name">CRUCIBLE ARENA${oppTag} · Rd ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span><span style="color:${sdRem === 0 && snap.pvp.countdown <= 0 ? '#ff7d6b' : '#cfc8d9'}">${sdTag}</span><span style="color:#ffe27a">${cd}</span></div>
         </div>`);
     }
     if (!snap.pvp.active) {
@@ -1201,9 +1205,10 @@ export class GameUI {
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
                 <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
+                <div class="pet-intent-pill" style="color:${pb.petFocus >= 50 ? '#ffe07d' : '#b8e0ff'};border-color:${pb.petFocus >= 50 ? 'var(--gold)' : 'rgba(138,196,255,0.45)'}">${pb.finished ? (pb.won ? '★ CHAMPION!' : 'FAINTED') : pb.awaitingNextBout ? '★ READY FOR NEXT BOUT' : pb.petFocus >= 50 ? '★ BURST READY!' : 'Ready — Choose Move'}</div>
               </div>
             </div>
-            <div class="pet-vs" style="font-size:20px;font-weight:900;color:var(--gold);text-shadow:0 2px 8px #000">VS</div>
+            <div class="pet-vs" style="font-size:20px;font-weight:900;color:var(--gold);text-shadow:0 2px 8px #000;align-self:center">VS</div>
             <div class="pet-fighter ${pb.lastFlash === 'rival' ? 'flash' : ''}">
               <b style="color:#eb6c75;text-shadow:0 1px 4px #000">${pb.rival.name} · <span style="color:${elTagColor[pb.rival.element] ?? '#cfc8d9'}">${pb.rivalElementLabel}</span> ${statusBadges}</b>
               <div class="pet-sprite-wrap"><img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" /></div>
@@ -1211,7 +1216,7 @@ export class GameUI {
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
                 <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
                 <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.rival.agility} ${pb.rival.agility > pb.petAgility ? '⚡ Faster' : ''}</div>
-                <div style="font-size:11px;color:#ffe07d;text-align:center;margin-top:3px">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : pb.awaitingNextBout ? 'BOUT CLEARED!' : intentLabel}</div>
+                <div class="pet-intent-pill">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : pb.awaitingNextBout ? 'BOUT CLEARED!' : intentLabel}</div>
               </div>
             </div>
           </div>
@@ -1577,7 +1582,7 @@ export class GameUI {
           const artUrl = this.atlas.getPortraitUrl(cell.card.sprite);
           const delta = getElementDelta(cell.card.element, cell.element);
           const modColor = delta > 0 ? '#93ba6a' : delta < 0 ? '#ff7d88' : '#fff6dc';
-          const modBadge = delta > 0 ? '<span style="color:#93ba6a;font-size:9px;font-weight:800">+1</span>' : delta < 0 ? '<span style="color:#ff7d88;font-size:9px;font-weight:800">-1</span>' : '';
+          const modBadge = delta > 0 ? '<span class="sigil-mod-pill pos">+1</span>' : delta < 0 ? '<span class="sigil-mod-pill neg">-1</span>' : '';
           const ruleCallout = cell.flipBadge ? `<span class="sigil-rule-pill">${cell.flipBadge}!</span>` : '';
           return `<button class="sigil-cell owner-${cell.owner} ${cell.justFlipped ? 'flipped' : ''}" data-cell="${ci}">
             <div class="sigil-rank-corner" style="color:${modColor}">${formatRank(cell.card.top + delta)}<br/>${formatRank(cell.card.left + delta)}·${formatRank(cell.card.right + delta)}<br/>${formatRank(cell.card.bottom + delta)}</div>
@@ -1614,7 +1619,10 @@ export class GameUI {
         </div>
         <div class="sigil-layout">
           <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:#7db0eb">Your Slates (${m.hands[0].length}${window.innerWidth <= 720 ? ' · scroll →' : ''})</b><div class="sigil-hand-list">${renderHand(0)}</div></div>
-          <div class="sigil-board">${cellsHtml}</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:5px">
+            <div class="sigil-board">${cellsHtml}</div>
+            <div class="sigil-rules-key"><b>SAME</b> 2+ equal sides · <b>PLUS</b> 2+ equal sums · <b>COMBO</b> chain flips</div>
+          </div>
           <div class="sigil-hand sigil-hand-opp"><b class="sigil-hand-title" style="color:#eb6c75">${m.opponentName} (${m.hands[1].length})</b><div class="sigil-hand-list">${renderHand(1)}</div></div>
         </div>
         ${prizePickerHtml}
@@ -1877,8 +1885,8 @@ export class GameUI {
         snap.story.storyCompleted ? 'CHAPTER I COMPLETE — KINDLEFELL CHRONICLE' : 'The Cracked Furnace-Heart',
         snap.story.storyCompleted
           ? `
-          <div class="ending-diorama ${isGolden ? 'golden' : 'violet'}" style="padding:8px">
-            <canvas id="ending-scene-canvas" width="380" height="128" style="width:100%;max-width:620px;height:auto;image-rendering:pixelated;border-radius:3px;display:block;margin:0 auto"></canvas>
+          <div class="ending-diorama ${isGolden ? 'golden' : 'violet'}" style="padding:6px">
+            <canvas id="ending-scene-canvas" width="480" height="132" style="width:100%;height:auto;image-rendering:pixelated;border-radius:3px;display:block"></canvas>
             <div class="ending-caption">${isGolden ? '★ THE GOLDEN HEARTH RESTORED ★' : '★ THE CINDER-CROWN CLAIMED ★'}</div>
           </div>
           <div class="item-card active">
@@ -1963,7 +1971,7 @@ export class GameUI {
         <div class="item-card" style="padding:8px 10px">
           <div class="item-title">Controls Quick-Reference (Keyboard · Controller · Couch Co-op)</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;font-size:10.5px;color:#dfd6e6;font-family:var(--font-mono)">
-            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Shift+LMB/L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping</div>
+            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Hold LMB/J or L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping · M Map · I Pack</div>
             <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · Start Drop-In</div>
             <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · R-Shift Dash · . Parry · , Skill · ' Swap · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
           </div>
@@ -2046,10 +2054,11 @@ export class GameUI {
         ctx.fillRect(cx - hw, cy + dy, hw * 2, 2);
       }
     };
-    drawPixelDisc(190, 34, 20, isGolden ? 'rgba(255,196,92,0.22)' : 'rgba(196,102,240,0.22)');
-    drawPixelDisc(190, 34, 13, isGolden ? 'rgba(255,222,138,0.42)' : 'rgba(220,145,255,0.42)');
-    drawPixelDisc(190, 34, 8, isGolden ? '#fff6d1' : '#f5d4ff');
-    for (let i = 0; i < 24; i++) {
+    const cx = Math.round(W * 0.5);
+    drawPixelDisc(cx, 34, 22, isGolden ? 'rgba(255,196,92,0.22)' : 'rgba(196,102,240,0.22)');
+    drawPixelDisc(cx, 34, 14, isGolden ? 'rgba(255,222,138,0.42)' : 'rgba(220,145,255,0.42)');
+    drawPixelDisc(cx, 34, 8, isGolden ? '#fff6d1' : '#f5d4ff');
+    for (let i = 0; i < 30; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#fff6dc' : '#d8c4eb';
       ctx.fillRect((i * 47 + 19) % W, (i * 17 + 7) % 42, 2, 2);
     }
@@ -2057,21 +2066,21 @@ export class GameUI {
     // 3. Distant Kindlefell Valley mountain ridge silhouettes
     ctx.fillStyle = isGolden ? '#3c2938' : '#1d132b';
     for (let x = 0; x < W; x += 4) {
-      const mh = Math.round(18 + Math.sin(x * 0.025) * 11 + Math.cos(x * 0.065) * 6);
-      ctx.fillRect(x, 78 - mh, 4, mh);
+      const mh = Math.round(18 + Math.sin(x * 0.022) * 11 + Math.cos(x * 0.058) * 6);
+      ctx.fillRect(x, 80 - mh, 4, mh);
     }
 
-    // 4. Oakhaven autumn meadow & flagstone plaza foreground
+    // 4. Oakhaven autumn meadow & flagstone plaza foreground (full-bleed 480px panorama!)
     ctx.fillStyle = isGolden ? '#30472e' : '#241e30';
-    ctx.fillRect(0, 78, W, 50);
+    ctx.fillRect(0, 80, W, 52);
     ctx.fillStyle = isGolden ? '#48633e' : '#332a42';
-    ctx.fillRect(0, 82, W, 12);
+    ctx.fillRect(0, 84, W, 12);
     ctx.fillStyle = '#474252';
-    ctx.fillRect(92, 92, 196, 36);
+    ctx.fillRect(114, 94, 252, 38);
     ctx.fillStyle = '#5c5669';
-    for (let gx = 98; gx < 282; gx += 16) {
-      ctx.fillRect(gx, 96, 12, 8);
-      ctx.fillRect(gx + 6, 108, 12, 8);
+    for (let gx = 120; gx < 356; gx += 16) {
+      ctx.fillRect(gx, 98, 12, 8);
+      ctx.fillRect(gx + 6, 110, 12, 8);
     }
 
     // 5. Composite actual pixel-art atlas sprites onto the living Oakhaven plaza!
@@ -2090,13 +2099,15 @@ export class GameUI {
         Math.round(f.h * scale)
       );
     };
-    // Strict integer 1x sprite compositing on pixel-art ending canvas (ZERO fractional pixel warping!)
-    drawAtlasSp('prop_birch_0', 48, 106, 1);
-    drawAtlasSp('prop_pine', 332, 108, 1);
-    drawAtlasSp('prop_cottage', 274, 114, 1);
-    drawAtlasSp('prop_hearth_0', 142, 114, 1);
-    drawAtlasSp('hero0_se_idle0', 184, 114, 1);
-    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 212, 114, 1);
+    // Strict integer 1x sprite compositing across full 480px panorama (ZERO fractional pixel warping or side letterboxes!)
+    drawAtlasSp('prop_birch_0', 48, 108, 1);
+    drawAtlasSp('prop_birch_1', 96, 102, 1);
+    drawAtlasSp('prop_pine', 428, 110, 1);
+    drawAtlasSp('prop_pine', 388, 103, 1);
+    drawAtlasSp('prop_cottage', 326, 116, 1);
+    drawAtlasSp('prop_hearth_0', 184, 116, 1);
+    drawAtlasSp('hero0_se_idle0', 228, 116, 1);
+    if (activePet) drawAtlasSp(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, 258, 116, 1);
 
     // 6. Floating celebratory golden/violet embers
     for (let i = 0; i < 18; i++) {

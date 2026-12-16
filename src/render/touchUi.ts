@@ -1,4 +1,6 @@
+import { WEAPONS } from '../config';
 import type { InputManager } from '../core/input';
+import type { PlayerEntity } from '../entities/types';
 
 export class TouchOverlay {
   private root: HTMLElement;
@@ -8,6 +10,12 @@ export class TouchOverlay {
   private stickTouchId: number | null = null;
   private stickCenter = { x: 0, y: 0 };
   private knobEl: HTMLElement | null = null;
+  private skillBtn: HTMLButtonElement | null = null;
+  private parryBtn: HTMLButtonElement | null = null;
+  private dashBtn: HTMLButtonElement | null = null;
+  private flaskBtn: HTMLButtonElement | null = null;
+  private swapBtn: HTMLButtonElement | null = null;
+  private lastHudKey = '';
 
   constructor(root: HTMLElement, input: InputManager) {
     this.root = root;
@@ -30,9 +38,53 @@ export class TouchOverlay {
     } else if (!shouldShow && this.mounted) {
       this.root.innerHTML = '';
       this.mounted = false;
+      this.skillBtn = null;
+      this.parryBtn = null;
+      this.dashBtn = null;
+      this.flaskBtn = null;
+      this.swapBtn = null;
+      this.lastHudKey = '';
       this.input.touch.moveX = 0;
       this.input.touch.moveY = 0;
       this.input.touch.attackHeld = false;
+    }
+  }
+
+  updateState(p: PlayerEntity): void {
+    if (!this.mounted) return;
+    const wep = p.loadout[p.weaponIndex];
+    const skillCd = Math.ceil(p.skillCooldown * 10) / 10;
+    const skillReady = p.energy >= 25 && p.skillCooldown <= 0;
+    const parryCd = p.parryCooldown > 0.05;
+    const dashCd = p.dashCooldown > 0.05 || p.stamina < 16;
+    const key = `${wep}|${p.potions}/${p.maxPotions}|${skillReady ? 1 : 0}|${skillCd.toFixed(1)}|${parryCd ? 1 : 0}|${dashCd ? 1 : 0}`;
+    if (key === this.lastHudKey) return;
+    this.lastHudKey = key;
+
+    if (this.skillBtn) {
+      this.skillBtn.classList.toggle('ready', skillReady);
+      this.skillBtn.classList.toggle('on-cd', !skillReady);
+      this.skillBtn.textContent = p.skillCooldown > 0.05 ? `${p.skillCooldown.toFixed(1)}s` : skillReady ? '★SKILL' : 'SKILL';
+    }
+    if (this.parryBtn) {
+      this.parryBtn.classList.toggle('on-cd', parryCd);
+    }
+    if (this.dashBtn) {
+      this.dashBtn.classList.toggle('on-cd', dashCd);
+    }
+    if (this.flaskBtn) {
+      this.flaskBtn.textContent = `FLASK ${p.potions}/${p.maxPotions}`;
+      this.flaskBtn.classList.toggle('empty', p.potions <= 0);
+    }
+    if (this.swapBtn) {
+      const shortNames: Record<string, string> = {
+        ashblade: 'BLADE',
+        stormsling: 'SLING',
+        emberknives: 'KNIVES',
+        halberd: 'HALB',
+      };
+      this.swapBtn.textContent = `SWAP·${shortNames[wep] ?? 'WEP'}`;
+      this.swapBtn.style.borderColor = WEAPONS[wep]?.color ?? '#cf982b';
     }
   }
 
@@ -58,6 +110,12 @@ export class TouchOverlay {
     `;
     const stick = this.root.querySelector<HTMLElement>('#touch-stick')!;
     this.knobEl = this.root.querySelector<HTMLElement>('#touch-knob')!;
+    this.skillBtn = this.root.querySelector<HTMLButtonElement>('[data-act="skill"]');
+    this.parryBtn = this.root.querySelector<HTMLButtonElement>('[data-act="parry"]');
+    this.dashBtn = this.root.querySelector<HTMLButtonElement>('[data-act="dash"]');
+    this.flaskBtn = this.root.querySelector<HTMLButtonElement>('[data-act="potion"]');
+    this.swapBtn = this.root.querySelector<HTMLButtonElement>('[data-act="swap"]');
+    this.lastHudKey = '';
 
     stick.addEventListener('touchstart', (e) => {
       e.preventDefault();
