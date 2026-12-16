@@ -254,11 +254,12 @@ export function spawnSiegeWave(
   waveNum: number,
   endless = false
 ): void {
+  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid approach arrows!
   const dirs = [
-    [64, 50],
-    [78, 64],
-    [50, 64],
-    [64, 78],
+    [53, 53],
+    [75, 53],
+    [53, 75],
+    [75, 75],
   ];
   const count = 4 + waveNum * 2;
   const scale = 1 + (waveNum - 1) * 0.16 + (endless ? 0.25 : 0);
@@ -309,12 +310,11 @@ export function cookHearthRecipe(
     if (inv.ironwheat >= 1) inv.ironwheat -= 1;
     else inv.embers -= 12;
     for (const p of players) {
-      p.hearthBuffName = 'Iron-Wheat Loaf';
-      p.hearthBuffTimer = 210;
-      p.maxStamina = Math.max(p.maxStamina, 125);
+      p.loafBuffTimer = 210;
+      p.maxStamina = 125;
       p.stamina = p.maxStamina;
     }
-    return 'Baked Iron-Wheat Stamina Loaf! +25 Max Stamina & rapid stamina recovery for 3.5 min!';
+    return 'Baked Iron-Wheat Stamina Loaf! +25 Max Stamina & +38% stamina recovery for 3.5 min (stacks with Stew)!';
   }
   if (recipe === 'fire_oil') {
     if (inv.emberroot < 1 && inv.embers < 12) return null;

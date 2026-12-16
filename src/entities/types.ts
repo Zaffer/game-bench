@@ -74,11 +74,13 @@ export interface PlayerEntity {
   bladeOilTimer: number;
   hearthBuffTimer: number;
   hearthBuffName: string;
+  loafBuffTimer: number;
   state: PlayerActionState;
   stateTimer: number;
   comboStep: number;
   comboResetTimer: number;
   attackHitApplied: boolean;
+  attackHitIds?: Set<string>;
   dashCooldown: number;
   parryCooldown: number;
   skillCooldown: number;
@@ -101,6 +103,8 @@ export type EnemyKind =
   | 'acolyte'
   | 'brute'
   | 'spectral'
+  | 'cinder_golem'
+  | 'ash_slinger'
   | 'stag'
   | 'boss_matriarch'
   | 'boss_vaelen'

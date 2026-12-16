@@ -46,7 +46,7 @@ function emptyInput(): PlayerInputState {
 
 export class InputManager {
   readonly keys = new Set<string>();
-  readonly mouse = { x: 0, y: 0, left: false, right: false, active: false, lastMoveMs: 0 };
+  readonly mouse = { x: 0, y: 0, left: false, leftShift: false, right: false, active: false, lastMoveMs: 0 };
   readonly players: PlayerInputState[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
   activeDevice: InputDeviceKind = 'keyboard';
   connectedGamepads = 0;
@@ -60,8 +60,9 @@ export class InputManager {
     attackHeld: false,
   };
 
-  // Dedicated programmatic agent movement vector (NEVER triggers touch UI!)
+  // Dedicated programmatic agent movement & aim vectors (NEVER trigger touch UI!)
   readonly agentMove = { x: 0, y: 0, active: false };
+  readonly agentAim = { x: 1, y: 0, active: false };
 
   uiEvents: Array<'pause' | 'map' | 'inventory' | 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right'> = [];
   joinRequests: number[] = [];
@@ -97,6 +98,10 @@ export class InputManager {
           this.mouse.active = false; // Pure keyboard combat never gets hijacked by idle mouse cursor!
           this.players[0].attackBuffer = INPUT_BUFFER_WINDOW;
         }
+        if (e.code === 'KeyL') {
+          this.mouse.active = false;
+          this.players[0].heavyBuffer = INPUT_BUFFER_WINDOW;
+        }
         if (e.code === 'Space' || e.code === 'ShiftLeft') this.players[0].dashBuffer = INPUT_BUFFER_WINDOW;
         if (e.code === 'KeyK' || e.code === 'KeyX') this.players[0].parryBuffer = INPUT_BUFFER_WINDOW;
         if (e.code === 'KeyQ') this.players[0].skillBuffer = INPUT_BUFFER_WINDOW;
@@ -120,10 +125,11 @@ export class InputManager {
         if (e.code === 'Escape') this.uiEvents.push('pause');
         if (e.code === 'KeyM') this.uiEvents.push('map');
         if (e.code === 'KeyI') this.uiEvents.push('inventory');
-        if (e.code === 'ArrowUp' && !this.p2KeyboardSplit) this.uiEvents.push('up');
-        if (e.code === 'ArrowDown' && !this.p2KeyboardSplit) this.uiEvents.push('down');
-        if (e.code === 'ArrowLeft' && !this.p2KeyboardSplit) this.uiEvents.push('left');
-        if (e.code === 'ArrowRight' && !this.p2KeyboardSplit) this.uiEvents.push('right');
+        if (e.code === 'ArrowUp') this.uiEvents.push('up');
+        if (e.code === 'ArrowDown') this.uiEvents.push('down');
+        if (e.code === 'ArrowLeft') this.uiEvents.push('left');
+        if (e.code === 'ArrowRight') this.uiEvents.push('right');
+        if (e.code === 'Enter' && !this.p2KeyboardSplit) this.uiEvents.push('confirm');
       }
     });
 
@@ -155,6 +161,7 @@ export class InputManager {
       this.mouse.lastMoveMs = performance.now();
       if (e.button === 0) {
         this.mouse.left = true;
+        this.mouse.leftShift = e.shiftKey;
         if (e.shiftKey) {
           this.players[0].heavyBuffer = INPUT_BUFFER_WINDOW;
         } else {
@@ -167,7 +174,10 @@ export class InputManager {
     });
 
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.mouse.left = false;
+      if (e.button === 0) {
+        this.mouse.left = false;
+        this.mouse.leftShift = false;
+      }
       if (e.button === 2) this.mouse.right = false;
     });
 
@@ -184,25 +194,26 @@ export class InputManager {
   }
 
   // Triggered by real mobile touch buttons (switches glyphs to touch)
-  triggerTouchAction(action: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'): void {
+  triggerTouchAction(action: 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'): void {
     this.onUnlockAudio();
     this.activeDevice = 'touch';
     this.triggerBufferedAction(0, action);
   }
 
   // Triggered by programmatic Agent API (NEVER falsely triggers touch controls on desktop!)
-  triggerAgentAction(action: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'): void {
+  triggerAgentAction(action: 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'): void {
     this.onUnlockAudio();
     this.triggerBufferedAction(0, action);
   }
 
   private triggerBufferedAction(
     slot: number,
-    action: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'
+    action: 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'
   ): void {
     const p = this.players[slot];
     if (!p) return;
     if (action === 'attack') p.attackBuffer = INPUT_BUFFER_WINDOW;
+    if (action === 'heavy') p.heavyBuffer = INPUT_BUFFER_WINDOW;
     if (action === 'dash') p.dashBuffer = INPUT_BUFFER_WINDOW;
     if (action === 'parry') p.parryBuffer = INPUT_BUFFER_WINDOW;
     if (action === 'skill') p.skillBuffer = INPUT_BUFFER_WINDOW;
@@ -266,7 +277,7 @@ export class InputManager {
       p0.moveX = kx / len;
       p0.moveY = ky / len;
     }
-    p0.attackHeld = this.mouse.left || this.keys.has('KeyJ') || this.keys.has('KeyZ') || this.touch.attackHeld;
+    p0.attackHeld = (this.mouse.left && !this.mouse.leftShift) || this.keys.has('KeyJ') || this.keys.has('KeyZ') || this.touch.attackHeld;
 
     // Only apply mouse aim if mouse moved recently (< 1.6s) OR mouse button is held!
     const mouseFresh = this.mouse.left || this.mouse.right || performance.now() - this.mouse.lastMoveMs < 1600;
@@ -288,6 +299,11 @@ export class InputManager {
     if (this.agentMove.active) {
       p0.moveX = this.agentMove.x;
       p0.moveY = this.agentMove.y;
+    }
+    if (this.agentAim.active) {
+      p0.aimX = this.agentAim.x;
+      p0.aimY = this.agentAim.y;
+      p0.hasAimVector = true;
     }
     if (this.touch.aiming) {
       p0.aimX = this.touch.aimX;
@@ -366,7 +382,8 @@ export class InputManager {
         p.heavyBuffer = INPUT_BUFFER_WINDOW;
         this.activeDevice = 'gamepad';
       }
-      if (cur[2] || cur[7]) p.attackHeld = true;
+      // Only X (button 2) builds Hold-Charge; RT (button 7) fires a crisp single Charged Heavy with ZERO double-fire!
+      if (cur[2]) p.attackHeld = true;
       if (justPressed(1)) p.dashBuffer = INPUT_BUFFER_WINDOW;
       if (justPressed(4)) p.parryBuffer = INPUT_BUFFER_WINDOW;
       if (justPressed(3)) p.skillBuffer = INPUT_BUFFER_WINDOW;

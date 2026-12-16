@@ -75,9 +75,10 @@ export interface KindlefellAgentAPI {
   getState: () => AgentObservation;
   startGame: () => void;
   setMove: (dx: number, dy: number) => void;
+  setAim: (dx: number, dy: number) => void;
   moveTo: (wx: number, wy: number) => void;
   stopMove: () => void;
-  action: (act: 'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet') => void;
+  action: (act: 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet') => void;
   openModal: (modal: string | null) => void;
   chooseEnding: (choice: 'rekindle' | 'cinder_crown') => void;
   addLocalCoopPlayer: () => void;

@@ -179,30 +179,6 @@ export function grantPetXp(pet: PetEntity, xp: number, affectionGain = 0): boole
   return leveled;
 }
 
-// Hearth-Kin Beast Sparring Duel (Monster Rancher / Pokemon inspired!)
-export function runPetSparringMatch(pet: PetEntity): { won: boolean; summary: string; embers: number } {
-  const rivalNames = ['Wild Cinder-Kit', 'Bog-Horn Toad', 'Thornwatch Hawk', 'Ironback Hound'];
-  const rival = rivalNames[Math.floor(Math.random() * rivalNames.length)];
-  const petScore = pet.power * 1.1 + pet.agility * 1.0 + pet.focus * 1.1 + pet.affection * 0.25 + (pet.evolved ? 22 : 0) + Math.random() * 14;
-  const rivalScore = 34 + pet.level * 7.5 + Math.random() * 14;
-  const won = petScore >= rivalScore;
-  const evolvedNow = grantPetXp(pet, won ? 36 : 16, won ? 10 : 4);
-  if (won) {
-    return {
-      won: true,
-      embers: 14,
-      summary: evolvedNow && pet.evolved
-        ? `★ ${pet.name} defeated ${rival} and EVOLVED into ${PET_META[pet.species].apexTitle}! (+14🔥)`
-        : `${pet.name} outmatched ${rival} in Pip's Sparring Ring! (+36 XP, +10♥, +14🔥)`,
-    };
-  }
-  return {
-    won: false,
-    embers: 4,
-    summary: `${pet.name} fought bravely against ${rival} (+16 XP, +4♥) — train stats & retry!`,
-  };
-}
-
 export function petCompanion(ctx: CombatContext, p: PlayerEntity, pet: PetEntity): void {
   pet.moodIcon = 'heart';
   pet.moodTimer = 2.6;
@@ -230,6 +206,16 @@ export function updatePets(ctx: CombatContext, dt: number): void {
     pet.abilityCooldown = Math.max(0, pet.abilityCooldown - dt);
     pet.moodTimer = Math.max(0, pet.moodTimer - dt);
     if (pet.moodTimer <= 0) pet.moodIcon = 'none';
+
+    // Bramble the Moss-Toad happily waters dry Oakhaven farm plots when strolling past!
+    if (pet.species === 'toad' && ctx.farmPlots) {
+      for (const pl of ctx.farmPlots) {
+        if (!pl.watered && dist(pet.x, pet.y, pl.x, pl.y) < 2.2) {
+          pl.watered = true;
+          spawnBurstParticles(ctx.particles, pl.x, pl.y, '#96e8ff', 5, 1.1, true);
+        }
+      }
+    }
 
     const owner = ctx.players[pet.ownerSlot] ?? ctx.players[0];
     const anchorX = pet.active && owner ? owner.x : 63.2;

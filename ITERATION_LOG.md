@@ -101,3 +101,28 @@
   - Added expressive vibrato folk flute/bowed melodic lead phrases + acoustic bassline + `playChargeReady()` bell chime.
 - **Verification**: `bun run build && bun run test:playtest && bun run build` passed 100% (60 FPS, `birchBiome: "birchwoods"` with 5 nearby foes, `bossBiome: "mill"` with live Mire-Matriarch, `saveBytes: 2630`, `dist/` `1.56 MB`, 0 console/page errors, fresh museum-grade `dist/screen1..3.jpg`).
 - **Next**: Run Blind Critical Judge Cycle 6!
+
+- **Blind Critical Judge Cycle 6 (`4ac5c8b5`)**: **70.05 / 100** (ruthless zero-curve AAA/prestige indie audit; uncovered hero_0 typo in ending diorama, cropped boss framing, noisy autumn/road/mud/water terrain, Gamepad RT/Shift+LMB heavy misfire, hitstop input drop, Storm-Sling shooting root, broken boss summon telegraphs, WebRTC ghost dead enemies & stubbed Online PvP, Sigil-Board tier border vs ownership clash, Defense Blueprint NW/NE/SW/SE vs cardinal mismatch, mobile compass overlap, 1D gamepad nav, instant Reset Save without confirm, missing enemy windup audio & per-weapon SFX).
+
+### Cycle 7 — P0/P1 Masterpiece Engineering Overhaul (`01:36 EST`)
+- **Visual Craft, Terrain & Boss Framing (`scripts/build-assets.ts`, `renderer.ts`, `game.ts`, `ui.ts`)**:
+  - Repainted `tile_autumn_0..3` (low-contrast mossy earth + fallen amber leaf clusters), `tile_road_0..3` (isometric packed earth, zero horizontal stripes), `tile_water_0..2` (flowing cerulean ripples + glints), `tile_mire_0..2`, and `tile_mud_0..3` (zero polka-dots) — packed 362 sprites into `1024×682` atlas.
+  - Fixed `hero_0_se_idle0` → `hero0_se_idle0` in the Chapter I Ending Diorama.
+  - Added **Dynamic Boss-Fight Camera Framing** (biases 34% toward active boss + zooms to `0.85x` edge-to-edge so bosses are never cropped behind top HUD!).
+  - Replaced anti-aliased vector telegraph ellipses with crisp pixel-stepped isometric ground rings, fixed Vesper's `summon` telegraph into 3 accurate ground eruption circles, and added foreground south-wall alpha fade (`0.46`) in Crucible Ring & Thornwatch.
+- **Combat Kinesthetics & Input Precision (`input.ts`, `clock.ts`, `combat.ts`, `game.ts`)**:
+  - Added hitstop-frame input polling (`clock.step(..., onHitstopFrame)`) so fast parry/dash presses during 88ms parry freezes are never dropped.
+  - Fixed Gamepad `RT` & `Shift+LMB` double-fire, added dedicated `L` Charged Heavy key, enabled **64% twin-stick strafe-walking while firing `Storm-Sling`**, upgraded melee to multi-frame active sweeping hitboxes (`attackHitIds`) with distinct 3-hit directional slash choreography, and added kinetic `WALL SLAM! +22` knockback physics.
+- **Boss Telegraphs, Arena Leashing & Volcanic Sunken Kiln Foes (`ai.ts`, `worldGen.ts`, `build-assets.ts`)**:
+  - Fixed `telegraphAngle`/`telegraphX,Y` on Vaelen, Revenant, and Vesper `summon` windups; added 17.5-tile boss arena leashing.
+  - Handcrafted 2 bespoke Sunken Kiln volcanic enemies: `Cinder-Golem` (obsidian magma crusher) and `Ash-Slinger` (oil-jar lobber priming squad Blaze Detonations).
+- **WebRTC Online Sync, Real Online PvP & Save Integrity (`multiplayer.ts`, `game.ts`, `homestead.ts`)**:
+  - Added `deadEnemyIds`, `projectiles`, and `activatedProps` to `NetWorldSyncPacket` (eliminating ghost dead enemies on clients!), wired Client `'interact'` broadcasts, and wired real Online Human PvP (`pvp_start`/`pvp_end`).
+  - Fixed `applySave()` charm stat restoration (`maxHp`/`maxPotions`), fixed `Iron-Wheat Loaf` stamina buff expiry & Stew coexistence, added 60s Wayshrine cooldown, world-state-reactive NPC dialogue, and removed boss auto-unlock of Tinder/Lumen so physical rescue cages matter.
+- **Audio Cues & Music Polish (`audio.ts`, `ai.ts`, `combat.ts`, `cardGame.ts`)**:
+  - Added master `DynamicsCompressorNode`, bar-aligned smooth music mood transitions, per-weapon distinct SFX (`playWeaponAttack`), unmistakable spatial enemy windup audio cues (`playEnemyWindup`), and wired `audio.playCardCombo()` on Sigil-Board multi-flips (plus fixed Master reward tier scaling).
+- **UI/UX, Accessibility, Mobile & 2D Controller Nav (`ui.ts`, `styles.css`, `renderer.ts`, `pets.ts`, `petBattle.ts`, `bridge.ts`)**:
+  - Upgraded `handleGamepadNav()` to true **2D spatial nearest-neighbor navigation** supporting 3×3 Sigil-Board grids, SVG Defense nodes, and Pause range sliders.
+  - Fixed Sigil-Board ownership borders (Cobalt Blue vs Crimson Red + gold tier stars), aligned Siege spawns to NW/NE/SW/SE blueprint arrows, widened Spike Barricade collision (`1.05`), added Bram's Forge sub-tabs & explicit `Slot 1 / Slot 2` equip buttons, 2-step `Reset Save` confirmation, Colorblind Mode & Reduced Flash toggles, outer-rail mobile compass + visible weapon dock, complete pet elemental resistance triangle, Bramble/Water farm plot watering, and `'heavy'` + `setAim()` in `window.KINDLEFELL` & `dist/AGENTS.md`.
+- **Verification**: `bun run build && bun run test:playtest && bun run build` passed 100% (60 FPS, `dist/` `1.59 MB`, `saveBytes: 2632`, 0 console/page errors, 0 TS/CSS warnings, fresh `dist/screen1..3.jpg` with full-body centered Mire-Matriarch boss clash).
+- **Next**: Commit, push, and run Blind Critical Judge Cycle 7!

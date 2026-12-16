@@ -220,9 +220,34 @@ export class IsoRenderer {
 
         if (kind === 'wall' || kind === 'palisade') {
           const spName = kind === 'wall' ? 'tile_wall' : 'tile_palisade';
+          // Fade foreground walls softly when a Warden or Enemy fights right behind them (Crucible Ring & Thornwatch)!
+          let occluding = false;
+          for (const pl of st.players) {
+            if (pl.x <= tx + 0.6 && pl.y <= ty + 0.6 && tx - pl.x < 2.2 && ty - pl.y < 2.2 && Math.abs((tx - pl.x) - (ty - pl.y)) < 1.6) {
+              occluding = true;
+              break;
+            }
+          }
+          if (!occluding) {
+            for (const en of st.enemies) {
+              if (en.hp > 0 && en.x <= tx + 0.6 && en.y <= ty + 0.6 && tx - en.x < 2.1 && ty - en.y < 2.1 && Math.abs((tx - en.x) - (ty - en.y)) < 1.5) {
+                occluding = true;
+                break;
+              }
+            }
+          }
           drawList.push({
             depth: tx + ty + 0.5,
-            draw: (c) => this.drawSprite(c, spName, isoX, isoY + 4),
+            draw: (c) => {
+              if (occluding) {
+                c.save();
+                c.globalAlpha = 0.46;
+                this.drawSprite(c, spName, isoX, isoY + 4);
+                c.restore();
+              } else {
+                this.drawSprite(c, spName, isoX, isoY + 4);
+              }
+            },
           });
           continue;
         }
@@ -327,7 +352,35 @@ export class IsoRenderer {
       else if (h.kind === 'frost') lights.push({ sx, sy, radius: rx + 18, color: '#8ad8ff', intensity: 0.42 });
     }
 
-    // 3. Accurate Directional Combat Telegraphs (Wedges, Charge Lanes, Sniper Glints, AoE Rings!)
+    // 3. Crisp Pixel-Stepped Directional Combat Telegraphs (ZERO anti-aliased vector mixels!)
+    const drawPixelRing = (
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      fillCol: string | null,
+      strokeCol: string,
+      dash = false
+    ) => {
+      if (rx < 2 || ry < 1) return;
+      if (fillCol) {
+        sctx.fillStyle = fillCol;
+        for (let dy = -ry; dy <= ry; dy += 2) {
+          const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry + 0.01))));
+          if (span > 0) sctx.fillRect(cx - span, cy + dy, span * 2, 2);
+        }
+      }
+      sctx.fillStyle = strokeCol;
+      const pts = Math.max(16, Math.round((rx + ry) * 1.4));
+      for (let i = 0; i < pts; i++) {
+        if (dash && (i >> 1) % 2 === 1) continue;
+        const a = (Math.PI * 2 * i) / pts;
+        const px = Math.round(cx + Math.cos(a) * rx);
+        const py = Math.round(cy + Math.sin(a) * ry);
+        sctx.fillRect(px, py, 1, 1);
+      }
+    };
+
     for (const e of st.enemies) {
       if (e.hp <= 0 || e.aiState !== 'windup') continue;
       const pulse = 0.5 + 0.35 * Math.sin(st.time * 30);
@@ -337,50 +390,32 @@ export class IsoRenderer {
         const sy = Math.round(p.y + oy);
         const rx = Math.round(e.telegraphRadius * 14);
         const ry = Math.round(e.telegraphRadius * 7);
-        sctx.save();
         const isBurrow = e.attackType === 'burrow';
-        sctx.strokeStyle = e.attackType === 'heal' ? '#d482ff' : isBurrow ? '#a7d962' : '#ff5247';
-        sctx.fillStyle =
+        const strokeCol = e.attackType === 'heal' ? '#d482ff' : isBurrow ? '#a7d962' : '#ff5247';
+        const fillCol =
           e.attackType === 'heal'
-            ? 'rgba(196,94,240,0.24)'
+            ? 'rgba(196,94,240,0.22)'
             : isBurrow
-              ? `rgba(143, 214, 86, ${pulse * 0.34})`
-              : `rgba(255,82,71,${pulse * 0.36})`;
-        sctx.lineWidth = 1;
-        sctx.beginPath();
-        sctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-        sctx.fill();
-        sctx.stroke();
-        const prog = clamp(1 - e.stateTimer / 0.85, 0.1, 1);
-        sctx.strokeStyle = isBurrow ? '#ffe27a' : '#ffe27a';
-        sctx.beginPath();
-        sctx.ellipse(sx, sy, rx * prog, ry * prog, 0, 0, Math.PI * 2);
-        sctx.stroke();
-        sctx.restore();
+              ? `rgba(143, 214, 86, ${(pulse * 0.28).toFixed(2)})`
+              : `rgba(255,82,71,${(pulse * 0.3).toFixed(2)})`;
+        drawPixelRing(sx, sy, rx, ry, fillCol, strokeCol);
+        const prog = clamp(1 - e.stateTimer / 0.85, 0.14, 1);
+        drawPixelRing(sx, sy, Math.round(rx * prog), Math.round(ry * prog), null, '#ffe27a');
       } else if (e.attackType === 'frost_ring') {
-        // 4 glowing icy diamond pillar markers forming the Frost-Pillar Prison Ring!
-        sctx.save();
+        // 4 glowing pixel-stepped icy diamond pillar markers forming the Frost-Pillar Prison Ring!
         for (let k = 0; k < 4; k++) {
           const a = (Math.PI * 2 * k) / 4 + 0.4;
           const pt = worldToIso(e.telegraphX + Math.cos(a) * 2.1, e.telegraphY + Math.sin(a) * 2.1);
-          const px = Math.round(pt.x + ox);
-          const py = Math.round(pt.y + oy);
-          sctx.fillStyle = `rgba(138, 216, 255, ${pulse * 0.42})`;
-          sctx.strokeStyle = '#c5ecff';
-          sctx.beginPath();
-          sctx.ellipse(px, py, 16, 8, 0, 0, Math.PI * 2);
-          sctx.fill();
-          sctx.stroke();
+          drawPixelRing(Math.round(pt.x + ox), Math.round(pt.y + oy), 16, 8, `rgba(138, 216, 255, ${(pulse * 0.34).toFixed(2)})`, '#c5ecff');
         }
-        sctx.restore();
       } else if (e.attackType === 'beam') {
         // Blistering molten Furnace Beam corridor preview!
         const p0 = worldToIso(e.x, e.y);
         const p1 = worldToIso(e.x + Math.cos(e.telegraphAngle) * 8.4, e.y + Math.sin(e.telegraphAngle) * 8.4);
         sctx.save();
         sctx.strokeStyle = `rgba(255, 110, 32, ${pulse * 0.55})`;
-        sctx.lineWidth = 12;
-        sctx.lineCap = 'round';
+        sctx.lineWidth = 10;
+        sctx.lineCap = 'butt';
         sctx.beginPath();
         sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy - 8));
         sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy - 8));
@@ -391,36 +426,48 @@ export class IsoRenderer {
         sctx.stroke();
         sctx.restore();
       } else if (e.attackType === 'parry_stance') {
-        // Unmistakable golden Counter-Parry halo + glint over Vaelen / Ser Aldric!
+        // Unmistakable golden pixel-stepped Counter-Parry halo + star glint over Vaelen / Ser Aldric!
         const p = worldToIso(e.x, e.y);
         const sx = Math.round(p.x + ox);
         const sy = Math.round(p.y + oy - 16);
-        sctx.save();
-        sctx.strokeStyle = '#ffe27a';
-        sctx.lineWidth = 2;
-        sctx.beginPath();
-        sctx.ellipse(sx, sy, 14 + pulse * 3, 16 + pulse * 2, 0, 0, Math.PI * 2);
-        sctx.stroke();
+        drawPixelRing(sx, sy, Math.round(13 + pulse * 3), Math.round(15 + pulse * 2), null, '#ffe27a');
         ectx.fillStyle = '#ffe27a';
         ectx.fillRect(sx - 6, sy - 1, 12, 2);
         ectx.fillRect(sx - 1, sy - 6, 2, 12);
-        sctx.restore();
       } else if (e.attackType === 'summon') {
-        // Directional shockwave fan / shadow-blink warning lines!
-        const p0 = worldToIso(e.x, e.y);
-        const col = e.kind === 'boss_revenant' ? '#96e8ff' : '#ff9c2a';
-        sctx.save();
-        sctx.strokeStyle = col;
-        sctx.globalAlpha = pulse;
-        for (const off of [-0.36, 0, 0.36]) {
-          const a = e.telegraphAngle + off;
-          const p1 = worldToIso(e.x + Math.cos(a) * 5.2, e.y + Math.sin(a) * 5.2);
-          sctx.beginPath();
-          sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy - 8));
-          sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy - 8));
-          sctx.stroke();
+        if (e.kind === 'boss_vesper') {
+          // Accurate 3 molten magma vent eruption rings around Vesper's target!
+          for (let k = 0; k < 3; k++) {
+            const a = (Math.PI * 2 * k) / 3;
+            const pt = worldToIso(e.telegraphX + Math.cos(a) * 2.1, e.telegraphY + Math.sin(a) * 2.1);
+            drawPixelRing(
+              Math.round(pt.x + ox),
+              Math.round(pt.y + oy),
+              21,
+              10,
+              `rgba(255, 110, 32, ${(pulse * 0.34).toFixed(2)})`,
+              '#ffe27a',
+              true
+            );
+          }
+        } else {
+          // Accurate directional shockwave fan / shadow-blink warning lines!
+          const p0 = worldToIso(e.x, e.y);
+          const col = e.kind === 'boss_revenant' ? '#96e8ff' : '#ff9c2a';
+          sctx.save();
+          sctx.strokeStyle = col;
+          sctx.globalAlpha = pulse;
+          sctx.setLineDash([3, 2]);
+          for (const off of [-0.36, 0, 0.36]) {
+            const a = e.telegraphAngle + off;
+            const p1 = worldToIso(e.x + Math.cos(a) * 5.2, e.y + Math.sin(a) * 5.2);
+            sctx.beginPath();
+            sctx.moveTo(Math.round(p0.x + ox), Math.round(p0.y + oy - 8));
+            sctx.lineTo(Math.round(p1.x + ox), Math.round(p1.y + oy - 8));
+            sctx.stroke();
+          }
+          sctx.restore();
         }
-        sctx.restore();
       } else if (e.attackType === 'ranged') {
         const p0 = worldToIso(e.x, e.y);
         const p1 = worldToIso(e.x + Math.cos(e.telegraphAngle) * 8.0, e.y + Math.sin(e.telegraphAngle) * 8.0);
@@ -1394,9 +1441,9 @@ export class IsoRenderer {
         kiln: 'KILN',
       };
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-      const padX = (isNarrow ? 18 : 22) * dpr;
-      const padTop = (isNarrow ? 188 : 22) * dpr;
-      const padBot = (isNarrow ? 245 : 78) * dpr;
+      const padX = (isNarrow ? 12 : 22) * dpr;
+      const padTop = (isNarrow ? 116 : 22) * dpr;
+      const padBot = (isNarrow ? 228 : 78) * dpr;
       const topLeftHudW = (st.players.length > 1 ? 248 : 222) * dpr;
       const topLeftHudH = (st.players.length > 1 ? 232 : 146) * dpr;
       const topRightHudW = 258 * dpr;
@@ -1424,6 +1471,11 @@ export class IsoRenderer {
         const t = Math.min(tx, ty);
         let bx = cw * 0.5 + dx * t;
         let by = cyMid + dy * t;
+        // On narrow mobile portrait screens, pin badges strictly to outer left/right rails so they NEVER float mid-playfield!
+        if (isNarrow) {
+          bx = dx < 0 ? padX + 26 * dpr : cw - padX - 26 * dpr;
+          by = clamp(cyMid + (dy / Math.max(1, Math.abs(dx) + Math.abs(dy))) * halfH * 0.85, padTop + 14 * dpr, ch - padBot - 14 * dpr);
+        }
 
         const txt = `${arrow} ${label}`;
         ctx.font = `700 ${Math.round(10 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -1517,9 +1569,9 @@ function tileSpriteName(kind: TileKind, variant: number, f3: number): string {
     case 'grass':
       return `tile_grass_${variant % 4}`;
     case 'autumn':
-      return `tile_autumn_${variant % 3}`;
+      return `tile_autumn_${variant % 4}`;
     case 'road':
-      return `tile_road_${variant % 2}`;
+      return `tile_road_${variant % 4}`;
     case 'cobble':
       return `tile_cobble_${variant % 4}`;
     case 'soil_dry':

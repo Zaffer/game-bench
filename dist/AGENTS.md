@@ -8,6 +8,7 @@ Welcome, agent! **Kindlefell** is a real-time isometric pixel-art action-adventu
 
 - **Move:** `W A S D` (or Arrow Keys)
 - **Attack (3-hit combo / Twin-stick shot):** `Left Click` or `J` / `Z`
+- **Charged Heavy (Sunder Thrust / Cyclone / Crater Cleave / Rail-Bolt):** `Shift + Left Click`, `L`, `RT`, or hold `LMB/J`
 - **Dash (i-frames + Cinder-Step):** `Space` or `Left Shift`
 - **Parry / Deflect Projectiles:** `Right Click` or `K` / `X`
 - **Weapon Signature Skill:** `Q`
@@ -32,9 +33,10 @@ When the page loads, `window.KINDLEFELL` exposes:
   - `biome`, `diegeticHint`, `players`, `activePet`, `inventory`, `story`, `nearbyEnemies`, `nearbyInteractables`, `landmarks`, `fps`, `saveBytes`
 - `window.KINDLEFELL.startGame()` — Starts/resumes gameplay directly from the Title Screen.
 - `window.KINDLEFELL.setMove(dx, dy)` — Sets screen-space movement vector (`-1..1`).
-- `window.KINDLEFELL.moveTo(worldX, worldY)` — Smoothly walks Player 1 toward world tile coordinates `(worldX, worldY)`.
+- `window.KINDLEFELL.setAim(dx, dy)` — Sets screen-space twin-stick aim vector (`-1..1`; pass `(0, 0)` to release).
+- `window.KINDLEFELL.moveTo(worldX, worldY)` — Smoothly walks Player 1 toward world tile coordinates `(worldX, worldY)` using bounded A* pathfinding.
 - `window.KINDLEFELL.stopMove()` — Stops automated movement.
-- `window.KINDLEFELL.action(name)` — Fires buffered combat/world action: `'attack' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'`.
+- `window.KINDLEFELL.action(name)` — Fires buffered combat/world action: `'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'`.
 - `window.KINDLEFELL.openModal(name)` — Opens or closes UI screens: `null | 'map' | 'forge' | 'cook' | 'pets' | 'cards' | 'pvp' | 'coop' | 'defense' | 'rift' | 'pause'`.
 - `window.KINDLEFELL.chooseEnding('rekindle' | 'cinder_crown')` — Selects the final Furnace-Heart choice after defeating Vesper.
 - `window.KINDLEFELL.addLocalCoopPlayer()` — Drops in a local couch co-op companion immediately.

@@ -54,6 +54,7 @@ export class AudioEngine {
   private noiseBuf: AudioBuffer | null = null;
   private settings: SettingsData;
   private mood: MusicMood = 'hearth';
+  private pendingMood: MusicMood | null = null;
   private ambientZone: AmbientZone = 'hearth';
   private stepIndex = 0;
   private barIndex = 0;
@@ -108,7 +109,19 @@ export class AudioEngine {
 
       this.sfxGain.connect(this.masterGain);
       this.musicGain.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
+      // Warm Master Dynamics Compressor/Limiter prevents clipping during dense explosions + war horns!
+      if (typeof this.ctx.createDynamicsCompressor === 'function') {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -10;
+        comp.knee.value = 18;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.14;
+        this.masterGain.connect(comp);
+        comp.connect(this.ctx.destination);
+      } else {
+        this.masterGain.connect(this.ctx.destination);
+      }
 
       const len = this.ctx.sampleRate * 2;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -146,8 +159,16 @@ export class AudioEngine {
   }
 
   setMood(mood: MusicMood): void {
-    if (this.mood !== mood) {
+    if (this.mood === mood) {
+      this.pendingMood = null;
+      return;
+    }
+    // Immediate dramatic shift for Boss & Victory; bar-aligned smooth musical transition for exploration/hearth/combat!
+    if (mood === 'boss' || mood === 'victory') {
       this.mood = mood;
+      this.pendingMood = null;
+    } else {
+      this.pendingMood = mood;
     }
   }
 
@@ -209,9 +230,13 @@ export class AudioEngine {
     if (this.musicTimer < tempo) return;
     this.musicTimer -= tempo;
 
+    const beat = this.stepIndex % 8;
+    if (beat === 0 && this.pendingMood) {
+      this.mood = this.pendingMood;
+      this.pendingMood = null;
+    }
     const chords = PROGRESSIONS[this.mood];
     const chord = chords[this.barIndex % chords.length];
-    const beat = this.stepIndex % 8;
     const isBSection = Math.floor(this.barIndex / 4) % 2 === 1;
     const now = this.ctx.currentTime;
 
@@ -410,6 +435,48 @@ export class AudioEngine {
     const jitter = 0.92 + Math.random() * 0.16;
     this.playNoise(0.11, 1450 * pitch * jitter, 'bandpass', 0.22, pan);
     this.playTone(320 * pitch * jitter, 110 * pitch * jitter, 0.09, 'triangle', 0.14, 0, pan);
+  }
+
+  playWeaponAttack(weaponId: 'ashblade' | 'emberknives' | 'halberd' | 'stormsling', comboStep: number, pan = 0): void {
+    const jitter = 0.94 + Math.random() * 0.12;
+    const stepMult = comboStep === 3 ? 0.84 : 1 + (comboStep - 1) * 0.11;
+    if (weaponId === 'ashblade') {
+      // Crisp frontier steel sword whoosh + subtle harmonic steel edge!
+      this.playNoise(0.11, 1650 * stepMult * jitter, 'bandpass', 0.21, pan);
+      this.playTone(460 * stepMult * jitter, 165 * jitter, 0.1, 'triangle', 0.14, 0, pan);
+      if (comboStep === 3) this.playTone(740 * jitter, 420 * jitter, 0.14, 'sine', 0.09, 0.02, pan);
+    } else if (weaponId === 'emberknives') {
+      // Brisk fiery twin-dagger hiss + ember snap!
+      this.playNoise(0.075, 2900 * stepMult * jitter, 'highpass', 0.18, pan);
+      this.playTone(580 * stepMult * jitter, 290 * jitter, 0.065, 'sawtooth', 0.1, 0, pan);
+    } else if (weaponId === 'halberd') {
+      // Deep weighty polearm air-cleave + heavy iron boom!
+      this.playNoise(0.16, 780 * stepMult * jitter, 'lowpass', 0.27, pan);
+      this.playTone(195 * stepMult * jitter, 64 * jitter, 0.16, 'sawtooth', 0.2, 0, pan);
+    } else {
+      // Storm-Sling: taut mechanical crossbow string twang + electric bolt crackle!
+      this.playTone(860 * jitter, 280 * jitter, 0.08, 'triangle', 0.18, 0, pan);
+      this.playNoise(0.08, 3400 * jitter, 'bandpass', 0.17, pan);
+      this.playTone(1340 * jitter, 680 * jitter, 0.06, 'sawtooth', 0.08, 0.015, pan);
+    }
+  }
+
+  playEnemyWindup(kind: 'heavy' | 'sniper' | 'aoe' | 'boss', pan = 0): void {
+    if (kind === 'sniper') {
+      // Unmistakable rising crossbow lock-on glint cue!
+      this.playTone(680, 1240, 0.24, 'sine', 0.11, 0, pan);
+    } else if (kind === 'heavy') {
+      // Low weighty steel-draw warning cue!
+      this.playTone(135, 235, 0.26, 'sawtooth', 0.12, 0, pan);
+      this.playNoise(0.14, 720, 'bandpass', 0.08, pan);
+    } else if (kind === 'aoe') {
+      // Crackling rising elemental swell!
+      this.playTone(290, 620, 0.32, 'triangle', 0.11, 0, pan);
+    } else {
+      // Deep boss telegraph horn-swell!
+      this.playTone(96, 178, 0.38, 'sawtooth', 0.15, 0, pan);
+      this.playTone(192, 310, 0.34, 'triangle', 0.09, 0.04, pan);
+    }
   }
 
   playHit(heavy = false, pan = 0): void {

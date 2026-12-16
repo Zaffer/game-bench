@@ -754,19 +754,34 @@ body,
   opacity: 0.82;
   cursor: default;
 }
-.sigil-cell.tier-2,
-.sigil-hand-card.tier-2 {
-  border-color: #b8824c;
+/* Unmistakable Sigil-Board Ownership Borders + Colorblind Mode Accessibility Palette! */
+.sigil-cell.owner-0 {
+  background: linear-gradient(180deg, #214070, #16294a) !important;
+  border-color: #6ab7ff !important;
+  box-shadow: inset 0 0 12px rgba(106, 183, 255, 0.25);
 }
-.sigil-cell.tier-3,
-.sigil-hand-card.tier-3 {
-  border-color: #7cc9f5;
-  box-shadow: inset 0 0 10px rgba(124, 201, 245, 0.22);
+.sigil-cell.owner-1 {
+  background: linear-gradient(180deg, #6e2230, #42131c) !important;
+  border-color: #ff6b78 !important;
+  box-shadow: inset 0 0 12px rgba(255, 107, 120, 0.25);
 }
-.sigil-cell.tier-4,
-.sigil-hand-card.tier-4 {
-  border-color: #ffe07d;
-  box-shadow: inset 0 0 14px rgba(255, 224, 125, 0.34);
+.sigil-hand-card.owner-hand-0 {
+  border-color: #4f88c7;
+}
+.sigil-hand-card.owner-hand-1 {
+  border-color: #ba4856;
+}
+body.colorblind-mode {
+  --p1-color: #4ce0ff;
+  --p2-color: #ff9c2a;
+}
+body.colorblind-mode .sigil-cell.owner-0 {
+  background: linear-gradient(180deg, #124d66, #0c2f40) !important;
+  border-color: #4ce0ff !important;
+}
+body.colorblind-mode .sigil-cell.owner-1 {
+  background: linear-gradient(180deg, #734410, #452708) !important;
+  border-color: #ffb347 !important;
 }
 .pet-arena-stage {
   background: radial-gradient(ellipse at 50% 75%, rgba(168, 92, 42, 0.28), rgba(24, 16, 30, 0.92) 72%) !important;
@@ -966,6 +981,14 @@ body,
   .hud-bottom-hint,
   .hud-key-legend {
     display: none;
+  }
+  .hud-bottom-bar {
+    bottom: 132px;
+    padding: 0 10px;
+  }
+  .hud-weapon-dock {
+    padding: 4px 8px;
+    font-size: 11px;
   }
   #story-complete-banner {
     bottom: 44px;

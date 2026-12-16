@@ -212,6 +212,8 @@ export interface SettingsData {
   screenShake: number;
   friendlyFire: boolean;
   damageNumbers: boolean;
+  colorblindMode: boolean;
+  reducedFlash: boolean;
   pixelScaleMode: 'auto' | 'crisp' | 'wide';
   p2KeyboardSplit: boolean;
 }
@@ -223,6 +225,8 @@ export const DEFAULT_SETTINGS: SettingsData = {
   screenShake: 0.85,
   friendlyFire: false,
   damageNumbers: true,
+  colorblindMode: false,
+  reducedFlash: false,
   pixelScaleMode: 'auto',
   p2KeyboardSplit: false,
 };

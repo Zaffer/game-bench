@@ -65,6 +65,7 @@ export interface CardMatchState {
   difficulty: 1 | 2 | 3;
   opponentName: string;
   lastComboText: string;
+  lastFlipCount?: number;
   finished: boolean;
   winner: 0 | 1 | 'draw' | null;
   rewardCardId?: string;
@@ -250,6 +251,7 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
   }
   if (comboFlips > 0) tags.push(`COMBO ×${comboFlips}!`);
 
+  match.lastFlipCount = toFlip.size;
   const actorName = owner === 0 ? 'You' : match.opponentName;
   match.lastComboText =
     tags.length > 0
@@ -264,8 +266,9 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
     const scores = getCardScores(match);
     if (scores[0] > scores[1]) {
       match.winner = 0;
-      const prizePool = SIGIL_CARDS.filter((c) => c.tier <= match.difficulty + 1);
-      match.rewardCardId = prizePool[Math.floor(Math.random() * prizePool.length)].id;
+      const prizePool = SIGIL_CARDS.filter((c) => c.tier >= match.difficulty && c.tier <= match.difficulty + 1);
+      const chosenPool = prizePool.length > 0 ? prizePool : SIGIL_CARDS;
+      match.rewardCardId = chosenPool[Math.floor(Math.random() * chosenPool.length)].id;
     } else if (scores[1] > scores[0]) {
       match.winner = 1;
     } else {

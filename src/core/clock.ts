@@ -12,7 +12,7 @@ export class SimClock {
     if (duration > this.hitstopTimer) this.hitstopTimer = duration;
   }
 
-  step(rawDt: number, onTick: (dt: number) => void): number {
+  step(rawDt: number, onTick: (dt: number) => void, onHitstopFrame?: (dt: number) => void): number {
     const dt = Math.min(Math.max(rawDt, 0), MAX_FRAME_DT);
     if (rawDt > 0.0001) {
       this.fpsSamples.push(1 / rawDt);
@@ -22,6 +22,7 @@ export class SimClock {
 
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      onHitstopFrame?.(dt);
       return 0;
     }
 

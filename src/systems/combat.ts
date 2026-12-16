@@ -16,6 +16,7 @@ import { angleDiff, clamp, dist, normalize, screenDirToWorldDir } from '../core/
 import type {
   DefenseNode,
   EnemyEntity,
+  FarmPlot,
   FloatingText,
   InventoryState,
   Particle,
@@ -43,6 +44,7 @@ export interface CombatContext {
   tiles: TileKind[];
   props: WorldProp[];
   defenseNodes: DefenseNode[];
+  farmPlots?: FarmPlot[];
   navGrid: Uint8Array;
   players: PlayerEntity[];
   enemies: EnemyEntity[];
@@ -107,6 +109,7 @@ export function createPlayer(slot: number, name: string, x: number, y: number, i
     bladeOilTimer: 0,
     hearthBuffTimer: 0,
     hearthBuffName: '',
+    loafBuffTimer: 0,
     state: 'idle',
     stateTimer: 0,
     comboStep: 0,
@@ -163,8 +166,8 @@ export function moveWithCollisions(
       for (let i = 0; i < solidDefenseNodes.length; i++) {
         const n = solidDefenseNodes[i];
         if (n.kind !== 'barricade' || n.hp <= 0) continue;
-        if (Math.abs(n.x - cx) > 1.8 || Math.abs(n.y - cy) > 1.8) continue;
-        if (dist(cx, cy, n.x, n.y) < r + 0.65) return false;
+        if (Math.abs(n.x - cx) > 2.2 || Math.abs(n.y - cy) > 2.2) continue;
+        if (dist(cx, cy, n.x, n.y) < r + 1.05) return false;
       }
     }
     return true;
@@ -271,6 +274,13 @@ export function updatePlayer(
   if (p.bladeOilTimer <= 0) p.bladeOil = 'none';
   p.hearthBuffTimer = Math.max(0, p.hearthBuffTimer - dt);
   if (p.hearthBuffTimer <= 0) p.hearthBuffName = '';
+  p.loafBuffTimer = Math.max(0, (p.loafBuffTimer ?? 0) - dt);
+  // Dynamically reconcile Max Stamina so Iron-Wheat Loaf buff cleanly expires instead of leaking permanently!
+  const targetMaxStam = p.loafBuffTimer > 0 ? 125 : 100;
+  if (p.maxStamina !== targetMaxStam) {
+    p.maxStamina = targetMaxStam;
+    p.stamina = Math.min(p.stamina, p.maxStamina);
+  }
   p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
   if (p.comboResetTimer <= 0) p.comboStep = 0;
 
@@ -313,7 +323,7 @@ export function updatePlayer(
     return;
   }
 
-  const loafBonus = p.hearthBuffTimer > 0 && p.hearthBuffName.includes('Loaf') ? 1.38 : p.hearthBuffTimer > 0 ? 1.25 : 1.0;
+  const loafBonus = p.loafBuffTimer > 0 ? 1.38 : p.hearthBuffTimer > 0 ? 1.25 : 1.0;
   const spurBonus = p.charm === 'charm_spur' ? 1.32 : 1.0;
   const stamRegen = 31 * loafBonus * spurBonus;
   if (p.state === 'idle' || p.state === 'move') {
@@ -472,6 +482,7 @@ export function updatePlayer(
     p.stamina = Math.max(0, p.stamina - wep.staminaCost);
     p.state = 'attack';
     p.attackHitApplied = false;
+    p.attackHitIds = new Set();
     p.comboStep = isDashStrike ? 2 : (p.comboStep % 3) + 1;
     p.comboResetTimer = 0.78;
     const isFinisher = p.comboStep === 3;
@@ -489,7 +500,7 @@ export function updatePlayer(
       p.vx = p.facingX * lunge;
       p.vy = p.facingY * lunge;
     }
-    ctx.audio.playSwing(isFinisher ? 0.8 : 1.0 + p.comboStep * 0.08, stereoPan(ctx, p.x, p.y));
+    ctx.audio.playWeaponAttack(wep.id, p.comboStep, stereoPan(ctx, p.x, p.y));
     return;
   }
 
@@ -546,15 +557,38 @@ export function updatePlayer(
 
   if (p.state === 'attack') {
     p.stateTimer -= dt;
-    moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
-    p.vx *= 0.82;
-    p.vy *= 0.82;
-    const hitPoint = wep.active + (p.comboStep === 3 ? wep.recovery * 1.08 : wep.recovery);
-    if (!p.attackHitApplied && p.stateTimer <= hitPoint) {
-      p.attackHitApplied = true;
-      executePlayerAttackHit(ctx, p, wep.id, p.comboStep === 3);
+    // Twin-Stick Ranged Strafe! Firing Storm-Sling lets you strafe smoothly at 64% walk speed instead of rooting!
+    if (wep.ranged) {
+      if (isMoving) {
+        const strafeSpd = 5.65 * (p.charm === 'charm_spur' ? 1.16 : 1) * 0.64;
+        moveWithCollisions(ctx.tiles, ctx.props, p, moveDir.x * strafeSpd * dt, moveDir.y * strafeSpd * dt);
+      }
+      if (input.hasAimVector) {
+        p.facingX = aimDir.x;
+        p.facingY = aimDir.y;
+      }
+    } else {
+      moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
+      p.vx *= 0.82;
+      p.vy *= 0.82;
     }
-    if (p.stateTimer <= 0) p.state = 'idle';
+    const recLen = p.comboStep === 3 ? wep.recovery * 1.08 : wep.recovery;
+    const hitStart = wep.active + recLen;
+    if (wep.ranged) {
+      if (!p.attackHitApplied && p.stateTimer <= hitStart) {
+        p.attackHitApplied = true;
+        executePlayerAttackHit(ctx, p, wep.id, p.comboStep === 3, true);
+      }
+    } else if (p.stateTimer <= hitStart && p.stateTimer >= recLen) {
+      // Multi-frame active melee sweeping hitbox (evaluates across the entire active window with per-swing hitIds!)
+      const firstActiveFrame = !p.attackHitApplied;
+      p.attackHitApplied = true;
+      executePlayerAttackHit(ctx, p, wep.id, p.comboStep === 3, firstActiveFrame);
+    }
+    if (p.stateTimer <= 0) {
+      p.state = 'idle';
+      p.attackHitIds?.clear();
+    }
     return;
   }
 
@@ -739,14 +773,18 @@ function executePlayerAttackHit(
   ctx: CombatContext,
   p: PlayerEntity,
   weaponId: WeaponId,
-  isFinisher: boolean
+  isFinisher: boolean,
+  isFirstFrame = true
 ): void {
   const wep = WEAPONS[weaponId];
   const upg = ctx.inventory.weaponUpgrades[weaponId] ?? 0;
   const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
   const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1) * charmDmg;
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
-  const angle = Math.atan2(p.facingY, p.facingX);
+  // Distinct 3-hit directional slash choreography (step 1 forehand, step 2 backhand, step 3 wide golden finisher!)
+  const angleOffset = p.comboStep === 1 ? -0.18 : p.comboStep === 2 ? 0.22 : 0;
+  const angle = Math.atan2(p.facingY, p.facingX) + angleOffset;
+  const hitSet = p.attackHitIds ?? (p.attackHitIds = new Set());
 
   if (wep.ranged) {
     ctx.projectiles.push({
@@ -772,16 +810,28 @@ function executePlayerAttackHit(
     return;
   }
 
-  ctx.slashes.push({
-    x: p.x,
-    y: p.y,
-    angle,
-    arc: wep.arc,
-    radius: wep.range * (isFinisher ? 1.18 : 1),
-    color: el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#96e8ff' : wep.color,
-    life: 0.16,
-    maxLife: 0.16,
-  });
+  if (isFirstFrame) {
+    ctx.slashes.push({
+      x: p.x,
+      y: p.y,
+      angle,
+      arc: wep.arc * (isFinisher ? 1.22 : p.comboStep === 2 ? 0.92 : 1.0),
+      radius: wep.range * (isFinisher ? 1.24 : 1),
+      color: isFinisher ? '#ffe27a' : el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#96e8ff' : wep.color,
+      life: isFinisher ? 0.2 : 0.16,
+      maxLife: isFinisher ? 0.2 : 0.16,
+    });
+  }
+
+  // Simulationist World Interaction: Water/Frost swings physically water dry Oakhaven farm plots!
+  if ((el === 'water' || el === 'frost') && ctx.farmPlots) {
+    for (const pl of ctx.farmPlots) {
+      if (!pl.watered && dist(p.x + p.facingX * 0.9, p.y + p.facingY * 0.9, pl.x, pl.y) <= wep.range + 0.5) {
+        pl.watered = true;
+        spawnBurstParticles(ctx.particles, pl.x, pl.y, '#96e8ff', 6, 1.4, true);
+      }
+    }
+  }
 
   // Smash Oil Barrels & Destructible Supply Crates!
   for (let i = ctx.props.length - 1; i >= 0; i--) {
@@ -797,7 +847,7 @@ function executePlayerAttackHit(
           ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
         }
       } else {
-        ctx.audio.playHit(false);
+        ctx.audio.playHit(false, stereoPan(ctx, pr.x, pr.y));
         spawnBurstParticles(ctx.particles, pr.x, pr.y, '#ba865c', 10, 2.2, false);
         ctx.onCrateBroken(pr.x, pr.y);
       }
@@ -806,11 +856,12 @@ function executePlayerAttackHit(
 
   let landed = false;
   for (const e of ctx.enemies) {
-    if (e.hp <= 0 || e.team === p.team) continue;
+    if (e.hp <= 0 || e.team === p.team || hitSet.has(e.id)) continue;
     const d = dist(p.x, p.y, e.x, e.y);
-    if (d > wep.range + e.radius + 0.1) continue;
+    if (d > wep.range + e.radius + 0.15) continue;
     const toE = Math.atan2(e.y - p.y, e.x - p.x);
-    if (Math.abs(angleDiff(angle, toE)) > wep.arc * 0.58 && d > 0.95) continue;
+    if (Math.abs(angleDiff(angle, toE)) > wep.arc * 0.6 && d > 0.95) continue;
+    hitSet.add(e.id);
 
     const isRiposte = e.aiState === 'staggered';
     const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.15 : 1));
@@ -853,21 +904,22 @@ function executePlayerAttackHit(
     landed = true;
   }
 
-  // PvP / Friendly-Fire hits!
+  // PvP / Friendly-Fire hits (deduplicated per swing via hitSet!)
   for (const other of ctx.players) {
-    if (other.id === p.id || other.state === 'downed') continue;
+    if (other.id === p.id || other.state === 'downed' || hitSet.has(other.id)) continue;
     const hostile = other.team !== p.team;
     if (!hostile && !ctx.friendlyFire) continue;
     const d = dist(p.x, p.y, other.x, other.y);
     if (d > wep.range + 0.5) continue;
     const toO = Math.atan2(other.y - p.y, other.x - p.x);
     if (Math.abs(angleDiff(angle, toO)) > wep.arc * 0.55) continue;
+    hitSet.add(other.id);
     damagePlayer(ctx, other, Math.round(wep.damage * dmgMult * (hostile ? 0.72 : 0.35)), el, p);
     if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, Math.round(wep.damage * dmgMult * 0.72), wep.poiseDamage, el);
     landed = true;
   }
 
-  if (isFinisher && p.runes.includes('twin_echo')) {
+  if (isFirstFrame && isFinisher && p.runes.includes('twin_echo')) {
     ctx.slashes.push({
       x: p.x + p.facingX * 0.6,
       y: p.y + p.facingY * 0.6,
@@ -1093,6 +1145,20 @@ export function damageEnemy(
   if (!e.isBoss || e.aiState === 'staggered') {
     e.vx += kbX;
     e.vy += kbY;
+    // Kinetic Wall-Slam Physics! Knocking a regular foe hard into a solid wall/pillar deals bonus impact & poise break!
+    const kbMag = Math.hypot(kbX, kbY);
+    if (!e.isBoss && kbMag >= 3.2) {
+      const testEnt = { x: e.x, y: e.y, radius: e.radius };
+      const blocked = !moveWithCollisions(ctx.tiles, ctx.props, testEnt, (kbX / kbMag) * 0.65, (kbY / kbMag) * 0.65);
+      if (blocked) {
+        e.hp -= 22;
+        poiseDmg += 45;
+        ctx.audio.playGuardClank(stereoPan(ctx, e.x, e.y));
+        ctx.onCameraShake(4.2);
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#dfd9e2', 10, 2.4, false);
+        ctx.texts.push({ x: e.x, y: e.y - 0.95, text: 'WALL SLAM! +22', color: '#ffe27a', life: 0.85, maxLife: 0.85, scale: 1.1 });
+      }
+    }
   }
 
   e.poise -= poiseDmg;

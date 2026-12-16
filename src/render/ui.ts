@@ -63,7 +63,7 @@ export interface UIActions {
   exitToRoot: () => void;
   fastTravelTo: (x: number, y: number, label: string) => void;
   selectForgePlayer: (slot: number) => void;
-  equipWeapon: (id: WeaponId) => void;
+  equipWeapon: (id: WeaponId, slotIdx?: 0 | 1) => void;
   upgradeWeapon: (id: WeaponId) => void;
   toggleRune: (id: RuneId) => void;
   unlockRune: (id: RuneId) => void;
@@ -164,6 +164,8 @@ export class GameUI {
   private lastModalKey = '';
   private gpFocusIdx = 0;
   private selectedSeed: CropId = 'sunberry';
+  private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' = 'all';
+  private confirmResetSave = false;
 
   constructor(
     hudRoot: HTMLElement,
@@ -185,10 +187,12 @@ export class GameUI {
     this.lastModalKey = '';
   }
 
-  // 100% Controller / Gamepad Menu Navigation across Title & EVERY Modal!
+  // 100% True 2D Spatial Controller / Gamepad Menu Navigation across Title, 3x3 Sigil-Board, SVG Blueprint & Sliders!
   handleGamepadNav(ev: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel'): void {
-    const btns = Array.from(this.modalRoot.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-    if (btns.length === 0) return;
+    const controls = Array.from(
+      this.modalRoot.querySelectorAll<HTMLElement>('button:not(:disabled):not(.ai-preview), input[type="range"], [data-sel-node]')
+    ).filter((el) => el.getBoundingClientRect().width > 0);
+    if (controls.length === 0) return;
 
     if (ev === 'cancel') {
       const closeBtn = this.modalRoot.querySelector<HTMLButtonElement>('#modal-close');
@@ -196,20 +200,77 @@ export class GameUI {
       return;
     }
 
-    if (ev === 'confirm') {
-      const target = btns[Math.min(this.gpFocusIdx, btns.length - 1)] ?? btns[0];
-      target?.click();
+    const curIdx = Math.min(this.gpFocusIdx, controls.length - 1);
+    const curEl = controls[curIdx] ?? controls[0];
+
+    // Allow D-pad Left/Right to smoothly adjust range sliders in Pause/Settings!
+    if (curEl instanceof HTMLInputElement && curEl.type === 'range' && (ev === 'left' || ev === 'right')) {
+      const step = parseFloat(curEl.step || '0.05');
+      const min = parseFloat(curEl.min || '0');
+      const max = parseFloat(curEl.max || '1');
+      const nextVal = Math.max(min, Math.min(max, parseFloat(curEl.value) + (ev === 'right' ? step : -step)));
+      curEl.value = nextVal.toFixed(2);
+      curEl.dispatchEvent(new Event('input', { bubbles: true }));
       return;
     }
 
-    const delta = ev === 'right' || ev === 'down' ? 1 : -1;
-    this.gpFocusIdx = (this.gpFocusIdx + delta + btns.length) % btns.length;
-    this.applyGamepadFocus(btns);
+    if (ev === 'confirm') {
+      curEl?.click();
+      return;
+    }
+
+    // 2D Spatial Nearest-Neighbor Directional Focus using real viewport bounding boxes!
+    const cr = curEl.getBoundingClientRect();
+    const cx = cr.left + cr.width * 0.5;
+    const cy = cr.top + cr.height * 0.5;
+    let bestIdx = -1;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < controls.length; i++) {
+      if (i === curIdx) continue;
+      const r = controls[i].getBoundingClientRect();
+      const tx = r.left + r.width * 0.5;
+      const ty = r.top + r.height * 0.5;
+      const dx = tx - cx;
+      const dy = ty - cy;
+      let primary = 0;
+      let cross = 0;
+      if (ev === 'right') {
+        if (dx <= 6) continue;
+        primary = dx;
+        cross = Math.abs(dy);
+      } else if (ev === 'left') {
+        if (dx >= -6) continue;
+        primary = -dx;
+        cross = Math.abs(dy);
+      } else if (ev === 'down') {
+        if (dy <= 6) continue;
+        primary = dy;
+        cross = Math.abs(dx);
+      } else {
+        if (dy >= -6) continue;
+        primary = -dy;
+        cross = Math.abs(dx);
+      }
+      const score = primary + cross * 2.4;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx >= 0) {
+      this.gpFocusIdx = bestIdx;
+    } else {
+      const delta = ev === 'right' || ev === 'down' ? 1 : -1;
+      this.gpFocusIdx = (curIdx + delta + controls.length) % controls.length;
+    }
+    this.applyGamepadFocus(controls);
   }
 
-  private applyGamepadFocus(btns: HTMLButtonElement[]): void {
-    btns.forEach((b) => b.classList.remove('gp-focus'));
-    const cur = btns[Math.min(this.gpFocusIdx, btns.length - 1)];
+  private applyGamepadFocus(controls: HTMLElement[]): void {
+    controls.forEach((b) => b.classList.remove('gp-focus'));
+    const cur = controls[Math.min(this.gpFocusIdx, controls.length - 1)];
     if (cur) {
       cur.classList.add('gp-focus');
       cur.scrollIntoView({ block: 'nearest' });
@@ -631,11 +692,12 @@ export class GameUI {
                 <div class="item-desc">${w.desc}</div>
               </div>
             </div>
-            <div style="display:flex;gap:6px;margin-top:auto">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:auto">
               ${
                 unlocked
-                  ? `<button class="btn" data-equip="${id}">${equipped ? 'Equipped ✓' : 'Equip'}</button>
-                     <button class="btn btn-primary" data-upg="${id}">Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
+                  ? `<button class="btn ${targetP.loadout[0] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:0">${targetP.loadout[0] === id ? 'Slot 1 ✓' : 'Slot 1'}</button>
+                     <button class="btn ${targetP.loadout[1] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:1">${targetP.loadout[1] === id ? 'Slot 2 ✓' : 'Slot 2'}</button>
+                     <button class="btn btn-primary" style="padding:5px 8px;font-size:11px;margin-left:auto" data-upg="${id}">Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
                   : `<button class="btn btn-primary" data-upg="${id}">Forge Weapon (6⛏ 25🔥)</button>`
               }
             </div>
@@ -678,6 +740,14 @@ export class GameUI {
         })
         .join('');
 
+      const forgeSubTabs = `
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="hud-btn ${this.forgeTab === 'all' ? 'active-seed' : ''}" data-ftab="all">All Gear</button>
+          <button class="hud-btn ${this.forgeTab === 'weapons' ? 'active-seed' : ''}" data-ftab="weapons">Weapons (4)</button>
+          <button class="hud-btn ${this.forgeTab === 'charms' ? 'active-seed' : ''}" data-ftab="charms">Charms (4)</button>
+          <button class="hud-btn ${this.forgeTab === 'runes' ? 'active-seed' : ''}" data-ftab="runes">Skill Runes (${targetP.runes.length}/3)</button>
+        </div>`;
+
       wrap(
         `Bram's Forge & Warden Pack (${targetP.name})`,
         `
@@ -690,19 +760,24 @@ export class GameUI {
           <span>Slot 2: <b style="color:${WEAPONS[targetP.loadout[1]].color}">${WEAPONS[targetP.loadout[1]].name}</b></span>
           <span>Runes: <b>${targetP.runes.length}/3</b></span>
         </div>
-        <h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / Hold for Charged Heavy!)</h3>
-        <div class="card-grid-even">${weps}</div>
-        <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Frontier Charms & Trinkets</h3>
-        <div class="card-grid-even">${charmsHtml}</div>
-        <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Transformative Skill Runes</h3>
-        <div class="card-grid-2">${runes}</div>
+        ${forgeSubTabs}
+        ${this.forgeTab === 'all' || this.forgeTab === 'weapons' ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / L / RT for Charged Heavy!)</h3><div class="card-grid-even">${weps}</div>` : ''}
+        ${this.forgeTab === 'all' || this.forgeTab === 'runes' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Transformative Skill Runes</h3><div class="card-grid-2">${runes}</div>` : ''}
+        ${this.forgeTab === 'all' || this.forgeTab === 'charms' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Frontier Charms & Trinkets</h3><div class="card-grid-even">${charmsHtml}</div>` : ''}
       `
       );
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-fplayer]').forEach((b) => {
         b.onclick = () => this.actions.selectForgePlayer(Number(b.dataset.fplayer));
       });
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-ftab]').forEach((b) => {
+        b.onclick = () => {
+          this.forgeTab = b.dataset.ftab as 'all' | 'weapons' | 'charms' | 'runes';
+          this.invalidateModal();
+        };
+      });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((b) => {
-        b.onclick = () => this.actions.equipWeapon(b.dataset.equip as WeaponId);
+        const [wid, sl] = b.dataset.equip!.split(':');
+        b.onclick = () => this.actions.equipWeapon(wid as WeaponId, sl !== undefined ? (Number(sl) as 0 | 1) : undefined);
       });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-upg]').forEach((b) => {
         b.onclick = () => this.actions.upgradeWeapon(b.dataset.upg as WeaponId);
@@ -1130,12 +1205,12 @@ export class GameUI {
             const active = m.turn === side && m.selectedHandIdx === idx;
             const isAiSide = side === 1 && m.mode === 'ai';
             const url = this.atlas.getPortraitUrl(c.sprite);
-            return `<button class="sigil-hand-card tier-${c.tier} ${active ? 'selected' : ''} ${isAiSide ? 'ai-preview' : ''}" data-hand="${side}:${idx}" ${isAiSide ? 'tabindex="-1"' : ''}>
+            return `<button class="sigil-hand-card owner-hand-${side} ${active ? 'selected' : ''} ${isAiSide ? 'ai-preview' : ''}" data-hand="${side}:${idx}" ${isAiSide ? 'tabindex="-1"' : ''}>
               <div class="sigil-mini-ranks">${formatRank(c.top)}<br/>${formatRank(c.left)}·${formatRank(c.right)}<br/>${formatRank(c.bottom)}</div>
               ${url ? `<img src="${url}" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated" alt="" />` : ''}
               <div style="min-width:0;flex:1">
-                <div style="font-weight:700;color:${side === 0 ? '#7db0eb' : '#eb6c75'};font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.name}</div>
-                <div style="font-size:10px;color:var(--muted)">Tier ${c.tier} ${EL_ICON[c.element]}</div>
+                <div style="font-weight:700;color:${side === 0 ? 'var(--p1-color, #7db0eb)' : 'var(--p2-color, #eb6c75)'};font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.name}</div>
+                <div style="font-size:10px;color:var(--gold)">${'★'.repeat(c.tier)} ${EL_ICON[c.element]}</div>
               </div>
             </button>`;
           })
@@ -1151,11 +1226,12 @@ export class GameUI {
           const delta = getElementDelta(cell.card.element, cell.element);
           const modColor = delta > 0 ? '#93ba6a' : delta < 0 ? '#ff7d88' : '#fff6dc';
           const modBadge = delta > 0 ? '<span style="color:#93ba6a;font-size:9px;font-weight:800">+1</span>' : delta < 0 ? '<span style="color:#ff7d88;font-size:9px;font-weight:800">-1</span>' : '';
-          return `<button class="sigil-cell owner-${cell.owner} tier-${cell.card.tier} ${cell.justFlipped ? 'flipped' : ''}" data-cell="${ci}">
+          return `<button class="sigil-cell owner-${cell.owner} ${cell.justFlipped ? 'flipped' : ''}" data-cell="${ci}">
             <div class="sigil-rank-corner" style="color:${modColor}">${formatRank(cell.card.top + delta)}<br/>${formatRank(cell.card.left + delta)}·${formatRank(cell.card.right + delta)}<br/>${formatRank(cell.card.bottom + delta)}</div>
             <span class="sigil-el-badge">${EL_ICON[cell.element]}${modBadge}</span>
             ${artUrl ? `<img class="sigil-art" src="${artUrl}" alt="${cell.card.name}" />` : ''}
             <div style="font-size:8.5px;font-weight:700;color:#fff6dc;margin-top:1px;line-height:1.05">${cell.card.name}</div>
+            <div style="font-size:7.5px;color:var(--gold);line-height:1">${'★'.repeat(cell.card.tier)}</div>
           </button>`;
         })
         .join('');
@@ -1328,7 +1404,7 @@ export class GameUI {
             <div class="ending-sky-glow"></div>
             <div class="ending-diorama-row">
               ${this.portraitHtml('prop_hearth_0')}
-              ${this.portraitHtml('hero_0_se_idle0')}
+              ${this.portraitHtml('hero0_se_idle0')}
               ${activePet ? this.portraitHtml(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`) : ''}
               ${this.portraitHtml('prop_cottage')}
             </div>
@@ -1400,9 +1476,11 @@ export class GameUI {
             <label style="font-size:11px">Screen Shake (${Math.round(snap.settings.screenShake * 100)}%)<input type="range" id="s-shake" min="0" max="1" step="0.1" value="${snap.settings.screenShake}" style="width:100%" /></label>
           </div>
           <div class="item-card">
-            <div class="item-title">Display & Gameplay</div>
+            <div class="item-title">Display & Accessibility</div>
             <button class="btn" id="s-scale">Pixel Scale: ${snap.settings.pixelScaleMode.toUpperCase()}</button>
             <button class="btn" id="s-dmg">Damage Numbers: ${snap.settings.damageNumbers ? 'ON' : 'OFF'}</button>
+            <button class="btn" id="s-cb">Colorblind Palette: ${snap.settings.colorblindMode ? 'ON (Cyan/Amber)' : 'OFF'}</button>
+            <button class="btn" id="s-flash">Reduced Flash: ${snap.settings.reducedFlash ? 'ON' : 'OFF'}</button>
             <button class="btn" id="s-fs">Toggle Fullscreen</button>
           </div>
         </div>
@@ -1411,22 +1489,38 @@ export class GameUI {
           ${snap.pvp.active ? `<button class="btn btn-danger" id="p-leave-pvp">Leave Crucible Match</button>` : ''}
           <button class="btn" id="p-save">Save Now</button>
           <button class="btn" id="p-title">Title Screen</button>
-          <button class="btn btn-danger" id="p-reset">Reset Save</button>
+          <button class="btn btn-danger" id="p-reset">${this.confirmResetSave ? 'Confirm Wipe Save? (Click Again)' : 'Reset Save'}</button>
           <button class="btn" id="p-exit" style="margin-left:auto">Exit to "/" Root</button>
         </div>
       `
       );
-      this.bind('#p-resume', () => this.actions.closeModal());
+      this.bind('#p-resume', () => {
+        this.confirmResetSave = false;
+        this.actions.closeModal();
+      });
       this.bind('#p-leave-pvp', () => {
         this.actions.stopPvp();
         this.actions.closeModal();
       });
       this.bind('#p-save', () => this.actions.manualSave());
-      this.bind('#p-title', () => this.actions.openModal('title'));
-      this.bind('#p-reset', () => this.actions.resetSave());
+      this.bind('#p-title', () => {
+        this.confirmResetSave = false;
+        this.actions.openModal('title');
+      });
+      this.bind('#p-reset', () => {
+        if (!this.confirmResetSave) {
+          this.confirmResetSave = true;
+          this.invalidateModal();
+        } else {
+          this.confirmResetSave = false;
+          this.actions.resetSave();
+        }
+      });
       this.bind('#p-exit', () => this.actions.exitToRoot());
       this.bind('#s-fs', () => this.actions.toggleFullscreen());
       this.bind('#s-dmg', () => this.actions.updateSetting('damageNumbers', !snap.settings.damageNumbers));
+      this.bind('#s-cb', () => this.actions.updateSetting('colorblindMode', !snap.settings.colorblindMode));
+      this.bind('#s-flash', () => this.actions.updateSetting('reducedFlash', !snap.settings.reducedFlash));
       this.bind('#s-scale', () => {
         const order: Array<SettingsData['pixelScaleMode']> = ['auto', 'crisp', 'wide'];
         const next = order[(order.indexOf(snap.settings.pixelScaleMode) + 1) % order.length];

@@ -69,8 +69,11 @@ function elementalMultiplier(
 ): number {
   if (atk === 'water' && def === 'fire') return 1.45;
   if (atk === 'lightning' && def === 'water') return 1.45;
-  if (atk === 'fire' && def === 'lightning') return 1.35;
-  if (atk === 'fire' && def === 'water') return 0.78;
+  if (atk === 'fire' && def === 'lightning') return 1.4;
+  // Symmetric elemental triangle resistances!
+  if (atk === 'fire' && def === 'water') return 0.76;
+  if (atk === 'water' && def === 'lightning') return 0.76;
+  if (atk === 'lightning' && def === 'fire') return 0.76;
   return 1.0;
 }
 

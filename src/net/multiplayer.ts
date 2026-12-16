@@ -56,8 +56,21 @@ export type NetHazardDelta = {
   kind: string;
 };
 
+export type NetProjectileDelta = {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  team: number;
+};
+
 export type NetWorldSyncPacket = {
   enemies: NetEnemyDelta[];
+  deadEnemyIds?: string[];
+  projectiles?: NetProjectileDelta[];
+  activatedProps?: string[];
   defenses: NetDefenseDelta[];
   hazards: NetHazardDelta[];
   hearthHp: number;
@@ -71,7 +84,7 @@ export type NetWorldSyncPacket = {
 };
 
 export type NetCombatPacket = {
-  type: 'enemy_hit' | 'pvp_hit' | 'slash' | 'interact';
+  type: 'enemy_hit' | 'pvp_hit' | 'slash' | 'interact' | 'pvp_start' | 'pvp_end';
   targetId: string;
   damage: number;
   poise: number;

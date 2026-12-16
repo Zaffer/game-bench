@@ -262,9 +262,9 @@ try {
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
       k.stopMove();
-      k.action('attack');
+      k.action('heavy');
     });
-    await page.waitForTimeout(115);
+    await page.waitForTimeout(140);
   }
   await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });

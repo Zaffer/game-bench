@@ -6,6 +6,7 @@ import {
   damagePlayer,
   moveWithCollisions,
   spawnBurstParticles,
+  stereoPan,
   type CombatContext,
 } from '../systems/combat';
 import { spawnHazard, tickStatuses } from '../world/elements';
@@ -248,6 +249,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
         e.aiState = 'windup';
         e.stateTimer = 0.75;
         e.attackCooldown = 2.8;
+        ctx.audio.playEnemyWindup('aoe', stereoPan(ctx, e.x, e.y));
       } else {
         steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * 0.7 * moveMult, dt, true);
       }
@@ -276,6 +278,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
         e.aiState = 'windup';
         e.stateTimer = 0.62;
         e.attackCooldown = 2.1;
+        ctx.audio.playEnemyWindup('sniper', stereoPan(ctx, e.x, e.y));
       } else {
         steerWithWallAvoidance(
           ctx,
@@ -510,22 +513,30 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
 
   if (e.attackType === 'ranged') {
     const a = e.telegraphAngle;
-    ctx.audio.playSwing(1.4);
+    const isOilLob = e.kind === 'ash_slinger';
+    if (isOilLob) {
+      // Ash-Slinger lobs pitch-oil jars to prime squad Blaze Detonations for Cinder-Acolytes!
+      spawnHazard(ctx.chem, e.telegraphX, e.telegraphY, 2.0, 'oil', 9, e.team);
+      ctx.audio.playElement('water');
+      ctx.texts.push({ x: e.telegraphX, y: e.telegraphY - 0.5, text: 'OIL JAR!', color: '#c48f5a', life: 0.75, maxLife: 0.75, scale: 0.92 });
+    } else {
+      ctx.audio.playSwing(1.4);
+    }
     ctx.projectiles.push({
       id: `ep_${aiProjSeq++}`,
       x: e.x + Math.cos(a) * 0.5,
       y: e.y + Math.sin(a) * 0.5,
-      vx: Math.cos(a) * 11.8,
-      vy: Math.sin(a) * 11.8,
-      radius: 0.28,
+      vx: Math.cos(a) * (isOilLob ? 9.5 : 11.8),
+      vy: Math.sin(a) * (isOilLob ? 9.5 : 11.8),
+      radius: isOilLob ? 0.36 : 0.28,
       damage: e.damage,
       poiseDamage: 15,
-      element: e.kind === 'boss_vesper' ? 'fire' : e.kind === 'boss_revenant' ? 'frost' : 'none',
+      element: e.kind === 'boss_vesper' ? 'fire' : e.kind === 'boss_revenant' ? 'frost' : isOilLob ? 'oil' : 'none',
       team: e.team,
       ownerId: e.id,
       life: 1.1,
       maxLife: 1.1,
-      color: e.kind === 'boss_revenant' ? '#b0dbf5' : '#ff9c2a',
+      color: e.kind === 'boss_revenant' ? '#b0dbf5' : isOilLob ? '#9668c7' : '#ff9c2a',
       pierce: 0,
       reflectable: true,
       hitIds: new Set(),
@@ -701,9 +712,9 @@ function updateBespokeBossAI(
           ctx.enemies.push(createEnemy('spectral', e.x + 2, e.y - 1.5, e.squadId, { scale: 0.7 }));
         }
       } else if (e.kind === 'boss_vaelen' && e.attackType === 'summon') {
-        // Vaelen unleashes a directional 3-wave crimson shockwave fan (NOT a generic radial circle!)
+        // Vaelen unleashes a directional 3-wave crimson shockwave fan along his EXACT telegraphed angle!
         ctx.audio.playElement('fire');
-        const base = Math.atan2(target.y - e.y, target.x - e.x);
+        const base = e.telegraphAngle;
         for (const off of [-0.36, 0, 0.36]) {
           const a = base + off;
           ctx.projectiles.push({
@@ -727,10 +738,18 @@ function updateBespokeBossAI(
           });
         }
       } else if (e.kind === 'boss_vesper' && e.attackType === 'summon') {
-        // Cascading magma vents erupting along player's flank!
-        spawnHazard(ctx.chem, target.x, target.y, 2.0, 'fire', 5, e.team);
-        spawnHazard(ctx.chem, target.x + 2.4, target.y - 1.4, 1.7, 'fire', 5, e.team);
-        spawnHazard(ctx.chem, target.x - 2.2, target.y + 1.6, 1.7, 'fire', 5, e.team);
+        // Cascading magma vents erupting at the EXACT 3 telegraphed ground circles!
+        for (let k = 0; k < 3; k++) {
+          const a = (Math.PI * 2 * k) / 3;
+          const vx = e.telegraphX + Math.cos(a) * 2.1;
+          const vy = e.telegraphY + Math.sin(a) * 2.1;
+          spawnHazard(ctx.chem, vx, vy, 1.75, 'fire', 5, e.team);
+          for (const pl of ctx.players) {
+            if (pl.state !== 'downed' && dist(pl.x, pl.y, vx, vy) <= 1.75) {
+              damagePlayer(ctx, pl, Math.round(e.damage * 0.85), 'fire', e);
+            }
+          }
+        }
         ctx.audio.playElement('fire');
       } else {
         executeEnemyStrike(ctx, e);
@@ -746,6 +765,14 @@ function updateBespokeBossAI(
   if (e.aiState === 'recover') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) e.aiState = 'idle';
+    return;
+  }
+
+  // Boss Arena Leashing! Keeps bosses inside their landmark arena (~17.5 tiles from home) instead of kiting across the valley!
+  const homeDist = dist(e.x, e.y, e.homeX, e.homeY);
+  if (homeDist > 17.5) {
+    steerWithWallAvoidance(ctx, e, e.homeX, e.homeY, e.speed * 1.25, dt, false);
+    if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.04 * dt);
     return;
   }
 
@@ -776,6 +803,7 @@ function updateBespokeBossAI(
         e.attackCooldown = 1.6;
       } else {
         e.attackType = 'summon';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = 0.58;
         e.attackCooldown = 2.1;
@@ -817,6 +845,7 @@ function updateBespokeBossAI(
         e.attackCooldown = 2.4;
       } else if (r < 0.74) {
         e.attackType = 'summon'; // Shadow Blink Cleave + Phase II Decoy!
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = 0.65;
         e.attackCooldown = e.phase === 2 ? 2.2 : 2.8;
@@ -839,8 +868,11 @@ function updateBespokeBossAI(
         ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'FURNACE BEAM!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.1 });
       } else if (r < 0.68) {
         e.attackType = 'summon';
+        e.telegraphX = target.x;
+        e.telegraphY = target.y;
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
-        e.stateTimer = e.phase === 2 ? 0.62 : 0.76;
+        e.stateTimer = e.phase === 2 ? 0.68 : 0.8;
         e.attackCooldown = e.phase === 2 ? 2.0 : 2.5;
       } else {
         e.attackType = 'heavy';
@@ -851,6 +883,10 @@ function updateBespokeBossAI(
         e.attackCooldown = 1.65;
       }
     }
+    ctx.audio.playEnemyWindup(
+      e.attackType === 'beam' || e.attackType === 'burrow' || e.attackType === 'frost_ring' ? 'boss' : 'heavy',
+      stereoPan(ctx, e.x, e.y)
+    );
     return;
   }
 

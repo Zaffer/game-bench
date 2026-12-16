@@ -110,19 +110,22 @@ function buildTiles(): void {
     );
   }
 
-  // Painterly Autumn Birch Meadow (3 warm leaf-clump variants)
-  for (let v = 0; v < 3; v++) {
+  // Painterly Autumn Birch Meadow (4 soft, cohesive mossy-earth variants with gentle fallen amber leaf clusters — ZERO noisy dither soup!)
+  for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_autumn_${v}`,
       (x, y) => {
-        const gx = (x + v * 3) >> 1;
-        const gy = (y + v * 5) >> 1;
-        const clump = hash2(gx, gy, 300 + v * 19);
-        const wave = Math.sin(x * 0.25 + y * 0.35 + v * 1.7);
-        if (clump > 0.86) return PAL.autumn4;
-        if (clump > 0.72) return PAL.autumn3;
-        if (clump > 0.54 || wave > 0.55) return PAL.autumn2;
-        if (wave < -0.35) return PAL.grass1;
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const patch = Math.sin((iu + v * 0.31) * 4.2 + Math.cos((iv + v * 0.47) * 3.8));
+        const leafCell = hash2(Math.floor(iu * 7 + v * 2), Math.floor(iv * 7 + v * 3), 309 + v * 29);
+        const speck = hash2(x >> 1, y >> 1, 340 + v * 17);
+        // Subtle crisp fallen leaf pairs (low-contrast russet/ochre so crimson slashes & fire pop cleanly!)
+        if (leafCell > 0.87 && speck > 0.55) return PAL.autumn3;
+        if (leafCell > 0.72 || patch > 0.52) return PAL.autumn2;
+        if (patch < -0.42) return PAL.grass1;
         return PAL.grass2;
       },
       (x, d) => (d < 2 ? PAL.autumn0 : PAL.earth1),
@@ -130,18 +133,21 @@ function buildTiles(): void {
     );
   }
 
-  // Smooth Packed Dirt Road (2 subtle sunlit frontier path variants)
-  for (let v = 0; v < 2; v++) {
+  // Smooth Packed Dirt Road (4 organic isometric packed-earth variants — ZERO horizontal railroad-tie stripes!)
+  for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_road_${v}`,
       (x, y) => {
-        const bx = (x + v * 4) >> 1;
-        const by = (y + v * 2) >> 1;
-        const h = hash2(bx, by, 401 + v * 13);
-        const rut = Math.abs(y - 8) < 2;
-        if (h > 0.9) return PAL.stone3; // smooth flat stone
-        if (h > 0.72 || rut) return PAL.earth4;
-        if (h < 0.22) return PAL.earth2;
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const grain = hash2(Math.floor(iu * 6 + v * 3), Math.floor(iv * 6 + v * 5), 401 + v * 17);
+        const drift = Math.sin((iu + v * 0.4) * 4.5 + (iv - v * 0.3) * 2.8);
+        const pebble = hash2(x >> 1, y >> 1, 455 + v * 23);
+        if (pebble > 0.94 && grain > 0.45) return PAL.stone3;
+        if (drift > 0.58 || grain > 0.78) return PAL.earth4;
+        if (drift < -0.52 || grain < 0.2) return PAL.earth2;
         return PAL.earth3;
       },
       () => PAL.earth2,
@@ -206,7 +212,7 @@ function buildTiles(): void {
     () => PAL.inkWarm
   );
 
-  // Soft Dappled Azure River Water (3 frames — smooth deep current with organic flecks, ZERO Venetian-blind scanlines!)
+  // Tranquil Cerulean River Water (3 frames — gentle flowing caustics & delicate 2px specular glints, ZERO camo blobs!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_water_${f}`,
@@ -215,14 +221,11 @@ function buildTiles(): void {
         const dy = (y - 8) / 8;
         const iu = (dx + dy) * 0.5 + 0.5;
         const iv = (dy - dx) * 0.5 + 0.5;
-        const drift = (iu * 8 + f * 2.5) % 8;
-        const ripple = hash2(Math.floor(drift), Math.floor(iv * 6), 630 + f * 13);
-        const glint = ripple > 0.91 && (x + f * 3) % 4 < 2;
-        const mid = ripple > 0.72;
-        const deep = ripple < 0.22;
+        const flow = Math.sin((iu * 4.5 + f * 2.09) + Math.sin(iv * 5.0) * 0.6);
+        const glint = Math.abs(flow - 0.88) < 0.08 && (x + f * 3) % 5 < 2 && y % 3 === 1;
         if (glint) return PAL.water4;
-        if (mid) return PAL.water3;
-        if (deep) return PAL.water1;
+        if (flow > 0.62) return PAL.water3;
+        if (flow < -0.58) return PAL.water1;
         return PAL.water2;
       },
       () => PAL.water1,
@@ -230,16 +233,20 @@ function buildTiles(): void {
     );
   }
 
-  // Corrupted Blackwater Mire (3 frames — murky bubbling swamp, ZERO plaid blocks!)
+  // Corrupted Blackwater Mire (3 frames — smooth dark murky olive-teal silt swirls + glowing spore bubble!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_mire_${f}`,
       (x, y) => {
-        const n = hash2((x + f * 3) >> 2, (y + f) >> 1, 700 + f * 11);
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const swirl = Math.sin((iu * 4.2 + f * 2.09) + Math.cos(iv * 4.5) * 0.8);
         const bubble = x === 12 + f * 4 && y === 7 + (f % 2);
         if (bubble) return PAL.mire4;
-        if (n > 0.8) return PAL.mire2;
-        if (n < 0.22) return PAL.mire0;
+        if (swirl > 0.68) return PAL.mire2;
+        if (swirl < -0.52) return PAL.mire0;
         return PAL.mire1;
       },
       () => PAL.mire1,
@@ -248,7 +255,7 @@ function buildTiles(): void {
     );
   }
 
-  // 4 Painterly River-Silt Mud Variants (ZERO tartan/plaid 4x4 grid blocks!)
+  // 4 Painterly River-Silt Mud Variants (organic soft damp earth — ZERO uniform polka-dots or tartan grid!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_mud_${v}`,
@@ -257,11 +264,11 @@ function buildTiles(): void {
         const dy = (y - 8) / 8;
         const iu = (dx + dy) * 0.5 + 0.5;
         const iv = (dy - dx) * 0.5 + 0.5;
-        const patch = Math.sin((iu + v * 0.37) * 5.2) * Math.cos((iv + v * 0.53) * 4.8);
-        const speck = hash2((x + v * 5) >> 1, (y + v * 3) >> 1, 750 + v * 23);
-        if (patch > 0.42 && speck > 0.45) return PAL.mire1;
-        if (patch < -0.45) return PAL.earth0;
-        if (speck > 0.85) return PAL.earth2;
+        const ridge = Math.sin((iu * 3.2 + iv * 2.1 + v * 1.37) + Math.cos(iv * 4.1 - v) * 0.55);
+        const grain = hash2(Math.floor(iu * 5 + v * 2), Math.floor(iv * 5 + v * 3), 750 + v * 23);
+        if (ridge > 0.62 && grain > 0.48) return PAL.mire1;
+        if (ridge < -0.66 && grain < 0.35) return PAL.earth0;
+        if (grain > 0.84) return PAL.earth2;
         return PAL.earth1;
       },
       () => PAL.earth1,
@@ -934,6 +941,57 @@ function buildEnemies(): void {
     68,
     74,
     66
+  );
+
+  // Bespoke Sunken Kiln Volcanic Enemies: Cinder-Golem & Ash-Slinger!
+  mkPair(
+    'enemy_cinder_golem',
+    (f, c, em) => {
+      const b = f === 1 ? -1 : 0;
+      c.rect(12, 34 + b, 8, 12, PAL.stone0);
+      c.rect(24, 34 + b, 8, 12, PAL.stone0);
+      shadedEllipse(c, 22, 24 + b, 13, 12, PAL.inkWarm, PAL.stone0, PAL.stone1);
+      // Glowing magma core fissures across obsidian torso
+      c.rect(18, 20 + b, 8, 8, PAL.fire2);
+      c.rect(20, 22 + b, 4, 4, PAL.fire4);
+      em.rect(18, 20 + b, 8, 8, PAL.fire3);
+      em.rect(20, 22 + b, 4, 4, PAL.fire5);
+      // Heavy obsidian magma fists
+      shadedEllipse(c, 8, 28 + (f === 1 ? -2 : 1), 5, 6, PAL.inkWarm, PAL.stone0, PAL.fire2);
+      shadedEllipse(c, 36, 28 + (f === 1 ? 1 : -2), 5, 6, PAL.inkWarm, PAL.stone0, PAL.fire2);
+      em.px(8, 28 + (f === 1 ? -2 : 1), PAL.fire4);
+      em.px(36, 28 + (f === 1 ? 1 : -2), PAL.fire4);
+      // Horned basalt brow & burning eye slit
+      shadedEllipse(c, 22, 12 + b, 7, 5.5, PAL.inkWarm, PAL.stone0, PAL.stone2);
+      c.rect(18, 12 + b, 8, 2, PAL.fire4);
+      em.rect(18, 12 + b, 8, 2, PAL.fire5);
+    },
+    44,
+    48,
+    44
+  );
+
+  mkPair(
+    'enemy_ash_slinger',
+    (f, c, em) => {
+      const b = f === 1 ? -1 : 0;
+      c.rect(11, 28, 4, 8, PAL.inkWarm);
+      c.rect(17, 28, 4, 8, PAL.inkWarm);
+      // Volcanic oil-sapper cloak + leather hood
+      c.rect(10, 16 + b, 12, 13, PAL.earth1);
+      c.rect(11, 17 + b, 10, 10, PAL.crimson0);
+      c.rect(11, 22 + b, 10, 2, PAL.gold2);
+      shadedEllipse(c, 16, 12 + b, 5, 5, PAL.earth0, PAL.earth1, PAL.earth3);
+      c.rect(14, 12 + b, 5, 2, PAL.fire4);
+      em.rect(14, 12 + b, 5, 2, PAL.fire4);
+      // Pitch-oil flask held aloft ready to lob!
+      shadedEllipse(c, 25, 16 + (f === 1 ? -2 : 0), 4, 4.5, PAL.inkWarm, PAL.blight1, PAL.blight3);
+      c.rect(24, 11 + (f === 1 ? -2 : 0), 2, 2, PAL.fire4);
+      em.px(25, 11 + (f === 1 ? -2 : 0), PAL.fire5);
+    },
+    32,
+    40,
+    36
   );
 }
 

@@ -140,6 +140,8 @@ export function createEnemy(
     acolyte: { name: 'Cinder-Acolyte', hp: 82, poise: 48, speed: 2.45, dmg: 16, range: 6.8, aggro: 12, radius: 0.46, role: 'caller' },
     brute: { name: 'Thorn-Brute', hp: 185, poise: 145, speed: 2.0, dmg: 28, range: 2.1, aggro: 11, radius: 0.7, role: 'vanguard' },
     spectral: { name: 'Spectral Warden', hp: 130, poise: 90, speed: 2.8, dmg: 22, range: 1.9, aggro: 12, radius: 0.52, role: 'vanguard' },
+    cinder_golem: { name: 'Cinder-Golem', hp: 225, poise: 175, speed: 1.85, dmg: 32, range: 2.25, aggro: 12, radius: 0.76, role: 'vanguard' },
+    ash_slinger: { name: 'Ash-Slinger', hp: 82, poise: 44, speed: 2.8, dmg: 14, range: 7.2, aggro: 13, radius: 0.45, role: 'marksman' },
     stag: { name: 'Birch Stag', hp: 48, poise: 30, speed: 4.1, dmg: 6, range: 1.2, aggro: 7, radius: 0.44, role: 'wildlife', wild: true },
     boss_matriarch: {
       name: 'Mire-Matriarch',
@@ -684,9 +686,9 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
 
   enemies.push(createEnemy('boss_vesper', 107, 88, 'sq_kiln_boss'));
   enemies.push(
-    createEnemy('brute', 96, 86, 'sq_kiln_guard'),
+    createEnemy('cinder_golem', 96, 86, 'sq_kiln_guard'),
     createEnemy('acolyte', 97, 90, 'sq_kiln_guard'),
-    createEnemy('flanker', 94, 88, 'sq_kiln_guard')
+    createEnemy('ash_slinger', 94, 88, 'sq_kiln_guard')
   );
 
   // Roaming Tactical Squads & Wildlife Ecology (kept clear of Oakhaven & Crucible Arena!)
