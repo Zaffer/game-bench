@@ -1,3 +1,4 @@
+import {prime} from './terrain.js'
 import {prices,projects,repaired,workCommands,destinations,blends,teaOf} from './works.js'
 import {restoreProgress,options} from './storage.js'
 import {Seat,Predictor} from './net.js'
@@ -191,6 +192,7 @@ function nav(k,seat=0){
  if(k==='accept')navAction()
 }
 function title(){
+ prime(progress?.tide||0,opt.zoom)
  if(playing)save()
  quit=true;crew.close();quit=false
  view.layout(1);playing=false;screen='title';s=null;back=null;remote={};viewingGuest=false

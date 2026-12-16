@@ -5,7 +5,7 @@ import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.j
 import {drawActor} from './actors.js'
 import {party,colors,active,target,waypoint,mooring,runeOf} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
-import {terrain} from './terrain.js'
+import {terrain,forecast} from './terrain.js'
 
 const atlas=new Image()
 atlas.src='./harbour.png'
@@ -221,6 +221,10 @@ export class View{
    const L=this.left=round(this.cx-w/2+shake*sin(t*122)),T=this.top=round(this.cy-h/2+shake*cos(t*97))
    this.shake=Math.max(0,this.shake-dt*15)
    terrain(g,L,T,w,h,t,s.p.tide)
+   if(!this.prefetched||Math.abs(t-this.prefetched)>.52){
+     forecast(s,a,w,h)
+     this.prefetched=t
+   }
    const X=p=>round(p.x-L),Z=p=>round(p.y*Y-T)
    const visible=(p,r)=>p.x>=L-r&&p.x<L+w+r&&p.y*Y>=T-35&&p.y*Y<T+h+r
    const team=party(s),items=[],lights=[]
