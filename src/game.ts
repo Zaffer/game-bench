@@ -367,11 +367,13 @@ export class KindlefellGame {
             }
           }
         } else if (pkt.type === 'client_defense' && this.net.isHost) {
-          if (pkt.action === 'upgrade') this.handleUpgradeDefense(pkt.targetId);
-          else if (pkt.action === 'demolish') this.handleDemolishDefense(pkt.targetId);
-          else if (pkt.action) this.handleBuildDefense(pkt.targetId, pkt.action as DefenseKind);
+          const sender = this.players.find((pl) => pl.id === peerId);
+          if (pkt.action === 'upgrade') this.handleUpgradeDefense(pkt.targetId, sender);
+          else if (pkt.action === 'demolish') this.handleDemolishDefense(pkt.targetId, sender);
+          else if (pkt.action) this.handleBuildDefense(pkt.targetId, pkt.action as DefenseKind, sender);
         } else if (pkt.type === 'client_siege' && this.net.isHost) {
-          if (!this.story.siegeActive) this.launchSiege(pkt.action === 'endless');
+          const sender = this.players.find((pl) => pl.id === peerId);
+          if (!this.story.siegeActive) this.launchSiege(pkt.action === 'endless', sender);
         } else if (pkt.type === 'client_rift' && this.net.isHost) {
           this.launchAshenRift();
         } else if (pkt.type === 'pvp_start') {
@@ -459,7 +461,13 @@ export class KindlefellGame {
         this.story.siegeActive = worldPkt.siegeActive;
         this.story.siegeCleared = worldPkt.siegeCleared;
         this.story.vesperDefeated = worldPkt.vesperDefeated;
+        const wasStoryCompleted = this.story.storyCompleted;
         this.story.storyCompleted = worldPkt.storyCompleted;
+        if (worldPkt.endingChoice && worldPkt.endingChoice !== 'none' && (!wasStoryCompleted || this.story.endingChoice === 'none')) {
+          // Sync full Chapter I Ending blessing, Chronicle modal & story-complete event to WebRTC Clients!
+          this.story.storyCompleted = false;
+          this.completeChapterOne(worldPkt.endingChoice);
+        }
         if (worldPkt.hearthLevel !== undefined && worldPkt.hearthLevel !== this.inventory.hearthLevel) {
           this.inventory.hearthLevel = worldPkt.hearthLevel;
           this.recomputePlayerDerivedStats(this.players[0], false);
@@ -476,6 +484,12 @@ export class KindlefellGame {
         }
         if (worldPkt.riftDepth !== undefined) this.story.riftDepth = worldPkt.riftDepth;
         if (worldPkt.activeRiftMutators) this.activeRiftMutators = worldPkt.activeRiftMutators as RiftMutatorId[];
+        if (worldPkt.pendingRiftDraft && worldPkt.pendingRiftDraft.length > 0 && !this.pendingRiftDraft) {
+          this.pendingRiftDraft = [...worldPkt.pendingRiftDraft];
+          this.audio.playQuestChime();
+          this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! Choose an Ember Boon!`);
+          if (this.modal === null) this.openModal('rift');
+        }
         if (worldPkt.pets) {
           for (const sp of worldPkt.pets) {
             const localPet = this.pets.find((pt) => pt.id === sp.id);
@@ -2157,11 +2171,14 @@ export class KindlefellGame {
     }
 
     this.updateMusicAndAmbience();
+    const p2HumanActive =
+      Boolean(this.players[1]) &&
+      !this.players[1].isRemote &&
+      !this.players[1].aiControlled &&
+      (this.humanIdleTimers[1] ?? 0) < 4.0;
     this.interactPrompt =
       this.findNearestInteractablePrompt(this.players[0]) ??
-      (this.players[1] && !this.players[1].isRemote && !this.players[1].aiControlled
-        ? this.findNearestInteractablePrompt(this.players[1], true)
-        : null);
+      (p2HumanActive ? this.findNearestInteractablePrompt(this.players[1], true) : null);
     this.tickNetworkSync(dt);
 
     this.autosaveTimer -= dt;
@@ -2171,9 +2188,9 @@ export class KindlefellGame {
     }
   }
 
-  private isNearOakhaven(): boolean {
-    const p0 = this.players[0];
-    return !p0 || dist(p0.x, p0.y, 64, 64) <= 18;
+  private isNearOakhaven(who?: { x: number; y: number }): boolean {
+    const actor = who ?? this.players[0];
+    return !actor || dist(actor.x, actor.y, 64, 64) <= 18;
   }
 
   private tickNetworkSync(dt: number): void {
@@ -2295,10 +2312,12 @@ export class KindlefellGame {
         siegeCleared: this.story.siegeCleared,
         vesperDefeated: this.story.vesperDefeated,
         storyCompleted: this.story.storyCompleted,
+        endingChoice: this.story.endingChoice,
         hearthLevel: this.inventory.hearthLevel ?? 1,
         farmPlots: this.world.farmPlots.map((f) => ({ id: f.id, crop: f.crop, growth: Math.round(f.growth * 100) / 100, watered: f.watered })),
         riftDepth: this.story.riftDepth,
         activeRiftMutators: this.activeRiftMutators,
+        pendingRiftDraft: this.pendingRiftDraft,
         pets: this.pets.map((pt) => ({
           id: pt.id,
           x: Math.round(pt.x * 10) / 10,
@@ -3039,11 +3058,18 @@ export class KindlefellGame {
             this.story.siegeCleared = true;
             this.inventory.embers += 75;
             this.inventory.iron += 12;
+            if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+              this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 75, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+              this.net.broadcastCombat({ type: 'resource_grant', action: 'iron', targetId: '', damage: 12, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            }
             this.audio.playQuestChime();
             this.showToast('OAKHAVEN STANDS! Dusk-Tide Siege survived (+75🔥)! March east to the Sunken Kiln!');
           } else {
             this.story.endlessSiegeBest = Math.max(this.story.endlessSiegeBest, this.story.siegeWave);
             this.inventory.embers += 50;
+            if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+              this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 50, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            }
             this.audio.playQuestChime();
             this.showToast(`Endless Siege Wave ${this.story.siegeWave} Cleared! (+50🔥)`);
           }
@@ -3056,10 +3082,16 @@ export class KindlefellGame {
     if (this.world.enemies.some((e) => e.isRift) && riftFoes.length === 0) {
       this.world.enemies = this.world.enemies.filter((e) => !e.isRift);
       this.story.riftDepth++;
-      this.inventory.embers += 45 + this.story.riftDepth * 15;
+      const riftEmberGrant = 45 + this.story.riftDepth * 15;
+      this.inventory.embers += riftEmberGrant;
       this.inventory.iron += 8;
       const prizeCard = SIGIL_CARDS[(this.story.riftDepth * 5) % SIGIL_CARDS.length];
       this.inventory.collectedCards.push(prizeCard.id);
+      if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+        this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: riftEmberGrant, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
+        this.net.broadcastCombat({ type: 'resource_grant', action: 'iron', targetId: '', damage: 8, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
+        this.net.broadcastCombat({ type: 'resource_grant', action: 'card', targetId: prizeCard.id, damage: 1, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
+      }
       let relicMsg = '';
       // Every 3rd Rift Depth Overlord drops a genuine Rift Relic (free weapon temper tier or +60 bonus Embers + Boss Slate!)
       if (this.story.riftDepth % 3 === 0) {
@@ -3105,6 +3137,10 @@ export class KindlefellGame {
     const pet = this.pets.find((pt) => pt.id === petId);
     if (!pet) return;
     if (act === 'adopt') {
+      if (!this.isNearOakhaven()) {
+        this.showToast('Return to Pip’s Pen in Oakhaven to adopt Hearth-Kin!');
+        return;
+      }
       if (this.inventory.embers < 35) {
         this.showToast('Need 35 Embers to befriend (or free their cage in the valley!).');
         return;
@@ -3176,8 +3212,8 @@ export class KindlefellGame {
     this.saveNow(true);
   }
 
-  private handleBuildDefense(nodeId: string, kind: DefenseKind): void {
-    if (!this.isNearOakhaven()) {
+  private handleBuildDefense(nodeId: string, kind: DefenseKind, requester?: { x: number; y: number }): void {
+    if (!this.isNearOakhaven(requester)) {
       this.showToast('Return to Oakhaven to construct defenses!');
       return;
     }
@@ -3212,8 +3248,8 @@ export class KindlefellGame {
     this.saveNow(true);
   }
 
-  private handleUpgradeDefense(nodeId: string): void {
-    if (!this.isNearOakhaven()) {
+  private handleUpgradeDefense(nodeId: string, requester?: { x: number; y: number }): void {
+    if (!this.isNearOakhaven(requester)) {
       this.showToast('Return to Oakhaven to upgrade defenses!');
       return;
     }
@@ -3238,8 +3274,8 @@ export class KindlefellGame {
     this.saveNow(true);
   }
 
-  private handleDemolishDefense(nodeId: string): void {
-    if (!this.isNearOakhaven()) {
+  private handleDemolishDefense(nodeId: string, requester?: { x: number; y: number }): void {
+    if (!this.isNearOakhaven(requester)) {
       this.showToast('Return to Oakhaven to dismantle defenses!');
       return;
     }
@@ -3264,7 +3300,11 @@ export class KindlefellGame {
     this.saveNow(true);
   }
 
-  private launchSiege(endless: boolean): void {
+  private launchSiege(endless: boolean, requester?: { x: number; y: number }): void {
+    if (!this.isNearOakhaven(requester)) {
+      this.showToast('Return to Oakhaven Hearthfire to sound the Siege Horn!');
+      return;
+    }
     if (this.net.connected && !this.net.isHost) {
       this.net.broadcastCombat({ type: 'client_siege', targetId: '', action: endless ? 'endless' : 'story', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
       return;
@@ -3791,6 +3831,7 @@ export class KindlefellGame {
   private updateMusicAndAmbience(): void {
     const p0 = this.players[0];
     const biome = getBiomeAt(p0.x, p0.y);
+    this.audio.setReverbEnvironment(biome);
     const hasActiveRift = this.world.enemies.some((e) => e.isRift && e.hp > 0);
     this.audio.setAmbientZone(
       hasActiveRift && this.activeRiftMutators.includes('mut_storm_squall')

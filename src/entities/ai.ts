@@ -101,9 +101,27 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     }
 
     // Simulationist Terrain Chemistry: standing in water/mire/cisterns genuinely wets enemies (& quenches burning into Steam!)
+    if ((e.synergyCooldown ?? 0) > 0) e.synergyCooldown = Math.max(0, (e.synergyCooldown ?? 0) - dt);
+    if ((e.magmaTickTimer ?? 0) > 0) e.magmaTickTimer = Math.max(0, (e.magmaTickTimer ?? 0) - dt);
     if (!e.submerged && isTileWet(ctx.tiles, e.x, e.y)) {
       if (e.status.burning > 0) applyElementToEntity(ctx.chem, e, 'water', -1);
       else e.status.wet = Math.max(e.status.wet, 1.5);
+    }
+    // Simulationist Reciprocity: enemies knocked into Sunken Kiln magma trenches burn & stagger just like players!
+    const standTile = ctx.tiles[Math.floor(e.y) * WORLD_SIZE + Math.floor(e.x)];
+    if (
+      !e.submerged &&
+      standTile === 'magma' &&
+      e.kind !== 'boss_vesper' &&
+      e.kind !== 'cinder_golem' &&
+      e.kind !== 'ash_slinger' &&
+      (e.magmaTickTimer ?? 0) <= 0
+    ) {
+      e.magmaTickTimer = 0.75;
+      damageEnemy(ctx, e, 14, 26, 'fire', 0, 0, null);
+      spawnBurstParticles(ctx.particles, e.x, e.y, '#ff9c2a', 7, 2.2, true);
+      ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'LAVA BURN!', color: '#ff9c2a', life: 0.75, maxLife: 0.75, scale: 0.92 });
+      if (e.hp <= 0) continue;
     }
 
     // Simulationist Vesper Phase II Overheated Shield: cooling him with Water/Frost OR luring him into the Kiln Quench Cisterns shatters his shield!
@@ -263,6 +281,12 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     }
 
     if (!target) {
+      // Never allow Mire-Matriarch to stay permanently submerged/invincible if targets leave aggro mid-dive!
+      if (e.submerged) {
+        e.submerged = false;
+        e.aiState = 'idle';
+        e.stateTimer = 0;
+      }
       if (e.kind === 'hound') {
         const stag = ctx.enemies.find((o) => o.isWildlife && o.hp > 0 && dist(e.x, e.y, o.x, o.y) < 10);
         if (stag) steerWithWallAvoidance(ctx, e, stag.x, stag.y, e.speed * 0.65, dt, true);

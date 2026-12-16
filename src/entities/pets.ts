@@ -70,8 +70,8 @@ export function createInitialPets(): PetEntity[] {
       power: 12,
       agility: 14,
       focus: 11,
-      x: 62.5,
-      y: 66.2,
+      x: 62.2,
+      y: 67.9,
       vx: 0,
       vy: 0,
       facingX: 1,
@@ -281,8 +281,12 @@ export function updatePets(ctx: CombatContext, dt: number): void {
     } else {
       const dToAnchor = dist(pet.x, pet.y, anchorX, anchorY);
       if (dToAnchor > 11.5) {
-        pet.x = anchorX - 1.1;
-        pet.y = anchorY + 0.7;
+        pet.x = anchorX - 1.15;
+        pet.y = anchorY + 0.75;
+      } else if (dToAnchor < 0.95 && pet.active && owner) {
+        // Gentle lateral separation so Pippin trots beside the hero instead of clipping fox ears behind P1's head!
+        const away = dToAnchor > 0.05 ? normalize(pet.x - owner.x, pet.y - owner.y) : { x: -0.8, y: 0.6 };
+        moveWithCollisions(ctx.tiles, ctx.props, pet, away.x * 2.8 * dt, away.y * 2.8 * dt);
       } else if (dToAnchor > 1.85) {
         const dir = normalize(anchorX - pet.x, anchorY - pet.y);
         pet.facingX = dir.x >= 0 ? 1 : -1;

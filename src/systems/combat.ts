@@ -153,14 +153,29 @@ export function getActiveWeapon(p: PlayerEntity) {
   return WEAPONS[p.loadout[p.weaponIndex]];
 }
 
-// Fast 3-sample tile LOS guard preventing melee attacks from clipping through solid stone walls & Thornwatch palisades!
-export function hasMeleeLineOfSight(tiles: TileKind[], ax: number, ay: number, bx: number, by: number): boolean {
+// Fast 3-sample tile + solid pillar LOS guard preventing melee/PvP attacks from clipping through walls, palisades & Crucible obelisks!
+export function hasMeleeLineOfSight(
+  tiles: TileKind[],
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  props?: WorldProp[]
+): boolean {
   for (const t of [0.25, 0.5, 0.75]) {
-    const sx = Math.floor(ax + (bx - ax) * t);
-    const sy = Math.floor(ay + (by - ay) * t);
+    const wx = ax + (bx - ax) * t;
+    const wy = ay + (by - ay) * t;
+    const sx = Math.floor(wx);
+    const sy = Math.floor(wy);
     if (sx < 0 || sy < 0 || sx >= WORLD_SIZE || sy >= WORLD_SIZE) return false;
     const tile = tiles[sy * WORLD_SIZE + sx];
     if (tile === 'wall' || tile === 'palisade') return false;
+    if (props) {
+      for (const pr of props) {
+        if (!pr.solid || pr.kind === 'oilbarrel' || pr.kind === 'crate') continue;
+        if (dist(wx, wy, pr.x, pr.y) < pr.radius + 0.12) return false;
+      }
+    }
   }
   return true;
 }
@@ -762,11 +777,11 @@ export function updatePlayer(
         }
       }
       if (hitAny) {
-        ctx.audio.playHit(true);
+        ctx.audio.playHit(true, stereoPan(ctx, p.x, p.y), p.loadout[p.weaponIndex]);
         ctx.onCameraShake(5.5);
         ctx.onHitstop(0.05);
       }
-      hitPlayersAndPropsInRadius(ctx, p, hx, hy, lg.radius, lg.dmg, lg.poise, lg.el);
+      hitPlayersAndPropsInRadius(ctx, p, hx, hy, lg.radius, lg.dmg, lg.poise, lg.el, lg.hitIds);
     }
     if (p.stateTimer <= 0) {
       p.state = 'idle';
@@ -832,7 +847,8 @@ function hitPlayersAndPropsInRadius(
   radius: number,
   dmg: number,
   poise: number,
-  el: ElementType
+  el: ElementType,
+  hitIds?: Set<string>
 ): void {
   // Smash Oil Barrels, Supply Crates & Cracked Secret Boulders (Tunic/BotW Heavy-Break Secrets!)
   for (let i = ctx.props.length - 1; i >= 0; i--) {
@@ -882,12 +898,13 @@ function hitPlayersAndPropsInRadius(
       }
     }
   }
-  // Full PvP / Friendly-Fire hit parity for Charged Heavies, Skills & Runes!
+  // Full PvP / Friendly-Fire hit parity for Charged Heavies, Skills & Runes (with strict hitIds dedup + Pillar/Wall LOS!)
   for (const other of ctx.players) {
-    if (other.id === p.id || other.state === 'downed') continue;
+    if (other.id === p.id || other.state === 'downed' || (hitIds && hitIds.has(other.id))) continue;
     const hostile = other.team !== p.team;
     if (!hostile && !ctx.friendlyFire) continue;
-    if (dist(cx, cy, other.x, other.y) <= radius + 0.4) {
+    if (dist(cx, cy, other.x, other.y) <= radius + 0.4 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, other.x, other.y, ctx.props)) {
+      hitIds?.add(other.id);
       const pdmg = Math.round(dmg * (hostile ? 0.68 : 0.3));
       damagePlayer(ctx, other, pdmg, el, p);
       if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, pdmg, poise, el);
@@ -1275,7 +1292,7 @@ function executePlayerAttackHit(
     }
   }
 
-  // PvP / Friendly-Fire hits (deduplicated per swing via hitSet!)
+  // PvP / Friendly-Fire hits (deduplicated per swing via hitSet + Crucible Pillar/Wall LOS!)
   for (const other of ctx.players) {
     if (other.id === p.id || other.state === 'downed' || hitSet.has(other.id)) continue;
     const hostile = other.team !== p.team;
@@ -1284,6 +1301,7 @@ function executePlayerAttackHit(
     if (d > wep.range + 0.5) continue;
     const toO = Math.atan2(other.y - p.y, other.x - p.x);
     if (Math.abs(angleDiff(angle, toO)) > wep.arc * 0.55) continue;
+    if (!hasMeleeLineOfSight(ctx.tiles, p.x, p.y, other.x, other.y, ctx.props)) continue;
     hitSet.add(other.id);
     damagePlayer(ctx, other, Math.round(wep.damage * dmgMult * (hostile ? 0.72 : 0.35)), el, p);
     if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, Math.round(wep.damage * dmgMult * 0.72), wep.poiseDamage, el);
@@ -1313,7 +1331,7 @@ function executePlayerAttackHit(
     const crownBoost = !ctx.friendlyFire && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
     const energyGain = (isFinisher ? 18 : 11) * (p.charm === 'charm_ember' ? 1.35 : 1) * crownBoost;
     p.energy = Math.min(100, p.energy + energyGain);
-    ctx.audio.playHit(isFinisher, stereoPan(ctx, p.x, p.y));
+    ctx.audio.playHit(isFinisher, stereoPan(ctx, p.x, p.y), weaponId);
     ctx.onHitstop(isFinisher ? 0.068 : 0.038);
     ctx.onCameraShake(isFinisher ? 5.8 : 2.8);
     ctx.onRumble(p.slot, isFinisher ? 0.65 : 0.25, isFinisher ? 0.45 : 0.2, isFinisher ? 110 : 55);
@@ -1519,8 +1537,8 @@ export function damageEnemy(
 
   // Landmark Puzzle -> Boss Armor / Veil Mechanics (strictly Chapter-I open-world bosses, NEVER unbreakable on Rift Echoes!)
   let armorMult = 1.0;
-  if (e.isBoss && dist(e.x, e.y, e.homeX, e.homeY) > 17.5) {
-    armorMult *= 0.25; // Anti-leash kiting guard while returning to arena!
+  if (e.isBoss && dist(e.x, e.y, e.homeX, e.homeY) > 10.5) {
+    armorMult *= 0.25; // Anti-leash kiting guard aligned tightly with ai.ts home leash (10.5 tiles)!
   }
   if (!e.isRift && e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
     armorMult *= 0.42;
@@ -1570,20 +1588,6 @@ export function damageEnemy(
     }
   }
 
-  // Genuine Co-op Elemental Synergy: requires TWO DISTINCT players/allies priming & detonating (never farmable solo!)
-  if (ctx.players.length > 1 && attacker && el !== 'none') {
-    const differentActor = e.lastElementApplierId && e.lastElementApplierId !== attacker.id;
-    if (
-      differentActor &&
-      ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0))
-    ) {
-      ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.1 });
-      ctx.inventory.embers += 8;
-      for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
-      ctx.onNetSynergy?.(e.x, e.y);
-    }
-    e.lastElementApplierId = attacker.id;
-  }
   if (ctx.riftBoons?.includes('boon_titan_poise')) poiseDmg *= 1.45;
   if (ctx.riftBoons?.includes('boon_execute_edge') && e.hp <= e.maxHp * 0.45) dmg *= 1.38;
   if (ctx.riftBoons?.includes('boon_vampiric') && attacker && attacker.hp < attacker.maxHp) {
@@ -1608,6 +1612,23 @@ export function damageEnemy(
       });
     }
     return;
+  }
+
+  // Host-Authoritative Co-op Elemental Synergy (requires 2 distinct players + 2.5s per-enemy cooldown so wet-farming is impossible!)
+  if (ctx.players.length > 1 && attacker && el !== 'none') {
+    const differentActor = e.lastElementApplierId && e.lastElementApplierId !== attacker.id;
+    if (
+      differentActor &&
+      (e.synergyCooldown ?? 0) <= 0 &&
+      ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0))
+    ) {
+      e.synergyCooldown = 2.5;
+      ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.1 });
+      ctx.inventory.embers += 8;
+      for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
+      ctx.onNetSynergy?.(e.x, e.y);
+    }
+    e.lastElementApplierId = attacker.id;
   }
 
   if (!skipReaction && e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {

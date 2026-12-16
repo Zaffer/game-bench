@@ -671,7 +671,12 @@ export class GameUI {
       }
     }
     const hintEl = this.hudRoot.querySelector<HTMLElement>('#hud-bottom-hint');
-    if (hintEl) hintEl.textContent = bottomHint;
+    if (hintEl) {
+      const hideDupEndgame = snap.story.storyCompleted && !snap.activeBoss && !snap.pvp.active;
+      const hideDupToast = Boolean(snap.toastText && snap.toastText.includes('horizon smoke') && !snap.activeBoss && !snap.pvp.active);
+      hintEl.hidden = hideDupEndgame || hideDupToast;
+      hintEl.textContent = bottomHint;
+    }
   }
 
   private renderModal(snap: UISnapshot): void {
@@ -1414,8 +1419,8 @@ export class GameUI {
         ? `<div class="stat-bar" style="align-items:center;justify-content:space-between">
             <span>Selected: <b>${targetNode.label}</b> — ${DEFENSES[targetNode.kind].name} (Tier ${targetNode.level}/3 · HP ${Math.round(targetNode.hp)}/${targetNode.maxHp})</span>
             <div style="display:flex;gap:6px">
-              ${targetNode.level < 3 ? `<button class="btn btn-primary" id="btn-upg-def">Upgrade Tier ${targetNode.level + 1} (6${iIco} 18${eIco})</button>` : ''}
-              <button class="btn btn-danger" id="btn-dem-def">Demolish (+75% Refund)</button>
+              ${targetNode.level < 3 ? `<button class="btn btn-primary" id="btn-upg-def" ${awayHome ? 'disabled' : ''}>Upgrade Tier ${targetNode.level + 1} (6${iIco} 18${eIco})</button>` : ''}
+              <button class="btn btn-danger" id="btn-dem-def" ${awayHome ? 'disabled' : ''}>Demolish (+75% Refund)</button>
             </div>
           </div>`
         : '';
@@ -1493,7 +1498,7 @@ export class GameUI {
           <span>Posts: <b>${snap.defenseNodes.filter((n) => n.kind).length}/${snap.defenseNodes.length}</b></span>
         </div>
         <div class="sticky-action-bar">
-          <button class="btn btn-primary" id="btn-start-siege">${snap.story.siegeCleared ? '⚔ Sound Horn — Endless Siege Wave!' : '⚔ Sound Horn — Begin Dusk-Tide Siege!'}</button>
+          <button class="btn btn-primary" id="btn-start-siege" ${awayHome ? 'disabled' : ''}>${snap.story.siegeCleared ? '⚔ Sound Horn — Endless Siege Wave!' : '⚔ Sound Horn — Begin Dusk-Tide Siege!'}</button>
           <button class="btn" id="btn-repair-def" ${awayHome ? 'disabled' : ''}>Repair All (10 Wood)</button>
           <button class="btn" id="btn-reinforce-def" ${awayHome ? 'disabled' : ''}>Fortify Barricades +60% HP (1 Wheat)</button>
         </div>
@@ -2196,12 +2201,28 @@ export class GameUI {
     };
 
     const charted = snap.exploredChunks;
+    const isChunkCharted = (cx: number, cy: number): boolean =>
+      !charted || snap.story.storyCompleted || (cx >= 0 && cx < 16 && cy >= 0 && cy < 16 && charted.has(cy * 16 + cx));
+
     for (let y = 0; y < 128; y++) {
       const cy = y >> 3;
+      const ly = y & 7;
       for (let x = 0; x < 128; x++) {
         const cx = x >> 3;
-        const isCharted = !charted || snap.story.storyCompleted || charted.has(cy * 16 + cx);
-        if (!isCharted) {
+        const lx = x & 7;
+        let showTile = isChunkCharted(cx, cy);
+        // Organic feathered parchment fog transition along charted chunk boundaries (eliminates blocky 8x8 square borders!)
+        if (showTile && charted && !snap.story.storyCompleted) {
+          const nU = !isChunkCharted(cx, cy - 1) && ly < 2;
+          const nD = !isChunkCharted(cx, cy + 1) && ly > 5;
+          const nL = !isChunkCharted(cx - 1, cy) && lx < 2;
+          const nR = !isChunkCharted(cx + 1, cy) && lx > 5;
+          if (nU || nD || nL || nR) {
+            const dither = ((x * 17 + y * 31) & 3) === 0 || (lx === 0 && nL) || (lx === 7 && nR) || (ly === 0 && nU) || (ly === 7 && nD);
+            if (dither) showTile = false;
+          }
+        }
+        if (!showTile) {
           // Aged frontier charcoal parchment (uncharted wilderness until explored!)
           const grain = ((x * 13 + y * 29) & 7) === 0;
           ctx.fillStyle = grain ? '#3e332c' : '#352b25';
@@ -2258,23 +2279,42 @@ export class GameUI {
     for (const lm of snap.landmarks) {
       const lx = lm.x * s;
       const ly = lm.y * s;
-      ctx.fillStyle = '#1d1412';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = lm.smokeColor ?? '#f5ce5b';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      const lmCharted = isChunkCharted(Math.floor(lm.x) >> 3, Math.floor(lm.y) >> 3);
+      if (lmCharted || lm.id === 'oakhaven') {
+        ctx.fillStyle = '#1d1412';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = lm.smokeColor ?? '#f5ce5b';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Diegetic BotW Smoke-Plume Wisp over uncharted frontier landmarks!
+        const wisp = ctx.createRadialGradient(lx, ly, 1, lx, ly, 13);
+        wisp.addColorStop(0, lm.smokeColor ?? '#f5ce5b');
+        wisp.addColorStop(1, 'rgba(30,22,18,0)');
+        ctx.fillStyle = wisp;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = lm.smokeColor ?? '#f5ce5b';
+        ctx.beginPath();
+        ctx.arc(lx, ly - 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Offset Oakhaven Outpost label cleanly ABOVE its pin so it never overlaps the white player marker!
+      // Offset Oakhaven Outpost label cleanly ABOVE its pin & clamp horizontally inside parchment frame!
       const labelY = lm.id === 'oakhaven' ? ly - 13 : ly + 16;
-      ctx.font = 'bold 10px Trebuchet MS, sans-serif';
+      const pinText = lmCharted || lm.id === 'oakhaven' ? lm.name : `${lm.name} (Plume)`;
+      ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10px Trebuchet MS, sans-serif' : 'italic 9px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';
+      const halfW = ctx.measureText(pinText).width * 0.5 + 4;
+      const labelX = Math.max(halfW, Math.min(W - halfW, lx));
       ctx.fillStyle = '#18100d';
-      ctx.fillText(lm.name, lx + 1, labelY + 1);
-      ctx.fillStyle = '#fff3d4';
-      ctx.fillText(lm.name, lx, labelY);
+      ctx.fillText(pinText, labelX + 1, labelY + 1);
+      ctx.fillStyle = lmCharted || lm.id === 'oakhaven' ? '#fff3d4' : '#d6c3a5';
+      ctx.fillText(pinText, labelX, labelY);
     }
 
     for (const p of snap.players) {

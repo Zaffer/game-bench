@@ -80,6 +80,7 @@ export class AudioEngine {
   private musicGain: GainNode | null = null;
   private reverbSend: DelayNode | null = null;
   private hallReverb: ConvolverNode | null = null;
+  private sfxReverbSend: GainNode | null = null;
   private ambBedGain: GainNode | null = null;
   private ambBedFilter: BiquadFilterNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
@@ -167,6 +168,16 @@ export class AudioEngine {
         this.reverbSend.connect(this.hallReverb);
         this.hallReverb.connect(hallGain);
         hallGain.connect(this.musicGain);
+
+        // Biome-scaled environmental SFX reverb send (dry outdoors in Birchwoods -> cavernous echo in Barrow Crypt & Sunken Kiln!)
+        this.sfxReverbSend = this.ctx.createGain();
+        this.sfxReverbSend.gain.value = 0.08;
+        const sfxHallReturn = this.ctx.createGain();
+        sfxHallReturn.gain.value = 0.85;
+        this.sfxGain.connect(this.sfxReverbSend);
+        this.sfxReverbSend.connect(this.hallReverb);
+        this.hallReverb.connect(sfxHallReturn);
+        sfxHallReturn.connect(this.masterGain);
       }
 
       this.sfxGain.connect(this.masterGain);
@@ -225,13 +236,30 @@ export class AudioEngine {
       this.pendingMood = null;
       return;
     }
-    // Immediate dramatic shift for Boss & Victory; bar-aligned smooth musical transition for exploration/hearth/combat!
-    if (mood === 'boss' || mood === 'boss_p2' || mood === 'victory') {
+    if (mood === 'victory') {
       this.mood = mood;
       this.pendingMood = null;
+    } else if (mood === 'boss' || mood === 'boss_p2') {
+      // Smooth dramatic timpani sub-drop bridge into next bar boundary (ZERO jarring mid-beat snap!)
+      if (this.pendingMood !== mood) {
+        this.pendingMood = mood;
+        this.playTone(95, 42, 0.28, 'sine', 0.2);
+        this.playNoise(0.22, 420, 'lowpass', 0.16);
+      }
     } else {
       this.pendingMood = mood;
     }
+  }
+
+  setReverbEnvironment(biome: string): void {
+    if (!this.ctx || !this.sfxReverbSend) return;
+    const wet =
+      biome === 'barrow' || biome === 'kiln'
+        ? 0.26
+        : biome === 'mill' || biome === 'thornwatch'
+          ? 0.16
+          : 0.08;
+    this.sfxReverbSend.gain.setTargetAtTime(wet, this.ctx.currentTime, 0.35);
   }
 
   setAmbientZone(zone: AmbientZone): void {
@@ -721,10 +749,30 @@ export class AudioEngine {
     }
   }
 
-  playHit(heavy = false, pan = 0): void {
+  playHit(heavy = false, pan = 0, weapon?: 'ashblade' | 'emberknives' | 'halberd' | 'stormsling'): void {
     const jitter = 0.92 + Math.random() * 0.16;
-    this.playTone((heavy ? 120 : 180) * jitter, 42 * jitter, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.34 : 0.22, 0, pan);
-    this.playNoise(heavy ? 0.12 : 0.07, (heavy ? 900 : 1600) * jitter, 'lowpass', heavy ? 0.3 : 0.2, pan);
+    if (weapon === 'halberd') {
+      // Bone-rattling iron slam + deep low sub-body
+      this.playTone((heavy ? 92 : 118) * jitter, 30 * jitter, heavy ? 0.21 : 0.14, 'sawtooth', heavy ? 0.38 : 0.27, 0, pan);
+      this.playNoise(heavy ? 0.15 : 0.09, 680 * jitter, 'lowpass', heavy ? 0.34 : 0.24, pan);
+      this.playTone(540 * jitter, 260 * jitter, 0.08, 'triangle', 0.14, 0, pan);
+    } else if (weapon === 'emberknives') {
+      // Razor swift slice + fiery sear hiss
+      this.playNoise(heavy ? 0.11 : 0.065, 2500 * jitter, 'bandpass', heavy ? 0.28 : 0.2, pan);
+      this.playTone((heavy ? 260 : 340) * jitter, 110 * jitter, 0.085, 'triangle', heavy ? 0.24 : 0.17, 0, pan);
+    } else if (weapon === 'stormsling') {
+      // Crisp electric bolt snap
+      this.playTone(1380 * jitter, 310 * jitter, 0.08, 'sawtooth', heavy ? 0.26 : 0.18, 0, pan);
+      this.playNoise(0.065, 2200 * jitter, 'highpass', 0.19, pan);
+    } else if (weapon === 'ashblade') {
+      // Crisp tempered steel ring + physical cleave crunch
+      this.playTone((heavy ? 128 : 178) * jitter, 44 * jitter, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.34 : 0.23, 0, pan);
+      this.playTone(920 * jitter, 460 * jitter, 0.07, 'triangle', 0.12, 0, pan);
+      this.playNoise(heavy ? 0.12 : 0.07, (heavy ? 1050 : 1650) * jitter, 'lowpass', heavy ? 0.29 : 0.2, pan);
+    } else {
+      this.playTone((heavy ? 120 : 180) * jitter, 42 * jitter, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.34 : 0.22, 0, pan);
+      this.playNoise(heavy ? 0.12 : 0.07, (heavy ? 900 : 1600) * jitter, 'lowpass', heavy ? 0.3 : 0.2, pan);
+    }
   }
 
   playHeavyRelease(pan = 0): void {

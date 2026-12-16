@@ -292,7 +292,8 @@ try {
       return Boolean(mb && mb.hp > 0);
     });
     await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
-    await page.waitForTimeout(100);
+    // Wait briefly so the weapon-swap floating text clears before our clean showcase boss clash shot!
+    await page.waitForTimeout(720);
     // Guaranteed Towering Visible Boss Clash for dist/screen2.jpg: retry cleanly if Mire-Matriarch dives!
     for (let attempt = 0; attempt < 3; attempt++) {
       for (let w = 0; w < 22; w++) {

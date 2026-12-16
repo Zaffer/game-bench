@@ -142,7 +142,7 @@ export class InputManager {
         if (e.code === 'ArrowDown') this.uiEvents.push('down');
         if (e.code === 'ArrowLeft') this.uiEvents.push('left');
         if (e.code === 'ArrowRight') this.uiEvents.push('right');
-        if (e.code === 'Enter' && !this.p2KeyboardSplit) this.uiEvents.push('confirm');
+        if (e.code === 'Enter') this.uiEvents.push('confirm');
       }
     });
 

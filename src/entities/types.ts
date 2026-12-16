@@ -208,6 +208,8 @@ export interface EnemyEntity {
   retreatCooldown?: number;
   beamSweepTimer?: number;
   beamSweepDir?: number;
+  synergyCooldown?: number;
+  magmaTickTimer?: number;
   beamTickTimer?: number;
   beamLength?: number;
   lastElementApplierId?: string;

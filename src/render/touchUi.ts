@@ -186,9 +186,9 @@ export class TouchOverlay {
         firedOnTouchStart = false;
         this.input.activeDevice = 'touch';
         if (act === 'attack') {
-          this.input.touch.attackHeld = true;
           if (!this.isRanged) {
-            // Instant 0ms melee attack responsiveness on touchstart!
+            // Instant 0ms melee attack responsiveness + hold-to-charge on touchstart!
+            this.input.touch.attackHeld = true;
             firedOnTouchStart = true;
             this.input.triggerTouchAction('attack');
           }
@@ -229,7 +229,7 @@ export class TouchOverlay {
             aimArrow.style.display = 'block';
             aimArrow.style.left = `${rect.left + rect.width * 0.5 + (dx / d) * r}px`;
             aimArrow.style.top = `${rect.top + rect.height * 0.5 + (dy / d) * r}px`;
-            aimArrow.style.transform = `rotate(${angDeg}deg)`;
+            aimArrow.style.transform = `translate(-50%, -50%) rotate(${angDeg}deg)`;
           }
         });
       }
@@ -241,8 +241,8 @@ export class TouchOverlay {
         aimArrow.style.display = 'none';
         if (act === 'attack') {
           this.input.touch.attackHeld = false;
-          // Ranged fires cleanly ONCE on release (in drag-aim direction if dragged, else current facing) with zero double-shot!
-          if (!cancelled && !firedOnTouchStart && heldMs < 550) {
+          // Ranged fires cleanly ONCE on release in drag-aim direction regardless of aim duration (HVY button handles Rail-Bolt!)
+          if (!cancelled && !firedOnTouchStart) {
             this.input.triggerTouchAction('attack');
           }
         } else if (act === 'skill' && !cancelled) {

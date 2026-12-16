@@ -312,10 +312,11 @@ body,
 .hud-weapon-dock {
   background: rgba(18, 14, 23, 0.86);
   border: 2px solid var(--border);
-  padding: 5px 9px;
-  display: flex;
+  padding: 5px 10px;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  width: fit-content;
   border-radius: 3px;
   font-size: 11px;
 }
@@ -975,11 +976,9 @@ body.colorblind-mode .sigil-cell.owner-1 {
   position: fixed;
   width: 24px;
   height: 24px;
-  margin-left: -12px;
-  margin-top: -12px;
+  display: none;
   pointer-events: none;
   z-index: 40;
-  display: none;
   color: #ffe27a;
   font-size: 20px;
   font-weight: 900;
@@ -1153,9 +1152,9 @@ body.colorblind-mode .sigil-cell.owner-1 {
 }
 .touch-action-arc {
   position: fixed;
-  right: max(10px, env(safe-area-inset-right));
+  right: max(14px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
-  width: 174px;
+  width: 178px;
   height: 168px;
   pointer-events: none;
 }
@@ -1163,12 +1162,12 @@ body.colorblind-mode .sigil-cell.owner-1 {
   position: absolute;
   pointer-events: auto;
 }
-.arc-atk { right: 0; bottom: 0; }
-.arc-dash { right: 74px; bottom: 4px; }
-.arc-parry { right: 64px; bottom: 62px; }
-.arc-skill { right: 4px; bottom: 76px; }
-.arc-heavy { right: 56px; bottom: 120px; }
-.arc-act { right: 112px; bottom: 116px; }
+.arc-atk { right: 2px; bottom: 0; }
+.arc-dash { right: 76px; bottom: 4px; }
+.arc-parry { right: 66px; bottom: 62px; }
+.arc-skill { right: 6px; bottom: 76px; }
+.arc-heavy { right: 58px; bottom: 120px; }
+.arc-act { right: 114px; bottom: 116px; }
 .touch-btn {
   width: 48px;
   height: 48px;

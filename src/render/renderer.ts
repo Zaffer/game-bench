@@ -279,34 +279,12 @@ export class IsoRenderer {
               }
             }
           }
-          const isPalisade = kind === 'palisade';
-          const palSE = isPalisade && tx + 1 < WORLD_SIZE && st.tiles[ty * WORLD_SIZE + (tx + 1)] === 'palisade';
-          const palSW = isPalisade && ty + 1 < WORLD_SIZE && st.tiles[(ty + 1) * WORLD_SIZE + tx] === 'palisade';
           drawList.push({
             depth: tx + ty + 1.0,
             draw: (c) => {
               if (occluding) {
                 c.save();
                 c.globalAlpha = 0.46;
-              }
-              // Connect adjacent palisade fortress sections with solid diagonal timber stakes & crossbeams (ZERO daylight gaps!)
-              if (palSE) {
-                c.fillStyle = '#5c3c28';
-                c.fillRect(isoX + 6, isoY - 12, 12, 18);
-                c.fillStyle = '#7d5338';
-                c.fillRect(isoX + 8, isoY - 13, 3, 18);
-                c.fillRect(isoX + 13, isoY - 10, 3, 18);
-                c.fillStyle = '#a3714d';
-                c.fillRect(isoX + 5, isoY - 4, 14, 2);
-              }
-              if (palSW) {
-                c.fillStyle = '#4d3221';
-                c.fillRect(isoX - 18, isoY - 12, 12, 18);
-                c.fillStyle = '#6e4931';
-                c.fillRect(isoX - 16, isoY - 10, 3, 18);
-                c.fillRect(isoX - 11, isoY - 13, 3, 18);
-                c.fillStyle = '#946543';
-                c.fillRect(isoX - 19, isoY - 4, 14, 2);
               }
               this.drawSprite(c, spName, isoX, isoY + 4);
               if (occluding) c.restore();
@@ -1101,6 +1079,22 @@ export class IsoRenderer {
             if (showPoise) {
               c.fillStyle = '#ffe07d';
               c.fillRect(sx - bw / 2, topY + 3, Math.max(0, Math.round((e.poise / Math.max(1, e.maxPoise)) * bw)), 1);
+            }
+            // Crisp diegetic elemental status pips right above/beside HP bar (fire/wet/frost/oil/shock)!
+            const pips: string[] = [];
+            if (e.status.burning > 0) pips.push('#ff9c2a');
+            if (e.status.wet > 0) pips.push('#5ec5ff');
+            if (e.status.frosted > 0) pips.push('#b0dbf5');
+            if (e.status.oiled > 0) pips.push('#c48f5a');
+            if (e.status.shocked > 0) pips.push('#ffe27a');
+            for (let pi = 0; pi < pips.length; pi++) {
+              const px = Math.round(sx + bw / 2 + 3 + pi * 4);
+              c.fillStyle = '#120e17';
+              c.fillRect(px - 1, topY - 1, 4, 4);
+              c.fillStyle = pips[pi];
+              c.fillRect(px, topY, 2, 2);
+              em.fillStyle = pips[pi];
+              em.fillRect(px, topY, 2, 2);
             }
           }
         },

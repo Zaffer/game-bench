@@ -102,10 +102,12 @@ export type NetWorldSyncPacket = {
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
+  endingChoice?: 'none' | 'rekindle' | 'cinder_crown';
   hearthLevel?: number;
   farmPlots?: Array<{ id: string; crop: string | null; growth: number; watered: boolean }>;
   riftDepth?: number;
   activeRiftMutators?: string[];
+  pendingRiftDraft?: string[] | null;
   pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean; unlocked?: boolean }>;
   bossBarkText?: string;
   pvpState?: {
