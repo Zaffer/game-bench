@@ -293,7 +293,7 @@ gyy
 ..ahhhhlhlgyo
 ....aaha..og`)
 }
-const actors = {maw,heron,siren,skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
+const actors = {lio,baker,sailor,maw,heron,siren,skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
 const bigSprite=kind=>kind==='maw'||kind==='warden'||kind==='skiff'||kind==='heron'||kind==='siren'
 function bake(kind, pose,recycled){
   size=bigSprite(kind)?128:64
@@ -330,7 +330,9 @@ export function drawActor(ctx,kind,x,y,t=0,opts={}) {
   const heading = ((r(face*4/PI)+2)%8+8)%8
   const flip=heading>4, dir=kind==='skiff'?2:flip?8-heading:heading
   const moving=move>.05
-  const step=floor(t*(kind==='skiff'?4:kind==='siren'?8:moving?18:6))&7
+  const villager=kind==='lio'||kind==='baker'||kind==='sailor'
+  const step=villager ? (floor(t*(moving?12:8))&(moving?7:31))
+    : (floor(t*(kind==='skiff'?4:kind==='siren'?8:moving?18:6))&7)
   const swing=attack>0?Math.max(1,Math.min(11,r(12*attack))):0
   const {capacity,frames}=bigSprite(kind)?large:small
   const kit=kind==='keeper'&&gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0) : 0
@@ -1783,4 +1785,431 @@ ahbbnahlbbn
     }
   }
   lure()
+}
+
+// People from the ferry. Slower footsteps than the keepers and four-second
+// idle cycles leave time for the gestures to settle between greetings.
+const sunSkin=colors('632e2c ab5131 da7749 f69e5c ffc87b')
+const roseSkin=colors('662e38 a45446 dd8766 f7ac83 ffdb9f')
+const umberSkin=colors('411f29 723527 a55835 c77a4b eda76b')
+const marigold=colors('873928 b6551d ec8f15 fdbc2d ffe877')
+const plumWool=colors('41213e 72315c a8486c d5738b ffada0')
+function villager({dir,moving,phase},skin,garment,width,height){
+  const frame=moving?-1:r(phase*4/PI)
+  const stride=moving?sin(phase):0, side=sin(dir*PI/4)
+  const x=r((moving?1:0)*side+stride*(1-side))
+  const y=-height+(moving?r(abs(stride)*2)-1:r(cos(phase*.5)*.75))
+  Object.assign(palette,cloth(garment),{A:skin[0],H:skin[1],L:skin[2],S:skin[3],P:skin[4]})
+  for(let j=-1;j<=1;j+=2){
+    const bx=r(j*(width-side*2+side*stride*4))
+    const lift=moving?Math.max(0,j*cos(phase)*3):0
+    const by=r(-1-lift+stride*j*(dir-2))
+    line(x+j*width,-10,bx,by-2,black,4)
+    line(x+j*width,-10,bx,by-3,blue,2)
+    stamp(bx-2,by-3,`roogr
+krrrk
+bnbbn
+nnkkk`)
+    if(dir>=2&&dir!==4)rect(bx+2,by-1,2,2,navy)
+    pixel(bx+1,by-1,mist)
+  }
+  return {x,y,side,stride,frame,front:dir>=2,dir}
+}
+
+function lio(pose){
+  const {x,y,side,stride,frame,front,dir}=villager(pose,sunSkin,marigold,3,19)
+  const {phase,moving}=pose
+  // A yellow oilskin and the dark teal scarf she wore on the crossing.
+  const gust=sin(phase-(moving ? .6 : 0))
+  const waving=!moving&&front&&(frame<11||frame>28)
+  function cape(){
+    for(let i=0;i<15;i++){
+      const f=i/14
+      const wx=r(x-f*(2+side*(moving?6:3))+gust*f*1.5),wy=y+i-r(f*(moving?4:1))
+      const w=6+r(3*f)
+      rect(wx-w,wy,w*2,1,marigold[0])
+      rect(wx-w,wy,w*2-2,1,marigold[1])
+      rect(wx-w+1,wy,w-1,1,marigold[2])
+      rect(wx-w+1,wy,2,1,marigold[3])
+      rect(wx+1,wy,3,1,marigold[2])
+      pixel(wx+1,wy,marigold[3])
+      if(i===12)rect(wx-w,wy,w*2-2,1,marigold[4])
+    }
+    stamp(x-7,y,`sypppssssppss
+.lppsshhlpps
+.llspsllpssl
+..llppppssl
+...hlllllh
+....ahhha`)
+  }
+  function lamp(){
+    const lx=x-8+r(stride*3),ly=y+6+r(stride)
+    line(x-4,y+1,lx,ly,bronze,5)
+    line(x-4,y+1,lx,ly,white,3)
+    stamp(lx-3,ly-2,`..ggy
+..LSL
+..HHL
+..oro
+.gokog
+rggyggr
+roywyor
+rgwwwgr
+rgwwwgr
+roywyor
+.rooor`)
+  }
+  if(front)cape()
+  stamp(x-6,y,`..spiiiwips
+.lpswiiwwspl
+.spsswiwspps
+.hspswwpspsh
+.hspssipspsh
+.hllpswpsslh
+.hrroooygrrh
+..oyggogooo
+..hibwiiwmh
+..hibiwiimh
+.hlibmiwimlh
+.lhibmmiimhl
+.shihbbbmihs
+..gb..b..bg`)
+  if(!front)lamp()
+  // The wave starts at the elbow. A quick turn of the wrist sends back
+  // a small reply to anyone waiting along the quay.
+  const lift=waving?[.85,1,1,1,1,1,1,1,.93,.7,.35][frame]??(frame-28)*.2:0
+  const ex=x+7+r(4*lift-2*stride),ey=y+4-r(4*lift)
+  const wx=ex+r(lift*(2-2*sin(phase*1.5))-stride*2)
+  const wy=ey+3-r(lift*11)
+  line(x+4,y,ex,ey,bronze,5)
+  line(x+4,y,ex,ey,ice,4)
+  line(x+4,y,ex,ey,white,2)
+  line(ex,ey,wx,wy,sunSkin[1],4)
+  line(ex,ey,wx,wy,sunSkin[3],2)
+  rect(ex-2,ey-1,4,1,gold)
+  if(lift>.52){
+    stamp(wx-2,wy-3,`.P.S
+.SPSL
+.SSSL
+LSSSL
+.HLLH
+.gyg`)
+  }else stamp(wx-2,wy-1,`.ggg
+.SSL
+.LLH`)
+  if(!front)cape()
+  if(front){
+    lamp()
+    stamp(x-7,y,`sypsllpssyps
+lsspslpssppsl
+.lsspspsspls
+.llssspslps
+..hlsspsss
+..ahslpsll
+...hslpl
+...hspl
+...hsl
+..hsl
+..ls
+..s`)
+  }
+  // Windblown dark hair edged with the light of the setting sun.
+  const hx=x+r(2*side),hy=y-14
+  stamp(hx-8,hy,`......orrgorr
+....gorrrrkkor
+..orrrnkkrkkkkn
+.orrnkknrkkkknkn
+orknknknkkknkkkn
+rnnknnkkkkkkkkkk
+rnkkkkkkkkkkkkkn
+knkkkkkkkkkkkkkn
+nkkkkkkkkkkkkkkn
+.kkknkkkkkkknkk
+.kkknkkkkkknkkk
+..kknkkkkknkkn
+..nknkkknkkn`)
+  stamp(hx-12,hy+5+r(gust),`..okkknn
+orkknrkk
+..nknkkk
+.knknk
+..kk
+.k`)
+  if(dir===1)stamp(hx+6,hy+6,`kLL
+kSL
+gLH
+y.H
+..H`)
+  if(front){
+    const fx=hx-6+r(side*1.7)
+    stamp(fx,hy+3,`......LLL
+....kLSSSL
+...kLSSPPS
+.kHLSSSPPSL
+kLHLSHSSSLL
+LSHSLSSSSSL
+LHHSSPSSSSL
+g.HLSSSLSLH
+..HLLLSSSL
+...AHLLLLH
+....aHHHH`)
+    if(waving){
+      stamp(fx+2,hy+7,`.##...##
+#..#.H..#
+.L.SSS.L
+..AwwwwA
+...ALHA
+....AA`)
+    }else {
+      stamp(fx+2,hy+7,`HH....HH
+.#....#.
+.#....#.
+L......L
+...AAA`)
+      if(frame===18)rect(fx+2,hy+9,8,1,sunSkin[3])
+    }
+    pixel(fx,hy+11,lemon)
+  }
+  stamp(x-7,y-1,`tccctttdddtttc
+.ttcccttttccg
+..dtttccccgyo
+...ddttttggy`)
+}
+
+function baker(pose){
+  const {x,y,side,stride,frame,front,dir}=villager(pose,roseSkin,plumWool,4,19)
+  const {phase,moving}=pose
+  const offer=frame>=20&&frame<=29?sin((frame-20)*PI/9):0
+  const lean=r(side*(1+offer*2))
+  const tx=x+r(side*5)+r(stride),ty=y+7-r(offer*2+stride*.5)
+  if(dir===1)stamp(tx+5,ty-3,`.yy
+.gygo
+ogogo
+iwwiw
+mmmim
+.gogo
+.oyor
+..og`)
+  // Padded skirt, patched apron and a raspberry-coloured shawl.
+  stamp(x-10,y-3,`....ppssssssssssp
+...ssllhhhhhhhlss
+..slhlhhhhhhhhlhls
+..lhhlhhhhhhhhhllhl
+.slhhahhhhhhhahhhlls
+.lhhaahlhhhhlhaahhhl
+.lhahahlhhhhlhahaha
+.lhhahlhaaaahlhahhhl
+..aaalhaaahahhlaaah
+...aahlaahhaahlhaa
+...aahlhahhaahlhaa
+..ahlhlhahhaahlhlha
+..hhlllhahhaahlllhah
+..lhlhlhahhaahlhlhlah
+.lhhlllhlhhaalhhlhhlah
+.lillssllssssllllssil
+..llhhhhahhhahhhahll
+...haaaaahhhahaaahha`)
+  if(front)stamp(x-5+r(3*side),y+4,`igoyggygoi
+mmbiwwiibm
+mbiwwwwwim
+miwiiwiwim
+miwimimiim
+miwiiwiwim
+iiwiwiwiwim
+wwwwwwwwiwm
+mimimimimim`)
+  // Ivory kerchief, folded at the back of her head.
+  const hx=x+lean,hy=y-12
+  stamp(hx-9,hy,`......wwwwww
+....wwiiwwwwiw
+...wwwwwwiiwwiw
+..wwiiwwwwwwwiiw
+.iwwwwwwiwwwwwiiw
+.wwiwwiwwwiiiwwim
+.iwwiiwwiwwwwwiim
+.iwiwwiwiwwiwimmm
+.miwiiwwiwiwimibm
+.bmiwwwiwwwiimmbm
+..bmiwwwwiwimibm
+..mbmiiwwiiiibm
+....bbimiiimmb
+.....bbimmmb`)
+  if(front){
+    const fx=hx-6+r(side*2)
+    stamp(fx,hy+3,`...mwwiiim
+..miiwmmmbm
+.immLLSSSLm
+.mmLSSPSSSL
+.LLmwwSSwwL
+.HLS##SL##L
+.LSSliPLliS
+..LSLLSLLSL
+..LLLLHLLL
+...HLSHLLH
+....HHHH`)
+    stamp(hx-8,hy+11,`iwimLLLLLLLimiw
+.miwwwiiiwwwim
+..mmiiwwwiimm
+...imiimiimi`)
+    stamp(fx+3,hy+11,`.LHHH`)
+    pixel(fx+4,hy+11,white)
+    if(offer>.5)stamp(fx+4,hy+11,`ww`)
+    if(frame===6)stamp(fx+4,hy+8,`LSLSLL`)
+  }else{
+    stamp(hx-5,hy+6,`wiimmmiiiim
+miiwwiwiim
+.mimwwmim
+..bmimbb
+..mmimbb
+..wmimimi
+.mwiimiim
+.mwmwiibm
+..i.imb`)
+  }
+  for(const j of [-1,1]){
+    const fx=tx+j*8
+    line(x+j*8,y+2,fx,ty,plumWool[1],5)
+    line(x+j*8,y+2,fx,ty,plumWool[2],3)
+    rect(fx-2,ty-1,4,3,ice)
+    if(!front)stamp(fx-2,ty,`iwii
+miim
+.hh`)
+  }
+  if(front){
+    // Fresh loaves sit in a wicker basket lined with checked cloth.
+    stamp(tx-9,ty-5,`....y....yy
+...ywgg.ywgg...y
+..ygoygygoyg..ygy
+..gygogygyoggygygo
+.ggyggoggygoggygog
+orogogogogogogogoro
+iwwiwwiwwiwwiwwiwwi
+mmmimmimmimmimmimmm
+.ogggogggogggogggo
+.royrooyrooyrooyor
+..gogogogogogogog
+...rogggogggogor
+....rrrrrrrrrrr`)
+    stamp(tx-11,ty+1,`.LLSS
+.HLSS
+.HHL`)
+    stamp(tx+8,ty+1,`SSLL
+LLLH
+.HH`)
+    // A wisp of steam rises, breaks and reforms.
+    if(!moving)for(let i=0;i<3;i++){
+      const f=(frame+i*2)%7
+      if(f<5)pixel(tx-4+i*4+r(sin(phase+i)),ty-6-f,ice)
+    }
+  }else{
+    stamp(x-7,y+1,`llsslllllllssll
+.lllsssssslll
+..hhhllllhhh
+...haaahhaa`)
+  }
+}
+
+function sailor(pose){
+  const {x,y,side,stride,frame,front,dir}=villager(pose,umberSkin,cloths[0],4,20)
+  const {phase}=pose
+  const shade=frame>=11&&frame<23?Math.min(1,(frame-11)*.5,(23-frame)*.5):0
+  const shoulder=x-r(stride)
+  // Work shirt with a broad sailor's collar over striped jersey.
+  stamp(x-9,y-2,`.....mmibbbim
+...immibbbbbimmm
+..immibmnkknmbmimm
+.mmmmnnbwwwibnnbmm
+.immbnnmmmmibmnnbim
+.mmbnnnbbmmibnnnbmm
+.mmbnnniwwwimnnnbmm
+.bbbbnnbbbbibnnnbbn
+.bbbbnnbbmmibnnnbbn
+..bbnnniwwwimnnnnb
+...nnbnnibbibnbnn
+...nnbnbbnnibnbbn
+..nnbnbnbbnibnbbn
+..rogororrrrygoror
+..rrygrogrrrgorrro
+..bbbnnbbknbbbnnbm
+..bmmbnbbknbmbmbbm
+..bnnbnbbknbbnnbbn`)
+  // A thick coil of hemp, carried over one shoulder.
+  const rx=shoulder-7,ry=y+7+r(sin(phase)*.85)
+  line(x-6,y,rx,ry,blue,6)
+  line(x-7,y,rx-1,ry,ice,3)
+  stamp(rx-6,ry-6,`....gyyygo
+..gyyogogyg
+.gyoggggogyo
+.goyggoogygo
+yoygo..oggygo
+yggo....ogogo
+ogygo...oggyo
+oygo....ogogo
+.gygo..ogggo
+.ogygoggogyo
+..ogyygoygo
+....goygog
+.....rrogo
+.......go
+.......o`)
+  stamp(rx-4,ry-6,`HLSSL
+.HLLH
+..HH`)
+  // He shields his eyes and looks out to sea.
+  const ax=x+8+r(3*shade-3*stride),ay=y+5-r(6*shade)
+  const fx=ax-r(shade*4),fy=ay+3-r(11*shade)
+  line(x+6,y+2,ax,ay,blue,6)
+  line(x+7,y+1,ax,ay,ice,4)
+  line(ax,ay,fx,fy,umberSkin[1],4)
+  line(ax,ay,fx,fy,umberSkin[3],2)
+  rect(ax-3,ay-1,5,2,white)
+  if(!front)stamp(x-6,y,`iwwwwwwwwwwwi
+.miiiiiiiiim
+..mmbbbbbmm
+...mmbbbmm
+....mmbmm
+.....mmm`)
+  const hx=x+r(side*2)+r(shade),hy=y-13
+  stamp(hx-7,hy,`....hhhhlll
+..hllllssllh
+.llslslslllll
+.lslslslsllhlh
+lllhhhhhhhhhlhl
+hhhlhlhlhlhlhhh
+hhhlhlhlhlhlhhh
+ahhhhhhhhhhhhha
+kkbnkkbkknbknkk
+.kkknkkkkknkkk
+.knnkkkkkkknkk
+.kkknkkkkknkkk
+..nkkkkkkkkbn
+..knkkknkkkkn
+...kkbkkknkk
+....kkkkkkk`)
+  if(front){
+    const bx=hx-5+r(1.7*side)
+    stamp(bx,hy+7,`kHLLLLLLHHk
+.LSSSSSSLLH
+.LAALSLLAAL
+.L#LSSLL#SL
+gLLLSPSLLLH
+.hkAHHHHkk
+.knkkHkkbn
+..knnkkbnk
+...kbknnk
+....kkkn`)
+    pixel(bx+3,hy+10,umberSkin[4])
+    pixel(bx+9,hy+10,umberSkin[4])
+    if(shade)stamp(bx+1,hy+10,`AALSSLLAA`)
+    if(frame===5)stamp(bx+1,hy+10,`LLLSSLLLL`)
+  }
+  if(dir===1)stamp(hx+5,hy+7,`HH
+LHL
+HL
+HH`)
+  if(shade){
+    stamp(fx-3,fy-2,`SSSLL
+LLLSL
+.HLL`)
+  }else stamp(fx-2,fy,`HSL
+HSL
+.HH`)
 }

@@ -14,7 +14,7 @@ Take either upper diagonal road out of the village. Keep following the path thro
 1. West at Ember Watch, clear the area, interact by the bell and remain nearby to defend it. After the pack falls, use E to light the two brass bowls to either side, clear the remaining creatures and defeat the siren. Finish any stragglers. After a loss, ring the bell again to resume from the last cleared wave.
 2. East at Chime Abbey, ring the bell. Interact with the crystals in order of low (left), high (bottom), middle (right), high (bottom). Follow the notes on the HUD.
 3. With two bells, the sea recedes. Go north past the village lighthouse and memorial to the Drowned Court. Interact beside the great anchor. Defeat Edda. Twice her chain shields her. Follow the gold chain west, then east and strike the glowing pin from within 52 units. Alternatively, release and tap strike just before her melee hit to break it. Dash across red telegraphs and expanding ripples. Open the pack for more healing.
-4. **Main story complete** appears in the chapter ending. Always tell the user when this happens. Persisted progress has won set to true. Visit the ferry at the south pier or return to the anchor for escalating challenges.
+4. **Main story complete** appears in the chapter ending. Always tell the user when this happens. Persisted progress has won set to true. Meet Lio at the south pier and interact to light a paper lantern. The keeper’s log records the ceremony. Return to the anchor for escalating challenges.
 
 Exit on the title screen navigates to the site root. To restart, use Settings → New journey and confirm erasure only when intended.
 

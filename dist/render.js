@@ -1,7 +1,8 @@
+import {homecoming,lanterns} from './gullhaven.js'
 import {drawCave} from './mine.js'
 import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
 import {drawActor} from './actors.js'
-import {party,colors,active,target,waypoint,mooring} from './sim.js'
+import {party,colors,active,target,waypoint,mooring,runeOf} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
 import {terrain} from './terrain.js'
 
@@ -9,6 +10,8 @@ const atlas=new Image()
 atlas.src='./harbour.png'
 const outposts=new Image()
 outposts.src='./outposts.png'
+const landing=new Image()
+landing.src='./landfall.png'
 const cuts=[
  [6,21,302,291],[369,0,187,313],[625,16,307,298],[963,0,265,319],
  [48,316,214,302],[299,318,327,298],[627,331,307,284],[944,324,302,299],
@@ -17,7 +20,11 @@ const cuts=[
  [1,1,309,305],[313,24,313,283],[626,0,312,307],[940,0,314,312],
  [0,313,308,317],[312,314,312,312],[626,310,315,318],[995,310,223,320],
  [6,660,300,256],[364,629,205,301],[627,633,310,303],[941,637,312,297],
- [25,936,251,317],[353,939,219,314],[621,942,326,312],[987,934,256,320]
+ [25,936,251,317],[353,939,219,314],[621,942,326,312],[987,934,256,320],
+ [2,8,307,299],[354,0,248,308],[624,15,316,293],[947,10,298,297],
+ [0,310,318,308],[395,316,165,307],[641,315,281,303],[946,315,308,304],
+ [0,625,318,312],[347,626,249,309],[623,636,323,297],[946,664,308,270],
+ [20,955,290,292],[375,937,194,317],[621,940,317,308],[1008,944,189,302]
 ]
 const atlasCache=new Map()
 const tau=Math.PI*2
@@ -27,7 +34,7 @@ function sprite(g,id,x,y,size,flip=false){
  const key=id+'-'+size
  let sprite=atlasCache.get(key)
  if(!sprite){
-   const image=id<16?atlas:outposts
+   const image=id<16?atlas:id<32?outposts:landing
    if(!image.naturalWidth)return
    const [a,b,w,h]=cuts[id]
    sprite=document.createElement('canvas')
@@ -185,7 +192,7 @@ export class View{
  label(s,a){
    const g=this.g,w=this.canvas.width,h=this.canvas.height
    const dest=waypoint(s,a)
-   if(!dest||s.p.won&&!below(a)&&!mooring(s))return
+   if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!mooring(s))return
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y
    if(Math.abs(dx)<w*.41&&Math.abs(dy)<h*.35)return
    const f=Math.min(w*.42/Math.abs(dx),h*.34/Math.abs(dy))
@@ -246,7 +253,7 @@ export class View{
    }
    if(visible({x:85,y:-21},45))items.push({x:85,y:-21,kind:'smith',face:2.5})
    if(visible(s.fox,32))items.push(s.fox)
-   if(s.p.won)items.push({x:81,y:350,kind:'skiff',face:3})
+   homecoming(s,a,items)
    for(const m of s.mobs){
      if(!active(s,m)||!visible(m,95))continue
      const x=X(m),y=Z(m)
@@ -347,8 +354,9 @@ export class View{
     const under=p.max&&team.some(b=>b.y<p.y&&p.y-b.y<((k==='warden'||k==='maw')?90:47)&&Math.abs(p.x-b.x)<((k==='warden'||k==='maw')?30:13))
     if(under)g.globalAlpha=.56
     const hop=k==='fox'&&p.bounce?Math.abs(sin(p.bounce*10))*6:0
+    if(k==='lio'&&!(s.t-s.ceremony<24))mark(g,x,y-40,t,s.p.lantern?'#b3edff':'#ffdd63')
     if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
-    drawActor(g,k,x,y-hop,t,{face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:s.p,fishing:!!p.fish})
+    drawActor(g,k,x,y-hop,t,{face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish})
     if(under)g.globalAlpha=1
     if(p.fish)fishingLine(g,p,x,y,t,oval)
     if(keeper&&team.length>1){
@@ -442,6 +450,7 @@ export class View{
    for(const [x,y,r,c] of lights)glow(g,x,y,r+2*sin(t*5+x),c,.37)
    for(let b of team)glow(g,X(b),Z(b)-9,47,'255,165,66',.12)
    g.globalCompositeOperation='source-over'
+   lanterns(g,s,this,sprite,glow)
    for(let j=0;j<34;j++){
     const x=round(((j*131+t*9-L*.72)%w+w)%w),y=round(((j*57+sin(j+t)*4-t*4-T*.72)%h+h)%h)
     g.fillStyle=j%3?'#ffdb8390':'#f4ffdbba';g.fillRect(x,y,1+j%2,1)

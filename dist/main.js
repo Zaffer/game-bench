@@ -3,7 +3,7 @@ import {Seat,Predictor} from './net.js'
 import {species,drawFish,indexFish,album} from './fishing.js'
 import {tricks,trait,lessons} from './pip.js'
 import {drawActor} from './actors.js'
-import {story,intro,entries,page} from './story.js'
+import {story,illustration,intro,entries,page} from './story.js'
 import {audio} from './sound.js'
 import {Crew} from './rtc.js'
 import {View} from './render.js'
@@ -61,7 +61,7 @@ const crew=new Crew({
      if(msg.fx&&s)events(msg.fx.filter(e=>e.owner!==crew.id))
    }else if(s&&id&&s.players[id]){
      if(msg.rows)remote[id]?.receive(msg)
-     if(['arms','coat','glass','cycle','aid','meal','home','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
+     if(['arms','coat','glass','cycle','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
        action(s,s.players[id],msg.cmd)
        crew.send(id,{...snapshot(),receipt:msg.receipt})
      }
@@ -376,7 +376,15 @@ function signal(side){
 }
 function ending(){
  sheet('ending','The Last Crossing',story(2)+'<p class="completed">Main story complete</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
-  ['See the ferry',()=>{sendAction('home');resume()},'anchor'],['Stay at the court',resume,'sword']
+  ['Meet Lio at the pier',()=>{for(const id of localIds())sendAction('pier',id);resume()},'anchor'],['Stay at the court',resume,'sword']
+ ],resume)
+}
+function reunion(id){
+ const lit=s.t-s.ceremony<29
+ const body=s.p.lantern?'“We still light them every time a boat makes it back.”':'Lio holds a paper lantern out to you. The handle is a link from the old chain.<br><em>“One for Edda?”</em>'
+ sheet('reunion','At the ferry',illustration(2)+'<p>'+body+'</p>',[
+   ...(!lit?[['Release a lantern',()=>{sendAction('lantern',id);resume()},'flare']]:[]),
+   ['Stay on the pier',resume,'back']
  ],resume)
 }
 function events(list){
@@ -400,6 +408,7 @@ function events(list){
      notice((e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass')
    }
    else if(e.type==='friend'&&localIds().includes(e.player)){menuSeat=e.player;save();companion(e.player)}
+   else if(e.type==='lio'&&localIds().includes(e.player))reunion(e.player)
    else if(e.type==='forge'&&localIds().includes(e.player)){menuSeat=e.player;forge(e.player)}
    else if(e.type==='signal'){save();signal(e.side);setTimeout(()=>audio.play('ferry'),750)}
    else if(e.type==='win'){
@@ -430,7 +439,7 @@ function step(dt){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
      // Any event that opens a menu must carry the progression it describes.
-     const ui=fx.some(e=>['forge','friend','signal','win','prism','descent'].includes(e.type))
+     const ui=fx.some(e=>['forge','friend','lio','signal','win','prism','descent'].includes(e.type))
      crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
    }
    events(fx)
@@ -478,7 +487,7 @@ window['brinewake:status']=()=>{
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<300).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
-   nearby:features.filter(f=>D(a,f)<185&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+   nearby:features.filter(f=>D(a,f)<185&&(f.type!=='lio'||s.p.won)&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
 mix();title();requestAnimationFrame(frame)

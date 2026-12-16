@@ -1,5 +1,5 @@
 import {loadMine,interact,gate,caveGoal,caveTarget,links} from './mine.js'
-import {below,ore,pool} from './world.js'
+import {below,ore,pool,lio} from './world.js'
 import {land,album} from './fishing.js'
 import {companion,mark,trick,updateFox} from './pip.js'
 import {D,angle,clamp,islands,features,braziers,move,walkable,region} from './world.js'
@@ -8,7 +8,7 @@ export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
- return {version:1,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,depth:0,
+ return {version:1,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
@@ -66,6 +66,7 @@ export function target(s,a){
  if(a.fish)return {type:'reel',name:'Reel in'}
  let closest=null,min=1e5
  for(const f of features){
+  if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
   if(d>({home:76,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
@@ -83,7 +84,7 @@ export function objective(s,a=s.players[0]){
  const p=s.p
  const pin=mooring(s)
  if(pin)return 'Strike the '+pin.label+' chain or counter Edda'
- if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):'Free sail  ·  Challenge the anchor again'
+ if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Challenge the anchor again'
  if(s.trial)return 'Break the Warden’s hold'
  if(s.west===2&&s.fires.length<2)return 'Light both braziers  ·  '+s.fires.length+' / 2'
  if(s.west===3)return 'Silence the siren'
@@ -97,6 +98,7 @@ export function objective(s,a=s.players[0]){
 export function waypoint(s,a){
  if(below(a))return caveTarget(s,a)
  const p=s.p
+ if(p.won&&!p.lantern&&!s.trial)return lio
  if(p.tide>=2)return mooring(s)||features[5]
  if(s.west===2&&s.fires.length<2)return braziers.find(f=>!s.fires.includes(f.id))
  if(p.west||s.east)return features[4]
@@ -116,9 +118,20 @@ export function action(s,a,cmd){
  const p=s.p
  if(!a||a.down)return
  if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
- if(cmd==='home'){
+ if(cmd==='lantern'){
+  if(!p.won||D(a,lio)>66||s.t-s.ceremony<29)return
+  p.lantern=true;s.ceremony=s.t;s.chord=0
+  emit(s,'ferry',lio)
+  return
+ }
+ if(cmd==='home'||cmd==='pier'&&p.won){
   if(s.trial||s.angler||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
-  a.x=0;a.y=26;a.fish=null;restore(s,a);emit(s,'heal',a);return
+  a.x=cmd==='pier'?[10,65,-27,90][a.id]:a.id*21
+  a.y=cmd==='pier'?[248,241,233,251][a.id]:26
+  a.zone=0;a.dash=0;a.fish=null;restore(s,a)
+  if(cmd==='pier')a.face=angle(a,lio)
+  else emit(s,'heal',a)
+  return
  }
  if(cmd==='cycle'){
    const next=(runeOf(p,a.id)+1)%3
@@ -166,6 +179,7 @@ export function action(s,a,cmd){
    p.open.push(f.id);p.scrap+=4;emit(s,'pick',a);msg(s,a,'Ferry salvage  ·  +4 brass');break
  case 'herb':
    p.herbs++;p.picked[f.id]=s.t+150;emit(s,'pick',a);msg(s,a,'Tidewort  ·  Brew a flask in your pack');break
+ case 'lio':emit(s,'lio',lio,{player:a.id});break
  case 'forge':emit(s,'forge',a,{player:a.id});break
  case 'west':
    if(s.mobs.some(m=>m.zone===2)){msg(s,a,'Clear the creatures around the bell');break}
@@ -653,6 +667,9 @@ export function tick(s,inputs,dt){
  projectiles(s,team,dt)
  updateFox(s,team,dt,damage,maxHP(p))
  s.mobs=s.mobs.filter(m=>m.hp>0)
+ if(s.chord<12&&s.t-s.ceremony>1.72+s.chord*1.33){
+   emit(s,'crystal'+tones[s.chord++%4],lio)
+ }
  if(s.east&&s.beat<tones.length&&s.t-s.song>.52+s.beat*.68){
    const tone=tones[s.beat++]
    emit(s,'crystal'+tone,features[5+tone])

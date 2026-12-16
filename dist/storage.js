@@ -17,7 +17,7 @@ export function restoreProgress(raw){
  const p=fresh()
  for(const key of ['kills','scrap','herbs','fish','depth'])p[key]=count(raw[key],1e9,p[key])
  for(const key of ['arms','coat','glass','gems'])p[key]=count(raw[key],3)
- for(const key of ['east','west','memorial','prism','won'])p[key]=raw[key]===true
+ for(const key of ['east','west','memorial','prism','won','lantern'])p[key]=raw[key]===true
  if(p.won){
   p.depth=Math.max(1,p.depth)
   p.east=p.west=true

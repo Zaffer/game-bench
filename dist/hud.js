@@ -67,7 +67,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=view.split||Math.hypot(dx,dy)<134||boss&&!pin||p.won&&!below(a)&&!pin
+   guide.hidden=view.split||Math.hypot(dx,dy)<134||boss&&!pin||p.won&&p.lantern&&!below(a)&&!pin
    if(!guide.hidden){
      const l=Math.min(.42*innerWidth/(Math.abs(Math.cos(r))||.001),.31*innerHeight/(Math.abs(Math.sin(r))||.001))
      guide.style.left=50+l*Math.cos(r)/innerWidth*100+'%'

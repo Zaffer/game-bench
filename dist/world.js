@@ -249,3 +249,6 @@ for(const [x,y,r] of islands.slice(cellarStart))for(let j=0;j<110;j++){
  const size=Math.floor(25+caveRandom()*(k===21?52:28))
  place(k,u,v,size,Math.floor(size*.19),caveRandom()<.5)
 }
+
+// The crew of the last ferry disembark on the east side of the pier.
+export const lio=feature('lio','Talk to Lio',36,226)
