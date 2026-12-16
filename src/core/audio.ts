@@ -223,22 +223,27 @@ export class AudioEngine {
 
     if (!shouldRest) {
       const freq = chord[noteIdx % chord.length];
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      const filt = this.ctx.createBiquadFilter();
-      osc.type = this.mood === 'boss' ? 'sawtooth' : this.mood === 'combat' ? 'triangle' : 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(this.mood === 'hearth' ? 880 : this.mood === 'boss' ? 1280 : 1050, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.11 : 0.085, now + 0.018);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.1);
-      osc.connect(filt);
-      filt.connect(g);
-      g.connect(this.musicGain);
-      if (this.reverbSend) g.connect(this.reverbSend);
-      osc.start(now);
-      osc.stop(now + tempo * 2.2);
+      // Warm dual-detuned acoustic plucked lute/harp voice (richer than a raw single oscillator!)
+      for (const detune of [-4, 4]) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const filt = this.ctx.createBiquadFilter();
+        osc.type = this.mood === 'boss' ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.detune.setValueAtTime(detune, now);
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(this.mood === 'hearth' ? 920 : this.mood === 'boss' ? 1320 : 1080, now);
+        filt.frequency.exponentialRampToValueAtTime(340, now + tempo * 1.9);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.062 : 0.048, now + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.1);
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(this.musicGain);
+        if (this.reverbSend) g.connect(this.reverbSend);
+        osc.start(now);
+        osc.stop(now + tempo * 2.2);
+      }
     }
 
     // Sustained warm string/pad chord on downbeat of every 8-beat bar!
@@ -310,7 +315,8 @@ export class AudioEngine {
     dur: number,
     type: OscillatorType,
     vol: number,
-    delay = 0
+    delay = 0,
+    pan = 0
   ): void {
     if (!this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime + delay;
@@ -323,19 +329,50 @@ export class AudioEngine {
     g.gain.linearRampToValueAtTime(vol, now + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
     o.connect(g);
-    g.connect(this.sfxGain);
+    if (typeof this.ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.02) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+      g.connect(panner);
+      panner.connect(this.sfxGain);
+    } else {
+      g.connect(this.sfxGain);
+    }
     o.start(now);
     o.stop(now + dur + 0.01);
   }
 
-  playSwing(pitch = 1): void {
-    this.playNoise(0.11, 1450 * pitch, 'bandpass', 0.22);
-    this.playTone(320 * pitch, 110 * pitch, 0.09, 'triangle', 0.14);
+  playSwing(pitch = 1, pan = 0): void {
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.playNoise(0.11, 1450 * pitch * jitter, 'bandpass', 0.22);
+    this.playTone(320 * pitch * jitter, 110 * pitch * jitter, 0.09, 'triangle', 0.14, 0, pan);
   }
 
-  playHit(heavy = false): void {
-    this.playTone(heavy ? 120 : 180, 42, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.34 : 0.22);
-    this.playNoise(heavy ? 0.12 : 0.07, heavy ? 900 : 1600, 'lowpass', heavy ? 0.3 : 0.2);
+  playHit(heavy = false, pan = 0): void {
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.playTone((heavy ? 120 : 180) * jitter, 42 * jitter, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.34 : 0.22, 0, pan);
+    this.playNoise(heavy ? 0.12 : 0.07, (heavy ? 900 : 1600) * jitter, 'lowpass', heavy ? 0.3 : 0.2);
+  }
+
+  playHeavyRelease(pan = 0): void {
+    this.playTone(150, 48, 0.26, 'sawtooth', 0.32, 0, pan);
+    this.playNoise(0.18, 1200, 'bandpass', 0.28);
+  }
+
+  playGuardClank(pan = 0): void {
+    this.playTone(740, 520, 0.14, 'square', 0.16, 0, pan);
+    this.playNoise(0.05, 2900, 'highpass', 0.18);
+  }
+
+  playBossPhaseSting(): void {
+    this.playTone(110, 55, 0.85, 'sawtooth', 0.26);
+    this.playTone(164.81, 146.83, 0.72, 'triangle', 0.2, 0.08);
+    this.playTone(220, 207.65, 0.65, 'sawtooth', 0.14, 0.16);
+  }
+
+  playCardCombo(chain = 1): void {
+    const base = 440 * Math.pow(1.12, Math.min(6, chain));
+    this.playTone(base, base * 1.25, 0.14, 'triangle', 0.22);
+    this.playTone(base * 1.5, base * 1.5, 0.18, 'sine', 0.16, 0.06);
   }
 
   playParry(): void {

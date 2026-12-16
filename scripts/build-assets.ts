@@ -88,21 +88,21 @@ function makeTile(
 }
 
 function buildTiles(): void {
-  // Painterly Grass (4 organic clustered meadow variants — NO raw per-pixel static!)
+  // Organic Hand-Painted Meadow Grass (4 soft meadow variants — ZERO diagonal sine stripes!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_grass_${v}`,
-      (x, y) => {
-        const cx = (x + v * 5) >> 2;
-        const cy = (y + v * 3) >> 1;
-        const patch = Math.sin(cx * 1.1 + cy * 0.8 + v * 2.1);
-        const blade = hash2(x >> 1, y >> 1, 100 + v * 29);
-        if (v === 2 && x === 14 && y === 7) return PAL.autumn4; // delicate buttercup cluster
+      (x, y, u, vCoord) => {
+        const gu = Math.floor((u * 6 + v * 1.7) * 1.2);
+        const gv = Math.floor((vCoord * 6 + v * 2.3) * 1.2);
+        const clump = hash2(gu, gv, 120 + v * 31);
+        const tuft = hash2(x >> 1, y >> 1, 210 + v * 17);
+        if (v === 2 && x === 14 && y === 7) return PAL.autumn4;
         if (v === 2 && x === 15 && y === 7) return PAL.autumn5;
-        if (v === 3 && x === 18 && y === 9) return PAL.cream; // tiny white clover
+        if (v === 3 && x === 18 && y === 9) return PAL.cream;
         if (v === 3 && x === 19 && y === 9) return PAL.grass4;
-        if (patch > 0.55 || (blade > 0.84 && (y & 1) === 0)) return PAL.grass3;
-        if (patch < -0.52) return PAL.grass1;
+        if (clump > 0.72 || (tuft > 0.88 && (x + y) % 2 === 0)) return PAL.grass3;
+        if (clump < 0.22) return PAL.grass1;
         return PAL.grass2;
       },
       (x, d) => (d < 2 ? PAL.grass0 : hash2(x >> 1, d, 11) > 0.5 ? PAL.earth2 : PAL.earth1),
@@ -149,24 +149,28 @@ function buildTiles(): void {
     );
   }
 
-  // 4 Distinct Weathered Flagstone / Cobblestone Variants (ZERO repeating dot-grid wallpaper!)
+  // 4 TRUE 2:1 Isometric Flagstone Variants (true isometric diamond u/v projection — ZERO 2D horizontal brick lines!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_cobble_${v}`,
       (x, y) => {
-        // Large staggered limestone flagstones (10x5 blocks) with subtle bevel & mossy joints
-        const row = Math.floor((y + v) / 5);
-        const gx = (x + (row & 1) * 5 + v * 3) % 10;
-        const gy = (y + v) % 5;
-        const stoneSeed = hash2(Math.floor((x + (row & 1) * 5) / 10), row, 520 + v * 17);
-        if (gx === 0 || gy === 0) {
-          return v === 2 && stoneSeed > 0.55 ? PAL.grass1 : PAL.stone0;
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const row = Math.floor(iv * 2.0 + 0.001);
+        const uOff = iu * 2.0 + (row % 2 === 1 ? 0.5 : 0) + v * 0.25;
+        const col = Math.floor(uOff);
+        const fu = uOff - col;
+        const fv = iv * 2.0 - row;
+        const seam = fu < 0.11 || fv < 0.11;
+        const stoneSeed = hash2(col + v * 3, row + v * 5, 540 + v * 19);
+        if (seam) {
+          return v === 2 && stoneSeed > 0.52 ? PAL.grass1 : PAL.stone0;
         }
-        // Subtle sunlit top-left stone bevel
-        if (gy === 1 && gx > 1 && gx < 8 && stoneSeed > 0.45) return PAL.stone3;
-        if (v === 3 && gx === 4 && gy === 3) return PAL.stone1; // weathered crack
+        if ((fu < 0.22 || fv < 0.22) && stoneSeed > 0.35) return PAL.stone3;
         if (stoneSeed > 0.72) return PAL.stone3;
-        if (stoneSeed < 0.24) return PAL.stone1;
+        if (stoneSeed < 0.26) return PAL.stone1;
         return PAL.stone2;
       },
       (x, d) => (d % 4 === 0 ? PAL.stone0 : PAL.stone1),
@@ -174,16 +178,30 @@ function buildTiles(): void {
     );
   }
 
-  // Tilled Farm Soil
+  // Timber-Framed Raised Garden Beds (true 2:1 isometric oak border framing all 4 edges!)
   makeTile(
     'tile_soil_dry',
-    (x, y) => ((x + y * 2) % 6 < 2 ? PAL.earth1 : (x + y * 2) % 6 === 2 ? PAL.earth3 : PAL.earth2),
+    (x, y) => {
+      const dx = (x - 16) / 16;
+      const dy = (y - 8) / 8;
+      const iu = (dx + dy) * 0.5 + 0.5;
+      const iv = (dy - dx) * 0.5 + 0.5;
+      if (iu < 0.12 || iu > 0.88 || iv < 0.12 || iv > 0.88) return iu < 0.12 || iv < 0.12 ? PAL.earth3 : PAL.earth1;
+      return Math.floor(iu * 7) % 2 === 0 ? PAL.earth1 : PAL.earth2;
+    },
     () => PAL.earth1,
     () => PAL.earth0
   );
   makeTile(
     'tile_soil_wet',
-    (x, y) => ((x + y * 2) % 6 < 2 ? PAL.earth0 : (x + y * 2) % 6 === 2 ? PAL.earth2 : PAL.earth1),
+    (x, y) => {
+      const dx = (x - 16) / 16;
+      const dy = (y - 8) / 8;
+      const iu = (dx + dy) * 0.5 + 0.5;
+      const iv = (dy - dx) * 0.5 + 0.5;
+      if (iu < 0.12 || iu > 0.88 || iv < 0.12 || iv > 0.88) return iu < 0.12 || iv < 0.12 ? PAL.earth2 : PAL.earth0;
+      return Math.floor(iu * 7) % 2 === 0 ? PAL.earth0 : PAL.earth1;
+    },
     () => PAL.earth0,
     () => PAL.inkWarm
   );
@@ -228,10 +246,10 @@ function buildTiles(): void {
 
   makeTile(
     'tile_mud_0',
-    (x, y) => {
-      const h = hash2(x >> 1, y >> 1, 750);
-      if (h > 0.82) return PAL.mire2;
-      if (h < 0.25) return PAL.earth0;
+    (_x, _y, u, vc) => {
+      const h = hash2(Math.floor(u * 4), Math.floor(vc * 4), 750);
+      if (h > 0.78) return PAL.mire1;
+      if (h < 0.24) return PAL.earth2;
       return PAL.earth1;
     },
     () => PAL.earth1,
@@ -780,7 +798,10 @@ function buildEnemies(): void {
         c.rect(ex, 37 + b, 2, 2, PAL.fire4);
         em.rect(ex, 37 + b, 2, 2, PAL.fire4);
       }
-      for (let fx = 46; fx <= 56; fx += 3) c.rect(fx, 46 + b, 2, 3, PAL.cream);
+      // Sculpted dark mossy mandible jaw with 2 curved ivory tusks (ZERO barcode vertical bars!)
+      c.ellipse(51, 45 + b, 7, 3.5, PAL.mire0);
+      c.line(47, 45 + b, 45, 49 + b, PAL.cream);
+      c.line(55, 45 + b, 57, 49 + b, PAL.cream);
     },
     68,
     74,
@@ -1156,67 +1177,182 @@ function buildProps(): void {
     addSprite(`prop_hearth_${f}`, c, 34, 52, em);
   }
 
-  // TRUE 2:1 ISOMETRIC 3D TIMBER-FRAME FRONTIER COTTAGE (76x76!)
+  // PROPERLY SCALED TRUE 2:1 ISOMETRIC TIMBER-FRAME COTTAGE (92x88 — 2.2x NPC height!)
   {
-    const c = new PixelCanvas(76, 76);
-    const em = new PixelCanvas(76, 76);
-    // Isometric footprint: center bottom (38, 68), SW corner (10, 54), SE corner (66, 54), N corner (38, 40)
-    // Left SW wall (sunlit warm plaster + dark timber framing + oak door!)
-    for (let x = 12; x <= 38; x++) {
-      const t = (x - 12) / 26;
-      const baseY = Math.round(54 + t * 13);
-      for (let h = 0; h < 22; h++) {
-        const isTimber = x === 12 || x === 13 || x === 25 || x === 37 || x === 38 || h === 0 || h === 1 || h === 11 || h === 21;
-        c.px(x, baseY - h, isTimber ? PAL.earth1 : h < 4 ? PAL.stone2 : PAL.cream);
+    const c = new PixelCanvas(92, 88);
+    const em = new PixelCanvas(92, 88);
+    // Exact 2:1 diamond base: Left (12, 66), Front (46, 83), Right (80, 66), wallH = 30px!
+    // Left SW plaster wall (sunlit cream + dark oak timber beams + stone plinth + arched oak door)
+    for (let x = 12; x <= 46; x++) {
+      const baseY = Math.round(66 + (x - 12) * 0.5);
+      for (let h = 0; h < 30; h++) {
+        const isTimber = x <= 14 || x === 29 || x >= 44 || h <= 1 || h === 15 || h >= 28;
+        c.px(x, baseY - h, isTimber ? PAL.earth1 : h < 6 ? PAL.stone2 : PAL.cream);
       }
     }
-    // Arched oak front door on SW wall
-    for (let x = 18; x <= 24; x++) {
-      const baseY = Math.round(54 + ((x - 12) / 26) * 13);
-      for (let h = 1; h < 13; h++) c.px(x, baseY - h, h === 12 ? PAL.earth1 : PAL.earth2);
+    // Arched oak front door + brass handle + sunlit windowbox
+    for (let x = 20; x <= 28; x++) {
+      const baseY = Math.round(66 + (x - 12) * 0.5);
+      const archH = x === 20 || x === 28 ? 15 : 17;
+      for (let h = 1; h < archH; h++) c.px(x, baseY - h, h === archH - 1 ? PAL.earth1 : PAL.earth2);
     }
-    c.px(23, 55, PAL.gold3);
+    c.px(26, 65, PAL.gold3);
 
-    // Right SE wall (shaded cool plaster + warm glowing mullioned window!)
-    for (let x = 38; x <= 64; x++) {
-      const t = (x - 38) / 26;
-      const baseY = Math.round(67 - t * 13);
-      for (let h = 0; h < 22; h++) {
-        const isTimber = x === 38 || x === 51 || x === 63 || x === 64 || h === 0 || h === 1 || h === 11 || h === 21;
-        c.px(x, baseY - h, isTimber ? PAL.earth0 : h < 4 ? PAL.stone1 : PAL.earth5);
+    // Right SE shaded plaster wall + warm glowing candlelit mullioned window!
+    for (let x = 46; x <= 80; x++) {
+      const baseY = Math.round(83 - (x - 46) * 0.5);
+      for (let h = 0; h < 30; h++) {
+        const isTimber = x <= 47 || x === 63 || x >= 78 || h <= 1 || h === 15 || h >= 28;
+        c.px(x, baseY - h, isTimber ? PAL.earth0 : h < 6 ? PAL.stone1 : PAL.earth5);
       }
     }
-    // Glowing candlelit window on SE wall!
-    for (let x = 44; x <= 56; x++) {
-      const baseY = Math.round(67 - ((x - 38) / 26) * 13);
-      for (let h = 8; h <= 15; h++) {
-        const frame = x === 44 || x === 50 || x === 56 || h === 8 || h === 12 || h === 15;
+    for (let x = 53; x <= 71; x++) {
+      const baseY = Math.round(83 - (x - 46) * 0.5);
+      for (let h = 11; h <= 21; h++) {
+        const frame = x === 53 || x === 62 || x === 71 || h === 11 || h === 16 || h === 21;
         c.px(x, baseY - h, frame ? PAL.earth1 : PAL.fire4);
         if (!frame) em.px(x, baseY - h, PAL.fire3);
       }
     }
 
-    // True 2:1 Isometric Pitched Shingled Roof (angled ridge running NW->SE!)
-    for (let ry = 0; ry < 24; ry++) {
-      // Front-left roof slope (bright crimson-autumn shingles)
-      const ridgeX0 = 24 + Math.round(ry * 0.65);
-      const ridgeY0 = 14 + Math.round(ry * 0.35);
-      const eaveX = 8 + Math.round(ry * 1.3);
-      const eaveY = 34 + Math.round(ry * 0.65);
-      c.line(ridgeX0, ridgeY0, eaveX, eaveY, ry % 3 === 0 ? PAL.crimson2 : PAL.crimson1);
-      c.line(ridgeX0, ridgeY0 + 1, eaveX, eaveY + 1, PAL.crimson1);
-      // Shaded right gable slope
-      const eaveRX = 40 + Math.round(ry * 1.2);
-      const eaveRY = 18 + Math.round(ry * 0.62);
-      c.line(ridgeX0, ridgeY0, eaveRX, eaveRY, ry % 3 === 0 ? PAL.crimson0 : PAL.crimson1);
+    // Mathematically Accurate 2:1 Gable Roof (ridge runs parallel to SW wall: (27, 17) -> (61, 34)!)
+    for (let s = 0; s <= 34; s++) {
+      const rx = 27 + s;
+      const ry = Math.round(17 + s * 0.5);
+      // Front-left sunlit autumn-shingle slope down to eave (8 + s, 36 + s*0.5)
+      const exL = 8 + s;
+      const eyL = Math.round(36 + s * 0.5);
+      const shCol = s % 4 === 0 ? PAL.crimson2 : PAL.crimson1;
+      c.line(rx, ry, exL, eyL, shCol);
+      c.line(rx, ry + 1, exL, eyL + 1, PAL.crimson1);
+      // Back-right shaded slope down to eave (48 + s, 19 + s*0.5)
+      const exR = 48 + s;
+      const eyR = Math.round(19 + s * 0.5);
+      c.line(rx, ry, exR, eyR, s % 4 === 0 ? PAL.crimson1 : PAL.crimson0);
     }
-    // Ridge beam highlight + tall stone chimney with warm ember glow!
-    c.line(23, 14, 41, 23, PAL.earth4);
-    c.rect(48, 8, 8, 17, PAL.stone2);
-    c.rect(49, 8, 3, 16, PAL.stone3);
-    c.rect(47, 7, 10, 3, PAL.stone4);
+    // Warm timber gable triangle closing SE peak cleanly
+    for (let gx = 46; gx <= 80; gx++) {
+      const eaveY = Math.round(53 - (gx - 46) * 0.5);
+      const peakX = 61;
+      const peakY = 34;
+      const topY = gx <= peakX ? Math.round(53 - (gx - 46) * 1.25) : Math.round(peakY + (gx - peakX) * 0.12);
+      for (let y = Math.min(eaveY, topY); y <= eaveY; y++) {
+        c.px(gx, y, y === topY || gx === 61 ? PAL.earth1 : PAL.earth5);
+      }
+    }
+    // Ridge beam highlight + tall stone chimney
+    c.line(27, 17, 61, 34, PAL.earth4);
+    c.rect(56, 8, 9, 20, PAL.stone2);
+    c.rect(57, 8, 4, 19, PAL.stone3);
+    c.rect(55, 7, 11, 3, PAL.stone4);
     c.outline(PAL.inkWarm);
-    addSprite('prop_cottage', c, 38, 66, em);
+    addSprite('prop_cottage', c, 46, 82, em);
+  }
+
+  // MONUMENTAL LANDMARK 1: Flooded Mill Waterwheel House (84x80)
+  {
+    const c = new PixelCanvas(84, 80);
+    const em = new PixelCanvas(84, 80);
+    // Weathered stone & moss millhouse walls
+    for (let x = 14; x <= 46; x++) {
+      const by = Math.round(58 + (x - 14) * 0.5);
+      for (let h = 0; h < 28; h++) c.px(x, by - h, h < 8 ? PAL.mire1 : x % 8 === 0 ? PAL.earth1 : PAL.stone2);
+    }
+    for (let x = 46; x <= 74; x++) {
+      const by = Math.round(74 - (x - 46) * 0.5);
+      for (let h = 0; h < 28; h++) c.px(x, by - h, h < 8 ? PAL.mire0 : PAL.stone1);
+    }
+    // Pitched slate-moss roof
+    for (let s = 0; s <= 32; s++) {
+      c.line(28 + s, Math.round(16 + s * 0.5), 10 + s, Math.round(32 + s * 0.5), s % 3 === 0 ? PAL.grass1 : PAL.stone1);
+      c.line(28 + s, Math.round(16 + s * 0.5), 46 + s, Math.round(18 + s * 0.5), PAL.stone0);
+    }
+    // Giant spoked oak Waterwheel mounted on SE wall + turquoise waterfall froth!
+    c.ellipse(62, 54, 15, 17, PAL.earth1);
+    c.ellipse(62, 54, 12, 14, PAL.earth2);
+    c.ellipse(62, 54, 8, 9, PAL.stone0);
+    for (let a = 0; a < 8; a++) {
+      const ang = (Math.PI * 2 * a) / 8;
+      c.line(62, 54, Math.round(62 + Math.cos(ang) * 14), Math.round(54 + Math.sin(ang) * 16), PAL.earth4);
+    }
+    c.ellipse(62, 70, 12, 4, PAL.water4);
+    em.ellipse(62, 70, 8, 2.5, PAL.mire4);
+    c.outline(PAL.inkWarm);
+    addSprite('prop_waterwheel', c, 44, 74, em);
+  }
+
+  // MONUMENTAL LANDMARK 2: Thornwatch Ruined Stone Gatehouse (88x84)
+  {
+    const c = new PixelCanvas(88, 84);
+    const em = new PixelCanvas(88, 84);
+    // Twin battered stone bastion towers flanking an arched portcullis!
+    c.rect(12, 20, 22, 54, PAL.stone1);
+    c.rect(14, 20, 9, 52, PAL.stone3);
+    c.rect(54, 20, 22, 54, PAL.stone1);
+    c.rect(56, 20, 9, 52, PAL.stone2);
+    // Connecting stone archway lintel & battlements
+    c.rect(30, 24, 28, 16, PAL.stone2);
+    c.rect(34, 40, 20, 32, PAL.ink); // shadowy gate opening
+    for (let bx = 10; bx <= 72; bx += 9) c.rect(bx, 13, 6, 8, PAL.stone3);
+    // Tattered crimson Thornwatch war banners + lit ember sconce!
+    c.rect(19, 34, 8, 22, PAL.crimson2);
+    c.rect(21, 36, 4, 16, PAL.gold2);
+    c.rect(61, 34, 8, 22, PAL.crimson2);
+    c.rect(63, 36, 4, 16, PAL.gold2);
+    c.rect(41, 29, 6, 5, PAL.fire4);
+    em.rect(41, 29, 6, 5, PAL.fire3);
+    c.outline(PAL.ink);
+    addSprite('prop_gatehouse', c, 44, 76, em);
+  }
+
+  // MONUMENTAL LANDMARK 3: Whispering Barrow Megalithic Rune Archway (76x78)
+  {
+    const c = new PixelCanvas(76, 78);
+    const em = new PixelCanvas(76, 78);
+    // Standing trilithon monoliths + carved frost-blue spirit runes!
+    c.rect(14, 24, 14, 48, PAL.stone1);
+    c.rect(16, 24, 6, 46, PAL.stone3);
+    c.rect(48, 24, 14, 48, PAL.stone1);
+    c.rect(50, 24, 6, 46, PAL.stone2);
+    c.rect(10, 12, 56, 14, PAL.stone2);
+    c.rect(12, 12, 52, 5, PAL.stone4);
+    // Glowing frost-spirit portal wisps & carved runes
+    for (const [rx, ry] of [
+      [19, 34],
+      [19, 48],
+      [53, 34],
+      [53, 48],
+      [36, 17],
+    ]) {
+      c.rect(rx, ry, 4, 5, PAL.frost3);
+      em.rect(rx, ry, 4, 5, PAL.frost4);
+    }
+    c.ellipse(38, 52, 9, 16, PAL.frost0);
+    em.ellipse(38, 52, 5, 11, PAL.frost3);
+    c.outline(PAL.ink);
+    addSprite('prop_cairn', c, 38, 72, em);
+  }
+
+  // MONUMENTAL LANDMARK 4: Colossal Cracked Furnace-Heart Crucible (84x86)
+  {
+    const c = new PixelCanvas(84, 86);
+    const em = new PixelCanvas(84, 86);
+    // Basalt & wrought-iron furnace forge housing
+    shadedEllipse(c, 42, 64, 30, 14, PAL.ink, PAL.stone0, PAL.stone2);
+    c.rect(18, 22, 48, 44, PAL.stone0);
+    c.rect(20, 22, 18, 42, PAL.stone1);
+    c.rect(14, 16, 56, 8, PAL.stone2);
+    c.rect(16, 42, 52, 4, PAL.gold2); // brass binding ring
+    // Glowing cracked molten heart core visible inside the iron ribs!
+    shadedEllipse(c, 42, 46, 15, 17, PAL.fire1, PAL.fire3, PAL.fire5);
+    em.ellipse(42, 46, 16, 18, PAL.fire3);
+    em.ellipse(42, 46, 9, 11, PAL.fire5);
+    for (const gx of [32, 42, 52]) c.rect(gx - 1, 28, 3, 34, PAL.stone0);
+    // Molten exhaust crown
+    shadedEllipse(c, 42, 13, 12, 9, PAL.blight1, PAL.fire2, PAL.fire4);
+    em.ellipse(42, 13, 10, 7, PAL.fire4);
+    c.outline(PAL.ink);
+    addSprite('prop_furnace', c, 42, 74, em);
   }
 
   // Organic Wind-Swept Autumn Birch Trees (2 variants)
@@ -1494,40 +1630,48 @@ function buildProps(): void {
     addSprite(`def_${name}`, c, 19, 44, em);
   };
 
+  // 2:1 Isometric Timber Watchtower
   mkDef('watchtower', (c) => {
-    c.rect(11, 18, 4, 25, PAL.earth2);
-    c.rect(23, 18, 4, 25, PAL.earth2);
-    c.line(13, 37, 24, 24, PAL.earth1);
-    c.line(24, 37, 13, 24, PAL.earth1);
-    c.rect(8, 14, 22, 8, PAL.earth3);
-    c.rect(8, 14, 22, 2, PAL.earth4);
-    c.rect(8, 10, 4, 4, PAL.earth4);
-    c.rect(17, 10, 4, 4, PAL.earth4);
-    c.rect(26, 10, 4, 4, PAL.earth4);
-    c.rect(14, 6, 10, 3, PAL.stone4);
+    c.isoDiamond(5, 34, 28, 14, () => PAL.earth1);
+    c.rect(10, 17, 4, 25, PAL.earth2);
+    c.rect(24, 17, 4, 25, PAL.earth1);
+    c.rect(17, 21, 4, 24, PAL.earth3);
+    c.line(12, 36, 25, 24, PAL.earth1);
+    c.line(25, 36, 12, 24, PAL.earth2);
+    c.isoDiamond(4, 10, 30, 15, () => PAL.earth3);
+    c.isoSkirt(4, 10, 30, 15, 5, () => PAL.earth2, () => PAL.earth1);
+    c.rect(15, 7, 9, 4, PAL.stone4);
   });
 
   mkDef('flametower', (c, em) => {
-    c.rect(12, 24, 14, 19, PAL.stone2);
-    c.rect(13, 24, 5, 18, PAL.stone3);
-    c.rect(10, 20, 18, 5, PAL.stone3);
-    shadedEllipse(c, 19, 14, 6.5, 7.5, PAL.fire1, PAL.fire2, PAL.fire4);
-    em.ellipse(19, 14, 6, 7, PAL.fire3);
+    c.isoDiamond(7, 34, 24, 12, () => PAL.stone1);
+    c.rect(12, 22, 14, 19, PAL.stone2);
+    c.rect(13, 22, 5, 18, PAL.stone3);
+    c.isoDiamond(7, 17, 24, 12, () => PAL.stone3);
+    shadedEllipse(c, 19, 13, 6.5, 7.5, PAL.fire1, PAL.fire2, PAL.fire4);
+    em.ellipse(19, 13, 6, 7, PAL.fire3);
   });
 
   mkDef('frostward', (c, em) => {
-    c.rect(13, 22, 12, 21, PAL.stone2);
-    c.rect(14, 22, 4, 20, PAL.stone3);
-    shadedEllipse(c, 19, 14, 6.5, 9.5, PAL.frost1, PAL.frost2, PAL.frost4);
-    em.ellipse(19, 14, 5, 8, PAL.frost3);
+    c.isoDiamond(7, 34, 24, 12, () => PAL.stone1);
+    c.rect(13, 21, 12, 20, PAL.stone2);
+    c.rect(14, 21, 4, 19, PAL.stone3);
+    shadedEllipse(c, 19, 13, 6.5, 9.5, PAL.frost1, PAL.frost2, PAL.frost4);
+    em.ellipse(19, 13, 5, 8, PAL.frost3);
   });
 
+  // 2:1 Isometric Angled Spike Barricade
   mkDef('barricade', (c) => {
-    c.rect(6, 30, 26, 12, PAL.earth2);
-    c.rect(8, 32, 22, 3, PAL.earth4);
-    for (let x = 7; x <= 29; x += 5) {
-      c.line(x, 32, x + 2, 20, PAL.stone4);
-      c.px(x + 2, 19, PAL.stone5);
+    for (let i = 0; i < 20; i++) {
+      const bx = 7 + i;
+      const by = Math.round(35 + i * 0.42);
+      c.rect(bx, by - 9, 2, 10, i % 4 === 0 ? PAL.earth3 : PAL.earth2);
+    }
+    for (let i = 0; i < 5; i++) {
+      const sx = 9 + i * 4;
+      const sy = Math.round(31 + i * 1.7);
+      c.line(sx, sy, sx + 4, sy - 11, PAL.stone4);
+      c.px(sx + 4, sy - 12, PAL.stone5);
     }
   });
 

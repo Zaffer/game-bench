@@ -155,7 +155,11 @@ export class InputManager {
       this.mouse.lastMoveMs = performance.now();
       if (e.button === 0) {
         this.mouse.left = true;
-        this.players[0].attackBuffer = INPUT_BUFFER_WINDOW;
+        if (e.shiftKey) {
+          this.players[0].heavyBuffer = INPUT_BUFFER_WINDOW;
+        } else {
+          this.players[0].attackBuffer = INPUT_BUFFER_WINDOW;
+        }
       } else if (e.button === 2) {
         this.mouse.right = true;
         this.players[0].parryBuffer = INPUT_BUFFER_WINDOW;
@@ -354,8 +358,12 @@ export class InputManager {
         this.activeDevice = 'gamepad';
       }
 
-      if (justPressed(2) || justPressed(7)) {
+      if (justPressed(2)) {
         p.attackBuffer = INPUT_BUFFER_WINDOW;
+        this.activeDevice = 'gamepad';
+      }
+      if (justPressed(7)) {
+        p.heavyBuffer = INPUT_BUFFER_WINDOW;
         this.activeDevice = 'gamepad';
       }
       if (cur[2] || cur[7]) p.attackHeld = true;

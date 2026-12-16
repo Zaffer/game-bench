@@ -551,6 +551,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     });
   });
   props.push(
+    { id: 'mill_waterwheel', kind: 'waterwheel', x: 22, y: 20, solid: true, radius: 1.6 },
     { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 24, solid: true, radius: 0.5, hp: 1 },
     { id: 'mill_oil_2', kind: 'oilbarrel', x: 27, y: 28, solid: true, radius: 0.5, hp: 1 },
     { id: 'mill_crate_1', kind: 'crate', x: 26, y: 22, solid: true, radius: 0.5, hp: 1 }
@@ -576,6 +577,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   }
   props.push(
+    { id: 'thornwatch_gatehouse', kind: 'gatehouse', x: 102, y: 19, solid: true, radius: 1.6 },
     {
       id: 'highland_signal',
       kind: 'brazier_off',
@@ -621,16 +623,26 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       activated: false,
     });
   });
-  props.push({
-    id: 'rift_obelisk',
-    kind: 'obelisk',
-    x: 24,
-    y: 95,
-    solid: true,
-    radius: 0.85,
-    interactable: 'rift',
-    label: 'Ashen Rift Obelisk (Roguelite Gauntlet)',
-  });
+  props.push(
+    {
+      id: 'barrow_cairn',
+      kind: 'cairn',
+      x: 24,
+      y: 94,
+      solid: true,
+      radius: 1.4,
+    },
+    {
+      id: 'rift_obelisk',
+      kind: 'obelisk',
+      x: 20,
+      y: 96,
+      solid: true,
+      radius: 0.85,
+      interactable: 'rift',
+      label: 'Ashen Rift Obelisk (Roguelite Gauntlet)',
+    }
+  );
   enemies.push(createEnemy('boss_revenant', 24, 102, 'sq_barrow_boss'));
   enemies.push(
     createEnemy('spectral', 20, 104, 'sq_barrow_1'),
@@ -642,11 +654,11 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
   props.push(
     {
       id: 'kiln_heart',
-      kind: 'obelisk',
+      kind: 'furnace',
       x: 112,
       y: 88,
       solid: true,
-      radius: 0.9,
+      radius: 1.5,
       interactable: 'kiln_heart',
       tag: 'kiln_heart',
       label: 'Cracked Furnace-Heart',

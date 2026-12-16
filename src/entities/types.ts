@@ -165,6 +165,8 @@ export interface EnemyEntity {
   hurtFlash: number;
   evadeCooldown?: number;
   pathCache?: Array<{ x: number; y: number }>;
+  pathGoalX?: number;
+  pathGoalY?: number;
   pathTimer?: number;
   kilnShieldActive?: boolean;
   status: StatusEffects;
@@ -221,7 +223,11 @@ export type PropKind =
   | 'crate'
   | 'wayshrine'
   | 'chest'
-  | 'petcage';
+  | 'petcage'
+  | 'waterwheel'
+  | 'gatehouse'
+  | 'cairn'
+  | 'furnace';
 
 export interface WorldProp {
   id: string;

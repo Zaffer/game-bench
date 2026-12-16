@@ -15,6 +15,10 @@ import { createEnemy } from '../world/worldGen';
 let aiProjSeq = 1;
 const bossIntroSpoken = new Set<string>();
 
+export function resetBossIntroState(): void {
+  bossIntroSpoken.clear();
+}
+
 export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
   const squadAggressors = new Map<string, number>();
   for (const e of ctx.enemies) {
@@ -409,6 +413,17 @@ function steerWithWallAvoidance(
   dir = normalize(dir.x + sepX, dir.y + sepY);
   const blockDefs = e.isRaider ? ctx.defenseNodes : undefined;
 
+  // Invalidate stale A* path cache whenever the moving target shifts > 2.2 tiles from cached goal!
+  if (
+    e.pathCache &&
+    e.pathCache.length > 0 &&
+    e.pathGoalX !== undefined &&
+    e.pathGoalY !== undefined &&
+    dist(tx, ty, e.pathGoalX, e.pathGoalY) > 2.2
+  ) {
+    e.pathCache = [];
+  }
+
   // Use cached A* waypoints when navigating around fortress walls, cottages, or Crucible pillars!
   if (e.pathCache && e.pathCache.length > 0) {
     const wp = e.pathCache[0];
@@ -428,6 +443,8 @@ function steerWithWallAvoidance(
     const path = findGridPath(ctx.navGrid, e.x, e.y, tx, ty, { ignoreBarricades: !e.isRaider, maxNodes: 260 });
     if (path.length > 0) {
       e.pathCache = path;
+      e.pathGoalX = tx;
+      e.pathGoalY = ty;
       const wp = path[0];
       const pDir = normalize(wp.x - e.x, wp.y - e.y);
       if (moveWithCollisions(ctx.tiles, ctx.props, e, pDir.x * speed * dt, pDir.y * speed * dt, blockDefs)) return;
@@ -585,6 +602,7 @@ function updateBespokeBossAI(
   // Phase II transition with bespoke mechanics & bark!
   if (e.phase === 1 && e.hp <= e.maxHp * 0.55) {
     e.phase = 2;
+    ctx.audio.playBossPhaseSting();
     ctx.audio.playElement('explosion');
     ctx.onCameraShake(9.5);
     ctx.onHitstop(0.085);

@@ -447,7 +447,15 @@ export function updatePlayer(
   // ---- State Machine ----
   if (p.state === 'dash') {
     p.stateTimer -= dt;
+    const prevX = p.x;
+    const prevY = p.y;
     moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
+    // Multi-ghost Hades/HLD dash afterimage ribbon!
+    const lastGhost = p.dashTrail[p.dashTrail.length - 1];
+    if (!lastGhost || dist(lastGhost.x, lastGhost.y, prevX, prevY) > 0.42) {
+      p.dashTrail.push({ x: prevX, y: prevY, alpha: 0.72 });
+      if (p.dashTrail.length > 5) p.dashTrail.shift();
+    }
     if (p.runes.includes('cinder_step') && Math.random() < 0.45) {
       spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 1, 0.8, true);
     }
@@ -609,7 +617,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   const mult = (1 + upg * 0.22) * charmDmg;
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
-  ctx.audio.playSwing(0.68);
+  ctx.audio.playHeavyRelease();
   ctx.onCameraShake(6.5);
   ctx.onHitstop(0.055);
 
@@ -782,6 +790,7 @@ function executePlayerAttackHit(
       e.aiState !== 'windup';
 
     if (isShielded) {
+      ctx.audio.playGuardClank();
       damageEnemy(ctx, e, Math.round(finalDmg * 0.45), finalPoise * 0.85, el, kb.x * 1.4, kb.y * 1.4, p);
       ctx.texts.push({ x: e.x, y: e.y - 0.6, text: 'GUARDED', color: '#b5aebc', life: 0.65, maxLife: 0.65, scale: 0.85 });
     } else {
@@ -988,28 +997,27 @@ export function damageEnemy(
 ): void {
   if (e.hp <= 0) return;
 
-  // Landmark Puzzle -> Boss Armor / Veil Mechanics!
+  // Landmark Puzzle -> Boss Armor / Veil Mechanics (deduped so floating text NEVER spams!)
   let armorMult = 1.0;
   if (e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
     armorMult = 0.58;
-    if (Math.random() < 0.28) {
-      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SILT ARMOR (Turn 3 Valves!)', color: '#a7d962', life: 0.9, maxLife: 0.9, scale: 0.85 });
+    if (!ctx.texts.some((t) => t.text.includes('SILT ARMOR'))) {
+      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SILT ARMOR (Turn 3 Valves!)', color: '#a7d962', life: 1.1, maxLife: 1.1, scale: 0.88 });
     }
   } else if (e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
     armorMult = 0.58;
-    if (Math.random() < 0.28) {
-      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SPECTRAL VEIL (Light 3 Braziers!)', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 0.85 });
+    if (!ctx.texts.some((t) => t.text.includes('SPECTRAL VEIL'))) {
+      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SPECTRAL VEIL (Light 3 Braziers!)', color: '#96e8ff', life: 1.1, maxLife: 1.1, scale: 0.88 });
     }
   } else if (e.kind === 'boss_vesper') {
-    // BotW-style systemic story payoff: unresolved anomalies empower Vesper's Kiln Shield!
     const unresolved =
       (ctx.story.millPurified ? 0 : 1) +
       (ctx.story.thornwatchReclaimed ? 0 : 1) +
       (ctx.story.barrowUnlocked ? 0 : 1);
     if (unresolved > 0) {
       armorMult = Math.max(0.46, 1 - unresolved * 0.18);
-      if (Math.random() < 0.2) {
-        ctx.texts.push({ x: e.x, y: e.y - 1.1, text: `KILN WARD (${unresolved} Anomalies Left!)`, color: '#c86ef0', life: 0.9, maxLife: 0.9, scale: 0.85 });
+      if (!ctx.texts.some((t) => t.text.includes('KILN WARD'))) {
+        ctx.texts.push({ x: e.x, y: e.y - 1.1, text: `KILN WARD (${unresolved} Anomalies Left!)`, color: '#c86ef0', life: 1.1, maxLife: 1.1, scale: 0.88 });
       }
     }
     if (e.phase === 2 && (el === 'frost' || el === 'water')) {
@@ -1160,10 +1168,16 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
 
     for (let k = ctx.props.length - 1; k >= 0; k--) {
       const prop = ctx.props[k];
-      if ((prop.kind === 'oilbarrel' || prop.kind === 'crate') && dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
-        ctx.props.splice(k, 1);
-        if (prop.kind === 'oilbarrel') triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
-        else ctx.onCrateBroken(prop.x, prop.y);
+      if (!prop.solid) continue;
+      if (dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
+        if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
+          ctx.props.splice(k, 1);
+          if (prop.kind === 'oilbarrel') triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
+          else ctx.onCrateBroken(prop.x, prop.y);
+        } else {
+          // Solid cover pillars (Crucible Ring!), cottages, and trees physically block projectiles!
+          spawnBurstParticles(ctx.particles, pr.x, pr.y, '#dfd9e2', 6, 2.0, true);
+        }
         pr.life = 0;
         break;
       }

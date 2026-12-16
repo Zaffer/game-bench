@@ -352,6 +352,22 @@ export class GameUI {
       ? `<div class="world-interact-pill" style="left:${Math.round(Math.max(96, Math.min(window.innerWidth - 96, snap.interactPill.x)))}px;top:${Math.round(Math.max(safeMinY, Math.min(window.innerHeight - 90, snap.interactPill.y)))}px">${snap.interactPill.text}</div>`
       : '';
 
+    // Context-aware bottom-right diegetic hint (NEVER shows generic Oakhaven smoke hint inside PvP or Boss fights!)
+    let bottomHint = getDiegeticHint(snap.story);
+    if (snap.pvp.active) {
+      bottomHint = 'CRUCIBLE DUEL — Use stone pillars to block bolts, detonate oil barrels, and time directional Parries!';
+    } else if (snap.activeBoss) {
+      const bk = snap.activeBoss.kind;
+      bottomHint =
+        bk === 'boss_matriarch'
+          ? 'MIRE-MATRIARCH — Turn the 3 aqueduct sluice valves to strip Silt Armor; dodge green Silt Dive rings!'
+          : bk === 'boss_vaelen'
+            ? 'CAPTAIN VAELEN — Bait his Charge into bastion walls to stagger; break his golden Parry Stance with Heavy Charge!'
+            : bk === 'boss_revenant'
+              ? 'BARROW REVENANT — Light all 3 Ward Braziers to dispel Spectral Veil; dash clear of Frost-Pillar rings!'
+              : 'ARCHITECT VESPER — Dodge the Furnace Beam; quench his Phase II Overheated Shield with Frost or Water!';
+    }
+
     this.hudRoot.innerHTML = `
       <div class="hud-top-bar">
         <div class="hud-top-left">
@@ -399,7 +415,7 @@ export class GameUI {
             ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
           </div>
           <div class="hud-weapon-dock hud-key-legend" style="gap:7px;flex-wrap:wrap">
-            <span><span class="hud-key">${g('attack')}</span> Tap/Hold Heavy</span>
+            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">Shift+LMB</span> Heavy</span>
             <span><span class="hud-key">${g('dash')}</span> Dash</span>
             <span><span class="hud-key">${g('parry')}</span> Parry</span>
             <span><span class="hud-key">${g('skill')}</span> Skill</span>
@@ -407,7 +423,7 @@ export class GameUI {
             <span><span class="hud-key">${g('interact')}</span> Act</span>
           </div>
         </div>
-        <div class="hud-bottom-hint">${getDiegeticHint(snap.story)}</div>
+        <div class="hud-bottom-hint">${bottomHint}</div>
       </div>
     `;
 
@@ -425,9 +441,12 @@ export class GameUI {
     }
 
     if (snap.modal === 'title') {
+      const crestUrl = this.atlas.getPortraitUrl('prop_hearth_0');
       this.modalRoot.innerHTML = `
         <div class="title-backdrop">
           <div class="title-crest">
+            ${crestUrl ? `<img class="title-emblem" src="${crestUrl}" alt="Kindlefell Hearthfire Crest" />` : ''}
+            <div class="title-eyebrow">CHAPTER I · THE CRACKED KILN</div>
             <h1>KINDLEFELL</h1>
             <p class="title-subtitle">
               The ancient Kiln beneath the valley is cracking—rekindle Oakhaven's wards, uncover the Architect's betrayal, and survive the Ash-Tide alone or with friends.
@@ -570,12 +589,14 @@ export class GameUI {
           const upg = snap.inventory.weaponUpgrades[id] ?? 0;
           const costIron = 4 + upg * 4;
           const costEmb = 15 + upg * 12;
+          const curDmg = Math.round(w.damage * (1 + upg * 0.2));
+          const nextDmg = Math.round(w.damage * (1 + (upg + 1) * 0.2));
           const equipped = targetP.loadout.includes(id);
           return `<div class="item-card ${equipped ? 'active' : ''}">
             <div class="item-head-row">
               ${this.portraitHtml(`icon_${id}`)}
               <div style="flex:1;min-width:0">
-                <div class="item-title"><span style="color:${w.color}">${w.name} +${upg}</span><span>DMG ${Math.round(w.damage * (1 + upg * 0.2))}</span></div>
+                <div class="item-title"><span style="color:${w.color}">${w.name} +${upg}</span><span>DMG ${curDmg}${unlocked ? ` → <b style="color:var(--moss)">${nextDmg}</b>` : ''}</span></div>
                 <div class="item-desc">${w.desc}</div>
               </div>
             </div>
@@ -583,7 +604,7 @@ export class GameUI {
               ${
                 unlocked
                   ? `<button class="btn" data-equip="${id}">${equipped ? 'Equipped ✓' : 'Equip'}</button>
-                     <button class="btn btn-primary" data-upg="${id}">Temper ${costIron}⛏ ${costEmb}🔥</button>`
+                     <button class="btn btn-primary" data-upg="${id}">Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
                   : `<button class="btn btn-primary" data-upg="${id}">Forge Weapon (6⛏ 25🔥)</button>`
               }
             </div>
@@ -637,10 +658,10 @@ export class GameUI {
           <span>🌿 Herbs: <b>${snap.inventory.herbs}</b></span>
           <span>Runes: <b>${targetP.runes.length}/3</b></span>
         </div>
-        <h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap for Combo · Hold for Unique Charged Heavy!)</h3>
-        <div class="card-grid-2">${weps}</div>
+        <h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / Hold for Charged Heavy!)</h3>
+        <div class="card-grid-even">${weps}</div>
         <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Frontier Charms & Trinkets</h3>
-        <div class="card-grid-2">${charmsHtml}</div>
+        <div class="card-grid-even">${charmsHtml}</div>
         <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Transformative Skill Runes</h3>
         <div class="card-grid-2">${runes}</div>
       `
@@ -683,14 +704,16 @@ export class GameUI {
               </div>
             </div>
             ${
-              !pl.crop
-                ? `<div style="display:flex;gap:4px;flex-wrap:wrap">
-                    <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:sunberry">Sun-Berry 6🔥</button>
-                    <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:frostmint">Frost-Mint 8🔥</button>
-                    <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:emberroot">Ember-Root 10🔥</button>
-                    <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:ironwheat">Iron-Wheat 8🔥</button>
-                  </div>`
-                : ''
+              pl.growth >= 1
+                ? `<button class="btn btn-primary" data-harvest-one="1">Harvest ${CROPS[pl.crop!].name}</button>`
+                : !pl.crop
+                  ? `<div style="display:flex;gap:4px;flex-wrap:wrap">
+                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:sunberry">Sun-Berry 6🔥</button>
+                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:frostmint">Frost-Mint 8🔥</button>
+                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:emberroot">Ember-Root 10🔥</button>
+                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:ironwheat">Iron-Wheat 8🔥</button>
+                    </div>`
+                  : ''
             }
           </div>`;
         })
@@ -734,6 +757,9 @@ export class GameUI {
       });
       this.bind('#btn-water-all', () => this.actions.waterAllCrops());
       this.bind('#btn-harvest-all', () => this.actions.harvestAllCrops());
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-harvest-one]').forEach((b) => {
+        b.onclick = () => this.actions.harvestAllCrops();
+      });
       return;
     }
 
@@ -782,6 +808,7 @@ export class GameUI {
               </div>
             </div>
           </div>
+          <div style="text-align:center;font-size:11px;color:var(--muted)">Elemental Advantage: <b style="color:#ff9c2a">Flame</b> › <b style="color:#ffe27a">Storm</b> › <b style="color:#7cc9f5">Tide</b> › <b style="color:#ff9c2a">Flame</b></div>
           <div class="item-card">${pb.log.map((l) => `<div style="font-size:12px;color:var(--text)">• ${l}</div>`).join('')}</div>
           ${
             pb.finished
@@ -790,7 +817,7 @@ export class GameUI {
                 </div>`
               : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                   <button class="btn btn-primary" data-pb="strike">⚔ Quick Pounce (+28 Focus)</button>
-                  <button class="btn btn-primary" data-pb="element" style="border-color:${burstColor}">★ ${pb.petBurstName} (35 Focus)</button>
+                  <button class="btn ${pb.petFocus >= 35 ? 'btn-primary' : ''}" data-pb="element" ${pb.petFocus < 35 ? 'disabled style="opacity:0.48;cursor:not-allowed"' : `style="border-color:${burstColor}"`}>★ ${pb.petBurstName} (${pb.petFocus}/35 Focus)</button>
                   <button class="btn" data-pb="guard">◆ Bristle Guard (-65% DMG + Heal)</button>
                   <button class="btn" data-pb="cheer">♥ Warden Cheer (+Heal & +40% Next Hit)</button>
                 </div>
@@ -828,15 +855,17 @@ export class GameUI {
             </div>
             ${
               pet.unlocked
-                ? `<div style="display:flex;gap:4px;flex-wrap:wrap">
-                    <button class="btn" data-pet="${pet.id}:pet">♥ Pet</button>
-                    <button class="btn" data-pet="${pet.id}:feed">🍓 Feed</button>
-                    <button class="btn" data-pet="${pet.id}:train_pow">+POW 8🔥</button>
-                    <button class="btn" data-pet="${pet.id}:train_agi">+AGI 8🔥</button>
-                    <button class="btn" data-pet="${pet.id}:train_foc">+FOC 8🔥</button>
-                    <button class="btn btn-primary" data-pet="${pet.id}:spar">⚔ Enter Beast Sparring</button>
-                    <button class="btn" data-pet="${pet.id}:activate">${pet.active ? 'Active ✓' : 'Follow Me'}</button>
+                ? `<div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button class="btn btn-primary" data-pet="${pet.id}:spar">⚔ Beast Sparring</button>
+                    <button class="btn" data-pet="${pet.id}:activate">${pet.active ? 'Following ✓' : 'Follow Me'}</button>
                     <button class="btn" data-pet="${pet.id}:station">${pet.stationedAtBase ? 'Guarding ✓' : 'Guard Base'}</button>
+                  </div>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap">
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:pet">♥ Pet</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:feed">🍓 Feed</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_pow">+POW 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_agi">+AGI 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_foc">+FOC 8🔥</button>
                   </div>`
                 : `<button class="btn btn-primary" data-pet="${pet.id}:adopt">Befriend (35🔥 or Free Cage in Valley)</button>`
             }
@@ -852,7 +881,7 @@ export class GameUI {
           <span>🔥 Embers: <b>${snap.inventory.embers}</b></span>
           <span>Press <b>[C]</b> in the world to pet your companion, or rescue caged beasts in the Mill & Bastion!</span>
         </div>
-        <div class="card-grid-2">${petCards}</div>
+        <div class="card-grid-even">${petCards}</div>
       `
       );
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pet]').forEach((b) => {
@@ -916,15 +945,15 @@ export class GameUI {
       };
       const blueprintNodes = snap.defenseNodes
         .map((n) => {
-          const sx = Math.round(160 + (n.x - 64) * 9.5);
-          const sy = Math.round(92 + (n.y - 64) * 5.8);
+          const sx = Math.round(230 + (n.x - 64) * 11.2);
+          const sy = Math.round(98 + (n.y - 64) * 5.2);
           const sel = n.id === targetNode.id;
           const info = n.kind ? kindCode[n.kind] : { ch: '+', col: '#7d7588' };
           const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 7.5) : 0;
           return `
             ${rng > 0 ? `<circle cx="${sx}" cy="${sy}" r="${rng}" fill="none" stroke="${info.col}" stroke-opacity="0.24" stroke-dasharray="3 3" />` : ''}
             <g class="bp-node" data-sel-node="${n.id}" style="cursor:pointer">
-              <circle cx="${sx}" cy="${sy}" r="${sel ? 11 : 9}" fill="${n.kind ? '#2b2238' : '#181321'}" stroke="${sel ? '#ffe07d' : info.col}" stroke-width="${sel ? 2.5 : 1.5}" />
+              <circle cx="${sx}" cy="${sy}" r="${sel ? 12 : 9.5}" fill="${n.kind ? '#2b2238' : '#181321'}" stroke="${sel ? '#ffe07d' : info.col}" stroke-width="${sel ? 2.5 : 1.5}" />
               <text x="${sx}" y="${sy + 3.5}" text-anchor="middle" fill="${sel ? '#ffe07d' : info.col}" font-size="10" font-family="monospace" font-weight="800">${info.ch}</text>
             </g>`;
         })
@@ -932,21 +961,21 @@ export class GameUI {
 
       const blueprintHtml = `
         <div class="defense-blueprint">
-          <svg viewBox="0 0 320 184" width="100%" height="154" aria-label="Oakhaven Defense Blueprint">
-            <rect x="2" y="2" width="316" height="180" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
-            <line x1="160" y1="8" x2="160" y2="176" stroke="#2c2438" stroke-dasharray="4 4" />
-            <line x1="16" y1="92" x2="304" y2="92" stroke="#2c2438" stroke-dasharray="4 4" />
-            <!-- Incoming Raid Approach Arrows -->
-            <text x="16" y="22" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">↘ NW MILL RAID</text>
-            <text x="224" y="22" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">NE KEEP RAID ↙</text>
-            <text x="16" y="170" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">↗ SW BARROW</text>
-            <text x="234" y="170" fill="#eb6c75" font-size="9" font-family="monospace" font-weight="700">SE KILN ↖</text>
-            <!-- Central Oakhaven Hearthfire -->
-            <circle cx="160" cy="92" r="14" fill="rgba(255,156,42,0.2)" stroke="#ff9c2a" stroke-width="2" />
-            <text x="160" y="95.5" text-anchor="middle" fill="#ffe27a" font-size="9" font-family="monospace" font-weight="800">HEARTH</text>
+          <svg viewBox="0 0 460 196" width="100%" height="148" aria-label="Oakhaven Defense Blueprint">
+            <rect x="2" y="2" width="456" height="192" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
+            <line x1="230" y1="8" x2="230" y2="188" stroke="#2c2438" stroke-dasharray="4 4" />
+            <line x1="16" y1="98" x2="444" y2="98" stroke="#2c2438" stroke-dasharray="4 4" />
+            <!-- Corner Incoming Raid Arrows (ZERO overlap with turret posts!) -->
+            <text x="14" y="20" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">↘ NW MILL APPROACH</text>
+            <text x="320" y="20" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">NE BASTION RAID ↙</text>
+            <text x="14" y="182" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">↗ SW BARROW PATH</text>
+            <text x="336" y="182" fill="#eb6c75" font-size="10" font-family="monospace" font-weight="700">SE KILN GATE ↖</text>
+            <!-- Wide Central Oakhaven Hearthfire Ring (text fits cleanly inside!) -->
+            <circle cx="230" cy="98" r="23" fill="rgba(255,156,42,0.18)" stroke="#ff9c2a" stroke-width="2" />
+            <text x="230" y="101.5" text-anchor="middle" fill="#ffe27a" font-size="9.5" font-family="monospace" font-weight="800">HEARTH</text>
             ${blueprintNodes}
           </svg>
-          <div style="font-size:11px;color:var(--muted);text-align:center">Click any post on the tactical blueprint (or list below) · Selected: <b style="color:var(--gold)">${targetNode.label}</b></div>
+          <div style="font-size:11px;color:var(--muted);text-align:center">Click any post on the blueprint · Selected: <b style="color:var(--gold)">${targetNode.label}</b></div>
         </div>
       `;
 
@@ -961,15 +990,15 @@ export class GameUI {
           <span>Hearth HP: <b>${Math.round(snap.hearthHp)}/${snap.hearthMaxHp}</b></span>
           <span>Posts: <b>${snap.defenseNodes.filter((n) => n.kind).length}/${snap.defenseNodes.length}</b></span>
         </div>
+        <div class="sticky-action-bar">
+          <button class="btn btn-primary" id="btn-start-siege">${snap.story.siegeCleared ? '⚔ Sound Horn — Endless Siege Wave!' : '⚔ Sound Horn — Begin Dusk-Tide Siege!'}</button>
+          <button class="btn" id="btn-repair-def">Repair All (10 Wood)</button>
+          <button class="btn" id="btn-reinforce-def">Fortify Barricades +60% HP (1 Wheat)</button>
+        </div>
         ${blueprintHtml}
         <div style="display:flex;gap:5px;flex-wrap:wrap">${nodeSummary}</div>
         ${manageBuiltHtml}
         <div class="card-grid-2">${buildOptions}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-          <button class="btn" id="btn-repair-def">Repair Structures & Hearth (10 Wood)</button>
-          <button class="btn" id="btn-reinforce-def">Fortify Barricades +60% HP (1 Iron-Wheat)</button>
-          <button class="btn btn-primary" id="btn-start-siege">${snap.story.siegeCleared ? 'Sound Horn — Endless Siege Wave!' : 'Sound Horn — Begin Dusk-Tide Siege!'}</button>
-        </div>
       `
       );
       this.modalRoot.querySelectorAll<HTMLElement>('[data-sel-node]').forEach((b) => {
@@ -1083,23 +1112,24 @@ export class GameUI {
         `
         <div class="stat-bar">
           <span>Turn: <b style="color:${m.turn === 0 ? '#7db0eb' : '#eb6c75'}">${m.finished ? (m.winner === 0 ? 'VICTORY!' : m.winner === 1 ? 'DEFEAT' : 'DRAW') : m.turn === 0 ? 'Player 1' : m.opponentName}</b></span>
-          <span>${m.lastComboText}</span>
+          <span style="color:var(--gold)">${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
-          <div class="sigil-hand"><b style="color:#7db0eb">P1 Hand</b>${renderHand(0)}</div>
+          <div class="sigil-hand"><b style="color:#7db0eb">Your Slates</b>${renderHand(0)}</div>
           <div class="sigil-board">${cellsHtml}</div>
           <div class="sigil-hand"><b style="color:#eb6c75">${m.opponentName}</b>${renderHand(1)}</div>
         </div>
         ${
           m.finished
             ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:6px">
-                ${m.rewardCardId ? `<span style="color:var(--gold);font-weight:700;align-self:center">Won Slate: ${getCardById(m.rewardCardId).name}!</span>` : ''}
+                ${m.rewardCardId ? `<span style="color:var(--gold);font-weight:700;align-self:center">★ Claimed Prize Slate: ${getCardById(m.rewardCardId).name}!</span>` : ''}
                 <button class="btn btn-primary" id="cg-rematch">Play Again</button>
                 <button class="btn" id="cg-back">Back to Deck</button>
               </div>`
             : `<div style="text-align:center"><button class="btn" id="cg-back">Return to Deck</button></div>`
         }
-      `
+      `,
+        true
       );
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach((b) => {
         const [side, hi] = b.dataset.hand!.split(':').map(Number);
@@ -1183,8 +1213,8 @@ export class GameUI {
           </div>
         </div>
         <div class="item-card">
-          <div class="item-title">Online Co-op & PvP (Host-Authoritative WebRTC P2P)</div>
-          <div class="item-desc">Host syncs enemies, boss HP, combat damage, Hearth HP, and story flags over WebRTC (prefixed <code>kindlefell:</code>).</div>
+          <div class="item-title">Online Co-op & PvP (Peer-to-Peer WebRTC)</div>
+          <div class="item-desc">Share a room code with friends to play co-op or Crucible PvP directly in Chrome—no server account needed.</div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
             <input type="text" id="webrtc-code" value="${snap.net.roomCode || 'HEARTH-404'}" maxlength="16" style="width:150px" />
             <button class="btn btn-primary" id="webrtc-host">Host Room</button>
@@ -1436,12 +1466,14 @@ export class GameUI {
       ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
+      // Offset Oakhaven Outpost label cleanly ABOVE its pin so it never overlaps the white player marker!
+      const labelY = lm.id === 'oakhaven' ? ly - 13 : ly + 16;
       ctx.font = 'bold 10px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#18100d';
-      ctx.fillText(lm.name, lx + 1, ly + 17);
+      ctx.fillText(lm.name, lx + 1, labelY + 1);
       ctx.fillStyle = '#fff3d4';
-      ctx.fillText(lm.name, lx, ly + 16);
+      ctx.fillText(lm.name, lx, labelY);
     }
 
     for (const p of snap.players) {

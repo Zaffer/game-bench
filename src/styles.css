@@ -719,6 +719,55 @@ body,
   display: block;
 }
 
+/* ---- Balanced 2x2 Grids (ZERO awkward orphan cards!), Title Crest & Sticky Siege Bar ---- */
+.card-grid-even {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.sticky-action-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  background: rgba(20, 15, 28, 0.92);
+  border: 1px solid var(--border-hi);
+  border-radius: 4px;
+}
+.title-emblem {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 18px rgba(255, 166, 62, 0.65));
+  margin: 0 auto 4px;
+  display: block;
+}
+.title-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+@keyframes sigilFlip3D {
+  0% { transform: rotateY(0deg) scale(1); }
+  50% { transform: rotateY(90deg) scale(1.08); }
+  100% { transform: rotateY(0deg) scale(1); }
+}
+.sigil-cell.flipped {
+  animation: sigilFlip3D 0.36s ease-out;
+}
+@keyframes petLunge {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(10px) scale(1.06); }
+  100% { transform: translateX(0); }
+}
+.pet-fighter.flash {
+  animation: petLunge 0.28s ease-out;
+}
+
 /* ---- Interactive Oakhaven Defense Blueprint & Sigil Mini-Ranks ---- */
 .defense-blueprint {
   background: #14101c;

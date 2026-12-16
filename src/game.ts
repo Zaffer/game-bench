@@ -812,6 +812,8 @@ export class KindlefellGame {
         rp.facingY = snap.facingY;
         rp.hp = snap.hp;
         rp.maxHp = snap.maxHp;
+        rp.state = snap.state as PlayerEntity['state'];
+        rp.weaponIndex = snap.weaponIndex;
         rp.team = snap.team;
       }
     }
@@ -1090,6 +1092,16 @@ export class KindlefellGame {
     avgY /= this.players.length;
     this.cameraX = lerp(this.cameraX, avgX, Math.min(1, dt * 8));
     this.cameraY = lerp(this.cameraY, avgY, Math.min(1, dt * 8));
+
+    // Dynamic Couch Co-op Camera Zoom (smoothly zooms out up to 0.84x when Wardens spread out!)
+    if (this.players.length > 1) {
+      let maxSpread = 0;
+      for (const p of this.players) maxSpread = Math.max(maxSpread, dist(p.x, p.y, avgX, avgY));
+      const targetZoom = maxSpread > 5.5 ? clamp(1 - (maxSpread - 5.5) * 0.028, 0.84, 1.0) : 1.0;
+      this.cameraZoom = lerp(this.cameraZoom, targetZoom, Math.min(1, dt * 4));
+    } else {
+      this.cameraZoom = lerp(this.cameraZoom, 1.0, Math.min(1, dt * 5));
+    }
 
     if (this.players.length > 1) {
       for (const p of this.players) {
@@ -2030,6 +2042,8 @@ export class KindlefellGame {
       landmarks: this.world.landmarks,
       story: this.story,
       pvpActive: this.pvp.active,
+      hideWorldOverlays: this.modal === 'title' || this.modal === 'cards' || this.modal === 'ending',
+      currentBiome: biome,
       cameraX: this.cameraX,
       cameraY: this.cameraY,
       cameraZoom: this.cameraZoom,
@@ -2057,7 +2071,7 @@ export class KindlefellGame {
     this.ui.render({
       modal: this.modal,
       hasSave: this.hasSave,
-      biomeTitle: biomeNames[biome] ?? 'Kindlefell Valley',
+      biomeTitle: this.pvp.active ? 'Crucible Stone Ring' : biomeNames[biome] ?? 'Kindlefell Valley',
       timeOfDayLabel: tod,
       players: this.players,
       selectedForgeSlot: this.selectedForgeSlot,

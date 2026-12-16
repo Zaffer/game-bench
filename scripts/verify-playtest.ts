@@ -82,18 +82,25 @@ try {
   const s0 = await page.evaluate(() => (window as any).KINDLEFELL.getState());
   console.log('[playtest] Title state:', s0.screen, 'FPS:', s0.fps);
 
-  // 2. Start Game -> Oakhaven Outpost (verify seamless terrain, handcrafted NPCs, non-zero initial save!)
+  // 2. Start Game -> Oakhaven Outpost
   await page.evaluate(() => (window as any).KINDLEFELL.startGame());
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(OUT_DIR, '02_oakhaven.png') });
-  // Also capture iconic Promo Screen 1 (1280x720 JPEG): Warm Oakhaven Hearth + Co-op Wardens + Pets!
+  // Compose iconic Promo Screen 1 (1280x720): Cozy Oakhaven Hearth + Co-op Wardens + Pets + 3D Cottage (ZERO toast clutter!)
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
+    k.moveTo(65.8, 65.5);
+  });
+  // Wait cleanly for drop-in toast (3.2s) to fade out, then pet Pippin for pink heart delight!
+  await page.waitForTimeout(3500);
+  await page.evaluate(() => {
+    const k = (window as any).KINDLEFELL;
+    k.stopMove();
     k.action('pet');
   });
-  await page.waitForTimeout(350);
-  await page.screenshot({ path: join(PROMO_DIR, 'screen1.jpg'), type: 'jpeg', quality: 92 });
+  await page.waitForTimeout(260);
+  await page.screenshot({ path: join(PROMO_DIR, 'screen1.jpg'), type: 'jpeg', quality: 93 });
 
   const desktopTouchVisible = await page.evaluate(() => {
     const el = document.getElementById('touch-root');
@@ -102,46 +109,53 @@ try {
     return cs.display !== 'none' && el.classList.contains('visible');
   });
 
-  // 3. Test Real A* Navigation Out of Oakhaven into Live Birchwoods Combat!
-  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(64, 84));
-  await page.waitForTimeout(3400);
+  // 3. Test Real A* Navigation South into Amber Birchwoods -> Live Squad Combat!
+  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(62, 92));
+  for (let step = 0; step < 24; step++) {
+    await page.waitForTimeout(450);
+    const st = await page.evaluate(() => (window as any).KINDLEFELL.getState());
+    if (st.biome === 'birchwoods' && st.players[0].y > 82 && st.nearbyEnemies.length > 0 && st.nearbyEnemies[0].dist < 7) break;
+  }
   const birchTarget = await page.evaluate(() => {
     const st = (window as any).KINDLEFELL.getState();
     const e = st.nearbyEnemies[0];
     if (e) (window as any).KINDLEFELL.moveTo(e.x, e.y);
     return e ?? null;
   });
-  if (birchTarget) await page.waitForTimeout(1200);
+  if (birchTarget) await page.waitForTimeout(850);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(180);
+  await page.waitForTimeout(140);
   await page.evaluate(() => (window as any).KINDLEFELL.action('dash'));
-  await page.waitForTimeout(90);
+  await page.waitForTimeout(110);
   await page.screenshot({ path: join(OUT_DIR, '03_birchwoods_action.png') });
 
-  // 4. Test Crucible Stone Ring Co-op PvP Duel vs Parry-Knight Ser Aldric -> Promo Screen 3!
+  // 4. Test Crucible Stone Ring Co-op PvP Duel vs Parry-Knight Ser Aldric -> Live Mid-Clash Promo Screen 3!
   await page.evaluate(() => (window as any).KINDLEFELL.startPvpDuel('champ_aldric'));
   await page.waitForTimeout(2100);
   const pvpCheck = await page.evaluate(() => {
     const st = (window as any).KINDLEFELL.getState();
-    const p1 = st.players[0];
     const p2 = st.players[1];
     const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
     const p2DistToAldric = p2 && aldric ? Math.hypot(p2.x - aldric.x, p2.y - aldric.y) : -1;
+    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.2, aldric.y);
     return { playerCount: st.players.length, p2DistToAldric };
   });
+  // Wait for P1 to close distance & let 'FIGHT!' toast fade cleanly, then clash mid-slash + fire wave!
+  await page.waitForTimeout(1400);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
+    k.stopMove();
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(160);
+  await page.waitForTimeout(140);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
-  await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 92 });
+  await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 93 });
 
   // Leave Crucible PvP cleanly via the real Pause modal button!
   await page.evaluate(() => (window as any).KINDLEFELL.openModal('pause'));

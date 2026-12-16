@@ -250,12 +250,13 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
   }
   if (comboFlips > 0) tags.push(`COMBO ×${comboFlips}!`);
 
+  const actorName = owner === 0 ? 'You' : match.opponentName;
   match.lastComboText =
     tags.length > 0
-      ? `${tags.join(' ')} Flipped ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
+      ? `${tags.join(' ')} ${actorName} flipped ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
       : toFlip.size > 0
-        ? `Captured ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
-        : `${card.name} placed.`;
+        ? `${actorName} captured ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`
+        : `${actorName} placed ${card.name}.`;
 
   const filled = match.board.every((c) => c.card !== null);
   if (filled) {
