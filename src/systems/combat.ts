@@ -55,6 +55,8 @@ export interface CombatContext {
   inventory: InventoryState;
   story: StoryState;
   audio: AudioEngine;
+  cameraX: number;
+  cameraY: number;
   friendlyFire: boolean;
   damageNumbers: boolean;
   onCameraShake: (amount: number) => void;
@@ -70,6 +72,10 @@ export interface CombatContext {
 }
 
 let projSeq = 1;
+
+export function stereoPan(ctx: CombatContext, x: number, y: number): number {
+  return clamp(((x - ctx.cameraX) - (y - ctx.cameraY)) * 0.085, -0.82, 0.82);
+}
 
 export function createPlayer(slot: number, name: string, x: number, y: number, isRemote = false): PlayerEntity {
   return {
@@ -180,6 +186,44 @@ export function moveWithCollisions(
   return false;
 }
 
+export function separateActors(ctx: CombatContext, dt: number): void {
+  const pushRate = Math.min(1, dt * 10);
+  // Soft Player <-> Player separation so co-op Wardens never fuse into one overlapping sprite!
+  for (let i = 0; i < ctx.players.length; i++) {
+    const a = ctx.players[i];
+    if (a.state === 'downed') continue;
+    for (let j = i + 1; j < ctx.players.length; j++) {
+      const b = ctx.players[j];
+      if (b.state === 'downed') continue;
+      const d = dist(a.x, a.y, b.x, b.y);
+      const minD = 0.92;
+      if (d < minD && d > 0.001) {
+        const nx = (a.x - b.x) / d;
+        const ny = (a.y - b.y) / d;
+        const push = (minD - d) * 0.5 * pushRate;
+        moveWithCollisions(ctx.tiles, ctx.props, a, nx * push, ny * push);
+        moveWithCollisions(ctx.tiles, ctx.props, b, -nx * push, -ny * push);
+      }
+    }
+  }
+  // Soft Player <-> Enemy/Boss separation so P1 & Ser Aldric / bosses keep crisp silhouettes!
+  for (const p of ctx.players) {
+    if (p.state === 'downed' || p.state === 'dash') continue;
+    for (const e of ctx.enemies) {
+      if (e.hp <= 0) continue;
+      const minD = 0.55 + e.radius;
+      const d = dist(p.x, p.y, e.x, e.y);
+      if (d < minD && d > 0.001) {
+        const nx = (p.x - e.x) / d;
+        const ny = (p.y - e.y) / d;
+        const push = (minD - d) * 0.55 * pushRate;
+        moveWithCollisions(ctx.tiles, ctx.props, p, nx * push, ny * push);
+        if (!e.isBoss) moveWithCollisions(ctx.tiles, ctx.props, e, -nx * push * 0.5, -ny * push * 0.5);
+      }
+    }
+  }
+}
+
 export function spawnBurstParticles(
   particles: Particle[],
   x: number,
@@ -236,8 +280,13 @@ export function updatePlayer(
     if (p.dashTrail[i].alpha <= 0) p.dashTrail.splice(i, 1);
   }
 
-  // Visible Hold-Charge Heavy Stance ratio (0..1)
+  // Visible Hold-Charge Heavy Stance ratio (0..1) + Crisp Charge-Ready Bell Chime!
+  const prevCharge = p.chargeRatio;
   p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.24 ? clamp((input.attackChargeTime - 0.24) / 0.35, 0.15, 1) : 0;
+  if (prevCharge < 0.95 && p.chargeRatio >= 0.95) {
+    ctx.audio.playChargeReady(stereoPan(ctx, p.x, p.y));
+    spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 6, 1.5, true);
+  }
 
   if (p.state === 'downed') {
     const livingAllies = ctx.players.filter((o) => o.id !== p.id && o.team === p.team && o.state !== 'downed');
@@ -363,7 +412,7 @@ export function updatePlayer(
       p.facingX = moveDir.x;
       p.facingY = moveDir.y;
     }
-    ctx.audio.playSwing(1.35);
+    ctx.audio.playSwing(1.35, stereoPan(ctx, p.x, p.y));
     return;
   }
 
@@ -440,7 +489,7 @@ export function updatePlayer(
       p.vx = p.facingX * lunge;
       p.vy = p.facingY * lunge;
     }
-    ctx.audio.playSwing(isFinisher ? 0.8 : 1.0 + p.comboStep * 0.08);
+    ctx.audio.playSwing(isFinisher ? 0.8 : 1.0 + p.comboStep * 0.08, stereoPan(ctx, p.x, p.y));
     return;
   }
 
@@ -617,7 +666,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   const mult = (1 + upg * 0.22) * charmDmg;
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
-  ctx.audio.playHeavyRelease();
+  ctx.audio.playHeavyRelease(stereoPan(ctx, p.x, p.y));
   ctx.onCameraShake(6.5);
   ctx.onHitstop(0.055);
 
@@ -790,7 +839,7 @@ function executePlayerAttackHit(
       e.aiState !== 'windup';
 
     if (isShielded) {
-      ctx.audio.playGuardClank();
+      ctx.audio.playGuardClank(stereoPan(ctx, e.x, e.y));
       damageEnemy(ctx, e, Math.round(finalDmg * 0.45), finalPoise * 0.85, el, kb.x * 1.4, kb.y * 1.4, p);
       ctx.texts.push({ x: e.x, y: e.y - 0.6, text: 'GUARDED', color: '#b5aebc', life: 0.65, maxLife: 0.65, scale: 0.85 });
     } else {
@@ -840,7 +889,7 @@ function executePlayerAttackHit(
   if (landed) {
     const energyGain = (isFinisher ? 18 : 11) * (p.charm === 'charm_ember' ? 1.35 : 1);
     p.energy = Math.min(100, p.energy + energyGain);
-    ctx.audio.playHit(isFinisher);
+    ctx.audio.playHit(isFinisher, stereoPan(ctx, p.x, p.y));
     ctx.onHitstop(isFinisher ? 0.068 : 0.038);
     ctx.onCameraShake(isFinisher ? 5.8 : 2.8);
     ctx.onRumble(p.slot, isFinisher ? 0.65 : 0.25, isFinisher ? 0.45 : 0.2, isFinisher ? 110 : 55);
@@ -997,18 +1046,12 @@ export function damageEnemy(
 ): void {
   if (e.hp <= 0) return;
 
-  // Landmark Puzzle -> Boss Armor / Veil Mechanics (deduped so floating text NEVER spams!)
+  // Landmark Puzzle -> Boss Armor / Veil Mechanics (displayed cleanly as Boss HP Bar pills + in-world shields — ZERO text pileup!)
   let armorMult = 1.0;
   if (e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
     armorMult = 0.58;
-    if (!ctx.texts.some((t) => t.text.includes('SILT ARMOR'))) {
-      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SILT ARMOR (Turn 3 Valves!)', color: '#a7d962', life: 1.1, maxLife: 1.1, scale: 0.88 });
-    }
   } else if (e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
     armorMult = 0.58;
-    if (!ctx.texts.some((t) => t.text.includes('SPECTRAL VEIL'))) {
-      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SPECTRAL VEIL (Light 3 Braziers!)', color: '#96e8ff', life: 1.1, maxLife: 1.1, scale: 0.88 });
-    }
   } else if (e.kind === 'boss_vesper') {
     const unresolved =
       (ctx.story.millPurified ? 0 : 1) +
@@ -1016,9 +1059,6 @@ export function damageEnemy(
       (ctx.story.barrowUnlocked ? 0 : 1);
     if (unresolved > 0) {
       armorMult = Math.max(0.46, 1 - unresolved * 0.18);
-      if (!ctx.texts.some((t) => t.text.includes('KILN WARD'))) {
-        ctx.texts.push({ x: e.x, y: e.y - 1.1, text: `KILN WARD (${unresolved} Anomalies Left!)`, color: '#c86ef0', life: 1.1, maxLife: 1.1, scale: 0.88 });
-      }
     }
     if (e.phase === 2 && (el === 'frost' || el === 'water')) {
       armorMult *= 1.45;
@@ -1065,15 +1105,20 @@ export function damageEnemy(
   }
 
   if (ctx.damageNumbers) {
-    ctx.texts.push({
-      x: e.x + (Math.random() - 0.5) * 0.4,
-      y: e.y - 0.55,
-      text: `${finalDmg}`,
-      color: el === 'fire' ? '#ff9c2a' : el === 'lightning' ? '#96e8ff' : el === 'frost' ? '#b0dbf5' : '#fff8e8',
-      life: 0.65,
-      maxLife: 0.65,
-      scale: finalDmg >= 38 ? 1.15 : 0.92,
-    });
+    const crowded =
+      finalDmg <= 8 &&
+      ctx.texts.some((t) => Math.abs(t.x - e.x) < 1.1 && Math.abs(t.y - (e.y - 0.55)) < 1.1 && t.life > 0.35);
+    if (!crowded) {
+      ctx.texts.push({
+        x: e.x + (Math.random() - 0.5) * 0.75,
+        y: e.y - 0.55 - (Math.random() * 0.2),
+        text: `${finalDmg}`,
+        color: el === 'fire' ? '#ff9c2a' : el === 'lightning' ? '#96e8ff' : el === 'frost' ? '#b0dbf5' : '#fff8e8',
+        life: 0.62,
+        maxLife: 0.62,
+        scale: finalDmg >= 38 ? 1.15 : 0.92,
+      });
+    }
   }
 
   spawnBurstParticles(
@@ -1089,10 +1134,14 @@ export function damageEnemy(
 
   if (e.hp <= 0) {
     e.hp = 0;
-    if (attacker) {
-      attacker.kills++;
-      if (attacker.runes.includes('vampiric_ember')) healCoopAllies(ctx, attacker, 12);
+    // Credit party kill count even for DoT, Pet, and Defense Turret kills!
+    const credit = attacker ?? ctx.players[0] ?? null;
+    if (credit) {
+      credit.kills++;
+      if (attacker && attacker.runes.includes('vampiric_ember')) healCoopAllies(ctx, attacker, 12);
     }
+    // Crisp ember/ash death dissolve burst!
+    spawnBurstParticles(ctx.particles, e.x, e.y, e.isBoss ? '#ffe27a' : '#d6534a', e.isBoss ? 36 : 16, 3.6, true);
     ctx.onEnemyKilled(e, attacker);
   }
 }

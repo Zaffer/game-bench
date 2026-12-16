@@ -78,6 +78,8 @@ export class IsoRenderer {
 
   vw = 480;
   vh = 270;
+  private baseVw = 480;
+  private baseVh = 270;
   scale = 2;
   private ambientLeaves: Array<{ x: number; y: number; vx: number; vy: number; color: string; size: number }> = [];
   private fireflies: Array<{ x: number; y: number; phase: number; speed: number }> = [];
@@ -126,8 +128,10 @@ export class IsoRenderer {
 
     const targetH = mode === 'wide' ? 320 : mode === 'crisp' ? 240 : cssH < 520 ? 235 : 270;
     this.scale = Math.max(1, Math.round(this.canvas.height / targetH));
-    this.vw = Math.max(240, Math.ceil(this.canvas.width / this.scale));
-    this.vh = Math.max(180, Math.ceil(this.canvas.height / this.scale));
+    this.baseVw = Math.max(240, Math.ceil(this.canvas.width / this.scale));
+    this.baseVh = Math.max(180, Math.ceil(this.canvas.height / this.scale));
+    this.vw = this.baseVw;
+    this.vh = this.baseVh;
 
     for (const buf of [this.sceneCanvas, this.emCanvas, this.lightCanvas]) {
       buf.width = this.vw;
@@ -161,6 +165,21 @@ export class IsoRenderer {
 
   render(st: RenderState): void {
     if (!this.atlas.ready || !this.atlas.diffuse) return;
+    // True Borderless Dynamic Co-op Camera Zoom (expands visible viewport — ZERO black letterbox bars!)
+    const zoom = clamp(st.cameraZoom || 1, 0.82, 1.0);
+    const targetVw = Math.round(this.baseVw / zoom);
+    const targetVh = Math.round(this.baseVh / zoom);
+    if (Math.abs(targetVw - this.vw) >= 4 || Math.abs(targetVh - this.vh) >= 4) {
+      this.vw = targetVw;
+      this.vh = targetVh;
+      for (const buf of [this.sceneCanvas, this.emCanvas, this.lightCanvas]) {
+        buf.width = this.vw;
+        buf.height = this.vh;
+      }
+      this.sceneCtx.imageSmoothingEnabled = false;
+      this.emCtx.imageSmoothingEnabled = false;
+    }
+
     const sctx = this.sceneCtx;
     const ectx = this.emCtx;
     const { vw, vh } = this;
@@ -586,13 +605,17 @@ export class IsoRenderer {
       drawList.push({
         depth: l.x + l.y,
         draw: (c, em) => {
-          this.drawContactShadow(c, sx, sy, 4, 2);
-          c.fillStyle = '#120e17';
-          c.fillRect(sx - 3, sy - 7 + bob, 6, 6);
-          c.fillStyle = col;
-          c.fillRect(sx - 2, sy - 6 + bob, 4, 4);
-          em.fillStyle = col;
-          em.fillRect(sx - 2, sy - 6 + bob, 4, 4);
+          this.drawContactShadow(c, sx, sy, 5, 2);
+          const sp = `loot_${l.kind}`;
+          if (this.atlas.get(sp)) {
+            this.drawSprite(c, sp, sx, sy + bob);
+            this.drawEmissive(em, sp, sx, sy + bob);
+          } else {
+            c.fillStyle = col;
+            c.fillRect(sx - 2, sy - 6 + bob, 4, 4);
+            em.fillStyle = col;
+            em.fillRect(sx - 2, sy - 6 + bob, 4, 4);
+          }
         },
       });
     }
@@ -747,21 +770,76 @@ export class IsoRenderer {
         depth: e.x + e.y,
         draw: (c, em) => {
           this.drawContactShadow(c, sx, sy, shR, Math.round(shR * 0.44));
-          this.drawSprite(c, sp, sx, sy, e.hurtFlash > 0);
-          this.drawEmissive(em, sp, sx, sy);
-          const topY = sy - (e.isBoss ? 60 : e.kind === 'brute' ? 46 : 38);
+          // Silhouette animation offsets for windup lean-back & stagger wobble!
+          const poseX = e.aiState === 'staggered' ? Math.round(Math.sin(st.time * 38) * 1.8) : 0;
+          const poseY = e.aiState === 'windup' ? -2 : 0;
+
+          // Boss Phase II pulsing ground aura ring!
+          if (e.isBoss && e.phase === 2) {
+            const pCol = e.kind === 'boss_revenant' ? '#8ad8ff' : e.kind === 'boss_matriarch' ? '#a7d962' : '#ff8a24';
+            c.save();
+            c.strokeStyle = pCol;
+            c.globalAlpha = 0.55 + Math.sin(st.time * 8) * 0.25;
+            c.lineWidth = 1.5;
+            c.beginPath();
+            c.ellipse(sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), 0, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+          }
+
+          this.drawSprite(c, sp, sx + poseX, sy + poseY, e.hurtFlash > 0 || (e.aiState === 'windup' && Math.floor(st.time * 16) % 2 === 0));
+          this.drawEmissive(em, sp, sx + poseX, sy + poseY);
+
+          // In-World Visual Boss Shields (Silt Armor, Spectral Veil, Overheated Kiln Shield!)
+          const hasSilt = e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
+          const hasVeil = e.kind === 'boss_revenant' && st.story.barrowBraziersLit < 3;
+          const hasKiln = e.kind === 'boss_vesper' && Boolean(e.kilnShieldActive);
+          if (hasSilt || hasVeil || hasKiln) {
+            const shieldCol = hasSilt ? '#a7d962' : hasVeil ? '#96e8ff' : '#ff9c2a';
+            const rX = 24 + Math.sin(st.time * 5) * 1.5;
+            const rY = 26 + Math.cos(st.time * 5) * 1.5;
+            c.save();
+            c.strokeStyle = shieldCol;
+            c.globalAlpha = 0.72;
+            c.lineWidth = 1.5;
+            c.setLineDash([4, 3]);
+            c.beginPath();
+            c.ellipse(sx, sy - 24, rX, rY, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+            em.save();
+            em.strokeStyle = shieldCol;
+            em.globalAlpha = 0.35;
+            em.beginPath();
+            em.ellipse(sx, sy - 24, rX, rY, 0, 0, Math.PI * 2);
+            em.stroke();
+            em.restore();
+          }
+
+          const topY = sy - (e.isBoss ? 62 : e.kind === 'brute' ? 46 : 38);
           if (e.aiState === 'staggered') {
-            c.fillStyle = '#ffe27a';
-            c.font = 'bold 6px monospace';
-            c.textAlign = 'center';
-            c.fillText('★ STAGGER', sx, topY - 5);
+            // Crisp orbiting golden stagger stars (no blurry low-res canvas text!)
+            for (let k = 0; k < 3; k++) {
+              const a = st.time * 7 + (k * Math.PI * 2) / 3;
+              const stx = Math.round(sx + Math.cos(a) * 9);
+              const sty = Math.round(topY - 6 + Math.sin(a) * 3);
+              c.fillStyle = '#ffe27a';
+              c.fillRect(stx, sty, 2, 2);
+              em.fillStyle = '#ffe27a';
+              em.fillRect(stx, sty, 2, 2);
+            }
           }
           if (!e.isBoss && (e.hp < e.maxHp || e.isPvpBot)) {
             const bw = e.isPvpBot ? 26 : 18;
+            const showPoise = e.isPvpBot || e.kind === 'brute' || e.kind === 'vanguard';
             c.fillStyle = '#120e17';
-            c.fillRect(sx - bw / 2 - 1, topY - 1, bw + 2, 4);
+            c.fillRect(sx - bw / 2 - 1, topY - 1, bw + 2, showPoise ? 6 : 4);
             c.fillStyle = e.status.frosted > 0 ? '#7cc9f5' : e.status.burning > 0 ? '#ff9c2a' : '#d94854';
             c.fillRect(sx - bw / 2, topY, Math.max(1, Math.round((e.hp / e.maxHp) * bw)), 2);
+            if (showPoise) {
+              c.fillStyle = '#ffe07d';
+              c.fillRect(sx - bw / 2, topY + 3, Math.max(0, Math.round((e.poise / Math.max(1, e.maxPoise)) * bw)), 1);
+            }
           }
         },
       });
@@ -854,24 +932,25 @@ export class IsoRenderer {
     // 9. Dynamic Lighting & Atmospheric Vignette
     this.renderLightingPass(sctx, ectx, st, lights);
 
-    // 10. Blit Nearest-Neighbor Pixel World to Native Display Canvas (with Smooth Dynamic Co-op Zoom!)
-    const zoom = clamp(st.cameraZoom || 1, 0.82, 1.0);
+    // 10. Blit Nearest-Neighbor Pixel World 100% Edge-to-Edge to Native Display Canvas (ZERO black letterbox bars!)
     this.ctx.imageSmoothingEnabled = false;
-    if (zoom < 0.995) {
+    this.ctx.drawImage(this.sceneCanvas, 0, 0, vw, vh, 0, 0, this.canvas.width, this.canvas.height);
+
+    // Subtle Crimson Danger Edge Pulse when P1 takes a hit!
+    if (st.players[0] && st.players[0].hurtFlash > 0) {
+      const a = clamp(st.players[0].hurtFlash * 1.6, 0, 0.35);
       const cw = this.canvas.width;
       const ch = this.canvas.height;
-      this.ctx.fillStyle = '#120e17';
+      const g = this.ctx.createRadialGradient(cw * 0.5, ch * 0.5, ch * 0.34, cw * 0.5, ch * 0.5, cw * 0.65);
+      g.addColorStop(0, 'rgba(220,38,48,0)');
+      g.addColorStop(1, `rgba(220,38,48,${a.toFixed(3)})`);
+      this.ctx.fillStyle = g;
       this.ctx.fillRect(0, 0, cw, ch);
-      const dw = Math.round(cw * zoom);
-      const dh = Math.round(ch * zoom);
-      this.ctx.drawImage(this.sceneCanvas, 0, 0, vw, vh, Math.round((cw - dw) * 0.5), Math.round((ch - dh) * 0.5), dw, dh);
-    } else {
-      this.ctx.drawImage(this.sceneCanvas, 0, 0, vw, vh, 0, 0, this.canvas.width, this.canvas.height);
     }
 
     // 11. Crisp Native-DPI Overlays (Suppressed cleanly on Title / Sigil-Board / Ending!)
     if (!st.hideWorldOverlays) {
-      this.renderCrispNativeOverlays(st, ox, oy, zoom);
+      this.renderCrispNativeOverlays(st, ox, oy, 1);
     }
   }
 
@@ -1037,17 +1116,21 @@ export class IsoRenderer {
       c.fillStyle = '#e5b14c';
       c.fillRect(Math.round(handX - 1), Math.round(handY - 1), 3, 2);
     } else if (wep === 'emberknives') {
-      // Forward-angled curved twin fiery daggers held cleanly in combat grip (ZERO sideways waist handlebars!)
-      const d1x = sx + side * 6;
-      const d1y = sy - 13;
-      const tx1 = d1x + Math.cos(ang - 0.25 * side) * 6.5;
-      const ty1 = d1y + Math.sin(ang - 0.25 * side) * 5 - 3;
-      drawPixelSeg(d1x, d1y, tx1, ty1, '#ff9c2a', 1, oilGlow ?? '#ff6e1f');
-      const d2x = sx - side * 4;
-      const d2y = sy - 12;
-      const tx2 = d2x + Math.cos(ang + 0.45 * side) * 5.5;
-      const ty2 = d2y + Math.sin(ang + 0.45 * side) * 4 - 2;
-      drawPixelSeg(d2x, d2y, tx2, ty2, '#ffb84d', 1, '#ff6e1f');
+      // Sleek slender curved fiery daggers held cleanly downward-forward (ZERO horizontal handlebar outlines!)
+      const drawBlade = (bx: number, by: number, dx: number, dy: number) => {
+        for (let i = 0; i <= 5; i++) {
+          const px = Math.round(bx + (dx * i) / 5);
+          const py = Math.round(by + (dy * i) / 5);
+          c.fillStyle = i >= 3 ? '#ffe27a' : '#ff8a24';
+          c.fillRect(px, py, 1, 1);
+          em.fillStyle = '#ff9c2a';
+          em.fillRect(px, py, 1, 1);
+        }
+      };
+      const fdx = Math.cos(ang);
+      const fdy = Math.sin(ang);
+      drawBlade(sx + side * 6, sy - 11, fdx * 5 + side * 2, fdy * 3 + 3);
+      drawBlade(sx - side * 5, sy - 10, fdx * 4 - side * 1, fdy * 3 + 3);
     } else if (wep === 'halberd') {
       const backX = handX - Math.cos(ang) * 6;
       const backY = handY - Math.sin(ang) * 4 + 3;
@@ -1302,7 +1385,7 @@ export class IsoRenderer {
       }
     }
 
-    // B. HUD-Safe Edge-Compass Badges (NEVER overlaps player cards, current biome boss, mobile toast, or NPC names!)
+    // B. True Outer-Rim Compass Chevrons (hug the outer viewport border — ZERO mid-screen collisions with NPCs/Hearth!)
     if (!st.pvpActive) {
       const shortLabels: Record<string, string> = {
         mill: 'MILL',
@@ -1311,20 +1394,24 @@ export class IsoRenderer {
         kiln: 'KILN',
       };
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-      const padX = (isNarrow ? 34 : 58) * dpr;
-      const padTop = (isNarrow ? 218 : 124) * dpr;
-      const padBot = (isNarrow ? 252 : 92) * dpr;
-      const topLeftHudW = (st.players.length > 1 ? 252 : 228) * dpr;
-      const topLeftHudH = (st.players.length > 1 ? 236 : 148) * dpr;
-      const topRightHudW = 248 * dpr;
-      const topRightHudH = 128 * dpr;
+      const padX = (isNarrow ? 18 : 22) * dpr;
+      const padTop = (isNarrow ? 188 : 22) * dpr;
+      const padBot = (isNarrow ? 245 : 78) * dpr;
+      const topLeftHudW = (st.players.length > 1 ? 248 : 222) * dpr;
+      const topLeftHudH = (st.players.length > 1 ? 232 : 146) * dpr;
+      const topRightHudW = 258 * dpr;
+      const topRightHudH = 118 * dpr;
+      const topCenterL = cw * 0.5 - 220 * dpr;
+      const topCenterR = cw * 0.5 + 220 * dpr;
+      const topCenterH = 88 * dpr;
       const placed: Array<{ x: number; y: number }> = [];
 
       const drawEdgeBadge = (wx: number, wy: number, color: string, label: string) => {
         const iso = worldToIso(wx, wy);
         const sx = toScreenX(iso.x + ox);
         const sy = toScreenY(iso.y + oy);
-        if (sx >= padX && sx <= cw - padX && sy >= padTop && sy <= ch - padBot) return;
+        // Suppress whenever the target is ALREADY visible on screen!
+        if (sx >= 14 * dpr && sx <= cw - 14 * dpr && sy >= 14 * dpr && sy <= ch - 14 * dpr) return;
         const dx = sx - cw * 0.5;
         const dy = sy - ch * 0.5;
         const angle = Math.atan2(dy, dx);
@@ -1339,36 +1426,39 @@ export class IsoRenderer {
         let by = cyMid + dy * t;
 
         const txt = `${arrow} ${label}`;
-        ctx.font = `700 ${Math.round(10.5 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.font = `700 ${Math.round(10 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.textAlign = 'center';
-        const tw = ctx.measureText(txt).width + 14 * dpr;
-        const th = 20 * dpr;
-        bx = clamp(bx, tw * 0.5 + 10 * dpr, cw - tw * 0.5 - 10 * dpr);
+        const tw = ctx.measureText(txt).width + 12 * dpr;
+        const th = 18 * dpr;
+        bx = clamp(bx, tw * 0.5 + 8 * dpr, cw - tw * 0.5 - 8 * dpr);
         by = clamp(by, padTop, ch - padBot);
 
-        // Push cleanly out of Top-Left Player Cards & Top-Right Biome/Quick-Buttons!
+        // Route cleanly around top-left player cards, top-center boss/toast bar & top-right quick buttons!
         if (bx - tw * 0.5 < topLeftHudW && by - th * 0.5 < topLeftHudH) {
-          by = Math.max(by, topLeftHudH + th * 0.6);
+          by = Math.max(by, topLeftHudH + th * 0.7);
         }
         if (bx + tw * 0.5 > cw - topRightHudW && by - th * 0.5 < topRightHudH) {
-          by = Math.max(by, topRightHudH + th * 0.6);
+          by = Math.max(by, topRightHudH + th * 0.7);
         }
-        // Avoid colliding with nearby NPC nameplates!
+        if (!isNarrow && bx > topCenterL && bx < topCenterR && by < topCenterH) {
+          // Shift horizontally to clear the top-center toast/boss bar instead of dropping into the playfield!
+          bx = bx < cw * 0.5 ? topCenterL - tw * 0.6 : topCenterR + tw * 0.6;
+        }
         for (const nb of npcBoxes) {
           if (Math.abs(bx - nb.x) < nb.w * 0.5 + tw * 0.5 + 8 * dpr && Math.abs(by - nb.y) < 26 * dpr) {
-            by = nb.y - 26 * dpr;
+            return; // Never draw a compass badge on top of an NPC nameplate!
           }
         }
         by = clamp(by, padTop, ch - padBot);
         for (const prev of placed) {
-          if (Math.hypot(bx - prev.x, by - prev.y) < 36 * dpr) return;
+          if (Math.hypot(bx - prev.x, by - prev.y) < 34 * dpr) return;
         }
         placed.push({ x: bx, y: by });
 
-        ctx.fillStyle = 'rgba(18, 14, 23, 0.88)';
+        ctx.fillStyle = 'rgba(18, 14, 23, 0.86)';
         ctx.fillRect(bx - tw / 2, by - th / 2, tw, th);
         ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(1.5, 1.5 * dpr);
+        ctx.lineWidth = Math.max(1.2, 1.2 * dpr);
         ctx.strokeRect(bx - tw / 2, by - th / 2, tw, th);
         ctx.fillStyle = color;
         ctx.fillText(txt, bx, by + 0.5 * dpr);
@@ -1441,13 +1531,13 @@ function tileSpriteName(kind: TileKind, variant: number, f3: number): string {
     case 'mire':
       return `tile_mire_${f3}`;
     case 'mud':
-      return 'tile_mud_0';
+      return `tile_mud_${variant % 4}`;
     case 'crag':
-      return 'tile_crag_0';
+      return `tile_crag_${variant % 4}`;
     case 'barrow':
-      return 'tile_barrow_0';
+      return `tile_barrow_${variant % 4}`;
     case 'basalt':
-      return 'tile_basalt_0';
+      return `tile_basalt_${variant % 4}`;
     case 'magma':
       return `tile_magma_${f3}`;
     case 'bridge':

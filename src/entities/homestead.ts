@@ -10,7 +10,7 @@ import type {
   StoryState,
   TileKind,
 } from './types';
-import { damageEnemy, spawnBurstParticles, type CombatContext } from '../systems/combat';
+import { damageEnemy, spawnBurstParticles, stereoPan, type CombatContext } from '../systems/combat';
 import { spawnHazard } from '../world/elements';
 import { createEnemy } from '../world/worldGen';
 
@@ -243,7 +243,7 @@ export function updateDefenseNodes(
         reflectable: false,
         hitIds: new Set(),
       });
-      ctx.audio.playSwing(isFire ? 0.85 : 1.5);
+      ctx.audio.playSwing(isFire ? 0.85 : 1.5, stereoPan(ctx, n.x, n.y));
     }
   }
 }
@@ -255,10 +255,10 @@ export function spawnSiegeWave(
   endless = false
 ): void {
   const dirs = [
-    [64, 42],
-    [86, 64],
-    [42, 64],
-    [64, 86],
+    [64, 50],
+    [78, 64],
+    [50, 64],
+    [64, 78],
   ];
   const count = 4 + waveNum * 2;
   const scale = 1 + (waveNum - 1) * 0.16 + (endless ? 0.25 : 0);

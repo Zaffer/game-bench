@@ -77,3 +77,27 @@
   - **Fantasy Modals, Showstopper Side Games & Netcode/Audio Polish**: Switched Weapons/Charms/Pets to balanced 2×2 grids (zero orphan cards); added Forge `+1` DMG delta previews & per-bed Farm Harvest buttons; rebuilt Defense Blueprint SVG (`460×196`) with wide `HEARTH` circle, corner raid arrows, and sticky top `Sound Horn` action bar; hid Journal tabs during active Sigil-Board matches + 3D flip animation + explicit turn attribution; dimmed disabled Pet Burst at `<35` Focus + elemental advantage triangle; fixed Map `Oakhaven Outpost` label offset; implemented dynamic co-op `cameraZoom` (`0.84–1.0`); synced remote WebRTC player `state`/`weaponIndex`; invalidated stale A* enemy `pathCache` when targets move; upgraded audio with `StereoPannerNode`, `±8%` pitch jitter, dual-detuned lute strings, and Heavy/Guard/Phase-II/Card-Combo stings.
   - **Curated Storefront-Ready 1280×720 Promo Screenshots (`dist/screen1..3.jpg`)**: Verified all 3 clean zero-overlap promo captures (`dist/` = `1.48 MB`, 60 FPS, `2.6 kB` save, `0` errors).
   - **Next**: Run Blind Critical Judge Cycle 5!
+
+- **Blind Critical Judge Cycle 5 (`cf996f39`)**: **78.0 / 100** (+10.5 jump! Combat 8.2, AI 8.1, Progression 8.2, Side Activities 8.3, Technical 8.8; biggest opportunities: painterly terrain variants & water, co-op zoom black bars, actor-vs-actor separation, boss shield visual + HP pill, online telegraph sync, Defense/Farm/Forge/Sigil-Board UI polish, illustrated ending diorama, spatial stereo audio + flute lead, real Amber Birchwoods capture).
+
+### Cycle 6 — AAA Visual Craft, Actor Separation, UI Ergonomics & Spatial Audio (`01:16 EST`)
+- **Terrain & Art Overhaul (`scripts/build-assets.ts`, `renderer.ts`, `worldGen.ts`)**:
+  - Replaced single-variant plaid `mud`/`crag`/`barrow`/`basalt` with 4 organic painterly clustered variants each (`tile_*_0..3`).
+  - Repainted `tile_water_0..2` with soft dappled azure river currents (zero cyan stripe banding).
+  - Handcrafted 6 pixel-art Loot Sprites (`loot_ember`, `loot_wood`, `loot_iron`, `loot_card`, `loot_rune`, `loot_potion`) and 4 environmental props (`prop_fence`, `prop_woodpile`, `prop_boulder`, `prop_banner`) for 351 sprites in the `1024×682` atlas.
+  - Fixed P2 `emberknives` weapon drawing to sleek glowing daggers (zero handlebar artifact).
+- **Camera, Actor Separation & Visual Clarity (`renderer.ts`, `combat.ts`, `pathfinding.ts`, `homestead.ts`)**:
+  - Eliminated co-op `cameraZoom` black letterboxing by expanding virtual `sceneCanvas` dynamically (`vw = baseVw / zoom`, `vh = baseVh / zoom`) for 100% edge-to-edge fill.
+  - Added `separateActors(ctx, dt)` soft separation for Player↔Player and Player↔Enemy/Boss silhouettes.
+  - Added in-world visual Boss Barriers (jade Silt Armor bubble, icy Spectral Veil ring, molten Furnace Shield), Phase II ground aura rings, orbiting stagger stars, Elite/PvP Poise bars, crimson hurt edge vignette, and outer-rim compass chevrons.
+  - Fixed A* `buildNavGrid` prop inflation bug (`Math.max(0.76, pr.radius + 0.42)`) so integer-coordinate small props never cause navigation snags; moved `oakhaven_sign` politely beside the south road.
+  - De-stacked tiny DoT floating damage numbers, credited DoT/Pet/Turret kills to `players[0].kills`, and moved Dusk-Tide Siege spawn perimeter to 14 tiles for immediate clash.
+- **Online WebRTC Parity & UI Polish (`multiplayer.ts`, `game.ts`, `ui.ts`, `styles.css`)**:
+  - Synced enemy poise, `attackType`, `telegraphAngle/X/Y/Radius`, `stateTimer`, plus remote player `weaponId`, `bladeOil`, `chargeRatio`.
+  - Added Boss Mechanic Status Pills inside Boss HP Bar + Crucible Round-Win pips (`●○ vs ○○`).
+  - Redesigned Base Defense modal (removed redundant 10-button wall, added legend; all 6 towers fit with zero scrolling), Farm modal (1-row Seed Brush + `Plant All Empty` + compact beds), Bram's Forge (`Slot 1 / Slot 2`), Surveyor's Parchment (clickable canvas pins), Sigil-Board (zero name truncation, Tier 2–4 metallic foil borders, non-clickable AI hand), Beast Sparring Ring (warm torchlit stage), Title screen (engraved serif wordmark), and illustrated Chapter I Ending Diorama.
+- **Spatial Audio & Folk Melody (`audio.ts`, `combat.ts`, `homestead.ts`, `game.ts`)**:
+  - Wired isometric screen-relative stereo panning (`StereoPannerNode`) across weapon swings, hits, heavy releases, guard clanks, turret shots, and Bram's distant anvil clink.
+  - Added expressive vibrato folk flute/bowed melodic lead phrases + acoustic bassline + `playChargeReady()` bell chime.
+- **Verification**: `bun run build && bun run test:playtest && bun run build` passed 100% (60 FPS, `birchBiome: "birchwoods"` with 5 nearby foes, `bossBiome: "mill"` with live Mire-Matriarch, `saveBytes: 2630`, `dist/` `1.56 MB`, 0 console/page errors, fresh museum-grade `dist/screen1..3.jpg`).
+- **Next**: Run Blind Critical Judge Cycle 6!

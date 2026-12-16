@@ -398,7 +398,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'cottage_tavern', kind: 'cottage', x: 70, y: 58, solid: true, radius: 1.6 },
     { id: 'oakhaven_anvil', kind: 'anvil', x: 59.5, y: 61.5, solid: true, radius: 0.7, interactable: 'forge', label: 'Bram’s Forge' },
     { id: 'oakhaven_kettle', kind: 'kettle', x: 68.5, y: 61.5, solid: true, radius: 0.7, interactable: 'cook', label: 'Hearth Kettle & Farm' },
-    { id: 'oakhaven_sign', kind: 'signpost', x: 64, y: 74, solid: true, radius: 0.4, interactable: 'map', label: 'Valley Signpost (Surveyor Map)' },
+    { id: 'oakhaven_sign', kind: 'signpost', x: 66.2, y: 73.5, solid: true, radius: 0.4, interactable: 'map', label: 'Valley Signpost (Surveyor Map)' },
     { id: 'crucible_brazier', kind: 'brazier_on', x: 73, y: 69, solid: true, radius: 0.6, interactable: 'pvp', label: 'Crucible Ring Gate (PvP Arena)' }
   );
 
@@ -529,6 +529,15 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     });
   }
 
+  // Cozy Oakhaven Environmental Storytelling Dressing (Garden fences, stacked firewood, warm banners!)
+  props.push(
+    { id: 'oak_woodpile_1', kind: 'woodpile', x: 66.2, y: 58.6, solid: false, radius: 0.4 },
+    { id: 'oak_fence_1', kind: 'fence', x: 56.8, y: 63.2, solid: false, radius: 0.4 },
+    { id: 'oak_fence_2', kind: 'fence', x: 56.8, y: 66.2, solid: false, radius: 0.4 },
+    { id: 'oak_boulder_1', kind: 'boulder', x: 71.2, y: 69.4, solid: false, radius: 0.5 },
+    { id: 'oak_banner_1', kind: 'banner', x: 69.2, y: 61.2, solid: false, radius: 0.35 }
+  );
+
   // Landmark 1: The Flooded Mill (NW 24,26)
   const valveSpots: Array<[number, number]> = [
     [17, 22],
@@ -578,6 +587,8 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
   }
   props.push(
     { id: 'thornwatch_gatehouse', kind: 'gatehouse', x: 102, y: 19, solid: true, radius: 1.6 },
+    { id: 'tw_banner_1', kind: 'banner', x: 99, y: 24, solid: false, radius: 0.35 },
+    { id: 'tw_banner_2', kind: 'banner', x: 105, y: 24, solid: false, radius: 0.35 },
     {
       id: 'highland_signal',
       kind: 'brazier_off',

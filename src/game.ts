@@ -68,6 +68,7 @@ import {
   damageEnemy,
   damagePlayer,
   moveWithCollisions,
+  separateActors,
   spawnBurstParticles,
   updatePlayer,
   updateProjectiles,
@@ -249,7 +250,14 @@ export class KindlefellGame {
             en.facingX = ed.facingX;
             en.facingY = ed.facingY;
             en.hp = ed.hp;
+            en.poise = ed.poise ?? en.poise;
             en.aiState = ed.aiState as EnemyEntity['aiState'];
+            en.attackType = (ed.attackType ?? en.attackType) as EnemyEntity['attackType'];
+            en.telegraphAngle = ed.telegraphAngle ?? en.telegraphAngle;
+            en.telegraphX = ed.telegraphX ?? en.telegraphX;
+            en.telegraphY = ed.telegraphY ?? en.telegraphY;
+            en.telegraphRadius = ed.telegraphRadius ?? en.telegraphRadius;
+            en.stateTimer = ed.stateTimer ?? en.stateTimer;
             en.phase = ed.phase;
           }
         }
@@ -814,6 +822,9 @@ export class KindlefellGame {
         rp.maxHp = snap.maxHp;
         rp.state = snap.state as PlayerEntity['state'];
         rp.weaponIndex = snap.weaponIndex;
+        if (snap.weaponId) rp.loadout[rp.weaponIndex] = snap.weaponId as WeaponId;
+        if (snap.bladeOil) rp.bladeOil = snap.bladeOil as ElementType;
+        if (snap.chargeRatio !== undefined) rp.chargeRatio = snap.chargeRatio;
         rp.team = snap.team;
       }
     }
@@ -849,6 +860,8 @@ export class KindlefellGame {
       inventory: this.inventory,
       story: this.story,
       audio: this.audio,
+      cameraX: this.cameraX,
+      cameraY: this.cameraY,
       friendlyFire: this.settings.friendlyFire,
       damageNumbers: this.settings.damageNumbers,
       onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
@@ -916,11 +929,16 @@ export class KindlefellGame {
     if (this.bossBarkTimer <= 0) this.bossBarkText = '';
     this.shakeMag = Math.max(0, this.shakeMag - dt * 24);
 
-    // Bram's rhythmic living forge anvil sparks in Oakhaven!
+    // Bram's rhythmic living forge anvil sparks + subtle spatial smithy ring in Oakhaven!
     this.bramSparkTimer -= dt;
-    if (this.bramSparkTimer <= 0 && dist(this.cameraX, this.cameraY, 59.5, 61.5) < 16) {
-      this.bramSparkTimer = 1.65;
+    const bramDist = dist(this.cameraX, this.cameraY, 59.5, 61.5);
+    if (this.bramSparkTimer <= 0 && bramDist < 16) {
+      this.bramSparkTimer = 1.85;
       spawnBurstParticles(this.particles, 59.5, 61.5, '#ffae3b', 4, 1.4, true);
+      if (this.modal === null && bramDist < 10.5) {
+        const pan = clamp(((59.5 - this.cameraX) - (61.5 - this.cameraY)) * 0.085, -0.8, 0.8);
+        this.audio.playAnvilClink(pan);
+      }
     }
 
     const p0Screen = this.renderer.worldToScreenCss(this.players[0].x, this.players[0].y, this.cameraX, this.cameraY);
@@ -1048,6 +1066,7 @@ export class KindlefellGame {
     if (!this.net.connected || this.net.isHost) {
       updateEnemiesAI(ctx, dt);
     }
+    separateActors(ctx, dt);
     updatePets(ctx, dt);
     updateProjectiles(ctx, dt);
     updateDefenseNodes(ctx, this.world.defenseNodes, dt);
@@ -1132,6 +1151,9 @@ export class KindlefellGame {
           maxHp: p0.maxHp,
           state: p0.state,
           weaponIndex: p0.weaponIndex,
+          weaponId: p0.loadout[p0.weaponIndex],
+          bladeOil: p0.bladeOil,
+          chargeRatio: p0.chargeRatio,
           team: p0.team,
         });
         if (this.net.isHost) {
@@ -1147,7 +1169,14 @@ export class KindlefellGame {
               facingY: Math.round(e.facingY * 10) / 10,
               hp: Math.round(e.hp),
               maxHp: e.maxHp,
+              poise: Math.round(e.poise),
               aiState: e.aiState,
+              attackType: e.attackType,
+              telegraphAngle: Math.round(e.telegraphAngle * 100) / 100,
+              telegraphX: Math.round(e.telegraphX * 10) / 10,
+              telegraphY: Math.round(e.telegraphY * 10) / 10,
+              telegraphRadius: Math.round(e.telegraphRadius * 10) / 10,
+              stateTimer: Math.round(e.stateTimer * 100) / 100,
               phase: e.phase,
               isRaider: e.isRaider,
               isRift: e.isRift,
@@ -2044,15 +2073,16 @@ export class KindlefellGame {
       pvpActive: this.pvp.active,
       hideWorldOverlays: this.modal === 'title' || this.modal === 'cards' || this.modal === 'ending',
       currentBiome: biome,
-      cameraX: this.cameraX,
-      cameraY: this.cameraY,
+      cameraX: this.modal === 'title' ? 66.2 : this.cameraX,
+      cameraY: this.modal === 'title' ? 62.2 : this.cameraY,
       cameraZoom: this.cameraZoom,
       shakeX,
       shakeY,
     });
 
-    const tod =
-      this.dayPhase < 0.22
+    const tod = this.story.siegeActive
+      ? 'Dusk-Tide Siege'
+      : this.dayPhase < 0.22
         ? 'Dawn'
         : this.dayPhase < 0.58
           ? 'Autumn Day'

@@ -227,7 +227,11 @@ export type PropKind =
   | 'waterwheel'
   | 'gatehouse'
   | 'cairn'
-  | 'furnace';
+  | 'furnace'
+  | 'fence'
+  | 'woodpile'
+  | 'boulder'
+  | 'banner';
 
 export interface WorldProp {
   id: string;

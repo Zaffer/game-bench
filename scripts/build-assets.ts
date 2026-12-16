@@ -206,19 +206,23 @@ function buildTiles(): void {
     () => PAL.inkWarm
   );
 
-  // Calm Shimmering River Water (3 frames — smooth deep azure with delicate horizontal sparkle ripples, ZERO zebra stripes!)
+  // Soft Dappled Azure River Water (3 frames — smooth deep current with organic flecks, ZERO Venetian-blind scanlines!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_water_${f}`,
       (x, y) => {
-        const shift = (x + f * 4) % 32;
-        const rippleRow = (y + f) % 5 === 0;
-        const sparkle = rippleRow && shift >= 10 && shift <= 15 && hash2(shift >> 1, y, 610) > 0.45;
-        const shimmer = (y + f * 2) % 6 === 2 && shift >= 18 && shift <= 22;
-        const depth = Math.sin(x * 0.14 + y * 0.22 + f * 0.8);
-        if (sparkle) return PAL.water4;
-        if (shimmer) return PAL.water3;
-        if (depth < -0.55) return PAL.water1;
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const drift = (iu * 8 + f * 2.5) % 8;
+        const ripple = hash2(Math.floor(drift), Math.floor(iv * 6), 630 + f * 13);
+        const glint = ripple > 0.91 && (x + f * 3) % 4 < 2;
+        const mid = ripple > 0.72;
+        const deep = ripple < 0.22;
+        if (glint) return PAL.water4;
+        if (mid) return PAL.water3;
+        if (deep) return PAL.water1;
         return PAL.water2;
       },
       () => PAL.water1,
@@ -226,72 +230,97 @@ function buildTiles(): void {
     );
   }
 
-  // Corrupted Blackwater Mire (3 frames — murky bubbling swamp, ZERO diagonal zebra stripes!)
+  // Corrupted Blackwater Mire (3 frames — murky bubbling swamp, ZERO plaid blocks!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_mire_${f}`,
       (x, y) => {
-        const n = hash2((x + f * 2) >> 2, y >> 1, 700 + f * 7);
-        const bubble = x === 13 + f * 3 && y === 7 + (f % 2);
+        const n = hash2((x + f * 3) >> 2, (y + f) >> 1, 700 + f * 11);
+        const bubble = x === 12 + f * 4 && y === 7 + (f % 2);
         if (bubble) return PAL.mire4;
-        if (n > 0.78) return PAL.mire2;
+        if (n > 0.8) return PAL.mire2;
         if (n < 0.22) return PAL.mire0;
         return PAL.mire1;
       },
       () => PAL.mire1,
       () => PAL.mire0,
-      (x, y) => (x === 13 + f * 3 && y === 7 + (f % 2) ? PAL.mire4 : PAL.clear)
+      (x, y) => (x === 12 + f * 4 && y === 7 + (f % 2) ? PAL.mire4 : PAL.clear)
     );
   }
 
-  makeTile(
-    'tile_mud_0',
-    (_x, _y, u, vc) => {
-      const h = hash2(Math.floor(u * 4), Math.floor(vc * 4), 750);
-      if (h > 0.78) return PAL.mire1;
-      if (h < 0.24) return PAL.earth2;
-      return PAL.earth1;
-    },
-    () => PAL.earth1,
-    () => PAL.earth0
-  );
+  // 4 Painterly River-Silt Mud Variants (ZERO tartan/plaid 4x4 grid blocks!)
+  for (let v = 0; v < 4; v++) {
+    makeTile(
+      `tile_mud_${v}`,
+      (x, y) => {
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const patch = Math.sin((iu + v * 0.37) * 5.2) * Math.cos((iv + v * 0.53) * 4.8);
+        const speck = hash2((x + v * 5) >> 1, (y + v * 3) >> 1, 750 + v * 23);
+        if (patch > 0.42 && speck > 0.45) return PAL.mire1;
+        if (patch < -0.45) return PAL.earth0;
+        if (speck > 0.85) return PAL.earth2;
+        return PAL.earth1;
+      },
+      () => PAL.earth1,
+      () => PAL.earth0
+    );
+  }
 
-  makeTile(
-    'tile_crag_0',
-    (x, y) => {
-      const h = hash2(x >> 1, y >> 1, 800);
-      if (h > 0.8) return PAL.stone3;
-      if (h < 0.22) return PAL.stone0;
-      return PAL.stone1;
-    },
-    (x, d) => (hash2(x >> 1, d, 801) > 0.5 ? PAL.stone1 : PAL.stone0),
-    () => PAL.inkCool
-  );
+  // 4 Highland Stone Crag Variants
+  for (let v = 0; v < 4; v++) {
+    makeTile(
+      `tile_crag_${v}`,
+      (x, y) => {
+        const h = hash2((x + v * 4) >> 1, (y + v * 3) >> 1, 800 + v * 17);
+        const ridge = Math.sin(x * 0.22 + y * 0.35 + v * 1.9);
+        if (h > 0.84 || ridge > 0.72) return PAL.stone3;
+        if (h < 0.22 || ridge < -0.68) return PAL.stone0;
+        return PAL.stone1;
+      },
+      (x, d) => (hash2(x >> 1, d, 801) > 0.5 ? PAL.stone1 : PAL.stone0),
+      () => PAL.inkCool
+    );
+  }
 
-  makeTile(
-    'tile_barrow_0',
-    (x, y) => {
-      const h = hash2(x >> 2, y >> 2, 850);
-      if (x === 16 || y === 8) return h > 0.45 ? PAL.frost1 : PAL.grass1;
-      if (h > 0.8) return PAL.stone4;
-      if (h < 0.22) return PAL.stone1;
-      return PAL.stone2;
-    },
-    () => PAL.stone1,
-    () => PAL.stone0
-  );
+  // 4 Ancient Whispering Barrow Flagstone Variants (true 2:1 isometric slabs + frost moss!)
+  for (let v = 0; v < 4; v++) {
+    makeTile(
+      `tile_barrow_${v}`,
+      (x, y) => {
+        const dx = (x - 16) / 16;
+        const dy = (y - 8) / 8;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const seam = iu < 0.09 || iv < 0.09 || Math.abs(iu - 0.5) < 0.05;
+        const h = hash2((x + v * 5) >> 2, (y + v * 3) >> 2, 850 + v * 19);
+        if (seam) return v === 2 && h > 0.4 ? PAL.frost1 : PAL.stone0;
+        if (h > 0.78) return PAL.stone3;
+        if (h < 0.24) return PAL.stone1;
+        return PAL.stone2;
+      },
+      () => PAL.stone1,
+      () => PAL.stone0
+    );
+  }
 
-  makeTile(
-    'tile_basalt_0',
-    (x, y) => {
-      const h = hash2(x >> 1, y >> 1, 900);
-      if (h > 0.82) return PAL.stone1;
-      if (h < 0.22) return PAL.ink;
-      return PAL.stone0;
-    },
-    () => PAL.inkWarm,
-    () => PAL.ink
-  );
+  // 4 Volcanic Sunken Kiln Basalt Variants
+  for (let v = 0; v < 4; v++) {
+    makeTile(
+      `tile_basalt_${v}`,
+      (x, y) => {
+        const h = hash2((x + v * 5) >> 1, (y + v * 3) >> 1, 900 + v * 29);
+        if (v === 3 && x === 15 && y === 8) return PAL.fire1;
+        if (h > 0.82) return PAL.stone1;
+        if (h < 0.22) return PAL.ink;
+        return PAL.stone0;
+      },
+      () => PAL.inkWarm,
+      () => PAL.ink
+    );
+  }
 
   for (let f = 0; f < 3; f++) {
     makeTile(
@@ -1689,6 +1718,85 @@ function buildProps(): void {
     c.rect(10, 28, 18, 2, PAL.stone3);
     c.rect(10, 35, 18, 2, PAL.stone3);
     c.ellipse(19, 25, 6.5, 3, PAL.fire3);
+  });
+
+  // Rich Environmental Storytelling Props (Timber Fence, Stacked Woodpile, Moss Boulder, War Banner!)
+  {
+    const fn = new PixelCanvas(28, 24);
+    fn.rect(5, 10, 3, 11, PAL.earth2);
+    fn.rect(19, 13, 3, 10, PAL.earth2);
+    fn.line(6, 13, 20, 16, PAL.earth3);
+    fn.line(6, 17, 20, 20, PAL.earth3);
+    fn.outline(PAL.inkWarm);
+    addSprite('prop_fence', fn, 14, 21);
+
+    const wp = new PixelCanvas(28, 22);
+    for (let r = 0; r < 3; r++) {
+      for (let i = 0; i < 4 - r; i++) {
+        wp.ellipse(8 + i * 4 + r * 2, 16 - r * 3, 2.5, 2, r === 2 ? PAL.earth4 : PAL.earth2);
+        wp.px(8 + i * 4 + r * 2, 16 - r * 3, PAL.earth5);
+      }
+    }
+    wp.outline(PAL.inkWarm);
+    addSprite('prop_woodpile', wp, 14, 19);
+
+    const bl = new PixelCanvas(32, 26);
+    shadedEllipse(bl, 16, 16, 11, 7, PAL.stone0, PAL.stone2, PAL.stone3);
+    bl.ellipse(13, 12, 5, 2.5, PAL.grass2);
+    bl.ellipse(12, 11, 3, 1.5, PAL.grass3);
+    bl.outline(PAL.inkWarm);
+    addSprite('prop_boulder', bl, 16, 21);
+
+    const bn = new PixelCanvas(24, 44);
+    bn.rect(11, 6, 2, 34, PAL.earth3);
+    bn.rect(6, 8, 12, 2, PAL.gold2);
+    bn.rect(7, 10, 10, 18, PAL.crimson2);
+    bn.rect(9, 12, 6, 12, PAL.crimson1);
+    bn.rect(11, 14, 2, 8, PAL.gold3);
+    bn.outline(PAL.inkWarm);
+    addSprite('prop_banner', bn, 12, 39);
+  }
+
+  // 6 Handcrafted Pixel-Art Loot Drop Sprites (replaces 4x4 raw squares!)
+  const mkLoot = (name: string, fn: (c: PixelCanvas, em: PixelCanvas) => void) => {
+    const c = new PixelCanvas(16, 16);
+    const em = new PixelCanvas(16, 16);
+    fn(c, em);
+    c.outline(PAL.ink);
+    addSprite(`loot_${name}`, c, 8, 14, em);
+  };
+  mkLoot('ember', (c, em) => {
+    c.ellipse(8, 9, 3.5, 4.5, PAL.fire2);
+    c.ellipse(8, 8, 2, 3, PAL.fire4);
+    c.px(8, 7, PAL.fire5);
+    em.ellipse(8, 9, 3, 4, PAL.fire3);
+  });
+  mkLoot('wood', (c) => {
+    c.line(4, 11, 11, 6, PAL.earth2);
+    c.line(5, 12, 12, 7, PAL.earth3);
+    c.rect(10, 5, 2, 2, PAL.earth5);
+  });
+  mkLoot('iron', (c) => {
+    c.rect(4, 8, 8, 4, PAL.stone2);
+    c.rect(5, 7, 6, 2, PAL.stone4);
+    c.px(6, 7, PAL.stone5);
+  });
+  mkLoot('card', (c, em) => {
+    c.rect(4, 3, 8, 10, PAL.cobalt2);
+    c.rect(5, 4, 6, 8, PAL.gold2);
+    c.rect(6, 5, 4, 6, PAL.frost3);
+    em.rect(6, 5, 4, 6, PAL.frost4);
+  });
+  mkLoot('rune', (c, em) => {
+    c.ellipse(8, 8, 4, 5, PAL.blight2);
+    c.rect(7, 5, 2, 6, PAL.blight4);
+    em.ellipse(8, 8, 3, 4, PAL.blight3);
+  });
+  mkLoot('potion', (c, em) => {
+    c.ellipse(8, 10, 3.5, 3.5, PAL.crimson2);
+    c.rect(7, 5, 2, 3, PAL.cream);
+    c.px(7, 9, PAL.crimson3);
+    em.px(7, 9, PAL.crimson3);
   });
 }
 

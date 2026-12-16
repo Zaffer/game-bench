@@ -246,7 +246,26 @@ export class AudioEngine {
       }
     }
 
-    // Sustained warm string/pad chord on downbeat of every 8-beat bar!
+    // Sustained warm string/pad chord + grounded acoustic bassline on beats 0 & 4!
+    if (beat === 0 || beat === 4) {
+      const bassFreq = beat === 0 ? chord[0] * 0.5 : chord[1] * 0.5;
+      const bass = this.ctx.createOscillator();
+      const bg = this.ctx.createGain();
+      const bf = this.ctx.createBiquadFilter();
+      bass.type = 'triangle';
+      bass.frequency.setValueAtTime(bassFreq, now);
+      bf.type = 'lowpass';
+      bf.frequency.value = 280;
+      bg.gain.setValueAtTime(0.001, now);
+      bg.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.11 : 0.085, now + 0.04);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + tempo * 3.8);
+      bass.connect(bf);
+      bf.connect(bg);
+      bg.connect(this.musicGain);
+      bass.start(now);
+      bass.stop(now + tempo * 3.9);
+    }
+
     if (beat === 0) {
       for (const padFreq of [chord[0] * 0.5, chord[2]]) {
         const pad = this.ctx.createOscillator();
@@ -257,7 +276,7 @@ export class AudioEngine {
         pf.type = 'lowpass';
         pf.frequency.value = 520;
         pg.gain.setValueAtTime(0.001, now);
-        pg.gain.linearRampToValueAtTime(0.075, now + 0.25);
+        pg.gain.linearRampToValueAtTime(0.068, now + 0.25);
         pg.gain.exponentialRampToValueAtTime(0.001, now + tempo * 7.6);
         pad.connect(pf);
         pf.connect(pg);
@@ -265,6 +284,45 @@ export class AudioEngine {
         pad.start(now);
         pad.stop(now + tempo * 7.8);
       }
+    }
+
+    // Expressive Folk Flute / Bowed Melodic Lead Phrase (breathes across 4-bar phrases!)
+    const leadMotifs: Record<MusicMood, (number | null)[]> = {
+      hearth: [4, null, 5, 4, 3, null, 2, null],
+      explore: [3, null, 4, null, 5, 4, 3, null],
+      combat: [5, 4, 3, null, 5, 4, 2, 3],
+      boss: [5, null, 4, 3, 2, null, 5, 4],
+      cards: [4, 5, 3, null, 4, 2, 3, null],
+      victory: [3, 4, 5, null, 5, 4, 5, null],
+    };
+    const leadStep = leadMotifs[this.mood][beat];
+    if (leadStep !== null && (this.mood === 'boss' || this.mood === 'victory' || this.barIndex % 2 === 1)) {
+      const leadFreq = chord[leadStep % chord.length] * (this.mood === 'hearth' || this.mood === 'explore' ? 2 : 1);
+      const lead = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      const lg = this.ctx.createGain();
+      const lf = this.ctx.createBiquadFilter();
+      lead.type = this.mood === 'boss' ? 'sawtooth' : 'sine';
+      lead.frequency.setValueAtTime(leadFreq, now);
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(5.2, now);
+      lfoGain.gain.setValueAtTime(leadFreq * 0.008, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(lead.frequency);
+      lf.type = 'lowpass';
+      lf.frequency.setValueAtTime(this.mood === 'boss' ? 1400 : 1800, now);
+      lg.gain.setValueAtTime(0.001, now);
+      lg.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.05 : 0.036, now + 0.055);
+      lg.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.4);
+      lead.connect(lf);
+      lf.connect(lg);
+      lg.connect(this.musicGain);
+      if (this.reverbSend) lg.connect(this.reverbSend);
+      lfo.start(now);
+      lead.start(now);
+      lfo.stop(now + tempo * 2.5);
+      lead.stop(now + tempo * 2.5);
     }
 
     // Driving frame-drum & war-tom percussion during Combat & Bosses!
@@ -291,7 +349,7 @@ export class AudioEngine {
     o.stop(now + 0.13);
   }
 
-  private playNoise(dur: number, filterFreq: number, type: BiquadFilterType, vol: number): void {
+  private playNoise(dur: number, filterFreq: number, type: BiquadFilterType, vol: number, pan = 0): void {
     if (!this.ctx || !this.sfxGain || !this.noiseBuf) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
@@ -304,7 +362,14 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     src.connect(filt);
     filt.connect(g);
-    g.connect(this.sfxGain);
+    if (typeof this.ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.02) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+      g.connect(panner);
+      panner.connect(this.sfxGain);
+    } else {
+      g.connect(this.sfxGain);
+    }
     src.start(now);
     src.stop(now + dur);
   }
@@ -343,24 +408,35 @@ export class AudioEngine {
 
   playSwing(pitch = 1, pan = 0): void {
     const jitter = 0.92 + Math.random() * 0.16;
-    this.playNoise(0.11, 1450 * pitch * jitter, 'bandpass', 0.22);
+    this.playNoise(0.11, 1450 * pitch * jitter, 'bandpass', 0.22, pan);
     this.playTone(320 * pitch * jitter, 110 * pitch * jitter, 0.09, 'triangle', 0.14, 0, pan);
   }
 
   playHit(heavy = false, pan = 0): void {
     const jitter = 0.92 + Math.random() * 0.16;
     this.playTone((heavy ? 120 : 180) * jitter, 42 * jitter, heavy ? 0.16 : 0.1, 'sawtooth', heavy ? 0.34 : 0.22, 0, pan);
-    this.playNoise(heavy ? 0.12 : 0.07, (heavy ? 900 : 1600) * jitter, 'lowpass', heavy ? 0.3 : 0.2);
+    this.playNoise(heavy ? 0.12 : 0.07, (heavy ? 900 : 1600) * jitter, 'lowpass', heavy ? 0.3 : 0.2, pan);
   }
 
   playHeavyRelease(pan = 0): void {
     this.playTone(150, 48, 0.26, 'sawtooth', 0.32, 0, pan);
-    this.playNoise(0.18, 1200, 'bandpass', 0.28);
+    this.playNoise(0.18, 1200, 'bandpass', 0.28, pan);
   }
 
   playGuardClank(pan = 0): void {
     this.playTone(740, 520, 0.14, 'square', 0.16, 0, pan);
-    this.playNoise(0.05, 2900, 'highpass', 0.18);
+    this.playNoise(0.05, 2900, 'highpass', 0.18, pan);
+  }
+
+  playChargeReady(pan = 0): void {
+    this.playTone(880, 1320, 0.14, 'sine', 0.18, 0, pan);
+    this.playTone(1320, 1760, 0.18, 'triangle', 0.14, 0.04, pan);
+  }
+
+  playAnvilClink(pan = 0): void {
+    const jitter = 0.96 + Math.random() * 0.08;
+    this.playTone(1480 * jitter, 1390 * jitter, 0.24, 'triangle', 0.045, 0, pan);
+    this.playTone(2210 * jitter, 2120 * jitter, 0.16, 'sine', 0.025, 0.01, pan);
   }
 
   playBossPhaseSting(): void {

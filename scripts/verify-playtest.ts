@@ -86,14 +86,14 @@ try {
   await page.evaluate(() => (window as any).KINDLEFELL.startGame());
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(OUT_DIR, '02_oakhaven.png') });
-  // Compose iconic Promo Screen 1 (1280x720): Cozy Oakhaven Hearth + Co-op Wardens + Pets + 3D Cottage (ZERO toast clutter!)
+  // Compose iconic Promo Screen 1 (1280x720): Cozy Oakhaven Hearth + Co-op Wardens + Pets + 3D Cottage + Bram (ZERO toast clutter!)
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
-    k.moveTo(65.8, 65.5);
+    k.moveTo(64.8, 65.2);
   });
   // Wait cleanly for drop-in toast (3.2s) to fade out, then pet Pippin for pink heart delight!
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(3600);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
@@ -111,25 +111,36 @@ try {
 
   // 3. Test Real A* Navigation South into Amber Birchwoods -> Live Squad Combat!
   await page.evaluate(() => (window as any).KINDLEFELL.moveTo(62, 92));
-  for (let step = 0; step < 24; step++) {
+  let birchState: { biome: string; pos: number[] | null; foes: any[] } = { biome: '', pos: null, foes: [] };
+  for (let step = 0; step < 36; step++) {
     await page.waitForTimeout(450);
-    const st = await page.evaluate(() => (window as any).KINDLEFELL.getState());
-    if (st.biome === 'birchwoods' && st.players[0].y > 82 && st.nearbyEnemies.length > 0 && st.nearbyEnemies[0].dist < 7) break;
+    birchState = await page.evaluate(() => {
+      const st = (window as any).KINDLEFELL.getState();
+      return {
+        biome: st.biome,
+        pos: st.players[0] ? [st.players[0].x, st.players[0].y] : null,
+        foes: st.nearbyEnemies.filter((e: any) => !e.name.includes('Stag')),
+      };
+    });
+    if (birchState.biome === 'birchwoods' && birchState.pos && birchState.pos[1] > 83 && birchState.foes.length > 0 && birchState.foes[0].dist < 6.5) break;
+    if (step === 14 && birchState.pos && birchState.pos[1] < 80) {
+      await page.evaluate(() => (window as any).KINDLEFELL.moveTo(62, 93));
+    }
   }
   const birchTarget = await page.evaluate(() => {
     const st = (window as any).KINDLEFELL.getState();
-    const e = st.nearbyEnemies[0];
-    if (e) (window as any).KINDLEFELL.moveTo(e.x, e.y);
+    const e = st.nearbyEnemies.find((x: any) => !x.name.includes('Stag')) ?? st.nearbyEnemies[0];
+    if (e) (window as any).KINDLEFELL.moveTo(e.x - 0.8, e.y);
     return e ?? null;
   });
-  if (birchTarget) await page.waitForTimeout(850);
+  if (birchTarget) await page.waitForTimeout(950);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(140);
+  await page.waitForTimeout(160);
   await page.evaluate(() => (window as any).KINDLEFELL.action('dash'));
   await page.waitForTimeout(110);
   await page.screenshot({ path: join(OUT_DIR, '03_birchwoods_action.png') });
@@ -142,18 +153,24 @@ try {
     const p2 = st.players[1];
     const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
     const p2DistToAldric = p2 && aldric ? Math.hypot(p2.x - aldric.x, p2.y - aldric.y) : -1;
-    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.2, aldric.y);
+    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.6, aldric.y + 0.3);
     return { playerCount: st.players.length, p2DistToAldric };
   });
-  // Wait for P1 to close distance & let 'FIGHT!' toast fade cleanly, then clash mid-slash + fire wave!
-  await page.waitForTimeout(1400);
+  // Wait cleanly for P1 to close distance & 'FIGHT!' toast to fade out, then clash mid-slash + fire wave!
+  await page.waitForTimeout(3300);
+  await page.evaluate(() => {
+    const st = (window as any).KINDLEFELL.getState();
+    const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
+    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.5, aldric.y + 0.2);
+  });
+  await page.waitForTimeout(450);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(140);
+  await page.waitForTimeout(115);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 93 });
 
@@ -216,10 +233,10 @@ try {
     await ftOak.click();
     await page.waitForTimeout(250);
   }
-  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(24, 27));
-  // Poll up to 16s for real walking arrival near Flooded Mill boss!
+  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(24.5, 25.5));
+  // Poll up to 18s for real walking arrival inside Flooded Mill courtyard near Waterwheel & Mire-Matriarch!
   let bossState: { biome: string; pos: number[] | null; bosses: any[] } = { biome: '', pos: null, bosses: [] };
-  for (let step = 0; step < 32; step++) {
+  for (let step = 0; step < 36; step++) {
     await page.waitForTimeout(500);
     bossState = await page.evaluate(() => {
       const st = (window as any).KINDLEFELL.getState();
@@ -229,31 +246,28 @@ try {
         bosses: st.nearbyEnemies.filter((e: any) => e.isBoss),
       };
     });
-    if (bossState.bosses.length > 0 && bossState.bosses[0].dist < 7.5) break;
+    if (bossState.bosses.length > 0 && bossState.bosses[0].dist < 7.2) break;
   }
-  // Engage Mire-Matriarch in real live combat!
+  // Engage Mire-Matriarch in real live combat (snap while boss is alive with glowing jade Silt Armor & Boss HP Bar!)
   if (bossState.bosses.length > 0) {
     const b = bossState.bosses[0];
     await page.evaluate(
       ([bx, by]) => {
         const k = (window as any).KINDLEFELL;
-        k.moveTo(bx, by);
+        k.moveTo(bx - 1.5, by + 0.6);
       },
       [b.x, b.y]
     );
-    await page.waitForTimeout(750);
+    await page.waitForTimeout(450);
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
       k.stopMove();
       k.action('attack');
-      k.action('skill');
     });
-    await page.waitForTimeout(260);
-    await page.evaluate(() => (window as any).KINDLEFELL.action('attack'));
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(115);
   }
   await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
-  await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 92 });
+  await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
 
   // 7. Fast-Travel back to Oakhaven -> Test Interactive Defense Blueprint + Live Dusk-Tide Siege!
   await page.evaluate(() => (window as any).KINDLEFELL.openModal('defense'));
@@ -324,6 +338,9 @@ try {
     ultrawideTouchVisible,
     pvpPlayerCount: pvpCheck.playerCount,
     pvpP2DistToAldric: Math.round(pvpCheck.p2DistToAldric * 100) / 100,
+    birchBiome: birchState.biome,
+    birchPos: birchState.pos,
+    birchFoesNearby: birchState.foes.length,
     petBattleStarted,
     bossBiome: bossState.biome,
     bossPlayerPos: bossState.pos,
@@ -351,6 +368,10 @@ try {
   }
   if (report.bossEncountered.length === 0) {
     console.error('[playtest] FAIL: agent never reached Flooded Mill boss!');
+    process.exitCode = 1;
+  }
+  if (report.birchBiome !== 'birchwoods') {
+    console.error('[playtest] FAIL: agent never reached Amber Birchwoods!');
     process.exitCode = 1;
   }
   if (desktopTouchVisible || ultrawideTouchVisible) {

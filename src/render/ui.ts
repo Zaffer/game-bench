@@ -163,6 +163,7 @@ export class GameUI {
   private lastHudStamp = '';
   private lastModalKey = '';
   private gpFocusIdx = 0;
+  private selectedSeed: CropId = 'sunberry';
 
   constructor(
     hudRoot: HTMLElement,
@@ -317,9 +318,17 @@ export class GameUI {
     if (snap.activeBoss) {
       const hpPct = Math.max(0, Math.round((snap.activeBoss.hp / snap.activeBoss.maxHp) * 100));
       const poisePct = Math.max(0, Math.round((snap.activeBoss.poise / snap.activeBoss.maxPoise) * 100));
+      let bossStatusPill = '';
+      if (snap.activeBoss.kind === 'boss_matriarch' && snap.story.millValvesTurned < 3) {
+        bossStatusPill = `<span class="boss-mech-pill" style="border-color:#a7d962;color:#c9f58c">◆ SILT ARMOR · ${snap.story.millValvesTurned}/3 VALVES</span>`;
+      } else if (snap.activeBoss.kind === 'boss_revenant' && snap.story.barrowBraziersLit < 3) {
+        bossStatusPill = `<span class="boss-mech-pill" style="border-color:#8ad8ff;color:#c5ecff">❄ SPECTRAL VEIL · ${snap.story.barrowBraziersLit}/3 BRAZIERS</span>`;
+      } else if (snap.activeBoss.kind === 'boss_vesper' && snap.activeBoss.kilnShieldActive) {
+        bossStatusPill = `<span class="boss-mech-pill" style="border-color:#ff9c2a;color:#ffe27a">★ OVERHEATED SHIELD · COOL WITH FROST/WATER</span>`;
+      }
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">${snap.activeBoss.name}${snap.activeBoss.phase === 2 ? ' · PHASE II' : ''}</div>
+          <div class="hud-boss-name">${snap.activeBoss.name}${snap.activeBoss.phase === 2 ? ' · PHASE II' : ''} ${bossStatusPill}</div>
           <div class="vial-track" style="height:10px;margin-bottom:2px"><div class="vial-fill vial-hp" style="width:${hpPct}%"></div></div>
           <div class="vial-track" style="height:4px"><div class="vial-fill vial-poise" style="width:${poisePct}%"></div></div>
         </div>`);
@@ -334,9 +343,11 @@ export class GameUI {
     }
     if (snap.pvp.active) {
       const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
+      const pips0 = '●'.repeat(snap.pvp.scores[0]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[0]));
+      const pips1 = '●'.repeat(snap.pvp.scores[1]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[1]));
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · Score ${snap.pvp.scores[0]} - ${snap.pvp.scores[1]}${cd}</div>
+          <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span>${cd}</div>
         </div>`);
     }
     if (snap.bossBarkText) {
@@ -441,13 +452,12 @@ export class GameUI {
     }
 
     if (snap.modal === 'title') {
-      const crestUrl = this.atlas.getPortraitUrl('prop_hearth_0');
       this.modalRoot.innerHTML = `
         <div class="title-backdrop">
           <div class="title-crest">
-            ${crestUrl ? `<img class="title-emblem" src="${crestUrl}" alt="Kindlefell Hearthfire Crest" />` : ''}
-            <div class="title-eyebrow">CHAPTER I · THE CRACKED KILN</div>
-            <h1>KINDLEFELL</h1>
+            <div class="title-eyebrow">✦ CHAPTER I · THE CRACKED KILN ✦</div>
+            <h1 class="title-wordmark">KINDLEFELL</h1>
+            <div class="title-divider"></div>
             <p class="title-subtitle">
               The ancient Kiln beneath the valley is cracking—rekindle Oakhaven's wards, uncover the Architect's betrayal, and survive the Ash-Tide alone or with friends.
             </p>
@@ -557,12 +567,33 @@ export class GameUI {
           <span>Oakhaven Siege: <b>${snap.story.siegeCleared ? 'Survived ✓' : snap.story.siegeActive ? 'ACTIVE!' : 'Pending'}</b></span>
           <span>Furnace-Heart: <b>${snap.story.storyCompleted ? 'Decided ★' : snap.story.vesperDefeated ? 'Open!' : 'Sealed'}</b></span>
         </div>
-        <div class="map-canvas-wrap"><canvas id="parchment-map" width="384" height="384"></canvas></div>
+        <div class="map-canvas-wrap"><canvas id="parchment-map" width="384" height="384" style="cursor:pointer" title="Click any restored landmark pin to Fast Travel"></canvas></div>
+        <div style="text-align:center;font-size:11px;color:var(--muted)">Click any restored landmark pin directly on the parchment to Fast Travel</div>
         ${cluesHtml}
         <div class="card-grid-2">${lmList}</div>
       `
       );
       this.drawParchmentMap(snap);
+      const mapCv = this.modalRoot.querySelector<HTMLCanvasElement>('#parchment-map');
+      if (mapCv) {
+        mapCv.onclick = (ev) => {
+          const rect = mapCv.getBoundingClientRect();
+          const wx = ((ev.clientX - rect.left) / rect.width) * 128;
+          const wy = ((ev.clientY - rect.top) / rect.height) * 128;
+          for (const lm of snap.landmarks) {
+            const unlocked =
+              lm.id === 'oakhaven' ||
+              (lm.id === 'mill' && snap.story.millPurified) ||
+              (lm.id === 'thornwatch' && snap.story.thornwatchReclaimed) ||
+              (lm.id === 'barrow' && snap.story.barrowUnlocked) ||
+              (lm.id === 'kiln' && snap.story.vesperDefeated);
+            if (unlocked && Math.hypot(wx - lm.x, wy - lm.y) < 10) {
+              this.actions.fastTravelTo(lm.x, lm.y, lm.name);
+              return;
+            }
+          }
+        };
+      }
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-ft]').forEach((b) => {
         const [x, y, name] = b.dataset.ft!.split(':');
         b.onclick = () => this.actions.fastTravelTo(Number(x), Number(y), name);
@@ -652,10 +683,11 @@ export class GameUI {
         `
         ${playerTabs}
         <div class="stat-bar">
-          <span>🔥 Embers: <b>${snap.inventory.embers}</b></span>
-          <span>⛏ Iron: <b>${snap.inventory.iron}</b></span>
-          <span>🪵 Wood: <b>${snap.inventory.wood}</b></span>
-          <span>🌿 Herbs: <b>${snap.inventory.herbs}</b></span>
+          <span>Embers: <b>${snap.inventory.embers}</b></span>
+          <span>Iron: <b>${snap.inventory.iron}</b></span>
+          <span>Wood: <b>${snap.inventory.wood}</b></span>
+          <span>Slot 1: <b style="color:${WEAPONS[targetP.loadout[0]].color}">${WEAPONS[targetP.loadout[0]].name}</b></span>
+          <span>Slot 2: <b style="color:${WEAPONS[targetP.loadout[1]].color}">${WEAPONS[targetP.loadout[1]].name}</b></span>
           <span>Runes: <b>${targetP.runes.length}/3</b></span>
         </div>
         <h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / Hold for Charged Heavy!)</h3>
@@ -688,33 +720,35 @@ export class GameUI {
     }
 
     if (snap.modal === 'cook') {
+      const seedIds: CropId[] = ['sunberry', 'frostmint', 'emberroot', 'ironwheat'];
+      const seedBrushHtml = seedIds
+        .map(
+          (cid) =>
+            `<button class="hud-btn ${this.selectedSeed === cid ? 'active-seed' : ''}" data-sel-seed="${cid}">${CROPS[cid].name} (${CROPS[cid].seedCostEmbers}🔥)</button>`
+        )
+        .join('');
       const plotsHtml = snap.farmPlots
         .map((pl, idx) => {
           const status = !pl.crop
-            ? 'Empty Tilled Furrow'
+            ? 'Empty Raised Bed'
             : pl.growth >= 1
               ? `READY: ${CROPS[pl.crop].name}!`
-              : `${CROPS[pl.crop].name} (${Math.round(pl.growth * 100)}%)${pl.watered ? ' 💧' : ''}`;
-          return `<div class="item-card ${pl.growth >= 1 ? 'active' : ''}">
+              : `${CROPS[pl.crop].name} (${Math.round(pl.growth * 100)}%)${pl.watered ? ' · Watered' : ''}`;
+          return `<div class="item-card ${pl.growth >= 1 ? 'active' : ''}" style="padding:7px 9px">
             <div class="item-head-row">
               ${this.portraitHtml(pl.crop ? (pl.growth >= 1 ? `crop_${pl.crop}` : 'crop_seed') : 'tile_soil_dry')}
-              <div>
-                <div class="item-title"><span>Garden Bed ${idx + 1}</span></div>
+              <div style="flex:1;min-width:0">
+                <div class="item-title"><span>Bed ${idx + 1}</span><span>${pl.growth >= 1 ? '★' : ''}</span></div>
                 <div class="item-desc">${status}</div>
               </div>
+              ${
+                pl.growth >= 1
+                  ? `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px" data-harvest-one="1">Harvest</button>`
+                  : !pl.crop
+                    ? `<button class="btn" style="padding:5px 8px;font-size:11px" data-plant="${pl.id}:${this.selectedSeed}">Plant</button>`
+                    : ''
+              }
             </div>
-            ${
-              pl.growth >= 1
-                ? `<button class="btn btn-primary" data-harvest-one="1">Harvest ${CROPS[pl.crop!].name}</button>`
-                : !pl.crop
-                  ? `<div style="display:flex;gap:4px;flex-wrap:wrap">
-                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:sunberry">Sun-Berry 6🔥</button>
-                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:frostmint">Frost-Mint 8🔥</button>
-                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:emberroot">Ember-Root 10🔥</button>
-                      <button class="btn" style="padding:4px 6px;font-size:10px" data-plant="${pl.id}:ironwheat">Iron-Wheat 8🔥</button>
-                    </div>`
-                  : ''
-            }
           </div>`;
         })
         .join('');
@@ -723,11 +757,11 @@ export class GameUI {
         'Hearth Kettle, Blade Oils & Oakhaven Farm',
         `
         <div class="stat-bar">
-          <span>🍓 Sun-Berry: <b>${snap.inventory.sunberry}</b></span>
-          <span>❄️ Frost-Mint: <b>${snap.inventory.frostmint}</b></span>
-          <span>🌶️ Ember-Root: <b>${snap.inventory.emberroot}</b></span>
-          <span>🌾 Iron-Wheat: <b>${snap.inventory.ironwheat}</b></span>
-          <span>${snap.story.millPurified ? '💧 Pure Mill Water (1.85× Growth!)' : '⚠️ Mill Silt Slows Growth'}</span>
+          <span>Sun-Berry: <b>${snap.inventory.sunberry}</b></span>
+          <span>Frost-Mint: <b>${snap.inventory.frostmint}</b></span>
+          <span>Ember-Root: <b>${snap.inventory.emberroot}</b></span>
+          <span>Iron-Wheat: <b>${snap.inventory.ironwheat}</b></span>
+          <span>${snap.story.millPurified ? 'Pure Mill Water (1.85× Growth!)' : 'Mill Silt Slows Growth'}</span>
         </div>
         <div class="card-grid-2">
           <div class="item-card"><div class="item-title">Sun-Berry Hearth Stew</div><div class="item-desc">Full HP + 3 min regen, speed & +15% damage for all co-op Wardens.</div><button class="btn btn-primary" data-cook="stew">Cook (2 Sun-Berry)</button></div>
@@ -737,11 +771,15 @@ export class GameUI {
           <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil">Brew (1 Herb / 14🔥)</button></div>
           <div class="item-card"><div class="item-title">Refill Hearth Flasks</div><div class="item-desc">Refills every Warden's healing flasks.</div><button class="btn" data-cook="flask">Brew (2 Herbs / 10🔥)</button></div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px">
-          <h3 style="margin:0;color:var(--gold);font-size:13px">Oakhaven Farm Beds</h3>
-          <div style="display:flex;gap:6px">
-            <button class="btn" id="btn-water-all">💧 Water All</button>
-            <button class="btn btn-primary" id="btn-harvest-all">🌾 Harvest Ready</button>
+        <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:2px">
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+            <b style="color:var(--gold);font-size:12px">Seed Brush:</b>
+            ${seedBrushHtml}
+          </div>
+          <div style="display:flex;gap:5px">
+            <button class="btn" id="btn-plant-all" style="padding:5px 8px;font-size:11px">Plant All Empty</button>
+            <button class="btn" id="btn-water-all" style="padding:5px 8px;font-size:11px">Water All</button>
+            <button class="btn btn-primary" id="btn-harvest-all" style="padding:5px 8px;font-size:11px">Harvest Ready</button>
           </div>
         </div>
         <div class="card-grid-2">${plotsHtml}</div>
@@ -751,9 +789,20 @@ export class GameUI {
         b.onclick = () =>
           this.actions.cookRecipe(b.dataset.cook as 'stew' | 'loaf' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask');
       });
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-sel-seed]').forEach((b) => {
+        b.onclick = () => {
+          this.selectedSeed = b.dataset.selSeed as CropId;
+          this.invalidateModal();
+        };
+      });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-plant]').forEach((b) => {
         const [plotId, crop] = b.dataset.plant!.split(':');
         b.onclick = () => this.actions.plantCrop(plotId, crop as CropId);
+      });
+      this.bind('#btn-plant-all', () => {
+        for (const pl of snap.farmPlots) {
+          if (!pl.crop) this.actions.plantCrop(pl.id, this.selectedSeed);
+        }
       });
       this.bind('#btn-water-all', () => this.actions.waterAllCrops());
       this.bind('#btn-harvest-all', () => this.actions.harvestAllCrops());
@@ -975,7 +1024,10 @@ export class GameUI {
             <text x="230" y="101.5" text-anchor="middle" fill="#ffe27a" font-size="9.5" font-family="monospace" font-weight="800">HEARTH</text>
             ${blueprintNodes}
           </svg>
-          <div style="font-size:11px;color:var(--muted);text-align:center">Click any post on the blueprint · Selected: <b style="color:var(--gold)">${targetNode.label}</b></div>
+          <div style="font-size:11px;color:var(--muted);text-align:center;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
+            <span>Selected Post: <b style="color:var(--gold)">${targetNode.label}</b> (${targetNode.kind ? DEFENSES[targetNode.kind].name : 'Open'})</span>
+            <span style="font-family:var(--font-mono);font-size:10px">A:Arrow · F:Flame · I:Frost · B:Barricade · H:Shrine · O:Oil · +:Open</span>
+          </div>
         </div>
       `;
 
@@ -996,11 +1048,11 @@ export class GameUI {
           <button class="btn" id="btn-reinforce-def">Fortify Barricades +60% HP (1 Wheat)</button>
         </div>
         ${blueprintHtml}
-        <div style="display:flex;gap:5px;flex-wrap:wrap">${nodeSummary}</div>
         ${manageBuiltHtml}
         <div class="card-grid-2">${buildOptions}</div>
       `
       );
+      void nodeSummary;
       this.modalRoot.querySelectorAll<HTMLElement>('[data-sel-node]').forEach((b) => {
         b.onclick = () => this.actions.selectDefenseNode(b.dataset.selNode!);
       });
@@ -1076,8 +1128,9 @@ export class GameUI {
         m.hands[side]
           .map((c, idx) => {
             const active = m.turn === side && m.selectedHandIdx === idx;
+            const isAiSide = side === 1 && m.mode === 'ai';
             const url = this.atlas.getPortraitUrl(c.sprite);
-            return `<button class="sigil-hand-card ${active ? 'selected' : ''}" data-hand="${side}:${idx}">
+            return `<button class="sigil-hand-card tier-${c.tier} ${active ? 'selected' : ''} ${isAiSide ? 'ai-preview' : ''}" data-hand="${side}:${idx}" ${isAiSide ? 'tabindex="-1"' : ''}>
               <div class="sigil-mini-ranks">${formatRank(c.top)}<br/>${formatRank(c.left)}·${formatRank(c.right)}<br/>${formatRank(c.bottom)}</div>
               ${url ? `<img src="${url}" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated" alt="" />` : ''}
               <div style="min-width:0;flex:1">
@@ -1098,11 +1151,11 @@ export class GameUI {
           const delta = getElementDelta(cell.card.element, cell.element);
           const modColor = delta > 0 ? '#93ba6a' : delta < 0 ? '#ff7d88' : '#fff6dc';
           const modBadge = delta > 0 ? '<span style="color:#93ba6a;font-size:9px;font-weight:800">+1</span>' : delta < 0 ? '<span style="color:#ff7d88;font-size:9px;font-weight:800">-1</span>' : '';
-          return `<button class="sigil-cell owner-${cell.owner} ${cell.justFlipped ? 'flipped' : ''}" data-cell="${ci}">
+          return `<button class="sigil-cell owner-${cell.owner} tier-${cell.card.tier} ${cell.justFlipped ? 'flipped' : ''}" data-cell="${ci}">
             <div class="sigil-rank-corner" style="color:${modColor}">${formatRank(cell.card.top + delta)}<br/>${formatRank(cell.card.left + delta)}·${formatRank(cell.card.right + delta)}<br/>${formatRank(cell.card.bottom + delta)}</div>
             <span class="sigil-el-badge">${EL_ICON[cell.element]}${modBadge}</span>
             ${artUrl ? `<img class="sigil-art" src="${artUrl}" alt="${cell.card.name}" />` : ''}
-            <div style="font-size:9px;font-weight:700;color:#fff6dc;margin-top:1px">${cell.card.name.slice(0, 11)}</div>
+            <div style="font-size:8.5px;font-weight:700;color:#fff6dc;margin-top:1px;line-height:1.05">${cell.card.name}</div>
           </button>`;
         })
         .join('');
@@ -1265,27 +1318,40 @@ export class GameUI {
     }
 
     if (snap.modal === 'ending') {
+      const activePet = snap.pets.find((pt) => pt.active && pt.unlocked) ?? snap.pets[0];
+      const isGolden = snap.story.endingChoice === 'rekindle';
       wrap(
-        snap.story.storyCompleted ? 'CHAPTER I COMPLETE — KINDLEFELL' : 'The Cracked Furnace-Heart',
+        snap.story.storyCompleted ? 'CHAPTER I COMPLETE — KINDLEFELL CHRONICLE' : 'The Cracked Furnace-Heart',
         snap.story.storyCompleted
           ? `
+          <div class="ending-diorama ${isGolden ? 'golden' : 'violet'}">
+            <div class="ending-sky-glow"></div>
+            <div class="ending-diorama-row">
+              ${this.portraitHtml('prop_hearth_0')}
+              ${this.portraitHtml('hero_0_se_idle0')}
+              ${activePet ? this.portraitHtml(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`) : ''}
+              ${this.portraitHtml('prop_cottage')}
+            </div>
+            <div class="ending-caption">${isGolden ? '★ THE GOLDEN HEARTH RESTORED ★' : '★ THE CINDER-CROWN CLAIMED ★'}</div>
+          </div>
           <div class="item-card active">
-            <div class="item-title"><span>${snap.story.endingChoice === 'rekindle' ? 'The Golden Hearth Restored' : 'The Cinder-Crown Claimed'}</span><span>★ Chapter I Complete</span></div>
-            <div class="item-desc" style="font-size:13px;color:var(--text)">
+            <div class="item-desc" style="font-size:13px;color:var(--text);line-height:1.45">
               ${
-                snap.story.endingChoice === 'rekindle'
-                  ? 'Warm amber light washes across Kindlefell Valley. The black silt clears, birch leaves dance over Oakhaven, and Bram raises his hammer beneath a clear autumn sky. Your Hearth-Kin curls warmly beside the roaring golden Hearthfire.'
-                  : 'You bind Vesper’s volatile cinder-flame to your gauntlet. Oakhaven’s Hearthfire blazes arcane violet under a twilight sky, and deeper Ashen Rifts open to test your power.'
+                isGolden
+                  ? 'Warm amber light washes across Kindlefell Valley. The black silt clears, golden birch leaves dance over Oakhaven, and Bram raises his hammer beneath a crisp autumn sky. Your Hearth-Kin curls warmly beside the roaring golden Hearthfire.'
+                  : 'You bind Vesper’s volatile cinder-flame to your gauntlet. Oakhaven’s Hearthfire blazes arcane violet under a luminous twilight sky, and deeper Ashen Rifts open across the frontier to test your might.'
               }
             </div>
           </div>
           <div class="stat-bar">
             <span>Enemies Vanquished: <b>${snap.players.reduce((s, p) => s + p.kills, 0)}</b></span>
-            <span>Sigil Cards: <b>${new Set(snap.inventory.collectedCards).size}/${SIGIL_CARDS.length}</b></span>
-            <span>Endgame Unlocked: <b>Rifts · Endless Sieges · Arena PvP · Apex Pets</b></span>
+            <span>Anomalies Restored: <b>${getResolvedAnomalyCount(snap.story)}/3</b></span>
+            <span>Defenses Built: <b>${snap.defenseNodes.filter((n) => n.kind).length}</b></span>
+            <span>Sigil Slates: <b>${new Set(snap.inventory.collectedCards).size}/${SIGIL_CARDS.length}</b></span>
+            <span>Companion: <b>${activePet?.name ?? 'Pippin'} Lv.${activePet?.level ?? 1}</b></span>
           </div>
           <div style="display:flex;gap:8px;justify-content:center">
-            <button class="btn btn-primary" id="end-continue">Continue Exploring Endgame</button>
+            <button class="btn btn-primary" id="end-continue">Continue Exploring Endgame (Rifts · Endless Sieges · PvP)</button>
           </div>
         `
           : `

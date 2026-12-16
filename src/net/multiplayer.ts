@@ -12,6 +12,9 @@ export type NetPlayerSnapshot = {
   maxHp: number;
   state: string;
   weaponIndex: 0 | 1;
+  weaponId?: string;
+  bladeOil?: string;
+  chargeRatio?: number;
   team: number;
 };
 
@@ -24,7 +27,14 @@ export type NetEnemyDelta = {
   facingY: number;
   hp: number;
   maxHp: number;
+  poise: number;
   aiState: string;
+  attackType: string;
+  telegraphAngle: number;
+  telegraphX: number;
+  telegraphY: number;
+  telegraphRadius: number;
+  stateTimer: number;
   phase: 1 | 2;
   isRaider?: boolean;
   isRift?: boolean;
@@ -61,7 +71,7 @@ export type NetWorldSyncPacket = {
 };
 
 export type NetCombatPacket = {
-  type: 'enemy_hit' | 'pvp_hit' | 'slash';
+  type: 'enemy_hit' | 'pvp_hit' | 'slash' | 'interact';
   targetId: string;
   damage: number;
   poise: number;

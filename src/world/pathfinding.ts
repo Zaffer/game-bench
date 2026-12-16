@@ -41,7 +41,8 @@ export function buildNavGrid(tiles: TileKind[], props: WorldProp[], defenseNodes
   }
   for (const pr of props) {
     if (!pr.solid) continue;
-    const rad = pr.radius + 0.28;
+    // Account for entity collision radius (0.34) + integer-coord tile-center diagonal (0.71) so A* NEVER walks into small solid props!
+    const rad = Math.max(0.76, pr.radius + 0.42);
     const minX = Math.max(0, Math.floor(pr.x - rad));
     const maxX = Math.min(WORLD_SIZE - 1, Math.floor(pr.x + rad));
     const minY = Math.max(0, Math.floor(pr.y - rad));
