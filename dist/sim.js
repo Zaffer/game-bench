@@ -225,7 +225,8 @@ function fire(s,a,dir,speed,n,side){
 }
 function strike(s,a){
  const p=s.p,heavy=a.combo===3
- emit(s,'swing',a,{face:a.face,heavy})
+ emit(s,'swing',a,{face:a.face,heavy,owner:a.id})
+ if(s.preview)return
  for(const m of s.mobs){
   if(!active(s,m)||m.hp<=0)continue
   const d=D(a,m),dir=angle(a,m)
@@ -246,6 +247,13 @@ function strike(s,a){
   emit(s,'parry',b);break
  }
  a.empower=0
+}
+// Client-side prediction has no authority to modify enemies, inventory,
+// discovery or fishing. Use the exact same movement and cooldown code.
+export function projectKeeper(s,a,input){
+ const projected={...s,p:{...s.p,visited:[]},events:[],bolts:[],preview:true}
+ playerStep(projected,a,{...input,use:false,heal:false},1/120)
+ return projected.events
 }
 function playerStep(s,a,i,dt){
  const p=s.p
@@ -275,7 +283,7 @@ function playerStep(s,a,i,dt){
   a.perfect=false
   a.dash=.145;a.inv=.255;a.roll=p.east?.53:.74;a.swing=0;a.delay=0
   a.face=len?dir:i.aim??a.face
-  a.dd=a.face;emit(s,'dash',a)
+  a.dd=a.face;emit(s,'dash',a,{owner:a.id})
  }
  if(a.dash>0){
    a.dash=Math.max(0,a.dash-dt)
@@ -295,7 +303,7 @@ function playerStep(s,a,i,dt){
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
-  emit(s,'cast',a)
+  emit(s,'cast',a,{owner:a.id})
  }
  if(i.hit&&!a.delay){
    const m=nearest(s,a,63)
@@ -310,7 +318,7 @@ function playerStep(s,a,i,dt){
   let [ux,uy]=unit(dx,dy)
   move(a,ux*len*dt*speed,uy*len*dt*speed,p.tide)
   a.walk+=dt*len;a.step-=dt
-  if(a.step<=0){a.step=.28;emit(s,'step',a)}
+  if(a.step<=0){a.step=.28;emit(s,'step',a,{owner:a.id})}
  }
  const z=region(a.x,a.y)
  if(!p.visited.includes(z))p.visited.push(z)

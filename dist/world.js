@@ -56,7 +56,7 @@ place(0,223,65,85,30)
 place(12,-90,-10,33,9)
 place(12,181,-18,40,12,true)
 place(12,37,181,32,9)
-place(10,383,357,115,38)
+place(10,407,304,107,32)
 place(10,149,-1443,100,32,true)
 place(10,518,-323,84,26)
 place(8,1003,-801,84,24)
@@ -127,7 +127,13 @@ export function coast(x,y,tide){
  }
  for(let i=0;i<routes.length;i++){
    const r=routes[i]
-   if(tide>=r.level)d=Math.max(d,r.w-Math.sqrt(pathSq(x,y,r)))
+   if(tide>=r.level){
+    const next=r.w-Math.sqrt(pathSq(x,y,r))
+    // Round concave joins where a road meets an island. A sharp V can catch
+    // digital movement even if the path itself is wider than the keeper.
+    const smoothing=Math.max(0,36-Math.abs(d-next))
+    d=Math.max(d,next)+smoothing*smoothing/144
+  }
  }
  if(d<-55||d>58)return d
  return d+Math.sin(x*.039+y*.026)*6+Math.cos(y*.055-x*.012)*4+Math.sin(x*.14-y*.08)*2
@@ -148,8 +154,18 @@ export function move(actor,dx,dy,tide,r=5){
    y=p.y-p.r*.38+Math.sin(a)*(p.r+r+.01)
  }
  if(walkable(x,y,tide,r)){actor.x=x;actor.y=y}
- else if(walkable(actor.x+dx,actor.y,tide,r))actor.x+=dx
- else if(walkable(actor.x,actor.y+dy,tide,r))actor.y+=dy
+ else if(dx&&walkable(actor.x+dx,actor.y,tide,r))actor.x+=dx
+ else if(dy&&walkable(actor.x,actor.y+dy,tide,r))actor.y+=dy
+ else{
+   // A shallow input against a sloped boundary should follow its tangent.
+   const angle=Math.atan2(dy,dx)
+   for(const turn of [.44,-.44,.89,-.89,1.25,-1.25]){
+     const u=actor.x+Math.cos(angle+turn)*len,v=actor.y+Math.sin(angle+turn)*len
+     if(walkable(u,v,tide,r)){
+       actor.x=u;actor.y=v;break
+     }
+   }
+ }
 }
 
 export const braziers=[

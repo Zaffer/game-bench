@@ -1,3 +1,4 @@
+import {Seat,Predictor} from './net.js'
 import {story,intro,entries,page} from './story.js'
 import {audio} from './sound.js'
 import {Crew} from './rtc.js'
@@ -6,7 +7,7 @@ import {Controls,binds} from './input.js'
 import {Hud,button,chart} from './hud.js'
 import {icon} from './icons.js'
 import {D,clamp,features,walkable,Y} from './world.js'
-import {fresh,create,tick,player,action,party,names,objective,target,active,maxHeal,runeNames} from './sim.js'
+import {fresh,create,tick,player,projectKeeper,action,party,names,objective,target,active,maxHeal,runeNames} from './sim.js'
 
 const $=sel=>document.querySelector(sel)
 const prefix='brinewake:'
@@ -21,7 +22,7 @@ const opt={music:.6,sfx:.8,mute:false,shake:true,zoom:1,...read('options')}
 let progress=read('save')
 if(progress?.version!==1||!Array.isArray(progress.open))progress=null
 let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,shown='',timeout,focusId=0
-let remote={},lastSync=0,guestInput='',lastInput=0,now=0,quit=false
+let remote={},lastSync=0,predictor=null,now=0,quit=false
 const view=new View($('#sea'))
 const hud=new Hud($('#hud'),k=>k==='use'?sendAction('use'):nav(({bag:'pack',menu:'back'})[k]||k))
 const crew=new Crew({
@@ -31,9 +32,9 @@ const crew=new Crew({
    if(id){
      if(!playing)begin()
      resume()
-     add(id);crew.send(id,{state:s})
+     remote[id]=new Seat();add(id);crew.send(id,{state:s,acks:{}})
    }else{
-     guest=true;controls.clear();controls.slots={};guestInput=''
+     guest=true;controls.clear();controls.slots={};predictor=new Predictor()
    }
  },
  onLeave:id=>{if(s){s.players[id]=null;delete remote[id];notice('P'+(id+1)+' left the crew')}},
@@ -46,18 +47,12 @@ const crew=new Crew({
  onData(id,msg){
    if(guest){
      if(msg.state){
-       s=msg.state
+       s=predictor.reconcile(msg.state,crew.id,msg.acks?.[crew.id]||0,viewingGuest?s:null)
        if(!playing||!viewingGuest){viewingGuest=true;showGame();resume();if(!s.p.tide)prologue();else notice('Joined the crew as '+names[crew.id])}
      }
-     if(msg.fx&&s)events(msg.fx)
+     if(msg.fx&&s)events(msg.fx.filter(e=>e.owner!==crew.id))
    }else if(s&&id&&s.players[id]){
-     if(msg.input){
-       const i=msg.input,axis=v=>Number.isFinite(v)?clamp(v,-1,1):0
-       const input={x:axis(i.x),y:axis(i.y),hit:!!i.hit,flare:!!i.flare}
-       if(Number.isFinite(i.aim))input.aim=i.aim
-       remote[id]={input,at:performance.now(),edges:remote[id]?.edges||{}}
-     }
-     if(msg.edge&&remote[id])for(const k of ['dash','heal','use','hit','flare'])if(msg.edge[k])remote[id].edges[k]=true
+     if(msg.rows)remote[id]?.receive(msg)
      if(['arms','coat','glass','cycle','aid','meal','home','use'].includes(msg.cmd))action(s,s.players[id],msg.cmd)
    }
  }
@@ -323,19 +318,12 @@ function step(dt){
    if(s.players[id])inputs[id]=controls.read(guest?0:id,s.players[id],view)
  }
  if(guest){
-   const input=inputs[crew.id]||{}
-   const key=JSON.stringify(input)
-   if(key!==guestInput||now-lastInput>80){
-    crew.send(0,{input},false);lastInput=now;guestInput=key
-    if(input.dash||input.heal||input.use||input.hit||input.flare)crew.send(0,{edge:input})
-   }
+   if(!predictor||!s.players[crew.id])return
+   const command=predictor.push(inputs[crew.id]||{},now,packet=>crew.send(0,packet,false))
+   events(projectKeeper(s,s.players[crew.id],command).filter(e=>e.owner===crew.id))
    return
  }
- for(const id in remote){
-   const r=remote[id]
-   if(now-r.at<400)inputs[id]={...r.input,...r.edges}
-   r.edges={}
- }
+ for(const id in remote)inputs[id]=remote[id].tick()
  tick(s,inputs,dt)
  // Separated couch players regroup instead of vanishing off a shared screen.
  for(const id of localIds().slice(1)){
@@ -349,7 +337,7 @@ function step(dt){
    if(crew.role==='host')crew.broadcast({fx},true)
    events(fx)
  }
- if(crew.role==='host'&&now-lastSync>=48){crew.broadcast({state:s});lastSync=now}
+ if(crew.role==='host'&&now-lastSync>=48){crew.broadcast({state:s,acks:Object.fromEntries(Object.entries(remote).map(([id,seat])=>[id,seat.ack]))});lastSync=now}
 }
 let last=performance.now(),acc=0,lastSave=0
 function frame(time){
@@ -364,7 +352,7 @@ function frame(time){
      step(1/120);acc-=1/120
      if(screen&&crew.role==='solo'){acc=0;break}
     }
-    view.frame(s,localIds(),dt,opt)
+    view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
     hud.update(s,view,crew.id,controls.mode,controls.slots)
     if(time-lastSave>2000){lastSave=time;save()}
    }else if(!view.init)view.frame(s,localIds(),dt,opt)
