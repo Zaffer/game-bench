@@ -33,7 +33,7 @@ import {
   updateDefenseNodes,
   updateFarmPlots,
 } from './entities/homestead';
-import { createPetBattle, executePetBattleMove, switchPetBattleFighter, type PetBattleState } from './entities/petBattle';
+import { advancePetCupBout, createPetBattle, executePetBattleMove, switchPetBattleFighter, type PetBattleState } from './entities/petBattle';
 import { createInitialPets, grantPetXp, petCompanion, updatePets } from './entities/pets';
 import type {
   CropId,
@@ -703,12 +703,22 @@ export class KindlefellGame {
           const res = executePetBattleMove(this.petBattle, pet, move);
           if (res.embersEarned > 0) this.inventory.embers += res.embersEarned;
           if (this.petBattle.finished) {
-            if (this.petBattle.won) this.audio.playQuestChime();
-            else this.audio.playHurt();
+            if (this.petBattle.won) {
+              this.story.petCupsWon = Array.from(new Set([...(this.story.petCupsWon ?? []), this.petBattle.cupTier]));
+              this.audio.playQuestChime();
+            } else this.audio.playHurt();
             this.saveNow(true);
           } else {
             this.audio.playHit(move === 'element');
           }
+          this.ui.invalidateModal();
+        },
+        nextPetCupBout: () => {
+          if (!this.petBattle) return;
+          const pet = this.pets.find((pt) => pt.id === this.petBattle!.petId);
+          if (!pet) return;
+          advancePetCupBout(this.petBattle, pet);
+          this.audio.playWarHorn();
           this.ui.invalidateModal();
         },
         petBattleSwitch: (nextPetId) => {
@@ -822,6 +832,16 @@ export class KindlefellGame {
           this.ui.invalidateModal();
         },
         playCardCell: (cellIdx) => this.handleCardPlacement(cellIdx),
+        claimCardPrize: (cardId) => {
+          if (!this.cardMatch || !this.cardMatch.finished || this.cardMatch.winner !== 0 || this.cardMatch.prizeClaimed) return;
+          this.cardMatch.prizeClaimed = true;
+          this.cardMatch.rewardCardId = cardId;
+          this.inventory.collectedCards.push(cardId);
+          this.audio.playQuestChime();
+          this.showToast(`Claimed Prize Slate: ${getCardById(cardId).name}!`);
+          this.saveNow(true);
+          this.ui.invalidateModal();
+        },
         closeCardMatch: () => {
           this.cardMatch = null;
           this.ui.invalidateModal();
@@ -1485,7 +1505,8 @@ export class KindlefellGame {
     if (this.modal === null) this.applyAgentAutoMove();
 
     this.dayPhase = (this.dayPhase + dt * 0.0042) % 1;
-    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt);
+    const isRaining = !this.story.millPurified && getBiomeAt(this.players[0].x, this.players[0].y) === 'mill';
+    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt, isRaining);
 
     // Crucible PvP 3-2-1 Countdown & Sudden Death Ring!
     if (this.pvp.active) {
@@ -2792,11 +2813,25 @@ export class KindlefellGame {
         out.moveY = out.aimX * 0.55 * orbit;
       }
       if (bestD <= desiredRange + 1.4) {
-        if (p.energy >= 25 && p.skillCooldown <= 0 && Math.random() < dt * 2.2) {
+        if (nearest.aiState === 'staggered' && p.stamina >= 24 && Math.random() < dt * 4.5) {
+          // Punish staggered enemies & bosses with Charged Heavy finishers!
+          out.heavyBuffer = 0.14;
+        } else if (p.energy >= 25 && p.skillCooldown <= 0 && Math.random() < dt * 2.2) {
           out.skillBuffer = 0.12;
         } else if (p.stamina >= 18 && Math.random() < dt * 5.2) {
           out.attackBuffer = 0.12;
         }
+      }
+      // Step clear of burning ground hazards instead of standing in fire!
+      const standingInFire = this.hazards.find((h) => h.kind === 'fire' && h.team !== p.team && dist(p.x, p.y, h.x, h.y) <= h.radius + 0.4);
+      if (standingInFire) {
+        const dx = p.x - standingInFire.x;
+        const dy = p.y - standingInFire.y;
+        const sx = dx - dy;
+        const sy = dx + dy;
+        const slen = Math.hypot(sx, sy) || 1;
+        out.moveX = sx / slen;
+        out.moveY = sy / slen;
       }
     } else if (!this.pvp.active && lead) {
       const dLead = dist(p.x, p.y, lead.x, lead.y);

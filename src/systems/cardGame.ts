@@ -54,6 +54,7 @@ export interface BoardCell {
   owner: 0 | 1 | null;
   element: CardElement;
   justFlipped?: boolean;
+  flipBadge?: 'SAME' | 'PLUS' | 'COMBO';
 }
 
 export interface CardMatchState {
@@ -69,6 +70,8 @@ export interface CardMatchState {
   finished: boolean;
   winner: 0 | 1 | 'draw' | null;
   rewardCardId?: string;
+  prizeChoices?: string[];
+  prizeClaimed?: boolean;
   opponentDeckIds?: string[];
 }
 
@@ -163,7 +166,10 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
 
   const card = hand.splice(handIdx, 1)[0];
   const owner = match.turn;
-  for (const c of match.board) c.justFlipped = false;
+  for (const c of match.board) {
+    c.justFlipped = false;
+    c.flipBadge = undefined;
+  }
 
   match.board[cellIdx].card = card;
   match.board[cellIdx].owner = owner;
@@ -194,6 +200,7 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
       if (match.board[n.idx].owner !== owner) {
         toFlip.add(n.idx);
         comboQueue.push(n.idx);
+        match.board[n.idx].flipBadge = 'SAME';
         any = true;
       }
     }
@@ -215,6 +222,7 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
         if (match.board[n.idx].owner !== owner) {
           toFlip.add(n.idx);
           comboQueue.push(n.idx);
+          match.board[n.idx].flipBadge = 'PLUS';
           any = true;
         }
       }
@@ -242,6 +250,7 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
       if (vMine > vTheirs) {
         nbCell.owner = owner;
         nbCell.justFlipped = true;
+        nbCell.flipBadge = 'COMBO';
         toFlip.add(nbInfo.idx);
         comboFlips++;
         if (!visited.has(nbInfo.idx)) {
@@ -268,9 +277,11 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
     const scores = getCardScores(match);
     if (scores[0] > scores[1]) {
       match.winner = 0;
-      // True FFVIII Triple Triad Spoils: claim a signature slate straight from the defeated opponent's deck!
+      // True FFVIII Triple Triad Spoils: player hand-picks 1 prize slate straight from the defeated opponent's deck!
       const oppIds = match.opponentDeckIds && match.opponentDeckIds.length > 0 ? match.opponentDeckIds : OPPONENT_DECKS[match.difficulty];
-      match.rewardCardId = oppIds[Math.floor(Math.random() * oppIds.length)];
+      match.prizeChoices = Array.from(new Set(oppIds));
+      match.prizeClaimed = false;
+      match.rewardCardId = undefined;
     } else if (scores[1] > scores[0]) {
       match.winner = 1;
     } else {

@@ -145,10 +145,12 @@ export function updateFarmPlots(
   plots: FarmPlot[],
   tiles: TileKind[],
   millPurified: boolean,
-  dt: number
+  dt: number,
+  isRaining = false
 ): void {
   const speedMult = (millPurified ? 1.85 : 1.0);
   for (const pl of plots) {
+    if (isRaining && pl.crop && !pl.watered) pl.watered = true;
     const tx = Math.floor(pl.x);
     const ty = Math.floor(pl.y);
     tiles[ty * WORLD_SIZE + tx] = pl.watered ? 'soil_wet' : 'soil_dry';

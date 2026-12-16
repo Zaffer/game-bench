@@ -47,6 +47,10 @@ export interface PetBattleState {
   petBuffed: boolean;
   cupTier: 1 | 2 | 3;
   cupName: string;
+  bout: number;
+  totalBouts: number;
+  awaitingNextBout?: boolean;
+  rivalFocus: number;
   rival: PetBattleRival;
   rivalElementLabel: string;
   rivalBurn: number;
@@ -59,11 +63,57 @@ export interface PetBattleState {
   rewardSummary: string;
 }
 
-const CUP_TIERS: Record<1 | 2 | 3, { name: string; hpBonus: number; powBonus: number; agiBonus: number; rewardEmbers: number }> = {
-  1: { name: 'Bronze Meadow Cup', hpBonus: 0, powBonus: 0, agiBonus: 0, rewardEmbers: 18 },
-  2: { name: 'Silver Bastion Cup', hpBonus: 26, powBonus: 4, agiBonus: 3, rewardEmbers: 30 },
-  3: { name: 'Gold Hearth Championship', hpBonus: 54, powBonus: 8, agiBonus: 6, rewardEmbers: 48 },
+const CUP_TIERS: Record<
+  1 | 2 | 3,
+  { name: string; bouts: number; hpBonus: number; powBonus: number; agiBonus: number; rewardEmbers: number }
+> = {
+  1: { name: 'Bronze Meadow Cup', bouts: 2, hpBonus: 0, powBonus: 0, agiBonus: 0, rewardEmbers: 22 },
+  2: { name: 'Silver Bastion Cup', bouts: 2, hpBonus: 26, powBonus: 4, agiBonus: 3, rewardEmbers: 36 },
+  3: { name: 'Gold Hearth Championship', bouts: 3, hpBonus: 54, powBonus: 8, agiBonus: 6, rewardEmbers: 58 },
 };
+
+function buildCupRival(cupTier: 1 | 2 | 3, bout: number, excludeSpecies?: PetSpecies): PetBattleRival {
+  const cup = CUP_TIERS[cupTier];
+  const basePool = cupTier === 3 ? RIVALS.slice(1) : cupTier === 2 ? RIVALS : RIVALS.slice(0, 4);
+  const filtered = excludeSpecies ? basePool.filter((x) => x.species !== excludeSpecies) : basePool;
+  const pick = (filtered.length > 0 ? filtered : basePool)[Math.floor(Math.random() * (filtered.length || basePool.length))];
+  const tierLevel = (cupTier === 1 ? 1 : cupTier === 2 ? 3 : 5) + (bout - 1);
+  const evolved = Boolean(pick.evolved || cupTier === 3 || bout >= 3);
+  const rivalMaxHp = 54 + tierLevel * 13 + (evolved ? 20 : 0) + cup.hpBonus;
+  const rivalAgi = 9 + tierLevel * 2 + cup.agiBonus;
+  return {
+    name: bout === cup.bouts ? `Finalist ${pick.name}` : pick.name,
+    species: pick.species,
+    evolved,
+    sprite: `pet_${pick.species}${evolved ? '_apex' : ''}_l_0`,
+    element: pick.element,
+    hp: rivalMaxHp,
+    maxHp: rivalMaxHp,
+    power: 10 + tierLevel * 3 + (evolved ? 4 : 0) + cup.powBonus,
+    agility: rivalAgi,
+    nextIntent: 'strike',
+  };
+}
+
+export function advancePetCupBout(battle: PetBattleState, pet: PetEntity): void {
+  if (!battle.awaitingNextBout) return;
+  battle.bout++;
+  battle.awaitingNextBout = false;
+  // Heal active fighter +35% HP between Cup Bouts!
+  const recover = Math.round(battle.petMaxHp * 0.35);
+  battle.petHp = Math.min(battle.petMaxHp, battle.petHp + recover);
+  battle.petHpMap[battle.petId] = battle.petHp;
+  battle.petFocus = Math.min(100, battle.petFocus + 25);
+  battle.rival = buildCupRival(battle.cupTier, battle.bout, battle.rival.species);
+  battle.rivalElementLabel = PET_ELEMENT_LABEL[battle.rival.element];
+  battle.rivalFocus = 25;
+  battle.rivalBurn = 0;
+  battle.rivalStaggered = false;
+  battle.turn = 1;
+  battle.log = [
+    `Bout ${battle.bout}/${battle.totalBouts}! ${pet.name} catches breath (+${recover} HP) as ${battle.rival.name} (${battle.rivalElementLabel}, AGI ${battle.rival.agility}) enters the ring!`,
+  ];
+}
 
 export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntity): { embersEarned: number } {
   if (battle.finished || battle.petId === nextPet.id) return { embersEarned: 0 };
@@ -115,14 +165,9 @@ function elementalMultiplier(
 export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBattleState {
   const meta = PET_META[pet.species];
   const cup = CUP_TIERS[cupTier];
-  const pool = cupTier === 3 ? RIVALS.slice(2) : cupTier === 2 ? RIVALS : RIVALS.slice(0, 4);
-  const pick = pool[Math.floor(Math.random() * pool.length)];
   const petMaxHp = 58 + pet.level * 14 + Math.round(pet.power * 1.4 + pet.focus * 0.8);
-  // Fixed Cup-Tier rival stats (ZERO level rubber-banding — leveling & training your Hearth-Kin genuinely powers you up!)
-  const tierLevel = cupTier === 1 ? 1 : cupTier === 2 ? 3 : 5;
-  const rivalMaxHp = 58 + tierLevel * 14 + (pick.evolved ? 22 : 0) + cup.hpBonus;
-  const rivalAgi = 9 + tierLevel * 2 + cup.agiBonus;
-  const faster = pet.agility >= rivalAgi;
+  const rival = buildCupRival(cupTier, 1);
+  const faster = pet.agility >= rival.agility;
 
   return {
     petId: pet.id,
@@ -141,24 +186,17 @@ export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBatt
     petBuffed: false,
     cupTier,
     cupName: cup.name,
-    rival: {
-      name: pick.name,
-      species: pick.species,
-      evolved: Boolean(pick.evolved || cupTier === 3),
-      sprite: `pet_${pick.species}${pick.evolved || cupTier === 3 ? '_apex' : ''}_l_0`,
-      element: pick.element,
-      hp: rivalMaxHp,
-      maxHp: rivalMaxHp,
-      power: 10 + tierLevel * 3 + (pick.evolved ? 4 : 0) + cup.powBonus,
-      agility: rivalAgi,
-      nextIntent: 'strike',
-    },
-    rivalElementLabel: PET_ELEMENT_LABEL[pick.element],
+    bout: 1,
+    totalBouts: cup.bouts,
+    awaitingNextBout: false,
+    rivalFocus: 25,
+    rival,
+    rivalElementLabel: PET_ELEMENT_LABEL[rival.element],
     rivalBurn: 0,
     rivalStaggered: false,
     turn: 1,
     log: [
-      `${cup.name}! ${pet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${pet.agility}) vs ${pick.name} (${PET_ELEMENT_LABEL[pick.element]}, AGI ${rivalAgi}) — ${faster ? `${pet.name} holds Initiative!` : `${pick.name} is faster!`}`,
+      `${cup.name} (Bout 1/${cup.bouts})! ${pet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${pet.agility}) vs ${rival.name} (${PET_ELEMENT_LABEL[rival.element]}, AGI ${rival.agility}) — ${faster ? `${pet.name} holds Initiative!` : `${rival.name} is faster!`}`,
     ],
     lastFlash: 'none',
     finished: false,
@@ -177,8 +215,10 @@ export function executePetBattleMove(
   const r = battle.rival;
   const lines: string[] = [];
 
-  // REAL Agility-Based Turn Initiative! Faster beast acts first (Guard always activates first for defensive counterplay!)
-  const rivalGoesFirst = r.agility > pet.agility && move !== 'guard' && !battle.rivalStaggered;
+  // REAL Agility-Based Turn Initiative!
+  // Guard & Cinder-Hound Pup's Iron Fang Charge-Interrupt ALWAYS gain Priority Initiative so slower Pups can interrupt Heavy Charges!
+  const pupChargeInterrupt = pet.species === 'pup' && move === 'element' && battle.petFocus >= 35 && r.nextIntent === 'heavy';
+  const rivalGoesFirst = r.agility > pet.agility && move !== 'guard' && !pupChargeInterrupt && !battle.rivalStaggered;
   if (rivalGoesFirst) {
     lines.push(`⚡ ${r.name} (AGI ${r.agility}) strikes first!`);
     const ko = executeRivalTurn(battle, pet, lines);
@@ -242,17 +282,23 @@ export function executePetBattleMove(
     lines.push(`You cheer warmly! ${pet.name} heals +${heal} HP & empowers its next attack (+40%)!`);
   }
 
-  // Check Victory!
+  // Check Bout / Cup Victory!
   const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
   const cupXp = 42 + ((battle.cupTier ?? 1) - 1) * 14;
   if (r.hp <= 0) {
+    if (battle.bout < battle.totalBouts) {
+      battle.awaitingNextBout = true;
+      grantPetXp(pet, Math.round(cupXp * 0.5), 6);
+      battle.log = [...lines, `★ BOUT ${battle.bout}/${battle.totalBouts} CLEARED! Advance to the next Cup Challenger!`];
+      return { embersEarned: 8 };
+    }
     battle.finished = true;
     battle.won = true;
     const evolved = grantPetXp(pet, cupXp, 14);
     battle.rewardSummary =
       evolved && pet.evolved
-        ? `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
-        : `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
+        ? `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
+        : `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${pet.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
     battle.log = [...lines, battle.rewardSummary];
     return { embersEarned: cupReward };
   }
@@ -268,8 +314,11 @@ function executeRivalTurn(battle: PetBattleState, pet: PetEntity, lines: string[
   } else if (r.nextIntent === 'guard') {
     const rheal = Math.round(r.maxHp * 0.1);
     r.hp = Math.min(r.maxHp, r.hp + rheal);
+    battle.rivalFocus = Math.min(100, (battle.rivalFocus ?? 25) + 30);
     lines.push(`${r.name} held guard and caught its breath (+${rheal} HP).`);
   } else {
+    if (r.nextIntent === 'heavy') battle.rivalFocus = Math.max(0, (battle.rivalFocus ?? 25) - 35);
+    else battle.rivalFocus = Math.min(100, (battle.rivalFocus ?? 25) + 25);
     const evadeChance = Math.max(0.04, Math.min(0.26, 0.06 + (pet.agility - r.agility) * 0.022));
     if (!battle.petGuarding && Math.random() < evadeChance) {
       lines.push(`${pet.name} nimbly DODGED ${r.name}’s attack! (High Agility!)`);
@@ -316,13 +365,19 @@ function resolveRivalAndTurnEnd(
     r.hp = Math.max(0, r.hp - bd);
     lines.push(`${r.name} suffers ${bd} Burn damage!`);
     if (r.hp <= 0) {
+      if (battle.bout < battle.totalBouts) {
+        battle.awaitingNextBout = true;
+        grantPetXp(pet, Math.round(cupXp * 0.5), 6);
+        battle.log = [...lines, `★ BOUT ${battle.bout}/${battle.totalBouts} CLEARED! Advance to the next Cup Challenger!`];
+        return { embersEarned: 8 };
+      }
       battle.finished = true;
       battle.won = true;
       const evolved = grantPetXp(pet, cupXp, 14);
       battle.rewardSummary =
         evolved && pet.evolved
-          ? `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
-          : `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
+          ? `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
+          : `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${pet.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
       battle.log = [...lines, battle.rewardSummary];
       return { embersEarned: cupReward };
     }

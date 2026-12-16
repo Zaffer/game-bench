@@ -439,4 +439,5 @@ export interface StoryState {
   endlessSiegeBest: number;
   pvpWins: number;
   cardWins: number;
+  petCupsWon?: number[];
 }

@@ -414,7 +414,7 @@ export function updatePlayer(
     p.vx = dir.x * 13.8;
     p.vy = dir.y * 13.8;
     p.dashTrail.push({ x: p.x, y: p.y, alpha: 0.72 });
-    ctx.audio.playDash();
+    ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
     spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
     if (p.runes.includes('cinder_step') || ctx.riftBoons?.includes('boon_blaze_dash')) {
       spawnHazard(ctx.chem, p.x, p.y, 1.25, 'fire', 3.4, p.team);
@@ -1400,7 +1400,7 @@ export function damageEnemy(
     e.stateTimer = e.isBoss ? 1.65 : RIPOSTE_WINDOW;
     e.poise = e.maxPoise;
     if (e.isBoss) e.poiseImmuneTimer = 5.2; // 1.65s stagger + 3.55s post-stagger poise armor!
-    ctx.audio.playParry();
+    ctx.audio.playParry(stereoPan(ctx, e.x, e.y));
     if (!ctx.texts.some((t) => t.text === 'STAGGERED!' && dist(t.x, t.y, e.x, e.y) < 3.0 && t.life > 0.35)) {
       ctx.texts.push({ x: e.x, y: e.y - 1.18, text: 'STAGGERED!', color: '#ffe07d', life: 0.8, maxLife: 0.8, scale: 1.02 });
     }
@@ -1486,7 +1486,7 @@ export function damagePlayer(
     const kb = normalize(p.x - attacker.x, p.y - attacker.y);
     moveWithCollisions(ctx.tiles, ctx.props, p, kb.x * 0.36, kb.y * 0.36);
   }
-  ctx.audio.playHurt();
+  ctx.audio.playHurt(stereoPan(ctx, p.x, p.y));
   ctx.onCameraShake(4.8);
   ctx.onRumble(p.slot, 0.7, 0.5, 130);
   spawnBurstParticles(ctx.particles, p.x, p.y, '#eb6c75', 8, 2.2, false);

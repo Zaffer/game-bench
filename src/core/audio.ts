@@ -89,7 +89,7 @@ export class AudioEngine {
   private ambientZone: AmbientZone = 'hearth';
   private stepIndex = 0;
   private barIndex = 0;
-  private musicTimer = 0;
+  private nextNoteTime = 0;
   private ambientTimer = 0;
   private unlocked = false;
 
@@ -242,7 +242,10 @@ export class AudioEngine {
       }
     }
 
-    if (this.settings.musicVolume <= 0.01) return;
+    if (this.settings.musicVolume <= 0.01) {
+      this.nextNoteTime = 0;
+      return;
+    }
 
     const tempo =
       this.mood === 'boss_p2'
@@ -261,10 +264,22 @@ export class AudioEngine {
                     ? 0.32
                     : 0.41;
 
-    this.musicTimer += dt;
-    if (this.musicTimer < tempo) return;
-    this.musicTimer -= tempo;
+    // Sample-accurate Web Audio Lookahead Scheduler (zero rAF jitter across 60Hz/144Hz or heavy combat frames!)
+    const ctxNow = this.ctx.currentTime;
+    if (this.nextNoteTime <= 0 || this.nextNoteTime < ctxNow - 0.15) {
+      this.nextNoteTime = ctxNow + 0.02;
+    }
+    const scheduleAhead = 0.085;
+    let scheduled = 0;
+    while (this.nextNoteTime < ctxNow + scheduleAhead && scheduled < 4) {
+      this.scheduleMusicStep(this.nextNoteTime, tempo);
+      this.nextNoteTime += tempo;
+      scheduled++;
+    }
+  }
 
+  private scheduleMusicStep(now: number, tempo: number): void {
+    if (!this.ctx || !this.musicGain) return;
     const beat = this.stepIndex % 8;
     if (beat === 0 && this.pendingMood) {
       this.mood = this.pendingMood;
@@ -273,7 +288,6 @@ export class AudioEngine {
     const chords = PROGRESSIONS[this.mood];
     const chord = chords[this.barIndex % chords.length];
     const section = Math.floor(this.barIndex / 4) % 3;
-    const now = this.ctx.currentTime;
 
     // Expressive 12-bar A/B/C arpeggio phrasing with organic breath rests (never a robotic loop!)
     const patternA = [0, 2, 3, 4, 2, 5, 4, 3];
@@ -444,9 +458,11 @@ export class AudioEngine {
       buf = this.ctx.createBuffer(1, len, sr);
       const data = buf.getChannelData(0);
       const period = Math.max(16, Math.round(sr / Math.max(60, freq)));
+      // Pitch-compensated Karplus-Strong damping so treble harp/lute notes sustain musically instead of dying early!
+      const damp = Math.min(0.4988, 0.4948 + Math.max(0, (freq - 180) / 1400) * 0.004);
       for (let i = 0; i < period; i++) data[i] = (Math.random() * 2 - 1) * 0.85;
       for (let i = period; i < len; i++) {
-        data[i] = 0.495 * (data[i - period] + data[i - period - 1]);
+        data[i] = damp * (data[i - period] + data[i - period - 1]);
       }
       if (this.pluckCache.size > 48) this.pluckCache.clear();
       this.pluckCache.set(key, buf);
@@ -626,30 +642,30 @@ export class AudioEngine {
     this.playTone(base * 1.5, base * 1.5, 0.18, 'sine', 0.16, 0.06);
   }
 
-  playParry(): void {
-    this.playTone(1180, 920, 0.32, 'triangle', 0.34);
-    this.playTone(1760, 1480, 0.25, 'sine', 0.26);
-    this.playTone(587, 440, 0.2, 'square', 0.12);
-    this.playNoise(0.06, 3200, 'highpass', 0.22);
+  playParry(pan = 0): void {
+    this.playTone(1180, 920, 0.32, 'triangle', 0.34, 0, pan);
+    this.playTone(1760, 1480, 0.25, 'sine', 0.26, 0, pan);
+    this.playTone(587, 440, 0.2, 'square', 0.12, 0, pan);
+    this.playNoise(0.06, 3200, 'highpass', 0.22, pan);
   }
 
-  playDash(): void {
-    this.playNoise(0.12, 850, 'bandpass', 0.18);
-    this.playTone(260, 520, 0.09, 'sine', 0.1);
+  playDash(pan = 0): void {
+    this.playNoise(0.12, 850, 'bandpass', 0.18, pan);
+    this.playTone(260, 520, 0.09, 'sine', 0.1, 0, pan);
   }
 
-  playElement(el: 'fire' | 'lightning' | 'frost' | 'water' | 'explosion'): void {
+  playElement(el: 'fire' | 'lightning' | 'frost' | 'water' | 'explosion', pan = 0): void {
     if (el === 'explosion' || el === 'fire') {
-      this.playTone(110, 32, 0.34, 'sawtooth', 0.35);
-      this.playNoise(0.32, 650, 'lowpass', 0.38);
+      this.playTone(110, 32, 0.34, 'sawtooth', 0.35, 0, pan);
+      this.playNoise(0.32, 650, 'lowpass', 0.38, pan);
     } else if (el === 'lightning') {
-      this.playNoise(0.16, 2600, 'bandpass', 0.28);
-      this.playTone(980, 240, 0.14, 'sawtooth', 0.22);
+      this.playNoise(0.16, 2600, 'bandpass', 0.28, pan);
+      this.playTone(980, 240, 0.14, 'sawtooth', 0.22, 0, pan);
     } else if (el === 'frost') {
-      this.playTone(1400, 2100, 0.18, 'sine', 0.2);
-      this.playTone(880, 1760, 0.22, 'triangle', 0.16, 0.03);
+      this.playTone(1400, 2100, 0.18, 'sine', 0.2, 0, pan);
+      this.playTone(880, 1760, 0.22, 'triangle', 0.16, 0.03, pan);
     } else {
-      this.playNoise(0.14, 1200, 'bandpass', 0.15);
+      this.playNoise(0.14, 1200, 'bandpass', 0.15, pan);
     }
   }
 
@@ -677,9 +693,9 @@ export class AudioEngine {
     notes.forEach((f, i) => this.playTone(f, f * 1.01, 0.38, 'triangle', 0.22, i * 0.1));
   }
 
-  playHurt(): void {
-    this.playTone(170, 68, 0.18, 'sawtooth', 0.28);
-    this.playNoise(0.1, 700, 'lowpass', 0.22);
+  playHurt(pan = 0): void {
+    this.playTone(170, 68, 0.18, 'sawtooth', 0.28, 0, pan);
+    this.playNoise(0.1, 700, 'lowpass', 0.22, pan);
   }
 
   playWarHorn(): void {

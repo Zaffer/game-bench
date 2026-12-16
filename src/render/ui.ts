@@ -79,6 +79,7 @@ export interface UIActions {
   ) => void;
   petBattleMove: (move: PetMoveKind) => void;
   petBattleSwitch: (nextPetId: string) => void;
+  nextPetCupBout: () => void;
   startPetCup: (petId: string, tier: 1 | 2 | 3) => void;
   closePetBattle: () => void;
   selectDefenseNode: (nodeId: string) => void;
@@ -92,6 +93,7 @@ export interface UIActions {
   toggleDeckCard: (cardId: string) => void;
   selectCardHand: (idx: number) => void;
   playCardCell: (cellIdx: number) => void;
+  claimCardPrize: (cardId: string) => void;
   closeCardMatch: () => void;
   distillCard: (cardId: string) => void;
   startPvp: (mode: 'ai_duel' | 'local_pvp', champId?: string) => void;
@@ -176,6 +178,7 @@ export class GameUI {
   private gpFocusIdx = 0;
   private selectedSeed: CropId = 'sunberry';
   private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' = 'weapons';
+  private touchPreviewCell: number | null = null;
   private confirmResetSave = false;
   private defaultRoomCode = `HEARTH-${Math.floor(100 + Math.random() * 900)}`;
 
@@ -1063,7 +1066,7 @@ export class GameUI {
                </div>`
             : '';
         wrap(
-          `${pb.cupName} — Turn ${pb.turn}`,
+          `${pb.cupName} — Bout ${pb.bout}/${pb.totalBouts} · Turn ${pb.turn}`,
           `
           <div class="pet-arena-stage">
             <div class="pet-fighter ${pb.lastFlash === 'pet' ? 'flash' : ''}">
@@ -1081,7 +1084,9 @@ export class GameUI {
               <img src="${this.atlas.getPortraitUrl(pb.rival.sprite)}" alt="${pb.rival.name}" />
               <div style="width:100%">
                 <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
-                <div style="font-size:11px;color:#ffe07d;text-align:center;margin-top:4px">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : intentLabel}</div>
+                <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
+                <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.rival.agility} ${pb.rival.agility > pb.petAgility ? '⚡ Faster' : ''}</div>
+                <div style="font-size:11px;color:#ffe07d;text-align:center;margin-top:3px">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : pb.awaitingNextBout ? 'BOUT CLEARED!' : intentLabel}</div>
               </div>
             </div>
           </div>
@@ -1092,18 +1097,24 @@ export class GameUI {
               ? `<div style="display:flex;gap:8px;justify-content:center">
                   <button class="btn btn-primary" id="pb-close">Return to Pen</button>
                 </div>`
-              : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                  <button class="btn btn-primary" data-pb="strike">⚔ Quick Pounce (+28 Focus)</button>
-                  <button class="btn ${pb.petFocus >= 35 ? 'btn-primary' : ''}" data-pb="element" ${pb.petFocus < 35 ? 'disabled style="opacity:0.48;cursor:not-allowed"' : `style="border-color:${burstColor}"`}>★ ${pb.petBurstName} (${pb.petFocus}/35 Focus)</button>
-                  <button class="btn" data-pb="guard">◆ Bristle Guard (-65% DMG + Heal)</button>
-                  <button class="btn" data-pb="cheer">♥ Warden Cheer (+Heal & +40% Next Hit)</button>
-                </div>
-                ${tagSwitchHtml}
-                <div style="text-align:center"><button class="btn" id="pb-close">Leave Sparring Ring</button></div>`
+              : pb.awaitingNextBout
+                ? `<div style="display:flex;gap:8px;justify-content:center">
+                    <button class="btn btn-primary" id="pb-next-bout">⚔ Advance to Bout ${pb.bout + 1}/${pb.totalBouts} (+35% HP)</button>
+                    <button class="btn" id="pb-close">Retire to Pen</button>
+                  </div>`
+                : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                    <button class="btn btn-primary" data-pb="strike">⚔ Quick Pounce (+28 Focus)</button>
+                    <button class="btn ${pb.petFocus >= 35 ? 'btn-primary' : ''}" data-pb="element" ${pb.petFocus < 35 ? 'disabled style="opacity:0.48;cursor:not-allowed"' : `style="border-color:${burstColor}"`}>★ ${pb.petBurstName} (${pb.petFocus}/35 Focus)</button>
+                    <button class="btn" data-pb="guard">◆ Bristle Guard (-65% DMG + Heal)</button>
+                    <button class="btn" data-pb="cheer">♥ Warden Cheer (+Heal & +40% Next Hit)</button>
+                  </div>
+                  ${tagSwitchHtml}
+                  <div style="text-align:center"><button class="btn" id="pb-close">Leave Sparring Ring</button></div>`
           }
         `,
           true
         );
+        this.bind('#pb-next-bout', () => this.actions.nextPetCupBout());
         this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pb]').forEach((b) => {
           b.onclick = () => this.actions.petBattleMove(b.dataset.pb as PetMoveKind);
         });
@@ -1163,13 +1174,16 @@ export class GameUI {
         })
         .join('');
 
+      const trophies = snap.story.petCupsWon ?? [];
+      const trophyStr = [1, 2, 3].map((t) => (trophies.includes(t) ? (t === 1 ? '🥉' : t === 2 ? '🥈' : '🥇') : '○')).join(' ');
       wrap(
         "Pip's Hearth-Kin Pen — Bond, Train, Battle & Evolve",
         `
         ${awayBanner}
         <div class="stat-bar">
-          <span>🍓 Sun-Berries: <b>${snap.inventory.sunberry}</b></span>
-          <span>🔥 Embers: <b>${snap.inventory.embers}</b></span>
+          <span>Sun-Berries: <b>${snap.inventory.sunberry}</b></span>
+          <span>Embers: <b>${snap.inventory.embers}</b></span>
+          <span>Cup Trophies: <b>${trophyStr}</b></span>
           <span>Press <b>[C]</b> in the world to pet your companion, or rescue caged beasts in the Mill & Bastion!</span>
         </div>
         <div class="card-grid-even">${petCards}</div>
@@ -1421,15 +1435,32 @@ export class GameUI {
           const delta = getElementDelta(cell.card.element, cell.element);
           const modColor = delta > 0 ? '#93ba6a' : delta < 0 ? '#ff7d88' : '#fff6dc';
           const modBadge = delta > 0 ? '<span style="color:#93ba6a;font-size:9px;font-weight:800">+1</span>' : delta < 0 ? '<span style="color:#ff7d88;font-size:9px;font-weight:800">-1</span>' : '';
+          const ruleCallout = cell.flipBadge ? `<span class="sigil-rule-pill">${cell.flipBadge}!</span>` : '';
           return `<button class="sigil-cell owner-${cell.owner} ${cell.justFlipped ? 'flipped' : ''}" data-cell="${ci}">
             <div class="sigil-rank-corner" style="color:${modColor}">${formatRank(cell.card.top + delta)}<br/>${formatRank(cell.card.left + delta)}·${formatRank(cell.card.right + delta)}<br/>${formatRank(cell.card.bottom + delta)}</div>
             <span class="sigil-el-badge">${EL_ICON[cell.element]}${modBadge}</span>
+            ${ruleCallout}
             ${artUrl ? `<img class="sigil-art" src="${artUrl}" alt="${cell.card.name}" />` : ''}
             <div style="font-size:8.5px;font-weight:700;color:#fff6dc;margin-top:1px;line-height:1.05">${cell.card.name}</div>
             <div style="font-size:7.5px;color:var(--gold);line-height:1">${'★'.repeat(cell.card.tier)}</div>
           </button>`;
         })
         .join('');
+
+      const prizePickerHtml =
+        m.finished && m.winner === 0 && !m.prizeClaimed && m.prizeChoices && m.prizeChoices.length > 0
+          ? `<div class="item-card active" style="margin-top:4px">
+              <div style="font-size:12px;font-weight:800;color:var(--gold);text-align:center">★ VICTORY SPOILS — Choose 1 Slate from ${m.opponentName}'s Deck!</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
+                ${m.prizeChoices
+                  .map((cid) => {
+                    const pc = getCardById(cid);
+                    return `<button class="btn btn-primary" style="padding:5px 9px;font-size:11px" data-claim-prize="${cid}">${pc.name} (${'★'.repeat(pc.tier)})</button>`;
+                  })
+                  .join('')}
+              </div>
+            </div>`
+          : '';
 
       wrap(
         `Sigil-Board — You (${s0}) vs ${m.opponentName} (${s1})`,
@@ -1439,13 +1470,14 @@ export class GameUI {
           <span id="sigil-hover-info" style="color:var(--gold)">· ${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
-          <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:#7db0eb">Your Slates</b><div class="sigil-hand-list">${renderHand(0)}</div></div>
+          <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:#7db0eb">Your Slates (${m.hands[0].length}${window.innerWidth <= 720 ? ' · scroll →' : ''})</b><div class="sigil-hand-list">${renderHand(0)}</div></div>
           <div class="sigil-board">${cellsHtml}</div>
-          <div class="sigil-hand sigil-hand-opp"><b class="sigil-hand-title" style="color:#eb6c75">${m.opponentName}</b><div class="sigil-hand-list">${renderHand(1)}</div></div>
+          <div class="sigil-hand sigil-hand-opp"><b class="sigil-hand-title" style="color:#eb6c75">${m.opponentName} (${m.hands[1].length})</b><div class="sigil-hand-list">${renderHand(1)}</div></div>
         </div>
+        ${prizePickerHtml}
         ${
           m.finished
-            ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:6px">
+            ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:6px;flex-wrap:wrap">
                 ${m.rewardCardId ? `<span style="color:var(--gold);font-weight:700;align-self:center">★ Claimed Prize Slate: ${getCardById(m.rewardCardId).name}!</span>` : ''}
                 <button class="btn btn-primary" id="cg-rematch">Play Again</button>
                 <button class="btn" id="cg-back">Back to Deck</button>
@@ -1455,39 +1487,58 @@ export class GameUI {
       `,
         true
       );
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-claim-prize]').forEach((b) => {
+        b.onclick = () => this.actions.claimCardPrize(b.dataset.claimPrize!);
+      });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach((b) => {
         const [side, hi] = b.dataset.hand!.split(':').map(Number);
         b.onclick = () => {
-          if (side === m.turn) this.actions.selectCardHand(hi);
-        };
-      });
-      // Live FFVIII Hover Capture Preview + Elemental Delta Callout on every empty board cell!
-      const cellBtns = Array.from(this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-cell]'));
-      const hoverInfo = this.modalRoot.querySelector<HTMLElement>('#sigil-hover-info');
-      cellBtns.forEach((b) => {
-        const ci = Number(b.dataset.cell);
-        b.onclick = () => this.actions.playCardCell(ci);
-        b.onmouseenter = () => {
-          cellBtns.forEach((x) => x.classList.remove('preview-flip'));
-          if (m.finished || m.board[ci].card !== null) return;
-          if (m.mode === 'ai' && m.turn === 1) return;
-          const flips = previewCellCaptures(m, ci, m.selectedHandIdx);
-          for (const fi of flips) cellBtns[fi]?.classList.add('preview-flip');
-          const selCard = m.hands[m.turn][m.selectedHandIdx];
-          if (hoverInfo && selCard) {
-            const delta = getElementDelta(selCard.element, m.board[ci].element);
-            const elNote = delta > 0 ? ' (+1 Elemental Bonus!)' : delta < 0 ? ' (-1 Elemental Penalty)' : '';
-            hoverInfo.textContent =
-              flips.length >= 2
-                ? `★ PREVIEW: COMBO ×${flips.length} FLIPS!${elNote}`
-                : flips.length === 1
-                  ? `→ PREVIEW: Flips 1 Slate${elNote}`
-                  : `· Safe Placement${elNote}`;
+          if (side === m.turn) {
+            this.touchPreviewCell = null;
+            this.actions.selectCardHand(hi);
           }
         };
+      });
+      // Live FFVIII Hover Capture Preview (Desktop) + Tap-to-Preview / Tap-Again-to-Place (Mobile Touch)!
+      const isTouchUi = this.input.activeDevice === 'touch' || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const cellBtns = Array.from(this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-cell]'));
+      const hoverInfo = this.modalRoot.querySelector<HTMLElement>('#sigil-hover-info');
+      const showCellPreview = (ci: number) => {
+        cellBtns.forEach((x) => x.classList.remove('preview-flip'));
+        if (m.finished || m.board[ci].card !== null) return;
+        if (m.mode === 'ai' && m.turn === 1) return;
+        const flips = previewCellCaptures(m, ci, m.selectedHandIdx);
+        for (const fi of flips) cellBtns[fi]?.classList.add('preview-flip');
+        const selCard = m.hands[m.turn][m.selectedHandIdx];
+        if (hoverInfo && selCard) {
+          const delta = getElementDelta(selCard.element, m.board[ci].element);
+          const elNote = delta > 0 ? ' (+1 Elemental Bonus!)' : delta < 0 ? ' (-1 Elemental Penalty)' : '';
+          hoverInfo.textContent =
+            flips.length >= 2
+              ? `★ PREVIEW: COMBO ×${flips.length} FLIPS!${elNote}`
+              : flips.length === 1
+                ? `→ PREVIEW: Flips 1 Slate${elNote}`
+                : `· Safe Placement${elNote}`;
+        }
+      };
+      cellBtns.forEach((b) => {
+        const ci = Number(b.dataset.cell);
+        b.onclick = () => {
+          if (isTouchUi && !m.finished && m.board[ci].card === null && this.touchPreviewCell !== ci) {
+            this.touchPreviewCell = ci;
+            showCellPreview(ci);
+            if (hoverInfo) hoverInfo.textContent += ' · Tap again to place!';
+            return;
+          }
+          this.touchPreviewCell = null;
+          this.actions.playCardCell(ci);
+        };
+        b.onmouseenter = () => showCellPreview(ci);
         b.onmouseleave = () => {
-          cellBtns.forEach((x) => x.classList.remove('preview-flip'));
-          if (hoverInfo) hoverInfo.textContent = `· ${m.lastComboText}`;
+          if (!isTouchUi) {
+            cellBtns.forEach((x) => x.classList.remove('preview-flip'));
+            if (hoverInfo) hoverInfo.textContent = `· ${m.lastComboText}`;
+          }
         };
       });
       this.bind('#cg-rematch', () => this.actions.startCardMatch(m.mode, m.difficulty));
