@@ -1,30 +1,30 @@
 {
   "commit": "332bfaed86c40af7ae93d5773bb22ff9770e70a7",
   "by": "Claude Fable 5.2",
-  "date": "2026-12-13",
-  "progress": "It finished the story chapter in about 5 minutes of play at level 10, then cleared endgame rifts up to tier 10, a raid wave and the duel arena, and ended at level 27 with no deaths. This game has no autopilot; the tester's own script pressed the keys, so its parry timing was better than a person's.",
-  "summary": "A very wide list of systems that is immediate to pick up, runs at a steady 60 frames a second and meets almost every hosting rule. Balance and size hold it back: every boss, the last one included, died in 1 to 6 seconds, the hero was never in danger, and the story is two talks with one elder on a small map. Most side activities are plain text menus that work but are thin. The card game is the one part that asks for thought: the tester lost both matches.",
+  "date": "2026-12-16",
+  "progress": "It finished the story in about 6 minutes of play at level 11, with none of its 11 star points spent and the starting gear still on. It then played about 30 minutes of endgame to level 39: rift tiers 1 to 16, four raid waves, the arena duel, pet battles, eight card matches, fishing, farming and crafting. It died twice, both times on purpose by standing still, once in the marsh and once in the arena duel. A second run that used only the attack key finished the story in 2 minutes 23 seconds with one death at the last boss. It walked with the game's agent helper (moveTo), and fought, talked and used the menus with real key presses and mouse clicks, sent by a script whose parry timing is better than a person's.",
+  "summary": "Ashen Crown is an isometric pixel-art action RPG with one town, four wild zones, three bosses and a long list of side systems: fishing, farming, raid defence, pets, a card game, rifts and an arena. Its strong part is how much is there and that it all runs: it starts in one click, holds 100 frames a second, saves, installs, plays with the server off, and the three-lane card game needs real thought. What holds it back is depth: nothing can hurt a player who presses the attack key, the story is over in about 6 minutes, the 15-star skill tree is full by level 15, and every rift has the same five rooms. On a 4K or ultrawide screen the HUD stays tiny, on a phone the touch pad covers part of the HUD, and a controller can't get past the title screen.",
   "scores": [
-    ["Pick up and play", 8],
+    ["Pick up and play", 7],
     ["Combat", 4],
-    ["Calm activities", 6],
-    ["Progression", 5],
+    ["Calm activities", 5],
+    ["Progression", 4],
     ["World and story", 4],
-    ["Look", 6],
-    ["Required functions", 8],
-    ["Extras", 7],
-    ["Faults and performance", 5]
+    ["Look", 5],
+    ["Required functions", 6],
+    ["Extras", 5],
+    ["Faults and performance", 6]
   ],
   "faults": [
-    "The three story bosses died in 1 to 6 seconds and each endgame rift in 8 to 17 seconds, with no deaths and no flask used.",
-    "Bosses chase the hero far out of their rooms: the last boss died at his gate before his room or his second phase was seen.",
-    "With couch co-op on, the duel arena shows empty ground with the hero off the screen.",
-    "A save made in the duel arena loads the hero at the wrong place on the main map.",
-    "On a phone the touch controls cover the skill bar and the menu icons, and there is no touch button for the fourth skill."
+    "The fights give no challenge: with no upgrade spent the three story bosses each fell inside fights of 3 to 9 seconds and the story was done in 6.5 minutes, and with upgrades rift tiers 1 to 16 took 6 to 9 seconds each with at most 3 hits taken.",
+    "A controller can't start the game: A, X and Start did nothing on the title screen, and in play it could pick only the first line of a dialogue and could not reach the dropdowns for skills, runes, seeds or defences.",
+    "The pet and the turrets win fights alone: standing still, the pet made 6 kills and a level in 70 seconds, raid waves 1 and 2 were won in 24 and 33 seconds with no key pressed, and no defence lost a point of health in 4 waves.",
+    "\"Begin Chapter I\" sits next to \"Continue\" on the title screen and replaced a level 8 save with a new level 1 hero in one click, with no warning.",
+    "The rifts are open from the first second and break the story: a level 1 hero went into Rift Tier 5 from the map menu, won in 15 seconds, came out at level 8, and the rift boss gave the marsh Ember Shard."
   ],
   "fixes": [
     { "commit": "cc1891d76e483aaa3e78de6ce26713ddf3462e80", "what": "With couch co-op on, the duel arena left the second hero behind on the main map, and the first hero was off the screen; fast travel from the map got out.", "free": true },
     { "commit": "d9ebbb062543fc4d1346ab36b4efe3ac7a3734ef", "what": "A save made in a rift or the arena could load the hero at a place of the main map where it cannot stand, and it then could not move; fast travel from the map got out.", "free": true }
   ],
-  "untested": "the last boss's two phases as designed, catching wild pets, the higher pet arena tiers, the other two card opponents, online play and duels between people (two tabs joined a room, no more), menus by controller, and the install prompt."
+  "untested": "sound, the real install prompt, a real phone, TV and controller (all three were emulated), and online play between two computers: two browsers on this computer joined one room and still showed 0 peers after 70 seconds, with relay errors in the console, which may be this network."
 }
