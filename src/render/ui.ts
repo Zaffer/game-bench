@@ -2141,17 +2141,67 @@ export class GameUI {
     }
 
     if (snap.modal === 'rift') {
-      const boonMeta: Record<string, { name: string; desc: string }> = {
-        boon_twin_bolts: { name: '★ Twin-Bolt Resonance', desc: 'Storm-Sling fires twin forked lightning bolts every 2nd shot!' },
-        boon_blaze_dash: { name: '🔥 Blaze-Step Trail', desc: 'Every Dash ignites a lingering ring of Cinder Fire beneath you!' },
-        boon_titan_poise: { name: '⚔ Titan Poise-Breaker', desc: '+45% Poise Break damage against Rift elites & bosses!' },
-        boon_vampiric: { name: '♥ Siphon of Ash', desc: 'Every strike against foes restores +2 HP to keep the run alive!' },
-        boon_iron_heart: { name: '🛡 Iron-Hearth Blessing', desc: '+30 Max HP & instant full heal for all active co-op Wardens!' },
-        boon_execute_edge: { name: '💀 Executioner’s Edge', desc: '+38% damage against wounded enemies below 45% HP!' },
-        boon_hearth_flask: { name: '🧪 Extra Hearth Flask', desc: '+1 Max Hearth Flask & instant refill for every active Warden!' },
-        boon_ember_surge: { name: '⚡ Full Ember Surge', desc: 'Instantly fills every Warden’s Ember Skill Gauge to 100%!' },
-        boon_frost_oil: { name: '❄️ Glacial Blade Coating', desc: 'Coats all Wardens’ blades in Frost Oil for 4 minutes (shatter combos!).' },
-        boon_fire_oil: { name: '🔥 Wildfire Blade Coating', desc: 'Coats all Wardens’ blades in Ember Oil for 4 minutes (blaze blasts!).' },
+      const boonMeta: Record<string, { name: string; desc: string; r2: string; r3: string }> = {
+        boon_twin_bolts: {
+          name: '★ Twin-Bolt Resonance',
+          desc: 'Storm-Sling fires twin forked lightning bolts every 2nd shot!',
+          r2: 'Rank II: EVERY Storm-Sling shot fires twin forked lightning bolts!',
+          r3: 'Rank III: Triple-forked Storm Volley on every 2nd shot + twin bolts on every other shot!',
+        },
+        boon_blaze_dash: {
+          name: '🔥 Blaze-Step Trail',
+          desc: 'Every Dash ignites a lingering ring of Cinder Fire beneath you!',
+          r2: 'Rank II: Wider (+0.4r) & longer (+1.2s) Cinder Fire wake on every Dash!',
+          r3: 'Rank III: Massive (+0.8r) & enduring (+2.4s) Inferno Trail on every Dash!',
+        },
+        boon_titan_poise: {
+          name: '⚔ Titan Poise-Breaker',
+          desc: '+45% Poise Break damage against Rift elites & bosses!',
+          r2: 'Rank II: +75% total Poise Break damage against elites & bosses!',
+          r3: 'Rank III: +105% total Poise Break damage — shatter boss guards in seconds!',
+        },
+        boon_vampiric: {
+          name: '♥ Siphon of Ash',
+          desc: 'Every strike against foes restores +2 HP to keep the run alive!',
+          r2: 'Rank II: Every strike against foes restores +4 HP!',
+          r3: 'Rank III: Every strike against foes restores +6 HP!',
+        },
+        boon_iron_heart: {
+          name: '🛡 Iron-Hearth Blessing',
+          desc: '+30 Max HP & instant full heal for all active co-op Wardens!',
+          r2: 'Rank II: +60 total Max HP & instant full heal for all Wardens!',
+          r3: 'Rank III: +90 total Max HP & instant full heal for all Wardens!',
+        },
+        boon_execute_edge: {
+          name: '💀 Executioner’s Edge',
+          desc: '+38% damage against wounded enemies below 45% HP!',
+          r2: 'Rank II: +60% damage against wounded enemies below 45% HP!',
+          r3: 'Rank III: +82% devastating execute damage below 45% HP!',
+        },
+        boon_hearth_flask: {
+          name: '🧪 Extra Hearth Flask',
+          desc: '+1 Max Hearth Flask & instant refill for every active Warden!',
+          r2: 'Rank II: +2 total Max Hearth Flasks & instant refill for all Wardens!',
+          r3: 'Rank III: +3 total Max Hearth Flasks & instant refill for all Wardens!',
+        },
+        boon_ember_surge: {
+          name: '⚡ Full Ember Surge',
+          desc: 'Instantly fills every Warden’s Ember Skill Gauge to 100%!',
+          r2: 'Rank II: Refills Ember Gauge to 100% + passive +15% Weapon Skill DMG!',
+          r3: 'Rank III: Refills Ember Gauge to 100% + passive +30% Weapon Skill DMG!',
+        },
+        boon_frost_oil: {
+          name: '❄️ Glacial Blade Coating',
+          desc: 'Coats all Wardens’ blades in Frost Oil for 4 minutes (shatter combos!).',
+          r2: 'Rank II: Coats all Wardens’ blades in Frost Oil for 5.5 minutes!',
+          r3: 'Rank III: Coats all Wardens’ blades in Frost Oil for 7 full minutes!',
+        },
+        boon_fire_oil: {
+          name: '🔥 Wildfire Blade Coating',
+          desc: 'Coats all Wardens’ blades in Ember Oil for 4 minutes (blaze blasts!).',
+          r2: 'Rank II: Coats all Wardens’ blades in Ember Oil for 5.5 minutes!',
+          r3: 'Rank III: Coats all Wardens’ blades in Ember Oil for 7 full minutes!',
+        },
       };
       const draft = snap.pendingRiftDraft ?? [];
       const boonCounts = new Map<string, number>();
@@ -2181,10 +2231,12 @@ export class GameUI {
                  ${draft
                    .map((bid) => {
                      const curR = boonCounts.get(bid) ?? 0;
+                     const meta = boonMeta[bid];
+                     const descText = curR >= 2 ? meta?.r3 ?? meta?.desc ?? '' : curR === 1 ? meta?.r2 ?? meta?.desc ?? '' : meta?.desc ?? '';
                      const rankTag = curR === 0 ? '' : ` <span style="color:#96e8ff;font-size:10px">[UPGRADE → RANK ${curR + 1 === 3 ? 'III' : 'II'}]</span>`;
                      return `<div class="item-card active">
-                       <div class="item-title" style="color:var(--gold)">${boonMeta[bid]?.name ?? bid}${rankTag}</div>
-                       <div class="item-desc">${boonMeta[bid]?.desc ?? ''}</div>
+                       <div class="item-title" style="color:var(--gold)">${meta?.name ?? bid}${rankTag}</div>
+                       <div class="item-desc">${descText}</div>
                        <button class="btn btn-primary" data-pick-boon="${bid}">${curR > 0 ? `Upgrade to Rank ${curR + 1 === 3 ? 'III' : 'II'}` : 'Claim Boon'}</button>
                      </div>`;
                    })

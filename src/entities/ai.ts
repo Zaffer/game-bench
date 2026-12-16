@@ -631,7 +631,12 @@ function steerWithWallAvoidance(
       }
     }
     // Non-fire-immune enemies softly steer around molten magma tiles instead of wading straight through lava!
-    const fireImmune = e.kind === 'boss_vesper' || e.kind === 'cinder_golem' || e.kind === 'acolyte';
+    const fireImmune =
+      e.kind === 'boss_vesper' ||
+      e.kind === 'cinder_golem' ||
+      e.kind === 'acolyte' ||
+      e.kind === 'slag_hound' ||
+      e.kind === 'ash_slinger';
     if (!fireImmune) {
       const probeX = Math.floor(e.x + dir.x * 0.9);
       const probeY = Math.floor(e.y + dir.y * 0.9);

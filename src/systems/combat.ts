@@ -2159,6 +2159,9 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
         }
         if (pr.element === 'oil') {
           spawnHazard(ctx.chem, pr.x, pr.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
+        } else if (pr.element === 'water' && pr.team !== 0) {
+          spawnHazard(ctx.chem, pr.x, pr.y, 1.9, 'water', 8, pr.team);
+          ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
         }
         pr.life = 0;
         break;
@@ -2270,6 +2273,11 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           const skipClientDupDmg = Boolean(ctx.isNetClient && (pr.ownerId === 'net' || p.isRemote || pr.isClientPredicted));
           if (!skipClientDupDmg) {
             damagePlayer(ctx, p, pr.damage, pr.element, owner ?? undefined);
+            if (pr.element === 'oil') {
+              spawnHazard(ctx.chem, p.x, p.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
+            } else if (pr.element === 'water' && pr.team !== 0) {
+              spawnHazard(ctx.chem, p.x, p.y, 1.9, 'water', 8, pr.team);
+            }
             if (hostile && p.isRemote && ctx.onNetHit && owner && !owner.isRemote) {
               ctx.onNetHit('pvp_hit', p.id, pr.damage, pr.poiseDamage, pr.element);
             }

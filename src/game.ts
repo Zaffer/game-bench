@@ -1001,6 +1001,15 @@ export class KindlefellGame {
               en.status.oiled = ed.statusMask & 4 ? Math.max(en.status.oiled, 0.5) : 0;
               en.status.wet = ed.statusMask & 8 ? Math.max(en.status.wet, 0.5) : 0;
               en.status.shocked = ed.statusMask & 16 ? Math.max(en.status.shocked, 0.5) : 0;
+              if (ed.statusMask & 64) {
+                en.synergyCooldown = 0;
+                en.lastElementApplierId = 'pet_net';
+              } else if (ed.statusMask & 32) {
+                en.synergyCooldown = 0;
+                en.lastElementApplierId = 'partner_net';
+              } else {
+                en.lastElementApplierId = undefined;
+              }
             }
           }
         }
@@ -3213,7 +3222,9 @@ export class KindlefellGame {
             (e.status.frosted > 0 ? 2 : 0) |
             (e.status.oiled > 0 ? 4 : 0) |
             (e.status.wet > 0 ? 8 : 0) |
-            (e.status.shocked > 0 ? 16 : 0),
+            (e.status.shocked > 0 ? 16 : 0) |
+            ((e.synergyCooldown ?? 0) <= 0 && e.lastElementApplierId && !e.lastElementApplierId.startsWith('pet_') ? 32 : 0) |
+            ((e.synergyCooldown ?? 0) <= 0 && e.lastElementApplierId?.startsWith('pet_') ? 64 : 0),
         }));
       const defenses = this.world.defenseNodes.map((n) => ({
         id: n.id,
