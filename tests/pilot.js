@@ -1,6 +1,6 @@
 // Browser playtester. Read the same observation provided to agents and send keys.
-async ({eastFirst=false,echoes=0,fish=0,sightsee=false,mouse=false})=>{
- const {features,walkable,D,braziers}=await import('./world.js')
+async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false})=>{
+ const {features,walkable,D,braziers,shaft,ore,lamps,pool}=await import('./world.js')
  const watch=window['brinewake:status']
  let held=new Set()
  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true,cancelable:true}))
@@ -175,6 +175,31 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,mouse=false})=>{
    for(const fn of eastFirst?[east,west]:[west,east]){
      if(watch()[fn.name])continue
      await fn()
+   }
+   if(cave){
+     await walk(shaft,90)
+     await combat(()=>!nearest())
+     await interact(shaft)
+     report('mine')
+     await walk(ore[0],56)
+     await combat(()=>!nearest())
+     await interact(ore[0])
+     await walk(lamps[0],56)
+     await combat(()=>!nearest())
+     for(let i=0;i<4;i++){
+       await reach(lamps[i])
+       for(let j=0;j<[2,1,2,3][i];j++){
+         tap('KeyE');await sleep(350)
+       }
+       report('lens '+i)
+     }
+     await walk(ore[1],56)
+     await combat(()=>!nearest())
+     await interact(ore[1])
+     await interact(pool)
+     await combat(()=>watch().screen==='prism',68000)
+     report('lens recovered')
+     await upgrade()
    }
    if(sightsee){
      for(let i of [12,13,14,15,16,17]){

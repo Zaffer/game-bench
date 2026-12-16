@@ -1,3 +1,5 @@
+import {loadMine,interact,gate,caveGoal,caveTarget,links} from './mine.js'
+import {below,ore,pool} from './world.js'
 import {land,album} from './fishing.js'
 import {companion,mark,trick,updateFox} from './pip.js'
 import {D,angle,clamp,islands,features,braziers,move,walkable,region} from './world.js'
@@ -19,9 +21,10 @@ export function player(id,p,at={x:0,y:26}){
   flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:0,fish:null}
 }
 export function create(p=fresh()){
+ loadMine(p)
  for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
  const s={p,fox:companion(),players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
- for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr']]){
+ for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr'],[14,'Wch'],[15,'Hrr'],[16,'rwC']]){
    if(i===2&&p.west||i===4&&p.east)continue
    const [cx,cy]=islands[i]
    for(let j=0;j<spec.length;j++){
@@ -31,7 +34,7 @@ export function create(p=fresh()){
  }
  return s
 }
-const stats={c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],r:['heron',104,78,21],s:['siren',675,56,16],b:['warden',1890,58,27]}
+const stats={c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],r:['heron',104,78,21],m:['maw',1620,82,29],s:['siren',675,56,16],b:['warden',1890,58,27]}
 function spawn(s,k,x,y,zone,group=''){
  const [kind,hp,speed,power]=stats[k.toLowerCase()],elite=k.toUpperCase()===k
  const base=Math.floor(hp*(elite?2.25:1)*(group==='boss'?1+s.p.depth*.23:1))
@@ -48,13 +51,13 @@ function spawn(s,k,x,y,zone,group=''){
  return a
 }
 export function active(s,m){
- return !(m.zone===5&&s.p.tide<1||(m.zone===6||m.zone>10)&&s.p.tide<2)
+ return !(m.zone===5&&s.p.tide<1||(m.zone===6||m.zone===11||m.zone===12)&&s.p.tide<2)
 }
 export function emit(s,type,a,extra={}){
  s.events.push({type,x:a.x,y:a.y,...extra})
 }
 function msg(s,a,text){emit(s,'message',a,{text})}
-const radius=m=>m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
+const radius=m=>m.kind==='maw'?24:m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
 export function target(s,a){
  if(a.down)return
  const friend=s.players.find(b=>b&&b.down&&D(a,b)<50)
@@ -63,9 +66,10 @@ export function target(s,a){
  let closest=null,min=1e5
  for(const f of features){
   const d=D(a,f)
-  if(d>({home:76,forge:78,anchor:58,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(d>({home:76,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
   if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='crystal'&&s.p.east||f.type==='anchor'&&s.trial)continue
+  if(f.type==='mirror'&&f.order<links(s.p)||f.type==='pool'&&(s.angler||s.p.prism)||f.type==='ore'&&s.p.gems&(1<<ore.indexOf(f)))continue
   if(f.type==='brazier'&&(s.west!==2||s.fires.includes(f.id)))continue
   if(f.type==='brazier')return f
   min=d;closest=f
@@ -73,7 +77,8 @@ export function target(s,a){
  if(!closest&&D(a,s.fox)<36&&!s.p.follows)return {type:'fox',name:s.p.pip?'Call Pip':'Befriend Pip'}
  return closest
 }
-export function objective(s){
+export function objective(s,a=s.players[0]){
+ if(below(a))return caveGoal(s,a)
  const p=s.p
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):'Free sail  ·  Challenge the anchor again'
  if(s.trial)return 'Break the Warden’s hold'
@@ -87,6 +92,7 @@ export function objective(s){
  return 'Ring the two shore bells'
 }
 export function waypoint(s,a){
+ if(below(a))return caveTarget(s,a)
  const p=s.p
  if(p.tide>=2)return features[5]
  if(s.west===2&&s.fires.length<2)return braziers.find(f=>!s.fires.includes(f.id))
@@ -108,7 +114,7 @@ export function action(s,a,cmd){
  if(!a||a.down)return
  if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
  if(cmd==='home'){
-  if(s.trial||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
+  if(s.trial||s.angler||s.west||s.mobs.some(m=>m.state!=='idle'&&D(a,m)<190)){msg(s,a,'Too dangerous to travel');return}
   a.x=0;a.y=26;a.fish=null;restore(s,a);emit(s,'heal',a);return
  }
  if(cmd==='cycle'){p.rune=(p.rune+1)%3;emit(s,'craft',a);return}
@@ -127,6 +133,8 @@ export function action(s,a,cmd){
  const f=target(s,a)
  if(!f)return
  switch(f.type){
+ case 'shaft':case 'exitShaft':case 'mirror':case 'ore':case 'pool':
+   interact(s,a,f,spawn);break
  case 'revive':{
    const b=s.players[f.id]
    b.down=0;b.hp=maxHP(p)*.6;b.inv=2;emit(s,'revive',b);break
@@ -184,13 +192,18 @@ function damage(s,m,n,dir,k=50){
  }
  if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
  m.hp-=n;m.flash=.12
- if(m.kind!=='warden'&&m.kind!=='siren'){
+ if(m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
  emit(s,m.hp<=0?'kill':'hit',m,{n})
  if(m.hp>0)return
  const p=s.p
  p.kills++;p.scrap+=m.elite?4:1
+ if(m.kind==='maw'){
+   p.prism=true;p.scrap+=8;s.angler=false
+   emit(s,'prism',m)
+   for(let b of party(s))if(below(b))restore(s,b)
+ }
  if(m.kind==='warden'){
   s.trial=0;s.surges=[];s.waves=[];p.depth++;p.scrap+=6
   const first=!p.won;p.won=true
@@ -259,6 +272,7 @@ function strike(s,a){
 export function projectKeeper(s,a,input){
  const projected={...s,p:{...s.p,visited:[]},events:[],bolts:[],preview:true}
  playerStep(projected,a,{...input,use:false,heal:false},1/120)
+ gate(projected,a)
  return projected.events
 }
 function playerStep(s,a,i,dt){
@@ -277,9 +291,9 @@ function playerStep(s,a,i,dt){
    if(f.time>f.wait+1.3){a.fish=null;msg(s,a,'It got away…')}
  }
  if(i.heal&&a.vials&&!a.drink&&a.hp<maxHP(p)){
-   a.hp=Math.min(maxHP(p),a.hp+52);a.vials--;a.drink=.65;emit(s,'heal',a)
+   a.hp=Math.min(maxHP(p),a.hp+52+(p.gems&1?10:0));a.vials--;a.drink=.65;emit(s,'heal',a)
  }
- a.mp=Math.min(100,a.mp+dt*(9+3*p.glass))
+ a.mp=Math.min(100,a.mp+dt*(9+3*p.glass+(p.gems&2?3:0)))
  let dx=i.x||0,dy=i.y||0,len=Math.min(1,Math.hypot(dx,dy))
  if(len||i.hit||i.dash||i.flare)a.fish=null
  let dir=Math.atan2(dy,dx)
@@ -309,6 +323,9 @@ function playerStep(s,a,i,dt){
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
+  if(p.prism){
+    for(let side of [-1,1])fire(s,a,a.face+side*.32,260,11+3*p.glass,true)
+  }
   emit(s,'cast',a,{owner:a.id})
  }
  if(i.hit&&!a.delay){
@@ -339,8 +356,8 @@ function wind(s,m,type,time,dir){
 }
 function enemyStep(s,m,team,dt){
  const boss=m.kind==='warden',hound=m.kind==='hound',wisp=m.kind==='wisp'
- const siren=m.kind==='siren',heron=m.kind==='heron'
- const rage=(boss||siren)&&m.hp<m.max*.5
+ const angler=m.kind==='maw',siren=m.kind==='siren',heron=m.kind==='heron'
+ const rage=(boss||siren||angler)&&m.hp<m.max*.5
  const speed=m.speed*(m.elite?1.13:1)*(rage?1.35:1)
  m.move=0;m.attack=0
  let target=null,d=1e5
@@ -418,6 +435,14 @@ function enemyStep(s,m,team,dt){
    if(m.timer<=0)wind(s,m,'claw',.48,m.face)
    return
  }
+ if(m.state==='lure'){
+   for(let a of team)if(D(m,a)<195&&D(m,a)>37&&!a.dash&&!a.down){
+     const pull=angle(a,m)
+     move(a,Math.cos(pull)*dt*84,Math.sin(pull)*dt*84,s.p.tide)
+   }
+   if(m.timer<=0)wind(s,m,'bite',.49,dir)
+   return
+ }
  if(m.state==='dive'){
    let progress=clamp(1-m.timer/m.total,0,1)
    m.x=m.departX+(m.landX-m.departX)*progress
@@ -455,8 +480,8 @@ function enemyStep(s,m,team,dt){
    for(let j=0;j<(rage?12:8);j++)fire(s,m,m.face+2*Math.PI*j/(rage?12:8),96,12,false)
    emit(s,'thunder',m)
   }else{
-   const range=boss?78:m.elite?54:42
-   for(const a of team)if(D(a,m)<=range&&(boss||Math.cos(angle(m,a)-m.face)>-.1))hurt(s,a,m.power)
+   const range=angler?74:boss?78:m.elite?54:42
+   for(const a of team)if(D(a,m)<=range&&(boss||angler||Math.cos(angle(m,a)-m.face)>-.1))hurt(s,a,m.power)
    emit(s,'swing',m,{heavy:boss,face:m.face,enemy:true})
   }
   setState(m,'rest',boss?(rage?.54:.83):wisp?1:.78)
@@ -464,13 +489,23 @@ function enemyStep(s,m,team,dt){
  }
  if(m.state==='rush'){
    m.attack=.56;drift(m.face,boss?314:365)
-   for(const a of team)if(D(a,m)<(boss?35:23))hurt(s,a,m.power)
+   for(const a of team)if(D(a,m)<(boss||angler?35:23))hurt(s,a,m.power)
    if(m.timer<=0)setState(m,'rest',boss?.73:.85)
    return
  }
  m.face=dir
  const sign=m.id%2?1:-1
- if(heron){
+ if(angler){
+   if(m.timer<0&&d<200){
+     m.turn++
+     if(m.turn%4===1){
+       setState(m,'lure',1.2);emit(s,'danger',m)
+     }else if(m.turn%4===2)wind(s,m,'tide',.86,dir)
+     else if(m.turn%4===3&&rage)wind(s,m,'breakers',.48,dir)
+     else if(d>60)wind(s,m,'charge',.51,dir)
+     else wind(s,m,'bite',.6,dir)
+   }else drift(dir,speed)
+ }else if(heron){
   if(m.timer<-.37&&d<162){
     m.landX=target.x;m.landY=target.y
     wind(s,m,'dive',.67,dir)
@@ -542,8 +577,22 @@ function projectiles(s,team,dt){
 export function tick(s,inputs,dt){
  const p=s.p,team=party(s)
  s.t+=dt;p.time+=dt
- for(const a of team)playerStep(s,a,inputs[a.id]||{},dt)
+ for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
  for(const m of s.mobs)if(m.hp>0&&active(s,m))enemyStep(s,m,team,dt)
+ // Give solid creatures a footprint. A rolling keeper can pass through,
+ // then settle into melee reach without being buried under a large sprite.
+ for(const m of s.mobs){
+   if(m.hp<=0||m.state==='submerge'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
+   for(const a of team){
+     if(a.down||a.dash||Math.abs(a.x-m.x)>40)continue
+     const r=radius(m)+8,d=D(a,m)
+     if(d>=r)continue
+     const t=angle(m,a),push=Math.min(125*dt,r-d)
+     const fraction=m.kind==='warden'||m.kind==='maw'?.96:.48
+     move(a,Math.cos(t)*push*fraction,Math.sin(t)*push*fraction,s.p.tide)
+     move(m,-Math.cos(t)*push*(1-fraction),-Math.sin(t)*push*(1-fraction),s.p.tide,6)
+   }
+ }
  projectiles(s,team,dt)
  updateFox(s,team,dt,damage,maxHP(p))
  s.mobs=s.mobs.filter(m=>m.hp>0)
@@ -576,6 +625,9 @@ export function tick(s,inputs,dt){
        msg(s,features[3],'A siren is drowning out the bell. Dash through her waves!')
      }else if(s.west===3)ring(s,features[3],'west')
    }
+ }
+ if(s.angler&&!team.some(a=>!a.down&&D(a,pool)<392)){
+   s.angler=false;s.mobs=s.mobs.filter(m=>m.group!=='angler')
  }
  if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){
    s.trial=0;s.mobs=s.mobs.filter(m=>m.group!=='boss')

@@ -1,4 +1,4 @@
-import {Y,D,features,routes,islands,region} from './world.js'
+import {Y,D,features,routes,islands,region,below} from './world.js'
 import {target,objective,waypoint,party,colors,names,maxHP,tones} from './sim.js'
 import {icon} from './icons.js'
 import {binds} from './input.js'
@@ -26,10 +26,10 @@ export class Hud{
    this.el.classList.toggle('mobile',mode==='touch')
    this.el.classList.toggle('multi',team.length>1)
    this.set('.roster',team.map(b=>'<div class="vital"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+b.hp/maxHP(p)*100+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div></div>').join(''))
-   const boss=s.mobs.find(m=>m.kind==='warden')
+   const boss=s.mobs.find(m=>['warden','maw'].includes(m.kind)&&D(m,a)<365)
    const puzzle=s.east&&D(a,features[4])<365
    const sub=puzzle?'<small>'+tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')+'</small>':''
-   this.set('#quest',boss?'<div id="boss"><strong>Edda, the Drowned Warden</strong><div class="bar"><i style="width:'+boss.hp/boss.max*100+'%"></i></div></div>':'<div id="objective"><strong>'+(p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s)+sub+'</div>')
+   this.set('#quest',boss?'<div id="boss"><strong>'+(boss?.kind==='maw'?'The Hollow Angler':s.p.won?'Edda · Echo '+(p.depth+1):'Edda, the Drowned Warden')+'</strong><div class="bar"><i style="width:'+boss.hp/boss.max*100+'%"></i></div></div>':'<div id="objective"><strong>'+(below(a)?'The Lensworks':p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s,a)+sub+'</div>')
    this.set('#area',icon('compass')+islands[a.zone][3])
    this.set('#hints',entries(bind,[['move','Move'],['hit','Strike'],['flare','Flare'],['dash','Dash'],['heal','Heal'],['use','Use']]))
    let prompt=f?.name
@@ -49,7 +49,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=Math.hypot(dx,dy)<134||s.trial||p.won
+   guide.hidden=Math.hypot(dx,dy)<134||boss||p.won&&!below(a)
    if(!guide.hidden){
      const l=Math.min(.42*innerWidth/(Math.abs(Math.cos(r))||.001),.31*innerHeight/(Math.abs(Math.sin(r))||.001))
      guide.style.left=50+l*Math.cos(r)/innerWidth*100+'%'
@@ -73,10 +73,11 @@ function chartArt(p){
  for(let i=0;i<8;i++)art+='<g transform="rotate('+i*45+')"><path d="M-6 0 0 -'+(i%2?19:34)+' 6 0Z" fill="#193144"/><path d="M0 0 0 -'+(i%2?18:33)+' 5 0Z" fill="#d4b06e"/></g>'
  art+='</g>'+text(65,34,'N','#ffd993',14)
  for(const r of routes){
+  if(below(r))continue
   const [x,y]=point(r.x,r.y),flood=p.tide<r.level
   art+='<path d="M'+x+' '+y+'l'+r.dx*.235+' '+r.dy*.19+'" stroke="'+(flood?'#418199':'#817754')+'" stroke-width="'+(flood?4:13)+'" '+(flood?'stroke-dasharray="5 6"':'')+'/>'
  }
- for(let i=0;i<islands.length;i++){
+ for(let i=0;i<13;i++){
   const [u,v,r,name,z]=islands[i],[x,y]=point(u,v)
   const flood=(i===5&&!p.tide)||(i===6||i>10)&&p.tide<2
   let pts=[]
@@ -87,7 +88,7 @@ function chartArt(p){
   art+='<polygon points="'+pts.join(' ')+'" fill="'+(flood?'#123448':['#3d6b51','#974f36','#2e6e6d','#344155'][z])+'" stroke="'+(flood?'#3a6578':'#bfb176')+'" stroke-width="2"/>'
  }
  // Defer lettering to keep the outer coast from covering its neighbours.
- for(let i=0;i<islands.length;i++){
+ for(let i=0;i<13;i++){
   const [u,v,r,name]=islands[i],[x,y]=point(u,v)
   const flood=i===5&&!p.tide||(i===6||i>10)&&p.tide<2
   const labelY=y+(i===6?31:i===0?-31:-15)
@@ -97,6 +98,7 @@ function chartArt(p){
    art+=text(x,y+20,on?'Bell lit':'Bell',on?'#90ffe2':'#ffc267',16)
   }
   if(i===6)art+=text(x,y-14,p.won?'Echo':'Anchor','#ffc267',16)
+  if(i===9)art+=text(x,y+16,'Cave','#8cfff3',14)
   if(i===0)art+=text(x+33,y+10,'Forge','#ffd38d',14)+text(x,y+43,'Pier','#aee7e1',14)
  }
  for(let f of features)if(f.type==='chest'&&!p.open.includes(f.id)&&p.visited.includes(region(f.x,f.y))){
@@ -105,9 +107,27 @@ function chartArt(p){
  }
  return art
 }
-export function chart(s){
+export function chart(s,id=0){
+ if(below(s.players[id])){
+   const point=(x,y)=>[290+x*.35,214+(y+4000)*.23]
+   let cave='<rect width="580" height="440" fill="#100f21"/>'
+   for(let r of routes)if(below(r)){
+     const [x,y]=point(r.x,r.y)
+     cave+='<path d="M'+x+' '+y+'l'+r.dx*.35+' '+r.dy*.23+'" stroke="#574771" stroke-width="19"/>'
+   }
+   for(let [u,v,r,name] of islands.slice(13)){
+     const [x,y]=point(u,v)
+     cave+='<ellipse cx="'+x+'" cy="'+y+'" rx="78" ry="36" fill="#32294a" stroke="#8965aa"/><text x="'+x+'" y="'+(y-9)+'" fill="#ffe8c0" text-anchor="middle" font-size="18">'+name+'</text>'
+   }
+   for(let a of party(s))if(below(a)){
+     const [x,y]=point(a.x,a.y)
+     cave+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+colors[a.id]+'" stroke="white" stroke-width="2"/>'
+   }
+   return '<svg class="chart" viewBox="0 0 580 440" style="width:100%;height:auto">'+cave+'</svg>'
+ }
  let art=chartArt(s.p)
  for(let a of party(s)){
+   if(below(a))continue
    const x=330+a.x*.235,y=341+a.y*.19
    art+='<g transform="translate('+x+' '+y+') rotate('+a.face*180/Math.PI+')"><path d="M11 0-7-7-4 0-7 7Z" stroke="#02111d" stroke-width="4"/><path d="M11 0-7-7-4 0-7 7Z" fill="'+colors[a.id]+'" stroke="white" stroke-width="1.4"/></g>'
  }

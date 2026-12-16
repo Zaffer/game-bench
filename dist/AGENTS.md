@@ -26,3 +26,6 @@ Approach the fox beside the west cottage in Gullhaven and interact to befriend P
 
 ## Fishing log
 Use the piers at Gullhaven, Lantern Reach, Widow’s Strand and Salt Garden. Each has a different species. Interact to cast and again when the float splashes. Catch all four species for 20 more maximum health. View your largest catches from the pack.
+
+## The sea cave
+Optional detour from Cinder Hollow, south of Ember Watch. Clear threats and interact at the shaft. Either fork reaches the Lensworks. Gems off both passages improve flasks and lantern recharge. Near the wheel, turn the lower-left lens until it shines north. Continue clockwise, turning each illuminated lens to point at the next. Go through the opened northern seal and interact near the whale skeleton. Escaping the Hollow Angler’s pull or countering its bite will help. Defeat it for the Storm Lens. Use the sea chart to travel home or leave by the southern stair.

@@ -9,7 +9,7 @@ import {View} from './render.js'
 import {Controls,binds} from './input.js'
 import {Hud,button,chart} from './hud.js'
 import {icon} from './icons.js'
-import {D,clamp,features,walkable,Y} from './world.js'
+import {D,clamp,features,walkable,Y,below} from './world.js'
 import {fresh,create,tick,player,projectKeeper,action,party,names,objective,target,active,maxHeal,runeNames} from './sim.js'
 
 const $=sel=>document.querySelector(sel)
@@ -267,7 +267,8 @@ function sendAction(cmd,id=crew.id){
  save()
 }
 function map(){
- sheet('map','Sea chart',chart(s)+'<p class="tip">'+objective(s)+' · '+s.p.tide+' / 2 bells</p><p class="tip">Dashed routes lie beneath the tide. The forge is east of the light.</p>',[
+ const mine=below(s.players[crew.id])
+ sheet('map',mine?'Sea cave':'Sea chart',chart(s,crew.id)+'<p class="tip">'+objective(s,s.players[crew.id])+'</p><p class="tip">'+(mine?'Link the lenses in a loop. The stair leads back to Cinder Hollow.':'Dashed routes lie beneath the tide. The forge is east of the light.')+'</p>',[
   ['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']
  ],resume)
 }
@@ -332,7 +333,7 @@ function catches(){
 function pack(index=0){
  const p=s.p,a=s.players[crew.id]
  const info=['Flares burst over a wider area.','Flares slow enemies for 3 seconds.','Each blade hit restores 2 health.'][p.rune]
- sheet('pack','Keeper’s pack','<p><em>'+p.scrap+' brass · '+p.herbs+' tidewort · '+p.fish+' fish</em></p><p>Blade '+p.arms+' · Coat '+p.coat+' · Lens '+p.glass+'<br>'+p.open.length+' / 9 caches found · '+p.kills+' foes felled</p><p><em>'+runeNames[p.rune]+' charm</em> · '+info+'</p>',[
+ sheet('pack','Keeper’s pack','<p><em>'+p.scrap+' brass · '+p.herbs+' tidewort · '+p.fish+' fish</em></p><p>Blade '+p.arms+' · Coat '+p.coat+' · Lens '+p.glass+'<br>'+p.open.length+' / 9 caches found · '+p.kills+' foes felled'+(p.prism?'<br>Storm lens · Triple flare':'')+(p.gems&1?'<br>Sunstone · Stronger flasks':'')+(p.gems&2?'<br>Moonstone · Faster recharge':'')+'</p><p><em>'+runeNames[p.rune]+' charm</em> · '+info+'</p>',[
   ['Change crew charm',()=>{sendAction('cycle');pack(0)},'flare',runeNames[p.rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else sendAction('aid');pack(1)},'heal',a.vials+' / '+maxHeal(p)],
   ['Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else sendAction('meal');pack(2)},'crew','1 fish'],
@@ -369,6 +370,18 @@ function events(list){
    const x=(e.x-view.cx)/240,near=Math.abs(x)<1.6&&Math.abs(e.y*Y-view.cy)<245
    if(near)view.effect(e)
    if(e.type==='message')notice(e.text,3900)
+   else if(e.type==='descent'&&localIds().includes(e.player)){
+     if(!guest){
+       for(const i of localIds())if(i!==e.player&&s.players[i]){
+         Object.assign(s.players[i],{x:e.x+15*(i-e.player),y:e.y,inv:1.5,fish:null,dash:0})
+       }
+     }
+     view.init=false;audio.play('open')
+     notice(e.exiting?'Cinder Hollow':'A wheel cut into the stone. Four lenses above, one hungry light below.',4800)
+   }else if(e.type==='prism'){
+     save();audio.play('win')
+     if(below(s.players[crew.id]))sheet('prism','The storm lens','<p>Behind the Angler’s lure, you find the first lighthouse lens. Its three facets still hold a charge.</p><p><em>Each flare now splits into three bolts.</em> The whole crew shares the lens.</p>',[['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']],resume)
+   }
    else if(e.type==='catch'){
      const label=indexFish(e.spot).name
      notice((e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass')
@@ -411,7 +424,7 @@ function step(dt){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
      // Any event that opens a menu must carry the progression it describes.
-     const ui=fx.some(e=>['forge','friend','signal','win'].includes(e.type))
+     const ui=fx.some(e=>['forge','friend','signal','win','prism','descent'].includes(e.type))
      crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
    }
    events(fx)
@@ -438,7 +451,7 @@ function frame(time){
    const a=s.players[crew.id]
    const danger=a&&s.mobs.some(m=>m.state!=='idle'&&D(a,m)<210)
    if(danger||a?.fish)$('#prologue').hidden=true
-   audio.scene(freeze?'pause':s.trial?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
+   audio.scene(freeze?'pause':s.trial||s.angler?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
  requestAnimationFrame(frame)
 }
@@ -452,7 +465,7 @@ window['brinewake:status']=()=>{
    notice:document.querySelector('#notice.show')?.textContent}
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
- return {...info,seat:crew.id,objective:objective(s),west:s.p.west,east:s.p.east,
+ return {...info,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,
    players:party(s).map(b=>({...xy(b),seat:b.id,hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,

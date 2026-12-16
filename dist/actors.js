@@ -293,8 +293,8 @@ gyy
 ..ahhhhlhlgyo
 ....aaha..og`)
 }
-const actors = {heron,siren,skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
-const bigSprite=kind=>kind==='warden'||kind==='skiff'||kind==='heron'||kind==='siren'
+const actors = {maw,heron,siren,skiff,warden,keeper,crab,wisp,hound:p=>quadruped(p,false),fox:p=>quadruped(p,true),smith}
+const bigSprite=kind=>kind==='maw'||kind==='warden'||kind==='skiff'||kind==='heron'||kind==='siren'
 function bake(kind, pose,recycled){
   size=bigSprite(kind)?128:64
   const pivot=size===128?83:38
@@ -1452,4 +1452,335 @@ og...ogycygo...go
       pixel(x-2,y-2,white)
     }
   }
+}
+
+// The Hollow Angler. Its lantern trails the charge, then swings forward
+// while the mandible is recovering. The lids flare before the jaws lock.
+const pelagic=colors('16355a 135372 118b98 25e4cc a4fff4')
+const throat=colors('410f25 852035 c63236 ff5344 ff8a67')
+function maw({dir,moving,phase,swing}){
+  Object.assign(palette,cloth(pelagic))
+  const [abyss,trench,tide,aqua,glint]=pelagic
+  const [wine,blood,scarlet,red,coral]=throat
+  const side=sin(dir*PI/4),front=-cos(dir*PI/4)
+  const gape=swing>0&&swing<.5 ? sin(swing*PI*1.35) : 0
+  const lock=swing>=.5 ? Math.max(0,1-(swing-.5)*3) : 0
+  const heave=moving?sin(phase):0
+  const X=r(side*5*lock+heave*1.5)
+  const Y=r(-21+sin(phase)*1.1+(moving?abs(heave)*2-1:0)-2*gape+lock*3*front)
+  const hx=X+r(side*(dir===1?17:dir===2?12:9)),hy=Y+r(front*2)
+  // Bone hooks over overlapping plates on the flippers.
+  function paw(j){
+    const x=X+j*25+r(3*j*heave),y=-2-r(Math.max(0,j*heave)*5)
+    line(X+j*17,Y,x,y-7,ink,13)
+    line(X+j*17,Y,x,y-7,trench,10)
+    stamp(X+j*23,Y-3,`...immmm
+..imiiimb
+..iimmbbn
+..mbbbbhna
+.mbnnahhnan
+.nbnahshhaa
+.nbnaahahah
+..hhlshhahn
+..lahhhahn
+...ahhahn
+.....ahn`,j===1)
+    stamp(x+j*8,y-19,`......miiii
+....mmiipimmb
+...imbmmmbnnmb
+..mbmbbnnnnhnb
+.mimbbnnaasnhb
+.imbnaaahspahb
+.mbnammbahnabb
+.bnammiimbanb
+.nmmibmbmmbab
+..bbmmmbbnnhb
+.mmbbbbbnnnbb
+ibmmnnnnnaab
+mmibbaaslaap
+mbbbnasppaa
+bnnaaabhahaa
+.ainbiinbink
+.miniwbbipb
+.i..ib..ib
+....i...i`,j===1)
+    for(let k=-1;k<=1;k++){
+      const xx=x+k*4
+      line(xx,y-3,xx+k,y+1,blue,3)
+      line(xx,y-3,xx+k,y+1,ice,2)
+      line(xx,y-2,xx+k+1,y+2,white)
+    }
+  }
+  // Fanned gills. Each webbed lobe is tethered to a luminous spine.
+  function fin(j){
+    const x=X+j*16,y=Y-2
+    const ripple=sin(phase+j)
+    for(let i=4;i>=0;i--){
+      const bend=sin(i*.55+phase)*2
+      const reach=8+r(10*sin(i*.55)+gape*3)
+      const u=x+j*reach,v=y-19+i*6+r(bend-gape*5)
+      const c=x+j*(reach-6),d=y-10+i*4+r(ripple*2-gape*2)
+      for(let k=0;k<6;k++){
+        line(x,y+i,c+j*2,d-k+4,k<3?trench:tide,3)
+        line(c,d-k+4,u-j*k,v+2, k<2?trench:tide,2)
+      }
+      line(x,y+i,c,d-2,abyss,3)
+      line(c,d-2,u,v,abyss,3)
+      line(x,y+i,c,d-2,aqua,2)
+      line(c,d-2,u,v,aqua,2)
+      line(c,d-3,u,v-1,glint)
+      line(u,v,u+j*3,v-2,glint)
+      pixel(c,d+2,glint)
+    }
+  }
+  function shell(x,y){
+    oval(x,y,25,18,ink)
+    oval(x,y-1,24,17,navy)
+    oval(x,y-6,22,12,blue)
+    const plate=`.....immmmi
+...mbiimibbbm
+..mbmbbbbbnbbm
+.mbbbnbnnnaabm
+mbbnahhhhlannbm
+bnaaaahlhaaannb
+nnnahhhlhhhaann
+.nnaahlsslhaan
+..nnaaahhhaan
+....nnnaaann
+......nnn`
+    for(let row=0;row<3;row++){
+      const cols=row===1?4:3
+      for(let i=0;i<cols;i++) {
+        const a=i-(cols-1)*.5
+        stamp(x+r(a*11)-7,y-15+row*7+r(a*a*2),plate)
+      }
+    }
+    for(let j=-1;j<=1;j+=2){
+      stamp(x+j*19,y+8,`nnaaa
+.nbbaaaaa
+.nbbnlaaahhh
+..bbnllsaahhlhaah
+...bnaahhsshahllsaah
+....bnnnaahhlllaaahha
+......bnnaaaahlhaaa
+..........nnnnaaha
+............bhhaa`,j===1)
+      for(let i=0;i<4;i++){
+        const xx=x+j*(i*5+3)
+        stamp(xx,y+2+i,`mic
+mc
+s
+c`,j===1)
+      }
+    }
+    for(let i=-2;i<=2;i++){
+      const xx=x+i*7,yy=y-13+abs(i)*2
+      stamp(xx-3,yy-10,`..p
+..ip
+..sip
+.lsip
+.hlimi
+ahhlmb
+.hhaaa`,i>0)
+    }
+  }
+  // One faceted eye with an incandescent pupil.
+  function eye(j){
+    const x=hx+j*(13-r(side*(dir===1?4:2))),y=hy-9-r(gape*3)+r(side*j)
+    stamp(x+j*10,y-11,`i
+mi...i
+mim..im
+.mim.mim
+.mbimbmim
+..mbbmbmibm
+..mnbbnbbbbm
+...bnnbbbnnnb
+...an##nbnnanb
+...hn####nnnaa
+...aa######nn
+....bn######n
+....mmahhaaa
+.....immbbb
+......mii`,j===1)
+    oval(x,y,6,5,ink)
+    oval(x,y,4,4,blood)
+    oval(x,y,3,3,red)
+    oval(x,y+1,2,2,gold)
+    rect(x-1,y,3,2,lemon)
+    rect(x,y-1,1,5,ink)
+    pixel(x-1,y,white)
+    line(x+j*5,y-4,x-j*5,y-1,navy,3)
+    line(x+j*5,y-5,x-j*5,y-2,mist,2)
+    line(x+j*4,y-6,x-j*5,y-3,ice)
+  }
+  function jaw(){
+    const x=hx+r(lock*side*3),y=hy+5
+    const width=18-r(side*(dir===1?5:2))+r(gape*2)
+    const height=9+r(gape*4-lock*5+.65*sin(phase))
+    // Each column of the mouth is wedged into the arc of the jaw. The base
+    // of every fang follows its gum as the chin drops.
+    function gum(n,j){
+      const curve=j===1 ? .73*n**4 : .94*abs(n)**1.85
+      return y+j*r(height*(1-curve)) + r(2*n*side)
+    }
+    for(let i=-width-3;i<=width+3;i++){
+      const n=Math.max(-1,Math.min(1,i/width))
+      const top=gum(n,-1),bottom=gum(n,1)
+      const dx=abs(i)-width
+      const h=bottom-top+1
+      rect(x+i,top-3,1,h+8,ink)
+      rect(x+i,top-2,1,h+6,dx>1?blue:mist)
+      if(dx>1)continue
+      rect(x+i,top-2,1,h+5,blood)
+      rect(x+i,top-1,1,h+3,scarlet)
+      if(dx<0) {
+        rect(x+i,top,1,h,wine)
+        if(h>4)rect(x+i,top+2,1,h-4,ink)
+        pixel(x+i,top-1,coral)
+        pixel(x+i,bottom+1,red)
+      }
+    }
+    if(height>6){
+      oval(x,y+height-4,width-6,4,blood)
+      oval(x-1,y+height-5,width-9,3,scarlet)
+      line(x-6,y+height-6,x-2,y+height-7,coral)
+      line(x+3,y+height-7,x+8,y+height-6,red)
+      if(gape>.37){
+        const tx=x+r(4*sin(phase))
+        line(x,y+height-5,tx,y+height-9,scarlet,4)
+        line(tx,y+height-9,tx+2,y+height-10,red,2)
+        pixel(tx+1,y+height-11,coral)
+      }
+    }
+    for(const j of [-1,1]){
+      stamp(x+j*(width+4),y-4,`mm
+mmb
+mbi
+bmi
+bmi
+.bn
+.mm
+..i`,j===1)
+      const count=j===1?8:7
+      for(let i=0;i<count;i++){
+        const n=(i/(count-1)*2-1)*.83
+        const rootX=x+r(n*width)
+        const rootY=gum(n,j)
+        const lengths=j===1?[7,4,4,3,4,3,4,7]:[4,8,5,6,5,8,4]
+        const len=r(lengths[i]+gape*1.5-lock*2)
+        const tipX=rootX-r(n*4)
+        for(let k=0;k<=len;k++){
+          const m=r(rootX+(tipX-rootX)*k/len)
+          const row=rootY-j*k
+          const half=k<len*.18&&len>=6?2:k<len*.57?1:0
+          rect(m-half,row,half*2+1,1,k===0?mist:ice)
+          if(k>0)pixel(m+half,row,white)
+          if(k===len)pixel(m,row,white)
+        }
+      }
+    }
+  }
+  function lure(){
+    const bx=hx-5,by=hy-15
+    const lx=hx+14+r(cos(phase)*3-6*lock+side*4)
+    const ly=hy-22+r(sin(phase)*2-gape+lock*3)
+    const control=-61+Math.max(0,hy+21)*.55
+    for(let k=0;k<2;k++) {
+      for(let i=0;i<=30;i++){
+        const t=i/30,g=1-t
+        const a=r(bx*g**3+3*(bx-1)*g*g*t+3*(lx+2)*g*t*t+lx*t**3)
+        const b=r(by*g**3+3*control*g*t+ly*t**3)
+        if(k===0)rect(a-2,b-2,5,5,ink)
+        else{
+          rect(a-1,b-1,3,3,tide)
+          pixel(a,b,aqua)
+        }
+      }
+    }
+    for(let i=2;i<29;i+=4){
+      const t=i/30,g=1-t
+      const a=r(bx*g**3+3*(bx-1)*g*g*t+3*(lx+2)*g*t*t+lx*t**3)
+      const b=r(by*g**3+3*control*g*t+ly*t**3)
+      rect(a-1,b-1,2,2,glint)
+    }
+    stamp(lx-3,ly-6,`..ogo
+.ogygo
+goyyyog
+..gyg`)
+    oval(lx,ly,6,6,abyss)
+    oval(lx,ly,5,5,tide)
+    oval(lx,ly,4,4,aqua)
+    oval(lx,ly-1,3,3,glint)
+    oval(lx-1,ly-1,2,2,white)
+    if(cos(phase)>.6||gape>.5){
+      line(lx-5,ly-1,lx+3,ly-1,white)
+      line(lx-1,ly-5,lx-1,ly+3,white)
+    }
+    pixel(lx+2,ly+3,ice)
+    for(const j of [-1,1]){
+      const xx=lx+j*7,yy=ly+r(j*cos(phase)*3)
+      pixel(xx,yy,foam)
+    }
+  }
+  fin(-1);fin(1)
+  paw(-1);paw(1)
+  shell(X-r(side*4),Y)
+  if(dir===0) {
+    // Barbed tail fan over the rear plating.
+    for(let i=-2;i<=2;i++){
+      const x=X+i*6+r(3*sin(phase)),y=Y+16+2*abs(i)
+      line(X,Y+9,x,y,ink,5)
+      line(X,Y+9,x,y,trench,4)
+      line(X,Y+8,x,y,aqua,2)
+      line(x,y,x+(i>0?1:-1),y+1,glint)
+    }
+    stamp(X-6,Y+3,`..ibmbmmbbi
+.imbmmimbbbi
+.mbbaahhaanb
+.nbmhlsslhmb
+..nbaassaan
+..anbhhhbn
+...nnmbbn
+.....nb`)
+  }
+  if(dir!==0){
+    oval(hx,hy,21,17,navy)
+    for(const j of [-1,1])eye(j)
+    stamp(hx-10,hy-18,`.....immmmbmmmmi
+...miibmbbbmbbiim
+..iimbnnhhhhbnnbmim
+.mmbnnahhllhhaannbmm
+mmbnaahltssltlhaanbmm
+.bnahhhaassaaahhhanb
+..nnnaahhllhhaanaann
+...bnnaahhhhaannnb
+....mmbaannnaabmm
+.....ibbnahhanbbi
+.......mbnnnnbm
+........mbbbm`)
+    jaw()
+    if(dir===1||dir===2){
+      paw(-1)
+      // Near gill overlaps the bite when the head turns away.
+      const ax=dir===1?hx-18:hx-24
+      stamp(ax-9,hy-6,`p
+.sp
+..pp...i
+...spimib
+..mhsibbn
+.mmmhlbbb
+bmmbhlaabb
+nbbbmhhbbn
+ahbbnahlbbn
+.hahalnhbbb
+.lhahalnnbbn
+.slhhllnnahn
+..slhhslaahn
+..pslhslahn
+...sslslha
+....psssh
+......ps`)
+    }
+  }
+  lure()
 }

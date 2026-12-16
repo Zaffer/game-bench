@@ -1,4 +1,5 @@
-import {Y,clamp,props,features,islands,region,angle,D} from './world.js'
+import {drawCave} from './mine.js'
+import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
 import {drawActor} from './actors.js'
 import {party,colors,active,target,waypoint} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
@@ -72,6 +73,10 @@ function surge(g,x,y,r,k){
 }
 function propVisible(p,s){
  if(p.kind===15&&s.p.open.some(id=>features[id]?.x===p.x&&features[id]?.y===p.y))return false
+ if(below(p)){
+   if(p.kind===21&&ore.some((f,i)=>f.x===p.x&&f.y===p.y&&(s.p.gems&(1<<i))))return false
+   return true
+ }
  if(p.y<-994&&s.p.tide<2)return false
  if(s.p.tide<1&&Math.abs(p.x)<230&&p.y<-550)return false
  return true
@@ -187,6 +192,14 @@ export class View{
        surge(g,round(m.landX-L),round(m.landY*Y-T),67,1-m.timer/m.total)
        continue
      }
+     if(m.state==='lure'){
+       oval(g,x,y,192,'#2eeee520')
+       for(let j=0;j<4;j++){
+         const r=192*((t*.94+j*.25)%1)
+         oval(g,x,y,r,'#5ef3f788',Y,1.6)
+       }
+       glow(g,x,y-32,70,'88,255,228')
+     }
      if(m.kind==='warden'&&!m.phase){
        const post=features[5],n=round(D(post,m)/7)
        for(let j=1;j<n;j++){
@@ -197,7 +210,7 @@ export class View{
      }
      items.push(m)
      if(m.state==='wind'){
-       const b=m.kind==='warden',r=m.action==='tide'?110:b?78:m.elite?54:42,k=1-m.timer/m.total
+       const b=m.kind==='warden'||m.kind==='maw',r=m.action==='tide'?110:b?78:m.elite?54:42,k=1-m.timer/m.total
        const color=k>.7?'#ffd79a':'#ff6a53'
        if(m.action==='dive'){
          surge(g,round(m.landX-L),round(m.landY*Y-T),36,k)
@@ -248,26 +261,31 @@ export class View{
        if(lit)lights.push([x,y-38,68,'117,255,215'])
        else mark(g,x,y-r-3,t,'#ffd67d')
      }
-     if(k===15||k===11)mark(g,x,y-r-5,t,'#ffd67d')
+     if(k===18||k===21&&ore.some(f=>f.x===p.x&&f.y===p.y))mark(g,x,y-r-5,t,'#87eee5')
+     if(k===15||k===11&&!s.trial)mark(g,x,y-r-5,t,'#ffd67d')
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue
     }
-    if(k!=='skiff')oval(g,x,y,k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
+    if(k!=='skiff')oval(g,x,y,k==='maw'?32:k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
     const keeper=k==='keeper'
     const face=p.fish?Math.PI/4:Math.atan2(sin(p.face)*Y,cos(p.face))
+    const under=p.max&&team.some(b=>b.y<p.y&&p.y-b.y<((k==='warden'||k==='maw')?90:47)&&Math.abs(p.x-b.x)<((k==='warden'||k==='maw')?30:13))
+    if(under)g.globalAlpha=.56
     const hop=k==='fox'&&p.bounce?Math.abs(sin(p.bounce*10))*6:0
     if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
     drawActor(g,k,x,y-hop,t,{face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:s.p,fishing:!!p.fish})
+    if(under)g.globalAlpha=1
     if(p.fish)fishingLine(g,p,x,y,t,oval)
     if(keeper&&team.length>1){
       g.fillStyle=colors[p.id];g.font='10px Harbor';g.textAlign='center';g.fillText('P'+(p.id+1),x,y-37)
     }
-    if(!keeper&&p.max&&k!=='warden'&&p.state!=='idle'){
+    if(!keeper&&p.max&&k!=='warden'&&k!=='maw'&&p.state!=='idle'){
       const dy=y-(k==='siren'?62:k==='heron'?52:p.elite?46:34)
       g.fillStyle='#1b0d1a';g.fillRect(x-13,dy,26,4)
       g.fillStyle=p.slow?'#75faff':p.elite?'#ffb43a':'#ff6250';g.fillRect(x-12,dy+1,Math.ceil(p.hp/p.max*24),2)
     }
    }
+   if(below(a))drawCave(g,s,L,T,t,team,glow,oval,Y)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9
     glow(g,x,y,19,b.side?'80,251,255':'255,60,70',.88)

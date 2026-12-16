@@ -120,7 +120,7 @@ export function region(x,y){
 export function coast(x,y,tide){
  let d=-1e6
  for(let i=0;i<islands.length;i++){
-   if((i===5&&tide<1)||((i===6||i>10)&&tide<2))continue
+   if((i===5&&tide<1)||((i===6||i===11||i===12)&&tide<2))continue
    const a=islands[i],u=Math.abs(a[0]-x),v=Math.abs(a[1]-y)
    if(u>470||v>470)continue
    d=Math.max(d,a[2]-Math.max(u*.94+v*.32,v*.94+u*.32,(u+v)*.75))
@@ -207,4 +207,45 @@ for(const p of props){
  if(p.kind===14&&p.y<-1080&&Math.abs(p.x)>339&&p.size>32)p.kind=p.y%2?21:27
  if(p.kind===14&&p.x<-970&&p.y>-450)p.kind=p.x%2?20:21
  if(p.kind===7&&p.x>940&&p.y>-440){p.kind=27;p.size=32;p.r=6}
+}
+
+// The mine lies below the coast. The gap between the two coordinate ranges is
+// impassable and a shaft transfers the local crew between the landings.
+export const below=p=>p.y<-2700
+export const cellarStart=islands.length
+islands.push(
+ [0,-3240,185,'Smuggler’s Stair',4],[-440,-3690,202,'Glowcap Hall',4],
+ [440,-3690,202,'The Ossuary',4],[0,-4140,250,'The Lensworks',4],
+ [0,-4720,286,'The Black Pool',4],
+)
+for(const [a,b,w] of [[13,14,46],[13,15,46],[14,16,46],[15,16,46],[16,17,62]]){
+ const [x,y]=islands[a],[u,v]=islands[b],dx=u-x,dy=v-y
+ routes.push({x,y,dx,dy,den:1/(dx*dx+dy*dy),w,level:0})
+}
+export const shaft=feature('shaft','Descend into the sea cave',-1170,-297)
+export const exitShaft=feature('exitShaft','Climb to Cinder Hollow',0,-3150,18,91,26)
+export const lamps=[[-108,66],[-108,-84],[108,-84],[108,66]].map(([x,y],i)=>{
+ const f=feature('mirror','Turn the lens',x,-4140+y,9,46,11)
+ f.order=i
+ return f
+})
+export const pool=feature('pool','Disturb the lure',0,-4789,17,99,32)
+export const ore=[
+ feature('ore','Take the sunstone',-504,-3754,21,55,14),
+ feature('ore','Take the moonstone',510,-3762,21,55,14),
+]
+place(17,363,-3774,86,24)
+place(22,-75,-3338,93,23)
+place(23,82,-3352,83,19)
+place(28,0,-4074,48,11)
+place(8,0,-4392,90,19)
+place(22,-145,-4816,132,32)
+place(8,142,-4760,100,23)
+const caveRandom=rng(1771)
+for(const [x,y,r] of islands.slice(cellarStart))for(let j=0;j<110;j++){
+ const a=j*2.4,rho=r*(.61+caveRandom()*.38),u=Math.round(x+rho*Math.cos(a)),v=Math.round(y+rho*Math.sin(a))
+ if(minPath(u,v,2)<62||props.some(p=>Math.abs(p.x-u)<80&&Math.hypot(u-p.x,v-p.y)<p.r+22))continue
+ const k=[14,21,27,27,14,26,21][Math.floor(caveRandom()*7)]
+ const size=Math.floor(25+caveRandom()*(k===21?52:28))
+ place(k,u,v,size,Math.floor(size*.19),caveRandom()<.5)
 }

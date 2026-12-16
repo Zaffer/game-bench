@@ -116,7 +116,7 @@ export function updateFox(s,team,dt,damage,healMax){
          f.attack=.32;f.cool=3.2;f.mark=0;f.heel=.5
          event(s,'yip',f)
          damage(s,m,22,angle(f,m),130)
-         if(!['warden','siren'].includes(m.kind)){m.state='stun';m.timer=.76}
+         if(!['warden','siren','maw'].includes(m.kind)){m.state='stun';m.timer=.76}
        }
        return
      }

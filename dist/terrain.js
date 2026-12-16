@@ -24,7 +24,8 @@ const zones=[
  [0x204439,0x85a748,0x906950,0xd7ae74,['#3c692c','#748937','#a5b944','#dfb640']],
  [0x423334,0xb07735,0x654237,0xc58b52,['#702f26','#ae4b25','#e5751a','#fcaf28']],
  [0x19434a,0x609c74,0x606767,0xb7bd9f,['#225549','#398369','#5bbfa0','#9bd7bf']],
- [0x15283b,0x4e6572,0x343343,0x7d7882,['#26354a','#475469','#62667d','#85858e']]
+ [0x15283b,0x4e6572,0x343343,0x7d7882,['#26354a','#475469','#62667d','#85858e']],
+ [0x1e1536,0x4d3a62,0x373151,0x806181,['#35264c','#503361','#804792','#a67cb2']]
 ]
 function chunk(cx,cy,tide){
  const ox=cx*size,oy=cy*size
@@ -52,6 +53,7 @@ function chunk(cx,cy,tide){
    let depth=clamp(-d*.022+v*.45-.18,0,1)
    const wave=noise(x,y*6,18)+v*.18
    c=blend(blend(0x31988f,0x155a70,depth*1.7),0x092c50,depth*.92-wave*.28)
+   if(y<-2700*Y)c=blend(c,0x080622,.65)
    if(d>-3||(-d>7&&-d<10&&wave>.59))c=blend(0x55b7bc,0xc8f1dc,grain*.6+wave-.48)
    else if(wave>.94)c=blend(c,0x72d4ce,.28)
    if(grain>.993)water.push(i,j,d>-14?1:0)
@@ -79,14 +81,14 @@ function chunk(cx,cy,tide){
    }
    if(d<18)c=blend(c,0xcfa26f,(18-d)*.08)
    if(grain>.965&&p>23&&d>17)details.push(i,j,z,t)
-   if(grain<.006&&p<29)details.push(i,j,4,t)
+   if(grain<.006&&p<29)details.push(i,j,5,t)
   }
   data[l]=c>>16;data[l+1]=(c>>8)&255;data[l+2]=c&255;data[l+3]=255
  }
  g.putImageData(buf,0,0)
  for(let k=0;k<details.length;k+=4){
    const x=details[k],y=details[k+1],z=details[k+2],t=details[k+3]
-   if(z===4){
+   if(z===5){
      g.fillStyle='#25183242';g.fillRect(x,y,3,2);g.fillStyle='#ffebaf77';g.fillRect(x,y,2,1)
      continue
    }
@@ -95,7 +97,7 @@ function chunk(cx,cy,tide){
    g.fillStyle=zones[z][4][clamp(Math.floor(t*3+rand()),0,3)]
    g.fillRect(x,y-h,1,h);g.fillRect(x+1,y-1,2,1);g.fillRect(x+2,y-3,1,2)
    if(rand()>.935){
-     g.fillStyle=['#f9c251','#fa9140','#ebace0','#97f0eb'][z];g.fillRect(x-1,y-h,3,2)
+     g.fillStyle=['#f9c251','#fa9140','#ebace0','#97f0eb','#52d9ec'][z];g.fillRect(x-1,y-h,3,2)
      g.fillStyle='#fff4cd';g.fillRect(x,y-h,1,1)
    }
  }
