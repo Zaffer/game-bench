@@ -9,13 +9,13 @@ window.setParty=(pos,gear=0)=>{
  s.players=pos.map(([x,y,face],i)=>({...player(i,s.p,{x,y}),face}))
  testing.controls.slots=pos.length>1?{second:1}:{}
  testing.view.init=false
- document.querySelector('#notice').classList.remove('show')
+ document.querySelector('#prologue').hidden=true;document.querySelector('#notice').classList.remove('show')
 }
 }""")
 def capture(name):
  p.screenshot(path=SCREEN/(name+'.jpg'),type='jpeg',quality=96)
 def close_announce():
- p.evaluate("document.querySelector('#notice').classList.remove('show')")
+ p.evaluate("document.querySelector('#prologue').hidden=true;document.querySelector('#notice').classList.remove('show')")
 p.evaluate("setParty([[0,26,1.55]])")
 p.wait_for_timeout(250)
 capture('village')

@@ -11,9 +11,12 @@ Run through a static HTTP server in Chrome. The title screen accepts Enter or co
 ## Chapter route
 Take either upper diagonal road out of the village. Keep following the path through the first island to the next. Hold J and use K to clear threats. Collect brass from fallen monsters and caches. Use the map to travel back between objectives and visit the forge just east of spawn. In the pack, change the shared charm for life recovery on hit, slowing shots or wider bursts. The south pier offers fishing. Press E to cast and E again at the splash.
 
-1. West at Ember Watch, clear the area, interact by the bell and remain nearby to defend it through three waves. Finish any stragglers.
+1. West at Ember Watch, clear the area, interact by the bell and remain nearby to defend it. After the pack falls, use E to light the two brass bowls to either side, clear the remaining creatures and defeat the siren. Finish any stragglers.
 2. East at Chime Abbey, ring the bell. Interact with the crystals in order of low (left), high (bottom), middle (right), high (bottom). Follow the notes on the HUD.
 3. With two bells, the sea recedes. Go north past the village lighthouse and memorial to the Drowned Court. Interact beside the great anchor. Defeat Edda. Dash across red telegraphs and expanding ripples. Open the pack for more healing.
 4. **Main story complete** appears in the chapter ending. Always tell the user when this happens. Persisted progress has won set to true. Visit the ferry at the south pier or return to the anchor for escalating challenges.
 
 Exit on the title screen navigates to the site root. To restart, use Settings → New journey and confirm erasure only when intended.
+
+## Read-only observations
+For browser automation, evaluate `window["brinewake:status"]()`. It returns the screen, selected menu row, current objective, mainStoryComplete, party positions, current interactions, nearby objects and enemy intentions. Coordinates use ground units with positive x right and positive y down. This interface cannot drive the game or write saves. Use normal keyboard down and up events for movement. Start at (0,26), travel diagonally toward the bell at (−855,−795) or (855,−795). The northern anchor is at (0,−1510). Use M for a chart or a return to the village outside combat. A saved completed story also shows in the keeper’s log.

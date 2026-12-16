@@ -1,6 +1,6 @@
 // A real-input simulation bot. No changes to player position, stats or progress.
 import {create,tick,action,target,party,maxHP} from '../dist/sim.js'
-import {features,D,walkable,angle} from '../dist/world.js'
+import {features,braziers,D,walkable,angle} from '../dist/world.js'
 import assert from 'node:assert/strict'
 
 function path(a,b,tide){
@@ -74,7 +74,9 @@ function route(westFirst,autoFlare){
  }
  function west(){
    go(3);clear(()=>!s.mobs.some(m=>m.zone===2))
-   use(3);clear(()=>p.west)
+   use(3);clear(()=>s.west===2)
+   for(let f of braziers)use(f.id)
+   clear(()=>p.west)
  }
  function east(){
    go(4);clear(()=>!s.mobs.some(m=>m.zone===4))

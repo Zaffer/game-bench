@@ -1,3 +1,4 @@
+import {story,intro,entries,page} from './story.js'
 import {audio} from './sound.js'
 import {Crew} from './rtc.js'
 import {View} from './render.js'
@@ -5,7 +6,7 @@ import {Controls,binds} from './input.js'
 import {Hud,button,chart} from './hud.js'
 import {icon} from './icons.js'
 import {D,clamp,features,walkable,Y} from './world.js'
-import {fresh,create,tick,player,action,party,names,objective,maxHeal,runeNames} from './sim.js'
+import {fresh,create,tick,player,action,party,names,objective,target,active,maxHeal,runeNames} from './sim.js'
 
 const $=sel=>document.querySelector(sel)
 const prefix='brinewake:'
@@ -46,7 +47,7 @@ const crew=new Crew({
    if(guest){
      if(msg.state){
        s=msg.state
-       if(!playing||!viewingGuest){viewingGuest=true;showGame();resume();notice('Joined the crew as '+names[crew.id])}
+       if(!playing||!viewingGuest){viewingGuest=true;showGame();resume();if(!s.p.tide)prologue();else notice('Joined the crew as '+names[crew.id])}
      }
      if(msg.fx&&s)events(msg.fx)
    }else if(s&&id&&s.players[id]){
@@ -147,7 +148,7 @@ function navAction(){
  actions[selection]?.()
 }
 function sheet(key,heading,body,items,exit,start=0){
- screen=key;back=exit
+ screen=key;back=exit;$('#prologue').hidden=true
  $('#notice').classList.remove('show')
  controls.clear()
  $('#modal').hidden=false
@@ -174,7 +175,7 @@ function title(){
  quit=true;crew.close();quit=false
  playing=false;screen='title';s=null;back=null;remote={};viewingGuest=false
  for(let k in controls.slots)if(controls.slots[k])delete controls.slots[k]
- $('#title').hidden=false
+ $('#title').hidden=false;$('#prologue').hidden=true
  $('#sea').hidden=$('#hud').hidden=$('#modal').hidden=true
  $('#notice').classList.remove('show')
  controls.clear();legend()
@@ -182,6 +183,14 @@ function title(){
    [progress?'Continue':'Begin Journey',begin,progress?'play':'sword'],
    ['Play Together',together,'crew'],['Settings',settings,'settings'],['Exit',()=>location.assign('/'),'exit']
  ],0)
+}
+let introTimer
+function prologue(){
+ clearTimeout(introTimer)
+ $('#prologue').innerHTML=intro()
+ $('#prologue').hidden=false
+ introTimer=setTimeout(()=>$('#prologue').hidden=true,6700)
+ audio.play('ferry')
 }
 function showGame(){
  playing=true;view.init=false;view.fx=[]
@@ -192,7 +201,7 @@ function begin(){
  const first=!progress
  s=create(progress||fresh())
  showGame();resume();save()
- if(first)notice('Your sister’s ferry is lost in fog. Ring both bells to guide her home.',6000)
+ if(first)prologue()
 }
 function resume(){
  screen='';back=null;actions=[];$('#modal').hidden=true
@@ -200,7 +209,7 @@ function resume(){
 }
 function pause(){
  sheet('pause',crew.role==='solo'?'Paused':'Crew menu',crew.role==='solo'?'':'<p class="tip">Online play continues.</p>',[
-  ['Resume',resume,'play'],['Sea chart',map,'map'],['Keeper’s pack',pack,'bag'],['Play together',together,'crew'],['Controls',()=>help(pause),'gamepad'],['Settings',settings,'settings'],['Save & title',title,'exit']
+  ['Resume',resume,'play'],['Sea chart',map,'map'],['Keeper’s pack',pack,'bag'],['Keeper’s log',journal,'anchor'],['Play together',together,'crew'],['Controls',()=>help(pause),'gamepad'],['Settings',settings,'settings'],['Save & title',title,'exit']
  ],resume)
 }
 function settings(index=0){
@@ -254,6 +263,12 @@ function map(){
   ['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']
  ],resume)
 }
+function journal(index=0){
+ const keys=entries(s.p)
+ const items=keys.map((key,i)=>[key,()=>sheet('log',key,page(s.p,key),[['Back to log',()=>journal(i),'back']],()=>journal(i)),'anchor'])
+ items.push(['Back',pause,'back'])
+ sheet('journal','Keeper’s log','<p class="tip">'+objective(s)+'</p>',items,pause,index)
+}
 function pack(index=0){
  const p=s.p,a=s.players[crew.id]
  const info=['Flares burst over a wider area.','Flares slow enemies for 3 seconds.','Each blade hit restores 2 health.'][p.rune]
@@ -280,10 +295,10 @@ function forge(id,index=0){
 }
 function signal(side){
  const west=side==='west'
- sheet('signal',west?'Ember Watch':'Chime Abbey','<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'A ferry horn answers twice. The sea peels back from the northern court. Something still holds the chain.':'The water falls. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
+ sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'The Drowned Court lies north of the lighthouse.':'Lio’s horn answers twice. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
 function ending(){
- sheet('ending','The Last Crossing','<p class="tip">MAIN STORY COMPLETE</p><p>Edda lets the anchor fall. At first light your sister ties up at the pier with every passenger aboard.</p><p>“I heard you all the way out there.”</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
+ sheet('ending','The Last Crossing',story(2)+'<p class="completed">Main story complete</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
   ['See the ferry',()=>{sendAction('home');resume()},'anchor'],['Stay at the court',resume,'sword']
  ],resume)
 }
@@ -355,11 +370,29 @@ function frame(time){
    }else if(!view.init)view.frame(s,localIds(),dt,opt)
    const a=s.players[crew.id]
    const danger=a&&s.mobs.some(m=>m.state!=='idle'&&D(a,m)<210)
+   if(danger||a?.fish)$('#prologue').hidden=true
    audio.scene(freeze?'pause':s.trial?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
  requestAnimationFrame(frame)
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
 window.addEventListener('pagehide',save)
+// Plain observation for assistive clients and black-box runners. Input still follows the normal controls.
+window['brinewake:status']=()=>{
+ const mainStoryComplete=!!(s?.p||progress)?.won
+ const info={screen:crew.visible?'online':screen||'field',mainStoryComplete,
+   selected:document.querySelector('#modal:not([hidden]) .sel,#title:not([hidden]) .sel')?.textContent,
+   notice:document.querySelector('#notice.show')?.textContent}
+ if(!s||!s.players[crew.id])return info
+ const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
+ return {...info,seat:crew.id,objective:objective(s),west:s.p.west,east:s.p.east,
+   clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,
+   players:party(s).map(b=>({...xy(b),seat:b.id,hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
+     readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
+   enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<300).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
+     intent:m.state,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
+   nearby:features.filter(f=>D(a,f)<185&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+     !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
+}
 mix();title();requestAnimationFrame(frame)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notice('Offline play unavailable'))

@@ -68,6 +68,26 @@ function propVisible(p,s){
  if(s.p.tide<1&&Math.abs(p.x)<230&&p.y<-550)return false
  return true
 }
+function brazier(g,x,y,t,lit){
+ oval(g,x,y,13,'#07102370')
+ g.fillStyle='#101428';g.fillRect(x-8,y-3,16,4);g.fillRect(x-5,y-14,10,13)
+ g.fillStyle='#565063';g.fillRect(x-3,y-13,4,11)
+ g.fillStyle='#b08456';g.fillRect(x-7,y-3,14,1)
+ for(let j=0;j<6;j++){
+   g.fillStyle=['#111325','#b67b41','#573337','#3f2332','#2a1d2c','#b27b4d'][j]
+   g.fillRect(x-11+j,y-18+j,22-2*j,2)
+ }
+ oval(g,x,y-18,10,'#180e1e',.34)
+ if(!lit){mark(g,x,y-29,t,'#ffda68');return}
+ for(let i=-7;i<8;i++){
+   const v=Math.abs(i)
+   const height=round((9-v)*2.5*(.7+sin(t*11+i*13)*.23))
+   g.fillStyle='#f74d20';g.fillRect(x+i,y-17-height,2,height)
+   g.fillStyle='#ffb122';g.fillRect(x+i,y-17-round(height*.66),2,round(height*.66))
+   g.fillStyle='#fff1a1';g.fillRect(x+i,y-17-round(height*.35),1,round(height*.35))
+ }
+ glow(g,x,y-22,36)
+}
 function pier(g,x,y){
  for(let j=-7;j<=5;j++){
    const k=y+j*5
@@ -89,6 +109,7 @@ export class View{
    this.fx=[];this.shake=0;this.cx=0;this.cy=0;this.init=false
  }
  effect(e){
+   if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
    const length={dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
@@ -124,6 +145,7 @@ export class View{
     if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
     if(f.type==='pier')pier(g,x,y)
+    if(f.type==='brazier'&&(s.west>=2||s.p.west))brazier(g,x,y,t,s.p.west||s.fires.includes(f.id))
     if(f.type==='herb'&&!(s.p.picked[f.id]>t)){
       oval(g,x,y,6,'#13172666')
       for(let i=-1;i<=1;i++){
@@ -169,7 +191,9 @@ export class View{
      if(m.state==='wind'){
        const b=m.kind==='warden',r=m.action==='tide'?110:b?78:m.elite?54:42,k=1-m.timer/m.total
        const color=k>.7?'#ffd79a':'#ff6a53'
-       if(m.action==='breakers'){
+       if(m.action==='dive'){
+         surge(g,round(m.landX-L),round(m.landY*Y-T),36,k)
+       }else if(m.action==='breakers'){
          oval(g,x,y,24,'#fa6a56',Y,2)
          glow(g,x,y-20,45,'254,85,127',k)
        }else if(m.action==='charge'||m.action==='shoot'){
@@ -199,7 +223,8 @@ export class View{
     const x=X(p),y=Z(p),k=p.kind
     if(typeof k==='number'){
      const r=p.size
-     const fade=r>37&&team.some(b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<r*.4)
+     const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<r*.44
+     const fade=r>37&&(team.some(blocks)||s.mobs.some(m=>m.state!=='idle'&&blocks(m)))
      if(fade)g.globalAlpha=.34
      sprite(g,k,x,y+Math.floor(p.r*.24),r,p.flip)
      g.globalAlpha=1
@@ -215,7 +240,7 @@ export class View{
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue
     }
-    if(k!=='skiff')oval(g,x,y,k==='warden'?23:10,'#08162999',.39)
+    if(k!=='skiff')oval(g,x,y,k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
     const keeper=k==='keeper'
     const face=p.fish?Math.PI/4:Math.atan2(sin(p.face)*Y,cos(p.face))
     drawActor(g,k,x,y,t,{face,move:p.move||0,attack:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:s.p,fishing:!!p.fish})
@@ -231,7 +256,7 @@ export class View{
       g.fillStyle=colors[p.id];g.font='10px Harbor';g.textAlign='center';g.fillText('P'+(p.id+1),x,y-37)
     }
     if(!keeper&&p.max&&k!=='warden'&&p.state!=='idle'){
-      const dy=y-(p.elite?46:34)
+      const dy=y-(k==='siren'?62:k==='heron'?52:p.elite?46:34)
       g.fillStyle='#1b0d1a';g.fillRect(x-13,dy,26,4)
       g.fillStyle=p.slow?'#75faff':p.elite?'#ffb43a':'#ff6250';g.fillRect(x-12,dy+1,Math.ceil(p.hp/p.max*24),2)
     }
@@ -246,7 +271,12 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='breaker'){
+     if(f.type==='note'){
+       glow(g,x,y-36,45,'82,255,226',.93)
+       oval(g,x,y+5,14+k*37,'#b8ffff',Y,2)
+       g.font='11px Harbor';g.textAlign='center';g.fillStyle='#edfff3'
+       g.fillText(features.find(o=>o.x===f.x&&o.tone)?.name?.split(' ')[0]||'',x,y-50-12*k)
+     }else if(f.type==='breaker'){
        oval(g,x,y+8,38*(1-k*.5),'#b0ffff',Y,3)
        glow(g,x,y,42,'73,228,253')
        for(let i=0;i<22;i++){

@@ -1146,7 +1146,7 @@ b.ibm
     const sx=X+j*4,sy=Y-2
     const ex=X+j*8-r(2*fx),ey=Y-3+r(fx*j*4-4*lift)
     const wx=X+j*15-r((j>0?11:6)*fx),wy=Y-5+r(fx*j*6-8*lift)
-    const wingTipX=r(X+j*(29-6*abs(drop))-fx*(j>0?24:5))
+    const wingTipX=r(X+j*(29-6*abs(drop))-fx*(j>0?32:5))
     const wingTipY=r(Y-7+fx*j*7-14*drop)
     // Primary and secondary feathers. The notches stay legible even in profile.
     for(let i=0;i<=8;i++) {
@@ -1274,16 +1274,16 @@ function siren({dir,phase,swing}){
   function arm(j,k){
     const theta=phase+j*.85+k*1.33
     const sway=sin(theta), bend=cos(theta)
-    const startX=X+j*(k===3?1:5),startY=Y+[12,7,3,13][k]
+    const startX=X+j*(k===3?1:5),startY=Y+[12,7,3,15][k]
     const shape=[
       // Farthest pair hangs beneath the mantle.
-      [27,3, 12,25, 26+sway*2,13+bend*3],
+      [9,12, 16,8, 24+sway*2,6+bend*3],
       // Flared hem pools beneath her with the tide.
-      [13,23, 34+4*bend,22+sway*3, 26+bend*3,12+sway*2],
+      [8,12, 16,21+sway*4, 25+bend*3,21+sway*3],
       // Upper arms bear a pair of hovering pearls.
-      [16,-1, 18+2*sway,-15-9*force, 24+2*bend,-7-9*force+2*sway],
+      [19,3, 20+2*sway,-10-7*force, 28+2*bend,-6-9*force+2*sway],
       // Closer pair curls backward on itself.
-      [5,27+sway*3, 19+2*bend,27+bend, 13+sway*2,21+sway*2]
+      [4,22, 5+2*bend,26+bend, 11+sway*3,26+bend*2]
     ][k]
     const [u,v,w,z,endX,endY]=shape
     const strike=k===2?surge:0
@@ -1294,8 +1294,15 @@ function siren({dir,phase,swing}){
       const f=i/36,g=1-f
       const ax=startX*g**3+3*f*g*g*(X+j*u)+3*f*f*g*(X+j*w)+ex*f**3
       const ay=startY*g**3+3*f*g*g*(Y+v)+3*f*f*g*(Y+z)+ey*f**3
-      const a=r((k===0?3:k===2?3.5:4.2)*(1-f*.9))
+      const a=r((k===0?3:k===2?3.5:4.2)*(1-f*(k===2 ? .9 : .45)))
       pts.push([r(ax),r(ay),a])
+    }
+    if(k!==2) {
+      const radius=k===1?5:3
+      for(let i=1;i<=18;i++){
+        const f=i/18,a=f*(4.3+bend*.8),b=radius*(1-f*.43)
+        pts.push([r(ex+j*b*sin(a)),r(ey+b*cos(a)-radius),r(2*(1-f))])
+      }
     }
     for(const [x,y,a] of pts) oval(x,y,a+1,a+1,ink)
     for(const [x,y,a] of pts){
@@ -1303,9 +1310,10 @@ function siren({dir,phase,swing}){
       if(a>0)oval(x,y-1,a,a-1,k===0?dark:plum)
       if(a>1)oval(x,y-1,a-1,a-2,k===0?plum:lilac)
     }
-    for(let i=2;i<35;i+=4){
+    for(let i=2;i<pts.length-4;i+=5){
       const [x,y,a]=pts[i]
-      if(k!==0){
+      if(k===0)pixel(x,y-a,lilac)
+      else {
         pixel(x,y-a,pink)
         rect(x-1,y+a-1,2,1,i%8===2?pink:lilac)
       }
@@ -1396,6 +1404,13 @@ og...ogycygo...go
 ......ogiog
 .......ogo
 ........y`)
+    for(const j of [-1,1]) {
+      const ex=mx+j*4
+      line(ex+j*2,hy-1,ex-j,hy+2,ink,3)
+      rect(ex-1,hy,3,2,cyan)
+      pixel(ex,hy,foam)
+      pixel(ex,hy+3,green)
+    }
     if(surge>.6){
       rect(mx-4,hy+1,3,2,white)
       rect(mx+2,hy+1,3,2,white)
@@ -1423,10 +1438,15 @@ og...ogycygo...go
   }
   // Constellation of drifting salt pearls.
   for(let i=0;i<9;i++){
-    const a=2*PI*i/9+phase*.11
-    const x=hx+r((16+2*surge)*cos(a))
-    const y=hy-13+r(3*sin(a)+sin(phase+i*2)*1.1)
-    orb(x,y,i===2)
+    const a=PI*(i/8)+.06*cos(phase)
+    const x=hx+r((18+2*surge)*cos(a))
+    const y=hy-7-r(10*sin(a)+sin(phase+i*2)*1.1)
+    if(i%2===0)orb(x,y,i===4)
+    else{
+      oval(x,y,1,1,pearl[2])
+      pixel(x,y-1,pearl[3])
+      pixel(x+1,y+1,lilac)
+    }
     if(sin(phase+i*3)>.8){
       pixel(x-1,y-3,white)
       pixel(x-2,y-2,white)

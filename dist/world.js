@@ -151,3 +151,8 @@ export function move(actor,dx,dy,tide,r=5){
  else if(walkable(actor.x+dx,actor.y,tide,r))actor.x+=dx
  else if(walkable(actor.x,actor.y+dy,tide,r))actor.y+=dy
 }
+
+export const braziers=[
+ feature('brazier','Light the west fire',-960,-728),
+ feature('brazier','Light the east fire',-750,-728)
+]

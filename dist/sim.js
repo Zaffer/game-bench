@@ -1,4 +1,4 @@
-import {D,angle,clamp,islands,features,move,walkable,region} from './world.js'
+import {D,angle,clamp,islands,features,braziers,move,walkable,region} from './world.js'
 
 export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
@@ -18,8 +18,8 @@ export function player(id,p,at={x:0,y:26}){
 }
 export function create(p=fresh()){
  for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
- const s={p,players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,east:0,trial:0,t:p.time,seq:1,loss:0}
- for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wwh'],[5,'hchw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cww']]){
+ const s={p,players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
+ for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr']]){
    if(i===2&&p.west||i===4&&p.east)continue
    const [cx,cy]=islands[i]
    for(let j=0;j<spec.length;j++){
@@ -29,7 +29,7 @@ export function create(p=fresh()){
  }
  return s
 }
-const stats={c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],b:['warden',1890,58,27]}
+const stats={c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],r:['heron',104,78,21],s:['siren',675,56,16],b:['warden',1890,58,27]}
 function spawn(s,k,x,y,zone,group=''){
  const [kind,hp,speed,power]=stats[k.toLowerCase()],elite=k.toUpperCase()===k
  const base=Math.floor(hp*(elite?2.25:1)*(group==='boss'?1+s.p.depth*.23:1))
@@ -52,7 +52,7 @@ export function emit(s,type,a,extra={}){
  s.events.push({type,x:a.x,y:a.y,...extra})
 }
 function msg(s,a,text){emit(s,'message',a,{text})}
-const radius=m=>m.kind==='warden'?19:m.elite?14:9
+const radius=m=>m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
 export function target(s,a){
  if(a.down)return
  const friend=s.players.find(b=>b&&b.down&&D(a,b)<50)
@@ -64,6 +64,8 @@ export function target(s,a){
   if(d>({home:76,forge:78,anchor:58,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
   if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='crystal'&&s.p.east||f.type==='anchor'&&s.trial)continue
+  if(f.type==='brazier'&&(s.west!==2||s.fires.includes(f.id)))continue
+  if(f.type==='brazier')return f
   min=d;closest=f
  }
  return closest
@@ -72,6 +74,8 @@ export function objective(s){
  const p=s.p
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):'Free sail  ·  Challenge the anchor again'
  if(s.trial)return 'Break the Warden’s hold'
+ if(s.west===2&&s.fires.length<2)return 'Light both braziers  ·  '+s.fires.length+' / 2'
+ if(s.west===3)return 'Silence the siren'
  if(s.west)return 'Defend Ember Watch  ·  Wave '+s.west+' / 3'
  if(s.east)return 'Play the chimes  ·  '+(s.east-1)+' / 4'
  if(p.tide===2)return 'Wake the anchor in the Drowned Court'
@@ -82,6 +86,7 @@ export function objective(s){
 export function waypoint(s,a){
  const p=s.p
  if(p.tide>=2)return features[5]
+ if(s.west===2&&s.fires.length<2)return braziers.find(f=>!s.fires.includes(f.id))
  if(p.west||s.east)return features[4]
  if(p.east||s.west)return features[3]
  return features[a.x>0?4:3]
@@ -143,13 +148,18 @@ export function action(s,a,cmd){
  case 'forge':emit(s,'forge',a,{player:a.id});break
  case 'west':
    if(s.mobs.some(m=>m.zone===2)){msg(s,a,'Clear the creatures around the bell');break}
-   s.west=1;s.waveTime=1;emit(s,'bell',a);msg(s,a,'They heard us. Hold the bell for three waves!');break
+   s.west=1;s.fires=[];s.waveTime=1;emit(s,'bell',a);msg(s,a,'The bell drew a pack from the water. Hold the watch!');break
+ case 'brazier':
+   s.fires.push(f.id);emit(s,'cast',f)
+   for(const m of s.mobs)if(m.group==='west'&&D(m,f)<124){damage(s,m,64,angle(f,m),190)}
+   emit(s,'bell',f);break
  case 'east':
-   emit(s,'bell',a);s.east=1
+   emit(s,'bell',a);s.east=1;s.song=s.t;s.beat=0
    msg(s,a,'The bell answers in four notes. Echo them on the crystals.');break
  case 'crystal':
    emit(s,'crystal'+f.tone,f)
    if(!s.east){msg(s,a,'The bell holds the melody. Ring it first.');break}
+   s.beat=4
    if(f.tone===tones[s.east-1]){
      if(++s.east>tones.length)ring(s,f,'east')
    }else{s.east=1;msg(s,a,'The sound fades. Begin at the low chime.')}
@@ -169,7 +179,7 @@ function damage(s,m,n,dir,k=50){
  }
  if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
  m.hp-=n;m.flash=.12
- if(m.kind!=='warden'){
+ if(m.kind!=='warden'&&m.kind!=='siren'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
  emit(s,m.hp<=0?'kill':'hit',m,{n})
@@ -315,7 +325,8 @@ function wind(s,m,type,time,dir){
 }
 function enemyStep(s,m,team,dt){
  const boss=m.kind==='warden',hound=m.kind==='hound',wisp=m.kind==='wisp'
- const rage=boss&&m.hp<m.max*.5
+ const siren=m.kind==='siren',heron=m.kind==='heron'
+ const rage=(boss||siren)&&m.hp<m.max*.5
  const speed=m.speed*(m.elite?1.13:1)*(rage?1.35:1)
  m.move=0;m.attack=0
  let target=null,d=1e5
@@ -393,9 +404,23 @@ function enemyStep(s,m,team,dt){
    if(m.timer<=0)wind(s,m,'claw',.48,m.face)
    return
  }
+ if(m.state==='dive'){
+   let progress=clamp(1-m.timer/m.total,0,1)
+   m.x=m.departX+(m.landX-m.departX)*progress
+   m.y=m.departY+(m.landY-m.departY)*progress
+   m.attack=.32+progress*.35
+   if(m.timer<=0){
+     for(let a of team)if(D(m,a)<36)hurt(s,a,m.power)
+     emit(s,'breaker',m);setState(m,'rest',.82)
+   }
+   return
+ }
  if(m.state==='wind'){
   m.attack=.05+.32*(1-m.timer/m.total)
   if(m.timer>0)return
+  if(m.action==='dive'){
+    m.departX=m.x;m.departY=m.y;setState(m,'dive',.19);return
+  }
   if(m.action==='charge'){
    setState(m,'rush',boss?.42:.32);return
   }
@@ -408,7 +433,8 @@ function enemyStep(s,m,team,dt){
    }
    emit(s,'shot',m)
   }else if(m.action==='shoot'){
-   for(let i=m.elite?-1:0;i<=(m.elite?1:0);i++)fire(s,m,m.face+i*.3,125,m.power,false)
+   const spread=siren?(rage?3:2):m.elite?1:0
+   for(let i=-spread;i<=spread;i++)fire(s,m,m.face+i*.26,siren?146:125,m.power,false)
    emit(s,'shot',m)
   }else if(m.action==='tide'){
    s.waves.push({x:m.x,y:m.y,r:0})
@@ -430,7 +456,17 @@ function enemyStep(s,m,team,dt){
  }
  m.face=dir
  const sign=m.id%2?1:-1
- if(wisp){
+ if(heron){
+  if(m.timer<-.37&&d<162){
+    m.landX=target.x;m.landY=target.y
+    wind(s,m,'dive',.67,dir)
+  }else drift(dir+(d>141?.55:1.74)*sign,speed)
+ }else if(siren){
+  if(m.timer<0&&d<234){
+   m.turn++
+   wind(s,m,m.turn%3===0?'tide':m.turn%3===2?'breakers':'shoot',rage?.65:.85,dir)
+  }else drift(dir+(d>166?.82:d<102?2.28:1.5)*sign,speed)
+ }else if(wisp){
   if(m.timer<=0&&d<190){
    const lead=target.move?Math.min(d*.36,46):0
    wind(s,m,'shoot',.74,angle(m,{x:target.x+lead*Math.cos(target.face),y:target.y+lead*Math.sin(target.face)}))
@@ -496,18 +532,34 @@ export function tick(s,inputs,dt){
  for(const m of s.mobs)if(m.hp>0&&active(s,m))enemyStep(s,m,team,dt)
  projectiles(s,team,dt)
  s.mobs=s.mobs.filter(m=>m.hp>0)
+ if(s.east&&s.beat<tones.length&&s.t-s.song>.52+s.beat*.68){
+   const tone=tones[s.beat++]
+   emit(s,'crystal'+tone,features[5+tone])
+ }
  if(s.west){
    if(!team.some(a=>!a.down&&D(a,features[3])<310)){
      s.west=0;s.mobs=s.mobs.filter(m=>m.group!=='west')
      msg(s,features[3],'The bell fell silent. Ring it to try again.')
+   }else if(s.waveTime>0){
+     if((s.waveTime-=dt)<=0){
+       if(s.west===1){
+         spawn(s,'h',-977,-800,2,'west')
+         spawn(s,'h',-718,-710,2,'west')
+         spawn(s,'C',-912,-668,2,'west')
+       }else if(s.west===2){
+         spawn(s,'r',-871,-648,2,'west')
+         spawn(s,'w',-965,-796,2,'west')
+         spawn(s,'w',-727,-788,2,'west')
+       }else spawn(s,'s',-870,-690,2,'west')
+     }
    }else if(!s.mobs.some(m=>m.group==='west')){
-     if(s.waveTime>0){
-       if((s.waveTime-=dt)<=0){
-        const spec=['','ch','hwc','Chw'][s.west]
-        for(let j=0;j<spec.length;j++)spawn(s,spec[j],-955+j*93,-675,2,'west')
-       }
-     }else if(s.west<3){s.west++;s.waveTime=1.3}
-     else ring(s,features[3],'west')
+     if(s.west===1){
+       s.west=2;s.waveTime=1.4
+       msg(s,features[3],'Relight the two iron bowls. Fire burns nearby creatures.')
+     }else if(s.west===2&&s.fires.length===2){
+       s.west=3;s.waveTime=1.5;emit(s,'thunder',features[3])
+       msg(s,features[3],'A siren is drowning out the bell. Dash through her waves!')
+     }else if(s.west===3)ring(s,features[3],'west')
    }
  }
  if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){

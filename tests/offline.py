@@ -1,0 +1,35 @@
+from browser import *
+p=connect()
+p.wait_for_function('!!navigator.serviceWorker.controller', timeout=12000)
+assert p.evaluate('navigator.serviceWorker.controller.scriptURL')==BASE+'sw.js'
+assert p.evaluate("window['brinewake:status']().screen")== 'title'
+c=p.context.new_cdp_session(p)
+manifest=c.send('Page.getAppManifest')
+print('manifest',manifest['url'],manifest['errors'])
+print('installability',c.send('Page.getInstallabilityErrors'))
+assert not manifest['errors']
+p.keyboard.press('Enter')
+p.wait_for_function('window["brinewake:status"]().screen==="field"')
+p.keyboard.down('s')
+p.wait_for_timeout(400)
+p.keyboard.up('s')
+assert p.evaluate("window['brinewake:status']().players[0].y>36")
+print('storage',p.evaluate("Object.keys(localStorage).map(k=>[k,localStorage[k].length])"))
+print('caches',p.evaluate("caches.keys()"))
+p.context.set_offline(True)
+p.reload()
+p.wait_for_selector('#mainMenu')
+assert p.locator('#mainMenu button').first.inner_text()=='Continue'
+p.keyboard.press('Enter')
+p.wait_for_timeout(600)
+snap(p,'offline')
+assert p.evaluate('window["brinewake:status"]().screen==="field"')
+p.keyboard.press('f')
+p.wait_for_timeout(300)
+assert p.evaluate("!!document.fullscreenElement")
+p.keyboard.press('f')
+p.wait_for_timeout(300)
+assert not p.evaluate("!!document.fullscreenElement")
+browser.close();pw.stop()
+print(errors)
+assert not errors
