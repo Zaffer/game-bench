@@ -1107,11 +1107,31 @@ export class IsoRenderer {
       }
     };
 
+    if (kind === 'magma') {
+      // Glowing charred volcanic rock rim where molten rivers carve through basalt!
+      const glow = Math.sin(time * 4 + tx + ty) > 0 ? '#e85f1c' : '#ab2917';
+      if (nN !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 2);
+      if (nW !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 2);
+      if (nS !== 'magma') drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#5e1612', 3, 2, 2);
+      if (nE !== 'magma') drawPixelEdge(isoX + 15, isoY, isoX, isoY + 7, '#5e1612', 3, 2, 2);
+      return;
+    }
+
     if (kind === 'water' || kind === 'mire') {
-      const foam = kind === 'water' ? '#b6eaf8' : '#a7d962';
-      const wave = Math.sin(time * 3 + tx + ty) > 0 ? 1 : 0;
-      if (nN !== kind && nN !== 'bridge') drawPixelEdge(isoX, isoY - 7 + wave, isoX + 15, isoY + wave, foam, 3, 2, 1);
-      if (nW !== kind && nW !== 'bridge') drawPixelEdge(isoX, isoY - 7 + wave, isoX - 15, isoY + wave, foam, 3, 2, 1);
+      // Soft mossy shoreline bank dithering + gentle animated shoreline glint (dissolves jagged mire triangles!)
+      const bankCol = kind === 'mire' ? '#2c422c' : '#3a4f45';
+      const foam = kind === 'water' ? '#96d1e3' : '#649154';
+      const wave = Math.sin(time * 2.8 + tx + ty) > 0 ? 1 : 0;
+      if (nN !== kind && nN !== 'bridge') {
+        drawPixelEdge(isoX + 1, isoY - 7, isoX + 14, isoY - 1, bankCol, 3, 3, 2);
+        drawPixelEdge(isoX + 2, isoY - 6 + wave, isoX + 13, isoY + wave, foam, 5, 2, 1);
+      }
+      if (nW !== kind && nW !== 'bridge') {
+        drawPixelEdge(isoX - 1, isoY - 7, isoX - 14, isoY - 1, bankCol, 3, 3, 2);
+        drawPixelEdge(isoX - 2, isoY - 6 + wave, isoX - 13, isoY + wave, foam, 5, 2, 1);
+      }
+      if (nS !== kind && nS !== 'bridge') drawPixelEdge(isoX - 14, isoY + 1, isoX - 1, isoY + 7, bankCol, 3, 3, 2);
+      if (nE !== kind && nE !== 'bridge') drawPixelEdge(isoX + 14, isoY + 1, isoX + 1, isoY + 7, bankCol, 3, 3, 2);
       return;
     }
 
@@ -1131,6 +1151,7 @@ export class IsoRenderer {
       if (nb === 'autumn') return '#8c4b24';
       if (nb === 'road') return '#7a593d';
       if (nb === 'mud') return '#4d3629';
+      if (nb === 'mire') return '#2a4530';
       if (nb === 'crag') return '#5c5866';
       if (nb === 'basalt') return '#2e2736';
       return null;

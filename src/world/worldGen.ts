@@ -309,7 +309,11 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
         tiles[i] = d < 11 ? 'barrow' : n > 0.15 ? 'crag' : 'grass';
       } else if (b === 'kiln') {
         const d = dist(x, y, 106, 88);
-        if (d < 14 && Math.abs(Math.sin(x * 0.45 + y * 0.35)) < 0.2) tiles[i] = 'magma';
+        // Two wide, organically curving molten magma moats framing the Kiln Sanctuary (ZERO 1-tile dashed zebra stripes!)
+        const northMoat = Math.abs(y - (77 + Math.sin(x * 0.24) * 2.0)) < 1.35 && x >= 94 && x <= 119;
+        const southMoat = Math.abs(y - (99 + Math.cos(x * 0.22) * 1.9)) < 1.35 && x >= 94 && x <= 119;
+        const eastFlow = Math.abs(x - (118 + Math.sin(y * 0.25) * 1.4)) < 1.45 && y >= 77 && y <= 99;
+        if ((northMoat || southMoat || eastFlow) && d > 7.5) tiles[i] = 'magma';
         else tiles[i] = 'basalt';
       } else {
         if (n > 0.94 && dist(x, y, 64, 64) > 20) tiles[i] = 'water';
@@ -710,7 +714,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     createEnemy('acolyte', 24, 106, 'sq_barrow_1')
   );
 
-  // Landmark 4: The Sunken Kiln Caldera (E 106,88)
+  // Landmark 4: The Sunken Kiln Caldera (E 106,88) — Obsidian Cover Pillars (block Vesper's Furnace Beam!) + Stone-Curbed Cooling Cisterns!
   props.push(
     {
       id: 'kiln_heart',
@@ -724,12 +728,26 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       label: 'Cracked Furnace-Heart',
     },
     { id: 'kiln_oil_1', kind: 'oilbarrel', x: 101, y: 85, solid: true, radius: 0.5, hp: 1 },
-    { id: 'kiln_oil_2', kind: 'oilbarrel', x: 101, y: 92, solid: true, radius: 0.5, hp: 1 }
+    { id: 'kiln_oil_2', kind: 'oilbarrel', x: 101, y: 92, solid: true, radius: 0.5, hp: 1 },
+    // Four symmetrical Obsidian Foundry Pillars providing cover against Vesper's raycast-clipped Furnace Beam!
+    { id: 'kiln_pillar_nw', kind: 'obelisk', x: 102, y: 83, solid: true, radius: 0.72 },
+    { id: 'kiln_pillar_sw', kind: 'obelisk', x: 102, y: 93, solid: true, radius: 0.72 },
+    { id: 'kiln_pillar_ne', kind: 'obelisk', x: 109, y: 83, solid: true, radius: 0.72 },
+    { id: 'kiln_pillar_se', kind: 'obelisk', x: 109, y: 93, solid: true, radius: 0.72 },
+    { id: 'kiln_brazier_n', kind: 'brazier_on', x: 99, y: 84, solid: true, radius: 0.45 },
+    { id: 'kiln_brazier_s', kind: 'brazier_on', x: 99, y: 92, solid: true, radius: 0.45 }
   );
-  setTile(103, 83, 'water');
-  setTile(104, 83, 'water');
-  setTile(103, 93, 'water');
-  setTile(104, 93, 'water');
+  // Two architecturally framed Stone-Curbed Quench Cisterns (for quenching Vesper's Phase II Overheated Shield!)
+  for (const cy of [82, 94]) {
+    for (let dx = -1; dx <= 3; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        setTile(104 + dx, cy + dy, 'cobble');
+      }
+    }
+    setTile(104, cy, 'water');
+    setTile(105, cy, 'water');
+    setTile(106, cy, 'water');
+  }
 
   enemies.push(createEnemy('boss_vesper', 107, 88, 'sq_kiln_boss'));
   enemies.push(

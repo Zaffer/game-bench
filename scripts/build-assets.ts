@@ -275,55 +275,59 @@ function buildTiles(): void {
     );
   }
 
-  // Corrupted Blackwater Mire (3 frames — smooth dark murky olive-teal silt swirls + glowing spore bubble!)
+  // Corrupted Blackwater Mire (3 frames — organic murky emerald-moss marsh pools, lily-pads & gentle ripples, ZERO horizontal stripes!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_mire_${f}`,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const swirl = Math.sin((iu * 4.2 + f * 2.09) + Math.cos(iv * 4.5) * 0.8);
-        const bubble = x === 12 + f * 4 && y === 7 + (f % 2);
-        if (bubble) return PAL.mire4;
-        if (swirl > 0.68) return PAL.mire2;
-        if (swirl < -0.52) return PAL.mire0;
+        const h = hash2(x >> 1, y >> 1, 710);
+        const ripple = Math.sin(dx * 3.8 + dy * 2.6 + f * 2.09);
+        // Small organic lily-pad cluster & spore bubble
+        const pad1 = (x - 11) * (x - 11) * 0.4 + (y - 7) * (y - 7) <= 3.2;
+        const pad2 = (x - 21) * (x - 21) * 0.45 + (y - 9) * (y - 9) <= 2.4;
+        if (pad1 && !(x === 12 && y === 7)) return (x + y) % 3 === 0 ? PAL.grass3 : PAL.grass2;
+        if (pad2 && !(x === 21 && y === 9)) return PAL.mire2;
+        if (x === 14 + f * 2 && y === 8 - (f % 2)) return PAL.mire4;
+        if (ripple > 0.72 && h > 0.45) return PAL.mire2;
+        if (h < 0.22) return PAL.mire0;
+        if (h > 0.84) return PAL.mire2;
         return PAL.mire1;
       },
       () => PAL.mire1,
       () => PAL.mire0,
-      (x, y) => (x === 12 + f * 4 && y === 7 + (f % 2) ? PAL.mire4 : PAL.clear)
+      (x, y) => (x === 14 + f * 2 && y === 8 - (f % 2) ? PAL.mire4 : PAL.clear)
     );
   }
 
-  // Textured Riverbank Silt Mud (glistening water puddle reflections, river pebbles & mossy reeds — ZERO flat brown slab!)
+  // Textured Riverbank Silt Mud (ALL 4 variants organically dithered with damp clay, pebbles, puddles & moss — ZERO flat brown void!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_mud_${v}`,
       (x, y) => {
-        if (v === 0) {
-          if ((x === 14 && y === 8) || (x === 15 && y === 8)) return PAL.earth2;
-          return PAL.earth1;
-        }
+        const h = hash2((x + v * 7) >> 1, (y + v * 5) >> 1, 760 + v * 23);
+        const h2 = hash2((x + v * 3) >> 2, (y + v * 9) >> 1, 790 + v * 13);
         if (v === 1) {
-          // Small shimmering rainwater puddle reflecting sky + dark mud rim!
-          if ((x >= 13 && x <= 17) && y === 8) return x === 15 ? PAL.water2 : PAL.water1;
-          if ((x >= 14 && x <= 16) && y === 7) return PAL.water1;
-          if ((x === 12 && y === 8) || (x === 18 && y === 8)) return PAL.earth0;
-          return PAL.earth1;
+          // Shimmering rainwater puddle reflecting sky + dark wet mud rim
+          const pd = ((x - 16) * (x - 16)) / 24 + ((y - 8) * (y - 8)) / 5.5;
+          if (pd <= 0.65) return x === 15 && y === 7 ? PAL.water3 : PAL.water1;
+          if (pd <= 1.0) return PAL.earth0;
+        } else if (v === 2) {
+          // Mossy river reed tuft & damp shoreline pebbles
+          if ((x === 15 && y === 7) || (x === 16 && y === 6) || (x === 18 && y === 7)) return PAL.grass2;
+          if ((x === 14 && y === 8) || (x === 17 && y === 8)) return PAL.mire2;
+          if ((x === 11 && y === 8) || (x === 12 && y === 8)) return PAL.stone2;
+        } else if (v === 3) {
+          // Smooth river stones + dark damp wheel rut
+          if ((x === 13 && y === 7) || (x === 14 && y === 7) || (x === 20 && y === 8)) return PAL.stone2;
+          if ((x === 13 && y === 8) || (x === 14 && y === 8)) return PAL.stone1;
+        } else {
+          // v === 0: organic dappled wet silt, tiny moss flecks & clay highlights
+          if (h2 > 0.84 && (x + y) % 2 === 0) return PAL.mire1;
         }
-        if (v === 2) {
-          // Mossy river reed tuft & damp pebbles
-          if ((x === 16 && y === 7) || (x === 17 && y === 6) || (x === 18 && y === 7)) return PAL.mire2;
-          if ((x === 15 && y === 8) || (x === 17 && y === 8)) return PAL.mire1;
-          if ((x === 11 && y === 8) || (x === 12 && y === 8)) return PAL.stone1;
-          return PAL.earth1;
-        }
-        // v === 3: flat smooth river stones + dark wet furrow
-        if ((x === 13 && y === 7) || (x === 14 && y === 7)) return PAL.stone2;
-        if ((x === 12 && y === 8) || (x === 18 && y === 9) || (x === 19 && y === 8)) return PAL.earth0;
-        if (x === 16 && y === 9) return PAL.earth2;
+        if (h < 0.18) return PAL.earth0;
+        if (h > 0.80) return PAL.earth2;
         return PAL.earth1;
       },
       () => PAL.earth1,
@@ -388,27 +392,36 @@ function buildTiles(): void {
     );
   }
 
-  // Organic Flowing Molten Magma (rich continuous glowing magma veins interlaced with dark volcanic crust!)
+  // Rich Continuous Molten Magma (full glowing crimson-orange lava currents + small drifting slag islands — ZERO white runway dashes!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const flow = Math.sin(dx * 3.2 + Math.cos(dy * 3.0 + f * 2.09) * 1.4);
-        if (flow > 0.62) return PAL.fire5;
-        if (flow > 0.18) return PAL.fire3;
-        if (flow > -0.25) return PAL.fire1;
-        return PAL.stone0;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const wave = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.5) * 0.9);
+        const h = hash2(x >> 1, y >> 1, 940);
+        // Small floating charred slag crust island
+        if (h < 0.14 && wave < -0.25) return PAL.stone0;
+        if (wave > 0.82 && h > 0.52) return PAL.fire4;
+        if (wave > 0.35) return PAL.fire3;
+        if (wave > -0.35) return PAL.fire2;
+        return PAL.fire1;
       },
       () => PAL.fire1,
       () => PAL.fire0,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const flow = Math.sin(dx * 3.2 + Math.cos(dy * 3.0 + f * 2.09) * 1.4);
-        if (flow > 0.62) return PAL.fire5;
-        if (flow > 0.15) return PAL.fire2;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const wave = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.5) * 0.9);
+        const h = hash2(x >> 1, y >> 1, 940);
+        if (wave > 0.82 && h > 0.52) return PAL.fire4;
+        if (wave > 0.35) return PAL.fire2;
+        if (wave > -0.25) return PAL.fire1;
         return PAL.clear;
       }
     );
@@ -965,63 +978,145 @@ function buildEnemies(): void {
     65
   );
 
-  // SCULPTED CAPTAIN VAELEN — Armored Iron-Covenant Warlord Knight in Heroic 3/4 Stance!
+  // SCULPTED CAPTAIN VAELEN — Gothic Iron-Covenant Warlord Knight in Dynamic 3/4 Stance (ZERO flat slab boxes!)
   mkPair(
     'boss_vaelen',
     (f, c, em) => {
       const isAtk = f === 2;
       const b = isAtk ? -3 : f;
-      // Billowing crimson war-cloak sweeping cleanly behind (asymmetrical 3/4 cape, NOT a flat trapezoid!)
-      for (let y = 0; y < 34; y++) {
-        const sway = Math.round(Math.sin(y * 0.18 + f) * 1.5);
-        const left = 17 - Math.floor(y * 0.28) + sway;
-        const width = 22 + Math.floor(y * 0.42);
-        c.rect(left, 23 + y + b, width, 1, y > 30 ? PAL.gold2 : y < 10 ? PAL.crimson2 : y < 22 ? PAL.crimson1 : PAL.crimson0);
+      const lean = isAtk ? 3 : f === 1 ? 1 : 0;
+      const cx = 33 + lean;
+
+      // 1. Billowing tattered crimson war-cloak sweeping asymmetrically behind left shoulder with fold shadows
+      for (let y = 0; y < 37; y++) {
+        const sway = Math.round(Math.sin(y * 0.2 + f * 1.2) * 2 - y * 0.34);
+        const left = cx - 12 + sway;
+        const width = 18 + Math.floor(y * 0.42);
+        const isHem = y >= 33;
+        for (let x = left; x < left + width; x++) {
+          if (isHem && (x + y) % 4 === 0) continue; // battle-worn notched hem
+          const fold = Math.sin((x - left) * 0.45 + y * 0.08);
+          const col =
+            y >= 32
+              ? PAL.gold1
+              : fold > 0.45
+                ? PAL.crimson2
+                : fold > -0.25
+                  ? PAL.crimson1
+                  : PAL.crimson0;
+          c.px(x, 22 + y + b, col);
+        }
       }
-      // Fluted steel greaves & armored war-boots in wide combat stance
-      c.rect(22, 46, 7, 17, PAL.stone0);
-      c.rect(24, 46, 3, 15, PAL.stone3);
-      c.rect(23, 52, 5, 2, PAL.gold2); // knee cop
-      c.rect(37, 45, 7, 18, PAL.stone0);
-      c.rect(39, 45, 3, 16, PAL.stone3);
-      c.rect(38, 51, 5, 2, PAL.gold2);
-      // Sculpted steel cuirass + layered iron tassets + gilded warlord cross-baldric
-      c.rect(24, 24 + b, 19, 21, PAL.stone1);
-      c.rect(26, 25 + b, 11, 18, PAL.stone3);
-      c.rect(27, 26 + b, 5, 13, PAL.stone4);
-      c.rect(23, 41 + b, 21, 5, PAL.stone2); // armored waist tassets
-      c.line(24, 25 + b, 42, 42 + b, PAL.gold2);
-      c.line(25, 25 + b, 43, 42 + b, PAL.gold3);
-      // Angular beveled steel-and-brass pauldrons (ZERO yellow circle balls!)
-      c.rect(14, 23 + b, 11, 7, PAL.stone2);
-      c.rect(15, 22 + b, 9, 3, PAL.stone4);
-      c.rect(14, 29 + b, 11, 2, PAL.gold2);
-      c.rect(42, 23 + b, 11, 7, PAL.stone2);
-      c.rect(43, 22 + b, 9, 3, PAL.stone4);
-      c.rect(42, 29 + b, 11, 2, PAL.gold2);
-      // Horned Greathelm + Sweeping Crimson Horsehair Crest + Blazing Visor Slit
-      c.rect(28, 12 + b, 11, 11, PAL.stone2);
-      c.rect(29, 13 + b, 6, 9, PAL.stone4);
-      c.line(28, 13 + b, 22, 6 + b, PAL.stone4); // left helm horn
-      c.line(39, 13 + b, 45, 6 + b, PAL.stone4); // right helm horn
-      for (let p = 0; p < 12; p++) {
-        c.rect(31 - Math.floor(p * 0.45), 6 + Math.floor(p * 0.5) + b, 5, 3, p < 5 ? PAL.crimson3 : PAL.crimson2);
+
+      // 2. Dynamic wide-stanced gothic armored greaves & sabatons (angled diagonal legs, NOT vertical bricks!)
+      const st = isAtk ? 3 : f === 1 ? 1 : 0;
+      // Back leg
+      for (let i = 0; i < 16; i++) {
+        const lx = Math.round(cx - 5 - i * 0.38 - st * 0.5);
+        const ly = 45 + i;
+        c.rect(lx - 2, ly, 5, 2, i < 6 ? PAL.stone1 : PAL.stone0);
+        c.px(lx - 1, ly, PAL.stone3);
       }
-      c.rect(30, 17 + b, 8, 2, PAL.fire4);
-      em.rect(30, 17 + b, 8, 2, isAtk ? PAL.fire5 : PAL.fire4);
-      // Massive Ember-Forged Two-Handed Greatsword (dramatic overhead windup on f===2!)
+      c.rect(cx - 14 - st, 60, 7, 4, PAL.stone0);
+      c.rect(cx - 13 - st, 60, 4, 2, PAL.stone2);
+      // Front lunging leg + gilded knee cop
+      for (let i = 0; i < 16; i++) {
+        const rx = Math.round(cx + 5 + i * 0.35 + st * 0.5);
+        const ry = 45 + i;
+        c.rect(rx - 2, ry, 5, 2, i < 7 ? PAL.stone2 : PAL.stone1);
+        c.rect(rx - 1, ry, 2, 1, PAL.stone4);
+      }
+      shadedEllipse(c, cx + 8 + st * 0.3, 52, 3.2, 2.6, PAL.gold0, PAL.gold2, PAL.gold3);
+      c.rect(cx + 8 + st, 60, 8, 4, PAL.stone1);
+      c.rect(cx + 9 + st, 60, 5, 2, PAL.stone3);
+
+      // 3. Tapered V-silhouette dark-steel gothic cuirass + overlapping lamellar waist tassets (hue-shifted steel, NOT white slab!)
+      for (let y = 0; y < 18; y++) {
+        const half = y < 5 ? 9 : y < 11 ? 8 : y < 15 ? 7 : 8;
+        const sx = cx - half;
+        for (let x = sx; x < cx + half; x++) {
+          const nx = (x - cx) / Math.max(1, half);
+          // 3D cylindrical plate lighting: sunlit upper-left, deep indigo-steel right flank
+          let col: RGBA = PAL.stone1;
+          if (nx < -0.25 && y < 10) col = PAL.stone4;
+          else if (nx < 0.15 && y < 13) col = PAL.stone3;
+          else if (nx < 0.55) col = PAL.stone2;
+          else col = PAL.stone0;
+          if (y === 6 || y === 12) col = PAL.stone0; // fluted breastplate ribs
+          c.px(x, 23 + y + b, col);
+        }
+      }
+      // Gilded chest crest + diagonal war-baldric + curved armored hip faulds
+      c.line(cx - 8, 24 + b, cx + 7, 38 + b, PAL.gold1);
+      c.line(cx - 7, 24 + b, cx + 8, 38 + b, PAL.gold3);
+      for (let t = 0; t < 3; t++) {
+        c.rect(cx - 9 - t, 39 + t * 3 + b, 18 + t * 2, 2, t % 2 === 0 ? PAL.stone2 : PAL.stone1);
+        c.px(cx - 8 - t, 39 + t * 3 + b, PAL.gold2);
+        c.px(cx + 8 + t, 39 + t * 3 + b, PAL.gold2);
+      }
+      // Crimson war-tabard strip hanging between greaves
+      for (let y = 0; y < 12; y++) {
+        c.rect(cx - 3, 43 + y + b, 6, 1, y > 9 ? PAL.gold2 : y < 5 ? PAL.crimson2 : PAL.crimson1);
+      }
+
+      // 4. Layered curved gothic pauldrons (rounded organic metal, riveted brass edges!)
+      shadedEllipse(c, cx - 11, 25 + b, 6.2, 4.5, PAL.stone0, PAL.stone2, PAL.stone4, PAL.stone5);
+      c.line(cx - 16, 27 + b, cx - 7, 29 + b, PAL.gold2);
+      shadedEllipse(c, cx + 11, 25 + b, 6.2, 4.5, PAL.stone0, PAL.stone1, PAL.stone3, PAL.stone4);
+      c.line(cx + 7, 29 + b, cx + 16, 27 + b, PAL.gold2);
+      // Armored gauntlets
+      shadedEllipse(c, cx - 12, 34 + b, 3, 3, PAL.stone0, PAL.stone2, PAL.stone4);
+      shadedEllipse(c, cx + 13, isAtk ? 25 + b : 35 + b, 3.2, 3, PAL.stone0, PAL.stone2, PAL.stone4);
+
+      // 5. Sculpted horned gothic greathelm + flowing curved crimson horsehair crest + blazing visor
+      // Flowing arched plume behind helm
+      for (let p = 0; p < 15; p++) {
+        const px = cx - 2 - Math.round(p * 0.7);
+        const py = 7 + b + Math.round(Math.pow(p * 0.22, 2) * 1.4 - p * 0.25);
+        shadedEllipse(c, px, py, 2.8 - p * 0.1, 2.2, PAL.crimson0, PAL.crimson1, PAL.crimson3);
+      }
+      shadedEllipse(c, cx, 16 + b, 6.5, 6.8, PAL.stone0, PAL.stone2, PAL.stone4, PAL.stone5);
+      // Curved bull/dragon helm horns
+      c.line(cx - 5, 13 + b, cx - 10, 8 + b, PAL.stone3);
+      c.line(cx - 10, 8 + b, cx - 12, 4 + b, PAL.stone5);
+      c.line(cx - 5, 14 + b, cx - 10, 9 + b, PAL.stone1);
+      c.line(cx + 5, 13 + b, cx + 10, 8 + b, PAL.stone3);
+      c.line(cx + 10, 8 + b, cx + 12, 4 + b, PAL.stone5);
+      c.line(cx + 5, 14 + b, cx + 10, 9 + b, PAL.stone1);
+      // Deep T-visor shadow + blazing ember eyes
+      c.rect(cx - 4, 15 + b, 8, 3, PAL.inkWarm);
+      c.rect(cx - 1, 17 + b, 2, 4, PAL.inkWarm);
+      c.rect(cx - 3, 16 + b, 2, 1, PAL.fire4);
+      c.rect(cx + 1, 16 + b, 2, 1, PAL.fire4);
+      em.rect(cx - 3, 16 + b, 2, 1, isAtk ? PAL.fire5 : PAL.fire4);
+      em.rect(cx + 1, 16 + b, 2, 1, isAtk ? PAL.fire5 : PAL.fire4);
+
+      // 6. Chunky beveled 4px-wide Ember-Forged Warlord Greatsword (dramatic overhead windup on f===2!)
+      const drawBeveledBlade = (x0: number, y0: number, x1: number, y1: number) => {
+        // Thick steel body + shadowed edge + bright bevel + molten ember core fuller!
+        for (let t = -1; t <= 1; t++) {
+          c.line(x0 + t, y0, x1 + t, y1, t === -1 ? PAL.stone2 : t === 0 ? PAL.stone5 : PAL.fire3);
+        }
+        c.line(x0, y0 - 1, x1, y1 - 1, PAL.stone4);
+        em.line(
+          Math.round(x0 + (x1 - x0) * 0.15),
+          Math.round(y0 + (y1 - y0) * 0.15),
+          Math.round(x0 + (x1 - x0) * 0.92),
+          Math.round(y0 + (y1 - y0) * 0.92),
+          isAtk ? PAL.fire5 : PAL.fire3
+        );
+      };
       if (isAtk) {
-        c.line(43, 25 + b, 10, 4, PAL.stone5);
-        c.line(44, 25 + b, 11, 4, PAL.fire4);
-        c.line(45, 25 + b, 12, 4, PAL.fire3);
-        c.rect(37, 21 + b, 9, 3, PAL.gold3);
-        em.line(44, 24 + b, 11, 4, PAL.fire5);
+        drawBeveledBlade(cx + 10, 23 + b, cx - 22, 4);
+        // Sculpted crossguard & pommel
+        c.line(cx + 5, 27 + b, cx + 15, 19 + b, PAL.gold2);
+        c.line(cx + 6, 27 + b, cx + 16, 19 + b, PAL.gold3);
+        shadedEllipse(c, cx + 14, 27 + b, 2.2, 2.2, PAL.gold1, PAL.gold3, PAL.fire4);
       } else {
-        c.line(48, 42 + b, 63, 7 + b, PAL.stone5);
-        c.line(49, 42 + b, 64, 7 + b, PAL.fire4);
-        c.line(50, 42 + b, 65, 7 + b, PAL.fire2);
-        c.rect(45, 38 + b, 8, 3, PAL.gold3);
-        em.line(49, 40 + b, 64, 7 + b, PAL.fire3);
+        drawBeveledBlade(cx + 14, 34 + b, cx + 30, 5 + b);
+        c.line(cx + 9, 31 + b, cx + 19, 37 + b, PAL.gold2);
+        c.line(cx + 10, 31 + b, cx + 20, 37 + b, PAL.gold3);
+        shadedEllipse(c, cx + 11, 39 + b, 2.2, 2.2, PAL.gold1, PAL.gold3, PAL.fire4);
       }
     },
     68,
@@ -1029,65 +1124,127 @@ function buildEnemies(): void {
     65
   );
 
-  // SCULPTED BARROW REVENANT — Haunting Spectral Lich Sovereign with Ribcage Frost-Core & Crescent Scythe!
+  // SCULPTED BARROW REVENANT — Haunting Spectral Frost-Lich Sovereign (tattered shroud, curved skull-hood, ribcage vortex & crescent scythe!)
   mkPair(
     'boss_revenant',
     (f, c, em) => {
       const isAtk = f === 2;
       const fl = isAtk ? -4 : f === 1 ? -2 : 0;
-      // Tattered floating spectral shroud with ragged wisps tapering into mist (ZERO snowman oval!)
-      for (let y = 0; y < 38; y++) {
-        const half = 9 + Math.floor(y * 0.24);
-        const col = y < 12 ? PAL.stone1 : y < 26 ? PAL.frost0 : PAL.inkCool;
-        if (y > 28) {
-          // Ragged tattered cloak hems
-          for (let x = 34 - half; x <= 34 + half; x++) {
-            if ((x + y) % 5 !== 0 && hash2(x >> 1, y >> 1, 777) > 0.28) c.px(x, 24 + y + fl, col);
+      const cx = 33;
+
+      // 1. Floating spectral hourglass shroud with sinuous wind-swept ragged wisps (ZERO grey trapezoid pedestal!)
+      for (let y = 0; y < 40; y++) {
+        // Hourglass taper: wide cloak shoulders -> gaunt waist -> flaring ragged spectral hem
+        const sway = Math.round(Math.sin(y * 0.22 + f * 1.4) * 2.5 - y * 0.08);
+        const half =
+          y < 8
+            ? 11 - Math.floor(y * 0.4)
+            : y < 18
+              ? 8 + Math.floor((y - 8) * 0.22)
+              : 10 + Math.floor((y - 18) * 0.35);
+        for (let x = cx - half + sway; x <= cx + half + sway; x++) {
+          const distCenter = Math.abs(x - (cx + sway)) / Math.max(1, half);
+          // Ragged wispy bottom tendrils
+          if (y > 25) {
+            const wisp = Math.sin((x - cx) * 0.75 + f * 0.8);
+            if (y - 25 > (wisp * 0.5 + 0.5) * 14) continue;
           }
-        } else {
-          c.rect(34 - half, 24 + y + fl, half * 2, 1, col);
+          const col =
+            distCenter > 0.78
+              ? PAL.frost1
+              : y > 28
+                ? PAL.inkCool
+                : distCenter < 0.35
+                  ? PAL.inkCool
+                  : PAL.frost0;
+          c.px(x, 23 + y + fl, col);
         }
       }
-      // Ancient tarnished shoulder mantle + exposed glowing frost ribcage & soul heart
-      c.rect(20, 23 + fl, 28, 5, PAL.stone2);
-      c.rect(22, 22 + fl, 24, 2, PAL.frost3);
+
+      // 2. Curved antique mantle + pale anatomical ribcage cradling a pulsing glacial soul-core!
+      shadedEllipse(c, cx - 10, 25 + fl, 5.5, 3.6, PAL.inkCool, PAL.stone1, PAL.frost2);
+      shadedEllipse(c, cx + 10, 25 + fl, 5.5, 3.6, PAL.inkCool, PAL.stone1, PAL.frost2);
+      // Glowing soul heart behind ribs
+      shadedEllipse(c, cx, 34 + fl, 4.8, 6.2, PAL.frost1, PAL.frost3, PAL.frost4);
+      em.ellipse(cx, 34 + fl, 4.2, 5.5, isAtk ? PAL.frost4 : PAL.frost3);
+      // Curved skeletal ribs arching cleanly over the glowing core
       for (let r = 0; r < 4; r++) {
-        c.rect(27, 29 + r * 3 + fl, 14, 2, PAL.frost2);
-        c.rect(31, 29 + r * 3 + fl, 6, 2, PAL.frost4);
+        const ry = 28 + r * 3 + fl;
+        const rw = 7 - Math.floor(r * 0.6);
+        c.line(cx - rw, ry, cx - 2, ry + 1, PAL.stone4);
+        c.line(cx + rw, ry, cx + 2, ry + 1, PAL.stone4);
+        c.px(cx - rw, ry, PAL.frost3);
+        c.px(cx + rw, ry, PAL.frost3);
       }
-      em.ellipse(34, 34 + fl, 4.5, 6, isAtk ? PAL.frost4 : PAL.frost3);
-      // Hollow skeletal hood + jagged tarnished-gold & ice sovereign crown + piercing glacial eyes
-      c.rect(26, 11 + fl, 16, 12, PAL.stone0);
-      c.rect(28, 12 + fl, 12, 10, PAL.inkCool);
-      c.rect(29, 13 + fl, 10, 7, PAL.frost2);
-      c.rect(30, 15 + fl, 3, 2, PAL.frost4);
-      c.rect(36, 15 + fl, 3, 2, PAL.frost4);
-      em.rect(30, 15 + fl, 3, 2, PAL.frost4);
-      em.rect(36, 15 + fl, 3, 2, PAL.frost4);
-      // Jagged 3-spire lich crown
-      c.rect(26, 6 + fl, 3, 6, PAL.gold2);
-      c.rect(32, 3 + fl, 4, 9, PAL.gold3);
-      c.rect(39, 6 + fl, 3, 6, PAL.gold2);
-      // Crescent Glacial Frost-Scythe sweeping dramatically on f===2!
+      // Draped tattered runic stole hanging down front
+      for (let y = 0; y < 17; y++) {
+        const col = y % 4 === 0 ? PAL.gold2 : PAL.stone1;
+        c.rect(cx - 9, 28 + y + fl, 2, 1, col);
+        c.rect(cx + 8, 28 + y + fl, 2, 1, col);
+      }
+
+      // 3. Sculpted pointed spectral hood + carved pale skull + spiked ancient circlet crown (ZERO robot square head!)
+      shadedEllipse(c, cx, 16 + fl, 8.2, 8.5, PAL.inkCool, PAL.stone0, PAL.stone2);
+      // Pointed draped cowl peak behind crown
+      c.line(cx - 5, 10 + fl, cx, 5 + fl, PAL.stone1);
+      c.line(cx + 5, 10 + fl, cx, 5 + fl, PAL.stone1);
+      // Deep hooded void + sculpted skull face (rounded cranium, narrow jaw, cheekbones)
+      c.ellipse(cx, 16 + fl, 5.5, 6.2, PAL.ink);
+      shadedEllipse(c, cx, 15 + fl, 4.2, 3.8, PAL.stone2, PAL.stone4, PAL.frost4);
+      c.rect(cx - 2, 18 + fl, 5, 3, PAL.stone3); // narrow skull jaw
+      c.px(cx - 1, 20 + fl, PAL.ink);
+      c.px(cx + 1, 20 + fl, PAL.ink);
+      // Hollow sockets + piercing glacial soul-eyes
+      c.rect(cx - 3, 15 + fl, 2, 2, PAL.ink);
+      c.rect(cx + 1, 15 + fl, 2, 2, PAL.ink);
+      c.px(cx - 2, 15 + fl, PAL.frost4);
+      c.px(cx + 2, 15 + fl, PAL.frost4);
+      em.rect(cx - 2, 15 + fl, 2, 1, PAL.frost4);
+      em.rect(cx + 1, 15 + fl, 2, 1, PAL.frost4);
+      // Delicate curved 5-point iron-and-tarnished-gold sovereign circlet!
+      c.line(cx - 7, 11 + fl, cx + 7, 11 + fl, PAL.gold1);
+      c.line(cx - 6, 10 + fl, cx + 6, 10 + fl, PAL.gold2);
+      c.line(cx - 6, 10 + fl, cx - 8, 5 + fl, PAL.gold2);
+      c.line(cx - 3, 10 + fl, cx - 4, 6 + fl, PAL.gold3);
+      c.line(cx, 10 + fl, cx, 3 + fl, PAL.gold3);
+      c.line(cx + 3, 10 + fl, cx + 4, 6 + fl, PAL.gold3);
+      c.line(cx + 6, 10 + fl, cx + 8, 5 + fl, PAL.gold2);
+      em.px(cx, 3 + fl, PAL.frost4);
+
+      // 4. Sweeping Curved Glacial Crescent War-Scythe (thick beveled ice-steel crescent, NOT thin wire!)
+      const drawCrescentScythe = (hx: number, hy: number, tx: number, ty: number, curveDir: number) => {
+        // Gnarled frost-iron haft
+        c.line(hx, hy, tx, ty, PAL.stone2);
+        c.line(hx + 1, hy, tx + 1, ty, PAL.stone4);
+        // Sculpted curved crescent ice blade (quadratic arc!)
+        for (let i = 0; i <= 22; i++) {
+          const t = i / 22;
+          const bx = Math.round(tx - t * 24 + Math.sin(t * Math.PI) * 4 * curveDir);
+          const by = Math.round(ty - Math.sin(t * Math.PI) * 7 + t * 11);
+          const thick = Math.max(1, Math.round((1 - t * 0.72) * 4));
+          for (let k = 0; k < thick; k++) {
+            c.px(bx, by + k, k === 0 ? PAL.frost4 : k === 1 ? PAL.frost3 : PAL.frost1);
+          }
+          if (i > 3 && i < 20) em.px(bx, by, PAL.frost4);
+        }
+      };
       if (isAtk) {
-        c.line(22, 34 + fl, 58, 10 + fl, PAL.stone3);
-        c.line(58, 10 + fl, 44, 4 + fl, PAL.frost4);
-        c.line(58, 11 + fl, 40, 8 + fl, PAL.frost3);
-        em.line(58, 10 + fl, 42, 6 + fl, PAL.frost4);
+        drawCrescentScythe(cx - 12, 36 + fl, cx + 22, 11 + fl, 1);
       } else {
-        c.line(50, 56 + fl, 56, 10 + fl, PAL.stone3);
-        c.line(56, 10 + fl, 42, 6 + fl, PAL.frost4);
-        c.line(56, 11 + fl, 44, 12 + fl, PAL.frost3);
-        em.line(56, 10 + fl, 43, 8 + fl, PAL.frost4);
+        drawCrescentScythe(cx + 15, 56 + fl, cx + 21, 12 + fl, -1);
       }
-      // Orbiting diamond frost-shards
-      for (const [cx, cy] of [
-        [12, 24 - fl],
-        [15, 42 + fl],
+
+      // 5. Orbiting faceted diamond frost-shards with crisp icy glow
+      for (const [ox, oy] of [
+        [cx - 21, 25 - fl],
+        [cx - 18, 43 + fl],
       ]) {
-        c.line(cx, cy - 5, cx, cy + 5, PAL.frost4);
-        c.rect(cx - 2, cy - 2, 5, 4, PAL.frost3);
-        em.rect(cx - 1, cy - 3, 3, 6, PAL.frost4);
+        c.line(ox, oy - 5, ox, oy + 5, PAL.frost4);
+        c.line(ox - 1, oy - 3, ox - 1, oy + 3, PAL.frost3);
+        c.line(ox + 1, oy - 3, ox + 1, oy + 3, PAL.frost2);
+        c.px(ox - 2, oy, PAL.frost2);
+        c.px(ox + 2, oy, PAL.frost1);
+        em.line(ox, oy - 4, ox, oy + 4, PAL.frost4);
       }
     },
     68,
@@ -1095,137 +1252,284 @@ function buildEnemies(): void {
     65
   );
 
-  // SCULPTED ARCHITECT VESPER — Monumental Brass-and-Obsidian Furnace Seraph with Articulated Pinions!
+  // SCULPTED ARCHITECT VESPER — Monumental Brass-and-Obsidian Furnace Seraph (sweeping feathered pinions, Venetian mask & sun-halo!)
   mkPair(
     'boss_vesper',
     (f, c, em) => {
       const isAtk = f === 2;
       const fl = isAtk ? -3 : f === 1 ? -2 : 0;
-      // Articulated layered brass-and-flame mechanical seraph pinions (sculpted feathered wings, ZERO stick lines!)
-      for (let w = 0; w < 4; w++) {
-        const wy = 24 + w * 5 + fl;
-        const reach = 18 - w * 2 + (isAtk ? 4 : 0);
-        // Left wing feathers
-        c.line(22, wy, 22 - reach, wy - 10 + w * 2, PAL.gold2);
-        c.line(22, wy + 1, 22 - reach, wy - 9 + w * 2, PAL.fire3);
-        c.line(22, wy + 2, 22 - reach + 3, wy - 7 + w * 2, PAL.fire1);
-        em.line(20, wy, 22 - reach, wy - 9 + w * 2, isAtk ? PAL.fire5 : PAL.fire3);
-        // Right wing feathers
-        c.line(46, wy, 46 + reach, wy - 10 + w * 2, PAL.gold2);
-        c.line(46, wy + 1, 46 + reach, wy - 9 + w * 2, PAL.fire3);
-        c.line(46, wy + 2, 46 + reach - 3, wy - 7 + w * 2, PAL.fire1);
-        em.line(48, wy, 46 + reach, wy - 9 + w * 2, isAtk ? PAL.fire5 : PAL.fire3);
+      const cx = 34;
+
+      // 1. Sculpted multi-tiered curved brass-and-flame Seraph Wings (tapered wide feathered blades, ZERO stick lines!)
+      for (let side of [-1, 1]) {
+        for (let w = 0; w < 5; w++) {
+          const rootX = cx + side * 8;
+          const rootY = 23 + w * 4 + fl;
+          const span = (22 - w * 2.3) + (isAtk ? 4 : 0);
+          const arch = -13 + w * 4.5 + (isAtk ? -3 : 0);
+          for (let i = 0; i <= 18; i++) {
+            const t = i / 18;
+            const fx = Math.round(rootX + side * t * span);
+            const fy = Math.round(rootY + arch * t - Math.sin(t * Math.PI) * 4);
+            const thick = t < 0.25 ? 2 : t < 0.72 ? 3 : 1;
+            for (let k = 0; k < thick; k++) {
+              const col =
+                t < 0.32
+                  ? k === 0
+                    ? PAL.gold3
+                    : PAL.gold1
+                  : t < 0.72
+                    ? k === 0
+                      ? PAL.fire4
+                      : k === 1
+                        ? PAL.fire2
+                        : PAL.fire0
+                    : PAL.fire5;
+              c.px(fx, fy + k, col);
+            }
+            if (t > 0.35) em.px(fx, fy, t > 0.75 || isAtk ? PAL.fire5 : PAL.fire3);
+          }
+        }
       }
-      // Sculpted obsidian architect mantle with gilded filigree trim & armored greaves
+
+      // 2. Radiant spoked antique-brass Sun-Halo floating behind Vesper's head
+      for (let a = 0; a < 24; a++) {
+        const ang = (a / 24) * Math.PI * 2;
+        const hx = Math.round(cx + Math.cos(ang) * 11);
+        const hy = Math.round(14 + fl + Math.sin(ang) * 10);
+        c.px(hx, hy, a % 2 === 0 ? PAL.gold3 : PAL.gold1);
+        if (a % 3 === 0) {
+          c.line(
+            hx,
+            hy,
+            Math.round(cx + Math.cos(ang) * 14),
+            Math.round(14 + fl + Math.sin(ang) * 13),
+            PAL.gold2
+          );
+        }
+      }
+
+      // 3. Tapered Sculpted Obsidian Architect Mantle + Split Liturgical Coat-Tails + Armored Greaves
+      // Glimpse of armored ember-lit greaves beneath split robe
+      c.rect(cx - 5, 51 + fl, 4, 12, PAL.stone1);
+      c.rect(cx + 2, 51 + fl, 4, 12, PAL.stone1);
+      c.rect(cx - 4, 53 + fl, 2, 8, PAL.fire2);
+      c.rect(cx + 3, 53 + fl, 2, 8, PAL.fire2);
+      // Flowing tapered split mantle (wide armored shoulders -> cinched gold waist -> curved twin coat-tails)
       for (let y = 0; y < 38; y++) {
-        const half = 11 + Math.floor(y * 0.24);
-        const col = y > 34 ? PAL.gold2 : y < 12 ? PAL.stone1 : PAL.inkWarm;
-        c.rect(34 - half, 25 + y + fl, half * 2, 1, col);
+        const half =
+          y < 8
+            ? 12 - Math.floor(y * 0.45)
+            : y < 16
+              ? 8 + Math.floor((y - 8) * 0.15)
+              : 9 + Math.floor((y - 16) * 0.32);
+        const splitGap = y > 24 ? Math.floor((y - 24) * 0.32) : 0;
+        for (let x = cx - half; x <= cx + half; x++) {
+          if (splitGap > 0 && Math.abs(x - cx) < splitGap) continue;
+          const edge = Math.abs(x - cx) >= half - 1;
+          const col = edge
+            ? PAL.gold2
+            : y > 35
+              ? PAL.gold1
+              : Math.abs(x - cx) < half * 0.45
+                ? PAL.stone0
+                : PAL.inkWarm;
+          c.px(x, 24 + y + fl, col);
+        }
       }
-      c.rect(25, 25 + fl, 18, 36, PAL.stone0);
-      c.rect(22, 23 + fl, 24, 5, PAL.gold2); // gilded collar yoke
-      c.rect(24, 23 + fl, 20, 2, PAL.gold3);
-      // Caged molten crucible heart behind vertical wrought-iron ribs!
-      shadedEllipse(c, 34, 39 + fl, 7.5, 8.5, PAL.fire1, PAL.fire3, PAL.fire5);
-      c.rect(30, 32 + fl, 2, 14, PAL.stone0);
-      c.rect(36, 32 + fl, 2, 14, PAL.stone0);
-      em.ellipse(34, 39 + fl, 6, 7.5, PAL.fire3);
-      em.ellipse(34, 39 + fl, 3, 4.5, PAL.fire5);
-      // Ornate Horned Brass Foundry Mask + Radiant Halo Crown
-      c.ellipse(34, 14 + fl, 12, 11, PAL.gold1);
-      c.ellipse(34, 14 + fl, 10, 9, PAL.inkWarm);
-      c.rect(28, 10 + fl, 12, 12, PAL.gold2);
-      c.rect(30, 11 + fl, 8, 10, PAL.gold3);
-      c.line(27, 11 + fl, 22, 4 + fl, PAL.gold3); // brass foundry horns
-      c.line(41, 11 + fl, 46, 4 + fl, PAL.gold3);
-      c.rect(30, 15 + fl, 3, 2, PAL.fire5);
-      c.rect(35, 15 + fl, 3, 2, PAL.fire5);
-      em.rect(30, 15 + fl, 3, 2, PAL.fire5);
-      em.rect(35, 15 + fl, 3, 2, PAL.fire5);
-      // Imposing Furnace-Scepter blazing brightly on f===2!
-      c.line(54, 58 + fl, 58, 12 + fl, PAL.gold2);
-      c.rect(54, 10 + fl, 8, 3, PAL.gold3);
-      shadedEllipse(c, 58, 9 + fl, 5.5, 5.5, PAL.fire2, PAL.fire4, PAL.fire5);
-      em.ellipse(58, 9 + fl, isAtk ? 6.5 : 4.5, isAtk ? 6.5 : 4.5, isAtk ? PAL.fire5 : PAL.fire4);
+      // Ornate curved brass shoulder yoke & waist girdle
+      shadedEllipse(c, cx - 10, 25 + fl, 5.2, 3.4, PAL.gold0, PAL.gold2, PAL.gold3);
+      shadedEllipse(c, cx + 10, 25 + fl, 5.2, 3.4, PAL.gold0, PAL.gold2, PAL.gold3);
+      c.rect(cx - 8, 37 + fl, 16, 2, PAL.gold2);
+      c.rect(cx - 4, 37 + fl, 8, 2, PAL.gold3);
+
+      // 4. Caged Molten Crucible Heart recessed inside wrought-obsidian chest ribs!
+      shadedEllipse(c, cx, 32 + fl, 5.5, 6.2, PAL.fire0, PAL.fire2, PAL.fire4, PAL.fire5);
+      c.line(cx - 3, 27 + fl, cx - 2, 37 + fl, PAL.stone0);
+      c.line(cx + 3, 27 + fl, cx + 2, 37 + fl, PAL.stone0);
+      em.ellipse(cx, 32 + fl, 4.5, 5.2, PAL.fire3);
+      em.ellipse(cx, 32 + fl, 2.2, 3.2, PAL.fire5);
+
+      // 5. Sculpted Oval Byzantine Brass Foundry Mask + Crescent Crown Horns (ZERO yellow box head!)
+      shadedEllipse(c, cx, 15 + fl, 5.5, 6.8, PAL.gold0, PAL.gold2, PAL.gold3, PAL.cream);
+      // Sculpted nose bridge & solemn brow shadow
+      c.line(cx, 13 + fl, cx, 18 + fl, PAL.gold1);
+      c.line(cx - 4, 14 + fl, cx + 4, 14 + fl, PAL.gold0);
+      // Curved crescent horns sweeping outward from mask temples
+      c.line(cx - 5, 11 + fl, cx - 9, 6 + fl, PAL.gold2);
+      c.line(cx - 9, 6 + fl, cx - 8, 2 + fl, PAL.gold3);
+      c.line(cx + 5, 11 + fl, cx + 9, 6 + fl, PAL.gold2);
+      c.line(cx + 9, 6 + fl, cx + 8, 2 + fl, PAL.gold3);
+      // Blazing forge-slit eyes
+      c.rect(cx - 3, 15 + fl, 2, 1, PAL.fire5);
+      c.rect(cx + 1, 15 + fl, 2, 1, PAL.fire5);
+      em.rect(cx - 3, 15 + fl, 2, 1, PAL.fire5);
+      em.rect(cx + 1, 15 + fl, 2, 1, PAL.fire5);
+
+      // 6. Ornate Crucible Sun-Scepter held upright in right gauntlet!
+      c.line(cx + 18, 60 + fl, cx + 21, 14 + fl, PAL.gold1);
+      c.line(cx + 19, 60 + fl, cx + 22, 14 + fl, PAL.gold3);
+      // Brass pronged sun-cradle
+      c.line(cx + 16, 13 + fl, cx + 21, 16 + fl, PAL.gold3);
+      c.line(cx + 26, 13 + fl, cx + 21, 16 + fl, PAL.gold3);
+      shadedEllipse(c, cx + 21, 10 + fl, 4.6, 4.6, PAL.fire2, PAL.fire4, PAL.fire5);
+      em.ellipse(cx + 21, 10 + fl, isAtk ? 5.8 : 4.0, isAtk ? 5.8 : 4.0, isAtk ? PAL.fire5 : PAL.fire4);
     },
     68,
     74,
     66
   );
 
-  // 4 BESPOKE CRUCIBLE PVP CHAMPION SPRITES (unique armor, cloaks, plumes & silhouettes — ZERO recycled trash-mob art!)
+  // 4 BESPOKE CRUCIBLE PVP CHAMPION SPRITES (matching Warden hero pixel-craft anatomy & shading — ZERO boxy torsos!)
   mkPair('enemy_champ_aldric', (f, c, em) => {
-    const b = f === 2 ? -2 : f;
-    // Flowing royal sapphire duelist cape + gleaming silver-trimmed plate + plumed knight helm!
-    for (let y = 0; y < 18; y++) c.rect(9 - Math.floor(y * 0.14), 16 + y + b, 14 + Math.floor(y * 0.2), 1, y < 7 ? PAL.cobalt2 : PAL.cobalt1);
-    c.rect(13, 29, 4, 8, PAL.stone1);
-    c.rect(20, 29, 4, 8, PAL.stone1);
-    c.rect(12, 16 + b, 13, 14, PAL.stone3);
-    c.rect(14, 17 + b, 6, 12, PAL.stone5);
-    c.rect(12, 24 + b, 13, 2, PAL.gold3);
-    // Heraldic tower kite shield (cobalt & gold!)
-    c.rect(6, 16 + b, 7, 14, PAL.cobalt2);
-    c.rect(7, 17 + b, 5, 12, PAL.gold3);
-    c.rect(8, 18 + b, 3, 10, PAL.cobalt1);
-    // Silver knight helm + billowing azure plume
-    shadedEllipse(c, 18, 11 + b, 5, 5, PAL.stone2, PAL.stone4, PAL.stone5);
-    c.rect(16, 4 + b, 4, 5, PAL.cobalt3);
-    c.rect(16, 11 + b, 6, 2, PAL.gold3);
-    em.px(19, 11 + b, PAL.gold3);
-    // Gleaming duelist Ashblade
-    c.line(25, 25 + b, f === 2 ? 16 : 33, f === 2 ? 6 : 9 + b, PAL.stone5);
-    em.line(26, 23 + b, f === 2 ? 17 : 33, f === 2 ? 7 : 9 + b, PAL.frost4);
+    const isAtk = f === 2;
+    const b = isAtk ? -2 : f;
+    const cx = 18 + (isAtk ? 2 : 0);
+    // Flowing royal sapphire duelist cape sweeping behind
+    for (let y = 0; y < 18; y++) {
+      const sw = 8 + Math.floor(y * 0.35);
+      c.rect(cx - 7 - Math.floor(y * 0.2), 16 + y + b, sw, 1, y < 5 ? PAL.cobalt3 : y < 12 ? PAL.cobalt2 : PAL.cobalt0);
+    }
+    // Angled armored knight greaves
+    c.line(cx - 3, 28, cx - 5, 37, PAL.stone1);
+    c.line(cx - 2, 28, cx - 4, 37, PAL.stone3);
+    c.line(cx + 2, 28, cx + 4, 37, PAL.stone1);
+    c.line(cx + 3, 28, cx + 5, 37, PAL.stone3);
+    c.rect(cx - 6, 37, 4, 2, PAL.stone0);
+    c.rect(cx + 3, 37, 4, 2, PAL.stone0);
+    // Tapered V-silhouette dark-steel & sapphire knight cuirass (NOT flat white box!)
+    for (let y = 0; y < 13; y++) {
+      const half = y < 4 ? 6 : y < 9 ? 5 : 4;
+      c.rect(cx - half, 16 + y + b, half * 2, 1, y < 3 ? PAL.stone3 : y < 8 ? PAL.stone2 : PAL.stone1);
+    }
+    c.rect(cx - 2, 17 + b, 4, 11, PAL.cobalt2); // royal tabard center stripe
+    c.rect(cx - 5, 24 + b, 10, 2, PAL.gold2); // gilded belt
+    c.rect(cx - 1, 24 + b, 2, 2, PAL.gold3);
+    // Curved shoulder pauldrons
+    shadedEllipse(c, cx - 6, 17 + b, 3.2, 2.4, PAL.stone0, PAL.stone2, PAL.stone4);
+    shadedEllipse(c, cx + 6, 17 + b, 3.2, 2.4, PAL.stone0, PAL.stone2, PAL.stone4);
+    // Tapered heraldic kite shield (pointed bottom!)
+    for (let y = 0; y < 13; y++) {
+      const sw = y < 6 ? 7 : Math.max(1, 7 - Math.floor((y - 5) * 0.9));
+      const sx = cx - 10 + Math.floor((7 - sw) / 2);
+      c.rect(sx, 16 + y + b, sw, 1, y === 0 || sw <= 2 ? PAL.gold2 : PAL.cobalt1);
+      if (sw >= 5 && y > 1 && y < 9) c.rect(sx + 1, 16 + y + b, sw - 2, 1, y === 5 ? PAL.gold3 : PAL.cobalt2);
+    }
+    // Sculpted visored sallet helm + sweeping azure crest plume
+    for (let p = 0; p < 7; p++) c.rect(cx - 3 - Math.floor(p * 0.6), 4 + Math.floor(p * 0.6) + b, 3, 2, p < 3 ? PAL.cobalt3 : PAL.cobalt2);
+    shadedEllipse(c, cx, 11 + b, 4.8, 4.8, PAL.stone1, PAL.stone3, PAL.stone5);
+    c.rect(cx - 2, 11 + b, 6, 2, PAL.inkCool);
+    c.px(cx + 1, 11 + b, PAL.gold3);
+    em.px(cx + 1, 11 + b, PAL.gold3);
+    // Beveled duelist Ashblade
+    const tx = isAtk ? cx - 2 : cx + 15;
+    const ty = isAtk ? 5 : 8 + b;
+    c.line(cx + 7, 23 + b, tx, ty, PAL.stone4);
+    c.line(cx + 8, 23 + b, tx + 1, ty, PAL.stone5);
+    em.line(cx + 8, 21 + b, tx, ty, PAL.frost4);
   });
 
   mkPair('enemy_champ_nyx', (f, c, em) => {
-    const b = f === 2 ? -2 : f;
-    // Sleek crimson-and-obsidian hooded Cinder-Assassin with twin glowing curved daggers!
-    c.rect(12, 28, 3, 8, PAL.inkWarm);
-    c.rect(19, 28, 3, 8, PAL.inkWarm);
-    for (let y = 0; y < 14; y++) c.rect(11 - Math.floor(y * 0.15), 16 + y + b, 12 + Math.floor(y * 0.3), 1, y < 5 ? PAL.crimson2 : PAL.inkWarm);
-    c.rect(12, 21 + b, 11, 2, PAL.fire3); // ember sash
-    shadedEllipse(c, 18, 11 + b, 5, 5, PAL.crimson0, PAL.crimson1, PAL.crimson2);
-    c.rect(15, 11 + b, 6, 2, PAL.fire4);
-    em.rect(15, 11 + b, 6, 2, PAL.fire5);
-    // Twin blazing curved Ember-Knives
-    c.line(8, 24 + b, 3, 17 + b, PAL.fire4);
-    c.line(27, 24 + b, 33, f === 2 ? 13 : 18 + b, PAL.fire4);
-    em.line(8, 24 + b, 3, 17 + b, PAL.fire4);
-    em.line(27, 24 + b, 33, f === 2 ? 13 : 18 + b, PAL.fire5);
+    const isAtk = f === 2;
+    const b = isAtk ? -2 : f;
+    const cx = 18 + (isAtk ? 3 : 0);
+    // Wind-swept crimson-lined assassin scarf
+    for (let s = 0; s < 9; s++) c.rect(cx - 5 - s, 14 + Math.floor(s * 0.5) + b, 3, 2, s < 4 ? PAL.crimson2 : PAL.crimson0);
+    // Crouched agile lunging legs
+    c.line(cx - 2, 27, cx - 6, 37, PAL.inkWarm);
+    c.line(cx + 2, 27, cx + 6, 37, PAL.stone0);
+    c.rect(cx - 7, 36, 4, 2, PAL.crimson0);
+    c.rect(cx + 4, 36, 4, 2, PAL.crimson0);
+    // Tapered obsidian leather jerkin + blazing ember sash
+    for (let y = 0; y < 12; y++) {
+      const half = y < 4 ? 5 : y < 9 ? 4 : 3;
+      c.rect(cx - half, 16 + y + b, half * 2, 1, y < 3 ? PAL.crimson1 : PAL.inkWarm);
+    }
+    c.line(cx - 4, 17 + b, cx + 3, 25 + b, PAL.crimson2);
+    c.rect(cx - 4, 23 + b, 8, 2, PAL.fire3);
+    // Pointed shadow-hood + blazing ember eyes
+    shadedEllipse(c, cx, 11 + b, 4.8, 4.8, PAL.inkWarm, PAL.crimson0, PAL.crimson2);
+    c.line(cx - 3, 7 + b, cx - 6, 9 + b, PAL.crimson1);
+    c.rect(cx - 2, 11 + b, 6, 2, PAL.ink);
+    c.px(cx, 11 + b, PAL.fire4);
+    c.px(cx + 3, 11 + b, PAL.fire4);
+    em.px(cx, 11 + b, PAL.fire5);
+    em.px(cx + 3, 11 + b, PAL.fire5);
+    // Twin curved blazing Ember-Knives (thick 2px curved blades!)
+    c.line(cx - 6, 23 + b, cx - 13, 17 + b, PAL.fire2);
+    c.line(cx - 6, 22 + b, cx - 12, 16 + b, PAL.fire4);
+    c.line(cx + 7, 23 + b, cx + 14, isAtk ? 13 : 18 + b, PAL.fire2);
+    c.line(cx + 7, 22 + b, cx + 13, isAtk ? 12 : 17 + b, PAL.fire4);
+    em.line(cx - 7, 22 + b, cx - 12, 16 + b, PAL.fire4);
+    em.line(cx + 8, 22 + b, cx + 13, isAtk ? 12 : 17 + b, PAL.fire5);
   });
 
   mkPair('enemy_champ_orla', (f, c, em) => {
-    const b = f === 2 ? -2 : f;
-    // Feathered ranger hat, forest-green storm-cloak & glowing runic Storm-Sling crossbow!
-    c.rect(13, 29, 3, 8, PAL.earth1);
-    c.rect(19, 29, 3, 8, PAL.earth1);
-    for (let y = 0; y < 15; y++) c.rect(12 - Math.floor(y * 0.15), 16 + y + b, 12 + Math.floor(y * 0.28), 1, y < 6 ? PAL.grass2 : PAL.grass1);
-    c.line(13, 17 + b, 22, 27 + b, PAL.earth4); // quiver strap
-    shadedEllipse(c, 18, 12 + b, 4.5, 4.5, PAL.skin1, PAL.skin2, PAL.skin3);
-    c.rect(10, 8 + b, 16, 2, PAL.earth2); // wide ranger hat brim
-    c.rect(14, 5 + b, 8, 4, PAL.grass2);
-    c.line(21, 5 + b, 25, 2 + b, PAL.frost4); // bright storm feather!
-    // Glowing runic Storm-Sling
-    c.rect(23, 20 + b, 9, 3, PAL.earth3);
-    c.rect(29, 16 + b, 2, 11, PAL.frost3);
-    em.rect(29, 17 + b, 2, 9, PAL.frost4);
+    const isAtk = f === 2;
+    const b = isAtk ? -2 : f;
+    const cx = 18;
+    // Feathered arrow quiver peeking behind left shoulder
+    c.line(cx - 4, 16 + b, cx - 9, 9 + b, PAL.earth3);
+    c.px(cx - 9, 8 + b, PAL.cream);
+    c.px(cx - 7, 9 + b, PAL.frost3);
+    // Ranger boots & forest-moss cloak
+    c.line(cx - 2, 28, cx - 4, 37, PAL.earth1);
+    c.line(cx + 2, 28, cx + 4, 37, PAL.earth2);
+    for (let y = 0; y < 14; y++) {
+      const half = 4 + Math.floor(y * 0.25);
+      c.rect(cx - half - 1, 16 + y + b, half * 2 + 1, 1, y < 5 ? PAL.grass3 : y < 10 ? PAL.grass2 : PAL.grass1);
+    }
+    c.line(cx - 4, 17 + b, cx + 4, 26 + b, PAL.earth4); // leather quiver baldric
+    // Expressive shaded face + wide curved slouch ranger hat + glowing storm-feather!
+    shadedEllipse(c, cx, 12 + b, 4.2, 4.2, PAL.skin1, PAL.skin2, PAL.skin3);
+    c.px(cx - 1, 12 + b, PAL.ink);
+    c.px(cx + 2, 12 + b, PAL.ink);
+    c.rect(cx - 8, 9 + b, 16, 2, PAL.earth2);
+    c.rect(cx - 6, 8 + b, 12, 1, PAL.earth3);
+    shadedEllipse(c, cx, 7 + b, 4.5, 2.6, PAL.grass0, PAL.grass2, PAL.grass3);
+    c.line(cx + 3, 6 + b, cx + 8, 2 + b, PAL.frost4);
+    em.px(cx + 8, 2 + b, PAL.frost4);
+    // Runic Storm-Sling crossbow with glowing frost-arc
+    c.rect(cx + 4, 20 + b, 10, 3, PAL.earth3);
+    c.line(cx + 11, 15 + b, cx + 14, 21 + b, PAL.stone4);
+    c.line(cx + 11, 27 + b, cx + 14, 21 + b, PAL.stone4);
+    c.line(cx + 11, 16 + b, cx + 11, 26 + b, PAL.frost4);
+    em.line(cx + 11, 16 + b, cx + 11, 26 + b, PAL.frost4);
   });
 
   mkPair('enemy_champ_vex', (f, c, em) => {
-    const b = f === 2 ? -2 : f;
-    // Frost-forged heavy ironclad Warden Halberdier with fur mantle & crystalline poleaxe!
-    c.rect(12, 29, 4, 8, PAL.stone0);
-    c.rect(20, 29, 4, 8, PAL.stone0);
-    c.rect(11, 16 + b, 14, 14, PAL.stone1);
-    c.rect(13, 17 + b, 8, 11, PAL.frost1);
-    c.rect(10, 15 + b, 16, 4, PAL.cream); // snow-wolf fur shoulder mantle!
-    shadedEllipse(c, 18, 10 + b, 5, 5, PAL.stone1, PAL.frost2, PAL.frost3);
-    c.rect(16, 10 + b, 6, 2, PAL.frost4);
-    em.rect(16, 10 + b, 6, 2, PAL.frost4);
-    // Towering Frost-Halberd
-    c.line(26, 35, f === 2 ? 12 : 31, 4 + b, PAL.earth3);
-    c.rect(f === 2 ? 10 : 28, 5 + b, 7, 6, PAL.frost3);
-    em.rect(f === 2 ? 11 : 29, 6 + b, 5, 4, PAL.frost4);
+    const isAtk = f === 2;
+    const b = isAtk ? -2 : f;
+    const cx = 18 + (isAtk ? 2 : 0);
+    // Heavy fur-trimmed northlander armored legs
+    c.line(cx - 3, 28, cx - 5, 37, PAL.stone0);
+    c.line(cx - 2, 28, cx - 4, 37, PAL.stone2);
+    c.line(cx + 2, 28, cx + 4, 37, PAL.stone0);
+    c.line(cx + 3, 28, cx + 5, 37, PAL.stone2);
+    // Tapered frost-forged scale cuirass
+    for (let y = 0; y < 13; y++) {
+      const half = y < 4 ? 6 : y < 9 ? 5 : 4;
+      c.rect(cx - half, 16 + y + b, half * 2, 1, y % 3 === 0 ? PAL.frost1 : PAL.stone1);
+    }
+    c.rect(cx - 4, 24 + b, 8, 2, PAL.frost2);
+    // Sculpted jagged snow-wolf fur shoulder mantle!
+    shadedEllipse(c, cx - 6, 17 + b, 4.2, 3.0, PAL.stone3, PAL.stone5, PAL.cream);
+    shadedEllipse(c, cx + 6, 17 + b, 4.2, 3.0, PAL.stone3, PAL.stone5, PAL.cream);
+    shadedEllipse(c, cx, 16 + b, 6.2, 2.4, PAL.stone3, PAL.stone5, PAL.cream);
+    // Horned winter iron helm + glacial visor slit
+    shadedEllipse(c, cx, 10 + b, 4.8, 4.8, PAL.stone0, PAL.frost1, PAL.frost3);
+    c.line(cx - 4, 8 + b, cx - 7, 4 + b, PAL.cream);
+    c.line(cx + 4, 8 + b, cx + 7, 4 + b, PAL.cream);
+    c.rect(cx - 2, 10 + b, 6, 2, PAL.inkCool);
+    c.rect(cx - 1, 10 + b, 4, 1, PAL.frost4);
+    em.rect(cx - 1, 10 + b, 4, 1, PAL.frost4);
+    // Towering Crescent Frost-Halberd
+    const tx = isAtk ? cx - 5 : cx + 13;
+    c.line(cx + 8, 35, tx, 5 + b, PAL.earth3);
+    c.line(cx + 9, 35, tx + 1, 5 + b, PAL.earth4);
+    shadedEllipse(c, tx - 1, 8 + b, 4.2, 3.5, PAL.frost1, PAL.frost3, PAL.frost4);
+    c.line(tx, 5 + b, tx + 2, 1 + b, PAL.frost4);
+    em.ellipse(tx - 1, 8 + b, 3, 2.5, PAL.frost4);
   });
 
   // Bespoke Sunken Kiln Volcanic Enemies: Cinder-Golem & Ash-Slinger!
