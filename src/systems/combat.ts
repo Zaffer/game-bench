@@ -895,6 +895,19 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 22, p.facingY * 22, railDmg, railPoise, 'lightning', '#b0dbf5', railPierce);
     }
   }
+
+  // Boss-Forged Relic: Silt-Fang Core — Charged Heavies burst a conductive oil-silt pool!
+  if (p.relic === 'relic_silt_fang') {
+    const sx = p.x + p.facingX * 1.4;
+    const sy = p.y + p.facingY * 1.4;
+    spawnHazard(ctx.chem, sx, sy, 2.2, 'oil', 6.5, p.team);
+    spawnBurstParticles(ctx.particles, sx, sy, '#a7d962', 12, 2.5, true);
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(sx, sy, e.x, e.y) <= 2.6) {
+        damageEnemy(ctx, e, 16, 20, 'oil', 0, 0, p);
+      }
+    }
+  }
 }
 
 function executePlayerAttackHit(
@@ -1047,6 +1060,34 @@ function executePlayerAttackHit(
         ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'FLANK CRIT!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
       }
       damageEnemy(ctx, e, finalDmg, finalPoise, el, kb.x * (isFinisher ? 5.6 : 3.2), kb.y * (isFinisher ? 5.6 : 3.2), p);
+      // Boss-Forged Relic: Barrow Soul-Heart — Frost strikes & Ripostes launch a piercing Glacial Soul-Shard!
+      if (p.relic === 'relic_barrow_heart' && (isRiposte || el === 'frost')) {
+        ctx.projectiles.push({
+          id: `pr_${projSeq++}`,
+          x: p.x + p.facingX * 0.5,
+          y: p.y + p.facingY * 0.5,
+          vx: p.facingX * 15.5,
+          vy: p.facingY * 15.5,
+          radius: 0.42,
+          damage: 26,
+          poiseDamage: 24,
+          element: 'frost',
+          team: p.team,
+          ownerId: p.id,
+          life: 0.65,
+          maxLife: 0.65,
+          color: '#8ad8ff',
+          pierce: 2,
+          reflectable: false,
+          hitIds: new Set(),
+        });
+      }
+      // Boss-Forged Relic: Vesper's Kiln-Spark — 3rd Combo Finishers erupt a molten magma vent!
+      if (p.relic === 'relic_kiln_spark' && isFinisher) {
+        spawnHazard(ctx.chem, e.x, e.y, 1.8, 'fire', 4.0, p.team);
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#ff9c2a', 14, 3.0, true);
+        damageEnemy(ctx, e, 28, 30, 'fire', 0, 0, p, true);
+      }
       if (weaponId === 'emberknives') {
         e.status.bleeding = Math.max(e.status.bleeding, 4);
         // Temper +2 Ember-Knives Mastery Perk (Viper Flurry): bleed strikes restore +8 Stamina!
@@ -1271,6 +1312,20 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
     const kb = normalize(attacker.x - p.x, attacker.y - p.y);
     attacker.vx = kb.x * 5;
     attacker.vy = kb.y * 5;
+  }
+
+  // Boss-Forged Relic: Vaelen's Iron Crest — Perfect Parries unleash a blazing crimson war-shockwave!
+  if (p.relic === 'relic_vaelen_crest') {
+    ctx.audio.playElement('fire', stereoPan(ctx, p.x, p.y));
+    ctx.slashes.push({ x: p.x, y: p.y, angle: 0, arc: Math.PI * 2, radius: 3.1, color: '#eb6c75', life: 0.24, maxLife: 0.24 });
+    spawnBurstParticles(ctx.particles, p.x, p.y, '#ff8a24', 20, 3.6, true);
+    for (const e of ctx.enemies) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.3) {
+        const kb = normalize(e.x - p.x, e.y - p.y);
+        damageEnemy(ctx, e, 32, 55, 'fire', kb.x * 5, kb.y * 5, p);
+      }
+    }
+    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.1, 24, 45, 'fire');
   }
 
   if (p.runes.includes('frost_aegis')) {

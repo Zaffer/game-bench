@@ -33,6 +33,81 @@ export type RuneId =
   | 'twin_echo';
 
 export type CharmId = 'charm_ember' | 'charm_oak' | 'charm_spur' | 'charm_storm';
+export type RelicId = 'relic_silt_fang' | 'relic_vaelen_crest' | 'relic_barrow_heart' | 'relic_kiln_spark';
+export type RiftMutatorId = 'mut_storm_squall' | 'mut_oil_seep' | 'mut_volatile' | 'mut_ash_haste';
+
+export interface RelicDef {
+  id: RelicId;
+  name: string;
+  source: string;
+  desc: string;
+  color: string;
+  icon: string;
+}
+
+export const BOSS_RELICS: Record<RelicId, RelicDef> = {
+  relic_silt_fang: {
+    id: 'relic_silt_fang',
+    name: 'Silt-Fang Core',
+    source: 'Mire-Matriarch',
+    desc: 'Charged Heavy attacks burst a conductive oil-silt pool (+16 bonus DMG & primes Oil/Water!).',
+    color: '#a7d962',
+    icon: 'boss_matriarch_r_0',
+  },
+  relic_vaelen_crest: {
+    id: 'relic_vaelen_crest',
+    name: 'Vaelen’s Iron Crest',
+    source: 'Captain Vaelen',
+    desc: 'Perfect Parries erupt a blazing crimson war-shockwave (32 fire DMG & 55 poise break)!',
+    color: '#eb6c75',
+    icon: 'boss_vaelen_r_0',
+  },
+  relic_barrow_heart: {
+    id: 'relic_barrow_heart',
+    name: 'Barrow Soul-Heart',
+    source: 'Barrow Revenant',
+    desc: 'Frost strikes & Ripostes fire a piercing Glacial Soul-Shard bolt (26 frost DMG)!',
+    color: '#8ad8ff',
+    icon: 'boss_revenant_r_0',
+  },
+  relic_kiln_spark: {
+    id: 'relic_kiln_spark',
+    name: 'Vesper’s Kiln-Spark',
+    source: 'Architect Vesper',
+    desc: '3rd Combo Finishers ignite a molten magma vent beneath your target (28 fire DMG + blaze pool)!',
+    color: '#ff9c2a',
+    icon: 'boss_vesper_r_0',
+  },
+};
+
+export const RIFT_MUTATORS: Record<RiftMutatorId, { name: string; desc: string; color: string }> = {
+  mut_storm_squall: {
+    name: '⚡ Storm-Squall',
+    desc: 'Rainwater pools coat the arena—lightning arcs wildly across wet foes!',
+    color: '#8ad8ff',
+  },
+  mut_oil_seep: {
+    name: '🔥 Oil-Seep',
+    desc: 'Volatile pitch pools bubble from the Barrow floor—fire triggers chain blasts!',
+    color: '#ff9c2a',
+  },
+  mut_volatile: {
+    name: '💥 Volatile Elites',
+    desc: 'Affixed Rift Elites detonate in a fiery ash-nova when slain!',
+    color: '#eb6c75',
+  },
+  mut_ash_haste: {
+    name: '💨 Ash-Haste',
+    desc: 'Rift foes move & attack 18% faster, dropping +40% bonus Embers!',
+    color: '#ffe27a',
+  },
+};
+
+export const HEARTH_TIERS = [
+  { level: 1, name: 'Frontier Campfire', wood: 0, iron: 0, embers: 0, desc: 'Base Oakhaven Hearthfire (Temper cap +3).' },
+  { level: 2, name: 'Kindled Bastion', wood: 20, iron: 12, embers: 45, desc: '+1 Max Flask for all Wardens · +25% Farm Growth · +35% NPC Siege power · Unlocks +4 Masterwork Tempering!' },
+  { level: 3, name: 'Sovereign Hearth', wood: 32, iron: 20, embers: 85, desc: '+2 Max Flasks · +20 Max HP · +50% Farm Growth · +60% NPC Siege power · Radiant Golden Hearth Aura!' },
+] as const;
 
 export interface CharmDef {
   id: CharmId;

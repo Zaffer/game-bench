@@ -49,6 +49,7 @@ export interface RenderState {
   reducedFlash?: boolean;
   decals?: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }>;
   weaponUpgrades?: Record<string, number>;
+  hearthLevel?: number;
   alpha?: number;
   currentBiome: string;
   cameraX: number;
@@ -628,12 +629,13 @@ export class IsoRenderer {
       const sp = propSpriteName(pr.kind, animFrame3, animFrame2);
       if (pr.kind === 'hearth') {
         const crown = st.story.endingChoice === 'cinder_crown';
+        const hl = st.hearthLevel ?? 1;
         lights.push({
           sx,
           sy: sy - 16,
-          radius: 118 + Math.sin(st.time * 7) * 5,
-          color: crown ? '#c86ef0' : '#ff9b38',
-          intensity: 0.96,
+          radius: 118 + (hl - 1) * 34 + Math.sin(st.time * 7) * 5,
+          color: crown ? '#c86ef0' : hl >= 3 ? '#ffe27a' : '#ff9b38',
+          intensity: Math.min(1, 0.94 + (hl - 1) * 0.04),
         });
       } else if (pr.kind === 'wayshrine') {
         lights.push({ sx, sy: sy - 20, radius: 52, color: '#7cc9f5', intensity: 0.65 });
@@ -909,6 +911,18 @@ export class IsoRenderer {
                   : '#ff8a24';
             this.drawPixelRing(c, sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), null, pCol);
             this.drawPixelRing(em, sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), null, pCol, true);
+          } else if (e.eliteAffix) {
+            // Affixed Rift Elite Aura Ring + Floating Pixel Crown!
+            const aCol = e.eliteAffix === 'molten' ? '#ff8a24' : e.eliteAffix === 'frost_warded' ? '#8ad8ff' : '#ffe27a';
+            this.drawPixelRing(c, sx, sy + 1, shR + 3, Math.round((shR + 3) * 0.46), null, aCol);
+            this.drawPixelRing(em, sx, sy + 1, shR + 3, Math.round((shR + 3) * 0.46), null, aCol, true);
+            c.fillStyle = aCol;
+            c.fillRect(sx - 4, sy - 38, 9, 2);
+            c.fillRect(sx - 4, sy - 40, 2, 2);
+            c.fillRect(sx - 1, sy - 41, 3, 3);
+            c.fillRect(sx + 3, sy - 40, 2, 2);
+            em.fillStyle = aCol;
+            em.fillRect(sx - 1, sy - 41, 3, 2);
           }
 
           this.drawSprite(c, sp, sx + poseX, sy + poseY, e.hurtFlash > 0 || (e.aiState === 'windup' && Math.floor(st.time * 16) % 2 === 0));

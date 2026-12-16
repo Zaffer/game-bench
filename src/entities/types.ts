@@ -1,4 +1,4 @@
-import type { CharmId, ElementType, RuneId, WeaponId } from '../config';
+import type { CharmId, ElementType, RelicId, RuneId, WeaponId } from '../config';
 
 export type TileKind =
   | 'grass'
@@ -73,6 +73,7 @@ export interface PlayerEntity {
   loadout: [WeaponId, WeaponId];
   runes: RuneId[];
   charm: CharmId | null;
+  relic?: RelicId | null;
   chargeRatio: number; // 0..1 visible hold-charge heavy aura!
   lastElementApplied: ElementType;
   dashTrail: Array<{ x: number; y: number; alpha: number }>;
@@ -153,6 +154,7 @@ export interface EnemyEntity {
   isRaider?: boolean;
   isSapper?: boolean;
   isRift?: boolean;
+  eliteAffix?: 'molten' | 'frost_warded' | 'storm_linked';
   isPvpBot?: boolean;
   pvpWeapon?: WeaponId;
   x: number;
@@ -416,6 +418,7 @@ export interface InventoryState {
   unlockedWeapons: WeaponId[];
   unlockedRunes: RuneId[];
   unlockedCharms: CharmId[];
+  unlockedRelics?: RelicId[];
   weaponUpgrades: Record<WeaponId, number>;
   collectedCards: string[];
   hearthLevel: number;

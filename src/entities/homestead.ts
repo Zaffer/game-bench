@@ -146,9 +146,11 @@ export function updateFarmPlots(
   tiles: TileKind[],
   millPurified: boolean,
   dt: number,
-  isRaining = false
+  isRaining = false,
+  hearthLevel = 1
 ): void {
-  const speedMult = (millPurified ? 1.85 : 1.0);
+  const hearthMult = 1 + Math.max(0, hearthLevel - 1) * 0.25;
+  const speedMult = (millPurified ? 1.85 : 1.0) * hearthMult;
   for (const pl of plots) {
     if (isRaining && pl.crop && !pl.watered) pl.watered = true;
     const tx = Math.floor(pl.x);

@@ -1,8 +1,13 @@
 import {
+  BOSS_RELICS,
   CHARMS,
+  HEARTH_TIERS,
+  RIFT_MUTATORS,
   RUNES,
   WEAPONS,
   type CharmId,
+  type RelicId,
+  type RiftMutatorId,
   type RuneId,
   type SettingsData,
   type WeaponId,
@@ -68,6 +73,8 @@ export interface UIActions {
   toggleRune: (id: RuneId) => void;
   unlockRune: (id: RuneId) => void;
   forgeOrEquipCharm: (id: CharmId) => void;
+  equipRelic: (id: RelicId) => void;
+  upgradeHearth: () => void;
   cookRecipe: (r: 'stew' | 'loaf' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask') => void;
   plantCrop: (plotId: string, crop: CropId) => void;
   waterAllCrops: () => void;
@@ -128,6 +135,7 @@ export interface UISnapshot {
   hearthMaxHp: number;
   raidersRemaining?: number;
   activeRiftBoons?: string[];
+  activeRiftMutators?: RiftMutatorId[];
   pendingRiftDraft?: string[] | null;
   inventory: InventoryState;
   story: StoryState;
@@ -177,7 +185,7 @@ export class GameUI {
   private lastModalKey = '';
   private gpFocusIdx = 0;
   private selectedSeed: CropId = 'sunberry';
-  private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' = 'weapons';
+  private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' | 'relics' = 'weapons';
   private touchPreviewCell: number | null = null;
   private confirmResetSave = false;
   private defaultRoomCode = `HEARTH-${Math.floor(100 + Math.random() * 900)}`;
@@ -368,7 +376,7 @@ export class GameUI {
     const modalKey =
       snap.modal === null
         ? 'none'
-        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.net.statusText}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
+        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.net.statusText}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
 
     if (modalKey !== this.lastModalKey) {
       this.lastModalKey = modalKey;
@@ -824,6 +832,8 @@ export class GameUI {
           const kit = WEAPON_KIT_META[id];
           const unlocked = snap.inventory.unlockedWeapons.includes(id) || targetP.loadout.includes(id);
           const upg = snap.inventory.weaponUpgrades[id] ?? 0;
+          const maxTemper = (snap.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
+          const atCap = upg >= maxTemper;
           const costIron = 4 + upg * 4;
           const costEmb = 15 + upg * 12;
           const curDmg = Math.round(w.damage * (1 + upg * 0.2));
@@ -840,7 +850,7 @@ export class GameUI {
             <div class="item-head-row">
               ${this.portraitHtml(`icon_${id}`)}
               <div style="flex:1;min-width:0">
-                <div class="item-title"><span style="color:${w.color}">${w.name} +${upg}</span><span>DMG ${curDmg}${unlocked ? ` → <b style="color:var(--moss)">${nextDmg}</b>` : ''}</span></div>
+                <div class="item-title"><span style="color:${w.color}">${w.name} +${upg}${upg >= 4 ? ' ★' : ''}</span><span>DMG ${curDmg}${unlocked && !atCap ? ` → <b style="color:var(--moss)">${nextDmg}</b>` : ''}</span></div>
                 <div class="item-desc">${w.desc}</div>
               </div>
             </div>
@@ -856,7 +866,11 @@ export class GameUI {
                 unlocked
                   ? `<button class="btn ${targetP.loadout[0] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:0">${targetP.loadout[0] === id ? 'Slot 1 ✓' : 'Slot 1'}</button>
                      <button class="btn ${targetP.loadout[1] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:1">${targetP.loadout[1] === id ? 'Slot 2 ✓' : 'Slot 2'}</button>
-                     <button class="btn btn-primary" style="padding:5px 8px;font-size:11px;margin-left:auto" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to temper at Bram’s Forge"' : ''}>Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
+                     ${
+                       atCap
+                         ? `<button class="btn" style="padding:5px 8px;font-size:11px;margin-left:auto" disabled>${upg >= 4 ? '★ Masterwork MAX' : 'Hearth T2 for +4'}</button>`
+                         : `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px;margin-left:auto" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to temper at Bram’s Forge"' : ''}>Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
+                     }`
                   : `<button class="btn btn-primary" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to forge"' : ''}>Forge Weapon (6⛏ 25🔥)</button>`
               }
             </div>
@@ -899,10 +913,41 @@ export class GameUI {
         })
         .join('');
 
+      const ownedRelics = snap.inventory.unlockedRelics ?? [];
+      const relicsHtml = (Object.keys(BOSS_RELICS) as RelicId[])
+        .map((id) => {
+          const rl = BOSS_RELICS[id];
+          const owned = ownedRelics.includes(id);
+          const equipped = targetP.relic === id;
+          return `<div class="item-card ${equipped ? 'active' : ''}">
+            <div class="item-head-row">
+              ${this.portraitHtml(rl.icon)}
+              <div style="flex:1;min-width:0">
+                <div class="item-title"><span style="color:${rl.color}">★ ${rl.name}</span><span>${equipped ? 'Equipped ✓' : owned ? 'Forged' : `Defeat ${rl.source}`}</span></div>
+                <div class="item-desc">${rl.desc}</div>
+              </div>
+            </div>
+            <button class="btn ${owned && !equipped ? 'btn-primary' : ''}" data-relic="${id}" ${!owned ? 'disabled' : ''}>${equipped ? 'Unequip Relic' : owned ? 'Equip Boss Relic' : `Drop: ${rl.source}`}</button>
+          </div>`;
+        })
+        .join('');
+
+      const curHearthLv = Math.max(1, Math.min(3, snap.inventory.hearthLevel ?? 1));
+      const nextHearth = HEARTH_TIERS.find((h) => h.level === curHearthLv + 1);
+      const hearthBanner = nextHearth
+        ? `<div class="stat-bar" style="border-color:var(--fire);justify-content:space-between;align-items:center;gap:8px">
+             <span>🔥 <b>Hearthfire Tier ${curHearthLv}/3</b> → Upgrade to <b>${nextHearth.name}</b>: ${nextHearth.desc}</span>
+             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px;white-space:nowrap" id="btn-upg-hearth" ${awayFromOakhaven ? 'disabled' : ''}>Upgrade (${nextHearth.wood}🪵 ${nextHearth.iron}⛏ ${nextHearth.embers}🔥)</button>
+           </div>`
+        : `<div class="stat-bar" style="border-color:var(--gold)">
+             <span>🔥 <b>Oakhaven Sovereign Hearth (Tier 3 MAX)</b> — +2 Max Flasks · +20 Max HP · +50% Farm Growth · +4 Masterwork Tempering Unlocked!</span>
+           </div>`;
+
       const forgeSubTabs = `
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           <button class="hud-btn ${this.forgeTab === 'all' ? 'active-seed' : ''}" data-ftab="all">All Gear</button>
           <button class="hud-btn ${this.forgeTab === 'weapons' ? 'active-seed' : ''}" data-ftab="weapons">Weapons (4)</button>
+          <button class="hud-btn ${this.forgeTab === 'relics' ? 'active-seed' : ''}" data-ftab="relics">Boss Relics (${ownedRelics.length}/4)</button>
           <button class="hud-btn ${this.forgeTab === 'charms' ? 'active-seed' : ''}" data-ftab="charms">Charms (4)</button>
           <button class="hud-btn ${this.forgeTab === 'runes' ? 'active-seed' : ''}" data-ftab="runes">Skill Runes (${targetP.runes.length}/3)</button>
         </div>`;
@@ -911,6 +956,7 @@ export class GameUI {
         `Bram's Forge & Warden Pack (${targetP.name})`,
         `
         ${awayBanner}
+        ${hearthBanner}
         ${playerTabs}
         <div class="stat-bar">
           <span>Embers: <b>${snap.inventory.embers}</b></span>
@@ -918,23 +964,28 @@ export class GameUI {
           <span>Wood: <b>${snap.inventory.wood}</b></span>
           <span>Slot 1: <b style="color:${WEAPONS[targetP.loadout[0]].color}">${WEAPONS[targetP.loadout[0]].name}</b></span>
           <span>Slot 2: <b style="color:${WEAPONS[targetP.loadout[1]].color}">${WEAPONS[targetP.loadout[1]].name}</b></span>
-          <span>Runes: <b>${targetP.runes.length}/3</b></span>
+          <span>Relic: <b style="color:var(--gold)">${targetP.relic ? BOSS_RELICS[targetP.relic].name : 'None'}</b></span>
         </div>
         ${forgeSubTabs}
         ${this.forgeTab === 'all' || this.forgeTab === 'weapons' ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / L / RT for Charged Heavy!)</h3><div class="card-grid-even">${weps}</div>` : ''}
+        ${this.forgeTab === 'all' || this.forgeTab === 'relics' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Boss-Forged Masterwork Relics (Active Combat Aspects)</h3><div class="card-grid-even">${relicsHtml}</div>` : ''}
         ${this.forgeTab === 'all' || this.forgeTab === 'runes' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Transformative Skill Runes</h3><div class="card-grid-2">${runes}</div>` : ''}
         ${this.forgeTab === 'all' || this.forgeTab === 'charms' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Frontier Charms & Trinkets</h3><div class="card-grid-even">${charmsHtml}</div>` : ''}
       `
       );
       this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
+      this.bind('#btn-upg-hearth', () => this.actions.upgradeHearth());
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-fplayer]').forEach((b) => {
         b.onclick = () => this.actions.selectForgePlayer(Number(b.dataset.fplayer));
       });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-ftab]').forEach((b) => {
         b.onclick = () => {
-          this.forgeTab = b.dataset.ftab as 'all' | 'weapons' | 'charms' | 'runes';
+          this.forgeTab = b.dataset.ftab as 'all' | 'weapons' | 'charms' | 'runes' | 'relics';
           this.invalidateModal();
         };
+      });
+      this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-relic]').forEach((b) => {
+        b.onclick = () => this.actions.equipRelic(b.dataset.relic as RelicId);
       });
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((b) => {
         const [wid, sl] = b.dataset.equip!.split(':');
@@ -1679,12 +1730,19 @@ export class GameUI {
       };
       const draft = snap.pendingRiftDraft ?? [];
       const activeNames = (snap.activeRiftBoons ?? []).map((id) => boonMeta[id]?.name ?? id).join(' · ');
+      const activeMuts = (snap.activeRiftMutators ?? [])
+        .map((id) => `<span style="color:${RIFT_MUTATORS[id]?.color ?? 'var(--gold)'};font-weight:700">${RIFT_MUTATORS[id]?.name ?? id}</span>`)
+        .join(' · ');
+      const nextDepth = snap.story.riftDepth + 1;
+      const echoCycle = ['Echo of Mire-Matriarch', 'Echo of Captain Vaelen', 'Echo of Barrow Revenant', 'Echo of Architect Vesper'];
+      const nextEcho = echoCycle[(Math.floor(nextDepth / 3) - 1 + 4) % 4];
       wrap(
-        'Ashen Rift Obelisk — Roguelite Gauntlet',
+        'Ashen Rift Obelisk — Mutated Roguelite Gauntlet',
         `
         <div class="stat-bar">
           <span>Deepest Rift Cleared: <b>Depth ${snap.story.riftDepth}</b></span>
           <span>Active Boons: <b>${activeNames || 'None yet'}</b></span>
+          ${activeMuts ? `<span>Mutators: ${activeMuts}</span>` : ''}
         </div>
         ${
           draft.length > 0
@@ -1701,9 +1759,9 @@ export class GameUI {
                    .join('')}
                </div>`
             : `<div class="item-card active">
-                 <div class="item-title">Unseal Rift Depth ${snap.story.riftDepth + 1}${(snap.story.riftDepth + 1) % 3 === 0 ? ' (★ RIFT OVERLORD BOSS!)' : ''}</div>
-                 <div class="item-desc">Summons an escalating wave of tactical squads inside the Whispering Barrow. Clear waves to draft Hades-style Roguelite Ember Boons, rare Sigil Slates & Boss Relics!</div>
-                 <button class="btn btn-primary" id="rift-go">Begin Rift Trial</button>
+                 <div class="item-title">Unseal Rift Depth ${nextDepth}${nextDepth % 3 === 0 ? ` (★ RIFT ECHO: ${nextEcho.toUpperCase()}!)` : ''}</div>
+                 <div class="item-desc">Rolls live <b>Rift Mutators</b> (Storm-Squall, Oil-Seep, Volatile Elites, Ash-Haste) &amp; crowned <b>Affixed Elites</b> inside the Whispering Barrow. Every 3rd Depth summons an empowered multi-phase <b>Rift Echo Boss</b> dropping Boons &amp; Boss Relics!</div>
+                 <button class="btn btn-primary" id="rift-go">Begin Mutated Rift Trial</button>
                </div>`
         }
       `

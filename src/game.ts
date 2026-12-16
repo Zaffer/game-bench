@@ -1,11 +1,16 @@
 import {
+  BOSS_RELICS,
   CHARMS,
   GAME_ID,
+  HEARTH_TIERS,
+  RIFT_MUTATORS,
   RUNES,
   WEAPONS,
   WORLD_SIZE,
   type CharmId,
   type ElementType,
+  type RelicId,
+  type RiftMutatorId,
   type RuneId,
   type SettingsData,
   type WeaponId,
@@ -98,9 +103,10 @@ interface SaveFileV1 {
     loadout: [WeaponId, WeaponId];
     runes: RuneId[];
     charm: CharmId | null;
+    relic?: RelicId | null;
     kills: number;
   };
-  extraPlayers?: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null }>;
+  extraPlayers?: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null; relic?: RelicId | null }>;
   inventory: InventoryState;
   story: StoryState;
   cardDeck: string[];
@@ -121,6 +127,7 @@ interface SaveFileV1 {
   defenses: Array<{ id: string; kind: DefenseKind | null; hp: number; level: number; fortified?: boolean }>;
   activatedProps: string[];
   activeRiftBoons?: string[];
+  activeRiftMutators?: RiftMutatorId[];
   pendingRiftDraft?: string[] | null;
   dayPhase: number;
 }
@@ -183,8 +190,9 @@ export class KindlefellGame {
   private shakeMag = 0;
   private decals: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }> = [];
   private activeRiftBoons: string[] = [];
+  private activeRiftMutators: RiftMutatorId[] = [];
   private pendingRiftDraft: string[] | null = null;
-  private savedExtraPlayers: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null }> = [];
+  private savedExtraPlayers: Array<{ slot: number; loadout: [WeaponId, WeaponId]; runes: RuneId[]; charm: CharmId | null; relic?: RelicId | null }> = [];
   private toastText = '';
   private toastTimer = 0;
   private bossBarkText = '';
@@ -574,6 +582,11 @@ export class KindlefellGame {
             return;
           }
           const upg = this.inventory.weaponUpgrades[id] ?? 0;
+          const maxTemper = (this.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
+          if (upg >= maxTemper) {
+            this.showToast(upg >= 4 ? `${WEAPONS[id].name} is already +4 Masterwork!` : 'Upgrade Oakhaven Hearthfire to Tier 2 to unlock +4 Masterwork!');
+            return;
+          }
           const costIron = 4 + upg * 4;
           const costEmb = 15 + upg * 12;
           if (this.inventory.iron < costIron || this.inventory.embers < costEmb) {
@@ -584,7 +597,7 @@ export class KindlefellGame {
           this.inventory.embers -= costEmb;
           this.inventory.weaponUpgrades[id] = upg + 1;
           this.audio.playParry();
-          this.showToast(`${WEAPONS[id].name} tempered to +${upg + 1}!`);
+          this.showToast(`${WEAPONS[id].name} tempered to +${upg + 1}${upg + 1 >= 4 ? ' ★ MASTERWORK!' : '!'}`);
           this.ui.invalidateModal();
           this.saveNow(true);
         },
@@ -632,6 +645,46 @@ export class KindlefellGame {
           p.potions = p.maxPotions;
           this.audio.playQuestChime();
           this.showToast(`${p.name} equipped ${def.name}!`);
+          this.ui.invalidateModal();
+          this.saveNow(true);
+        },
+        equipRelic: (id) => {
+          const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          const owned = this.inventory.unlockedRelics ?? [];
+          if (!owned.includes(id)) return;
+          p.relic = p.relic === id ? null : id;
+          this.audio.playQuestChime();
+          this.showToast(p.relic ? `Equipped Boss Relic: ${BOSS_RELICS[id].name}!` : 'Unequipped Boss Relic.');
+          this.ui.invalidateModal();
+          this.saveNow(true);
+        },
+        upgradeHearth: () => {
+          if (!this.isNearOakhaven()) {
+            this.showToast('Return to Oakhaven to kindle the Hearthfire!');
+            return;
+          }
+          const cur = Math.max(1, Math.min(3, this.inventory.hearthLevel ?? 1));
+          const next = HEARTH_TIERS.find((h) => h.level === cur + 1);
+          if (!next) return;
+          if (this.inventory.wood < next.wood || this.inventory.iron < next.iron || this.inventory.embers < next.embers) {
+            this.showToast(`Need ${next.wood} Wood, ${next.iron} Iron & ${next.embers} Embers for ${next.name}!`);
+            return;
+          }
+          this.inventory.wood -= next.wood;
+          this.inventory.iron -= next.iron;
+          this.inventory.embers -= next.embers;
+          this.inventory.hearthLevel = next.level;
+          for (const pl of this.players) {
+            const baseHp = (pl.charm === 'charm_oak' ? 165 : 120) + (next.level >= 3 ? 20 : 0);
+            const basePot = (pl.charm === 'charm_oak' ? 4 : 3) + (next.level - 1);
+            pl.maxHp = Math.max(pl.maxHp, baseHp);
+            pl.hp = pl.maxHp;
+            pl.maxPotions = Math.max(pl.maxPotions, basePot);
+            pl.potions = pl.maxPotions;
+          }
+          this.audio.playQuestChime();
+          spawnBurstParticles(this.particles, 64, 64, '#ffe27a', 32, 3.8, true);
+          this.showToast(`🔥 OAKHAVEN HEARTHFIRE KINDLED TO TIER ${next.level}: ${next.name.toUpperCase()}!`);
           this.ui.invalidateModal();
           this.saveNow(true);
         },
@@ -974,6 +1027,7 @@ export class KindlefellGame {
       unlockedWeapons: ['ashblade', 'stormsling'],
       unlockedRunes: ['cinder_step', 'frost_aegis'],
       unlockedCharms: [],
+      unlockedRelics: [],
       weaponUpgrades: { ashblade: 0, emberknives: 0, halberd: 0, stormsling: 0 },
       collectedCards: ['c_fox', 'c_toad', 'c_stag', 'c_hound', 'c_vanguard', 'c_fox'],
       hearthLevel: 1,
@@ -1011,9 +1065,11 @@ export class KindlefellGame {
     p0.x = clamp(s.player.x, 5, WORLD_SIZE - 5);
     p0.y = clamp(s.player.y, 5, WORLD_SIZE - 5);
     p0.charm = s.player.charm ?? null;
-    // Restore charm stat modifiers BEFORE clamping saved HP & Potions so Iron-Oak Brooch never truncates HP!
-    p0.maxHp = p0.charm === 'charm_oak' ? 165 : 120;
-    p0.maxPotions = p0.charm === 'charm_oak' ? 4 : 3;
+    p0.relic = s.player.relic ?? null;
+    const hl = Math.max(1, Math.min(3, s.inventory?.hearthLevel ?? 1));
+    // Restore charm + Hearthfire Tier stat modifiers BEFORE clamping saved HP & Potions!
+    p0.maxHp = (p0.charm === 'charm_oak' ? 165 : 120) + (hl >= 3 ? 20 : 0);
+    p0.maxPotions = (p0.charm === 'charm_oak' ? 4 : 3) + (hl - 1);
     p0.hp = clamp(s.player.hp, 20, p0.maxHp);
     p0.potions = clamp(s.player.potions, 0, p0.maxPotions);
     p0.loadout = s.player.loadout;
@@ -1085,6 +1141,7 @@ export class KindlefellGame {
         loadout: p0.loadout,
         runes: p0.runes,
         charm: p0.charm,
+        relic: p0.relic ?? null,
         kills: p0.kills,
       },
       extraPlayers: this.players.slice(1).filter((p) => !p.isRemote).map((p) => ({
@@ -1092,6 +1149,7 @@ export class KindlefellGame {
         loadout: p.loadout,
         runes: p.runes,
         charm: p.charm,
+        relic: p.relic ?? null,
       })),
       inventory: this.inventory,
       story: this.story,
@@ -1129,6 +1187,7 @@ export class KindlefellGame {
         ])
       ),
       activeRiftBoons: this.activeRiftBoons,
+      activeRiftMutators: this.activeRiftMutators,
       pendingRiftDraft: this.pendingRiftDraft,
       dayPhase: Math.round(this.dayPhase * 1000) / 1000,
     };
@@ -1518,7 +1577,7 @@ export class KindlefellGame {
 
     this.dayPhase = (this.dayPhase + dt * 0.0042) % 1;
     const isRaining = !this.story.millPurified && getBiomeAt(this.players[0].x, this.players[0].y) === 'mill';
-    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt, isRaining);
+    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt, isRaining, this.inventory.hearthLevel ?? 1);
 
     // Crucible PvP 3-2-1 Countdown & Sudden Death Ring!
     if (this.pvp.active) {
@@ -2131,7 +2190,14 @@ export class KindlefellGame {
       return;
     }
 
-    const emberDrop = e.isBoss ? 65 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8;
+    const hasteEmberMult = e.isRift && this.activeRiftMutators.includes('mut_ash_haste') ? 1.4 : 1;
+    const emberDrop = Math.round((e.isBoss ? 65 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8) * hasteEmberMult);
+    // Volatile Elites Rift Mutator: Affixed Elites detonate in a fiery shockwave on death!
+    if (e.isRift && e.eliteAffix && this.activeRiftMutators.includes('mut_volatile')) {
+      spawnHazard(this.makeCombatContext().chem, e.x, e.y, 2.2, 'fire', 3.5, 1);
+      spawnBurstParticles(this.particles, e.x, e.y, '#ff9c2a', 18, 3.6, true);
+      this.texts.push({ x: e.x, y: e.y - 0.8, text: 'VOLATILE NOVA!', color: '#ff9c2a', life: 0.9, maxLife: 0.9, scale: 1.1 });
+    }
     this.loots.push({
       id: `lt_${this.lootSeq++}`,
       x: e.x,
@@ -2183,10 +2249,27 @@ export class KindlefellGame {
     const activePet = this.pets.find((pt) => pt.active && pt.unlocked);
     if (activePet) grantPetXp(activePet, e.isBoss ? 45 : 10, e.isBoss ? 10 : 1);
 
-    if (e.kind === 'boss_matriarch') this.checkMillPurified(true);
-    else if (e.kind === 'boss_vaelen') this.checkThornwatchReclaimed(true);
-    else if (e.kind === 'boss_revenant') this.checkBarrowUnlocked(true);
-    else if (e.kind === 'boss_vesper') {
+    // Drop Signature Boss-Forged Masterwork Relic on Boss or Rift Echo Boss kill!
+    const relicByBoss: Partial<Record<EnemyEntity['kind'], RelicId>> = {
+      boss_matriarch: 'relic_silt_fang',
+      boss_vaelen: 'relic_vaelen_crest',
+      boss_revenant: 'relic_barrow_heart',
+      boss_vesper: 'relic_kiln_spark',
+    };
+    const droppedRelic = relicByBoss[e.kind];
+    if (droppedRelic) {
+      if (!this.inventory.unlockedRelics) this.inventory.unlockedRelics = [];
+      if (!this.inventory.unlockedRelics.includes(droppedRelic)) {
+        this.inventory.unlockedRelics.push(droppedRelic);
+        if (!this.players[0].relic) this.players[0].relic = droppedRelic;
+        this.showToast(`★ BOSS RELIC FORGED: ${BOSS_RELICS[droppedRelic].name}! Check Bram’s Forge!`);
+      }
+    }
+
+    if (e.kind === 'boss_matriarch' && !e.isRift) this.checkMillPurified(true);
+    else if (e.kind === 'boss_vaelen' && !e.isRift) this.checkThornwatchReclaimed(true);
+    else if (e.kind === 'boss_revenant' && !e.isRift) this.checkBarrowUnlocked(true);
+    else if (e.kind === 'boss_vesper' && !e.isRift) {
       this.story.vesperDefeated = true;
       this.audio.playQuestChime();
       this.showBossBark('Vesper falls... Approach the Cracked Furnace-Heart (112, 88) to decide the valley’s fate.');
@@ -2918,7 +3001,8 @@ export class KindlefellGame {
           this.npcSiegeCooldowns.set(npc.id, 1.55);
           const ang = Math.atan2(raider.y - npc.y, raider.x - npc.x);
           this.slashes.push({ x: npc.x, y: npc.y, angle: ang, arc: 2.0, radius: 2.6, color: '#ff9c2a', life: 0.2, maxLife: 0.2 });
-          damageEnemy(ctx, raider, 22, 42, 'fire', Math.cos(ang) * 4.5, Math.sin(ang) * 4.5, null);
+          const npcMult = 1 + Math.max(0, (this.inventory.hearthLevel ?? 1) - 1) * 0.35;
+          damageEnemy(ctx, raider, Math.round(22 * npcMult), Math.round(42 * npcMult), 'fire', Math.cos(ang) * 4.5, Math.sin(ang) * 4.5, null);
           this.audio.playGuardClank(stereoPan(ctx, npc.x, npc.y));
           spawnBurstParticles(this.particles, raider.x, raider.y, '#ff9c2a', 10, 2.4, true);
         }
@@ -3020,25 +3104,62 @@ export class KindlefellGame {
       p.hp = p.maxHp;
     });
     this.snapCameraToPlayers();
+
+    // Roll 1-2 live Hades/Diablo Rift Mutators for this Depth!
+    const allMuts: RiftMutatorId[] = ['mut_storm_squall', 'mut_oil_seep', 'mut_volatile', 'mut_ash_haste'];
+    const mutCount = depth >= 3 ? 2 : 1;
+    const chosen: RiftMutatorId[] = [];
+    for (let m = 0; m < mutCount; m++) {
+      chosen.push(allMuts[(depth + m * 2) % allMuts.length]);
+    }
+    this.activeRiftMutators = chosen;
+    const chem = this.makeCombatContext().chem;
+    if (chosen.includes('mut_storm_squall')) {
+      for (const [hx, hy] of [[21, 101], [27, 101], [24, 105]]) spawnHazard(chem, hx, hy, 2.3, 'water', 28, -1);
+    }
+    if (chosen.includes('mut_oil_seep')) {
+      for (const [hx, hy] of [[21, 104], [27, 104]]) spawnHazard(chem, hx, hy, 2.1, 'oil', 28, -1);
+    }
+
     const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'cinder_golem', 'ash_slinger'] as const;
+    const affixes: Array<'molten' | 'frost_warded' | 'storm_linked'> = ['molten', 'frost_warded', 'storm_linked'];
+    const hasteMult = chosen.includes('mut_ash_haste') ? 1.18 : 1.0;
     const count = 4 + depth;
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count;
-      this.world.enemies.push(
-        createEnemy(pool[i % pool.length], 24 + Math.cos(a) * 6, 102 + Math.sin(a) * 6, `sq_rift_${depth}`, {
-          isRift: true,
-          scale: 1 + depth * 0.22,
-        })
-      );
+      const en = createEnemy(pool[i % pool.length], 24 + Math.cos(a) * 6, 102 + Math.sin(a) * 6, `sq_rift_${depth}`, {
+        isRift: true,
+        scale: 1 + depth * 0.22,
+      });
+      en.speed *= hasteMult;
+      if (i < 2) {
+        const aff = affixes[(depth + i) % affixes.length];
+        en.eliteAffix = aff;
+        en.maxHp = Math.round(en.maxHp * 1.32);
+        en.hp = en.maxHp;
+        const prefix = aff === 'molten' ? 'Molten' : aff === 'frost_warded' ? 'Frost-Warded' : 'Storm-Linked';
+        en.name = `${prefix} ${en.name}`;
+      }
+      this.world.enemies.push(en);
     }
     if (depth % 3 === 0) {
-      const overlord = createEnemy('cinder_golem', 24, 104, `sq_rift_boss_${depth}`, { isRift: true, scale: 1.55 + depth * 0.15 });
-      overlord.name = `Rift Overlord (Depth ${depth})`;
+      // Rotate Empowered Multi-Phase Rift Echoes of ALL 4 bespoke chapter bosses!
+      const echoKinds: Array<{ kind: EnemyEntity['kind']; label: string }> = [
+        { kind: 'boss_matriarch', label: 'Rift Echo: Mire-Matriarch' },
+        { kind: 'boss_vaelen', label: 'Rift Echo: Captain Vaelen' },
+        { kind: 'boss_revenant', label: 'Rift Echo: Barrow Revenant' },
+        { kind: 'boss_vesper', label: 'Rift Echo: Architect Vesper' },
+      ];
+      const pick = echoKinds[(Math.floor(depth / 3) - 1) % echoKinds.length];
+      const overlord = createEnemy(pick.kind, 24, 104, `sq_rift_boss_${depth}`, { isRift: true, scale: 1.18 + depth * 0.12 });
+      overlord.name = `${pick.label} (D${depth})`;
       overlord.isBoss = true;
+      overlord.speed *= hasteMult;
       this.world.enemies.push(overlord);
     }
+    const mutLabels = chosen.map((id) => RIFT_MUTATORS[id].name).join(' · ');
     this.audio.playWarHorn();
-    this.showToast(`ASHEN RIFT DEPTH ${depth} UNSEALED!`);
+    this.showToast(`ASHEN RIFT DEPTH ${depth} — ${mutLabels}!`);
   }
 
   completeChapterOne(choice: 'rekindle' | 'cinder_crown'): void {
@@ -3161,6 +3282,7 @@ export class KindlefellGame {
       reducedFlash: this.settings.reducedFlash,
       decals: this.decals,
       weaponUpgrades: this.inventory.weaponUpgrades,
+      hearthLevel: this.inventory.hearthLevel ?? 1,
       alpha: this.renderAlpha,
       currentBiome: biome,
       cameraX: camX,
@@ -3213,6 +3335,7 @@ export class KindlefellGame {
       hearthMaxHp: this.hearthMaxHp,
       raidersRemaining: this.story.siegeActive ? this.world.enemies.filter((e) => e.isRaider && e.hp > 0).length : undefined,
       activeRiftBoons: this.activeRiftBoons,
+      activeRiftMutators: this.activeRiftMutators,
       pendingRiftDraft: this.pendingRiftDraft,
       inventory: this.inventory,
       story: this.story,
