@@ -193,3 +193,24 @@ canvas.bordered{border:1px solid #151223}
  .sheet.controls .bindingGrid{grid-column:1;grid-row:2/4}
  .sheet.controls nav{display:grid;grid-template-columns:1fr 1fr;column-gap:1.5em;margin-top:1em}
 }
+/* Reserve the middle of a shared camera for the party and warning marks. */
+#hud.multi .vital{font-size:clamp(12px,1.12vw,25px)}
+#hud.multi:not(.split) .vital:nth-child(n+3){position:absolute;right:0;top:3em;background:linear-gradient(260deg,#071124ed 68%,#08152800)}
+#hud.multi:not(.split) .vital:nth-child(4){top:6.5em}
+#hud.multi .roster{gap:.2rem}
+@media(max-width:1100px){
+ #hud.multi #area{display:none}
+ #hud.multi #objective,#hud.multi #boss{max-width:46vw;white-space:normal;padding-inline:1em;font-size:14px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #hud.multi .vital{font-size:11px;padding-block:.22em}
+ #hud.multi .vital .badge{width:2em;height:2em}
+ #hud.multi #objective,#hud.multi #boss{font-size:12px}
+ #hud.multi .vital:nth-child(n+3){top:2.5em}
+ #hud.multi:not(.split) .vital:nth-child(4){top:5.6em}
+ #hud.multi #hints{bottom:1vh;padding-block:.15em;gap:.15em}
+}
+@media(max-width:660px) and (orientation:portrait){
+ #hud.multi:not(.split) .vital:nth-child(n+3){position:static;background:linear-gradient(100deg,#071124ed 68%,#08152800)}
+ #hud.multi #objective,#hud.multi #boss{font-size:11px}
+}

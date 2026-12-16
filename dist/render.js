@@ -124,6 +124,9 @@ function pier(g,x,y){
    }
  }
 }
+// The shared camera leaves room above a keeper's head and below their
+// feet for the controls. Portrait has more vertical space to spare.
+const span=n=>innerHeight>innerWidth?.55:n>2?.39:.51
 export class View{
  constructor(canvas){
    this.canvas=canvas;this.others=[];this.split=false;this.columns=1;this.rows=1
@@ -178,9 +181,9 @@ export class View{
    const local=ids.map(i=>s.players[i]).filter(Boolean)
    const width=innerWidth/innerHeight,h=clamp(570/width,304,510)/opt.zoom
    const w=Math.max(292,h*width)
-   const limit=this.split?1.02:1.38
+   const limit=this.split?1.04:1.34
    const split=local.length>1&&local.some(a=>local.some(b=>
-      Math.abs(a.x-b.x)+110>w*limit||Math.abs(a.y-b.y)*Y+140>Math.max(h,w/width)*limit))
+      Math.abs(a.x-b.x)+110>w*limit||(Math.abs(a.y-b.y)*Y+44)>Math.max(h,w/width)*limit*span(local.length)))
    this.layout(split?local.length:1)
    if(!split){this.frames=null;this.draw(s,ids,dt,opt);return}
    this.frames={}
@@ -210,11 +213,12 @@ export class View{
    if(w<292){w=292;h=w/wide}
    let x0=a.x,x1=a.x,y0=a.y,y1=a.y
    for(let b of local){x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);y0=Math.min(y0,b.y);y1=Math.max(y1,b.y)}
-   const scale=clamp(Math.max((x1-x0+110)/w,((y1-y0)*Y+140)/h),1,1.75)
+   const vertical=local.length>1?((y1-y0)*Y+44)/span(local.length):0
+   const scale=clamp(Math.max((x1-x0+110)/w,vertical/h),1,1.75)
    this.scale=Math.max(scale,(this.scale||1)-dt*.4)
    w=round(w*this.scale);h=round(h*this.scale)
    if(c.width!==w||c.height!==h){c.width=w;c.height=h;g.imageSmoothingEnabled=false}
-   const cx=(x0+x1)/2,cy=(y0+y1)*.5*Y-8
+   const cx=(x0+x1)/2,cy=(y0+y1)*.5*Y-(local.length>1?h*.078:8)
    const follow=!this.init||Math.hypot(this.cx-cx,this.cy-cy)>260?1:1-Math.exp(-dt*15)
    this.init=true
    this.cx+=(cx-this.cx)*follow;this.cy+=(cy-this.cy)*follow

@@ -70,10 +70,25 @@ export class Hud{
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
    guide.hidden=view.split||Math.hypot(dx,dy)<134||boss&&!pin||p.won&&p.lantern&&!below(a)&&!pin
    if(!guide.hidden){
-     const l=Math.min(.42*innerWidth/(Math.abs(Math.cos(r))||.001),.31*innerHeight/(Math.abs(Math.sin(r))||.001))
-     guide.style.left=50+l*Math.cos(r)/innerWidth*100+'%'
-     guide.style.top=50+l*Math.sin(r)/innerHeight*100+'%'
-     guide.style.transform='translate(-50%,-50%) rotate('+r+'rad)'
+     const shape=[innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
+     if(shape!==this.shape){
+       this.shape=shape
+       this.panels=[...this.el.querySelectorAll('.vital,#objective,#boss,#tools,#area,#hints,#prompt,.otherPrompt')].map(el=>el.getBoundingClientRect()).filter(b=>b.width&&b.height)
+       this.inset=Math.max(guide.offsetWidth,guide.offsetHeight)*.75+3
+     }
+     const u=Math.cos(r),v=Math.sin(r)
+     let length=Math.min(.42*innerWidth/(Math.abs(u)||.001),.31*innerHeight/(Math.abs(v)||.001))
+     const margin=this.inset
+     let x,y
+     for(;length>Math.min(innerWidth,innerHeight)*.17;length-=8){
+       x=innerWidth/2+length*u;y=innerHeight/2+length*v
+       if(!this.panels.some(b=>x+margin>b.left&&x-margin<b.right&&y+margin>b.top&&y-margin<b.bottom))break
+     }
+     guide.hidden=length<=Math.min(innerWidth,innerHeight)*.17
+     if(!guide.hidden){
+       guide.style.left=x+'px';guide.style.top=y+'px'
+       guide.style.transform='translate(-50%,-50%) rotate('+r+'rad)'
+     }
    }
  }
 }

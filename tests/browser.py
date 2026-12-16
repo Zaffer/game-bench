@@ -15,7 +15,7 @@ def connect(w=1280,h=720,mobile=False,debug=False):
  if debug:
   def hook(route):
    response=route.fetch()
-   route.fulfill(response=response,body=response.text()+'\nwindow.testing={get s(){return s},get screen(){return screen},view,controls,crew,sendAction,resume,begin,action,tick,nav,events,settings,together,forge,pause,pack,ending,signal,map,help,title,save,opt};')
+   route.fulfill(response=response,body=response.text()+'\nwindow.testing={get s(){return s},get screen(){return screen},view,hud,controls,crew,sendAction,resume,begin,action,tick,nav,events,settings,together,forge,pause,pack,ending,signal,map,help,title,save,opt};')
   page.route('**/main.js',hook)
  page.goto(BASE)
  page.wait_for_selector('#mainMenu button')

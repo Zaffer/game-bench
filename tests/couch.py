@@ -26,7 +26,7 @@ p.wait_for_function('testing.view.split',timeout=10000)
 for key in ['w','a','ArrowUp','ArrowRight']:p.keyboard.up(key)
 snap(p,'separate',650)
 a,b=status()['players']
-assert a['x']<-250 and b['x']>250
+assert a["x"]<-150 and b["x"]>180
 def panelcount(n):
  assert p.locator('canvas.bordered:visible').count()==n
  assert p.evaluate('''()=>[testing.view,...testing.view.others].every((v,i)=>v.canvas.hidden||
