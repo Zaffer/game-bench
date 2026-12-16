@@ -94,6 +94,7 @@ export interface PlayerEntity {
     el: ElementType;
     radius: number;
     bleed?: boolean;
+    breaksGuard?: boolean;
     kb: number;
     hitIds: Set<string>;
   } | null;
@@ -347,6 +348,8 @@ export interface Projectile {
   color: string;
   pierce: number;
   reflectable: boolean;
+  breaksGuard?: boolean;
+  isOilKeg?: boolean;
   hitIds: Set<string>;
 }
 
@@ -384,6 +387,16 @@ export interface SlashArcVfx {
   angle: number;
   arc: number;
   radius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface LightningArcVfx {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
   color: string;
   life: number;
   maxLife: number;

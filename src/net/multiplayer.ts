@@ -61,10 +61,13 @@ export type NetDefenseDelta = {
 };
 
 export type NetHazardDelta = {
+  id: string;
   x: number;
   y: number;
   radius: number;
   kind: string;
+  team: number;
+  life: number;
 };
 
 export type NetProjectileDelta = {

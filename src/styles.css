@@ -495,7 +495,7 @@ body.modal-open #hud-root {
 }
 
 .modal-body {
-  padding: 12px 14px;
+  padding: 12px 14px 16px;
   overflow-y: auto;
   touch-action: pan-y;
   display: flex;
@@ -1130,7 +1130,7 @@ body.colorblind-mode .sigil-cell.owner-1 {
 .touch-quick-pills {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
-  bottom: 146px;
+  bottom: 152px;
   display: flex;
   gap: 5px;
   pointer-events: auto;
@@ -1236,12 +1236,12 @@ body.colorblind-mode .sigil-cell.owner-1 {
 @media (min-width: 1920px) {
   .hud-top-bar,
   .hud-bottom-bar {
-    max-width: 1840px;
+    max-width: 1760px;
     margin-left: auto;
     margin-right: auto;
   }
   #story-complete-banner {
-    right: max(10px, calc(50% - 910px));
+    right: max(10px, calc(50% - 870px));
     bottom: 50px;
   }
 }

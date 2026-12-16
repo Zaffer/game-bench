@@ -155,6 +155,7 @@ export interface UISnapshot {
   interactPill: { x: number; y: number; text: string } | null;
   fps: number;
   tiles: TileKind[];
+  exploredChunks?: Set<number>;
   landmarks: WorldLandmark[];
 }
 
@@ -379,10 +380,11 @@ export class GameUI {
       }
     }
 
+    const ripeFarmCount = snap.modal === 'cook' ? snap.farmPlots.filter((pl) => pl.growth >= 1).length : 0;
     const modalKey =
       snap.modal === null
         ? 'none'
-        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.net.statusText}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
+        : `${snap.modal}|${snap.hasSave}|${snap.players.length}|${snap.selectedForgeSlot}|${snap.inventory.embers}|${snap.inventory.iron}|${snap.inventory.wood}|${snap.inventory.sunberry}|${snap.inventory.hearthLevel ?? 1}|${snap.players[snap.selectedForgeSlot]?.relic ?? ''}|${snap.inventory.collectedCards.length}|${snap.cardDeck.join(',')}|${snap.story.storyCompleted}|${snap.story.endingChoice}|${snap.net.statusText}|${ripeFarmCount}|${snap.cardMatch ? `${snap.cardMatch.turn}:${snap.cardMatch.selectedHandIdx}:${snap.cardMatch.finished}:${snap.cardMatch.lastComboText}` : ''}|${snap.petBattle ? `${snap.petBattle.turn}:${snap.petBattle.petHp}:${snap.petBattle.rival.hp}:${snap.petBattle.finished}:${snap.petBattle.awaitingNextBout ? 1 : 0}:${snap.petBattle.awaitingForcedSwitch ? 1 : 0}` : ''}|${snap.selectedDefenseNodeId ?? ''}`;
 
     if (modalKey !== this.lastModalKey) {
       this.lastModalKey = modalKey;
@@ -536,7 +538,7 @@ export class GameUI {
           : '';
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">${snap.activeBoss.name}${snap.activeBoss.phase === 2 ? ' · PHASE II' : ''} ${bossStatusPill}</div>
+          <div class="hud-boss-name">${snap.activeBoss.phase === 2 ? '<span style="color:#ff9c2a">✦</span> ' : ''}${snap.activeBoss.name} ${bossStatusPill}</div>
           <div class="vial-track" style="height:10px;margin-bottom:2px"><div class="vial-fill vial-hp" style="width:${hpPct}%"></div></div>
           <div class="vial-track" style="height:4px"><div class="vial-fill vial-poise" style="width:${poisePct}%"></div></div>
           ${mutPillsHtml}
@@ -652,20 +654,20 @@ export class GameUI {
 
     let bottomHint = getDiegeticHint(snap.story);
     if (snap.pvp.active) {
-      bottomHint = 'CRUCIBLE DUEL — Use stone pillars to block bolts, detonate oil barrels, and time directional Parries!';
+      bottomHint = 'CRUCIBLE RING — Stone pillars block bolts, oil kegs turn the tide, and timed Parries claim the initiative.';
     } else if (snap.activeBoss) {
       if (snap.activeBoss.isRift) {
-        bottomHint = 'RIFT ECHO — Empowered multi-phase Echo! Exploit active Rift Mutators & vanquish all Rift foes to draft an Ember Boon!';
+        bottomHint = 'ASHEN RIFT ECHO — Volatile frontier currents surge through the Barrow; quell every Echo to claim an Ember Boon.';
       } else {
         const bk = snap.activeBoss.kind;
         bottomHint =
           bk === 'boss_matriarch'
-            ? 'MIRE-MATRIARCH — Turn the 3 aqueduct sluice valves to strip Silt Armor; dodge green Silt Dive rings!'
+            ? 'THE FLOODED MILL — Three jammed aqueduct valves still feed the black silt coating the Matriarch’s shell.'
             : bk === 'boss_vaelen'
-              ? 'CAPTAIN VAELEN — Bait his Charge into bastion walls to stagger; break his golden Parry Stance with Heavy Charge!'
+              ? 'THORNWATCH KEEP — Vaelen’s heavy bull-charge rattles stone walls, and only a heavy blow cracks his raised guard.'
               : bk === 'boss_revenant'
-                ? 'BARROW REVENANT — Light all 3 Ward Braziers to dispel Spectral Veil; dash clear of Frost-Pillar rings!'
-                : 'ARCHITECT VESPER — Dodge the Furnace Beam; quench his Phase II Overheated Shield with Frost or Water!';
+                ? 'WHISPERING BARROW — Three unlit ward braziers ring the cairn; fire weakens the frost-bound shroud.'
+                : 'THE SUNKEN KILN — Stone cooling cisterns hiss beside the caldera floor, steaming against Vesper’s molten shell.';
       }
     }
     const hintEl = this.hudRoot.querySelector<HTMLElement>('#hud-bottom-hint');
@@ -2193,9 +2195,19 @@ export class GameUI {
       palisade: '#593c28',
     };
 
+    const charted = snap.exploredChunks;
     for (let y = 0; y < 128; y++) {
+      const cy = y >> 3;
       for (let x = 0; x < 128; x++) {
-        ctx.fillStyle = colors[snap.tiles[y * 128 + x]] ?? '#7d8a5c';
+        const cx = x >> 3;
+        const isCharted = !charted || snap.story.storyCompleted || charted.has(cy * 16 + cx);
+        if (!isCharted) {
+          // Aged frontier charcoal parchment (uncharted wilderness until explored!)
+          const grain = ((x * 13 + y * 29) & 7) === 0;
+          ctx.fillStyle = grain ? '#3e332c' : '#352b25';
+        } else {
+          ctx.fillStyle = colors[snap.tiles[y * 128 + x]] ?? '#7d8a5c';
+        }
         ctx.fillRect(x * s, y * s, s, s);
       }
     }

@@ -6,6 +6,7 @@ import type {
   EnemyEntity,
   FarmPlot,
   FloatingText,
+  LightningArcVfx,
   LootDrop,
   NPCEntity,
   Particle,
@@ -38,6 +39,7 @@ export interface RenderState {
   hazards: SurfaceHazard[];
   particles: Particle[];
   slashes: SlashArcVfx[];
+  lightningArcs?: LightningArcVfx[];
   texts: FloatingText[];
   loots: LootDrop[];
   landmarks: WorldLandmark[];
@@ -384,14 +386,17 @@ export class IsoRenderer {
                 : h.kind === 'steam'
                   ? '#ffffff'
                   : '#6cb8d4';
-      // Pixel-stepped isometric ground bed
+      // Pixel-stepped isometric ground bed (wispy translucent vapor for steam — ZERO opaque white ellipses!)
+      if (h.kind === 'steam') sctx.globalAlpha = fade * 0.34;
       for (let dy = -ry; dy <= ry; dy += step) {
+        if (h.kind === 'steam' && Math.abs(dy) % 4 === 2) continue;
         const span = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / Math.max(1, ry * ry))));
         if (span <= 0) continue;
         const jag = ((Math.abs(dy * 7 + Math.round(h.x * 13)) % 3) - 1) * 2;
         sctx.fillStyle = baseCol;
         sctx.fillRect(sx - span + jag, sy + dy, Math.max(2, span * 2 - jag), step);
       }
+      if (h.kind === 'steam') sctx.globalAlpha = fade * 0.56;
       // Animated pixel details per element
       const count = Math.max(4, Math.min(9, Math.round(rx * 0.36)));
       for (let k = 0; k < count; k++) {
@@ -721,26 +726,24 @@ export class IsoRenderer {
         lights.push({ sx, sy: sy - 14, radius: 38, color: '#ffe27a', intensity: 0.54 + Math.sin(st.time * 4.5 + pr.x) * 0.16 });
       }
       const shadowR = pr.kind === 'cottage' ? 30 : pr.kind === 'hearth' ? 24 : pr.kind === 'secret_wall' ? 14 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
-      const isTallProp =
-        pr.kind === 'obelisk' ||
-        pr.kind === 'cottage' ||
-        pr.kind === 'waterwheel' ||
-        pr.kind === 'gatehouse' ||
-        pr.kind === 'cairn' ||
-        pr.kind === 'furnace' ||
-        pr.kind === 'birch0' ||
-        pr.kind === 'birch1' ||
-        pr.kind === 'pine' ||
-        pr.kind === 'ashtree';
+      const tallHeight =
+        pr.kind === 'obelisk' || pr.kind === 'cairn'
+          ? 34
+          : pr.kind === 'birch0' || pr.kind === 'birch1' || pr.kind === 'pine' || pr.kind === 'ashtree'
+            ? 46
+            : pr.kind === 'cottage' || pr.kind === 'waterwheel' || pr.kind === 'gatehouse' || pr.kind === 'furnace'
+              ? 62
+              : 0;
+      const tallHalfW = pr.kind === 'obelisk' || pr.kind === 'cairn' ? 14 : pr.kind === 'cottage' || pr.kind === 'gatehouse' ? 30 : 20;
       let occludesActor = false;
-      if (isTallProp) {
+      if (tallHeight > 0) {
         const pDepth = pr.x + pr.y;
         const checkBehind = (ax: number, ay: number) => {
-          if (ax + ay >= pDepth - 0.1) return false;
+          if (ax + ay >= pDepth - 0.15) return false;
           const ap = worldToIso(ax, ay);
           const asx = ap.x + ox;
           const asy = ap.y + oy;
-          return Math.abs(asx - sx) < 24 && sy - asy > -4 && sy - asy < 58;
+          return Math.abs(asx - sx) < tallHalfW && sy - asy > 2 && sy - asy < tallHeight;
         };
         occludesActor =
           st.players.some((pl) => checkBehind(pl.x, pl.y)) ||
@@ -1181,18 +1184,55 @@ export class IsoRenderer {
       ectx.restore();
     }
 
-    // 6. Crisp Pixel-Stepped Glowing Projectiles with velocity trails (ZERO smooth vector mixels!)
+    // 6. Crisp Pixel-Stepped Glowing Projectiles + Launched Spinning Oil Kegs + Jagged Electric Chain Bolts!
     for (const pr of st.projectiles) {
       const p = worldToIso(pr.x, pr.y);
       const prev = worldToIso(pr.x - pr.vx * 0.04, pr.y - pr.vy * 0.04);
       const sx = Math.round(p.x + ox);
       const sy = Math.round(p.y + oy - 12);
+      if (pr.isOilKeg) {
+        this.drawContactShadow(sctx, sx, Math.round(p.y + oy), 8, 4);
+        const hop = Math.round(Math.abs(Math.sin(st.time * 18)) * 5);
+        this.drawSprite(sctx, 'prop_oilbarrel', sx, Math.round(p.y + oy) - hop);
+        continue;
+      }
       this.drawPixelLine(sctx, Math.round(prev.x + ox), Math.round(prev.y + oy - 12), sx, sy, pr.color, 2, false);
       sctx.fillStyle = '#ffffff';
       sctx.fillRect(sx - 2, sy - 2, 4, 4);
       ectx.fillStyle = pr.color;
       ectx.fillRect(sx - 3, sy - 3, 6, 6);
       lights.push({ sx, sy, radius: 24, color: pr.color, intensity: 0.52 });
+    }
+
+    if (st.lightningArcs) {
+      for (const arc of st.lightningArcs) {
+        const a1 = worldToIso(arc.x1, arc.y1);
+        const a2 = worldToIso(arc.x2, arc.y2);
+        const x1 = Math.round(a1.x + ox);
+        const y1 = Math.round(a1.y + oy - 14);
+        const x2 = Math.round(a2.x + ox);
+        const y2 = Math.round(a2.y + oy - 14);
+        const segs = 5;
+        let lx = x1;
+        let ly = y1;
+        const fadeA = clamp(arc.life / arc.maxLife, 0, 1);
+        sctx.save();
+        ectx.save();
+        sctx.globalAlpha = fadeA;
+        ectx.globalAlpha = fadeA;
+        for (let s = 1; s <= segs; s++) {
+          const t = s / segs;
+          const j = s < segs ? (((Math.floor(st.time * 40) + s * 17) % 9) - 4) * 1.5 : 0;
+          const nx = Math.round(lerp(x1, x2, t) + j);
+          const ny = Math.round(lerp(y1, y2, t) - j * 0.6);
+          this.drawPixelLine(sctx, lx, ly, nx, ny, '#ffffff', 1, false);
+          this.drawPixelLine(ectx, lx, ly, nx, ny, arc.color, 2, false);
+          lx = nx;
+          ly = ny;
+        }
+        sctx.restore();
+        ectx.restore();
+      }
     }
 
     // 7. Particles
@@ -1281,20 +1321,24 @@ export class IsoRenderer {
         ctx.fillRect(isoX + ((mh >> 5) % 9) - 4, isoY + ((mh >> 9) % 5) - 2, 4, 1);
       }
       if (nN !== 'magma') {
-        drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY - 1, '#261e2e', 2, 3, 2);
-        drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 1);
+        drawPixelEdge(isoX, isoY - 9, isoX + 16, isoY - 1, '#312738', 2, 3, 2);
+        drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, '#1c1522', 2, 3, 2);
+        drawPixelEdge(isoX + 1, isoY - 6, isoX + 14, isoY + 1, glow, 3, 2, 1);
       }
       if (nW !== 'magma') {
-        drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY - 1, '#261e2e', 2, 3, 2);
-        drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 1);
+        drawPixelEdge(isoX, isoY - 9, isoX - 16, isoY - 1, '#312738', 2, 3, 2);
+        drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, '#1c1522', 2, 3, 2);
+        drawPixelEdge(isoX - 1, isoY - 6, isoX - 14, isoY + 1, glow, 3, 2, 1);
       }
       if (nS !== 'magma') {
-        drawPixelEdge(isoX - 16, isoY + 1, isoX, isoY + 8, '#261e2e', 2, 3, 2);
-        drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#751f14', 3, 2, 1);
+        drawPixelEdge(isoX - 16, isoY + 2, isoX, isoY + 9, '#312738', 2, 3, 2);
+        drawPixelEdge(isoX - 15, isoY + 1, isoX, isoY + 8, '#1c1522', 2, 3, 2);
+        drawPixelEdge(isoX - 14, isoY, isoX, isoY + 7, '#8f2514', 3, 2, 1);
       }
       if (nE !== 'magma') {
-        drawPixelEdge(isoX + 16, isoY + 1, isoX, isoY + 8, '#261e2e', 2, 3, 2);
-        drawPixelEdge(isoX + 15, isoY, isoX, isoY + 7, '#751f14', 3, 2, 1);
+        drawPixelEdge(isoX + 16, isoY + 2, isoX, isoY + 9, '#312738', 2, 3, 2);
+        drawPixelEdge(isoX + 15, isoY + 1, isoX, isoY + 8, '#1c1522', 2, 3, 2);
+        drawPixelEdge(isoX + 14, isoY, isoX, isoY + 7, '#8f2514', 3, 2, 1);
       }
       return;
     }
@@ -1826,7 +1870,7 @@ export class IsoRenderer {
       ctx.font = `700 ${Math.round(11 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
       for (const npc of st.npcs) {
-        if (dist(p0.x, p0.y, npc.x, npc.y) >= 6.2) continue;
+        if (!st.players.some((pl) => dist(pl.x, pl.y, npc.x, npc.y) < 6.2)) continue;
         const p = worldToIso(npc.x, npc.y);
         const nx = toScreenX(p.x + ox);
         const ny = toScreenY(p.y + oy - 40);
@@ -2026,9 +2070,11 @@ export class IsoRenderer {
     const hasTopBossHud = st.pvpActive || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 18);
     const centerTopSafe = (hasTopBossHud && st.hasActiveToast ? 142 : hasTopBossHud || st.hasActiveToast ? 94 : 52) * dpr;
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
-    for (const ft of st.texts) {
+    // Prioritize big reaction/parry callouts first so damage numbers gracefully step aside around them!
+    const orderedTexts = [...st.texts].sort((a, b) => (b.scale > 1.05 ? 1 : 0) - (a.scale > 1.05 ? 1 : 0));
+    for (const ft of orderedTexts) {
       const p = worldToIso(ft.x, ft.y);
-      const sx = toScreenX(p.x + ox);
+      let sx = toScreenX(p.x + ox);
       const rawSy = toScreenY(p.y + oy - 44 - (1 - ft.life / ft.maxLife) * 14);
       // Reject off-screen floating combat texts BEFORE clamping so distant burn ticks NEVER leak onto viewport borders!
       if (sx < -60 * dpr || sx > cw + 60 * dpr || rawSy < -12 * dpr || rawSy > ch + 12 * dpr) continue;
@@ -2038,7 +2084,7 @@ export class IsoRenderer {
       const inCenterHudBand = Math.abs(sx - cw * 0.5) < 280 * dpr;
       const minY = inCenterHudBand ? centerTopSafe : 52 * dpr;
       if (sy < minY) sy = minY;
-      // Monotonic de-stacking (never oscillates between two neighbors at the top safe ceiling!)
+      // Monotonic de-stacking with horizontal stagger fallback so dense bursts NEVER collide!
       const stepDir = sy <= minY + 26 * dpr ? 1 : -1;
       let tries = 0;
       while (tries < 6) {
@@ -2046,7 +2092,11 @@ export class IsoRenderer {
           (prev) => Math.abs(sx - prev.x) < (tw + prev.w) * 0.5 + 12 * dpr && Math.abs(sy - prev.y) < 22 * dpr
         );
         if (!hit) break;
-        sy = hit.y + stepDir * 24 * dpr;
+        if (tries >= 3) {
+          sx += (tries % 2 === 0 ? 1 : -1) * 34 * dpr;
+        } else {
+          sy = hit.y + stepDir * 24 * dpr;
+        }
         tries++;
       }
       placedTexts.push({ x: sx, y: sy, w: tw });

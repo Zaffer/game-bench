@@ -111,8 +111,20 @@ export function createCardMatch(
     fillIdx++;
   }
 
-  const oppList = NAMED_DECKS[opponentName] ?? OPPONENT_DECKS[difficulty];
-  const p2Hand = oppList.map(getCardById);
+  let p2Hand: SigilCard[];
+  if (mode === 'local2p') {
+    // Fair balanced couch 2P draft: shuffle P2's 5-card hand from unlocked cards (prioritizing cards not in P1's hand!)
+    const p1Ids = new Set(p1Hand.map((c) => c.id));
+    const pool = [...uniqueOwned.filter((c) => !p1Ids.has(c.id)), ...uniqueOwned.filter((c) => p1Ids.has(c.id))];
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    p2Hand = [];
+    for (let i = 0; i < 5; i++) {
+      p2Hand.push(shuffled[i] ?? SIGIL_CARDS[(i + 5) % SIGIL_CARDS.length]);
+    }
+  } else {
+    const oppList = NAMED_DECKS[opponentName] ?? OPPONENT_DECKS[difficulty];
+    p2Hand = oppList.map(getCardById);
+  }
   // Randomize 3-4 elemental sigil tiles per match (true Triple Triad board variety!)
   const els: CardElement[] = ['fire', 'water', 'frost', 'blight'];
   const board: BoardCell[] = Array.from({ length: 9 }, () => ({

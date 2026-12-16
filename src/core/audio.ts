@@ -79,6 +79,7 @@ export class AudioEngine {
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private reverbSend: DelayNode | null = null;
+  private hallReverb: ConvolverNode | null = null;
   private ambBedGain: GainNode | null = null;
   private ambBedFilter: BiquadFilterNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
@@ -130,11 +131,11 @@ export class AudioEngine {
       this.sfxGain.gain.value = this.settings.sfxVolume;
       this.musicGain.gain.value = this.settings.musicVolume;
 
-      // Subtle atmospheric delay/echo warmth bus for music!
+      // Studio-grade procedural stereo ConvolverNode Hall/Valley Reverb + warm delay tap!
       this.reverbSend = this.ctx.createDelay(0.6);
       this.reverbSend.delayTime.value = 0.28;
       const fb = this.ctx.createGain();
-      fb.gain.value = 0.24;
+      fb.gain.value = 0.22;
       const wetFilt = this.ctx.createBiquadFilter();
       wetFilt.type = 'lowpass';
       wetFilt.frequency.value = 1400;
@@ -142,6 +143,31 @@ export class AudioEngine {
       wetFilt.connect(fb);
       fb.connect(this.reverbSend);
       wetFilt.connect(this.musicGain);
+
+      if (typeof this.ctx.createConvolver === 'function') {
+        const sr = this.ctx.sampleRate;
+        const irLen = Math.floor(sr * 1.15);
+        const irBuf = this.ctx.createBuffer(2, irLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = irBuf.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < irLen; i++) {
+            const t = i / irLen;
+            const env = Math.pow(1 - t, 2.8);
+            const raw = (Math.random() * 2 - 1) * env;
+            // Warm wooden-hall lowpass smoothing on tail
+            lp = lp * 0.72 + raw * 0.28;
+            data[i] = lp;
+          }
+        }
+        this.hallReverb = this.ctx.createConvolver();
+        this.hallReverb.buffer = irBuf;
+        const hallGain = this.ctx.createGain();
+        hallGain.gain.value = 0.22;
+        this.reverbSend.connect(this.hallReverb);
+        this.hallReverb.connect(hallGain);
+        hallGain.connect(this.musicGain);
+      }
 
       this.sfxGain.connect(this.masterGain);
       this.musicGain.connect(this.masterGain);
@@ -815,9 +841,34 @@ export class AudioEngine {
     this.playNoise(0.045, freq + Math.random() * 200, 'bandpass', surface === 'water' ? 0.1 : 0.055, pan);
   }
 
-  playPetHappy(): void {
-    this.playTone(520, 780, 0.12, 'sine', 0.22);
-    this.playTone(780, 1040, 0.14, 'triangle', 0.2, 0.09);
+  playPetVoice(species: 'fox' | 'toad' | 'owl' | 'pup', pan = 0): void {
+    if (species === 'fox') {
+      // Pippin: bright cheerful rising fox yip-yip!
+      this.playTone(620, 980, 0.085, 'triangle', 0.16, 0, pan);
+      this.playTone(740, 1180, 0.095, 'sine', 0.15, 0.08, pan);
+    } else if (species === 'toad') {
+      // Bramble: bubbly resonant garden frog ribbit!
+      this.playTone(170, 310, 0.09, 'sawtooth', 0.12, 0, pan);
+      this.playTone(230, 140, 0.11, 'triangle', 0.14, 0.085, pan);
+    } else if (species === 'owl') {
+      // Lumen: warm hollow midnight owl hoot!
+      this.playTone(460, 420, 0.14, 'sine', 0.16, 0, pan);
+      this.playTone(410, 330, 0.22, 'sine', 0.15, 0.15, pan);
+    } else {
+      // Tinder: sturdy playful pup double bark!
+      this.playTone(340, 210, 0.08, 'sawtooth', 0.15, 0, pan);
+      this.playNoise(0.055, 1100, 'bandpass', 0.1, pan);
+      this.playTone(380, 230, 0.09, 'sawtooth', 0.15, 0.1, pan);
+    }
+  }
+
+  playPetHappy(species?: 'fox' | 'toad' | 'owl' | 'pup', pan = 0): void {
+    if (species) {
+      this.playPetVoice(species, pan);
+      return;
+    }
+    this.playTone(520, 780, 0.12, 'sine', 0.22, 0, pan);
+    this.playTone(780, 1040, 0.14, 'triangle', 0.2, 0.09, pan);
   }
 
   playUiClick(): void {

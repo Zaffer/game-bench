@@ -4,6 +4,7 @@ import { dist } from '../core/math';
 import type {
   EnemyEntity,
   FloatingText,
+  LightningArcVfx,
   Particle,
   PlayerEntity,
   StatusEffects,
@@ -16,6 +17,7 @@ export interface ChemistryContext {
   tiles: TileKind[];
   hazards: SurfaceHazard[];
   particles: Particle[];
+  lightningArcs?: LightningArcVfx[];
   texts: FloatingText[];
   players: PlayerEntity[];
   enemies: EnemyEntity[];
@@ -38,7 +40,7 @@ export interface ChemistryContext {
     sourceTeam?: number,
     skipReaction?: boolean
   ) => void;
-  damagePlayer: (p: PlayerEntity, dmg: number, el: ElementType) => void;
+  damagePlayer: (p: PlayerEntity, dmg: number, el: ElementType, unparryable?: boolean) => void;
 }
 
 let hazardSeq = 1;
@@ -244,10 +246,16 @@ export function triggerArcLightning(
       });
     }
 
+    let prevX = originX;
+    let prevY = originY;
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || (team !== -1 && e.team === team)) continue;
       const d = dist(originX, originY, e.x, e.y);
       if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || d < 2.2)) {
+        // Spawn a jagged glowing pixel lightning bolt linking chained wet targets!
+        ctx.lightningArcs?.push({ x1: prevX, y1: prevY, x2: e.x, y2: e.y, color: '#96e8ff', life: 0.24, maxLife: 0.24 });
+        prevX = e.x;
+        prevY = e.y;
         // skipReaction = true prevents infinite wet->lightning->arc->wet recursion insta-kills!
         ctx.damageEnemy(e, Math.round(42 * reactMult), Math.round(48 * reactMult), 'lightning', 0, 0, team, true);
         e.status.shocked = Math.max(e.status.shocked, 2.2);
@@ -310,6 +318,11 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity, tea
 }
 
 function spawnSteam(ctx: ChemistryContext, x: number, y: number): void {
+  const existing = ctx.hazards.find((h) => h.kind === 'steam' && h.life > 1.8 && dist(h.x, h.y, x, y) < 2.6);
+  if (existing) {
+    existing.life = Math.max(existing.life, 4.0);
+    return;
+  }
   ctx.hazards.push({
     id: `hz_${hazardSeq++}`,
     x,
@@ -321,7 +334,9 @@ function spawnSteam(ctx: ChemistryContext, x: number, y: number): void {
     team: -1,
     tickTimer: 0,
   });
-  ctx.texts.push({ x, y: y - 0.4, text: 'STEAM CLOUD', color: '#dfe8f0', life: 0.85, maxLife: 0.85, scale: 0.95 });
+  if (!ctx.texts.some((t) => t.text === 'STEAM CLOUD' && dist(t.x, t.y, x, y) < 4.5 && t.life > 0.2)) {
+    ctx.texts.push({ x, y: y - 0.4, text: 'STEAM CLOUD', color: '#dfe8f0', life: 0.85, maxLife: 0.85, scale: 0.95 });
+  }
 }
 
 export function isTileWet(tiles: TileKind[], x: number, y: number): boolean {
@@ -461,12 +476,12 @@ export function updateHazards(ctx: ChemistryContext, dt: number): void {
       if (h.team !== -1 && p.team === h.team) continue;
       if (dist(h.x, h.y, p.x, p.y) <= h.radius + 0.35) {
         if (h.kind === 'fire') {
-          ctx.damagePlayer(p, 7, 'fire');
+          ctx.damagePlayer(p, 7, 'fire', true);
         } else if (h.kind === 'frost') {
-          ctx.damagePlayer(p, 4, 'frost');
+          ctx.damagePlayer(p, 4, 'frost', true);
           p.stamina = Math.max(0, p.stamina - 8);
         } else if (h.kind === 'thorns') {
-          ctx.damagePlayer(p, 5, 'none');
+          ctx.damagePlayer(p, 5, 'none', true);
         }
       }
     }

@@ -46,6 +46,7 @@ import type {
   EnemyEntity,
   FloatingText,
   InventoryState,
+  LightningArcVfx,
   LootDrop,
   Particle,
   PetEntity,
@@ -130,6 +131,7 @@ interface SaveFileV1 {
   activeRiftBoons?: string[];
   activeRiftMutators?: RiftMutatorId[];
   pendingRiftDraft?: string[] | null;
+  exploredChunks?: number[];
   dayPhase: number;
 }
 
@@ -155,6 +157,7 @@ export class KindlefellGame {
   private hazards: SurfaceHazard[] = [];
   private particles: Particle[] = [];
   private slashes: SlashArcVfx[] = [];
+  private lightningArcs: LightningArcVfx[] = [];
   private texts: FloatingText[] = [];
   private loots: LootDrop[] = [];
   private inventory: InventoryState;
@@ -212,6 +215,7 @@ export class KindlefellGame {
   private killedEnemyIds: string[] = [];
   private removedPropIds: string[] = [];
   private activatedPropIds = new Set<string>();
+  private exploredChunks = new Set<number>();
   private wayshrineCooldowns = new Map<string, number>();
   private npcSiegeCooldowns = new Map<string, number>();
   private petPettingCooldowns = new Map<string, number>();
@@ -235,6 +239,7 @@ export class KindlefellGame {
     this.story = createInitialStory();
     this.pets = createInitialPets();
     this.players = [createPlayer(0, 'Warden P1', 64, 67.5)];
+    this.seedInitialExploredChunks();
     this.hasSave = loadGamePayload<SaveFileV1>() !== null;
 
     this.net = new WebRTCMultiplayer(
@@ -341,11 +346,26 @@ export class KindlefellGame {
             hitIds: new Set(),
           });
         } else if (pkt.type === 'resource_grant' && !this.net.isHost) {
-          // Real delta currency/loot grant from Host (prevents infinite-spend refund exploits!)
+          // Real delta currency/loot & boss progression unlocks from Host!
           if (pkt.action === 'ember') this.inventory.embers += pkt.damage;
           else if (pkt.action === 'wood') this.inventory.wood += pkt.damage;
           else if (pkt.action === 'iron') this.inventory.iron += pkt.damage;
           else if (pkt.action === 'card' && pkt.targetId) this.inventory.collectedCards.push(pkt.targetId);
+          else if (pkt.action === 'weapon' && pkt.targetId && !this.inventory.unlockedWeapons.includes(pkt.targetId as WeaponId)) {
+            this.inventory.unlockedWeapons.push(pkt.targetId as WeaponId);
+            this.showToast(`★ Party Unlocked Weapon: ${WEAPONS[pkt.targetId as WeaponId]?.name ?? pkt.targetId}!`);
+          } else if (pkt.action === 'rune' && pkt.targetId && !this.inventory.unlockedRunes.includes(pkt.targetId as RuneId)) {
+            this.inventory.unlockedRunes.push(pkt.targetId as RuneId);
+            this.showToast(`★ Party Unlocked Rune: ${RUNES[pkt.targetId as RuneId]?.name ?? pkt.targetId}!`);
+          } else if (pkt.action === 'relic' && pkt.targetId) {
+            if (!this.inventory.unlockedRelics) this.inventory.unlockedRelics = [];
+            if (!this.inventory.unlockedRelics.includes(pkt.targetId as RelicId)) {
+              this.inventory.unlockedRelics.push(pkt.targetId as RelicId);
+              if (!this.players[0].relic) this.players[0].relic = pkt.targetId as RelicId;
+              this.audio.playRelicForge();
+              this.showToast(`★ PARTY BOSS RELIC: ${BOSS_RELICS[pkt.targetId as RelicId]?.name ?? pkt.targetId}!`);
+            }
+          }
         } else if (pkt.type === 'client_defense' && this.net.isHost) {
           if (pkt.action === 'upgrade') this.handleUpgradeDefense(pkt.targetId);
           else if (pkt.action === 'demolish') this.handleDemolishDefense(pkt.targetId);
@@ -385,6 +405,7 @@ export class KindlefellGame {
           p0.hp = p0.maxHp;
           p0.state = 'idle';
           this.snapCameraToPlayers();
+          this.revealFogAround(p0.x, p0.y);
           this.openModal(null);
           this.audio.playWarHorn();
           this.showToast(isCoopAiDuel ? 'ONLINE CO-OP CRUCIBLE DUEL — READY!' : 'ONLINE CRUCIBLE PVP — READY!');
@@ -606,21 +627,30 @@ export class KindlefellGame {
           }
         }
         if (worldPkt.hazards) {
+          const hostHzIds = new Set(worldPkt.hazards.map((hz) => hz.id));
           for (const hz of worldPkt.hazards) {
-            const exists = this.hazards.some((h) => h.kind === hz.kind && dist(h.x, h.y, hz.x, hz.y) < 1.2);
-            if (!exists) {
+            const existing = this.hazards.find((h) => h.id === hz.id);
+            if (existing) {
+              existing.life = hz.life;
+              existing.team = hz.team;
+              existing.radius = hz.radius;
+            } else {
               this.hazards.push({
-                id: `nhz_${Math.random().toString(36).slice(2, 7)}`,
+                id: hz.id,
                 x: hz.x,
                 y: hz.y,
                 radius: hz.radius,
                 kind: hz.kind as SurfaceHazard['kind'],
-                life: 1.6,
-                maxLife: 1.6,
-                team: -1,
+                life: hz.life,
+                maxLife: Math.max(1.6, hz.life),
+                team: hz.team,
                 tickTimer: 0,
               });
             }
+          }
+          // Prune detonated/expired Host hazards on Client immediately!
+          for (let i = this.hazards.length - 1; i >= 0; i--) {
+            if (!hostHzIds.has(this.hazards[i].id)) this.hazards.splice(i, 1);
           }
         }
       },
@@ -667,6 +697,7 @@ export class KindlefellGame {
             }
           });
           this.snapCameraToPlayers();
+          this.revealFogAround(x, y);
           this.openModal(null);
           this.showToast(`Fast-traveled to ${label}. (Rest at Hearthfire to restore HP & Flasks)`);
         },
@@ -1062,10 +1093,13 @@ export class KindlefellGame {
         stopPvp: () => this.endPvpMatch(),
         addLocalPlayer: () => this.addLocalCoopPlayer(),
         removeLastLocalPlayer: () => {
-          if (this.players.length > 1) {
-            this.players.pop();
-            this.selectedForgeSlot = Math.min(this.selectedForgeSlot, this.players.length - 1);
-            this.ui.invalidateModal();
+          for (let i = this.players.length - 1; i >= 1; i--) {
+            if (!this.players[i].isRemote) {
+              this.players.splice(i, 1);
+              this.selectedForgeSlot = Math.min(this.selectedForgeSlot, this.players.length - 1);
+              this.ui.invalidateModal();
+              break;
+            }
           }
         },
         toggleP2AiCompanion: () => {
@@ -1194,6 +1228,7 @@ export class KindlefellGame {
     this.hazards = [];
     this.particles = [];
     this.slashes = [];
+    this.lightningArcs = [];
     this.texts = [];
     this.loots = [];
     this.decals = [];
@@ -1204,6 +1239,7 @@ export class KindlefellGame {
     this.killedEnemyIds = [];
     this.removedPropIds = [];
     this.activatedPropIds.clear();
+    this.seedInitialExploredChunks();
     this.wayshrineCooldowns.clear();
     this.npcSiegeCooldowns.clear();
     this.petPettingCooldowns.clear();
@@ -1311,6 +1347,33 @@ export class KindlefellGame {
       return true;
     });
     this.snapCameraToPlayers();
+    this.exploredChunks.clear();
+    if (s.exploredChunks && s.exploredChunks.length > 0) {
+      for (const c of s.exploredChunks) this.exploredChunks.add(c);
+    } else {
+      this.seedInitialExploredChunks();
+    }
+    this.revealFogAround(p0.x, p0.y);
+  }
+
+  private seedInitialExploredChunks(): void {
+    this.exploredChunks.clear();
+    // Oakhaven valley heart & crossroads start charted on your parchment map
+    this.revealFogAround(64, 64, 2);
+  }
+
+  private revealFogAround(wx: number, wy: number, radiusChunks = 1): void {
+    const cx0 = clamp(Math.floor(wx) >> 3, 0, 15);
+    const cy0 = clamp(Math.floor(wy) >> 3, 0, 15);
+    for (let dy = -radiusChunks; dy <= radiusChunks; dy++) {
+      for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
+        const cx = cx0 + dx;
+        const cy = cy0 + dy;
+        if (cx >= 0 && cx < 16 && cy >= 0 && cy < 16) {
+          this.exploredChunks.add(cy * 16 + cx);
+        }
+      }
+    }
   }
 
   saveNow(silent = false): void {
@@ -1374,6 +1437,7 @@ export class KindlefellGame {
       activeRiftBoons: this.activeRiftBoons,
       activeRiftMutators: this.activeRiftMutators,
       pendingRiftDraft: this.pendingRiftDraft,
+      exploredChunks: Array.from(this.exploredChunks),
       dayPhase: Math.round(this.dayPhase * 1000) / 1000,
     };
     const res = saveGamePayload(payload);
@@ -1519,6 +1583,7 @@ export class KindlefellGame {
       tiles: this.world.tiles,
       hazards: this.hazards,
       particles: this.particles,
+      lightningArcs: this.lightningArcs,
       texts: this.texts,
       players: this.players,
       enemies: this.world.enemies,
@@ -1549,7 +1614,7 @@ export class KindlefellGame {
           sourceTeam
         );
       },
-      damagePlayer: (p, d, el) => damagePlayer(combat, p, d, el),
+      damagePlayer: (p, d, el, unparryable) => damagePlayer(combat, p, d, el, undefined, unparryable),
     };
     const combat: CombatContext = {
       tiles: this.world.tiles,
@@ -1964,6 +2029,7 @@ export class KindlefellGame {
       }
       const prevState = p.state;
       updatePlayer(ctx, p, inp, dt);
+      this.revealFogAround(p.x, p.y);
 
       if (this.net.connected && i === 0 && p.state === 'attack' && prevState !== 'attack' && !WEAPONS[p.loadout[p.weaponIndex]].ranged) {
         this.net.broadcastCombat({
@@ -2188,11 +2254,14 @@ export class KindlefellGame {
         maxHp: n.maxHp,
         level: n.level,
       }));
-      const hazards = this.hazards.slice(0, 16).map((h) => ({
+      const hazards = this.hazards.slice(0, 18).map((h) => ({
+        id: h.id,
         x: Math.round(h.x * 10) / 10,
         y: Math.round(h.y * 10) / 10,
         radius: Math.round(h.radius * 10) / 10,
         kind: h.kind,
+        team: h.team,
+        life: Math.round(h.life * 100) / 100,
       }));
       const projectiles = this.projectiles.slice(0, 16).map((pr) => ({
         id: pr.id,
@@ -2417,7 +2486,7 @@ export class KindlefellGame {
         if (pet) {
           pet.unlocked = true;
           pet.affection = Math.min(100, pet.affection + 25);
-          this.audio.playPetHappy();
+          this.audio.playPetHappy(pet.species);
           spawnBurstParticles(this.particles, pr.x, pr.y, '#ff94a8', 16, 2.4, true);
           this.showToast(`♥ Rescued ${pet.name}! Visit Pip's Pen (or press Journal → Hearth-Kin) to bring them along!`);
           this.saveNow(true);
@@ -2647,6 +2716,7 @@ export class KindlefellGame {
       if (!this.inventory.unlockedRelics.includes(droppedRelic)) {
         this.inventory.unlockedRelics.push(droppedRelic);
         if (!this.players[0].relic) this.players[0].relic = droppedRelic;
+        this.broadcastUnlock('relic', droppedRelic);
         this.audio.playRelicForge();
         this.showToast(`★ BOSS RELIC FORGED: ${BOSS_RELICS[droppedRelic].name}! Check Bram’s Forge!`);
       }
@@ -2672,13 +2742,19 @@ export class KindlefellGame {
       if (npc.id === 'npc_pip') return 'The Hearth-Kin haven’t stopped chirping since the Hearthfire flared gold!';
     } else if (this.story.siegeCleared) {
       if (npc.id === 'npc_bram') return 'Our palisades held the Ash-Tide! Now march east to the Sunken Kiln and face Vesper.';
-      if (npc.id === 'npc_mira') return 'The eastern Kiln gate is open. Pack Frost Oil—Vesper’s Phase II shield cracks under cold!';
+      if (npc.id === 'npc_mira') return 'The eastern Kiln gate is open. Pack Frost Oil—when Vesper overheats his hearth-plating, cold shatters it!';
     } else if (this.story.millPurified && npc.id === 'npc_pip') {
       return 'Clean creek water already has the Sun-Berries growing twice as fast! Did you free Tinder from the Mill cage?';
     } else if (this.story.thornwatchReclaimed && npc.id === 'npc_bram') {
       return 'Thornwatch timber & coal are rolling down the ridge again—my forge burns hotter than ever!';
     }
     return npc.lines[Math.floor(Math.random() * npc.lines.length)];
+  }
+
+  private broadcastUnlock(action: 'weapon' | 'rune' | 'relic', id: string): void {
+    if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+      this.net.broadcastCombat({ type: 'resource_grant', action, targetId: id, damage: 1, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+    }
   }
 
   private checkMillPurified(bossJustSlain = false): void {
@@ -2689,13 +2765,17 @@ export class KindlefellGame {
       let bonusNote = 'Unlocked Ember-Knives';
       if (!this.inventory.unlockedWeapons.includes('emberknives')) {
         this.inventory.unlockedWeapons.push('emberknives');
+        this.broadcastUnlock('weapon', 'emberknives');
       } else {
         const maxT = (this.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
         this.inventory.weaponUpgrades.emberknives = Math.min(maxT, (this.inventory.weaponUpgrades.emberknives ?? 0) + 1);
         this.inventory.embers += 35;
         bonusNote = 'Ember-Knives Master-Tempered (+1 Tier, +35🔥)';
       }
-      if (!this.inventory.unlockedRunes.includes('chain_spark')) this.inventory.unlockedRunes.push('chain_spark');
+      if (!this.inventory.unlockedRunes.includes('chain_spark')) {
+        this.inventory.unlockedRunes.push('chain_spark');
+        this.broadcastUnlock('rune', 'chain_spark');
+      }
       this.audio.playQuestChime();
       this.showToast(`FLOODED MILL PURIFIED! ${bonusNote} & Chain-Spark Rune — free Tinder from the Mill cage!`);
       this.saveNow(true);
@@ -2720,13 +2800,17 @@ export class KindlefellGame {
       let bonusNote = 'Claimed Warden Halberd';
       if (!this.inventory.unlockedWeapons.includes('halberd')) {
         this.inventory.unlockedWeapons.push('halberd');
+        this.broadcastUnlock('weapon', 'halberd');
       } else {
         const maxT = (this.inventory.hearthLevel ?? 1) >= 2 ? 4 : 3;
         this.inventory.weaponUpgrades.halberd = Math.min(maxT, (this.inventory.weaponUpgrades.halberd ?? 0) + 1);
         this.inventory.embers += 35;
         bonusNote = 'Warden Halberd Master-Tempered (+1 Tier, +35🔥)';
       }
-      if (!this.inventory.unlockedRunes.includes('vampiric_ember')) this.inventory.unlockedRunes.push('vampiric_ember');
+      if (!this.inventory.unlockedRunes.includes('vampiric_ember')) {
+        this.inventory.unlockedRunes.push('vampiric_ember');
+        this.broadcastUnlock('rune', 'vampiric_ember');
+      }
       this.audio.playQuestChime();
       this.showToast(`THORNWATCH RECLAIMED! ${bonusNote} — free Lumen from the Bastion cage nearby!`);
       this.saveNow(true);
@@ -2737,8 +2821,14 @@ export class KindlefellGame {
     const bossAlive = this.world.enemies.some((e) => e.kind === 'boss_revenant' && e.hp > 0);
     if (!this.story.barrowUnlocked && (!bossAlive || bossJustSlain)) {
       this.story.barrowUnlocked = true;
-      if (!this.inventory.unlockedRunes.includes('twin_echo')) this.inventory.unlockedRunes.push('twin_echo');
-      if (!this.inventory.unlockedRunes.includes('bramble_nova')) this.inventory.unlockedRunes.push('bramble_nova');
+      if (!this.inventory.unlockedRunes.includes('twin_echo')) {
+        this.inventory.unlockedRunes.push('twin_echo');
+        this.broadcastUnlock('rune', 'twin_echo');
+      }
+      if (!this.inventory.unlockedRunes.includes('bramble_nova')) {
+        this.inventory.unlockedRunes.push('bramble_nova');
+        this.broadcastUnlock('rune', 'bramble_nova');
+      }
       this.audio.playQuestChime();
       this.showToast('WHISPERING BARROW UNLOCKED! Obtained Resonance Key & Twin-Echo / Bramble-Nova Runes!');
       this.saveNow(true);
@@ -2878,7 +2968,21 @@ export class KindlefellGame {
             });
           }
           this.audio.playLootPickup(l.kind === 'card');
-          this.texts.push({ x: l.x, y: l.y - 0.5, text: l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.9 });
+          // Smart Loot Popup Aggregation: merge rapid same-resource pickups within 0.85s instead of stacking 5 overlapping labels!
+          const lootSuffix = l.kind === 'ember' ? '🔥' : l.kind === 'wood' ? '🪵' : l.kind === 'iron' ? '⚒' : null;
+          const existing = lootSuffix
+            ? this.texts.find((t) => t.life > 0.05 && t.text.startsWith('+') && t.text.endsWith(lootSuffix) && dist(t.x, t.y, p.x, p.y) < 3.5)
+            : null;
+          if (existing && lootSuffix) {
+            const prevAmt = parseInt(existing.text.slice(1), 10) || 0;
+            existing.text = `+${prevAmt + l.amount}${lootSuffix}`;
+            existing.x = p.x;
+            existing.y = p.y - 0.55;
+            existing.life = 0.95;
+            existing.maxLife = 0.95;
+          } else {
+            this.texts.push({ x: l.x, y: l.y - 0.5, text: lootSuffix ? `+${l.amount}${lootSuffix}` : l.label, color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 0.92 });
+          }
           this.loots.splice(i, 1);
           break;
         }
@@ -2906,6 +3010,11 @@ export class KindlefellGame {
     for (let i = this.slashes.length - 1; i >= 0; i--) {
       this.slashes[i].life -= dt;
       if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
+    }
+
+    for (let i = this.lightningArcs.length - 1; i >= 0; i--) {
+      this.lightningArcs[i].life -= dt;
+      if (this.lightningArcs[i].life <= 0) this.lightningArcs.splice(i, 1);
     }
 
     for (let i = this.texts.length - 1; i >= 0; i--) {
@@ -3002,7 +3111,7 @@ export class KindlefellGame {
       }
       this.inventory.embers -= 35;
       pet.unlocked = true;
-      this.audio.playPetHappy();
+      this.audio.playPetHappy(pet.species);
       this.showToast(`${pet.name} joined your Hearth-Kin Pen!`);
     } else if (act === 'pet') {
       const cd = this.petPettingCooldowns.get(pet.id) ?? 0;
@@ -3012,7 +3121,7 @@ export class KindlefellGame {
       }
       this.petPettingCooldowns.set(pet.id, 30);
       grantPetXp(pet, 10, 10);
-      this.audio.playPetHappy();
+      this.audio.playPetHappy(pet.species);
       this.showToast(`♥ ${pet.name} wags happily! (+10 XP, Affection ${pet.affection})`);
     } else if (act === 'feed') {
       if (this.inventory.sunberry < 1) {
@@ -3021,7 +3130,7 @@ export class KindlefellGame {
       }
       this.inventory.sunberry--;
       const lv = grantPetXp(pet, 28, 18);
-      this.audio.playPetHappy();
+      this.audio.playPetHappy(pet.species);
       this.showToast(lv && pet.evolved ? `★ ${pet.name} EVOLVED INTO APEX FORM!` : `${pet.name} gobbled a Sun-Berry! (+28 XP, +18♥)`);
     } else if (act === 'train_pow' || act === 'train_agi' || act === 'train_foc') {
       if (!this.isNearOakhaven()) {
@@ -3058,7 +3167,7 @@ export class KindlefellGame {
       pet.active = true;
       pet.x = this.players[0].x - 1;
       pet.y = this.players[0].y + 0.6;
-      this.audio.playPetHappy();
+      this.audio.playPetHappy(pet.species);
     } else if (act === 'station') {
       pet.stationedAtBase = !pet.stationedAtBase;
       this.audio.playUiClick();
@@ -3777,6 +3886,7 @@ export class KindlefellGame {
       hazards: this.hazards,
       particles: this.particles,
       slashes: this.slashes,
+      lightningArcs: this.lightningArcs,
       texts: this.texts,
       loots: this.loots,
       landmarks: this.world.landmarks,
@@ -3826,7 +3936,7 @@ export class KindlefellGame {
       interactPill = { x: ix, y: iy, text: this.interactPrompt.text };
     }
 
-    this.touchUi.updateState(this.players[0]);
+    this.touchUi.updateState(this.players[0], this.players.length > 1 || this.net.connected);
 
     const pvpOppList = this.pvp.active
       ? this.pvp.mode === 'ai_duel'
@@ -3869,6 +3979,7 @@ export class KindlefellGame {
       interactPill,
       fps: this.clock.fps,
       tiles: this.world.tiles,
+      exploredChunks: this.exploredChunks,
       landmarks: this.world.landmarks,
     });
   }

@@ -153,6 +153,18 @@ export function getActiveWeapon(p: PlayerEntity) {
   return WEAPONS[p.loadout[p.weaponIndex]];
 }
 
+// Fast 3-sample tile LOS guard preventing melee attacks from clipping through solid stone walls & Thornwatch palisades!
+export function hasMeleeLineOfSight(tiles: TileKind[], ax: number, ay: number, bx: number, by: number): boolean {
+  for (const t of [0.25, 0.5, 0.75]) {
+    const sx = Math.floor(ax + (bx - ax) * t);
+    const sy = Math.floor(ay + (by - ay) * t);
+    if (sx < 0 || sy < 0 || sx >= WORLD_SIZE || sy >= WORLD_SIZE) return false;
+    const tile = tiles[sy * WORLD_SIZE + sx];
+    if (tile === 'wall' || tile === 'palisade') return false;
+  }
+  return true;
+}
+
 // Accurate circle-vs-tile-grid + circle-vs-prop + optional solid Spike Barricade wall sliding!
 export function moveWithCollisions(
   tiles: TileKind[],
@@ -370,7 +382,7 @@ export function updatePlayer(
     p.magmaTickTimer = (p.magmaTickTimer ?? 0.25) - dt;
     if (p.magmaTickTimer <= 0 && p.invulnTimer <= 0) {
       p.magmaTickTimer = 0.45;
-      damagePlayer(ctx, p, 6, 'fire');
+      damagePlayer(ctx, p, 6, 'fire', undefined, true);
     }
   } else {
     p.magmaTickTimer = 0.2;
@@ -739,8 +751,11 @@ export function updatePlayer(
       let hitAny = false;
       for (const e of ctx.enemies) {
         if (e.hp <= 0 || e.submerged || e.team === p.team || lg.hitIds.has(e.id)) continue;
-        if (dist(hx, hy, e.x, e.y) <= lg.radius + e.radius) {
+        if (dist(hx, hy, e.x, e.y) <= lg.radius + e.radius && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) {
           lg.hitIds.add(e.id);
+          if (lg.breaksGuard && e.aiState === 'windup' && e.attackType === 'parry_stance') {
+            shatterParryStance(ctx, e, p);
+          }
           damageEnemy(ctx, e, lg.dmg, lg.poise, lg.el, p.facingX * lg.kb, p.facingY * lg.kb, p);
           if (lg.bleed) e.status.bleeding = Math.max(e.status.bleeding, 5);
           hitAny = true;
@@ -830,7 +845,32 @@ function hitPlayersAndPropsInRadius(
         ctx.onSecretBroken?.(pr.x, pr.y, pr.id);
       } else if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
-        else {
+        else if (dmg >= 34) {
+          // BotW / Divinity-Grade Physical Chemistry: Heavy Attacks launch Oil Kegs sliding across the arena into foes!
+          const dir = normalize(pr.x - p.x || p.facingX, pr.y - p.y || p.facingY);
+          ctx.projectiles.push({
+            id: `pr_${projSeq++}`,
+            x: pr.x + dir.x * 0.4,
+            y: pr.y + dir.y * 0.4,
+            vx: dir.x * 11.2,
+            vy: dir.y * 11.2,
+            radius: 0.56,
+            damage: 34,
+            poiseDamage: 52,
+            element: 'oil',
+            team: p.team,
+            ownerId: p.id,
+            life: 0.72,
+            maxLife: 0.72,
+            color: '#c48f5a',
+            pierce: 0,
+            reflectable: false,
+            isOilKeg: true,
+            hitIds: new Set(),
+          });
+          ctx.audio.playHeavyRelease(stereoPan(ctx, pr.x, pr.y));
+          ctx.texts.push({ x: pr.x, y: pr.y - 0.6, text: 'KEG LAUNCHED!', color: '#ffe07d', life: 0.85, maxLife: 0.85, scale: 1.05 });
+        } else {
           spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
           ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
           ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
@@ -853,6 +893,20 @@ function hitPlayersAndPropsInRadius(
       if (hostile && ctx.onNetHit) ctx.onNetHit('pvp_hit', other.id, pdmg, poise, el);
     }
   }
+}
+
+function shatterParryStance(ctx: CombatContext, e: EnemyEntity, p: PlayerEntity): void {
+  e.poise = 0;
+  e.aiState = 'staggered';
+  e.stateTimer = 1.65;
+  const kb = normalize(e.x - p.x, e.y - p.y);
+  e.vx = kb.x * 5.2;
+  e.vy = kb.y * 5.2;
+  ctx.audio.playParry(stereoPan(ctx, e.x, e.y));
+  ctx.onHitstop(0.075);
+  ctx.onCameraShake(7.0);
+  spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 20, 3.6, true);
+  ctx.texts.push({ x: e.x, y: e.y - 1.15, text: 'GUARD SHATTERED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.25 });
 }
 
 function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
@@ -885,6 +939,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       poise: Math.round(90 * stormPoise),
       el,
       radius: 1.85,
+      breaksGuard: true,
       kb: 6,
       hitIds: new Set(),
     };
@@ -901,6 +956,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       el: 'fire',
       radius: 2.35,
       bleed: true,
+      breaksGuard: true,
       kb: 2.5,
       hitIds: new Set(),
     };
@@ -910,7 +966,10 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     ctx.slashes.push({ x: p.x + p.facingX * 0.7, y: p.y + p.facingY * 0.7, angle, arc: 2.6, radius: 3.2, color: '#ffe07d', life: 0.22, maxLife: 0.22 });
     let hitAny = false;
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) {
+        if (e.aiState === 'windup' && e.attackType === 'parry_stance') {
+          shatterParryStance(ctx, e, p);
+        }
         const kb = normalize(e.x - p.x, e.y - p.y);
         damageEnemy(ctx, e, Math.round(62 * mult), Math.round(110 * stormPoise), el, kb.x * 7, kb.y * 7, p);
         hitAny = true;
@@ -947,7 +1006,8 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       maxLife: 0.65,
       color: '#b0dbf5',
       pierce: railPierce,
-      reflectable: true,
+      reflectable: false,
+      breaksGuard: true,
       hitIds: new Set(),
     });
     if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -1080,6 +1140,7 @@ function executePlayerAttackHit(
     if (d > wep.range + e.radius + 0.15) continue;
     const toE = Math.atan2(e.y - p.y, e.x - p.x);
     if (Math.abs(angleDiff(angle, toE)) > wep.arc * 0.6 && d > 0.95) continue;
+    if (!hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) continue;
     hitSet.add(e.id);
 
     const isRiposte = e.aiState === 'staggered';
@@ -1329,7 +1390,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     });
     spawnHazard(ctx.chem, p.x, p.y, 2.5, 'frost', 4.5, p.team);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) {
         const kb = normalize(e.x - p.x, e.y - p.y);
         damageEnemy(ctx, e, Math.round(48 * mult), 78, 'frost', kb.x * 6, kb.y * 6, p);
       }
@@ -1655,27 +1716,33 @@ export function damagePlayer(
   p: PlayerEntity,
   dmg: number,
   el: ElementType,
-  attacker?: PlayerEntity | EnemyEntity
+  attacker?: PlayerEntity | EnemyEntity,
+  unparryable = false
 ): void {
   if (p.state === 'downed') return;
+  // In Online WebRTC PvP, let the remote defender authoritatively evaluate their own local parry/dash i-frames!
+  if (p.isRemote && attacker && 'pvpScore' in attacker) {
+    p.hurtFlash = 0.16;
+    spawnBurstParticles(ctx.particles, p.x, p.y, '#eb6c75', 6, 2.0, false);
+    return;
+  }
   // Hades-style Perfect Dodge (SHADOW-STEP!) when dashing cleanly through an enemy attack during i-frames!
   if (p.invulnTimer > 0) {
-    if (p.state === 'dash' && dmg > 0 && attacker) {
+    if (p.state === 'dash' && dmg > 0 && attacker && !unparryable) {
       triggerPerfectDodge(ctx, p);
     }
     return;
   }
-  if (p.state === 'parry') {
+  // Forbid parrying floor magma / ground DoT hazards (unparryable || !attacker)!
+  if (p.state === 'parry' && !unparryable && attacker) {
     let canParry = true;
     const wepId = p.loadout[p.weaponIndex];
     const parryHalfArc = wepId === 'ashblade' ? 1.9 : 1.58;
-    if (attacker) {
-      const faceAng = Math.atan2(p.facingY, p.facingX);
-      const toAtk = Math.atan2(attacker.y - p.y, attacker.x - p.x);
-      if (Math.abs(angleDiff(faceAng, toAtk)) > parryHalfArc) canParry = false;
-    }
+    const faceAng = Math.atan2(p.facingY, p.facingX);
+    const toAtk = Math.atan2(attacker.y - p.y, attacker.x - p.x);
+    if (Math.abs(angleDiff(faceAng, toAtk)) > parryHalfArc) canParry = false;
     if (canParry) {
-      onParrySuccess(ctx, p, attacker && 'kind' in attacker ? attacker : null);
+      onParrySuccess(ctx, p, 'kind' in attacker ? attacker : null);
       p.state = 'idle';
       p.stateTimer = 0;
       p.parryCooldown = 0.25;
@@ -1737,6 +1804,11 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     const pr = ctx.projectiles[i];
     pr.life -= dt;
     if (pr.life <= 0) {
+      if (pr.element === 'oil') {
+        spawnHazard(ctx.chem, pr.x, pr.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
+        ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
+        ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: pr.isOilKeg ? 'KEG SMASHED!' : 'OIL JAR!', color: '#c48f5a', life: 0.75, maxLife: 0.75, scale: 0.92 });
+      }
       ctx.projectiles.splice(i, 1);
       continue;
     }
@@ -1747,6 +1819,10 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     const tx = Math.floor(pr.x);
     const ty = Math.floor(pr.y);
     if (tx < 2 || ty < 2 || tx >= WORLD_SIZE - 2 || ty >= WORLD_SIZE - 2 || !isTileWalkable(ctx.tiles[ty * WORLD_SIZE + tx])) {
+      if (pr.element === 'oil') {
+        spawnHazard(ctx.chem, pr.x, pr.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
+        ctx.audio.playElement('water', stereoPan(ctx, pr.x, pr.y));
+      }
       spawnBurstParticles(ctx.particles, pr.x, pr.y, pr.color, 5, 1.5, true);
       ctx.projectiles.splice(i, 1);
       continue;
@@ -1764,11 +1840,23 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           ctx.onSecretBroken?.(prop.x, prop.y, prop.id);
         } else if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
           ctx.props.splice(k, 1);
-          if (prop.kind === 'oilbarrel') triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
-          else ctx.onCrateBroken(prop.x, prop.y);
+          if (prop.kind === 'oilbarrel') {
+            if (pr.element === 'fire' || pr.element === 'lightning') {
+              triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
+            } else {
+              spawnHazard(ctx.chem, prop.x, prop.y, 2.4, 'oil', 12, pr.team);
+              ctx.audio.playElement('water', stereoPan(ctx, prop.x, prop.y));
+              ctx.texts.push({ x: prop.x, y: prop.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
+            }
+          } else {
+            ctx.onCrateBroken(prop.x, prop.y);
+          }
         } else {
           // Solid cover pillars (Crucible Ring!), cottages, and trees physically block projectiles!
           spawnBurstParticles(ctx.particles, pr.x, pr.y, '#dfd9e2', 6, 2.0, true);
+        }
+        if (pr.element === 'oil') {
+          spawnHazard(ctx.chem, pr.x, pr.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
         }
         pr.life = 0;
         break;
@@ -1784,23 +1872,31 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || e.submerged || e.team === pr.team || pr.hitIds.has(e.id)) continue;
       if (dist(pr.x, pr.y, e.x, e.y) <= e.radius + pr.radius) {
-        // Parry Stance (Captain Vaelen & Ser Aldric) physically deflects frontal projectiles with a metallic clank!
+        // Guard-Breaking Charged Heavies (Rail-Bolt!) shatter Parry Stance; regular bolts deflect!
         if (e.aiState === 'windup' && e.attackType === 'parry_stance') {
-          const fromAng = Math.atan2(pr.y - e.y, pr.x - e.x);
-          if (Math.abs(angleDiff(e.telegraphAngle, fromAng)) <= 1.25) {
-            pr.team = e.team;
-            pr.vx = -pr.vx * 1.25;
-            pr.vy = -pr.vy * 1.25;
-            pr.color = '#ffe27a';
-            pr.hitIds.clear();
-            ctx.audio.playGuardClank(stereoPan(ctx, e.x, e.y));
-            spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 8, 2.2, true);
-            break;
+          if (pr.breaksGuard && owner) {
+            shatterParryStance(ctx, e, owner);
+          } else {
+            const fromAng = Math.atan2(pr.y - e.y, pr.x - e.x);
+            if (Math.abs(angleDiff(e.telegraphAngle, fromAng)) <= 1.25) {
+              pr.team = e.team;
+              pr.vx = -pr.vx * 1.25;
+              pr.vy = -pr.vy * 1.25;
+              pr.color = '#ffe27a';
+              pr.hitIds.clear();
+              ctx.audio.playGuardClank(stereoPan(ctx, e.x, e.y));
+              spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 8, 2.2, true);
+              break;
+            }
           }
         }
         pr.hitIds.add(e.id);
         const kb = normalize(pr.vx, pr.vy);
         damageEnemy(ctx, e, pr.damage, pr.poiseDamage, pr.element, kb.x * 2.5, kb.y * 2.5, owner);
+        if (pr.element === 'oil') {
+          spawnHazard(ctx.chem, e.x, e.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
+          ctx.audio.playElement('water', stereoPan(ctx, e.x, e.y));
+        }
         ctx.audio.playHit(false);
         if (pr.pierce > 0) pr.pierce--;
         else {

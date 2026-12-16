@@ -15,6 +15,9 @@ export class TouchOverlay {
   private dashBtn: HTMLButtonElement | null = null;
   private flaskBtn: HTMLButtonElement | null = null;
   private swapBtn: HTMLButtonElement | null = null;
+  private pingBtn: HTMLButtonElement | null = null;
+  private isRanged = false;
+  private clearAimTimer: number | null = null;
   private lastHudKey = '';
 
   constructor(root: HTMLElement, input: InputManager) {
@@ -43,6 +46,7 @@ export class TouchOverlay {
       this.dashBtn = null;
       this.flaskBtn = null;
       this.swapBtn = null;
+      this.pingBtn = null;
       this.lastHudKey = '';
       this.input.touch.moveX = 0;
       this.input.touch.moveY = 0;
@@ -50,16 +54,21 @@ export class TouchOverlay {
     }
   }
 
-  updateState(p: PlayerEntity): void {
+  updateState(p: PlayerEntity, showPing = false): void {
     if (!this.mounted) return;
     const wep = p.loadout[p.weaponIndex];
+    this.isRanged = Boolean(WEAPONS[wep]?.ranged);
     const skillCd = Math.ceil(p.skillCooldown * 10) / 10;
     const skillReady = p.energy >= 25 && p.skillCooldown <= 0;
     const parryCd = p.parryCooldown > 0.05;
     const dashCd = p.dashCooldown > 0.05 || p.stamina < 16;
-    const key = `${wep}|${p.potions}/${p.maxPotions}|${skillReady ? 1 : 0}|${skillCd.toFixed(1)}|${parryCd ? 1 : 0}|${dashCd ? 1 : 0}`;
+    const key = `${wep}|${p.potions}/${p.maxPotions}|${skillReady ? 1 : 0}|${skillCd.toFixed(1)}|${parryCd ? 1 : 0}|${dashCd ? 1 : 0}|${showPing ? 1 : 0}`;
     if (key === this.lastHudKey) return;
     this.lastHudKey = key;
+
+    if (this.pingBtn) {
+      this.pingBtn.style.display = showPing ? '' : 'none';
+    }
 
     if (this.skillBtn) {
       this.skillBtn.classList.toggle('ready', skillReady);
@@ -98,6 +107,7 @@ export class TouchOverlay {
         <button class="touch-pill" data-act="swap">SWAP</button>
         <button class="touch-pill" data-act="potion">FLASK</button>
         <button class="touch-pill" data-act="pet">PET</button>
+        <button class="touch-pill" data-act="ping" style="display:none">PING</button>
       </div>
       <div class="touch-action-arc">
         <button class="touch-btn arc-act" data-act="interact">ACT</button>
@@ -115,6 +125,7 @@ export class TouchOverlay {
     this.dashBtn = this.root.querySelector<HTMLButtonElement>('[data-act="dash"]');
     this.flaskBtn = this.root.querySelector<HTMLButtonElement>('[data-act="potion"]');
     this.swapBtn = this.root.querySelector<HTMLButtonElement>('[data-act="swap"]');
+    this.pingBtn = this.root.querySelector<HTMLButtonElement>('[data-act="ping"]');
     this.lastHudKey = '';
 
     stick.addEventListener('touchstart', (e) => {
@@ -152,31 +163,40 @@ export class TouchOverlay {
     this.root.appendChild(aimArrow);
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
-      const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
+      const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet' | 'ping';
       let activeTouchId: number | null = null;
       let aimOrigin = { x: 0, y: 0 };
       let startMs = 0;
       let draggedAim = false;
+      let firedOnTouchStart = false;
       const isAimable = act === 'attack' || act === 'skill' || act === 'heavy';
       btn.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (activeTouchId !== null) return;
         const t = e.changedTouches[0];
         if (!t) return;
+        if (this.clearAimTimer !== null) {
+          window.clearTimeout(this.clearAimTimer);
+          this.clearAimTimer = null;
+        }
         activeTouchId = t.identifier;
         aimOrigin = { x: t.clientX, y: t.clientY };
         startMs = performance.now();
         draggedAim = false;
+        firedOnTouchStart = false;
         this.input.activeDevice = 'touch';
         if (act === 'attack') {
-          // Instant 0ms attack responsiveness on touchstart!
           this.input.touch.attackHeld = true;
-          this.input.triggerTouchAction('attack');
+          if (!this.isRanged) {
+            // Instant 0ms melee attack responsiveness on touchstart!
+            firedOnTouchStart = true;
+            this.input.triggerTouchAction('attack');
+          }
         } else if (act === 'heavy') {
           // Instant 0ms Heavy Windup start on touchstart — player can still drag-steer aim during the 0.30s windup!
           this.input.triggerTouchAction('heavy');
         } else if (!isAimable) {
-          // Instant 0ms responsiveness for Dash, Parry, Act, Swap, Flask, Pet!
+          // Instant 0ms responsiveness for Dash, Parry, Act, Swap, Flask, Pet, Ping!
           this.input.triggerTouchAction(act);
         }
       });
@@ -195,6 +215,10 @@ export class TouchOverlay {
           const dy = t.clientY - aimOrigin.y;
           const d = Math.hypot(dx, dy);
           if (d > 10) {
+            if (this.clearAimTimer !== null) {
+              window.clearTimeout(this.clearAimTimer);
+              this.clearAimTimer = null;
+            }
             draggedAim = true;
             this.input.touch.aimX = dx / d;
             this.input.touch.aimY = dy / d;
@@ -217,18 +241,20 @@ export class TouchOverlay {
         aimArrow.style.display = 'none';
         if (act === 'attack') {
           this.input.touch.attackHeld = false;
-          // If player dragged to aim a follow-up ranged shot, fire cleanly in the aimed direction on release!
-          if (!cancelled && draggedAim && heldMs < 470) {
+          // Ranged fires cleanly ONCE on release (in drag-aim direction if dragged, else current facing) with zero double-shot!
+          if (!cancelled && !firedOnTouchStart && heldMs < 550) {
             this.input.triggerTouchAction('attack');
           }
         } else if (act === 'skill' && !cancelled) {
           this.input.triggerTouchAction('skill');
         }
         if (isAimable) {
-          // Retain drag-aim vector for 1 frame so the released shot/skill reads it cleanly
+          // Retain drag-aim vector for 1 frame so the released shot/skill reads it cleanly, without racing newer drags!
           if (draggedAim) {
-            window.setTimeout(() => {
+            if (this.clearAimTimer !== null) window.clearTimeout(this.clearAimTimer);
+            this.clearAimTimer = window.setTimeout(() => {
               this.input.touch.aiming = false;
+              this.clearAimTimer = null;
             }, 34);
           } else {
             this.input.touch.aiming = false;

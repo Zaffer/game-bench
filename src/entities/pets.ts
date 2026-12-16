@@ -4,6 +4,7 @@ import {
   damageEnemy,
   moveWithCollisions,
   spawnBurstParticles,
+  stereoPan,
   type CombatContext,
 } from '../systems/combat';
 import { spawnHazard, triggerArcLightning } from '../world/elements';
@@ -186,7 +187,7 @@ export function petCompanion(ctx: CombatContext, p: PlayerEntity, pet: PetEntity
   p.state = 'petting';
   p.stateTimer = 0.45;
   const leveled = grantPetXp(pet, 14, 12);
-  ctx.audio.playPetHappy();
+  ctx.audio.playPetHappy(pet.species, stereoPan(ctx, pet.x, pet.y));
   spawnBurstParticles(ctx.particles, pet.x, pet.y - 0.3, '#ff94a8', 10, 1.5, true);
   ctx.texts.push({
     x: pet.x,
@@ -254,6 +255,7 @@ export function updatePets(ctx: CombatContext, dt: number): void {
       if (pet.abilityCooldown <= 0 && dToEnemy <= idealRange + 1.4) {
         const dmg = Math.round((pet.power * 1.15 + pet.level * 4) * (pet.evolved ? 1.45 : 1));
         pet.abilityCooldown = Math.max(1.1, 2.4 - pet.agility * 0.03);
+        if (Math.random() < 0.45) ctx.audio.playPetVoice(pet.species, stereoPan(ctx, pet.x, pet.y));
         if (pet.species === 'fox') {
           damageEnemy(ctx, targetEnemy, dmg, 16, 'fire', dir.x * 2, dir.y * 2, owner);
           spawnHazard(ctx.chem, targetEnemy.x, targetEnemy.y, 1.0, 'fire', 2.2, owner?.team ?? 0);

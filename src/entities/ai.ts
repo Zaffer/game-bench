@@ -4,6 +4,7 @@ import type { DefenseNode, EnemyEntity, PlayerEntity } from '../entities/types';
 import {
   damageEnemy,
   damagePlayer,
+  hasMeleeLineOfSight,
   moveWithCollisions,
   spawnBurstParticles,
   stereoPan,
@@ -680,14 +681,8 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
   if (e.attackType === 'ranged') {
     const a = e.telegraphAngle;
     const isOilLob = e.kind === 'ash_slinger';
-    if (isOilLob) {
-      // Ash-Slinger lobs pitch-oil jars to prime squad Blaze Detonations for Cinder-Acolytes!
-      spawnHazard(ctx.chem, e.telegraphX, e.telegraphY, 2.0, 'oil', 9, e.team);
-      ctx.audio.playElement('water', stereoPan(ctx, e.telegraphX, e.telegraphY));
-      ctx.texts.push({ x: e.telegraphX, y: e.telegraphY - 0.5, text: 'OIL JAR!', color: '#c48f5a', life: 0.75, maxLife: 0.75, scale: 0.92 });
-    } else {
-      ctx.audio.playSwing(1.4, stereoPan(ctx, e.x, e.y));
-    }
+    // Oil Jar spills physically on impact/landing (inside updateProjectiles) so dodging or parrying prevents instant foot-oil!
+    ctx.audio.playSwing(isOilLob ? 1.15 : 1.4, stereoPan(ctx, e.x, e.y));
     ctx.projectiles.push({
       id: `ep_${aiProjSeq++}`,
       x: e.x + Math.cos(a) * 0.5,
@@ -749,7 +744,7 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     const d = dist(e.x, e.y, p.x, p.y);
     if (d > e.telegraphRadius + 0.35) continue;
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
-    if (Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) {
+    if ((Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) && hasMeleeLineOfSight(ctx.tiles, e.x, e.y, p.x, p.y)) {
       damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, 'none', e);
     }
   }

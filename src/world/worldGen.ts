@@ -60,7 +60,7 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'mill',
     x: 24,
     y: 26,
-    desc: 'Turn the 3 aqueduct sluice valves to strip the Mire-Matriarch’s Silt Armor and purify Oakhaven’s water.',
+    desc: 'Black silt chokes the aqueduct sluices and thickens the Matriarch’s hide—purge the valves to cleanse Oakhaven’s creek.',
     smokeColor: '#8cd962',
   },
   {
@@ -78,7 +78,7 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'barrow',
     x: 24,
     y: 102,
-    desc: 'Ignite the 3 Ward Braziers to shatter the Barrow Revenant’s Spectral Veil & unlock the Ashen Rift Obelisk.',
+    desc: 'Cold mist clings to the ancient cairn. Rekindling its three ward braziers should drive back the spectral shroud.',
     smokeColor: '#78d5f5',
   },
   {
@@ -87,7 +87,7 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'kiln',
     x: 106,
     y: 88,
-    desc: 'Scorched caldera where Architect Vesper cracked the Furnace-Heart. Cool his Phase II fire with water/frost!',
+    desc: 'Scorched caldera where Architect Vesper cracked the Furnace-Heart. Stone cooling cisterns still hiss beside the magma floor.',
     smokeColor: '#c76bff',
   },
 ];

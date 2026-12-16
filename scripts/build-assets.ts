@@ -804,64 +804,109 @@ function buildEnemies(): void {
   });
 
   mkPair('enemy_flanker', (f, c, em) => {
-    const st = f === 1 ? 3 : -1;
+    const isAtk = f === 2;
+    const st = isAtk ? 4 : f === 1 ? 3 : -1;
+    const lean = isAtk ? 2 : 0;
     c.line(14, 29, 11 + st, 39, PAL.stone0);
-    c.line(15, 29, 12 + st, 39, PAL.stone1);
+    c.line(15, 29, 12 + st, 39, PAL.stone2);
     c.line(20, 29, 23 - st, 39, PAL.stone0);
     c.line(21, 29, 24 - st, 39, PAL.stone2);
-    shadedEllipse(c, 18, 22, 6, 7.5, PAL.crimson0, PAL.crimson1, PAL.crimson2);
-    c.rect(14, 24, 8, 2, PAL.earth3);
-    c.line(13, 17, 6, 20 + f * 2, PAL.crimson2);
-    c.line(13, 18, 5, 22 + f * 2, PAL.crimson1);
-    shadedEllipse(c, 19, 13, 4.5, 4.5, PAL.stone0, PAL.stone1, PAL.stone3);
-    c.rect(17, 13, 5, 3, PAL.stone4);
-    c.px(20, 14, PAL.fire4);
-    em.px(20, 14, PAL.fire4);
-    c.line(23, 23, 33, 16 - f * 3, PAL.stone4);
-    c.line(23, 22, 33, 15 - f * 3, PAL.stone5);
-    c.line(12, 24, 4, 29 + f * 2, PAL.stone4);
-    c.line(12, 23, 4, 28 + f * 2, PAL.stone5);
+    // Flowing crimson frontier scarf + armored leather torso
+    c.line(13 + lean, 17, 4, 19 + f * 2, PAL.crimson2);
+    c.line(13 + lean, 18, 3, 21 + f * 2, PAL.crimson1);
+    c.line(12 + lean, 19, 6, 23 + f * 2, PAL.crimson0);
+    shadedEllipse(c, 18 + lean, 22, 6, 7.5, PAL.crimson0, PAL.crimson1, PAL.crimson2);
+    c.rect(14 + lean, 24, 8, 2, PAL.earth4);
+    c.rect(17 + lean, 24, 2, 2, PAL.gold3);
+    // Spiked shoulder guard
+    shadedEllipse(c, 13 + lean, 18, 3.5, 3, PAL.stone0, PAL.stone2, PAL.stone4);
+    // Hooded mask + glowing amber eye slit
+    shadedEllipse(c, 19 + lean, 13, 4.8, 4.8, PAL.stone0, PAL.stone2, PAL.stone4);
+    c.rect(17 + lean, 13, 5, 3, PAL.stone5);
+    c.rect(20 + lean, 14, 2, 1, isAtk ? PAL.fire5 : PAL.fire4);
+    em.rect(20 + lean, 14, 2, 1, isAtk ? PAL.fire5 : PAL.fire4);
+    // Twin wicked curved daggers (crossed high in f===2 attack lunge!)
+    if (isAtk) {
+      c.line(22 + lean, 21, 35, 11, PAL.stone4);
+      c.line(22 + lean, 20, 35, 10, PAL.stone5);
+      em.line(28 + lean, 16, 35, 10, PAL.fire4);
+      c.line(15 + lean, 22, 29, 27, PAL.stone4);
+      c.line(15 + lean, 21, 29, 26, PAL.stone5);
+      em.line(22 + lean, 24, 29, 26, PAL.fire4);
+    } else {
+      c.line(23, 23, 33, 16 - f * 3, PAL.stone4);
+      c.line(23, 22, 33, 15 - f * 3, PAL.stone5);
+      c.line(12, 24, 4, 29 + f * 2, PAL.stone4);
+      c.line(12, 23, 4, 28 + f * 2, PAL.stone5);
+    }
   });
 
   mkPair('enemy_arbalest', (f, c, em) => {
-    const b = f;
+    const isAtk = f === 2;
+    const b = isAtk ? -1 : f;
     c.rect(13, 31, 3, 8, PAL.earth0);
+    c.rect(14, 31, 1, 7, PAL.earth2);
     c.rect(19, 31, 3, 8, PAL.earth1);
+    c.rect(20, 31, 1, 7, PAL.earth3);
+    // Layered Ranger trench-coat with gold-trimmed shoulder cape
     for (let y = 0; y < 16; y++) {
-      const sp = Math.floor(y * 0.2);
-      c.rect(13 - sp, 17 + y + b, 10 + sp * 2, 1, y < 5 ? PAL.earth3 : PAL.earth2);
+      const sp = Math.floor(y * 0.22);
+      c.rect(13 - sp, 17 + y + b, 10 + sp * 2, 1, y < 5 ? PAL.earth3 : y < 11 ? PAL.earth2 : PAL.earth1);
     }
     c.rect(14, 18 + b, 8, 5, PAL.crimson1);
+    c.rect(14, 23 + b, 8, 2, PAL.earth4);
+    c.rect(17, 23 + b, 2, 2, PAL.gold3);
     c.rect(14, 12 + b, 7, 5, PAL.skin1);
     c.px(19, 14 + b, PAL.ink);
-    c.rect(9, 11 + b, 18, 2, PAL.earth1);
+    // Wide-brimmed hunter hat with brass band + feather plume
+    c.rect(8, 11 + b, 20, 2, PAL.earth0);
+    c.rect(9, 10 + b, 18, 1, PAL.earth2);
     c.rect(13, 6 + b, 10, 5, PAL.earth2);
-    c.rect(13, 10 + b, 10, 1, PAL.gold2);
-    c.rect(20, 21 + b, 12, 3, PAL.earth4);
-    c.rect(26, 16 + b, 2, 12, PAL.stone4);
-    c.rect(31, 21 + b, 3, 2, PAL.fire4);
-    em.rect(31, 21 + b, 3, 2, PAL.fire4);
+    c.rect(13, 10 + b, 10, 1, PAL.gold3);
+    c.line(11, 8 + b, 7, 4 + b, PAL.crimson2);
+    // Heavy iron arbalest with taut bowstring & glowing incendiary bolt (flares bright on f===2 aim!)
+    c.rect(20, 20 + b, 13, 3, PAL.earth4);
+    c.rect(26, 15 + b, 2, 13, PAL.stone4);
+    c.px(27, 15 + b, PAL.stone5);
+    c.px(27, 27 + b, PAL.stone5);
+    c.line(26, 16 + b, 21, 21 + b, PAL.cream);
+    c.line(26, 27 + b, 21, 22 + b, PAL.cream);
+    c.rect(31, 20 + b, isAtk ? 5 : 3, 2, isAtk ? PAL.fire5 : PAL.fire4);
+    em.rect(30, 20 + b, isAtk ? 6 : 4, 2, isAtk ? PAL.fire5 : PAL.fire4);
   });
 
   mkPair('enemy_acolyte', (f, c, em) => {
-    const fl = f === 1 ? -2 : 0;
+    const isAtk = f === 2;
+    const fl = isAtk ? -3 : f === 1 ? -2 : 0;
+    // Layered occult robe with tattered hem & luminous runic stole
     for (let y = 0; y < 19; y++) {
-      const sp = Math.floor(y * 0.25);
-      const col = y < 5 ? PAL.blight2 : y < 12 ? PAL.blight1 : PAL.blight0;
+      const sp = Math.floor(y * 0.28);
+      const col = y < 5 ? PAL.blight2 : y < 13 ? PAL.blight1 : PAL.blight0;
       c.rect(14 - sp, 16 + y + fl, 8 + sp * 2, 1, col);
     }
-    c.rect(16, 17 + fl, 4, 14, PAL.gold1);
-    c.rect(17, 18 + fl, 2, 12, PAL.blight3);
-    em.rect(17, 20 + fl, 2, 8, PAL.blight3);
-    shadedEllipse(c, 18, 11 + fl, 5, 5.5, PAL.blight0, PAL.blight1, PAL.blight2);
+    // Tattered hem wisps
+    c.rect(10, 35 + fl, 3, 3, PAL.blight0);
+    c.rect(16, 35 + fl, 4, 4, PAL.blight1);
+    c.rect(23, 35 + fl, 3, 3, PAL.blight0);
+    c.rect(16, 17 + fl, 4, 15, PAL.gold2);
+    c.rect(17, 18 + fl, 2, 13, isAtk ? PAL.blight4 : PAL.blight3);
+    em.rect(17, 19 + fl, 2, 10, isAtk ? PAL.blight4 : PAL.blight3);
+    // Pointed occult hood + horned mantle shoulders
+    shadedEllipse(c, 12, 18 + fl, 3.5, 2.5, PAL.blight0, PAL.blight1, PAL.blight2);
+    shadedEllipse(c, 24, 18 + fl, 3.5, 2.5, PAL.blight0, PAL.blight1, PAL.blight2);
+    shadedEllipse(c, 18, 11 + fl, 5, 5.5, PAL.blight0, PAL.blight1, PAL.blight3);
+    c.rect(17, 5 + fl, 3, 2, PAL.blight2);
     c.ellipse(18, 12 + fl, 3, 3.5, PAL.ink);
     c.px(17, 11 + fl, PAL.blight4);
     c.px(20, 11 + fl, PAL.blight4);
     em.px(17, 11 + fl, PAL.blight4);
     em.px(20, 11 + fl, PAL.blight4);
-    c.line(26, 35 + fl, 28, 10 + fl, PAL.earth3);
-    shadedEllipse(c, 28, 9 + fl, 4, 4, PAL.blight1, PAL.blight3, PAL.blight4);
-    em.ellipse(28, 9 + fl, 3.5, 3.5, PAL.blight4);
+    // Crooked runic staff raised high on f===2 cast!
+    const staffY = isAtk ? 4 + fl : 9 + fl;
+    c.line(26, 35 + fl, 29, staffY + 1, PAL.earth3);
+    c.line(27, 35 + fl, 30, staffY + 1, PAL.gold2);
+    shadedEllipse(c, 29, staffY, isAtk ? 5 : 4, isAtk ? 5 : 4, PAL.blight1, PAL.blight3, PAL.blight4);
+    em.ellipse(29, staffY, isAtk ? 4.5 : 3.5, isAtk ? 4.5 : 3.5, PAL.blight4);
   });
 
   mkPair(
@@ -895,21 +940,40 @@ function buildEnemies(): void {
   );
 
   mkPair('enemy_spectral', (f, c, em) => {
-    const fl = f === 1 ? -2 : 0;
+    const isAtk = f === 2;
+    const fl = isAtk ? -3 : f === 1 ? -2 : 0;
+    // Tapered hourglass spectral shroud with wind-swept ghostly tails
     for (let y = 0; y < 18; y++) {
-      const sp = Math.floor(y * 0.25);
+      const sp = y < 7 ? Math.floor((6 - y) * 0.35) : Math.floor((y - 6) * 0.28);
       c.rect(14 - sp, 17 + y + fl, 8 + sp * 2, 1, y < 6 ? PAL.frost2 : y < 13 ? PAL.frost1 : PAL.frost0);
     }
+    c.rect(11, 35 + fl, 3, 3, PAL.frost0);
+    c.rect(17, 35 + fl, 3, 4, PAL.frost1);
+    c.rect(23, 35 + fl, 3, 3, PAL.frost0);
+    // Spectral pauldrons + ancient ribcage glint
+    shadedEllipse(c, 11, 18 + fl, 3.5, 2.8, PAL.frost0, PAL.frost2, PAL.frost3);
+    shadedEllipse(c, 25, 18 + fl, 3.5, 2.8, PAL.frost0, PAL.frost2, PAL.frost3);
+    c.rect(16, 20 + fl, 4, 1, PAL.frost3);
+    c.rect(16, 23 + fl, 4, 1, PAL.frost3);
+    // Crowned frost skull head
     shadedEllipse(c, 18, 12 + fl, 4.5, 5, PAL.frost0, PAL.frost2, PAL.frost3);
-    c.rect(15, 7 + fl, 2, 3, PAL.gold2);
-    c.rect(19, 7 + fl, 2, 3, PAL.gold2);
+    c.rect(14, 7 + fl, 2, 3, PAL.gold3);
+    c.rect(17, 6 + fl, 2, 4, PAL.gold3);
+    c.rect(20, 7 + fl, 2, 3, PAL.gold3);
     c.px(16, 12 + fl, PAL.frost4);
     c.px(20, 12 + fl, PAL.frost4);
     em.px(16, 12 + fl, PAL.frost4);
     em.px(20, 12 + fl, PAL.frost4);
-    c.line(25, 31 + fl, 32, 6 + fl, PAL.frost3);
-    c.line(26, 31 + fl, 33, 6 + fl, PAL.frost4);
-    em.line(26, 28 + fl, 32, 7 + fl, PAL.frost4);
+    // Frost-forged spectral glaive (sweeps forward aggressively on f===2!)
+    if (isAtk) {
+      c.line(21, 22 + fl, 36, 14 + fl, PAL.frost3);
+      c.line(21, 21 + fl, 36, 13 + fl, PAL.frost4);
+      em.line(25, 19 + fl, 36, 13 + fl, PAL.frost4);
+    } else {
+      c.line(25, 31 + fl, 32, 6 + fl, PAL.frost3);
+      c.line(26, 31 + fl, 33, 6 + fl, PAL.frost4);
+      em.line(26, 28 + fl, 32, 7 + fl, PAL.frost4);
+    }
   });
 
   mkPair('wildlife_stag', (f, c) => {

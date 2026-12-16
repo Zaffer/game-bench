@@ -212,9 +212,13 @@ export class InputManager {
   }
 
   // Triggered by real mobile touch buttons (switches glyphs to touch)
-  triggerTouchAction(action: 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet'): void {
+  triggerTouchAction(action: 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet' | 'ping'): void {
     this.onUnlockAudio();
     this.activeDevice = 'touch';
+    if (action === 'ping') {
+      this.uiEvents.push('ping');
+      return;
+    }
     this.triggerBufferedAction(0, action);
   }
 
