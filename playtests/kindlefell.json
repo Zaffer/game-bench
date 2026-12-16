@@ -1,0 +1,26 @@
+{
+  "commit": "ea34fd9e1fe0a065ddbca71c5840d647b85fc3b8",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-16",
+  "progress": "It finished the story with the Rekindle ending in 18 min 58 s on the game's own clock, with a +2 sword and a level 9 fox (the player has no levels), and played about 45 minutes in all. It died twice, each time when it stood still beside a boss on purpose (the Barrow Revenant, then Vesper), and its first siege ended unwon. In the endgame it cleared Rift depth 12, an endless siege wave, the four-boss trial once, a duel, all three pet cups and 2 of the 3 secret walls, and lost one card match. It got around with the game's moveTo autopilot and read the window.KINDLEFELL state, and it fought, dodged, used the menus and made its choices with key presses and mouse clicks. In a second, fresh game it walked straight to the last boss with no upgrades and lost after 26 seconds, with the boss at 16 of 780 health. The phone, TV, ultrawide, controller, offline and online tests ran in a second, headless Chrome with a simulated pad and touch.",
+  "summary": "Kindlefell is an isometric pixel-art action RPG with a town hub, three trouble spots to clear in any order, a siege, a last boss and a choice of two endings, and it has every nice-to-have on the memo's list. Its strong part is breadth and finish: the art, the menus, touch, controller, couch and online co-op, offline play and saves all worked, it held 60 frames a second in a siege, and the card game beat me when I played without care. What holds it back is that nothing pushes back after the first upgrades: bosses fall in seconds, the fox and the townsfolk win fights while you stand by, all three pet cups took 90 seconds, and half an hour in my sword, runes, charms and hearth were at their top level with 5,700 embers left and little to spend them on. The story is a third of the hour the memo asks for, and the endgame froze twice and needed a reload each time.",
+  "scores": [
+    ["Pick up and play", 7],
+    ["Combat", 5],
+    ["Calm activities", 6],
+    ["Progression", 5],
+    ["World and story", 5],
+    ["Look", 7],
+    ["Required functions", 9],
+    ["Extras", 7],
+    ["Faults and performance", 4]
+  ],
+  "faults": [
+    "The game froze twice in the Crucible ring, 5 seconds into my second four-boss trial and again in a duel's sudden death, each time with the console error \"Cannot read properties of undefined (reading 'life')\", and no key answered until I reloaded the page.",
+    "With a +2 sword the four story bosses died in about 10, 12, 5 and 4 seconds, the four-boss trial took 13 seconds against a gold time of 1:30, and the Rift bosses down to depth 12 died in 3 to 5 seconds each.",
+    "The story ended at 18 min 58 s on the game's own clock, and all three area bosses walked out to meet me and died before I had turned a valve or lit a brazier, so those tasks changed nothing.",
+    "In the first siege the last raider of wave 2 stood inside the Hall house for more than 4 minutes while the screen said \"1 Raiders Left\", and it could only be hit from the north side of the house.",
+    "On a 1920×1080 TV the HUD text stays at 9 to 12 px and the menu text at 10 to 13 px, and on a 3840×2160 screen every menu is an 880 px wide box in the middle of the screen."
+  ],
+  "untested": "sound (the console logged over 6,000 audio filter warnings, but I could not hear it), the real install prompt, a real phone and a real controller (both were simulated), online play between two computers (two tabs on one machine joined in 5 seconds), three and four players, a duel against a human, the Cinder-Crown ending, the Halberd and the Ember-Knives, the third secret wall, the harder card opponents, and a build from source."
+}
