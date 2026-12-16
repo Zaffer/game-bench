@@ -477,6 +477,12 @@ input {
 /* ------------------------------------------------------------------ the scoreboard */
 
 #scoreboard { scroll-margin-top: 1.25rem; }
+/* One of two: the buttons are one piece, and the chosen one is filled. */
+.choice { display: inline-flex; }
+.choice button { padding: 0.3rem 0.75rem; border-radius: 0; font-size: 0.85rem; color: var(--soft); }
+.choice button:first-child { border-radius: 0.5rem 0 0 0.5rem; }
+.choice button:last-child { margin-left: -1px; border-radius: 0 0.5rem 0.5rem 0; }
+.choice button[aria-pressed="true"] { position: relative; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 650; cursor: default; }
 .about { max-width: 44rem; margin: -0.6rem 0 0; }
 .figure { margin-top: 1.75rem; }
 .figure h3 { font-size: 1.05rem; }

@@ -1,9 +1,13 @@
-// The scoreboard, the last numbers on the rank page: the models over time. It sets the score of each
-// game against the day its model came out, so the progress of the models shows.
+// The scoreboard, the last numbers on the rank page: the games over time. It sets the score of each
+// game against one of two dates, which the visitor chooses:
+//   the day its model came out, so the progress of the models shows;
+//   the day the game was made, so it shows if the games get better as the prompt changes.
 //
 // A model can have more than one game: from another version of the prompt, or another attempt at the
-// same one. Each game keeps its own score, and a model has no score of its own. The charts put a
-// model's games side by side on its date and name the model once, and the table keeps them together.
+// same one. Each game keeps its own score, and a model has no score of its own. By the models' dates
+// the charts put a model's games side by side on its date and name the model once. By the games' dates
+// each game is at its own date, named by its model and the version of its prompt, with a thin line
+// from each game of a model to its next. The table keeps a model's games together.
 //
 // Two measures, each with its own chart, because they are on different scales:
 //   the score from people's votes (worker/src/stats.js), with the range it is in;
@@ -44,6 +48,9 @@ let games = [];
 let stats = null;
 let visible = () => false; // whether the page shows which model made a game
 let plain = false; // the page without styles: no charts, the table has their numbers
+// The date the charts set the scores against: when the model came out, or when the game was made.
+let axis = 'model';
+try { if (localStorage.getItem('gb:axis') === 'game') axis = 'game'; } catch (e) { /* no storage: the models' dates */ }
 
 // ---------------------------------------------------------------- the chart
 
@@ -81,15 +88,27 @@ function monthStarts(from, to, every) {
   return out;
 }
 
+// The first moments of days (UTC) from the day of `from` to the first one after `to`, `every` days apart.
+function dayStarts(from, to, every) {
+  const out = [];
+  for (let t = Math.floor(from / DAY) * DAY; ; t += every * DAY) {
+    out.push(t);
+    if (t > to) break;
+  }
+  return out;
+}
+
 // A chart of points over time.
-//   points  [{ x (ms), y, low?, high?, name, order?, lines: [[label, value], …] }]
+//   points  [{ x (ms), y, low?, high?, name, order?, group?, lines: [[label, value], …] }]
 //   opts    { height: [wide, narrow], floor?, ceiling?, lines?: how many lines the y axis has, room?: the least space above
-//           and below the values, line?: { y, name } a level to mark, label: what the chart shows }
+//           and below the values, line?: { y, name } a level to mark, label: what the chart shows,
+//           joined?: a thin line goes from each point to the next one of its `group` }
 // The step line is the best value up to each date. Each point shows its details on hover and on
 // keyboard focus. Every point is named: beside it where there is room, further off on a thin line
 // where there isn't, and as a last resort by a number that the key under the chart explains.
 // The points with one name and one date are one set (the games of one model): they are side by side,
 // in their `order`, joined by a thin line, and the name is there once for all of them.
+// The time axis has whole months, or whole days when all the points are within a few weeks.
 // Returns an element that draws itself again when its width changes.
 function chart(points, opts) {
   const box = h('div', { className: 'plot' });
@@ -104,12 +123,16 @@ function chart(points, opts) {
     const pad = { top: 18, right: narrow ? 10 : 18, bottom: 30, left: narrow ? 38 : 46 };
     const inner = { w: width - pad.left - pad.right, h: height - pad.top - pad.bottom };
 
-    // Time: whole months, to today, so that the line of the best game runs up to now.
+    // Time, to today, so that the line of the best game runs up to now: whole months, or whole days
+    // when it is all within a few weeks (months would put every point in one corner).
     const first = sorted[0].x;
     const last = Math.max(sorted[sorted.length - 1].x, Date.now());
-    const monthsLong = (last - first) / (30.44 * DAY) + 2;
-    const every = [1, 2, 3, 6, 12, 24, 60].find((e) => monthsLong / e <= Math.max(2, Math.floor(inner.w / 84))) || 120;
-    const xTicks = monthStarts(first - 5 * DAY, last + 5 * DAY, every);
+    const daily = last - first < 45 * DAY;
+    const fit = Math.max(2, Math.floor(inner.w / (daily ? 100 : 84))); // how many dates the axis has room for: a day's name is longer
+    const long = daily ? (last - first) / DAY + 2 : (last - first) / (30.44 * DAY) + 2;
+    const every = daily ? [1, 2, 3, 4, 7, 14].find((e) => long / e <= fit) || 28
+      : [1, 2, 3, 6, 12, 24, 60].find((e) => long / e <= fit) || 120;
+    const xTicks = daily ? dayStarts(first - DAY / 4, last + DAY / 4, every) : monthStarts(first - 5 * DAY, last + 5 * DAY, every);
     const [x0, x1] = [xTicks[0], xTicks[xTicks.length - 1]];
     const x = (t) => pad.left + ((t - x0) / (x1 - x0)) * inner.w;
 
@@ -123,6 +146,7 @@ function chart(points, opts) {
 
     const month = (t, i) => {
       const d = new Date(t);
+      if (daily) return i === 0 ? day(t) : d.toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       const name = d.toLocaleDateString('en', { month: 'short', timeZone: 'UTC' });
       if (every >= 12) return String(d.getUTCFullYear());
       return i === 0 || d.getUTCMonth() < every ? `${name} ${d.getUTCFullYear()}` : name;
@@ -150,7 +174,10 @@ function chart(points, opts) {
       set.forEach((p, i) => at.set(p, x(p.x) + (i - (set.length - 1) / 2) * 11));
     }
     const px = (p) => at.get(p);
-    const joins = [...sets.values()].flatMap((set) => set.slice(1).map((p, i) => [set[i], p]));
+    // The thin lines: between the points of a set, or from each point of a group to its next in time.
+    const groups = new Map();
+    if (opts.joined) for (const p of sorted) groups.set(p.group, [...(groups.get(p.group) || []), p]);
+    const joins = [...(opts.joined ? groups : sets).values()].flatMap((list) => list.slice(1).map((p, i) => [list[i], p]));
 
     // The best so far: a step up at each game that beats every game before it. A set has one step
     // at the most, at its best point: its points are at one date, so none of them is before another.
@@ -169,9 +196,17 @@ function chart(points, opts) {
 
     // Names beside the points, where one fits without lying on a point, a range, a line or another name.
     const taken = sorted.map((p) => ({ l: px(p) - 8, r: px(p) + 8, t: y(p.high ?? p.y) - 8, b: y(p.low ?? p.y) + 8 }));
-    joins.forEach(([p, q]) => taken.push({ l: px(p) - 2, r: px(q) + 2, t: Math.min(y(p.y), y(q.y)), b: Math.max(y(p.y), y(q.y)) }));
+    // A thin line can be long and slanted, so it takes the room of short pieces of itself, and not of the box around it.
+    joins.forEach(([p, q]) => {
+      const [ax, ay, bx, by] = [px(p), y(p.y), px(q), y(q.y)];
+      const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 12));
+      for (let i = 0; i < pieces; i += 1) {
+        const [x1, y1, x2, y2] = [ax + ((bx - ax) * i) / pieces, ay + ((by - ay) * i) / pieces, ax + ((bx - ax) * (i + 1)) / pieces, ay + ((by - ay) * (i + 1)) / pieces];
+        taken.push({ l: Math.min(x1, x2) - 2, r: Math.max(x1, x2) + 2, t: Math.min(y1, y2), b: Math.max(y1, y2) });
+      }
+    });
     corners.slice(1).forEach((c, i) => taken.push({
-      l: Math.min(c[0], corners[i][0]) - 2, r: Math.max(c[0], corners[i][0]) + 2, t: Math.min(c[1], corners[i][1]) - 2, b: Math.max(c[1], corners[i][1]) + 2,
+      l: Math.min(c[0], corners[i][0]) - 2, r: Math.max(c[0], corners[i][0]) + 2, t: Math.min(c[1], corners[i][1]) - 2, b: Math.max(c[1], corners[i][1]) + 2, best: true,
     }));
     const hits = (b) => taken.some((o) => b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t);
     // The name of the reference line goes at the end of the line that has room for it.
@@ -214,7 +249,7 @@ function chart(points, opts) {
         }
       }
       if (set.length > 1) spots.push(...beside);
-      const fits = spots.find((s) => {
+      const spot = (over) => spots.find((s) => {
         const b = { l: s.l - 3, r: s.l + w + 3, t: s.t, b: s.t + lineHeight };
         if (b.l < pad.left - 3 || b.r > width + 1 || b.t < 0 || b.b > pad.top + inner.h) return false;
         if (hits(b)) return false;
@@ -223,8 +258,10 @@ function chart(points, opts) {
         s.from = px(s.lead === 'up' ? up : down);
         s.x = Math.max(s.l + 4, Math.min(s.l + w - 4, s.from));
         const line = s.lead === 'up' ? { l: s.x - 2, r: s.x + 2, t: b.b, b: top - 8 } : { l: s.x - 2, r: s.x + 2, t: bottom + 8, b: b.t };
-        return !taken.some((o, n) => !own.has(n) && line.l < o.r && line.r > o.l && line.t < o.b && line.b > o.t);
+        return !taken.some((o, n) => !own.has(n) && !(over && o.best) && line.l < o.r && line.r > o.l && line.t < o.b && line.b > o.t);
       });
+      // Before a name becomes a number, its line may go over the line of the best so far.
+      const fits = spot(false) || spot(true);
       if (!fits) { numbered.push({ name, x: px(last) + 8, y: y(last.y) - 7 }); continue; }
       taken.push({ l: fits.l - 3, r: fits.l + w + 3, t: fits.t, b: fits.t + lineHeight });
       if (fits.lead) {
@@ -306,6 +343,13 @@ const rating = (g) => (stats && stats.ratings[g.slug]) || null;
 const scored = (g) => { const r = rating(g); return r && r.score != null ? r : null; };
 const places = (r) => (r && r.ranked ? (r.rank[0] === r.rank[1] ? String(r.rank[0]) : `${r.rank[0]}–${r.rank[1]}`) : '');
 const released = (g) => (g.released ? Date.parse(`${g.released}T00:00:00Z`) : null);
+const made = (g) => (g.built && g.built.at ? g.built.at * 1000 : null); // the model's last commit of its first work
+// Where a game is in time, and what its point is called, by the date the visitor chose. By the games'
+// dates a model's games are apart, so each is named with the version of its prompt too.
+const when = (g) => (axis === 'game' ? made(g) : released(g));
+const named = (g) => (axis === 'game' ? `${g.model} · ${g.prompt}` : g.model);
+const dates = (g) => [...(axis === 'game' && made(g) ? [['Game made', day(made(g))]] : []), ...(released(g) ? [['Model came out', day(released(g))]] : [])];
+const against = () => (axis === 'game' ? 'by the date each game was made' : 'by the date each model came out');
 const range = (g, r) => (g.slug === reference ? 'fixed' : `${num(r.low)} to ${num(r.high)}`);
 // The game a model made, for a chart's details: only when the page shows it. The version of the
 // prompt is always there, since it is what tells a model's games apart.
@@ -330,11 +374,11 @@ const figure = (name, about, content) => h('div', { className: 'figure' }, h('h3
 
 function votesChart() {
   const order = turns();
-  const points = games.filter((g) => scored(g) && released(g)).map((g) => {
+  const points = games.filter((g) => scored(g) && when(g)).map((g) => {
     const r = rating(g);
     return {
-      x: released(g), y: r.score, low: r.low, high: r.high, name: g.model, order: order.get(g.slug), value: num(r.score),
-      lines: [...game(g), ['Came out', day(released(g))], ['Range', range(g, r)], ['Votes', num(r.votes)], ['Place', places(r) || 'none yet']],
+      x: when(g), y: r.score, low: r.low, high: r.high, name: named(g), group: g.model, order: order.get(g.slug), value: num(r.score),
+      lines: [...game(g), ...dates(g), ['Range', range(g, r)], ['Votes', num(r.votes)], ['Place', places(r) || 'none yet']],
     };
   });
   const fixed = games.find((g) => g.slug === reference);
@@ -346,21 +390,21 @@ function votesChart() {
   }
   return figure('Score from the votes', about,
     h('figure', { className: 'chart' }, chart(points, {
-      height: [340, 400], room: 40, label: 'Score from the votes, by the date each model came out',
+      height: [340, 400], room: 40, label: `Score from the votes, ${against()}`, joined: axis === 'game',
       line: fixed && { y: 1500, name: 'Reference: 1,500' },
     })));
 }
 
 function testChart() {
   const order = turns();
-  const points = games.filter((g) => g.test && released(g)).map((g) => ({
-    x: released(g), y: Math.round(g.test.score * 10) / 10, name: g.model, order: order.get(g.slug), value: `${g.test.score.toFixed(1)} of 10`,
-    lines: [...game(g), ['Came out', day(released(g))], ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
+  const points = games.filter((g) => g.test && when(g)).map((g) => ({
+    x: when(g), y: Math.round(g.test.score * 10) / 10, name: named(g), group: g.model, order: order.get(g.slug), value: `${g.test.score.toFixed(1)} of 10`,
+    lines: [...game(g), ...dates(g), ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
   }));
   if (!points.length) return null;
   return figure('Agent play test',
     'An agent played each game by itself and gave it a score out of 10. This score needs no votes, but it is the opinion of one agent. The line is the best score up to each date.',
-    h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: 'Agent play test score out of 10, by the date each model came out' })));
+    h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: `Agent play test score out of 10, ${against()}`, joined: axis === 'game' })));
 }
 
 // The games from the best place down; the games with no score come after them, by their agent play test.
@@ -387,6 +431,7 @@ function table() {
       h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden',
         g.slug === reference ? [' ', h('span', { className: 'tag' }, 'reference')] : null),
       h('td', { className: again.trim() }, h('span', {}, released(g) ? day(released(g)) : '')),
+      cell(made(g) ? day(made(g)) : '', false),
       votes ? [
         cell(s ? num(s.score) : r ? h('span', { title: 'No votes join this game to the reference game yet.' }, 'no score') : ''),
         cell(s && range(g, s)),
@@ -401,7 +446,7 @@ function table() {
       h('table', { className: 'wide' },
         h('thead', {}, h('tr', {},
           ranked ? h('th', {}, 'Place') : null,
-          h('th', {}, 'Model'), h('th', {}, 'Prompt'), h('th', {}, 'Game'), h('th', {}, 'Came out'),
+          h('th', {}, 'Model'), h('th', {}, 'Prompt'), h('th', {}, 'Game'), h('th', {}, 'Model came out'), h('th', {}, 'Game made'),
           votes ? [h('th', { className: 'n' }, 'Score'), h('th', { className: 'n' }, 'Range'), h('th', { className: 'n' }, 'Votes')] : null,
           any((g) => g.test) ? h('th', { className: 'n' }, 'Agent test') : null,
           h('th', { className: 'n' }, 'Built in'))),
@@ -428,11 +473,39 @@ export function scoreboard(from) {
   ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
   if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
   if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
+  const several = byModel(games).some((set) => set.length > 1);
+  const more = several ? ' A model can have more than one game, each from its own attempt at the prompt.' : '';
+  if (plain) {
+    return [
+      h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
+      h('p', { className: 'note about' }, `How good the games of each model are, with the date the model came out and the date the game was made.${more}`),
+      h('p', {}, 'The charts are not on the plain page. The table has their numbers.'),
+      table(), method(),
+    ];
+  }
+  // The charts and the words over them are made again when the visitor changes the date. The table stays: it has both dates.
+  const about = h('p', { className: 'note about' });
+  const charts = h('div', {});
+  const choice = [['model', 'Model dates'], ['game', 'Game dates']].map(([to, name]) => h('button', {
+    type: 'button',
+    onclick: () => {
+      if (axis === to) return;
+      axis = to;
+      try { localStorage.setItem('gb:axis', to); } catch (e) { /* it is kept for this visit only */ }
+      fill();
+    },
+  }, name));
+  function fill() {
+    choice.forEach((b, i) => b.setAttribute('aria-pressed', String((axis === 'game') === (i === 1))));
+    about.textContent = axis === 'game'
+      ? `How good the games are, against the date each game was made. The prompt changes over time, so this shows if the games get better with its newer versions: the number after a model's name is the version of the prompt its game was made from.${several ? ' A thin line goes from each game of a model to its next.' : ''}`
+      : `How good the games of each model are, against the date the model came out.${more}${several ? ' In the charts they are side by side on the model\'s date, joined by a line.' : ''}`;
+    charts.replaceChildren(...[votesChart(), testChart()].filter(Boolean));
+  }
+  fill();
   return [
-    h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
-    h('p', { className: 'note about' }, 'How good the games of each model are, against the date the model came out.',
-      byModel(games).some((set) => set.length > 1) ? ` A model can have more than one game, each from its own attempt at the prompt.${plain ? '' : ' In the charts they are side by side on the model\'s date, joined by a line.'}` : ''),
-    plain ? h('p', {}, 'The charts are not on the plain page. The table has their numbers.') : [votesChart(), testChart()],
-    table(), method(),
+    h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard'),
+      h('div', { className: 'choice', role: 'group', ariaLabel: 'The date the charts set the scores against' }, choice)),
+    about, charts, table(), method(),
   ];
 }

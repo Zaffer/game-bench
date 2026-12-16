@@ -130,9 +130,16 @@ The votes only say how far apart two games are, so one game is the fixed point o
 
 ## The scoreboard
 
-The last numbers on the rank page (`site/board.js`) show the models over time: the score of each game against the day its model came out, with the best score so far as a line. There is one chart for the votes and one for the agent play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
+The last numbers on the rank page (`site/board.js`) show the games over time: the score of each game against a date, with the best score so far as a line. There is one chart for the votes and one for the agent play tests, and a table with all the numbers. The scoreboard names the models, but which game a model made stays hidden there until the page shows it for that game.
 
-When a model has more than one game, each game is a point of its own. The charts put the model's games side by side on the model's date, in the order of their prompt versions, with a thin line between them and the model's name once. A point's details give the version of its prompt. The table keeps a model's games in rows one after the other, with the version of the prompt beside the model's name.
+Two buttons beside the heading choose the date, for both charts, and the page keeps the choice:
+
+- **Model dates**: the day each game's model came out. This shows the progress of the models.
+- **Game dates**: the day each game was made, which is the day of its model's last commit. The prompt changes over that time, so this shows if the games get better with its newer versions. Each point is named by its model and the version of its prompt (`GPT-6.3 Astra · 0.3`).
+
+When a model has more than one game, each game is a point of its own. By the models' dates, the charts put the model's games side by side on the model's date, in the order of their prompt versions, with a thin line between them and the model's name once. By the games' dates, each game is at its own date, and a thin line goes from each game of a model to its next. A point's details give the version of its prompt. The table has both dates, and keeps a model's games in rows one after the other, with the version of the prompt beside the model's name.
+
+The time axis has whole months. While all the points of a chart are within 45 days it has whole days, since months would put every point in one corner.
 
 ## The plain page
 
