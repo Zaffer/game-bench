@@ -125,11 +125,13 @@ export class InputManager {
 
         if (this.p2KeyboardSplit) {
           if (e.code === 'Slash' || e.code === 'Numpad1') this.players[1].attackBuffer = INPUT_BUFFER_WINDOW;
+          if (e.code === 'BracketRight' || e.code === 'Numpad6') this.players[1].heavyBuffer = INPUT_BUFFER_WINDOW;
           if (e.code === 'ShiftRight' || e.code === 'Numpad0') this.players[1].dashBuffer = INPUT_BUFFER_WINDOW;
           if (e.code === 'Period' || e.code === 'Numpad2') this.players[1].parryBuffer = INPUT_BUFFER_WINDOW;
           if (e.code === 'Comma' || e.code === 'Numpad3') this.players[1].skillBuffer = INPUT_BUFFER_WINDOW;
           if (e.code === 'Enter' || e.code === 'NumpadEnter') this.players[1].interactBuffer = INPUT_BUFFER_WINDOW;
           if (e.code === 'Quote' || e.code === 'Numpad4') this.players[1].swapBuffer = INPUT_BUFFER_WINDOW;
+          if (e.code === 'Semicolon' || e.code === 'Numpad5') this.players[1].potionBuffer = INPUT_BUFFER_WINDOW;
         }
 
         if (e.code === 'Escape') this.uiEvents.push('pause');
@@ -364,11 +366,6 @@ export class InputManager {
 
       if (slot >= activePlayerCount && (justPressed(9) || justPressed(0))) {
         this.joinRequests.push(slot);
-      }
-      if (gp.index === 0 && activePlayerCount === 1 && cur[8] && justPressed(9)) {
-        this.padToPlayer.set(gp.index, 1);
-        slot = 1;
-        this.joinRequests.push(1);
       }
 
       const p = this.players[slot];

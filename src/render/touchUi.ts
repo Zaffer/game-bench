@@ -153,13 +153,17 @@ export class TouchOverlay {
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
+      let activeTouchId: number | null = null;
       let aimOrigin = { x: 0, y: 0 };
       let startMs = 0;
       let draggedAim = false;
       const isAimable = act === 'attack' || act === 'skill' || act === 'heavy';
       btn.addEventListener('touchstart', (e) => {
         e.preventDefault();
+        if (activeTouchId !== null) return;
         const t = e.changedTouches[0];
+        if (!t) return;
+        activeTouchId = t.identifier;
         aimOrigin = { x: t.clientX, y: t.clientY };
         startMs = performance.now();
         draggedAim = false;
@@ -179,7 +183,14 @@ export class TouchOverlay {
       if (isAimable) {
         btn.addEventListener('touchmove', (e) => {
           e.preventDefault();
-          const t = e.changedTouches[0];
+          let t: Touch | undefined;
+          for (const ch of Array.from(e.changedTouches)) {
+            if (ch.identifier === activeTouchId) {
+              t = ch;
+              break;
+            }
+          }
+          if (!t) return;
           const dx = t.clientX - aimOrigin.x;
           const dy = t.clientY - aimOrigin.y;
           const d = Math.hypot(dx, dy);
@@ -198,7 +209,10 @@ export class TouchOverlay {
           }
         });
       }
-      const clearTouch = (cancelled = false) => {
+      const clearTouch = (e: TouchEvent, cancelled = false) => {
+        const matched = Array.from(e.changedTouches).some((ch) => ch.identifier === activeTouchId);
+        if (!matched) return;
+        activeTouchId = null;
         const heldMs = performance.now() - startMs;
         aimArrow.style.display = 'none';
         if (act === 'attack') {
@@ -221,8 +235,8 @@ export class TouchOverlay {
           }
         }
       };
-      btn.addEventListener('touchend', () => clearTouch(false));
-      btn.addEventListener('touchcancel', () => clearTouch(true));
+      btn.addEventListener('touchend', (e) => clearTouch(e, false));
+      btn.addEventListener('touchcancel', (e) => clearTouch(e, true));
     });
   }
 

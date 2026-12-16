@@ -98,18 +98,21 @@ function buildCupRival(cupTier: 1 | 2 | 3, bout: number, excludeSpecies?: PetSpe
   };
 }
 
-export function advancePetCupBout(battle: PetBattleState, pet: PetEntity): void {
+export function advancePetCupBout(battle: PetBattleState, pet: PetEntity, benchPets: PetEntity[] = []): void {
   if (!battle.awaitingNextBout) return;
   battle.bout++;
   battle.awaitingNextBout = false;
-  // Heal active fighter + bench companions (+35% HP) between Cup Bouts!
+  // Heal active fighter + living bench companions (+35% of each pet's OWN true maxHp) between Cup Bouts!
   const recover = Math.round(battle.petMaxHp * 0.35);
   battle.petHp = Math.min(battle.petMaxHp, battle.petHp + recover);
   battle.petHpMap[battle.petId] = battle.petHp;
-  for (const bid of Object.keys(battle.petHpMap)) {
-    if (bid === battle.petId) continue;
-    const prev = battle.petHpMap[bid];
-    if (prev > 0) battle.petHpMap[bid] = Math.min(Math.max(prev, battle.petMaxHp), prev + Math.round(recover * 0.85));
+  for (const bp of benchPets) {
+    if (!bp.unlocked || bp.id === battle.petId) continue;
+    const prev = battle.petHpMap[bp.id];
+    if (prev !== undefined && prev > 0) {
+      const bMax = 58 + bp.level * 14 + Math.round(bp.power * 1.4 + bp.focus * 0.8);
+      battle.petHpMap[bp.id] = Math.min(bMax, prev + Math.round(bMax * 0.35));
+    }
   }
   battle.petFocus = Math.min(100, battle.petFocus + 25);
   battle.rival = buildCupRival(battle.cupTier, battle.bout, battle.rival.species);

@@ -49,6 +49,7 @@ export type NetEnemyDelta = {
   customSprite?: string;
   name?: string;
   pvpWeapon?: string;
+  statusMask?: number;
 };
 
 export type NetDefenseDelta = {
@@ -125,6 +126,7 @@ export type NetCombatPacket = {
     | 'client_proj'
     | 'client_defense'
     | 'client_siege'
+    | 'client_rift'
     | 'resource_grant'
     | 'ping'
     | 'revive'

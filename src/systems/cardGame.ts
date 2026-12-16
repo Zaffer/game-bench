@@ -352,9 +352,9 @@ export function computeBestAIMove(match: CardMatchState): { cellIdx: number; han
             const [r0, r1] = getCardScores(sim2);
             const val = (r1 - r0) * 10;
             if (val < worstReply) worstReply = val;
-            if (worstReply <= best.score - 4) break; // Alpha-beta prune!
+            if (score * 0.35 + worstReply * 0.65 <= best.score - 0.5) break; // Sound alpha-beta prune!
           }
-          if (worstReply <= best.score - 4) break;
+          if (score * 0.35 + worstReply * 0.65 <= best.score - 0.5) break;
         }
         if (worstReply < 9999) score = score * 0.35 + worstReply * 0.65;
       }

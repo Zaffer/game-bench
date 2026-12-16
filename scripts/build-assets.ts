@@ -392,40 +392,37 @@ function buildTiles(): void {
     );
   }
 
-  // Volcanic Deep-Obsidian Caldera Magma (~72% matte cooled basalt crust + subdued molten crimson-amber veins — ZERO bright stripes!)
+  // Seamless Flowing Volcanic Magma River (NO per-tile dark border seams — melts continuously across adjacent lava tiles!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const edge = Math.abs(dx) + Math.abs(dy);
-        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 29);
-        const hBig = hash2((x + f * 3) >> 2, (y + f * 5) >> 2, 980 + f * 17);
-        // Meandering subtle volcanic fault lines across dark obsidian rock
-        const v1 = Math.abs(dy * 1.65 - Math.sin(dx * 2.6 + f * 2.09 + (hBig - 0.5) * 1.4) * 0.38);
-        const v2 = Math.abs(dx * 0.95 + dy * 1.15 - 0.12 + Math.cos(dy * 3.1 - f * 1.7) * 0.3);
-        const vein = Math.min(v1, v2);
-        if (edge > 0.86) return PAL.inkWarm;
-        if (vein < 0.085 && h > 0.58) return PAL.fire2;
-        if (vein < 0.165) return PAL.fire1;
-        if (vein < 0.27) return PAL.fire0;
-        return h < 0.52 ? PAL.inkWarm : PAL.stone0;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const h = hash2(x >> 1, y >> 1, 940 + f * 19);
+        // Smooth continuous molten flow waves (aligned with iso channels) + small dark basalt slag islands
+        const flow = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.4) * 0.75);
+        const core = Math.cos(iv * 4.8 - iu * 2.2 + f * 2.09);
+        if (flow > 0.62 && core > 0.25 && h > 0.35) return PAL.fire3;
+        if (flow > 0.22 || core > 0.55) return PAL.fire2;
+        if (flow < -0.58 && h < 0.45) return PAL.inkWarm;
+        if (flow < -0.18) return PAL.fire0;
+        return PAL.fire1;
       },
+      () => PAL.fire0,
       () => PAL.inkWarm,
-      () => PAL.ink,
       (x, y) => {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
-        const edge = Math.abs(dx) + Math.abs(dy);
-        if (edge > 0.86) return PAL.clear;
-        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 29);
-        const hBig = hash2((x + f * 3) >> 2, (y + f * 5) >> 2, 980 + f * 17);
-        const v1 = Math.abs(dy * 1.65 - Math.sin(dx * 2.6 + f * 2.09 + (hBig - 0.5) * 1.4) * 0.38);
-        const v2 = Math.abs(dx * 0.95 + dy * 1.15 - 0.12 + Math.cos(dy * 3.1 - f * 1.7) * 0.3);
-        const vein = Math.min(v1, v2);
-        if (vein < 0.085 && h > 0.58) return PAL.fire2;
-        if (vein < 0.15) return PAL.fire1;
+        const iu = (dx + dy) * 0.5 + 0.5;
+        const iv = (dy - dx) * 0.5 + 0.5;
+        const h = hash2(x >> 1, y >> 1, 940 + f * 19);
+        const flow = Math.sin(iu * 5.2 + f * 2.09 + Math.sin(iv * 4.4) * 0.75);
+        const core = Math.cos(iv * 4.8 - iu * 2.2 + f * 2.09);
+        if (flow > 0.62 && core > 0.25 && h > 0.35) return PAL.fire3;
+        if (flow > 0.28) return PAL.fire2;
         return PAL.clear;
       }
     );

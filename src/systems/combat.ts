@@ -1072,6 +1072,7 @@ function executePlayerAttackHit(
   }
 
   let landed = false;
+  let barrowShardFired = false;
   for (const e of ctx.enemies) {
     if (e.hp <= 0 || e.submerged || e.team === p.team || hitSet.has(e.id)) continue;
     const d = dist(p.x, p.y, e.x, e.y);
@@ -1133,14 +1134,19 @@ function executePlayerAttackHit(
         ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'FLANK CRIT!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
       }
       damageEnemy(ctx, e, finalDmg, finalPoise, el, kb.x * (isFinisher ? 5.6 : 3.2), kb.y * (isFinisher ? 5.6 : 3.2), p);
-      // Boss-Forged Relic: Barrow Soul-Heart — Frost strikes & Ripostes launch a piercing Glacial Soul-Shard!
-      if (p.relic === 'relic_barrow_heart' && (isRiposte || el === 'frost')) {
+      // Boss-Forged Relic: Barrow Soul-Heart — Frost strikes & Ripostes launch a piercing Glacial Soul-Shard (once per swing + WebRTC synced!)
+      if (!barrowShardFired && p.relic === 'relic_barrow_heart' && (isRiposte || el === 'frost')) {
+        barrowShardFired = true;
+        const sx = p.x + p.facingX * 0.5;
+        const sy = p.y + p.facingY * 0.5;
+        const svx = p.facingX * 15.5;
+        const svy = p.facingY * 15.5;
         ctx.projectiles.push({
           id: `pr_${projSeq++}`,
-          x: p.x + p.facingX * 0.5,
-          y: p.y + p.facingY * 0.5,
-          vx: p.facingX * 15.5,
-          vy: p.facingY * 15.5,
+          x: sx,
+          y: sy,
+          vx: svx,
+          vy: svy,
           radius: 0.42,
           damage: 26,
           poiseDamage: 24,
@@ -1154,6 +1160,9 @@ function executePlayerAttackHit(
           reflectable: false,
           hitIds: new Set(),
         });
+        if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+          ctx.onNetProjectile(sx, sy, svx, svy, 26, 24, 'frost', '#8ad8ff', 2);
+        }
       }
       // Boss-Forged Relic: Vesper's Kiln-Spark — 3rd Combo Finishers erupt a molten magma vent!
       if (p.relic === 'relic_kiln_spark' && isFinisher) {

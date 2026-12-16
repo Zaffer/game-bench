@@ -278,7 +278,7 @@ export class IsoRenderer {
             }
           }
           drawList.push({
-            depth: tx + ty + 0.5,
+            depth: tx + ty + 1.0,
             draw: (c) => {
               if (occluding) {
                 c.save();
@@ -975,8 +975,22 @@ export class IsoRenderer {
           const poseX = e.aiState === 'staggered' ? Math.round(Math.sin(st.time * 38) * 1.8) : 0;
           const poseY = e.aiState === 'windup' ? -2 : 0;
 
-          // Boss Phase II pulsing pixel-stepped ground aura ring!
-          if (e.isBoss && e.phase === 2) {
+          // Boss Phase II pulsing pixel-stepped ground aura ring + Unmistakable Violet Rift Echo Aura + Crucible Champion Hostile Ring!
+          if (e.isRift && e.isBoss) {
+            const pulseR = shR + 5 + Math.round(Math.sin(st.time * 7) * 1.5);
+            const rCol = st.colorblindMode ? '#f078e8' : '#d273ff';
+            this.drawPixelRing(c, sx, sy + 1, pulseR, Math.round(pulseR * 0.46), 'rgba(130, 48, 196, 0.22)', rCol);
+            this.drawPixelRing(em, sx, sy + 1, pulseR, Math.round(pulseR * 0.46), null, rCol, true);
+            for (let m = 0; m < 3; m++) {
+              const ma = st.time * 2.8 + (m * Math.PI * 2) / 3;
+              const mx = Math.round(sx + Math.cos(ma) * (shR + 4));
+              const my = Math.round(sy - 14 - ((st.time * 16 + m * 11) % 22));
+              c.fillStyle = rCol;
+              c.fillRect(mx, my, 2, 2);
+              em.fillStyle = rCol;
+              em.fillRect(mx, my, 2, 2);
+            }
+          } else if (e.isBoss && e.phase === 2) {
             const pCol = st.colorblindMode
               ? '#ffb347'
               : e.kind === 'boss_revenant'
@@ -986,6 +1000,10 @@ export class IsoRenderer {
                   : '#ff8a24';
             this.drawPixelRing(c, sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), null, pCol);
             this.drawPixelRing(em, sx, sy + 1, shR + 5, Math.round((shR + 5) * 0.46), null, pCol, true);
+          } else if (e.isPvpBot) {
+            // Distinct crimson-violet hostile ring under Crucible Champions so P1 (red cloak) & Nyx NEVER visually merge!
+            const pvpCol = st.colorblindMode ? '#ffb347' : '#ff4d6d';
+            this.drawPixelRing(c, sx, sy + 1, 11, 5, 'rgba(220, 45, 82, 0.16)', pvpCol);
           } else if (e.eliteAffix) {
             // Affixed Rift Elite Aura Ring + Floating Pixel Crown!
             const aCol = e.eliteAffix === 'molten' ? '#ff8a24' : e.eliteAffix === 'frost_warded' ? '#8ad8ff' : '#ffe27a';
@@ -1994,8 +2012,10 @@ export class IsoRenderer {
       ctx.fillText(tag, ex, ey + 0.5 * dpr);
     }
 
-    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (lifted cleanly above HP bars, 70% full-alpha hold + crisp dark outline!)
+    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (lifted cleanly above HP bars + Boss/Toast safe-zone protection!)
     ctx.textAlign = 'center';
+    const hasTopBossHud = st.pvpActive || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 18);
+    const centerTopSafe = (hasTopBossHud && st.hasActiveToast ? 142 : hasTopBossHud || st.hasActiveToast ? 94 : 52) * dpr;
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
     for (const ft of st.texts) {
       const p = worldToIso(ft.x, ft.y);
@@ -2003,17 +2023,22 @@ export class IsoRenderer {
       let sy = toScreenY(p.y + oy - 44 - (1 - ft.life / ft.maxLife) * 14);
       ctx.font = `800 ${Math.round(14 * ft.scale * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const tw = ctx.measureText(ft.text).width;
+      const inCenterHudBand = Math.abs(sx - cw * 0.5) < 280 * dpr;
+      const minY = inCenterHudBand ? centerTopSafe : 52 * dpr;
+      if (sy < minY) sy = minY;
+      // Monotonic de-stacking (never oscillates between two neighbors at the top safe ceiling!)
+      const stepDir = sy <= minY + 26 * dpr ? 1 : -1;
       let tries = 0;
       while (tries < 6) {
         const hit = placedTexts.find(
-          (prev) => Math.abs(sx - prev.x) < (tw + prev.w) * 0.5 + 10 * dpr && Math.abs(sy - prev.y) < 18 * dpr
+          (prev) => Math.abs(sx - prev.x) < (tw + prev.w) * 0.5 + 12 * dpr && Math.abs(sy - prev.y) < 22 * dpr
         );
         if (!hit) break;
-        sy = hit.y - 19 * dpr;
+        sy = hit.y + stepDir * 24 * dpr;
         tries++;
       }
       placedTexts.push({ x: sx, y: sy, w: tw });
-      if (sx < -80 || sx > cw + 80 || sy < 48 * dpr || sy > ch + 60) continue;
+      if (sx < -80 || sx > cw + 80 || sy < minY - 4 || sy > ch - 44 * dpr) continue;
       ctx.globalAlpha = clamp((ft.life / ft.maxLife) / 0.3, 0, 1);
       ctx.strokeStyle = '#0d0912';
       ctx.lineWidth = 3.6 * dpr;

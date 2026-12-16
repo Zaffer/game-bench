@@ -1,5 +1,5 @@
-import type { ElementType } from '../config';
-import { angleDiff, dist, normalize } from '../core/math';
+import { WORLD_SIZE, type ElementType } from '../config';
+import { angleDiff, clamp, dist, normalize } from '../core/math';
 import type { DefenseNode, EnemyEntity, PlayerEntity } from '../entities/types';
 import {
   damageEnemy,
@@ -56,7 +56,9 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       for (let r = 0.9; r <= 8.4; r += 0.45) {
         const rx = e.x + Math.cos(a) * r;
         const ry = e.y + Math.sin(a) * r;
-        const tile = ctx.tiles[Math.floor(ry) * 128 + Math.floor(rx)];
+        const tx = clamp(Math.floor(rx), 0, WORLD_SIZE - 1);
+        const ty = clamp(Math.floor(ry), 0, WORLD_SIZE - 1);
+        const tile = ctx.tiles[ty * WORLD_SIZE + tx];
         if (!isTileWalkable(tile)) {
           clipLen = r;
           break;
@@ -928,7 +930,7 @@ function updateBespokeBossAI(
           const a = (Math.PI * 2 * k) / 3;
           let vx = e.telegraphX + Math.cos(a) * 2.1;
           let vy = e.telegraphY + Math.sin(a) * 2.1;
-          const tTile = ctx.tiles[Math.floor(vy) * 128 + Math.floor(vx)];
+          const tTile = ctx.tiles[clamp(Math.floor(vy), 0, WORLD_SIZE - 1) * WORLD_SIZE + clamp(Math.floor(vx), 0, WORLD_SIZE - 1)];
           if (tTile === 'wall' || tTile === 'magma' || tTile === 'water') {
             vx = e.telegraphX;
             vy = e.telegraphY;

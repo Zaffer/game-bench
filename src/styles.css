@@ -655,14 +655,28 @@ g.gp-focus circle,
 
 .stat-bar {
   display: flex;
-  gap: 10px;
+  gap: 8px;
+  row-gap: 4px;
   flex-wrap: wrap;
+  align-items: center;
   font-family: var(--font-mono);
   font-size: 11px;
   background: rgba(14, 10, 20, 0.72);
-  padding: 6px 9px;
+  padding: 5px 9px;
   border: 1px solid #433d4f;
   border-radius: 3px;
+}
+.stat-bar > span {
+  padding-right: 9px;
+  border-right: 1px solid rgba(116, 104, 134, 0.42);
+}
+.stat-bar > span:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+.forge-compact-card {
+  padding: 7px 9px;
+  gap: 4px;
 }
 
 /* ---- Illustrated Sigil-Board 3x3 Card Game ---- */
@@ -1241,6 +1255,11 @@ body.colorblind-mode .sigil-cell.owner-1 {
     padding: 3px 6px;
     min-width: 146px;
   }
+  .hud-pet-pill {
+    font-size: 9.5px;
+    padding: 2px 6px;
+    margin-top: 2px;
+  }
   .hud-ico {
   width: 13px;
   height: 13px;
@@ -1294,13 +1313,13 @@ body.colorblind-mode .sigil-cell.owner-1 {
     font-size: 11px;
   }
   #story-complete-banner {
-    top: 84px;
-    bottom: auto;
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    font-size: 9px;
-    padding: 3px 8px;
+    top: auto;
+    bottom: 186px;
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    transform: none;
+    font-size: 8.5px;
+    padding: 2px 7px;
   }
   .sigil-layout {
     grid-template-columns: minmax(0, 1fr);

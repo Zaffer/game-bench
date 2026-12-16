@@ -503,7 +503,7 @@ export class GameUI {
 
     const petEl = this.hudRoot.querySelector<HTMLElement>('#hud-pet-pill');
     if (petEl) {
-      if (activePet && !isNarrow && !snap.pvp.active) {
+      if (activePet && !snap.pvp.active) {
         petEl.hidden = false;
         const pIco = this.miniIcon(`pet_${activePet.species}${activePet.evolved ? '_apex' : ''}_r_0`, '🐾');
         const isTouchUi =
@@ -858,7 +858,10 @@ export class GameUI {
           mastery: '+2 Perk: Twin Forked Bolts',
         },
       };
-      const awayFromOakhaven = Math.hypot(snap.players[0].x - 64, snap.players[0].y - 64) > 20;
+      const awayFromOakhaven = snap.nearOakhaven === false;
+      const wIco = this.miniIcon('loot_wood', '🪵');
+      const iIco = this.miniIcon('loot_iron', '⛏');
+      const eIco = this.miniIcon('loot_ember', '🔥');
       const awayBanner = awayFromOakhaven
         ? `<div class="stat-bar" style="border-color:var(--gold);justify-content:space-between;align-items:center">
              <span>🏕 Away from Oakhaven Outpost — swap equipped gear anytime, or return home to forge at Bram’s Anvil!</span>
@@ -886,7 +889,7 @@ export class GameUI {
             halberd: 'Heavy',
           };
           const spdLabel = spdMap[id];
-          return `<div class="item-card ${equipped ? 'active' : ''}">
+          return `<div class="item-card forge-compact-card ${equipped ? 'active' : ''}">
             <div class="item-head-row">
               ${this.portraitHtml(`icon_${id}`)}
               <div style="flex:1;min-width:0">
@@ -897,21 +900,20 @@ export class GameUI {
             <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:10px;color:#d6cce0;font-family:var(--font-mono)">
               <span>SPD: <b>${spdLabel}</b></span><span>REACH: <b>${w.range.toFixed(1)}</b></span><span>POISE: <b>${w.poiseDamage}</b></span>
             </div>
-            <div style="font-size:10px;color:var(--muted);line-height:1.35">
-              <b>${kit.skill}</b> · <b>${kit.heavy}</b><br/>
-              <span style="color:${upg >= 2 ? 'var(--moss)' : 'var(--gold)'}">${upg >= 2 ? '★ UNLOCKED: ' : '🔒 '}${kit.mastery}</span>
+            <div style="font-size:10px;color:var(--muted);line-height:1.28">
+              <b>${kit.skill}</b> · <b>${kit.heavy}</b> · <span style="color:${upg >= 2 ? 'var(--moss)' : 'var(--gold)'}">${upg >= 2 ? '★ ' : '🔒 '}${kit.mastery}</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:auto">
               ${
                 unlocked
-                  ? `<button class="btn ${targetP.loadout[0] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:0">${targetP.loadout[0] === id ? 'Slot 1 ✓' : 'Slot 1'}</button>
-                     <button class="btn ${targetP.loadout[1] === id ? 'btn-primary' : ''}" style="padding:5px 8px;font-size:11px" data-equip="${id}:1">${targetP.loadout[1] === id ? 'Slot 2 ✓' : 'Slot 2'}</button>
+                  ? `<button class="btn ${targetP.loadout[0] === id ? 'btn-primary' : ''}" style="padding:4px 8px;font-size:11px" data-equip="${id}:0">${targetP.loadout[0] === id ? 'Slot 1 ✓' : 'Slot 1'}</button>
+                     <button class="btn ${targetP.loadout[1] === id ? 'btn-primary' : ''}" style="padding:4px 8px;font-size:11px" data-equip="${id}:1">${targetP.loadout[1] === id ? 'Slot 2 ✓' : 'Slot 2'}</button>
                      ${
                        atCap
-                         ? `<button class="btn" style="padding:5px 8px;font-size:11px;margin-left:auto" disabled>${upg >= 4 ? '★ Masterwork MAX' : 'Hearth T2 for +4'}</button>`
-                         : `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px;margin-left:auto" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to temper at Bram’s Forge"' : ''}>Temper +1 (${costIron}⛏ ${costEmb}🔥)</button>`
+                         ? `<button class="btn" style="padding:4px 8px;font-size:11px;margin-left:auto" disabled>${upg >= 4 ? '★ Masterwork MAX' : 'Hearth T2 for +4'}</button>`
+                         : `<button class="btn btn-primary" style="padding:4px 8px;font-size:11px;margin-left:auto" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to temper at Bram’s Forge"' : ''}>Temper +1 (${costIron}${iIco} ${costEmb}${eIco})</button>`
                      }`
-                  : `<button class="btn btn-primary" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to forge"' : ''}>Forge Weapon (6⛏ 25🔥)</button>`
+                  : `<button class="btn btn-primary" style="padding:4px 9px;font-size:11px" data-upg="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to forge"' : ''}>Forge Weapon (6${iIco} 25${eIco})</button>`
               }
             </div>
           </div>`;
@@ -927,7 +929,7 @@ export class GameUI {
             <div class="item-head-row">
               ${this.portraitHtml(ch.icon)}
               <div style="flex:1;min-width:0">
-                <div class="item-title"><span>${ch.name}</span><span>${equipped ? 'Equipped ✓' : owned ? 'Owned' : `${ch.costIron}⛏ ${ch.costEmbers}🔥`}</span></div>
+                <div class="item-title"><span>${ch.name}</span><span>${equipped ? 'Equipped ✓' : owned ? 'Owned' : `${ch.costIron}${iIco} ${ch.costEmbers}${eIco}`}</span></div>
                 <div class="item-desc">${ch.desc}</div>
               </div>
             </div>
@@ -974,9 +976,6 @@ export class GameUI {
 
       const curHearthLv = Math.max(1, Math.min(3, snap.inventory.hearthLevel ?? 1));
       const nextHearth = HEARTH_TIERS.find((h) => h.level === curHearthLv + 1);
-      const wIco = this.miniIcon('loot_wood', '🪵');
-      const iIco = this.miniIcon('loot_iron', '⛏');
-      const eIco = this.miniIcon('loot_ember', '🔥');
       const hearthBanner = nextHearth
         ? `<div class="stat-bar" style="border-color:var(--fire);justify-content:space-between;align-items:center;gap:8px">
              <span>${eIco} <b>Hearthfire Tier ${curHearthLv}/3</b> → Upgrade to <b>${nextHearth.name}</b>: ${nextHearth.desc}</span>
@@ -1416,37 +1415,46 @@ export class GameUI {
       };
       const blueprintNodes = snap.defenseNodes
         .map((n) => {
-          const sx = Math.round(230 + (n.x - 64) * 14.0);
-          const sy = Math.round(100 + (n.y - 64) * 5.2);
+          const sx = Math.round(380 + (n.x - 64) * 23.0);
+          const sy = Math.round(90 + (n.y - 64) * 5.0);
           const sel = n.id === targetNode.id;
           const info = n.kind ? kindCode[n.kind] : { ch: '+', col: '#7d7588' };
-          const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 7.8) : 0;
+          const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 8.4) : 0;
           const hpPct = n.kind && n.maxHp > 0 ? Math.max(0, Math.min(1, n.hp / n.maxHp)) : 0;
           const hpCol = hpPct > 0.55 ? '#93ba6a' : hpPct > 0.25 ? '#ffe27a' : '#eb6c75';
           return `
             ${rng > 0 ? `<circle cx="${sx}" cy="${sy}" r="${rng}" fill="none" stroke="${info.col}" stroke-opacity="0.24" stroke-dasharray="3 3" />` : ''}
             <g class="bp-node" data-sel-node="${n.id}" style="cursor:pointer">
-              <circle cx="${sx}" cy="${sy}" r="${sel ? 12 : 9.5}" fill="${n.kind ? '#2b2238' : '#181321'}" stroke="${sel ? '#ffe07d' : info.col}" stroke-width="${sel ? 2.5 : 1.5}" />
-              <text x="${sx}" y="${sy + 3.5}" text-anchor="middle" fill="${sel ? '#ffe07d' : info.col}" font-size="10" font-family="monospace" font-weight="800">${info.ch}</text>
-              ${n.kind ? `<rect x="${sx - 10}" y="${sy + 12}" width="20" height="3" rx="1" fill="#120e17" /><rect x="${sx - 10}" y="${sy + 12}" width="${Math.round(20 * hpPct)}" height="3" rx="1" fill="${hpCol}" />` : ''}
+              <circle cx="${sx}" cy="${sy}" r="${sel ? 13 : 10.5}" fill="${n.kind ? '#2b2238' : '#181321'}" stroke="${sel ? '#ffe07d' : info.col}" stroke-width="${sel ? 2.5 : 1.5}" />
+              <text x="${sx}" y="${sy + 3.5}" text-anchor="middle" fill="${sel ? '#ffe07d' : info.col}" font-size="10.5" font-family="monospace" font-weight="800">${info.ch}</text>
+              ${n.kind ? `<rect x="${sx - 11}" y="${sy + 12}" width="22" height="3" rx="1" fill="#120e17" /><rect x="${sx - 11}" y="${sy + 12}" width="${Math.round(22 * hpPct)}" height="3" rx="1" fill="${hpCol}" />` : ''}
             </g>`;
         })
         .join('');
 
       const blueprintHtml = `
         <div class="defense-blueprint">
-          <svg viewBox="0 0 460 196" width="100%" height="148" aria-label="Oakhaven Defense Blueprint">
-            <rect x="2" y="2" width="456" height="192" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
-            <line x1="230" y1="8" x2="230" y2="188" stroke="#2c2438" stroke-dasharray="4 4" />
-            <line x1="16" y1="100" x2="444" y2="100" stroke="#2c2438" stroke-dasharray="4 4" />
-            <!-- Corner Incoming Raid Arrows (ZERO overlap with turret posts!) -->
-            <text x="12" y="17" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">↘ NW MILL APPROACH</text>
-            <text x="328" y="17" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">NE BASTION RAID ↙</text>
-            <text x="12" y="185" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">↗ SW BARROW PATH</text>
-            <text x="342" y="185" fill="#eb6c75" font-size="9.5" font-family="monospace" font-weight="700">SE KILN GATE ↖</text>
-            <!-- Wide Central Oakhaven Hearthfire Ring (text fits cleanly inside!) -->
-            <circle cx="230" cy="100" r="22" fill="rgba(255,156,42,0.18)" stroke="#ff9c2a" stroke-width="2" />
-            <text x="230" y="103.5" text-anchor="middle" fill="#ffe27a" font-size="9.5" font-family="monospace" font-weight="800">HEARTH</text>
+          <svg viewBox="0 0 760 180" width="100%" height="156" preserveAspectRatio="xMidYMid meet" aria-label="Oakhaven Defense Blueprint">
+            <rect x="2" y="2" width="756" height="176" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
+            <!-- Oakhaven Frontier Approach Roads -->
+            <line x1="18" y1="90" x2="742" y2="90" stroke="#2f273d" stroke-width="12" />
+            <line x1="380" y1="10" x2="380" y2="170" stroke="#2f273d" stroke-width="14" />
+            <!-- Oakhaven Cobble Plaza, Farm Beds & Forge Cottage -->
+            <rect x="255" y="42" width="250" height="96" rx="6" fill="#231e30" stroke="#453d54" stroke-width="1.2" />
+            <rect x="272" y="66" width="24" height="10" rx="1" fill="#3a2a20" stroke="#664b36" stroke-width="0.9" />
+            <rect x="272" y="82" width="24" height="10" rx="1" fill="#3a2a20" stroke="#664b36" stroke-width="0.9" />
+            <rect x="272" y="98" width="24" height="10" rx="1" fill="#3a2a20" stroke="#664b36" stroke-width="0.9" />
+            <rect x="454" y="54" width="38" height="24" rx="2" fill="#3d2424" stroke="#854a3b" stroke-width="1.2" />
+            <text x="473" y="69" text-anchor="middle" fill="#d6c5b8" font-size="8" font-family="monospace">HALL</text>
+            <text x="284" y="122" text-anchor="middle" fill="#8ea378" font-size="7.5" font-family="monospace">FARM</text>
+            <!-- Corner Incoming Raid Arrows (Generous full-width spacing — ZERO overlap!) -->
+            <text x="16" y="20" fill="#eb6c75" font-size="10.5" font-family="monospace" font-weight="700">↘ NW MILL APPROACH</text>
+            <text x="614" y="20" fill="#eb6c75" font-size="10.5" font-family="monospace" font-weight="700">NE BASTION RAID ↙</text>
+            <text x="16" y="168" fill="#eb6c75" font-size="10.5" font-family="monospace" font-weight="700">↗ SW BARROW PATH</text>
+            <text x="632" y="168" fill="#eb6c75" font-size="10.5" font-family="monospace" font-weight="700">SE KILN GATE ↖</text>
+            <!-- Wide Central Oakhaven Hearthfire Ring -->
+            <circle cx="380" cy="90" r="24" fill="rgba(255,156,42,0.18)" stroke="#ff9c2a" stroke-width="2" />
+            <text x="380" y="93.5" text-anchor="middle" fill="#ffe27a" font-size="10" font-family="monospace" font-weight="800">HEARTH</text>
             ${blueprintNodes}
           </svg>
           <div style="font-size:11px;color:var(--muted);text-align:center;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
@@ -1968,10 +1976,10 @@ export class GameUI {
         <div class="card-grid-even">
           <div class="item-card">
             <div class="item-title">Audio & Game Feel</div>
-            <label style="font-size:11px">Master Volume (${Math.round(snap.settings.masterVolume * 100)}%)<input type="range" id="s-master" min="0" max="1" step="0.05" value="${snap.settings.masterVolume}" style="width:100%" /></label>
-            <label style="font-size:11px">SFX Volume (${Math.round(snap.settings.sfxVolume * 100)}%)<input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${snap.settings.sfxVolume}" style="width:100%" /></label>
-            <label style="font-size:11px">Music Volume (${Math.round(snap.settings.musicVolume * 100)}%)<input type="range" id="s-music" min="0" max="1" step="0.05" value="${snap.settings.musicVolume}" style="width:100%" /></label>
-            <label style="font-size:11px">Screen Shake (${Math.round(snap.settings.screenShake * 100)}%)<input type="range" id="s-shake" min="0" max="1" step="0.1" value="${snap.settings.screenShake}" style="width:100%" /></label>
+            <label style="font-size:11px">Master Volume (<span id="s-master-val">${Math.round(snap.settings.masterVolume * 100)}%</span>)<input type="range" id="s-master" min="0" max="1" step="0.05" value="${snap.settings.masterVolume}" style="width:100%" /></label>
+            <label style="font-size:11px">SFX Volume (<span id="s-sfx-val">${Math.round(snap.settings.sfxVolume * 100)}%</span>)<input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${snap.settings.sfxVolume}" style="width:100%" /></label>
+            <label style="font-size:11px">Music Volume (<span id="s-music-val">${Math.round(snap.settings.musicVolume * 100)}%</span>)<input type="range" id="s-music" min="0" max="1" step="0.05" value="${snap.settings.musicVolume}" style="width:100%" /></label>
+            <label style="font-size:11px">Screen Shake (<span id="s-shake-val">${Math.round(snap.settings.screenShake * 100)}%</span>)<input type="range" id="s-shake" min="0" max="1" step="0.1" value="${snap.settings.screenShake}" style="width:100%" /></label>
           </div>
           <div class="item-card">
             <div class="item-title">Display & Accessibility</div>
@@ -1987,7 +1995,7 @@ export class GameUI {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;font-size:10.5px;color:#dfd6e6;font-family:var(--font-mono)">
             <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Hold LMB/J or L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping · M Map · I Pack</div>
             <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · L3 Ping · View Map · LB+View Pack · Start Drop-In</div>
-            <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · R-Shift Dash · . Parry · , Skill · ' Swap · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
+            <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · ] Heavy · R-Shift Dash · . Parry · , Skill · ' Swap · ; Flask · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
           </div>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap">
@@ -2034,7 +2042,14 @@ export class GameUI {
       });
       const bindRange = (sel: string, k: 'masterVolume' | 'sfxVolume' | 'musicVolume' | 'screenShake') => {
         const el = this.modalRoot.querySelector<HTMLInputElement>(sel);
-        if (el) el.oninput = () => this.actions.updateSetting(k, parseFloat(el.value));
+        const valEl = this.modalRoot.querySelector<HTMLElement>(`${sel}-val`);
+        if (el) {
+          el.oninput = () => {
+            const v = parseFloat(el.value);
+            if (valEl) valEl.textContent = `${Math.round(v * 100)}%`;
+            this.actions.updateSetting(k, v);
+          };
+        }
       };
       bindRange('#s-master', 'masterVolume');
       bindRange('#s-sfx', 'sfxVolume');

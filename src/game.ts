@@ -352,6 +352,8 @@ export class KindlefellGame {
           else if (pkt.action) this.handleBuildDefense(pkt.targetId, pkt.action as DefenseKind);
         } else if (pkt.type === 'client_siege' && this.net.isHost) {
           if (!this.story.siegeActive) this.launchSiege(pkt.action === 'endless');
+        } else if (pkt.type === 'client_rift' && this.net.isHost) {
+          this.launchAshenRift();
         } else if (pkt.type === 'pvp_start') {
           this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
           this.pvp.active = true;
@@ -507,6 +509,13 @@ export class KindlefellGame {
             en.submerged = ed.submerged;
             en.beamSweepTimer = ed.beamSweepTimer;
             en.beamLength = ed.beamLength;
+            if (ed.statusMask !== undefined) {
+              en.status.burning = ed.statusMask & 1 ? Math.max(en.status.burning, 0.5) : 0;
+              en.status.frosted = ed.statusMask & 2 ? Math.max(en.status.frosted, 0.5) : 0;
+              en.status.oiled = ed.statusMask & 4 ? Math.max(en.status.oiled, 0.5) : 0;
+              en.status.wet = ed.statusMask & 8 ? Math.max(en.status.wet, 0.5) : 0;
+              en.status.shocked = ed.statusMask & 16 ? Math.max(en.status.shocked, 0.5) : 0;
+            }
           }
         }
         // Reconcile dead enemies on Client so killed mobs NEVER linger as invincible ghosts!
@@ -615,16 +624,31 @@ export class KindlefellGame {
           window.location.href = '/';
         },
         fastTravelTo: (x, y, label) => {
+          if (this.story.siegeActive) {
+            this.showToast('Cannot fast-travel while Oakhaven is under Dusk-Tide Siege!');
+            return;
+          }
+          // Fleeing an active boss resets the boss's HP (zero chip-and-retreat cheese!) and Fast Travel NEVER free-heals!
+          const nearBoss = this.findActiveBoss();
+          if (nearBoss) {
+            nearBoss.hp = nearBoss.maxHp;
+            nearBoss.poise = nearBoss.maxPoise;
+            nearBoss.aiState = 'idle';
+          }
           if (this.pvp.active) this.endPvpMatch();
           this.players.forEach((p, i) => {
             p.x = x + (i % 2 === 0 ? -1 : 1) * Math.floor((i + 1) / 2);
             p.y = y + 3;
-            p.hp = p.maxHp;
-            p.state = 'idle';
+            if (p.state === 'downed') {
+              p.state = 'idle';
+              p.hp = Math.max(20, Math.round(p.maxHp * 0.25));
+            } else {
+              p.state = 'idle';
+            }
           });
           this.snapCameraToPlayers();
           this.openModal(null);
-          this.showToast(`Fast-traveled to ${label}.`);
+          this.showToast(`Fast-traveled to ${label}. (Rest at Hearthfire to restore HP & Flasks)`);
         },
         selectForgePlayer: (slot) => {
           this.selectedForgeSlot = clamp(slot, 0, this.players.length - 1);
@@ -873,7 +897,7 @@ export class KindlefellGame {
           if (!this.petBattle) return;
           const pet = this.pets.find((pt) => pt.id === this.petBattle!.petId);
           if (!pet) return;
-          advancePetCupBout(this.petBattle, pet);
+          advancePetCupBout(this.petBattle, pet, this.pets);
           this.audio.playWarHorn();
           this.ui.invalidateModal();
         },
@@ -1066,7 +1090,9 @@ export class KindlefellGame {
           this.input.setP2KeyboardSplit(this.settings.p2KeyboardSplit);
           document.body.classList.toggle('colorblind-mode', Boolean(this.settings.colorblindMode));
           if (k === 'pixelScaleMode') this.renderer.resize(this.settings.pixelScaleMode);
-          this.ui.invalidateModal();
+          if (k !== 'masterVolume' && k !== 'sfxVolume' && k !== 'musicVolume' && k !== 'screenShake') {
+            this.ui.invalidateModal();
+          }
         },
         manualSave: () => {
           this.saveNow(false);
@@ -1443,6 +1469,7 @@ export class KindlefellGame {
         if (snap.state === 'dash' && rp.dashTrail.length < 4) {
           rp.dashTrail.push({ x: rp.x, y: rp.y, alpha: 0.65 });
         }
+        const prevRemoteState = rp.state;
         rp.state = snap.state as PlayerEntity['state'];
         rp.weaponIndex = snap.weaponIndex;
         if (snap.weaponId) rp.loadout[rp.weaponIndex] = snap.weaponId as WeaponId;
@@ -1454,6 +1481,9 @@ export class KindlefellGame {
           rp.reviveProgress = 0;
         }
         rp.team = snap.team;
+        if (this.net.isHost && this.pvp.active && prevRemoteState !== 'downed' && rp.state === 'downed') {
+          this.handlePlayerDowned(rp);
+        }
       }
     }
   }
@@ -1828,8 +1858,8 @@ export class KindlefellGame {
 
     this.dayPhase = (this.dayPhase + dt * 0.0042) % 1;
     if (!this.story.storyCompleted) this.story.playSeconds = (this.story.playSeconds ?? 0) + dt;
-    const isRaining = !this.story.millPurified && getBiomeAt(this.players[0].x, this.players[0].y) === 'mill';
-    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt, isRaining, this.inventory.hearthLevel ?? 1);
+    // Oakhaven farm plots are watered by Bramble the Moss-Toad, Water/Frost attacks, or manual watering (NOT Mill rain 60 tiles away!)
+    updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt, false, this.inventory.hearthLevel ?? 1);
 
     // Crucible PvP 3-2-1 Countdown & Sudden Death Ring!
     if (this.pvp.active) {
@@ -1839,6 +1869,7 @@ export class KindlefellGame {
           this.audio.playWarHorn();
           this.showToast('FIGHT!');
         }
+        this.tickNetworkSync(dt);
         return;
       }
       this.pvp.suddenDeathTimer += dt;
@@ -2105,6 +2136,12 @@ export class KindlefellGame {
           customSprite: e.customSprite,
           name: e.name,
           pvpWeapon: e.pvpWeapon,
+          statusMask:
+            (e.status.burning > 0 ? 1 : 0) |
+            (e.status.frosted > 0 ? 2 : 0) |
+            (e.status.oiled > 0 ? 4 : 0) |
+            (e.status.wet > 0 ? 8 : 0) |
+            (e.status.shocked > 0 ? 16 : 0),
         }));
       const defenses = this.world.defenseNodes.map((n) => ({
         id: n.id,
@@ -2832,6 +2869,8 @@ export class KindlefellGame {
   }
 
   private checkDynamicEvents(): void {
+    // Host-authoritative dynamic event progression (prevents WebRTC Clients from spawning ghost Siege waves or Rift wins!)
+    if (this.net.connected && !this.net.isHost) return;
     if (this.story.siegeActive) {
       const raidersLeft = this.world.enemies.some((e) => e.isRaider && e.hp > 0);
       if (!raidersLeft) {
@@ -3477,6 +3516,12 @@ export class KindlefellGame {
   }
 
   private launchAshenRift(): void {
+    if (this.net.connected && !this.net.isHost) {
+      this.net.broadcastCombat({ type: 'client_rift', targetId: '', damage: 0, poise: 0, element: 'none', x: 24, y: 99, angle: 0 });
+      this.openModal(null);
+      this.showToast('Requesting Host to unseal the Ashen Rift...');
+      return;
+    }
     if (!this.story.barrowUnlocked) {
       this.showToast('Vanquish the Barrow Revenant first to unseal the Ashen Rift!');
       return;
