@@ -68,12 +68,20 @@ export function createCardMatch(
   playerCollection: string[],
   mode: 'ai' | 'local2p',
   difficulty: 1 | 2 | 3,
-  opponentName: string
+  opponentName: string,
+  customDeck?: string[]
 ): CardMatchState {
-  // Build P1 top 5 deck from collection
+  // Use player's custom 5-card deck if chosen, filling any open slots with strongest collected cards
   const owned = playerCollection.map(getCardById).sort((a, b) => b.tier - a.tier);
   const p1Hand: SigilCard[] = [];
-  for (let i = 0; i < 5; i++) p1Hand.push(owned[i % owned.length] ?? SIGIL_CARDS[i]);
+  if (customDeck && customDeck.length > 0) {
+    for (const cid of customDeck.slice(0, 5)) p1Hand.push(getCardById(cid));
+  }
+  let fillIdx = 0;
+  while (p1Hand.length < 5) {
+    p1Hand.push(owned[fillIdx % owned.length] ?? SIGIL_CARDS[fillIdx]);
+    fillIdx++;
+  }
 
   // Build opponent hand scaled to difficulty
   const pool = SIGIL_CARDS.filter((c) => c.tier <= difficulty + 1);

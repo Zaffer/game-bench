@@ -2,6 +2,7 @@ import type { InputManager } from '../core/input';
 
 export class TouchOverlay {
   private root: HTMLElement;
+  private appEl: HTMLElement;
   private input: InputManager;
   private mounted = false;
   private stickTouchId: number | null = null;
@@ -10,14 +11,19 @@ export class TouchOverlay {
 
   constructor(root: HTMLElement, input: InputManager) {
     this.root = root;
+    this.appEl = document.getElementById('app')!;
     this.input = input;
   }
 
   syncVisibility(showGameplayControls: boolean): void {
-    const isTouchDevice =
-      this.input.activeDevice === 'touch' ||
-      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const shouldShow = showGameplayControls && isTouchDevice;
+    // Strictly show touch controls ONLY when genuinely using touch input OR on small coarse-pointer phones!
+    const isCoarsePhone =
+      window.matchMedia &&
+      window.matchMedia('(pointer: coarse)').matches &&
+      window.innerWidth <= 920;
+    const shouldShow = showGameplayControls && (this.input.activeDevice === 'touch' || isCoarsePhone);
+
+    this.appEl.classList.toggle('touch-active', shouldShow);
 
     if (shouldShow && !this.mounted) {
       this.mount();
@@ -93,7 +99,7 @@ export class TouchOverlay {
   }
 
   private updateStick(cx: number, cy: number): void {
-    const maxR = 42;
+    const maxR = 40;
     const dx = cx - this.stickCenter.x;
     const dy = cy - this.stickCenter.y;
     const d = Math.hypot(dx, dy);

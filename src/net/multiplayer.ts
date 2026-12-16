@@ -15,13 +15,36 @@ export type NetPlayerSnapshot = {
   team: number;
 };
 
-export type NetActionPacket = {
-  type: 'attack' | 'dash' | 'parry' | 'skill' | 'chat';
+export type NetEnemyDelta = {
+  id: string;
   x: number;
   y: number;
-  facingX: number;
-  facingY: number;
-  text?: string;
+  hp: number;
+  aiState: string;
+  phase: 1 | 2;
+};
+
+export type NetWorldSyncPacket = {
+  enemies: NetEnemyDelta[];
+  hearthHp: number;
+  millPurified: boolean;
+  thornwatchReclaimed: boolean;
+  barrowUnlocked: boolean;
+  siegeActive: boolean;
+  siegeCleared: boolean;
+  vesperDefeated: boolean;
+  storyCompleted: boolean;
+};
+
+export type NetCombatPacket = {
+  type: 'enemy_hit' | 'pvp_hit' | 'slash';
+  targetId: string;
+  damage: number;
+  poise: number;
+  element: string;
+  x: number;
+  y: number;
+  angle: number;
 };
 
 export class WebRTCMultiplayer {
@@ -31,16 +54,21 @@ export class WebRTCMultiplayer {
   isHost = false;
   peers = new Map<string, NetPlayerSnapshot>();
   statusText = 'Offline (Local / Couch Co-op ready)';
+
   private sendStateFn: ((data: NetPlayerSnapshot) => void) | null = null;
-  private sendActionFn: ((data: NetActionPacket) => void) | null = null;
-  private onRemoteAction: (peerId: string, pkt: NetActionPacket) => void;
+  private sendWorldFn: ((data: NetWorldSyncPacket) => void) | null = null;
+  private sendCombatFn: ((data: NetCombatPacket) => void) | null = null;
+  private onCombatPacket: (peerId: string, pkt: NetCombatPacket) => void;
+  private onWorldSync: (pkt: NetWorldSyncPacket) => void;
   private onPeersChanged: () => void;
 
   constructor(
-    onRemoteAction: (peerId: string, pkt: NetActionPacket) => void,
+    onCombatPacket: (peerId: string, pkt: NetCombatPacket) => void,
+    onWorldSync: (pkt: NetWorldSyncPacket) => void,
     onPeersChanged: () => void
   ) {
-    this.onRemoteAction = onRemoteAction;
+    this.onCombatPacket = onCombatPacket;
+    this.onWorldSync = onWorldSync;
     this.onPeersChanged = onPeersChanged;
   }
 
@@ -50,12 +78,13 @@ export class WebRTCMultiplayer {
     this.roomCode = clean;
     this.isHost = asHost;
     try {
-      // Strictly prefixed appId & roomId with "kindlefell:" for shared-origin safety!
-      this.room = joinRoom({ appId: `${GAME_ID}:webrtc-v1` }, `${GAME_ID}:room:${clean}`);
+      this.room = joinRoom({ appId: `${GAME_ID}:webrtc-v2` }, `${GAME_ID}:room:${clean}`);
       const [sendState, getState] = this.room.makeAction<NetPlayerSnapshot>('state');
-      const [sendAction, getAction] = this.room.makeAction<NetActionPacket>('action');
+      const [sendWorld, getWorld] = this.room.makeAction<NetWorldSyncPacket>('world');
+      const [sendCombat, getCombat] = this.room.makeAction<NetCombatPacket>('combat');
       this.sendStateFn = sendState;
-      this.sendActionFn = sendAction;
+      this.sendWorldFn = sendWorld;
+      this.sendCombatFn = sendCombat;
 
       this.room.onPeerJoin((peerId) => {
         this.peers.set(peerId, {
@@ -71,13 +100,13 @@ export class WebRTCMultiplayer {
           weaponIndex: 0,
           team: 0,
         });
-        this.statusText = `WebRTC Room ${clean} · ${this.peers.size + 1} connected`;
+        this.statusText = `WebRTC ${clean} (${asHost ? 'Host' : 'Client'}) · ${this.peers.size + 1} online`;
         this.onPeersChanged();
       });
 
       this.room.onPeerLeave((peerId) => {
         this.peers.delete(peerId);
-        this.statusText = `WebRTC Room ${clean} · ${this.peers.size + 1} connected`;
+        this.statusText = `WebRTC ${clean} (${asHost ? 'Host' : 'Client'}) · ${this.peers.size + 1} online`;
         this.onPeersChanged();
       });
 
@@ -85,12 +114,16 @@ export class WebRTCMultiplayer {
         this.peers.set(peerId, { ...data, peerId });
       });
 
-      getAction((pkt, peerId) => {
-        this.onRemoteAction(peerId, pkt);
+      getWorld((pkt) => {
+        if (!this.isHost) this.onWorldSync(pkt);
+      });
+
+      getCombat((pkt, peerId) => {
+        this.onCombatPacket(peerId, pkt);
       });
 
       this.connected = true;
-      this.statusText = `WebRTC Room ${clean} (${asHost ? 'Host' : 'Joined'}) · Share code with friends!`;
+      this.statusText = `WebRTC ${clean} (${asHost ? 'Host' : 'Joined'}) · Share code with friends!`;
       this.onPeersChanged();
     } catch (err) {
       this.statusText = `WebRTC unavailable (${String(err)}) — local couch co-op works offline!`;
@@ -104,14 +137,23 @@ export class WebRTCMultiplayer {
     try {
       this.sendStateFn({ ...snap, peerId: 'local' });
     } catch {
-      // Ignore transient WebRTC send errors
+      // Ignore transient WebRTC errors
     }
   }
 
-  broadcastAction(pkt: NetActionPacket): void {
-    if (!this.connected || !this.sendActionFn) return;
+  broadcastWorldSync(pkt: NetWorldSyncPacket): void {
+    if (!this.connected || !this.isHost || !this.sendWorldFn || this.peers.size === 0) return;
     try {
-      this.sendActionFn(pkt);
+      this.sendWorldFn(pkt);
+    } catch {
+      // Ignore
+    }
+  }
+
+  broadcastCombat(pkt: NetCombatPacket): void {
+    if (!this.connected || !this.sendCombatFn || this.peers.size === 0) return;
+    try {
+      this.sendCombatFn(pkt);
     } catch {
       // Ignore
     }

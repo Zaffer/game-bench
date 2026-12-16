@@ -1,6 +1,7 @@
 import type { WeaponId } from '../config';
 import type { EnemyEntity, PlayerEntity } from '../entities/types';
 import { emptyStatuses } from '../entities/types';
+import { CRUCIBLE_CENTER } from '../world/worldGen';
 
 export interface PvpChampionDef {
   id: string;
@@ -26,7 +27,7 @@ export const PVP_CHAMPIONS: PvpChampionDef[] = [
     speed: 3.9,
     damage: 18,
     range: 1.9,
-    desc: 'Disciplined Ashblade duelist who punishes greedy combos.',
+    desc: 'Shield-guarding Ashblade duelist who punishes greedy frontal combos.',
   },
   {
     id: 'champ_nyx',
@@ -38,7 +39,7 @@ export const PVP_CHAMPIONS: PvpChampionDef[] = [
     speed: 4.8,
     damage: 16,
     range: 1.5,
-    desc: 'Blazing flanker who dash-strafes and attacks from blind angles.',
+    desc: 'Blazing flanker who dash-evades, drops oil slicks & strikes blind angles.',
   },
   {
     id: 'champ_orla',
@@ -50,7 +51,7 @@ export const PVP_CHAMPIONS: PvpChampionDef[] = [
     speed: 4.2,
     damage: 17,
     range: 8.5,
-    desc: 'Twin-stick kiting marksman—reflect her bolts with Perfect Parry!',
+    desc: 'Twin-stick kiting marksman who unleashes 3-bolt Tempest volleys!',
   },
   {
     id: 'champ_vex',
@@ -62,7 +63,7 @@ export const PVP_CHAMPIONS: PvpChampionDef[] = [
     speed: 3.7,
     damage: 24,
     range: 2.35,
-    desc: 'Heavy reach duelist with shattering polearm sweeps.',
+    desc: 'Heavy reach duelist with shattering Frost Earthshaker slams.',
   },
 ];
 
@@ -76,8 +77,10 @@ export interface PvpMatchState {
   savedPositions: Array<{ id: string; x: number; y: number }>;
 }
 
-export function spawnPvpChampion(champId: string, x: number, y: number): EnemyEntity {
+export function spawnPvpChampion(champId: string): EnemyEntity {
   const c = PVP_CHAMPIONS.find((ch) => ch.id === champId) ?? PVP_CHAMPIONS[0];
+  const x = CRUCIBLE_CENTER.x + 3.5;
+  const y = CRUCIBLE_CENTER.y;
   return {
     id: `pvp_bot_${c.id}`,
     kind: c.spriteKind,
@@ -93,7 +96,7 @@ export function spawnPvpChampion(champId: string, x: number, y: number): EnemyEn
     vy: 0,
     facingX: -1,
     facingY: 0,
-    radius: 0.52,
+    radius: 0.5,
     hp: c.hp,
     maxHp: c.hp,
     poise: 85,
@@ -101,7 +104,7 @@ export function spawnPvpChampion(champId: string, x: number, y: number): EnemyEn
     speed: c.speed,
     damage: c.damage,
     attackRange: c.range,
-    aggroRange: 30,
+    aggroRange: 25,
     squadId: 'pvp_ring',
     role: 'solo',
     flankSide: 1,
@@ -122,13 +125,15 @@ export function spawnPvpChampion(champId: string, x: number, y: number): EnemyEn
   };
 }
 
+// Spawn combatants cleanly inside the enclosed stone Crucible Ring (ZERO wild mobs!)
 export function setupPvpPositions(players: PlayerEntity[], mode: PvpMatchState['mode']): void {
-  // Crucible Sparring Circle centered around (74, 71)
+  const cx = CRUCIBLE_CENTER.x;
+  const cy = CRUCIBLE_CENTER.y;
   const spots: Array<[number, number]> = [
-    [71, 71],
-    [77, 71],
-    [74, 68],
-    [74, 74],
+    [cx - 3.5, cy],
+    [cx + 3.5, cy],
+    [cx, cy - 3.5],
+    [cx, cy + 3.5],
   ];
   players.forEach((p, i) => {
     const [sx, sy] = spots[i % spots.length];
@@ -138,6 +143,7 @@ export function setupPvpPositions(players: PlayerEntity[], mode: PvpMatchState['
     p.stamina = p.maxStamina;
     p.energy = 60;
     p.state = 'idle';
-    p.team = mode === 'ai_duel' ? 0 : i; // In Human PvP, each player gets their own team!
+    p.invulnTimer = 0.6;
+    p.team = mode === 'ai_duel' ? 0 : i;
   });
 }

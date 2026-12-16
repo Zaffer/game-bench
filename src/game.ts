@@ -3,6 +3,7 @@ import {
   RUNES,
   WEAPONS,
   WORLD_SIZE,
+  type ElementType,
   type RuneId,
   type SettingsData,
   type WeaponId,
@@ -30,7 +31,7 @@ import {
   updateDefenseNodes,
   updateFarmPlots,
 } from './entities/homestead';
-import { createInitialPets, grantPetXp, petCompanion, updatePets } from './entities/pets';
+import { createInitialPets, grantPetXp, petCompanion, runPetSparringMatch, updatePets } from './entities/pets';
 import type {
   CropId,
   DefenseKind,
@@ -71,7 +72,7 @@ import {
 import { setupPvpPositions, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
 import { updateHazards, type ChemistryContext } from './world/elements';
 import { createInitialStory, getDiegeticHint, getResolvedAnomalyCount } from './world/story';
-import { createEnemy, generateWorld, getBiomeAt, type GeneratedWorld } from './world/worldGen';
+import { createEnemy, generateWorld, getBiomeAt, LORE_ENTRIES, type GeneratedWorld } from './world/worldGen';
 
 interface SaveFileV1 {
   version: 1;
@@ -86,6 +87,7 @@ interface SaveFileV1 {
   };
   inventory: InventoryState;
   story: StoryState;
+  cardDeck: string[];
   pets: Array<{
     id: string;
     unlocked: boolean;
@@ -128,12 +130,16 @@ export class KindlefellGame {
   private loots: LootDrop[] = [];
   private inventory: InventoryState;
   private story: StoryState;
+  private cardDeck: string[] = ['c_fox', 'c_toad', 'c_stag', 'c_hound', 'c_vanguard'];
 
   private modal: ModalKind = 'title';
   private hasSave = false;
   private selectedDefenseNodeId: string | null = null;
   private cardMatch: CardMatchState | null = null;
   private cardAiTimer = 0;
+  private hearthHp = 400;
+  private hearthMaxHp = 400;
+
   private pvp: PvpMatchState = {
     active: false,
     mode: 'ai_duel',
@@ -144,13 +150,15 @@ export class KindlefellGame {
     savedPositions: [],
   };
 
-  private dayPhase = 0.28; // Warm golden morning light at start!
+  private dayPhase = 0.28;
   private cameraX = 64;
   private cameraY = 65;
   private cameraZoom = 1;
   private shakeMag = 0;
   private toastText = '';
   private toastTimer = 0;
+  private bossBarkText = '';
+  private bossBarkTimer = 0;
   private autosaveTimer = 18;
   private netSyncTimer = 0;
   private interactPrompt: { x: number; y: number; text: string } | null = null;
@@ -176,10 +184,43 @@ export class KindlefellGame {
     this.players = [createPlayer(0, 'Warden P1', 64, 67.5)];
     this.hasSave = loadGamePayload<SaveFileV1>() !== null;
 
+    // Host-Authoritative WebRTC Multiplayer Sync!
     this.net = new WebRTCMultiplayer(
       (peerId, pkt) => {
-        if (pkt.type === 'attack') {
-          spawnBurstParticles(this.particles, pkt.x, pkt.y, '#ffe07d', 6, 2.0, true);
+        if (pkt.type === 'enemy_hit' && this.net.isHost) {
+          const en = this.world.enemies.find((e) => e.id === pkt.targetId);
+          if (en && en.hp > 0) {
+            damageEnemy(this.makeCombatContext(), en, pkt.damage, pkt.poise, pkt.element as ElementType, 0, 0, null);
+          }
+        } else if (pkt.type === 'pvp_hit') {
+          const localP = this.players[0];
+          if (localP && pkt.targetId === localP.id) {
+            damagePlayer(this.makeCombatContext(), localP, pkt.damage, pkt.element as ElementType);
+          }
+        } else if (pkt.type === 'slash') {
+          this.slashes.push({ x: pkt.x, y: pkt.y, angle: pkt.angle, arc: 1.8, radius: 1.6, color: '#7db0eb', life: 0.16, maxLife: 0.16 });
+        }
+        void peerId;
+      },
+      (worldPkt) => {
+        // Client smoothly reconciles authoritative host enemies, bosses, Hearth HP & story state!
+        this.hearthHp = worldPkt.hearthHp;
+        this.story.millPurified = worldPkt.millPurified;
+        this.story.thornwatchReclaimed = worldPkt.thornwatchReclaimed;
+        this.story.barrowUnlocked = worldPkt.barrowUnlocked;
+        this.story.siegeActive = worldPkt.siegeActive;
+        this.story.siegeCleared = worldPkt.siegeCleared;
+        this.story.vesperDefeated = worldPkt.vesperDefeated;
+        this.story.storyCompleted = worldPkt.storyCompleted;
+        for (const ed of worldPkt.enemies) {
+          const en = this.world.enemies.find((x) => x.id === ed.id);
+          if (en) {
+            en.x = lerp(en.x, ed.x, 0.45);
+            en.y = lerp(en.y, ed.y, 0.45);
+            en.hp = ed.hp;
+            en.aiState = ed.aiState as EnemyEntity['aiState'];
+            en.phase = ed.phase;
+          }
         }
       },
       () => {
@@ -202,16 +243,19 @@ export class KindlefellGame {
           window.location.href = '/';
         },
         fastTravelOakhaven: () => {
+          if (this.pvp.active) this.endPvpMatch();
           this.players.forEach((p, i) => {
             p.x = 64 + (i % 2 === 0 ? -1 : 1) * Math.floor((i + 1) / 2);
             p.y = 67.5;
             p.hp = p.maxHp;
             p.state = 'idle';
           });
+          this.snapCameraToPlayers();
           this.openModal(null);
           this.showToast('Returned to Oakhaven Hearthfire.');
         },
         equipWeapon: (id) => {
+          if (!this.inventory.unlockedWeapons.includes(id)) return;
           const p0 = this.players[0];
           const curIdx = p0.loadout.indexOf(id);
           if (curIdx >= 0) p0.weaponIndex = curIdx as 0 | 1;
@@ -220,6 +264,21 @@ export class KindlefellGame {
           this.ui.invalidateModal();
         },
         upgradeWeapon: (id) => {
+          if (!this.inventory.unlockedWeapons.includes(id)) {
+            if (this.inventory.iron < 6 || this.inventory.embers < 25) {
+              this.showToast('Need 6 Iron & 25 Embers to forge this weapon!');
+              return;
+            }
+            this.inventory.iron -= 6;
+            this.inventory.embers -= 25;
+            this.inventory.unlockedWeapons.push(id);
+            this.players[0].loadout[this.players[0].weaponIndex] = id;
+            this.audio.playQuestChime();
+            this.showToast(`Forged & equipped ${WEAPONS[id].name}!`);
+            this.ui.invalidateModal();
+            this.saveNow(true);
+            return;
+          }
           const upg = this.inventory.weaponUpgrades[id] ?? 0;
           const costIron = 4 + upg * 4;
           const costEmb = 15 + upg * 12;
@@ -285,7 +344,7 @@ export class KindlefellGame {
         waterAllCrops: () => {
           for (const pl of this.world.farmPlots) pl.watered = true;
           this.audio.playElement('water');
-          this.showToast('Watered all Oakhaven farm plots!');
+          this.showToast('Watered all Oakhaven farm beds!');
           this.ui.invalidateModal();
         },
         harvestAllCrops: () => {
@@ -295,7 +354,7 @@ export class KindlefellGame {
           }
           if (count > 0) {
             this.audio.playQuestChime();
-            this.showToast(`Harvested ${count} mature crop plot${count === 1 ? '' : 's'}!`);
+            this.showToast(`Harvested ${count} mature crop bed${count === 1 ? '' : 's'}!`);
           } else this.showToast('No crops fully ripe yet!');
           this.ui.invalidateModal();
         },
@@ -303,23 +362,35 @@ export class KindlefellGame {
         buildDefense: (nodeId, kind) => this.handleBuildDefense(nodeId, kind),
         repairAllDefenses: () => {
           if (this.inventory.wood < 10) {
-            this.showToast('Need 10 Wood to repair defenses.');
+            this.showToast('Need 10 Wood to repair defenses & Hearth.');
             return;
           }
           this.inventory.wood -= 10;
+          this.hearthHp = this.hearthMaxHp;
           for (const dn of this.world.defenseNodes) {
             if (dn.kind) dn.hp = dn.maxHp;
           }
           this.audio.playParry();
-          this.showToast('All Oakhaven defenses repaired!');
+          this.showToast('All Oakhaven defenses & Hearthfire repaired!');
           this.ui.invalidateModal();
         },
         startSiege: (endless) => this.launchSiege(endless),
         startCardMatch: (mode, diff) => {
-          const name = mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Old Orin' : diff === 2 ? 'Smith Bram' : 'Vesper Echo';
-          this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name);
+          const name =
+            mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Old Orin' : diff === 2 ? 'Smith Bram' : 'Vesper Echo';
+          this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name, this.cardDeck);
           this.audio.setMood('cards');
           this.audio.playCardFlip();
+          this.ui.invalidateModal();
+        },
+        toggleDeckCard: (cardId) => {
+          const i = this.cardDeck.indexOf(cardId);
+          if (i >= 0 && this.cardDeck.length > 1) this.cardDeck.splice(i, 1);
+          else if (i < 0) {
+            if (this.cardDeck.length >= 5) this.cardDeck.shift();
+            this.cardDeck.push(cardId);
+          }
+          this.audio.playUiClick();
           this.ui.invalidateModal();
         },
         selectCardHand: (idx) => {
@@ -371,7 +442,8 @@ export class KindlefellGame {
           window.location.reload();
         },
       },
-      this.input
+      this.input,
+      this.atlas
     );
 
     window.addEventListener('resize', () => this.renderer.resize(this.settings.pixelScaleMode));
@@ -389,7 +461,8 @@ export class KindlefellGame {
       emberroot: 2,
       ironwheat: 2,
       oils: 2,
-      unlockedWeapons: ['ashblade', 'emberknives', 'halberd', 'stormsling'],
+      // Earned progression: start with Ashblade + Storm-Sling, discover/forge Ember-Knives & Halberd!
+      unlockedWeapons: ['ashblade', 'stormsling'],
       unlockedRunes: ['cinder_step', 'frost_aegis'],
       weaponUpgrades: { ashblade: 0, emberknives: 0, halberd: 0, stormsling: 0 },
       collectedCards: ['c_fox', 'c_toad', 'c_stag', 'c_hound', 'c_vanguard', 'c_fox'],
@@ -432,6 +505,7 @@ export class KindlefellGame {
     p0.kills = s.player.kills;
     this.inventory = { ...this.createInitialInventory(), ...s.inventory };
     this.story = { ...createInitialStory(), ...s.story };
+    if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
     this.dayPhase = s.dayPhase ?? 0.28;
 
     for (const sp of s.pets) {
@@ -459,7 +533,6 @@ export class KindlefellGame {
       }
     }
     if (this.story.millPurified) this.purifyMillWaterTiles();
-    // Remove already defeated story bosses from loaded world
     this.world.enemies = this.world.enemies.filter((e) => {
       if (e.kind === 'boss_matriarch' && this.story.millPurified) return false;
       if (e.kind === 'boss_vaelen' && this.story.thornwatchReclaimed) return false;
@@ -484,6 +557,7 @@ export class KindlefellGame {
       },
       inventory: this.inventory,
       story: this.story,
+      cardDeck: this.cardDeck,
       pets: this.pets.map((pt) => ({
         id: pt.id,
         unlocked: pt.unlocked,
@@ -538,8 +612,24 @@ export class KindlefellGame {
     this.toastTimer = 3.2;
   }
 
+  private showBossBark(line: string): void {
+    this.bossBarkText = line;
+    this.bossBarkTimer = 4.5;
+  }
+
+  private snapCameraToPlayers(): void {
+    if (this.players.length === 0) return;
+    let ax = 0;
+    let ay = 0;
+    for (const p of this.players) {
+      ax += p.x;
+      ay += p.y;
+    }
+    this.cameraX = ax / this.players.length;
+    this.cameraY = ay / this.players.length;
+  }
+
   addLocalCoopPlayer(): void {
-    const localCount = this.players.filter((p) => !p.isRemote).length;
     if (this.players.length >= 4) {
       this.showToast('Max 4 Wardens active!');
       return;
@@ -555,12 +645,11 @@ export class KindlefellGame {
       this.input.setP2KeyboardSplit(true);
     }
     this.audio.playQuestChime();
-    this.showToast(`Warden P${slot + 1} dropped in! (${localCount + 1} local players)`);
+    this.showToast(`Warden P${slot + 1} dropped in! (${this.players.length} Wardens)`);
     this.ui.invalidateModal();
   }
 
   private syncRemotePlayers(): void {
-    // Remove disconnected remote players
     this.players = this.players.filter((p) => !p.isRemote || this.net.peers.has(p.id));
     for (const [peerId, snap] of this.net.peers.entries()) {
       let rp = this.players.find((p) => p.id === peerId);
@@ -598,6 +687,7 @@ export class KindlefellGame {
     const combat: CombatContext = {
       tiles: this.world.tiles,
       props: this.world.props,
+      defenseNodes: this.world.defenseNodes,
       players: this.players,
       enemies: this.world.enemies,
       pets: this.pets,
@@ -607,6 +697,7 @@ export class KindlefellGame {
       slashes: this.slashes,
       texts: this.texts,
       inventory: this.inventory,
+      story: this.story,
       audio: this.audio,
       friendlyFire: this.settings.friendlyFire,
       damageNumbers: this.settings.damageNumbers,
@@ -615,9 +706,30 @@ export class KindlefellGame {
       onRumble: (slot, s, w, ms) => this.input.rumble(slot, s, w, ms),
       onEnemyKilled: (e, killer) => this.handleEnemyKilled(e, killer),
       onPlayerDowned: (p) => this.handlePlayerDowned(p),
+      onHearthDamaged: (dmg) => this.handleHearthDamaged(dmg),
+      onBossBark: (line) => this.showBossBark(line),
+      onCrateBroken: (x, y) => {
+        this.loots.push(
+          { id: `lt_${this.lootSeq++}`, x, y, kind: 'wood', amount: 4, label: '+4 Wood', life: 45 },
+          { id: `lt_${this.lootSeq++}`, x: x + 0.3, y, kind: 'ember', amount: 10, label: '+10 Embers', life: 45 }
+        );
+      },
       chem,
     };
     return combat;
+  }
+
+  private handleHearthDamaged(dmg: number): void {
+    this.hearthHp = Math.max(0, this.hearthHp - dmg);
+    this.audio.playHurt();
+    this.shakeMag = Math.max(this.shakeMag, 4.5);
+    this.texts.push({ x: 64, y: 63, text: `HEARTH -${dmg}!`, color: '#ff6b57', life: 0.9, maxLife: 0.9, scale: 1.15 });
+    if (this.hearthHp <= 0 && this.story.siegeActive) {
+      this.story.siegeActive = false;
+      this.world.enemies = this.world.enemies.filter((e) => !e.isRaider);
+      this.hearthHp = this.hearthMaxHp;
+      this.showToast('The Hearthfire flickered out! Repair/build stronger defenses and sound the horn again!');
+    }
   }
 
   private loop(nowMs: number): void {
@@ -633,9 +745,10 @@ export class KindlefellGame {
     this.audio.tickMusic(dt);
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     if (this.toastTimer <= 0) this.toastText = '';
+    this.bossBarkTimer = Math.max(0, this.bossBarkTimer - dt);
+    if (this.bossBarkTimer <= 0) this.bossBarkText = '';
     this.shakeMag = Math.max(0, this.shakeMag - dt * 24);
 
-    // Poll UI shortcuts & Gamepad drop-ins
     const p0Screen = this.renderer.worldToScreenCss(this.players[0].x, this.players[0].y, this.cameraX, this.cameraY);
     this.input.poll(dt, this.players.length, p0Screen);
 
@@ -656,8 +769,13 @@ export class KindlefellGame {
       }
     }
 
-    // AI card game turn delay when Sigil-Board is open
-    if (this.modal === 'cards' && this.cardMatch && !this.cardMatch.finished && this.cardMatch.mode === 'ai' && this.cardMatch.turn === 1) {
+    if (
+      this.modal === 'cards' &&
+      this.cardMatch &&
+      !this.cardMatch.finished &&
+      this.cardMatch.mode === 'ai' &&
+      this.cardMatch.turn === 1
+    ) {
       this.cardAiTimer += dt;
       if (this.cardAiTimer >= 0.55) {
         this.cardAiTimer = 0;
@@ -671,7 +789,6 @@ export class KindlefellGame {
       }
     }
 
-    // Keep live hearth ambiance animating on Title Screen!
     if (this.modal === 'title') {
       this.cameraX = 64 + Math.sin(this.clock.elapsed * 0.25) * 1.4;
       this.cameraY = 64 + Math.cos(this.clock.elapsed * 0.2) * 1.1;
@@ -679,29 +796,39 @@ export class KindlefellGame {
       return;
     }
 
-    // Pause simulation during modal overlays (except title)
     if (this.modal !== null) {
       this.touchUi.syncVisibility(false);
       return;
     }
 
     this.touchUi.syncVisibility(true);
-
-    // Apply programmatic AI Agent movement override if set
     this.applyAgentAutoMove();
 
-    // Advance Day/Night cycle & Oakhaven farm crops!
     this.dayPhase = (this.dayPhase + dt * 0.0042) % 1;
     updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt);
 
     const ctx = this.makeCombatContext();
 
-    // Update Local Players + Interactions + Petting!
     for (let i = 0; i < this.players.length; i++) {
       const p = this.players[i];
       if (p.isRemote) continue;
       const inp = this.input.players[i];
+      const prevState = p.state;
       updatePlayer(ctx, p, inp, dt);
+
+      // Broadcast online combat slashes & enemy hits to WebRTC host/peers!
+      if (this.net.connected && i === 0 && p.state === 'attack' && prevState !== 'attack') {
+        this.net.broadcastCombat({
+          type: 'slash',
+          targetId: '',
+          damage: 0,
+          poise: 0,
+          element: 'none',
+          x: p.x,
+          y: p.y,
+          angle: Math.atan2(p.facingY, p.facingX),
+        });
+      }
 
       if (inp.petBuffer > 0) {
         inp.petBuffer = 0;
@@ -714,20 +841,19 @@ export class KindlefellGame {
       }
     }
 
-    // Update Smart AI, Bosses, Pets, Projectiles, Defenses & Elemental Chemistry!
-    updateEnemiesAI(ctx, dt);
+    // Run enemy AI locally (or authoritatively on Host in online multiplayer!)
+    if (!this.net.connected || this.net.isHost) {
+      updateEnemiesAI(ctx, dt);
+    }
     updatePets(ctx, dt);
     updateProjectiles(ctx, dt);
     updateDefenseNodes(ctx, this.world.defenseNodes, dt);
     updateHazards(ctx.chem, dt);
 
-    // Update Loot Pickups, Particles, Slashes, Floating Texts
     this.updateEffectsAndLoot(dt);
-
-    // Check Siege Waves, Rift Clear & PvP Round transitions
     this.checkDynamicEvents();
 
-    // Dynamic Shared Co-op Camera smoothly tracks all active players!
+    // Shared Co-op Camera
     let avgX = 0;
     let avgY = 0;
     for (const p of this.players) {
@@ -739,7 +865,6 @@ export class KindlefellGame {
     this.cameraX = lerp(this.cameraX, avgX, Math.min(1, dt * 8));
     this.cameraY = lerp(this.cameraY, avgY, Math.min(1, dt * 8));
 
-    // Gentle couch co-op leash so nobody gets stranded off-screen!
     if (this.players.length > 1) {
       for (const p of this.players) {
         const d = dist(p.x, p.y, this.cameraX, this.cameraY);
@@ -751,17 +876,14 @@ export class KindlefellGame {
       }
     }
 
-    // Update Adaptive Music Mood!
-    this.updateMusicMood();
-
-    // Update nearby interactable prompt
+    this.updateMusicAndAmbience();
     this.interactPrompt = this.findNearestInteractablePrompt(this.players[0]);
 
-    // Periodic WebRTC state broadcast (20Hz) & gentle Autosave (every 20s)
+    // Periodic Host-Authoritative WebRTC Sync (15Hz)
     if (this.net.connected) {
       this.netSyncTimer -= dt;
       if (this.netSyncTimer <= 0) {
-        this.netSyncTimer = 0.05;
+        this.netSyncTimer = 0.066;
         const p0 = this.players[0];
         this.net.broadcastLocalState({
           name: p0.name,
@@ -775,6 +897,30 @@ export class KindlefellGame {
           weaponIndex: p0.weaponIndex,
           team: p0.team,
         });
+        if (this.net.isHost) {
+          const activeEnemies = this.world.enemies
+            .filter((e) => e.hp > 0 && (e.isBoss || dist(e.x, e.y, p0.x, p0.y) < 26))
+            .slice(0, 28)
+            .map((e) => ({
+              id: e.id,
+              x: Math.round(e.x * 10) / 10,
+              y: Math.round(e.y * 10) / 10,
+              hp: Math.round(e.hp),
+              aiState: e.aiState,
+              phase: e.phase,
+            }));
+          this.net.broadcastWorldSync({
+            enemies: activeEnemies,
+            hearthHp: Math.round(this.hearthHp),
+            millPurified: this.story.millPurified,
+            thornwatchReclaimed: this.story.thornwatchReclaimed,
+            barrowUnlocked: this.story.barrowUnlocked,
+            siegeActive: this.story.siegeActive,
+            siegeCleared: this.story.siegeCleared,
+            vesperDefeated: this.story.vesperDefeated,
+            storyCompleted: this.story.storyCompleted,
+          });
+        }
         this.syncRemotePlayers();
       }
     }
@@ -793,19 +939,23 @@ export class KindlefellGame {
       const dy = this.agentTarget.y - p0.y;
       if (Math.hypot(dx, dy) < 0.75) {
         this.agentTarget = null;
-        this.input.touch.moveX = 0;
-        this.input.touch.moveY = 0;
+        this.input.agentMove.active = false;
+        this.input.agentMove.x = 0;
+        this.input.agentMove.y = 0;
       } else {
-        // World delta -> screen delta (inverse of screenDirToWorldDir!)
         const sdx = dx - dy;
         const sdy = dx + dy;
         const n = normalize(sdx, sdy);
-        this.input.touch.moveX = n.x;
-        this.input.touch.moveY = n.y;
+        this.input.agentMove.active = true;
+        this.input.agentMove.x = n.x;
+        this.input.agentMove.y = n.y;
       }
     } else if (this.agentMoveVec) {
-      this.input.touch.moveX = this.agentMoveVec.x;
-      this.input.touch.moveY = this.agentMoveVec.y;
+      this.input.agentMove.active = true;
+      this.input.agentMove.x = this.agentMoveVec.x;
+      this.input.agentMove.y = this.agentMoveVec.y;
+    } else {
+      this.input.agentMove.active = false;
     }
   }
 
@@ -818,7 +968,7 @@ export class KindlefellGame {
       if (d <= maxD && (!best || d < best.d)) best = { x, y, text: `[${k}] ${text}`, d };
     };
 
-    for (const npc of this.world.npcs) consider(npc.x, npc.y, `${npc.name} (${npc.role})`, 2.6);
+    for (const npc of this.world.npcs) consider(npc.x, npc.y, `${npc.name} · ${npc.role}`, 2.6);
     for (const pr of this.world.props) {
       if (!pr.interactable || !pr.label) continue;
       if (pr.activated && (pr.interactable === 'valve' || pr.interactable === 'brazier' || pr.interactable === 'signal')) continue;
@@ -828,14 +978,13 @@ export class KindlefellGame {
       if (pl.growth >= 1) consider(pl.x, pl.y, `Harvest ${CROPS[pl.crop!].name}`, 1.8);
     }
     for (const dn of this.world.defenseNodes) {
-      consider(dn.x, dn.y, dn.kind ? `Manage ${DEFENSES[dn.kind].name}` : 'Build Defense', 2.0);
+      consider(dn.x, dn.y, dn.kind ? `${dn.label} (${DEFENSES[dn.kind].name})` : `Build Defense · ${dn.label}`, 2.1);
     }
     const found = best as BestPrompt | null;
     return found ? { x: found.x, y: found.y, text: found.text } : null;
   }
 
   private tryInteract(p: PlayerEntity): void {
-    // 1. Check NPCs
     for (const npc of this.world.npcs) {
       if (dist(p.x, p.y, npc.x, npc.y) <= 2.7) {
         this.showToast(`${npc.name}: "${npc.lines[Math.floor(Math.random() * npc.lines.length)]}"`);
@@ -844,7 +993,6 @@ export class KindlefellGame {
       }
     }
 
-    // 2. Check Mature Farm Plots (instant harvest!)
     for (const pl of this.world.farmPlots) {
       if (pl.growth >= 1 && dist(p.x, p.y, pl.x, pl.y) <= 2.0) {
         const msg = harvestPlot(pl, this.inventory);
@@ -856,12 +1004,25 @@ export class KindlefellGame {
       }
     }
 
-    // 3. Check Interactive World Props (Hearth, Valves, Braziers, Signal, Obelisk, Furnace-Heart, Berries)
     for (let i = this.world.props.length - 1; i >= 0; i--) {
       const pr = this.world.props[i];
       if (!pr.interactable || dist(p.x, p.y, pr.x, pr.y) > 2.9) continue;
 
+      if (pr.interactable === 'lore' && pr.tag) {
+        const entry = LORE_ENTRIES[pr.tag];
+        if (entry) {
+          if (!this.story.cluesFound.includes(entry.text)) {
+            this.story.cluesFound.push(entry.text);
+            this.inventory.embers += 10;
+            this.audio.playQuestChime();
+          }
+          this.showBossBark(`${entry.title}: ${entry.text}`);
+        }
+        return;
+      }
+
       if (pr.interactable === 'hearth') {
+        this.hearthHp = this.hearthMaxHp;
         for (const pl of this.players) {
           pl.hp = pl.maxHp;
           pl.stamina = pl.maxStamina;
@@ -898,7 +1059,11 @@ export class KindlefellGame {
         this.story.millValvesTurned++;
         this.audio.playQuestChime();
         spawnBurstParticles(this.particles, pr.x, pr.y, '#96d1e3', 14, 2.2, true);
-        this.showToast(`Aqueduct Valve turned (${this.story.millValvesTurned}/3)!`);
+        this.showToast(
+          this.story.millValvesTurned >= 3
+            ? 'All 3 Valves open! Clean water strips the Mire-Matriarch’s Silt Armor!'
+            : `Aqueduct Valve turned (${this.story.millValvesTurned}/3)!`
+        );
         this.checkMillPurified();
         return;
       }
@@ -909,7 +1074,11 @@ export class KindlefellGame {
         this.story.barrowBraziersLit++;
         this.audio.playElement('fire');
         spawnBurstParticles(this.particles, pr.x, pr.y, '#ff9c2a', 14, 2.2, true);
-        this.showToast(`Barrow Ward Brazier lit (${this.story.barrowBraziersLit}/3)!`);
+        this.showToast(
+          this.story.barrowBraziersLit >= 3
+            ? 'All 3 Ward Braziers lit! The Barrow Revenant’s Spectral Veil shatters!'
+            : `Barrow Ward Brazier lit (${this.story.barrowBraziersLit}/3)!`
+        );
         this.checkBarrowUnlocked();
         return;
       }
@@ -933,7 +1102,6 @@ export class KindlefellGame {
       }
     }
 
-    // 4. Check Defense Build Nodes
     for (const dn of this.world.defenseNodes) {
       if (dist(p.x, p.y, dn.x, dn.y) <= 2.2) {
         this.selectedDefenseNodeId = dn.id;
@@ -952,18 +1120,17 @@ export class KindlefellGame {
       this.inventory.embers += 25;
       this.audio.playQuestChime();
       if (this.pvp.scores[0] >= 2) {
-        this.showToast(`CRUCIBLE VICTORY! Defeated ${e.name} (+25 Embers)!`);
+        this.showToast(`CRUCIBLE CHAMPION! Defeated ${e.name} (+25 Embers)!`);
         this.endPvpMatch();
       } else {
         this.pvp.round++;
         this.showToast(`Round won! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next round!`);
         setupPvpPositions(this.players, 'ai_duel');
-        this.world.enemies.push(spawnPvpChampion(this.pvp.championId, 77, 71));
+        this.world.enemies.push(spawnPvpChampion(this.pvp.championId));
       }
       return;
     }
 
-    // Drop tangible loot & grant pet XP!
     const emberDrop = e.isBoss ? 65 : e.kind === 'brute' ? 18 : 8;
     this.loots.push({
       id: `lt_${this.lootSeq++}`,
@@ -985,7 +1152,6 @@ export class KindlefellGame {
         life: 45,
       });
     }
-    // Collect matching Sigil-Board card from defeated enemy/boss!
     const cardMap: Partial<Record<EnemyEntity['kind'], string>> = {
       hound: 'c_hound',
       mire: 'c_mire',
@@ -1001,7 +1167,7 @@ export class KindlefellGame {
       boss_vesper: 'c_vesper',
     };
     const cid = cardMap[e.kind];
-    if (cid && (e.isBoss || Math.random() < 0.25)) {
+    if (cid && (e.isBoss || Math.random() < 0.28)) {
       this.loots.push({
         id: `lt_${this.lootSeq++}`,
         x: e.x - 0.4,
@@ -1014,21 +1180,16 @@ export class KindlefellGame {
       });
     }
 
-    // Grant active Hearth-Kin XP
     const activePet = this.pets.find((pt) => pt.active && pt.unlocked);
     if (activePet) grantPetXp(activePet, e.isBoss ? 45 : 10, e.isBoss ? 10 : 1);
 
-    // Boss story progression!
-    if (e.kind === 'boss_matriarch') {
-      this.checkMillPurified(true);
-    } else if (e.kind === 'boss_vaelen') {
-      this.checkThornwatchReclaimed(true);
-    } else if (e.kind === 'boss_revenant') {
-      this.checkBarrowUnlocked(true);
-    } else if (e.kind === 'boss_vesper') {
+    if (e.kind === 'boss_matriarch') this.checkMillPurified(true);
+    else if (e.kind === 'boss_vaelen') this.checkThornwatchReclaimed(true);
+    else if (e.kind === 'boss_revenant') this.checkBarrowUnlocked(true);
+    else if (e.kind === 'boss_vesper') {
       this.story.vesperDefeated = true;
       this.audio.playQuestChime();
-      this.showToast('VESPER DEFEATED! Approach the Cracked Furnace-Heart (112, 88) to decide the valley’s fate!');
+      this.showBossBark('Vesper falls... Approach the Cracked Furnace-Heart (112, 88) to decide the valley’s fate.');
       this.saveNow(true);
     }
     void killer;
@@ -1036,21 +1197,16 @@ export class KindlefellGame {
 
   private checkMillPurified(bossJustSlain = false): void {
     const bossAlive = this.world.enemies.some((e) => e.kind === 'boss_matriarch' && e.hp > 0);
-    if (!this.story.millPurified && (!bossAlive || bossJustSlain || this.story.millValvesTurned >= 3)) {
-      if (!bossAlive || bossJustSlain) {
-        this.story.millPurified = true;
-        this.purifyMillWaterTiles();
-        const pup = this.pets.find((pt) => pt.species === 'pup');
-        if (pup && !pup.unlocked) {
-          pup.unlocked = true;
-          this.showToast('THE FLOODED MILL PURIFIED! Clean water boosts crops & Tinder the Cinder-Pup joined your Pen!');
-        } else {
-          this.showToast('THE FLOODED MILL PURIFIED! First Ward-Sigil uncovered — the Kiln was sabotaged!');
-        }
-        if (!this.inventory.unlockedRunes.includes('chain_spark')) this.inventory.unlockedRunes.push('chain_spark');
-        this.audio.playQuestChime();
-        this.saveNow(true);
-      }
+    if (!this.story.millPurified && (!bossAlive || bossJustSlain)) {
+      this.story.millPurified = true;
+      this.purifyMillWaterTiles();
+      const pup = this.pets.find((pt) => pt.species === 'pup');
+      if (pup && !pup.unlocked) pup.unlocked = true;
+      if (!this.inventory.unlockedWeapons.includes('emberknives')) this.inventory.unlockedWeapons.push('emberknives');
+      if (!this.inventory.unlockedRunes.includes('chain_spark')) this.inventory.unlockedRunes.push('chain_spark');
+      this.audio.playQuestChime();
+      this.showToast('FLOODED MILL PURIFIED! Unlocked Ember-Knives, Chain-Spark Rune & Tinder the Cinder-Pup!');
+      this.saveNow(true);
     }
   }
 
@@ -1070,14 +1226,11 @@ export class KindlefellGame {
         sig.kind = 'brazier_on';
       }
       const owl = this.pets.find((pt) => pt.species === 'owl');
-      if (owl && !owl.unlocked) {
-        owl.unlocked = true;
-        this.showToast('THORNWATCH RECLAIMED! Rescued Lumen the Lantern-Owl & found Vesper’s Covenant Ledger!');
-      } else {
-        this.showToast('THORNWATCH BASTION RECLAIMED! Highland Signal-Fire lit!');
-      }
+      if (owl && !owl.unlocked) owl.unlocked = true;
+      if (!this.inventory.unlockedWeapons.includes('halberd')) this.inventory.unlockedWeapons.push('halberd');
       if (!this.inventory.unlockedRunes.includes('vampiric_ember')) this.inventory.unlockedRunes.push('vampiric_ember');
       this.audio.playQuestChime();
+      this.showToast('THORNWATCH RECLAIMED! Rescued Lumen the Lantern-Owl & claimed Warden Halberd!');
       this.saveNow(true);
     }
   }
@@ -1099,24 +1252,37 @@ export class KindlefellGame {
       if (this.pvp.mode === 'ai_duel') {
         this.pvp.scores[1]++;
         if (this.pvp.scores[1] >= 2) {
-          this.showToast('Crucible Defeat — heal up & challenge again!');
+          this.showToast('Crucible Defeat — regroup at Oakhaven & challenge again!');
           this.endPvpMatch();
         } else {
           this.pvp.round++;
           setupPvpPositions(this.players, 'ai_duel');
         }
       } else {
+        // Real Best-of-3 Local/Online Human PvP Scoring!
         const survivors = this.players.filter((pl) => pl.state !== 'downed');
         if (survivors.length <= 1) {
           const champ = survivors[0];
-          this.showToast(champ ? `${champ.name} wins the Crucible Round!` : 'Draw Round!');
-          setupPvpPositions(this.players, 'local_pvp');
+          if (champ) {
+            if (champ.slot === 0) this.pvp.scores[0]++;
+            else this.pvp.scores[1]++;
+          }
+          if (this.pvp.scores[0] >= 2 || this.pvp.scores[1] >= 2) {
+            this.story.pvpWins++;
+            this.inventory.embers += 20;
+            this.audio.playQuestChime();
+            this.showToast(`${champ?.name ?? 'Warden'} WINS THE CRUCIBLE MATCH (${this.pvp.scores[0]}-${this.pvp.scores[1]})! (+20🔥)`);
+            this.endPvpMatch();
+          } else {
+            this.pvp.round++;
+            this.showToast(`${champ?.name ?? 'Round'} scores! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next Round!`);
+            setupPvpPositions(this.players, 'local_pvp');
+          }
         }
       }
       return;
     }
 
-    // If all co-op Wardens are downed, rekindle cleanly at Oakhaven Hearthfire (no frustrating game-over wipe!)
     const allDown = this.players.every((pl) => pl.state === 'downed');
     if (allDown) {
       for (let i = 0; i < this.players.length; i++) {
@@ -1136,7 +1302,6 @@ export class KindlefellGame {
   }
 
   private updateEffectsAndLoot(dt: number): void {
-    // Loot magnetic pickup
     for (let i = this.loots.length - 1; i >= 0; i--) {
       const l = this.loots[i];
       l.life -= dt;
@@ -1190,7 +1355,6 @@ export class KindlefellGame {
   }
 
   private checkDynamicEvents(): void {
-    // Check Siege wave completion
     if (this.story.siegeActive) {
       const raidersLeft = this.world.enemies.some((e) => e.isRaider && e.hp > 0);
       if (!raidersLeft) {
@@ -1204,19 +1368,18 @@ export class KindlefellGame {
             this.inventory.embers += 75;
             this.inventory.iron += 12;
             this.audio.playQuestChime();
-            this.showToast('OAKHAVEN STANDS! Dusk-Tide Siege survived (+75 Embers)! March east to the Sunken Kiln!');
+            this.showToast('OAKHAVEN STANDS! Dusk-Tide Siege survived (+75🔥)! March east to the Sunken Kiln!');
           } else {
             this.story.endlessSiegeBest = Math.max(this.story.endlessSiegeBest, this.story.siegeWave);
             this.inventory.embers += 50;
             this.audio.playQuestChime();
-            this.showToast(`Endless Siege Wave ${this.story.siegeWave} Cleared! (+50 Embers)`);
+            this.showToast(`Endless Siege Wave ${this.story.siegeWave} Cleared! (+50🔥)`);
           }
           this.saveNow(true);
         }
       }
     }
 
-    // Check Ashen Rift wave completion
     const riftFoes = this.world.enemies.filter((e) => e.isRift && e.hp > 0);
     if (this.world.enemies.some((e) => e.isRift) && riftFoes.length === 0) {
       this.world.enemies = this.world.enemies.filter((e) => !e.isRift);
@@ -1226,20 +1389,20 @@ export class KindlefellGame {
       const prizeCard = SIGIL_CARDS[(this.story.riftDepth * 5) % SIGIL_CARDS.length];
       this.inventory.collectedCards.push(prizeCard.id);
       this.audio.playQuestChime();
-      this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! (+Embers, +Iron, Slate: ${prizeCard.name})`);
+      this.showToast(`ASHEN RIFT DEPTH ${this.story.riftDepth} CLEARED! (+Embers, Slate: ${prizeCard.name})`);
       this.saveNow(true);
     }
   }
 
   private handlePetModalAction(
     petId: string,
-    act: 'pet' | 'feed' | 'train_pow' | 'train_agi' | 'train_foc' | 'activate' | 'station' | 'adopt'
+    act: 'pet' | 'feed' | 'train_pow' | 'train_agi' | 'train_foc' | 'activate' | 'station' | 'adopt' | 'spar'
   ): void {
     const pet = this.pets.find((pt) => pt.id === petId);
     if (!pet) return;
     if (act === 'adopt') {
       if (this.inventory.embers < 35) {
-        this.showToast('Need 35 Embers to adopt (or rescue free in the valley!).');
+        this.showToast('Need 35 Embers to befriend (or rescue free in the valley!).');
         return;
       }
       this.inventory.embers -= 35;
@@ -1271,6 +1434,12 @@ export class KindlefellGame {
       grantPetXp(pet, 20, 4);
       this.audio.playQuestChime();
       this.showToast(`Trained ${pet.name}!`);
+    } else if (act === 'spar') {
+      const res = runPetSparringMatch(pet);
+      this.inventory.embers += res.embers;
+      if (res.won) this.audio.playQuestChime();
+      else this.audio.playHit(false);
+      this.showToast(res.summary);
     } else if (act === 'activate') {
       for (const other of this.pets) other.active = false;
       pet.active = true;
@@ -1301,17 +1470,20 @@ export class KindlefellGame {
     node.hp = def.maxHp;
     node.level = 1;
     this.audio.playParry();
-    this.showToast(`Constructed ${def.name} at Oakhaven perimeter!`);
+    this.showToast(`Built ${def.name} at ${node.label}!`);
     this.ui.invalidateModal();
     this.saveNow(true);
   }
 
   private launchSiege(endless: boolean): void {
+    if (this.pvp.active) this.endPvpMatch();
     this.openModal(null);
+    this.hearthHp = this.hearthMaxHp;
     this.players.forEach((p, i) => {
       p.x = 64 + i;
       p.y = 66;
     });
+    this.snapCameraToPlayers();
     this.story.siegeTriggered = true;
     this.story.siegeActive = true;
     this.story.siegeWave = endless ? this.story.endlessSiegeBest + 1 : 1;
@@ -1343,6 +1515,7 @@ export class KindlefellGame {
     if (mode === 'local_pvp' && this.players.length < 2) {
       this.addLocalCoopPlayer();
     }
+    this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
     this.pvp.active = true;
     this.pvp.mode = mode;
     this.pvp.championId = champId ?? 'champ_aldric';
@@ -1350,8 +1523,9 @@ export class KindlefellGame {
     this.pvp.scores = [0, 0];
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     setupPvpPositions(this.players, mode);
+    this.snapCameraToPlayers();
     if (mode === 'ai_duel') {
-      this.world.enemies.push(spawnPvpChampion(this.pvp.championId, 77, 71));
+      this.world.enemies.push(spawnPvpChampion(this.pvp.championId));
     }
     this.openModal(null);
     this.audio.playQuestChime();
@@ -1365,11 +1539,21 @@ export class KindlefellGame {
       p.team = 0;
       p.hp = p.maxHp;
       p.state = 'idle';
+      const saved = this.pvp.savedPositions.find((s) => s.id === p.id);
+      if (saved) {
+        p.x = saved.x;
+        p.y = saved.y;
+      } else {
+        p.x = 66;
+        p.y = 67.5;
+      }
     }
+    this.snapCameraToPlayers();
     this.ui.invalidateModal();
   }
 
   private launchAshenRift(): void {
+    if (this.pvp.active) this.endPvpMatch();
     const depth = this.story.riftDepth + 1;
     this.openModal(null);
     this.players.forEach((p, i) => {
@@ -1377,6 +1561,7 @@ export class KindlefellGame {
       p.y = 99;
       p.hp = p.maxHp;
     });
+    this.snapCameraToPlayers();
     const pool = ['spectral', 'flanker', 'arbalest', 'acolyte', 'brute'] as const;
     const count = 4 + depth;
     for (let i = 0; i < count; i++) {
@@ -1411,8 +1596,19 @@ export class KindlefellGame {
     window.dispatchEvent(new CustomEvent(`${GAME_ID}:story-complete`, { detail: { endingChoice: choice } }));
   }
 
-  private updateMusicMood(): void {
+  private updateMusicAndAmbience(): void {
     const p0 = this.players[0];
+    const biome = getBiomeAt(p0.x, p0.y);
+    this.audio.setAmbientZone(
+      biome === 'oakhaven'
+        ? 'hearth'
+        : biome === 'kiln'
+          ? 'kiln'
+          : biome === 'mill' && !this.story.millPurified
+            ? 'rain'
+            : 'woods'
+    );
+
     const boss = this.findActiveBoss();
     if (boss) {
       this.audio.setMood('boss');
@@ -1421,7 +1617,7 @@ export class KindlefellGame {
     const fighting = this.world.enemies.some((e) => e.hp > 0 && !e.isWildlife && dist(p0.x, p0.y, e.x, e.y) < 10.5);
     if (fighting || this.story.siegeActive || this.pvp.active) {
       this.audio.setMood('combat');
-    } else if (dist(p0.x, p0.y, 64, 64) < 17) {
+    } else if (biome === 'oakhaven') {
       this.audio.setMood('hearth');
     } else {
       this.audio.setMood('explore');
@@ -1441,7 +1637,7 @@ export class KindlefellGame {
     const biome = getBiomeAt(p0.x, p0.y);
     const biomeNames: Record<string, string> = {
       oakhaven: 'Oakhaven Outpost',
-      birchwoods: 'Amber Birchwoods',
+      birchwoods: this.pvp.active ? 'Crucible Stone Ring' : 'Amber Birchwoods',
       mill: 'The Flooded Mill',
       thornwatch: 'Thornwatch Bastion',
       barrow: 'The Whispering Barrow',
@@ -1486,7 +1682,6 @@ export class KindlefellGame {
       cameraZoom: this.cameraZoom,
       shakeX,
       shakeY,
-      interactPrompt: this.modal === null ? this.interactPrompt : null,
     });
 
     const tod =
@@ -1498,6 +1693,15 @@ export class KindlefellGame {
             ? 'Amber Dusk'
             : 'Twilight';
 
+    // Project crisp CSS interact pill above target!
+    const interactPill =
+      this.modal === null && this.interactPrompt
+        ? {
+            ...this.renderer.worldToScreenCss(this.interactPrompt.x, this.interactPrompt.y, this.cameraX, this.cameraY, 34),
+            text: this.interactPrompt.text,
+          }
+        : null;
+
     this.ui.render({
       modal: this.modal,
       hasSave: this.hasSave,
@@ -1506,16 +1710,21 @@ export class KindlefellGame {
       players: this.players,
       pets: this.pets,
       activeBoss: this.findActiveBoss(),
+      hearthHp: this.hearthHp,
+      hearthMaxHp: this.hearthMaxHp,
       inventory: this.inventory,
       story: this.story,
       farmPlots: this.world.farmPlots,
       defenseNodes: this.world.defenseNodes,
       selectedDefenseNodeId: this.selectedDefenseNodeId,
+      cardDeck: this.cardDeck,
       cardMatch: this.cardMatch,
       pvp: this.pvp,
       net: this.net,
       settings: this.settings,
       toastText: this.toastText,
+      bossBarkText: this.bossBarkText,
+      interactPill,
       fps: this.clock.fps,
       tiles: this.world.tiles,
       landmarks: this.world.landmarks,
@@ -1524,7 +1733,7 @@ export class KindlefellGame {
 
   private registerAgentBridge(): void {
     window.KINDLEFELL = {
-      version: '1.0.0',
+      version: '2.0.0',
       getState: (): AgentObservation => {
         const p0 = this.players[0];
         const activePet = this.pets.find((pt) => pt.active && pt.unlocked) ?? null;
@@ -1606,17 +1815,19 @@ export class KindlefellGame {
       stopMove: () => {
         this.agentTarget = null;
         this.agentMoveVec = null;
-        this.input.touch.moveX = 0;
-        this.input.touch.moveY = 0;
+        this.input.agentMove.active = false;
+        this.input.agentMove.x = 0;
+        this.input.agentMove.y = 0;
       },
-      action: (act) => this.input.triggerTouchAction(act),
+      // Uses dedicated triggerAgentAction (NEVER triggers mobile touch UI on desktop!)
+      action: (act) => this.input.triggerAgentAction(act),
       openModal: (m) => this.openModal(m as ModalKind),
       chooseEnding: (choice) => this.completeChapterOne(choice),
       addLocalCoopPlayer: () => this.addLocalCoopPlayer(),
       startPvpDuel: (champId) => this.startPvpMatch('ai_duel', champId),
       startCardGame: (diff = 1) => {
         this.openModal('cards');
-        this.cardMatch = createCardMatch(this.inventory.collectedCards, 'ai', diff, 'Old Orin');
+        this.cardMatch = createCardMatch(this.inventory.collectedCards, 'ai', diff, 'Old Orin', this.cardDeck);
         this.ui.invalidateModal();
       },
     };

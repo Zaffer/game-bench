@@ -14,6 +14,7 @@ import type { AudioEngine } from '../core/audio';
 import type { PlayerInputState } from '../core/input';
 import { angleDiff, clamp, dist, normalize, screenDirToWorldDir } from '../core/math';
 import type {
+  DefenseNode,
   EnemyEntity,
   FloatingText,
   InventoryState,
@@ -22,6 +23,7 @@ import type {
   PlayerEntity,
   Projectile,
   SlashArcVfx,
+  StoryState,
   SurfaceHazard,
   TileKind,
   WorldProp,
@@ -40,6 +42,7 @@ import { isTileWalkable } from '../world/worldGen';
 export interface CombatContext {
   tiles: TileKind[];
   props: WorldProp[];
+  defenseNodes: DefenseNode[];
   players: PlayerEntity[];
   enemies: EnemyEntity[];
   pets: PetEntity[];
@@ -49,6 +52,7 @@ export interface CombatContext {
   slashes: SlashArcVfx[];
   texts: FloatingText[];
   inventory: InventoryState;
+  story: StoryState;
   audio: AudioEngine;
   friendlyFire: boolean;
   damageNumbers: boolean;
@@ -57,6 +61,9 @@ export interface CombatContext {
   onRumble: (slot: number, strong: number, weak: number, ms: number) => void;
   onEnemyKilled: (enemy: EnemyEntity, killer: PlayerEntity | null) => void;
   onPlayerDowned: (player: PlayerEntity) => void;
+  onHearthDamaged: (dmg: number) => void;
+  onBossBark: (line: string) => void;
+  onCrateBroken: (x: number, y: number) => void;
   chem: ChemistryContext;
 }
 
@@ -111,36 +118,51 @@ export function getActiveWeapon(p: PlayerEntity) {
   return WEAPONS[p.loadout[p.weaponIndex]];
 }
 
+// Accurate circle-vs-tile-grid + circle-vs-prop wall sliding (ZERO wall clipping!)
 export function moveWithCollisions(
   tiles: TileKind[],
   props: WorldProp[],
   entity: { x: number; y: number; radius?: number },
   dx: number,
   dy: number
-): void {
-  const r = entity.radius ?? 0.36;
-  const tryMove = (nx: number, ny: number): boolean => {
-    const cx = clamp(nx, 3.2, WORLD_SIZE - 3.2);
-    const cy = clamp(ny, 3.2, WORLD_SIZE - 3.2);
-    const t = tiles[Math.floor(cy) * WORLD_SIZE + Math.floor(cx)];
-    if (!isTileWalkable(t)) return false;
+): boolean {
+  const r = entity.radius ?? 0.34;
+  const sampleOff = r * 0.72;
+  const isPointFree = (cx: number, cy: number): boolean => {
+    if (cx < 3.2 || cy < 3.2 || cx > WORLD_SIZE - 3.2 || cy > WORLD_SIZE - 3.2) return false;
+    // Check 4 footprint corners against wall/palisade tiles
+    for (const [ox, oy] of [
+      [-sampleOff, -sampleOff],
+      [sampleOff, -sampleOff],
+      [-sampleOff, sampleOff],
+      [sampleOff, sampleOff],
+    ]) {
+      const t = tiles[Math.floor(cy + oy) * WORLD_SIZE + Math.floor(cx + ox)];
+      if (!isTileWalkable(t)) return false;
+    }
     for (let i = 0; i < props.length; i++) {
       const pr = props[i];
       if (!pr.solid) continue;
       if (Math.abs(pr.x - cx) > 2.2 || Math.abs(pr.y - cy) > 2.2) continue;
       if (dist(cx, cy, pr.x, pr.y) < r + pr.radius) return false;
     }
-    entity.x = cx;
-    entity.y = cy;
     return true;
   };
 
-  if (!tryMove(entity.x + dx, entity.y + dy)) {
-    // Crisp wall sliding along X then Y!
-    if (!tryMove(entity.x + dx, entity.y)) {
-      tryMove(entity.x, entity.y + dy);
-    }
+  if (isPointFree(entity.x + dx, entity.y + dy)) {
+    entity.x += dx;
+    entity.y += dy;
+    return true;
   }
+  if (isPointFree(entity.x + dx, entity.y)) {
+    entity.x += dx;
+    return true;
+  }
+  if (isPointFree(entity.x, entity.y + dy)) {
+    entity.y += dy;
+    return true;
+  }
+  return false;
 }
 
 export function spawnBurstParticles(
@@ -193,7 +215,6 @@ export function updatePlayer(
   p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
   if (p.comboResetTimer <= 0) p.comboStep = 0;
 
-  // Handle downed state (fast co-op revive or solo respawn at Oakhaven Hearth!)
   if (p.state === 'downed') {
     const livingAllies = ctx.players.filter((o) => o.id !== p.id && o.team === p.team && o.state !== 'downed');
     let beingRevived = false;
@@ -219,21 +240,24 @@ export function updatePlayer(
     return;
   }
 
-  // Natural stamina & subtle hearth regen
-  const stamRegen = p.hearthBuffTimer > 0 ? 38 : 29;
+  const stamRegen = p.hearthBuffTimer > 0 ? 40 : 31;
   if (p.state === 'idle' || p.state === 'move') {
     p.stamina = Math.min(p.maxStamina, p.stamina + stamRegen * dt);
   }
   if (p.hearthBuffTimer > 0 && p.hp < p.maxHp) {
-    p.hp = Math.min(p.maxHp, p.hp + 2.2 * dt);
+    p.hp = Math.min(p.maxHp, p.hp + 2.4 * dt);
   }
 
-  // Convert screen input to world-space iso direction
+  // Magma floor hazard for players too (simulationist world!)
+  const standTile = ctx.tiles[Math.floor(p.y) * WORLD_SIZE + Math.floor(p.x)];
+  if (standTile === 'magma' && p.state !== 'dash' && p.invulnTimer <= 0 && Math.random() < 0.04) {
+    damagePlayer(ctx, p, 5, 'fire');
+  }
+
   const moveDir = screenDirToWorldDir(input.moveX, input.moveY);
   const isMoving = Math.hypot(input.moveX, input.moveY) > 0.08;
   const aimDir = input.hasAimVector ? screenDirToWorldDir(input.aimX, input.aimY) : moveDir;
 
-  // Instant weapon hot-swap
   if (input.swapBuffer > 0 && (p.state === 'idle' || p.state === 'move')) {
     input.swapBuffer = 0;
     p.weaponIndex = p.weaponIndex === 0 ? 1 : 0;
@@ -249,7 +273,6 @@ export function updatePlayer(
     });
   }
 
-  // Quick Hearth Flask (Potion)
   if (input.potionBuffer > 0 && p.potions > 0 && p.hp < p.maxHp) {
     input.potionBuffer = 0;
     p.potions--;
@@ -260,20 +283,22 @@ export function updatePlayer(
     ctx.texts.push({ x: p.x, y: p.y - 0.6, text: `+${heal} HP`, color: '#93ba6a', life: 0.9, maxLife: 0.9, scale: 1.05 });
   }
 
-  // Cancel windows: Dash or Parry can cancel out of late attack recovery for ultra-responsive feel!
   const wep = getActiveWeapon(p);
   const canCancelAttack =
     p.state === 'attack' && p.attackHitApplied && p.stateTimer <= wep.recovery * 0.85;
+  const canComboChain =
+    p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
+  const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
 
-  // Trigger Dash (with i-frames + Cinder-Step rune!)
+  // Dash (i-frames + Cinder-Step + cancels recovery!)
   if (
     input.dashBuffer > 0 &&
     p.dashCooldown <= 0 &&
-    p.stamina >= 16 &&
+    p.stamina >= 15 &&
     (p.state === 'idle' || p.state === 'move' || canCancelAttack)
   ) {
     input.dashBuffer = 0;
-    p.stamina -= 16;
+    p.stamina -= 15;
     p.state = 'dash';
     p.stateTimer = DASH_DURATION;
     p.dashCooldown = DASH_COOLDOWN;
@@ -281,8 +306,8 @@ export function updatePlayer(
     const dir = isMoving ? moveDir : normalize(p.facingX, p.facingY);
     p.facingX = dir.x;
     p.facingY = dir.y;
-    p.vx = dir.x * 13.5;
-    p.vy = dir.y * 13.5;
+    p.vx = dir.x * 13.8;
+    p.vy = dir.y * 13.8;
     ctx.audio.playDash();
     spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
     if (p.runes.includes('cinder_step')) {
@@ -291,7 +316,7 @@ export function updatePlayer(
     return;
   }
 
-  // Trigger Parry / Deflect
+  // Parry / Deflect
   if (
     input.parryBuffer > 0 &&
     p.parryCooldown <= 0 &&
@@ -309,7 +334,7 @@ export function updatePlayer(
     return;
   }
 
-  // Trigger Weapon Skill (Q / Y)
+  // Weapon Signature Skill
   if (
     input.skillBuffer > 0 &&
     p.skillCooldown <= 0 &&
@@ -319,8 +344,8 @@ export function updatePlayer(
     input.skillBuffer = 0;
     p.energy -= 25;
     p.state = 'skill';
-    p.stateTimer = 0.24;
-    p.skillCooldown = 1.6;
+    p.stateTimer = 0.22;
+    p.skillCooldown = 1.5;
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
       p.facingY = aimDir.y;
@@ -332,20 +357,45 @@ export function updatePlayer(
     return;
   }
 
-  // Trigger Attack (Buffered OR held for seamless combo chains!)
+  // Hold-Release Charged Heavy Attack (huge poise break & elemental surge!)
+  if (input.attackReleased && p.stamina >= wep.staminaCost && (p.state === 'idle' || p.state === 'move' || canComboChain)) {
+    p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.3);
+    p.state = 'attack';
+    p.attackHitApplied = false;
+    p.comboStep = 3;
+    p.comboResetTimer = 0.8;
+    p.stateTimer = wep.windup * 1.1 + wep.active + wep.recovery * 1.1;
+    if (input.hasAimVector) {
+      p.facingX = aimDir.x;
+      p.facingY = aimDir.y;
+    } else if (isMoving) {
+      p.facingX = moveDir.x;
+      p.facingY = moveDir.y;
+    }
+    if (!wep.ranged) {
+      p.vx = p.facingX * 6.5;
+      p.vy = p.facingY * 6.5;
+    }
+    ctx.texts.push({ x: p.x, y: p.y - 0.7, text: 'CHARGED!', color: '#ffe27a', life: 0.55, maxLife: 0.55, scale: 1.0 });
+    ctx.audio.playSwing(0.72);
+    return;
+  }
+
+  // Crisp Combo Chain + Dash-Attack!
   if (
     (input.attackBuffer > 0 || input.attackHeld) &&
     p.stamina >= wep.staminaCost &&
-    (p.state === 'idle' || p.state === 'move')
+    (p.state === 'idle' || p.state === 'move' || canComboChain || canDashAttack)
   ) {
+    const isDashStrike = canDashAttack;
     input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost);
     p.state = 'attack';
     p.attackHitApplied = false;
-    p.comboStep = (p.comboStep % 3) + 1;
-    p.comboResetTimer = 0.72;
+    p.comboStep = isDashStrike ? 2 : (p.comboStep % 3) + 1;
+    p.comboResetTimer = 0.78;
     const isFinisher = p.comboStep === 3;
-    p.stateTimer = wep.windup + wep.active + (isFinisher ? wep.recovery * 1.15 : wep.recovery);
+    p.stateTimer = wep.windup + wep.active + (isFinisher ? wep.recovery * 1.08 : wep.recovery);
 
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
@@ -354,16 +404,16 @@ export function updatePlayer(
       p.facingX = moveDir.x;
       p.facingY = moveDir.y;
     }
-    // Slight forward combat step on melee swing for physical weight!
     if (!wep.ranged) {
-      p.vx = p.facingX * (isFinisher ? 5.2 : 3.1);
-      p.vy = p.facingY * (isFinisher ? 5.2 : 3.1);
+      const lunge = isDashStrike ? 7.2 : isFinisher ? 5.6 : 3.4;
+      p.vx = p.facingX * lunge;
+      p.vy = p.facingY * lunge;
     }
-    ctx.audio.playSwing(isFinisher ? 0.82 : 1.0 + p.comboStep * 0.08);
+    ctx.audio.playSwing(isFinisher ? 0.8 : 1.0 + p.comboStep * 0.08);
     return;
   }
 
-  // ---- State Machine Execution ----
+  // ---- State Machine ----
   if (p.state === 'dash') {
     p.stateTimer -= dt;
     moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
@@ -380,14 +430,13 @@ export function updatePlayer(
 
   if (p.state === 'parry') {
     p.stateTimer -= dt;
-    // Reflect incoming enemy projectiles during active parry window!
     for (const pr of ctx.projectiles) {
       if (pr.team === p.team || !pr.reflectable) continue;
-      if (dist(p.x, p.y, pr.x, pr.y) < 1.35) {
+      if (dist(p.x, p.y, pr.x, pr.y) < 1.45) {
         pr.team = p.team;
         pr.ownerId = p.id;
-        pr.vx = -pr.vx * 1.45;
-        pr.vy = -pr.vy * 1.45;
+        pr.vx = -pr.vx * 1.5;
+        pr.vy = -pr.vy * 1.5;
         pr.damage = Math.round(pr.damage * 2.2);
         pr.color = '#ffe27a';
         pr.life = pr.maxLife;
@@ -403,7 +452,7 @@ export function updatePlayer(
     moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
     p.vx *= 0.82;
     p.vy *= 0.82;
-    const hitPoint = wep.active + (p.comboStep === 3 ? wep.recovery * 1.15 : wep.recovery);
+    const hitPoint = wep.active + (p.comboStep === 3 ? wep.recovery * 1.08 : wep.recovery);
     if (!p.attackHitApplied && p.stateTimer <= hitPoint) {
       p.attackHitApplied = true;
       executePlayerAttackHit(ctx, p, wep.id, p.comboStep === 3);
@@ -421,9 +470,9 @@ export function updatePlayer(
     return;
   }
 
-  // ---- Crisp 0-Lag Free Movement ----
-  const baseSpeed = p.hearthBuffTimer > 0 ? 6.15 : 5.55;
-  const wetSlow = isTileWet(ctx.tiles, p.x, p.y) ? 0.86 : 1.0;
+  // Zero-lag responsive movement
+  const baseSpeed = p.hearthBuffTimer > 0 ? 6.2 : 5.65;
+  const wetSlow = isTileWet(ctx.tiles, p.x, p.y) ? 0.88 : 1.0;
   if (isMoving) {
     p.state = 'move';
     p.vx = moveDir.x * baseSpeed * wetSlow;
@@ -438,21 +487,22 @@ export function updatePlayer(
     moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
     p.stepTimer -= dt;
     if (p.stepTimer <= 0) {
-      p.stepTimer = 0.29;
-      const t = ctx.tiles[Math.floor(p.y) * WORLD_SIZE + Math.floor(p.x)];
-      ctx.audio.playStep(t === 'water' || t === 'mire' ? 'water' : t === 'cobble' || t === 'barrow' ? 'stone' : 'grass');
+      p.stepTimer = 0.28;
+      ctx.audio.playStep(
+        standTile === 'water' || standTile === 'mire' ? 'water' : standTile === 'cobble' || standTile === 'barrow' ? 'stone' : 'grass'
+      );
       ctx.particles.push({
         x: p.x,
         y: p.y,
         z: 1,
-        vx: -p.vx * 0.15,
-        vy: -p.vy * 0.15,
+        vx: -p.vx * 0.14,
+        vy: -p.vy * 0.14,
         vz: 3,
         size: 2,
-        color: t === 'water' ? '#96d1e3' : '#b5aebc',
+        color: standTile === 'water' ? '#96d1e3' : '#b5aebc',
         alpha: 0.45,
-        life: 0.25,
-        maxLife: 0.25,
+        life: 0.24,
+        maxLife: 0.24,
       });
     }
   } else {
@@ -474,21 +524,20 @@ function executePlayerAttackHit(
 ): void {
   const wep = WEAPONS[weaponId];
   const upg = ctx.inventory.weaponUpgrades[weaponId] ?? 0;
-  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.45 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1);
+  const dmgMult = (1 + upg * 0.2) * (isFinisher ? 1.5 : 1) * (p.hearthBuffTimer > 0 ? 1.15 : 1);
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
 
   if (wep.ranged) {
-    // Twin-stick Storm-Sling projectile!
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
       x: p.x + p.facingX * 0.45,
       y: p.y + p.facingY * 0.45,
-      vx: p.facingX * 15.5,
-      vy: p.facingY * 15.5,
-      radius: 0.28,
+      vx: p.facingX * 16,
+      vy: p.facingY * 16,
+      radius: 0.3,
       damage: Math.round(wep.damage * dmgMult),
-      poiseDamage: wep.poiseDamage * (isFinisher ? 1.4 : 1),
+      poiseDamage: wep.poiseDamage * (isFinisher ? 1.45 : 1),
       element: el,
       team: p.team,
       ownerId: p.id,
@@ -499,85 +548,91 @@ function executePlayerAttackHit(
       reflectable: true,
       hitIds: new Set(),
     });
-    spawnBurstParticles(ctx.particles, p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, wep.color, 5, 1.5, true);
+    spawnBurstParticles(ctx.particles, p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, wep.color, 5, 1.6, true);
     return;
   }
 
-  // Crisp visual slash arc!
   ctx.slashes.push({
     x: p.x,
     y: p.y,
     angle,
     arc: wep.arc,
-    radius: wep.range * (isFinisher ? 1.15 : 1),
+    radius: wep.range * (isFinisher ? 1.18 : 1),
     color: el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#96e8ff' : wep.color,
-    life: 0.14,
-    maxLife: 0.14,
+    life: 0.16,
+    maxLife: 0.16,
   });
 
-  // Check interactive oil barrels!
+  // Smash Oil Barrels & Destructible Supply Crates!
   for (let i = ctx.props.length - 1; i >= 0; i--) {
     const pr = ctx.props[i];
-    if (pr.kind !== 'oilbarrel') continue;
-    const d = dist(p.x, p.y, pr.x, pr.y);
-    if (d <= wep.range + 0.6) {
+    if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate') continue;
+    if (dist(p.x, p.y, pr.x, pr.y) <= wep.range + 0.65) {
       ctx.props.splice(i, 1);
-      if (el === 'fire') {
-        triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.0, p.team);
+      if (pr.kind === 'oilbarrel') {
+        if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
+        else {
+          spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
+          ctx.audio.playElement('water');
+          ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
+        }
       } else {
-        spawnHazard(ctx.chem, pr.x, pr.y, 2.4, 'oil', 12, p.team);
-        ctx.audio.playElement('water');
-        ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
+        ctx.audio.playHit(false);
+        spawnBurstParticles(ctx.particles, pr.x, pr.y, '#ba865c', 10, 2.2, false);
+        ctx.onCrateBroken(pr.x, pr.y);
       }
     }
   }
 
-  // Check Enemies in melee arc
   let landed = false;
   for (const e of ctx.enemies) {
     if (e.hp <= 0 || e.team === p.team) continue;
     const d = dist(p.x, p.y, e.x, e.y);
-    if (d > wep.range + e.radius) continue;
+    if (d > wep.range + e.radius + 0.1) continue;
     const toE = Math.atan2(e.y - p.y, e.x - p.x);
-    if (Math.abs(angleDiff(angle, toE)) > wep.arc * 0.55 && d > 0.9) continue;
+    if (Math.abs(angleDiff(angle, toE)) > wep.arc * 0.58 && d > 0.95) continue;
 
-    // Riposte multiplier against staggered enemies!
     const isRiposte = e.aiState === 'staggered';
-    const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.1 : 1));
-    const finalPoise = wep.poiseDamage * (isFinisher ? 1.5 : 1);
+    const finalDmg = Math.round(wep.damage * dmgMult * (isRiposte ? 2.15 : 1));
+    const finalPoise = wep.poiseDamage * (isFinisher ? 1.55 : 1);
     const kb = normalize(e.x - p.x, e.y - p.y);
 
-    // Shield Vanguard front-block check (rewards flanking or heavy poise breaks!)
+    // Shield Vanguard / Captain Vaelen / Ser Aldric directional front-guard check!
     const facingPlayer = e.facingX * -kb.x + e.facingY * -kb.y > 0.35;
-    if (e.kind === 'vanguard' && !isFinisher && !isRiposte && facingPlayer && e.aiState !== 'windup') {
-      damageEnemy(ctx, e, Math.round(finalDmg * 0.45), finalPoise * 0.8, el, kb.x * 1.5, kb.y * 1.5, p);
+    const isShielded =
+      (e.kind === 'vanguard' || e.kind === 'boss_vaelen') &&
+      !isFinisher &&
+      !isRiposte &&
+      facingPlayer &&
+      e.aiState !== 'windup';
+
+    if (isShielded) {
+      damageEnemy(ctx, e, Math.round(finalDmg * 0.45), finalPoise * 0.85, el, kb.x * 1.4, kb.y * 1.4, p);
       ctx.texts.push({ x: e.x, y: e.y - 0.6, text: 'GUARDED', color: '#b5aebc', life: 0.65, maxLife: 0.65, scale: 0.85 });
     } else {
       if (isRiposte) {
-        ctx.texts.push({ x: e.x, y: e.y - 0.8, text: 'RIPOSTE!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.3 });
+        ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'RIPOSTE!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.32 });
         if (p.runes.includes('vampiric_ember')) healCoopAllies(ctx, p, 20);
       }
-      damageEnemy(ctx, e, finalDmg, finalPoise, el, kb.x * (isFinisher ? 5.5 : 3.2), kb.y * (isFinisher ? 5.5 : 3.2), p);
+      damageEnemy(ctx, e, finalDmg, finalPoise, el, kb.x * (isFinisher ? 5.6 : 3.2), kb.y * (isFinisher ? 5.6 : 3.2), p);
       if (weaponId === 'emberknives') e.status.bleeding = Math.max(e.status.bleeding, 4);
     }
     landed = true;
   }
 
-  // PvP / Friendly-Fire player hits!
+  // PvP / Friendly-Fire hits!
   for (const other of ctx.players) {
     if (other.id === p.id || other.state === 'downed') continue;
     const hostile = other.team !== p.team;
     if (!hostile && !ctx.friendlyFire) continue;
     const d = dist(p.x, p.y, other.x, other.y);
-    if (d > wep.range + 0.45) continue;
+    if (d > wep.range + 0.5) continue;
     const toO = Math.atan2(other.y - p.y, other.x - p.x);
     if (Math.abs(angleDiff(angle, toO)) > wep.arc * 0.55) continue;
-    const mult = hostile ? 0.7 : 0.35;
-    damagePlayer(ctx, other, Math.round(wep.damage * dmgMult * mult), el, p);
+    damagePlayer(ctx, other, Math.round(wep.damage * dmgMult * (hostile ? 0.72 : 0.35)), el, p);
     landed = true;
   }
 
-  // Twin-Echo Rune triggers a bonus spectral follow-up on 3rd combo hit!
   if (isFinisher && p.runes.includes('twin_echo')) {
     ctx.slashes.push({
       x: p.x + p.facingX * 0.6,
@@ -590,8 +645,8 @@ function executePlayerAttackHit(
       maxLife: 0.22,
     });
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.1) {
-        damageEnemy(ctx, e, Math.round(wep.damage * 0.75), 18, 'none', 0, 0, p);
+      if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= wep.range + 1.15) {
+        damageEnemy(ctx, e, Math.round(wep.damage * 0.78), 18, 'none', 0, 0, p);
       }
     }
   }
@@ -599,8 +654,8 @@ function executePlayerAttackHit(
   if (landed) {
     p.energy = Math.min(100, p.energy + (isFinisher ? 18 : 11));
     ctx.audio.playHit(isFinisher);
-    ctx.onHitstop(isFinisher ? 0.065 : 0.036);
-    ctx.onCameraShake(isFinisher ? 5.5 : 2.6);
+    ctx.onHitstop(isFinisher ? 0.068 : 0.038);
+    ctx.onCameraShake(isFinisher ? 5.8 : 2.8);
     ctx.onRumble(p.slot, isFinisher ? 0.65 : 0.25, isFinisher ? 0.45 : 0.2, isFinisher ? 110 : 55);
   }
 }
@@ -611,17 +666,16 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
   const mult = 1 + upg * 0.22;
 
   if (wep.id === 'ashblade') {
-    // Hearth-Cleave fiery shockwave!
     ctx.audio.playElement('fire');
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
       x: p.x + p.facingX * 0.5,
       y: p.y + p.facingY * 0.5,
-      vx: p.facingX * 11,
-      vy: p.facingY * 11,
+      vx: p.facingX * 11.5,
+      vy: p.facingY * 11.5,
       radius: 0.85,
-      damage: Math.round(40 * mult),
-      poiseDamage: 42,
+      damage: Math.round(42 * mult),
+      poiseDamage: 44,
       element: 'fire',
       team: p.team,
       ownerId: p.id,
@@ -634,7 +688,6 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     });
     spawnHazard(ctx.chem, p.x + p.facingX * 1.4, p.y + p.facingY * 1.4, 1.3, 'fire', 3.5, p.team);
   } else if (wep.id === 'emberknives') {
-    // Cinder-Blink: oil drop + explosive dash forward!
     ctx.audio.playDash();
     spawnHazard(ctx.chem, p.x, p.y, 1.9, 'oil', 7, p.team);
     p.vx = p.facingX * 16;
@@ -642,7 +695,6 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     p.invulnTimer = 0.28;
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 14, 3, true);
   } else if (wep.id === 'halberd') {
-    // Earthshaker 360° posture slam!
     ctx.audio.playHit(true);
     ctx.onCameraShake(7);
     ctx.slashes.push({
@@ -659,11 +711,10 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     for (const e of ctx.enemies) {
       if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1) {
         const kb = normalize(e.x - p.x, e.y - p.y);
-        damageEnemy(ctx, e, Math.round(46 * mult), 75, 'frost', kb.x * 6, kb.y * 6, p);
+        damageEnemy(ctx, e, Math.round(48 * mult), 78, 'frost', kb.x * 6, kb.y * 6, p);
       }
     }
   } else {
-    // Storm-Sling Tempest 3-bolt lightning fan!
     ctx.audio.playElement('lightning');
     const base = Math.atan2(p.facingY, p.facingX);
     for (const off of [-0.24, 0, 0.24]) {
@@ -672,10 +723,10 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         id: `pr_${projSeq++}`,
         x: p.x + Math.cos(a) * 0.5,
         y: p.y + Math.sin(a) * 0.5,
-        vx: Math.cos(a) * 16,
-        vy: Math.sin(a) * 16,
+        vx: Math.cos(a) * 16.5,
+        vy: Math.sin(a) * 16.5,
         radius: 0.34,
-        damage: Math.round(30 * mult),
+        damage: Math.round(31 * mult),
         poiseDamage: 26,
         element: 'lightning',
         team: p.team,
@@ -690,13 +741,11 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     }
   }
 
-  // Rune Synergy hooks on Skill cast!
   if (p.runes.includes('bramble_nova')) {
     spawnHazard(ctx.chem, p.x, p.y, 2.6, 'thorns', 5.5, p.team);
   }
   if (p.runes.includes('chain_spark')) {
     triggerArcLightning(ctx.chem, p.x + p.facingX * 2.2, p.y + p.facingY * 2.2, 4.0, p.team);
-    // Bounce off active Hearth-Kin companion too!
     for (const pet of ctx.pets) {
       if (pet.active && pet.ownerSlot === p.slot) {
         triggerArcLightning(ctx.chem, pet.x, pet.y, 3.2, p.team);
@@ -758,12 +807,31 @@ export function damageEnemy(
   attacker: PlayerEntity | null
 ): void {
   if (e.hp <= 0) return;
-  // Thermal shatter if frosted and hit heavily!
+
+  // Landmark Puzzle -> Boss Armor / Veil Mechanics!
+  let armorMult = 1.0;
+  if (e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
+    armorMult = 0.58;
+    if (Math.random() < 0.28) {
+      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SILT ARMOR (Turn 3 Valves!)', color: '#a7d962', life: 0.9, maxLife: 0.9, scale: 0.85 });
+    }
+  } else if (e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
+    armorMult = 0.58;
+    if (Math.random() < 0.28) {
+      ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'SPECTRAL VEIL (Light 3 Braziers!)', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 0.85 });
+    }
+  } else if (e.kind === 'boss_vesper' && e.phase === 2 && (el === 'frost' || el === 'water')) {
+    // Exploiting cooling chemistry against Phase II Vesper triggers Thermal Overload Stagger!
+    armorMult = 1.45;
+    poiseDmg *= 2.2;
+    ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'KILN COOLED!', color: '#96e8ff', life: 0.9, maxLife: 0.9, scale: 1.1 });
+  }
+
   if (e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {
     triggerThermalShatter(ctx.chem, e);
   }
   const shockMult = e.status.shocked > 0 ? 1.25 : 1;
-  const finalDmg = Math.max(1, Math.round(dmg * shockMult));
+  const finalDmg = Math.max(1, Math.round(dmg * shockMult * armorMult));
   e.hp -= finalDmg;
   e.hurtFlash = 0.14;
   e.alertTimer = 8;
@@ -776,7 +844,7 @@ export function damageEnemy(
   e.poise -= poiseDmg;
   if (e.poise <= 0 && e.aiState !== 'staggered') {
     e.aiState = 'staggered';
-    e.stateTimer = e.isBoss ? 1.55 : RIPOSTE_WINDOW;
+    e.stateTimer = e.isBoss ? 1.65 : RIPOSTE_WINDOW;
     e.poise = e.maxPoise;
     ctx.audio.playParry();
     ctx.texts.push({ x: e.x, y: e.y - 0.75, text: 'STAGGERED!', color: '#ffe07d', life: 0.9, maxLife: 0.9, scale: 1.15 });
@@ -860,7 +928,6 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     pr.x += pr.vx * dt;
     pr.y += pr.vy * dt;
 
-    // Wall collision
     const tx = Math.floor(pr.x);
     const ty = Math.floor(pr.y);
     if (tx < 2 || ty < 2 || tx >= WORLD_SIZE - 2 || ty >= WORLD_SIZE - 2 || !isTileWalkable(ctx.tiles[ty * WORLD_SIZE + tx])) {
@@ -869,12 +936,12 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    // Oil barrel ignition!
     for (let k = ctx.props.length - 1; k >= 0; k--) {
       const prop = ctx.props[k];
-      if (prop.kind === 'oilbarrel' && dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
+      if ((prop.kind === 'oilbarrel' || prop.kind === 'crate') && dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
         ctx.props.splice(k, 1);
-        triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
+        if (prop.kind === 'oilbarrel') triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
+        else ctx.onCrateBroken(prop.x, prop.y);
         pr.life = 0;
         break;
       }
@@ -884,7 +951,6 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    // Hit enemies
     const owner = ctx.players.find((pl) => pl.id === pr.ownerId) ?? null;
     let consumed = false;
     for (const e of ctx.enemies) {
@@ -906,7 +972,6 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    // Hit players
     for (const p of ctx.players) {
       if (p.state === 'downed' || p.id === pr.ownerId) continue;
       const hostile = p.team !== pr.team;

@@ -43,16 +43,16 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'oakhaven',
     x: 64,
     y: 64,
-    desc: 'Your frontier homestead. Warm Hearthfire, Bram’s Forge, farm plots, Beast Pen, Sigil-Board & perimeter defenses.',
+    desc: 'Frontier hearthstead: Bram’s Forge, farm beds, Hearth-Kin Pen, Sigil-Board & perimeter defenses.',
     smokeColor: '#ffa84c',
   },
   {
     id: 'birchwoods',
     name: 'Amber Crossroads',
     biome: 'birchwoods',
-    x: 64,
-    y: 92,
-    desc: 'Golden autumn birchwoods crisscrossed by mossy trails, wild berry groves, puddles, and hunting Ash-Hounds.',
+    x: 62,
+    y: 94,
+    desc: 'Golden autumn birchwoods with winding river fords, berry groves, oil ambush camps & wild stags.',
   },
   {
     id: 'mill',
@@ -60,7 +60,7 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'mill',
     x: 24,
     y: 26,
-    desc: 'Cinder-silt clogs the aqueduct sluices. Turn the 3 valves or shatter the dam and slay the Mire-Matriarch.',
+    desc: 'Turn the 3 aqueduct sluice valves to strip the Mire-Matriarch’s Silt Armor and purify Oakhaven’s water.',
     smokeColor: '#8cd962',
   },
   {
@@ -69,7 +69,7 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'thornwatch',
     x: 102,
     y: 26,
-    desc: 'Iron-Covenant deserters hold the hilltop watchkeep. Defeat Captain Vaelen and light the Highland Signal-Fire.',
+    desc: 'Iron-Covenant deserters hold the hilltop watchkeep. Defeat Captain Vaelen & light the Highland Signal-Fire.',
     smokeColor: '#eb4b55',
   },
   {
@@ -78,7 +78,7 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'barrow',
     x: 24,
     y: 102,
-    desc: 'Ancient stone circle & Rift Obelisk. Ignite the 3 Ward Braziers to awaken the Barrow Revenant.',
+    desc: 'Ignite the 3 Ward Braziers to shatter the Barrow Revenant’s Spectral Veil & unlock the Ashen Rift Obelisk.',
     smokeColor: '#78d5f5',
   },
   {
@@ -87,10 +87,36 @@ export const LANDMARKS: WorldLandmark[] = [
     biome: 'kiln',
     x: 106,
     y: 88,
-    desc: 'Scorched caldera where Architect Vesper cracked the Furnace-Heart. Approach when ready for the climax.',
+    desc: 'Scorched caldera where Architect Vesper cracked the Furnace-Heart. Cool his Phase II fire with water/frost!',
     smokeColor: '#c76bff',
   },
 ];
+
+// Enclosed stone Crucible Arena coordinates (isolated from wild mobs!)
+export const CRUCIBLE_CENTER = { x: 86, y: 110 };
+
+export const LORE_ENTRIES: Record<string, { title: string; text: string }> = {
+  lore_1: {
+    title: 'Oakhaven Boundary Stele',
+    text: '“Architect Vesper built the Valley Ward forty winters past. Yet last harvest he sealed the Kiln gates and ordered all hearth-coal sent east.”',
+  },
+  lore_2: {
+    title: 'Millwright’s Wet Ledger',
+    text: '“Black silt poured down the aqueduct the night Vesper’s miners cracked the lower Furnace-Flue. He called it ‘necessary runoff.’”',
+  },
+  lore_3: {
+    title: 'Deserter’s Sealed Order',
+    text: '“Captain Vaelen — Hold Thornwatch and starve Oakhaven of timber and coal. When the valley’s hearth dies, only the Architect’s Kiln will burn.”',
+  },
+  lore_4: {
+    title: 'Barrow Founder’s Inscription',
+    text: '“Never draw from the Furnace-Heart unshared. Fire hoarded in one vessel turns to Ash-Tide and devours its keeper.”',
+  },
+  lore_5: {
+    title: 'Vesper’s Cracked Blueprint',
+    text: '“They call it betrayal. I call it survival. One eternal Kiln can outlast a hundred dying village hearths—even if Oakhaven must freeze.”',
+  },
+};
 
 let enemySeq = 1;
 
@@ -106,24 +132,24 @@ export function createEnemy(
     EnemyKind,
     { name: string; hp: number; poise: number; speed: number; dmg: number; range: number; aggro: number; radius: number; role: SquadRole; boss?: boolean; wild?: boolean }
   > = {
-    hound: { name: 'Ash-Hound', hp: 58, poise: 40, speed: 3.7, dmg: 12, range: 1.35, aggro: 11, radius: 0.45, role: 'flanker' },
-    mire: { name: 'Mire-Stalker', hp: 78, poise: 55, speed: 2.5, dmg: 15, range: 1.5, aggro: 10, radius: 0.5, role: 'vanguard' },
-    vanguard: { name: 'Covenant Vanguard', hp: 115, poise: 95, speed: 2.35, dmg: 18, range: 1.7, aggro: 12, radius: 0.55, role: 'vanguard' },
-    flanker: { name: 'Covenant Flanker', hp: 72, poise: 45, speed: 3.9, dmg: 14, range: 1.35, aggro: 12, radius: 0.45, role: 'flanker' },
-    arbalest: { name: 'Covenant Arbalest', hp: 66, poise: 38, speed: 2.6, dmg: 16, range: 7.5, aggro: 13, radius: 0.45, role: 'marksman' },
-    acolyte: { name: 'Cinder-Acolyte', hp: 82, poise: 48, speed: 2.45, dmg: 16, range: 6.8, aggro: 12, radius: 0.48, role: 'caller' },
-    brute: { name: 'Thorn-Brute', hp: 185, poise: 145, speed: 1.95, dmg: 28, range: 2.1, aggro: 11, radius: 0.72, role: 'vanguard' },
-    spectral: { name: 'Spectral Warden', hp: 130, poise: 90, speed: 2.8, dmg: 22, range: 1.9, aggro: 12, radius: 0.55, role: 'vanguard' },
-    stag: { name: 'Birch Stag', hp: 48, poise: 30, speed: 4.1, dmg: 6, range: 1.2, aggro: 7, radius: 0.45, role: 'wildlife', wild: true },
+    hound: { name: 'Ash-Hound', hp: 58, poise: 40, speed: 3.7, dmg: 12, range: 1.35, aggro: 11, radius: 0.44, role: 'flanker' },
+    mire: { name: 'Mire-Stalker', hp: 78, poise: 55, speed: 2.55, dmg: 15, range: 1.5, aggro: 10, radius: 0.48, role: 'vanguard' },
+    vanguard: { name: 'Covenant Vanguard', hp: 115, poise: 95, speed: 2.4, dmg: 18, range: 1.7, aggro: 12, radius: 0.54, role: 'vanguard' },
+    flanker: { name: 'Covenant Flanker', hp: 72, poise: 45, speed: 3.95, dmg: 14, range: 1.35, aggro: 12, radius: 0.44, role: 'flanker' },
+    arbalest: { name: 'Covenant Arbalest', hp: 66, poise: 38, speed: 2.65, dmg: 16, range: 7.5, aggro: 13, radius: 0.44, role: 'marksman' },
+    acolyte: { name: 'Cinder-Acolyte', hp: 82, poise: 48, speed: 2.45, dmg: 16, range: 6.8, aggro: 12, radius: 0.46, role: 'caller' },
+    brute: { name: 'Thorn-Brute', hp: 185, poise: 145, speed: 2.0, dmg: 28, range: 2.1, aggro: 11, radius: 0.7, role: 'vanguard' },
+    spectral: { name: 'Spectral Warden', hp: 130, poise: 90, speed: 2.8, dmg: 22, range: 1.9, aggro: 12, radius: 0.52, role: 'vanguard' },
+    stag: { name: 'Birch Stag', hp: 48, poise: 30, speed: 4.1, dmg: 6, range: 1.2, aggro: 7, radius: 0.44, role: 'wildlife', wild: true },
     boss_matriarch: {
       name: 'Mire-Matriarch',
-      hp: 460,
+      hp: 480,
       poise: 170,
-      speed: 2.4,
+      speed: 2.45,
       dmg: 26,
       range: 2.4,
       aggro: 15,
-      radius: 0.95,
+      radius: 0.92,
       role: 'solo',
       boss: true,
     },
@@ -131,11 +157,11 @@ export function createEnemy(
       name: 'Captain Vaelen',
       hp: 520,
       poise: 185,
-      speed: 3.1,
+      speed: 3.15,
       dmg: 28,
-      range: 2.3,
+      range: 2.35,
       aggro: 15,
-      radius: 0.8,
+      radius: 0.78,
       role: 'solo',
       boss: true,
     },
@@ -147,19 +173,19 @@ export function createEnemy(
       dmg: 30,
       range: 2.5,
       aggro: 15,
-      radius: 0.85,
+      radius: 0.82,
       role: 'solo',
       boss: true,
     },
     boss_vesper: {
       name: 'Vesper, Cinder-Architect',
-      hp: 760,
+      hp: 780,
       poise: 240,
-      speed: 3.05,
+      speed: 3.1,
       dmg: 34,
       range: 2.6,
       aggro: 17,
-      radius: 0.95,
+      radius: 0.92,
       role: 'solo',
       boss: true,
     },
@@ -212,11 +238,14 @@ export function createEnemy(
 }
 
 export function getBiomeAt(x: number, y: number): BiomeId {
-  if (dist(x, y, 64, 64) < 17) return 'oakhaven';
-  if (dist(x, y, 24, 26) < 26) return 'mill';
-  if (dist(x, y, 102, 26) < 26) return 'thornwatch';
-  if (dist(x, y, 24, 102) < 25) return 'barrow';
-  if (dist(x, y, 106, 88) < 27) return 'kiln';
+  // Organic warped distance so biomes feel like natural geography rather than sterile circles!
+  const warpX = Math.sin(y * 0.12) * 3.8;
+  const warpY = Math.cos(x * 0.11) * 3.8;
+  if (dist(x + warpX * 0.35, y + warpY * 0.35, 64, 64) < 16.5) return 'oakhaven';
+  if (dist(x + warpX, y + warpY, 24, 26) < 27) return 'mill';
+  if (dist(x + warpX, y + warpY, 102, 26) < 27) return 'thornwatch';
+  if (dist(x + warpX, y + warpY, 24, 102) < 26) return 'barrow';
+  if (dist(x + warpX, y + warpY, 106, 88) < 27) return 'kiln';
   return 'birchwoods';
 }
 
@@ -241,7 +270,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     tiles[idx(x, y)] = t;
   };
 
-  // 1. Base biome terrain & organic noise
+  // 1. Organic Biome Terrain + Winding Frontier Stream (flows from NW Mill down past Birchwoods!)
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = idx(x, y);
@@ -255,12 +284,19 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
         continue;
       }
 
+      // Organic winding frontier creek curving through western valley!
+      const creekX = 41 + Math.sin(y * 0.085) * 6.5;
+      if (Math.abs(x - creekX) < 1.6 && y > 18 && y < 105 && dist(x, y, 64, 64) > 15) {
+        tiles[i] = y < 48 ? 'mire' : 'water';
+        continue;
+      }
+
       if (b === 'oakhaven') {
         const d = dist(x, y, 64, 64);
         tiles[i] = d < 8.5 ? 'cobble' : d < 14.5 ? 'grass' : 'autumn';
       } else if (b === 'mill') {
         const d = dist(x, y, 24, 26);
-        if (d < 15 && n > 0.25) tiles[i] = 'mire';
+        if (d < 15 && n > 0.22) tiles[i] = 'mire';
         else if (n < -0.35) tiles[i] = 'mud';
         else tiles[i] = 'grass';
       } else if (b === 'thornwatch') {
@@ -274,20 +310,19 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
         if (d < 14 && Math.abs(Math.sin(x * 0.45 + y * 0.35)) < 0.2) tiles[i] = 'magma';
         else tiles[i] = 'basalt';
       } else {
-        // Amber Birchwoods with organic shallow puddles & golden autumn clearings
-        if (n > 0.92 && dist(x, y, 64, 64) > 20) tiles[i] = 'water';
-        else if (n > 0.15) tiles[i] = 'autumn';
+        if (n > 0.94 && dist(x, y, 64, 64) > 20) tiles[i] = 'water';
+        else if (n > 0.12) tiles[i] = 'autumn';
         else tiles[i] = 'grass';
       }
     }
   }
 
-  // 2. Carve organic diegetic roads connecting Oakhaven to all 4 major landmarks + Crossroads
+  // 2. Carve organic roads + wooden plank bridges across creek!
   const carveRoad = (x0: number, y0: number, x1: number, y1: number) => {
     const steps = Math.ceil(dist(x0, y0, x1, y1) * 2);
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
-      const wobble = Math.sin(t * Math.PI * 3) * 2.2;
+      const wobble = Math.sin(t * Math.PI * 3) * 2.4;
       const rx = Math.round(x0 + (x1 - x0) * t + wobble);
       const ry = Math.round(y0 + (y1 - y0) * t - wobble * 0.5);
       for (let dy = -1; dy <= 1; dy++) {
@@ -303,14 +338,32 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   };
 
-  carveRoad(64, 64, 24, 26); // To Flooded Mill
-  carveRoad(64, 64, 102, 26); // To Thornwatch Bastion
-  carveRoad(64, 64, 24, 102); // To Whispering Barrow
-  carveRoad(64, 64, 106, 88); // To Sunken Kiln
-  carveRoad(64, 64, 64, 98); // South Amber Crossroads
+  carveRoad(64, 64, 24, 26);
+  carveRoad(64, 64, 102, 26);
+  carveRoad(64, 64, 24, 102);
+  carveRoad(64, 64, 106, 88);
+  carveRoad(64, 64, 62, 94);
 
-  // 3. Oakhaven Outpost Layout (Center 64,64)
-  // Great Hearthfire right at (64,64)
+  // 3. Dedicated Walled Stone Crucible Arena (SE corner of Birchwoods at 86,110 — ZERO mob interference!)
+  for (let dy = -7; dy <= 7; dy++) {
+    for (let dx = -7; dx <= 7; dx++) {
+      const ax = CRUCIBLE_CENTER.x + dx;
+      const ay = CRUCIBLE_CENTER.y + dy;
+      if (Math.abs(dx) === 7 || Math.abs(dy) === 7) {
+        setTile(ax, ay, 'wall');
+      } else {
+        setTile(ax, ay, 'cobble');
+      }
+    }
+  }
+  props.push(
+    { id: 'arena_braz_1', kind: 'brazier_on', x: CRUCIBLE_CENTER.x - 5, y: CRUCIBLE_CENTER.y - 5, solid: true, radius: 0.5 },
+    { id: 'arena_braz_2', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y - 5, solid: true, radius: 0.5 },
+    { id: 'arena_braz_3', kind: 'brazier_on', x: CRUCIBLE_CENTER.x - 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 },
+    { id: 'arena_braz_4', kind: 'brazier_on', x: CRUCIBLE_CENTER.x + 5, y: CRUCIBLE_CENTER.y + 5, solid: true, radius: 0.5 }
+  );
+
+  // 4. Oakhaven Outpost Layout (Center 64,64)
   props.push({
     id: 'oakhaven_hearth',
     kind: 'hearth',
@@ -322,16 +375,16 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     label: 'Oakhaven Hearthfire (Rest / Save / Siege)',
   });
 
-  // Cottages & Forge Workshop
   props.push(
     { id: 'cottage_forge', kind: 'cottage', x: 58, y: 58, solid: true, radius: 1.6 },
     { id: 'cottage_tavern', kind: 'cottage', x: 70, y: 58, solid: true, radius: 1.6 },
     { id: 'oakhaven_anvil', kind: 'anvil', x: 59.5, y: 61.5, solid: true, radius: 0.7, interactable: 'forge', label: 'Bram’s Forge' },
-    { id: 'oakhaven_kettle', kind: 'kettle', x: 68.5, y: 61.5, solid: true, radius: 0.7, interactable: 'cook', label: 'Hearth Kettle (Cook & Oils)' },
-    { id: 'oakhaven_sign', kind: 'signpost', x: 64, y: 74, solid: true, radius: 0.4, interactable: 'map', label: 'Valley Signpost (NW Mill · NE Bastion · SW Barrow · E Kiln)' }
+    { id: 'oakhaven_kettle', kind: 'kettle', x: 68.5, y: 61.5, solid: true, radius: 0.7, interactable: 'cook', label: 'Hearth Kettle & Farm' },
+    { id: 'oakhaven_sign', kind: 'signpost', x: 64, y: 74, solid: true, radius: 0.4, interactable: 'map', label: 'Valley Signpost (Surveyor Map)' },
+    { id: 'crucible_brazier', kind: 'brazier_on', x: 73, y: 69, solid: true, radius: 0.6, interactable: 'pvp', label: 'Crucible Ring Gate (PvP Arena)' }
   );
 
-  // 8 Tilled Farm Plots (West of Hearth)
+  // 8 Tilled Farm Plots
   let plotId = 1;
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 4; col++) {
@@ -349,33 +402,34 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   }
 
-  // 10 Tactical Defense Build Nodes around Oakhaven's perimeter approaches!
-  const defCoords: Array<[number, number, DefenseNode['kind']]> = [
-    [64, 51, 'watchtower'], // Starter free watchtower guarding north road!
-    [56, 53, null],
-    [72, 53, null],
-    [51, 61, null],
-    [77, 61, 'barricade'], // Starter barricade guarding east Kiln approach!
-    [51, 70, null],
-    [77, 70, null],
-    [58, 76, null],
-    [70, 76, null],
-    [64, 78, null],
+  // 10 Named Tactical Perimeter Defense Nodes (zero raw ID leaks!)
+  const defCoords: Array<[number, number, string, DefenseNode['kind']]> = [
+    [64, 51, 'North Road Gate', 'watchtower'],
+    [56, 53, 'NW Mill Approach', null],
+    [72, 53, 'NE Bastion Ridge', null],
+    [51, 61, 'West Farm Fence', null],
+    [77, 61, 'East Kiln Gate', 'barricade'],
+    [51, 70, 'SW Barrow Path', null],
+    [77, 70, 'SE Hearth Flank', null],
+    [58, 76, 'South-West Birch', null],
+    [70, 76, 'South-East Birch', null],
+    [64, 78, 'South Crossroads Gate', null],
   ];
-  defCoords.forEach(([dx, dy, starter], i) => {
+  defCoords.forEach(([dx, dy, label, starter], i) => {
     defenseNodes.push({
       id: `def_node_${i + 1}`,
+      label,
       x: dx + 0.5,
       y: dy + 0.5,
       kind: starter,
-      hp: starter ? 140 : 0,
-      maxHp: 140,
+      hp: starter ? 160 : 0,
+      maxHp: 160,
       cooldown: 0,
       level: 1,
     });
   });
 
-  // Memorable Minimal-Dialogue NPCs in Oakhaven
+  // Memorable Minimal-Dialogue NPCs
   const npcs: NPCEntity[] = [
     {
       id: 'npc_bram',
@@ -388,7 +442,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       cardDifficulty: 2,
       lines: [
         'Steel sings true when the hearth burns high. Bring iron or boss-embers—I’ll temper your edge.',
-        'Saw a stray moss-toad by my bellows earlier. Left it half my jerky. Don’t tell Mira.',
+        'Left half my jerky for that round moss-toad by my bellows. Don’t tell Mira.',
       ],
     },
     {
@@ -402,7 +456,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       cardDifficulty: 2,
       lines: [
         'Three plumes on the horizon: green silt at the Mill, red flares at Thornwatch, cold hum at the Barrow.',
-        'Forget errands. Follow the smoke, read the stones, and watch how the Kiln answers.',
+        'Read the carved lore steles along the roads—Vesper’s sabotage goes deeper than cracked mortar.',
       ],
     },
     {
@@ -415,8 +469,8 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       action: 'cards',
       cardDifficulty: 1,
       lines: [
-        'A quiet round of Sigil-Board steadies a shaking hand. Win a slate, or distill spares into ember-dust.',
-        'The Crucible Ring south-east is open too—spar with a friend or test your parry on my iron wardens.',
+        'A quiet round of Sigil-Board steadies a shaking hand. Build a 5-card deck or distill spares into embers.',
+        'Step through the Crucible Brazier to spar in the walled stone ring—zero monsters interfering!',
       ],
     },
     {
@@ -429,25 +483,35 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       action: 'pets',
       cardDifficulty: 1,
       lines: [
-        'Your Ember-Fox loves sun-berries! Press [C] to pet it—and train with me when you want it to grow big!',
-        'Heard a Lantern-Owl hooting trapped up at Thornwatch Keep...',
+        'Pippin loves sun-berries! Press [C] to pet him—or enter Beast Sparring here to evolve your Hearth-Kin!',
+        'Heard a Lantern-Owl trapped up at Thornwatch Keep...',
       ],
     },
   ];
 
-  // Crucible PvP Sparring Circle Marker (SE edge of Oakhaven)
-  props.push({
-    id: 'crucible_brazier',
-    kind: 'brazier_on',
-    x: 73,
-    y: 69,
-    solid: true,
-    radius: 0.6,
-    interactable: 'pvp',
-    label: 'Crucible Sparring Ring (PvP vs Friend or AI Champions)',
-  });
+  // 5 Diegetic Lore Stones uncovering Vesper's Betrayal!
+  const loreSpots: Array<[string, number, number]> = [
+    ['lore_1', 61, 75],
+    ['lore_2', 31, 31],
+    ['lore_3', 96, 36],
+    ['lore_4', 31, 96],
+    ['lore_5', 94, 86],
+  ];
+  for (const [lid, lx, ly] of loreSpots) {
+    props.push({
+      id: lid,
+      kind: 'lorestone',
+      x: lx,
+      y: ly,
+      solid: true,
+      radius: 0.5,
+      interactable: 'lore',
+      tag: lid,
+      label: `Read ${LORE_ENTRIES[lid].title}`,
+    });
+  }
 
-  // 4. Landmark 1: The Flooded Mill (NW 24,26) — 3 Aqueduct Valves + Oil Barrels + Mire-Matriarch
+  // Landmark 1: The Flooded Mill (NW 24,26)
   const valveSpots: Array<[number, number]> = [
     [17, 22],
     [29, 19],
@@ -464,14 +528,14 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       radius: 0.6,
       interactable: 'valve',
       tag: `mill_valve_${i + 1}`,
-      label: `Aqueduct Sluice Valve ${i + 1}`,
+      label: `Aqueduct Sluice Valve ${i + 1} (Strips Matriarch Armor)`,
       activated: false,
     });
   });
-  // Strategic oil barrels around Mire-Matriarch arena for clever chemistry kills!
   props.push(
     { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 24, solid: true, radius: 0.5, hp: 1 },
-    { id: 'mill_oil_2', kind: 'oilbarrel', x: 27, y: 28, solid: true, radius: 0.5, hp: 1 }
+    { id: 'mill_oil_2', kind: 'oilbarrel', x: 27, y: 28, solid: true, radius: 0.5, hp: 1 },
+    { id: 'mill_crate_1', kind: 'crate', x: 26, y: 22, solid: true, radius: 0.5, hp: 1 }
   );
   enemies.push(createEnemy('boss_matriarch', 24, 26, 'sq_mill_boss'));
   enemies.push(
@@ -480,7 +544,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     createEnemy('acolyte', 22, 20, 'sq_mill_1')
   );
 
-  // 5. Landmark 2: Thornwatch Bastion (NE 102,26) — Palisade Fort + Highland Signal Brazier + Captain Vaelen
+  // Landmark 2: Thornwatch Bastion (NE 102,26)
   for (let dx = -9; dx <= 9; dx++) {
     if (Math.abs(dx) > 2) {
       setTile(102 + dx, 17, 'wall');
@@ -507,7 +571,8 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       activated: false,
     },
     { id: 'thorn_oil_1', kind: 'oilbarrel', x: 97, y: 29, solid: true, radius: 0.5, hp: 1 },
-    { id: 'thorn_oil_2', kind: 'oilbarrel', x: 106, y: 29, solid: true, radius: 0.5, hp: 1 }
+    { id: 'thorn_oil_2', kind: 'oilbarrel', x: 106, y: 29, solid: true, radius: 0.5, hp: 1 },
+    { id: 'thorn_crate_1', kind: 'crate', x: 98, y: 22, solid: true, radius: 0.5, hp: 1 }
   );
   enemies.push(createEnemy('boss_vaelen', 102, 26, 'sq_thorn_boss'));
   enemies.push(
@@ -518,7 +583,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     createEnemy('acolyte', 97, 23, 'sq_thorn_keep')
   );
 
-  // 6. Landmark 3: The Whispering Barrow (SW 24,102) — 3 Ward Braziers + Rift Obelisk + Barrow Revenant
+  // Landmark 3: The Whispering Barrow (SW 24,102)
   const barrowBraziers: Array<[number, number]> = [
     [18, 98],
     [30, 98],
@@ -534,7 +599,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       radius: 0.6,
       interactable: 'brazier',
       tag: `barrow_brazier_${i + 1}`,
-      label: `Barrow Ward Brazier ${i + 1}`,
+      label: `Barrow Ward Brazier ${i + 1} (Dispels Spectral Veil)`,
       activated: false,
     });
   });
@@ -555,7 +620,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     createEnemy('acolyte', 24, 106, 'sq_barrow_1')
   );
 
-  // 7. Landmark 4: The Sunken Kiln Caldera (E 106,88) — Vesper + Cracked Furnace-Heart Altar
+  // Landmark 4: The Sunken Kiln Caldera (E 106,88)
   props.push(
     {
       id: 'kiln_heart',
@@ -571,7 +636,6 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'kiln_oil_1', kind: 'oilbarrel', x: 101, y: 85, solid: true, radius: 0.5, hp: 1 },
     { id: 'kiln_oil_2', kind: 'oilbarrel', x: 101, y: 92, solid: true, radius: 0.5, hp: 1 }
   );
-  // Cooling water vents inside Kiln arena (strategic chemistry!)
   setTile(103, 83, 'water');
   setTile(104, 83, 'water');
   setTile(103, 93, 'water');
@@ -584,15 +648,14 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     createEnemy('flanker', 94, 88, 'sq_kiln_guard')
   );
 
-  // 8. Roaming Tactical Squads & Wildlife Ecology across the open world
+  // Roaming Tactical Squads & Wildlife Ecology (kept clear of Oakhaven & Crucible Arena!)
   const patrolSquads: Array<{ x: number; y: number; members: EnemyKind[] }> = [
     { x: 46, y: 48, members: ['hound', 'hound', 'flanker'] },
     { x: 82, y: 46, members: ['vanguard', 'arbalest', 'flanker'] },
     { x: 45, y: 82, members: ['hound', 'hound', 'acolyte'] },
-    { x: 64, y: 92, members: ['vanguard', 'flanker', 'arbalest'] },
-    { x: 84, y: 74, members: ['brute', 'acolyte', 'flanker'] },
-    { x: 38, y: 64, members: ['mire', 'mire', 'hound'] },
-    { x: 82, y: 106, members: ['spectral', 'flanker', 'arbalest'] },
+    { x: 62, y: 94, members: ['vanguard', 'flanker', 'arbalest'] },
+    { x: 86, y: 74, members: ['brute', 'acolyte', 'flanker'] },
+    { x: 35, y: 64, members: ['mire', 'mire', 'hound'] },
   ];
   patrolSquads.forEach((sq, si) => {
     sq.members.forEach((k, mi) => {
@@ -601,16 +664,15 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     });
   });
 
-  // Peaceful forest stags (ecology!)
   for (let i = 0; i < 6; i++) {
-    const sx = 42 + rng.range(0, 44);
-    const sy = 80 + rng.range(0, 30);
-    if (dist(sx, sy, 64, 64) > 18) {
+    const sx = 46 + rng.range(0, 32);
+    const sy = 84 + rng.range(0, 20);
+    if (dist(sx, sy, 64, 64) > 18 && dist(sx, sy, CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y) > 12) {
       enemies.push(createEnemy('stag', sx, sy, `wildlife_${i}`));
     }
   }
 
-  // 9. Populate lush environmental props (Birch trees, Pines, Ash trees, Berry bushes, Braziers, Oil Barrels)
+  // Lush Environmental Props + Destructible Crates
   const occupied = new Set<string>();
   for (const p of props) occupied.add(`${Math.round(p.x)},${Math.round(p.y)}`);
 
@@ -632,15 +694,16 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
         continue;
       }
       if (dist(x, y, 64, 64) < 16) continue;
+      if (dist(x, y, CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y) < 11) continue;
       if (LANDMARKS.some((lm) => dist(x, y, lm.x, lm.y) < 10)) continue;
       if (occupied.has(`${x},${y}`)) continue;
 
       const r = rng.next();
       const b = biomes[idx(x, y)];
-      if (b === 'birchwoods' && r < 0.17) {
+      if (b === 'birchwoods' && r < 0.16) {
         props.push({
           id: `tree_${x}_${y}`,
-          kind: r < 0.08 ? 'birch0' : r < 0.14 ? 'birch1' : 'pine',
+          kind: r < 0.08 ? 'birch0' : r < 0.13 ? 'birch1' : 'pine',
           x: x + rng.range(-0.3, 0.3),
           y: y + rng.range(-0.3, 0.3),
           solid: true,
@@ -655,30 +718,16 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
           solid: false,
           radius: 0.5,
           interactable: 'forage',
-          label: 'Wild Sun-Berry Bush',
+          label: 'Forage Wild Sun-Berries',
         });
       } else if (b === 'kiln' && r < 0.09) {
-        props.push({
-          id: `ash_${x}_${y}`,
-          kind: 'ashtree',
-          x: x + 0.5,
-          y: y + 0.5,
-          solid: true,
-          radius: 0.5,
-        });
+        props.push({ id: `ash_${x}_${y}`, kind: 'ashtree', x: x + 0.5, y: y + 0.5, solid: true, radius: 0.5 });
       } else if ((b === 'mill' || b === 'barrow') && r < 0.08) {
+        props.push({ id: `pine_${x}_${y}`, kind: 'pine', x: x + 0.5, y: y + 0.5, solid: true, radius: 0.55 });
+      } else if (r > 0.986) {
         props.push({
-          id: `pine_${x}_${y}`,
-          kind: 'pine',
-          x: x + 0.5,
-          y: y + 0.5,
-          solid: true,
-          radius: 0.55,
-        });
-      } else if (r > 0.988) {
-        props.push({
-          id: `oil_${x}_${y}`,
-          kind: 'oilbarrel',
+          id: `prop_${x}_${y}`,
+          kind: r > 0.993 ? 'oilbarrel' : 'crate',
           x: x + 0.5,
           y: y + 0.5,
           solid: true,
@@ -689,7 +738,6 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   }
 
-  // Roadside warm braziers guiding the player diegetically out of Oakhaven!
   const guideBraziers: Array<[number, number]> = [
     [56, 56],
     [72, 56],
@@ -701,14 +749,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     [84, 76],
   ];
   guideBraziers.forEach(([bx, by], i) => {
-    props.push({
-      id: `guide_brazier_${i}`,
-      kind: 'brazier_on',
-      x: bx,
-      y: by,
-      solid: true,
-      radius: 0.5,
-    });
+    props.push({ id: `guide_brazier_${i}`, kind: 'brazier_on', x: bx, y: by, solid: true, radius: 0.5 });
   });
 
   return {

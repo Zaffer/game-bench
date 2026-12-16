@@ -107,7 +107,7 @@ try {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT_DIR, '03_birchwoods_action.png') });
 
-  // 4. Test Couch Co-op Drop-in + Crucible PvP Duel
+  // 4. Test Couch Co-op Drop-in + Enclosed Walled Crucible Stone Ring PvP Duel!
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
@@ -122,13 +122,22 @@ try {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
 
-  // 5. Exercise Every Key Modal Screen (Map, Forge, Cook/Farm, Pets, Defense, Sigil-Board, Co-op, Pause)
+  // 5. Exercise Every Key Modal Screen (Map, Forge, Cook/Farm, Pets + Spar, Defense + Build, Co-op, Pause)
   const modals = ['map', 'forge', 'cook', 'pets', 'defense', 'coop', 'pause'] as const;
   for (const m of modals) {
     await page.evaluate((name) => (window as any).KINDLEFELL.openModal(name), m);
     await page.waitForTimeout(200);
     await page.screenshot({ path: join(OUT_DIR, `modal_${m}.png`) });
   }
+
+  // Test Pet Sparring & Building a Flame Turret + Launching Live Dusk-Tide Siege!
+  await page.evaluate(() => (window as any).KINDLEFELL.openModal('defense'));
+  await page.waitForTimeout(180);
+  await page.click('[data-build="def_node_2:flametower"]');
+  await page.waitForTimeout(150);
+  await page.click('#btn-start-siege');
+  await page.waitForTimeout(1100);
+  await page.screenshot({ path: join(OUT_DIR, '09_siege_defense.png') });
 
   // 6. Play an actual turn of Sigil-Board TCG!
   await page.evaluate(() => (window as any).KINDLEFELL.startCardGame(1));

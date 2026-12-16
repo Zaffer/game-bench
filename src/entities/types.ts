@@ -208,7 +208,9 @@ export type PropKind =
   | 'berrybush'
   | 'kettle'
   | 'anvil'
-  | 'signpost';
+  | 'signpost'
+  | 'lorestone'
+  | 'crate';
 
 export interface WorldProp {
   id: string;
@@ -251,6 +253,7 @@ export type DefenseKind = 'watchtower' | 'flametower' | 'frostward' | 'barricade
 
 export interface DefenseNode {
   id: string;
+  label: string;
   x: number;
   y: number;
   kind: DefenseKind | null;

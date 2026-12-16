@@ -1,17 +1,62 @@
 import type { SettingsData } from '../config';
 
 export type MusicMood = 'hearth' | 'explore' | 'combat' | 'boss' | 'cards' | 'victory';
+export type AmbientZone = 'hearth' | 'woods' | 'rain' | 'kiln';
+
+// Multi-bar D Dorian / A Aeolian harmonic chord progressions (Hz)
+const PROGRESSIONS: Record<MusicMood, number[][]> = {
+  hearth: [
+    [146.83, 220.0, 261.63, 293.66, 329.63, 440.0], // Dm9
+    [130.81, 196.0, 261.63, 329.63, 392.0, 523.25], // Cmaj7
+    [116.54, 174.61, 220.0, 293.66, 349.23, 440.0], // Bbmaj7
+    [110.0, 164.81, 220.0, 261.63, 329.63, 392.0], // Am7
+  ],
+  explore: [
+    [146.83, 220.0, 293.66, 349.23, 440.0, 523.25], // Dm
+    [164.81, 246.94, 293.66, 392.0, 493.88, 587.33], // Em7
+    [174.61, 220.0, 261.63, 349.23, 440.0, 523.25], // Fmaj7
+    [130.81, 196.0, 261.63, 329.63, 392.0, 440.0], // C6
+  ],
+  combat: [
+    [110.0, 164.81, 220.0, 261.63, 329.63, 392.0], // Am
+    [130.81, 196.0, 261.63, 293.66, 392.0, 440.0], // Csus2
+    [146.83, 220.0, 293.66, 329.63, 349.23, 440.0], // Dm
+    [98.0, 146.83, 196.0, 246.94, 293.66, 392.0], // G
+  ],
+  boss: [
+    [98.0, 146.83, 196.0, 233.08, 293.66, 392.0], // Gm
+    [103.83, 155.56, 207.65, 246.94, 311.13, 415.3], // Abmaj7 (Phrygian tension!)
+    [116.54, 174.61, 233.08, 293.66, 349.23, 466.16], // Bb
+    [110.0, 146.83, 185.0, 220.0, 293.66, 369.99], // D/A
+  ],
+  cards: [
+    [196.0, 246.94, 293.66, 392.0, 493.88, 587.33], // G
+    [146.83, 220.0, 293.66, 369.99, 440.0, 587.33], // D
+    [164.81, 246.94, 329.63, 392.0, 493.88, 659.25], // Em
+    [130.81, 196.0, 261.63, 329.63, 392.0, 523.25], // C
+  ],
+  victory: [
+    [146.83, 220.0, 293.66, 369.99, 440.0, 587.33], // Dmaj
+    [196.0, 246.94, 293.66, 392.0, 493.88, 587.33], // Gmaj
+    [220.0, 277.18, 329.63, 440.0, 554.37, 659.25], // Amaj
+    [146.83, 220.0, 293.66, 369.99, 440.0, 587.33], // Dmaj
+  ],
+};
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  private reverbSend: DelayNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private settings: SettingsData;
   private mood: MusicMood = 'hearth';
+  private ambientZone: AmbientZone = 'hearth';
   private stepIndex = 0;
+  private barIndex = 0;
   private musicTimer = 0;
+  private ambientTimer = 0;
   private unlocked = false;
 
   constructor(settings: SettingsData) {
@@ -35,7 +80,8 @@ export class AudioEngine {
       return;
     }
     try {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
       this.masterGain = this.ctx.createGain();
@@ -44,18 +90,31 @@ export class AudioEngine {
       this.masterGain.gain.value = this.settings.masterVolume;
       this.sfxGain.gain.value = this.settings.sfxVolume;
       this.musicGain.gain.value = this.settings.musicVolume;
+
+      // Subtle atmospheric delay/echo warmth bus for music!
+      this.reverbSend = this.ctx.createDelay(0.6);
+      this.reverbSend.delayTime.value = 0.28;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.24;
+      const wetFilt = this.ctx.createBiquadFilter();
+      wetFilt.type = 'lowpass';
+      wetFilt.frequency.value = 1400;
+      this.reverbSend.connect(wetFilt);
+      wetFilt.connect(fb);
+      fb.connect(this.reverbSend);
+      wetFilt.connect(this.musicGain);
+
       this.sfxGain.connect(this.masterGain);
       this.musicGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
-      // Pre-generate 1s white noise buffer for tactile Foley
       const len = this.ctx.sampleRate;
       this.noiseBuf = this.ctx.createBuffer(1, len, len);
       const data = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
       this.unlocked = true;
     } catch {
-      // Headless or audio-restricted environments gracefully degrade
+      // Headless fallback
     }
   }
 
@@ -65,88 +124,107 @@ export class AudioEngine {
     }
   }
 
-  // Called once per sim tick (60Hz) to drive adaptive procedural music
+  setAmbientZone(zone: AmbientZone): void {
+    this.ambientZone = zone;
+  }
+
   tickMusic(dt: number): void {
-    if (!this.ctx || !this.musicGain || this.ctx.state !== 'running' || this.settings.musicVolume <= 0.01) return;
+    if (!this.ctx || !this.musicGain || this.ctx.state !== 'running') return;
+
+    // Subtle Continuous Environmental Ambience (hearth crackle, autumn wind, rain, kiln rumble!)
+    this.ambientTimer += dt;
+    if (this.ambientTimer >= 0.45 && this.settings.sfxVolume > 0.05) {
+      this.ambientTimer = 0;
+      if (this.ambientZone === 'hearth' && Math.random() < 0.45) {
+        this.playNoise(0.06, 2600 + Math.random() * 1400, 'bandpass', 0.035);
+      } else if (this.ambientZone === 'rain') {
+        this.playNoise(0.42, 1100 + Math.random() * 400, 'bandpass', 0.04);
+      } else if (this.ambientZone === 'kiln' && Math.random() < 0.35) {
+        this.playTone(58, 42, 0.45, 'sine', 0.045);
+      } else if (this.ambientZone === 'woods' && Math.random() < 0.25) {
+        this.playNoise(0.35, 480 + Math.random() * 180, 'lowpass', 0.025);
+      }
+    }
+
+    if (this.settings.musicVolume <= 0.01) return;
+
     const tempo =
       this.mood === 'boss'
-        ? 0.165
+        ? 0.175
         : this.mood === 'combat'
-          ? 0.21
+          ? 0.22
           : this.mood === 'cards'
-            ? 0.28
+            ? 0.27
             : this.mood === 'victory'
               ? 0.3
               : this.mood === 'hearth'
-                ? 0.38
-                : 0.44;
+                ? 0.36
+                : 0.42;
+
     this.musicTimer += dt;
     if (this.musicTimer < tempo) return;
     this.musicTimer -= tempo;
 
-    // D Dorian / Autumnal Hearth scales (Hz)
-    const hearthNotes = [146.83, 220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 329.63];
-    const exploreNotes = [146.83, 174.61, 220.0, 261.63, 293.66, 220.0, 196.0, 174.61];
-    const combatNotes = [110.0, 110.0, 130.81, 146.83, 164.81, 146.83, 130.81, 98.0];
-    const bossNotes = [98.0, 110.0, 116.54, 146.83, 98.0, 164.81, 146.83, 116.54];
-    const cardsNotes = [220.0, 261.63, 329.63, 392.0, 329.63, 293.66, 261.63, 246.94];
-    const victoryNotes = [293.66, 369.99, 440.0, 587.33, 440.0, 369.99, 440.0, 587.33];
-
-    const pool =
-      this.mood === 'boss'
-        ? bossNotes
-        : this.mood === 'combat'
-          ? combatNotes
-          : this.mood === 'cards'
-            ? cardsNotes
-            : this.mood === 'victory'
-              ? victoryNotes
-              : this.mood === 'hearth'
-                ? hearthNotes
-                : exploreNotes;
-
-    const idx = this.stepIndex % pool.length;
-    const freq = pool[idx];
+    const chords = PROGRESSIONS[this.mood];
+    const chord = chords[this.barIndex % chords.length];
+    const beat = this.stepIndex % 8;
+    const isBSection = Math.floor(this.barIndex / 4) % 2 === 1;
     const now = this.ctx.currentTime;
 
-    // Plucked acoustic lute/harp voice
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const filt = this.ctx.createBiquadFilter();
-    osc.type = this.mood === 'boss' || this.mood === 'combat' ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    filt.type = 'lowpass';
-    filt.frequency.setValueAtTime(this.mood === 'hearth' ? 900 : this.mood === 'boss' ? 1400 : 1100, now);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.14 : 0.1, now + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 1.9);
-    osc.connect(filt);
-    filt.connect(g);
-    g.connect(this.musicGain);
-    osc.start(now);
-    osc.stop(now + tempo * 2.0);
+    // Expressive A/B arpeggio pattern with organic phrasing rests (no mechanical loop!)
+    const patternA = [0, 2, 3, 4, 2, 5, 4, 3];
+    const patternB = [0, 3, 4, 5, 3, 4, 2, 1];
+    const noteIdx = (isBSection ? patternB : patternA)[beat];
+    const shouldRest = this.mood === 'explore' && (beat === 3 || beat === 7) && this.barIndex % 2 === 0;
 
-    // Warm bass drone every 4 steps
-    if (this.stepIndex % 4 === 0) {
-      const bass = this.ctx.createOscillator();
-      const bg = this.ctx.createGain();
-      bass.type = 'sine';
-      bass.frequency.setValueAtTime(freq * 0.5, now);
-      bg.gain.setValueAtTime(0.001, now);
-      bg.gain.linearRampToValueAtTime(0.14, now + 0.04);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + tempo * 3.8);
-      bass.connect(bg);
-      bg.connect(this.musicGain);
-      bass.start(now);
-      bass.stop(now + tempo * 4.0);
+    if (!shouldRest) {
+      const freq = chord[noteIdx % chord.length];
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const filt = this.ctx.createBiquadFilter();
+      osc.type = this.mood === 'boss' ? 'sawtooth' : this.mood === 'combat' ? 'triangle' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(this.mood === 'hearth' ? 880 : this.mood === 'boss' ? 1280 : 1050, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(this.mood === 'boss' ? 0.11 : 0.085, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.1);
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(this.musicGain);
+      if (this.reverbSend) g.connect(this.reverbSend);
+      osc.start(now);
+      osc.stop(now + tempo * 2.2);
     }
 
-    // Driving frame-drum pulse in combat/boss
-    if ((this.mood === 'combat' || this.mood === 'boss') && this.stepIndex % 2 === 0) {
-      this.playDrumPulse(now, this.stepIndex % 4 === 0 ? 78 : 56);
+    // Sustained warm string/pad chord on downbeat of every 8-beat bar!
+    if (beat === 0) {
+      for (const padFreq of [chord[0] * 0.5, chord[2]]) {
+        const pad = this.ctx.createOscillator();
+        const pg = this.ctx.createGain();
+        const pf = this.ctx.createBiquadFilter();
+        pad.type = 'sine';
+        pad.frequency.setValueAtTime(padFreq, now);
+        pf.type = 'lowpass';
+        pf.frequency.value = 520;
+        pg.gain.setValueAtTime(0.001, now);
+        pg.gain.linearRampToValueAtTime(0.075, now + 0.25);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + tempo * 7.6);
+        pad.connect(pf);
+        pf.connect(pg);
+        pg.connect(this.musicGain);
+        pad.start(now);
+        pad.stop(now + tempo * 7.8);
+      }
+    }
+
+    // Driving frame-drum & war-tom percussion during Combat & Bosses!
+    if ((this.mood === 'combat' || this.mood === 'boss') && (beat % 2 === 0 || (this.mood === 'boss' && beat === 7))) {
+      this.playDrumPulse(now, beat === 0 ? 84 : beat === 4 ? 70 : 54);
     }
 
     this.stepIndex++;
+    if (this.stepIndex % 8 === 0) this.barIndex++;
   }
 
   private playDrumPulse(now: number, freq: number): void {
@@ -154,9 +232,9 @@ export class AudioEngine {
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(freq * 1.6, now);
-    o.frequency.exponentialRampToValueAtTime(freq * 0.55, now + 0.11);
-    g.gain.setValueAtTime(0.16, now);
+    o.frequency.setValueAtTime(freq * 1.65, now);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.52, now + 0.11);
+    g.gain.setValueAtTime(0.15, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     o.connect(g);
     g.connect(this.musicGain);
@@ -206,9 +284,8 @@ export class AudioEngine {
     o.stop(now + dur + 0.01);
   }
 
-  // ---- Tactile Game Feel SFX ----
   playSwing(pitch = 1): void {
-    this.playNoise(0.11, 1400 * pitch, 'bandpass', 0.22);
+    this.playNoise(0.11, 1450 * pitch, 'bandpass', 0.22);
     this.playTone(320 * pitch, 110 * pitch, 0.09, 'triangle', 0.14);
   }
 
@@ -218,7 +295,6 @@ export class AudioEngine {
   }
 
   playParry(): void {
-    // Crisp resonant steel bell clang!
     this.playTone(1180, 920, 0.32, 'triangle', 0.34);
     this.playTone(1760, 1480, 0.25, 'sine', 0.26);
     this.playTone(587, 440, 0.2, 'square', 0.12);

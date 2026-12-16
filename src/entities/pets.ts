@@ -109,7 +109,7 @@ export function createInitialPets(): PetEntity[] {
       species: 'owl',
       name: 'Lumen',
       ownerSlot: 0,
-      unlocked: false, // Rescued at Thornwatch Bastion OR adopted via Pip!
+      unlocked: false,
       active: false,
       stationedAtBase: false,
       evolved: false,
@@ -134,7 +134,7 @@ export function createInitialPets(): PetEntity[] {
       species: 'pup',
       name: 'Tinder',
       ownerSlot: 0,
-      unlocked: false, // Unlocked via Mill / Pip adoption!
+      unlocked: false,
       active: false,
       stationedAtBase: false,
       evolved: false,
@@ -179,6 +179,30 @@ export function grantPetXp(pet: PetEntity, xp: number, affectionGain = 0): boole
   return leveled;
 }
 
+// Hearth-Kin Beast Sparring Duel (Monster Rancher / Pokemon inspired!)
+export function runPetSparringMatch(pet: PetEntity): { won: boolean; summary: string; embers: number } {
+  const rivalNames = ['Wild Cinder-Kit', 'Bog-Horn Toad', 'Thornwatch Hawk', 'Ironback Hound'];
+  const rival = rivalNames[Math.floor(Math.random() * rivalNames.length)];
+  const petScore = pet.power * 1.1 + pet.agility * 1.0 + pet.focus * 1.1 + pet.affection * 0.25 + (pet.evolved ? 22 : 0) + Math.random() * 14;
+  const rivalScore = 34 + pet.level * 7.5 + Math.random() * 14;
+  const won = petScore >= rivalScore;
+  const evolvedNow = grantPetXp(pet, won ? 36 : 16, won ? 10 : 4);
+  if (won) {
+    return {
+      won: true,
+      embers: 14,
+      summary: evolvedNow && pet.evolved
+        ? `★ ${pet.name} defeated ${rival} and EVOLVED into ${PET_META[pet.species].apexTitle}! (+14🔥)`
+        : `${pet.name} outmatched ${rival} in Pip's Sparring Ring! (+36 XP, +10♥, +14🔥)`,
+    };
+  }
+  return {
+    won: false,
+    embers: 4,
+    summary: `${pet.name} fought bravely against ${rival} (+16 XP, +4♥) — train stats & retry!`,
+  };
+}
+
 export function petCompanion(ctx: CombatContext, p: PlayerEntity, pet: PetEntity): void {
   pet.moodIcon = 'heart';
   pet.moodTimer = 2.6;
@@ -196,7 +220,6 @@ export function petCompanion(ctx: CombatContext, p: PlayerEntity, pet: PetEntity
     maxLife: 1.2,
     scale: 1.05,
   });
-  // Petting gives a quick morale stamina top-off!
   p.stamina = p.maxStamina;
 }
 
@@ -212,9 +235,8 @@ export function updatePets(ctx: CombatContext, dt: number): void {
     const anchorX = pet.active && owner ? owner.x : 63.2;
     const anchorY = pet.active && owner ? owner.y : 66.5;
 
-    // Look for nearby hostile enemies to assist in combat!
     let targetEnemy = null as (typeof ctx.enemies)[number] | null;
-    let bestD = pet.stationedAtBase && !pet.active ? 15 : 8.5;
+    let bestD = pet.stationedAtBase && !pet.active ? 16 : 9.0;
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || e.isWildlife || e.team === (owner?.team ?? 0)) continue;
       const d = dist(anchorX, anchorY, e.x, e.y);
@@ -231,15 +253,14 @@ export function updatePets(ctx: CombatContext, dt: number): void {
 
       const idealRange = pet.species === 'owl' ? 4.8 : pet.species === 'toad' ? 3.5 : 1.3;
       if (dToEnemy > idealRange) {
-        moveWithCollisions(ctx.tiles, ctx.props, { x: pet.x, y: pet.y, radius: 0.25 }, 0, 0);
-        const sp = 4.2 + pet.agility * 0.08;
-        pet.x += dir.x * sp * dt;
-        pet.y += dir.y * sp * dt;
+        const sp = 4.4 + pet.agility * 0.08;
+        // Fixed wall-collision movement (pets smoothly slide around walls & cottages!)
+        moveWithCollisions(ctx.tiles, ctx.props, pet, dir.x * sp * dt, dir.y * sp * dt);
       }
 
       if (pet.abilityCooldown <= 0 && dToEnemy <= idealRange + 1.4) {
         const dmg = Math.round((pet.power * 1.15 + pet.level * 4) * (pet.evolved ? 1.45 : 1));
-        pet.abilityCooldown = Math.max(1.1, 2.5 - pet.agility * 0.03);
+        pet.abilityCooldown = Math.max(1.1, 2.4 - pet.agility * 0.03);
         if (pet.species === 'fox') {
           damageEnemy(ctx, targetEnemy, dmg, 16, 'fire', dir.x * 2, dir.y * 2, owner);
           spawnHazard(ctx.chem, targetEnemy.x, targetEnemy.y, 1.0, 'fire', 2.2, owner?.team ?? 0);
@@ -257,25 +278,21 @@ export function updatePets(ctx: CombatContext, dt: number): void {
           if (pet.evolved) triggerArcLightning(ctx.chem, targetEnemy.x, targetEnemy.y, 2.8, owner?.team ?? 0);
           spawnBurstParticles(ctx.particles, targetEnemy.x, targetEnemy.y, '#b0dbf5', 9, 2.4, true);
         } else {
-          // Cinder-Hound Pup: heavy stagger bark!
           damageEnemy(ctx, targetEnemy, Math.round(dmg * 1.1), 42, 'none', dir.x * 3.5, dir.y * 3.5, owner);
           spawnBurstParticles(ctx.particles, pet.x, pet.y, '#ffe07d', 7, 2.0, true);
         }
         grantPetXp(pet, 4, 0);
       }
     } else {
-      // Cozy following / napping near Oakhaven Hearth!
       const dToAnchor = dist(pet.x, pet.y, anchorX, anchorY);
-      if (dToAnchor > 11) {
-        // Gentle catch-up teleport if owner dashed way ahead
-        pet.x = anchorX - 1.2;
-        pet.y = anchorY + 0.8;
+      if (dToAnchor > 11.5) {
+        pet.x = anchorX - 1.1;
+        pet.y = anchorY + 0.7;
       } else if (dToAnchor > 1.85) {
         const dir = normalize(anchorX - pet.x, anchorY - pet.y);
         pet.facingX = dir.x >= 0 ? 1 : -1;
         const sp = 4.6 + (dToAnchor > 4 ? 2.0 : 0);
-        pet.x += dir.x * sp * dt;
-        pet.y += dir.y * sp * dt;
+        moveWithCollisions(ctx.tiles, ctx.props, pet, dir.x * sp * dt, dir.y * sp * dt);
       } else if (dist(pet.x, pet.y, 64, 64) < 7 && pet.moodTimer <= 0 && Math.random() < 0.008) {
         pet.moodIcon = 'sleep';
         pet.moodTimer = 3.5;

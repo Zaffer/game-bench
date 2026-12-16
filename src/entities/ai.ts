@@ -1,6 +1,6 @@
-import { WORLD_SIZE, type ElementType } from '../config';
+import type { ElementType } from '../config';
 import { angleDiff, dist, normalize } from '../core/math';
-import type { EnemyEntity, PlayerEntity } from '../entities/types';
+import type { DefenseNode, EnemyEntity, PlayerEntity } from '../entities/types';
 import {
   damageEnemy,
   damagePlayer,
@@ -9,12 +9,12 @@ import {
   type CombatContext,
 } from '../systems/combat';
 import { spawnHazard, tickStatuses } from '../world/elements';
+import { createEnemy } from '../world/worldGen';
 
 let aiProjSeq = 1;
+const bossIntroSpoken = new Set<string>();
 
-// Hybrid Squad Director + Utility AI + Spatial EQS + Wildlife Ecology + 4 Multi-Phase Bosses!
 export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
-  // 1. Squad Director pass: budget frontline aggressors per squad (max 2 simultaneously)
   const squadAggressors = new Map<string, number>();
   for (const e of ctx.enemies) {
     if (e.hp <= 0) continue;
@@ -32,43 +32,91 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     e.attackCooldown = Math.max(0, e.attackCooldown - dt);
     e.alertTimer = Math.max(0, e.alertTimer - dt);
 
-    // Tick elemental statuses (burn / bleed DoTs + frost slow + shock/root)
     const { burnTick, bleedTick } = tickStatuses(e.status, dt);
     if (burnTick) damageEnemy(ctx, e, 6, 0, 'none', 0, 0, null);
     if (bleedTick) damageEnemy(ctx, e, 5, 0, 'none', 0, 0, null);
     if (e.hp <= 0) continue;
 
-    // Apply knockback decay
+    // Active Dash/Charge sweeping hit detection (FIXES Captain Vaelen's charge hitbox!)
+    if (e.aiState === 'attack' && e.attackType === 'charge') {
+      e.stateTimer -= dt;
+      moveWithCollisions(ctx.tiles, ctx.props, e, e.vx * dt, e.vy * dt);
+      for (const p of ctx.players) {
+        if (p.team !== e.team && p.state !== 'downed' && dist(e.x, e.y, p.x, p.y) < e.radius + 0.72) {
+          damagePlayer(ctx, p, Math.round(e.damage * 1.25), 'fire', e);
+        }
+      }
+      if (Math.random() < 0.5) spawnBurstParticles(ctx.particles, e.x, e.y, '#ff9c2a', 1, 1.2, true);
+      if (e.stateTimer <= 0) {
+        e.vx = 0;
+        e.vy = 0;
+        e.aiState = 'recover';
+        e.stateTimer = 0.65;
+      }
+      continue;
+    }
+
     if (Math.hypot(e.vx, e.vy) > 0.15) {
       moveWithCollisions(ctx.tiles, ctx.props, e, e.vx * dt, e.vy * dt);
       e.vx *= 0.82;
       e.vy *= 0.82;
     }
 
-    // Staggered or Rooted / Shocked interrupt
     if (e.aiState === 'staggered') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) e.aiState = 'recover';
       continue;
     }
 
-    // Find nearest valid target (players OR Oakhaven hearth/defenses for siege raiders!)
+    // ---- REAL TOWER DEFENSE SIEGE RAIDER LOGIC ----
+    if (e.isRaider) {
+      const defTarget = findBlockingDefense(ctx.defenseNodes, e);
+      const playerTarget = findBestTarget(ctx, e);
+      const nearPlayer = playerTarget && dist(e.x, e.y, playerTarget.x, playerTarget.y) < 4.5 ? playerTarget : null;
+
+      if (!nearPlayer && defTarget) {
+        const dd = dist(e.x, e.y, defTarget.x, defTarget.y);
+        if (dd <= e.attackRange + 0.75) {
+          if (e.attackCooldown <= 0) {
+            e.attackCooldown = 1.4;
+            defTarget.hp = Math.max(0, defTarget.hp - e.damage);
+            spawnBurstParticles(ctx.particles, defTarget.x, defTarget.y, '#ff9c2a', 6, 1.8, false);
+            if (defTarget.hp <= 0) {
+              ctx.texts.push({ x: defTarget.x, y: defTarget.y - 0.6, text: 'DEFENSE DESTROYED!', color: '#ff6b78', life: 1.2, maxLife: 1.2, scale: 1.05 });
+              defTarget.kind = null;
+            }
+          }
+        } else {
+          steerWithWallAvoidance(ctx, e, defTarget.x, defTarget.y, e.speed * 0.9, dt, false);
+        }
+        continue;
+      }
+
+      if (!nearPlayer && dist(e.x, e.y, 64, 64) < 3.0) {
+        if (e.attackCooldown <= 0) {
+          e.attackCooldown = 1.5;
+          ctx.onHearthDamaged(e.damage);
+          spawnBurstParticles(ctx.particles, 64, 64, '#ff6b57', 8, 2.2, true);
+        }
+        continue;
+      }
+      if (!nearPlayer) {
+        steerWithWallAvoidance(ctx, e, 64, 64, e.speed * 0.9, dt, true);
+        continue;
+      }
+    }
+
     const target = findBestTarget(ctx, e);
 
-    // ---- Wildlife Ecology (Stags graze & flee from threats!) ----
     if (e.isWildlife) {
       updateWildlife(ctx, e, target, dt);
       continue;
     }
 
-    // No target in range -> Patrol / Idle / Ecology (Ash-Hounds hunt nearby stags!)
     if (!target) {
-      if (e.isRaider) {
-        // Raiders march toward Oakhaven Hearth (64,64)!
-        steerTowards(ctx, e, 64, 64, e.speed * 0.85, dt, true);
-      } else if (e.kind === 'hound') {
+      if (e.kind === 'hound') {
         const stag = ctx.enemies.find((o) => o.isWildlife && o.hp > 0 && dist(e.x, e.y, o.x, o.y) < 10);
-        if (stag) steerTowards(ctx, e, stag.x, stag.y, e.speed * 0.65, dt, true);
+        if (stag) steerWithWallAvoidance(ctx, e, stag.x, stag.y, e.speed * 0.65, dt, true);
         else patrolHome(ctx, e, dt);
       } else {
         patrolHome(ctx, e, dt);
@@ -81,7 +129,6 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     e.facingX = toTarget.x;
     e.facingY = toTarget.y;
 
-    // Alert nearby squadmates!
     if (e.alertTimer <= 0) {
       e.alertTimer = 5;
       for (const mate of ctx.enemies) {
@@ -89,13 +136,11 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       }
     }
 
-    // ---- Multi-Phase Boss Brain ----
     if (e.isBoss) {
-      updateBossAI(ctx, e, target, d, dt);
+      updateBespokeBossAI(ctx, e, target, d, dt);
       continue;
     }
 
-    // ---- Smart PvP Champion AI Bot Brain ----
     if (e.isPvpBot) {
       updatePvpBotAI(ctx, e, target, d, dt);
       continue;
@@ -106,35 +151,39 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       (e.status.shocked > 0 ? 0.65 : 1) *
       (e.status.rooted > 0 ? 0.08 : 1);
 
-    // ---- Execute Windup / Attack / Recover ----
     if (e.aiState === 'windup') {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
-        executeEnemyStrike(ctx, e, target);
+        executeEnemyStrike(ctx, e);
         e.aiState = 'recover';
-        e.stateTimer = 0.55;
+        e.stateTimer = 0.52;
       }
       continue;
     }
 
     if (e.aiState === 'recover') {
       e.stateTimer -= dt;
-      // Subtle tactical strafe during recovery instead of standing like a statue!
-      steerTowards(ctx, e, e.x - toTarget.y * e.flankSide * 2, e.y + toTarget.x * e.flankSide * 2, e.speed * 0.35 * moveMult, dt, true);
+      steerWithWallAvoidance(
+        ctx,
+        e,
+        e.x - toTarget.y * e.flankSide * 2,
+        e.y + toTarget.x * e.flankSide * 2,
+        e.speed * 0.35 * moveMult,
+        dt,
+        true
+      );
       if (e.stateTimer <= 0) e.aiState = 'idle';
       continue;
     }
 
-    // ---- Utility AI + Squad Role Tactical Decisions ----
-    // 1. Wounded intelligent foes retreat behind allies!
+    // Wounded intelligent foes fall back behind allies!
     const isIntelligent = e.role !== 'wildlife' && e.kind !== 'mire';
     if (isIntelligent && e.hp < e.maxHp * 0.28 && d < 6.5 && !e.isRaider) {
       e.aiState = 'retreat';
-      steerTowards(ctx, e, e.x - toTarget.x * 4, e.y - toTarget.y * 4, e.speed * 0.9 * moveMult, dt, true);
+      steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 4, e.y - toTarget.y * 4, e.speed * 0.9 * moveMult, dt, true);
       continue;
     }
 
-    // 2. Horn-Caller / Acolyte: heals wounded squadmates OR drops tactical ground hex!
     if (e.role === 'caller') {
       const woundedAlly = ctx.enemies.find(
         (m) => m.id !== e.id && m.hp > 0 && m.hp < m.maxHp * 0.65 && dist(e.x, e.y, m.x, m.y) < 9
@@ -151,7 +200,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       }
       if (d < 4.5) {
         e.aiState = 'kite';
-        steerTowards(ctx, e, e.x - toTarget.x * 3, e.y - toTarget.y * 3, e.speed * 0.85 * moveMult, dt, true);
+        steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 3, e.y - toTarget.y * 3, e.speed * 0.85 * moveMult, dt, true);
       } else if (d <= e.attackRange && e.attackCooldown <= 0) {
         e.attackType = 'aoe';
         e.telegraphX = target.x + target.vx * 0.35;
@@ -161,16 +210,17 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
         e.stateTimer = 0.75;
         e.attackCooldown = 2.8;
       } else {
-        steerTowards(ctx, e, target.x, target.y, e.speed * 0.7 * moveMult, dt, true);
+        steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * 0.7 * moveMult, dt, true);
       }
       continue;
     }
 
-    // 3. Marksman (Arbalest): maintains ideal kiting distance + clear laser glint telegraph!
     if (e.role === 'marksman') {
+      // Steam cloud genuinely obscures sniper line-of-sight!
+      const obscured = isLineObscuredBySteam(ctx, e.x, e.y, target.x, target.y);
       if (d < 4.2) {
         e.aiState = 'kite';
-        steerTowards(
+        steerWithWallAvoidance(
           ctx,
           e,
           e.x - toTarget.x * 3 + toTarget.y * e.flankSide * 1.5,
@@ -179,7 +229,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
           dt,
           true
         );
-      } else if (d <= e.attackRange && e.attackCooldown <= 0) {
+      } else if (!obscured && d <= e.attackRange && e.attackCooldown <= 0) {
         e.attackType = 'ranged';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphX = target.x;
@@ -188,12 +238,19 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
         e.stateTimer = 0.62;
         e.attackCooldown = 2.1;
       } else {
-        steerTowards(ctx, e, target.x + toTarget.y * e.flankSide * 3, target.y - toTarget.x * e.flankSide * 3, e.speed * 0.8 * moveMult, dt, true);
+        steerWithWallAvoidance(
+          ctx,
+          e,
+          target.x + toTarget.y * e.flankSide * 3,
+          target.y - toTarget.x * e.flankSide * 3,
+          e.speed * 0.8 * moveMult,
+          dt,
+          true
+        );
       }
       continue;
     }
 
-    // 4. Flanker (Covenant Flanker / Ash-Hound): circles 105° around player's back when Vanguard engages!
     if (e.role === 'flanker') {
       const targetAngle = Math.atan2(target.facingY, target.facingX);
       const behindAngle = targetAngle + Math.PI + e.flankSide * 0.55;
@@ -204,21 +261,20 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       if (d <= e.attackRange + 0.25 && e.attackCooldown <= 0) {
         e.attackType = 'melee';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-        e.telegraphRadius = e.attackRange + 0.2;
+        e.telegraphRadius = e.attackRange + 0.25;
         e.aiState = 'windup';
         e.stateTimer = 0.42;
         e.attackCooldown = 1.35;
       } else if (distToFlank > 1.2 && d < 7.5) {
         e.aiState = 'flank';
-        steerTowards(ctx, e, flankSpotX, flankSpotY, e.speed * 1.05 * moveMult, dt, true);
+        steerWithWallAvoidance(ctx, e, flankSpotX, flankSpotY, e.speed * 1.05 * moveMult, dt, true);
       } else {
         e.aiState = 'approach';
-        steerTowards(ctx, e, target.x, target.y, e.speed * moveMult, dt, true);
+        steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * moveMult, dt, true);
       }
       continue;
     }
 
-    // 5. Vanguard / Brute: checks squad aggressor budget before rushing in; otherwise circles menacingly!
     const currentAgg = squadAggressors.get(e.squadId) ?? 0;
     if (d <= e.attackRange + 0.15 && e.attackCooldown <= 0) {
       e.attackType = e.kind === 'brute' ? 'heavy' : 'melee';
@@ -229,21 +285,47 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       e.attackCooldown = e.kind === 'brute' ? 2.2 : 1.5;
     } else if (currentAgg < 2 || d < 3.4) {
       e.aiState = 'approach';
-      steerTowards(ctx, e, target.x, target.y, e.speed * moveMult, dt, true);
+      steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * moveMult, dt, true);
     } else {
-      // Stalk/orbit at perimeter waiting for opening!
       e.aiState = 'stalk';
       const orbX = target.x + toTarget.y * e.flankSide * 3.6 - toTarget.x * 2.8;
       const orbY = target.y - toTarget.x * e.flankSide * 3.6 - toTarget.y * 2.8;
-      steerTowards(ctx, e, orbX, orbY, e.speed * 0.72 * moveMult, dt, true);
+      steerWithWallAvoidance(ctx, e, orbX, orbY, e.speed * 0.72 * moveMult, dt, true);
     }
   }
+}
+
+function findBlockingDefense(nodes: DefenseNode[], e: EnemyEntity): DefenseNode | null {
+  let best: DefenseNode | null = null;
+  let bestD = 7.5;
+  for (const n of nodes) {
+    if (!n.kind || n.hp <= 0) continue;
+    const d = dist(e.x, e.y, n.x, n.y);
+    // Prioritize barricades & turrets between raider and Oakhaven Hearth!
+    const score = n.kind === 'barricade' ? d * 0.72 : d;
+    if (score < bestD) {
+      bestD = score;
+      best = n;
+    }
+  }
+  return best;
+}
+
+function isLineObscuredBySteam(ctx: CombatContext, ax: number, ay: number, bx: number, by: number): boolean {
+  const mx = (ax + bx) * 0.5;
+  const my = (ay + by) * 0.5;
+  for (const h of ctx.hazards) {
+    if (h.kind === 'steam' && (dist(mx, my, h.x, h.y) < h.radius + 0.6 || dist(bx, by, h.x, h.y) < h.radius)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function findBestTarget(ctx: CombatContext, e: EnemyEntity): PlayerEntity | null {
   let best: PlayerEntity | null = null;
   let bestDist = e.alertTimer > 0 ? e.aggroRange * 1.45 : e.aggroRange;
-  if (e.isRaider || e.isPvpBot || e.isRift) bestDist = 45;
+  if (e.isPvpBot || e.isRift) bestDist = 40;
 
   for (const p of ctx.players) {
     if (p.state === 'downed' || p.team === e.team) continue;
@@ -256,8 +338,8 @@ function findBestTarget(ctx: CombatContext, e: EnemyEntity): PlayerEntity | null
   return best;
 }
 
-// Hazard-aware steering with separation so enemies NEVER stack into blobs or walk blindly into fire!
-function steerTowards(
+// Multi-angle wall-feeler + hazard-aware steering (navigates palisade gates & ruins smoothly!)
+function steerWithWallAvoidance(
   ctx: CombatContext,
   e: EnemyEntity,
   tx: number,
@@ -267,8 +349,6 @@ function steerTowards(
   avoidHazards: boolean
 ): void {
   let dir = normalize(tx - e.x, ty - e.y);
-
-  // Soft separation from other enemies
   let sepX = 0;
   let sepY = 0;
   for (const o of ctx.enemies) {
@@ -280,8 +360,6 @@ function steerTowards(
       sepY += ((e.y - o.y) / d) * (minD - d) * 1.8;
     }
   }
-
-  // Intelligent hazard avoidance (enemies step around fire & thorns!)
   if (avoidHazards) {
     for (const h of ctx.hazards) {
       if (h.kind !== 'fire' && h.kind !== 'thorns') continue;
@@ -294,7 +372,15 @@ function steerTowards(
   }
 
   dir = normalize(dir.x + sepX, dir.y + sepY);
-  moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt);
+  if (moveWithCollisions(ctx.tiles, ctx.props, e, dir.x * speed * dt, dir.y * speed * dt)) return;
+
+  // Try angled feeler rays (±45°, ±80°) to glide cleanly around gates & obstacles!
+  const baseAng = Math.atan2(dir.y, dir.x);
+  for (const off of [0.75 * e.flankSide, -0.75 * e.flankSide, 1.35 * e.flankSide, -1.35 * e.flankSide]) {
+    const nx = Math.cos(baseAng + off);
+    const ny = Math.sin(baseAng + off);
+    if (moveWithCollisions(ctx.tiles, ctx.props, e, nx * speed * dt, ny * speed * dt)) return;
+  }
 }
 
 function patrolHome(ctx: CombatContext, e: EnemyEntity, dt: number): void {
@@ -305,12 +391,11 @@ function patrolHome(ctx: CombatContext, e: EnemyEntity, dt: number): void {
     e.telegraphY = e.homeY + (Math.random() - 0.5) * 5;
   }
   if (dist(e.x, e.y, e.telegraphX, e.telegraphY) > 0.6) {
-    steerTowards(ctx, e, e.telegraphX, e.telegraphY, e.speed * 0.38, dt, true);
+    steerWithWallAvoidance(ctx, e, e.telegraphX, e.telegraphY, e.speed * 0.38, dt, true);
   }
 }
 
 function updateWildlife(ctx: CombatContext, e: EnemyEntity, threat: PlayerEntity | null, dt: number): void {
-  // Check nearby hunting Ash-Hounds too!
   let fx = 0;
   let fy = 0;
   if (threat && dist(e.x, e.y, threat.x, threat.y) < 6.5) {
@@ -325,14 +410,14 @@ function updateWildlife(ctx: CombatContext, e: EnemyEntity, threat: PlayerEntity
   }
   if (Math.hypot(fx, fy) > 0.1) {
     e.aiState = 'flee';
-    steerTowards(ctx, e, e.x + fx * 3, e.y + fy * 3, e.speed, dt, true);
+    steerWithWallAvoidance(ctx, e, e.x + fx * 3, e.y + fy * 3, e.speed, dt, true);
   } else {
     e.aiState = 'patrol';
     patrolHome(ctx, e, dt);
   }
 }
 
-function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity, target: PlayerEntity): void {
+function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
   if (e.attackType === 'heal') {
     const ally = ctx.enemies.find(
       (m) => m.id !== e.id && m.hp > 0 && m.hp < m.maxHp && dist(e.x, e.y, m.x, m.y) < 9.5
@@ -353,8 +438,8 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity, target: PlayerEn
       id: `ep_${aiProjSeq++}`,
       x: e.x + Math.cos(a) * 0.5,
       y: e.y + Math.sin(a) * 0.5,
-      vx: Math.cos(a) * 11.5,
-      vy: Math.sin(a) * 11.5,
+      vx: Math.cos(a) * 11.8,
+      vy: Math.sin(a) * 11.8,
       radius: 0.28,
       damage: e.damage,
       poiseDamage: 15,
@@ -381,7 +466,7 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity, target: PlayerEn
       e.telegraphY,
       e.telegraphRadius,
       el === 'frost' ? 'frost' : el === 'oil' ? 'oil' : 'fire',
-      3.8,
+      4.2,
       e.team
     );
     for (const p of ctx.players) {
@@ -392,17 +477,16 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity, target: PlayerEn
     return;
   }
 
-  // Melee / Heavy cleave check
-  ctx.audio.playSwing(e.attackType === 'heavy' ? 0.75 : 0.95);
+  ctx.audio.playSwing(e.attackType === 'heavy' ? 0.72 : 0.95);
   ctx.slashes.push({
     x: e.x,
     y: e.y,
     angle: e.telegraphAngle,
-    arc: e.attackType === 'heavy' ? 2.4 : 1.7,
+    arc: e.attackType === 'heavy' ? 2.3 : 1.7,
     radius: e.telegraphRadius,
     color: e.isBoss ? '#ff6b57' : '#eb6c75',
-    life: 0.16,
-    maxLife: 0.16,
+    life: 0.17,
+    maxLife: 0.17,
   });
 
   for (const p of ctx.players) {
@@ -410,77 +494,88 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity, target: PlayerEn
     const d = dist(e.x, e.y, p.x, p.y);
     if (d > e.telegraphRadius + 0.4) continue;
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
-    if (Math.abs(angleDiff(e.telegraphAngle, ang)) <= 1.25 || d < 1.1) {
+    if (Math.abs(angleDiff(e.telegraphAngle, ang)) <= 1.2 || d < 1.05) {
       damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, 'none', e);
     }
   }
 }
 
-function updateBossAI(
+// ============================================================================
+// 4 TRULY BESPOKE MULTI-PHASE BOSS ENCOUNTERS (with atmospheric 1-line barks!)
+// ============================================================================
+function updateBespokeBossAI(
   ctx: CombatContext,
   e: EnemyEntity,
   target: PlayerEntity,
   d: number,
   dt: number
 ): void {
-  // Phase 2 transition at 55% HP!
+  // Speak brief atmospheric intro bark once on first engagement!
+  if (!bossIntroSpoken.has(e.id) && d < 13) {
+    bossIntroSpoken.add(e.id);
+    const intros: Partial<Record<EnemyEntity['kind'], string>> = {
+      boss_matriarch: 'The sluice waters churn—the Mire-Matriarch rises from the black silt!',
+      boss_vaelen: 'Captain Vaelen: “Oakhaven’s hearth is dead weight. Draw steel, Warden.”',
+      boss_revenant: 'Barrow Revenant: “Cold stone remembers what the Architect broke...”',
+      boss_vesper: 'Vesper: “One eternal Kiln saves the valley—step aside or burn with Oakhaven!”',
+    };
+    if (intros[e.kind]) ctx.onBossBark(intros[e.kind]!);
+  }
+
+  // Phase II transition with bespoke mechanics & bark!
   if (e.phase === 1 && e.hp <= e.maxHp * 0.55) {
     e.phase = 2;
     ctx.audio.playElement('explosion');
-    ctx.onCameraShake(9);
-    ctx.onHitstop(0.08);
-    spawnBurstParticles(ctx.particles, e.x, e.y, e.kind === 'boss_revenant' ? '#b0dbf5' : '#ff9c2a', 26, 4.5, true);
-    ctx.texts.push({
-      x: e.x,
-      y: e.y - 1.1,
-      text: `${e.name.toUpperCase()} — PHASE II!`,
-      color: '#ffae3b',
-      life: 1.6,
-      maxLife: 1.6,
-      scale: 1.35,
-    });
+    ctx.onCameraShake(9.5);
+    ctx.onHitstop(0.085);
+    spawnBurstParticles(ctx.particles, e.x, e.y, e.kind === 'boss_revenant' ? '#b0dbf5' : '#ff9c2a', 28, 4.5, true);
+
+    if (e.kind === 'boss_matriarch') {
+      ctx.onBossBark('Mire-Matriarch sheds toxic broodlings across the flooded mill!');
+      ctx.enemies.push(createEnemy('mire', e.x + 2.5, e.y, e.squadId), createEnemy('mire', e.x - 2.5, e.y, e.squadId));
+    } else if (e.kind === 'boss_vaelen') {
+      ctx.onBossBark('Captain Vaelen: “Ignite the edge! Break their line!”');
+    } else if (e.kind === 'boss_revenant') {
+      ctx.onBossBark('Barrow Revenant shatters the frost into a freezing ring!');
+      spawnHazard(ctx.chem, e.x, e.y, 3.6, 'frost', 6, e.team);
+    } else if (e.kind === 'boss_vesper') {
+      ctx.onBossBark('Vesper: “BEHOLD THE FURNACE HEART! Cool my flame if you dare!”');
+    }
   }
 
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
       if (e.attackType === 'charge') {
+        // Active directional sweeping charge state!
         const a = e.telegraphAngle;
-        e.vx = Math.cos(a) * 14;
-        e.vy = Math.sin(a) * 14;
-        executeEnemyStrike(ctx, e, target);
+        e.vx = Math.cos(a) * 15.5;
+        e.vy = Math.sin(a) * 15.5;
+        e.aiState = 'attack';
+        e.stateTimer = 0.36;
+        ctx.audio.playDash();
+        return;
+      }
+
+      if (e.kind === 'boss_revenant' && e.attackType === 'summon') {
+        // Revenant signature: spectral blink teleport behind player + 8-shard frost burst!
+        const backA = Math.atan2(target.facingY, target.facingX) + Math.PI;
+        e.x = target.x + Math.cos(backA) * 3.4;
+        e.y = target.y + Math.sin(backA) * 3.4;
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#b0dbf5', 18, 3.2, true);
+        fireRadialVolley(ctx, e, e.phase === 2 ? 8 : 5, 'frost', '#b0dbf5');
+      } else if (e.kind === 'boss_vesper' && e.attackType === 'summon') {
+        // Vesper signature: cross-arena molten vents + 10-orb spiral!
+        spawnHazard(ctx.chem, target.x, target.y, 2.2, 'fire', 5, e.team);
+        spawnHazard(ctx.chem, target.x + 2.6, target.y - 1.5, 1.8, 'fire', 5, e.team);
+        fireRadialVolley(ctx, e, e.phase === 2 ? 12 : 7, 'fire', '#ff9c2a');
       } else if (e.attackType === 'summon') {
-        // Radial signature volley!
-        const bolts = e.phase === 2 ? 10 : 6;
-        const base = Math.atan2(target.y - e.y, target.x - e.x);
-        ctx.audio.playElement(e.kind === 'boss_revenant' ? 'frost' : 'fire');
-        for (let b = 0; b < bolts; b++) {
-          const a = base + (Math.PI * 2 * b) / bolts;
-          ctx.projectiles.push({
-            id: `bp_${aiProjSeq++}`,
-            x: e.x + Math.cos(a) * 0.8,
-            y: e.y + Math.sin(a) * 0.8,
-            vx: Math.cos(a) * (e.phase === 2 ? 10.5 : 8.5),
-            vy: Math.sin(a) * (e.phase === 2 ? 10.5 : 8.5),
-            radius: 0.34,
-            damage: Math.round(e.damage * 0.78),
-            poiseDamage: 18,
-            element: e.kind === 'boss_vesper' ? 'fire' : e.kind === 'boss_revenant' ? 'frost' : 'oil',
-            team: e.team,
-            ownerId: e.id,
-            life: 1.35,
-            maxLife: 1.35,
-            color: e.kind === 'boss_revenant' ? '#b0dbf5' : e.kind === 'boss_matriarch' ? '#a7d962' : '#ff9c2a',
-            pierce: 0,
-            reflectable: true,
-            hitIds: new Set(),
-          });
-        }
+        fireRadialVolley(ctx, e, e.phase === 2 ? 9 : 5, e.kind === 'boss_matriarch' ? 'oil' : 'fire', e.kind === 'boss_matriarch' ? '#a7d962' : '#ff9c2a');
       } else {
-        executeEnemyStrike(ctx, e, target);
+        executeEnemyStrike(ctx, e);
       }
       e.aiState = 'recover';
-      e.stateTimer = e.phase === 2 ? 0.55 : 0.78;
+      e.stateTimer = e.phase === 2 ? 0.5 : 0.72;
     }
     return;
   }
@@ -491,45 +586,125 @@ function updateBossAI(
     return;
   }
 
-  // Choose varied, telegraphed boss pattern!
+  // Bespoke Boss Pattern Selection
   if (e.attackCooldown <= 0) {
-    const roll = Math.random();
-    if (d <= e.attackRange + 0.5 && roll < 0.52) {
-      e.attackType = 'heavy';
-      e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-      e.telegraphRadius = e.attackRange + 0.75;
-      e.aiState = 'windup';
-      e.stateTimer = e.phase === 2 ? 0.62 : 0.78;
-      e.attackCooldown = e.phase === 2 ? 1.55 : 2.0;
-    } else if (roll < 0.78) {
-      e.attackType = 'aoe';
-      e.telegraphX = target.x + target.vx * 0.25;
-      e.telegraphY = target.y + target.vy * 0.25;
-      e.telegraphRadius = e.phase === 2 ? 2.6 : 2.1;
-      e.aiState = 'windup';
-      e.stateTimer = e.phase === 2 ? 0.72 : 0.88;
-      e.attackCooldown = e.phase === 2 ? 1.8 : 2.4;
-    } else if (d > 3.8 && e.kind === 'boss_vaelen') {
-      e.attackType = 'charge';
-      e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-      e.telegraphRadius = 2.6;
-      e.aiState = 'windup';
-      e.stateTimer = 0.6;
-      e.attackCooldown = 2.2;
+    const r = Math.random();
+    if (e.kind === 'boss_vaelen') {
+      if (d > 3.2 && r < 0.45) {
+        e.attackType = 'charge';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.aiState = 'windup';
+        e.stateTimer = 0.56;
+        e.attackCooldown = 2.1;
+      } else if (d <= e.attackRange + 0.6) {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.7;
+        e.aiState = 'windup';
+        e.stateTimer = e.phase === 2 ? 0.58 : 0.72;
+        e.attackCooldown = 1.6;
+      } else {
+        e.attackType = 'summon'; // Fiery crescent fan!
+        e.aiState = 'windup';
+        e.stateTimer = 0.62;
+        e.attackCooldown = 2.2;
+      }
+    } else if (e.kind === 'boss_matriarch') {
+      if (r < 0.45) {
+        e.attackType = 'aoe'; // Oil-silt pools!
+        e.telegraphX = target.x + target.vx * 0.25;
+        e.telegraphY = target.y + target.vy * 0.25;
+        e.telegraphRadius = 2.4;
+        e.aiState = 'windup';
+        e.stateTimer = 0.75;
+        e.attackCooldown = 2.0;
+      } else if (d <= e.attackRange + 0.6) {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.8;
+        e.aiState = 'windup';
+        e.stateTimer = 0.72;
+        e.attackCooldown = 1.85;
+      } else {
+        e.attackType = 'summon';
+        e.aiState = 'windup';
+        e.stateTimer = 0.72;
+        e.attackCooldown = 2.6;
+      }
+    } else if (e.kind === 'boss_revenant') {
+      if (r < 0.48) {
+        e.attackType = 'summon'; // Blink behind + frost shards!
+        e.aiState = 'windup';
+        e.stateTimer = 0.68;
+        e.attackCooldown = e.phase === 2 ? 2.2 : 2.9;
+      } else {
+        e.attackType = d <= e.attackRange + 0.7 ? 'heavy' : 'aoe';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphX = target.x;
+        e.telegraphY = target.y;
+        e.telegraphRadius = 2.5;
+        e.aiState = 'windup';
+        e.stateTimer = 0.68;
+        e.attackCooldown = 1.9;
+      }
     } else {
-      e.attackType = 'summon';
-      e.telegraphRadius = 2.4;
-      e.aiState = 'windup';
-      e.stateTimer = 0.75;
-      e.attackCooldown = e.phase === 2 ? 2.4 : 3.2;
+      // Vesper, Cinder-Architect!
+      if (r < 0.42) {
+        e.attackType = 'summon';
+        e.aiState = 'windup';
+        e.stateTimer = e.phase === 2 ? 0.65 : 0.8;
+        e.attackCooldown = e.phase === 2 ? 2.1 : 2.7;
+      } else if (d <= e.attackRange + 0.8 && r < 0.76) {
+        e.attackType = 'heavy';
+        e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.9;
+        e.aiState = 'windup';
+        e.stateTimer = 0.64;
+        e.attackCooldown = 1.65;
+      } else {
+        e.attackType = 'aoe';
+        e.telegraphX = target.x + target.vx * 0.3;
+        e.telegraphY = target.y + target.vy * 0.3;
+        e.telegraphRadius = e.phase === 2 ? 2.8 : 2.2;
+        e.aiState = 'windup';
+        e.stateTimer = 0.72;
+        e.attackCooldown = 1.9;
+      }
     }
     return;
   }
 
-  steerTowards(ctx, e, target.x, target.y, e.speed * (e.phase === 2 ? 1.16 : 1), dt, false);
+  steerWithWallAvoidance(ctx, e, target.x, target.y, e.speed * (e.phase === 2 ? 1.15 : 1), dt, false);
 }
 
-// Smart Crucible PvP Champion AI Bot (spaces, dodges, flanks, shoots/combos!)
+function fireRadialVolley(ctx: CombatContext, e: EnemyEntity, bolts: number, el: ElementType, color: string): void {
+  ctx.audio.playElement(el === 'frost' ? 'frost' : 'fire');
+  const base = Math.atan2(e.facingY, e.facingX);
+  for (let b = 0; b < bolts; b++) {
+    const a = base + (Math.PI * 2 * b) / bolts;
+    ctx.projectiles.push({
+      id: `bp_${aiProjSeq++}`,
+      x: e.x + Math.cos(a) * 0.8,
+      y: e.y + Math.sin(a) * 0.8,
+      vx: Math.cos(a) * (e.phase === 2 ? 10.2 : 8.5),
+      vy: Math.sin(a) * (e.phase === 2 ? 10.2 : 8.5),
+      radius: 0.34,
+      damage: Math.round(e.damage * 0.75),
+      poiseDamage: 18,
+      element: el,
+      team: e.team,
+      ownerId: e.id,
+      life: 1.35,
+      maxLife: 1.35,
+      color,
+      pierce: 0,
+      reflectable: true,
+      hitIds: new Set(),
+    });
+  }
+}
+
+// Distinct Smart Crucible PvP Champion AI!
 function updatePvpBotAI(
   ctx: CombatContext,
   e: EnemyEntity,
@@ -540,17 +715,29 @@ function updatePvpBotAI(
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
-      executeEnemyStrike(ctx, e, target);
+      if (e.pvpWeapon === 'stormsling' && Math.random() < 0.45) {
+        // Orla fires 3-bolt Tempest fan!
+        const base = e.telegraphAngle;
+        for (const off of [-0.22, 0, 0.22]) {
+          e.telegraphAngle = base + off;
+          executeEnemyStrike(ctx, e);
+        }
+      } else if (e.pvpWeapon === 'halberd' && e.attackType === 'heavy') {
+        // Vex triggers Frost Earthshaker!
+        spawnHazard(ctx.chem, e.x, e.y, 2.3, 'frost', 4, e.team);
+        executeEnemyStrike(ctx, e);
+      } else {
+        executeEnemyStrike(ctx, e);
+      }
       e.aiState = 'recover';
-      e.stateTimer = 0.35;
+      e.stateTimer = 0.34;
     }
     return;
   }
   if (e.aiState === 'recover') {
     e.stateTimer -= dt;
-    // Dash-strafe after swinging!
     const perp = normalize(-(target.y - e.y), target.x - e.x);
-    moveWithCollisions(ctx.tiles, ctx.props, e, perp.x * e.flankSide * 3.8 * dt, perp.y * e.flankSide * 3.8 * dt);
+    moveWithCollisions(ctx.tiles, ctx.props, e, perp.x * e.flankSide * 4.0 * dt, perp.y * e.flankSide * 4.0 * dt);
     if (e.stateTimer <= 0) {
       e.aiState = 'idle';
       if (Math.random() < 0.5) e.flankSide = e.flankSide === 1 ? -1 : 1;
@@ -558,19 +745,19 @@ function updatePvpBotAI(
     return;
   }
 
-  // Reactive dash-evade if player swings nearby!
-  if (target.state === 'attack' && d < 2.4 && e.attackCooldown < 0.6 && Math.random() < 0.08) {
+  // Reactive dash-evade + Nyx Cinder-Blink oil drop!
+  if (target.state === 'attack' && d < 2.5 && e.attackCooldown < 0.6 && Math.random() < 0.1) {
     const away = normalize(e.x - target.x, e.y - target.y);
-    e.vx = away.x * 9;
-    e.vy = away.y * 9;
-    spawnBurstParticles(ctx.particles, e.x, e.y, '#dfd9e2', 5, 1.5, false);
+    e.vx = away.x * 10;
+    e.vy = away.y * 10;
+    if (e.pvpWeapon === 'emberknives') spawnHazard(ctx.chem, e.x, e.y, 1.4, 'oil', 5, e.team);
+    spawnBurstParticles(ctx.particles, e.x, e.y, '#dfd9e2', 6, 1.6, false);
     return;
   }
 
-  const isRanged = e.pvpWeapon === 'stormsling';
-  if (isRanged) {
+  if (e.pvpWeapon === 'stormsling') {
     if (d < 4.5) {
-      steerTowards(ctx, e, e.x - (target.x - e.x), e.y - (target.y - e.y), e.speed, dt, true);
+      steerWithWallAvoidance(ctx, e, e.x - (target.x - e.x), e.y - (target.y - e.y), e.speed, dt, true);
     } else if (e.attackCooldown <= 0) {
       e.attackType = 'ranged';
       e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
@@ -579,19 +766,19 @@ function updatePvpBotAI(
       e.attackCooldown = 1.1;
     } else {
       const perp = normalize(-(target.y - e.y), target.x - e.x);
-      steerTowards(ctx, e, e.x + perp.x * e.flankSide * 3, e.y + perp.y * e.flankSide * 3, e.speed * 0.9, dt, true);
+      steerWithWallAvoidance(ctx, e, e.x + perp.x * e.flankSide * 3, e.y + perp.y * e.flankSide * 3, e.speed * 0.9, dt, true);
     }
   } else {
     if (d <= e.attackRange + 0.25 && e.attackCooldown <= 0) {
-      e.attackType = Math.random() < 0.3 ? 'heavy' : 'melee';
+      e.attackType = Math.random() < 0.35 ? 'heavy' : 'melee';
       e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
-      e.telegraphRadius = e.attackRange + 0.3;
+      e.telegraphRadius = e.attackRange + 0.35;
       e.aiState = 'windup';
-      e.stateTimer = 0.36;
+      e.stateTimer = 0.38;
       e.attackCooldown = 0.95;
     } else {
       const perp = normalize(-(target.y - e.y), target.x - e.x);
-      steerTowards(ctx, e, target.x + perp.x * e.flankSide * 1.4, target.y + perp.y * e.flankSide * 1.4, e.speed, dt, true);
+      steerWithWallAvoidance(ctx, e, target.x + perp.x * e.flankSide * 1.4, target.y + perp.y * e.flankSide * 1.4, e.speed, dt, true);
     }
   }
 }
