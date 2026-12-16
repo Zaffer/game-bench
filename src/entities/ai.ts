@@ -999,7 +999,7 @@ function updateBespokeBossAI(
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.7;
         spawnBurstParticles(ctx.particles, e.x, e.y, '#b0dbf5', 18, 3.2, true);
-        if (e.phase === 2 && ctx.enemies.filter((m) => m.kind === 'spectral' && m.hp > 0).length < 2) {
+        if (e.phase === 2 && ctx.enemies.filter((m) => m.kind === 'spectral' && m.squadId === e.squadId && m.hp > 0).length < 2) {
           const probe = { x: e.x + 2, y: e.y - 1.5, radius: 0.52 };
           const ok = moveWithCollisions(ctx.tiles, ctx.props, probe, 0, 0);
           const add = createEnemy('spectral', ok ? probe.x : e.x, ok ? probe.y : e.y, e.squadId, { scale: 0.7, isRift: e.isRift });

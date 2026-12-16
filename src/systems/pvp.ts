@@ -97,6 +97,13 @@ export interface PvpMatchState {
   savedPositions: Array<{ id: string; x: number; y: number }>;
 }
 
+export function getBossRushMedal(secs: number): { label: string; color: string; tier: 'gold' | 'silver' | 'bronze' | 'clear' } {
+  if (secs <= 90) return { label: '🥇 GOLD PAR (<1:30)', color: '#ffe27a', tier: 'gold' };
+  if (secs <= 135) return { label: '🥈 SILVER PAR (<2:15)', color: '#d7e2f0', tier: 'silver' };
+  if (secs <= 210) return { label: '🥉 BRONZE PAR (<3:30)', color: '#e0a26b', tier: 'bronze' };
+  return { label: '★ CLEARED', color: '#93ba6a', tier: 'clear' };
+}
+
 export function spawnBossRushBoss(stageIndex: number): EnemyEntity {
   const entry = BOSS_RUSH_ORDER[stageIndex % BOSS_RUSH_ORDER.length];
   // NEVER set isRift=true here (decoupled cleanly via !e.isPvpBot so Boss Rush never triggers Ashen Rift completion or Rift Boon Drafts!)

@@ -403,7 +403,7 @@ export function updatePlayer(
 
   const loafBonus = p.loafBuffTimer > 0 ? 1.38 : p.hearthBuffTimer > 0 ? 1.25 : 1.0;
   const spurBonus = p.charm === 'charm_spur' ? 1.32 : 1.0;
-  const goldenBlessingBonus = !ctx.story.siegeActive && ctx.story.endingChoice === 'rekindle' ? 1.12 : 1.0;
+  const goldenBlessingBonus = !ctx.pvpModifier && ctx.story.endingChoice === 'rekindle' ? 1.12 : 1.0;
   const stamRegen = 34 * loafBonus * spurBonus * goldenBlessingBonus;
   p.staminaRegenDelay = Math.max(0, (p.staminaRegenDelay ?? 0) - dt);
   if ((p.state === 'idle' || p.state === 'move') && p.staminaRegenDelay <= 0) {
@@ -1497,10 +1497,11 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     }
     hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, Math.round(48 * mult), 78, 'frost');
   } else {
-    // True 5-Bolt Storm Volley (matches Forge tooltip 1:1 & syncs across WebRTC!)
+    // True 5-Bolt Storm Volley (shared volleyHitCounts prevents point-blank 5x boss-melting while keeping spread AoE awesome!)
     ctx.audio.playElement('lightning', stereoPan(ctx, p.x, p.y));
     const base = Math.atan2(p.facingY, p.facingX);
     const volleyDmg = Math.round(27 * mult);
+    const volleyHitCounts = new Map<string, number>();
     for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
       const a = base + off;
       ctx.projectiles.push({
@@ -1521,6 +1522,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         pierce: 2,
         reflectable: true,
         isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
+        volleyHitCounts,
         hitIds: new Set(),
       });
       if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -2114,7 +2116,24 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
         }
         pr.hitIds.add(e.id);
         const kb = normalize(pr.vx, pr.vy);
-        damageEnemy(ctx, e, pr.damage, pr.poiseDamage, pr.element, kb.x * 2.5, kb.y * 2.5, owner);
+        let boltDmg = pr.damage;
+        let boltPoise = pr.poiseDamage;
+        if (pr.volleyHitCounts) {
+          const priorHits = pr.volleyHitCounts.get(e.id) ?? 0;
+          const drTable = [1.0, 0.72, 0.52, 0.4, 0.32];
+          const dr = drTable[Math.min(priorHits, drTable.length - 1)];
+          boltDmg = Math.max(1, Math.round(boltDmg * dr));
+          boltPoise = Math.max(1, Math.round(boltPoise * dr));
+          pr.volleyHitCounts.set(e.id, priorHits + 1);
+        }
+        damageEnemy(ctx, e, boltDmg, boltPoise, pr.element, kb.x * 2.5, kb.y * 2.5, owner);
+        // Ranged Twin-Stick Ember Energy Parity: Storm-Sling bolts & Rail-Bolts charge Q Skill gauge on hit!
+        if (owner && !pr.volleyHitCounts) {
+          const crownBoost = !ctx.friendlyFire && !ctx.pvpModifier && ctx.story.endingChoice === 'cinder_crown' ? 1.25 : 1;
+          const baseGain = pr.breaksGuard || pr.damage >= 35 ? 14 : 8;
+          const gain = baseGain * (owner.charm === 'charm_ember' ? 1.35 : 1) * crownBoost;
+          owner.energy = Math.min(100, owner.energy + gain);
+        }
         if (pr.element === 'oil') {
           spawnHazard(ctx.chem, e.x, e.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
           ctx.audio.playElement('water', stereoPan(ctx, e.x, e.y));

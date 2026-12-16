@@ -359,6 +359,7 @@ export interface Projectile {
   breaksGuard?: boolean;
   isOilKeg?: boolean;
   isClientPredicted?: boolean;
+  volleyHitCounts?: Map<string, number>;
   hitIds: Set<string>;
 }
 

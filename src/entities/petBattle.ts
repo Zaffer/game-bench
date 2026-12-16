@@ -57,6 +57,7 @@ export interface PetBattleState {
   rivalBurn: number;
   rivalDrench?: number;
   rivalShock?: number;
+  rivalArmorCrack?: number;
   rivalStaggered: boolean;
   turn: number;
   log: string[];
@@ -300,6 +301,7 @@ export function executePetBattleMove(
       }
       if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
       if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);
+      if ((battle.rivalArmorCrack ?? 0) > 0) battle.rivalArmorCrack = Math.max(0, (battle.rivalArmorCrack ?? 0) - 1);
       const rivalBurstReady = (battle.rivalFocus ?? 0) >= 35;
       r.nextIntent = rivalBurstReady && Math.random() < 0.4 ? 'heavy' : Math.random() < 0.35 ? 'guard' : 'strike';
       battle.turn++;
@@ -311,20 +313,21 @@ export function executePetBattleMove(
   // Player Hearth-Kin executes chosen command!
   const buffMult = battle.petBuffed ? 1.4 : 1.0;
   battle.petBuffed = false;
+  const crackMult = (battle.rivalArmorCrack ?? 0) > 0 ? 1.25 : 1.0;
   const rivalGuardMult = r.nextIntent === 'guard' ? 0.5 : 1.0;
 
   if (move === 'strike') {
     const critChance = Math.max(0.08, Math.min(0.35, 0.12 + (pet.agility - r.agility) * 0.025));
     const isCrit = Math.random() < critChance;
-    const dmg = Math.max(6, Math.round((pet.power * 1.15 + pet.agility * 0.45) * buffMult * rivalGuardMult * (isCrit ? 1.45 : 1)));
+    const dmg = Math.max(6, Math.round((pet.power * 1.15 + pet.agility * 0.45) * buffMult * crackMult * rivalGuardMult * (isCrit ? 1.45 : 1)));
     r.hp = Math.max(0, r.hp - dmg);
     battle.petFocus = Math.min(100, battle.petFocus + 28);
     battle.lastFlash = 'rival';
-    lines.push(`${pet.name} pounces for ${dmg} DMG!${isCrit ? ' ★ AGI CRIT!' : ''} (+28 Focus)`);
+    lines.push(`${pet.name} pounces for ${dmg} DMG!${isCrit ? ' ★ AGI CRIT!' : ''}${crackMult > 1 ? ' [CRACKED]' : ''} (+28 Focus)`);
   } else if (move === 'element') {
     if (battle.petFocus < 35) {
       lines.push(`Not enough Focus (need 35) — ${pet.name} uses Quick Strike instead!`);
-      const dmg = Math.max(5, Math.round(pet.power * 1.0 * rivalGuardMult));
+      const dmg = Math.max(5, Math.round(pet.power * 1.0 * crackMult * rivalGuardMult));
       r.hp = Math.max(0, r.hp - dmg);
       battle.petFocus = Math.min(100, battle.petFocus + 20);
     } else {
@@ -332,7 +335,7 @@ export function executePetBattleMove(
       const spec = SPECIES_BURST[pet.species];
       const mult = elementalMultiplier(battle.petElement, r.element);
       const pierceGuard = spec.status === 'shock' ? 1.0 : rivalGuardMult;
-      const dmg = Math.max(10, Math.round((pet.focus * 1.55 + pet.power * 0.6) * mult * buffMult * pierceGuard));
+      const dmg = Math.max(10, Math.round((pet.focus * 1.55 + pet.power * 0.6) * mult * buffMult * crackMult * pierceGuard));
       r.hp = Math.max(0, r.hp - dmg);
       battle.lastFlash = 'rival';
       const tag = mult > 1.1 ? ' SUPER EFFECTIVE!' : mult < 0.9 ? ' (Resisted)' : '';
@@ -349,9 +352,15 @@ export function executePetBattleMove(
         battle.rivalShock = 2;
         battle.rivalFocus = Math.max(0, (battle.rivalFocus ?? 25) - 15);
         extra = ' · Pierced Guard & Shocked (-15 FOC)!';
-      } else if (spec.status === 'stagger' && r.nextIntent === 'heavy') {
-        battle.rivalStaggered = true;
-        extra = ' · INTERRUPTED CHARGE!';
+      } else if (spec.status === 'stagger') {
+        if (r.nextIntent === 'heavy') {
+          battle.rivalStaggered = true;
+          battle.rivalArmorCrack = 2;
+          extra = ' · INTERRUPTED CHARGE + ARMOR CRACK!';
+        } else {
+          battle.rivalArmorCrack = 2;
+          extra = ' · Armor Cracked (+25% DMG taken for 2T)!';
+        }
       }
       lines.push(`${pet.name} unleashes ${spec.name} for ${dmg} DMG!${tag}${extra}`);
     }
@@ -473,6 +482,7 @@ function resolveRivalAndTurnEnd(
   // Tick Burn DoT & Drench/Shock debuffs with full tier-accurate Cup rewards!
   if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
   if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);
+  if ((battle.rivalArmorCrack ?? 0) > 0) battle.rivalArmorCrack = Math.max(0, (battle.rivalArmorCrack ?? 0) - 1);
   if (battle.rivalBurn > 0 && r.hp > 0) {
     battle.rivalBurn--;
     const bd = Math.max(4, Math.round(r.maxHp * 0.08));

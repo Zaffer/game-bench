@@ -41,7 +41,7 @@ import {
   type CardMatchState,
 } from '../systems/cardGame';
 import { BESTIARY_ENTRIES, REACTION_CODEX } from '../systems/codex';
-import { PVP_CHAMPIONS, PVP_MODIFIERS, type PvpMatchState, type PvpModifierId } from '../systems/pvp';
+import { getBossRushMedal, PVP_CHAMPIONS, PVP_MODIFIERS, type PvpMatchState, type PvpModifierId } from '../systems/pvp';
 import { getDiegeticHint, getResolvedAnomalyCount } from '../world/story';
 import { CRUCIBLE_CENTER, LORE_ENTRIES, type WorldLandmark } from '../world/worldGen';
 import type { SpriteAtlas } from './atlas';
@@ -680,26 +680,26 @@ export class GameUI {
         ${p0.hearthBuffTimer > 0 ? `<span style="color:var(--moss)">● ${p0.hearthBuffName}</span>` : ''}
       `;
     }
-    // Live Parry & Skill readiness pips (matches exact 25-Ember Skill cost in combat.ts!)
+    // Live Parry & Skill readiness pips (matches exact 25-Ember Skill cost in combat.ts; >= 0.05 prevents '0.0s' rounding flash!)
     const parryInd = this.hudRoot.querySelector<HTMLElement>('#hud-parry-ind');
     if (parryInd) {
-      parryInd.style.opacity = p0.parryCooldown > 0 ? '0.48' : '1';
-      parryInd.innerHTML =
-        p0.parryCooldown > 0
-          ? `<span class="hud-key">${g('parry')}</span> ${p0.parryCooldown.toFixed(1)}s`
-          : `<span class="hud-key">${g('parry')}</span> Parry`;
+      const parryCooling = p0.parryCooldown >= 0.05;
+      parryInd.style.opacity = parryCooling ? '0.48' : '1';
+      parryInd.innerHTML = parryCooling
+        ? `<span class="hud-key">${g('parry')}</span> ${p0.parryCooldown.toFixed(1)}s`
+        : `<span class="hud-key">${g('parry')}</span> Parry`;
     }
     const skillInd = this.hudRoot.querySelector<HTMLElement>('#hud-skill-ind');
     if (skillInd) {
-      const skillReady = p0.skillCooldown <= 0 && p0.energy >= 25;
+      const skillCooling = p0.skillCooldown >= 0.05;
+      const skillReady = !skillCooling && p0.energy >= 25;
       skillInd.style.opacity = skillReady ? '1' : '0.52';
       skillInd.style.color = skillReady ? 'var(--gold)' : '';
-      skillInd.innerHTML =
-        p0.skillCooldown > 0
-          ? `<span class="hud-key">${g('skill')}</span> ${p0.skillCooldown.toFixed(1)}s`
-          : skillReady
-            ? `<span class="hud-key" style="border-color:var(--gold);color:var(--gold)">${g('skill')}</span> <b>Skill ★</b>`
-            : `<span class="hud-key">${g('skill')}</span> Skill`;
+      skillInd.innerHTML = skillCooling
+        ? `<span class="hud-key">${g('skill')}</span> ${p0.skillCooldown.toFixed(1)}s`
+        : skillReady
+          ? `<span class="hud-key" style="border-color:var(--gold);color:var(--gold)">${g('skill')}</span> <b>Skill ★</b>`
+          : `<span class="hud-key">${g('skill')}</span> Skill`;
     }
 
     let bottomHint = getDiegeticHint(snap.story);
@@ -1829,6 +1829,7 @@ export class GameUI {
       const bestRush = snap.story.bestBossRushSec
         ? `${Math.floor(snap.story.bestBossRushSec / 60)}m ${String(Math.floor(snap.story.bestBossRushSec % 60)).padStart(2, '0')}s`
         : 'Unclaimed';
+      const rushMedal = snap.story.bestBossRushSec ? getBossRushMedal(snap.story.bestBossRushSec) : null;
       const modBtns = PVP_MODIFIERS.map(
         (m) =>
           `<button class="btn ${snap.pvp.modifier === m.id ? 'btn-primary' : ''}" data-pvp-mod="${m.id}" title="${m.desc}">${m.name}</button>`
@@ -1839,7 +1840,7 @@ export class GameUI {
         `
         <div class="stat-bar">
           <span>Crucible Wins: <b>${snap.story.pvpWins}</b></span>
-          <span>Boss Rush Best: <b>${bestRush}</b></span>
+          <span>Boss Rush Best: <b>${bestRush}</b>${rushMedal ? ` <span style="color:${rushMedal.color};font-size:11px">(${rushMedal.label})</span>` : ' <span style="color:var(--muted);font-size:10.5px">(🥇<1:30 · 🥈<2:15 · 🥉<3:30)</span>'}</span>
           <span>Active Wardens: <b>${snap.players.length}</b></span>
         </div>
         <div class="item-card">
@@ -1982,6 +1983,8 @@ export class GameUI {
       this.bind('#coop-p2-ai', () => this.actions.toggleP2AiCompanion());
       this.bind('#coop-split', () => this.actions.updateSetting('p2KeyboardSplit', !snap.settings.p2KeyboardSplit));
       this.bind('#coop-ff', () => this.actions.updateSetting('friendlyFire', !snap.settings.friendlyFire));
+      const codeInput = this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code');
+      if (codeInput) codeInput.onfocus = () => codeInput.select();
       this.bind('#webrtc-host', () => {
         const val = this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? '';
         this.actions.hostWebRTC(val);
@@ -2458,13 +2461,13 @@ export class GameUI {
     ctx.textAlign = 'center';
     ctx.fillText('N', cx, cy - 20);
 
-    // Labeled Crucible Stone Ring on Map (nudged slightly above center so it never crowds Compass Rose!)
+    // Labeled Crucible Stone Ring on Map (placed cleanly BELOW ring center so it NEVER crowds The Sunken Kiln label!)
     ctx.font = 'bold 9px Trebuchet MS, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#18100d';
-    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s + 1, CRUCIBLE_CENTER.y * s - 8);
+    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s + 1, CRUCIBLE_CENTER.y * s + 14);
     ctx.fillStyle = '#ffe27a';
-    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s, CRUCIBLE_CENTER.y * s - 9);
+    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s, CRUCIBLE_CENTER.y * s + 13);
 
     for (const lm of snap.landmarks) {
       const lx = lm.x * s;
@@ -2494,8 +2497,8 @@ export class GameUI {
         ctx.fill();
       }
 
-      // Offset Oakhaven & Amber Crossroads labels cleanly ABOVE their pins so they never crowd player pin or Crucible Ring!
-      const labelY = lm.id === 'oakhaven' ? ly - 13 : lm.id === 'birchwoods' ? ly - 12 : ly + 16;
+      // Offset Oakhaven, Amber Crossroads & Sunken Kiln labels cleanly ABOVE their pins so they NEVER crowd player pin or Crucible Ring!
+      const labelY = lm.id === 'oakhaven' || lm.id === 'kiln' ? ly - 13 : lm.id === 'birchwoods' ? ly - 12 : ly + 16;
       const pinText = lmCharted || lm.id === 'oakhaven' ? lm.name : `${lm.name} (Plume)`;
       ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10.5px Trebuchet MS, sans-serif' : 'bold 10.5px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';

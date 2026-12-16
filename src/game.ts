@@ -84,7 +84,7 @@ import {
   type CombatContext,
 } from './systems/combat';
 import { REACTION_CODEX } from './systems/codex';
-import { BOSS_RUSH_ORDER, setupPvpPositions, spawnBossRushBoss, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
+import { BOSS_RUSH_ORDER, getBossRushMedal, setupPvpPositions, spawnBossRushBoss, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
 import { spawnHazard, triggerBlazeExplosion, updateHazards, type ChemistryContext } from './world/elements';
 import { buildNavGrid, findGridPath, type Waypoint } from './world/pathfinding';
 import { createInitialStory, getDiegeticHint, getResolvedAnomalyCount } from './world/story';
@@ -269,9 +269,16 @@ export class KindlefellGame {
             en.poise = 0;
             en.aiState = 'staggered';
             en.stateTimer = 1.65;
+            en.beamSweepTimer = 0;
             const kb = normalize(en.x - pkt.x, en.y - pkt.y);
             en.vx = kb.x * 5;
             en.vy = kb.y * 5;
+            if (en.kind === 'boss_vesper' && en.kilnShieldActive) {
+              en.kilnShieldActive = false;
+              this.audio.playElement('water', stereoPan(this.makeCombatContext(), en.x, en.y));
+              spawnBurstParticles(this.particles, en.x, en.y, '#96e8ff', 22, 3.8, true);
+              this.texts.push({ x: en.x, y: en.y - 1.25, text: 'PARRY QUENCH!', color: '#96e8ff', life: 1.05, maxLife: 1.05, scale: 1.18 });
+            }
             this.audio.playParry(stereoPan(this.makeCombatContext(), en.x, en.y));
           }
         } else if (pkt.type === 'pvp_hit' || pkt.type === 'player_hit') {
@@ -590,6 +597,8 @@ export class KindlefellGame {
           this.pvp.countdown = 1.6;
           this.pvp.suddenDeathTimer = 0;
           this.pvp.scores = [0, 0, 0, 0];
+          this.clearArenaTransientEffects();
+          this.respawnCrucibleBarrels();
           const p0 = this.players[0];
           // Normalize Client stats for fair Crucible PvP (strips Rift Boons & Golden Hearth + refills HP/Stamina/Flasks!)
           this.recomputePlayerDerivedStats(p0, true);
@@ -626,12 +635,15 @@ export class KindlefellGame {
             this.clearArenaTransientEffects();
             const p0 = this.players[0];
             if (this.pvp.mode === 'boss_rush') {
+              if (pkt.damage > 0) this.pvp.bossRushStage = pkt.damage;
+              this.respawnCrucibleBarrels();
               p0.hp = Math.min(p0.maxHp, p0.hp + Math.round(p0.maxHp * 0.4));
               p0.stamina = p0.maxStamina;
               p0.potions = Math.min(p0.maxPotions, p0.potions + 1);
               p0.state = 'idle';
               this.snapCameraToPlayers();
             } else {
+              this.respawnCrucibleBarrels();
               if (this.pvp.mode === 'ai_duel' || p0.team === 0) {
                 p0.x = CRUCIBLE_CENTER.x - 3.2;
                 p0.y = CRUCIBLE_CENTER.y + 1.8;
@@ -987,6 +999,9 @@ export class KindlefellGame {
         if (this.cardMatch && this.cardMatch.mode === 'online_pvp' && !this.cardMatch.finished && this.net.peers.size === 0) {
           this.cardMatch = null;
           this.showToast('Online opponent disconnected — Sigil-Board match ended.');
+        }
+        if (this.pvp.active && this.pvp.mode === 'local_pvp' && this.net.peers.size === 0) {
+          this.endPvpMatch(true, 'Crucible Rival disconnected — returned to Oakhaven!');
         }
         this.ui.invalidateModal();
       },
@@ -3062,7 +3077,14 @@ export class KindlefellGame {
 
     for (const pl of this.world.farmPlots) {
       if (dist(p.x, p.y, pl.x, pl.y) > 2.0) continue;
+      const isClient = this.net.connected && !this.net.isHost;
       if (pl.growth >= 1) {
+        if (isClient) {
+          this.net.broadcastCombat({ type: 'client_homestead', targetId: pl.id, action: 'harvest_one', damage: 0, poise: 0, element: 'none', x: pl.x, y: pl.y, angle: 0 });
+          this.audio.playQuestChime();
+          this.showToast('Harvested raised bed with Host!');
+          return;
+        }
         const msg = harvestPlot(pl, this.inventory);
         if (msg) {
           this.audio.playQuestChime();
@@ -3070,12 +3092,25 @@ export class KindlefellGame {
           return;
         }
       } else if (pl.crop && !pl.watered) {
+        if (isClient) {
+          this.net.broadcastCombat({ type: 'client_homestead', targetId: pl.id, action: 'water', damage: 0, poise: 0, element: 'none', x: pl.x, y: pl.y, angle: 0 });
+          this.audio.playElement('water');
+          spawnBurstParticles(this.particles, pl.x, pl.y, '#96e8ff', 8, 1.5, true);
+          this.showToast(`Watered ${CROPS[pl.crop].name}!`);
+          return;
+        }
         pl.watered = true;
         this.audio.playElement('water');
         spawnBurstParticles(this.particles, pl.x, pl.y, '#96e8ff', 8, 1.5, true);
         this.showToast(`Watered ${CROPS[pl.crop].name}!`);
         return;
       } else if (!pl.crop && this.inventory.embers >= 6) {
+        if (isClient) {
+          this.net.broadcastCombat({ type: 'client_homestead', targetId: pl.id, action: 'plant', damage: 0, poise: 0, element: 'sunberry', x: pl.x, y: pl.y, angle: 0 });
+          this.audio.playUiClick();
+          this.showToast('Planted Sun-Berry with Host!');
+          return;
+        }
         this.inventory.embers -= 6;
         pl.crop = 'sunberry';
         pl.growth = 0.05;
@@ -3320,8 +3355,9 @@ export class KindlefellGame {
           this.audio.playQuestChime();
           const mm = Math.floor(secs / 60);
           const ss = String(secs % 60).padStart(2, '0');
+          const medal = getBossRushMedal(secs);
           const modTag = this.pvp.modifier === 'oil_chaos' ? ' [Oil Chaos]' : this.pvp.modifier === 'sekiro_parry' ? ' [Parry Duel]' : '';
-          const winMsg = `🏆 TRIAL OF FOUR HEARTHS CONQUERED${modTag} in ${mm}m ${ss}s!${isRecord ? ' ★ NEW RECORD!' : ''} (+80🔥 & Boss Slate!)`;
+          const winMsg = `🏆 TRIAL OF FOUR HEARTHS CONQUERED${modTag} in ${mm}m ${ss}s · ${medal.label}${isRecord ? ' ★ NEW PB!' : ''} (+80🔥 & Boss Slate!)`;
           this.saveNow(true);
           this.endPvpMatch(false, winMsg);
         } else {
@@ -3336,7 +3372,7 @@ export class KindlefellGame {
             pl.state = 'idle';
           }
           if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
-            this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', action: 'boss_rush', damage: 0, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+            this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', action: 'boss_rush', damage: nextStage, poise: 0, element: this.pvp.modifier, x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
           }
           const nextBoss = spawnBossRushBoss(nextStage);
           this.world.enemies.push(nextBoss);
@@ -4156,6 +4192,11 @@ export class KindlefellGame {
         ['arena_oil_6', CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y + 3.6]
       );
     }
+    // Purge respawned arena barrel/quench IDs from removedPropIds so WebRTC Host world sync NEVER re-deletes fresh round props!
+    const respawnedIds = new Set(spots.map(([id]) => id));
+    respawnedIds.add('arena_quench_1');
+    respawnedIds.add('arena_quench_2');
+    this.removedPropIds = this.removedPropIds.filter((rid) => !respawnedIds.has(rid));
     for (const [id, x, y] of spots) {
       if (!this.world.props.some((pr) => pr.id === id)) {
         this.world.props.push({ id, kind: 'oilbarrel', x, y, solid: true, radius: 0.5, hp: 1 });
