@@ -73,6 +73,7 @@ export type NetWorldSyncPacket = {
   deadEnemyIds?: string[];
   projectiles?: NetProjectileDelta[];
   activatedProps?: string[];
+  removedPropIds?: string[];
   defenses: NetDefenseDelta[];
   hazards: NetHazardDelta[];
   hearthHp: number;
@@ -83,11 +84,6 @@ export type NetWorldSyncPacket = {
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
-  partyResources?: {
-    embers: number;
-    wood: number;
-    iron: number;
-  };
   pvpState?: {
     active: boolean;
     round: number;

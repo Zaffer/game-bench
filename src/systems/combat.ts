@@ -469,14 +469,15 @@ export function updatePlayer(
     return;
   }
 
-  // TRUE Charged Heavy Attack: Hold-Release unleashes immediately (already charged 0.48s); dedicated Shift+LMB/L/RT enters 0.30s heavy_windup anticipation (ZERO frame-1 spam!)
+  // TRUE Charged Heavy Attack: Hold-Release (chargeReleaseBuffer survives hitstop & recovery!) unleashes immediately; dedicated Shift+LMB/L/RT enters 0.30s heavy_windup anticipation (ZERO frame-1 spam!)
   if (
-    (input.heavyBuffer > 0 || input.attackReleased) &&
+    (input.heavyBuffer > 0 || input.chargeReleaseBuffer > 0 || input.attackReleased) &&
     p.stamina >= wep.staminaCost &&
     (p.state === 'idle' || p.state === 'move' || canComboChain || canCancelAttack)
   ) {
-    const fromHoldRelease = input.attackReleased;
+    const fromHoldRelease = input.chargeReleaseBuffer > 0 || input.attackReleased;
     input.heavyBuffer = 0;
+    input.chargeReleaseBuffer = 0;
     input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.25);
     p.staminaRegenDelay = 0.45;
@@ -1246,7 +1247,8 @@ export function damageEnemy(
   el: ElementType,
   kbX: number,
   kbY: number,
-  attacker: PlayerEntity | null
+  attacker: PlayerEntity | null,
+  skipReaction = false
 ): void {
   if (e.hp <= 0 || e.submerged) return;
 
@@ -1315,7 +1317,7 @@ export function damageEnemy(
     }
   }
 
-  if (e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {
+  if (!skipReaction && e.status.frosted > 0 && (dmg >= 32 || el === 'fire')) {
     triggerThermalShatter(ctx.chem, e);
   }
   const shockMult = e.status.shocked > 0 ? 1.25 : 1;
@@ -1353,7 +1355,9 @@ export function damageEnemy(
     e.poise = e.maxPoise;
     if (e.isBoss) e.poiseImmuneTimer = 5.2; // 1.65s stagger + 3.55s post-stagger poise armor!
     ctx.audio.playParry();
-    ctx.texts.push({ x: e.x, y: e.y - 0.95, text: 'STAGGERED!', color: '#ffe07d', life: 0.8, maxLife: 0.8, scale: 1.05 });
+    if (!ctx.texts.some((t) => t.text === 'STAGGERED!' && dist(t.x, t.y, e.x, e.y) < 3.0 && t.life > 0.35)) {
+      ctx.texts.push({ x: e.x, y: e.y - 1.18, text: 'STAGGERED!', color: '#ffe07d', life: 0.8, maxLife: 0.8, scale: 1.02 });
+    }
   }
 
   if (ctx.damageNumbers) {
@@ -1381,7 +1385,9 @@ export function damageEnemy(
     2.2,
     el !== 'none'
   );
-  applyElementToEntity(ctx.chem, e, el, attacker?.team ?? 0);
+  if (!skipReaction) {
+    applyElementToEntity(ctx.chem, e, el, attacker?.team ?? 0);
+  }
 
   if (e.hp <= 0) {
     e.hp = 0;

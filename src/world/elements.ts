@@ -22,11 +22,21 @@ export interface ChemistryContext {
   onCameraShake: (amount: number) => void;
   onHitstop: (sec: number) => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
-  damageEnemy: (e: EnemyEntity, dmg: number, poise: number, el: ElementType, kbX: number, kbY: number) => void;
+  damageEnemy: (
+    e: EnemyEntity,
+    dmg: number,
+    poise: number,
+    el: ElementType,
+    kbX: number,
+    kbY: number,
+    sourceTeam?: number,
+    skipReaction?: boolean
+  ) => void;
   damagePlayer: (p: PlayerEntity, dmg: number, el: ElementType) => void;
 }
 
 let hazardSeq = 1;
+let reactionDepth = 0;
 
 export function spawnHazard(
   ctx: ChemistryContext,
@@ -88,70 +98,76 @@ export function triggerBlazeExplosion(
   radius: number,
   team: number
 ): void {
-  const reactMult = getReactionMult(ctx, team);
-  ctx.audio.playElement('explosion');
-  ctx.onCameraShake(9);
-  ctx.onHitstop(0.065);
-  ctx.onSpawnDecal?.(x, y, 'scorch');
-  if (!ctx.texts.some((t) => t.text === 'BLAZE DETONATION!' && dist(t.x, t.y, x, y) < 4.5 && t.life > 0.45)) {
-    ctx.texts.push({
-      x,
-      y: y - 0.6,
-      text: 'BLAZE DETONATION!',
-      color: '#ffae3b',
-      life: 1.0,
-      maxLife: 1.0,
-      scale: 1.18,
-    });
-  }
+  if (reactionDepth >= 2) return;
+  reactionDepth++;
+  try {
+    const reactMult = getReactionMult(ctx, team);
+    ctx.audio.playElement('explosion');
+    ctx.onCameraShake(9);
+    ctx.onHitstop(0.065);
+    ctx.onSpawnDecal?.(x, y, 'scorch');
+    if (!ctx.texts.some((t) => t.text === 'BLAZE DETONATION!' && dist(t.x, t.y, x, y) < 4.5 && t.life > 0.45)) {
+      ctx.texts.push({
+        x,
+        y: y - 0.6,
+        text: 'BLAZE DETONATION!',
+        color: '#ffae3b',
+        life: 1.0,
+        maxLife: 1.0,
+        scale: 1.18,
+      });
+    }
 
-  for (let i = 0; i < 28; i++) {
-    const a = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;
-    const sp = 1.6 + Math.random() * 3.8;
-    ctx.particles.push({
+    for (let i = 0; i < 28; i++) {
+      const a = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;
+      const sp = 1.6 + Math.random() * 3.8;
+      ctx.particles.push({
+        x,
+        y,
+        z: 4,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        vz: 14 + Math.random() * 24,
+        size: 2 + Math.floor(Math.random() * 3),
+        color: i % 2 === 0 ? '#ff9c2a' : '#ffe27a',
+        alpha: 1,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.75,
+        emissive: true,
+        gravity: 38,
+      });
+    }
+
+    for (const e of ctx.enemies) {
+      if (e.hp <= 0 || (team !== -1 && e.team === team)) continue;
+      const d = dist(x, y, e.x, e.y);
+      if (d <= radius + e.radius) {
+        const nx = (e.x - x) / Math.max(0.1, d);
+        const ny = (e.y - y) / Math.max(0.1, d);
+        ctx.damageEnemy(e, Math.round(58 * reactMult), Math.round(52 * reactMult), 'fire', nx * 6, ny * 6, team, true);
+        e.status.burning = Math.max(e.status.burning, 4.5);
+      }
+    }
+    for (const p of ctx.players) {
+      if (p.hp <= 0 || p.state === 'downed' || (team !== -1 && p.team === team)) continue;
+      if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire');
+    }
+
+    // Lingering fire patch
+    ctx.hazards.push({
+      id: `hz_${hazardSeq++}`,
       x,
       y,
-      z: 4,
-      vx: Math.cos(a) * sp,
-      vy: Math.sin(a) * sp,
-      vz: 14 + Math.random() * 24,
-      size: 2 + Math.floor(Math.random() * 3),
-      color: i % 2 === 0 ? '#ff9c2a' : '#ffe27a',
-      alpha: 1,
-      life: 0.4 + Math.random() * 0.35,
-      maxLife: 0.75,
-      emissive: true,
-      gravity: 38,
+      radius: radius * 0.65,
+      kind: 'fire',
+      life: 4.5,
+      maxLife: 4.5,
+      team,
+      tickTimer: 0,
     });
+  } finally {
+    reactionDepth--;
   }
-
-  for (const e of ctx.enemies) {
-    if (e.hp <= 0) continue;
-    const d = dist(x, y, e.x, e.y);
-    if (d <= radius + e.radius) {
-      const nx = (e.x - x) / Math.max(0.1, d);
-      const ny = (e.y - y) / Math.max(0.1, d);
-      ctx.damageEnemy(e, Math.round(58 * reactMult), Math.round(52 * reactMult), 'fire', nx * 6, ny * 6);
-      e.status.burning = Math.max(e.status.burning, 4.5);
-    }
-  }
-  for (const p of ctx.players) {
-    if (p.hp <= 0 || p.state === 'downed' || p.team === team) continue;
-    if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire');
-  }
-
-  // Lingering fire patch
-  ctx.hazards.push({
-    id: `hz_${hazardSeq++}`,
-    x,
-    y,
-    radius: radius * 0.65,
-    kind: 'fire',
-    life: 4.5,
-    maxLife: 4.5,
-    team,
-    tickTimer: 0,
-  });
 }
 
 export function triggerArcLightning(
@@ -161,90 +177,107 @@ export function triggerArcLightning(
   radius: number,
   team: number
 ): void {
-  const reactMult = getReactionMult(ctx, team);
-  ctx.audio.playElement('lightning');
-  ctx.onCameraShake(5);
-  ctx.onHitstop(0.055);
-  ctx.texts.push({
-    x: originX,
-    y: originY - 0.5,
-    text: 'ARC CONDUCT!',
-    color: '#96e8ff',
-    life: 0.95,
-    maxLife: 0.95,
-    scale: 1.15,
-  });
-
-  for (let i = 0; i < 20; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.random() * radius;
-    ctx.particles.push({
-      x: originX + Math.cos(a) * r,
-      y: originY + Math.sin(a) * r,
-      z: 8 + Math.random() * 14,
-      vx: (Math.random() - 0.5) * 2,
-      vy: (Math.random() - 0.5) * 2,
-      vz: 4,
-      size: 2,
-      color: i % 2 === 0 ? '#b0dbf5' : '#ffffff',
-      alpha: 1,
-      life: 0.22 + Math.random() * 0.18,
-      maxLife: 0.4,
-      emissive: true,
-    });
-  }
-
-  for (const e of ctx.enemies) {
-    if (e.hp <= 0) continue;
-    const d = dist(originX, originY, e.x, e.y);
-    if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || d < 2.2)) {
-      ctx.damageEnemy(e, Math.round(42 * reactMult), Math.round(48 * reactMult), 'lightning', 0, 0);
-      e.status.shocked = Math.max(e.status.shocked, 2.2);
+  if (reactionDepth >= 2) return;
+  reactionDepth++;
+  try {
+    const reactMult = getReactionMult(ctx, team);
+    ctx.audio.playElement('lightning');
+    ctx.onCameraShake(5);
+    ctx.onHitstop(0.055);
+    if (!ctx.texts.some((t) => t.text === 'ARC CONDUCT!' && dist(t.x, t.y, originX, originY) < 4.5 && t.life > 0.45)) {
+      ctx.texts.push({
+        x: originX,
+        y: originY - 0.5,
+        text: 'ARC CONDUCT!',
+        color: '#96e8ff',
+        life: 0.95,
+        maxLife: 0.95,
+        scale: 1.15,
+      });
     }
-  }
-  for (const p of ctx.players) {
-    if (p.hp <= 0 || p.state === 'downed' || p.team === team) continue;
-    if (dist(originX, originY, p.x, p.y) <= radius * 0.75 && isTileWet(ctx.tiles, p.x, p.y)) {
-      ctx.damagePlayer(p, Math.round(16 * reactMult), 'lightning');
+
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius;
+      ctx.particles.push({
+        x: originX + Math.cos(a) * r,
+        y: originY + Math.sin(a) * r,
+        z: 8 + Math.random() * 14,
+        vx: (Math.random() - 0.5) * 2,
+        vy: (Math.random() - 0.5) * 2,
+        vz: 4,
+        size: 2,
+        color: i % 2 === 0 ? '#b0dbf5' : '#ffffff',
+        alpha: 1,
+        life: 0.22 + Math.random() * 0.18,
+        maxLife: 0.4,
+        emissive: true,
+      });
     }
+
+    for (const e of ctx.enemies) {
+      if (e.hp <= 0 || (team !== -1 && e.team === team)) continue;
+      const d = dist(originX, originY, e.x, e.y);
+      if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || d < 2.2)) {
+        // skipReaction = true prevents infinite wet->lightning->arc->wet recursion insta-kills!
+        ctx.damageEnemy(e, Math.round(42 * reactMult), Math.round(48 * reactMult), 'lightning', 0, 0, team, true);
+        e.status.shocked = Math.max(e.status.shocked, 2.2);
+      }
+    }
+    for (const p of ctx.players) {
+      if (p.hp <= 0 || p.state === 'downed' || (team !== -1 && p.team === team)) continue;
+      if (dist(originX, originY, p.x, p.y) <= radius * 0.75 && isTileWet(ctx.tiles, p.x, p.y)) {
+        ctx.damagePlayer(p, Math.round(16 * reactMult), 'lightning');
+      }
+    }
+  } finally {
+    reactionDepth--;
   }
 }
 
 export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): void {
-  ctx.audio.playElement('frost');
-  ctx.onCameraShake(7);
-  ctx.onHitstop(0.075);
-  ctx.onSpawnDecal?.(e.x, e.y, 'frost');
-  e.status.frosted = 0;
-  ctx.texts.push({
-    x: e.x,
-    y: e.y - 0.6,
-    text: 'SHATTER!',
-    color: '#b3f0ff',
-    life: 1.0,
-    maxLife: 1.0,
-    scale: 1.3,
-  });
-  for (let i = 0; i < 18; i++) {
-    const a = (Math.PI * 2 * i) / 18;
-    ctx.particles.push({
-      x: e.x,
-      y: e.y,
-      z: 10,
-      vx: Math.cos(a) * 3.2,
-      vy: Math.sin(a) * 3.2,
-      vz: 16 + Math.random() * 14,
-      size: 2,
-      color: i % 2 === 0 ? '#b0dbf5' : '#edf9ff',
-      alpha: 1,
-      life: 0.4,
-      maxLife: 0.4,
-      emissive: true,
-      gravity: 40,
-    });
+  if (reactionDepth >= 2) return;
+  reactionDepth++;
+  try {
+    ctx.audio.playElement('frost');
+    ctx.onCameraShake(7);
+    ctx.onHitstop(0.075);
+    ctx.onSpawnDecal?.(e.x, e.y, 'frost');
+    e.status.frosted = 0;
+    if (!ctx.texts.some((t) => t.text === 'SHATTER!' && dist(t.x, t.y, e.x, e.y) < 3.5 && t.life > 0.45)) {
+      ctx.texts.push({
+        x: e.x,
+        y: e.y - 0.6,
+        text: 'SHATTER!',
+        color: '#b3f0ff',
+        life: 1.0,
+        maxLife: 1.0,
+        scale: 1.3,
+      });
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = (Math.PI * 2 * i) / 18;
+      ctx.particles.push({
+        x: e.x,
+        y: e.y,
+        z: 10,
+        vx: Math.cos(a) * 3.2,
+        vy: Math.sin(a) * 3.2,
+        vz: 16 + Math.random() * 14,
+        size: 2,
+        color: i % 2 === 0 ? '#b0dbf5' : '#edf9ff',
+        alpha: 1,
+        life: 0.4,
+        maxLife: 0.4,
+        emissive: true,
+        gravity: 40,
+      });
+    }
+    const reactMult = getReactionMult(ctx, 0);
+    ctx.damageEnemy(e, Math.round((45 + e.maxHp * 0.12) * reactMult), Math.round(75 * reactMult), 'none', 0, 0, 0, true);
+  } finally {
+    reactionDepth--;
   }
-  const reactMult = getReactionMult(ctx, 0);
-  ctx.damageEnemy(e, Math.round((45 + e.maxHp * 0.12) * reactMult), Math.round(75 * reactMult), 'none', 0, 0);
 }
 
 function spawnSteam(ctx: ChemistryContext, x: number, y: number): void {
@@ -375,9 +408,10 @@ export function updateHazards(ctx: ChemistryContext, dt: number): void {
 
     for (const e of ctx.enemies) {
       if (e.hp <= 0) continue;
+      if (h.team !== -1 && e.team === h.team) continue;
       if (dist(h.x, h.y, e.x, e.y) <= h.radius + e.radius) {
         if (h.kind === 'fire') {
-          ctx.damageEnemy(e, 7, 4, 'fire', 0, 0);
+          ctx.damageEnemy(e, 7, 4, 'fire', 0, 0, h.team, false);
           applyElementToEntity(ctx, e, 'fire', h.team);
         } else if (h.kind === 'oil') {
           e.status.oiled = Math.max(e.status.oiled, 5);
@@ -386,9 +420,25 @@ export function updateHazards(ctx: ChemistryContext, dt: number): void {
         } else if (h.kind === 'thorns') {
           e.status.rooted = Math.max(e.status.rooted, 1.4);
           e.status.bleeding = Math.max(e.status.bleeding, 2.5);
-          ctx.damageEnemy(e, 6, 6, 'none', 0, 0);
+          ctx.damageEnemy(e, 6, 6, 'none', 0, 0, h.team, true);
         } else if (h.kind === 'water') {
           e.status.wet = Math.max(e.status.wet, 4);
+        }
+      }
+    }
+
+    // Hazards genuinely threaten players too (Crucible Sudden Death fire, Vesper magma vents/beam trails, Revenant frost rings!)
+    for (const p of ctx.players) {
+      if (p.hp <= 0 || p.state === 'downed' || p.state === 'dash' || p.invulnTimer > 0) continue;
+      if (h.team !== -1 && p.team === h.team) continue;
+      if (dist(h.x, h.y, p.x, p.y) <= h.radius + 0.35) {
+        if (h.kind === 'fire') {
+          ctx.damagePlayer(p, 7, 'fire');
+        } else if (h.kind === 'frost') {
+          ctx.damagePlayer(p, 4, 'frost');
+          p.stamina = Math.max(0, p.stamina - 8);
+        } else if (h.kind === 'thorns') {
+          ctx.damagePlayer(p, 5, 'none');
         }
       }
     }

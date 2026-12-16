@@ -272,13 +272,14 @@ export class AudioEngine {
     }
     const chords = PROGRESSIONS[this.mood];
     const chord = chords[this.barIndex % chords.length];
-    const isBSection = Math.floor(this.barIndex / 4) % 2 === 1;
+    const section = Math.floor(this.barIndex / 4) % 3;
     const now = this.ctx.currentTime;
 
-    // Expressive A/B arpeggio pattern with organic phrasing rests (no mechanical loop!)
+    // Expressive 12-bar A/B/C arpeggio phrasing with organic breath rests (never a robotic loop!)
     const patternA = [0, 2, 3, 4, 2, 5, 4, 3];
     const patternB = [0, 3, 4, 5, 3, 4, 2, 1];
-    const noteIdx = (isBSection ? patternB : patternA)[beat];
+    const patternC = [0, 4, 2, 5, 4, 3, 5, 2];
+    const noteIdx = (section === 0 ? patternA : section === 1 ? patternB : patternC)[beat];
     const shouldRest = this.mood === 'explore' && (beat === 3 || beat === 7) && this.barIndex % 2 === 0;
 
     const isBossMood = this.mood === 'boss' || this.mood === 'boss_p2';
@@ -396,10 +397,11 @@ export class AudioEngine {
       lf.connect(lg);
       lg.connect(this.musicGain);
       if (this.reverbSend) lg.connect(this.reverbSend);
-      lfo.start(now);
-      lead.start(now);
-      lfo.stop(now + tempo * 2.5);
-      lead.stop(now + tempo * 2.5);
+      // Start & stop strictly at tNote so swung beats NEVER fire 18ms of default 440Hz before snapping!
+      lfo.start(tNote);
+      lead.start(tNote);
+      lfo.stop(tNote + tempo * 2.5);
+      lead.stop(tNote + tempo * 2.5);
     }
 
     // Driving frame-drum, war-tom & filtered shaker/snare groove during Combat, Bosses & Phase II Escalation!
@@ -422,7 +424,8 @@ export class AudioEngine {
     filt.type = isSnare ? 'bandpass' : 'highpass';
     filt.frequency.setValueAtTime(isSnare ? 1950 : 4800, now);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, now + (isSnare ? 0.095 : 0.042));
     src.connect(filt);
     filt.connect(g);
@@ -487,7 +490,8 @@ export class AudioEngine {
     filt.type = type;
     filt.frequency.setValueAtTime(filterFreq, now);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     src.connect(filt);
     filt.connect(g);

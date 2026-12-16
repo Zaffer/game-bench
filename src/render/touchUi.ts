@@ -91,14 +91,24 @@ export class TouchOverlay {
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet';
       let aimOrigin = { x: 0, y: 0 };
+      let startMs = 0;
+      let draggedAim = false;
+      const isAimable = act === 'attack' || act === 'skill' || act === 'heavy';
       btn.addEventListener('touchstart', (e) => {
         e.preventDefault();
         const t = e.changedTouches[0];
         aimOrigin = { x: t.clientX, y: t.clientY };
-        this.input.triggerTouchAction(act);
-        if (act === 'attack') this.input.touch.attackHeld = true;
+        startMs = performance.now();
+        draggedAim = false;
+        this.input.activeDevice = 'touch';
+        if (act === 'attack') {
+          this.input.touch.attackHeld = true;
+        } else if (!isAimable) {
+          // Instant 0ms responsiveness for Dash, Parry, Act, Swap, Flask, Pet!
+          this.input.triggerTouchAction(act);
+        }
       });
-      if (act === 'attack' || act === 'skill' || act === 'heavy') {
+      if (isAimable) {
         btn.addEventListener('touchmove', (e) => {
           e.preventDefault();
           const t = e.changedTouches[0];
@@ -106,20 +116,37 @@ export class TouchOverlay {
           const dy = t.clientY - aimOrigin.y;
           const d = Math.hypot(dx, dy);
           if (d > 10) {
+            draggedAim = true;
             this.input.touch.aimX = dx / d;
             this.input.touch.aimY = dy / d;
             this.input.touch.aiming = true;
           }
         });
       }
-      const clearTouch = () => {
-        if (act === 'attack') this.input.touch.attackHeld = false;
-        if (act === 'attack' || act === 'skill' || act === 'heavy') {
-          this.input.touch.aiming = false;
+      const clearTouch = (cancelled = false) => {
+        const heldMs = performance.now() - startMs;
+        if (act === 'attack') {
+          this.input.touch.attackHeld = false;
+          // Tap OR drag-aim-and-release fires in the EXACT aimed direction (Hold >= 480ms auto-releases Charged Heavy!)
+          if (!cancelled && heldMs < 470) {
+            this.input.triggerTouchAction('attack');
+          }
+        } else if (isAimable && !cancelled) {
+          this.input.triggerTouchAction(act);
+        }
+        if (isAimable) {
+          // Retain drag-aim vector for 1 frame so the released shot/skill reads it cleanly
+          if (draggedAim) {
+            window.setTimeout(() => {
+              this.input.touch.aiming = false;
+            }, 34);
+          } else {
+            this.input.touch.aiming = false;
+          }
         }
       };
-      btn.addEventListener('touchend', clearTouch);
-      btn.addEventListener('touchcancel', clearTouch);
+      btn.addEventListener('touchend', () => clearTouch(false));
+      btn.addEventListener('touchcancel', () => clearTouch(true));
     });
   }
 

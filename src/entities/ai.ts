@@ -112,6 +112,21 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       if (e.stateTimer <= 0) {
         e.vx = 0;
         e.vy = 0;
+        // Captain Vaelen Phase II 2-Move Combo: Charge chains into a fast telegraphed Heavy Cleave!
+        if (e.kind === 'boss_vaelen' && e.phase === 2 && !e.comboFollowup) {
+          const t = findBestTarget(ctx, e);
+          if (t && dist(e.x, e.y, t.x, t.y) <= e.attackRange + 2.2) {
+            e.comboFollowup = true;
+            e.attackType = 'heavy';
+            e.telegraphAngle = Math.atan2(t.y - e.y, t.x - e.x);
+            e.telegraphRadius = e.attackRange + 0.85;
+            e.aiState = 'windup';
+            e.stateTimer = 0.45;
+            ctx.audio.playEnemyWindup('heavy', stereoPan(ctx, e.x, e.y));
+            continue;
+          }
+        }
+        e.comboFollowup = false;
         e.aiState = 'recover';
         e.stateTimer = 0.65;
       }
@@ -833,6 +848,42 @@ function updateBespokeBossAI(
         executeEnemyStrike(ctx, e);
       }
       if ((e.aiState as string) !== 'staggered') {
+        // Phase II Bespoke 2-Move Signature Combos (learnable 1-2 rhythm — NEVER infinite!)
+        if (e.phase === 2 && !e.comboFollowup) {
+          if (e.kind === 'boss_matriarch' && e.attackType === 'burrow') {
+            e.comboFollowup = true;
+            e.attackType = 'aoe';
+            e.telegraphX = target.x + target.vx * 0.2;
+            e.telegraphY = target.y + target.vy * 0.2;
+            e.telegraphRadius = 2.3;
+            e.aiState = 'windup';
+            e.stateTimer = 0.56;
+            ctx.audio.playEnemyWindup('aoe', stereoPan(ctx, e.x, e.y));
+            return;
+          }
+          if (e.kind === 'boss_revenant' && e.attackType === 'blink_strike') {
+            e.comboFollowup = true;
+            e.attackType = 'frost_ring';
+            e.telegraphX = target.x;
+            e.telegraphY = target.y;
+            e.telegraphRadius = 2.3;
+            e.aiState = 'windup';
+            e.stateTimer = 0.58;
+            ctx.audio.playEnemyWindup('boss', stereoPan(ctx, e.x, e.y));
+            return;
+          }
+          if (e.kind === 'boss_vesper' && e.attackType === 'summon' && d <= 8.5) {
+            e.comboFollowup = true;
+            e.attackType = 'beam';
+            e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+            e.aiState = 'windup';
+            e.stateTimer = 0.58;
+            ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'FURNACE BEAM!', color: '#ff9c2a', life: 0.75, maxLife: 0.75, scale: 1.05 });
+            ctx.audio.playEnemyWindup('boss', stereoPan(ctx, e.x, e.y));
+            return;
+          }
+        }
+        e.comboFollowup = false;
         e.aiState = 'recover';
         e.stateTimer = e.phase === 2 ? 0.48 : 0.7;
       }
@@ -854,11 +905,13 @@ function updateBespokeBossAI(
     return;
   }
 
-  // Bespoke 4-Boss Tactical Setpieces!
+  // Bespoke 4-Boss Tactical Setpieces (with lastAttackType anti-repeat so no boss ever spams one move!)
   if (e.attackCooldown <= 0) {
     const r = Math.random();
+    const prev = e.lastAttackType;
+    e.comboFollowup = false;
     if (e.kind === 'boss_vaelen') {
-      if (d <= 3.0 && r < 0.34) {
+      if (d <= 3.0 && r < 0.34 && prev !== 'parry_stance') {
         // Directional Iron Parry Stance (punishes greedy light spam; broken by Heavy Charge/flank!)
         e.attackType = 'parry_stance';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
@@ -866,13 +919,13 @@ function updateBespokeBossAI(
         e.stateTimer = 0.85;
         e.attackCooldown = 2.4;
         ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'PARRY STANCE!', color: '#ffe07d', life: 0.85, maxLife: 0.85, scale: 1.05 });
-      } else if (d > 3.2 && r < 0.68) {
+      } else if (d > 3.2 && r < 0.68 && prev !== 'charge') {
         e.attackType = 'charge';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = 0.56;
         e.attackCooldown = 2.1;
-      } else if (d <= e.attackRange + 0.6) {
+      } else if (d <= e.attackRange + 0.6 && prev !== 'heavy') {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.7;
@@ -880,22 +933,23 @@ function updateBespokeBossAI(
         e.stateTimer = e.phase === 2 ? 0.56 : 0.7;
         e.attackCooldown = 1.6;
       } else {
-        e.attackType = 'summon';
+        e.attackType = prev === 'summon' && d <= e.attackRange + 1.0 ? 'heavy' : 'summon';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
+        e.telegraphRadius = e.attackRange + 0.7;
         e.aiState = 'windup';
         e.stateTimer = 0.58;
         e.attackCooldown = 2.1;
       }
     } else if (e.kind === 'boss_matriarch') {
-      // Distance-gated Matriarch moveset: ONLY rolls melee cleave when within 3.8 tiles!
-      if (d <= e.attackRange + 1.4 && r < 0.42) {
+      // Distance-gated Matriarch moveset + anti-repeat!
+      if (d <= e.attackRange + 1.4 && r < 0.44 && prev !== 'heavy') {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.85;
         e.aiState = 'windup';
         e.stateTimer = 0.7;
         e.attackCooldown = 1.8;
-      } else if (r < 0.54) {
+      } else if (r < 0.54 && prev !== 'burrow') {
         e.attackType = 'burrow'; // Physical Submerged Silt Burrow Dive!
         e.submerged = true;
         e.telegraphX = target.x + target.vx * 0.25;
@@ -906,24 +960,28 @@ function updateBespokeBossAI(
         e.attackCooldown = 2.6;
         ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'SILT DIVE!', color: '#a7d962', life: 0.8, maxLife: 0.8, scale: 1.05 });
       } else {
-        e.attackType = 'aoe';
+        e.attackType = prev === 'aoe' ? 'burrow' : 'aoe';
+        if (e.attackType === 'burrow') {
+          e.submerged = true;
+          ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'SILT DIVE!', color: '#a7d962', life: 0.8, maxLife: 0.8, scale: 1.05 });
+        }
         e.telegraphX = target.x + target.vx * 0.25;
         e.telegraphY = target.y + target.vy * 0.25;
-        e.telegraphRadius = 2.4;
+        e.telegraphRadius = e.attackType === 'burrow' ? 2.6 : 2.4;
         e.aiState = 'windup';
-        e.stateTimer = 0.72;
-        e.attackCooldown = 1.95;
+        e.stateTimer = e.attackType === 'burrow' ? 0.82 : 0.72;
+        e.attackCooldown = e.attackType === 'burrow' ? 2.6 : 1.95;
       }
     } else if (e.kind === 'boss_revenant') {
-      // Distance-gated Barrow Revenant moveset!
-      if (d <= e.attackRange + 1.5 && r < 0.42) {
+      // Distance-gated Barrow Revenant moveset + anti-repeat!
+      if (d <= e.attackRange + 1.5 && r < 0.44 && prev !== 'heavy') {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.8;
         e.aiState = 'windup';
         e.stateTimer = 0.66;
         e.attackCooldown = 1.8;
-      } else if (r < 0.54) {
+      } else if (r < 0.56 && prev !== 'frost_ring') {
         e.attackType = 'frost_ring'; // Frost-Pillar Prison Ring!
         e.telegraphX = target.x;
         e.telegraphY = target.y;
@@ -932,22 +990,25 @@ function updateBespokeBossAI(
         e.stateTimer = 0.72;
         e.attackCooldown = 2.4;
       } else {
-        e.attackType = 'summon'; // Shadow Blink Cleave + Phase II Decoy!
+        e.attackType = prev === 'summon' ? 'frost_ring' : 'summon';
+        e.telegraphX = target.x;
+        e.telegraphY = target.y;
+        e.telegraphRadius = 2.4;
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
         e.stateTimer = 0.65;
         e.attackCooldown = e.phase === 2 ? 2.2 : 2.8;
       }
     } else {
-      // Distance-gated Vesper, Cinder-Architect moveset!
-      if (d <= e.attackRange + 1.5 && r < 0.42) {
+      // Distance-gated Vesper, Cinder-Architect moveset + anti-repeat!
+      if (d <= e.attackRange + 1.5 && r < 0.44 && prev !== 'heavy') {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphRadius = e.attackRange + 0.9;
         e.aiState = 'windup';
         e.stateTimer = 0.62;
         e.attackCooldown = 1.65;
-      } else if (d <= 8.5 && r < 0.56) {
+      } else if (d <= 8.5 && r < 0.58 && prev !== 'beam') {
         e.attackType = 'beam'; // Range-gated Sweeping Molten Furnace Beam (NEVER whiffs at 14 tiles!)
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
@@ -955,15 +1016,19 @@ function updateBespokeBossAI(
         e.attackCooldown = 2.5;
         ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'FURNACE BEAM!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.1 });
       } else {
-        e.attackType = 'summon';
+        e.attackType = prev === 'summon' && d <= 8.5 ? 'beam' : 'summon';
         e.telegraphX = target.x;
         e.telegraphY = target.y;
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.aiState = 'windup';
-        e.stateTimer = e.phase === 2 ? 0.68 : 0.8;
+        e.stateTimer = e.phase === 2 ? 0.66 : 0.78;
         e.attackCooldown = e.phase === 2 ? 2.0 : 2.5;
+        if (e.attackType === 'beam') {
+          ctx.texts.push({ x: e.x, y: e.y - 1.0, text: 'FURNACE BEAM!', color: '#ff9c2a', life: 0.85, maxLife: 0.85, scale: 1.1 });
+        }
       }
     }
+    e.lastAttackType = e.attackType;
     ctx.audio.playEnemyWindup(
       e.attackType === 'beam' || e.attackType === 'burrow' || e.attackType === 'frost_ring' ? 'boss' : 'heavy',
       stereoPan(ctx, e.x, e.y)

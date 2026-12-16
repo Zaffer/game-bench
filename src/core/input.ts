@@ -11,6 +11,7 @@ export interface PlayerInputState {
   attackHeld: boolean;
   attackChargeTime: number;
   attackReleased: boolean;
+  chargeReleaseBuffer: number;
   heavyBuffer: number;
   attackBuffer: number;
   dashBuffer: number;
@@ -32,6 +33,7 @@ function emptyInput(): PlayerInputState {
     attackHeld: false,
     attackChargeTime: 0,
     attackReleased: false,
+    chargeReleaseBuffer: 0,
     heavyBuffer: 0,
     attackBuffer: 0,
     dashBuffer: 0,
@@ -87,8 +89,15 @@ export class InputManager {
   private bindEvents(): void {
     window.addEventListener('keydown', (e) => {
       this.onUnlockAudio();
+      // Never hijack typing inside WebRTC room code inputs or text fields!
+      const activeEl = document.activeElement as HTMLElement | null;
+      const activeTag = activeEl?.tagName ?? '';
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeEl?.isContentEditable) {
+        if (e.code === 'Escape') activeEl?.blur();
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-        if ((document.activeElement?.tagName ?? '') !== 'INPUT') e.preventDefault();
+        e.preventDefault();
       }
       const wasDown = this.keys.has(e.code);
       this.keys.add(e.code);
@@ -250,6 +259,7 @@ export class InputManager {
       const wasHeld = p.attackHeld;
       p.attackBuffer = Math.max(0, p.attackBuffer - dt);
       p.heavyBuffer = Math.max(0, p.heavyBuffer - dt);
+      p.chargeReleaseBuffer = Math.max(0, p.chargeReleaseBuffer - dt);
       p.dashBuffer = Math.max(0, p.dashBuffer - dt);
       p.parryBuffer = Math.max(0, p.parryBuffer - dt);
       p.skillBuffer = Math.max(0, p.skillBuffer - dt);
@@ -417,14 +427,15 @@ export class InputManager {
     }
     this.connectedGamepads = count;
 
-    // Track hold-charge heavy attack timer across all players (synced 1:1 with chargeRatio & playChargeReady at 0.50s!)
+    // Track hold-charge heavy attack timer across all players (synced 1:1 with chargeRatio & playChargeReady at 0.48s!)
+    // Dedicated chargeReleaseBuffer (0.18s) survives hitstop (dt === 0) & attack recovery so Hold-Heavy NEVER drops or double-winds!
     for (const p of this.players) {
       if (p.attackHeld) {
         p.attackChargeTime += dt;
       } else {
         if (p.attackChargeTime >= 0.48) {
           p.attackReleased = true;
-          p.heavyBuffer = INPUT_BUFFER_WINDOW;
+          p.chargeReleaseBuffer = 0.18;
         }
         p.attackChargeTime = 0;
       }

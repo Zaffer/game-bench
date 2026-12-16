@@ -490,6 +490,11 @@ body,
   box-shadow: 0 0 0 2px rgba(245, 206, 91, 0.55);
   outline: none;
 }
+g.gp-focus circle {
+  stroke: #ffe27a !important;
+  stroke-width: 3.5 !important;
+  filter: drop-shadow(0 0 5px #ffe27a);
+}
 
 .sigil-cell.preview-flip {
   box-shadow: 0 0 0 2px #ffe27a, inset 0 0 12px rgba(255, 226, 122, 0.45);
@@ -707,6 +712,15 @@ body,
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sigil-hand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
 }
 .sigil-hand-card {
   background: #231c30;
@@ -1007,6 +1021,10 @@ body.colorblind-mode .sigil-cell.owner-1 {
     margin-left: auto;
     margin-right: auto;
   }
+  #story-complete-banner {
+    right: max(10px, calc(50% - 910px));
+    bottom: 50px;
+  }
 }
 
 /* ---- Responsive Mobile Portrait (390x844) Sleek <=86px Top HUD + Zero-Overlap Guarantee! ---- */
@@ -1078,7 +1096,28 @@ body.colorblind-mode .sigil-cell.owner-1 {
     padding: 3px 8px;
   }
   .sigil-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .sigil-hand-player .sigil-hand-list,
+  .sigil-hand-opp .sigil-hand-list {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .sigil-hand-card {
+    flex: 0 0 auto;
+    min-width: 112px;
+    padding: 4px 5px;
+  }
+  .sigil-cell {
+    min-width: 76px;
+  }
+  .sigil-board {
+    max-width: 256px;
+    gap: 5px;
   }
   .title-menu {
     grid-template-columns: 1fr;

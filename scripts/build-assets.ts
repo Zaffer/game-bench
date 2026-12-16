@@ -182,7 +182,7 @@ function buildTiles(): void {
     );
   }
 
-  // 4 TRUE 2:1 Isometric Flagstone Variants (true isometric diamond u/v projection — ZERO 2D horizontal brick lines!)
+  // 4 TRUE 2:1 Isometric Flagstone Variants (softened ~40% mortar contrast so heroes, NPCs & telegraphs POP effortlessly!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_cobble_${v}`,
@@ -196,14 +196,14 @@ function buildTiles(): void {
         const col = Math.floor(uOff);
         const fu = uOff - col;
         const fv = iv * 2.0 - row;
-        const seam = fu < 0.11 || fv < 0.11;
+        const seam = fu < 0.08 || fv < 0.08;
         const stoneSeed = hash2(col + v * 3, row + v * 5, 540 + v * 19);
         if (seam) {
-          return v === 2 && stoneSeed > 0.52 ? PAL.grass1 : PAL.stone0;
+          // Subtle muted stone1 mortar (never harsh dark stone0 gridlines!)
+          return v === 2 && stoneSeed > 0.62 ? PAL.grass1 : PAL.stone1;
         }
-        if ((fu < 0.22 || fv < 0.22) && stoneSeed > 0.35) return PAL.stone3;
-        if (stoneSeed > 0.72) return PAL.stone3;
-        if (stoneSeed < 0.26) return PAL.stone1;
+        if ((fu < 0.16 && fv < 0.16) && stoneSeed > 0.58) return PAL.stone3;
+        if (stoneSeed > 0.84) return PAL.stone3;
         return PAL.stone2;
       },
       (x, d) => (d % 4 === 0 ? PAL.stone0 : PAL.stone1),

@@ -175,11 +175,35 @@ try {
   }
   await page.evaluate(() => (window as any).KINDLEFELL.openModal(null));
 
+  // Verify Oakhaven proximity gating genuinely disables remote Kettle cooking while away in Birchwoods, then Fast-Travel home!
+  await page.evaluate(() => (window as any).KINDLEFELL.openModal('cook'));
+  await page.waitForTimeout(160);
+  const remoteCookBlocked = await page.evaluate(() => {
+    const btn = document.querySelector<HTMLButtonElement>('[data-cook="stew"]');
+    return Boolean(btn && btn.disabled);
+  });
+  const ftFromAway = await page.$('#btn-home-ft');
+  if (ftFromAway) {
+    await ftFromAway.click();
+    await page.waitForTimeout(220);
+  }
+
   // 5. Exercise Every Key Modal Screen (Map, Forge, Cook/Farm, Pets, Defense, Co-op, Pause)
   const modals = ['map', 'forge', 'cook', 'pets', 'defense', 'coop', 'pause'] as const;
+  let webrtcInputClean = false;
   for (const m of modals) {
     await page.evaluate((name) => (window as any).KINDLEFELL.openModal(name), m);
     await page.waitForTimeout(220);
+    if (m === 'coop') {
+      const codeInput = await page.$('#webrtc-code');
+      if (codeInput) {
+        await codeInput.click();
+        await page.keyboard.type('MIRA-101');
+        await page.waitForTimeout(120);
+        // Verify typing 'M' and 'I' did NOT hijack the modal into Map or Forge!
+        webrtcInputClean = await page.evaluate(() => Boolean(document.getElementById('webrtc-code')));
+      }
+    }
     await page.screenshot({ path: join(OUT_DIR, `modal_${m}.png`) });
   }
 
@@ -239,7 +263,8 @@ try {
     });
     if (bossState.pos && Math.hypot(bossState.pos[0] - 23.2, bossState.pos[1] - 23.8) < 3.5 && bossState.bosses.length > 0) break;
   }
-  // Engage Mire-Matriarch right beside the Waterwheel, ensuring her full armored Leviathan body is surfaced & visible!
+  // Engage Mire-Matriarch right beside the Waterwheel, verifying Storm-Sling ARC CONDUCT does NOT insta-kill her!
+  let matriarchSurvivedStormSling = false;
   if (bossState.bosses.length > 0) {
     const b = bossState.bosses[0];
     await page.evaluate(
@@ -250,11 +275,21 @@ try {
       [b.x, b.y]
     );
     await page.waitForTimeout(450);
+    // Fire Storm-Sling bolt at wet Mire-Matriarch -> confirm NO infinite recursion insta-kill!
     await page.evaluate(() => {
       const k = (window as any).KINDLEFELL;
       k.stopMove();
-      k.action('attack');
+      k.action('swap');
     });
+    await page.waitForTimeout(100);
+    await page.evaluate(() => (window as any).KINDLEFELL.action('attack'));
+    await page.waitForTimeout(320);
+    matriarchSurvivedStormSling = await page.evaluate(() => {
+      const mb = (window as any).KINDLEFELL.getState().nearbyEnemies.find((e: any) => e.isBoss);
+      return Boolean(mb && mb.hp > 0);
+    });
+    await page.evaluate(() => (window as any).KINDLEFELL.action('swap'));
+    await page.waitForTimeout(100);
     // Wait cleanly if Matriarch is mid-burrow/windup so promo shot frames her full armored River-Leviathan body!
     for (let w = 0; w < 10; w++) {
       await page.waitForTimeout(180);
@@ -271,6 +306,13 @@ try {
   await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
 
   // 7. Fast-Travel back to Oakhaven -> Test Interactive Defense Blueprint + Live Dusk-Tide Siege!
+  await page.evaluate(() => (window as any).KINDLEFELL.openModal('map'));
+  await page.waitForTimeout(160);
+  const ftHome = await page.$('[data-ft]');
+  if (ftHome) {
+    await ftHome.click();
+    await page.waitForTimeout(220);
+  }
   await page.evaluate(() => (window as any).KINDLEFELL.openModal('defense'));
   await page.waitForTimeout(200);
   const selectNodeBtn = await page.$('[data-sel-node="def_node_2"]');
@@ -340,6 +382,9 @@ try {
   await mobilePage.evaluate(() => (window as any).KINDLEFELL.startGame());
   await mobilePage.waitForTimeout(450);
   await mobilePage.screenshot({ path: join(OUT_DIR, '08_mobile.png') });
+  await mobilePage.evaluate(() => (window as any).KINDLEFELL.startCardGame(1));
+  await mobilePage.waitForTimeout(250);
+  await mobilePage.screenshot({ path: join(OUT_DIR, '08b_mobile_sigil.png') });
   await mobileCtx.close();
 
   const report = {
@@ -351,6 +396,9 @@ try {
     pvpP2DistToAldric: Math.round(pvpCheck.p2DistToAldric * 100) / 100,
     pvpBotNames: pvpCheck.pvpBotNames,
     reloadPersisted,
+    remoteCookBlocked,
+    webrtcInputClean,
+    matriarchSurvivedStormSling,
     birchBiome: birchState.biome,
     birchPos: birchState.pos,
     birchFoesNearby: birchState.foes.length,

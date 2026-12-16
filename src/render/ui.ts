@@ -113,6 +113,7 @@ export interface UIActions {
 export interface UISnapshot {
   modal: ModalKind;
   hasSave: boolean;
+  nearOakhaven?: boolean;
   biomeTitle: string;
   timeOfDayLabel: string;
   players: PlayerEntity[];
@@ -474,7 +475,7 @@ export class GameUI {
 
     const petEl = this.hudRoot.querySelector<HTMLElement>('#hud-pet-pill');
     if (petEl) {
-      if (activePet && !isNarrow) {
+      if (activePet && !isNarrow && !snap.pvp.active) {
         petEl.hidden = false;
         petEl.innerHTML = `<span>🐾 <b>${activePet.name}</b> Lv.${activePet.level}${activePet.evolved ? ' ★' : ''}</span><span style="color:#ff94a8">♥${activePet.affection}</span><span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'R3' : 'C'}</span>`;
       } else {
@@ -511,18 +512,20 @@ export class GameUI {
         </div>`);
     }
     if (snap.pvp.active) {
-      const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : '';
+      const cd = snap.pvp.countdown > 0 ? ` · ${Math.ceil(snap.pvp.countdown)}...` : snap.toastText ? ` · ${snap.toastText}` : '';
       const pips0 = '●'.repeat(snap.pvp.scores[0]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[0]));
       const pips1 = '●'.repeat(snap.pvp.scores[1]) + '○'.repeat(Math.max(0, 2 - snap.pvp.scores[1]));
       centerItems.push(`
         <div class="hud-boss-bar">
-          <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span>${cd}</div>
+          <div class="hud-boss-name">CRUCIBLE ARENA · Round ${snap.pvp.round}/${snap.pvp.maxRounds} · <span style="color:#7db0eb">${pips0}</span> vs <span style="color:#eb6c75">${pips1}</span><span style="color:#ffe27a">${cd}</span></div>
         </div>`);
     }
-    if (snap.bossBarkText && centerItems.length < 2) {
-      centerItems.push(`<div class="hud-toast" style="border-color:#eb6c75;color:#ffd9c2">“${snap.bossBarkText}”</div>`);
-    } else if (snap.toastText && centerItems.length < 2) {
-      centerItems.push(`<div class="hud-toast">${snap.toastText}</div>`);
+    if (!snap.pvp.active) {
+      if (snap.bossBarkText && centerItems.length < 2) {
+        centerItems.push(`<div class="hud-toast" style="border-color:#eb6c75;color:#ffd9c2">“${snap.bossBarkText}”</div>`);
+      } else if (snap.toastText && centerItems.length < 2) {
+        centerItems.push(`<div class="hud-toast">${snap.toastText}</div>`);
+      }
     }
     const centerEl = this.hudRoot.querySelector<HTMLElement>('#hud-top-center');
     if (centerEl) centerEl.innerHTML = centerItems.join('');
@@ -536,10 +539,11 @@ export class GameUI {
         : `${snap.timeOfDayLabel} · 🔥${snap.inventory.embers} · 🪵${snap.inventory.wood} · ⛏${snap.inventory.iron}`;
     }
 
-    const safeMinY = isNarrow ? 112 : 122;
+    const safeMinY = isNarrow ? 116 : centerItems.length >= 2 ? 150 : 122;
     const pillEl = this.hudRoot.querySelector<HTMLElement>('#hud-interact-pill');
     if (pillEl) {
-      if (snap.interactPill) {
+      const suppressTopCrowd = centerItems.length >= 2 && snap.interactPill && snap.interactPill.y < 146;
+      if (snap.interactPill && !suppressTopCrowd) {
         pillEl.hidden = false;
         pillEl.style.left = `${Math.round(Math.max(96, Math.min(window.innerWidth - 96, snap.interactPill.x)))}px`;
         pillEl.style.top = `${Math.round(Math.max(safeMinY, Math.min(window.innerHeight - 90, snap.interactPill.y)))}px`;
@@ -786,7 +790,13 @@ export class GameUI {
           const curDmg = Math.round(w.damage * (1 + upg * 0.2));
           const nextDmg = Math.round(w.damage * (1 + (upg + 1) * 0.2));
           const equipped = targetP.loadout.includes(id);
-          const spdLabel = w.recovery <= 0.22 ? 'Fast' : w.recovery <= 0.34 ? 'Balanced' : 'Heavy';
+          const spdMap: Record<WeaponId, string> = {
+            emberknives: 'Blazing',
+            stormsling: 'Quick',
+            ashblade: 'Balanced',
+            halberd: 'Heavy',
+          };
+          const spdLabel = spdMap[id];
           return `<div class="item-card ${equipped ? 'active' : ''}">
             <div class="item-head-row">
               ${this.portraitHtml(`icon_${id}`)}
@@ -907,6 +917,13 @@ export class GameUI {
     }
 
     if (snap.modal === 'cook') {
+      const awayHome = snap.nearOakhaven === false;
+      const awayBanner = awayHome
+        ? `<div class="stat-bar" style="border-color:var(--gold);justify-content:space-between;align-items:center">
+             <span>🏕 Away from Oakhaven — return to the Hearth Kettle & Farm Beds to cook or tend crops!</span>
+             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px" id="btn-home-ft">Fast Travel to Oakhaven</button>
+           </div>`
+        : '';
       const seedIds: CropId[] = ['sunberry', 'frostmint', 'emberroot', 'ironwheat'];
       const seedBrushHtml = seedIds
         .map(
@@ -930,9 +947,9 @@ export class GameUI {
               </div>
               ${
                 pl.growth >= 1
-                  ? `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px" data-harvest-one="${pl.id}">Harvest</button>`
+                  ? `<button class="btn btn-primary" style="padding:5px 8px;font-size:11px" data-harvest-one="${pl.id}" ${awayHome ? 'disabled' : ''}>Harvest</button>`
                   : !pl.crop
-                    ? `<button class="btn" style="padding:5px 8px;font-size:11px" data-plant="${pl.id}:${this.selectedSeed}">Plant</button>`
+                    ? `<button class="btn" style="padding:5px 8px;font-size:11px" data-plant="${pl.id}:${this.selectedSeed}" ${awayHome ? 'disabled' : ''}>Plant</button>`
                     : ''
               }
             </div>
@@ -943,6 +960,7 @@ export class GameUI {
       wrap(
         'Hearth Kettle, Blade Oils & Oakhaven Farm',
         `
+        ${awayBanner}
         <div class="stat-bar">
           <span>Sun-Berry: <b>${snap.inventory.sunberry}</b></span>
           <span>Frost-Mint: <b>${snap.inventory.frostmint}</b></span>
@@ -951,12 +969,12 @@ export class GameUI {
           <span>${snap.story.millPurified ? 'Pure Mill Water (1.85× Growth!)' : 'Mill Silt Slows Growth'}</span>
         </div>
         <div class="card-grid-2">
-          <div class="item-card"><div class="item-title">Sun-Berry Hearth Stew</div><div class="item-desc">Full HP + 3 min regen, speed & +15% damage for all co-op Wardens.</div><button class="btn btn-primary" data-cook="stew">Cook (2 Sun-Berry)</button></div>
-          <div class="item-card"><div class="item-title">Iron-Wheat Stamina Loaf</div><div class="item-desc">+25 Max Stamina & +38% faster stamina recovery for 3.5 min!</div><button class="btn btn-primary" data-cook="loaf">Bake (1 Wheat / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Ember Blade Oil</div><div class="item-desc">Coats weapons in fire (150s) — detonates oiled foes!</div><button class="btn btn-primary" data-cook="fire_oil">Brew (1 Root / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Frost Blade Oil</div><div class="item-desc">Chills foes & primes devastating Thermal Shatter!</div><button class="btn btn-primary" data-cook="frost_oil">Brew (1 Mint / 12🔥)</button></div>
-          <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil">Brew (1 Herb / 14🔥)</button></div>
-          <div class="item-card"><div class="item-title">Refill Hearth Flasks</div><div class="item-desc">Refills every Warden's healing flasks.</div><button class="btn" data-cook="flask">Brew (2 Herbs / 10🔥)</button></div>
+          <div class="item-card"><div class="item-title">Sun-Berry Hearth Stew</div><div class="item-desc">Full HP + 3 min regen, speed & +15% damage for all co-op Wardens.</div><button class="btn btn-primary" data-cook="stew" ${awayHome ? 'disabled' : ''}>Cook (2 Sun-Berry)</button></div>
+          <div class="item-card"><div class="item-title">Iron-Wheat Stamina Loaf</div><div class="item-desc">+25 Max Stamina & +38% faster stamina recovery for 3.5 min!</div><button class="btn btn-primary" data-cook="loaf" ${awayHome ? 'disabled' : ''}>Bake (1 Wheat / 12🔥)</button></div>
+          <div class="item-card"><div class="item-title">Ember Blade Oil</div><div class="item-desc">Coats weapons in fire (150s) — detonates oiled foes!</div><button class="btn btn-primary" data-cook="fire_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Root / 12🔥)</button></div>
+          <div class="item-card"><div class="item-title">Frost Blade Oil</div><div class="item-desc">Chills foes & primes devastating Thermal Shatter!</div><button class="btn btn-primary" data-cook="frost_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Mint / 12🔥)</button></div>
+          <div class="item-card"><div class="item-title">Storm Blade Oil</div><div class="item-desc">Electrifies strikes — arcs lightning through water!</div><button class="btn btn-primary" data-cook="storm_oil" ${awayHome ? 'disabled' : ''}>Brew (1 Herb / 14🔥)</button></div>
+          <div class="item-card"><div class="item-title">Refill Hearth Flasks</div><div class="item-desc">Refills every Warden's healing flasks.</div><button class="btn" data-cook="flask" ${awayHome ? 'disabled' : ''}>Brew (2 Herbs / 10🔥)</button></div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:2px">
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
@@ -964,14 +982,15 @@ export class GameUI {
             ${seedBrushHtml}
           </div>
           <div style="display:flex;gap:5px">
-            <button class="btn" id="btn-plant-all" style="padding:5px 8px;font-size:11px">Plant All Empty</button>
-            <button class="btn" id="btn-water-all" style="padding:5px 8px;font-size:11px">Water All</button>
-            <button class="btn btn-primary" id="btn-harvest-all" style="padding:5px 8px;font-size:11px">Harvest Ready</button>
+            <button class="btn" id="btn-plant-all" style="padding:5px 8px;font-size:11px" ${awayHome ? 'disabled' : ''}>Plant All Empty</button>
+            <button class="btn" id="btn-water-all" style="padding:5px 8px;font-size:11px" ${awayHome ? 'disabled' : ''}>Water All</button>
+            <button class="btn btn-primary" id="btn-harvest-all" style="padding:5px 8px;font-size:11px" ${awayHome ? 'disabled' : ''}>Harvest Ready</button>
           </div>
         </div>
         <div class="card-grid-2">${plotsHtml}</div>
       `
       );
+      this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-cook]').forEach((b) => {
         b.onclick = () =>
           this.actions.cookRecipe(b.dataset.cook as 'stew' | 'loaf' | 'fire_oil' | 'frost_oil' | 'storm_oil' | 'flask');
@@ -1082,6 +1101,13 @@ export class GameUI {
         return;
       }
 
+      const awayHome = snap.nearOakhaven === false;
+      const awayBanner = awayHome
+        ? `<div class="stat-bar" style="border-color:var(--gold);justify-content:space-between;align-items:center">
+             <span>🏕 Away from Pip’s Pen — pet & switch companions anywhere, or return to Oakhaven for drills & Valley Beast Cups!</span>
+             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px" id="btn-home-ft">Fast Travel to Oakhaven</button>
+           </div>`
+        : '';
       const petCards = snap.pets
         .map((pet) => {
           const meta = PET_META[pet.species];
@@ -1105,18 +1131,18 @@ export class GameUI {
             ${
               pet.unlocked
                 ? `<div style="display:flex;gap:5px;flex-wrap:wrap">
-                    <button class="btn btn-primary" data-pet-cup="${pet.id}:1">🥉 Bronze Cup</button>
-                    <button class="btn" data-pet-cup="${pet.id}:2">🥈 Silver Cup</button>
-                    <button class="btn" data-pet-cup="${pet.id}:3">🥇 Gold Cup</button>
+                    <button class="btn btn-primary" data-pet-cup="${pet.id}:1" ${awayHome ? 'disabled' : ''}>🥉 Bronze Cup</button>
+                    <button class="btn" data-pet-cup="${pet.id}:2" ${awayHome ? 'disabled' : ''}>🥈 Silver Cup</button>
+                    <button class="btn" data-pet-cup="${pet.id}:3" ${awayHome ? 'disabled' : ''}>🥇 Gold Cup</button>
                     <button class="btn" data-pet="${pet.id}:activate">${pet.active ? 'Following ✓' : 'Follow Me'}</button>
                     <button class="btn" data-pet="${pet.id}:station">${pet.stationedAtBase ? 'Guarding ✓' : 'Guard Base'}</button>
                   </div>
                   <div style="display:flex;gap:4px;flex-wrap:wrap">
                     <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:pet">♥ Pet</button>
                     <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:feed">🍓 Feed</button>
-                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_pow">+POW 8🔥</button>
-                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_agi">+AGI 8🔥</button>
-                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_foc">+FOC 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_pow" ${awayHome ? 'disabled' : ''}>+POW 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_agi" ${awayHome ? 'disabled' : ''}>+AGI 8🔥</button>
+                    <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_foc" ${awayHome ? 'disabled' : ''}>+FOC 8🔥</button>
                   </div>`
                 : `<button class="btn btn-primary" data-pet="${pet.id}:adopt">Befriend (35🔥 or Free Cage in Valley)</button>`
             }
@@ -1127,6 +1153,7 @@ export class GameUI {
       wrap(
         "Pip's Hearth-Kin Pen — Bond, Train, Battle & Evolve",
         `
+        ${awayBanner}
         <div class="stat-bar">
           <span>🍓 Sun-Berries: <b>${snap.inventory.sunberry}</b></span>
           <span>🔥 Embers: <b>${snap.inventory.embers}</b></span>
@@ -1135,6 +1162,7 @@ export class GameUI {
         <div class="card-grid-even">${petCards}</div>
       `
       );
+      this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-pet-cup]').forEach((b) => {
         const [petId, tier] = b.dataset.petCup!.split(':');
         b.onclick = () => this.actions.startPetCup(petId, Number(tier) as 1 | 2 | 3);
@@ -1151,6 +1179,13 @@ export class GameUI {
     }
 
     if (snap.modal === 'defense') {
+      const awayHome = snap.nearOakhaven === false;
+      const awayBanner = awayHome
+        ? `<div class="stat-bar" style="border-color:var(--gold);justify-content:space-between;align-items:center">
+             <span>🏕 Away from Oakhaven — return home to build, upgrade, or repair defenses!</span>
+             <button class="btn btn-primary" style="padding:4px 9px;font-size:11px" id="btn-home-ft">Fast Travel to Oakhaven</button>
+           </div>`
+        : '';
       const targetNode =
         snap.defenseNodes.find((n) => n.id === snap.selectedDefenseNodeId) ??
         snap.defenseNodes.find((n) => !n.kind) ??
@@ -1160,6 +1195,7 @@ export class GameUI {
         .map((k) => {
           const d = DEFENSES[k];
           const occupied = Boolean(targetNode.kind);
+          const locked = occupied || awayHome;
           return `<div class="item-card" ${occupied ? 'style="opacity:0.62"' : ''}>
             <div class="item-head-row">
               ${this.portraitHtml(`def_${k}`)}
@@ -1168,7 +1204,7 @@ export class GameUI {
                 <div class="item-desc">${d.desc}</div>
               </div>
             </div>
-            <button class="btn ${occupied ? '' : 'btn-primary'}" data-build="${targetNode.id}:${k}" ${occupied ? 'disabled title="Demolish existing structure first (+75% refund)"' : ''}>${occupied ? 'Post Occupied (Demolish First)' : `Build at ${targetNode.label}`}</button>
+            <button class="btn ${locked ? '' : 'btn-primary'}" data-build="${targetNode.id}:${k}" ${locked ? 'disabled' : ''}>${occupied ? 'Post Occupied (Demolish First)' : `Build at ${targetNode.label}`}</button>
           </div>`;
         })
         .join('');
@@ -1241,6 +1277,7 @@ export class GameUI {
       wrap(
         'Oakhaven Homestead Defenses & Dusk-Tide Siege',
         `
+        ${awayBanner}
         <div class="stat-bar">
           <span>Wood: <b>${snap.inventory.wood}</b></span>
           <span>Iron: <b>${snap.inventory.iron}</b></span>
@@ -1251,14 +1288,15 @@ export class GameUI {
         </div>
         <div class="sticky-action-bar">
           <button class="btn btn-primary" id="btn-start-siege">${snap.story.siegeCleared ? '⚔ Sound Horn — Endless Siege Wave!' : '⚔ Sound Horn — Begin Dusk-Tide Siege!'}</button>
-          <button class="btn" id="btn-repair-def">Repair All (10 Wood)</button>
-          <button class="btn" id="btn-reinforce-def">Fortify Barricades +60% HP (1 Wheat)</button>
+          <button class="btn" id="btn-repair-def" ${awayHome ? 'disabled' : ''}>Repair All (10 Wood)</button>
+          <button class="btn" id="btn-reinforce-def" ${awayHome ? 'disabled' : ''}>Fortify Barricades +60% HP (1 Wheat)</button>
         </div>
         ${blueprintHtml}
         ${manageBuiltHtml}
         <div class="card-grid-2">${buildOptions}</div>
       `
       );
+      this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
       void nodeSummary;
       this.modalRoot.querySelectorAll<HTMLElement>('[data-sel-node]').forEach((b) => {
         b.onclick = () => this.actions.selectDefenseNode(b.dataset.selNode!);
@@ -1278,6 +1316,13 @@ export class GameUI {
     if (snap.modal === 'cards') {
       const m = snap.cardMatch;
       if (!m) {
+        const awayHome = snap.nearOakhaven === false;
+        const awayBanner = awayHome
+          ? `<div class="stat-bar" style="border-color:var(--gold);justify-content:space-between;align-items:center">
+               <span>🏕 Away from Oakhaven — organize your 5-card deck anywhere, or return to Old Orin’s table to duel!</span>
+               <button class="btn btn-primary" style="padding:4px 9px;font-size:11px" id="btn-home-ft">Fast Travel to Oakhaven</button>
+             </div>`
+          : '';
         const uniqueOwned = SIGIL_CARDS.filter((c) => snap.inventory.collectedCards.includes(c.id));
         const collectionHtml = uniqueOwned
           .map((c) => {
@@ -1301,6 +1346,7 @@ export class GameUI {
         wrap(
           'Sigil-Board — Frontier Trading Card Game',
           `
+          ${awayBanner}
           <div class="stat-bar">
             <span>Collected: <b>${uniqueOwned.length}/${SIGIL_CARDS.length}</b></span>
             <span>Deck: <b>${snap.cardDeck.length}/5</b></span>
@@ -1308,15 +1354,16 @@ export class GameUI {
             <span>Rules: Higher Edge · SAME · PLUS · COMBO Cascade · Elemental (+1/-1)</span>
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap">
-            <button class="btn btn-primary" id="cg-ai1">Challenge Old Orin (Novice)</button>
-            <button class="btn btn-primary" id="cg-ai2">Challenge Smith Bram (Adept)</button>
-            <button class="btn btn-primary" id="cg-ai3">Challenge Vesper Echo (Master)</button>
-            <button class="btn" id="cg-2p">Local 2-Player Couch Duel</button>
+            <button class="btn btn-primary" id="cg-ai1" ${awayHome ? 'disabled' : ''}>Challenge Old Orin (Novice)</button>
+            <button class="btn btn-primary" id="cg-ai2" ${awayHome ? 'disabled' : ''}>Challenge Smith Bram (Adept)</button>
+            <button class="btn btn-primary" id="cg-ai3" ${awayHome ? 'disabled' : ''}>Challenge Vesper Echo (Master)</button>
+            <button class="btn" id="cg-2p" ${awayHome ? 'disabled' : ''}>Local 2-Player Couch Duel</button>
           </div>
           <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Your Deck & Slate Collection (Toggle 5 cards or Distill spares!)</h3>
           <div class="card-grid-2">${collectionHtml}</div>
         `
         );
+        this.bind('#btn-home-ft', () => this.actions.fastTravelTo(64, 67.5, 'Oakhaven Outpost'));
         this.bind('#cg-ai1', () => this.actions.startCardMatch('ai', 1));
         this.bind('#cg-ai2', () => this.actions.startCardMatch('ai', 2));
         this.bind('#cg-ai3', () => this.actions.startCardMatch('ai', 3));
@@ -1376,9 +1423,9 @@ export class GameUI {
           <span id="sigil-hover-info" style="color:var(--gold)">· ${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
-          <div class="sigil-hand"><b style="color:#7db0eb">Your Slates</b>${renderHand(0)}</div>
+          <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:#7db0eb">Your Slates</b><div class="sigil-hand-list">${renderHand(0)}</div></div>
           <div class="sigil-board">${cellsHtml}</div>
-          <div class="sigil-hand"><b style="color:#eb6c75">${m.opponentName}</b>${renderHand(1)}</div>
+          <div class="sigil-hand sigil-hand-opp"><b class="sigil-hand-title" style="color:#eb6c75">${m.opponentName}</b><div class="sigil-hand-list">${renderHand(1)}</div></div>
         </div>
         ${
           m.finished

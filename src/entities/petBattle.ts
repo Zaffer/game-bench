@@ -40,6 +40,7 @@ export interface PetBattleState {
   petBurstName: string;
   petHp: number;
   petMaxHp: number;
+  petHpMap: Record<string, number>;
   petAgility: number;
   petFocus: number; // 0..100, Signature Burst costs 35
   petGuarding: boolean;
@@ -67,21 +68,25 @@ const CUP_TIERS: Record<1 | 2 | 3, { name: string; hpBonus: number; powBonus: nu
 export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntity): { embersEarned: number } {
   if (battle.finished || battle.petId === nextPet.id) return { embersEarned: 0 };
   const meta = PET_META[nextPet.species];
-  const hpRatio = Math.max(0.25, battle.petHp / Math.max(1, battle.petMaxHp));
+  // Save outgoing pet's exact HP independently & restore incoming pet's own HP (ZERO shared-HP bug!)
+  battle.petHpMap[battle.petId] = battle.petHp;
   const newMaxHp = 58 + nextPet.level * 14 + Math.round(nextPet.power * 1.4 + nextPet.focus * 0.8);
+  const incomingHp = battle.petHpMap[nextPet.id] !== undefined ? battle.petHpMap[nextPet.id] : newMaxHp;
+  if (incomingHp <= 0) return { embersEarned: 0 };
   battle.petId = nextPet.id;
   battle.petName = nextPet.name;
   battle.petSpecies = nextPet.species;
   battle.petSprite = `pet_${nextPet.species}${nextPet.evolved ? '_apex' : ''}_r_0`;
   battle.petElement = meta.element;
   battle.petElementLabel = PET_ELEMENT_LABEL[meta.element];
-  battle.petBurstName = SPECIES_BURST[nextPet.species].name;
+  battle.petBurstName = nextPet.evolved ? `Apex ${SPECIES_BURST[nextPet.species].name}` : SPECIES_BURST[nextPet.species].name;
   battle.petMaxHp = newMaxHp;
-  battle.petHp = Math.min(newMaxHp, Math.max(12, Math.round(newMaxHp * hpRatio)));
+  battle.petHp = Math.min(newMaxHp, incomingHp);
+  battle.petHpMap[nextPet.id] = battle.petHp;
   battle.petAgility = nextPet.agility;
   battle.petGuarding = false;
   // Tag-Switch consumes the turn (ZERO infinite Focus farming!) — rival immediately takes its telegraphed turn!
-  const lines = [`★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${nextPet.agility})!`];
+  const lines = [`★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, HP ${battle.petHp}/${newMaxHp})!`];
   return resolveRivalAndTurnEnd(battle, nextPet, lines);
 }
 
@@ -129,6 +134,7 @@ export function createPetBattle(pet: PetEntity, cupTier: 1 | 2 | 3 = 1): PetBatt
     petBurstName: pet.evolved ? `Apex ${SPECIES_BURST[pet.species].name}` : SPECIES_BURST[pet.species].name,
     petHp: petMaxHp,
     petMaxHp,
+    petHpMap: { [pet.id]: petMaxHp },
     petAgility: pet.agility,
     petFocus: 50,
     petGuarding: false,
@@ -327,10 +333,23 @@ function resolveRivalAndTurnEnd(
     if (ko) return ko;
   }
 
-  // Telegraph rival's next intent clearly so players can counter strategically!
+  // Reactive Tactical Rival AI: reads player Focus, HP & elemental matchup instead of blind RNG!
+  battle.petHpMap[battle.petId] = battle.petHp;
   battle.turn++;
+  const prevIntent = r.nextIntent;
   const roll = Math.random();
-  r.nextIntent = roll < 0.34 ? 'heavy' : roll < 0.56 ? 'guard' : 'strike';
+  const hasAdvantage = elementalMultiplier(r.element, battle.petElement) > 1.1;
+  const playerLow = battle.petHp < battle.petMaxHp * 0.42;
+  const playerBurstReady = battle.petFocus >= 35;
+  if (playerBurstReady && r.hp < r.maxHp * 0.72 && prevIntent !== 'guard' && roll < 0.52) {
+    r.nextIntent = 'guard';
+  } else if ((playerLow || hasAdvantage) && prevIntent !== 'heavy' && roll < 0.62) {
+    r.nextIntent = 'heavy';
+  } else if (prevIntent === 'guard') {
+    r.nextIntent = roll < 0.55 ? 'heavy' : 'strike';
+  } else {
+    r.nextIntent = roll < 0.34 ? 'heavy' : roll < 0.54 ? 'guard' : 'strike';
+  }
   battle.log = lines.slice(-3);
   return { embersEarned: 0 };
 }

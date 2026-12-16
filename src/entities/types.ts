@@ -169,6 +169,8 @@ export interface EnemyEntity {
   stateTimer: number;
   attackCooldown: number;
   attackType: 'melee' | 'heavy' | 'ranged' | 'aoe' | 'charge' | 'summon' | 'heal' | 'parry_stance' | 'burrow' | 'beam' | 'frost_ring' | 'blink_strike';
+  lastAttackType?: EnemyEntity['attackType'];
+  comboFollowup?: boolean;
   telegraphAngle: number;
   telegraphX: number;
   telegraphY: number;

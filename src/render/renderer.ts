@@ -93,6 +93,7 @@ export class IsoRenderer {
   scale = 2;
   private ambientLeaves: Array<{ x: number; y: number; vx: number; vy: number; color: string; size: number }> = [];
   private fireflies: Array<{ x: number; y: number; phase: number; speed: number }> = [];
+  private lastWeatherTime = 0;
 
   constructor(canvas: HTMLCanvasElement, atlas: SpriteAtlas) {
     this.canvas = canvas;
@@ -333,12 +334,12 @@ export class IsoRenderer {
       const ry = Math.round(h.radius * 7);
       const fade = Math.min(1, h.life / Math.min(1, h.maxLife));
       sctx.save();
-      sctx.globalAlpha = fade * (h.kind === 'steam' ? 0.52 : 0.68);
-      // Crisp Pixel-Art Elemental Ground Hazards (ZERO flat vector ellipses!)
+      sctx.globalAlpha = fade * (h.kind === 'steam' ? 0.48 : h.kind === 'fire' ? 0.44 : 0.62);
+      // Crisp Pixel-Art Elemental Ground Hazards (sleek semi-translucent ground beds so hero/boss silhouettes NEVER get buried!)
       const step = 2;
       const baseCol =
         h.kind === 'fire'
-          ? '#a82d16'
+          ? '#6e1d10'
           : h.kind === 'oil'
             ? '#1b141a'
             : h.kind === 'frost'
@@ -369,26 +370,25 @@ export class IsoRenderer {
         sctx.fillRect(sx - span + jag, sy + dy, Math.max(2, span * 2 - jag), step);
       }
       // Animated pixel details per element
-      const count = Math.max(5, Math.min(12, Math.round(rx * 0.45)));
+      const count = Math.max(4, Math.min(9, Math.round(rx * 0.36)));
       for (let k = 0; k < count; k++) {
         const ang = (k / count) * Math.PI * 2 + (h.x + h.y);
         const rad = ((k * 37) % 100) / 100;
         const px = Math.round(sx + Math.cos(ang) * rx * 0.72 * rad);
         const py = Math.round(sy + Math.sin(ang) * ry * 0.72 * rad);
         if (h.kind === 'fire') {
-          // Layered pixel-art campfire flame tongues (charred crimson rim -> orange body -> bright gold/cream dancing tip!)
-          const sway = Math.round(Math.sin(st.time * 12 + k * 1.9) * 1.6);
-          const fh = 5 + ((k * 3 + Math.floor(st.time * 9)) % 4);
-          sctx.fillStyle = '#a82b1c';
-          sctx.fillRect(px - 2, py - 2, 5, 3);
-          sctx.fillStyle = '#f2721d';
-          sctx.fillRect(px - 1, py - fh, 4, fh);
-          sctx.fillStyle = '#ffe066';
-          sctx.fillRect(px + sway * 0.5, py - fh + 1, 2, Math.max(2, fh - 2));
-          sctx.fillStyle = '#fff9d6';
-          sctx.fillRect(px + Math.round(sway * 0.5), py - Math.max(2, fh - 3), 2, 2);
+          // Sleek tapering translucent pixel flame licks + rising ember motes (ZERO opaque yellow blocks!)
+          const sway = Math.round(Math.sin(st.time * 13 + k * 2.1) * 1.3);
+          const fh = 3 + ((k * 3 + Math.floor(st.time * 10)) % 3);
+          sctx.globalAlpha = fade * 0.78;
+          sctx.fillStyle = '#c43a1a';
+          sctx.fillRect(px - 1, py - 1, 3, 2);
+          sctx.fillStyle = '#f57c20';
+          sctx.fillRect(px - 1, py - fh, 2, fh);
+          sctx.fillStyle = '#ffe67d';
+          sctx.fillRect(px + Math.round(sway * 0.5), py - fh - 1, 1, Math.max(1, fh - 1));
           ectx.fillStyle = '#ff9c2a';
-          ectx.fillRect(px - 1, py - fh + 1, 3, Math.max(2, fh - 1));
+          ectx.fillRect(px, py - fh, 1, Math.max(2, fh - 1));
         } else if (h.kind === 'frost') {
           sctx.fillStyle = hiCol;
           sctx.fillRect(px, py - 3, 2, 4);
@@ -729,6 +729,7 @@ export class IsoRenderer {
 
     const alpha = clamp(st.alpha ?? 1, 0, 1);
     for (const pet of st.pets) {
+      if (st.pvpActive) continue;
       if (!pet.unlocked || (!pet.active && !pet.stationedAtBase)) continue;
       const rx = pet.prevX !== undefined ? lerp(pet.prevX, pet.x, alpha) : pet.x;
       const ry = pet.prevY !== undefined ? lerp(pet.prevY, pet.y, alpha) : pet.y;
@@ -1167,12 +1168,17 @@ export class IsoRenderer {
             : undefined;
 
     if (wep === 'ashblade') {
-      const tipX = handX + Math.cos(ang) * 12;
-      const tipY = handY + Math.sin(ang) * 9 - 4;
-      drawPixelSeg(handX, handY, tipX, tipY, '#e6e2eb', 1, oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : undefined));
-      // Brass crossguard
+      // Heroic diagonal guard carry (tilted cleanly upward-outward instead of a horizontal belly stick!)
+      const idleTilt = pl.state === 'idle' || pl.state === 'move' ? -0.58 * side : 0;
+      const a2 = ang + idleTilt;
+      const hx = sx + side * 6;
+      const hy = sy - 11;
+      const tipX = hx + Math.cos(a2) * 10 + side * 2;
+      const tipY = hy + Math.sin(a2) * 6 - 7;
+      drawPixelSeg(hx, hy, tipX, tipY, '#ece8f2', 1, oilGlow ?? (pl.chargeRatio > 0.3 ? '#ffe27a' : undefined));
+      // Brass crossguard & pommel
       c.fillStyle = '#e5b14c';
-      c.fillRect(Math.round(handX - 1), Math.round(handY - 1), 3, 2);
+      c.fillRect(Math.round(hx - 1), Math.round(hy - 1), 3, 2);
     } else if (wep === 'emberknives') {
       // Sleek slender curved fiery daggers held cleanly downward-forward (ZERO horizontal handlebar outlines!)
       const drawBlade = (bx: number, by: number, dx: number, dy: number) => {
@@ -1285,10 +1291,13 @@ export class IsoRenderer {
 
   private renderWeather(sctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D, st: RenderState): void {
     const { vw, vh } = this;
+    // Frame-rate independent delta time (60Hz / 120Hz / 240Hz identical weather speed!)
+    const wdt = this.lastWeatherTime > 0 ? clamp(st.time - this.lastWeatherTime, 0, 0.05) : 0.016;
+    this.lastWeatherTime = st.time;
     for (const lf of this.ambientLeaves) {
       const speedMult = st.weather === 'rain' ? 4.2 : st.weather === 'ash' ? 1.8 : 1.0;
-      lf.x += lf.vx * 0.016 * speedMult;
-      lf.y += lf.vy * 0.016 * speedMult;
+      lf.x += lf.vx * wdt * speedMult;
+      lf.y += lf.vy * wdt * speedMult;
       if (lf.x < -8) lf.x = vw + 8;
       if (lf.y > vh + 8) {
         lf.y = -8;
@@ -1477,8 +1486,14 @@ export class IsoRenderer {
       ctx.stroke();
     }
 
-    // A. Crisp NPC Nameplates (only when close — zero fuzzy upscaled pixels!)
+    // A. Crisp NPC Nameplates (only when close & never colliding with top-left/top-right HUD cards!)
     const npcBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const hudFrameL = Math.max(0, (cw - 1840 * dpr) * 0.5);
+    const hudFrameR = cw - hudFrameL;
+    const topLeftHudW = hudFrameL + (st.players.length > 1 ? 248 : 222) * dpr;
+    const topLeftHudH = (st.players.length > 1 ? 232 : 146) * dpr;
+    const topRightHudW = 258 * dpr;
+    const topRightHudH = 118 * dpr;
     if (p0) {
       ctx.font = `700 ${Math.round(11 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
@@ -1490,6 +1505,9 @@ export class IsoRenderer {
         if (nx < 30 || nx > cw - 30 || ny < 30 || ny > ch - 30) continue;
         const tw = ctx.measureText(npc.name).width + 12 * dpr;
         const th = 17 * dpr;
+        // Skip nameplate if it would sit behind the top-left player card or top-right quick-action bar!
+        if (nx - tw * 0.5 < topLeftHudW && ny - th * 0.5 < topLeftHudH) continue;
+        if (nx + tw * 0.5 > hudFrameR - topRightHudW && ny - th * 0.5 < topRightHudH) continue;
         npcBoxes.push({ x: nx, y: ny, w: tw, h: th });
         ctx.fillStyle = 'rgba(18, 14, 23, 0.84)';
         ctx.fillRect(nx - tw / 2, ny - th / 2, tw, th);
@@ -1501,7 +1519,7 @@ export class IsoRenderer {
       }
     }
 
-    // B. True Outer-Rim Compass Chevrons (hug viewport border — suppressed on narrow phones during top toasts!)
+    // B. True Outer-Rim Compass Chevrons (clamped to centered 1840px ergonomic frame on Ultrawide & outer rim on Desktop/Mobile!)
     if (!st.pvpActive && !(isNarrow && st.hasActiveToast)) {
       const shortLabels: Record<string, string> = {
         mill: 'MILL',
@@ -1513,10 +1531,7 @@ export class IsoRenderer {
       const padX = (isNarrow ? 12 : 22) * dpr;
       const padTop = (isNarrow ? 116 : 22) * dpr;
       const padBot = (isNarrow ? 228 : 78) * dpr;
-      const topLeftHudW = (st.players.length > 1 ? 248 : 222) * dpr;
-      const topLeftHudH = (st.players.length > 1 ? 232 : 146) * dpr;
-      const topRightHudW = 258 * dpr;
-      const topRightHudH = 118 * dpr;
+      const frameW = Math.max(120, hudFrameR - hudFrameL);
       const topCenterHalf = (st.hasActiveToast ? 320 : 230) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;
       const topCenterR = cw * 0.5 + topCenterHalf;
@@ -1533,7 +1548,7 @@ export class IsoRenderer {
         const dy = sy - ch * 0.5;
         const angle = Math.atan2(dy, dx);
         const arrow = arrows[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
-        const halfW = Math.max(40, cw * 0.5 - padX);
+        const halfW = Math.max(40, frameW * 0.5 - padX);
         const halfH = Math.max(40, (ch - padTop - padBot) * 0.5);
         const cyMid = padTop + halfH;
         const tx = Math.abs(dx) > 0.001 ? halfW / Math.abs(dx) : 1e6;
@@ -1552,14 +1567,14 @@ export class IsoRenderer {
         ctx.textAlign = 'center';
         const tw = ctx.measureText(txt).width + 12 * dpr;
         const th = 18 * dpr;
-        bx = clamp(bx, tw * 0.5 + 8 * dpr, cw - tw * 0.5 - 8 * dpr);
+        bx = clamp(bx, hudFrameL + tw * 0.5 + 8 * dpr, hudFrameR - tw * 0.5 - 8 * dpr);
         by = clamp(by, padTop, ch - padBot);
 
         // Route cleanly around top-left player cards, top-center boss/toast bar & top-right quick buttons!
         if (bx - tw * 0.5 < topLeftHudW && by - th * 0.5 < topLeftHudH) {
           by = Math.max(by, topLeftHudH + th * 0.7);
         }
-        if (bx + tw * 0.5 > cw - topRightHudW && by - th * 0.5 < topRightHudH) {
+        if (bx + tw * 0.5 > hudFrameR - topRightHudW && by - th * 0.5 < topRightHudH) {
           by = Math.max(by, topRightHudH + th * 0.7);
         }
         if (!isNarrow && bx > topCenterL && bx < topCenterR && by < topCenterH) {
