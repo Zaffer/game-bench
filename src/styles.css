@@ -308,7 +308,7 @@ body,
   font-weight: 700;
   border-radius: 3px;
   text-align: center;
-  max-width: min(410px, 100%);
+  max-width: min(540px, 100%);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
 }
 
@@ -343,6 +343,9 @@ body,
   padding: 3px 9px;
   border-radius: 3px;
   white-space: nowrap;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
   pointer-events: none;
 }
@@ -1242,10 +1245,10 @@ body.colorblind-mode .sigil-cell.owner-1 {
 }
 .touch-action-arc {
   position: fixed;
-  right: max(14px, env(safe-area-inset-right));
+  right: max(12px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
-  width: 178px;
-  height: 168px;
+  width: 194px;
+  height: 184px;
   pointer-events: none;
 }
 .touch-action-arc .touch-btn {
@@ -1253,11 +1256,11 @@ body.colorblind-mode .sigil-cell.owner-1 {
   pointer-events: auto;
 }
 .arc-atk { right: 2px; bottom: 0; }
-.arc-dash { right: 76px; bottom: 4px; }
-.arc-parry { right: 66px; bottom: 62px; }
-.arc-skill { right: 6px; bottom: 76px; }
-.arc-heavy { right: 58px; bottom: 120px; }
-.arc-act { right: 114px; bottom: 116px; }
+.arc-dash { right: 80px; bottom: 4px; }
+.arc-parry { right: 72px; bottom: 66px; }
+.arc-skill { right: 6px; bottom: 82px; }
+.arc-heavy { right: 64px; bottom: 128px; }
+.arc-act { right: 124px; bottom: 122px; }
 .touch-btn {
   width: 48px;
   height: 48px;

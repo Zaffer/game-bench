@@ -872,9 +872,13 @@ function hitPlayersAndPropsInRadius(
   el: ElementType,
   hitIds?: Set<string>
 ): void {
-  // Smash Oil Barrels, Supply Crates & Cracked Secret Boulders (Tunic/BotW Heavy-Break Secrets!)
+  // Smash Oil Barrels, Supply Crates, Cracked Secret Boulders & Ignite Barrow Braziers with Fire Heavies/Skills!
   for (let i = ctx.props.length - 1; i >= 0; i--) {
     const pr = ctx.props[i];
+    if (el === 'fire' && pr.interactable === 'brazier' && !pr.activated && dist(cx, cy, pr.x, pr.y) <= radius + 0.85) {
+      ctx.onBrazierIgnited?.(pr.id);
+      continue;
+    }
     const isSecretWall = Boolean(pr.tag?.startsWith('secret_wall') && dmg >= 34);
     if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate' && !isSecretWall) continue;
     if (dist(cx, cy, pr.x, pr.y) <= radius + 0.55) {
@@ -1678,18 +1682,27 @@ export function damageEnemy(
     return;
   }
 
-  // Host-Authoritative Co-op Elemental Synergy (requires 2 distinct players + 2.5s per-enemy cooldown so wet-farming is impossible!)
+  // Host-Authoritative Symmetric Co-op Elemental Synergy ("Hearth-Link" tether arc + resonant chord + Chronicle tracker!)
   if (ctx.players.length > 1 && attacker && el !== 'none') {
     const differentActor = e.lastElementApplierId && e.lastElementApplierId !== attacker.id;
-    if (
-      differentActor &&
-      (e.synergyCooldown ?? 0) <= 0 &&
-      ((el === 'fire' && e.status.oiled > 0) || (el === 'lightning' && e.status.wet > 0) || (el === 'fire' && e.status.frosted > 0))
-    ) {
+    const isSynergyPair =
+      (el === 'fire' && e.status.oiled > 0) ||
+      (el === 'oil' && e.status.burning > 0) ||
+      (el === 'lightning' && e.status.wet > 0) ||
+      (el === 'water' && e.status.shocked > 0) ||
+      (el === 'fire' && e.status.frosted > 0) ||
+      (el === 'frost' && e.status.burning > 0);
+    if (differentActor && (e.synergyCooldown ?? 0) <= 0 && isSynergyPair) {
       e.synergyCooldown = 2.5;
-      ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.1 });
+      ctx.story.coopSynergiesCount = (ctx.story.coopSynergiesCount ?? 0) + 1;
+      ctx.texts.push({ x: e.x, y: e.y - 1.15, text: '★ CO-OP SYNERGY! +8🔥', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.12 });
       ctx.inventory.embers += 8;
       for (const pl of ctx.players) pl.energy = Math.min(100, pl.energy + 18);
+      const primerPartner = ctx.players.find((pl) => pl.id === e.lastElementApplierId && pl.state !== 'downed');
+      if (primerPartner) {
+        ctx.chem.lightningArcs?.push({ x1: primerPartner.x, y1: primerPartner.y, x2: attacker.x, y2: attacker.y, color: '#ffe27a', life: 0.32, maxLife: 0.32 });
+      }
+      ctx.audio.playQuestChime();
       ctx.onNetSynergy?.(e.x, e.y);
     }
     e.lastElementApplierId = attacker.id;

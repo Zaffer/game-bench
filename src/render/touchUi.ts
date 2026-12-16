@@ -28,12 +28,15 @@ export class TouchOverlay {
   }
 
   syncVisibility(showGameplayControls: boolean): void {
-    // Strictly show touch controls ONLY when genuinely using touch input OR on small coarse-pointer phones!
+    // Strictly show touch controls ONLY when genuinely using touch input OR on small coarse-pointer phones (and NEVER when using a Bluetooth/Backbone gamepad!)
     const isCoarsePhone =
       window.matchMedia &&
       window.matchMedia('(pointer: coarse)').matches &&
       window.innerWidth <= 920;
-    const shouldShow = showGameplayControls && (this.input.activeDevice === 'touch' || isCoarsePhone);
+    const shouldShow =
+      showGameplayControls &&
+      this.input.activeDevice !== 'gamepad' &&
+      (this.input.activeDevice === 'touch' || isCoarsePhone);
 
     this.appEl.classList.toggle('touch-active', shouldShow);
 
@@ -50,8 +53,13 @@ export class TouchOverlay {
       this.pingBtn = null;
       this.atkBtn = null;
       this.lastHudKey = '';
+      if (this.clearAimTimer !== null) {
+        window.clearTimeout(this.clearAimTimer);
+        this.clearAimTimer = null;
+      }
       this.input.touch.moveX = 0;
       this.input.touch.moveY = 0;
+      this.input.touch.aiming = false;
       this.input.touch.attackHeld = false;
     }
   }
@@ -190,6 +198,9 @@ export class TouchOverlay {
         draggedAim = false;
         firedOnTouchStart = false;
         this.input.activeDevice = 'touch';
+        if (act === 'parry' || act === 'skill' || act === 'heavy' || act === 'attack') {
+          navigator.vibrate?.(10);
+        }
         if (act === 'attack') {
           if (!this.isRanged) {
             // Instant 0ms melee attack responsiveness + hold-to-charge on touchstart!

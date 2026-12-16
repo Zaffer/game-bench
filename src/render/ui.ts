@@ -630,9 +630,10 @@ export class GameUI {
       const suppressTopCrowd = centerItems.length >= 2 && snap.interactPill && snap.interactPill.y < 146;
       if (snap.interactPill && !suppressTopCrowd) {
         pillEl.hidden = false;
-        pillEl.style.left = `${Math.round(Math.max(96, Math.min(window.innerWidth - 96, snap.interactPill.x)))}px`;
-        pillEl.style.top = `${Math.round(Math.max(safeMinY, Math.min(window.innerHeight - 90, snap.interactPill.y)))}px`;
         pillEl.textContent = snap.interactPill.text;
+        const estHalfW = Math.min(window.innerWidth * 0.46, Math.max(96, snap.interactPill.text.length * 3.7 + 20));
+        pillEl.style.left = `${Math.round(Math.max(estHalfW + 8, Math.min(window.innerWidth - estHalfW - 8, snap.interactPill.x)))}px`;
+        pillEl.style.top = `${Math.round(Math.max(safeMinY, Math.min(window.innerHeight - 90, snap.interactPill.y)))}px`;
       } else {
         pillEl.hidden = true;
       }
@@ -2001,6 +2002,7 @@ export class GameUI {
             <span>Anomalies Restored: <b>${getResolvedAnomalyCount(snap.story)}/3</b></span>
             <span>Perfect Parries: <b>${snap.story.parriesCount ?? 0}</b></span>
             <span>Shadow-Steps: <b>${snap.story.shadowStepsCount ?? 0}</b></span>
+            ${(snap.story.coopSynergiesCount ?? 0) > 0 ? `<span>Co-op Synergies: <b>${snap.story.coopSynergiesCount}</b></span>` : ''}
             <span>Secrets Found: <b>${secretsFound}/3</b></span>
             <span>Sigil Slates: <b>${new Set(snap.inventory.collectedCards).size}/${SIGIL_CARDS.length}</b></span>
             <span>Clear Time: <b>${Math.floor((snap.story.playSeconds ?? 0) / 60)}m ${String(Math.floor((snap.story.playSeconds ?? 0) % 60)).padStart(2, '0')}s</b></span>
@@ -2331,13 +2333,13 @@ export class GameUI {
     ctx.textAlign = 'center';
     ctx.fillText('N', cx, cy - 20);
 
-    // Labeled Crucible Stone Ring on Map!
+    // Labeled Crucible Stone Ring on Map (nudged slightly above center so it never crowds Compass Rose!)
     ctx.font = 'bold 9px Trebuchet MS, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#18100d';
-    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s + 1, CRUCIBLE_CENTER.y * s + 4);
+    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s + 1, CRUCIBLE_CENTER.y * s - 8);
     ctx.fillStyle = '#ffe27a';
-    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s, CRUCIBLE_CENTER.y * s + 3);
+    ctx.fillText('Crucible Ring', CRUCIBLE_CENTER.x * s, CRUCIBLE_CENTER.y * s - 9);
 
     for (const lm of snap.landmarks) {
       const lx = lm.x * s;
@@ -2372,7 +2374,7 @@ export class GameUI {
       const pinText = lmCharted || lm.id === 'oakhaven' ? lm.name : `${lm.name} (Plume)`;
       ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10.5px Trebuchet MS, sans-serif' : 'bold 10.5px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';
-      const halfW = ctx.measureText(pinText).width * 0.5 + 4;
+      const halfW = ctx.measureText(pinText).width * 0.5 + 8;
       const labelX = Math.max(halfW, Math.min(W - halfW, lx));
       ctx.fillStyle = '#18100d';
       ctx.fillText(pinText, labelX + 1, labelY + 1);

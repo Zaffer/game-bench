@@ -473,5 +473,6 @@ export interface StoryState {
   petCupsWon?: number[];
   parriesCount?: number;
   shadowStepsCount?: number;
+  coopSynergiesCount?: number;
   playSeconds?: number;
 }

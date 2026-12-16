@@ -64,6 +64,7 @@ export interface CardMatchState {
   selectedHandIdx: number;
   mode: 'ai' | 'local2p' | 'online_pvp';
   localSide?: 0 | 1;
+  awaitingDeckSync?: boolean;
   difficulty: 1 | 2 | 3;
   opponentName: string;
   lastComboText: string;

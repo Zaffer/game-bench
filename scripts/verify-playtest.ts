@@ -166,7 +166,7 @@ try {
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(110);
+  await page.waitForTimeout(175);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
   await page.screenshot({ path: join(OUT_DIR, '09_pvp.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 93 });

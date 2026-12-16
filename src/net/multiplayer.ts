@@ -141,6 +141,8 @@ export type NetCombatPacket = {
     | 'revive'
     | 'parry_stagger'
     | 'client_prop_hit'
+    | 'client_hazard'
+    | 'client_homestead'
     | 'reflect_proj'
     | 'party_buff'
     | 'card_invite'

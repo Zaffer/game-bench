@@ -164,7 +164,12 @@ export class InputManager {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouse.left = false;
+      this.mouse.leftShift = false;
       this.mouse.right = false;
+      this.touch.moveX = 0;
+      this.touch.moveY = 0;
+      this.touch.aiming = false;
+      this.touch.attackHeld = false;
     });
 
     this.canvas.addEventListener('mousemove', (e) => {

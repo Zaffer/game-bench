@@ -31,6 +31,7 @@ export interface ChemistryContext {
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onSecretBroken?: (x: number, y: number, propId: string) => void;
   onPropRemoved?: (propId: string) => void;
+  onNetHazard?: (x: number, y: number, radius: number, kind: SurfaceHazard['kind'], life: number, team: number) => void;
   damageEnemy: (
     e: EnemyEntity,
     dmg: number,
@@ -56,6 +57,9 @@ export function spawnHazard(
   life: number,
   team = -1
 ): SurfaceHazard {
+  if (team >= 0 && ctx.onNetHazard) {
+    ctx.onNetHazard(x, y, radius, kind, life, team);
+  }
   // Complete symmetric cross-element reaction matrix against existing overlapping hazards!
   if (kind === 'fire') {
     for (const h of ctx.hazards) {

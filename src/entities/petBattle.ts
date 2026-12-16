@@ -262,6 +262,32 @@ export function executePetBattleMove(
         r.hp = Math.max(0, r.hp - burnDmg);
         battle.rivalBurn--;
         lines.push(`🔥 ${r.name} takes ${burnDmg} Burn damage!`);
+        if (r.hp <= 0) {
+          const cupReward = battle.cupTier === 3 ? 50 : battle.cupTier === 2 ? 32 : 20;
+          const cupXp = battle.cupTier === 3 ? 85 : battle.cupTier === 2 ? 55 : 35;
+          const activeFighter = benchPets.find((p) => p.id === battle.petId) ?? pet;
+          if (battle.bout < battle.totalBouts) {
+            battle.awaitingNextBout = true;
+            grantPetXp(activeFighter, Math.round(cupXp * 0.5), 6);
+            battle.log = [...lines, `★ BOUT ${battle.bout}/${battle.totalBouts} CLEARED! Advance to the next Cup Challenger!`];
+            return { embersEarned: 8 };
+          }
+          battle.finished = true;
+          battle.won = true;
+          const evolved = grantPetXp(activeFighter, cupXp, 14);
+          for (const ally of benchPets) {
+            if (ally.id !== activeFighter.id && battle.participatedPetIds?.includes(ally.id)) {
+              grantPetXp(ally, Math.round(cupXp * 0.65), 8);
+              ally.drillsThisLevel = 0;
+            }
+          }
+          battle.rewardSummary =
+            evolved && activeFighter.evolved
+              ? `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${activeFighter.name} EVOLVED into ${PET_META[activeFighter.species].apexTitle}! (+${cupReward}🔥)`
+              : `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${activeFighter.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
+          battle.log = [...lines, battle.rewardSummary];
+          return { embersEarned: cupReward };
+        }
       }
       if ((battle.rivalDrench ?? 0) > 0) battle.rivalDrench = Math.max(0, (battle.rivalDrench ?? 0) - 1);
       if ((battle.rivalShock ?? 0) > 0) battle.rivalShock = Math.max(0, (battle.rivalShock ?? 0) - 1);

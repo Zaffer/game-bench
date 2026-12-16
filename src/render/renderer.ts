@@ -53,6 +53,7 @@ export interface RenderState {
   activeRiftMutators?: string[];
   weaponUpgrades?: Record<string, number>;
   hearthLevel?: number;
+  readLoreTags?: Set<string>;
   alpha?: number;
   currentBiome: string;
   cameraX: number;
@@ -757,6 +758,16 @@ export class IsoRenderer {
             em.fillStyle = '#ffe27a';
             em.fillRect(sparkX2, sparkY2, 2, 2);
           }
+          // Unread Lore Stone bobbing cyan rune mote (dims once read — diegetic exploration tracker!)
+          if (pr.kind === 'lorestone' && pr.tag && !st.readLoreTags?.has(pr.tag)) {
+            const bob = Math.round(Math.sin(st.time * 3.2 + pr.x) * 2.5);
+            const my = sy - 27 + bob;
+            c.fillStyle = '#8ad8ff';
+            c.fillRect(sx - 1, my - 2, 3, 5);
+            c.fillRect(sx - 2, my - 1, 5, 3);
+            em.fillStyle = '#c2f0ff';
+            em.fillRect(sx - 1, my - 1, 3, 3);
+          }
           // Post-Anomaly Visual World Transformation: Thornwatch Bastion banners switch to radiant Oakhaven Gold once reclaimed!
           if (pr.kind === 'banner' && st.story.thornwatchReclaimed && pr.x > 80 && pr.y < 52) {
             c.fillStyle = '#e8b84b';
@@ -896,6 +907,48 @@ export class IsoRenderer {
             },
           });
         }
+      }
+    }
+
+    // Oakhaven Hearthfire Tier 2 & 3 Visual Town Progression: Festive Golden Lantern Garlands strung across the plaza!
+    if ((st.hearthLevel ?? 1) >= 2 && dist(st.cameraX, st.cameraY, 64, 64) < 22) {
+      const garlands: Array<[number, number, number, number]> = [
+        [58.5, 61.8, 63.6, 61.5],
+        [64.4, 61.5, 69.2, 61.8],
+      ];
+      if ((st.hearthLevel ?? 1) >= 3) {
+        garlands.push([59.2, 66.8, 63.8, 67.6], [64.2, 67.6, 68.8, 66.8]);
+      }
+      for (const [x1, y1, x2, y2] of garlands) {
+        const p1 = worldToIso(x1, y1);
+        const p2 = worldToIso(x2, y2);
+        const sx1 = Math.round(p1.x + ox);
+        const sy1 = Math.round(p1.y + oy - 26);
+        const sx2 = Math.round(p2.x + ox);
+        const sy2 = Math.round(p2.y + oy - 26);
+        if (!isOnScreen((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5, 90)) continue;
+        drawList.push({
+          depth: Math.max(x1 + y1, x2 + y2) + 0.5,
+          draw: (c, em) => {
+            c.strokeStyle = 'rgba(72, 50, 38, 0.72)';
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(sx1, sy1);
+            c.quadraticCurveTo((sx1 + sx2) * 0.5, (sy1 + sy2) * 0.5 + 8, sx2, sy2);
+            c.stroke();
+            for (let k = 1; k <= 4; k++) {
+              const t = k / 5;
+              const inv = 1 - t;
+              const bx = Math.round(inv * inv * sx1 + 2 * inv * t * ((sx1 + sx2) * 0.5) + t * t * sx2);
+              const by = Math.round(inv * inv * sy1 + 2 * inv * t * ((sy1 + sy2) * 0.5 + 8) + t * t * sy2);
+              const glow = Math.sin(st.time * 4.2 + k * 1.4 + x1) > -0.2 ? '#ffe68c' : '#ffad42';
+              c.fillStyle = glow;
+              c.fillRect(bx - 1, by, 3, 3);
+              em.fillStyle = glow;
+              em.fillRect(bx - 1, by, 3, 3);
+            }
+          },
+        });
       }
     }
 
@@ -1897,7 +1950,8 @@ export class IsoRenderer {
     const scaleY = (ch * zoom) / this.vh;
     const offX = (cw - cw * zoom) * 0.5;
     const offY = (ch - ch * zoom) * 0.5;
-    const dpr = window.devicePixelRatio || 1;
+    // Match resize() backing-store cap (max 2) so 3x Retina phones NEVER mis-scale canvas native overlays!
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const isNarrow = window.innerWidth <= 720;
     const toScreenX = (vx: number) => offX + vx * scaleX;
     const toScreenY = (vy: number) => offY + vy * scaleY;
@@ -2106,11 +2160,35 @@ export class IsoRenderer {
           drawEdgeBadge(lm.x, lm.y, st.colorblindMode ? cbColor[lm.id] ?? '#ffe27a' : lm.smokeColor, shortLabels[lm.id] ?? 'WAY');
         }
       }
-      // Off-screen Online WebRTC Co-op Teammate directional compass chevrons (for separate-screen exploration!)
+      // Off-screen Co-op Teammate directional compass chevrons (with pulsing rose-gold ♥ DOWN beacon!)
       for (const rp of st.players) {
-        if (rp.isRemote && rp.team === (p0?.team ?? 0)) {
-          drawEdgeBadge(rp.x, rp.y, rp.state === 'downed' ? '#ff645c' : '#7db0eb', rp.state === 'downed' ? 'REVIVE!' : rp.name.slice(0, 10));
+        if ((rp.isRemote || rp.state === 'downed') && rp.slot !== (p0?.slot ?? 0) && rp.team === (p0?.team ?? 0)) {
+          const downCol = Math.sin(st.time * 10) > 0 ? '#ff645c' : '#ffe27a';
+          drawEdgeBadge(rp.x, rp.y, rp.state === 'downed' ? downCol : '#7db0eb', rp.state === 'downed' ? `♥ P${rp.slot + 1} DOWN!` : rp.name.slice(0, 10));
         }
+      }
+    }
+
+    // B1b. On-Screen Pulsing Revive Beacon above any downed Co-op Buddy!
+    if (st.players.length > 1) {
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${Math.round(10 * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      for (const dp of st.players) {
+        if (dp.state !== 'downed') continue;
+        const pp = worldToIso(dp.x, dp.y);
+        const dx = toScreenX(pp.x + ox);
+        const dy = toScreenY(pp.y + oy - 36 - Math.sin(st.time * 8) * 3);
+        if (dx < 20 || dx > cw - 20 || dy < 36 || dy > ch - 36) continue;
+        const lbl = `♥ P${dp.slot + 1} · REVIVE [E]`;
+        const tw = ctx.measureText(lbl).width + 10 * dpr;
+        const th = 16 * dpr;
+        ctx.fillStyle = 'rgba(28, 12, 20, 0.9)';
+        ctx.fillRect(dx - tw / 2, dy - th / 2, tw, th);
+        ctx.strokeStyle = Math.sin(st.time * 10) > 0 ? '#ff645c' : '#ffe27a';
+        ctx.lineWidth = Math.max(1.2, 1.4 * dpr);
+        ctx.strokeRect(dx - tw / 2, dy - th / 2, tw, th);
+        ctx.fillStyle = '#ffe6c7';
+        ctx.fillText(lbl, dx, dy + 0.5 * dpr);
       }
     }
 

@@ -61,7 +61,7 @@ Chapter I is open-ended and non-linear (no fetch-quest checklist):
 ### How to Detect Main Story Completion
 When Chapter I is completed, **three explicit signals** fire simultaneously:
 1. `window.KINDLEFELL.getState().storyCompleted === true` (and `endingChoice` is `'rekindle'` or `'cinder_crown'`).
-2. The DOM element `#story-complete-banner` becomes visible (`hidden === false`, `data-story-completed="true"`) displaying **"CHAPTER I COMPLETE — KINDLEFELL"**.
+2. The DOM element `#story-complete-banner` immediately sets `data-story-completed="true"` and becomes visible (`hidden === false`) once the Ending Chronicle modal is closed, displaying **"★ CHAPTER I COMPLETE — GOLDEN HEARTH RESTORED (ENDGAME)"** (or **"★ CHAPTER I COMPLETE — CINDER-CROWN CLAIMED (ENDGAME)"**).
 3. A `CustomEvent('kindlefell:story-complete', { detail: { endingChoice } })` is dispatched on `window`.
 
 Afterward, you can continue seamlessly in the **Endgame**:

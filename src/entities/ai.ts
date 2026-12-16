@@ -629,6 +629,16 @@ function steerWithWallAvoidance(
         sepY += ((e.y - h.y) / d) * 2.2;
       }
     }
+    // Non-fire-immune enemies softly steer around molten magma tiles instead of wading straight through lava!
+    const fireImmune = e.kind === 'boss_vesper' || e.kind === 'cinder_golem' || e.kind === 'acolyte';
+    if (!fireImmune) {
+      const probeX = Math.floor(e.x + dir.x * 0.9);
+      const probeY = Math.floor(e.y + dir.y * 0.9);
+      if (probeX >= 0 && probeY >= 0 && probeX < WORLD_SIZE && probeY < WORLD_SIZE && ctx.tiles[probeY * WORLD_SIZE + probeX] === 'magma') {
+        sepX += -dir.y * e.flankSide * 2.4 - dir.x * 1.4;
+        sepY += dir.x * e.flankSide * 2.4 - dir.y * 1.4;
+      }
+    }
   }
 
   dir = normalize(dir.x + sepX, dir.y + sepY);
@@ -861,7 +871,7 @@ function updateBespokeBossAI(
   if (e.phase === 1 && e.hp <= e.maxHp * 0.55) {
     e.phase = 2;
     ctx.audio.playBossPhaseSting();
-    ctx.audio.playElement('explosion');
+    ctx.audio.playElement('explosion', stereoPan(ctx, e.x, e.y));
     ctx.onCameraShake(9.5);
     ctx.onHitstop(0.085);
     spawnBurstParticles(ctx.particles, e.x, e.y, e.kind === 'boss_revenant' ? '#b0dbf5' : '#ff9c2a', 28, 4.5, true);
@@ -989,7 +999,7 @@ function updateBespokeBossAI(
         executeEnemyStrike(ctx, e);
       } else if (e.kind === 'boss_vaelen' && e.attackType === 'summon') {
         // Vaelen unleashes a directional 3-wave crimson shockwave fan along his EXACT telegraphed angle!
-        ctx.audio.playElement('fire');
+        ctx.audio.playElement('fire', stereoPan(ctx, e.x, e.y));
         const base = e.telegraphAngle;
         for (const off of [-0.36, 0, 0.36]) {
           const a = base + off;
@@ -1250,7 +1260,7 @@ function updatePvpBotAI(
         // Interruptible Crucible Champion Hearth Flask (1 per round!)
         const heal = Math.round(e.maxHp * 0.34);
         e.hp = Math.min(e.maxHp, e.hp + heal);
-        ctx.audio.playPetHappy();
+        ctx.audio.playFlaskDrink(stereoPan(ctx, e.x, e.y));
         spawnBurstParticles(ctx.particles, e.x, e.y, '#93ba6a', 12, 2.0, true);
         ctx.texts.push({ x: e.x, y: e.y - 0.85, text: `+${heal} FLASK`, color: '#93ba6a', life: 0.85, maxLife: 0.85, scale: 0.95 });
       } else if (e.attackType === 'parry_stance') {

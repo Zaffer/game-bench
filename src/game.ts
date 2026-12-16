@@ -82,7 +82,7 @@ import {
   type CombatContext,
 } from './systems/combat';
 import { setupPvpPositions, spawnPvpChampion, type PvpMatchState } from './systems/pvp';
-import { spawnHazard, updateHazards, type ChemistryContext } from './world/elements';
+import { spawnHazard, triggerBlazeExplosion, updateHazards, type ChemistryContext } from './world/elements';
 import { buildNavGrid, findGridPath, type Waypoint } from './world/pathfinding';
 import { createInitialStory, getDiegeticHint, getResolvedAnomalyCount } from './world/story';
 import {
@@ -191,6 +191,7 @@ export class KindlefellGame {
   private prevCameraY = 65;
   private renderAlpha = 1;
   private cameraZoom = 1;
+  private killcamTimer = 0;
   private shakeMag = 0;
   private decals: Array<{ x: number; y: number; kind: 'scorch' | 'frost'; life: number; maxLife: number }> = [];
   private activeRiftBoons: string[] = [];
@@ -442,11 +443,13 @@ export class KindlefellGame {
         } else if (pkt.type === 'client_rift' && this.net.isHost) {
           this.launchAshenRift();
         } else if (pkt.type === 'client_prop_hit' && this.net.isHost) {
-          // Host-Authoritative Destructibles & Chemistry Sync (oilbarrels, crates & secret walls smashed by WebRTC Clients!)
+          // Host-Authoritative Destructibles & Chemistry Sync (preserves Client team for PvP & supports Heavy Oil-Keg launch!)
           const idx = this.world.props.findIndex((x) => x.id === pkt.targetId);
           if (idx >= 0) {
             const pr = this.world.props[idx];
             const el = (pkt.element as ElementType) || 'none';
+            const sender = this.players.find((pl) => pl.id === peerId);
+            const team = sender?.team ?? 0;
             const isSecret = Boolean(pr.tag?.startsWith('secret_wall') && pkt.damage >= 34);
             if (pr.kind === 'oilbarrel' || pr.kind === 'crate' || isSecret) {
               this.world.props.splice(idx, 1);
@@ -456,16 +459,86 @@ export class KindlefellGame {
                 cctx.onSecretBroken?.(pr.x, pr.y, pr.id);
               } else if (pr.kind === 'oilbarrel') {
                 if (el === 'fire' || el === 'lightning') {
-                  spawnHazard(cctx.chem, pr.x, pr.y, 2.4, 'oil', 2, 0);
-                  spawnHazard(cctx.chem, pr.x, pr.y, 2.2, 'fire', 3, 0);
+                  triggerBlazeExplosion(cctx.chem, pr.x, pr.y, 3.1, team);
+                } else if (pkt.damage >= 34) {
+                  const dir = normalize(pr.x - pkt.x || 1, pr.y - pkt.y || 0);
+                  this.projectiles.push({
+                    id: `cpr_${this.lootSeq++}`,
+                    x: pr.x + dir.x * 0.4,
+                    y: pr.y + dir.y * 0.4,
+                    vx: dir.x * 11.2,
+                    vy: dir.y * 11.2,
+                    radius: 0.56,
+                    damage: 34,
+                    poiseDamage: 52,
+                    element: 'oil',
+                    team,
+                    ownerId: peerId,
+                    life: 0.72,
+                    maxLife: 0.72,
+                    color: '#c48f5a',
+                    pierce: 0,
+                    reflectable: false,
+                    isOilKeg: true,
+                    hitIds: new Set(),
+                  });
+                  this.texts.push({ x: pr.x, y: pr.y - 0.6, text: 'KEG LAUNCHED!', color: '#ffe07d', life: 0.85, maxLife: 0.85, scale: 1.05 });
                 } else {
-                  spawnHazard(cctx.chem, pr.x, pr.y, 2.4, 'oil', 12, 0);
+                  spawnHazard(cctx.chem, pr.x, pr.y, 2.4, 'oil', 12, team);
                 }
               } else {
                 cctx.onCrateBroken(pr.x, pr.y);
               }
             }
           }
+        } else if (pkt.type === 'client_hazard' && this.net.isHost) {
+          const sender = this.players.find((pl) => pl.id === peerId);
+          const team = sender?.team ?? 0;
+          const validKinds = new Set(['fire', 'oil', 'water', 'frost', 'thorns', 'steam']);
+          const hKind = validKinds.has(pkt.action ?? '') ? (pkt.action as SurfaceHazard['kind']) : 'fire';
+          const cctx = this.makeCombatContext();
+          spawnHazard(cctx.chem, pkt.x, pkt.y, clamp((pkt.damage || 18) / 10, 0.8, 3.4), hKind, clamp((pkt.poise || 40) / 10, 1.2, 12), team);
+        } else if (pkt.type === 'client_homestead' && this.net.isHost) {
+          const act = pkt.action ?? '';
+          if (act === 'water') {
+            for (const fp of this.world.farmPlots) fp.watered = true;
+            this.audio.playElement('water');
+            this.showToast('Co-op partner watered Oakhaven’s farm beds!');
+          } else if (act === 'plant') {
+            const fp = this.world.farmPlots.find((f) => f.id === pkt.targetId);
+            const crop = pkt.element as CropId;
+            const def = CROPS[crop];
+            if (fp && !fp.crop && def && this.inventory.embers >= def.seedCostEmbers) {
+              this.inventory.embers -= def.seedCostEmbers;
+              fp.crop = crop;
+              fp.growth = 0.05;
+              fp.watered = true;
+              this.showToast(`Co-op partner planted ${def.name}!`);
+            }
+          } else if (act === 'harvest_all') {
+            let cnt = 0;
+            for (const fp of this.world.farmPlots) {
+              if (harvestPlot(fp, this.inventory)) cnt++;
+            }
+            if (cnt > 0) this.showToast(`Co-op partner harvested ${cnt} crop bed${cnt === 1 ? '' : 's'}!`);
+          } else if (act === 'harvest_one') {
+            const fp = this.world.farmPlots.find((f) => f.id === pkt.targetId);
+            if (fp && fp.growth >= 1) harvestPlot(fp, this.inventory);
+          } else if (act === 'hearth') {
+            const cur = Math.max(1, Math.min(3, this.inventory.hearthLevel ?? 1));
+            const next = HEARTH_TIERS.find((h) => h.level === cur + 1);
+            if (next && this.inventory.wood >= next.wood && this.inventory.iron >= next.iron && this.inventory.embers >= next.embers) {
+              this.inventory.wood -= next.wood;
+              this.inventory.iron -= next.iron;
+              this.inventory.embers -= next.embers;
+              this.inventory.hearthLevel = next.level;
+              for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
+              this.audio.playQuestChime();
+              this.showToast(`🔥 Co-op partner kindled Hearthfire to Tier ${next.level}: ${next.name.toUpperCase()}!`);
+              this.saveNow(true);
+            }
+          }
+          this.ui.invalidateModal();
         } else if (pkt.type === 'pvp_start') {
           this.pvp.savedPositions = this.players.map((p) => ({ id: p.id, x: p.x, y: p.y }));
           this.pvp.active = true;
@@ -566,9 +639,11 @@ export class KindlefellGame {
         } else if (pkt.type === 'card_deck_sync' && pkt.action && this.cardMatch && this.cardMatch.mode === 'online_pvp') {
           try {
             const deckIds = JSON.parse(pkt.action) as string[];
-            if (Array.isArray(deckIds) && deckIds.length === 5 && this.cardMatch.board.every((c) => c.card === null)) {
+            if (Array.isArray(deckIds) && deckIds.length === 5 && this.cardMatch.hands[1].length === 5) {
               this.cardMatch.hands[1] = deckIds.map(getCardById);
               this.cardMatch.opponentDeckIds = [...deckIds];
+              this.cardMatch.awaitingDeckSync = false;
+              this.cardMatch.lastComboText = 'Friend’s deck synced! Online 1v1 — your turn (Blue)!';
               this.ui.invalidateModal();
             }
           } catch {
@@ -1011,6 +1086,11 @@ export class KindlefellGame {
             this.showToast('Return to Oakhaven to kindle the Hearthfire!');
             return;
           }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'hearth', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            this.showToast('Requested Host to kindle the Oakhaven Hearthfire!');
+            return;
+          }
           const cur = Math.max(1, Math.min(3, this.inventory.hearthLevel ?? 1));
           const next = HEARTH_TIERS.find((h) => h.level === cur + 1);
           if (!next) return;
@@ -1054,6 +1134,11 @@ export class KindlefellGame {
             this.showToast('Return to Oakhaven Farm beds to plant crops!');
             return;
           }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: plotId, action: 'plant', damage: 0, poise: 0, element: crop, x: 64, y: 64, angle: 0 });
+            this.showToast(`Sent seed planting request (${CROPS[crop].name}) to Host!`);
+            return;
+          }
           const pl = this.world.farmPlots.find((f) => f.id === plotId);
           const def = CROPS[crop];
           if (!pl || pl.crop || this.inventory.embers < def.seedCostEmbers) {
@@ -1072,6 +1157,12 @@ export class KindlefellGame {
             this.showToast('Return to Oakhaven Farm beds to water crops!');
             return;
           }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'water', damage: 0, poise: 0, element: 'water', x: 64, y: 64, angle: 0 });
+            this.audio.playElement('water');
+            this.showToast('Watered Oakhaven farm beds (synced to Host)!');
+            return;
+          }
           for (const pl of this.world.farmPlots) pl.watered = true;
           this.audio.playElement('water');
           this.showToast('Watered all Oakhaven farm beds!');
@@ -1080,6 +1171,11 @@ export class KindlefellGame {
         harvestAllCrops: () => {
           if (!this.isNearOakhaven()) {
             this.showToast('Return to Oakhaven Farm beds to harvest crops!');
+            return;
+          }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: '', action: 'harvest_all', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            this.showToast('Harvest request synced to Host!');
             return;
           }
           let count = 0;
@@ -1095,6 +1191,10 @@ export class KindlefellGame {
         harvestSingleCrop: (plotId) => {
           if (!this.isNearOakhaven()) {
             this.showToast('Return to Oakhaven Farm beds to harvest crops!');
+            return;
+          }
+          if (this.net.connected && !this.net.isHost) {
+            this.net.broadcastCombat({ type: 'client_homestead', targetId: plotId, action: 'harvest_one', damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
             return;
           }
           const pl = this.world.farmPlots.find((x) => x.id === plotId);
@@ -1241,7 +1341,8 @@ export class KindlefellGame {
           this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name, this.cardDeck, Boolean(isSuddenDeath));
           if (mode === 'online_pvp') {
             this.cardMatch.localSide = 0;
-            this.cardMatch.lastComboText = 'Online 1v1 Challenge sent — your turn (Blue)!';
+            this.cardMatch.awaitingDeckSync = true;
+            this.cardMatch.lastComboText = 'Syncing online friend’s crafted deck...';
             const payload = JSON.stringify({
               els: this.cardMatch.board.map((c) => c.element),
               h0: this.cardMatch.hands[0].map((c) => c.id),
@@ -1249,6 +1350,15 @@ export class KindlefellGame {
               name: this.net.isHost ? 'Host Warden' : `Warden-${this.net.localPeerId.slice(0, 4)}`,
             });
             this.net.broadcastCombat({ type: 'card_invite', targetId: '', action: payload, damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+            // Graceful 1.6s timeout fallback in case peer is on a slower relay
+            const matchRef = this.cardMatch;
+            window.setTimeout(() => {
+              if (this.cardMatch === matchRef && matchRef.awaitingDeckSync) {
+                matchRef.awaitingDeckSync = false;
+                matchRef.lastComboText = 'Online 1v1 — your turn (Blue)!';
+                this.ui.invalidateModal();
+              }
+            }, 1600);
           }
           this.audio.setMood('cards');
           this.audio.playCardFlip();
@@ -1818,6 +1928,22 @@ export class KindlefellGame {
         this.removedPropIds.push(propId);
         if (this.removedPropIds.length > 96) this.removedPropIds.shift();
       },
+      onNetHazard:
+        this.net.connected && !this.net.isHost
+          ? (x, y, radius, kind, life) => {
+              this.net.broadcastCombat({
+                type: 'client_hazard',
+                targetId: '',
+                action: kind,
+                damage: Math.round(radius * 10),
+                poise: Math.round(life * 10),
+                element: kind,
+                x,
+                y,
+                angle: 0,
+              });
+            }
+          : undefined,
       onSpawnDecal: (x, y, kind) => {
         this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
         if (this.decals.length > 24) this.decals.shift();
@@ -1885,6 +2011,11 @@ export class KindlefellGame {
         this.inventory.embers += 35;
         this.inventory.iron += 6;
         this.inventory.collectedCards.push(card.id);
+        if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 35, poise: 0, element: 'none', x, y, angle: 0 });
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'iron', targetId: '', damage: 6, poise: 0, element: 'none', x, y, angle: 0 });
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'card', targetId: card.id, damage: 1, poise: 0, element: 'none', x, y, angle: 0 });
+        }
         // Tactile physical treasure burst onto the shattered vault rubble!
         this.loots.push(
           { id: `lt_${this.lootSeq++}`, x: x + 0.4, y: y - 0.2, kind: 'ember', amount: 15, label: '+15 Vault Embers', life: 60 },
@@ -2147,13 +2278,14 @@ export class KindlefellGame {
       } else if (ev === 'inventory' && (this.modal === null || this.modal === 'forge')) {
         this.openModal(this.modal === 'forge' ? null : 'forge');
       } else if (ev === 'ping' && this.modal === null) {
-        const pings = ['★ GROUP UP!', '🔥 COMBO OIL / FROST!', '♥ NEED HEAL!'];
-        const msg = pings[this.coopPingCycle % pings.length];
-        this.coopPingCycle++;
         const p0 = this.players[0];
+        const anyBuddyDown = this.players.some((pl) => pl.id !== p0.id && pl.state === 'downed');
+        const pings = ['★ GROUP UP!', '🔥 COMBO OIL / FROST!', '♥ NEED HEAL!'];
+        const msg = p0.state === 'downed' ? '♥ REVIVE ME!' : anyBuddyDown ? '♥ ON MY WAY TO REVIVE!' : pings[this.coopPingCycle % pings.length];
+        this.coopPingCycle++;
         this.audio.playCoopPing();
-        this.texts.push({ x: p0.x, y: p0.y - 1.15, text: msg, color: '#ffe27a', life: 1.7, maxLife: 1.7, scale: 1.16 });
-        spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 10, 2.2, true);
+        this.texts.push({ x: p0.x, y: p0.y - 1.15, text: msg, color: p0.state === 'downed' ? '#ff645c' : '#ffe27a', life: 1.7, maxLife: 1.7, scale: 1.16 });
+        spawnBurstParticles(this.particles, p0.x, p0.y, p0.state === 'downed' ? '#ff645c' : '#ffe27a', 10, 2.2, true);
         if (this.net.connected) {
           this.net.broadcastCombat({ type: 'ping', targetId: '', action: msg, damage: 0, poise: 0, element: 'none', x: p0.x, y: p0.y, angle: 0 });
         }
@@ -2461,6 +2593,7 @@ export class KindlefellGame {
     if (activeBoss) targetZoom = Math.min(targetZoom, 0.85);
     if (this.story.siegeActive) targetZoom = Math.min(targetZoom, 0.82);
     this.cameraZoom = lerp(this.cameraZoom, targetZoom, Math.min(1, dt * 4.5));
+    if (this.killcamTimer > 0) this.killcamTimer = Math.max(0, this.killcamTimer - dt);
 
     // Couch-co-op shared screen tether strictly for LOCAL players (NEVER yanks separate-screen online WebRTC friends!)
     if (localPlayers.length > 1) {
@@ -2946,12 +3079,20 @@ export class KindlefellGame {
       // Wait for ALL PvP bots in the round (supports balanced 2v2 co-op tag teams!)
       const remainingBots = this.world.enemies.filter((x) => x.isPvpBot && x.hp > 0);
       if (remainingBots.length > 0) return;
+      // Dramatic Hades / Smash Bros. Round-End Freeze-Frame Punch-In!
+      this.clock.triggerHitstop(0.18);
+      this.killcamTimer = 0.65;
+      this.shakeMag = Math.max(this.shakeMag, 9.0);
+      this.audio.playBossPhaseSting();
       this.pvp.scores[0]++;
       this.audio.playQuestChime();
       if (this.pvp.scores[0] >= 2) {
         // Award Crucible Champion match win & Embers strictly on winning the Best-of-3 match (never farmable per round!)
         this.story.pvpWins++;
         this.inventory.embers += 25;
+        if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 25, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+        }
         this.showToast(`CRUCIBLE CHAMPION! Won Match (${this.pvp.scores[0]}-${this.pvp.scores[1]}) (+25 Embers)!`);
         this.endPvpMatch();
       } else {
@@ -2972,6 +3113,13 @@ export class KindlefellGame {
       return;
     }
 
+    if (e.isBoss) {
+      // Dramatic Boss-Kill 180ms Freeze-Frame + 1.08x Camera Punch-In!
+      this.clock.triggerHitstop(0.18);
+      this.killcamTimer = 0.72;
+      this.shakeMag = Math.max(this.shakeMag, 10.0);
+      this.audio.playBossPhaseSting();
+    }
     const hasteEmberMult = e.isRift && this.activeRiftMutators.includes('mut_ash_haste') ? 1.4 : 1;
     const cardEmberMult = new Set(this.inventory.collectedCards).size >= 6 ? 1.1 : 1.0;
     const emberDrop = Math.round((e.isBoss ? 65 : e.isEmberRunner ? 45 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8) * hasteEmberMult * cardEmberMult);
@@ -3444,7 +3592,12 @@ export class KindlefellGame {
           relicMsg = ' · RIFT RELIC: +60🔥!';
         }
         const bossCards = ['c_matriarch', 'c_vaelen', 'c_revenant', 'c_vesper'];
-        this.inventory.collectedCards.push(bossCards[(this.story.riftDepth / 3 - 1) % bossCards.length]);
+        const bossCardId = bossCards[(this.story.riftDepth / 3 - 1) % bossCards.length];
+        this.inventory.collectedCards.push(bossCardId);
+        if (this.net.connected && this.net.isHost && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'ember', targetId: '', damage: 60, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
+          this.net.broadcastCombat({ type: 'resource_grant', action: 'card', targetId: bossCardId, damage: 1, poise: 0, element: 'none', x: 24, y: 98, angle: 0 });
+        }
       }
       // Hades-Style Roguelite Ember Boon Draft between Ashen Rift waves (10 stackable synergies!)
       const allBoons = [
@@ -3667,6 +3820,10 @@ export class KindlefellGame {
   private handleCardPlacement(cellIdx: number): void {
     if (!this.cardMatch || this.cardMatch.finished) return;
     if (this.cardMatch.mode === 'ai' && this.cardMatch.turn === 1) return;
+    if (this.cardMatch.mode === 'online_pvp' && this.cardMatch.awaitingDeckSync) {
+      this.showToast('Syncing online friend’s crafted deck...');
+      return;
+    }
     if (this.cardMatch.mode === 'online_pvp' && this.cardMatch.turn !== (this.cardMatch.localSide ?? 0)) {
       this.showToast('Waiting for your online friend’s move...');
       return;
@@ -4312,11 +4469,16 @@ export class KindlefellGame {
       activeRiftMutators: this.activeRiftMutators,
       weaponUpgrades: this.inventory.weaponUpgrades,
       hearthLevel: this.inventory.hearthLevel ?? 1,
+      readLoreTags: new Set(
+        Object.entries(LORE_ENTRIES)
+          .filter(([, entry]) => this.story.cluesFound.includes(entry.text))
+          .map(([tag]) => tag)
+      ),
       alpha: this.renderAlpha,
       currentBiome: biome,
       cameraX: camX,
       cameraY: camY,
-      cameraZoom: this.cameraZoom,
+      cameraZoom: this.cameraZoom * (this.killcamTimer > 0 ? 1 + 0.08 * Math.min(1, this.killcamTimer / 0.35) : 1),
       shakeX,
       shakeY,
     });
