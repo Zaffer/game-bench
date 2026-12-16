@@ -79,7 +79,8 @@ export class AudioEngine {
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private reverbSend: DelayNode | null = null;
-  private hallReverb: ConvolverNode | null = null;
+  private musicReverb: ConvolverNode | null = null;
+  private sfxReverb: ConvolverNode | null = null;
   private sfxReverbSend: GainNode | null = null;
   private ambBedGain: GainNode | null = null;
   private ambBedFilter: BiquadFilterNode | null = null;
@@ -161,22 +162,25 @@ export class AudioEngine {
             data[i] = lp;
           }
         }
-        this.hallReverb = this.ctx.createConvolver();
-        this.hallReverb.buffer = irBuf;
+        // Dedicated Music ConvolverNode -> musicGain (respects musicVolume & duckMusic cleanly!)
+        this.musicReverb = this.ctx.createConvolver();
+        this.musicReverb.buffer = irBuf;
         const hallGain = this.ctx.createGain();
         hallGain.gain.value = 0.22;
-        this.reverbSend.connect(this.hallReverb);
-        this.hallReverb.connect(hallGain);
+        this.reverbSend.connect(this.musicReverb);
+        this.musicReverb.connect(hallGain);
         hallGain.connect(this.musicGain);
 
-        // Biome-scaled environmental SFX reverb send (dry outdoors in Birchwoods -> cavernous echo in Barrow Crypt & Sunken Kiln!)
+        // Dedicated SFX ConvolverNode -> sfxGain (biome-scaled environmental echo, ZERO music bleed!)
+        this.sfxReverb = this.ctx.createConvolver();
+        this.sfxReverb.buffer = irBuf;
         this.sfxReverbSend = this.ctx.createGain();
         this.sfxReverbSend.gain.value = 0.08;
         const sfxHallReturn = this.ctx.createGain();
-        sfxHallReturn.gain.value = 0.85;
+        sfxHallReturn.gain.value = 0.72;
         this.sfxGain.connect(this.sfxReverbSend);
-        this.sfxReverbSend.connect(this.hallReverb);
-        this.hallReverb.connect(sfxHallReturn);
+        this.sfxReverbSend.connect(this.sfxReverb);
+        this.sfxReverb.connect(sfxHallReturn);
         sfxHallReturn.connect(this.masterGain);
       }
 
@@ -819,10 +823,19 @@ export class AudioEngine {
   }
 
   playParry(pan = 0): void {
+    this.duckMusic(0.14);
     this.playTone(1180, 920, 0.32, 'triangle', 0.34, 0, pan);
     this.playTone(1760, 1480, 0.25, 'sine', 0.26, 0, pan);
     this.playTone(587, 440, 0.2, 'square', 0.12, 0, pan);
     this.playNoise(0.06, 3200, 'highpass', 0.22, pan);
+  }
+
+  playFlaskDrink(pan = 0): void {
+    // Dedicated warm glass-gulp + radiant golden hearth-flask chime!
+    this.playNoise(0.09, 920, 'bandpass', 0.13, pan);
+    this.playTone(320, 480, 0.11, 'sine', 0.16, 0.02, pan);
+    this.playTone(587.33, 880, 0.18, 'triangle', 0.18, 0.09, pan);
+    this.playTone(880, 1174.66, 0.22, 'sine', 0.14, 0.15, pan);
   }
 
   playDash(pan = 0): void {

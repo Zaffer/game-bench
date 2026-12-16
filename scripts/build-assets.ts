@@ -2377,15 +2377,28 @@ function buildProps(): void {
   for (let st = 0; st < 3; st++) {
     const c = new PixelCanvas(28, 36);
     const em = new PixelCanvas(28, 36);
-    c.rect(10, 21, 8, 11, PAL.stone1);
-    c.rect(11, 21, 4, 10, PAL.stone3);
-    c.rect(8, 17, 12, 5, PAL.stone3);
-    c.rect(9, 16, 10, 2, PAL.stone0);
-    if (st > 0) {
+    // Fluted carved stone brazier pedestal + flared fire-bowl (unmistakable even when unlit!)
+    c.rect(8, 29, 12, 4, PAL.stone0);
+    c.rect(9, 28, 10, 2, PAL.stone2);
+    c.rect(11, 21, 6, 8, PAL.stone1);
+    c.rect(12, 21, 3, 7, PAL.stone3);
+    c.rect(6, 16, 16, 6, PAL.stone2);
+    c.rect(7, 16, 7, 5, PAL.stone4);
+    c.rect(7, 15, 14, 2, PAL.stone0);
+    if (st === 0) {
+      // Dark stacked charcoal bed + faint interactive frost-blue ward glint on unlit Barrow braziers!
+      c.ellipse(14, 15, 5.5, 2.2, PAL.ink);
+      c.px(11, 14, PAL.frost3);
+      c.px(14, 15, PAL.frost4);
+      c.px(17, 14, PAL.frost3);
+      em.px(14, 15, PAL.frost3);
+      c.rect(12, 24, 4, 2, PAL.frost2);
+      em.rect(13, 24, 2, 2, PAL.frost3);
+    } else {
       const sw = st === 1 ? -1 : 1;
-      shadedEllipse(c, 14 + sw, 12, 4.5, 6, PAL.fire1, PAL.fire2, PAL.fire4);
-      em.ellipse(14 + sw, 12, 5, 6.5, PAL.fire3);
-      em.ellipse(14, 13, 2.5, 3.5, PAL.fire5);
+      shadedEllipse(c, 14 + sw, 11, 4.5, 6, PAL.fire1, PAL.fire2, PAL.fire4);
+      em.ellipse(14 + sw, 11, 5, 6.5, PAL.fire3);
+      em.ellipse(14, 12, 2.5, 3.5, PAL.fire5);
     }
     c.outline(PAL.ink);
     addSprite(st === 0 ? 'prop_brazier_off' : `prop_brazier_on_${st - 1}`, c, 14, 32, em);

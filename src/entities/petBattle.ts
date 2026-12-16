@@ -249,8 +249,10 @@ export function executePetBattleMove(
     lines.push(`⚡ ${r.name} (AGI ${r.agility}) strikes first!`);
     const ko = executeRivalTurn(battle, pet, lines, benchPets);
     if (ko) return ko;
-    // If active pet fainted and a bench companion auto-tagged in, end the turn cleanly so the fresh companion acts next turn!
+    // If active pet fainted and a bench companion auto-tagged in, re-roll rival intent & end turn cleanly!
     if (battle.petId !== pet.id) {
+      const rivalBurstReady = (battle.rivalFocus ?? 0) >= 35;
+      r.nextIntent = rivalBurstReady && Math.random() < 0.4 ? 'heavy' : Math.random() < 0.35 ? 'guard' : 'strike';
       battle.turn++;
       battle.log = lines.slice(-3);
       return { embersEarned: 0 };

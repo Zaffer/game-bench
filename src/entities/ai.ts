@@ -376,7 +376,13 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       if ((e.retreatTimer ?? 0) <= 0) e.retreatTimer = 1.9;
       e.retreatTimer = Math.max(0, (e.retreatTimer ?? 0) - dt);
       e.aiState = 'retreat';
-      steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 4, e.y - toTarget.y * 4, e.speed * 0.92 * moveMult, dt, true);
+      // Smart Tactical Retreat: steer toward an allied Acolyte healer if nearby, else kite away from player!
+      const alliedHealer = ctx.enemies.find(
+        (m) => m.id !== e.id && m.hp > 0 && m.team === e.team && m.role === 'caller' && dist(e.x, e.y, m.x, m.y) < 10
+      );
+      const retX = alliedHealer ? alliedHealer.x : e.x - toTarget.x * 4;
+      const retY = alliedHealer ? alliedHealer.y : e.y - toTarget.y * 4;
+      steerWithWallAvoidance(ctx, e, retX, retY, e.speed * 0.92 * moveMult, dt, true);
       if (e.retreatTimer <= 0) {
         e.retreatCooldown = 9.0;
         e.aiState = 'idle';
@@ -769,7 +775,7 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     const d = dist(e.x, e.y, p.x, p.y);
     if (d > e.telegraphRadius + 0.35) continue;
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
-    if ((Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) && hasMeleeLineOfSight(ctx.tiles, e.x, e.y, p.x, p.y)) {
+    if ((Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) && hasMeleeLineOfSight(ctx.tiles, e.x, e.y, p.x, p.y, ctx.props)) {
       damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, 'none', e);
     }
   }
@@ -1074,6 +1080,12 @@ function updateBespokeBossAI(
       }
     } else if (e.kind === 'boss_matriarch') {
       // Distance-gated Matriarch moveset + anti-repeat!
+      const clampToHome = (tx: number, ty: number) => {
+        const hd = dist(tx, ty, e.homeX, e.homeY);
+        if (hd <= 9.5) return { x: tx, y: ty };
+        const n = normalize(tx - e.homeX, ty - e.homeY);
+        return { x: e.homeX + n.x * 9.5, y: e.homeY + n.y * 9.5 };
+      };
       if (d <= e.attackRange + 1.4 && r < 0.44 && prev !== 'heavy') {
         e.attackType = 'heavy';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
@@ -1082,10 +1094,11 @@ function updateBespokeBossAI(
         e.stateTimer = 0.7;
         e.attackCooldown = 1.8;
       } else if (r < 0.54 && prev !== 'burrow') {
-        e.attackType = 'burrow'; // Physical Submerged Silt Burrow Dive!
+        e.attackType = 'burrow'; // Physical Submerged Silt Burrow Dive (clamped inside home arena leash!)
         e.submerged = true;
-        e.telegraphX = target.x + target.vx * 0.25;
-        e.telegraphY = target.y + target.vy * 0.25;
+        const bc = clampToHome(target.x + target.vx * 0.25, target.y + target.vy * 0.25);
+        e.telegraphX = bc.x;
+        e.telegraphY = bc.y;
         e.telegraphRadius = 2.6;
         e.aiState = 'windup';
         e.stateTimer = 0.82;
@@ -1097,8 +1110,9 @@ function updateBespokeBossAI(
           e.submerged = true;
           ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'SILT DIVE!', color: '#a7d962', life: 0.8, maxLife: 0.8, scale: 1.05 });
         }
-        e.telegraphX = target.x + target.vx * 0.25;
-        e.telegraphY = target.y + target.vy * 0.25;
+        const bc = e.attackType === 'burrow' ? clampToHome(target.x + target.vx * 0.25, target.y + target.vy * 0.25) : { x: target.x + target.vx * 0.25, y: target.y + target.vy * 0.25 };
+        e.telegraphX = bc.x;
+        e.telegraphY = bc.y;
         e.telegraphRadius = e.attackType === 'burrow' ? 2.6 : 2.4;
         e.aiState = 'windup';
         e.stateTimer = e.attackType === 'burrow' ? 0.82 : 0.72;

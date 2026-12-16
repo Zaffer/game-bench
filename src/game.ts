@@ -238,7 +238,7 @@ export class KindlefellGame {
     this.inventory = this.createInitialInventory();
     this.story = createInitialStory();
     this.pets = createInitialPets();
-    this.players = [createPlayer(0, 'Warden P1', 64, 67.5)];
+    this.players = [createPlayer(0, 'Warden P1', 64, 66.4)];
     this.seedInitialExploredChunks();
     this.hasSave = loadGamePayload<SaveFileV1>() !== null;
 
@@ -757,8 +757,8 @@ export class KindlefellGame {
           this.ui.invalidateModal();
         },
         equipWeapon: (id, slotIdx) => {
-          if (!this.inventory.unlockedWeapons.includes(id)) return;
           const p = this.players[this.selectedForgeSlot] ?? this.players[0];
+          if (!this.inventory.unlockedWeapons.includes(id) && !p.loadout.includes(id)) return;
           if (slotIdx === 0 || slotIdx === 1) {
             p.loadout[slotIdx] = id;
             p.weaponIndex = slotIdx;
@@ -1009,11 +1009,14 @@ export class KindlefellGame {
           const res = switchPetBattleFighter(this.petBattle, nextPet, this.pets);
           if (res.embersEarned > 0) this.inventory.embers += res.embersEarned;
           if (this.petBattle.finished) {
-            if (this.petBattle.won) this.audio.playQuestChime();
-            else this.audio.playHurt();
+            if (this.petBattle.won) {
+              this.story.petCupsWon = Array.from(new Set([...(this.story.petCupsWon ?? []), this.petBattle.cupTier]));
+              nextPet.drillsThisLevel = 0;
+              this.audio.playQuestChime();
+            } else this.audio.playHurt();
             this.saveNow(true);
           } else {
-            this.audio.playPetHappy();
+            this.audio.playPetHappy(nextPet.species);
           }
           this.ui.invalidateModal();
         },
@@ -1043,6 +1046,13 @@ export class KindlefellGame {
         repairAllDefenses: () => {
           if (!this.isNearOakhaven()) {
             this.showToast('Return to Oakhaven to repair fortifications!');
+            return;
+          }
+          const needsRepair =
+            this.hearthHp < this.hearthMaxHp ||
+            this.world.defenseNodes.some((dn) => dn.kind && dn.hp < dn.maxHp);
+          if (!needsRepair) {
+            this.showToast('Oakhaven Hearthfire & all defense posts are already at full HP!');
             return;
           }
           if (this.inventory.wood < 10) {
@@ -1281,7 +1291,7 @@ export class KindlefellGame {
     this.inventory = this.createInitialInventory();
     this.story = createInitialStory();
     this.pets = createInitialPets();
-    this.players = [createPlayer(0, 'Warden P1', 64, 67.5)];
+    this.players = [createPlayer(0, 'Warden P1', 64, 66.4)];
     this.cardDeck = ['c_fox', 'c_toad', 'c_stag', 'c_hound', 'c_vanguard'];
     this.cardMatch = null;
     this.petBattle = null;
@@ -1312,7 +1322,9 @@ export class KindlefellGame {
     this.bossBarkText = '';
     this.bossBarkTimer = 0;
     this.selectedForgeSlot = 0;
-    this.selectedDefenseNodeId = null;
+    this.selectedDefenseNodeId = 'def_node_2';
+    this.humanIdleTimers = [0, 0, 0, 0];
+    this.aiPartnerPaths.clear();
     this.snapCameraToPlayers();
   }
 
@@ -1338,7 +1350,7 @@ export class KindlefellGame {
 
   private applySave(s: SaveFileV1): void {
     this.inventory = { ...this.createInitialInventory(), ...s.inventory };
-    this.story = { ...createInitialStory(), ...s.story };
+    this.story = { ...createInitialStory(), ...s.story, siegeActive: false, siegeWave: 0 };
     if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
     this.activeRiftBoons = s.activeRiftBoons ?? [];
     this.activeRiftMutators = s.activeRiftMutators ?? [];
@@ -1353,7 +1365,8 @@ export class KindlefellGame {
     // Canonical derived stats (Charm + Hearthfire Tier + Rift Boons) BEFORE clamping saved HP & Potions!
     this.recomputePlayerDerivedStats(p0, false);
     p0.hp = clamp(s.player.hp, 20, p0.maxHp);
-    p0.potions = clamp(s.player.potions, 0, p0.maxPotions);
+    // Preserve brewed Hearth Overfill Tonic (+1 above maxPotions) across save/reload!
+    p0.potions = clamp(s.player.potions, 0, p0.maxPotions + 1);
     p0.loadout = s.player.loadout;
     p0.runes = s.player.runes;
     p0.kills = s.player.kills;
@@ -1460,7 +1473,8 @@ export class KindlefellGame {
         relic: p.relic ?? null,
       })),
       inventory: this.inventory,
-      story: this.story,
+      // Never persist transient siegeActive/siegeWave (blocks Siege reload instant-victory exploit!)
+      story: { ...this.story, siegeActive: false, siegeWave: 0 },
       cardDeck: this.cardDeck,
       pets: this.pets.map((pt) => ({
         id: pt.id,
@@ -1988,9 +2002,9 @@ export class KindlefellGame {
     }
 
     if (this.modal === 'title') {
-      // Frame Title Screen so Oakhaven Hearthfire, Hero & Pippin sit cleanly ABOVE the tagline box!
-      this.cameraX = 63.4 + Math.sin(this.clock.elapsed * 0.28) * 0.65;
-      this.cameraY = 69.2 + Math.cos(this.clock.elapsed * 0.22) * 0.45;
+      // Frame Title Screen so Hearthfire, Hero & Pippin shine cleanly ABOVE the KINDLEFELL crest!
+      this.cameraX = 63.4 + Math.sin(this.clock.elapsed * 0.28) * 0.55;
+      this.cameraY = 72.4 + Math.cos(this.clock.elapsed * 0.22) * 0.35;
       if (Math.random() < 0.22) {
         spawnBurstParticles(this.particles, 64 + (Math.random() - 0.5) * 0.8, 63.8 + (Math.random() - 0.5) * 0.6, '#ffae3b', 1, 1.3, true);
       }
@@ -3016,10 +3030,25 @@ export class KindlefellGame {
 
     const allDown = this.players.every((pl) => pl.state === 'downed');
     if (allDown) {
+      // Reset any wounded open-world/Rift bosses on full party wipe (eliminates corpse-run chip cheese!)
+      for (const b of this.world.enemies) {
+        if (b.isBoss && b.hp > 0) {
+          b.hp = b.maxHp;
+          b.poise = b.maxPoise;
+          b.phase = 1;
+          b.kilnShieldActive = false;
+          b.kilnShieldReignited = false;
+          b.submerged = false;
+          b.aiState = 'idle';
+          b.stateTimer = 0;
+          b.x = b.homeX;
+          b.y = b.homeY;
+        }
+      }
       for (let i = 0; i < this.players.length; i++) {
         const pl = this.players[i];
         pl.x = 64 + i;
-        pl.y = 67.5;
+        pl.y = 68.4;
         pl.hp = pl.maxHp;
         pl.stamina = pl.maxStamina;
         pl.potions = pl.maxPotions;
@@ -3669,9 +3698,24 @@ export class KindlefellGame {
     } else if (!this.pvp.active && lead) {
       const dLead = dist(p.x, p.y, lead.x, lead.y);
       if (dLead > 9.2) {
-        // Smart Co-op Leash Rejoin: never leave AI partner snagged behind distant trees or dragging the boss camera off-arena!
-        p.x = lead.x + 1.25;
-        p.y = lead.y + 0.85;
+        // Safe Walkable Co-op Leash Rejoin: probe walkable non-magma tiles around lead so P2 NEVER drops into Kiln lava or walls!
+        const offsets = [
+          [1.25, 0.85],
+          [-1.25, 0.85],
+          [0.85, -1.25],
+          [-0.85, -1.25],
+          [0, 0],
+        ];
+        for (const [ox, oy] of offsets) {
+          const cx = clamp(lead.x + ox, 2, WORLD_SIZE - 3);
+          const cy = clamp(lead.y + oy, 2, WORLD_SIZE - 3);
+          const tile = this.world.tiles[Math.floor(cy) * WORLD_SIZE + Math.floor(cx)];
+          if (tile !== 'wall' && tile !== 'palisade' && tile !== 'magma') {
+            p.x = cx;
+            p.y = cy;
+            break;
+          }
+        }
         spawnBurstParticles(this.particles, p.x, p.y, '#7db0eb', 8, 2.0, true);
       } else if (dLead > 3.0) {
         const dx = lead.x - p.x;

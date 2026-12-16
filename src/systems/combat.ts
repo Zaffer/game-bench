@@ -440,7 +440,7 @@ export function updatePlayer(
       p.potions--;
       const heal = Math.round(p.maxHp * 0.55);
       p.hp = Math.min(p.maxHp, p.hp + heal);
-      ctx.audio.playPetHappy();
+      ctx.audio.playFlaskDrink(stereoPan(ctx, p.x, p.y));
       spawnBurstParticles(ctx.particles, p.x, p.y, '#93ba6a', 12, 1.8, true);
       ctx.texts.push({ x: p.x, y: p.y - 0.6, text: `+${heal} HP`, color: '#93ba6a', life: 0.9, maxLife: 0.9, scale: 1.05 });
     }
@@ -617,7 +617,8 @@ export function updatePlayer(
       p.attackHitApplied = false;
       p.attackHitIds = new Set();
       p.comboStep = isDashStrike ? 2 : (p.comboStep % 3) + 1;
-      p.comboResetTimer = 0.78;
+      // Scale combo continuation window by weapon swing duration so heavy Halberd combos feel silky-smooth!
+      p.comboResetTimer = wep.windup + wep.active + wep.recovery + 0.52;
       const isFinisher = p.comboStep === 3;
       p.stateTimer = wep.windup + wep.active + (isFinisher ? wep.recovery * 1.08 : wep.recovery);
 
@@ -766,7 +767,7 @@ export function updatePlayer(
       let hitAny = false;
       for (const e of ctx.enemies) {
         if (e.hp <= 0 || e.submerged || e.team === p.team || lg.hitIds.has(e.id)) continue;
-        if (dist(hx, hy, e.x, e.y) <= lg.radius + e.radius && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) {
+        if (dist(hx, hy, e.x, e.y) <= lg.radius + e.radius && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
           lg.hitIds.add(e.id);
           if (lg.breaksGuard && e.aiState === 'windup' && e.attackType === 'parry_stance') {
             shatterParryStance(ctx, e, p);
@@ -983,7 +984,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
     ctx.slashes.push({ x: p.x + p.facingX * 0.7, y: p.y + p.facingY * 0.7, angle, arc: 2.6, radius: 3.2, color: '#ffe07d', life: 0.22, maxLife: 0.22 });
     let hitAny = false;
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
         if (e.aiState === 'windup' && e.attackType === 'parry_stance') {
           shatterParryStance(ctx, e, p);
         }
@@ -993,7 +994,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       }
     }
     if (hitAny) {
-      ctx.audio.playHit(true);
+      ctx.audio.playHit(true, stereoPan(ctx, p.x, p.y), 'halberd');
       ctx.onCameraShake(7.0);
       ctx.onHitstop(0.06);
     } else {
@@ -1003,7 +1004,7 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   } else {
     // RAIL-BOLT — hyper-velocity piercing lightning lance!
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'RAIL-BOLT!', color: '#96e8ff', life: 0.8, maxLife: 0.8, scale: 1.1 });
-    ctx.audio.playElement('lightning');
+    ctx.audio.playElement('lightning', stereoPan(ctx, p.x, p.y));
     const railDmg = Math.round(46 * mult);
     const railPoise = Math.round(65 * stormPoise);
     const railPierce = 5 + (p.charm === 'charm_storm' ? 1 : 0);
@@ -1165,7 +1166,7 @@ function executePlayerAttackHit(
     if (d > wep.range + e.radius + 0.15) continue;
     const toE = Math.atan2(e.y - p.y, e.x - p.x);
     if (Math.abs(angleDiff(angle, toE)) > wep.arc * 0.6 && d > 0.95) continue;
-    if (!hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) continue;
+    if (!hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) continue;
     hitSet.add(e.id);
 
     const isRiposte = e.aiState === 'staggered';
@@ -1416,7 +1417,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     });
     spawnHazard(ctx.chem, p.x, p.y, 2.5, 'frost', 4.5, p.team);
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y)) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.1 && hasMeleeLineOfSight(ctx.tiles, p.x, p.y, e.x, e.y, ctx.props)) {
         const kb = normalize(e.x - p.x, e.y - p.y);
         damageEnemy(ctx, e, Math.round(48 * mult), 78, 'frost', kb.x * 6, kb.y * 6, p);
       }
@@ -1857,6 +1858,23 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       continue;
     }
 
+    // Mid-Flight BotW/Divinity Projectile-over-Hazard Chemistry: Fire ignites oil puddles; Lightning conducts across water puddles!
+    if (pr.element === 'fire' || pr.element === 'lightning') {
+      for (let hi = ctx.hazards.length - 1; hi >= 0; hi--) {
+        const hz = ctx.hazards[hi];
+        if (dist(pr.x, pr.y, hz.x, hz.y) > hz.radius + 0.35) continue;
+        if (pr.element === 'fire' && hz.kind === 'oil') {
+          ctx.hazards.splice(hi, 1);
+          triggerBlazeExplosion(ctx.chem, hz.x, hz.y, 2.8, pr.team);
+          break;
+        } else if (pr.element === 'lightning' && hz.kind === 'water' && !pr.hitIds.has(hz.id)) {
+          pr.hitIds.add(hz.id);
+          triggerArcLightning(ctx.chem, hz.x, hz.y, 3.6, pr.team);
+          break;
+        }
+      }
+    }
+
     for (let k = ctx.props.length - 1; k >= 0; k--) {
       const prop = ctx.props[k];
       if (!prop.solid) continue;
@@ -1959,10 +1977,13 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           // Phase cleanly through enemy bolts during Dash i-frames -> SHADOW-STEP!
           triggerPerfectDodge(ctx, p);
         } else {
-          // Host-Authoritative WebRTC: Clients do NOT locally double-damage on Host-synced ('net') projectiles; Host sends authoritative player_hit!
+          // Host-Authoritative WebRTC: Clients do NOT locally double-damage on Host-synced ('net') projectiles; Host sends authoritative pvp_hit/player_hit!
           const skipClientDupDmg = Boolean(ctx.isNetClient && (pr.ownerId === 'net' || p.isRemote));
           if (!skipClientDupDmg) {
             damagePlayer(ctx, p, pr.damage, pr.element, owner ?? undefined);
+            if (hostile && p.isRemote && ctx.onNetHit && owner && !owner.isRemote) {
+              ctx.onNetHit('pvp_hit', p.id, pr.damage, pr.poiseDamage, pr.element);
+            }
           }
           ctx.projectiles.splice(i, 1);
         }

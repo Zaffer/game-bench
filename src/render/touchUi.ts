@@ -253,13 +253,13 @@ export class TouchOverlay {
           this.input.triggerTouchAction('skill');
         }
         if (isAimable) {
-          // Retain drag-aim vector for 1 frame so the released shot/skill reads it cleanly, without racing newer drags!
+          // Retain drag-aim vector for 95ms so released ranged shots/skills read it reliably even on 30fps throttled phones!
           if (draggedAim) {
             if (this.clearAimTimer !== null) window.clearTimeout(this.clearAimTimer);
             this.clearAimTimer = window.setTimeout(() => {
               this.input.touch.aiming = false;
               this.clearAimTimer = null;
-            }, 34);
+            }, 95);
           } else {
             this.input.touch.aiming = false;
           }

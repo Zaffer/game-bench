@@ -71,7 +71,7 @@ export function createInitialPets(): PetEntity[] {
       agility: 14,
       focus: 11,
       x: 62.2,
-      y: 67.9,
+      y: 66.7,
       vx: 0,
       vy: 0,
       facingX: 1,

@@ -1135,13 +1135,13 @@ body.colorblind-mode .sigil-cell.owner-1 {
   pointer-events: auto;
 }
 .touch-pill {
-  padding: 5px 9px;
+  padding: 5px 8px;
   border-radius: 14px;
   background: rgba(24, 18, 32, 0.86);
   border: 1.5px solid var(--border-hi);
   color: #fff6dc;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 800;
   transition: opacity 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }

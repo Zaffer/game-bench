@@ -1129,11 +1129,11 @@ export class IsoRenderer {
           ? ['#4ce0ff', '#ffb347', '#f078e8', '#e6e2eb']
           : ['#ff7d88', '#8ad8ff', '#93ba6a', '#f5ce5b'];
         const col = pCols[pl.slot % 4];
-        // Translucent hero ghost silhouette over towering bosses so P1 NEVER vanishes behind Vesper or Matriarch!
-        const ghostSp = `hero_${pl.slot % 4}_0`;
+        // Translucent hero ghost silhouette over towering bosses using REAL atlas sprite key (ZERO whiteFlash bug!)
+        const ghostSp = `hero${pl.slot % 4}_${worldDirToFacing4(pl.facingX, pl.facingY)}_${playerPoseName(pl)}`;
         sctx.save();
-        sctx.globalAlpha = 0.54;
-        this.drawSprite(sctx, ghostSp, psx, psy, pl.facingX < -0.15);
+        sctx.globalAlpha = 0.56;
+        this.drawSprite(sctx, ghostSp, psx, psy, false);
         sctx.restore();
         this.drawPixelRing(sctx, psx, psy + 1, 11, 5, null, '#fff3cf');
         this.drawPixelRing(ectx, psx, psy + 1, 11, 5, null, col, true);
@@ -1939,8 +1939,8 @@ export class IsoRenderer {
         const iso = worldToIso(wx, wy);
         const sx = toScreenX(iso.x + ox);
         const sy = toScreenY(iso.y + oy);
-        // Suppress whenever the target is ALREADY visible on screen!
-        if (sx >= 14 * dpr && sx <= cw - 14 * dpr && sy >= 14 * dpr && sy <= ch - 14 * dpr) return;
+        // Suppress whenever the target is ALREADY entering or visible on screen (prevents double-tagging edge raiders!)
+        if (sx >= -22 * dpr && sx <= cw + 22 * dpr && sy >= -22 * dpr && sy <= ch + 22 * dpr) return;
         const dx = sx - cw * 0.5;
         const dy = sy - ch * 0.5;
         const angle = Math.atan2(dy, dx);
@@ -2074,7 +2074,7 @@ export class IsoRenderer {
     // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (lifted cleanly above HP bars + Boss/Toast safe-zone protection!)
     ctx.textAlign = 'center';
     const hasTopBossHud = st.pvpActive || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 18);
-    const centerTopSafe = (hasTopBossHud && st.hasActiveToast ? 142 : hasTopBossHud || st.hasActiveToast ? 94 : 52) * dpr;
+    const centerTopSafe = (hasTopBossHud && st.hasActiveToast ? 160 : hasTopBossHud || st.hasActiveToast ? 96 : 52) * dpr;
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
     // Prioritize big reaction/parry callouts first so damage numbers gracefully step aside around them!
     const orderedTexts = [...st.texts].sort((a, b) => (b.scale > 1.05 ? 1 : 0) - (a.scale > 1.05 ? 1 : 0));

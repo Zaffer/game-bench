@@ -1337,7 +1337,7 @@ export class GameUI {
                     <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_agi" ${awayHome || (pet.drillsThisLevel ?? 0) >= 2 ? 'disabled' : ''}>+AGI 8🔥</button>
                     <button class="btn" style="padding:4px 7px;font-size:11px" data-pet="${pet.id}:train_foc" ${awayHome || (pet.drillsThisLevel ?? 0) >= 2 ? 'disabled' : ''}>+FOC 8🔥</button>
                   </div>`
-                : `<button class="btn btn-primary" data-pet="${pet.id}:adopt">Befriend (35🔥 or Free Cage in Valley)</button>`
+                : `<button class="btn btn-primary" data-pet="${pet.id}:adopt" ${awayHome ? 'disabled' : ''}>Befriend (35🔥 or Free Cage in Valley)</button>`
             }
           </div>`;
         })
@@ -1601,13 +1601,15 @@ export class GameUI {
       }
 
       const [s0, s1] = getCardScores(m);
+      const mySide: 0 | 1 = m.mode === 'online_pvp' ? (m.localSide ?? 0) : 0;
+      const oppSide: 0 | 1 = mySide === 0 ? 1 : 0;
       const renderHand = (side: 0 | 1) =>
         m.hands[side]
           .map((c, idx) => {
             const active = m.turn === side && m.selectedHandIdx === idx;
-            const isAiSide = side === 1 && m.mode === 'ai';
+            const isLockedOpp = (side === 1 && m.mode === 'ai') || (m.mode === 'online_pvp' && side !== mySide);
             const url = this.atlas.getPortraitUrl(c.sprite);
-            return `<button class="sigil-hand-card owner-hand-${side} ${active ? 'selected' : ''} ${isAiSide ? 'ai-preview' : ''}" data-hand="${side}:${idx}" ${isAiSide ? 'tabindex="-1"' : ''}>
+            return `<button class="sigil-hand-card owner-hand-${side} ${active ? 'selected' : ''} ${isLockedOpp ? 'ai-preview' : ''}" data-hand="${side}:${idx}" ${isLockedOpp ? 'tabindex="-1"' : ''}>
               <div class="sigil-mini-ranks">${formatRank(c.top)}<br/>${formatRank(c.left)}·${formatRank(c.right)}<br/>${formatRank(c.bottom)}</div>
               ${url ? `<img src="${url}" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated" alt="" />` : ''}
               <div style="min-width:0;flex:1">
@@ -1655,20 +1657,31 @@ export class GameUI {
             </div>`
           : '';
 
+      const myScore = mySide === 0 ? s0 : s1;
+      const oppScore = oppSide === 0 ? s0 : s1;
+      const turnLabel = m.finished
+        ? m.winner === mySide
+          ? 'VICTORY!'
+          : m.winner === oppSide
+            ? 'DEFEAT'
+            : 'DRAW'
+        : m.turn === mySide
+          ? 'Your Turn'
+          : m.opponentName;
       wrap(
-        `Sigil-Board — You (${s0}) vs ${m.opponentName} (${s1})`,
+        `Sigil-Board — You (${myScore}) vs ${m.opponentName} (${oppScore})`,
         `
         <div class="stat-bar">
-          <span>Turn: <b style="color:${m.turn === 0 ? '#7db0eb' : '#eb6c75'}">${m.finished ? (m.winner === 0 ? 'VICTORY!' : m.winner === 1 ? 'DEFEAT' : 'DRAW') : m.turn === 0 ? 'Player 1' : m.opponentName}</b></span>
+          <span>Turn: <b style="color:${m.turn === 0 ? '#7db0eb' : '#eb6c75'}">${turnLabel}</b></span>
           <span id="sigil-hover-info" style="color:var(--gold)">${m.lastComboText}</span>
         </div>
         <div class="sigil-layout">
-          <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:#7db0eb">Your Slates (${m.hands[0].length}${window.innerWidth <= 720 ? ' · scroll →' : ''})</b><div class="sigil-hand-list">${renderHand(0)}</div></div>
+          <div class="sigil-hand sigil-hand-player"><b class="sigil-hand-title" style="color:${mySide === 0 ? '#7db0eb' : '#eb6c75'}">Your Slates (${m.hands[mySide].length}${window.innerWidth <= 720 ? ' · scroll →' : ''})</b><div class="sigil-hand-list">${renderHand(mySide)}</div></div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:5px">
             <div class="sigil-board">${cellsHtml}</div>
             <div class="sigil-rules-key"><b>SAME</b> 2+ equal sides · <b>PLUS</b> 2+ equal sums · <b>COMBO</b> chain flips</div>
           </div>
-          <div class="sigil-hand sigil-hand-opp"><b class="sigil-hand-title" style="color:#eb6c75">${m.opponentName} (${m.hands[1].length})</b><div class="sigil-hand-list">${renderHand(1)}</div></div>
+          <div class="sigil-hand sigil-hand-opp"><b class="sigil-hand-title" style="color:${oppSide === 0 ? '#7db0eb' : '#eb6c75'}">${m.opponentName} (${m.hands[oppSide].length})</b><div class="sigil-hand-list">${renderHand(oppSide)}</div></div>
         </div>
         ${prizePickerHtml}
         ${
@@ -1690,6 +1703,7 @@ export class GameUI {
       this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach((b) => {
         const [side, hi] = b.dataset.hand!.split(':').map(Number);
         b.onclick = () => {
+          if (m.mode === 'online_pvp' && side !== mySide) return;
           if (side === m.turn) {
             this.touchPreviewCell = null;
             this.actions.selectCardHand(hi);
@@ -1831,6 +1845,11 @@ export class GameUI {
       this.bind('#webrtc-copy', () => {
         const val = this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? 'HEARTH-404';
         navigator.clipboard?.writeText(val).catch(() => {});
+        const btn = this.modalRoot.querySelector<HTMLButtonElement>('#webrtc-copy');
+        if (btn) {
+          btn.textContent = 'Code Copied ✓';
+          window.setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy Code'; }, 1800);
+        }
       });
       this.bind('#webrtc-link', () => {
         const val = (this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? 'HEARTH-404').trim().toUpperCase();
@@ -2146,12 +2165,17 @@ export class GameUI {
     ctx.fillStyle = isGolden ? '#48633e' : '#332a42';
     ctx.fillRect(0, 84, W, 12);
     ctx.fillStyle = '#474252';
-    ctx.fillRect(114, 94, 252, 38);
+    ctx.fillRect(108, 94, 266, 38);
+    ctx.fillStyle = '#332d3d';
+    ctx.fillRect(108, 94, 266, 2);
     ctx.fillStyle = '#5c5669';
-    for (let gx = 120; gx < 356; gx += 16) {
+    for (let gx = 114; gx < 366; gx += 16) {
       ctx.fillRect(gx, 98, 12, 8);
       ctx.fillRect(gx + 6, 110, 12, 8);
     }
+    // Warm golden/violet Hearthfire ground glow radiating across the Oakhaven celebration terrace!
+    drawPixelDisc(184, 110, 44, isGolden ? 'rgba(255,186,74,0.16)' : 'rgba(202,116,255,0.16)');
+    drawPixelDisc(184, 108, 24, isGolden ? 'rgba(255,214,120,0.24)' : 'rgba(226,154,255,0.22)');
 
     // 5. Composite actual pixel-art atlas sprites onto the living Oakhaven plaza!
     const drawAtlasSp = (name: string, x: number, y: number, scale = 1) => {
@@ -2317,16 +2341,16 @@ export class GameUI {
         ctx.fill();
       }
 
-      // Offset Oakhaven Outpost label cleanly ABOVE its pin & clamp horizontally inside parchment frame!
+      // Offset Oakhaven Outpost label cleanly ABOVE its pin & clamp horizontally inside parchment frame (TV-legible 10.5px!)
       const labelY = lm.id === 'oakhaven' ? ly - 13 : ly + 16;
       const pinText = lmCharted || lm.id === 'oakhaven' ? lm.name : `${lm.name} (Plume)`;
-      ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10px Trebuchet MS, sans-serif' : 'italic 9px Trebuchet MS, sans-serif';
+      ctx.font = lmCharted || lm.id === 'oakhaven' ? 'bold 10.5px Trebuchet MS, sans-serif' : 'bold 10.5px Trebuchet MS, sans-serif';
       ctx.textAlign = 'center';
       const halfW = ctx.measureText(pinText).width * 0.5 + 4;
       const labelX = Math.max(halfW, Math.min(W - halfW, lx));
       ctx.fillStyle = '#18100d';
       ctx.fillText(pinText, labelX + 1, labelY + 1);
-      ctx.fillStyle = lmCharted || lm.id === 'oakhaven' ? '#fff3d4' : '#d6c3a5';
+      ctx.fillStyle = lmCharted || lm.id === 'oakhaven' ? '#fff3d4' : '#f2e0be';
       ctx.fillText(pinText, labelX, labelY);
     }
 
