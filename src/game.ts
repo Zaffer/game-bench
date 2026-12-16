@@ -228,8 +228,10 @@ export class KindlefellGame {
       (peerId, pkt) => {
         if (pkt.type === 'enemy_hit' && this.net.isHost) {
           const en = this.world.enemies.find((e) => e.id === pkt.targetId);
+          const sender = this.players.find((pl) => pl.id === peerId) ?? null;
           if (en && en.hp > 0) {
-            damageEnemy(this.makeCombatContext(), en, pkt.damage, pkt.poise, pkt.element as ElementType, 0, 0, null);
+            const kb = sender ? normalize(en.x - sender.x, en.y - sender.y) : { x: 0, y: 0 };
+            damageEnemy(this.makeCombatContext(), en, pkt.damage, pkt.poise, pkt.element as ElementType, kb.x * 2.4, kb.y * 2.4, sender);
           }
         } else if (pkt.type === 'pvp_hit' || pkt.type === 'player_hit') {
           const localP = this.players[0];
@@ -277,6 +279,7 @@ export class KindlefellGame {
             }
           }
         } else if (pkt.type === 'client_proj' && this.net.isHost) {
+          const sender = this.players.find((pl) => pl.id === peerId);
           this.projectiles.push({
             id: `cpr_${this.lootSeq++}`,
             x: pkt.x,
@@ -287,7 +290,7 @@ export class KindlefellGame {
             damage: pkt.damage,
             poiseDamage: pkt.poise,
             element: (pkt.element as ElementType) || 'none',
-            team: 0,
+            team: sender?.team ?? 0,
             ownerId: peerId,
             life: 0.65,
             maxLife: 0.65,
@@ -361,12 +364,17 @@ export class KindlefellGame {
       (worldPkt) => {
         this.hearthHp = worldPkt.hearthHp;
         this.story.millPurified = worldPkt.millPurified;
+        if (worldPkt.millValvesTurned !== undefined) this.story.millValvesTurned = worldPkt.millValvesTurned;
         this.story.thornwatchReclaimed = worldPkt.thornwatchReclaimed;
         this.story.barrowUnlocked = worldPkt.barrowUnlocked;
+        if (worldPkt.barrowBraziersLit !== undefined) this.story.barrowBraziersLit = worldPkt.barrowBraziersLit;
         this.story.siegeActive = worldPkt.siegeActive;
         this.story.siegeCleared = worldPkt.siegeCleared;
         this.story.vesperDefeated = worldPkt.vesperDefeated;
         this.story.storyCompleted = worldPkt.storyCompleted;
+        if (worldPkt.bossBarkText && worldPkt.bossBarkText !== this.bossBarkText) {
+          this.showBossBark(worldPkt.bossBarkText);
+        }
         for (const ed of worldPkt.enemies) {
           let en = this.world.enemies.find((x) => x.id === ed.id);
           if (!en && ed.hp > 0) {
@@ -377,6 +385,7 @@ export class KindlefellGame {
             en.id = ed.id;
             en.maxHp = ed.maxHp;
             en.isPvpBot = ed.isPvpBot;
+            en.isSapper = ed.isSapper;
             this.world.enemies.push(en);
           }
           if (en) {
@@ -394,6 +403,10 @@ export class KindlefellGame {
             en.telegraphRadius = ed.telegraphRadius ?? en.telegraphRadius;
             en.stateTimer = ed.stateTimer ?? en.stateTimer;
             en.phase = ed.phase;
+            en.kilnShieldActive = ed.kilnShieldActive;
+            en.submerged = ed.submerged;
+            en.beamSweepTimer = ed.beamSweepTimer;
+            en.beamLength = ed.beamLength;
           }
         }
         // Reconcile dead enemies on Client so killed mobs NEVER linger as invincible ghosts!
@@ -1460,15 +1473,16 @@ export class KindlefellGame {
       return;
     }
 
-    if (this.modal !== null) {
+    // Pause singleplayer/couch world when a modal is open; in live Online WebRTC rooms with connected peers, keep the world ticking!
+    const liveOnlineRoom = this.net.connected && this.net.peers.size > 0;
+    if (this.modal !== null && !liveOnlineRoom) {
       this.touchUi.syncVisibility(false);
-      // Keep WebRTC co-op sync ticking even while a player browses Map/Forge/Pause so online rooms never freeze!
       this.tickNetworkSync(dt);
       return;
     }
 
-    this.touchUi.syncVisibility(true);
-    this.applyAgentAutoMove();
+    this.touchUi.syncVisibility(this.modal === null);
+    if (this.modal === null) this.applyAgentAutoMove();
 
     this.dayPhase = (this.dayPhase + dt * 0.0042) % 1;
     updateFarmPlots(this.world.farmPlots, this.world.tiles, this.story.millPurified, dt);
@@ -1503,6 +1517,8 @@ export class KindlefellGame {
     for (let i = 0; i < this.players.length; i++) {
       const p = this.players[i];
       if (p.isRemote) continue;
+      // If Host/Client has a modal open in a live online room, skip local player 0 combat input while keeping world alive!
+      if (i === 0 && this.modal !== null) continue;
       let inp = this.input.players[i];
       if (i > 0) {
         const hasHumanInput =
@@ -1617,7 +1633,7 @@ export class KindlefellGame {
     this.cameraX = lerp(this.cameraX, camTargetX, Math.min(1, dt * 7.5));
     this.cameraY = lerp(this.cameraY, camTargetY, Math.min(1, dt * 7.5));
 
-    // Dynamic Couch Co-op & Boss Camera Zoom (smoothly zooms out to 0.84x with ZERO black letterboxing!)
+    // Dynamic Couch Co-op, Boss & Siege Camera Zoom (0.82x during Siege frames inner Oakhaven perimeter turrets ON SCREEN!)
     let targetZoom = 1.0;
     if (this.players.length > 1) {
       let maxSpread = 0;
@@ -1625,6 +1641,7 @@ export class KindlefellGame {
       if (maxSpread > 5.5) targetZoom = Math.min(targetZoom, clamp(1 - (maxSpread - 5.5) * 0.028, 0.84, 1.0));
     }
     if (activeBoss) targetZoom = Math.min(targetZoom, 0.85);
+    if (this.story.siegeActive) targetZoom = Math.min(targetZoom, 0.82);
     this.cameraZoom = lerp(this.cameraZoom, targetZoom, Math.min(1, dt * 4.5));
 
     if (this.players.length > 1) {
@@ -1705,7 +1722,12 @@ export class KindlefellGame {
           telegraphRadius: Math.round(e.telegraphRadius * 10) / 10,
           stateTimer: Math.round(e.stateTimer * 100) / 100,
           phase: e.phase,
+          kilnShieldActive: e.kilnShieldActive,
+          submerged: e.submerged,
+          beamSweepTimer: e.beamSweepTimer ? Math.round(e.beamSweepTimer * 100) / 100 : undefined,
+          beamLength: e.beamLength ? Math.round(e.beamLength * 10) / 10 : undefined,
           isRaider: e.isRaider,
+          isSapper: e.isSapper,
           isRift: e.isRift,
           isPvpBot: e.isPvpBot,
         }));
@@ -1744,12 +1766,15 @@ export class KindlefellGame {
         hazards,
         hearthHp: Math.round(this.hearthHp),
         millPurified: this.story.millPurified,
+        millValvesTurned: this.story.millValvesTurned,
         thornwatchReclaimed: this.story.thornwatchReclaimed,
         barrowUnlocked: this.story.barrowUnlocked,
+        barrowBraziersLit: this.story.barrowBraziersLit,
         siegeActive: this.story.siegeActive,
         siegeCleared: this.story.siegeCleared,
         vesperDefeated: this.story.vesperDefeated,
         storyCompleted: this.story.storyCompleted,
+        bossBarkText: this.bossBarkTimer > 0 ? this.bossBarkText : undefined,
         pvpState: this.pvp.active
           ? {
               active: true,
@@ -3075,6 +3100,7 @@ export class KindlefellGame {
       biomeTitle: this.pvp.active ? 'Crucible Stone Ring' : biomeNames[biome] ?? 'Kindlefell Valley',
       timeOfDayLabel: tod,
       players: this.players,
+      aiPartnerActive: this.players.map((p, idx) => idx > 0 && !p.isRemote && (Boolean(p.aiControlled) || (this.humanIdleTimers[idx] ?? 0) >= 4.0)),
       selectedForgeSlot: this.selectedForgeSlot,
       pets: this.pets,
       petBattle: this.petBattle,

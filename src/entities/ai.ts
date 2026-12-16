@@ -9,9 +9,9 @@ import {
   stereoPan,
   type CombatContext,
 } from '../systems/combat';
-import { spawnHazard, tickStatuses } from '../world/elements';
+import { spawnHazard, tickStatuses, triggerBlazeExplosion } from '../world/elements';
 import { findGridPath } from '../world/pathfinding';
-import { createEnemy } from '../world/worldGen';
+import { createEnemy, isTileWalkable } from '../world/worldGen';
 
 let aiProjSeq = 1;
 const bossIntroSpoken = new Set<string>();
@@ -42,23 +42,46 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     if (e.pathTimer && e.pathTimer > 0) e.pathTimer = Math.max(0, e.pathTimer - dt);
     if (e.retreatCooldown && e.retreatCooldown > 0) e.retreatCooldown = Math.max(0, e.retreatCooldown - dt);
 
-    // Active Sweeping Molten Furnace Beam (Vesper genuinely sweeps across a 1.15 rad arc!)
+    // Active Sweeping Molten Furnace Beam (deterministic 0.08s tick + solid wall/pillar raycast clipping!)
     if (e.aiState === 'attack' && e.attackType === 'beam' && (e.beamSweepTimer ?? 0) > 0) {
       e.beamSweepTimer = Math.max(0, (e.beamSweepTimer ?? 0) - dt);
       e.telegraphAngle += (e.beamSweepDir ?? 1) * 1.55 * dt;
       const a = e.telegraphAngle;
-      if (Math.random() < 0.45) {
-        for (let step = 1; step <= 6; step++) {
-          const bx = e.x + Math.cos(a) * step * 1.35;
-          const by = e.y + Math.sin(a) * step * 1.35;
-          spawnBurstParticles(ctx.particles, bx, by, '#ff9c2a', 1, 1.2, true);
+      // Raycast-clip the beam against solid walls & pillars so cover genuinely blocks Vesper's laser!
+      let clipLen = 8.4;
+      for (let r = 0.9; r <= 8.4; r += 0.45) {
+        const rx = e.x + Math.cos(a) * r;
+        const ry = e.y + Math.sin(a) * r;
+        const tile = ctx.tiles[Math.floor(ry) * 128 + Math.floor(rx)];
+        if (!isTileWalkable(tile)) {
+          clipLen = r;
+          break;
+        }
+        const hitProp = ctx.props.some((pr) => pr.solid && dist(rx, ry, pr.x, pr.y) < pr.radius + 0.15);
+        if (hitProp) {
+          clipLen = r;
+          break;
+        }
+      }
+      e.beamLength = clipLen;
+      e.beamTickTimer = (e.beamTickTimer ?? 0) - dt;
+      if (e.beamTickTimer <= 0) {
+        e.beamTickTimer = 0.08;
+        for (let r = 1.0; r <= clipLen; r += 1.15) {
+          const bx = e.x + Math.cos(a) * r;
+          const by = e.y + Math.sin(a) * r;
+          spawnBurstParticles(ctx.particles, bx, by, '#ff9c2a', 1, 1.3, true);
           for (const p of ctx.players) {
-            if (p.team !== e.team && p.state !== 'downed' && dist(bx, by, p.x, p.y) <= 1.25) {
-              damagePlayer(ctx, p, Math.round(e.damage * 0.45), 'fire', e);
+            if (p.team !== e.team && p.state !== 'downed' && dist(bx, by, p.x, p.y) <= 1.15) {
+              damagePlayer(ctx, p, Math.round(e.damage * 0.48), 'fire', e);
             }
           }
         }
-        spawnHazard(ctx.chem, e.x + Math.cos(a) * 4.5, e.y + Math.sin(a) * 4.5, 1.15, 'fire', 3.4, e.team);
+        if (clipLen >= 3.2) {
+          const hx = e.x + Math.cos(a) * Math.min(clipLen - 0.5, 4.5);
+          const hy = e.y + Math.sin(a) * Math.min(clipLen - 0.5, 4.5);
+          spawnHazard(ctx.chem, hx, hy, 1.15, 'fire', 3.4, e.team);
+        }
       }
       if (e.beamSweepTimer <= 0) {
         e.aiState = 'recover';
@@ -153,7 +176,21 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
 
       if (!nearPlayer && defTarget) {
         const dd = dist(e.x, e.y, defTarget.x, defTarget.y);
-        if (dd <= e.attackRange + 0.85) {
+        if (dd <= e.attackRange + 0.95) {
+          // Real Powder-Keg Siege Sapper: detonates on fortifications unless intercepted!
+          if (e.isSapper) {
+            defTarget.hp = Math.max(0, defTarget.hp - 125);
+            triggerBlazeExplosion(ctx.chem, defTarget.x, defTarget.y, 2.8, e.team);
+            ctx.texts.push({ x: defTarget.x, y: defTarget.y - 0.9, text: 'SAPPER BREACH! -125', color: '#ff6b57', life: 1.2, maxLife: 1.2, scale: 1.15 });
+            if (defTarget.hp <= 0) {
+              ctx.texts.push({ x: defTarget.x, y: defTarget.y - 0.6, text: 'DEFENSE DESTROYED!', color: '#ff6b78', life: 1.2, maxLife: 1.2, scale: 1.05 });
+              defTarget.kind = null;
+              ctx.onDefenseDestroyed?.();
+            }
+            e.hp = 0;
+            ctx.onEnemyKilled(e, null);
+            continue;
+          }
           if (e.attackCooldown <= 0) {
             e.attackCooldown = 1.35;
             const ang = Math.atan2(defTarget.y - e.y, defTarget.x - e.x);
@@ -206,8 +243,26 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
 
     const d = dist(e.x, e.y, target.x, target.y);
     const toTarget = normalize(target.x - e.x, target.y - e.y);
-    e.facingX = toTarget.x;
-    e.facingY = toTarget.y;
+    // Smooth angular turn-rate & locked facing during windup/recover so solo players can legitimately dash behind shields/parries!
+    const facingLocked =
+      e.aiState === 'windup' ||
+      e.aiState === 'recover' ||
+      (e.aiState === 'attack' && e.attackType === 'charge');
+    if (!facingLocked) {
+      const curAng = Math.atan2(e.facingY, e.facingX);
+      const wantAng = Math.atan2(toTarget.y, toTarget.x);
+      const diff = angleDiff(curAng, wantAng);
+      const turnRate =
+        e.kind === 'vanguard' || e.kind === 'brute' || e.kind === 'cinder_golem'
+          ? 3.1
+          : e.isBoss
+            ? 4.4
+            : 6.2;
+      const maxStep = turnRate * dt;
+      const nextAng = curAng + Math.max(-maxStep, Math.min(maxStep, diff));
+      e.facingX = Math.cos(nextAng);
+      e.facingY = Math.sin(nextAng);
+    }
 
     if (e.alertTimer <= 0) {
       e.alertTimer = 5;

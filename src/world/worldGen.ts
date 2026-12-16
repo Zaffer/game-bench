@@ -439,18 +439,19 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     }
   }
 
-  // 10 Named Tactical Perimeter Defense Nodes (zero raw ID leaks!)
+  // 10 Named Tactical Perimeter Defense Nodes:
+  // Inner 6-post Courtyard Ring (6.0-8.2 tiles from Hearth -> LIVE ON SCREEN during Sieges!) + 4 Outer Choke Posts!
   const defCoords: Array<[number, number, string, DefenseNode['kind']]> = [
-    [64, 51, 'North Road Gate', 'watchtower'],
-    [56, 53, 'NW Mill Approach', null],
-    [72, 53, 'NE Bastion Ridge', null],
-    [51, 61, 'West Farm Fence', null],
-    [77, 61, 'East Kiln Gate', 'barricade'],
-    [51, 70, 'SW Barrow Path', null],
-    [77, 70, 'SE Hearth Flank', null],
-    [58, 76, 'South-West Birch', null],
-    [70, 76, 'South-East Birch', null],
-    [64, 78, 'South Crossroads Gate', null],
+    [64, 57, 'North Plaza Gate', 'watchtower'],
+    [58, 59, 'NW Mill Approach', null],
+    [70, 59, 'NE Bastion Ridge', null],
+    [56, 65, 'West Farm Wall', null],
+    [71, 64, 'East Kiln Gate', 'barricade'],
+    [58, 70, 'SW Barrow Path', null],
+    [70, 70, 'SE Hearth Flank', null],
+    [64, 71, 'South Plaza Gate', null],
+    [54, 53, 'Outer NW Choke', null],
+    [74, 74, 'Outer SE Choke', null],
   ];
   defCoords.forEach(([dx, dy, label, starter], i) => {
     const startMax = starter === 'barricade' ? 280 : starter ? 160 : 160;

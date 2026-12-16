@@ -36,7 +36,12 @@ export type NetEnemyDelta = {
   telegraphRadius: number;
   stateTimer: number;
   phase: 1 | 2;
+  kilnShieldActive?: boolean;
+  submerged?: boolean;
+  beamSweepTimer?: number;
+  beamLength?: number;
   isRaider?: boolean;
+  isSapper?: boolean;
   isRift?: boolean;
   isPvpBot?: boolean;
 };
@@ -78,12 +83,15 @@ export type NetWorldSyncPacket = {
   hazards: NetHazardDelta[];
   hearthHp: number;
   millPurified: boolean;
+  millValvesTurned?: number;
   thornwatchReclaimed: boolean;
   barrowUnlocked: boolean;
+  barrowBraziersLit?: number;
   siegeActive: boolean;
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
+  bossBarkText?: string;
   pvpState?: {
     active: boolean;
     round: number;

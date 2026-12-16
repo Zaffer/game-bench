@@ -443,7 +443,26 @@ export class IsoRenderer {
     };
 
     for (const e of st.enemies) {
-      if (e.hp <= 0 || e.aiState !== 'windup') continue;
+      if (e.hp <= 0) continue;
+      // Searing Active Sweeping Molten Furnace Beam (Vesper Phase I & II — raycast-clipped & unmistakably visible!)
+      if (e.aiState === 'attack' && e.attackType === 'beam' && (e.beamSweepTimer ?? 0) > 0) {
+        const len = e.beamLength ?? 8.4;
+        const p0 = worldToIso(e.x, e.y);
+        const p1 = worldToIso(e.x + Math.cos(e.telegraphAngle) * len, e.y + Math.sin(e.telegraphAngle) * len);
+        const x0 = Math.round(p0.x + ox);
+        const y0 = Math.round(p0.y + oy - 12);
+        const x1 = Math.round(p1.x + ox);
+        const y1 = Math.round(p1.y + oy - 8);
+        this.drawPixelLine(sctx, x0, y0, x1, y1, 'rgba(220, 56, 22, 0.78)', 10, false);
+        this.drawPixelLine(sctx, x0, y0, x1, y1, '#ff9c2a', 6, false);
+        this.drawPixelLine(sctx, x0, y0, x1, y1, '#fff8cf', 2, false);
+        this.drawPixelLine(ectx, x0, y0, x1, y1, '#ff9c2a', 6, false);
+        this.drawPixelLine(ectx, x0, y0, x1, y1, '#fff8cf', 2, false);
+        drawPixelRing(x1, y1, 9, 5, 'rgba(255, 160, 48, 0.75)', '#fff8cf');
+        lights.push({ sx: Math.round((x0 + x1) * 0.5), sy: Math.round((y0 + y1) * 0.5), radius: 64, color: '#ff8a24', intensity: 0.9 });
+        continue;
+      }
+      if (e.aiState !== 'windup') continue;
       const pulse = 0.5 + 0.35 * Math.sin(st.time * 30);
       if (e.attackType === 'aoe' || e.attackType === 'heal' || e.attackType === 'burrow') {
         const p = worldToIso(e.telegraphX, e.telegraphY);
@@ -880,6 +899,18 @@ export class IsoRenderer {
 
           this.drawSprite(c, sp, sx + poseX, sy + poseY, e.hurtFlash > 0 || (e.aiState === 'windup' && Math.floor(st.time * 16) % 2 === 0));
           this.drawEmissive(em, sp, sx + poseX, sy + poseY);
+          // Powder-Keg Siege Sapper carries a glowing sparking keg overhead so players immediately spot & intercept!
+          if (e.isSapper) {
+            const spark = Math.sin(st.time * 24) > 0;
+            c.fillStyle = '#3d2118';
+            c.fillRect(sx + poseX - 4, sy + poseY - 26, 8, 6);
+            c.fillStyle = '#c43a1a';
+            c.fillRect(sx + poseX - 3, sy + poseY - 25, 6, 4);
+            c.fillStyle = spark ? '#fff8cf' : '#ff9c2a';
+            c.fillRect(sx + poseX, sy + poseY - 28, 2, 2);
+            em.fillStyle = '#ff9c2a';
+            em.fillRect(sx + poseX - 1, sy + poseY - 28, 3, 3);
+          }
 
           // Crisp Pixel-Stepped In-World Visual Boss Shields (ZERO smooth vector mixels!)
           const hasSilt = e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
@@ -1530,7 +1561,7 @@ export class IsoRenderer {
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
       const padX = (isNarrow ? 12 : 22) * dpr;
       const padTop = (isNarrow ? 116 : 22) * dpr;
-      const padBot = (isNarrow ? 228 : 78) * dpr;
+      const padBot = (isNarrow ? 228 : 96) * dpr;
       const frameW = Math.max(120, hudFrameR - hudFrameL);
       const topCenterHalf = (st.hasActiveToast ? 320 : 230) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;

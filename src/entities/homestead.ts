@@ -255,12 +255,12 @@ export function spawnSiegeWave(
   waveNum: number,
   endless = false
 ): void {
-  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid approach arrows (13-15 tiles out for immediate perimeter tower clash!)
+  // Aligned 1:1 with the Oakhaven Defense Blueprint's NW / NE / SW / SE raid arrows (11-12 tiles out -> immediate ON-SCREEN turret clashes!)
   const dirs = [
-    [51, 51],
-    [77, 51],
-    [51, 77],
-    [77, 77],
+    [53, 53],
+    [75, 53],
+    [53, 75],
+    [75, 75],
   ];
   const count = 4 + waveNum * 2;
   const scale = 1 + (waveNum - 1) * 0.16 + (endless ? 0.25 : 0);
@@ -271,16 +271,19 @@ export function spawnSiegeWave(
     const kind = pool[(i + waveNum) % (waveNum >= 2 ? pool.length : 4)];
     const en = createEnemy(
       kind,
-      bx + (Math.random() - 0.5) * 3,
-      by + (Math.random() - 0.5) * 3,
+      bx + (Math.random() - 0.5) * 2.4,
+      by + (Math.random() - 0.5) * 2.4,
       `sq_siege_${waveNum}_${i % 2}`,
       { isRaider: true, scale }
     );
-    if (i === 1) en.name = 'Siege Sapper';
+    if (i === 1) {
+      en.name = 'Powder-Keg Sapper';
+      en.isSapper = true;
+    }
     ctx.enemies.push(en);
   }
   if (waveNum >= 3 || endless) {
-    const cap = createEnemy('brute', 76, 52, `sq_siege_cap_${waveNum}`, { isRaider: true, scale: scale * 1.28 });
+    const cap = createEnemy('brute', 74, 54, `sq_siege_cap_${waveNum}`, { isRaider: true, scale: scale * 1.28 });
     cap.name = 'Ash-Tide Siege Captain';
     ctx.enemies.push(cap);
   }

@@ -215,11 +215,11 @@ export function separateActors(ctx: CombatContext, dt: number): void {
       }
     }
   }
-  // Soft Player <-> Enemy/Boss separation so P1 & Ser Aldric / bosses keep crisp silhouettes!
+  // Soft Player <-> Enemy/Boss separation so P1 & Ser Aldric / bosses keep crisp silhouettes (skip submerged Matriarch!)
   for (const p of ctx.players) {
     if (p.state === 'downed' || p.state === 'dash') continue;
     for (const e of ctx.enemies) {
-      if (e.hp <= 0) continue;
+      if (e.hp <= 0 || e.submerged) continue;
       const minD = 0.55 + e.radius;
       const d = dist(p.x, p.y, e.x, e.y);
       if (d < minD && d > 0.001) {
@@ -426,9 +426,14 @@ export function updatePlayer(
   if (
     input.parryBuffer > 0 &&
     p.parryCooldown <= 0 &&
-    p.stamina >= 10 &&
     (p.state === 'idle' || p.state === 'move' || canCancelAttack)
   ) {
+    if (p.stamina < 10) {
+      input.parryBuffer = 0;
+      ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      ctx.texts.push({ x: p.x, y: p.y - 0.65, text: 'LOW STM', color: '#a89eb0', life: 0.45, maxLife: 0.45, scale: 0.78 });
+      return;
+    }
     input.parryBuffer = 0;
     p.stamina -= 10;
     p.staminaRegenDelay = 0.32;
@@ -450,9 +455,14 @@ export function updatePlayer(
   if (
     input.skillBuffer > 0 &&
     p.skillCooldown <= 0 &&
-    p.energy >= 25 &&
     (p.state === 'idle' || p.state === 'move' || canCancelAttack)
   ) {
+    if (p.energy < 25) {
+      input.skillBuffer = 0;
+      ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
+      ctx.texts.push({ x: p.x, y: p.y - 0.65, text: 'LOW EMB', color: '#ffae3b', life: 0.45, maxLife: 0.45, scale: 0.78 });
+      return;
+    }
     input.skillBuffer = 0;
     p.energy -= 25;
     p.state = 'skill';
@@ -669,7 +679,32 @@ export function updatePlayer(
     moveWithCollisions(ctx.tiles, ctx.props, p, p.vx * dt, p.vy * dt);
     p.vx *= 0.84;
     p.vy *= 0.84;
-    if (p.stateTimer <= 0) p.state = 'idle';
+    // Active multi-frame sweeping hitbox for Sunder Thrust, Blazing Cyclone & Blazing Lunge!
+    if (p.state === 'skill' && p.activeLunge) {
+      const lg = p.activeLunge;
+      const hx = p.x + p.facingX * 0.65;
+      const hy = p.y + p.facingY * 0.65;
+      let hitAny = false;
+      for (const e of ctx.enemies) {
+        if (e.hp <= 0 || e.submerged || e.team === p.team || lg.hitIds.has(e.id)) continue;
+        if (dist(hx, hy, e.x, e.y) <= lg.radius + e.radius) {
+          lg.hitIds.add(e.id);
+          damageEnemy(ctx, e, lg.dmg, lg.poise, lg.el, p.facingX * lg.kb, p.facingY * lg.kb, p);
+          if (lg.bleed) e.status.bleeding = Math.max(e.status.bleeding, 5);
+          hitAny = true;
+        }
+      }
+      if (hitAny) {
+        ctx.audio.playHit(true);
+        ctx.onCameraShake(5.5);
+        ctx.onHitstop(0.05);
+      }
+      hitPlayersAndPropsInRadius(ctx, p, hx, hy, lg.radius, lg.dmg, lg.poise, lg.el);
+    }
+    if (p.stateTimer <= 0) {
+      p.state = 'idle';
+      p.activeLunge = null;
+    }
     return;
   }
 
@@ -773,46 +808,55 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
   ctx.audio.playHeavyRelease(stereoPan(ctx, p.x, p.y));
-  ctx.onCameraShake(6.5);
-  ctx.onHitstop(0.055);
 
   if (wep.id === 'ashblade') {
-    // SUNDER THRUST — long shield-shattering lunge!
-    p.vx = p.facingX * 11;
-    p.vy = p.facingY * 11;
+    // SUNDER THRUST — sweeping multi-frame shield-shattering lunge (hits along entire travel path, hitstop ONLY on impact!)
+    p.vx = p.facingX * 12.5;
+    p.vy = p.facingY * 12.5;
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'SUNDER THRUST!', color: '#ffe27a', life: 0.8, maxLife: 0.8, scale: 1.1 });
-    ctx.slashes.push({ x: p.x + p.facingX * 0.8, y: p.y + p.facingY * 0.8, angle, arc: 1.2, radius: 2.6, color: '#ffe27a', life: 0.2, maxLife: 0.2 });
-    const cx = p.x + p.facingX * 1.1;
-    const cy = p.y + p.facingY * 1.1;
-    for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(cx, cy, e.x, e.y) <= 2.3) {
-        damageEnemy(ctx, e, Math.round(48 * mult), Math.round(90 * stormPoise), el, p.facingX * 6, p.facingY * 6, p);
-      }
-    }
-    hitPlayersAndPropsInRadius(ctx, p, cx, cy, 2.3, Math.round(48 * mult), Math.round(90 * stormPoise), el);
+    ctx.slashes.push({ x: p.x + p.facingX * 0.8, y: p.y + p.facingY * 0.8, angle, arc: 1.2, radius: 2.6, color: '#ffe27a', life: 0.22, maxLife: 0.22 });
+    p.activeLunge = {
+      dmg: Math.round(48 * mult),
+      poise: Math.round(90 * stormPoise),
+      el,
+      radius: 1.85,
+      kb: 6,
+      hitIds: new Set(),
+    };
   } else if (wep.id === 'emberknives') {
-    // BLAZING CYCLONE — 360° fiery bleed whirlwind!
-    p.vx = p.facingX * 9;
-    p.vy = p.facingY * 9;
+    // BLAZING CYCLONE — sweeping 360° fiery bleed whirlwind!
+    p.vx = p.facingX * 9.5;
+    p.vy = p.facingY * 9.5;
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'BLAZING CYCLONE!', color: '#ff9c2a', life: 0.8, maxLife: 0.8, scale: 1.1 });
     ctx.slashes.push({ x: p.x, y: p.y, angle: 0, arc: Math.PI * 2, radius: 2.4, color: '#ff9c2a', life: 0.22, maxLife: 0.22 });
     spawnHazard(ctx.chem, p.x, p.y, 1.8, 'fire', 3.5, p.team);
-    for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 2.6) {
-        damageEnemy(ctx, e, Math.round(38 * mult), Math.round(50 * stormPoise), 'fire', 0, 0, p);
-        e.status.bleeding = Math.max(e.status.bleeding, 5);
-      }
-    }
-    hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 2.6, Math.round(38 * mult), Math.round(50 * stormPoise), 'fire');
+    p.activeLunge = {
+      dmg: Math.round(38 * mult),
+      poise: Math.round(50 * stormPoise),
+      el: 'fire',
+      radius: 2.35,
+      bleed: true,
+      kb: 2.5,
+      hitIds: new Set(),
+    };
   } else if (wep.id === 'halberd') {
-    // CRATER CLEAVE — massive seismic overhead smash!
+    // CRATER CLEAVE — massive seismic overhead smash (hitstop & heavy shake strictly on impact!)
     ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'CRATER CLEAVE!', color: '#dfd9e2', life: 0.8, maxLife: 0.8, scale: 1.15 });
     ctx.slashes.push({ x: p.x + p.facingX * 0.7, y: p.y + p.facingY * 0.7, angle, arc: 2.6, radius: 3.2, color: '#ffe07d', life: 0.22, maxLife: 0.22 });
+    let hitAny = false;
     for (const e of ctx.enemies) {
-      if (e.hp > 0 && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4) {
+      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(p.x, p.y, e.x, e.y) <= 3.4) {
         const kb = normalize(e.x - p.x, e.y - p.y);
         damageEnemy(ctx, e, Math.round(62 * mult), Math.round(110 * stormPoise), el, kb.x * 7, kb.y * 7, p);
+        hitAny = true;
       }
+    }
+    if (hitAny) {
+      ctx.audio.playHit(true);
+      ctx.onCameraShake(7.0);
+      ctx.onHitstop(0.06);
+    } else {
+      ctx.onCameraShake(2.5);
     }
     hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.3, Math.round(62 * mult), Math.round(110 * stormPoise), el);
   } else {
@@ -1111,7 +1155,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     }
     spawnHazard(ctx.chem, p.x + p.facingX * 1.4, p.y + p.facingY * 1.4, 1.3, 'fire', 3.5, p.team);
   } else if (wep.id === 'emberknives') {
-    // Blazing Lunge Cleave + Oil Trap (deals real direct damage + bleed along the dash!)
+    // Blazing Lunge Cleave + Oil Trap (sweeping hitbox tracks across ENTIRE dash travel!)
     ctx.audio.playDash();
     ctx.audio.playWeaponAttack('emberknives', 3, stereoPan(ctx, p.x, p.y));
     spawnHazard(ctx.chem, p.x, p.y, 1.9, 'oil', 7, p.team);
@@ -1120,14 +1164,16 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     p.invulnTimer = 0.28;
     const tx = p.x + p.facingX * 1.4;
     const ty = p.y + p.facingY * 1.4;
-    ctx.slashes.push({ x: tx, y: ty, angle: Math.atan2(p.facingY, p.facingX), arc: 2.1, radius: 2.1, color: '#ff9c2a', life: 0.18, maxLife: 0.18 });
-    for (const e of ctx.enemies) {
-      if (e.hp > 0 && !e.submerged && e.team !== p.team && dist(tx, ty, e.x, e.y) <= 2.3) {
-        damageEnemy(ctx, e, Math.round(34 * mult), 32, 'fire', p.facingX * 3, p.facingY * 3, p);
-        e.status.bleeding = Math.max(e.status.bleeding, 5);
-      }
-    }
-    hitPlayersAndPropsInRadius(ctx, p, tx, ty, 2.2, Math.round(34 * mult), 32, 'fire');
+    ctx.slashes.push({ x: tx, y: ty, angle: Math.atan2(p.facingY, p.facingX), arc: 2.1, radius: 2.1, color: '#ff9c2a', life: 0.2, maxLife: 0.2 });
+    p.activeLunge = {
+      dmg: Math.round(34 * mult),
+      poise: 32,
+      el: 'fire',
+      radius: 1.9,
+      bleed: true,
+      kb: 3,
+      hitIds: new Set(),
+    };
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 14, 3, true);
   } else if (wep.id === 'halberd') {
     ctx.audio.playHit(true);
@@ -1503,7 +1549,7 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     const owner = ctx.players.find((pl) => pl.id === pr.ownerId) ?? null;
     let consumed = false;
     for (const e of ctx.enemies) {
-      if (e.hp <= 0 || e.team === pr.team || pr.hitIds.has(e.id)) continue;
+      if (e.hp <= 0 || e.submerged || e.team === pr.team || pr.hitIds.has(e.id)) continue;
       if (dist(pr.x, pr.y, e.x, e.y) <= e.radius + pr.radius) {
         // Parry Stance (Captain Vaelen & Ser Aldric) physically deflects frontal projectiles with a metallic clank!
         if (e.aiState === 'windup' && e.attackType === 'parry_stance') {

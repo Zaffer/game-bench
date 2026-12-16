@@ -117,6 +117,7 @@ export interface UISnapshot {
   biomeTitle: string;
   timeOfDayLabel: string;
   players: PlayerEntity[];
+  aiPartnerActive?: boolean[];
   selectedForgeSlot: number;
   pets: PetEntity[];
   petBattle: PetBattleState | null;
@@ -174,7 +175,7 @@ export class GameUI {
   private lastModalKey = '';
   private gpFocusIdx = 0;
   private selectedSeed: CropId = 'sunberry';
-  private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' = 'all';
+  private forgeTab: 'all' | 'weapons' | 'charms' | 'runes' = 'weapons';
   private confirmResetSave = false;
   private defaultRoomCode = `HEARTH-${Math.floor(100 + Math.random() * 900)}`;
 
@@ -463,7 +464,8 @@ export class GameUI {
       const hp = this.hudRoot.querySelector<HTMLElement>(`[data-php="${i}"]`);
       const stm = this.hudRoot.querySelector<HTMLElement>(`[data-pstm="${i}"]`);
       const eng = this.hudRoot.querySelector<HTMLElement>(`[data-peng="${i}"]`);
-      if (nm) nm.textContent = `${p.name}${p.aiControlled ? ' (AI)' : ''}${p.state === 'downed' ? ' (DOWN)' : ''}${oilBadge}${mealBadge}`;
+      const isAiActive = Boolean(p.aiControlled || snap.aiPartnerActive?.[i]);
+      if (nm) nm.textContent = `${p.name}${isAiActive ? ' (AI)' : ''}${p.state === 'downed' ? ' (DOWN)' : ''}${oilBadge}${mealBadge}`;
       if (mt) {
         mt.style.color = pw.color;
         mt.textContent = p.slot > 0 ? `${pw.name} · 🧪${p.potions}` : `🧪 ${p.potions}/${p.maxPotions}`;
@@ -522,7 +524,8 @@ export class GameUI {
     }
     if (!snap.pvp.active) {
       if (snap.bossBarkText && centerItems.length < 2) {
-        centerItems.push(`<div class="hud-toast" style="border-color:#eb6c75;color:#ffd9c2">“${snap.bossBarkText}”</div>`);
+        const bark = snap.bossBarkText.includes('“') ? snap.bossBarkText : `“${snap.bossBarkText}”`;
+        centerItems.push(`<div class="hud-toast" style="border-color:#eb6c75;color:#ffd9c2">${bark}</div>`);
       } else if (snap.toastText && centerItems.length < 2) {
         centerItems.push(`<div class="hud-toast">${snap.toastText}</div>`);
       }
@@ -783,7 +786,7 @@ export class GameUI {
         .map((id) => {
           const w = WEAPONS[id];
           const kit = WEAPON_KIT_META[id];
-          const unlocked = snap.inventory.unlockedWeapons.includes(id);
+          const unlocked = snap.inventory.unlockedWeapons.includes(id) || targetP.loadout.includes(id);
           const upg = snap.inventory.weaponUpgrades[id] ?? 0;
           const costIron = 4 + upg * 4;
           const costEmb = 15 + upg * 12;
@@ -1237,16 +1240,19 @@ export class GameUI {
       };
       const blueprintNodes = snap.defenseNodes
         .map((n) => {
-          const sx = Math.round(230 + (n.x - 64) * 11.2);
-          const sy = Math.round(98 + (n.y - 64) * 5.2);
+          const sx = Math.round(230 + (n.x - 64) * 14.2);
+          const sy = Math.round(98 + (n.y - 64) * 6.8);
           const sel = n.id === targetNode.id;
           const info = n.kind ? kindCode[n.kind] : { ch: '+', col: '#7d7588' };
-          const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 7.5) : 0;
+          const rng = n.kind ? Math.round(DEFENSES[n.kind].range * 7.8) : 0;
+          const hpPct = n.kind && n.maxHp > 0 ? Math.max(0, Math.min(1, n.hp / n.maxHp)) : 0;
+          const hpCol = hpPct > 0.55 ? '#93ba6a' : hpPct > 0.25 ? '#ffe27a' : '#eb6c75';
           return `
             ${rng > 0 ? `<circle cx="${sx}" cy="${sy}" r="${rng}" fill="none" stroke="${info.col}" stroke-opacity="0.24" stroke-dasharray="3 3" />` : ''}
             <g class="bp-node" data-sel-node="${n.id}" style="cursor:pointer">
               <circle cx="${sx}" cy="${sy}" r="${sel ? 12 : 9.5}" fill="${n.kind ? '#2b2238' : '#181321'}" stroke="${sel ? '#ffe07d' : info.col}" stroke-width="${sel ? 2.5 : 1.5}" />
               <text x="${sx}" y="${sy + 3.5}" text-anchor="middle" fill="${sel ? '#ffe07d' : info.col}" font-size="10" font-family="monospace" font-weight="800">${info.ch}</text>
+              ${n.kind ? `<rect x="${sx - 10}" y="${sy + 12}" width="20" height="3" rx="1" fill="#120e17" /><rect x="${sx - 10}" y="${sy + 12}" width="${Math.round(20 * hpPct)}" height="3" rx="1" fill="${hpCol}" />` : ''}
             </g>`;
         })
         .join('');

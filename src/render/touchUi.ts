@@ -102,7 +102,9 @@ export class TouchOverlay {
         draggedAim = false;
         this.input.activeDevice = 'touch';
         if (act === 'attack') {
+          // Instant 0ms attack responsiveness on touchstart (HVY button already handles Charged Heavy cleanly!)
           this.input.touch.attackHeld = true;
+          this.input.triggerTouchAction('attack');
         } else if (!isAimable) {
           // Instant 0ms responsiveness for Dash, Parry, Act, Swap, Flask, Pet!
           this.input.triggerTouchAction(act);
@@ -127,8 +129,8 @@ export class TouchOverlay {
         const heldMs = performance.now() - startMs;
         if (act === 'attack') {
           this.input.touch.attackHeld = false;
-          // Tap OR drag-aim-and-release fires in the EXACT aimed direction (Hold >= 480ms auto-releases Charged Heavy!)
-          if (!cancelled && heldMs < 470) {
+          // If player dragged to aim a follow-up ranged shot, fire cleanly in the aimed direction on release!
+          if (!cancelled && draggedAim && heldMs < 470) {
             this.input.triggerTouchAction('attack');
           }
         } else if (isAimable && !cancelled) {

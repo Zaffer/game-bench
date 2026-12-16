@@ -87,6 +87,15 @@ export interface PlayerEntity {
   comboResetTimer: number;
   attackHitApplied: boolean;
   attackHitIds?: Set<string>;
+  activeLunge?: {
+    dmg: number;
+    poise: number;
+    el: ElementType;
+    radius: number;
+    bleed?: boolean;
+    kb: number;
+    hitIds: Set<string>;
+  } | null;
   dashCooldown: number;
   parryCooldown: number;
   skillCooldown: number;
@@ -140,6 +149,7 @@ export interface EnemyEntity {
   isBoss: boolean;
   isWildlife?: boolean;
   isRaider?: boolean;
+  isSapper?: boolean;
   isRift?: boolean;
   isPvpBot?: boolean;
   pvpWeapon?: WeaponId;
@@ -190,6 +200,8 @@ export interface EnemyEntity {
   retreatCooldown?: number;
   beamSweepTimer?: number;
   beamSweepDir?: number;
+  beamTickTimer?: number;
+  beamLength?: number;
   lastElementApplierId?: string;
   status: StatusEffects;
   animTime: number;
