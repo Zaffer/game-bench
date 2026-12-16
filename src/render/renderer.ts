@@ -138,10 +138,18 @@ export class IsoRenderer {
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
 
-    const targetH = mode === 'wide' ? 320 : mode === 'crisp' ? 240 : cssH < 520 ? 235 : 270;
-    this.scale = Math.max(1, Math.round(this.canvas.height / targetH));
-    this.baseVw = Math.max(240, Math.ceil(this.canvas.width / this.scale));
-    this.baseVh = Math.max(180, Math.ceil(this.canvas.height / this.scale));
+    const aspect = this.canvas.width / this.canvas.height;
+    if (aspect < 0.85) {
+      // Portrait Mobile: strictly preserve 1:1 square pixels (ZERO horizontal aspect stretching!) with generous tactical FOV!
+      this.baseVw = mode === 'wide' ? 300 : mode === 'crisp' ? 244 : 268;
+      this.baseVh = Math.round(this.baseVw / aspect);
+      this.scale = Math.max(1, this.canvas.width / this.baseVw);
+    } else {
+      const targetH = mode === 'wide' ? 320 : mode === 'crisp' ? 240 : cssH < 520 ? 235 : 270;
+      this.scale = Math.max(1, Math.round(this.canvas.height / targetH));
+      this.baseVh = Math.max(180, Math.round(this.canvas.height / this.scale));
+      this.baseVw = Math.max(240, Math.round(this.baseVh * aspect));
+    }
     this.vw = this.baseVw;
     this.vh = this.baseVh;
 
@@ -574,12 +582,13 @@ export class IsoRenderer {
             this.drawContactShadow(c, sx, sy, 13, 6);
             this.drawSprite(c, sp, sx, sy);
             this.drawEmissive(em, sp, sx, sy);
-            // Show structure HP bar when damaged!
+            // Show structure HP bar neatly positioned right above the structure silhouette!
             if (dn.hp < dn.maxHp && dn.hp > 0) {
+              const barY = sy - (dn.kind === 'barricade' || dn.kind === 'oiltrap' ? 22 : 36);
               c.fillStyle = '#120e17';
-              c.fillRect(sx - 11, sy - 42, 22, 4);
+              c.fillRect(sx - 11, barY, 22, 4);
               c.fillStyle = '#f5ce5b';
-              c.fillRect(sx - 10, sy - 41, Math.max(1, Math.round((dn.hp / dn.maxHp) * 20)), 2);
+              c.fillRect(sx - 10, barY + 1, Math.max(1, Math.round((dn.hp / dn.maxHp) * 20)), 2);
             }
           },
         });
@@ -1021,10 +1030,11 @@ export class IsoRenderer {
     }
 
     if (kind === 'cobble' || kind === 'barrow') {
-      if (nN !== kind) drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY, '#a69faa', 2, 2, 1);
-      if (nW !== kind) drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY, '#a69faa', 2, 2, 1);
-      if (nS !== kind) drawPixelEdge(isoX - 15, isoY, isoX, isoY + 8, '#282330', 2, 2, 1);
-      if (nE !== kind) drawPixelEdge(isoX + 15, isoY, isoX, isoY + 8, '#282330', 2, 2, 1);
+      // Soft weathered curb stone border (eliminates bright white zig-zag sawtooth edges!)
+      if (nN !== kind) drawPixelEdge(isoX, isoY - 8, isoX + 16, isoY, '#6e6875', 3, 2, 1);
+      if (nW !== kind) drawPixelEdge(isoX, isoY - 8, isoX - 16, isoY, '#6e6875', 3, 2, 1);
+      if (nS !== kind) drawPixelEdge(isoX - 15, isoY, isoX, isoY + 8, '#302938', 3, 2, 1);
+      if (nE !== kind) drawPixelEdge(isoX + 15, isoY, isoX, isoY + 8, '#302938', 3, 2, 1);
       return;
     }
 
@@ -1584,15 +1594,17 @@ export class IsoRenderer {
 }
 
 function tileSpriteName(kind: TileKind, variant: number, f3: number): string {
+  const m = Math.abs(variant) % 10;
+  const organicV = m < 5 ? 0 : m < 7 ? 1 : m < 9 ? 2 : 3;
   switch (kind) {
     case 'grass':
-      return `tile_grass_${variant % 4}`;
+      return `tile_grass_${organicV}`;
     case 'autumn':
-      return `tile_autumn_${variant % 4}`;
+      return `tile_autumn_${organicV}`;
     case 'road':
-      return `tile_road_${variant % 4}`;
+      return `tile_road_${organicV}`;
     case 'cobble':
-      return `tile_cobble_${variant % 4}`;
+      return `tile_cobble_${Math.abs(variant) % 4}`;
     case 'soil_dry':
       return 'tile_soil_dry';
     case 'soil_wet':
@@ -1602,7 +1614,7 @@ function tileSpriteName(kind: TileKind, variant: number, f3: number): string {
     case 'mire':
       return `tile_mire_${f3}`;
     case 'mud':
-      return `tile_mud_${variant % 4}`;
+      return `tile_mud_${organicV}`;
     case 'crag':
       return `tile_crag_${variant % 4}`;
     case 'barrow':
@@ -1629,6 +1641,7 @@ function propSpriteName(kind: WorldProp['kind'], f3: number, f2: number): string
 function playerPoseName(p: PlayerEntity): string {
   if (p.state === 'dash') return 'dash';
   if (p.state === 'parry') return 'guard';
+  if (p.state === 'heavy_windup') return 'atk0';
   if (p.state === 'attack' || p.state === 'skill') return p.attackHitApplied ? 'atk1' : 'atk0';
   if (p.state === 'move') return `run${Math.floor(p.animTime * 9) % 4}`;
   return `idle${Math.floor(p.animTime * 2.5) % 2}`;

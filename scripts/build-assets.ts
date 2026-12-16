@@ -88,22 +88,17 @@ function makeTile(
 }
 
 function buildTiles(): void {
-  // Velvety Painterly Meadow Grass (4 calm cohesive variants — ZERO noisy pixel static!)
+  // Velvety Seamless Painterly Meadow Grass (65% pure calm meadow + occasional hand-crafted blades/wildflowers — ZERO seams, ZERO polka-dots!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_grass_${v}`,
       (x, y) => {
-        const dx = (x - 16) / 16;
-        const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const sweep = Math.sin((iu + v * 0.37) * 3.1 + Math.cos((iv + v * 0.53) * 2.9) * 0.7);
-        // Subtle hand-placed wildflower & grass-blade clusters
-        if (v === 2 && ((x === 14 && y === 7) || (x === 15 && y === 7))) return x === 14 ? PAL.autumn4 : PAL.cream;
-        if (v === 3 && ((x === 18 && y === 9) || (x === 19 && y === 8))) return PAL.grass4;
-        if (v === 1 && (x === 11 || x === 12) && y === 8) return PAL.grass3;
-        if (sweep > 0.58) return PAL.grass3;
-        if (sweep < -0.62) return PAL.grass1;
+        // Subtle 1-2px grass blades & wildflowers on sparse variants only; uniform PAL.grass2 across all borders!
+        if (v === 1 && ((x === 12 && y === 7) || (x === 13 && y === 6) || (x === 19 && y === 9))) return PAL.grass3;
+        if (v === 2 && ((x === 15 && y === 8) || (x === 16 && y === 8) || (x === 15 && y === 9))) return PAL.grass1;
+        if (v === 2 && x === 16 && y === 7) return PAL.grass3;
+        if (v === 3 && ((x === 14 && y === 7) || (x === 15 && y === 7))) return x === 14 ? PAL.autumn4 : PAL.cream;
+        if (v === 3 && ((x === 19 && y === 8) || (x === 18 && y === 9))) return PAL.grass4;
         return PAL.grass2;
       },
       () => PAL.grass2,
@@ -111,42 +106,32 @@ function buildTiles(): void {
     );
   }
 
-  // Painterly Autumn Birch Meadow (4 serene mossy-amber variants with crisp hand-placed fallen leaf clusters!)
+  // Velvety Seamless Autumn Birch Floor (rich warm mossy-ochre meadow + sparse delicate fallen birch leaves — ZERO stripes, ZERO polka-dots!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_autumn_${v}`,
       (x, y) => {
-        const dx = (x - 16) / 16;
-        const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const drift = Math.sin((iu + v * 0.41) * 3.4 + Math.cos((iv + v * 0.29) * 3.1) * 0.65);
-        // Crisp 2px fallen birch leaf pairs (calm contrast so combat flashes pop!)
-        if (v === 0 && (x === 13 || x === 14) && y === 7) return PAL.autumn3;
-        if (v === 2 && (x === 18 || x === 19) && y === 9) return PAL.autumn3;
-        if (v === 3 && (x === 11 || x === 12) && y === 9) return PAL.autumn4;
-        if (drift > 0.45) return PAL.autumn2;
-        if (drift < -0.58) return PAL.grass1;
+        if (v === 1 && ((x === 11 && y === 7) || (x === 12 && y === 7) || (x === 20 && y === 8))) return PAL.autumn2;
+        if (v === 2 && ((x === 14 && y === 6) || (x === 15 && y === 7) || (x === 16 && y === 7))) return PAL.autumn3;
+        if (v === 2 && (x === 13 && y === 9)) return PAL.grass1;
+        if (v === 3 && ((x === 17 && y === 8) || (x === 18 && y === 8))) return PAL.autumn4;
+        if (v === 3 && ((x === 12 && y === 8) || (x === 13 && y === 8))) return PAL.autumn2;
         return PAL.grass2;
       },
-      () => PAL.autumn2,
+      () => PAL.grass2,
       () => PAL.grass1
     );
   }
 
-  // Smooth Packed Dirt Road (4 calm compacted frontier-earth variants — ZERO speckled static!)
+  // Smooth Seamless Packed Dirt Road (clean frontier ochre path + rare flat pebbles & wagon rut accent — ZERO checkerboard, ZERO dots!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_road_${v}`,
       (x, y) => {
-        const dx = (x - 16) / 16;
-        const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const wheel = Math.sin((iu + v * 0.35) * 3.8 + (iv - v * 0.25) * 2.2);
-        if (v === 2 && (x === 15 || x === 16) && y === 8) return PAL.stone3; // smooth flat stepping stone
-        if (wheel > 0.62) return PAL.earth4;
-        if (wheel < -0.58) return PAL.earth2;
+        if (v === 1 && ((x === 13 && y === 7) || (x === 14 && y === 7) || (x === 18 && y === 9))) return PAL.earth4;
+        if (v === 2 && ((x === 15 && y === 8) || (x === 16 && y === 8))) return PAL.stone3;
+        if (v === 2 && x === 15 && y === 9) return PAL.earth2;
+        if (v === 3 && ((x === 11 && y === 8) || (x === 12 && y === 9) || (x === 19 && y === 7))) return PAL.earth2;
         return PAL.earth3;
       },
       () => PAL.earth3,
@@ -254,19 +239,14 @@ function buildTiles(): void {
     );
   }
 
-  // 4 Painterly River-Silt Mud Variants (calm damp bank — ZERO noisy polka-dots!)
+  // Smooth Seamless River-Silt Mud (clean damp riverbank + sparse moss/pebble specks — ZERO dots!)
   for (let v = 0; v < 4; v++) {
     makeTile(
       `tile_mud_${v}`,
       (x, y) => {
-        const dx = (x - 16) / 16;
-        const dy = (y - 8) / 8;
-        const iu = (dx + dy) * 0.5 + 0.5;
-        const iv = (dy - dx) * 0.5 + 0.5;
-        const ridge = Math.sin((iu * 2.8 + iv * 2.0 + v * 1.37) + Math.cos(iv * 3.5 - v) * 0.5);
-        if (ridge > 0.65) return PAL.mire1;
-        if (ridge < -0.64) return PAL.earth0;
-        if (v === 2 && (x === 14 || x === 15) && y === 8) return PAL.earth2;
+        if (v === 1 && ((x === 13 && y === 8) || (x === 14 && y === 8))) return PAL.earth2;
+        if (v === 2 && ((x === 16 && y === 7) || (x === 17 && y === 7) || (x === 15 && y === 8))) return PAL.mire1;
+        if (v === 3 && ((x === 12 && y === 7) || (x === 18 && y === 9))) return PAL.earth0;
         return PAL.earth1;
       },
       () => PAL.earth1,

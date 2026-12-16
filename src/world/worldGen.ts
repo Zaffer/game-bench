@@ -453,14 +453,15 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     [64, 78, 'South Crossroads Gate', null],
   ];
   defCoords.forEach(([dx, dy, label, starter], i) => {
+    const startMax = starter === 'barricade' ? 280 : starter ? 160 : 160;
     defenseNodes.push({
       id: `def_node_${i + 1}`,
       label,
       x: dx + 0.5,
       y: dy + 0.5,
       kind: starter,
-      hp: starter ? 160 : 0,
-      maxHp: 160,
+      hp: starter ? startMax : 0,
+      maxHp: startMax,
       cooldown: 0,
       level: 1,
     });
@@ -557,7 +558,10 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'oak_banner_1', kind: 'banner', x: 69.2, y: 61.2, solid: false, radius: 0.35 }
   );
 
-  // Landmark 1: The Flooded Mill (NW 24,26) — Framed with stone aqueduct sluice channels!
+  // Landmark 1: The Flooded Mill (NW 24,26) — Framed with stone aqueduct sluice channels & paved mill courtyard!
+  for (let my = 22; my <= 26; my++) {
+    for (let mx = 20; mx <= 26; mx++) setTile(mx, my, 'cobble');
+  }
   for (let mx = 17; mx <= 29; mx++) {
     setTile(mx, 21, 'mire');
     setTile(mx, 22, 'cobble');
@@ -584,7 +588,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     });
   });
   props.push(
-    { id: 'mill_waterwheel', kind: 'waterwheel', x: 22, y: 20, solid: true, radius: 1.6 },
+    { id: 'mill_waterwheel', kind: 'waterwheel', x: 22, y: 22, solid: true, radius: 1.5 },
     { id: 'mill_boulder_1', kind: 'boulder', x: 16, y: 26, solid: true, radius: 0.65 },
     { id: 'mill_boulder_2', kind: 'boulder', x: 30, y: 27, solid: true, radius: 0.65 },
     { id: 'mill_oil_1', kind: 'oilbarrel', x: 21, y: 24, solid: true, radius: 0.5, hp: 1 },
@@ -762,7 +766,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       }
       if (dist(x, y, 64, 64) < 16) continue;
       if (dist(x, y, CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y) < 11) continue;
-      if (LANDMARKS.some((lm) => dist(x, y, lm.x, lm.y) < 10)) continue;
+      if (LANDMARKS.some((lm) => dist(x, y, lm.x, lm.y) < 13.5)) continue;
       if (occupied.has(`${x},${y}`)) continue;
 
       const r = rng.next();

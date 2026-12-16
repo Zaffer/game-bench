@@ -38,6 +38,7 @@ export type PlayerActionState =
   | 'idle'
   | 'move'
   | 'attack'
+  | 'heavy_windup'
   | 'dash'
   | 'parry'
   | 'parry_recovery'
@@ -181,6 +182,7 @@ export interface EnemyEntity {
   pathGoalY?: number;
   pathTimer?: number;
   kilnShieldActive?: boolean;
+  kilnShieldReignited?: boolean;
   submerged?: boolean;
   retreatTimer?: number;
   retreatCooldown?: number;

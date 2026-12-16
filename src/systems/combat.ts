@@ -69,6 +69,7 @@ export interface CombatContext {
   onHearthDamaged: (dmg: number) => void;
   onBossBark: (line: string) => void;
   onCrateBroken: (x: number, y: number) => void;
+  onBrazierIgnited?: (propId: string) => void;
   onDefenseDestroyed?: () => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onNetHit?: (kind: 'enemy_hit' | 'pvp_hit' | 'player_hit', targetId: string, dmg: number, poise: number, el: ElementType) => void;
@@ -295,9 +296,13 @@ export function updatePlayer(
     if (p.dashTrail[i].alpha <= 0) p.dashTrail.splice(i, 1);
   }
 
-  // Visible Hold-Charge Heavy Stance ratio (0..1) + Crisp Charge-Ready Bell Chime (synced at 0.48s!)
+  // Visible Hold-Charge Heavy Stance ratio (0..1) + Crisp Charge-Ready Bell Chime (synced at 0.48s & during heavy_windup!)
   const prevCharge = p.chargeRatio;
-  p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.16 ? clamp((input.attackChargeTime - 0.16) / 0.34, 0.12, 1) : 0;
+  if (p.state === 'heavy_windup') {
+    p.chargeRatio = clamp(1 - p.stateTimer / 0.3, 0.2, 1);
+  } else {
+    p.chargeRatio = input.attackHeld && input.attackChargeTime >= 0.16 ? clamp((input.attackChargeTime - 0.16) / 0.34, 0.12, 1) : 0;
+  }
   if (prevCharge < 0.95 && p.chargeRatio >= 0.95) {
     ctx.audio.playChargeReady(stereoPan(ctx, p.x, p.y));
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 6, 1.5, true);
@@ -376,7 +381,8 @@ export function updatePlayer(
 
   const wep = getActiveWeapon(p);
   const canCancelAttack =
-    p.state === 'attack' && p.attackHitApplied && p.stateTimer <= wep.recovery * 0.85;
+    (p.state === 'attack' && p.attackHitApplied && p.stateTimer <= wep.recovery * 0.85) ||
+    (p.state === 'skill' && p.stateTimer <= 0.11);
   const canComboChain =
     p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
   const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
@@ -462,18 +468,17 @@ export function updatePlayer(
     return;
   }
 
-  // TRUE Hold-Charge Heavy Attack with 140ms release buffer (4 unique signature weapon moves!)
+  // TRUE Charged Heavy Attack: Hold-Release unleashes immediately (already charged 0.48s); dedicated Shift+LMB/L/RT enters 0.30s heavy_windup anticipation (ZERO frame-1 spam!)
   if (
     (input.heavyBuffer > 0 || input.attackReleased) &&
     p.stamina >= wep.staminaCost &&
     (p.state === 'idle' || p.state === 'move' || canComboChain || canCancelAttack)
   ) {
+    const fromHoldRelease = input.attackReleased;
     input.heavyBuffer = 0;
     input.attackBuffer = 0;
     p.stamina = Math.max(0, p.stamina - wep.staminaCost * 1.25);
     p.staminaRegenDelay = 0.45;
-    p.state = 'skill';
-    p.stateTimer = 0.28;
     if (input.hasAimVector) {
       p.facingX = aimDir.x;
       p.facingY = aimDir.y;
@@ -481,7 +486,16 @@ export function updatePlayer(
       p.facingX = moveDir.x;
       p.facingY = moveDir.y;
     }
-    executeChargedHeavy(ctx, p);
+    if (fromHoldRelease) {
+      p.state = 'skill';
+      p.stateTimer = 0.28;
+      executeChargedHeavy(ctx, p);
+    } else {
+      p.state = 'heavy_windup';
+      p.stateTimer = 0.3;
+      ctx.audio.playSwing(0.68, stereoPan(ctx, p.x, p.y));
+      spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 5, 1.4, true);
+    }
     return;
   }
 
@@ -543,6 +557,24 @@ export function updatePlayer(
   }
 
   // ---- State Machine ----
+  if (p.state === 'heavy_windup') {
+    p.stateTimer -= dt;
+    if (isMoving) {
+      moveWithCollisions(ctx.tiles, ctx.props, p, moveDir.x * 1.8 * dt, moveDir.y * 1.8 * dt);
+    }
+    if (input.hasAimVector) {
+      p.facingX = aimDir.x;
+      p.facingY = aimDir.y;
+    }
+    if (p.stateTimer <= 0) {
+      p.state = 'skill';
+      p.stateTimer = 0.28;
+      p.chargeRatio = 0;
+      executeChargedHeavy(ctx, p);
+    }
+    return;
+  }
+
   if (p.state === 'dash') {
     p.stateTimer -= dt;
     const prevX = p.x;
@@ -888,9 +920,13 @@ function executePlayerAttackHit(
     }
   }
 
-  // Smash Oil Barrels & Destructible Supply Crates!
+  // Smash Oil Barrels, Supply Crates & Diegetically Ignite Barrow Ward Braziers with Fire attacks!
   for (let i = ctx.props.length - 1; i >= 0; i--) {
     const pr = ctx.props[i];
+    if (el === 'fire' && pr.interactable === 'brazier' && !pr.activated && dist(p.x + p.facingX * 0.9, p.y + p.facingY * 0.9, pr.x, pr.y) <= wep.range + 0.85) {
+      ctx.onBrazierIgnited?.(pr.id);
+      continue;
+    }
     if (pr.kind !== 'oilbarrel' && pr.kind !== 'crate') continue;
     if (dist(p.x, p.y, pr.x, pr.y) <= wep.range + 0.65) {
       ctx.props.splice(i, 1);
@@ -965,6 +1001,7 @@ function executePlayerAttackHit(
 
   // Temper +2 Ashblade & Halberd Mastery Perks on 3rd Combo Finisher!
   if (isFirstFrame && isFinisher && upg >= 2 && weaponId === 'ashblade') {
+    const waveDmg = Math.round(28 * dmgMult);
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
       x: p.x + p.facingX * 0.6,
@@ -972,7 +1009,7 @@ function executePlayerAttackHit(
       vx: p.facingX * 12,
       vy: p.facingY * 12,
       radius: 0.65,
-      damage: Math.round(28 * dmgMult),
+      damage: waveDmg,
       poiseDamage: 30,
       element: 'fire',
       team: p.team,
@@ -984,6 +1021,9 @@ function executePlayerAttackHit(
       reflectable: false,
       hitIds: new Set(),
     });
+    if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+      ctx.onNetProjectile(p.x + p.facingX * 0.6, p.y + p.facingY * 0.6, p.facingX * 12, p.facingY * 12, waveDmg, 30, 'fire', '#ff9c2a', 3);
+    }
   } else if (isFirstFrame && isFinisher && upg >= 2 && weaponId === 'halberd') {
     ctx.onCameraShake(5.5);
     for (const e of ctx.enemies) {
@@ -1044,6 +1084,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
 
   if (wep.id === 'ashblade') {
     ctx.audio.playElement('fire');
+    const fireDmg = Math.round(42 * mult);
     ctx.projectiles.push({
       id: `pr_${projSeq++}`,
       x: p.x + p.facingX * 0.5,
@@ -1051,7 +1092,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
       vx: p.facingX * 11.5,
       vy: p.facingY * 11.5,
       radius: 0.85,
-      damage: Math.round(42 * mult),
+      damage: fireDmg,
       poiseDamage: 44,
       element: 'fire',
       team: p.team,
@@ -1063,6 +1104,9 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
       reflectable: false,
       hitIds: new Set(),
     });
+    if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+      ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 11.5, p.facingY * 11.5, fireDmg, 44, 'fire', '#ff9c2a', 4);
+    }
     spawnHazard(ctx.chem, p.x + p.facingX * 1.4, p.y + p.facingY * 1.4, 1.3, 'fire', 3.5, p.team);
   } else if (wep.id === 'emberknives') {
     // Blazing Lunge Cleave + Oil Trap (deals real direct damage + bleed along the dash!)
@@ -1105,9 +1149,11 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     }
     hitPlayersAndPropsInRadius(ctx, p, p.x, p.y, 3.0, Math.round(48 * mult), 78, 'frost');
   } else {
+    // True 5-Bolt Storm Volley (matches Forge tooltip 1:1 & syncs across WebRTC!)
     ctx.audio.playElement('lightning');
     const base = Math.atan2(p.facingY, p.facingX);
-    for (const off of [-0.24, 0, 0.24]) {
+    const volleyDmg = Math.round(27 * mult);
+    for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
       const a = base + off;
       ctx.projectiles.push({
         id: `pr_${projSeq++}`,
@@ -1116,8 +1162,8 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         vx: Math.cos(a) * 16.5,
         vy: Math.sin(a) * 16.5,
         radius: 0.34,
-        damage: Math.round(31 * mult),
-        poiseDamage: 26,
+        damage: volleyDmg,
+        poiseDamage: 24,
         element: 'lightning',
         team: p.team,
         ownerId: p.id,
@@ -1128,6 +1174,9 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         reflectable: true,
         hitIds: new Set(),
       });
+      if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
+        ctx.onNetProjectile(p.x + Math.cos(a) * 0.5, p.y + Math.sin(a) * 0.5, Math.cos(a) * 16.5, Math.sin(a) * 16.5, volleyDmg, 24, 'lightning', '#b0dbf5', 2);
+      }
     }
   }
 
@@ -1200,12 +1249,15 @@ export function damageEnemy(
 ): void {
   if (e.hp <= 0 || e.submerged) return;
 
-  // Landmark Puzzle -> Boss Armor / Veil Mechanics (displayed cleanly as Boss HP Bar pills + in-world shields — ZERO text pileup!)
+  // Landmark Puzzle -> Boss Armor / Veil Mechanics (meaningful 0.42x armor + leash anti-cheese!)
   let armorMult = 1.0;
+  if (e.isBoss && dist(e.x, e.y, e.homeX, e.homeY) > 17.5) {
+    armorMult *= 0.25; // Anti-leash kiting guard while returning to arena!
+  }
   if (e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
-    armorMult = 0.58;
+    armorMult *= 0.42;
   } else if (e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
-    armorMult = 0.58;
+    armorMult *= 0.42;
   } else if (e.kind === 'boss_vesper') {
     const unresolved =
       (ctx.story.millPurified ? 0 : 1) +
@@ -1422,7 +1474,9 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       const prop = ctx.props[k];
       if (!prop.solid) continue;
       if (dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
-        if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
+        if (pr.element === 'fire' && prop.interactable === 'brazier' && !prop.activated) {
+          ctx.onBrazierIgnited?.(prop.id);
+        } else if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
           ctx.props.splice(k, 1);
           if (prop.kind === 'oilbarrel') triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
           else ctx.onCrateBroken(prop.x, prop.y);
@@ -1444,6 +1498,20 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || e.team === pr.team || pr.hitIds.has(e.id)) continue;
       if (dist(pr.x, pr.y, e.x, e.y) <= e.radius + pr.radius) {
+        // Parry Stance (Captain Vaelen & Ser Aldric) physically deflects frontal projectiles with a metallic clank!
+        if (e.aiState === 'windup' && e.attackType === 'parry_stance') {
+          const fromAng = Math.atan2(pr.y - e.y, pr.x - e.x);
+          if (Math.abs(angleDiff(e.telegraphAngle, fromAng)) <= 1.25) {
+            pr.team = e.team;
+            pr.vx = -pr.vx * 1.25;
+            pr.vy = -pr.vy * 1.25;
+            pr.color = '#ffe27a';
+            pr.hitIds.clear();
+            ctx.audio.playGuardClank(stereoPan(ctx, e.x, e.y));
+            spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 8, 2.2, true);
+            break;
+          }
+        }
         pr.hitIds.add(e.id);
         const kb = normalize(pr.vx, pr.vy);
         damageEnemy(ctx, e, pr.damage, pr.poiseDamage, pr.element, kb.x * 2.5, kb.y * 2.5, owner);

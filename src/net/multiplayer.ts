@@ -83,6 +83,11 @@ export type NetWorldSyncPacket = {
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
+  partyResources?: {
+    embers: number;
+    wood: number;
+    iron: number;
+  };
   pvpState?: {
     active: boolean;
     round: number;
@@ -100,6 +105,7 @@ export type NetCombatPacket = {
     | 'slash'
     | 'interact'
     | 'pvp_start'
+    | 'pvp_round_reset'
     | 'pvp_end'
     | 'client_proj'
     | 'client_defense'

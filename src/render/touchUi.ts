@@ -42,16 +42,17 @@ export class TouchOverlay {
       <div class="touch-stick-zone" id="touch-stick">
         <div class="touch-stick-knob" id="touch-knob"></div>
       </div>
-      <div class="touch-action-cluster">
-        <button class="touch-btn" data-act="swap">SWAP</button>
-        <button class="touch-btn" data-act="skill">SKILL</button>
-        <button class="touch-btn" data-act="potion">HEAL</button>
-        <button class="touch-btn" data-act="parry">PARRY</button>
-        <button class="touch-btn" data-act="heavy">HVY</button>
-        <button class="touch-btn" data-act="dash">DASH</button>
-        <button class="touch-btn" data-act="pet">PET</button>
-        <button class="touch-btn" data-act="interact">ACT</button>
-        <button class="touch-btn primary" data-act="attack">ATK</button>
+      <div class="touch-quick-pills">
+        <button class="touch-pill" data-act="swap">SWAP</button>
+        <button class="touch-pill" data-act="potion">FLASK</button>
+        <button class="touch-pill" data-act="pet">PET</button>
+      </div>
+      <div class="touch-action-arc">
+        <button class="touch-btn arc-act" data-act="interact">ACT</button>
+        <button class="touch-btn arc-skill" data-act="skill">SKILL</button>
+        <button class="touch-btn arc-parry" data-act="parry">PARRY</button>
+        <button class="touch-btn arc-dash" data-act="dash">DASH</button>
+        <button class="touch-btn primary arc-atk" data-act="attack">ATK</button>
       </div>
     `;
     const stick = this.root.querySelector<HTMLElement>('#touch-stick')!;

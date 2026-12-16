@@ -699,6 +699,15 @@ function updateBespokeBossAI(
     }
   }
 
+  // Vesper Phase II Final Desperation: re-ignites Overheated Kiln Shield once at <= 25% HP!
+  if (e.kind === 'boss_vesper' && e.phase === 2 && !e.kilnShieldActive && !e.kilnShieldReignited && e.hp <= e.maxHp * 0.25) {
+    e.kilnShieldActive = true;
+    e.kilnShieldReignited = true;
+    ctx.audio.playBossPhaseSting();
+    spawnBurstParticles(ctx.particles, e.x, e.y, '#ff9c2a', 24, 4.0, true);
+    ctx.onBossBark('Vesper surges the Crucible Core — his Overheated Shield RE-IGNITES!');
+  }
+
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {

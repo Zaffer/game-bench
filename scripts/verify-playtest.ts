@@ -86,11 +86,11 @@ try {
   await page.evaluate(() => (window as any).KINDLEFELL.startGame());
   await page.waitForTimeout(450);
   await page.screenshot({ path: join(OUT_DIR, '02_oakhaven.png') });
-  // Compose iconic Promo Screen 1 (1280x720): Full Bram + Full 3D Cottage + Hearthfire + Co-op Wardens + Pippin (ZERO [E] tooltip!)
+  // Compose iconic Promo Screen 1 (1280x720): Full Bram + Full 3D Cottage + Hearthfire + Spaced Wardens + Pippin (ZERO [E] tooltip!)
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.addLocalCoopPlayer();
-    k.moveTo(64.9, 66.8);
+    k.moveTo(63.4, 60.5);
   });
   // Wait cleanly for drop-in toast (3.2s) to fade out, then snap a razor-clean sunlit Oakhaven shot!
   await page.waitForTimeout(3700);
@@ -141,33 +141,27 @@ try {
   await page.waitForTimeout(110);
   await page.screenshot({ path: join(OUT_DIR, '03_birchwoods_action.png') });
 
-  // 4. Test Crucible Stone Ring 2v2 Co-op PvP Duel vs Distinct Champions (Ser Aldric + Nyx!) -> Live Mid-Clash Promo Screen 3!
+  // 4. Test Crucible Stone Ring 2v2 Co-op PvP Duel vs Distinct Champions (Ser Aldric + Nyx!) -> LIVE Round 1 Mid-Clash Promo Screen 3!
   await page.evaluate(() => (window as any).KINDLEFELL.startPvpDuel('champ_aldric'));
-  await page.waitForTimeout(2100);
+  await page.waitForTimeout(2050);
   const pvpCheck = await page.evaluate(() => {
     const st = (window as any).KINDLEFELL.getState();
     const p2 = st.players[1];
     const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
     const pvpBotNames = st.nearbyEnemies.map((e: any) => e.name);
     const p2DistToAldric = p2 && aldric ? Math.hypot(p2.x - aldric.x, p2.y - aldric.y) : -1;
-    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.6, aldric.y + 0.3);
+    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.5, aldric.y + 0.2);
     return { playerCount: st.players.length, p2DistToAldric, pvpBotNames };
   });
-  // Wait cleanly for P1 to close distance & 'FIGHT!' toast to fade out, then clash mid-slash + fire wave!
-  await page.waitForTimeout(3300);
-  await page.evaluate(() => {
-    const st = (window as any).KINDLEFELL.getState();
-    const aldric = st.nearbyEnemies.find((e: any) => e.name.includes('Aldric'));
-    if (aldric) (window as any).KINDLEFELL.moveTo(aldric.x - 1.5, aldric.y + 0.2);
-  });
-  await page.waitForTimeout(450);
+  // Close distance right during live Round 1 (before bots die!), clash mid-slash + Ember Wave for iconic Screen 3!
+  await page.waitForTimeout(1150);
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
     k.action('attack');
     k.action('skill');
   });
-  await page.waitForTimeout(115);
+  await page.waitForTimeout(125);
   await page.screenshot({ path: join(OUT_DIR, '04_coop_pvp_combat.png') });
   await page.screenshot({ path: join(PROMO_DIR, 'screen3.jpg'), type: 'jpeg', quality: 93 });
 
@@ -230,10 +224,10 @@ try {
     await ftOak.click();
     await page.waitForTimeout(250);
   }
-  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(24.5, 25.5));
-  // Poll up to 18s for real walking arrival inside Flooded Mill courtyard near Waterwheel & Mire-Matriarch!
+  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(23.2, 23.8));
+  // Poll up to 22s for real walking arrival inside Flooded Mill paved courtyard right beside the Waterwheel & Mire-Matriarch!
   let bossState: { biome: string; pos: number[] | null; bosses: any[] } = { biome: '', pos: null, bosses: [] };
-  for (let step = 0; step < 36; step++) {
+  for (let step = 0; step < 44; step++) {
     await page.waitForTimeout(500);
     bossState = await page.evaluate(() => {
       const st = (window as any).KINDLEFELL.getState();
@@ -243,15 +237,15 @@ try {
         bosses: st.nearbyEnemies.filter((e: any) => e.isBoss),
       };
     });
-    if (bossState.bosses.length > 0 && bossState.bosses[0].dist < 7.2) break;
+    if (bossState.pos && Math.hypot(bossState.pos[0] - 23.2, bossState.pos[1] - 23.8) < 3.5 && bossState.bosses.length > 0) break;
   }
-  // Engage Mire-Matriarch in real live combat (snap while boss is alive with glowing jade Silt Armor & Boss HP Bar!)
+  // Engage Mire-Matriarch right beside the Waterwheel, ensuring her full armored Leviathan body is surfaced & visible!
   if (bossState.bosses.length > 0) {
     const b = bossState.bosses[0];
     await page.evaluate(
       ([bx, by]) => {
         const k = (window as any).KINDLEFELL;
-        k.moveTo(bx - 1.5, by + 0.6);
+        k.moveTo(Math.max(21.5, Math.min(25.5, bx - 1.5)), Math.max(22.8, Math.min(25.8, by + 0.5)));
       },
       [b.x, b.y]
     );
@@ -261,14 +255,14 @@ try {
       k.stopMove();
       k.action('attack');
     });
-    // Wait briefly if Matriarch submerged into Silt Dive so promo shot frames her full body emerging!
-    for (let w = 0; w < 6; w++) {
+    // Wait cleanly if Matriarch is mid-burrow/windup so promo shot frames her full armored River-Leviathan body!
+    for (let w = 0; w < 10; w++) {
       await page.waitForTimeout(180);
-      const isWindup = await page.evaluate(() => {
+      const surfaced = await page.evaluate(() => {
         const b = (window as any).KINDLEFELL.getState().nearbyEnemies.find((e: any) => e.isBoss);
-        return b && b.aiState === 'windup';
+        return b && b.aiState !== 'windup';
       });
-      if (!isWindup) break;
+      if (surfaced) break;
     }
     await page.evaluate(() => (window as any).KINDLEFELL.action('attack'));
     await page.waitForTimeout(105);

@@ -199,6 +199,7 @@ export class KindlefellGame {
   private killedEnemyIds: string[] = [];
   private wayshrineCooldowns = new Map<string, number>();
   private npcSiegeCooldowns = new Map<string, number>();
+  private petPettingCooldowns = new Map<string, number>();
   private p2HumanIdleTimer = 0;
 
   constructor() {
@@ -304,6 +305,17 @@ export class KindlefellGame {
           this.openModal(null);
           this.audio.playWarHorn();
           this.showToast('ONLINE CRUCIBLE PVP — READY!');
+        } else if (pkt.type === 'pvp_round_reset') {
+          if (this.pvp.active) {
+            this.clearArenaTransientEffects();
+            const p0 = this.players[0];
+            p0.x = CRUCIBLE_CENTER.x + 3.5;
+            p0.y = CRUCIBLE_CENTER.y;
+            p0.hp = p0.maxHp;
+            p0.stamina = p0.maxStamina;
+            p0.state = 'idle';
+            this.snapCameraToPlayers();
+          }
         } else if (pkt.type === 'pvp_end') {
           if (this.pvp.active) this.endPvpMatch(true);
         }
@@ -390,6 +402,12 @@ export class KindlefellGame {
               });
             }
           }
+        }
+        // Host-Authoritative Party Resources sync so online WebRTC Clients receive party embers/mats from kills!
+        if (worldPkt.partyResources) {
+          this.inventory.embers = Math.max(this.inventory.embers, worldPkt.partyResources.embers);
+          this.inventory.wood = Math.max(this.inventory.wood, worldPkt.partyResources.wood);
+          this.inventory.iron = Math.max(this.inventory.iron, worldPkt.partyResources.iron);
         }
         // Host-Authoritative Online PvP score/round sync (prevents inverted Host vs Client scores!)
         if (worldPkt.pvpState && this.pvp.active) {
@@ -627,8 +645,15 @@ export class KindlefellGame {
           if (!this.petBattle) return;
           const nextPet = this.pets.find((pt) => pt.id === nextPetId && pt.unlocked);
           if (!nextPet) return;
-          switchPetBattleFighter(this.petBattle, nextPet);
-          this.audio.playPetHappy();
+          const res = switchPetBattleFighter(this.petBattle, nextPet);
+          if (res.embersEarned > 0) this.inventory.embers += res.embersEarned;
+          if (this.petBattle.finished) {
+            if (this.petBattle.won) this.audio.playQuestChime();
+            else this.audio.playHurt();
+            this.saveNow(true);
+          } else {
+            this.audio.playPetHappy();
+          }
           this.ui.invalidateModal();
         },
         startPetCup: (petId, tier) => {
@@ -1115,6 +1140,24 @@ export class KindlefellGame {
           { id: `lt_${this.lootSeq++}`, x: x + 0.3, y, kind: 'ember', amount: 10, label: '+10 Embers', life: 45 }
         );
       },
+      onBrazierIgnited: (propId) => {
+        const pr = this.world.props.find((x) => x.id === propId);
+        if (!pr || pr.activated || pr.interactable !== 'brazier') return;
+        pr.activated = true;
+        pr.kind = 'brazier_on';
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({ type: 'interact', targetId: pr.id, damage: 0, poise: 0, element: 'fire', x: pr.x, y: pr.y, angle: 0 });
+        }
+        this.story.barrowBraziersLit++;
+        this.audio.playElement('fire');
+        spawnBurstParticles(this.particles, pr.x, pr.y, '#ff9c2a', 16, 2.4, true);
+        this.showToast(
+          this.story.barrowBraziersLit >= 3
+            ? 'All 3 Ward Braziers ignited! The Barrow Revenant’s Spectral Veil shatters!'
+            : `Barrow Ward Brazier ignited with Fire (${this.story.barrowBraziersLit}/3)!`
+        );
+        this.checkBarrowUnlocked();
+      },
       onDefenseDestroyed: () => {
         this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
       },
@@ -1177,6 +1220,9 @@ export class KindlefellGame {
     const rawDt = Math.min((nowMs - this.lastFrameMs) / 1000, 0.05);
     this.lastFrameMs = nowMs;
 
+    // Decouple adaptive music clock from combat hitstop so 88ms parry/explosion freezes NEVER stutter the beat!
+    this.audio.tickMusic(rawDt);
+
     this.renderAlpha = this.clock.step(
       rawDt,
       (dt) => this.simTick(dt),
@@ -1209,18 +1255,21 @@ export class KindlefellGame {
       pt.prevY = pt.y;
     }
 
-    this.audio.tickMusic(dt);
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     if (this.toastTimer <= 0) this.toastText = '';
     this.bossBarkTimer = Math.max(0, this.bossBarkTimer - dt);
     if (this.bossBarkTimer <= 0) this.bossBarkText = '';
     this.shakeMag = Math.max(0, this.shakeMag - dt * 24);
+    for (const [pid, cd] of this.petPettingCooldowns.entries()) {
+      if (cd <= dt) this.petPettingCooldowns.delete(pid);
+      else this.petPettingCooldowns.set(pid, cd - dt);
+    }
 
-    // Bram's rhythmic living forge anvil sparks + subtle spatial smithy ring in Oakhaven!
+    // Bram's organic living forge anvil sparks + natural randomized smithy cadence (2.1s–4.4s + occasional double-tap!)
     this.bramSparkTimer -= dt;
     const bramDist = dist(this.cameraX, this.cameraY, 59.5, 61.5);
     if (this.bramSparkTimer <= 0 && bramDist < 16) {
-      this.bramSparkTimer = 1.85;
+      this.bramSparkTimer = Math.random() < 0.28 ? 0.36 : 2.1 + Math.random() * 2.3;
       spawnBurstParticles(this.particles, 59.5, 61.5, '#ffae3b', 4, 1.4, true);
       if (this.modal === null && bramDist < 10.5) {
         const pan = clamp(((59.5 - this.cameraX) - (61.5 - this.cameraY)) * 0.085, -0.8, 0.8);
@@ -1370,12 +1419,12 @@ export class KindlefellGame {
     if (!this.net.connected || this.net.isHost) {
       updateEnemiesAI(ctx, dt);
       if (this.story.siegeActive) this.updateLivingSiegeNpcs(ctx, dt);
+      updatePets(ctx, dt);
+      updateDefenseNodes(ctx, this.world.defenseNodes, dt);
+      updateHazards(ctx.chem, dt);
     }
     separateActors(ctx, dt);
-    updatePets(ctx, dt);
     updateProjectiles(ctx, dt);
-    updateDefenseNodes(ctx, this.world.defenseNodes, dt);
-    updateHazards(ctx.chem, dt);
 
     this.updateEffectsAndLoot(dt);
     this.checkDynamicEvents();
@@ -1532,6 +1581,11 @@ export class KindlefellGame {
             siegeCleared: this.story.siegeCleared,
             vesperDefeated: this.story.vesperDefeated,
             storyCompleted: this.story.storyCompleted,
+            partyResources: {
+              embers: this.inventory.embers,
+              wood: this.inventory.wood,
+              iron: this.inventory.iron,
+            },
             pvpState: this.pvp.active
               ? {
                   active: true,
@@ -1843,6 +1897,8 @@ export class KindlefellGame {
         this.pvp.round++;
         this.pvp.countdown = 2.2;
         this.pvp.suddenDeathTimer = 0;
+        this.clearArenaTransientEffects();
+        this.world.enemies = this.world.enemies.filter((x) => !x.isPvpBot);
         this.showToast(`Round won! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next round!`);
         this.respawnCrucibleBarrels();
         setupPvpPositions(this.players, 'ai_duel');
@@ -1998,6 +2054,12 @@ export class KindlefellGame {
   private handlePlayerDowned(p: PlayerEntity): void {
     if (this.pvp.active) {
       if (this.pvp.mode === 'ai_duel') {
+        // Allow living co-op partner to clutch or revive before forfeiting the round!
+        const allWardensDown = this.players.every((pl) => pl.state === 'downed');
+        if (!allWardensDown) {
+          this.showToast(`${p.name} is downed! Partner can still clutch or revive!`);
+          return;
+        }
         this.pvp.scores[1]++;
         if (this.pvp.scores[1] >= 2) {
           this.showToast('Crucible Defeat — regroup at Oakhaven & challenge again!');
@@ -2005,8 +2067,13 @@ export class KindlefellGame {
         } else {
           this.pvp.round++;
           this.pvp.countdown = 2.4;
+          this.pvp.suddenDeathTimer = 0;
+          this.clearArenaTransientEffects();
+          this.world.enemies = this.world.enemies.filter((x) => !x.isPvpBot);
+          this.respawnCrucibleBarrels();
           setupPvpPositions(this.players, 'ai_duel');
           this.snapCameraToPlayers();
+          this.spawnPvpRoundBots();
         }
       } else {
         // In Online WebRTC PvP, Host is authoritative for round scores (team 0 = Host, team 1 = Client) so scores NEVER invert!
@@ -2027,8 +2094,14 @@ export class KindlefellGame {
           } else {
             this.pvp.round++;
             this.pvp.countdown = 2.4;
+            this.pvp.suddenDeathTimer = 0;
+            this.clearArenaTransientEffects();
+            this.respawnCrucibleBarrels();
             this.showToast(`${champ?.name ?? 'Round'} scores! (${this.pvp.scores[0]}-${this.pvp.scores[1]}) — Next Round!`);
             setupPvpPositions(this.players, 'local_pvp');
+            if (this.net.connected && this.net.peers.size > 0) {
+              this.net.broadcastCombat({ type: 'pvp_round_reset', targetId: 'online', damage: 0, poise: 0, element: 'none', x: CRUCIBLE_CENTER.x, y: CRUCIBLE_CENTER.y, angle: 0 });
+            }
             this.snapCameraToPlayers();
           }
         }
@@ -2193,9 +2266,15 @@ export class KindlefellGame {
       this.audio.playPetHappy();
       this.showToast(`${pet.name} joined your Hearth-Kin Pen!`);
     } else if (act === 'pet') {
-      grantPetXp(pet, 10, 12);
+      const cd = this.petPettingCooldowns.get(pet.id) ?? 0;
+      if (cd > 0) {
+        this.showToast(`♥ ${pet.name} is still glowing from pets! (Wait ${Math.ceil(cd)}s or feed a Sun-Berry)`);
+        return;
+      }
+      this.petPettingCooldowns.set(pet.id, 30);
+      grantPetXp(pet, 10, 10);
       this.audio.playPetHappy();
-      this.showToast(`♥ ${pet.name} wags happily! (Affection ${pet.affection})`);
+      this.showToast(`♥ ${pet.name} wags happily! (+10 XP, Affection ${pet.affection})`);
     } else if (act === 'feed') {
       if (this.inventory.sunberry < 1) {
         this.showToast('No Sun-Berries left — harvest Oakhaven Farm or forage bushes!');
@@ -2355,6 +2434,13 @@ export class KindlefellGame {
     }
   }
 
+  private clearArenaTransientEffects(): void {
+    this.hazards.length = 0;
+    this.projectiles.length = 0;
+    this.slashes.length = 0;
+    this.texts.length = 0;
+  }
+
   private respawnCrucibleBarrels(): void {
     const spots: Array<[string, number, number]> = [
       ['arena_oil_1', CRUCIBLE_CENTER.x - 3, CRUCIBLE_CENTER.y + 3],
@@ -2404,7 +2490,7 @@ export class KindlefellGame {
       petBuffer: 0,
     };
     const lead = this.players[0];
-    let nearest: EnemyEntity | null = null;
+    let nearest: { x: number; y: number; aiState?: string; telegraphRadius?: number } | null = null;
     let bestD = 12.5;
     for (const e of this.world.enemies) {
       if (e.hp <= 0 || e.isWildlife || e.team === p.team || e.submerged) continue;
@@ -2412,6 +2498,16 @@ export class KindlefellGame {
       if (d < bestD) {
         bestD = d;
         nearest = e;
+      }
+    }
+    if (this.pvp.active && this.pvp.mode !== 'ai_duel') {
+      for (const opp of this.players) {
+        if (opp.id === p.id || opp.team === p.team || opp.state === 'downed') continue;
+        const d = dist(p.x, p.y, opp.x, opp.y);
+        if (d < bestD) {
+          bestD = d;
+          nearest = { x: opp.x, y: opp.y, aiState: opp.state === 'attack' ? 'windup' : 'idle', telegraphRadius: 2.2 };
+        }
       }
     }
     if (p.hp < p.maxHp * 0.45 && p.potions > 0) out.potionBuffer = 0.1;
@@ -2426,7 +2522,7 @@ export class KindlefellGame {
       out.aimY = sy / slen;
       out.hasAimVector = true;
       const desiredRange = p.loadout[p.weaponIndex] === 'stormsling' ? 5.2 : 1.75;
-      if (nearest.aiState === 'windup' && bestD < nearest.telegraphRadius + 0.9 && p.dashCooldown <= 0 && p.stamina >= 18) {
+      if (nearest.aiState === 'windup' && bestD < (nearest.telegraphRadius ?? 2.2) + 0.9 && p.dashCooldown <= 0 && p.stamina >= 18) {
         // Evade boss/enemy telegraphs sideways!
         out.moveX = -out.aimY;
         out.moveY = out.aimX;
@@ -2521,6 +2617,7 @@ export class KindlefellGame {
     this.pvp.scores = [0, 0];
     this.bossBarkText = '';
     this.bossBarkTimer = 0;
+    this.clearArenaTransientEffects();
     this.world.enemies = this.world.enemies.filter((e) => !e.isPvpBot);
     this.respawnCrucibleBarrels();
     if (isOnlinePvp) {

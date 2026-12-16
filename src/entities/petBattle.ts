@@ -64,8 +64,8 @@ const CUP_TIERS: Record<1 | 2 | 3, { name: string; hpBonus: number; powBonus: nu
   3: { name: 'Gold Hearth Championship', hpBonus: 54, powBonus: 8, agiBonus: 6, rewardEmbers: 48 },
 };
 
-export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntity): void {
-  if (battle.finished || battle.petId === nextPet.id) return;
+export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntity): { embersEarned: number } {
+  if (battle.finished || battle.petId === nextPet.id) return { embersEarned: 0 };
   const meta = PET_META[nextPet.species];
   const hpRatio = Math.max(0.25, battle.petHp / Math.max(1, battle.petMaxHp));
   const newMaxHp = 58 + nextPet.level * 14 + Math.round(nextPet.power * 1.4 + nextPet.focus * 0.8);
@@ -79,8 +79,10 @@ export function switchPetBattleFighter(battle: PetBattleState, nextPet: PetEntit
   battle.petMaxHp = newMaxHp;
   battle.petHp = Math.min(newMaxHp, Math.max(12, Math.round(newMaxHp * hpRatio)));
   battle.petAgility = nextPet.agility;
-  battle.petFocus = Math.min(100, battle.petFocus + 15);
-  battle.log = [...battle.log.slice(-2), `★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${nextPet.agility})! (+15 Focus)`];
+  battle.petGuarding = false;
+  // Tag-Switch consumes the turn (ZERO infinite Focus farming!) — rival immediately takes its telegraphed turn!
+  const lines = [`★ Tagged in ${nextPet.name} (${PET_ELEMENT_LABEL[meta.element]}, AGI ${nextPet.agility})!`];
+  return resolveRivalAndTurnEnd(battle, nextPet, lines);
 }
 
 const RIVALS: Array<{ name: string; species: PetSpecies; element: PetBattleRival['element']; evolved?: boolean }> = [
@@ -163,11 +165,19 @@ export function executePetBattleMove(
   move: PetMoveKind
 ): { embersEarned: number } {
   if (battle.finished) return { embersEarned: 0 };
-  battle.petGuarding = false;
+  battle.petGuarding = move === 'guard';
   const r = battle.rival;
   const lines: string[] = [];
 
-  // 1. Player Hearth-Kin executes chosen command!
+  // REAL Agility-Based Turn Initiative! Faster beast acts first (Guard always activates first for defensive counterplay!)
+  const rivalGoesFirst = r.agility > pet.agility && move !== 'guard' && !battle.rivalStaggered;
+  if (rivalGoesFirst) {
+    lines.push(`⚡ ${r.name} (AGI ${r.agility}) strikes first!`);
+    const ko = executeRivalTurn(battle, pet, lines);
+    if (ko) return ko;
+  }
+
+  // Player Hearth-Kin executes chosen command!
   const buffMult = battle.petBuffed ? 1.4 : 1.0;
   battle.petBuffed = false;
   const rivalGuardMult = r.nextIntent === 'guard' ? 0.5 : 1.0;
@@ -226,38 +236,24 @@ export function executePetBattleMove(
 
   // Check Victory!
   const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
+  const cupXp = 42 + ((battle.cupTier ?? 1) - 1) * 14;
   if (r.hp <= 0) {
     battle.finished = true;
     battle.won = true;
-    const evolved = grantPetXp(pet, 42 + (battle.cupTier - 1) * 14, 14);
+    const evolved = grantPetXp(pet, cupXp, 14);
     battle.rewardSummary =
       evolved && pet.evolved
         ? `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
-        : `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} gained XP, +14♥ & +${cupReward} Embers!`;
+        : `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
     battle.log = [...lines, battle.rewardSummary];
     return { embersEarned: cupReward };
   }
 
-  // Tick Burn DoT before rival acts!
-  if (battle.rivalBurn > 0 && r.hp > 0) {
-    battle.rivalBurn--;
-    const bd = Math.max(4, Math.round(r.maxHp * 0.08));
-    r.hp = Math.max(0, r.hp - bd);
-    lines.push(`${r.name} suffers ${bd} Burn damage!`);
-    if (r.hp <= 0) {
-      battle.finished = true;
-      battle.won = true;
-      const evolved = grantPetXp(pet, 42, 14);
-      battle.rewardSummary =
-        evolved && pet.evolved
-          ? `★ VICTORY! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+18 Embers)`
-          : `★ VICTORY! ${pet.name} gained +42 XP, +14♥ Affection & +18 Embers!`;
-      battle.log = [...lines, battle.rewardSummary];
-      return { embersEarned: 18 };
-    }
-  }
+  return resolveRivalAndTurnEnd(battle, pet, lines, rivalGoesFirst);
+}
 
-  // 2. Rival executes its telegraphed move (unless staggered by Iron Fang Rush!)
+function executeRivalTurn(battle: PetBattleState, pet: PetEntity, lines: string[]): { embersEarned: number } | null {
+  const r = battle.rival;
   if (battle.rivalStaggered) {
     battle.rivalStaggered = false;
     lines.push(`${r.name} is Staggered and loses its turn!`);
@@ -284,8 +280,6 @@ export function executePetBattleMove(
       );
     }
   }
-
-  // Check Defeat
   if (battle.petHp <= 0) {
     battle.finished = true;
     battle.won = false;
@@ -293,6 +287,42 @@ export function executePetBattleMove(
     battle.rewardSummary = `${pet.name} gave it all! (+18 XP, +5♥, +5 Embers) — Guard during Heavy Charges!`;
     battle.log = [...lines, battle.rewardSummary];
     return { embersEarned: 5 };
+  }
+  return null;
+}
+
+function resolveRivalAndTurnEnd(
+  battle: PetBattleState,
+  pet: PetEntity,
+  lines: string[],
+  rivalAlreadyActed = false
+): { embersEarned: number } {
+  const r = battle.rival;
+  const cupReward = CUP_TIERS[battle.cupTier ?? 1].rewardEmbers;
+  const cupXp = 42 + ((battle.cupTier ?? 1) - 1) * 14;
+
+  // Tick Burn DoT with full tier-accurate Cup rewards!
+  if (battle.rivalBurn > 0 && r.hp > 0) {
+    battle.rivalBurn--;
+    const bd = Math.max(4, Math.round(r.maxHp * 0.08));
+    r.hp = Math.max(0, r.hp - bd);
+    lines.push(`${r.name} suffers ${bd} Burn damage!`);
+    if (r.hp <= 0) {
+      battle.finished = true;
+      battle.won = true;
+      const evolved = grantPetXp(pet, cupXp, 14);
+      battle.rewardSummary =
+        evolved && pet.evolved
+          ? `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`
+          : `★ ${battle.cupName.toUpperCase()} WON! ${pet.name} gained +${cupXp} XP, +14♥ & +${cupReward} Embers!`;
+      battle.log = [...lines, battle.rewardSummary];
+      return { embersEarned: cupReward };
+    }
+  }
+
+  if (!rivalAlreadyActed) {
+    const ko = executeRivalTurn(battle, pet, lines);
+    if (ko) return ko;
   }
 
   // Telegraph rival's next intent clearly so players can counter strategically!

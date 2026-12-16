@@ -281,6 +281,10 @@ export class AudioEngine {
     const shouldRest = this.mood === 'explore' && (beat === 3 || beat === 7) && this.barIndex % 2 === 0;
 
     const isBossMood = this.mood === 'boss' || this.mood === 'boss_p2';
+    // Human rhythmic velocity shaping & subtle folk swing breath (never a flat robotic metronome!)
+    const velocity = beat === 0 ? 1.15 : beat === 4 ? 1.05 : beat % 2 === 0 ? 0.92 : 0.74;
+    const swingOff = beat % 2 === 1 ? Math.min(0.018, tempo * 0.06) : 0;
+    const tNote = now + swingOff;
     if (!shouldRest) {
       const freq = chord[noteIdx % chord.length];
       // Warm dual-detuned acoustic plucked lute/harp voice (aggressive sawtooth in Boss & Phase II!)
@@ -289,20 +293,20 @@ export class AudioEngine {
         const g = this.ctx.createGain();
         const filt = this.ctx.createBiquadFilter();
         osc.type = isBossMood ? 'sawtooth' : 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.detune.setValueAtTime(detune, now);
+        osc.frequency.setValueAtTime(freq, tNote);
+        osc.detune.setValueAtTime(detune, tNote);
         filt.type = 'lowpass';
-        filt.frequency.setValueAtTime(this.mood === 'hearth' ? 920 : this.mood === 'boss_p2' ? 1680 : this.mood === 'boss' ? 1320 : 1080, now);
-        filt.frequency.exponentialRampToValueAtTime(340, now + tempo * 1.9);
-        g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(this.mood === 'boss_p2' ? 0.072 : isBossMood ? 0.062 : 0.048, now + 0.014);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + tempo * 2.1);
+        filt.frequency.setValueAtTime((this.mood === 'hearth' ? 920 : this.mood === 'boss_p2' ? 1680 : this.mood === 'boss' ? 1320 : 1080) * velocity, tNote);
+        filt.frequency.exponentialRampToValueAtTime(320, tNote + tempo * 1.9);
+        g.gain.setValueAtTime(0.001, tNote);
+        g.gain.linearRampToValueAtTime((this.mood === 'boss_p2' ? 0.072 : isBossMood ? 0.062 : 0.048) * velocity, tNote + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0008, tNote + tempo * 2.1);
         osc.connect(filt);
         filt.connect(g);
         g.connect(this.musicGain);
         if (this.reverbSend) g.connect(this.reverbSend);
-        osc.start(now);
-        osc.stop(now + tempo * 2.2);
+        osc.start(tNote);
+        osc.stop(tNote + tempo * 2.2);
       }
     }
 
@@ -391,13 +395,33 @@ export class AudioEngine {
       lead.stop(now + tempo * 2.5);
     }
 
-    // Driving frame-drum & war-tom percussion during Combat, Bosses & Phase II Escalation!
+    // Driving frame-drum, war-tom & filtered shaker/snare groove during Combat, Bosses & Phase II Escalation!
     if ((this.mood === 'combat' || this.mood === 'boss' || this.mood === 'boss_p2') && (beat % 2 === 0 || (this.mood === 'boss' && beat === 7) || this.mood === 'boss_p2')) {
       this.playDrumPulse(now, beat === 0 ? 88 : beat === 4 ? 72 : 56);
+    }
+    if ((this.mood === 'combat' || this.mood === 'boss' || this.mood === 'boss_p2') && beat % 2 === 1) {
+      this.playShakerSnare(tNote, beat === 3 || beat === 7 ? 0.058 : 0.032, beat === 3 || beat === 7);
     }
 
     this.stepIndex++;
     if (this.stepIndex % 8 === 0) this.barIndex++;
+  }
+
+  private playShakerSnare(now: number, vol: number, isSnare: boolean): void {
+    if (!this.ctx || !this.musicGain || !this.noiseBuf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = isSnare ? 'bandpass' : 'highpass';
+    filt.frequency.setValueAtTime(isSnare ? 1950 : 4800, now);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + (isSnare ? 0.095 : 0.042));
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.musicGain);
+    src.start(now);
+    src.stop(now + (isSnare ? 0.1 : 0.048));
   }
 
   private playDrumPulse(now: number, freq: number): void {

@@ -828,7 +828,7 @@ export class GameUI {
                 <div class="item-desc">${ch.desc}</div>
               </div>
             </div>
-            <button class="btn ${owned ? '' : 'btn-primary'}" data-charm="${id}">${equipped ? 'Equipped ✓' : owned ? 'Equip Charm' : `Forge Charm`}</button>
+            <button class="btn ${owned ? '' : 'btn-primary'}" data-charm="${id}" ${!owned && awayFromOakhaven ? 'disabled title="Return to Oakhaven to forge"' : ''}>${equipped ? 'Equipped ✓' : owned ? 'Equip Charm' : `Forge Charm`}</button>
           </div>`;
         })
         .join('');
@@ -844,7 +844,7 @@ export class GameUI {
             ${
               unlocked
                 ? `<button class="btn" data-rune="${id}">${active ? 'Unsocket' : 'Socket Rune'}</button>`
-                : `<button class="btn btn-primary" data-unlock-rune="${id}">Forge Rune (30🔥)</button>`
+                : `<button class="btn btn-primary" data-unlock-rune="${id}" ${awayFromOakhaven ? 'disabled title="Return to Oakhaven to forge"' : ''}>Forge Rune (30🔥)</button>`
             }
           </div>`;
         })
@@ -1341,7 +1341,7 @@ export class GameUI {
               <div class="sigil-mini-ranks">${formatRank(c.top)}<br/>${formatRank(c.left)}·${formatRank(c.right)}<br/>${formatRank(c.bottom)}</div>
               ${url ? `<img src="${url}" style="width:32px;height:32px;object-fit:contain;image-rendering:pixelated" alt="" />` : ''}
               <div style="min-width:0;flex:1">
-                <div style="font-weight:700;color:${side === 0 ? 'var(--p1-color, #7db0eb)' : 'var(--p2-color, #eb6c75)'};font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.name}</div>
+                <div style="font-weight:700;color:${active ? '#ffe27a' : side === 0 ? 'var(--p1-color, #7db0eb)' : 'var(--p2-color, #eb6c75)'};font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${active ? '▶ ' : ''}${c.name}</div>
                 <div style="font-size:10px;color:var(--gold)">${'★'.repeat(c.tier)} ${EL_ICON[c.element]}</div>
               </div>
             </button>`;
@@ -1658,6 +1658,14 @@ export class GameUI {
             <button class="btn" id="s-cb">Colorblind Palette: ${snap.settings.colorblindMode ? 'ON (Cyan/Amber)' : 'OFF'}</button>
             <button class="btn" id="s-flash">Reduced Flash: ${snap.settings.reducedFlash ? 'ON' : 'OFF'}</button>
             <button class="btn" id="s-fs">Toggle Fullscreen</button>
+          </div>
+        </div>
+        <div class="item-card" style="padding:8px 10px">
+          <div class="item-title">Controls Quick-Reference (Keyboard · Controller · Couch Co-op)</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;font-size:10.5px;color:#dfd6e6;font-family:var(--font-mono)">
+            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Shift+LMB/L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet</div>
+            <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · Start Drop-In</div>
+            <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · R-Shift Dash · . Parry · , Skill · ' Swap · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
           </div>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap">
