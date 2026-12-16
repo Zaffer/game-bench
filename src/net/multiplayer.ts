@@ -17,6 +17,7 @@ export type NetPlayerSnapshot = {
   chargeRatio?: number;
   reviveProgress?: number;
   team: number;
+  isHost?: boolean;
 };
 
 export type NetEnemyDelta = {
@@ -137,7 +138,9 @@ export type NetCombatPacket = {
     | 'resource_grant'
     | 'ping'
     | 'revive'
-    | 'parry_stagger';
+    | 'parry_stagger'
+    | 'card_invite'
+    | 'card_move';
   targetId: string;
   damage: number;
   poise: number;
@@ -150,6 +153,7 @@ export type NetCombatPacket = {
   pierce?: number;
   color?: string;
   action?: string;
+  reflectable?: boolean;
 };
 
 export class WebRTCMultiplayer {
@@ -158,6 +162,7 @@ export class WebRTCMultiplayer {
   roomCode = '';
   connected = false;
   isHost = false;
+  hostPeerId: string | null = null;
   peers = new Map<string, NetPlayerSnapshot>();
   statusText = 'Offline (Local / Couch Co-op ready)';
 
@@ -167,15 +172,18 @@ export class WebRTCMultiplayer {
   private onCombatPacket: (peerId: string, pkt: NetCombatPacket) => void;
   private onWorldSync: (pkt: NetWorldSyncPacket) => void;
   private onPeersChanged: () => void;
+  private onHostMigrated?: (becameHost: boolean) => void;
 
   constructor(
     onCombatPacket: (peerId: string, pkt: NetCombatPacket) => void,
     onWorldSync: (pkt: NetWorldSyncPacket) => void,
-    onPeersChanged: () => void
+    onPeersChanged: () => void,
+    onHostMigrated?: (becameHost: boolean) => void
   ) {
     this.onCombatPacket = onCombatPacket;
     this.onWorldSync = onWorldSync;
     this.onPeersChanged = onPeersChanged;
+    this.onHostMigrated = onHostMigrated;
   }
 
   connect(rawCode: string, asHost: boolean): void {
@@ -183,6 +191,7 @@ export class WebRTCMultiplayer {
     const clean = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16) || generateRoomCode();
     this.roomCode = clean;
     this.isHost = asHost;
+    this.hostPeerId = asHost ? this.localPeerId : null;
     try {
       this.room = joinRoom({ appId: `${GAME_ID}:webrtc-v2` }, `${GAME_ID}:room:${clean}`);
       const [sendState, getState] = this.room.makeAction<NetPlayerSnapshot>('state');
@@ -206,18 +215,41 @@ export class WebRTCMultiplayer {
           weaponIndex: 0,
           team: 0,
         });
-        this.statusText = `WebRTC ${clean} (${asHost ? 'Host' : 'Client'}) · ${this.peers.size + 1} online`;
+        this.statusText = `WebRTC ${clean} (${this.isHost ? 'Host' : 'Client'}) · ${this.peers.size + 1} online`;
         this.onPeersChanged();
       });
 
       this.room.onPeerLeave((peerId) => {
         this.peers.delete(peerId);
-        this.statusText = `WebRTC ${clean} (${asHost ? 'Host' : 'Client'}) · ${this.peers.size + 1} online`;
+        // Deterministic Live Host Migration: if Host disconnects, lexicographically lowest remaining peerId promotes to Host!
+        if (!this.isHost && (peerId === this.hostPeerId || this.hostPeerId === null)) {
+          const remaining = [this.localPeerId, ...Array.from(this.peers.keys())].sort();
+          if (remaining[0] === this.localPeerId) {
+            this.isHost = true;
+            this.hostPeerId = this.localPeerId;
+            this.onHostMigrated?.(true);
+          } else {
+            this.hostPeerId = remaining[0] ?? null;
+          }
+        }
+        this.statusText = `WebRTC ${clean} (${this.isHost ? 'Host' : 'Client'}) · ${this.peers.size + 1} online`;
         this.onPeersChanged();
       });
 
       getState((data, peerId) => {
         this.peers.set(peerId, { ...data, peerId });
+        // Deterministic Duplicate-Host Resolution: if two friends click Host, lexicographically lowest peerId wins!
+        if (data.isHost) {
+          if (this.isHost && peerId < this.localPeerId) {
+            this.isHost = false;
+            this.hostPeerId = peerId;
+            this.statusText = `WebRTC ${clean} (Client) · ${this.peers.size + 1} online`;
+            this.onHostMigrated?.(false);
+            this.onPeersChanged();
+          } else if (!this.isHost) {
+            this.hostPeerId = peerId;
+          }
+        }
       });
 
       getWorld((pkt) => {

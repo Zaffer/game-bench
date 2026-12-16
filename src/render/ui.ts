@@ -96,7 +96,7 @@ export interface UIActions {
   repairAllDefenses: () => void;
   reinforceBarricades: () => void;
   startSiege: (endless: boolean) => void;
-  startCardMatch: (mode: 'ai' | 'local2p', diff: 1 | 2 | 3, challengerName?: string, isSuddenDeath?: boolean) => void;
+  startCardMatch: (mode: 'ai' | 'local2p' | 'online_pvp', diff: 1 | 2 | 3, challengerName?: string, isSuddenDeath?: boolean) => void;
   toggleDeckCard: (cardId: string) => void;
   selectCardHand: (idx: number) => void;
   playCardCell: (cellIdx: number) => void;
@@ -451,7 +451,7 @@ export class GameUI {
         <div class="hud-bottom-left">
           <div class="hud-weapon-dock" id="hud-weapon-dock"></div>
           <div class="hud-weapon-dock hud-key-legend" style="gap:7px;flex-wrap:wrap">
-            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'RT' : 'Shift+LMB/L'}</span> Heavy</span>
+            <span><span class="hud-key">${g('attack')}</span> Combo · <span class="hud-key">${this.input.activeDevice === 'gamepad' ? 'RT' : 'Shift+LMB / Hold / L'}</span> Heavy</span>
             <span><span class="hud-key">${g('dash')}</span> Dash</span>
             <span id="hud-parry-ind"><span class="hud-key">${g('parry')}</span> Parry</span>
             <span id="hud-skill-ind"><span class="hud-key">${g('skill')}</span> Skill</span>
@@ -1026,7 +1026,7 @@ export class GameUI {
           <span>Relic: <b style="color:var(--gold)">${targetP.relic ? BOSS_RELICS[targetP.relic].name : 'None'}</b></span>
         </div>
         ${forgeSubTabs}
-        ${this.forgeTab === 'all' || this.forgeTab === 'weapons' ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / L / RT for Charged Heavy!)</h3><div class="card-grid-even">${weps}</div>` : ''}
+        ${this.forgeTab === 'all' || this.forgeTab === 'weapons' ? `<h3 style="margin:2px 0;color:var(--gold);font-size:13px">Frontier Weapons (Tap Combo · Shift+LMB / Hold / L / RT for Charged Heavy!)</h3><div class="card-grid-even">${weps}</div>` : ''}
         ${this.forgeTab === 'all' || this.forgeTab === 'relics' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Boss-Forged Masterwork Relics (Active Combat Aspects)</h3><div class="card-grid-even">${relicsHtml}</div>` : ''}
         ${this.forgeTab === 'all' || this.forgeTab === 'runes' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Transformative Skill Runes</h3><div class="card-grid-2">${runes}</div>` : ''}
         ${this.forgeTab === 'all' || this.forgeTab === 'charms' ? `<h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Frontier Charms & Trinkets</h3><div class="card-grid-even">${charmsHtml}</div>` : ''}
@@ -1455,7 +1455,7 @@ export class GameUI {
 
       const blueprintHtml = `
         <div class="defense-blueprint">
-          <svg viewBox="0 0 760 180" width="100%" height="156" preserveAspectRatio="xMidYMid meet" aria-label="Oakhaven Defense Blueprint">
+          <svg viewBox="0 0 760 180" width="100%" height="134" preserveAspectRatio="xMidYMid meet" aria-label="Oakhaven Defense Blueprint">
             <rect x="2" y="2" width="756" height="176" rx="4" fill="#17131f" stroke="#5c4738" stroke-width="1.5" />
             <!-- Oakhaven Frontier Approach Roads -->
             <line x1="18" y1="90" x2="742" y2="90" stroke="#2f273d" stroke-width="12" />
@@ -1578,6 +1578,7 @@ export class GameUI {
             <button class="btn btn-primary" id="cg-ai2" ${awayHome ? 'disabled' : ''}>Smith Bram · Iron (Veteran)</button>
             <button class="btn btn-primary" id="cg-ai3" ${awayHome ? 'disabled' : ''}>Vesper Echo (Master)</button>
             <button class="btn" id="cg-2p" ${awayHome ? 'disabled' : ''}>Local 2-Player Couch Duel</button>
+            ${snap.net.connected && snap.net.peers.size > 0 ? `<button class="btn btn-primary" id="cg-online" ${awayHome ? 'disabled' : ''}>⚔ Online 1v1 Duel (WebRTC)</button>` : ''}
           </div>
           <h3 style="margin:4px 0 2px;color:var(--gold);font-size:13px">Your Deck & Slate Collection (Toggle 5 cards or Distill spares!)</h3>
           <div class="card-grid-2">${collectionHtml}</div>
@@ -1589,6 +1590,7 @@ export class GameUI {
         this.bind('#cg-ai2', () => this.actions.startCardMatch('ai', 2, 'Smith Bram (Iron)'));
         this.bind('#cg-ai3', () => this.actions.startCardMatch('ai', 3, 'Vesper Echo (Master)'));
         this.bind('#cg-2p', () => this.actions.startCardMatch('local2p', 2, 'Player 2'));
+        this.bind('#cg-online', () => this.actions.startCardMatch('online_pvp', 2, 'Online Friend'));
         this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-deck]').forEach((b) => {
           b.onclick = () => this.actions.toggleDeckCard(b.dataset.deck!);
         });
@@ -1807,6 +1809,7 @@ export class GameUI {
             <button class="btn btn-primary" id="webrtc-host">Host Room</button>
             <button class="btn" id="webrtc-join">Join Room</button>
             <button class="btn" id="webrtc-copy">Copy Code</button>
+            <button class="btn" id="webrtc-link">Copy Invite Link</button>
             ${snap.net.connected ? `<button class="btn btn-danger" id="webrtc-leave">Disconnect</button>` : ''}
           </div>
         </div>
@@ -1828,6 +1831,16 @@ export class GameUI {
       this.bind('#webrtc-copy', () => {
         const val = this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? 'HEARTH-404';
         navigator.clipboard?.writeText(val).catch(() => {});
+      });
+      this.bind('#webrtc-link', () => {
+        const val = (this.modalRoot.querySelector<HTMLInputElement>('#webrtc-code')?.value ?? 'HEARTH-404').trim().toUpperCase();
+        const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(val)}`;
+        navigator.clipboard?.writeText(url).catch(() => {});
+        const btn = this.modalRoot.querySelector<HTMLButtonElement>('#webrtc-link');
+        if (btn) {
+          btn.textContent = 'Invite Link Copied ✓';
+          window.setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy Invite Link'; }, 1800);
+        }
       });
       this.bind('#webrtc-leave', () => this.actions.leaveWebRTC());
       return;
@@ -2014,7 +2027,7 @@ export class GameUI {
         <div class="item-card" style="padding:8px 10px">
           <div class="item-title">Controls Quick-Reference (Keyboard · Controller · Couch Co-op)</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;font-size:10.5px;color:#dfd6e6;font-family:var(--font-mono)">
-            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Hold LMB/J or L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping · M Map · I Pack</div>
+            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Shift+LMB / Hold / L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping · M Map · I Pack</div>
             <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · L3 Ping · View Map · LB+View Pack · Start Drop-In</div>
             <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · ] Heavy · R-Shift Dash · . Parry · , Skill · ' Swap · ; Flask · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
           </div>

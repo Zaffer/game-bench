@@ -407,10 +407,11 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
           ctx.hazards.some((h) => h.kind === 'oil' && dist(h.x, h.y, pl.x, pl.y) <= h.radius + 1.0)
       );
       const aimTarget = oiledTarget ?? target;
+      const callerObscured = isLineObscuredBySteam(ctx, e.x, e.y, aimTarget.x, aimTarget.y);
       if (d < 4.5 && !oiledTarget) {
         e.aiState = 'kite';
         steerWithWallAvoidance(ctx, e, e.x - toTarget.x * 3, e.y - toTarget.y * 3, e.speed * 0.85 * moveMult, dt, true);
-      } else if (dist(e.x, e.y, aimTarget.x, aimTarget.y) <= e.attackRange + 1.2 && e.attackCooldown <= 0) {
+      } else if (!callerObscured && dist(e.x, e.y, aimTarget.x, aimTarget.y) <= e.attackRange + 1.2 && e.attackCooldown <= 0) {
         e.attackType = 'aoe';
         e.telegraphX = aimTarget.x + aimTarget.vx * 0.3;
         e.telegraphY = aimTarget.y + aimTarget.vy * 0.3;
@@ -824,7 +825,17 @@ function updateBespokeBossAI(
       spawnHazard(ctx.chem, e.x, e.y, 3.6, 'frost', 6, e.team);
     } else if (e.kind === 'boss_vesper') {
       e.kilnShieldActive = true;
-      ctx.onBossBark('Vesper: “BEHOLD THE FURNACE HEART! Cool my flame with Frost or Water if you dare!”');
+      const unbrokenWards =
+        !e.isRift && !ctx.story.millPurified && !ctx.story.thornwatchReclaimed && !ctx.story.barrowUnlocked;
+      if (unbrokenWards) {
+        for (let k = 0; k < 3; k++) {
+          const a = (Math.PI * 2 * k) / 3;
+          spawnHazard(ctx.chem, e.x + Math.cos(a) * 3.0, e.y + Math.sin(a) * 3.0, 1.5, 'fire', 6.5, e.team);
+        }
+        ctx.onBossBark('Vesper: “You marched past all three unbroken Wards?! Taste the Kiln’s full wrath!”');
+      } else {
+        ctx.onBossBark('Vesper: “BEHOLD THE FURNACE HEART! Cool my flame with Frost or Water if you dare!”');
+      }
     }
   }
 

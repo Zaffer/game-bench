@@ -1129,15 +1129,21 @@ export class IsoRenderer {
           ? ['#4ce0ff', '#ffb347', '#f078e8', '#e6e2eb']
           : ['#ff7d88', '#8ad8ff', '#93ba6a', '#f5ce5b'];
         const col = pCols[pl.slot % 4];
-        this.drawPixelRing(sctx, psx, psy + 1, 10, 5, null, col);
-        this.drawPixelRing(ectx, psx, psy + 1, 10, 5, null, col, true);
-        // Subtle head-crown chevron so the player's position behind a giant boss is 100% readable!
-        sctx.fillStyle = col;
-        sctx.fillRect(psx - 2, psy - 28, 5, 1);
-        sctx.fillRect(psx - 1, psy - 27, 3, 1);
-        sctx.fillRect(psx, psy - 26, 1, 1);
+        // Translucent hero ghost silhouette over towering bosses so P1 NEVER vanishes behind Vesper or Matriarch!
+        const ghostSp = `hero_${pl.slot % 4}_0`;
+        sctx.save();
+        sctx.globalAlpha = 0.54;
+        this.drawSprite(sctx, ghostSp, psx, psy, pl.facingX < -0.15);
+        sctx.restore();
+        this.drawPixelRing(sctx, psx, psy + 1, 11, 5, null, '#fff3cf');
+        this.drawPixelRing(ectx, psx, psy + 1, 11, 5, null, col, true);
+        // Crisp head-crown chevron above ghost silhouette
+        sctx.fillStyle = '#fff3cf';
+        sctx.fillRect(psx - 3, psy - 30, 7, 1);
+        sctx.fillRect(psx - 2, psy - 29, 5, 1);
+        sctx.fillRect(psx - 1, psy - 28, 3, 1);
         ectx.fillStyle = col;
-        ectx.fillRect(psx - 1, psy - 28, 3, 2);
+        ectx.fillRect(psx - 2, psy - 30, 5, 2);
       }
     }
 
@@ -2035,6 +2041,12 @@ export class IsoRenderer {
           drawEdgeBadge(lm.x, lm.y, st.colorblindMode ? cbColor[lm.id] ?? '#ffe27a' : lm.smokeColor, shortLabels[lm.id] ?? 'WAY');
         }
       }
+      // Off-screen Online WebRTC Co-op Teammate directional compass chevrons (for separate-screen exploration!)
+      for (const rp of st.players) {
+        if (rp.isRemote && rp.team === (p0?.team ?? 0)) {
+          drawEdgeBadge(rp.x, rp.y, rp.state === 'downed' ? '#ff645c' : '#7db0eb', rp.state === 'downed' ? 'REVIVE!' : rp.name.slice(0, 10));
+        }
+      }
     }
 
     // B2. Crisp High-DPI Affix Tags above Crowned Rift Elites (MOLTEN / FROST / STORM)
@@ -2069,14 +2081,19 @@ export class IsoRenderer {
     for (const ft of orderedTexts) {
       const p = worldToIso(ft.x, ft.y);
       let sx = toScreenX(p.x + ox);
-      const rawSy = toScreenY(p.y + oy - 44 - (1 - ft.life / ft.maxLife) * 14);
+      const lift = ft.scale > 1.05 ? 56 : 44;
+      const rawSy = toScreenY(p.y + oy - lift - (1 - ft.life / ft.maxLife) * 14);
       // Reject off-screen floating combat texts BEFORE clamping so distant burn ticks NEVER leak onto viewport borders!
       if (sx < -60 * dpr || sx > cw + 60 * dpr || rawSy < -12 * dpr || rawSy > ch + 12 * dpr) continue;
       let sy = rawSy;
       ctx.font = `800 ${Math.round(14 * ft.scale * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const tw = ctx.measureText(ft.text).width;
       const inCenterHudBand = Math.abs(sx - cw * 0.5) < 280 * dpr;
-      const minY = inCenterHudBand ? centerTopSafe : 52 * dpr;
+      const inTopLeftHudBand = sx - tw * 0.5 < topLeftHudW + 8 * dpr;
+      const inTopRightHudBand = sx + tw * 0.5 > hudFrameR - topRightHudW - 8 * dpr;
+      let minY = inCenterHudBand ? centerTopSafe : 52 * dpr;
+      if (inTopLeftHudBand) minY = Math.max(minY, topLeftHudH + 14 * dpr);
+      if (inTopRightHudBand) minY = Math.max(minY, topRightHudH + 14 * dpr);
       if (sy < minY) sy = minY;
       // Monotonic de-stacking with horizontal stagger fallback so dense bursts NEVER collide!
       const stepDir = sy <= minY + 26 * dpr ? 1 : -1;

@@ -892,7 +892,7 @@ function hitPlayersAndPropsInRadius(
           ctx.texts.push({ x: pr.x, y: pr.y - 0.5, text: 'OIL SPILLED!', color: '#c48f5a', life: 0.9, maxLife: 0.9, scale: 1 });
         }
       } else {
-        ctx.audio.playHit(false);
+        ctx.audio.playHit(false, stereoPan(ctx, pr.x, pr.y));
         spawnBurstParticles(ctx.particles, pr.x, pr.y, '#ba865c', 10, 2.2, false);
         ctx.onCrateBroken(pr.x, pr.y);
       }
@@ -1065,20 +1065,28 @@ function executePlayerAttackHit(
   const hitSet = p.attackHitIds ?? (p.attackHitIds = new Set());
 
   if (wep.ranged) {
+    // Full SHADOW-STEP / Smoke-Veil parity for Twin-Stick Storm-Sling!
+    const shadowEmpowered = (p.shadowChargeTimer ?? 0) > 0;
+    if (shadowEmpowered) {
+      p.shadowChargeTimer = 0;
+      ctx.audio.playFlankCrit(stereoPan(ctx, p.x, p.y));
+      ctx.texts.push({ x: p.x, y: p.y - 0.95, text: 'SHADOW BOLT!', color: '#ffe27a', life: 0.72, maxLife: 0.72, scale: 1.08 });
+    }
     const twinShot = (upg >= 2 || ctx.riftBoons?.includes('boon_twin_bolts')) && p.comboStep % 2 === 0;
     const angles = twinShot ? [angle - 0.11, angle + 0.11] : [angle];
     for (const a of angles) {
-      const boltDmg = Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1));
-      const boltPoise = wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1);
-      const boltCol = el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color;
-      const boltPierce = (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0);
+      const boltDmg = Math.round(wep.damage * dmgMult * (twinShot ? 0.8 : 1) * (shadowEmpowered ? 1.45 : 1));
+      const boltPoise = wep.poiseDamage * (isFinisher ? 1.45 : 1) * (p.charm === 'charm_storm' ? 1.3 : 1) * (shadowEmpowered ? 1.35 : 1);
+      const boltCol = shadowEmpowered ? '#ffe27a' : el === 'fire' ? '#ff9c2a' : el === 'frost' ? '#b0dbf5' : wep.color;
+      const boltPierce = (isFinisher ? 2 : 0) + (p.charm === 'charm_storm' ? 1 : 0) + (shadowEmpowered ? 2 : 0);
+      const spd = shadowEmpowered ? 20 : 16;
       ctx.projectiles.push({
         id: `pr_${projSeq++}`,
         x: p.x + Math.cos(a) * 0.45,
         y: p.y + Math.sin(a) * 0.45,
-        vx: Math.cos(a) * 16,
-        vy: Math.sin(a) * 16,
-        radius: 0.3,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        radius: shadowEmpowered ? 0.36 : 0.3,
         damage: boltDmg,
         poiseDamage: boltPoise,
         element: el,
@@ -1088,14 +1096,14 @@ function executePlayerAttackHit(
         maxLife: 0.65,
         color: boltCol,
         pierce: boltPierce,
-        reflectable: true,
+        reflectable: !shadowEmpowered,
         hitIds: new Set(),
       });
       if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-        ctx.onNetProjectile(p.x + Math.cos(a) * 0.45, p.y + Math.sin(a) * 0.45, Math.cos(a) * 16, Math.sin(a) * 16, boltDmg, boltPoise, el, boltCol, boltPierce);
+        ctx.onNetProjectile(p.x + Math.cos(a) * 0.45, p.y + Math.sin(a) * 0.45, Math.cos(a) * spd, Math.sin(a) * spd, boltDmg, boltPoise, el, boltCol, boltPierce);
       }
     }
-    spawnBurstParticles(ctx.particles, p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, wep.color, 5, 1.6, true);
+    spawnBurstParticles(ctx.particles, p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, shadowEmpowered ? '#ffe27a' : wep.color, shadowEmpowered ? 10 : 5, 2.0, true);
     return;
   }
 
@@ -1374,7 +1382,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     spawnHazard(ctx.chem, p.x + p.facingX * 1.4, p.y + p.facingY * 1.4, 1.3, 'fire', 3.5, p.team);
   } else if (wep.id === 'emberknives') {
     // Blazing Lunge Cleave + Oil Trap (sweeping hitbox tracks across ENTIRE dash travel!)
-    ctx.audio.playDash();
+    ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
     ctx.audio.playWeaponAttack('emberknives', 3, stereoPan(ctx, p.x, p.y));
     spawnHazard(ctx.chem, p.x, p.y, 1.9, 'oil', 7, p.team);
     p.vx = p.facingX * 16;
@@ -1394,7 +1402,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
     };
     spawnBurstParticles(ctx.particles, p.x, p.y, '#ff9c2a', 14, 3, true);
   } else if (wep.id === 'halberd') {
-    ctx.audio.playHit(true);
+    ctx.audio.playHit(true, stereoPan(ctx, p.x, p.y), 'halberd');
     ctx.onCameraShake(7);
     ctx.slashes.push({
       x: p.x,
@@ -1884,6 +1892,15 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       }
     }
     if (pr.life <= 0) {
+      // Direct Lightning-on-Water-Puddle ground arc conduction (even when shooting straight into a puddle!)
+      if (pr.element === 'lightning') {
+        const overWaterPuddle =
+          isTileWet(ctx.tiles, pr.x, pr.y) ||
+          ctx.hazards.some((h) => h.kind === 'water' && dist(pr.x, pr.y, h.x, h.y) <= h.radius + 0.5);
+        if (overWaterPuddle) {
+          triggerArcLightning(ctx.chem, pr.x, pr.y, 3.6, pr.team);
+        }
+      }
       ctx.projectiles.splice(i, 1);
       continue;
     }
@@ -1918,7 +1935,7 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           spawnHazard(ctx.chem, e.x, e.y, pr.isOilKeg ? 2.6 : 2.0, 'oil', 9, pr.team);
           ctx.audio.playElement('water', stereoPan(ctx, e.x, e.y));
         }
-        ctx.audio.playHit(false);
+        ctx.audio.playHit(false, stereoPan(ctx, e.x, e.y), pr.element === 'lightning' ? 'stormsling' : undefined);
         if (pr.pierce > 0) pr.pierce--;
         else {
           consumed = true;

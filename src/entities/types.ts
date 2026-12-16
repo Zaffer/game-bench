@@ -112,6 +112,8 @@ export interface PlayerEntity {
   perfectDodgeCooldown?: number;
   shadowChargeTimer?: number;
   magmaTickTimer?: number;
+  netTargetX?: number;
+  netTargetY?: number;
 }
 
 export type EnemyKind =
@@ -210,6 +212,9 @@ export interface EnemyEntity {
   beamSweepDir?: number;
   synergyCooldown?: number;
   magmaTickTimer?: number;
+  netTargetX?: number;
+  netTargetY?: number;
+  coopScaledPlayers?: number;
   beamTickTimer?: number;
   beamLength?: number;
   lastElementApplierId?: string;

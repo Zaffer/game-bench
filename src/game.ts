@@ -342,7 +342,7 @@ export class KindlefellGame {
             maxLife: 0.65,
             color: pkt.color ?? '#96e8ff',
             pierce: pkt.pierce ?? 0,
-            reflectable: true,
+            reflectable: pkt.reflectable ?? !(pkt.pierce && pkt.pierce > 0),
             hitIds: new Set(),
           });
         } else if (pkt.type === 'resource_grant' && !this.net.isHost) {
@@ -436,6 +436,34 @@ export class KindlefellGame {
           }
         } else if (pkt.type === 'pvp_end') {
           if (this.pvp.active) this.endPvpMatch(true);
+        } else if (pkt.type === 'card_invite' && pkt.action) {
+          // Live Online WebRTC 1v1 Sigil-Board challenge sync!
+          try {
+            const parsed = JSON.parse(pkt.action) as { els: string[]; h0: string[]; h1: string[]; name: string };
+            const m = createCardMatch(this.inventory.collectedCards, 'online_pvp', 2, parsed.name || 'Online Friend', this.cardDeck);
+            m.localSide = 1;
+            m.hands = [parsed.h0.map(getCardById), parsed.h1.map(getCardById)];
+            m.board.forEach((cell, idx) => {
+              cell.element = (parsed.els[idx] as 'none' | 'fire' | 'water' | 'frost' | 'blight') ?? 'none';
+            });
+            m.lastComboText = `Online 1v1 vs ${parsed.name || 'Friend'} — Blue moves first!`;
+            this.cardMatch = m;
+            this.audio.setMood('cards');
+            this.audio.playQuestChime();
+            this.openModal('cards');
+            this.showToast(`Online Sigil-Board challenge from ${parsed.name || 'Friend'}!`);
+          } catch {
+            // Ignore malformed card invite
+          }
+        } else if (pkt.type === 'card_move' && this.cardMatch && this.cardMatch.mode === 'online_pvp') {
+          if (!this.cardMatch.finished && this.cardMatch.turn !== (this.cardMatch.localSide ?? 0)) {
+            if (placeSigilCard(this.cardMatch, pkt.damage, pkt.poise)) {
+              if ((this.cardMatch.lastFlipCount ?? 0) >= 2) this.audio.playCardCombo(this.cardMatch.lastFlipCount!);
+              else this.audio.playCardFlip();
+              this.checkCardMatchEnd();
+              this.ui.invalidateModal();
+            }
+          }
         } else if (pkt.type === 'revive') {
           const p0 = this.players[0];
           if (p0.state === 'downed' && (pkt.targetId === this.net.localPeerId || pkt.targetId === p0.id)) {
@@ -529,8 +557,12 @@ export class KindlefellGame {
             if (ed.customSprite) en.customSprite = ed.customSprite;
             if (ed.name) en.name = ed.name;
             if (ed.pvpWeapon) en.pvpWeapon = ed.pvpWeapon as WeaponId;
-            en.x = lerp(en.x, ed.x, 0.48);
-            en.y = lerp(en.y, ed.y, 0.48);
+            en.netTargetX = ed.x;
+            en.netTargetY = ed.y;
+            if (dist(en.x, en.y, ed.x, ed.y) > 4.5) {
+              en.x = ed.x;
+              en.y = ed.y;
+            }
             en.facingX = ed.facingX;
             en.facingY = ed.facingY;
             en.hp = ed.hp;
@@ -670,6 +702,10 @@ export class KindlefellGame {
       },
       () => {
         this.syncRemotePlayers();
+        this.ui.invalidateModal();
+      },
+      (becameHost) => {
+        this.showToast(becameHost ? '★ Host left — you are now the Co-op Host!' : 'Synced as Co-op Client with existing Room Host.');
         this.ui.invalidateModal();
       }
     );
@@ -1055,8 +1091,19 @@ export class KindlefellGame {
           }
           const name =
             challengerName ??
-            (mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Pip (Hearth-Kin)' : diff === 2 ? 'Smith Bram (Iron)' : 'Vesper Echo (Master)');
+            (mode === 'online_pvp' ? 'Online Friend' : mode === 'local2p' ? 'Player 2' : diff === 1 ? 'Pip (Hearth-Kin)' : diff === 2 ? 'Smith Bram (Iron)' : 'Vesper Echo (Master)');
           this.cardMatch = createCardMatch(this.inventory.collectedCards, mode, diff, name, this.cardDeck, Boolean(isSuddenDeath));
+          if (mode === 'online_pvp') {
+            this.cardMatch.localSide = 0;
+            this.cardMatch.lastComboText = 'Online 1v1 Challenge sent — your turn (Blue)!';
+            const payload = JSON.stringify({
+              els: this.cardMatch.board.map((c) => c.element),
+              h0: this.cardMatch.hands[0].map((c) => c.id),
+              h1: this.cardMatch.hands[1].map((c) => c.id),
+              name: this.net.isHost ? 'Host Warden' : `Warden-${this.net.localPeerId.slice(0, 4)}`,
+            });
+            this.net.broadcastCombat({ type: 'card_invite', targetId: '', action: payload, damage: 0, poise: 0, element: 'none', x: 64, y: 64, angle: 0 });
+          }
           this.audio.setMood('cards');
           this.audio.playCardFlip();
           this.ui.invalidateModal();
@@ -1564,8 +1611,12 @@ export class KindlefellGame {
         this.players.push(rp);
       }
       if (rp) {
-        rp.x = lerp(rp.x, snap.x, 0.35);
-        rp.y = lerp(rp.y, snap.y, 0.35);
+        rp.netTargetX = snap.x;
+        rp.netTargetY = snap.y;
+        if (dist(rp.x, rp.y, snap.x, snap.y) > 5.0) {
+          rp.x = snap.x;
+          rp.y = snap.y;
+        }
         rp.facingX = snap.facingX;
         rp.facingY = snap.facingY;
         rp.hp = snap.hp;
@@ -2123,17 +2174,53 @@ export class KindlefellGame {
       }
     }
 
+    // Smooth 60Hz continuous network interpolation for remote peers & Client enemies (eliminates 15Hz snap stutter!)
+    const netLerp = Math.min(1, dt * 15);
+    for (const p of this.players) {
+      if (p.isRemote && p.netTargetX !== undefined && p.netTargetY !== undefined) {
+        p.x = lerp(p.x, p.netTargetX, netLerp);
+        p.y = lerp(p.y, p.netTargetY, netLerp);
+      }
+    }
+    if (this.net.connected && !this.net.isHost) {
+      for (const en of this.world.enemies) {
+        if (en.hp > 0 && en.netTargetX !== undefined && en.netTargetY !== undefined) {
+          en.x = lerp(en.x, en.netTargetX, netLerp);
+          en.y = lerp(en.y, en.netTargetY, netLerp);
+        }
+      }
+    }
+
+    // Online WebRTC separate-screen safety: camera & couch-tether track ONLY local players (!p.isRemote) outside Crucible PvP!
+    const localPlayers = this.players.filter((p) => !p.isRemote);
+    const camPlayers = this.pvp.active || localPlayers.length === 0 ? this.players : localPlayers;
     let avgX = 0;
     let avgY = 0;
-    for (const p of this.players) {
+    for (const p of camPlayers) {
       avgX += p.x;
       avgY += p.y;
     }
-    avgX /= this.players.length;
-    avgY /= this.players.length;
+    avgX /= camPlayers.length;
+    avgY /= camPlayers.length;
 
-    // Dynamic Boss-Fight & Crucible Arena Camera Framing (keeps all 4 Crucible pillars & bosses clear of top HUD!)
+    // Dynamic Boss-Fight & Crucible Arena Camera Framing + Dynamic 2-4P Co-op Boss HP/Poise Scaling!
     const activeBoss = !this.pvp.active ? this.findActiveBoss() : null;
+    if (activeBoss && (!this.net.connected || this.net.isHost)) {
+      const partySize = Math.max(1, this.players.length);
+      const prevScaled = activeBoss.coopScaledPlayers ?? 1;
+      if (partySize > prevScaled) {
+        const oldHpMult = 1 + (prevScaled - 1) * 0.35;
+        const newHpMult = 1 + (partySize - 1) * 0.35;
+        const oldPoiseMult = 1 + (prevScaled - 1) * 0.25;
+        const newPoiseMult = 1 + (partySize - 1) * 0.25;
+        const hpRatio = activeBoss.hp / Math.max(1, activeBoss.maxHp);
+        activeBoss.maxHp = Math.round((activeBoss.maxHp / oldHpMult) * newHpMult);
+        activeBoss.hp = Math.max(1, Math.round(activeBoss.maxHp * hpRatio));
+        activeBoss.maxPoise = Math.round((activeBoss.maxPoise / oldPoiseMult) * newPoiseMult);
+        activeBoss.poise = Math.min(activeBoss.maxPoise, Math.round((activeBoss.poise / oldPoiseMult) * newPoiseMult));
+        activeBoss.coopScaledPlayers = partySize;
+      }
+    }
     const camTargetX = this.pvp.active
       ? lerp(avgX, CRUCIBLE_CENTER.x + 0.65, 0.42)
       : activeBoss
@@ -2149,9 +2236,9 @@ export class KindlefellGame {
 
     // Dynamic Couch Co-op, Boss, Crucible PvP & Siege Camera Zoom
     let targetZoom = 1.0;
-    if (this.players.length > 1) {
+    if (camPlayers.length > 1) {
       let maxSpread = 0;
-      for (const p of this.players) maxSpread = Math.max(maxSpread, dist(p.x, p.y, avgX, avgY));
+      for (const p of camPlayers) maxSpread = Math.max(maxSpread, dist(p.x, p.y, avgX, avgY));
       if (maxSpread > 5.5) targetZoom = Math.min(targetZoom, clamp(1 - (maxSpread - 5.5) * 0.028, 0.84, 1.0));
     }
     if (this.pvp.active) targetZoom = Math.min(targetZoom, 0.86);
@@ -2159,9 +2246,10 @@ export class KindlefellGame {
     if (this.story.siegeActive) targetZoom = Math.min(targetZoom, 0.82);
     this.cameraZoom = lerp(this.cameraZoom, targetZoom, Math.min(1, dt * 4.5));
 
-    if (this.players.length > 1) {
-      for (const p of this.players) {
-        if (p.slot === 0 && !this.pvp.active && this.players.slice(1).every((o) => o.state === 'idle')) continue;
+    // Couch-co-op shared screen tether strictly for LOCAL players (NEVER yanks separate-screen online WebRTC friends!)
+    if (localPlayers.length > 1) {
+      for (const p of localPlayers) {
+        if (p.slot === 0 && !this.pvp.active && localPlayers.slice(1).every((o) => o.state === 'idle')) continue;
         const d = dist(p.x, p.y, this.cameraX, this.cameraY);
         if (d > 11.5) {
           const pull = normalize(this.cameraX - p.x, this.cameraY - p.y);
@@ -2214,6 +2302,7 @@ export class KindlefellGame {
       chargeRatio: p0.chargeRatio,
       reviveProgress: p0.state === 'downed' ? p0.reviveProgress : 0,
       team: p0.team,
+      isHost: this.net.isHost,
     });
     if (this.net.isHost) {
       const activeEnemies = this.world.enemies
@@ -3329,7 +3418,15 @@ export class KindlefellGame {
   private handleCardPlacement(cellIdx: number): void {
     if (!this.cardMatch || this.cardMatch.finished) return;
     if (this.cardMatch.mode === 'ai' && this.cardMatch.turn === 1) return;
-    if (placeSigilCard(this.cardMatch, cellIdx, this.cardMatch.selectedHandIdx)) {
+    if (this.cardMatch.mode === 'online_pvp' && this.cardMatch.turn !== (this.cardMatch.localSide ?? 0)) {
+      this.showToast('Waiting for your online friend’s move...');
+      return;
+    }
+    const handIdx = this.cardMatch.selectedHandIdx;
+    if (placeSigilCard(this.cardMatch, cellIdx, handIdx)) {
+      if (this.cardMatch.mode === 'online_pvp' && this.net.connected) {
+        this.net.broadcastCombat({ type: 'card_move', targetId: '', damage: cellIdx, poise: handIdx, element: 'none', x: 64, y: 64, angle: 0 });
+      }
       if ((this.cardMatch.lastFlipCount ?? 0) >= 2) this.audio.playCardCombo(this.cardMatch.lastFlipCount!);
       else this.audio.playCardFlip();
       this.checkCardMatchEnd();
@@ -3339,7 +3436,7 @@ export class KindlefellGame {
 
   private checkCardMatchEnd(): void {
     if (!this.cardMatch || !this.cardMatch.finished) return;
-    if (this.cardMatch.mode === 'local2p') {
+    if (this.cardMatch.mode === 'local2p' || this.cardMatch.mode === 'online_pvp') {
       this.cardMatch.prizeChoices = [];
       this.cardMatch.prizeClaimed = true;
       this.audio.playQuestChime();

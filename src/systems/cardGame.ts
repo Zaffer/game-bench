@@ -62,7 +62,8 @@ export interface CardMatchState {
   hands: [SigilCard[], SigilCard[]];
   turn: 0 | 1;
   selectedHandIdx: number;
-  mode: 'ai' | 'local2p';
+  mode: 'ai' | 'local2p' | 'online_pvp';
+  localSide?: 0 | 1;
   difficulty: 1 | 2 | 3;
   opponentName: string;
   lastComboText: string;
@@ -92,7 +93,7 @@ const NAMED_DECKS: Record<string, string[]> = {
 
 export function createCardMatch(
   playerCollection: string[],
-  mode: 'ai' | 'local2p',
+  mode: 'ai' | 'local2p' | 'online_pvp',
   difficulty: 1 | 2 | 3,
   opponentName: string,
   customDeck?: string[],
@@ -112,8 +113,8 @@ export function createCardMatch(
   }
 
   let p2Hand: SigilCard[];
-  if (mode === 'local2p') {
-    // Fair balanced couch 2P draft: shuffle P2's 5-card hand from unlocked cards (prioritizing cards not in P1's hand!)
+  if (mode === 'local2p' || mode === 'online_pvp') {
+    // Fair balanced PvP draft: shuffle P2's 5-card hand from unlocked cards (prioritizing cards not in P1's hand!)
     const p1Ids = new Set(p1Hand.map((c) => c.id));
     const pool = [...uniqueOwned.filter((c) => !p1Ids.has(c.id)), ...uniqueOwned.filter((c) => p1Ids.has(c.id))];
     const shuffled = [...pool].sort(() => Math.random() - 0.5);

@@ -1198,6 +1198,12 @@ body.colorblind-mode .sigil-cell.owner-1 {
   border-color: var(--gold);
   box-shadow: 0 0 16px rgba(255, 140, 42, 0.48);
 }
+.touch-btn.primary.ranged-aim {
+  background: radial-gradient(circle at 35% 30%, #3d9ec9, #1c4e70);
+  border-style: dashed;
+  border-color: #96e8ff;
+  box-shadow: 0 0 18px rgba(150, 232, 255, 0.55);
+}
 
 /* Compact Mobile Landscape (844x390) Thumb-Arc Controls — generous playfield visibility! */
 @media (max-height: 460px) {

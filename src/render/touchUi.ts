@@ -16,6 +16,7 @@ export class TouchOverlay {
   private flaskBtn: HTMLButtonElement | null = null;
   private swapBtn: HTMLButtonElement | null = null;
   private pingBtn: HTMLButtonElement | null = null;
+  private atkBtn: HTMLButtonElement | null = null;
   private isRanged = false;
   private clearAimTimer: number | null = null;
   private lastHudKey = '';
@@ -47,6 +48,7 @@ export class TouchOverlay {
       this.flaskBtn = null;
       this.swapBtn = null;
       this.pingBtn = null;
+      this.atkBtn = null;
       this.lastHudKey = '';
       this.input.touch.moveX = 0;
       this.input.touch.moveY = 0;
@@ -68,6 +70,10 @@ export class TouchOverlay {
 
     if (this.pingBtn) {
       this.pingBtn.style.display = showPing ? '' : 'none';
+    }
+    if (this.atkBtn) {
+      this.atkBtn.classList.toggle('ranged-aim', this.isRanged);
+      this.atkBtn.textContent = this.isRanged ? 'AIM' : 'ATK';
     }
 
     if (this.skillBtn) {
@@ -126,6 +132,7 @@ export class TouchOverlay {
     this.flaskBtn = this.root.querySelector<HTMLButtonElement>('[data-act="potion"]');
     this.swapBtn = this.root.querySelector<HTMLButtonElement>('[data-act="swap"]');
     this.pingBtn = this.root.querySelector<HTMLButtonElement>('[data-act="ping"]');
+    this.atkBtn = this.root.querySelector<HTMLButtonElement>('[data-act="attack"]');
     this.lastHudKey = '';
 
     stick.addEventListener('touchstart', (e) => {
@@ -166,7 +173,6 @@ export class TouchOverlay {
       const act = btn.dataset.act as 'attack' | 'heavy' | 'dash' | 'parry' | 'skill' | 'interact' | 'swap' | 'potion' | 'pet' | 'ping';
       let activeTouchId: number | null = null;
       let aimOrigin = { x: 0, y: 0 };
-      let startMs = 0;
       let draggedAim = false;
       let firedOnTouchStart = false;
       const isAimable = act === 'attack' || act === 'skill' || act === 'heavy';
@@ -181,7 +187,6 @@ export class TouchOverlay {
         }
         activeTouchId = t.identifier;
         aimOrigin = { x: t.clientX, y: t.clientY };
-        startMs = performance.now();
         draggedAim = false;
         firedOnTouchStart = false;
         this.input.activeDevice = 'touch';
@@ -237,7 +242,6 @@ export class TouchOverlay {
         const matched = Array.from(e.changedTouches).some((ch) => ch.identifier === activeTouchId);
         if (!matched) return;
         activeTouchId = null;
-        const heldMs = performance.now() - startMs;
         aimArrow.style.display = 'none';
         if (act === 'attack') {
           this.input.touch.attackHeld = false;

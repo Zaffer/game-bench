@@ -173,14 +173,21 @@ export function triggerBlazeExplosion(
       if (p.hp <= 0 || p.state === 'downed' || (team !== -1 && p.team === team)) continue;
       if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire');
     }
-    // Blaze Detonations shatter Cracked Secret Ruin Walls just like Charged Heavies!
-    if (ctx.props && ctx.onSecretBroken) {
+    // Blaze Detonations shatter Cracked Secret Ruin Walls AND chain-detonate adjacent Oil Barrels (BotW/Divinity cascades)!
+    if (ctx.props) {
+      const chainBarrels: Array<{ x: number; y: number }> = [];
       for (let i = ctx.props.length - 1; i >= 0; i--) {
         const pr = ctx.props[i];
-        if (pr.tag?.startsWith('secret_wall') && dist(x, y, pr.x, pr.y) <= radius + 0.75) {
+        if (ctx.onSecretBroken && pr.tag?.startsWith('secret_wall') && dist(x, y, pr.x, pr.y) <= radius + 0.75) {
           ctx.props.splice(i, 1);
           ctx.onSecretBroken(pr.x, pr.y, pr.id);
+        } else if (pr.kind === 'oilbarrel' && dist(x, y, pr.x, pr.y) <= radius + 0.85) {
+          ctx.props.splice(i, 1);
+          chainBarrels.push({ x: pr.x, y: pr.y });
         }
+      }
+      for (const cb of chainBarrels) {
+        triggerBlazeExplosion(ctx, cb.x, cb.y, 3.0, team);
       }
     }
 
@@ -379,7 +386,19 @@ export function applyElementToEntity(
       e.status.burning = Math.max(e.status.burning, 3.8);
     }
   } else if (el === 'frost') {
-    e.status.frosted = Math.max(e.status.frosted, e.status.wet > 0 ? 5.5 : 3.5);
+    if (e.status.burning > 0) {
+      // Symmetric Thermal Shatter: Frost hitting Burning explodes just like Fire hitting Frosted!
+      e.status.burning = 0;
+      triggerThermalShatter(ctx, e, team);
+    } else if (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y)) {
+      e.status.frosted = Math.max(e.status.frosted, 5.5);
+      if (!e.isBoss && e.status.rooted <= 0) {
+        e.status.rooted = 1.1;
+        ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'FROZEN!', color: '#96e8ff', life: 0.75, maxLife: 0.75, scale: 0.96 });
+      }
+    } else {
+      e.status.frosted = Math.max(e.status.frosted, 3.5);
+    }
   } else if (el === 'lightning') {
     if (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y)) {
       triggerArcLightning(ctx, e.x, e.y, 3.8, team);
@@ -466,13 +485,20 @@ export function updateHazards(ctx: ChemistryContext, dt: number): void {
           ctx.damageEnemy(e, 6, 6, 'none', 0, 0, h.team, true);
         } else if (h.kind === 'water') {
           e.status.wet = Math.max(e.status.wet, 4);
+        } else if (h.kind === 'steam' && e.status.burning > 0) {
+          e.status.burning = 0;
         }
       }
     }
 
-    // Hazards genuinely threaten players too (Crucible Sudden Death fire, Vesper magma vents/beam trails, Revenant frost rings!)
+    // Hazards genuinely threaten players too — while Steam Clouds grant a tactical SMOKE-VEIL ambush window!
     for (const p of ctx.players) {
-      if (p.hp <= 0 || p.state === 'downed' || p.state === 'dash' || p.invulnTimer > 0) continue;
+      if (p.hp <= 0 || p.state === 'downed') continue;
+      if (h.kind === 'steam' && dist(h.x, h.y, p.x, p.y) <= h.radius + 0.45) {
+        p.shadowChargeTimer = Math.max(p.shadowChargeTimer ?? 0, 0.75);
+        continue;
+      }
+      if (p.state === 'dash' || p.invulnTimer > 0) continue;
       if (h.team !== -1 && p.team === h.team) continue;
       if (dist(h.x, h.y, p.x, p.y) <= h.radius + 0.35) {
         if (h.kind === 'fire') {

@@ -106,7 +106,7 @@ export const RIFT_MUTATORS: Record<RiftMutatorId, { name: string; desc: string; 
 export const HEARTH_TIERS = [
   { level: 1, name: 'Frontier Campfire', wood: 0, iron: 0, embers: 0, desc: 'Base Oakhaven Hearthfire (Temper cap +3).' },
   { level: 2, name: 'Kindled Bastion', wood: 20, iron: 12, embers: 45, desc: '+1 Max Flask for all Wardens · +25% Farm Growth · +35% NPC Siege power · Unlocks +4 Masterwork Tempering!' },
-  { level: 3, name: 'Sovereign Hearth', wood: 32, iron: 20, embers: 85, desc: '+2 Max Flasks · +20 Max HP · +50% Farm Growth · +60% NPC Siege power · Radiant Golden Hearth Aura!' },
+  { level: 3, name: 'Sovereign Hearth', wood: 32, iron: 20, embers: 85, desc: '+2 Max Flasks · +20 Max HP · +50% Farm Growth · +70% NPC Siege power · Radiant Golden Hearth Aura!' },
 ] as const;
 
 export interface CharmDef {
