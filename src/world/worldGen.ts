@@ -441,7 +441,7 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
   props.push(
     { id: 'cottage_forge', kind: 'cottage', x: 58, y: 58, solid: true, radius: 1.6 },
     { id: 'cottage_tavern', kind: 'cottage', x: 70, y: 58, solid: true, radius: 1.6 },
-    { id: 'oakhaven_anvil', kind: 'anvil', x: 59.5, y: 61.5, solid: true, radius: 0.7, interactable: 'forge', label: 'Bram’s Forge' },
+    { id: 'oakhaven_anvil', kind: 'anvil', x: 58.6, y: 63.4, solid: true, radius: 0.7, interactable: 'forge', label: 'Bram’s Forge' },
     { id: 'oakhaven_kettle', kind: 'kettle', x: 67.4, y: 59.8, solid: true, radius: 0.7, interactable: 'cook', label: 'Hearth Kettle & Farm' },
     { id: 'oakhaven_sign', kind: 'signpost', x: 66.2, y: 73.5, solid: true, radius: 0.4, interactable: 'map', label: 'Valley Signpost (Surveyor Map)' },
     { id: 'crucible_brazier', kind: 'brazier_on', x: 73, y: 69, solid: true, radius: 0.6, interactable: 'pvp', label: 'Crucible Ring Gate (PvP Arena)' }
@@ -501,8 +501,8 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
       sprite: 'bram',
       name: 'Bram',
       role: 'One-Eyed Smith',
-      x: 58.2,
-      y: 62.6,
+      x: 57.3,
+      y: 64.5,
       action: 'forge',
       cardDifficulty: 2,
       lines: [
@@ -804,6 +804,22 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     if (dist(sx, sy, 64, 64) > 18 && dist(sx, sy, CRUCIBLE_CENTER.x, CRUCIBLE_CENTER.y) > 12) {
       enemies.push(createEnemy('stag', sx, sy, `wildlife_${i}`));
     }
+  }
+
+  // Wandering Covenant Ember-Runners (Diablo-style frontier treasure runners along the roads!)
+  const runnerSpots: Array<[number, number, string]> = [
+    [79, 54, 'runner_north'],
+    [76, 86, 'runner_south'],
+  ];
+  for (const [rx, ry, rid] of runnerSpots) {
+    const runner = createEnemy('flanker', rx, ry, rid);
+    runner.name = 'Covenant Ember-Runner';
+    runner.isEmberRunner = true;
+    runner.eliteAffix = 'molten';
+    runner.hp = 92;
+    runner.maxHp = 92;
+    runner.speed = 4.35;
+    enemies.push(runner);
   }
 
   // Lush Environmental Props + Destructible Crates

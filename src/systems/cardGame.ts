@@ -289,7 +289,7 @@ export function placeSigilCard(match: CardMatchState, cellIdx: number, handIdx: 
   if (comboFlips > 0) tags.push(`COMBO ×${comboFlips}!`);
 
   match.lastFlipCount = toFlip.size;
-  const actorName = owner === 0 ? 'You' : match.opponentName;
+  const actorName = owner === (match.localSide ?? 0) ? 'You' : match.opponentName;
   match.lastComboText =
     tags.length > 0
       ? `${tags.join(' ')} ${actorName} flipped ${toFlip.size} slate${toFlip.size === 1 ? '' : 's'}!`

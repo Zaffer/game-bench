@@ -333,7 +333,7 @@ export class KindlefellGame {
             y: pkt.y,
             vx: pkt.vx ?? Math.cos(pkt.angle) * 16,
             vy: pkt.vy ?? Math.sin(pkt.angle) * 16,
-            radius: 0.32,
+            radius: pkt.action === 'breaksGuard' ? 0.42 : 0.32,
             damage: pkt.damage,
             poiseDamage: pkt.poise,
             element: (pkt.element as ElementType) || 'none',
@@ -344,8 +344,72 @@ export class KindlefellGame {
             color: pkt.color ?? '#96e8ff',
             pierce: pkt.pierce ?? 0,
             reflectable: pkt.reflectable ?? !(pkt.pierce && pkt.pierce > 0),
+            breaksGuard: pkt.action === 'breaksGuard',
             hitIds: new Set(),
           });
+        } else if (pkt.type === 'reflect_proj' && this.net.isHost) {
+          // Flip the authoritative Host projectile in-place so the original unreflected bolt NEVER hits the reflecting Client!
+          const sender = this.players.find((pl) => pl.id === peerId);
+          const pr = this.projectiles.find((x) => x.id === pkt.targetId);
+          if (pr) {
+            pr.team = sender?.team ?? 0;
+            pr.ownerId = peerId;
+            pr.x = pkt.x;
+            pr.y = pkt.y;
+            pr.vx = pkt.vx ?? -pr.vx * 1.5;
+            pr.vy = pkt.vy ?? -pr.vy * 1.5;
+            pr.damage = pkt.damage;
+            pr.color = '#ffe27a';
+            pr.life = pr.maxLife;
+            pr.hitIds.clear();
+          }
+        } else if (pkt.type === 'party_buff') {
+          const p0 = this.players[0];
+          if (p0 && p0.state !== 'downed' && (pkt.targetId === 'all' || pkt.targetId === this.net.localPeerId || pkt.targetId === p0.id)) {
+            const act = pkt.action ?? 'heal';
+            if (act === 'heal') {
+              if (pkt.damage >= 900) {
+                p0.hp = p0.maxHp;
+                p0.stamina = p0.maxStamina;
+                p0.potions = Math.max(p0.potions, p0.maxPotions);
+              } else {
+                const prev = p0.hp;
+                p0.hp = Math.min(p0.maxHp, p0.hp + pkt.damage);
+                const gained = Math.round(p0.hp - prev);
+                if (gained > 0) {
+                  spawnBurstParticles(this.particles, p0.x, p0.y, '#93ba6a', 7, 1.4, true);
+                  this.texts.push({ x: p0.x, y: p0.y - 0.7, text: `+${gained} HP`, color: '#93ba6a', life: 0.85, maxLife: 0.85, scale: 0.95 });
+                }
+              }
+            } else if (act === 'stew') {
+              p0.hearthBuffName = 'Sun-Berry Stew';
+              p0.hearthBuffTimer = 180;
+              p0.hp = p0.maxHp;
+              p0.stamina = p0.maxStamina;
+              spawnBurstParticles(this.particles, p0.x, p0.y, '#ffe27a', 10, 1.8, true);
+              this.showToast('Party shared Sun-Berry Stew! Full HP + 3 min regen & speed!');
+            } else if (act === 'loaf') {
+              p0.loafBuffTimer = 210;
+              p0.maxStamina = 125;
+              p0.stamina = p0.maxStamina;
+              this.showToast('Party shared Iron-Wheat Stamina Loaf! +25 Max Stamina!');
+            } else if (act === 'oil') {
+              p0.bladeOil = (pkt.element as ElementType) || 'fire';
+              p0.bladeOilTimer = 150;
+              this.showToast(`Party imbued blades with ${p0.bladeOil.toUpperCase()} Oil!`);
+            } else if (act === 'flask') {
+              p0.potions = Math.max(p0.potions, p0.maxPotions + 1);
+              p0.energy = 100;
+              this.showToast('Party brewed Hearth Overfill Tonic! (+1 Overfill Flask & Full Energy!)');
+            } else if (act === 'wayshrine') {
+              p0.bladeOil = (pkt.element as ElementType) || 'fire';
+              p0.bladeOilTimer = 140;
+              p0.hp = Math.min(p0.maxHp, p0.hp + (pkt.damage || 45));
+              p0.energy = 100;
+              spawnBurstParticles(this.particles, p0.x, p0.y, p0.bladeOil === 'fire' ? '#ff9c2a' : '#96e8ff', 12, 2.0, true);
+              this.showToast(`Party Wayshrine Blessing: ${p0.bladeOil.toUpperCase()} Blade + Full Energy!`);
+            }
+          }
         } else if (pkt.type === 'resource_grant' && !this.net.isHost) {
           // Real delta currency/loot & boss progression unlocks from Host!
           if (pkt.action === 'ember') this.inventory.embers += pkt.damage;
@@ -468,23 +532,47 @@ export class KindlefellGame {
         } else if (pkt.type === 'pvp_end') {
           if (this.pvp.active) this.endPvpMatch(true);
         } else if (pkt.type === 'card_invite' && pkt.action) {
-          // Live Online WebRTC 1v1 Sigil-Board challenge sync!
+          // Live Online WebRTC 1v1 Sigil-Board challenge sync — invited friend brings their OWN crafted 5-slate deck!
           try {
             const parsed = JSON.parse(pkt.action) as { els: string[]; h0: string[]; h1: string[]; name: string };
             const m = createCardMatch(this.inventory.collectedCards, 'online_pvp', 2, parsed.name || 'Online Friend', this.cardDeck);
+            const myCraftedHand = [...m.hands[0]];
             m.localSide = 1;
-            m.hands = [parsed.h0.map(getCardById), parsed.h1.map(getCardById)];
+            m.hands = [parsed.h0.map(getCardById), myCraftedHand];
+            m.opponentDeckIds = [...parsed.h0];
             m.board.forEach((cell, idx) => {
               cell.element = (parsed.els[idx] as 'none' | 'fire' | 'water' | 'frost' | 'blight') ?? 'none';
             });
             m.lastComboText = `Online 1v1 vs ${parsed.name || 'Friend'} — Blue moves first!`;
             this.cardMatch = m;
+            this.net.broadcastCombat({
+              type: 'card_deck_sync',
+              targetId: '',
+              action: JSON.stringify(myCraftedHand.map((c) => c.id)),
+              damage: 0,
+              poise: 0,
+              element: 'none',
+              x: 64,
+              y: 64,
+              angle: 0,
+            });
             this.audio.setMood('cards');
             this.audio.playQuestChime();
             this.openModal('cards');
-            this.showToast(`Online Sigil-Board challenge from ${parsed.name || 'Friend'}!`);
+            this.showToast(`Online Sigil-Board challenge from ${parsed.name || 'Friend'} (using your crafted deck)!`);
           } catch {
             // Ignore malformed card invite
+          }
+        } else if (pkt.type === 'card_deck_sync' && pkt.action && this.cardMatch && this.cardMatch.mode === 'online_pvp') {
+          try {
+            const deckIds = JSON.parse(pkt.action) as string[];
+            if (Array.isArray(deckIds) && deckIds.length === 5 && this.cardMatch.board.every((c) => c.card === null)) {
+              this.cardMatch.hands[1] = deckIds.map(getCardById);
+              this.cardMatch.opponentDeckIds = [...deckIds];
+              this.ui.invalidateModal();
+            }
+          } catch {
+            // Ignore malformed deck sync
           }
         } else if (pkt.type === 'card_move' && this.cardMatch && this.cardMatch.mode === 'online_pvp') {
           if (!this.cardMatch.finished && this.cardMatch.turn !== (this.cardMatch.localSide ?? 0)) {
@@ -653,6 +741,8 @@ export class KindlefellGame {
         if (worldPkt.projectiles) {
           const hostProjIds = new Set(worldPkt.projectiles.map((pd) => pd.id));
           for (const pd of worldPkt.projectiles) {
+            // Suppress echoing our own cpr_ projectile back as a duplicate visual bolt (local isClientPredicted tracer already renders it!)
+            if (pd.ownerId === this.net.localPeerId) continue;
             const existing = this.projectiles.find((x) => x.id === pd.id);
             if (existing) {
               existing.x = lerp(existing.x, pd.x, 0.55);
@@ -949,6 +1039,11 @@ export class KindlefellGame {
           const msg = cookHearthRecipe(r, this.inventory, this.players);
           if (!msg) this.showToast('Missing ingredients — harvest Oakhaven crops or forage!');
           else {
+            if (this.net.connected && this.net.peers.size > 0) {
+              const netAct = r === 'fire_oil' || r === 'frost_oil' || r === 'storm_oil' ? 'oil' : r;
+              const netEl = r === 'fire_oil' ? 'fire' : r === 'frost_oil' ? 'frost' : r === 'storm_oil' ? 'lightning' : 'none';
+              this.net.broadcastCombat({ type: 'party_buff', targetId: 'all', action: netAct, damage: 0, poise: 0, element: netEl, x: 64, y: 64, angle: 0 });
+            }
             this.audio.playPetHappy();
             this.showToast(msg);
           }
@@ -1569,6 +1664,7 @@ export class KindlefellGame {
     // Lock non-pause modals during active Crucible PvP duels!
     if (this.pvp.active && m !== null && m !== 'pause' && m !== 'pvp' && m !== 'title') return;
     this.modal = m;
+    this.input.uiEvents.length = 0;
     // Flush combat action buffers whenever closing a modal so Gamepad A/B NEVER bleed a dash or re-open NPC dialog!
     if (m === null) {
       for (const inp of this.input.players) {
@@ -1718,6 +1814,10 @@ export class KindlefellGame {
       onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
       onHitstop: (s) => this.clock.triggerHitstop(s),
       onSecretBroken: (x, y, propId) => combat.onSecretBroken?.(x, y, propId),
+      onPropRemoved: (propId) => {
+        this.removedPropIds.push(propId);
+        if (this.removedPropIds.length > 96) this.removedPropIds.shift();
+      },
       onSpawnDecal: (x, y, kind) => {
         this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
         if (this.decals.length > 24) this.decals.shift();
@@ -1828,6 +1928,10 @@ export class KindlefellGame {
         );
         this.checkBarrowUnlocked();
       },
+      onPropRemoved: (propId) => {
+        this.removedPropIds.push(propId);
+        if (this.removedPropIds.length > 96) this.removedPropIds.shift();
+      },
       onDefenseDestroyed: () => {
         this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
       },
@@ -1839,11 +1943,12 @@ export class KindlefellGame {
       riftBoons: this.pvp.active ? [] : this.activeRiftBoons,
       riftMutators: this.pvp.active ? [] : this.activeRiftMutators,
       isNetClient: this.net.connected && !this.net.isHost,
-      onNetProjectile: (x, y, vx, vy, dmg, poise, el, color, pierce) => {
+      onNetProjectile: (x, y, vx, vy, dmg, poise, el, color, pierce, breaksGuard) => {
         if (this.net.connected && !this.net.isHost) {
           this.net.broadcastCombat({
             type: 'client_proj',
             targetId: '',
+            action: breaksGuard ? 'breaksGuard' : undefined,
             damage: dmg,
             poise,
             element: el,
@@ -1854,6 +1959,37 @@ export class KindlefellGame {
             pierce,
             color,
             angle: Math.atan2(vy, vx),
+          });
+        }
+      },
+      onNetReflect: (projId, x, y, vx, vy, dmg) => {
+        if (this.net.connected && !this.net.isHost) {
+          this.net.broadcastCombat({
+            type: 'reflect_proj',
+            targetId: projId,
+            damage: dmg,
+            poise: 30,
+            element: 'none',
+            x,
+            y,
+            vx,
+            vy,
+            angle: Math.atan2(vy, vx),
+          });
+        }
+      },
+      onNetPartyBuff: (targetId, action, amount, el) => {
+        if (this.net.connected && this.net.peers.size > 0) {
+          this.net.broadcastCombat({
+            type: 'party_buff',
+            targetId,
+            action,
+            damage: amount,
+            poise: 0,
+            element: el ?? 'none',
+            x: this.players[0].x,
+            y: this.players[0].y,
+            angle: 0,
           });
         }
       },
@@ -2459,6 +2595,7 @@ export class KindlefellGame {
         element: pr.element,
         color: pr.color,
         team: pr.team,
+        ownerId: pr.ownerId,
         life: Math.round(pr.life * 100) / 100,
         reflectable: pr.reflectable,
       }));
@@ -2468,7 +2605,7 @@ export class KindlefellGame {
         deadEnemyIds: this.killedEnemyIds.slice(-48),
         projectiles,
         activatedProps,
-        removedPropIds: this.removedPropIds.slice(-24),
+        removedPropIds: this.removedPropIds.slice(-48),
         defenses,
         hazards,
         hearthHp: Math.round(this.hearthHp),
@@ -2626,6 +2763,9 @@ export class KindlefellGame {
           pl.hp = Math.min(pl.maxHp, pl.hp + 45);
           pl.energy = 100;
         }
+        if (this.net.connected && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'party_buff', targetId: 'all', action: 'wayshrine', damage: 45, poise: 0, element: el, x: pr.x, y: pr.y, angle: 0 });
+        }
         this.audio.playQuestChime();
         spawnBurstParticles(this.particles, pr.x, pr.y, el === 'fire' ? '#ff9c2a' : '#96e8ff', 16, 2.5, true);
         this.showToast(`Wayshrine Blessing! Weapons imbued with ${el.toUpperCase()} + Full Energy! (60s recharge)`);
@@ -2700,8 +2840,11 @@ export class KindlefellGame {
         for (const pl of this.players) {
           pl.hp = pl.maxHp;
           pl.stamina = pl.maxStamina;
-          pl.potions = pl.maxPotions;
+          pl.potions = Math.max(pl.potions, pl.maxPotions);
           pl.state = 'idle';
+        }
+        if (this.net.connected && this.net.peers.size > 0) {
+          this.net.broadcastCombat({ type: 'party_buff', targetId: 'all', action: 'heal', damage: 999, poise: 0, element: 'none', x: pr.x, y: pr.y, angle: 0 });
         }
         this.saveNow(true);
         this.audio.playQuestChime();
@@ -2831,7 +2974,7 @@ export class KindlefellGame {
 
     const hasteEmberMult = e.isRift && this.activeRiftMutators.includes('mut_ash_haste') ? 1.4 : 1;
     const cardEmberMult = new Set(this.inventory.collectedCards).size >= 6 ? 1.1 : 1.0;
-    const emberDrop = Math.round((e.isBoss ? 65 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8) * hasteEmberMult * cardEmberMult);
+    const emberDrop = Math.round((e.isBoss ? 65 : e.isEmberRunner ? 45 : e.kind === 'brute' || e.kind === 'cinder_golem' ? 18 : 8) * hasteEmberMult * cardEmberMult);
     // Volatile Elites Rift Mutator: Affixed Elites detonate in a fiery shockwave on death!
     if (e.isRift && e.eliteAffix && this.activeRiftMutators.includes('mut_volatile')) {
       spawnHazard(this.makeCombatContext().chem, e.x, e.y, 2.2, 'fire', 3.5, 1);
@@ -2847,6 +2990,17 @@ export class KindlefellGame {
       label: `+${emberDrop} Embers`,
       life: 45,
     });
+    if (e.isEmberRunner) {
+      const rarePool = SIGIL_CARDS.filter((c) => c.tier >= 2 && c.tier <= 3);
+      const bonusCard = rarePool[Math.floor(Math.random() * rarePool.length)] ?? SIGIL_CARDS[6];
+      this.loots.push(
+        { id: `lt_${this.lootSeq++}`, x: e.x + 0.45, y: e.y - 0.35, kind: 'iron', amount: 6, label: '+6 Iron', life: 55 },
+        { id: `lt_${this.lootSeq++}`, x: e.x - 0.45, y: e.y + 0.35, kind: 'card', amount: 1, itemId: bonusCard.id, label: `Slate: ${bonusCard.name}`, life: 60 }
+      );
+      this.audio.playSecretJingle();
+      this.texts.push({ x: e.x, y: e.y - 0.9, text: '★ EMBER-RUNNER CAUGHT!', color: '#ffe27a', life: 1.35, maxLife: 1.35, scale: 1.2 });
+      this.showToast(`★ Intercepted Covenant Ember-Runner! Treasure & ${bonusCard.name} Slate spilled!`);
+    }
     if (Math.random() < 0.65 || e.isBoss) {
       this.loots.push({
         id: `lt_${this.lootSeq++}`,
@@ -3831,7 +3985,11 @@ export class KindlefellGame {
           this.npcSiegeCooldowns.set(npc.id, 4.4);
           const npcMult = 1 + Math.max(0, (this.inventory.hearthLevel ?? 1) - 1) * 0.35;
           if (woundedPlayer) {
-            woundedPlayer.hp = Math.min(woundedPlayer.maxHp, woundedPlayer.hp + Math.round(12 * npcMult));
+            const healAmt = Math.round(12 * npcMult);
+            woundedPlayer.hp = Math.min(woundedPlayer.maxHp, woundedPlayer.hp + healAmt);
+            if (woundedPlayer.isRemote && this.net.connected) {
+              this.net.broadcastCombat({ type: 'party_buff', targetId: woundedPlayer.id, action: 'heal', damage: healAmt, poise: 0, element: 'none', x: npc.x, y: npc.y, angle: 0 });
+            }
             spawnBurstParticles(this.particles, woundedPlayer.x, woundedPlayer.y, '#ffe27a', 8, 1.6, true);
           }
           if (nearbyRaider) {
@@ -4063,6 +4221,7 @@ export class KindlefellGame {
       return;
     }
     const fighting = this.world.enemies.some((e) => e.hp > 0 && !e.isWildlife && dist(p0.x, p0.y, e.x, e.y) < 10.5);
+    this.audio.setSiegeIntensity(this.story.siegeActive ? Math.max(1, this.story.siegeWave) : 0);
     if (fighting || this.story.siegeActive || this.pvp.active) {
       this.audio.setMood('combat');
     } else if (biome === 'oakhaven') {
@@ -4192,11 +4351,16 @@ export class KindlefellGame {
 
     this.touchUi.updateState(this.players[0], this.players.length > 1 || this.net.connected);
 
-    const pvpOppList = this.pvp.active
+    const pvpOpponents = this.pvp.active
       ? this.pvp.mode === 'ai_duel'
-        ? this.world.enemies.filter((e) => e.isPvpBot && e.hp > 0).map((e) => e.name.split(',')[0].trim())
-        : this.players.filter((pl) => pl.team !== this.players[0].team).map((pl) => pl.name)
+        ? this.world.enemies
+            .filter((e) => e.isPvpBot && e.hp > 0)
+            .map((e) => ({ name: e.name.split(',')[0].trim(), hp: e.hp, maxHp: e.maxHp, poise: e.poise, maxPoise: e.maxPoise }))
+        : this.players
+            .filter((pl) => pl.team !== this.players[0].team)
+            .map((pl) => ({ name: pl.name, hp: pl.hp, maxHp: pl.maxHp, poise: Math.round(pl.stamina), maxPoise: Math.round(pl.maxStamina) }))
       : [];
+    const pvpOppList = pvpOpponents.map((o) => o.name);
 
     this.ui.render({
       modal: this.modal,
@@ -4226,6 +4390,7 @@ export class KindlefellGame {
       cardMatch: this.cardMatch,
       pvp: this.pvp,
       pvpOpponentNames: pvpOppList.length > 0 ? pvpOppList.join(' & ') : undefined,
+      pvpOpponents: pvpOpponents.length > 0 ? pvpOpponents : undefined,
       net: this.net,
       settings: this.settings,
       toastText: this.toastText,

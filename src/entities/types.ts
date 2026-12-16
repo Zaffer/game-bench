@@ -159,6 +159,7 @@ export interface EnemyEntity {
   isRaider?: boolean;
   isSapper?: boolean;
   isRift?: boolean;
+  isEmberRunner?: boolean;
   eliteAffix?: 'molten' | 'frost_warded' | 'storm_linked';
   isPvpBot?: boolean;
   pvpWeapon?: WeaponId;
@@ -357,6 +358,7 @@ export interface Projectile {
   reflectable: boolean;
   breaksGuard?: boolean;
   isOilKeg?: boolean;
+  isClientPredicted?: boolean;
   hitIds: Set<string>;
 }
 

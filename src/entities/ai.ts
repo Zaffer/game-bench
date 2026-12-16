@@ -337,6 +337,25 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
       continue;
     }
 
+    // Wandering Covenant Ember-Runner (Diablo-style frontier treasure runner — sprints away dropping golden sparks!)
+    if (e.isEmberRunner) {
+      if (Math.random() < 0.25) {
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 1, 1.0, true);
+      }
+      if (d < 10.5) {
+        e.aiState = 'flee';
+        const away = normalize(e.x - target.x, e.y - target.y);
+        const jitter = Math.sin(e.animTime * 2.2) * 0.45;
+        const fx = away.x - away.y * jitter;
+        const fy = away.y + away.x * jitter;
+        steerWithWallAvoidance(ctx, e, e.x + fx * 4.5, e.y + fy * 4.5, e.speed * (e.status.frosted > 0 ? 0.55 : 1.08), dt, true);
+      } else {
+        e.aiState = 'patrol';
+        patrolHome(ctx, e, dt);
+      }
+      continue;
+    }
+
     const moveMult =
       (e.status.frosted > 0 ? 0.55 : 1) *
       (e.status.shocked > 0 ? 0.65 : 1) *
@@ -433,8 +452,9 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     }
 
     if (e.role === 'marksman') {
-      // Steam cloud genuinely obscures sniper line-of-sight!
+      // Steam cloud AND solid stone pillars/palisades genuinely block sniper line-of-sight!
       const obscured = isLineObscuredBySteam(ctx, e.x, e.y, target.x, target.y);
+      const clearShot = !obscured && hasMeleeLineOfSight(ctx.tiles, e.x, e.y, target.x, target.y, ctx.props);
       if (d < 4.2) {
         e.aiState = 'kite';
         steerWithWallAvoidance(
@@ -446,7 +466,7 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
           dt,
           true
         );
-      } else if (!obscured && d <= e.attackRange && e.attackCooldown <= 0) {
+      } else if (clearShot && d <= e.attackRange && e.attackCooldown <= 0) {
         e.attackType = 'ranged';
         e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
         e.telegraphX = target.x;
@@ -459,9 +479,9 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
         steerWithWallAvoidance(
           ctx,
           e,
-          target.x + toTarget.y * e.flankSide * 3,
-          target.y - toTarget.x * e.flankSide * 3,
-          e.speed * 0.8 * moveMult,
+          target.x + toTarget.y * e.flankSide * 3.4,
+          target.y - toTarget.x * e.flankSide * 3.4,
+          e.speed * 0.85 * moveMult,
           dt,
           true
         );
@@ -676,14 +696,22 @@ function patrolHome(ctx: CombatContext, e: EnemyEntity, dt: number): void {
 function updateWildlife(ctx: CombatContext, e: EnemyEntity, threat: PlayerEntity | null, dt: number): void {
   let fx = 0;
   let fy = 0;
-  if (threat && dist(e.x, e.y, threat.x, threat.y) < 6.5) {
+  if (threat && dist(e.x, e.y, threat.x, threat.y) < 9.5) {
     fx += e.x - threat.x;
     fy += e.y - threat.y;
   }
   for (const o of ctx.enemies) {
-    if (o.kind === 'hound' && o.hp > 0 && dist(e.x, e.y, o.x, o.y) < 6) {
+    if (o.hp <= 0 || o.isWildlife) continue;
+    const spookD = o.kind === 'hound' || o.aiState === 'windup' || o.aiState === 'attack' ? 9.5 : 5.5;
+    if (dist(e.x, e.y, o.x, o.y) < spookD) {
       fx += e.x - o.x;
       fy += e.y - o.y;
+    }
+  }
+  for (const h of ctx.hazards) {
+    if (h.kind === 'fire' && h.life > 0 && dist(e.x, e.y, h.x, h.y) < 8.5) {
+      fx += e.x - h.x;
+      fy += e.y - h.y;
     }
   }
   if (Math.hypot(fx, fy) > 0.1) {
@@ -723,12 +751,28 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
       radius: isOilLob ? 0.36 : 0.28,
       damage: e.damage,
       poiseDamage: 15,
-      element: e.kind === 'boss_vesper' ? 'fire' : e.kind === 'boss_revenant' ? 'frost' : isOilLob ? 'oil' : 'none',
+      element:
+        e.pvpWeapon === 'stormsling'
+          ? 'lightning'
+          : e.kind === 'boss_vesper'
+            ? 'fire'
+            : e.kind === 'boss_revenant'
+              ? 'frost'
+              : isOilLob
+                ? 'oil'
+                : 'none',
       team: e.team,
       ownerId: e.id,
       life: 1.1,
       maxLife: 1.1,
-      color: e.kind === 'boss_revenant' ? '#b0dbf5' : isOilLob ? '#9668c7' : '#ff9c2a',
+      color:
+        e.pvpWeapon === 'stormsling'
+          ? '#96e8ff'
+          : e.kind === 'boss_revenant'
+            ? '#b0dbf5'
+            : isOilLob
+              ? '#9668c7'
+              : '#ff9c2a',
       pierce: 0,
       reflectable: true,
       hitIds: new Set(),
@@ -776,7 +820,13 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     if (d > e.telegraphRadius + 0.35) continue;
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
     if ((Math.abs(angleDiff(e.telegraphAngle, ang)) <= hitHalfArc || d < 0.55) && hasMeleeLineOfSight(ctx.tiles, e.x, e.y, p.x, p.y, ctx.props)) {
-      damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, 'none', e);
+      const meleeEl: ElementType =
+        e.pvpWeapon === 'emberknives' ? 'fire' : e.pvpWeapon === 'halberd' && e.attackType === 'heavy' ? 'frost' : 'none';
+      damagePlayer(ctx, p, e.attackType === 'heavy' ? Math.round(e.damage * 1.35) : e.damage, meleeEl, e);
+      // Nyx's fiery Cinder-Knives spark ground oil slicks for real elemental Crucible combos!
+      if (e.pvpWeapon === 'emberknives') {
+        spawnHazard(ctx.chem, p.x, p.y, 1.0, 'fire', 2.0, e.team);
+      }
     }
   }
 }
@@ -1247,25 +1297,30 @@ function updatePvpBotAI(
     return;
   }
 
-  // Ser Aldric ("Parry-Knight") actually raises a timed Parry Stance when rushed!
+  // Ser Aldric ("Parry-Knight") plants a fair, readable Parry Stance at neutral range (NEVER frame-1 input-reading!)
   if (
     e.pvpWeapon === 'ashblade' &&
-    target.state === 'attack' &&
-    d < 2.6 &&
+    target.state !== 'attack' &&
+    d >= 1.8 &&
+    d <= 3.6 &&
     (!e.evadeCooldown || e.evadeCooldown <= 0)
   ) {
-    e.evadeCooldown = 3.6;
+    e.evadeCooldown = 4.6;
     e.attackType = 'parry_stance';
     e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
     e.aiState = 'windup';
-    e.stateTimer = 0.55;
-    ctx.texts.push({ x: e.x, y: e.y - 0.85, text: 'PARRY GUARD!', color: '#ffe07d', life: 0.65, maxLife: 0.65, scale: 0.95 });
+    e.stateTimer = 0.72;
+    ctx.texts.push({ x: e.x, y: e.y - 1.1, text: 'PARRY STANCE', color: '#ffe07d', life: 0.6, maxLife: 0.6, scale: 0.8 });
     return;
   }
 
-  // Cooldown-gated reactive dash-evade + Nyx Cinder-Blink oil drop (NO 60Hz spam!)
-  if (target.state === 'attack' && d < 2.5 && (!e.evadeCooldown || e.evadeCooldown <= 0)) {
-    e.evadeCooldown = 3.2;
+  // Fair cooldown-gated dash-evade (reacts to telegraphed Heavy windup/charge or spacing after strikes — NEVER frame-1 light input-read!)
+  if (
+    (target.state === 'heavy_windup' || target.chargeRatio > 0.25 || (d < 2.2 && e.attackCooldown > 0.35)) &&
+    d < 3.0 &&
+    (!e.evadeCooldown || e.evadeCooldown <= 0)
+  ) {
+    e.evadeCooldown = 3.6;
     const away = normalize(e.x - target.x, e.y - target.y);
     e.vx = away.x * 10;
     e.vy = away.y * 10;
@@ -1275,18 +1330,24 @@ function updatePvpBotAI(
   }
 
   if (e.pvpWeapon === 'stormsling') {
-    // Smart Crucible Arena barrel awareness: snipe an oil barrel whenever the player stands beside it!
-    const hotBarrel = ctx.props.find((pr) => pr.kind === 'oilbarrel' && dist(pr.x, pr.y, target.x, target.y) <= 2.65);
+    // Smart Crucible Arena barrel awareness + Pillar LOS check so Orla never fires bolts straight into stone obelisks!
+    const hotBarrel = ctx.props.find(
+      (pr) =>
+        pr.kind === 'oilbarrel' &&
+        dist(pr.x, pr.y, target.x, target.y) <= 2.65 &&
+        hasMeleeLineOfSight(ctx.tiles, e.x, e.y, pr.x, pr.y, ctx.props)
+    );
+    const hasClearTargetLos = hasMeleeLineOfSight(ctx.tiles, e.x, e.y, target.x, target.y, ctx.props);
     if (hotBarrel && e.attackCooldown <= 0) {
       e.attackType = 'ranged';
       e.telegraphAngle = Math.atan2(hotBarrel.y - e.y, hotBarrel.x - e.x);
       e.aiState = 'windup';
       e.stateTimer = 0.34;
-      e.attackCooldown = 1.1;
-      ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'BARREL SHOT!', color: '#ffae3b', life: 0.65, maxLife: 0.65, scale: 0.9 });
+      e.attackCooldown = 1.15;
+      ctx.texts.push({ x: e.x, y: e.y - 1.05, text: 'BARREL SHOT!', color: '#96e8ff', life: 0.65, maxLife: 0.65, scale: 0.82 });
     } else if (d < 4.5) {
       steerWithWallAvoidance(ctx, e, e.x - (target.x - e.x), e.y - (target.y - e.y), e.speed, dt, true);
-    } else if (e.attackCooldown <= 0) {
+    } else if (hasClearTargetLos && e.attackCooldown <= 0) {
       e.attackType = 'ranged';
       e.telegraphAngle = Math.atan2(target.y - e.y, target.x - e.x);
       e.aiState = 'windup';
@@ -1294,7 +1355,7 @@ function updatePvpBotAI(
       e.attackCooldown = 1.1;
     } else {
       const perp = normalize(-(target.y - e.y), target.x - e.x);
-      steerWithWallAvoidance(ctx, e, e.x + perp.x * e.flankSide * 3, e.y + perp.y * e.flankSide * 3, e.speed * 0.9, dt, true);
+      steerWithWallAvoidance(ctx, e, e.x + perp.x * e.flankSide * 3.4, e.y + perp.y * e.flankSide * 3.4, e.speed * 0.95, dt, true);
     }
   } else {
     if (d <= e.attackRange + 0.25 && e.attackCooldown <= 0) {

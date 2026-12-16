@@ -1049,6 +1049,19 @@ export class IsoRenderer {
           }
 
           this.drawSprite(c, sp, sx + poseX, sy + poseY, e.hurtFlash > 0 || (e.aiState === 'windup' && Math.floor(st.time * 16) % 2 === 0));
+          // Sekiro / Hyper Light Drifter 0.15s Anticipation Glint right before melee strike connects (makes Perfect Parry feel psychic!)
+          if (e.aiState === 'windup' && e.stateTimer <= 0.16 && e.stateTimer > 0 && e.attackType !== 'parry_stance' && e.attackType !== 'heal') {
+            const gx = sx + (side === 'r' ? 8 : -8);
+            const gy = sy - (e.isBoss ? 22 : 14);
+            const gCol = e.attackType === 'heavy' || e.attackType === 'charge' ? '#ffe27a' : '#ffffff';
+            c.fillStyle = gCol;
+            c.fillRect(gx - 5, gy, 11, 1);
+            c.fillRect(gx, gy - 5, 1, 11);
+            c.fillRect(gx - 2, gy - 2, 5, 5);
+            em.fillStyle = gCol;
+            em.fillRect(gx - 4, gy, 9, 1);
+            em.fillRect(gx, gy - 4, 1, 9);
+          }
           this.drawEmissive(em, sp, sx + poseX, sy + poseY);
           // Powder-Keg Siege Sapper carries a glowing sparking keg overhead so players immediately spot & intercept!
           if (e.isSapper) {
@@ -1955,9 +1968,10 @@ export class IsoRenderer {
       const padX = (isNarrow ? 12 : 16) * dpr;
       const padTop = (isNarrow ? 116 : isShortLandscape ? 14 : 20) * dpr;
       const padBot = (isNarrow ? 228 : isShortLandscape ? 18 : 20) * dpr;
-      const rimL = 0;
-      const rimR = cw;
-      const rimW = cw;
+      // Align compass rails cleanly to the ergonomic HUD frame (max 1760px centered on Ultrawide) so HUD & compass feel unified!
+      const rimL = hudFrameL;
+      const rimR = hudFrameR;
+      const rimW = Math.max(320, rimR - rimL);
       const hasTopCenterBanner = Boolean(st.hasActiveToast || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 15));
       const topCenterHalf = (st.hasActiveToast ? 312 : 235) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;

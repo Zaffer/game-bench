@@ -266,6 +266,7 @@ export function updatePets(ctx: CombatContext, dt: number): void {
           if (owner && owner.hp < owner.maxHp && owner.state !== 'downed') {
             const heal = 8 + Math.round(pet.focus * 0.45);
             owner.hp = Math.min(owner.maxHp, owner.hp + heal);
+            if (owner.isRemote) ctx.onNetPartyBuff?.(owner.id, 'heal', heal);
             ctx.texts.push({ x: owner.x, y: owner.y - 0.6, text: `+${heal} (${pet.name})`, color: '#93ba6a', life: 0.8, maxLife: 0.8, scale: 0.85 });
           }
         } else if (pet.species === 'owl') {

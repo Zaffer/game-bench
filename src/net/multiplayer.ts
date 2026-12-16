@@ -81,6 +81,7 @@ export type NetProjectileDelta = {
   element?: string;
   color: string;
   team: number;
+  ownerId?: string;
   life?: number;
   reflectable?: boolean;
 };
@@ -140,7 +141,10 @@ export type NetCombatPacket = {
     | 'revive'
     | 'parry_stagger'
     | 'client_prop_hit'
+    | 'reflect_proj'
+    | 'party_buff'
     | 'card_invite'
+    | 'card_deck_sync'
     | 'card_move';
   targetId: string;
   damage: number;

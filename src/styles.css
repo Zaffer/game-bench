@@ -141,6 +141,7 @@ body,
 }
 
 .vial-track {
+  position: relative;
   flex: 1;
   height: 7px;
   background: #0b080e;
@@ -161,6 +162,62 @@ body,
 }
 .vial-eng {
   background: linear-gradient(90deg, #bf5724, #ffe07d);
+}
+.vial-threshold {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: #fff3c4;
+  box-shadow: 0 0 4px rgba(255, 226, 122, 0.9);
+  pointer-events: none;
+}
+.pvp-opp-bars {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.pvp-opp-chip {
+  min-width: 146px;
+  flex: 1;
+  max-width: 215px;
+  background: rgba(16, 12, 22, 0.72);
+  border: 1px solid rgba(235, 108, 117, 0.45);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.pvp-opp-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffd9d2;
+  margin-bottom: 2px;
+}
+.pvp-opp-track {
+  height: 5px;
+  background: #231a29;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pvp-opp-hp {
+  height: 100%;
+  background: linear-gradient(90deg, #a62634, #eb6c75);
+  transition: width 90ms linear;
+}
+.pvp-opp-poise-track {
+  height: 3px;
+  margin-top: 2px;
+  background: #1b1421;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.pvp-opp-poise {
+  height: 100%;
+  background: linear-gradient(90deg, #c98f2e, #ffe27a);
+  transition: width 90ms linear;
 }
 .vial-poise {
   background: linear-gradient(90deg, #94661e, #ffe27a);
@@ -1286,6 +1343,11 @@ body.colorblind-mode .sigil-cell.owner-1 {
 
 /* ---- Responsive Mobile Portrait (390x844) Sleek <=86px Top HUD + Zero-Overlap Guarantee! ---- */
 @media (max-width: 720px) {
+  .touch-quick-pills {
+    max-width: 204px;
+    flex-wrap: wrap;
+    bottom: 148px;
+  }
   .hud-top-bar {
     grid-template-columns: 1fr auto;
     grid-template-rows: auto auto;

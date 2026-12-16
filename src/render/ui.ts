@@ -148,6 +148,7 @@ export interface UISnapshot {
   cardMatch: CardMatchState | null;
   pvp: PvpMatchState;
   pvpOpponentNames?: string;
+  pvpOpponents?: Array<{ name: string; hp: number; maxHp: number; poise: number; maxPoise: number }>;
   net: WebRTCMultiplayer;
   settings: SettingsData;
   toastText: string;
@@ -581,9 +582,23 @@ export class GameUI {
             })
             .join(' · ')
         : `<span style="color:#7db0eb">${'●'.repeat(snap.pvp.scores[0] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[0] ?? 0)))}</span> vs <span style="color:#eb6c75">${'●'.repeat(snap.pvp.scores[1] ?? 0) + '○'.repeat(Math.max(0, 2 - (snap.pvp.scores[1] ?? 0)))}</span>`;
+      const oppBarsHtml =
+        snap.pvpOpponents && snap.pvpOpponents.length > 0
+          ? `<div class="pvp-opp-bars">${snap.pvpOpponents
+              .slice(0, 3)
+              .map(
+                (o) => `<div class="pvp-opp-chip">
+                  <div class="pvp-opp-head"><span>${o.name}</span><span>${Math.max(0, Math.round(o.hp))}/${o.maxHp}</span></div>
+                  <div class="pvp-opp-track"><div class="pvp-opp-hp" style="width:${Math.max(0, Math.min(100, Math.round((o.hp / Math.max(1, o.maxHp)) * 100)))}%"></div></div>
+                  <div class="pvp-opp-poise-track"><div class="pvp-opp-poise" style="width:${Math.max(0, Math.min(100, Math.round((o.poise / Math.max(1, o.maxPoise)) * 100)))}%"></div></div>
+                </div>`
+              )
+              .join('')}</div>`
+          : '';
       centerItems.push(`
         <div class="hud-boss-bar">
           <div class="hud-boss-name">CRUCIBLE ARENA${oppTag} · Rd ${snap.pvp.round}/${snap.pvp.maxRounds} · ${scoreHtml}<span style="color:${sdRem === 0 && snap.pvp.countdown <= 0 ? '#ff7d6b' : '#cfc8d9'}">${sdTag}</span><span style="color:#ffe27a">${cd}</span></div>
+          ${oppBarsHtml}
         </div>`);
     }
     if (!snap.pvp.active) {
@@ -1246,13 +1261,13 @@ export class GameUI {
           <div class="pet-stats-row">
             <div class="pet-stats-card">
               <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.petHp / pb.petMaxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.petHp}/${pb.petMaxHp}</span></div>
-              <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div></div><span style="font-size:10px">${pb.petFocus}</span></div>
+              <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.petFocus}%"></div><div class="vial-threshold" style="left:35%" title="Burst Ready (35 Focus)"></div></div><span style="font-size:10px">${pb.petFocus}/100</span></div>
               <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.petAgility} ${pb.petAgility >= pb.rival.agility ? '⚡ Faster' : ''}</div>
               <div class="pet-intent-pill" style="color:${pb.petFocus >= 35 ? '#ffe07d' : '#b8e0ff'};border-color:${pb.petFocus >= 35 ? 'var(--gold)' : 'rgba(138,196,255,0.45)'}">${pb.finished ? (pb.won ? '★ CHAMPION!' : 'FAINTED') : pb.awaitingNextBout ? '★ READY FOR NEXT BOUT' : pb.petFocus >= 35 ? '★ BURST READY!' : 'Ready — Choose Move'}</div>
             </div>
             <div class="pet-stats-card">
               <div class="vial-row"><span class="vial-label">HP</span><div class="vial-track"><div class="vial-fill vial-hp" style="width:${Math.round((pb.rival.hp / pb.rival.maxHp) * 100)}%"></div></div><span style="font-size:10px">${pb.rival.hp}/${pb.rival.maxHp}</span></div>
-              <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}</span></div>
+              <div class="vial-row"><span class="vial-label">FOC</span><div class="vial-track"><div class="vial-fill vial-eng" style="width:${pb.rivalFocus ?? 25}%"></div><div class="vial-threshold" style="left:35%" title="Rival Burst Threshold (35 Focus)"></div></div><span style="font-size:10px">${pb.rivalFocus ?? 25}/100</span></div>
               <div style="font-size:10px;color:#cfc8d9;text-align:center">AGI ${pb.rival.agility} ${pb.rival.agility > pb.petAgility ? '⚡ Faster' : ''}</div>
               <div class="pet-intent-pill">${pb.finished ? (pb.won ? 'DEFEATED!' : 'VICTORIOUS') : pb.awaitingNextBout ? 'BOUT CLEARED!' : intentLabel}</div>
             </div>

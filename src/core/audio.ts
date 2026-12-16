@@ -89,6 +89,7 @@ export class AudioEngine {
   private settings: SettingsData;
   private mood: MusicMood = 'hearth';
   private pendingMood: MusicMood | null = null;
+  private siegeIntensity = 0;
   private ambientZone: AmbientZone = 'hearth';
   private stepIndex = 0;
   private barIndex = 0;
@@ -233,6 +234,10 @@ export class AudioEngine {
     } catch {
       // Headless fallback
     }
+  }
+
+  setSiegeIntensity(wave: number): void {
+    this.siegeIntensity = Math.max(0, Math.min(3, Math.floor(wave)));
   }
 
   setMood(mood: MusicMood): void {
@@ -565,12 +570,14 @@ export class AudioEngine {
       }
     }
 
-    // Driving frame-drum, war-tom & filtered shaker/snare groove during Combat, Bosses & Phase II Escalation!
-    if ((this.mood === 'combat' || this.mood === 'boss' || this.mood === 'boss_p2') && (beat % 2 === 0 || (this.mood === 'boss' && beat === 7) || this.mood === 'boss_p2')) {
-      this.playDrumPulse(now, beat === 0 ? 88 : beat === 4 ? 72 : 56);
+    // Driving frame-drum, war-tom & filtered shaker/snare groove during Combat, Bosses, Escalating Siege Waves & Phase II!
+    const siegeDrive = this.mood === 'combat' && this.siegeIntensity >= 2 && (beat === 3 || (this.siegeIntensity >= 3 && beat === 6));
+    if ((this.mood === 'combat' || this.mood === 'boss' || this.mood === 'boss_p2') && (beat % 2 === 0 || siegeDrive || (this.mood === 'boss' && beat === 7) || this.mood === 'boss_p2')) {
+      this.playDrumPulse(now, beat === 0 ? 88 : beat === 4 ? 72 : siegeDrive ? 64 : 56);
     }
     if ((this.mood === 'combat' || this.mood === 'boss' || this.mood === 'boss_p2') && beat % 2 === 1) {
-      this.playShakerSnare(tNote, beat === 3 || beat === 7 ? 0.058 : 0.032, beat === 3 || beat === 7);
+      const snVol = (beat === 3 || beat === 7 ? 0.058 : 0.032) * (1 + this.siegeIntensity * 0.08);
+      this.playShakerSnare(tNote, snVol, beat === 3 || beat === 7);
     }
 
     this.stepIndex++;

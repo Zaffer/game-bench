@@ -12,16 +12,23 @@ for (const name of ['screen1.jpg', 'screen2.jpg', 'screen3.jpg']) {
   }
 }
 
-// Auto-inject Vite's hashed JS & CSS bundles into dist/sw.js CORE_ASSETS so first-visit offline PWA works immediately!
+// Auto-inject Vite's hashed JS & CSS bundles AND a build-unique CACHE_NAME into dist/sw.js so stale bundles purge cleanly on every deploy!
 const swPath = join(distDir, 'sw.js');
 const assetsDir = join(distDir, 'assets');
 if (existsSync(swPath) && existsSync(assetsDir)) {
-  const hashedBundles = readdirSync(assetsDir)
+  const bundleFiles = readdirSync(assetsDir)
     .filter((f) => f.endsWith('.js') || f.endsWith('.css'))
-    .sort()
-    .map((f) => `  './assets/${f}',`);
+    .sort();
+  const hashedBundles = bundleFiles.map((f) => `  './assets/${f}',`);
   if (hashedBundles.length > 0) {
+    let h = 2166136261;
+    for (const ch of bundleFiles.join('|')) {
+      h ^= ch.charCodeAt(0);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const buildTag = h.toString(36).slice(0, 7);
     let swText = readFileSync(swPath, 'utf8');
+    swText = swText.replace("'kindlefell:v2-shell'", `'kindlefell:v2-${buildTag}'`);
     swText = swText.replace(
       "  './assets/atlas.json',\n];",
       `  './assets/atlas.json',\n${hashedBundles.join('\n')}\n];`

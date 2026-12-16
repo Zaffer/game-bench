@@ -190,7 +190,9 @@ export function updateDefenseNodes(
       let healed = false;
       for (const p of ctx.players) {
         if (p.state !== 'downed' && p.hp < p.maxHp && dist(n.x, n.y, p.x, p.y) <= def.range) {
-          p.hp = Math.min(p.maxHp, p.hp + 12 * n.level);
+          const healAmt = 12 * n.level;
+          p.hp = Math.min(p.maxHp, p.hp + healAmt);
+          if (p.isRemote) ctx.onNetPartyBuff?.(p.id, 'heal', healAmt);
           spawnBurstParticles(ctx.particles, p.x, p.y, '#93ba6a', 5, 1.1, true);
           healed = true;
         }

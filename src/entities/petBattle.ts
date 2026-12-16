@@ -475,6 +475,13 @@ function resolveRivalAndTurnEnd(
       battle.finished = true;
       battle.won = true;
       const evolved = grantPetXp(pet, cupXp, 14);
+      // Share 65% Cup Victory XP & Affection with every tag-switched partner who fought in this Cup!
+      for (const ally of benchPets) {
+        if (ally.id !== pet.id && battle.participatedPetIds?.includes(ally.id)) {
+          grantPetXp(ally, Math.round(cupXp * 0.65), 8);
+          ally.drillsThisLevel = 0;
+        }
+      }
       battle.rewardSummary =
         evolved && pet.evolved
           ? `🏆 ${battle.cupName.toUpperCase()} CHAMPION! ${pet.name} EVOLVED into ${PET_META[pet.species].apexTitle}! (+${cupReward}🔥)`

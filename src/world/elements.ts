@@ -30,6 +30,7 @@ export interface ChemistryContext {
   onHitstop: (sec: number) => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onSecretBroken?: (x: number, y: number, propId: string) => void;
+  onPropRemoved?: (propId: string) => void;
   damageEnemy: (
     e: EnemyEntity,
     dmg: number,
@@ -55,7 +56,7 @@ export function spawnHazard(
   life: number,
   team = -1
 ): SurfaceHazard {
-  // Check immediate cross-element reactions against existing overlapping hazards!
+  // Complete symmetric cross-element reaction matrix against existing overlapping hazards!
   if (kind === 'fire') {
     for (const h of ctx.hazards) {
       if (h.life <= 0) continue;
@@ -63,9 +64,41 @@ export function spawnHazard(
         if (h.kind === 'oil') {
           h.life = 0;
           triggerBlazeExplosion(ctx, h.x, h.y, h.radius + 1.8, team);
-        } else if (h.kind === 'water') {
+        } else if (h.kind === 'water' || h.kind === 'frost') {
           h.life = Math.min(h.life, 0.2);
           spawnSteam(ctx, (x + h.x) * 0.5, (y + h.y) * 0.5);
+        }
+      }
+    }
+  } else if (kind === 'water') {
+    for (const h of ctx.hazards) {
+      if (h.life <= 0) continue;
+      if (dist(x, y, h.x, h.y) <= radius + h.radius + 0.4) {
+        if (h.kind === 'fire') {
+          h.life = Math.min(h.life, 0.2);
+          spawnSteam(ctx, (x + h.x) * 0.5, (y + h.y) * 0.5);
+        } else if (h.kind === 'frost') {
+          h.radius = Math.min(3.4, h.radius + 0.45);
+          h.life = Math.max(h.life, 4.5);
+          ctx.audio.playElement('frost', chemPan(ctx, h.x, h.y));
+          return h;
+        }
+      }
+    }
+  } else if (kind === 'frost') {
+    for (const h of ctx.hazards) {
+      if (h.life <= 0) continue;
+      if (dist(x, y, h.x, h.y) <= radius + h.radius + 0.4) {
+        if (h.kind === 'fire') {
+          h.life = Math.min(h.life, 0.2);
+          spawnSteam(ctx, (x + h.x) * 0.5, (y + h.y) * 0.5);
+        } else if (h.kind === 'water') {
+          h.kind = 'frost';
+          h.radius = Math.min(3.4, Math.max(h.radius, radius) + 0.35);
+          h.life = Math.max(h.life, 4.8);
+          h.maxLife = Math.max(h.maxLife, h.life);
+          ctx.audio.playElement('frost', chemPan(ctx, h.x, h.y));
+          ctx.onSpawnDecal?.(h.x, h.y, 'frost');
         }
       }
     }
@@ -171,7 +204,7 @@ export function triggerBlazeExplosion(
     }
     for (const p of ctx.players) {
       if (p.hp <= 0 || p.state === 'downed' || (team !== -1 && p.team === team)) continue;
-      if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire');
+      if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire', true);
     }
     // Blaze Detonations shatter Cracked Secret Ruin Walls AND chain-detonate adjacent Oil Barrels (BotW/Divinity cascades)!
     if (ctx.props) {
@@ -180,9 +213,11 @@ export function triggerBlazeExplosion(
         const pr = ctx.props[i];
         if (ctx.onSecretBroken && pr.tag?.startsWith('secret_wall') && dist(x, y, pr.x, pr.y) <= radius + 0.75) {
           ctx.props.splice(i, 1);
+          ctx.onPropRemoved?.(pr.id);
           ctx.onSecretBroken(pr.x, pr.y, pr.id);
         } else if (pr.kind === 'oilbarrel' && dist(x, y, pr.x, pr.y) <= radius + 0.85) {
           ctx.props.splice(i, 1);
+          ctx.onPropRemoved?.(pr.id);
           chainBarrels.push({ x: pr.x, y: pr.y });
         }
       }
@@ -258,8 +293,9 @@ export function triggerArcLightning(
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || (team !== -1 && e.team === team)) continue;
       const d = dist(originX, originY, e.x, e.y);
-      if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || d < 2.2)) {
-        // Spawn a jagged glowing pixel lightning bolt linking chained wet targets!
+      const inConductiveMist = ctx.hazards.some((h) => (h.kind === 'water' || h.kind === 'steam') && dist(e.x, e.y, h.x, h.y) <= h.radius + 0.6);
+      if (d <= radius && (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || inConductiveMist || d < 2.2)) {
+        // Spawn a jagged glowing pixel lightning bolt linking chained wet/steam targets!
         ctx.lightningArcs?.push({ x1: prevX, y1: prevY, x2: e.x, y2: e.y, color: '#96e8ff', life: 0.24, maxLife: 0.24 });
         prevX = e.x;
         prevY = e.y;
@@ -271,7 +307,7 @@ export function triggerArcLightning(
     for (const p of ctx.players) {
       if (p.hp <= 0 || p.state === 'downed' || (team !== -1 && p.team === team)) continue;
       if (dist(originX, originY, p.x, p.y) <= radius * 0.75 && isTileWet(ctx.tiles, p.x, p.y)) {
-        ctx.damagePlayer(p, Math.round(16 * reactMult), 'lightning');
+        ctx.damagePlayer(p, Math.round(16 * reactMult), 'lightning', true);
       }
     }
   } finally {
@@ -400,7 +436,8 @@ export function applyElementToEntity(
       e.status.frosted = Math.max(e.status.frosted, 3.5);
     }
   } else if (el === 'lightning') {
-    if (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y)) {
+    const inSteamOrWater = ctx.hazards.some((h) => (h.kind === 'water' || h.kind === 'steam') && dist(e.x, e.y, h.x, h.y) <= h.radius + 0.5);
+    if (e.status.wet > 0 || isTileWet(ctx.tiles, e.x, e.y) || inSteamOrWater) {
       triggerArcLightning(ctx, e.x, e.y, 3.8, team);
     } else {
       e.status.shocked = Math.max(e.status.shocked, 1.4);
@@ -478,13 +515,13 @@ export function updateHazards(ctx: ChemistryContext, dt: number): void {
         } else if (h.kind === 'oil') {
           e.status.oiled = Math.max(e.status.oiled, 5);
         } else if (h.kind === 'frost') {
-          e.status.frosted = Math.max(e.status.frosted, 2.5);
+          applyElementToEntity(ctx, e, 'frost', h.team);
         } else if (h.kind === 'thorns') {
           e.status.rooted = Math.max(e.status.rooted, 1.4);
           e.status.bleeding = Math.max(e.status.bleeding, 2.5);
           ctx.damageEnemy(e, 6, 6, 'none', 0, 0, h.team, true);
         } else if (h.kind === 'water') {
-          e.status.wet = Math.max(e.status.wet, 4);
+          applyElementToEntity(ctx, e, 'water', h.team);
         } else if (h.kind === 'steam' && e.status.burning > 0) {
           e.status.burning = 0;
         }

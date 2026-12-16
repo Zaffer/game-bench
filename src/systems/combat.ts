@@ -71,6 +71,7 @@ export interface CombatContext {
   onCrateBroken: (x: number, y: number) => void;
   onSecretBroken?: (x: number, y: number, propId: string) => void;
   onBrazierIgnited?: (propId: string) => void;
+  onPropRemoved?: (propId: string) => void;
   onDefenseDestroyed?: () => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
   onNetHit?: (
@@ -84,7 +85,20 @@ export interface CombatContext {
     sourceId?: string
   ) => void;
   onNetRevive?: (targetId: string) => void;
-  onNetProjectile?: (x: number, y: number, vx: number, vy: number, dmg: number, poise: number, el: ElementType, color: string, pierce: number) => void;
+  onNetProjectile?: (
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    dmg: number,
+    poise: number,
+    el: ElementType,
+    color: string,
+    pierce: number,
+    breaksGuard?: boolean
+  ) => void;
+  onNetReflect?: (projId: string, x: number, y: number, vx: number, vy: number, dmg: number) => void;
+  onNetPartyBuff?: (targetId: string, action: 'heal' | 'stew' | 'loaf' | 'oil' | 'flask' | 'wayshrine', amount: number, el?: ElementType) => void;
   onNetSlash?: (x: number, y: number, angle: number, color: string) => void;
   onNetSynergy?: (x: number, y: number) => void;
   onNetPropHit?: (propId: string, dmg: number, el: ElementType, px: number, py: number) => void;
@@ -869,6 +883,7 @@ function hitPlayersAndPropsInRadius(
         continue;
       }
       ctx.props.splice(i, 1);
+      ctx.onPropRemoved?.(pr.id);
       if (isSecretWall) {
         ctx.onSecretBroken?.(pr.x, pr.y, pr.id);
       } else if (pr.kind === 'oilbarrel') {
@@ -936,6 +951,9 @@ function shatterParryStance(ctx: CombatContext, e: EnemyEntity, p: PlayerEntity)
   ctx.onCameraShake(7.0);
   spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 20, 3.6, true);
   ctx.texts.push({ x: e.x, y: e.y - 1.15, text: 'GUARD SHATTERED!', color: '#ffe27a', life: 1.0, maxLife: 1.0, scale: 1.25 });
+  if (ctx.isNetClient && !p.isRemote && ctx.onNetHit) {
+    ctx.onNetHit('parry_stagger', e.id, 0, 100, 'none', p.x, p.y, p.id);
+  }
 }
 
 function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
@@ -1037,10 +1055,11 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
       pierce: railPierce,
       reflectable: false,
       breaksGuard: true,
+      isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
       hitIds: new Set(),
     });
     if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-      ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 22, p.facingY * 22, railDmg, railPoise, 'lightning', '#b0dbf5', railPierce);
+      ctx.onNetProjectile(p.x + p.facingX * 0.5, p.y + p.facingY * 0.5, p.facingX * 22, p.facingY * 22, railDmg, railPoise, 'lightning', '#b0dbf5', railPierce, true);
     }
   }
 
@@ -1109,6 +1128,7 @@ function executePlayerAttackHit(
         color: boltCol,
         pierce: boltPierce,
         reflectable: !shadowEmpowered,
+        isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
         hitIds: new Set(),
       });
       if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -1130,6 +1150,13 @@ function executePlayerAttackHit(
       life: isFinisher ? 0.2 : 0.16,
       maxLife: isFinisher ? 0.2 : 0.16,
     });
+    // +4 Masterwork Tempering Weapon-Trail Afterglow!
+    if (upg >= 4) {
+      for (let m = -1; m <= 1; m++) {
+        const ma = angle + m * 0.42;
+        spawnBurstParticles(ctx.particles, p.x + Math.cos(ma) * (wep.range * 0.72), p.y + Math.sin(ma) * (wep.range * 0.72), '#ffe27a', 1, 1.4, true);
+      }
+    }
   }
 
   // Simulationist World Interaction: Water/Frost swings physically water dry Oakhaven farm plots!
@@ -1158,6 +1185,7 @@ function executePlayerAttackHit(
         continue;
       }
       ctx.props.splice(i, 1);
+      ctx.onPropRemoved?.(pr.id);
       if (pr.kind === 'oilbarrel') {
         if (el === 'fire') triggerBlazeExplosion(ctx.chem, pr.x, pr.y, 3.1, p.team);
         else {
@@ -1261,6 +1289,7 @@ function executePlayerAttackHit(
           color: '#8ad8ff',
           pierce: 2,
           reflectable: false,
+          isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
           hitIds: new Set(),
         });
         if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -1302,6 +1331,7 @@ function executePlayerAttackHit(
       color: '#ff9c2a',
       pierce: 3,
       reflectable: false,
+      isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
       hitIds: new Set(),
     });
     if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -1394,6 +1424,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
       color: '#ff9c2a',
       pierce: 4,
       reflectable: false,
+      isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
       hitIds: new Set(),
     });
     if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -1466,6 +1497,7 @@ function executeWeaponSkill(ctx: CombatContext, p: PlayerEntity): void {
         color: '#b0dbf5',
         pierce: 2,
         reflectable: true,
+        isClientPredicted: Boolean(!p.isRemote && ctx.isNetClient),
         hitIds: new Set(),
       });
       if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
@@ -1497,11 +1529,14 @@ export function onParrySuccess(ctx: CombatContext, p: PlayerEntity, attacker: En
   p.stamina = Math.min(p.maxStamina, p.stamina + 35);
   p.invulnTimer = Math.max(p.invulnTimer, 0.35);
   spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 18, 3.8, true);
+  // Crisp golden Sekiro/HLD Parry Clang shockwave ring!
+  ctx.slashes.push({ x: p.x, y: p.y, angle: 0, arc: Math.PI * 2, radius: 1.85, color: '#ffe27a', life: 0.16, maxLife: 0.16 });
   ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'PERFECT PARRY!', color: '#ffe27a', life: 0.95, maxLife: 0.95, scale: 1.3 });
 
   // Only stagger/knock back melee attackers within 3.6 tiles (long-range beams deflect without teleport-staggering Vesper!)
   if (attacker && dist(p.x, p.y, attacker.x, attacker.y) <= 3.6) {
     attacker.poise = 0;
+    attacker.beamSweepTimer = 0;
     attacker.aiState = 'staggered';
     attacker.stateTimer = RIPOSTE_WINDOW;
     const kb = normalize(attacker.x - p.x, attacker.y - p.y);
@@ -1544,6 +1579,7 @@ export function healCoopAllies(ctx: CombatContext, source: PlayerEntity, amount:
     if (ally.team !== source.team || ally.state === 'downed') continue;
     if (dist(source.x, source.y, ally.x, ally.y) < 8) {
       ally.hp = Math.min(ally.maxHp, ally.hp + amount);
+      if (ally.isRemote) ctx.onNetPartyBuff?.(ally.id, 'heal', amount);
       spawnBurstParticles(ctx.particles, ally.x, ally.y, '#93ba6a', 6, 1.2, true);
     }
   }
@@ -1833,6 +1869,7 @@ function tryReflectProjectile(ctx: CombatContext, p: PlayerEntity, pr: Projectil
   const faceAng = Math.atan2(p.facingY, p.facingX);
   const toPr = Math.atan2(pr.y - p.y, pr.x - p.x);
   if (Math.abs(angleDiff(faceAng, toPr)) > 1.62) return false;
+  const wasNetSynced = pr.ownerId === 'net';
   pr.team = p.team;
   pr.ownerId = p.id;
   pr.vx = -pr.vx * 1.5;
@@ -1842,8 +1879,13 @@ function tryReflectProjectile(ctx: CombatContext, p: PlayerEntity, pr: Projectil
   pr.life = pr.maxLife;
   pr.hitIds.clear();
   onParrySuccess(ctx, p, null);
-  if (!p.isRemote && ctx.isNetClient && ctx.onNetProjectile) {
-    ctx.onNetProjectile(pr.x, pr.y, pr.vx, pr.vy, pr.damage, 30, pr.element, '#ffe27a', 1);
+  if (!p.isRemote && ctx.isNetClient) {
+    pr.isClientPredicted = true;
+    if (wasNetSynced && ctx.onNetReflect) {
+      ctx.onNetReflect(pr.id, pr.x, pr.y, pr.vx, pr.vy, pr.damage);
+    } else if (ctx.onNetProjectile) {
+      ctx.onNetProjectile(pr.x, pr.y, pr.vx, pr.vy, pr.damage, 30, pr.element, '#ffe27a', 1);
+    }
   }
   return true;
 }
@@ -1877,8 +1919,8 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       continue;
     }
 
-    // Mid-Flight BotW/Divinity Projectile-over-Hazard Chemistry: Fire ignites oil puddles; Lightning conducts across water puddles!
-    if (pr.element === 'fire' || pr.element === 'lightning') {
+    // Mid-Flight BotW/Divinity Projectile-over-Hazard Chemistry: Fire ignites oil puddles; Lightning conducts across water/steam!
+    if (!pr.isClientPredicted && (pr.element === 'fire' || pr.element === 'lightning')) {
       for (let hi = ctx.hazards.length - 1; hi >= 0; hi--) {
         const hz = ctx.hazards[hi];
         if (dist(pr.x, pr.y, hz.x, hz.y) > hz.radius + 0.35) continue;
@@ -1886,7 +1928,7 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           ctx.hazards.splice(hi, 1);
           triggerBlazeExplosion(ctx.chem, hz.x, hz.y, 2.8, pr.team);
           break;
-        } else if (pr.element === 'lightning' && hz.kind === 'water' && !pr.hitIds.has(hz.id)) {
+        } else if (pr.element === 'lightning' && (hz.kind === 'water' || hz.kind === 'steam') && !pr.hitIds.has(hz.id)) {
           pr.hitIds.add(hz.id);
           triggerArcLightning(ctx.chem, hz.x, hz.y, 3.6, pr.team);
           break;
@@ -1898,14 +1940,21 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       const prop = ctx.props[k];
       if (!prop.solid) continue;
       if (dist(pr.x, pr.y, prop.x, prop.y) < prop.radius + pr.radius) {
+        if (pr.isClientPredicted) {
+          spawnBurstParticles(ctx.particles, pr.x, pr.y, pr.color, 5, 1.8, true);
+          pr.life = 0;
+          break;
+        }
         if (pr.element === 'fire' && prop.interactable === 'brazier' && !prop.activated) {
           ctx.onBrazierIgnited?.(prop.id);
         } else if (prop.tag?.startsWith('secret_wall') && pr.damage >= 34) {
           // Charged Storm-Sling Rail-Bolt shatters Cracked Secret Ruin Walls just like melee Charged Heavies!
           ctx.props.splice(k, 1);
+          ctx.onPropRemoved?.(prop.id);
           ctx.onSecretBroken?.(prop.x, prop.y, prop.id);
         } else if (prop.kind === 'oilbarrel' || prop.kind === 'crate') {
           ctx.props.splice(k, 1);
+          ctx.onPropRemoved?.(prop.id);
           if (prop.kind === 'oilbarrel') {
             if (pr.element === 'fire' || pr.element === 'lightning') {
               triggerBlazeExplosion(ctx.chem, prop.x, prop.y, 3.0, pr.team);
@@ -1929,11 +1978,11 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       }
     }
     if (pr.life <= 0) {
-      // Direct Lightning-on-Water-Puddle ground arc conduction (even when shooting straight into a puddle!)
-      if (pr.element === 'lightning') {
+      // Direct Lightning-on-Water/Steam-Puddle ground arc conduction (even when shooting straight into a puddle!)
+      if (!pr.isClientPredicted && pr.element === 'lightning') {
         const overWaterPuddle =
           isTileWet(ctx.tiles, pr.x, pr.y) ||
-          ctx.hazards.some((h) => h.kind === 'water' && dist(pr.x, pr.y, h.x, h.y) <= h.radius + 0.5);
+          ctx.hazards.some((h) => (h.kind === 'water' || h.kind === 'steam') && dist(pr.x, pr.y, h.x, h.y) <= h.radius + 0.5);
         if (overWaterPuddle) {
           triggerArcLightning(ctx.chem, pr.x, pr.y, 3.6, pr.team);
         }
@@ -1947,6 +1996,17 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     for (const e of ctx.enemies) {
       if (e.hp <= 0 || e.submerged || e.team === pr.team || pr.hitIds.has(e.id)) continue;
       if (dist(pr.x, pr.y, e.x, e.y) <= e.radius + pr.radius) {
+        if (pr.isClientPredicted) {
+          // Visual tracer impact only — Host's authoritative cpr_ projectile applies 1x damage & chemistry!
+          pr.hitIds.add(e.id);
+          spawnBurstParticles(ctx.particles, pr.x, pr.y, pr.color, 5, 1.8, true);
+          if (pr.pierce > 0) pr.pierce--;
+          else {
+            consumed = true;
+            break;
+          }
+          continue;
+        }
         // Guard-Breaking Charged Heavies (Rail-Bolt!) shatter Parry Stance; regular bolts deflect!
         if (e.aiState === 'windup' && e.attackType === 'parry_stance') {
           if (pr.breaksGuard && owner) {
@@ -1996,8 +2056,8 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
           // Phase cleanly through enemy bolts during Dash i-frames -> SHADOW-STEP!
           triggerPerfectDodge(ctx, p);
         } else {
-          // Host-Authoritative WebRTC: Clients do NOT locally double-damage on Host-synced ('net') projectiles; Host sends authoritative pvp_hit/player_hit!
-          const skipClientDupDmg = Boolean(ctx.isNetClient && (pr.ownerId === 'net' || p.isRemote));
+          // Host-Authoritative WebRTC: Clients do NOT locally double-damage on Host-synced ('net') or predicted projectiles; Host sends authoritative pvp_hit/player_hit!
+          const skipClientDupDmg = Boolean(ctx.isNetClient && (pr.ownerId === 'net' || p.isRemote || pr.isClientPredicted));
           if (!skipClientDupDmg) {
             damagePlayer(ctx, p, pr.damage, pr.element, owner ?? undefined);
             if (hostile && p.isRemote && ctx.onNetHit && owner && !owner.isRemote) {

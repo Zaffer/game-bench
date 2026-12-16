@@ -156,6 +156,10 @@ try {
     return { playerCount: st.players.length, p2DistToAldric, pvpBotNames };
   });
   await page.waitForTimeout(480);
+  // Tap P2 split-keyboard movement briefly so P2 HUD shows live 'Warden P2' (no '(AI)' tag in storefront Screen 3!)
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(90);
+  await page.keyboard.up('ArrowRight');
   await page.evaluate(() => {
     const k = (window as any).KINDLEFELL;
     k.stopMove();
@@ -324,13 +328,43 @@ try {
         return Boolean(b && !b.submerged && st.players[0]?.state !== 'downed');
       });
       await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
-      await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
       if (stillVisible) break;
     }
   } else {
     await page.screenshot({ path: join(OUT_DIR, '11_boss_fight.png') });
-    await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
   }
+
+  // 6b. Curated Storefront Promo Screen 2: Dramatic Sunken Kiln — Vesper, Cinder-Architect Boss Clash (Molten Magma + Furnace-Heart + Cooling Cisterns!)
+  await page.evaluate(() => (window as any).KINDLEFELL.openModal('map'));
+  await page.waitForTimeout(150);
+  const ftKilnStart = await page.$('[data-ft]');
+  if (ftKilnStart) {
+    await ftKilnStart.click();
+    await page.waitForTimeout(220);
+  }
+  await page.evaluate(() => (window as any).KINDLEFELL.moveTo(106, 88));
+  for (let step = 0; step < 44; step++) {
+    await page.waitForTimeout(450);
+    const kilnPos = await page.evaluate(() => {
+      const k = (window as any).KINDLEFELL;
+      const st = k.getState();
+      const p0 = st.players[0];
+      if (p0 && p0.hp < p0.maxHp * 0.55 && p0.potions > 0) k.action('potion');
+      return p0 ? [p0.x, p0.y] : null;
+    });
+    if (kilnPos && Math.hypot(kilnPos[0] - 106, kilnPos[1] - 88) < 5.5) break;
+  }
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(80);
+  await page.keyboard.up('ArrowRight');
+  await page.evaluate(() => {
+    const k = (window as any).KINDLEFELL;
+    k.stopMove();
+    k.action('attack');
+    k.action('skill');
+  });
+  await page.waitForTimeout(210);
+  await page.screenshot({ path: join(PROMO_DIR, 'screen2.jpg'), type: 'jpeg', quality: 93 });
 
   // 7. Fast-Travel back to Oakhaven -> Test Interactive Defense Blueprint + Live Dusk-Tide Siege!
   await page.evaluate(() => (window as any).KINDLEFELL.openModal('map'));
