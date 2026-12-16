@@ -392,7 +392,7 @@ function buildTiles(): void {
     );
   }
 
-  // Volcanic Deep-Obsidian Caldera Magma (moody dark basalt crust ~62% + glowing crimson-amber lava veins — ZERO bright checkerboard!)
+  // Volcanic Deep-Obsidian Caldera Magma (~72% matte cooled basalt crust + subdued molten crimson-amber veins — ZERO bright stripes!)
   for (let f = 0; f < 3; f++) {
     makeTile(
       `tile_magma_${f}`,
@@ -400,16 +400,17 @@ function buildTiles(): void {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
         const edge = Math.abs(dx) + Math.abs(dy);
-        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 23);
-        // Smooth meandering molten river vein cutting across dark volcanic obsidian plates
-        const vein1 = Math.abs(dy * 1.55 - Math.sin(dx * 3.1 + f * 2.09) * 0.42);
-        const vein2 = Math.abs(dx * 0.9 + dy * 1.2 - 0.18 + Math.cos(dy * 3.6 - f * 1.8) * 0.28);
-        const vein = Math.min(vein1, vein2);
-        if (edge > 0.88) return PAL.inkWarm;
-        if (vein < 0.13) return h > 0.72 ? PAL.fire3 : PAL.fire2;
-        if (vein < 0.25) return PAL.fire1;
-        if (vein < 0.36) return PAL.fire0;
-        return h < 0.48 ? PAL.inkWarm : PAL.stone0;
+        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 29);
+        const hBig = hash2((x + f * 3) >> 2, (y + f * 5) >> 2, 980 + f * 17);
+        // Meandering subtle volcanic fault lines across dark obsidian rock
+        const v1 = Math.abs(dy * 1.65 - Math.sin(dx * 2.6 + f * 2.09 + (hBig - 0.5) * 1.4) * 0.38);
+        const v2 = Math.abs(dx * 0.95 + dy * 1.15 - 0.12 + Math.cos(dy * 3.1 - f * 1.7) * 0.3);
+        const vein = Math.min(v1, v2);
+        if (edge > 0.86) return PAL.inkWarm;
+        if (vein < 0.085 && h > 0.58) return PAL.fire2;
+        if (vein < 0.165) return PAL.fire1;
+        if (vein < 0.27) return PAL.fire0;
+        return h < 0.52 ? PAL.inkWarm : PAL.stone0;
       },
       () => PAL.inkWarm,
       () => PAL.ink,
@@ -417,13 +418,14 @@ function buildTiles(): void {
         const dx = (x - 16) / 16;
         const dy = (y - 8) / 8;
         const edge = Math.abs(dx) + Math.abs(dy);
-        if (edge > 0.88) return PAL.clear;
-        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 23);
-        const vein1 = Math.abs(dy * 1.55 - Math.sin(dx * 3.1 + f * 2.09) * 0.42);
-        const vein2 = Math.abs(dx * 0.9 + dy * 1.2 - 0.18 + Math.cos(dy * 3.6 - f * 1.8) * 0.28);
-        const vein = Math.min(vein1, vein2);
-        if (vein < 0.13) return h > 0.72 ? PAL.fire3 : PAL.fire2;
-        if (vein < 0.24) return PAL.fire1;
+        if (edge > 0.86) return PAL.clear;
+        const h = hash2((x + f * 7) >> 1, (y + f * 5) >> 1, 940 + f * 29);
+        const hBig = hash2((x + f * 3) >> 2, (y + f * 5) >> 2, 980 + f * 17);
+        const v1 = Math.abs(dy * 1.65 - Math.sin(dx * 2.6 + f * 2.09 + (hBig - 0.5) * 1.4) * 0.38);
+        const v2 = Math.abs(dx * 0.95 + dy * 1.15 - 0.12 + Math.cos(dy * 3.1 - f * 1.7) * 0.3);
+        const vein = Math.min(v1, v2);
+        if (vein < 0.085 && h > 0.58) return PAL.fire2;
+        if (vein < 0.15) return PAL.fire1;
         return PAL.clear;
       }
     );
@@ -477,23 +479,23 @@ function buildTiles(): void {
   for (let i = 0; i < 12; i++) wall.px(6 + (i * 7) % 20, 14 + (i * 5) % 14, PAL.grass1);
   addSprite('tile_wall', wall, 16, 24);
 
-  // Interlocking Full-Width Sharpened Timber Palisade (32x38 — seamless iso earth plinth + 10 tight stakes, ZERO stair-step gaps!)
-  const pali = new PixelCanvas(32, 38);
-  pali.isoDiamond(0, 20, 32, 16, () => PAL.earth0);
-  for (let i = 0; i < 10; i++) {
-    const px = Math.round(i * 3.1);
-    const py = Math.round(9 - Math.abs(i - 4.5) * 0.9);
-    const h = 23 + Math.round(Math.abs(i - 4.5) * 0.4);
-    pali.rect(px, py, 3, h, i % 2 === 0 ? PAL.earth3 : PAL.earth2);
+  // Interlocking Full-Width Sharpened Timber Palisade (34x38 — seamless iso earth plinth + 11 tight overlapping stakes, ZERO gaps!)
+  const pali = new PixelCanvas(34, 38);
+  pali.isoDiamond(1, 20, 32, 16, () => PAL.earth0);
+  for (let i = 0; i < 11; i++) {
+    const px = Math.round(i * 3.0);
+    const py = Math.round(9 - Math.abs(i - 5) * 0.75);
+    const h = 23 + Math.round(Math.abs(i - 5) * 0.35);
+    pali.rect(px, py, 4, h, i % 2 === 0 ? PAL.earth3 : PAL.earth2);
     pali.px(px + 1, py - 2, PAL.earth5);
     pali.px(px + 1, py - 1, PAL.earth4);
-    pali.rect(px + 2, py, 1, h, PAL.earth1);
+    pali.rect(px + 3, py, 1, h, PAL.earth1);
   }
-  pali.rect(0, 18, 32, 3, PAL.earth4);
-  pali.rect(0, 19, 32, 1, PAL.stone2);
-  pali.rect(0, 27, 32, 2, PAL.earth1);
+  pali.rect(0, 18, 34, 3, PAL.earth4);
+  pali.rect(0, 19, 34, 1, PAL.stone2);
+  pali.rect(0, 27, 34, 2, PAL.earth1);
   pali.outline(PAL.inkWarm);
-  addSprite('tile_palisade', pali, 16, 29);
+  addSprite('tile_palisade', pali, 17, 29);
 }
 
 // ============================================================================
@@ -2025,41 +2027,99 @@ function buildProps(): void {
     addSprite('prop_cairn', c, 38, 72, em);
   }
 
-  // MONUMENTAL LANDMARK 4: Cathedral-Grade Cracked Furnace-Heart Crucible (84x86)
+  // MONUMENTAL LANDMARK 4: Cathedral-Grade Wrought-Iron Cracked Furnace-Heart Crucible (84x86)
   {
     const c = new PixelCanvas(84, 86);
     const em = new PixelCanvas(84, 86);
-    // Stepped volcanic basalt altar plinth + carved ironwork buttresses
-    shadedEllipse(c, 42, 68, 34, 14, PAL.ink, PAL.stone0, PAL.stone1);
-    shadedEllipse(c, 42, 63, 28, 11, PAL.stone0, PAL.stone1, PAL.stone2);
-    // Tapered ironstone furnace cathedral ribs (NOT a plain rectangle!)
-    for (let y = 18; y <= 62; y++) {
-      const half = 17 + Math.floor((y - 18) * 0.16);
-      c.rect(42 - half, y, half * 2, 1, y % 9 === 0 ? PAL.stone0 : PAL.stone1);
-      c.rect(42 - half + 2, y, 6, 1, PAL.stone2);
+    // Stepped octagonal volcanic basalt altar plinth + riveted foundry ironwork
+    shadedEllipse(c, 42, 70, 35, 13, PAL.ink, PAL.stone0, PAL.stone1);
+    shadedEllipse(c, 42, 64, 29, 10, PAL.stone0, PAL.stone1, PAL.stone2);
+    // Flanking heavy foundry buttress towers
+    c.rect(13, 38, 10, 28, PAL.stone1);
+    c.rect(14, 38, 4, 26, PAL.stone2);
+    c.rect(61, 38, 10, 28, PAL.stone1);
+    c.rect(62, 38, 4, 26, PAL.stone2);
+    c.rect(11, 35, 14, 4, PAL.stone3);
+    c.rect(59, 35, 14, 4, PAL.stone3);
+    // Tapered wrought-iron furnace chamber
+    for (let y = 18; y <= 63; y++) {
+      const half = 17 + Math.floor((y - 18) * 0.14);
+      c.rect(42 - half, y, half * 2, 1, y % 8 === 0 ? PAL.stone0 : PAL.stone1);
+      c.rect(42 - half + 2, y, 5, 1, PAL.stone2);
     }
-    // Arched brass containment crown & twin foundry buttresses
-    c.rect(14, 48, 8, 18, PAL.stone2);
-    c.rect(62, 48, 8, 18, PAL.stone2);
-    c.rect(17, 15, 50, 6, PAL.stone2);
-    c.rect(19, 14, 46, 3, PAL.gold2);
-    c.rect(18, 38, 48, 3, PAL.gold2);
-    c.rect(18, 53, 48, 3, PAL.gold2);
-    // Cracked glowing molten heart core visible inside arched iron ribs + jagged fault lines!
-    shadedEllipse(c, 42, 46, 13, 15, PAL.fire1, PAL.fire3, PAL.fire5);
-    em.ellipse(42, 46, 13, 15, PAL.fire3);
-    em.ellipse(42, 46, 7, 9, PAL.fire5);
-    for (const gx of [34, 42, 50]) c.rect(gx - 1, 26, 3, 36, PAL.stone0);
-    // Jagged golden fracture cracks radiating across outer stone!
-    c.line(24, 32, 31, 40, PAL.fire4);
-    c.line(58, 30, 52, 42, PAL.fire4);
-    em.line(24, 32, 31, 40, PAL.fire4);
-    em.line(58, 30, 52, 42, PAL.fire4);
-    // Swirling volcanic exhaust flame spire at crown
-    shadedEllipse(c, 42, 11, 10, 7, PAL.fire1, PAL.fire3, PAL.fire5);
-    em.ellipse(42, 11, 9, 6, PAL.fire4);
+    // Ornate riveted brass containment rings + Gothic crown spire
+    c.rect(17, 15, 50, 5, PAL.stone2);
+    c.rect(19, 13, 46, 3, PAL.gold2);
+    c.rect(24, 9, 36, 4, PAL.stone1);
+    c.rect(28, 7, 28, 3, PAL.stone3);
+    c.rect(18, 36, 48, 3, PAL.gold2);
+    c.rect(18, 55, 48, 3, PAL.gold2);
+    // Molten Furnace-Heart crystal inside the wrought-iron cage (iron bars MASKED cleanly out of emissive!)
+    shadedEllipse(c, 42, 46, 13, 14, PAL.fire0, PAL.fire2, PAL.fire4);
+    em.ellipse(42, 46, 12, 13, PAL.fire2);
+    em.ellipse(42, 46, 6, 8, PAL.fire4);
+    // Heavy wrought-iron containment cage ribs + cross-brace (dark iron OVER the molten heart — zero egg blob!)
+    for (const gx of [33, 42, 51]) {
+      c.rect(gx - 1, 22, 3, 39, PAL.stone0);
+      c.rect(gx - 1, 22, 1, 39, PAL.stone2);
+      em.rect(gx - 1, 22, 3, 39, PAL.clear);
+    }
+    c.rect(25, 45, 34, 3, PAL.stone0);
+    c.rect(25, 45, 34, 1, PAL.gold2);
+    em.rect(25, 45, 34, 3, PAL.clear);
+    // Glowing volcanic fracture cracks radiating through outer basalt flanks
+    for (const [x0, y0, x1, y1] of [
+      [21, 30, 29, 41],
+      [62, 29, 54, 41],
+      [24, 58, 33, 52],
+      [59, 58, 51, 52],
+    ]) {
+      c.line(x0, y0, x1, y1, PAL.fire3);
+      em.line(x0, y0, x1, y1, PAL.fire3);
+    }
+    // Flickering golden chimney vent flame inside crown
+    shadedEllipse(c, 42, 11, 7, 4, PAL.fire1, PAL.fire3, PAL.fire4);
+    em.ellipse(42, 11, 6, 3.5, PAL.fire3);
     c.outline(PAL.ink);
     addSprite('prop_furnace', c, 42, 74, em);
+  }
+
+  // Bespoke Tunic/BotW Cracked Ancient Ruin Monolith Vault Seal (36x42 — unmistakable masonry wall with golden rune fissures!)
+  {
+    const sw = new PixelCanvas(36, 42);
+    const swEm = new PixelCanvas(36, 42);
+    // Weathered stone rubble foundation & stepped ashlar masonry blocks
+    shadedEllipse(sw, 18, 35, 14, 5, PAL.stone0, PAL.stone1, PAL.stone2);
+    sw.rect(7, 13, 22, 23, PAL.stone1);
+    sw.rect(8, 13, 10, 22, PAL.stone2);
+    sw.rect(5, 9, 26, 5, PAL.stone2);
+    sw.rect(6, 8, 22, 3, PAL.stone3);
+    // Masonry block mortar seams & mossy cap
+    sw.rect(7, 20, 22, 1, PAL.stone0);
+    sw.rect(7, 28, 22, 1, PAL.stone0);
+    sw.rect(18, 13, 1, 7, PAL.stone0);
+    sw.rect(13, 21, 1, 7, PAL.stone0);
+    sw.rect(22, 21, 1, 7, PAL.stone0);
+    sw.rect(6, 9, 6, 3, PAL.grass1);
+    sw.rect(24, 10, 5, 2, PAL.grass2);
+    // Dramatic jagged glowing golden-amber fissure fault splitting the ancient seal!
+    const crackPts: Array<[number, number, number, number]> = [
+      [17, 12, 14, 19],
+      [14, 19, 21, 24],
+      [21, 24, 15, 33],
+      [18, 22, 24, 18],
+      [15, 25, 10, 28],
+    ];
+    for (const [x0, y0, x1, y1] of crackPts) {
+      sw.line(x0 - 1, y0, x1 - 1, y1, PAL.inkWarm);
+      sw.line(x0 + 1, y0, x1 + 1, y1, PAL.inkWarm);
+      sw.line(x0, y0, x1, y1, PAL.fire4);
+      swEm.line(x0, y0, x1, y1, PAL.fire4);
+    }
+    sw.rect(16, 22, 4, 4, PAL.fire5);
+    swEm.rect(16, 22, 4, 4, PAL.fire5);
+    sw.outline(PAL.inkWarm);
+    addSprite('prop_secret_wall', sw, 18, 37, swEm);
   }
 
   // Organic Wind-Swept Autumn Birch Trees (2 variants)

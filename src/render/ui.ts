@@ -328,6 +328,7 @@ export class GameUI {
       this.bannerEl.dataset.storyCompleted = 'false';
     }
 
+    document.body.classList.toggle('modal-open', snap.modal !== null && snap.modal !== 'title');
     if (snap.modal === 'title') {
       if (this.lastHudStamp !== 'empty') {
         this.hudRoot.innerHTML = '';
@@ -491,7 +492,7 @@ export class GameUI {
       if (mt) {
         mt.style.color = pw.color;
         const flaskIco = this.miniIcon('loot_potion', '🧪');
-        const showWepInline = p.slot > 0 || window.innerHeight <= 460;
+        const showWepInline = p.slot > 0 || window.innerHeight <= 460 || window.innerWidth <= 720 || this.input.activeDevice === 'touch';
         mt.innerHTML = showWepInline ? `${pw.name} · ${flaskIco}${p.potions}/${p.maxPotions}` : `${flaskIco} ${p.potions}/${p.maxPotions}`;
       }
       if (hp) hp.style.width = `${Math.round((p.hp / p.maxHp) * 100)}%`;
@@ -659,6 +660,7 @@ export class GameUI {
       return;
     }
 
+    document.body.classList.toggle('modal-open', snap.modal !== null && snap.modal !== 'title');
     if (snap.modal === 'title') {
       this.modalRoot.innerHTML = `
         <div class="title-backdrop">

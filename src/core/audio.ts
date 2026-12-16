@@ -714,7 +714,17 @@ export class AudioEngine {
     this.playTone(2210 * jitter, 2120 * jitter, 0.16, 'sine', 0.025, 0.01, pan);
   }
 
+  private duckMusic(durationSec = 0.65): void {
+    if (!this.ctx || !this.musicGain) return;
+    const now = this.ctx.currentTime;
+    const base = this.settings.musicVolume * 0.42;
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.setTargetAtTime(base * 0.58, now, 0.03);
+    this.musicGain.gain.setTargetAtTime(base, now + durationSec, 0.22);
+  }
+
   playBossPhaseSting(): void {
+    this.duckMusic(0.85);
     this.playTone(110, 55, 0.85, 'sawtooth', 0.26);
     this.playTone(164.81, 146.83, 0.72, 'triangle', 0.2, 0.08);
     this.playTone(220, 207.65, 0.65, 'sawtooth', 0.14, 0.16);
@@ -757,6 +767,7 @@ export class AudioEngine {
   }
 
   playRelicForge(): void {
+    this.duckMusic(0.7);
     // Deep heroic anvil-bell triad for Boss-Forged Masterwork Relics!
     this.playTone(220, 219, 0.45, 'sawtooth', 0.14);
     this.playTone(440, 442, 0.42, 'triangle', 0.22, 0.05);
@@ -765,6 +776,7 @@ export class AudioEngine {
   }
 
   playSecretJingle(): void {
+    this.duckMusic(0.75);
     // Cryptic Zelda-inspired ascending mystery discovery chime for shattered Secret Vaults!
     const notes = [392.0, 369.99, 311.13, 220.0, 207.65, 329.63, 415.3, 523.25];
     notes.forEach((f, i) => this.playTone(f, f * 1.005, 0.2, 'triangle', 0.18, i * 0.075));
@@ -826,6 +838,7 @@ export class AudioEngine {
   }
 
   playBossRoar(pan = 0): void {
+    this.duckMusic(0.65);
     this.playTone(95, 36, 0.65, 'sawtooth', 0.24, 0, pan);
     this.playNoise(0.55, 420, 'lowpass', 0.26, pan);
   }

@@ -806,7 +806,14 @@ function updateBespokeBossAI(
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
-      if (e.attackType === 'parry_stance') {
+      if (e.attackType === 'heal') {
+        // Interruptible Crucible Champion Hearth Flask (1 per round!)
+        const heal = Math.round(e.maxHp * 0.34);
+        e.hp = Math.min(e.maxHp, e.hp + heal);
+        ctx.audio.playPetHappy();
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#93ba6a', 12, 2.0, true);
+        ctx.texts.push({ x: e.x, y: e.y - 0.85, text: `+${heal} FLASK`, color: '#93ba6a', life: 0.85, maxLife: 0.85, scale: 0.95 });
+      } else if (e.attackType === 'parry_stance') {
         // Parry stance ended without being triggered -> follow-up slash!
         e.attackType = 'melee';
         executeEnemyStrike(ctx, e);
@@ -1137,7 +1144,14 @@ function updatePvpBotAI(
   if (e.aiState === 'windup') {
     e.stateTimer -= dt;
     if (e.stateTimer <= 0) {
-      if (e.attackType === 'parry_stance') {
+      if (e.attackType === 'heal') {
+        // Interruptible Crucible Champion Hearth Flask (1 per round!)
+        const heal = Math.round(e.maxHp * 0.34);
+        e.hp = Math.min(e.maxHp, e.hp + heal);
+        ctx.audio.playPetHappy();
+        spawnBurstParticles(ctx.particles, e.x, e.y, '#93ba6a', 12, 2.0, true);
+        ctx.texts.push({ x: e.x, y: e.y - 0.85, text: `+${heal} FLASK`, color: '#93ba6a', life: 0.85, maxLife: 0.85, scale: 0.95 });
+      } else if (e.attackType === 'parry_stance') {
         e.attackType = 'melee';
         executeEnemyStrike(ctx, e);
       } else if (e.pvpWeapon === 'stormsling' && Math.random() < 0.45) {
@@ -1170,6 +1184,17 @@ function updatePvpBotAI(
     return;
   }
 
+  // Interruptible Crucible Champion Hearth Flask once per round at <34% HP (can be Heavy/Stagger interrupted!)
+  if (e.hp <= e.maxHp * 0.34 && !e.pvpFlaskUsed && d > 2.2) {
+    e.pvpFlaskUsed = true;
+    e.attackType = 'heal';
+    e.aiState = 'windup';
+    e.stateTimer = 0.85;
+    ctx.audio.playEnemyWindup('aoe', stereoPan(ctx, e.x, e.y));
+    ctx.texts.push({ x: e.x, y: e.y - 0.95, text: 'HEARTH FLASK!', color: '#93ba6a', life: 0.85, maxLife: 0.85, scale: 0.95 });
+    return;
+  }
+
   // Ser Aldric ("Parry-Knight") actually raises a timed Parry Stance when rushed!
   if (
     e.pvpWeapon === 'ashblade' &&
@@ -1198,7 +1223,16 @@ function updatePvpBotAI(
   }
 
   if (e.pvpWeapon === 'stormsling') {
-    if (d < 4.5) {
+    // Smart Crucible Arena barrel awareness: snipe an oil barrel whenever the player stands beside it!
+    const hotBarrel = ctx.props.find((pr) => pr.kind === 'oilbarrel' && dist(pr.x, pr.y, target.x, target.y) <= 2.65);
+    if (hotBarrel && e.attackCooldown <= 0) {
+      e.attackType = 'ranged';
+      e.telegraphAngle = Math.atan2(hotBarrel.y - e.y, hotBarrel.x - e.x);
+      e.aiState = 'windup';
+      e.stateTimer = 0.34;
+      e.attackCooldown = 1.1;
+      ctx.texts.push({ x: e.x, y: e.y - 0.9, text: 'BARREL SHOT!', color: '#ffae3b', life: 0.65, maxLife: 0.65, scale: 0.9 });
+    } else if (d < 4.5) {
       steerWithWallAvoidance(ctx, e, e.x - (target.x - e.x), e.y - (target.y - e.y), e.speed, dt, true);
     } else if (e.attackCooldown <= 0) {
       e.attackType = 'ranged';

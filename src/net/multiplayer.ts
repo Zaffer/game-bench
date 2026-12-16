@@ -97,6 +97,8 @@ export type NetWorldSyncPacket = {
   siegeCleared: boolean;
   vesperDefeated: boolean;
   storyCompleted: boolean;
+  hearthLevel?: number;
+  farmPlots?: Array<{ id: string; crop: string | null; growth: number; watered: boolean }>;
   riftDepth?: number;
   activeRiftMutators?: string[];
   pets?: Array<{ id: string; x: number; y: number; species: string; evolved: boolean; active: boolean }>;

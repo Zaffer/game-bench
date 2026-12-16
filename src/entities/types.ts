@@ -159,6 +159,7 @@ export interface EnemyEntity {
   eliteAffix?: 'molten' | 'frost_warded' | 'storm_linked';
   isPvpBot?: boolean;
   pvpWeapon?: WeaponId;
+  pvpFlaskUsed?: boolean;
   x: number;
   y: number;
   prevX?: number;
@@ -274,6 +275,7 @@ export type PropKind =
   | 'fence'
   | 'woodpile'
   | 'boulder'
+  | 'secret_wall'
   | 'banner';
 
 export interface WorldProp {

@@ -651,11 +651,11 @@ export class IsoRenderer {
         lights.push({ sx, sy: sy - 14, radius: 34, color: '#7cc9f5', intensity: 0.45 });
       } else if (pr.kind === 'furnace' && st.story.vesperDefeated && !st.story.storyCompleted) {
         lights.push({ sx, sy: sy - 18, radius: 74 + Math.sin(st.time * 6) * 8, color: '#ffe27a', intensity: 0.95 });
-      } else if (pr.tag?.startsWith('secret_wall')) {
+      } else if (pr.tag?.startsWith('secret_wall') || pr.kind === 'secret_wall') {
         // Warm golden ancient fissure beacon so observant players spot breakable secret walls on sight!
-        lights.push({ sx, sy: sy - 8, radius: 34, color: '#ffe27a', intensity: 0.5 + Math.sin(st.time * 4.5 + pr.x) * 0.16 });
+        lights.push({ sx, sy: sy - 14, radius: 38, color: '#ffe27a', intensity: 0.54 + Math.sin(st.time * 4.5 + pr.x) * 0.16 });
       }
-      const shadowR = pr.kind === 'cottage' ? 32 : pr.kind === 'hearth' ? 24 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
+      const shadowR = pr.kind === 'cottage' ? 30 : pr.kind === 'hearth' ? 24 : pr.kind === 'secret_wall' ? 14 : pr.kind.startsWith('birch') || pr.kind === 'pine' ? 15 : 9;
       const isTallProp =
         pr.kind === 'obelisk' ||
         pr.kind === 'cottage' ||
@@ -684,7 +684,7 @@ export class IsoRenderer {
       drawList.push({
         depth: pr.x + pr.y,
         draw: (c, em) => {
-          this.drawContactShadow(c, sx, pr.kind === 'cottage' ? sy + 3 : sy, shadowR, Math.round(shadowR * 0.44));
+          this.drawContactShadow(c, sx, pr.kind === 'cottage' ? sy - 5 : sy, shadowR, Math.round(shadowR * 0.44));
           // Subtle wind sway on birch trees + smooth foreground occlusion fade when heroes/bosses fight behind tall props!
           const sway = pr.kind.startsWith('birch') ? Math.round(Math.sin(st.time * 1.8 + pr.x) * 0.7) : 0;
           if (occludesActor) {
@@ -700,31 +700,16 @@ export class IsoRenderer {
             this.drawSprite(c, sp, sx + sway, sy);
             this.drawEmissive(em, sp, sx + sway, sy);
           }
-          // Unmistakable Tunic/BotW glowing golden ancient rune-seal fissure + orbiting dust mote on Breakable Secret Walls!
-          if (pr.tag?.startsWith('secret_wall')) {
-            const pulse = Math.sin(st.time * 4.5 + pr.x) > 0;
-            const crackCol = pulse ? '#fffbe0' : '#ffcf54';
-            c.fillStyle = '#1a1119';
-            c.fillRect(sx - 6, sy - 13, 3, 4);
-            c.fillRect(sx - 4, sy - 10, 4, 3);
-            c.fillRect(sx - 1, sy - 12, 3, 7);
-            c.fillRect(sx + 2, sy - 9, 4, 3);
-            c.fillRect(sx - 5, sy - 6, 4, 2);
-            c.fillStyle = crackCol;
-            c.fillRect(sx - 5, sy - 12, 2, 2);
-            c.fillRect(sx - 3, sy - 9, 3, 2);
-            c.fillRect(sx, sy - 11, 2, 5);
-            c.fillRect(sx + 2, sy - 8, 3, 2);
-            c.fillRect(sx - 4, sy - 6, 3, 1);
-            em.fillStyle = '#ffe27a';
-            em.fillRect(sx - 5, sy - 12, 2, 2);
-            em.fillRect(sx - 3, sy - 9, 3, 2);
-            em.fillRect(sx, sy - 11, 2, 5);
-            em.fillRect(sx + 2, sy - 8, 3, 2);
-            const sparkX = Math.round(sx + Math.cos(st.time * 2.6 + pr.x) * 8);
-            const sparkY = Math.round(sy - 11 + Math.sin(st.time * 3.4 + pr.y) * 4);
+          // Orbiting golden ruin sparkle mote above Cracked Secret Ruin Monoliths (sprite already has carved golden fissures!)
+          if (pr.tag?.startsWith('secret_wall') || pr.kind === 'secret_wall') {
+            const sparkX = Math.round(sx + Math.cos(st.time * 2.6 + pr.x) * 10);
+            const sparkY = Math.round(sy - 18 + Math.sin(st.time * 3.4 + pr.y) * 5);
             em.fillStyle = '#fffbe0';
             em.fillRect(sparkX, sparkY, 2, 2);
+            const sparkX2 = Math.round(sx - Math.cos(st.time * 2.1 + pr.y) * 9);
+            const sparkY2 = Math.round(sy - 24 + Math.sin(st.time * 2.8 + pr.x) * 4);
+            em.fillStyle = '#ffe27a';
+            em.fillRect(sparkX2, sparkY2, 2, 2);
           }
           // Post-Anomaly Visual World Transformation: Thornwatch Bastion banners switch to radiant Oakhaven Gold once reclaimed!
           if (pr.kind === 'banner' && st.story.thornwatchReclaimed && pr.x > 80 && pr.y < 52) {
@@ -1774,7 +1759,7 @@ export class IsoRenderer {
       const rimR = cw;
       const rimW = cw;
       const hasTopCenterBanner = Boolean(st.hasActiveToast || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 15));
-      const topCenterHalf = (st.hasActiveToast ? 280 : 220) * dpr;
+      const topCenterHalf = (st.hasActiveToast ? 312 : 235) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;
       const topCenterR = cw * 0.5 + topCenterHalf;
       const topCenterH = (st.hasActiveToast ? 104 : 88) * dpr;
@@ -1824,10 +1809,10 @@ export class IsoRenderer {
         const botClear = (xPos: number) => {
           if (isNarrow) return padBot;
           if (isShortLandscape) {
-            // On 844x390 Mobile Landscape, stay clear of bottom-left thumbstick + [SWAP/FLASK/PET] row AND bottom-right touch arc!
-            if (xPos < 210 * dpr) return 238 * dpr;
-            if (xPos > cw - 245 * dpr) return 185 * dpr;
-            return 18 * dpr;
+            // On 844x390 Mobile Landscape, stay clear of compact thumbstick + quick pills AND bottom-right touch arc!
+            if (xPos < 195 * dpr) return 195 * dpr;
+            if (xPos > cw - 210 * dpr) return 176 * dpr;
+            return 16 * dpr;
           }
           return (xPos >= hudFrameL && xPos <= hudFrameL + 500 * dpr) || (xPos <= hudFrameR && xPos >= hudFrameR - 460 * dpr)
             ? 118 * dpr
@@ -1921,13 +1906,13 @@ export class IsoRenderer {
       ctx.fillText(tag, ex, ey + 0.5 * dpr);
     }
 
-    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (with crisp 4-way dark outline for dark basalt readability!)
+    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (lifted cleanly above HP bars, 70% full-alpha hold + crisp dark outline!)
     ctx.textAlign = 'center';
     const placedTexts: Array<{ x: number; y: number; w: number }> = [];
     for (const ft of st.texts) {
       const p = worldToIso(ft.x, ft.y);
       const sx = toScreenX(p.x + ox);
-      let sy = toScreenY(p.y + oy - 26 - (1 - ft.life / ft.maxLife) * 16);
+      let sy = toScreenY(p.y + oy - 44 - (1 - ft.life / ft.maxLife) * 14);
       ctx.font = `800 ${Math.round(14 * ft.scale * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const tw = ctx.measureText(ft.text).width;
       let tries = 0;
@@ -1941,9 +1926,9 @@ export class IsoRenderer {
       }
       placedTexts.push({ x: sx, y: sy, w: tw });
       if (sx < -80 || sx > cw + 80 || sy < 48 * dpr || sy > ch + 60) continue;
-      ctx.globalAlpha = clamp((ft.life / ft.maxLife) * 1.4, 0, 1);
-      ctx.strokeStyle = '#120e17';
-      ctx.lineWidth = 3.2 * dpr;
+      ctx.globalAlpha = clamp((ft.life / ft.maxLife) / 0.3, 0, 1);
+      ctx.strokeStyle = '#0d0912';
+      ctx.lineWidth = 3.6 * dpr;
       ctx.lineJoin = 'round';
       ctx.strokeText(ft.text, sx, sy);
       ctx.fillStyle = ft.color;

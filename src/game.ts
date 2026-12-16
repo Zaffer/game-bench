@@ -403,6 +403,20 @@ export class KindlefellGame {
         this.story.siegeCleared = worldPkt.siegeCleared;
         this.story.vesperDefeated = worldPkt.vesperDefeated;
         this.story.storyCompleted = worldPkt.storyCompleted;
+        if (worldPkt.hearthLevel !== undefined && worldPkt.hearthLevel !== this.inventory.hearthLevel) {
+          this.inventory.hearthLevel = worldPkt.hearthLevel;
+          this.recomputePlayerDerivedStats(this.players[0], false);
+        }
+        if (worldPkt.farmPlots) {
+          for (const fp of worldPkt.farmPlots) {
+            const localFp = this.world.farmPlots.find((x) => x.id === fp.id);
+            if (localFp) {
+              localFp.crop = fp.crop as CropId | null;
+              localFp.growth = fp.growth;
+              localFp.watered = fp.watered;
+            }
+          }
+        }
         if (worldPkt.riftDepth !== undefined) this.story.riftDepth = worldPkt.riftDepth;
         if (worldPkt.activeRiftMutators) this.activeRiftMutators = worldPkt.activeRiftMutators as RiftMutatorId[];
         if (worldPkt.pets) {
@@ -1079,7 +1093,7 @@ export class KindlefellGame {
     this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
     this.saveNow(true);
     this.openModal(null);
-    this.showToast('Welcome to Kindlefell — follow the edge compass or explore Oakhaven!');
+    this.showToast('Oakhaven Outpost — Follow the horizon smoke or speak with Bram & Mira.');
   }
 
   private applySave(s: SaveFileV1): void {
@@ -1333,6 +1347,9 @@ export class KindlefellGame {
         rp.facingY = snap.facingY;
         rp.hp = snap.hp;
         rp.maxHp = snap.maxHp;
+        if (snap.state === 'dash' && rp.dashTrail.length < 4) {
+          rp.dashTrail.push({ x: rp.x, y: rp.y, alpha: 0.65 });
+        }
         rp.state = snap.state as PlayerEntity['state'];
         rp.weaponIndex = snap.weaponIndex;
         if (snap.weaponId) rp.loadout[rp.weaponIndex] = snap.weaponId as WeaponId;
@@ -1378,7 +1395,8 @@ export class KindlefellGame {
           kx,
           ky,
           sourceTeam === undefined || sourceTeam === 0 ? this.players[0] : null,
-          Boolean(skipReaction)
+          Boolean(skipReaction),
+          sourceTeam
         );
       },
       damagePlayer: (p, d, el) => damagePlayer(combat, p, d, el),
@@ -1825,20 +1843,29 @@ export class KindlefellGame {
     avgX /= this.players.length;
     avgY /= this.players.length;
 
-    // Dynamic Boss-Fight Camera Framing (biases 34% toward active boss & zooms to 0.85x so bosses are NEVER clipped by top HUD!)
+    // Dynamic Boss-Fight & Crucible Arena Camera Framing (keeps all 4 Crucible pillars & bosses clear of top HUD!)
     const activeBoss = !this.pvp.active ? this.findActiveBoss() : null;
-    const camTargetX = activeBoss ? lerp(avgX, activeBoss.x, 0.34) : avgX;
-    const camTargetY = activeBoss ? lerp(avgY, activeBoss.y, 0.34) : avgY;
+    const camTargetX = this.pvp.active
+      ? lerp(avgX, CRUCIBLE_CENTER.x + 0.65, 0.42)
+      : activeBoss
+        ? lerp(avgX, activeBoss.x, 0.34)
+        : avgX;
+    const camTargetY = this.pvp.active
+      ? lerp(avgY, CRUCIBLE_CENTER.y + 0.65, 0.42)
+      : activeBoss
+        ? lerp(avgY, activeBoss.y, 0.34)
+        : avgY;
     this.cameraX = lerp(this.cameraX, camTargetX, Math.min(1, dt * 7.5));
     this.cameraY = lerp(this.cameraY, camTargetY, Math.min(1, dt * 7.5));
 
-    // Dynamic Couch Co-op, Boss & Siege Camera Zoom (0.82x during Siege frames inner Oakhaven perimeter turrets ON SCREEN!)
+    // Dynamic Couch Co-op, Boss, Crucible PvP & Siege Camera Zoom
     let targetZoom = 1.0;
     if (this.players.length > 1) {
       let maxSpread = 0;
       for (const p of this.players) maxSpread = Math.max(maxSpread, dist(p.x, p.y, avgX, avgY));
       if (maxSpread > 5.5) targetZoom = Math.min(targetZoom, clamp(1 - (maxSpread - 5.5) * 0.028, 0.84, 1.0));
     }
+    if (this.pvp.active) targetZoom = Math.min(targetZoom, 0.86);
     if (activeBoss) targetZoom = Math.min(targetZoom, 0.85);
     if (this.story.siegeActive) targetZoom = Math.min(targetZoom, 0.82);
     this.cameraZoom = lerp(this.cameraZoom, targetZoom, Math.min(1, dt * 4.5));
@@ -1979,6 +2006,8 @@ export class KindlefellGame {
         siegeCleared: this.story.siegeCleared,
         vesperDefeated: this.story.vesperDefeated,
         storyCompleted: this.story.storyCompleted,
+        hearthLevel: this.inventory.hearthLevel ?? 1,
+        farmPlots: this.world.farmPlots.map((f) => ({ id: f.id, crop: f.crop, growth: Math.round(f.growth * 100) / 100, watered: f.watered })),
         riftDepth: this.story.riftDepth,
         activeRiftMutators: this.activeRiftMutators,
         pets: this.pets
@@ -3284,12 +3313,18 @@ export class KindlefellGame {
     });
     this.snapCameraToPlayers();
 
-    // Roll 1-2 live Hades/Diablo Rift Mutators for this Depth!
+    // Shuffle 1-2 live Hades/Diablo Rift Mutators per delve (never repeating the exact prior combination!)
     const allMuts: RiftMutatorId[] = ['mut_storm_squall', 'mut_oil_seep', 'mut_volatile', 'mut_ash_haste'];
     const mutCount = depth >= 3 ? 2 : 1;
-    const chosen: RiftMutatorId[] = [];
-    for (let m = 0; m < mutCount; m++) {
-      chosen.push(allMuts[(depth + m * 2) % allMuts.length]);
+    let chosen: RiftMutatorId[] = [];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const poolM = [...allMuts];
+      for (let i = poolM.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [poolM[i], poolM[j]] = [poolM[j], poolM[i]];
+      }
+      chosen = poolM.slice(0, mutCount);
+      if (chosen.join(',') !== this.activeRiftMutators.join(',')) break;
     }
     this.activeRiftMutators = chosen;
     const chem = this.makeCombatContext().chem;

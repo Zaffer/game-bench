@@ -342,20 +342,22 @@ body,
   max-width: 460px;
 }
 
-/* On touch devices, hide desktop key-legend & hint while keeping compact active Weapon + Oil/Buff pill cleanly above the thumbstick! */
+/* Dim background HUD cleanly whenever an in-game modal (Chronicle, Sigil-Board, Beast Cup, Forge, Pause) is open! */
+body.modal-open #hud-root {
+  opacity: 0.14;
+  transition: opacity 120ms ease;
+}
+
+/* On touch devices, hide desktop key-legend, hint & redundant bottom weapon dock (weapon is cleanly inline in P1 header!) */
 #app.touch-active .hud-key-legend,
-#app.touch-active .hud-bottom-hint {
+#app.touch-active .hud-bottom-hint,
+#app.touch-active .hud-weapon-dock {
   display: none;
 }
 #app.touch-active .hud-bottom-bar {
   bottom: 136px;
   left: max(12px, env(safe-area-inset-left));
   right: auto;
-}
-@media (max-height: 460px) {
-  #app.touch-active .hud-weapon-dock {
-    display: none;
-  }
 }
 
 /* ---- Story Complete Banner (Docked cleanly above bottom-right hint — ZERO collision with Boss/Siege/Key Legend!) ---- */
@@ -1007,7 +1009,7 @@ body.colorblind-mode .sigil-cell.owner-1 {
 .touch-quick-pills {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
-  bottom: 170px;
+  bottom: 138px;
   display: flex;
   gap: 5px;
   pointer-events: auto;
@@ -1058,6 +1060,38 @@ body.colorblind-mode .sigil-cell.owner-1 {
   background: radial-gradient(circle at 35% 30%, #d9552b, #8f2318);
   border-color: var(--gold);
   box-shadow: 0 0 16px rgba(255, 140, 42, 0.48);
+}
+
+/* Compact Mobile Landscape (844x390) Thumb-Arc Controls — generous playfield visibility! */
+@media (max-height: 460px) {
+  .touch-stick-zone {
+    width: 92px;
+    height: 92px;
+    bottom: 12px;
+  }
+  .touch-quick-pills {
+    bottom: 114px;
+  }
+  .touch-action-arc {
+    width: 152px;
+    height: 148px;
+    bottom: 10px;
+  }
+  .touch-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 8.5px;
+  }
+  .touch-btn.primary {
+    width: 56px;
+    height: 56px;
+    font-size: 11px;
+  }
+  .arc-dash { right: 64px; bottom: 2px; }
+  .arc-parry { right: 56px; bottom: 52px; }
+  .arc-skill { right: 2px; bottom: 64px; }
+  .arc-heavy { right: 54px; bottom: 100px; }
+  .arc-act { right: 104px; bottom: 92px; }
 }
 
 /* ---- Ultrawide Safe Ergonomic HUD Framing (2560px+) ---- */

@@ -116,6 +116,10 @@ export const LORE_ENTRIES: Record<string, { title: string; text: string }> = {
     title: 'Vesper’s Cracked Blueprint',
     text: '“They call it betrayal. I call it survival. One eternal Kiln can outlast a hundred dying village hearths—even if Oakhaven must freeze.”',
   },
+  lore_6: {
+    title: 'Shattered Oakhaven Ward-Stone',
+    text: '“Pried from Oakhaven’s own boundary road to feed the Kiln’s conduit—proof that Vesper drained the village hearth to ignite his caldera.”',
+  },
 };
 
 let enemySeq = 1;
@@ -756,7 +760,8 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'kiln_pillar_ne', kind: 'obelisk', x: 109, y: 83, solid: true, radius: 0.72 },
     { id: 'kiln_pillar_se', kind: 'obelisk', x: 109, y: 93, solid: true, radius: 0.72 },
     { id: 'kiln_brazier_n', kind: 'brazier_on', x: 99, y: 84, solid: true, radius: 0.45 },
-    { id: 'kiln_brazier_s', kind: 'brazier_on', x: 99, y: 92, solid: true, radius: 0.45 }
+    { id: 'kiln_brazier_s', kind: 'brazier_on', x: 99, y: 92, solid: true, radius: 0.45 },
+    { id: 'lore_stone_6', kind: 'lorestone', x: 95, y: 84, solid: true, radius: 0.5, interactable: 'lore', tag: 'lore_6', label: 'Inspect Shattered Oakhaven Ward-Stone' }
   );
   // Two architecturally framed Stone-Curbed Quench Cisterns (for quenching Vesper's Phase II Overheated Shield!)
   for (const cy of [82, 94]) {
@@ -908,10 +913,10 @@ export function generateWorld(seed = 20261215): GeneratedWorld {
     { id: 'camp_fence_1', kind: 'fence', x: 60, y: 92, solid: false, radius: 0.4 },
     { id: 'camp_wood_1', kind: 'woodpile', x: 65, y: 92, solid: false, radius: 0.4 },
     { id: 'camp_south_berry', kind: 'berrybush', x: 58, y: 90, solid: false, radius: 0.5, interactable: 'forage', label: 'Forage Wild Sun-Berries' },
-    // 3 Tunic/BotW Breakable Cracked Secret Boulders (shatter with Charged Heavy or Blaze Detonation for secret treasure!)
-    { id: 'secret_wall_1', kind: 'boulder', x: 52, y: 74, solid: true, radius: 0.65, hp: 2, tag: 'secret_wall_1', label: 'Cracked Ruin Wall' },
-    { id: 'secret_wall_2', kind: 'boulder', x: 33, y: 99, solid: true, radius: 0.65, hp: 2, tag: 'secret_wall_2', label: 'Cracked Crypt Seal' },
-    { id: 'secret_wall_3', kind: 'boulder', x: 91, y: 84, solid: true, radius: 0.65, hp: 2, tag: 'secret_wall_3', label: 'Cracked Basalt Vault' }
+    // 3 Tunic/BotW Breakable Cracked Ancient Ruin Monolith Vaults (shatter with Charged Heavy, Rail-Bolt, or Blaze Detonation!)
+    { id: 'secret_wall_1', kind: 'secret_wall', x: 52, y: 74, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_1', label: 'Cracked Ruin Wall' },
+    { id: 'secret_wall_2', kind: 'secret_wall', x: 33, y: 99, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_2', label: 'Cracked Crypt Seal' },
+    { id: 'secret_wall_3', kind: 'secret_wall', x: 91, y: 84, solid: true, radius: 0.72, hp: 2, tag: 'secret_wall_3', label: 'Cracked Basalt Vault' }
   );
 
   const guideBraziers: Array<[number, number]> = [

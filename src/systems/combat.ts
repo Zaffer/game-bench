@@ -412,7 +412,7 @@ export function updatePlayer(
     p.state === 'attack' && p.attackHitApplied && p.comboStep < 3 && p.stateTimer <= wep.recovery * 0.52;
   const canDashAttack = p.state === 'dash' && p.stateTimer <= DASH_DURATION * 0.45;
 
-  // Dash (i-frames + Cinder-Step + cancels recovery & early melee windup + afterimage ghosts + out-of-stamina cue!)
+  // Dash (i-frames + Cinder-Step + cancels recovery & early melee windup + afterimage ghosts + non-stalling low-stamina cue!)
   const dashCd = p.charm === 'charm_spur' ? DASH_COOLDOWN * 0.78 : DASH_COOLDOWN;
   if (
     input.dashBuffer > 0 &&
@@ -422,28 +422,30 @@ export function updatePlayer(
     if (p.stamina < 15) {
       input.dashBuffer = 0;
       ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
-      ctx.texts.push({ x: p.x, y: p.y - 0.65, text: 'LOW STM', color: '#a89eb0', life: 0.45, maxLife: 0.45, scale: 0.78 });
+      if (!ctx.texts.some((t) => t.text === 'LOW STM' && t.life > 0.3)) {
+        ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW STM', color: '#eb6c75', life: 0.5, maxLife: 0.5, scale: 0.8 });
+      }
+    } else {
+      input.dashBuffer = 0;
+      p.stamina -= 15;
+      p.staminaRegenDelay = 0.36;
+      p.state = 'dash';
+      p.stateTimer = DASH_DURATION;
+      p.dashCooldown = dashCd;
+      p.invulnTimer = Math.max(p.invulnTimer, DASH_IFRAMES);
+      const dir = isMoving ? moveDir : normalize(p.facingX, p.facingY);
+      p.facingX = dir.x;
+      p.facingY = dir.y;
+      p.vx = dir.x * 13.8;
+      p.vy = dir.y * 13.8;
+      p.dashTrail.push({ x: p.x, y: p.y, alpha: 0.72 });
+      ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
+      spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
+      if (p.runes.includes('cinder_step') || ctx.riftBoons?.includes('boon_blaze_dash')) {
+        spawnHazard(ctx.chem, p.x, p.y, 1.25, 'fire', 3.4, p.team);
+      }
       return;
     }
-    input.dashBuffer = 0;
-    p.stamina -= 15;
-    p.staminaRegenDelay = 0.36;
-    p.state = 'dash';
-    p.stateTimer = DASH_DURATION;
-    p.dashCooldown = dashCd;
-    p.invulnTimer = Math.max(p.invulnTimer, DASH_IFRAMES);
-    const dir = isMoving ? moveDir : normalize(p.facingX, p.facingY);
-    p.facingX = dir.x;
-    p.facingY = dir.y;
-    p.vx = dir.x * 13.8;
-    p.vy = dir.y * 13.8;
-    p.dashTrail.push({ x: p.x, y: p.y, alpha: 0.72 });
-    ctx.audio.playDash(stereoPan(ctx, p.x, p.y));
-    spawnBurstParticles(ctx.particles, p.x, p.y, '#dfd9e2', 7, 1.4, false);
-    if (p.runes.includes('cinder_step') || ctx.riftBoons?.includes('boon_blaze_dash')) {
-      spawnHazard(ctx.chem, p.x, p.y, 1.25, 'fire', 3.4, p.team);
-    }
-    return;
   }
 
   // Directional Sekiro/Elden Ring Parry (10 Stamina cost, refunded + bonus on Perfect Parry; cancels early windup!)
@@ -455,24 +457,26 @@ export function updatePlayer(
     if (p.stamina < 10) {
       input.parryBuffer = 0;
       ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
-      ctx.texts.push({ x: p.x, y: p.y - 0.65, text: 'LOW STM', color: '#a89eb0', life: 0.45, maxLife: 0.45, scale: 0.78 });
+      if (!ctx.texts.some((t) => t.text === 'LOW STM' && t.life > 0.3)) {
+        ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW STM', color: '#eb6c75', life: 0.5, maxLife: 0.5, scale: 0.8 });
+      }
+    } else {
+      input.parryBuffer = 0;
+      p.stamina -= 10;
+      p.staminaRegenDelay = 0.32;
+      p.state = 'parry';
+      p.stateTimer = p.charm === 'charm_oak' ? PARRY_WINDOW * 1.25 : PARRY_WINDOW;
+      p.parryCooldown = PARRY_COOLDOWN + 0.14;
+      if (input.hasAimVector) {
+        p.facingX = aimDir.x;
+        p.facingY = aimDir.y;
+      } else if (isMoving) {
+        p.facingX = moveDir.x;
+        p.facingY = moveDir.y;
+      }
+      ctx.audio.playSwing(1.35, stereoPan(ctx, p.x, p.y));
       return;
     }
-    input.parryBuffer = 0;
-    p.stamina -= 10;
-    p.staminaRegenDelay = 0.32;
-    p.state = 'parry';
-    p.stateTimer = p.charm === 'charm_oak' ? PARRY_WINDOW * 1.25 : PARRY_WINDOW;
-    p.parryCooldown = PARRY_COOLDOWN + 0.14;
-    if (input.hasAimVector) {
-      p.facingX = aimDir.x;
-      p.facingY = aimDir.y;
-    } else if (isMoving) {
-      p.facingX = moveDir.x;
-      p.facingY = moveDir.y;
-    }
-    ctx.audio.playSwing(1.35, stereoPan(ctx, p.x, p.y));
-    return;
   }
 
   // Weapon Signature Skill
@@ -484,23 +488,25 @@ export function updatePlayer(
     if (p.energy < 25) {
       input.skillBuffer = 0;
       ctx.audio.playStaminaEmpty(stereoPan(ctx, p.x, p.y));
-      ctx.texts.push({ x: p.x, y: p.y - 0.65, text: 'LOW EMB', color: '#ffae3b', life: 0.45, maxLife: 0.45, scale: 0.78 });
+      if (!ctx.texts.some((t) => t.text === 'LOW EMB' && t.life > 0.35)) {
+        ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW EMB', color: '#ffae3b', life: 0.5, maxLife: 0.5, scale: 0.8 });
+      }
+    } else {
+      input.skillBuffer = 0;
+      p.energy -= 25;
+      p.state = 'skill';
+      p.stateTimer = 0.22;
+      p.skillCooldown = 1.5;
+      if (input.hasAimVector) {
+        p.facingX = aimDir.x;
+        p.facingY = aimDir.y;
+      } else if (isMoving) {
+        p.facingX = moveDir.x;
+        p.facingY = moveDir.y;
+      }
+      executeWeaponSkill(ctx, p);
       return;
     }
-    input.skillBuffer = 0;
-    p.energy -= 25;
-    p.state = 'skill';
-    p.stateTimer = 0.22;
-    p.skillCooldown = 1.5;
-    if (input.hasAimVector) {
-      p.facingX = aimDir.x;
-      p.facingY = aimDir.y;
-    } else if (isMoving) {
-      p.facingX = moveDir.x;
-      p.facingY = moveDir.y;
-    }
-    executeWeaponSkill(ctx, p);
-    return;
   }
 
   // TRUE Charged Heavy Attack: Hold-Release unleashes immediately; dedicated Shift+LMB/L/RT enters 0.30s heavy_windup (NEVER re-triggers mid-heavy_windup!)
@@ -517,32 +523,32 @@ export function updatePlayer(
       if (!ctx.texts.some((t) => t.text === 'LOW STM' && t.life > 0.3)) {
         ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW STM', color: '#eb6c75', life: 0.55, maxLife: 0.55, scale: 0.82 });
       }
+    } else {
+      const fromHoldRelease = input.chargeReleaseBuffer > 0 || input.attackReleased;
+      input.heavyBuffer = 0;
+      input.chargeReleaseBuffer = 0;
+      input.attackBuffer = 0;
+      p.stamina = Math.max(0, p.stamina - heavyCost);
+      p.staminaRegenDelay = 0.45;
+      if (input.hasAimVector) {
+        p.facingX = aimDir.x;
+        p.facingY = aimDir.y;
+      } else if (isMoving) {
+        p.facingX = moveDir.x;
+        p.facingY = moveDir.y;
+      }
+      if (fromHoldRelease) {
+        p.state = 'skill';
+        p.stateTimer = 0.28;
+        executeChargedHeavy(ctx, p);
+      } else {
+        p.state = 'heavy_windup';
+        p.stateTimer = 0.3;
+        ctx.audio.playSwing(0.68, stereoPan(ctx, p.x, p.y));
+        spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 5, 1.4, true);
+      }
       return;
     }
-    const fromHoldRelease = input.chargeReleaseBuffer > 0 || input.attackReleased;
-    input.heavyBuffer = 0;
-    input.chargeReleaseBuffer = 0;
-    input.attackBuffer = 0;
-    p.stamina = Math.max(0, p.stamina - heavyCost);
-    p.staminaRegenDelay = 0.45;
-    if (input.hasAimVector) {
-      p.facingX = aimDir.x;
-      p.facingY = aimDir.y;
-    } else if (isMoving) {
-      p.facingX = moveDir.x;
-      p.facingY = moveDir.y;
-    }
-    if (fromHoldRelease) {
-      p.state = 'skill';
-      p.stateTimer = 0.28;
-      executeChargedHeavy(ctx, p);
-    } else {
-      p.state = 'heavy_windup';
-      p.stateTimer = 0.3;
-      ctx.audio.playSwing(0.68, stereoPan(ctx, p.x, p.y));
-      spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 5, 1.4, true);
-    }
-    return;
   }
 
   // Crisp Tap-Combo Chain + Dash-Attack + Subtle Isometric Melee Aim-Magnetism!
@@ -556,53 +562,53 @@ export function updatePlayer(
       if (!ctx.texts.some((t) => t.text === 'LOW STM' && t.life > 0.3)) {
         ctx.texts.push({ x: p.x, y: p.y - 0.8, text: 'LOW STM', color: '#eb6c75', life: 0.55, maxLife: 0.55, scale: 0.82 });
       }
-      return;
-    }
-    const isDashStrike = canDashAttack;
-    input.attackBuffer = 0;
-    p.stamina = Math.max(0, p.stamina - wep.staminaCost);
-    p.staminaRegenDelay = 0.34;
-    p.state = 'attack';
-    p.attackHitApplied = false;
-    p.attackHitIds = new Set();
-    p.comboStep = isDashStrike ? 2 : (p.comboStep % 3) + 1;
-    p.comboResetTimer = 0.78;
-    const isFinisher = p.comboStep === 3;
-    p.stateTimer = wep.windup + wep.active + (isFinisher ? wep.recovery * 1.08 : wep.recovery);
+    } else {
+      const isDashStrike = canDashAttack;
+      input.attackBuffer = 0;
+      p.stamina = Math.max(0, p.stamina - wep.staminaCost);
+      p.staminaRegenDelay = 0.34;
+      p.state = 'attack';
+      p.attackHitApplied = false;
+      p.attackHitIds = new Set();
+      p.comboStep = isDashStrike ? 2 : (p.comboStep % 3) + 1;
+      p.comboResetTimer = 0.78;
+      const isFinisher = p.comboStep === 3;
+      p.stateTimer = wep.windup + wep.active + (isFinisher ? wep.recovery * 1.08 : wep.recovery);
 
-    if (input.hasAimVector) {
-      p.facingX = aimDir.x;
-      p.facingY = aimDir.y;
-    } else if (isMoving) {
-      p.facingX = moveDir.x;
-      p.facingY = moveDir.y;
-    }
-    // Subtle Isometric Melee Aim-Magnetism: gently locks onto nearby foe in front cone so diagonal swings feel super crisp!
-    if (!wep.ranged && !input.hasAimVector) {
-      let bestE: EnemyEntity | null = null;
-      let bestD = 3.1;
-      const fAng = Math.atan2(p.facingY, p.facingX);
-      for (const e of ctx.enemies) {
-        if (e.hp <= 0 || e.submerged || e.team === p.team) continue;
-        const d = dist(p.x, p.y, e.x, e.y);
-        if (d < bestD && Math.abs(angleDiff(fAng, Math.atan2(e.y - p.y, e.x - p.x))) < 1.25) {
-          bestD = d;
-          bestE = e;
+      if (input.hasAimVector) {
+        p.facingX = aimDir.x;
+        p.facingY = aimDir.y;
+      } else if (isMoving) {
+        p.facingX = moveDir.x;
+        p.facingY = moveDir.y;
+      }
+      // Subtle Isometric Melee Aim-Magnetism: gently locks onto nearby foe in front cone so diagonal swings feel super crisp!
+      if (!wep.ranged && !input.hasAimVector) {
+        let bestE: EnemyEntity | null = null;
+        let bestD = 3.1;
+        const fAng = Math.atan2(p.facingY, p.facingX);
+        for (const e of ctx.enemies) {
+          if (e.hp <= 0 || e.submerged || e.team === p.team) continue;
+          const d = dist(p.x, p.y, e.x, e.y);
+          if (d < bestD && Math.abs(angleDiff(fAng, Math.atan2(e.y - p.y, e.x - p.x))) < 1.25) {
+            bestD = d;
+            bestE = e;
+          }
+        }
+        if (bestE) {
+          const snap = normalize(bestE.x - p.x, bestE.y - p.y);
+          p.facingX = snap.x;
+          p.facingY = snap.y;
         }
       }
-      if (bestE) {
-        const snap = normalize(bestE.x - p.x, bestE.y - p.y);
-        p.facingX = snap.x;
-        p.facingY = snap.y;
+      if (!wep.ranged) {
+        const lunge = isDashStrike ? 7.2 : isFinisher ? 5.6 : 3.4;
+        p.vx = p.facingX * lunge;
+        p.vy = p.facingY * lunge;
       }
+      ctx.audio.playWeaponAttack(wep.id, p.comboStep, stereoPan(ctx, p.x, p.y));
+      return;
     }
-    if (!wep.ranged) {
-      const lunge = isDashStrike ? 7.2 : isFinisher ? 5.6 : 3.4;
-      p.vx = p.facingX * lunge;
-      p.vy = p.facingY * lunge;
-    }
-    ctx.audio.playWeaponAttack(wep.id, p.comboStep, stereoPan(ctx, p.x, p.y));
-    return;
   }
 
   // ---- State Machine ----
@@ -1408,7 +1414,8 @@ export function damageEnemy(
   kbX: number,
   kbY: number,
   attacker: PlayerEntity | null,
-  skipReaction = false
+  skipReaction = false,
+  sourceTeam?: number
 ): void {
   if (e.hp <= 0 || e.submerged) return;
 
@@ -1563,7 +1570,7 @@ export function damageEnemy(
     el !== 'none'
   );
   if (!skipReaction) {
-    applyElementToEntity(ctx.chem, e, el, attacker?.team ?? 0);
+    applyElementToEntity(ctx.chem, e, el, sourceTeam ?? attacker?.team ?? 0);
   }
 
   if (e.hp <= 0) {
