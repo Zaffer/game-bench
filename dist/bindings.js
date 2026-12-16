@@ -28,6 +28,7 @@ export function fromSave(data){
 }
 export function assign(map,device,action,code){
  const pad=device==='pad'
+ if(!pad&&code==='KeyF')return 'F is reserved for fullscreen. Choose another key.'
  if(pad?!(Number.isInteger(code)&&buttons[code]):!allowed(code))return pad?'Use a face button, shoulder button, trigger or stick click.':'Use a letter, digit, arrow, shift, space or punctuation key.'
  const other=device==='keyboard'?'second':'keyboard'
  if(!pad&&(Object.values(map[other]).includes(code)||code==='Enter'&&device!=='second'))return 'That key belongs to the other player.'

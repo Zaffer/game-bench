@@ -1,7 +1,7 @@
 import {horn,canHaul} from './ferry.js'
 import {bindingNames,pretty} from './bindings.js'
 import {prime} from './terrain.js'
-import {prices,projects,repaired,workCommands,destinations,blends,teaOf} from './works.js'
+import {unsafe,prices,projects,repaired,workCommands,destinations,blends,teaOf} from './works.js'
 import {restoreProgress,options} from './storage.js'
 import {Seat,Predictor} from './net.js'
 import {species,drawFish,indexFish,album} from './fishing.js'
@@ -44,7 +44,7 @@ const crew=new Crew({
      guest=true;controls.clear();controls.slots={};predictor=new Predictor()
    }
  },
- onLeave:id=>{if(s){s.players[id]=null;delete remote[id];notice('P'+(id+1)+' left the crew')}},
+ onLeave:id=>{if(s){leaveSeat(id);delete remote[id];notice('P'+(id+1)+' left the crew')}},
  onClose:reason=>{
    if(!guest)return
    guest=false
@@ -88,15 +88,37 @@ const controls=new Controls({
  },
  leave:device=>{
    const id=controls.slots[device]
-   if(id&&s){s.players[id]=null;if(menuSeat===id){menuSeat=0;pause()}}
+   if(id&&s){leaveSeat(id);if(menuSeat===id){menuSeat=0;pause()}}
    if(!id&&playing&&!screen)pause()
    notice('Controller disconnected')
  }
 })
 const localIds=()=>guest?[crew.id]:[...new Set([0,...Object.values(controls.slots)])]
+// Preserve a seat through input device changes and network interruptions
+// in this session. A controller reconnect cannot heal a downed keeper.
+const reserves=new WeakMap()
+function leaveSeat(id){
+ const a=s.players[id]
+ if(!a)return
+ const seats=reserves.get(s)||{}
+ seats[id]={...a,fish:null,move:0}
+ reserves.set(s,seats)
+ s.players[id]=null
+}
 function add(id){
+ const prev=reserves.get(s)?.[id]
+ if(prev){
+   delete reserves.get(s)[id]
+   if(s.trial||s.angler||s.west||party(s).some(a=>unsafe(s,a))){
+     s.players[id]=prev
+     notice('P'+(id+1)+' · '+names[id]+' returned to the fight')
+     return
+   }
+ }
+
  const lead=s.players[0]
  const b=s.players[id]=player(id,s.p,lead)
+ if(prev&&!prev.down&&lead.zone!==0)Object.assign(b,{hp:prev.hp,vials:prev.vials,mp:prev.mp,ward:prev.ward})
  for(let j=0;j<16;j++){
    const dir=j*Math.PI/8
    let x=lead.x+Math.cos(dir)*33,y=lead.y+Math.sin(dir)*33
@@ -331,7 +353,7 @@ function together(){
   },'crew'])
   if(!playing)items.push(['Start with gamepads',begin,'gamepad'])
   for(const d in controls.slots)if(controls.slots[d])items.push(['Remove P'+(controls.slots[d]+1),()=>{
-    s.players[controls.slots[d]]=null;delete controls.slots[d];menuSeat=0;together()
+    leaveSeat(controls.slots[d]);delete controls.slots[d];menuSeat=0;together()
   },'exit'])
  }
  items.push(['Online crew',()=>crew.open(),'anchor'],['Back',exit,'back'])
@@ -344,7 +366,7 @@ function sendAction(cmd,id=crew.id){
 }
 function map(){
  const id=menuSeat,mine=below(s.players[id])
- sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?'Stand behind a lens and push. Aim each beam north, then in toward the diamond.':'Dashes mark submerged roads. Look for the works board west of the light and the forge to the east.')+'</p>',[
+ sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?s.p.prism?'The gate stands open. Take the southern stair out, or travel home from here.':'Stand behind a lens and push. Aim each beam north, then in toward the diamond.':'Dashes mark submerged roads. Look for the works board west of the light and the forge to the east.')+'</p>',[
   ['Return to the field',resume,'back'],[(localIds().length>1?names[id]+' · ':'')+'Travel to Gullhaven',()=>{sendAction('home',id);resume()},'anchor'],
   ...(repaired(s.p,1)&&!mine?[['Hail a boat',()=>passages(id),'journey']]:[]),
   ...(localIds().length>1?[['Return together',()=>{

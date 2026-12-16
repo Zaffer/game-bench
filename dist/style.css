@@ -215,3 +215,6 @@ canvas.bordered{border:1px solid #151223}
  #hud.multi #objective,#hud.multi #boss{font-size:11px}
 }
 #horn{display:block;position:static;height:auto;background:none;image-rendering:pixelated;border:1px solid #ffc4675c}
+@media(min-width:721px){
+ #hud.abbey:not(.split):not(.mobile) #context{left:var(--edge);transform:none;align-items:flex-start;bottom:21%}
+}

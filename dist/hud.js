@@ -24,6 +24,7 @@ export class Hud{
    if(!a)return
    const f=target(s,a),bind=binds[mode]
    this.el.classList.toggle('mobile',mode==='touch')
+   this.el.classList.toggle('abbey',D(a,features[4])<141)
    this.el.classList.toggle('split',view.split)
    this.el.classList.toggle('multi',team.length>1)
    const panelFor=b=>view.frames?.[b.id]

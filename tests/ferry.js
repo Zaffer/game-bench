@@ -17,6 +17,10 @@ run(80)
 action(s,a,'use')
 assert.equal(s.p.tow,0)
 assert(s.events.some(e=>e.type==='block'))
+for(let i=0;i<56;i++){
+ run(30);action(s,a,'use')
+}
+assert.equal(s.p.tow,0,'Continuous quarter-second presses caught a crest')
 for(let n=0;n<3;n++){
  if(!hauling(s))action(s,a,'use')
  for(let i=0;i<420&&!canHaul(s);i++)run()

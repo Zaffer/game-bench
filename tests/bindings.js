@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 const profile=fromSave()
 assert.deepEqual(profile,defaults)
 assert.match(assign(profile,'second','up','KeyW'),/other player/)
-assert.ok(assign(profile,'keyboard','hit','KeyF'))
+assert.match(assign(profile,'keyboard','hit','KeyF'),/fullscreen/)
 assert.ok(assign(profile,'keyboard','hit','Enter'))
 assert.ok(assign(profile,'pad','hit',9))
 assert.equal(assign(profile,'pad','hit',7),null)

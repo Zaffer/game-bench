@@ -4,12 +4,12 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
  const watch=window['brinewake:status']
  let held=new Set()
  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true,cancelable:true}))
- const hold=list=>{
+ const hold=window.padDriver?.hold||(list=>{
   for(let code of held)if(!list.includes(code))key(code,false)
   for(let code of list)if(!held.has(code))key(code,true)
   held=new Set(list)
- }
- const tap=code=>{key(code,true);key(code,false)}
+ })
+ const tap=window.padDriver?.tap||(code=>{key(code,true);key(code,false)})
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const report=msg=>console.log('Pilot',msg,JSON.stringify(watch()))
  const me=()=>watch().players[0]
@@ -238,7 +238,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
      await interact(features[5])
      await combat(()=>watch().depth>depth)
      report('victory')
-     if(watch().screen==='ending')tap('Escape')
+     if(watch().screen==='ending'){tap('Escape');await sleep(180)}
    }
    if(!watch().mainStoryComplete)throw Error('No ending')
    return watch()

@@ -26,9 +26,9 @@ export function pull(s,a){
  }
  if(s.t<s.haul.ready)return
  if(!canHaul(s)){
-   s.haul.ready=s.t+.52
+   wind(s)
    emit(s,'block',a)
-   message(s,'Wait for the gold mark at the top.')
+   message(s,'Rope slack. Wait for the gold mark at the top.')
    return
  }
  s.p.tow++
