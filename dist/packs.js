@@ -10,7 +10,7 @@ const idleRadius=176
 
 export function covered(s,m,team,nearest,d){
  const mark=s.players[m.mark]
- if(mark&&!mark.down&&D(m,mark)<min(d+90,265)&&
+ if(mark&&!mark.boat&&!mark.down&&D(m,mark)<min(d+90,265)&&
    (s.t<m.considerAt||m.state!=='hunt'&&m.state!=='idle'))return mark
  if(!nearest||d>278)return nearest
  let target=nearest

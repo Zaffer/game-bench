@@ -1,3 +1,8 @@
+import {ray,spires} from './tempest.js'
+import {sun,columns,beams} from './watch.js'
+import {relics,worn,known} from './tokens.js'
+import {ports,course,outer,locationName,underway} from './sail.js'
+import {boathouse} from './world.js'
 import {horn,canHaul} from './ferry.js'
 import {bindingNames,pretty} from './bindings.js'
 import {prime} from './terrain.js'
@@ -61,13 +66,14 @@ const crew=new Crew({
      if(msg.receipt&&msg.receipt===receipt&&s){
        if(screen==='fox')companion(crew.id,selection)
        if(screen==='pack')pack(selection)
+       if(screen==='relics')relicMenu(crew.id,selection)
        if(screen==='board')works(crew.id,selection)
        if(screen==='forge')forge(crew.id,selection)
      }
      if(msg.fx&&s)events(msg.fx.filter(e=>e.owner!==crew.id))
    }else if(s&&id&&s.players[id]){
      if(msg.rows)remote[id]?.receive(msg)
-     if([...workCommands,'arms','coat','glass','cycle','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
+     if([...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
        action(s,s.players[id],msg.cmd)
        crew.send(id,{...snapshot(),receipt:msg.receipt})
      }
@@ -123,7 +129,7 @@ function add(id){
  for(let j=0;j<16;j++){
    const dir=j*Math.PI/8
    let x=lead.x+Math.cos(dir)*33,y=lead.y+Math.sin(dir)*33
-   if(walkable(x,y,s.p.tide)&&party(s).every(a=>a===b||D(a,{x,y})>25)){b.x=x;b.y=y;break}
+   if((lead.boat?underway(x,y):walkable(x,y,s.p.tide))&&party(s).every(a=>a===b||D(a,{x,y})>25)){b.x=x;b.y=y;break}
  }
  notice('P'+(id+1)+' · '+names[id]+' joined the crew')
 }
@@ -369,16 +375,37 @@ function sendAction(cmd,id=crew.id){
  else action(s,s.players[id],cmd)
  save()
 }
-function map(){
- const id=menuSeat,mine=below(s.players[id])
+function map(south=outer(s.players[menuSeat])){
+ const id=menuSeat,a=s.players[id],mine=below(a)
+ if(south&&s.p.won){
+   const tip=a.boat?'Dash to boost. Hold strike to slow down. Flare sounds your horn. Use near a shore to land.':'Cast off west of the ferry pier, or from the edge of any outer island.'
+   sheet('map','The outer sea',chart(s,id,true)+'<p class="tip">'+tip+'</p>',[
+     ['Return to the field',resume,'back'],
+     ['Set course',()=>courses(id),'compass',course(s.p,a).name],
+     ['Crossing chart',()=>map(false),'map'],
+     ['Travel to Gullhaven',()=>{sendAction('home',id);resume()},'anchor'],
+     ...(repaired(s.p,1)?[['Hail a boat',()=>passages(id),'journey']]:[])
+   ],resume)
+   return
+ }
  sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?s.p.prism?'The gate stands open. Take the southern stair out, or travel home from here.':'Stand behind a lens and push. Aim each beam north, then in toward the diamond.':'Dashes mark submerged roads. Look for the works board west of the light and the forge to the east.')+'</p>',[
   ['Return to the field',resume,'back'],[(localIds().length>1?names[id]+' · ':'')+'Travel to Gullhaven',()=>{sendAction('home',id);resume()},'anchor'],
+  ...(s.p.won&&!mine?[['Outer sea chart',()=>map(true),'map']]:[]),
   ...(repaired(s.p,1)&&!mine?[['Hail a boat',()=>passages(id),'journey']]:[]),
   ...(localIds().length>1?[['Return together',()=>{
     for(const i of localIds())sendAction('home',i)
     resume()
   },'crew']]:[])
  ],resume)
+}
+function courses(id){
+ const a=s.players[id]
+ const current=course(s.p,a)
+ const targets=ports.slice(1).concat(ports[0])
+ const items=targets.map(h=>[h.name,()=>{sendAction(h.key,id);resume()},'compass',s.p.visited.includes(h.zone)?'Landed':''])
+ const back=()=>map(true)
+ items.push(['Back to chart',back,'back'])
+ sheet('courses','Set course','<p>The brass arrow guides '+names[id]+' while at sea. Choose a shore.</p>',items,back,targets.indexOf(current))
 }
 function passages(id){
  const items=destinations(s.p).map(h=>[h.name,()=>{
@@ -400,6 +427,13 @@ function works(id,index=0){
  items.push(['Leave the board',resume,'back'])
  const details=projects.map(w=>'<p><em>'+w.name+'</em> · '+w.hint+'</p>').join('')
  sheet('board','Harbour works','<p class="tip">'+p.scrap+' brass in the crew purse</p>'+details,items,resume,index)
+}
+function observatory(id){
+ const text='<p>The chart lamp will draw salt moths. Keep its light burning for three waves.</p><p>Place two prisms on the round bases. Use a prism again to cycle between <em>Flame</em> for power, <em>Frost</em> for slow, <em>Fork</em> for groups and taking it back.</p><p>Signal at the central lamp when ready. Fight alongside the prisms.</p>'
+ sheet('observatory','Night watch',text,[
+   ['Take the watch',()=>{sendAction('stargaze',id);resume()},'flare','Night '+(s.p.nights+1)],
+   ['Leave the dome',resume,'back']
+ ],resume)
 }
 function greenhouse(id){
  const items=blends.map(([name],i)=>[name,()=>{
@@ -467,6 +501,20 @@ function catches(){
  }
  animate(performance.now())
 }
+function relicMenu(id,index=0){
+ const p=s.p
+ const items=[]
+ const owned=relics.filter((r,i)=>known(p,i))
+ for(const [i,r] of owned.entries())items.push([r.name,()=>{
+    sendAction('equip'+r.key,id)
+    if(!guest)relicMenu(id,i)
+ },r.icon,worn(p,id)===r?'Worn':'Equip'])
+ const info=owned.map(r=>'<p><em>'+r.name+'</em> · '+r.hint+'</p>').join('')
+ const unknown=relics.filter((r,i)=>!known(p,i)).map(r=>r.place)
+ if(unknown.length)items.push(['Other keepsakes',()=>notice('Look on '+unknown.join(', ')+'.',5000),'compass'])
+ items.push(['Back to pack',pack,'back'])
+ sheet('relics','Keepsakes','<p class="tip">'+names[id]+' can carry one at a time.</p>'+info,items,pack,index)
+}
 function pack(index=0){
  const id=menuSeat,p=s.p,a=s.players[id],rune=runeOf(p,id)
  const info=['Wide flares shatter chilled foes for extra damage.','Flares chill foes for 3 seconds. Follow with Ember to shatter.','Sword hits heal 1. Finish a combo to heal nearby allies for 4.'][rune]
@@ -475,6 +523,7 @@ function pack(index=0){
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else {sendAction('aid',id);if(!guest)pack(1)}},'heal',a.vials+' / '+maxHeal(p)],
   [repaired(p,0)?'Cook · +32 guard':'Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else {sendAction('meal',id);if(!guest)pack(2)}},'crew','1 fish'],
   ['Fishing log',catches,'fish',album(p)+' / 4'],
+  ...(p.relics?[['Keepsakes',()=>relicMenu(id),'compass',worn(p,id)?.name]]:[]),
   ...(p.pip?[['Pip’s training',()=>companion(id),'heart',tricks[p.trick]]]:[]),
   ['Back',resume,'back']
  ],resume,index)
@@ -517,7 +566,7 @@ function clearFarewell(){
   view.init=false
 }
 function ending(){
- sheet('ending','The Last Crossing',story(2)+'<p class="completed">Main story complete</p><p><em>Free sail unlocked</em> · The ferry is home. Fish, explore, or challenge a stronger echo at the anchor.</p>',[
+ sheet('ending','The Last Crossing',story(2)+'<p class="completed">Main story complete</p><p><em>Free sail unlocked</em> · The ferry is home. Cast off just west of the pier to explore the outer sea, or face a stronger echo at the anchor.</p>',[
   ['Meet Lio at the pier',()=>{for(const id of localIds())sendAction('pier',id);resume()},'anchor'],['Stay at the court',resume,'sword']
  ],resume)
 }
@@ -534,7 +583,7 @@ function events(list){
    const seat=e.owner??e.player
    if(opt.vibration&&seat!=null&&(!guest||seat===crew.id))controls.vibrate(guest?0:seat,e)
    const x=(e.x-view.cx)/240,near=view.dispatch(e)
-   if(e.type==='message')notice(e.text,3900)
+   if(e.type==='message'){if(!hud.message(s,view,e))notice(e.text,3900)}
    else if(e.type==='descent'&&localIds().includes(e.player)){
      if(!guest&&!view.split){
        for(const i of localIds())if(i!==e.player&&s.players[i]){
@@ -556,9 +605,16 @@ function events(list){
      const label=indexFish(e.spot).name
      notice((e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass')
    }
+   else if(e.type==='treasure'){
+     save();audio.play('win')
+     const r=relics[e.index]
+     notice(r.name+(e.first?' equipped · ':' · Equip from your pack · ')+r.hint,6100)
+     view.dispatch({...e,type:'bell'})
+   }
    else if(e.type==='friend'&&localIds().includes(e.player)){menuSeat=e.player;save();companion(e.player)}
    else if(e.type==='lio'&&localIds().includes(e.player))reunion(e.player)
    else if(e.type==='board'&&localIds().includes(e.player)){menuSeat=e.player;works(e.player)}
+   else if(e.type==='dome'&&localIds().includes(e.player)){menuSeat=e.player;observatory(e.player)}
    else if(e.type==='garden'&&localIds().includes(e.player)){menuSeat=e.player;greenhouse(e.player)}
    else if(e.type==='built'){
      save()
@@ -570,7 +626,7 @@ function events(list){
     save()
     if(e.first)seeEdda(e)
     else{notice('Echo defeated · Depth '+s.p.depth);audio.play('win')}
-   }else if(near||e.type==='bell')audio.play(({weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
+   }else if(near||e.type==='bell')audio.play(({lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function snapshot(){
@@ -593,7 +649,7 @@ function step(dt){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
      // Any event that opens a menu must carry the progression it describes.
-     const ui=fx.some(e=>['forge','friend','lio','board','garden','built','signal','win','prism','descent'].includes(e.type))
+     const ui=fx.some(e=>['forge','friend','lio','board','garden','dome','built','signal','win','prism','descent','treasure'].includes(e.type))
      crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
    }
    events(fx)
@@ -628,7 +684,7 @@ function frame(time){
    const a=s.players[crew.id]
    const danger=localIds().some(i=>s.players[i]&&s.mobs.some(m=>m.state!=='idle'&&D(s.players[i],m)<210))
    if(danger||a?.fish)$('#prologue').hidden=true
-   audio.scene(farewell?'pause':freeze?'pause':s.trial||s.angler?'boss':danger?'battle':s.p.won?'dawn':a?.zone?'wild':'harbor')
+   audio.scene(farewell?'pause':freeze?'pause':s.trial||s.angler||s.storm&&a.zone===20?'boss':danger||s.watch?.live&&a.zone===19?'battle':a?.boat||a?.zone===18||a?.zone===22?'sail':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
  requestAnimationFrame(frame)
 }
@@ -645,11 +701,14 @@ window['brinewake:status']=()=>{
  return {...info,splitScreen:view.split,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
-   players:party(s).map(b=>({...xy(b),seat:b.id,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
+   players:party(s).map(b=>({...xy(b),seat:b.id,area:locationName(b),keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,course:b.boat?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
-   enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<300).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
+   storm:ray(s)?{charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
+   watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
+   seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
+   enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,shielded:!!m.guardedBy,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
-   nearby:features.filter(f=>D(a,f)<185&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+   nearby:features.filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
 mix();title();requestAnimationFrame(frame)

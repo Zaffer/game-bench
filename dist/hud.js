@@ -1,3 +1,5 @@
+import {atCrown,tempestTask} from './tempest.js'
+import {ports,course,outer,locationName} from './sail.js'
 import {Y,D,features,routes,islands,region,below} from './world.js'
 import {target,objective,waypoint,party,colors,names,maxHP,tones,mooring} from './sim.js'
 import {icon} from './icons.js'
@@ -19,6 +21,16 @@ export class Hud{
     this.el.querySelector(q).innerHTML=html;this[q]=html
   }
  }
+ message(s,view,e,duration=3900){
+   if(!view.split)return false
+   const nearby=party(s).filter(a=>view.frames[a.id]).sort((a,b)=>D(a,e)-D(b,e))
+   const owner=nearby.find(b=>b.id===(e.player??e.owner))||nearby[0]
+   if(!owner||D(owner,e)>625)return false
+   this.notes??={}
+   const clean=e.text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+   this.notes[owner.id]={text:clean,end:performance.now()+duration}
+   return true
+ }
  update(s,view,id,mode,slots){
    const team=party(s),a=s.players[id],p=s.p
    if(!a)return
@@ -27,6 +39,7 @@ export class Hud{
    this.el.classList.toggle('abbey',D(a,features[4])<141)
    this.el.classList.toggle('split',view.split)
    this.el.classList.toggle('multi',team.length>1)
+   if(!view.split)this.notes=null
    const panelFor=b=>view.frames?.[b.id]
    const anchor=(b,isPrompt=false)=>{
      const pane=panelFor(b)
@@ -36,22 +49,52 @@ export class Hud{
    }
    this.set('.roster',team.map(b=>{
      const pane=panelFor(b)
-     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+Math.ceil(b.hp/maxHP(p)*100)+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')+(pane?'<div class="location">'+islands[b.zone][3]+'</div>':'')+'</div>'
+     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.boat?b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+(b.boat?Math.round(100-(b.roll||0)*100/1.64):Math.min(100,Math.ceil(b.hp/maxHP(p)*100)))+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
    }).join(''))
-   const boss=s.mobs.find(m=>['warden','maw'].includes(m.kind)&&[a,...Object.values(slots).map(i=>s.players[i]).filter(Boolean)].some(b=>D(m,b)<365))
+   const local=view.split?team.filter(panelFor):[a]
    const pin=mooring(s)
-   const anglerHint=boss?.state==='submerge'?'Watch the water':boss?.state==='stun'?'Exposed · Strike now!':boss?.state==='lure'||boss?.action==='bite'?'Dodge or counter the bite':'Strike the green flank'
-   const puzzle=s.east&&D(a,features[4])<365
-   const sub=puzzle?'<small>'+tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')+'</small>':''
-   this.set('#quest',boss?'<div id="boss"><strong>'+(boss?.kind==='maw'?'The Hollow Angler':s.p.won?'Edda · Echo '+(p.depth+1):s.lifeline?'Edda · Lifeline ready':'Edda, the Drowned Warden')+'</strong><div class="bar '+(boss.locked?'mp':'')+'"><i style="width:'+boss.hp/boss.max*100+'%"></i></div>'+(boss.kind==='maw'?'<small>'+anglerHint+'</small>':boss.locked?'<small>'+objective(s,a)+'</small>':'')+'</div>':'<div id="objective"><strong>'+(below(a)?'The Lensworks':p.won?'Crossing complete':'The last crossing')+'</strong>'+objective(s,a)+sub+'</div>')
-   this.set('#area',icon('compass')+islands[a.zone][3])
+   function threat(b){
+     return s.mobs.find(m=>m.hp>0&&(
+       m.kind==='ray'&&atCrown(b)||m.kind==='maw'&&b.zone===17||
+       m.kind==='warden'&&D(m,b)<380))
+   }
+   const boss=threat(a)
+   const display=(b,split)=>{
+     const pane=panelFor(b)
+     const style=pane?'style="--left:'+pane.x+'vw;--top:'+pane.y+'vh;--width:'+pane.w+'vw;"':''
+     const m=threat(b)
+     let title='',message='',bar='',tip=''
+     if(m){
+       const angler=m.kind==='maw',storm=m.kind==='ray'
+       title=storm?'Nacre · Storm '+(p.squalls+1):angler?'The Hollow Angler':
+         p.won?'Edda · Echo '+(p.depth+1):s.lifeline?'Edda · Lifeline ready':'Edda, the Drowned Warden'
+       bar='<div class="bar '+(m.locked||m.charged?'mp':'')+'"><i style="width:'+m.hp/m.max*100+'%"></i></div>'
+       if(storm)tip=tempestTask(s,b)
+       else if(angler)tip=m.state==='submerge'?'Watch the water':m.state==='stun'?'Exposed · Strike now!':m.state==='lure'||m.action==='bite'?'Dodge or counter the bite':'Strike the green flank'
+       else if(m.locked)tip=objective(s,b)
+     }else{
+       const singing=s.east&&D(b,features[4])<365
+       title=below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'
+       message=objective(s,b)
+       if(singing)tip=tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')
+     }
+     const key=split?'class="task" data-seat="'+b.id+'" '+style:'id="'+(m?'boss':'objective')+'"'
+     const note=this.notes?.[b.id]
+     const active=note&&note.end>performance.now()
+     const news=active?'<div class="news" style="left:'+(pane.x+pane.w/2)+'%;top:'+(pane.y+pane.h*.27)+'%;max-width:'+pane.w*.8+'vw">'+note.text+'</div>':''
+     return '<div '+key+'>'+(split&&!m?'':'<strong>'+title+'</strong>')+bar+message+(tip?'<small>'+tip+'</small>':'')+'</div>'+news
+   }
+   this.set('#quest',local.map(b=>display(b,view.split)).join(''))
+   this.set('#area',icon('compass')+locationName(a))
    const moves=[['move','Move'],['hit','Strike'],['flare','Flare'],['dash','Dash'],['heal','Heal'],['use','Use']]
-   const bindings=(b,seats)=>'<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,moves)+'</div>'
+   const helm=[['move','Steer'],['dash','Boost'],['hit','Slow'],['flare','Signal'],['use','Land'],['map','Chart']]
+   const bindings=(b,seats)=>'<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,s.players[seats[0]??id]?.boat?helm:moves)+'</div>'
    const keys=slots.second
    const pads=Object.keys(slots).filter(k=>k.startsWith('pad')&&slots[k]).map(k=>slots[k])
    if(mode==='pad')pads.unshift(id)
+   const padHints=[false,true].map(boat=>pads.filter(i=>!!s.players[i]?.boat===boat)).filter(v=>v.length).map(ids=>bindings(binds.pad,ids)).join('')
    this.set('#hints',(!keys&&!pads.length||mode==='pad'&&pads.length===1&&!keys)?bindings(bind,[]):
-     (mode!=='pad'?bindings(bind,[id]):'')+(keys?bindings(binds.second,[keys]):'')+(pads.length?bindings(binds.pad,pads):''))
+     (mode!=='pad'?bindings(bind,[id]):'')+(keys?bindings(binds.second,[keys]):'')+padHints)
    let prompt=f?.name
    if(a.down)prompt=team.every(b=>b.down)?'Returning to the light…':'Down · '+Math.ceil(a.down)+'s'
    if(a.fish)prompt=a.fish.time>=a.fish.wait?'Reel now!':'Watch the float…'
@@ -69,7 +112,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=view.split||Math.hypot(dx,dy)<134||boss&&!pin||p.won&&p.lantern&&!below(a)&&!pin
+   guide.hidden=view.split||Math.hypot(dx,dy)<134||boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!outer(a)&&p.visited.some(i=>i>=18)
    if(!guide.hidden){
      const shape=[innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
      if(shape!==this.shape){
@@ -143,7 +186,8 @@ function chartArt(p){
  }
  return art
 }
-export function chart(s,id=0){
+export function chart(s,id=0,south=false){
+ if(south)return outerChart(s,s.players[id])
  if(below(s.players[id])){
    const point=(x,y)=>[290+x*.35,214+(y+4000)*.23]
    let cave='<rect width="580" height="440" fill="#100f21"/>'
@@ -151,7 +195,7 @@ export function chart(s,id=0){
      const [x,y]=point(r.x,r.y)
      cave+='<path d="M'+x+' '+y+'l'+r.dx*.35+' '+r.dy*.23+'" stroke="#574771" stroke-width="19"/>'
    }
-   for(let [u,v,r,name] of islands.slice(13)){
+   for(let [u,v,r,name] of islands.slice(13,18)){
      const [x,y]=point(u,v)
      cave+='<ellipse cx="'+x+'" cy="'+y+'" rx="78" ry="36" fill="#32294a" stroke="#8965aa"/><text x="'+x+'" y="'+(y-9)+'" fill="#ffe8c0" text-anchor="middle" font-size="18">'+name+'</text>'
    }
@@ -168,4 +212,44 @@ export function chart(s,id=0){
    art+='<g transform="translate('+x+' '+y+') rotate('+a.face*180/Math.PI+')"><path d="M11 0-7-7-4 0-7 7Z" stroke="#02111d" stroke-width="4"/><path d="M11 0-7-7-4 0-7 7Z" fill="'+colors[a.id]+'" stroke="white" stroke-width="1.4"/></g>'
  }
  return '<svg class="chart" viewBox="0 0 660 476" style="width:100%;height:auto" aria-label="Map of the crossing">'+art+'</svg>'
+}
+
+function outerChart(s,a){
+ const pt=(x,y)=>[330+.127*x,34+.103*y]
+ const label=(x,y,v,c='#fff1cc',size=18)=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" paint-order="stroke" stroke-width="4" stroke="#061c2d" text-anchor="middle" font-size="'+size+'">'+v+'</text>'
+ let art='<rect width="660" height="476" fill="#0a2b41"/>'
+ for(let i=0;i<24;i++)art+='<path d="M0 '+i*34+'h660M'+i*34+' 0v476" stroke="#143952"/>'
+ for(let j=0;j<70;j++){
+   const x=32+(j*593)%594,y=29+j*67%418
+   art+='<path d="M'+x+' '+y+'q4 5 8 0q4 5 8 0m-14 4q4 4 8 0q4 4 8 0" stroke="#305970" fill="none"/>'
+ }
+ art+='<path d="M13 12H647V464H13Z" stroke="#b39360" fill="none"/>'
+ art+='<path d="M55 52L42 89L55 80L68 89Z" stroke="#e7bc79" fill="#d69444"/>'+label(55,44,'N')
+ const to=course(s.p,a)
+ if(a.boat)art+='<path d="M'+pt(a.x,a.y)+'L'+pt(to.x,to.y)+'" stroke-dasharray="6 6" stroke="#fbc978" stroke-width="2"/>'
+ const selected=h=>h===to&&(a.boat||a.course!=null)
+ for(const i of [7,8,0,18,19,20,21,22]){
+   const [u,v,r,name,z]=islands[i]
+   const pts=[]
+   for(let j=0;j<28;j++){
+     const d=r*(.97+Math.cos(j*13+i*137)*.085+Math.sin(3*j)*.075)
+     pts.push(pt(u+Math.cos(j*Math.PI/14)*d,v+Math.sin(j*Math.PI/14)*d).map(Math.round).join(','))
+   }
+   const color=z===5?'#edb97a':z===6?'#bd733e':z===7?'#3d588b':'#427563'
+   art+='<polygon points="'+pts.join(' ')+'" fill="'+color+'" stroke="#f6d484" stroke-width="1.4"/>'
+ }
+ for(const h of ports){
+   const [x,y]=pt(h.x,h.y)
+   const active=selected(h)
+   const u=h.zone?y-h.r*.1-9:y+33
+   art+=label(x,u,h.name,active?'#ffcc67':'#fff3d2',active?21:19)
+   if(h.zone&&s.p.visited.includes(h.zone))art+=label(x,y+h.r*.1+19,'Landed','#9ffff3',14)
+   if(active)art+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+(h.zone?h.r*.13+6:28)+'" ry="'+(h.zone?h.r*.1+6:14)+'" stroke="#ffbf42" stroke-width="2" fill="none"/>'
+ }
+ for(const b of party(s)){
+   if(b.y<0)continue
+   const [x,y]=pt(b.x,b.y)
+   art+='<g transform="translate('+x+' '+y+') rotate('+b.face*180/Math.PI+')"><path d="M11 0-8-8-4 0-8 8Z" stroke="#051220" stroke-width="4"/><path d="M11 0-8-8-4 0-8 8Z" fill="'+colors[b.id]+'" stroke="white" stroke-width="1.4"/></g>'
+ }
+ return '<svg class="chart" viewBox="0 0 660 476" style="width:100%;height:auto" aria-label="Outer sea chart">'+art+'</svg>'
 }

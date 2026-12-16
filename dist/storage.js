@@ -1,3 +1,4 @@
+import {relics,known} from './tokens.js'
 import {readBeams} from './mine.js'
 import {fresh} from './sim.js'
 import {species} from './fishing.js'
@@ -21,6 +22,16 @@ export function restoreProgress(raw){
  for(const key of ['east','west','memorial','prism','won','lantern'])p[key]=raw[key]===true
  if(p.won){
   p.depth=Math.max(1,p.depth)
+  p.relics=count(raw.relics,(1<<relics.length)-1)
+  p.nights=count(raw.nights)
+  p.squalls=count(raw.squalls)
+  p.seals=count(raw.seals,7)
+  if(p.relics){
+    for(let i=0;i<4;i++){
+      const chosen=count(raw.equipped?.[i],relics.length-1)
+      p.equipped[i]=known(p,chosen)?chosen:relics.findIndex((r,k)=>known(p,k))
+    }
+  }
   p.east=p.west=true
  }else p.depth=0
  p.tide=Number(p.east)+Number(p.west)

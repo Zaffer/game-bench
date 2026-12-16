@@ -139,7 +139,9 @@ export function coast(x,y,tide){
  return d+Math.sin(x*.039+y*.026)*6+Math.cos(y*.055-x*.012)*4+Math.sin(x*.14-y*.08)*2
 }
 export function obstacle(x,y,r){
- for(const p of props)if(p.r&&Math.abs(x-p.x)<r+p.r&&((x-p.x)**2+(y-p.y+p.r*.38)**2)<(p.r+r)**2)return p
+ const objects=r<=32?buckets.get(cell(x,y)):props
+ if(!objects)return
+ for(const p of objects)if(p.r&&Math.abs(x-p.x)<r+p.r&&((x-p.x)**2+(y-p.y+p.r*.38)**2)<(p.r+r)**2)return p
 }
 export const walkable=(x,y,tide,r=5)=>coast(x,y,tide)>r&&!obstacle(x,y,r)
 export function move(actor,dx,dy,tide,r=5){
@@ -264,4 +266,68 @@ for(const p of props){
  if(p.x===149&&p.y===-1443){p.x=190;p.y=-1480}
  else if(p.x===-145&&p.y===-1430){p.x=-196;p.y=-1480}
  else if(p.x===92&&p.y===-1318){p.x=73;p.y=-1203}
+}
+
+// Beyond the crossing there are no raised roads. The rim is navigable from
+// the water all the way around each island. Keep the inner arenas clear.
+export const outerStart=islands.length
+islands.push(
+ [1560,1740,256,'Bellglass Reef',5],
+ [-1560,1945,275,'Gloam Bluff',6],
+ [0,3300,345,'Tempest Crown',7],
+ [-865,1115,108,'Needle Rock',6],
+ [974,2660,121,'Pearl Cay',5],
+)
+export const boathouse=feature('shed','Cast off',-125,219)
+export const lagoon=feature('lagoon','Call the seals',1638,1686,51,99,35)
+export const dome=feature('dome','Read the stars',-1560,1800,53,147,44)
+export const shrine=feature('shrine','Enter the storm',0,3107,57,146,44)
+export const pearl=feature('pearl','Lift the pearl',1004,2642,50,51,14)
+export const dial=feature('dial','Wind the orrery',-901,1091,54,62,15)
+place(48,1705,1678,124,14)
+place(48,1542,1592,116,14,true)
+place(49,1422,1638,69,13)
+place(49,1697,1851,55,12,true)
+place(35,1593,1692,31,5)
+place(55,-1641,1815,88,6)
+place(55,-1479,1815,88,6,true)
+place(52,-1730,1839,119,16,true)
+place(52,-1387,2002,107,16)
+place(58,-164,3105,152,18)
+place(58,177,3150,147,18,true)
+place(56,-104,3113,91,15)
+place(56,104,3113,91,15,true)
+place(48,932,2598,87,11)
+place(52,-810,1092,87,11)
+const southern=rng(8483813)
+for(let i=outerStart;i<islands.length;i++){
+ const [cx,cy,r,,z]=islands[i]
+ for(let j=0;j<112;j++){
+   const a=southern()*6.283,b=r*(.70+southern()*.17)
+   const x=Math.round(cx+Math.cos(a)*b),y=Math.round(cy+Math.sin(a)*b)
+   // Wide landings. Larger silhouettes stay along the horizon.
+   if(Math.abs(x-cx)<48||Math.abs(y-cy)<25)continue
+   const tall=i<21&&y<cy+47&&southern()<.32
+   const k=tall?[48,52,59][z-5]:[[49,62,62,26],[14,61,14,13],[59,59,14,27]][z-5][Math.floor(southern()*4)]
+   const size=Math.round(tall?72+southern()*47:i>=21||k===62?15+southern()*13:23+southern()*22)
+   const n=Math.ceil(size*(tall?.14:.19))
+   if(coast(x,y,2)<n+18||props.some(p=>Math.abs(p.x-x)<92&&Math.hypot(x-p.x,y-p.y)<n+p.r+20))continue
+   place(k,x,y,size,n,southern()<.5)
+ }
+}
+
+// Broad phase for the 120 Hz simulation. Store every obstacle in each
+// 96-unit tile its inflated footprint touches, in original collision order.
+const buckets=new Map()
+const cell=(x,y)=>Math.floor(x/96)+Math.floor(y/96)*1024
+for(const p of props){
+ if(!p.r)continue
+ const radius=p.r+32,y=p.y-p.r*.38
+ const left=Math.floor((p.x-radius)/96),right=Math.floor((p.x+radius)/96)
+ const top=Math.floor((y-radius)/96),bottom=Math.floor((y+radius)/96)
+ for(let i=left;i<=right;i++)for(let j=top;j<=bottom;j++){
+   const key=i+j*1024
+   if(!buckets.has(key))buckets.set(key,[])
+   buckets.get(key).push(p)
+ }
 }

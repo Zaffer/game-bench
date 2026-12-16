@@ -36,7 +36,7 @@ driver="""count=>{
      stats.cases++
      if(view.split)stats.split++
      const guide=document.querySelector('#guide')
-     const panels=query('.vital,#objective,#boss,#area,#tools,#hints,#prompt,.otherPrompt,.location')
+     const panels=query('.vital,.task,#objective,#boss,#area,#tools,#hints,#prompt,.otherPrompt,.location')
      if(!guide.hidden&&panels.some(el=>collision(bounds(guide),bounds(el))))stats.arrow++
      for(let [i,a] of s.players.entries()){
        const camera=view.split&&i?view.others[i-1]:view

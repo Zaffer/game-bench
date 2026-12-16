@@ -219,3 +219,31 @@ canvas.bordered{border:1px solid #151223}
  #hud.abbey:not(.split):not(.mobile) #context{left:var(--edge);transform:none;align-items:flex-start;bottom:21%}
 }
 #skip{position:absolute;right:max(2vw,env(safe-area-inset-right));bottom:max(1vh,env(safe-area-inset-bottom));font-size:.92rem;padding:.48em 1em;color:#ffe7b2;text-shadow:0 2px 2px #050613;background:#070c1bbc;animation:appear .8s ease-out}
+
+/* Each couch camera has a separate task and boss meter. Keep the global
+   tools off the top row where the second panel's task lives. */
+#hud.split{--offset:0px}
+#hud.split #tools{position:fixed;right:var(--edge);bottom:var(--edge);font-size:.86em}
+.split .task{
+ position:absolute;top:calc(var(--top) + var(--edge));left:calc(var(--left) + var(--width) - var(--edge));
+ transform:translateX(-100%);width:max-content;max-width:calc(var(--width) * .52);
+ padding:.42em .73em .53em;text-align:right;background:linear-gradient(90deg,#050e2099,#050e20ee);
+ border-right:2px solid #d6b075;line-height:1.22;font-size:clamp(12px,min(1.22vw,2vh),43px)
+}
+.task .bar{width:100%;margin-block:.45em}
+.task strong{color:var(--gold);font-weight:400}
+.task small{display:block;font-size:1em;color:var(--sea)}
+@media(max-width:1000px){
+ #hud.split .vital{font-size:11px;gap:.4em;padding:.2em .5em}
+ .split .badge{width:2em;height:2em}
+ .split .task{font-size:12px;max-width:calc(var(--width) - 16em)}
+}
+@media(max-width:710px) and (orientation:landscape){
+ .split .task{max-width:calc(var(--width) * .48);font-size:11px}
+ .split .vial,.split .ward{display:none}
+ #hud.split .vital{font-size:10px}
+}
+@media(orientation:portrait){
+ .split .task{max-width:calc(var(--width) * .52)}
+}
+.split .news{position:absolute;width:max-content;padding:.4em .78em;background:#081325dc;border-bottom:1px solid var(--brass);font-size:clamp(11px,min(1.14vw,1.8vh),36px);transform:translate(-50%,-50%);text-align:center}

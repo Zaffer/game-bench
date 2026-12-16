@@ -1,3 +1,9 @@
+import {stormStep,closeStorm,tempestTask,tempestWay,atCrown,wakeStorm} from './tempest.js'
+import {watchTask,watchWay,watchPrompt,stargaze,refocus,watchStep} from './watch.js'
+import {reefGoal,reefTarget,callPups,reefStep} from './sanctuary.js'
+import {equip,known,wears,relics,discover,mend} from './tokens.js'
+import {ports,outer,sail,seaTarget,makeWay,interest,sailTask,setCourse} from './sail.js'
+import {boathouse} from './world.js'
 import {covered,hear,hunt,tetherStep,collision} from './packs.js'
 import {pins,takeStrain,undertow,brace} from './court.js'
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
@@ -13,7 +19,7 @@ export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
- return {version:1,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
+ return {version:1,relics:0,equipped:{},seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
@@ -24,7 +30,7 @@ export const maxHeal=p=>3+p.coat
 export const party=s=>s.players.filter(Boolean)
 export function player(id,p,at={x:0,y:26}){
  return {id,x:at.x,y:at.y,kind:'keeper',hp:maxHP(p),vials:maxHeal(p),mp:100,face:Math.PI/2,
-  ward:0,haste:0,flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:0,fish:null}
+  ward:0,haste:0,flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:at.zone||0,fish:null,...(at.boat?{boat:true,vx:0,vy:0,boost:0,course:at.course,face:at.face}:{})}
 }
 export function create(p=fresh()){
  loadMine(p)
@@ -40,7 +46,7 @@ export function create(p=fresh()){
  }
  return s
 }
-const stats={c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],r:['heron',104,78,21],m:['maw',2010,84,36],s:['siren',675,56,16],b:['warden',1890,58,27]}
+const stats={n:['ray',2670,109,26],f:['moth',90,27,15],c:['crab',112,48,18],h:['hound',78,86,15],w:['wisp',68,57,12],r:['heron',104,78,21],m:['maw',2010,84,36],s:['siren',675,56,16],b:['warden',1890,58,27]}
 function spawn(s,k,x,y,zone,group=''){
  const [kind,hp,speed,power]=stats[k.toLowerCase()],elite=k.toUpperCase()===k
  const base=Math.floor(hp*(elite?2.25:1)*(group==='boss'?1+s.p.depth*.23:1))
@@ -63,22 +69,27 @@ export function emit(s,type,a,extra={}){
  s.events.push({type,x:a.x,y:a.y,...extra})
 }
 function msg(s,a,text){emit(s,'message',a,{text})}
-const radius=m=>m.kind==='maw'?24:m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
+const radius=m=>m.kind==='ray'?29:m.kind==='moth'?(m.morph===2?18:11):m.kind==='maw'?24:m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
 export function target(s,a){
  if(a.down)return
+ if(a.boat)return seaTarget(a)
  const friend=s.players.find(b=>b&&b.down&&D(a,b)<50)
  if(friend)return {type:'revive',name:'Revive '+names[friend.id],id:friend.id}
  if(a.fish)return {type:'reel',name:'Reel in'}
+ if(a.zone===19&&s.watch)return watchPrompt(s,a)||seaTarget(a)
  let closest=null,min=1e5
  for(const f of features){
+  if(f.id>=boathouse.id&&!s.p.won)continue
   if(f.type==='capstan'){
     if(inReach(s,a))return {...f,name:hauling(s)?canHaul(s)?'Haul now!':'Wait for the crest':f.name}
     continue
   }
+  if(f.type==='shrine'&&s.storm)continue
+  if(f.type==='pearl'&&known(s.p,0)||f.type==='dial'&&known(s.p,1))continue
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
-  if(d>({mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(d>({dome:76,shrine:76,lagoon:69,shed:58,mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
   if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='anchor'&&s.trial)continue
   if(f.type==='mirror'){
@@ -91,15 +102,25 @@ export function target(s,a){
   min=d;closest=f
  }
  if(!closest&&D(a,s.fox)<36&&!s.p.follows)return {type:'fox',name:s.p.pip?'Call Pip':'Befriend Pip'}
- return closest
+ return closest||seaTarget(a)
 }
 export function objective(s,a=s.players[0]){
  if(below(a))return caveGoal(s,a)
+ if(atCrown(a))return tempestTask(s,a)
+ if(!a.boat&&a.zone===19)return watchTask(s)
+ if(!a.boat&&a.zone===18)return reefGoal(s,a)
+ if(outer(a))return sailTask(s.p,a)
  const p=s.p
  const pin=mooring(s)
  if(pin)return 'Strike the '+pin.label+' pin or counter Edda'
- if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Challenge the anchor again'
+ if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Cast off west of the pier'
  if(s.trial)return 'Break the Warden’s hold'
+ // A keeper in the abbey can still perform the melody while a second
+ // keeper fights at the west bell. Each view leads with its local job.
+ if(!p.east&&a.x>292&&(s.west||s.east)){
+   return s.east?'Play the chimes  ·  '+(s.east-1)+' / 4':'Sound the eastern bell'
+ }
+ if(!p.west&&a.x< -292&&s.east&&!s.west)return 'Sound the western bell'
  if(s.west===2&&s.fires.length<2)return 'Light both braziers  ·  '+s.fires.length+' / 2'
  if(s.west===3)return 'Silence the siren'
  if(s.west)return 'Defend Ember Watch  ·  Wave '+s.west+' / 3'
@@ -112,9 +133,16 @@ export function objective(s,a=s.players[0]){
 }
 export function waypoint(s,a){
  if(below(a))return caveTarget(s,a)
+ if(atCrown(a))return tempestWay(s,a)
+ if(!a.boat&&a.zone===19)return watchWay(s,a)
+ if(!a.boat&&a.zone===18)return reefTarget(s,a)
+ if(outer(a))return interest(s.p,a)
+ if(s.p.won&&s.p.lantern&&!s.trial)return boathouse
  const p=s.p
  if(p.won&&!p.lantern&&!s.trial)return lio
  if(p.tide>=2)return mooring(s)||features[5]
+ if(!p.east&&a.x>292)return features[4]
+ if(!p.west&&a.x< -292&&!s.west)return features[3]
  if(s.west===2&&s.fires.length<2)return braziers.find(f=>!s.fires.includes(f.id))
  if(p.west||s.east)return features[4]
  if(p.east||s.west)return features[3]
@@ -164,6 +192,17 @@ export function action(s,a,cmd){
  const p=s.p
  if(!a||a.down)return
  if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
+ if(cmd==='stargaze'){stargaze(s,a);return}
+ if(cmd.startsWith('equip')){
+   const index=relics.findIndex(r=>'equip'+r.key===cmd)
+   if(index>=0&&known(p,index)){equip(p,a.id,index);emit(s,'craft',a)}
+   return
+ }
+ if(cmd.startsWith('course')){
+   const h=ports.find(h=>h.key===cmd)
+   if(h)setCourse(s,a,h)
+   return
+ }
  if(workCommands.includes(cmd)){improve(s,a,cmd);return}
  if(cmd==='lantern'){
   if(!p.won||D(a,lio)>66||s.t-s.ceremony<29)return
@@ -175,7 +214,7 @@ export function action(s,a,cmd){
   if(unsafe(s,a)){msg(s,a,'Too dangerous to travel');return}
   a.x=cmd==='pier'?[10,65,-27,90][a.id]:a.id*21
   a.y=cmd==='pier'?[248,241,233,251][a.id]:26
-  a.zone=0;a.dash=0;a.fish=null;restore(s,a)
+  a.zone=0;a.dash=0;a.fish=null;a.boat=false;a.boost=0;a.course=null;restore(s,a)
   if(cmd==='pier')a.face=angle(a,lio)
   else emit(s,'heal',a)
   return
@@ -206,6 +245,15 @@ export function action(s,a,cmd){
  const f=target(s,a)
  if(!f)return
  switch(f.type){
+ case 'shrine':wakeStorm(s,a,spawn);break
+ case 'dome':emit(s,'dome',a,{player:a.id});break
+ case 'lens':case 'begin':refocus(s,a,f);break
+ case 'lagoon':callPups(s,a);break
+ case 'pearl':case 'dial':discover(s,a,f.type);break
+ case 'shed':case 'castoff':case 'land':
+   if(unsafe(s,a))msg(s,a,'Shake off your pursuers first.')
+   else makeWay(s,a,f)
+   break
  case 'shaft':case 'exitShaft':case 'mirror':case 'ore':case 'pool':
    interact(s,a,f,spawn);break
  case 'revive':{
@@ -283,6 +331,18 @@ function calmCourt(s){
 }
 function damage(s,m,n,dir,k=50){
  if(m.hp<=0)return
+ if(m.kind==='ray'){
+   if(m.charged||m.state==='fall'){
+     if(!m.deflect||s.t-m.deflect>.25){m.deflect=s.t;emit(s,'block',m)}
+     return
+   }
+   if(m.state==='stun')n=Math.ceil(n*1.15)
+   if(m.bits!==7){
+     const two=(m.bits&(m.bits-1))!==0
+     n=Math.min(n,Math.max(0,m.hp-Math.floor(m.max*(two?.36:.68))))
+     if(!n){emit(s,'block',m);return}
+   }
+ }
  if(m.kind==='maw'){
    if(m.state==='submerge')return
    if(!softSide(m,dir)){
@@ -315,18 +375,22 @@ function damage(s,m,n,dir,k=50){
     takeStrain(s,m,pin)
    }
  }
- if(m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
+ if(m.kind!=='ray'&&m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
  emit(s,m.hp<=0?'kill':'hit',m,{n})
  if(m.hp>0)return
  const p=s.p
- p.kills++;p.scrap+=m.elite?4:1
+ p.kills++;p.scrap+=m.kind==='moth'?Number(m.morph===2):m.elite?4:1
  if(m.kind==='maw'){
    s.bolts=s.bolts.filter(b=>!below(b)||b.side);s.waves=s.waves.filter(b=>!below(b));s.surges=s.surges.filter(b=>!below(b))
    p.prism=true;p.scrap+=8;s.angler=false
    emit(s,'prism',m)
    for(let b of party(s))if(below(b))restore(s,b)
+ }
+ if(m.kind==='ray'){
+   closeStorm(s,party(s).find(atCrown)||m)
+   for(let b of party(s))if(atCrown(b))restore(s,b)
  }
  if(m.kind==='warden'){
   calmCourt(s)
@@ -341,7 +405,13 @@ function hurt(s,a,n){
  if(a.inv>0){
    if(a.dash>0&&!a.perfect){
      a.perfect=true;a.roll=.15;a.mp=Math.min(100,a.mp+25);a.empower=2
-     emit(s,'perfect',a,{player:a.id})
+     emit(s,'perfect',a,{player:a.id});mend(s,a,maxHP(s.p))
+     if(wears(s.p,a.id,'shrine')){
+       for(const m of s.mobs)if(m.hp>0&&active(s,m)&&D(a,m)<158){
+         damage(s,m,48,angle(a,m),45)
+         emit(s,'lightning',m)
+       }
+     }
    }
    return
  }
@@ -385,6 +455,10 @@ function strike(s,a){
  const p=s.p,heavy=a.combo===3
  emit(s,'swing',a,{face:a.face,heavy,owner:a.id})
  if(s.preview)return
+ if(heavy&&wears(p,a.id,'dome')){
+   for(const offset of [-.42,0,.42])fire(s,a,a.face+offset,220,17,true)
+   emit(s,'cast',a)
+ }
  if(a.precise)attackChime(s,a,46)
  const pin=mooring(s)
  if(pin&&D(a,pin)<=52)release(s,s.mobs.find(m=>m.kind==='warden'),pin)
@@ -403,6 +477,7 @@ function strike(s,a){
   }
   if(parry){
    if(m.locked)release(s,m,m)
+   mend(s,a,maxHP(s.p))
    m.state='stun';m.timer=m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35;emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
   }else if(guard)emit(s,'block',m)
   const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
@@ -425,7 +500,7 @@ function strike(s,a){
     continue
   }
   b.side=true;b.rune=runeOf(p,a.id);b.source=a.id;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
-  emit(s,'parry',b,{player:a.id});break
+  emit(s,'parry',b,{player:a.id});mend(s,a,maxHP(s.p));break
  }
  a.empower=0
 }
@@ -446,6 +521,7 @@ function playerStep(s,a,i,dt){
    return
  }
  if(i.use)action(s,a,'use')
+ if(a.boat){sail(s,a,i,dt);return}
  if(a.fish){
    const f=a.fish
    if(f.time<f.wait&&f.time+dt>=f.wait)emit(s,'fish',a,{player:a.id})
@@ -454,6 +530,12 @@ function playerStep(s,a,i,dt){
  }
  if(i.heal&&a.vials&&!a.drink&&a.hp<maxHP(p)){
    a.hp=Math.min(maxHP(p),a.hp+52+(p.gems&1?10:0));a.vials--;a.drink=healTime;emit(s,'heal',a)
+   if(wears(p,a.id,'lagoon')&&!s.preview){
+     for(const b of party(s))if(!b.down&&D(b,a)<155){
+       b.ward=Math.max(20,b.ward)
+       if(b!==a)emit(s,'heal',b)
+     }
+   }
    if(repaired(p,2)){
      const tea=teaOf(p,a.id)
      if(tea===0)a.mp=100
@@ -472,6 +554,7 @@ function playerStep(s,a,i,dt){
  a.holding=!!i.hit
  if(i.dash&&!a.roll){
   a.perfect=false
+  a.primed=wears(p,a.id,'dial')
   a.dash=.145;a.inv=.255;a.roll=dashTime(p);a.swing=0;a.delay=0
   a.face=len?dir:i.aim??a.face
   a.dd=a.face;emit(s,'dash',a,{owner:a.id})
@@ -498,8 +581,9 @@ function playerStep(s,a,i,dt){
    if(i.aim!=null)a.face=i.aim
  }
  if(!i.flare)a.flaring=false
- if(i.flare&&!a.cast&&a.mp>=flareCost){
-  a.mp-=flareCost;a.cast=flareTime
+ const cost=a.primed&&wears(p,a.id,'dial')?flareCost*.5:flareCost
+ if(i.flare&&!a.cast&&a.mp>=cost){
+  a.primed=false;a.mp-=cost;a.cast=flareTime
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
@@ -796,17 +880,23 @@ export function tick(s,inputs,dt){
  const p=s.p,team=party(s)
  s.t+=dt;p.time+=dt
  for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
- for(const m of s.mobs)if(m.hp>0&&active(s,m))enemyStep(s,m,team,dt)
+ const onFoot=team.some(a=>a.boat)?team.filter(a=>!a.boat):team
+ if(s.watch)watchStep(s,dt,spawn,damage,fire)
+ if(s.storm){
+   const m=s.mobs.find(m=>m.kind==='ray'&&m.hp>0)
+   if(m)stormStep(s,m,dt,fire,hurt)
+ }
+ for(const m of s.mobs)if(m.hp>0&&m.kind!=='ray'&&m.kind!=='moth'&&active(s,m))enemyStep(s,m,onFoot,dt)
  // Give solid creatures a footprint. A rolling keeper can pass through,
  // then settle into melee reach without being buried under a large sprite.
  for(const m of s.mobs){
-   if(m.hp<=0||m.state==='submerge'||m.state==='haul'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
-   for(const a of team){
+   if(m.hp<=0||m.kind==='ray'&&m.state!=='stun'||m.kind==='moth'||m.state==='submerge'||m.state==='haul'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
+   for(const a of onFoot){
      if(a.down||a.dash||Math.abs(a.x-m.x)>40)continue
      const r=radius(m)+8,d=D(a,m)
      if(d>=r)continue
      const t=angle(m,a),push=Math.min(125*dt,r-d)
-     const fraction=m.kind==='warden'||m.kind==='maw'?.96:.48
+     const fraction=m.kind==='ray'?1:m.kind==='warden'||m.kind==='maw'?.96:.48
      move(a,Math.cos(t)*push*fraction,Math.sin(t)*push*fraction,s.p.tide)
      move(m,-Math.cos(t)*push*(1-fraction),-Math.sin(t)*push*(1-fraction),s.p.tide,6)
    }
@@ -815,7 +905,7 @@ export function tick(s,inputs,dt){
  // rest, ease them just far enough apart to read both silhouettes.
  for(let i=0;i<team.length;i++)for(let j=0;j<i;j++){
    const a=team[i],b=team[j]
-   if(a.down||b.down||a.dash||b.dash||Math.abs(a.x-b.x)>22)continue
+   if(a.boat||b.boat||a.down||b.down||a.dash||b.dash||Math.abs(a.x-b.x)>22)continue
    const d=D(a,b)
    if(d<22){
      const dir=angle(b,a),push=Math.min(dt*44,(22-d)*.5)
@@ -823,10 +913,11 @@ export function tick(s,inputs,dt){
      move(a,dx,dy,p.tide);move(b,-dx,-dy,p.tide)
    }
  }
- projectiles(s,team,dt)
+ projectiles(s,onFoot,dt)
  undertow(s,team,dt,hurt,emit)
+ if(p.won)reefStep(s,team,dt)
  updateFox(s,team,dt,damage,maxHP(p))
- tetherStep(s,team,damage)
+ tetherStep(s,onFoot,damage)
  s.mobs=s.mobs.filter(m=>m.hp>0)
  if(s.chord<12&&s.t-s.ceremony>1.72+s.chord*1.33){
    emit(s,'crystal'+tones[s.chord++%4],lio)

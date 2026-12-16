@@ -5,7 +5,7 @@ const random = (a,b) => a + Math.random()*(b-a);
 const hz = n => 440 * 2 ** ((n-69)/12);
 const limit = x => Math.max(0,Math.min(1,x));
 let ctx, noise, waves, music, effects, score, lowpass, room;
-let musicLevel=.7, effectLevel=.85, requested='harbor', active, next, tick;
+let musicLevel=.7, effectLevel=.85, requested='harbor', requestedAt=0, active, next, tick;
 const cooldown = Object.create(null);
 
 function gain(destination, value=1) {
@@ -59,6 +59,7 @@ function initialize() {
     hull:wave(1,.57,.34,.09,.13,.05,.04),
     wire:wave(1,.45,.37,.11,.18,.1,.04,.06,.02,.04,.01,.03),
     reed:wave(1,.18,.28,.09,.04,.02),
+    fife:wave(1,.06,.16,.055,.061,.013),
     bow:wave(1,.32,.55,.16,.15,.15,.09,.05,.08,.03,.02),
     horn:wave(1,.95,.66,.34,.16,.1,.05)
   };
@@ -102,9 +103,16 @@ function mix(m,s) {
   fade(effects.gain,effectLevel,.018);
 }
 function scene(name) {
-  if(requested===name) return;
+  if(requested===name) {
+    // A busy foreground tab can service a frame before the audio timer.
+    if(ctx && next<ctx.currentTime+.055) schedule();
+    return;
+  }
   requested=name;
-  if(ctx) schedule();
+  if(ctx) {
+    requestedAt=ctx.currentTime;
+    schedule();
+  }
 }
 
 // All notes, modulation and noise bursts are finite, including interrupted ones.
@@ -195,16 +203,27 @@ const verse={
   depths: ['dXdgBdXA','D--A-- G-BG-. F-D..A d---B- A--F-- E-D... G--B-G K-----'],
   weight: ['gXBFgAsA','G--D-- B---G- A-Bd-- c--A-- G-.G-. E-.K-. d--.A. K--E--'],
   sun:    ['DCGDbeAD','A--d-w e--dc- P---AG A--W-- D--PW- G--E-- K--A-- d-----'],
-  awake:  ['GeDbGDsD','G--P-d e--d-P A---W- D----- ..G-A- W--ED- E-A--- D-----']
+  awake:  ['GeDbGDsD','G--P-d e--d-P A---W- D----- ..G-A- W--ED- E-A--- D-----'],
+  // Free Sail. Lio's D-d-A-d reply opens out into the rising lantern call.
+  pennant:['DGCGeAsD','D--d-- A--d-- e-g-ed P----- G--AP- K--e-K A--EW- D-----'],
+  glass:  ['bGeADCGD','W-A-P- d--PG- E---G- A----- d--w-e c--GE- G-AP-- A-----'],
+  meridian:['DGeAbGsA','A--d-w g---ed P--GA- e--K-- W---D- G--P-d A---d- K-----'],
+  pearly: ['CeGDbGAD','...G-A P--d-e g---d- A----- .W--A- G-W-ED E--K-A d-----'],
+  // On the race course the same intervals pass between whistle and fiddle.
+  wind:   ['DGCADeAD','D-d.A. d--APd e-gedc K-A-E- W-Ad-w g-ed.P A-.Ke- d-----'],
+  gybe:   ['bGDAGeAs','P-dw-- g--d-P A-W.A. K--e-- d-PGA- P-AGE- A-KE-- .E-WG-'],
+  home:   ['DGCDeGAD','A-dw-. g-edP- c-egec d--A-W G-EP-e d-PGA- K-e.A. d-----']
 };
 const sections={
   harbor:['lantern','haven','horizon','fog','lantern','horizon'],
   wild:['fog','reef','horizon','haven','reef','lantern'],
   battle:['chase','shoal','lantern','chase','haven','shoal'],
   boss:['depths','weight','chase','depths','shoal','weight'],
-  dawn:['sun','awake','sun','awake']
+  dawn:['sun','awake','sun','awake'],
+  sail:['pennant','glass','meridian','sun','pearly','glass','awake','meridian'],
+  race:['wind','gybe','meridian','home','pennant','wind','sun','home']
 };
-const beat={harbor:.32,wild:.35,battle:.203,boss:.222,dawn:.332};
+const beat={harbor:.32,wild:.35,battle:.203,boss:.222,dawn:.332,sail:.26,race:.166};
 const visits=Object.create(null);
 let sequence=0, paused;
 function schedule() {
@@ -216,14 +235,18 @@ function schedule() {
     fade(music.gain,musicLevel*(paused?.32:1),.09);
   }
   const target=sections[requested]?requested:(active||'harbor');
-  if (target!==active) {
+  // Keep the previous beat through brief border crossings. Repeatedly
+  // restarting bar one would otherwise drown the melody in attack transients.
+  if (target!==active && (!active || now-requestedAt>=.12)) {
+    const pending=active ? next-beat[active] : 0;
     if(score) fade(score.gain,0,.106);
     active=target;
     score=gain(music,0);
-    fade(score.gain,1,target==='battle'||target==='boss'?.04:.23);
+    fade(score.gain,1,['battle','boss','race'].includes(target)?.04:.23);
     sequence=visits[target]||0;
     visits[target]=sequence+1;
-    next=now+.024;
+    // If a previous tick was scheduled ahead, land on it for the crossfade.
+    next=Math.max(now+.024,pending);
     tick=0;
   }
   if(next<now) next=now+.013; // A long frame must never produce a burst of missed notes.
@@ -233,17 +256,54 @@ function schedule() {
     next+=beat[active];
   }
 }
+// A thumb-picked bass and offbeat, brushed strings. In a race the offbeat
+// becomes a snare stroke and a brisk jig runs under the slower whistle line.
+function topsail(t,chord,step,bar,race) {
+  const pattern=bar%2 ? [1,0,3,4,2,3] : [1,2,4,3,0,2];
+  const pin=pattern[step];
+  if(pin) {
+    harp(panTo(score,-.36),t+random(.001,.012),chord[pin],
+      (step%3 ? .046 : .067)*(race?1.14:1),race?.88:1.46);
+  }
+  if(step===3) {
+    const f=hz(chord[0]+7);
+    tone(score,t,'hull',f*1.01,f,race?.49:.77,race?.086:.064,.017);
+  }
+  if (step===2||step===5) {
+    const strum=panTo(score,.4);
+    for(let i=2;i<=4;i++) {
+      const f=hz(chord[i]);
+      tone(strum,t+.009*(4-i),'wire',f*1.009,f,.31,race?.042:.026,.007);
+    }
+    air(strum,t,2650,610,.16,race?.069:.04,.016);
+  }
+  if(race) {
+    if(!step || step===3 || bar%4===3&&step===5) {
+      drum(score,t,step?169:97,step?.084:.121);
+      if(step) air(score,t,3600,720,.226,.104,.006,.47);
+    }
+    if(step%3===1||bar%4===3&&step===5) {
+      air(panTo(score,-.39),t,6400,3500,.123,.031);
+    }
+  } else if(step===3&&bar%2===1) {
+    // A short dyad of glassy harmonics at the end of alternate measures.
+    const f=hz(chord[4]+12);
+    tone(panTo(score,.63),t,'sine',f,f,1.5,.023,.023);
+    tone(panTo(score,.39),t+.066,'sine',f*1.499,f*1.499,1.34,.014,.022);
+  }
+}
 function pulse(t) {
   const order=sections[active];
   const [harmony,song]=verse[order[sequence%order.length]];
   const bar=Math.floor(tick/6)%8, step=tick%6, chord=chords[harmony[bar]];
   const boss=active==='boss', fight=boss||active==='battle', wild=active==='wild';
+  const race=active==='race', sailing=race||active==='sail';
   const dt=beat[active], length=dt*6;
   const intensity=random(.91,1.06);
   const bass=hz(chord[0]);
   // These interludes leave the coast and party sounds exposed between phrases.
-  const ebb=!fight && tick>=48 && sequence%(wild?4:5)===(wild?2:3);
-  if(!fight&&!step) {
+  const ebb=!fight && !race && tick>=48 && sequence%(wild?4:5)===(wild?2:3);
+  if(!fight&&!race&&!step) {
     if(bar%2===0) {
       const side=random(-.65,.65);
       air(panTo(score,side),t,120,360,7.2,.42,1.68,.2,'lowpass');
@@ -270,10 +330,12 @@ function pulse(t) {
     tone(score,t,'hull',bass,bass,length+1.1,fight?.11:.092,.059,length*.48);
     for(let i=1;i<=3;i++) {
       const f=hz(chord[i])*(i===2?.997:1.004);
-      tone(panTo(score,(i-2)*.58),t,'bow',f,f,length+1.58,boss?.046:.032,.38,length*.48,4);
+      tone(panTo(score,(i-2)*.58),t,'bow',f,f,length+1.58,boss?.046:race?.022:.032,.38,length*.48,4);
     }
   }
-  if (fight) {
+  if (sailing) {
+    topsail(t,chord,step,bar,race);
+  } else if (fight) {
     if(!step||step===3||step===5&&bar%2===1) {
       drum(score,t,!step?90:116,!step?.134:.085);
       if (step) tone(score,t,'bow',bass,bass,length*.69,.088,.022);
@@ -304,11 +366,21 @@ function pulse(t) {
   }
   const line=song.split(' ')[bar];
   const pitch=notes[line[step]];
-  if(!pitch || sequence%3===2 && bar<4) return;
+  if(!pitch || !race && sequence%3===2 && bar<4) return;
   let count=1;
   while(line[step+count]==='-') count++;
   const speaker=panTo(score,.23);
   const n=pitch-(fight?12:0);
+  if (sailing) {
+    const fiddle=race && (Math.floor(bar/2)+sequence)%2;
+    const f=hz(n-(fiddle?12:0));
+    const v=intensity*(fiddle?.113:race?.074:.059);
+    tone(speaker,t,fiddle?'bow':'fife',f*.987,f,dt*count+.35,v,race?.027:.058,dt*(count-.53),fiddle?14:7);
+    if (!fiddle) air(speaker,t,f*3,f*2,.25,.025,.037,2);
+    // Long calls are echoed an octave lower from the other rail.
+    if(count>=4) tone(panTo(score,-.57),t+dt,'reed',f/2,f/2,dt*count+.68,.046,.121,dt*(count-2),8);
+    return;
+  }
   if (!fight&&sequence%3===1) {
     harp(speaker,t,n,.088,2.6);
     if(count>3) bell(speaker,t,hz(n),.034,2.85);
@@ -322,7 +394,8 @@ function pulse(t) {
 
 // Short, distinct transients for repeated actions. Per-sound cooldowns coalesce
 // crowd hits and footsteps without blocking a different cue on the same frame.
-const gaps={step:.109,swing:.055,hit:.042,shot:.05,pick:.057,thunder:1.5,danger:.26,win:2,bell:.24};
+const gaps={step:.109,swing:.055,hit:.042,shot:.05,pick:.057,thunder:1.5,danger:.26,win:2,bell:.24,
+  canvas:.36,gull:2.4,buoy:.28,castoff:.55,signalHorn:1};
 function play(name,pan=0) {
   if (!ctx||!effectLevel||document.hidden) return;
   const t=ctx.currentTime;
@@ -412,6 +485,42 @@ function play(name,pan=0) {
         tone(out,t+delay,'horn',f*.97,f,delay?2.41:1.33,.112,.145,delay?.76:.31,3);
         tone(out,t+delay+.04,'hull',f*1.48,f*1.505,delay?2.42:1.32,.071,.162,delay?.77:.32);
         rush(530,260,1.63,.113,delay,.23);
+      }
+      break;
+    case 'canvas':
+      // Two loose flaps, the boom takes the load, then spray over the bow.
+      rush(830,230,.089,.23,0,.007,.42);
+      rush(1320,320,.133,.265,.045,.009,.47);
+      note('hull',191,73,.287,.099,.066,.013);
+      rush(290,1470,.93,.178,.048,.132,.41);
+      rush(3180,970,.81,.074,.113,.115);
+      break;
+    case 'gull':
+      gull(out,t);
+      if(Math.random()<.58) gull(out,t+random(.63,.96));
+      break;
+    case 'buoy':
+      rush(2580,490,.081,.096);
+      bell(out,t,hz(74),.089,1.26);
+      bell(out,t+.092,hz(81),.057,1.04);
+      rush(650,1330,.46,.079,.041,.045);
+      break;
+    case 'castoff':
+      note('wire',238,159,.192,.108);
+      rush(950,340,.16,.189);
+      note('hull',119,79,.26,.09,.095);
+      rush(313,995,.72,.23,.086,.079,.54);
+      for(let i=0;i<4;i++){
+        const f=random(370,680);
+        note('sine',f,1.56*f,.124,.043,.17+i*.078,.009);
+      }
+      break;
+    case 'signalHorn':
+      // A short, rising response pitched a fifth above the ferry's low call.
+      for(const [delay,f] of [[0,164.81],[.36,220]]) {
+        tone(out,t+delay,'horn',f*.97,f,delay?1.31:.68,.095,.067,delay?.37:.13,4);
+        tone(out,t+delay+.011,'reed',f*1.49,f*1.504,delay?1.28:.65,.052,.086,delay?.33:.11);
+        rush(580,320,.57,.081,delay,.113);
       }
       break;
     case 'pick':

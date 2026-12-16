@@ -1,3 +1,11 @@
+import {rods,rodArt,stormSky,skyFlash} from './weather.js'
+import {drawRay} from './nacre.js'
+import {drawMoth,drawPrism,drawWatch} from './moths.js'
+import {sealScene} from './sanctuary.js'
+import {drawSeal} from './seals.js'
+import {known} from './tokens.js'
+import {seaFloor,seaSky,drawBoat} from './sea.js'
+import {outer,ports} from './sail.js'
 import {threads} from './packs.js'
 import {drawFarewell} from './edda.js'
 import {drawSurf,pinMarker,releaseLight} from './court.js'
@@ -18,6 +26,8 @@ const outposts=new Image()
 outposts.src='./outposts.png'
 const landing=new Image()
 landing.src='./landfall.png'
+const southern=new Image()
+southern.src='./southern.png'
 const cuts=[
  [6,21,302,291],[369,0,187,313],[625,16,307,298],[963,0,265,319],
  [48,316,214,302],[299,318,327,298],[627,331,307,284],[944,324,302,299],
@@ -30,7 +40,11 @@ const cuts=[
  [2,8,307,299],[354,0,248,308],[624,15,316,293],[947,10,298,297],
  [0,310,318,308],[395,316,165,307],[641,315,281,303],[946,315,308,304],
  [0,625,318,312],[347,626,249,309],[623,636,323,297],[946,664,308,270],
- [20,955,290,292],[375,937,194,317],[621,940,317,308],[1008,944,189,302]
+ [20,955,290,292],[375,937,194,317],[621,940,317,308],[1008,944,189,302],
+ [13,0,298,309],[317,0,315,307],[639,8,297,299],[942,0,303,310],
+ [0,317,313,308],[318,310,297,319],[652,310,266,315],[942,312,312,316],
+ [31,630,252,304],[310,630,321,307],[636,627,304,309],[942,627,312,304],
+ [57,937,211,317],[317,937,296,317],[622,943,316,311],[939,940,315,314]
 ]
 const instruments=new Map(features.filter(f=>f.tone).map(f=>[f.x,f.tone]))
 const atlasCache=new Map()
@@ -41,7 +55,7 @@ function sprite(g,id,x,y,size,flip=false){
  const key=id+'-'+size
  let sprite=atlasCache.get(key)
  if(!sprite){
-   const image=id<16?atlas:id<32?outposts:landing
+   const image=id<16?atlas:id<32?outposts:id<48?landing:southern
    if(!image.naturalWidth)return
    const [a,b,w,h]=cuts[id]
    sprite=document.createElement('canvas')
@@ -86,6 +100,7 @@ function surge(g,x,y,r,k){
  }
 }
 function propVisible(p,s){
+ if(s.p.won&&(p.kind===24&&p.x===-106||p.x===-92&&p.y===246))return false
  if(p.kind===15&&s.p.open.some(id=>features[id]?.x===p.x&&features[id]?.y===p.y))return false
  if(below(p)){
    if(p.kind===21&&ore.some((f,i)=>f.x===p.x&&f.y===p.y&&(s.p.gems&(1<<i))))return false
@@ -141,7 +156,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -208,7 +223,7 @@ export class View{
  label(s,a){
    const g=this.g,w=this.canvas.width,h=this.canvas.height
    const dest=waypoint(s,a)
-   if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!mooring(s))return
+   if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!outer(a)&&!mooring(s)&&s.p.visited.some(i=>i>=18))return
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y
    if(Math.abs(dx)<w*.41&&Math.abs(dy)<h*.35)return
    const f=Math.min(w*.42/Math.abs(dx),h*.34/Math.abs(dy))
@@ -254,6 +269,13 @@ export class View{
      return {x,y,kind:'keeper',face:angle({x,y},{x:a.x,y:a.y-46}),id:b.id,move:0}
    }):party(s)
    const items=[],lights=[]
+   seaFloor(this,g,s,team,a)
+   if(s.p.won&&visible(ports[0].landmark,128)){
+     const f=ports[0].landmark
+     pier(g,X(f),Z(f)+16)
+     items.push({kind:63,x:f.x-47,y:f.y+8,size:88,r:0})
+     if(!team.some(b=>b.boat&&D(b,f)<168))items.push({kind:'cutter',empty:true,face:1.79,x:-130,y:328})
+   }
    for(const f of features){
     if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
@@ -276,6 +298,8 @@ export class View{
     }
    }
    drawSurf(g,s,L,T,glow)
+   if(s.storm)rods(g,s,L,T,items,glow,oval)
+   if(s.watch)drawWatch(g,s,L,T,team,items,glow,oval,mark)
    for(let p of props){
      if(!visible(p,p.size)||!propVisible(p,s))continue
      const x=X(p),y=Z(p),r=p.r
@@ -284,23 +308,26 @@ export class View{
      items.push(i>=0&&repaired(s.p,i)?{...p,...projects[i],flip:false}:p)
    }
    for(const b of team){
-    if(!visible(b,45))continue
+    if(!visible(b,b.boat?94:45))continue
     items.push(b)
+    if(b.boat)continue
     if(b.haste)glow(g,X(b),Z(b),23,'78,255,158')
     if(b.ward)oval(g,X(b),Z(b),15,'#fbc974',Y,1.5)
+    if(b.primed){diamond(g,X(b)+13,Z(b)-17,'#ffef8f');glow(g,X(b)+13,Z(b)-17,17)}
     if(b.empower)oval(g,X(b),Z(b),15,'#86fff5',Y,2)
     if(b.dash)glow(g,X(b),Z(b)-6,23,'92,241,233')
     if(!s.finale&&(local.length>1||team.length>1))oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
    }
    if(visible({x:85,y:-21},45))items.push({x:85,y:-21,kind:'smith',face:2.5})
    if(s.finale&&s.p.follows&&D(s.fox,a)<390)items.push({...s.fox,x:a.x+34,y:a.y+41,move:0,face:-2.6,bounce:0,attack:0})
-   else if(!s.finale&&visible(s.fox,32))items.push(s.fox)
+   else if(!s.finale&&!s.fox.aboard&&visible(s.fox,32))items.push(s.fox)
    const ferry=ship(s)
    if(ferry&&visible(ferry,220)){
      rigging(g,s,ferry,L,T,lights)
      items.push(ferry)
    }else if(ferry&&!ferry.docked&&a.zone===6)rigging(g,s,ferry,L,T,lights)
    homecoming(s,a,items)
+   if(s.p.won&&T+h>704)sealScene(s,items,team,visible)
    const currentPin=mooring(s)
    if(currentPin){
      const u=X(currentPin),v=Z(currentPin)
@@ -351,6 +378,45 @@ export class View{
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='rod'){
+      if(team.some(b=>b.y<=p.y&&b.y>p.y-86&&Math.abs(b.x-p.x)<18))g.globalAlpha=.32
+      rodArt(g,p,x,y,t,glow,oval)
+      g.globalAlpha=1
+      continue
+    }
+    if(k==='prism'||k==='heart'){
+      if(team.some(b=>b.y<p.y&&b.y>p.y-85&&Math.abs(b.x-p.x)<22))g.globalAlpha=.42
+      drawPrism(g,s,p,x,y,glow,oval,mark)
+      g.globalAlpha=1
+      continue
+    }
+    if(k==='seal'){
+      const face=Math.atan2(sin(p.face)*Y,cos(p.face))
+      if(!p.swim)oval(g,x,y,13,'#121d3550')
+      drawSeal(g,x,y,t,{...p,face})
+      if(!p.swim&&!p.happy){
+        if(p.flee>0){
+          g.fillStyle='#ffebb1';g.fillRect(x,y-29,2,6);g.fillRect(x,y-21,2,2)
+        }else if(p.trust>=1){
+          diamond(g,x,y-26,colors[p.lead]||'#fff7ad')
+        }else if(p.trust>0){
+          oval(g,x,y+2,21,'#0a26386b',Y,2)
+          g.beginPath()
+          g.ellipse(x,y+2,21,21*Y,0,-Math.PI/2,tau*p.trust-Math.PI/2)
+          g.strokeStyle='#72ffbd';g.lineWidth=2;g.stroke()
+        }else if(s.beach.called>s.t||local.some(a=>D(a,p)<80))mark(g,x,y-26,t,'#ffd66d')
+      }
+      if(p.adult&&s.beach?.pups.some(b=>!b.happy&&b.trust>=1)){
+        glow(g,x,y-14,46,'255,201,73')
+        mark(g,x,y-35,t,'#ffda7c')
+      }
+      continue
+    }
+    if(p.boat||k==='cutter'){
+      drawBoat(g,s,p,x,y,oval)
+      if(team.length>1&&p.boat)labels.push({x,y:y-73,id:p.id})
+      continue
+    }
     if(k==='ferry'){
       if(p.docked&&team.some(b=>Math.abs(b.x-p.x-14)<49&&b.y>p.y-175&&b.y<p.y-65))g.globalAlpha=.42
       drawFerry(g,x,y,t,{facing:-1,docked:p.docked,distress:p.distress})
@@ -386,6 +452,13 @@ export class View{
        }
      }else sprite(g,k,x,y+Math.floor(p.r*.24),r,p.flip)
      g.globalAlpha=1
+     if(k===63){
+       mark(g,x+46,y-30,t,'#ffd462')
+       lights.push([x-15,y-34,34])
+     }
+     if(k===57&&!s.storm||k===53&&!s.watch||k===51&&s.p.seals!==7||k===50&&!known(s.p,0)||k===54&&!known(s.p,1))mark(g,x,y-r-8,t,'#ffd462')
+     if(k===50||k===54)lights.push([x,y-r*.57,37])
+     if(k===56||k===57)lights.push([x,y-r*.44,53,'35,195,253'])
      if(k===35)mark(g,x,y-r-5,t,s.p.works===7?'#b3fffb':'#ffe58e')
      if(k===32)lights.push([x+27,y-47,26])
      if(k===39){
@@ -409,6 +482,15 @@ export class View{
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue
     }
+    if(k==='ray'){
+      const lift=round(p.lift)
+      oval(g,x+3,y,36+lift*.27,'#020b22aa',.41)
+      if(p.charged)glow(g,x,y-lift,62,'111,190,255',.27)
+      aimPoints.push({x:p.x,y:p.y,h:lift+49,r:47})
+      drawRay(g,x,y-lift-10,t,{face:Math.atan2(sin(p.face)*Y,cos(p.face)),move:p.state==='soar'||p.state==='plummet'?1:.25,
+         attack:p.attack,hurt:clamp(p.flash*8,0,1),charged:p.charged,enraged:p.hp<p.max*.42,grounded:p.state==='stun'})
+      continue
+    }
     if(k!=='skiff')oval(g,x,y,k==='maw'?32:k==='warden'?23:k==='siren'?17:10,'#08162999',.39)
     const keeper=k==='keeper'
     if(p.max&&!keeper){
@@ -422,11 +504,13 @@ export class View{
     const pose={face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish}
     const hidden=keeper&&!s.finale&&items.some(b=>{
       if(p===b||b.kind==='keeper'||b.y<p.y)return false
+      if(b.kind==='ray')return Math.abs(b.x-p.x)<47&&(b.y-p.y)*Y-b.lift<37
       const large=b.kind==='warden'||b.kind==='maw'
       const h=b.size||(large?65:36),r=b.size?Math.max(b.r,b.size*.45):large?37:17
       return (b.y-p.y)*Y<h+4&&Math.abs(p.x-b.x)<r+6
     })
     if(hidden)front.push({x,y,opts:{...pose,outline:colors[p.id]}})
+    else if(k==='moth')drawMoth(g,p,x,y,t,glow)
     else drawActor(g,k,x,y-hop,t,pose)
     if(p.fish)fishingLine(g,p,x,y,t,oval)
     if(keeper&&team.length>1){
@@ -435,7 +519,7 @@ export class View{
       labels.push({x,y:top,id:p.id})
     }
     if(!keeper&&p.max&&k!=='warden'&&k!=='maw'&&p.state!=='idle'){
-      const dy=y-(k==='siren'?62:k==='heron'?52:p.elite?46:34)
+      const dy=y-(k==='siren'?62:k==='heron'?52:k==='moth'?43:p.elite?46:34)
       g.fillStyle='#1b0d1a';g.fillRect(x-13,dy,26,4)
       g.fillStyle=p.slow?'#75faff':p.elite?'#ffb43a':'#ff6250';g.fillRect(x-12,dy+1,Math.ceil(p.hp/p.max*24),2)
     }
@@ -452,7 +536,21 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='sever'||f.type==='crash'){
+     if(f.type==='lightning'){
+       skyFlash(g,x,y,t,glow)
+       oval(g,x,y+9,8+49*k,'#cdffff',Y,2)
+     }else if(f.type==='signalHorn'){
+       oval(g,x,y+8,18+k*176,'#edeee0',Y,1.5)
+       for(let i=0;i<9;i++){
+         const d=(k-i*.025)*401
+         if(d<0)break
+         const u=round(x+d*cos(f.face)),v=round(y+d*sin(f.face)*Y-25*sin(k*Math.PI))
+         glow(g,u,v,22,'255,211,98',.53)
+         diamond(g,u,v,'#fff6a5')
+       }
+     }else if(f.type==='canvas'){
+       oval(g,x,y+9,22+k*39,'#acfffd',Y,2)
+     }else if(f.type==='sever'||f.type==='crash'){
        const violet=f.type==='sever'
        glow(g,x,y,37,violet?'210,91,255':'255,175,93',.56)
        for(let j=0;j<16;j++){
@@ -557,7 +655,7 @@ export class View{
      g.fillText('P'+(id+1),x,y)
    }
    for(const m of s.mobs)if(m.state==='stun'&&visible(m,96)){
-     const x=X(m),y=Z(m)-(m.kind==='maw'||m.kind==='warden'||m.kind==='siren'?70:m.kind==='heron'?62:m.elite?55:43)
+     const x=X(m),y=Z(m)-(m.kind==='ray'?45:m.kind==='maw'||m.kind==='warden'||m.kind==='siren'?70:m.kind==='heron'?62:m.elite?55:43)
      for(let j=0;j<3;j++){
        const a=j*tau/3+t*6
        const u=round(x+cos(a)*11),v=round(y+sin(a)*3)
@@ -569,6 +667,8 @@ export class View{
    }
    if(currentPin)pinMarker(g,currentPin,L,T,t)
    for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))
+   seaSky(this,g,s)
+   if(s.storm)stormSky(g,s,L,T)
    lanterns(g,s,this,sprite,glow)
    for(let j=0;j<34;j++){
     const x=round(((j*131+t*9-L*.72)%w+w)%w),y=round(((j*57+sin(j+t)*4-t*4-T*.72)%h+h)%h)

@@ -85,6 +85,7 @@ function chase(s,target,dt,range,speed){
 export function updateFox(s,team,dt,damage,healMax){
  const p=s.p,f=s.fox,t=s.t
  if(!p.follows){
+   f.aboard=false
    if(D(f,den)>80)tuck(s,{...den,face:0})
    if(D(f,den)>17){chase(s,den,dt,14,96);return}
    f.x=den.x+Math.sin(t*.71)*8;f.y=den.y+Math.cos(t*.71)*6
@@ -96,6 +97,11 @@ export function updateFox(s,team,dt,damage,healMax){
  for(let k of ['bounce','recover','cool','attack','heel','hint'])if(f[k]>0)f[k]=Math.max(0,f[k]-dt)
  const lead=s.players[f.owner]||team[0]
  if(!s.players[f.owner])f.owner=lead.id
+ if(lead.boat){
+   Object.assign(f,{aboard:true,x:lead.x,y:lead.y,face:lead.face,move:0})
+   return
+ }
+ if(f.aboard){f.aboard=false;tuck(s,lead)}
  const d=D(f,lead)
  if(d>220||f.blocked>1.2){tuck(s,lead);f.heel=.9;return}
  if(p.trick===2&&f.recover<=0){
@@ -117,7 +123,7 @@ export function updateFox(s,team,dt,damage,healMax){
          f.attack=.32;f.cool=3.2;f.mark=0;f.heel=.5
          event(s,'yip',f)
          damage(s,m,22,angle(f,m),130)
-         if(!['warden','siren','maw'].includes(m.kind)){m.state='stun';m.timer=.76}
+         if(!['warden','siren','maw','ray'].includes(m.kind)){m.state='stun';m.timer=.76}
        }
        return
      }

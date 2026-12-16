@@ -25,7 +25,10 @@ const zones=[
  [0x423334,0xb07735,0x654237,0xc58b52,['#702f26','#ae4b25','#e5751a','#fcaf28']],
  [0x19434a,0x609c74,0x606767,0xb7bd9f,['#225549','#398369','#5bbfa0','#9bd7bf']],
  [0x15283b,0x4e6572,0x343343,0x7d7882,['#26354a','#475469','#62667d','#85858e']],
- [0x1e1536,0x4d3a62,0x373151,0x806181,['#35264c','#503361','#804792','#a67cb2']]
+ [0x1e1536,0x4d3a62,0x373151,0x806181,['#35264c','#503361','#804792','#a67cb2']],
+ [0x956552,0xffe891,0xd79775,0xf8ddb2,['#9e7355','#d78056','#e9ba71','#fdd48e']],
+ [0x5d3737,0xe7bc42,0x624841,0xc49660,['#91422d','#b66a2b','#db9123','#f6d85d']],
+ [0x11162b,0x375274,0x20243c,0x526687,['#162836','#1d384a','#2e566a','#436579']]
 ]
 export function chunk(cx,cy,tide){
  const ox=cx*size,oy=cy*size
@@ -53,6 +56,17 @@ export function chunk(cx,cy,tide){
    let depth=clamp(-d*.022+v*.45-.18,0,1)
    const wave=noise(x,y*6,18)+v*.18
    c=blend(blend(0x31988f,0x155a70,depth*1.7),0x092c50,depth*.92-wave*.28)
+   if(y>630*Y){
+     // Sand shelves, kelp and deep channels make the archipelago legible
+     // even well beyond the coast. Local noise uses world coordinates.
+     const sand=clamp((x+200)/1400,0,1),far=clamp((y/Y-630)/800,0,1)
+     const contour=noise(x,y*2,174)+v*.28
+     c=blend(c,blend(0x104b72,0x1e9e9b,sand),far*(.23+contour*.54))
+     if(contour>.73)c=blend(c,0x67dfbc,(contour-.73)*far*(sand+.12))
+     const night=clamp((y/Y-2340-Math.abs(x)*.36)*.0011,0,1)
+     c=blend(c,0x141638,night*.68)
+     if(d>-97)c=blend(c,blend(0x27a2b0,0x8ffcdc,sand),clamp(1+d/97,0,1)*.49)
+   }
    if(y<-2700*Y)c=blend(c,0x080622,.65)
    if(d>-3||(-d>7&&-d<10&&wave>.59))c=blend(0x55b7bc,0xc8f1dc,grain*.6+wave-.48)
    else if(wave>.94)c=blend(c,0x72d4ce,.28)
@@ -60,7 +74,8 @@ export function chunk(cx,cy,tide){
   }else if(d<11){
    const h=hash(Math.floor((x+y*.25)/6),Math.floor(y/4))
    c=blend(0x1a2f3c,0x647579,h*.55+sm*.5)
-   if(d<2)c=0x182e40
+   if(y>630*Y&&x>470)c=blend(0x749f95,0xffda8e,(d+v*3)/10)
+   else if(d<2)c=0x182e40
    if(d>9)c=blend(c,0xdbbc88,grain*.67)
   }else{
    const z=zone[k],colors=zones[z]
@@ -81,14 +96,14 @@ export function chunk(cx,cy,tide){
    }
    if(d<18)c=blend(c,0xcfa26f,(18-d)*.08)
    if(grain>.965&&p>23&&d>17)details.push(i,j,z,t)
-   if(grain<.006&&p<29)details.push(i,j,5,t)
+   if(grain<.006&&p<29)details.push(i,j,-1,t)
   }
   data[l]=c>>16;data[l+1]=(c>>8)&255;data[l+2]=c&255;data[l+3]=255
  }
  g.putImageData(buf,0,0)
  for(let k=0;k<details.length;k+=4){
    const x=details[k],y=details[k+1],z=details[k+2],t=details[k+3]
-   if(z===5){
+   if(z===-1){
      g.fillStyle='#25183242';g.fillRect(x,y,3,2);g.fillStyle='#ffebaf77';g.fillRect(x,y,2,1)
      continue
    }
@@ -97,7 +112,7 @@ export function chunk(cx,cy,tide){
    g.fillStyle=zones[z][4][clamp(Math.floor(t*3+rand()),0,3)]
    g.fillRect(x,y-h,1,h);g.fillRect(x+1,y-1,2,1);g.fillRect(x+2,y-3,1,2)
    if(rand()>.935){
-     g.fillStyle=['#f9c251','#fa9140','#ebace0','#97f0eb','#52d9ec'][z];g.fillRect(x-1,y-h,3,2)
+     g.fillStyle=['#f9c251','#fa9140','#ebace0','#97f0eb','#52d9ec','#ff714b','#feef99','#33a4ee'][z];g.fillRect(x-1,y-h,3,2)
      g.fillStyle='#fff4cd';g.fillRect(x,y-h,1,1)
    }
  }
