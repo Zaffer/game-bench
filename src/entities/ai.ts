@@ -109,6 +109,22 @@ export function updateEnemiesAI(ctx: CombatContext, dt: number): void {
     if (bleedTick) damageEnemy(ctx, e, 5, 0, 'none', 0, 0, null);
     if (e.hp <= 0) continue;
 
+    // Active Rift Elite Affix periodic arena pressure (Molten ember trail & Frost-Warded chill pulse!)
+    if (e.eliteAffix && e.aiState !== 'staggered') {
+      const prevT = Math.floor((e.animTime - dt) * 10);
+      const curT = Math.floor(e.animTime * 10);
+      if (e.eliteAffix === 'molten' && curT !== prevT && curT % 16 === 0 && (e.aiState === 'approach' || e.aiState === 'flank')) {
+        spawnHazard(ctx.chem, e.x, e.y, 1.1, 'fire', 2.8, e.team);
+      } else if (e.eliteAffix === 'frost_warded' && curT !== prevT && curT % 44 === 0) {
+        const nearP = ctx.players.some((pl) => pl.team !== e.team && pl.state !== 'downed' && dist(e.x, e.y, pl.x, pl.y) < 4.5);
+        if (nearP) {
+          spawnHazard(ctx.chem, e.x, e.y, 2.2, 'frost', 3.0, e.team);
+          spawnBurstParticles(ctx.particles, e.x, e.y, '#8ad8ff', 10, 2.5, true);
+          ctx.audio.playElement('frost', stereoPan(ctx, e.x, e.y));
+        }
+      }
+    }
+
     // Active Dash/Charge sweeping hit detection (noSlide=true for bosses so diagonal Wall-Crash into walls & pillars ALWAYS staggers Vaelen!)
     if (e.aiState === 'attack' && e.attackType === 'charge') {
       e.stateTimer -= dt;
@@ -652,10 +668,10 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     if (isOilLob) {
       // Ash-Slinger lobs pitch-oil jars to prime squad Blaze Detonations for Cinder-Acolytes!
       spawnHazard(ctx.chem, e.telegraphX, e.telegraphY, 2.0, 'oil', 9, e.team);
-      ctx.audio.playElement('water');
+      ctx.audio.playElement('water', stereoPan(ctx, e.telegraphX, e.telegraphY));
       ctx.texts.push({ x: e.telegraphX, y: e.telegraphY - 0.5, text: 'OIL JAR!', color: '#c48f5a', life: 0.75, maxLife: 0.75, scale: 0.92 });
     } else {
-      ctx.audio.playSwing(1.4);
+      ctx.audio.playSwing(1.4, stereoPan(ctx, e.x, e.y));
     }
     ctx.projectiles.push({
       id: `ep_${aiProjSeq++}`,
@@ -682,7 +698,7 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
   if (e.attackType === 'aoe') {
     const el: ElementType =
       e.kind === 'boss_vesper' ? 'fire' : e.kind === 'boss_revenant' ? 'frost' : e.kind === 'boss_matriarch' ? 'oil' : 'fire';
-    ctx.audio.playElement(el === 'frost' ? 'frost' : 'fire');
+    ctx.audio.playElement(el === 'frost' ? 'frost' : 'fire', stereoPan(ctx, e.telegraphX, e.telegraphY));
     spawnHazard(
       ctx.chem,
       e.telegraphX,
@@ -700,7 +716,7 @@ function executeEnemyStrike(ctx: CombatContext, e: EnemyEntity): void {
     return;
   }
 
-  ctx.audio.playSwing(e.attackType === 'heavy' ? 0.72 : 0.95);
+  ctx.audio.playSwing(e.attackType === 'heavy' ? 0.72 : 0.95, stereoPan(ctx, e.x, e.y));
   ctx.slashes.push({
     x: e.x,
     y: e.y,

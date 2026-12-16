@@ -822,8 +822,15 @@ function executeChargedHeavy(ctx: CombatContext, p: PlayerEntity): void {
   const wep = getActiveWeapon(p);
   const upg = ctx.inventory.weaponUpgrades[wep.id] ?? 0;
   const charmDmg = p.charm === 'charm_ember' ? 1.22 : 1.0;
-  const stormPoise = p.charm === 'charm_storm' ? 1.3 : 1.0;
-  const mult = (1 + upg * 0.22) * charmDmg;
+  const isShadowHeavy = (p.shadowChargeTimer ?? 0) > 0;
+  if (isShadowHeavy) {
+    p.shadowChargeTimer = 0;
+    ctx.audio.playFlankCrit(stereoPan(ctx, p.x, p.y));
+    spawnBurstParticles(ctx.particles, p.x, p.y, '#ffe27a', 16, 3.4, true);
+    ctx.texts.push({ x: p.x, y: p.y - 1.1, text: 'SHADOW HEAVY CRIT!', color: '#ffe27a', life: 0.9, maxLife: 0.9, scale: 1.22 });
+  }
+  const stormPoise = (p.charm === 'charm_storm' ? 1.3 : 1.0) * (isShadowHeavy ? 1.35 : 1.0);
+  const mult = (1 + upg * 0.22) * charmDmg * (isShadowHeavy ? 1.45 : 1.0);
   const el: ElementType = p.bladeOil !== 'none' ? p.bladeOil : wep.element;
   const angle = Math.atan2(p.facingY, p.facingX);
   ctx.audio.playHeavyRelease(stereoPan(ctx, p.x, p.y));
@@ -1392,29 +1399,31 @@ export function damageEnemy(
 ): void {
   if (e.hp <= 0 || e.submerged) return;
 
-  // Landmark Puzzle -> Boss Armor / Veil Mechanics (meaningful 0.42x armor + leash anti-cheese!)
+  // Landmark Puzzle -> Boss Armor / Veil Mechanics (strictly Chapter-I open-world bosses, NEVER unbreakable on Rift Echoes!)
   let armorMult = 1.0;
   if (e.isBoss && dist(e.x, e.y, e.homeX, e.homeY) > 17.5) {
     armorMult *= 0.25; // Anti-leash kiting guard while returning to arena!
   }
-  if (e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
+  if (!e.isRift && e.kind === 'boss_matriarch' && ctx.story.millValvesTurned < 3) {
     armorMult *= 0.42;
-  } else if (e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
+  } else if (!e.isRift && e.kind === 'boss_revenant' && ctx.story.barrowBraziersLit < 3) {
     armorMult *= 0.42;
   } else if (e.kind === 'boss_vesper') {
-    const unresolved =
-      (ctx.story.millPurified ? 0 : 1) +
-      (ctx.story.thornwatchReclaimed ? 0 : 1) +
-      (ctx.story.barrowUnlocked ? 0 : 1);
-    if (unresolved > 0) {
-      armorMult = Math.max(0.46, 1 - unresolved * 0.18);
+    if (!e.isRift) {
+      const unresolved =
+        (ctx.story.millPurified ? 0 : 1) +
+        (ctx.story.thornwatchReclaimed ? 0 : 1) +
+        (ctx.story.barrowUnlocked ? 0 : 1);
+      if (unresolved > 0) {
+        armorMult = Math.max(0.46, 1 - unresolved * 0.18);
+      }
     }
     if (e.kilnShieldActive) {
       if (el === 'frost' || el === 'water') {
         e.kilnShieldActive = false;
         armorMult *= 1.45;
         poiseDmg *= 2.4;
-        ctx.audio.playElement('water');
+        ctx.audio.playElement('water', stereoPan(ctx, e.x, e.y));
         spawnBurstParticles(ctx.particles, e.x, e.y, '#96e8ff', 22, 3.8, true);
         ctx.texts.push({ x: e.x, y: e.y - 1.15, text: 'SHIELD QUENCHED!', color: '#96e8ff', life: 1.1, maxLife: 1.1, scale: 1.15 });
       } else {
@@ -1425,6 +1434,21 @@ export function damageEnemy(
     } else if (e.phase === 2 && (el === 'frost' || el === 'water')) {
       armorMult *= 1.25;
       poiseDmg *= 1.6;
+    }
+  }
+  // Real Diablo/Hades Rift Elite Affix combat behaviors!
+  if (e.eliteAffix === 'frost_warded' && el !== 'fire' && e.status.burning <= 0) {
+    armorMult *= 0.7;
+    if (attacker && dist(e.x, e.y, attacker.x, attacker.y) < 2.4) {
+      spawnBurstParticles(ctx.particles, attacker.x, attacker.y, '#8ad8ff', 5, 1.8, true);
+    }
+  } else if (e.eliteAffix === 'storm_linked' && !skipReaction && Math.random() < 0.38) {
+    ctx.audio.playElement('lightning', stereoPan(ctx, e.x, e.y));
+    spawnBurstParticles(ctx.particles, e.x, e.y, '#ffe27a', 9, 2.8, true);
+    for (const pl of ctx.players) {
+      if (pl.team !== e.team && pl.state !== 'downed' && dist(e.x, e.y, pl.x, pl.y) <= 2.9) {
+        damagePlayer(ctx, pl, 10, 'lightning', e);
+      }
     }
   }
 

@@ -698,6 +698,26 @@ export class IsoRenderer {
             this.drawSprite(c, sp, sx + sway, sy);
             this.drawEmissive(em, sp, sx + sway, sy);
           }
+          // Unmistakable glowing golden ancient fissure cracks on Tunic/BotW Breakable Secret Walls!
+          if (pr.tag?.startsWith('secret_wall')) {
+            const pulse = Math.sin(st.time * 4.5 + pr.x) > 0;
+            const crackCol = pulse ? '#fffbe0' : '#ffe27a';
+            c.fillStyle = '#1f151c';
+            c.fillRect(sx - 5, sy - 11, 2, 3);
+            c.fillRect(sx - 3, sy - 9, 3, 2);
+            c.fillRect(sx, sy - 10, 2, 4);
+            c.fillRect(sx + 2, sy - 7, 3, 2);
+            c.fillStyle = crackCol;
+            c.fillRect(sx - 4, sy - 10, 1, 2);
+            c.fillRect(sx - 3, sy - 8, 3, 1);
+            c.fillRect(sx, sy - 9, 1, 3);
+            c.fillRect(sx + 1, sy - 7, 3, 1);
+            em.fillStyle = '#ffe27a';
+            em.fillRect(sx - 4, sy - 10, 1, 2);
+            em.fillRect(sx - 3, sy - 8, 3, 1);
+            em.fillRect(sx, sy - 9, 1, 3);
+            em.fillRect(sx + 1, sy - 7, 3, 1);
+          }
           // Cozy drifting pixel chimney smoke above Oakhaven cottages!
           if (pr.kind === 'cottage') {
             for (let k = 0; k < 3; k++) {
@@ -948,9 +968,9 @@ export class IsoRenderer {
             em.fillRect(sx + poseX - 1, sy + poseY - 28, 3, 3);
           }
 
-          // Crisp Pixel-Stepped In-World Visual Boss Shields (ZERO smooth vector mixels!)
-          const hasSilt = e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
-          const hasVeil = e.kind === 'boss_revenant' && st.story.barrowBraziersLit < 3;
+          // Crisp Pixel-Stepped In-World Visual Boss Shields (Chapter-I open-world bosses ONLY — never unbreakable on Rift Echoes!)
+          const hasSilt = !e.isRift && e.kind === 'boss_matriarch' && st.story.millValvesTurned < 3;
+          const hasVeil = !e.isRift && e.kind === 'boss_revenant' && st.story.barrowBraziersLit < 3;
           const hasKiln = e.kind === 'boss_vesper' && Boolean(e.kilnShieldActive);
           if (hasSilt || hasVeil || hasKiln) {
             const shieldCol = st.colorblindMode
@@ -1168,8 +1188,18 @@ export class IsoRenderer {
     };
 
     if (kind === 'magma') {
-      // Glowing charred volcanic rock rim where molten rivers carve through basalt!
+      // Glowing charred volcanic rock rim + deterministic per-tile dark crust variation (breaks up wallpaper tiling!)
       const glow = Math.sin(time * 4 + tx + ty) > 0 ? '#e85f1c' : '#ab2917';
+      const mh = ((tx * 2654435761) ^ (ty * 2246822519)) >>> 0;
+      if (mh % 3 === 0) {
+        ctx.fillStyle = '#2c2736';
+        ctx.fillRect(isoX + ((mh >> 4) % 9) - 5, isoY + ((mh >> 8) % 5) - 3, 5, 3);
+        ctx.fillStyle = '#1f151c';
+        ctx.fillRect(isoX + ((mh >> 4) % 9) - 4, isoY + ((mh >> 8) % 5) - 2, 3, 2);
+      } else if (mh % 3 === 1) {
+        ctx.fillStyle = '#ffe27a';
+        ctx.fillRect(isoX + ((mh >> 5) % 7) - 3, isoY + ((mh >> 9) % 4) - 2, 3, 1);
+      }
       if (nN !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX + 15, isoY, glow, 3, 2, 2);
       if (nW !== 'magma') drawPixelEdge(isoX, isoY - 7, isoX - 15, isoY, glow, 3, 2, 2);
       if (nS !== 'magma') drawPixelEdge(isoX - 15, isoY, isoX, isoY + 7, '#5e1612', 3, 2, 2);
@@ -1714,13 +1744,15 @@ export class IsoRenderer {
         kiln: 'KILN',
       };
       const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+      const isShortLandscape = !isNarrow && window.innerHeight <= 460;
       const padX = (isNarrow ? 12 : 16) * dpr;
-      const padTop = (isNarrow ? 116 : 20) * dpr;
-      const padBot = (isNarrow ? 228 : 68) * dpr;
+      const padTop = (isNarrow ? 116 : isShortLandscape ? 14 : 20) * dpr;
+      const padBot = (isNarrow ? 228 : isShortLandscape ? 18 : 68) * dpr;
       const rimL = 0;
       const rimR = cw;
       const rimW = cw;
-      const topCenterHalf = (st.hasActiveToast ? 320 : 230) * dpr;
+      const hasTopCenterBanner = Boolean(st.hasActiveToast || st.story.siegeActive || st.enemies.some((e) => e.isBoss && e.hp > 0 && dist(e.x, e.y, st.cameraX, st.cameraY) < 15));
+      const topCenterHalf = (st.hasActiveToast ? 280 : 220) * dpr;
       const topCenterL = cw * 0.5 - topCenterHalf;
       const topCenterR = cw * 0.5 + topCenterHalf;
       const topCenterH = (st.hasActiveToast ? 104 : 88) * dpr;
@@ -1767,22 +1799,31 @@ export class IsoRenderer {
         ctx.textAlign = 'center';
         const tw = ctx.measureText(txt).width + 12 * dpr;
         const th = 18 * dpr;
-        const botClear = (xPos: number) =>
-          !isNarrow && ((xPos >= hudFrameL && xPos <= hudFrameL + 500 * dpr) || (xPos <= hudFrameR && xPos >= hudFrameR - 460 * dpr))
+        const botClear = (xPos: number) => {
+          if (isNarrow) return padBot;
+          if (isShortLandscape) {
+            // On 844x390 Mobile Landscape, stay clear ONLY of bottom-left thumbstick & bottom-right touch arc (center bottom stays cleanly on the rim!)
+            if (xPos < 165 * dpr) return 155 * dpr;
+            if (xPos > cw - 245 * dpr) return 185 * dpr;
+            return 18 * dpr;
+          }
+          return (xPos >= hudFrameL && xPos <= hudFrameL + 500 * dpr) || (xPos <= hudFrameR && xPos >= hudFrameR - 460 * dpr)
             ? 118 * dpr
             : padBot;
+        };
         bx = clamp(bx, rimL + tw * 0.5 + 10 * dpr, rimR - tw * 0.5 - 10 * dpr);
         by = clamp(by, padTop, ch - botClear(bx));
 
-        // Route cleanly around top-left player cards, top-center boss/toast bar & top-right quick buttons!
+        // Route cleanly around top-center toast/boss bar ONLY when one is active, THEN check top-left & top-right HUD boxes!
+        if (!isNarrow && hasTopCenterBanner && bx > topCenterL && bx < topCenterR && by < topCenterH) {
+          bx = bx < cw * 0.5 ? topCenterL - tw * 0.6 : topCenterR + tw * 0.6;
+        }
         if (bx - tw * 0.5 < hudFrameL + topLeftHudW && bx + tw * 0.5 > hudFrameL && by - th * 0.5 < topLeftHudH) {
           by = Math.max(by, topLeftHudH + th * 0.7);
         }
         if (bx + tw * 0.5 > hudFrameR - topRightHudW && bx - tw * 0.5 < hudFrameR && by - th * 0.5 < topRightHudH) {
+          if (isShortLandscape) return; // On compact landscape phones, cleanly suppress instead of floating mid-courtyard!
           by = Math.max(by, topRightHudH + th * 0.7);
-        }
-        if (!isNarrow && bx > topCenterL && bx < topCenterR && by < topCenterH) {
-          bx = bx < cw * 0.5 ? topCenterL - tw * 0.6 : topCenterR + tw * 0.6;
         }
         for (const nb of npcBoxes) {
           if (Math.abs(bx - nb.x) < nb.w * 0.5 + tw * 0.5 + 16 * dpr && Math.abs(by - nb.y) < 42 * dpr) {
@@ -1835,22 +1876,27 @@ export class IsoRenderer {
       }
     }
 
-    // C. Vertically De-Stacked High-DPI Floating Combat Numbers (ZERO text pileups!)
+    // C. Width-Aware Vertically De-Stacked High-DPI Floating Combat Numbers (ZERO wide-banner overlap!)
     ctx.textAlign = 'center';
-    const placedTexts: Array<{ x: number; y: number }> = [];
+    const placedTexts: Array<{ x: number; y: number; w: number }> = [];
     for (const ft of st.texts) {
       const p = worldToIso(ft.x, ft.y);
       const sx = toScreenX(p.x + ox);
       let sy = toScreenY(p.y + oy - 26 - (1 - ft.life / ft.maxLife) * 16);
-      for (const prev of placedTexts) {
-        if (Math.abs(sx - prev.x) < 76 * dpr && Math.abs(sy - prev.y) < 18 * dpr) {
-          sy = prev.y - 19 * dpr;
-        }
-      }
-      placedTexts.push({ x: sx, y: sy });
-      if (sx < -60 || sx > cw + 60 || sy < 48 * dpr || sy > ch + 60) continue;
-      ctx.globalAlpha = clamp((ft.life / ft.maxLife) * 1.4, 0, 1);
       ctx.font = `800 ${Math.round(14 * ft.scale * dpr)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const tw = ctx.measureText(ft.text).width;
+      let tries = 0;
+      while (tries < 6) {
+        const hit = placedTexts.find(
+          (prev) => Math.abs(sx - prev.x) < (tw + prev.w) * 0.5 + 10 * dpr && Math.abs(sy - prev.y) < 18 * dpr
+        );
+        if (!hit) break;
+        sy = hit.y - 19 * dpr;
+        tries++;
+      }
+      placedTexts.push({ x: sx, y: sy, w: tw });
+      if (sx < -80 || sx > cw + 80 || sy < 48 * dpr || sy > ch + 60) continue;
+      ctx.globalAlpha = clamp((ft.life / ft.maxLife) * 1.4, 0, 1);
       ctx.fillStyle = '#120e17';
       ctx.fillText(ft.text, sx + 1.5 * dpr, sy + 1.5 * dpr);
       ctx.fillStyle = ft.color;
@@ -1890,7 +1936,7 @@ function tileSpriteName(kind: TileKind, variant: number, f3: number): string {
     case 'basalt':
       return `tile_basalt_${variant % 4}`;
     case 'magma':
-      return `tile_magma_${f3}`;
+      return `tile_magma_${(f3 + Math.abs(variant)) % 3}`;
     case 'bridge':
       return 'tile_bridge_0';
     default:

@@ -16,6 +16,7 @@ Welcome, agent! **Kindlefell** is a real-time isometric pixel-art action-adventu
 - **Swap Weapon Loadout:** `R` or `Tab`
 - **Drink Hearth Flask (Heal):** `F` or `1`
 - **Pet Hearth-Kin Companion:** `C`
+- **Co-op Quick-Ping Beacon (local + WebRTC):** `G`
 - **Surveyor's Parchment Map:** `M`
 - **Warden Pack / Runes / Upgrades:** `I`
 - **Pause / Menu:** `Escape`
@@ -30,7 +31,7 @@ When the page loads, `window.KINDLEFELL` exposes:
   - `screen`: `'title' | 'playing' | 'modal' | 'ending'`
   - `storyCompleted`: `boolean` (**true once Chapter I is completed!**)
   - `endingChoice`: `'none' | 'rekindle' | 'cinder_crown'`
-  - `biome`, `diegeticHint`, `players`, `activePet`, `inventory`, `story`, `nearbyEnemies`, `nearbyInteractables`, `landmarks`, `fps`, `saveBytes`
+  - `biome`, `diegeticHint`, `players`, `activePet`, `inventory` (includes `hearthLevel`, `unlockedRelics`, `secretsFound`), `story` (includes `activeRiftMutators`), `nearbyEnemies`, `nearbyInteractables`, `landmarks`, `fps`, `saveBytes`
 - `window.KINDLEFELL.startGame()` — Starts/resumes gameplay directly from the Title Screen.
 - `window.KINDLEFELL.setMove(dx, dy)` — Sets screen-space movement vector (`-1..1`).
 - `window.KINDLEFELL.setAim(dx, dy)` — Sets screen-space twin-stick aim vector (`-1..1`; pass `(0, 0)` to release).
@@ -63,4 +64,8 @@ When Chapter I is completed, **three explicit signals** fire simultaneously:
 2. The DOM element `#story-complete-banner` becomes visible (`hidden === false`, `data-story-completed="true"`) displaying **"CHAPTER I COMPLETE — KINDLEFELL"**.
 3. A `CustomEvent('kindlefell:story-complete', { detail: { endingChoice } })` is dispatched on `window`.
 
-Afterward, you can continue seamlessly in the **Endgame** (Ashen Rifts, Endless Siege Waves, Crucible PvP Champions, Grandmaster Sigil-Board, and Apex Hearth-Kin Evolutions).
+Afterward, you can continue seamlessly in the **Endgame**:
+- **Mutated Ashen Rifts** (roguelite Ember Boons, active Rift Mutators, Affixed Elites, and rotating empowered Rift Echo Bosses every 3rd Depth).
+- **Oakhaven Hearthfire Tiers (1 → 3)** & **Boss-Forged Masterwork Relics** (active combat relics dropped by every boss, plus `+4` Masterwork weapon tempering).
+- **Hidden Cracked Ruin Walls** (3 destructible frontier vaults shattered by Charged Heavies or Blaze Detonations).
+- **Endless Dusk-Tide Sieges**, **Crucible PvP Champions** (AI & Online WebRTC), **Grandmaster Sigil-Board** (6/12/18 Mastery Passives + Sudden Death), and **Apex Hearth-Kin Evolutions** (Bronze/Silver/Gold Valley Beast Cups).

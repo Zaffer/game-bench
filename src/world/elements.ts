@@ -9,6 +9,7 @@ import type {
   StatusEffects,
   SurfaceHazard,
   TileKind,
+  WorldProp,
 } from '../entities/types';
 
 export interface ChemistryContext {
@@ -18,10 +19,14 @@ export interface ChemistryContext {
   texts: FloatingText[];
   players: PlayerEntity[];
   enemies: EnemyEntity[];
+  props?: WorldProp[];
   audio: AudioEngine;
+  cameraX?: number;
+  cameraY?: number;
   onCameraShake: (amount: number) => void;
   onHitstop: (sec: number) => void;
   onSpawnDecal?: (x: number, y: number, kind: 'scorch' | 'frost') => void;
+  onSecretBroken?: (x: number, y: number, propId: string) => void;
   damageEnemy: (
     e: EnemyEntity,
     dmg: number,
@@ -91,6 +96,12 @@ function getReactionMult(ctx: ChemistryContext, team: number): number {
   return ctx.players.some((p) => p.team === team && p.charm === 'charm_storm') ? 1.3 : 1.0;
 }
 
+function chemPan(ctx: ChemistryContext, x: number, y: number): number {
+  if (ctx.cameraX === undefined || ctx.cameraY === undefined) return 0;
+  const isoDx = (x - ctx.cameraX) - (y - ctx.cameraY);
+  return Math.max(-0.85, Math.min(0.85, isoDx * 0.085));
+}
+
 export function triggerBlazeExplosion(
   ctx: ChemistryContext,
   x: number,
@@ -102,7 +113,7 @@ export function triggerBlazeExplosion(
   reactionDepth++;
   try {
     const reactMult = getReactionMult(ctx, team);
-    ctx.audio.playElement('explosion');
+    ctx.audio.playElement('explosion', chemPan(ctx, x, y));
     ctx.onCameraShake(9);
     ctx.onHitstop(0.065);
     ctx.onSpawnDecal?.(x, y, 'scorch');
@@ -152,6 +163,16 @@ export function triggerBlazeExplosion(
       if (p.hp <= 0 || p.state === 'downed' || (team !== -1 && p.team === team)) continue;
       if (dist(x, y, p.x, p.y) <= radius) ctx.damagePlayer(p, Math.round(24 * reactMult), 'fire');
     }
+    // Blaze Detonations shatter Cracked Secret Ruin Walls just like Charged Heavies!
+    if (ctx.props && ctx.onSecretBroken) {
+      for (let i = ctx.props.length - 1; i >= 0; i--) {
+        const pr = ctx.props[i];
+        if (pr.tag?.startsWith('secret_wall') && dist(x, y, pr.x, pr.y) <= radius + 0.75) {
+          ctx.props.splice(i, 1);
+          ctx.onSecretBroken(pr.x, pr.y, pr.id);
+        }
+      }
+    }
 
     // Lingering fire patch
     ctx.hazards.push({
@@ -181,7 +202,7 @@ export function triggerArcLightning(
   reactionDepth++;
   try {
     const reactMult = getReactionMult(ctx, team);
-    ctx.audio.playElement('lightning');
+    ctx.audio.playElement('lightning', chemPan(ctx, originX, originY));
     ctx.onCameraShake(5);
     ctx.onHitstop(0.055);
     if (!ctx.texts.some((t) => t.text === 'ARC CONDUCT!' && dist(t.x, t.y, originX, originY) < 4.5 && t.life > 0.45)) {
@@ -239,7 +260,7 @@ export function triggerThermalShatter(ctx: ChemistryContext, e: EnemyEntity): vo
   if (reactionDepth >= 2) return;
   reactionDepth++;
   try {
-    ctx.audio.playElement('frost');
+    ctx.audio.playElement('frost', chemPan(ctx, e.x, e.y));
     ctx.onCameraShake(7);
     ctx.onHitstop(0.075);
     ctx.onSpawnDecal?.(e.x, e.y, 'frost');

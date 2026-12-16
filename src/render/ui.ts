@@ -487,7 +487,8 @@ export class GameUI {
       if (mt) {
         mt.style.color = pw.color;
         const flaskIco = this.miniIcon('loot_potion', '🧪');
-        mt.innerHTML = p.slot > 0 ? `${pw.name} · ${flaskIco}${p.potions}` : `${flaskIco} ${p.potions}/${p.maxPotions}`;
+        const showWepInline = p.slot > 0 || window.innerHeight <= 460;
+        mt.innerHTML = showWepInline ? `${pw.name} · ${flaskIco}${p.potions}/${p.maxPotions}` : `${flaskIco} ${p.potions}/${p.maxPotions}`;
       }
       if (hp) hp.style.width = `${Math.round((p.hp / p.maxHp) * 100)}%`;
       if (stm) stm.style.width = `${Math.round((p.stamina / p.maxStamina) * 100)}%`;
@@ -510,9 +511,9 @@ export class GameUI {
       const hpPct = Math.max(0, Math.round((snap.activeBoss.hp / snap.activeBoss.maxHp) * 100));
       const poisePct = Math.max(0, Math.round((snap.activeBoss.poise / snap.activeBoss.maxPoise) * 100));
       let bossStatusPill = '';
-      if (snap.activeBoss.kind === 'boss_matriarch' && snap.story.millValvesTurned < 3) {
+      if (!snap.activeBoss.isRift && snap.activeBoss.kind === 'boss_matriarch' && snap.story.millValvesTurned < 3) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#a7d962;color:#c9f58c">◆ SILT ARMOR · ${snap.story.millValvesTurned}/3 VALVES</span>`;
-      } else if (snap.activeBoss.kind === 'boss_revenant' && snap.story.barrowBraziersLit < 3) {
+      } else if (!snap.activeBoss.isRift && snap.activeBoss.kind === 'boss_revenant' && snap.story.barrowBraziersLit < 3) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#8ad8ff;color:#c5ecff">❄ SPECTRAL VEIL · ${snap.story.barrowBraziersLit}/3 BRAZIERS</span>`;
       } else if (snap.activeBoss.kind === 'boss_vesper' && snap.activeBoss.kilnShieldActive) {
         bossStatusPill = `<span class="boss-mech-pill" style="border-color:#ff9c2a;color:#ffe27a">★ OVERHEATED SHIELD · COOL WITH FROST/WATER</span>`;
@@ -1809,6 +1810,8 @@ export class GameUI {
       const builtDefs = snap.defenseNodes.filter((n) => n.kind).length;
       if (builtDefs > 0) deeds.push(`🏰 Fortified Oakhaven’s approaches with ${builtDefs} frontier defense post${builtDefs === 1 ? '' : 's'}.`);
       if ((snap.inventory.hearthLevel ?? 1) >= 2) deeds.push(`🔥 Kindled Oakhaven’s Hearthfire to Tier ${snap.inventory.hearthLevel}.`);
+      const secretsFound = (snap.inventory.discoveries ?? []).filter((d) => d.startsWith('secret_wall')).length;
+      if (secretsFound > 0) deeds.push(`🗺 Shattered ${secretsFound}/3 hidden frontier vault wall${secretsFound === 1 ? '' : 's'}.`);
       if (snap.story.riftDepth > 0) deeds.push(`🌀 Pierced the Ashen Rift to Depth ${snap.story.riftDepth}.`);
       const rescued = snap.pets.filter((pt) => pt.unlocked && (pt.species === 'owl' || pt.species === 'pup'));
       if (rescued.length > 0) deeds.push(`🐾 Rescued frontier Hearth-Kin (${rescued.map((p) => p.name).join(' & ')}) now call Oakhaven home.`);
@@ -1908,7 +1911,7 @@ export class GameUI {
         <div class="item-card" style="padding:8px 10px">
           <div class="item-title">Controls Quick-Reference (Keyboard · Controller · Couch Co-op)</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;font-size:10.5px;color:#dfd6e6;font-family:var(--font-mono)">
-            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Shift+LMB/L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet</div>
+            <div><b style="color:var(--gold)">P1 Keyboard:</b> WASD Move · LMB/J Combo · Shift+LMB/L Heavy · Space Dash · RMB/K Parry · Q Skill · R Swap · F Flask · E Act · C Pet · G Ping</div>
             <div><b style="color:var(--gold)">Controller:</b> LS Move · RS Aim · X Combo · RT Heavy · B Dash · LB Parry · Y Skill · RB Swap · LT Flask · A Act · R3 Pet · Start Drop-In</div>
             <div><b style="color:var(--gold)">P2 Split-KB:</b> Arrows Move · / Attack · R-Shift Dash · . Parry · , Skill · ' Swap · Enter Act (or plug in any USB/Bluetooth gamepad!)</div>
           </div>

@@ -34,6 +34,9 @@ export interface AgentObservation {
     cards: number;
     weapons: WeaponId[];
     runes: string[];
+    hearthLevel?: number;
+    unlockedRelics?: string[];
+    secretsFound?: number;
   };
   story: {
     millPurified: boolean;
@@ -46,6 +49,7 @@ export interface AgentObservation {
     vesperDefeated: boolean;
     storyCompleted: boolean;
     endingChoice: string;
+    activeRiftMutators?: string[];
   };
   nearbyEnemies: Array<{
     id: string;

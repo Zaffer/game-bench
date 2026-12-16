@@ -742,6 +742,20 @@ export class AudioEngine {
     this.playTone(880, 1320, 0.15, 'sine', 0.14, 0.06);
   }
 
+  playRelicForge(): void {
+    // Deep heroic anvil-bell triad for Boss-Forged Masterwork Relics!
+    this.playTone(220, 219, 0.45, 'sawtooth', 0.14);
+    this.playTone(440, 442, 0.42, 'triangle', 0.22, 0.05);
+    this.playTone(659.25, 661, 0.48, 'sine', 0.2, 0.12);
+    this.playTone(880, 882, 0.55, 'triangle', 0.18, 0.2);
+  }
+
+  playSecretJingle(): void {
+    // Cryptic Zelda-inspired ascending mystery discovery chime for shattered Secret Vaults!
+    const notes = [392.0, 369.99, 311.13, 220.0, 207.65, 329.63, 415.3, 523.25];
+    notes.forEach((f, i) => this.playTone(f, f * 1.005, 0.2, 'triangle', 0.18, i * 0.075));
+  }
+
   playElement(el: 'fire' | 'lightning' | 'frost' | 'water' | 'explosion', pan = 0): void {
     if (el === 'explosion' || el === 'fire') {
       this.playTone(110, 32, 0.34, 'sawtooth', 0.35, 0, pan);

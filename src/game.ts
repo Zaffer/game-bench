@@ -645,9 +645,8 @@ export class KindlefellGame {
             this.inventory.unlockedCharms.push(id);
           }
           p.charm = id;
-          p.maxHp = id === 'charm_oak' ? 165 : 120;
+          this.recomputePlayerDerivedStats(p, false);
           p.hp = Math.min(p.maxHp, p.hp + 30);
-          p.maxPotions = id === 'charm_oak' ? 4 : 3;
           p.potions = p.maxPotions;
           this.audio.playQuestChime();
           this.showToast(`${p.name} equipped ${def.name}!`);
@@ -659,7 +658,8 @@ export class KindlefellGame {
           const owned = this.inventory.unlockedRelics ?? [];
           if (!owned.includes(id)) return;
           p.relic = p.relic === id ? null : id;
-          this.audio.playQuestChime();
+          if (p.relic) this.audio.playRelicForge();
+          else this.audio.playUiClick();
           this.showToast(p.relic ? `Equipped Boss Relic: ${BOSS_RELICS[id].name}!` : 'Unequipped Boss Relic.');
           this.ui.invalidateModal();
           this.saveNow(true);
@@ -681,12 +681,7 @@ export class KindlefellGame {
           this.inventory.embers -= next.embers;
           this.inventory.hearthLevel = next.level;
           for (const pl of this.players) {
-            const baseHp = (pl.charm === 'charm_oak' ? 165 : 120) + (next.level >= 3 ? 20 : 0);
-            const basePot = (pl.charm === 'charm_oak' ? 4 : 3) + (next.level - 1);
-            pl.maxHp = Math.max(pl.maxHp, baseHp);
-            pl.hp = pl.maxHp;
-            pl.maxPotions = Math.max(pl.maxPotions, basePot);
-            pl.potions = pl.maxPotions;
+            this.recomputePlayerDerivedStats(pl, true);
           }
           this.audio.playQuestChime();
           spawnBurstParticles(this.particles, 64, 64, '#ffe27a', 32, 3.8, true);
@@ -952,16 +947,8 @@ export class KindlefellGame {
         launchRift: () => this.launchAshenRift(),
         pickRiftBoon: (boonId) => {
           if (!this.activeRiftBoons.includes(boonId)) this.activeRiftBoons.push(boonId);
-          if (boonId === 'boon_iron_heart') {
-            for (const pl of this.players) {
-              pl.maxHp += 30;
-              pl.hp = pl.maxHp;
-            }
-          } else if (boonId === 'boon_hearth_flask') {
-            for (const pl of this.players) {
-              pl.maxPotions += 1;
-              pl.potions = pl.maxPotions;
-            }
+          if (boonId === 'boon_iron_heart' || boonId === 'boon_hearth_flask') {
+            for (const pl of this.players) this.recomputePlayerDerivedStats(pl, true);
           } else if (boonId === 'boon_ember_surge') {
             for (const pl of this.players) pl.energy = 100;
           } else if (boonId === 'boon_frost_oil') {
@@ -1067,27 +1054,27 @@ export class KindlefellGame {
   }
 
   private applySave(s: SaveFileV1): void {
+    this.inventory = { ...this.createInitialInventory(), ...s.inventory };
+    this.story = { ...createInitialStory(), ...s.story };
+    if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
+    this.activeRiftBoons = s.activeRiftBoons ?? [];
+    this.activeRiftMutators = s.activeRiftMutators ?? [];
+    this.pendingRiftDraft = s.pendingRiftDraft ?? null;
+    this.dayPhase = s.dayPhase ?? 0.28;
+
     const p0 = this.players[0];
     p0.x = clamp(s.player.x, 5, WORLD_SIZE - 5);
     p0.y = clamp(s.player.y, 5, WORLD_SIZE - 5);
     p0.charm = s.player.charm ?? null;
     p0.relic = s.player.relic ?? null;
-    const hl = Math.max(1, Math.min(3, s.inventory?.hearthLevel ?? 1));
-    // Restore charm + Hearthfire Tier stat modifiers BEFORE clamping saved HP & Potions!
-    p0.maxHp = (p0.charm === 'charm_oak' ? 165 : 120) + (hl >= 3 ? 20 : 0);
-    p0.maxPotions = (p0.charm === 'charm_oak' ? 4 : 3) + (hl - 1);
+    // Canonical derived stats (Charm + Hearthfire Tier + Rift Boons) BEFORE clamping saved HP & Potions!
+    this.recomputePlayerDerivedStats(p0, false);
     p0.hp = clamp(s.player.hp, 20, p0.maxHp);
     p0.potions = clamp(s.player.potions, 0, p0.maxPotions);
     p0.loadout = s.player.loadout;
     p0.runes = s.player.runes;
     p0.kills = s.player.kills;
     this.savedExtraPlayers = s.extraPlayers ?? [];
-    this.inventory = { ...this.createInitialInventory(), ...s.inventory };
-    this.story = { ...createInitialStory(), ...s.story };
-    if (s.cardDeck && s.cardDeck.length > 0) this.cardDeck = s.cardDeck;
-    this.activeRiftBoons = s.activeRiftBoons ?? [];
-    this.pendingRiftDraft = s.pendingRiftDraft ?? null;
-    this.dayPhase = s.dayPhase ?? 0.28;
 
     for (const sp of s.pets) {
       const pet = this.pets.find((x) => x.id === sp.id);
@@ -1118,8 +1105,13 @@ export class KindlefellGame {
         const pr = this.world.props[idx];
         pr.activated = true;
         if (pr.kind === 'brazier_off') pr.kind = 'brazier_on';
-        // Permanently remove already-opened chests & freed pet cages on reload (ZERO infinite respawn exploit!)
-        if (pr.interactable === 'chest' || pr.interactable === 'rescue_owl' || pr.interactable === 'rescue_pup') {
+        // Permanently remove already-opened chests, freed pet cages & shattered secret walls on reload (ZERO infinite respawn exploit!)
+        if (
+          pr.interactable === 'chest' ||
+          pr.interactable === 'rescue_owl' ||
+          pr.interactable === 'rescue_pup' ||
+          pr.tag?.startsWith('secret_wall')
+        ) {
           this.world.props.splice(idx, 1);
         }
       }
@@ -1252,6 +1244,21 @@ export class KindlefellGame {
     this.cameraY = ay / this.players.length;
   }
 
+  private recomputePlayerDerivedStats(pl: PlayerEntity, refillToCap = false): void {
+    const hl = Math.max(1, Math.min(3, this.inventory.hearthLevel ?? 1));
+    const hasIronHeart = !this.pvp.active && this.activeRiftBoons.includes('boon_iron_heart');
+    const hasExtraFlask = !this.pvp.active && this.activeRiftBoons.includes('boon_hearth_flask');
+    pl.maxHp = (pl.charm === 'charm_oak' ? 165 : 120) + (hl >= 3 ? 20 : 0) + (hasIronHeart ? 30 : 0);
+    pl.maxPotions = (pl.charm === 'charm_oak' ? 4 : 3) + (hl - 1) + (hasExtraFlask ? 1 : 0);
+    if (refillToCap) {
+      pl.hp = pl.maxHp;
+      pl.potions = pl.maxPotions;
+    } else {
+      pl.hp = Math.min(pl.maxHp, pl.hp);
+      pl.potions = Math.min(pl.maxPotions, pl.potions);
+    }
+  }
+
   addLocalCoopPlayer(): void {
     if (this.players.length >= 4) {
       this.showToast('Max 4 Wardens active!');
@@ -1265,16 +1272,12 @@ export class KindlefellGame {
       np.loadout = savedExtra.loadout;
       np.runes = savedExtra.runes;
       np.charm = savedExtra.charm;
-      if (np.charm === 'charm_oak') {
-        np.maxHp = 165;
-        np.hp = 165;
-        np.maxPotions = 4;
-        np.potions = 4;
-      }
+      np.relic = savedExtra.relic ?? null;
     } else {
       np.loadout = slot === 1 ? ['emberknives', 'stormsling'] : slot === 2 ? ['halberd', 'ashblade'] : ['stormsling', 'ashblade'];
       np.runes = ['frost_aegis'];
     }
+    this.recomputePlayerDerivedStats(np, true);
     this.players.push(np);
     if (slot === 1 && this.input.connectedGamepads < 2) {
       this.settings.p2KeyboardSplit = true;
@@ -1319,9 +1322,13 @@ export class KindlefellGame {
       texts: this.texts,
       players: this.players,
       enemies: this.world.enemies,
+      props: this.world.props,
       audio: this.audio,
+      cameraX: this.cameraX,
+      cameraY: this.cameraY,
       onCameraShake: (a) => (this.shakeMag = Math.max(this.shakeMag, a)),
       onHitstop: (s) => this.clock.triggerHitstop(s),
+      onSecretBroken: (x, y, propId) => combat.onSecretBroken?.(x, y, propId),
       onSpawnDecal: (x, y, kind) => {
         this.decals.push({ x, y, kind, life: 14, maxLife: 14 });
         if (this.decals.length > 24) this.decals.shift();
@@ -1378,8 +1385,9 @@ export class KindlefellGame {
       onSecretBroken: (x, y, propId) => {
         this.activatedPropIds.add(propId);
         this.removedPropIds.push(propId);
+        if (!this.inventory.discoveries.includes(propId)) this.inventory.discoveries.push(propId);
         this.navGrid = buildNavGrid(this.world.tiles, this.world.props, this.world.defenseNodes);
-        this.audio.playQuestChime();
+        this.audio.playSecretJingle();
         this.shakeMag = Math.max(this.shakeMag, 7);
         spawnBurstParticles(this.particles, x, y, '#ffe27a', 24, 3.4, true);
         const rarePool = SIGIL_CARDS.filter((c) => c.tier >= 2 && c.tier <= 3);
@@ -2305,6 +2313,7 @@ export class KindlefellGame {
       if (!this.inventory.unlockedRelics.includes(droppedRelic)) {
         this.inventory.unlockedRelics.push(droppedRelic);
         if (!this.players[0].relic) this.players[0].relic = droppedRelic;
+        this.audio.playRelicForge();
         this.showToast(`★ BOSS RELIC FORGED: ${BOSS_RELICS[droppedRelic].name}! Check Bram’s Forge!`);
       }
     }
@@ -2945,11 +2954,21 @@ export class KindlefellGame {
         out.moveY = out.aimX;
         out.dashBuffer = 0.12;
       } else if (bestD > desiredRange + 0.35) {
-        // Real A* Pathfinding around palisades/walls so AI partner enters Thornwatch & boss arenas cleanly!
+        // Real A* Pathfinding around palisades/walls/moats (4-sample raycast!) so AI partner enters Thornwatch & boss arenas cleanly!
         let stepX = nearest.x;
         let stepY = nearest.y;
-        const midTile = this.world.tiles[Math.floor((p.y + nearest.y) * 0.5) * WORLD_SIZE + Math.floor((p.x + nearest.x) * 0.5)];
-        const blockedDirect = midTile === 'wall' || midTile === 'palisade' || bestD > 5.0;
+        let blockedDirect = bestD > 5.0;
+        if (!blockedDirect) {
+          for (const t of [0.2, 0.4, 0.6, 0.8]) {
+            const sxTile = Math.floor(p.x + (nearest.x - p.x) * t);
+            const syTile = Math.floor(p.y + (nearest.y - p.y) * t);
+            const sampleTile = this.world.tiles[syTile * WORLD_SIZE + sxTile];
+            if (sampleTile === 'wall' || sampleTile === 'palisade' || sampleTile === 'water' || sampleTile === 'magma') {
+              blockedDirect = true;
+              break;
+            }
+          }
+        }
         if (blockedDirect) {
           let cache = this.aiPartnerPaths.get(p.slot);
           if (!cache || cache.timer <= 0 || cache.path.length === 0) {
@@ -3054,12 +3073,13 @@ export class KindlefellGame {
         const woundedPlayer = this.players.find((pl) => pl.state !== 'downed' && pl.hp < pl.maxHp && dist(npc.x, npc.y, pl.x, pl.y) <= 7.5);
         if (nearbyRaider || woundedPlayer) {
           this.npcSiegeCooldowns.set(npc.id, 4.4);
+          const npcMult = 1 + Math.max(0, (this.inventory.hearthLevel ?? 1) - 1) * 0.35;
           if (woundedPlayer) {
-            woundedPlayer.hp = Math.min(woundedPlayer.maxHp, woundedPlayer.hp + 12);
+            woundedPlayer.hp = Math.min(woundedPlayer.maxHp, woundedPlayer.hp + Math.round(12 * npcMult));
             spawnBurstParticles(this.particles, woundedPlayer.x, woundedPlayer.y, '#ffe27a', 8, 1.6, true);
           }
           if (nearbyRaider) {
-            nearbyRaider.status.frosted = Math.max(nearbyRaider.status.frosted, 2.5);
+            nearbyRaider.status.frosted = Math.max(nearbyRaider.status.frosted, 2.5 * npcMult);
             spawnBurstParticles(this.particles, nearbyRaider.x, nearbyRaider.y, '#96e8ff', 8, 1.6, true);
           }
         }
@@ -3441,8 +3461,11 @@ export class KindlefellGame {
             cards: new Set(this.inventory.collectedCards).size,
             weapons: this.inventory.unlockedWeapons,
             runes: this.inventory.unlockedRunes,
+            hearthLevel: this.inventory.hearthLevel ?? 1,
+            unlockedRelics: this.inventory.unlockedRelics ?? [],
+            secretsFound: (this.inventory.discoveries ?? []).filter((d) => d.startsWith('secret_wall')).length,
           },
-          story: { ...this.story },
+          story: { ...this.story, activeRiftMutators: [...this.activeRiftMutators] },
           nearbyEnemies: this.world.enemies
             .filter((e) => e.hp > 0 && dist(p0.x, p0.y, e.x, e.y) < 18)
             .map((e) => ({

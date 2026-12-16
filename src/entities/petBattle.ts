@@ -224,7 +224,7 @@ export function executePetBattleMove(
   move: PetMoveKind,
   benchPets: PetEntity[] = []
 ): { embersEarned: number } {
-  if (battle.finished) return { embersEarned: 0 };
+  if (battle.finished || battle.awaitingForcedSwitch || battle.awaitingNextBout) return { embersEarned: 0 };
   battle.petGuarding = move === 'guard';
   const r = battle.rival;
   const lines: string[] = [];
