@@ -19,7 +19,7 @@ export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
- return {version:1,relics:0,equipped:{},seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
+ return {version:1,relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
@@ -30,7 +30,7 @@ export const maxHeal=p=>3+p.coat
 export const party=s=>s.players.filter(Boolean)
 export function player(id,p,at={x:0,y:26}){
  return {id,x:at.x,y:at.y,kind:'keeper',hp:maxHP(p),vials:maxHeal(p),mp:100,face:Math.PI/2,
-  ward:0,haste:0,flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:at.zone||0,fish:null,...(at.boat?{boat:true,vx:0,vy:0,boost:0,course:at.course,face:at.face}:{})}
+  ward:p.guards?.[id]||0,haste:0,flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:at.zone||0,fish:null,...(at.boat?{boat:true,vx:0,vy:0,boost:0,course:at.course,face:at.face}:{})}
 }
 export function create(p=fresh()){
  loadMine(p)
@@ -112,6 +112,7 @@ export function objective(s,a=s.players[0]){
  if(outer(a))return sailTask(s.p,a)
  const p=s.p
  const pin=mooring(s)
+ if(pin&&s.mobs.some(m=>m.locked&&m.state==='haul'))return 'Edda pulls the '+pin.label+' chain taut'
  if(pin)return 'Strike the '+pin.label+' pin or counter Edda'
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Cast off west of the pier'
  if(s.trial)return 'Break the Warden’s hold'
@@ -147,6 +148,12 @@ export function waypoint(s,a){
  if(p.west||s.east)return features[4]
  if(p.east||s.west)return features[3]
  return features[a.x>0?4:3]
+}
+// Guard is paid for in fish or flasks. Save the remaining amount per
+// keeper whenever it changes, including hits that absorb the last point.
+function protect(p,a,n){
+ a.ward=n
+ p.guards[a.id]=n
 }
 function restore(s,a){
  a.hp=maxHP(s.p);a.mp=100;a.vials=maxHeal(s.p);a.down=0;a.inv=2
@@ -231,7 +238,7 @@ export function action(s,a,cmd){
  if(cmd==='meal'&&p.fish>0){p.fish--
   for(let b of party(s)){
    restore(s,b)
-   if(repaired(p,0))b.ward=32
+   if(repaired(p,0))protect(p,b,32)
   }
   emit(s,'heal',a);return}
  if(cmd!=='use'){
@@ -417,7 +424,7 @@ function hurt(s,a,n){
  }
  if(a.ward){
    const absorbed=Math.min(n,a.ward)
-   a.ward-=absorbed;n-=absorbed
+   protect(s.p,a,a.ward-absorbed);n-=absorbed
    if(!n){a.inv=.62;emit(s,'block',a);return}
  }
  a.hp=Math.max(0,a.hp-n);a.flash=.22;a.inv=.62;a.fish=null
@@ -461,7 +468,10 @@ function strike(s,a){
  }
  if(a.precise)attackChime(s,a,46)
  const pin=mooring(s)
- if(pin&&D(a,pin)<=52)release(s,s.mobs.find(m=>m.kind==='warden'),pin)
+ if(pin&&D(a,pin)<=52){
+   const warden=s.mobs.find(m=>m.kind==='warden')
+   if(warden.state!=='haul')release(s,warden,pin)
+ }
  for(const m of s.mobs){
   if(!active(s,m)||m.hp<=0||m.state==='submerge')continue
   const d=D(a,m),dir=angle(a,m)
@@ -532,7 +542,7 @@ function playerStep(s,a,i,dt){
    a.hp=Math.min(maxHP(p),a.hp+52+(p.gems&1?10:0));a.vials--;a.drink=healTime;emit(s,'heal',a)
    if(wears(p,a.id,'lagoon')&&!s.preview){
      for(const b of party(s))if(!b.down&&D(b,a)<155){
-       b.ward=Math.max(20,b.ward)
+       protect(p,b,Math.max(20,b.ward))
        if(b!==a)emit(s,'heal',b)
      }
    }

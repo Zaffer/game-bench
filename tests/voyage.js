@@ -17,7 +17,9 @@ async ({stages=['reef','keepsakes','bluff'],seat=0})=>{
    const buttons=[...document.querySelectorAll('#modal button')]
    const b=buttons.find(b=>b.textContent.includes(label))
    if(!b)throw Error('No '+label+' on '+state().screen)
-   b.click();await delay(210)
+   if(window.padDriver)await window.padDriver.choose(b)
+   else b.click()
+   await delay(210)
  }
  function keys(a,dest){
    const dx=dest.x-a.x,dy=dest.y-a.y,list=[]

@@ -4,6 +4,10 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 
 class Static(SimpleHTTPRequestHandler):
+ # A navigation or closing page cancels downloads midstream.
+ def copyfile(self,*args):
+  try:super().copyfile(*args)
+  except (ConnectionResetError,BrokenPipeError):pass
  def log_message(self,*args):pass
 
 def serve(directory):

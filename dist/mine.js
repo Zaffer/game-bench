@@ -92,7 +92,14 @@ export function interact(s,a,f,spawn){
    message(s,f,choice?'Moonstone · The crew recovers lantern charge faster':'Sunstone · The crew restores 10 more health per flask')
  }else if(f.type==='pool'&&!s.angler&&!p.prism){
    s.angler=true
-   spawn(s,'m',0,-4675,17,'angler')
+   // Bring up the shell away from the bait and the party, leaving a
+   // clear route around the flank and a moment to read the breach.
+   const best=[[-122,-4668],[122,-4668],[0,-4612],[-109,-4794],[109,-4794]]
+     .map(([x,y])=>({x,y,room:Math.min(...s.players.filter(Boolean).map(b=>D(b,{x,y})))}))
+     .filter(v=>D(a,v)<220&&walkable(v.x,v.y,2,26))
+     .sort((a,b)=>b.room-a.room)[0]
+   const m=spawn(s,'m',best.x,best.y,17,'angler')
+   Object.assign(m,{state:'submerge',timer:1.12,total:1.12,landX:m.x,landY:m.y,face:angle(m,a)})
    message(s,a,'Get behind its shell or dodge the bite to stun it!')
    fx(s,'thunder',a)
  }

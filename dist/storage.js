@@ -43,6 +43,7 @@ export function restoreProgress(raw){
  p.follows=!!p.pip&&raw.follows===true
  p.rune=count(raw.rune,2)
  p.works=count(raw.works,7)
+ for(let i=0;i<4;i++)p.guards[i]=count(raw.guards?.[i],32)
  p.tow=count(raw.tow,3)
  for(let i=0;i<4;i++)if(count(raw.tea?.[i],2))p.tea[i]=raw.tea[i]
  p.charms={}

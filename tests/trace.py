@@ -6,6 +6,7 @@ args.add_argument('--cpu',type=float,default=1)
 args.add_argument('--width',type=int,default=1280)
 args.add_argument('--height',type=int,default=720)
 args.add_argument('--cave',action='store_true')
+args.add_argument('--sea',action='store_true')
 args.add_argument('--rope',action='store_true')
 args.add_argument('--echoes',type=int,default=0)
 args.add_argument('--cycles',type=int,default=1)
@@ -13,9 +14,11 @@ args.add_argument('--continuous',action='store_true')
 args.add_argument('--label',default='profile')
 opt=args.parse_args()
 page=connect(opt.width,opt.height,False,True)
+page.on('console',lambda m:print(m.text.split('{')[0],json.loads(m.text[m.text.index('{'):])['clock'],flush=True) if m.text.startswith(('Pilot','Sea')) else None)
 cdp=page.context.new_cdp_session(page)
 if opt.cpu>1:cdp.send('Emulation.setCPUThrottlingRate',dict(rate=opt.cpu))
 pilot=Path(__file__).with_name('pilot.js').read_text()
+voyage=Path(__file__).with_name('voyage.js').read_text()
 def monitor():
  page.evaluate("""()=>{
  if(window.samples){window.samples.length=window.delays.length=0;return}
@@ -31,7 +34,7 @@ def monitor():
    before=performance.now()
    let x=s.players[0].x,y=s.players[0].y
    const moved=Math.hypot(x-old.x,y-old.y)
-   const event=!last?'first':tide!==s.p.tide?'tide':moved>200?'travel':s.trial?'warden':s.angler?'angler':s.west?'watch':s.mobs.some(m=>m.state!=='idle')?'combat':moved>0?'walk':'idle'
+   const event=!last?'first':tide!==s.p.tide?'tide':moved>200?'travel':s.storm?'ray':s.watch?'moths':s.players[0].boat?'sailing':s.beach?'reef':s.trial?'warden':s.angler?'angler':s.west?'watch':s.mobs.some(m=>m.state!=='idle')?'combat':moved>0?'walk':'idle'
    draw(s,ids,dt,opt)
    const done=performance.now()
    if(last)records.push([Math.round(s.t*100)/100,+((done-before).toFixed(2)),Math.round((before-last)*10)/10,event,Math.round(x),Math.round(y)])
@@ -73,6 +76,10 @@ for i in range(opt.cycles):
   result=page.evaluate(pilot,dict(eastFirst=bool(i%2),cave=opt.cave,rope=opt.rope,echoes=opt.echoes))
   print('Chapter complete',i+1,result['clock'],flush=True)
   assert result['mainStoryComplete']
+  if opt.sea:
+   result=page.evaluate(voyage,dict(stages=['reef','keepsakes','bluff','tempest']))
+   assert result['mainStoryComplete']
+   print('All islands',result['clock'],flush=True)
  finally:report(i)
  if i+1<opt.cycles:
   if opt.continuous:

@@ -9,6 +9,9 @@ function fight(num,gear,style){
  assert.ok(s.angler)
  let damage=0,parries=0,bites=0,blocks=0
  const angler=s.mobs.find(m=>m.kind==='maw')
+ assert.equal(angler.state,'submerge')
+ assert.ok(angler.timer>=1)
+ assert.ok(s.players.every(a=>D(angler,a)>90))
  while(s.t<110&&s.angler){
    const inputs=s.players.map((a,i)=>{
     const dist=D(a,angler),dir=angle(a,angler)
@@ -34,5 +37,6 @@ function fight(num,gear,style){
 for(const style of [0,1,2,3,4]){
  const rows=[]
  for(let num of [1,2,4])for(let gear of [1,2,3])rows.push(fight(num,gear,style))
+ assert.equal(rows.filter(r=>r.win).length,style<2?0:9)
  console.log(['Stationary','Pursuit','Dodge','Counter','Circle'][style],rows.filter(r=>r.win).length,'/ 9',rows.map(r=>(r.win?'':'L')+r.secs).join(' '))
 }

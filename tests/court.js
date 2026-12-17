@@ -26,3 +26,24 @@ for(const style of ['mash','follow','cut','counter']){
  }
 }
 console.log('Wall gaps, pin visibility, active and stationary play with 1 and 4 keepers passed')
+
+// Neither release can be triggered by the previous swing while the links
+// are still being hauled. Keep a player on the pin, holding attack.
+import {create,action,tick,fresh,player,mooring} from '../dist/sim.js'
+assert(D(pins[0].foot,pins[1])>145)
+for(const freed of [0,1]){
+ const s=create({...fresh(),west:true,east:true,tide:2})
+ s.players[0]=player(0,s.p,{x:0,y:-1464})
+ action(s,s.players[0],'use')
+ const boss=s.mobs.find(m=>m.kind==='warden')
+ boss.freed=freed
+ const pin=pins[freed]
+ takeStrain(s,boss,pin)
+ Object.assign(s.players[0],{x:pin.x,y:pin.y})
+ for(let j=0;j<112;j++){
+   tick(s,[{hit:true}],1/120)
+   assert.equal(mooring(s),pin)
+ }
+ for(let j=0;j<75;j++)tick(s,[{hit:true}],1/120)
+ assert.equal(boss.freed,freed+1)
+}

@@ -20,14 +20,34 @@ import {party,tones,colors,active,target,waypoint,mooring,runeOf} from './sim.js
 import {fishingLine,drawFish} from './fishing.js'
 import {terrain,forecast} from './terrain.js'
 
-const atlas=new Image()
-atlas.src='./harbour.png'
-const outposts=new Image()
-outposts.src='./outposts.png'
-const landing=new Image()
-landing.src='./landfall.png'
-const southern=new Image()
-southern.src='./southern.png'
+const sheets=[]
+// Drawing even a tiny piece of a compressed sheet can stall the first
+// interactive frame. Decode off-thread, then size the harbour in idle time.
+async function prepare(index,file){
+ const url='./'+file+'.png'
+ try{
+   const response=await fetch(url)
+   sheets[index]=await createImageBitmap(await response.blob())
+ }catch{
+   const img=new Image()
+   img.src=url
+   try{await img.decode()}catch{return}
+   sheets[index]=img
+ }
+ const pieces=[{kind:63,size:88},{kind:31,size:31},...projects,
+   ...props.filter(p=>Math.abs(p.x)<350&&Math.abs(p.y)<370)]
+   .filter(p=>p.kind>>4===index)
+ function batch(deadline){
+   do{
+     const p=pieces.pop()
+     cachedSprite(p.kind,p.size)
+   }while(pieces.length&&deadline?.timeRemaining()>4)
+   if(pieces.length)idle(batch)
+ }
+ const idle=fn=>window.requestIdleCallback?window.requestIdleCallback(fn):setTimeout(fn,30)
+ if(pieces.length)idle(batch)
+}
+;['harbour','outposts','landfall','southern'].forEach((file,i)=>prepare(i,file))
 const cuts=[
  [6,21,302,291],[369,0,187,313],[625,16,307,298],[963,0,265,319],
  [48,316,214,302],[299,318,327,298],[627,331,307,284],[944,324,302,299],
@@ -51,12 +71,12 @@ const atlasCache=new Map()
 const tau=Math.PI*2
 const round=Math.round
 const cos=Math.cos,sin=Math.sin
-function sprite(g,id,x,y,size,flip=false){
+function cachedSprite(id,size){
  const key=id+'-'+size
  let sprite=atlasCache.get(key)
  if(!sprite){
-   const image=id<16?atlas:id<32?outposts:id<48?landing:southern
-   if(!image.naturalWidth)return
+   const image=sheets[id>>4]
+   if(!image)return
    const [a,b,w,h]=cuts[id]
    sprite=document.createElement('canvas')
    sprite.height=size;sprite.width=round(size*w/h)
@@ -65,6 +85,11 @@ function sprite(g,id,x,y,size,flip=false){
    c.drawImage(image,a,b,w,h,0,0,sprite.width,size)
    atlasCache.set(key,sprite)
  }
+ return sprite
+}
+function sprite(g,id,x,y,size,flip=false){
+ const sprite=cachedSprite(id,size)
+ if(!sprite)return
  if(flip){g.save();g.translate(x,y);g.scale(-1,1);x=y=0}
  g.drawImage(sprite,x-(sprite.width>>1),y-size)
  if(flip)g.restore()
@@ -156,7 +181,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -536,7 +561,10 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='lightning'){
+     if(f.type==='pin'){
+       oval(g,x,y+8,8+44*k,'#fff3b8',Y,2)
+       glow(g,x,y,30,'255,168,53',.52)
+     }else if(f.type==='lightning'){
        skyFlash(g,x,y,t,glow)
        oval(g,x,y+9,8+49*k,'#cdffff',Y,2)
      }else if(f.type==='signalHorn'){

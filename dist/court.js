@@ -3,8 +3,8 @@ import {D,angle,clamp,Y} from './world.js'
 // A pin and the opposite footing form a pair. Keep the gap in the
 // breaking wave on the pin, so the chain shows a way through the surf.
 export const pins=[
- {x:-124,y:-1346,label:'west',foot:{x:108,y:-1384}},
- {x:124,y:-1412,label:'east',foot:{x:-108,y:-1386}}
+ {x:-124,y:-1346,label:'west',foot:{x:115,y:-1327}},
+ {x:109,y:-1500,label:'east',foot:{x:-108,y:-1386}}
 ]
 const {abs,round,cos,sin,sqrt}=Math
 export const side=p=>Math.sign(p.x)

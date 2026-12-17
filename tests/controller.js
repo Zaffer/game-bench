@@ -4,7 +4,7 @@ mode=>{
  const screen=()=>window['brinewake:status']().screen
  const metrics=window.deviceRun={moves:0,frames:0,actions:0,failures:[],unintendedKeys:0}
  window.addEventListener('keydown',()=>metrics.unintendedKeys++)
- const buttons={KeyE:0,Enter:0,Space:1,Escape:1,KeyJ:2,KeyK:3,KeyQ:4,KeyM:8,ArrowDown:13}
+ const buttons={KeyE:0,Enter:0,Space:1,Escape:1,KeyJ:2,KeyK:3,KeyQ:4,KeyM:8,KeyI:12,ArrowRight:15,ArrowDown:13}
  const input=new Set()
  const dir=()=>{
    const x=Number(input.has('KeyD'))-Number(input.has('KeyA'))
@@ -34,6 +34,15 @@ mode=>{
      return [pad]
    }})
    window.padDriver={
+     async choose(el){
+       const two=getComputedStyle(el.parentNode).display==='grid'
+       for(let i=0;i<el.parentNode.childElementCount+1;i++){
+         if(el.classList.contains('sel')){this.tap('Enter');return}
+         this.tap(two?'ArrowRight':'ArrowDown')
+         await new Promise(r=>setTimeout(r,102))
+       }
+       throw Error('Gamepad navigation failed to reach '+el.textContent)
+     },
      hold(keys){
        metrics.moves++
        input.clear();pressed.clear()
@@ -92,6 +101,7 @@ mode=>{
    dispatch(points)
  }
  window.padDriver={
+   choose:menuTap,
    hold(keys){
      metrics.moves++
      input.clear()
@@ -103,8 +113,8 @@ mode=>{
      const page=screen()
      if(page==='field'){
        before=''
-       if(key==='KeyM'){
-         menuTap(document.querySelector('[data-do="map"]'));return
+       if(key==='KeyM'||key==='KeyI'){
+         menuTap(document.querySelector(key==='KeyM'?'[data-do="map"]':'[data-do="bag"]'));return
        }
        taps.add(key)
        submit()
@@ -114,7 +124,10 @@ mode=>{
      const rows=document.querySelectorAll(page==='title'?'#mainMenu .row':'#modal .row')
      if(before!==page){index=0;before=page}
      if(key==='ArrowDown'){index=(index+1)%rows.length;return}
-     if(key==='Escape')index=['forge','ending'].includes(page)?rows.length-1:0
+     if(key==='Escape'){
+       const back=[...rows].findIndex(r=>/^(Back|Return to|Keep going|Continue)/.test(r.textContent))
+       index=back<0?rows.length-1:back
+     }
      menuTap(rows[index])
    }
  }

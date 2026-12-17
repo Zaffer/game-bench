@@ -603,7 +603,8 @@ function events(list){
    else if(e.type==='secured'){save();audio.play('win')}
    else if(e.type==='catch'){
      const label=indexFish(e.spot).name
-     notice((e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass')
+     const text=(e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass'
+     if(!hud.message(s,view,{...e,text}))notice(text)
    }
    else if(e.type==='treasure'){
      save();audio.play('win')
@@ -626,7 +627,7 @@ function events(list){
     save()
     if(e.first)seeEdda(e)
     else{notice('Echo defeated · Depth '+s.p.depth);audio.play('win')}
-   }else if(near||e.type==='bell')audio.play(({lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
+   }else if(near||e.type==='bell')audio.play(({pin:'crystal3',lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function snapshot(){
