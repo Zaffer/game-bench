@@ -7,7 +7,7 @@ export const finds=[
  {name:'Red mitten',place:'Foxwood',brass:4,grant:'2 tidewort',
   line:'Lio learned to knit in a gale. She counted my thumb twice. She kept the spare one for luck.'},
  {name:'Silver whistle',place:'The Wash',brass:4,grant:'Pip recovers faster',
-  line:'Two short blasts meant a child was lost in the fog. We tried it once on a clear day. Edda still came running.'},
+  line:'The twin of Lio’s. We blew twice on a clear day, just to see. Edda still came running.'},
  {name:'Enamel mug',place:'The Breakwater',brass:2,grant:'Quicker sips',
   line:'Tea to the chip for me. To the brim for Lio. On her first day at the helm she took it black, like Edda.'},
  {name:'Our first summer',place:'Lantern Reach',brass:3,grant:'A story from Lio at the pier',

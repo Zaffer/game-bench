@@ -1,3 +1,4 @@
+import {drawVignette} from './vignettes.js'
 import {shining} from './crescent.js'
 import {lamp,flash} from './calling.js'
 import {smithy} from './forge.js'
@@ -258,10 +259,16 @@ function navAction(){
  audio.play('open')
  actions[selection]?.()
 }
+function paintStory(root,id){
+ const art=root.querySelector('canvas[data-story]')
+ if(art)drawVignette(art,Number(art.dataset.story),id)
+}
 function sheet(key,heading,body,items,exit,start=0){
  if(activePanel!=null){
    $('#prologue').hidden=true
-   return panels.show(activePanel,key,heading,body,items,exit,start)
+   const el=panels.show(activePanel,key,heading,body,items,exit,start)
+   paintStory(el,activePanel)
+   return el
  }
  panels.reset()
  clearFarewell()
@@ -272,6 +279,7 @@ function sheet(key,heading,body,items,exit,start=0){
  $('#modal').hidden=false
  $('#modal').innerHTML='<div class="sheet '+key+'"><h2>'+heading+'</h2>'+body+'<nav></nav></div>'
  buttons($('#modal nav'),items,start)
+ paintStory($('#modal'),crew.id)
  legend()
 }
 function nav(k,seat=0){
@@ -329,8 +337,9 @@ function prologue(){
  clearTimeout(introTimer)
  $('#prologue').innerHTML=intro()
  $('#prologue').hidden=false
- introTimer=setTimeout(()=>$('#prologue').hidden=true,6700)
- audio.play('ferry')
+ paintStory($('#prologue'),crew.id)
+ introTimer=setTimeout(()=>$('#prologue').hidden=true,7400)
+ audio.play('whistle')
 }
 function showGame(){
  playing=true;view.init=false;view.fx=[]
@@ -693,7 +702,7 @@ function forge(id,index=0){
 }
 function signal(side){
  const west=side==='west'
- sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'Lio’s horn answers twice. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
+ sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'The ferry horn answers. When we were small, two whistles always brought Edda running. Now her name’s on the stone north of Gullhaven. One bell to go.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
 function seeEdda(e){
   panels.reset()
@@ -878,7 +887,7 @@ function frame(time){
    }
    const a=s.players[crew.id]
    const danger=localIds().some(i=>s.players[i]&&s.mobs.some(m=>m.state!=='idle'&&D(s.players[i],m)<210))
-   if(danger||a?.fish)$('#prologue').hidden=true
+   if(danger||a?.fish||a&&!$('#prologue').hidden&&target(s,a))$('#prologue').hidden=true
    audio.scene(farewell?'pause':freeze?'pause':s.cup&&localIds().some(i=>racing(s.players[i]))?'race':s.call&&danger?'calling':s.trial||s.angler||s.storm&&a.zone===20?'boss':danger||s.watch?.live&&a.zone===19?'battle':a?.boat||a?.zone===18||a?.zone===22?'sail':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
  requestAnimationFrame(frame)

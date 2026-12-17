@@ -112,20 +112,18 @@ h2{font-size:1.72rem;text-align:center;color:var(--gold);line-height:1.2;margin:
 .mobile #context{bottom:38%}
 @media(max-width:660px){.sheet.map{padding:.8rem .35rem}.sheet.map nav{margin:0 .8rem}}
 @media(max-height:460px){.sheet.map{display:grid;grid-template-columns:1.5fr 1fr;gap:0 1rem;align-items:center}.chart{grid-column:1;grid-row:1/6;max-height:77vh}.sheet.map p{font-size:.8em}.sheet.map h2{font-size:1.3em}.sheet.map .row{font-size:.85rem}.mobile #context{bottom:18%}}
-.storyArt{width:100%;aspect-ratio:3.05;background:url(./crossing.png) center top /100% auto no-repeat;box-shadow:inset 0 0 0 1px #ffc4675c}
-.s1{background-position:center}
-.s2{background-position:center bottom}
+.storyArt{display:block;position:static;height:auto;image-rendering:pixelated;width:100%;aspect-ratio:3.05;object-fit:cover;object-position:53% 50%;border:1px solid #ffc4675c}
 #prologue{position:absolute;bottom:12.5%;left:50%;transform:translateX(-50%);width:min(35em,81vw);display:flex;align-items:center;gap:1em;background:linear-gradient(95deg,#0c2337f5,#081322f5);border:1px solid #c79964aa;box-shadow:0 6px 22px #0007;pointer-events:none;padding-right:1em;animation:appear .55s ease-out}
 @keyframes appear{from{opacity:0;translate:0 6px}}
-#prologue .prologueArt{width:35%;height:5.4em;flex-shrink:0;background-size:auto 304%;background-position:73% top}
+#prologue .storyArt{width:35%;height:5.4em;flex-shrink:0;border:none}
 #prologue strong{display:block;letter-spacing:.105em;font-size:.8em;text-transform:uppercase;color:var(--gold);font-weight:normal;margin-bottom:.2em}
 #prologue span{display:block;line-height:1.32;font-size:.94em}
 .sheet.signal,.sheet.ending,.sheet.log{width:min(31rem,91vw)}
 .sheet .completed{text-align:center;text-transform:uppercase;letter-spacing:.16em;color:var(--sea)}
 #hud.mobile~#notice{bottom:32%}
 #prologue:not([hidden])~#notice{bottom:29%}
-@media(max-width:700px){#prologue{bottom:26%;font-size:14px;gap:.75em;padding-right:.4em;width:94vw}#prologue .prologueArt{height:7em;width:28%}}
-@media(max-height:450px){#prologue{bottom:7%;width:52%;font-size:12px;gap:.5em}#prologue .prologueArt{height:6.8em;width:30%}.sheet .storyArt{max-width:48%;float:left;margin:0 .8em .3em 0}.sheet nav{clear:both}.sheet.signal,.sheet.ending,.sheet.log{width:88vw}.sheet p{font-size:.88em}}
+@media(max-width:700px){#prologue{bottom:26%;font-size:14px;gap:.75em;padding-right:.4em;width:94vw}#prologue .storyArt{height:7em;width:28%}}
+@media(max-height:450px){#prologue{bottom:7%;width:52%;font-size:12px;gap:.5em}#prologue .storyArt{height:6.8em;width:30%}.sheet .storyArt{max-width:48%;float:left;margin:0 .8em .3em 0}.sheet nav{clear:both}.sheet.signal,.sheet.ending,.sheet.log{width:88vw}.sheet p{font-size:.88em}}
 .pet{display:flex;align-items:center;gap:.75em;border-block:1px solid #d2a76455;margin-bottom:.5em}
 .pet canvas{position:static;width:5.5em;height:auto;image-rendering:pixelated;flex-shrink:0;background:radial-gradient(ellipse at 50% 80%,#31948f5e,transparent 66%)}
 .pet p{font-size:.96em}
@@ -214,7 +212,6 @@ canvas.bordered{border:1px solid #151223}
  #hud.multi:not(.split) .vital:nth-child(n+3){position:static;background:linear-gradient(100deg,#071124ed 68%,#08152800)}
  #hud.multi #objective,#hud.multi #boss{font-size:11px}
 }
-#horn{display:block;position:static;height:auto;background:none;image-rendering:pixelated;border:1px solid #ffc4675c}
 @media(min-width:721px){
  #hud.abbey:not(.split):not(.mobile) #context{left:var(--edge);transform:none;align-items:flex-start;bottom:21%}
 }
@@ -538,3 +535,24 @@ canvas.bordered{border:1px solid #151223}
  .personal .smithy{display:none}
 }
 .bar.call i{background:linear-gradient(#fff3ba,#e39739)}
+/* Keep the ferry scene clear of both thumbs. Give the objective's
+   normal place to Lio while her call is on screen on short phones. */
+@media(orientation:portrait) {
+ #hud.mobile~#prologue{bottom:calc(8% + clamp(192px,32vmin,277px))}
+}
+@media(orientation:portrait) and (max-height:790px){
+ #hud.mobile~#prologue{bottom:auto;top:max(65px,10vh)}
+ #hud.mobile:has(~ #prologue:not([hidden])) #quest{visibility:hidden}
+}
+@media(orientation:landscape){
+ #hud.mobile~#prologue{left:49.5%;bottom:6%;width:min(42em,89vw - clamp(266px,45vmin,383px))}
+}
+@media(orientation:landscape) and (max-width:850px){
+ #hud.mobile~#prologue{font-size:clamp(12px,1.8vw,14px);gap:.55em;padding-right:.35em}
+ #hud.mobile~#prologue .storyArt{width:29%;height:6.65em}
+}
+@media(orientation:landscape) and (max-width:659px){
+ #hud.mobile~#prologue{width:calc(89vw - 254px);left:48%;bottom:4%;font-size:12px}
+ #hud.mobile~#prologue .storyArt{width:30%;height:7em}
+ #prologue span{line-height:1.17}
+}

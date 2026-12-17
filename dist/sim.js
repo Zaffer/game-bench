@@ -326,7 +326,7 @@ export function action(s,a,cmd){
    msg(s,a,'Echo the bell. Use the pipes up close or aim flares at them.');break
  case 'crystal':playChime(s,f);break
  case 'stone':
-   p.memorial=true;msg(s,a,'“Here lies Edda, who held the chain so the ferry could cross.”');break
+   p.memorial=true;msg(s,a,'Edda Vale, first captain · “Two short whistles and I’ll find you.”');break
  case 'anchor':
    s.trial=1;s.lifeline=p.tow===3&&!p.won;spawn(s,'b',0,-1380,6,'boss');emit(s,'thunder',a);msg(s,a,'The chain pulls tight. Edda still holds on.');break
  }

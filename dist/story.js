@@ -1,18 +1,18 @@
 // These entries are also readable after the events in the keeper's log.
 const crossing=[
- ['The last ferry','Your sister Lio has the last families aboard. The fog has swallowed the light.','Ring both shore bells to call the tide out. Lio knows the sound.'],
- ['The broken chain','Edda drowned holding the ferry chain through the last flood. She’s still holding it.','Break her grip before the rising chain tears the hull open.'],
- ['First light','The chain falls slack. Lio brings every passenger home. She won’t let go of your coat.','“I heard you all the way out there.”']
+ ['The last ferry','Two short whistles meant one of us was lost. We made Edda promise to come, however thick the fog. Tonight it’s my sister Lio whistling from the last ferry.','Ring both shore bells to call the tide out. Lio knows the sound.'],
+ ['The broken chain','Edda taught us that signal. She drowned here years ago, hauling a ferry to safety. She’s still holding the chain.','The rising links will split Lio’s hull. Free Edda from the chain.'],
+ ['First light','Lio counts the last family off the ferry, then runs to you. She hugs you so hard the whistle leaves a mark.','“I was whistling for you. She came too.”']
 ]
 export function illustration(index){
- return '<div class="storyArt s'+index+'" role="img" aria-label="'+crossing[index][0]+'"></div>'
+ return '<canvas class="storyArt" width="244" height="80" data-story="'+index+'" aria-label="'+crossing[index][0]+'"></canvas>'
 }
 export function story(index){
  const [,first,second]=crossing[index]
  return illustration(index)+'<p>'+first+'</p><p><em>'+second+'</em></p>'
 }
 export function intro(){
- return '<div class="prologueArt storyArt s0"></div><div><strong>Last ferry out of the flood</strong><span>Your sister Lio has the last families aboard.<br>Ring both shore bells to guide her through the fog.</span></div>'
+ return illustration(0)+'<div><strong>Two short whistles</strong><span>Your sister Lio is lost in the fog with the last families aboard. Ring both shore bells to guide her home.</span></div>'
 }
 export function entries(p){
  const log=['The last ferry']
@@ -27,7 +27,7 @@ export function entries(p){
 export function page(p,key){
  switch(key){
  case 'The last ferry':return story(0)+'<p class="tip">The west road runs through Foxwood. Take the east road through the wrecks to Chime Abbey.</p>'
- case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash through the surf or take the gap marked in gold. Strike a glowing chain pin, or face Edda. Let your blade rest half a second, then strike as she flashes gold.</p>'
+ case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash through the surf or take the gap marked in gold. Strike a glowing chain pin, or face Edda. Rest the blade, then strike on gold. When Lio whistles, stand in the light.</p>'
  case 'A light for Edda':return '<p>We lit one lantern for Edda. By the time it cleared the mast, every window in Gullhaven had opened. I lost count of the others.</p><p><em>Low, high, middle, high.</em> Lio still hums it when the wind gets up.</p>'
  case 'A line to shore':return '<p>Three turns on the drum. Each time the swell came up, the hands on deck pulled with me. When the strain came off the chain, Lio looped the spare rope round her waist.</p><p><em>“My turn to pull.”</em></p>'
  case 'First light':return story(2)+'<p class="tip">The ferry lies just beyond the village pier. The deepest echo you’ve beaten is '+p.depth+'.</p>'
