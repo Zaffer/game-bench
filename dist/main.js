@@ -220,6 +220,7 @@ function notice(text,duration=3200){
  timeout=setTimeout(()=>$('#notice').classList.remove('show'),duration)
 }
 function legend(mode=controls.mode){
+ $('#hud').hidden=!playing||screen==='farewell'||screen==='ending'
  $('#legend').innerHTML=mode==='touch'?'':mode==='pad'?'<span class="key"><kbd>↑ ↓</kbd> Navigate</span><span class="key"><kbd>A</kbd> Select</span>':'<span class="key"><kbd>↑ ↓</kbd> Navigate</span><span class="key"><kbd>Enter</kbd> Select</span>'
  $('#touch').hidden=!playing||mode!=='touch'||!!screen
 }
@@ -325,7 +326,11 @@ function sheet(key,heading,body,items,exit,start=0){
  legend()
 }
 function nav(k,seat=0){
- if(screen==='farewell'&&(k==='back'||k==='accept')){if(farewell.age>.45)ending();return}
+ if(screen==='farewell'){
+   if(k==='back'&&farewell.age>.45||k==='accept'&&farewell.age>1.65)ending()
+   if(k==='full')full()
+   return
+ }
  if(crew.visible){crew.navigate(k);return}
  if(k==='full'){full();return}
  if(screen==='cards'){room?.nav(k);return}
@@ -768,7 +773,6 @@ function clearFarewell(){
   if(!farewell)return
   farewell=null
   $('#skip').hidden=true
-  $('#hud').hidden=false
   view.init=false
 }
 function ending(){
@@ -930,7 +934,11 @@ function frame(time){
    }else if(!view.init&&!farewell)view.frame(s,localIds(),dt,opt)
    if(farewell){
      farewell.age=(time-farewell.from)*.001
-     if(farewell.age>=4.8)ending()
+     if(farewell.age>=4.28&&!farewell.replied){
+       audio.play('reply')
+       farewell.replied=true
+     }
+     if(farewell.age>=5.9)ending()
      else view.frame({...s,t:freeze?s.t+farewell.age:s.t,finale:farewell},localIds(),dt,opt)
    }
    const a=s.players[crew.id]

@@ -540,6 +540,14 @@ function play(name,pan=0) {
       tone(out,t+.041,'sine',hz(n+12)*.996,hz(n+12),1.31,.054,.14);
       break;
     }
+    case 'reply':
+      // From the court, a lower echo of the children's two whistles.
+      for(const d of [.08,.51]){
+        tone(out,t+d,'sine',797,880,.39,.105,.048,.114,3)
+        tone(out,t+d+.01,'sine',1596,1760,.31,.027,.063,.13)
+        rush(3450,1520,.35,.069,d,.05,1.3)
+      }
+      break;
     case 'whistle':
       for(const d of [.28,.71]){
         tone(out,t+d,'sine',1058,1176,.32,.15,.052,.082,3)

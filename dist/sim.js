@@ -13,7 +13,7 @@ import {equip,known,wears,relics,discover,mend} from './tokens.js'
 import {ports,outer,sail,seaTarget,makeWay,interest,sailTask,setCourse} from './sail.js'
 import {boathouse} from './world.js'
 import {incoming,bounce,covered,hear,hunt,tetherStep,collision} from './packs.js'
-import {pins,takeStrain,undertow,brace} from './court.js'
+import {pins,reachesPin,takeStrain,undertow,brace} from './court.js'
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
 import {prices,improve,repaired,teaOf,unsafe,workCommands} from './works.js'
@@ -126,7 +126,7 @@ export function objective(s,a=s.players[0]){
  if(s.call&&inCourt(a))return callTip(s,a)+' · '+s.call.index+' / 4'
  const pin=mooring(s)
  if(pin&&s.mobs.some(m=>m.locked&&m.state==='haul'))return 'Edda pulls the '+pin.label+' chain taut'
- if(pin)return 'Strike the '+pin.label+' pin or counter Edda'
+ if(pin)return reachesPin(a,pin)?'In reach · Strike the '+pin.label+' pin!':'Strike the '+pin.label+' pin or counter Edda'
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Cast off west of the pier'
  if(s.trial)return 'Break the Warden’s hold'
  // A keeper in the abbey can still perform the melody while a second
@@ -419,7 +419,7 @@ function damage(s,m,n,dir,k=50){
  if(m.kind!=='ray'&&m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
- if(m.hp>0||m.kind!=='warden')emit(s,m.hp<=0?'kill':'hit',m,{n:Math.round(before-Math.max(0,m.hp)),target:m.id,dir})
+ if(m.hp>0||m.kind!=='warden')emit(s,m.hp<=0?'kill':'hit',m,{n:Math.round(before-Math.max(0,m.hp)),target:m.id,dir,high:m.kind==='maw'||undefined})
  if(m.hp>0)return
  const p=s.p
  if(m.kind!=='warden')p.kills++
@@ -492,7 +492,7 @@ function fire(s,a,dir,speed,n,side){
 function thaw(s,m,source){
  if(!m.slow||m.hp<=0||m.locked||m.state==='submerge')return 0
  m.slow=0
- emit(s,'thaw',m)
+ emit(s,'thaw',m,{high:m.kind==='maw'})
  const ally=s.players[m.chiller]
  if(ally&&source!==ally.id&&!ally.down)ally.mp=Math.min(100,ally.mp+6)
  return 24
@@ -509,7 +509,7 @@ function strike(s,a){
  }
  if(a.precise)attackChime(s,a,46)
  const pin=mooring(s)
- if(pin&&D(a,pin)<=52){
+ if(pin&&reachesPin(a,pin,heavy)){
    const warden=s.mobs.find(m=>m.kind==='warden')
    if(warden.state!=='haul')release(s,warden,pin)
  }
@@ -720,6 +720,8 @@ function playerStep(s,a,i,dt){
    a.poised=!a.settle;a.settle=.53
    a.precise=!!a.intent;a.intent=0
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
+   const pin=mooring(s)
+   if(pin&&i.aim==null&&reachesPin(a,pin,a.combo===3))a.face=angle(a,pin)
    if(m&&!m.locked&&D(a,m)>30&&D(a,m)<63+radius(m)&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
  const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)

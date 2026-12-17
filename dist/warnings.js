@@ -83,18 +83,34 @@ export function counterCue(g,m,x,y){
  g.fillStyle='#ffffef';g.fillRect(x,y-3,1,7)
 }
 
-export function carapace(g,m,x,y,t){
+export function carapace(g,m,x,y,t,above=false){
  g.save();g.translate(x,y);g.scale(1,Y);g.rotate(m.face)
  const vulnerable=m.state==='stun'
- g.beginPath()
- g.arc(0,0,50,shellArc,vulnerable?2*PI+shellArc:2*PI-shellArc)
- g.strokeStyle='#0e263d';g.lineWidth=7;g.stroke()
- g.lineWidth=3.4;g.strokeStyle='#77ffba';g.stroke()
- if(!vulnerable){
-   g.beginPath();g.arc(0,0,50,-shellArc,shellArc)
-   g.strokeStyle='#302438';g.lineWidth=6;g.stroke()
-   g.setLineDash([7,4]);g.lineWidth=3;g.strokeStyle='#d6dfed';g.stroke()
-   g.setLineDash([])
+ if(above){
+   // The lighter inset survives the flash from an overlapping wave.
+   g.beginPath();g.arc(0,0,50,shellArc,vulnerable?2*PI+shellArc:2*PI-shellArc)
+   g.strokeStyle='#062a37ba';g.lineWidth=4.7;g.stroke()
+   g.strokeStyle='#70ffad';g.lineWidth=2.6;g.stroke()
+   if(!vulnerable)for(const a of [shellArc,-shellArc]){
+     g.save();g.rotate(a)
+     g.fillStyle='#0e263d';g.fillRect(44,-4,13,8)
+     g.fillStyle='#79ffb5';g.fillRect(45,-2,10,4)
+     g.fillStyle='#ebfff6';g.fillRect(45,-2,6,2)
+     g.restore()
+   }
+ }else{
+   g.beginPath()
+   g.arc(0,0,50,shellArc,vulnerable?2*PI+shellArc:2*PI-shellArc)
+   g.strokeStyle='#0e263d';g.lineWidth=7;g.stroke()
+   g.lineWidth=3.4;g.strokeStyle='#77ffba';g.stroke()
+   if(!vulnerable){
+     g.beginPath();g.arc(0,0,50,-shellArc,shellArc)
+     g.strokeStyle='#302438';g.lineWidth=6;g.stroke()
+     g.setLineDash([7,4]);g.lineWidth=3;g.strokeStyle='#d6dfed';g.stroke()
+     g.setLineDash([])
+   }
+ }
+ if(above&&!vulnerable){
    for(let i=0;i<2;i++){
      const u=-55-i*8-3*sin(t*6)
      g.beginPath();g.moveTo(u-6,7);g.lineTo(u,0);g.lineTo(u-6,-7)

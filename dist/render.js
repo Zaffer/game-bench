@@ -16,7 +16,7 @@ import {seaFloor,seaSky,drawBoat} from './sea.js'
 import {outer,ports} from './sail.js'
 import {threads} from './packs.js'
 import {drawFarewell} from './edda.js'
-import {drawSurf,pinMarker,releaseLight} from './court.js'
+import {drawSurf,pinMarker,releaseLight,reachesPin} from './court.js'
 import {ship,rigging,wheel} from './ferry.js'
 import {warn,counterCue,carapace} from './warnings.js'
 import {projects,repaired} from './works.js'
@@ -736,7 +736,8 @@ export class View{
          diamond(g,round(u),round(v),j%2?'#ffaf65':'#baf8ff')
        }
        g.font='bold 11px Harbor';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#221732'
-       g.strokeText('SHATTER',x,y-25-k*25);g.fillStyle='#fff3c1';g.fillText('SHATTER',x,y-25-k*25)
+       const row=y-(f.high?73:25)-k*23
+       g.strokeText('SHATTER',x,row);g.fillStyle='#fff3c1';g.fillText('SHATTER',x,row)
      }else if(f.type==='snap'){
        glow(g,x,y,72,'255,194,69')
        for(let j=0;j<18;j++){
@@ -799,10 +800,12 @@ export class View{
      }
      g.globalAlpha=1
    }
+   g.globalAlpha=1
+   if(s.angler)for(const m of s.mobs)if(m.kind==='maw'&&m.state!=='submerge'&&visible(m,85))carapace(g,m,X(m),Z(m),t,true)
    for(const f of this.fx)if(f.type==='hit'&&f.n){
      const k=clamp((f.time-dt)/f.len,0,1)
      g.globalAlpha=Math.min(1,(1-k)*2.3)
-     readHit(g,f,X(f),Z(f)-8,k)
+     readHit(g,f,X(f),Z(f)-(f.high?34:8),k)
    }
    g.globalAlpha=1
    this.fx=this.fx.filter(f=>f.time<f.len)
@@ -832,7 +835,10 @@ export class View{
      }
    }
    if(hearing)beacon(g,s,L,T,glow)
-   if(currentPin)pinMarker(g,currentPin,L,T,t)
+   if(currentPin){
+     const taut=!s.mobs.some(m=>m.locked&&m.state==='haul')
+     pinMarker(g,currentPin,L,T,t,taut,taut&&local.some(a=>reachesPin(a,currentPin)))
+   }
    for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))
    seaSky(this,g,s)
    if(racing(a))bearing(g,s,a,X(a),Z(a))

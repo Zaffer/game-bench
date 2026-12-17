@@ -28,15 +28,16 @@ for size,(w,h,skip) in enumerate([(1280,720,False),(390,844,False),(1920,1080,Fa
   else:p.keyboard.press('Escape')
  else:
   p.evaluate('window.deathStart=performance.now()')
-  for i,ms in enumerate([330,1110,1520,2260,3060,3850,4430]):
+  for i,ms in enumerate([330,1110,1520,2260,3600,4750,5570]):
    p.wait_for_function('ms=>performance.now()-window.deathStart>=ms',arg=ms)
    snap(p,f'depart{size}-{i}',0)
  p.wait_for_function("testing.screen==='ending'",timeout=1800)
  assert p.get_by_text('Main story complete',exact=True).is_visible()
+ assert not p.locator('#hud').is_visible()
  snap(p,'after'+str(size))
  p.keyboard.press('Enter')
  p.wait_for_function("window['brinewake:status']().players[0].interact==='Talk to Lio'",timeout=2800)
- if w<600:assert p.evaluate("!document.getElementById('hud').hidden")
+ assert p.locator('#hud').is_visible()
  p.close()
  print('Finale at',w,h,skip)
 browser.close();pw.stop();assert not errors,errors

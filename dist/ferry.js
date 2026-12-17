@@ -24,7 +24,18 @@ export function pull(s,a){
    message(s,'“Haul as the swell lifts us!”')
    return
  }
- if(s.t<s.haul.ready)return
+ // The drum has to catch its pawl between pulls. Count crewmates
+ // heaving together as one effort, even a few network ticks apart.
+ if(s.t<s.haul.ready){
+   if(s.t-s.haul.start<.15)return
+   if(!s.haul.slack){
+     emit(s,'block',a)
+     message(s,'Let the rope tighten. Pull once on gold.')
+   }
+   s.haul.slack=true
+   s.haul.ready=s.t+.57
+   return
+ }
  if(!canHaul(s)){
    wind(s)
    emit(s,'block',a)
@@ -134,7 +145,7 @@ export function wheel(g,s,x,y,glow,mark){
    g.fillStyle='#101425';g.fillRect(x-5,y-80,11,39)
    g.fillStyle='#825e37';g.fillRect(x-3,y-77,7,33)
    g.fillStyle='#ffda6e';g.fillRect(x-3,y-77,7,7)
-   g.fillStyle=ready?'#fffce6':'#79e9fb';g.fillRect(x-6,y-45-height,13,3)
+   g.fillStyle=ready?'#fffce6':s.haul.slack&&s.t<s.haul.ready?'#ff936d':'#79e9fb';g.fillRect(x-6,y-45-height,13,3)
    for(let j=0;j<3;j++){
      g.fillStyle=j<s.p.tow?'#ffe881':'#823924'
      g.fillRect(x-8+j*7,y-87,5,4)

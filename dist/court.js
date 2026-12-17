@@ -8,6 +8,7 @@ export const pins=[
 ]
 const {abs,round,cos,sin,sqrt}=Math
 export const side=p=>Math.sign(p.x)
+export const reachesPin=(a,pin,heavy=false)=>!a.down&&D(a,pin)<=19+(heavy?47:38)
 export function takeStrain(s,m,pin){
  m.locked=true
  m.startX=m.x;m.startY=m.y
@@ -133,23 +134,36 @@ export function drawSurf(g,s,L,T,glow){
  }
 }
 // Called after scenery so the weak point stays readable through wrecks.
-export function pinMarker(g,pin,L,T,t){
+export function pinMarker(g,pin,L,T,t,taut,ready){
  const x=round(pin.x-L),y=round(pin.y*Y-T-46+sin(t*5)*2)
+ const color=ready?'#86ffe1':taut?'#fff68a':'#c3bdc6'
+ if(ready){
+   const d=round(20+2*sin(t*9)),v=round(pin.y*Y-T)-5
+   for(const sign of [-1,1])for(let j=0;j<2;j++){
+     g.beginPath()
+     g.moveTo(x+sign*(d+6),v-6)
+     g.lineTo(x+sign*d,v)
+     g.lineTo(x+sign*(d+6),v+6)
+     g.strokeStyle=j?color:'#123142';g.lineWidth=j?2:5;g.stroke()
+   }
+ }
  for(let j=0;j<2;j++)for(let i=-9;i<=9;i++){
-   g.fillStyle=j?'#fff68a':'#301e37'
+   g.fillStyle=j?color:'#301e37'
    g.fillRect(x+i-j,y-round(abs(i)*.56)-2+j,3-j,6-j*2)
  }
  for(let j=-1;j<=1;j++){
    const b=x+j*5,h=y-13+abs(j)*3
    g.fillStyle='#271c33';g.fillRect(b-2,h-5,5,7)
-   g.fillStyle='#ffe156';g.fillRect(b-1,h-4,3,5)
+   g.fillStyle=color;g.fillRect(b-1,h-4,3,5)
  }
 }
 
 // Frame the release in the actual place where the fight ended. The
 // links fall one after the other, casting short-lived bands of light.
 export function releaseLight(g,scene,L,T,drawFarewell,glow,oval){
- const {age:t}=scene,x=round(scene.x-L),y=round(scene.y*Y-T)
+ // Let her hand linger on the salute, then resume the original pace.
+ const t=scene.age-1.1*clamp((scene.age-2.18)/2.45,0,1)
+ const x=round(scene.x-L),y=round(scene.y*Y-T)
  const w=g.canvas.width,h=g.canvas.height
  const held=clamp((t-1.38)*3,0,1)
  const dawn=clamp((t-2)*.46,0,1)

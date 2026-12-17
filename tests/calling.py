@@ -64,7 +64,7 @@ p.keyboard.up('a');p.keyboard.up('s')
 snap(p,'answer3',380)
 p.wait_for_function("testing.screen==='farewell'",timeout=3700)
 assert p.evaluate('window["brinewake:status"]().mainStoryComplete')
-p.wait_for_function("testing.screen==='ending'",timeout=6000)
+p.wait_for_function("testing.screen==='ending'",timeout=7500)
 assert p.get_by_text('Main story complete',exact=True).is_visible()
 print('One counter, one flare, two held notes and the farewell passed.')
 browser.close();pw.stop();assert not errors,errors
