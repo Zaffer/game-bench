@@ -191,7 +191,7 @@ function propVisible(p,s){
  if(s.p.tide<1&&Math.abs(p.x)<230&&p.y<-550)return false
  return true
 }
-function brazier(g,x,y,t,lit){
+function brazier(g,x,y,t,lit,spent){
  oval(g,x,y,13,'#07102370')
  g.fillStyle='#101428';g.fillRect(x-8,y-3,16,4);g.fillRect(x-5,y-14,10,13)
  g.fillStyle='#565063';g.fillRect(x-3,y-13,4,11)
@@ -201,6 +201,14 @@ function brazier(g,x,y,t,lit){
    g.fillRect(x-11+j,y-18+j,22-2*j,2)
  }
  oval(g,x,y-18,10,'#180e1e',.34)
+ if(!lit&&spent){
+   for(let i=0;i<9;i++){
+     const u=(t*.63+.231*i)%1
+     g.fillStyle='rgba(164,203,225,'+(.47*(1-u))+')'
+     g.fillRect(x+round(6*sin(u*5+i*2.4)),-19+y-round(u*28),2+i%3,3)
+   }
+   return
+ }
  if(!lit){mark(g,x,y-29,t,'#ffda68');return}
  for(let i=-7;i<8;i++){
    const v=Math.abs(i)
@@ -249,7 +257,7 @@ export class View{
    }
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={peal:.44,chord:.42,step:.34,cultivate:.78,silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={peal:.44,chord:.42,step:.34,cultivate:.78,silence:.48,steam:.78,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -419,7 +427,7 @@ export class View{
       oval(g,x,y,53,'#ffe989aa',Y,1)
       glow(g,x,y-4,43)
     }
-    if(f.type==='brazier'&&(s.west>=2||s.p.west))brazier(g,x,y,t,s.p.west||s.fires.includes(f.id))
+    if(f.type==='brazier'&&(s.west>=2||s.p.west))brazier(g,x,y,t,s.p.west||s.fires.includes(f.id),s.west===3)
     if(f.type==='herb'&&!(s.p.picked[f.id]>t)){
       oval(g,x,y,6,'#13172666')
       for(let i=-1;i<=1;i++){
@@ -887,6 +895,14 @@ export class View{
        oval(g,x,y+5,14+k*37,'#b8ffff',Y,2)
        g.font='11px Harbor';g.textAlign='center';g.fillStyle='#edfff3'
        g.fillText(features.find(o=>o.x===f.x&&o.tone)?.name?.split(' ')[0]||'',x,y-50-12*k)
+     }else if(f.type==='steam'){
+       glow(g,x,y-21,49,'248,201,148',.81*(1-k))
+       for(let i=0;i<19;i++){
+         const u=x+round((i%5-2)*(4+7*k)+sin(i*3+k*8)*4)
+         const v=y-17-round((20+i%6*5)*k+sin(k*3.1)*9)
+         g.fillStyle=(i%4?'rgba(187,220,237,':'rgba(255,241,209,')+(.85*(1-k))+')'
+         g.fillRect(u,v,round(3+6*k),5)
+       }
      }else if(f.type==='silence'){
        glow(g,x,y-18,67,'255,186,74',.71)
        for(let j=0;j<21;j++){

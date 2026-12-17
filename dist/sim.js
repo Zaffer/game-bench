@@ -5,7 +5,7 @@ import {inYard,workHammer,temper,smithGoal,forgePrompt,stepPress,nextGrate} from
 import {hammer} from './world.js'
 import {fenceCommands,fenceAction,fenceStep,endBout,predictBout,guarded,lessonTask} from './fencing.js'
 import {glade,rack} from './world.js'
-import {singing,verse,nextVerse,sing,warm,silence,answerWave,songTip} from './verse.js'
+import {singing,verse,nextVerse,sing,warm,fireAnswer,answerWave,songTip} from './verse.js'
 import {cardAction,table,pruneTables} from './cardtable.js'
 import {readPlot,plotInteraction,tend,water} from './garden.js'
 import {readSky,alignedSky,skyPrompt,windSky} from './orrery.js'
@@ -768,7 +768,8 @@ function playerStep(s,a,i,dt){
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
-  if(warm(s,a))s.bolts[s.bolts.length-1].lit=true
+  const hearth=warm(s,a)
+  if(hearth)s.bolts[s.bolts.length-1].lit=hearth.id
   if(runeOf(p,a.id)===3)s.bolts[s.bolts.length-1].anchor=true
   if(!a.flaring){
     s.bolts[s.bolts.length-1].tune=true
@@ -1047,7 +1048,7 @@ function projectiles(s,team,dt){
      if(!active(s,m)||m.hp<=0||m.state==='submerge'||D(b,m)>radius(m)+6)continue
      if(m.state==='listen'){b.time=0;break}
      if(bounce(s,m,b))break
-     if(b.lit&&singing(m))silence(s,m,damage)
+     if(b.lit&&singing(m))fireAnswer(s,m,b.lit,damage)
      if(b.anchor)dropAnchor(s,b)
      emit(s,'burst',b)
      for(const n of s.mobs)if(active(s,n)&&D(b,n)<(b.rune===0?55:31)){
@@ -1123,7 +1124,7 @@ export function tick(s,inputs,dt){
      s.waves=s.waves.filter(w=>!w.voice)
      s.west=0;s.mobs=s.mobs.filter(m=>m.group!=='west')
      for(const key of ['waves','surges','bolts'])s[key]=s[key].filter(v=>D(v,features[3])>306)
-     if(s.fires.length)for(const a of team)if(a.down&&D(a,features[3])<315)a.down=Math.min(a.down,2.2)
+     if(p.fires?.length)for(const a of team)if(a.down&&D(a,features[3])<315)a.down=Math.min(a.down,2.2)
      msg(s,features[3],'The bell fell silent. Ring it to try again.')
    }else if(s.waveTime>0){
      if((s.waveTime-=dt)<=0){

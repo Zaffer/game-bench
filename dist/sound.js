@@ -556,6 +556,9 @@ function play(name,pan=0) {
       if(!breath)drum(out,t,109,.113);
       break;
     }
+    case 'steam':
+      rush(1900,6100,.54,.17);
+      break;
     case 'silence':
       rush(4900,138,.32,.18);
       for(const [n,d] of [[74,0],[81,.046],[86,.09]]){

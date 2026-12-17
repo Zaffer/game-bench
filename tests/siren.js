@@ -28,13 +28,14 @@ function exercise(num,gear,spot,mode,numCharms,prism){
    const m=s.mobs[0]
    if(step%6===0){
      input=s.players.map((a,i)=>{
-       const stove=nearest(a,braziers)
-       const target=mode==='flame'?stove:m
+       const circuit=mode==='cross'&&s.fires.length
+       const stove=nearest(a,circuit?braziers.filter(f=>s.fires.includes(f.id)):braziers)
+       const target=mode==='flame'||circuit?stove:m
        const d=D(a,target),dir=angle(a,target)
        const move=mode!=='still'&&d>29
        const avoid=mode==='dash'&&(m.state==='wind'&&m.timer<.12||s.waves.some(w=>Math.abs(w.r-D(w,a))<25))
        const heading=dir+(avoid?.63:0)
-       const shooting=mode!=='steel'&&(mode!=='flame'||d<46)
+       const shooting=mode!=='steel'&&(mode!=='flame'&&!circuit||d<46)
        return {x:avoid||move?Math.cos(heading):0,y:avoid||move?Math.sin(heading):0,
          hit:true,flare:shooting,heal:a.hp<50,dash:avoid}
      })
@@ -48,16 +49,18 @@ function exercise(num,gear,spot,mode,numCharms,prism){
      if(e.type==='block')deflect++
      if(e.type==='perfect')miss++
      if(e.type==='silence')breaks++
-     if(e.type==='rekindle')fire++
+     if(e.type==='steam')fire++
    }
    s.events=[]
  }
+ assert.equal(p.fires.length,2)
+ assert.equal(s.fires.length+fire,2)
  return {num,gear,spot,mode,prism,win:+p.west,ttk:s.t-start,harm,presses,cast,miss,parry,deflect,breaks,fire}
 }
 const avg=(rows,k)=>Math.round(100*rows.reduce((a,b)=>a+b[k],0)/rows.length)/100
 const modes=process.argv.slice(2)
-for(let num of [1,2,4])for(let [gear,prism] of [[0,false],[2,false],[2,true]]){
- const seq=modes.length?modes:['still','hold','steel','dash','flame']
+for(let num of [1,2,4])for(let [gear,prism] of [[0,false],[1,false],[2,false],[2,true]]){
+ const seq=modes.length?modes:['still','hold','steel','dash','flame','cross']
  const report=[]
  for(let mode of seq){
   const attempts=Array.from({length:8},(_,spot)=>exercise(num,gear,spot,mode,2,prism))

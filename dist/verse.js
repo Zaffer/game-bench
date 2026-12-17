@@ -4,10 +4,10 @@ import {angle,D,features,braziers,walkable,Y} from './world.js'
 
 const {sin,cos,round,PI}=Math
 export const singing=m=>m?.state==='sing'
-export const warm=(s,a)=>s.west===3&&braziers.some(f=>D(a,f)<53)
+export const warm=(s,a)=>s.west===3&&braziers.find(f=>s.fires.includes(f.id)&&D(a,f)<53)
 export const nextVerse=m=>m.kind==='siren'&&!singing(m)&&(m.verse||0)<2&&m.hp<m.max*(m.verse?.4:.82)
 export const songTip=(s,m,a)=>singing(m)?
- warm(s,a)?'Flare from the firelight!':'Dash through a wave or flare from a fire':
+ warm(s,a)?'Flare from the firelight!':s.fires.length===1?'Dash through the song or use the last fire':'Dash through a wave or flare from a fire':
  m.state==='stun'?'Silent · Strike now!':'Silence the siren'
 const duration=5.1
 const pulses=[.93,2.48,3.94]
@@ -44,7 +44,17 @@ export function sing(s,m,target,drift){
  }
  if(m.timer<=0){m.state='hunt';m.timer=m.total=.09;m.turn=1}
 }
-export function silence(s,m,damage){
+// Only a direct hit on a singing Siren spends the borrowed flame.
+// Two keepers may fire from one bowl, but its heat can only break one song.
+export function fireAnswer(s,m,id,damage){
+ if(!singing(m)||!s.fires.includes(id))return
+ s.fires=s.fires.filter(f=>f!==id)
+ const f=features[id]
+ fx(s,f,'steam')
+ s.events.push({type:'message',x:f.x,y:f.y,text:s.fires.length?'One fire spent. Dash through the next song or use the other.':'Both fires spent. Strike now!'})
+ silence(s,m,damage)
+}
+function silence(s,m,damage){
  if(!singing(m))return
  m.state='stun';m.timer=m.total=1.43
  for(const w of s.waves)if(w.voice===m.id)w.fade=true
