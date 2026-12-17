@@ -68,7 +68,7 @@ export function interact(s,a,f,spawn){
   a.x=exiting?shaft.x+17:0
   a.y=exiting?shaft.y+46:-3230
   a.zone=exiting?9:13
-  a.inv=1.6;a.dash=0
+  a.inv=1.6;a.dash=0;a.landing=null
   fx(s,'descent',a,{player:a.id,exiting})
  }else if(f.type==='mirror'){
    const n=links(p)

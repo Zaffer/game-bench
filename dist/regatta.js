@@ -46,7 +46,7 @@ function sound(s,type,a,extra){
 }
 function lineUp(a,lane){
  Object.assign(a,{boat:true,x:lane*54,y:finish.y,zone:0,move:0,face:Math.PI*.5,heading:Math.PI*.5,
-   lap:0,cores:0,closest:null,boost:0,breeze:0,inv:1,dash:0,roll:0,swing:0,chain:0,repel:0,
+   lap:0,cores:0,closest:null,boost:0,breeze:0,inv:1,dash:0,landing:null,roll:0,swing:0,chain:0,repel:0,
    cast:0,delay:0,fish:null,vx:0,vy:0,course:null})
 }
 function free(a){

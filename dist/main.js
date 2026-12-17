@@ -742,7 +742,7 @@ function events(list){
    else if(e.type==='descent'&&localIds().includes(e.player)){
      if(!guest&&!view.split){
        for(const i of localIds())if(i!==e.player&&s.players[i]){
-         Object.assign(s.players[i],{x:e.x+15*(i-e.player),y:e.y,inv:1.5,fish:null,dash:0})
+         Object.assign(s.players[i],{x:e.x+15*(i-e.player),y:e.y,inv:1.5,fish:null,dash:0,landing:null})
        }
      }
      view.init=false;audio.play('open')

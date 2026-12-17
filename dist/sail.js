@@ -70,7 +70,7 @@ export function makeWay(s,a,f){
  const zone=moor?f.zone:0
  const face=launch?Math.PI/2:moor?angle(f,ports.find(h=>h.zone===zone)?.landmark||boathouse):f.dir
  Object.assign(a,{boat:!moor,zone,x,y,face,heading:face,move:0,
-   inv:1.1,boost:0,dash:0,roll:0,swing:0,delay:0,chain:0,repel:0,cast:0,fish:null,vx:0,vy:0})
+   inv:1.1,boost:0,dash:0,landing:null,roll:0,swing:0,delay:0,chain:0,repel:0,cast:0,fish:null,vx:0,vy:0})
  if(moor){
    if(!p.visited.includes(zone))p.visited.push(zone)
    if(a.course===zone)a.course=null

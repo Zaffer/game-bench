@@ -53,7 +53,7 @@ export function improve(s,a,cmd){
  for(let i=0;i<12;i++){
    let x=h.x+Math.sin(i*2.4)*Math.sqrt(i)*16,y=h.y+Math.cos(i*2.4)*Math.sqrt(i)*16
    if(!walkable(x,y,p.tide,7)||s.players.some(b=>b&&b!==a&&D(b,{x,y})<22))continue
-   Object.assign(a,{x,y,zone:h.zone,inv:2,dash:0,fish:null,boat:false,boost:0,course:null})
+   Object.assign(a,{x,y,zone:h.zone,inv:2,dash:0,landing:null,fish:null,boat:false,boost:0,course:null})
    fx('ferry',a);message('Landed at '+h.name);return
  }
 }

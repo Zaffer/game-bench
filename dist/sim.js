@@ -237,7 +237,7 @@ export function action(s,a,cmd){
   if(unsafe(s,a)){msg(s,a,'Too dangerous to travel');return}
   a.x=cmd==='pier'?[10,65,-27,90][a.id]:a.id*21
   a.y=cmd==='pier'?[248,241,233,251][a.id]:26
-  a.zone=0;a.dash=0;a.fish=null;a.boat=false;a.boost=0;a.course=null;restore(s,a)
+  a.zone=0;a.dash=0;a.landing=null;a.fish=null;a.boat=false;a.boost=0;a.course=null;restore(s,a)
   if(cmd==='pier')a.face=angle(a,lio)
   else emit(s,'heal',a)
   return
@@ -541,18 +541,53 @@ function strike(s,a){
  }
  a.empower=0
 }
+// Local prediction can push the guest, but must never move another actor.
+function separate(s,team,onFoot,dt,only){
+ const p=s.p
+ // Give solid creatures a footprint. A rolling keeper can pass through,
+ // then settle into melee reach without being buried under a large sprite.
+ for(const m of s.mobs){
+   if(m.hp<=0||m.kind==='ray'&&m.state!=='stun'||m.kind==='moth'||m.state==='submerge'||m.state==='haul'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
+   for(const a of onFoot){
+     if(only&&a!==only)continue
+     if(a.down||a.dash||Math.abs(a.x-m.x)>40)continue
+     const r=radius(m)+8,d=D(a,m)
+     if(d>=r)continue
+     const t=angle(m,a),push=Math.min(125*dt,r-d)
+     const fraction=m.kind==='ray'?1:m.kind==='warden'||m.kind==='maw'?.96:.48
+     move(a,Math.cos(t)*push*fraction,Math.sin(t)*push*fraction,s.p.tide)
+     if(!only)move(m,-Math.cos(t)*push*(1-fraction),-Math.sin(t)*push*(1-fraction),s.p.tide,6)
+   }
+ }
+ // Let allies roll through each other and squeeze past on bridges. At
+ // rest, ease them just far enough apart to read both silhouettes.
+ for(let i=0;i<team.length;i++)for(let j=0;j<i;j++){
+   const a=team[i],b=team[j]
+   if(only&&a!==only&&b!==only)continue
+   if(a.boat||b.boat||a.down||b.down||a.dash||b.dash||Math.abs(a.x-b.x)>22)continue
+   const d=D(a,b)
+   if(d<22){
+     const dir=angle(b,a),push=Math.min(dt*44,(22-d)*.5)
+     const dx=Math.cos(dir)*push,dy=Math.sin(dir)*push
+     if(!only||only===a)move(a,dx,dy,p.tide)
+     if(!only||only===b)move(b,-dx,-dy,p.tide)
+   }
+ }
+}
 // Client-side prediction has no authority to modify enemies, inventory,
 // discovery or fishing. Use the exact same movement and cooldown code.
 export function projectKeeper(s,a,input){
  const projected={...s,p:{...s.p,visited:[]},events:[],bolts:[],preview:true}
  playerStep(projected,a,{...input,use:false,heal:false},1/120)
  gate(projected,a)
+ if(!a.boat)separate(projected,party(s),[a],1/120,a)
  return projected.events
 }
 function playerStep(s,a,i,dt){
  const p=s.p
  decay(a,['flash','inv','roll','delay','cast','drink','chain','empower','intent','haste','settle'],dt)
  if(a.down){
+   a.landing=null
    a.down=Math.max(0,a.down-dt)
    if(!a.down){a.x=0;a.y=30;restore(s,a);emit(s,'revive',a)}
    return
@@ -594,8 +629,10 @@ function playerStep(s,a,i,dt){
  let dx=i.x||0,dy=i.y||0,len=Math.min(1,Math.hypot(dx,dy))
  if(len||i.hit||i.dash||i.flare)a.fish=null
  let dir=Math.atan2(dy,dx)
- if(i.hit&&!a.holding)a.intent=.17
+ const freshHit=i.hit&&!a.holding
+ if(freshHit)a.intent=.17
  a.holding=!!i.hit
+ if(!i.flare)a.flaring=false
  if(i.dash&&!a.roll){
   a.perfect=false
   a.primed=wears(p,a.id,'dial')
@@ -612,9 +649,22 @@ function playerStep(s,a,i,dt){
    }
  }
  if(a.dash>0){
+   // Buffer fresh attacks until the first step with both feet down.
+   // Keep the aim of a released click. A live stick can still redirect.
+   if(freshHit||i.flare&&!a.flaring){
+     const q=a.landing??={}
+     if(freshHit)q.hit=true
+     if(i.flare&&!a.flaring)q.flare=true
+     if(i.aim!=null)q.aim=i.aim
+   }
    a.dash=Math.max(0,a.dash-dt)
    move(a,Math.cos(a.dd)*dt*392,Math.sin(a.dd)*dt*392,p.tide)
    return
+ }
+ if(a.landing){
+   const q=a.landing
+   i={...i,hit:i.hit||q.hit,flare:i.flare||q.flare,aim:i.aim??q.aim}
+   a.landing=null
  }
  if(a.swing>0){
    a.swing=Math.max(0,a.swing-dt)
@@ -624,7 +674,6 @@ function playerStep(s,a,i,dt){
    if(len)a.face=dir
    if(i.aim!=null)a.face=i.aim
  }
- if(!i.flare)a.flaring=false
  const cost=a.primed&&wears(p,a.id,'dial')?flareCost*.5:flareCost
  if(i.flare&&!a.cast&&a.mp>=cost){
   a.primed=false;a.mp-=cost;a.cast=flareTime
@@ -944,32 +993,7 @@ export function tick(s,inputs,dt){
    if(m)stormStep(s,m,dt,fire,hurt)
  }
  for(const m of s.mobs)if(m.hp>0&&m.kind!=='ray'&&m.kind!=='moth'&&active(s,m))enemyStep(s,m,onFoot,dt)
- // Give solid creatures a footprint. A rolling keeper can pass through,
- // then settle into melee reach without being buried under a large sprite.
- for(const m of s.mobs){
-   if(m.hp<=0||m.kind==='ray'&&m.state!=='stun'||m.kind==='moth'||m.state==='submerge'||m.state==='haul'||m.state==='dive'||m.state==='rush'||m.state==='idle')continue
-   for(const a of onFoot){
-     if(a.down||a.dash||Math.abs(a.x-m.x)>40)continue
-     const r=radius(m)+8,d=D(a,m)
-     if(d>=r)continue
-     const t=angle(m,a),push=Math.min(125*dt,r-d)
-     const fraction=m.kind==='ray'?1:m.kind==='warden'||m.kind==='maw'?.96:.48
-     move(a,Math.cos(t)*push*fraction,Math.sin(t)*push*fraction,s.p.tide)
-     move(m,-Math.cos(t)*push*(1-fraction),-Math.sin(t)*push*(1-fraction),s.p.tide,6)
-   }
- }
- // Let allies roll through each other and squeeze past on bridges. At
- // rest, ease them just far enough apart to read both silhouettes.
- for(let i=0;i<team.length;i++)for(let j=0;j<i;j++){
-   const a=team[i],b=team[j]
-   if(a.boat||b.boat||a.down||b.down||a.dash||b.dash||Math.abs(a.x-b.x)>22)continue
-   const d=D(a,b)
-   if(d<22){
-     const dir=angle(b,a),push=Math.min(dt*44,(22-d)*.5)
-     const dx=Math.cos(dir)*push,dy=Math.sin(dir)*push
-     move(a,dx,dy,p.tide);move(b,-dx,-dy,p.tide)
-   }
- }
+ separate(s,team,onFoot,dt)
  anchorStep(s,dt,active)
  projectiles(s,onFoot,dt)
  undertow(s,team,dt,hurt,emit)
