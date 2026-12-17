@@ -1,3 +1,5 @@
+import {trail,impact,readHit,swordPose} from './impact.js'
+import {glint,drawCuts} from './crescent.js'
 import {heart,inCourt,soundings,beacon} from './calling.js'
 import {racing,spectator} from './regatta.js'
 import {routeLights,bearing} from './buoys.js'
@@ -202,6 +204,18 @@ export class View{
    this.fx=[];this.shake=0;this.cx=0;this.cy=0;this.init=false
  }
  effect(e){
+   if(e.type==='burst'){
+     const f=this.fx.findLast(f=>f.type==='burst'&&f.time<.089&&D(f,e)<37)
+     if(f){
+       f.x=(f.x+e.x)*.5;f.y=(f.y+e.y)*.5
+       return
+     }
+   }
+   if(e.type==='hit'&&e.target!=null){
+     // Overlapping flare facets arrive a few ticks apart. Keep one label.
+     const f=this.fx.findLast(f=>f.type==='hit'&&f.target===e.target&&f.time<.108)
+     if(f){f.n+=e.n;return}
+   }
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
    const length={post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
@@ -580,6 +594,7 @@ export class View{
     if(k==='lio'&&!(s.t-s.ceremony<24))mark(g,x,y-40,t,s.p.lantern?'#b3edff':'#ffdd63')
     if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
     const pose={face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish}
+    if(keeper)swordPose(p,pose)
     const hidden=keeper&&!s.finale&&items.some(b=>{
       if(p===b||b.kind==='keeper'||b.y<p.y)return false
       if(b.kind==='ray')return Math.abs(b.x-p.x)<47&&(b.y-p.y)*Y-b.lift<37
@@ -590,6 +605,7 @@ export class View{
     if(hidden)front.push({x,y,opts:{...pose,outline:colors[p.id]}})
     else if(k==='moth')drawMoth(g,p,x,y,t,glow)
     else drawActor(g,k,x,y-hop,t,pose)
+    if(keeper)glint(g,p,x,y,face,glow)
     if(p.fish)fishingLine(g,p,x,y,t,oval)
     if(keeper&&team.length>1){
       let top=y-36
@@ -610,6 +626,7 @@ export class View{
     oval(g,x,y,4,b.side?['#ffd472','#73f4ff','#8fffbd','#d496ff'][b.rune]:'#ff6255',1)
     oval(g,x,y,2,'#fffbd3',1)
    }
+   drawCuts(g,s,L,T,glow)
    for(const f of this.fx){
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
@@ -719,14 +736,12 @@ export class View{
        g.font='bold 10px Harbor';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#112642'
        g.strokeText(label,x,y-32-k*16);g.fillStyle='#a6fff2';g.fillText(label,x,y-32-k*16)
      }else if(f.type==='swing'){
-       g.save();g.translate(x,y);g.scale(1,.65)
-       const dir=cos(f.face)<0?-1:1,r=f.heavy?43:33
-       g.rotate(f.face+(k-.5)*dir*2)
-       g.beginPath();g.arc(0,0,r,-1.2,1.2);g.arc(0,0,r-4,1.2,-1.2,true);g.closePath()
-       g.fillStyle=f.enemy?'#ff6837':f.heavy?'#ffe098':'#e0fffb';g.fill();g.restore()
+       trail(g,f,x,y,k)
+     }else if(f.type==='hit'||f.type==='kill'){
+       impact(g,f,x,y,k,glow)
      }else if(['bell','revive','heal','burst','thunder'].includes(f.type)){
        oval(g,x,y,(f.type==='bell'?280:63)*k,'#baffdf',Y,2)
-       glow(g,x,y,45,'134,255,218')
+       glow(g,x,y,45,'134,255,218',f.type==='burst'?.34:.54)
      }else{
        g.fillStyle=f.type==='hurt'?'#ff574a':f.type==='dash'?'#71f0ea':'#ffe49e'
        for(let j=0;j<12;j++){
@@ -739,6 +754,12 @@ export class View{
      }
      g.globalAlpha=1
    }
+   for(const f of this.fx)if(f.type==='hit'&&f.n){
+     const k=clamp((f.time-dt)/f.len,0,1)
+     g.globalAlpha=Math.min(1,(1-k)*2.3)
+     readHit(g,f,X(f),Z(f)-8,k)
+   }
+   g.globalAlpha=1
    this.fx=this.fx.filter(f=>f.time<f.len)
    g.fillStyle=s.p.won?'#ffbb4120':'#0b19401f';g.fillRect(0,0,w,h)
    g.globalCompositeOperation='lighter'

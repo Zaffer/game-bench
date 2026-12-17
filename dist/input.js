@@ -4,7 +4,7 @@ import {Y} from './world.js'
 import {fromSave,configured,describe,assign} from './bindings.js'
 export {binds} from './bindings.js'
 const nav={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowUp:'up',ArrowDown:'down',Enter:'accept',Space:'accept',KeyJ:'accept',Escape:'back',Backspace:'back',Tab:'pack'}
-const pulses={perfect:[65,.1,.65],parry:[85,.21,.6],hurt:[105,.42,.2],down:[220,.56,.16],catch:[150,.25,.42],swing:[42,.15,.18],dash:[35,0,.24],fish:[56,0,.5],canvas:[65,.16,.35],buoy:[35,0,.21],post:[150,.21,.5]}
+const pulses={crescent:[85,.26,.38],perfect:[65,.1,.65],parry:[85,.21,.6],hurt:[105,.42,.2],down:[220,.56,.16],catch:[150,.25,.42],swing:[42,.15,.18],dash:[35,0,.24],fish:[56,0,.5],canvas:[65,.16,.35],buoy:[35,0,.21],post:[150,.21,.5]}
 const names={hit:'Strike',dash:'Dash',flare:'Flare',use:'Use',heal:'Heal'}
 const ship={hit:'Slow',dash:'Boost',flare:'Sound horn',use:'Land'}
 const marks={hit:'anchor',dash:'dash',flare:'sound',use:'use'}

@@ -416,6 +416,16 @@ function play(name,pan=0) {
   const note=(kind,f,end,dur,v,delay=0,a=.003)=>tone(out,t+delay,kind,f*k,end*k,dur,v,a);
   const rush=(f,end,dur,v,delay=0,a=.003,q=.8)=>air(out,t+delay,f*k,end*k,dur,v,a,q);
   switch(name) {
+    case 'glint':
+      tone(out,t,'sine',hz(93),hz(93),.18,.047,.014);
+      tone(out,t+.029,'sine',hz(98),hz(98),.2,.034,.016);
+      break;
+    case 'crescent':
+      rush(360,3500,.35,.29,0,.047,.57);
+      rush(3400,530,.46,.27,.116,.04,.73);
+      note('hull',253,79,.43,.114,0,.078);
+      tone(out,t+.048,'bow',hz(81),hz(74),.44,.07,.03);
+      break;
     case 'swing':
       rush(710,3900,.152,.29,0,.029);
       rush(1250,155,.25,.44,.018,.027,.47);

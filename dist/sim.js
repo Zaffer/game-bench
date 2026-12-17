@@ -1,3 +1,4 @@
+import {shining,crest,cutStep} from './crescent.js'
 import {tones,lamp,beginCall,answer,flareNote,listen,inCourt,callTip} from './calling.js'
 import {raceCommands,racing,enterCup,raceGoal,raceTask,startLine,cupStep,pass} from './regatta.js'
 import {outfit,fabrics} from './loom.js'
@@ -391,6 +392,7 @@ function damage(s,m,n,dir,k=50){
    }
  }
  if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
+ const before=m.hp
  m.hp-=n;m.flash=.12
  if(m.kind==='warden'&&m.freed!==2){
    const threshold=Math.floor(m.max*(m.freed?.31:.68))
@@ -405,10 +407,14 @@ function damage(s,m,n,dir,k=50){
  if(m.kind!=='ray'&&m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
- if(m.hp>0||m.kind!=='warden')emit(s,m.hp<=0?'kill':'hit',m,{n})
+ if(m.hp>0||m.kind!=='warden')emit(s,m.hp<=0?'kill':'hit',m,{n:Math.round(before-Math.max(0,m.hp)),target:m.id,dir})
  if(m.hp>0)return
  const p=s.p
  if(m.kind!=='warden')p.kills++
+ if(!s.taughtCut&&!p.won&&(m.zone===1||m.zone===3)&&!s.mobs.some(b=>b.hp>0&&b.zone===m.zone)){
+   s.taughtCut=true
+   msg(s,m,'After two swings, pause. Strike on the blue glint to send a wave.')
+ }
  p.scrap+=m.kind==='moth'?Number(m.morph===2):m.elite?4:1
  if(m.kind==='maw'){
    s.bolts=s.bolts.filter(b=>!below(b)||b.side);s.waves=s.waves.filter(b=>!below(b));s.surges=s.surges.filter(b=>!below(b))
@@ -481,7 +487,9 @@ function thaw(s,m,source){
 }
 function strike(s,a){
  const p=s.p,heavy=a.combo===3
- emit(s,'swing',a,{face:a.face,heavy,owner:a.id})
+ emit(s,'swing',a,{face:a.face,heavy,reverse:a.combo===2,wave:a.crescent,owner:a.id})
+ if(a.crescent)crest(s,a)
+ a.empower=0
  if(s.preview)return
  if(heavy&&wears(p,a.id,'dome')){
    for(const offset of [-.42,0,.42])fire(s,a,a.face+offset,220,17,true)
@@ -515,9 +523,10 @@ function strike(s,a){
    mend(s,a,maxHP(s.p))
    emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
    if(m.state==='listen')continue
+   a.empower=2
    setState(m,'stun',m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35)
   }else if(guard)emit(s,'block',m)
-  const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
+  const raw=15+5*p.arms+(heavy?16:0)
   damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
   if(heavy)mark(s,a,m)
   a.mp=Math.min(100,a.mp+4)
@@ -537,9 +546,8 @@ function strike(s,a){
     continue
   }
   b.side=true;b.rune=runeOf(p,a.id);b.source=a.id;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
-  emit(s,'parry',b,{player:a.id});mend(s,a,maxHP(s.p));break
+  a.empower=2;emit(s,'parry',b,{player:a.id});mend(s,a,maxHP(s.p));break
  }
- a.empower=0
 }
 // Local prediction can push the guest, but must never move another actor.
 function separate(s,team,onFoot,dt,only){
@@ -691,13 +699,15 @@ function playerStep(s,a,i,dt){
   }
   emit(s,'cast',a,{owner:a.id})
  }
+ if(shining(a)&&a.chain+dt>.5&&!a.empower)emit(s,'glint',a,{owner:a.id})
  if(i.hit&&!a.delay){
-   const m=nearest(s,a,63)
+   a.crescent=!!a.empower||!!a.intent&&shining(a)
+   const m=nearest(s,a,a.crescent?168:63)
    a.face=i.aim??(m?angle(a,m):a.face)
    a.poised=!a.settle;a.settle=.53
    a.precise=!!a.intent;a.intent=0
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
-   if(m&&!m.locked&&m.state!=='listen'&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
+   if(m&&!m.locked&&D(a,m)>30&&D(a,m)<63+radius(m)&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
  const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)
  a.move=len
@@ -995,6 +1005,7 @@ export function tick(s,inputs,dt){
  for(const m of s.mobs)if(m.hp>0&&m.kind!=='ray'&&m.kind!=='moth'&&active(s,m))enemyStep(s,m,onFoot,dt)
  separate(s,team,onFoot,dt)
  anchorStep(s,dt,active)
+ cutStep(s,dt,active,radius,damage,emit)
  projectiles(s,onFoot,dt)
  undertow(s,team,dt,hurt,emit)
  if(p.won)reefStep(s,team,dt)
