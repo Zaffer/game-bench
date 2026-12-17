@@ -88,7 +88,7 @@ export class Hud{
          tip=callTip(s,b)
        }else if(storm)tip=tempestTask(s,b)
        else if(angler)tip=m.state==='submerge'?'Watch the water':m.state==='stun'?'Exposed · Strike now!':m.state==='lure'||m.action==='bite'?'Dodge or counter the bite':'Strike the green flank'
-       else if(m.locked||m.kind==='siren')tip=objective(s,b)
+       else if(m.locked||m.kind==='siren'||s.reel)tip=objective(s,b)
      }else{
        const singing=s.east&&D(b,features[4])<365
        title=racing(b)?'Lantern Cup':below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'

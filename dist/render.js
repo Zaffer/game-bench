@@ -1,3 +1,5 @@
+import {drawHome} from './hearth.js'
+import {drawReel} from './reel.js'
 import {banks,skylight,stepDust,backwash} from './breeze.js'
 import {pipework,equipment,cinders} from './steam.js'
 import {glade} from './world.js'
@@ -400,12 +402,13 @@ export class View{
    }
    drawAnchors(g,s,L,T,oval,glow)
    drawSurf(g,s,L,T,glow)
+   if(s.reel)drawReel(g,s,L,T,team,glow,oval)
    if(s.storm)rods(g,s,L,T,items,glow,oval)
    if(s.watch)drawWatch(g,s,L,T,team,items,glow,oval,mark)
    if(s.p.won&&L+w>778&&L<1200&&T+h>2480*Y&&T<2840*Y)irrigation(g,s,L,T)
    if(s.p.won&&L+w> -1015&&L< -710&&T+h>970*Y&&T<1290*Y)gearwork(g,s,L,T,local,glow)
    for(let p of props){
-     if(!visible(p,p.size)||!propVisible(p,s))continue
+     if(!visible(p,p.size+((p.kind===0||p.kind===2)?14:0))||!propVisible(p,s))continue
      const x=X(p),y=Z(p),r=p.r
      oval(g,x+3,y-r*.4,Math.max(5,r*1.3),'#08132677',.46)
      const i=Math.abs(p.x)<250?projects.findIndex(o=>o.x===p.x&&o.y===p.y):-1
@@ -629,7 +632,11 @@ export class View{
            g.fillStyle='#e2ffff';g.fillRect(u-1,v-1,2,2)
          }
        }
-     }else sprite(g,k,x,y+Math.floor(p.r*.24),r,p.flip)
+     }else{
+       const base=y+Math.floor(p.r*.24)
+       sprite(g,k,x,base,r,p.flip)
+       if(k===0||k===2||k===19&&!fade)drawHome(g,k,x,base,t)
+     }
      g.globalAlpha=1
      if(k===63){
        mark(g,x+46,y-30,t,'#ffd462')

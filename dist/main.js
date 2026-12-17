@@ -1,3 +1,4 @@
+import {bearing,gilded} from './reel.js'
 import {foundryStatus} from './foundry.js'
 import {endBout,fenceCommands,boutStatus,tally} from './fencing.js'
 import {Tearoom} from './tearoom.js'
@@ -6,7 +7,7 @@ import {skyStatus} from './orrery.js'
 import {table,nearby as atTable,pruneTables} from './cardtable.js'
 import {drawVignette} from './vignettes.js'
 import {shining} from './crescent.js'
-import {lamp,flash} from './calling.js'
+import {heart,lamp,flash} from './calling.js'
 import {smithy} from './forge.js'
 import {cargo} from './satchel.js'
 import {drawPack} from './wharf.js'
@@ -999,6 +1000,7 @@ window['brinewake:status']=()=>{
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
  return {...info,splitScreen:view.split,stormLens:s.p.prism,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
+   reel:s.reel?{...xy(heart),angle:bearing(s.reel),speed:s.reel.speed,ready:Math.max(0,-s.reel.age),inner:s.reel.near,outer:s.reel.far,counter:gilded(s.reel,a)}:undefined,
    call:s.call?{...xy(lamp(s.call)),notes:s.call.index,remaining:s.call.left,radius:s.call.radius,counter:flash(s.call)}:undefined,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    cup:s.cup?{phase:s.cup.phase,hard:s.cup.hard,host:s.cup.lead,seats:[...s.cup.ids],time:s.cup.t,ring,core,lio:{...xy(s.cup.lio),passed:s.cup.lio.lap}}:undefined,

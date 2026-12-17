@@ -74,3 +74,7 @@ The old road southwest from the Drowned Court leads to the chain press in West N
 Once the pack falls, interact with the hammer at (−603,−1331) to temper the crew’s blades. Stand on a blue grate, wait for the gold flash and tap strike. Repeat at the two other grates. Friends can share a stroke. Finished grates have a tick and are saved. Use foundry.mode, gold, impact (seconds to next blow), radius, grates and tempered in the observation.
 
 **Tide steel** permanently makes the blue crescent return to its keeper. Reposition to hit new targets and intercept bolts on the way back. Use the hammer again to prime the next crescent, or wait for the usual glint after a second strike. The Keeper’s log records the upgrade.
+
+## Deeper crossings
+
+When you challenge the anchor again after the ending, the first broken chain starts sweeping the Court. Cross where it sinks between the brass rings, dash through it, or stop striking for half a second and tap strike once as your feet and the nearby link flash gold. A clean cut protects everyone and charges your next crescent. The read-only observation includes `reel` with the pivot, angle, signed rotation speed, seconds until motion, the inner and outer radii of the safe lane and the local keeper’s counter cue. The cable falls slack when the second chain breaks.

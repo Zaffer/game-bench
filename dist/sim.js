@@ -1,3 +1,4 @@
+import {castLoose,sever,turnReel,gilded} from './reel.js'
 import {inYard,workHammer,temper,smithGoal,forgePrompt,stepPress,nextGrate} from './foundry.js'
 import {hammer} from './world.js'
 import {fenceCommands,fenceAction,fenceStep,endBout,predictBout,guarded,lessonTask} from './fencing.js'
@@ -139,6 +140,7 @@ export function objective(s,a=s.players[0]){
  const pin=mooring(s)
  if(pin&&s.mobs.some(m=>m.locked&&m.state==='haul'))return 'Edda pulls the '+pin.label+' chain taut'
  if(pin)return reachesPin(a,pin)?'In reach · Strike the '+pin.label+' pin!':'Strike the '+pin.label+' pin or counter Edda'
+ if(s.reel&&inCourt(a))return gilded(s.reel,a)?'Cut the chain now!':'Cross between the brass rings'
  if(p.won)return s.trial?'Survive the deep · '+(p.depth+1):!p.lantern?'Meet Lio at the south pier':s.t-s.ceremony<29?'A light for Edda':'Free sail  ·  Cast off west of the pier'
  if(s.trial)return 'Break the Warden’s hold'
  // A keeper in the abbey can still perform the melody while a second
@@ -377,14 +379,17 @@ function release(s,m,at){
  setState(m,'stun',at===m?1.45:2.14)
  m.turn=2
  m.nextBlow=0
- if(m.freed===1)msg(s,at,'The first chain gives. Edda staggers.')
+ if(m.freed===1){
+   castLoose(s,m)
+   msg(s,at,s.reel?'Loose chain! Dash through or cut it on gold.':'The first chain gives. Edda staggers.')
+ }
  else{
    beginCall(s,m)
    msg(s,m,'Two whistles. Lio’s calling her home.')
  }
 }
 function calmCourt(s){
- s.trial=0;s.sweeps=[];s.call=null
+ s.trial=0;s.sweeps=[];s.call=null;s.reel=null
  const away=b=>D(b,features[5])>410
  s.surges=s.surges.filter(away);s.waves=s.waves.filter(away)
  for(const b of s.bolts)if(!b.side&&!away(b))b.time=0
@@ -534,6 +539,7 @@ function strike(s,a){
    emit(s,'cast',a)
  }
  if(a.precise)attackChime(s,a,46)
+ if(s.reel&&sever(s,a,emit))mend(s,a,maxHP(p))
  const pin=mooring(s)
  if(pin&&reachesPin(a,pin,heavy)){
    const warden=s.mobs.find(m=>m.kind==='warden')
@@ -1066,6 +1072,7 @@ export function tick(s,inputs,dt){
  cutStep(s,dt,active,radius,damage,emit)
  projectiles(s,onFoot,dt)
  undertow(s,team,dt,hurt,emit)
+ if(s.reel)turnReel(s,team,dt,hurt,emit)
  if(p.won)reefStep(s,team,dt)
  updateFox(s,team,dt,damage,maxHP(p))
  tetherStep(s,onFoot,damage)

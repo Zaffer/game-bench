@@ -23,6 +23,9 @@ shot('harbourbeam',-46,-170)
 shot('harboursun',-46,-170,2,True)
 shot('harbourpier',0,147,2,True)
 shot('harbourmill',-169,8)
+shot('millbehind',-239,-32)
+shot('forgebehind',121,-110)
+shot('millwater',-190,41,0,False,6)
 shot('harboursmith',114,6)
 for i in [0,1]:
  for k,(x,y,tide) in enumerate([(0,-441,1),(0,-1048,2),(-715,-939,2),(-289,-1314,2)]):
