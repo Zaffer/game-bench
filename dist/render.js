@@ -1,5 +1,6 @@
 import {harmonics,voice,singing} from './verse.js'
 import {irrigation,plotObject,shell,blossom} from './sluices.js'
+import {gearwork,dialArt,orbit,starfall,stardust} from './celestial.js'
 import {trail,impact,readHit,swordPose} from './impact.js'
 import {glint,drawCuts} from './crescent.js'
 import {heart,inCourt,soundings,beacon} from './calling.js'
@@ -379,6 +380,7 @@ export class View{
    if(s.storm)rods(g,s,L,T,items,glow,oval)
    if(s.watch)drawWatch(g,s,L,T,team,items,glow,oval,mark)
    if(s.p.won&&L+w>778&&L<1200&&T+h>2480*Y&&T<2840*Y)irrigation(g,s,L,T)
+   if(s.p.won&&L+w> -1015&&L< -710&&T+h>970*Y&&T<1290*Y)gearwork(g,s,L,T,local,glow)
    for(let p of props){
      if(!visible(p,p.size)||!propVisible(p,s))continue
      const x=X(p),y=Z(p),r=p.r
@@ -479,6 +481,12 @@ export class View{
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='drum'){
+      if(team.some(b=>b.y<=p.y&&b.y>p.y-54&&Math.abs(b.x-p.x)<30))g.globalAlpha=.52
+      dialArt(g,s,p,x,y,glow)
+      g.globalAlpha=1
+      continue
+    }
     if(k==='bed'||k==='mill'){
       if(team.some(b=>b.y<=p.y&&b.y>p.y-p.size/Y&&Math.abs(b.x-p.x)<25))g.globalAlpha=.45
       plotObject(g,s,p,x,y,mark,glow)
@@ -527,6 +535,7 @@ export class View{
       continue
     }
     if(p.boat||k==='cutter'){
+      if(s.p.sky.wind&&p.boat&&p.move>.31&&!racing(p))stardust(g,t,x,y,p,glow)
       if(racing(a)&&a!==p&&D(p,a)<63)g.globalAlpha=.41
       drawBoat(g,s,p,x,y,oval)
       g.globalAlpha=1
@@ -587,6 +596,7 @@ export class View{
        lights.push([x-15,y-34,34])
      }
      if(k===50)shell(g,s,x,y,glow,mark)
+     if(k===54)orbit(g,s,x,y,glow)
      if(k===57&&!s.storm||k===53&&!s.watch||k===51&&s.p.seals!==7||k===54&&!known(s.p,1))mark(g,x,y-r-8,t,'#ffd462')
      if(k===50||k===54)lights.push([x,y-r*.57,37])
      if(k===56||k===57)lights.push([x,y-r*.44,53,'35,195,253'])
@@ -846,6 +856,7 @@ export class View{
      }
    }
    if(hearing)beacon(g,s,L,T,glow)
+   if(s.zenith)starfall(g,s,L,T,w,h,glow)
    if(currentPin){
      const taut=!s.mobs.some(m=>m.locked&&m.state==='haul')
      pinMarker(g,currentPin,L,T,t,taut,taut&&local.some(a=>reachesPin(a,currentPin)))

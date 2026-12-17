@@ -123,7 +123,17 @@ async ({stages=['reef','keepsakes','bluff'],seat=0})=>{
    report('harvest')
    await home()
    await sail('Needle Rock')
-   await walk(-901,1091,35);await use('Wind')
+   for(let j=0;j<3;j++){
+     const f=state().orrery.dials[j]
+     await walk(f.x,f.y,32)
+     for(let i=0;i<4;i++){
+       const d=state().orrery.dials[j]
+       if(d.facing===d.target)break
+       await use('Turn')
+     }
+   }
+   if(!state().orrery.complete)throw Error('Dial slipped')
+   report('orrery')
    await press('KeyI');await click('Keepsakes');await click('Tide pearl')
    await press('Escape');await press('Escape')
    if(me().keepsake!=='Tide pearl')throw Error('No pearl')

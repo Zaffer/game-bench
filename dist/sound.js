@@ -601,6 +601,20 @@ function play(name,pan=0) {
         rush(580,320,.57,.081,delay,.113);
       }
       break;
+    case 'gear':
+      for(const d of [0,.064,.11,.14]){
+        note('hull',310,120,.082,.081,d)
+        rush(1860,460,.057,.089,d)
+      }
+      note('wire',460,146,.16,.092,.16)
+      break
+    case 'starfall':
+      for(let j=0;j<2;j++)for(const [i,n] of [50,57,64,69,76,81].entries()){
+        harp(out,t+j*.75+i*.084,n+2*j,.098,1.55)
+      }
+      bell(out,t+.87,hz(81),.084,3.4)
+      rush(460,3200,2.35,.166,0,.61)
+      break
     case 'plant':
       rush(620,232,.14,.127,0,.01,.57)
       for(let i=0;i<6;i++){

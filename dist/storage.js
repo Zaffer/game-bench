@@ -1,5 +1,6 @@
 import {readCards} from './cardtable.js'
 import {readPlot} from './garden.js'
+import {readSky} from './orrery.js'
 import {available,patterns} from './loom.js'
 import {hasAnchor} from './salvage.js'
 import {relics,known} from './tokens.js'
@@ -38,6 +39,7 @@ export function restoreProgress(raw){
   }
   p.cups=count(raw.cups)
   p.plot=readPlot(raw.plot)
+  p.sky=readSky(p,raw.sky)
   if(Number.isFinite(raw.best)&&raw.best>0&&raw.best<=151)p.best=raw.best
   p.cloth=count(raw.cloth,31)&30
   p.east=p.west=true

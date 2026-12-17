@@ -1,7 +1,7 @@
 import {create,player,tick,action,target,fresh,maxHP,objective} from '../dist/sim.js'
 import {mother} from '../dist/sanctuary.js'
 import {known,worn,discover} from '../dist/tokens.js'
-import {beds,pearl,mill,angle,D} from '../dist/world.js'
+import {beds,pearl,mill,drums,angle,D} from '../dist/world.js'
 import {restoreProgress} from '../dist/storage.js'
 import assert from 'node:assert/strict'
 const dt=1/120
@@ -63,9 +63,10 @@ a.hp=53
 s.bolts.push({x:a.x,y:a.y,vx:0,vy:0,time:1,side:false,n:40})
 tick(s,[{dash:true}],dt)
 assert.equal(a.hp,63)
-Object.assign(a,{x:-882,y:1123,dash:0,roll:0})
-assert.equal(target(s,a).type,'dial')
-action(s,a,'use')
+for(const [i,d] of drums.entries()){
+ Object.assign(a,{x:d.x,y:d.y+26,dash:0,roll:0})
+ for(let j=0;j<[2,3,2][i];j++)action(s,a,'use')
+}
 action(s,a,'equipdial')
 assert.equal(worn(p,0).key,'dial')
 assert.equal(worn(p,1).key,'pearl')

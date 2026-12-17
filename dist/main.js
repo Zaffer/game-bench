@@ -1,5 +1,6 @@
 import {Tearoom} from './tearoom.js'
 import {plotStatus} from './garden.js'
+import {skyStatus} from './orrery.js'
 import {table,nearby as atTable,pruneTables} from './cardtable.js'
 import {drawVignette} from './vignettes.js'
 import {shining} from './crescent.js'
@@ -829,6 +830,10 @@ function events(list){
      if(!hud.message(s,view,{...e,text},5500))notice(text,5500)
      audio.play(all?'win':'pick')
    }
+   else if(e.type==='gear'||e.type==='zenith'){
+     save()
+     if(near)audio.play(e.type==='zenith'?'starfall':e.good?'crystal'+(e.i+1):'gear',clamp(x,-1,1))
+   }
    else if(e.type==='cultivate'){
      save()
      if(near)audio.play(({brew:'craft',cut:'pick',water:'pump',plant:'plant'})[e.step]||'crystal'+(1+e.crop),clamp(x,-1,1))
@@ -836,7 +841,8 @@ function events(list){
    else if(e.type==='treasure'){
      save();audio.play('win')
      const r=relics[e.index]
-     notice(r.name+(e.first?' equipped · ':' · Equip from your pack · ')+r.hint+(e.index===0?' Two flasks each with all three infusions.':''),6100)
+     const bonus=[' Two flasks each with all three infusions.',' Two minutes of tailwind at sea.'][e.index]||''
+     notice(r.name+(e.first?' equipped · ':' · Equip from your pack · ')+r.hint+bonus,6100)
      view.dispatch({...e,type:'bell'})
    }
    else if(e.type==='friend'&&localIds().includes(e.player))field(e.player,()=>companion(e.player))
@@ -978,6 +984,7 @@ window['brinewake:status']=()=>{
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
    seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
    garden:s.p.won?plotStatus(s.p):undefined,
+   orrery:s.p.won?skyStatus(s.p):undefined,
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
    nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&

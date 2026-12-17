@@ -284,7 +284,7 @@ islands.push(
  [1560,1740,256,'Bellglass Reef',5],
  [-1560,1945,275,'Gloam Bluff',6],
  [0,3300,345,'Tempest Crown',7],
- [-865,1115,108,'Needle Rock',6],
+ [-865,1115,188,'Needle Rock',6],
  [974,2660,177,'Pearl Cay',5],
 )
 export const boathouse=feature('shed','Cast off',-125,219)
@@ -292,12 +292,17 @@ export const lagoon=feature('lagoon','Call the seals',1638,1686,51,99,35)
 export const dome=feature('dome','Read the stars',-1560,1800,53,147,44)
 export const shrine=feature('shrine','Enter the storm',0,3107,57,146,44)
 export const pearl=feature('pearl','Tide shell',974,2572,50,57,16)
-export const dial=feature('dial','Wind the orrery',-901,1091,54,62,15)
+export const dial=feature('dial','Read the orrery',-865,1031,54,74,18)
 export const mill=feature('mill','Tide pump',1070,2603,'mill',62,16)
 export const beds=[
  feature('bed','Windmint',882,2637,'bed',35,8),
  feature('bed','Frost fern',929,2725,'bed',35,8),
  feature('bed','Starglass',1026,2725,'bed',35,8)
+]
+export const drums=[
+ feature('drum','Sun',-964,1128,'drum',41,13),
+ feature('drum','Moon',-865,1217,'drum',41,13),
+ feature('drum','Star',-766,1128,'drum',41,13)
 ]
 place(48,1705,1678,124,14)
 place(48,1542,1592,116,14,true)
@@ -316,7 +321,10 @@ place(48,890,2555,95,11)
 place(48,1031,2536,86,10,true)
 place(49,1105,2711,48,8,true)
 place(49,846,2705,50,9)
-place(52,-810,1092,87,11)
+place(52,-754,1024,117,13)
+place(52,-997,1046,77,9,true)
+place(55,-928,986,65,9)
+place(55,-820,997,73,9,true)
 const southern=rng(8483813)
 for(let i=outerStart;i<islands.length;i++){
  const [cx,cy,r,,z]=islands[i]

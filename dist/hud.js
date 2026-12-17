@@ -88,6 +88,7 @@ export class Hud{
      }else{
        const singing=s.east&&D(b,features[4])<365
        title=racing(b)?'Lantern Cup':below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'
+       if(b.boat&&!racing(b)&&p.sky.wind)title='Tailwind · '+Math.ceil(p.sky.wind)+'s'
        message=objective(s,b)
        if(singing)tip=tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')
      }

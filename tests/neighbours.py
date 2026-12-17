@@ -48,5 +48,19 @@ assert g.evaluate("localStorage.getItem('brinewake:save')===null")
 assert h.evaluate("JSON.parse(localStorage['brinewake:save']).relics===1")
 snap(h,'gardencaptain')
 print('Both seafarers contributed and both received tea. Only the host saved the pearl.')
+gears=status()['orrery']['dials']
+turns=0
+for i,p in enumerate([g,h,g]):
+ move(p,gears[i],'Turn')
+ for _ in range([2,3,2][i]):
+  p.keyboard.press('e')
+  turns+=1
+  both('s.orrery.turns==='+str(turns))
+both('s.orrery.complete&&s.orrery.tailwind>115')
+snap(g,'starguest')
+snap(h,'starhost')
+assert g.evaluate("localStorage.getItem('brinewake:save')===null")
+assert h.evaluate("JSON.parse(localStorage['brinewake:save']).relics===3")
+print('Seven linked turns accepted from two Chrome contexts over WebRTC. Both have fair wind.')
 browser.close();pw.stop()
 assert not errors,errors

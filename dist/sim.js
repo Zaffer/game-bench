@@ -1,6 +1,7 @@
 import {singing,verse,nextVerse,sing,warm,silence,answerWave,songTip} from './verse.js'
 import {cardAction,table,pruneTables} from './cardtable.js'
 import {readPlot,plotInteraction,tend,water} from './garden.js'
+import {readSky,alignedSky,skyPrompt,windSky} from './orrery.js'
 import {shining,crest,cutStep} from './crescent.js'
 import {tones,lamp,beginCall,answer,flareNote,listen,inCourt,callTip} from './calling.js'
 import {raceCommands,racing,enterCup,raceGoal,raceTask,startLine,cupStep,pass} from './regatta.js'
@@ -10,7 +11,7 @@ import {dropAnchor,anchorStep,caught} from './anchor.js'
 import {stormStep,closeStorm,tempestTask,tempestWay,atCrown,wakeStorm} from './tempest.js'
 import {watchTask,watchWay,watchPrompt,stargaze,refocus,watchStep} from './watch.js'
 import {reefGoal,reefTarget,callPups,reefStep} from './sanctuary.js'
-import {equip,known,wears,relics,discover,mend} from './tokens.js'
+import {equip,known,wears,relics,mend} from './tokens.js'
 import {ports,outer,sail,seaTarget,makeWay,interest,sailTask,setCourse} from './sail.js'
 import {boathouse} from './world.js'
 import {incoming,bounce,covered,hear,hunt,tetherStep,collision} from './packs.js'
@@ -29,7 +30,7 @@ export const names=['Rowan','Briar','Finn','Sol']
 export {tones}
 export function fresh(){
  return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
-  works:0,tow:0,tea:{},plot:readPlot(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  works:0,tow:0,tea:{},plot:readPlot(),sky:readSky(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar','Anchor']
@@ -96,7 +97,7 @@ export function target(s,a){
     continue
   }
   if(f.type==='shrine'&&s.storm)continue
-  if(f.type==='dial'&&known(s.p,1))continue
+  if(f.type==='drum'&&alignedSky(s.p.sky))continue
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
@@ -114,6 +115,7 @@ export function target(s,a){
  }
  if(D(a,table)<Math.min(min,49))return table
  if(closest&&['mill','bed','pearl'].includes(closest.type))return {...closest,name:plotInteraction(s.p,closest)}
+ if(closest&&(closest.type==='dial'||closest.type==='drum'))return {...closest,name:skyPrompt(s.p,closest)}
  if(!closest&&D(a,s.fox)<36&&!s.p.follows)return {type:'fox',name:s.p.pip?'Call Pip':'Befriend Pip'}
  return closest||seaTarget(a)
 }
@@ -283,7 +285,7 @@ export function action(s,a,cmd){
  case 'lens':case 'begin':refocus(s,a,f);break
  case 'lagoon':callPups(s,a);break
  case 'bed':case 'mill':case 'pearl':tend(s,a,f);break
- case 'dial':discover(s,a,f.type);break
+ case 'drum':case 'dial':windSky(s,a,f);break
  case 'shed':case 'castoff':case 'land':
    if(unsafe(s,a))msg(s,a,'Shake off your pursuers first.')
    else makeWay(s,a,f)
@@ -1025,6 +1027,7 @@ export function tick(s,inputs,dt){
  for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
  if(s.cup)cupStep(s,dt)
  if(p.plot.flow)water(s,dt,team)
+ if(p.sky.wind)p.sky.wind=Math.max(0,p.sky.wind-dt)
  if(s.tables?.length)pruneTables(s)
  const onFoot=team.some(a=>a.boat)?team.filter(a=>!a.boat):team
  if(s.watch)watchStep(s,dt,spawn,damage,fire)
