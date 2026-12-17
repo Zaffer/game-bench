@@ -103,7 +103,24 @@ wwwwwwwwwwwwwww
 ......ggg
 ...ggggggggg
 ..ggyyyyyyygg
-..ggggggggggg`,requires:'Win the Lantern Cup',earned:p=>p.cups>0}
+..ggggggggggg`,requires:'Win the Lantern Cup',earned:p=>p.cups>0},
+ {name:'Three Tides',price:0,colours:'142639 134353 128679 80d982 ffd15a',mist:'#ffe052',
+  clasp:'..y\n.yyy\nyyayy\n.yyy\n..y',
+  seal:`.......g
+......gog
+.....goyog
+....goyyyog
+...goyyyyyog
+..goyyywyyyog
+.goyyywwwyyyog
+goyyywwwwwyyyog
+.goyyywwwyyyog
+..goyyywyyyog
+...goyyyyyog
+....goyyyog
+.....goyog
+......gog
+.......g`,requires:'Beat all three card players',earned:p=>p.won&&!!p.cards?.wins.every(Boolean)}
 ]
 export const fabrics=patterns.map((_,i)=>'tailor'+i)
 export const available=(p,i)=>i===0||!!(patterns[i]?.earned?.(p)??(p.cloth&1<<i))

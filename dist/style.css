@@ -556,3 +556,8 @@ canvas.bordered{border:1px solid #151223}
  #hud.mobile~#prologue .storyArt{width:30%;height:7em}
  #prologue span{line-height:1.17}
 }
+#modal .sheet.loft p{margin:.45em 0}
+#modal .sheet.loft nav .row{padding-block:.35em}
+@media(max-height:355px) and (orientation:landscape){
+ #modal .sheet.loft nav .row{min-height:2.3em}
+}

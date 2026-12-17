@@ -2,7 +2,7 @@ import {D,angle,clamp,lio} from './world.js'
 const {sin,cos,round}=Math
 const walks={
  baker:[[-98,6,3],[-34,18,1],[-66,74,6],[-110,36,1]],
- sailor:[[18,161,5],[13,170,1],[50,94,3],[89,60,1],[48,152,2],[9,183,2]]
+ sailor:[[18,161,5],[13,170,1],[37,103,3],[56,62,1],[36,123,2],[9,183,2]]
 }
 // A schedule shared by all cameras and peers, including late arrivals.
 export function resident(kind,t){
@@ -56,4 +56,68 @@ export function lanterns(g,s,view,sprite,glow){
    }
  }
  g.globalAlpha=1
+}
+
+// Brass-banded stools, green baize, ivory cards and the painted sign.
+export function cardSpot(g,x,y,t,near){
+ function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+ function top(x,y,w,h,c){
+   for(let i=0;i<h;i++){
+     const r=round(w*Math.sqrt(1-((2*i+1)/h-1)**2))
+     box(x-r,y+i,2*r,1,c)
+   }
+ }
+ g.save();g.translate(round(x),round(y))
+ top(0,-6,29,16,'#18132875')
+ for(let j of [-1,1]){
+   box(j*22-5,-2,10,9,'#271625')
+   for(let k=0;k<3;k++)box(j*22-4+k*3,-1,2,6,k===1?'#834638':'#673131')
+   top(j*22,-5,7,8,'#241323')
+   top(j*22,-5,6,6,'#ce7a43')
+   top(j*22,-6,6,6,'#67312f')
+   top(j*22,-6,5,5,'#a25437')
+   box(j*22-3,-5,6,1,'#db9758')
+ }
+ box(-11,-11,22,12,'#261724')
+ for(let i=-10;i<=8;i+=3){
+   let h=round(3-i*i*.034)
+   box(i,-6,3,9+h,'#2b1824')
+   box(i,-6,2,7+h,i<-4?'#9b4936':'#74312f')
+   box(i,-4+h,2,1,'#d37d44')
+ }
+ for(let i of [5,3,1,0])top(0,-23+i,20,21,['#573130','#edb354','#ae4c2a','#5b2e21','#4a2332','#251322'][i])
+ top(0,-22,18,18,'#163437')
+ top(0,-21,17,16,'#216454')
+ top(0,-20,15,14,'#448559')
+ top(0,-19,14,12,'#267965')
+ for(let i=-1;i<=1;i++){
+   g.save()
+   g.translate(i*5,-13+Math.abs(i));g.rotate(.32*i)
+   box(-4,-4,8,11,'#26172b')
+   box(-3,-4,6,9,'#db9249')
+   box(-3,-4,6,7,'#ffeaaa')
+   box(-1,-3,2,5,i?'#cd3e31':'#295379')
+   box(-2,-2,4,3,i?'#cd3e31':'#295379')
+   box(-1,-2,1,1,'#ffeba5')
+   g.restore()
+ }
+ for(let [x,y] of [[9,-13],[12,-14],[11,-16],[-11,-12],[-13,-10],[-12,-12]]){
+   box(x,y,4,3,'#66312c');box(x,y,3,2,'#ed9536');box(x,y,3,1,'#ffdc72')
+ }
+ for(let i of [-1,1]){
+   box(i*14-2,-9,5,2,'#52272e')
+   box(i*14-1,-9,3,2,'#f8ce6b')
+ }
+ if(near){
+   const dy=round(1.5*sin(t*3))
+   g.translate(0,dy-35)
+   box(-6,-7,12,16,'#341635')
+   box(-5,-6,10,14,'#ffc96f')
+   box(-4,-5,8,12,'#164445')
+   for(let i=-3;i<=3;i++)box(Math.abs(i)-3,1+i,7-2*Math.abs(i),'#ffdb61')
+   box(-1,-1,2,2,'#fff8c6')
+   box(-11,1,3,1,'#fff4b2');box(-10,0,1,3,'#fff4b2')
+   box(8,-5,3,1,'#fff4b2');box(9,-6,1,3,'#fff4b2')
+ }
+ g.restore()
 }

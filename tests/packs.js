@@ -24,8 +24,16 @@ function control(s,a,mode,idx){
   return {hit:smart?!early:!circle||dist<40,flare:mode!=='hold'&&dist<162,heal:a.hp<51,
    dash:circle&&late,x:walk?Math.cos(w):0,y:walk?Math.sin(w):0}
 }
-export function raid(zone,mode='still',num=1,heading=0,seconds=17){
+export function raid(zone,mode='still',num=1,heading=0,seconds=17,gear=0,combo=false){
  const s=create()
+ if(gear){
+   s.p.arms=s.p.coat=s.p.glass=gear
+   if(combo){
+     s.p.charms={1:1,3:1}
+     s.p.prism=combo==='prism'
+     s.p.west=gear>2
+   }
+ }
  s.mobs=s.mobs.filter(m=>m.zone===zone)
  s.p.tide=2
  const [x,y]=islands[zone]
@@ -77,11 +85,12 @@ export function raid(zone,mode='still',num=1,heading=0,seconds=17){
 }
 if(import.meta.main){
  const modes=process.argv.slice(2)
+ const tier=Number(Bun.env.GEAR)||0,combo=Bun.env.RUNES
  for(const mode of modes.length?modes:['still','hold','pursue','dodge','counter']){
   for(const num of [1,2,4]){
    const rows=[]
    for(const zone of [1,2,3,4,5,9,10,11,12,14,15,16]){
-     for(const a of [1,3,5,7])rows.push(raid(zone,mode,num,a,mode==='still'?12:17))
+     for(const a of [1,3,5,7])rows.push(raid(zone,mode,num,a,mode==='still'?12:17,tier,combo))
    }
    const sum=k=>rows.reduce((v,r)=>v+Number(r[k]),0)
    const avg=k=>+(sum(k)/rows.length).toFixed(2)

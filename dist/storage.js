@@ -1,3 +1,4 @@
+import {readCards} from './cardtable.js'
 import {available,patterns} from './loom.js'
 import {hasAnchor} from './salvage.js'
 import {relics,known} from './tokens.js'
@@ -37,10 +38,6 @@ export function restoreProgress(raw){
   p.cups=count(raw.cups)
   if(Number.isFinite(raw.best)&&raw.best>0&&raw.best<=151)p.best=raw.best
   p.cloth=count(raw.cloth,31)&30
-  for(let id=0;id<4;id++){
-    const choice=count(raw.dress?.[id],patterns.length-1)
-    if(available(p,choice))p.dress[id]=choice
-  }
   p.east=p.west=true
  }else p.depth=0
  p.tide=Number(p.east)+Number(p.west)
@@ -71,5 +68,12 @@ export function restoreProgress(raw){
  p.watch=count(raw.watch,3)
  p.fires=braziers.filter(f=>p.watch===3||p.watch===2&&owns(raw.fires,f.id)).map(f=>f.id)
  p.beams=readBeams(raw)
+ if(raw.cards)p.cards=readCards(p,raw.cards)
+ if(p.won){
+  for(let id=0;id<4;id++){
+    const choice=count(raw.dress?.[id],patterns.length-1)
+    if(available(p,choice))p.dress[id]=choice
+  }
+ }
  return p
 }

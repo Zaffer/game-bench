@@ -238,3 +238,55 @@ export function threads(g,s,L,T,Y,glow,oval){
    g.restore()
  }
 }
+
+// A hunter can see the flare itself. There is no access to a keeper's
+// intention, aim or held buttons here. Short shots always get through.
+export function incoming(s,m,dist,drift){
+ if(m.state==='sidestep'){
+   const elapsed=m.total-m.timer
+   if(elapsed>.11){
+     m.face=m.course
+     drift(m.course,(m.kind==='heron'?215:185)*sin(PI*min(1,(elapsed-.11)/.3)))
+   }
+   if(m.timer<=0){m.state='hunt';m.timer=m.total=.03}
+   return true
+ }
+ if(m.state==='cover'){
+   if(m.timer<=0){m.state='hunt';m.timer=m.total=.02}
+   return true
+ }
+ if(m.state!=='hunt'||m.slow||m.dodgeAt>s.t||dist<63||!s.bolts.length||m.kind==='wisp')return false
+ if(m.lookAt>s.t)return false
+ m.lookAt=s.t+.048
+ const shell=m.kind==='crab'
+ for(const b of s.bolts){
+   if(!b.side||b.returned||b.time<.4)continue
+   const x=m.x-b.x,y=m.y-b.y,v=Math.hypot(b.vx,b.vy)
+   if(v<1)continue
+   const lead=(x*b.vx+y*b.vy)/v,side=(x*b.vy-y*b.vx)/v
+   if(lead<(shell?48:75)||lead>157||abs(side)>19)continue
+   const aim=Math.atan2(b.vy,b.vx)
+   if(shell){
+     m.state='cover';m.timer=m.total=.94;m.face=aim+PI;m.dodgeAt=s.t+3.75
+   }else{
+     const sign=abs(side)>3?(side>0?1:-1):m.orbit||1
+     const arc=m.kind==='heron'?1.47:1.83
+     const free=dir=>walkable(m.x+cos(dir)*39,m.y+sin(dir)*39,s.p.tide,7)
+     let turn=aim-arc*sign
+     if(!free(turn)){turn=aim+arc*sign;if(!free(turn))continue}
+     m.state='sidestep';m.timer=m.total=.41;m.course=turn;m.dodgeAt=s.t+2.85
+   }
+   return true
+ }
+ return false
+}
+export function bounce(s,m,b){
+ if(m.state!=='cover'||m.total-m.timer<.12||b.returned||cos(m.face-angle(m,b))<.12)return false
+ if(s.t-m.lastBounce<.34)return false
+ m.lastBounce=s.t
+ b.side=false;b.returned=true;b.time=1.44;b.n=12
+ const speed=Math.hypot(b.vx,b.vy)
+ b.vx*=-154/speed;b.vy*=-154/speed
+ s.events.push({type:'block',x:m.x,y:m.y})
+ return true
+}

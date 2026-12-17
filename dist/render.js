@@ -1,3 +1,4 @@
+import {harmonics,voice,singing} from './verse.js'
 import {trail,impact,readHit,swordPose} from './impact.js'
 import {glint,drawCuts} from './crescent.js'
 import {heart,inCourt,soundings,beacon} from './calling.js'
@@ -19,7 +20,8 @@ import {drawSurf,pinMarker,releaseLight} from './court.js'
 import {ship,rigging,wheel} from './ferry.js'
 import {warn,counterCue,carapace} from './warnings.js'
 import {projects,repaired} from './works.js'
-import {homecoming,lanterns} from './gullhaven.js'
+import {table} from './cardtable.js'
+import {homecoming,lanterns,cardSpot} from './gullhaven.js'
 import {drawCave} from './mine.js'
 import {below,ore,Y,clamp,props,features,islands,region,angle,D} from './world.js'
 import {drawActor,drawFerry,drawChime} from './actors.js'
@@ -218,7 +220,7 @@ export class View{
    }
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -393,6 +395,7 @@ export class View{
     if(b.dash)glow(g,X(b),Z(b)-6,23,'92,241,233')
     if(!s.finale&&(local.length>1||team.length>1))oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
    }
+   if(visible(table,54))items.push({...table,kind:'table'})
    if(visible({x:85,y:-21},45))items.push({x:85,y:-21,kind:'smith',face:2.5})
    if(s.finale&&s.p.follows&&D(s.fox,a)<390)items.push({...s.fox,x:a.x+34,y:a.y+41,move:0,face:-2.6,bounce:0,attack:0})
    else if(!s.finale&&!s.fox.aboard&&visible(s.fox,32))items.push(s.fox)
@@ -444,16 +447,43 @@ export class View{
        oval(g,x,y,24,'#8de8ff',Y,1)
        for(let j=-1;j<=1;j++)diamond(g,x+j*8,y-9-round(7*Math.sin(t*3+j*2)),'#9dfaff')
      }
+     if(singing(m))harmonics(g,m,x,y,t,glow,oval)
      if(m.state==='wind')warn(g,m,x,y,L,T,surge,oval,glow)
+     if(m.state==='cover'){
+       const a=m.face,age=m.total-m.timer,outer=m.elite?36:31
+       g.save();g.translate(x,y-4);g.scale(1,Y)
+       for(const [r,width,c] of [[outer,6,'#352129'],[outer,4,age<.12?'#ff9a3a':'#ffd76a'],[outer-1,1,'#fff9d3']]){
+         g.beginPath();g.arc(0,0,r,a-1.37,a+1.37);g.lineWidth=width;g.strokeStyle=c;g.stroke()
+       }
+       g.restore()
+       diamond(g,x+round(cos(a)*(outer+1)),y+round(sin(a)*Y*outer)-4,'#fff6c6')
+     }
+     if(m.state==='sidestep'){
+       const d=m.course,run=m.total-m.timer
+       for(let j=0;j<8;j++){
+         const step=(j%2?1:-1)*(j+2)
+         const length=run<.11?j+4:10+j*3
+         g.fillStyle=j<4?'#d7e9ffad':'#aedbde75'
+         const dx=-cos(d)*length+sin(d)*step,dy=-sin(d)*length-cos(d)*step
+         g.fillRect(x+round(dx),y+round(dy*Y)-2,3,2)
+       }
+     }
      if(m.state==='brace')oval(g,x,y-8,16,'#ffe591aa',.78,2)
    }
    for(const v of s.surges)surge(g,X(v),Z(v),v.r,1-v.time/v.total)
-   for(const v of s.waves)oval(g,X(v),Z(v),v.r,'#ff805f',Y,4)
+   for(const v of s.waves)if(v.voice)voice(g,v,X(v),Z(v),t,oval);else oval(g,X(v),Z(v),v.r,'#ff805f',Y,4)
    threads(g,s,L,T,Y,glow,oval)
    items.sort((a,b)=>a.y-b.y)
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='table'){
+      const hiding=team.some(b=>b.y<=p.y&&b.y>p.y-46&&Math.abs(b.x-p.x)<23)
+      if(hiding)g.globalAlpha=.45
+      cardSpot(g,x,y,t,!hiding&&local.some(b=>D(b,p)<88))
+      g.globalAlpha=1
+      continue
+    }
     if(k==='rod'){
       if(team.some(b=>b.y<=p.y&&b.y>p.y-86&&Math.abs(b.x-p.x)<18))g.globalAlpha=.32
       rodArt(g,p,x,y,t,glow,oval)
@@ -622,6 +652,14 @@ export class View{
    for(const v of front)drawActor(g,'keeper',v.x,v.y,t,v.opts)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9
+    if(!b.side&&b.returned){
+      g.fillStyle='#ffa555';g.fillRect(x-2-round(b.vx*.05),y-1-round(b.vy*.05*Y),4,3)
+      g.fillStyle='#fe7354';g.fillRect(x-1-round(b.vx*.09),y-round(b.vy*.09*Y),3,2)
+    }
+    if(b.lit){
+      glow(g,x,y,26,'255,193,47',.97)
+      oval(g,x,y,7,'#ffeb7a',1,2)
+    }
     glow(g,x,y,19,b.side?['255,165,72','80,221,255','120,255,174','192,139,255'][b.rune]:'255,60,70',.88)
     oval(g,x,y,4,b.side?['#ffd472','#73f4ff','#8fffbd','#d496ff'][b.rune]:'#ff6255',1)
     oval(g,x,y,2,'#fffbd3',1)
@@ -721,6 +759,13 @@ export class View{
        oval(g,x,y+5,14+k*37,'#b8ffff',Y,2)
        g.font='11px Harbor';g.textAlign='center';g.fillStyle='#edfff3'
        g.fillText(features.find(o=>o.x===f.x&&o.tone)?.name?.split(' ')[0]||'',x,y-50-12*k)
+     }else if(f.type==='silence'){
+       glow(g,x,y-18,67,'255,186,74',.71)
+       for(let j=0;j<21;j++){
+         const a=j*2.4,r=15+(j%4+1)*k*17
+         const dx=x+round(cos(a)*r),dy=y-23+round(sin(a)*r*.65-12*sin(k*3))
+         diamond(g,dx,dy,j%2?'#ffcf51':'#fff6ac')
+       }
      }else if(f.type==='breaker'){
        oval(g,x,y+8,38*(1-k*.5),'#b0ffff',Y,3)
        glow(g,x,y,42,'73,228,253')

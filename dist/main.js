@@ -1,3 +1,5 @@
+import {Tearoom} from './tearoom.js'
+import {table,nearby as atTable,pruneTables} from './cardtable.js'
 import {drawVignette} from './vignettes.js'
 import {shining} from './crescent.js'
 import {lamp,flash} from './calling.js'
@@ -47,7 +49,7 @@ function write(key,data){
 const opt=options(read('options'))
 let progress=restoreProgress(read('save'))
 let s=null,screen='title',selection=0,actions=[],back,playing=false,guest=false,timeout
-let farewell=null
+let farewell=null,room=null,cardReceipt=null
 let remote={},lastSync=0,predictor=null,now=0,quit=false
 const view=new View($('#sea'))
 const hud=new Hud($('#hud'),k=>k==='use'?sendAction('use'):nav(({bag:'pack',menu:'back'})[k]||k))
@@ -63,7 +65,7 @@ const crew=new Crew({
      guest=true;controls.clear();controls.slots={};predictor=new Predictor()
    }
  },
- onLeave:id=>{if(s){leaveSeat(id);delete remote[id];notice('P'+(id+1)+' left the crew')}},
+ onLeave:id=>{if(s){leaveSeat(id);room?.update(performance.now());delete remote[id];notice('P'+(id+1)+' left the crew')}},
  onClose:reason=>{
    if(!guest)return
    guest=false
@@ -77,6 +79,10 @@ const crew=new Crew({
        if(!playing||!viewingGuest){viewingGuest=true;showGame();resume();if(!s.p.tide)prologue();else notice('Joined the crew as '+names[crew.id])}
      }
      if(msg.receipt&&msg.receipt===receipt&&s){
+       if(screen==='cards'&&cardReceipt){
+         const done=cardReceipt;cardReceipt=null
+         done(msg.accepted)
+       }
        if(screen==='fox')companion(crew.id,selection)
        if(screen==='pack')pack(selection)
        if(screen==='tryCloth')loft(crew.id)
@@ -85,9 +91,14 @@ const crew=new Crew({
        if(screen==='forge')forge(crew.id,selection)
      }
      if(msg.fx&&s)events(msg.fx.filter(e=>e.owner!==crew.id))
+     if(msg.state&&room)room.update(performance.now())
    }else if(s&&id&&s.players[id]){
      if(msg.rows)remote[id]?.receive(msg)
-     if([...raceCommands,...fabrics,...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
+     if(typeof msg.cmd==='string'&&msg.cmd.startsWith('cards/')){
+       const accepted=action(s,s.players[id],msg.cmd)
+       if(accepted){save();room?.update(performance.now())}
+       crew.send(id,{...snapshot(),receipt:msg.receipt,accepted:!!accepted})
+     }else if([...raceCommands,...fabrics,...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
        action(s,s.players[id],msg.cmd)
        crew.send(id,{...snapshot(),receipt:msg.receipt})
      }
@@ -169,6 +180,7 @@ function leaveSeat(id){
  seats[id]={...a,fish:null,move:0}
  reserves.set(s,seats)
  s.players[id]=null
+ pruneTables(s)
 }
 function add(id){
  const prev=reserves.get(s)?.[id]
@@ -263,6 +275,35 @@ function paintStory(root,id){
  const art=root.querySelector('canvas[data-story]')
  if(art)drawVignette(art,Number(art.dataset.story),id)
 }
+function closeRoom(){
+ if(!room)return
+ if(!viewingGuest||guest)room.close()
+ room=null;cardReceipt=null
+}
+function openRoom(id){
+ if(room||screen||!atTable(s.players[id]))return
+ if(localIds().some(i=>unsafe(s,s.players[i])||racing(s.players[i]))){
+   notice('Wait for the other keepers to reach safety first.')
+   return
+ }
+ panels.reset();controls.clear()
+ screen='cards';menuSeat=id;back=null;actions=[]
+ $('#modal').hidden=false;$('#prologue').hidden=true
+ $('#notice').classList.remove('show')
+ legend()
+ room=new Tearoom($('#modal'),id,{
+   state:()=>s,names,online:()=>crew.role!=='solo',notice,exit:resume,
+   request:(cmd,done)=>{
+     if(guest){
+       cardReceipt=done
+       crew.send(0,{cmd,receipt:++receipt})
+     }else{
+       const ok=action(s,s.players[id],cmd)
+       save();done?.(ok)
+     }
+   }
+ })
+}
 function sheet(key,heading,body,items,exit,start=0){
  if(activePanel!=null){
    $('#prologue').hidden=true
@@ -270,6 +311,7 @@ function sheet(key,heading,body,items,exit,start=0){
    paintStory(el,activePanel)
    return el
  }
+ closeRoom()
  panels.reset()
  clearFarewell()
  controls.capture=null
@@ -286,6 +328,7 @@ function nav(k,seat=0){
  if(screen==='farewell'&&(k==='back'||k==='accept')){if(farewell.age>.45)ending();return}
  if(crew.visible){crew.navigate(k);return}
  if(k==='full'){full();return}
+ if(screen==='cards'){room?.nav(k);return}
  if(!screen){
   menuSeat=guest?crew.id:seat
   if(panels.get(menuSeat)){panels.nav(menuSeat,k);return}
@@ -314,6 +357,7 @@ function nav(k,seat=0){
  if(k==='accept')navAction()
 }
 function title(){
+ closeRoom()
  panels.reset()
  clearFarewell()
  controls.capture=null
@@ -354,6 +398,7 @@ function begin(){
 }
 function resume(){
  if(activePanel!=null)return panels.close(activePanel)
+ closeRoom()
  panels.reset()
  clearFarewell()
  controls.capture=null
@@ -515,7 +560,7 @@ function map(south=outer(s.players[menuSeat])){
    ],resume)
    return
  }
- sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?s.p.prism?'The gate stands open. Take the southern stair out, or travel home from here.':'Stand behind a lens and push. Aim each beam north, then in toward the diamond.':'Dashes mark submerged roads. Look for the works board west of the light and the forge to the east.')+'</p>',[
+ sheet('map',mine?'Sea cave':'Sea chart',chart(s,id)+'<p class="tip">'+objective(s,s.players[id])+'</p><p class="tip">'+(mine?s.p.prism?'The gate stands open. Take the southern stair out, or travel home from here.':'Stand behind a lens and push. Aim each beam north, then in toward the diamond.':'Dashes mark submerged roads. The works board is west of the light. The card table is south of the forge.')+'</p>',[
   ['Return to the field',resume,'back'],[(localIds().length>1?names[id]+' · ':'')+'Travel to Gullhaven',()=>{sendAction('home',id);resume()},'anchor'],
   ...(s.p.won&&!mine?[['Outer sea chart',()=>map(true),'map'],contest]:[]),
   ...(repaired(s.p,1)&&!mine?[['Hail a boat',()=>passages(id),'journey']]:[]),
@@ -646,7 +691,7 @@ function loft(id,start=fabric(s.p,id)){
  const p=s.p
  const items=patterns.map((f,i)=>[f.name,()=>tryCloth(id,i),'journey',fabric(p,id)===i?'Worn':available(p,i)?'Owned':f.requires?'Award':f.price+' brass'])
  items.push(['Back to pack',pack,'back'])
- sheet('loft','Sail loft','<p class="tip">'+names[id]+' · '+p.scrap+' brass</p><p>Try a matching cloak and sail. Buy cloth at Gullhaven for the whole crew. Change your own outfit anywhere.</p>',items,pack,start)
+ sheet('loft','Sail loft','<p class="tip">'+names[id]+' · '+p.scrap+' brass</p><p>Buy sets for the crew in Gullhaven. Wear them anywhere.</p>',items,pack,start)
 }
 function tryCloth(id,i){
  boltBySeat[id]=i
@@ -705,6 +750,7 @@ function signal(side){
  sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'The ferry horn answers. When we were small, two whistles always brought Edda running. Now her name’s on the stone north of Gullhaven. One bell to go.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
 function seeEdda(e){
+  closeRoom()
   panels.reset()
   if(!playing)return
   controls.clear()
@@ -794,6 +840,7 @@ function events(list){
      save()
      notice(projects[e.index].name+' restored · '+projects[e.index].hint,4600)
    }
+   else if(e.type==='table'&&localIds().includes(e.player))openRoom(e.player)
    else if(e.type==='forge'&&localIds().includes(e.player))field(e.player,()=>forge(e.player))
    else if(e.type==='signal'){
      save()
@@ -845,7 +892,7 @@ function step(dt){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
      // Any event that opens a menu must carry the progression it describes.
-     const ui=fx.some(e=>['forge','friend','lio','board','garden','dome','built','signal','win','prism','descent','treasure','find','invitation','podium','post'].includes(e.type))
+     const ui=fx.some(e=>['forge','friend','lio','table','board','garden','dome','built','signal','win','prism','descent','treasure','find','invitation','podium','post'].includes(e.type))
      crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
    }
    events(fx)
@@ -858,6 +905,7 @@ function frame(time){
  last=time;now=time
  controls.poll()
  if(playing&&s){
+   if(room)room.update(time)
    if(screen==='signal'||panels.size){
      const canvas=$('#horn')
      if(canvas)horn(canvas,time,drawFerry)
@@ -893,11 +941,14 @@ function frame(time){
  requestAnimationFrame(frame)
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
-window.addEventListener('pagehide',save)
+window.addEventListener('pagehide',()=>{
+ save()
+ if(crew.peers.size||crew.pending)crew.close()
+})
 // Plain observation for assistive clients and black-box runners. Input still follows the normal controls.
 window['brinewake:status']=()=>{
  const mainStoryComplete=!!(s?.p||progress)?.won
- const info={screen:crew.visible?'online':screen||'field',mainStoryComplete,
+ const info={cards:room?.status(),screen:crew.visible?'online':screen||'field',mainStoryComplete,
    selected:document.querySelector('#modal:not([hidden]) .sel,#title:not([hidden]) .sel')?.textContent,
    notice:document.querySelector('#notice.show')?.textContent}
  if(!s||!s.players[crew.id])return info
@@ -910,12 +961,13 @@ window['brinewake:status']=()=>{
    clock:Math.round(s.t*100)/100,finds:finds.filter((f,i)=>found(s.p,i)).map(f=>f.name),depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
    players:party(s).map(b=>({...xy(b),seat:b.id,menu:panels.get(b.id)?.key,selected:panels.get(b.id)?.rows[panels.get(b.id).index].textContent,area:locationName(b),outfit:patterns[fabric(s.p,b.id)].name,keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,race:racing(b)?{passed:b.lap,place:b.place,cores:b.cores,next:b.place?null:xy(raceGoal(b))}:undefined,course:b.boat&&!racing(b)?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      bladeReady:!!b.empower||shining(b),readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
+   song:s.west===3?{waves:s.waves.filter(w=>w.voice).map(w=>({...xy(w),radius:w.r})),fires:s.fires.map(id=>xy(features[id]))}:undefined,
    storm:ray(s)?{target:ray(s).victim,charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
    seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
-     intent:m.state,shielded:!!m.guardedBy,action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
-   nearby:features.filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+     intent:m.state,shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
+   nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
 mix();title();requestAnimationFrame(frame)

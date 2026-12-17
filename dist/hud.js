@@ -65,7 +65,7 @@ export class Hud{
    function threat(b){
      return s.mobs.find(m=>m.hp>0&&(
        m.kind==='ray'&&atCrown(b)||m.kind==='maw'&&b.zone===17||
-       m.kind==='warden'&&D(m,b)<380))
+       m.kind==='siren'&&D(m,b)<315||m.kind==='warden'&&D(m,b)<380))
    }
    const boss=threat(a)
    const display=(b,split)=>{
@@ -75,16 +75,16 @@ export class Hud{
      let title='',message='',bar='',tip=''
      if(m){
        const angler=m.kind==='maw',storm=m.kind==='ray'
-       title=storm?'Nacre · Storm '+(p.squalls+1):angler?'The Hollow Angler':
+       title=m.kind==='siren'?'Siren of the watch':storm?'Nacre · Storm '+(p.squalls+1):angler?'The Hollow Angler':
          p.won?'Edda · Echo '+(p.depth+1):s.lifeline?'Edda · Lifeline ready':'Edda, the Drowned Warden'
-       bar='<div class="bar '+(m.locked||m.charged?'mp':'')+'"><i style="width:'+m.hp/m.max*100+'%"></i></div>'
+       bar='<div class="bar '+(m.locked||m.charged||m.state==='sing'?'mp':'')+'"><i style="width:'+m.hp/m.max*100+'%"></i></div>'
        if(m.state==='listen'&&s.call){
          title='Call Edda home · '+s.call.index+' / 4'
          bar='<div class="bar call"><i style="width:'+s.call.index*25+'%"></i></div>'
          tip=callTip(s,b)
        }else if(storm)tip=tempestTask(s,b)
        else if(angler)tip=m.state==='submerge'?'Watch the water':m.state==='stun'?'Exposed · Strike now!':m.state==='lure'||m.action==='bite'?'Dodge or counter the bite':'Strike the green flank'
-       else if(m.locked)tip=objective(s,b)
+       else if(m.locked||m.kind==='siren')tip=objective(s,b)
      }else{
        const singing=s.east&&D(b,features[4])<365
        title=racing(b)?'Lantern Cup':below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'

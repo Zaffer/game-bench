@@ -1,3 +1,5 @@
+import {singing,verse,nextVerse,sing,warm,silence,answerWave,songTip} from './verse.js'
+import {cardAction,table,pruneTables} from './cardtable.js'
 import {shining,crest,cutStep} from './crescent.js'
 import {tones,lamp,beginCall,answer,flareNote,listen,inCourt,callTip} from './calling.js'
 import {raceCommands,racing,enterCup,raceGoal,raceTask,startLine,cupStep,pass} from './regatta.js'
@@ -10,7 +12,7 @@ import {reefGoal,reefTarget,callPups,reefStep} from './sanctuary.js'
 import {equip,known,wears,relics,discover,mend} from './tokens.js'
 import {ports,outer,sail,seaTarget,makeWay,interest,sailTask,setCourse} from './sail.js'
 import {boathouse} from './world.js'
-import {covered,hear,hunt,tetherStep,collision} from './packs.js'
+import {incoming,bounce,covered,hear,hunt,tetherStep,collision} from './packs.js'
 import {pins,takeStrain,undertow,brace} from './court.js'
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
@@ -109,6 +111,7 @@ export function target(s,a){
   if(f.type==='brazier')return f
   min=d;closest=f
  }
+ if(D(a,table)<Math.min(min,49))return table
  if(!closest&&D(a,s.fox)<36&&!s.p.follows)return {type:'fox',name:s.p.pip?'Call Pip':'Befriend Pip'}
  return closest||seaTarget(a)
 }
@@ -133,7 +136,10 @@ export function objective(s,a=s.players[0]){
  }
  if(!p.west&&a.x< -292&&s.east&&!s.west)return 'Sound the western bell'
  if(s.west===2&&s.fires.length<2)return 'Light both braziers  ·  '+s.fires.length+' / 2'
- if(s.west===3)return 'Silence the siren'
+ if(s.west===3){
+   const m=s.mobs.find(m=>m.kind==='siren')
+   return m?songTip(s,m,a):'Silence the siren'
+ }
  if(s.west)return 'Defend Ember Watch  ·  Wave '+s.west+' / 3'
  if(s.east)return 'Play the chimes  ·  '+(s.east-1)+' / 4'
  if(hauling(s)&&inReach(s,a))return 'Haul at the crest · '+p.tow+' / 3'
@@ -214,6 +220,7 @@ export function action(s,a,cmd){
    if(cmd==='use')enterCup(s,a,'cupStart')
    return
  }
+ if(cmd.startsWith('cards/'))return cardAction(s,a,cmd)
  if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
  if(cmd==='stargaze'){stargaze(s,a);return}
  if(cmd.startsWith('equip')){
@@ -305,7 +312,7 @@ export function action(s,a,cmd){
    p.herbs++;p.picked[f.id]=s.t+150;emit(s,'pick',a);msg(s,a,'Tidewort  ·  Brew a flask in your pack');break
  case 'capstan':pull(s,a);break
  case 'lio':emit(s,'lio',lio,{player:a.id});break
- case 'board':case 'garden':case 'forge':emit(s,f.type,a,{player:a.id});break
+ case 'table':case 'board':case 'garden':case 'forge':emit(s,f.type,a,{player:a.id});break
  case 'west':
    if(s.mobs.some(m=>m.zone===2)){msg(s,a,'Clear the creatures around the bell');break}
    s.west=p.watch||1;s.fires=p.fires||[];s.waveTime=1;emit(s,'bell',a)
@@ -359,6 +366,10 @@ function calmCourt(s){
 }
 function damage(s,m,n,dir,k=50){
  if(m.hp<=0)return
+ if(singing(m)){
+   n=Math.max(1,Math.floor(n*.16))
+   if(!m.deflect||s.t-m.deflect>.47){m.deflect=s.t;emit(s,'block',m)}
+ }
  if(m.kind==='ray'){
    if(m.charged||m.state==='fall'){
      if(!m.deflect||s.t-m.deflect>.25){m.deflect=s.t;emit(s,'block',m)}
@@ -391,9 +402,10 @@ function damage(s,m,n,dir,k=50){
      emit(s,'block',m)
    }
  }
- if(m.kind==='crab'&&m.state==='brace'&&k===110)n=Math.ceil(n*.25)
+ if(m.kind==='crab'&&(m.state==='brace'||m.state==='cover')&&k===110&&Math.cos(dir-m.face)<-.12)n=Math.ceil(n*.25)
  const before=m.hp
  m.hp-=n;m.flash=.12
+ if(m.hp>0&&nextVerse(m))verse(s,m)
  if(m.kind==='warden'&&m.freed!==2){
    const threshold=Math.floor(m.max*(m.freed?.31:.68))
    if(m.hp<=threshold){
@@ -509,7 +521,7 @@ function strike(s,a){
     if(answer(s,a,m))mend(s,a,maxHP(s.p))
     continue
   }
-  const guard=m.kind==='crab'&&m.state==='brace'&&Math.cos(angle(m,a)-m.face)>.1
+  const guard=m.kind==='crab'&&(m.state==='brace'||m.state==='cover')&&Math.cos(angle(m,a)-m.face)>.1
   const parry=a.precise&&(!m.locked||a.poised)&&m.state==='wind'&&m.timer<counterTime&&canCounter(m)
   if(m.locked&&!parry){
     if(m.state==='wind'&&m.action==='sweep'){
@@ -562,7 +574,7 @@ function separate(s,team,onFoot,dt,only){
      const r=radius(m)+8,d=D(a,m)
      if(d>=r)continue
      const t=angle(m,a),push=Math.min(125*dt,r-d)
-     const fraction=m.kind==='ray'?1:m.kind==='warden'||m.kind==='maw'?.96:.48
+     const fraction=m.kind==='ray'||singing(m)?1:m.kind==='warden'||m.kind==='maw'||m.kind==='siren'?.96:.48
      move(a,Math.cos(t)*push*fraction,Math.sin(t)*push*fraction,s.p.tide)
      if(!only)move(m,-Math.cos(t)*push*(1-fraction),-Math.sin(t)*push*(1-fraction),s.p.tide,6)
    }
@@ -633,7 +645,7 @@ function playerStep(s,a,i,dt){
      }
    }
  }
- a.mp=Math.min(100,a.mp+dt*(9+3*p.glass+(p.gems&2?3:0)))
+ a.mp=Math.min(100,a.mp+dt*(9+(warm(s,a)?28:0)+3*p.glass+(p.gems&2?3:0)))
  let dx=i.x||0,dy=i.y||0,len=Math.min(1,Math.hypot(dx,dy))
  if(len||i.hit||i.dash||i.flare)a.fish=null
  let dir=Math.atan2(dy,dx)
@@ -688,6 +700,7 @@ function playerStep(s,a,i,dt){
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
+  if(warm(s,a))s.bolts[s.bolts.length-1].lit=true
   if(runeOf(p,a.id)===3)s.bolts[s.bolts.length-1].anchor=true
   if(!a.flaring){
     s.bolts[s.bolts.length-1].tune=true
@@ -757,7 +770,7 @@ function enemyStep(s,m,team,dt){
    m.hp=Math.ceil(m.hp*max/m.max);m.max=max
  }
  decay(m,['flash','slow'],dt)
- dt*=chill(m)
+ if(!singing(m))dt*=chill(m)
  const drift=(dir,v)=>{
    const b=m.x,c=m.y
    move(m,Math.cos(dir)*v*dt,Math.sin(dir)*v*dt,s.p.tide,6)
@@ -779,6 +792,7 @@ function enemyStep(s,m,team,dt){
   setState(m,'idle',.4);return
  }
  const dir=angle(m,target)
+ if(singing(m)){sing(s,m,target,drift);return}
  if(angler){
    if(m.state==='submerge'){
      if(m.timer<=0){
@@ -842,6 +856,7 @@ function enemyStep(s,m,team,dt){
    if(m.timer<=0)setState(m,'hunt',.12)
    return
  }
+ if(pack&&incoming(s,m,d,drift))return
  if(m.state==='weave')return
  if(m.state==='brace'){
    if(m.timer<=0)wind(s,m,'claw',.54,m.face)
@@ -932,7 +947,8 @@ function enemyStep(s,m,team,dt){
   if(m.timer<0&&d<234){
    m.turn++
    wind(s,m,m.turn%3===0?'tide':m.turn%3===2?'breakers':'shoot',rage?.65:.85,dir)
-  }else drift(dir+(d>166?.82:d<102?2.28:1.5)*sign,speed)
+  }else if(D(m,features[3])>176)drift(angle(m,features[3]),speed)
+  else drift(dir+(d>166?.82:d<102?2.28:1.5)*sign,speed)
  }else if(boss){
   if(m.locked){brace(s,m,dt,target,wind,emit);return}
   if(m.timer<=0&&d<172){
@@ -959,11 +975,13 @@ function projectiles(s,team,dt){
     for(const m of s.mobs){
      if(!active(s,m)||m.hp<=0||m.state==='submerge'||D(b,m)>radius(m)+6)continue
      if(m.state==='listen'){b.time=0;break}
+     if(bounce(s,m,b))break
+     if(b.lit&&singing(m))silence(s,m,damage)
      if(b.anchor)dropAnchor(s,b)
      emit(s,'burst',b)
      for(const n of s.mobs)if(active(s,n)&&D(b,n)<(b.rune===0?55:31)){
       const bonus=b.rune===0?thaw(s,n,b.source):0
-      damage(s,n,b.n+(s.p.west?10:0)+bonus,n===m?Math.atan2(b.vy,b.vx):angle(b,n),110)
+      damage(s,n,b.n+(s.p.west?10:0)+bonus,n===m?Math.atan2(b.vy,b.vx):angle(b,n),b.returned?175:110)
       if(b.rune===1){n.slow=2.8;n.chiller=b.source}
      }
      b.time=0;break
@@ -979,9 +997,12 @@ function projectiles(s,team,dt){
  s.bolts=s.bolts.filter(b=>b.time>0)
  for(const w of s.waves){
   w.r+=dt*128
-  for(const a of team)if(Math.abs(D(a,w)-w.r)<6)hurt(s,a,17)
+  for(const a of team)if(!w.fade&&Math.abs(D(a,w)-w.r)<6){
+    hurt(s,a,w.voice?9:17)
+    answerWave(s,w,a,damage)
+  }
  }
- s.waves=s.waves.filter(w=>w.r<220)
+ s.waves=s.waves.filter(w=>!w.fade&&w.r<220)
  for(let v of s.surges){
    v.time-=dt
    if(v.time<=0){
@@ -996,6 +1017,7 @@ export function tick(s,inputs,dt){
  s.t+=dt;p.time+=dt
  for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
  if(s.cup)cupStep(s,dt)
+ if(s.tables?.length)pruneTables(s)
  const onFoot=team.some(a=>a.boat)?team.filter(a=>!a.boat):team
  if(s.watch)watchStep(s,dt,spawn,damage,fire)
  if(s.storm){
@@ -1021,6 +1043,7 @@ export function tick(s,inputs,dt){
  }
  if(s.west){
    if(!team.some(a=>!a.down&&D(a,features[3])<310)){
+     s.waves=s.waves.filter(w=>!w.voice)
      s.west=0;s.mobs=s.mobs.filter(m=>m.group!=='west')
      msg(s,features[3],'The bell fell silent. Ring it to try again.')
    }else if(s.waveTime>0){
@@ -1042,7 +1065,10 @@ export function tick(s,inputs,dt){
      }else if(s.west===2&&s.fires.length===2){
        s.west=p.watch=3;s.waveTime=1.5;emit(s,'thunder',features[3])
        msg(s,features[3],'A siren is drowning out the bell. Dash through her waves!')
-     }else if(s.west===3)ring(s,features[3],'west')
+     }else if(s.west===3){
+       s.waves=s.waves.filter(w=>!w.voice)
+       ring(s,features[3],'west')
+     }
    }
  }
  if(s.angler&&!team.some(a=>!a.down&&D(a,pool)<392)){

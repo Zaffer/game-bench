@@ -3,7 +3,7 @@ p=connect(debug=True)
 p.keyboard.press('Enter')
 p.evaluate("""()=>{
  const {s}=testing
- Object.assign(s.p,{won:true,tide:2,east:true,west:true,scrap:45,depth:1,lantern:true,pip:7,follows:true,relics:31})
+ Object.assign(s.p,{won:true,tide:2,east:true,west:true,scrap:45,depth:1,lantern:true,pip:7,follows:true,relics:31,cups:1,cards:{keys:0,gilt:0,extra:65,wins:[3,2,1],decks:{}}})
  testing.save()
 }""")
 key=p.keyboard.press
@@ -11,7 +11,7 @@ def status():return p.evaluate("window['brinewake:status']()")
 def choose(t):
  p.locator('#modal nav').get_by_text(t).click()
 key('i');choose('Sail loft')
-for i in range(6):
+for i in range(8):
  p.locator('#modal nav button').nth(i).click()
  title=p.locator('#modal h2').inner_text()
  snap(p,'cloth'+str(i))
@@ -29,7 +29,7 @@ key('Escape');key('Escape')
 p.reload()
 p.wait_for_selector('#mainMenu button')
 key('Enter')
-assert status()['players'][0]['outfit']=='Crown of stars'
+assert status()['players'][0]['outfit']=='Three Tides'
 p.evaluate('testing.opt.split=true')
 key('Enter',delay=720)
 key('i');key('o')

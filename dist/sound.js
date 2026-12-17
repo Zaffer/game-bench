@@ -416,6 +416,19 @@ function play(name,pan=0) {
   const note=(kind,f,end,dur,v,delay=0,a=.003)=>tone(out,t+delay,kind,f*k,end*k,dur,v,a);
   const rush=(f,end,dur,v,delay=0,a=.003,q=.8)=>air(out,t+delay,f*k,end*k,dur,v,a,q);
   switch(name) {
+    case 'shuffle':
+      for(let n=0;n<8;n++)rush(500+n*330,5200,.11,.11,n*.038,.02,1.1)
+      note('hull',450,170,.147,.064,.32)
+      break
+    case 'card':
+      rush(430,3250,.133,.15,0,.035)
+      note('hull',350,125,.18,.123,.075)
+      rush(2900,730,.093,.15,.087)
+      break
+    case 'paper':
+      rush(4700,920,.184,.135,0,.022)
+      note('hull',510,650,.084,.059,.017)
+      break
     case 'glint':
       tone(out,t,'sine',hz(93),hz(93),.18,.047,.014);
       tone(out,t+.029,'sine',hz(98),hz(98),.2,.034,.016);
@@ -491,6 +504,32 @@ function play(name,pan=0) {
       bell(out,t,hz(50),.2,5);
       bell(out,t+.014,hz(62)*1.007,.097,3.7);
       tone(out,t,'sine',hz(50)*.995,hz(50)*.995,4,.087,.046);
+      break;
+    case 'chant':
+    case 'sing1':
+    case 'sing2':
+    case 'sing3': {
+      const f=hz(({chant:62,sing1:69,sing2:68,sing3:74})[name]);
+      const breath=name==='chant';
+      rush(310,1430,.49,.091,0,.14,2.8);
+      // Two sung vowels with different vibrato and staggered breaths.
+      for(let i=0;i<2;i++){
+        const start=t+i*.058,formant=i?1.499:1;
+        const pitch=f*formant,from=pitch*(breath?.86:.974);
+        tone(out,start,'sine',from,pitch,.91,.096,.057,.44,i?14:22);
+        tone(out,start,'reed',from*1.003,pitch,.92,.036,.078,.5,13);
+        tone(out,start,'sine',2*from,2*pitch,.83,.027,.09,.334,15);
+        tone(out,start,'sine',4*from,4*pitch,.78,.013,.09,.23,17);
+      }
+      if(!breath)drum(out,t,109,.113);
+      break;
+    }
+    case 'silence':
+      rush(4900,138,.32,.18);
+      for(const [n,d] of [[74,0],[81,.046],[86,.09]]){
+        harp(out,t+d,n,.117,.98);
+        bell(out,t+d,hz(n),.083,1.32);
+      }
       break;
     case 'crystal1':
     case 'crystal2':
