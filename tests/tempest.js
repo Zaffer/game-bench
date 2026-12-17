@@ -19,12 +19,12 @@ function trial(seats=1,gear=2,tactic='bait',squalls=0){
    const r=rod(m,b)
    let move=[],stick,run=0,dash=false,hit=true,flare=true
    if(!m)return{}
-   if(tactic==='bait'||tactic==='stand'){
+   if(tactic==='bait'||tactic==='stand'||tactic==='run'){
      hit=flare=!m.charged
      const spot=m.charged?r:m.state==='fall'?m.end:m
      if(!spot)throw Error('no target')
-     if(m.state==='strike'&&D(m.focus,b)<60&&tactic==='bait'){
-       stick=angle(b,center);dash=m.timer<.42
+     if(m.state==='strike'&&D(m.focus,b)<66&&tactic!=='stand'){
+       stick=angle(b,center);dash=tactic==='bait'&&m.timer<.42
        run=1
      }else if(m.state==='spin'&&tactic==='bait'){
        stick=angle(b,m);run=Number(D(b,m)>22)
@@ -57,9 +57,36 @@ function trial(seats=1,gear=2,tactic='bait',squalls=0){
  if(process.argv.includes('detail')&&seats===1&&gear===1&&tactic==='bait')console.log(states)
  return state
 }
-for(const tactic of ['stationary','pursuit','stand','bait']){
+for(const tactic of ['stationary','pursuit','stand','bait','run']){
  const data=[]
  for(const seats of [1,2,4])for(const gear of [0,1,3])data.push(trial(seats,gear,tactic))
- assert.equal(data.filter(r=>r.win).length,['bait','stand'].includes(tactic)?9:0)
+ assert.equal(data.filter(r=>r.win).length,['bait','run'].includes(tactic)?9:0)
+ if(tactic==='stand')assert.ok(data.every(r=>r.marks===0))
  console.log(tactic,data.filter(s=>s.win).length,'/',data.length, data.map(s=>s.win?s.time+'s':s.health+'hp').join(' '), 'hits taken',data.map(s=>s.hurt).join(' '))
+}
+
+// The keeper drawing the bolt decides whether it grounds. Companions in
+// the blast can still get hurt. A timed dash through impact also works.
+for(const trick of ['brace','leave','roll']){
+ const s=create({...fresh(),tide:2,west:true,east:true,won:true,depth:1})
+ const a=s.players[0]
+ Object.assign(a,{x:0,y:3155,zone:20})
+ const b=s.players[1]=player(1,s.p,a)
+ action(s,a,'use')
+ const m=ray(s)
+ Object.assign(m,{state:'strike',timer:.005,total:.86,focus:{...spires[0]},victim:a.id})
+ Object.assign(b,spires[0])
+ Object.assign(a,spires[0],{x:spires[0].x+(trick==='leave'?85:0),mp:0})
+ tick(s,[{dash:trick==='roll'},{}],1/120)
+ assert.ok(b.hp<100)
+ if(trick==='brace'){
+   assert.equal(m.bits,0)
+   assert.equal(a.mp,100)
+   assert.equal(m.state,'swoop')
+ }else{
+   assert.equal(m.bits,1)
+   assert.equal(m.state,'fall')
+   assert.equal(a.hp,100)
+   if(trick==='roll')assert.ok(a.perfect)
+ }
 }

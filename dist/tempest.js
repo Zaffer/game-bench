@@ -27,11 +27,16 @@ export function tempestWay(s,a){
 export function tempestTask(s,a){
  const m=ray(s)
  if(!m)return 'Wake the storm at the arch'
- if(m.state==='strike')return 'Lightning!  ·  Dash clear'
+ if(m.state==='strike'){
+   const victim=s.players[m.victim]
+   if(victim&&D(victim,m.focus)>stormRadius)return 'Stay clear of the red circle'
+   return (victim&&victim.id!==a.id?'P'+(victim.id+1)+'  ·  ':'')+'Lightning!  ·  Dash clear'
+ }
  if(m.state==='stun')return 'Grounded  ·  Strike now'
  if(m.state==='swoop'||m.state==='plummet')return 'Evade the dive'
  if(m.state==='blade'||m.state==='spin')return 'Stay close or clear the sweep'
  if(m.charged){
+   if(m.state==='tracking'&&m.victim!==a.id)return 'P'+(m.victim+1)+' draws the lightning'
    const c=rod(m,a)
    return c&&D(a,c)<=spireReach?'Hold here until the flash':'Draw lightning to a gold spire'
  }
@@ -52,7 +57,7 @@ export function wakeStorm(s,a,spawn){
  Object.assign(m,{charged:true,bits:0,lift:12,loop:0,rush:0,action:'storm',face:angle(m,a),heading:angle(center,m)})
  state(m,'soar',2.7)
  emit(s,'thunder',shrine)
- emit(s,'message',a,{text:'Stand by a gold spire. Dash out when the lightning stops following.'})
+ emit(s,'message',a,{text:'Stand by a gold spire. Leave the red circle so the spire takes the bolt.'})
 }
 export function closeStorm(s,a){
  s.storm=false
@@ -69,6 +74,10 @@ export function closeStorm(s,a){
 }
 function tracking(m,team){
  if(grounded(m))return team[m.loop%team.length]
+ if(m.state==='tracking'&&m.timer<.52||m.state==='strike'){
+   const current=team.find(b=>b.id===m.victim)
+   if(current)return current
+ }
  // Prefer a keeper deliberately baiting the strike, so another keeper
  // can fight or revive without drawing the storm away from the rod.
  let choice,closest=Infinity
@@ -153,24 +162,33 @@ export function stormStep(s,m,db,fire,hurt){
    m.lift=24+12*k
    m.focus={x:a.x,y:a.y};m.victim=a.id
    if(done){
-     state(m,'strike',.84)
+     state(m,'strike',.86+min(.36,(m.misses||0)*.12))
      emit(s,'lock',m.focus)
    }
  }else if(m.state==='strike'){
    m.attack=.27+.11*k
    if(done){
      const c=rod(m,m.focus)
-     const success=c&&D(m.focus,c)<=spireReach
+     const aligned=c&&D(m.focus,c)<=spireReach
      const pulse={x:m.focus.x,y:m.focus.y}
+     // The lightning is attached to one lantern. If its keeper stays
+     // under the bolt, the charge never reaches the copper. Other crew
+     // in the ring can take splash damage but can't spoil the attempt.
+     const caught=team.find(b=>b.id===m.victim&&D(b,pulse)<stormRadius&&!b.dash)
      for(const b of team)if(D(b,pulse)<stormRadius)hurt(s,b,hit)
      emit(s,'lightning',pulse)
-     if(success){
+     if(aligned&&!caught){
+       m.misses=0
        m.bits|=1<<spires.indexOf(c)
        m.charged=false
        crash(m,c)
        emit(s,'snap',c)
      }else{
-       emit(s,'message',pulse,{text:'Only lightning inside a gold ring can bring her down.'})
+       m.misses=(m.misses||0)+1
+       if(aligned){
+         caught.mp=100
+         emit(s,'message',pulse,{player:caught.id,text:'Your lantern took the bolt! Leave the red circle next time.'})
+       }else emit(s,'message',pulse,{text:'Only lightning inside a gold ring can bring her down.'})
        swoop(m,a)
      }
      m.focus=null

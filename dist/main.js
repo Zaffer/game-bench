@@ -896,7 +896,7 @@ window['brinewake:status']=()=>{
    clock:Math.round(s.t*100)/100,finds:finds.filter((f,i)=>found(s.p,i)).map(f=>f.name),depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
    players:party(s).map(b=>({...xy(b),seat:b.id,menu:panels.get(b.id)?.key,selected:panels.get(b.id)?.rows[panels.get(b.id).index].textContent,area:locationName(b),outfit:patterns[fabric(s.p,b.id)].name,keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,race:racing(b)?{passed:b.lap,place:b.place,cores:b.cores,next:b.place?null:xy(raceGoal(b))}:undefined,course:b.boat&&!racing(b)?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
-   storm:ray(s)?{charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
+   storm:ray(s)?{target:ray(s).victim,charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
    seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),

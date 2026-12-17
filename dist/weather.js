@@ -114,6 +114,18 @@ export function rods(g,s,L,T,items,glow,oval){
    if(lock){
      oval(g,fx,fy,stormRadius*k,'#ffda84',Y,2)
      glow(g,fx,fy,43,'241,90,88')
+     const target=s.players[m.victim]
+     if(target&&D(target,m.focus)<stormRadius){
+       // Motion reads even when a boat's worth of keepers pile into
+       // the tracking circle. The chevrons peel away as it locks.
+       for(let j=0;j<6;j++){
+         const q=j*PI/3,r=stormRadius+8+(k*36)%17
+         const x=fx+cos(q)*r,y=fy+sin(q)*r*Y
+         const u=cos(q)*5,v=sin(q)*5
+         const points=[[x-v-u,y+u-v],[x,y],[x+v-u,y-u-v]]
+         path(g,points,'#421431',4);path(g,points,'#fff4c1',1.7)
+       }
+     }
    }
  }
 }
@@ -145,6 +157,15 @@ export function stormSky(g,s,L,T){
    path(g,[[x-d,y-2*d],[x,y]],j%4?'#a6eeff49':'#bcdeff85',1)
  }
  const m=ray(s)
+ if(m?.focus&&m.state==='tracking'){
+   const b=s.players[m.victim]
+   if(!b)return
+   const x=b.x-L,y=b.y*Y-T-56
+   const k=1-m.timer/m.total
+   filaments(g,x+28,y-130,x,y-9,t,'#68a8db')
+   const mark=[[x+3,y-6],[x-3,y+1],[x+3,y+1],[x-2,y+8]]
+   path(g,mark,'#101725',5);path(g,mark,k<.75?'#affdff':'#ffed7d',2)
+ }
  if(m?.focus&&m.state==='strike'){
    const x=m.focus.x-L,y=m.focus.y*Y-T
    filaments(g,x+12,y-255,x,y-m.timer*140,t,'#578cd6')
