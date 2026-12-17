@@ -16,7 +16,8 @@ export function cargo(p,id){
  const rune=runeOf(p,id)
  const numbers=stat('sword','Blade',p.arms)+stat('heart','Coat',p.coat)+stat('flare','Lens',p.glass)
  const notes=[]
- if(repaired(p,2))notes.push(['Infusion',blends[teaOf(p,id)][0]])
+ if(p.plot.doses[id])notes.push(['Tide tea ×'+p.plot.doses[id],'All infusions'])
+ else if(repaired(p,2))notes.push(['Infusion',blends[teaOf(p,id)][0]])
  if(p.prism)notes.push(['Storm lens','Triple flare'])
  if(p.gems&1)notes.push(['Sunstone','Stronger flasks'])
  if(p.gems&2)notes.push(['Moonstone','Faster recharge'])

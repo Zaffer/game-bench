@@ -1,4 +1,5 @@
 import {harmonics,voice,singing} from './verse.js'
+import {irrigation,plotObject,shell,blossom} from './sluices.js'
 import {trail,impact,readHit,swordPose} from './impact.js'
 import {glint,drawCuts} from './crescent.js'
 import {heart,inCourt,soundings,beacon} from './calling.js'
@@ -220,7 +221,7 @@ export class View{
    }
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={cultivate:.78,silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -377,6 +378,7 @@ export class View{
    drawSurf(g,s,L,T,glow)
    if(s.storm)rods(g,s,L,T,items,glow,oval)
    if(s.watch)drawWatch(g,s,L,T,team,items,glow,oval,mark)
+   if(s.p.won&&L+w>778&&L<1200&&T+h>2480*Y&&T<2840*Y)irrigation(g,s,L,T)
    for(let p of props){
      if(!visible(p,p.size)||!propVisible(p,s))continue
      const x=X(p),y=Z(p),r=p.r
@@ -477,6 +479,12 @@ export class View{
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='bed'||k==='mill'){
+      if(team.some(b=>b.y<=p.y&&b.y>p.y-p.size/Y&&Math.abs(b.x-p.x)<25))g.globalAlpha=.45
+      plotObject(g,s,p,x,y,mark,glow)
+      g.globalAlpha=1
+      continue
+    }
     if(k==='table'){
       const hiding=team.some(b=>b.y<=p.y&&b.y>p.y-46&&Math.abs(b.x-p.x)<23)
       if(hiding)g.globalAlpha=.45
@@ -578,7 +586,8 @@ export class View{
        mark(g,x+46,y-30,t,'#ffd462')
        lights.push([x-15,y-34,34])
      }
-     if(k===57&&!s.storm||k===53&&!s.watch||k===51&&s.p.seals!==7||k===50&&!known(s.p,0)||k===54&&!known(s.p,1))mark(g,x,y-r-8,t,'#ffd462')
+     if(k===50)shell(g,s,x,y,glow,mark)
+     if(k===57&&!s.storm||k===53&&!s.watch||k===51&&s.p.seals!==7||k===54&&!known(s.p,1))mark(g,x,y-r-8,t,'#ffd462')
      if(k===50||k===54)lights.push([x,y-r*.57,37])
      if(k===56||k===57)lights.push([x,y-r*.44,53,'35,195,253'])
      if(k===35)mark(g,x,y-r-5,t,s.p.works===7?'#b3fffb':'#ffe58e')
@@ -669,7 +678,9 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='post'){
+     if(f.type==='cultivate'){
+       blossom(g,f,x,y,k,T,L,glow)
+     }else if(f.type==='post'){
        for(let i=0;i<4;i++){
          const t=(k-.14*i)*1.95
          if(t<0||t>1)continue

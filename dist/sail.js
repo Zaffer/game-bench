@@ -1,5 +1,6 @@
 import {found} from './salvage.js'
 import {known} from './tokens.js'
+import {plotWay,plotGoal} from './garden.js'
 // Navigation in ground coordinates. Host and predicting guest use the same
 // inertial helm and shoreline. Only the host can exchange boat and shore.
 import {D,angle,walkable,coast,islands,boathouse,outerStart,lagoon,dome,shrine,pearl,dial} from './world.js'
@@ -16,14 +17,14 @@ export const seaName=a=>a.y<700?'Gull Sound':a.y>2770?'Stormwater':a.x>512?'The 
 export const locationName=a=>a.boat?seaName(a):islands[a.zone][3]
 export const defaultPort=p=>ports.find(h=>h.zone&&!p.visited.includes(h.zone))||ports[1]
 export const course=(p,a)=>ports.find(h=>h.zone===a.course)||defaultPort(p)
-export const interest=(p,a)=>a.boat?course(p,a):ports.find(h=>h.zone===a.zone)?.landmark||boathouse
+export const interest=(p,a)=>a.boat?course(p,a):a.zone===22?plotWay(p,a):ports.find(h=>h.zone===a.zone)?.landmark||boathouse
 export function sailTask(p,a){
  if(a.boat){
    const h=course(p,a)
    return h.name+'  ·  '+Math.max(0,Math.round((D(a,h)-(h.zone?h.r:36))*.065))+' m'
  }
  if(a.zone===21)return known(p,1)?'The orrery hums':'Wind the orrery'
- if(a.zone===22)return known(p,0)?'The shell lies open':'Look inside the clam'
+ if(a.zone===22)return plotGoal(p,a)
  return 'Explore the coast'
 }
 function event(s,type,a,extra){

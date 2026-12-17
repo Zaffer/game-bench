@@ -601,6 +601,22 @@ function play(name,pan=0) {
         rush(580,320,.57,.081,delay,.113);
       }
       break;
+    case 'plant':
+      rush(620,232,.14,.127,0,.01,.57)
+      for(let i=0;i<6;i++){
+        const f=random(1100,2150)
+        note('hull',f,f*.52,.065,.056,.04+.024*i)
+      }
+      harp(out,t+.157,76,.065,.61)
+      break
+    case 'pump':
+      for(let i=0;i<5;i++){
+        note('hull',177,109,.165,.115,i*.344)
+        rush(260,1770,.49,.157,i*.344,.14,.48)
+        const f=random(335,645)
+        note('sine',f,f*2,.144,.064,i*.344+.19,.009)
+      }
+      break
     case 'pick':
       harp(out,t,81,.1,.6);
       bell(out,t+.044,hz(86),.061,.61);

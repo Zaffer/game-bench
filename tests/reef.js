@@ -1,7 +1,7 @@
 import {create,player,tick,action,target,fresh,maxHP,objective} from '../dist/sim.js'
 import {mother} from '../dist/sanctuary.js'
 import {known,worn,discover} from '../dist/tokens.js'
-import {angle,D} from '../dist/world.js'
+import {beds,pearl,mill,angle,D} from '../dist/world.js'
 import {restoreProgress} from '../dist/storage.js'
 import assert from 'node:assert/strict'
 const dt=1/120
@@ -54,9 +54,9 @@ for(let crew=1;crew<=4;crew++){
  console.log('Seal family with',crew,'keepers',Math.ceil(s.t)+'s')
 }
 const s=game(),p=s.p,a=s.players[0]
-Object.assign(a,{x:1007,y:2679})
-assert.equal(target(s,a).type,'pearl')
-action(s,a,'use')
+for(const f of [...beds,mill]){Object.assign(a,{x:f.x,y:f.y+24});action(s,a,'use')}
+for(let i=0;i<1930;i++)tick(s,{},dt)
+for(const f of [...beds,pearl]){Object.assign(a,{x:f.x,y:f.y+24});action(s,a,'use')}
 assert.equal(worn(p,0).key,'pearl')
 s.players[1]=player(1,p,{x:0,y:0})
 a.hp=53

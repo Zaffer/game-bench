@@ -101,7 +101,26 @@ async ({stages=['reef','keepsakes','bluff'],seat=0})=>{
  }
  async function collect(){
    await sail('Pearl Cay')
-   await walk(1004,2642,35);await use('Lift')
+   const {beds,pump,shell}=state().garden
+   for(const f of beds){
+     await walk(f.x,f.y,30);await use('Sow')
+   }
+   await walk(pump.x,pump.y,31)
+   await use('Start the tide pump')
+   await walk(beds[2].x,beds[2].y,31)
+   await press('KeyK')
+   await walk(beds[0].x,beds[0].y,30)
+   await press('Space')
+   for(const i of [0,1,2]){
+     await walk(beds[i].x,beds[i].y,31)
+     const until=performance.now()+22000
+     while(!me().interact?.includes('Harvest')&&performance.now()<until)await delay(90)
+     await use('Harvest')
+   }
+   await walk(shell.x,shell.y,33)
+   await use('Lift')
+   if(state().garden.brews[seat]!==2)throw Error('No tea')
+   report('harvest')
    await home()
    await sail('Needle Rock')
    await walk(-901,1091,35);await use('Wind')

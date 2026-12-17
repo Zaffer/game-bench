@@ -1,5 +1,6 @@
 import {singing,verse,nextVerse,sing,warm,silence,answerWave,songTip} from './verse.js'
 import {cardAction,table,pruneTables} from './cardtable.js'
+import {readPlot,plotInteraction,tend,water} from './garden.js'
 import {shining,crest,cutStep} from './crescent.js'
 import {tones,lamp,beginCall,answer,flareNote,listen,inCourt,callTip} from './calling.js'
 import {raceCommands,racing,enterCup,raceGoal,raceTask,startLine,cupStep,pass} from './regatta.js'
@@ -28,7 +29,7 @@ export const names=['Rowan','Briar','Finn','Sol']
 export {tones}
 export function fresh(){
  return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
-  works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  works:0,tow:0,tea:{},plot:readPlot(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar','Anchor']
@@ -95,7 +96,7 @@ export function target(s,a){
     continue
   }
   if(f.type==='shrine'&&s.storm)continue
-  if(f.type==='pearl'&&known(s.p,0)||f.type==='dial'&&known(s.p,1))continue
+  if(f.type==='dial'&&known(s.p,1))continue
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
@@ -112,6 +113,7 @@ export function target(s,a){
   min=d;closest=f
  }
  if(D(a,table)<Math.min(min,49))return table
+ if(closest&&['mill','bed','pearl'].includes(closest.type))return {...closest,name:plotInteraction(s.p,closest)}
  if(!closest&&D(a,s.fox)<36&&!s.p.follows)return {type:'fox',name:s.p.pip?'Call Pip':'Befriend Pip'}
  return closest||seaTarget(a)
 }
@@ -280,7 +282,8 @@ export function action(s,a,cmd){
  case 'dome':emit(s,'dome',a,{player:a.id});break
  case 'lens':case 'begin':refocus(s,a,f);break
  case 'lagoon':callPups(s,a);break
- case 'pearl':case 'dial':discover(s,a,f.type);break
+ case 'bed':case 'mill':case 'pearl':tend(s,a,f);break
+ case 'dial':discover(s,a,f.type);break
  case 'shed':case 'castoff':case 'land':
    if(unsafe(s,a))msg(s,a,'Shake off your pursuers first.')
    else makeWay(s,a,f)
@@ -635,11 +638,13 @@ function playerStep(s,a,i,dt){
        if(b!==a)emit(s,'heal',b)
      }
    }
-   if(repaired(p,2)){
+   const brew=p.plot.doses[a.id]>0
+   if(brew||repaired(p,2)){
      const tea=teaOf(p,a.id)
-     if(tea===0)a.mp=100
-     if(tea===1)a.haste=8
-     if(tea===2){
+     if(brew)p.plot.doses[a.id]--
+     if(brew||tea===0)a.mp=100
+     if(brew||tea===1)a.haste=8
+     if(brew||tea===2){
        for(const m of s.mobs)if(active(s,m)&&D(a,m)<240){m.slow=4;m.chiller=a.id}
        emit(s,'frost',a)
      }
@@ -1019,6 +1024,7 @@ export function tick(s,inputs,dt){
  s.t+=dt;p.time+=dt
  for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
  if(s.cup)cupStep(s,dt)
+ if(p.plot.flow)water(s,dt,team)
  if(s.tables?.length)pruneTables(s)
  const onFoot=team.some(a=>a.boat)?team.filter(a=>!a.boat):team
  if(s.watch)watchStep(s,dt,spawn,damage,fire)

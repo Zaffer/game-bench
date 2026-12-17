@@ -1,4 +1,5 @@
 import {Tearoom} from './tearoom.js'
+import {plotStatus} from './garden.js'
 import {table,nearby as atTable,pruneTables} from './cardtable.js'
 import {drawVignette} from './vignettes.js'
 import {shining} from './crescent.js'
@@ -145,7 +146,7 @@ let seenStock='',seenRace=''
 const boltBySeat={}
 function checkStock(){
  const p=s.p
- const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.prism,p.gems,p.relics,p.visited.length,p.cloth,...p.dress].join('/')
+ const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.prism,p.gems,p.relics,p.visited.length,p.cloth,...p.plot.doses,...p.dress].join('/')
  const race=[s.cup?.phase,s.cup?.ids,s.cup?.results.length,p.best,p.cups].join('/')
  const changed=seenRace!==race
  if(seenStock===stock&&!changed)return
@@ -828,10 +829,14 @@ function events(list){
      if(!hud.message(s,view,{...e,text},5500))notice(text,5500)
      audio.play(all?'win':'pick')
    }
+   else if(e.type==='cultivate'){
+     save()
+     if(near)audio.play(({brew:'craft',cut:'pick',water:'pump',plant:'plant'})[e.step]||'crystal'+(1+e.crop),clamp(x,-1,1))
+   }
    else if(e.type==='treasure'){
      save();audio.play('win')
      const r=relics[e.index]
-     notice(r.name+(e.first?' equipped · ':' · Equip from your pack · ')+r.hint,6100)
+     notice(r.name+(e.first?' equipped · ':' · Equip from your pack · ')+r.hint+(e.index===0?' Two flasks each with all three infusions.':''),6100)
      view.dispatch({...e,type:'bell'})
    }
    else if(e.type==='friend'&&localIds().includes(e.player))field(e.player,()=>companion(e.player))
@@ -972,6 +977,7 @@ window['brinewake:status']=()=>{
    storm:ray(s)?{target:ray(s).victim,charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
    seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
+   garden:s.p.won?plotStatus(s.p):undefined,
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
    nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
