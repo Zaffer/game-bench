@@ -1,3 +1,5 @@
+import {shelled} from './resonance.js'
+import {counterWindow} from './combat.js'
 import {bearing,gilded} from './reel.js'
 import {foundryStatus} from './foundry.js'
 import {endBout,fenceCommands,boutStatus,tally} from './fencing.js'
@@ -486,7 +488,7 @@ function remap(device,exit,idx=0){
 }
 function help(exit){
  const rows=Object.keys(binds.keyboard).map(key=>'<span>'+key.toUpperCase()+'</span><span>'+binds.keyboard[key]+'</span><span>'+binds.pad[key]+'</span>').join('')
- sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare to auto-aim. Mouse buttons aim and fire. Tap strike on gold to counter. After two swings, strike on blue to send a wave.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[
+ sheet('controls','Controls','<div class="bindingGrid"><span></span><span>Keys</span><span>Pad</span>'+rows+'</div><p>Hold strike or flare to auto-aim. Mouse buttons aim and fire. Tap strike on gold to stagger the pack. Strike on blue to send a wave.</p><p>Touch the left stick to run. Sword strikes, star fires, chevrons dash, diamond interacts and flask heals.</p>',[
    ...Object.entries(deviceNames).map(([device,name])=>[name,()=>remap(device,()=>help(exit)),'settings']),
    ['Back',exit,'back']
  ],exit)
@@ -1018,7 +1020,7 @@ window['brinewake:status']=()=>{
    duel:s.p.tide===2?boutStatus(s):undefined,
    orrery:s.p.won?skyStatus(s.p):undefined,
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
-     intent:m.state,shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
+     intent:m.state,facing:m.face,shell:shelled(m),counter:m.state==='wind'&&counterWindow(m),shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
    nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f.type==='rack'||f.type==='hammer'||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }

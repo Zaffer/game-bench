@@ -63,7 +63,7 @@ export function impact(g,f,x,y,k,glow){
 export function readHit(g,f,x,y,k){
  const heavy=f.n>=38,side=cos(f.dir||0)<0?-1:1
  const h=1-(1-k)**3
- const xx=x+side*round(5+4*h)
+ const xx=x+side*round(15+9*h)
  const yy=round(y-12-h*16)
  g.font='bold '+(heavy?12:10)+'px Harbor';g.textAlign='center'
  g.lineWidth=2.8;g.strokeStyle='#201628'

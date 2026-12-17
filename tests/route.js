@@ -35,16 +35,31 @@ function path(a,b,tide){
  }
  throw Error('No path to '+JSON.stringify(b))
 }
-function route(westFirst,autoFlare){
+function route(westFirst,autoFlare,answer){
+ let losses=0
  const s=create(),a=s.players[0],p=s.p
  const step=(input,n=1)=>{
   for(let i=0;i<n;i++){
     tick(s,[input],1/120)
-    if(a.down)throw Error('Down at '+[a.x,a.y,p.time,p.kills])
+    if(a.down){
+      // An unprepared no-dodge route can run dry at the Siren. Check
+      // the whole recovery and retry, as well as clean runs below.
+      if(!answer&&p.watch===3&&!p.west&&losses===0){
+        losses++
+        for(let n=0;n<320;n++)tick(s,[],1/120)
+        assert(!a.down&&a.zone===2&&a.hp===maxHP(p))
+        assert.equal(p.fires.length,2)
+        use(3)
+        assert.equal(s.west,3)
+        continue
+      }
+      throw Error('Down at '+[a.x,a.y,p.time,p.kills])
+    }
     s.events.length=0
   }
  }
- const fight=()=>({hit:true,flare:autoFlare&&s.mobs.some(m=>D(a,m)<140),heal:a.hp<maxHP(p)*.5})
+ const fight=()=>({hit:true,flare:autoFlare&&s.mobs.some(m=>D(a,m)<140),heal:a.hp<maxHP(p)*.5,
+   dash:answer&&s.west===3&&s.waves.some(w=>w.voice&&Math.abs(D(w,a)-w.r)<20)})
  function walk(b,range=38){
    const steps=path(a,{...b,range},p.tide)
    for(let pt of steps){
@@ -99,9 +114,9 @@ function route(westFirst,autoFlare){
  }
  assert.equal(p.tide,2)
  use(5);clear(()=>p.won,40)
- console.log('win',{westFirst,autoFlare,totals,time:p.time|0,kills:p.kills,health:a.hp,gear:[p.arms,p.coat,p.glass]})
+ console.log('win',{westFirst,autoFlare,answer,losses,totals,time:p.time|0,kills:p.kills,health:a.hp,gear:[p.arms,p.coat,p.glass]})
  assert.ok(p.won&&p.depth===1)
  const saved=JSON.stringify(p)
  assert.ok(saved.length<500000);assert.ok(create(JSON.parse(saved)).p.won)
 }
-for(let side of [true,false])for(let flare of [true,false])route(side,flare)
+for(let side of [true,false])for(let flare of [true,false])for(let answer of [true,false])route(side,flare,answer)

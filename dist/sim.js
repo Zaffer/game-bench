@@ -1,3 +1,4 @@
+import {peal,resonate,stopped,glance} from './resonance.js'
 import {castLoose,sever,turnReel,gilded} from './reel.js'
 import {inYard,workHammer,temper,smithGoal,forgePrompt,stepPress,nextGrate} from './foundry.js'
 import {hammer} from './world.js'
@@ -195,15 +196,24 @@ function restore(s,a){
 // A companion fishing elsewhere stays exactly where they are.
 function returnToLight(s,a){
  const mine=litGate(s.p,a)
- a.x=mine?[-37,37,-37,37][a.id]:20*a.id
- a.y=mine?(a.id>1?-4328:-4351):28
- a.zone=mine?16:0
+ const fire=!s.p.west&&!s.west&&s.p.fires?.length&&D(a,features[3])<315&&
+   features[s.p.fires[a.id%s.p.fires.length]]
+ if(fire){
+   a.x=fire.x+(a.id<2?-17:17)
+   a.y=fire.y+(s.p.fires.length===1&&a.id%2?-25:25)
+   a.zone=2
+ }else{
+   a.x=mine?[-37,37,-37,37][a.id]:20*a.id
+   a.y=mine?(a.id>1?-4328:-4351):28
+   a.zone=mine?16:0
+ }
  a.dash=0;a.repel=0;a.landing=null
  const vials=a.vials
  restore(s,a)
  if(mine&&s.angler){a.hp=Math.ceil(a.hp*.6);a.vials=vials}
  emit(s,'revive',a,{player:a.id})
- const text=mine?'The lenses drew you back to the open seal.':'Back at the light · Gear, finds and cleared waves kept'
+ const text=fire?s.p.watch===3?'The fires held. Ring again, then dash through her song.':'The fire held. Ring again to resume the watch.':
+  mine?'The lenses drew you back to the open seal.':'Back at the light · Gear, finds and cleared waves kept'
  emit(s,'message',a,{player:a.id,text})
 }
 function ring(s,a,side){
@@ -447,7 +457,11 @@ function damage(s,m,n,dir,k=50){
      emit(s,'block',m)
    }
  }
- if(m.kind==='crab'&&(m.state==='brace'||m.state==='cover')&&k===110&&Math.cos(dir-m.face)<-.12)n=Math.ceil(n*.25)
+ if((k===65||k===190||k===110)&&stopped(m,dir)){
+   glance(s,m,emit)
+   n=Math.ceil(n*(k===110?.12:k===190?.29:.17))
+   k=0
+ }
  const before=m.hp
  m.hp-=n;m.flash=.12
  if(m.hp>0&&nextVerse(m))verse(s,m)
@@ -568,7 +582,7 @@ function strike(s,a){
     if(answer(s,a,m))mend(s,a,maxHP(s.p))
     continue
   }
-  const guard=m.kind==='crab'&&(m.state==='brace'||m.state==='cover')&&Math.cos(angle(m,a)-m.face)>.1
+  const guard=stopped(m,dir)
   const parry=a.precise&&(!m.locked||a.poised)&&m.state==='wind'&&m.timer<counterTime&&canCounter(m)
   if(m.locked&&!parry){
     if(m.state==='wind'&&m.action==='sweep'){
@@ -583,10 +597,12 @@ function strike(s,a){
    emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
    if(m.state==='listen')continue
    a.empower=2
-   setState(m,'stun',m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35)
-  }else if(guard)emit(s,'block',m)
+   peal(s,a,m.x,m.y,m.id)
+   setState(m,'stun',m.kind==='warden'?1.7:m.kind==='maw'?2.75:1.35)
+  }
   const raw=15+5*p.arms+(heavy?16:0)
-  damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
+  damage(s,m,Math.ceil(raw*(parry?2.5:1)),dir,heavy?190:65)
+  if(!parry&&guard)continue
   if(heavy)mark(s,a,m)
   a.mp=Math.min(100,a.mp+4)
   if(runeOf(p,a.id)===2&&!m.locked&&m.state!=='submerge'){
@@ -605,7 +621,7 @@ function strike(s,a){
     continue
   }
   b.side=true;b.rune=runeOf(p,a.id);b.source=a.id;b.vx=Math.cos(a.face)*232;b.vy=Math.sin(a.face)*232;b.n=45;b.time=1
-  a.empower=2;emit(s,'parry',b,{player:a.id});mend(s,a,maxHP(s.p));break
+  a.empower=2;peal(s,a,b.x,b.y,null);emit(s,'parry',b,{player:a.id});mend(s,a,maxHP(s.p));break
  }
 }
 // Local prediction can push the guest, but must never move another actor.
@@ -1035,7 +1051,7 @@ function projectiles(s,team,dt){
      for(const n of s.mobs)if(active(s,n)&&D(b,n)<(b.rune===0?55:31)){
       const bonus=b.rune===0?thaw(s,n,b.source):0
       damage(s,n,b.n+(s.p.west?10:0)+bonus,n===m?Math.atan2(b.vy,b.vx):angle(b,n),b.returned?175:110)
-      if(b.rune===1){n.slow=2.8;n.chiller=b.source}
+      if(b.rune===1&&!stopped(n,n===m?Math.atan2(b.vy,b.vx):angle(b,n))){n.slow=2.8;n.chiller=b.source}
      }
      b.time=0;break
     }
@@ -1084,6 +1100,7 @@ export function tick(s,inputs,dt){
  for(const m of s.mobs)if(m.hp>0&&m.kind!=='ray'&&m.kind!=='moth'&&active(s,m))enemyStep(s,m,onFoot,dt)
  separate(s,team,onFoot,dt)
  anchorStep(s,dt,active)
+ resonate(s,dt,active,damage)
  cutStep(s,dt,active,radius,damage,emit)
  projectiles(s,onFoot,dt)
  undertow(s,team,dt,hurt,emit)
@@ -1103,6 +1120,8 @@ export function tick(s,inputs,dt){
    if(!team.some(a=>!a.down&&D(a,features[3])<310)){
      s.waves=s.waves.filter(w=>!w.voice)
      s.west=0;s.mobs=s.mobs.filter(m=>m.group!=='west')
+     for(const key of ['waves','surges','bolts'])s[key]=s[key].filter(v=>D(v,features[3])>306)
+     if(s.fires.length)for(const a of team)if(a.down&&D(a,features[3])<315)a.down=Math.min(a.down,2.2)
      msg(s,features[3],'The bell fell silent. Ring it to try again.')
    }else if(s.waveTime>0){
      if((s.waveTime-=dt)<=0){

@@ -1,3 +1,4 @@
+import {guardArc,ripple} from './resonance.js'
 import {drawHome} from './hearth.js'
 import {drawReel} from './reel.js'
 import {banks,skylight,stepDust,backwash} from './breeze.js'
@@ -228,7 +229,7 @@ export class View{
    }
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={step:.34,cultivate:.78,silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={peal:.44,chord:.42,step:.34,cultivate:.78,silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -465,6 +466,7 @@ export class View{
        continue
      }
      if(m.kind==='maw')carapace(g,m,x,y,t)
+     if(m.kind==='crab')guardArc(g,m,x,y)
      if(m.state==='lure'){
        oval(g,x,y,192,'#2eeee520')
        for(let j=0;j<4;j++){
@@ -732,8 +734,11 @@ export class View{
     if(keeper)glint(g,p,x,y,face,glow)
     if(p.fish)fishingLine(g,p,x,y,t,oval)
     if(keeper&&team.length>1&&!(p.fence?.left&&p.fence.left<=.2)){
-      let top=y-36
-      while(labels.some(v=>Math.abs(x-v.x)<18&&Math.abs(top-v.y)<13))top-=13
+      // Keep the crab's shell, counter window and the other keeper's
+      // head legible when a player closes the gap from below.
+      const crowded=s.mobs.some(m=>m.state!=='idle'&&m.hp>0&&Math.abs(m.x-p.x)<29&&m.y<p.y+27&&m.y>p.y-96)
+      let top=crowded?y+19:y-36
+      while(labels.some(v=>Math.abs(x-v.x)<18&&Math.abs(top-v.y)<13))top+=crowded?13:-13
       labels.push({x,y:top,id:p.id})
     }
     if(!keeper&&p.max&&k!=='warden'&&k!=='maw'&&p.state!=='idle'){
@@ -873,6 +878,14 @@ export class View{
         g.fillStyle='#64cadc';g.fillRect(u-2,v,4,6)
         g.fillStyle='#daffff';g.fillRect(u-1,v-2,3,4)
        }
+     }else if(f.type==='peal'){
+       ripple(g,f,x,y,k)
+     }else if(f.type==='chord'){
+       glow(g,x,y-16,24,'104,241,255',.52*(1-k))
+       for(let j=0;j<7;j++){
+         const u=x+round(cos(j*6)*14)
+         diamond(g,u,round(y-4-j*3-k*27),'#cefffd')
+       }
      }else if(f.type==='parry'||f.type==='perfect'){
        if(f.call){
          for(let j=0;j<19;j++){
@@ -884,7 +897,8 @@ export class View{
        glow(g,x,y,40,'80,240,220',f.call?.38:.54)
        const label=f.call||(f.type==='parry'?'PARRY':'PERFECT')
        g.font='bold 10px Harbor';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#112642'
-       g.strokeText(label,x,y-32-k*16);g.fillStyle='#a6fff2';g.fillText(label,x,y-32-k*16)
+       const lift=f.type==='parry'&&!f.call?48:32
+       g.strokeText(label,x,y-lift-k*16);g.fillStyle='#a6fff2';g.fillText(label,x,y-lift-k*16)
      }else if(f.type==='swing'){
        trail(g,f,x,y,k)
      }else if(f.type==='hit'||f.type==='kill'){
@@ -906,6 +920,9 @@ export class View{
    }
    g.globalAlpha=1
    if(s.angler)for(const m of s.mobs)if(m.kind==='maw'&&m.state!=='submerge'&&visible(m,85))carapace(g,m,X(m),Z(m),t,true)
+   for(const m of s.mobs)if(m.kind==='crab'&&m.state!=='idle'&&visible(m,60)&&team.some(b=>D(b,m)<58)){
+     guardArc(g,m,X(m),Z(m),true)
+   }
    for(const f of this.fx)if(f.type==='hit'&&f.n){
      const k=clamp((f.time-dt)/f.len,0,1)
      g.globalAlpha=Math.min(1,(1-k)*2.3)

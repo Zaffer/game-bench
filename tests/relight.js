@@ -73,3 +73,19 @@ assert.equal(options({guide:false}).guide,false)
 assert.equal(options({}).guide,true)
 assert.equal(options({guide:0}).guide,true)
 console.log('Lens gate retries after party losses, separate adventures, active fights and all 360 lure angles passed.')
+import {braziers} from '../dist/world.js'
+for(const count of [0,1,2]){
+ const s=create({...fresh(),watch:count===2?3:2,fires:braziers.slice(0,count).map(f=>f.id)})
+ const bell=features[3]
+ for(let j=0;j<4;j++)s.players[j]=player(j,s.p,bell)
+ action(s,s.players[0],'use')
+ for(let a of s.players)Object.assign(a,{down:12,hp:0})
+ sleep(s)
+ for(let a of s.players){
+   assert.equal(a.zone,count?2:0)
+   assert.equal(a.hp,maxHP(s.p))
+   assert(walkable(a.x,a.y,0,10))
+   if(count)assert(braziers.some(b=>D(b,a)<50))
+ }
+}
+console.log('Four-keeper failures with zero, one or two lit bowls passed.')

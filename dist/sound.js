@@ -488,6 +488,13 @@ function play(name,pan=0) {
       note('hull',261,166,.141,.11,.004)
       note('sine',1483,1462,.077,.078)
       break
+    case 'peal':
+      bell(out,t+.065,495*k,.092,.95)
+      harp(out,t+.104,81,.065,.65)
+      break
+    case 'chord':
+      harp(out,t+.023,86,.06,.56)
+      break
     case 'parry':
       rush(6100,1350,.19,.43);
       drum(out,t,133,.14);
