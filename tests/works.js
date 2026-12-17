@@ -16,6 +16,9 @@ p.fish=1;a.hp=20
 action(s,a,'meal')
 assert.equal(a.ward,32)
 assert.equal(a.hp,100)
+p.fish=1
+action(s,a,'meal')
+assert.equal(p.fish,1,'A full crew should keep the last fish')
 a.inv=0
 s.bolts.push({...a,side:false,n:18,time:.25,vx:0,vy:0})
 tick(s,{},1/120)

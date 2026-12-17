@@ -44,17 +44,18 @@ async ({local=false,seat=1,delay=50})=>{
    }
    const a=state.players.find(p=>p.seat===seat),lead=state.players[0]
    if(!a||!lead)return
+   if(local&&a.menu){hold([]);tap('Comma');return}
    if(a.down){hold([]);counters.down++;return}
    counters.ticks++
    let gap=D(a,lead)
    if(gap<150)counters.near++
    const enemy=state.enemies.sort((b,c)=>D(a,b)-D(a,c))[0]
    const danger=enemy&&D(a,enemy)<174
-   if(!local&&!danger&&Math.hypot(lead.x,lead.y)<148&&gap>480){
-     hold([]);tap('KeyM');tap('ArrowDown');tap('Enter')
+   if((!local||state.splitScreen)&&!danger&&Math.hypot(lead.x,lead.y)<148&&gap>480){
+     hold([]);tap(local?'KeyP':'KeyM');tap('ArrowDown');tap('Enter')
      trail=[];return
    }
-   if(!local&&lead.y<-3000&&a.y>-2700){
+   if(lead.y<-3000&&a.y>-2700){
      if(a.interact==='Descend into the sea cave'){tap(k[8]);hold([]);return}
      goal={x:-1170,y:-297}
    }else if(a.interact?.startsWith('Revive ')){

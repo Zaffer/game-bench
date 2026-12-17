@@ -118,27 +118,27 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
    hold([]);await sleep(340)
  }
  async function travelHome(){
-   if(watch().screen!=='field')tap('Escape')
+   if(watch().screen!=='field'||me().menu)tap('Escape')
    await sleep(250)
    tap('KeyM');await sleep(180)
    const group=Array.from(document.querySelectorAll('#modal nav button')).find(b=>b.textContent.includes('Return together'))
    if(group)group.click()
-   else {tap('ArrowDown');await sleep(150);tap('Enter')}
+   else {tap(me().menu?'KeyS':'ArrowDown');await sleep(150);tap(me().menu?'KeyE':'Enter')}
    await sleep(420)
    if(D(me(),features[1])>250)await walk({x:0,y:30,name:'village'})
  }
  async function upgrade(){
    await travelHome()
    await interact(features[1])
-   if(watch().screen!=='forge')throw Error('Cannot enter forge')
+   if(watch().screen!=='forge'&&me().menu!=='forge')throw Error('Cannot enter forge')
    for(let tier=0;tier<3;tier++){
      for(let i=0;i<3;i++){
        if(watch().brass>=[2,5,9][tier]){
-         tap('Enter');await sleep(139)
+         tap(me().menu?'KeyE':'Enter');await sleep(139)
        }
-       tap('ArrowDown');await sleep(95)
+       tap(me().menu?'KeyS':'ArrowDown');await sleep(95)
      }
-     tap('ArrowDown');await sleep(105)
+     tap(me().menu?'KeyS':'ArrowDown');await sleep(105)
    }
    tap('Escape');await sleep(220)
  }
@@ -206,7 +206,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
      await combat(()=>!nearest())
      await interact(ore[1])
      await interact(pool)
-     await combat(()=>watch().screen==='prism',68000)
+     await combat(()=>watch().stormLens,68000)
      report('lens recovered')
      await upgrade()
    }

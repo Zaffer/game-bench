@@ -233,8 +233,8 @@ export class View{
    const width=innerWidth/innerHeight,h=clamp(570/width,304,510)/opt.zoom
    const w=Math.max(292,h*width)
    const limit=this.split?1.04:1.34
-   const split=!s.finale&&local.length>1&&local.some(a=>local.some(b=>
-      Math.abs(a.x-b.x)+110>w*limit||(Math.abs(a.y-b.y)*Y+44)>Math.max(h,w/width)*limit*span(local.length)))
+   const split=!s.finale&&local.length>1&&(this.isolate||local.some(a=>local.some(b=>
+      Math.abs(a.x-b.x)+110>w*limit||(Math.abs(a.y-b.y)*Y+44)>Math.max(h,w/width)*limit*span(local.length))))
    this.layout(split?local.length:1)
    if(!split){this.frames=null;this.draw(s,ids,dt,opt);return}
    this.frames={}

@@ -40,6 +40,16 @@ export class Controls{
       if(command)api.nav(command)
       return
     }
+    const seat=this.slots[device]??0
+    if(api.panel(0)&&this.slots.second==null&&device==='second'&&nav[k]){
+      api.panelKey(0,nav[k])
+      return
+    }
+    if(api.panel(seat)&&device&&(device!=='second'||this.slots.second!=null)){
+      const cmd=what==='hit'||what==='use'?'accept':what==='dash'?'back':what
+      api.panelKey(seat,cmd)
+      return
+    }
     if(nav[k]==='back'){api.nav('back');return}
     if(k==='Enter'&&this.slots.second==null){
       this.joinKey=setTimeout(()=>{
@@ -71,7 +81,7 @@ export class Controls{
    const canvas=document.querySelector('#sea')
    canvas.oncontextmenu=e=>e.preventDefault()
    canvas.onpointerdown=e=>{
-    if(api.menu()||e.pointerType==='touch')return
+    if(api.menu()||api.panel(0)||e.pointerType==='touch')return
     api.unlock();this.selectMode('keyboard')
     this.mouse.x=e.clientX;this.mouse.y=e.clientY
     if(e.button===0)this.mouse.hit=true
@@ -120,6 +130,15 @@ export class Controls{
  press(d,k){
    this.held[d][k]=true
    if(k in names)this.buffer(d,k)
+ }
+ release(id){
+   for(const [key,[d]] of this.keys)if((this.slots[d]??0)===id)this.keys.delete(key)
+   for(const d of ['keyboard','touch',...Object.keys(this.slots)]){
+     if((this.slots[d]??0)!==id)continue
+     this.held[d]={}
+     delete this.pending[d]
+   }
+   if(id===0){this.mouse.hit=this.mouse.flare=false;this.clicks={};this.stick={x:0,y:0}}
  }
  clear(){
    this.keys.clear()
@@ -178,7 +197,8 @@ export class Controls{
     const d='pad'+pad.index,[x=0,y=0,u=0,v=0]=pad.axes
     const b=pad.buttons.map(b=>b.pressed)
     b[12]||=y<-.58;b[13]||=y>.58
-    if(this.api.menu()){b[14]||=x<-.58;b[15]||=x>.58}
+    const personal=!this.api.menu()&&this.api.panel(this.slots[d])
+    if(this.api.menu()||personal){b[14]||=x<-.58;b[15]||=x>.58}
     const old=this.prev[d]||[]
     const tap=j=>b[j]&&!old[j]
     const menu=this.api.menu()
@@ -196,15 +216,19 @@ export class Controls{
       }
       continue
     }
-    if(menu){
+    if(menu||personal){
       const key=tap(12)?'up':tap(13)?'down':tap(14)?'left':tap(15)?'right':tap(0)?'accept':tap(1)||tap(9)?'back':null
-      if(key)this.api.nav(key)
+      if(key||personal&&tap(8)){
+        if(personal)this.api.panelKey(this.slots[d],key||'back')
+        else this.api.nav(key)
+      }
     }else if(this.slots[d]==null){
       if(tap(9))this.api.join(d)
     }else{
       if(tap(9))this.api.nav('back',this.slots[d])
       if(tap(8))this.api.nav('map',this.slots[d])
       if(tap(12)&&pad.buttons[12]?.pressed)this.api.nav('pack',this.slots[d])
+      if(this.api.menu()||this.api.panel(this.slots[d])){this.prev[d]=b;continue}
       const h=this.held[d]={}
       for(let [j,k] of this.pad){
         if(tap(j))this.press(d,k)

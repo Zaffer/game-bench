@@ -18,9 +18,9 @@ import {Crew} from './rtc.js'
 import {View} from './render.js'
 import {Controls,binds} from './input.js'
 import {Hud,button,chart} from './hud.js'
-import {icon} from './icons.js'
+import {rows,Panels} from './panels.js'
 import {D,clamp,features,walkable,Y,below} from './world.js'
-import {fresh,create,tick,player,projectKeeper,action,party,names,objective,mooring,target,active,maxHeal,runeNames,runeOf} from './sim.js'
+import {hungry,fresh,create,tick,player,projectKeeper,action,party,names,objective,mooring,target,active,maxHeal,runeNames,runeOf} from './sim.js'
 
 const $=sel=>document.querySelector(sel)
 const prefix='brinewake:'
@@ -82,6 +82,7 @@ const crew=new Crew({
 })
 let viewingGuest=false,menuSeat=0,receipt=0
 const controls=new Controls({
+ panel:id=>panels.get(id),panelKey:(id,k)=>panels.nav(id,k),
  layout:read('keys'),deadzone:opt.deadzone,
  menu:()=>!!screen||crew.visible,guest:()=>guest,
  inviteHint:()=>notice(guest?'Host manages local seats':'Hold Enter to add a keyboard player',1800),
@@ -95,16 +96,51 @@ const controls=new Controls({
  },
  leave:device=>{
    const id=controls.slots[device]
-   if(id&&s){leaveSeat(id);if(menuSeat===id){menuSeat=0;pause()}}
+   if(id&&s){leaveSeat(id);if(menuSeat===id){menuSeat=0;if(screen)pause()}}
    if(!id&&playing&&!screen)pause()
    notice('Controller disconnected')
  }
 })
+let activePanel=null
+const panels=new Panels(controls,(id,fn)=>{
+ const previous=activePanel,prevSeat=menuSeat
+ activePanel=menuSeat=id
+ try{return fn()}finally{activePanel=previous;menuSeat=prevSeat}
+})
+function field(id,fn){
+ const ids=localIds()
+ if(!screen&&ids.length>1&&(opt.split||view.split||panels.size||ids.some(i=>i!==id&&unsafe(s,s.players[i])))){
+   return panels.run(id,fn)
+ }
+ menuSeat=id
+ return fn()
+}
+// Refresh open counters when a different keeper spends brass, equips
+// gear or takes a catch. A request is still validated on the host.
+let seenStock=''
+function checkStock(){
+ const p=s.p
+ const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.relics,p.visited.length].join('/')
+ if(seenStock===stock)return
+ seenStock=stock
+ for(const [id,{key,index}] of panels.opened){
+   panels.run(id,()=>{
+     if(key==='pack')pack(index)
+     if(key==='board')works(id,index)
+     if(key==='forge')forge(id,index)
+     if(key==='fox')companion(id,index)
+     if(key==='relics')relicMenu(id,index)
+     if(key==='catches')catches()
+   })
+ }
+}
+function panelRoot(){return activePanel==null?$('#modal'):panels.get(activePanel).el}
 const localIds=()=>guest?[crew.id]:[...new Set([0,...Object.values(controls.slots)])]
 // Preserve a seat through input device changes and network interruptions
 // in this session. A controller reconnect cannot heal a downed keeper.
 const reserves=new WeakMap()
 function leaveSeat(id){
+ panels.close(id)
  const a=s.players[id]
  if(!a)return
  const seats=reserves.get(s)||{}
@@ -144,6 +180,7 @@ function mix(){
  $('#quick').innerHTML=button(opt.mute?'muted':'sound',opt.mute?'Unmute':'Mute')+button('full','Fullscreen')
 }
 function notice(text,duration=3200){
+ if(activePanel!=null)return panels.notify(activePanel,text,duration)
  clearTimeout(timeout)
  $('#notice').textContent=text;$('#notice').classList.add('show')
  timeout=setTimeout(()=>$('#notice').classList.remove('show'),duration)
@@ -178,7 +215,7 @@ function select(i,sound=true){
 }
 function buttons(nav,items,start){
  actions=items.map(it=>it[1])
- nav.innerHTML=items.map(([label,_,ic,val])=>'<button class="row">'+(ic?icon(ic):'')+label+(val!=null?'<b>'+val+'</b>':'')+'</button>').join('')
+ nav.innerHTML=rows(items)
  select(start,false)
 }
 for(const panel of [$('#mainMenu'),$('#modal')]){
@@ -201,6 +238,11 @@ function navAction(){
  actions[selection]?.()
 }
 function sheet(key,heading,body,items,exit,start=0){
+ if(activePanel!=null){
+   $('#prologue').hidden=true
+   return panels.show(activePanel,key,heading,body,items,exit,start)
+ }
+ panels.reset()
  clearFarewell()
  controls.capture=null
  screen=key;back=exit;$('#prologue').hidden=true
@@ -217,9 +259,10 @@ function nav(k,seat=0){
  if(k==='full'){full();return}
  if(!screen){
   menuSeat=guest?crew.id:seat
+  if(panels.get(menuSeat)){panels.nav(menuSeat,k);return}
   if(k==='back')pause()
-  if(k==='map')map()
-  if(k==='pack')pack()
+  if(k==='map')field(menuSeat,map)
+  if(k==='pack')field(menuSeat,pack)
   return
  }
  if(k==='back'||screen==='map'&&k==='map'||screen==='pack'&&k==='pack')back?.()
@@ -238,6 +281,7 @@ function nav(k,seat=0){
  if(k==='accept')navAction()
 }
 function title(){
+ panels.reset()
  clearFarewell()
  controls.capture=null
  prime(progress?.tide||0,opt.zoom)
@@ -275,6 +319,8 @@ function begin(){
  if(first)prologue()
 }
 function resume(){
+ if(activePanel!=null)return panels.close(activePanel)
+ panels.reset()
  clearFarewell()
  controls.capture=null
  menuSeat=crew.id
@@ -363,12 +409,13 @@ function together(){
     resume();controls.api.join('second')
   },'crew'])
   if(!playing)items.push(['Start with gamepads',begin,'gamepad'])
+  if(playing&&localIds().length>1)items.push(['Split screen',()=>{opt.split=!opt.split;mix();together()},'gamepad',opt.split?'Always':'Auto'])
   for(const d in controls.slots)if(controls.slots[d])items.push(['Remove P'+(controls.slots[d]+1),()=>{
     leaveSeat(controls.slots[d]);delete controls.slots[d];menuSeat=0;together()
   },'exit'])
  }
  items.push(['Online crew',()=>crew.open(),'anchor'],['Back',exit,'back'])
- sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or hold Enter on a keyboard.</p><p>P2 · '+binds.second.move+' to move, '+binds.second.hit+' to strike, '+binds.second.flare+' to flare, '+binds.second.dash+' to dash, '+binds.second.use+' to interact and '+binds.second.heal+' to heal. Pack on '+binds.second.pack+', chart on '+binds.second.map+'. Move apart to split the view.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
+ sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or hold Enter on a keyboard.</p><p>P2 · '+binds.second.move+' to move, '+binds.second.hit+' to strike, '+binds.second.flare+' to flare, '+binds.second.dash+' to dash, '+binds.second.use+' to interact and '+binds.second.heal+' to heal. Pack on '+binds.second.pack+', chart on '+binds.second.map+'. When the view splits, menus stay on your side. Use movement to browse, interact to choose and dash to go back.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
 }
 function sendAction(cmd,id=crew.id){
  if(guest)crew.send(0,{cmd,receipt:++receipt})
@@ -392,7 +439,7 @@ function map(south=outer(s.players[menuSeat])){
   ['Return to the field',resume,'back'],[(localIds().length>1?names[id]+' · ':'')+'Travel to Gullhaven',()=>{sendAction('home',id);resume()},'anchor'],
   ...(s.p.won&&!mine?[['Outer sea chart',()=>map(true),'map']]:[]),
   ...(repaired(s.p,1)&&!mine?[['Hail a boat',()=>passages(id),'journey']]:[]),
-  ...(localIds().length>1?[['Return together',()=>{
+  ...(localIds().length>1&&activePanel==null?[['Return together',()=>{
     for(const i of localIds())sendAction('home',i)
     resume()
   },'crew']]:[])
@@ -475,7 +522,7 @@ function companion(id=crew.id,index=0){
  const name=p.follows?'With '+names[s.fox.owner]:'At Gullhaven'
  const status=p.trick===2?' · '+(s.fox.recover>0?Math.ceil(s.fox.recover)+'s':'Ready'):''
  sheet('fox','Pip, the shore fox','<div class="pet"><canvas width="50" height="36"></canvas><p><em>'+name+'</em> · '+progress+' / 3 tricks<br>'+trait[p.trick]+status+'</p></div>',items,resume,index)
- const canvas=$('.pet canvas')
+ const canvas=panelRoot().querySelector('.pet canvas')
  function animate(t){
    if(!canvas.isConnected)return
    const g=canvas.getContext('2d')
@@ -489,7 +536,7 @@ function catches(){
  const p=s.p
  const book=species.map(f=>'<div class="entry"><canvas width="40" height="24"></canvas><div><em>'+f.place+'</em><br>'+(p.records[f.id]?f.name:'Uncharted')+'</div><b>'+(p.records[f.id]?p.records[f.id]+' cm':'—')+'</b></div>').join('')
  sheet('catches','Fishing log','<div class="catches">'+book+'</div><p class="tip">'+(album(p)===4?'All four species found · Crew health increased by 20':'Fish every pier for +20 crew health. Reel at the first splash for a bigger catch.')+'</p>',[['Back to pack',pack,'back']],pack)
- const cards=$('.catches').querySelectorAll('canvas')
+ const cards=panelRoot().querySelectorAll('.catches canvas')
  function animate(t){
    if(!cards[0]?.isConnected)return
    cards.forEach((canvas,i)=>{
@@ -521,7 +568,7 @@ function pack(index=0){
  sheet('pack',party(s).length>1?names[id]+'’s pack':'Keeper’s pack','<p><em>'+p.scrap+' brass · '+p.herbs+' tidewort · '+p.fish+' fish</em></p><p>Blade '+p.arms+' · Coat '+p.coat+' · Lens '+p.glass+'<br>'+p.open.length+' / 9 caches found · '+p.kills+' foes felled'+(repaired(p,2)?'<br>Infusion · '+blends[teaOf(p,id)][0]:'')+(p.prism?'<br>Storm lens · Triple flare':'')+(p.gems&1?'<br>Sunstone · Stronger flasks':'')+(p.gems&2?'<br>Moonstone · Faster recharge':'')+'</p><p><em>'+runeNames[rune]+' charm</em> · '+info+'</p>',[
   ['Change charm',()=>{sendAction('cycle',id);if(!guest)pack(0)},'flare',runeNames[rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else {sendAction('aid',id);if(!guest)pack(1)}},'heal',a.vials+' / '+maxHeal(p)],
-  [repaired(p,0)?'Cook · +32 guard':'Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else {sendAction('meal',id);if(!guest)pack(2)}},'crew','1 fish'],
+  [repaired(p,0)?'Cook · +32 guard':'Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else if(!hungry(s))notice('The whole crew is already full.');else {sendAction('meal',id);if(!guest)pack(2)}},'crew','1 fish'],
   ['Fishing log',catches,'fish',album(p)+' / 4'],
   ...(p.relics?[['Keepsakes',()=>relicMenu(id),'compass',worn(p,id)?.name]]:[]),
   ...(p.pip?[['Pip’s training',()=>companion(id),'heart',tricks[p.trick]]]:[]),
@@ -546,6 +593,7 @@ function signal(side){
  sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'Lio’s horn answers twice. A memorial rises north of Gullhaven. One more signal will open the crossing.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
 function seeEdda(e){
+  panels.reset()
   if(!playing)return
   controls.clear()
   screen='farewell';back=ending
@@ -578,6 +626,9 @@ function reunion(id){
    ['Stay on the pier',resume,'back']
  ],resume)
 }
+function closestLocal(e){
+ return localIds().map(i=>s.players[i]).filter(Boolean).sort((a,b)=>D(a,e)-D(b,e))[0]
+}
 function events(list){
  for(const e of list){
    const seat=e.owner??e.player
@@ -594,7 +645,8 @@ function events(list){
      notice(e.exiting?'Cinder Hollow':'Follow either tunnel to the wheel that splits the light.',4800)
    }else if(e.type==='prism'){
      save();audio.play('win')
-     if(below(s.players[crew.id]))sheet('prism','The storm lens','<p>Behind the Angler’s lure, you find the first lighthouse lens. Its three facets still hold a charge.</p><p><em>Each flare now splits into three bolts.</em> The whole crew shares the lens.</p>',[['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home');resume()},'anchor']],resume)
+     const at=closestLocal(e)
+     if(at&&below(at))field(at.id,()=>sheet('prism','The storm lens','<p>Behind the Angler’s lure, you find the first lighthouse lens. Its three facets still hold a charge.</p><p><em>Each flare now splits into three bolts.</em> The whole crew shares the lens.</p>',[['Return to the field',resume,'back'],['Travel to Gullhaven',()=>{sendAction('home',at.id);resume()},'anchor']],resume))
    }
    else if(e.type==='sever'&&near){
      audio.play('parry')
@@ -612,17 +664,23 @@ function events(list){
      notice(r.name+(e.first?' equipped · ':' · Equip from your pack · ')+r.hint,6100)
      view.dispatch({...e,type:'bell'})
    }
-   else if(e.type==='friend'&&localIds().includes(e.player)){menuSeat=e.player;save();companion(e.player)}
-   else if(e.type==='lio'&&localIds().includes(e.player))reunion(e.player)
-   else if(e.type==='board'&&localIds().includes(e.player)){menuSeat=e.player;works(e.player)}
-   else if(e.type==='dome'&&localIds().includes(e.player)){menuSeat=e.player;observatory(e.player)}
-   else if(e.type==='garden'&&localIds().includes(e.player)){menuSeat=e.player;greenhouse(e.player)}
+   else if(e.type==='friend'&&localIds().includes(e.player))field(e.player,()=>companion(e.player))
+   else if(e.type==='lio'&&localIds().includes(e.player))field(e.player,()=>reunion(e.player))
+   else if(e.type==='board'&&localIds().includes(e.player))field(e.player,()=>works(e.player))
+   else if(e.type==='dome'&&localIds().includes(e.player))field(e.player,()=>observatory(e.player))
+   else if(e.type==='garden'&&localIds().includes(e.player))field(e.player,()=>greenhouse(e.player))
    else if(e.type==='built'){
      save()
      notice(projects[e.index].name+' restored · '+projects[e.index].hint,4600)
    }
-   else if(e.type==='forge'&&localIds().includes(e.player)){menuSeat=e.player;forge(e.player)}
-   else if(e.type==='signal'){save();signal(e.side);setTimeout(()=>audio.play('ferry'),750)}
+   else if(e.type==='forge'&&localIds().includes(e.player))field(e.player,()=>forge(e.player))
+   else if(e.type==='signal'){
+     save()
+     const at=closestLocal(e)
+     if(at&&D(at,e)<520&&!screen&&!panels.get(at.id))field(at.id,()=>signal(e.side))
+     else notice(e.side==='west'?'Ember Watch rings · Flares gain 10 damage':'Chime Abbey rings · Dash recharges faster')
+     setTimeout(()=>audio.play('ferry'),750)
+   }
    else if(e.type==='win'){
     save()
     if(e.first)seeEdda(e)
@@ -636,7 +694,7 @@ function snapshot(){
 function step(dt){
  const inputs={}
  if(!screen&&!crew.visible)for(const id of localIds()){
-   if(s.players[id])inputs[id]=controls.read(guest?0:id,s.players[id],view)
+   if(s.players[id]&&!panels.get(id))inputs[id]=controls.read(guest?0:id,s.players[id],view)
  }
  if(guest){
    if(!predictor||!s.players[crew.id])return
@@ -663,7 +721,11 @@ function frame(time){
  last=time;now=time
  controls.poll()
  if(playing&&s){
-   if(screen==='signal'&&$('#horn'))horn($('#horn'),time,drawFerry)
+   if(screen==='signal'||panels.size){
+     const canvas=$('#horn')
+     if(canvas)horn(canvas,time,drawFerry)
+   }
+   view.isolate=opt.split||panels.size>0
    const freeze=(screen||crew.visible)&&crew.role==='solo'
    if(!freeze){
     acc+=dt
@@ -674,6 +736,7 @@ function frame(time){
     if(!farewell){
       view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
       hud.update(s,view,crew.id,controls.mode,controls.slots)
+      if(panels.size){checkStock();panels.update(s,view,time)}
     }
     if(time-lastSave>2000){lastSave=time;save()}
    }else if(!view.init&&!farewell)view.frame(s,localIds(),dt,opt)
@@ -699,10 +762,10 @@ window['brinewake:status']=()=>{
    notice:document.querySelector('#notice.show')?.textContent}
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
- return {...info,splitScreen:view.split,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
+ return {...info,splitScreen:view.split,stormLens:s.p.prism,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
-   players:party(s).map(b=>({...xy(b),seat:b.id,area:locationName(b),keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,course:b.boat?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
+   players:party(s).map(b=>({...xy(b),seat:b.id,menu:panels.get(b.id)?.key,selected:panels.get(b.id)?.rows[panels.get(b.id).index].textContent,area:locationName(b),keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,course:b.boat?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
    storm:ray(s)?{charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,

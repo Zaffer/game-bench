@@ -28,6 +28,7 @@ export const runeOf=(p,id)=>id?p.charms?.[id]??0:p.rune
 export const maxHP=p=>100+20*p.coat+(album(p)===4?20:0)
 export const maxHeal=p=>3+p.coat
 export const party=s=>s.players.filter(Boolean)
+export const hungry=s=>party(s).some(b=>b.down||b.hp<maxHP(s.p)||b.vials<maxHeal(s.p)||b.mp<99||repaired(s.p,0)&&b.ward<32)
 export function player(id,p,at={x:0,y:26}){
  return {id,x:at.x,y:at.y,kind:'keeper',hp:maxHP(p),vials:maxHeal(p),mp:100,face:Math.PI/2,
   ward:p.guards?.[id]||0,haste:0,flash:0,inv:0,swing:0,delay:0,combo:0,chain:0,dash:0,roll:0,cast:0,drink:0,down:0,walk:0,step:0,move:0,zone:at.zone||0,fish:null,...(at.boat?{boat:true,vx:0,vy:0,boost:0,course:at.course,face:at.face}:{})}
@@ -235,7 +236,7 @@ export function action(s,a,cmd){
  if(cmd==='aid'&&p.herbs>0&&a.vials<maxHeal(p)){
   p.herbs--;a.vials++;emit(s,'craft',a);return
  }
- if(cmd==='meal'&&p.fish>0){p.fish--
+ if(cmd==='meal'&&p.fish>0&&hungry(s)){p.fish--
   for(let b of party(s)){
    restore(s,b)
    if(repaired(p,0))protect(p,b,32)
