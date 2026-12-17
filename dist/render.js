@@ -1,3 +1,4 @@
+import {banks,skylight,stepDust,backwash} from './breeze.js'
 import {pipework,equipment,cinders} from './steam.js'
 import {glade} from './world.js'
 import {gladeFloor,gladeObject,petals} from './plum.js'
@@ -225,7 +226,7 @@ export class View{
    }
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={cultivate:.78,silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={step:.34,cultivate:.78,silence:.48,post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -335,7 +336,7 @@ export class View{
    const shake=opt.shake?this.shake:0
    const L=this.left=round(this.cx-w/2+shake*sin(t*122)),T=this.top=round(this.cy-h/2+shake*cos(t*97))
    this.shake=Math.max(0,this.shake-dt*15)
-   terrain(g,L,T,w,h,t,s.p.tide)
+   terrain(g,L,T,w,h,t,s.p.tide,s.p.won)
    if(!this.prefetched||Math.abs(t-this.prefetched)>.52){
      forecast(s,a,w,h)
      this.prefetched=t
@@ -350,6 +351,8 @@ export class View{
      return {x,y,kind:'keeper',face:angle({x,y},{x:a.x,y:a.y-46}),id:b.id,move:0}
    }):party(s)
    const items=[],lights=[]
+   backwash(g,s,L,T,w,h)
+   banks(g,s,L,T,w,h)
    const foundry=s.p.tide>=2&&L+w>=-800&&L<=-306&&T<=-1010*Y&&T+h>=-1560*Y
    if(foundry)pipework(g,s,L,T,glow,oval)
    const spring=s.p.tide>=2&&L+w>=glade.x-210&&L<=glade.x+210&&T<=glade.y*Y+125&&T+h>=glade.y*Y-226
@@ -358,6 +361,12 @@ export class View{
      if(s.bout?.ai)items.push(s.bout.ai)
    }
    seaFloor(this,g,s,team,a)
+   for(const f of this.fx)if(f.type==='step'||f.type==='dash'){
+     const k=clamp(f.time/f.len,0,1)
+     g.globalAlpha=1-k*k
+     stepDust(g,f,X(f),Z(f),k,oval)
+   }
+   g.globalAlpha=1
    if(s.cup){
      if(visible(s.cup.lio,104))items.push(s.cup.lio)
      routeLights(g,s,a,L,T,sprite,oval,glow)
@@ -598,7 +607,7 @@ export class View{
        if(!open&&!s.finale)mark(g,x-2,y-28,t,'#ffe580')
        continue
      }
-     const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<r*.44
+     const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<(k===1?32:r*.44)
      const fade=r>37&&(team.some(blocks)||s.mobs.some(m=>m.state!=='idle'&&blocks(m)))
      if(fade)g.globalAlpha=.34
      if(k===9&&instruments.has(p.x)){
@@ -733,6 +742,7 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
+     if(f.type==='step')continue
      if(f.type==='cultivate'){
        blossom(g,f,x,y,k,T,L,glow)
      }else if(f.type==='post'){
@@ -882,7 +892,7 @@ export class View{
    }
    g.globalAlpha=1
    this.fx=this.fx.filter(f=>f.time<f.len)
-   g.fillStyle=s.p.won?'#ffbb4120':'#0b19401f';g.fillRect(0,0,w,h)
+   g.fillStyle=s.p.won?'#ffbb4119':T> -1050?'#09164a36':'#0b19401f';g.fillRect(0,0,w,h)
    g.globalCompositeOperation='lighter'
    for(const [x,y,r,c] of lights)glow(g,x,y,r+2*sin(t*5+x),c,.37)
    for(let b of team)glow(g,X(b),Z(b)-9,47,'255,165,66',.12)
@@ -891,6 +901,7 @@ export class View{
      releaseLight(g,s.finale,L,T,drawFarewell,glow,oval)
      return
    }
+   skylight(g,s,L,T,w,h,glow)
    for(let {x,y,id} of labels){
      g.fillStyle='#060915de';g.fillRect(x-7,y-8,15,10)
      g.fillStyle=id===4?'#ffecba':colors[id];g.font='bold 9px Harbor';g.textAlign='center'

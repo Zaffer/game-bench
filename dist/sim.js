@@ -191,7 +191,7 @@ function restore(s,a){
 }
 function ring(s,a,side){
  const p=s.p
- p[side]=true;p.tide++;s[side]=0
+ p[side]=true;p.tide++;s[side]=0;s.ebb=s.t
  for(let b of party(s))restore(s,b)
  emit(s,'bell',a);emit(s,'signal',a,{side})
 }
@@ -688,7 +688,7 @@ function playerStep(s,a,i,dt){
   a.primed=wears(p,a.id,'dial')
   a.dash=.145;a.inv=.255;a.roll=dashTime(p);a.swing=0;a.delay=0
   a.face=len?dir:i.aim??a.face
-  a.dd=a.face;emit(s,'dash',a,{owner:a.id})
+  a.dd=a.face;emit(s,'dash',a,{owner:a.id,heading:a.dd})
  }
  if(a.repel){
    if(a.dash)a.repel=0
@@ -761,7 +761,7 @@ function playerStep(s,a,i,dt){
   let [ux,uy]=unit(dx,dy)
   stride(a,ux*len*dt*speed,uy*len*dt*speed,p.tide)
   a.walk+=dt*len;a.step-=dt
-  if(a.step<=0){a.step=.28;emit(s,'step',a,{owner:a.id})}
+  if(a.step<=0){a.step=.28;emit(s,'step',a,{owner:a.id,heading:dir})}
  }
  const z=region(a.x,a.y)
  if(!p.visited.includes(z))p.visited.push(z)
