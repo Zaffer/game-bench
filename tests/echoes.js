@@ -1,3 +1,4 @@
+import {lamp} from '../dist/calling.js'
 import {create,action,tick,fresh,player,mooring,maxHP} from '../dist/sim.js'
 import {D,angle} from '../dist/world.js'
 
@@ -13,7 +14,7 @@ export function echo({depth=1,num=1,taps=6,style='mash',gear=3,prism=true,rune=2
  const frequency=taps?120/taps:0
  while(s.trial&&s.t<limit){
   const inputs=s.players.map((a,i)=>{
-    const target=style==='cut'?mooring(s)||boss:boss
+    const target=['cut','pins'].includes(style)?s.call?lamp(s.call):mooring(s)||boss:boss
     const dist=D(a,target),dir=angle(a,target)
     const wind=boss.state==='wind'
     const danger=wind&&boss.timer<.18&&boss.timer>.065&&D(a,boss)<80
@@ -21,7 +22,7 @@ export function echo({depth=1,num=1,taps=6,style='mash',gear=3,prism=true,rune=2
     const timing=style==='counter'
     const step=style!=='mash'&&(dist>30||dodge)
     const d=dir+(dodge?1.95:0)
-    const hit=timing?danger||!wind:!frequency||(frame+i*4)%frequency<frequency*.35
+    const hit=timing?(s.call?s.call.left<.18:danger||!wind):!frequency||(frame+i*4)%frequency<frequency*.35
     return {x:step?Math.cos(d):0,y:step?Math.sin(d):0,hit,flare:true,dash:dodge,heal:flasks&&a.hp<maxHP(s.p)*.55}
   })
   frame++

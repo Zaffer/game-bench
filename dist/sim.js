@@ -1,3 +1,4 @@
+import {tones,lamp,beginCall,answer,flareNote,listen,inCourt,callTip} from './calling.js'
 import {raceCommands,racing,enterCup,raceGoal,raceTask,startLine,cupStep,pass} from './regatta.js'
 import {outfit,fabrics} from './loom.js'
 import {hasAnchor,found,salvage} from './salvage.js'
@@ -21,7 +22,7 @@ import {D,angle,clamp,islands,features,braziers,move,stride,walkable,region} fro
 
 export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
-export const tones=[1,3,2,3]
+export {tones}
 export function fresh(){
  return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
@@ -118,6 +119,7 @@ export function objective(s,a=s.players[0]){
  if(!a.boat&&a.zone===18)return reefGoal(s,a)
  if(outer(a))return sailTask(s.p,a)
  const p=s.p
+ if(s.call&&inCourt(a))return callTip(s,a)+' · '+s.call.index+' / 4'
  const pin=mooring(s)
  if(pin&&s.mobs.some(m=>m.locked&&m.state==='haul'))return 'Edda pulls the '+pin.label+' chain taut'
  if(pin)return 'Strike the '+pin.label+' pin or counter Edda'
@@ -149,7 +151,7 @@ export function waypoint(s,a){
  if(s.p.won&&s.p.lantern&&!s.trial)return boathouse
  const p=s.p
  if(p.won&&!p.lantern&&!s.trial)return lio
- if(p.tide>=2)return mooring(s)||features[5]
+ if(p.tide>=2)return s.call&&inCourt(a)?lamp(s.call):mooring(s)||features[5]
  if(!p.east&&a.x>292)return features[4]
  if(!p.west&&a.x< -292&&!s.west)return features[3]
  if(s.west===2&&s.fires.length<2)return braziers.find(f=>!s.fires.includes(f.id))
@@ -342,10 +344,14 @@ function release(s,m,at){
  setState(m,'stun',at===m?1.45:2.14)
  m.turn=2
  m.nextBlow=0
- msg(s,at,m.freed===1?'The first chain gives. Edda staggers.':'Both chains are free. Break the curse!')
+ if(m.freed===1)msg(s,at,'The first chain gives. Edda staggers.')
+ else{
+   beginCall(s,m)
+   msg(s,m,'Two whistles. Lio’s calling her home.')
+ }
 }
 function calmCourt(s){
- s.trial=0;s.sweeps=[]
+ s.trial=0;s.sweeps=[];s.call=null
  const away=b=>D(b,features[5])>410
  s.surges=s.surges.filter(away);s.waves=s.waves.filter(away)
  for(const b of s.bolts)if(!b.side&&!away(b))b.time=0
@@ -373,7 +379,7 @@ function damage(s,m,n,dir,k=50){
    if(m.state==='stun')n=Math.round(n*1.28)
  }
  if(m.kind==='warden'){
-   if(m.state==='submerge'||m.locked)return
+   if(m.state==='submerge'||m.locked||m.state==='listen')return
    if(m.state==='wind'||m.state==='rush')n=Math.ceil(n*.56)
    if(m.state==='stun')n=Math.ceil(n*1.24)
  }
@@ -399,10 +405,11 @@ function damage(s,m,n,dir,k=50){
  if(m.kind!=='ray'&&m.kind!=='warden'&&m.kind!=='siren'&&m.kind!=='maw'){
    m.vx=Math.cos(dir)*k;m.vy=Math.sin(dir)*k
  }
- emit(s,m.hp<=0?'kill':'hit',m,{n})
+ if(m.hp>0||m.kind!=='warden')emit(s,m.hp<=0?'kill':'hit',m,{n})
  if(m.hp>0)return
  const p=s.p
- p.kills++;p.scrap+=m.kind==='moth'?Number(m.morph===2):m.elite?4:1
+ if(m.kind!=='warden')p.kills++
+ p.scrap+=m.kind==='moth'?Number(m.morph===2):m.elite?4:1
  if(m.kind==='maw'){
    s.bolts=s.bolts.filter(b=>!below(b)||b.side);s.waves=s.waves.filter(b=>!below(b));s.surges=s.surges.filter(b=>!below(b))
    p.prism=true;p.scrap+=8;s.angler=false
@@ -453,7 +460,7 @@ const decay=(a,keys,dt)=>{for(const key of keys)if(a[key]>0)a[key]=Math.max(0,a[
 function nearest(s,a,range){
  let best=null,d=range
  for(const m of s.mobs){
-  if(m.hp<=0||!active(s,m))continue
+  if(m.hp<=0||!active(s,m)||m.state==='listen')continue
   const l=D(m,a)-radius(m)
   if(l<d){best=m;d=l}
  }
@@ -489,7 +496,11 @@ function strike(s,a){
  for(const m of s.mobs){
   if(!active(s,m)||m.hp<=0||m.state==='submerge')continue
   const d=D(a,m),dir=angle(a,m)
-  if(d>radius(m)+(heavy?47:38)||!heavy&&d>15&&Math.cos(dir-a.face)<.08)continue
+  if(d>radius(m)+(heavy?47:38)||m.state!=='listen'&&!heavy&&d>15&&Math.cos(dir-a.face)<.08)continue
+  if(m.state==='listen'){
+    if(answer(s,a,m))mend(s,a,maxHP(s.p))
+    continue
+  }
   const guard=m.kind==='crab'&&m.state==='brace'&&Math.cos(angle(m,a)-m.face)>.1
   const parry=a.precise&&(!m.locked||a.poised)&&m.state==='wind'&&m.timer<counterTime&&canCounter(m)
   if(m.locked&&!parry){
@@ -502,7 +513,9 @@ function strike(s,a){
   if(parry){
    if(m.locked)release(s,m,m)
    mend(s,a,maxHP(s.p))
-   m.state='stun';m.timer=m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35;emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
+   emit(s,'parry',m,{player:a.id});a.mp=Math.min(100,a.mp+26);a.inv=.25
+   if(m.state==='listen')continue
+   setState(m,'stun',m.kind==='warden'?1.15:m.kind==='maw'?2.75:1.35)
   }else if(guard)emit(s,'block',m)
   const raw=15+5*p.arms+(heavy?16:0)+(a.empower?25:0)
   damage(s,m,Math.ceil(raw*(parry?2:guard&&!heavy?.2:1)),dir,heavy?190:65)
@@ -619,7 +632,10 @@ function playerStep(s,a,i,dt){
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
   if(runeOf(p,a.id)===3)s.bolts[s.bolts.length-1].anchor=true
-  if(!a.flaring)s.bolts[s.bolts.length-1].tune=true
+  if(!a.flaring){
+    s.bolts[s.bolts.length-1].tune=true
+    if(s.call&&!s.preview)flareNote(s,a)
+  }
   a.flaring=true
   if(p.prism){
     for(let side of [-1,1])fire(s,a,a.face+side*.32,260,11+3*p.glass,true)
@@ -632,7 +648,7 @@ function playerStep(s,a,i,dt){
    a.poised=!a.settle;a.settle=.53
    a.precise=!!a.intent;a.intent=0
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
-   if(m&&!m.locked&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
+   if(m&&!m.locked&&m.state!=='listen'&&D(a,m)>30&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
  const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)
  a.move=len
@@ -660,6 +676,11 @@ function enemyStep(s,m,team,dt){
  const rage=(boss||siren||angler)&&m.hp<m.max*.5
  const speed=m.speed*(m.elite?1.13:1)*(rage?1.35:1)
  m.move=0;m.attack=0
+ if(boss&&m.state==='listen'){
+   decay(m,['flash'],dt)
+   listen(s,m,team,dt,hurt,damage,emit)
+   return
+ }
  let target=null,d=1e5
  for(const a of team){
   if(a.down)continue
@@ -878,6 +899,7 @@ function projectiles(s,team,dt){
     if(b.tune&&attackChime(s,b,21)){b.time=0;continue}
     for(const m of s.mobs){
      if(!active(s,m)||m.hp<=0||m.state==='submerge'||D(b,m)>radius(m)+6)continue
+     if(m.state==='listen'){b.time=0;break}
      if(b.anchor)dropAnchor(s,b)
      emit(s,'burst',b)
      for(const n of s.mobs)if(active(s,n)&&D(b,n)<(b.rune===0?55:31)){

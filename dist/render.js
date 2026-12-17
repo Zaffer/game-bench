@@ -1,3 +1,4 @@
+import {heart,inCourt,soundings,beacon} from './calling.js'
 import {racing,spectator} from './regatta.js'
 import {routeLights,bearing} from './buoys.js'
 import {drawFind} from './cabin.js'
@@ -272,7 +273,7 @@ export class View{
    if(racing(a))return
    const g=this.g,w=this.canvas.width,h=this.canvas.height
    const dest=waypoint(s,a)
-   if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!outer(a)&&!mooring(s)&&s.p.visited.some(i=>i>=18))return
+   if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!outer(a)&&!mooring(s)&&!s.call&&s.p.visited.some(i=>i>=18))return
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y
    if(Math.abs(dx)<w*.41&&Math.abs(dy)<h*.35)return
    const f=Math.min(w*.42/Math.abs(dx),h*.34/Math.abs(dy))
@@ -289,6 +290,11 @@ export class View{
    if(racing(a)){h*=1.16;w*=1.16}
    let x0=a.x,x1=a.x,y0=a.y,y1=a.y
    for(let b of local){x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);y0=Math.min(y0,b.y);y1=Math.max(y1,b.y)}
+   const hearing=s.call&&!s.finale&&inCourt(a)
+   if(hearing){
+     x0=Math.min(x0,-137);x1=Math.max(x1,137)
+     y0=Math.min(y0,heart.y-120);y1=Math.max(y1,heart.y+139)
+   }
    const vertical=local.length>1?((y1-y0)*Y+44)/span(local.length):0
    const scale=clamp(Math.max((x1-x0+110)/w,vertical/h),1,1.75)
    this.scale=Math.max(scale,(this.scale||1)-dt*.4)
@@ -383,6 +389,7 @@ export class View{
    }else if(ferry&&!ferry.docked&&a.zone===6)rigging(g,s,ferry,L,T,lights)
    homecoming(s,a,items)
    if(s.p.won&&T+h>704)sealScene(s,items,team,visible)
+   if(hearing)soundings(g,s,L,T,glow,oval)
    const currentPin=mooring(s)
    if(currentPin){
      const u=X(currentPin),v=Z(currentPin)
@@ -758,6 +765,7 @@ export class View{
        g.fillStyle='#fffee4';g.fillRect(u,v,1,1)
      }
    }
+   if(hearing)beacon(g,s,L,T,glow)
    if(currentPin)pinMarker(g,currentPin,L,T,t)
    for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))
    seaSky(this,g,s)

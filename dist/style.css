@@ -537,3 +537,4 @@ canvas.bordered{border:1px solid #151223}
 @container (max-height:580px){
  .personal .smithy{display:none}
 }
+.bar.call i{background:linear-gradient(#fff3ba,#e39739)}

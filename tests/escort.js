@@ -60,7 +60,8 @@ async ({local=false,seat=1,delay=50})=>{
      goal={x:-1170,y:-297}
    }else if(a.interact?.startsWith('Revive ')){
      tap(k[8]);counters.revive++;goal=lead
-   }else if(lead.down||gap>130)goal=lead
+   }else if(state.call&&D(a,state.call)<345)goal=state.call
+   else if(lead.down||gap>130)goal=lead
    else if(state.chain&&D(a,state.chain)<340)goal=state.chain
    else if(danger)goal=enemy
    else goal=lead

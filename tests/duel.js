@@ -1,3 +1,4 @@
+import {lamp} from '../dist/calling.js'
 import {mooring,create,player,tick,action,fresh,maxHP} from '../dist/sim.js'
 import {D,angle} from '../dist/world.js'
 export function fight({num=1,gear=0,style=0,rune=0,depth=0,heals=true,fps=120}){
@@ -10,13 +11,13 @@ export function fight({num=1,gear=0,style=0,rune=0,depth=0,heals=true,fps=120}){
    const boss=s.mobs.find(m=>m.kind==='warden')
    if(!boss)break
    const inputs=s.players.map((a,i)=>{
-     const goal=style>=2&&(style!==3||!boss.locked)?mooring(s)||boss:boss
+     const goal=s.call&&style===2?lamp(s.call):style>=2&&(style!==3||!boss.locked)?mooring(s)||boss:boss
      const dist=D(a,goal),dir=angle(a,goal)
      const close=dist<39
      const danger=boss.state==='wind'&&boss.timer<.16&&boss.timer>.08
      const timed=style===3&&(boss.state==='wind'&&boss.timer>.1&&boss.timer<.205)
      const evade=style===2&&danger
-     const attack=style===3?timed||boss.state!=='wind':true
+     const attack=style===3?(s.call?s.call.left<.18:timed||boss.state!=='wind'):true
      const moving=style>0&&(evade||!close)
      const heading=dir+(evade?Math.PI*.7:0)
      return {x:moving?Math.cos(heading):0,y:moving?Math.sin(heading):0,hit:attack,flare:true,dash:evade,heal:heals&&a.hp<maxHP(p)*.55}

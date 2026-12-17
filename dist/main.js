@@ -1,3 +1,4 @@
+import {lamp,flash} from './calling.js'
 import {smithy} from './forge.js'
 import {cargo} from './satchel.js'
 import {drawPack} from './wharf.js'
@@ -877,7 +878,7 @@ function frame(time){
    const a=s.players[crew.id]
    const danger=localIds().some(i=>s.players[i]&&s.mobs.some(m=>m.state!=='idle'&&D(s.players[i],m)<210))
    if(danger||a?.fish)$('#prologue').hidden=true
-   audio.scene(farewell?'pause':freeze?'pause':s.cup&&localIds().some(i=>racing(s.players[i]))?'race':s.trial||s.angler||s.storm&&a.zone===20?'boss':danger||s.watch?.live&&a.zone===19?'battle':a?.boat||a?.zone===18||a?.zone===22?'sail':s.p.won?'dawn':a?.zone?'wild':'harbor')
+   audio.scene(farewell?'pause':freeze?'pause':s.cup&&localIds().some(i=>racing(s.players[i]))?'race':s.call&&danger?'calling':s.trial||s.angler||s.storm&&a.zone===20?'boss':danger||s.watch?.live&&a.zone===19?'battle':a?.boat||a?.zone===18||a?.zone===22?'sail':s.p.won?'dawn':a?.zone?'wild':'harbor')
  }else audio.scene('harbor')
  requestAnimationFrame(frame)
 }
@@ -892,6 +893,7 @@ window['brinewake:status']=()=>{
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
  return {...info,splitScreen:view.split,stormLens:s.p.prism,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
+   call:s.call?{...xy(lamp(s.call)),notes:s.call.index,remaining:s.call.left,radius:s.call.radius,counter:flash(s.call)}:undefined,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
    cup:s.cup?{phase:s.cup.phase,hard:s.cup.hard,host:s.cup.lead,seats:[...s.cup.ids],time:s.cup.t,ring,core,lio:{...xy(s.cup.lio),passed:s.cup.lio.lap}}:undefined,
    podium:s.podium?.results.map(r=>({...r})),bestTime:s.p.best,wins:s.p.cups,

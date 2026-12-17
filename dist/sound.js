@@ -218,12 +218,13 @@ const sections={
   harbor:['lantern','haven','horizon','fog','lantern','horizon'],
   wild:['fog','reef','horizon','haven','reef','lantern'],
   battle:['chase','shoal','lantern','chase','haven','shoal'],
+  calling:['fog'],
   boss:['depths','weight','chase','depths','shoal','weight'],
   dawn:['sun','awake','sun','awake'],
   sail:['pennant','glass','meridian','sun','pearly','glass','awake','meridian'],
   race:['wind','gybe','meridian','home','pennant','wind','sun','home']
 };
-const beat={harbor:.32,wild:.35,battle:.203,boss:.222,dawn:.332,sail:.26,race:.166};
+const beat={harbor:.32,wild:.35,battle:.203,boss:.222,calling:.43,dawn:.332,sail:.26,race:.166};
 const visits=Object.create(null);
 let sequence=0, paused;
 function schedule() {
@@ -293,6 +294,16 @@ function topsail(t,chord,step,bar,race) {
   }
 }
 function pulse(t) {
+  if(active==='calling'){
+    // Leave a hole for the sound of the incoming swell and the player's bells.
+    if(tick%6===0){
+      const low=hz([38,43,33,38][Math.floor(tick/6)%4])
+      tone(score,t,'bow',low*.996,low,3.45,.076,.38,.97)
+      tone(score,t,'hull',low*1.501,low*1.497,3.85,.067,.58,1.25)
+      air(score,t,100,480,3.35,.29,.6,.4,'lowpass')
+    }
+    return
+  }
   const order=sections[active];
   const [harmony,song]=verse[order[sequence%order.length]];
   const bar=Math.floor(tick/6)%8, step=tick%6, chord=chords[harmony[bar]];
@@ -480,6 +491,16 @@ function play(name,pan=0) {
       tone(out,t+.041,'sine',hz(n+12)*.996,hz(n+12),1.31,.054,.14);
       break;
     }
+    case 'whistle':
+      for(const d of [.28,.71]){
+        tone(out,t+d,'sine',1058,1176,.32,.15,.052,.082,3)
+        tone(out,t+d+.01,'sine',2154,2345,.25,.042,.044,.093)
+        rush(3900,1900,.34,.089,d,.07,1.4)
+      }
+      break;
+    case 'bellLight':
+      air(out,t,270,1940,.86,.144,.13,.38,'bandpass')
+      break;
     case 'ferry':
       for(const [delay,f] of [[0,110],[.71,146.83]]) {
         tone(out,t+delay,'horn',f*.97,f,delay?2.41:1.33,.112,.145,delay?.76:.31,3);

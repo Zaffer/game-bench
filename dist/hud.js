@@ -1,3 +1,4 @@
+import {callTip} from './calling.js'
 import {racing,startLine,track,places} from './regatta.js'
 import {atCrown,tempestTask} from './tempest.js'
 import {boostTime,outer,locationName} from './sail.js'
@@ -77,7 +78,11 @@ export class Hud{
        title=storm?'Nacre · Storm '+(p.squalls+1):angler?'The Hollow Angler':
          p.won?'Edda · Echo '+(p.depth+1):s.lifeline?'Edda · Lifeline ready':'Edda, the Drowned Warden'
        bar='<div class="bar '+(m.locked||m.charged?'mp':'')+'"><i style="width:'+m.hp/m.max*100+'%"></i></div>'
-       if(storm)tip=tempestTask(s,b)
+       if(m.state==='listen'&&s.call){
+         title='Call Edda home · '+s.call.index+' / 4'
+         bar='<div class="bar call"><i style="width:'+s.call.index*25+'%"></i></div>'
+         tip=callTip(s,b)
+       }else if(storm)tip=tempestTask(s,b)
        else if(angler)tip=m.state==='submerge'?'Watch the water':m.state==='stun'?'Exposed · Strike now!':m.state==='lure'||m.action==='bite'?'Dodge or counter the bite':'Strike the green flank'
        else if(m.locked)tip=objective(s,b)
      }else{
@@ -128,7 +133,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=racing(a)||view.split||Math.hypot(dx,dy)<134||boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!outer(a)&&p.visited.some(i=>i>=18)
+   guide.hidden=racing(a)||view.split||Math.hypot(dx,dy)<134||!s.call&&boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!s.call&&!outer(a)&&p.visited.some(i=>i>=18)
    if(!guide.hidden){
      const shape=[innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
      if(shape!==this.shape){

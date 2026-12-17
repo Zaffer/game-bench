@@ -1,3 +1,4 @@
+import {lamp} from '../dist/calling.js'
 // A real-input simulation bot. No changes to player position, stats or progress.
 import {prices} from "../dist/works.js"
 import {create,tick,action,target,mooring,party,maxHP} from '../dist/sim.js'
@@ -67,7 +68,7 @@ function route(westFirst,autoFlare){
  function clear(fn,max=50){
   let n=0
   while(!fn()&&n++<max*10){
-    const m=mooring(s)||s.mobs.filter(m=>D(a,m)<235).sort((m,n)=>D(a,m)-D(a,n))[0]
+    const m=(s.call?lamp(s.call):null)||mooring(s)||s.mobs.filter(m=>D(a,m)<235).sort((m,n)=>D(a,m)-D(a,n))[0]
     const r=m?angle(a,m):0,l=m&&D(a,m)>26?1:0
     step({...fight(),x:Math.cos(r)*l,y:Math.sin(r)*l},12)
   }

@@ -112,7 +112,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
      if(performance.now()-start>timeout)throw Error('Combat timeout')
      if(me().down)throw Error('Player down')
      if(watch().screen!=='field')throw Error('Unexpected screen '+watch().screen)
-     const m=watch().chain||nearest()
+     const m=watch().call||watch().chain||nearest()
      stepToward(m&&D(m,me())>25?m:null,{evade:true})
      await sleep(49)
    }
