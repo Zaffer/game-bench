@@ -12,10 +12,11 @@ export function story(index){
  return illustration(index)+'<p>'+first+'</p><p><em>'+second+'</em></p>'
 }
 export function intro(){
- return illustration(0)+'<div><strong>Two short whistles</strong><span>Your sister Lio is lost in the fog with the last families aboard. Ring both shore bells to guide her home.</span></div>'
+ return illustration(0)+'<div><strong>Two short whistles</strong><span>My sister Lio whistles twice from the last ferry. She’s lost in the fog. Edda taught us that signal.</span></div>'
 }
 export function entries(p){
  const log=['The last ferry']
+ if(p.sighting)log.push('The empty coat')
  if(p.west)log.push('Ember Watch')
  if(p.east)log.push('Chime Abbey')
  if(p.tide===2||p.memorial)log.push('The broken chain')
@@ -29,6 +30,7 @@ export function entries(p){
 export function page(p,key){
  switch(key){
  case 'The last ferry':return story(0)+'<p class="tip">The west road runs through Foxwood. Take the east road through the wrecks to Chime Abbey.</p>'
+ case 'The empty coat':return '<p>We buried Edda’s coat with a stone in each pocket. There was nothing else to put in the ground.</p><p>Tonight I saw her rowing. That same crooked salute. That same coat.</p><p><em>'+(p.sighting===2?'I lifted my light to hers. The glass is still warm.':'I let her drift past. I couldn’t find my voice.')+'</em></p>'
  case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash through the surf or take the gap marked in gold. Strike a glowing chain pin, or face Edda. Rest the blade, then strike on gold. When Lio whistles, stand in the light.</p>'
  case 'A light for Edda':return '<p>We lit one lantern for Edda. By the time it cleared the mast, every window in Gullhaven had opened. I lost count of the others.</p><p><em>Low, high, middle, high.</em> Lio still hums it when the wind gets up.</p>'
  case 'Tide steel':return '<p>Found Mara’s mark on the hammer at West Narrows. An anchor, the same as on every link that held Edda at the Court. She used to say the trick was knowing when to let go.</p><p><em>Tide steel</em> · After two swings, wait for the blue glint. Strike to send out a crescent. It now follows you home. Step aside to bend the path through foes or their bolts.</p>'

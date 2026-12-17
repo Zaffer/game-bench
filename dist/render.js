@@ -1,3 +1,4 @@
+import {memory} from './apparition.js'
 import {guardArc,ripple} from './resonance.js'
 import {drawHome} from './hearth.js'
 import {drawReel} from './reel.js'
@@ -356,6 +357,7 @@ export class View{
    const items=[],lights=[]
    backwash(g,s,L,T,w,h)
    banks(g,s,L,T,w,h)
+   if(s.dory)memory(g,s.dory,L,T,glow)
    const foundry=s.p.tide>=2&&L+w>=-800&&L<=-306&&T<=-1010*Y&&T+h>=-1560*Y
    if(foundry)pipework(g,s,L,T,glow,oval)
    const spring=s.p.tide>=2&&L+w>=glade.x-210&&L<=glade.x+210&&T<=glade.y*Y+125&&T+h>=glade.y*Y-226

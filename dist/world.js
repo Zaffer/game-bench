@@ -182,6 +182,9 @@ function landmark(oldX,oldY,kind,size,r,x=oldX,y=oldY){
  if(!p)throw Error('Missing scenery at '+oldX+','+oldY)
  Object.assign(p,{kind,size,r,x,y})
 }
+// Low windblown trees on the bay keep the passing dory in view.
+landmark(-147,-233,4,43,0)
+landmark(-99,-258,4,57,0,-81,-203)
 landmark(-238,39,19,108,33)
 landmark(223,65,16,80,26)
 landmark(-90,-10,30,35,10)

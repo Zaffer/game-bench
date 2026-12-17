@@ -1,3 +1,4 @@
+import {crossing,answerLamp} from './captain.js'
 import {peal,resonate,stopped,glance} from './resonance.js'
 import {castLoose,sever,turnReel,gilded} from './reel.js'
 import {inYard,workHammer,temper,smithGoal,forgePrompt,stepPress,nextGrate} from './foundry.js'
@@ -35,7 +36,7 @@ export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export {tones}
 export function fresh(){
- return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
+ return {version:1,sighting:0,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   steel:0,lesson:0,works:0,tow:0,tea:{},plot:readPlot(),sky:readSky(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
@@ -772,6 +773,7 @@ function playerStep(s,a,i,dt){
   if(!a.flaring){
     s.bolts[s.bolts.length-1].tune=true
     if(s.call&&!s.preview)flareNote(s,a)
+    if(s.dory&&!s.preview)answerLamp(s,a,protect)
   }
   a.flaring=true
   if(p.prism){
@@ -1154,6 +1156,7 @@ export function tick(s,inputs,dt){
    for(const a of team)if(a.down&&litGate(s.p,a))a.down=Math.min(2.2,a.down)
  }
  updateFerry(s,team,maxHP)
+ crossing(s,team,dt)
  if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){
    calmCourt(s)
    s.mobs=s.mobs.filter(m=>m.group!=='boss')

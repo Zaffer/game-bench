@@ -605,3 +605,10 @@ canvas.bordered{border:1px solid #151223}
  .split .task{font-size:clamp(14px,min(1.41vw,2.32vh),50px)}
  .split .news{font-size:clamp(14px,min(1.32vw,2.2vh),48px)}
 }
+@media(orientation:landscape) and (min-height:531px){
+ #modal .sheet.journal:has(.row:nth-child(8)){width:min(94vw,43rem)}
+ #modal .sheet.journal:has(.row:nth-child(8)) nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.56em}
+}
+@media(max-height:345px),(max-width:359px) and (max-height:600px){
+ #modal .sheet.journal p{display:none}
+}

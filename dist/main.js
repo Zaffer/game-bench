@@ -782,7 +782,8 @@ function forge(id,index=0){
 }
 function signal(side){
  const west=side==='west'
- sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':'The ferry horn answers. When we were small, two whistles always brought Edda running. Now her name’s on the stone north of Gullhaven. One bell to go.')+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
+ const answer=s.p.sighting===2?'The ferry horn answers. I look down at my sleeve. Two grains of salt, still glowing where Edda’s light caught me. One bell to go.':'The ferry horn answers. Two whistles always brought Edda running. Now her name’s on the stone north of Gullhaven. One bell to go.'
+ sheet('signal',west?'Ember Watch':'Chime Abbey',(s.p.tide===2?story(1):'<canvas id="horn" class="storyArt" width="340" height="112" aria-label="Lio raises a lamp on the ferry."></canvas>')+'<p>'+(west?'A low note rolls over the water. Your lantern catches a spark. <em>Flares gain 10 damage.</em>':'The glass sings. The salt wind lifts your cloak. <em>Dash recharges faster.</em>')+'</p><p>'+(s.p.tide===2?'Go north past the light. Steady the ferry at the wheel if you can.':answer)+'</p>',[['Keep going',resume,'play'],['Sea chart',map,'map']],resume)
 }
 function seeEdda(e){
   closeRoom()
@@ -828,7 +829,11 @@ function events(list){
    const seat=e.owner??e.player
    if(opt.vibration&&seat!=null&&(!guest||seat===crew.id))controls.vibrate(guest?0:seat,e)
    const x=(e.x-view.cx)/240,near=view.dispatch(e)
-   if(e.type==='message'){if(!hud.message(s,view,e))notice(e.text,3900)}
+   if(e.type==='lookout'){
+     if(!near)continue
+     $('#prologue').hidden=true
+     if(!hud.message(s,view,e,2850))notice(e.text,2850)
+   }else if(e.type==='message'){if(!hud.message(s,view,e))notice(e.text,3900)}
    else if(e.type==='descent'&&localIds().includes(e.player)){
      if(!guest&&!view.split){
        for(const i of localIds())if(i!==e.player&&s.players[i]){
@@ -1003,6 +1008,7 @@ window['brinewake:status']=()=>{
  if(!s||!s.players[crew.id])return info
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
  return {...info,splitScreen:view.split,stormLens:s.p.prism,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
+   dory:s.dory?{...xy(s.dory),answered:!!s.dory.answer,age:s.dory.age}:undefined,
    reel:s.reel?{...xy(heart),angle:bearing(s.reel),speed:s.reel.speed,ready:Math.max(0,-s.reel.age),inner:s.reel.near,outer:s.reel.far,counter:gilded(s.reel,a)}:undefined,
    call:s.call?{...xy(lamp(s.call)),notes:s.call.index,remaining:s.call.left,radius:s.call.radius,counter:flash(s.call)}:undefined,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
