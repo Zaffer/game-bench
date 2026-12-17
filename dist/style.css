@@ -284,8 +284,9 @@ canvas.bordered{border:1px solid #151223}
 .personal .sheet .tip{font-size:.91em}
 .personal .sheet nav{display:flex;flex-direction:column;gap:0;padding-inline:7px;min-height:min(2.3em,25cqh);max-height:52cqh}
 .personal .sheet nav .row{font-size:1em;flex-shrink:0;min-height:2.2em;padding:.43em .7em}
-.personal .row.sel:before{left:.1em}
-.personal .row.sel:after{right:.1em}
+.personal .row.sel:before,.personal .row.sel:after{outline-offset:1px;width:.31em;height:.31em}
+.personal .row.sel:before{left:.06em}
+.personal .row.sel:after{right:.06em}
 .personal .chart{max-height:32cqh}
 .personal .sheet .storyArt{max-height:18cqh;max-width:100%;float:none}
 .personal .sheet .catches{grid-template-columns:1fr}
@@ -306,7 +307,6 @@ canvas.bordered{border:1px solid #151223}
  .personal .sheet .storyArt{max-height:30cqh}
  .personal .sheet nav{padding-inline:5px}
  .personal .sheet nav .row{gap:.3em;padding-inline:.42em}
- .personal .row.sel:before,.personal .row.sel:after{outline-offset:1px}
 }
 
 /* A keeper revisits a find by selecting it on the wheelhouse shelf. */
@@ -450,7 +450,25 @@ canvas.bordered{border:1px solid #151223}
  #modal .pack nav{grid-area:1/2/3/3;margin:0;align-self:center}
  #modal .pack nav .row{font-size:.91em;min-height:9vh}
 }
-.personal .wharf{max-width:37cqh;margin:auto}
+/* Keep the charm and the supply rows together in a live couch pack. */
+.personal .wharf{max-width:31cqh;margin:auto}
+.personal .sheet.pack{gap:.2em}
+.personal .pack .details{flex-shrink:0;max-height:56cqh}
+.personal .pack .augments{padding-block:.26em}
+.personal .pack .runeLine{padding-top:.32em}
+.personal .sheet.pack:has(.row:nth-child(8)) nav .row{min-height:1.89em;padding-block:.25em}
+.personal .pack .stores,.personal .pack .kills{margin:.3em 0}
+@container (max-height:460px){
+ .personal .sheet.pack{font-size:clamp(11px,2.75cqh,13px)}
+ .personal .sheet.pack .wharf{display:none}
+ .personal .pack .details{max-height:60cqh}
+}
+@container (height>460px){
+ .personal .sheet.pack:has(.row:nth-child(8)) .details{position:relative}
+ .personal .sheet.pack:has(.row:nth-child(8)) h2{position:absolute;right:0;top:0;width:56%;height:10.5cqh;display:grid;place-content:center;margin:0;font-size:1.24em}
+ .personal .sheet.pack:has(.row:nth-child(8)) .wharf{max-width:min(42%,24cqh);margin:0}
+}
+
 .personal .cargo{line-height:1.21;font-size:.94em}
 @media(max-height:900px) and (max-width:611px){
  #modal .pack .stores,#modal .pack .kills{margin:.22em 0}
