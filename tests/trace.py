@@ -77,6 +77,7 @@ for i in range(opt.cycles):
   print('Chapter complete',i+1,result['clock'],flush=True)
   assert result['mainStoryComplete']
   if opt.sea:
+   report(str(i)+'-chapter')
    result=page.evaluate(voyage,dict(stages=['reef','keepsakes','bluff','tempest']))
    assert result['mainStoryComplete']
    print('All islands',result['clock'],flush=True)

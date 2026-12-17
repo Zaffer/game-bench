@@ -36,7 +36,7 @@ export class Tearoom{
    this.root.className='tearoom'
    modal.replaceChildren(this.root)
    this.root.onpointermove=e=>{
-     if(e.pointerType==='mouse'&&!this.pending){
+     if(e.pointerType==='mouse'&&(e.movementX||e.movementY)&&!this.pending){
        const b=e.target.closest('[data-go]')
        if(b?.isConnected&&b.dataset.go!==this.focus)this.select(b)
      }
@@ -124,6 +124,7 @@ export class Tearoom{
        this.botTime=m&&ply<8&&t.kind<3&&turn(m)===1?time+(start?1450:1050):Infinity
        this.animate=!start&&m?t.last:null
        this.inspect=m?(this.active?m.cards.findIndex((_,i)=>i>>2===turn(m)&&at(m.board,i)<0):t.last??0):0
+       if(this.active&&!this.dialog)this.focus='card'+this.inspect
      }else if(!t&&this.serial!=null&&(this.page==='match'||this.page==='waiting')){
        this.api.notice('Your rival has left the table.')
        this.page='lobby';this.dialog=null;this.focus=null
@@ -430,7 +431,12 @@ export class Tearoom{
    }
    if(!m||!this.active)return
    if(key.startsWith('card')){
-     if(n>>2!==turn(m)||at(m.board,n)>=0)return
+     if(n>>2!==turn(m)||at(m.board,n)>=0){
+       // A card in the other hand can be inspected. Confirming it
+       // returns the cursor to a playable card without committing a move.
+       if(!pointer&&this.pick<0)this.select(this.root.querySelector('[data-default]'))
+       return
+     }
      if(this.pick===n){this.back();return}
      this.pick=n;this.inspect=n
      this.lane=pointer?-1:[1,0,2].find(i=>legal(m,n,i))

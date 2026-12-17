@@ -38,7 +38,7 @@ export class Controls{
     if(device!=='second'||!this.slots.second||api.menu())this.selectMode('keyboard')
     if(k==='KeyF'){api.nav('full');return}
     if(api.menu()){
-      const command=nav[k]||(['map','pack'].includes(what)?what:null)
+      const command=nav[k]||(what==='use'&&api.atCards?.()?'accept':['map','pack'].includes(what)?what:null)
       if(command)api.nav(command)
       return
     }

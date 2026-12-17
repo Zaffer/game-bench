@@ -116,7 +116,7 @@ let viewingGuest=false,menuSeat=0,receipt=0
 const controls=new Controls({
  panel:id=>panels.get(id),panelKey:(id,k)=>panels.nav(id,k),
  layout:read('keys'),deadzone:opt.deadzone,
- menu:()=>!!screen||crew.visible,guest:()=>guest,
+ menu:()=>!!screen||crew.visible,atCards:()=>screen==='cards',guest:()=>guest,
  inviteHint:()=>notice(guest?'Host manages local seats':'Hold Enter to add a keyboard player',1800),
  online:()=>crew.visible,nav,unlock:()=>audio.unlock(),mode:legend,
  blur:()=>{if(playing&&!screen&&crew.role==='solo'&&!crew.visible)pause()},
@@ -289,10 +289,16 @@ function closeRoom(){
  if(!viewingGuest||guest)room.close()
  room=null;cardReceipt=null
 }
-function openRoom(id){
+function openRoom(id,agreed=false){
  if(room||screen||!atTable(s.players[id]))return
  if(localIds().some(i=>unsafe(s,s.players[i])||racing(s.players[i]))){
    notice('Wait for the other keepers to reach safety first.')
+   return
+ }
+ if(!agreed&&localIds().length>1){
+   field(id,()=>sheet('shareCards','Three Tides',
+     '<p>Cards take the whole screen. '+(crew.role==='solo'?'The adventure pauses for everyone.':'Online play continues.')+'</p><p>Ready to share the table? Either player can take a turn.</p>',
+     [['Share the screen',()=>openRoom(id,true),'crew'],['Stay in the field',resume,'back']],resume))
    return
  }
  panels.reset();controls.clear()
@@ -897,7 +903,10 @@ function events(list){
    else if(e.type==='signal'){
      save()
      const at=closestLocal(e)
-     if(at&&D(at,e)<520&&!screen&&!panels.get(at.id))field(at.id,()=>signal(e.side))
+     if(at&&D(at,e)<520&&!screen&&!panels.get(at.id)){
+       field(at.id,()=>signal(e.side))
+       if(localIds().length>1)notice((e.side==='west'?'Ember Watch':'Chime Abbey')+' · New entry in the keeper’s log')
+     }
      else notice(e.side==='west'?'Ember Watch rings · Flares gain 10 damage':'Chime Abbey rings · Dash recharges faster')
      setTimeout(()=>audio.play('ferry'),750)
    }
