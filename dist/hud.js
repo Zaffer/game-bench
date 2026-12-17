@@ -1,3 +1,4 @@
+import {racing,startLine,track,places} from './regatta.js'
 import {found} from './salvage.js'
 import {ore} from './world.js'
 import {atCrown,tempestTask} from './tempest.js'
@@ -51,7 +52,14 @@ export class Hud{
    }
    this.set('.roster',team.map(b=>{
      const pane=panelFor(b)
-     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.boat?b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+(b.boat?Math.round(100-(b.roll||0)*100/boostTime(p)):Math.min(100,Math.ceil(b.hp/maxHP(p)*100)))+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
+     const atSea=b.boat,entered=racing(b)
+     const bar=(n,cls='')=>'<div class="bar '+cls+'"><i style="width:'+Math.round(n)+'%"></i></div>'
+     const title=atSea?b.place?places[b.place-1]:b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p)
+     const charge=100-(b.roll||0)*100/(entered?1.64:boostTime(p))
+     const meters=atSea?bar(charge,'wind')+(entered?bar(b.lap/track.length*100,'mp'):''):
+       bar(Math.min(100,Math.ceil(b.hp/maxHP(p)*100)))+bar(b.mp,'mp')
+     const extra=entered?'<div class="cores">◆ '+b.cores+'</div>':atSea?'':'<div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')
+     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+title+'</span></div>'+meters+'</div>'+extra+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
    }).join(''))
    const local=view.split?team.filter(panelFor):[a]
    const pin=mooring(s)
@@ -76,7 +84,7 @@ export class Hud{
        else if(m.locked)tip=objective(s,b)
      }else{
        const singing=s.east&&D(b,features[4])<365
-       title=below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'
+       title=racing(b)?'Lantern Cup':below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'
        message=objective(s,b)
        if(singing)tip=tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')
      }
@@ -89,8 +97,12 @@ export class Hud{
    this.set('#quest',local.map(b=>display(b,view.split)).join(''))
    this.set('#area',icon('compass')+locationName(a))
    const moves=[['move','Move'],['hit','Strike'],['flare','Flare'],['dash','Dash'],['heal','Heal'],['use','Use']]
-   const helm=[['move','Steer'],['dash','Boost'],['hit','Slow'],['flare','Signal'],['use','Land'],['map','Chart']]
-   const bindings=(b,seats)=>'<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,s.players[seats[0]??id]?.boat?helm:moves)+'</div>'
+   const helm=boat=>[['move','Steer'],['dash','Boost'],['hit','Slow'],['flare','Signal'],
+     ...(!racing(boat)?[['use','Land']]:startLine(s.cup,boat.id)?[['use','Start']]:[]),['map',racing(boat)?'Race':'Chart']]
+   const bindings=(b,seats)=>{
+     const a=s.players[seats[0]??id]
+     return '<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,a?.boat?helm(a):moves)+'</div>'
+   }
    const keys=slots.second
    const pads=Object.keys(slots).filter(k=>k.startsWith('pad')&&slots[k]).map(k=>slots[k])
    if(mode==='pad')pads.unshift(id)
@@ -114,7 +126,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=view.split||Math.hypot(dx,dy)<134||boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!outer(a)&&p.visited.some(i=>i>=18)
+   guide.hidden=racing(a)||view.split||Math.hypot(dx,dy)<134||boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!outer(a)&&p.visited.some(i=>i>=18)
    if(!guide.hidden){
      const shape=[innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
      if(shape!==this.shape){

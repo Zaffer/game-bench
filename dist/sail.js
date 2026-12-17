@@ -82,22 +82,23 @@ export function makeWay(s,a,f){
  event(s,'wake',a)
 }
 export const boostTime=p=>found(p,4)?1.32:1.64
-export function sail(s,a,i,dt){
+export function sail(s,a,i,dt,hornTarget){
+ if(a.breeze>0)a.breeze=Math.max(0,a.breeze-dt)
  const dx=i.x||0,dy=i.y||0,throttle=Math.min(1,hypot(dx,dy))
  let dir=throttle?atan2(dy,dx):a.face
  if(i.flare&&!a.cast){
    a.cast=2.8
-   const dest=course(s.p,a)
+   const dest=hornTarget||course(s.p,a)
    event(s,'signalHorn',a,{owner:a.id,face:angle(a,dest)})
  }
  if(i.dash&&!a.roll&&!i.hit){
-   a.boost=.64;a.roll=boostTime(s.p)
+   a.boost=.64;a.roll=a.lap!=null?1.64:boostTime(s.p)
    a.face=dir
    event(s,'canvas',a,{owner:a.id})
  }
  if(i.hit)a.boost=0
  a.boost=Math.max(0,a.boost-dt)
- const speed=i.hit?throttle*58:a.boost?222+194*Math.min(1,4.1*a.boost):throttle*222
+ const speed=i.hit?throttle*58:(a.boost?222+194*Math.min(1,4.1*a.boost):throttle*222)+(a.breeze&&throttle?68:0)
  const k=1-exp(-(i.hit||!speed?11:a.boost?10:8)*dt)
  a.vx+=(speed*cos(dir)-a.vx)*k
  a.vy+=(speed*sin(dir)-a.vy)*k

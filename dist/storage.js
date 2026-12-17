@@ -34,6 +34,8 @@ export function restoreProgress(raw){
       p.equipped[i]=known(p,chosen)?chosen:relics.findIndex((r,k)=>known(p,k))
     }
   }
+  p.cups=count(raw.cups)
+  if(Number.isFinite(raw.best)&&raw.best>0&&raw.best<=151)p.best=raw.best
   p.cloth=count(raw.cloth,31)&30
   for(let id=0;id<4;id++){
     const choice=count(raw.dress?.[id],patterns.length-1)

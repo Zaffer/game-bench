@@ -83,6 +83,7 @@ export class Predictor{
    const lookup=new Map(old.mobs.map(m=>[m.id,m]))
    const mobs=s.mobs.map(b=>interpolate(lookup.get(b.id),b))
    const bolts=s.bolts.map(b=>({...b,x:b.x-b.vx*(this.period-this.elapsed),y:b.y-b.vy*(this.period-this.elapsed)}))
-   return {...s,t:s.t+this.elapsed,players,mobs,bolts}
+   const cup=s.cup&&old.cup?{...s.cup,lio:interpolate(old.cup.lio,s.cup.lio)}:s.cup
+   return {...s,t:s.t+this.elapsed,players,mobs,bolts,cup}
  }
 }

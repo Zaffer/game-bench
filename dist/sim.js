@@ -1,3 +1,4 @@
+import {raceCommands,racing,enterCup,raceGoal,raceTask,startLine,cupStep,pass} from './regatta.js'
 import {outfit,fabrics} from './loom.js'
 import {hasAnchor,found,salvage} from './salvage.js'
 import {dropAnchor,anchorStep,caught} from './anchor.js'
@@ -22,7 +23,7 @@ export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
- return {version:1,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
+ return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
@@ -76,6 +77,7 @@ function msg(s,a,text){emit(s,'message',a,{text})}
 const radius=m=>m.kind==='ray'?29:m.kind==='moth'?(m.morph===2?18:11):m.kind==='maw'?24:m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
 export function target(s,a){
  if(a.down)return
+ if(racing(a))return startLine(s.cup,a.id)?{type:'cupStart',name:'Start the race'}:null
  if(a.boat)return seaTarget(a)
  const friend=s.players.find(b=>b&&b.down&&D(a,b)<50)
  if(friend)return {type:'revive',name:'Revive '+names[friend.id],id:friend.id}
@@ -109,6 +111,7 @@ export function target(s,a){
  return closest||seaTarget(a)
 }
 export function objective(s,a=s.players[0]){
+ if(racing(a))return raceTask(s,a)
  if(below(a))return caveGoal(s,a)
  if(atCrown(a))return tempestTask(s,a)
  if(!a.boat&&a.zone===19)return watchTask(s)
@@ -137,6 +140,7 @@ export function objective(s,a=s.players[0]){
  return 'Ring the two shore bells'
 }
 export function waypoint(s,a){
+ if(racing(a))return raceGoal(a)
  if(below(a))return caveTarget(s,a)
  if(atCrown(a))return tempestWay(s,a)
  if(!a.boat&&a.zone===19)return watchWay(s,a)
@@ -202,6 +206,11 @@ function attackChime(s,x,reach){
 export function action(s,a,cmd){
  const p=s.p
  if(!a||a.down)return
+ if(raceCommands.includes(cmd)){enterCup(s,a,cmd);return}
+ if(racing(a)){
+   if(cmd==='use')enterCup(s,a,'cupStart')
+   return
+ }
  if(['pet','share','recall','lesson0','lesson1','lesson2'].includes(cmd)){trick(s,cmd,a);return}
  if(cmd==='stargaze'){stargaze(s,a);return}
  if(cmd.startsWith('equip')){
@@ -536,6 +545,13 @@ function playerStep(s,a,i,dt){
    return
  }
  if(i.use)action(s,a,'use')
+ if(racing(a)){
+   if(s.cup?.phase==='run'&&s.cup.t>=0&&!a.place){
+     sail(s,a,i,dt,raceGoal(a))
+     if(s.preview)pass(s,a)
+   }
+   return
+ }
  if(a.boat){sail(s,a,i,dt);return}
  if(a.fish){
    const f=a.fish
@@ -898,6 +914,7 @@ export function tick(s,inputs,dt){
  const p=s.p,team=party(s)
  s.t+=dt;p.time+=dt
  for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
+ if(s.cup)cupStep(s,dt)
  const onFoot=team.some(a=>a.boat)?team.filter(a=>!a.boat):team
  if(s.watch)watchStep(s,dt,spawn,damage,fire)
  if(s.storm){

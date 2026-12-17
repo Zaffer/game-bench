@@ -1,3 +1,5 @@
+import {racing,spectator} from './regatta.js'
+import {routeLights,bearing} from './buoys.js'
 import {drawFind} from './cabin.js'
 import {drawAnchors} from './anchor.js'
 import {rods,rodArt,stormSky,skyFlash} from './weather.js'
@@ -183,7 +185,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={post:1.9,buoy:.54,find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -243,11 +245,13 @@ export class View{
    local.forEach((b,i)=>{
      const v=i?this.others[i-1]:this
      this.frames[b.id]={x:100*(i%v.columns)/v.columns,y:100*Math.floor(i/this.columns)/v.rows,w:100/v.columns,h:100/v.rows}
-     v.draw(s,[b.id],dt,opt)
-     v.label(s,b)
+     const follow=spectator(s,b)||b
+     v.draw(s,[follow.id],dt,opt)
+     v.label(s,follow)
    })
  }
  label(s,a){
+   if(racing(a))return
    const g=this.g,w=this.canvas.width,h=this.canvas.height
    const dest=waypoint(s,a)
    if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!outer(a)&&!mooring(s)&&s.p.visited.some(i=>i>=18))return
@@ -264,6 +268,7 @@ export class View{
    const wide=innerWidth/innerHeight*this.rows/this.columns
    let h=clamp(570/wide,304,510)/opt.zoom,w=wide*h
    if(w<292){w=292;h=w/wide}
+   if(racing(a)){h*=1.16;w*=1.16}
    let x0=a.x,x1=a.x,y0=a.y,y1=a.y
    for(let b of local){x0=Math.min(x0,b.x);x1=Math.max(x1,b.x);y0=Math.min(y0,b.y);y1=Math.max(y1,b.y)}
    const vertical=local.length>1?((y1-y0)*Y+44)/span(local.length):0
@@ -297,6 +302,10 @@ export class View{
    }):party(s)
    const items=[],lights=[]
    seaFloor(this,g,s,team,a)
+   if(s.cup){
+     if(visible(s.cup.lio,104))items.push(s.cup.lio)
+     routeLights(g,s,a,L,T,sprite,oval,glow)
+   }
    if(s.p.won&&visible(ports[0].landmark,128)){
      const f=ports[0].landmark
      pier(g,X(f),Z(f)+16)
@@ -441,8 +450,14 @@ export class View{
       continue
     }
     if(p.boat||k==='cutter'){
+      if(racing(a)&&a!==p&&D(p,a)<63)g.globalAlpha=.41
       drawBoat(g,s,p,x,y,oval)
-      if(team.length>1&&p.boat)labels.push({x,y:y-73,id:p.id})
+      g.globalAlpha=1
+      if((team.length>1||racing(p))&&p.boat){
+        let top=y-76
+        while(labels.some(v=>Math.abs(x-v.x)<19&&Math.abs(top-v.y)<11))top-=12
+        labels.push({x,y:top,id:p.id})
+      }
       continue
     }
     if(k==='ferry'){
@@ -564,7 +579,22 @@ export class View{
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='find'){
+     if(f.type==='post'){
+       for(let i=0;i<4;i++){
+         const t=(k-.14*i)*1.95
+         if(t<0||t>1)continue
+         const u=x+(i%2?1:-1)*(i<2?71:113),v=y-(i<2?-9:72)
+         glow(g,u,v,41+k*20,i<2?'255,167,75':'73,230,201',.42*(1-t))
+         for(let j=0;j<24;j++){
+           const r=(j%3?52:68)*(1-(1-t)**3)
+           const theta=j*tau/24+.13
+           g.fillStyle=j%2?'#fff59c':i<2?'#ffa55d':'#62fff5'
+           g.fillRect(round(u+cos(theta)*r),round(v+sin(theta)*r+t*t*43),2,3)
+         }
+       }
+     }else if(f.type==='buoy'&&f.no){
+       oval(g,x,y+8,36+63*k,f.bull?'#aaffee':'#ffe39b',Y,2)
+     }else if(f.type==='find'){
        const u=y-23-round(14*Math.sin(Math.min(1,k*2)*1.57))
        glow(g,x,u,22,'255,212,124')
        drawFind(g,f.index,x,u,t)
@@ -686,8 +716,8 @@ export class View{
    }
    for(let {x,y,id} of labels){
      g.fillStyle='#060915de';g.fillRect(x-7,y-8,15,10)
-     g.fillStyle=colors[id];g.font='bold 9px Harbor';g.textAlign='center'
-     g.fillText('P'+(id+1),x,y)
+     g.fillStyle=id===4?'#ffecba':colors[id];g.font='bold 9px Harbor';g.textAlign='center'
+     g.fillText(id===4?'Lio':'P'+(id+1),x,y)
    }
    for(const m of s.mobs)if(m.state==='stun'&&visible(m,96)){
      const x=X(m),y=Z(m)-(m.kind==='ray'?45:m.kind==='maw'||m.kind==='warden'||m.kind==='siren'?70:m.kind==='heron'?62:m.elite?55:43)
@@ -703,6 +733,7 @@ export class View{
    if(currentPin)pinMarker(g,currentPin,L,T,t)
    for(const m of s.mobs)if(m.state==='wind'&&visible(m,85))counterCue(g,m,X(m),Z(m))
    seaSky(this,g,s)
+   if(racing(a))bearing(g,s,a,X(a),Z(a))
    if(s.storm)stormSky(g,s,L,T)
    lanterns(g,s,this,sprite,glow)
    for(let j=0;j<34;j++){

@@ -330,3 +330,18 @@ canvas.bordered{border:1px solid #151223}
 .personal .sheet.tryCloth{width:min(31em,96%)}
 .personal .sheet.cabin .grant{margin-bottom:.3em}
 .personal .sheet.cabin .details{padding-inline:.1em}
+.raceChart{display:block;width:100%;height:auto;max-height:27vh;margin:auto;border-block:1px solid #b9905c}
+.personal .raceChart{max-height:25cqh}
+.finishLine{display:flex;gap:.7em;align-items:center;background:#16283c;padding:.55em .65em;margin:.26em auto}
+.finishLine b{color:var(--gold);width:1.6em}
+.finishLine small{color:#a8c6d4;margin-left:auto}
+.finishLine strong{font-weight:normal;color:var(--sea)}
+@media(max-height:490px) and (min-aspect-ratio:3/2){
+ #modal .sheet.cup{width:min(90vw,51em);display:grid;column-gap:1.4em;grid-template-columns:1fr 1fr;align-items:center}
+ #modal .cup h2{grid-column:1/3}
+ #modal .cup .raceChart{grid-column:1;grid-row:2/6;max-height:67vh}
+ #modal .cup p{margin:.3em auto}
+}
+.bar.wind i{background:linear-gradient(#ffe7a0,#f5aa42 65%,#d68626)}
+.cores{white-space:nowrap;color:#8ef0de;font-size:.9em}
+#touch.boat #tdash{width:3.24em;height:3.24em;color:#ffe19a;border-color:#ffdf8a}

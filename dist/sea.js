@@ -7,12 +7,12 @@ import {drawSailboat} from './vessels.js'
 const {round,sin,cos,atan2,PI,abs,floor}=Math
 function trail(g,s,b,view){
  const {t}=s,L=view.left,T=view.top
- const mist=patterns[fabric(s.p,b.id)]?.mist
+ const mist=patterns[b.id===4?6:fabric(s.p,b.id)]?.mist
  const track=view.wakes[b.id]??=[]
  const last=track[track.length-1]
  if(last&&(last.age>t||D(last,b)>48))track.length=0
  if(b.move>.06&&(!last||t-last.age>=.028)){
-   track.push({x:b.x,y:b.y,age:t,theta:atan2(b.vy,b.vx),speed:b.move,fast:b.boost>0})
+   track.push({x:b.x,y:b.y,age:t,theta:atan2(b.vy,b.vx),speed:b.move,fast:b.boost>0||b.breeze>0})
  }
  while(track.length&&(t-track[0].age>1.14||track.length>46))track.shift()
  for(const point of track){
@@ -55,7 +55,7 @@ function spill(g,x,y,t,b){
 export function drawBoat(g,s,b,x,y,oval){
  oval(g,x+3,y+3,32,'#041c3299',.39)
  const face=atan2(sin(b.face)*Y,cos(b.face))
- drawSailboat(g,x,y,s.t,{id:b.id||0,fabric:fabric(s.p,b.id||0),face,move:b.move||0,boost:b.boost?1:0,empty:b.empty,
+ drawSailboat(g,x,y,s.t,{id:b.id||0,fabric:b.id===4?6:fabric(s.p,b.id||0),face,move:b.move||0,boost:b.boost?1:0,empty:b.empty,
     fox:!b.empty&&s.p.follows&&s.fox.owner===b.id})
  if(b.move>.06)spill(g,x,y,s.t,b)
 }
@@ -141,7 +141,7 @@ export function seaFloor(view,g,s,team,a){
  if(!s.p.won||T+h<247)return
  if(!view.wakes)view.wakes=[]
  openWater(g,view,t)
- for(const b of team){
+ for(const b of s.cup?[...team,s.cup.lio]:team){
    if(!b.boat||abs(b.x-view.cx)>w*.5+230||abs(b.y*Y-view.cy)>h*.5+180){view.wakes[b.id]=null;continue}
    trail(g,s,b,view)
  }

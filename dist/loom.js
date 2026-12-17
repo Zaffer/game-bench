@@ -86,7 +86,24 @@ wwwwwwwwwwwwwww
 ......ywy
 ..p....w....p
 .......w
-.......w`,requires:'Find all five keepsakes',earned:p=>(p.relics&31)===31}
+.......w`,requires:'Find all five keepsakes',earned:p=>(p.relics&31)===31},
+ {name:'Pennant of dawn',price:0,colours:'32325d 566c89 8abdd1 e4ffff fff4ca',mist:'#ffeb95',
+  clasp:'...y\n..ypy\n.yywyy\n..yny\n..yyy',
+  seal:`.......g
+......gyg
+.....gyyyg
+....gyyyg
+.ogggggggggggo
+..gyyyyyyyygg
+...ggyyyyggg
+....ggyyggg
+.....ggggg
+.......g
+.....ggggg
+......ggg
+...ggggggggg
+..ggyyyyyyygg
+..ggggggggggg`,requires:'Win the Lantern Cup',earned:p=>p.cups>0}
 ]
 export const fabrics=patterns.map((_,i)=>'tailor'+i)
 export const available=(p,i)=>i===0||!!(patterns[i]?.earned?.(p)??(p.cloth&1<<i))
