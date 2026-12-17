@@ -18,7 +18,7 @@ export function beginCall(s,m){
  s.sweeps=[]
  for(const key of ['bolts','waves','surges'])s[key]=s[key].filter(b=>!inCourt(b))
  s.call={index:0,x:m.x,y:m.y,age:0,left:4.3,total:4.3,base:m.hp,
-   radius:Math.max(35,49-2*s.p.depth),miss:0}
+   radius:Math.max(35,49-2*s.p.depth)+(s.p.lesson?9:0),miss:0}
  Object.assign(m,{state:'listen',action:'',move:0,timer:0,attack:0,face:Math.PI/2,slow:0})
  s.events.push({type:'whistle',x:m.x,y:m.y})
 }

@@ -18,7 +18,7 @@ def hook(route):
       const actions={cup:()=>cupMenu(0),podium:()=>podium(0),map,south:()=>map(true),courses:()=>courses(0),passages:()=>passages(0),
          works:()=>works(0),dome:()=>observatory(0),glass:()=>greenhouse(0),fox:()=>companion(0),catches,
          relics:()=>relicMenu(0),loft:()=>loft(0),cloth:()=>tryCloth(0,6),cabin:()=>cabin(pack),pack,
-         forge:()=>forge(0),signal:()=>signal('east'),reunion:()=>reunion(0)}
+         spar:()=>practice(0),forge:()=>forge(0),signal:()=>signal('east'),reunion:()=>reunion(0)}
       for(let [key,fn] of Object.entries(actions)){
         field(0,fn)
         const p=panels.get(0),el=p.el.firstChild

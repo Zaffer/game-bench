@@ -153,18 +153,18 @@ export class Controls{
    document.querySelector('#knob').style.transform=''
  }
  helm(a,lead){
-   const state=!a?.boat?'shore':a.lap==null?'helm':lead?'start':'race'
+   const state=a?.fence?'duel':!a?.boat?'shore':a.lap==null?'helm':lead?'start':'race'
    if(state===this.deck)return
    this.deck=state
-   const boat=state!=='shore'
+   const duel=state==='duel',boat=!duel&&state!=='shore'
    const panel=document.querySelector('#touch')
    panel.classList.toggle('boat',boat)
    for(const k in names){
      const b=panel.querySelector('#t'+k)
-     b.hidden=boat&&(k==='heal'||k==='use'&&state==='race')
+     b.hidden=duel&&k==='heal'||boat&&(k==='heal'||k==='use'&&state==='race')
      if(b.hidden)continue
      const start=k==='use'&&state==='start'
-     const label=start?'Start race':boat?ship[k]:names[k]
+     const label=duel?({hit:'Cut',flare:'Thrust',use:'Rules'}[k]||names[k]):start?'Start race':boat?ship[k]:names[k]
      b.setAttribute('aria-label',label)
      b.innerHTML=icon(boat?marks[k]:k==='hit'?'sword':k)
    }

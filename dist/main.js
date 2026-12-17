@@ -1,3 +1,4 @@
+import {endBout,fenceCommands,boutStatus,tally} from './fencing.js'
 import {Tearoom} from './tearoom.js'
 import {plotStatus} from './garden.js'
 import {skyStatus} from './orrery.js'
@@ -100,7 +101,7 @@ const crew=new Crew({
        const accepted=action(s,s.players[id],msg.cmd)
        if(accepted){save();room?.update(performance.now())}
        crew.send(id,{...snapshot(),receipt:msg.receipt,accepted:!!accepted})
-     }else if([...raceCommands,...fabrics,...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
+     }else if([...fenceCommands,...raceCommands,...fabrics,...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
        action(s,s.players[id],msg.cmd)
        crew.send(id,{...snapshot(),receipt:msg.receipt})
      }
@@ -147,13 +148,14 @@ let seenStock='',seenRace=''
 const boltBySeat={}
 function checkStock(){
  const p=s.p
- const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.prism,p.gems,p.relics,p.visited.length,p.cloth,...p.plot.doses,...p.dress].join('/')
+ const stock=[s.request,s.bout?.ids,p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.prism,p.gems,p.relics,p.visited.length,p.cloth,...p.plot.doses,...p.dress].join('/')
  const race=[s.cup?.phase,s.cup?.ids,s.cup?.results.length,p.best,p.cups].join('/')
  const changed=seenRace!==race
  if(seenStock===stock&&!changed)return
  seenRace=race
  seenStock=stock
  function refresh(id,key,index){
+   if(key==='spar')practice(id,index)
    if(key==='cup'&&changed)cupMenu(id,index)
    if(key==='pack')pack(index)
    if(key==='board')works(id,index)
@@ -176,6 +178,7 @@ function leaveSeat(id){
  panels.close(id)
  const a=s.players[id]
  if(!a)return
+ endBout(s,a)
  withdraw(s,a)
  const seats=reserves.get(s)||{}
  seats[id]={...a,fish:null,move:0}
@@ -507,6 +510,25 @@ function sendAction(cmd,id=crew.id){
  else action(s,s.players[id],cmd)
  save()
 }
+function practice(id,index=0){
+ const a=s.players[id],b=s.bout,items=[]
+ const beat=cmd=>()=>{sendAction(cmd,id);resume()}
+ let line='<p>Two wooden swords. First to <em>three touches</em>. No wounds or supplies spent. After 12 seconds the centre wins the touch.</p>'
+ if(!b){
+   if(s.request===id)items.push(['Withdraw challenge',beat('sparStop'),'back'])
+   else if(s.request!=null)items.push(['Duel '+names[s.request],beat('sparAccept'),'sword'])
+   else{
+     items.push(['Edda’s memory',beat('sparEdda'),'sword','Practice'],['The captain',beat('sparCaptain'),'anchor','Expert'])
+     if(party(s).length>1)items.push(['Offer a duel',beat('sparOffer'),'crew'])
+   }
+   line+='<p>'+(s.request!=null?'Both keepers must stay by the rack to begin.':s.p.lesson?'Edda’s lesson · The lights shine wider at the Court.':'“Feet first. Sword second.” Beat Edda’s memory to widen the lights at the Court.')+'</p>'
+ }else{
+   line='<p><em>'+tally(b)+'</em> · First to three. The bout continues in live play.</p>'
+   if(a.fence)items.push(['Keep fencing',resume,'sword'],['Concede',beat('sparStop'),'back'])
+ }
+ if(!a.fence)items.push(['Step away',resume,'back'])
+ sheet('spar','Plum circle',line+'<p><em>Strike</em> cuts wide. <em>Flare</em> becomes a long thrust. Tap strike on gold to counter. Dash to evade or feint before gold. Interact for rules.</p>',items,resume,index)
+}
 function cupMenu(id,index=0){
  const c=s.cup,a=s.players[id],entered=racing(a)
  const whole=activePanel==null&&localIds().length>1
@@ -552,6 +574,7 @@ function podium(id){
 }
 function map(south=outer(s.players[menuSeat])){
  const id=menuSeat,a=s.players[id],mine=below(a)
+ if(a.fence)return practice(id)
  if(racing(a))return cupMenu(id)
  const contest=['Lantern Cup',()=>cupMenu(id),'journey',s.cup?.phase==='line'?'Join':s.cup?'Racing':s.p.best?timeText(s.p.best):'Race Lio']
  if(south&&s.p.won){
@@ -724,6 +747,7 @@ function cabin(exit){
 }
 function pack(index=0){
  const id=menuSeat,p=s.p,a=s.players[id],rune=runeOf(p,id)
+ if(a.fence)return practice(id)
  sheet('pack',party(s).length>1?names[id]+'’s pack':'Keeper’s pack',cargo(p,id),[
   ['Change charm',()=>{sendAction('cycle',id);if(!guest)pack(0)},'flare',runeNames[rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else {sendAction('aid',id);if(!guest)pack(1)}},'heal',a.vials+' / '+maxHeal(p)],
@@ -855,6 +879,7 @@ function events(list){
      notice(projects[e.index].name+' restored · '+projects[e.index].hint,4600)
    }
    else if(e.type==='table'&&localIds().includes(e.player))openRoom(e.player)
+   else if(e.type==='spar'&&localIds().includes(e.player))field(e.player,()=>practice(e.player))
    else if(e.type==='forge'&&localIds().includes(e.player))field(e.player,()=>forge(e.player))
    else if(e.type==='signal'){
      save()
@@ -883,7 +908,8 @@ function events(list){
     save()
     if(e.first)seeEdda(e)
     else{notice('Echo defeated · Depth '+s.p.depth);audio.play('win')}
-   }else if(near||e.type==='bell')audio.play(({moored:'breaker',pin:'crystal3',lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
+   }else if(near&&e.type==='parry'&&e.call)audio.play(e.call==='RIPOSTE'?'riposte':'wood',clamp(x,-1,1))
+   else if(near||e.type==='bell')audio.play(({moored:'breaker',pin:'crystal3',lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function snapshot(){
@@ -906,7 +932,7 @@ function step(dt){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
      // Any event that opens a menu must carry the progression it describes.
-     const ui=fx.some(e=>['forge','friend','lio','table','board','garden','dome','built','signal','win','prism','descent','treasure','find','invitation','podium','post'].includes(e.type))
+     const ui=fx.some(e=>['spar','forge','friend','lio','table','board','garden','dome','built','signal','win','prism','descent','treasure','find','invitation','podium','post'].includes(e.type))
      crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
    }
    events(fx)
@@ -984,10 +1010,11 @@ window['brinewake:status']=()=>{
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
    seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
    garden:s.p.won?plotStatus(s.p):undefined,
+   duel:s.p.tide===2?boutStatus(s):undefined,
    orrery:s.p.won?skyStatus(s.p):undefined,
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
-   nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+   nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f.type==='rack'||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
 mix();title();requestAnimationFrame(frame)

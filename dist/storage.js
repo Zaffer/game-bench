@@ -25,6 +25,7 @@ export function restoreProgress(raw){
  for(const key of ['kills','scrap','herbs','fish','depth'])p[key]=count(raw[key],1e9,p[key])
  for(const key of ['arms','coat','glass','gems'])p[key]=count(raw[key],3)
  for(const key of ['east','west','memorial','prism','won','lantern'])p[key]=raw[key]===true
+ p.lesson=count(raw.lesson,2)
  if(p.won){
   p.depth=Math.max(1,p.depth)
   p.relics=count(raw.relics,(1<<relics.length)-1)

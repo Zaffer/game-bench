@@ -60,3 +60,10 @@ Play at the round green table at (72,97), southeast of spawn. Interact with E. C
 Choose a card, then a buoy. Arrow keys or D-pad move the selection. Enter or A selects and confirms. Escape or B cancels. On touch, tap a card, then tap a buoy to preview the scores. Tap the same buoy again or use the Play button to commit. Both hands are open. Bonuses use printed power and update as cards arrive. Win more buoys than your rival by having more points at each. Ties go to the larger total including a one-point bonus for the player who went second. Beat all three village players to earn a new sail and cloak.
 
 The observation includes cards.page, selected, deck, prints, wins and match. Slots 0–3 are the first side, 4–7 the other. A buoy of −1 means the card is in hand. The active side is match.turn until move eight. Match result +1 means side zero won, −1 means side one won and zero means a draw. This activity is optional and does not end the story.
+
+## Plum circle
+After the second bell, take the northern path from Chime Abbey to East Narrows. Clear the pack and interact with the swords at (550,−1342). Practice with Edda’s memory or the expert captain. For PvP, both players meet at the rack. One offers a duel and the other accepts. Either can withdraw or concede. Health, flasks and armour have no bearing on these bouts.
+
+First to three touches wins. Strike cuts a wide arc. Flare becomes a narrow rushing thrust. Tap strike as your opponent’s arc flashes gold around you for an immediate counter. A held button cannot counter. Dash to evade or dash out of your own early windup to feint. After 12 seconds whoever is closer to the centre takes the touch. After a double hit the touch is replayed. Interact to see rules or concede. Beating either echo permanently widens the pools of light when Lio calls.
+
+The observation gives duel.offer, duel.lesson (0, 1 for practice or 2 for expert), duel.active.score, round, elapsed (negative before the bell), result and fencers. Each fencer reports position, move, remaining windup, reach and gold cue, recovery and dash cooldown. Edda’s memory occupies seat 4 only within this bout.

@@ -20,6 +20,7 @@ export function entries(p){
  if(p.east)log.push('Chime Abbey')
  if(p.tide===2||p.memorial)log.push('The broken chain')
  if(p.tow===3)log.push('A line to shore')
+ if(p.lesson)log.push('Plum circle')
  if(p.won)log.push('First light')
  if(p.lantern)log.push('A light for Edda')
  return log
@@ -29,6 +30,7 @@ export function page(p,key){
  case 'The last ferry':return story(0)+'<p class="tip">The west road runs through Foxwood. Take the east road through the wrecks to Chime Abbey.</p>'
  case 'The broken chain':return story(1)+'<p class="tip">North of the village, beyond the Breakwater. Dash through the surf or take the gap marked in gold. Strike a glowing chain pin, or face Edda. Rest the blade, then strike on gold. When Lio whistles, stand in the light.</p>'
  case 'A light for Edda':return '<p>We lit one lantern for Edda. By the time it cleared the mast, every window in Gullhaven had opened. I lost count of the others.</p><p><em>Low, high, middle, high.</em> Lio still hums it when the wind gets up.</p>'
+ case 'Plum circle':return '<p>“Feet first. Sword second.” I can hear Edda just as clearly as the day Lio hit her thumb. We laughed until the blossoms fell.</p><p>'+(p.lesson===2?'This time I even beat the captain. She held out her hand. I reached for it, and came away with a petal.':'At the third touch, her shadow bowed.')+'</p><p><em>The captain’s lesson</em> · Wider circles of light when Lio calls at the Court.</p>'
  case 'A line to shore':return '<p>Three turns on the drum. Each time the swell came up, the hands on deck pulled with me. When the strain came off the chain, Lio looped the spare rope round her waist.</p><p><em>“My turn to pull.”</em></p>'
  case 'First light':return story(2)+'<p class="tip">The ferry lies just beyond the village pier. The deepest echo you’ve beaten is '+p.depth+'.</p>'
  case 'Ember Watch':return '<p>The old watch bell shook the leaves from the trees. A horn answered once from the fog, then twice. Lio’s signal.</p><p><em>Hot glass</em> · The lantern burns brighter. Every flare deals 10 more damage.</p>'

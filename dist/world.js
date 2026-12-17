@@ -342,6 +342,30 @@ for(let i=outerStart;i<islands.length;i++){
  }
 }
 
+// Shape the Narrows after the seeded scatter to preserve every feature
+// number and the rest of the coast across older saved crossings.
+function clearGlade(x,y,r){
+ for(let j=props.length-1;j>=0;j--){
+   const o=props[j]
+   if(o.box==null&&Math.hypot(o.x-x,o.y-y)<r)props.splice(j,1)
+ }
+}
+function relocate(id,x,y){
+ const f=features[id],o=props.find(o=>o.x===f.x&&o.y===f.y)
+ Object.assign(f,{x,y})
+ if(o)Object.assign(o,{x,y})
+}
+export const glade={x:550,y:-1210}
+islands[12]=[550,-1210,222,'East Narrows',8]
+clearGlade(glade.x,glade.y,184)
+relocate(17,703,-1248)
+relocate(34,389,-1160)
+place('plum',531,-1376,166,17)
+export const rack=feature('rack','Cross blades',550,-1342,'rack',50,7)
+for(const [x,y] of [[426,-1139],[646,-1315],[465,-1058],[734,-1267]])place('lantern',x,y,34,6)
+for(const [x,y,n] of [[385,-1139,50],[598,-1040,38],[718,-1179,33],[643,-1314,46],[451,-1342,54],[462,-1060,38],[401,-1127,46],[577,-1381,39]])place(14,x,y,n)
+for(const [x,y] of [[403,-1177],[360,-1162],[468,-1054],[738,-1214],[646,-1087],[688,-1303],[429,-1344]])place(27,x,y,46)
+
 // Broad phase for the 120 Hz simulation. Store every obstacle in each
 // 96-unit tile its inflated footprint touches, in original collision order.
 const buckets=new Map()

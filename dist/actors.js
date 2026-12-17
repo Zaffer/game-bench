@@ -138,6 +138,16 @@ kbbnngbbmnk
     const seg=(d,e,q,c,w)=>line(ax+dx*d-dy*q,ay+dy*d+dx*q,ax+dx*e-dy*q,ay+dy*e+dx*q,c,w)
     seg(-3,15,0,ink,4)
     seg(-3,2,0,bronze,2)
+    if(gear.practice){
+      seg(3,15,0,'#98583c',3)
+      seg(4,15,-1,'#fee39d',1)
+      seg(3,14,0,'#deb071',1)
+      line(ax+dx*3-dy*3,ay+dy*3+dx*3,ax+dx*3+dy*3,ay+dy*3-dx*3,ink,3)
+      line(ax+dx*3-dy*3,ay+dy*3+dx*3,ax+dx*3+dy*3,ay+dy*3-dx*3,gold,1)
+      oval(ax,ay,2,2,black)
+      rect(ax-1,ay-1,2,2,bronze)
+      return
+    }
     seg(3,14,0,mist,3)
     seg(3,15,-1,ice,1)
     seg(4,15,0,white,1)
@@ -339,7 +349,7 @@ export function drawActor(ctx,kind,x,y,t=0,opts={}) {
     : (floor(t*(kind==='skiff'?4:kind==='siren'?8:moving?18:6))&7)
   const swing=attack>0?Math.max(1,Math.min(11,r(12*attack))):0
   const {capacity,frames}=bigSprite(kind)?large:small
-  const kit=kind==='keeper'&&gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0)+256*fabric(gear,player) : 0
+  const kit=kind==='keeper'&&gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0)+256*fabric(gear,player)+(gear.practice?4096:0) : 0
   const key=[kind,dir,step,+moving,swing,+!!dash,kind==='keeper'?player:0,+!!dead,+!!elite,kit,+!!fishing].join('/')
   let frame=frames.get(key)
   if(!frame){

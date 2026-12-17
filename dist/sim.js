@@ -1,3 +1,5 @@
+import {fenceCommands,fenceAction,fenceStep,endBout,predictBout,guarded,lessonTask} from './fencing.js'
+import {glade,rack} from './world.js'
 import {singing,verse,nextVerse,sing,warm,silence,answerWave,songTip} from './verse.js'
 import {cardAction,table,pruneTables} from './cardtable.js'
 import {readPlot,plotInteraction,tend,water} from './garden.js'
@@ -30,7 +32,7 @@ export const names=['Rowan','Briar','Finn','Sol']
 export {tones}
 export function fresh(){
  return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
-  works:0,tow:0,tea:{},plot:readPlot(),sky:readSky(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  lesson:0,works:0,tow:0,tea:{},plot:readPlot(),sky:readSky(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar','Anchor']
@@ -48,7 +50,7 @@ export function create(p=fresh()){
  for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
  const s={p,fox:companion(),players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
  for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr'],[14,'Wch'],[15,'Hrr'],[16,'rwC']]){
-   if(i===2&&(p.west||p.watch)||i===4&&p.east)continue
+   if(i===2&&(p.west||p.watch)||i===4&&p.east||i===12&&p.lesson)continue
    const [cx,cy]=islands[i]
    for(let j=0;j<spec.length;j++){
      const a=(j+.12)*Math.PI*2/spec.length
@@ -83,6 +85,7 @@ function msg(s,a,text){emit(s,'message',a,{text})}
 const radius=m=>m.kind==='ray'?29:m.kind==='moth'?(m.morph===2?18:11):m.kind==='maw'?24:m.kind==='warden'?19:m.kind==='siren'?17:m.elite?14:9
 export function target(s,a){
  if(a.down)return
+ if(a.fence)return
  if(racing(a))return startLine(s.cup,a.id)?{type:'cupStart',name:'Start the race'}:null
  if(a.boat)return seaTarget(a)
  const friend=s.players.find(b=>b&&b.down&&D(a,b)<50)
@@ -91,7 +94,7 @@ export function target(s,a){
  if(a.zone===19&&s.watch)return watchPrompt(s,a)||seaTarget(a)
  let closest=null,min=1e5
  for(const f of features){
-  if(f.id>=boathouse.id&&!s.p.won)continue
+  if(f.id>=boathouse.id&&f!==rack&&!s.p.won)continue
   if(f.type==='capstan'){
     if(inReach(s,a))return {...f,name:hauling(s)?canHaul(s)?'Haul now!':'Wait for the crest':f.name}
     continue
@@ -120,6 +123,7 @@ export function target(s,a){
  return closest||seaTarget(a)
 }
 export function objective(s,a=s.players[0]){
+ if(a.fence||D(a,glade)<226&&s.p.tide>=2)return lessonTask(s,a)
  if(racing(a))return raceTask(s,a)
  if(below(a))return caveGoal(s,a)
  if(atCrown(a))return tempestTask(s,a)
@@ -153,6 +157,7 @@ export function objective(s,a=s.players[0]){
  return 'Ring the two shore bells'
 }
 export function waypoint(s,a){
+ if(D(a,glade)<226&&s.p.tide>=2&&!s.bout)return rack
  if(racing(a))return raceGoal(a)
  if(below(a))return caveTarget(s,a)
  if(atCrown(a))return tempestWay(s,a)
@@ -219,6 +224,11 @@ function attackChime(s,x,reach){
 export function action(s,a,cmd){
  const p=s.p
  if(!a||a.down)return
+ if(fenceCommands.includes(cmd)){fenceAction(s,a,cmd);return}
+ if(a.fence){
+   if(cmd==='use')emit(s,'spar',a,{player:a.id})
+   return
+ }
  if(raceCommands.includes(cmd)){enterCup(s,a,cmd);return}
  if(racing(a)){
    if(cmd==='use')enterCup(s,a,'cupStart')
@@ -280,6 +290,10 @@ export function action(s,a,cmd){
  const f=target(s,a)
  if(!f)return
  switch(f.type){
+ case 'rack':
+   if(guarded(s))msg(s,a,'Clear the practice circle first.')
+   else emit(s,'spar',a,{player:a.id})
+   break
  case 'shrine':wakeStorm(s,a,spawn);break
  case 'dome':emit(s,'dome',a,{player:a.id});break
  case 'lens':case 'begin':refocus(s,a,f);break
@@ -447,12 +461,13 @@ function damage(s,m,n,dir,k=50){
   calmCourt(s)
   p.depth++;p.scrap+=6
   const first=!p.won;p.won=true
+  if(first&&s.bout)endBout(s,s.players[s.bout.ids[0]])
   emit(s,'win',m,{first})
   for(const b of party(s)){restore(s,b);if(first)b.inv=6}
  }
 }
 function hurt(s,a,n){
- if(a.down)return
+ if(a.down||a.fence)return
  if(a.inv>0){
    if(a.dash>0&&!a.perfect){
      a.perfect=true;a.roll=.15;a.mp=Math.min(100,a.mp+25);a.empower=2
@@ -589,7 +604,7 @@ function separate(s,team,onFoot,dt,only){
  for(let i=0;i<team.length;i++)for(let j=0;j<i;j++){
    const a=team[i],b=team[j]
    if(only&&a!==only&&b!==only)continue
-   if(a.boat||b.boat||a.down||b.down||a.dash||b.dash||Math.abs(a.x-b.x)>22)continue
+   if(a.fence||b.fence||a.boat||b.boat||a.down||b.down||a.dash||b.dash||Math.abs(a.x-b.x)>22)continue
    const d=D(a,b)
    if(d<22){
      const dir=angle(b,a),push=Math.min(dt*44,(22-d)*.5)
@@ -602,6 +617,7 @@ function separate(s,team,onFoot,dt,only){
 // Client-side prediction has no authority to modify enemies, inventory,
 // discovery or fishing. Use the exact same movement and cooldown code.
 export function projectKeeper(s,a,input){
+ if(a.fence)return predictBout(s,a,input)
  const projected={...s,p:{...s.p,visited:[]},events:[],bolts:[],preview:true}
  playerStep(projected,a,{...input,use:false,heal:false},1/120)
  gate(projected,a)
@@ -1024,12 +1040,13 @@ function projectiles(s,team,dt){
 export function tick(s,inputs,dt){
  const p=s.p,team=party(s)
  s.t+=dt;p.time+=dt
- for(const a of team){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
+ for(const a of team)if(!a.fence){playerStep(s,a,inputs[a.id]||{},dt);gate(s,a)}
+ if(s.bout||s.request!=null)fenceStep(s,inputs,dt)
  if(s.cup)cupStep(s,dt)
  if(p.plot.flow)water(s,dt,team)
  if(p.sky.wind)p.sky.wind=Math.max(0,p.sky.wind-dt)
  if(s.tables?.length)pruneTables(s)
- const onFoot=team.some(a=>a.boat)?team.filter(a=>!a.boat):team
+ const onFoot=team.some(a=>a.boat||a.fence)?team.filter(a=>!a.boat&&!a.fence):team
  if(s.watch)watchStep(s,dt,spawn,damage,fire)
  if(s.storm){
    const m=s.mobs.find(m=>m.kind==='ray'&&m.hp>0)

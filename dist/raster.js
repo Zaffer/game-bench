@@ -28,7 +28,8 @@ const zones=[
  [0x1e1536,0x4d3a62,0x373151,0x806181,['#35264c','#503361','#804792','#a67cb2']],
  [0x956552,0xffe891,0xd79775,0xf8ddb2,['#9e7355','#d78056','#e9ba71','#fdd48e']],
  [0x5d3737,0xe7bc42,0x624841,0xc49660,['#91422d','#b66a2b','#db9123','#f6d85d']],
- [0x11162b,0x375274,0x20243c,0x526687,['#162836','#1d384a','#2e566a','#436579']]
+ [0x11162b,0x375274,0x20243c,0x526687,['#162836','#1d384a','#2e566a','#436579']],
+ [0x143944,0x58a46c,0x735459,0xc9a27c,['#285650','#39866b','#78ba71','#c2ca65']]
 ]
 export function chunk(cx,cy,tide){
  const ox=cx*size,oy=cy*size
@@ -112,7 +113,7 @@ export function chunk(cx,cy,tide){
    g.fillStyle=zones[z][4][clamp(Math.floor(t*3+rand()),0,3)]
    g.fillRect(x,y-h,1,h);g.fillRect(x+1,y-1,2,1);g.fillRect(x+2,y-3,1,2)
    if(rand()>.935){
-     g.fillStyle=['#f9c251','#fa9140','#ebace0','#97f0eb','#52d9ec','#ff714b','#feef99','#33a4ee'][z];g.fillRect(x-1,y-h,3,2)
+     g.fillStyle=['#f9c251','#fa9140','#ebace0','#97f0eb','#52d9ec','#ff714b','#feef99','#33a4ee','#ff9fb4'][z];g.fillRect(x-1,y-h,3,2)
      g.fillStyle='#fff4cd';g.fillRect(x,y-h,1,1)
    }
  }

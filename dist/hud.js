@@ -1,3 +1,4 @@
+import {tally} from './fencing.js'
 import {callTip} from './calling.js'
 import {racing,startLine,track,places} from './regatta.js'
 import {atCrown,tempestTask} from './tempest.js'
@@ -53,11 +54,11 @@ export class Hud{
      const pane=panelFor(b)
      const atSea=b.boat,entered=racing(b)
      const bar=(n,cls='')=>'<div class="bar '+cls+'"><i style="width:'+Math.round(n)+'%"></i></div>'
-     const title=atSea?b.place?places[b.place-1]:b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p)
+     const title=b.fence?(b.dash?'Evading':b.fence.rest?'Recovering':b.fence.left?b.fence.long?'Thrust':'Cut':b.roll?'Dash charging':'Ready'):atSea?b.place?places[b.place-1]:b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p)
      const charge=100-(b.roll||0)*100/(entered?1.64:boostTime(p))
-     const meters=atSea?bar(charge,'wind')+(entered?bar(b.lap/track.length*100,'mp'):''):
+     const meters=b.fence?bar(100-b.roll*100/.92,'wind')+bar(100-b.fence.rest*100/(b.fence.long?.62:.48),'mp'):atSea?bar(charge,'wind')+(entered?bar(b.lap/track.length*100,'mp'):''):
        bar(Math.min(100,Math.ceil(b.hp/maxHP(p)*100)))+bar(b.mp,'mp')
-     const extra=entered?'<div class="cores">◆ '+b.cores+'</div>':atSea?'':'<div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')
+     const extra=b.fence?'':entered?'<div class="cores">◆ '+b.cores+'</div>':atSea?'':'<div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')
      return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+title+'</span></div>'+meters+'</div>'+extra+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
    }).join(''))
    const local=view.split?team.filter(panelFor):[a]
@@ -73,7 +74,10 @@ export class Hud{
      const style=pane?'style="--left:'+pane.x+'vw;--top:'+pane.y+'vh;--width:'+pane.w+'vw;"':''
      const m=threat(b)
      let title='',message='',bar='',tip=''
-     if(m){
+     if(b.fence){
+       title=tally(s.bout)
+       message=objective(s,b)
+     }else if(m){
        const angler=m.kind==='maw',storm=m.kind==='ray'
        title=m.kind==='siren'?'Siren of the watch':storm?'Nacre · Storm '+(p.squalls+1):angler?'The Hollow Angler':
          p.won?'Edda · Echo '+(p.depth+1):s.lifeline?'Edda · Lifeline ready':'Edda, the Drowned Warden'
@@ -96,7 +100,7 @@ export class Hud{
      const note=this.notes?.[b.id]
      const active=note&&note.end>performance.now()
      const news=active?'<div class="news" style="left:'+(pane.x+pane.w/2)+'%;top:'+(pane.y+pane.h*.27)+'%;max-width:'+pane.w*.8+'vw">'+note.text+'</div>':''
-     return '<div '+key+'>'+(split&&!m?'':'<strong>'+title+'</strong>')+bar+message+(tip?'<small>'+tip+'</small>':'')+'</div>'+news
+     return '<div '+key+'>'+(split&&!m&&!b.fence?'':'<strong>'+title+'</strong>')+bar+message+(tip?'<small>'+tip+'</small>':'')+'</div>'+news
    }
    this.set('#quest',local.map(b=>display(b,view.split)).join(''))
    this.set('#area',icon('compass')+locationName(a))
@@ -105,7 +109,7 @@ export class Hud{
      ...(!racing(boat)?[['use','Land']]:startLine(s.cup,boat.id)?[['use','Start']]:[]),['map',racing(boat)?'Race':'Chart']]
    const bindings=(b,seats)=>{
      const a=s.players[seats[0]??id]
-     return '<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,a?.boat?helm(a):moves)+'</div>'
+     return '<div class="keys">'+seats.map(i=>'<b style="color:'+colors[i]+'">P'+(i+1)+'</b>').join('')+entries(b,a?.fence?[['move','Move'],['hit','Cut'],['flare','Thrust'],['dash','Dash'],['use','Rules']]:a?.boat?helm(a):moves)+'</div>'
    }
    const keys=slots.second
    const pads=Object.keys(slots).filter(k=>k.startsWith('pad')&&slots[k]).map(k=>slots[k])
@@ -134,7 +138,7 @@ export class Hud{
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
-   guide.hidden=racing(a)||view.split||Math.hypot(dx,dy)<134||!s.call&&boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!s.call&&!outer(a)&&p.visited.some(i=>i>=18)
+   guide.hidden=!!a.fence||racing(a)||view.split||Math.hypot(dx,dy)<134||!s.call&&boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!s.call&&!outer(a)&&p.visited.some(i=>i>=18)
    if(!guide.hidden){
      const shape=[innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
      if(shape!==this.shape){

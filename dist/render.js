@@ -1,3 +1,5 @@
+import {glade} from './world.js'
+import {gladeFloor,gladeObject,petals} from './plum.js'
 import {harmonics,voice,singing} from './verse.js'
 import {irrigation,plotObject,shell,blossom} from './sluices.js'
 import {gearwork,dialArt,orbit,starfall,stardust} from './celestial.js'
@@ -288,7 +290,7 @@ export class View{
    })
  }
  label(s,a){
-   if(racing(a))return
+   if(racing(a)||a.fence)return
    const g=this.g,w=this.canvas.width,h=this.canvas.height
    const dest=waypoint(s,a)
    if(!dest||s.p.won&&s.p.lantern&&!below(a)&&!outer(a)&&!mooring(s)&&!s.call&&s.p.visited.some(i=>i>=18))return
@@ -316,6 +318,10 @@ export class View{
    const vertical=local.length>1?((y1-y0)*Y+44)/span(local.length):0
    const scale=clamp(Math.max((x1-x0+110)/w,vertical/h),1,1.75)
    this.scale=Math.max(scale,(this.scale||1)-dt*.4)
+   if(a.fence&&local.every(b=>b.fence)){
+     h=Math.max(232,292/wide);w=wide*h;this.scale=1
+     x0=x1=glade.x;y0=y1=glade.y
+   }
    if(s.finale){
      h=Math.max(146,163/wide);w=wide*h;this.scale=1
    }
@@ -343,6 +349,11 @@ export class View{
      return {x,y,kind:'keeper',face:angle({x,y},{x:a.x,y:a.y-46}),id:b.id,move:0}
    }):party(s)
    const items=[],lights=[]
+   const spring=s.p.tide>=2&&L+w>=glade.x-210&&L<=glade.x+210&&T<=glade.y*Y+125&&T+h>=glade.y*Y-226
+   if(spring){
+     gladeFloor(g,s,L,T,glow,oval)
+     if(s.bout?.ai)items.push(s.bout.ai)
+   }
    seaFloor(this,g,s,team,a)
    if(s.cup){
      if(visible(s.cup.lio,104))items.push(s.cup.lio)
@@ -392,6 +403,11 @@ export class View{
     if(!visible(b,b.boat?94:45))continue
     items.push(b)
     if(b.boat)continue
+    if(b.fence){
+      oval(g,X(b),Z(b),12,colors[b.id],Y,1.5)
+      if(b.dash)glow(g,X(b),Z(b)-6,23,'92,241,233')
+      continue
+    }
     if(b.haste)glow(g,X(b),Z(b),23,'78,255,158')
     if(b.ward)oval(g,X(b),Z(b),15,'#fbc974',Y,1.5)
     if(b.primed){diamond(g,X(b)+13,Z(b)-17,'#ffef8f');glow(g,X(b)+13,Z(b)-17,17)}
@@ -481,6 +497,12 @@ export class View{
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='plum'||k==='rack'||k==='lantern'){
+      if(team.some(b=>b.y<p.y&&b.y>p.y-p.size/Y&&Math.abs(b.x-p.x)<p.size*.54))g.globalAlpha=.48
+      gladeObject(g,s,p,x,y,glow,mark)
+      g.globalAlpha=1
+      continue
+    }
     if(k==='drum'){
       if(team.some(b=>b.y<=p.y&&b.y>p.y-54&&Math.abs(b.x-p.x)<30))g.globalAlpha=.52
       dialArt(g,s,p,x,y,glow)
@@ -644,6 +666,20 @@ export class View{
     if(k==='fox'&&!s.p.pip&&D(a,p)<98)mark(g,x,y-25,t,'#ffd67d')
     const pose={face,move:p.move||0,attack:k==='fox'&&p.attack?1-p.attack/.32:keeper&&p.swing?1-p.swing/.23:p.attack||0,hurt:Math.min(1,(p.flash||0)*7),dash:p.dash?1:0,player:p.id||0,dead:!!p.down,elite:p.elite,gear:keeper&&p.id?{...s.p,rune:runeOf(s.p,p.id)}:s.p,fishing:!!p.fish}
     if(keeper)swordPose(p,pose)
+    if(p.fence?.left)pose.attack=.08+.21*(1-p.fence.left/p.fence.full)
+    if(p.fence){
+      pose.gear={...pose.gear,practice:true}
+      if(a.id!==p.id)aimPoints.push({x:p.x,y:p.y,r:14,h:33})
+    }
+    if(keeper&&p.id===4){
+      pose.gear={practice:true,arms:3,coat:3,glass:3,rune:1}
+      pose.player=2
+      pose.outline='#c2fff4'
+      g.globalAlpha=.92
+      drawActor(g,k,x,y,t,pose)
+      g.globalAlpha=1
+      continue
+    }
     const hidden=keeper&&!s.finale&&items.some(b=>{
       if(p===b||b.kind==='keeper'||b.y<p.y)return false
       if(b.kind==='ray')return Math.abs(b.x-p.x)<47&&(b.y-p.y)*Y-b.lift<37
@@ -656,7 +692,7 @@ export class View{
     else drawActor(g,k,x,y-hop,t,pose)
     if(keeper)glint(g,p,x,y,face,glow)
     if(p.fish)fishingLine(g,p,x,y,t,oval)
-    if(keeper&&team.length>1){
+    if(keeper&&team.length>1&&!(p.fence?.left&&p.fence.left<=.2)){
       let top=y-36
       while(labels.some(v=>Math.abs(x-v.x)<18&&Math.abs(top-v.y)<13))top-=13
       labels.push({x,y:top,id:p.id})
@@ -798,8 +834,15 @@ export class View{
         g.fillStyle='#daffff';g.fillRect(u-1,v-2,3,4)
        }
      }else if(f.type==='parry'||f.type==='perfect'){
-       glow(g,x,y,40,'80,240,220')
-       const label=f.type==='parry'?'PARRY':'PERFECT'
+       if(f.call){
+         for(let j=0;j<19;j++){
+           const theta=j*2.396,d=(1-(1-k)**3)*(16+j%7*3)
+           g.fillStyle=j%3?'#ffc3b6':'#fff4d8'
+           g.fillRect(round(x+d*cos(theta)),round(y-10+d*.6*sin(theta)-16*sin(k*3)),2+j%3,2)
+         }
+       }
+       glow(g,x,y,40,'80,240,220',f.call?.38:.54)
+       const label=f.call||(f.type==='parry'?'PARRY':'PERFECT')
        g.font='bold 10px Harbor';g.textAlign='center';g.lineWidth=2;g.strokeStyle='#112642'
        g.strokeText(label,x,y-32-k*16);g.fillStyle='#a6fff2';g.fillText(label,x,y-32-k*16)
      }else if(f.type==='swing'){
@@ -844,6 +887,7 @@ export class View{
      g.fillStyle=id===4?'#ffecba':colors[id];g.font='bold 9px Harbor';g.textAlign='center'
      g.fillText(id===4?'Lio':'P'+(id+1),x,y)
    }
+   if(spring)petals(g,s,L,T,glow)
    for(const m of s.mobs)if(m.state==='stun'&&visible(m,96)){
      const x=X(m),y=Z(m)-(m.kind==='ray'?45:m.kind==='maw'||m.kind==='warden'||m.kind==='siren'?70:m.kind==='heron'?62:m.elite?55:43)
      for(let j=0;j<3;j++){

@@ -463,6 +463,16 @@ function play(name,pan=0) {
       rush(1860,230,.28,.52);
       note('bow',363,139,.24,.087,.041,.018);
       break;
+    case 'riposte':
+      harp(out,t+.035,81,.13,.65)
+      harp(out,t+.097,86,.1,.73)
+      // A block followed by the same dry knock of pearwood.
+    case 'wood':
+      rush(3200,1020,.09,.31)
+      note('hull',615,481,.099,.19)
+      note('hull',261,166,.141,.11,.004)
+      note('sine',1483,1462,.077,.078)
+      break
     case 'parry':
       rush(6100,1350,.19,.43);
       drum(out,t,133,.14);

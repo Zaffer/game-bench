@@ -107,7 +107,7 @@ export class Panels{
        this.select(p,p.index,false)
      }
      const danger=unsafe(s,a)
-     const status=Math.ceil(a.hp)+' hp · '+(danger?'In danger':'Live')
+     const status=a.fence?'Fencing · Live':Math.ceil(a.hp)+' hp · '+(danger?'In danger':'Live')
      if(p.health.textContent!==status){
        p.health.textContent=status
        p.health.classList.toggle('danger',!!danger)
