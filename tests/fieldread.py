@@ -12,7 +12,7 @@ p.evaluate("""async()=>{
  const {columns,sun,stargaze}=await import('./watch.js')
  s.mobs=[]
  const a=s.players[0]
- Object.assign(s.p,{won:true,tide:2,west:true,east:true,depth:1,arms:3,coat:3,glass:3,pip:7,follows:true,lantern:true,works:7,visited:[0,1,2,4,5,6,19],relics:31})
+ Object.assign(s.p,{won:true,tide:2,west:true,east:true,depth:1,arms:3,coat:3,glass:3,pip:7,follows:true,lantern:true,works:7,dress:[6,0,0,0],cups:1,open:[9,10,11,12,13,14,15,16,17],rune:3,equipped:{0:3},visited:[0,1,2,4,5,6,19],relics:31})
  window.gem=i=>{Object.assign(a,{x:ore[i].x+55,y:ore[i].y+73});view.init=false}
  window.bluff=n=>{
    const {s,opt,controls}=testing
@@ -39,7 +39,7 @@ for i in range(2):
 p.evaluate('testing.s.p.gems=3;testing.s.p.prism=true')
 image('geode')
 p.evaluate("Object.assign(testing.s.players[0],{x:0,y:35,zone:0});testing.view.init=false")
-for w,h in [(960,540),(1280,720),(390,844),(844,390),(667,375),(360,640),(768,1024),(2560,1080),(3840,2160)]:
+for w,h in [(960,540),(1280,720),(390,844),(375,812),(412,750),(412,860),(412,729),(844,390),(667,375),(740,360),(932,430),(812,375),(360,640),(768,1024),(2560,1080),(3840,2160)]:
  p.set_viewport_size(dict(width=w,height=h))
  for k,name in [('i','pack'),('m','map')]:
   key(k)

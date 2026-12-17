@@ -1,3 +1,5 @@
+import {cargo} from './satchel.js'
+import {drawPack} from './wharf.js'
 import {raceCommands,track,core,ring,racing,raceGoal,startLine,withdraw,timeText,places} from './regatta.js'
 import {raceChart} from './buoys.js'
 import {patterns,available,fabric,fabrics,tailorReason} from './loom.js'
@@ -129,7 +131,7 @@ let seenStock='',seenRace=''
 const boltBySeat={}
 function checkStock(){
  const p=s.p
- const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.relics,p.visited.length,p.cloth,...p.dress].join('/')
+ const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.prism,p.gems,p.relics,p.visited.length,p.cloth,...p.dress].join('/')
  const race=[s.cup?.phase,s.cup?.ids,s.cup?.results.length,p.best,p.cups].join('/')
  const changed=seenRace!==race
  if(seenStock===stock&&!changed)return
@@ -619,15 +621,14 @@ function relicMenu(id,index=0){
  const p=s.p
  const items=[]
  const owned=relics.filter((r,i)=>known(p,i))
- for(const [i,r] of owned.entries())items.push([r.name,()=>{
+ for(const [i,r] of owned.entries())items.push(['<span class="itemHint">'+r.name+'<small>'+r.hint+'</small></span>',()=>{
     sendAction('equip'+r.key,id)
     if(!guest)relicMenu(id,i)
  },r.icon,worn(p,id)===r?'Worn':'Equip'])
- const info=owned.map(r=>'<p><em>'+r.name+'</em> · '+r.hint+'</p>').join('')
  const unknown=relics.filter((r,i)=>!known(p,i)).map(r=>r.place)
  if(unknown.length)items.push(['Other keepsakes',()=>notice('Look on '+unknown.join(', ')+'.',5000),'compass'])
  items.push(['Back to pack',pack,'back'])
- sheet('relics','Keepsakes','<p class="tip">'+names[id]+' can carry one at a time.</p>'+info,items,pack,index)
+ sheet('relics','Keepsakes','<p class="tip">'+names[id]+' can carry one at a time.</p>',items,pack,index)
 }
 function loft(id,start=fabric(s.p,id)){
  const p=s.p
@@ -660,8 +661,7 @@ function cabin(exit){
 }
 function pack(index=0){
  const id=menuSeat,p=s.p,a=s.players[id],rune=runeOf(p,id)
- const info=['Wide flares shatter chilled foes for extra damage.','Flares chill foes for 3 seconds. Follow with Ember to shatter.','Sword hits heal 1. Finish a combo to heal nearby allies for 4.','Direct flare hits drop an anchor. It draws in smaller foes and catches enemy bolts.'][rune]
- sheet('pack',party(s).length>1?names[id]+'’s pack':'Keeper’s pack','<p><em>'+p.scrap+' brass · '+p.herbs+' tidewort · '+p.fish+' fish</em></p><p>Blade '+p.arms+' · Coat '+p.coat+' · Lens '+p.glass+'<br>'+p.open.length+' / 9 caches found · '+p.kills+' foes felled'+(repaired(p,2)?'<br>Infusion · '+blends[teaOf(p,id)][0]:'')+(p.prism?'<br>Storm lens · Triple flare':'')+(p.gems&1?'<br>Sunstone · Stronger flasks':'')+(p.gems&2?'<br>Moonstone · Faster recharge':'')+'</p><p><em>'+runeNames[rune]+' charm</em> · '+info+'</p>',[
+ sheet('pack',party(s).length>1?names[id]+'’s pack':'Keeper’s pack',cargo(p,id),[
   ['Change charm',()=>{sendAction('cycle',id);if(!guest)pack(0)},'flare',runeNames[rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else {sendAction('aid',id);if(!guest)pack(1)}},'heal',a.vials+' / '+maxHeal(p)],
   [repaired(p,0)?'Cook · +32 guard':'Cook for the crew',()=>{if(!p.fish)notice('Fish at the south pier first');else if(!hungry(s))notice('The whole crew is already full.');else {sendAction('meal',id);if(!guest)pack(2)}},'crew','1 fish'],
@@ -672,6 +672,7 @@ function pack(index=0){
   ['Lio’s cabin',()=>cabin(pack),'anchor',p.open.length+' / 9'],
   ['Back',resume,'back']
  ],resume,index)
+ drawPack(panelRoot().querySelector('.wharf'),p,id,rune)
 }
 function forge(id,index=0){
  const p=s.p

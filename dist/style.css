@@ -336,7 +336,7 @@ canvas.bordered{border:1px solid #151223}
 .finishLine b{color:var(--gold);width:1.6em}
 .finishLine small{color:#a8c6d4;margin-left:auto}
 .finishLine strong{font-weight:normal;color:var(--sea)}
-@media(max-height:490px) and (min-aspect-ratio:3/2){
+@media(min-width:716px), (max-height:490px) and (min-aspect-ratio:3/2){
  #modal .sheet.cup{width:min(90vw,51em);display:grid;column-gap:1.4em;grid-template-columns:1fr 1fr;align-items:center}
  #modal .cup h2{grid-column:1/3}
  #modal .cup .raceChart{grid-column:1;grid-row:2/6;max-height:67vh}
@@ -375,3 +375,153 @@ canvas.bordered{border:1px solid #151223}
 }
 #hud.pairedPrompts:has(~#notice.show) #hints{display:none}
 #hud.pairedPrompts~#modal[hidden]~#notice{bottom:3.8vh;max-width:45vw;font-size:clamp(12px,min(2.4vh,1.34vw),44px)}
+
+/* Pack contents on the left, a single list on the right. Keep a
+   consistent vertical order for players who navigate by touch or pad. */
+.wharf{display:block;position:static;width:100%;height:auto;image-rendering:pixelated;border:1px solid #b48451a6}
+.cargo{font-size:.92em;line-height:1.26}
+.stores{color:var(--gold);text-align:center;margin:.52em 0}
+.equipment{display:flex;align-items:center;justify-content:space-around}
+.equipment span{display:flex;align-items:center;gap:.38em}
+.equipment svg{width:1em;height:1em;color:var(--sea)}
+.kills{color:#9bb9c9;text-align:center;font-size:.9em;margin:.28em auto .48em}
+.augments{padding:.38em .75em .44em;border-top:1px solid #98734861;color:#bbdfec;font-size:.94em}
+.augments div{display:flex;justify-content:space-between}
+.augments span{color:#e6d3bd}
+.runeLine{border-top:1px solid #987348aa;padding:.53em .45em .1em;color:#e3e5e9}
+#modal .sheet.pack{width:min(26rem,94vw);padding:1em 1.4em}
+#modal .pack h2{font-size:1.48em;margin:.05em 0 .45em}
+#modal .pack nav{display:flex;flex-direction:column;gap:0;margin-top:.65em}
+#modal .pack nav .row{font-size:1em;min-height:2.52em;padding:.38em .84em}
+#modal .pack .row b{text-align:right}
+@media(min-width:612px){
+ #modal .sheet.pack{width:min(44em,94vw);display:grid;grid-template-columns:1fr 1.05fr;column-gap:1.5em;grid-template-rows:auto auto}
+ #modal .pack nav{grid-area:1/2/3/3;margin:0;align-self:center}
+ #modal .pack h2{align-self:end}
+ #modal .pack nav .row{min-height:2.68em}
+}
+@media(max-height:545px) and (min-width:612px){
+ #modal .sheet.pack{font-size:clamp(12px,min(4vh,2.2vw),16px);padding:.65em 1em;column-gap:1em}
+ #modal .pack nav .row{min-height:min(9.54vh,2.65em);padding:.28em .72em}
+ #modal .pack h2{font-size:1.28em;margin-bottom:.28em}
+ #modal .pack .cargo{font-size:.9em}
+ #modal .pack .wharf{max-width:60vh;margin:auto}
+}
+@media(max-width:611px){
+ #modal .sheet.pack{padding:.68em 1em}
+ #modal .pack h2{font-size:1.26em;margin:.1em 0 .38em}
+ #modal .pack .cargo{font-size:.9em}
+ #modal .pack .wharf{max-width:33vh;margin:auto}
+ #modal .pack nav .row{min-height:min(5.24vh,2.75em);padding-block:.25em}
+}
+@media(max-height:824px) and (max-width:611px){
+ #modal .sheet.pack{font-size:clamp(13px,2.4vh,16px)}
+ #modal .pack .wharf{max-width:26vh}
+ #modal .pack .stores,#modal .pack .kills{margin:.2em 0}
+ #modal .pack .augments{font-size:.9em;padding-block:.2em}
+ #modal .pack nav{margin:.3em 0 0}
+ #modal .pack nav .row{min-height:5.48vh}
+}
+@media(max-height:437px) and (max-width:611px){
+ #modal .sheet.pack{width:94vw;display:grid;grid-template-columns:1fr 1.12fr;grid-template-rows:auto 1fr;gap:0 .9em}
+ #modal .pack .wharf{max-width:47vh}
+ #modal .pack nav{grid-area:1/2/3/3;margin:0;align-self:center}
+ #modal .pack nav .row{font-size:.91em;min-height:9vh}
+}
+.personal .wharf{max-width:37cqh;margin:auto}
+.personal .cargo{line-height:1.21;font-size:.94em}
+@media(max-height:900px) and (max-width:611px){
+ #modal .pack .stores,#modal .pack .kills{margin:.22em 0}
+ #modal .pack .augments{padding-block:.25em}
+ #modal .pack .runeLine{padding-top:.4em}
+}
+@media(max-height:772px) and (max-width:611px) and (orientation:portrait){
+ #modal .pack:has(.row:nth-child(8)) h2{display:none}
+ #modal .pack .cargo{font-size:.87em;line-height:1.18}
+ #modal .pack .runeLine{padding-top:.25em}
+}
+.itemHint small{display:block;color:#afc9d0;font-size:.84em;margin-top:.17em;line-height:1.2}
+.sheet.relics .row b{font-size:.9em}
+#modal .sheet.relics{width:min(36em,94vw);padding:1em 1.4em}
+#modal .relics .row{padding:.6em 1em}
+@media(min-width:544px){
+ #modal .sheet.passages{width:min(40rem,94vw)}
+ #modal .sheet.passages nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5em}
+}
+@media(max-height:640px){
+ #modal .sheet:is(.passages,.loft,.courses,.journal,.signal,.ending){padding-block:.75em}
+ #modal .sheet:is(.passages,.loft,.courses,.journal,.signal,.ending) h2{font-size:1.4rem;margin:.12em auto .25em}
+}
+@media(max-width:540px){
+ #modal .sheet:is(.relics,.cup,.bindings,.controls,.passages){width:93vw;padding:.9rem 1.1rem}
+ #modal .relics .row{padding:.48em .76em;font-size:1em}
+ #modal .sheet:is(.bindings,.passages,.cup) .row{padding-block:.29em}
+ #modal .sheet:is(.bindings,.controls,.passages) h2{font-size:1.4em;margin:.1em auto}
+ #modal .controls p{font-size:.88em}
+ #modal .controls .row{padding-block:.33em}
+ #modal .controls .bindingGrid{font-size:.88em;row-gap:.26em}
+}
+@media(max-width:540px) and (max-height:690px){
+ #modal .sheet:is(.controls,.bindings,.cup,.passages,.relics){font-size:14px;padding-block:.62em}
+ #modal .sheet:is(.controls,.bindings,.cup,.passages,.relics) .row{font-size:1em;padding-block:.25em;min-height:2.48em}
+ #modal .cup h2{font-size:1.5em;margin:.1em auto .36em}
+ #modal .cup p{margin:.4em auto}
+}
+@media(orientation:landscape) and (max-height:530px){
+ #modal .sheet:is(.courses,.journal,.loft,.relics){width:min(94vw,46rem)}
+ #modal .sheet:is(.courses,.journal,.loft,.relics) nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.32em}
+ #modal .sheet:is(.courses,.journal,.loft,.relics,.passages) h2{font-size:1.35em;margin:.12em auto}
+ #modal .sheet:is(.courses,.journal,.loft,.relics,.passages) .row{font-size:.94rem;min-height:2.54em;padding-block:.3em}
+ #modal .sheet.relics{padding:.55em 1.2em}
+ #modal .sheet.relics .row{font-size:.91em;padding:.39em .76em}
+ #modal .relics .tip{margin:.28em auto}
+ #modal .sheet.passages .row{min-height:min(9.24vh,2.54em)}
+ #modal .sheet.passages .tip{margin:.3em auto}
+ #modal .sheet.podium{display:grid;grid-template-columns:1.2fr 1fr;column-gap:1.5em;align-items:center;width:min(43rem,93vw)}
+ #modal .podium .finishLine{grid-column:1;width:100%}
+ #modal .podium h2{font-size:1.44em;grid-column:1/3;margin:.1em auto .25em}
+ #modal .podium .tip{grid-column:1;margin:.1em auto}
+ #modal .podium p:not(.tip){grid-column:2;grid-row:2/4}
+ #modal .podium nav{grid-area:4/2/8/3}
+ #modal .cup{font-size:clamp(13px,3.75vh,16px)}
+ #modal .cup .row{padding-block:.35em;min-height:2.35em;font-size:1em}
+ #modal .cup h2{font-size:1.45em;margin:0 auto .28em}
+}
+@media(orientation:landscape) and (max-height:408px){
+ #modal .sheet.controls{padding:.48rem 1rem}
+ #modal .controls h2{margin:.05em 0 .1em}
+ #modal .controls .bindingGrid{font-size:clamp(12px,3.94vh,14.6px);line-height:1.15}
+ #modal .controls nav .row{font-size:.89rem;min-height:2.25em;padding-block:.21em}
+ #modal .controls p{line-height:1.26;margin:.25em 0}
+ #modal .sheet.observatory{width:min(34rem,95vw)}
+}
+@media(orientation:landscape) and (max-height:353px){
+ #modal .sheet{padding-block:.5rem}
+ #modal .sheet h2{font-size:1.28rem;margin:.12em auto .25em}
+ #modal .sheet p{margin:.3em 0;line-height:1.25}
+ #modal .sheet:is(.bindings,.controls,.board,.log,.forge,.together,.ending,.signal,.map,.observatory){width:94vw}
+ #modal .sheet:is(.bindings,.passages,.board) nav .row{font-size:.82rem;min-height:2.22em;padding:.26em .72em}
+ #modal .sheet.bindings p{font-size:.84rem}
+ #modal .podium .finishLine{padding:.37em .54em}
+ #modal .sheet.tryCloth .swatch{max-height:43vh;width:auto;max-width:100%;margin:auto}
+ #modal .controls .bindingGrid{margin:0;row-gap:.14em}
+ #modal .sheet.map{grid-template-columns:1.34fr 1fr;gap:0 .8em;padding-inline:.82em}
+ #modal .map .row{font-size:.8rem;min-height:2.14em;padding:.31em .72em}
+ #modal .cup p{font-size:.78rem}
+}
+@media(orientation:portrait) and (max-height:601px){
+ #modal .sheet:is(.passages,.bindings) nav .row{font-size:.85rem;min-height:2.11em;padding-block:.22em}
+ #modal .sheet.map .chart{max-height:34vh}
+ #modal .sheet.map .row{font-size:.94em;min-height:2.23em;padding:.29em .78em}
+ #modal .sheet.map .tip{font-size:.85em}
+ #modal .sheet.map h2{font-size:1.27em}
+}
+@media(orientation:landscape) and (min-height:451px) and (max-height:530px){
+ #modal .sheet:is(.signal,.ending,.log){width:min(44em,94vw)}
+ #modal .sheet:is(.signal,.ending,.log) .storyArt{width:45%;float:left;margin:0 1em .5em 0}
+ #modal .sheet:is(.signal,.ending,.log) nav{clear:both}
+}
+@media(max-aspect-ratio:6/5) and (max-height:777px){
+ #modal .sheet.map .chart{max-height:39vh}
+ #modal .sheet.controls{padding-block:.65em}
+}
