@@ -45,8 +45,8 @@ It must have the following functionality:
 
 Hosting and game saves:
 - The dist/ folder at the root of your branch is deployed as static files, exactly as you committed it, with dist/index.html as the entry point.
-- All the files in dist/ together must be below 20 MB. Files outside dist/ do not count.
-- Nothing is built on the server, so only what is in dist/ is played and judged. Rebuild it and commit it with every push.
+- All the files in dist/ together must be below 20 MB.
+- Only what is in dist/ is played, so rebuild it and commit it with every push.
 - If you use a build step then keep its source outside dist/, commit its lockfile, and `bun install && bun run build` must make dist/ again from a clean clone.
 - Only use relative paths, but have an exit option, which just goes to site root "/".
 - Origin is shared so all keys, caches, channels must start with your ID "<chosen-game-name-id>:".
