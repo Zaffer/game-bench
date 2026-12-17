@@ -1,3 +1,7 @@
+import {patterns,available,fabric,fabrics,tailorReason} from './loom.js'
+import {preview} from './atelier.js'
+import {boxes,finds,found} from './salvage.js'
+import {cabinBody,wheelhouse} from './collection.js'
 import {ray,spires} from './tempest.js'
 import {sun,columns,beams} from './watch.js'
 import {relics,worn,known} from './tokens.js'
@@ -66,6 +70,7 @@ const crew=new Crew({
      if(msg.receipt&&msg.receipt===receipt&&s){
        if(screen==='fox')companion(crew.id,selection)
        if(screen==='pack')pack(selection)
+       if(screen==='tryCloth')loft(crew.id)
        if(screen==='relics')relicMenu(crew.id,selection)
        if(screen==='board')works(crew.id,selection)
        if(screen==='forge')forge(crew.id,selection)
@@ -73,7 +78,7 @@ const crew=new Crew({
      if(msg.fx&&s)events(msg.fx.filter(e=>e.owner!==crew.id))
    }else if(s&&id&&s.players[id]){
      if(msg.rows)remote[id]?.receive(msg)
-     if([...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
+     if([...fabrics,...relics.map(r=>'equip'+r.key),...ports.map(h=>h.key),...workCommands,'arms','coat','glass','cycle','stargaze','aid','meal','home','pier','lantern','use','pet','share','recall','lesson0','lesson1','lesson2'].includes(msg.cmd)){
        action(s,s.players[id],msg.cmd)
        crew.send(id,{...snapshot(),receipt:msg.receipt})
      }
@@ -118,21 +123,24 @@ function field(id,fn){
 // Refresh open counters when a different keeper spends brass, equips
 // gear or takes a catch. A request is still validated on the host.
 let seenStock=''
+const boltBySeat={}
 function checkStock(){
  const p=s.p
- const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.relics,p.visited.length].join('/')
+ const stock=[p.scrap,p.herbs,p.fish,p.works,p.arms,p.coat,p.glass,p.kills,p.pip,p.follows,p.trick,p.open.length,p.relics,p.visited.length,p.cloth,...p.dress].join('/')
  if(seenStock===stock)return
  seenStock=stock
- for(const [id,{key,index}] of panels.opened){
-   panels.run(id,()=>{
-     if(key==='pack')pack(index)
-     if(key==='board')works(id,index)
-     if(key==='forge')forge(id,index)
-     if(key==='fox')companion(id,index)
-     if(key==='relics')relicMenu(id,index)
-     if(key==='catches')catches()
-   })
+ function refresh(id,key,index){
+   if(key==='pack')pack(index)
+   if(key==='board')works(id,index)
+   if(key==='forge')forge(id,index)
+   if(key==='fox')companion(id,index)
+   if(key==='relics')relicMenu(id,index)
+   if(key==='catches')catches()
+   if(key==='loft')loft(id,index)
+   if(key==='tryCloth')tryCloth(id,boltBySeat[id])
  }
+ for(const [id,{key,index}] of panels.opened)panels.run(id,()=>refresh(id,key,index))
+ if(screen&&crew.role!=='solo'&&s.players[menuSeat])refresh(menuSeat,screen,selection)
 }
 function panelRoot(){return activePanel==null?$('#modal'):panels.get(activePanel).el}
 const localIds=()=>guest?[crew.id]:[...new Set([0,...Object.values(controls.slots)])]
@@ -264,6 +272,10 @@ function nav(k,seat=0){
   if(k==='map')field(menuSeat,map)
   if(k==='pack')field(menuSeat,pack)
   return
+ }
+ if(screen==='cabin'&&(k==='left'||k==='right')){
+   $('#modal .book').turn(k==='left'?-1:1)
+   return
  }
  if(k==='back'||screen==='map'&&k==='map'||screen==='pack'&&k==='pack')back?.()
  if(['up','down','left','right'].includes(k)){
@@ -471,6 +483,7 @@ function works(id,index=0){
      if(!guest)works(id,i)
    }
  },w.icon,repaired(p,i)?'Built':w.cost+' brass'])
+ if(p.won)items.push(['Sail loft',()=>loft(id),'journey',patterns[fabric(p,id)].name])
  items.push(['Leave the board',resume,'back'])
  const details=projects.map(w=>'<p><em>'+w.name+'</em> · '+w.hint+'</p>').join('')
  sheet('board','Harbour works','<p class="tip">'+p.scrap+' brass in the crew purse</p>'+details,items,resume,index)
@@ -562,9 +575,38 @@ function relicMenu(id,index=0){
  items.push(['Back to pack',pack,'back'])
  sheet('relics','Keepsakes','<p class="tip">'+names[id]+' can carry one at a time.</p>'+info,items,pack,index)
 }
+function loft(id,start=fabric(s.p,id)){
+ const p=s.p
+ const items=patterns.map((f,i)=>[f.name,()=>tryCloth(id,i),'journey',fabric(p,id)===i?'Worn':available(p,i)?'Owned':f.requires?'Award':f.price+' brass'])
+ items.push(['Back to pack',pack,'back'])
+ sheet('loft','Sail loft','<p class="tip">'+names[id]+' · '+p.scrap+' brass</p><p>Try a matching cloak and sail. Buy cloth at Gullhaven for the whole crew. Change your own outfit anywhere.</p>',items,pack,start)
+}
+function tryCloth(id,i){
+ boltBySeat[id]=i
+ const p=s.p,f=patterns[i],owned=available(p,i)
+ const exit=()=>loft(id,i)
+ const note=tailorReason(p,s.players[id],i)
+ const items=[]
+ if(!note)items.push([owned?'Wear this set':'Buy and wear',()=>{
+   const reason=tailorReason(s.p,s.players[id],i)
+   if(reason){notice(reason);return}
+   sendAction(fabrics[i],id)
+   if(!guest)exit()
+ },'journey',owned?names[id]:f.price+' brass'])
+ items.push(['Back to loft',exit,'back'])
+ sheet('tryCloth',f.name,'<canvas class="swatch" width="256" height="102"></canvas><p class="tip">'+(note||names[id]+' · '+p.scrap+' brass')+'</p>',items,exit)
+ preview(panelRoot().querySelector('.swatch'),p,id,i,runeOf(p,id))
+}
+function cabin(exit){
+ let turn
+ sheet('cabin','Lio’s cabin',cabinBody(),[
+   ['Next',()=>turn(1),'journey'],['Previous',()=>turn(-1),'back'],['Back',exit,'exit']
+ ],exit)
+ turn=wheelhouse(panelRoot(),()=>s.p)
+}
 function pack(index=0){
  const id=menuSeat,p=s.p,a=s.players[id],rune=runeOf(p,id)
- const info=['Wide flares shatter chilled foes for extra damage.','Flares chill foes for 3 seconds. Follow with Ember to shatter.','Sword hits heal 1. Finish a combo to heal nearby allies for 4.'][rune]
+ const info=['Wide flares shatter chilled foes for extra damage.','Flares chill foes for 3 seconds. Follow with Ember to shatter.','Sword hits heal 1. Finish a combo to heal nearby allies for 4.','Direct flare hits drop an anchor. It draws in smaller foes and catches enemy bolts.'][rune]
  sheet('pack',party(s).length>1?names[id]+'’s pack':'Keeper’s pack','<p><em>'+p.scrap+' brass · '+p.herbs+' tidewort · '+p.fish+' fish</em></p><p>Blade '+p.arms+' · Coat '+p.coat+' · Lens '+p.glass+'<br>'+p.open.length+' / 9 caches found · '+p.kills+' foes felled'+(repaired(p,2)?'<br>Infusion · '+blends[teaOf(p,id)][0]:'')+(p.prism?'<br>Storm lens · Triple flare':'')+(p.gems&1?'<br>Sunstone · Stronger flasks':'')+(p.gems&2?'<br>Moonstone · Faster recharge':'')+'</p><p><em>'+runeNames[rune]+' charm</em> · '+info+'</p>',[
   ['Change charm',()=>{sendAction('cycle',id);if(!guest)pack(0)},'flare',runeNames[rune]],
   ['Brew a flask',()=>{if(a.vials>=maxHeal(p))notice('Flasks full');else if(!p.herbs)notice('Find tidewort first');else {sendAction('aid',id);if(!guest)pack(1)}},'heal',a.vials+' / '+maxHeal(p)],
@@ -572,6 +614,8 @@ function pack(index=0){
   ['Fishing log',catches,'fish',album(p)+' / 4'],
   ...(p.relics?[['Keepsakes',()=>relicMenu(id),'compass',worn(p,id)?.name]]:[]),
   ...(p.pip?[['Pip’s training',()=>companion(id),'heart',tricks[p.trick]]]:[]),
+  ...(p.won?[['Sail loft',()=>loft(id),'journey',patterns[fabric(p,id)].name]]:[]),
+  ['Lio’s cabin',()=>cabin(pack),'anchor',p.open.length+' / 9'],
   ['Back',resume,'back']
  ],resume,index)
 }
@@ -621,8 +665,10 @@ function ending(){
 function reunion(id){
  const lit=s.t-s.ceremony<29
  const body=s.p.lantern?'“We still light them every time a boat makes it back.”':'Lio holds a paper lantern out to you. The handle is a link from the old chain.<br><em>“One for Edda?”</em>'
- sheet('reunion','At the ferry','<p>'+body+'</p>',[
+ const picture=found(s.p,3)?'<p>Lio turns the little portrait over. <em>“You stood on tiptoe. Even with the box, I couldn’t catch you.”</em></p>':''
+ sheet('reunion','At the ferry',picture+'<p>'+body+'</p>',[
    ...(!lit?[['Release a lantern',()=>{sendAction('lantern',id);resume()},'flare']]:[]),
+   ['Lio’s cabin',()=>cabin(()=>reunion(id)),'anchor',s.p.open.length+' / 9'],
    ['Stay on the pier',resume,'back']
  ],resume)
 }
@@ -658,6 +704,13 @@ function events(list){
      const text=(e.complete?'All four species · +20 crew health! · ':e.gold?'Trophy · ':e.record?'New record · ':'')+label+' · '+e.length+' cm · +'+e.brass+' brass'
      if(!hud.message(s,view,{...e,text}))notice(text)
    }
+   else if(e.type==='find'){
+     save()
+     const f=finds[e.index],all=e.count===boxes.length
+     const text=f.name+' · +'+f.brass+' brass · '+(all?'9 / 9 · Anchor charm unlocked!':f.grant+' · Pack › Lio’s cabin')
+     if(!hud.message(s,view,{...e,text},5500))notice(text,5500)
+     audio.play(all?'win':'pick')
+   }
    else if(e.type==='treasure'){
      save();audio.play('win')
      const r=relics[e.index]
@@ -685,7 +738,7 @@ function events(list){
     save()
     if(e.first)seeEdda(e)
     else{notice('Echo defeated · Depth '+s.p.depth);audio.play('win')}
-   }else if(near||e.type==='bell')audio.play(({pin:'crystal3',lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
+   }else if(near||e.type==='bell')audio.play(({moored:'breaker',pin:'crystal3',lightning:'thunder',weave:'crystal2',crash:'hurt',perfect:'parry',thaw:'parry',breaker:'fish',snap:'thunder',lock:'block'})[e.type]||e.type,clamp(x,-1,1))
  }
 }
 function snapshot(){
@@ -708,7 +761,7 @@ function step(dt){
    const fx=s.events.splice(0)
    if(crew.role==='host'){
      // Any event that opens a menu must carry the progression it describes.
-     const ui=fx.some(e=>['forge','friend','lio','board','garden','dome','built','signal','win','prism','descent','treasure'].includes(e.type))
+     const ui=fx.some(e=>['forge','friend','lio','board','garden','dome','built','signal','win','prism','descent','treasure','find'].includes(e.type))
      crew.broadcast(ui?{...snapshot(),fx}:{fx},true)
    }
    events(fx)
@@ -736,7 +789,8 @@ function frame(time){
     if(!farewell){
       view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
       hud.update(s,view,crew.id,controls.mode,controls.slots)
-      if(panels.size){checkStock();panels.update(s,view,time)}
+      if(panels.size||screen&&crew.role!=='solo')checkStock()
+      if(panels.size)panels.update(s,view,time)
     }
     if(time-lastSave>2000){lastSave=time;save()}
    }else if(!view.init&&!farewell)view.frame(s,localIds(),dt,opt)
@@ -764,8 +818,8 @@ window['brinewake:status']=()=>{
  const a=s.players[crew.id],xy=b=>({x:Math.round(b.x),y:Math.round(b.y)})
  return {...info,splitScreen:view.split,stormLens:s.p.prism,seat:crew.id,objective:objective(s,a),west:s.p.west,east:s.p.east,chain:mooring(s)?xy(mooring(s)):null,
    fox:{...xy(s.fox),joined:!!s.p.pip,tricks:s.p.pip||0,active:s.p.follows?tricks[s.p.trick]:null},
-   clock:Math.round(s.t*100)/100,depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
-   players:party(s).map(b=>({...xy(b),seat:b.id,menu:panels.get(b.id)?.key,selected:panels.get(b.id)?.rows[panels.get(b.id).index].textContent,area:locationName(b),keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,course:b.boat?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
+   clock:Math.round(s.t*100)/100,finds:finds.filter((f,i)=>found(s.p,i)).map(f=>f.name),depth:s.p.depth,brass:s.p.scrap,rope:s.p.tow,crest:canHaul(s),lifeline:!!s.lifeline&&!!s.trial,works:projects.filter((w,i)=>repaired(s.p,i)).map(w=>w.name),
+   players:party(s).map(b=>({...xy(b),seat:b.id,menu:panels.get(b.id)?.key,selected:panels.get(b.id)?.rows[panels.get(b.id).index].textContent,area:locationName(b),outfit:patterns[fabric(s.p,b.id)].name,keepsake:worn(s.p,b.id)?.name,sailing:!!b.boat,course:b.boat?{name:course(s.p,b).name,...xy(course(s.p,b))}:undefined,guard:b.ward,charm:runeNames[runeOf(s.p,b.id)],hp:b.hp,lantern:Math.floor(b.mp),flasks:b.vials,
      readyToDash:!b.roll,down:!!b.down,interact:target(s,b)?.name,fishBite:b.fish?.time>b.fish?.wait})),
    storm:ray(s)?{charged:ray(s).charged,rods:spires.filter((c,i)=>!(ray(s).bits&1<<i)).map(xy),aim:ray(s).focus?xy(ray(s).focus):null}:undefined,
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,

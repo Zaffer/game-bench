@@ -1,3 +1,4 @@
+import {fabric,patterns} from './loom.js'
 // Brinewake sprite workshop. All geometry is drawn on a whole-pixel grid.
 // Poses are baked on demand. Left-handed facings reuse a reflected frame.
 // Two independent pools bound backing-store allocation to 14 MiB. Keep a
@@ -17,6 +18,7 @@ const cloths = [
   colors('133959 066773 0cbea4 5de89c f1ffad'),
   colors('753134 bb592a f6982b ffda41 fff7a0')
 ]
+const custom=patterns.map(p=>p.colours?colors(p.colours):null)
 const common = {
   '#':ink, k:black, n:navy, b:blue, m:mist, i:ice, w:white,
   r:rust, o:bronze, g:gold, y:lemon, d:deep, t:green, c:cyan, f:foam
@@ -56,7 +58,8 @@ function stamp(x,y,s,mirror=false) {
 const runeColors = [
   colors('af2f32 ff732c fff278'),
   colors('237aaa 43ebfb dffeff'),
-  colors('2a773c 73e65b deffa6')
+  colors('2a773c 73e65b deffa6'),
+  colors('642d9b c192ff fff9bf')
 ]
 function keeper({dir,phase,moving,swing,dash,player,dead,gear={},fishing}) {
   const {arms=0,coat=0,glass=0,rune=0}=gear
@@ -66,7 +69,8 @@ function keeper({dir,phase,moving,swing,dash,player,dead,gear={},fishing}) {
   const lean = dash ? 4 : swing ? r(sin(swing*PI)*3) : run ? 1 : 0
   const x = r(lean*side*.5)
   const y = dead ? -8 : dash ? -12 : -17 + (run?r(abs(gait)*2)-1:r(sin(phase)*.7))
-  const dyes = cloths[player%4], [a,h,l,s,p]=dyes
+  const sample=fabric(gear,player)
+  const dyes = custom[sample]||cloths[player%4], [a,h,l,s,p]=dyes
   Object.assign(palette,cloth(dyes))
   // Boots and split coat.
   for(let j=1;j>=-1;j-=2){
@@ -94,7 +98,7 @@ function keeper({dir,phase,moving,swing,dash,player,dead,gear={},fishing}) {
         if(i===10)rect(x+dx-w+1,dy,2*w-3,1,gold)
       }
     }
-    if(!front) stamp(x-4-r(side*.5+lift*.5),y+3-r(lift*.5),`...p
+    if(!front) stamp(x-4-r(side*.5+lift*.5),y+3-r(lift*.5),patterns[sample]?.clasp||`...p
 ..pyp
 .paaap
 ...y
@@ -335,7 +339,7 @@ export function drawActor(ctx,kind,x,y,t=0,opts={}) {
     : (floor(t*(kind==='skiff'?4:kind==='siren'?8:moving?18:6))&7)
   const swing=attack>0?Math.max(1,Math.min(11,r(12*attack))):0
   const {capacity,frames}=bigSprite(kind)?large:small
-  const kit=kind==='keeper'&&gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0) : 0
+  const kit=kind==='keeper'&&gear ? (gear.arms|0)+4*(gear.coat|0)+16*(gear.glass|0)+64*(gear.rune|0)+256*fabric(gear,player) : 0
   const key=[kind,dir,step,+moving,swing,+!!dash,kind==='keeper'?player:0,+!!dead,+!!elite,kit,+!!fishing].join('/')
   let frame=frames.get(key)
   if(!frame){

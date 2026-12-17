@@ -1,3 +1,5 @@
+import {drawFind} from './cabin.js'
+import {drawAnchors} from './anchor.js'
 import {rods,rodArt,stormSky,skyFlash} from './weather.js'
 import {drawRay} from './nacre.js'
 import {drawMoth,drawPrism,drawWatch} from './moths.js'
@@ -181,7 +183,7 @@ export class View{
  effect(e){
    if(e.type.startsWith('crystal'))this.fx.push({...e,type:'note',time:0,len:.6})
    if(['hurt','kill','parry','thunder'].includes(e.type)&&Math.abs(e.x-this.cx)<350)this.shake=e.type==='thunder'?5:2.4
-   const length={pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
+   const length={find:1.65,pin:.72,lightning:.41,signalHorn:1.65,canvas:.5,sever:.53,crash:.31,wake:.4,dash:.2,hit:.36,kill:.54,hurt:.48,parry:.6,burst:.27,heal:.5,pick:.6,cast:.25,swing:.17,bell:1.8,thunder:.7,revive:1,perfect:.62,breaker:.44,heart:1.15,catch:1.6,snap:.71,thaw:.57,block:.22,frost:.55}
    if(length[e.type])this.fx.push({...e,time:0,len:length[e.type]})
  }
  aim(a,x,y){
@@ -322,6 +324,7 @@ export class View{
       mark(g,x,y-14,t,'#8df5dc')
     }
    }
+   drawAnchors(g,s,L,T,oval,glow)
    drawSurf(g,s,L,T,glow)
    if(s.storm)rods(g,s,L,T,items,glow,oval)
    if(s.watch)drawWatch(g,s,L,T,team,items,glow,oval,mark)
@@ -553,15 +556,19 @@ export class View{
    for(const v of front)drawActor(g,'keeper',v.x,v.y,t,v.opts)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9
-    glow(g,x,y,19,b.side?['255,165,72','80,221,255','120,255,174'][b.rune]:'255,60,70',.88)
-    oval(g,x,y,4,b.side?['#ffd472','#73f4ff','#8fffbd'][b.rune]:'#ff6255',1)
+    glow(g,x,y,19,b.side?['255,165,72','80,221,255','120,255,174','192,139,255'][b.rune]:'255,60,70',.88)
+    oval(g,x,y,4,b.side?['#ffd472','#73f4ff','#8fffbd','#d496ff'][b.rune]:'#ff6255',1)
     oval(g,x,y,2,'#fffbd3',1)
    }
    for(const f of this.fx){
      const k=clamp(f.time/f.len,0,1),x=X(f),y=Z(f)-8
      f.time+=dt
      g.globalAlpha=1-k*k
-     if(f.type==='pin'){
+     if(f.type==='find'){
+       const u=y-23-round(14*Math.sin(Math.min(1,k*2)*1.57))
+       glow(g,x,u,22,'255,212,124')
+       drawFind(g,f.index,x,u,t)
+     }else if(f.type==='pin'){
        oval(g,x,y+8,8+44*k,'#fff3b8',Y,2)
        glow(g,x,y,30,'255,168,53',.52)
      }else if(f.type==='lightning'){

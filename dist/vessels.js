@@ -1,3 +1,4 @@
+import {patterns} from './loom.js'
 // Gullhaven cutters. Hull stations run from the squared stern to the rising
 // beak. Each section records its distance along the keel, half-beam, height
 // of the rail and distance along the waterline. The deck can heel while the
@@ -16,6 +17,7 @@ const [ink,deep,navy,slate,sky,ice,white]=tint('100f20 18182c 21304b 345172 5884
 const [rust,bronze,gold,lemon]=tint('572e36 9c4f32 e49b43 ffe486')
 const [sea,glow,foam]=tint('155263 2edbd0 b2fff3')
 const [oak,knot,bark,teak,cedar,honey,linen]=tint('2b1b32 502c38 834037 b46137 de8845 ffc46a fff0b6')
+const custom=patterns.map(p=>p.colours?tint(p.colours):null)
 const dyes=[
   tint('601c36 a82532 ef3931 ff743b ffc278'),
   tint('4a255c 7f358d c759c5 ff86dd ffd4ef'),
@@ -65,11 +67,11 @@ function rope([x,y],[u,v],drop,c){
     pixel(x+(u-x)*f,y+(v-y)*f+4*f*(1-f)*drop,c)
   }
 }
-function render(pixels,heading,step,id,move,boost,empty,fox){
+function render(pixels,heading,step,id,move,boost,empty,fox,fabric){
   data.fill(0)
   const a=heading*PI/16,dx=cos(a),dy=sin(a)
   const phase=step*PI/16,wind=phase*2
-  const [dark,shade,paint,bright,edge]=dyes[id]
+  const [dark,shade,paint,bright,edge]=custom[fabric]||dyes[id]
   Object.assign(key,{a:dark,h:shade,l:paint,s:bright,p:edge})
   const pitch=.035*cos(phase)+.031*move*sin(wind)+.095*boost
   const roll=.034*sin(phase)+.025*move*cos(wind)
@@ -355,6 +357,14 @@ ogggk
       }
     }
     const [a,b]=mark
+    if(fabric){
+      const patch=patterns[fabric].seal
+      for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+        if(i===0&&j===0)continue
+        stamp(a-7+i,b-7+j,shadows[fabric])
+      }
+      stamp(a-7,b-7,patch)
+    }else{
     // The beacon in the keeper's seal, stitched over the belly seam.
     stamp(a-7,b-7,`........h
 .......hah
@@ -388,6 +398,7 @@ ogggk
 ....yyyyyyyyy
 ...ww.......ww
 .ww..wwwwwww..ww`)
+    }
     if(boost){
       pixel(a,b-9,white)
       pixel(a,b-10,lemon)
@@ -491,6 +502,7 @@ ADDDDCA
 }
 // Recycle a fixed pool of 32 small canvases. A newly steered hull is ready
 // in the same frame and steady headings reuse the last painted wind pose.
+const shadows=patterns.map(p=>p.seal?.replace(/[a-zA-Z]/g,'a'))
 const frames=new Map()
 let img,pixels
 function bake(key,...args){
@@ -514,16 +526,16 @@ function bake(key,...args){
   frames.set(key,frame)
   return frame
 }
-export function drawSailboat(g,x,y,t,{id=0,face=0,move=0,boost=0,empty=false,fox=false}={}){
+export function drawSailboat(g,x,y,t,{id=0,face=0,move=0,boost=0,empty=false,fox=false,fabric=0}={}){
   // Convert the projected travel vector back to a bearing in the water.
   const dir=r(Math.atan2(sin(face),.56*cos(face))*16/PI)
   const flip=abs(dir)>8
   const heading=flip?(dir<0?-16:16)-dir:dir
   const step=floor(t*16+(id&3)*7)&31
   const wind=empty?0:min(4,max(0,r(move*4))),sprint=empty?0:min(4,max(0,r(boost*4)))
-  const crew=(id&3)*4+(empty?2:fox?1:0)
+  const crew=fabric*16+(id&3)*4+(empty?2:fox?1:0)
   const key=((((crew*5+wind)*5+sprint)*17+heading+8)*32+step)
-  const frame=frames.get(key)||bake(key,heading,step,id&3,wind*.25,sprint*.25,empty,fox)
+  const frame=frames.get(key)||bake(key,heading,step,id&3,wind*.25,sprint*.25,empty,fox,fabric)
   if(flip){
     g.save()
     g.translate(r(x),r(y))

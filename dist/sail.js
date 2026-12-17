@@ -1,3 +1,4 @@
+import {found} from './salvage.js'
 import {known} from './tokens.js'
 // Navigation in ground coordinates. Host and predicting guest use the same
 // inertial helm and shoreline. Only the host can exchange boat and shore.
@@ -80,6 +81,7 @@ export function makeWay(s,a,f){
  }
  event(s,'wake',a)
 }
+export const boostTime=p=>found(p,4)?1.32:1.64
 export function sail(s,a,i,dt){
  const dx=i.x||0,dy=i.y||0,throttle=Math.min(1,hypot(dx,dy))
  let dir=throttle?atan2(dy,dx):a.face
@@ -89,7 +91,7 @@ export function sail(s,a,i,dt){
    event(s,'signalHorn',a,{owner:a.id,face:angle(a,dest)})
  }
  if(i.dash&&!a.roll&&!i.hit){
-   a.boost=.64;a.roll=1.64
+   a.boost=.64;a.roll=boostTime(s.p)
    a.face=dir
    event(s,'canvas',a,{owner:a.id})
  }

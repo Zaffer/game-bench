@@ -1,3 +1,4 @@
+import {found} from './salvage.js'
 // A shared crew companion. Commands are actions that the host adjudicates.
 import {D,angle,move,walkable,features} from './world.js'
 export const den={x:-62,y:72}
@@ -40,7 +41,7 @@ export function trick(s,cmd,a){
    if(!p.fish||p.pip&4)return
    p.fish--;p.pip|=4;p.trick=2;p.follows=true;f.owner=a.id;f.home=false
    f.recover=0
-   praise(s,'Pip learned Rescue · One emergency flask every 45 seconds')
+   praise(s,'Pip learned Rescue · One emergency flask every '+(found(p,1)?30:45)+' seconds')
  }else if(cmd.startsWith('lesson')){
    const k=Number(cmd.slice(6))
    if(!Number.isInteger(k)||k<0||k>=3||!(p.pip&(1<<k)))return
@@ -109,7 +110,7 @@ export function updateFox(s,team,dt,damage,healMax){
    if(need){
     if(chase(s,need,dt,21,172)){
       need.hp=Math.min(healMax,need.hp+50);need.down=0;need.inv=1.4
-      f.recover=45
+      f.recover=found(p,1)?30:45
       event(s,'heal',need);praise(s,'Pip brought a spare flask!')
     }
     return
@@ -120,7 +121,7 @@ export function updateFox(s,team,dt,damage,healMax){
      const m=s.mobs.find(b=>b.id===f.mark)
      if(m&&m.hp>0&&D(lead,m)<130){
        if(chase(s,m,dt,27,244)){
-         f.attack=.32;f.cool=3.2;f.mark=0;f.heel=.5
+         f.attack=.32;f.cool=found(p,1)?2.2:3.2;f.mark=0;f.heel=.5
          event(s,'yip',f)
          damage(s,m,22,angle(f,m),130)
          if(!['warden','siren','maw','ray'].includes(m.kind)){m.state='stun';m.timer=.76}
@@ -132,7 +133,7 @@ export function updateFox(s,team,dt,damage,healMax){
      const herb=features.find(o=>o.type==='herb'&&D(o,lead)<102&&!(p.picked[o.id]>t))
      if(herb){
        if(chase(s,herb,dt,17,156)){
-         p.herbs++;p.picked[herb.id]=t+150;f.cool=2.6;f.heel=1
+         p.herbs++;p.picked[herb.id]=t+150;f.cool=found(p,1)?1.6:2.6;f.heel=1
          event(s,'pick',f)
          event(s,'message',f,{text:'Pip found tidewort · +1'})
        }

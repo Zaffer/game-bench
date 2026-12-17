@@ -1,3 +1,4 @@
+import {patterns,fabric} from './loom.js'
 // All water effects use the shared simulation clock. Wake samples are local
 // to the camera so reconnecting or joining at sea costs no network traffic.
 import {Y,clamp,D,coast} from './world.js'
@@ -6,6 +7,7 @@ import {drawSailboat} from './vessels.js'
 const {round,sin,cos,atan2,PI,abs,floor}=Math
 function trail(g,s,b,view){
  const {t}=s,L=view.left,T=view.top
+ const mist=patterns[fabric(s.p,b.id)]?.mist
  const track=view.wakes[b.id]??=[]
  const last=track[track.length-1]
  if(last&&(last.age>t||D(last,b)>48))track.length=0
@@ -24,7 +26,7 @@ function trail(g,s,b,view){
      g.fillStyle=fast?'#89f7ff59':'#50ced476'
      g.fillRect(u-2,v-1,8,3)
      if(abs(i)===3||!i){
-       g.fillStyle=fast?'#ddffff':'#adf6ed'
+       g.fillStyle=fast?(mist||'#ddffff'):'#adf6ed'
        g.fillRect(u,v,round(2+3*(1-k)),1+(k<.25?1:0))
      }
    }
@@ -53,7 +55,7 @@ function spill(g,x,y,t,b){
 export function drawBoat(g,s,b,x,y,oval){
  oval(g,x+3,y+3,32,'#041c3299',.39)
  const face=atan2(sin(b.face)*Y,cos(b.face))
- drawSailboat(g,x,y,s.t,{id:b.id||0,face,move:b.move||0,boost:b.boost?1:0,empty:b.empty,
+ drawSailboat(g,x,y,s.t,{id:b.id||0,fabric:fabric(s.p,b.id||0),face,move:b.move||0,boost:b.boost?1:0,empty:b.empty,
     fox:!b.empty&&s.p.follows&&s.fox.owner===b.id})
  if(b.move>.06)spill(g,x,y,s.t,b)
 }

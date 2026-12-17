@@ -221,6 +221,11 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
    await walk(features[21],48)
    await combat(()=>!nearest())
    await interact(features[21])
+   if(sightsee){
+     await interact(features[11])
+     report('cabin '+watch().finds.length)
+     if(watch().finds.length!==9)throw Error('Missed a cache '+JSON.stringify(watch().finds))
+   }
    if(rope&&watch().rope<3){
      await walk(capstan,48)
      await combat(()=>!nearest())

@@ -1,3 +1,6 @@
+import {outfit,fabrics} from './loom.js'
+import {hasAnchor,found,salvage} from './salvage.js'
+import {dropAnchor,anchorStep,caught} from './anchor.js'
 import {stormStep,closeStorm,tempestTask,tempestWay,atCrown,wakeStorm} from './tempest.js'
 import {watchTask,watchWay,watchPrompt,stargaze,refocus,watchStep} from './watch.js'
 import {reefGoal,reefTarget,callPups,reefStep} from './sanctuary.js'
@@ -19,11 +22,11 @@ export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
 export const tones=[1,3,2,3]
 export function fresh(){
- return {version:1,relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
+ return {version:1,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
   works:0,tow:0,tea:{},scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
-export const runeNames=['Ember','Rime','Briar']
+export const runeNames=['Ember','Rime','Briar','Anchor']
 export const runeOf=(p,id)=>id?p.charms?.[id]??0:p.rune
 export const maxHP=p=>100+20*p.coat+(album(p)===4?20:0)
 export const maxHeal=p=>3+p.coat
@@ -211,6 +214,7 @@ export function action(s,a,cmd){
    if(h)setCourse(s,a,h)
    return
  }
+ if(fabrics.includes(cmd)){outfit(s,a,cmd);return}
  if(workCommands.includes(cmd)){improve(s,a,cmd);return}
  if(cmd==='lantern'){
   if(!p.won||D(a,lio)>66||s.t-s.ceremony<29)return
@@ -228,7 +232,7 @@ export function action(s,a,cmd){
   return
  }
  if(cmd==='cycle'){
-   const next=(runeOf(p,a.id)+1)%3
+   const next=(runeOf(p,a.id)+1)%(hasAnchor(p)?4:3)
    if(!a.id)p.rune=next
    else (p.charms??={})[a.id]=next
    emit(s,'craft',a);return
@@ -284,7 +288,7 @@ export function action(s,a,cmd){
    a.fish=null;break
  }
  case 'chest':
-   p.open.push(f.id);p.scrap+=4;emit(s,'pick',a);msg(s,a,'Ferry salvage  ·  +4 brass');break
+   salvage(s,a,f);break
  case 'herb':
    p.herbs++;p.picked[f.id]=s.t+150;emit(s,'pick',a);msg(s,a,'Tidewort  ·  Brew a flask in your pack');break
  case 'capstan':pull(s,a);break
@@ -540,7 +544,7 @@ function playerStep(s,a,i,dt){
    if(f.time>f.wait+1.3){a.fish=null;msg(s,a,'It got away…')}
  }
  if(i.heal&&a.vials&&!a.drink&&a.hp<maxHP(p)){
-   a.hp=Math.min(maxHP(p),a.hp+52+(p.gems&1?10:0));a.vials--;a.drink=healTime;emit(s,'heal',a)
+   a.hp=Math.min(maxHP(p),a.hp+52+(p.gems&1?10:0)+(found(p,6)?6:0));a.vials--;a.drink=found(p,2)?.42:healTime;emit(s,'heal',a)
    if(wears(p,a.id,'lagoon')&&!s.preview){
      for(const b of party(s))if(!b.down&&D(b,a)<155){
        protect(p,b,Math.max(20,b.ward))
@@ -598,6 +602,7 @@ function playerStep(s,a,i,dt){
   const m=nearest(s,a,240)
   a.face=i.aim??(m?angle(a,m):a.face)
   fire(s,a,a.face,252,28+8*p.glass,true)
+  if(runeOf(p,a.id)===3)s.bolts[s.bolts.length-1].anchor=true
   if(!a.flaring)s.bolts[s.bolts.length-1].tune=true
   a.flaring=true
   if(p.prism){
@@ -857,6 +862,7 @@ function projectiles(s,team,dt){
     if(b.tune&&attackChime(s,b,21)){b.time=0;continue}
     for(const m of s.mobs){
      if(!active(s,m)||m.hp<=0||m.state==='submerge'||D(b,m)>radius(m)+6)continue
+     if(b.anchor)dropAnchor(s,b)
      emit(s,'burst',b)
      for(const n of s.mobs)if(active(s,n)&&D(b,n)<(b.rune===0?55:31)){
       const bonus=b.rune===0?thaw(s,n,b.source):0
@@ -866,6 +872,7 @@ function projectiles(s,team,dt){
      b.time=0;break
     }
    }else{
+    if(caught(s,b)){b.time=0;continue}
     if(s.west>=2&&s.fires.some(id=>D(features[id],b)<53)){
       emit(s,'block',b);b.time=0;continue
     }
@@ -924,6 +931,7 @@ export function tick(s,inputs,dt){
      move(a,dx,dy,p.tide);move(b,-dx,-dy,p.tide)
    }
  }
+ anchorStep(s,dt,active)
  projectiles(s,onFoot,dt)
  undertow(s,team,dt,hurt,emit)
  if(p.won)reefStep(s,team,dt)

@@ -80,6 +80,10 @@ export class Panels{
    if(!p)return
    if(k==='up'||k==='down')this.select(p,p.index+(k==='up'?-1:1))
    if(k==='left'||k==='right'){
+     if(p.key==='cabin'&&p.details.scrollHeight<=p.details.clientHeight+1){
+       p.el.querySelector('.book').turn(k==='left'?-1:1)
+       return
+     }
      const d=p.details
      if(d.scrollHeight>d.clientHeight+1)d.scrollTop+=(k==='right'?1:-1)*d.clientHeight*.78
      else this.select(p,p.index+(k==='left'?-1:1))

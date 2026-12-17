@@ -1,3 +1,5 @@
+import {available,patterns} from './loom.js'
+import {hasAnchor} from './salvage.js'
 import {relics,known} from './tokens.js'
 import {readBeams} from './mine.js'
 import {fresh} from './sim.js'
@@ -32,6 +34,11 @@ export function restoreProgress(raw){
       p.equipped[i]=known(p,chosen)?chosen:relics.findIndex((r,k)=>known(p,k))
     }
   }
+  p.cloth=count(raw.cloth,31)&30
+  for(let id=0;id<4;id++){
+    const choice=count(raw.dress?.[id],patterns.length-1)
+    if(available(p,choice))p.dress[id]=choice
+  }
   p.east=p.west=true
  }else p.depth=0
  p.tide=Number(p.east)+Number(p.west)
@@ -41,18 +48,19 @@ export function restoreProgress(raw){
  p.trick=count(raw.trick,2)
  if(!(p.pip&(1<<p.trick)))p.trick=0
  p.follows=!!p.pip&&raw.follows===true
- p.rune=count(raw.rune,2)
  p.works=count(raw.works,7)
  for(let i=0;i<4;i++)p.guards[i]=count(raw.guards?.[i],32)
  p.tow=count(raw.tow,3)
  for(let i=0;i<4;i++)if(count(raw.tea?.[i],2))p.tea[i]=raw.tea[i]
  p.charms={}
- for(let i=1;i<4;i++)p.charms[i]=count(raw.charms?.[i],2)
  for(const f of features){
   if(f.type==='chest'&&owns(raw.open,f.id))p.open.push(f.id)
   const expiry=raw.picked?.[f.id]
   if(f.type==='herb'&&Number.isFinite(expiry)&&expiry>p.time&&expiry<=p.time+151)p.picked[f.id]=expiry
  }
+ const last=hasAnchor(p)?3:2
+ p.rune=count(raw.rune,last)
+ for(let i=1;i<4;i++)p.charms[i]=count(raw.charms?.[i],last)
  for(let i=1;i<islands.length;i++)if(owns(raw.visited,i))p.visited.push(i)
  for(const fish of species){
   const length=count(raw.records?.[fish.id],fish.high)

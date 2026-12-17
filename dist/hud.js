@@ -1,5 +1,7 @@
+import {found} from './salvage.js'
+import {ore} from './world.js'
 import {atCrown,tempestTask} from './tempest.js'
-import {ports,course,outer,locationName} from './sail.js'
+import {boostTime,ports,course,outer,locationName} from './sail.js'
 import {Y,D,features,routes,islands,region,below} from './world.js'
 import {target,objective,waypoint,party,colors,names,maxHP,tones,mooring} from './sim.js'
 import {icon} from './icons.js'
@@ -49,7 +51,7 @@ export class Hud{
    }
    this.set('.roster',team.map(b=>{
      const pane=panelFor(b)
-     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.boat?b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+(b.boat?Math.round(100-(b.roll||0)*100/1.64):Math.min(100,Math.ceil(b.hp/maxHP(p)*100)))+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
+     return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+(b.boat?b.boost?'Full sail':b.roll?'Tacking':'Boost ready':b.down?'Down':Math.ceil(b.hp)+' / '+maxHP(p))+'</span></div><div class="bar"><i style="width:'+(b.boat?Math.round(100-(b.roll||0)*100/boostTime(p)):Math.min(100,Math.ceil(b.hp/maxHP(p)*100)))+'%"></i></div><div class="bar mp"><i style="width:'+Math.round(b.mp)+'%"></i></div></div><div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
    }).join(''))
    const local=view.split?team.filter(panelFor):[a]
    const pin=mooring(s)
@@ -180,7 +182,7 @@ function chartArt(p){
   if(i===9)art+=text(x,y+16,'Cave','#8cfff3',14)
   if(i===0)art+=text(x+33,y+10,'Forge','#ffd38d',14)+text(x,y+43,'Pier','#aee7e1',14)
  }
- for(let f of features)if(f.type==='chest'&&!p.open.includes(f.id)&&p.visited.includes(region(f.x,f.y))){
+ for(let f of features)if(f.type==='chest'&&!p.open.includes(f.id)&&(found(p,7)||p.visited.includes(region(f.x,f.y)))){
    const [x,y]=point(f.x,f.y)
    art+='<rect x="'+(x-4)+'" y="'+(y-4)+'" width="8" height="8" stroke="#031225" stroke-width="2" fill="#ffc471"/>'
  }
@@ -198,6 +200,11 @@ export function chart(s,id=0,south=false){
    for(let [u,v,r,name] of islands.slice(13,18)){
      const [x,y]=point(u,v)
      cave+='<ellipse cx="'+x+'" cy="'+y+'" rx="78" ry="36" fill="#32294a" stroke="#8965aa"/><text x="'+x+'" y="'+(y-9)+'" fill="#ffe8c0" text-anchor="middle" font-size="18">'+name+'</text>'
+   }
+   if(found(s.p,5))for(const [i,f] of ore.entries()){
+     if(s.p.gems&1<<i)continue
+     const [x,y]=point(f.x,f.y)
+     cave+='<path transform="translate('+x+' '+y+')" d="M0 -10L7 0L0 10L-7 0Z" fill="'+(i?'#bfeeff':'#ffcd6f')+'" stroke="#220b35" stroke-width="2"/>'
    }
    for(let a of party(s))if(below(a)){
      const [x,y]=point(a.x,a.y)
