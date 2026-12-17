@@ -635,9 +635,12 @@ function separate(s,team,onFoot,dt,only){
    for(const a of onFoot){
      if(only&&a!==only)continue
      if(a.down||a.dash||Math.abs(a.x-m.x)>40)continue
-     const r=radius(m)+8,d=D(a,m)
+     // A firm shoulder keeps a running keeper at sword's length even
+     // against the Angler's pull. The dash still passes right through.
+     const heavy=m.kind==='maw'||m.kind==='warden'
+     const r=radius(m)+(heavy?15:8),d=D(a,m)
      if(d>=r)continue
-     const t=angle(m,a),push=Math.min(125*dt,r-d)
+     const t=angle(m,a),push=Math.min((heavy?280:125)*dt,r-d)
      const fraction=m.kind==='ray'||singing(m)?1:m.kind==='warden'||m.kind==='maw'||m.kind==='siren'?.96:.48
      move(a,Math.cos(t)*push*fraction,Math.sin(t)*push*fraction,s.p.tide)
      if(!only)move(m,-Math.cos(t)*push*(1-fraction),-Math.sin(t)*push*(1-fraction),s.p.tide,6)
@@ -792,7 +795,7 @@ function playerStep(s,a,i,dt){
    a.combo=a.chain?a.combo%3+1:1;a.swing=.23;a.delay=a.combo===3?.42:.274;a.chain=.83;a.struck=false
    const pin=mooring(s)
    if(pin&&i.aim==null&&reachesPin(a,pin,a.combo===3))a.face=angle(a,pin)
-   if(m&&!m.locked&&D(a,m)>30&&D(a,m)<63+radius(m)&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
+   if(m&&!m.locked&&D(a,m)>Math.max(30,radius(m)+17)&&D(a,m)<63+radius(m)&&Math.cos(angle(a,m)-a.face)>.5)move(a,Math.cos(a.face)*6,Math.sin(a.face)*6,p.tide)
  }
  const speed=115*(a.swing?.78:1)*(a.haste?1.3:1)
  a.move=len

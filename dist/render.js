@@ -3,9 +3,9 @@ import {guardArc,ripple} from './resonance.js'
 import {drawHome} from './hearth.js'
 import {drawReel} from './reel.js'
 import {banks,skylight,stepDust,backwash} from './breeze.js'
-import {pipework,equipment,cinders} from './steam.js'
+import {pipework,equipment,cinders,mountYard} from './steam.js'
 import {glade} from './world.js'
-import {gladeFloor,gladeObject,petals} from './plum.js'
+import {gladeFloor,gladeObject,petals,mountGlade} from './plum.js'
 import {harmonics,voice,singing} from './verse.js'
 import {irrigation,plotObject,shell,blossom} from './sluices.js'
 import {gearwork,dialArt,orbit,starfall,stardust} from './celestial.js'
@@ -41,6 +41,18 @@ import {terrain,forecast} from './terrain.js'
 import {chest} from './salvage.js'
 
 const sheets=[]
+// Both islands can enter the edge of the camera while fighting at
+// the Court. The normal draw path is also a no-worker fallback.
+if(typeof Worker==='function'&&typeof OffscreenCanvas==='function'){
+ try{
+   const art=new Worker('./narrows.js',{type:'module',name:'brinewake:narrows'})
+   art.onmessage=({data:[floor,tree,forge]})=>{
+     mountGlade(floor,tree)
+     mountYard(forge)
+   }
+   art.onerror=()=>art.terminate()
+ }catch{}
+}
 // Drawing even a tiny piece of a compressed sheet can stall the first
 // interactive frame. Decode off-thread, then size the harbour in idle time.
 async function prepare(index,file){
@@ -771,7 +783,9 @@ export class View{
       const h=b.size||(large?65:36),r=b.size?Math.max(b.r,b.size*.45):large?37:17
       return (b.y-p.y)*Y<h+4&&Math.abs(p.x-b.x)<r+6
     })
-    if(hidden)front.push({x,y,opts:{...pose,outline:colors[p.id]}})
+    const melee=keeper&&!s.finale&&s.mobs.some(m=>m.state!=='idle'&&m.state!=='submerge'&&m.hp>0&&
+      Math.abs(p.x-m.x)<(m.kind==='maw'||m.kind==='warden'?50:29)&&Math.abs(m.y-p.y)<74)
+    if(hidden||melee)front.push({x,y,opts:{...pose,outline:colors[p.id]},melee})
     else if(k==='moth')drawMoth(g,p,x,y,t,glow)
     else drawActor(g,k,x,y-hop,t,pose)
     if(keeper)glint(g,p,x,y,face,glow)
@@ -791,7 +805,7 @@ export class View{
     }
    }
    if(below(a))drawCave(g,s,L,T,t,team,glow,oval,Y,local)
-   for(const v of front)drawActor(g,'keeper',v.x,v.y,t,v.opts)
+   for(const v of front)if(!v.melee)drawActor(g,'keeper',v.x,v.y,t,v.opts)
    for(const b of s.bolts){
     const x=X(b),y=Z(b)-9
     if(!b.side&&b.returned){
@@ -974,6 +988,9 @@ export class View{
    for(const m of s.mobs)if(m.kind==='crab'&&m.state!=='idle'&&visible(m,60)&&team.some(b=>D(b,m)<58)){
      guardArc(g,m,X(m),Z(m),true)
    }
+   // The front of a spell can hide a hood and a winding arm for the
+   // whole counter window. Keep the keeper legible inside a crowded hit.
+   for(const v of front)if(v.melee)drawActor(g,'keeper',v.x,v.y,t,v.opts)
    for(const f of this.fx)if(f.type==='hit'&&f.n){
      const k=clamp((f.time-dt)/f.len,0,1)
      g.globalAlpha=Math.min(1,(1-k)*2.3)

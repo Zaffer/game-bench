@@ -5,6 +5,7 @@ import {gold,cone,reach,fighter} from './fencing.js'
 const {PI,sin,cos,floor,round,abs,sqrt,hypot,atan2}=Math
 const tau=PI*2,ink='#1c1728',warm='#ffd578',snow='#fff6d5',sea='#89fff5'
 function surface(w,h){
+ if(typeof document==='undefined')return new OffscreenCanvas(w,h).getContext('2d')
  const c=document.createElement('canvas');c.width=w;c.height=h
  return c.getContext('2d')
 }
@@ -141,6 +142,11 @@ function stonework(){
  return g.canvas
 }
 let plum,yard
+export function paintGlade(){return [stonework(),drawTree()]}
+export function mountGlade(floor,tree){
+ yard=floor
+ plum=tree
+}
 export function gladeFloor(g,s,L,T,glow,oval){
  const x=round(glade.x-L),y=round(glade.y*Y-T)
  g.drawImage(yard??=stonework(),x-182,y-103)

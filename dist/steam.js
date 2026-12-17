@@ -8,8 +8,8 @@ const pipes=[
  [[-619,-1309],[-619,-1216],[-592,-1197],[-568,-1156],[-535,-1123],[-495,-1123]],
  [[-556,-1326],[-512,-1326],[-471,-1285],[-443,-1285],[-443,-1248]]
 ]
-function yard(){
- const canvas=document.createElement('canvas')
+export function yard(){
+ const canvas=typeof document==='undefined'?new OffscreenCanvas(486,275):document.createElement('canvas')
  canvas.width=486;canvas.height=275
  const g=canvas.getContext('2d'),rand=rng(8555)
  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(round(x),round(y),w,h)}
@@ -158,6 +158,7 @@ function grate(g,x,y,b,i,done,t,glow,oval){
  }
 }
 let court
+export function mountYard(image){court=image}
 export function pipework(g,s,L,T,glow,oval){
  const x=round(worksYard.x-L),y=round(worksYard.y*Y-T)
  g.drawImage(court??=yard(),x-243,y-137)

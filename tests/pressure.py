@@ -54,7 +54,7 @@ p.evaluate("""()=>{
 }""")
 for k in ['k','Slash','j','Period']:p.keyboard.down(k)
 for i in range(9):
- snap(p,'crowded'+str(i),120)
+ snap(p,(sys.argv[1] if len(sys.argv)>1 else 'crowded')+str(i),120)
 for k in ['k','Slash','j','Period']:p.keyboard.up(k)
 assert p.evaluate("testing.s.players.every(a=>a.zone===17)&&testing.s.angler")
 assert not errors,errors
