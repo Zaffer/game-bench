@@ -4,7 +4,7 @@ p.keyboard.press('Enter')
 p.keyboard.press('Enter',delay=680)
 p.evaluate("Object.assign(testing.s.p,{fish:1,works:1})")
 p.keyboard.press('i')
-p.locator('#modal button').nth(2).click()
+p.locator('.personal nav button').nth(2).click()
 p.keyboard.press('Escape')
 def status():
  return p.evaluate("()=>({fish:testing.s.p.fish,ward:testing.s.players.filter(Boolean).map(b=>b.ward)})")

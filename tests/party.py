@@ -30,7 +30,7 @@ for i,g in enumerate(seats):
   g.keyboard.press('o' if g==p else 'i')
   g.keyboard.press('Enter')
   g.wait_for_timeout(300)
-  g.keyboard.press('Escape')
+  g.keyboard.press('Comma' if g==p else 'Escape')
  if g==p and args.split:
   p.keyboard.press('Escape')
   p.locator('#modal').get_by_text('Play together',exact=True).click()

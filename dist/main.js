@@ -133,10 +133,9 @@ const panels=new Panels(controls,(id,fn)=>{
  try{return fn()}finally{activePanel=previous;menuSeat=prevSeat}
 })
 function field(id,fn){
- const ids=localIds()
- if(!screen&&ids.length>1&&(opt.split||view.split||panels.size||ids.some(i=>i!==id&&unsafe(s,s.players[i])))){
-   return panels.run(id,fn)
- }
+ // The same shortcut has the same owner regardless of distance to
+ // friends or enemies. Use Pause for the shared version of the chart.
+ if(!screen&&localIds().length>1)return panels.run(id,fn)
  menuSeat=id
  return fn()
 }
@@ -488,7 +487,7 @@ function together(){
  const exit=playing?pause:title
  let items=[]
  if(!guest){
-  if(controls.slots.second==null)items.push(['Two on keyboard',()=>{
+  if(controls.slots.second==null&&(!playing||party(s).length<4))items.push(['Two on keyboard',()=>{
     if(!playing)begin()
     resume();controls.api.join('second')
   },'crew'])
@@ -499,7 +498,7 @@ function together(){
   },'exit'])
  }
  items.push(['Online crew',()=>crew.open(),'anchor'],['Back',exit,'back'])
- sheet('together','Play Together','<p><em>On the couch</em> · Join in the field with Start on another controller, or hold Enter on a keyboard.</p><p>P2 · '+binds.second.move+' to move, '+binds.second.hit+' to strike, '+binds.second.flare+' to flare, '+binds.second.dash+' to dash, '+binds.second.use+' to interact and '+binds.second.heal+' to heal. Pack on '+binds.second.pack+', chart on '+binds.second.map+'. When the view splits, menus stay on your side. Use movement to browse, interact to choose and dash to go back.</p><p><em>Online</em> · Up to four keepers share the host’s world and progress.</p>',items,exit)
+ sheet('together','Play Together','<p><em>Couch</em> · Join with Start on another controller or hold Enter.</p><p>P2 · '+binds.second.move+' to move, '+binds.second.hit+' to strike, '+binds.second.flare+' to flare, '+binds.second.dash+' to dash, '+binds.second.use+' to interact and '+binds.second.heal+' to heal. Pack on '+binds.second.pack+', chart on '+binds.second.map+'.</p><p>Live menus · Move to browse, interact to select, dash to close. <em>Pause</em> shares the chart.</p><p><em>Online</em> · Up to four share the host’s world and progress.</p>',items,exit)
 }
 function sendAction(cmd,id=crew.id){
  if(guest)crew.send(0,{cmd,receipt:++receipt})
@@ -914,7 +913,6 @@ function frame(time){
      const canvas=$('#horn')
      if(canvas)horn(canvas,time,drawFerry)
    }
-   view.isolate=opt.split||panels.size>0||!!s.cup&&localIds().some(i=>racing(s.players[i]))
    const freeze=(screen||crew.visible)&&crew.role==='solo'
    if(!freeze){
     acc+=dt
@@ -923,6 +921,7 @@ function frame(time){
      if(screen&&crew.role==='solo'){acc=0;break}
     }
     if(!farewell){
+      view.isolate=opt.split||panels.size>0||!!s.cup&&localIds().some(i=>racing(s.players[i]))
       view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
       if(controls.mode==='touch')controls.helm(s.players[crew.id],startLine(s.cup,crew.id))
       hud.update(s,view,crew.id,controls.mode,controls.slots)

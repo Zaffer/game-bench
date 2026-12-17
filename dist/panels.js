@@ -55,11 +55,14 @@ export class Panels{
    this.controls.release(id)
    const scroll=p.key===key?p.details.scrollTop:0
    p.key=key;p.items=items;p.back=back
-   p.el.innerHTML='<div class="sheet '+key+'"><div class="badgeLine"><strong>P'+(id+1)+' · '+names[id]+'</strong><span></span><button class="fold" aria-label="Back">×</button></div><div class="details"><h2>'+heading+'</h2>'+body+'</div><nav>'+rows(items)+'</nav><div class="keyLine"></div></div>'
+   p.el.innerHTML='<div class="sheet '+key+'"><div class="badgeLine"><strong>P'+(id+1)+' · '+names[id]+'</strong><small></small><span></span><button class="fold" aria-label="Back">×</button></div><div class="details"><h2>'+heading+'</h2>'+body+'</div><nav>'+rows(items)+'</nav><div class="keyLine"></div></div>'
    p.rows=[...p.el.querySelectorAll('.row')]
    p.details=p.el.querySelector('.details')
    p.details.scrollTop=scroll
    p.health=p.el.querySelector('.badgeLine span')
+   p.counter=p.el.querySelector('.badgeLine small')
+   p.nav=p.el.querySelector('nav')
+   p.box=null
    p.caption=p.el.querySelector('.keyLine')
    this.select(p,index,false)
    return p.el
@@ -97,7 +100,7 @@ export class Panels{
    for(const [id,p] of this.opened){
      const f=view.frames?.[id],a=s.players[id]
      if(!f||!a||a.down){this.close(id);continue}
-     const box=[f.x,f.y,f.w,f.h].join('/')
+     const box=[f.x,f.y,f.w,f.h,innerWidth,innerHeight].join('/')
      if(p.box!==box){
        p.box=box
        Object.assign(p.el.style,{left:f.x+'%',top:f.y+'%',width:f.w+'%',height:f.h+'%'})
@@ -109,6 +112,9 @@ export class Panels{
        p.health.textContent=status
        p.health.classList.toggle('danger',!!danger)
      }
+     const top=p.nav.scrollTop>1,bottom=p.nav.scrollHeight-p.nav.clientHeight-p.nav.scrollTop>1
+     const count=top||bottom?(top?'↑ ':'')+(p.index+1)+' / '+p.items.length+(bottom?' ↓':''):''
+     if(p.counter.textContent!==count)p.counter.textContent=count
      const mode=id===0?this.controls.mode:this.controls.slots.second===id?'second':'pad'
      const b=binds[mode]
      const pad=mode==='pad'

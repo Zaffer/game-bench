@@ -11,6 +11,8 @@ def hook(route):
      visited:Array.from({length:23},(_,i)=>i),relics:31,cloth:30,cups:3,dress:[6,0,0,0],equipped:{0:3},kills:1245})
    s.podium={results:[0,4,1,2,3].map((id,i)=>({id,time:57+i,cores:15+i})),hard:true,ids:[0,1,2,3]}
    const actions={pause,settings,reset,help:()=>help(pause),keyboard:()=>remap('keyboard',pause),pad:()=>remap('pad',pause),
+     couch:()=>{const stored=controls.slots;controls.slots={pad0:0,pad1:1,pad2:2,pad3:3};together();controls.slots=stored},
+     shared:()=>{const stored=controls.slots;controls.slots={second:1};map();controls.slots=stored},
      together,cup:()=>cupMenu(0),podium:()=>podium(0),map,south:()=>map(true),courses:()=>courses(0),passages:()=>passages(0),
      works:()=>works(0),dome:()=>observatory(0),glass:()=>greenhouse(0),journal,fox:()=>companion(0),catches,
      relics:()=>relicMenu(0),loft:()=>loft(0),cloth:()=>tryCloth(0,6),cabin:()=>cabin(pack),pack,

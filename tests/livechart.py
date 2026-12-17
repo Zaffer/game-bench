@@ -33,7 +33,7 @@ p.evaluate('testing.opt.split=false;Object.assign(testing.s.players[1],{x:0,y:23
 p.wait_for_function("!testing.view.split")
 for w,h in [(1280,720),(390,844),(844,390),(667,375),(2560,1080),(1024,768)]:
  p.set_viewport_size(dict(width=w,height=h))
- key('m')
+ key('Escape');p.locator('#modal').get_by_text('Sea chart',exact=True).click()
  snap(p,'chartend'+str(w),140)
  sheet=p.locator('#modal .map')
  print(w,sheet.evaluate('el=>[el.scrollHeight,el.clientHeight,el.scrollTop]'))

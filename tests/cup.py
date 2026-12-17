@@ -42,7 +42,10 @@ def prepare(p):
  tap(p,'Enter')
  p.wait_for_timeout(700)
 def join(p,label):
- tap(p,'KeyM')
+ if opt.couch and p==people[0]:
+  tap(p,'Escape')
+  choose(p,'Sea chart')
+ else:tap(p,'KeyM')
  choose(p,'Lantern Cup')
  if label!='Join the race':step('menu')
  choose(p,label)

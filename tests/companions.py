@@ -8,7 +8,7 @@ for w,h in [(1280,720),(390,844),(844,390)]:
  p.wait_for_function('window["brinewake:status"]().players[0].interact==="Befriend Pip"',timeout=2000)
  p.keyboard.up('a');p.keyboard.up('s')
  p.keyboard.press('e')
- p.wait_for_function('window["brinewake:status"]().screen==="fox"')
+ p.wait_for_function('window["brinewake:status"]().screen==="fox"||window["brinewake:status"]().players[0].menu==="fox"')
  snap(p,'pip'+str(w))
  p.keyboard.press('Escape')
  p.keyboard.down('s')
