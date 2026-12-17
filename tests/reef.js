@@ -34,6 +34,9 @@ for(let crew=1;crew<=4;crew++){
      if(pup.trust<1)go(friend,pup,44)
      step(1.6,[])
      assert.equal(pup.trust,1)
+     if(!pup.happy&&s.beach.pups.every(b=>b.happy||b.lead!=null)){
+       for(const c of s.players)assert.ok(objective(s,c).includes('south shore'))
+     }
      if(!pup.happy)go(s.players[pup.lead],mother,61)
      step(1.8,[])
    }

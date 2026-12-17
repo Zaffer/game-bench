@@ -119,6 +119,27 @@ function mark(g,x,y,t,color){
  diamond(g,x,y-1,color)
  g.fillStyle='#603924';g.fillRect(x-1,y-2,3,3)
 }
+// The stone sits in the hollow left by a split geode. Keep the hollow
+// on the ground after taking it, in line with the collision footprint.
+function geode(g,x,y,t,moon,taken){
+ sprite(g,21,x,y+3,33)
+ oval(g,x,y-15,10,'#1c1537',.35)
+ oval(g,x,y-15,10,'#c99adc',.35,1)
+ if(taken)return
+ const rgb=moon?'75,221,252':'255,166,36'
+ const top=moon?'#a9ffff':'#ffeb95',shade=moon?'#4294d6':'#df5925'
+ const v=y-33+round(2*sin(t*2.5+x))
+ glow(g,x,v,38,rgb,.65)
+ for(let i=-11;i<=11;i++){
+   const w=round((11-Math.abs(i))*.78)
+   g.fillStyle='#181534';g.fillRect(x-w-1,v+i,2*w+3,1)
+   g.fillStyle=i<0?'#fffbe4':top;g.fillRect(x-w,v+i,w+1,1)
+   g.fillStyle=i<0?top:shade;g.fillRect(x+1,v+i,w,1)
+ }
+ const h=round(3+sin(t*5)*2)
+ g.fillStyle='#fffcea';g.fillRect(x-5,v-4-h,1,2*h+1);g.fillRect(x-5-h,v-4,2*h+1,1)
+ mark(g,x,y-54,t,top)
+}
 function surge(g,x,y,r,k){
  oval(g,x,y,r,'#f020483f')
  oval(g,x,y,r,'#ff8358',Y,1.4)
@@ -131,10 +152,7 @@ function surge(g,x,y,r,k){
 }
 function propVisible(p,s){
  if(s.p.won&&(p.kind===24&&p.x===-106||p.x===-92&&p.y===246))return false
- if(below(p)){
-   if(p.kind===21&&ore.some((f,i)=>f.x===p.x&&f.y===p.y&&(s.p.gems&(1<<i))))return false
-   return true
- }
+ if(below(p))return true
  if(p.y<-994&&s.p.tide<2)return false
  if(s.p.tide<1&&Math.abs(p.x)<230&&p.y<-550)return false
  return true
@@ -471,6 +489,10 @@ export class View{
     }
     if(typeof k==='number'){
      const r=p.size
+     if(k===21){
+       const i=ore.findIndex(f=>f.x===p.x&&f.y===p.y)
+       if(i>=0){geode(g,x,y,t,i,s.p.gems&1<<i);continue}
+     }
      if(k===15){
        const open=s.p.open.includes(p.box)
        chest(g,x,y,t,open,glow)
@@ -526,7 +548,7 @@ export class View{
        if(lit)lights.push([x,y-38,68,'117,255,215'])
        else mark(g,x,y-r-3,t,'#ffd67d')
      }
-     if(k===18||k===21&&ore.some(f=>f.x===p.x&&f.y===p.y))mark(g,x,y-r-5,t,'#87eee5')
+     if(k===18)mark(g,x,y-r-5,t,'#87eee5')
      if(!s.finale&&k===11&&!s.trial)mark(g,x,y-r-5,t,'#ffd67d')
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue

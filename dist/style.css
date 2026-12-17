@@ -358,3 +358,20 @@ canvas.bordered{border:1px solid #151223}
  #modal .sheet.map .chart{grid-column:1;grid-row:1/7;max-height:78vh}
  #modal .sheet.map p{line-height:1.35;margin-top:.5em}
 }
+/* On one screen put each keeper's prompt near their own edge. The space
+   immediately south of a target is often where the next attack begins. */
+#hud.multi.pairedPrompts:not(.split) #context{
+ display:grid;grid-template-columns:1fr 1fr;align-items:end;
+ left:var(--edge);right:var(--edge);bottom:2.2vh;transform:none;
+ font-size:clamp(12px,min(1.34vw,2.36vh),48px)
+}
+#hud.pairedPrompts #area{display:none}
+#hud.pairedPrompts #prompt,#hud.pairedPrompts .otherPrompt{
+ max-width:46vw;white-space:normal;line-height:1.15;
+ background:#071627f0;padding:.45em .65em
+}
+@media(max-width:1080px),(max-height:510px){
+ #hud.multi.pairedPrompts #hints{display:none}
+}
+#hud.pairedPrompts:has(~#notice.show) #hints{display:none}
+#hud.pairedPrompts~#modal[hidden]~#notice{bottom:3.8vh;max-width:45vw;font-size:clamp(12px,min(2.4vh,1.34vw),44px)}

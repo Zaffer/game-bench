@@ -15,8 +15,13 @@ export function reefGoal(s,a){
  if(s.p.seals===7)return 'The family is together again'
  const seals=s.beach?.pups||[]
  const guide=seals.some(b=>!b.happy&&b.lead===a.id)
+ const taking=seals.filter(b=>!b.happy&&b.lead!=null)
  const nervous=seals.some(b=>!b.happy&&b.flee>0&&D(a,b)<92)
  const progress=count(s.p)+' / 3'
+ if(!guide&&taking.length&&seals.every(b=>b.happy||b.lead!=null)){
+   const ids=[...new Set(taking.map(b=>'P'+(b.lead+1)))]
+   return ids.join(' & ')+' · Lead pups to the south shore  ·  '+progress
+ }
  return (guide?'Lead pups to the south shore':nervous?'Let the pups settle':'Stand still beside a pup')+'  ·  '+progress
 }
 export function reefTarget(s,a){

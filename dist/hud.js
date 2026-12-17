@@ -110,16 +110,20 @@ export class Hud{
    let prompt=f?.name
    if(a.down)prompt=team.every(b=>b.down)?'Returning to the light…':'Down · '+Math.ceil(a.down)+'s'
    if(a.fish)prompt=a.fish.time>=a.fish.wait?'Reel now!':'Watch the float…'
-   let prompts=prompt?'<button id="prompt" data-do="use" style="'+anchor(a,true)+'">'+(a.down?'':'<kbd>'+bind.use+'</kbd>')+prompt+'</button>':''
+   const shared=!view.split&&mode!=='touch'&&Object.values(slots).some(i=>i!==0)
+   const side=i=>shared?'grid-column:'+(i%2+1)+';grid-row:'+(i>1?1:2)+';justify-self:'+(i%2?'end':'start')+';':''
+   const playerTag=shared?'<span style="color:'+colors[a.id]+'">P'+(a.id+1)+'</span>':''
+   let prompts=prompt?'<button id="prompt" data-do="use" style="'+anchor(a,true)+side(a.id)+'">'+playerTag+(a.down?'':'<kbd>'+bind.use+'</kbd>')+prompt+'</button>':''
    for(let device in slots){
      const seat=slots[device],player=s.players[seat]
      if(!seat||!player||seat===id)continue
      const other=target(s,player)
      if(other){
        const label=player.fish?player.fish.time>=player.fish.wait?'Reel now!':'Watch the float…':other.name
-       prompts+='<div class="otherPrompt" style="'+anchor(player,true)+'color:'+colors[seat]+'">P'+(seat+1)+' <kbd>'+(device==='second'?binds.second.use:binds.pad.use)+'</kbd> '+label+'</div>'
+       prompts+='<div class="otherPrompt" style="'+anchor(player,true)+side(seat)+'color:'+colors[seat]+'">P'+(seat+1)+' <kbd>'+(device==='second'?binds.second.use:binds.pad.use)+'</kbd> '+label+'</div>'
      }
    }
+   this.el.classList.toggle('pairedPrompts',shared&&!!prompts)
    this.set('#context',prompts)
    const guide=this.el.querySelector('#guide')
    const dest=waypoint(s,a)

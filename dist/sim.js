@@ -17,7 +17,7 @@ import {loadMine,interact,gate,caveGoal,caveTarget,aligned,pushDir,direction} fr
 import {below,ore,pool,lio} from './world.js'
 import {land,album} from './fishing.js'
 import {companion,mark,trick,updateFox} from './pip.js'
-import {D,angle,clamp,islands,features,braziers,move,walkable,region} from './world.js'
+import {D,angle,clamp,islands,features,braziers,move,stride,walkable,region} from './world.js'
 
 export const colors=['#ff735b','#ef93ff','#57ebcc','#ffcb55']
 export const names=['Rowan','Briar','Finn','Sol']
@@ -639,7 +639,7 @@ function playerStep(s,a,i,dt){
  if(len){
   a.heading=dir
   let [ux,uy]=unit(dx,dy)
-  move(a,ux*len*dt*speed,uy*len*dt*speed,p.tide)
+  stride(a,ux*len*dt*speed,uy*len*dt*speed,p.tide)
   a.walk+=dt*len;a.step-=dt
   if(a.step<=0){a.step=.28;emit(s,'step',a,{owner:a.id})}
  }

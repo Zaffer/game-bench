@@ -330,6 +330,12 @@ for(let i=outerStart;i<islands.length;i++){
 const buckets=new Map()
 const cell=(x,y)=>Math.floor(x/96)+Math.floor(y/96)*1024
 for(const p of props){
+ // Leaf canopy and loose stones reach much farther than solid wood.
+ // Keep the edge clear of tiny colliders between the road and the surf.
+ if([4,5,6,7,14,20,21,26,27].includes(p.kind)&&!ore.some(f=>p.x===f.x&&p.y===f.y)){
+   if(p.size<34||coast(p.x,p.y,2)<p.r+21)p.r=0
+   else p.r=Math.ceil(p.r*.68)
+ }
  if(!p.r)continue
  const radius=p.r+32,y=p.y-p.r*.38
  const left=Math.floor((p.x-radius)/96),right=Math.floor((p.x+radius)/96)
@@ -339,4 +345,49 @@ for(const p of props){
    if(!buckets.has(key))buckets.set(key,[])
    buckets.get(key).push(p)
  }
+}
+// A keeper can sidestep around the trunk of a tree or follow a bank
+// onto a causeway. Never steer a clear step or a forced knockback.
+function bank(a,x,y,tide){
+ let best=-Infinity,heading
+ for(const r of routes){
+   if(r.level>tide)continue
+   const u=a.x-r.x,v=a.y-r.y
+   const t=(u*r.dx+v*r.dy)*r.den
+   if(t<0||t>1)continue
+   const d=Math.sqrt(r.den),vx=r.dx*d,vy=r.dy*d
+   const ahead=x*vx+y*vy,side=v*vx-u*vy
+   if(Math.abs(ahead)<.62||Math.abs(side)>r.w+79)continue
+   const weight=Math.abs(ahead)-Math.abs(side)*.0035
+   if(weight<=best)continue
+   best=weight
+   const k=clamp(side/(r.w+6),-1.6,1.6)
+   const dir=Math.sign(ahead)
+   heading=Math.atan2(vy*dir-vx*k,vx*dir+vy*k)
+ }
+ return heading
+}
+export function stride(a,dx,dy,tide){
+ const x=a.x+dx,y=a.y+dy
+ if(walkable(x,y,tide)){a.x=x;a.y=y;return}
+ const len=Math.hypot(dx,dy)
+ if(!len)return
+ const p=obstacle(x,y,5)
+ let theta
+ if(p){
+   const u=a.x-p.x,v=a.y-p.y+p.r*.38
+   const offset=Math.atan2(v,u)
+   const dir=u*dy>v*dx?1:-1
+   theta=offset+dir*1.54
+ }else theta=bank(a,dx/len,dy/len,tide)
+ if(theta==null)return move(a,dx,dy,tide)
+ // Round a corner with a small lateral step toward the road.
+ const min=p?-.08:-.34
+ for(const d of [0,.23,-.23,.45,-.45,.65,-.65,.8,-.8,.96,-.96,1.16,-1.16,1.41,-1.41]){
+   const u=Math.cos(theta+d),v=Math.sin(theta+d)
+   if(u*dx+v*dy<min*len)continue
+   const i=a.x+u*len,j=a.y+v*len
+   if(walkable(i,j,tide)){a.x=i;a.y=j;return}
+ }
+ move(a,dx,dy,tide)
 }
