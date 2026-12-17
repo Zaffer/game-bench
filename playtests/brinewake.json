@@ -1,0 +1,26 @@
+{
+  "commit": "05123e64924fa4a5e02712a53b077e92d693378d",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-17",
+  "progress": "It finished the story at 12 minutes on the game's clock and went on to 48 minutes in the endgame. The game has no levels, and it ended with Blade 3, Coat 3 and Lens 2. It died four times: once to the siren while standing still on purpose, twice to Edda (once holding strike and nothing else, once not striking the chain pin), and once to Nacre. After the story it beat the sea cave and its Angler, the storm boss, a second and stronger Edda, two night watches, and did the seal, garden, star dial, foundry, fishing, sailing race, duel and card game side parts, and found all nine salvage boxes. It steered by the game's read-only status call, and all input was key presses, with a script timing the counters and dodges.",
+  "summary": "Brinewake is a seaside action adventure about ringing two drowned bells and freeing a dead friend from a chain so the last ferry can come home, with couch play for four, online play, a card game, sailing and five outer islands after the story. Its strong parts are the look and the finish: painted pixel islands, bosses that each need their own trick, clear menus on every screen shape, and no fault that broke play in 48 minutes. The fights need thought, since standing still or only holding strike lost to both story bosses, but they are short once the gold counter flash is learned. What holds it back is depth: the story is brief, getting stronger tops out early, and the pet, the garden and the harbour repairs are small next to the card game and the duels.",
+  "scores": [
+    ["Pick up and play", 9],
+    ["Combat", 8],
+    ["Calm activities", 8],
+    ["Progression", 7],
+    ["World and story", 8],
+    ["Look", 9],
+    ["Required functions", 9],
+    ["Extras", 7],
+    ["Faults and performance", 9]
+  ],
+  "faults": [
+    "The story is short and its second half is thin: the second bell has no fight and its puzzle is four presses in an order the screen shows, and the whole story was done at 12 minutes on the game's clock.",
+    "Fights end fast once the counter is learned: with a script tapping on each gold flash, packs of two to four enemies fell in 3 to 6 seconds, the siren boss in 9 seconds and the last boss in 31 seconds.",
+    "Getting stronger runs out early: there are no levels or dropped gear, the forge has three levels on each of three lines and two were full by about 60 brass, and I ended with 112 brass and only cloaks left to buy.",
+    "Farming and base building are small: the garden is three beds that were ripe 9 seconds after the pump started, and the harbour works are three one-time repairs for 30 brass in all, with the only defences being five prism bases on one far island.",
+    "The pet is light: Pip the fox has three tricks, only one is active at a time, and there is no pet battle past a pounce on your third sword hit."
+  ],
+  "untested": "sound, the real install prompt, a real controller in the hand and its rumble, a real phone's touch screen, online play between two computers on different networks or with more than two players, the online card table and card trading, the Full sail race, and the deeper echoes, nights and storms past the second."
+}
