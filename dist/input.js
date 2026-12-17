@@ -171,6 +171,10 @@ export class Controls{
  }
  touchUI(){
    const panel=document.querySelector('#touch')
+   // The field buttons act on pointerdown. A tap can open a menu
+   // underneath the finger before Chrome sends its compatibility click.
+   // Only suppress those clicks for contacts begun on the field pad.
+   panel.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
    panel.innerHTML='<div id="stick"><i id="knob"></i></div>'+Object.entries(names).map(([k,v])=>'<button aria-label="'+v+'" id="t'+k+'">'+icon(k==='hit'?'sword':k)+'</button>').join('')
    for(const k in names){
     const b=document.querySelector('#t'+k)
