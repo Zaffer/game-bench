@@ -1,4 +1,5 @@
 // A real-input simulation bot. No changes to player position, stats or progress.
+import {prices} from "../dist/works.js"
 import {create,tick,action,target,mooring,party,maxHP} from '../dist/sim.js'
 import {features,braziers,D,walkable,angle} from '../dist/world.js'
 import assert from 'node:assert/strict'
@@ -84,10 +85,12 @@ function route(westFirst,autoFlare){
    for(let i of [6,8,7,8])use(i)
    assert.ok(p.east)
  }
+ const totals=[]
  function home(){
   action(s,a,'home')
   if(a.x!==0)walk({x:0,y:0})
   go(1)
+  totals.push(p.scrap+[p.arms,p.coat,p.glass].reduce((n,r)=>n+prices.slice(0,r).reduce((a,b)=>a+b,0),0))
   for(let i=0;i<3;i++)for(let k of ['arms','coat','glass'])action(s,a,k)
  }
  for(const fn of westFirst?[west,east]:[east,west]){
@@ -95,7 +98,7 @@ function route(westFirst,autoFlare){
  }
  assert.equal(p.tide,2)
  use(5);clear(()=>p.won,40)
- console.log('win',{westFirst,autoFlare,time:p.time|0,kills:p.kills,health:a.hp,gear:[p.arms,p.coat,p.glass]})
+ console.log('win',{westFirst,autoFlare,totals,time:p.time|0,kills:p.kills,health:a.hp,gear:[p.arms,p.coat,p.glass]})
  assert.ok(p.won&&p.depth===1)
  const saved=JSON.stringify(p)
  assert.ok(saved.length<500000);assert.ok(create(JSON.parse(saved)).p.won)

@@ -1,7 +1,7 @@
 // Salvage has two uses. Equipment travels with the crew. These repairs
 // change what the islanders can do for everyone in a saved crossing.
 import {D,board,garden,islands,walkable} from './world.js'
-export const prices=[2,5,9]
+export const prices=[2,5,14]
 export const projects=[
  {name:'Fish market',key:'market',cost:8,icon:'fish',x:-162,y:113,kind:32,size:70,hint:'Cooking one fish protects every keeper from 32 damage.'},
  {name:'Signal mast',key:'mast',cost:12,icon:'anchor',x:106,y:199,kind:33,size:95,hint:'Hail a boat from the chart to revisit islands you have reached.'},

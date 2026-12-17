@@ -1,3 +1,4 @@
+import {smithy} from './forge.js'
 import {cargo} from './satchel.js'
 import {drawPack} from './wharf.js'
 import {raceCommands,track,core,ring,racing,raceGoal,startLine,withdraw,timeText,places} from './regatta.js'
@@ -685,7 +686,8 @@ function forge(id,index=0){
    },['sword','anchor','flare'][i],p[k]>=3?'Max':cost+' brass']
  })
  items.push(['Leave forge',resume,'back'])
- sheet('forge','Mara’s forge','<p><em>'+p.scrap+' brass</em> · Upgrades benefit the whole crew.</p><p>Blade adds 5 damage. Coat adds 20 health and a flask. Lens adds 8 flare damage and faster recharge.</p>',items,resume,index)
+ sheet('forge','Mara’s forge','<canvas class="smithy" width="192" height="60" aria-label="Mara and '+names[id]+' in the workshop"></canvas><p class="purse"><em>'+p.scrap+' brass</em> · Upgrades benefit the whole crew.</p><p>Blade adds 5 damage. Coat adds 20 health and a flask. Lens adds 8 flare damage and faster recharge.</p>',items,resume,index)
+ smithy(panelRoot().querySelector('.smithy'),p,id)
 }
 function signal(side){
  const west=side==='west'

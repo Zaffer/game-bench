@@ -1,6 +1,7 @@
 // Browser playtester. Read the same observation provided to agents and send keys.
 async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,rope=false})=>{
  const {features,walkable,D,braziers,shaft,ore,lamps,pool,capstan}=await import('./world.js')
+ const {prices}=await import("./works.js")
  const watch=window['brinewake:status']
  let held=new Set()
  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true,cancelable:true}))
@@ -133,7 +134,7 @@ async ({eastFirst=false,echoes=0,fish=0,sightsee=false,cave=false,mouse=false,ro
    if(watch().screen!=='forge'&&me().menu!=='forge')throw Error('Cannot enter forge')
    for(let tier=0;tier<3;tier++){
      for(let i=0;i<3;i++){
-       if(watch().brass>=[2,5,9][tier]){
+       if(watch().brass>=prices[tier]){
          tap(me().menu?'KeyE':'Enter');await sleep(139)
        }
        tap(me().menu?'KeyS':'ArrowDown');await sleep(95)

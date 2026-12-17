@@ -56,3 +56,24 @@ const restored=restoreProgress(p)
 assert.equal(restored.works,7)
 assert.equal(teaOf(restored,1),2)
 console.log('Repairs, costs, guard, personal infusions, island travel and saved unlocks passed')
+
+// A full tour before the finale should fund every works project and
+// upgrade without a respawn. Both bells alone leave room for choices.
+import {prices} from '../dist/works.js'
+import {finds} from '../dist/salvage.js'
+const smith=create()
+const equipment=prices.reduce((v,n)=>v+3*n,0)
+const all=equipment+projects.reduce((v,w)=>v+w.cost,0)
+const arena=10,angler=9
+const purse=arena+angler+smith.mobs.reduce((v,m)=>v+(m.elite?4:1),0)+finds.reduce((v,f)=>v+f.brass,0)
+const roads=arena+smith.mobs.filter(m=>m.zone<=4).length+finds[0].brass+finds[1].brass
+assert(purse>=all)
+assert(roads<equipment&&roads>=3*(prices[0]+prices[1]))
+smith.p.scrap=equipment
+Object.assign(smith.players[0],{x:124,y:-48})
+for(const key of ['arms','coat','glass']){
+ for(let j=0;j<4;j++)action(smith,smith.players[0],key)
+ assert.equal(smith.p[key],3)
+}
+assert.equal(smith.p.scrap,0)
+console.log({roads,purse,equipment,all})
