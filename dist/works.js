@@ -17,7 +17,7 @@ export const teaOf=(p,id)=>p.tea?.[id]||0
 export const harbours=[
  [2,-728,-609],[4,982,-609],[5,0,-683],[6,0,-1205],
  [7,-425,508],[8,516,470],[9,-1023,-335],[10,1179,-177],
- [18,1560,1894],[19,-1560,2115],[20,0,3510],[21,-816,1215],[22,974,2772],[12,550,-1140]
+ [18,1560,1894],[19,-1560,2115],[20,0,3510],[21,-816,1215],[22,974,2772],[12,550,-1140],[11,-559,-1128]
 ].map(([zone,x,y])=>({zone,x,y,name:islands[zone][3],key:'passage'+zone}))
 export const destinations=p=>repaired(p,1)?harbours.filter(h=>p.visited.includes(h.zone)&&walkable(h.x,h.y,p.tide)):[]
 export function unsafe(s,a){

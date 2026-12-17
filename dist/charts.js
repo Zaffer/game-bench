@@ -31,7 +31,7 @@ function chartArt(p){
    const a=j*Math.PI/14,dr=r*(1+.08*Math.sin(i+j*1.6)+.03*Math.cos(j*4.1))
    pts.push(point(u+dr*Math.cos(a),v+dr*Math.sin(a)).map(Math.round).join(','))
   }
-  art+='<polygon points="'+pts.join(' ')+'" fill="'+(flood?'#123448':['#3d6b51','#974f36','#2e6e6d','#344155',,,,,'#3d7761'][z])+'" stroke="'+(flood?'#3a6578':'#bfb176')+'" stroke-width="2"/>'
+  art+='<polygon points="'+pts.join(' ')+'" fill="'+(flood?'#123448':['#3d6b51','#974f36','#2e6e6d','#344155',,,,,'#3d7761','#804642'][z])+'" stroke="'+(flood?'#3a6578':'#bfb176')+'" stroke-width="2"/>'
  }
  // Defer lettering to keep the outer coast from covering its neighbours.
  for(let i=0;i<13;i++){
@@ -40,6 +40,7 @@ function chartArt(p){
   const labels=[[330,305],[222,314],[119,154],[438,314],[541,154],[330,235],[330,42],[222,453],[438,453],[77,341],[583,341],[185,78],[475,78]]
   const [tx,ty]=labels[i]
   art+=text(tx,ty,i===11?'West Narrows':i===12?'East Narrows':name,flood?'#9cc3d1':'#fff1d0',i===0?23:21)
+  if(i===11&&!flood)art+=text(tx+31,ty+51,'Foundry','#ffb467',18)
   if(i===12&&!flood)art+=text(tx-31,ty+51,'Duels','#ffbcde',18)
   if(i===2||i===4){
    const on=i===2?p.west:p.east

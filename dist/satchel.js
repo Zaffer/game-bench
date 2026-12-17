@@ -14,7 +14,7 @@ const hue=['#ffb964','#8ae6ff','#bcf08c','#d2aaef']
 const stat=(key,label,level)=>'<span>'+icon(key)+label+' '+level+'</span>'
 export function cargo(p,id){
  const rune=runeOf(p,id)
- const numbers=stat('sword','Blade',p.arms)+stat('heart','Coat',p.coat)+stat('flare','Lens',p.glass)
+ const numbers=stat('sword',p.steel===7?'Tide steel':'Blade',p.arms)+stat('heart','Coat',p.coat)+stat('flare','Lens',p.glass)
  const notes=[]
  if(p.plot.doses[id])notes.push(['Tide tea ×'+p.plot.doses[id],'All infusions'])
  else if(repaired(p,2))notes.push(['Infusion',blends[teaOf(p,id)][0]])

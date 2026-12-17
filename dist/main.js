@@ -1,3 +1,4 @@
+import {foundryStatus} from './foundry.js'
 import {endBout,fenceCommands,boutStatus,tally} from './fencing.js'
 import {Tearoom} from './tearoom.js'
 import {plotStatus} from './garden.js'
@@ -1010,11 +1011,12 @@ window['brinewake:status']=()=>{
    watch:s.watch?{light:s.watch.hp,at:xy(sun),wave:s.watch.wave,active:s.watch.live,prisms:columns.map((c,i)=>({...xy(c),lens:beams[s.watch.slots[i]]}))}:undefined,
    seals:s.beach?.pups.map(b=>({...xy(b),trust:Math.floor(b.trust*100),following:b.lead,home:!!b.happy})),
    garden:s.p.won?plotStatus(s.p):undefined,
+   foundry:s.p.tide===2?foundryStatus(s):undefined,
    duel:s.p.tide===2?boutStatus(s):undefined,
    orrery:s.p.won?skyStatus(s.p):undefined,
    enemies:s.mobs.filter(m=>active(s,m)&&D(a,m)<(m.kind==='ray'?600:300)).map(m=>({...xy(m),kind:m.kind,hp:Math.ceil(m.hp),
      intent:m.state,shielded:!!m.guardedBy||m.state==='sing',action:m.state==='wind'?m.action:undefined,remaining:Math.max(0,m.timer)})),
-   nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f.type==='rack'||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
+   nearby:[table,...features].filter(f=>D(a,f)<185&&!a.boat&&(s.p.won||f.id<boathouse.id||f.type==='rack'||f.type==='hammer'||f===table)&&(f.type!=='capstan'||s.p.tide===2&&!s.p.won&&s.p.tow<3)&&(f.type!=='lio'||s.p.won)&&(f.type!=='garden'||repaired(s.p,2))&&!(f.type==='chest'&&s.p.open.includes(f.id))&&
      !(f.type==='herb'&&s.p.picked[f.id]>s.t)&&!(f.type==='brazier'&&s.west!==2)).map(f=>({...xy(f),name:f.name}))}
 }
 mix();title();requestAnimationFrame(frame)

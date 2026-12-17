@@ -1,3 +1,4 @@
+import {pipework,equipment,cinders} from './steam.js'
 import {glade} from './world.js'
 import {gladeFloor,gladeObject,petals} from './plum.js'
 import {harmonics,voice,singing} from './verse.js'
@@ -349,6 +350,8 @@ export class View{
      return {x,y,kind:'keeper',face:angle({x,y},{x:a.x,y:a.y-46}),id:b.id,move:0}
    }):party(s)
    const items=[],lights=[]
+   const foundry=s.p.tide>=2&&L+w>=-800&&L<=-306&&T<=-1010*Y&&T+h>=-1560*Y
+   if(foundry)pipework(g,s,L,T,glow,oval)
    const spring=s.p.tide>=2&&L+w>=glade.x-210&&L<=glade.x+210&&T<=glade.y*Y+125&&T+h>=glade.y*Y-226
    if(spring){
      gladeFloor(g,s,L,T,glow,oval)
@@ -497,6 +500,12 @@ export class View{
    const front=[],labels=[],aimPoints=this.aimPoints=[]
    for(let p of items){
     const x=X(p),y=Z(p),k=p.kind
+    if(k==='hammer'||k==='chain'||k==='orePile'||k==='bowl'){
+      if(team.some(b=>b.y<p.y&&b.y>p.y-p.size/Y&&Math.abs(b.x-p.x)<p.size*.47))g.globalAlpha=.38
+      equipment(g,s,p,x,y,glow,mark,oval)
+      g.globalAlpha=1
+      continue
+    }
     if(k==='plum'||k==='rack'||k==='lantern'){
       if(team.some(b=>b.y<p.y&&b.y>p.y-p.size/Y&&Math.abs(b.x-p.x)<p.size*.54))g.globalAlpha=.48
       gladeObject(g,s,p,x,y,glow,mark)
@@ -887,6 +896,7 @@ export class View{
      g.fillStyle=id===4?'#ffecba':colors[id];g.font='bold 9px Harbor';g.textAlign='center'
      g.fillText(id===4?'Lio':'P'+(id+1),x,y)
    }
+   if(foundry)cinders(g,s,L,T)
    if(spring)petals(g,s,L,T,glow)
    for(const m of s.mobs)if(m.state==='stun'&&visible(m,96)){
      const x=X(m),y=Z(m)-(m.kind==='ray'?45:m.kind==='maw'||m.kind==='warden'||m.kind==='siren'?70:m.kind==='heron'?62:m.elite?55:43)

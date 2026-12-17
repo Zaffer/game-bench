@@ -463,6 +463,21 @@ function play(name,pan=0) {
       rush(1860,230,.28,.52);
       note('bow',363,139,.24,.087,.041,.018);
       break;
+    case 'pressure':
+      rush(390,2400,.96,.13,.002,.37)
+      note('hull',81,147,.88,.15,.012,.14)
+      break
+    case 'pressurePeak':
+      note('sine',985,1140,.13,.079)
+      rush(1300,6700,.34,.181,.01,.21)
+      break
+    case 'anvil':
+      drum(out,t,89,.23)
+      note('hull',282,124,.45,.21)
+      rush(1480,600,.21,.37)
+      rush(4700,970,.85,.41,.02,.04)
+      bell(out,t+.014,634*k,.09,1.05)
+      break
     case 'riposte':
       harp(out,t+.035,81,.13,.65)
       harp(out,t+.097,86,.1,.73)

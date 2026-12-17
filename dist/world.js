@@ -366,6 +366,20 @@ for(const [x,y] of [[426,-1139],[646,-1315],[465,-1058],[734,-1267]])place('lant
 for(const [x,y,n] of [[385,-1139,50],[598,-1040,38],[718,-1179,33],[643,-1314,46],[451,-1342,54],[462,-1060,38],[401,-1127,46],[577,-1381,39]])place(14,x,y,n)
 for(const [x,y] of [[403,-1177],[360,-1162],[468,-1054],[738,-1214],[646,-1087],[688,-1303],[429,-1344]])place(27,x,y,46)
 
+// Mara's old chain foundry. Keep the paths open through the three
+// trip plates. Only the stone seat of the hammer is solid.
+islands[11]=[-550,-1210,217,'West Narrows',9]
+clearGlade(-550,-1210,196)
+relocate(16,-703,-1194)
+relocate(9,-386,-412)
+relocate(10,386,-412)
+export const worksYard={x:-550,y:-1210}
+export const hammer=feature('hammer','Run the hammer',-603,-1331,'hammer',128,29)
+export const grates=[{x:-592,y:-1197},{x:-495,y:-1123},{x:-443,y:-1248}]
+for(const [x,y,size] of [[-690,-1114,42],[-667,-1334,57],[-693,-1311,48],[-736,-1259,53],[-537,-1393,49],[-516,-1377,39],[-405,-1126,52],[-388,-1151,44],[-491,-1042,34],[-362,-1177,39],[-640,-1076,46],[-591,-1025,42]])place('orePile',x,y,size)
+for(const [x,y] of [[-656,-1145],[-481,-1331],[-561,-1040]])place('chain',x,y,47,6)
+for(const [x,y] of [[-693,-1270],[-533,-1350],[-436,-1083]])place('bowl',x,y,46,8)
+
 // Broad phase for the 120 Hz simulation. Store every obstacle in each
 // 96-unit tile its inflated footprint touches, in original collision order.
 const buckets=new Map()

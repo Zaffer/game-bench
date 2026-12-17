@@ -6,7 +6,7 @@ key('Enter')
 p.evaluate("""()=>{
  const {s}=testing
  Object.assign(s.p,{won:true,tide:2,east:true,west:true,open:[9,10,11,12,13,14,15,16,17],rune:3,
-  scrap:285,fish:15,herbs:112,prism:true,gems:3,works:7,pip:7,follows:true,depth:4,lantern:true,arms:3,coat:3,glass:3,
+  scrap:285,fish:15,herbs:112,prism:true,gems:3,steel:7,works:7,pip:7,follows:true,depth:4,lantern:true,arms:3,coat:3,glass:3,
   visited:[0,1,2,4,5,6,19],relics:31,cloth:30,cups:3,dress:[6,0,0,0],equipped:{0:3},kills:1245})
 }""")
 key('i')

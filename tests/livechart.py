@@ -8,7 +8,7 @@ p.evaluate("""()=>{
  const {s,opt}=testing
  s.mobs=[]
  Object.assign(s.p,{tide:2,west:true,east:true,won:true,depth:1,lantern:true,visited:[0,1,2,3,4],works:7})
- Object.assign(s.players[1],{x:-450,y:-358,zone:1})
+ Object.assign(s.players[1],{x:-386,y:-360,zone:1})
  opt.split=true
 }""")
 p.wait_for_function("testing.view.split")

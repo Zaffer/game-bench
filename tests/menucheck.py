@@ -7,7 +7,7 @@ def hook(route):
  route.fulfill(response=r,body=r.text()+"""
   window.menuCheck=()=>{const P=s.p
    Object.assign(P,{won:true,tide:2,east:true,west:true,open:[9,10,11,12,13,14,15,16,17],rune:3,
-     scrap:285,fish:15,herbs:112,prism:true,gems:3,lesson:2,tow:3,works:7,pip:7,follows:true,depth:4,lantern:true,arms:3,coat:3,glass:3,
+     scrap:285,fish:15,herbs:112,prism:true,gems:3,steel:7,lesson:2,tow:3,works:7,pip:7,follows:true,depth:4,lantern:true,arms:3,coat:3,glass:3,
      visited:Array.from({length:23},(_,i)=>i),relics:31,cloth:30,cups:3,dress:[6,0,0,0],equipped:{0:3},kills:1245})
    s.podium={results:[0,4,1,2,3].map((id,i)=>({id,time:57+i,cores:15+i})),hard:true,ids:[0,1,2,3]}
    const actions={pause,settings,reset,help:()=>help(pause),keyboard:()=>remap('keyboard',pause),pad:()=>remap('pad',pause),

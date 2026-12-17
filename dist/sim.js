@@ -1,3 +1,5 @@
+import {inYard,workHammer,temper,smithGoal,forgePrompt,stepPress,nextGrate} from './foundry.js'
+import {hammer} from './world.js'
 import {fenceCommands,fenceAction,fenceStep,endBout,predictBout,guarded,lessonTask} from './fencing.js'
 import {glade,rack} from './world.js'
 import {singing,verse,nextVerse,sing,warm,silence,answerWave,songTip} from './verse.js'
@@ -32,7 +34,7 @@ export const names=['Rowan','Briar','Finn','Sol']
 export {tones}
 export function fresh(){
  return {version:1,best:0,cups:0,cloth:0,dress:[0,0,0,0],relics:0,equipped:{},guards:[0,0,0,0],seals:0,nights:0,squalls:0,pip:0,follows:false,trick:0,time:0,west:false,east:false,tide:0,won:false,lantern:false,depth:0,
-  lesson:0,works:0,tow:0,tea:{},plot:readPlot(),sky:readSky(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
+  steel:0,lesson:0,works:0,tow:0,tea:{},plot:readPlot(),sky:readSky(),scrap:0,herbs:2,fish:0,records:{},open:[],picked:{},kills:0,
   arms:0,coat:0,glass:0,rune:0,visited:[0],memorial:false,rest:0}
 }
 export const runeNames=['Ember','Rime','Briar','Anchor']
@@ -50,7 +52,7 @@ export function create(p=fresh()){
  for(let key in p.picked)if(p.picked[key]<p.time)delete p.picked[key]
  const s={p,fox:companion(),players:[player(0,p)],mobs:[],bolts:[],waves:[],surges:[],events:[],west:0,fires:[],east:0,trial:0,t:p.time,seq:1,loss:0}
  for(let [i,spec] of [[1,'chc'],[2,'whc'],[3,'chw'],[4,'wrh'],[5,'hrcw'],[7,'c'],[8,'ch'],[9,'Chh'],[10,'Wcc'],[11,'Hwh'],[12,'Cwr'],[14,'Wch'],[15,'Hrr'],[16,'rwC']]){
-   if(i===2&&(p.west||p.watch)||i===4&&p.east||i===12&&p.lesson)continue
+   if(i===2&&(p.west||p.watch)||i===4&&p.east||i===12&&p.lesson||i===11&&p.steel)continue
    const [cx,cy]=islands[i]
    for(let j=0;j<spec.length;j++){
      const a=(j+.12)*Math.PI*2/spec.length
@@ -94,7 +96,7 @@ export function target(s,a){
  if(a.zone===19&&s.watch)return watchPrompt(s,a)||seaTarget(a)
  let closest=null,min=1e5
  for(const f of features){
-  if(f.id>=boathouse.id&&f!==rack&&!s.p.won)continue
+  if(f.id>=boathouse.id&&f.id<rack.id&&!s.p.won)continue
   if(f.type==='capstan'){
     if(inReach(s,a))return {...f,name:hauling(s)?canHaul(s)?'Haul now!':'Wait for the crest':f.name}
     continue
@@ -104,7 +106,7 @@ export function target(s,a){
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
-  if(d>({dome:76,shrine:76,lagoon:69,shed:58,mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(d>({hammer:66,dome:76,shrine:76,lagoon:69,shed:58,mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
   if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='anchor'&&s.trial)continue
   if(f.type==='mirror'){
@@ -116,6 +118,7 @@ export function target(s,a){
   if(f.type==='brazier')return f
   min=d;closest=f
  }
+ if(closest===hammer)return {...hammer,name:forgePrompt(s)}
  if(D(a,table)<Math.min(min,49))return table
  if(closest&&['mill','bed','pearl'].includes(closest.type))return {...closest,name:plotInteraction(s.p,closest)}
  if(closest&&(closest.type==='dial'||closest.type==='drum'))return {...closest,name:skyPrompt(s.p,closest)}
@@ -123,6 +126,7 @@ export function target(s,a){
  return closest||seaTarget(a)
 }
 export function objective(s,a=s.players[0]){
+ if(s.p.tide>=2&&inYard(a))return smithGoal(s,a)
  if(a.fence||D(a,glade)<226&&s.p.tide>=2)return lessonTask(s,a)
  if(racing(a))return raceTask(s,a)
  if(below(a))return caveGoal(s,a)
@@ -157,6 +161,7 @@ export function objective(s,a=s.players[0]){
  return 'Ring the two shore bells'
 }
 export function waypoint(s,a){
+ if(s.p.tide>=2&&inYard(a)&&s.p.steel!==7)return nextGrate(s)
  if(D(a,glade)<226&&s.p.tide>=2&&!s.bout)return rack
  if(racing(a))return raceGoal(a)
  if(below(a))return caveTarget(s,a)
@@ -290,6 +295,7 @@ export function action(s,a,cmd){
  const f=target(s,a)
  if(!f)return
  switch(f.type){
+ case 'hammer':workHammer(s,a);break
  case 'rack':
    if(guarded(s))msg(s,a,'Clear the practice circle first.')
    else emit(s,'spar',a,{player:a.id})
@@ -674,6 +680,7 @@ function playerStep(s,a,i,dt){
  let dir=Math.atan2(dy,dx)
  const freshHit=i.hit&&!a.holding
  if(freshHit)a.intent=.17
+ if(freshHit&&!a.delay&&!a.dash&&s.press&&!s.preview)temper(s,a)
  a.holding=!!i.hit
  if(!i.flare)a.flaring=false
  if(i.dash&&!a.roll){
@@ -1047,6 +1054,7 @@ export function tick(s,inputs,dt){
  if(p.sky.wind)p.sky.wind=Math.max(0,p.sky.wind-dt)
  if(s.tables?.length)pruneTables(s)
  const onFoot=team.some(a=>a.boat||a.fence)?team.filter(a=>!a.boat&&!a.fence):team
+ if(p.tide===2)stepPress(s,onFoot,dt,hurt,damage)
  if(s.watch)watchStep(s,dt,spawn,damage,fire)
  if(s.storm){
    const m=s.mobs.find(m=>m.kind==='ray'&&m.hp>0)

@@ -67,3 +67,10 @@ After the second bell, take the northern path from Chime Abbey to East Narrows. 
 First to three touches wins. Strike cuts a wide arc. Flare becomes a narrow rushing thrust. Tap strike as your opponent’s arc flashes gold around you for an immediate counter. A held button cannot counter. Dash to evade or dash out of your own early windup to feint. After 12 seconds whoever is closer to the centre takes the touch. After a double hit the touch is replayed. Interact to see rules or concede. Beating either echo permanently widens the pools of light when Lio calls.
 
 The observation gives duel.offer, duel.lesson (0, 1 for practice or 2 for expert), duel.active.score, round, elapsed (negative before the bell), result and fencers. Each fencer reports position, move, remaining windup, reach and gold cue, recovery and dash cooldown. Edda’s memory occupies seat 4 only within this bout.
+
+## West Narrows foundry
+The old road southwest from the Drowned Court leads to the chain press in West Narrows. It is also reachable by taking the northern road from Ember Watch after both bells. During a fight, movement over a grate or using the hammer triggers all three steam valves. Lead the pack onto a grate and run or dash off the red area before impact. Steam hurts keepers and stuns monsters.
+
+Once the pack falls, interact with the hammer at (−603,−1331) to temper the crew’s blades. Stand on a blue grate, wait for the gold flash and tap strike. Repeat at the two other grates. Friends can share a stroke. Finished grates have a tick and are saved. Use foundry.mode, gold, impact (seconds to next blow), radius, grates and tempered in the observation.
+
+**Tide steel** permanently makes the blue crescent return to its keeper. Reposition to hit new targets and intercept bolts on the way back. Use the hammer again to prime the next crescent, or wait for the usual glint after a second strike. The Keeper’s log records the upgrade.
