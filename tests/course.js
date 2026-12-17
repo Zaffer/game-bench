@@ -130,3 +130,30 @@ for(const hard of [0,1]){
  assert.equal(s.cup,null)
 }
 console.log('Lantern Cup ·',track.length,'buoys ·',Math.round(len),'units · 14 heats, authority, rewards, departures and timeout passed')
+
+// Braking inside a wide gate still counts. No need to sail backwards
+// or wait for floating point drift to move the hull out again.
+for(const mark of track){
+ const s=fleet(1,0),a=s.players[0]
+ action(s,a,'use')
+ s.cup.t=61
+ Object.assign(a,{x:mark.x+90,y:mark.y,lap:mark.no-1,vx:0,vy:0})
+ for(let j=0;j<5;j++)cupStep(s,dt)
+ assert.equal(a.lap,mark.no)
+ assert.equal(a.cores,0)
+ if(mark===finish)assert.equal(a.place,1)
+}
+// The west side of Tempest Crown used to strand a boat when the player
+// held Down toward ring ten. Approach with several keyboard offsets.
+for(let i=-400;i<=-270;i+=2){
+ const s=fleet(1,0),a=s.players[0]
+ action(s,a,'use')
+ s.cup.t=30
+ Object.assign(a,{x:i,y:3055,lap:9})
+ for(let j=0;j<580&&a.lap===9;j++){
+   tick(s,[{x:0,y:1,dash:!(j%208)}],dt)
+   assert(underway(a.x,a.y))
+ }
+ assert.equal(a.lap,10,'grounded at '+i)
+}
+console.log('Stopped in 19 gates and rounded the Crown from 66 starts')

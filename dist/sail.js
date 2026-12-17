@@ -83,6 +83,25 @@ export function makeWay(s,a,f){
  event(s,'wake',a)
 }
 export const boostTime=p=>found(p,4)?1.32:1.64
+// A glancing collision turns the keel along the shore. Try each side
+// of the bow so a scallop in the coast cannot trap a digital helm.
+function skim(a,x,y,vx,vy,dt){
+ const speed=hypot(vx,vy)
+ if(speed<.002)return false
+ const heading=atan2(vy,vx)
+ for(let j=1;j<=6;j++){
+   const turn=.245*j
+   const length=speed*(.4+.6*cos(turn))
+   for(const sign of [-1,1]){
+     const theta=heading+sign*turn
+     const u=length*cos(theta),v=length*sin(theta)
+     if(!underway(x+u,y+v))continue
+     a.x=x+u;a.y=y+v;a.vx=u/dt;a.vy=v/dt
+     return true
+   }
+ }
+ return false
+}
 export function sail(s,a,i,dt,hornTarget){
  if(a.breeze>0)a.breeze=Math.max(0,a.breeze-dt)
  const dx=i.x||0,dy=i.y||0,throttle=Math.min(1,hypot(dx,dy))
@@ -112,7 +131,7 @@ export function sail(s,a,i,dt,hornTarget){
  a.heading=a.face
  const vx=a.vx*dt,vy=a.vy*dt,x=a.x,y=a.y
  if(underway(x+vx,y+vy)){a.x+=vx;a.y+=vy}
- else{
+ else if(!throttle||!skim(a,x,y,vx,vy,dt)){
    if(underway(x+vx,y))a.x+=vx
    else a.vx=0
    if(underway(a.x,y+vy))a.y+=vy

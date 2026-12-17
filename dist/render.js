@@ -306,6 +306,16 @@ export class View{
  }
  frame(s,ids,dt,opt){
    const local=ids.map(i=>s.players[i]).filter(Boolean)
+   this.watching=null
+   if(s.cup&&!this.personal&&local.some(b=>b.place)){
+     const target=spectator(s,local[0])||local[0]
+     if(!target.place&&racing(target)&&local.every(b=>(spectator(s,b)||b)===target)){
+       this.watching=target.id
+       this.layout(1);this.frames=null
+       this.draw(s,[target.id],dt,opt)
+       return
+     }
+   }
    const width=innerWidth/innerHeight,h=clamp(570/width,304,510)/opt.zoom
    const w=Math.max(292,h*width)
    const limit=this.split?1.04:1.34

@@ -61,7 +61,8 @@ export class Hud{
      const extra=b.fence?'':entered?'<div class="cores">◆ '+b.cores+'</div>':atSea?'':'<div class="vial">'+icon('heal')+b.vials+'</div>'+(b.ward?'<span class="ward">+'+b.ward+'</span>':'')
      return '<div class="vital" style="'+anchor(b)+'"><span class="badge" style="color:'+colors[b.id]+'">'+(team.length>1?'P'+(b.id+1):icon('anchor'))+'</span><div class="meters"><div class="titleLine">'+names[b.id]+'<span>'+title+'</span></div>'+meters+'</div>'+extra+(pane?'<div class="location">'+locationName(b)+'</div>':'')+'</div>'
    }).join(''))
-   const local=view.split?team.filter(panelFor):[a]
+   const watching=s.players[view.watching]
+   const local=view.split?team.filter(panelFor):[watching||a]
    const pin=mooring(s)
    function threat(b){
      return s.mobs.find(m=>m.hp>0&&(
@@ -93,6 +94,7 @@ export class Hud{
        const singing=s.east&&D(b,features[4])<365
        title=racing(b)?'Lantern Cup':below(b)?'The Lensworks':outer(b)?'Free sail':p.won?'Crossing complete':'The last crossing'
        if(b.boat&&!racing(b)&&p.sky.wind)title='Tailwind · '+Math.ceil(p.sky.wind)+'s'
+       if(watching&&racing(b))title='Lantern Cup · P'+(b.id+1)
        message=objective(s,b)
        if(singing)tip=tones.map((n,i)=>i<s.east-1?'✓':['','Low','Mid','High'][n]).join('  ·  ')
      }
@@ -103,7 +105,7 @@ export class Hud{
      return '<div '+key+'>'+(split&&!m&&!b.fence?'':'<strong>'+title+'</strong>')+bar+message+(tip?'<small>'+tip+'</small>':'')+'</div>'+news
    }
    this.set('#quest',local.map(b=>display(b,view.split)).join(''))
-   this.set('#area',icon('compass')+locationName(a))
+   this.set('#area',icon('compass')+locationName(watching||a))
    const moves=[['move','Move'],['hit','Strike'],['flare','Flare'],['dash','Dash'],['heal','Heal'],['use','Use']]
    const helm=boat=>[['move','Steer'],['dash','Boost'],['hit','Slow'],['flare','Signal'],
      ...(!racing(boat)?[['use','Land']]:startLine(s.cup,boat.id)?[['use','Start']]:[]),['map',racing(boat)?'Race':'Chart']]

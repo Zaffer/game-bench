@@ -567,7 +567,7 @@ function cupMenu(id,index=0){
  }
  const record=s.p.best?'Best time '+timeText(s.p.best)+' · '+s.p.cups+' wins':'Win the Pennant of dawn for your crew.'
  if(c)tip=c.phase==='line'?'At the line · '+c.ids.map(i=>names[i]).join(', ')+' and Lio':c.results.length+' / '+(c.ids.length+1)+' across the line.'
- sheet('cup','Lantern Cup',raceChart()+'<p>Race Lio around 19 lanterns. Follow the <em>gold arrows</em>. Blue shows the next turn. Cut through the bright centre to recharge your boost.</p><p>'+tip+'</p><p class="tip">'+record+'</p>',items,back,Math.min(index,items.length-1))
+ sheet('cup','Lantern Cup',raceChart()+'<p>Race Lio around 19 lanterns. Follow <em>gold arrows</em>. Blue shows the next turn. Sail the white dot into each ring. Centre hits recharge boost.</p><p>'+tip+'</p><p class="tip">'+record+'</p>',items,back,Math.min(index,items.length-1))
 }
 function podium(id){
  const {results,hard}=s.podium
@@ -981,6 +981,7 @@ function frame(time){
     }
     if(!farewell){
       view.isolate=opt.split||panels.size>0||!!s.cup&&localIds().some(i=>racing(s.players[i]))
+      view.personal=panels.size>0
       view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
       if(controls.mode==='touch')controls.helm(s.players[crew.id],startLine(s.cup,crew.id))
       hud.update(s,view,crew.id,controls.mode,controls.slots,opt.guide)

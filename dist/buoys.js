@@ -97,6 +97,12 @@ export function bearing(g,s,a,x,y){
  }
  const h=raceGoal(a),next=track[a.lap+1]
  const d=D(a,h)
+ if(d<ring+55){
+   // Mark the registering point on the hull against the scoring rings.
+   g.fillStyle='#081c2f';g.fillRect(x-4,y-4,9,9)
+   g.fillStyle=d<=ring?'#fff7a9':'#fff'
+   g.fillRect(x-2,y-2,5,5)
+ }
  const u=atan2((h.y-a.y)*Y,h.x-a.x)
  const v=next?atan2((next.y-h.y)*Y,next.x-h.x):0
  if(next&&d<330){

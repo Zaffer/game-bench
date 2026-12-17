@@ -112,7 +112,9 @@ export function pass(s,a){
  if(s.preview&&a.lap===track.length-1)return
  const h=raceGoal(a),d=D(a,h)
  if(d>ring&&a.closest==null)return
- if(d>core&&d<=(a.closest??ring)){
+ // Keep the chance to earn a core while the hull is approaching.
+ // Stopping under a lantern counts too, including the finish.
+ if(d>core&&(a.closest==null||d<a.closest&&Math.hypot(a.vx,a.vy)>6)){
    a.closest=d
    return
  }

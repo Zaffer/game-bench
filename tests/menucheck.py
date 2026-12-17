@@ -51,6 +51,9 @@ for w,h in sizes:
  return result
 }""")
  print(w,' '.join(n+'·'+str(d[0])+('x'+str(d[1]) if d[1]>1 else '')+('r'+str(d[2]) if d[2] else '')+('!' if any(d[3:]) else '') for n,d in checks.items()),flush=True)
+ if '--passages' in sys.argv and w in (320,568,390):
+  p.evaluate('sheetTests.passages()')
+  snap(p,'routes'+str(w),120)
  for n,d in checks.items():
   if max(d)>1 or d[3] or d[4]:failure+=1
   if '--snap' in sys.argv and w in (320,568):
