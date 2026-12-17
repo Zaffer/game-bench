@@ -345,3 +345,16 @@ canvas.bordered{border:1px solid #151223}
 .bar.wind i{background:linear-gradient(#ffe7a0,#f5aa42 65%,#d68626)}
 .cores{white-space:nowrap;color:#8ef0de;font-size:.9em}
 #touch.boat #tdash{width:3.24em;height:3.24em;color:#ffe19a;border-color:#ffdf8a}
+@media(min-aspect-ratio:6/5) and (min-width:620px){
+ #modal .sheet.map{
+  display:grid;grid-template-columns:1.62fr minmax(17em,1fr);
+  width:min(94vw,62rem);column-gap:1.2em;align-items:center;
+  grid-template-rows:1fr auto auto auto auto 1fr;align-content:start
+ }
+ #modal .sheet.map h2{grid-area:2/2}
+ #modal .sheet.map p:first-of-type{grid-area:3/2}
+ #modal .sheet.map p:nth-of-type(2){grid-area:4/2}
+ #modal .sheet.map nav{grid-area:5/2}
+ #modal .sheet.map .chart{grid-column:1;grid-row:1/7;max-height:78vh}
+ #modal .sheet.map p{line-height:1.35;margin-top:.5em}
+}

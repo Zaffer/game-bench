@@ -23,6 +23,7 @@ import {drawActor,drawFerry,drawChime} from './actors.js'
 import {party,tones,colors,active,target,waypoint,mooring,runeOf} from './sim.js'
 import {fishingLine,drawFish} from './fishing.js'
 import {terrain,forecast} from './terrain.js'
+import {chest} from './salvage.js'
 
 const sheets=[]
 // Drawing even a tiny piece of a compressed sheet can stall the first
@@ -130,7 +131,6 @@ function surge(g,x,y,r,k){
 }
 function propVisible(p,s){
  if(s.p.won&&(p.kind===24&&p.x===-106||p.x===-92&&p.y===246))return false
- if(p.kind===15&&s.p.open.some(id=>features[id]?.x===p.x&&features[id]?.y===p.y))return false
  if(below(p)){
    if(p.kind===21&&ore.some((f,i)=>f.x===p.x&&f.y===p.y&&(s.p.gems&(1<<i))))return false
    return true
@@ -471,6 +471,12 @@ export class View{
     }
     if(typeof k==='number'){
      const r=p.size
+     if(k===15){
+       const open=s.p.open.includes(p.box)
+       chest(g,x,y,t,open,glow)
+       if(!open&&!s.finale)mark(g,x-2,y-28,t,'#ffe580')
+       continue
+     }
      const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<r*.44
      const fade=r>37&&(team.some(blocks)||s.mobs.some(m=>m.state!=='idle'&&blocks(m)))
      if(fade)g.globalAlpha=.34
@@ -521,7 +527,7 @@ export class View{
        else mark(g,x,y-r-3,t,'#ffd67d')
      }
      if(k===18||k===21&&ore.some(f=>f.x===p.x&&f.y===p.y))mark(g,x,y-r-5,t,'#87eee5')
-     if(!s.finale&&(k===15||k===11&&!s.trial))mark(g,x,y-r-5,t,'#ffd67d')
+     if(!s.finale&&k===11&&!s.trial)mark(g,x,y-r-5,t,'#ffd67d')
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue
     }

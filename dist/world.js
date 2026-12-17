@@ -266,6 +266,15 @@ for(const p of props){
  if(p.x===149&&p.y===-1443){p.x=190;p.y=-1480}
  else if(p.x===-145&&p.y===-1430){p.x=-196;p.y=-1480}
  else if(p.x===92&&p.y===-1318){p.x=73;p.y=-1203}
+ if(p.kind===15){
+   const box=features.find(f=>f.type==='chest'&&f.x===p.x&&f.y===p.y)
+   p.box=box.id
+   // Keep each case clear of foreground ruins and overhanging boughs.
+   if(p.x===0){p.x=34;p.y=-932}
+   if(p.x===470){p.x=441;p.y=342}
+   if(p.x===-1120){p.x=-1088;p.y=-339}
+   box.x=p.x;box.y=p.y
+ }
 }
 
 // Beyond the crossing there are no raised roads. The rim is navigable from

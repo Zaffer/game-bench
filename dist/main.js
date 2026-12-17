@@ -23,7 +23,8 @@ import {audio} from './sound.js'
 import {Crew} from './rtc.js'
 import {View} from './render.js'
 import {Controls,binds} from './input.js'
-import {Hud,button,chart} from './hud.js'
+import {Hud,button} from './hud.js'
+import {chart,updateCharts} from './charts.js'
 import {rows,Panels} from './panels.js'
 import {D,clamp,features,walkable,Y,below} from './world.js'
 import {hungry,fresh,create,tick,player,projectKeeper,action,party,names,objective,mooring,target,active,maxHeal,runeNames,runeOf} from './sim.js'
@@ -860,6 +861,7 @@ function frame(time){
       if(controls.mode==='touch')controls.helm(s.players[crew.id],startLine(s.cup,crew.id))
       hud.update(s,view,crew.id,controls.mode,controls.slots)
       if(panels.size||screen&&crew.role!=='solo')checkStock()
+      if(screen==='map'||panels.size)updateCharts(s,time)
       if(panels.size)panels.update(s,view,time)
     }
     if(time-lastSave>2000){lastSave=time;save()}
