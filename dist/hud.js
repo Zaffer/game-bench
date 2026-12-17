@@ -34,7 +34,7 @@ export class Hud{
    this.notes[owner.id]={text:clean,end:performance.now()+duration}
    return true
  }
- update(s,view,id,mode,slots){
+ update(s,view,id,mode,slots,showGuide=true){
    const team=party(s),a=s.players[id],p=s.p
    if(!a)return
    const f=target(s,a),bind=binds[mode]
@@ -115,7 +115,11 @@ export class Hud{
    const pads=Object.keys(slots).filter(k=>k.startsWith('pad')&&slots[k]).map(k=>slots[k])
    if(mode==='pad')pads.unshift(id)
    const padHints=[false,true].map(boat=>pads.filter(i=>!!s.players[i]?.boat===boat)).filter(v=>v.length).map(ids=>bindings(binds.pad,ids)).join('')
-   this.set('#hints',(!keys&&!pads.length||mode==='pad'&&pads.length===1&&!keys)?bindings(bind,[]):
+   if(showGuide!==this.guideShown){
+     this.guideShown=showGuide
+     this.el.querySelector('#hints').hidden=!showGuide
+   }
+   if(showGuide)this.set('#hints',(!keys&&!pads.length||mode==='pad'&&pads.length===1&&!keys)?bindings(bind,[]):
      (mode!=='pad'?bindings(bind,[id]):'')+(keys?bindings(binds.second,[keys]):'')+padHints)
    let prompt=f?.name
    if(a.down)prompt=team.every(b=>b.down)?'Returning to the light…':'Down · '+Math.ceil(a.down)+'s'
@@ -140,7 +144,7 @@ export class Hud{
    const dx=dest.x-a.x,dy=(dest.y-a.y)*Y,r=Math.atan2(dy,dx)
    guide.hidden=!!a.fence||racing(a)||view.split||Math.hypot(dx,dy)<134||!s.call&&boss&&!pin&&boss.kind!=='ray'||p.won&&p.lantern&&!below(a)&&!pin&&!s.call&&!outer(a)&&p.visited.some(i=>i>=18)
    if(!guide.hidden){
-     const shape=[innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
+     const shape=[showGuide,innerWidth,innerHeight,mode,team.length,this['#hints'],this['#area'],this['#context'],this['#quest'],team.some(b=>b.ward)].join('/')
      if(shape!==this.shape){
        this.shape=shape
        this.panels=[...this.el.querySelectorAll('.vital,#objective,#boss,#tools,#area,#hints,#prompt,.otherPrompt')].map(el=>el.getBoundingClientRect()).filter(b=>b.width&&b.height)

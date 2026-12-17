@@ -1,0 +1,62 @@
+"""Die by the lure. Return through the open gate. Hide both control strips."""
+from browser import *
+p=connect(debug=True)
+key=p.keyboard.press
+key("Enter");p.wait_for_timeout(280)
+p.evaluate("""async()=>{
+ const {s,view}=testing
+ const {pool,shaft,features}=await import('./world.js')
+ document.querySelector('#prologue').hidden=true
+ const a=s.players[0]
+ Object.assign(s.p,{beams:[3,0,2,3]})
+ s.mobs=[]
+ window.place=(f,d=0)=>{Object.assign(a,{x:f.x,y:f.y+d});view.init=false}
+ window.spots=[shaft,features[9],pool]
+ place(shaft,75)
+}""")
+snap(p,'relightstairs')
+key('e');p.wait_for_timeout(280)
+assert p.evaluate('testing.s.players[0].y<-3000')
+p.evaluate('place(spots[1],58)')
+snap(p,'relightchest')
+p.evaluate('place(spots[2],165)')
+snap(p,'relightapproach',500)
+p.evaluate('place(spots[2],69)')
+snap(p,'relightlure')
+key('e')
+p.wait_for_function('testing.s.angler')
+p.evaluate("""()=>{Object.assign(testing.s.players[0],{down:12,hp:0,vials:0})}""")
+p.wait_for_function('!testing.s.players[0].down')
+snap(p,'relightreturn')
+assert p.evaluate('testing.s.players[0].zone===16&&testing.s.players[0].vials===3')
+p.keyboard.down('w')
+try:p.wait_for_function("window['brinewake:status']().players[0].interact==='Disturb the lure'",timeout=4300)
+finally:p.keyboard.up('w')
+key('e')
+p.wait_for_function('testing.s.angler')
+print('Lure retry',p.evaluate('testing.s.t'))
+p.reload();p.wait_for_selector('#mainMenu button');key('Enter')
+p.wait_for_timeout(380)
+key('Enter',delay=690)
+p.wait_for_function("testing.s.players.length===2")
+p.keyboard.down('ArrowRight')
+p.wait_for_timeout(900)
+p.keyboard.up('ArrowRight')
+key('Escape')
+p.locator('#modal').get_by_text('Settings',exact=True).click()
+p.locator('#modal').get_by_text('Control guide').click(timeout=2000)
+key('Escape');key('Escape')
+p.wait_for_function('document.querySelector("#hints").hidden')
+snap(p,'noguide',520)
+p.reload();p.wait_for_selector('#mainMenu button');key('Enter')
+p.wait_for_timeout(350)
+assert p.evaluate('document.querySelector("#hints").hidden')
+assert p.evaluate("!JSON.parse(localStorage['brinewake:options']).guide")
+key("Escape")
+p.locator('#modal').get_by_text('Settings',exact=True).click()
+p.locator('#modal').get_by_text('Control guide').click(timeout=2000)
+key('Escape');key('Escape')
+p.wait_for_function('!document.querySelector("#hints").hidden')
+print('Both control strips hidden, saved and changed back.')
+browser.close();pw.stop()
+assert not errors,errors

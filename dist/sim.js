@@ -24,7 +24,7 @@ import {pins,reachesPin,takeStrain,undertow,brace} from './court.js'
 import {pull,updateFerry,inReach,hauling,canHaul} from './ferry.js'
 import {softSide,canCounter,counterTime,impactDelay,healTime,flareTime,flareCost,dashTime,chill,reach,halfArc,volley,shotGap,shotRadius,shotLife,shotSpeed,spokes,rushSpeed,rushTime,rushRadius,diveRadius} from './combat.js'
 import {prices,improve,repaired,teaOf,unsafe,workCommands} from './works.js'
-import {loadMine,interact,gate,caveGoal,caveTarget,aligned,pushDir,direction} from './mine.js'
+import {reach as caveReach,litGate,loadMine,interact,gate,caveGoal,caveTarget,aligned,pushDir,direction} from './mine.js'
 import {below,ore,pool,lio} from './world.js'
 import {land,album} from './fishing.js'
 import {companion,mark,trick,updateFox} from './pip.js'
@@ -107,7 +107,7 @@ export function target(s,a){
   if(f.type==='garden'&&!repaired(s.p,2))continue
   if(f.type==='lio'&&(!s.p.won||s.t-s.ceremony<24)||f.id===2&&s.t-s.ceremony<24&&D(a,f)>30)continue
   const d=D(a,f)
-  if(d>({hammer:66,dome:76,shrine:76,lagoon:69,shed:58,mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,pool:65,shaft:57,exitShaft:57,west:65,east:65}[f.type]||43)||d>=min)continue
+  if(d>(caveReach[f.type]||{hammer:66,dome:76,shrine:76,lagoon:69,shed:58,mirror:51,home:76,board:52,garden:62,forge:78,anchor:58,west:65,east:65}[f.type]||43)||d>=min)continue
   if(f.type==='chest'&&s.p.open.includes(f.id)||f.type==='herb'&&s.p.picked[f.id]>s.t)continue
   if(f.type==='west'&&(s.west||s.p.west)||f.type==='east'&&s.p.east||f.type==='anchor'&&s.trial)continue
   if(f.type==='mirror'){
@@ -190,6 +190,21 @@ function protect(p,a,n){
 }
 function restore(s,a){
  a.hp=maxHP(s.p);a.mp=100;a.vials=maxHeal(s.p);a.down=0;a.inv=2
+}
+// Each linked branch can carry a keeper back to the last pool of light.
+// A companion fishing elsewhere stays exactly where they are.
+function returnToLight(s,a){
+ const mine=litGate(s.p,a)
+ a.x=mine?[-37,37,-37,37][a.id]:20*a.id
+ a.y=mine?(a.id>1?-4328:-4351):28
+ a.zone=mine?16:0
+ a.dash=0;a.repel=0;a.landing=null
+ const vials=a.vials
+ restore(s,a)
+ if(mine&&s.angler){a.hp=Math.ceil(a.hp*.6);a.vials=vials}
+ emit(s,'revive',a,{player:a.id})
+ const text=mine?'The lenses drew you back to the open seal.':'Back at the light · Gear, finds and cleared waves kept'
+ emit(s,'message',a,{player:a.id,text})
 }
 function ring(s,a,side){
  const p=s.p
@@ -642,7 +657,7 @@ function playerStep(s,a,i,dt){
  if(a.down){
    a.landing=null
    a.down=Math.max(0,a.down-dt)
-   if(!a.down){a.x=0;a.y=30;restore(s,a);emit(s,'revive',a)}
+   if(!a.down)returnToLight(s,a)
    return
  }
  if(i.use)action(s,a,'use')
@@ -1116,6 +1131,8 @@ export function tick(s,inputs,dt){
  }
  if(s.angler&&!team.some(a=>!a.down&&D(a,pool)<392)){
    s.angler=false;s.mobs=s.mobs.filter(m=>m.group!=='angler')
+   for(const key of ['surges','waves','bolts'])s[key]=s[key].filter(v=>D(v,pool)>395)
+   for(const a of team)if(a.down&&litGate(s.p,a))a.down=Math.min(2.2,a.down)
  }
  updateFerry(s,team,maxHP)
  if(s.trial&&!team.some(a=>!a.down&&D(a,features[5])<380)){
@@ -1125,9 +1142,8 @@ export function tick(s,inputs,dt){
  if(team.every(a=>a.down)){
    s.loss+=dt
    if(s.loss>2.1){
-     for(const a of team){a.x=20*a.id;a.y=28;restore(s,a)}
+     for(const a of team)returnToLight(s,a)
      s.loss=0;s.bolts=[];s.waves=[];s.surges=[]
-     emit(s,'revive',team[0]);msg(s,team[0],'Back at the light · Gear, finds and cleared waves kept')
    }
  }else s.loss=0
 }

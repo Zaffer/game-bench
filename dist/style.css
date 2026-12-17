@@ -600,3 +600,8 @@ canvas.bordered{border:1px solid #151223}
  #modal .sheet.spar p{font-size:.93em;line-height:1.25;margin:.48em 0}
  #modal .sheet.spar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.5em}
 }
+@media(min-width:1080px) and (min-height:640px){
+ #hud.split .vital{font-size:clamp(14px,min(1.33vw,2.28vh),49px)}
+ .split .task{font-size:clamp(14px,min(1.41vw,2.32vh),50px)}
+ .split .news{font-size:clamp(14px,min(1.32vw,2.2vh),48px)}
+}

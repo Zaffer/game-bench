@@ -28,11 +28,13 @@ export function loadMine(p){
  delete p.aims
  p.gems??=0;p.prism??=false
 }
+export const reach={pool:100,shaft:78,exitShaft:72,chest:60,ore:54}
+export const litGate=(p,a)=>a.y< -4414&&links(p)===4&&!p.prism
 export function caveGoal(s,a){
  if(s.p.prism)return 'Storm lens recovered · Return through the stair'
  if(!links(s.p)&&a.y>-3860)return 'Follow either passage to the Lensworks'
  if(links(s.p)<4)return 'Join the beams at the diamond · '+links(s.p)+' / 4'
- if(!s.angler)return 'Wake the lure in the Black Pool'
+ if(!s.angler)return 'Wake the lure at the northern skull'
  return 'Defeat the Hollow Angler'
 }
 export function caveTarget(s,a){
@@ -94,7 +96,7 @@ export function interact(s,a,f,spawn){
    s.angler=true
    // Bring up the shell away from the bait and the party, leaving a
    // clear route around the flank and a moment to read the breach.
-   const best=[[-122,-4668],[122,-4668],[0,-4612],[-109,-4794],[109,-4794]]
+   const best=[[-122,-4668],[122,-4668],[0,-4612],[-80,-4741],[80,-4741]]
      .map(([x,y])=>({x,y,room:Math.min(...s.players.filter(Boolean).map(b=>D(b,{x,y})))}))
      .filter(v=>D(a,v)<220&&walkable(v.x,v.y,2,26))
      .sort((a,b)=>b.room-a.room)[0]
@@ -204,8 +206,22 @@ export function drawCave(g,s,L,T,t,party,glow,oval,Y,local){
  }
  if(!s.angler&&!s.p.prism){
   const x=X(pool),y=Z(pool)-27
-  glow(g,x,y,40,'105,241,239',.56)
+  const ready=local.some(a=>!a.down&&D(a,pool)<=reach.pool)
+  const c=ready?'#93ffe2':'#ffdd73'
+  const v=y-23+Math.round(4*Math.sin(t*4))
+  glow(g,x,y,40,'105,241,239',.66)
   oval(g,x,y,4+Math.sin(t*4),'#cefff9',1)
+  for(let h=0;h<2;h++)for(let i=-8;i<=8;i++){
+    const j=v-Math.round(Math.abs(i)*.72)
+    g.fillStyle=h?c:'#180f22'
+    g.fillRect(x+i-1+h,j-1+h,4-2*h,7-3*h)
+  }
+  for(let i=0;i<3;i++){
+    const u=(t*.62+i/3)%1
+    g.globalAlpha=1-u
+    oval(g,x,y+25,21+u*53,c,Y,2)
+  }
+  g.globalAlpha=1
  }
  g.fillStyle='#0d092436';g.fillRect(0,0,g.canvas.width,g.canvas.height)
  for(let a of party)if(below(a)){

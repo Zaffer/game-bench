@@ -379,6 +379,14 @@ export class View{
      items.push({kind:63,x:f.x-47,y:f.y+8,size:88,r:0})
      if(!team.some(b=>b.boat&&D(b,f)<168))items.push({kind:'cutter',empty:true,face:1.79,x:-130,y:328})
    }
+   for(const b of local){
+    const f=target(s,b)
+    if(!f||!['shaft','exitShaft','chest','ore'].includes(f.type))continue
+    const x=X(f),y=Z(f),r=f.type==='chest'?17:f.type==='ore'?20:39
+    oval(g,x,y,r+2,'#0d2737',Y,3)
+    oval(g,x,y,r+2,'#7affdf',Y,1.5)
+    glow(g,x,y,r+15,'85,254,216',.35)
+   }
    for(const f of features){
     if(!visible(f,90)||!propVisible(f,s))continue
     const x=X(f),y=Z(f)
@@ -665,7 +673,13 @@ export class View{
        if(lit)lights.push([x,y-38,68,'117,255,215'])
        else mark(g,x,y-r-3,t,'#ffd67d')
      }
-     if(k===18)mark(g,x,y-r-5,t,'#87eee5')
+     if(k===18){
+       const near=local.some(a=>target(s,a)?.type===(p.y< -2700?'exitShaft':'shaft'))
+       const hue=near?'#76ffcc':'#ffe78c'
+       mark(g,x,y-25,t,hue)
+       glow(g,x,y-25,18,near?'84,254,193':'255,217,97',.46)
+       if(near)oval(g,x,y+4,17,hue,Y,1.5)
+     }
      if(!s.finale&&k===11&&!s.trial)mark(g,x,y-r-5,t,'#ffd67d')
      if(k===9)lights.push([x,y-42,25,'73,247,251'])
      continue

@@ -432,7 +432,8 @@ function settings(index=0){
   ['Effects',volume('sfx',1),'sound',opt.mute?'Muted':Math.round(100*opt.sfx)+'%'],
   ['Camera shake',()=>{opt.shake=!opt.shake;mix();settings(2)},'dash',opt.shake?'On':'Off'],
   ['View scale',()=>{opt.zoom=opt.zoom===1?1.2:opt.zoom===1.2?.84:1;mix();settings(3)},'compass',Math.round(opt.zoom*100)+'%'],
-  ['Fullscreen',full,'full'],['Controls',()=>help(settings),'gamepad']
+  ['Fullscreen',full,'full'],['Controls',()=>help(settings),'gamepad'],
+  ['Control guide',()=>{opt.guide=!opt.guide;mix();settings(6)},'gamepad',opt.guide?'On':'Off']
  ]
  if(!playing&&progress)items.push(['New journey',reset,'sword'])
  items.push(['Back',exit,'back'])
@@ -963,7 +964,7 @@ function frame(time){
       view.isolate=opt.split||panels.size>0||!!s.cup&&localIds().some(i=>racing(s.players[i]))
       view.frame(guest?predictor.visual(s,crew.id,dt):s,localIds(),dt,opt)
       if(controls.mode==='touch')controls.helm(s.players[crew.id],startLine(s.cup,crew.id))
-      hud.update(s,view,crew.id,controls.mode,controls.slots)
+      hud.update(s,view,crew.id,controls.mode,controls.slots,opt.guide)
       if(panels.size||screen&&crew.role!=='solo')checkStock()
       if(screen==='map'||panels.size)updateCharts(s,time)
       if(panels.size)panels.update(s,view,time)
