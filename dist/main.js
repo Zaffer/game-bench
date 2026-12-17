@@ -23,7 +23,7 @@ import {ray,spires} from './tempest.js'
 import {sun,columns,beams} from './watch.js'
 import {relics,worn,known} from './tokens.js'
 import {ports,course,outer,locationName,underway} from './sail.js'
-import {boathouse} from './world.js'
+import {boathouse,shaft,exitShaft} from './world.js'
 import {horn,canHaul} from './ferry.js'
 import {bindingNames,pretty} from './bindings.js'
 import {prime} from './terrain.js'
@@ -835,9 +835,12 @@ function events(list){
      if(!hud.message(s,view,e,2850))notice(e.text,2850)
    }else if(e.type==='message'){if(!hud.message(s,view,e))notice(e.text,3900)}
    else if(e.type==='descent'&&localIds().includes(e.player)){
-     if(!guest&&!view.split){
-       for(const i of localIds())if(i!==e.player&&s.players[i]){
-         Object.assign(s.players[i],{x:e.x+15*(i-e.player),y:e.y,inv:1.5,fish:null,dash:0,landing:null})
+     if(!guest&&!opt.split){
+       const stair=e.exiting?exitShaft:shaft
+       for(const i of localIds()){
+         const b=s.players[i]
+         if(!b||i===e.player||panels.get(i)||b.down||b.boat||b.fish||D(b,stair)>116||unsafe(s,b))continue
+         Object.assign(b,{x:e.x+[0,-23,23,46][(i-e.player+4)%4],y:e.y,zone:e.exiting?9:13,inv:1.5,dash:0,landing:null})
        }
      }
      view.init=false;audio.play('open')

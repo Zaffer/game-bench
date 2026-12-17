@@ -41,6 +41,16 @@ for i,device in enumerate(opt.devices.split(',')*opt.repeat):
   page.reload()
   page.wait_for_selector('#mainMenu button')
   assert page.evaluate("window['brinewake:status']().mainStoryComplete")
+  page.keyboard.press('Enter')
+  page.wait_for_function("!!window['brinewake:status']().players")
+  after=page.evaluate("window['brinewake:status']()")
+  for key in ['finds','depth','works','brass','stormLens','east','west','rope']:
+   assert after[key]==result[key],(key,after[key],result[key])
+  if opt.sea:
+   assert after['players'][0]['keepsake']==result['players'][0]['keepsake']
+   saved=page.evaluate("JSON.parse(localStorage['brinewake:save'])")
+   assert saved['relics']==31 and saved['seals']==7 and saved['nights'] and saved['squalls']
+   print('Reloaded all five keepsakes, pups and watch and storm wins')
   print(metrics)
  except Exception as e:
   snap(page,'failed'+name)
