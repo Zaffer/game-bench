@@ -87,6 +87,25 @@ const cuts=[
  [57,937,211,317],[317,937,296,317],[622,943,316,311],[939,940,315,314]
 ]
 const instruments=new Map(features.filter(f=>f.tone).map(f=>[f.x,f.tone]))
+// Percent heights across the opaque part of each roof. Sampling these
+// profiles avoids reading pixels back from the GPU as the camera moves.
+const roofs={
+ 0:[52,59,67,80,85,84,94,99,99,98,88,91,93,96,98,98,91,88,66,59],
+ 2:[56,59,66,70,76,86,86,86,85,86,88,90,96,98,99,98,96,72,65,60],
+ 3:[13,66,69,72,76,78,80,83,93,98,98,94,83,81,79,76,74,71,70,22],
+ 19:[50,54,60,63,73,77,87,98,99,87,89,90,92,93,99,99,90,79,72,69]
+}
+function roofCover(p,b){
+ if(b.y>=p.y)return 0
+ const dx=(b.x-p.x)*(p.flip?-1:1),cut=cuts[p.kind]
+ const half=p.size*cut[2]/cut[3]*.5
+ if(Math.abs(dx)>=half+6)return 0
+ const profile=roofs[p.kind]
+ const u=clamp(9.5+10*dx/half,0,19),i=u|0
+ const h=profile[i]+(profile[Math.min(19,i+1)]-profile[i])*(u-i)
+ const overlap=h*p.size*.01-Math.floor(p.r*.24)-(p.y-b.y)*Y
+ return clamp(Math.min((overlap-3)/11,(half+6-Math.abs(dx))/9),0,1)
+}
 const atlasCache=new Map()
 const tau=Math.PI*2
 const round=Math.round
@@ -623,8 +642,12 @@ export class View{
        continue
      }
      const blocks=b=>b.y<p.y&&b.y>p.y-r/Y-17&&Math.abs(b.x-p.x)<(k===1?32:r*.44)
-     const fade=r>37&&(team.some(blocks)||s.mobs.some(m=>m.state!=='idle'&&blocks(m)))
-     if(fade)g.globalAlpha=.34
+     let fade=0
+     if(roofs[k]){
+       for(const b of team)fade=Math.max(fade,roofCover(p,b))
+       for(const m of s.mobs)if(m.state!=='idle')fade=Math.max(fade,roofCover(p,m))
+     }else if(r>37&&(team.some(blocks)||s.mobs.some(m=>m.state!=='idle'&&blocks(m))))fade=1
+     if(fade)g.globalAlpha=1-.66*fade
      if(k===9&&instruments.has(p.x)){
        if(s.east||s.p.east)aimPoints.push({x:p.x,y:p.y,h:57,r:19})
        const tone=instruments.get(p.x),played=s.ringing?.[tone]
