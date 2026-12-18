@@ -95,7 +95,7 @@ export class Renderer {
       1: [R('rope', 2), R('rope', 3), R('rope', 4), R('bone', 4), R('stoneWarm', 2)],            // sand
       3: [R('clothBrown', 1), R('clothBrown', 2), R('stoneWarm', 2), R('glass', 3), R('slate', 2)], // mud
       4: [R('stone', 1), R('stone', 2), R('stone', 3), R('bone', 3), R('slate', 2)],             // rock
-      5: [R('stone', 1), R('stoneWarm', 2), R('stoneWarm', 3), R('bone', 4), R('stone', 2)],     // shingle
+      5: [R('stoneWarm', 1), R('stoneWarm', 2), R('stoneWarm', 3), R('bone', 3), R('stone', 2)], // shingle
       6: [R('seagrass', 1), R('seagrass', 2), R('seagrass', 3), R('kelp', 4), R('seagrass', 1)], // seagrass
       7: [R('kelp', 2), R('kelp', 3), R('seagrass', 4), R('oilskin', 4), R('kelp', 2)],          // grass
       8: [R('wood', 1), R('wood', 2), R('wood', 3), R('iron', 2), R('woodWet', 2)],              // planks

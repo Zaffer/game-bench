@@ -74,8 +74,8 @@ int shadeFor(int t, vec2 w, vec2 P, out float wetK){
     return s;
   }
   if(t == 5){ // shingle
-    vec2 v = voro(P / 4.5);
-    int s = int(v.y * 2.99); if(v.x < 0.12) s = 0; if(v.y > 0.94) s = 3; return s;
+    vec2 v = voro(P / 3.2 + vnoise(P / 11.0) * 0.6);
+    int s = 1 + int(v.y * 1.99); if(v.x < 0.07) s = 0; if(v.y > 0.95) s = 3; return s;
   }
   if(t == 6 || t == 7){ // seagrass / grass
     float n = fbm(w * 0.6);
@@ -156,8 +156,8 @@ void main(){
       col = mix(col, wc, k);
       if(ca < 0.035 && d > 0.06) col += vec3(0.07, 0.10, 0.10) * (d < 0.6 ? 1.0 : 0.5);
       // foam line at the edge
-      float foam = d - (vnoise(w * 3.0 + uTime * 0.3) * 0.035);
-      if(foam < 0.022 && hash(floor(P / vec2(2.0, 1.0)) + floor(uTime * 3.0)) > 0.25) col = uWater[3];
+      float band = max(fwidth(e), 0.0012) * (1.6 + 2.2 * vnoise(w * 2.6 + uTime * 0.35));
+      if(d < band && hash(floor(P / vec2(2.0, 1.0)) + floor(uTime * 3.0)) > 0.3) col = uWater[3];
       else if(d < 0.09 && hash(P + floor(uTime * 2.0)) > 0.93) col = uWater[3];
     }
   }

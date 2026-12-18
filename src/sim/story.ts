@@ -9,6 +9,7 @@ import { makeUnique, makeWeapon, rollItem, SKILL, type Char } from './items';
 import { respawn } from './player';
 import { setSt } from './enemies';
 
+export const HEARTS: [number, number][] = [[-15, 3], [4, -16], [15, -2]];
 export interface JournalEntry { id: string; title: string; lines: string[]; done: boolean }
 type Table = [string, number, number, number?][]; // def, min, max, chanceHidden
 const TABLES: Record<string, { lvl: number; list: Table; elite?: number }> = {
@@ -21,6 +22,7 @@ const TABLES: Record<string, { lvl: number; list: Table; elite?: number }> = {
   tangle: { lvl: 3, list: [['eel', 1, 2], ['jelly', 1, 2], ['scuttler', 1, 2, 0.6], ['angler', 0, 1]], elite: 0.12 },
   deepflats: { lvl: 5, list: [['w_brute', 0, 1], ['w_deck', 1, 2], ['w_harp', 1, 1], ['jelly', 1, 2], ['angler', 0, 1], ['hullback', 0, 1]], elite: 0.2 },
   matron: { lvl: 4, list: [] },
+  heart0: { lvl: 3, list: [['w_deck', 1, 2], ['jelly', 2, 2], ['eel', 0, 1]] }, heart1: { lvl: 3, list: [['w_harp', 1, 1], ['w_deck', 1, 1], ['jelly', 2, 2]] }, heart2: { lvl: 3, list: [['w_lamp', 1, 1], ['w_deck', 2, 2], ['jelly', 1, 2]] },
 };
 
 export class Story {
@@ -66,9 +68,9 @@ export class Story {
         if (this.leads() >= 2 && !f.long_ebb) add('Rest. Something is coming with the next tide.', ow.bed.x, ow.bed.y);
         if (!f.lead_candle) { if (this.w.zone.id === 'cave') add('Climb through the sea-cave.', 30, 6, 'cave'); else if (this.w.zone.id === 'lighthouse') add('Read the keeper\'s ledger.', 8, 5, 'lighthouse'); else add('"The light moved." The Candle, north. A sea-cave at low tide.', POI.cave[0] + 4, POI.cave[1] - 8); }
         if (!f.lead_stern) { if (this.w.zone.id === 'stern') add('Find the captain.', 30, 8, 'stern'); else add('"Where is the captain?" The stern, in the Boneyard, north-east.', POI.stern[0] + 0.4, POI.stern[1] + 2.4); }
-        if (!f.lead_tangle) add('"What comes up with the tide?" Follow the singing, south-east.', POI.sinkhole[0] - 9, POI.sinkhole[1] - 9);
+        if (!f.lead_tangle) { const left = HEARTS.map((h2, i) => ({ h2, i })).filter((q) => !f['heart' + q.i]); if (dist(this.w.players[0]?.x ?? 0, this.w.players[0]?.y ?? 0, POI.sinkhole[0], POI.sinkhole[1]) > 40 || !left.length) add(left.length ? '"What comes up with the tide?" Follow the singing, south-east.' : 'Face what rises from the sinkhole.', POI.sinkhole[0] - 6, POI.sinkhole[1] - 6); else for (const q of left) add('Burn out the singing nests.', POI.sinkhole[0] + q.h2[0], POI.sinkhole[1] + q.h2[1]); }
         break;
-      case 'ebb': if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 2, ow.gate.y); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
+      case 'ebb': if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
       case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
       case 'end': add('Chapter complete. The tide is yours.', ow.town.x, ow.town.y); break;
     }
@@ -112,7 +114,7 @@ export class Story {
     if (f.ending !== 3) N('hale', 'npc_hale', 'hale', 'Hale, harbour-mistress', 0.2);
     N('tally', 'npc_tally', 'tally', 'Tally, salvage-master', 1.2); N('brannock', 'npc_brannock', 'brannock', 'Brannock, smith', 1.4); N('pip', 'npc_pip', 'pip', 'Pip', 1.0);
     N('ferry', 'npc_ferry', 'ferry', 'Ferryman', 3.0);
-    if (f.long_ebb && !f.ending) { const a = spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 2.5, m.gate.y + 0.8, 'Ansel, keeper', 2.6); void a; }
+    if (f.long_ebb && !f.ending) { const a = spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); void a; }
     const idle: [number, number, string][] = [[41, 126, 'npc_town1'], [47, 119, 'npc_town2'], [33, 131, 'npc_town3'], [38, 120.4, 'npc_town2'], [25, 127, 'npc_town1']];
     idle.forEach((p, i) => { const e = spawnNpc(w, 'folk' + i, p[2], p[0], p[1], 'Lowmarker', i * 1.3); e.pal = i % 2 ? 7 : 8; });
     // the gate lantern exists as a target during surges
@@ -132,7 +134,10 @@ export class Story {
       spawnObj(w, 'barrel_oil', wx - 14.5, wy - 0.5, { model: 'barrel_oil', hp: 8, r: 0.38, solid: true, data: { breakable: true } });
     }
     // story objects
-    if (!f.lead_tangle) spawnObj(w, 'note', POI.sinkhole[0] - 12.5, POI.sinkhole[1] - 9.5, { model: 'divesuit', use: 'divernote', r: 0.6, solid: true });
+    if (!f.lead_tangle) {
+      spawnObj(w, 'note', POI.sinkhole[0] - 12.5, POI.sinkhole[1] - 9.5, { model: 'divesuit', use: 'divernote', r: 0.6, solid: true });
+      HEARTS.forEach((h2, i) => { if (f['heart' + i]) return; const o = spawnObj(w, 'bloomheart', POI.sinkhole[0] + h2[0], POI.sinkhole[1] + h2[1], { model: 'bloom_pod2', hp: 110, r: 0.6, solid: true, tag: 'heart' + i, data: { breakable: true } }); o.lightR = 4; o.lightC = [0.3, 0.9, 0.8]; });
+    }
     this.restock(z, true);
   }
 
@@ -153,6 +158,7 @@ export class Story {
     z.spawns.forEach((s, i) => {
       if (this.cleared.has(i)) return;
       if (s.table === 'tutorial' && this.stage !== 'wake') return;
+      if (s.table.startsWith('heart')) { if (w.flags.lead_tangle || w.flags[s.table]) return; }
       if (s.table === 'matron') { if (!w.flags.lead_tangle && !w.ents.some((e) => e.def === 'matron')) { const b = w.spawnEnemy('matron', s.x, s.y, { lvl: 3 + this.leads(), tag: 's' + i }); b.ai!.st = AS.Hidden; } return; }
       if (!initial && w.nearestPlayer(s.x, s.y, 22)) return;
       if (w.ents.some((e) => e.k === K.Enemy && e.alive && e.ai!.spawnTag === 's' + i)) return;
@@ -253,6 +259,7 @@ export class Story {
         break;
       case 'tally':
         if (!c.skills.includes('flaskfire')) { this.learn(p, 'flaskfire'); this.bark(n, 'Lamp-oil. Burns anything dry. Take it.'); }
+        if (f.surge1 && !c.seen.rack) { this.bark(n, 'That oar won\'t do. Pick from the rack.'); ui('rack'); break; }
         ui('shop'); break;
       case 'brannock':
         if (f.surge1 && !c.skills.includes('ballista')) { this.learn(p, 'ballista'); this.bark(n, 'You held the wall. Take a ballista.'); }
@@ -404,7 +411,7 @@ export class Story {
     for (const e of w.ents) if (e.k === K.Enemy) e.remove = true;
     const lan = spawnTurret(w, mk.x, mk.y, null, 1e9, 0); lan.def = 'lantern'; lan.model = ''; lan.maxHp = lan.hp = 260 + level * 60; lan.r = 0.6; lan.t = 1e9; this.lanternId = lan.id;
     const L = level; const waves = (story
-      ? [[['scuttler', 4]], [['scuttler', 3], ['jelly', 2], ['w_deck', 1]], [['w_deck', 2], ['scuttler', 3], ['w_brute', 1]]]
+      ? [[['scuttler', 6]], [['scuttler', 4], ['jelly', 3], ['w_deck', 2]], [['w_deck', 3], ['w_harp', 1], ['scuttler', 4], ['w_brute', 1]]]
       : [[['scuttler', 4 + L], ['jelly', 1 + (L >> 1)]], [['w_deck', 2 + (L >> 1)], ['w_harp', 1 + (L >> 2)], ['scuttler', 3]], [['w_brute', 1 + (L >> 2)], ['w_lamp', 1], ['w_deck', 2 + (L >> 1)], ['jelly', 2]], [['hullback', 1 + (L >> 3)], ['w_brute', 1], ['w_harp', 2], ['urchin', 2 + (L >> 1)]]].slice(0, 3 + (L >= 2 ? 1 : 0))) as [string, number][][];
     this.surge = { waves, i: -1, t: 3, alive: 0, level, story };
     // gate closes behind: enemies must come up the jetty
@@ -461,7 +468,7 @@ export class Story {
     const w = this.w, f = w.flags; f.long_ebb = 1; this.stage = 'ebb'; w.tideHold = -1.7; w.timeFrozen = true; w.dayT = 0.44 * DAY_LEN; f.fastTide = 1;
     w.sfx('bell'); w.sfx('story_sting'); w.emit({ t: 'banner', s: 'THE LONG EBB', s2: 'The sea has drawn back past the horizon.' });
     this.note('q_ebb', 'The Long Ebb', 'The sea went out and kept going. The Trench is open in the east. Ansel is waiting at the gate.');
-    if (w.zone.id === 'overworld' && !this.npc('ansel')) { const m = w.zone.markers; spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 2.5, m.gate.y + 0.8, 'Ansel, keeper', 2.6); this.bark(this.npc('hale'), 'Every town on this coast starved. Not mine.', 5); }
+    if (w.zone.id === 'overworld' && !this.npc('ansel')) { const m = w.zone.markers; spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); this.bark(this.npc('hale'), 'Every town on this coast starved. Not mine.', 5); }
   }
   bossDown(def: string) {
     const w = this.w, f = w.flags;
@@ -534,7 +541,15 @@ export class Story {
     if (e.ai!.spawnTag && e.ai!.spawnTag !== 'surge' && w.zone.id !== 'overworld' && !w.ents.some((o) => o !== e && o.k === K.Enemy && o.alive && o.ai!.spawnTag === e.ai!.spawnTag)) w.flags['dead_' + e.ai!.spawnTag] = 1;
     if (!this.hints.shell && e.def === 'scuttler') { /* first crab down */ }
   }
-  onBreak(e: Ent) { if (e.s) this.taken.add(e.s); }
+  onBreak(e: Ent) {
+    if (e.s) this.taken.add(e.s);
+    if (e.def === 'bloomheart') {
+      const w = this.w, f = w.flags; f[e.s] = 1; const n = HEARTS.filter((_, i) => f['heart' + i]).length;
+      w.emit({ t: 'burst', x: e.x, y: e.y, s: 'poison' }); w.sfx('jelly_pop', e.x, e.y); w.giveXp(35, e.x, e.y);
+      if (n < 3) { w.emit({ t: 'banner', s: `NEST ${n} / 3`, s2: 'The singing falters.' }); }
+      else { w.emit({ t: 'banner', s: 'THE SINGING STOPS', s2: 'Something stirs in the sinkhole.' }); w.sfx('story_sting'); }
+    }
+  }
 
   // ---------------------------------------------------------------- save
   serialize() { return { stage: this.stage, journal: this.journal, beacons: this.beacons, respawnAt: this.respawnAt, complete: this.complete, ending: this.ending, hints: this.hints }; }

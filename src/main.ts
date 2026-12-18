@@ -15,6 +15,7 @@ import { Bot } from './bot';
 import * as Actions from './sim/actions';
 import { openCardGame } from './ui/cards';
 import { POI } from './sim/map';
+import { setIconPages } from './render/icons';
 
 const KEY = 'wrecklight:save', KEY_SET = 'wrecklight:settings', KEY_BAK = 'wrecklight:save:bak';
 const params = new URLSearchParams(location.search);
@@ -42,7 +43,7 @@ class Game implements GameApi {
       pages.push(await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
       bar.style.width = ((i + 1) / (ATLAS.pages + 1)) * 100 + '%';
     }
-    this.renderer.setAtlas(pages, ATLAS.page, makeFontCanvas());
+    this.renderer.setAtlas(pages, ATLAS.page, makeFontCanvas()); setIconPages(pages);
     try { await Promise.all([(document as any).fonts.load('16px Pix'), (document as any).fonts.load('16px Silk')]); } catch { /* fine */ }
     this.view = new View(this.renderer); this.input = new InputSys(document.body); this.ui = new UI(this);
     this.touch = new TouchPad(this.input, this.ui.root, this); this.net = new Net(this); this.bot = new Bot(this);

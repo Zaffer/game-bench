@@ -197,7 +197,7 @@ export class UI {
     if (n.ok && fs.length) { fs[clamp(m.focus, 0, fs.length - 1)].click(); }
     if (n.alt && fs.length) { const a = (fs[clamp(m.focus, 0, fs.length - 1)] as any).onalt; if (a) a(); }
     if (n.tabL || n.tabR) { const tabs = TABS[m.name]; if (tabs) { m.tab = (m.tab + (n.tabR ? 1 : tabs.length - 1)) % tabs.length; m.focus = 0; m.sel = null; g.playSfx('ui_move'); this.render(); } }
-    if (n.back || n.menu) { if (m.name === 'knack' || m.name === 'petpick' || m.name === 'epilogue') { /* must choose */ } else if (m.name === 'title-sub') { this.close(true); } else this.close(); }
+    if (n.back || n.menu) { if (m.name === 'knack' || m.name === 'petpick' || m.name === 'rack' || m.name === 'epilogue') { /* must choose */ } else if (m.name === 'title-sub') { this.close(true); } else this.close(); }
     return true;
   }
   /** Re-render the open menu, preserving focus. */
@@ -229,6 +229,8 @@ export class UI {
         return h('div.panel', null, h('div.title', null, `SALT ${c.level} — CHOOSE A KNACK`), h('div.sub', null, `${c.name}: what did the sea teach you?` + (c.pendingKnacks > 1 ? ` (${c.pendingKnacks} to choose)` : '')),
           h('div.row.wrap', { style: 'justify-content:center' }, ...offer.map((id, i) => { const kd = KNACK[id]; const el = h('div.card.f', { onclick: () => { chooseKnack(w, p, i); g.playSfx('levelup'); if (c.offer) { m.focus = 0; this.render(); } else this.close(true); } }, h('div.tag', null, kd.tag.toUpperCase()), h('div.title', { style: 'font-size:calc(var(--u)*8)' }, kd.name), h('div', null, kd.text)); return el; })), this.hintbar(l));
       }
+      case 'rack': return h('div.panel', null, h('div.title', null, "TALLY'S RACK"), h('div.sub', null, 'Salvaged, sharpened, yours. Each fights differently — you can change later.'),
+        h('div.row.wrap', { style: 'justify-content:center' }, ...(['cutlass', 'gaff', 'maul', 'gun'] as const).map((wc) => h('div.card.f', { style: 'width:calc(var(--u)*66)', onclick: () => { A.pickRack(w, p, wc); this.close(true); this.banner(WEAPONS[wc].name.toUpperCase(), WEAPONS[wc].desc); } }, h('div.title', { style: 'font-size:calc(var(--u)*8)' }, WEAPONS[wc].name), h('div', null, WEAPONS[wc].desc)))), this.hintbar(l));
       case 'shop': return this.frame('TALLY — SALVAGE', l, name, [() => this.crateTab(l), () => this.buyTab(l), () => this.sellTab(l)][m.tab]());
       case 'smith': {
         const items = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag.filter((x) => x.slot !== 'charm')].filter(Boolean) as Item[];

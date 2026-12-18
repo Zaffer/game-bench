@@ -20,6 +20,11 @@ export function unequip(w: World, p: Ent, key: 'coat' | 'hat' | 'charm1' | 'char
 export function sell(w: World, p: Ent, id: number): number {
   const c = p.pl!.char; const i = c.bag.findIndex((x) => x.id === id); if (i < 0) return 0; const v = sellValue(c.bag[i]); c.bag.splice(i, 1); c.brass += v; w.sfx('coin', p.x, p.y); return v;
 }
+/** First real weapon: Tally's rack after the surge. */
+export function pickRack(w: World, p: Ent, wc: WClass): boolean {
+  const c = p.pl!.char; if (c.seen.rack) return false; c.seen.rack = 1;
+  const it = rollItem(w.rng, 2, { slot: 'weapon', wc, minRar: 1 }); it.rar = 1; c.bag.push(it); equip(w, p, it.id); w.emit({ t: 'loot', x: p.x, y: p.y, s: it.name, a: 1, slot: p.pl!.slot, o: it }); return true;
+}
 export function sellJunk(w: World, p: Ent): number { const c = p.pl!.char; let v = 0; for (const it of c.bag.filter((x) => x.rar === 0)) v += sell(w, p, it.id); return v; }
 export function openCrates(w: World, p: Ent): { items: Item[]; brass: number; mats: [string, number][] } {
   const c = p.pl!.char; const out = { items: [] as Item[], brass: 0, mats: [] as [string, number][] };

@@ -22,25 +22,35 @@ function room(z: Zone, x0: number, y0: number, x1: number, y1: number, floor: nu
 const S = (z: Zone, x: number, y: number, table: string, n = 1, rad = 0, tag?: string) => z.spawns.push({ x, y, table, n, rad, tag });
 
 function genStern(): Zone {
-  const z = new Zone('stern', 42, 28); z.interior = true; z.name = 'Stern of the Marigold'; z.ambient = [0.3, 0.36, 0.5]; z.music = 'deep';
+  const z = new Zone('stern', 60, 36); z.interior = true; z.name = 'Stern of the Marigold'; z.ambient = [0.3, 0.36, 0.5]; z.music = 'deep';
   const rng = new RNG(4401);
   const R = (a: number, b: number, c: number, d: number) => room(z, a, b, c, d, T.IPLANK, 'wallh_x', 'wallh_y');
-  R(3, 16, 11, 23);       // entry hold
-  R(12, 19, 15, 20);      // passage
-  R(16, 13, 27, 23);      // cargo deck
-  R(20, 9, 22, 12);       // ladder way north
-  R(15, 3, 25, 8);        // side hold
-  R(28, 17, 31, 18);      // passage east
-  R(30, 4, 39, 15);       // captain's cabin (boss)
-  R(32, 16, 34, 18);
-  z.exits.push({ x: 4.5, y: 20, r: 1.3, to: 'overworld', tx: POI.stern[0] + 0.6, ty: POI.stern[1] + 3.2, label: 'Climb out', need: 'boss_dead' });
-  z.markers.entry = { x: 6, y: 20 };
-  for (const [x, y] of [[8, 17.2], [18, 14], [26, 22], [17, 4.2], [24, 7], [31, 5], [38, 14], [38, 5]]) z.addProp('lantern_wreck', x, y);
-  for (const [x, y, m] of [[9, 22, 'crate_stack'], [10.5, 17.2, 'barrel_stack'], [17.5, 22, 'crate_stack'], [26, 14.2, 'barrel_stack'], [16.2, 7.2, 'net_pile'], [24, 3.8, 'crate_stack'], [35, 5, 'table'], [31.2, 14, 'cannon'], [38.4, 9, 'ship_wheel']] as [number, number, string][]) z.addProp(m, x, y);
-  S(z, 21, 18, 'w_deck,w_deck,w_harp', 3, 3, 'st1'); S(z, 24, 15, 'jelly', 2, 1.5, 'st1b');
-  S(z, 20, 5.5, 'w_deck,w_lamp,jelly', 3, 2.5, 'st2'); S(z, 34.5, 9.5, 'boss:captain', 1, 0, 'captain');
-  S(z, 17, 6.5, 'obj:chest:chest:chest', 1, 0, 'chest_stern'); S(z, 37.5, 6, 'obj:read:table:read', 1, 0, 'log');
-  for (const [x, y] of [[7, 22.4], [19, 21.6], [25.5, 20], [22, 4.2], [23, 14.5]]) S(z, x, y, rng.chance(0.4) ? 'obj:barrel_oil:barrel_oil:' : 'obj:box:crate2:', 1, 0);
+  R(3, 23, 11, 31);       // entry hold
+  R(12, 26, 14, 27);      // passage
+  R(15, 21, 27, 32);      // cargo deck
+  R(20, 17, 22, 20);      // ladder way north
+  R(15, 10, 26, 16);      // galley
+  R(12, 12, 14, 13);      // crawlway west
+  R(3, 8, 11, 18);        // bilge
+  R(27, 12, 29, 13);      // passage east
+  R(30, 8, 42, 18);       // gun deck
+  R(36, 5, 38, 7);        // officers' passage
+  R(32, 19, 34, 24);      // powder room (side)
+  R(30, 25, 38, 31);
+  R(43, 12, 45, 13);      // to the cabin
+  R(46, 5, 57, 19);       // captain's cabin (boss)
+  z.exits.push({ x: 4.5, y: 27, r: 1.3, to: 'overworld', tx: POI.stern[0] + 0.6, ty: POI.stern[1] + 3.2, label: 'Climb out', need: 'boss_dead' });
+  z.markers.entry = { x: 6, y: 27 };
+  for (const [x, y] of [[8, 24.2], [18, 22], [26, 31], [17, 11.2], [25, 15], [5, 9.2], [10, 17], [31, 9.2], [41, 17], [36, 5.6], [31, 26.2], [47, 6.2], [56, 18], [56, 6.2], [47, 18]]) z.addProp('lantern_wreck', x, y);
+  for (const [x, y, m] of [[9, 30, 'crate_stack'], [10.5, 24.2, 'barrel_stack'], [17, 31, 'crate_stack'], [26, 22.2, 'barrel_stack'], [16.2, 15.2, 'net_pile'], [24.5, 10.8, 'table'], [23, 11.5, 'stool'], [4.5, 17, 'crate_stack'], [10, 9, 'barrel_stack'], [33, 9, 'cannon'], [37, 9, 'cannon'], [41, 9, 'cannon'], [33, 17, 'cannon'], [39, 17, 'cannon'], [37, 30, 'crate_stack'], [52, 6.5, 'table'], [56, 12, 'ship_wheel'], [47.5, 17.5, 'crate_stack']] as [number, number, string][]) z.addProp(m, x, y);
+  S(z, 21, 26, 'w_deck,w_deck,w_harp,jelly', 4, 3.2, 'st1'); S(z, 24.5, 30, 'jelly,scuttler,scuttler', 3, 1.5, 'st1b');
+  S(z, 20, 13, 'scuttler,scuttler,scuttler,spitter,scuttler', 5, 2.5, 'st2');
+  S(z, 7, 13, 'angler,jelly,jelly,jelly', 4, 2.5, 'st3');
+  S(z, 36, 13, 'w_deck,w_brute,w_lamp,w_deck,w_harp', 5, 3.5, 'st4');
+  S(z, 34, 28, 'w_harp,w_harp,jelly', 3, 2, 'st5');
+  S(z, 52, 12, 'boss:captain', 1, 0, 'captain');
+  S(z, 5, 9.5, 'obj:chest:chest:chest', 1, 0, 'chest_stern'); S(z, 36.5, 30, 'obj:chest:chest:chest', 1, 0, 'chest_stern2'); S(z, 55.5, 7, 'obj:read:table:read', 1, 0, 'log');
+  for (const [x, y] of [[7, 30.4], [19, 31], [25.5, 28], [22, 11.2], [23, 15.5], [9, 16.5], [32, 12], [40, 14], [35, 16.5], [33, 21], [33.5, 22.5], [32.5, 23.5], [48, 10], [50, 17]]) S(z, x, y, rng.chance(0.45) ? 'obj:barrel_oil:barrel_oil:' : 'obj:box:crate2:', 1, 0);
   sealAndDress(z, null, rng);
   return z;
 }
@@ -86,7 +96,7 @@ function genTrench(): Zone {
   z.exits.push({ x: 30, y: 54.5, r: 1.8, to: 'overworld', tx: 232, ty: 133, label: 'Climb back to the flats', need: 'boss_dead' });
   S(z, 30, 11, 'boss:undertow', 1, 0, 'undertow');
   S(z, 21, 26, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotA'); S(z, 39, 26, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotB'); S(z, 30, 31, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotC');
-  S(z, 30, 45, 'w_deck,w_deck,jelly,w_harp', 4, 2.5, 'tr1');
+  S(z, 30.5, 49, 'w_deck,w_deck,jelly,jelly', 4, 2.2, 'tr1'); S(z, 30, 43.5, 'w_harp,w_harp,w_deck,angler', 4, 2.2, 'tr2'); S(z, 30, 38, 'w_brute,w_lamp,w_deck,jelly,jelly', 5, 2.4, 'tr3');
   sealAndDress(z, ['rock_l1', 'rock_l2', 'rock_m1', 'rock_m2', 'stack1'], rng);
   for (let i = 0; i < 70; i++) { const x = rng.range(8, 52), y = rng.range(4, 56); if (z.tAt(x, y) !== T.VOID && z.free(x, y, 1.2) && Math.hypot(x - 30, y - 12) > 6 && Math.hypot(x - 30, y - 26) > 9) z.addProp(rng.pick(['vent', 'bones1', 'bones2', 'bloom_pod1', 'bloom_pod2', 'glowcap1', 'divesuit', 'ribs1']), x, y); }
   return z;

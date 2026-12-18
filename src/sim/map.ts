@@ -232,7 +232,7 @@ export function genOverworld(): Zone {
   scatter(900, (x, y) => { const t = z.tAt(x, y); if (t === T.ROCK || t === T.REEF) return pk(['rock_m1', 'rock_m2', 'rock_m3', 'rock_s1', 'rock_s2', 'rock_l1', 'rock_l2', 'rock_s3']); return null; });
   scatter(700, (x, y) => { const t = z.tAt(x, y); if (t === T.REEF || (t === T.ROCK && dist(x, y, POI.teeth[0], POI.teeth[1]) < 50)) return pk(['coral_a', 'coral_b', 'coral_c', 'coral_d', 'coral_e', 'coral_a', 'coral_c']); return null; }, 0.5);
   scatter(60, (x, y) => (dist(x, y, POI.teeth[0], POI.teeth[1]) < 44 && z.eAt(x, y) > 0.2 ? pk(['stack1', 'stack2']) : null), 2.5);
-  scatter(1500, (x, y) => { const d = dist(x, y, POI.tangle[0], POI.tangle[1]); if (d < 46 && z.tAt(x, y) === T.SEAGRASS && dist(x, y, POI.sinkhole[0], POI.sinkhole[1]) > 9) return pk(['kelp1', 'kelp2', 'kelp3', 'kelp1', 'seagrass1']); return null; }, 0.55);
+  scatter(1500, (x, y) => { const d = dist(x, y, POI.tangle[0], POI.tangle[1]); if (d < 46 && z.tAt(x, y) === T.SEAGRASS && dist(x, y, POI.sinkhole[0], POI.sinkhole[1]) > 9 && ![[-15, 3], [4, -16], [15, -2]].some((h) => dist(x, y, POI.sinkhole[0] + h[0], POI.sinkhole[1] + h[1]) < 4)) return pk(['kelp1', 'kelp2', 'kelp3', 'kelp1', 'seagrass1']); return null; }, 0.55);
   scatter(900, (x, y) => (z.tAt(x, y) === T.SEAGRASS ? pk(['seagrass1', 'seagrass2']) : null), 0.2);
   scatter(500, (x, y) => (z.tAt(x, y) === T.SAND ? pk(['shell1', 'shell2', 'shell3', 'starfish1', 'starfish2', 'rock_s1', 'rock_s2', 'driftwood1', 'driftwood2', 'seagrass1']) : null), 0.3);
   scatter(140, (x, y) => (z.tAt(x, y) === T.MUD || z.eAt(x, y) < 0.3 ? pk(['glowcap1', 'glowcap2', 'anemone_d1', 'anemone_d2', 'tidepool']) : null), 0.6);
@@ -252,6 +252,7 @@ export function genOverworld(): Zone {
   for (let i = 0; i < 7; i++) { const an = i * 0.9, rr = 8 + (i % 3) * 10; S(POI.teeth[0] + Math.cos(an) * rr, POI.teeth[1] + Math.sin(an) * rr * 0.7, 'teeth', 4, 5); }
   S(206, 140, 'deepflats', 5, 6); S(212, 110, 'deepflats', 5, 6); S(214, 170, 'deepflats', 5, 6); S(200, 196, 'deepflats', 5, 6); S(208, 86, 'deepflats', 4, 6);
   S(POI.sinkhole[0], POI.sinkhole[1], 'matron', 1, 0, 'matron');
+  [[-15, 3], [4, -16], [15, -2]].forEach((h, i) => { z.blob(POI.sinkhole[0] + h[0], POI.sinkhole[1] + h[1], 3.2, T.MUD, 0.5, 700 + i, 0.2); S(POI.sinkhole[0] + h[0] + 1.5, POI.sinkhole[1] + h[1] + 1.5, 'heart' + i, 4, 2.5); });
   // treasure
   const chests = [[118.5, 97.5], [150, 96], [132, 64], [104, 60], [176, 198], [142, 226], [206, 92], [224, 140], [196, 178], [88, 176], [160, 132], [118, 20], [214, 46], [182, 240]];
   chests.forEach((c, i) => { M('chest' + i, c[0], c[1]); });

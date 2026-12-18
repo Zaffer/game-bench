@@ -10,13 +10,15 @@ import { POI } from './sim/map';
 
 const KNACK_PREF = ['hide', 'brine', 'hearty', 'wind', 'riptide', 'sealegs', 'deadeye', 'breaker', 'draught', 'backbiter', 'slip', 'close', 'hands', 'reach', 'momentum', 'storm', 'salt', 'hitter', 'unbowed', 'counter', 'lifeline', 'scav', 'greed', 'tidereader', 'oilwater', 'lampwise', 'tinker', 'kennel', 'shantyman', 'ghost'];
 
-export interface Goal { x: number; y: number; zone: string; use?: boolean; text?: string; r?: number }
+export interface Goal { x: number; y: number; zone: string; use?: boolean; text?: string; r?: number; hit?: boolean }
 
 export class Brain {
   path: number[] | null = null; pathI = 0; pathT = 0; pathGoalX = 0; pathGoalY = 0;
   stuckT = 0; lastX = 0; lastY = 0; jitter = 0; jitterDir = 1;
   useHold = 0; errand = 0; restWanted = false; log: string[] = []; t = 0;
   dodgeCd = 0; heavyHold = 0; tickN = 0; wantAll = true; ending = 1; skillT = 0; atkT = 0;
+  skill = 1; rs = 12345; willDodge = true; hadThreat = false; lull = 0; hadTarget = false;
+  rnd() { this.rs = (Math.imul(this.rs, 1664525) + 1013904223) | 0; return ((this.rs >>> 8) & 0xffff) / 65536; }
   manualGoal: Goal | null = null; mode: 'story' | 'goto' | 'fight' | 'idle' = 'story'; arrived = false; visited: Record<string, number> = {};
   constructor(public w: World, public e: Ent) {}
 
@@ -93,7 +95,9 @@ export class Brain {
     const boss = w.get(w.bossId);
     if (boss && boss.alive && boss.def === 'matron' && boss.data?.cast > 0 && w.depthAt(e.x, e.y) > 0.02) { const dx = e.x - POI.sinkhole[0], dy = e.y - POI.sinkhole[1]; const l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return; }
     const tgt = this.mode === 'idle' ? null : this.target();
-    if (tgt && !(this.mode === 'goto' && !this.fightOnWay(tgt))) { this.fight(i, tgt); return; }
+    if (tgt && !(this.mode === 'goto' && !this.fightOnWay(tgt))) { this.hadTarget = true; this.fight(i, tgt); return; }
+    if (this.hadTarget) { this.hadTarget = false; this.lull = Math.round((1 - this.skill) * 80); }
+    if (this.lull > 0) { this.lull--; return; }
     // carrying crates / opening things we pass
     if (pl.prompt && /Shoulder|Open|Light the beacon|Search the diving/.test(pl.prompt) && pl.promptId) { i.held |= BTN.USE; if (pl.ps !== PS.Channel) i.pressed |= BTN.USE; return; }
     // drowning risk
@@ -101,6 +105,7 @@ export class Brain {
     const g = this.mode === 'goto' || this.mode === 'fight' ? this.manualGoal : this.goal();
     if (!g) return;
     if (g.zone !== w.zone.id) { const ex = this.exitToward(g.zone); if (ex) this.approach(i, ex.x, ex.y, true, ex.r ?? 1.2); return; }
+    if (g.hit) { const d = Math.hypot(g.x - e.x, g.y - e.y); if (d > 1.9) this.nav(i, g.x, g.y); else { i.aiming = true; i.ax = (g.x - e.x) / (d || 1); i.ay = (g.y - e.y) / (d || 1); i.ad = d; if (this.atkT <= 0 && (pl.ps === PS.Free || (pl.ps === PS.Attack && pl.phase === 2))) { i.pressed |= BTN.ATK; this.atkT = 6; } } return; }
     this.approach(i, g.x, g.y, !!g.use, g.r ?? 1.4);
   }
   private fightOnWay(t: Ent) { return Math.hypot(t.x - this.e.x, t.y - this.e.y) < 4 && t.ai!.st !== AS.Idle && t.ai!.st !== AS.Wander; }
@@ -128,7 +133,8 @@ export class Brain {
     let threat = false;
     for (const o of w.near(e.x, e.y, 6)) { if (!o.alive || o.k !== K.Enemy || !o.ai || !w.hostile(e, o)) continue; const od = ENEMIES[o.def]; const oa = od.atks[o.ai.atk % od.atks.length]; const dd = Math.hypot(o.x - e.x, o.y - e.y) - o.r; if (o.ai.st === AS.Windup && o.ai.stT > oa.wind - 0.2 && dd < oa.range + (oa.lunge || 0) + 0.8) threat = true; if (o.def === 'urchin' && o.ai.st === AS.Strike && dd < 3) threat = true; if (o.def === 'ut_arm' && o.ai.st === AS.Windup && o.ai.stT > 0.7) { const al = (e.x - o.x) * o.ai.dirX + (e.y - o.y) * o.ai.dirY, pp = Math.abs((e.x - o.x) * -o.ai.dirY + (e.y - o.y) * o.ai.dirX); if (al > -0.5 && al < 4.2 && pp < 1.4) threat = true; } }
     for (const o of w.ents) if (o.k === K.Proj && o.team !== e.team && !o.data?.lob && Math.hypot(o.x - e.x, o.y - e.y) < 2.2) threat = true;
-    if (threat && this.dodgeCd <= 0 && pl.stam > 22 && pl.ps !== PS.Dodge) { i.mx = -uy; i.my = ux; i.pressed |= BTN.DODGE; this.dodgeCd = 28; return; }
+    if (threat && !this.hadThreat) this.willDodge = this.rnd() < 0.3 + 0.7 * this.skill; this.hadThreat = threat;
+    if (threat && this.willDodge && this.dodgeCd <= 0 && pl.stam > 22 && pl.ps !== PS.Dodge) { i.mx = -uy; i.my = ux; i.pressed |= BTN.DODGE; this.dodgeCd = 28; return; }
     if (e.hp / e.maxHp < 0.25 && pl.flask === 0 && !ai.boss) { i.mx = -ux; i.my = -uy; return; } // back off and regen
     // flying things out of reach: wait under them, guard up
     if (t.flying && t.z > 1.6) { if (d > 3) { i.mx = ux * 0.6; i.my = uy * 0.6; } return; }
@@ -136,7 +142,7 @@ export class Brain {
     if (this.skillT <= 0 && pl.ps === PS.Free) for (let s = 0; s < 3; s++) { const id = c.slots[s]; if (!id || pl.cds[s] > 0) continue; let n = 0; for (const o of w.near(e.x, e.y, 5)) if (o.alive && o.k === K.Enemy && w.hostile(e, o)) n++;
       const ok = id === 'whirl' ? d < 2.4 : id === 'flaskfire' ? d < 7 && d > 2 && (n >= 2 || ai.boss || ai.elite) && w.depthAt(t.x, t.y) < 0.05 : id === 'coil' ? d < 7 : id === 'charge' ? d > 2.5 && d < 6 : id === 'conch' ? d < 4 && n >= 2 : id === 'net' ? d < 4.5 && n >= 2 : id === 'shanty' ? n >= 2 || ai.boss : id === 'barnacle' ? ai.boss || n >= 3 : id === 'ballista' ? ai.boss || n >= 3 : id === 'ward' ? n >= 3 : false;
       if (ok) { i.pressed |= BTN.S1 << s; this.skillT = 30; return; } }
-    const armoredFront = !!def.armorFront && ai.st !== AS.Stagger && t.stagT <= 0 && Math.abs(angDiff(t.face, Math.atan2(-uy, -ux))) < 1.2;
+    const armoredFront = this.skill > 0.35 && !!def.armorFront && ai.st !== AS.Stagger && t.stagT <= 0 && Math.abs(angDiff(t.face, Math.atan2(-uy, -ux))) < 1.2;
     const closed = (t.def === 'spitter' && ai.flag === 1) || (t.def === 'hullback' && ai.t2 > 0);
     if (pl.ps === PS.Charge) { i.held |= BTN.HEAVY; this.heavyHold--; if (d > reach + 0.6) { i.mx = ux * 0.9; i.my = uy * 0.9; } if (this.heavyHold <= 0 || pl.charge >= 1) i.held &= ~BTN.HEAVY; return; }
     if (d > reach) {
@@ -146,7 +152,7 @@ export class Brain {
     }
     if (pl.ps === PS.Free || (pl.ps === PS.Attack && pl.phase === 2)) {
       if ((armoredFront || closed || t.stagT > 0.5) && pl.stam > 30 && pl.ps === PS.Free) { i.pressed |= BTN.HEAVY; i.held |= BTN.HEAVY; this.heavyHold = t.stagT > 0.5 ? 30 : 12; return; }
-      if (pl.stam > 10 && this.atkT <= 0) { i.pressed |= BTN.ATK; this.atkT = 5; }
+      if (pl.stam > 10 && this.atkT <= 0) { i.pressed |= BTN.ATK; this.atkT = 5 + Math.round((1 - this.skill) * 16); }
       else if (pl.stam <= 10) { i.mx = -ux * 0.7; i.my = -uy * 0.7; }
     }
     void atk; void clamp;
@@ -172,7 +178,7 @@ export class Brain {
         // errands in town when we are there with something to do
         const inTown = w.zone.id === 'overworld' && e.x < 62;
         if (inTown || st.stage === 'town') {
-          if (!c.skills.includes('flaskfire') || c.haul.length) { if (at(ow.tally)) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'tally'); if (n) { if (!c.skills.includes('flaskfire')) w.story.talk(n, e); A.openCrates(w, e); } } else return E(ow.tally); }
+          if (!c.skills.includes('flaskfire') || c.haul.length || (f.surge1 && !c.seen.rack)) { if (at(ow.tally)) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'tally'); if (n) { if (!c.skills.includes('flaskfire')) w.story.talk(n, e); if (f.surge1 && !c.seen.rack) A.pickRack(w, e, 'cutlass'); A.openCrates(w, e); } } else return E(ow.tally); }
           if (f.surge1 && !c.skills.includes('ballista')) { if (at(ow.brannock)) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'brannock'); if (n) w.story.talk(n, e); A.upgrade(w, e, c.gear.weapon); } else return E(ow.brannock); }
           if (f.surge1 && !c.pet) { if (at(ow.pip)) A.pickPet(w, e, 'otter'); else return E(ow.pip); }
           if (c.pet && !c.skills.includes('net')) { if (at(ow.pip)) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'pip'); if (n) w.story.talk(n, e); } else return E(ow.pip); }
@@ -180,13 +186,13 @@ export class Brain {
         }
         if (st.stage === 'town') return G(31.4, 118, true, 'overworld', 1.3);
         if (st.stage === 'end') return null;
-        if (st.stage === 'ebb') { if (!f.has_lamp) return G(ow.gate.x + 2.5, ow.gate.y + 1.9, true, 'overworld', 1.4); if (w.zone.id === 'trench') { const b = w.get(w.bossId); return b && b.alive ? G(30, 21, false, 'trench', 2.5) : null; } return G(236, 132, true, 'trench'); }
+        if (st.stage === 'ebb') { if (!f.has_lamp) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'ansel'); if (n && Math.hypot(n.x - e.x, n.y - e.y) < 2.4) { w.story.talk(n, e); return null; } return G(ow.gate.x + 1.2, ow.gate.y + 0.2, false, 'overworld', 0.8); } if (w.zone.id === 'trench') { const b = w.get(w.bossId); return b && b.alive ? G(30, 21, false, 'trench', 2.5) : null; } return G(236, 132, true, 'trench'); }
         // leads
         if (st.leads() >= 2 && !f.long_ebb && (!this.wantAll || st.leads() >= 3)) { if (w.zone.id !== 'overworld') return G(ow.bed.x, ow.bed.y - 0.4, true); return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3); }
         const bk = (k: string): Goal | null => (!st.beacons[k] && w.zone.id === 'overworld' ? G(ow[k].x - 0.4, ow[k].y - 0.4, true, 'overworld', 1.6) : null);
-        if (!f.lead_stern) { const g2 = bk('beacon2'); if (g2) return g2; if (w.zone.id === 'stern') { if (f.dead_captain) return G(37.5, 7.2, true, 'stern', 1.3); return G(34, 11, false, 'stern', 2); } if (w.zone.id === 'overworld') return G(POI.stern[0] + 0.4, POI.stern[1] + 1.4, true, 'stern'); return G(0, 0, false, 'overworld'); }
+        if (!f.lead_stern) { const g2 = bk('beacon2'); if (g2) return g2; if (w.zone.id === 'stern') { if (f.dead_captain) return G(55.5, 8.2, true, 'stern', 1.3); return G(51, 12, false, 'stern', 2); } if (w.zone.id === 'overworld') return G(POI.stern[0] + 0.4, POI.stern[1] + 1.4, true, 'stern'); return G(0, 0, false, 'overworld'); }
         if (w.zone.id === 'stern') return G(0, 0, false, 'overworld');
-        if (!f.lead_tangle) { if (w.zone.id !== 'overworld') return G(0, 0, false, 'overworld'); const g3 = bk('beacon3'); if (g3) return g3; if (!f.note_diver) return G(POI.sinkhole[0] - 12.5 + 1, POI.sinkhole[1] - 9.5 + 1, true, 'overworld', 1.5); return G(POI.sinkhole[0] - 2, POI.sinkhole[1] - 1, false, 'overworld', 2); }
+        if (!f.lead_tangle) { if (w.zone.id !== 'overworld') return G(0, 0, false, 'overworld'); const g3 = bk('beacon3'); if (g3) return g3; if (!f.note_diver) return G(POI.sinkhole[0] - 12.5 + 1, POI.sinkhole[1] - 9.5 + 1, true, 'overworld', 1.5); for (const o of w.ents) if (o.k === K.Obj && o.def === 'bloomheart' && o.alive) return { x: o.x, y: o.y, zone: 'overworld', hit: true }; return G(POI.sinkhole[0] - 2, POI.sinkhole[1] - 1, false, 'overworld', 2); }
         if (!f.lead_candle) { if (w.zone.id === 'overworld') { const g5 = bk('beacon5'); if (g5) return g5; } if (w.zone.id === 'lighthouse') return G(8.6, 6.3, true, 'lighthouse', 1.3); if (w.zone.id === 'cave') return f.dead_oldglim ? G(31.5, 5, true, 'lighthouse') : G(24, 23, false, 'cave', 2); return G(0, 0, false, 'lighthouse'); }
         if (w.zone.id !== 'overworld') return G(0, 0, false, 'overworld');
         return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3);
