@@ -314,22 +314,28 @@ export class UI {
   }
   private chartTab(l: Local) {
     const g = this.g, w = g.world; const z = w.zone; const S = 2; const cv = document.createElement('canvas'); const N = z.w; cv.width = N * S * 2; cv.height = N * S; const ctx = cv.getContext('2d')!;
-    ctx.fillStyle = '#0e1524'; ctx.fillRect(0, 0, cv.width, cv.height);
+    // parchment sea-chart
+    ctx.fillStyle = '#c9b587'; ctx.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 2600; i++) { const x = (i * 7919) % cv.width, y = (i * 104729) % cv.height; ctx.fillStyle = i % 3 ? 'rgba(90,64,30,0.06)' : 'rgba(255,240,200,0.08)'; ctx.fillRect(x, y, 2 + (i % 3), 1); }
     // iso-oriented chart: x' = (x - y), y' = (x + y)/2
     const px = (x: number, y: number) => [(x - y) * S + N * S, (x + y) * S * 0.5] as [number, number];
-    const col: Record<number, string> = { 1: '#d9c79a', 3: '#a08f6e', 4: '#8f8c84', 5: '#b8ae96', 6: '#7fa878', 7: '#6f9a5c', 8: '#9a7448', 9: '#8a8a90', 10: '#b09a70', 11: '#c9a8a0', 12: '#3a4660', 13: '#6a5a48', 14: '#5a5a66', 15: '#6a5038' };
+    const col: Record<number, string> = { 1: '#e6d6a8', 3: '#cdb988', 4: '#aca08a', 5: '#d4c8a4', 6: '#b3bf86', 7: '#a3b276', 8: '#8a6a44', 9: '#9c9484', 10: '#c4ad7e', 11: '#d0b0a0', 12: '#7f8a94', 13: '#7a6850', 14: '#8a8478', 15: '#8a6c4c' };
     const ow = z.id === 'overworld';
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       if (ow && !g.explored[(y >> 2) * 64 + (x >> 2)]) continue;
       const t = z.type[y * N + x]; if (!t) continue; const e = z.elev[y * N + x]; const [X, Y] = px(x, y);
-      ctx.fillStyle = !z.interior && e < w.tide ? (w.tide - e > 0.5 ? '#274a6e' : '#4a86a0') : col[t] ?? '#888'; ctx.fillRect(X - S, Y, S * 2, S);
+      const wet = !z.interior && e < w.tide; const edge = wet && Math.abs(w.tide - e) < 0.06;
+      ctx.fillStyle = edge ? '#f4ead0' : wet ? (w.tide - e > 0.5 ? '#6f9fb4' : '#9cc4c8') : col[t] ?? '#b8a678'; ctx.fillRect(X - S, Y, S * 2, S);
     }
-    const mark = (x: number, y: number, c2: string, r = 4, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#05080f'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '16px Silk, monospace'; ctx.fillStyle = '#05080f'; ctx.fillText(label.toUpperCase(), X + r + 5, Y + 7); ctx.fillText(label.toUpperCase(), X + r + 3, Y + 7); ctx.fillStyle = '#fff3d0'; ctx.fillText(label.toUpperCase(), X + r + 4, Y + 6); } };
+    ctx.strokeStyle = 'rgba(70,48,22,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, cv.width - 12, cv.height - 12); ctx.lineWidth = 1; ctx.strokeRect(11, 11, cv.width - 22, cv.height - 22);
+    // compass (screen-up is north-west on this coast)
+    ctx.fillStyle = '#4a3418'; ctx.font = '14px Silk, monospace'; ctx.fillText('N', cv.width - 92, 40); ctx.beginPath(); ctx.moveTo(cv.width - 60, 70); ctx.lineTo(cv.width - 84, 46); ctx.lineTo(cv.width - 74, 44); ctx.lineTo(cv.width - 82, 54); ctx.fill();
+    const mark = (x: number, y: number, c2: string, r = 4, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#3a2814'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '16px Silk, monospace'; ctx.fillStyle = 'rgba(240,228,190,0.85)'; ctx.fillText(label.toUpperCase(), X + r + 5, Y + 7); ctx.fillText(label.toUpperCase(), X + r + 3, Y + 5); ctx.fillStyle = '#3a2814'; ctx.fillText(label.toUpperCase(), X + r + 4, Y + 6); } };
     if (ow) {
       const seen = (x: number, y: number) => g.explored[(Math.floor(y) >> 2) * 64 + (Math.floor(x) >> 2)];
-      mark(POI.town[0], POI.town[1], '#f2c14e', 4, 'LOWMARK');
+      mark(POI.town[0], POI.town[1], '#c8402c', 5, 'LOWMARK');
       const names: Record<string, string> = { beacon1: 'Strand Cairn', beacon2: 'Gull Rock', beacon3: 'Widow\'s Tooth', beacon4: 'Last Shelf', beacon5: 'The Candle' };
-      for (const k2 of Object.keys(names)) { const mk = z.markers[k2]; if (mk && seen(mk.x, mk.y)) mark(mk.x, mk.y, w.story.beacons[k2] ? '#ff9a3c' : '#6a7080', 3, names[k2]); }
+      for (const k2 of Object.keys(names)) { const mk = z.markers[k2]; if (mk && seen(mk.x, mk.y)) mark(mk.x, mk.y, w.story.beacons[k2] ? '#ff8a20' : '#8a8478', 4, names[k2]); }
       if (seen(POI.stern[0], POI.stern[1])) mark(POI.stern[0], POI.stern[1], '#c9c2b0', 2, 'Stern'); if (seen(POI.wreck[0], POI.wreck[1])) mark(POI.wreck[0], POI.wreck[1], '#c9c2b0', 2, 'Marigold');
       if (seen(POI.sinkhole[0], POI.sinkhole[1])) mark(POI.sinkhole[0], POI.sinkhole[1], '#6fd3c7', 2, 'Sinkhole');
     }
