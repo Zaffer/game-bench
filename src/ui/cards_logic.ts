@@ -9,7 +9,7 @@
 //   Higher total takes the bell. Most bells after six wins; level on bells -> the last bell that was won decides.
 
 export type Side = 0 | 1;
-export const LANES = 3, BERTHS = 5, ROUNDS = 6, DECK_SIZE = 12, HAND_SIZE = 5;
+export const LANES = 3, BERTHS = 5, ROUNDS = 6, DECK_SIZE = 12, HAND_SIZE = 4;
 export const LANE_NAMES = ['The Teeth', 'The Flats', 'The Channel'];
 /** lane rung by the bell that ends round r, and whether it is a flood (wet) bell */
 export const BELL_LANE = [2, 1, 0, 0, 1, 2];
@@ -64,7 +64,7 @@ export const OPPONENTS: Opponent[] = [
   { id: 'wick', name: 'Wick', line: 'Trims the lamps. Knows what a light is for.', ai: 3, stake: 12, bonus: 50, reward: 'keeper',
     deck: ['keeper', 'lampbearer', 'angler', 'harpooner', 'spitter', 'scuttler', 'bosun', 'bosun', 'diver', 'diver', 'mender', 'mender'] },
   { id: 'reeve', name: 'The Reeve', line: 'Collects what the town is owed. Never loses politely.', ai: 4, stake: 20, bonus: 80, reward: 'hale',
-    deck: ['hale', 'captain', 'hullback', 'brute', 'harpooner', 'urchin', 'spitter', 'gull', 'wearer', 'eel', 'bellringer', 'ferryman'] },
+    deck: ['hale', 'captain', 'hullback', 'brute', 'harpooner', 'urchin', 'spitter', 'gull', 'wearer', 'eel', 'bellringer', 'bosun'] },
 ];
 
 /** Everything a character can put in a deck: 12 starter sailors + collected creatures + cards won at the table. */
@@ -121,6 +121,7 @@ export type Ev =
   | { t: 'dbl'; lane: number }
   | { t: 'draw'; side: Side; tok: number }
   | { t: 'bell'; r: number; lane: number; wet: boolean; tot: [number, number]; winner: number; pts: number }
+  | { t: 'round'; round: number; lead: Side }
   | { t: 'end'; winner: number };
 
 export function mulberry(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -221,7 +222,23 @@ function ring(s: State, log?: Ev[]) {
   log?.push({ t: 'bell', r, lane, wet, tot: [a, b], winner: w, pts });
   afterBell(s, r, log);
   if (RULES.lead === 'alt') s.lead = (1 - s.lead) as Side; else if (RULES.lead === 'winner') s.lead = (w >= 0 ? w : 1 - s.lead) as Side; else if (RULES.lead === 'loser') s.lead = (w >= 0 ? 1 - w : 1 - s.lead) as Side; else s.lead = (RULES.pat[r] ? 1 - s.lead : s.lead) as Side;
-  s.round++; if (over(s)) log?.push({ t: 'end', winner: winnerOf(s) });
+  s.round++; log?.push({ t: 'round', round: s.round, lead: s.lead }); if (over(s)) log?.push({ t: 'end', winner: winnerOf(s) });
+}
+/** Replay one logged event onto a (lagging) copy of the state — lets a UI animate a move step by step. */
+export function applyEv(s: State, e: Ev) {
+  const take = (tok: number): number => { for (const a of s.L) for (let i = 0; i < a.length; i++) if (tokOf(a[i]) === tok) return a.splice(i, 1)[0]; return mk(tok, 0); };
+  switch (e.t) {
+    case 'play': { const i = s.hand[e.side].indexOf(e.tok); if (i >= 0) s.hand[e.side].splice(i, 1); s.L[e.lane * 2 + e.side].push(mk(e.tok, 0)); s.step++; break; }
+    case 'mod': for (const a of s.L) for (let i = 0; i < a.length; i++) if (tokOf(a[i]) === e.tok) a[i] = mk(e.tok, modOf(a[i]) + e.d); break;
+    case 'move': s.L[e.to * 2 + e.side].push(take(e.tok)); break;
+    case 'gone': take(e.tok); s.gone.push(e.tok); break;
+    case 'steal': s.L[e.lane * 2 + e.to].push(take(e.tok)); break;
+    case 'dbl': s.dbl[e.lane] = 1; break;
+    case 'draw': { const i = s.deck[e.side].indexOf(e.tok); if (i >= 0) s.deck[e.side].splice(i, 1); s.hand[e.side].push(e.tok); break; }
+    case 'bell': s.res[e.r] = e.winner; s.dbl[e.lane] = 0; if (e.winner >= 0) { s.bells[e.winner] += e.pts; s.lastW = e.winner; } break;
+    case 'round': s.round = e.round; s.step = 0; s.lead = e.lead; break;
+    case 'end': break;
+  }
 }
 /** drifters ride the flood shoreward; the ferry rows to wherever the next bell will ring */
 function afterBell(s: State, r: number, log?: Ev[]) {

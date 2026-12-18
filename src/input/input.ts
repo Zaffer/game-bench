@@ -39,7 +39,7 @@ export class InputSys {
       const b = KEYMAP[e.code]; if (b) { this.kbm.held |= b; this.kbm.pressedLatch |= b; }
       const n = this.kbm.nav;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') n.up = true; if (e.code === 'ArrowDown' || e.code === 'KeyS') n.down = true; if (e.code === 'ArrowLeft' || e.code === 'KeyA') n.left = true; if (e.code === 'ArrowRight' || e.code === 'KeyD') n.right = true;
-      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') n.ok = true; if (e.code === 'Escape' || e.code === 'Backspace') n.back = true;
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') n.ok = true; if (e.code === 'Escape' || e.code === 'Backspace') n.back = true;
       if (e.code === 'Tab' || e.code === 'KeyI') n.menu = true; if (e.code === 'KeyM') n.map = true; if (e.code === 'KeyQ' || e.code === 'BracketLeft') n.tabL = true; if (e.code === 'KeyE' || e.code === 'BracketRight') n.tabR = true; if (e.code === 'KeyX') n.alt = true;
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });

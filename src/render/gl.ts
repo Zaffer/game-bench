@@ -93,7 +93,7 @@ export class Renderer {
     const R = (name: string, i: number) => hex(RAMPS[RAMP[name]].colors[i]);
     const T: Record<number, number[][]> = {
       1: [R('rope', 2), R('rope', 3), R('rope', 4), R('bone', 4), R('stoneWarm', 2)],            // sand
-      3: [R('clothBrown', 1), R('clothBrown', 2), R('stoneWarm', 2), R('glass', 3), R('slate', 2)], // mud
+      3: [R('clothBrown', 1), R('clothBrown', 2), R('stoneWarm', 2), R('glass', 3), R('leather', 2)], // mud
       4: [R('stone', 1), R('stone', 2), R('stone', 3), R('bone', 3), R('slate', 2)],             // rock
       5: [R('stoneWarm', 1), R('stoneWarm', 2), R('stoneWarm', 3), R('bone', 3), R('stone', 2)], // shingle
       6: [R('seagrass', 1), R('seagrass', 2), R('seagrass', 3), R('kelp', 4), R('seagrass', 1)], // seagrass

@@ -124,7 +124,7 @@ function updateArea(w: World, e: Ent, dt: number) {
       if (tick) for (const t of w.near(e.x, e.y, e.r).slice()) { if (!t.alive || t.def === 'jelly' || t.def === 'spitter' || (t.flying && t.z > 1)) continue; if (t.k === K.Player || t.k === K.Pet || t.k === K.Enemy) { t.poison = Math.max(t.poison, 1.5); if (t.k !== K.Enemy) w.damage(src, t, { dmg: t.k === K.Player ? 4 : 6, kind: 'poison' }); } }
       break;
     case 'oil':
-      if (tick) for (const t of w.near(e.x, e.y, e.r)) if (t.alive && (t.k === K.Enemy || t.k === K.Player)) { t.oil = 2; if (t.k === K.Enemy) t.slow = Math.max(t.slow, 1); }
+      if (tick) for (const t of w.near(e.x, e.y, e.r)) if (t.alive && (t.k === K.Enemy || t.k === K.Player)) { t.oil = 2; if (t.k === K.Enemy) t.slow = Math.max(t.slow, 1); if (t.burn > 0) { e.def = 'fire'; e.ttl = 5; e.t = 0; e.team = TEAM.PLAYER; e.dmg = e.dmg || 40; e.lightR = e.r * 2.4; e.lightC = [1, 0.6, 0.25]; w.sfx('fire_whoosh', e.x, e.y); break; } }
       break;
     case 'ward': case 'lurelamp':
       if (tick) for (const t of w.near(e.x, e.y, 5)) { if (!t.alive) continue; if (t.k === K.Enemy && t.team !== TEAM.PLAYER) t.slow = Math.max(t.slow, 0.8); else if (t.pl) t.pl.buffs.ward = 0.8; }
@@ -240,7 +240,7 @@ function updateObj(w: World, e: Ent, dt: number) {
   e.animT += dt;
   if (!e.alive) {
     // broken
-    if (e.def === 'barrel_oil') explode(w, e.x, e.y, 2.6, 60, w.get(e.owner) ?? null);
+    if (e.def === 'barrel_oil') { if (e.data.lastKind === 'fire' || e.data.lastKind === 'shock') explode(w, e.x, e.y, 2.6, 60, w.get(e.owner) ?? null); else { const a = spawnArea(w, 'oil', e.x, e.y, 2.4, 14, w.get(e.owner) ?? null); a.dmg = 60; w.sfx('splash', e.x, e.y); w.sfx('break_wood', e.x, e.y); w.emit({ t: 'burst', x: e.x, y: e.y, s: 'ink' }); if (!w.story.hints.oil) { w.story.hints.oil = 1; w.emit({ t: 'hint', s: 'Spilled lamp-oil slows whatever wades through it — and one spark sets the whole slick alight.' }); } } }
     else if (e.def === 'barrel') { w.emit({ t: 'burst', x: e.x, y: e.y, s: 'water' }); w.sfx('splash', e.x, e.y); for (const t of w.near(e.x, e.y, 3)) if (t.alive) t.wet = Math.max(t.wet, 6); }
     else if (e.def === 'box') {
       w.sfx('break_wood', e.x, e.y); const r = w.rng.next();

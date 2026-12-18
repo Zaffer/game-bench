@@ -170,7 +170,7 @@ function acquire(w: World, e: Ent, def: EnemyDef, dt: number) {
     if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Suspect) {
       const d = Math.hypot(best.x - e.x, best.y - e.y);
       ai.alert += 0.2 * (2.2 - clamp(d / def.sight, 0, 1) * 1.6) * (best.k === K.Player ? 1 : 2);
-      if (ai.alert >= 1) { ai.tgt = best.id; alertGroup(w, e, best); setSt(e, AS.Chase); w.emit({ t: 'alert', x: e.x, y: e.y, z: e.h + 0.4, id: e.id, s: def.model }); }
+      if (ai.alert >= 1) { ai.tgt = best.id; alertGroup(w, e, best); setSt(e, AS.Chase); w.emit({ t: 'alert', x: e.x, y: e.y, z: e.h + 0.4, id: e.id, s: def.model }); w.sfx(def.team === TEAM.BLOOM ? 'wearer_moan' : e.def === 'gull' ? 'gull_cry' : e.def === 'eel' ? 'eel_hiss' : 'crab_click', e.x, e.y, 0.6); }
       else if (ai.st !== AS.Suspect && ai.alert > 0.25) { setSt(e, AS.Suspect); w.emit({ t: 'suspect', x: e.x, y: e.y, z: e.h + 0.4, id: e.id }); }
     } else ai.tgt = best.id;
   } else {
@@ -595,6 +595,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   }
   if (armored) { w.emit({ t: 'clank', x: e.x, y: e.y, z: e.h * 0.5, id: e.id }); w.sfx('hit_shell', e.x, e.y); }
   if (stag) dmg *= 1.5;
+  if (!armored && def.flinch) e.data.flinch = w.time + 0.13;
   // aggro
   if (src && src !== e && w.hostile(e, src)) {
     ai.aggroBy = src.id;

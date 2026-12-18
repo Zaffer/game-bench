@@ -409,8 +409,18 @@ export class UI {
     const el = h('div.epi', null, tt, ...ps, fin); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el;
     setTimeout(() => (tt.style.opacity = '1'), 600); ps.forEach((p2, i) => setTimeout(() => p2.classList.add('on'), 2600 + i * 2600)); setTimeout(() => { fin.style.opacity = '1'; fin.querySelector('.btn')!.classList.add('focus'); }, 2600 + ps.length * 2600 + 400);
   }
+  /** Opening cards: three lines over black, skippable, then the beach. */
+  intro(done: () => void) {
+    const lines = ['The Marigold, nine days out.', 'A light on the headland, where the chart shows none.', 'The captain steered for it.'];
+    const ps = lines.map((t) => h('p', null, t)); const skip = h('div.sub', { style: 'position:absolute;bottom:8%;left:0;right:0;text-align:center;opacity:.6' }, 'press any button');
+    const el = h('div.epi', { style: 'transition:opacity 1.2s' }, ...ps, skip); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el; let ended = false;
+    const end = () => { if (ended) return; ended = true; this.introEnd = null; el.style.opacity = '0'; this.epiOpen = false; setTimeout(() => el.remove(), 1200); done(); };
+    this.introEnd = end; el.onclick = end;
+    ps.forEach((p2, i) => setTimeout(() => p2.classList.add('on'), 500 + i * 2100)); setTimeout(end, 500 + lines.length * 2100 + 1800);
+  }
+  introEnd: (() => void) | null = null;
   epiOpen = false; epiEl: HTMLElement | null = null;
-  epiNav(n: Nav) { if (!this.epiOpen || !this.epiEl) return false; if (n.ok || n.back) { const b = this.epiEl.querySelector('.btn') as HTMLElement; if (b && b.classList.contains('focus')) b.click(); } return true; }
+  epiNav(n: Nav) { if (!this.epiOpen || !this.epiEl) return false; if (this.introEnd) { if (n.ok || n.back || n.menu) this.introEnd(); return true; } if (n.ok || n.back) { const b = this.epiEl.querySelector('.btn') as HTMLElement; if (b && b.classList.contains('focus')) b.click(); } return true; }
 }
 const TABS: Record<string, string[]> = { main: ['GEAR', 'KNACKS', 'SKILLS', 'JOURNAL', 'CHART', 'SETTINGS'], shop: ['CRATES', 'BUY', 'SELL'] };
 function k(s: string) { return s ? `<span class="k">${s}</span>` : ''; }

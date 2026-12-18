@@ -94,8 +94,8 @@ class Game implements GameApi {
     try { const old = localStorage.getItem(KEY); if (old) localStorage.setItem(KEY_BAK, old); localStorage.removeItem(KEY); } catch { /* ignore */ }
     this.world = new World((Date.now() & 0xffff) + 7); this.chars = [null, null, null, null]; this.locals = []; this.explored.fill(0); this.playtime = 0; this.storyAnnounced = false;
     this.startPlay();
-    this.ui.banner('THE MARIGOLD', 'Nine days out. A light on the headland. The captain steered for it.');
-    const d = this.locals[0]?.dev; this.ui.hint(d?.type === 'touch' ? 'Left thumb moves. Buttons on the right strike, roll and interact.' : d?.type === 'pad' ? 'Left stick moves. <span class="k">X</span> strike · <span class="k">A</span> roll · <span class="k">B</span> interact' : '<span class="k">WASD</span> move · <span class="k">LMB</span> strike · <span class="k">SPACE</span> roll · <span class="k">E</span> interact');
+    const d = this.locals[0]?.dev; const after = () => { audio.play('bell'); this.ui.banner('WRECKED', 'Low tide. The sea has gone out past the horizon.'); this.ui.hint(d?.type === 'touch' ? 'Left thumb moves. Buttons on the right strike, roll and interact.' : d?.type === 'pad' ? 'Left stick moves. <span class="k">X</span> strike · <span class="k">A</span> roll · <span class="k">B</span> interact' : '<span class="k">WASD</span> move · <span class="k">LMB</span> strike · <span class="k">SPACE</span> roll · <span class="k">E</span> interact'); };
+    if (params.has('autostart') || params.has('agent') || this.bot.active) after(); else { audio.play('explode', { vol: 0.5 }); audio.play('tide_turn'); this.ui.intro(after); }
   }
   continueGame() {
     let d: SaveData | null = null; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* corrupt */ }

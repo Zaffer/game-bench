@@ -284,7 +284,7 @@ export class Story {
         break;
       case 'ferry': ui('ferry'); break;
       default: {
-        const lines = f.ending === 1 ? ['No more boards on that wall.', 'A ship passed. It just... passed.', 'We will manage. We did before.'] : f.ending === 2 ? ['New board going up tonight.', 'Don\'t look at me like that.', 'Brass is brass.'] : f.ending === 3 ? ['Ansel never came back.', 'The dark is quiet now.', 'Who lights it, with him gone?'] : this.stage === 'surge' ? ['Get to the wall!', 'They come for the light!'] : ['Tide\'s your clock here.', 'Don\'t be on the flats at dusk.', 'Good salvage lately.', 'You\'re the ones off the Marigold?', 'Shells turn a blade. Hook \'em over.', 'The kelp sings some nights.'];
+        const lines = f.ending === 1 ? ['No more boards on that wall.', 'A ship passed. It just... passed.', 'We will manage. We did before.'] : f.ending === 2 ? ['New board going up tonight.', 'Don\'t look at me like that.', 'Brass is brass.'] : f.ending === 3 ? ['Ansel never came back.', 'The dark is quiet now.', 'Who lights it, with him gone?'] : this.stage === 'surge' ? ['Get to the wall!', 'They come for the light!'] : ['Tide\'s your clock here.', 'Don\'t be on the flats at dusk.', 'Good salvage lately.', 'You\'re the ones off the Marigold?', 'Shells turn a blade. Hook \'em over.', 'The kelp sings some nights.', 'Oil burns. Water carries lightning.', 'The drowned ones chase a light. Any light.', 'Gulls will thieve your pickings.'];
         this.bark(n, lines[(n.id + Math.floor(w.time / 7)) % lines.length]);
       }
     }

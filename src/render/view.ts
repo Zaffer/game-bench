@@ -110,7 +110,7 @@ export class View {
       case 'step': if ((ev.a ?? 0) > 0.03) { this.burst(x, y, 0.05, 3, C.foam, 1.6, 2, 0.3, 1, 9); this.addFx('ripple', x, y, 0.5, 0.6, 0, 0, C.foam); } else if (Math.random() < 0.5) this.burst(x, y, 0.02, 1, C.dust, 0.8, 0.8, 0.3, 1, 3); break;
       case 'ripple': this.addFx('ripple', x, y, 0.9, 1.1, 0, 0, C.foam); break;
       case 'burst': {
-        const s = ev.s; const col = s === 'sand' ? C.sand : s === 'water' ? C.water : s === 'poison' ? C.poison : s === 'fire' ? C.fire : s === 'gold' ? C.gold : C.spark;
+        const s = ev.s; const col = s === 'ink' ? C.ink : s === 'sand' ? C.sand : s === 'water' ? C.water : s === 'poison' ? C.poison : s === 'fire' ? C.fire : s === 'gold' ? C.gold : C.spark;
         this.burst(x, y, 0.3, s === 'spark' ? 10 : 26, col, 4, 5, 0.6, s === 'sand' || s === 'water' ? 2 : 1, 12, s === 'fire' || s === 'spark' || s === 'gold' ? 1 : 0);
         if (s === 'water') this.addFx('ripple', x, y, 0.7, 1.8, 0, 0, C.foam);
         if (s === 'poison') this.addFx('ring', x, y, 0.3, 2.2, 0, 0, C.poison);
@@ -286,7 +286,8 @@ export class View {
       this.rect(this.r.opaque, x, y, 0.5, 8, 14, C.red); return;
     }
     let anim = e.anim; if (!m.anims[anim]) anim = anim === 'run' && m.anims.move ? 'move' : anim === 'move' && m.anims.run ? 'run' : anim === 'die' && m.anims.down ? 'down' : m.anims.idle ? 'idle' : Object.keys(m.anims)[0];
-    const fr = e.frame >= 0 ? e.frame : this.frameOf(e.model, anim, e.animT);
+    let fr = e.frame >= 0 ? e.frame : this.frameOf(e.model, anim, e.animT);
+    if (e.k === K.Enemy && e.alive && e.data?.flinch > w.time && m.anims.hit) { anim = 'hit'; fr = 0; }
     const dir = Math.round(e.face / (Math.PI / 4));
     let tr = 0, tg = 0, tb = 0, ta = 0;
     if (e.burn > 0) { tr = 1; tg = 0.5; tb = 0.1; ta = 0.3 + 0.2 * Math.sin(this.time * 20); if (Math.random() < 0.3) this.part(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.5, e.h * Math.random(), 0, 0, 2.5, 0.4, Math.random() < 0.5 ? C.fire : C.fire2, 1, -2, 1); }
