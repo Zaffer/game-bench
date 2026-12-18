@@ -8,7 +8,7 @@ import * as Actions from '../sim/actions';
 import { ENEMIES } from '../sim/enemies';
 import { clamp, TAU } from '../sim/util';
 
-const APP = 'wrecklight.game.v1';
+const APP = 'wrecklight:v1';
 const KEY_GUEST = 'wrecklight:guest';
 const PROTO = 3;
 
@@ -24,7 +24,8 @@ function bcTransport(code: string, self: string, onMsg: OnMsg, onJoin: (id: stri
 }
 async function rtcTransport(code: string, onMsg: OnMsg, onJoin: (id: string) => void, onLeave: (id: string) => void, onErr: (m: string) => void): Promise<Transport> {
   const { joinRoom } = await import('trystero');
-  const room: any = joinRoom({ appId: APP } as any, 'wl-' + code);
+  // identity 'none': nothing is persisted outside our own localStorage keys
+  const room: any = joinRoom({ appId: APP, identity: 'none' } as any, 'wrecklight:' + code);
   const j = room.makeAction('j'), b = room.makeAction('b');
   j.onMessage((data: any, ctx: any) => onMsg(ctx.peerId, data.ch, data.d));
   b.onMessage((data: any, ctx: any) => onMsg(ctx.peerId, 's', data instanceof ArrayBuffer ? data : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)));
