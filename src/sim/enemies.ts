@@ -439,7 +439,7 @@ function brainGull(w: World, e: Ent, dt: number) {
     if (!dr || !dr.alive) { setSt(e, AS.Chase); ai.lureId = 0; return; }
     const ox = dr.x - e.x, oy = dr.y - e.y; const ol = Math.hypot(ox, oy) || 1; ai.dirX = ox / ol; ai.dirY = oy / ol; go(w, e, def.speed * 1.2, dt);
     e.z = Math.max(0.3, e.z - dt * 3);
-    if (ol < 0.6) { ai.t2 = 1; e.data = { stolen: { s: dr.s, n: dr.n, item: dr.item, owner: dr.owner } }; dr.remove = true; dr.alive = false; w.emit({ t: 'steal', x: e.x, y: e.y, id: e.id }); w.sfx('gull_cry', e.x, e.y, 1); ai.lureId = 0; setSt(e, AS.Flee); }
+    if (ol < 0.6) { ai.t2 = 1; e.data.stolen = ({ stolen: { s: dr.s, n: dr.n, item: dr.item, owner: dr.owner } }).stolen; dr.remove = true; dr.alive = false; w.emit({ t: 'steal', x: e.x, y: e.y, id: e.id }); w.sfx('gull_cry', e.x, e.y, 1); ai.lureId = 0; setSt(e, AS.Flee); }
   } else if (ai.st === AS.Flee) { // fly off with the loot, circle at a distance
     e.z = Math.min(2.6, e.z + dt * 3); e.anim = 'fly'; e.animT += dt * 1.3; e.frame = -1;
     const an = Math.atan2(-dy, -dx); const rx = tgt.x + Math.cos(an + ai.strafe * 0.6) * 9, ry = tgt.y + Math.sin(an + ai.strafe * 0.6) * 9;
@@ -696,7 +696,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     atks: [A({ range: 8, wind: 1.0, act: 0.1, rec: 0.9, dmg: 0, cd: 6, anim: 'cast' })], brain: brainLamp, init: (w, e) => { e.lightR = 5; e.lightC = [0.3, 0.9, 0.8]; }, loot: { brass: [6, 12], mats: [['glim', 0.8], ['oil', 0.4]], gear: 0.1 }, tier: 3, card: 'lampbearer' },
   angler: { name: 'False Light', model: 'angler', team: TEAM.BLOOM, hp: 170, r: 0.6, h: 1.1, mass: 5, speed: 2.9, poise: 70, xp: 40, sight: 9, stag: 1.8, hitSfx: 'hit_flesh', tokenW: 2, ring: 3.4,
     atks: [A({ range: 2.2, wind: 0.6, act: 0.14, rec: 0.95, dmg: 26, width: 1.0, lunge: 1.4, cd: 1.4, heavy: true, kb: 6, sfx: 'swing_heavy' })], brain: brainAngler,
-    init: (w, e) => { e.ai!.st = AS.Hidden; e.lightR = 2.6; e.lightC = [1.0, 0.7, 0.3]; e.data = { hittableHidden: true }; }, loot: { brass: [10, 20], mats: [['glim', 0.8], ['pearl', 0.3], ['fish', 0.6]], gear: 0.3 }, tier: 4, card: 'angler' },
+    init: (w, e) => { e.ai!.st = AS.Hidden; e.lightR = 2.6; e.lightC = [1.0, 0.7, 0.3]; e.data.hittableHidden = true; }, loot: { brass: [10, 20], mats: [['glim', 0.8], ['pearl', 0.3], ['fish', 0.6]], gear: 0.3 }, tier: 4, card: 'angler' },
   hullback: { name: 'Hullback', model: 'hullback', team: TEAM.WILD, hp: 300, r: 0.95, h: 1.6, mass: 12, speed: 2.0, poise: 120, xp: 70, sight: 9, stag: 2.4, hitSfx: 'hit_shell', tokenW: 2, ring: 4,
     atks: [A({ range: 1.9, reach: 1.9, shape: 'circle', width: 1.7, wind: 0.85, act: 0.14, rec: 1.5, dmg: 30, cd: 1.3, heavy: true, kb: 8, sfx: 'swing_heavy', track: 0.3 })], brain: brainHullback,
     loot: { brass: [20, 36], mats: [['chitin', 1], ['pearl', 0.6], ['timber', 0.8]], gear: 0.6 }, tier: 5, card: 'hullback' },

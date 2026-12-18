@@ -315,6 +315,7 @@ export class World {
     e.maxHp = e.hp = Math.round(d.hp * hpMul); e.maxPoise = e.poise = d.poise * (o.elite ? 1.6 : 1);
     e.face = this.rng.range(0, TAU); e.pal = o.elite ? 4 : d.pal ?? 0;
     e.ai = { st: AS.Idle, stT: this.rng.range(0, 2), think: this.rng.range(0, 0.2), tgt: 0, homeX: x, homeY: y, seenX: x, seenY: y, seenT: 99, alert: 0, token: false, atkCd: this.rng.range(0.2, 1.2), atk: 0, strafe: this.rng.chance(0.5) ? 1 : -1, slot: this.rng.range(0, TAU), wx: x, wy: y, path: null, pathT: 0, pathI: 0, dirX: 0, dirY: 0, flag: 0, t2: 0, t3: 0, hitIds: [], lureId: 0, spawnTag: o.tag ?? '', boss: !!d.boss, elite: !!o.elite, lvl, aggroBy: 0 };
+    e.data = {};
     if (d.team === TEAM.BLOOM && !e.lightR) { e.lightR = 1.8; e.lightC = [0.25, 0.8, 0.7]; }
     if (d.init) d.init(this, e);
     if (o.hidden) { e.ai.st = AS.Hidden; }

@@ -121,7 +121,7 @@ export function fishStop(p: Ent) { const pl = p.pl!; if (pl.ps === PS.Fish) { pl
 
 // ---- the Ring: duel an AI duelist, or each other
 export function startDuel(w: World, rank: number) {
-  const m = w.zone.markers.ring; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data = { rank };
+  const m = w.zone.markers.ring; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data.rank = rank;
   for (const p of w.players) { p.x = m.x - 2.5 + (p.pl!.slot >> 1) * 0.8; p.y = m.y + (p.pl!.slot % 2) * 0.8; p.px = p.x; p.py = p.y; }
   w.emit({ t: 'banner', s: 'THE RING', s2: ['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'][Math.min(4, rank)] });
 }

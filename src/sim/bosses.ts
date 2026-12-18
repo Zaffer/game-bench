@@ -11,7 +11,7 @@ function wake(w: World, e: Ent, name: string, sub: string) { w.emit({ t: 'boss',
 
 // ---------------------------------------------------------------- the Captain
 function brainCaptain(w: World, e: Ent, dt: number) {
-  const ai = e.ai!, def = ENEMIES.captain; const d = (e.data ??= { phase: 1, woke: false, sum: 0 });
+  const ai = e.ai!, def = ENEMIES.captain; const d = e.data; if (d.phase === undefined) Object.assign(d, { phase: 1, woke: false, sum: 0 });
   if (!d.woke) { e.anim = 'idle'; e.animT += dt; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 9); if (p || e.hp < e.maxHp) { d.woke = true; ai.tgt = p ? p.id : 0; setSt(e, AS.Chase); ai.stT = -1.2; wake(w, e, 'THE CAPTAIN', 'of the Marigold'); w.emit({ t: 'bark', id: e.id, s: '...steering... for it...', x: e.x, y: e.y }); } return; }
   if (d.phase === 1 && e.hp < e.maxHp * 0.5) { d.phase = 2; w.sfx('wearer_moan', e.x, e.y); w.emit({ t: 'shake', a: 0.6 }); for (let i = 0; i < 2 + (w.players.length > 1 ? 1 : 0); i++) { const an = i * 2.1; const j = w.spawnEnemy('jelly', e.x + Math.cos(an) * 3, e.y + Math.sin(an) * 3, { lvl: ai.lvl, tag: 'add' }); j.ai!.alert = 1; setSt(j, AS.Chase); } }
   fighter(w, e, dt, def, {
@@ -22,7 +22,7 @@ function brainCaptain(w: World, e: Ent, dt: number) {
 }
 // ---------------------------------------------------------------- the Matron
 function brainMatron(w: World, e: Ent, dt: number) {
-  const ai = e.ai!, def = ENEMIES.matron; const d = (e.data ??= { cast: 0, castCd: 9, adds: 0 });
+  const ai = e.ai!, def = ENEMIES.matron; const d = e.data; if (d.castCd === undefined) Object.assign(d, { cast: 0, castCd: 9, adds: 0 });
   if (ai.st === AS.Hidden) { e.sink = 1.6; e.anim = 'idle'; e.frame = 0; if ((w.tick + e.id) % 40 === 0) w.emit({ t: 'ripple', x: e.x + w.rng.range(-2, 2), y: e.y + w.rng.range(-2, 2) }); const hearts = (w.flags.heart0 ? 1 : 0) + (w.flags.heart1 ? 1 : 0) + (w.flags.heart2 ? 1 : 0); const p = hearts >= 3 ? w.nearestPlayer(e.x, e.y, 30) : null; if (p) { ai.tgt = p.id; setSt(e, AS.Chase); ai.stT = -1.4; wake(w, e, 'THE MATRON', 'mother of eels'); w.emit({ t: 'burst', x: e.x, y: e.y, s: 'water' }); } return; }
   if (e.sink > 0) { e.sink = Math.max(0, e.sink - dt * 2); }
   d.castCd -= dt;
@@ -43,7 +43,7 @@ function brainMatron(w: World, e: Ent, dt: number) {
 }
 // ---------------------------------------------------------------- Old Glim (cave)
 function brainGlim(w: World, e: Ent, dt: number) {
-  const ai = e.ai!, def = ENEMIES.oldglim; const d = (e.data ??= { hittableHidden: true, woke: false, hides: 0 });
+  const ai = e.ai!, def = ENEMIES.oldglim; const d = e.data; if (d.hides === undefined) Object.assign(d, { hittableHidden: true, woke: false, hides: 0, hpAtHide: 1e9 });
   if (ai.st === AS.Hidden) {
     e.anim = 'hide'; e.animT += dt; e.frame = -1;
     if (d.hpAtHide > e.maxHp) d.hpAtHide = e.hp;
@@ -69,7 +69,7 @@ function lampPos(w: World): [number, number] {
   const p = w.players.find((q) => q.alive && q.pl!.ps !== PS.Down) ?? w.players[0]; return p ? [p.x, p.y] : [30, 24];
 }
 function brainArm(w: World, e: Ent, dt: number) {
-  const ai = e.ai!; ai.stT += dt; const d = (e.data ??= {});
+  const ai = e.ai!; ai.stT += dt; const d = e.data;
   const boss = w.get(w.bossId);
   if (!boss || !boss.alive) { e.hp = 0; e.alive = false; e.anim = 'die'; e.animT = 0; e.t = 0; setSt(e, AS.Dead); return; }
   switch (ai.st) {
@@ -98,7 +98,7 @@ function brainArm(w: World, e: Ent, dt: number) {
   }
 }
 function brainUndertow(w: World, e: Ent, dt: number) {
-  const ai = e.ai!; ai.stT += dt; const d = (e.data ??= { phase: 0, immune: true, woke: false, t: 0, glob: 3, stun: 0, flood: 0 });
+  const ai = e.ai!; ai.stT += dt; const d = e.data; if (d.phase === undefined) Object.assign(d, { phase: 0, immune: true, woke: false, t: 0, glob: 3, stun: 0, flood: 0 });
   e.vx = e.vy = 0;
   if (!d.woke) { e.anim = 'stun'; e.animT += dt * 0.4; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 13); if (p) { d.woke = true; wake(w, e, 'THE UNDERTOW', 'thirty years fed'); w.emit({ t: 'bossmsg', s: 'It strikes at the lamp. Hang it — or carry it.' }); d.t = 2.5; d.immune = true; d.spawn = true; } return; }
   const arms = w.ents.filter((o) => o.def === 'ut_arm' && o.alive);
@@ -131,15 +131,15 @@ const B: Record<string, EnemyDef> = {
   captain: { name: 'The Captain', model: 'captain', team: TEAM.BLOOM, hp: 1500, r: 0.44, h: 2.0, mass: 60, speed: 3.3, poise: 150, xp: 220, sight: 14, stag: 2.4, hitSfx: 'hit_metal', boss: true, tokenW: 0, ring: 3.5, walkAnim: 'run',
     atks: [A({ range: 2.1, wind: 0.42, act: 0.12, rec: 0.5, dmg: 18, width: 1.2, lunge: 1.0, cd: 0.5, anim: 'a1', kb: 5 }), A({ range: 3.2, shape: 'line', width: 0.6, wind: 0.6, act: 0.14, rec: 0.8, dmg: 24, lunge: 2.6, cd: 0.9, anim: 'a3', kb: 6, heavy: true }), A({ range: 2.2, wind: 0.9, act: 0.14, rec: 1.1, dmg: 30, width: 1.0, lunge: 0.5, cd: 1.2, anim: 'hv', heavy: true, kb: 7, sfx: 'swing_heavy' })],
     brain: brainCaptain, loot: { brass: [80, 120], mats: [['pearl', 1], ['glim', 1], ['iron', 1]], gear: 1 }, tier: 4, card: 'captain' },
-  matron: { name: 'The Matron', model: 'matron', team: TEAM.WILD, hp: 1700, r: 0.9, h: 2.2, mass: 80, speed: 3.0, poise: 170, xp: 260, sight: 16, stag: 2.6, hitSfx: 'hit_flesh', boss: true, aquatic: true, tokenW: 0, ring: 4,
+  matron: { name: 'The Matron', model: 'matron', team: TEAM.WILD, hp: 2100, r: 0.9, h: 2.2, mass: 80, speed: 3.0, poise: 170, xp: 260, sight: 16, stag: 2.6, hitSfx: 'hit_flesh', boss: true, aquatic: true, tokenW: 0, ring: 4,
     atks: [A({ range: 3.6, shape: 'line', width: 0.75, wind: 0.65, act: 0.16, rec: 1.25, dmg: 24, lunge: 1.8, cd: 1.0, kb: 6, heavy: true, sfx: 'eel_hiss', shock: 1 }), A({ range: 3.0, shape: 'arc', width: 3.2, wind: 0.75, act: 0.2, rec: 1.0, dmg: 20, cd: 1.2, anim: 'atk2', kb: 9, heavy: true, sfx: 'swing_heavy' })],
     brain: brainMatron, init: (w, e) => { e.ai!.st = AS.Hidden; }, loot: { brass: [90, 130], mats: [['gland', 1], ['pearl', 1], ['glim', 1]], gear: 1 }, tier: 4, card: 'matron' },
   oldglim: { name: 'Old Glim', model: 'angler', team: TEAM.BLOOM, hp: 1100, r: 0.7, h: 1.2, mass: 60, speed: 3.2, poise: 130, xp: 180, sight: 12, stag: 2.4, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 3.5, pal: 4,
     atks: [A({ range: 2.4, wind: 0.6, act: 0.14, rec: 1.0, dmg: 26, width: 1.1, lunge: 1.6, cd: 0.9, heavy: true, kb: 7, sfx: 'swing_heavy' })], brain: brainGlim,
-    init: (w, e) => { e.ai!.st = AS.Hidden; e.lightR = 3; e.lightC = [1, 0.7, 0.3]; e.data = { hittableHidden: true, woke: false, hides: 0, hpAtHide: 1e9 }; }, loot: { brass: [60, 90], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 4, card: 'angler' },
-  undertow: { name: 'The Undertow', model: 'ut_maw', team: TEAM.BLOOM, hp: 4200, r: 2.3, h: 3.4, mass: 999, speed: 0, poise: 9999, xp: 600, sight: 30, stag: 1, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 0,
+    init: (w, e) => { e.ai!.st = AS.Hidden; e.lightR = 3; e.lightC = [1, 0.7, 0.3]; Object.assign(e.data, { hittableHidden: true, woke: false, hides: 0, hpAtHide: 1e9 }); }, loot: { brass: [60, 90], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 4, card: 'angler' },
+  undertow: { name: 'The Undertow', model: 'ut_maw', team: TEAM.BLOOM, hp: 2300, r: 2.3, h: 3.4, mass: 999, speed: 0, poise: 9999, xp: 600, sight: 30, stag: 1, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 0,
     atks: [A({})], brain: brainUndertow, loot: { brass: [200, 260], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 6, card: 'undertow' },
-  ut_arm: { name: 'Grasping arm', model: 'ut_arm', team: TEAM.BLOOM, hp: 230, r: 0.75, h: 2.8, mass: 999, speed: 0, poise: 9999, xp: 12, sight: 30, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0,
+  ut_arm: { name: 'Grasping arm', model: 'ut_arm', team: TEAM.BLOOM, hp: 85, r: 0.75, h: 2.8, mass: 999, speed: 0, poise: 9999, xp: 12, sight: 30, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0,
     atks: [A({})], brain: brainArm, loot: { brass: [0, 0], mats: [['glim', 0.3]], gear: 0 }, tier: 5 },
   tendril: { name: 'Bloom tendrils', model: 'bloom_tendril', team: TEAM.BLOOM, hp: 30, r: 0.5, h: 1, mass: 999, speed: 0, poise: 999, xp: 2, sight: 5, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0,
     atks: [A({})], brain: brainTendril, loot: { brass: [0, 0], mats: [], gear: 0 }, tier: 5 },
