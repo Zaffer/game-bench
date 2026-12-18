@@ -597,6 +597,10 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   }
   if (armored) { w.emit({ t: 'clank', x: e.x, y: e.y, z: e.h * 0.5, id: e.id }); w.sfx('hit_shell', e.x, e.y); }
   if (stag) dmg *= 1.5;
+  // tandem: one of the crew opens it up, another cashes in
+  if (stag && src && src.k === K.Player && e.data.stagBy && e.data.stagBy !== src.id && w.players.length > 1) {
+    dmg *= 1.3; if (!e.data.tandem) { e.data.tandem = 1; const other = w.get(e.data.stagBy); w.emit({ t: 'tandem', x: e.x, y: e.y, z: e.h + 0.6 }); w.sfx('parry', e.x, e.y, 0.7); for (const q of [src, other]) if (q && q.pl && q.alive) { q.pl.stam = Math.min(q.pl.stats.stamMax, q.pl.stam + 15); for (let i = 0; i < 3; i++) if (q.pl.cds[i] > 0) q.pl.cds[i] = Math.max(0, q.pl.cds[i] - 1); } }
+  }
   if (!armored && def.flinch) e.data.flinch = w.time + 0.13;
   // aggro
   if (src && src !== e && w.hostile(e, src)) {
@@ -609,12 +613,12 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
     e.poise -= pd;
     if (e.poise <= 0 || (h.flip && def.armorFront)) {
       releaseToken(w, e, def);
-      e.stagT = def.stag * (h.flip && def.armorFront ? 1.5 : 1); ai.t2 = h.flip && e.def === 'scuttler' ? 1 : 0; setSt(e, AS.Stagger);
+      e.stagT = def.stag * (h.flip && def.armorFront ? 1.5 : 1); ai.t2 = h.flip && e.def === 'scuttler' ? 1 : 0; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0;
       w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y);
     } else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored) { releaseToken(w, e, def); setSt(e, AS.Chase); ai.stT = -0.25; ai.atkCd = 0.5; }
   } else if (ai.boss && pd > 0 && !stag) {
     e.poise -= pd;
-    if (e.poise <= 0) { e.stagT = def.stag; e.poise = e.maxPoise; setSt(e, AS.Stagger); w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }
+    if (e.poise <= 0) { e.stagT = def.stag; e.poise = e.maxPoise; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0; w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }
   }
   // morale: badly hurt small things run
   if (!ai.boss && !ai.elite && def.flinch && e.hp - dmg > 0 && e.hp - dmg < e.maxHp * 0.25 && ai.st !== AS.Flee && w.rng.chance(0.25) && !w.flags.surge) { releaseToken(w, e, def); setSt(e, AS.Flee); }

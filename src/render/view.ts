@@ -112,6 +112,7 @@ export class View {
       case 'dust': this.burst(x, y, 0.05, ev.a ?? 3, C.dust, 1.5, 1.2, 0.35, 1, 4); break;
       case 'step': if ((ev.a ?? 0) > 0.03) { this.burst(x, y, 0.05, 3, C.foam, 1.6, 2, 0.3, 1, 9); this.addFx('ripple', x, y, 0.5, 0.6, 0, 0, C.foam); } else if (Math.random() < 0.5) this.burst(x, y, 0.02, 1, C.dust, 0.8, 0.8, 0.3, 1, 3); break;
       case 'ripple': this.addFx('ripple', x, y, 0.9, 1.1, 0, 0, C.foam); break;
+      case 'tandem': this.float(x, y, ev.z ?? 1.5, 'TANDEM!', C.gold, 2, 1.1); this.addFx('ring', x, y, 0.3, 1.6, 0, 0, C.gold); this.addShake(0.2); break;
       case 'fish': if (ev.id) this.fishSt.set(ev.id, ev.s === 'recast' ? 'wait' : ev.s === 'early' ? 'miss' : ev.s ?? 'wait'); break;
       case 'burst': {
         const s = ev.s; const col = s === 'ink' ? C.ink : s === 'sand' ? C.sand : s === 'water' ? C.water : s === 'poison' ? C.poison : s === 'fire' ? C.fire : s === 'gold' ? C.gold : C.spark;
