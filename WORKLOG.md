@@ -17,3 +17,10 @@
 - Session 2: resumed 07:59. Remaining budget 10 h 34 min → **work until 18:33 on 2026-12-18** (adjust again if another pause happens).
 
 - 07:59 RESUMED. State at resume: balance pass in progress (attack cadence too fast: cutlass 4.5 hits/s; bosses die in <30 s to the bot; bot@skill 0.5 finishes story in ~9 min → target 15–18 min bot time ≈ 55 min human). Cave stall: Old Glim hidden + bot can't find it. Uncommitted: shader foam/shingle fix, enemy glow, HP rebalance, stern dungeon expansion, bloom-heart nests, icons.ts.
+- 08:02 Balance + boss-state bug fixed (bosses' data init was clobbered → mechanics inert). Bot matrix: story completes at skill 1/0.5/0.25 in ~10 min bot time, 0–1 deaths.
+- 08:06 Online co-op done: src/net/net.ts (host-authoritative snapshots 20 Hz, input streaming, client movement prediction, char sync, RPC actions via g.act). Verified over BroadcastChannel (tools/test/net2.ts, net3.ts) AND real WebRTC via trystero/nostr (tools/test/net_rtc.ts → "WEBRTC CONNECTED").
+- 08:10 PWA icons baked (tools/icons.ts), AGENTS.md (static/), Ring duellist + PvP bouts, item icons.
+- 08:15 Blind judge #1 launched on snapshot /tmp/.../scratchpad/judge1 (results pending). Cards agent resumed (src/ui/cards.ts pending).
+- 08:20–08:30 Endgame verified headless (tools/test/endgame.ts: bounty, Deeps 3 fathoms w/ modifiers, storm surge, duel). Couch co-op verified with test bots (wrecklight.debug.addBot()). Save/continue, SW, manifest, fishing, farm, touch verified (tools/test/misc.ts). Intro cards, hints, oil spills, flinch frames, slow-mo on boss kill, DAY_LEN 840 + interiors at 35% time.
+  Test tools: bot.ts (headless story), endgame.ts, tour.ts (browser autoplay sheet), shot.ts, burst.ts, keys.ts, misc.ts, net2/net3/net_rtc.ts, promo.ts.
+  TODO next: judge feedback triage; cards integration; promo screens (static/screen1-3.jpg); chart polish; perf numbers; clean-clone build check; final GOALS scores.
