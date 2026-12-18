@@ -672,7 +672,7 @@ export function updateEnemy(w: World, e: Ent, dt: number) {
 // ------------------------------------------------------------------ definitions
 const A = (o: Partial<Atk>): Atk => ({ range: 1.4, wind: 0.45, act: 0.12, rec: 0.6, cd: 1.2, dmg: 10, shape: 'arc', width: 1.0, lunge: 0, ...o });
 export const ENEMIES: Record<string, EnemyDef> = {
-  scuttler: { name: 'Scuttler', model: 'scuttler', team: TEAM.WILD, hp: 34, r: 0.42, h: 0.6, speed: 3.6, poise: 22, xp: 9, sight: 8, stag: 1.6, hitSfx: 'hit_shell', armorFront: 0.35, flinch: true, tokenW: 1, ring: 3.2,
+  scuttler: { name: 'Scuttler', model: 'scuttler', team: TEAM.WILD, hp: 34, r: 0.42, h: 0.6, speed: 3.6, poise: 22, xp: 9, sight: 8, stag: 1.6, hitSfx: 'hit_shell', armorFront: 0.45, flinch: true, tokenW: 1, ring: 3.2,
     atks: [A({ range: 1.35, wind: 0.42, rec: 0.65, dmg: 9, lunge: 0.9, width: 0.9, cd: 1.3, sfx: 'crab_click' })], brain: brainScuttler, loot: { brass: [1, 4], mats: [['chitin', 0.45], ['pearl', 0.03]], gear: 0.035 }, tier: 1, card: 'scuttler' },
   gull: { name: 'Wreck-gull', model: 'gull', team: TEAM.BIRD, hp: 16, r: 0.3, h: 0.5, speed: 5.2, poise: 6, xp: 7, sight: 11, stag: 1.2, hitSfx: 'hit_flesh', flying: true, flinch: true, tokenW: 0.5, ring: 5, mass: 0.5,
     atks: [A({ dmg: 6 })], brain: brainGull, init: (w, e) => { e.z = e.id & 1 ? 0 : 2.2; e.solid = false; }, loot: { brass: [0, 3], mats: [['feather', 0.6]], gear: 0.02 }, tier: 1, card: 'gull', walkAnim: 'fly' },

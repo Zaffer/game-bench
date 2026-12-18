@@ -263,7 +263,7 @@ void main(){
   if(r > 1.0) discard;
   float a = 1.0 - r; a = a * a * (3.0 - 2.0 * a);
   if(mode == 5){ // cone beam: uv.x = angle, uv.y = half-spread
-    vec2 qq = vec2(q.x, q.y * 2.0); float rr = length(qq); if(rr > 1.0) discard;
+    vec2 qq = q; float rr = r;
     float ang = atan(qq.y, qq.x); float da = abs(mod(ang - vUvR.x + 3.14159 * 3.0, 6.28318) - 3.14159);
     if(da > vUvR.y) discard;
     a = (1.0 - da / vUvR.y) * (1.0 - rr * 0.6);

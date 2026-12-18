@@ -254,11 +254,12 @@ export class View {
     }
     // ---- lighthouse beam (overworld, when dark)
     if (z.id === 'overworld' && dark > 0.25 && w.flags.ending !== 3) {
-      this.beamAng += dt * (w.flags.ending === 1 ? 0.5 : 0.7);
-      const lx = POI.candle[0], ly = POI.candle[1]; const R = 70 * 22.63;
+      this.beamAng += dt * 0.42;
+      const lx = POI.candle[0], ly = POI.candle[1]; const R = 120 * 22.63;
       const sx = projX(lx, ly) - r.camIX, sy = projY(lx, ly, 9.5) - r.camIY;
-      const sweep = w.flags.ending === 1 ? this.beamAng : Math.PI * 0.2 + Math.sin(this.beamAng) * 1.1; // the false light swings; the true one turns
-      r.lights.push(sx - R, sy - R / 2, R * 2, R, sweep, 0.16, 0, 0, 0, 0, 0, 5, 1, 0.9, 0.62, 0.8 * dark, 0, 16, 0, 0);
+      // the true light turns steadily; the false one lingers over the Teeth, where it wants the ships
+      const sweep = w.flags.ending === 1 ? this.beamAng : this.beamAng + Math.sin(this.beamAng - 0.3) * 0.75;
+      r.lights.push(sx - R, sy - R / 2, R * 2, R, sweep, 0.13, 0, 0, 0, 0, 0, 5, 1, 0.9, 0.62, 0.95 * dark, 0, 16, 0, 0);
       this.light(lx, ly, 19, 7, [1, 0.85, 0.5], dark);
     }
     this.drawFx(w, dt);

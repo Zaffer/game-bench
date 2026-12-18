@@ -116,6 +116,7 @@ export interface State {
 }
 export type Ev =
   | { t: 'play'; side: Side; tok: number; lane: number }
+  | { t: 'toss'; side: Side; tok: number }
   | { t: 'mod'; tok: number; d: number }
   | { t: 'move'; tok: number; side: Side; from: number; to: number; why: 'lure' | 'shove' | 'drift' | 'ferry' }
   | { t: 'gone'; tok: number }
@@ -187,13 +188,19 @@ export interface Move { tok: number; lane: number }
 export function legalMoves(s: State): Move[] {
   const out: Move[] = []; if (over(s)) return out; const p = turnOf(s); const seen: number[] = [];
   for (const tok of s.hand[p]) { const c = s.cof[tok]; if (seen.includes(c)) continue; seen.push(c); for (let l = 0; l < LANES; l++) if (s.L[l * 2 + p].length < BERTHS) out.push({ tok, lane: l }); }
+  if (!out.length && s.hand[p].length) out.push({ tok: s.hand[p][0], lane: -1 }); // no berth anywhere: the card is thrown back
   return out;
 }
 
 /** Lay a card. Mutates s. Resolves its rule, draws, and rings the bell when the round's fourth card lands. */
 export function play(s: State, tok: number, lane: number, log?: Ev[], noBell = false): boolean {
-  if (over(s)) return false; const p = turnOf(s), e = 1 - p; const hi = s.hand[p].indexOf(tok); const mine = s.L[lane * 2 + p];
-  if (hi < 0 || mine.length >= BERTHS) return false;
+  if (over(s)) return false; const p = turnOf(s), e = 1 - p; const hi = s.hand[p].indexOf(tok);
+  if (lane < 0) { // only when every berth is taken (cannot happen with one Harbour-Mistress a deck)
+    if (hi < 0 || noBell) return false; for (let l = 0; l < LANES; l++) if (s.L[l * 2 + p].length < BERTHS) return false;
+    s.hand[p].splice(hi, 1); s.gone.push(tok); log?.push({ t: 'toss', side: p, tok }); if (s.deck[p].length) { const d = s.deck[p].shift()!; s.hand[p].push(d); log?.push({ t: 'draw', side: p, tok: d }); }
+    if (++s.step >= 4) { s.step = 0; ring(s, log); } return true;
+  }
+  const mine = s.L[lane * 2 + p]; if (hi < 0 || mine.length >= BERTHS) return false;
   s.hand[p].splice(hi, 1); mine.push(mk(tok, 0)); log?.push({ t: 'play', side: p, tok, lane });
   const foes = s.L[lane * 2 + e];
   switch (KW[s.cof[tok]]) {
@@ -230,6 +237,7 @@ export function applyEv(s: State, e: Ev) {
   const take = (tok: number): number => { for (const a of s.L) for (let i = 0; i < a.length; i++) if (tokOf(a[i]) === tok) return a.splice(i, 1)[0]; return mk(tok, 0); };
   switch (e.t) {
     case 'play': { const i = s.hand[e.side].indexOf(e.tok); if (i >= 0) s.hand[e.side].splice(i, 1); s.L[e.lane * 2 + e.side].push(mk(e.tok, 0)); s.step++; break; }
+    case 'toss': { const i = s.hand[e.side].indexOf(e.tok); if (i >= 0) s.hand[e.side].splice(i, 1); s.gone.push(e.tok); s.step++; break; }
     case 'mod': for (const a of s.L) for (let i = 0; i < a.length; i++) if (tokOf(a[i]) === e.tok) a[i] = mk(e.tok, modOf(a[i]) + e.d); break;
     case 'move': s.L[e.to * 2 + e.side].push(take(e.tok)); break;
     case 'gone': take(e.tok); s.gone.push(e.tok); break;

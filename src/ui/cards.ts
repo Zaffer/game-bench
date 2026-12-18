@@ -8,15 +8,15 @@ export { simulateMatch } from './cards_logic';
 const ME = 0, OPP = 1;
 type NavIn = { up: boolean; down: boolean; left: boolean; right: boolean; ok: boolean; back: boolean; menu: boolean; map: boolean; tabL: boolean; tabR: boolean; alt: boolean };
 
-// card art: [model, dir, anim]
-const ART: Record<string, [string, number, string?]> = {
-  deckhand: ['npc_town1', 1], wader: ['npc_town2', 1], mender: ['npc_town3', 1], bosun: ['pl_cutlass', 1], diver: ['pl_gaff', 1],
-  scuttler: ['scuttler', 1], gull: ['gull', 1], spitter: ['spitter', 0], urchin: ['urchin', 0], eel: ['eel', 1], jelly: ['jelly', 0],
-  wearer: ['w_deck', 1], brute: ['w_brute', 1], harpooner: ['w_harp', 1], lampbearer: ['w_lamp', 1], angler: ['angler', 1], hullback: ['hullback', 1],
-  captain: ['captain', 1], matron: ['matron', 1], undertow: ['ut_maw', 0],
-  bellringer: ['npc_pip', 1], ferryman: ['npc_ferry', 1], keeper: ['npc_ansel', 1], hale: ['npc_hale', 1],
+// card art: [model, dir, palette variant]
+const ART: Record<string, [string, number, number?]> = {
+  deckhand: ['npc_town1', 1], wader: ['npc_town2', 1, 2], mender: ['npc_town3', 1], bosun: ['pl_cutlass', 0, 1], diver: ['pl_gaff', 1, 3],
+  scuttler: ['scuttler', 0], gull: ['gull', 0], spitter: ['spitter', 0], urchin: ['urchin', 0], eel: ['eel', 0], jelly: ['jelly', 0],
+  wearer: ['w_deck', 0], brute: ['w_brute', 0], harpooner: ['w_harp', 0], lampbearer: ['w_lamp', 0], angler: ['angler', 0], hullback: ['hullback', 0],
+  captain: ['captain', 0], matron: ['matron', 0], undertow: ['ut_maw', 0],
+  bellringer: ['npc_pip', 1], ferryman: ['npc_ferry', 1], keeper: ['npc_ansel', 0], hale: ['npc_hale', 1],
 };
-const PORTRAIT: Record<string, [string, number]> = { tar: ['npc_brannock', 1], sal: ['npc_town2', 1], wick: ['npc_town3', 1], reeve: ['npc_tally', 1] };
+const PORTRAIT: Record<string, [string, number, number]> = { tar: ['npc_town2', 1, 7], sal: ['npc_town3', 1, 8], wick: ['npc_town1', 1, 8], reeve: ['pl_cutlass', 1, 8] };
 const TAG: Partial<Record<T.Kw, string>> = { [T.Kw.Dug]: 'DUG IN', [T.Kw.Tie]: 'TIES', [T.Kw.Shock]: 'SHOCK', [T.Kw.Drift]: 'DRIFTS', [T.Kw.Reach]: 'REACH', [T.Kw.Aura]: 'LEADS', [T.Kw.Ferry]: 'ROWS' };
 const LANE_SHORT = ['T', 'F', 'C'];
 
@@ -56,7 +56,7 @@ const CSS = `
 .tl-big .tl-n{font-size:{8};line-height:{10};min-width:{11}}
 .tl-big .tl-nums{height:{12};padding:{1.5} {1.5} 0}
 .tl-big .tl-name{display:block;font-family:"Silk";font-size:{5.2};text-align:center;color:var(--gold);padding:0 {1};white-space:nowrap;overflow:hidden;flex:none}
-.tl-big .tl-rule{display:block;font-size:{6.2};line-height:1.08;text-align:center;color:var(--bone);padding:{1} {2} {2};height:{27};flex:none;overflow:hidden}
+.tl-big .tl-rule{display:block;font-size:{6.2};line-height:1.08;text-align:center;color:var(--bone);padding:{1} {2} {2};height:{30};flex:none;overflow:hidden}
 .tl-big .tl-tag{display:none}
 .tl-med{width:{34};height:{48}}
 .tl-med .tl-n{font-size:{6.5};line-height:{8};min-width:{8.5}}
@@ -133,7 +133,7 @@ const CSS = `
 .tl-lst.tl-swet{color:#6fd3c7}.tl-lst.tl-sdry{color:#efe6cf}
 .tl-lst.tl-snow{animation:tl-blink2 1s infinite}
 @keyframes tl-blink2{50%{filter:brightness(1.6)}}
-.tl-x2{position:absolute;left:50%;top:{-4.5};transform:translateX(-50%);background:var(--gold);color:#0b1220;font-family:"Silk";font-size:{5};padding:0 {2};z-index:4}
+.tl-x2{background:var(--gold);color:#0b1220;font-family:"Silk";font-size:{5.5};line-height:{8};padding:0 {1.5};flex:none;animation:tl-blink2 1s infinite}
 .tl-tot{display:flex;flex-direction:column;align-items:center;flex:none;min-width:{16};font-family:"Silk";font-size:{9};line-height:{10.5}}
 .tl-tot span{color:var(--dim);min-width:{14};text-align:center}
 .tl-tot span.tl-lead{color:var(--gold)}
@@ -196,8 +196,8 @@ const CSS = `
 `.replace(/\{(-?[\d.]+)\}/g, 'calc(var(--u)*$1)');
 
 interface CardV { el: HTMLElement; cin: HTMLElement; dry: HTMLElement; wet: HTMLElement; tag: HTMLElement; def: T.CardDef }
-function artEl(model: string, dir: number, anim = 'idle'): HTMLElement | null {
-  try { const c = spriteEl(model, anim, dir, 0, 0, 1); if (c.width <= 1) return null; c.removeAttribute('style'); c.className = 'tl-spr' + (c.height > c.width * 1.25 ? ' tl-tall' : ''); return c; } catch { return null; }
+function artEl(model: string, dir: number, variant = 0): HTMLElement | null {
+  try { const c = spriteEl(model, 'idle', dir, 0, variant, 1); if (c.width <= 1) return null; c.removeAttribute('style'); c.className = 'tl-spr' + (c.height > c.width * 1.25 ? ' tl-tall' : ''); return c; } catch { return null; }
 }
 function cardView(def: T.CardDef, size: 'mini' | 'med' | 'big'): CardV {
   const a = ART[def.id] ?? ['npc_town1', 1]; const dry = h('span.tl-n.tl-dry', null, String(def.dry)), wet = h('span.tl-n.tl-wet', null, String(def.wet)); const tag = h('div.tl-tag');
@@ -206,9 +206,6 @@ function cardView(def: T.CardDef, size: 'mini' | 'med' | 'big'): CardV {
 }
 function setTxt(el: HTMLElement, txt: string, pop = true) { if (el.textContent === txt) return; el.textContent = txt; if (!pop) return; el.classList.remove('tl-pop'); void el.offsetWidth; el.classList.add('tl-pop'); }
 
-/*TMPSHEET*/ if (typeof window !== 'undefined') (window as any).__tlSheet = (models: string[]) => { const host = document.getElementById('ui')!; const box = h('div', { style: 'position:absolute;inset:0;z-index:99;background:#1c2740;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:6px;font:10px monospace;color:#fff' });
-  for (const m of models) for (const d of [0, 1]) for (const v of [0, 1, 2, 3, 7, 8]) { const c = spriteEl(m, 'idle', d, 0, v, 1); c.style.cssText = `image-rendering:pixelated;width:${c.width * 3}px;height:${c.height * 3}px`; box.append(h('div', { style: 'display:flex;flex-direction:column;align-items:center' }, c, `${m.slice(4, 9)} d${d}v${v}`)); }
-  host.append(box); }; /*TMPSHEETEND*/
 export function openCardGame(g: any, l: any, done: () => void): void {
   if (typeof document === 'undefined') { done(); return; }
   const host = document.getElementById('ui'); const char = l?.ent?.pl?.char;
@@ -265,7 +262,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     const oppEls = opps.map((o, i) => {
       const p = PORTRAIT[o.id]; const prize = cardView(T.CARD[o.reward], 'med'); const beaten = tl.beat[o.id] | 0; const locked = !open(i);
       return h('div.tl-opp.pe' + (locked ? '.tl-lock' : ''), { onclick: () => { row = 0; col = i; paint(); go(); }, onmouseenter: () => { row = 0; col = i; paint(); } },
-        h('div.tl-oport', null, artEl(p[0], p[1])), h('div.tl-oname', null, o.name), h('div.tl-oline', null, locked ? `Won't deal you in. Beat ${opps[i - 1].name} first.` : o.line),
+        h('div.tl-oport', null, artEl(p[0], p[1], p[2])), h('div.tl-oname', null, o.name), h('div.tl-oline', null, locked ? `Won't deal you in. Beat ${opps[i - 1].name} first.` : o.line),
         h('div.tl-ostake', null, `STAKE ${Math.min(o.stake, brass())} BRASS` + (beaten || tl.lost[o.id] ? ` · ${beaten}W ${tl.lost[o.id] | 0}L` : '')),
         h('div.tl-oprize', null, prize.el, h('div', null, beaten ? 'WON' : 'FIRST WIN', h('br'), beaten ? T.CARD[o.reward].name : `+${o.bonus} BRASS`, h('br'), beaten ? '' : '+ THIS CARD')));
     });
@@ -346,13 +343,13 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     const bHelp = h('div.tl-btn.pe', { onclick: (e: Event) => { e.stopPropagation(); if (!busy) { sfx('ui_ok'); showHelp(); } } }, '?');
     const bLeave = h('div.tl-btn.pe', { onclick: (e: Event) => { e.stopPropagation(); askLeave(); } }, 'LEAVE');
     const top = h('div.tl-top', null,
-      h('div.tl-who', null, h('div.tl-port', null, artEl(p[0], p[1])), h('div', null, h('div.tl-wname', null, opp.name), ohand)),
+      h('div.tl-who', null, h('div.tl-port', null, artEl(p[0], p[1], p[2])), h('div', null, h('div.tl-wname', null, opp.name), ohand)),
       h('div.tl-score', null, h('div.tl-sc.tl-me', null, 'YOU', scMe), tt, h('div.tl-sc.tl-op', null, 'THEM', scOp)),
       h('div.tl-tbtns', null, bHelp, bLeave));
     const lanes = [0, 1, 2].map((ln) => {
       const rows = [h('div.tl-row'), h('div.tl-row')]; const tot = [h('span', null, '0'), h('span', null, '0')];
-      const bells = [h('span.tl-bell'), h('span.tl-bell')]; const st = h('div.tl-lst'); const x2 = h('div.tl-x2', { style: 'display:none' }, 'BELL ×2'); const slot = h('div.tl-slot');
-      const mid = h('div.tl-mid', null, h('div.tl-bells', null, h('div.tl-bw', null, bells[0], 'WET'), h('div.tl-bw.tl-bd', null, bells[1], 'DRY')), h('div.tl-lname', null, h('b', null, T.LANE_NAMES[ln].toUpperCase()), st), h('div.tl-tot', null, tot[OPP], h('i'), tot[ME]), x2);
+      const bells = [h('span.tl-bell'), h('span.tl-bell')]; const st = h('div.tl-lst'); const x2 = h('div.tl-x2', { style: 'display:none' }, '×2'); const slot = h('div.tl-slot');
+      const mid = h('div.tl-mid', null, h('div.tl-bells', null, h('div.tl-bw', null, bells[0], 'WET'), h('div.tl-bw.tl-bd', null, bells[1], 'DRY'), x2), h('div.tl-lname', null, h('b', null, T.LANE_NAMES[ln].toUpperCase()), st), h('div.tl-tot', null, tot[OPP], h('i'), tot[ME]));
       const el = h(`div.tl-lane.tl-l${ln}.pe`, { onclick: (e: Event) => { if (!busy) e.stopPropagation(); clickLane(ln); }, onmouseenter: () => { if (!busy && mode === 'lane' && lane !== ln) { lane = ln; paint(); } } }, h('div.tl-water'), rows[OPP], mid, rows[ME]);
       return { el, rows, tot, bells, st, x2, slot, mid };
     });
@@ -367,7 +364,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     const alive = () => gen === my && !closed;
     function wait(ms: number) { return new Promise<void>((res) => { const t = setTimeout(fin, fast ? ms * 0.08 : ms); function fin() { clearTimeout(t); if (waiter === fin) waiter = null; res(); } waiter = fin; }); }
     function skip() { if (!busy || ended) return false; fast = true; root.classList.add('tl-fast'); waiter?.(); return true; }
-    function fx(at: HTMLElement | undefined, text: string, cls = '') { if (!at || !at.isConnected) return; const r = at.getBoundingClientRect(); const f = h('div.tl-fx' + cls, { style: `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px` }, text); root.append(f); setTimeout(() => f.remove(), 1000); }
+    function fx(at: HTMLElement | undefined, text: string, cls = '', dy = 0) { if (!at || !at.isConnected) return; const r = at.getBoundingClientRect(); const f = h('div.tl-fx' + cls, { style: `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2 + dy * r.height}px` }, text); root.append(f); setTimeout(() => f.remove(), 1000); }
 
     // --- drawing
     function cardFor(tok: number): CardV {
@@ -453,20 +450,21 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         if (!alive()) return;
         switch (e.t) {
           case 'play': T.applyEv(vs, e); sfx(e.side === ME ? 'card_place' : 'card_flip'); sync(); await wait(e.side === ME ? 300 : 520); break;
+          case 'toss': T.applyEv(vs, e); sync(); break;
           case 'mod': T.applyEv(vs, e); sync(); fx(cards.get(e.tok)?.el, String(e.d), '.tl-bad'); await wait(280); break;
           case 'move': fx(cards.get(e.tok)?.el, { lure: 'LURED', shove: 'SHOVED', drift: 'DRIFTS IN', ferry: 'ROWS ON' }[e.why], e.why === 'drift' || e.why === 'ferry' ? '.tl-sea' : '.tl-bad'); T.applyEv(vs, e); sfx('card_place'); sync(); await wait(480); break;
           case 'gone': { const c = cards.get(e.tok); if (c && c.el.isConnected) { const r = c.el.getBoundingClientRect(); const gh = c.el.cloneNode(true) as HTMLElement; gh.classList.add('tl-ghost'); gh.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; root.append(gh); setTimeout(() => gh.remove(), 620); fx(c.el, 'DRAGGED UNDER', '.tl-bad'); }
             T.applyEv(vs, e); sfx('card_flip'); sync(); await wait(480); break; }
           case 'steal': fx(cards.get(e.tok)?.el, 'SALVAGED', '.tl-bad'); T.applyEv(vs, e); sfx('coin'); sync(); await wait(480); break;
-          case 'dbl': T.applyEv(vs, e); paint(); fx(lanes[e.lane].mid, 'THIS BELL COUNTS DOUBLE'); await wait(380); break;
+          case 'dbl': T.applyEv(vs, e); paint(); fx(lanes[e.lane].mid, 'NEXT BELL COUNTS DOUBLE', '', -1.1); await wait(380); break;
           case 'draw': T.applyEv(vs, e); sync(); if (e.side === ME) await wait(140); break;
           case 'bell': {
             ring = e.r; status = ['THE BELL', `${e.wet ? 'The water reaches' : 'The water leaves'} ${T.LANE_NAMES[e.lane]}.`, ' tl-bellc']; paint(); sfx('ui_move'); await wait(950); if (!alive()) return;
             lanes[e.lane].tot.forEach((t) => { t.classList.remove('tl-pop'); void t.offsetWidth; t.classList.add('tl-pop'); }); await wait(300); if (!alive()) return;
             T.applyEv(vs, e); paint(); const two = e.pts > 1 ? '.tl-big2' : '';
-            if (e.winner === ME) { fx(lanes[e.lane].mid, e.pts > 1 ? 'TWO BELLS — YOURS' : 'YOURS', '.tl-big2'); sfx('coin'); }
-            else if (e.winner === OPP) { fx(lanes[e.lane].mid, e.pts > 1 ? 'TWO BELLS — THEIRS' : 'THEIRS', '.tl-bad.tl-big2'); sfx('ui_back'); }
-            else { fx(lanes[e.lane].mid, 'LEVEL — NO ONE\'S', two); sfx('ui_move'); }
+            if (e.winner === ME) { fx(lanes[e.lane].mid, e.pts > 1 ? 'TWO BELLS — YOURS' : 'YOURS', '.tl-big2', 1.1); sfx('coin'); }
+            else if (e.winner === OPP) { fx(lanes[e.lane].mid, e.pts > 1 ? 'TWO BELLS — THEIRS' : 'THEIRS', '.tl-bad.tl-big2', -1.1); sfx('ui_back'); }
+            else { fx(lanes[e.lane].mid, 'LEVEL — NO ONE\'S', two, -1.1); sfx('ui_move'); }
             await wait(800); break; }
           case 'round': T.applyEv(vs, e); ring = -1; sync(); await wait(200); break;
           case 'end': break;
