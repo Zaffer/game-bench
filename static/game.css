@@ -115,3 +115,5 @@ input.txt { font: inherit; background: #0a0f1c; color: var(--bone); border: calc
 .many .obj { left: 50%; transform: translateX(-50%); top: calc(var(--u) * 20 + var(--sat)); text-align: center; }
 .modal.clear { background: none; pointer-events: none !important; }
 .touch .obj { top: calc(var(--u) * 36 + var(--sat)); max-width: calc(var(--u) * 100); font-size: calc(var(--u) * 6); }
+.ski { width: calc(var(--u) * 9); height: calc(var(--u) * 9); image-rendering: pixelated; vertical-align: middle; margin-right: calc(var(--u) * 2); }
+.hud .sk { background-repeat: no-repeat; background-size: calc(var(--u) * 11) calc(var(--u) * 11); background-position: 62% 72%; image-rendering: pixelated; }

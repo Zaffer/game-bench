@@ -10,6 +10,7 @@ import { chooseKnack } from '../sim/player';
 import { projX, projY, clamp } from '../sim/util';
 import { POI, T } from '../sim/map';
 import { spriteEl } from '../render/icons';
+import { skillIcon } from './skillicons';
 
 type Child = Node | string | null | undefined | false;
 export function h(sel: string, props: Record<string, any> | null = null, ...kids: Child[]): HTMLElement {
@@ -96,7 +97,7 @@ export class UI {
       if (c.gear.weapon.wc === 'gun') p += `<span class="teal">${pl.reloadT > 0 ? 'RELOAD' : '▮'.repeat(pl.ammo)}</span>`;
       if (c.meal) p += `<span class="green">${MEALS[c.meal].name}</span>`;
       hd.pips.innerHTML = p;
-      for (let i = 0; i < 3; i++) { const id = c.slots[i]; const s = hd.sk[i]; s.classList.toggle('empty', !id); (s as any).lab.textContent = id ? SKILL[id].name : ''; s.classList.toggle('ready', !!id && pl.cds[i] <= 0); }
+      for (let i = 0; i < 3; i++) { const id = c.slots[i]; const s = hd.sk[i]; s.classList.toggle('empty', !id); if ((s as any)._id !== id) { (s as any)._id = id; (s as any).lab.textContent = ''; s.style.backgroundImage = id ? `url(${skillIcon(id)})` : ''; } s.classList.toggle('ready', !!id && pl.cds[i] <= 0); }
       hd.badge.style.display = c.offer ? '' : 'none'; if (c.offer) hd.badge.innerHTML = `KNACK READY ${gl.menu ? '· ' + gl.menu : ''}`;
     }
     for (let i = 0; i < 3; i++) { const id = c.slots[i]; hd.skCd[i].style.height = id && pl.cds[i] > 0 ? clamp(pl.cds[i] / SKILL[id].cd, 0, 1) * 100 + '%' : '0'; }
@@ -303,9 +304,9 @@ export class UI {
   }
   private skillTab(l: Local) {
     const p = l.ent, c = p.pl!.char, m = this.menu!, w = this.g.world; const gl = glyphs(l.dev);
-    const slotBtns = h('div.row', null, ...[0, 1, 2].map((i) => { const id = c.slots[i]; return this.btn(`<span class="gold">${gl.s[i]}</span> ${id ? SKILL[id].name : '—'}`, () => { if (m.sel) { this.g.act('setSkillSlot', l.slot, i, m.sel); m.sel = null; this.render(); } else if (id) { this.g.act('setSkillSlot', l.slot, i, null); this.render(); } }, { cls: m.sel ? '.r2' : '' }); }));
+    const slotBtns = h('div.row', null, ...[0, 1, 2].map((i) => { const id = c.slots[i]; return this.btn(`<span class="gold">${gl.s[i]}</span> ${id ? `<img class="ski" src="${skillIcon(id)}">` + SKILL[id].name : '—'}`, () => { if (m.sel) { this.g.act('setSkillSlot', l.slot, i, m.sel); m.sel = null; this.render(); } else if (id) { this.g.act('setSkillSlot', l.slot, i, null); this.render(); } }, { cls: m.sel ? '.r2' : '' }); }));
     return h('div.col', null, h('div.sub', null, m.sel ? `Choose a slot for ${SKILL[m.sel].name}.` : 'Pick a skill, then a slot. Skills are tools and tricks, learned from people and places.'), slotBtns,
-      h('div.scroll', { style: 'max-height:calc(var(--u)*120)' }, h('div.col', null, ...SKILLS.map((s) => { const has = c.skills.includes(s.id); return this.btn(has ? `<span class="${c.slots.includes(s.id) ? 'teal' : 'gold'}">${s.name}</span> <span class="dim">${s.cd}s</span> — ${s.text}` : `<span class="dim">??? — ${s.from}</span>`, () => { m.sel = s.id; m.focus = 0; this.render(); }, { dis: !has }); }))));
+      h('div.scroll', { style: 'max-height:calc(var(--u)*120)' }, h('div.col', null, ...SKILLS.map((s) => { const has = c.skills.includes(s.id); return this.btn(has ? `<img class="ski" src="${skillIcon(s.id)}"><span class="${c.slots.includes(s.id) ? 'teal' : 'gold'}">${s.name}</span> <span class="dim">${s.cd}s</span> — ${s.text}` : `<span class="dim">??? — ${s.from}</span>`, () => { m.sel = s.id; m.focus = 0; this.render(); }, { dis: !has }); }))));
   }
   private journalTab() {
     const j = this.g.world.story.journal; const c = this.g.locals[0].ent.pl!.char;
