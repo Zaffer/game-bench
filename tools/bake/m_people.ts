@@ -1,0 +1,53 @@
+// Players, townsfolk, Wearers (humanoid rig).
+import { reg } from './registry';
+import { humanoid, playerPose, PLAYER_ANIMS, type Look, type Weapon } from './humanoid';
+
+const PLAYER_LOOK: Look = { coat: 'oilskin', pants: 'cloth', skin: 'skin', hair: 'hair', boots: 'leather', hat: 'souwester', skirt: 0.7 };
+for (const w of ['gaff', 'cutlass', 'maul', 'gun'] as Weapon[]) {
+  reg({
+    name: 'pl_' + w, anims: PLAYER_ANIMS, dirs: 8, opts: { cw: 96, ch: 88, ay: 62 }, shadow: 0.34,
+    build: (s, anim, f, n, facing) => humanoid(s, PLAYER_LOOK, playerPose(anim, f, n, w), w, facing),
+  });
+}
+
+// ---- townsfolk
+import { NPC_ANIMS, basePose, P } from './humanoid';
+const NPCS: Record<string, { look: Look; w?: Weapon; down?: boolean }> = {
+  npc_hale: { look: { coat: 'cloth', pants: 'slate', skin: 'skin', hair: 'hairGrey', boots: 'leather', hat: 'tricorn', hatMat: 'slate', skirt: 1.0, scarf: 'oilRed', hairLong: true, height: 1.06 } },
+  npc_tally: { look: { coat: 'clothBrown', pants: 'cloth', skin: 'skin', hair: 'hair', boots: 'leather', hat: 'cap', hatMat: 'oilTeal', skirt: 0.5, apron: 'sail', belly: 1.15, bulk: 1.12 } },
+  npc_brannock: { look: { coat: 'slate', pants: 'leather', skin: 'skinDark', hair: 'hair', boots: 'leather', hat: 'bare', beard: true, skirt: 0.3, apron: 'leather', bulk: 1.25, height: 1.06 }, w: 'hatchet' },
+  npc_pip: { look: { coat: 'oilTeal', pants: 'cloth', skin: 'skin', hair: 'rust', boots: 'leather', hat: 'cap', hatMat: 'oilRed', skirt: 0.6, child: true } },
+  npc_ansel: { look: { coat: 'slate', pants: 'cloth', skin: 'skin', hair: 'hairGrey', boots: 'leather', hat: 'keeper', hatMat: 'cloth', beard: true, skirt: 1.0, height: 0.98 }, w: 'lantern' },
+  npc_cook: { look: { coat: 'sail', pants: 'cloth', skin: 'skin', hair: 'hair', boots: 'leather', hat: 'bandana', hatMat: 'oilRed', skirt: 0.4, apron: 'sail', belly: 1.2, bulk: 1.1 }, down: true },
+  npc_ferry: { look: { coat: 'slate', pants: 'slate', skin: 'skinDark', hair: 'hair', boots: 'leather', hat: 'hood', hatMat: 'slate', skirt: 1.0 }, w: 'oar' },
+  npc_town1: { look: { coat: 'oilskin', pants: 'cloth', skin: 'skin', hair: 'hair', boots: 'leather', hat: 'cap', hatMat: 'cloth', skirt: 0.5 } },
+  npc_town2: { look: { coat: 'oilskin', pants: 'clothBrown', skin: 'skinDark', hair: 'hair', boots: 'leather', hat: 'souwester', skirt: 0.7, beard: true } },
+  npc_town3: { look: { coat: 'cloth', pants: 'slate', skin: 'skin', hair: 'hair', boots: 'leather', hat: 'bare', hairLong: true, skirt: 0.9, scarf: 'sail' } },
+};
+for (const [name, d] of Object.entries(NPCS)) {
+  reg({
+    name, anims: d.down ? { ...NPC_ANIMS, down: PLAYER_ANIMS.down } : NPC_ANIMS, dirs: 8, opts: { cw: 96, ch: 88, ay: 62 }, shadow: 0.34,
+    build: (s, anim, f, n, facing) => humanoid(s, d.look, playerPose(anim, f, n, d.w ?? 'none'), d.w ?? 'none', facing),
+  });
+}
+// ---- Wearers (the Bloom in drowned sailors and diving suits)
+const E_ANIMS = { idle: PLAYER_ANIMS.idle, run: { n: 8, fps: 11, loop: true }, a1: PLAYER_ANIMS.a1, a3: PLAYER_ANIMS.a3, hv: PLAYER_ANIMS.hv, cast: PLAYER_ANIMS.cast, hit: PLAYER_ANIMS.hit, die: PLAYER_ANIMS.down, block: PLAYER_ANIMS.block };
+const WEARERS: Record<string, { look: Look; w: Weapon; cw?: number; ch?: number; ay?: number }> = {
+  w_deck: { look: { coat: 'woodWet', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.5, wearer: true }, w: 'cutlass' },
+  w_brute: { look: { coat: 'rust', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.3, wearer: true, bulk: 1.4, height: 1.12, belly: 1.3 }, w: 'maul', cw: 120, ch: 104, ay: 72 },
+  w_harp: { look: { coat: 'seagrass', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.8, wearer: true }, w: 'gun' },
+  w_lamp: { look: { coat: 'bloomDeep', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 1.0, wearer: true, pack: true }, w: 'lantern' },
+  captain: { look: { coat: 'oilRed', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'ink', hat: 'tricorn', hatMat: 'ink', skirt: 1.0, wearer: true, bulk: 1.2, height: 1.2, hairLong: true, scarf: 'bloom' }, w: 'cutlass', cw: 124, ch: 112, ay: 78 },
+};
+for (const [name, d] of Object.entries(WEARERS)) {
+  reg({
+    name, anims: E_ANIMS, dirs: 8, opts: { cw: d.cw ?? 96, ch: d.ch ?? 88, ay: d.ay ?? 62 }, shadow: name === 'w_brute' || name === 'captain' ? 0.5 : 0.34,
+    build: (s, anim, f, n, facing) => {
+      const a = anim === 'die' ? 'down' : anim === 'cast' && d.w === 'lantern' ? 'castR' : anim;
+      let pose = a === 'castR' ? P({ ...basePose(), rArm: [0, [60, 120, 170, 170][f], 20], lArm: [0, 10, 30], wPitch: 90, lean: [-2, -6, -10, -10][f], rLeg: [10, 10], lLeg: [-10, 8] }) : playerPose(a, f, n, d.w);
+      // hunched, shambling posture
+      if (a === 'idle' || a === 'run') pose = { ...pose, lean: pose.lean + 12, headPitch: pose.headPitch + 10, side: a === 'run' ? 5 * Math.sin((f / n) * Math.PI * 2) : 3 };
+      humanoid(s, d.look, pose, d.w, facing);
+    },
+  });
+}

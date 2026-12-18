@@ -1,0 +1,543 @@
+// Story director: stages, NPCs, interactions, spawning, surges, rest, endings, endgame.
+import { Ent, K, PS, AS, TEAM } from './ent';
+import type { World } from './world';
+import { DAY_LEN } from './world';
+import { Zone, POI, type Exit, TIDE_HIGH } from './map';
+import { RNG, dist, TAU, clamp } from './util';
+import { spawnObj, spawnNpc, spawnTurret, spawnArea, dropLoot, spawnPet } from './objs';
+import { makeUnique, makeWeapon, rollItem, SKILL, type Char } from './items';
+import { respawn } from './player';
+import { setSt } from './enemies';
+
+export interface JournalEntry { id: string; title: string; lines: string[]; done: boolean }
+type Table = [string, number, number, number?][]; // def, min, max, chanceHidden
+const TABLES: Record<string, { lvl: number; list: Table; elite?: number }> = {
+  tutorial: { lvl: 1, list: [['scuttler', 1, 1]] },
+  strand: { lvl: 1, list: [['scuttler', 2, 3, 0.3], ['gull', 0, 1], ['spitter', 0, 1]] },
+  strand2: { lvl: 2, list: [['scuttler', 1, 2, 0.4], ['urchin', 1, 2], ['spitter', 0, 1], ['gull', 0, 2]], elite: 0.12 },
+  teeth: { lvl: 3, list: [['urchin', 1, 2], ['spitter', 1, 2], ['scuttler', 1, 2, 0.5], ['eel', 0, 1], ['gull', 0, 1]], elite: 0.15 },
+  boneyard: { lvl: 3, list: [['w_deck', 1, 2], ['w_harp', 0, 1], ['jelly', 0, 2], ['scuttler', 0, 2, 0.5]], elite: 0.1 },
+  boneyard_elite: { lvl: 4, list: [['w_brute', 1, 1], ['w_lamp', 1, 1], ['w_deck', 1, 2]] },
+  tangle: { lvl: 3, list: [['eel', 1, 2], ['jelly', 1, 2], ['scuttler', 1, 2, 0.6], ['angler', 0, 1]], elite: 0.12 },
+  deepflats: { lvl: 5, list: [['w_brute', 0, 1], ['w_deck', 1, 2], ['w_harp', 1, 1], ['jelly', 1, 2], ['angler', 0, 1], ['hullback', 0, 1]], elite: 0.2 },
+  matron: { lvl: 4, list: [] },
+};
+
+export class Story {
+  stage = 'wake';
+  journal: JournalEntry[] = [];
+  beacons: Record<string, number> = { beacon0: 1 };
+  respawnAt = 'start';
+  cleared = new Set<number>();
+  taken = new Set<string>();   // per-day pickups (crates, boxes)
+  surge: { waves: [string, number][][]; i: number; t: number; alive: number; level: number; story: boolean } | null = null;
+  lanternId = 0;
+  t = 0; sceneT = 0; scene = '';
+  msgCd = 0;
+  barkT: Record<string, number> = {};
+  hints: Record<string, number> = {};
+  complete = false; ending = '';
+  rngDay = new RNG(1);
+  constructor(public w: World) {}
+
+  // ---------------------------------------------------------------- journal
+  note(id: string, title: string, line: string, done = false) {
+    let j = this.journal.find((x) => x.id === id);
+    if (!j) { j = { id, title, lines: [], done: false }; this.journal.unshift(j); }
+    if (!j.lines.includes(line)) j.lines.push(line);
+    j.done = done || j.done; j.title = title;
+    this.w.emit({ t: 'journal', s: title, s2: line }); this.w.sfx('quest');
+  }
+  leads() { const f = this.w.flags; return (f.lead_candle ? 1 : 0) + (f.lead_stern ? 1 : 0) + (f.lead_tangle ? 1 : 0); }
+  enemyLevel() { return 1 + this.leads() + (this.w.flags.rank ?? 0) * 2 + (this.complete ? 2 : 0); }
+  lootTier(defTier: number) { let lv = 0; for (const p of this.w.players) lv = Math.max(lv, p.pl!.char.level); return clamp(1 + Math.floor(lv / 2) + (defTier >= 4 ? 1 : 0) + (this.w.flags.rank ?? 0), 1, 12); }
+
+  /** One-line objective + world target, for the HUD compass hint and the agent API. */
+  objective(): { text: string; zone: string; x: number; y: number }[] {
+    const f = this.w.flags; const out: { text: string; zone: string; x: number; y: number }[] = [];
+    const ow = this.w.getZone('overworld').markers;
+    const add = (text: string, x: number, y: number, zone = 'overworld') => out.push({ text, zone, x, y });
+    switch (this.stage) {
+      case 'wake': add('Search the wreck. Someone is alive by the bow.', ow.cook.x, ow.cook.y); break;
+      case 'strand': if (!this.beacons.beacon1) add('Head west toward the bell. Light the cairn on the way.', ow.beacon1.x, ow.beacon1.y); else add('The tide is turning. Reach Lowmark.', ow.gate.x + 3, ow.gate.y); break;
+      case 'surge': add('Hold the gate lantern.', ow.lantern.x + 6, ow.lantern.y); break;
+      case 'town': add('Visit the tavern in Lowmark.', ow.tavern.x, ow.tavern.y + 1.5); break;
+      case 'leads':
+        if (this.leads() >= 2 && !f.long_ebb) add('Rest. Something is coming with the next tide.', ow.bed.x, ow.bed.y);
+        if (!f.lead_candle) { if (this.w.zone.id === 'cave') add('Climb through the sea-cave.', 30, 6, 'cave'); else if (this.w.zone.id === 'lighthouse') add('Read the keeper\'s ledger.', 8, 5, 'lighthouse'); else add('"The light moved." The Candle, north. A sea-cave at low tide.', POI.cave[0] + 4, POI.cave[1] - 8); }
+        if (!f.lead_stern) { if (this.w.zone.id === 'stern') add('Find the captain.', 30, 8, 'stern'); else add('"Where is the captain?" The stern, in the Boneyard, north-east.', POI.stern[0] + 0.4, POI.stern[1] + 2.4); }
+        if (!f.lead_tangle) add('"What comes up with the tide?" Follow the singing, south-east.', POI.sinkhole[0] - 9, POI.sinkhole[1] - 9);
+        break;
+      case 'ebb': if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 2, ow.gate.y); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
+      case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
+      case 'end': add('Chapter complete. The tide is yours.', ow.town.x, ow.town.y); break;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- zone population
+  onZone(z: Zone) {
+    const w = this.w;
+    if (z.id === 'overworld') this.populateOverworld(z); else this.populateInterior(z);
+    for (const p of w.players) if (p.pl!.char.pet) spawnPet(w, p);
+  }
+  onPlayerJoin(p: Ent) { if (p.pl!.char.pet) spawnPet(this.w, p); if (this.stage !== 'wake' && p.pl!.char.level === 1 && this.w.players.length > 1) this.catchUp(p); }
+  private catchUp(p: Ent) { // late joiners get a kit near the host's level
+    const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
+    c.level = Math.max(1, hc.level - 1); c.pendingKnacks = c.level - 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
+    c.gear.weapon = makeWeapon('cutlass', Math.max(1, hc.gear.weapon.tier - 1), 1); this.w.recalc(p); p.hp = p.maxHp;
+  }
+
+  private populateOverworld(z: Zone) {
+    const w = this.w, f = w.flags, m = z.markers;
+    // interactables bound to props
+    for (const k of Object.keys(m)) {
+      if (k.startsWith('beacon')) { const p = z.propByTag(k); if (!p) continue; if (this.beacons[k] && p.model === 'beacon_off') z.swapProp(p, 'beacon_on'); spawnObj(w, 'beacon', p.x, p.y, { use: 'beacon', hold: this.beacons[k] ? 0 : 0.9, r: 0.7, tag: k }); spawnObj(w, 'rest', p.x - 1.6, p.y + 1.2, { use: 'rest', hold: 0.6, r: 0.5, tag: k }); }
+      if (k.startsWith('chest')) { const i = +k.slice(5); spawnObj(w, 'chest', m[k].x, m[k].y, { model: f['chest' + i] ? 'chest_open' : 'chest', use: f['chest' + i] ? '' : 'chest', hold: 0.35, r: 0.5, solid: true, tag: k, data: { i } }); }
+      if (k.startsWith('fish')) spawnObj(w, 'fishspot', m[k].x, m[k].y, { use: 'fish', r: 0.8, tag: k });
+      if (k.startsWith('socket')) this.spawnSocket(z, +k.slice(6));
+    }
+    spawnObj(w, 'rest', m.bed.x, m.bed.y - 0.4, { use: 'rest', hold: 0.6, r: 0.9, tag: 'beacon0' });
+    spawnObj(w, 'pot', m.pot.x - 0.6, m.pot.y - 0.8, { use: 'cook', r: 0.7 });
+    spawnObj(w, 'cards', m.cards.x, m.cards.y - 1.1, { use: 'cards', r: 0.7 });
+    spawnObj(w, 'nameboards', 31, 116.6, { use: 'boards', r: 1.6 });
+    spawnObj(w, 'board', m.board.x, m.board.y - 1, { use: 'bounty', r: 0.6 });
+    spawnObj(w, 'skiff', m.ferry.x + 0.8, m.ferry.y + 1.6, { use: 'ferry', r: 1.6 });
+    spawnObj(w, 'ring', m.ring.x, m.ring.y, { use: 'ring', r: 1.2 });
+    spawnObj(w, 'bell', m.bell.x, m.bell.y - 0.6, { use: 'stormbell', hold: 1.2, r: 0.9 });
+    for (let i = 0; i < 6; i++) { const p = z.propByTag('plot' + i); if (p) spawnObj(w, 'plot', p.x, p.y, { use: 'plot', r: 0.8, data: { i }, tag: 'plot' + i }); }
+    // townsfolk
+    const N = (id: string, model: string, mk: string, name: string, face = 0.8) => { const e = spawnNpc(w, id, model, m[mk].x, m[mk].y, name, face); return e; };
+    if (this.stage === 'wake') { const c = N('cook', 'npc_cook', 'cook', 'Odd, ship\'s cook', 2.5); c.data.pose = 'down'; c.data.poseFrame = f.cook_dead ? 4 : 3; }
+    if (f.ending !== 3) N('hale', 'npc_hale', 'hale', 'Hale, harbour-mistress', 0.2);
+    N('tally', 'npc_tally', 'tally', 'Tally, salvage-master', 1.2); N('brannock', 'npc_brannock', 'brannock', 'Brannock, smith', 1.4); N('pip', 'npc_pip', 'pip', 'Pip', 1.0);
+    N('ferry', 'npc_ferry', 'ferry', 'Ferryman', 3.0);
+    if (f.long_ebb && !f.ending) { const a = spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 2.5, m.gate.y + 0.8, 'Ansel, keeper', 2.6); void a; }
+    const idle: [number, number, string][] = [[41, 126, 'npc_town1'], [47, 119, 'npc_town2'], [33, 131, 'npc_town3'], [38, 120.4, 'npc_town2'], [25, 127, 'npc_town1']];
+    idle.forEach((p, i) => { const e = spawnNpc(w, 'folk' + i, p[2], p[0], p[1], 'Lowmarker', i * 1.3); e.pal = i % 2 ? 7 : 8; });
+    // the gate lantern exists as a target during surges
+    // salvage + breakables at wrecks (per-day)
+    this.rngDay = new RNG(w.day * 7919 + 13);
+    const r = this.rngDay; let ci = 0;
+    for (const p of z.props) {
+      if (!p.model.startsWith('hull_')) continue; ci++;
+      const far = p.x > 160 ? 2 : p.x > 120 ? 1 : 0;
+      if (r.chance(0.55)) { const id = 'crate' + ci; const x = p.x + r.range(-2.5, 2.5), y = p.y + r.range(1.6, 3); if (!this.taken.has(id) && z.free(x, y, 0.5)) spawnObj(w, 'crate', x, y, { model: 'crate1', use: 'haul', hold: 0.3, r: 0.4, solid: true, tag: id, data: { tier: 1 + far } }); }
+      for (let i = 0; i < 2; i++) if (r.chance(0.6)) { const id = 'box' + ci + '_' + i; const x = p.x + r.range(-3, 3), y = p.y + r.range(1.6, 3.4); if (!this.taken.has(id) && z.free(x, y, 0.5)) { const oil = r.chance(0.3); spawnObj(w, oil ? 'barrel_oil' : r.chance(0.25) ? 'barrel' : 'box', x, y, { model: oil ? 'barrel_oil' : 'crate2', hp: 8, r: 0.38, solid: true, tag: id, data: { breakable: true } }).model = oil ? 'barrel_oil' : 'crate2'; } }
+    }
+    // tutorial dressing at the Marigold
+    if (this.stage === 'wake') {
+      const [wx, wy] = POI.wreck;
+      for (const [x, y] of [[wx - 4.6, wy + 2.6], [wx - 5.2, wy + 3.5], [wx - 4.9, wy + 4.4], [wx - 7.5, wy + 1.4]]) spawnObj(w, 'box', x, y, { model: 'crate2', hp: 8, r: 0.38, solid: true, data: { breakable: true } });
+      spawnObj(w, 'barrel_oil', wx - 14.5, wy - 0.5, { model: 'barrel_oil', hp: 8, r: 0.38, solid: true, data: { breakable: true } });
+    }
+    // story objects
+    if (!f.lead_tangle) spawnObj(w, 'note', POI.sinkhole[0] - 12.5, POI.sinkhole[1] - 9.5, { model: 'divesuit', use: 'divernote', r: 0.6, solid: true });
+    this.restock(z, true);
+  }
+
+  private spawnSocket(z: Zone, i: number) {
+    const w = this.w, f = w.flags; const mk = z.markers['socket' + i]; const kinds = ['ballista', 'ballista', 'ballista', 'ballista', 'barricade', 'barricade', 'barricade', 'oil', 'oil', 'lure', 'lure'];
+    const kind = kinds[i]; const built = f['sock' + i] ?? (i === 0 ? 1 : 0);
+    if (!built) { if (f.surge1) spawnObj(w, 'socket', mk.x, mk.y, { use: 'build', r: 0.6, model: 'sign_post', data: { i, kind }, tag: 'sock' + i }); return; }
+    if (kind === 'ballista') { const t = spawnTurret(w, mk.x, mk.y, null, 1e9, 14 + 6 * built + this.enemyLevel() * 3); t.s = 'sock' + i; t.maxHp = t.hp = 9999; }
+    else if (kind === 'barricade') { const o = spawnObj(w, 'barricade', mk.x, mk.y, { model: 'barricade', r: 0.7, solid: true, tag: 'sock' + i }); o.maxHp = 0; }
+    else if (kind === 'oil') { spawnObj(w, 'oiltrap', mk.x, mk.y, { model: 'oil_trap', r: 0.8, tag: 'sock' + i }); }
+    else if (kind === 'lure') { spawnObj(w, 'lurepost', mk.x, mk.y, { model: 'lure_lamp', r: 0.3, solid: true, tag: 'sock' + i }); }
+  }
+
+  /** (Re)spawn creatures from spawn points. Each tide restocks the flats. */
+  restock(z: Zone, initial = false) {
+    const w = this.w; if (z.id !== 'overworld') return;
+    if (this.stage === 'surge' || w.flags.surge) return;
+    z.spawns.forEach((s, i) => {
+      if (this.cleared.has(i)) return;
+      if (s.table === 'tutorial' && this.stage !== 'wake') return;
+      if (s.table === 'matron') { if (!w.flags.lead_tangle && !w.ents.some((e) => e.def === 'matron')) { const b = w.spawnEnemy('matron', s.x, s.y, { lvl: 3 + this.leads(), tag: 's' + i }); b.ai!.st = AS.Hidden; } return; }
+      if (!initial && w.nearestPlayer(s.x, s.y, 22)) return;
+      if (w.ents.some((e) => e.k === K.Enemy && e.alive && e.ai!.spawnTag === 's' + i)) return;
+      const tb = TABLES[s.table]; const r = new RNG(w.day * 131 + i * 977 + 5);
+      const lvl = tb.lvl + this.leads() + (w.flags.rank ?? 0) * 2 + (this.complete ? 1 : 0);
+      let left = s.n; let eliteDone = false;
+      for (const [def, lo, hi, hid] of tb.list) {
+        let n = r.int(lo, hi); if (s.table === 'tutorial') n = s.n; n = Math.min(n, left); left -= n;
+        for (let j = 0; j < n; j++) {
+          let x = s.x, y = s.y, ok = false;
+          for (let k = 0; k < 8 && !ok; k++) { const an = r.range(0, TAU), rr = r.range(0, s.rad); x = s.x + Math.cos(an) * rr; y = s.y + Math.sin(an) * rr; ok = z.free(x, y, 0.6) && z.eAt(x, y) < 1.1; }
+          if (!ok) continue;
+          const elite = !eliteDone && !!tb.elite && r.chance(tb.elite) && def !== 'jelly' && def !== 'gull'; if (elite) eliteDone = true;
+          const e = w.spawnEnemy(def, x, y, { lvl, elite, tag: 's' + i, hidden: def === 'scuttler' && !!hid && r.chance(hid) && s.table !== 'tutorial' });
+          if (def === 'scuttler' && z.tAt(x, y) === 6) e.pal = elite ? 4 : 5;
+        }
+      }
+    });
+  }
+
+  private populateInterior(z: Zone) {
+    const w = this.w, f = w.flags;
+    for (const s of z.spawns) {
+      if (s.tag && f['dead_' + s.tag]) continue;
+      if (s.table.startsWith('boss:')) { w.spawnEnemy(s.table.slice(5), s.x, s.y, { lvl: 3 + this.leads() + (z.id === 'trench' ? 2 : 0), tag: s.tag }); continue; }
+      if (s.table.startsWith('obj:')) { const [, def, model, use] = s.table.split(':'); if (s.tag && f['got_' + s.tag]) continue; spawnObj(w, def, s.x, s.y, { model, use, r: 0.6, solid: def !== 'lampspot', hold: 0.3, tag: s.tag, hp: def === 'box' || def === 'barrel_oil' ? 8 : 0, data: def === 'box' || def === 'barrel_oil' ? { breakable: true } : def === 'chest' ? { i: s.tag } : {} }); continue; }
+      if (s.table.startsWith('npc:')) { const [, id, model, name] = s.table.split(':'); spawnNpc(w, id, model, s.x, s.y, name, 1.2); continue; }
+      const parts = s.table.split(','); const lvl = 2 + this.leads() + (z.id === 'trench' ? 3 : 0) + (z.id === 'deeps' ? (f.deepsFloor ?? 1) : 0) + (f.rank ?? 0) * 2;
+      for (let i = 0; i < s.n; i++) { const def = parts[i % parts.length]; const an = (i / s.n) * TAU; const e = w.spawnEnemy(def.replace('!', ''), s.x + Math.cos(an) * s.rad * 0.6, s.y + Math.sin(an) * s.rad * 0.6, { lvl, elite: def.endsWith('!'), tag: s.tag }); if (def.startsWith('angler')) e.ai!.st = AS.Hidden; }
+    }
+  }
+
+  // ---------------------------------------------------------------- prompts & interaction
+  exitOpen(x: Exit): true | string {
+    const w = this.w, f = w.flags;
+    if (x.need === 'candle_key' && !f.candle_key) return 'Barred from inside';
+    if (x.need === 'long_ebb' && !f.long_ebb) return 'The sea still covers it';
+    if (x.need === 'long_ebb' && !f.has_lamp) return 'You need the lamp';
+    if (x.need === 'boss_dead' && w.bossId && w.get(w.bossId)?.alive) return 'No way out';
+    if (x.lowTideOnly && w.tide > 0.5) return 'Flooded. Wait for the ebb';
+    if (w.flags.surge) return 'Not now';
+    for (const e of w.ents) if (e.k === K.Enemy && e.alive && e.ai!.boss && e.ai!.st !== AS.Hidden && e.ai!.st !== AS.Idle) return 'No way out';
+    return true;
+  }
+  promptFor(o: Ent, p: Ent): string {
+    const f = this.w.flags, c = p.pl!.char;
+    switch (o.data.use) {
+      case 'beacon': return this.beacons[o.s] ? '' : 'Light the beacon';
+      case 'rest': return this.beacons[o.s] ? 'Rest until the ebb' : '';
+      case 'chest': return 'Open';
+      case 'haul': return c.haul.length < p.pl!.stats.haulMax ? 'Shoulder the crate' : 'Hands full';
+      case 'fish': return 'Fish';
+      case 'cook': return 'Cook';
+      case 'cards': return f.town_intro ? 'Play Tidelines' : '';
+      case 'boards': return 'Look at the wall';
+      case 'bounty': return this.complete ? 'Bounties' : f.surge1 ? 'Read the notices' : '';
+      case 'ferry': return '';
+      case 'ring': return f.surge1 ? 'The Ring' : '';
+      case 'stormbell': return this.complete && !f.surge ? 'Ring the storm bell' : '';
+      case 'plot': return f.surge1 ? 'Tend the plot' : '';
+      case 'build': return 'Build defence';
+      case 'divernote': return 'Search the diving suit';
+      case 'read': return 'Read';
+      case 'lampspot': return f.lampAt === o.s ? 'Take the lamp' : 'Hang the lamp here';
+      case 'end_smash': return 'Smash the lamp';
+      case 'end_carry': return 'Carry it back to Hale';
+      case 'end_sink': return 'Give it to the deep';
+      case 'descend': return 'Descend';
+      case 'surface': return 'Climb out with your haul';
+      case 'stairs': return 'Climb';
+    }
+    return '';
+  }
+  npcPrompt(n: Ent, p: Ent): string {
+    void p; if (n.def === 'cook') return this.w.flags.cook_dead ? '' : 'Kneel';
+    if (n.def.startsWith('folk')) return 'Talk';
+    if (n.def === 'ferry') return 'Ferry';
+    return 'Talk';
+  }
+  bark(n: Ent | undefined, text: string, dur = 3.2) { if (!n) return; n.talk = text; n.talkT = dur; this.w.emit({ t: 'bark', id: n.id, s: text, x: n.x, y: n.y }); }
+  npc(id: string) { return this.w.ents.find((e) => e.k === K.Npc && e.def === id); }
+
+  talk(n: Ent, p: Ent) {
+    const w = this.w, f = w.flags, c = p.pl!.char, slot = p.pl!.slot;
+    const ui = (s: string) => w.emit({ t: 'ui', s, slot, id: n.id });
+    switch (n.def) {
+      case 'cook':
+        if (!f.cook_dead) { this.bark(n, 'That light... it moved.', 4); f.cook_dead = 1; n.data.poseFrame = 4; w.sfx('story_sting'); this.note('q_light', '"The light moved."', 'Odd saw it before we struck. Lights do not move.'); this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }
+        break;
+      case 'hale':
+        if (this.stage === 'surge') this.bark(n, 'Hold the lantern!');
+        else if (!f.town_intro) { this.bark(n, 'You fight. Good. Tally will kit you.'); }
+        else if (f.long_ebb && !f.ending) this.bark(n, 'Every town on this coast starved. Not mine.', 4.5);
+        else if (f.ending === 2) this.bark(n, 'Partners, then. Light it at dusk.', 4);
+        else if (f.ending === 1) this.bark(n, 'So we starve honest.', 4);
+        else if (this.leads() >= 1) this.bark(n, 'Stay off the Candle. I will not say it twice.', 4);
+        else this.bark(n, 'Sea gives. Sea takes. Work, and you eat.', 4);
+        break;
+      case 'tally':
+        if (!c.skills.includes('flaskfire')) { this.learn(p, 'flaskfire'); this.bark(n, 'Lamp-oil. Burns anything dry. Take it.'); }
+        ui('shop'); break;
+      case 'brannock':
+        if (f.surge1 && !c.skills.includes('ballista')) { this.learn(p, 'ballista'); this.bark(n, 'You held the wall. Take a ballista.'); }
+        ui('smith'); break;
+      case 'pip':
+        if (!c.pet) { this.bark(n, 'They like you! Pick one. Be nice.'); ui('petpick'); } else { if (!c.skills.includes('net')) { this.learn(p, 'net'); this.bark(n, 'Dad\'s net. He doesn\'t need it now.'); } ui('pet'); }
+        break;
+      case 'ansel':
+        if (f.long_ebb && !f.has_lamp) { f.has_lamp = 1; this.bark(n, 'It follows this. Take it down. End it.', 5); w.sfx('story_sting'); this.note('q_ebb', 'The Long Ebb', 'Ansel unbolted the wrecking lamp. The thing in the Trench follows it.'); for (const pp of w.players) w.emit({ t: 'toast', s: 'The wrecking lamp', slot: pp.pl!.slot }); }
+        else if (w.zone.id === 'lighthouse') this.bark(n, f.lead_candle ? 'Thirty years. I kept count.' : 'Hale holds the oil. I hold the match.', 4.5);
+        else this.bark(n, 'East. Before the sea remembers.', 4);
+        break;
+      case 'ferry': ui('ferry'); break;
+      default: {
+        const lines = f.ending === 1 ? ['No more boards on that wall.', 'A ship passed. It just... passed.', 'We will manage. We did before.'] : f.ending === 2 ? ['New board going up tonight.', 'Don\'t look at me like that.', 'Brass is brass.'] : f.ending === 3 ? ['Ansel never came back.', 'The dark is quiet now.', 'Who lights it, with him gone?'] : this.stage === 'surge' ? ['Get to the wall!', 'They come for the light!'] : ['Tide\'s your clock here.', 'Don\'t be on the flats at dusk.', 'Good salvage lately.', 'You\'re the ones off the Marigold?', 'Shells turn a blade. Hook \'em over.', 'The kelp sings some nights.'];
+        this.bark(n, lines[(n.id + Math.floor(w.time / 7)) % lines.length]);
+      }
+    }
+  }
+  learn(p: Ent, id: string) {
+    const w = this.w;
+    for (const q of w.players) { const c = q.pl!.char; if (c.skills.includes(id)) continue; c.skills.push(id); const i = c.slots.indexOf(null); if (i >= 0) c.slots[i] = id; w.emit({ t: 'learn', s: SKILL[id].name, s2: SKILL[id].text, slot: q.pl!.slot, o: id }); }
+    w.sfx('levelup', p.x, p.y, 0.7);
+  }
+  give(item: (c: Char) => ReturnType<typeof makeUnique>) { for (const q of this.w.players) { const it = item(q.pl!.char); q.pl!.char.bag.push(it); this.w.emit({ t: 'loot', x: q.x, y: q.y, s: it.name, a: it.rar, slot: q.pl!.slot, o: it }); } this.w.sfx('equip'); }
+
+  use(o: Ent, p: Ent) {
+    const w = this.w, f = w.flags, pl = p.pl!, c = pl.char, z = w.zone;
+    const ui = (s: string) => w.emit({ t: 'ui', s, slot: pl.slot, id: o.id });
+    switch (o.data.use) {
+      case 'beacon': {
+        if (this.beacons[o.s]) break;
+        this.beacons[o.s] = 1; const pr = z.propByTag(o.s); if (pr) z.swapProp(pr, 'beacon_on'); o.data.hold = 0;
+        this.respawnAt = o.s; w.sfx('beacon_light', o.x, o.y); w.emit({ t: 'beacon', x: o.x, y: o.y, s: o.s }); w.giveXp(40, o.x, o.y);
+        for (const q of w.players) { q.hp = q.maxHp; q.pl!.flask = q.pl!.stats.flaskMax; }
+        const n = Object.keys(this.beacons).length - 1;
+        w.emit({ t: 'banner', s: 'BEACON LIT', s2: 'The ferryman can find you here.' });
+        if (this.stage === 'strand' && o.s === 'beacon1') { w.timeFrozen = false; w.dayT = 0.47 * DAY_LEN; }
+        if (n >= 4 && !c.skills.includes('conch')) this.learn(p, 'conch');
+        w.emit({ t: 'save' });
+        break;
+      }
+      case 'rest': this.rest(p); break;
+      case 'chest': {
+        const i = o.data.i; f[typeof i === 'number' ? 'chest' + i : 'got_' + i] = 1; o.model = 'chest_open'; o.data.use = ''; w.sfx('crate_open', o.x, o.y); w.emit({ t: 'burst', x: o.x, y: o.y, s: 'gold' });
+        const tier = this.lootTier(2);
+        for (const q of w.players) { const d = dropLoot(w, 'gear', o.x, o.y + 0.6, tier, null, 1); d.owner = q.pl!.slot + 1; }
+        dropLoot(w, 'brass', o.x, o.y + 0.5, 25 + tier * 6); dropLoot(w, 'pearl', o.x, o.y + 0.5, 1); w.giveXp(30, o.x, o.y);
+        if (i === 0 && !c.skills.includes('grapple')) this.learn(p, 'grapple');
+        if (i === 11 && !c.skills.includes('ink')) this.learn(p, 'ink');
+        if (i === 'deeps') { for (const q of w.players) { const d = dropLoot(w, 'gear', o.x, o.y + 0.6, tier + 1, null, 2); d.owner = q.pl!.slot + 1; } }
+        break;
+      }
+      case 'haul': if (c.haul.length < pl.stats.haulMax) { c.haul.push(o.data.tier ?? 1); this.taken.add(o.s); o.remove = true; w.sfx('pickup', o.x, o.y); w.emit({ t: 'toast', s: `Salvage ${c.haul.length}/${pl.stats.haulMax}`, slot: pl.slot }); if (!this.hints.haul) { this.hints.haul = 1; w.emit({ t: 'hint', s: 'Carry crates to Tally in Lowmark. Fall, and they stay where you dropped.' }); } } else w.emit({ t: 'deny', slot: pl.slot }); break;
+      case 'fish': ui('fish'); break;
+      case 'cook': ui('cook'); break;
+      case 'cards': ui('cards'); break;
+      case 'bounty': ui('bounty'); break;
+      case 'ring': ui('ring'); break;
+      case 'plot': ui('plot'); break;
+      case 'build': ui('build'); break;
+      case 'boards':
+        if (this.stage === 'town' || !f.town_intro) { f.town_intro = 1; this.stage = 'leads'; w.sfx('story_sting'); w.emit({ t: 'banner', s: 'MARIGOLD', s2: 'The paint on your ship\'s name is still wet.' });
+          this.note('q_boards', 'The wall of names', 'Forty ship name-boards hang in Lowmark. Ours is the newest.');
+          this.note('q_captain', '"Where is the captain?"', 'The stern broke away and drifted north-east, into the Boneyard.');
+          this.note('q_tide', '"What comes up with the tide?"', 'Pip says the kelp sings at dusk, far to the south-east.');
+          this.note('q_light', '"The light moved."', 'The lighthouse — the Candle — stands north of town. A sea-cave opens under it at low tide.');
+          if (!c.skills.includes('shanty')) this.learn(p, 'shanty');
+          w.giveXp(60, p.x, p.y);
+        } else w.emit({ t: 'bark', id: p.id, s: f.ending === 1 ? 'The wall is bare.' : 'Forty-one names.', x: p.x, y: p.y });
+        break;
+      case 'divernote': if (!f.note_diver) { f.note_diver = 1; this.note('q_tide', '"What comes up with the tide?"', 'A Lowmark diver\'s slate: "It grows in the suits. It turns to face the lamp. Tell Ansel to STOP."'); w.sfx('story_sting'); w.giveXp(40, p.x, p.y); } break;
+      case 'read': this.readObj(o, p); break;
+      case 'stormbell': if (this.complete && !f.surge) ui('stormbell'); break;
+      case 'lampspot': f.lampAt = f.lampAt === o.s ? 0 : (o.s as any); w.sfx('equip', o.x, o.y); break;
+      case 'end_smash': this.finish(1); break; case 'end_carry': this.finish(2); break; case 'end_sink': this.finish(3); break;
+      case 'stairs': { const d = o.data; p.x = d.tx; p.y = d.ty; for (const q of w.players) { q.x = d.tx + (q.pl!.slot % 2) * 0.7; q.y = d.ty + (q.pl!.slot >> 1) * 0.7; q.px = q.x; q.py = q.y; } w.emit({ t: 'fade', a: 0.3 }); w.sfx('door'); break; }
+      case 'descend': f.deepsFloor = (f.deepsFloor ?? 1) + 1; w.zones.delete('deeps'); w.wantZone = { id: 'deeps', x: 6, y: 20 }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); break;
+      case 'surface': f.deepsBest = Math.max(f.deepsBest ?? 0, f.deepsFloor ?? 1); f.deepsFloor = 0; w.zones.delete('deeps'); w.wantZone = { id: 'overworld', x: 232, y: 133 }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); break;
+    }
+  }
+  private readObj(o: Ent, p: Ent) {
+    const w = this.w, f = w.flags;
+    if (o.s === 'ledger' && !f.lead_candle) {
+      f.lead_candle = 1; f.candle_key = 1; w.sfx('story_sting');
+      this.note('q_light', '"The light moved."', 'The keeper\'s ledger: forty ships in thirty years. Dates. Cargo. Hale\'s mark beside every one. The last line reads MARIGOLD.', true);
+      w.emit({ t: 'banner', s: 'THE LEDGER', s2: 'Forty ships. Hale\'s mark on every line.' });
+      this.learn(p, 'flare'); this.give(() => makeUnique('lens', this.lootTier(3))); w.giveXp(220, p.x, p.y); this.afterLead();
+    } else if (o.s === 'log' && !f.lead_stern) {
+      f.lead_stern = 1; w.sfx('story_sting');
+      this.note('q_captain', '"Where is the captain?"', 'Her log, last entry: "Light two points off the bow where none is charted. Steering for it." The Bloom wore her afterwards.', true);
+      w.emit({ t: 'banner', s: 'THE LOG', s2: '"A light where none is charted. Steering for it."' });
+      this.give(() => makeUnique('bell', this.lootTier(3))); w.giveXp(120, p.x, p.y); this.afterLead();
+    } else w.emit({ t: 'bark', id: p.id, s: '...', x: p.x, y: p.y });
+    o.data.use = '';
+  }
+  afterLead() {
+    const w = this.w; const n = this.leads();
+    w.emit({ t: 'save' });
+    if (n === 2) this.note('q_ebb', 'The tide is wrong', 'The sea came higher last night than the wall-marks. Rest, and see what the morning brings.');
+  }
+
+  // ---------------------------------------------------------------- rest / death
+  rest(p: Ent) {
+    const w = this.w;
+    for (const e of w.near(p.x, p.y, 13)) if (e.k === K.Enemy && e.alive && e.ai && e.ai.st !== AS.Idle && e.ai.st !== AS.Wander && e.ai.st !== AS.Hidden) { w.emit({ t: 'toast', s: 'Not while they hunt you', slot: p.pl!.slot }); w.emit({ t: 'deny', slot: p.pl!.slot }); return; }
+    if (w.flags.surge || this.stage === 'surge' || this.stage === 'wake' || this.stage === 'strand') { w.emit({ t: 'toast', s: 'No time to rest', slot: p.pl!.slot }); return; }
+    const o = w.ents.find((e) => e.k === K.Obj && e.data?.use === 'rest' && Math.hypot(e.x - p.x, e.y - p.y) < 3);
+    if (o) this.respawnAt = o.s;
+    w.emit({ t: 'fade', a: 1.4, s: 'rest' }); w.restT = 0.7;
+  }
+  private doRest() {
+    const w = this.w;
+    w.dayT = 0.075 * DAY_LEN; w.day++; w.tide = 0.2; this.onDawn();
+    for (const q of w.players) { if (q.pl!.ps === PS.Down) q.pl!.ps = PS.Free; q.hp = q.maxHp; q.pl!.flask = q.pl!.stats.flaskMax; q.pl!.stam = q.pl!.stats.stamMax; q.pl!.buffs.lifelineUsed = 0; q.burn = q.poison = 0; }
+    w.emit({ t: 'banner', s: 'DAY ' + w.day, s2: 'The sea has gone out.' }); w.emit({ t: 'save' });
+    if (this.stage === 'leads' && this.leads() >= 2 && !w.flags.long_ebb) this.beginEbb();
+  }
+  onDawn() {
+    const w = this.w; this.cleared.clear(); this.taken.clear();
+    w.flags.plotDay = w.day;
+    if (w.zone.id === 'overworld') { for (const e of w.ents) if ((e.k === K.Enemy && !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 26)) || (e.k === K.Obj && (e.def === 'crate' || e.def === 'box' || e.def === 'barrel' || e.def === 'barrel_oil') && !w.nearestPlayer(e.x, e.y, 26))) e.remove = true; this.restock(w.zone); }
+  }
+  onWipe() { this.w.emit({ t: 'fade', a: 2.6, s: 'wipe' }); }
+  onSwept(e: Ent) { void e; }
+  respawnAll() {
+    const w = this.w;
+    const anyUp = w.players.some((p) => p.pl!.ps !== PS.Washed && p.pl!.ps !== PS.Down);
+    if (anyUp) { // only some were swept: they wash up beside a friend
+      const a = w.players.find((p) => p.pl!.ps !== PS.Washed && p.pl!.ps !== PS.Down)!;
+      for (const p of w.players) if (p.pl!.ps === PS.Washed) { p.x = a.x + 0.7; p.y = a.y + 0.5; respawn(w, p); p.hp = Math.round(p.maxHp * 0.5); }
+      return;
+    }
+    if (w.flags.surge) this.endSurge(false);
+    const ow = w.getZone('overworld'); const mk = ow.markers[this.respawnAt] ?? ow.markers.beacon0;
+    for (const p of w.players) respawn(w, p);
+    if (w.flags.deepsFloor) w.flags.deepsFloor = 0;
+    if (w.zone.id !== 'overworld') { w.zones.delete('deeps'); w.setZone('overworld', mk.x, mk.y); }
+    else { for (const p of w.players) { p.x = mk.x + (p.pl!.slot % 2) * 0.8; p.y = mk.y + (p.pl!.slot >> 1) * 0.8; p.px = p.x; p.py = p.y; } for (const e of w.ents) if (e.k === K.Enemy && e.alive && e.ai) { e.ai.tgt = 0; e.ai.alert = 0; if (e.ai.st !== AS.Hidden) setSt(e, AS.Return); } }
+    if (this.stage === 'wake' || (this.stage === 'strand' && this.respawnAt === 'start')) { /* tide stays out */ }
+    else if (w.tide > 0.7 && this.stage !== 'ebb') { w.dayT = 0.075 * DAY_LEN; w.day++; w.tide = 0.2; this.onDawn(); }
+    w.emit({ t: 'banner', s: 'WASHED ASHORE', s2: 'The tide carried you back.' }); w.emit({ t: 'save' });
+  }
+
+  // ---------------------------------------------------------------- surges (tower defence)
+  startSurge(level: number, story = false) {
+    const w = this.w; const z = w.getZone('overworld'); const mk = z.markers.lantern;
+    w.flags.surge = 1; w.tideHold = TIDE_HIGH - 0.1; w.timeFrozen = true; if (w.dayT < 0.64 * DAY_LEN || w.dayT > 0.9 * DAY_LEN) w.dayT = 0.68 * DAY_LEN;
+    for (const e of w.ents) if (e.k === K.Enemy) e.remove = true;
+    const lan = spawnTurret(w, mk.x, mk.y, null, 1e9, 0); lan.def = 'lantern'; lan.model = ''; lan.maxHp = lan.hp = 260 + level * 60; lan.r = 0.6; lan.t = 1e9; this.lanternId = lan.id;
+    const L = level; const waves = (story
+      ? [[['scuttler', 4]], [['scuttler', 3], ['jelly', 2], ['w_deck', 1]], [['w_deck', 2], ['scuttler', 3], ['w_brute', 1]]]
+      : [[['scuttler', 4 + L], ['jelly', 1 + (L >> 1)]], [['w_deck', 2 + (L >> 1)], ['w_harp', 1 + (L >> 2)], ['scuttler', 3]], [['w_brute', 1 + (L >> 2)], ['w_lamp', 1], ['w_deck', 2 + (L >> 1)], ['jelly', 2]], [['hullback', 1 + (L >> 3)], ['w_brute', 1], ['w_harp', 2], ['urchin', 2 + (L >> 1)]]].slice(0, 3 + (L >= 2 ? 1 : 0))) as [string, number][][];
+    this.surge = { waves, i: -1, t: 3, alive: 0, level, story };
+    // gate closes behind: enemies must come up the jetty
+    w.emit({ t: 'banner', s: story ? 'THE SURGE' : 'STORM SURGE ' + level, s2: 'They come for the light. Hold the lantern.' }); w.sfx('wave_warn');
+    if (story) { this.bark(this.npc('hale'), 'They come for the light! Hold the lantern!', 4); }
+  }
+  private surgeTick(dt: number) {
+    const w = this.w, s = this.surge!; s.t -= dt;
+    let alive = 0; const lan = w.get(this.lanternId);
+    for (const e of w.ents) if (e.k === K.Enemy && e.alive && e.ai!.spawnTag === 'surge') { alive++; if (!e.ai!.tgt && lan && e.ai!.st !== AS.Stagger) { e.ai!.tgt = lan.id; e.ai!.alert = 1; if (e.ai!.st === AS.Idle || e.ai!.st === AS.Wander || e.ai!.st === AS.Suspect || e.ai!.st === AS.Return) setSt(e, AS.Chase); } }
+    s.alive = alive;
+    if (!lan || !lan.alive) { this.endSurge(false); return; }
+    // oil traps trip when crowded; lure posts pulse
+    for (const o of w.ents) {
+      if (o.k !== K.Obj) continue;
+      if (o.def === 'oiltrap' && (o.t -= dt) <= 0) { let n = 0; for (const e of w.near(o.x, o.y, 1.6)) if (e.k === K.Enemy && e.alive) n++; if (n >= 2) { o.t = 14; const a = spawnArea(w, 'fire', o.x, o.y, 1.9, 5, null); a.team = TEAM.PLAYER; a.dmg = 30 + this.enemyLevel() * 6; w.sfx('fire_whoosh', o.x, o.y); o.model = 'oil_trap_lit'; } else if (o.t < -1) o.model = 'oil_trap'; }
+      if (o.def === 'lurepost' && (o.t -= dt) <= 0) { o.t = 16; spawnArea(w, 'lurelamp', o.x, o.y, 0.4, 7, null); }
+      if (o.def === 'barricade' && (w.tick % 30) === 0) for (const e of w.near(o.x, o.y, 1.3)) if (e.k === K.Enemy && e.alive) { e.slow = 1.2; w.damage(null, e, { dmg: 4, kind: 'env', silent: true }); }
+    }
+    if (alive === 0 && s.t <= 0) {
+      s.i++;
+      if (s.i >= s.waves.length) { this.endSurge(true); return; }
+      const z = w.zone; const lvl = this.enemyLevel() + Math.floor(s.level / 2);
+      for (const [def, n] of s.waves[s.i]) for (let k = 0; k < n * (1 + (w.players.length - 1) * 0.5); k++) {
+        let x = 0, y = 0; for (let t = 0; t < 10; t++) { x = w.rng.range(84, 93); y = w.rng.range(119, 138); if (z.free(x, y, 0.7)) break; }
+        const e = w.spawnEnemy(def, x, y, { lvl, tag: 'surge' }); e.ai!.homeX = 62; e.ai!.homeY = 128.5; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -w.rng.range(0, 1.5);
+      }
+      s.t = 5; w.emit({ t: 'banner', s: `WAVE ${s.i + 1} / ${s.waves.length}`, s2: '' }); w.sfx('wave_warn');
+    }
+  }
+  endSurge(win: boolean) {
+    const w = this.w, s = this.surge; if (!s) return; this.surge = null; w.flags.surge = 0; w.tideHold = null; w.timeFrozen = false;
+    const lan = w.get(this.lanternId); if (lan) lan.remove = true;
+    for (const e of w.ents) if (e.k === K.Enemy && e.ai!.spawnTag === 'surge') { e.remove = true; if (e.alive) w.emit({ t: 'burst', x: e.x, y: e.y, s: 'water' }); }
+    for (const o of w.ents) if (o.k === K.Obj && o.def === 'oiltrap') o.model = 'oil_trap';
+    w.dayT = 0.94 * DAY_LEN;
+    if (s.story) {
+      w.flags.surge1 = 1; this.stage = 'town'; this.respawnAt = 'beacon0';
+      w.emit({ t: 'banner', s: win ? 'THE WALL HELD' : 'THE LANTERN FELL', s2: win ? 'Dawn. Lowmark owes you a bed.' : 'Dawn drove them off. Barely.' });
+      this.bark(this.npc('hale'), win ? 'You fight. Good. Tally will kit you.' : 'We lost the lantern. Not the wall. Rest.', 5);
+      this.note('q_survive', 'Lowmark', 'A town on stilts that lives on salvage. They took us in. Tally, Brannock and Pip have work. The tavern is north-west.', true);
+      w.giveXp(win ? 120 : 60); for (const p of w.players) { p.hp = p.maxHp; p.pl!.flask = p.pl!.stats.flaskMax; if (p.pl!.ps === PS.Down) p.pl!.ps = PS.Free; }
+      for (let i = 1; i < 11; i++) this.spawnSocket(w.zone, i);
+    } else {
+      w.emit({ t: 'banner', s: win ? 'SURGE BROKEN' : 'THE LANTERN FELL', s2: win ? 'The sea gives.' : 'The sea takes.' });
+      if (win) { const tier = this.lootTier(3) + Math.floor(s.level / 2); for (const p of w.players) for (let i = 0; i < 1 + Math.floor(s.level / 2); i++) { const d = dropLoot(w, 'gear', 56, 128.5, tier, null, i === 0 ? 2 : 1); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', 56, 128.5, 60 + s.level * 40); w.giveXp(100 + s.level * 60); w.flags.surgeBest = Math.max(w.flags.surgeBest ?? 0, s.level); }
+    }
+    w.sfx(win ? 'levelup' : 'down'); w.emit({ t: 'save' });
+  }
+  onLanternDown() { /* handled in surgeTick */ }
+
+  // ---------------------------------------------------------------- the long ebb + finale
+  beginEbb() {
+    const w = this.w, f = w.flags; f.long_ebb = 1; this.stage = 'ebb'; w.tideHold = -1.7; w.timeFrozen = true; w.dayT = 0.44 * DAY_LEN; f.fastTide = 1;
+    w.sfx('bell'); w.sfx('story_sting'); w.emit({ t: 'banner', s: 'THE LONG EBB', s2: 'The sea has drawn back past the horizon.' });
+    this.note('q_ebb', 'The Long Ebb', 'The sea went out and kept going. The Trench is open in the east. Ansel is waiting at the gate.');
+    if (w.zone.id === 'overworld' && !this.npc('ansel')) { const m = w.zone.markers; spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 2.5, m.gate.y + 0.8, 'Ansel, keeper', 2.6); this.bark(this.npc('hale'), 'Every town on this coast starved. Not mine.', 5); }
+  }
+  bossDown(def: string) {
+    const w = this.w, f = w.flags;
+    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting');
+      spawnObj(w, 'choice', 26, 15.5, { model: 'anvil', use: 'end_smash', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 30, 13.5, { model: 'vent', use: 'end_sink', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 34, 15.5, { model: 'crate_stack', use: 'end_carry', hold: 1.2, r: 0.7, solid: true });
+      this.give(() => makeUnique('eye', this.lootTier(5)));
+    }
+    if (def === 'captain') { f.dead_captain = 1; this.give(() => makeUnique('captain', this.lootTier(3))); this.learn(w.players[0], 'whirl'); }
+    if (def === 'matron') {
+      f.lead_tangle = 1; w.sfx('story_sting');
+      this.note('q_tide', '"What comes up with the tide?"', 'The Matron guarded a nursery. The Bloom grows inside the dead and their gear — and every pod leans toward the lighthouse beam. It follows light. We taught it to.', true);
+      w.emit({ t: 'banner', s: 'THE NURSERY', s2: 'Every pod leans toward the lighthouse.' });
+      this.learn(w.players[0], 'ward'); this.learn(w.players[0], 'coil'); this.give(() => makeUnique('stormglass', this.lootTier(3))); w.giveXp(120); this.afterLead();
+    }
+    if (def === 'oldglim') { f.dead_oldglim = 1; this.learn(w.players[0], 'barnacle'); }
+    w.emit({ t: 'save' });
+  }
+  finish(ending: number) {
+    const w = this.w, f = w.flags; if (this.complete) return;
+    f.ending = ending; this.complete = true; this.stage = 'end'; this.ending = ['', 'smash', 'carry', 'sink'][ending]; f.fastTide = 0;
+    w.tideHold = null; w.timeFrozen = false; w.dayT = 0.02 * DAY_LEN; w.day++; w.tide = 0.45; f.has_lamp = ending === 2 ? 1 : 0;
+    const lines: Record<number, [string, string[]]> = {
+      1: ['THE TRUE LIGHT', ['You broke the wrecking lamp on the rocks of the Trench.', 'Ansel lit the true lamp that night. A ship passed Lowmark and did not stop.', 'The name-boards came down. The town is poorer. It sleeps.']],
+      2: ['THE WRECKERS', ['You carried the lamp home. Hale counted you a share.', 'The tavern wall has room for more names.', 'Each spring tide, something still comes up to look for the light.']],
+      3: ['THE DEEP KEEPS IT', ['You gave the lamp, still burning, to the deep. The Undertow followed it down.', 'Ansel walked into the Trench after his light and was not seen again.', 'Lowmark is dark at night now. Nothing comes.']],
+    };
+    w.emit({ t: 'ending', a: ending, s: lines[ending][0], o: lines[ending][1] });
+    this.note('q_end', lines[ending][0], lines[ending][1].join(' '), true);
+    for (const j of this.journal) j.done = true;
+    w.giveXp(400);
+    const ow = w.getZone('overworld'); const nb = ow.propByTag('nameboards'); if (ending === 1 && nb) ow.removeProp(nb);
+    w.setZone('overworld', ow.markers.town.x, ow.markers.town.y); this.respawnAt = 'beacon0';
+    this.onDawn();
+    w.emit({ t: 'complete', a: ending }); w.emit({ t: 'save' });
+  }
+
+  // ---------------------------------------------------------------- per-tick
+  update(dt: number) {
+    const w = this.w, f = w.flags; this.t += dt;
+    if (w.restT > 0) { w.restT -= dt; if (w.restT <= 0) this.doRest(); }
+    if (this.surge) this.surgeTick(dt);
+    const lead = w.players[0]; if (!lead) return;
+    if (this.stage === 'wake') { w.timeFrozen = true; w.dayT = 0.40 * DAY_LEN; }
+    else if (this.stage === 'strand') {
+      if (!this.beacons.beacon1) { w.timeFrozen = true; w.dayT = 0.40 * DAY_LEN; }
+      if (w.zone.id === 'overworld' && dist(lead.x, lead.y, w.zone.markers.gate.x, w.zone.markers.gate.y) < 7) { this.stage = 'surge'; this.respawnAt = 'beacon0'; this.beacons.beacon1 = this.beacons.beacon1 ?? 0; this.sceneT = 2.5; this.bark(this.npc('hale'), 'Survivors? Inside. Now!', 3); w.emit({ t: 'save' }); }
+    } else if (this.stage === 'surge' && !this.surge && this.sceneT > 0) { this.sceneT -= dt; if (this.sceneT <= 0) this.startSurge(1, true); }
+    // leaving the wreck without kneeling by the cook still moves the story on
+    if (this.stage === 'wake' && dist(lead.x, lead.y, POI.wreck[0], POI.wreck[1]) > 16) { this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }
+    // tide bell
+    const p = w.phase();
+    if (!w.timeFrozen && w.zone.id === 'overworld') {
+      if (p > 0.455 && p < 0.46 && !this.barkT.bell) { this.barkT.bell = 1; w.sfx('bell'); w.emit({ t: 'banner', s: 'THE TIDE IS TURNING', s2: 'Get to high ground.' }); }
+      if (p > 0.6) this.barkT.bell = 0;
+    }
+    // marker of cleared spawns (so a cleared camp stays cleared until the next tide)
+    if ((w.tick % 120) === 0 && w.zone.id === 'overworld') {
+      w.zone.spawns.forEach((s, i) => { if (this.cleared.has(i)) return; if (!w.ents.some((e) => e.k === K.Enemy && e.alive && e.ai!.spawnTag === 's' + i) && w.nearestPlayer(s.x, s.y, 30)) this.cleared.add(i); });
+      // creatures caught by the flood slip away
+      if (w.tide > 0.6) for (const e of w.ents) if (e.k === K.Enemy && e.alive && !e.flying && !e.ai!.boss && e.ai!.spawnTag !== 'surge' && w.depthAt(e.x, e.y) > 0.6 && !w.nearestPlayer(e.x, e.y, 14)) e.remove = true;
+    }
+    // the singing: a directional hum near the Tangle at dusk (diegetic guidance)
+    if ((w.tick % 240) === 0 && !f.lead_tangle && w.zone.id === 'overworld' && dist(lead.x, lead.y, POI.sinkhole[0], POI.sinkhole[1]) < 70) w.emit({ t: 'sing', x: POI.sinkhole[0], y: POI.sinkhole[1] });
+    // carrying the lamp: Bloom everywhere is drawn to the bearer
+    if (f.has_lamp && !this.complete && w.zone.id !== 'trench' && (w.tick % 90) === 0) for (const e of w.near(lead.x, lead.y, 16)) if (e.k === K.Enemy && e.alive && e.team === TEAM.BLOOM && e.ai && (e.ai.st === AS.Idle || e.ai.st === AS.Wander)) { e.ai.tgt = lead.id; e.ai.alert = 1; setSt(e, AS.Chase); }
+  }
+  onKill(e: Ent, killer: Ent | null) {
+    void killer; const w = this.w;
+    if (e.ai!.boss) this.bossDown(e.def);
+    if (e.ai!.spawnTag && e.ai!.spawnTag !== 'surge' && w.zone.id !== 'overworld' && !w.ents.some((o) => o !== e && o.k === K.Enemy && o.alive && o.ai!.spawnTag === e.ai!.spawnTag)) w.flags['dead_' + e.ai!.spawnTag] = 1;
+    if (!this.hints.shell && e.def === 'scuttler') { /* first crab down */ }
+  }
+  onBreak(e: Ent) { if (e.s) this.taken.add(e.s); }
+
+  // ---------------------------------------------------------------- save
+  serialize() { return { stage: this.stage, journal: this.journal, beacons: this.beacons, respawnAt: this.respawnAt, complete: this.complete, ending: this.ending, hints: this.hints }; }
+  load(d: any) { this.stage = d.stage; this.journal = d.journal ?? []; this.beacons = d.beacons ?? { beacon0: 1 }; this.respawnAt = d.respawnAt ?? 'beacon0'; this.complete = !!d.complete; this.ending = d.ending ?? ''; this.hints = d.hints ?? {}; if (this.stage === 'surge') this.stage = 'strand'; }
+}
+void rollItem;

@@ -1,0 +1,124 @@
+// Player-initiated economy / menu actions. Pure sim mutations so they can be forwarded over the network.
+import type { World } from './world';
+import { DAY_LEN } from './world';
+import { Ent, K, PS, AS } from './ent';
+import { RNG } from './util';
+import { type Item, rollItem, sellValue, upgradeCost, MEALS, type Slot, makeWeapon, type WClass } from './items';
+import { spawnPet, spawnTurret, spawnObj } from './objs';
+
+export function equip(w: World, p: Ent, id: number, charm = 0): boolean {
+  const c = p.pl!.char; const i = c.bag.findIndex((x) => x.id === id); if (i < 0) return false;
+  const it = c.bag[i]; it.isNew = false;
+  const key = (it.slot === 'charm' ? (charm === 1 || (charm === 0 && c.gear.charm1 && !c.gear.charm2) ? 'charm2' : 'charm1') : it.slot) as keyof typeof c.gear;
+  const old = c.gear[key] as Item | null; (c.gear as any)[key] = it; c.bag.splice(i, 1); if (old) c.bag.push(old);
+  w.recalc(p); w.sfx('equip', p.x, p.y); if (it.slot === 'weapon') { p.pl!.combo = 0; p.pl!.ammo = 4; p.pl!.reloadT = 0; }
+  return true;
+}
+export function unequip(w: World, p: Ent, key: 'coat' | 'hat' | 'charm1' | 'charm2'): boolean {
+  const c = p.pl!.char; const it = c.gear[key]; if (!it || c.bag.length >= 30) return false; c.gear[key] = null; c.bag.push(it); w.recalc(p); return true;
+}
+export function sell(w: World, p: Ent, id: number): number {
+  const c = p.pl!.char; const i = c.bag.findIndex((x) => x.id === id); if (i < 0) return 0; const v = sellValue(c.bag[i]); c.bag.splice(i, 1); c.brass += v; w.sfx('coin', p.x, p.y); return v;
+}
+export function sellJunk(w: World, p: Ent): number { const c = p.pl!.char; let v = 0; for (const it of c.bag.filter((x) => x.rar === 0)) v += sell(w, p, it.id); return v; }
+export function openCrates(w: World, p: Ent): { items: Item[]; brass: number; mats: [string, number][] } {
+  const c = p.pl!.char; const out = { items: [] as Item[], brass: 0, mats: [] as [string, number][] };
+  for (const tier of c.haul) {
+    const lt = w.story.lootTier(tier + 1);
+    const n = 1 + (w.rng.chance(0.35) ? 1 : 0);
+    for (let i = 0; i < n && c.bag.length < 30; i++) { const it = rollItem(w.rng, lt, { luck: 0.12 + tier * 0.08 }); c.bag.push(it); out.items.push(it); }
+    const b = Math.round(w.rng.range(18, 40) * (1 + tier * 0.5) * p.pl!.stats.brass); c.brass += b; out.brass += b;
+    const m = w.rng.pick(['timber', 'iron', 'oil', 'pearl', 'timber', 'iron']); const mn = w.rng.int(1, 2); c.mats[m] = (c.mats[m] ?? 0) + mn; out.mats.push([m, mn]);
+    w.giveXp(15 + tier * 10);
+  }
+  c.haul = []; if (out.items.length) w.sfx('crate_open', p.x, p.y);
+  return out;
+}
+export function shopStock(w: World): { item: Item; price: number }[] {
+  const r = new RNG(w.day * 4099 + 71); const tier = w.story.lootTier(1); const out: { item: Item; price: number }[] = [];
+  const slots: Slot[] = ['weapon', 'weapon', 'coat', 'hat', 'charm', 'charm'];
+  const wcs: WClass[] = ['cutlass', 'maul', 'gun', 'gaff'];
+  slots.forEach((s, i) => { const it = s === 'weapon' && i < 2 && tier <= 3 ? makeWeapon(wcs[(w.day + i) % 4], tier, 0) : rollItem(r, tier, { slot: s, minRar: i % 2 ? 1 : 0, wc: s === 'weapon' ? wcs[(w.day + i) % 4] : undefined }); it.id = 900000 + w.day * 10 + i; it.isNew = false; out.push({ item: it, price: Math.round(sellValue(it) * 3.2) }); });
+  return out.filter((o) => !w.flags['bought' + o.item.id]);
+}
+export function buy(w: World, p: Ent, id: number): boolean {
+  const c = p.pl!.char; const s = shopStock(w).find((o) => o.item.id === id); if (!s || c.brass < s.price || c.bag.length >= 30) return false;
+  c.brass -= s.price; w.flags['bought' + id] = 1; const it = { ...s.item, id: 0 }; it.id = (w.rng.int(1, 1e9)); it.isNew = true; c.bag.push(it); w.sfx('coin', p.x, p.y); return true;
+}
+export function canAfford(c: Ent['pl'] extends infer P ? any : never, cost: { brass: number; mats: Record<string, number> }) { if (c.brass < cost.brass) return false; for (const k of Object.keys(cost.mats)) if ((c.mats[k] ?? 0) < cost.mats[k]) return false; return true; }
+function pay(c: any, cost: { brass: number; mats: Record<string, number> }) { c.brass -= cost.brass; for (const k of Object.keys(cost.mats)) c.mats[k] -= cost.mats[k]; }
+export function upgrade(w: World, p: Ent, it: Item): boolean {
+  const c = p.pl!.char; if (it.ups >= 5) return false; const cost = upgradeCost(it); if (!canAfford(c, cost)) return false; pay(c, cost); it.ups++; w.recalc(p); w.sfx('build', p.x, p.y);
+  if (!c.skills.includes('charge')) w.story.learn(p, 'charge');
+  return true;
+}
+export function cook(w: World, p: Ent, id: string): boolean {
+  const c = p.pl!.char; const m = MEALS[id]; if (!m) return false; for (const k of Object.keys(m.need)) if ((c.mats[k] ?? 0) < m.need[k]) return false;
+  for (const k of Object.keys(m.need)) c.mats[k] -= m.need[k]; c.meal = id; c.mealT = 900; w.recalc(p); p.hp = p.maxHp; w.sfx('eat', p.x, p.y); return true;
+}
+export const PETS: Record<string, { name: string; text: string }> = { otter: { name: 'Biscuit', text: 'Sea otter. Fast biter. Fetches loot for you.' }, puffin: { name: 'Admiral', text: 'Puffin. Hunts gulls, spitters and harpooners first.' }, crablet: { name: 'Pinch', text: 'Baby crab. Tough. Draws foes onto itself.' } };
+export function pickPet(w: World, p: Ent, type: string): boolean { const c = p.pl!.char; if (!PETS[type]) return false; c.pet = { type, name: PETS[type].name, lvl: 1, xp: 0, hp: 1, fed: 0, trick: 0 }; spawnPet(w, p); w.sfx('pet_happy', p.x, p.y); return true; }
+export function feedPet(w: World, p: Ent, mat: string): boolean {
+  const c = p.pl!.char; if (!c.pet || (c.mats[mat] ?? 0) < 1 || c.pet.lvl >= 10) return false; c.mats[mat]--; c.pet.xp += mat === 'berry' ? 30 : 18; c.pet.fed++;
+  if (c.pet.xp >= 30 + c.pet.lvl * 25) { c.pet.xp = 0; c.pet.lvl++; spawnPet(w, p); }
+  w.sfx('pet_happy', p.x, p.y); return true;
+}
+export const BUILD: Record<string, { name: string; text: string; cost: { brass: number; mats: Record<string, number> } }> = {
+  ballista: { name: 'Wall ballista', text: 'Shoots anything that comes up the jetty.', cost: { brass: 60, mats: { timber: 3, iron: 2 } } },
+  barricade: { name: 'Stake barricade', text: 'Slows and cuts what pushes past.', cost: { brass: 25, mats: { timber: 3 } } },
+  oil: { name: 'Oil trough', text: 'Trips when crowded. Burns the lot.', cost: { brass: 40, mats: { oil: 2, iron: 1 } } },
+  lure: { name: 'Lure lamp', text: 'Pulses. The Bloom gathers under it.', cost: { brass: 50, mats: { glim: 3, iron: 1 } } },
+};
+export function build(w: World, p: Ent, i: number, kind: string): boolean {
+  const c = p.pl!.char; const b = BUILD[kind]; if (!b || w.flags['sock' + i] || !canAfford(c, b.cost)) return false; pay(c, b.cost); w.flags['sock' + i] = 1;
+  const o = w.ents.find((e) => e.k === K.Obj && e.s === 'sock' + i); if (o) o.remove = true;
+  const mk = w.zone.markers['socket' + i];
+  if (kind === 'ballista') { const t = spawnTurret(w, mk.x, mk.y, null, 1e9, 20 + w.story.enemyLevel() * 3); t.s = 'sock' + i; t.maxHp = t.hp = 9999; }
+  else if (kind === 'barricade') spawnObj(w, 'barricade', mk.x, mk.y, { model: 'barricade', r: 0.7, solid: true, tag: 'sock' + i });
+  else if (kind === 'oil') spawnObj(w, 'oiltrap', mk.x, mk.y, { model: 'oil_trap', r: 0.8, tag: 'sock' + i });
+  else spawnObj(w, 'lurepost', mk.x, mk.y, { model: 'lure_lamp', r: 0.3, solid: true, tag: 'sock' + i });
+  w.sfx('build', p.x, p.y); w.emit({ t: 'burst', x: mk.x, y: mk.y, s: 'sand' }); return true;
+}
+export const CROPS: Record<string, { name: string; mat: string; model: string }> = { a: { name: 'Sea-kale', mat: 'kale', model: 'crop_a' }, b: { name: 'Marsh potato', mat: 'spud', model: 'crop_b' }, c: { name: 'Lantern-berry', mat: 'berry', model: 'crop_c' } };
+export function plotState(w: World, i: number): { crop: string; stage: number } | null { const v = w.flags['plot' + i]; if (!v) return null; return { crop: v.c, stage: Math.min(3, 1 + (w.day - v.d)) }; }
+export function plotAct(w: World, p: Ent, i: number, crop?: string): boolean {
+  const c = p.pl!.char; const st = plotState(w, i);
+  if (!st) { if (!crop || !CROPS[crop]) return false; w.flags['plot' + i] = { c: crop, d: w.day }; w.sfx('plant', p.x, p.y); return true; }
+  if (st.stage < 3) return false; const m = CROPS[st.crop].mat; const n = 2 + (w.rng.chance(0.5) ? 1 : 0); c.mats[m] = (c.mats[m] ?? 0) + n; w.flags['plot' + i] = 0; w.sfx('harvest', p.x, p.y); w.emit({ t: 'toast', s: `+${n} ${CROPS[st.crop].name}`, slot: p.pl!.slot }); return true;
+}
+export function ferryTo(w: World, p: Ent, key: string): boolean {
+  if (!w.story.beacons[key] || w.zone.id !== 'overworld' || w.flags.surge) return false; const mk = w.zone.markers[key]; if (!mk) return false;
+  for (const q of w.players) { q.x = mk.x + (q.pl!.slot % 2) * 0.8; q.y = mk.y + (q.pl!.slot >> 1) * 0.8; q.px = q.x; q.py = q.y; q.vx = q.vy = 0; }
+  for (const o of w.ents) if (o.k === K.Pet) { const ow = w.get(o.owner); if (ow) { o.x = ow.x + 0.6; o.y = ow.y + 0.6; } }
+  w.emit({ t: 'fade', a: 0.5 }); w.sfx('splash', p.x, p.y); w.story.respawnAt = key; return true;
+}
+export function setSkillSlot(w: World, p: Ent, slot: number, id: string | null) { const c = p.pl!.char; if (id && !c.skills.includes(id)) return; for (let i = 0; i < 3; i++) if (c.slots[i] === id) c.slots[i] = c.slots[slot]; c.slots[slot] = id; void w; }
+export function discard(w: World, p: Ent, id: number) { const c = p.pl!.char; const i = c.bag.findIndex((x) => x.id === id); if (i >= 0) c.bag.splice(i, 1); void w; }
+
+// ---- fishing: cast → wait → bite window → catch
+export function fishStart(w: World, p: Ent) { const pl = p.pl!; pl.ps = PS.Fish; pl.psT = 0; pl.fish = { st: 'wait', t: w.rng.range(1.4, 4.2), got: '' }; w.sfx('fish_cast', p.x, p.y); }
+export function fishTick(w: World, p: Ent, dt: number, press: boolean): string {
+  const pl = p.pl!, f = pl.fish; if (!f) return '';
+  f.t -= dt;
+  if (f.st === 'wait') { if (press) { f.st = 'miss'; f.t = 0.8; return 'early'; } if (f.t <= 0) { f.st = 'bite'; f.t = 0.75; w.sfx('fish_bite', p.x, p.y); w.emit({ t: 'burst', x: p.x + Math.cos(p.face) * 1.6, y: p.y + Math.sin(p.face) * 1.6, s: 'water' }); return 'bite'; } }
+  else if (f.st === 'bite') {
+    if (press) {
+      const c = pl.char; const r = w.rng.next(); c.fish++;
+      let got = 'fish', n = 1, label = 'A fat flounder';
+      if (r < 0.06) { got = 'pearl'; label = 'A pearl oyster!'; } else if (r < 0.14) { got = 'glim'; label = 'A glim-eel, still glowing'; } else if (r < 0.2) { got = 'iron'; label = 'An old boot. Hobnails, though'; } else if (r < 0.5) { n = 2; label = 'Two silver herring'; } else if (w.isNight()) label = 'A night bass';
+      c.mats[got] = (c.mats[got] ?? 0) + n; f.st = 'got'; f.t = 1.2; f.got = label; w.sfx('fish_catch', p.x, p.y); w.giveXp(6); return 'got';
+    }
+    if (f.t <= 0) { f.st = 'miss'; f.t = 0.8; return 'late'; }
+  } else if (f.t <= 0) { f.st = 'wait'; f.t = w.rng.range(1.4, 4.2); w.sfx('fish_cast', p.x, p.y); return 'recast'; }
+  return '';
+}
+export function fishStop(p: Ent) { const pl = p.pl!; if (pl.ps === PS.Fish) { pl.ps = PS.Free; pl.psT = 0; } pl.fish = null; }
+
+// ---- the Ring: duel an AI duelist, or each other
+export function startDuel(w: World, rank: number) {
+  const m = w.zone.markers.ring; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data = { rank };
+  for (const p of w.players) { p.x = m.x - 2.5 + (p.pl!.slot >> 1) * 0.8; p.y = m.y + (p.pl!.slot % 2) * 0.8; p.px = p.x; p.py = p.y; }
+  w.emit({ t: 'banner', s: 'THE RING', s2: ['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'][Math.min(4, rank)] });
+}
+export function stormBell(w: World, level: number) { if (!w.story.complete || w.flags.surge) return false; w.story.startSurge(level, false); return true; }
+void DAY_LEN;

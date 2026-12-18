@@ -1,0 +1,260 @@
+// WRECKLIGHT — boot, main loop, local players, saving, audio direction, agent API.
+import { Renderer } from './render/gl';
+import { View, ATLAS, makeFontCanvas } from './render/view';
+import { InputSys, type Device } from './input/input';
+import { World, DT, DAY_LEN, daylight } from './sim/world';
+import { Ent, K, PS, AS, BTN, emptyInput, type Input, type Ev } from './sim/ent';
+import { newChar, type Char } from './sim/items';
+import { serialize, applySave, validSave, type SaveData } from './sim/save';
+import { UI, type Local, type GameApi } from './ui/ui';
+import { audio } from './audio/audio';
+import { ENEMIES } from './sim/enemies';
+import { TouchPad } from './ui/touch';
+import { Net } from './net/net';
+import { Bot } from './bot';
+import * as Actions from './sim/actions';
+import { openCardGame } from './ui/cards';
+import { POI } from './sim/map';
+
+const KEY = 'wrecklight:save', KEY_SET = 'wrecklight:settings', KEY_BAK = 'wrecklight:save:bak';
+const params = new URLSearchParams(location.search);
+
+class Game implements GameApi {
+  renderer!: Renderer; view!: View; input!: InputSys; ui!: UI; world!: World; touch!: TouchPad; net!: Net; bot!: Bot;
+  locals: Local[] = []; chars: (Char | null)[] = [null, null, null, null];
+  settings: Record<string, number> = { master: 0.8, music: 0.6, sfx: 0.9, shake: 1, flash: 1, guide: 1, rumble: 1, swap: 0, fps: 0, zoom: 0 };
+  online = { role: '', code: '', peers: 0, status: '' };
+  state: 'boot' | 'title' | 'play' = 'boot';
+  acc = 0; last = 0; frame = 0; fpsAcc = 0; fpsN = 0; fpsText = ''; worst = 0;
+  playtime = 0; saveT = 0; explored = new Uint8Array(64 * 64);
+  inputs: (Input | null)[] = [null, null, null, null]; inBuf: Input[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
+  mood = ''; moodT = 0; storyAnnounced = false; stepping = 0; agentPause = false; timeScale = 1;
+  cardsOpen = false;
+
+  async boot() {
+    const bar = document.getElementById('bootbar')!; const msg = document.getElementById('bootmsg')!;
+    try { const s = JSON.parse(localStorage.getItem(KEY_SET) || 'null'); if (s && typeof s === 'object') Object.assign(this.settings, s); } catch { /* defaults */ }
+    const canvas = document.getElementById('c') as HTMLCanvasElement;
+    this.renderer = new Renderer(canvas);
+    const pages: ImageBitmap[] = [];
+    for (let i = 0; i < ATLAS.pages; i++) {
+      const res = await fetch(`atlas${i}.png`); const blob = await res.blob();
+      pages.push(await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+      bar.style.width = ((i + 1) / (ATLAS.pages + 1)) * 100 + '%';
+    }
+    this.renderer.setAtlas(pages, ATLAS.page, makeFontCanvas());
+    try { await Promise.all([(document as any).fonts.load('16px Pix'), (document as any).fonts.load('16px Silk')]); } catch { /* fine */ }
+    this.view = new View(this.renderer); this.input = new InputSys(document.body); this.ui = new UI(this);
+    this.touch = new TouchPad(this.input, this.ui.root, this); this.net = new Net(this); this.bot = new Bot(this);
+    this.input.onAnyGesture = () => { audio.unlock(); };
+    this.applySettings();
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.renderer.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => location.reload());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.suspend(); this.saveNow(); } else { audio.resume(); this.last = performance.now(); } });
+    addEventListener('beforeunload', () => this.saveNow());
+    new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
+    this.toTitle();
+    bar.style.width = '100%'; msg.textContent = ''; const boot = document.getElementById('boot')!; boot.style.opacity = '0'; setTimeout(() => boot.remove(), 600);
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    this.installApi();
+    if (params.has('autostart') || params.has('agent')) { this.ui.hideTitle(); if (params.has('continue') && this.hasSave()) this.continueGame(); else this.newGame(); }
+    this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
+    (window as any).wrecklight.ready = true;
+  }
+  resize() { const c = this.renderer.canvas; const dpr = Math.min(devicePixelRatio || 1, 3); const w = Math.max(320, Math.round(c.clientWidth * dpr)), h = Math.max(200, Math.round(c.clientHeight * dpr)); this.renderer.zoomBias = this.settings.zoom + (this.locals.length > 1 ? -1 : 0); this.renderer.resize(w, h); }
+  applySettings() {
+    const s = this.settings; audio.setVolumes(s.master, s.music, s.sfx); if (this.view) { this.view.shakeScale = s.shake; this.view.flashScale = s.flash; } if (this.input) this.input.swapTriggers = !!s.swap;
+    if (this.renderer) this.resize();
+    try { localStorage.setItem(KEY_SET, JSON.stringify(s)); } catch { /* ignore */ }
+  }
+  toggleFullscreen() { const d = document as any; if (!d.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as any).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {}); else d.exitFullscreen?.(); }
+  exitSite() { this.saveNow(); location.href = '/'; }
+  playSfx(n: string) { audio.play(n); }
+
+  // ---------------------------------------------------------------- sessions
+  toTitle() {
+    this.state = 'title'; this.locals = []; this.world = new World(1234);
+    this.world.dayT = 0.7 * DAY_LEN; this.world.tide = 1.0; this.world.timeFrozen = true; this.world.story.stage = 'title';
+    this.view.attract = { x: POI.town[0] + 16, y: POI.town[1] }; this.view.camInit = false;
+    this.ui.showTitle(); this.net.leave();
+  }
+  exitToTitle() { this.saveNow(); this.toTitle(); }
+  hasSave() { try { return validSave(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return false; } }
+  newGame() {
+    try { const old = localStorage.getItem(KEY); if (old) localStorage.setItem(KEY_BAK, old); localStorage.removeItem(KEY); } catch { /* ignore */ }
+    this.world = new World((Date.now() & 0xffff) + 7); this.chars = [null, null, null, null]; this.locals = []; this.explored.fill(0); this.playtime = 0; this.storyAnnounced = false;
+    this.startPlay();
+    this.ui.banner('THE MARIGOLD', 'Nine days out. A light on the headland. The captain steered for it.');
+    const d = this.locals[0]?.dev; this.ui.hint(d?.type === 'touch' ? 'Left thumb moves. Buttons on the right strike, roll and interact.' : d?.type === 'pad' ? 'Left stick moves. <span class="k">X</span> strike · <span class="k">A</span> roll · <span class="k">B</span> interact' : '<span class="k">WASD</span> move · <span class="k">LMB</span> strike · <span class="k">SPACE</span> roll · <span class="k">E</span> interact');
+  }
+  continueGame() {
+    let d: SaveData | null = null; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* corrupt */ }
+    if (!validSave(d)) { this.newGame(); return; }
+    this.world = new World((d.t & 0xffff) + 3); this.chars = d.chars.slice(0, 4); while (this.chars.length < 4) this.chars.push(null); this.locals = []; this.playtime = d.playtime || 0; this.storyAnnounced = !!d.story?.complete;
+    applySave(this.world, d);
+    this.explored.fill(0); if ((d as any).ex) try { const b = atob((d as any).ex); for (let i = 0; i < b.length && i < 4096; i++) this.explored[i] = b.charCodeAt(i); } catch { /* ignore */ }
+    this.world.zones.delete('overworld'); this.world.setZone('overworld');
+    this.startPlay(true);
+  }
+  private startPlay(loaded = false) {
+    this.state = 'play'; this.view.attract = null; this.view.camInit = false; this.ui.hideTitle();
+    const devs = this.input.devices().slice().sort((a, b) => b.lastUsed - a.lastUsed);
+    this.addLocal(devs[0] ?? this.input.kbm, loaded);
+    this.input.clearEdges(); this.saveT = 20;
+  }
+  addLocal(dev: Device, loaded = false): Local | null {
+    if (this.locals.length >= 4 || this.locals.some((l) => l.dev === dev)) return null;
+    let slot = 0; while (this.locals.some((l) => l.slot === slot) || this.world.players.some((p) => p.pl!.slot === slot)) slot++; if (slot > 3) return null;
+    const ch = (this.chars[slot] ??= newChar(slot));
+    const w = this.world; const z = w.getZone('overworld');
+    let x: number | undefined, y: number | undefined;
+    if (!this.locals.length && (loaded || w.story.stage !== 'wake')) { const mk = z.markers[w.story.respawnAt] ?? z.markers.beacon0; x = mk.x; y = mk.y; }
+    const ent = w.addPlayer(slot, ch, x, y);
+    const l: Local = { dev, ent, slot }; this.locals.push(l); this.locals.sort((a, b) => a.slot - b.slot);
+    if (this.locals.length > 1) { this.ui.toast(`<span class="gold">${ch.name}</span> washes ashore`); audio.play('revive'); this.resize(); }
+    this.net.onLocalJoin(l);
+    return l;
+  }
+  removeLocal(l: Local) { this.world.removePlayer(l.ent); this.locals = this.locals.filter((x) => x !== l); this.resize(); }
+  saveNow() {
+    if (this.state !== 'play' || this.net.role === 'client') { if (this.state === 'play' && this.net.role === 'client') this.net.saveGuest(); return; }
+    try {
+      for (const l of this.locals) this.chars[l.slot] = l.ent.pl!.char;
+      const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex);
+      const s = JSON.stringify(d); if (s.length > 240000) { for (const c of d.chars) if (c) c.bag = c.bag.slice(0, 20); }
+      localStorage.setItem(KEY, JSON.stringify(d));
+    } catch (e) { console.warn('[wrecklight] save failed', e); }
+  }
+  act(name: string, slot: number, ...args: any[]) { const l = this.locals.find((x) => x.slot === slot); if (!l) return; return (Actions as any)[name](this.world, l.ent, ...args); }
+  hostOnline() { this.net.host(); } joinOnline(code: string) { this.net.join(code); } leaveOnline() { this.net.leave(); }
+  openCards(slot: number) { const l = this.locals.find((x) => x.slot === slot) ?? this.locals[0]; if (!l) return; this.cardsOpen = true; openCardGame(this, l, () => { this.cardsOpen = false; this.saveNow(); }); }
+
+  // ---------------------------------------------------------------- loop
+  loop(t: number) {
+    requestAnimationFrame((tt) => this.loop(tt));
+    let dt = (t - this.last) / 1000; this.last = t; if (dt > 0.25) dt = 0.25; if (dt < 0) dt = 0;
+    this.frame++; this.fpsAcc += dt; this.fpsN++; this.worst = Math.max(this.worst, dt); if (this.fpsAcc >= 0.5) { this.fpsText = `${Math.round(this.fpsN / this.fpsAcc)} fps · worst ${(this.worst * 1000).toFixed(0)} ms · ${this.view.lastDraw.sprites} spr · ${this.world.ents.length} ent`; this.fpsAcc = 0; this.fpsN = 0; this.worst = 0; }
+    const inp = this.input; inp.poll(t / 1000);
+    this.devices();
+    const w = this.world;
+    const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause;
+    if (this.state === 'play' && !blocked) {
+      this.acc += dt * this.timeScale; let n = 0;
+      while (this.acc >= DT && n < 6) { this.stepOnce(); this.acc -= DT; n++; }
+      if (n === 6) this.acc = 0;
+      this.playtime += dt;
+    } else if (this.state === 'title') { this.acc += dt; while (this.acc >= DT) { w.step(this.inputs); w.events.length = 0; this.acc -= DT; } for (const d of inp.devices()) { d.pressedLatch = 0; d.releasedLatch = 0; } }
+    else { for (const l of this.locals) { l.dev.pressedLatch = 0; l.dev.releasedLatch = 0; } this.acc = 0; }
+    const alpha = this.state === 'play' && !blocked ? this.acc / DT : 1;
+    this.view.draw(w, alpha, dt, this.locals.map((l) => l.ent));
+    this.ui.update(dt, this.fpsText);
+    this.touch.update();
+    if (this.state === 'play') { this.direct(dt); this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 40; this.saveNow(); } }
+    else if (this.state === 'title' && (this.frame % 30) === 0) { audio.setMood('title'); audio.setAmbience({ sea: 0.8, wind: 0.4, night: 1, indoor: false }); }
+    this.net.update(dt);
+  }
+  private stepOnce() {
+    const w = this.world; const inp = this.input;
+    for (let s = 0; s < 4; s++) this.inputs[s] = null;
+    const menuOpen = !!this.ui.menu && this.ui.menu.name !== 'fish';
+    for (const l of this.locals) {
+      const i = inp.build(l.dev, l.ent, this.view, this.inBuf[l.slot]);
+      if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
+      if (menuOpen) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
+      // fishing input is handled here
+      const pl = l.ent.pl!; if (pl.ps === PS.Fish) { const press = !!(i.pressed & (BTN.USE | BTN.ATK)) || !!(pl as any).fishPress; (pl as any).fishPress = false; const r = Actions.fishTick(w, l.ent, DT, press); if (r && this.ui.menu?.name === 'fish') this.ui.render(); if (r === 'bite') inp.rumble(l.dev, 0.8, 0.8, 160); if ((i.pressed & BTN.DODGE) || Math.hypot(i.mx, i.my) > 0.5) { if (this.ui.menu?.name === 'fish') this.ui.close(true); Actions.fishStop(l.ent); } i.pressed = 0; }
+      this.inputs[l.slot] = i;
+    }
+    this.net.preStep(this.inputs);
+    w.step(this.inputs);
+    this.net.postStep();
+    const evs = w.events; for (let i = 0; i < evs.length; i++) this.onEvent(evs[i]); evs.length = 0;
+  }
+  /** local players: drop-in on any unassigned device, menus, device swaps */
+  private devices() {
+    const inp = this.input; const ui = this.ui;
+    for (const d of inp.devices()) {
+      const nav = inp.takeNav(d);
+      if (this.state === 'title') { if (ui.menu) ui.nav(d, nav); else ui.titleNav(nav); d.anyPress = false; continue; }
+      if (ui.epiOpen) { ui.epiNav(nav); d.anyPress = false; continue; }
+      if (this.cardsOpen) { (window as any).__cardsNav?.(nav); d.anyPress = false; continue; }
+      let l = this.locals.find((x) => x.dev === d);
+      if (!l && (d.type === 'kbm' || d.type === 'touch')) { const seat = this.locals.find((x) => x.dev.type === 'kbm' || x.dev.type === 'touch'); if (seat && d.anyPress) { seat.dev = d; l = seat; document.body.classList.toggle('touch', d.type === 'touch'); } }
+      if (!l && d.anyPress && this.state === 'play' && !ui.menu && this.net.role !== 'client') { l = this.addLocal(d) ?? undefined; d.pressedLatch = 0; }
+      d.anyPress = false;
+      if (!l) continue;
+      if (ui.menu && ui.menu.slot !== l.slot && this.net.role === '') { /* someone else's menu: ignore */ continue; }
+      ui.nav(d, nav);
+    }
+    if (this.locals[0]) document.body.classList.toggle('touch', this.locals[0].dev.type === 'touch');
+  }
+
+  // ---------------------------------------------------------------- events → presentation
+  onEvent(ev: Ev) {
+    const w = this.world; this.view.handle(ev, w); this.ui.onEvent(ev); this.net.onEvent(ev);
+    const pan = (x?: number) => { if (x === undefined || ev.y === undefined) return 0; const c = this.view.cam; return Math.max(-0.8, Math.min(0.8, ((x - ev.y!) * 16 - c.x) / (this.renderer.vw * 0.6))); };
+    const near = () => { if (ev.x === undefined) return 1; const c = this.view.cam; const dx = (ev.x - ev.y!) * 16 - c.x, dy = (ev.x + ev.y!) * 8 - c.y; const d = Math.hypot(dx, dy * 2) / (this.renderer.vw * 0.75); return d > 1.6 ? 0 : d < 0.6 ? 1 : 1 - (d - 0.6); };
+    const rum = (slot: number | undefined, s: number, wk: number, ms: number) => { if (!this.settings.rumble) return; for (const l of this.locals) if (slot === undefined || l.slot === slot) this.input.rumble(l.dev, s, wk, ms); };
+    switch (ev.t) {
+      case 'sfx': { const v = near() * (ev.a ?? 1); if (v > 0.02) audio.play(ev.s!, { vol: v, pan: pan(ev.x) }); break; }
+      case 'hit': { const v = near(); if (v <= 0.02) break; if (ev.c === 1) { audio.play('hurt', { vol: v }); break; } if (ev.s === 'fire' || ev.s === 'poison') break; const def = ENEMIES[ev.s2 ?? '']; audio.play(ev.b ? 'hit_crit' : ev.s2 === 'box' || ev.s2 === 'barrel' || ev.s2 === 'barrel_oil' ? 'break_wood' : def ? def.hitSfx : 'hit_flesh', { vol: v, pan: pan(ev.x) }); const src = w.get(ev.o?.src); if (src?.pl) rum(src.pl.slot, ev.b ? 0.7 : 0.35, ev.b ? 0.9 : 0.5, ev.b ? 110 : 60); break; }
+      case 'hurt': rum(ev.slot, 0.9, 0.5, 180); break;
+      case 'parry': rum(ev.slot, 1, 1, 160); break;
+      case 'slam': rum(undefined, 0.6, 0.3, 120); break;
+      case 'explode': rum(undefined, 1, 0.7, 250); break;
+      case 'step': if (near() > 0.3) audio.play((ev.a ?? 0) > 0.03 ? ((ev.a ?? 0) > 0.25 ? 'wade' : 'step_wet') : ev.b ? 'step_wood' : 'step_sand', { vol: 0.35 * near(), pan: pan(ev.x) }); break;
+      case 'levelup': audio.play('levelup'); rum(ev.slot, 0.6, 1, 300); break;
+      case 'down': audio.play('down'); rum(ev.slot, 1, 1, 400); break;
+      case 'charged': rum(ev.slot, 0.3, 0.6, 80); audio.play('ui_ok', { vol: 0.5, pitch: 1.5 }); break;
+      case 'boss': rum(undefined, 1, 1, 500); break;
+      case 'save': this.saveNow(); break;
+      case 'complete': this.announceComplete(ev.a ?? 0); break;
+      case 'journal': case 'banner': break;
+      case 'swept': audio.play('splash'); audio.play('tide_turn'); break;
+      case 'ending': audio.setMood('ending'); this.mood = 'ending'; this.moodT = 30; break;
+    }
+  }
+  announceComplete(ending: number) {
+    if (this.storyAnnounced) return; this.storyAnnounced = true;
+    document.title = 'WRECKLIGHT — CHAPTER ONE COMPLETE'; document.body.setAttribute('data-story-complete', '1');
+    console.log(`[wrecklight] MAIN STORY COMPLETE — ending ${ending} (${['', 'The True Light', 'The Wreckers', 'The Deep Keeps It'][ending]}). Endgame unlocked.`);
+    audio.play('chapter_complete'); (window as any).wrecklight.storyComplete = true;
+  }
+  /** music + ambience direction, exploration map */
+  private direct(dt: number) {
+    if ((this.frame % 20) !== 0) return; const w = this.world; const me = this.locals[0]?.ent; if (!me) return;
+    this.moodT -= dt * 20;
+    let fight = 0; for (const e of w.near(me.x, me.y, 14)) if (e.k === K.Enemy && e.alive && e.ai && (e.ai.st === AS.Chase || e.ai.st === AS.Circle || e.ai.st === AS.Windup || e.ai.st === AS.Strike || e.ai.st === AS.Recover)) fight++;
+    const boss = w.bossActive(); const inTown = w.zone.id === 'overworld' && me.x < 60 && me.y > 100 && me.y < 156;
+    const day = daylight(w.phase());
+    let mood = boss ? 'boss' : fight > 0 || w.flags.surge ? 'combat' : w.zone.interior ? (w.zone.music || 'deep') : inTown ? 'town' : day < 0.4 ? 'flood' : 'ebb';
+    if (w.story.stage === 'end' && this.moodT > 0) mood = 'ending';
+    if (mood !== this.mood && (this.moodT <= 0 || mood === 'boss' || mood === 'combat')) { this.mood = mood; this.moodT = mood === 'combat' ? 4 : 2; audio.setMood(mood as any); }
+    audio.setIntensity(Math.min(1, fight / 5 + (boss ? 0.5 : 0)));
+    const depthHere = w.depthAt(me.x, me.y);
+    audio.setAmbience({ sea: w.zone.interior ? 0.15 : Math.min(1, 0.25 + w.tide * 0.5 + depthHere), wind: w.zone.interior ? 0 : 0.35, night: w.zone.interior ? 1 : 1 - day, indoor: w.zone.interior });
+    if (w.zone.id === 'overworld') for (const l of this.locals) { const cx = Math.floor(l.ent.x) >> 2, cy = Math.floor(l.ent.y) >> 2; for (let oy = -4; oy <= 4; oy++) for (let ox = -4; ox <= 4; ox++) { const x = cx + ox, y = cy + oy; if (x >= 0 && y >= 0 && x < 64 && y < 64 && ox * ox + oy * oy <= 17) this.explored[y * 64 + x] = 1; } }
+  }
+
+  // ---------------------------------------------------------------- agent / automation API
+  installApi() {
+    const g = this; const api: any = (window as any).wrecklight ?? {}; (window as any).wrecklight = api;
+    api.version = 1; api.storyComplete = false; api.game = this;
+    api.state = () => this.bot.state();
+    api.describe = () => this.bot.describe();
+    api.start = (cont = false) => { if (this.state !== 'play') { this.ui.hideTitle(); if (cont && this.hasSave()) this.continueGame(); else this.newGame(); } return api.state(); };
+    api.pause = (p = true) => { this.agentPause = p; };
+    api.speed = (x: number) => { this.timeScale = Math.max(0.1, Math.min(8, x)); };
+    api.autoplay = (on = true) => { this.bot.active = on; if (on && this.state !== 'play') api.start(); return 'autoplay ' + (on ? 'on' : 'off'); };
+    api.command = (cmd: string, ...args: any[]) => this.bot.command(cmd, ...args);
+    api.step = (seconds: number, opts: any = {}) => this.bot.step(seconds, opts);
+    api.menu = (action: string, ...args: any[]) => this.bot.menu(action, ...args);
+    api.help = () => 'See AGENTS.md. wrecklight.start(); wrecklight.autoplay(true); wrecklight.state(); wrecklight.describe(); wrecklight.command("goto"|"fight"|"interact"|"objective"|...); wrecklight.step(seconds).';
+    api.debug = { god: (v = 1) => (g.world.flags.god = v), tp: (x: number, y: number) => { for (const p of g.world.players) { p.x = x; p.y = y; p.px = x; p.py = y; } }, time: (p: number) => { g.world.dayT = p * DAY_LEN; g.world.timeFrozen = false; g.world.tide = -9; }, zone: (id: string, x: number, y: number) => g.world.setZone(id, x, y), give: (lv: number) => { for (const p of g.world.players) { const c = p.pl!.char; while (c.level < lv) { c.xp = 1e9; g.world.giveXp(1); c.xp = 0; } } }, world: () => g.world, flags: () => g.world.flags, stage: (s: string) => (g.world.story.stage = s) };
+  }
+}
+
+const game = new Game();
+(window as any).wrecklight = { ready: false };
+game.boot().catch((e) => { console.error(e); const m = document.getElementById('bootmsg'); if (m) m.textContent = 'Could not start: ' + (e?.message ?? e); });
+void Ent;
