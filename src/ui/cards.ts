@@ -424,7 +424,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
       const myTurn = !busy && !ended; const lk = !busy && mode === 'look' ? lookList()[look] : -1;
       for (let ln = 0; ln < 3; ln++) {
         const L = lanes[ln]; const nb = T.nextBell(round, ln); const wet = T.nextWet(round, ln); const now = nb === round && ring < 0;
-        L.el.classList.toggle('tl-wet', ln >= 3 - level); L.el.classList.toggle('tl-near', now && wet && ln < 3 - level); L.el.classList.toggle('tl-dead', nb < 0 && ring < 0);
+        L.el.classList.toggle('tl-wet', ln >= 3 - level); L.el.classList.toggle('tl-near', now && wet && ln < 3 - level); L.el.classList.toggle('tl-dead', nb < 0 && ring < 0 && round < T.ROUNDS);
         L.el.classList.toggle('tl-foc', myTurn && mode === 'lane' && lane === ln); L.el.classList.toggle('tl-ok', myTurn && mode === 'lane' && s.L[ln * 2 + ME].length < T.BERTHS);
         L.el.classList.toggle('tl-ring', ring >= 0 && T.BELL_LANE[ring] === ln);
         const a = T.sideTotal(src, ln, ME, wet), b = T.sideTotal(src, ln, OPP, wet), a0 = T.sideTotal(vs, ln, ME, wet), b0 = T.sideTotal(vs, ln, OPP, wet);

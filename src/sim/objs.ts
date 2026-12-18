@@ -137,7 +137,7 @@ function updateArea(w: World, e: Ent, dt: number) {
       break;
     case 'haulmark':
       if (w.zone.id !== e.data.zone) break;
-      for (const p of w.players) if (p.alive && p.pl!.ps === PS.Free && Math.hypot(p.x - e.x, p.y - e.y) < 1.2 && p.pl!.char.haul.length < p.pl!.stats.haulMax) { const c = p.pl!.char; while (e.data.haul.length && c.haul.length < p.pl!.stats.haulMax) c.haul.push(e.data.haul.pop()); w.sfx('pickup', e.x, e.y); w.emit({ t: 'toast', s: 'Haul recovered', slot: p.pl!.slot }); if (!e.data.haul.length) e.remove = true; }
+      for (const p of w.players) if (p.alive && p.pl!.ps === PS.Free && Math.hypot(p.x - e.x, p.y - e.y) < 1.2 && (e.data.brass || p.pl!.char.haul.length < p.pl!.stats.haulMax)) { const c = p.pl!.char; if (e.data.brass) { c.brass += e.data.brass; w.emit({ t: 'toast', s: `<span class="gold">+${e.data.brass}◈</span> recovered`, slot: p.pl!.slot }); e.data.brass = 0; w.sfx('coin', e.x, e.y); } const had = e.data.haul.length; while (e.data.haul.length && c.haul.length < p.pl!.stats.haulMax) c.haul.push(e.data.haul.pop()); if (had) { w.sfx('pickup', e.x, e.y); w.emit({ t: 'toast', s: 'Haul recovered', slot: p.pl!.slot }); } if (!e.data.haul.length) e.remove = true; }
       break;
   }
   if (e.ttl <= 0) e.remove = true;

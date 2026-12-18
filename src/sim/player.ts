@@ -189,8 +189,13 @@ export function revive(w: World, e: Ent, frac: number) {
 export function respawn(w: World, e: Ent) {
   const pl = e.pl!;
   // drop the haul where they fell
-  if (pl.char.haul.length) {
-    const o = spawnArea(w, 'haulmark', e.x, e.y, 0.5, 1e9, e); o.data = { haul: pl.char.haul.slice(), zone: w.zone.id }; pl.char.haul = [];
+  // the sea takes its cut: carried salvage and a quarter of your brass stay where you fell (gone for good if you fall again first)
+  const early = w.story.stage === 'wake' || w.story.stage === 'strand' || w.story.stage === 'surge';
+  const lost = early ? 0 : Math.floor(pl.char.brass * 0.25);
+  if (pl.char.haul.length || lost > 0) {
+    for (const o of w.ents) if (o.k === K.Area && o.def === 'haulmark' && o.owner === e.id) o.remove = true;
+    const o = spawnArea(w, 'haulmark', e.x, e.y, 0.5, 1e9, e); o.data = { haul: pl.char.haul.slice(), zone: w.zone.id, brass: lost }; pl.char.haul = []; pl.char.brass -= lost;
+    if (lost > 0) w.emit({ t: 'toast', s: `<span class="red">${lost}◈ left where you fell</span> — go back for it`, slot: pl.slot });
     w.flags.lostHaul = 1;
   }
   setPS(e, PS.Free); e.hp = e.maxHp; pl.stam = pl.stats.stamMax; pl.flask = pl.stats.flaskMax; e.invuln = 2; e.burn = e.poison = e.shock = e.snare = 0;
@@ -227,8 +232,10 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
   if (pl.buffs.barnacle > 0) dmg *= 0.5;
   if (pl.ps === PS.Charge && st.flags.unbowed) dmg *= 0.75;
   dmg = Math.max(1, dmg);
-  const armored = pl.buffs.barnacle > 0 || (st.flags.unbowed && (pl.ps === PS.Charge || (pl.ps === PS.Attack && pl.heavyHeld)));
-  if (!armored && pl.ps !== PS.Dodge && (dmg > e.maxHp * 0.06 || h.heavy)) { setPS(e, PS.Stun); pl.move = null; pl.charge = 0; }
+  // poise: a charging or heavy swing shrugs off light blows; light hits only flinch you when they bite deep
+  const committed = pl.ps === PS.Charge || (pl.ps === PS.Attack && pl.heavyHeld);
+  const armored = pl.buffs.barnacle > 0 || (st.flags.unbowed && committed) || (committed && !h.heavy);
+  if (!armored && pl.ps !== PS.Dodge && (dmg > e.maxHp * 0.13 || h.heavy)) { setPS(e, PS.Stun); pl.move = null; pl.charge = 0; }
   pl.combatT = 0; e.invuln = Math.max(e.invuln, 0.35);
   w.emit({ t: 'hurt', x: e.x, y: e.y, a: dmg / e.maxHp, slot: pl.slot, id: e.id });
   if (st.thorns > 0 && src && src.k === K.Enemy && h.kind === 'melee') w.damage(e, src, { dmg: st.thorns, kind: 'env', silent: false });

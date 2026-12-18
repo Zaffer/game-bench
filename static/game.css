@@ -117,3 +117,21 @@ input.txt { font: inherit; background: #0a0f1c; color: var(--bone); border: calc
 .touch .obj { top: calc(var(--u) * 36 + var(--sat)); max-width: calc(var(--u) * 100); font-size: calc(var(--u) * 6); }
 .ski { width: calc(var(--u) * 9); height: calc(var(--u) * 9); image-rendering: pixelated; vertical-align: middle; margin-right: calc(var(--u) * 2); }
 .hud .sk { background-repeat: no-repeat; background-size: calc(var(--u) * 11) calc(var(--u) * 11); background-position: 62% 72%; image-rendering: pixelated; }
+#ui > div:last-child { z-index: 20; }
+.titlescr .f.focus { z-index: 0; }
+@media (max-height: 460px) { .modal { padding: calc(var(--u) * 2); } }
+
+/* staged dialogue strip */
+.scene { position: absolute; left: 50%; bottom: calc(var(--u) * 50); transform: translateX(-50%); width: min(calc(var(--u) * 250), 92%); display: flex; gap: calc(var(--u) * 4); align-items: flex-start; background: rgba(8, 12, 22, .93); border: calc(var(--u)) solid var(--line); box-shadow: 0 0 0 calc(var(--u)) #05080f, 0 calc(var(--u) * 2) 0 calc(var(--u)) rgba(0,0,0,.5); padding: calc(var(--u) * 3) calc(var(--u) * 4); pointer-events: none; animation: sceneIn .22s steps(4) both; z-index: 6; }
+.scene.out { animation: sceneOut .3s steps(4) both; }
+.scene .port { width: calc(var(--u) * 30); height: calc(var(--u) * 30); flex: none; background: #1c2740; border: calc(var(--u) * 0.75) solid var(--line2); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.scene .port canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.scene .nm { font-family: "Silk"; color: var(--gold); font-size: calc(var(--u) * 6.5); letter-spacing: calc(var(--u) * 0.6); }
+.scene .tx { font-size: calc(var(--u) * 8); line-height: 1.25; min-height: calc(var(--u) * 20); color: var(--bone); }
+.scene .tx.you { color: #b9c7d8; font-style: italic; }
+.scene .adv { align-self: flex-end; opacity: 0; font-size: calc(var(--u) * 6); }
+.scene.done .adv { opacity: .8; animation: blink 0.9s steps(2) infinite; }
+@keyframes sceneIn { from { opacity: 0; transform: translate(-50%, calc(var(--u) * 6)); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes sceneOut { to { opacity: 0; transform: translate(-50%, calc(var(--u) * 6)); } }
+@keyframes blink { 50% { opacity: .2; } }
+body.touch .scene { bottom: calc(var(--u) * 62); }

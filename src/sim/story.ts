@@ -67,7 +67,7 @@ export class Story {
       case 'surge': add('Hold the gate lantern.', ow.lantern.x + 6, ow.lantern.y); break;
       case 'town': add('Visit the tavern in Lowmark.', ow.tavern.x, ow.tavern.y + 1.5); break;
       case 'leads':
-        if (this.leads() >= 2 && !f.long_ebb) add('Rest. Something is coming with the next tide.', ow.bed.x, ow.bed.y);
+        if (this.leads() >= 3 && !f.long_ebb) add('Rest. Something is coming with the next tide.', ow.bed.x, ow.bed.y);
         if (!f.lead_candle) { if (this.w.zone.id === 'cave') add('Climb through the sea-cave.', 30, 6, 'cave'); else if (this.w.zone.id === 'lighthouse') add('Read the keeper\'s ledger.', 8, 5, 'lighthouse'); else add('"The light moved." The Candle, north. A sea-cave at low tide.', POI.cave[0] + 4, POI.cave[1] - 8); }
         if (!f.lead_stern) { if (this.w.zone.id === 'stern') add('Find the captain.', 30, 8, 'stern'); else add('"Where is the captain?" The stern, in the Boneyard, north-east.', POI.stern[0] + 0.4, POI.stern[1] + 2.4); }
         if (!f.lead_tangle) { const left = HEARTS.map((h2, i) => ({ h2, i })).filter((q) => !f['heart' + q.i]); if (dist(this.w.players[0]?.x ?? 0, this.w.players[0]?.y ?? 0, POI.sinkhole[0], POI.sinkhole[1]) > 40 || !left.length) add(left.length ? '"What comes up with the tide?" Follow the singing, south-east.' : 'Face what rises from the sinkhole.', POI.sinkhole[0] - 6, POI.sinkhole[1] - 6); else for (const q of left) add('Burn out the singing nests.', POI.sinkhole[0] + q.h2[0], POI.sinkhole[1] + q.h2[1]); }
@@ -184,6 +184,7 @@ export class Story {
           const elite = !eliteDone && !!tb.elite && r.chance(tb.elite) && def !== 'jelly' && def !== 'gull'; if (elite) eliteDone = true;
           const e = w.spawnEnemy(def, x, y, { lvl, elite, tag: 's' + i, hidden: def === 'scuttler' && !!hid && r.chance(hid) && s.table !== 'tutorial' });
           if (def === 'scuttler' && z.tAt(x, y) === 6) e.pal = elite ? 4 : 5;
+          if (s.table === 'tutorial') { e.maxHp = e.hp = Math.round(e.maxHp * 0.55); e.maxPoise = e.poise = 10; }
         }
       }
     });
@@ -221,7 +222,7 @@ export class Story {
       case 'rest': return this.beacons[o.s] ? 'Rest until the ebb' : '';
       case 'chest': return 'Open';
       case 'haul': return c.haul.length < p.pl!.stats.haulMax ? 'Shoulder the crate' : 'Hands full';
-      case 'fish': return 'Fish';
+      case 'fish': return this.w.depthAt(o.x, o.y) > 0.03 ? 'Fish' : '';
       case 'cook': return 'Cook';
       case 'cards': return f.town_intro ? 'Play Tidelines' : '';
       case 'boards': return 'Look at the wall';
@@ -249,6 +250,13 @@ export class Story {
     if (n.def === 'ferry') return 'Ferry';
     return 'Talk';
   }
+  /** A short staged exchange, shown as a dialogue strip. The sim never waits for it (co-op and online stay live). */
+  say(id: string, lines: [string, string][]) {
+    const w = this.w; if (this.hints['scene_' + id]) return; this.hints['scene_' + id] = 1;
+    w.emit({ t: 'scene', s: id, o: lines.map(([who, text]) => { const n = who === 'you' ? undefined : w.ents.find((e) => e.k === K.Npc && e.def === who); return { who: who === 'you' ? '' : n ? n.s.split(',')[0] : who, text, id: n?.id ?? 0, model: n?.model ?? '' }; }) });
+  }
+  timers: { t: number; f: () => void }[] = [];
+  after(t: number, f: () => void) { this.timers.push({ t, f }); }
   bark(n: Ent | undefined, text: string, dur = 3.2) { if (!n) return; n.talk = text; n.talkT = dur; this.w.emit({ t: 'bark', id: n.id, s: text, x: n.x, y: n.y }); }
   npc(id: string) { return this.w.ents.find((e) => e.k === K.Npc && e.def === id); }
 
@@ -279,7 +287,17 @@ export class Story {
         if (!c.pet) { this.bark(n, 'They like you! Pick one. Be nice.'); ui('petpick'); } else { if (!c.skills.includes('net')) { this.learn(p, 'net'); this.bark(n, 'Dad\'s net. He doesn\'t need it now.'); } ui('pet'); }
         break;
       case 'ansel':
-        if (f.long_ebb && !f.has_lamp) { f.has_lamp = 1; this.bark(n, 'It follows this. Take it down. End it.', 5); w.sfx('story_sting'); this.note('q_ebb', 'The Long Ebb', 'Ansel unbolted the wrecking lamp. The thing in the Trench follows it.'); for (const pp of w.players) w.emit({ t: 'toast', s: 'The wrecking lamp', slot: pp.pl!.slot }); }
+        if (f.long_ebb && !f.has_lamp) {
+          if (f.reeve_called && (this.timers.length || w.ents.some((e) => e.def === 'duelist' && e.alive))) { this.bark(n, 'I cannot. You must.', 3); break; }
+          f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
+          if (f.reeve_seen) this.say('ebb', [['hale', 'Again, Reeve.']]);
+          else this.say('ebb', [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']]);
+          this.after(f.reeve_seen ? 1.5 : 11, () => {
+            if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
+            f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'pl_gaff'; e.pal = 8; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.maxPoise = e.poise = e.maxPoise * 2; w.bossId = e.id;
+            w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y);
+          });
+        }
         else if (w.zone.id === 'lighthouse') this.bark(n, f.lead_candle ? 'Thirty years. I kept count.' : 'Hale holds the oil. I hold the match.', 4.5);
         else this.bark(n, 'East. Before the sea remembers.', 4);
         break;
@@ -342,7 +360,7 @@ export class Story {
       case 'plot': ui('plot'); break;
       case 'build': ui('build'); break;
       case 'boards':
-        if (this.stage === 'town' || !f.town_intro) { f.town_intro = 1; this.stage = 'leads'; w.sfx('story_sting'); w.emit({ t: 'banner', s: 'MARIGOLD', s2: 'The paint on your ship\'s name is still wet.' });
+        if (this.stage === 'town' || !f.town_intro) { f.town_intro = 1; this.stage = 'leads'; w.sfx('story_sting'); w.emit({ t: 'banner', s: 'MARIGOLD', s2: 'The paint on your ship\'s name is still wet.' }); this.say('boards', [['you', 'Forty-one names, nailed up like trophies. Every ship that ever struck the Teeth.'], ['you', 'MARIGOLD. They painted us on this morning. Before we had even washed ashore.'], ['you', 'Someone in this town knew we were coming.']]);
           this.note('q_boards', 'The wall of names', 'Forty ship name-boards hang in Lowmark. Ours is the newest.');
           this.note('q_captain', '"Where is the captain?"', 'The stern broke away and drifted north-east, into the Boneyard.');
           this.note('q_tide', '"What comes up with the tide?"', 'Pip says the kelp sings at dusk, far to the south-east.');
@@ -367,11 +385,13 @@ export class Story {
       f.lead_candle = 1; f.candle_key = 1; w.sfx('story_sting');
       this.note('q_light', '"The light moved."', 'The keeper\'s ledger: forty ships in thirty years. Dates. Cargo. Hale\'s mark beside every one. The last line reads MARIGOLD.', true);
       w.emit({ t: 'banner', s: 'THE LEDGER', s2: 'Forty ships. Hale\'s mark on every line.' });
+      this.say('ledger', [['ansel', 'Thirty years I have swung the lamp out over the Teeth. Hale holds the oil. I hold the match.'], ['you', 'Forty ships. Dates. Cargo. Her mark beside every one.'], ['ansel', 'And the last line is yours. I am sorry. I am so tired of being sorry.'], ['ansel', 'Take the lens. When you are ready to end it, I will not stop you.']]);
       this.learn(p, 'flare'); this.give(() => makeUnique('lens', this.lootTier(3))); w.giveXp(220, p.x, p.y); this.afterLead();
     } else if (o.s === 'log' && !f.lead_stern) {
       f.lead_stern = 1; w.sfx('story_sting');
       this.note('q_captain', '"Where is the captain?"', 'Her log, last entry: "Light two points off the bow where none is charted. Steering for it." The Bloom wore her afterwards.', true);
       w.emit({ t: 'banner', s: 'THE LOG', s2: '"A light where none is charted. Steering for it."' });
+      this.say('log', [['The log', '"Light two points off the bow, where none is charted."'], ['The log', '"Steering for it. God keep us."'], ['you', 'She trusted a light. Then the Bloom wore her like a coat.']]);
       this.give(() => makeUnique('bell', this.lootTier(3))); w.giveXp(120, p.x, p.y); this.afterLead();
     } else w.emit({ t: 'bark', id: p.id, s: '...', x: p.x, y: p.y });
     o.data.use = '';
@@ -379,7 +399,8 @@ export class Story {
   afterLead() {
     const w = this.w; const n = this.leads();
     w.emit({ t: 'save' });
-    if (n === 2) this.note('q_ebb', 'The tide is wrong', 'The sea came higher last night than the wall-marks. Rest, and see what the morning brings.');
+    if (n === 2) this.note('q_ebb', 'The tide is wrong', 'The sea came higher last night than the wall-marks. One question is still open.');
+    if (n === 3) this.note('q_ebb', 'The tide is wrong', 'A false light. A drowned crew. A thing that follows lamps. Rest — and see what the morning brings.');
   }
 
   // ---------------------------------------------------------------- rest / death
@@ -396,7 +417,7 @@ export class Story {
     w.dayT = 0.075 * DAY_LEN; w.day++; w.tide = 0.2; this.onDawn();
     for (const q of w.players) { if (q.pl!.ps === PS.Down) q.pl!.ps = PS.Free; q.hp = q.maxHp; q.pl!.flask = q.pl!.stats.flaskMax; q.pl!.stam = q.pl!.stats.stamMax; q.pl!.buffs.lifelineUsed = 0; q.burn = q.poison = 0; }
     w.emit({ t: 'banner', s: 'DAY ' + w.day, s2: 'The sea has gone out.' }); w.emit({ t: 'save' });
-    if (this.stage === 'leads' && this.leads() >= 2 && !w.flags.long_ebb) this.beginEbb();
+    if (this.stage === 'leads' && this.leads() >= 3 && !w.flags.long_ebb) this.beginEbb();
   }
   onDawn() {
     const w = this.w; this.cleared.clear(); this.taken.clear();
@@ -416,6 +437,7 @@ export class Story {
     }
     if (w.flags.surge) this.endSurge(false);
     const du = w.ents.find((o) => o.def === 'duelist' && o.alive);
+    if (du && du.data.reeve) { du.remove = true; w.bossId = 0; w.flags.reeve_called = 0; const m = w.zone.markers.town ?? w.zone.markers.beacon0; for (const p of w.players) { respawn(w, p); p.x = p.px = m.x + p.pl!.slot * 0.7; p.y = p.py = m.y + 1; } w.emit({ t: 'banner', s: 'THE REEVE STANDS', s2: 'Ansel is still waiting at the gate.' }); return; }
     if (du) { du.remove = true; w.bossId = 0; const m = w.zone.markers.ring; for (const p of w.players) { respawn(w, p); p.x = p.px = m.x - 2 + p.pl!.slot * 0.7; p.y = p.py = m.y + 1; } w.emit({ t: 'banner', s: 'BOUT LOST', s2: 'The Ring is patient. Come back sharper.' }); return; }
     const ow = w.getZone('overworld'); const mk = ow.markers[this.respawnAt] ?? ow.markers.beacon0;
     for (const p of w.players) respawn(w, p);
@@ -474,7 +496,8 @@ export class Story {
     if (s.story) {
       w.flags.surge1 = 1; this.stage = 'town'; this.respawnAt = 'beacon0';
       w.emit({ t: 'banner', s: win ? 'THE WALL HELD' : 'THE LANTERN FELL', s2: win ? 'Dawn. Lowmark owes you a bed.' : 'Dawn drove them off. Barely.' });
-      this.bark(this.npc('hale'), win ? 'You fight. Good. Tally will kit you.' : 'We lost the lantern. Not the wall. Rest.', 5);
+      this.say('dawn', [['hale', win ? 'You fight. Good. Lowmark feeds those who work.' : 'We lost the lantern, not the wall. You bled for it. That counts here.'], ['hale', 'Tally will kit you. Brannock mends. Take a dead man\'s coat — he has no more use for it.'], ['hale', 'The sea gives, the sea takes. And stay off the Candle.']]);
+      for (const p of w.players) { const it = rollItem(w.rng, 2, { slot: 'coat', minRar: 1 }); it.rar = Math.max(1, it.rar); p.pl!.char.bag.push(it); w.emit({ t: 'loot', x: p.x, y: p.y, s: it.name, a: it.rar, slot: p.pl!.slot, o: it }); }
       this.note('q_survive', 'Lowmark', 'A town on stilts that lives on salvage. They took us in. Tally, Brannock and Pip have work. The tavern is north-west.', true);
       w.giveXp(win ? 120 : 60); for (const p of w.players) { p.hp = p.maxHp; p.pl!.flask = p.pl!.stats.flaskMax; if (p.pl!.ps === PS.Down) p.pl!.ps = PS.Free; }
       for (let i = 1; i < 11; i++) this.spawnSocket(w.zone, i);
@@ -491,11 +514,11 @@ export class Story {
     const w = this.w, f = w.flags; f.long_ebb = 1; this.stage = 'ebb'; w.tideHold = -1.7; w.timeFrozen = true; w.dayT = 0.44 * DAY_LEN; f.fastTide = 1;
     w.sfx('bell'); w.sfx('story_sting'); w.emit({ t: 'banner', s: 'THE LONG EBB', s2: 'The sea has drawn back past the horizon.' });
     this.note('q_ebb', 'The Long Ebb', 'The sea went out and kept going. The Trench is open in the east. Ansel is waiting at the gate.');
-    if (w.zone.id === 'overworld' && !this.npc('ansel')) { const m = w.zone.markers; spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); this.bark(this.npc('hale'), 'Every town on this coast starved. Not mine.', 5); }
+    if (w.zone.id === 'overworld' && !this.npc('ansel')) { const m = w.zone.markers; spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); }
   }
   bossDown(def: string) {
     const w = this.w, f = w.flags;
-    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting');
+    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and Lowmark goes dark and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, and let the thing follow its light down.']]);
       spawnObj(w, 'choice', 26, 15.5, { model: 'anvil', use: 'end_smash', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 30, 13.5, { model: 'vent', use: 'end_sink', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 34, 15.5, { model: 'crate_stack', use: 'end_carry', hold: 1.2, r: 0.7, solid: true });
       this.give(() => makeUnique('eye', this.lootTier(5)));
     }
@@ -504,10 +527,16 @@ export class Story {
       f.lead_tangle = 1; w.sfx('story_sting');
       this.note('q_tide', '"What comes up with the tide?"', 'The Matron guarded a nursery. The Bloom grows inside the dead and their gear — and every pod leans toward the lighthouse beam. It follows light. We taught it to.', true);
       w.emit({ t: 'banner', s: 'THE NURSERY', s2: 'Every pod leans toward the lighthouse.' });
+      this.say('nursery', [['you', 'Every pod leans the same way. North-west. Toward the lighthouse.'], ['you', 'It follows light. Thirty years of wrecks taught it that light means food.'], ['you', 'It is not coming for ships any more. It is coming for Lowmark.']]);
       this.learn(w.players[0], 'ward'); this.learn(w.players[0], 'coil'); this.give(() => makeUnique('stormglass', this.lootTier(3))); w.giveXp(120); this.afterLead();
     }
     if (def === 'oldglim') { f.dead_oldglim = 1; this.learn(w.players[0], 'barnacle'); }
-    if (def === 'duelist') {
+    if (def === 'duelist' && w.ents.find((o) => o.def === 'duelist' && o.data.reeve)) {
+      f.reeve_done = 1; f.has_lamp = 1; w.sfx('story_sting'); for (const p of w.players) p.hp = p.maxHp;
+      this.say('ebb2', [['hale', '...Go, then. Drown for strangers.'], ['ansel', 'East, past Last Shelf. Before the sea remembers itself.']]);
+      this.note('q_ebb', 'The Long Ebb', 'Ansel unbolted the wrecking lamp. Hale set her Reeve on us, and lost. The thing in the Trench follows the lamp.'); for (const pp of w.players) w.emit({ t: 'toast', s: '<span class="gold">The wrecking lamp</span>', slot: pp.pl!.slot });
+      w.giveXp(150); this.give(() => rollItem(w.rng, this.lootTier(3), { slot: 'hat', minRar: 2 })); w.emit({ t: 'save' });
+    } else if (def === 'duelist') {
       const e = w.ents.find((o) => o.def === 'duelist'); const rank = e?.data.rank ?? 0;
       for (const p of w.players) { p.pl!.char.duel = Math.max(p.pl!.char.duel ?? 0, rank + 1); p.hp = p.maxHp; }
       w.emit({ t: 'banner', s: 'BOUT WON', s2: rank >= 4 ? 'Lowmark has no one left to send.' : 'The Ring nods. Someone harder steps up.' });
@@ -537,6 +566,7 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    if (this.timers.length) { for (const tm of this.timers) tm.t -= dt; const due = this.timers.filter((tm) => tm.t <= 0); this.timers = this.timers.filter((tm) => tm.t > 0); for (const tm of due) tm.f(); }
     const w = this.w, f = w.flags; this.t += dt;
     if (w.restT > 0) { w.restT -= dt; if (w.restT <= 0) this.doRest(); }
     if (this.surge) this.surgeTick(dt);
@@ -544,7 +574,7 @@ export class Story {
     if (this.stage === 'wake') { w.timeFrozen = true; w.dayT = 0.40 * DAY_LEN; }
     else if (this.stage === 'strand') {
       if (!this.beacons.beacon1) { w.timeFrozen = true; w.dayT = 0.40 * DAY_LEN; }
-      if (w.zone.id === 'overworld' && dist(lead.x, lead.y, w.zone.markers.gate.x, w.zone.markers.gate.y) < 7) { this.stage = 'surge'; this.respawnAt = 'beacon0'; this.beacons.beacon1 = this.beacons.beacon1 ?? 0; this.sceneT = 2.5; this.bark(this.npc('hale'), 'Survivors? Inside. Now!', 3); w.emit({ t: 'save' }); }
+      if (w.zone.id === 'overworld' && dist(lead.x, lead.y, w.zone.markers.gate.x, w.zone.markers.gate.y) < 7) { this.stage = 'surge'; this.respawnAt = 'beacon0'; this.beacons.beacon1 = this.beacons.beacon1 ?? 0; this.sceneT = 8.5; this.say('gate', [['hale', 'Survivors. Off the Marigold, by your coats.'], ['hale', 'The tide is coming, and what comes up with it. Get inside the wall.'], ['hale', 'You can hold a boat-hook? Then hold my gate.']]); w.emit({ t: 'save' }); }
     } else if (this.stage === 'surge' && !this.surge && this.sceneT > 0) { this.sceneT -= dt; if (this.sceneT <= 0) this.startSurge(1, true); }
     // leaving the wreck without kneeling by the cook still moves the story on
     if (this.stage === 'wake' && dist(lead.x, lead.y, POI.wreck[0], POI.wreck[1]) > 16) { this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }

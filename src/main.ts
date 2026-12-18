@@ -30,7 +30,7 @@ class Game implements GameApi {
   playtime = 0; saveT = 0; explored = new Uint8Array(64 * 64);
   inputs: (Input | null)[] = [null, null, null, null]; inBuf: Input[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
   mood = ''; moodT = 0; storyAnnounced = false; stepping = 0; agentPause = false; timeScale = 1;
-  slowT = 0; cardsOpen = false; botBrains = new Map<number, Brain>();
+  slowT = 0; swallowT = 0; cardsOpen = false; botBrains = new Map<number, Brain>();
 
   async boot() {
     const bar = document.getElementById('bootbar')!; const msg = document.getElementById('bootmsg')!;
@@ -95,6 +95,7 @@ class Game implements GameApi {
   hasSave() { try { return validSave(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return false; } }
   newGame() {
     try { const old = localStorage.getItem(KEY); if (old) localStorage.setItem(KEY_BAK, old); localStorage.removeItem(KEY); } catch { /* ignore */ }
+    this.ui.hintsSeen = {};
     this.world = new World((Date.now() & 0xffff) + 7); this.chars = [null, null, null, null]; this.locals = []; this.explored.fill(0); this.playtime = 0; this.storyAnnounced = false;
     this.startPlay();
     const d = this.locals[0]?.dev; const after = () => { audio.play('bell'); this.ui.banner('WRECKED', 'Low tide. The sea has gone out past the horizon.'); this.ui.hint(d?.type === 'touch' ? 'Left thumb moves. Buttons on the right strike, roll and interact.' : d?.type === 'pad' ? 'Left stick moves. <span class="k">X</span> strike · <span class="k">A</span> roll · <span class="k">B</span> interact' : '<span class="k">WASD</span> move · <span class="k">LMB</span> strike · <span class="k">SPACE</span> roll · <span class="k">E</span> interact'); };
@@ -106,6 +107,7 @@ class Game implements GameApi {
     this.world = new World((d.t & 0xffff) + 3); this.chars = d.chars.slice(0, 4); while (this.chars.length < 4) this.chars.push(null); this.locals = []; this.playtime = d.playtime || 0; this.storyAnnounced = !!d.story?.complete;
     applySave(this.world, d);
     this.explored.fill(0); if ((d as any).ex) try { const b = atob((d as any).ex); for (let i = 0; i < b.length && i < 4096; i++) this.explored[i] = b.charCodeAt(i); } catch { /* ignore */ }
+    this.ui.hintsSeen = (d as any).hs ?? {};
     this.world.zones.delete('overworld'); this.world.setZone('overworld');
     this.startPlay(true);
   }
@@ -135,14 +137,14 @@ class Game implements GameApi {
     if (this.state !== 'play' || this.net.role === 'client') { if (this.state === 'play' && this.net.role === 'client') this.net.saveGuest(); return; }
     try {
       for (const l of this.locals) this.chars[l.slot] = l.ent.pl!.char;
-      const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex);
+      const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex); d.hs = this.ui.hintsSeen;
       const s = JSON.stringify(d); if (s.length > 240000) { for (const c of d.chars) if (c) c.bag = c.bag.slice(0, 20); }
       localStorage.setItem(KEY, JSON.stringify(d));
     } catch (e) { console.warn('[wrecklight] save failed', e); }
   }
   act(name: string, slot: number, ...args: any[]) { const l = this.locals.find((x) => x.slot === slot); if (!l) return; if (this.net.role === 'client') { this.net.sendAct(name, args); return undefined; } return (Actions as any)[name](this.world, l.ent, ...args); }
   hostOnline() { this.net.host(); } joinOnline(code: string) { this.net.join(code); } leaveOnline() { this.net.leave(); }
-  openCards(slot: number) { const l = this.locals.find((x) => x.slot === slot) ?? this.locals[0]; if (!l) return; this.cardsOpen = true; openCardGame(this, l, () => { this.cardsOpen = false; this.saveNow(); }); }
+  openCards(slot: number) { const l = this.locals.find((x) => x.slot === slot) ?? this.locals[0]; if (!l) return; this.cardsOpen = true; openCardGame(this, l, () => { this.cardsOpen = false; const c = l.ent.pl!.char as any; this.act('cardResult', l.slot, c.cardWins | 0, c.brass | 0, c.tl, c.cards); this.input.clearEdges(); this.swallowT = 0.2; this.saveNow(); }); }
 
   // ---------------------------------------------------------------- loop
   perfBuf = new Float32Array(600); perfI = 0;
@@ -152,6 +154,7 @@ class Game implements GameApi {
     let dt = (t - this.last) / 1000; this.last = t; if (dt > 0.25) dt = 0.25; if (dt < 0) dt = 0;
     this.frame++; this.fpsAcc += dt; this.fpsN++; this.worst = Math.max(this.worst, dt); if (this.fpsAcc >= 0.5) { this.fpsText = `${Math.round(this.fpsN / this.fpsAcc)} fps · worst ${(this.worst * 1000).toFixed(0)} ms · ${this.view.lastDraw.sprites} spr · ${this.world.ents.length} ent`; this.fpsAcc = 0; this.fpsN = 0; this.worst = 0; }
     const inp = this.input; inp.poll(t / 1000);
+    if (this.swallowT > 0) this.swallowT -= dt;
     this.devices();
     const w = this.world;
     const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause;
@@ -183,6 +186,8 @@ class Game implements GameApi {
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
       if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); } br.think(i); }
       if (menuOpen) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
+      if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
+      if ((i.pressed & BTN.USE) && this.ui.sceneActive && !l.ent.pl!.prompt) { this.ui.sceneAdvance(); i.pressed &= ~BTN.USE; }
       this.inputs[l.slot] = i;
     }
     this.net.preStep(this.inputs);

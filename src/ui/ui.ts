@@ -74,12 +74,13 @@ export class UI {
     const g = this.g, w = g.world; this.tick++;
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
+    this.sceneUpd(dt);
     const hide = this.titleOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
     // barks follow their speakers
     for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
     // hints queue
-    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu) { const t = this.hintQ.shift()!; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
+    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length) { const t = this.hintQ.shift()!; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
     if (!this.menu && !this.titleOpen && !this.epiOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
   }
@@ -141,6 +142,7 @@ export class UI {
     switch (ev.t) {
       case 'banner': this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
+      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneT = 0; this.sceneN = -1; break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
@@ -151,7 +153,7 @@ export class UI {
       case 'flaskup': this.toast('<span class="green">Flask refilled</span>'); break;
       case 'bark': { const e = w.get(ev.id!); if (!e) break; let b = this.barks.get(e.id); if (!b) { b = { el: h('div.bark'), t: 0, ent: e.id }; this.world2d.append(b.el); this.barks.set(e.id, b); } b.el.textContent = ev.s!; b.t = 1.6 + ev.s!.length * 0.07; break; }
       case 'hint': this.hint(ev.s!); break;
-      case 'bossmsg': this.overlay.append(this.autoRemove(h('div.bossmsg', null, ev.s!), 4000)); break;
+      case 'bossmsg': for (const o of Array.from(this.overlay.querySelectorAll('.bossmsg'))) o.remove(); this.overlay.append(this.autoRemove(h('div.bossmsg', null, ev.s!), 4000)); break;
       case 'boss': this.banner(ev.s!, ev.s2 ?? ''); break;
       case 'fade': this.fadeEl.style.transition = 'opacity .25s'; this.fadeEl.style.opacity = '1'; setTimeout(() => { this.fadeEl.style.transition = 'opacity .6s'; this.fadeEl.style.opacity = '0'; }, (ev.a ?? 0.4) * 1000 + 250); break;
       case 'ui': if ((g as any).bot?.active || !g.locals.some((l) => l.slot === (ev.slot ?? 0))) break; this.open(ev.s!, ev.slot ?? 0, ev.id); break;
@@ -165,7 +167,28 @@ export class UI {
       case 'down': if (g.locals.length > 1) this.hint('A friend is down! Stand over them and hold the interact button.'); break;
     }
   }
-  banner(a: string, b: string) { const el = h('div.banner', null, h('div.b1', null, a), h('div.b2', null, b)); for (const o of Array.from(this.overlay.querySelectorAll('.banner'))) o.remove(); this.overlay.append(this.autoRemove(el, 3600)); }
+  // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
+  sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
+  sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
+  private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
+  private sceneUpd(dt: number) {
+    const ln = this.sceneQ[0]; if (!ln) return; const g = this.g;
+    if (this.menu || this.titleOpen || this.epiOpen) return;
+    if (!this.sceneEl) {
+      const me = g.locals[0]?.ent; const you = !ln.who; const model = you ? me?.model ?? 'pl_gaff' : ln.model; const variant = you ? me?.pal ?? 0 : (g.world.get(ln.id)?.pal ?? 0);
+      const port = h('div.port'); if (model) { const src = spriteCanvas(model, 'idle', 1, 0, variant); if (src.width > 1) { const c = document.createElement('canvas'); const sz = Math.min(src.width, 18); c.width = sz; c.height = sz; const hy = Math.max(0, Math.floor(src.height * 0.06)); c.getContext('2d')!.drawImage(src, Math.floor((src.width - sz) / 2), hy, sz, sz, 0, 0, sz, sz); port.append(c); } }
+      this.sceneTxt = h('div.tx' + (you ? '.you' : ''));
+      const gl = glyphs(g.locals[0]?.dev);
+      this.sceneEl = h('div.scene', null, port, h('div.col', { style: 'flex:1;gap:calc(var(--u)*1)' }, h('div.nm', null, you ? (me?.pl?.char.name ?? 'You') : ln.who), this.sceneTxt), h('div.adv', { html: k(gl.use) }));
+      this.overlay.append(this.sceneEl);
+      g.playSfx('ui_move');
+    }
+    this.sceneT += dt; const n = Math.min(ln.text.length, Math.floor(this.sceneT * 55));
+    if (n !== this.sceneN) { this.sceneN = n; this.sceneTxt!.textContent = ln.text.slice(0, n); this.sceneEl.classList.toggle('done', n >= ln.text.length); }
+    if (this.sceneT > ln.text.length / 55 + 1.5 + ln.text.length * 0.032) this.sceneNext();
+  }
+  banner(a: string, b: string) { const el = h('div.banner', null, h('div.b1', null, a), h('div.b2', null, b)); for (const o of Array.from(this.overlay.querySelectorAll('.banner,.bossmsg'))) o.remove(); this.overlay.append(this.autoRemove(el, 3600)); }
   toast(html: string) { const el = h('div.toast', { html }); this.toasts.append(this.autoRemove(el, 3200)); while (this.toasts.children.length > 6) this.toasts.firstChild!.remove(); }
   hint(html: string) { if (this.hintQ.length < 4) this.hintQ.push(html); }
 
@@ -177,7 +200,7 @@ export class UI {
     this.menu = { name, slot, tab: 0, arg, el, focus: 0, sel: null };
     this.g.playSfx('ui_ok'); this.render();
   }
-  close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
+  close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; (this.g as any).input?.clearEdges(); (this.g as any).swallowT = 0.18; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
   local(slot: number) { return this.g.locals.find((l) => l.slot === slot) ?? this.g.locals[0]; }
   private focusables(): HTMLElement[] { return this.menu ? (Array.from(this.menu.el.querySelectorAll('.f')) as HTMLElement[]).filter((e) => e.offsetParent !== null) : []; }
   private setFocus(i: number, scroll = true) { const fs = this.focusables(); if (!fs.length || !this.menu) return; i = clamp(i, 0, fs.length - 1); fs.forEach((e, j) => e.classList.toggle('focus', j === i)); this.menu.focus = i; if (scroll) fs[i].scrollIntoView({ block: 'nearest' }); const hov = (fs[i] as any).onfocusItem; if (hov) hov(); }
@@ -207,7 +230,7 @@ export class UI {
   }
   /** Re-render the open menu, preserving focus. */
   render() {
-    const m = this.menu; if (!m) return; const l = this.local(m.slot); if (!l && m.name !== 'settings' && m.name !== 'online' && m.name !== 'controls') { this.close(true); return; }
+    const m = this.menu; if (!m) return; const l = this.local(m.slot); if (!l && m.name !== 'settings' && m.name !== 'online' && m.name !== 'controls' && m.name !== 'confirmnew') { this.close(true); return; }
     const sc = m.el.querySelector('.scroll'); const st = sc ? sc.scrollTop : 0;
     m.el.innerHTML = ''; const body = this.build(m.name, l); m.el.append(body);
     const fs = this.focusables(); fs.forEach((e, i) => { e.addEventListener('pointerenter', () => { if (this.menu && this.menu.focus !== i) this.setFocus(i, false); }); });
@@ -261,6 +284,7 @@ export class UI {
       case 'fish': return this.fishBody(l);
       case 'online': return this.onlineBody();
       case 'settings': return this.frame('SETTINGS', l, name, this.settingsTab(l));
+      case 'confirmnew': return h('div.panel', { style: 'width:calc(var(--u)*170)' }, h('div.title', null, 'A NEW VOYAGE?'), h('div', null, 'This sinks your saved voyage — your crew, their gear, everything Lowmark knows of you.'), this.btn('Keep my voyage', () => this.close()), this.btn('<span class="red">Sink it and start again</span>', () => { this.close(true); this.hideTitle(); g.newGame(); }));
       case 'controls': { const rows: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Aim', 'Mouse', 'Right stick'], ['Strike (combo)', 'Left click / J', 'X'], ['Heavy (hold to charge)', 'Right click / K', 'Y'], ['Roll', 'Space / L', 'A'], ['Block · tap late to parry', 'Shift', 'LB'], ['Skills', '1 2 3 (or R F C)', 'RB · RT · LT'], ['Flask', 'Q', 'D-pad up'], ['Interact · hold to revive', 'E', 'B'], ['Sneak', 'Ctrl + move', 'Tilt gently'], ['Sea-bag / chart', 'Tab / M', 'Start / Back'], ['Pause', 'Esc', 'Start']];
         return h('div.panel', { style: 'min-width:calc(var(--u)*260)' }, h('div.title', null, 'CONTROLS'), h('div.statgrid', { style: 'grid-template-columns:auto auto auto;font-size:calc(var(--u)*7);gap:calc(var(--u)*1.5) calc(var(--u)*8)' }, h('span.dim', null, ''), h('span.gold', null, 'KEYBOARD + MOUSE'), h('span.gold', null, 'CONTROLLER'), ...rows.flatMap(([a, b, c2]) => [h('span.dim', null, a), h('span', null, b), h('span', null, c2)])), h('div.sub', null, 'Touch: left thumb moves, buttons on the right. Any controller can join by pressing a button — up to four on one screen.'), this.btn('Back', () => { if (this.titleOpen) this.open('settings', 0); else { this.open('main', l?.slot ?? 0); this.menu!.tab = 5; this.render(); } })); }
     }
@@ -396,7 +420,7 @@ export class UI {
   private onlineBody() {
     const g = this.g, o = g.online; const inp = h('input.txt', { maxlength: '6', placeholder: 'CODE' }) as HTMLInputElement;
     return h('div.panel', { style: 'width:calc(var(--u)*170)' }, h('div.title', null, 'CREW UP ONLINE'),
-      o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.status} · crew aboard: ${o.peers + 1}. Friends choose "Join a crossing" and type this code.`), this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
+      o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.peers ? 'Crew aboard: ' + (o.peers + 1) : 'Waiting for crew'}. Friends choose "Join a crossing" on the title screen and type this code.`), this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
         : o.role === 'client' ? h('div.col', null, h('div', null, `Crossing ${o.code}: ${o.status}`), this.btn('Leave', () => { g.leaveOnline(); this.render(); }))
           : h('div.col', null, h('div.sub', null, 'Peer-to-peer over WebRTC. One player hosts their world; up to three friends join with a code.'), this.btn('Host a crossing (your world)', () => { g.hostOnline(); this.render(); }), h('div.sep'), h('div', null, 'Join a crossing:'), inp, this.btn('Join', () => { const v = inp.value.trim().toUpperCase(); if (v.length >= 4) { g.joinOnline(v); this.render(); } else g.playSfx('ui_error'); })),
       this.btn('Back', () => this.close()));
@@ -408,7 +432,7 @@ export class UI {
     this.titleOpen = true; if (this.titleEl) this.titleEl.remove(); const g = this.g;
     const items: [string, () => void, boolean?][] = [];
     if (g.hasSave()) items.push(['Continue', () => { this.hideTitle(); g.continueGame(); }]);
-    items.push([g.hasSave() ? 'New voyage (erases the old)' : 'Set sail', () => { this.hideTitle(); g.newGame(); }]);
+    items.push([g.hasSave() ? 'New voyage' : 'Set sail', () => { if (g.hasSave()) this.open('confirmnew', 0); else { this.hideTitle(); g.newGame(); } }]);
     items.push(['Join a crossing (online)', () => { this.open('online', 0); }]);
     items.push(['Settings', () => { this.open('settings', 0); }]);
     items.push(['Fullscreen', () => g.toggleFullscreen()]); items.push(['Exit', () => g.exitSite()]);

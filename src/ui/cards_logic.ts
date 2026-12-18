@@ -43,12 +43,12 @@ export const CARDS: CardDef[] = [
   C('hullback', 'Hullback', 4, 3, Kw.Dug, 'Dug in: cannot be moved or taken.', 1, 71),
   C('captain', 'The Captain', 2, 1, Kw.Aura, 'Your other cards here get +1.', 1, 75),
   C('matron', 'The Matron', 3, 5, Kw.Shock, 'Flood bell: strongest foe here counts nothing.', 1, 76),
-  C('undertow', 'The Undertow', 1, 3, Kw.Drag, 'Drags the strongest foe here under.', 1, 80),
+  C('undertow', 'Undertow', 1, 3, Kw.Drag, 'Drags the strongest foe here under.', 1, 80),
   // --- won from tavern regulars ---
   C('bellringer', 'Bell-Ringer', 3, 2, Kw.Double, 'The next bell here counts double.', 2, 63),
   C('ferryman', 'Ferryman', 2, 2, Kw.Ferry, 'After a bell here, rows to the next bell.', 2, 55),
   C('keeper', 'The Keeper', 2, 3, Kw.FarLure, 'False light: strongest foe anywhere is drawn here.', 2, 57),
-  C('hale', 'Harbour-Mistress', 1, 2, Kw.Salvage, 'Salvage: weakest foe here joins your side.', 2, 78),
+  C('hale', 'Hale', 1, 2, Kw.Salvage, 'Salvage: weakest foe here joins your side.', 2, 78),
 ];
 export const CARD: Record<string, CardDef> = {}; const IDX: Record<string, number> = {};
 CARDS.forEach((c, i) => { CARD[c.id] = c; IDX[c.id] = i; });

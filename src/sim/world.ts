@@ -89,6 +89,7 @@ export class World {
     for (const p of this.ents) {
       if (x !== undefined && y !== undefined) { const o = p.pl ? p.pl.slot : 1; p.x = x + (o % 2) * 0.8 - 0.4; p.y = y + Math.floor(o / 2) * 0.8; p.px = p.x; p.py = p.y; p.vx = p.vy = 0; }
     }
+    for (const p of this.players) { p.pl!.prompt = ''; p.pl!.promptId = 0; }
     this.story.onZone(this.zone);
     this.emit({ t: 'zone', s: id });
   }
@@ -132,6 +133,7 @@ export class World {
   }
   hostile(a: Ent, b: Ent) {
     if (a.team === b.team || a.team === 0 || b.team === 0) return false;
+    if (a.data?.reeve || b.data?.reeve) { const o = a.data?.reeve ? b : a; if (o.k === K.Turret || o.k === K.Npc || (o.k === K.Proj && this.get(o.owner)?.k === K.Turret)) return false; } // the town will not fire on its own Reeve
     if ((a.team === TEAM.BIRD && b.team === TEAM.BLOOM) || (a.team === TEAM.BLOOM && b.team === TEAM.BIRD)) return false;
     return true;
   }
@@ -319,7 +321,7 @@ export class World {
     const d = ENEMIES[def]; if (!d) throw new Error('no enemy ' + def);
     const e = new Ent(); e.k = K.Enemy; e.def = def; e.model = d.model; e.team = d.team; e.r = d.r; e.h = d.h ?? 1; e.mass = d.mass ?? 1; e.x = x; e.y = y; e.flying = !!d.flying;
     const lvl = o.lvl ?? this.story.enemyLevel();
-    const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 : 1.45) * (1 + (lvl - 1) * 0.2) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
+    const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 + Math.max(0, lvl - 3) * 0.3 : 1.45) * (1 + (lvl - 1) * 0.2) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
     e.maxHp = e.hp = Math.round(d.hp * hpMul); e.maxPoise = e.poise = d.poise * (o.elite ? 1.6 : 1);
     e.face = this.rng.range(0, TAU); e.pal = o.elite ? 4 : d.pal ?? 0;
     e.ai = { st: AS.Idle, stT: this.rng.range(0, 2), think: this.rng.range(0, 0.2), tgt: 0, homeX: x, homeY: y, seenX: x, seenY: y, seenT: 99, alert: 0, token: false, atkCd: this.rng.range(0.2, 1.2), atk: 0, strafe: this.rng.chance(0.5) ? 1 : -1, slot: this.rng.range(0, TAU), wx: x, wy: y, path: null, pathT: 0, pathI: 0, dirX: 0, dirY: 0, flag: 0, t2: 0, t3: 0, hitIds: [], lureId: 0, spawnTag: o.tag ?? '', boss: !!d.boss, elite: !!o.elite, lvl, aggroBy: 0 };

@@ -93,6 +93,8 @@ export class Brain {
     for (const a of w.ents) { if (a.k !== K.Area || !a.alive) continue; const d = Math.hypot(a.x - e.x, a.y - e.y); if (d > a.r + 0.6) continue; if ((a.def === 'tele' && a.ttl < 0.7) || a.def === 'acid' || (a.def === 'fire' && a.team !== e.team)) { const dx = d > 0.05 ? (e.x - a.x) / d : 1, dy = d > 0.05 ? (e.y - a.y) / d : 0; i.mx = dx; i.my = dy; if (a.def === 'tele' && this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 30; } return; } }
     // matron's pool charge → get to dry ground
     const boss = w.get(w.bossId);
+    // the Captain's charge: step out of the lane (anyone can read a red line on the deck)
+    if (boss && boss.alive && boss.def === 'captain' && boss.data?.dash) { const bd = boss.data; const rx = e.x - boss.x, ry = e.y - boss.y; const along = rx * bd.dx + ry * bd.dy; const side = rx * -bd.dy + ry * bd.dx; if (along > -1 && along < 12 && Math.abs(side) < 1.9 && (this.skill > 0.05 || bd.dash === 1 && bd.dashT < 0.6)) { const sg = side >= 0 ? 1 : -1; i.mx = -bd.dy * sg; i.my = bd.dx * sg; if (bd.dash === 2 && this.dodgeCd <= 0 && pl.stam > 20 && this.skill > 0.3) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return i; } }
     if (boss && boss.alive && boss.def === 'matron' && boss.data?.cast > 0 && w.depthAt(e.x, e.y) > 0.02) { const dx = e.x - POI.sinkhole[0], dy = e.y - POI.sinkhole[1]; const l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return; }
     const tgt = this.mode === 'idle' ? null : this.target();
     if (tgt && !(this.mode === 'goto' && !this.fightOnWay(tgt))) { this.hadTarget = true; this.fight(i, tgt); return; }
@@ -187,9 +189,9 @@ export class Brain {
         }
         if (st.stage === 'town') return G(31.4, 118, true, 'overworld', 1.3);
         if (st.stage === 'end') { if (f.surge) return Math.hypot(e.x - 62, e.y - 128.5) > 4 ? G(62, 128.5) : null; return null; }
-        if (st.stage === 'ebb') { if (!f.has_lamp) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'ansel'); if (n && Math.hypot(n.x - e.x, n.y - e.y) < 2.4) { w.story.talk(n, e); return null; } return G(ow.gate.x + 1.2, ow.gate.y + 0.2, false, 'overworld', 0.8); } if (w.zone.id === 'trench') { const b = w.get(w.bossId); return b && b.alive ? G(30, 21, false, 'trench', 2.5) : null; } return G(236, 132, true, 'trench'); }
+        if (st.stage === 'ebb') { if (!f.has_lamp) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'ansel'); if (n && Math.hypot(n.x - e.x, n.y - e.y) < 2.4) { if (!f.reeve_called) w.story.talk(n, e); return null; } return G(ow.gate.x + 1.2, ow.gate.y + 0.2, false, 'overworld', 0.8); } if (w.zone.id === 'trench') { const b = w.get(w.bossId); return b && b.alive ? G(30, 21, false, 'trench', 2.5) : null; } return G(236, 132, true, 'trench'); }
         // leads
-        if (st.leads() >= 2 && !f.long_ebb && (!this.wantAll || st.leads() >= 3)) { if (w.zone.id !== 'overworld') return G(ow.bed.x, ow.bed.y - 0.4, true); return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3); }
+        if (st.leads() >= 3 && !f.long_ebb) { if (w.zone.id !== 'overworld') return G(ow.bed.x, ow.bed.y - 0.4, true); return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3); }
         const bk = (k: string): Goal | null => (!st.beacons[k] && w.zone.id === 'overworld' ? G(ow[k].x - 0.4, ow[k].y - 0.4, true, 'overworld', 1.6) : null);
         if (!f.lead_stern) { const g2 = bk('beacon2'); if (g2) return g2; if (w.zone.id === 'stern') { if (f.dead_captain) return G(55.5, 8.2, true, 'stern', 1.3); return G(51, 12, false, 'stern', 2); } if (w.zone.id === 'overworld') return G(POI.stern[0] + 0.4, POI.stern[1] + 1.4, true, 'stern'); return G(0, 0, false, 'overworld'); }
         if (w.zone.id === 'stern') return G(0, 0, false, 'overworld');

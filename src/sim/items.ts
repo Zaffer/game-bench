@@ -36,7 +36,7 @@ const mv = (o: Partial<Move> & { anim: string }): Move => ({ wind: 0.09, act: 0.
 
 export const WEAPONS: Record<WClass, WeaponDef> = {
   gaff: {
-    id: 'gaff', name: 'Gaff', model: 'pl_gaff', base: 1.0, chargeT: 0.55, chargeMul: 1.6,
+    id: 'gaff', name: 'Gaff', model: 'pl_gaff', base: 1.0, chargeT: 0.42, chargeMul: 1.6,
     desc: 'Long reach. Heavy hooks foes toward you and flips shells.',
     light: [
       mv({ anim: 'a1', shape: 'line', range: 2.5, width: 0.5, wind: 0.1, rec: 0.2, dmg: 0.95, lunge: 0.45 }),
@@ -46,7 +46,7 @@ export const WEAPONS: Record<WClass, WeaponDef> = {
     heavy: mv({ anim: 'hv', shape: 'line', range: 3.2, width: 0.6, wind: 0.16, act: 0.1, rec: 0.34, dmg: 1.5, poise: 30, kb: -1, pull: 2.4, flip: true, hitstop: 0.09, sfx: 'swing_heavy', shake: 0.4, stam: 18, lunge: 0.2 }),
   },
   cutlass: {
-    id: 'cutlass', name: 'Cutlass', model: 'pl_cutlass', base: 0.9, chargeT: 0.45, chargeMul: 1.7,
+    id: 'cutlass', name: 'Cutlass', model: 'pl_cutlass', base: 0.9, chargeT: 0.4, chargeMul: 1.7,
     desc: 'Fast and nimble. Third cut lunges. Heavy cleaves deep.',
     light: [
       mv({ anim: 'a1', range: 1.85, width: 1.15, wind: 0.07, rec: 0.2, dmg: 0.9, lunge: 0.6, stam: 4 }),
@@ -56,7 +56,7 @@ export const WEAPONS: Record<WClass, WeaponDef> = {
     heavy: mv({ anim: 'hv', range: 2.1, width: 0.95, wind: 0.14, act: 0.1, rec: 0.32, dmg: 2.0, poise: 28, kb: 5, hitstop: 0.1, sfx: 'swing_heavy', shake: 0.45, stam: 16, lunge: 0.9 }),
   },
   maul: {
-    id: 'maul', name: 'Anchor', model: 'pl_maul', base: 1.5, chargeT: 0.7, chargeMul: 1.8,
+    id: 'maul', name: 'Anchor', model: 'pl_maul', base: 1.5, chargeT: 0.6, chargeMul: 1.8,
     desc: 'Slow, crushing. Staggers anything. Heavy slams the ground.',
     light: [
       mv({ anim: 'a1', range: 2.1, width: 1.4, wind: 0.2, act: 0.1, rec: 0.3, dmg: 1.0, poise: 26, kb: 5, hitstop: 0.08, sfx: 'swing_heavy', shake: 0.35, stam: 11, lunge: 0.4, cancel: 0.85 }),
