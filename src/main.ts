@@ -88,7 +88,8 @@ class Game implements GameApi {
   toTitle() {
     this.state = 'title'; this.locals = []; this.world = new World(1234);
     this.world.dayT = 0.7 * DAY_LEN; this.world.tide = 1.0; this.world.timeFrozen = true; this.world.story.stage = 'title';
-    this.view.attract = { x: POI.town[0] + 16, y: POI.town[1] }; this.view.camInit = false;
+    this.view.attract = { x: POI.candle[0] - 9.5, y: POI.candle[1] - 1 }; this.view.camInit = false;
+    if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { this.input.touchUsed = true; document.body.classList.add('touch'); }
     this.ui.showTitle(); this.net.leave();
   }
   exitToTitle() { this.saveNow(); this.toTitle(); }
@@ -212,6 +213,7 @@ class Game implements GameApi {
       ui.nav(d, nav);
     }
     if (this.locals[0]) document.body.classList.toggle('touch', this.locals[0].dev.type === 'touch');
+    else if (this.state === 'title' && this.input.touchUsed) document.body.classList.add('touch');
   }
 
   // ---------------------------------------------------------------- events → presentation

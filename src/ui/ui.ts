@@ -429,7 +429,7 @@ export class UI {
   // ------------------------------------------------------------------ title + epilogue
   titleEl: HTMLElement | null = null; titleFocus = 0;
   showTitle() {
-    this.titleOpen = true; if (this.titleEl) this.titleEl.remove(); const g = this.g;
+    this.titleOpen = true; document.body.classList.add('attitle'); if (this.titleEl) this.titleEl.remove(); const g = this.g;
     const items: [string, () => void, boolean?][] = [];
     if (g.hasSave()) items.push(['Continue', () => { this.hideTitle(); g.continueGame(); }]);
     items.push([g.hasSave() ? 'New voyage' : 'Set sail', () => { if (g.hasSave()) this.open('confirmnew', 0); else { this.hideTitle(); g.newGame(); } }]);
@@ -441,7 +441,7 @@ export class UI {
     this.root.insertBefore(this.titleEl, this.modalHost);
   }
   private titleSync() { if (!this.titleEl) return; Array.from(this.titleEl.querySelectorAll('.tf')).forEach((e, i) => { e.classList.toggle('focus', i === this.titleFocus); e.classList.toggle('f', i === this.titleFocus); }); }
-  hideTitle() { this.titleOpen = false; if (this.titleEl) { this.titleEl.remove(); this.titleEl = null; } }
+  hideTitle() { this.titleOpen = false; document.body.classList.remove('attitle'); if (this.titleEl) { this.titleEl.remove(); this.titleEl = null; } }
   titleNav(n: Nav) { if (!this.titleEl || this.menu) return; const bs = Array.from(this.titleEl.querySelectorAll('.tf')) as HTMLElement[]; if (n.up) { this.titleFocus = (this.titleFocus + bs.length - 1) % bs.length; this.g.playSfx('ui_move'); } if (n.down) { this.titleFocus = (this.titleFocus + 1) % bs.length; this.g.playSfx('ui_move'); } this.titleSync(); if (n.ok) bs[this.titleFocus]?.click(); }
   epilogue(title: string, lines: string[]) {
     if (this.menu) this.close(true);

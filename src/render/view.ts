@@ -208,7 +208,7 @@ export class View {
     // ---- camera
     let tx = 0, ty = 0, n = 0;
     for (const p of local) { const ix = p.px + (p.x - p.px) * alpha, iy = p.py + (p.y - p.py) * alpha; const la = p.pl!.ps === PS.Washed ? 0 : 1.1; tx += projX(ix + p.pl!.aimX * la, iy + p.pl!.aimY * la); ty += projY(ix + p.pl!.aimX * la, iy + p.pl!.aimY * la, 0.8); n++; }
-    if (!n && this.attract) { tx = projX(this.attract.x + Math.sin(this.time * 0.05) * 14, this.attract.y + Math.cos(this.time * 0.04) * 10); ty = projY(this.attract.x + Math.sin(this.time * 0.05) * 14, this.attract.y + Math.cos(this.time * 0.04) * 10, 0); n = 1; }
+    if (!n && this.attract) { const ax = this.attract.x + Math.sin(this.time * 0.07) * 1.5, ay = this.attract.y + Math.cos(this.time * 0.05) * 1.2; tx = projX(ax, ay); ty = projY(ax, ay, 0); n = 1; }
     if (n) { if (local.length) { tx /= n; ty /= n; } if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * 9); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
     // shake (trauma²)
     this.shake = Math.max(0, this.shake - dt * 1.8); const s2 = this.shake * this.shake;

@@ -135,3 +135,7 @@ input.txt { font: inherit; background: #0a0f1c; color: var(--bone); border: calc
 @keyframes sceneOut { to { opacity: 0; transform: translate(-50%, calc(var(--u) * 6)); } }
 @keyframes blink { 50% { opacity: .2; } }
 body.touch .scene { bottom: calc(var(--u) * 62); }
+/* touch: larger tap targets on the title and in menus */
+body.touch .titlescr .menu { width: calc(var(--u) * 140); gap: calc(var(--u) * 3); }
+body.touch .titlescr .btn { padding-top: calc(var(--u) * 3.2); padding-bottom: calc(var(--u) * 3.2); }
+.attitle .tc { display: none !important; }
