@@ -116,7 +116,7 @@ function genDeeps(w: World): Zone {
   const packs = [['scuttler', 'urchin', 'spitter', 'scuttler'], ['w_deck', 'w_deck', 'w_harp', 'jelly'], ['eel', 'jelly', 'jelly', 'angler'], ['w_brute', 'w_lamp', 'w_deck', 'w_deck'], ['hullback', 'urchin', 'urchin', 'spitter'], ['w_brute!', 'w_harp', 'w_harp', 'jelly', 'jelly'], ['angler!', 'angler', 'jelly', 'jelly']];
   for (let i = 1; i < nodes.length; i++) { let p = packs[(rng.int(0, Math.min(packs.length - 1, 2 + floor)))]; if (mod === 'volatile') p = ['jelly', 'jelly', 'jelly', 'w_deck', 'jelly', 'jelly']; if (mod === 'drowned') p = ['w_deck', 'w_harp', 'w_brute', 'w_lamp', 'w_deck', 'w_harp']; if (mod === 'elite') p = p.map((d, k) => (k === 0 && !d.endsWith('!') ? d + '!' : d)); const cnt = Math.min(p.length + (mod === 'swarm' ? 3 : 1), 3 + Math.floor(floor / 2) + (mod === 'swarm' ? 3 : 0)); S(z, nodes[i][0], nodes[i][1], p.join(','), cnt, nodes[i][2] * 0.7, 'd' + i); }
   const last = nodes[nodes.length - 1];
-  S(z, last[0] + 1.5, last[1] - 1.5, 'obj:chest:chest:chest', 1, 0, 'deeps'); S(z, last[0] - 1.2, last[1] + 1.8, 'obj:stairs:vent:descend'); S(z, last[0] + 2, last[1] + 1.6, 'obj:stairs:rowboat:surface');
+  S(z, last[0] + 0.5, last[1] - 2.6, 'obj:chest:chest:chest', 1, 0, 'deeps'); S(z, last[0] - 2.4, last[1] + 2, 'obj:stairs:vent:descend'); S(z, last[0] + 3.2, last[1] + 2.2, 'obj:stairs:rowboat:surface');
   S(z, 7.5, 18.5, 'obj:stairs:rowboat:surface');
   sealAndDress(z, ['rock_l1', 'rock_m1', 'rock_m2', 'rock_m3', 'rock_l2'], rng);
   for (let i = 0; i < 50; i++) { const x = rng.range(3, 45), y = rng.range(3, 37); if (z.tAt(x, y) !== T.VOID && z.free(x, y, 1)) z.addProp(rng.pick(['vent', 'bones1', 'bloom_pod1', 'bloom_pod2', 'glowcap1', 'glowcap2', 'coral_d']), x, y); }

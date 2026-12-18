@@ -60,6 +60,7 @@ export class Story {
     const f = this.w.flags; const out: { text: string; zone: string; x: number; y: number }[] = [];
     const ow = this.w.getZone('overworld').markers;
     const add = (text: string, x: number, y: number, zone = 'overworld') => out.push({ text, zone, x, y });
+    if (this.w.zone.id === 'deeps') { const me = this.w.players[0]; let best: Ent | null = null, bd = 1e9; let n = 0; for (const e of this.w.ents) if (e.k === K.Enemy && e.alive) { n++; const d = me ? dist(e.x, e.y, me.x, me.y) : 0; if (d < bd) { bd = d; best = e; } } if (best) add(n <= 3 ? `Something still moves here (${n}).` : `Clear the fathom (${n} left), then choose: deeper, or out.`, best.x, best.y, 'deeps'); else { const st = this.w.ents.find((e) => e.k === K.Obj && e.data?.use === 'descend'); if (st) add('The fathom is clear. Descend, or climb out with what you have.', st.x, st.y, 'deeps'); } return out; }
     switch (this.stage) {
       case 'wake': add('Search the wreck. Someone is alive by the bow.', ow.cook.x, ow.cook.y); break;
       case 'strand': if (!this.beacons.beacon1) add('Head west toward the bell. Light the cairn on the way.', ow.beacon1.x, ow.beacon1.y); else add('The tide is turning. Reach Lowmark.', ow.gate.x + 3, ow.gate.y); break;

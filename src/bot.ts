@@ -113,6 +113,7 @@ export class Brain {
     const e = this.e, pl = e.pl!; const d = Math.hypot(x - e.x, y - e.y);
     if (d > r) { this.nav(i, x, y); this.arrived = false; if (pl.prompt && use && d < r + 1.2 && pl.promptId) { /* close enough to interact */ } else return; }
     this.arrived = true;
+    const pt = pl.promptId > 0 ? this.w.get(pl.promptId) : null; if (use && pt && Math.hypot(pt.x - x, pt.y - y) > 2.6) { if (d > 0.4) this.nav(i, x, y, 0.7); return; }
     if (use) { if (pl.prompt) { i.held |= BTN.USE; if (pl.ps !== PS.Channel && (this.tickN % 20) === 0) i.pressed |= BTN.USE; } else if (d > 0.5) this.nav(i, x, y, 0.6); }
   }
   private exitToward(zone: string): Goal | null {
@@ -185,7 +186,7 @@ export class Brain {
           if (inTown && !seen('up' + c.gear.weapon.id + c.gear.weapon.ups) && A.canAfford(c, { brass: 30 * (c.gear.weapon.ups + 1) ** 2 + 20, mats: {} })) { if (at(ow.brannock)) { if (!A.upgrade(w, e, c.gear.weapon)) mark('up' + c.gear.weapon.id + c.gear.weapon.ups); } else return E(ow.brannock); }
         }
         if (st.stage === 'town') return G(31.4, 118, true, 'overworld', 1.3);
-        if (st.stage === 'end') return null;
+        if (st.stage === 'end') { if (f.surge) return Math.hypot(e.x - 62, e.y - 128.5) > 4 ? G(62, 128.5) : null; return null; }
         if (st.stage === 'ebb') { if (!f.has_lamp) { const n = w.ents.find((o) => o.k === K.Npc && o.def === 'ansel'); if (n && Math.hypot(n.x - e.x, n.y - e.y) < 2.4) { w.story.talk(n, e); return null; } return G(ow.gate.x + 1.2, ow.gate.y + 0.2, false, 'overworld', 0.8); } if (w.zone.id === 'trench') { const b = w.get(w.bossId); return b && b.alive ? G(30, 21, false, 'trench', 2.5) : null; } return G(236, 132, true, 'trench'); }
         // leads
         if (st.leads() >= 2 && !f.long_ebb && (!this.wantAll || st.leads() >= 3)) { if (w.zone.id !== 'overworld') return G(ow.bed.x, ow.bed.y - 0.4, true); return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3); }

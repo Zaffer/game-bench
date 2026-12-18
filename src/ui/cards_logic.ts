@@ -140,7 +140,7 @@ export function clone(s: State): State {
 }
 export const over = (s: State) => s.round >= ROUNDS;
 /** Whose turn: the round leader alternates each round; inside a round the order is leader, other, other, leader. */
-export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern', pat: [1, 0, 1, 0, 1, 0], hand: HAND_SIZE, tieLead: 0 };
+export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern' | 'ahead' | 'ahead5', from: 3, pat: [1, 0, 1, 0, 1, 0], hand: HAND_SIZE, tieLead: 0 };
 const leadStep = (step: number) => (RULES.snake ? step === 0 || step === 3 : step === 0 || step === 2);
 export function turnOf(s: State): Side { return (leadStep(s.step) ? s.lead : 1 - s.lead) as Side; }
 /** 1 wet / 0 dry: how lane counts at its next bell (dead lanes count dry) */
@@ -224,7 +224,9 @@ function ring(s: State, log?: Ev[]) {
   const pts = s.dbl[lane] ? 2 : 1; s.dbl[lane] = 0; if (w >= 0) { s.bells[w] += pts; s.lastW = w; } s.res[r] = w;
   log?.push({ t: 'bell', r, lane, wet, tot: [a, b], winner: w, pts });
   afterBell(s, r, log);
-  if (RULES.lead === 'alt') s.lead = (1 - s.lead) as Side; else if (RULES.lead === 'winner') s.lead = (w >= 0 ? w : 1 - s.lead) as Side; else if (RULES.lead === 'loser') s.lead = (w >= 0 ? 1 - w : 1 - s.lead) as Side; else s.lead = (RULES.pat[r] ? 1 - s.lead : s.lead) as Side;
+  if (RULES.lead === 'ahead') s.lead = (s.bells[0] !== s.bells[1] ? (s.bells[0] > s.bells[1] ? 0 : 1) : 1 - s.lead) as Side;
+  else if (RULES.lead === 'ahead5') s.lead = (r >= RULES.from && s.bells[0] !== s.bells[1] ? (s.bells[0] > s.bells[1] ? 0 : 1) : 1 - s.lead) as Side;
+  else if (RULES.lead === 'alt') s.lead = (1 - s.lead) as Side; else if (RULES.lead === 'winner') s.lead = (w >= 0 ? w : 1 - s.lead) as Side; else if (RULES.lead === 'loser') s.lead = (w >= 0 ? 1 - w : 1 - s.lead) as Side; else s.lead = (RULES.pat[r] ? 1 - s.lead : s.lead) as Side;
   s.round++; log?.push({ t: 'round', round: s.round, lead: s.lead }); if (over(s)) log?.push({ t: 'end', winner: winnerOf(s) });
 }
 /** Replay one logged event onto a (lagging) copy of the state — lets a UI animate a move step by step. */

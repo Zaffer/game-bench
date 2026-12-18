@@ -20,7 +20,7 @@ run(3, () => w.zone.id === 'deeps', () => { inp.mx = inp.my = 0; inp.held = BTN.
 console.log('entered deeps:', w.zone.id, w.zone.name);
 for (let f = 0; f < 3 && w.zone.id === 'deeps'; f++) {
   const st = w.ents.find((e) => e.k === K.Obj && e.data?.use === 'descend')!; b.mode = 'goto'; b.manualGoal = { x: st.x, y: st.y, zone: 'deeps', r: 1.2, use: true };
-  const floor = w.flags.deepsFloor; const ok = run(240, () => w.flags.deepsFloor !== floor || p.pl!.ps === PS.Washed, () => { b.think(inp); });
+  const floor = w.flags.deepsFloor; const ok = run(240, () => w.flags.deepsFloor !== floor || p.pl!.ps === PS.Washed, () => { const o = w.story.objective()[0]; const en = w.ents.some((e) => e.k === K.Enemy && e.alive); b.manualGoal = en && o ? { x: o.x, y: o.y, zone: 'deeps', r: 1.5 } : { x: st.x, y: st.y, zone: 'deeps', r: 1.2, use: true }; b.think(inp); });
   console.log(` fathom ${floor} → ${ok ? 'descended to ' + w.flags.deepsFloor : 'stuck'} (${w.zone.name}) hp ${Math.ceil(p.hp)}/${p.maxHp} enemies left ${w.ents.filter((e) => e.k === K.Enemy && e.alive).length}`);
   run(1, () => false);
 }
