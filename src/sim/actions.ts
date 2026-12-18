@@ -59,7 +59,7 @@ export function upgrade(w: World, p: Ent, it: Item): boolean {
 }
 export function cook(w: World, p: Ent, id: string): boolean {
   const c = p.pl!.char; const m = MEALS[id]; if (!m) return false; for (const k of Object.keys(m.need)) if ((c.mats[k] ?? 0) < m.need[k]) return false;
-  for (const k of Object.keys(m.need)) c.mats[k] -= m.need[k]; c.meal = id; c.mealT = 900; w.recalc(p); p.hp = p.maxHp; w.sfx('eat', p.x, p.y); return true;
+  for (const k of Object.keys(m.need)) c.mats[k] -= m.need[k]; c.meal = id; c.mealT = w.flags.odd_buried ? 1800 : 900; w.recalc(p); p.hp = p.maxHp; w.sfx('eat', p.x, p.y); return true;
 }
 export const PETS: Record<string, { name: string; text: string }> = { otter: { name: 'Biscuit', text: 'Sea otter. Fast biter. Fetches loot for you.' }, puffin: { name: 'Admiral', text: 'Puffin. Hunts gulls, spitters and harpooners first.' }, crablet: { name: 'Pinch', text: 'Baby crab. Tough. Draws foes onto itself.' } };
 export function pickPet(w: World, p: Ent, type: string): boolean { const c = p.pl!.char; if (!PETS[type]) return false; c.pet = { type, name: PETS[type].name, lvl: 1, xp: 0, hp: 1, fed: 0, trick: 0 }; spawnPet(w, p); w.sfx('pet_happy', p.x, p.y); return true; }
@@ -137,4 +137,5 @@ export function setDuel(w: World, _p: Ent, on: number) { w.flags.duel = on ? 1 :
 export function setRank(w: World, _p: Ent, r: number) { if (!w.story.complete) return; w.flags.rank = Math.max(0, Math.min(6, r)); w.story.onDawn(); }
 export function fishStopP(_w: World, p: Ent) { fishStop(p); }
 export function fishPress(_w: World, p: Ent) { (p.pl as any).fishPress = true; }
+export function sceneDone(w: World, _p: Ent, id: string) { w.story.sceneDone(String(id)); }
 export function cardResult(_w: World, p: Ent, wins: number, brass: number, tl: any, cards: string[]) { const c = p.pl!.char; c.cardWins = wins; c.brass = Math.max(0, brass); (c as any).tl = tl; if (Array.isArray(cards)) c.cards = cards; }

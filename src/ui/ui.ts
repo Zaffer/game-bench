@@ -142,7 +142,7 @@ export class UI {
     switch (ev.t) {
       case 'banner': this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
-      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneT = 0; this.sceneN = -1; break;
+      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
@@ -168,10 +168,10 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
-  sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
-  private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
+  private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length && this.sceneId) { const l0 = this.g.locals[0]; if (l0) this.g.act('sceneDone', l0.slot, this.sceneId); this.sceneId = ''; } if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
   private sceneUpd(dt: number) {
     const ln = this.sceneQ[0]; if (!ln) return; const g = this.g;
     if (this.menu || this.titleOpen || this.epiOpen) return;

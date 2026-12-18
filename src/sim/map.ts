@@ -263,6 +263,8 @@ export function genOverworld(): Zone {
   chests.forEach((c, i) => { M('chest' + i, c[0], c[1]); });
   // fishing spots: where channels meet the coast, tidepools
   [[86, 97], [88, 168], [77, 133], [122, 113], [148, 177], [170, 226]].forEach((c, i) => M('fish' + i, c[0], c[1]));
+  // where Pip's father sits mending (see Story.spawnMender)
+  z.addProp('net_pile', POI.beacon2[0] + 9.2, POI.beacon2[1] + 4.6); z.addProp('lantern_wreck', POI.beacon2[0] + 7.2, POI.beacon2[1] + 5.4);
   return z;
 }
 

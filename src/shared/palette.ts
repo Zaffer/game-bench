@@ -109,6 +109,7 @@ export const VARIANTS: { name: string; map: Record<string, string> }[] = [
   { name: 'brown', map: { oilskin: 'clothBrown', cloth: 'clothBrown', hair: 'hairGrey' } },
   { name: 'navy', map: { oilskin: 'cloth', cloth: 'slate' } },
   { name: 'white', map: {} }, // filled with white at runtime (hit flash)
+  { name: 'mender', map: { woodWet: 'oilskin', kelp: 'hairGrey' } }, // Pip's father: a Wearer still in his yellow oilskin
 ];
 export const VARIANT: Record<string, number> = {};
 VARIANTS.forEach((v, i) => (VARIANT[v.name] = i));

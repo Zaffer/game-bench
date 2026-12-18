@@ -76,6 +76,7 @@ export class Story {
       case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
       case 'end': { const bo = this.bounty(); const be = this.w.ents.find((e) => e.data?.bounty && e.alive); if (bo && be) add(`Bounty: ${bo.name}, seen in ${bo.where}.`, be.x, be.y); else add('The tide is yours: bounties, the Deeps, the storm bell, the Ring.', ow.board.x, ow.board.y - 1); break; }
     }
+    if (f.mender_met && !f.mender_done && this.w.zone.id === 'overworld' && this.stage !== 'end') add('The Net-Mender follows your light. Lowmark\'s gate is west.', f.mender_x ?? ow.gate.x, f.mender_y ?? ow.gate.y);
     return out;
   }
 
@@ -112,7 +113,9 @@ export class Story {
     for (let i = 0; i < 6; i++) { const p = z.propByTag('plot' + i); if (p) spawnObj(w, 'plot', p.x, p.y, { use: 'plot', r: 0.8, data: { i }, tag: 'plot' + i }); }
     // townsfolk
     const N = (id: string, model: string, mk: string, name: string, face = 0.8) => { const e = spawnNpc(w, id, model, m[mk].x, m[mk].y, name, face); return e; };
-    if (this.stage === 'wake') { const c = N('cook', 'npc_cook', 'cook', 'Odd, ship\'s cook', 2.5); c.data.pose = 'down'; c.data.poseFrame = f.cook_dead ? 4 : 3; }
+    if (!f.odd_buried) { const c = N('cook', 'npc_cook', 'cook', 'Odd, ship\'s cook', 2.5); c.data.pose = 'down'; c.data.poseFrame = f.cook_dead ? 4 : 3; }
+    else spawnObj(w, 'grave', m.cook.x, m.cook.y, { model: 'grave1', r: 0.45, solid: true });
+    if (f.town_intro && !f.mender_done && !w.ents.some((e) => e.data?.mender)) this.spawnMender(f.mender_x ?? POI.beacon2[0] + 8, f.mender_y ?? POI.beacon2[1] + 4);
     N('hale', 'npc_hale', 'hale', 'Hale, harbour-mistress', 0.2);
     N('tally', 'npc_tally', 'tally', 'Tally, salvage-master', 1.2); N('brannock', 'npc_brannock', 'brannock', 'Brannock, smith', 1.4); N('pip', 'npc_pip', 'pip', 'Pip', 1.0);
     N('ferry', 'npc_ferry', 'ferry', 'Ferryman', 3.0);
@@ -245,17 +248,39 @@ export class Story {
     return '';
   }
   npcPrompt(n: Ent, p: Ent): string {
-    void p; if (n.def === 'cook') return this.w.flags.cook_dead ? '' : 'Kneel';
+    void p; if (n.def === 'cook') return !this.w.flags.cook_dead ? 'Kneel' : this.w.flags.surge1 && !this.w.flags.odd_buried ? 'Bury Odd' : '';
     if (n.def.startsWith('folk')) return 'Talk';
     if (n.def === 'ferry') return 'Ferry';
     return 'Talk';
   }
+  // ---- Pip's father: a Wearer who only mends. He turns toward lantern light; walk him home.
+  spawnMender(x: number, y: number) {
+    const w = this.w; const z = w.zone; for (let k = 0; k < 30 && !z.free(x, y, 0.6); k++) { x += w.rng.range(-1.5, 1.5); y += w.rng.range(-1.5, 1.5); }
+    const e = w.spawnEnemy('w_deck', x, y, { lvl: 1, tag: 'mender' }); e.team = TEAM.NONE; e.pal = 10; e.data.mender = 1; e.data.met = w.flags.mender_met ? 1 : 0; e.maxHp = e.hp = 9999; e.lightR = 1.6; e.lightC = [0.5, 0.9, 0.8]; e.ai!.alert = 0; return e;
+  }
+  menderMet(e: Ent) {
+    const w = this.w; w.flags.mender_met = 1; w.sfx('wearer_moan', e.x, e.y);
+    this.say('mender1', [['you', 'A Wearer. Sitting in the wet, mending a net that is not there.'], ['you', 'It does not reach for me. It turns its lamp-head toward my lantern, and waits.'], ['you', 'Pip said her father went out for his net.']]);
+    this.note('q_mender', 'The Net-Mender', 'A Wearer out on the flats that only mends. It follows lantern light. Lowmark\'s gate is west.');
+    for (const q of w.players) w.emit({ t: 'toast', s: 'He follows your light. <span class="teal">Walk him home</span> — or leave him to his net.', slot: q.pl!.slot });
+  }
+  menderHome(e: Ent) {
+    const w = this.w, f = w.flags; if (f.mender_done) return; f.mender_done = 1; e.remove = true; w.sfx('story_sting');
+    this.say('mender2', [['pip', '...Dad?'], ['pip', 'He is still mending. Look. He is still mending.'], ['hale', 'Boathouse. Lock the door behind him.'], ['hale', '...And leave the child a lamp.']]);
+    this.note('q_mender', 'The Net-Mender', 'We walked Pip\'s father home by lantern light. He sits in the boathouse and mends. Pip brings him a lamp every night.', true);
+    w.giveXp(160, e.x, e.y); this.giveRelic(1);
+    for (const q of w.players) { const pet = q.pl!.char.pet; if (pet) { pet.lvl = Math.min(10, pet.lvl + 2); spawnPet(w, q); w.emit({ t: 'toast', s: `Pip hugs ${pet.name}. <span class="gold">+2 levels</span>`, slot: q.pl!.slot }); } }
+    w.emit({ t: 'save' });
+  }
   /** A short staged exchange, shown as a dialogue strip. The sim never waits for it (co-op and online stay live). */
-  say(id: string, lines: [string, string][]) {
-    const w = this.w; if (this.hints['scene_' + id]) return; this.hints['scene_' + id] = 1;
+  say(id: string, lines: [string, string][], then?: () => void) {
+    const w = this.w; if (this.hints['scene_' + id]) { then?.(); return; } this.hints['scene_' + id] = 1;
+    if (then) { let dur = 0.6; for (const [, t] of lines) dur += t.length / 55 + 1.5 + t.length * 0.032; const tm = { t: dur, f: () => { delete this.sceneCb[id]; then(); } }; this.timers.push(tm); this.sceneCb[id] = tm; }
     w.emit({ t: 'scene', s: id, o: lines.map(([who, text]) => { const n = who === 'you' ? undefined : w.ents.find((e) => e.k === K.Npc && e.def === who); return { who: who === 'you' ? '' : n ? n.s.split(',')[0] : who, text, id: n?.id ?? 0, model: n?.model ?? '' }; }) });
   }
-  timers: { t: number; f: () => void }[] = [];
+  timers: { t: number; f: () => void }[] = []; sceneCb: Record<string, { t: number; f: () => void }> = {};
+  /** a client finished reading (or skipped) a scene: run its follow-up now */
+  sceneDone(id: string) { const tm = this.sceneCb[id]; if (tm) tm.t = Math.min(tm.t, 0.35); }
   after(t: number, f: () => void) { this.timers.push({ t, f }); }
   bark(n: Ent | undefined, text: string, dur = 3.2) { if (!n) return; n.talk = text; n.talkT = dur; this.w.emit({ t: 'bark', id: n.id, s: text, x: n.x, y: n.y }); }
   npc(id: string) { return this.w.ents.find((e) => e.k === K.Npc && e.def === id); }
@@ -265,6 +290,13 @@ export class Story {
     const ui = (s: string) => w.emit({ t: 'ui', s, slot, id: n.id });
     switch (n.def) {
       case 'cook':
+        if (f.cook_dead && f.surge1 && !f.odd_buried) {
+          f.odd_buried = 1; n.remove = true; spawnObj(w, 'grave', n.x, n.y, { model: 'grave1', r: 0.45, solid: true }); w.emit({ t: 'burst', x: n.x, y: n.y, s: 'sand' }); w.sfx('build', n.x, n.y); w.sfx('story_sting');
+          this.say('odd', [['you', 'Odd fed forty of us off a stove the size of a hat.'], ['you', 'He saw the light move before any of us. Nobody listened to the cook.'], ['you', 'Above the tide-line, then. With his ladle. Rest easy.']]);
+          this.note('q_odd', 'Odd', 'We buried the cook above the tide-line with his ladle. A hot meal sits longer in the belly now. It seems right.', true); w.giveXp(90, n.x, n.y);
+          for (const q of w.players) w.emit({ t: 'toast', s: '<span class="gold">Odd\'s ladle</span> — meals last twice as long', slot: q.pl!.slot });
+          break;
+        }
         if (!f.cook_dead) { this.bark(n, 'That light... it moved.', 4); f.cook_dead = 1; n.data.poseFrame = 4; w.sfx('story_sting'); this.note('q_light', '"The light moved."', 'Odd saw it before we struck. Lights do not move.'); this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }
         break;
       case 'hale':
@@ -288,11 +320,9 @@ export class Story {
         break;
       case 'ansel':
         if (f.long_ebb && !f.has_lamp) {
-          if (f.reeve_called && (this.timers.length || w.ents.some((e) => e.def === 'duelist' && e.alive))) { this.bark(n, 'I cannot. You must.', 3); break; }
+          if (f.reeve_called && (this.sceneCb.ebb || w.ents.some((e) => e.def === 'duelist' && e.alive))) { this.bark(n, 'I cannot. You must.', 3); break; }
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
-          if (f.reeve_seen) this.say('ebb', [['hale', 'Again, Reeve.']]);
-          else this.say('ebb', [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']]);
-          this.after(f.reeve_seen ? 1.5 : 11, () => {
+          this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
             f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'pl_gaff'; e.pal = 8; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.maxPoise = e.poise = e.maxPoise * 2; w.bossId = e.id;
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y);
@@ -566,6 +596,7 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
     if (this.timers.length) { for (const tm of this.timers) tm.t -= dt; const due = this.timers.filter((tm) => tm.t <= 0); this.timers = this.timers.filter((tm) => tm.t > 0); for (const tm of due) tm.f(); }
     const w = this.w, f = w.flags; this.t += dt;
     if (w.restT > 0) { w.restT -= dt; if (w.restT <= 0) this.doRest(); }
@@ -574,7 +605,7 @@ export class Story {
     if (this.stage === 'wake') { w.timeFrozen = true; w.dayT = 0.40 * DAY_LEN; }
     else if (this.stage === 'strand') {
       if (!this.beacons.beacon1) { w.timeFrozen = true; w.dayT = 0.40 * DAY_LEN; }
-      if (w.zone.id === 'overworld' && dist(lead.x, lead.y, w.zone.markers.gate.x, w.zone.markers.gate.y) < 7) { this.stage = 'surge'; this.respawnAt = 'beacon0'; this.beacons.beacon1 = this.beacons.beacon1 ?? 0; this.sceneT = 8.5; this.say('gate', [['hale', 'Survivors. Off the Marigold, by your coats.'], ['hale', 'The tide is coming, and what comes up with it. Get inside the wall.'], ['hale', 'You can hold a boat-hook? Then hold my gate.']]); w.emit({ t: 'save' }); }
+      if (w.zone.id === 'overworld' && dist(lead.x, lead.y, w.zone.markers.gate.x, w.zone.markers.gate.y) < 7) { this.stage = 'surge'; this.respawnAt = 'beacon0'; this.beacons.beacon1 = this.beacons.beacon1 ?? 0; this.sceneT = 30; this.say('gate', [['hale', 'Survivors. Off the Marigold, by your coats.'], ['hale', 'The tide is coming, and what comes up with it. Get inside the wall.'], ['hale', 'You can hold a boat-hook? Then hold my gate.']], () => { if (this.sceneT > 0.5) this.sceneT = 0.5; }); w.emit({ t: 'save' }); }
     } else if (this.stage === 'surge' && !this.surge && this.sceneT > 0) { this.sceneT -= dt; if (this.sceneT <= 0) this.startSurge(1, true); }
     // leaving the wreck without kneeling by the cook still moves the story on
     if (this.stage === 'wake' && dist(lead.x, lead.y, POI.wreck[0], POI.wreck[1]) > 16) { this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }
@@ -586,6 +617,9 @@ export class Story {
       const st = this.stage;
       if (n.def === 'cook' && !f.cook_dead) line = '...here... over here...';
       else if (n.def === 'tally' && st === 'town') line = 'Marigold stock. Good timber, that.';
+      else if (n.def === 'tally' && st === 'leads' && !f.odd_buried) line = 'Your cook is still out by the bow. The gulls will have him.';
+      else if (n.def === 'pip' && st === 'leads' && !f.mender_done) line = 'Dad went out past the second cairn for his net. Hale says don\'t look.';
+      else if (n.def === 'pip' && f.mender_done && !this.hints.b_pip_home) { this.hints.b_pip_home = 1; line = 'He hums when I bring the lamp.'; }
       else if (n.def === 'folk0' && st === 'town') line = 'Off the Marigold? ...Sorry for it.';
       else if (n.def === 'folk3' && (st === 'town' || st === 'leads')) line = 'Nailed it up this morning. Paint\'s still wet.';
       else if (n.def === 'pip' && st === 'town') line = 'Don\'t tell Hale I feed them.';
