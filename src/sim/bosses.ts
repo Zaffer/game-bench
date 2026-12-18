@@ -47,7 +47,7 @@ function brainGlim(w: World, e: Ent, dt: number) {
   if (ai.st === AS.Hidden) {
     e.anim = 'hide'; e.animT += dt; e.frame = -1;
     if (d.hpAtHide > e.maxHp) d.hpAtHide = e.hp;
-    const p = w.nearestPlayer(e.x, e.y, d.woke ? 2.2 : 2.8);
+    const p = w.nearestPlayer(e.x, e.y, d.woke ? 2.2 : 4.6);
     if (e.hp < d.hpAtHide) { if (!d.woke) { d.woke = true; wake(w, e, 'OLD GLIM', 'the false light'); } e.stagT = 2.6; setSt(e, AS.Stagger); w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.emit({ t: 'bossmsg', s: 'Found it!' }); for (const o of w.ents) if (o.def === 'jelly' && o.ai?.spawnTag === 'decoy' && o.alive) o.remove = true; return; }
     if (p) { if (!d.woke) { d.woke = true; wake(w, e, 'OLD GLIM', 'the false light'); } ai.tgt = p.id; ai.atk = 0; ai.hitIds.length = 0; e.face = Math.atan2(p.y - e.y, p.x - e.x); setSt(e, AS.Windup); w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.emit({ t: 'tell', x: e.x, y: e.y, z: 1.6, id: e.id, a: 0.6, s: 'heavy' }); for (const o of w.ents) if (o.def === 'jelly' && o.ai?.spawnTag === 'decoy' && o.alive) jellyBurst(w, o); }
     return;
@@ -142,8 +142,8 @@ function brainDuelist(w: World, e: Ent, dt: number) {
 }
 export function registerBosses() {
 const B: Record<string, EnemyDef> = {
-  captain: { name: 'The Captain', model: 'captain', team: TEAM.BLOOM, hp: 1500, r: 0.44, h: 2.0, mass: 60, speed: 3.3, poise: 150, xp: 220, sight: 14, stag: 2.4, hitSfx: 'hit_metal', boss: true, tokenW: 0, ring: 3.5, walkAnim: 'run',
-    atks: [A({ range: 2.1, wind: 0.42, act: 0.12, rec: 0.5, dmg: 18, width: 1.2, lunge: 1.0, cd: 0.5, anim: 'a1', kb: 5 }), A({ range: 3.2, shape: 'line', width: 0.6, wind: 0.6, act: 0.14, rec: 0.8, dmg: 24, lunge: 2.6, cd: 0.9, anim: 'a3', kb: 6, heavy: true }), A({ range: 2.2, wind: 0.9, act: 0.14, rec: 1.1, dmg: 30, width: 1.0, lunge: 0.5, cd: 1.2, anim: 'hv', heavy: true, kb: 7, sfx: 'swing_heavy' })],
+  captain: { name: 'The Captain', model: 'captain', team: TEAM.BLOOM, hp: 1300, r: 0.44, h: 2.0, mass: 60, speed: 3.3, poise: 150, xp: 220, sight: 14, stag: 2.4, hitSfx: 'hit_metal', boss: true, tokenW: 0, ring: 3.5, walkAnim: 'run',
+    atks: [A({ range: 2.1, wind: 0.5, act: 0.12, rec: 0.6, dmg: 14, width: 1.2, lunge: 1.0, cd: 0.8, anim: 'a1', kb: 5 }), A({ range: 3.2, shape: 'line', width: 0.6, wind: 0.68, act: 0.14, rec: 0.95, dmg: 19, lunge: 2.6, cd: 1.1, anim: 'a3', kb: 6, heavy: true }), A({ range: 2.2, wind: 0.95, act: 0.14, rec: 1.3, dmg: 24, width: 1.0, lunge: 0.5, cd: 1.3, anim: 'hv', heavy: true, kb: 7, sfx: 'swing_heavy' })],
     brain: brainCaptain, loot: { brass: [80, 120], mats: [['pearl', 1], ['glim', 1], ['iron', 1]], gear: 1 }, tier: 4, card: 'captain' },
   matron: { name: 'The Matron', model: 'matron', team: TEAM.WILD, hp: 2100, r: 0.9, h: 2.2, mass: 80, speed: 3.0, poise: 170, xp: 260, sight: 16, stag: 2.6, hitSfx: 'hit_flesh', boss: true, aquatic: true, tokenW: 0, ring: 4,
     atks: [A({ range: 3.6, shape: 'line', width: 0.75, wind: 0.65, act: 0.16, rec: 1.25, dmg: 24, lunge: 1.8, cd: 1.0, kb: 6, heavy: true, sfx: 'eel_hiss', shock: 1 }), A({ range: 3.0, shape: 'arc', width: 3.2, wind: 0.75, act: 0.2, rec: 1.0, dmg: 20, cd: 1.2, anim: 'atk2', kb: 9, heavy: true, sfx: 'swing_heavy' })],

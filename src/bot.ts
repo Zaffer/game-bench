@@ -193,7 +193,7 @@ export class Brain {
         if (!f.lead_stern) { const g2 = bk('beacon2'); if (g2) return g2; if (w.zone.id === 'stern') { if (f.dead_captain) return G(55.5, 8.2, true, 'stern', 1.3); return G(51, 12, false, 'stern', 2); } if (w.zone.id === 'overworld') return G(POI.stern[0] + 0.4, POI.stern[1] + 1.4, true, 'stern'); return G(0, 0, false, 'overworld'); }
         if (w.zone.id === 'stern') return G(0, 0, false, 'overworld');
         if (!f.lead_tangle) { if (w.zone.id !== 'overworld') return G(0, 0, false, 'overworld'); const g3 = bk('beacon3'); if (g3) return g3; if (!f.note_diver) return G(POI.sinkhole[0] - 12.5 + 1, POI.sinkhole[1] - 9.5 + 1, true, 'overworld', 1.5); for (const o of w.ents) if (o.k === K.Obj && o.def === 'bloomheart' && o.alive) return { x: o.x, y: o.y, zone: 'overworld', hit: true }; return G(POI.sinkhole[0] - 2, POI.sinkhole[1] - 1, false, 'overworld', 2); }
-        if (!f.lead_candle) { if (w.zone.id === 'overworld') { const g5 = bk('beacon5'); if (g5) return g5; } if (w.zone.id === 'lighthouse') return G(8.6, 6.3, true, 'lighthouse', 1.3); if (w.zone.id === 'cave') return f.dead_oldglim ? G(31.5, 5, true, 'lighthouse') : G(24, 23, false, 'cave', 2); return G(0, 0, false, 'lighthouse'); }
+        if (!f.lead_candle) { if (w.zone.id === 'overworld') { const g5 = bk('beacon5'); if (g5) return g5; } if (w.zone.id === 'lighthouse') return G(8.6, 6.3, true, 'lighthouse', 1.3); if (w.zone.id === 'cave') return f.dead_oldglim ? G(31.5, 5, true, 'lighthouse') : G(24, 21.5, false, 'cave', 1.2); return G(0, 0, false, 'lighthouse'); }
         if (w.zone.id !== 'overworld') return G(0, 0, false, 'overworld');
         return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3);
       }
