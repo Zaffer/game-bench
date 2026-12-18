@@ -10,13 +10,13 @@ type NavIn = { up: boolean; down: boolean; left: boolean; right: boolean; ok: bo
 
 // card art: [model, dir, palette variant]
 const ART: Record<string, [string, number, number?]> = {
-  deckhand: ['npc_town1', 1], wader: ['npc_town2', 1, 2], mender: ['npc_town3', 1], bosun: ['pl_cutlass', 0, 1], diver: ['pl_gaff', 1, 3],
+  deckhand: ['npc_town1', 1], wader: ['npc_town2', 1, 2], mender: ['npc_town3', 1, 7], bosun: ['pl_cutlass', 0, 1], diver: ['pl_gaff', 1, 3],
   scuttler: ['scuttler', 0], gull: ['gull', 0], spitter: ['spitter', 0], urchin: ['urchin', 0], eel: ['eel', 0], jelly: ['jelly', 0],
   wearer: ['w_deck', 0], brute: ['w_brute', 0], harpooner: ['w_harp', 0], lampbearer: ['w_lamp', 0], angler: ['angler', 0], hullback: ['hullback', 0],
   captain: ['captain', 0], matron: ['matron', 0], undertow: ['ut_maw', 0],
   bellringer: ['npc_pip', 1], ferryman: ['npc_ferry', 1], keeper: ['npc_ansel', 0], hale: ['npc_hale', 1],
 };
-const PORTRAIT: Record<string, [string, number, number]> = { tar: ['npc_town2', 1, 7], sal: ['npc_town3', 1, 8], wick: ['npc_town1', 1, 8], reeve: ['pl_cutlass', 1, 8] };
+const PORTRAIT: Record<string, [string, number, number]> = { tar: ['npc_town2', 1, 7], sal: ['npc_town3', 1, 0], wick: ['npc_town1', 1, 3], reeve: ['pl_cutlass', 1, 8] };
 const TAG: Partial<Record<T.Kw, string>> = { [T.Kw.Dug]: 'DUG IN', [T.Kw.Tie]: 'TIES', [T.Kw.Shock]: 'SHOCK', [T.Kw.Drift]: 'DRIFTS', [T.Kw.Reach]: 'REACH', [T.Kw.Aura]: 'LEADS', [T.Kw.Ferry]: 'ROWS' };
 const LANE_SHORT = ['T', 'F', 'C'];
 
@@ -50,7 +50,7 @@ const CSS = `
 .tl-spr{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block}
 .tl-mini .tl-spr.tl-tall,.tl-med .tl-spr.tl-tall{object-fit:cover;object-position:50% 6%}
 .tl-name,.tl-rule{display:none}
-.tl-tag{font-family:"Silk";font-size:{4.4};line-height:{6};height:{6};text-align:center;color:var(--teal);background:#0b1220;flex:none;white-space:nowrap;overflow:hidden}
+.tl-tag{font-family:"Silk";font-size:{4.8};line-height:{6};height:{6};text-align:center;color:var(--teal);background:#0b1220;flex:none;white-space:nowrap;overflow:hidden}
 .tl-tag:empty{background:transparent}
 .tl-big{width:{58};height:{84}}
 .tl-big .tl-n{font-size:{8};line-height:{10};min-width:{11}}
@@ -89,7 +89,7 @@ const CSS = `
 .tl-sc b{display:block;font-size:{13};line-height:{14};font-weight:400;color:var(--bone)}
 .tl-sc.tl-me b{color:var(--gold)}.tl-sc.tl-op b{color:#ff8a7a}
 .tl-tt{display:flex;gap:{1.5};align-items:flex-end;padding:{1.5} {3};background:rgba(5,8,15,.6);border:{0.8} solid #2a3550}
-.tl-tc{display:flex;flex-direction:column;align-items:center;gap:{0.6};font-family:"Silk";font-size:{4.6};color:var(--dim);width:{11};padding:{0.8} 0;border-bottom:{1.4} solid #6fd3c7}
+.tl-tc{display:flex;flex-direction:column;align-items:center;gap:{0.6};font-family:"Silk";font-size:{5};color:var(--dim);width:{11};padding:{0.8} 0;border-bottom:{1.4} solid #6fd3c7}
 .tl-tc.tl-ebb{border-bottom-color:#efe6cf}
 .tl-tc.tl-cur{background:#2a3a5c;color:#fff;outline:{0.6} solid var(--gold)}
 .tl-tsep{width:{0.8};align-self:stretch;background:#2a3550}
@@ -125,11 +125,11 @@ const CSS = `
 @keyframes tl-blink{50%{opacity:.25}}
 .tl-mid{height:{24};display:flex;align-items:center;gap:{3};padding:0 {3};background:rgba(5,8,15,.86);border-top:{0.8} solid #2a3550;border-bottom:{0.8} solid #2a3550;position:relative;z-index:2;flex:none}
 .tl-bells{display:flex;gap:{2};flex:none;align-items:center}
-.tl-bw{display:flex;flex-direction:column;align-items:center;gap:{0.8};font-family:"Silk";font-size:{4.2};color:#6fd3c7}
+.tl-bw{display:flex;flex-direction:column;align-items:center;gap:{0.8};font-family:"Silk";font-size:{4.8};color:#6fd3c7}
 .tl-bw.tl-bd{color:#efe6cf}
 .tl-lname{flex:1;min-width:0;text-align:center}
 .tl-lname b{display:block;font-family:"Silk";font-weight:400;font-size:{6.4};color:var(--bone);white-space:nowrap}
-.tl-lst{font-family:"Silk";font-size:{5};white-space:nowrap;color:var(--dim)}
+.tl-lst{font-family:"Silk";font-size:{5.6};white-space:nowrap;color:var(--dim)}
 .tl-lst.tl-swet{color:#6fd3c7}.tl-lst.tl-sdry{color:#efe6cf}
 .tl-lst.tl-snow{animation:tl-blink2 1s infinite}
 @keyframes tl-blink2{50%{filter:brightness(1.6)}}
@@ -253,7 +253,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         h('div', null, h('span.tl-n.tl-dry', null, '4'), 'DRY — counts when the water leaves.'),
         h('div', null, h('span.tl-n.tl-wet', null, '2'), 'WET — counts when the water arrives.'),
         h('div', null, h('span.tl-bell.tl-w0'), 'Higher total takes the bell.'))),
-      h('div', null, 'Six bells: Channel, Flats, Teeth in — Teeth, Flats, Channel out. Most bells wins. Level? The last bell won decides.'),
+      h('div', null, 'Six bells: Channel, Flats, Teeth in — Teeth, Flats, Channel out. Most bells wins. Level? The last bell won decides. Late on, whoever leads lays first.'),
     ], [{ label, fn: then }]);
   }
 
@@ -265,7 +265,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
       const p = PORTRAIT[o.id]; const prize = cardView(T.CARD[o.reward], 'med'); const beaten = tl.beat[o.id] | 0; const locked = !open(i);
       return h('div.tl-opp.pe' + (locked ? '.tl-lock' : ''), { onclick: () => { row = 0; col = i; paint(); go(); }, onmouseenter: () => { row = 0; col = i; paint(); } },
         h('div.tl-oport', null, artEl(p[0], p[1], p[2])), h('div.tl-oname', null, o.name), h('div.tl-oline', null, locked ? `Won't deal you in. Beat ${opps[i - 1].name} first.` : o.line),
-        h('div.tl-ostake', null, `STAKE ${Math.min(o.stake, brass())} BRASS` + (beaten || tl.lost[o.id] ? ` · ${beaten}W ${tl.lost[o.id] | 0}L` : '')),
+        h('div.tl-ostake', null, (Math.min(o.stake, brass()) ? `STAKE ${Math.min(o.stake, brass())} BRASS` : 'NO STAKE') + (beaten || tl.lost[o.id] ? ` · ${beaten}W ${tl.lost[o.id] | 0}L` : '')),
         h('div.tl-oprize', null, prize.el, h('div', null, beaten ? 'WON' : 'FIRST WIN', h('br'), beaten ? T.CARD[o.reward].name : `+${o.bonus} BRASS`, h('br'), beaten ? '' : '+ THIS CARD')));
     });
     const btns = [{ label: 'YOUR DECK', fn: () => showDeck() }, { label: 'HOW TO PLAY', fn: () => showHelp() }, { label: 'LEAVE THE TABLE', fn: () => close() }];

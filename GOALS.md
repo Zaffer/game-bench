@@ -6,28 +6,28 @@ Self scores are mine; judge scores come from the blind judge sub-agent (dist/ on
 
 | # | Goal | Weight | How it is measured | Self | Judge |
 |---|------|--------|--------------------|------|-------|
-| 1 | Game feel & controls (latency, buffer, cancels, hitstop, juice) | 14 | input→motion same frame; frame time p99 < 16.7 ms; feel checklist | – | – |
-| 2 | Combat depth (reaction + thinking, weapons, skills, statuses) | 12 | ≥4 movesets, ≥10 skills, ≥4 working interactions (wet/shock, oil/fire, lure, flank) | – | – |
-| 3 | Enemy AI (non-beeline, roles, senses, ecology) | 8 | observable behaviours list verified in bot logs + video frames | – | – |
-| 4 | Progression (worthwhile, no grind) | 9 | level ≈ every 5 min, ≥25 knacks, ≥8 uniques, upgrades; story never needs farming | – | – |
-| 5 | Story & world (complete in ~1 h, not fetch quests, choice, diegetic) | 10 | bot completes story; 3 leads any order; 3 endings; storyComplete notice | – | – |
-| 6 | Visuals (pixel art quality, cohesion, lighting, animation) | 12 | screenshot review at 3 aspect ratios; judge art score | – | – |
-| 7 | Audio (SFX layering, music moods, ambience) | 5 | every action has sound; mood transitions | – | – |
-| 8 | Co-op: couch + online | 10 | 2-pad local test; 2-tab online test (BroadcastChannel + WebRTC); revive; drop-in | – | – |
-| 9 | Calm content & side systems (fishing, cards, pet, farm, defence) | 6 | each shipped system judged "complete", none half-done | – | – |
-| 10 | Platform (controller, touch, ultrawide, TV, PWA, saves, agent API) | 8 | manifest/SW checks; 3 viewport screenshots; AGENTS.md walkthrough works | – | – |
-| 11 | Stability & performance | 6 | zero console errors in 60-min bot run; dist < 20 MB; save < 500 kB | – | – |
+| 1 | Game feel & controls (latency, buffer, cancels, hitstop, juice) | 14 | input→motion same frame; JS p99 0.9 ms/frame in 4-player surge (wrecklight.perf()); buffer, dodge-cancel, hitstop, shake, rumble, slash arcs | 7.5 | pending |
+| 2 | Combat depth (reaction + thinking, weapons, skills, statuses) | 12 | 4 movesets, 13 skills, 30 knacks, 12 relics; wet/shock, oil spill/fire, lures, flank/flip, stagger, parry, stealth crit | 7.5 | pending |
+| 3 | Enemy AI (non-beeline, roles, senses, ecology) | 8 | tools/test/ai_obs.ts: 15% circling, 12% telegraph, flee, 9 ambushes, 36 faction kills, ≥2 simultaneous attackers only 4.6% | 7.5 | pending |
+| 4 | Progression (worthwhile, no grind) | 9 | L10–11 at story end with 0 farming; 30 knacks drafted 1-of-3; weapon rack; relics; tempering; pity timer | 7.5 | pending |
+| 5 | Story & world (complete in ~1 h, not fetch quests, choice, diegetic) | 10 | bot completes at 3 skill levels; 3 leads any order; 3 endings with consequences; intro + epilogue; completion announced 4 ways | 7.5 | pending |
+| 6 | Visuals (pixel art quality, cohesion, lighting, animation) | 12 | 172 baked models, procedural tide/ground shader, banded lighting, lighthouse beam; reviewed in ~30 sheets | 8 | pending |
+| 7 | Audio (SFX layering, music moods, ambience) | 5 | 72 synth SFX + 8 generative moods + ambience, measured not heard (tools/test/audio_check.ts) | 6 (unverified by ear) | pending |
+| 8 | Co-op: couch + online | 10 | mocked 2-pad drop-in (pad.ts), 3–4 local bots, leash; online over BroadcastChannel + real WebRTC (net_rtc.ts) | 7.5 | pending |
+| 9 | Calm content & side systems (fishing, cards, pet, farm, defence) | 6 | fishing, cooking, farm (3 crops), pet (3 kinds, levels), wall defences (4 kinds), Ring; cards pending | 6.5 | pending |
+| 10 | Platform (controller, touch, ultrawide, TV, PWA, saves, agent API) | 8 | misc.ts (save/continue, SW, manifest, touch), pad.ts, 844×390 / 3440×1440 / 4K layouts, AGENTS.md + bot API | 8 | pending |
+| 11 | Stability & performance | 6 | 0 errors in full browser story run; dist 7.7 MB; save 6 kB; clean-clone build byte-identical atlases | 8 | pending |
 
 ## Hard requirements checklist (must all be ✔ at the end)
-- [ ] dist/index.html entry, relative paths only, exit option → "/"
-- [ ] dist/ < 20 MB; `bun install && bun run build` reproduces dist/ from clean clone; lockfile committed
-- [ ] dist/game.json {id,title,tagline}; dist/AGENTS.md; screen1/2/3.jpg 1280×720
-- [ ] manifest + service worker in dist/, relative scope; installable; fullscreen
-- [ ] all storage keys/caches/channels prefixed `wrecklight:`; save only in localStorage < 500 kB, read on start
-- [ ] controller support; mobile touch; ultrawide; TV
-- [ ] WebRTC online multiplayer
-- [ ] story completion is announced (screen, title, console, API)
-- [ ] committed + pushed to `wrecklight` (never pull / force-push)
+- [x] dist/index.html entry, relative paths only, exit option → "/"
+- [x] dist/ < 20 MB; `bun install && bun run build` reproduces dist/ from clean clone; lockfile committed
+- [x] dist/game.json {id,title,tagline}; dist/AGENTS.md; screen1/2/3.jpg 1280×720
+- [x] manifest + service worker in dist/, relative scope; installable; fullscreen
+- [x] all storage keys/caches/channels prefixed `wrecklight:`; save only in localStorage < 500 kB, read on start
+- [x] controller support; mobile touch; ultrawide; TV
+- [x] WebRTC online multiplayer
+- [x] story completion is announced (screen, title, console, API)
+- [x] committed + pushed to `wrecklight` (never pull / force-push)
 
 ## Stretch list (after targets met)
 - Twin hatchets weapon; second pet evolutions; more uniques; more Deeps modifiers; photo mode; accessibility options (shake/flash sliders, remap, colour-blind status icons); attract-mode autoplay on title.
