@@ -6,7 +6,9 @@
 //   lane and a BELL rings in the lane the waterline just crossed:
 //     rounds 1-3 the tide floods Channel -> Flats -> Teeth  : that lane is counted with WET numbers
 //     rounds 4-6 the tide drains Teeth -> Flats -> Channel  : that lane is counted with DRY numbers
-//   Higher total takes the bell. Most bells after six wins; level on bells -> the last bell that was won decides.
+//   Higher total takes the bell (level totals: nobody's). Most bells after six wins; level on bells -> the last bell
+//   that was won decides. Who lays first swaps each round; in the last two rounds whoever is ahead on bells lays first
+//   (so the one behind gets the last word). These turn-order and tie rules were picked by simulation for seat fairness.
 
 export type Side = 0 | 1;
 export const LANES = 3, BERTHS = 5, ROUNDS = 6, DECK_SIZE = 12, HAND_SIZE = 4;
@@ -131,7 +133,7 @@ export function newMatch(deckA: string[], deckB: string[], seed: number, first: 
   const rnd = mulberry(seed); const cof: number[] = []; const hand: number[][] = [[], []], deck: number[][] = [[], []];
   [deckA, deckB].forEach((d, s) => {
     const toks: number[] = []; d.slice(0, DECK_SIZE).forEach((id, i) => { cof[s * DECK_SIZE + i] = IDX[id] ?? 0; toks.push(s * DECK_SIZE + i); });
-    shuffle(toks, rnd); hand[s] = toks.splice(0, RULES.hand); deck[s] = toks;
+    shuffle(toks, rnd); hand[s] = toks.splice(0, HAND_SIZE); deck[s] = toks;
   });
   return { cof, L: [[], [], [], [], [], []], hand, deck, round: 0, step: 0, lead: first, bells: [0, 0], res: [-2, -2, -2, -2, -2, -2], dbl: [0, 0, 0], lastW: -1, gone: [] };
 }
@@ -140,9 +142,8 @@ export function clone(s: State): State {
 }
 export const over = (s: State) => s.round >= ROUNDS;
 /** Whose turn: the round leader alternates each round; inside a round the order is leader, other, other, leader. */
-export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern' | 'ahead' | 'ahead5', from: 3, pat: [1, 0, 1, 0, 1, 0], hand: HAND_SIZE, tieLead: 0 };
-const leadStep = (step: number) => (RULES.snake ? step === 0 || step === 3 : step === 0 || step === 2);
-export function turnOf(s: State): Side { return (leadStep(s.step) ? s.lead : 1 - s.lead) as Side; }
+/** Whose turn: players alternate, round leader first (leader, other, leader, other). */
+export function turnOf(s: State): Side { return ((s.step & 1) === 0 ? s.lead : 1 - s.lead) as Side; }
 /** 1 wet / 0 dry: how lane counts at its next bell (dead lanes count dry) */
 export const nextWet = (round: number, lane: number) => round <= FLOOD_AT[lane];
 export const laneLive = (round: number, lane: number) => round <= EBB_AT[lane];
@@ -150,12 +151,8 @@ export const laneLive = (round: number, lane: number) => round <= EBB_AT[lane];
 export const nextBell = (round: number, lane: number) => (round <= FLOOD_AT[lane] ? FLOOD_AT[lane] : round <= EBB_AT[lane] ? EBB_AT[lane] : -1);
 /** number of lanes under water at the start of round r (0..3) */
 export const tideLevel = (round: number) => (round <= 3 ? round : 6 - round);
-export function winnerOf(s: State): number {
-  if (s.bells[0] !== s.bells[1]) return s.bells[0] > s.bells[1] ? 0 : 1;
-  if (RULES.tiebreak === 'last') return s.lastW;
-  if (RULES.tiebreak === 'sum') { let a = 0, b = 0; for (let l = 0; l < LANES; l++) { a += sideTotal(s, l, 0, false); b += sideTotal(s, l, 1, false); } return a > b ? 0 : b > a ? 1 : -1; }
-  return -1;
-}
+/** 0 / 1, or -1 for a dead-level match (only possible if no bell was ever won) */
+export function winnerOf(s: State): number { return s.bells[0] !== s.bells[1] ? (s.bells[0] > s.bells[1] ? 0 : 1) : s.lastW; }
 
 function uval(s: State, u: number, wet: boolean): number { const c = s.cof[tokOf(u)]; const v = (wet ? WET[c] : DRY[c]) + modOf(u); return v > 0 ? v : 0; }
 const vals: number[] = [];
@@ -220,13 +217,12 @@ export function play(s: State, tok: number, lane: number, log?: Ev[], noBell = f
 function ring(s: State, log?: Ev[]) {
   const r = s.round, lane = BELL_LANE[r], wet = bellWet(r); const a = sideTotal(s, lane, 0, wet), b = sideTotal(s, lane, 1, wet);
   let w = a > b ? 0 : b > a ? 1 : -1;
-  if (w < 0) { const g0 = hasKw(s, lane, 0, Kw.Tie), g1 = hasKw(s, lane, 1, Kw.Tie); if (g0 !== g1) w = g0 ? 0 : 1; else if (RULES.tieLead && (a > 0 || RULES.tieLead > 1)) w = s.lead; }
+  if (w < 0) { const g0 = hasKw(s, lane, 0, Kw.Tie), g1 = hasKw(s, lane, 1, Kw.Tie); if (g0 !== g1) w = g0 ? 0 : 1; }
   const pts = s.dbl[lane] ? 2 : 1; s.dbl[lane] = 0; if (w >= 0) { s.bells[w] += pts; s.lastW = w; } s.res[r] = w;
   log?.push({ t: 'bell', r, lane, wet, tot: [a, b], winner: w, pts });
   afterBell(s, r, log);
-  if (RULES.lead === 'ahead') s.lead = (s.bells[0] !== s.bells[1] ? (s.bells[0] > s.bells[1] ? 0 : 1) : 1 - s.lead) as Side;
-  else if (RULES.lead === 'ahead5') s.lead = (r >= RULES.from && s.bells[0] !== s.bells[1] ? (s.bells[0] > s.bells[1] ? 0 : 1) : 1 - s.lead) as Side;
-  else if (RULES.lead === 'alt') s.lead = (1 - s.lead) as Side; else if (RULES.lead === 'winner') s.lead = (w >= 0 ? w : 1 - s.lead) as Side; else if (RULES.lead === 'loser') s.lead = (w >= 0 ? 1 - w : 1 - s.lead) as Side; else s.lead = (RULES.pat[r] ? 1 - s.lead : s.lead) as Side;
+  // leaders alternate; from the fifth round the player ahead on bells must lay first
+  s.lead = (r >= 3 && s.bells[0] !== s.bells[1] ? (s.bells[0] > s.bells[1] ? 0 : 1) : 1 - s.lead) as Side;
   s.round++; log?.push({ t: 'round', round: s.round, lead: s.lead }); if (over(s)) log?.push({ t: 'end', winner: winnerOf(s) });
 }
 /** Replay one logged event onto a (lagging) copy of the state — lets a UI animate a move step by step. */
@@ -268,7 +264,7 @@ export function evaluate(s: State, p: number, handW: number): number {
   if (over(s)) { const w = winnerOf(s); return (w === p ? 20 : w < 0 ? 0 : -20) + (s.bells[p] - s.bells[1 - p]); }
   const t = scratch; t.cof = s.cof; for (let i = 0; i < 6; i++) { const a = t.L[i], b = s.L[i]; a.length = b.length; for (let j = 0; j < b.length; j++) a[j] = b[j]; }
   t.dbl[0] = s.dbl[0]; t.dbl[1] = s.dbl[1]; t.dbl[2] = s.dbl[2];
-  const lead = s.lead; const used = (who: number) => { let n = 0; for (let k = 0; k < s.step; k++) if ((leadStep(k) ? lead : 1 - lead) === who) n++; return n; };
+  const lead = s.lead; const used = (who: number) => { let n = 0; for (let k = 0; k < s.step; k++) if (((k & 1) === 0 ? lead : 1 - lead) === who) n++; return n; };
   const myLeft = 2 - used(p), opLeft = 2 - used(1 - p);
   let v = s.bells[p] - s.bells[1 - p]; let lastSign = 0;
   for (let r = s.round; r < ROUNDS; r++) {

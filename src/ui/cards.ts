@@ -22,7 +22,7 @@ const LANE_SHORT = ['T', 'F', 'C'];
 
 // `{n}` in the sheet below means n UI units
 const CSS = `
-.tl-root{position:absolute;inset:0;z-index:40;display:flex;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#1c2946 0%,#0e1526 58%,#05080f 100%);color:var(--bone);font-size:{7};line-height:1.15;padding:calc({3} + var(--sat)) calc({4} + var(--sar)) calc({3} + var(--sab)) calc({4} + var(--sal));cursor:default;overflow:hidden}
+.tl-root{position:absolute;inset:0;z-index:40;display:flex;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#1c2946 0%,#0e1526 58%,#05080f 100%);color:var(--bone);font-size:{7};line-height:1.15;font-variant-ligatures:none;padding:calc({3} + var(--sat)) calc({4} + var(--sar)) calc({3} + var(--sab)) calc({4} + var(--sal));cursor:default;overflow:hidden}
 .tl-scr{width:100%;max-width:{520};display:flex;flex-direction:column;gap:{3};min-height:0;position:relative}
 .tl-silk{font-family:"Silk";letter-spacing:{0.4}}
 .tl-btn{background:var(--panel2);border:{1} solid var(--line2);color:var(--bone);padding:{2} {5};font-family:"Silk";font-size:{6};cursor:pointer;white-space:nowrap;text-align:center}
@@ -32,7 +32,7 @@ const CSS = `
 .tl-hint{color:var(--dim);font-size:{6};display:flex;gap:{5};flex-wrap:wrap;align-items:center}
 
 /* ---- cards ---- */
-.tl-card{position:relative;flex:none;width:{26};height:{40};transition:transform .3s cubic-bezier(.2,.85,.25,1),opacity .25s}
+.tl-card{position:relative;flex:none;width:{26};height:{44};transition:transform .3s cubic-bezier(.2,.85,.25,1),opacity .25s}
 .tl-fast .tl-card{transition-duration:.06s}
 .tl-cin{position:absolute;inset:0;background:linear-gradient(180deg,#24314f,#172038);border:{1} solid var(--line2);display:flex;flex-direction:column;overflow:hidden;transition:transform .12s,border-color .12s,box-shadow .12s}
 .tl-t1 .tl-cin{border-color:#4f9c96}.tl-t2 .tl-cin{border-color:var(--gold)}
@@ -52,11 +52,11 @@ const CSS = `
 .tl-name,.tl-rule{display:none}
 .tl-tag{font-family:"Silk";font-size:{4.4};line-height:{6};height:{6};text-align:center;color:var(--teal);background:#0b1220;flex:none;white-space:nowrap;overflow:hidden}
 .tl-tag:empty{background:transparent}
-.tl-big{width:{56};height:{78}}
+.tl-big{width:{58};height:{84}}
 .tl-big .tl-n{font-size:{8};line-height:{10};min-width:{11}}
 .tl-big .tl-nums{height:{12};padding:{1.5} {1.5} 0}
 .tl-big .tl-name{display:block;font-family:"Silk";font-size:{5.2};text-align:center;color:var(--gold);padding:0 {1};white-space:nowrap;overflow:hidden;flex:none}
-.tl-big .tl-rule{display:block;font-size:{6};line-height:1.08;text-align:center;color:var(--bone);padding:{1} {2} {2};height:{24};flex:none;overflow:hidden}
+.tl-big .tl-rule{display:block;font-size:{6.2};line-height:1.08;text-align:center;color:var(--bone);padding:{1} {2} {2};height:{27};flex:none;overflow:hidden}
 .tl-big .tl-tag{display:none}
 .tl-med{width:{34};height:{48}}
 .tl-med .tl-n{font-size:{6.5};line-height:{8};min-width:{8.5}}
@@ -114,15 +114,16 @@ const CSS = `
 .tl-water{position:absolute;top:0;bottom:0;right:0;width:0;z-index:1;pointer-events:none;transition:width 1s ease-in-out;background:repeating-linear-gradient(100deg,rgba(64,160,170,.42) 0 {7},rgba(90,196,196,.5) {7} {14});background-size:{28.4} 100%;animation:tl-flow 2.4s linear infinite}
 .tl-fast .tl-water{transition-duration:.12s}
 @keyframes tl-flow{to{background-position:{28.4} 0}}
-.tl-water:before{content:"";position:absolute;left:{-3};top:0;bottom:0;width:{3.4};background:radial-gradient(circle at 100% 50%,rgba(170,235,228,.85) 0 62%,transparent 66%) 0 0/{3.4} {8} repeat-y;animation:tl-wave 1.3s linear infinite}
+.tl-water:before{content:"";position:absolute;left:{-3};top:0;bottom:0;width:{3.4};background:radial-gradient(circle at 100% 50%,rgba(170,235,228,.85) 0 62%,transparent 66%) 0 0/{3.4} {8} repeat-y;animation:tl-wave 1.3s linear infinite;opacity:0;transition:opacity .3s}
+.tl-lane.tl-wet .tl-water:before,.tl-lane.tl-near .tl-water:before{opacity:1}
 @keyframes tl-wave{to{background-position:0 {8}}}
 .tl-lane.tl-wet .tl-water{width:100%}
 .tl-lane.tl-near .tl-water{width:6%;animation:tl-flow 2.4s linear infinite,tl-lap 1.6s ease-in-out infinite}
 @keyframes tl-lap{50%{width:11%}}
-.tl-row{display:flex;justify-content:center;align-items:center;gap:{1.5};height:{44};padding:0 {2};position:relative;z-index:2}
-.tl-slot{width:{26};height:{40};border:{0.8} dashed var(--gold);opacity:.75;flex:none;animation:tl-blink 1s infinite}
+.tl-row{display:flex;justify-content:center;align-items:center;gap:{1.5};height:{49};padding:0 {2};position:relative;z-index:2}
+.tl-slot{width:{26};height:{44};border:{0.8} dashed var(--gold);opacity:.75;flex:none;animation:tl-blink 1s infinite}
 @keyframes tl-blink{50%{opacity:.25}}
-.tl-mid{height:{24};display:flex;align-items:center;gap:{3};padding:0 {3};background:rgba(5,8,15,.72);border-top:{0.8} solid #2a3550;border-bottom:{0.8} solid #2a3550;position:relative;z-index:2;flex:none}
+.tl-mid{height:{24};display:flex;align-items:center;gap:{3};padding:0 {3};background:rgba(5,8,15,.86);border-top:{0.8} solid #2a3550;border-bottom:{0.8} solid #2a3550;position:relative;z-index:2;flex:none}
 .tl-bells{display:flex;gap:{2};flex:none;align-items:center}
 .tl-bw{display:flex;flex-direction:column;align-items:center;gap:{0.8};font-family:"Silk";font-size:{4.2};color:#6fd3c7}
 .tl-bw.tl-bd{color:#efe6cf}
@@ -140,14 +141,14 @@ const CSS = `
 .tl-tot i{display:block;height:{0.8};width:100%;background:#2a3550}
 
 /* ---- match: bottom ---- */
-.tl-bot{display:flex;gap:{4};align-items:stretch;flex:1;min-height:{84}}
+.tl-bot{display:flex;gap:{4};align-items:stretch;flex:1;min-height:{94}}
 .tl-side{width:{74};flex:none;display:flex;flex-direction:column;gap:{2};justify-content:flex-end;padding-bottom:{1}}
 .tl-turn{font-family:"Silk";font-size:{8};color:var(--gold)}
 .tl-turn.tl-them{color:#ff8a7a}.tl-turn.tl-bellc{color:#fff}
 .tl-sub{font-size:{6.5};color:var(--bone)}
 .tl-pile{display:flex;align-items:center;gap:{2};color:var(--dim);font-size:{6}}
 .tl-hand{flex:1;display:flex;justify-content:center;align-items:flex-end;gap:{3};padding-bottom:{1}}
-.tl-info{width:{104};flex:none;background:rgba(5,8,15,.6);border:{0.8} solid #2a3550;padding:{3};display:flex;flex-direction:column;gap:{2};align-self:flex-end;height:{78};overflow:hidden}
+.tl-info{width:{104};flex:none;background:rgba(5,8,15,.6);border:{0.8} solid #2a3550;padding:{3};display:flex;flex-direction:column;gap:{2};align-self:flex-end;height:{84};overflow:hidden}
 .tl-iname{font-family:"Silk";font-size:{6.4};color:var(--gold)}
 .tl-inums{display:flex;gap:{2};align-items:center;font-family:"Silk";font-size:{5};color:var(--dim)}
 .tl-inums .tl-n{font-size:{7};line-height:{9};min-width:{9}}
@@ -177,7 +178,7 @@ const CSS = `
 .tl-opp{flex:1;min-width:0;background:var(--panel);border:{1} solid var(--line2);padding:{3};display:flex;flex-direction:column;gap:{2};align-items:center;text-align:center;cursor:pointer;position:relative}
 .tl-opp.tl-foc{border-color:var(--gold);box-shadow:0 0 0 {1} var(--gold);background:#1c2740}
 .tl-opp.tl-lock{opacity:.5}
-.tl-oport{width:{40};height:{58};flex:none;display:flex;background:radial-gradient(ellipse at 50% 90%,#2a3a5c,#0e1524 70%);border:{0.8} solid #2a3550}
+.tl-oport{width:{52};height:{76};flex:none;display:flex;background:radial-gradient(ellipse at 50% 90%,#2a3a5c,#0e1524 70%);border:{0.8} solid #2a3550}
 .tl-oname{font-family:"Silk";font-size:{7.5};color:var(--gold)}
 .tl-oline{font-size:{6.5};color:var(--bone);min-height:{24}}
 .tl-ostake{font-family:"Silk";font-size:{5.4};color:var(--dim)}
@@ -205,6 +206,9 @@ function cardView(def: T.CardDef, size: 'mini' | 'med' | 'big'): CardV {
 }
 function setTxt(el: HTMLElement, txt: string, pop = true) { if (el.textContent === txt) return; el.textContent = txt; if (!pop) return; el.classList.remove('tl-pop'); void el.offsetWidth; el.classList.add('tl-pop'); }
 
+/*TMPSHEET*/ if (typeof window !== 'undefined') (window as any).__tlSheet = (models: string[]) => { const host = document.getElementById('ui')!; const box = h('div', { style: 'position:absolute;inset:0;z-index:99;background:#1c2740;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:6px;font:10px monospace;color:#fff' });
+  for (const m of models) for (const d of [0, 1]) for (const v of [0, 1, 2, 3, 7, 8]) { const c = spriteEl(m, 'idle', d, 0, v, 1); c.style.cssText = `image-rendering:pixelated;width:${c.width * 3}px;height:${c.height * 3}px`; box.append(h('div', { style: 'display:flex;flex-direction:column;align-items:center' }, c, `${m.slice(4, 9)} d${d}v${v}`)); }
+  host.append(box); }; /*TMPSHEETEND*/
 export function openCardGame(g: any, l: any, done: () => void): void {
   if (typeof document === 'undefined') { done(); return; }
   const host = document.getElementById('ui'); const char = l?.ent?.pl?.char;
@@ -259,7 +263,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     const opps = T.OPPONENTS; const open = (i: number) => i === 0 || !!tl.beat[opps[i - 1].id];
     let row = 0, col = focusOpp >= 0 ? focusOpp : Math.max(0, opps.findIndex((o, i) => open(i) && !tl.beat[o.id])); let bcol = 0;
     const oppEls = opps.map((o, i) => {
-      const p = PORTRAIT[o.id]; const prize = cardView(T.CARD[o.reward], 'mini'); const beaten = tl.beat[o.id] | 0; const locked = !open(i);
+      const p = PORTRAIT[o.id]; const prize = cardView(T.CARD[o.reward], 'med'); const beaten = tl.beat[o.id] | 0; const locked = !open(i);
       return h('div.tl-opp.pe' + (locked ? '.tl-lock' : ''), { onclick: () => { row = 0; col = i; paint(); go(); }, onmouseenter: () => { row = 0; col = i; paint(); } },
         h('div.tl-oport', null, artEl(p[0], p[1])), h('div.tl-oname', null, o.name), h('div.tl-oline', null, locked ? `Won't deal you in. Beat ${opps[i - 1].name} first.` : o.line),
         h('div.tl-ostake', null, `STAKE ${Math.min(o.stake, brass())} BRASS` + (beaten || tl.lost[o.id] ? ` · ${beaten}W ${tl.lost[o.id] | 0}L` : '')),

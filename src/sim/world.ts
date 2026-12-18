@@ -274,6 +274,11 @@ export class World {
       }
     }
     this.separate();
+    // couch co-op: a straggler who ends up far from the crew (stuck behind a wall, knocked away) is pulled back beside a friend
+    if (this.leash && (this.tick % 30) === 0 && this.players.length > 1) {
+      const up = this.players.filter((p) => p.alive && !p.pl!.online && p.pl!.ps !== PS.Washed); let cx = 0, cy = 0; for (const p of up) { cx += p.x; cy += p.y; } cx /= up.length || 1; cy /= up.length || 1;
+      for (const p of up) if (Math.hypot(p.x - cx, p.y - cy) > 17) { const a = up.find((q) => q !== p)!; p.x = a.x + 0.7; p.y = a.y + 0.5; p.px = p.x; p.py = p.y; p.kx = p.ky = 0; this.emit({ t: 'burst', x: p.x, y: p.y, s: 'water' }); }
+    }
     this.story.update(dt);
     // sweep removed
     let n = 0;

@@ -448,8 +448,8 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   // couch co-op leash is applied by the presenter via w.leash
   if (w.leash && pl.ps !== PS.Washed) {
     const L = w.leash; const sx = (e.x - e.y) * 16, sy = (e.x + e.y) * 8;
-    let nx = clamp(sx, L.x0, L.x1), ny = clamp(sy, L.y0, L.y1);
-    if (nx !== sx || ny !== sy) { const X = (nx / 16 + ny / 8) / 2, Y = (ny / 8 - nx / 16) / 2; e.x = X; e.y = Y; }
+    const nx = clamp(sx, L.x0, L.x1), ny = clamp(sy, L.y0, L.y1);
+    if (nx !== sx || ny !== sy) { const X = (nx / 16 + ny / 8) / 2, Y = (ny / 8 - nx / 16) / 2; w.move(e, X - e.x, Y - e.y); }
   }
   void TAU; void TEAM;
 }
