@@ -23,7 +23,7 @@ const params = new URLSearchParams(location.search);
 class Game implements GameApi {
   renderer!: Renderer; view!: View; input!: InputSys; ui!: UI; world!: World; touch!: TouchPad; net!: Net; bot!: Bot;
   locals: Local[] = []; chars: (Char | null)[] = [null, null, null, null];
-  settings: Record<string, number> = { master: 0.8, music: 0.6, sfx: 0.9, shake: 1, flash: 1, guide: 1, rumble: 1, swap: 0, fps: 0, zoom: 0 };
+  settings: Record<string, number> = { master: 0.8, music: 0.6, sfx: 0.9, shake: 1, flash: 1, guide: 1, rumble: 1, swap: 0, fps: 0, zoom: 0, diff: 1 };
   online = { role: '', code: '', peers: 0, status: '' };
   state: 'boot' | 'title' | 'play' = 'boot';
   acc = 0; last = 0; frame = 0; fpsAcc = 0; fpsN = 0; fpsText = ''; worst = 0;
@@ -75,6 +75,7 @@ class Game implements GameApi {
   applySettings() {
     const s = this.settings; audio.setVolumes(s.master, s.music, s.sfx); if (this.view) { this.view.shakeScale = s.shake; this.view.flashScale = s.flash; } if (this.input) this.input.swapTriggers = !!s.swap;
     if (this.renderer) this.resize();
+    if (this.world && this.net?.role !== 'client') this.world.flags.diff = s.diff;
     try { localStorage.setItem(KEY_SET, JSON.stringify(s)); } catch { /* ignore */ }
   }
   toggleFullscreen() { const d = document as any; if (!d.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as any).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {}); else d.exitFullscreen?.(); }
@@ -107,7 +108,7 @@ class Game implements GameApi {
     this.startPlay(true);
   }
   private startPlay(loaded = false) {
-    this.state = 'play'; this.view.attract = null; this.view.camInit = false; this.ui.hideTitle();
+    this.state = 'play'; this.view.attract = null; this.view.camInit = false; this.ui.hideTitle(); this.world.flags.diff = this.settings.diff;
     const devs = this.input.devices().slice().sort((a, b) => b.lastUsed - a.lastUsed);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
     let first = devs[0] ?? this.input.kbm; if (coarse && first.type === 'kbm') { this.input.touchUsed = true; first = this.input.touch; }

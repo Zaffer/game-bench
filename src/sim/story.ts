@@ -294,6 +294,13 @@ export class Story {
     for (const q of w.players) { const c = q.pl!.char; if (c.skills.includes(id)) continue; c.skills.push(id); const i = c.slots.indexOf(null); if (i >= 0) c.slots[i] = id; w.emit({ t: 'learn', s: SKILL[id].name, s2: SKILL[id].text, slot: q.pl!.slot, o: id }); }
     w.sfx('levelup', p.x, p.y, 0.7);
   }
+  /** A relic this crew does not own yet (from the pool that is not tied to the story). */
+  giveRelic(tierBonus = 0): boolean {
+    const w = this.w; const pool = ['widow', 'bellfounder', 'sealawyer', 'drowned', 'lamplighter', 'brineheart', 'gullfeather'];
+    const owned = new Set<string>(); for (const p of w.players) { const c = p.pl!.char; for (const it of [c.gear.weapon, c.gear.coat, c.gear.hat, c.gear.charm1, c.gear.charm2, ...c.bag]) if (it && it.uniq) owned.add(it.uniq); }
+    const left = pool.filter((u) => !owned.has(u) && !w.flags['relic_' + u]); if (!left.length) return false;
+    const id = w.rng.pick(left); w.flags['relic_' + id] = 1; this.give(() => makeUnique(id, this.lootTier(4) + tierBonus)); return true;
+  }
   give(item: (c: Char) => ReturnType<typeof makeUnique>) { for (const q of this.w.players) { const it = item(q.pl!.char); q.pl!.char.bag.push(it); this.w.emit({ t: 'loot', x: q.x, y: q.y, s: it.name, a: it.rar, slot: q.pl!.slot, o: it }); } this.w.sfx('equip'); }
 
   use(o: Ent, p: Ent) {
@@ -319,6 +326,8 @@ export class Story {
         for (const q of w.players) { const d = dropLoot(w, 'gear', o.x, o.y + 0.6, tier, null, 1); d.owner = q.pl!.slot + 1; }
         dropLoot(w, 'brass', o.x, o.y + 0.5, 25 + tier * 6); dropLoot(w, 'pearl', o.x, o.y + 0.5, 1); w.giveXp(30, o.x, o.y);
         if (i === 0 && !c.skills.includes('grapple')) this.learn(p, 'grapple');
+        if (i === 5 || i === 7 || i === 12 || i === 'chest_stern2' || i === 'chest_cave') this.giveRelic();
+        if (i === 'deeps' && (f.deepsFloor ?? 1) % 3 === 0) this.giveRelic(1);
         if (i === 11 && !c.skills.includes('ink')) this.learn(p, 'ink');
         if (i === 'deeps') { for (const q of w.players) { const d = dropLoot(w, 'gear', o.x, o.y + 0.6, tier + 1, null, 2); d.owner = q.pl!.slot + 1; } }
         break;
@@ -470,7 +479,7 @@ export class Story {
       for (let i = 1; i < 11; i++) this.spawnSocket(w.zone, i);
     } else {
       w.emit({ t: 'banner', s: win ? 'SURGE BROKEN' : 'THE LANTERN FELL', s2: win ? 'The sea gives.' : 'The sea takes.' });
-      if (win) { const tier = this.lootTier(3) + Math.floor(s.level / 2); for (const p of w.players) for (let i = 0; i < 1 + Math.floor(s.level / 2); i++) { const d = dropLoot(w, 'gear', 56, 128.5, tier, null, i === 0 ? 2 : 1); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', 56, 128.5, 60 + s.level * 40); w.giveXp(100 + s.level * 60); w.flags.surgeBest = Math.max(w.flags.surgeBest ?? 0, s.level); }
+      if (win) { const tier = this.lootTier(3) + Math.floor(s.level / 2); for (const p of w.players) for (let i = 0; i < 1 + Math.floor(s.level / 2); i++) { const d = dropLoot(w, 'gear', 56, 128.5, tier, null, i === 0 ? 2 : 1); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', 56, 128.5, 60 + s.level * 40); w.giveXp(100 + s.level * 60); if (s.level >= 3 && s.level > (w.flags.surgeBest ?? 0)) this.giveRelic(1); w.flags.surgeBest = Math.max(w.flags.surgeBest ?? 0, s.level); }
     }
     w.sfx(win ? 'levelup' : 'down'); w.emit({ t: 'save' });
   }
@@ -502,6 +511,7 @@ export class Story {
       for (const p of w.players) { p.pl!.char.duel = Math.max(p.pl!.char.duel ?? 0, rank + 1); p.hp = p.maxHp; }
       w.emit({ t: 'banner', s: 'BOUT WON', s2: rank >= 4 ? 'Lowmark has no one left to send.' : 'The Ring nods. Someone harder steps up.' });
       const m = w.zone.markers.ring; const tier = this.lootTier(2) + Math.floor(rank / 2); for (const p of w.players) { const d = dropLoot(w, 'gear', m.x, m.y, tier, null, rank >= 3 ? 2 : 1); d.owner = p.pl!.slot + 1; }
+      if (rank >= 4) this.giveRelic(1);
     }
     w.emit({ t: 'save' });
   }
@@ -575,7 +585,7 @@ export class Story {
   }
   onKill(e: Ent, killer: Ent | null) {
     void killer; const w = this.w;
-    if (e.data?.bounty) { w.flags['bounty' + w.day] = 1; w.flags.bounties = (w.flags.bounties ?? 0) + 1; w.emit({ t: 'banner', s: 'BOUNTY TAKEN', s2: e.data.bounty + ' will trouble Lowmark no more.' }); const tier = this.lootTier(4) + 1; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x, e.y, tier, null, 2); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', e.x, e.y, 150 + this.enemyLevel() * 20); dropLoot(w, 'pearl', e.x, e.y, 2); w.giveXp(250); w.emit({ t: 'save' }); return; }
+    if (e.data?.bounty) { w.flags['bounty' + w.day] = 1; w.flags.bounties = (w.flags.bounties ?? 0) + 1; w.emit({ t: 'banner', s: 'BOUNTY TAKEN', s2: e.data.bounty + ' will trouble Lowmark no more.' }); const tier = this.lootTier(4) + 1; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x, e.y, tier, null, 2); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', e.x, e.y, 150 + this.enemyLevel() * 20); dropLoot(w, 'pearl', e.x, e.y, 2); w.giveXp(250); if ((w.flags.bounties ?? 0) % 2 === 1) this.giveRelic(1); w.emit({ t: 'save' }); return; }
     if (e.ai!.boss) this.bossDown(e.def);
     if (e.ai!.spawnTag && e.ai!.spawnTag !== 'surge' && w.zone.id !== 'overworld' && !w.ents.some((o) => o !== e && o.k === K.Enemy && o.alive && o.ai!.spawnTag === e.ai!.spawnTag)) w.flags['dead_' + e.ai!.spawnTag] = 1;
     if (!this.hints.shell && e.def === 'scuttler') { /* first crab down */ }

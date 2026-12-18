@@ -115,6 +115,7 @@ function meleeHit(w: World, e: Ent, m: Move) {
     if (st.flags.close) dmg *= 1 + 0.12 * Math.min(3, nearCount);
     if (st.flags.tidereader && pl.depth > 0.05) dmg *= 1.2;
     if (st.flags.momentum) dmg *= 1 + 0.03 * pl.killStreak;
+    if (st.flags.lamplighter && d < 5.5) dmg *= 1.15;
     if (st.flags.brineheart && e.hp < e.maxHp * 0.34) dmg *= 1.4;
     if (pl.buffs.bell > 0) dmg *= 1 + 0.1 * Math.min(5, pl.buffs.bellN || 0);
     if (pl.shanty > 0) dmg *= 1.25;
@@ -222,6 +223,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
     }
   }
   dmg *= 1 - st.armor;
+  dmg *= [0.6, 1, 1.35][w.flags.diff ?? 1] ?? 1;
   if (pl.buffs.barnacle > 0) dmg *= 0.5;
   if (pl.ps === PS.Charge && st.flags.unbowed) dmg *= 0.75;
   dmg = Math.max(1, dmg);

@@ -207,7 +207,7 @@ export class UI {
   }
   /** Re-render the open menu, preserving focus. */
   render() {
-    const m = this.menu; if (!m) return; const l = this.local(m.slot); if (!l && m.name !== 'settings' && m.name !== 'online') { this.close(true); return; }
+    const m = this.menu; if (!m) return; const l = this.local(m.slot); if (!l && m.name !== 'settings' && m.name !== 'online' && m.name !== 'controls') { this.close(true); return; }
     const sc = m.el.querySelector('.scroll'); const st = sc ? sc.scrollTop : 0;
     m.el.innerHTML = ''; const body = this.build(m.name, l); m.el.append(body);
     const fs = this.focusables(); fs.forEach((e, i) => { e.addEventListener('pointerenter', () => { if (this.menu && this.menu.focus !== i) this.setFocus(i, false); }); });
@@ -261,6 +261,8 @@ export class UI {
       case 'fish': return this.fishBody(l);
       case 'online': return this.onlineBody();
       case 'settings': return this.frame('SETTINGS', l, name, this.settingsTab(l));
+      case 'controls': { const rows: [string, string, string][] = [['Move', 'W A S D', 'Left stick'], ['Aim', 'Mouse', 'Right stick'], ['Strike (combo)', 'Left click / J', 'X'], ['Heavy (hold to charge)', 'Right click / K', 'Y'], ['Roll', 'Space / L', 'A'], ['Block · tap late to parry', 'Shift', 'LB'], ['Skills', '1 2 3 (or R F C)', 'RB · RT · LT'], ['Flask', 'Q', 'D-pad up'], ['Interact · hold to revive', 'E', 'B'], ['Sneak', 'Ctrl + move', 'Tilt gently'], ['Sea-bag / chart', 'Tab / M', 'Start / Back'], ['Pause', 'Esc', 'Start']];
+        return h('div.panel', { style: 'min-width:calc(var(--u)*260)' }, h('div.title', null, 'CONTROLS'), h('div.statgrid', { style: 'grid-template-columns:auto auto auto;font-size:calc(var(--u)*7);gap:calc(var(--u)*1.5) calc(var(--u)*8)' }, h('span.dim', null, ''), h('span.gold', null, 'KEYBOARD + MOUSE'), h('span.gold', null, 'CONTROLLER'), ...rows.flatMap(([a, b, c2]) => [h('span.dim', null, a), h('span', null, b), h('span', null, c2)])), h('div.sub', null, 'Touch: left thumb moves, buttons on the right. Any controller can join by pressing a button — up to four on one screen.'), this.btn('Back', () => { if (this.titleOpen) this.open('settings', 0); else { this.open('main', l?.slot ?? 0); this.menu!.tab = 5; this.render(); } })); }
     }
     return h('div.panel', null, 'Unknown menu ' + name, this.btn('Close', () => this.close()));
   }
@@ -350,9 +352,10 @@ export class UI {
     const tog = (key: string, label: string) => this.btn(`${label}: <span class="gold">${s[key] ? 'ON' : 'OFF'}</span>`, () => { s[key] = s[key] ? 0 : 1; g.applySettings(); this.render(); });
     const inGame = !this.titleOpen;
     return h('div.scroll', { style: 'max-height:calc(var(--u)*170)' }, h('div.col', null, rng('master', 'Master volume'), rng('music', 'Music'), rng('sfx', 'Sound effects'), rng('shake', 'Screen shake', 0.25), rng('flash', 'Screen flashes', 0.25),
+      this.btn(`Difficulty: <span class="gold">${['Gentle — for a relaxed evening', 'Standard', 'Harsh — for old salts'][s.diff ?? 1]}</span>`, () => { s.diff = ((s.diff ?? 1) + 1) % 3; g.applySettings(); this.render(); }),
       tog('guide', 'Guidance (objective + arrow)'), tog('rumble', 'Controller rumble'), tog('swap', 'Twin-stick triggers (RT attack, RB heavy)'), tog('fps', 'Show frame rate'),
       this.btn(`Zoom: <span class="gold">${['far', 'normal', 'near'][s.zoom + 1]}</span>`, () => { s.zoom = s.zoom >= 1 ? -1 : s.zoom + 1; g.applySettings(); this.render(); }), this.btn('Toggle fullscreen', () => g.toggleFullscreen()),
-      inGame ? this.btn('Controls', () => { this.hint(this.controlsText(l)); this.close(); }) : null, inGame ? this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }) : null, this.btn('Exit game', () => g.exitSite())));
+      this.btn('Controls', () => { this.open('controls', l?.slot ?? 0); }), inGame ? this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }) : null, this.btn('Exit game', () => g.exitSite())));
   }
   controlsText(l: Local | undefined) { const gl = glyphs(l?.dev); return `${k(gl.atk)} strike · ${k(gl.heavy)} hold: heavy · ${k(gl.dodge)} roll · ${k(gl.block)} block/parry · ${k(gl.s.join(' '))} skills · ${k(gl.flask)} flask · ${k(gl.use)} interact · ${k(gl.menu)} sea-bag`; }
   private crateTab(l: Local) {
