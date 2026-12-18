@@ -126,6 +126,20 @@ function brainTendril(w: World, e: Ent, dt: number) {
   if (ai.stT > 9) { e.hp = 0; e.alive = false; e.anim = 'die'; e.animT = 0; e.t = 0; setSt(e, AS.Dead); }
 }
 
+// ---------------------------------------------------------------- the Ring: a human duellist who rolls, blocks and punishes
+function brainDuelist(w: World, e: Ent, dt: number) {
+  const ai = e.ai!, def = ENEMIES.duelist; const d = e.data; if (d.roll === undefined) { d.roll = 0; d.rollCd = 1; d.rx = 0; d.ry = 0; }
+  d.rollCd -= dt;
+  if (d.roll > 0) { d.roll -= dt; e.anim = 'roll'; e.frame = Math.min(4, Math.floor((0.3 - d.roll) / 0.3 * 5)); w.move(e, d.rx * 11 * dt, d.ry * 11 * dt); e.invuln = 0.05; return; }
+  const t = w.get(ai.tgt);
+  if (t && t.pl && d.rollCd <= 0 && ai.st !== AS.Stagger && ai.st !== AS.Strike) {
+    const dx = e.x - t.x, dy = e.y - t.y; const dist = Math.hypot(dx, dy) || 1;
+    const danger = (t.pl.ps === PS.Charge && dist < 3.6) || (t.pl.ps === PS.Attack && t.pl.phase === 0 && t.pl.heavyHeld && dist < 3.4) || (ai.st === AS.Recover && ai.stT > 0.25 && dist < 2.4 && w.rng.chance(0.04 + ai.lvl * 0.004));
+    if (danger) { const side = w.rng.chance(0.5) ? 1 : -1; const back = t.pl.ps === PS.Charge ? 1 : 0.3; d.rx = (dx / dist) * back - (dy / dist) * side * (1 - back); d.ry = (dy / dist) * back + (dx / dist) * side * (1 - back); const l = Math.hypot(d.rx, d.ry) || 1; d.rx /= l; d.ry /= l; d.roll = 0.3; d.rollCd = 1.6 - Math.min(0.9, ai.lvl * 0.06); if (ai.st === AS.Windup || ai.st === AS.Recover) { setSt(e, AS.Chase); } w.sfx('dodge', e.x, e.y); w.emit({ t: 'dust', x: e.x, y: e.y, a: 4 }); return; }
+  }
+  fighter(w, e, dt, def, { superArmor: false, pickAtk: (w2, e2, reach) => (reach > 2.4 ? 1 : w2.rng.chance(0.25) ? 2 : w2.rng.chance(0.4) ? 1 : 0) });
+  if (!w.livingPlayers().length) { /* the bout ends in story.respawnAll */ }
+}
 export function registerBosses() {
 const B: Record<string, EnemyDef> = {
   captain: { name: 'The Captain', model: 'captain', team: TEAM.BLOOM, hp: 1500, r: 0.44, h: 2.0, mass: 60, speed: 3.3, poise: 150, xp: 220, sight: 14, stag: 2.4, hitSfx: 'hit_metal', boss: true, tokenW: 0, ring: 3.5, walkAnim: 'run',
@@ -141,6 +155,9 @@ const B: Record<string, EnemyDef> = {
     atks: [A({})], brain: brainUndertow, loot: { brass: [200, 260], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 6, card: 'undertow' },
   ut_arm: { name: 'Grasping arm', model: 'ut_arm', team: TEAM.BLOOM, hp: 85, r: 0.75, h: 2.8, mass: 999, speed: 0, poise: 9999, xp: 12, sight: 30, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0,
     atks: [A({})], brain: brainArm, loot: { brass: [0, 0], mats: [['glim', 0.3]], gear: 0 }, tier: 5 },
+  duelist: { name: 'Duellist', model: 'pl_cutlass', team: TEAM.WILD, hp: 520, r: 0.34, h: 1.7, mass: 4, speed: 4.6, poise: 70, xp: 60, sight: 30, stag: 1.6, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 3, walkAnim: 'run', pal: 8,
+    atks: [A({ range: 1.9, wind: 0.36, act: 0.1, rec: 0.42, dmg: 11, width: 1.15, lunge: 0.8, cd: 0.35, anim: 'a1', kb: 3 }), A({ range: 2.6, shape: 'line', width: 0.6, wind: 0.46, act: 0.12, rec: 0.6, dmg: 15, lunge: 2.0, cd: 0.6, anim: 'a3', kb: 5 }), A({ range: 2.1, wind: 0.7, act: 0.12, rec: 0.8, dmg: 22, width: 1.0, lunge: 0.9, cd: 0.8, anim: 'hv', heavy: true, kb: 6, sfx: 'swing_heavy' })],
+    brain: brainDuelist, loot: { brass: [30, 50], mats: [], gear: 0 }, tier: 3 },
   tendril: { name: 'Bloom tendrils', model: 'bloom_tendril', team: TEAM.BLOOM, hp: 30, r: 0.5, h: 1, mass: 999, speed: 0, poise: 999, xp: 2, sight: 5, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0,
     atks: [A({})], brain: brainTendril, loot: { brass: [0, 0], mats: [], gear: 0 }, tier: 5 },
 };

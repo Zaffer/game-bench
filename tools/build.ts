@@ -1,5 +1,6 @@
 // Build dist/: bake sprites → bundle → copy static assets → service worker with content hash.
 import { bakeAll } from './bake/main';
+import { makeIcons } from './icons';
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const ROOT = join(import.meta.dir, '..'); const DIST = join(ROOT, 'dist');
@@ -10,6 +11,7 @@ const dev = process.argv.includes('--dev');
 const res = await Bun.build({ entrypoints: [join(ROOT, 'src/main.ts')], outdir: DIST, naming: 'game.js', target: 'browser', format: 'esm', minify: !dev, sourcemap: dev ? 'inline' : 'none', define: { 'process.env.NODE_ENV': '"production"' } });
 if (!res.success) { for (const l of res.logs) console.error(l); process.exit(1); }
 for (const f of readdirSync(join(ROOT, 'static'))) copyFileSync(join(ROOT, 'static', f), join(DIST, f));
+makeIcons();
 mkdirSync(join(DIST, 'fonts'), { recursive: true });
 const fonts: [string, string][] = [['@fontsource/pixelify-sans/files/pixelify-sans-latin-400-normal.woff2', 'pixelify-400.woff2'], ['@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2', 'pixelify-700.woff2'], ['@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2', 'silkscreen-400.woff2']];
 for (const [src, dst] of fonts) copyFileSync(join(ROOT, 'node_modules', src), join(DIST, 'fonts', dst));

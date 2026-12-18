@@ -591,7 +591,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
       if (ai.t2 > 0) { dmg *= 0.15; armored = true; }
       else if (fromFront && !stag && ai.st !== AS.Recover && ai.st !== AS.Windup && ai.st !== AS.Strike && w.rng.chance(0.5)) { ai.t2 = 1.3; dmg *= 0.15; armored = true; }
     }
-    if (e.def === 'w_deck' && fromFront && !stag && !h.heavy && (ai.st === AS.Chase || ai.st === AS.Circle) && w.rng.chance(0.3)) { dmg *= 0.2; armored = true; e.anim = 'block'; }
+    if ((e.def === 'w_deck' || e.def === 'duelist') && fromFront && !stag && !h.heavy && (ai.st === AS.Chase || ai.st === AS.Circle) && w.rng.chance(0.3)) { dmg *= 0.2; armored = true; e.anim = 'block'; }
   }
   if (armored) { w.emit({ t: 'clank', x: e.x, y: e.y, z: e.h * 0.5, id: e.id }); w.sfx('hit_shell', e.x, e.y); }
   if (stag) dmg *= 1.5;

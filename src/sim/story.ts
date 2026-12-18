@@ -395,6 +395,8 @@ export class Story {
       return;
     }
     if (w.flags.surge) this.endSurge(false);
+    const du = w.ents.find((o) => o.def === 'duelist' && o.alive);
+    if (du) { du.remove = true; w.bossId = 0; const m = w.zone.markers.ring; for (const p of w.players) { respawn(w, p); p.x = p.px = m.x - 2 + p.pl!.slot * 0.7; p.y = p.py = m.y + 1; } w.emit({ t: 'banner', s: 'BOUT LOST', s2: 'The Ring is patient. Come back sharper.' }); return; }
     const ow = w.getZone('overworld'); const mk = ow.markers[this.respawnAt] ?? ow.markers.beacon0;
     for (const p of w.players) respawn(w, p);
     if (w.flags.deepsFloor) w.flags.deepsFloor = 0;
@@ -485,6 +487,12 @@ export class Story {
       this.learn(w.players[0], 'ward'); this.learn(w.players[0], 'coil'); this.give(() => makeUnique('stormglass', this.lootTier(3))); w.giveXp(120); this.afterLead();
     }
     if (def === 'oldglim') { f.dead_oldglim = 1; this.learn(w.players[0], 'barnacle'); }
+    if (def === 'duelist') {
+      const e = w.ents.find((o) => o.def === 'duelist'); const rank = e?.data.rank ?? 0;
+      for (const p of w.players) { p.pl!.char.duel = Math.max(p.pl!.char.duel ?? 0, rank + 1); p.hp = p.maxHp; }
+      w.emit({ t: 'banner', s: 'BOUT WON', s2: rank >= 4 ? 'Lowmark has no one left to send.' : 'The Ring nods. Someone harder steps up.' });
+      const m = w.zone.markers.ring; const tier = this.lootTier(2) + Math.floor(rank / 2); for (const p of w.players) { const d = dropLoot(w, 'gear', m.x, m.y, tier, null, rank >= 3 ? 2 : 1); d.owner = p.pl!.slot + 1; }
+    }
     w.emit({ t: 'save' });
   }
   finish(ending: number) {
@@ -519,6 +527,8 @@ export class Story {
     } else if (this.stage === 'surge' && !this.surge && this.sceneT > 0) { this.sceneT -= dt; if (this.sceneT <= 0) this.startSurge(1, true); }
     // leaving the wreck without kneeling by the cook still moves the story on
     if (this.stage === 'wake' && dist(lead.x, lead.y, POI.wreck[0], POI.wreck[1]) > 16) { this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }
+    // a friendly bout ends when someone falls
+    if (f.duel && (w.tick % 20) === 0) { const down = w.players.find((p) => p.pl!.ps === PS.Down); if (down) { f.duel = 0; const win = w.players.find((p) => p !== down && p.pl!.ps !== PS.Down); for (const p of w.players) { if (p.pl!.ps === PS.Down) { p.pl!.ps = PS.Free; p.pl!.psT = 0; } p.hp = p.maxHp; p.invuln = 2; } w.emit({ t: 'banner', s: 'BOUT OVER', s2: win ? `${win.pl!.char.name} takes it.` : '' }); w.sfx('levelup'); } }
     // tide bell
     const p = w.phase();
     if (!w.timeFrozen && w.zone.id === 'overworld') {

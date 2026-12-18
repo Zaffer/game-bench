@@ -1,0 +1,79 @@
+# WRECKLIGHT — instructions for AI agents
+
+WRECKLIGHT is a real-time isometric action RPG. You (an agent) can play it three ways, from easiest to most hands-on. Everything is exposed on `window.wrecklight` once `wrecklight.ready === true`.
+
+**How you know the main story is finished** (any of these):
+- `wrecklight.storyComplete === true` and `wrecklight.state().storyComplete === true`
+- `document.title` becomes `WRECKLIGHT — CHAPTER ONE COMPLETE`, `<body data-story-complete="1">`
+- the console logs `[wrecklight] MAIN STORY COMPLETE — ending N (...)`
+- the screen shows an epilogue ending with **CHAPTER ONE COMPLETE** (element `#chapter-complete`)
+
+After that the game continues in its endgame (the Deeps, storm surges, the Ring, tide ranks).
+
+## 0. Loading
+Open `index.html` (any static server). Useful URL flags:
+- `?agent=1` — starts a new game immediately and **pauses the simulation whenever no command is running**, so you can think for as long as you like between actions.
+- `?autostart=1` — skip the title screen (real-time, not paused). Add `&continue=1` to load the save instead of starting fresh.
+- `?autostart=1&autoplay=1` — the built-in bot plays the whole story by itself (watch it, or use it to get unstuck).
+- `?nosw=1` — do not register the service worker.
+
+## 1. Let the bot play (zero effort)
+```js
+wrecklight.start();            // from the title screen (not needed with ?agent=1 / ?autostart=1)
+wrecklight.autoplay(true);     // the built-in bot plays; wrecklight.autoplay(false) to take over
+wrecklight.speed(4);           // optional: simulation speed 0.1–8×
+// poll: wrecklight.state().storyComplete   (about 10–15 minutes of game time for the bot)
+```
+
+## 2. High-level commands (recommended for agents)
+Every command returns a **Promise** that resolves with the new `state()` when it finishes or times out. In `?agent=1` mode the game is paused between commands.
+```js
+await wrecklight.command('objective', 20)   // follow the current story objective for up to 20 s (walks, fights, interacts); resolves early on a stage or zone change
+await wrecklight.command('goto', x, y, 20)  // walk to world coordinates in the current zone (paths around obstacles), up to 20 s
+await wrecklight.command('fight', 12)       // fight whatever is nearby until calm or 12 s
+await wrecklight.command('interact', 2.5)   // hold the interact button (light beacons, open chests, doors, rest, pick up crates)
+await wrecklight.command('talk', 'tally')   // talk to a person by id/name when within 3 units (tally, brannock, pip, hale, ansel, ferry, cook)
+await wrecklight.command('rest')            // rest at a bed / lit beacon you are standing at (skips to the next low tide, heals)
+await wrecklight.command('wait', 1)         // let time pass
+wrecklight.command('manage')                // auto-equip the best gear, choose knacks, fill skill slots
+```
+A simple loop that finishes the story: `while (!wrecklight.state().storyComplete) await wrecklight.command('objective', 30);` (call `wrecklight.command('manage')` now and then).
+
+Menu actions without touching the UI (synchronous):
+```js
+wrecklight.menu('knack', 0|1|2)      // choose a level-up knack (see state().player.knackOffer)
+wrecklight.menu('equip', itemId)     // equip a bag item (ids in state().player.bag)
+wrecklight.menu('slot', 0|1|2, skillId)
+wrecklight.menu('crates')            // at Tally: open carried salvage crates
+wrecklight.menu('shop') / wrecklight.menu('buy', id) / wrecklight.menu('sell', id) / wrecklight.menu('sellJunk')
+wrecklight.menu('upgrade', itemId)   // at Brannock
+wrecklight.menu('cook', 'chowder'|'kalepie'|'glimjam'|'grill')
+wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry')
+wrecklight.menu('build', socketIndex, kind) / wrecklight.menu('plant', plotIndex, 'a'|'b'|'c') / wrecklight.menu('ferry', 'beacon0'..'beacon5')
+wrecklight.menu('stormbell', level) / wrecklight.menu('duel', rank) / wrecklight.menu('close')
+```
+
+## 3. Low-level control (play it yourself)
+```js
+await wrecklight.step(seconds, {
+  move: [sx, sy],        // screen-space direction, e.g. [1,0] = right, [0,-1] = up   (or moveWorld: [dx, dy] in world axes)
+  aimAt: [x, y],         // aim at a world position
+  attack: true,          // light attacks (repeats while free)
+  heavy: 'hold',         // charge a heavy attack; release by calling step again without it
+  dodge: true, block: 'hold', use: 'hold', flask: true, skill: 1|2|3
+})
+```
+`step` runs the simulation for `seconds` (max 30) with those inputs, then pauses (in agent mode) and resolves with `state()`.
+Real keyboard/mouse also work: **WASD** move, **mouse** aim, **LMB / J** strike, **RMB / K** heavy (hold), **Space / L** roll, **Shift** block (tap just before a hit = parry), **E / Enter** interact, **Q** flask, **1 2 3** skills, **Tab** sea-bag (gear, knacks, skills, journal, chart, settings), **M** chart, **Esc** pause. Gamepad: left stick move, right stick aim, X strike, Y heavy, A roll, B interact, LB block, RB/RT/LT skills, D-pad up flask, Start menu.
+
+## 4. Reading the game
+- `wrecklight.state()` → JSON: `storyComplete`, `stage`, `zone`, tide info, `objectives` (text + target `zone/x/y`), `player` (position, hp, flask, level, prompt, bag, skills, knackOffer…), `nearby` (enemies with their AI state, people, objects with their action, loot), `exits`.
+- `wrecklight.describe()` → the same as a short plain-text briefing.
+- World coordinates: +x is screen right-down, +y is screen left-down (isometric). 1 unit ≈ 1 m; you run ≈ 5.6 units/s.
+
+## 5. What to know to play well
+- **The tide is the clock.** By day the sea is out and the flats are walkable. When the bell tolls the flood comes in over about a minute: wading slows you, deep water sweeps you back to your last lit beacon and you drop carried crates. Rest at a bed or a lit beacon to skip to the next ebb. `state().secondsToTurn` tells you how long you have.
+- **Story stages**: `wake` (kneel by the cook at the wreck) → `strand` (walk west, light the cairn beacon, reach Lowmark's gate) → `surge` (defend the gate lantern for three waves) → `town` (look at the wall of ship name-boards by the tavern) → `leads` (three investigations in any order: the stern in the Boneyard NE, the singing nests + sinkhole SE, the sea-cave under the lighthouse N; after two of them, **rest** to trigger the Long Ebb) → `ebb` (talk to Ansel at the gate, walk east into the Trench, beat the Undertow) → `choice` (interact with one of three objects to choose an ending) → `end`.
+- **Combat**: enemies flash red before striking — roll through it. Crabs are armoured in front: hit them from behind or charge a heavy to flip them. Staggered (yellow) enemies take +50%. Wet enemies take more shock; fire burns oil; flares and lanterns lure the Bloom (the glowing diving-suit enemies). Drink the flask (3 charges, refilled by resting) when low.
+- **Town (Lowmark)**: Tally (free Oil Flask skill, your first real weapon, opens salvage crates, shop), Brannock (free Ballista skill after the surge, tempers gear), Pip (a pet, then a net), the bed (rest), the pot (cook), the card table (Tidelines), the notice board and storm bell (endgame).
+- `wrecklight.debug` holds cheats for testing only (`god()`, `tp(x,y)`, `zone(id,x,y)`, `time(phase)`).
