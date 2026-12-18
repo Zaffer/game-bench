@@ -259,7 +259,7 @@ export class Bot {
       case 'upgrade': { const it = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag].find((x) => x && x.id === a[0]) ?? c.gear.weapon; return A.upgrade(w, e, it!); }
       case 'cook': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish');
       case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': return A.ferryTo(w, e, a[0]);
-      case 'stormbell': return A.stormBell(w, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
+      case 'stormbell': return A.stormBell(w, e, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
       case 'close': g.ui.close(true); return this.state();
     }
     return { error: 'unknown menu action ' + action };

@@ -66,8 +66,9 @@ export class World {
   /** couch co-op leash in world-pixel space (set by the presenter) */
   leash: { x0: number; x1: number; y0: number; y1: number } | null = null;
 
-  constructor(seed = 977) {
-    this.rng = new RNG(seed);
+  replica = false;
+  constructor(seed = 977, replica = false) {
+    this.rng = new RNG(seed); this.replica = replica;
     this.story = new Story(this);
     this.setZone('overworld');
   }
@@ -79,6 +80,7 @@ export class World {
     return z;
   }
   setZone(id: string, x?: number, y?: number) {
+    if (this.replica) { this.ents = []; this.byId.clear(); this.players = []; if (id === 'deeps') this.zones.delete('deeps'); this.zone = this.getZone(id); this.emit({ t: 'zone', s: id }); return; }
     // drop non-player entities of the old zone
     for (const e of this.ents) if (e.k !== K.Player && !(e.k === K.Pet)) { e.remove = true; this.byId.delete(e.id); }
     this.ents = this.ents.filter((e) => !e.remove);

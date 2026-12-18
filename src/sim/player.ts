@@ -5,6 +5,7 @@ import { clamp, angDiff, TAU, approach } from './util';
 import { type Char, type Move, WEAPONS, computeStats, xpFor, MAX_LEVEL, draftKnacks, KNACK } from './items';
 import { spawnProj, interact, findInteract, spawnArea } from './objs';
 import { castSkill, skillUpdate } from './skills';
+import { fishTick, fishStop } from './actions';
 
 const RUN = 5.6;
 const BUF = 0.17;
@@ -428,10 +429,14 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       if (pl.channelT >= pl.channelNeed) { pl.channelT = 0; setPS(e, PS.Free); interact(w, e, tgt, true); }
       break;
     }
-    case PS.Fish: case PS.Sit: {
-      e.anim = 'idle'; e.animT += dt; e.frame = -1;
+    case PS.Fish: {
+      e.anim = 'cast'; e.frame = pl.fish?.st === 'bite' ? 2 : 1;
+      const press = !!(inp.pressed & (BTN.USE | BTN.ATK)) || !!(pl as any).fishPress; (pl as any).fishPress = false;
+      const r = fishTick(w, e, dt, press); if (r) w.emit({ t: 'fish', s: r, slot: pl.slot, id: e.id });
+      if ((inp.pressed & BTN.DODGE) || ml > 0.5) { fishStop(e); w.emit({ t: 'fish', s: 'stop', slot: pl.slot, id: e.id }); }
       break;
     }
+    case PS.Sit: { e.anim = 'idle'; e.animT += dt; e.frame = -1; break; }
   }
   // velocity → movement
   if (pl.ps !== PS.Washed) {

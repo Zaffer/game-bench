@@ -51,7 +51,13 @@ class Game implements GameApi {
     this.applySettings();
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.renderer.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => location.reload());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.suspend(); this.saveNow(); } else { audio.resume(); this.last = performance.now(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.net.role !== 'host') audio.suspend(); this.saveNow(); } else { audio.resume(); this.last = performance.now(); } });
+    // a hosting tab that loses focus must keep the world running for its guests: tick from a worker (not throttled)
+    try {
+      const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));
+      let lastBg = performance.now();
+      wk.onmessage = () => { const now = performance.now(); const dt = Math.min(0.1, (now - lastBg) / 1000); lastBg = now; if (!document.hidden || this.net.role !== 'host' || this.state !== 'play' || !this.net.peers.size) return; this.input.poll(now / 1000); this.acc += dt; let n = 0; while (this.acc >= DT && n < 8) { this.stepOnce(); this.acc -= DT; n++; } if (n === 8) this.acc = 0; this.net.update(dt); };
+    } catch { /* no worker: hosting simply needs the tab visible */ }
     addEventListener('beforeunload', () => this.saveNow());
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     this.toTitle();
@@ -129,7 +135,7 @@ class Game implements GameApi {
       localStorage.setItem(KEY, JSON.stringify(d));
     } catch (e) { console.warn('[wrecklight] save failed', e); }
   }
-  act(name: string, slot: number, ...args: any[]) { const l = this.locals.find((x) => x.slot === slot); if (!l) return; return (Actions as any)[name](this.world, l.ent, ...args); }
+  act(name: string, slot: number, ...args: any[]) { const l = this.locals.find((x) => x.slot === slot); if (!l) return; if (this.net.role === 'client') { this.net.sendAct(name, args); return undefined; } return (Actions as any)[name](this.world, l.ent, ...args); }
   hostOnline() { this.net.host(); } joinOnline(code: string) { this.net.join(code); } leaveOnline() { this.net.leave(); }
   openCards(slot: number) { const l = this.locals.find((x) => x.slot === slot) ?? this.locals[0]; if (!l) return; this.cardsOpen = true; openCardGame(this, l, () => { this.cardsOpen = false; this.saveNow(); }); }
 
@@ -142,20 +148,22 @@ class Game implements GameApi {
     this.devices();
     const w = this.world;
     const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause;
-    if (this.state === 'play' && !blocked) {
+    if (this.state === 'play' && this.net.role === 'client') { this.playtime += dt; this.acc = 0; }
+    else if (this.state === 'play' && !blocked) {
       this.acc += dt * this.timeScale; let n = 0;
       while (this.acc >= DT && n < 6) { this.stepOnce(); this.acc -= DT; n++; }
       if (n === 6) this.acc = 0;
       this.playtime += dt;
     } else if (this.state === 'title') { this.acc += dt; while (this.acc >= DT) { w.step(this.inputs); w.events.length = 0; this.acc -= DT; } for (const d of inp.devices()) { d.pressedLatch = 0; d.releasedLatch = 0; } }
     else { for (const l of this.locals) { l.dev.pressedLatch = 0; l.dev.releasedLatch = 0; } this.acc = 0; }
-    const alpha = this.state === 'play' && !blocked ? this.acc / DT : 1;
+    this.net.update(dt);
+    if (this.state === 'play' && this.net.role === 'client' && this.world.events.length) { const evs = this.world.events.splice(0); for (const ev of evs) { this.view.handle(ev, this.world); this.ui.onEvent(ev); } }
+    const alpha = this.state === 'play' && !blocked && this.net.role !== 'client' ? this.acc / DT : 1;
     this.view.draw(w, alpha, dt, this.locals.map((l) => l.ent));
     this.ui.update(dt, this.fpsText);
     this.touch.update();
     if (this.state === 'play') { this.direct(dt); this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 40; this.saveNow(); } }
     else if (this.state === 'title' && (this.frame % 30) === 0) { audio.setMood('title'); audio.setAmbience({ sea: 0.8, wind: 0.4, night: 1, indoor: false }); }
-    this.net.update(dt);
   }
   private stepOnce() {
     const w = this.world; const inp = this.input;
@@ -165,8 +173,6 @@ class Game implements GameApi {
       const i = inp.build(l.dev, l.ent, this.view, this.inBuf[l.slot]);
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
       if (menuOpen) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
-      // fishing input is handled here
-      const pl = l.ent.pl!; if (pl.ps === PS.Fish) { const press = !!(i.pressed & (BTN.USE | BTN.ATK)) || !!(pl as any).fishPress; (pl as any).fishPress = false; const r = Actions.fishTick(w, l.ent, DT, press); if (r && this.ui.menu?.name === 'fish') this.ui.render(); if (r === 'bite') inp.rumble(l.dev, 0.8, 0.8, 160); if ((i.pressed & BTN.DODGE) || Math.hypot(i.mx, i.my) > 0.5) { if (this.ui.menu?.name === 'fish') this.ui.close(true); Actions.fishStop(l.ent); } i.pressed = 0; }
       this.inputs[l.slot] = i;
     }
     this.net.preStep(this.inputs);
@@ -212,6 +218,7 @@ class Game implements GameApi {
       case 'charged': rum(ev.slot, 0.3, 0.6, 80); audio.play('ui_ok', { vol: 0.5, pitch: 1.5 }); break;
       case 'boss': rum(undefined, 1, 1, 500); break;
       case 'save': this.saveNow(); break;
+      case 'fish': { const l = this.locals.find((x) => x.slot === ev.slot); if (!l) break; if (ev.s === 'stop') { if (this.ui.menu?.name === 'fish') this.ui.close(true); } else if (this.ui.menu?.name === 'fish') this.ui.render(); if (ev.s === 'bite') this.input.rumble(l.dev, 0.8, 0.8, 160); break; }
       case 'complete': this.announceComplete(ev.a ?? 0); break;
       case 'journal': case 'banner': break;
       case 'swept': audio.play('splash'); audio.play('tide_turn'); break;

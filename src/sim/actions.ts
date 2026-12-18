@@ -125,5 +125,16 @@ export function startDuel(w: World, rank: number) {
   for (const p of w.players) { p.x = m.x - 2.5 + (p.pl!.slot >> 1) * 0.8; p.y = m.y + (p.pl!.slot % 2) * 0.8; p.px = p.x; p.py = p.y; }
   w.emit({ t: 'banner', s: 'THE RING', s2: ['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'][Math.min(4, rank)] });
 }
-export function stormBell(w: World, level: number) { if (!w.story.complete || w.flags.surge) return false; w.story.startSurge(level, false); return true; }
+export function stormBell(w: World, _p: Ent, level: number) { if (!w.story.complete || w.flags.surge) return false; w.story.startSurge(level, false); return true; }
 void DAY_LEN;
+
+// ---- wrappers with JSON-only arguments (so every menu action can travel over the network)
+import { chooseKnack as _chooseKnack } from './player';
+export function chooseKnack(w: World, p: Ent, i: number) { return _chooseKnack(w, p, i); }
+export function upgradeId(w: World, p: Ent, id: number) { const c = p.pl!.char; const it = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag].find((x) => x && x.id === id); return it ? upgrade(w, p, it) : false; }
+export function startDuelP(w: World, _p: Ent, rank: number) { startDuel(w, rank); }
+export function setDuel(w: World, _p: Ent, on: number) { w.flags.duel = on ? 1 : 0; }
+export function setRank(w: World, _p: Ent, r: number) { if (!w.story.complete) return; w.flags.rank = Math.max(0, Math.min(6, r)); w.story.onDawn(); }
+export function fishStopP(_w: World, p: Ent) { fishStop(p); }
+export function fishPress(_w: World, p: Ent) { (p.pl as any).fishPress = true; }
+export function cardResult(_w: World, p: Ent, wins: number, brass: number, tl: any, cards: string[]) { const c = p.pl!.char; c.cardWins = wins; c.brass = Math.max(0, brass); (c as any).tl = tl; if (Array.isArray(cards)) c.cards = cards; }
