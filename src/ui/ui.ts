@@ -9,6 +9,7 @@ import * as A from '../sim/actions';
 import { chooseKnack } from '../sim/player';
 import { projX, projY, clamp } from '../sim/util';
 import { POI, T } from '../sim/map';
+import { spriteEl } from '../render/icons';
 
 type Child = Node | string | null | undefined | false;
 export function h(sel: string, props: Record<string, any> | null = null, ...kids: Child[]): HTMLElement {
@@ -262,7 +263,7 @@ export class UI {
   private matsLine(c: Char) { return h('div.sub', { style: 'font-size:calc(var(--u)*6.5)' }, `${c.brass}◈  ` + Object.keys(MATS).filter((k2) => c.mats[k2] > 0).map((k2) => `${MATS[k2]} ${c.mats[k2]}`).join(' · ')); }
   private itemCell(it: Item | null, onclick: () => void, onfocus: (() => void) | null, equipped = false, alt?: () => void) {
     const el = h('div.cell.f' + (it ? '.r' + it.rar : ''), { onclick });
-    if (it) { el.append(h('span.c' + it.rar, null, ICON[it.base] ?? '?')); if (it.isNew) el.append(h('span.new', null, '!')); if (it.ups) el.append(h('span.up', null, '+' + it.ups)); el.append(h('span.tierb', null, equipped ? 'E' : String(it.tier))); }
+    if (it) { const ic = spriteEl('icon_' + it.base, 'idle', 0, 0, 0, it.wc ? 0.62 : 0.5); if (ic.width > 1) el.append(ic); else el.append(h('span.c' + it.rar, null, ICON[it.base] ?? '?')); if (it.isNew) el.append(h('span.new', null, '!')); if (it.ups) el.append(h('span.up', null, '+' + it.ups)); el.append(h('span.tierb', null, equipped ? 'E' : String(it.tier))); }
     if (onfocus) (el as any).onfocusItem = onfocus; if (alt) (el as any).onalt = alt; return el;
   }
   private itemLines(it: Item | null, cmp?: Item | null): Child[] {
@@ -319,7 +320,7 @@ export class UI {
       const t = z.type[y * N + x]; if (!t) continue; const e = z.elev[y * N + x]; const [X, Y] = px(x, y);
       ctx.fillStyle = !z.interior && e < w.tide ? (w.tide - e > 0.5 ? '#274a6e' : '#4a86a0') : col[t] ?? '#888'; ctx.fillRect(X - S, Y, S * 2, S);
     }
-    const mark = (x: number, y: number, c2: string, r = 3, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#05080f'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '10px Silk, monospace'; ctx.fillStyle = '#05080f'; ctx.fillText(label, X + r + 4, Y + 5); ctx.fillStyle = '#e8dcc0'; ctx.fillText(label, X + r + 3, Y + 4); } };
+    const mark = (x: number, y: number, c2: string, r = 4, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#05080f'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '16px Silk, monospace'; ctx.fillStyle = '#05080f'; ctx.fillText(label.toUpperCase(), X + r + 5, Y + 7); ctx.fillText(label.toUpperCase(), X + r + 3, Y + 7); ctx.fillStyle = '#fff3d0'; ctx.fillText(label.toUpperCase(), X + r + 4, Y + 6); } };
     if (ow) {
       const seen = (x: number, y: number) => g.explored[(Math.floor(y) >> 2) * 64 + (Math.floor(x) >> 2)];
       mark(POI.town[0], POI.town[1], '#f2c14e', 4, 'LOWMARK');

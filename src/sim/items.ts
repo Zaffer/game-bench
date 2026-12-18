@@ -124,7 +124,7 @@ export const UNIQUE: Record<string, UniqueDef> = {}; UNIQUES.forEach((u) => (UNI
 const BASE_NAMES: Record<string, string[]> = {
   gaff: ['Boat-hook', 'Gaff', 'Flensing Pole', 'Whaler\'s Lance'], cutlass: ['Rusty Cutlass', 'Cutlass', 'Hanger', 'Officer\'s Sabre'],
   maul: ['Kedge', 'Anchor', 'Grapnel', 'Best Bower'], gun: ['Bolt-thrower', 'Harpoon Gun', 'Swivel Gun', 'Greener Gun'],
-  coat: ['Oilskin', 'Pea Coat', 'Sealskin Coat', 'Diver\'s Canvas'], hat: ['Sou\'wester', 'Watch Cap', 'Brass Brim', 'Storm Hood'], charm: ['Knotted Charm', 'Scrimshaw', 'Sea-glass Fob', 'Pearl'],
+  coat: ['Oilskin', 'Pea Coat', 'Sealskin Coat', 'Diver\'s Canvas'], hat: ['Sou\'wester', 'Watch Cap', 'Brass Brim', 'Storm Hood'], charm: ['Knotted Charm', 'Scrimshaw', 'Sea-glass Fob', 'Black-pearl Fob'],
 };
 const PREFIX: Record<string, string> = { dmg: 'Keen', aspd: 'Quick', crit: 'Lucky', critm: 'Cruel', hp: 'Stout', stam: 'Tireless', regen: 'Fresh', speed: 'Fleet', armor: 'Tarred', cdr: 'Clever', lok: 'Thirsty', burn: 'Smouldering', shock: 'Crackling', wet: 'Tidal', back: 'Sly', poise: 'Heavy', thorns: 'Barnacled', brass: 'Greedy', pet: 'Kindly', turret: 'Rigged', flask: 'Brimming', haul: 'Roomy' };
 

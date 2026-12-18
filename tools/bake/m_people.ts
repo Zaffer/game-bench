@@ -51,3 +51,16 @@ for (const [name, d] of Object.entries(WEARERS)) {
     },
   });
 }
+
+// ---- item icons (shown in the sea-bag): baked at 2x so they stay crisp when scaled down by half
+import { prop } from './registry';
+import { drawWeapon } from './humanoid';
+import { mat, mRotX, mRotY, mRotZ, mTrans } from './sdf';
+const D2 = Math.PI / 180;
+for (const w of ['gaff', 'cutlass', 'maul', 'gun'] as Weapon[]) prop('icon_' + w, 80, 80, (s) => { s.push(mTrans(0, 0, 0.9), mRotZ(-45 * D2), mRotY(-42 * D2), mRotX(90 * D2), mTrans(w === 'cutlass' ? -0.7 : -0.5, 0, 0)); s.push(mTrans(0, 0, 0)); (s as any).m; drawWeapon(s, w); s.pop(2); }, { ay: 62 });
+{
+  const oil = mat('oilskin'), oilD = mat('oilskin', { bias: -1 }), brass = mat('brass', { spec: 1 }), rope = mat('rope'), glass = mat('glass', { spec: 1 }), bone = mat('bone');
+  prop('icon_coat', 80, 80, (s) => { s.push(mRotZ(40 * D2)); s.group(0.08); s.ellipsoid(0, 0, 0.72, 0.2, 0.3, 0.3, oil); s.cone(0, 0, 0.1, 0, 0, 0.62, 0.38, 0.22, oil); s.endGroup(); s.roundCone(0, 0.3, 0.9, 0.05, 0.52, 0.42, 0.12, 0.09, oilD); s.roundCone(0, -0.3, 0.9, 0.05, -0.52, 0.42, 0.12, 0.09, oilD); s.sphere(0.2, 0, 0.75, 0.035, brass); s.sphere(0.24, 0, 0.55, 0.035, brass); s.sphere(0.28, 0, 0.35, 0.035, brass); s.pop(); }, { ay: 62 });
+  prop('icon_hat', 80, 80, (s) => { s.push(mRotZ(30 * D2), mTrans(0, 0, 0.3)); s.group(0.06); s.ellipsoid(0, 0, 0.3, 0.36, 0.36, 0.3, oil); s.ellipsoid(-0.16, 0, 0.12, 0.62, 0.52, 0.07, oil, mRotY(-10 * D2)); s.endGroup(); s.torus(0, 0, 0.2, 0.35, 0.035, oilD); s.pop(); }, { ay: 62 });
+  prop('icon_charm', 80, 80, (s) => { s.push(mTrans(0, 0, 0.55), mRotZ(40 * D2)); s.torus(0, 0, 0.42, 0.2, 0.03, rope, mRotX(90 * D2)); s.sphere(0, 0, 0.1, 0.2, glass); s.torus(0, 0, 0.1, 0.2, 0.035, brass, mRotX(90 * D2)); s.sphere(0.12, 0, 0.2, 0.05, bone); s.pop(); }, { ay: 62 });
+}

@@ -153,7 +153,8 @@ export class Renderer {
   resize(devW: number, devH: number) {
     const c = this.canvas;
     if (c.width !== devW || c.height !== devH) { c.width = devW; c.height = devH; }
-    let s = Math.max(1, Math.round(devH / 285) + this.zoomBias);
+    let s = 1, bd = 1e9; for (let k = 1; k <= 12; k++) { const d = Math.abs(devH / k - 272); if (d < bd) { bd = d; s = k; } }
+    s = Math.max(1, s + this.zoomBias);
     while (s > 1 && devW / s < 400) s--;
     s = Math.max(1, s);
     this.scale = s; this.vw = Math.ceil(devW / s); this.vh = Math.ceil(devH / s);
