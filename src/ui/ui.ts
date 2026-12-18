@@ -81,7 +81,7 @@ export class UI {
     // hints queue
     if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu) { const t = this.hintQ.shift()!; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
-    if (!this.menu && !this.titleOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
+    if (!this.menu && !this.titleOpen && !this.epiOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
   private updHud(hd: HudEls, l: Local) {

@@ -47,7 +47,9 @@ class Game implements GameApi {
     try { await Promise.all([(document as any).fonts.load('16px Pix'), (document as any).fonts.load('16px Silk')]); } catch { /* fine */ }
     this.view = new View(this.renderer); this.input = new InputSys(document.body); this.ui = new UI(this);
     this.touch = new TouchPad(this.input, this.ui.root, this); this.net = new Net(this); this.bot = new Bot(this);
-    this.input.onAnyGesture = () => { audio.unlock(); };
+    let wake: any = null; const lock = () => { if (wake || !(navigator as any).wakeLock || document.hidden) return; (navigator as any).wakeLock.request('screen').then((l: any) => { wake = l; l.addEventListener?.('release', () => { wake = null; }); }).catch(() => {}); };
+    this.input.onAnyGesture = () => { audio.unlock(); lock(); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); });
     this.applySettings();
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.renderer.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => location.reload());
