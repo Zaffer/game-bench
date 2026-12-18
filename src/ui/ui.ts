@@ -317,7 +317,8 @@ export class UI {
     return h('div.scroll', { style: 'max-height:calc(var(--u)*170);max-width:calc(var(--u)*330)' }, h('div.col', null, ...j.map((e) => h('div', null, h('div.' + (e.done ? 'dim' : 'gold'), { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, (e.done ? '✓ ' : '◆ ') + e.title), ...e.lines.map((ln) => h('div', { style: 'padding-left:calc(var(--u)*5)' }, ln)))), h('div.sep'),
       h('div.gold', { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, `WHAT COMES UP WITH THE TIDE · ${seen.length}/${B.length}`),
       ...seen.map((b) => { const src = spriteCanvas(b[1], 'idle', 1, 0); const ic = spriteEl(b[1], 'idle', 1, 0, 0, Math.min(0.7, 16 / Math.max(src.height, src.width * 0.7, 8))); return h('div.row', { style: 'align-items:center' }, h('div', { style: 'width:calc(var(--u)*30);display:flex;justify-content:center' }, ic), h('div.grow', null, h('span.teal', null, b[2] + ' '), h('span.dim', null, '— ' + b[3]))); }),
-      seen.length < B.length ? h('div.sub', null, 'The first of each kind you bring down is sketched here.') : null, h('div.sep'),
+      seen.length < B.length ? h('div.sub', null, 'The first of each kind you bring down is sketched here.') : null,
+      h('div.sub', null, 'Gilded ones are old and cursed: embers mean it bursts when it dies, sparks call lightning, red ones rush, green ones feed on you.'), h('div.sep'),
       h('div.sub', null, `Foes felled ${c.kills} · Fish landed ${c.fish} · Day ${this.g.world.day} · ${Math.floor(this.g.playtime / 60)} min played`)));
   }
   private chartTab(l: Local) {

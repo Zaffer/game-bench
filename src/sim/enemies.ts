@@ -53,7 +53,7 @@ export function steer(w: World, e: Ent, tx: number, ty: number, avoidWater = tru
 }
 
 function go(w: World, e: Ent, speed: number, dt: number, faceMove = true) {
-  const ai = e.ai!; const sp = speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0 : 1) * (ai.t3 > 0 ? 1.25 : 1);
+  const ai = e.ai!; const sp = speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0 : 1) * (ai.t3 > 0 ? 1.25 : 1) * (e.s === 'frenzied' ? 1.3 : 1);
   e.vx = ai.dirX * sp; e.vy = ai.dirY * sp;
   w.move(e, e.vx * dt, e.vy * dt);
   if (faceMove && sp > 0.1) e.face = turnToward(e.face, Math.atan2(ai.dirY, ai.dirX), 10 * dt);
@@ -216,7 +216,7 @@ function strike(w: World, e: Ent, def: EnemyDef, a: Atk, dirX: number, dirY: num
     const h: Hit = { dmg: a.dmg * lvlMul * (ai.elite ? 1.3 : 1) * (ai.t3 > 0 ? 1.2 : 1) * (t.k === K.Enemy ? 2.5 : 1), kb: a.kb ?? 4, dx: dirX, dy: dirY, kind: a.shape === 'circle' ? 'slam' : 'melee', heavy: a.heavy, unblockable: a.unblockable, poise: 30 };
     if (a.shock && (t.wet > 0 || a.shock > 1)) h.shock = 1;
     if (a.poison) h.poison = a.poison;
-    w.damage(e, t, h);
+    if (w.damage(e, t, h) > 0 && e.s === 'leeching') { e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.12); w.emit({ t: 'heal', x: e.x, y: e.y, a: 0, id: e.id }); }
   }
 }
 
@@ -352,7 +352,7 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
     case AS.Recover: {
       const a = def.atks[ai.atk % def.atks.length];
       e.anim = a.anim ?? 'atk'; e.frame = 4 + Math.min(1, Math.floor(ai.stT / a.rec * 2)); e.vx = e.vy = 0;
-      if (ai.stT >= a.rec) { releaseToken(w, e, def); ai.atkCd = a.cd * (0.8 + w.rng.next() * 0.5); ai.atk++; setSt(e, AS.Chase); if (w.rng.chance(0.5)) ai.strafe = -ai.strafe; }
+      if (ai.stT >= a.rec) { releaseToken(w, e, def); ai.atkCd = a.cd * (0.8 + w.rng.next() * 0.5) * (e.s === 'frenzied' ? 0.5 : 1); ai.atk++; setSt(e, AS.Chase); if (w.rng.chance(0.5)) ai.strafe = -ai.strafe; }
       break;
     }
   }
@@ -626,6 +626,7 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   e.alive = false; e.anim = 'die'; e.animT = 0; e.frame = -1; e.t = 0; e.kx += nx * 3; e.ky += ny * 3; e.sink = 0;
   setSt(e, AS.Dead);
   const killer = src && src.k === K.Player ? src : src && src.owner ? w.get(src.owner) ?? null : null;
+  if (e.s === 'volatile') { const a = spawnArea(w, 'tele', e.x, e.y, 2.5, 1.0, e); a.data = { dmg: 22 * (1 + (ai.lvl - 1) * 0.13), sfx: 'explode', then: (w2: World, ar: Ent) => { const f = spawnArea(w2, 'fire', ar.x, ar.y, 1.8, 3, null); f.dmg = 10; } }; w.emit({ t: 'telegraph', x: e.x, y: e.y, a: 2.5, b: 1.0, c: 0 }); }
   w.emit({ t: 'kill', x: e.x, y: e.y, z: e.h * 0.5, s: e.def, id: e.id, a: ai.elite ? 1 : 0, b: ai.boss ? 1 : 0, o: { nx, ny } });
   w.sfx(ai.boss ? 'roar' : 'kill', e.x, e.y);
   // gull drops what it stole
@@ -665,6 +666,7 @@ export function updateEnemy(w: World, e: Ent, dt: number) {
   if (e.data?.asleep) return;
   if (e.data === null || e.data.asleep === undefined) { e.data = e.data ?? {}; e.data.asleep = !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 40) && !w.flags.surge; if (e.data.asleep) return; }
   if (e.stagT > 0 && e.ai!.st !== AS.Stagger) e.stagT -= dt;
+  if (e.s === 'shocking' && e.ai!.tgt && (e.data.zapT = (e.data.zapT ?? 3) - dt) <= 0) { const t = w.get(e.ai!.tgt); if (t && Math.hypot(t.x - e.x, t.y - e.y) < 9) { e.data.zapT = 4.5; const a = spawnArea(w, 'tele', t.x, t.y, 1.5, 0.9, e); a.data = { dmg: 12 * (1 + (e.ai!.lvl - 1) * 0.13), shock: 1, sfx: 'zap' }; w.emit({ t: 'telegraph', x: t.x, y: t.y, a: 1.5, b: 0.9, c: 0 }); } else e.data.zapT = 1; }
   ENEMIES[e.def].brain(w, e, dt);
   if (e.flying && e.def === 'gull') { /* z handled in brain */ }
 }

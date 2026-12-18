@@ -312,6 +312,7 @@ export class View {
     // lights
     if (e.pl && e.alive) { const L = 5.2 + e.pl.stats.light + (w.flags.has_lamp && e.pl.slot === 0 && !w.flags.lampAt ? 5 : 0); const k = w.zone.interior ? 0.85 : dark * 0.9; if (k > 0.05) this.light(x, y, 1, L * (0.96 + 0.04 * Math.sin(this.time * 7 + e.id)), w.flags.has_lamp && e.pl.slot === 0 && !w.flags.lampAt ? [1, 0.9, 0.6] : [1, 0.74, 0.44], k); }
     if (e.lightR > 0 && e.lightC && e.alive) this.light(x, y, 1, e.lightR, e.lightC, w.zone.interior ? 0.8 : Math.max(0.15, dark) * 0.9);
+    if (e.k === K.Enemy && e.alive && e.s && Math.random() < 0.25) { const mc = e.s === 'volatile' ? C.ember : e.s === 'frenzied' ? C.red : e.s === 'shocking' ? C.shock : e.s === 'leeching' ? C.heal : null; if (mc) this.part(x + (Math.random() - 0.5) * e.r * 2, y + (Math.random() - 0.5) * e.r * 2, Math.random() * e.h, 0, 0, 1.4, 0.5, mc, 1, -1, 1); }
     // boss-ish glow motes
     if (e.def === 'jelly' && e.alive && Math.random() < 0.08) this.part(x, y, 0.4, 0, 0, -0.5, 0.6, C.glim, 1, 0, 1);
     // player-only world UI: charge / channel / reload pips are drawn by the HUD
