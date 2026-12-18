@@ -247,7 +247,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   if (pl.char.mealT > 0) { pl.char.mealT -= dt; if (pl.char.mealT <= 0) { pl.char.meal = ''; w.recalc(e); } }
   // input buffer
   const bufMask = BTN.ATK | BTN.HEAVY | BTN.DODGE | BTN.S1 | BTN.S2 | BTN.S3;
-  if (inp.pressed & bufMask) { pl.bufBtn = inp.pressed & bufMask; pl.bufT = BUF; } else if (pl.bufT > 0) { pl.bufT -= dt; if (pl.bufT <= 0) pl.bufBtn = 0; }
+  if (inp.pressed & bufMask) { pl.bufBtn = inp.pressed & bufMask; pl.bufT = BUF; } else if (pl.bufT > 0 && !(pl.ps === PS.Attack && pl.phase < 2 && (pl.bufBtn & (BTN.ATK | BTN.HEAVY | BTN.DODGE)))) { pl.bufT -= dt; if (pl.bufT <= 0) pl.bufBtn = 0; }
   const take = (b: number) => { if (pl.bufBtn & b) { pl.bufBtn = 0; pl.bufT = 0; return true; } return false; };
   // aim
   const ml = Math.hypot(inp.mx, inp.my);

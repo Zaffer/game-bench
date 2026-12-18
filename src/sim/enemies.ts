@@ -640,7 +640,7 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   if (!ours) { /* nature took its course; nothing for us */ } else if (w.rng.chance(def.loot.gear * (ai.elite ? 8 : 1)) || pity > 1.0) { w.flags.pity = 0; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x + w.rng.range(-0.6, 0.6), e.y + w.rng.range(-0.6, 0.6), w.story.lootTier(def.tier ?? 1), null, ai.elite ? 2 : 0); d.owner = p.pl!.slot + 1; } }
   else w.flags.pity = pity;
   if (killer && killer.pl) {
-    const pl = killer.pl; pl.char.kills++; pl.killStreak = Math.min(10, pl.killStreak + 1); pl.streakT = 5;
+    const pl = killer.pl; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 12); pl.char.kills++; pl.killStreak = Math.min(10, pl.killStreak + 1); pl.streakT = 5;
     let heal = pl.stats.lok + (pl.stats.flags.brine ? 5 : 0); if (pl.stats.flags.brineheart && killer.hp < killer.maxHp * 0.34) heal += 12;
     if (heal > 0) killer.hp = Math.min(killer.maxHp, killer.hp + heal);
     if (pl.stats.flags.bellfounder) { pl.buffs.bell = 6; pl.buffs.bellN = Math.min(5, (pl.buffs.bellN || 0) + 1); w.sfx('bell', killer.x, killer.y, 0.4); }

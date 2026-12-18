@@ -32,7 +32,7 @@ export interface Move {
 }
 export interface WeaponDef { id: WClass; name: string; model: string; base: number; light: Move[]; heavy: Move; chargeT: number; chargeMul: number; desc: string; clip?: number; reload?: number }
 
-const mv = (o: Partial<Move> & { anim: string }): Move => ({ wind: 0.09, act: 0.08, rec: 0.2, dmg: 1, poise: 10, shape: 'arc', range: 1.7, width: 1.0, lunge: 0.5, stam: 7, kb: 2.5, hitstop: 0.05, sfx: 'swing_light', shake: 0.15, cancel: 0.8, ...o });
+const mv = (o: Partial<Move> & { anim: string }): Move => ({ wind: 0.09, act: 0.08, rec: 0.2, dmg: 1, poise: 10, shape: 'arc', range: 1.7, width: 1.0, lunge: 0.5, stam: 5, kb: 2.5, hitstop: 0.05, sfx: 'swing_light', shake: 0.15, cancel: 0.8, ...o });
 
 export const WEAPONS: Record<WClass, WeaponDef> = {
   gaff: {
@@ -49,8 +49,8 @@ export const WEAPONS: Record<WClass, WeaponDef> = {
     id: 'cutlass', name: 'Cutlass', model: 'pl_cutlass', base: 0.9, chargeT: 0.45, chargeMul: 1.7,
     desc: 'Fast and nimble. Third cut lunges. Heavy cleaves deep.',
     light: [
-      mv({ anim: 'a1', range: 1.85, width: 1.15, wind: 0.07, rec: 0.2, dmg: 0.9, lunge: 0.6, stam: 6 }),
-      mv({ anim: 'a2', range: 1.85, width: 1.15, wind: 0.07, rec: 0.2, dmg: 0.95, lunge: 0.6, stam: 6 }),
+      mv({ anim: 'a1', range: 1.85, width: 1.15, wind: 0.07, rec: 0.2, dmg: 0.9, lunge: 0.6, stam: 4 }),
+      mv({ anim: 'a2', range: 1.85, width: 1.15, wind: 0.07, rec: 0.2, dmg: 0.95, lunge: 0.6, stam: 4 }),
       mv({ anim: 'a3', shape: 'line', range: 2.5, width: 0.6, wind: 0.1, act: 0.1, rec: 0.26, dmg: 1.5, poise: 16, lunge: 1.7, kb: 4, hitstop: 0.07, shake: 0.3, stam: 9 }),
     ],
     heavy: mv({ anim: 'hv', range: 2.1, width: 0.95, wind: 0.14, act: 0.1, rec: 0.32, dmg: 2.0, poise: 28, kb: 5, hitstop: 0.1, sfx: 'swing_heavy', shake: 0.45, stam: 16, lunge: 0.9 }),

@@ -157,7 +157,8 @@ const CSS = `
 
 /* ---- dialogs ---- */
 .tl-veil{position:absolute;inset:0;z-index:80;background:rgba(4,6,12,.78);display:flex;align-items:center;justify-content:center;padding:{6}}
-.tl-dlg{background:var(--panel);border:{1} solid var(--line);box-shadow:0 0 0 {1} #05080f,inset 0 0 0 {1} #0a0f1c;padding:{5} {6};display:flex;flex-direction:column;gap:{3.5};max-width:{330};max-height:100%;animation:tl-in .22s}
+.tl-veil.tl-thin{background:rgba(4,6,12,.5)}
+.tl-dlg{min-width:{150};background:var(--panel);border:{1} solid var(--line);box-shadow:0 0 0 {1} #05080f,inset 0 0 0 {1} #0a0f1c;padding:{5} {6};display:flex;flex-direction:column;gap:{3.5};max-width:{330};max-height:100%;animation:tl-in .22s}
 @keyframes tl-in{0%{opacity:0;transform:translateY({5})}100%{opacity:1;transform:none}}
 .tl-dt{font-family:"Silk";font-size:{11};color:var(--gold);letter-spacing:{1};text-align:center}
 .tl-dt.tl-lose{color:#ff8a7a}
@@ -234,6 +235,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     closeDialog();
     const els = btns.map((b, i) => h('div.tl-btn.pe', { onclick: (ev: Event) => { ev.stopPropagation(); pick(i); } }, b.label));
     const el = h('div.tl-veil.pe', { onclick: (ev: Event) => ev.stopPropagation() }, h('div.tl-dlg', null, h('div.tl-dt' + titleCls, null, title), h('div.tl-dbody', null, ...body), h('div.tl-dbtns', null, ...els)));
+    if (titleCls.includes('tl-res')) el.classList.add('tl-thin');
     root.append(el); dlg = { el, btns, els, focus, back }; paintDlg();
   }
   function paintDlg() { dlg?.els.forEach((e, i) => e.classList.toggle('tl-foc', i === dlg!.focus)); }
@@ -248,8 +250,8 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     dialog('TIDELINES', '', [
       h('div', null, 'Lay two cards a round. Then the tide moves one lane and a bell rings there.'),
       h('div.tl-leg', null, sample.el, h('div.tl-legl', null,
-        h('div', null, h('span.tl-n.tl-wet', null, '2'), 'WET — counts when the water arrives.'),
         h('div', null, h('span.tl-n.tl-dry', null, '4'), 'DRY — counts when the water leaves.'),
+        h('div', null, h('span.tl-n.tl-wet', null, '2'), 'WET — counts when the water arrives.'),
         h('div', null, h('span.tl-bell.tl-w0'), 'Higher total takes the bell.'))),
       h('div', null, 'Six bells: Channel, Flats, Teeth in — Teeth, Flats, Channel out. Most bells wins. Level? The last bell won decides.'),
     ], [{ label, fn: then }]);
@@ -507,7 +509,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
       else body.push(h('div.tl-center', null, `Bells ${s.bells[ME]} – ${s.bells[OPP]}. Nobody pays.`));
       sfx(won ? 'card_win' : lost ? 'card_lose' : 'ui_move'); if (won && (stake || first)) setTimeout(() => sfx('coin'), 350);
       if (forfeit) { showLobby(T.OPPONENTS.indexOf(opp)); return; }
-      dialog(won ? 'THE TIDE IS YOURS' : lost ? 'SWEPT OUT' : 'SLACK WATER', lost ? '.tl-lose' : '', body, [{ label: 'AGAIN', fn: () => startMatch(opp) }, { label: 'THE TABLE', fn: () => showLobby(T.OPPONENTS.indexOf(opp)) }], 1, won && first ? 1 : 0);
+      dialog(won ? 'THE TIDE IS YOURS' : lost ? 'SWEPT OUT' : 'SLACK WATER', lost ? '.tl-lose.tl-res' : '.tl-res', body, [{ label: 'AGAIN', fn: () => startMatch(opp) }, { label: 'THE TABLE', fn: () => showLobby(T.OPPONENTS.indexOf(opp)) }], 1, won && first ? 1 : 0);
     }
 
     setScreen(el, (n) => {
