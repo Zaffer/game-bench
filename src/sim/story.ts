@@ -214,7 +214,7 @@ export class Story {
       case 'stormbell': return this.complete && !f.surge ? 'Ring the storm bell' : '';
       case 'plot': return f.surge1 ? 'Tend the plot' : '';
       case 'build': return 'Build defence';
-      case 'divernote': return 'Search the diving suit';
+      case 'divernote': return f.note_diver ? '' : 'Search the diving suit';
       case 'read': return 'Read';
       case 'lampspot': return f.lampAt === o.s ? 'Take the lamp' : 'Hang the lamp here';
       case 'end_smash': return 'Smash the lamp';
@@ -357,7 +357,7 @@ export class Story {
 
   // ---------------------------------------------------------------- rest / death
   rest(p: Ent) {
-    const w = this.w;
+    const w = this.w; if (w.restT > 0) return;
     for (const e of w.near(p.x, p.y, 13)) if (e.k === K.Enemy && e.alive && e.ai && e.ai.st !== AS.Idle && e.ai.st !== AS.Wander && e.ai.st !== AS.Hidden) { w.emit({ t: 'toast', s: 'Not while they hunt you', slot: p.pl!.slot }); w.emit({ t: 'deny', slot: p.pl!.slot }); return; }
     if (w.flags.surge || this.stage === 'surge' || this.stage === 'wake' || this.stage === 'strand') { w.emit({ t: 'toast', s: 'No time to rest', slot: p.pl!.slot }); return; }
     const o = w.ents.find((e) => e.k === K.Obj && e.data?.use === 'rest' && Math.hypot(e.x - p.x, e.y - p.y) < 3);

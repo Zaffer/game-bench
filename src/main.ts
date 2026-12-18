@@ -57,7 +57,10 @@ class Game implements GameApi {
     bar.style.width = '100%'; msg.textContent = ''; const boot = document.getElementById('boot')!; boot.style.opacity = '0'; setTimeout(() => boot.remove(), 600);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     this.installApi();
+    if (params.has('agent')) { this.bot.agentMode = true; this.settings.guide = 1; }
     if (params.has('autostart') || params.has('agent')) { this.ui.hideTitle(); if (params.has('continue') && this.hasSave()) this.continueGame(); else this.newGame(); }
+    if (params.has('agent')) this.agentPause = true;
+    if (params.has('autoplay')) { this.bot.autoplay = true; this.bot.active = true; this.agentPause = false; }
     this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
     (window as any).wrecklight.ready = true;
   }
@@ -245,7 +248,7 @@ class Game implements GameApi {
     api.start = (cont = false) => { if (this.state !== 'play') { this.ui.hideTitle(); if (cont && this.hasSave()) this.continueGame(); else this.newGame(); } return api.state(); };
     api.pause = (p = true) => { this.agentPause = p; };
     api.speed = (x: number) => { this.timeScale = Math.max(0.1, Math.min(8, x)); };
-    api.autoplay = (on = true) => { this.bot.active = on; if (on && this.state !== 'play') api.start(); return 'autoplay ' + (on ? 'on' : 'off'); };
+    api.autoplay = (on = true) => { if (on && this.state !== 'play') api.start(); this.bot.autoplay = on; this.bot.active = on; this.agentPause = !on && this.bot.agentMode; return 'autoplay ' + (on ? 'on' : 'off'); };
     api.command = (cmd: string, ...args: any[]) => this.bot.command(cmd, ...args);
     api.step = (seconds: number, opts: any = {}) => this.bot.step(seconds, opts);
     api.menu = (action: string, ...args: any[]) => this.bot.menu(action, ...args);

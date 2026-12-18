@@ -14,13 +14,14 @@
 import { chromium, type Page } from 'playwright-core';
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { audio, SFX_NAMES } from '../../src/audio/audio.ts';
 import { SFX } from '../../src/audio/sfx.ts';
 import { TRIM, DEFAULT_TRIM } from '../../src/audio/sfx_trim.ts';
 import { _LINES } from '../../src/audio/music.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
-const OUT = process.env.AUDIO_CHECK_DIR || '/tmp/claude-1000/s/672726902938/scratchpad/audio';
+let OUT = process.env.AUDIO_CHECK_DIR || '/tmp/claude-1000/s/672726902938/scratchpad/audio';
 const ARGS = new Set(process.argv.slice(2));
 const CALIBRATE = ARGS.has('--calibrate');
 const QUICK = ARGS.has('--quick');
@@ -377,7 +378,7 @@ window.READY = true;
 // ------------------------------------------------------------------ build + serve + browser
 
 async function build(): Promise<void> {
-  mkdirSync(OUT, { recursive: true });
+  try { mkdirSync(OUT, { recursive: true }); } catch { OUT = join(tmpdir(), 'wrecklight-audio-check'); mkdirSync(OUT, { recursive: true }); }
   const p = Bun.spawnSync(['bun', 'build', join(ROOT, 'src/audio/audio.ts'), '--outfile', join(OUT, 'audio.js'), '--format', 'esm'], { cwd: ROOT, stdout: 'pipe', stderr: 'pipe' });
   if (p.exitCode !== 0) throw new Error('bun build failed: ' + p.stderr.toString());
   writeFileSync(join(OUT, 'harness.js'), HARNESS);
@@ -469,7 +470,7 @@ async function main(): Promise<void> {
         for (const r of rows) {
           const want = Math.min(Math.pow(10, (TARGET_DB[r.c] - r.st) / 20), PEAK_CAP[r.c] / r.peak);
           worst = Math.max(worst, Math.abs(20 * Math.log10(want)));
-          trim[r.name] = Math.min(4, trim[r.name] * want);
+          trim[r.name] = Math.min(5, trim[r.name] * want);
         }
         writeTrim(trim);
         console.log(`== calibrate pass ${it + 1}: worst correction ${worst.toFixed(2)} dB ==`);

@@ -631,11 +631,12 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   if (e.data?.stolen) { const s = e.data.stolen; const d = dropLoot(w, s.s, e.x, e.y, s.n, s.item); d.owner = s.owner; }
   // rewards
   const xp = Math.round(def.xp * (1 + (ai.lvl - 1) * 0.18) * (ai.elite ? 3 : 1));
-  w.giveXp(xp, e.x, e.y);
-  dropLoot(w, 'brass', e.x, e.y, Math.round(w.rng.range(def.loot.brass[0], def.loot.brass[1]) * (ai.elite ? 3 : 1) * (killer?.pl ? killer.pl.stats.brass : 1)));
-  for (const [m, ch] of def.loot.mats) if (w.rng.chance(ch * (ai.elite ? 2 : 1) * (killer?.pl?.stats.flags.scav ? 1.4 : 1))) dropLoot(w, m, e.x + w.rng.range(-0.5, 0.5), e.y + w.rng.range(-0.5, 0.5), 1);
+  const ours = !!(src && src.team === TEAM.PLAYER) || !!w.nearestPlayer(e.x, e.y, 14);
+  if (ours) w.giveXp(xp, e.x, e.y);
+  if (ours) dropLoot(w, 'brass', e.x, e.y, Math.round(w.rng.range(def.loot.brass[0], def.loot.brass[1]) * (ai.elite ? 3 : 1) * (killer?.pl ? killer.pl.stats.brass : 1)));
+  if (ours) for (const [m, ch] of def.loot.mats) if (w.rng.chance(ch * (ai.elite ? 2 : 1) * (killer?.pl?.stats.flags.scav ? 1.4 : 1))) dropLoot(w, m, e.x + w.rng.range(-0.5, 0.5), e.y + w.rng.range(-0.5, 0.5), 1);
   const pity = (w.flags.pity ?? 0) + def.loot.gear * (ai.elite ? 6 : 1);
-  if (w.rng.chance(def.loot.gear * (ai.elite ? 8 : 1)) || pity > 1.0) { w.flags.pity = 0; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x + w.rng.range(-0.6, 0.6), e.y + w.rng.range(-0.6, 0.6), w.story.lootTier(def.tier ?? 1), null, ai.elite ? 2 : 0); d.owner = p.pl!.slot + 1; } }
+  if (!ours) { /* nature took its course; nothing for us */ } else if (w.rng.chance(def.loot.gear * (ai.elite ? 8 : 1)) || pity > 1.0) { w.flags.pity = 0; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x + w.rng.range(-0.6, 0.6), e.y + w.rng.range(-0.6, 0.6), w.story.lootTier(def.tier ?? 1), null, ai.elite ? 2 : 0); d.owner = p.pl!.slot + 1; } }
   else w.flags.pity = pity;
   if (killer && killer.pl) {
     const pl = killer.pl; pl.char.kills++; pl.killStreak = Math.min(10, pl.killStreak + 1); pl.streakT = 5;
@@ -661,6 +662,7 @@ export function updateEnemy(w: World, e: Ent, dt: number) {
   // sleep when no player is near (cheap)
   if (!e.ai!.boss && (w.tick + e.id) % 30 === 0) { const p = w.nearestPlayer(e.x, e.y, 40); e.data = e.data ?? {}; e.data.asleep = !p && !w.flags.surge; }
   if (e.data?.asleep) return;
+  if (e.data === null || e.data.asleep === undefined) { e.data = e.data ?? {}; e.data.asleep = !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 40) && !w.flags.surge; if (e.data.asleep) return; }
   if (e.stagT > 0 && e.ai!.st !== AS.Stagger) e.stagT -= dt;
   ENEMIES[e.def].brain(w, e, dt);
   if (e.flying && e.def === 'gull') { /* z handled in brain */ }

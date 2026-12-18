@@ -285,7 +285,7 @@ export function findInteract(w: World, e: Ent) {
 export function interact(w: World, e: Ent, tgt?: Ent, done = false) {
   const pl = e.pl!;
   if (!tgt) {
-    if (pl.promptId < 0) { const x = w.zone.exits[-1 - pl.promptId]; if (x && w.story.exitOpen(x) === true) { w.wantZone = { id: x.to, x: x.tx, y: x.ty }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); w.sfx('door'); } else w.emit({ t: 'deny', slot: pl.slot }); return; }
+    if (pl.promptId < 0) { const x = w.zone.exits[-1 - pl.promptId]; if (w.wantZone) return; if (x && w.story.exitOpen(x) === true) { w.wantZone = { id: x.to, x: x.tx, y: x.ty }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); w.sfx('door'); } else w.emit({ t: 'deny', slot: pl.slot }); return; }
     tgt = w.get(pl.promptId); if (!tgt) return;
   }
   if (tgt.k === K.Player) {

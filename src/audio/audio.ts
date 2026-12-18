@@ -6,10 +6,16 @@
 //   audio.setMood('combat'); audio.setIntensity(0.7);
 //   audio.setAmbience({ sea: 0.6, wind: 0.3, night: 0, indoor: false });
 //
-// Graph: voices -> sfxBus / musicBus / ambBus (+ shared reverb sends) -> master gain
-//        -> DynamicsCompressor -> makeup trim -> soft-clip -> destination.
+// Graph: voices -> sfxBus / musicBus / ambBus (+ one shared convolver reverb fed by per-bus
+//        sends) -> master gain -> DynamicsCompressor -> makeup trim -> soft-clip -> destination.
 // Safe to import and call anywhere: before unlock(), or where AudioContext does not exist
 // (Bun tests, workers), every method is a silent no-op.
+//
+// Files: core.ts (graph, cached noise / plucked-string / reverb buffers, the Voice builder),
+//        sfx.ts (72 recipes), sfx_trim.ts (generated per-recipe loudness trims),
+//        music.ts (step sequencer + the eight moods), ambience.ts (surf, wind, night, rain).
+// Verify with `bun tools/test/audio_check.ts` (renders everything offline in headless Chrome
+// and measures it); after editing a recipe run it once with `--calibrate`.
 
 import { Core, Voice, clamp } from './core.ts';
 import { SFX } from './sfx.ts';
@@ -259,6 +265,7 @@ export class AudioSys {
     set(c.master.gain, this.vMaster);
     set(c.musicBus.gain, this.vMusic); set(c.revMusic.gain, this.vMusic);
     set(c.sfxBus.gain, this.vSfx); set(c.revSfx.gain, this.vSfx);
+    set(c.ambBus.gain, this.vSfx); set(c.revAmb.gain, this.vSfx);          // ambience rides the SFX slider
   }
 
   /** Polyphony cap: cut the voice that matters least (quiet, low priority, mostly played out). */

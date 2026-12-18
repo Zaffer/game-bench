@@ -78,7 +78,7 @@ export class UI {
     // hints queue
     if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu) { const t = this.hintQ.shift()!; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
-    if (!this.menu && !this.titleOpen && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
+    if (!this.menu && !this.titleOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
   private updHud(hd: HudEls, l: Local) {
@@ -151,7 +151,7 @@ export class UI {
       case 'bossmsg': this.overlay.append(this.autoRemove(h('div.bossmsg', null, ev.s!), 4000)); break;
       case 'boss': this.banner(ev.s!, ev.s2 ?? ''); break;
       case 'fade': this.fadeEl.style.transition = 'opacity .25s'; this.fadeEl.style.opacity = '1'; setTimeout(() => { this.fadeEl.style.transition = 'opacity .6s'; this.fadeEl.style.opacity = '0'; }, (ev.a ?? 0.4) * 1000 + 250); break;
-      case 'ui': this.open(ev.s!, ev.slot ?? 0, ev.id); break;
+      case 'ui': if ((g as any).bot?.active) break; this.open(ev.s!, ev.slot ?? 0, ev.id); break;
       case 'ending': this.epilogue(ev.s!, ev.o as string[]); break;
       case 'zone': for (const [, b] of this.barks) b.el.remove(); this.barks.clear(); if (w.zone.interior) this.banner(w.zone.name.toUpperCase(), ''); break;
       case 'deny': g.playSfx('ui_error'); break;
