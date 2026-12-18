@@ -9,7 +9,7 @@ import * as A from '../sim/actions';
 import { chooseKnack } from '../sim/player';
 import { projX, projY, clamp } from '../sim/util';
 import { POI, T } from '../sim/map';
-import { spriteEl } from '../render/icons';
+import { spriteEl, spriteCanvas } from '../render/icons';
 import { skillIcon } from './skillicons';
 
 type Child = Node | string | null | undefined | false;
@@ -312,7 +312,13 @@ export class UI {
   }
   private journalTab() {
     const j = this.g.world.story.journal; const c = this.g.locals[0].ent.pl!.char;
-    return h('div.scroll', { style: 'max-height:calc(var(--u)*170);max-width:calc(var(--u)*330)' }, h('div.col', null, ...j.map((e) => h('div', null, h('div.' + (e.done ? 'dim' : 'gold'), { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, (e.done ? '✓ ' : '◆ ') + e.title), ...e.lines.map((ln) => h('div', { style: 'padding-left:calc(var(--u)*5)' }, ln)))), h('div.sep'), h('div.sub', null, `Foes felled ${c.kills} · Fish landed ${c.fish} · Cards ${c.cards.length} · Day ${this.g.world.day} · ${Math.floor(this.g.playtime / 60)} min played`)));
+    const B: [string, string, string, string][] = [['scuttler', 'scuttler', 'Scuttler', 'Armoured in front. Flank it, or hook it onto its back.'], ['gull', 'gull', 'Wreck-gull', 'Swoops, and thieves loose pickings. Strike as it dives.'], ['spitter', 'spitter', 'Spitter', 'Shuts tight when you come near. Reach, bolts or fire.'], ['urchin', 'urchin', 'Roller', 'Charges in a straight line. Let it hit a wall.'], ['eel', 'eel', 'Lash-eel', 'Waits under any water. Its lunge leaves it stranded.'], ['jelly', 'jelly', 'Drifter', 'Bursts into poison. Bat it into its friends.'], ['wearer', 'w_deck', 'Wearer', 'The Bloom in a drowned sailor. Blocks light blows. Chases any light.'], ['harpooner', 'w_harp', 'Drowned Harpooner', 'Keeps its distance. A red line means roll.'], ['brute', 'w_brute', 'Anchor-bearer', 'Slow, crushing. Punish the long recovery.'], ['lampbearer', 'w_lamp', 'Lamp-bearer', 'Emboldens the rest. Look away from its flash. Kill it first.'], ['angler', 'angler', 'False Light', 'That glint in the sand is not salvage.'], ['hullback', 'hullback', 'Hullback', 'Hunkers under its hull. Strike after its slam, or from behind.'], ['captain', 'captain', 'The Captain', 'She steered for the light.'], ['matron', 'matron', 'The Matron', 'When the water hums, stand on dry rock.'], ['undertow', 'ut_maw', 'The Undertow', 'Thirty years fed. It strikes at the lamp.']];
+    const seen = B.filter((b) => c.cards.includes(b[0]));
+    return h('div.scroll', { style: 'max-height:calc(var(--u)*170);max-width:calc(var(--u)*330)' }, h('div.col', null, ...j.map((e) => h('div', null, h('div.' + (e.done ? 'dim' : 'gold'), { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, (e.done ? '✓ ' : '◆ ') + e.title), ...e.lines.map((ln) => h('div', { style: 'padding-left:calc(var(--u)*5)' }, ln)))), h('div.sep'),
+      h('div.gold', { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, `WHAT COMES UP WITH THE TIDE · ${seen.length}/${B.length}`),
+      ...seen.map((b) => { const src = spriteCanvas(b[1], 'idle', 1, 0); const ic = spriteEl(b[1], 'idle', 1, 0, 0, Math.min(0.7, 16 / Math.max(src.height, src.width * 0.7, 8))); return h('div.row', { style: 'align-items:center' }, h('div', { style: 'width:calc(var(--u)*30);display:flex;justify-content:center' }, ic), h('div.grow', null, h('span.teal', null, b[2] + ' '), h('span.dim', null, '— ' + b[3]))); }),
+      seen.length < B.length ? h('div.sub', null, 'The first of each kind you bring down is sketched here.') : null, h('div.sep'),
+      h('div.sub', null, `Foes felled ${c.kills} · Fish landed ${c.fish} · Day ${this.g.world.day} · ${Math.floor(this.g.playtime / 60)} min played`)));
   }
   private chartTab(l: Local) {
     const g = this.g, w = g.world; const z = w.zone; const S = 2; const cv = document.createElement('canvas'); const N = z.w; cv.width = N * S * 2; cv.height = N * S; const ctx = cv.getContext('2d')!;

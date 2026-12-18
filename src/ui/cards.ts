@@ -253,7 +253,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         h('div', null, h('span.tl-n.tl-dry', null, '4'), 'DRY — counts when the water leaves.'),
         h('div', null, h('span.tl-n.tl-wet', null, '2'), 'WET — counts when the water arrives.'),
         h('div', null, h('span.tl-bell.tl-w0'), 'Higher total takes the bell.'))),
-      h('div', null, 'Six bells: Channel, Flats, Teeth in — Teeth, Flats, Channel out. Most bells wins. Level? The last bell won decides. Late on, whoever leads lays first.'),
+      h('div', null, 'Six bells: Channel, Flats, Teeth in — Teeth, Flats, Channel out. Most bells wins. Level? The last bell won decides. Late on, whoever is ahead lays first.'),
     ], [{ label, fn: then }]);
   }
 
@@ -504,7 +504,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         char.cardWins = (char.cardWins | 0) + 1; char.brass = (char.brass | 0) + stake; first = !tl.beat[opp.id]; tl.beat[opp.id] = (tl.beat[opp.id] | 0) + 1;
         body.push(h('div.tl-center', null, `Bells ${s.bells[ME]} – ${s.bells[OPP]}.` + (stake ? `  +${stake} brass.` : '')));
         if (first) { char.brass += opp.bonus; if (!tl.won.includes(opp.reward)) tl.won.push(opp.reward); const prize = cardView(T.CARD[opp.reward], 'big'); prize.el.classList.add('tl-flipin');
-          body.push(h('div.tl-prize', null, prize.el, h('div', null, h('div', null, `${opp.name} slides a card across the table.`), h('div.gold', { style: 'margin-top:calc(var(--u)*2)' }, `+${opp.bonus} brass`)))); }
+          body.push(h('div.tl-prize', null, prize.el, h('div', null, h('div', null, `${opp.name} slides a card across the table.`), h('div.gold.tl-silk', { style: 'margin-top:calc(var(--u)*2);font-size:calc(var(--u)*6.5)' }, `+${opp.bonus} BRASS`)))); }
       } else if (lost) { char.brass = Math.max(0, (char.brass | 0) - stake); tl.lost[opp.id] = (tl.lost[opp.id] | 0) + 1; body.push(h('div.tl-center', null, forfeit ? `You leave ${stake ? stake + ' brass' : 'nothing'} on the table.` : `Bells ${s.bells[ME]} – ${s.bells[OPP]}.` + (stake ? `  −${stake} brass.` : ''))); }
       else body.push(h('div.tl-center', null, `Bells ${s.bells[ME]} – ${s.bells[OPP]}. Nobody pays.`));
       sfx(won ? 'card_win' : lost ? 'card_lose' : 'ui_move'); if (won && (stake || first)) setTimeout(() => sfx('coin'), 350);
