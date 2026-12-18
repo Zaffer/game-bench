@@ -1,0 +1,23 @@
+{
+  "name": "wrecklight",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run tools/build.ts",
+    "bake": "bun run tools/bake/main.ts",
+    "serve": "bun run tools/serve.ts",
+    "bot": "bun run tools/test/bot.ts"
+  },
+  "dependencies": {
+    "trystero": "latest"
+  },
+  "devDependencies": {
+    "playwright-core": "latest",
+    "@types/bun": "latest",
+    "typescript": "latest",
+    "@fontsource/pixelify-sans": "latest",
+    "@fontsource/silkscreen": "latest",
+    "@fontsource/vt323": "latest"
+  }
+}
