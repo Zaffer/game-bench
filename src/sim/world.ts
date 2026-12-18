@@ -10,7 +10,7 @@ import { Story } from './story';
 import { genInterior } from './interiors';
 
 export const DT = 1 / 60;
-export const DAY_LEN = 600;
+export const DAY_LEN = 840;
 
 export interface Hit {
   dmg: number; poise?: number; kb?: number; dx?: number; dy?: number; crit?: boolean;
@@ -244,7 +244,7 @@ export class World {
     const dt = DT;
     this.tick++; this.time += dt;
     // time & tide
-    if (!this.timeFrozen) { this.dayT += dt; if (this.dayT >= DAY_LEN) { this.dayT -= DAY_LEN; this.day++; this.story.onDawn(); } }
+    if (!this.timeFrozen) { this.dayT += dt * (this.zone.interior ? 0.35 : 1); if (this.dayT >= DAY_LEN) { this.dayT -= DAY_LEN; this.day++; this.story.onDawn(); } }
     const target = this.tideHold !== null ? this.tideHold : tideAt(this.dayT / DAY_LEN);
     const rate = this.tideHold !== null ? 0.02 : 0.05;
     this.tide += clamp(target - this.tide, -rate * dt * (this.flags.fastTide ? 6 : 1), rate * dt * (this.flags.fastTide ? 6 : 1));

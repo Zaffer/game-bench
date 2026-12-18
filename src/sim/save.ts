@@ -1,5 +1,6 @@
 // Save / load (pure data). Storage I/O lives in main.ts. Key: "wrecklight:save".
 import type { World } from './world';
+import { DAY_LEN } from './world';
 import { setUid, type Char } from './items';
 export const SAVE_VERSION = 3;
 export interface SaveData { v: number; t: number; day: number; dayT: number; flags: Record<string, any>; story: any; chars: (Char | null)[]; playtime: number }
@@ -16,7 +17,7 @@ export function applySave(w: World, d: SaveData) {
   const f = w.flags; const st = w.story;
   if (f.long_ebb && !f.ending) { w.tideHold = -1.7; w.timeFrozen = true; w.tide = -1.7; }
   else if (st.stage === 'wake' || st.stage === 'strand') { w.timeFrozen = true; }
-  else { w.timeFrozen = false; w.tideHold = null; if (w.dayT / 600 > 0.5) { w.dayT = 0.075 * 600; w.day++; } }
+  else { w.timeFrozen = false; w.tideHold = null; if (w.dayT / DAY_LEN > 0.5) { w.dayT = 0.075 * DAY_LEN; w.day++; } }
   if (f.ending === 1) { const z = w.getZone('overworld'); const nb = z.propByTag('nameboards'); if (nb) z.removeProp(nb); }
 }
 export function validSave(d: any): d is SaveData { return !!d && d.v === SAVE_VERSION && Array.isArray(d.chars) && typeof d.story === 'object'; }

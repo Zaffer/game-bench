@@ -243,9 +243,10 @@ void main(){
     if(da > vUvR.y) discard;
     float edge = da / vUvR.y; // 0 at tail, 1 at head
     float w = (r - vUvR.z) / (1.0 - vUvR.z);
-    float a2 = edge * (0.4 + 0.6 * w) * vTint.a;
-    if(bayer(gl_FragCoord.xy) > a2 * 1.4) discard;
-    o = vec4(mix(vTint.rgb, vec3(1.0), w * w * edge), 1.0);
+    float core = smoothstep(0.55, 0.9, w) * smoothstep(0.0, 0.35, edge);
+    float a2 = max(core, edge * (0.35 + 0.65 * w)) * vTint.a;
+    if(core * vTint.a < 0.55 && bayer(gl_FragCoord.xy) > a2 * 1.5) discard;
+    o = vec4(mix(vTint.rgb * 0.9, vec3(1.0, 1.0, 0.96), clamp(core * 1.3 + w * w * edge * 0.6, 0.0, 1.0)), 1.0);
   } else { discard; }
   if(uOpaque > 0.5 && mode != 0) o.a = 0.0;
   gl_FragDepth = clamp(1.0 - (D - uD0) / 128.0, 0.0, 1.0);

@@ -146,6 +146,8 @@ export function turnOf(s: State): Side { return (leadStep(s.step) ? s.lead : 1 -
 /** 1 wet / 0 dry: how lane counts at its next bell (dead lanes count dry) */
 export const nextWet = (round: number, lane: number) => round <= FLOOD_AT[lane];
 export const laneLive = (round: number, lane: number) => round <= EBB_AT[lane];
+/** index (0..5) of the next bell to ring in a lane, or -1 when both have rung */
+export const nextBell = (round: number, lane: number) => (round <= FLOOD_AT[lane] ? FLOOD_AT[lane] : round <= EBB_AT[lane] ? EBB_AT[lane] : -1);
 /** number of lanes under water at the start of round r (0..3) */
 export const tideLevel = (round: number) => (round <= 3 ? round : 6 - round);
 export function winnerOf(s: State): number {
@@ -192,7 +194,7 @@ export function legalMoves(s: State): Move[] {
 }
 
 /** Lay a card. Mutates s. Resolves its rule, draws, and rings the bell when the round's fourth card lands. */
-export function play(s: State, tok: number, lane: number, log?: Ev[]): boolean {
+export function play(s: State, tok: number, lane: number, log?: Ev[], noBell = false): boolean {
   if (over(s)) return false; const p = turnOf(s), e = 1 - p; const hi = s.hand[p].indexOf(tok); const mine = s.L[lane * 2 + p];
   if (hi < 0 || mine.length >= BERTHS) return false;
   s.hand[p].splice(hi, 1); mine.push(mk(tok, 0)); log?.push({ t: 'play', side: p, tok, lane });
@@ -211,6 +213,7 @@ export function play(s: State, tok: number, lane: number, log?: Ev[]): boolean {
     case Kw.Double: if (laneLive(s.round, lane)) { s.dbl[lane] = 1; log?.push({ t: 'dbl', lane }); } break;
   }
   if (s.deck[p].length) { const d = s.deck[p].shift()!; s.hand[p].push(d); log?.push({ t: 'draw', side: p, tok: d }); }
+  if (noBell) return true; // preview: lay the card and resolve its rule only
   if (++s.step >= 4) { s.step = 0; ring(s, log); }
   return true;
 }
