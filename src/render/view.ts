@@ -59,6 +59,8 @@ export class View {
   beamAng = 0;
   focus: Ent[] = [];
   attract: { x: number; y: number } | null = null;
+  /** the opening vignette: the false light on a storm night, whatever the world clock says */
+  introScene: { x: number; y: number } | null = null;
   lastZone: any = null;
   lastDraw = { sprites: 0 };
   fishSt = new Map<number, string>();
@@ -208,7 +210,8 @@ export class View {
     // ---- camera
     let tx = 0, ty = 0, n = 0;
     for (const p of local) { const ix = p.px + (p.x - p.px) * alpha, iy = p.py + (p.y - p.py) * alpha; const la = p.pl!.ps === PS.Washed ? 0 : 1.1; tx += projX(ix + p.pl!.aimX * la, iy + p.pl!.aimY * la); ty += projY(ix + p.pl!.aimX * la, iy + p.pl!.aimY * la, 0.8); n++; }
-    if (!n && this.attract) { const ax = this.attract.x + Math.sin(this.time * 0.07) * 1.5, ay = this.attract.y + Math.cos(this.time * 0.05) * 1.2; tx = projX(ax, ay); ty = projY(ax, ay, 0); n = 1; }
+    if (this.introScene) { tx = 0; ty = 0; n = 0; local = []; }
+    if (!n && (this.introScene ?? this.attract)) { const at = (this.introScene ?? this.attract)!; const ax = at.x + Math.sin(this.time * 0.07) * 1.5, ay = at.y + Math.cos(this.time * 0.05) * 1.2; tx = projX(ax, ay); ty = projY(ax, ay, 0); n = 1; }
     if (n) { if (local.length) { tx /= n; ty /= n; } if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * 9); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
     // shake (trauma²)
     this.shake = Math.max(0, this.shake - dt * 1.8); const s2 = this.shake * this.shake;
@@ -218,7 +221,7 @@ export class View {
     r.begin(this.cam.x - r.vw / 2 + this.shakeDX + kx, this.cam.y - r.vh / 2 + this.shakeDY + ky);
     // couch co-op leash in world-pixel space
     if (local.length > 1) w.leash = { x0: this.cam.x - r.vw / 2 + 18, x1: this.cam.x + r.vw / 2 - 18, y0: this.cam.y - r.vh / 2 + 34, y1: this.cam.y + r.vh / 2 - 14 }; else w.leash = null;
-    const day = z.interior ? 0 : daylight(w.phase());
+    const day = this.introScene ? 0.02 : z.interior ? 0 : daylight(w.phase());
     const dark = z.interior ? 1 : 1 - day;
     // ---- props
     const [wx0, wy0] = unproject(r.camIX, r.camIY), [wx1, wy1] = unproject(r.camIX + r.fbw, r.camIY + r.fbh), [wx2, wy2] = unproject(r.camIX + r.fbw, r.camIY), [wx3, wy3] = unproject(r.camIX, r.camIY + r.fbh);
@@ -276,12 +279,12 @@ export class View {
       const p = w.phase(); const dusk = Math.max(0, 1 - Math.abs(p - 0.56) / 0.09) + Math.max(0, 1 - Math.abs(p - 0.97) / 0.06) + Math.max(0, 1 - Math.abs(p + 0.03) / 0.06);
       amb = [0.26 + 0.76 * day + 0.2 * dusk, 0.33 + 0.67 * day + 0.02 * dusk, 0.56 + 0.4 * day - 0.12 * dusk];
       // weather: rain greys and cools the light; fog flattens it
-      const rn = w.rain, fg = w.fog;
+      const rn = this.introScene ? 0.95 : w.rain, fg = this.introScene ? 0 : w.fog;
       if (rn > 0.01) { amb = [amb[0] * (1 - 0.3 * rn), amb[1] * (1 - 0.24 * rn), amb[2] * (1 - 0.12 * rn)]; this.drawRain(rn, dt, w); }
       if (fg > 0.01) { const g = 0.5 + 0.25 * day; amb = [amb[0] + (g - amb[0]) * 0.35 * fg, amb[1] + (g - amb[1]) * 0.35 * fg, amb[2] + (g + 0.05 - amb[2]) * 0.35 * fg]; this.drawFog(fg, day); }
     }
     let anyDown = local.length > 0 && local.every((p) => p.pl!.ps === PS.Down || p.pl!.ps === PS.Washed);
-    const env: Env = { time: this.time, tide: w.tide, ambient: amb, interior: z.interior, flash: this.flash, flashCol: this.flashCol, sat: anyDown ? 0.25 : 1, vignette: 1 + this.hurtVig * 3 + (z.interior ? 0.8 : dark * 0.6) };
+    const env: Env = { time: this.time, tide: this.introScene ? 0.92 : w.tide, ambient: amb, interior: z.interior, flash: this.flash, flashCol: this.flashCol, sat: anyDown ? 0.25 : 1, vignette: 1 + this.hurtVig * 3 + (z.interior ? 0.8 : dark * 0.6) };
     r.end(env);
   }
 

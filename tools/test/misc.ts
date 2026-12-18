@@ -18,7 +18,7 @@ await page.waitForTimeout(2500);
 console.log('sw:', JSON.stringify(await page.evaluate(`(async()=>{const r=await navigator.serviceWorker.getRegistration('./');const ks=await caches.keys();let n=0;for(const k of ks){n+=(await (await caches.open(k)).keys()).length}return {scope:r&&r.scope.replace(location.origin,''),active:!!(r&&(r.active||r.installing||r.waiting)),caches:ks,entries:n}})()`)));
 console.log('manifest:', JSON.stringify(await page.evaluate(`fetch('manifest.webmanifest').then(r=>r.json()).then(m=>({name:m.name,start:m.start_url,scope:m.scope,display:m.display,icons:m.icons.length}))`)));
 // --- 3. fishing, pet, farm
-await page.evaluate(`(()=>{const g=wrecklight.game,w=g.world,p=g.locals[0].ent; wrecklight.debug.time(0.2); const m=w.zone.markers.fish2; wrecklight.debug.tp(m.x-0.8,m.y-0.8);})()`); await page.waitForTimeout(500);
+await page.evaluate(`(()=>{const g=wrecklight.game,w=g.world,p=g.locals[0].ent; wrecklight.debug.time(0.65); const m=w.zone.markers.fish2; wrecklight.debug.tp(m.x-0.8,m.y-0.8);})()`); await page.waitForTimeout(2500);
 await page.keyboard.press('KeyE'); await page.waitForTimeout(900); await page.screenshot({ path: '.cache/shots/m_fish.png' });
 console.log('fishing:', JSON.stringify(await page.evaluate(`(()=>{const p=wrecklight.game.locals[0].ent.pl;return {ps:p.ps,fish:p.fish,menu:wrecklight.game.ui.menu&&wrecklight.game.ui.menu.name}})()`)));
 await page.waitForTimeout(4500); await page.keyboard.press('KeyE'); await page.waitForTimeout(400); await page.keyboard.press('Escape'); await page.waitForTimeout(300);

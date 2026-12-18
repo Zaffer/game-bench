@@ -77,7 +77,7 @@ export class UI {
     this.sceneUpd(dt);
     { const mo = (!!this.menu && this.menu.name !== 'fish') || this.epiOpen || !!(g as any).cardsOpen; if (mo !== this.menuOpenCls) { this.menuOpenCls = mo; document.body.classList.toggle('menuopen', mo); } if (this.sceneEl) this.sceneEl.style.visibility = this.menu || this.titleOpen || this.epiOpen ? 'hidden' : ''; }
     if ((this.tick % 60) === 0 && !this.titleOpen && !w.zone.interior) { if (w.rain > 0.5 && !this.hintsSeen.rain) { this.hintsSeen.rain = 1; this.hint('Rain. Everything out here is soaked — <span class="teal">shock bites harder</span>, fire gutters out.'); } if (w.fog > 0.5 && !this.hintsSeen.fog) { this.hintsSeen.fog = 1; this.hint('Fog. Nothing sees far in it — not them, and not you.'); } }
-    const hide = this.titleOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
+    const hide = this.titleOpen || this.introOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
     // barks follow their speakers
     for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
@@ -464,13 +464,14 @@ export class UI {
   intro(done: () => void) {
     const lines = ['The Marigold, nine days out.', 'A light on the headland, where the chart shows none.', 'The captain steered for it.'];
     const ps = lines.map((t) => h('p', null, t)); const skip = h('div.sub', { style: 'position:absolute;bottom:8%;left:0;right:0;text-align:center;opacity:.6' }, 'press any button');
-    const el = h('div.epi', { style: 'transition:opacity 1.2s' }, ...ps, skip); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el; let ended = false;
-    const end = () => { if (ended) return; ended = true; this.introEnd = null; el.style.opacity = '0'; this.epiOpen = false; setTimeout(() => el.remove(), 1200); done(); };
+    const el = h('div.epi.intro', { style: 'transition:opacity 1.2s, background-color .5s' }, ...ps, skip); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el; this.introOpen = true; let ended = false;
+    const view = (this.g as any).view; if (view) { view.introScene = { x: POI.candle[0] - 9.5, y: POI.candle[1] - 1 }; view.camInit = false; }
+    const end = () => { if (ended) return; ended = true; this.introEnd = null; el.classList.add('black'); setTimeout(() => { if (view) { view.introScene = null; view.camInit = false; } this.introOpen = false; el.style.opacity = '0'; this.epiOpen = false; setTimeout(() => el.remove(), 1200); done(); }, 520); };
     this.introEnd = end; el.onclick = end;
     ps.forEach((p2, i) => setTimeout(() => p2.classList.add('on'), 500 + i * 2100)); setTimeout(end, 500 + lines.length * 2100 + 1800);
   }
   introEnd: (() => void) | null = null;
-  epiOpen = false; epiEl: HTMLElement | null = null;
+  epiOpen = false; introOpen = false; epiEl: HTMLElement | null = null;
   epiNav(n: Nav) { if (!this.epiOpen || !this.epiEl) return false; if (this.introEnd) { if (n.ok || n.back || n.menu) this.introEnd(); return true; } if (n.ok || n.back) { const b = this.epiEl.querySelector('.btn') as HTMLElement; if (b && b.classList.contains('focus')) b.click(); } return true; }
 }
 const TABS: Record<string, string[]> = { main: ['GEAR', 'KNACKS', 'SKILLS', 'JOURNAL', 'CHART', 'SETTINGS'], shop: ['CRATES', 'BUY', 'SELL'] };

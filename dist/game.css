@@ -152,3 +152,8 @@ input.txt.f.focus { outline: calc(var(--u)) solid var(--gold); }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) { #rotate { display: flex; } }
 .row.wrap > .card { align-self: stretch; }
+
+/* opening vignette: the storm and the false light show through */
+.epi.intro { background: linear-gradient(180deg, rgba(5, 8, 15, .7), rgba(5, 8, 15, .08) 32%, rgba(5, 8, 15, .12) 55%, rgba(5, 8, 15, .88) 80%); background-color: transparent; justify-content: flex-end; padding-bottom: 14%; }
+.epi.intro.black { background: #05080f; }
+.epi.intro p { text-shadow: 0 0 calc(var(--u) * 3) #000, calc(var(--u)) calc(var(--u)) 0 #000; }
