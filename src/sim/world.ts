@@ -333,7 +333,7 @@ export class World {
   facingTo(e: Ent, x: number, y: number) { return Math.abs(angDiff(e.face, Math.atan2(y - e.y, x - e.x))); }
   giveXp(n: number, x?: number, y?: number) { for (const p of this.players) grantXp(this, p, n); if (x !== undefined) this.emit({ t: 'xp', x, y, a: n }); }
   phase() { return this.dayT / DAY_LEN; }
-  bossActive() { const b = this.get(this.bossId); return !!(b && b.alive && b.ai && b.ai.alert > 0 && b.ai.st !== AS.Hidden && (b.data?.woke ?? true)); }
+  bossActive() { const b = this.get(this.bossId); return !!(b && b.alive && b.ai && b.ai.alert > 0 && b.ai.st !== AS.Hidden && b.ai.st !== AS.Idle && b.ai.st !== AS.Wander && (b.data?.woke ?? true)); }
   isNight() { return daylight(this.phase()) < 0.3; }
   recalc(p: Ent) { const pl = p.pl!; const old = p.maxHp; pl.stats = computeStats(pl.char); p.maxHp = pl.stats.maxHp; if (p.maxHp > old) p.hp += p.maxHp - old; p.hp = Math.min(p.hp, p.maxHp); p.model = 'pl_' + pl.char.gear.weapon.wc; }
   tileType(x: number, y: number) { return this.zone.tAt(x, y); }

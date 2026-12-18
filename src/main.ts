@@ -11,7 +11,7 @@ import { audio } from './audio/audio';
 import { ENEMIES } from './sim/enemies';
 import { TouchPad } from './ui/touch';
 import { Net } from './net/net';
-import { Bot } from './bot';
+import { Bot, Brain } from './bot';
 import * as Actions from './sim/actions';
 import { openCardGame } from './ui/cards';
 import { POI } from './sim/map';
@@ -30,7 +30,7 @@ class Game implements GameApi {
   playtime = 0; saveT = 0; explored = new Uint8Array(64 * 64);
   inputs: (Input | null)[] = [null, null, null, null]; inBuf: Input[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
   mood = ''; moodT = 0; storyAnnounced = false; stepping = 0; agentPause = false; timeScale = 1;
-  cardsOpen = false;
+  cardsOpen = false; botBrains = new Map<number, Brain>();
 
   async boot() {
     const bar = document.getElementById('bootbar')!; const msg = document.getElementById('bootmsg')!;
@@ -62,7 +62,7 @@ class Game implements GameApi {
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     this.toTitle();
     bar.style.width = '100%'; msg.textContent = ''; const boot = document.getElementById('boot')!; boot.style.opacity = '0'; setTimeout(() => boot.remove(), 600);
-    if ('serviceWorker' in navigator && location.protocol === 'https:' && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     this.installApi();
     if (params.has('agent')) { this.bot.agentMode = true; this.settings.guide = 1; }
     if (params.has('autostart') || params.has('agent')) { this.ui.hideTitle(); if (params.has('continue') && this.hasSave()) this.continueGame(); else this.newGame(); }
@@ -172,6 +172,7 @@ class Game implements GameApi {
     for (const l of this.locals) {
       const i = inp.build(l.dev, l.ent, this.view, this.inBuf[l.slot]);
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
+      if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); } br.think(i); }
       if (menuOpen) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
       this.inputs[l.slot] = i;
     }
@@ -261,7 +262,7 @@ class Game implements GameApi {
     api.step = (seconds: number, opts: any = {}) => this.bot.step(seconds, opts);
     api.menu = (action: string, ...args: any[]) => this.bot.menu(action, ...args);
     api.help = () => 'See AGENTS.md. wrecklight.start(); wrecklight.autoplay(true); wrecklight.state(); wrecklight.describe(); wrecklight.command("goto"|"fight"|"interact"|"objective"|...); wrecklight.step(seconds).';
-    api.debug = { god: (v = 1) => (g.world.flags.god = v), tp: (x: number, y: number) => { for (const p of g.world.players) { p.x = x; p.y = y; p.px = x; p.py = y; } }, time: (p: number) => { g.world.dayT = p * DAY_LEN; g.world.timeFrozen = false; g.world.tide = -9; }, zone: (id: string, x: number, y: number) => g.world.setZone(id, x, y), give: (lv: number) => { for (const p of g.world.players) { const c = p.pl!.char; while (c.level < lv) { c.xp = 1e9; g.world.giveXp(1); c.xp = 0; } } }, world: () => g.world, flags: () => g.world.flags, stage: (s: string) => (g.world.story.stage = s) };
+    api.debug = { addBot: () => { const d: any = { id: 'bot' + g.locals.length, type: 'bot', index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; return !!g.addLocal(d); }, god: (v = 1) => (g.world.flags.god = v), tp: (x: number, y: number) => { for (const p of g.world.players) { p.x = x; p.y = y; p.px = x; p.py = y; } }, time: (p: number) => { g.world.dayT = p * DAY_LEN; g.world.timeFrozen = false; g.world.tide = -9; }, zone: (id: string, x: number, y: number) => g.world.setZone(id, x, y), give: (lv: number) => { for (const p of g.world.players) { const c = p.pl!.char; while (c.level < lv) { c.xp = 1e9; g.world.giveXp(1); c.xp = 0; } } }, world: () => g.world, flags: () => g.world.flags, stage: (s: string) => (g.world.story.stage = s) };
   }
 }
 

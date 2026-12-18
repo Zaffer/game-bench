@@ -130,7 +130,7 @@ export function newMatch(deckA: string[], deckB: string[], seed: number, first: 
   const rnd = mulberry(seed); const cof: number[] = []; const hand: number[][] = [[], []], deck: number[][] = [[], []];
   [deckA, deckB].forEach((d, s) => {
     const toks: number[] = []; d.slice(0, DECK_SIZE).forEach((id, i) => { cof[s * DECK_SIZE + i] = IDX[id] ?? 0; toks.push(s * DECK_SIZE + i); });
-    shuffle(toks, rnd); hand[s] = toks.splice(0, HAND_SIZE); deck[s] = toks;
+    shuffle(toks, rnd); hand[s] = toks.splice(0, RULES.hand); deck[s] = toks;
   });
   return { cof, L: [[], [], [], [], [], []], hand, deck, round: 0, step: 0, lead: first, bells: [0, 0], res: [-2, -2, -2, -2, -2, -2], dbl: [0, 0, 0], lastW: -1, gone: [] };
 }
@@ -139,7 +139,7 @@ export function clone(s: State): State {
 }
 export const over = (s: State) => s.round >= ROUNDS;
 /** Whose turn: the round leader alternates each round; inside a round the order is leader, other, other, leader. */
-export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern', pat: [1, 0, 1, 0, 1, 0] };
+export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern', pat: [1, 0, 1, 0, 1, 0], hand: HAND_SIZE };
 const leadStep = (step: number) => (RULES.snake ? step === 0 || step === 3 : step === 0 || step === 2);
 export function turnOf(s: State): Side { return (leadStep(s.step) ? s.lead : 1 - s.lead) as Side; }
 /** 1 wet / 0 dry: how lane counts at its next bell (dead lanes count dry) */

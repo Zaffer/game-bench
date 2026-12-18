@@ -121,11 +121,11 @@ export function fishStop(p: Ent) { const pl = p.pl!; if (pl.ps === PS.Fish) { pl
 
 // ---- the Ring: duel an AI duelist, or each other
 export function startDuel(w: World, rank: number) {
-  const m = w.zone.markers.ring; if (w.ents.some((o) => o.def === 'duelist' && o.alive)) return; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.model = ['pl_gaff', 'pl_maul', 'pl_cutlass', 'pl_gaff', 'pl_cutlass'][Math.min(4, rank)]; e.pal = [7, 8, 2, 3, 1][Math.min(4, rank)]; e.data.woke = true; e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data.rank = rank;
+  const m = w.zone.markers.ring; if (!m || w.flags.surge || w.ents.some((o) => o.def === 'duelist' && o.alive)) return; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.model = ['pl_gaff', 'pl_maul', 'pl_cutlass', 'pl_gaff', 'pl_cutlass'][Math.min(4, rank)]; e.pal = [7, 8, 2, 3, 1][Math.min(4, rank)]; e.data.woke = true; e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data.rank = rank;
   for (const p of w.players) { p.x = m.x - 2.5 + (p.pl!.slot >> 1) * 0.8; p.y = m.y + (p.pl!.slot % 2) * 0.8; p.px = p.x; p.py = p.y; }
   w.emit({ t: 'banner', s: 'THE RING', s2: ['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'][Math.min(4, rank)] });
 }
-export function stormBell(w: World, _p: Ent, level: number) { if (!w.story.complete || w.flags.surge) return false; w.story.startSurge(level, false); return true; }
+export function stormBell(w: World, _p: Ent, level: number) { if (!w.story.complete || w.flags.surge || w.zone.id !== 'overworld') return false; w.story.startSurge(level, false); return true; }
 void DAY_LEN;
 
 // ---- wrappers with JSON-only arguments (so every menu action can travel over the network)

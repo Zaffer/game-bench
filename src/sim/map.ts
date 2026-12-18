@@ -216,6 +216,8 @@ export function genOverworld(): Zone {
   z.exits.push({ x: POI.stern[0] + 0.4, y: POI.stern[1] + 1.4, r: 1.3, to: 'stern', tx: 6, ty: 20, label: 'Enter the stern', lowTideOnly: true });
   // --- trench mouth
   z.exits.push({ x: 236, y: 132, r: 3, to: 'trench', tx: 30, ty: 52, label: 'Descend into the Trench', need: 'long_ebb' });
+  z.exits.push({ x: POI.beacon4[0] + 2.2, y: POI.beacon4[1] - 2.6, r: 1.3, to: 'deeps', tx: 6, ty: 20, label: 'Climb down the chain into the Deeps', need: 'complete' });
+  z.addProp('anchor_prop', POI.beacon4[0] + 2.2, POI.beacon4[1] - 3.4, { solid: false }); z.addProp('lantern_wreck', POI.beacon4[0] + 3.3, POI.beacon4[1] - 2.4);
   // --- scatter nature
   const scatter = (n: number, fn: (x: number, y: number) => string | null, keep = 0.9) => {
     for (let i = 0; i < n; i++) {

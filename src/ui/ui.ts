@@ -119,7 +119,7 @@ export class UI {
     if (this.tideT.textContent !== t) this.tideT.textContent = t;
     (this.tideT as HTMLElement).style.color = p > 0.45 && p < 0.62 && !w.timeFrozen ? 'var(--red)' : '';
     const b = w.get(w.bossId);
-    if (b && b.alive && b.ai && b.ai.alert > 0 && b.ai.st !== AS.Hidden) { this.bossEl.style.display = ''; this.bossNm.textContent = (b.data?.title ?? '') || this.bossName(b); this.bossBar.style.width = clamp(b.hp / b.maxHp, 0, 1) * 100 + '%'; } else this.bossEl.style.display = 'none';
+    if (b && b.alive && b.ai && b.ai.alert > 0 && b.ai.st !== AS.Hidden && b.ai.st !== AS.Idle && b.ai.st !== AS.Wander) { this.bossEl.style.display = ''; this.bossNm.textContent = (b.data?.title ?? '') || this.bossName(b); this.bossBar.style.width = clamp(b.hp / b.maxHp, 0, 1) * 100 + '%'; } else this.bossEl.style.display = 'none';
     // objective + arrow
     const o = g.settings.guide ? w.story.objective() : []; const me = g.locals[0]?.ent;
     if (o.length && me) {
@@ -364,7 +364,7 @@ export class UI {
     const w = this.g.world; void l;
     if (!w.story.complete) return [h('div', null, '"SALVAGE RIGHTS belong to the Harbour. All finds to Tally. — H."'), h('div', null, '"LOST: one diver, last seen south-east, by the kelp. If found, tell Pip gently."'), h('div', null, '"The Candle is CLOSED to all but the keeper. — H."'), h('div.sub', null, 'Bounties will be posted here when Lowmark trusts you.')];
     const f = w.flags; return [h('div.sub', null, 'The tide is yours now. What Lowmark needs done:'),
-      h('div', null, `◆ The Deeps — best fathom reached: ${f.deepsBest ?? 0}. `, h('span.dim', null, 'Enter from the Trench mouth, far east.')), h('div', null, `◆ Storm surges beaten: ${f.surgeBest ?? 0}. `, h('span.dim', null, 'Ring the bell by the gate.')), h('div', null, `◆ The Ring — bouts won: ${this.g.locals[0].ent.pl!.char.duel ?? 0} of 5.`),
+      h('div', null, (() => { const bo = w.story.bounty(); return bo ? `◆ BOUNTY: ${bo.name}, seen in ${bo.where}. ` : '◆ Today\'s bounty is taken. A new one is posted each tide. '; })(), h('span.dim', null, `Taken so far: ${f.bounties ?? 0}.`)), h('div', null, `◆ The Deeps — best fathom reached: ${f.deepsBest ?? 0}. `, h('span.dim', null, 'Climb down the chain at Last Shelf, far east.')), h('div', null, `◆ Storm surges beaten: ${f.surgeBest ?? 0}. `, h('span.dim', null, 'Ring the bell by the gate.')), h('div', null, `◆ The Ring — bouts won: ${this.g.locals[0].ent.pl!.char.duel ?? 0} of 5.`),
       h('div', null, `◆ Tide rank ${f.rank ?? 0}. `, h('span.dim', null, 'A higher rank brings fiercer creatures and finer salvage.')), this.btn(`Raise the tide rank to ${(f.rank ?? 0) + 1}`, () => { this.g.act('setRank', l.slot, (f.rank ?? 0) + 1); this.render(); this.banner('TIDE RANK ' + (f.rank ?? 0), 'The sea remembers you.'); }, { dis: (f.rank ?? 0) >= 6 }), (f.rank ?? 0) > 0 ? this.btn('Lower the tide rank', () => { this.g.act('setRank', l.slot, f.rank - 1); this.render(); }) : null];
   }
   fishState = '';

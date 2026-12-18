@@ -105,15 +105,16 @@ function genTrench(): Zone {
 /** Endless roguelite descent. Each floor: a few caverns of escalating packs, a chest, and a choice: deeper or out. */
 function genDeeps(w: World): Zone {
   const floor = w.flags.deepsFloor ?? 1;
-  const z = new Zone('deeps', 48, 40); z.interior = true; z.name = 'The Deeps — fathom ' + floor; z.ambient = [0.16, 0.2, 0.34]; z.music = 'deep';
-  const rng = new RNG(9000 + floor * 77);
+  const MODS = ['', 'swarm', 'dark', 'elite', 'volatile', 'drowned'] as const; const NAMES: Record<string, string> = { '': '', swarm: ' · the Swarm', dark: ' · Lightless', elite: ' · the Old Ones', volatile: ' · Drifter bloom', drowned: ' · Drowned crew' };
+  const rng = new RNG(9000 + floor * 77); const mod = floor < 2 ? '' : MODS[rng.int(0, MODS.length - 1)];
+  const z = new Zone('deeps', 48, 40); z.interior = true; z.name = 'The Deeps — fathom ' + floor + NAMES[mod]; z.ambient = mod === 'dark' ? [0.07, 0.09, 0.16] : [0.16, 0.2, 0.34]; z.music = 'deep';
   const n = 3 + Math.min(2, Math.floor(floor / 3)); const nodes: [number, number, number][] = [[6, 20, 3.4]];
   for (let i = 1; i <= n; i++) nodes.push([6 + (36 * i) / n + rng.range(-2, 2), 20 + rng.range(-11, 11), rng.range(4.2, 6)]);
   for (let i = 0; i < nodes.length - 1; i++) { const a = nodes[i], b = nodes[i + 1]; const m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let k = 0; k <= m; k++) { const t = k / m; z.blob(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 2.2 + Math.sin(t * Math.PI) * 0.4, T.SILT, 2, 50 + k, 0.25); } }
   for (const nd of nodes) z.blob(nd[0], nd[1], nd[2], T.SILT, 2, 60 + nd[0], 0.2);
   for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) if (z.type[y * z.w + x] === T.SILT && fbm(x / 4, y / 4, floor) > 0.6) z.type[y * z.w + x] = T.ROCK;
   const packs = [['scuttler', 'urchin', 'spitter', 'scuttler'], ['w_deck', 'w_deck', 'w_harp', 'jelly'], ['eel', 'jelly', 'jelly', 'angler'], ['w_brute', 'w_lamp', 'w_deck', 'w_deck'], ['hullback', 'urchin', 'urchin', 'spitter'], ['w_brute!', 'w_harp', 'w_harp', 'jelly', 'jelly'], ['angler!', 'angler', 'jelly', 'jelly']];
-  for (let i = 1; i < nodes.length; i++) { const p = packs[(rng.int(0, Math.min(packs.length - 1, 2 + floor)))]; const cnt = Math.min(p.length + 1, 3 + Math.floor(floor / 2)); S(z, nodes[i][0], nodes[i][1], p.join(','), cnt, nodes[i][2] * 0.7, 'd' + i); }
+  for (let i = 1; i < nodes.length; i++) { let p = packs[(rng.int(0, Math.min(packs.length - 1, 2 + floor)))]; if (mod === 'volatile') p = ['jelly', 'jelly', 'jelly', 'w_deck', 'jelly', 'jelly']; if (mod === 'drowned') p = ['w_deck', 'w_harp', 'w_brute', 'w_lamp', 'w_deck', 'w_harp']; if (mod === 'elite') p = p.map((d, k) => (k === 0 && !d.endsWith('!') ? d + '!' : d)); const cnt = Math.min(p.length + (mod === 'swarm' ? 3 : 1), 3 + Math.floor(floor / 2) + (mod === 'swarm' ? 3 : 0)); S(z, nodes[i][0], nodes[i][1], p.join(','), cnt, nodes[i][2] * 0.7, 'd' + i); }
   const last = nodes[nodes.length - 1];
   S(z, last[0] + 1.5, last[1] - 1.5, 'obj:chest:chest:chest', 1, 0, 'deeps'); S(z, last[0] - 1.2, last[1] + 1.8, 'obj:stairs:vent:descend'); S(z, last[0] + 2, last[1] + 1.6, 'obj:stairs:rowboat:surface');
   S(z, 7.5, 18.5, 'obj:stairs:rowboat:surface');

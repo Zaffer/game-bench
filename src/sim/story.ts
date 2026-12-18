@@ -73,7 +73,7 @@ export class Story {
         break;
       case 'ebb': if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
       case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
-      case 'end': add('Chapter complete. The tide is yours.', ow.town.x, ow.town.y); break;
+      case 'end': { const bo = this.bounty(); const be = this.w.ents.find((e) => e.data?.bounty && e.alive); if (bo && be) add(`Bounty: ${bo.name}, seen in ${bo.where}.`, be.x, be.y); else add('The tide is yours: bounties, the Deeps, the storm bell, the Ring.', ow.board.x, ow.board.y - 1); break; }
     }
     return out;
   }
@@ -152,10 +152,18 @@ export class Story {
     else if (kind === 'lure') { spawnObj(w, 'lurepost', mk.x, mk.y, { model: 'lure_lamp', r: 0.3, solid: true, tag: 'sock' + i }); }
   }
 
+  bounty(): { name: string; def: string; x: number; y: number; where: string } | null {
+    const w = this.w; if (!this.complete || w.flags['bounty' + w.day]) return null;
+    const B: [string, string][] = [['Old Snapper', 'hullback'], ['The Widowmaker', 'angler'], ['Bosun Graves', 'w_brute'], ['Caltrop', 'urchin'], ['Mother Lash', 'eel'], ['The Quartermaster', 'w_lamp']];
+    const P: [number, number, string][] = [[206, 140, 'the deep flats, east'], [186, 66, 'the Boneyard'], [150, 208, 'the Tangle'], [128, 40, 'the Teeth'], [132, 124, 'the mid Strand'], [212, 110, 'the trench lip']];
+    const b = B[w.day % B.length], p = P[(w.day * 5 + 2) % P.length]; return { name: b[0], def: b[1], x: p[0], y: p[1], where: p[2] };
+  }
   /** (Re)spawn creatures from spawn points. Each tide restocks the flats. */
   restock(z: Zone, initial = false) {
     const w = this.w; if (z.id !== 'overworld') return;
     if (this.stage === 'surge' || w.flags.surge) return;
+    const bo = this.bounty();
+    if (bo && !w.ents.some((e) => e.data?.bounty)) { let x = bo.x, y = bo.y; for (let k = 0; k < 20 && !(z.free(x, y, 1.2) && z.eAt(x, y) < 1.1 && z.eAt(x, y) > 0.15); k++) { x = bo.x + w.rng.range(-6, 6); y = bo.y + w.rng.range(-6, 6); } const e = w.spawnEnemy(bo.def, x, y, { lvl: this.enemyLevel() + 3, elite: true, tag: 'bounty' }); e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.data.bounty = bo.name; e.data.title = bo.name.toUpperCase(); e.ai!.boss = true; e.ai!.homeX = x; e.ai!.homeY = y; w.bossId = e.id; }
     z.spawns.forEach((s, i) => {
       if (this.cleared.has(i)) return;
       if (s.table === 'tutorial' && this.stage !== 'wake') return;
@@ -195,6 +203,7 @@ export class Story {
   // ---------------------------------------------------------------- prompts & interaction
   exitOpen(x: Exit): true | string {
     const w = this.w, f = w.flags;
+    if (x.need === 'complete') { if (!this.complete) return ''; if (x.to === 'deeps' && !f.deepsFloor) { f.deepsFloor = 1; w.zones.delete('deeps'); for (const k of Object.keys(f)) if (/^(dead_d\d|got_deeps)/.test(k)) delete f[k]; } }
     if (x.need === 'candle_key' && !f.candle_key) return 'Barred from inside';
     if (x.need === 'long_ebb' && !f.long_ebb) return 'The sea still covers it';
     if (x.need === 'long_ebb' && !f.has_lamp) return 'You need the lamp';
@@ -227,7 +236,7 @@ export class Story {
       case 'end_smash': return 'Smash the lamp';
       case 'end_carry': return 'Carry it back to Hale';
       case 'end_sink': return 'Give it to the deep';
-      case 'descend': return 'Descend';
+      case 'descend': return this.w.ents.some((e) => e.k === K.Enemy && e.alive) ? 'Something still moves here' : 'Descend deeper';
       case 'surface': return 'Climb out with your haul';
       case 'stairs': return 'Climb';
     }
@@ -338,8 +347,8 @@ export class Story {
       case 'lampspot': f.lampAt = f.lampAt === o.s ? 0 : (o.s as any); w.sfx('equip', o.x, o.y); break;
       case 'end_smash': this.finish(1); break; case 'end_carry': this.finish(2); break; case 'end_sink': this.finish(3); break;
       case 'stairs': { const d = o.data; p.x = d.tx; p.y = d.ty; for (const q of w.players) { q.x = d.tx + (q.pl!.slot % 2) * 0.7; q.y = d.ty + (q.pl!.slot >> 1) * 0.7; q.px = q.x; q.py = q.y; } w.emit({ t: 'fade', a: 0.3 }); w.sfx('door'); break; }
-      case 'descend': f.deepsFloor = (f.deepsFloor ?? 1) + 1; w.zones.delete('deeps'); w.wantZone = { id: 'deeps', x: 6, y: 20 }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); break;
-      case 'surface': f.deepsBest = Math.max(f.deepsBest ?? 0, f.deepsFloor ?? 1); f.deepsFloor = 0; w.zones.delete('deeps'); w.wantZone = { id: 'overworld', x: 232, y: 133 }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); break;
+      case 'descend': if (w.wantZone) break; if (w.ents.some((e) => e.k === K.Enemy && e.alive)) { w.emit({ t: 'deny', slot: pl.slot }); break; } for (const k of Object.keys(f)) if (/^(dead_d\d|got_deeps)/.test(k)) delete f[k]; f.deepsFloor = (f.deepsFloor ?? 1) + 1; f.deepsBest = Math.max(f.deepsBest ?? 0, f.deepsFloor); w.zones.delete('deeps'); w.wantZone = { id: 'deeps', x: 6, y: 20 }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); break;
+      case 'surface': if (w.wantZone) break; for (const k of Object.keys(f)) if (/^(dead_d\d|got_deeps)/.test(k)) delete f[k]; f.deepsBest = Math.max(f.deepsBest ?? 0, f.deepsFloor ?? 1); f.deepsFloor = 0; w.zones.delete('deeps'); w.wantZone = { id: 'overworld', x: POI.beacon4[0] + 1.4, y: POI.beacon4[1] + 1.4 }; w.zoneT = 0; w.emit({ t: 'fade', a: 0.35 }); break;
     }
   }
   private readObj(o: Ent, p: Ent) {
@@ -548,6 +557,7 @@ export class Story {
   }
   onKill(e: Ent, killer: Ent | null) {
     void killer; const w = this.w;
+    if (e.data?.bounty) { w.flags['bounty' + w.day] = 1; w.flags.bounties = (w.flags.bounties ?? 0) + 1; w.emit({ t: 'banner', s: 'BOUNTY TAKEN', s2: e.data.bounty + ' will trouble Lowmark no more.' }); const tier = this.lootTier(4) + 1; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x, e.y, tier, null, 2); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', e.x, e.y, 150 + this.enemyLevel() * 20); dropLoot(w, 'pearl', e.x, e.y, 2); w.giveXp(250); w.emit({ t: 'save' }); return; }
     if (e.ai!.boss) this.bossDown(e.def);
     if (e.ai!.spawnTag && e.ai!.spawnTag !== 'surge' && w.zone.id !== 'overworld' && !w.ents.some((o) => o !== e && o.k === K.Enemy && o.alive && o.ai!.spawnTag === e.ai!.spawnTag)) w.flags['dead_' + e.ai!.spawnTag] = 1;
     if (!this.hints.shell && e.def === 'scuttler') { /* first crab down */ }

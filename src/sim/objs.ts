@@ -279,7 +279,7 @@ export function findInteract(w: World, e: Ent) {
     else if (o.k === K.Npc && d < 1.7) { const t = w.story.npcPrompt(o, e); if (t) consider(o.id, d + 0.2, t); }
   }
   const z = w.zone;
-  for (let i = 0; i < z.exits.length; i++) { const x = z.exits[i]; const d = Math.hypot(x.x - e.x, x.y - e.y); if (d < x.r + 0.6) { const ok = w.story.exitOpen(x); consider(-1 - i, d - 0.5, ok === true ? x.label : ok); } }
+  for (let i = 0; i < z.exits.length; i++) { const x = z.exits[i]; const d = Math.hypot(x.x - e.x, x.y - e.y); if (d < x.r + 0.6) { const ok = w.story.exitOpen(x); if (ok !== '') consider(-1 - i, d - 0.5, ok === true ? x.label : ok); } }
 }
 
 export function interact(w: World, e: Ent, tgt?: Ent, done = false) {
