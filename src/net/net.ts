@@ -74,7 +74,8 @@ export class Net {
   }
   join(code: string) {
     if (this.role) return; this.role = 'client'; this.reps.clear(); this.strs = []; this.myEnt = 0; this.clockInit = false; this.roster = []; this.zoneId = ''; this.hostId = '';
-    this.status('looking for the crossing…'); this.open(code).then(() => { this.welcomeT = 0; });
+    this.code = code; this.status('looking for the crossing…'); this.open(code).then(() => { this.welcomeT = 0; });
+    setTimeout(() => { if (this.role === 'client' && !this.hostId && this.code === code) this.status('nobody answers to that code yet — check it with your host'); }, 14000);
   }
   leave() {
     if (!this.role) return; const was = this.role;

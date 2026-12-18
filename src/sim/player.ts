@@ -194,7 +194,7 @@ export function respawn(w: World, e: Ent) {
   const lost = early ? 0 : Math.floor(pl.char.brass * 0.25);
   if (pl.char.haul.length || lost > 0) {
     for (const o of w.ents) if (o.k === K.Area && o.def === 'haulmark' && o.owner === e.id) o.remove = true;
-    const o = spawnArea(w, 'haulmark', e.x, e.y, 0.5, 1e9, e); o.data = { haul: pl.char.haul.slice(), zone: w.zone.id, brass: lost }; pl.char.haul = []; pl.char.brass -= lost;
+    const o = spawnArea(w, 'haulmark', e.x, e.y, 0.5, 1e9, e); o.data = { haul: pl.char.haul.slice(), zone: w.zone.id, brass: lost }; (pl.char as any).lost = { x: +e.x.toFixed(1), y: +e.y.toFixed(1), zone: w.zone.id, brass: lost, haul: pl.char.haul.slice() }; pl.char.haul = []; pl.char.brass -= lost;
     if (lost > 0) w.emit({ t: 'toast', s: `<span class="red">${lost}◈ left where you fell</span> — go back for it`, slot: pl.slot });
     w.flags.lostHaul = 1;
   }

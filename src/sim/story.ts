@@ -85,8 +85,11 @@ export class Story {
     const w = this.w;
     if (z.id === 'overworld') this.populateOverworld(z); else this.populateInterior(z);
     for (const p of w.players) if (p.pl!.char.pet) spawnPet(w, p);
+    // what the sea took where you fell is still lying there
+    for (const p of w.players) this.restoreLost(p);
   }
-  onPlayerJoin(p: Ent) { if (p.pl!.char.pet) spawnPet(this.w, p); if (this.stage !== 'wake' && p.pl!.char.level === 1 && this.w.players.length > 1) this.catchUp(p); }
+  restoreLost(p: Ent) { const w = this.w; const L = (p.pl!.char as any).lost; if (L && L.zone === w.zone.id && !w.ents.some((o) => o.k === K.Area && o.def === 'haulmark' && o.owner === p.id)) { const o = spawnArea(w, 'haulmark', L.x, L.y, 0.5, 1e9, p); o.data = { haul: (L.haul ?? []).slice(), zone: w.zone.id, brass: L.brass | 0 }; } }
+  onPlayerJoin(p: Ent) { if (p.pl!.char.pet) spawnPet(this.w, p); this.restoreLost(p); if (this.stage !== 'wake' && p.pl!.char.level === 1 && this.w.players.length > 1) this.catchUp(p); }
   private catchUp(p: Ent) { // late joiners get a kit near the host's level
     const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
     c.level = Math.max(1, hc.level - 1); c.pendingKnacks = c.level - 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
@@ -252,6 +255,15 @@ export class Story {
     if (n.def.startsWith('folk')) return 'Talk';
     if (n.def === 'ferry') return 'Ferry';
     return 'Talk';
+  }
+  /** A scrap at Pip's pen ends: the stray is down, or your pet is. */
+  sparEnd(e: Ent, win: boolean) {
+    const w = this.w; const owner = w.get(e.data.owner); const tier = e.data.tier ?? 0; const name = e.data.title ?? 'THE STRAY'; if (w.bossId === e.id) w.bossId = 0; e.data.spar = 0;
+    if (!win) { e.remove = true; w.emit({ t: 'banner', s: 'SCRAP LOST', s2: 'A feed, a nap, and try again.' }); this.bark(this.npc('pip'), 'Aw. He needs a nap. So do you.', 4); return; }
+    if (owner && owner.pl) { const c = owner.pl.char as any; const first = (c.spar ?? 0) <= tier; if (first) c.spar = tier + 1; const pet = c.pet; const brass = first ? 20 + tier * 20 : 6;
+      c.brass += brass; if (pet) { if (first && pet.lvl < 10) { pet.lvl++; pet.xp = 0; } else pet.xp += 12; spawnPet(w, owner); }
+      w.emit({ t: 'banner', s: 'SCRAP WON', s2: `${pet?.name ?? 'Your pet'} stands over ${name.charAt(0) + name.slice(1).toLowerCase()}.` }); w.emit({ t: 'toast', s: `<span class="gold">+${brass}◈</span>` + (first && pet ? ` · ${pet.name} grew to level ${pet.lvl}` : ''), slot: owner.pl.slot });
+      this.bark(this.npc('pip'), tier >= 3 ? 'Nobody beats the Admiral! Nobody! ...You did.' : ['Mops will sulk all week.', 'The Duchess is pretending she let you.', 'Old Barnacle respects you now. That is rare.'][tier] ?? 'Again!', 4.5); w.sfx('pet_happy', e.x, e.y); w.emit({ t: 'save' }); }
   }
   // ---- Pip's father: a Wearer who only mends. He turns toward lantern light; walk him home.
   spawnMender(x: number, y: number) {
@@ -663,6 +675,7 @@ export class Story {
   onKill(e: Ent, killer: Ent | null) {
     void killer; const w = this.w;
     if (e.data?.bounty) { w.flags['bounty' + w.day] = 1; w.flags.bounties = (w.flags.bounties ?? 0) + 1; w.emit({ t: 'banner', s: 'BOUNTY TAKEN', s2: e.data.bounty + ' will trouble Lowmark no more.' }); const tier = this.lootTier(4) + 1; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x, e.y, tier, null, 2); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', e.x, e.y, 150 + this.enemyLevel() * 20); dropLoot(w, 'pearl', e.x, e.y, 2); w.giveXp(250); if ((w.flags.bounties ?? 0) % 2 === 1) this.giveRelic(1); w.emit({ t: 'save' }); return; }
+    if (e.def === 'stray' && e.data?.spar) this.sparEnd(e, true);
     if (e.ai!.boss) this.bossDown(e.def);
     if (e.ai!.spawnTag && e.ai!.spawnTag !== 'surge' && w.zone.id !== 'overworld' && !w.ents.some((o) => o !== e && o.k === K.Enemy && o.alive && o.ai!.spawnTag === e.ai!.spawnTag)) w.flags['dead_' + e.ai!.spawnTag] = 1;
     if (!this.hints.shell && e.def === 'scuttler') { /* first crab down */ }

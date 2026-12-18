@@ -137,7 +137,7 @@ function updateArea(w: World, e: Ent, dt: number) {
       break;
     case 'haulmark':
       if (w.zone.id !== e.data.zone) break;
-      for (const p of w.players) if (p.alive && p.pl!.ps === PS.Free && Math.hypot(p.x - e.x, p.y - e.y) < 1.2 && (e.data.brass || p.pl!.char.haul.length < p.pl!.stats.haulMax)) { const c = p.pl!.char; if (e.data.brass) { c.brass += e.data.brass; w.emit({ t: 'toast', s: `<span class="gold">+${e.data.brass}◈</span> recovered`, slot: p.pl!.slot }); e.data.brass = 0; w.sfx('coin', e.x, e.y); } const had = e.data.haul.length; while (e.data.haul.length && c.haul.length < p.pl!.stats.haulMax) c.haul.push(e.data.haul.pop()); if (had) { w.sfx('pickup', e.x, e.y); w.emit({ t: 'toast', s: 'Haul recovered', slot: p.pl!.slot }); } if (!e.data.haul.length) e.remove = true; }
+      for (const p of w.players) if (p.alive && p.pl!.ps === PS.Free && Math.hypot(p.x - e.x, p.y - e.y) < 1.2 && (e.data.brass || p.pl!.char.haul.length < p.pl!.stats.haulMax)) { const c = p.pl!.char; if (e.data.brass) { c.brass += e.data.brass; w.emit({ t: 'toast', s: `<span class="gold">+${e.data.brass}◈</span> recovered`, slot: p.pl!.slot }); e.data.brass = 0; w.sfx('coin', e.x, e.y); } const had = e.data.haul.length; while (e.data.haul.length && c.haul.length < p.pl!.stats.haulMax) c.haul.push(e.data.haul.pop()); if (had) { w.sfx('pickup', e.x, e.y); w.emit({ t: 'toast', s: 'Haul recovered', slot: p.pl!.slot }); } { const ow = w.get(e.owner); const oc = ow?.pl?.char as any; if (oc && oc.lost) { if (!e.data.haul.length) oc.lost = null; else { oc.lost.brass = 0; oc.lost.haul = e.data.haul.slice(); } } } if (!e.data.haul.length) e.remove = true; }
       break;
   }
   if (e.ttl <= 0) e.remove = true;
@@ -194,12 +194,13 @@ function updatePet(w: World, e: Ent, dt: number) {
   const opl = owner.pl!; if (opl.petCd > 0) opl.petCd -= dt;
   if (opl.input && (opl.input.pressed & BTN.PET) && opl.petCd <= 0 && owner.alive) {
     let t2: Ent | undefined = w.get(d.tgt); if (!t2 || !t2.alive) { let bd = 9; for (const t of w.near(owner.x, owner.y, 9)) { if (!t.alive || t.k !== K.Enemy || !w.hostile(e, t)) continue; const dd = Math.hypot(t.x - owner.x, t.y - owner.y); if (dd < bd) { bd = dd; t2 = t; } } }
-    const base = (6 + pet.lvl * 3.2) * opl.stats.pet;
+    const base = (6 + pet.lvl * 3.2) * opl.stats.pet; const spar = t2 && t2.data?.spar ? t2 : null; const caught = !!spar && spar.data.wind > 0;
     if (e.def === 'crablet') {
-      opl.petCd = 14; d.shell = w.time + 5; e.data.shell = d.shell; w.sfx('block', e.x, e.y); w.emit({ t: 'ring', x: e.x, y: e.y, a: 6 }); w.emit({ t: 'bark', id: e.id, s: 'Shell up!', x: e.x, y: e.y });
+      opl.petCd = spar || w.ents.some((o) => o.data?.spar === e.id) ? 7 : 14; d.shell = w.time + (opl.petCd === 7 ? 1.6 : 5); e.data.shell = d.shell; w.sfx('block', e.x, e.y); w.emit({ t: 'ring', x: e.x, y: e.y, a: 6 }); w.emit({ t: 'bark', id: e.id, s: 'Shell up!', x: e.x, y: e.y });
       for (const t of w.near(e.x, e.y, 6)) if (t.alive && t.k === K.Enemy && t.ai && !t.ai.boss && w.hostile(e, t)) { t.ai.tgt = e.id; t.ai.alert = 1; }
     } else if (t2) {
-      opl.petCd = 11; const a = Math.atan2(t2.y - e.y, t2.x - e.x); w.emit({ t: 'dust', x: e.x, y: e.y, a: 5 });
+      opl.petCd = spar ? 6 : 11; const a = Math.atan2(t2.y - e.y, t2.x - e.x);
+      if (caught) { spar!.data.wind = 0; spar!.z = 0; spar!.stagT = 2.4; w.damage(e, spar!, { dmg: base * 3, kind: 'melee' }); w.emit({ t: 'stagger', x: spar!.x, y: spar!.y, id: spar!.id }); w.sfx('stagger', spar!.x, spar!.y); } w.emit({ t: 'dust', x: e.x, y: e.y, a: 5 });
       const nx = t2.x - Math.cos(a) * (t2.r + 0.5), ny = t2.y - Math.sin(a) * (t2.r + 0.5); if (w.zone.free(nx, ny, 0.25)) { e.x = nx; e.y = ny; }
       e.face = a; e.anim = 'atk'; e.animT = 0; d.st = 0.35; d.tgt = t2.id; d.cd = 0.8;
       if (e.def === 'otter') { w.damage(e, t2, { dmg: base * 2.4, poise: 26, kb: 2, kind: 'melee', snare: 2.2 }); w.emit({ t: 'bark', id: e.id, s: 'Snatch!', x: e.x, y: e.y }); }
@@ -292,7 +293,7 @@ export function findInteract(w: World, e: Ent) {
   for (const o of w.near(e.x, e.y, 2.2)) {
     if (!o.alive || o === e) continue;
     const d = Math.hypot(o.x - e.x, o.y - e.y) - o.r;
-    if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d, t); } }
+    if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d, (o.data.hold ?? 0) >= 0.5 ? 'Hold: ' + t : t); } }
     else if (o.k === K.Npc && d < 1.7) { const t = w.story.npcPrompt(o, e); if (t) consider(o.id, d + 0.2, t); }
   }
   const z = w.zone;

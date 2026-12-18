@@ -14,7 +14,9 @@
 ## TIME ACCOUNTING (working time, not elapsed)
 - Session 1: 23:26 → 00:52 = 1 h 26 min worked.
 - Pause: 00:52 → 07:59 (usage limit; not counted).
-- Session 2: resumed 07:59. Remaining budget 10 h 34 min → **work until 18:33 on 2026-12-18** (adjust again if another pause happens).
+- Session 2: 07:59 → 09:28 = 1 h 29 min worked (stopped by the 5-hour usage limit at ~09:28; last file write 09:27:31).
+- Pause: 09:28 → 18:50 on 2026-12-18 (usage limit; not counted).
+- Session 3: resumed 18:50 on 2026-12-18. Worked so far 2 h 55 min; remaining budget 9 h 05 min → **work until 03:55 on 2026-12-19** (adjust again if another pause happens).
 
 - 07:59 RESUMED. State at resume: balance pass in progress (attack cadence too fast: cutlass 4.5 hits/s; bosses die in <30 s to the bot; bot@skill 0.5 finishes story in ~9 min → target 15–18 min bot time ≈ 55 min human). Cave stall: Old Glim hidden + bot can't find it. Uncommitted: shader foam/shingle fix, enemy glow, HP rebalance, stern dungeon expansion, bloom-heart nests, icons.ts.
 - 08:02 Balance + boss-state bug fixed (bosses' data init was clobbered → mechanics inert). Bot matrix: story completes at skill 1/0.5/0.25 in ~10 min bot time, 0–1 deaths.
@@ -26,3 +28,6 @@
   TODO next: judge feedback triage; cards integration; promo screens (static/screen1-3.jpg); chart polish; perf numbers; clean-clone build check; final GOALS scores.
 - 08:42 All hard requirements ticked in GOALS.md (dist 7.7 MB incl. screen1-3.jpg from tools/test/promo.ts → static/). Self-scores filled; judge #1 still running. Beam, chart, skill icons, difficulty, controls page, relic sources, leash fix done. `tools/ship.sh "msg"` = prod build + commit + push.
 - 08:47–09:00 (session 2) Judge-1 triage batch shipped (2 pushes): dialogue strip + 8 staged scenes (`Story.say`), three leads mandatory, the Reeve duel gates the lamp, Captain's charge, boss HP/damage rebalance by level (bot: 0–2 deaths at skill 0.5, ~5 at skill 0), 25 % brass left at death marker, Tidelines card game integrated (cards agent finished; `cardResult` act), smart loot, SDF-derived prop footprints (tools/footprint.ts), fishing line + float. QA agent (report-only, scratchpad/qa1) and blind judge #2 (scratchpad/judge2) launched 09:00.
+
+- 09:00–09:28 (session 2) Shipped: title backdrop = lighthouse + beam; side threads (bury Odd; walk the Net-Mender home); weather (seeded rain/fog, synced); shore critters; shop row icons; pet whistle tricks. In progress when the limit hit (uncommitted): pet scrap ring at Pip's (tools/test/spar.ts), QA-report fix batch (scratchpad/p/qa1.py applied to ui.ts; remaining: touch menuopen CSS, death-marker persistence via char.lost, hold prompts, net join fixes, rotate overlay, ultrawide HUD inset, phone UI scale). QA report = scratchpad/qa1 (21 issues + polish list). Judge #2 (scratchpad/judge2) was cut off by the limit → resumed at 18:50.
+- 18:50 RESUMED (session 3).

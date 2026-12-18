@@ -121,7 +121,7 @@ export function fishStop(p: Ent) { const pl = p.pl!; if (pl.ps === PS.Fish) { pl
 
 // ---- the Ring: duel an AI duelist, or each other
 export function startDuel(w: World, rank: number) {
-  const m = w.zone.markers.ring; if (!m || w.flags.surge || w.ents.some((o) => o.def === 'duelist' && o.alive)) return; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.model = ['pl_gaff', 'pl_maul', 'pl_cutlass', 'pl_gaff', 'pl_cutlass'][Math.min(4, rank)]; e.pal = [7, 8, 2, 3, 1][Math.min(4, rank)]; e.data.woke = true; e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data.rank = rank;
+  const m = w.zone.markers.ring; if (!m || w.flags.surge || w.ents.some((o) => o.def === 'duelist' && o.alive)) return; const e = w.spawnEnemy('duelist', m.x + 2.5, m.y, { lvl: 2 + rank * 2, tag: 'duel' }); e.model = ['pl_gaff', 'pl_maul', 'pl_cutlass', 'pl_gaff', 'pl_cutlass'][Math.min(4, rank)]; e.pal = [7, 8, 2, 3, 1][Math.min(4, rank)]; e.data.woke = true; e.ai!.alert = 1; e.ai!.st = AS.Chase; e.ai!.stT = -1.5; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.data.rank = rank; e.data.title = ['JORY THE DOCKHAND', 'BIG MARTA', 'THE EEL-WIFE', 'OLD VANE', 'THE HARBOUR CHAMPION'][Math.min(4, rank)];
   for (const p of w.players) { p.x = m.x - 2.5 + (p.pl!.slot >> 1) * 0.8; p.y = m.y + (p.pl!.slot % 2) * 0.8; p.px = p.x; p.py = p.y; }
   w.emit({ t: 'banner', s: 'THE RING', s2: ['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'][Math.min(4, rank)] });
 }
@@ -137,5 +137,24 @@ export function setDuel(w: World, _p: Ent, on: number) { w.flags.duel = on ? 1 :
 export function setRank(w: World, _p: Ent, r: number) { if (!w.story.complete) return; w.flags.rank = Math.max(0, Math.min(6, r)); w.story.onDawn(); }
 export function fishStopP(_w: World, p: Ent) { fishStop(p); }
 export function fishPress(_w: World, p: Ent) { (p.pl as any).fishPress = true; }
+// ---- Pip's scrap ring: your pet against one of her strays
+export const STRAYS: { name: string; model: string; pal: number; hp: number; dmg: number; speed: number; line: string }[] = [
+  { name: 'Mops', model: 'crablet', pal: 13, hp: 400, dmg: 2.7, speed: 3.8, line: 'Mops only knows one trick. It is a good trick.' },
+  { name: 'The Duchess', model: 'otter', pal: 13, hp: 780, dmg: 4.3, speed: 5.4, line: 'The Duchess bites. Sorry. She does.' },
+  { name: 'Old Barnacle', model: 'puffin', pal: 13, hp: 1250, dmg: 5.9, speed: 5.0, line: 'Old Barnacle lost an eye to a gull. The gull lost more.' },
+  { name: 'Admiral of the Pier', model: 'otter', pal: 14, hp: 1750, dmg: 7.4, speed: 5.8, line: 'Nobody has ever beaten him. I stopped keeping count.' },
+];
+export function petSpar(w: World, p: Ent): boolean {
+  const c = p.pl!.char; const m = w.zone.markers.pip; if (!c.pet || !m || w.zone.id !== 'overworld' || w.flags.surge || w.ents.some((o) => o.data?.spar)) return false;
+  const pet = spawnPet(w, p); if (!pet) return false; const tier = Math.min(STRAYS.length - 1, (c as any).spar ?? 0); const s = STRAYS[tier];
+  // clear a patch of open ground next to the owner for the two animals
+  let cx = p.x, cy = p.y + 1.8, ok = false; const z = w.zone;
+  for (let k = 0; k < 24 && !ok; k++) { const an = k * 0.785, r = 1.8 + Math.floor(k / 8) * 1.2; cx = p.x + Math.cos(an + 1.57) * r; cy = p.y + Math.sin(an + 1.57) * r; ok = z.free(cx - 1.4, cy, 0.5) && z.free(cx + 1.4, cy, 0.5) && z.free(cx, cy, 0.9) && w.los(p.x, p.y, cx, cy, false); }
+  pet.x = pet.px = cx - 1.3; pet.y = pet.py = cy; pet.hp = pet.maxHp; p.pl!.petCd = 2;
+  const e = w.spawnEnemy('stray', cx + 1.3, cy, { lvl: 1, tag: 'spar' }); e.model = s.model; e.pal = s.pal; e.maxHp = e.hp = s.hp; e.data.spar = pet.id; e.data.tier = tier; e.data.dmg = s.dmg; e.data.speed = s.speed; e.data.title = s.name.toUpperCase(); e.data.owner = p.id; e.ai!.alert = 1; e.ai!.st = AS.Chase; w.bossId = e.id;
+  w.emit({ t: 'boss', s: s.name.toUpperCase(), s2: 'one of Pip\'s strays', id: e.id }); w.sfx('pet_happy', e.x, e.y);
+  w.emit({ t: 'toast', s: 'When it <span class="red">rears up</span>, whistle — your pet\'s trick will floor it.', slot: p.pl!.slot });
+  return true;
+}
 export function sceneDone(w: World, _p: Ent, id: string) { w.story.sceneDone(String(id)); }
 export function cardResult(_w: World, p: Ent, wins: number, brass: number, tl: any, cards: string[]) { const c = p.pl!.char; c.cardWins = wins; c.brass = Math.max(0, brass); (c as any).tl = tl; if (Array.isArray(cards)) c.cards = cards; }

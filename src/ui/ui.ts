@@ -40,7 +40,7 @@ export class UI {
   top!: HTMLElement; tideT!: HTMLElement; dialN!: HTMLElement; bossEl!: HTMLElement; bossNm!: HTMLElement; bossBar!: HTMLElement; objEl!: HTMLElement; arrow!: HTMLElement; toasts!: HTMLElement; fps!: HTMLElement;
   barks = new Map<number, { el: HTMLElement; t: number; ent: number }>();
   menu: { name: string; slot: number; tab: number; arg: any; el: HTMLElement; focus: number; sel: any } | null = null;
-  tick = 0; hintQ: string[] = []; hintT = 0; hintsSeen: Record<string, number> = {};
+  tick = 0; hintQ: string[] = []; hintT = 0; curHint = ''; hintsSeen: Record<string, number> = {};
   tmp = { x: 0, y: 0 };
   titleOpen = false;
   constructor(public g: GameApi) {
@@ -49,7 +49,7 @@ export class UI {
     this.root.append(this.world2d, this.hudLayer, this.overlay, this.fadeEl, this.modalHost);
     this.buildTop(); this.resize(); addEventListener('resize', () => this.resize());
   }
-  resize() { const u = Math.max(1, Math.min(innerHeight / 270, innerWidth / 440)); document.documentElement.style.setProperty('--u', u.toFixed(3) + 'px'); }
+  resize() { const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; const u = Math.max(1, Math.min(innerHeight / (coarse && innerHeight < 520 ? 232 : 270), innerWidth / 440)); const inset = Math.max(0, Math.round((innerWidth - innerHeight * 2.05) / 2)); if (this.hudLayer) { this.hudLayer.style.left = inset + 'px'; this.hudLayer.style.right = inset + 'px'; } document.documentElement.style.setProperty('--u', u.toFixed(3) + 'px'); }
   private buildTop() {
     this.top = h('div.topc'); this.tideT = h('span'); this.dialN = h('i'); const dial = h('div.dial', null, this.dialN);
     this.bossNm = h('div.nm2'); this.bossBar = h('i'); this.bossEl = h('div.boss', { style: 'display:none' }, this.bossNm, h('div.bar', null, this.bossBar));
@@ -75,13 +75,14 @@ export class UI {
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
     this.sceneUpd(dt);
+    { const mo = (!!this.menu && this.menu.name !== 'fish') || this.epiOpen || !!(g as any).cardsOpen; if (mo !== this.menuOpenCls) { this.menuOpenCls = mo; document.body.classList.toggle('menuopen', mo); } if (this.sceneEl) this.sceneEl.style.visibility = this.menu || this.titleOpen || this.epiOpen ? 'hidden' : ''; }
     if ((this.tick % 60) === 0 && !this.titleOpen && !w.zone.interior) { if (w.rain > 0.5 && !this.hintsSeen.rain) { this.hintsSeen.rain = 1; this.hint('Rain. Everything out here is soaked — <span class="teal">shock bites harder</span>, fire gutters out.'); } if (w.fog > 0.5 && !this.hintsSeen.fog) { this.hintsSeen.fog = 1; this.hint('Fog. Nothing sees far in it — not them, and not you.'); } }
     const hide = this.titleOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
     // barks follow their speakers
     for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
     // hints queue
-    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length) { const t = this.hintQ.shift()!; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
+    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length) { const t = this.hintQ.shift()!; this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
     if (!this.menu && !this.titleOpen && !this.epiOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
   }
@@ -144,7 +145,7 @@ export class UI {
     switch (ev.t) {
       case 'banner': this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
-      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; break;
+      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
@@ -170,7 +171,7 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
-  sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
   private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length && this.sceneId) { const l0 = this.g.locals[0]; if (l0) this.g.act('sceneDone', l0.slot, this.sceneId); this.sceneId = ''; } if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
@@ -182,8 +183,8 @@ export class UI {
       const port = h('div.port'); if (model) { const src = spriteCanvas(model, 'idle', 1, 0, variant); if (src.width > 1) { const c = document.createElement('canvas'); const sz = Math.min(src.width, 18); c.width = sz; c.height = sz; const hy = Math.max(0, Math.floor(src.height * 0.06)); c.getContext('2d')!.drawImage(src, Math.floor((src.width - sz) / 2), hy, sz, sz, 0, 0, sz, sz); port.append(c); } }
       this.sceneTxt = h('div.tx' + (you ? '.you' : ''));
       const gl = glyphs(g.locals[0]?.dev);
-      this.sceneEl = h('div.scene', null, port, h('div.col', { style: 'flex:1;gap:calc(var(--u)*1)' }, h('div.nm', null, you ? (me?.pl?.char.name ?? 'You') : ln.who), this.sceneTxt), h('div.adv', { html: k(gl.use) }));
-      this.overlay.append(this.sceneEl);
+      this.sceneEl = h('div.scene', null, port, h('div.col', { style: 'flex:1;gap:calc(var(--u)*1)' }, h('div.nm', null, you ? (me?.pl?.char.name ?? 'You') : ln.who), this.sceneTxt), h('div.adv', { html: gl.use ? k(gl.use) : 'tap ▸' }));
+      this.sceneEl.style.pointerEvents = 'auto'; this.sceneEl.addEventListener('pointerdown', (ev2) => { ev2.preventDefault(); this.sceneAdvance(); }); this.overlay.append(this.sceneEl);
       g.playSfx('ui_move');
     }
     this.sceneT += dt; const n = Math.min(ln.text.length, Math.floor(this.sceneT * 55));
@@ -201,6 +202,7 @@ export class UI {
     const el = h('div.modal' + (name === 'fish' ? '.clear' : '')); this.modalHost.append(el);
     this.menu = { name, slot, tab: 0, arg, el, focus: 0, sel: null };
     this.g.playSfx('ui_ok'); this.render();
+    { const fs = this.focusables(); if (fs.length && fs[0].classList.contains('dis')) { const i = fs.findIndex((e) => !e.classList.contains('dis')); if (i > 0) this.setFocus(i, false); } }
   }
   close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; (this.g as any).input?.clearEdges(); (this.g as any).swallowT = 0.18; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
   local(slot: number) { return this.g.locals.find((l) => l.slot === slot) ?? this.g.locals[0]; }
@@ -218,16 +220,18 @@ export class UI {
     }
     if (m.name === 'fish') { if (n.back || n.menu) this.close(); return true; }
     const fs = this.focusables();
+    { const ks = m.el.querySelector('.kscroll') as HTMLElement | null; if (ks && (n.up || n.down)) { ks.scrollTop += (n.down ? 1 : -1) * ks.clientHeight * 0.4; return true; } }
     const move = (dx: number, dy: number) => {
       if (!fs.length) return; const cur = fs[clamp(m.focus, 0, fs.length - 1)].getBoundingClientRect(); const cx = cur.left + cur.width / 2, cy = cur.top + cur.height / 2; let best = -1, bs = 1e9;
       fs.forEach((e, i) => { if (i === m.focus) return; const r = e.getBoundingClientRect(); const ex = r.left + r.width / 2, ey = r.top + r.height / 2; const ox = ex - cx, oy = ey - cy; const along = ox * dx + oy * dy; if (along < 4) return; const across = Math.abs(ox * dy) + Math.abs(oy * dx); const s = along + across * 2.4; if (s < bs) { bs = s; best = i; } });
       if (best >= 0) { this.setFocus(best); g.playSfx('ui_move'); }
     };
+    { const cur = fs[clamp(m.focus, 0, Math.max(0, fs.length - 1))] as any; if (cur && cur.onlr && (n.left || n.right)) { cur.onlr(n.right ? 1 : -1); return true; } }
     if (n.up) move(0, -1); if (n.down) move(0, 1); if (n.left) move(-1, 0); if (n.right) move(1, 0);
     if (n.ok && fs.length) { fs[clamp(m.focus, 0, fs.length - 1)].click(); }
     if (n.alt && fs.length) { const a = (fs[clamp(m.focus, 0, fs.length - 1)] as any).onalt; if (a) a(); }
     if (n.tabL || n.tabR) { const tabs = TABS[m.name]; if (tabs) { m.tab = (m.tab + (n.tabR ? 1 : tabs.length - 1)) % tabs.length; m.focus = 0; m.sel = null; g.playSfx('ui_move'); this.render(); } }
-    if (n.back || n.menu) { if (m.name === 'knack' || m.name === 'petpick' || m.name === 'rack' || m.name === 'epilogue') { /* must choose */ } else if (m.name === 'title-sub') { this.close(true); } else this.close(); }
+    if (n.back || n.menu) { if (m.name === 'petpick' && this.local(m.slot)?.ent.pl!.char.pet) this.close(); else if (m.name === 'knack' || m.name === 'petpick' || m.name === 'rack' || m.name === 'epilogue') { /* must choose */ } else if (m.name === 'title-sub') { this.close(true); } else this.close(); }
     return true;
   }
   /** Re-render the open menu, preserving focus. */
@@ -239,7 +243,7 @@ export class UI {
     this.setFocus(m.focus, false); const sc2 = m.el.querySelector('.scroll'); if (sc2) sc2.scrollTop = st;
   }
   private btn(label: string | Node, fn: () => void, o: { dis?: boolean; cls?: string; alt?: () => void } = {}) { const b = h('div.btn.f' + (o.cls ?? '') + (o.dis ? '.dis' : ''), { onclick: () => { if (o.dis) { this.g.playSfx('ui_error'); return; } fn(); } }); if (typeof label === 'string') b.innerHTML = label; else b.append(label); if (o.alt) (b as any).onalt = o.alt; return b; }
-  private hintbar(l: Local | undefined, extra = '') { const gl = glyphs(l?.dev); return h('div.hintbar', { html: gl.ok ? `${k(gl.ok)} select &nbsp; ${k(gl.back)} back ${extra}` : extra }); }
+  private hintbar(l: Local | undefined, extra = '') { const touch = document.body.classList.contains('touch') && (!l || l.dev.type === 'touch'); const gl = glyphs(l?.dev); const must = this.menu && (this.menu.name === 'knack' || this.menu.name === 'rack' || (this.menu.name === 'petpick' && !l?.ent.pl!.char.pet)); return h('div.hintbar', { html: touch || !gl.ok ? '' : `${k(gl.ok)} select &nbsp; ${must ? '' : `${k(gl.back)} back`} ${extra}` }); }
   private frame(title: string, l: Local | undefined, name: string, ...kids: Child[]) {
     const tabs = TABS[name]; const m = this.menu!;
     const head = h('div.row', null, h('div.title', null, title), h('div.grow'), tabs ? h('div.tabs', null, ...tabs.map((t, i) => h('div.tab.pe' + (i === m.tab ? '.on' : ''), { onclick: () => { m.tab = i; m.focus = 0; m.sel = null; this.render(); } }, t))) : null, h('div.btn.small.pe', { onclick: () => this.close() }, '✕'));
@@ -253,7 +257,7 @@ export class UI {
     const done = () => this.render();
     switch (name) {
       case 'main': return this.frame(c.name, l, name, [() => this.gearTab(l), () => this.knackTab(l), () => this.skillTab(l), () => this.journalTab(), () => this.chartTab(l), () => this.settingsTab(l)][m.tab]());
-      case 'pause': return h('div.panel', { style: 'width:calc(var(--u)*120)' }, h('div.title', null, 'PAUSED'), this.btn('Resume', () => this.close()), this.btn('Gear & journal', () => { this.open('main', l.slot); }), this.btn('Settings', () => { this.open('main', l.slot); this.menu!.tab = 5; this.render(); }), this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }), this.btn('Exit game', () => g.exitSite()), this.hintbar(l));
+      case 'pause': return h('div.panel', { style: 'width:calc(var(--u)*120)' }, h('div.title', null, 'PAUSED'), this.btn('Resume', () => this.close()), this.btn('Gear & journal', () => { this.open('main', l.slot); }), g.online.role !== 'client' ? this.btn(g.online.role === 'host' ? `Crossing <span class="gold">${g.online.code}</span> · ${g.online.peers + 1} aboard` : 'Crew up online (host this voyage)', () => { this.open('online', l.slot); }) : h('div.sub', null, `Aboard crossing ${g.online.code}`), this.btn('Settings', () => { this.open('main', l.slot); this.menu!.tab = 5; this.render(); }), this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }), this.btn('Exit game', () => g.exitSite()), this.hintbar(l));
       case 'knack': {
         const offer = c.offer ?? [];
         return h('div.panel', null, h('div.title', null, `SALT ${c.level} — CHOOSE A KNACK`), h('div.sub', null, `${c.name}: what did the sea teach you?` + (c.pendingKnacks > 1 ? ` (${c.pendingKnacks} to choose)` : '')),
@@ -266,19 +270,19 @@ export class UI {
         const items = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag.filter((x) => x.slot !== 'charm')].filter(Boolean) as Item[];
         const sel: Item = m.sel && items.includes(m.sel) ? m.sel : items[0]; const cost = upgradeCost(sel);
         return this.frame('BRANNOCK — FORGE', l, name, h('div.row', { style: 'align-items:stretch' },
-          h('div.scroll.grow', { style: 'max-height:calc(var(--u)*150)' }, h('div.grid', { style: 'grid-template-columns:repeat(5, auto)' }, ...items.map((it) => this.itemCell(it, () => { m.sel = it; done(); }, () => { m.sel = it; this.updDetailUp(it); }, it === c.gear.weapon || it === c.gear.coat || it === c.gear.hat)))),
-          h('div.detail', { id: 'det' }, ...this.itemLines(sel), h('div.sep'), h('div', null, sel.ups >= 5 ? 'Fully tempered.' : `Temper to +${sel.ups + 1}: `, sel.ups < 5 ? h('span.gold', null, `${cost.brass}◈ ` + Object.keys(cost.mats).map((k2) => `${cost.mats[k2]} ${MATS[k2]}`).join(', ')) : null), this.btn('Temper', () => { if (!g.act('upgradeId', l.slot, sel.id)) g.playSfx('ui_error'); done(); }, { dis: sel.ups >= 5 || !A.canAfford(c, cost) }))),
+          h('div.scroll.grow', { style: 'max-height:calc(var(--u)*150)' }, h('div.grid', { style: 'grid-template-columns:repeat(5, auto)' }, ...items.map((it) => { const el = this.itemCell(it, () => { m.sel = it; done(); }, null, it === c.gear.weapon || it === c.gear.coat || it === c.gear.hat); if (it === sel) el.classList.add('sel'); return el; }))),
+          h('div.detail', { id: 'det' }, ...this.itemLines(sel), h('div.sep'), h('div', null, sel.ups >= 5 ? 'Fully tempered.' : `Temper to +${sel.ups + 1}: `, sel.ups < 5 ? h('span.gold', null, `${cost.brass}◈ ` + Object.keys(cost.mats).map((k2) => `${cost.mats[k2]} ${MATS[k2]}`).join(', ')) : null), this.btn('Temper', () => { m.sel = sel; if (!g.act('upgradeId', l.slot, sel.id)) g.playSfx('ui_error'); done(); }, { dis: sel.ups >= 5 || !A.canAfford(c, cost) }), h('div.sub', null, 'Choose a piece on the left, then temper it.'))),
           this.matsLine(c));
       }
-      case 'cook': return this.frame('THE POT', l, name, h('div.sub', null, 'A hot meal lasts fifteen minutes.' + (c.meal ? ` Eating now: ${MEALS[c.meal].name}.` : '')), ...Object.keys(MEALS).map((id) => { const ml = MEALS[id]; const ok = Object.keys(ml.need).every((k2) => (c.mats[k2] ?? 0) >= ml.need[k2]); return this.btn(`<span class="gold">${ml.name}</span> — ${ml.text} <span class="dim">(${Object.keys(ml.need).map((k2) => `${ml.need[k2]} ${MATS[k2]}`).join(', ')})</span>`, () => { this.g.act('cook', l.slot, id); done(); }, { dis: !ok }); }), this.matsLine(c));
+      case 'cook': return this.frame('THE POT', l, name, h('div.sub', null, (w.flags.odd_buried ? 'A hot meal lasts half an hour, thanks to Odd\'s ladle.' : 'A hot meal lasts fifteen minutes.') + (c.meal ? ` Eating now: ${MEALS[c.meal].name}.` : '')), ...Object.keys(MEALS).map((id) => { const ml = MEALS[id]; const ok = Object.keys(ml.need).every((k2) => (c.mats[k2] ?? 0) >= ml.need[k2]); return this.btn(`<span class="gold">${ml.name}</span> — ${ml.text} <span class="dim">(${Object.keys(ml.need).map((k2) => `${ml.need[k2]} ${MATS[k2]}`).join(', ')})</span>`, () => { this.g.act('cook', l.slot, id); done(); }, { dis: !ok }); }), this.matsLine(c));
       case 'petpick': return h('div.panel', null, h('div.title', null, 'PIP\'S STRAYS'), h('div.sub', null, 'One of them wants to come with you.'), h('div.row.wrap', { style: 'justify-content:center' }, ...Object.keys(A.PETS).map((t) => h('div.card.f', { onclick: () => { this.g.act('pickPet', l.slot, t); this.close(true); this.banner(A.PETS[t].name.toUpperCase(), 'will follow you now.'); const gp = glyphs(l.dev).pet; this.hint(`${A.PETS[t].name} fights beside you and grows. ${gp ? `Whistle ${k(gp)}` : 'Tap PET'} and it does its trick.`); } }, h('div.title', { style: 'font-size:calc(var(--u)*8)' }, A.PETS[t].name), h('div', null, A.PETS[t].text)))), this.hintbar(l));
-      case 'pet': { const pet = c.pet!; return this.frame(pet.name.toUpperCase(), l, name, h('div', null, `${A.PETS[pet.type].text}`), h('div.teal', null, `Level ${pet.lvl}` + (pet.lvl < 10 ? ` · ${pet.xp}/${30 + pet.lvl * 25} to grow` : ' · fully grown')), h('div.sub', null, 'It grows by fighting beside you, and by being fed.'), this.btn(`Feed a fish <span class="dim">(${c.mats.fish ?? 0})</span>`, () => { this.g.act('feedPet', l.slot, 'fish'); done(); }, { dis: !(c.mats.fish > 0) || pet.lvl >= 10 }), this.btn(`Feed a lantern-berry <span class="dim">(${c.mats.berry ?? 0})</span>`, () => { this.g.act('feedPet', l.slot, 'berry'); done(); }, { dis: !(c.mats.berry > 0) || pet.lvl >= 10 }), this.btn('Swap for another stray', () => { this.open('petpick', l.slot); })); }
+      case 'pet': { const pet = c.pet!; return this.frame(pet.name.toUpperCase(), l, name, h('div', null, `${A.PETS[pet.type].text}`), h('div.teal', null, `Level ${pet.lvl}` + (pet.lvl < 10 ? ` · ${pet.xp}/${30 + pet.lvl * 25} to grow` : ' · fully grown')), h('div.sub', null, 'It grows by fighting beside you, and by being fed.'), this.btn(`Feed a fish <span class="dim">(${c.mats.fish ?? 0})</span>`, () => { this.g.act('feedPet', l.slot, 'fish'); done(); }, { dis: !(c.mats.fish > 0) || pet.lvl >= 10 }), this.btn(`Feed a lantern-berry <span class="dim">(${c.mats.berry ?? 0})</span>`, () => { this.g.act('feedPet', l.slot, 'berry'); done(); }, { dis: !(c.mats.berry > 0) || pet.lvl >= 10 }), (() => { const tier = Math.min(A.STRAYS.length - 1, (c as any).spar ?? 0); const s = A.STRAYS[tier]; const done3 = ((c as any).spar ?? 0) >= A.STRAYS.length; return h('div.col', null, h('div.sep'), h('div.gold', null, 'PIP\'S SCRAP RING'), h('div.sub', null, done3 ? 'Every stray in the pen has been beaten. They will still scrap for fun.' : '"' + s.line + '"'), this.btn(`Scrap with <span class="gold">${s.name}</span>`, () => { if (this.g.act('petSpar', l.slot) === false) g.playSfx('ui_error'); this.close(true); }, { dis: w.zone.id !== 'overworld' || !!w.flags.surge })); })(), this.btn('Swap for another stray', () => { this.open('petpick', l.slot); })); }
       case 'build': { const o = w.get(m.arg); const kind = o?.data.kind ?? 'ballista', i = o?.data.i ?? 0; const b = A.BUILD[kind]; return this.frame('BUILD', l, name, h('div.gold', null, b.name), h('div', null, b.text), h('div', null, 'Cost: ', h('span.gold', null, `${b.cost.brass}◈ ` + Object.keys(b.cost.mats).map((k2) => `${b.cost.mats[k2]} ${MATS[k2]}`).join(', '))), this.btn('Build it', () => { if (this.g.act('build', l.slot, i, kind)) this.close(true); else g.playSfx('ui_error'); }, { dis: !A.canAfford(c, b.cost) }), this.matsLine(c)); }
       case 'plot': { const o = w.get(m.arg); const i = o?.data.i ?? 0; const st = A.plotState(w, i);
         return this.frame('GARDEN PLOT', l, name, st ? h('div', null, `${A.CROPS[st.crop].name}: ` + (st.stage >= 3 ? 'ripe.' : `growing (${st.stage}/3). It grows with each tide.`)) : h('div.sub', null, 'Bare soil. Plant something; it grows a stage each dawn.'),
           ...(st ? [this.btn('Harvest', () => { this.g.act('plotAct', l.slot, i); this.close(true); }, { dis: st.stage < 3 })] : Object.keys(A.CROPS).map((cr) => this.btn(`Plant ${A.CROPS[cr].name}`, () => { this.g.act('plotAct', l.slot, i, cr); this.close(true); })))); }
       case 'ferry': { const names: Record<string, string> = { beacon0: 'Lowmark', beacon1: 'Strand Cairn', beacon2: 'Gull Rock', beacon3: 'Widow\'s Tooth', beacon4: 'Last Shelf', beacon5: 'The Candle' }; const high = w.tide > 0.55;
-        return this.frame('FERRYMAN', l, name, h('div.sub', null, high ? '"Where to? I row to any fire I can see."' : '"Skiff\'s on the sand till the flood. Walk."'), ...Object.keys(names).filter((k2) => w.story.beacons[k2]).map((k2) => this.btn(names[k2], () => { this.g.act('ferryTo', l.slot, k2); this.close(true); }, { dis: !high }))); }
+        return this.frame('FERRYMAN', l, name, h('div.sub', null, high ? '"Where to? I row to any fire I can see."' : '"Skiff\'s on the sand till the flood. Walk."'), ...Object.keys(names).filter((k2) => w.story.beacons[k2] && k2 !== 'beacon0').map((k2) => this.btn(names[k2], () => { this.g.act('ferryTo', l.slot, k2); this.close(true); }, { dis: !high }))); }
       case 'bounty': return this.frame('NOTICES', l, name, ...this.bountyBody(l));
       case 'stormbell': { const best = w.flags.surgeBest ?? 0; return this.frame('THE STORM BELL', l, name, h('div.sub', null, 'Ring it and the sea answers. Harder surges give better salvage.'), ...Array.from({ length: Math.min(8, best + 2) }, (_, i) => this.btn(`Surge ${i + 1}` + (i < best ? ' <span class="dim">(beaten)</span>' : ''), () => { this.close(true); g.act('stormBell', l.slot, i + 1); }))); }
       case 'ring': { const best = c.duel ?? 0; return this.frame('THE RING', l, name, h('div.sub', null, 'Lowmark settles things on the sand. First to fall loses.'), ...['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'].map((n2, i) => this.btn(`${n2}` + (i < best ? ' <span class="dim">(beaten)</span>' : ''), () => { this.close(true); g.act('startDuelP', l.slot, i); }, { dis: i > best })), g.locals.length > 1 ? this.btn(w.flags.duel ? 'End the bout between you' : 'Fight each other (friendly bout)', () => { const on = !w.flags.duel; g.act('setDuel', l.slot, on ? 1 : 0); this.close(true); this.banner(on ? 'BOUT!' : 'BOUT OVER', on ? 'Blows land on friends until someone falls.' : ''); }) : null); }
@@ -316,7 +320,7 @@ export class UI {
     const cmpFor = (it: Item) => (it.slot === 'charm' ? c.gear.charm1 : (c.gear as any)[it.slot]) as Item | null;
     const bag = c.bag.slice().sort((a, b) => (a.slot === b.slot ? b.rar - a.rar || b.tier - a.tier : a.slot.localeCompare(b.slot)));
     const cells: HTMLElement[] = [];
-    for (let i = 0; i < 30; i++) { const it = bag[i] ?? null; cells.push(this.itemCell(it, () => { if (it) { this.g.act('equip', l.slot, it.id); this.render(); } }, () => this.updDetail(it, it ? cmpFor(it) : null, it ? [h('div.sub', null, `${gl.ok ? gl.ok + ': ' : 'Tap: '}equip${gl.alt ? ' · ' + gl.alt + ': discard' : ''}`)] : []), false, () => { if (it) { this.g.act('discard', l.slot, it.id); this.render(); } })); }
+    for (let i = 0; i < 30; i++) { const it = bag[i] ?? null; cells.push(this.itemCell(it, () => { if (it) { this.g.act('equip', l.slot, it.id); this.render(); } }, () => this.updDetail(it, it ? cmpFor(it) : null, it ? [h('div.sub', null, `${gl.ok ? gl.ok + ': ' : 'Tap: '}equip${gl.alt ? ' · ' + gl.alt + ': discard' : ''}`)] : []), false, () => { if (!it) return; if (it.rar >= 2 && m.arg !== it.id) { m.arg = it.id; this.toast(`Press again to throw <span class="c${it.rar}">${it.name}</span> overboard`); this.g.playSfx('ui_error'); return; } m.arg = null; this.g.act('discard', l.slot, it.id); this.render(); })); }
     const stats = h('div.statgrid', null, ...[['Health', st.maxHp], ['Damage', Math.round(st.dmg * st.dmgMul)], ['Attack speed', Math.round(st.aspd * 100) + '%'], ['Crit', Math.round(st.crit * 100) + '%'], ['Speed', Math.round(st.speed * 100) + '%'], ['Armour', Math.round(st.armor * 100) + '%'], ['Stamina', st.stamMax], ['Skill haste', Math.round(st.cdr * 100) + '%']].flatMap(([a, b]) => [h('span.dim', null, String(a)), h('span', null, String(b))]));
     void m;
     return h('div.row', { style: 'align-items:stretch;min-height:0' },
@@ -340,7 +344,7 @@ export class UI {
     const j = this.g.world.story.journal; const c = this.g.locals[0].ent.pl!.char;
     const B: [string, string, string, string][] = [['scuttler', 'scuttler', 'Scuttler', 'Armoured in front. Flank it, or hook it onto its back.'], ['gull', 'gull', 'Wreck-gull', 'Swoops, and thieves loose pickings. Strike as it dives.'], ['spitter', 'spitter', 'Spitter', 'Shuts tight when you come near. Reach, bolts or fire.'], ['urchin', 'urchin', 'Roller', 'Charges in a straight line. Let it hit a wall.'], ['eel', 'eel', 'Lash-eel', 'Waits under any water. Its lunge leaves it stranded.'], ['jelly', 'jelly', 'Drifter', 'Bursts into poison. Bat it into its friends.'], ['wearer', 'w_deck', 'Wearer', 'The Bloom in a drowned sailor. Blocks light blows. Chases any light.'], ['harpooner', 'w_harp', 'Drowned Harpooner', 'Keeps its distance. A red line means roll.'], ['brute', 'w_brute', 'Anchor-bearer', 'Slow, crushing. Punish the long recovery.'], ['lampbearer', 'w_lamp', 'Lamp-bearer', 'Emboldens the rest. Look away from its flash. Kill it first.'], ['angler', 'angler', 'False Light', 'That glint in the sand is not salvage.'], ['hullback', 'hullback', 'Hullback', 'Hunkers under its hull. Strike after its slam, or from behind.'], ['captain', 'captain', 'The Captain', 'She steered for the light.'], ['matron', 'matron', 'The Matron', 'When the water hums, stand on dry rock.'], ['undertow', 'ut_maw', 'The Undertow', 'Thirty years fed. It strikes at the lamp.']];
     const seen = B.filter((b) => c.cards.includes(b[0]));
-    return h('div.scroll', { style: 'max-height:calc(var(--u)*170);max-width:calc(var(--u)*330)' }, h('div.col', null, ...j.map((e) => h('div', null, h('div.' + (e.done ? 'dim' : 'gold'), { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, (e.done ? '✓ ' : '◆ ') + e.title), ...e.lines.map((ln) => h('div', { style: 'padding-left:calc(var(--u)*5)' }, ln)))), h('div.sep'),
+    return h('div.scroll.kscroll', { style: 'max-height:calc(var(--u)*170);max-width:calc(var(--u)*330)' }, h('div.col', null, ...j.map((e) => h('div', null, h('div.' + (e.done ? 'dim' : 'gold'), { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, (e.done ? '✓ ' : '◆ ') + e.title), ...e.lines.map((ln) => h('div', { style: 'padding-left:calc(var(--u)*5)' }, ln)))), h('div.sep'),
       h('div.gold', { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, `WHAT COMES UP WITH THE TIDE · ${seen.length}/${B.length}`),
       ...seen.map((b) => { const src = spriteCanvas(b[1], 'idle', 1, 0); const ic = spriteEl(b[1], 'idle', 1, 0, 0, Math.min(0.7, 16 / Math.max(src.height, src.width * 0.7, 8))); return h('div.row', { style: 'align-items:center' }, h('div', { style: 'width:calc(var(--u)*30);display:flex;justify-content:center' }, ic), h('div.grow', null, h('span.teal', null, b[2] + ' '), h('span.dim', null, '— ' + b[3]))); }),
       seen.length < B.length ? h('div.sub', null, 'The first of each kind you bring down is sketched here.') : null,
@@ -381,7 +385,7 @@ export class UI {
     return h('div.col', null, cv, h('div.sub', null, z.name + (ow ? ' — the chart fills in as you walk. Blue is water now; it will not be at low tide.' : '')));
   }
   private settingsTab(l: Local | undefined) {
-    const g = this.g, s = g.settings; const rng = (key: string, label: string, step = 0.1) => { const row = h('div.range.f', { onclick: () => { s[key] = s[key] >= 1 ? 0 : Math.min(1, Math.round((s[key] + step) * 100) / 100); g.applySettings(); this.render(); } }, h('span', { style: 'width:calc(var(--u)*70)' }, label), h('div.trk', null, h('i', { style: `width:${s[key] * 100}%` })), h('span', null, Math.round(s[key] * 100) + '%')); return row; };
+    const g = this.g, s = g.settings; const rng = (key: string, label: string, step = 0.1) => { const set = (v: number) => { s[key] = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); g.applySettings(); this.render(); }; const row = h('div.range.f', { onclick: () => set(s[key] >= 1 ? 0 : s[key] + step) },  h('span', { style: 'width:calc(var(--u)*70)' }, label), h('div.trk', null, h('i', { style: `width:${s[key] * 100}%` })), h('span', null, Math.round(s[key] * 100) + '%')); (row as any).onlr = (d: number) => set(s[key] + d * step); return row; };
     const tog = (key: string, label: string) => this.btn(`${label}: <span class="gold">${s[key] ? 'ON' : 'OFF'}</span>`, () => { s[key] = s[key] ? 0 : 1; g.applySettings(); this.render(); });
     const inGame = !this.titleOpen;
     return h('div.scroll', { style: 'max-height:calc(var(--u)*170)' }, h('div.col', null, rng('master', 'Master volume'), rng('music', 'Music'), rng('sfx', 'Sound effects'), rng('shake', 'Screen shake', 0.25), rng('flash', 'Screen flashes', 0.25),
@@ -400,7 +404,7 @@ export class UI {
   }
   private buyTab(l: Local) {
     const p = l.ent, c = p.pl!.char, w = this.g.world; const stock = A.shopStock(w);
-    return h('div.row', { style: 'align-items:stretch' }, h('div.col.grow', null, h('div.sub', null, `Fresh off the flats — new stock each tide. You have ${c.brass}◈.`), ...stock.map((s) => { const b = this.btn(`<span class="c${s.item.rar}">${s.item.name}</span><span class="dim" style="font-size:.8em">${s.item.slot === 'weapon' ? 'weapon' : s.item.slot} · tier ${s.item.tier}</span><span class="gold" style="margin-left:auto">${s.price}◈</span>`, () => { if (!this.g.act('buy', l.slot, s.item.id)) this.g.playSfx('ui_error'); this.render(); }, { dis: c.brass < s.price }); b.style.display = 'flex'; b.style.alignItems = 'center'; b.style.gap = 'calc(var(--u)*3)'; b.style.textAlign = 'left'; { const ic = spriteEl('icon_' + s.item.base, 'idle', 0, 0, 0, s.item.wc ? 0.5 : 0.42); if (ic.width > 1) { const box = h('span', { style: 'width:calc(var(--u)*14);height:calc(var(--u)*11);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden' }, ic); b.prepend(box); } } (b as any).onfocusItem = () => this.updDetail(s.item, (s.item.slot === 'charm' ? c.gear.charm1 : (c.gear as any)[s.item.slot])); return b; }), stock.length ? null : h('div.sub', null, 'Sold out till the next tide.')), h('div.detail', { id: 'det' }));
+    return h('div.row', { style: 'align-items:stretch' }, h('div.col.grow', null, h('div.sub', null, `New stock each tide. You have ${c.brass}◈.`), ...stock.map((s) => { const b = this.btn(`<span class="c${s.item.rar}">${s.item.name}</span><span class="dim" style="font-size:.8em">${s.item.slot === 'weapon' ? 'weapon' : s.item.slot} · tier ${s.item.tier}</span><span class="gold" style="margin-left:auto">${s.price}◈</span>`, () => { if (!this.g.act('buy', l.slot, s.item.id)) this.g.playSfx('ui_error'); this.render(); }, { dis: c.brass < s.price }); b.style.display = 'flex'; b.style.alignItems = 'center'; b.style.gap = 'calc(var(--u)*3)'; b.style.textAlign = 'left'; { const ic = spriteEl('icon_' + s.item.base, 'idle', 0, 0, 0, s.item.wc ? 0.5 : 0.42); if (ic.width > 1) { const box = h('span', { style: 'width:calc(var(--u)*14);height:calc(var(--u)*11);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden' }, ic); b.prepend(box); } } (b as any).onfocusItem = () => this.updDetail(s.item, (s.item.slot === 'charm' ? c.gear.charm1 : (c.gear as any)[s.item.slot])); return b; }), stock.length ? null : h('div.sub', null, 'Sold out till the next tide.')), h('div.detail', { id: 'det' }));
   }
   private sellTab(l: Local) {
     const p = l.ent, c = p.pl!.char, w = this.g.world;
@@ -420,18 +424,22 @@ export class UI {
     return h('div.panel.pe', { style: 'position:absolute;left:50%;bottom:calc(var(--u)*40);transform:translateX(-50%);text-align:center;min-width:calc(var(--u)*120)', onclick: () => { this.g.act('fishPress', l.slot); } }, h('div.title', { style: st === 'bite' ? 'color:var(--red)' : '' }, msg), h('div.sub', { html: st === 'bite' ? `Strike! ${k(gl.use || 'TAP')}` : `Wait for the bite, then ${gl.use ? k(gl.use) : 'tap'}. ${gl.back ? k(gl.back) + ' to stop.' : ''}` }), h('div.btn.small.pe', { style: 'margin:calc(var(--u)*2) auto 0', onclick: (e: Event) => { e.stopPropagation(); this.close(); } }, 'Reel in and leave'));
   }
   private onlineBody() {
-    const g = this.g, o = g.online; const inp = h('input.txt', { maxlength: '6', placeholder: 'CODE' }) as HTMLInputElement;
+    const g = this.g, o = g.online; const inp = h('input.txt.f', { maxlength: '6', placeholder: 'CODE', onclick: () => inp.focus() }) as HTMLInputElement;
+    const join = () => { const v = inp.value.trim().toUpperCase(); if (v.length >= 4) { g.joinOnline(v); this.render(); } else { g.playSfx('ui_error'); this.onlineMsg = 'Type the five-letter code your host can see.'; this.render(); } };
+    inp.addEventListener('keydown', (ev2) => { ev2.stopPropagation(); if (ev2.key === 'Enter') { ev2.preventDefault(); join(); } else if (ev2.key === 'Escape') { ev2.preventDefault(); inp.blur(); } });
+    const inGame = (g as any).state === 'play';
     return h('div.panel', { style: 'width:calc(var(--u)*170)' }, h('div.title', null, 'CREW UP ONLINE'),
-      o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.peers ? 'Crew aboard: ' + (o.peers + 1) : 'Waiting for crew'}. Friends choose "Join a crossing" on the title screen and type this code.`), this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
+      o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.peers ? 'Crew aboard: ' + (o.peers + 1) : 'Waiting for crew'}. Friends choose "Join a crossing" on the title screen and type this code.`), inGame ? this.btn('Back to the voyage', () => this.close()) : null, this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
         : o.role === 'client' ? h('div.col', null, h('div', null, `Crossing ${o.code}: ${o.status}`), this.btn('Leave', () => { g.leaveOnline(); this.render(); }))
-          : h('div.col', null, h('div.sub', null, 'Peer-to-peer over WebRTC. One player hosts their world; up to three friends join with a code.'), this.btn('Host a crossing (your world)', () => { g.hostOnline(); this.render(); }), h('div.sep'), h('div', null, 'Join a crossing:'), inp, this.btn('Join', () => { const v = inp.value.trim().toUpperCase(); if (v.length >= 4) { g.joinOnline(v); this.render(); } else g.playSfx('ui_error'); })),
-      this.btn('Back', () => this.close()));
+          : h('div.col', null, h('div.sub', null, 'Peer-to-peer over WebRTC. One player hosts their world; up to three friends join with a code.'), this.btn('Host a crossing (your world)', () => { g.hostOnline(); this.render(); }), h('div.sep'), inGame ? null : h('div', null, 'Join a crossing:'), inGame ? null : inp, inGame ? null : this.btn('Join', join), this.onlineMsg && !inGame ? h('div.red', null, this.onlineMsg) : null),
+      o.role === 'host' && inGame ? null : this.btn('Back', () => this.close()));
   }
 
+  onlineMsg = '';
   // ------------------------------------------------------------------ title + epilogue
   titleEl: HTMLElement | null = null; titleFocus = 0;
   showTitle() {
-    this.titleOpen = true; document.body.classList.add('attitle'); if (this.titleEl) this.titleEl.remove(); const g = this.g;
+    this.titleOpen = true; document.body.classList.add('attitle'); this.hintQ.length = 0; this.hintT = 0; this.sceneQ.length = 0; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } for (const o of Array.from(this.overlay.querySelectorAll('.hintbox,.banner,.bossmsg'))) o.remove(); if (this.titleEl) this.titleEl.remove(); const g = this.g;
     const items: [string, () => void, boolean?][] = [];
     if (g.hasSave()) items.push(['Continue', () => { this.hideTitle(); g.continueGame(); }]);
     items.push([g.hasSave() ? 'New voyage' : 'Set sail', () => { if (g.hasSave()) this.open('confirmnew', 0); else { this.hideTitle(); g.newGame(); } }]);

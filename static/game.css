@@ -139,3 +139,15 @@ body.touch .scene { bottom: calc(var(--u) * 62); }
 body.touch .titlescr .menu { width: calc(var(--u) * 140); gap: calc(var(--u) * 3); }
 body.touch .titlescr .btn { padding-top: calc(var(--u) * 3.2); padding-bottom: calc(var(--u) * 3.2); }
 .attitle .tc { display: none !important; }
+
+/* QA batch */
+.menuopen .tc { display: none !important; }
+.detail { min-height: calc(var(--u) * 112); }
+.cell.sel { outline: calc(var(--u)) solid var(--teal); outline-offset: calc(var(--u) * -1); }
+.touch .hud.p0 .skills { display: none; }
+.touch .obj { top: calc(var(--u) * 30 + var(--sat)); }
+input.txt.f.focus { outline: calc(var(--u)) solid var(--gold); }
+#rotate { display: none; position: fixed; inset: 0; z-index: 99; background: #070b14; color: #e8dcc0; align-items: center; justify-content: center; flex-direction: column; gap: 18px; font-family: "Pix", monospace; font-size: 20px; text-align: center; padding: 24px; }
+#rotate .ph { width: 54px; height: 92px; border: 4px solid #c9a45c; border-radius: 10px; animation: rot 2.4s steps(6) infinite; }
+@keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) { #rotate { display: flex; } }

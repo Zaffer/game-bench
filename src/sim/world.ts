@@ -145,6 +145,7 @@ export class World {
   }
   hostile(a: Ent, b: Ent) {
     if (a.team === b.team || a.team === 0 || b.team === 0) return false;
+    if (a.data?.spar || b.data?.spar) { const o = a.data?.spar ? b : a; return o.k === K.Pet; } // a scrap is between the two animals
     if (a.data?.reeve || b.data?.reeve) { const o = a.data?.reeve ? b : a; if (o.k === K.Turret || o.k === K.Npc || (o.k === K.Proj && this.get(o.owner)?.k === K.Turret)) return false; } // the town will not fire on its own Reeve
     if ((a.team === TEAM.BIRD && b.team === TEAM.BLOOM) || (a.team === TEAM.BLOOM && b.team === TEAM.BIRD)) return false;
     return true;

@@ -202,7 +202,7 @@ class Game implements GameApi {
     for (const d of inp.devices()) {
       const nav = inp.takeNav(d);
       if (this.state === 'title') { if (ui.menu) ui.nav(d, nav); else ui.titleNav(nav); d.anyPress = false; continue; }
-      if (ui.epiOpen) { ui.epiNav(nav); d.anyPress = false; continue; }
+      if (ui.epiOpen && !ui.menu) { ui.epiNav(nav); d.anyPress = false; continue; }
       if (this.cardsOpen) { (window as any).__cardsNav?.(nav); d.anyPress = false; continue; }
       let l = this.locals.find((x) => x.dev === d);
       if (!l && (d.type === 'kbm' || d.type === 'touch')) { const seat = this.locals.find((x) => x.dev.type === 'kbm' || x.dev.type === 'touch'); if (seat && d.anyPress) { seat.dev = d; l = seat; document.body.classList.toggle('touch', d.type === 'touch'); } }

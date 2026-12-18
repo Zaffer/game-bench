@@ -656,6 +656,28 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   w.story.onKill(e, killer);
 }
 
+/** One of Pip's strays, in the scrap ring: fights a single pet. Rears up before a big hit — whistle your pet's trick into that and it folds. */
+function brainStray(w: World, e: Ent, dt: number) {
+  const ai = e.ai!, d = e.data; const pet = w.get(d.spar); ai.alert = 1; if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Stagger) ai.st = AS.Chase;
+  if (!pet || pet.remove || !w.get(pet.owner)) { e.remove = true; if (w.bossId === e.id) w.bossId = 0; return; }
+  if (!pet.alive) { w.story.sparEnd(e, false); return; }
+  if (d.cd === undefined) { d.cd = 1; d.bigCd = w.rng.range(3, 4.5); d.wind = 0; d.st = 0; }
+  d.cd -= dt; d.bigCd -= dt; e.animT += dt; e.vx = e.vy = 0;
+  if (e.stagT > 0) { e.stagT -= dt; e.anim = 'sit'; e.frame = -1; d.wind = 0; return; }
+  const dx = pet.x - e.x, dy = pet.y - e.y, dist = Math.hypot(dx, dy) || 1; e.face = Math.atan2(dy, dx);
+  if (d.wind > 0) {
+    d.wind -= dt; e.anim = 'idle'; e.frame = -1; e.z = Math.sin((0.85 - d.wind) / 0.85 * Math.PI) * 0.5;
+    if (d.wind <= 0) {
+      e.z = 0; e.anim = 'atk'; e.animT = 0; d.st = 0.35; d.cd = 1.1;
+      if (dist < 1.9) { if (pet.data?.shell > w.time) { w.emit({ t: 'clank', x: pet.x, y: pet.y }); w.sfx('block', pet.x, pet.y); e.stagT = 2.2; w.damage(pet, e, { dmg: (6 + (w.get(pet.owner)?.pl?.char.pet?.lvl ?? 1) * 3.2) * 3.5, kind: 'melee' }); w.emit({ t: 'bark', id: pet.id, s: 'Clonk!', x: pet.x, y: pet.y }); } else { w.damage(e, pet, { dmg: d.dmg * 2.6, kb: 4, heavy: true, kind: 'melee' }); w.emit({ t: 'slam', x: pet.x, y: pet.y, a: 1 }); } }
+    }
+    return;
+  }
+  if (d.st > 0) { d.st -= dt; e.frame = -1; return; }
+  if (dist > 1.05) { const sp = Math.min(d.speed, dist * 5); w.move(e, dx / dist * sp * dt, dy / dist * sp * dt); e.anim = 'move'; e.frame = -1; return; }
+  if (d.bigCd <= 0) { d.bigCd = w.rng.range(5, 7.5); d.wind = 0.85; w.emit({ t: 'tell', x: e.x, y: e.y, z: 0.8, id: e.id, a: 0.85, s: 'heavy' }); w.sfx('charge', e.x, e.y, 0.6); return; }
+  if (d.cd <= 0) { d.cd = 1.15; e.anim = 'atk'; e.animT = 0; d.st = 0.3; w.damage(e, pet, { dmg: d.dmg, kb: 1.2, kind: 'melee' }); } else { e.anim = 'idle'; e.frame = -1; }
+}
 /** Shore life: baby crabs, puffins and otters. Harmless, untouchable, and shy. */
 function brainCritter(w: World, e: Ent, dt: number) {
   const d = e.data; e.invuln = 1; e.ai!.alert = 0; e.vx = e.vy = 0;
@@ -725,6 +747,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   eel: { name: 'Lash-eel', model: 'eel', team: TEAM.WILD, hp: 52, r: 0.4, h: 0.8, speed: 3.2, poise: 26, xp: 14, sight: 7, stag: 1.5, hitSfx: 'hit_flesh', aquatic: true, flinch: true, tokenW: 1, ring: 3,
     atks: [A({ range: 2.6, shape: 'line', width: 0.5, wind: 0.5, act: 0.14, rec: 1.2, dmg: 13, lunge: 1.6, cd: 1.6, shock: 1, sfx: 'eel_hiss', kb: 3 })], brain: brainEel,
     init: (w, e) => { if (w.depthAt(e.x, e.y) > 0.03) e.ai!.st = AS.Hidden; }, loot: { brass: [3, 6], mats: [['gland', 0.4], ['fish', 0.5]], gear: 0.05 }, tier: 2, card: 'eel' },
+  stray: { name: 'Stray', model: 'crablet', team: TEAM.WILD, hp: 70, r: 0.28, h: 0.5, mass: 0.6, speed: 4.4, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainStray, loot: { brass: [0, 0], mats: [], gear: 0 } },
   c_crab: { name: 'Crablet', model: 'crablet', team: TEAM.NONE, hp: 9999, r: 0.2, h: 0.4, mass: 0.1, speed: 3, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_shell', tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainCritter, init: (w, e) => { e.solid = false; }, loot: { brass: [0, 0], mats: [], gear: 0 } },
   c_puffin: { name: 'Puffin', model: 'puffin', team: TEAM.NONE, hp: 9999, r: 0.2, h: 0.5, mass: 0.1, speed: 3, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainCritter, init: (w, e) => { e.solid = false; }, loot: { brass: [0, 0], mats: [], gear: 0 } },
   c_otter: { name: 'Sea otter', model: 'otter', team: TEAM.NONE, hp: 9999, r: 0.25, h: 0.4, mass: 0.1, speed: 3, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_flesh', aquatic: true, tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainCritter, init: (w, e) => { e.solid = false; }, loot: { brass: [0, 0], mats: [], gear: 0 } },
