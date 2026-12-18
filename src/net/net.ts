@@ -152,7 +152,7 @@ export class Net {
       if ((w.tick % 30) < 4) { const cj = JSON.stringify(pl.char); if (cj !== p.charJson) { p.charJson = cj; this.t.send('c', JSON.parse(cj), p.id); } }
       if ((p as any).rj !== rj) { (p as any).rj = rj; this.t.send('r', roster, p.id); }
       const st = pl.stats;
-      this.t.send('p', { stam: Math.round(pl.stam), cds: pl.cds.map((c) => +c.toFixed(2)), flask: pl.flask, ps: pl.ps, charge: +pl.charge.toFixed(2), prompt: pl.prompt, chT: +pl.channelT.toFixed(2), chN: pl.channelNeed, ammo: pl.ammo, rl: pl.reloadT > 0 ? 1 : 0, depth: +pl.depth.toFixed(2), swim: pl.swim ? 1 : 0, sp: +(st.speed * (p.ent.slow > 0 ? 0.6 : 1) * (p.ent.snare > 0 ? 0.15 : 1) * (pl.shanty > 0 ? 1.15 : 1)).toFixed(2), fish: pl.fish ? { st: pl.fish.st, got: pl.fish.got } : null, bn: pl.buffs.barnacle > 0 ? 1 : 0, rp: pl.riposteT > 0 ? 1 : 0, ct: +pl.combatT.toFixed(1), x: p.ent.x, y: p.ent.y }, p.id);
+      this.t.send('p', { stam: Math.round(pl.stam), cds: pl.cds.map((c) => +c.toFixed(2)), flask: pl.flask, ps: pl.ps, charge: +pl.charge.toFixed(2), prompt: pl.prompt, chT: +pl.channelT.toFixed(2), chN: pl.channelNeed, ammo: pl.ammo, rl: pl.reloadT > 0 ? 1 : 0, depth: +pl.depth.toFixed(2), swim: pl.swim ? 1 : 0, sp: +(st.speed * (p.ent.slow > 0 ? 0.6 : 1) * (p.ent.snare > 0 ? 0.15 : 1) * (pl.shanty > 0 ? 1.15 : 1)).toFixed(2), fish: pl.fish ? { st: pl.fish.st, got: pl.fish.got } : null, bn: pl.buffs.barnacle > 0 ? 1 : 0, rp: pl.riposteT > 0 ? 1 : 0, ct: +pl.combatT.toFixed(1), pc: +pl.petCd.toFixed(1), x: p.ent.x, y: p.ent.y }, p.id);
       // snapshot: everything within range of any player
       const wr = new Wr(); wr.b(1); wr.u32(w.tick); wr.f32(w.dayT); wr.f32(w.tide); wr.u16(w.day); wr.b((w.timeFrozen ? 1 : 0) | (w.flags.surge ? 2 : 0)); wr.b(Math.round(w.rain * 255)); wr.b(Math.round(w.fog * 255)); wr.u16(w.bossId); wr.u16(this.sid(p, w.zone.id));
       const list: Ent[] = [];
@@ -247,7 +247,7 @@ export class Net {
     if (this.sendBuf.length >= 1 && this.hostId) { this.t?.send('in', this.sendBuf, this.hostId); this.sendBuf = []; }
     // private state from the host
     const pv = this.priv;
-    if (pv) { pl.stam = pv.stam; pl.cds = pv.cds; pl.flask = pv.flask; pl.ps = pv.ps; pl.charge = pv.charge; pl.prompt = pv.prompt; pl.channelT = pv.chT; pl.channelNeed = pv.chN; pl.ammo = pv.ammo; pl.reloadT = pv.rl; pl.depth = pv.depth; pl.swim = !!pv.swim; pl.fish = pv.fish; pl.buffs.barnacle = pv.bn; pl.riposteT = pv.rp; pl.combatT = pv.ct; pl.input = i; }
+    if (pv) { pl.stam = pv.stam; pl.cds = pv.cds; pl.flask = pv.flask; pl.ps = pv.ps; pl.charge = pv.charge; pl.prompt = pv.prompt; pl.channelT = pv.chT; pl.channelNeed = pv.chN; pl.ammo = pv.ammo; pl.reloadT = pv.rl; pl.depth = pv.depth; pl.swim = !!pv.swim; pl.fish = pv.fish; pl.buffs.barnacle = pv.bn; pl.riposteT = pv.rp; pl.combatT = pv.ct; pl.petCd = pv.pc ?? 0; pl.input = i; }
     if (i.aiming) { pl.aimX = i.ax; pl.aimY = i.ay; } else if (Math.hypot(i.mx, i.my) > 0.25) { const m = Math.hypot(i.mx, i.my); pl.aimX = i.mx / m; pl.aimY = i.my / m; }
     // interpolate everyone else ~100 ms in the past
     const rt = performance.now() / 1000 + this.clock - 0.1;

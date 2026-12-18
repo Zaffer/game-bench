@@ -190,6 +190,23 @@ function updatePet(w: World, e: Ent, dt: number) {
     return;
   }
   d.cd -= dt;
+  // the whistle: each animal has one trick it will do on command
+  const opl = owner.pl!; if (opl.petCd > 0) opl.petCd -= dt;
+  if (opl.input && (opl.input.pressed & BTN.PET) && opl.petCd <= 0 && owner.alive) {
+    let t2: Ent | undefined = w.get(d.tgt); if (!t2 || !t2.alive) { let bd = 9; for (const t of w.near(owner.x, owner.y, 9)) { if (!t.alive || t.k !== K.Enemy || !w.hostile(e, t)) continue; const dd = Math.hypot(t.x - owner.x, t.y - owner.y); if (dd < bd) { bd = dd; t2 = t; } } }
+    const base = (6 + pet.lvl * 3.2) * opl.stats.pet;
+    if (e.def === 'crablet') {
+      opl.petCd = 14; d.shell = w.time + 5; e.data.shell = d.shell; w.sfx('block', e.x, e.y); w.emit({ t: 'ring', x: e.x, y: e.y, a: 6 }); w.emit({ t: 'bark', id: e.id, s: 'Shell up!', x: e.x, y: e.y });
+      for (const t of w.near(e.x, e.y, 6)) if (t.alive && t.k === K.Enemy && t.ai && !t.ai.boss && w.hostile(e, t)) { t.ai.tgt = e.id; t.ai.alert = 1; }
+    } else if (t2) {
+      opl.petCd = 11; const a = Math.atan2(t2.y - e.y, t2.x - e.x); w.emit({ t: 'dust', x: e.x, y: e.y, a: 5 });
+      const nx = t2.x - Math.cos(a) * (t2.r + 0.5), ny = t2.y - Math.sin(a) * (t2.r + 0.5); if (w.zone.free(nx, ny, 0.25)) { e.x = nx; e.y = ny; }
+      e.face = a; e.anim = 'atk'; e.animT = 0; d.st = 0.35; d.tgt = t2.id; d.cd = 0.8;
+      if (e.def === 'otter') { w.damage(e, t2, { dmg: base * 2.4, poise: 26, kb: 2, kind: 'melee', snare: 2.2 }); w.emit({ t: 'bark', id: e.id, s: 'Snatch!', x: e.x, y: e.y }); }
+      else { w.damage(e, t2, { dmg: base * 2.8, poise: t2.ai && t2.ai.boss ? 45 : 999, kb: 3, kind: 'melee', noCrit: true }); w.emit({ t: 'bark', id: e.id, s: 'Dive!', x: e.x, y: e.y }); }
+      w.sfx('pet_happy', e.x, e.y);
+    } else { w.emit({ t: 'bark', id: e.id, s: '?', x: e.x, y: e.y }); opl.petCd = 1; w.sfx('pet_happy', e.x, e.y, 0.5); }
+  }
   const od = Math.hypot(owner.x - e.x, owner.y - e.y);
   if (od > 16) { e.x = owner.x + 0.6; e.y = owner.y + 0.6; }
   let tgt = w.get(d.tgt);

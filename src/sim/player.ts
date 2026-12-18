@@ -16,7 +16,7 @@ export function initPlayer(w: World, e: Ent, slot: number, char: Char) {
     slot, char, input: emptyInput(), stats, ps: PS.Free, psT: 0, stam: stats.stamMax, stamDelay: 0, combo: 0, comboT: 9, move: null, phase: 0, hitIds: [], atkDirX: 1, atkDirY: 0, didHit: false,
     charge: 0, heavyHeld: false, bufBtn: 0, bufT: 0, aimX: 1, aimY: 0, flask: stats.flaskMax, cds: [0, 0, 0], castSkill: '', castDone: false, parryT: 9, riposteT: 0,
     useTarget: 0, channelT: 0, channelNeed: 0, prompt: '', promptId: 0, downT: 0, reviveT: 0, swim: false, depth: 0, lastSafeX: e.x, lastSafeY: e.y, respawn: 'start', buffs: {},
-    ammo: 4, reloadT: 0, combatT: 9, stepT: 0, fish: null, menuOpen: false, online: false, shanty: 0, killStreak: 0, streakT: 0, walkT: 0,
+    ammo: 4, reloadT: 0, combatT: 9, stepT: 0, petCd: 0, fish: null, menuOpen: false, online: false, shanty: 0, killStreak: 0, streakT: 0, walkT: 0,
   };
   e.data = {}; e.maxHp = stats.maxHp; e.hp = e.maxHp; e.pal = char.look; e.model = 'pl_' + char.gear.weapon.wc; e.anim = 'idle';
   void w;

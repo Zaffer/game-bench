@@ -31,15 +31,18 @@ export class TouchPad {
     this.useBtn = mk('USE', BTN.USE, 176 * s, 84 * s, 54 * s);
     const flask = mk('FLASK', BTN.FLASK, 190 * s, 20 * s, 48 * s);
     this.skillBtns = [mk('1', BTN.S1, 100 * s, 160 * s, 46 * s), mk('2', BTN.S2, 154 * s, 150 * s, 46 * s), mk('3', BTN.S3, 30 * s, 196 * s, 46 * s)];
+    this.petBtn = mk('PET', BTN.PET, 176 * s, 146 * s, 44 * s);
     const menu = h('div.tbtn', { style: `right:calc(${10 * s}px + var(--sar));top:calc(${8 * s}px + var(--sat));width:${44 * s}px;height:${44 * s}px;border-radius:20%` }, '≡');
     menu.addEventListener('pointerdown', (e) => { e.preventDefault(); input.touch.nav.menu = true; input.touch.anyPress = true; input.touchUsed = true; });
-    this.el = h('div.tc', null, stick, this.base, this.knob, atk, heavy, dodge, block, this.useBtn, flask, ...this.skillBtns, menu);
+    this.el = h('div.tc', null, stick, this.base, this.knob, atk, heavy, dodge, block, this.useBtn, flask, ...this.skillBtns, this.petBtn, menu);
     root.append(this.el);
     addEventListener('touchstart', () => { input.touchUsed = true; input.touch.anyPress = true; input.touch.lastUsed = input.now; }, { passive: true });
   }
+  petBtn!: HTMLElement;
   update() {
     const l = this.g.locals[0]; if (!l || l.dev.type !== 'touch') return; const pl = l.ent.pl;
     this.useBtn.style.opacity = pl.prompt ? '1' : '0.25'; this.useBtn.textContent = pl.prompt ? 'USE' : '';
+    this.petBtn.style.display = pl.char.pet ? '' : 'none'; this.petBtn.style.opacity = pl.petCd > 0 ? '0.3' : '1';
     for (let i = 0; i < 3; i++) { const id = pl.char.slots[i]; this.skillBtns[i].style.display = id ? '' : 'none'; this.skillBtns[i].style.opacity = pl.cds[i] > 0 ? '0.3' : '1'; }
   }
 }

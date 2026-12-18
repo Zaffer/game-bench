@@ -222,6 +222,7 @@ export class World {
       if (dmg <= 0) return 0;
     } else if (tgt.k === K.Obj || tgt.k === K.Turret || tgt.k === K.Pet || tgt.k === K.Npc) {
       if (tgt.maxHp <= 0 || tgt.invuln > 0) return 0;
+      if (tgt.k === K.Pet && tgt.data?.shell > this.time) dmg *= 0.3;
       if (tgt.data) { tgt.data.lastKind = h.kind ?? 'melee'; tgt.owner = src && src.k === K.Player ? src.id : tgt.owner; }
     } else return 0;
     // wet/shock/fire interactions

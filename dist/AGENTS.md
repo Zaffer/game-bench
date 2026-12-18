@@ -64,7 +64,7 @@ await wrecklight.step(seconds, {
 })
 ```
 `step` runs the simulation for `seconds` (max 30) with those inputs, then pauses (in agent mode) and resolves with `state()`.
-Real keyboard/mouse also work: **WASD** move, **mouse** aim, **LMB / J** strike, **RMB / K** heavy (hold), **Space / L** roll, **Shift** block (tap just before a hit = parry), **E / Enter** interact, **Q** flask, **1 2 3** skills, **Tab** sea-bag (gear, knacks, skills, journal, chart, settings), **M** chart, **Esc** pause. Gamepad: left stick move, right stick aim, X strike, Y heavy, A roll, B interact, LB block, RB/RT/LT skills, D-pad up flask, Start menu.
+Real keyboard/mouse also work: **WASD** move, **mouse** aim, **LMB / J** strike, **RMB / K** heavy (hold), **Space / L** roll, **Shift** block (tap just before a hit = parry), **E / Enter** interact, **Q** flask, **G** whistle your pet (its trick), **1 2 3** skills, **Tab** sea-bag (gear, knacks, skills, journal, chart, settings), **M** chart, **Esc** pause. Gamepad: left stick move, right stick aim, X strike, Y heavy, A roll, B interact, LB block, RB/RT/LT skills, D-pad up flask, Start menu.
 
 ## 4. Reading the game
 - `wrecklight.state()` → JSON: `storyComplete`, `stage`, `zone`, tide info, `objectives` (text + target `zone/x/y`), `player` (position, hp, flask, level, prompt, bag, skills, knackOffer…), `nearby` (enemies with their AI state, people, objects with their action, loot), `exits`.
@@ -78,5 +78,7 @@ Real keyboard/mouse also work: **WASD** move, **mouse** aim, **LMB / J** strike,
 - **Falling in battle** returns you to your last lit beacon. A quarter of your brass and any carried salvage stay where you fell — walk over the marker to recover them (fall again first and they are gone).
 - **Bosses**: the Captain charges down a red lane — step aside and she sticks in the timbers, wide open. The Matron charges the water — stand on dry rock. Old Glim hides among three lights. The Reeve rolls away from heavy blows.
 - **Combat**: enemies flash red before striking — roll through it. Crabs are armoured in front: hit them from behind or charge a heavy to flip them. Staggered (yellow) enemies take +50%. Wet enemies take more shock; fire burns oil; flares and lanterns lure the Bloom (the glowing diving-suit enemies). Drink the flask (3 charges, refilled by resting) when low.
+- **Weather**: rain soaks everything outdoors (wet: shock +50 %, fire halved and burning stops); fog shortens how far enemies see. Small crabs, puffins and otters on the shore are harmless.
+- **Optional threads** (not needed for the story): bury Odd at the wreck after the first surge (meals last twice as long); a Wearer in a yellow oilskin sits east of the second cairn — walk near it and it follows your light; lead it to Lowmark's gate.
 - **Town (Lowmark)**: Tally (free Oil Flask skill, your first real weapon, opens salvage crates, shop), Brannock (free Ballista skill after the surge, tempers gear), Pip (a pet, then a net), the bed (rest), the pot (cook), the card table (Tidelines), the notice board and storm bell (endgame).
 - `wrecklight.debug` holds cheats for testing only (`god()`, `tp(x,y)`, `zone(id,x,y)`, `time(phase)`).

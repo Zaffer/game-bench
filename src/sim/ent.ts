@@ -27,7 +27,7 @@ export interface PlayerState {
   aimX: number; aimY: number;
   flask: number; cds: [number, number, number]; castSkill: string; castDone: boolean;
   parryT: number; riposteT: number;
-  useTarget: number; channelT: number; channelNeed: number; prompt: string; promptId: number;
+  petCd: number; useTarget: number; channelT: number; channelNeed: number; prompt: string; promptId: number;
   downT: number; reviveT: number;
   swim: boolean; depth: number;
   lastSafeX: number; lastSafeY: number; respawn: string;
