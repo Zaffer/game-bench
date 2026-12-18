@@ -72,6 +72,7 @@ export class UI {
   update(dt: number, fpsText: string) {
     const g = this.g, w = g.world; this.tick++;
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
+    this.root.classList.toggle('many', g.locals.length >= 3);
     const hide = this.titleOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
     // barks follow their speakers
@@ -137,12 +138,12 @@ export class UI {
   onEvent(ev: Ev) {
     const g = this.g, w = g.world;
     switch (ev.t) {
-      case 'banner': this.banner(ev.s!, ev.s2 ?? ''); break;
+      case 'banner': this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
-      case 'learn': this.banner(ev.s!.toUpperCase(), ev.s2 ?? ''); break;
+      case 'learn': this.banner(ev.s!.toUpperCase(), ev.s2 ?? ''); if (!this.hintsSeen.skill && g.locals.some((l) => l.slot === ev.slot)) { this.hintsSeen.skill = 1; const gl = glyphs(g.locals[0]?.dev); this.hint(`New skill! Use it with ${k(gl.s[0])} ${k(gl.s[1])} ${k(gl.s[2])}. Swap skills in the sea-bag ${k(gl.menu)}.`); } break;
       case 'knack': this.toast(`<span class="gold">Knack:</span> ${ev.s}`); break;
       case 'levelup': this.banner('SALT ' + ev.a, 'You are getting salted. Choose a knack.'); break;
       case 'card': this.toast(`<span class="teal">Card:</span> ${ev.s2}`); break;
@@ -158,6 +159,8 @@ export class UI {
       case 'deny': g.playSfx('ui_error'); break;
       case 'tell': if (!this.hintsSeen.dodge && w.story.stage !== 'end') { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.dodge = 1; this.hint(`A red flash means a blow is coming. Roll ${k(gl.dodge)} through it — or block ${k(gl.block)} at the last instant to parry.`); } break;
       case 'clank': if (!this.hintsSeen.shell) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.shell = 1; this.hint(`Shells turn blades. Strike from behind — or hold ${k(gl.heavy)} for a heavy blow that flips them.`); } break;
+      case 'hurt': { const l = g.locals.find((x) => x.slot === ev.slot); if (l && !this.hintsSeen.flask && l.ent.hp < l.ent.maxHp * 0.5 && l.ent.pl!.flask > 0) { this.hintsSeen.flask = 1; const gl = glyphs(l.dev); this.hint(`You are hurt. Drink from your flask ${k(gl.flask || 'FLASK')} — it refills when you rest.`); } break; }
+      case 'stagger': if (!this.hintsSeen.stag) { this.hintsSeen.stag = 1; this.hint('Staggered! A yellow, reeling foe takes half again as much damage. Heavy blows and parries break their guard.'); } break;
       case 'down': if (g.locals.length > 1) this.hint('A friend is down! Stand over them and hold the interact button.'); break;
     }
   }
@@ -169,7 +172,7 @@ export class UI {
   isOpen() { return !!this.menu || this.titleOpen; }
   open(name: string, slot = 0, arg: any = null) {
     if (this.menu) this.close(true);
-    const el = h('div.modal'); this.modalHost.append(el);
+    const el = h('div.modal' + (name === 'fish' ? '.clear' : '')); this.modalHost.append(el);
     this.menu = { name, slot, tab: 0, arg, el, focus: 0, sel: null };
     this.g.playSfx('ui_ok'); this.render();
   }
@@ -371,7 +374,7 @@ export class UI {
   private fishBody(l: Local) {
     const f = l.ent.pl!.fish; const gl = glyphs(l.dev); const st = f?.st ?? 'wait';
     const msg = st === 'wait' ? 'The float sits still…' : st === 'bite' ? 'A BITE!' : st === 'got' ? f.got : 'It got away.';
-    return h('div.panel.pe', { style: 'position:absolute;left:50%;bottom:calc(var(--u)*40);transform:translateX(-50%);text-align:center;min-width:calc(var(--u)*120)', onclick: () => { this.g.act('fishPress', l.slot); } }, h('div.title', { style: st === 'bite' ? 'color:var(--red)' : '' }, msg), h('div.sub', null, st === 'bite' ? `Strike! ${k(gl.use || 'TAP')}` : `Wait for the bite, then ${gl.use ? k(gl.use) : 'tap'}. ${gl.back ? k(gl.back) + ' to stop.' : ''}`), h('div.btn.small.pe', { style: 'margin:calc(var(--u)*2) auto 0', onclick: (e: Event) => { e.stopPropagation(); this.close(); } }, 'Reel in and leave'));
+    return h('div.panel.pe', { style: 'position:absolute;left:50%;bottom:calc(var(--u)*40);transform:translateX(-50%);text-align:center;min-width:calc(var(--u)*120)', onclick: () => { this.g.act('fishPress', l.slot); } }, h('div.title', { style: st === 'bite' ? 'color:var(--red)' : '' }, msg), h('div.sub', { html: st === 'bite' ? `Strike! ${k(gl.use || 'TAP')}` : `Wait for the bite, then ${gl.use ? k(gl.use) : 'tap'}. ${gl.back ? k(gl.back) + ' to stop.' : ''}` }), h('div.btn.small.pe', { style: 'margin:calc(var(--u)*2) auto 0', onclick: (e: Event) => { e.stopPropagation(); this.close(); } }, 'Reel in and leave'));
   }
   private onlineBody() {
     const g = this.g, o = g.online; const inp = h('input.txt', { maxlength: '6', placeholder: 'CODE' }) as HTMLInputElement;

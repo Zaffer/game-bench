@@ -35,7 +35,7 @@ export class TouchPad {
     menu.addEventListener('pointerdown', (e) => { e.preventDefault(); input.touch.nav.menu = true; input.touch.anyPress = true; input.touchUsed = true; });
     this.el = h('div.tc', null, stick, this.base, this.knob, atk, heavy, dodge, block, this.useBtn, flask, ...this.skillBtns, menu);
     root.append(this.el);
-    addEventListener('touchstart', () => { input.touchUsed = true; }, { passive: true });
+    addEventListener('touchstart', () => { input.touchUsed = true; input.touch.anyPress = true; input.touch.lastUsed = input.now; }, { passive: true });
   }
   update() {
     const l = this.g.locals[0]; if (!l || l.dev.type !== 'touch') return; const pl = l.ent.pl;

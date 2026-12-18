@@ -30,7 +30,7 @@ class Game implements GameApi {
   playtime = 0; saveT = 0; explored = new Uint8Array(64 * 64);
   inputs: (Input | null)[] = [null, null, null, null]; inBuf: Input[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
   mood = ''; moodT = 0; storyAnnounced = false; stepping = 0; agentPause = false; timeScale = 1;
-  cardsOpen = false; botBrains = new Map<number, Brain>();
+  slowT = 0; cardsOpen = false; botBrains = new Map<number, Brain>();
 
   async boot() {
     const bar = document.getElementById('bootbar')!; const msg = document.getElementById('bootmsg')!;
@@ -109,7 +109,9 @@ class Game implements GameApi {
   private startPlay(loaded = false) {
     this.state = 'play'; this.view.attract = null; this.view.camInit = false; this.ui.hideTitle();
     const devs = this.input.devices().slice().sort((a, b) => b.lastUsed - a.lastUsed);
-    this.addLocal(devs[0] ?? this.input.kbm, loaded);
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+    let first = devs[0] ?? this.input.kbm; if (coarse && first.type === 'kbm') { this.input.touchUsed = true; first = this.input.touch; }
+    this.addLocal(first, loaded);
     this.input.clearEdges(); this.saveT = 20;
   }
   addLocal(dev: Device, loaded = false): Local | null {
@@ -150,7 +152,8 @@ class Game implements GameApi {
     const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause;
     if (this.state === 'play' && this.net.role === 'client') { this.playtime += dt; this.acc = 0; }
     else if (this.state === 'play' && !blocked) {
-      this.acc += dt * this.timeScale; let n = 0;
+      if (this.slowT > 0) this.slowT -= dt;
+      this.acc += dt * this.timeScale * (this.slowT > 0 ? 0.28 : 1); let n = 0;
       while (this.acc >= DT && n < 6) { this.stepOnce(); this.acc -= DT; n++; }
       if (n === 6) this.acc = 0;
       this.playtime += dt;
@@ -218,6 +221,7 @@ class Game implements GameApi {
       case 'down': audio.play('down'); rum(ev.slot, 1, 1, 400); break;
       case 'charged': rum(ev.slot, 0.3, 0.6, 80); audio.play('ui_ok', { vol: 0.5, pitch: 1.5 }); break;
       case 'boss': rum(undefined, 1, 1, 500); break;
+      case 'kill': if (ev.b && this.net.role === '') this.slowT = 0.9; break;
       case 'save': this.saveNow(); break;
       case 'fish': { const l = this.locals.find((x) => x.slot === ev.slot); if (!l) break; if (ev.s === 'stop') { if (this.ui.menu?.name === 'fish') this.ui.close(true); } else if (this.ui.menu?.name === 'fish') this.ui.render(); if (ev.s === 'bite') this.input.rumble(l.dev, 0.8, 0.8, 160); break; }
       case 'complete': this.announceComplete(ev.a ?? 0); break;

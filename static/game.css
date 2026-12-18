@@ -111,3 +111,7 @@ input.txt { font: inherit; background: #0a0f1c; color: var(--bone); border: calc
 .tknob, .tbase { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
 .tbase { width: 110px; height: 110px; margin: -55px 0 0 -55px; border: 2px solid rgba(232, 220, 192, .4); background: rgba(10, 15, 28, .25); } .tknob { width: 50px; height: 50px; margin: -25px 0 0 -25px; background: rgba(232, 220, 192, .5); }
 @media (max-height: 500px) { :root { --tb: 1; } }
+
+.many .obj { left: 50%; transform: translateX(-50%); top: calc(var(--u) * 20 + var(--sat)); text-align: center; }
+.modal.clear { background: none; pointer-events: none !important; }
+.touch .obj { top: calc(var(--u) * 36 + var(--sat)); max-width: calc(var(--u) * 100); font-size: calc(var(--u) * 6); }
