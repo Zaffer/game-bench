@@ -482,7 +482,7 @@ export class Story {
   // ---------------------------------------------------------------- surges (tower defence)
   startSurge(level: number, story = false) {
     const w = this.w; const z = w.getZone('overworld'); const mk = z.markers.lantern;
-    w.flags.surge = 1; w.tideHold = TIDE_HIGH - 0.1; w.timeFrozen = true; if (w.dayT < 0.64 * DAY_LEN || w.dayT > 0.9 * DAY_LEN) w.dayT = 0.68 * DAY_LEN;
+    w.flags.surge = 1; w.flags.storm = story ? 0 : 1; w.tideHold = TIDE_HIGH - 0.1; w.timeFrozen = true; if (w.dayT < 0.64 * DAY_LEN || w.dayT > 0.9 * DAY_LEN) w.dayT = 0.68 * DAY_LEN;
     for (const e of w.ents) if (e.k === K.Enemy) e.remove = true;
     const lan = spawnTurret(w, mk.x, mk.y, null, 1e9, 0); lan.def = 'lantern'; lan.model = ''; lan.maxHp = lan.hp = 260 + level * 60; lan.r = 0.6; lan.t = 1e9; this.lanternId = lan.id;
     const L = level; const waves = (story
@@ -518,7 +518,7 @@ export class Story {
     }
   }
   endSurge(win: boolean) {
-    const w = this.w, s = this.surge; if (!s) return; this.surge = null; w.flags.surge = 0; w.tideHold = null; w.timeFrozen = false;
+    const w = this.w, s = this.surge; if (!s) return; this.surge = null; w.flags.surge = 0; w.flags.storm = 0; w.tideHold = null; w.timeFrozen = false;
     const lan = w.get(this.lanternId); if (lan) lan.remove = true;
     for (const e of w.ents) if (e.k === K.Enemy && e.ai!.spawnTag === 'surge') { e.remove = true; if (e.alive) w.emit({ t: 'burst', x: e.x, y: e.y, s: 'water' }); }
     for (const o of w.ents) if (o.k === K.Obj && o.def === 'oiltrap') o.model = 'oil_trap';

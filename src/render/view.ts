@@ -275,6 +275,10 @@ export class View {
     else {
       const p = w.phase(); const dusk = Math.max(0, 1 - Math.abs(p - 0.56) / 0.09) + Math.max(0, 1 - Math.abs(p - 0.97) / 0.06) + Math.max(0, 1 - Math.abs(p + 0.03) / 0.06);
       amb = [0.26 + 0.76 * day + 0.2 * dusk, 0.33 + 0.67 * day + 0.02 * dusk, 0.56 + 0.4 * day - 0.12 * dusk];
+      // weather: rain greys and cools the light; fog flattens it
+      const rn = w.rain, fg = w.fog;
+      if (rn > 0.01) { amb = [amb[0] * (1 - 0.3 * rn), amb[1] * (1 - 0.24 * rn), amb[2] * (1 - 0.12 * rn)]; this.drawRain(rn, dt, w); }
+      if (fg > 0.01) { const g = 0.5 + 0.25 * day; amb = [amb[0] + (g - amb[0]) * 0.35 * fg, amb[1] + (g - amb[1]) * 0.35 * fg, amb[2] + (g + 0.05 - amb[2]) * 0.35 * fg]; this.drawFog(fg, day); }
     }
     let anyDown = local.length > 0 && local.every((p) => p.pl!.ps === PS.Down || p.pl!.ps === PS.Washed);
     const env: Env = { time: this.time, tide: w.tide, ambient: amb, interior: z.interior, flash: this.flash, flashCol: this.flashCol, sat: anyDown ? 0.25 : 1, vignette: 1 + this.hurtVig * 3 + (z.interior ? 0.8 : dark * 0.6) };
@@ -397,6 +401,28 @@ export class View {
       case 'haulmark': this.sprite('crate1', 'idle', 0, 0, x, y, 0, 0, 0, 0, 0, 0, 0, 0, -1.4); this.light(x, y, 0.5, 3, [1, 0.8, 0.4], 0.5); if (Math.random() < 0.1) this.part(x, y, 0.8, 0, 0, 1.2, 0.8, C.gold, 1, 0, 1); break;
     }
     void w;
+  }
+  /** Rain: short streaks falling across the screen, and rings where they land. */
+  private drawRain(rn: number, dt: number, w: World) {
+    const r = this.r; const W = r.fbw, H = r.fbh; const n = Math.floor(rn * W * H / 900); const t = this.time; const q = r.overlay;
+    for (let i = 0; i < n; i++) {
+      const a = (i * 0.6180339887) % 1, b = (i * 0.7548776662) % 1; const sp = 260 + (i % 5) * 40;
+      const y = ((b * (H + 40) + t * sp) % (H + 40)) - 20; const x = ((a * (W + 60) - (y * 0.22) + t * 14) % (W + 60) + (W + 60)) % (W + 60) - 30;
+      const len = 5 + (i % 3) * 2; q.push(Math.round(x), Math.round(y), 1, len, 0, 0, 0, 0, 0, 0, 0, 1, 0.72, 0.82, 0.95, 0.2 + 0.25 * rn, 0, 16, 0, 0);
+    }
+    this.rainAcc += dt * rn * 26; const cx = (r.camIX + W / 2), cy = (r.camIY + H / 2);
+    while (this.rainAcc >= 1) { this.rainAcc -= 1; const sx = cx + (Math.random() - 0.5) * W * 1.1, sy = cy + (Math.random() - 0.5) * H * 1.1; const [wx, wy] = unproject(sx, sy); if (Math.random() < 0.6 || w.depthAt(wx, wy) > 0.02) this.addFx('ripple', wx, wy, 0.45, 0.32, 0, 0, C.foam); }
+  }
+  rainAcc = 0;
+  /** Fog: pale banks drifting through, thicker toward the edges of the screen. */
+  private drawFog(fg: number, day: number) {
+    const r = this.r; const W = r.fbw, H = r.fbh; const q = r.overlay; const t = this.time; const c = 0.55 + 0.3 * day;
+    q.push(0, 0, W, H, 0, 0, 0, 0, 0, 0, 0, 1, c, c + 0.02, c + 0.06, 0.2 * fg, 0, 16, 0, 0);
+    for (let i = 0; i < 9; i++) {
+      const a = (i * 0.6180339887) % 1, b = (i * 0.7548776662) % 1; const bw = Math.round(W * (0.45 + a * 0.35)), bh = Math.round(H * (0.22 + b * 0.16));
+      const x = Math.round(((a * (W + bw) + t * (5 + i * 1.3) * (i % 2 ? 1 : -1)) % (W + bw) + (W + bw)) % (W + bw) - bw), y = Math.round(b * (H + bh * 0.5) - bh * 0.5 + Math.sin(t * 0.13 + i) * 8);
+      q.push(x, y, bw, bh, 0, 0, 0, 0, 0, 0, 0, 2, c, c + 0.02, c + 0.06, 0.2 * fg, 0, 16, 0, 0);
+    }
   }
   private drawFx(w: World, dt: number) {
     const r = this.r;

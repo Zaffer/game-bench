@@ -46,6 +46,18 @@ export class World {
   time = 0; tick = 0;
   dayT = 0.2 * DAY_LEN; day = 1;
   tide = TIDE_LOW; tideHold: number | null = null; timeFrozen = false;
+  /** weather, 0..1 each (smoothed). Rain soaks everything outdoors (wet: shock bites harder, fire gutters); fog shortens every eye's reach. */
+  rain = 0; fog = 0; seed = 977;
+  /** What the sky wants to do right now: decided per day from the world seed, so every crew member sees the same weather. */
+  weatherTarget(): [number, number] {
+    const f = this.flags; if (this.story.stage === 'wake' || this.story.stage === 'strand' || this.story.stage === 'surge' || this.story.stage === 'title' || (f.long_ebb && !f.ending)) return [0, 0];
+    if (f.surge && f.storm) return [1, 0];
+    const h = (n: number) => { let x = Math.imul((this.seed ^ (this.day * 7919 + n * 104729)) >>> 0, 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; };
+    const p = this.dayT / DAY_LEN; let rain = 0, fog = 0;
+    if (h(1) < 0.5) { const s = 0.12 + h(2) * 0.5, len = 0.14 + h(3) * 0.12; if (p > s && p < s + len) rain = 0.55 + h(4) * 0.45; }
+    if (h(5) < 0.45 && (p < 0.09 || p > 0.955)) fog = 0.9; else if (h(6) < 0.3 && p > 0.5 && p < 0.62) fog = 0.7;
+    return [rain, fog];
+  }
   rng = new RNG(977);
   events: Ev[] = [];
   story: Story;
@@ -68,7 +80,7 @@ export class World {
 
   replica = false;
   constructor(seed = 977, replica = false) {
-    this.rng = new RNG(seed); this.replica = replica;
+    this.rng = new RNG(seed); this.seed = seed; this.replica = replica;
     this.story = new Story(this);
     this.setZone('overworld');
   }
@@ -251,6 +263,8 @@ export class World {
     const rate = this.tideHold !== null ? 0.02 : 0.05;
     this.tide += clamp(target - this.tide, -rate * dt * (this.flags.fastTide ? 6 : 1), rate * dt * (this.flags.fastTide ? 6 : 1));
     if (this.tideHold === null && Math.abs(target - this.tide) < 0.2) this.tide = target;
+    if (!this.replica) { const [tr, tf] = this.weatherTarget(); this.rain += clamp(tr - this.rain, -dt * 0.12, dt * 0.12); this.fog += clamp(tf - this.fog, -dt * 0.08, dt * 0.08);
+      if (this.rain > 0.4 && !this.zone.interior && (this.tick % 30) === 0) for (const e of this.ents) { if (!e.alive) continue; if (e.k === K.Player || e.k === K.Enemy || e.k === K.Pet) { e.wet = Math.max(e.wet, 1.2); if (e.burn > 0) e.burn = Math.max(0, e.burn - 0.5); } else if (e.k === K.Area && e.def === 'fire') e.ttl -= 0.6 * this.rain; } }
     this.rebuildGrid();
     // inputs
     for (const p of this.players) { const i = inputs[p.pl!.slot]; if (i) p.pl!.input = i; else if (!p.pl!.online) p.pl!.input = emptyInput(); }
@@ -324,6 +338,7 @@ export class World {
     const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 + Math.max(0, lvl - 3) * 0.3 : 1.45) * (1 + (lvl - 1) * 0.2) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
     e.maxHp = e.hp = Math.round(d.hp * hpMul); e.maxPoise = e.poise = d.poise * (o.elite ? 1.6 : 1);
     e.face = this.rng.range(0, TAU); e.pal = o.elite ? 4 : d.pal ?? 0;
+    if (def === 'w_deck' && !o.elite) e.pal = [0, 0, 11, 12][(Math.abs(Math.round(x * 7 + y * 13))) % 4];
     e.ai = { st: AS.Idle, stT: this.rng.range(0, 2), think: this.rng.range(0, 0.2), tgt: 0, homeX: x, homeY: y, seenX: x, seenY: y, seenT: 99, alert: 0, token: false, atkCd: this.rng.range(0.2, 1.2), atk: 0, strafe: this.rng.chance(0.5) ? 1 : -1, slot: this.rng.range(0, TAU), wx: x, wy: y, path: null, pathT: 0, pathI: 0, dirX: 0, dirY: 0, flag: 0, t2: 0, t3: 0, hitIds: [], lureId: 0, spawnTag: o.tag ?? '', boss: !!d.boss, elite: !!o.elite, lvl, aggroBy: 0 };
     e.data = {};
     if (d.team === TEAM.BLOOM && !e.lightR) { e.lightR = 1.8; e.lightC = [0.25, 0.8, 0.7]; }

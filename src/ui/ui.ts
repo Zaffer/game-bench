@@ -75,6 +75,7 @@ export class UI {
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
     this.sceneUpd(dt);
+    if ((this.tick % 60) === 0 && !this.titleOpen && !w.zone.interior) { if (w.rain > 0.5 && !this.hintsSeen.rain) { this.hintsSeen.rain = 1; this.hint('Rain. Everything out here is soaked — <span class="teal">shock bites harder</span>, fire gutters out.'); } if (w.fog > 0.5 && !this.hintsSeen.fog) { this.hintsSeen.fog = 1; this.hint('Fog. Nothing sees far in it — not them, and not you.'); } }
     const hide = this.titleOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
     // barks follow their speakers

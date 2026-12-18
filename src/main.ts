@@ -261,7 +261,7 @@ class Game implements GameApi {
     if (mood !== this.mood && (this.moodT <= 0 || mood === 'boss' || mood === 'combat')) { this.mood = mood; this.moodT = mood === 'combat' ? 4 : 2; audio.setMood(mood as any); }
     audio.setIntensity(Math.min(1, fight / 5 + (boss ? 0.5 : 0)));
     const depthHere = w.depthAt(me.x, me.y);
-    audio.setAmbience({ sea: w.zone.interior ? 0.15 : Math.min(1, 0.25 + w.tide * 0.5 + depthHere), wind: w.zone.interior ? 0 : 0.35, night: w.zone.interior ? 1 : 1 - day, indoor: w.zone.interior });
+    audio.setAmbience({ sea: w.zone.interior ? 0.15 : Math.min(1, 0.25 + w.tide * 0.5 + depthHere), wind: w.zone.interior ? 0 : Math.min(1, 0.35 + w.rain * 0.4), night: w.zone.interior ? 1 : 1 - day, rain: w.zone.id === 'overworld' || w.rain > 0.9 ? w.rain : w.rain * 0.5, indoor: w.zone.interior } as any);
     if (w.zone.id === 'overworld') for (const l of this.locals) { const cx = Math.floor(l.ent.x) >> 2, cy = Math.floor(l.ent.y) >> 2; for (let oy = -4; oy <= 4; oy++) for (let ox = -4; ox <= 4; ox++) { const x = cx + ox, y = cy + oy; if (x >= 0 && y >= 0 && x < 64 && y < 64 && ox * ox + oy * oy <= 17) this.explored[y * 64 + x] = 1; } }
   }
 
