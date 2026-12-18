@@ -2,7 +2,7 @@
 import { Ent, K, PS, AS, TEAM } from './ent';
 import type { World } from './world';
 import { DAY_LEN } from './world';
-import { Zone, POI, type Exit, TIDE_HIGH } from './map';
+import { Zone, POI, T, type Exit, TIDE_HIGH } from './map';
 import { RNG, dist, TAU, clamp } from './util';
 import { spawnObj, spawnNpc, spawnTurret, spawnArea, dropLoot, spawnPet } from './objs';
 import { makeUnique, makeWeapon, rollItem, SKILL, type Char } from './items';
@@ -597,6 +597,18 @@ export class Story {
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
+    // shore life: keep a few shy animals around the crew, out on the flats
+    if ((this.w.tick % 100) === 31 && this.w.zone.id === 'overworld' && !this.w.flags.surge && this.stage !== 'title' && this.w.players[0]) {
+      const w = this.w, z = w.zone, lead = w.players[0]; let n = 0; for (const e of w.ents) if (e.k === K.Enemy && e.def.startsWith('c_')) n++;
+      for (let k = 0; k < 6 && n < 6; k++) {
+        const a = w.rng.range(0, TAU), r = w.rng.range(13, 21); const x = lead.x + Math.cos(a) * r, y = lead.y + Math.sin(a) * r;
+        if (!z.inb(x | 0, y | 0) || !z.free(x, y, 0.6) || (x > 29 && x < 60 && y > 101 && y < 155)) continue;
+        const depth = w.depthAt(x, y), t = z.tAt(x, y); let def = '';
+        if (depth > 0.1 && depth < 0.45) def = w.rng.chance(0.35) ? 'c_otter' : ''; else if (depth <= 0 && (t === T.SAND || t === T.SHINGLE || t === T.MUD)) def = w.rng.chance(0.72) ? 'c_crab' : 'c_puffin';
+        if (!def || w.near(x, y, 5).some((o) => o.k === K.Enemy && o.alive && o.team !== TEAM.NONE)) continue;
+        const m = def === 'c_crab' ? w.rng.int(1, 3) : 1; for (let i = 0; i < m; i++) { const e = w.spawnEnemy(def, x + i * 0.5, y + (i % 2) * 0.4, { lvl: 1, tag: 'critter' }); e.team = TEAM.NONE; e.maxHp = e.hp = 9999; n++; }
+      }
+    }
     if (this.timers.length) { for (const tm of this.timers) tm.t -= dt; const due = this.timers.filter((tm) => tm.t <= 0); this.timers = this.timers.filter((tm) => tm.t > 0); for (const tm of due) tm.f(); }
     const w = this.w, f = w.flags; this.t += dt;
     if (w.restT > 0) { w.restT -= dt; if (w.restT <= 0) this.doRest(); }

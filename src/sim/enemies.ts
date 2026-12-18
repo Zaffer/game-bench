@@ -656,6 +656,33 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   w.story.onKill(e, killer);
 }
 
+/** Shore life: baby crabs, puffins and otters. Harmless, untouchable, and shy. */
+function brainCritter(w: World, e: Ent, dt: number) {
+  const d = e.data; e.invuln = 1; e.ai!.alert = 0; e.vx = e.vy = 0;
+  const p = w.nearestPlayer(e.x, e.y, 34); const dd = p ? Math.hypot(p.x - e.x, p.y - e.y) : 99;
+  if (!p || w.flags.surge) { e.remove = true; return; }
+  if (d.t === undefined) { d.t = w.rng.range(0.5, 3); d.mode = 0; d.dx = 0; d.dy = 0; }
+  d.t -= dt; e.animT += dt; e.frame = -1;
+  const depth = w.depthAt(e.x, e.y);
+  if (e.def === 'c_otter') { // dozing on its back in the shallows; slips under when you come close
+    e.anim = 'sleep'; e.sink = 0.16 + Math.sin(w.time * 1.7 + e.id) * 0.03;
+    if (depth < 0.05) { e.remove = true; return; }
+    if (dd < 3.4 || d.mode === 1) { if (d.mode !== 1) { d.mode = 1; d.t = 0.5; w.emit({ t: 'burst', x: e.x, y: e.y, s: 'water' }); w.sfx('splash', e.x, e.y, 0.5); } e.sink += (0.5 - d.t) * 2.2; if (d.t <= 0) e.remove = true; }
+    return;
+  }
+  if (e.def === 'c_puffin') { // sits on the sand watching the sea; flies when crowded
+    if (d.mode === 1) { e.anim = 'move'; e.z += dt * 3.2; w.move(e, d.dx * 6.5 * dt, d.dy * 6.5 * dt); e.face = Math.atan2(d.dy, d.dx); e.alpha = Math.max(0, Math.min(1, d.t / 0.6)); if (d.t <= 0) e.remove = true; return; }
+    e.anim = d.t > 1 ? 'sit' : 'idle'; if (d.t <= 0) { d.t = w.rng.range(2, 6); e.face += w.rng.range(-1.2, 1.2); }
+    if (dd < 3.3 || depth > 0.03) { d.mode = 1; d.t = 2.2; e.flying = true; const a = Math.atan2(e.y - p.y, e.x - p.x) + w.rng.range(-0.5, 0.5); d.dx = Math.cos(a); d.dy = Math.sin(a); w.sfx('gull_cry', e.x, e.y, 0.35); }
+    return;
+  }
+  // baby crab: potters about, bolts sideways when you get near, digs in when the tide comes
+  if (depth > 0.04) { w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); e.remove = true; return; }
+  if (dd < 2.7 && d.mode !== 2) { d.mode = 2; d.t = w.rng.range(0.7, 1.2); const a = Math.atan2(e.y - p.y, e.x - p.x) + w.rng.range(-0.7, 0.7); d.dx = Math.cos(a); d.dy = Math.sin(a); w.emit({ t: 'dust', x: e.x, y: e.y, a: 2 }); if (w.rng.chance(0.4)) w.sfx('crab_click', e.x, e.y, 0.4); }
+  if (d.mode === 2) { e.anim = 'move'; w.move(e, d.dx * 5.6 * dt, d.dy * 5.6 * dt); e.face = Math.atan2(d.dy, d.dx) + 1.57; if (d.t <= 0) { d.mode = 0; d.t = w.rng.range(1, 3); } }
+  else if (d.mode === 1) { e.anim = 'move'; w.move(e, d.dx * 1.6 * dt, d.dy * 1.6 * dt); e.face = Math.atan2(d.dy, d.dx) + 1.57; if (d.t <= 0) { d.mode = 0; d.t = w.rng.range(1, 4); } }
+  else { e.anim = d.t > 2 ? 'sit' : 'idle'; if (d.t <= 0) { d.mode = 1; d.t = w.rng.range(0.5, 1.4); const a = w.rng.range(0, TAU); d.dx = Math.cos(a); d.dy = Math.sin(a); } }
+}
 /** Pip's father: harmless, untouchable, drawn to the nearest lantern-bearer. */
 function brainMender(w: World, e: Ent, dt: number) {
   const d = e.data; e.invuln = 1; e.ai!.alert = 0;
@@ -698,6 +725,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   eel: { name: 'Lash-eel', model: 'eel', team: TEAM.WILD, hp: 52, r: 0.4, h: 0.8, speed: 3.2, poise: 26, xp: 14, sight: 7, stag: 1.5, hitSfx: 'hit_flesh', aquatic: true, flinch: true, tokenW: 1, ring: 3,
     atks: [A({ range: 2.6, shape: 'line', width: 0.5, wind: 0.5, act: 0.14, rec: 1.2, dmg: 13, lunge: 1.6, cd: 1.6, shock: 1, sfx: 'eel_hiss', kb: 3 })], brain: brainEel,
     init: (w, e) => { if (w.depthAt(e.x, e.y) > 0.03) e.ai!.st = AS.Hidden; }, loot: { brass: [3, 6], mats: [['gland', 0.4], ['fish', 0.5]], gear: 0.05 }, tier: 2, card: 'eel' },
+  c_crab: { name: 'Crablet', model: 'crablet', team: TEAM.NONE, hp: 9999, r: 0.2, h: 0.4, mass: 0.1, speed: 3, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_shell', tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainCritter, init: (w, e) => { e.solid = false; }, loot: { brass: [0, 0], mats: [], gear: 0 } },
+  c_puffin: { name: 'Puffin', model: 'puffin', team: TEAM.NONE, hp: 9999, r: 0.2, h: 0.5, mass: 0.1, speed: 3, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainCritter, init: (w, e) => { e.solid = false; }, loot: { brass: [0, 0], mats: [], gear: 0 } },
+  c_otter: { name: 'Sea otter', model: 'otter', team: TEAM.NONE, hp: 9999, r: 0.25, h: 0.4, mass: 0.1, speed: 3, poise: 9999, xp: 0, sight: 0, stag: 1, hitSfx: 'hit_flesh', aquatic: true, tokenW: 0, ring: 0, atks: [A({ dmg: 0 })], brain: brainCritter, init: (w, e) => { e.solid = false; }, loot: { brass: [0, 0], mats: [], gear: 0 } },
   jelly: { name: 'Drifter', model: 'jelly', team: TEAM.BLOOM, hp: 22, r: 0.4, h: 1.3, speed: 1.7, poise: 999, xp: 9, sight: 9, stag: 0.5, hitSfx: 'hit_flesh', lightDrawn: true, tokenW: 0, ring: 0, mass: 0.35, flying: false,
     atks: [A({ dmg: 14 })], brain: brainJelly, loot: { brass: [1, 3], mats: [['glim', 0.5]], gear: 0.02 }, tier: 2, card: 'jelly', walkAnim: 'idle' },
   w_deck: { name: 'Wearer', model: 'w_deck', team: TEAM.BLOOM, hp: 64, r: 0.34, h: 1.7, speed: 3.4, poise: 30, xp: 16, sight: 10, stag: 1.3, hitSfx: 'hit_metal', lightDrawn: true, flinch: true, tokenW: 1, ring: 3.4, walkAnim: 'run',
