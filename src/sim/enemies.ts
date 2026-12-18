@@ -172,7 +172,7 @@ function acquire(w: World, e: Ent, def: EnemyDef, dt: number) {
     if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Suspect) {
       const d = Math.hypot(best.x - e.x, best.y - e.y);
       ai.alert += 0.2 * (2.2 - clamp(d / def.sight, 0, 1) * 1.6) * (best.k === K.Player ? 1 : 2);
-      if (ai.alert >= 1) { ai.tgt = best.id; alertGroup(w, e, best); setSt(e, AS.Chase); w.emit({ t: 'alert', x: e.x, y: e.y, z: e.h + 0.4, id: e.id, s: def.model }); w.sfx(def.team === TEAM.BLOOM ? 'wearer_moan' : e.def === 'gull' ? 'gull_cry' : e.def === 'eel' ? 'eel_hiss' : 'crab_click', e.x, e.y, 0.6); }
+      if (ai.alert >= 1) { ai.tgt = best.id; alertGroup(w, e, best); setSt(e, AS.Chase); w.emit({ t: 'alert', x: e.x, y: e.y, z: e.h + 0.4, id: e.id, s: def.model }); if (e.def.startsWith('w_') && best.k === K.Player && w.rng.chance(0.22) && (w.flags.wbarkT ?? 0) < w.time) { w.flags.wbarkT = w.time + 14; w.emit({ t: 'bark', id: e.id, s: w.rng.pick(WEARER_LINES[e.def] ?? WEARER_LINES.w_deck), x: e.x, y: e.y }); } w.sfx(def.team === TEAM.BLOOM ? 'wearer_moan' : e.def === 'gull' ? 'gull_cry' : e.def === 'eel' ? 'eel_hiss' : 'crab_click', e.x, e.y, 0.6); }
       else if (ai.st !== AS.Suspect && ai.alert > 0.25) { setSt(e, AS.Suspect); w.emit({ t: 'suspect', x: e.x, y: e.y, z: e.h + 0.4, id: e.id }); }
     } else ai.tgt = best.id;
   } else {
@@ -656,6 +656,13 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   w.story.onKill(e, killer);
 }
 
+// What is left of the people inside: a few words, on a loop.
+const WEARER_LINES: Record<string, string[]> = {
+  w_deck: ['...all hands...', '...light, two points...', '...bail... keep bailing...', '...is that the pier?...', '...mind the Teeth...'],
+  w_brute: ['...heave...', '...she is going over...', '...hold the line...'],
+  w_harp: ['...there she blows...', '...steady... steady...', '...mark the light...'],
+  w_lamp: ['...follow me in...', '...this way... this way...', '...keep it lit...'],
+};
 /** One of Pip's strays, in the scrap ring: fights a single pet. Rears up before a big hit — whistle your pet's trick into that and it folds. */
 function brainStray(w: World, e: Ent, dt: number) {
   const ai = e.ai!, d = e.data; const pet = w.get(d.spar); ai.alert = 1; if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Stagger) ai.st = AS.Chase;

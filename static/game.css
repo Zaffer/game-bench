@@ -151,3 +151,4 @@ input.txt.f.focus { outline: calc(var(--u)) solid var(--gold); }
 #rotate .ph { width: 54px; height: 92px; border: 4px solid #c9a45c; border-radius: 10px; animation: rot 2.4s steps(6) infinite; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) { #rotate { display: flex; } }
+.row.wrap > .card { align-self: stretch; }

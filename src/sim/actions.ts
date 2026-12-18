@@ -62,7 +62,7 @@ export function cook(w: World, p: Ent, id: string): boolean {
   for (const k of Object.keys(m.need)) c.mats[k] -= m.need[k]; c.meal = id; c.mealT = w.flags.odd_buried ? 1800 : 900; w.recalc(p); p.hp = p.maxHp; w.sfx('eat', p.x, p.y); return true;
 }
 export const PETS: Record<string, { name: string; text: string }> = { otter: { name: 'Biscuit', text: 'Sea otter. Fast biter. Fetches loot for you. Whistle: Snatch — trips a foe flat.' }, puffin: { name: 'Admiral', text: 'Puffin. Hunts gulls, spitters and harpooners first. Whistle: Dive — staggers a foe.' }, crablet: { name: 'Pinch', text: 'Baby crab. Tough. Whistle: Shell up — every foe nearby turns on it, and it shrugs them off.' } };
-export function pickPet(w: World, p: Ent, type: string): boolean { const c = p.pl!.char; if (!PETS[type]) return false; c.pet = { type, name: PETS[type].name, lvl: 1, xp: 0, hp: 1, fed: 0, trick: 0 }; spawnPet(w, p); w.sfx('pet_happy', p.x, p.y); return true; }
+export function pickPet(w: World, p: Ent, type: string): boolean { const c = p.pl!.char; if (!PETS[type]) return false; const old = c.pet; c.pet = { type, name: PETS[type].name, lvl: old ? old.lvl : 1, xp: old ? old.xp : 0, hp: 1, fed: old ? old.fed : 0, trick: 0 }; spawnPet(w, p); w.sfx('pet_happy', p.x, p.y); return true; }
 export function feedPet(w: World, p: Ent, mat: string): boolean {
   const c = p.pl!.char; if (!c.pet || (c.mats[mat] ?? 0) < 1 || c.pet.lvl >= 10) return false; c.mats[mat]--; c.pet.xp += mat === 'berry' ? 30 : 18; c.pet.fed++;
   if (c.pet.xp >= 30 + c.pet.lvl * 25) { c.pet.xp = 0; c.pet.lvl++; spawnPet(w, p); }
