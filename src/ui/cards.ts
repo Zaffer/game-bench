@@ -242,7 +242,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     else if (n.right || n.down) { d.focus = (d.focus + 1) % d.btns.length; sfx('ui_move'); paintDlg(); }
     else if (n.ok) pick(d.focus); else if (n.back) pick(d.back);
   }
-  function showHelp(then: () => void = () => {}) {
+  function showHelp(then: () => void = () => {}, label = 'GOT IT') {
     tl.help = 1; const sample = cardView(T.CARD.bosun, 'big');
     dialog('TIDELINES', '', [
       h('div', null, 'Lay two cards a round. Then the tide moves one lane and a bell rings there.'),
@@ -251,7 +251,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         h('div', null, h('span.tl-n.tl-dry', null, '4'), 'DRY — counts when the water leaves.'),
         h('div', null, h('span.tl-bell.tl-w0'), 'Higher total takes the bell.'))),
       h('div', null, 'Six bells: Channel, Flats, Teeth in — Teeth, Flats, Channel out. Most bells wins. Level? The last bell won decides.'),
-    ], [{ label: 'DEAL', fn: then }]);
+    ], [{ label, fn: then }]);
   }
 
   // ------------------------------------------------------------ lobby
@@ -349,7 +349,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
       const rows = [h('div.tl-row'), h('div.tl-row')]; const tot = [h('span', null, '0'), h('span', null, '0')];
       const bells = [h('span.tl-bell'), h('span.tl-bell')]; const st = h('div.tl-lst'); const x2 = h('div.tl-x2', { style: 'display:none' }, 'BELL ×2'); const slot = h('div.tl-slot');
       const mid = h('div.tl-mid', null, h('div.tl-bells', null, h('div.tl-bw', null, bells[0], 'WET'), h('div.tl-bw.tl-bd', null, bells[1], 'DRY')), h('div.tl-lname', null, h('b', null, T.LANE_NAMES[ln].toUpperCase()), st), h('div.tl-tot', null, tot[OPP], h('i'), tot[ME]), x2);
-      const el = h(`div.tl-lane.tl-l${ln}.pe`, { onclick: () => clickLane(ln), onmouseenter: () => { if (!busy && mode === 'lane' && lane !== ln) { lane = ln; paint(); } } }, h('div.tl-water'), rows[OPP], mid, rows[ME]);
+      const el = h(`div.tl-lane.tl-l${ln}.pe`, { onclick: (e: Event) => { if (!busy) e.stopPropagation(); clickLane(ln); }, onmouseenter: () => { if (!busy && mode === 'lane' && lane !== ln) { lane = ln; paint(); } } }, h('div.tl-water'), rows[OPP], mid, rows[ME]);
       return { el, rows, tot, bells, st, x2, slot, mid };
     });
     const board = h('div.tl-board', null, ...lanes.map((x) => x.el));
@@ -412,7 +412,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     function paintInfo() {
       let tok = -1; if (!busy && mode === 'look') tok = lookList()[look] ?? -1; else if (hover >= 0 && cards.has(hover)) tok = hover; else if (!busy && mode === 'lane') tok = sel; else if (!busy) tok = vs.hand[ME][hf] ?? -1;
       if (tok >= 0) { const def = T.cardOfTok(vs, tok); const onBoard = !vs.hand[ME].includes(tok);
-        info.replaceChildren(...inspect(def), onBoard ? h('div.tl-idim', null, (tok < T.DECK_SIZE) === isMine(tok) ? (isMine(tok) ? 'Yours.' : 'Theirs.') : (isMine(tok) ? 'Yours now.' : 'Theirs now.')) : null as any); }
+        const kids = inspect(def); if (onBoard) kids.push(h('div.tl-idim', null, isMine(tok) ? 'On your side.' : 'On their side.')); info.replaceChildren(...kids); }
       else info.replaceChildren(h('div.tl-iname', null, opp.name), h('div.tl-idim', null, opp.line), h('div.tl-idim', null, stake ? `${stake} brass on the table.` : 'Playing for the honour of it.'));
     }
     function isMine(tok: number) { for (let ln = 0; ln < 3; ln++) if (T.laneUnits(vs, ln, ME).some((u) => u.tok === tok)) return true; return vs.hand[ME].includes(tok); }
@@ -426,7 +426,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         L.el.classList.toggle('tl-ring', ring >= 0 && T.BELL_LANE[ring] === ln);
         const a = T.sideTotal(src, ln, ME, wet), b = T.sideTotal(src, ln, OPP, wet), a0 = T.sideTotal(vs, ln, ME, wet), b0 = T.sideTotal(vs, ln, OPP, wet);
         setTxt(L.tot[ME], String(a)); setTxt(L.tot[OPP], String(b));
-        L.tot[ME].className = (a > b ? 'tl-lead' : '') + (pv && a !== a0 ? ' tl-pv' : ''); L.tot[OPP].className = (b > a ? 'tl-lead' : '') + (pv && b !== b0 ? ' tl-pv' : '');
+        L.tot[ME].classList.toggle('tl-lead', a > b); L.tot[ME].classList.toggle('tl-pv', !!pv && a !== a0); L.tot[OPP].classList.toggle('tl-lead', b > a); L.tot[OPP].classList.toggle('tl-pv', !!pv && b !== b0);
         const away = nb - round; L.st.className = 'tl-lst' + (nb < 0 ? '' : wet ? ' tl-swet' : ' tl-sdry') + (away === 0 ? ' tl-snow' : '');
         setTxt(L.st, nb < 0 ? 'NO BELLS LEFT' : `${wet ? 'WET' : 'DRY'} BELL · ${away === 0 ? 'THIS ROUND' : away === 1 ? 'NEXT ROUND' : 'IN ' + away}`, false);
         [2 - ln, 3 + ln].forEach((r, k) => { const res = vs.res[r]; L.bells[k].className = 'tl-bell' + (res === ME ? ' tl-w0' : res === OPP ? ' tl-w1' : res === -1 ? ' tl-wt' : r === round ? ' tl-next' : ''); });
@@ -532,7 +532,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
     sync();
     const begin = () => { if (alive()) loop(); };
     status = [s.lead === ME ? 'YOU LEAD' : `${opp.name.toUpperCase()} LEADS`, 'The tide is out.', s.lead === ME ? '' : ' tl-them']; paint();
-    if (!tl.help) showHelp(begin); else begin();
+    if (!tl.help) showHelp(begin, 'DEAL'); else begin();
   }
 
   // ------------------------------------------------------------ open / close

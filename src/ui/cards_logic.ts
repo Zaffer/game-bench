@@ -16,7 +16,7 @@ export const BELL_LANE = [2, 1, 0, 0, 1, 2];
 export const bellWet = (r: number) => r < 3;
 const FLOOD_AT = [2, 1, 0], EBB_AT = [3, 4, 5];
 
-export const enum Kw { None, Dug, Tie, Acid, Spines, Shock, Drift, Shove, Reach, Lure, Aura, Drag, Double, Ferry, FarLure, Salvage }
+export enum Kw { None, Dug, Tie, Acid, Spines, Shock, Drift, Shove, Reach, Lure, Aura, Drag, Double, Ferry, FarLure, Salvage }
 export interface CardDef { id: string; name: string; dry: number; wet: number; kw: Kw; rule: string; tier: 0 | 1 | 2; rate: number }
 const C = (id: string, name: string, dry: number, wet: number, kw: Kw, rule: string, tier: 0 | 1 | 2, rate: number): CardDef => ({ id, name, dry, wet, kw, rule, tier, rate });
 export const CARDS: CardDef[] = [
@@ -140,7 +140,7 @@ export function clone(s: State): State {
 }
 export const over = (s: State) => s.round >= ROUNDS;
 /** Whose turn: the round leader alternates each round; inside a round the order is leader, other, other, leader. */
-export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern', pat: [1, 0, 1, 0, 1, 0], hand: HAND_SIZE };
+export const RULES = { snake: false, tiebreak: 'last' as 'last' | 'none' | 'sum', lead: 'alt' as 'alt' | 'winner' | 'loser' | 'pattern', pat: [1, 0, 1, 0, 1, 0], hand: HAND_SIZE, tieLead: 0 };
 const leadStep = (step: number) => (RULES.snake ? step === 0 || step === 3 : step === 0 || step === 2);
 export function turnOf(s: State): Side { return (leadStep(s.step) ? s.lead : 1 - s.lead) as Side; }
 /** 1 wet / 0 dry: how lane counts at its next bell (dead lanes count dry) */
@@ -220,7 +220,7 @@ export function play(s: State, tok: number, lane: number, log?: Ev[], noBell = f
 function ring(s: State, log?: Ev[]) {
   const r = s.round, lane = BELL_LANE[r], wet = bellWet(r); const a = sideTotal(s, lane, 0, wet), b = sideTotal(s, lane, 1, wet);
   let w = a > b ? 0 : b > a ? 1 : -1;
-  if (w < 0) { const g0 = hasKw(s, lane, 0, Kw.Tie), g1 = hasKw(s, lane, 1, Kw.Tie); if (g0 !== g1) w = g0 ? 0 : 1; }
+  if (w < 0) { const g0 = hasKw(s, lane, 0, Kw.Tie), g1 = hasKw(s, lane, 1, Kw.Tie); if (g0 !== g1) w = g0 ? 0 : 1; else if (RULES.tieLead && (a > 0 || RULES.tieLead > 1)) w = s.lead; }
   const pts = s.dbl[lane] ? 2 : 1; s.dbl[lane] = 0; if (w >= 0) { s.bells[w] += pts; s.lastW = w; } s.res[r] = w;
   log?.push({ t: 'bell', r, lane, wet, tot: [a, b], winner: w, pts });
   afterBell(s, r, log);

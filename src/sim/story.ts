@@ -112,7 +112,7 @@ export class Story {
     // townsfolk
     const N = (id: string, model: string, mk: string, name: string, face = 0.8) => { const e = spawnNpc(w, id, model, m[mk].x, m[mk].y, name, face); return e; };
     if (this.stage === 'wake') { const c = N('cook', 'npc_cook', 'cook', 'Odd, ship\'s cook', 2.5); c.data.pose = 'down'; c.data.poseFrame = f.cook_dead ? 4 : 3; }
-    if (f.ending !== 3) N('hale', 'npc_hale', 'hale', 'Hale, harbour-mistress', 0.2);
+    N('hale', 'npc_hale', 'hale', 'Hale, harbour-mistress', 0.2);
     N('tally', 'npc_tally', 'tally', 'Tally, salvage-master', 1.2); N('brannock', 'npc_brannock', 'brannock', 'Brannock, smith', 1.4); N('pip', 'npc_pip', 'pip', 'Pip', 1.0);
     N('ferry', 'npc_ferry', 'ferry', 'Ferryman', 3.0);
     if (f.long_ebb && !f.ending) { const a = spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); void a; }
@@ -390,6 +390,7 @@ export class Story {
   }
   onDawn() {
     const w = this.w; this.cleared.clear(); this.taken.clear();
+    if (w.flags.ending === 2 && this.complete) { for (const p of w.players) { const c = p.pl!.char; if (c.haul.length < p.pl!.stats.haulMax) c.haul.push(2); c.brass += 40; } w.emit({ t: 'toast', s: 'A ship struck the Teeth last night. <span class="gold">Your share.</span>' }); }
     w.flags.plotDay = w.day;
     if (w.zone.id === 'overworld') { for (const e of w.ents) if ((e.k === K.Enemy && !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 26)) || (e.k === K.Obj && (e.def === 'crate' || e.def === 'box' || e.def === 'barrel' || e.def === 'barrel_oil') && !w.nearestPlayer(e.x, e.y, 26))) e.remove = true; this.restock(w.zone); }
   }
@@ -538,6 +539,23 @@ export class Story {
     if (this.stage === 'wake' && dist(lead.x, lead.y, POI.wreck[0], POI.wreck[1]) > 16) { this.stage = 'strand'; this.note('q_survive', 'Wrecked', 'The Marigold is gone. A bell tolls in the west.'); }
     // a friendly bout ends when someone falls
     if (f.duel && (w.tick % 20) === 0) { const down = w.players.find((p) => p.pl!.ps === PS.Down); if (down) { f.duel = 0; const win = w.players.find((p) => p !== down && p.pl!.ps !== PS.Down); for (const p of w.players) { if (p.pl!.ps === PS.Down) { p.pl!.ps = PS.Free; p.pl!.psT = 0; } p.hp = p.maxHp; p.invuln = 2; } w.emit({ t: 'banner', s: 'BOUT OVER', s2: win ? `${win.pl!.char.name} takes it.` : '' }); w.sfx('levelup'); } }
+    // overheard lines: people speak once when you first come near
+    if ((w.tick % 30) === 0) for (const n of w.near(lead.x, lead.y, 4.5)) {
+      if (n.k !== K.Npc || this.hints['b_' + n.def + this.stage]) continue; let line = '';
+      const st = this.stage;
+      if (n.def === 'cook' && !f.cook_dead) line = '...here... over here...';
+      else if (n.def === 'tally' && st === 'town') line = 'Marigold stock. Good timber, that.';
+      else if (n.def === 'folk0' && st === 'town') line = 'Off the Marigold? ...Sorry for it.';
+      else if (n.def === 'folk3' && (st === 'town' || st === 'leads')) line = 'Nailed it up this morning. Paint\'s still wet.';
+      else if (n.def === 'pip' && st === 'town') line = 'Don\'t tell Hale I feed them.';
+      else if (n.def === 'brannock' && st === 'town') line = 'Wall held. Thirty years it\'s held.';
+      else if (n.def === 'hale' && st === 'leads' && f.lead_candle) line = 'You\'ve been up the Candle. I can smell the oil.';
+      else if (n.def === 'hale' && st === 'leads' && this.leads() >= 2) line = 'Whatever you think you know — we ate.';
+      else if (n.def === 'ferry' && st === 'town') line = 'I row at the flood. To fires only.';
+      else if (n.def === 'ansel' && w.zone.id === 'lighthouse' && !f.lead_candle) line = 'You came up the well. Nobody comes up the well.';
+      else if (n.def === 'ansel' && st === 'ebb' && !f.has_lamp) line = 'Here. Before she sees.';
+      if (line) { this.hints['b_' + n.def + st] = 1; this.bark(n, line, 3.5); }
+    }
     // tide bell
     const p = w.phase();
     if (!w.timeFrozen && w.zone.id === 'overworld') {

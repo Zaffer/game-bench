@@ -158,7 +158,7 @@ void main(){
       // foam line at the edge
       float band = max(fwidth(e), 0.0012) * (1.6 + 2.2 * vnoise(w * 2.6 + uTime * 0.35));
       if(d < band && hash(floor(P / vec2(2.0, 1.0)) + floor(uTime * 3.0)) > 0.3) col = uWater[3];
-      else if(d < 0.09 && hash(P + floor(uTime * 2.0)) > 0.93) col = uWater[3];
+      else if(d < 0.05 && hash(P + floor(uTime * 2.0)) > 0.985) col = uWater[3];
     }
   }
   o = vec4(col, 0.0);
