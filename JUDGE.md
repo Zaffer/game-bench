@@ -21,3 +21,10 @@ Top problems (judge's ranking) and status:
 15. Endgame is a list, not a pull; Ring menu stays open (Enter re-triggers interact) → TODO clear input edges on menu close; relic rewards added 08:36.
 Other bugs: host panel "crew aboard · crew aboard: 2"; clipped skill labels (now icons); stale prompt after epilogue; relay console noise; journal playtime is wall-clock.
 Best things to protect: the tide, art direction, co-op plumbing, premise + endings, technical polish/agent API.
+
+### Status after the 09:00–09:40 batch
+2 story → DONE: dialogue strip (`Story.say`) with staged scenes at the gate, dawn, name-boards, ledger, log, nursery, Ansel/Hale, choice; all three leads now required; Hale's Reeve duel gates the lamp.
+3/8 stakes → DONE: boss HP scales harder with level (later bosses were dying in 10–20 s), boss damage +~10–20 %, Captain's telegraphed charge (wall-stick punish window), 25 % brass left at the death marker. Bot: skill 0.5 → 0–2 deaths, bosses 40–80 s; skill 0 → ~5 deaths, completes.
+4 opening → DONE (crabs 55 % HP, stun threshold, poise while charging).  5 cards → DONE (Tidelines live; results go through `cardResult`).
+7 confirm → DONE.  9 fishing → DONE (line, float, bite splash, water gating).  10 loot → smart drops to empty slots, +60 % gear pity, coat at dawn, hat from the Reeve.
+11 → DONE.  12 → DONE: footprints generated from the SDF models (tools/footprint.ts → src/sim/footprints.ts).  13/14/15 → DONE.

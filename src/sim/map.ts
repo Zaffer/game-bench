@@ -1,4 +1,5 @@
 // Zones (tile maps) and world generation. Deterministic.
+import { FOOTPRINTS } from './footprints';
 import { RNG, vnoise, fbm, sstep, clamp, polyDist, hash2, dist } from './util';
 import { propInfo } from './props';
 
@@ -67,6 +68,8 @@ export class Zone {
   }
   stampProp(p: Prop, on: boolean) {
     const info = propInfo(p.model); const v = on ? (info.low ? 2 : 1) : 0;
+    const fp = FOOTPRINTS[p.model];
+    if (fp) { const bx = Math.round(p.x * 2), by = Math.round(p.y * 2); for (let i = 0; i < fp.length; i += 2) { const sx = bx + fp[i], sy = by + fp[i + 1]; if (sx < 0 || sy < 0 || sx >= this.w * 2 || sy >= this.h * 2) continue; this.solid[sy * this.w * 2 + sx] = v; } return; }
     if (info.box) this.stampBox(p.x, p.y, info.box[0], info.box[1], v); else if (info.r) this.stampCircle(p.x, p.y, info.r, v);
   }
   /** Replace a prop's model (e.g. beacon_off → beacon_on), updating collision and lights. */

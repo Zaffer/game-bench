@@ -105,7 +105,7 @@ export function fishStart(w: World, p: Ent) { const pl = p.pl!; pl.ps = PS.Fish;
 export function fishTick(w: World, p: Ent, dt: number, press: boolean): string {
   const pl = p.pl!, f = pl.fish; if (!f) return '';
   f.t -= dt;
-  if (f.st === 'wait') { if (press) { f.st = 'miss'; f.t = 0.8; return 'early'; } if (f.t <= 0) { f.st = 'bite'; f.t = 0.75; w.sfx('fish_bite', p.x, p.y); w.emit({ t: 'burst', x: p.x + Math.cos(p.face) * 1.6, y: p.y + Math.sin(p.face) * 1.6, s: 'water' }); return 'bite'; } }
+  if (f.st === 'wait') { if (press) { f.st = 'miss'; f.t = 0.8; return 'early'; } if (f.t <= 0) { f.st = 'bite'; f.t = 0.75; w.sfx('fish_bite', p.x, p.y); w.emit({ t: 'burst', x: p.x + Math.cos(p.face) * 1.9, y: p.y + Math.sin(p.face) * 1.9, s: 'water' }); return 'bite'; } }
   else if (f.st === 'bite') {
     if (press) {
       const c = pl.char; const r = w.rng.next(); c.fish++;

@@ -352,7 +352,7 @@ export class Story {
         break;
       }
       case 'haul': if (c.haul.length < pl.stats.haulMax) { c.haul.push(o.data.tier ?? 1); this.taken.add(o.s); o.remove = true; w.sfx('pickup', o.x, o.y); w.emit({ t: 'toast', s: `Salvage ${c.haul.length}/${pl.stats.haulMax}`, slot: pl.slot }); if (!this.hints.haul) { this.hints.haul = 1; w.emit({ t: 'hint', s: 'Carry crates to Tally in Lowmark. Fall, and they stay where you dropped.' }); } } else w.emit({ t: 'deny', slot: pl.slot }); break;
-      case 'fish': fishStart(w, p); ui('fish'); break;
+      case 'fish': { const dx = o.x - p.x, dy = o.y - p.y; if (Math.hypot(dx, dy) > 0.3) { p.face = Math.atan2(dy, dx); p.pl!.aimX = Math.cos(p.face); p.pl!.aimY = Math.sin(p.face); } fishStart(w, p); ui('fish'); break; }
       case 'cook': ui('cook'); break;
       case 'cards': ui('cards'); break;
       case 'bounty': ui('bounty'); break;

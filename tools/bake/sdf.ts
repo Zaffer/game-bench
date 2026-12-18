@@ -225,6 +225,13 @@ function primDist(p: Prim, x: number, y: number, z: number): number {
 
 let hitMat = 0; let hitPrim: Prim | null = null;
 /** Scene distance. Sets hitMat to the material of the nearest prim. */
+export function sceneSampler(sc: Scene): (x: number, y: number, z: number) => number {
+  const byGroup = new Map<number, Prim[]>();
+  for (const p of sc.prims) { let a = byGroup.get(p.group); if (!a) byGroup.set(p.group, (a = [])); a.push(p); }
+  const order: Prim[][] = [];
+  for (const [, ps] of byGroup) { ps.sort((a, b) => (a.carve ? 1 : 0) - (b.carve ? 1 : 0)); if (!ps[0].carve) order.push(ps); }
+  return (x, y, z) => sceneDist(sc, order, x, y, z);
+}
 function sceneDist(sc: Scene, order: Prim[][], x: number, y: number, z: number): number {
   let best = 1e9, bestMat = 0; let bestP: Prim | null = null;
   for (let g = 0; g < order.length; g++) {

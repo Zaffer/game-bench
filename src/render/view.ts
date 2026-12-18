@@ -61,6 +61,7 @@ export class View {
   attract: { x: number; y: number } | null = null;
   lastZone: any = null;
   lastDraw = { sprites: 0 };
+  fishSt = new Map<number, string>();
   constructor(public r: Renderer) {}
 
   // ------------------------------------------------------------ helpers
@@ -109,6 +110,7 @@ export class View {
       case 'dust': this.burst(x, y, 0.05, ev.a ?? 3, C.dust, 1.5, 1.2, 0.35, 1, 4); break;
       case 'step': if ((ev.a ?? 0) > 0.03) { this.burst(x, y, 0.05, 3, C.foam, 1.6, 2, 0.3, 1, 9); this.addFx('ripple', x, y, 0.5, 0.6, 0, 0, C.foam); } else if (Math.random() < 0.5) this.burst(x, y, 0.02, 1, C.dust, 0.8, 0.8, 0.3, 1, 3); break;
       case 'ripple': this.addFx('ripple', x, y, 0.9, 1.1, 0, 0, C.foam); break;
+      case 'fish': if (ev.id) this.fishSt.set(ev.id, ev.s === 'recast' ? 'wait' : ev.s === 'early' ? 'miss' : ev.s ?? 'wait'); break;
       case 'burst': {
         const s = ev.s; const col = s === 'ink' ? C.ink : s === 'sand' ? C.sand : s === 'water' ? C.water : s === 'poison' ? C.poison : s === 'fire' ? C.fire : s === 'gold' ? C.gold : C.spark;
         this.burst(x, y, 0.3, s === 'spark' ? 10 : 26, col, 4, 5, 0.6, s === 'sand' || s === 'water' ? 2 : 1, 12, s === 'fire' || s === 'spark' || s === 'gold' ? 1 : 0);
@@ -324,6 +326,17 @@ export class View {
       if (e.maxPoise < 900 && e.poise < e.maxPoise && e.stagT <= 0) r.overlay.push(sx, sy + 2, Math.max(1, Math.round(wpx * clamp(e.poise / e.maxPoise, 0, 1))), 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0.85, 0.3, 1, 0, 16, 0, 0);
     }
     if (e.pl && e.pl.ps === PS.Down) { this.text(x, y, 2.2, '+', C.heal, 0.6 + 0.4 * Math.sin(this.time * 6), 2, 0); }
+    if (e.pl && e.pl.ps === PS.Fish) { // the line and the float
+      const st = e.pl.fish?.st ?? this.fishSt.get(e.id) ?? 'wait'; const fx = Math.cos(e.face), fy = Math.sin(e.face);
+      const bx = x + fx * 1.9, by = y + fy * 1.9; const bite = st === 'bite'; const bz = bite ? -0.02 + Math.sin(this.time * 40) * 0.03 : 0.07 + Math.sin(this.time * 2.6 + e.id) * 0.025;
+      const tx = x + fx * 0.75, ty = y + fy * 0.75, tz = 1.55; const op = this.r.opaque;
+      if (st !== 'got' && st !== 'miss') {
+        for (let i = 1; i < 26; i++) { const t = i / 26; const sag = bite ? 0 : Math.sin(t * Math.PI) * 0.22; this.rect(op, tx + (bx - tx) * t, ty + (by - ty) * t, tz + (bz + 0.1 - tz) * t * t - sag, 1, 1, [0.85, 0.88, 0.8], 1, 0.4); }
+        this.rect(op, bx, by, bz + 0.12, 4, 4, [0.08, 0.06, 0.12], 1, 0.4); this.rect(op, bx, by, bz + 0.16, 2, 2, C.red, 1, 0.45); this.rect(op, bx, by, bz + 0.07, 2, 1, C.white, 1, 0.45);
+        if (bite) { this.text(bx, by, 1.0, '!', C.gold, 1, 2, 0); if ((w.tick % 6) === 0) this.burst(bx, by, 0.05, 3, C.foam, 1.8, 2.6, 0.35, 1, 10); }
+        else if ((w.tick + e.id * 7) % 55 === 0) this.addFx('ripple', bx, by, 0.9, 0.55, 0, 0, C.foam);
+      }
+    }
   }
 
   private drawObj(w: World, e: Ent, x: number, y: number) {
