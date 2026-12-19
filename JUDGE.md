@@ -158,3 +158,17 @@ Ranked problems → status (00:10 Dec 19):
 Fixed 00:50: side panels close when a cinematic beat starts and now dock at the top so they never cover their owner's health bar; a second player asking for a menu while one is open gets a toast and a sound (one panel at a time is kept) and a pad can join while a side panel is open; the Captain's log cannot be read while she is alive (the flood could start mid-fight); trait labels come back for 4 s whenever the leader is hit; knack tab says "every second level".
 Not reproduced: the Petrel share (+60 brass) and Hale's warned-branch scene both fire in a headless repro (scratchpad/sailpay.ts); QA's mash-vs-roll table used four-enemy packs that died in 3–6 s (tools/test/mash.ts covers larger packs).
 Verified by QA: side panels, both ship outcomes with wreck/crew/epilogue line, traits, novice opening (0 deaths), knack timing, Deeps loop, cook errors, new state() fields, the documented loop on a fresh game (16 game-minutes, 0 deaths).
+
+## Round 7 — opus, snapshot 00:40 Dec 19 build (scratchpad/judge7/REPORT.md) — **71.5 / 100**
+Scores: feel 7, combat 7, AI 6, progression 6, story 8, visuals 8, audio 5 (unheard), co-op 7, side 8, platform 8, stability 8. (Same judge model: 65.4 → 67.5 → 67.8 → 71.5.)
+Measured by the judge: rolling on the red flash now loses 5–8 % of health on a led four-pack where mashing loses 47 % (cutlass, axes); full hands of Tidelines played; both A Sail outcomes; all three endings; side panels in co-op; post-story loop cannot hang.
+Ranked problems → status (01:35):
+1. Mashing still survivable — accepted (reacting pays 6–9×; big packs kill a masher in tools/test/mash.ts)
+2. Boss health sponges — FIXED: Captain 2450→2050, Matron 2600→2200, Old Glim 2150→1800, Undertow 1300→1150 (bot: 30–68 s per boss)
+3. Damage numbers cover the boss — FIXED: three-digit numbers are never enlarged and float higher
+4. Enemy level-matching flattens growth — LEFT (round 5 asked for the opposite; enemies stay two levels under)
+5. Story path ignores side systems — LEFT
+6. Reload mid-defence returns to the walk-in — by design (the night restarts)
+7. Possible stall of chasing enemies — not reproduced
+8. Agent coordinates: beacon places now give a standing point beside the beacon; goto returns arrived/distanceLeft; describe() names the ending; card table and fishing have agent APIs (shipped just after this snapshot)
+Others: Undertow boss title shortened so it no longer wraps.

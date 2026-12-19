@@ -50,3 +50,5 @@
 - 00:08–00:36 paused inside session 4 (turn ended while QA #4 ran; nothing worked on). Session 4 so far: 21:08 → 00:08 = 3 h 00 min; total worked 7 h 39 min at 00:36.
 - 00:36–00:52 QA #4 (no blockers) fixes shipped (JUDGE.md). Wearers lunge together on the Lamp-bearer's flash.
 - 00:52–01:00 Shipped: level-scaled enemies sturdier (+0.24 health per level), Gentle difficulty also softens enemy damage and difficulty sits on the title screen ("Seas:"), agent API for the card table (menu('cards'), menu('cardkey', ...)) and for fishing (command('fish')), trait labels lifted clear of numbers, objective box yields to a left side panel. Real WebRTC test still connects. Petrel share verified paid in the browser (QA's reading not reproduced). Judge #7 (opus, scratchpad/judge7) launched 00:41 on the 00:40 build.
+- 00:47–01:23 paused (turn ended while judge #7 ran). Worked at 01:23: 7 h 50 min.
+- 01:23–01:38 Judge #7 (opus) = 71.5 (JUDGE.md round 7). Shipped: boss health down ~17 %, big damage numbers small and above the target, Undertow title short, places/goto/describe fixes for agents.

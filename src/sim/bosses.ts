@@ -116,7 +116,7 @@ function brainUndertow(w: World, e: Ent, dt: number) {
   e.vx = e.vy = 0;
   if (!d.woke) { e.anim = 'stun'; e.animT += dt * 0.4; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 13); if (p) { d.woke = true; wake(w, e, 'THE UNDERTOW', 'thirty years fed'); w.emit({ t: 'bossmsg', s: 'Its arms guard the maw. Cut them down, then strike. It grasps at the lamp: hang it, or carry it.' }); d.t = 2.5; d.immune = true; d.spawn = true; } return; }
   const arms = w.ents.filter((o) => o.def === 'ut_arm' && o.alive);
-  d.title = d.stun > 0 ? 'THE UNDERTOW · THE MAW IS OPEN — STRIKE IT' : d.spawn ? 'THE UNDERTOW' : arms.length ? `THE UNDERTOW · ${arms.length} ARM${arms.length > 1 ? 'S' : ''} GUARD THE MAW` : 'THE UNDERTOW';
+  d.title = d.stun > 0 ? 'THE UNDERTOW · MAW OPEN' : d.spawn ? 'THE UNDERTOW' : arms.length ? `THE UNDERTOW · ${arms.length} ARM${arms.length > 1 ? 'S' : ''} LEFT` : 'THE UNDERTOW';
   if (d.stun > 0) { // all arms down: the maw sags open
     d.stun -= dt; d.immune = false; e.anim = 'stun'; e.animT += dt; e.frame = -1; e.stagT = 0.2;
     if (d.stun <= 0 || e.hp < e.maxHp * (1 - (d.phase) / 3) - 1) { if (d.stun > 0 && d.phase < 3) w.flags.bossck_undertow = d.phase; d.stun = 0; d.immune = true; d.spawn = true; d.t = 2.2; e.anim = 'atk'; e.animT = 0; w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 1 }); for (const p of w.players) if (p.alive && Math.hypot(p.x - e.x, p.y - e.y) < 9) { const l = Math.hypot(p.x - e.x, p.y - e.y) || 1; p.kx += (p.x - e.x) / l * 14; p.ky += (p.y - e.y) / l * 14; } w.flags.lampAt = 0; }
@@ -158,17 +158,17 @@ function brainDuelist(w: World, e: Ent, dt: number) {
 }
 export function registerBosses() {
 const B: Record<string, EnemyDef> = {
-  captain: { name: 'The Captain', model: 'captain', team: TEAM.BLOOM, hp: 2450, r: 0.55, h: 2.5,
+  captain: { name: 'The Captain', model: 'captain', team: TEAM.BLOOM, hp: 2050, r: 0.55, h: 2.5,
     gates: [0.66, 0.33], onGate: (w, e, n) => { const d = e.data; d.phase = n + 1; d.dashCd = 1.2; w.sfx('wearer_moan', e.x, e.y); w.emit({ t: 'bossmsg', s: n === 1 ? 'The Bloom spills out of her coat.' : 'She gives the wheel to the Bloom. The lamps come down!' }); for (let i = 0; i < 2 + (w.players.length > 1 ? 1 : 0); i++) { const an = i * 2.1 + n; const j = w.spawnEnemy('jelly', e.x + Math.cos(an) * 3, e.y + Math.sin(an) * 3, { lvl: e.ai!.lvl, tag: 'add' }); j.ai!.alert = 1; setSt(j, AS.Chase); } }, mass: 60, speed: 3.3, poise: 150, xp: 220, sight: 14, stag: 2.4, hitSfx: 'hit_metal', boss: true, tokenW: 0, ring: 3.5, walkAnim: 'run',
     atks: [A({ range: 2.1, wind: 0.5, act: 0.12, rec: 0.6, dmg: 15, width: 1.2, lunge: 1.0, cd: 0.8, anim: 'a1', kb: 5 }), A({ range: 3.2, shape: 'line', width: 0.6, wind: 0.68, act: 0.14, rec: 0.95, dmg: 21, lunge: 2.6, cd: 1.1, anim: 'a3', kb: 6, heavy: true }), A({ range: 2.2, wind: 0.95, act: 0.14, rec: 1.3, dmg: 26, width: 1.0, lunge: 0.5, cd: 1.3, anim: 'hv', heavy: true, kb: 7, sfx: 'swing_heavy' })],
     brain: brainCaptain, loot: { brass: [80, 120], mats: [['pearl', 1], ['glim', 1], ['iron', 1]], gear: 1 }, tier: 4, card: 'captain' },
-  matron: { name: 'The Matron', model: 'matron', team: TEAM.WILD, hp: 2600, gates: [0.66, 0.33], onGate: (w, e) => { e.data.castCd = 0.4; }, r: 0.9, h: 2.2, mass: 80, speed: 3.0, poise: 170, xp: 260, sight: 16, stag: 2.6, hitSfx: 'hit_flesh', boss: true, aquatic: true, tokenW: 0, ring: 4,
+  matron: { name: 'The Matron', model: 'matron', team: TEAM.WILD, hp: 2200, gates: [0.66, 0.33], onGate: (w, e) => { e.data.castCd = 0.4; }, r: 0.9, h: 2.2, mass: 80, speed: 3.0, poise: 170, xp: 260, sight: 16, stag: 2.6, hitSfx: 'hit_flesh', boss: true, aquatic: true, tokenW: 0, ring: 4,
     atks: [A({ range: 3.6, shape: 'line', width: 0.75, wind: 0.65, act: 0.16, rec: 1.25, dmg: 29, lunge: 1.8, cd: 1.0, kb: 6, heavy: true, sfx: 'eel_hiss', shock: 1 }), A({ range: 3.0, shape: 'arc', width: 3.2, wind: 0.75, act: 0.2, rec: 1.0, dmg: 25, cd: 1.2, anim: 'atk2', kb: 9, heavy: true, sfx: 'swing_heavy' })],
     brain: brainMatron, init: (w, e) => { e.ai!.st = AS.Hidden; }, loot: { brass: [90, 130], mats: [['gland', 1], ['pearl', 1], ['glim', 1]], gear: 1 }, tier: 4, card: 'matron' },
-  oldglim: { name: 'Old Glim', model: 'oldglim', team: TEAM.BLOOM, hp: 2150, gates: [0.69, 0.34], r: 1.05, h: 1.9, mass: 60, speed: 3.2, poise: 130, xp: 180, sight: 12, stag: 2.4, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 3.5, pal: 4,
+  oldglim: { name: 'Old Glim', model: 'oldglim', team: TEAM.BLOOM, hp: 1800, gates: [0.69, 0.34], r: 1.05, h: 1.9, mass: 60, speed: 3.2, poise: 130, xp: 180, sight: 12, stag: 2.4, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 3.5, pal: 4,
     atks: [A({ range: 3.0, wind: 0.6, act: 0.14, rec: 1.0, dmg: 31, width: 1.5, lunge: 1.8, cd: 0.9, heavy: true, kb: 7, sfx: 'swing_heavy' })], brain: brainGlim,
     init: (w, e) => { e.ai!.st = AS.Hidden; e.lightR = 3; e.lightC = [1, 0.7, 0.3]; Object.assign(e.data, { hittableHidden: true, woke: false, hides: 0, hpAtHide: 1e9 }); }, loot: { brass: [60, 90], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 4, card: 'angler' },
-  undertow: { name: 'The Undertow', model: 'ut_maw', team: TEAM.BLOOM, hp: 1300, r: 2.3, h: 3.4, mass: 999, speed: 0, poise: 9999, xp: 600, sight: 30, stag: 1, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 0,
+  undertow: { name: 'The Undertow', model: 'ut_maw', team: TEAM.BLOOM, hp: 1150, r: 2.3, h: 3.4, mass: 999, speed: 0, poise: 9999, xp: 600, sight: 30, stag: 1, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 0,
     atks: [A({})], brain: brainUndertow, loot: { brass: [200, 260], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 6, card: 'undertow' },
   ut_arm: { name: 'Grasping arm', model: 'ut_arm', team: TEAM.BLOOM, hp: 105, r: 0.75, h: 2.8, mass: 999, speed: 0, poise: 9999, xp: 12, sight: 30, stag: 1, hitSfx: 'hit_flesh', tokenW: 0, ring: 0,
     atks: [A({})], brain: brainArm, loot: { brass: [0, 0], mats: [['glim', 0.3]], gear: 0 }, tier: 5 },
