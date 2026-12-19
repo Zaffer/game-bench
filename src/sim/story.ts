@@ -609,6 +609,11 @@ export class Story {
       const pr = new RNG(77 + w.day); let made = 0; for (let k = 0; k < 40 && made < 4; k++) { const x = 129 + pr.range(-6, 6), y = 17 + pr.range(-3, 5); if (z.free(x, y, 0.9) && z.eAt(x, y) > 0.1 && !this.taken.has('petrel' + made)) { spawnObj(w, 'find', x, y, { model: 'dig_spot', use: 'dig', hold: 0.7, r: 0.55, tag: 'petrel' + made, data: { find: 1, fm: 'dig_spot' } }); made++; } }
     }
     const rng = new RNG(9100 + w.day * 131); const pts: [number, number][] = []; const town = z.markers.town ?? z.markers.beacon0;
+    // the first walk west: three things the ebb left on purpose, a little off the straight line
+    if (!w.flags.surge1) ([['net', 131, 147.2], ['bottle', 117, 147.6], ['dig', 105.5, 138.2]] as [string, number, number][]).forEach(([kind, fx, fy], i) => {
+      if (this.taken.has('first' + i)) return;
+      for (let k = 0; k < 40; k++) { const x = fx + (k ? rng.range(-3, 3) : 0), y = fy + (k ? rng.range(-3, 3) : 0); const e = z.eAt(x, y), t = z.tAt(x, y); if (!(e > 0.13 && e < 0.85 && (t === T.SAND || t === T.MUD || t === T.SHINGLE) && z.free(x, y, 0.9))) continue; pts.push([x, y]); spawnObj(w, 'find', x, y, { model: FIND_MODEL[kind], use: kind, hold: FIND_HOLD[kind], r: 0.55, tag: 'first' + i, data: { find: 1, fm: FIND_MODEL[kind] } }); break; }
+    });
     const kinds: string[] = []; for (let i = 0; i < 40; i++) kinds.push(i % 10 === 3 && (w.flags.boards ?? 0) < SHIPS.length ? 'board' : i % 13 === 6 ? 'bottle' : i % 13 === 11 ? 'net' : 'dig');
     kinds.forEach((kind, i) => {
       let ok = false, x = 0, y = 0;
