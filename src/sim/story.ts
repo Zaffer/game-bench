@@ -7,7 +7,7 @@ import { RNG, dist, TAU, clamp } from './util';
 import { spawnObj, spawnNpc, spawnTurret, spawnArea, dropLoot, spawnPet } from './objs';
 import { makeUnique, makeWeapon, rollItem, SKILL, type Char } from './items';
 import { respawn } from './player';
-import { fishStart } from './actions';
+import { fishStart, deedState } from './actions';
 import { setSt } from './enemies';
 
 export const HEARTS: [number, number][] = [[-15, 3], [4, -16], [15, -2]];
@@ -610,6 +610,7 @@ export class Story {
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
+    if ((this.w.tick % 300) === 151 && this.w.flags.town_intro && this.stage !== 'title') for (const d of deedState(this.w)) if (d.done && !d.paid && !this.w.flags['deedseen_' + d.id]) { this.w.flags['deedseen_' + d.id] = 1; this.w.emit({ t: 'toast', s: `<span class="gold">Deed done:</span> ${d.text}. Collect at the notice board.` }); this.w.sfx('quest'); break; }
     // townsfolk stretch their legs by day
     if ((this.w.tick % 200) === 77 && this.w.zone.id === 'overworld' && !this.w.flags.surge && !this.w.isNight() && this.stage !== 'title') {
       const w = this.w; const folk = w.ents.filter((e) => e.k === K.Npc && e.def.startsWith('folk') && !e.data.walk); const n = folk.length ? w.rng.pick(folk) : null;
