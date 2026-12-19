@@ -92,7 +92,7 @@ export class Story {
       case 'ebb': if (!f.has_lamp && f.reeve_called) { const rv = this.w.ents.find((e) => e.data?.reeve && e.alive); if (rv) add('Put the Reeve down.', rv.x, rv.y); else add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); } else if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
       case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
       case 'end': { const bo = this.bounty(); const be = this.w.ents.find((e) => e.data?.bounty && e.alive); if (bo && be) add(`Bounty: ${bo.name}, seen in ${bo.where}.`, be.x, be.y); else add('The tide is yours. Bounties and deeds: the notice board' + (f.bounties ? ` (${f.bounties} taken)` : '') + '.', ow.board.x, ow.board.y - 1);
-        { const dx2 = this.w.getZone('overworld').exits.find((x) => x.to === 'deeps'); if (dx2) add(f.deepsBest ? `The Deeps: fathom ${f.deepsBest} reached.` : 'The Deeps: a chain at the trench mouth, at the ebb.', dx2.x, dx2.y + 1); }
+        { const dx2 = this.w.getZone('overworld').exits.find((x) => x.to === 'deeps'); if (dx2) add(f.deepsBest ? `The Deeps: fathom ${f.deepsBest} reached.` : 'The Deeps: a chain by the far cairn. The ferry lands there.', dx2.x, dx2.y + 1); }
         add(f.surgeBest ? `The storm bell: surge ${f.surgeBest} broken.` : 'The storm bell, and the Ring.', ow.bell.x, ow.bell.y); break; }
     }
     if (f.sail === 1 && this.w.zone.id === 'overworld') add('Your choice: a ship steers for the false light. Feed a lit beacon on the flats to warn her, or stay behind the wall.', ow.beacon1.x, ow.beacon1.y);
