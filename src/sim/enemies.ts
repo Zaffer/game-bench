@@ -702,6 +702,7 @@ function bossGate(w: World, e: Ent, def: EnemyDef, n: number) {
   w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 0.7 }); w.emit({ t: 'slam', x: e.x, y: e.y, a: 3.2 }); w.emit({ t: 'ring', x: e.x, y: e.y, a: 5 });
   for (const p of w.near(e.x, e.y, 4.6)) if ((p.k === K.Player || p.k === K.Pet) && p.alive) { const dx = p.x - e.x, dy = p.y - e.y, l = Math.hypot(dx, dy) || 1; for (let i = 0; i < 6; i++) w.move(p, dx / l * 0.5, dy / l * 0.5); }
   def.onGate?.(w, e, n);
+  if (e.def !== 'duelist') w.flags['bossck_' + e.def] = n; else if (e.data.reeve) w.flags.bossck_reeve = 1;
 }
 /** One of Pip's strays, in the scrap ring: fights a single pet. Rears up before a big hit — whistle your pet's trick into that and it folds. */
 function brainStray(w: World, e: Ent, dt: number) {

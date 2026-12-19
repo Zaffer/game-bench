@@ -345,6 +345,8 @@ export class World {
     const lvl = o.lvl ?? this.story.enemyLevel();
     const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 + Math.max(0, lvl - 3) * 0.3 : 1.45) * (1 + (lvl - 1) * 0.2) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
     e.maxHp = e.hp = Math.round(d.hp * hpMul); e.maxPoise = e.poise = d.poise * (o.elite ? 1.6 : 1);
+    // a boss you have already bled keeps the wound: fall to it and you come back to the phase you reached, not the start
+    if (d.boss && def !== 'duelist') { const ck = (this.flags['bossck_' + def] as number) | 0; if (ck > 0) { e.data = e.data ?? {}; if (def === 'undertow') { const k = Math.min(2, ck); Object.assign(e.data, { phase: k, immune: true, woke: false, t: 0, glob: 3, stun: 0, flood: 0, ck: k }); e.hp = Math.round(e.maxHp * (1 - k / 3)); } else if (d.gates) { const g = Math.min(ck, d.gates.length); e.hp = Math.round(e.maxHp * d.gates[g - 1]); e.data.gate = g; e.data.ck = g; } } }
     e.face = this.rng.range(0, TAU); e.pal = o.elite ? 4 : d.pal ?? 0;
     if (def === 'w_deck' && !o.elite) e.pal = [0, 0, 11, 12][(Math.abs(Math.round(x * 7 + y * 13))) % 4];
     e.ai = { st: AS.Idle, stT: this.rng.range(0, 2), think: this.rng.range(0, 0.2), tgt: 0, homeX: x, homeY: y, seenX: x, seenY: y, seenT: 99, alert: 0, token: false, atkCd: this.rng.range(0.2, 1.2), atk: 0, strafe: this.rng.chance(0.5) ? 1 : -1, slot: this.rng.range(0, TAU), wx: x, wy: y, path: null, pathT: 0, pathI: 0, dirX: 0, dirY: 0, flag: 0, t2: 0, t3: 0, hitIds: [], lureId: 0, spawnTag: o.tag ?? '', boss: !!d.boss, elite: !!o.elite, lvl, aggroBy: 0 };

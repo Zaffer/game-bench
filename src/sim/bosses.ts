@@ -7,11 +7,11 @@ import { spawnProj, spawnArea } from './objs';
 
 const lvlMul = (e: Ent) => 1 + (e.ai!.lvl - 1) * 0.13;
 function tele(w: World, src: Ent, x: number, y: number, r: number, t: number, dmg: number, extra: any = {}) { const a = spawnArea(w, 'tele', x, y, r, t, src); a.data = { dmg, ...extra }; w.emit({ t: 'telegraph', x, y, a: r, b: t, c: 0 }); return a; }
-function wake(w: World, e: Ent, name: string, sub: string) { w.emit({ t: 'boss', s: name, s2: sub, id: e.id }); w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 0.8 }); e.ai!.alert = 1; w.story.beat(e, 1.8); }
+function wake(w: World, e: Ent, name: string, sub: string) { w.emit({ t: 'boss', s: name, s2: sub, id: e.id }); w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 0.8 }); e.ai!.alert = 1; w.story.beat(e, 1.8); if (e.data?.ck) w.emit({ t: 'bossmsg', s: 'It still carries the wounds you gave it.' }); }
 
 // ---------------------------------------------------------------- the Captain
 function brainCaptain(w: World, e: Ent, dt: number) {
-  const ai = e.ai!, def = ENEMIES.captain; const d = e.data; if (d.phase === undefined) Object.assign(d, { phase: 1, woke: false, sum: 0 });
+  const ai = e.ai!, def = ENEMIES.captain; const d = e.data; if (d.phase === undefined) Object.assign(d, { phase: 1 + (d.ck ?? 0), woke: false, sum: 0 });
   if (!d.woke) { e.anim = 'idle'; e.animT += dt; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 9); if (p || e.hp < e.maxHp) { d.woke = true; ai.tgt = p ? p.id : 0; setSt(e, AS.Chase); ai.stT = -1.2; wake(w, e, 'THE CAPTAIN', 'of the Marigold'); w.emit({ t: 'bark', id: e.id, s: '...steering... for it...', x: e.x, y: e.y }); } return; }
   // "Hard over": she lowers the blade and runs the length of the deck. Step aside and she buries it in the timbers.
   if (d.dashCd === undefined) { d.dashCd = 6; d.dash = 0; }
@@ -116,7 +116,7 @@ function brainUndertow(w: World, e: Ent, dt: number) {
   const arms = w.ents.filter((o) => o.def === 'ut_arm' && o.alive);
   if (d.stun > 0) { // all arms down: the maw sags open
     d.stun -= dt; d.immune = false; e.anim = 'stun'; e.animT += dt; e.frame = -1; e.stagT = 0.2;
-    if (d.stun <= 0 || e.hp < e.maxHp * (1 - (d.phase) / 3) - 1) { d.stun = 0; d.immune = true; d.spawn = true; d.t = 2.2; e.anim = 'atk'; e.animT = 0; w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 1 }); for (const p of w.players) if (p.alive && Math.hypot(p.x - e.x, p.y - e.y) < 9) { const l = Math.hypot(p.x - e.x, p.y - e.y) || 1; p.kx += (p.x - e.x) / l * 14; p.ky += (p.y - e.y) / l * 14; } w.flags.lampAt = 0; }
+    if (d.stun <= 0 || e.hp < e.maxHp * (1 - (d.phase) / 3) - 1) { if (d.stun > 0 && d.phase < 3) w.flags.bossck_undertow = d.phase; d.stun = 0; d.immune = true; d.spawn = true; d.t = 2.2; e.anim = 'atk'; e.animT = 0; w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 1 }); for (const p of w.players) if (p.alive && Math.hypot(p.x - e.x, p.y - e.y) < 9) { const l = Math.hypot(p.x - e.x, p.y - e.y) || 1; p.kx += (p.x - e.x) / l * 14; p.ky += (p.y - e.y) / l * 14; } w.flags.lampAt = 0; }
     return;
   }
   d.immune = true; d.t -= dt;

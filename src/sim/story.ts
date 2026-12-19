@@ -349,7 +349,7 @@ export class Story {
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
           this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
-            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id;
+            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id; if (f.bossck_reeve) { e.hp = Math.round(e.maxHp * 0.5); e.data.gate = 1; e.data.fury = 1; }
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y); this.beat(e, 1.8);
           });
         }
@@ -576,7 +576,7 @@ export class Story {
     if (w.zone.id === 'overworld' && !this.npc('ansel')) { const m = w.zone.markers; spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); }
   }
   bossDown(def: string) {
-    const w = this.w, f = w.flags;
+    const w = this.w, f = w.flags; delete f['bossck_' + def];
     if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.after(1.8, () => this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and the false light dies with it. Lowmark goes hungry and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, still lit, and let the thing follow its light down into the dark.']]));
       this.spawnChoice();
       this.give(() => makeUnique('eye', this.lootTier(5)));
@@ -591,7 +591,7 @@ export class Story {
     }
     if (def === 'oldglim') { f.dead_oldglim = 1; this.learn(w.players[0], 'barnacle'); }
     if (def === 'duelist' && w.ents.find((o) => o.def === 'duelist' && o.data.reeve)) {
-      f.reeve_done = 1; f.has_lamp = 1; w.sfx('story_sting'); for (const p of w.players) p.hp = p.maxHp;
+      f.reeve_done = 1; f.has_lamp = 1; delete f.bossck_reeve; w.sfx('story_sting'); for (const p of w.players) p.hp = p.maxHp;
       this.after(1.4, () => this.say('ebb2', [['hale', '...Go, then. Drown for strangers.'], ['ansel', 'East, past Last Shelf. Before the sea remembers itself.']]));
       this.note('q_ebb', 'The Long Ebb', 'Ansel unbolted the wrecking lamp. Hale set her Reeve on us, and lost. The thing in the Trench follows the lamp.'); for (const pp of w.players) w.emit({ t: 'toast', s: '<span class="gold">The wrecking lamp</span>', slot: pp.pl!.slot });
       w.giveXp(150); this.give(() => rollItem(w.rng, this.lootTier(3), { slot: 'hat', minRar: 2 })); w.emit({ t: 'save' });
