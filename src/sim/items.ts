@@ -78,7 +78,7 @@ export const WEAPONS: Record<WClass, WeaponDef> = {
   },
   gun: {
     id: 'gun', name: 'Harpoon Gun', model: 'pl_gun', base: 1.1, chargeT: 0.6, chargeMul: 2.2, clip: 4, reload: 1.0,
-    desc: 'Aimed bolts. Four shots, then reload. Heavy pierces a whole line.',
+    desc: 'Aimed bolts. Four shots, then reload. Point-blank, the blast throws them back.',
     light: [mv({ anim: 'a1', shape: 'shot', range: 15, width: 0.3, wind: 0.06, act: 0.05, rec: 0.24, dmg: 1.0, poise: 12, kb: 3, lunge: -0.25, stam: 0, sfx: 'gun_shot', shake: 0.25, cancel: 0.6 })],
     heavy: mv({ anim: 'hv', shape: 'shot', range: 18, width: 0.4, wind: 0.08, act: 0.05, rec: 0.4, dmg: 1.5, poise: 30, kb: 6, lunge: -0.8, stam: 0, sfx: 'gun_shot', shake: 0.6, pierce: 6 }),
   },

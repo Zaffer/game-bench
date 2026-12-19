@@ -1108,6 +1108,19 @@ P('bell_tower', 1.0, 0.9, 3.35, (s) => {
   festoon(s, 0.02, 0.02, 1.8, 0.25, 0.3, 0.75, -0.15, ropeM, 4, 0.022);
 }, { shadow: 0.7 });
 
+// ---- a ship's bell on a driftwood frame (the bell room under the Candle), and the same frame with nothing on it
+for (const bare of [false, true]) P(bare ? 'bell_hook' : 'ship_bell', 0.5, 0.3, 1.5, (s) => {
+  const tw = M('wood', { bias: -0.8 });
+  s.capsule(-0.34, 0, 0, -0.3, 0, 1.32, 0.05, tw); s.capsule(0.34, 0, 0, 0.3, 0, 1.32, 0.05, tw);
+  s.box(0, 0, 1.34, 0.42, 0.06, 0.05, tw, 0.01);
+  s.capsule(0, 0, 1.3, 0, 0, 1.16, 0.025, ironD);
+  if (bare) return;
+  s.cone(0, 0, 0.7, 0, 0, 1.12, 0.25, 0.11, bellM);
+  s.sphere(0, 0, 1.1, 0.11, bellM);
+  s.cyl(0, 0, 0.67, 0, 0, 0.73, 0.27, bellM, 0.015);
+  s.sphere(0, 0, 0.62, 0.05, ironD);
+}, { shadow: 0.5 });
+
 // ---- well
 const wellM = mat('stone', { pat: (lx, ly, lz) => { const q = lz / 0.2 + 20.5, r = Math.floor(q); if (q - r < 0.26) return -1; const u = Math.atan2(ly, lx) / TAU * 9 + (r & 1) * 0.5 + 20, j = Math.floor(u); if (u - j < 0.12) return -1; const t = h2(r * 5 + j, 2); return t < 0.3 ? -0.6 : t > 0.75 ? 0.5 : 0; } });
 P('well', 0.78, 0.78, 2.15, (s) => {

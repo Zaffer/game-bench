@@ -209,6 +209,8 @@ export const DEEDS: { id: string; text: string; brass: number; relic?: boolean; 
   { id: 'nets', text: 'Cut five creatures out of the nets', brass: 60, ok: (x) => (x.w.flags.freed ?? 0) >= 5 },
   { id: 'sail', text: 'Turn a ship from the Teeth', brass: 120, ok: (x) => x.w.flags.sail === 2 },
   { id: 'mender', text: 'Walk the Net-Mender home', brass: 60, ok: (x) => !!x.w.flags.mender_done },
+  { id: 'cargo', text: 'Read what the Marigold carried', brass: 50, ok: (x) => !!x.w.flags.read_manifest },
+  { id: 'bells', text: 'Find where the bells went', brass: 80, ok: (x) => !!x.w.flags.bells },
   { id: 'bell', text: 'Hang a bell in the chapel', brass: 60, ok: (x) => !!x.w.flags.chapel_bell },
   { id: 'catch', text: 'Land six kinds of catch', brass: 60, ok: (x) => anyC(x, (c) => Object.keys(c.catches ?? {}).length >= 6) },
   { id: 'oldman', text: 'Land the Old Man of the Channel', brass: 150, relic: true, ok: (x) => anyC(x, (c) => !!c.catches?.oldman) },

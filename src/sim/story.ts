@@ -230,7 +230,7 @@ export class Story {
     for (const s of z.spawns) {
       if (s.tag && f['dead_' + s.tag]) continue;
       if (s.table.startsWith('boss:')) { w.spawnEnemy(s.table.slice(5), s.x, s.y, { lvl: 3 + this.leads() + (z.id === 'trench' ? 2 : 0), tag: s.tag }); continue; }
-      if (s.table.startsWith('obj:')) { const [, def, model, use] = s.table.split(':'); if (s.tag && f['got_' + s.tag]) continue; spawnObj(w, def, s.x, s.y, { model, use, r: 0.6, solid: def !== 'lampspot', hold: 0.3, tag: s.tag, hp: def === 'box' || def === 'barrel_oil' ? 8 : 0, data: def === 'box' || def === 'barrel_oil' ? { breakable: true } : def === 'chest' ? { i: s.tag } : {} }); continue; }
+      if (s.table.startsWith('obj:')) { const [, def, model, use] = s.table.split(':'); if (s.tag && f['got_' + s.tag]) continue; spawnObj(w, def, s.x, s.y, { model, use, r: def === 'bellhang' ? 0.45 : 0.6, solid: def !== 'lampspot' && def !== 'bellhang', hold: 0.3, tag: s.tag, hp: def === 'box' || def === 'barrel_oil' ? 8 : 0, data: def === 'box' || def === 'barrel_oil' ? { breakable: true } : def === 'chest' ? { i: s.tag } : {} }); continue; }
       if (s.table.startsWith('npc:')) { const [, id, model, name] = s.table.split(':'); spawnNpc(w, id, model, s.x, s.y, name, 1.2); continue; }
       const parts = s.table.split(','); const lvl = 2 + this.leads() + (z.id === 'trench' ? 3 : 0) + (z.id === 'deeps' ? (f.deepsFloor ?? 1) : 0) + (f.rank ?? 0) * 2;
       for (let i = 0; i < s.n; i++) { const def = parts[i % parts.length]; const an = (i / s.n) * TAU; const e = w.spawnEnemy(def.replace('!', ''), s.x + Math.cos(an) * s.rad * 0.6, s.y + Math.sin(an) * s.rad * 0.6, { lvl, elite: def.endsWith('!'), tag: s.tag }); if (def.startsWith('angler')) e.ai!.st = AS.Hidden; }
@@ -274,6 +274,7 @@ export class Story {
       case 'divernote': return f.note_diver ? '' : 'Search the diving suit';
       case 'read': return o.s === 'log' && this.w.ents.some((q) => q.def === 'captain' && q.alive) ? '' : 'Read';
       case 'lampspot': return f.lampAt === o.s ? 'Take the lamp' : 'Hang the lamp here';
+      case 'ringbell': return o.s === 'bellhook' ? 'Look at the empty hook' : 'Ring the bell of the ' + SHIPS[+o.s.slice(4)][0];
       case 'end_smash': return 'Smash the lamp';
       case 'end_carry': return 'Carry it back to Hale';
       case 'end_sink': return 'Give it to the deep';
@@ -355,6 +356,7 @@ export class Story {
       case 'hale':
         if (this.stage === 'surge') this.bark(n, 'Hold the lantern!');
         else if (!f.town_intro) { this.bark(n, 'You fight. Good. Tally will kit you.'); }
+        else if (f.read_manifest && !f.told_manifest) { f.told_manifest = 1; this.say('manifest_h', [['you', 'The Marigold carried grain. Relief, for Lowmark.'], ['hale', 'I read every manifest the sea brings me.'], ['hale', 'Charity comes once. The tide comes twice a day.']], undefined, true); }
         else if (f.long_ebb && !f.ending) this.bark(n, 'Every town on this coast starved. Not mine.', 4.5);
         else if (f.ending === 2) this.bark(n, 'Partners, then. Light it at dusk.', 4);
         else if (f.ending === 1) this.bark(n, 'So we starve honest.', 4);
@@ -459,7 +461,7 @@ export class Story {
         for (const q of w.players) { const d = dropLoot(w, 'gear', o.x, o.y + 0.6, tier, null, 1); d.owner = q.pl!.slot + 1; }
         dropLoot(w, 'brass', o.x, o.y + 0.5, 25 + tier * 6); dropLoot(w, 'pearl', o.x, o.y + 0.5, 1); w.giveXp(30, o.x, o.y);
         if (i === 0 && !c.skills.includes('grapple')) this.learn(p, 'grapple');
-        if (i === 5 || i === 7 || i === 12 || i === 'chest_stern2' || i === 'chest_cave') this.giveRelic();
+        if (i === 5 || i === 7 || i === 12 || i === 'chest_stern2' || i === 'chest_cave' || i === 'chest_bells') this.giveRelic();
         if (i === 'deeps' && (f.deepsFloor ?? 1) % 3 === 0) this.giveRelic(1);
         if (i === 11 && !c.skills.includes('ink')) this.learn(p, 'ink');
         if (i === 'deeps') { for (const q of w.players) { const d = dropLoot(w, 'gear', o.x, o.y + 0.6, tier + 1, null, 2); d.owner = q.pl!.slot + 1; } }
@@ -486,6 +488,13 @@ export class Story {
       case 'divernote': if (!f.note_diver) { f.note_diver = 1; this.note('q_tide', '"What comes up with the tide?"', 'A Lowmark diver\'s slate: "It grows in the suits. It turns to face the lamp. Tell Ansel to STOP."'); w.sfx('story_sting'); w.giveXp(40, p.x, p.y); } break;
       case 'read': this.readObj(o, p); break;
       case 'stormbell': if (this.complete && !f.surge) ui('stormbell'); break;
+      case 'ringbell': {
+        if (o.s === 'bellhook') { if (!f.bell_hook) { f.bell_hook = 1; w.giveXp(60, o.x, o.y); w.sfx('story_sting'); this.note('bells', 'The bell room', 'One hook hangs empty. The rope on it is new, and has never been wet.', true); } w.emit({ t: 'banner', s: 'AN EMPTY HOOK', s2: 'The rope on it is new.' }); break; }
+        w.sfx('bell', o.x, o.y); w.emit({ t: 'bark', id: o.id, s: 'the ' + SHIPS[+o.s.slice(4)][0], x: o.x, y: o.y });
+        for (const q of w.near(o.x, o.y, 13)) if (q.k === K.Enemy && q.alive && q.ai && !q.ai.boss && q.ai.st !== AS.Hidden && !q.ai.alert) { q.ai.alert = 1; q.ai.tgt = p.id; } // a bell carries; what lives down here comes to it
+        if (!f.bells) { f.bells = 1; w.giveXp(80, o.x, o.y); w.sfx('story_sting'); this.note('bells', 'The bell room', 'Under the Candle: every bell they ever took, hung in the dark where the town cannot hear them.'); w.emit({ t: 'banner', s: 'THE BELL ROOM', s2: 'Every bell they ever took.' }); }
+        break;
+      }
       case 'lampspot': f.lampAt = f.lampAt === o.s ? 0 : (o.s as any); w.sfx('equip', o.x, o.y); break;
       case 'end_smash': this.finish(1); break; case 'end_carry': this.finish(2); break; case 'end_sink': this.finish(3); break;
       case 'stairs': { const d = o.data; p.x = d.tx; p.y = d.ty; for (const q of w.players) { q.x = d.tx + (q.pl!.slot % 2) * 0.7; q.y = d.ty + (q.pl!.slot >> 1) * 0.7; q.px = q.x; q.py = q.y; } w.emit({ t: 'fade', a: 0.3 }); w.sfx('door'); break; }
@@ -507,6 +516,11 @@ export class Story {
       w.emit({ t: 'banner', s: 'THE LOG', s2: '"A light where none is charted. Steering for it."' });
       this.say('log', [['The log', '"Light two points off the bow, where none is charted."'], ['The log', '"Steering for it. God keep us."'], ['you', 'She trusted a light. Then the Bloom wore her like a coat.']], () => { if (this.w.zone.id !== 'stern') return; f.stern_flood = this.w.time; this.w.emit({ t: 'banner', s: 'THE HULL LETS GO', s2: 'The sea is coming in. Climb out before the hold fills.' }); this.w.emit({ t: 'shake', a: 1 }); this.w.sfx('break_wood', p.x, p.y); this.w.sfx('tide_turn', p.x, p.y); });
       this.give(() => makeUnique('bell', this.lootTier(3))); w.giveXp(120, p.x, p.y); this.afterLead();
+    } else if (o.s === 'manifest' && !f.read_manifest) {
+      f.read_manifest = 1; w.sfx('story_sting'); w.giveXp(90, p.x, p.y);
+      this.note('q_cargo', 'What she carried', 'The Marigold\'s manifest: seed grain, salt pork, forty casks of lamp oil. Relief for the parish of Lowmark, bought by subscription in the city.', true);
+      w.emit({ t: 'banner', s: 'THE MANIFEST', s2: 'Relief for the parish of Lowmark.' });
+      this.say('manifest', [['The manifest', '"Seed grain. Salt pork. Lamp oil, forty casks."'], ['The manifest', '"Relief for the parish of Lowmark, by public subscription."'], ['you', 'She was coming to feed them.']], undefined, true);
     } else w.emit({ t: 'bark', id: p.id, s: '...', x: p.x, y: p.y });
     o.data.use = '';
   }

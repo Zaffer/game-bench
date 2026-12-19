@@ -278,9 +278,9 @@ export class View {
         case K.Proj: this.drawProj(e, ix, iy, iz); break;
         case K.Area: this.drawArea(w, e, ix, iy, dt); break;
       }
-      if (e.k === K.Player && ri < 4) { // reveal holes behind big props
+      if ((e.k === K.Player || (e.k === K.Enemy && e.alive && ri < 3 && (e.ai?.boss || e.data?.reeve || (e.ai?.elite && e.ai.alert > 0)))) && ri < 4) { // reveal holes behind big props: the crew, and whatever they must read
         const sx = projX(ix, iy) - r.camIX, sy = projY(ix, iy, 0.9) - r.camIY;
-        r.reveal[ri * 4] = sx; r.reveal[ri * 4 + 1] = r.fbh - sy; r.reveal[ri * 4 + 2] = 26; r.reveal[ri * 4 + 3] = ix + iy; ri++;
+        r.reveal[ri * 4] = sx; r.reveal[ri * 4 + 1] = r.fbh - sy; r.reveal[ri * 4 + 2] = e.ai?.boss ? 40 : 26; r.reveal[ri * 4 + 3] = ix + iy; ri++;
       }
     }
     // ---- lighthouse beam (overworld, when dark)

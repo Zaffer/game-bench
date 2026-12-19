@@ -350,6 +350,8 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
             const tier = pl.char.gear.weapon;
             spawnProj(w, e, e.x + pl.atkDirX * 0.7, e.y + pl.atkDirY * 0.7, pl.atkDirX, pl.atkDirY, { speed: 26, dmg: st.dmg * m.dmg * st.dmgMul * pl.charge, poise: m.poise * st.poiseMul, kb: m.kb, pierce: m.pierce ?? 0, model: 'bolt', range: m.range, crit: st.crit, critMul: st.critMul, ricochet: st.flags.sealawyer ? 2 : 0, heavy: hv });
             void tier;
+            // point-blank: the muzzle blast throws back whatever is crowding the gun
+            for (const t of w.near(e.x, e.y, 2.9).slice()) { if (t.k !== K.Enemy || !t.alive || !w.hostile(e, t) || (t.ai && t.ai.st === AS.Hidden)) continue; const tx = t.x - e.x, ty = t.y - e.y, d = Math.hypot(tx, ty) || 1; if (d > 2.2 + t.r || (tx * pl.atkDirX + ty * pl.atkDirY) / d < 0.35) continue; w.damage(e, t, { dmg: st.dmg * st.dmgMul * 0.3 * pl.charge, poise: (hv ? 55 : 22) * st.poiseMul, kb: hv ? 8.5 : 5.5, dx: tx / d, dy: ty / d, crit: false, kind: 'slam', hitstop: 0.04 }); }
           }
           if (m.shape === 'throw') spawnProj(w, e, e.x + pl.atkDirX * 0.6, e.y + pl.atkDirY * 0.6, pl.atkDirX, pl.atkDirY, { speed: 19, dmg: st.dmg * m.dmg * st.dmgMul * pl.charge, poise: m.poise * st.poiseMul, kb: m.kb, pierce: m.pierce ?? 0, model: 'axe', range: m.range, crit: st.crit, critMul: st.critMul, ricochet: st.flags.mutineer ? 2 : 0, heavy: true });
           if (m.shape === 'circle') { w.emit({ t: 'slam', x: e.x + pl.atkDirX * m.range, y: e.y + pl.atkDirY * m.range, a: m.width }); }
