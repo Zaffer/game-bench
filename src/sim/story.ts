@@ -389,6 +389,7 @@ export class Story {
         if (!c.pet) { this.bark(n, 'They like you! Pick one. Be nice.'); ui('petpick'); } else { if (!c.skills.includes('net')) { this.learn(p, 'net'); this.bark(n, 'Dad\'s net. He doesn\'t need it now.'); } ui('pet'); }
         break;
       case 'ansel':
+        if (f.bells && !f.told_bells && f.lead_candle && !(f.long_ebb && !f.has_lamp)) { f.told_bells = 1; this.say('bells_a', [['you', 'The bells, under your floor.'], ['ansel', 'I could not melt them. I could not ring them. So I hung them.'], ['ansel', f.bell_hook ? 'The empty hook is the Marigold\'s. I put it up the night you struck.' : 'There is a hook down there with nothing on it yet. I put it up the night you struck.']], undefined, true); break; }
         if (f.long_ebb && !f.has_lamp) {
           if (w.cine > 0) break;
           if (f.reeve_called && (this.sceneCb.ebb || w.ents.some((e) => e.def === 'duelist' && e.alive))) { this.bark(n, 'I cannot. You must.', 3); break; }

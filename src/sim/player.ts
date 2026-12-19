@@ -164,7 +164,7 @@ function startDodge(w: World, e: Ent) {
   if (l < 0.2) { dx = -Math.cos(e.face); dy = -Math.sin(e.face); } else { dx /= l; dy /= l; }
   pl.atkDirX = dx; pl.atkDirY = dy; if (l >= 0.2) e.face = Math.atan2(dy, dx);
   setPS(e, PS.Dodge); pl.move = null; pl.hitIds.length = 0;
-  if (!(pl.buffs.pdCd > 0)) for (const o of w.near(e.x, e.y, 6.5)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.8; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 14); e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
+  if (!(pl.buffs.pdCd > 0)) for (const o of w.near(e.x, e.y, 6.5)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike) || Math.hypot(o.x - e.x, o.y - e.y) - o.r > (o.ai.boss ? 6.5 : 4.8)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.8; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 14); e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
   e.invuln = Math.max(e.invuln, 0.25 * st.iframes);
   w.sfx('dodge', e.x, e.y); w.emit({ t: 'dust', x: e.x, y: e.y, a: 4 });
   if (st.flags.ghost) spawnArea(w, 'decoy', e.x, e.y, 0.6, 1.6, e);
