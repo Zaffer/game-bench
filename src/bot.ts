@@ -280,7 +280,7 @@ export class Bot {
       case 'buy': return A.buy(w, e, a[0]);
       case 'upgrade': { const it = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag].find((x) => x && x.id === a[0]) ?? c.gear.weapon; return A.upgrade(w, e, it!); }
       case 'cook': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish'); case 'scrap': return A.petSpar(w, e);
-      case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': return A.ferryTo(w, e, a[0]);
+      case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': { if (!w.story.beacons[a[0]]) return { error: 'that beacon is not lit yet: walk there and light it first', lit: Object.keys(w.story.beacons).filter((k) => w.story.beacons[k]) }; if (w.zone.id !== 'overworld' || w.flags.surge) return { error: 'the ferry only runs from the flats, and not during a surge' }; return A.ferryTo(w, e, a[0]); }
       case 'stormbell': return A.stormBell(w, e, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
       case 'close': if (typeof window !== 'undefined' && (window as any).__cardsClose) (window as any).__cardsClose(); g.ui.close(true); return this.state();
     }
