@@ -237,10 +237,12 @@ export const SKILL: Record<string, SkillDef> = {}; SKILLS.forEach((s) => (SKILL[
 export const MATS: Record<string, string> = { chitin: 'Chitin', feather: 'Gull feather', pearl: 'Pearl', glim: 'Glim', timber: 'Timber', iron: 'Iron scrap', oil: 'Lamp oil', fish: 'Fish', kale: 'Sea-kale', spud: 'Marsh potato', berry: 'Lantern-berry', gland: 'Eel gland' };
 
 export const MEALS: Record<string, { name: string; text: string; need: Record<string, number> }> = {
-  chowder: { name: 'Chowder', text: '+30 health until next rest.', need: { fish: 2, spud: 1 } },
-  kalepie: { name: 'Kale Pie', text: '+25% stamina recovery until next rest.', need: { kale: 2, fish: 1 } },
-  glimjam: { name: 'Glim Jam', text: '+10% damage and a wider lantern until next rest.', need: { berry: 2 } },
-  grill: { name: 'Grilled Catch', text: '+12 health until next rest.', need: { fish: 1 } },
+  chowder: { name: 'Chowder', text: '+30 health.', need: { fish: 2, spud: 1 } },
+  kalepie: { name: 'Kale Pie', text: '+25% stamina recovery.', need: { kale: 2, fish: 1 } },
+  glimjam: { name: 'Glim Jam', text: '+10% damage and a wider lantern.', need: { berry: 2 } },
+  grill: { name: 'Grilled Catch', text: '+12 health.', need: { fish: 1 } },
+  eelstew: { name: 'Eel Stew', text: 'Your blows on wet foes shock them. Rain is your friend.', need: { gland: 1, spud: 1, fish: 1 } },
+  pearlbroth: { name: 'Pearl Broth', text: 'One more flask charge, and each heals a quarter more.', need: { pearl: 1, kale: 1, fish: 1 } },
 };
 
 // ------------------------------------------------------------------ characters
@@ -292,7 +294,7 @@ export function computeStats(c: Char): Stats {
     }
   }
   if (s.flags.gullfeather) s.rollCost *= 0.5;
-  if (c.meal === 'chowder') s.maxHp += 30; if (c.meal === 'grill') s.maxHp += 12; if (c.meal === 'kalepie') s.stamRegen += 0.25; if (c.meal === 'glimjam') { s.dmgMul += 0.1; s.light += 2; }
+  if (c.meal === 'eelstew') { s.flags.storm = 1; s.wet += 0.1; } if (c.meal === 'pearlbroth') { s.flaskMax += 1; s.flaskHeal *= 1.25; } if (c.meal === 'chowder') s.maxHp += 30; if (c.meal === 'grill') s.maxHp += 12; if (c.meal === 'kalepie') s.stamRegen += 0.25; if (c.meal === 'glimjam') { s.dmgMul += 0.1; s.light += 2; }
   s.armor = Math.min(0.7, s.armor); s.cdr = Math.min(0.5, s.cdr); s.crit = Math.min(0.75, s.crit);
   s.maxHp = Math.round(s.maxHp);
   return s;

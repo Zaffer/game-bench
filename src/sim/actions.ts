@@ -202,7 +202,7 @@ export const DEEDS: { id: string; text: string; brass: number; relic?: boolean; 
   { id: 'odd', text: 'Lay the Marigold\'s cook to rest', brass: 30, ok: (x) => !!x.w.flags.odd_buried },
   { id: 'beacons', text: 'Light every beacon on the flats', brass: 60, ok: (x) => Object.values(x.w.story.beacons).filter(Boolean).length >= 6 },
   { id: 'harvest', text: 'Bring in a harvest', brass: 30, ok: (x) => (x.w.flags.harvests ?? 0) >= 1 },
-  { id: 'feast', text: 'Cook all four meals', brass: 60, ok: (x) => anyC(x, (c) => Object.keys(c.cooked ?? {}).length >= 4) },
+  { id: 'feast', text: 'Cook four different meals', brass: 60, ok: (x) => anyC(x, (c) => Object.keys(c.cooked ?? {}).length >= 4) },
   { id: 'mender', text: 'Walk the Net-Mender home', brass: 60, ok: (x) => !!x.w.flags.mender_done },
   { id: 'bell', text: 'Hang a bell in the chapel', brass: 60, ok: (x) => !!x.w.flags.chapel_bell },
   { id: 'catch', text: 'Land six kinds of catch', brass: 60, ok: (x) => anyC(x, (c) => Object.keys(c.catches ?? {}).length >= 6) },
