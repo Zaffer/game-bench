@@ -573,6 +573,7 @@ function brainLamp(w: World, e: Ent, dt: number) {
     onWind: (w2, e2) => { w2.emit({ t: 'flashwarn', id: e2.id, x: e2.x, y: e2.y, a: 1.0 }); w2.sfx('lure_hum', e2.x, e2.y); },
     onStrike: (w2, e2) => {
       w2.emit({ t: 'flashbang', x: e2.x, y: e2.y }); w2.sfx('flare', e2.x, e2.y);
+      for (const o of w2.near(e2.x, e2.y, 8)) if (o !== e2 && o.alive && o.k === K.Enemy && o.team === e2.team && o.ai && !o.ai.boss && (o.ai.st === AS.Chase || o.ai.st === AS.Circle)) { o.ai.atkCd = Math.min(o.ai.atkCd, 0.15); o.ai.t3 = 2.5; }
       for (const p of w2.players) { if (!p.alive || Math.hypot(p.x - e2.x, p.y - e2.y) > 7.5 || p.invuln > 0) continue;
         const facing = Math.abs(angDiff(p.face, Math.atan2(e2.y - p.y, e2.x - p.x))) < 1.4;
         if (p.pl!.ps === PS.Block || !facing) continue; // look away or raise your guard
