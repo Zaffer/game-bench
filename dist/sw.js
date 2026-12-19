@@ -1,5 +1,5 @@
 // WRECKLIGHT service worker — cache-first with a versioned cache. Only touches caches prefixed "wrecklight:".
-const VERSION = '42f8587320';
+const VERSION = '406cd9a8e6';
 const CACHE = 'wrecklight:static:' + VERSION;
 const FILES = ["./","./atlas0.png","./atlas1.png","./atlas2.png","./atlas3.png","./fonts/pixelify-400.woff2","./fonts/pixelify-700.woff2","./fonts/silkscreen-400.woff2","./game.css","./game.js","./game.json","./icon-192.png","./icon-512.png","./icon-maskable.png","./index.html","./manifest.webmanifest"];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });

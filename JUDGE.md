@@ -113,3 +113,24 @@ Bugs: API close for card table FIXED; debug.time names FIXED; stale prompt after
 Major: agent API hangs while a menu is open — FIXED (blockedTick, before the report landed); finds reappear after reload — FIXED (taken list saved per day).
 Minor/polish fixed 22:57: scrap forfeits when the owner walks off; no pet level-up heal mid-bout; stamina floor −10 on guard break; interact beats a held strike; rest prompt no longer outranks a person beside it; chart fills the panel, YOU label dropped; deed progress counts; AGENTS.md says 40 % health after the flood.
 Not bugs: debug bot companion leads the party out of the flooding hold (it follows the objective); rack offer is skipped for bot devices by design; phantom controller unconfirmed (pads need a button press to join).
+
+## Round 5 — opus, snapshot 22:50 build (scratchpad/judge5/REPORT.md) — **67.5 / 100**
+Scores: feel 7, combat 5, AI 6, progression 6, story 8, visuals 8, audio 5 (unheard), co-op 6, side 7, platform 8, stability 8. (Same judge model as round 4: 65.4 → 67.5; story and visuals up, combat down after a proper mash test.)
+Note from the judge: this machine has a physical Xbox controller attached that something keeps moving; headless Chrome sees it (explains the "phantom" second player in QA 3 and in my own captures).
+Ranked problems → status (23:40):
+1. Attack-mashing dominant — FIXED: common enemies now sit two levels under the saltiest sailor (were 1–4 against player 4–11), a third attacker is allowed from level 7, enemies steel after one interruption. tools/test/mash.ts: mash dies 2/4 at L5, 3/4 at L8, 4/4 at L11; roll-on-tell wins 11/12 losing 25–50 %.
+2. Enemy level lags — FIXED (same change; bosses keep story levels)
+3. Passive enemies / next room idle — PARTLY (third token; Deeps sight ×1.6)
+4. Any menu freezes couch co-op — FIXED 23:05 (side panels, world runs; system menus still pause)
+5. Agent stall in the Deeps — FIXED (objective walks to remaining enemies, takes the chest, descends twice, climbs out)
+6. No wall-sliding — NOT REPRODUCED (collision already slides; the judge noted it may have been a concave pocket in the hull footprint)
+7. Level-up prompts stack/interrupt — FIXED (never with the card table or epilogue up, never with an enemy within 15 units; side panel in co-op)
+8. Huge damage numbers — FIXED (crit scale 2 → 1.5)
+9. Thin ending payoff — exists since 21:55 (morning-after scene) but agent mode skips scenes; now also an extra epilogue line from the ship event
+10. Short story — PARTLY (optional "A Sail" event, town reaction scenes)
+11. Phone portrait refused — by design (rotate prompt)
+12. Toast clipping — not reproduced in CSS (slide-in animation)
+13. Dark caves — FIXED (cave ambient raised)
+14. Late joiner a level behind with a basic weapon — FIXED (same level, crew tier, one temper below the host's)
+15. Cluttered opening — FIXED (no finds within 17 units of the wreck)
+Bugs: debug.give overshoot FIXED; ending title now in state(); reload mid-boss heals (left).

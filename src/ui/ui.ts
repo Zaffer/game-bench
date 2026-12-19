@@ -101,7 +101,7 @@ export class UI {
     if (w.cine > 0 || this.sceneQ.length) this.knackHold = Math.max(this.knackHold, 7);
     // someone else in the crew moved the scene on: do not sit in letterbox while the world runs
     if (this.cineOn && this.sceneQ.length) { this.sceneAge += dt; if (this.sceneAge > 1.2 && !(w.cine > 0)) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.setCine(false); } } else this.sceneAge = 0;
-    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive() && !w.ents.some((o) => o.data?.spar)) { this.open('knack', l.slot); break; } }
+    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive() && !(g as any).cardsOpen && !w.ents.some((o) => o.data?.spar) && !w.near(l.ent.x, l.ent.y, 15).some((o) => o.k === K.Enemy && o.alive && o.team !== 0 && !!o.ai && o.ai.st !== AS.Hidden)) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
   private updHud(hd: HudEls, l: Local) {
@@ -215,7 +215,7 @@ export class UI {
     if (this.sceneT > ln.text.length / 55 + 1.5 + ln.text.length * 0.032) this.sceneNext();
   }
   private nearLocal(ev: Ev, r: number) { if (ev.x === undefined || ev.y === undefined) return true; return this.g.locals.some((l) => Math.hypot(l.ent.x - ev.x!, l.ent.y - ev.y!) < r); }
-  banner(a: string, b: string) { const el = h('div.banner', null, h('div.b1', null, a), h('div.b2', null, b)); for (const o of Array.from(this.overlay.querySelectorAll('.banner,.bossmsg'))) o.remove(); this.overlay.append(this.autoRemove(el, 3600)); }
+  banner(a: string, b: string) { if (this.epiOpen && !this.introEnd) return; const el = h('div.banner', null, h('div.b1', null, a), h('div.b2', null, b)); for (const o of Array.from(this.overlay.querySelectorAll('.banner,.bossmsg'))) o.remove(); this.overlay.append(this.autoRemove(el, 3600)); }
   toast(html: string) { const el = h('div.toast', { html }); this.toasts.append(this.autoRemove(el, 3200)); while (this.toasts.children.length > 6) this.toasts.firstChild!.remove(); }
   hint(html: string) { if (this.hintQ.length < 4) this.hintQ.push(html); }
 

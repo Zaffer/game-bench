@@ -110,9 +110,9 @@ export class Story {
   onPlayerJoin(p: Ent) { if (p.pl!.char.pet) spawnPet(this.w, p); this.restoreLost(p); if (this.stage !== 'wake' && p.pl!.char.level === 1 && this.w.players.length > 1) this.catchUp(p); }
   private catchUp(p: Ent) { // late joiners get a kit near the host's level
     const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
-    c.level = Math.max(1, hc.level - 1); c.pendingKnacks = 0; for (let i = 0; i < Math.floor(c.level / 2) - 1; i++) { const pick = draftKnacks(this.w.rng, c)[0]; if (pick) c.knacks.push(pick); } if (c.level >= 2) c.pendingKnacks = 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
+    c.level = Math.max(1, hc.level); c.pendingKnacks = 0; for (let i = 0; i < Math.floor(c.level / 2) - 1; i++) { const pick = draftKnacks(this.w.rng, c)[0]; if (pick) c.knacks.push(pick); } if (c.level >= 2) c.pendingKnacks = 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
     const ht = Math.max(1, hc.gear.weapon.tier);
-    c.gear.weapon = makeWeapon('cutlass', ht, 1);
+    c.gear.weapon = makeWeapon('cutlass', ht, 1); c.gear.weapon.ups = Math.max(0, (hc.gear.weapon.ups ?? 0) - 1);
     // a newcomer is kitted out like one of the crew: coat, hat, a share of brass, then their own pick from Tally's rack
     if (!c.gear.coat) c.gear.coat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'coat', minRar: 1 });
     if (!c.gear.hat && hc.gear.hat) c.gear.hat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'hat', minRar: 1 });
@@ -583,7 +583,7 @@ export class Story {
     const kinds: string[] = []; for (let i = 0; i < 40; i++) kinds.push(i % 10 === 3 && (w.flags.boards ?? 0) < SHIPS.length ? 'board' : i % 13 === 6 ? 'bottle' : i % 13 === 11 ? 'net' : 'dig');
     kinds.forEach((kind, i) => {
       let ok = false, x = 0, y = 0;
-      for (let k = 0; k < 50 && !ok; k++) { x = rng.range(10, z.w - 10); y = rng.range(10, z.h - 10); const e = z.eAt(x, y); const t = z.tAt(x, y); ok = e > 0.13 && e < 0.85 && (t === T.SAND || t === T.MUD || t === T.SHINGLE) && z.free(x, y, 0.9) && Math.hypot(x - town.x, y - town.y) > 15 && !pts.some((q) => Math.hypot(q[0] - x, q[1] - y) < 6.5); }
+      for (let k = 0; k < 50 && !ok; k++) { x = rng.range(10, z.w - 10); y = rng.range(10, z.h - 10); const e = z.eAt(x, y); const t = z.tAt(x, y); ok = e > 0.13 && e < 0.85 && (t === T.SAND || t === T.MUD || t === T.SHINGLE) && z.free(x, y, 0.9) && Math.hypot(x - town.x, y - town.y) > 15 && Math.hypot(x - POI.wreck[0], y - POI.wreck[1]) > 17 && !pts.some((q) => Math.hypot(q[0] - x, q[1] - y) < 6.5); }
       if (!ok) return; pts.push([x, y]);
       if (this.taken.has('find' + i)) return;
       spawnObj(w, 'find', x, y, { model: FIND_MODEL[kind], use: kind, hold: FIND_HOLD[kind], r: 0.55, tag: 'find' + i, data: { find: 1, fm: FIND_MODEL[kind] } });

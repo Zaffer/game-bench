@@ -156,7 +156,8 @@ function acquire(w: World, e: Ent, def: EnemyDef, dt: number) {
   const cur = w.get(ai.tgt);
   if (cur && (!cur.alive || (cur.pl && (cur.pl.ps === PS.Down || cur.pl.ps === PS.Washed)))) ai.tgt = 0;
   let best: Ent | null = null, bs = 1e9;
-  const range = ai.st === AS.Idle || ai.st === AS.Wander ? def.sight : def.sight * 1.5;
+  const sightK = w.zone.id === 'deeps' ? 1.6 : 1; // nothing down there stands and watches you from across the cave
+  const range = (ai.st === AS.Idle || ai.st === AS.Wander ? def.sight : def.sight * 1.5) * sightK;
   for (const p of w.players) {
     if (!p.alive || p.pl!.ps === PS.Down || p.pl!.ps === PS.Washed) continue;
     const sneak = p.pl!.walkT > 0 && (ai.st === AS.Idle || ai.st === AS.Wander) ? 0.55 : 1;
@@ -192,7 +193,7 @@ function alertGroup(w: World, e: Ent, tgt: Ent) {
 }
 export function setSt(e: Ent, st: AS) { const ai = e.ai!; ai.st = st; ai.stT = 0; }
 
-function tokenCap(w: World) { return 2 + (w.players.length > 1 ? 1 : 0) + (w.players.length > 2 ? 1 : 0); }
+function tokenCap(w: World) { let top = 1; for (const p of w.players) top = Math.max(top, p.pl!.char.level); return 2 + (w.players.length > 1 ? 1 : 0) + (w.players.length > 2 ? 1 : 0) + (top >= 7 ? 1 : 0); }
 function takeToken(w: World, e: Ent, def: EnemyDef, tgtId: number) {
   const ai = e.ai!; if (ai.token) return true;
   const used = w.tokens.get(tgtId) ?? 0;

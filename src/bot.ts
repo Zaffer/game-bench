@@ -173,6 +173,14 @@ export class Brain {
     const E = (m: { x: number; y: number }): Goal => ({ x: m.x + 0.8, y: m.y + 0.8, zone: 'overworld', use: false, r: 0.7 });
     const at = (m: { x: number; y: number }) => Math.hypot(e.x - m.x, e.y - m.y) < 2.6;
     const seen = (k: string) => this.visited[k]; const mark = (k: string) => { this.visited[k] = 1; };
+    // the Deeps: walk to whatever still moves on this fathom; when it is quiet take the chest, go down two fathoms, then climb out
+    if (w.zone.id === 'deeps') {
+      let best: Ent | null = null, bd = 1e9; for (const o of w.ents) if (o.k === K.Enemy && o.alive && o.team !== 0) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
+      if (best) return G(best.x, best.y, false, 'deeps', 2.2);
+      const chest = w.ents.find((o) => o.k === K.Obj && o.data?.use === 'chest'); if (chest) return G(chest.x, chest.y + 0.9, true, 'deeps', 1.2);
+      const want = (f.deepsFloor ?? 1) < 3 ? 'descend' : 'surface'; const ex = w.ents.filter((o) => o.k === K.Obj && o.data?.use === want).sort((a, b2) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b2.x - e.x, b2.y - e.y))[0];
+      if (ex) return G(ex.x, ex.y + 0.8, true, 'deeps', 1.3);
+    }
     // tide safety on the flats: when the flood is coming and we are far out, go rest
     if (w.zone.id === 'overworld' && !w.timeFrozen && (w.phase() > 0.47 && w.phase() < 0.9) && e.x > 62 && st.stage !== 'strand' && st.stage !== 'surge' && !f.surge) {
       let best: Goal | null = null, bd = 1e9; for (const k of Object.keys(st.beacons)) { if (!st.beacons[k]) continue; const m = w.zone.markers[k]; if (!m) continue; const d = Math.hypot(m.x - e.x, m.y - e.y); if (d < bd) { bd = d; best = G(k === 'beacon0' ? ow.bed.x : m.x - 2.9, k === 'beacon0' ? ow.bed.y - 0.4 : m.y - 0.1, true, 'overworld', 1.3); } }
@@ -288,7 +296,7 @@ export class Bot {
   }
   state() {
     const g = this.g, w: World = g.world; const l = g.locals[0]; const e: Ent | undefined = l?.ent;
-    const out: any = { lastScene: this.lastScene, scenePlaying: w.cine > 0, weather: { rain: +w.rain.toFixed(2), fog: +w.fog.toFixed(2) }, deeds: w.flags.town_intro ? A.deedState(w).map((d) => ({ id: d.id, text: d.text, done: d.done, paid: d.paid })) : [], mode: g.state, storyComplete: !!w.story.complete, ending: w.story.ending || null, stage: w.story.stage, zone: w.zone.id, zoneName: w.zone.name, day: w.day, tide: +w.tide.toFixed(2), tidePhase: w.timeFrozen ? 'held' : w.phase() < 0.5 ? 'ebb (flats are dry)' : w.phase() < 0.62 ? 'rising' : w.phase() < 0.9 ? 'flood (flats are under water)' : 'falling', secondsToTurn: w.timeFrozen ? null : Math.round(((w.phase() < 0.5 ? 0.5 : w.phase() < 0.9 ? 0.9 : 1.5) - w.phase()) * 840), objectives: w.story.objective(), paused: !!g.agentPause, menuOpen: g.ui?.menu?.name ?? null };
+    const out: any = { endingNumber: w.flags.ending ?? 0, endingTitle: ['', 'The True Light', 'The Wreckers', 'The Deep Keeps It'][w.flags.ending ?? 0] ?? '', lastScene: this.lastScene, scenePlaying: w.cine > 0, weather: { rain: +w.rain.toFixed(2), fog: +w.fog.toFixed(2) }, deeds: w.flags.town_intro ? A.deedState(w).map((d) => ({ id: d.id, text: d.text, done: d.done, paid: d.paid })) : [], mode: g.state, storyComplete: !!w.story.complete, ending: w.story.ending || null, stage: w.story.stage, zone: w.zone.id, zoneName: w.zone.name, day: w.day, tide: +w.tide.toFixed(2), tidePhase: w.timeFrozen ? 'held' : w.phase() < 0.5 ? 'ebb (flats are dry)' : w.phase() < 0.62 ? 'rising' : w.phase() < 0.9 ? 'flood (flats are under water)' : 'falling', secondsToTurn: w.timeFrozen ? null : Math.round(((w.phase() < 0.5 ? 0.5 : w.phase() < 0.9 ? 0.9 : 1.5) - w.phase()) * 840), objectives: w.story.objective(), paused: !!g.agentPause, menuOpen: g.ui?.menu?.name ?? null };
     if (e) {
       const pl = e.pl!, c = pl.char;
       out.player = { fish: pl.fish ? { st: pl.fish.st, run: !!pl.fish.run, tens: +(pl.fish.tens ?? 0).toFixed(2), prog: +(pl.fish.prog ?? 0).toFixed(2), got: pl.fish.got } : null, x: +e.x.toFixed(1), y: +e.y.toFixed(1), hp: Math.ceil(e.hp), maxHp: e.maxHp, stamina: Math.round(pl.stam), flask: pl.flask, level: c.level, xp: c.xp, brass: c.brass, state: ['free', 'attacking', 'charging', 'rolling', 'blocking', 'stunned', 'DOWN', 'casting', 'channeling', 'fishing', 'down (washing ashore)', 'sitting'][pl.ps], prompt: pl.prompt || null, weapon: c.gear.weapon.name + ' (' + c.gear.weapon.wc + ')', skills: c.slots.map((s, i2) => (s ? { slot: i2 + 1, name: SKILL[s].name, ready: pl.cds[i2] <= 0 } : null)), knackOffer: c.offer, haul: c.haul.length, depth: +pl.depth.toFixed(2), bag: c.bag.map((it) => ({ id: it.id, name: it.name, slot: it.slot, rarity: it.rar, tier: it.tier })), mats: c.mats, pet: c.pet?.name ?? null };

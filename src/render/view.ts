@@ -101,8 +101,8 @@ export class View {
         const amt = Math.round(ev.a ?? 0); const dot = ev.s === 'fire' || ev.s === 'poison';
         if (amt > 0) { // one running number per target rather than a pile of them
           const key = (ev.id ?? 0) * 4 + (dot ? (ev.s === 'fire' ? 1 : 2) : 0); const old = this.floaters.find((f) => (f as any).key === key && f.t < (dot ? 0.5 : 0.28));
-          if (old) { (old as any).val += amt; (old as any).crit ||= crit; old.text = String((old as any).val) + ((old as any).crit ? '!' : ''); old.t = Math.min(old.t, 0.1); if (crit) { old.scale = 2; old.col = isP ? C.red : C.gold; old.life = 1; } }
-          else { this.float(x + (Math.random() - 0.5) * 0.7, y, dot ? z : z + 0.3 + Math.random() * 0.25, String(amt) + (crit ? '!' : ''), dot ? (ev.s === 'fire' ? C.fire : C.poison) : isP ? C.red : crit ? C.gold : C.white, crit ? 2 : 1, dot ? 0.6 : crit ? 1.0 : 0.75); const f = this.floaters[this.floaters.length - 1] as any; if (f) { f.key = key; f.val = amt; f.crit = crit; } }
+          if (old) { (old as any).val += amt; (old as any).crit ||= crit; old.text = String((old as any).val) + ((old as any).crit ? '!' : ''); old.t = Math.min(old.t, 0.1); if (crit) { old.scale = 1.5; old.col = isP ? C.red : C.gold; old.life = 1; } }
+          else { this.float(x + (Math.random() - 0.5) * 0.7, y, dot ? z : z + 0.3 + Math.random() * 0.25, String(amt) + (crit ? '!' : ''), dot ? (ev.s === 'fire' ? C.fire : C.poison) : isP ? C.red : crit ? C.gold : C.white, crit ? 1.5 : 1, dot ? 0.6 : crit ? 1.0 : 0.75); const f = this.floaters[this.floaters.length - 1] as any; if (f) { f.key = key; f.val = amt; f.crit = crit; } }
         }
         if (dot) break;
         const nx = ev.o?.nx ?? 0, ny = ev.o?.ny ?? 0;
