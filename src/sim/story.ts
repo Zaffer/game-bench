@@ -550,7 +550,7 @@ export class Story {
     const w = this.w, f = w.flags; const SAIL_SECS = 104;
     if (f.sail === 3 && f.sail_crew !== 2 && (w.tick % 60) === 2) this.petrelCrew();
     if (!f.sail) {
-      const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.44 || p > 0.5) return;
+      const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.44 || p > 0.6) return;
       f.sail = 1; f.sail_t0 = w.time; f.sail_day = w.day; const s = this.sailShip(); if (s) this.beat(s, 2.8);
       w.sfx('story_sting'); w.emit({ t: 'banner', s: 'A SAIL', s2: 'Hale has lit the Candle early. She is steering for it.' });
       w.emit({ t: 'hint', s: 'A fire where the chart shows none would turn her. <span class="gold">Feed any lit beacon on the flats</span> before the sea closes in, and the town will know who did it. Or stay behind the wall.' });
@@ -765,7 +765,8 @@ export class Story {
     { const w = this.w, f = w.flags, z = w.zone;
       if (z.id === 'stern') {
         if (f.stern_flood) {
-          const t = w.time - f.stern_flood; z.sea = Math.min(3.2, 2.3 + t * 0.011);
+          const t = w.time - f.stern_flood; z.sea = Math.min(3.2, 2.33 + t * 0.011);
+          if (t < 6 && (w.tick % 9) === 0) for (const p of w.players) w.emit({ t: 'ripple', x: p.x + w.rng.range(-3, 3), y: p.y + w.rng.range(-3, 3) });
           if ((w.tick % 200) === 0) { w.emit({ t: 'shake', a: 0.3 }); w.sfx('break_wood', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); }
           if ((w.tick % 300) === 150 && t > 6 && w.ents.filter((o) => o.alive && o.data?.floodAdd).length < 3) { const p = w.rng.pick(w.players); for (let k = 0; k < 12; k++) { const an = w.rng.range(0, 6.283), r = w.rng.range(5, 8); const x = p.x + Math.cos(an) * r, y = p.y + Math.sin(an) * r; if (z.tAt(x, y) !== 0 && z.free(x, y, 0.8) && w.depthAt(x, y) > 0.15) { const j = w.spawnEnemy('jelly', x, y, { lvl: Math.max(1, p.pl!.char.level - 1), tag: 'add' }); j.data.floodAdd = 1; j.ai!.alert = 1; w.emit({ t: 'ripple', x, y }); break; } } }
         } else z.sea = -10;

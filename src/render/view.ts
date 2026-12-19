@@ -111,7 +111,7 @@ export class View {
         const col = isP ? C.blood : ev.s2 === 'scuttler' || ev.s2 === 'urchin' || ev.s2 === 'hullback' ? C.shell : ev.s2 === 'jelly' || ev.s2?.startsWith('ut_') || ev.s2 === 'undertow' ? C.glim : ev.s2 === 'box' || ev.s2 === 'barrel' ? C.wood : C.blood;
         for (let i = 0; i < (crit ? 12 : 6); i++) this.part(x, y, z, nx * 4 + (Math.random() - 0.5) * 4, ny * 4 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, 0.35 + Math.random() * 0.3, col, crit ? 2 : 1, 14);
         this.burst(x, y, z, crit ? 6 : 3, C.spark, 5, 2, 0.18, 1, 0, 1);
-        this.addFx('hitflash', x, y, 0.1, z, crit ? 14 : 9, 0, C.white);
+        if (!isP) this.addFx('hitflash', x, y, 0.08, z, crit ? 9 : 6, 0, C.white);
         if (ev.s === 'shock') this.burst(x, y, z, 8, C.shock, 5, 3, 0.25, 1, 0, 1);
         break;
       }
@@ -246,7 +246,7 @@ export class View {
     const kx = clamp(this.kickX, -6, 6) * this.shakeScale, ky = clamp(this.kickY, -4, 4) * this.shakeScale;
     r.begin(this.cam.x - r.vw / 2 + this.shakeDX + kx, this.cam.y - r.vh / 2 + this.shakeDY + ky);
     // couch co-op leash in world-pixel space
-    if (local.length > 1) w.leash = { x0: this.cam.x - r.vw / 2 + 18, x1: this.cam.x + r.vw / 2 - 18, y0: this.cam.y - r.vh / 2 + 34, y1: this.cam.y + r.vh / 2 - 14 }; else w.leash = null;
+    if (local.length > 1) w.leash = { x0: this.cam.x - r.vw / 2 + 30, x1: this.cam.x + r.vw / 2 - 30, y0: this.cam.y - r.vh / 2 + 58, y1: this.cam.y + r.vh / 2 - 22 }; else w.leash = null;
     const day = this.introScene ? 0.02 : z.interior ? 0 : daylight(w.phase());
     const dark = z.interior ? 1 : 1 - day;
     // ---- props

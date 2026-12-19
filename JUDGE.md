@@ -134,3 +134,22 @@ Ranked problems → status (23:40):
 14. Late joiner a level behind with a basic weapon — FIXED (same level, crew tier, one temper below the host's)
 15. Cluttered opening — FIXED (no finds within 17 units of the wreck)
 Bugs: debug.give overshoot FIXED; ending title now in state(); reload mid-boss heals (left).
+
+## Round 6 — opus, snapshot 23:26 build (scratchpad/judge6/REPORT.md) — **67.8 / 100**
+Scores: feel 7, combat 6, AI 6, progression 6, story 7.5, visuals 7.5, audio 5 (unheard), co-op 6.5, side 6.5, platform 8, stability 8. (Same judge model: 65.4 → 67.5 → 67.8.)
+Ranked problems → status (00:10 Dec 19):
+1. Mashing still wins in its measurements (first night at Salt 2 by design; pack of 6 at Salt 6 cost 249 HP + 2 flasks either way) — PARTLY: tools/test/mash.ts shows mash losing to roll-on-tell at L5/8/11; elite traits and reward words (PARRY!/RIPOSTE!) added after its snapshot
+2. Boss HP "sponges" (Captain 3430 at Salt 4 for its crude bot; earlier judges said bosses die too fast) — LEFT (built-in bot: 30–60 s)
+3. Readability (white flash blobs, numbers on the player, level-up banner mid-screen) — FIXED: no flash blob on players, smaller on enemies; level-up is a toast
+4. Knack modal pops up mid-travel — FIXED: only after standing still 2 s with no enemy within 15 units
+5. "A Sail" never fired for it (debug.time('dusk') jumped past the window) — FIXED: window 0.44–0.60, 'dusk' = 0.5, debug.sail(), state().sail
+6. Stern flood not visible at first — FIXED: flatter decks so the cabin is wet within ~5 s, ripples at the start
+7. Co-op camera clips players at the edge — FIXED: wider leash margins
+8. Sea-cave very dark — FIXED again (ambient 0.37/0.43/0.56)
+9. Ring/storm-bell rank 1 trivial at Salt 12 — LEFT (ranks escalate)
+10. Post-story objective idles 30 s — FIXED (returns within 2 s when nothing story-bound remains)
+11. Deeps state/descent for agents — FIXED (state().deepsFathom/deepsBest; verified 1 → 2 → 3 → out)
+12. Tidelines has no agent API — PARTLY: wait/step no longer close menus or the table; key flow documented
+13. cook returns false silently — FIXED (returns what is missing)
+14. Story thin between beats — see rounds 4–5
+15. Epilogue not kept for agents — FIXED (state().epilogue)

@@ -64,7 +64,7 @@ function genStern(): Zone {
   S(z, 36, 13, 'w_deck,w_brute!,w_lamp,w_deck,w_harp', 5, 3.5, 'st4'); // the gun deck is held by her bosun: an old one that will not be knocked off its swing
   S(z, 34, 28, 'w_harp,w_harp,jelly', 3, 2, 'st5');
   // deck heights: lowest by the breach in the entry hold, highest in the cabin — when the hull lets go, the way out fills first
-  for (const [a, b, c, d2, e] of [[3, 23, 11, 31, 2.0], [12, 26, 14, 27, 2.04], [15, 21, 27, 32, 2.1], [20, 17, 22, 20, 2.2], [15, 10, 26, 16, 2.3], [12, 12, 14, 13, 2.2], [3, 8, 11, 18, 2.0], [27, 12, 29, 13, 2.35], [30, 8, 42, 18, 2.4], [36, 5, 38, 7, 2.4], [32, 19, 34, 24, 2.3], [30, 25, 38, 31, 2.2], [43, 12, 45, 13, 2.45], [46, 5, 57, 19, 2.5]]) setE(z, a, b, c, d2, e);
+  for (const [a, b, c, d2, e] of [[3, 23, 11, 31, 2.0], [12, 26, 14, 27, 2.04], [15, 21, 27, 32, 2.1], [20, 17, 22, 20, 2.2], [15, 10, 26, 16, 2.26], [12, 12, 14, 13, 2.2], [3, 8, 11, 18, 2.0], [27, 12, 29, 13, 2.29], [30, 8, 42, 18, 2.32], [36, 5, 38, 7, 2.32], [32, 19, 34, 24, 2.26], [30, 25, 38, 31, 2.2], [43, 12, 45, 13, 2.34], [46, 5, 57, 19, 2.36]]) setE(z, a, b, c, d2, e);
   S(z, 52, 12, 'boss:captain', 1, 0, 'captain');
   S(z, 5, 9.5, 'obj:chest:chest:chest', 1, 0, 'chest_stern'); S(z, 36.5, 30, 'obj:chest:chest:chest', 1, 0, 'chest_stern2'); S(z, 55.5, 7, 'obj:read:table:read', 1, 0, 'log');
   for (const [x, y] of [[7, 30.4], [19, 31], [25.5, 28], [22, 11.2], [23, 15.5], [9, 16.5], [32, 12], [40, 14], [35, 16.5], [33, 21], [33.5, 22.5], [32.5, 23.5], [48, 10], [50, 17]]) S(z, x, y, rng.chance(0.45) ? 'obj:barrel_oil:barrel_oil:' : 'obj:box:crate2:', 1, 0);
@@ -73,7 +73,7 @@ function genStern(): Zone {
 }
 
 function genCave(): Zone {
-  const z = new Zone('cave', 44, 44); z.interior = true; z.name = 'Sea-cave under the Candle'; z.ambient = [0.28, 0.34, 0.47]; z.music = 'deep';
+  const z = new Zone('cave', 44, 44); z.interior = true; z.name = 'Sea-cave under the Candle'; z.ambient = [0.37, 0.43, 0.56]; z.music = 'deep';
   const rng = new RNG(7702);
   const path: [number, number, number][] = [[6, 38, 3.2], [10, 33, 2.6], [15, 30, 2.4], [20, 31, 2.8], [25, 28, 2.4], [24, 21, 6.2], [17, 17, 2.2], [12, 13, 3.4], [18, 9, 2.2], [25, 8, 2.4], [31, 6, 3.2], [34, 14, 2.6], [36, 21, 3.4], [32, 26, 2.2]];
   const carve = (a: [number, number, number], b: [number, number, number]) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let i = 0; i <= n; i++) { const t = i / n; z.blob(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, T.SILT, 2, 900 + i, 0.25); } };

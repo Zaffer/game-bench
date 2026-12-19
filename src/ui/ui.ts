@@ -101,7 +101,7 @@ export class UI {
     if (w.cine > 0 || this.sceneQ.length) this.knackHold = Math.max(this.knackHold, 7);
     // someone else in the crew moved the scene on: do not sit in letterbox while the world runs
     if (this.cineOn && this.sceneQ.length) { this.sceneAge += dt; if (this.sceneAge > 1.2 && !(w.cine > 0)) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.setCine(false); } } else this.sceneAge = 0;
-    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive() && !(g as any).cardsOpen && !w.ents.some((o) => o.data?.spar) && !w.near(l.ent.x, l.ent.y, 15).some((o) => o.k === K.Enemy && o.alive && o.team !== 0 && !!o.ai && o.ai.st !== AS.Hidden)) { this.open('knack', l.slot); break; } }
+    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && ((l as any).stillT = Math.hypot(l.ent.vx, l.ent.vy) < 0.2 ? ((l as any).stillT ?? 0) + 0.5 : 0) >= 2 && !w.flags.surge && !w.bossActive() && !(g as any).cardsOpen && !w.ents.some((o) => o.data?.spar) && !w.near(l.ent.x, l.ent.y, 15).some((o) => o.k === K.Enemy && o.alive && o.team !== 0 && !!o.ai && o.ai.st !== AS.Hidden)) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
   private updHud(hd: HudEls, l: Local) {
@@ -170,7 +170,7 @@ export class UI {
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
       case 'learn': this.banner(ev.s!.toUpperCase(), ev.s2 ?? ''); if (!this.hintsSeen.skill && g.locals.some((l) => l.slot === ev.slot)) { this.hintsSeen.skill = 1; const gl = glyphs(g.locals[0]?.dev); this.hint(`New skill! Use it with ${k(gl.s[0])} ${k(gl.s[1])} ${k(gl.s[2])}. Swap skills in the sea-bag ${k(gl.menu)}.`); } break;
       case 'knack': this.toast(`<span class="gold">Knack:</span> ${ev.s}`); break;
-      case 'levelup': this.banner('SALT ' + ev.a, (ev.a ?? 0) % 2 === 0 ? 'You are getting salted. Choose a knack.' : 'Tougher. Harder to drown.'); break;
+      case 'levelup': this.toast(`<span class="gold">SALT ${ev.a}</span> — ` + ((ev.a ?? 0) % 2 === 0 ? 'a knack is ready' : 'tougher, harder to drown')); break;
       case 'card': this.toast(`<span class="teal">Card:</span> ${ev.s2}`); break;
       case 'flaskup': this.toast('<span class="green">Flask refilled</span>'); break;
       case 'bark': { const e = w.get(ev.id!); if (!e) break; let b = this.barks.get(e.id); if (!b) { b = { el: h('div.bark'), t: 0, ent: e.id }; this.world2d.append(b.el); this.barks.set(e.id, b); } b.el.textContent = ev.s!; b.t = 1.6 + ev.s!.length * 0.07; break; }

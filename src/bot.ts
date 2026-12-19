@@ -3,7 +3,7 @@ import { Ent, K, PS, AS, BTN, type Input } from './sim/ent';
 import type { World } from './sim/world';
 import { findPath, ENEMIES } from './sim/enemies';
 import { chooseKnack } from './sim/player';
-import { itemPower, WEAPONS, SKILL, type Item } from './sim/items';
+import { itemPower, WEAPONS, SKILL, MEALS, type Item } from './sim/items';
 import * as A from './sim/actions';
 import { angDiff, clamp } from './sim/util';
 import { POI } from './sim/map';
@@ -235,7 +235,7 @@ export class Bot {
   /** Called every frame while the world is held (a menu, the epilogue, the card table) and an agent's command is waiting. Nothing the agent cannot see may hold its promise: what can be dismissed is dismissed, and the command still ends on time. */
   blockedTick(dt: number) {
     const s = this.script; if (!s) return; const g = this.g, ui = g.ui; this.blockT += dt;
-    if (this.blockT > 0.45) {
+    if (this.blockT > 0.45 && !this.keepUi) {
       this.blockT = 0;
       if (ui.epiOpen && ui.epiEl) { const b = ui.epiEl.querySelector('.btn') as HTMLElement | null; if (ui.introEnd) ui.introEnd(); else if (b) b.click(); }
       else if (g.cardsOpen && typeof window !== 'undefined' && (window as any).__cardsClose) (window as any).__cardsClose();
@@ -243,13 +243,14 @@ export class Bot {
     }
     s.t -= dt; if (s.t <= 0 || (s.until && s.until())) { this.script = null; if (!this.autoplay) { this.active = false; g.agentPause = this.agentMode; } s.done(this.state()); }
   }
-  blockT = 0;
+  blockT = 0; keepUi = false;
   autoplay = false; agentMode = false; cineT = 0; lastScene: { id: string; lines: { who: string; text: string }[] } | null = null;
   private run(seconds: number, fn: (i: Input, e: Ent) => void, until?: () => boolean): Promise<any> {
     return new Promise((res) => { if (this.g.state !== 'play') { res({ error: 'not playing — call wrecklight.start() first' }); return; } this.script = { t: seconds, fn, done: res, until }; this.active = true; this.g.agentPause = false; });
   }
   step(seconds: number, o: any = {}) {
     const first = { v: true };
+    this.keepUi = true; setTimeout(() => { this.keepUi = false; }, Math.min(30, Math.max(0.05, seconds)) * 1000 + 400);
     return this.run(Math.min(30, Math.max(0.05, seconds)), (i, e) => {
       i.mx = i.my = 0; i.held = 0; i.pressed = 0; i.aiming = false;
       if (o.move) { const sx = o.move[0], sy = o.move[1]; const wx = sx / 2 + sy, wy = sy - sx / 2; const l = Math.hypot(wx, wy) || 1; const m = Math.min(1, Math.hypot(sx, sy)); i.mx = (wx / l) * m; i.my = (wy / l) * m; }
@@ -266,10 +267,10 @@ export class Bot {
     const b = this.ensure(l.ent); const e = l.ent;
     switch (cmd) {
       case 'goto': { const [x, y, secs] = a; b.manualGoal = { x, y, zone: w.zone.id, r: 1.0 }; return this.run(secs ?? 20, (i) => { b.mode = 'goto'; b.think(i); }, () => Math.hypot(e.x - x, e.y - y) < 1.3); }
-      case 'objective': { const secs = a[0] ?? 20; const stage0 = w.story.stage, zone0 = w.zone.id; return this.run(secs, (i) => { b.mode = 'story'; b.think(i); }, () => w.story.stage !== stage0 || w.zone.id !== zone0); }
+      case 'objective': { const secs = a[0] ?? 20; const stage0 = w.story.stage, zone0 = w.zone.id; let idle = 0; return this.run(secs, (i) => { b.mode = 'story'; b.think(i); }, () => { if (w.story.complete && w.zone.id === 'overworld' && !b.goal()) idle++; else idle = 0; return w.story.stage !== stage0 || w.zone.id !== zone0 || idle > 90; }); }
       case 'fight': { const secs = a[0] ?? 12; let calm = 0; b.manualGoal = { x: e.x, y: e.y, zone: w.zone.id, r: 30 }; return this.run(secs, (i) => { b.mode = 'fight'; b.think(i); }, () => { let n = 0; for (const o of w.near(e.x, e.y, 9)) if (o.k === K.Enemy && o.alive && w.hostile(e, o) && o.ai && o.ai.st !== AS.Idle && o.ai.st !== AS.Wander && o.ai.st !== AS.Hidden) n++; calm = n ? 0 : calm + 1; return calm > 40; }); }
       case 'interact': return this.run(a[0] ?? 2.5, (i) => { i.mx = i.my = 0; i.held = BTN.USE; i.pressed = e.pl!.ps === PS.Channel ? 0 : BTN.USE; }, () => false);
-      case 'wait': return this.run(a[0] ?? 1, (i) => { i.mx = i.my = 0; i.held = 0; i.pressed = 0; });
+      case 'wait': this.keepUi = true; return this.run(a[0] ?? 1, (i) => { i.mx = i.my = 0; i.held = 0; i.pressed = 0; }).then((r) => { this.keepUi = false; return r; });
       case 'manage': b.manage(); return Promise.resolve(this.state());
       case 'talk': { const n = w.ents.find((o) => o.k === K.Npc && (o.def === a[0] || o.s.toLowerCase().includes(String(a[0]).toLowerCase()))); if (!n) return Promise.resolve({ error: 'no such person here' }); if (Math.hypot(n.x - e.x, n.y - e.y) > 3) return Promise.resolve({ error: 'too far — goto first', x: n.x, y: n.y }); w.story.talk(n, e); return Promise.resolve(this.state()); }
       case 'rest': w.story.rest(e); return this.run(2.5, (i) => { i.mx = i.my = 0; });
@@ -287,7 +288,8 @@ export class Bot {
       case 'shop': return A.shopStock(w).map((s) => ({ id: s.item.id, name: s.item.name, price: s.price }));
       case 'buy': return A.buy(w, e, a[0]);
       case 'upgrade': { const it = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag].find((x) => x && x.id === a[0]) ?? c.gear.weapon; return A.upgrade(w, e, it!); }
-      case 'cook': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish'); case 'scrap': return A.petSpar(w, e);
+      case 'cook': { const need = MEALS[a[0]]?.need ?? null; const c2 = e.pl!.char; if (!need) return { error: 'no such meal; meals: ' + Object.keys(MEALS).join(', ') }; const lack = Object.keys(need).filter((k) => (c2.mats[k] ?? 0) < need[k]).map((k) => `${need[k]} ${k} (have ${c2.mats[k] ?? 0})`); if (lack.length) return { error: 'missing ' + lack.join(', ') }; return A.cook(w, e, a[0]); }
+      case 'cook_': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish'); case 'scrap': return A.petSpar(w, e);
       case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': { if (!w.story.beacons[a[0]]) return { error: 'that beacon is not lit yet: walk there and light it first', lit: Object.keys(w.story.beacons).filter((k) => w.story.beacons[k]) }; if (w.zone.id !== 'overworld' || w.flags.surge) return { error: 'the ferry only runs from the flats, and not during a surge' }; return A.ferryTo(w, e, a[0]); }
       case 'stormbell': return A.stormBell(w, e, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
       case 'close': if (typeof window !== 'undefined' && (window as any).__cardsClose) (window as any).__cardsClose(); g.ui.close(true); return this.state();
@@ -298,7 +300,8 @@ export class Bot {
     const g = this.g, w: World = g.world; const l = g.locals[0]; const e: Ent | undefined = l?.ent;
     const owm = w.getZone('overworld').markers; const pl2 = (k: string) => (owm[k] ? { x: +owm[k].x.toFixed(1), y: +owm[k].y.toFixed(1) } : null);
     const places: any = { zone: 'overworld', town: pl2('town'), gate: pl2('gate'), bed: pl2('bed'), tally: pl2('tally'), brannock: pl2('brannock'), pip: pl2('pip'), cookpot: pl2('pot'), cardTable: pl2('cards'), noticeBoard: pl2('board'), ring: pl2('ring'), stormBell: pl2('bell'), plots: [0, 1, 2, 3, 4, 5].map((i) => { const p = w.getZone('overworld').propByTag('plot' + i); return p ? { x: +p.x.toFixed(1), y: +p.y.toFixed(1) } : null; }).filter(Boolean), fishing: Object.keys(owm).filter((k) => k.startsWith('fish')).map((k) => pl2(k)), beacons: Object.keys(owm).filter((k) => /^beacon\d/.test(k)).map((k) => ({ id: k, lit: !!w.story.beacons[k], ...pl2(k) })) };
-    const out: any = { places, endingNumber: w.flags.ending ?? 0, endingTitle: ['', 'The True Light', 'The Wreckers', 'The Deep Keeps It'][w.flags.ending ?? 0] ?? '', lastScene: this.lastScene, scenePlaying: w.cine > 0, weather: { rain: +w.rain.toFixed(2), fog: +w.fog.toFixed(2) }, deeds: w.flags.town_intro ? A.deedState(w).map((d) => ({ id: d.id, text: d.text, done: d.done, paid: d.paid })) : [], mode: g.state, storyComplete: !!w.story.complete, ending: w.story.ending || null, stage: w.story.stage, zone: w.zone.id, zoneName: w.zone.name, day: w.day, tide: +w.tide.toFixed(2), tidePhase: w.timeFrozen ? 'held' : w.phase() < 0.5 ? 'ebb (flats are dry)' : w.phase() < 0.62 ? 'rising' : w.phase() < 0.9 ? 'flood (flats are under water)' : 'falling', secondsToTurn: w.timeFrozen ? null : Math.round(((w.phase() < 0.5 ? 0.5 : w.phase() < 0.9 ? 0.9 : 1.5) - w.phase()) * 840), objectives: w.story.objective(), paused: !!g.agentPause, menuOpen: g.ui?.menu?.name ?? null };
+    const epi = w.story.complete ? w.story.journal.find((j: any) => j.id === 'q_end') : null;
+    const out: any = { places, deepsFathom: w.zone.id === 'deeps' ? (w.flags.deepsFloor ?? 1) : 0, deepsBest: w.flags.deepsBest ?? 0, sail: w.flags.sail ?? 0, epilogue: epi ? { title: epi.title, lines: epi.lines } : null, endingNumber: w.flags.ending ?? 0, endingTitle: ['', 'The True Light', 'The Wreckers', 'The Deep Keeps It'][w.flags.ending ?? 0] ?? '', lastScene: this.lastScene, scenePlaying: w.cine > 0, weather: { rain: +w.rain.toFixed(2), fog: +w.fog.toFixed(2) }, deeds: w.flags.town_intro ? A.deedState(w).map((d) => ({ id: d.id, text: d.text, done: d.done, paid: d.paid })) : [], mode: g.state, storyComplete: !!w.story.complete, ending: w.story.ending || null, stage: w.story.stage, zone: w.zone.id, zoneName: w.zone.name, day: w.day, tide: +w.tide.toFixed(2), tidePhase: w.timeFrozen ? 'held' : w.phase() < 0.5 ? 'ebb (flats are dry)' : w.phase() < 0.62 ? 'rising' : w.phase() < 0.9 ? 'flood (flats are under water)' : 'falling', secondsToTurn: w.timeFrozen ? null : Math.round(((w.phase() < 0.5 ? 0.5 : w.phase() < 0.9 ? 0.9 : 1.5) - w.phase()) * 840), objectives: w.story.objective(), paused: !!g.agentPause, menuOpen: g.ui?.menu?.name ?? null };
     if (e) {
       const pl = e.pl!, c = pl.char;
       out.player = { fish: pl.fish ? { st: pl.fish.st, run: !!pl.fish.run, tens: +(pl.fish.tens ?? 0).toFixed(2), prog: +(pl.fish.prog ?? 0).toFixed(2), got: pl.fish.got } : null, x: +e.x.toFixed(1), y: +e.y.toFixed(1), hp: Math.ceil(e.hp), maxHp: e.maxHp, stamina: Math.round(pl.stam), flask: pl.flask, level: c.level, xp: c.xp, brass: c.brass, state: ['free', 'attacking', 'charging', 'rolling', 'blocking', 'stunned', 'DOWN', 'casting', 'channeling', 'fishing', 'down (washing ashore)', 'sitting'][pl.ps], prompt: pl.prompt || null, weapon: c.gear.weapon.name + ' (' + c.gear.weapon.wc + ')', skills: c.slots.map((s, i2) => (s ? { slot: i2 + 1, name: SKILL[s].name, ready: pl.cds[i2] <= 0 } : null)), knackOffer: c.offer, haul: c.haul.length, depth: +pl.depth.toFixed(2), bag: c.bag.map((it) => ({ id: it.id, name: it.name, slot: it.slot, rarity: it.rar, tier: it.tier })), mats: c.mats, pet: c.pet?.name ?? null };
