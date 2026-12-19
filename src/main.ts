@@ -125,7 +125,7 @@ class Game implements GameApi {
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
     let first = devs[0] ?? this.input.kbm; if (coarse && first.type === 'kbm') { this.input.touchUsed = true; first = this.input.touch; }
     this.addLocal(first, loaded);
-    if (this.settings.hand && !params.has('agent') && !params.has('autostart') && !this.bot.active) this.hireHand(true);
+    if (this.settings.hand && this.net.role === '' && !params.has('agent') && !params.has('autostart') && !this.bot.active) this.hireHand(true);
     this.input.clearEdges(); this.saveT = 20;
   }
   addLocal(dev: Device, loaded = false): Local | null {
@@ -143,7 +143,7 @@ class Game implements GameApi {
   }
   /** An AI crewmate for a skipper sailing alone: joins like any drop-in player, played by the built-in brain. */
   hireHand(quiet = false): boolean { if (this.locals.some((l) => (l.dev as any).hand) || this.net.role === 'client') return false; const d: any = { id: 'hand', type: 'bot', hand: true, index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; const s0 = [0, 1, 2, 3].find((s2) => !this.locals.some((x) => x.slot === s2) && !this.world.players.some((p) => p.pl!.slot === s2)); const fresh = s0 !== undefined && !this.chars[s0]; const l = this.addLocal(d); if (!l) return false; if (fresh) l.ent.pl!.char.name = 'Ned'; const lead = this.locals.find((x) => x.dev.type !== 'bot'); if (lead) { l.ent.x = l.ent.px = lead.ent.x - 1.2; l.ent.y = l.ent.py = lead.ent.y + 0.9; } if (!quiet) this.world.emit({ t: 'bark', id: l.ent.id, s: `${l.ent.pl!.char.name}. I can hold a hook.`, x: l.ent.x, y: l.ent.y }); if (!this.settings.hand) { this.settings.hand = 1; this.applySettings(); } return true; }
-  dismissHand() { const l = this.locals.find((x) => (x.dev as any).hand); if (l) { this.botBrains.delete(l.slot); this.removeLocal(l); } if (this.settings.hand) { this.settings.hand = 0; this.applySettings(); } }
+  dismissHand(keepSetting = false) { const l = this.locals.find((x) => (x.dev as any).hand); if (l) { this.botBrains.delete(l.slot); this.removeLocal(l); } if (this.settings.hand && !keepSetting) { this.settings.hand = 0; this.applySettings(); } }
   removeLocal(l: Local) { this.world.removePlayer(l.ent); this.locals = this.locals.filter((x) => x !== l); this.resize(); }
   saveNow() {
     if (this.state !== 'play' || this.net.role === 'client') { if (this.state === 'play' && this.net.role === 'client') this.net.saveGuest(); return; }
@@ -160,7 +160,7 @@ class Game implements GameApi {
     } catch (e) { console.warn('[wrecklight] save failed', e); }
   }
   act(name: string, slot: number, ...args: any[]) { const l = this.locals.find((x) => x.slot === slot); if (!l) return; if (this.net.role === 'client') { this.net.sendAct(name, args); return undefined; } return (Actions as any)[name](this.world, l.ent, ...args); }
-  hostOnline() { this.net.host(); } joinOnline(code: string) { this.net.join(code); } leaveOnline() { this.net.leave(); }
+  hostOnline() { this.net.host(); } joinOnline(code: string) { this.dismissHand(true); this.net.join(code); } leaveOnline() { this.net.leave(); }
   openCards(slot: number) { const l = this.locals.find((x) => x.slot === slot) ?? this.locals[0]; if (!l) return; this.cardsOpen = true; openCardGame(this, l, () => { this.cardsOpen = false; const c = l.ent.pl!.char as any; this.act('cardResult', l.slot, c.cardWins | 0, c.brass | 0, c.tl, c.cards); this.input.clearEdges(); this.swallowT = 0.2; this.saveNow(); }); }
 
   // ---------------------------------------------------------------- loop
