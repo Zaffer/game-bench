@@ -223,7 +223,7 @@ export class View {
     if (this.introScene) { tx = 0; ty = 0; n = 0; local = []; }
     if (!n && (this.introScene ?? this.attract)) { const at = (this.introScene ?? this.attract)!; const ax = at.x + Math.sin(this.time * 0.07) * 1.5, ay = at.y + Math.cos(this.time * 0.05) * 1.2; tx = projX(ax, ay); ty = projY(ax, ay, 0); n = 1; }
     const fe = this.cineFocus ? w.get(this.cineFocus) : null;
-    if (n) { if (local.length) { tx /= n; ty /= n; } if (fe) { const fx = projX(fe.x, fe.y), fy = projY(fe.x, fe.y, 0) - 10; tx = local.length ? tx * 0.25 + fx * 0.75 : fx; ty = local.length ? ty * 0.25 + fy * 0.75 : fy; } if (Math.hypot(tx - this.cam.x, ty - this.cam.y) > 420) this.camInit = false; if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * (fe ? 3.2 : 9)); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
+    if (n) { if (local.length) { tx /= n; ty /= n; } if (fe) { const fx = projX(fe.x, fe.y), fy = projY(fe.x, fe.y, 0) - 10; const near = local.length > 0 && Math.hypot(fx - tx, fy - ty) < 320; tx = near ? tx * 0.25 + fx * 0.75 : fx; ty = near ? ty * 0.25 + fy * 0.75 : fy; } if (Math.hypot(tx - this.cam.x, ty - this.cam.y) > 420) this.camInit = false; if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * (fe ? 3.2 : 9)); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
     // couch co-op: the camera pulls back a notch when the crew spreads, and comes back in when they regroup
     if (local.length > 1 && !this.introScene) {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;

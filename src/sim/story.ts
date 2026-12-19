@@ -93,6 +93,7 @@ export class Story {
       case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
       case 'end': { const bo = this.bounty(); const be = this.w.ents.find((e) => e.data?.bounty && e.alive); if (bo && be) add(`Bounty: ${bo.name}, seen in ${bo.where}.`, be.x, be.y); else add('The tide is yours: bounties, the Deeps, the storm bell, the Ring.', ow.board.x, ow.board.y - 1); break; }
     }
+    if (f.sail === 1 && this.w.zone.id === 'overworld') add('Your choice: a ship steers for the false light. Feed a lit beacon on the flats to warn her, or stay behind the wall.', ow.beacon1.x, ow.beacon1.y);
     if (f.mender_met && !f.mender_done && this.w.zone.id === 'overworld' && this.stage !== 'end') add('The Net-Mender follows your light. Lowmark\'s gate is west.', f.mender_x ?? ow.gate.x, f.mender_y ?? ow.gate.y);
     return out;
   }
@@ -117,7 +118,7 @@ export class Story {
     if (!c.gear.hat && hc.gear.hat) c.gear.hat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'hat', minRar: 1 });
     c.brass = Math.max(c.brass, 30 + Math.floor(hc.brass * 0.4));
     this.w.recalc(p); p.hp = p.maxHp;
-    if (this.w.flags.surge1 && !c.seen.rack) { const slot = p.pl!.slot; this.after(0.8, () => { if (p.alive && !c.seen.rack && !this.w.bossId && !this.w.flags.surge) this.w.emit({ t: 'ui', s: 'rack', slot, a: 1 }); }); }
+    if (this.w.flags.surge1 && !c.seen.rack) { const slot = p.pl!.slot; this.after(0.8, () => { if (p.alive && !c.seen.rack && !this.bossFight() && !this.w.flags.surge) this.w.emit({ t: 'ui', s: 'rack', slot, a: 1 }); }); }
   }
 
   private populateOverworld(z: Zone) {
@@ -256,7 +257,7 @@ export class Story {
       case 'bottle': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Uncork the bottle';
       case 'board': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Read the nameboard';
       case 'net': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Cut it free';
-      case 'beacon': return this.beacons[o.s] ? '' : 'Light the beacon';
+      case 'beacon': return this.beacons[o.s] ? (f.sail === 1 ? 'Feed the beacon: warn the ship' : '') : 'Light the beacon';
       case 'rest': return this.beacons[o.s] ? 'Rest until the ebb' : '';
       case 'chest': return 'Open';
       case 'haul': return c.haul.length < p.pl!.stats.haulMax ? 'Shoulder the crate' : 'Hands full';
@@ -411,6 +412,7 @@ export class Story {
     const ui = (s: string) => w.emit({ t: 'ui', s, slot: pl.slot, id: o.id });
     switch (o.data.use) {
       case 'beacon': {
+        if (this.beacons[o.s] && f.sail === 1) { this.sailWarn(o); break; }
         if (this.beacons[o.s]) break;
         this.beacons[o.s] = 1; const pr = z.propByTag(o.s); if (pr) z.swapProp(pr, 'beacon_on'); o.data.hold = 0;
         this.respawnAt = o.s; w.sfx('beacon_light', o.x, o.y); w.emit({ t: 'beacon', x: o.x, y: o.y, s: o.s }); w.giveXp(40, o.x, o.y);
@@ -530,6 +532,40 @@ export class Story {
     for (const q of w.players) { if (q.pl!.ps === PS.Down) q.pl!.ps = PS.Free; q.hp = q.maxHp; q.pl!.flask = q.pl!.stats.flaskMax; q.pl!.stam = q.pl!.stats.stamMax; q.pl!.buffs.lifelineUsed = 0; q.burn = q.poison = 0; }
     w.emit({ t: 'banner', s: 'DAY ' + w.day, s2: 'The sea has gone out.' }); w.emit({ t: 'save' });
     if (this.stage === 'leads' && this.leads() >= 3 && !w.flags.long_ebb) this.beginEbb();
+  }
+  // ---------------------------------------------------------------- "A Sail": the false light at work, once, at dusk after a first lead
+  /** is the crew in a boss fight right now (not merely sharing a zone with a sleeping one) */
+  bossFight() { return this.w.ents.some((e) => e.k === K.Enemy && e.alive && !!e.ai && e.ai.boss && e.ai.alert > 0 && e.ai.st !== AS.Hidden && e.ai.st !== AS.Idle); }
+  private sailPos(k: number, turned: number): [number, number] { const kk = Math.min(1, k); let x = 214 + (129 - 214) * kk, y = 7 + (13.5 - 7) * kk; if (turned > 0) { x += turned * 0.55; y -= turned * 0.5; } return [x, y]; }
+  private sailShip(): Ent | null { const w = this.w; if (w.zone.id !== 'overworld') return null; let s = w.ents.find((o) => o.data?.brig) ?? null; if (!s) { s = spawnObj(w, 'brig', 214, 7, { model: 'brig', r: 0.1, data: { brig: 1 } }); s.lightR = 7; s.lightC = [1, 0.74, 0.42]; } return s; }
+  private sailUpdate() {
+    const w = this.w, f = w.flags; const SAIL_SECS = 104;
+    if (!f.sail) {
+      const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.455 || p > 0.49) return;
+      f.sail = 1; f.sail_t0 = w.time; f.sail_day = w.day; const s = this.sailShip(); if (s) this.beat(s, 2.8);
+      w.sfx('story_sting'); w.emit({ t: 'banner', s: 'A SAIL', s2: 'Hale has lit the Candle early. She is steering for it.' });
+      w.emit({ t: 'hint', s: 'A fire where the chart shows none would turn her. <span class="gold">Feed any lit beacon on the flats</span> before the sea closes in, and the town will know who did it. Or stay behind the wall.' });
+      this.note('q_sail', 'A sail', 'A brig, lanterns lit, steering for the false light on the Candle. The Teeth are under her bow.');
+      this.bark(this.npc('hale'), 'Inside the wall tonight. All of you.', 5);
+      return;
+    }
+    if (f.sail !== 1 && !f.sail_turn) return;
+    for (const o of w.ents) if (o.k === K.Obj && o.data?.use === 'beacon' && this.beacons[o.s]) o.data.hold = f.sail === 1 ? 1.0 : 0; // feeding a beacon is a deliberate act: hold to do it
+    const k = (w.time - f.sail_t0) / SAIL_SECS; const s = this.sailShip();
+    if (f.sail_turn) { const tt = w.time - f.sail_turn; if (s) { const [x, y] = this.sailPos(f.sail_k ?? k, tt); s.x = s.px = x; s.y = s.py = y; s.z = 0.06 * Math.sin(w.time * 1.7); if (tt > 26) { s.remove = true; f.sail_turn = 0; } } else if (tt > 26) f.sail_turn = 0; return; }
+    if (s) { const [x, y] = this.sailPos(k, 0); s.x = s.px = x; s.y = s.py = y; s.z = 0.06 * Math.sin(w.time * 1.7); }
+    if (k >= 1) { // nobody warned her
+      f.sail = 3; this.note('q_sail', 'The Petrel', 'She struck the Teeth at the top of the tide. Lowmark rowed out before the hull had settled.', true);
+      if (s) { this.beat(s, 2.6); w.emit({ t: 'slam', x: s.x, y: s.y, a: 3 }); w.sfx('break_wood', s.x, s.y); this.after(3.2, () => { s.remove = true; }); }
+      w.emit({ t: 'shake', a: 1 }); w.sfx('roar', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); w.sfx('story_sting');
+      w.emit({ t: 'banner', s: 'THE PETREL STRIKES', s2: 'Lowmark rows out before the hull has settled.' });
+    }
+  }
+  private sailWarn(o: Ent) {
+    const w = this.w, f = w.flags; if (f.sail !== 1) return; f.sail = 2; f.sail_k = (w.time - f.sail_t0) / 104; f.sail_turn = w.time;
+    w.sfx('fire_whoosh', o.x, o.y); w.sfx('beacon_light', o.x, o.y); w.emit({ t: 'burst', x: o.x, y: o.y, s: 'fire' }); w.emit({ t: 'beacon', x: o.x, y: o.y, s: o.s }); w.emit({ t: 'shake', a: 0.3 }); w.giveXp(150, o.x, o.y);
+    this.note('q_sail', 'A sail', 'You fed the beacon till it roared. A fire where none is charted: she wore round and stood off. Lowmark saw who lit it.', true);
+    this.after(1.4, () => { const s = this.sailShip(); if (s) this.beat(s, 2.6); w.sfx('story_sting'); w.emit({ t: 'banner', s: 'SHE STANDS OFF', s2: 'Forty souls sail on and never learn your name.' }); });
   }
   /** What the ebb leaves on the flats each day: things to dig up, bottles, nameboards, something caught in a net. */
   spawnFinds() {
@@ -707,6 +743,7 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    if ((this.w.tick % 6) === 2 && (this.w.flags.sail === 1 || this.w.flags.sail_turn || (this.w.tick % 60) === 2)) this.sailUpdate();
     // finds: hidden while the sea covers them; dig spots glint when someone is near
     if ((this.w.tick % 40) === 13 && this.w.zone.id === 'overworld') { const w = this.w; for (const o of w.ents) { if (o.k !== K.Obj || !o.data?.find) continue; const dry = w.depthAt(o.x, o.y) <= 0.08; o.model = dry ? o.data.fm : ''; if (dry && o.data.use !== 'net' && w.rng.chance(0.4) && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 14)) w.emit({ t: 'glint', x: o.x, y: o.y }); if (dry && o.data.use === 'net' && (w.tick % 320) === 13 && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 10)) { w.emit({ t: 'bark', id: o.id, s: w.rng.pick(['peep!', 'peep...', '!']), x: o.x, y: o.y }); w.sfx('gull_cry', o.x, o.y, 0.35); } } }
     // ---- water inside: the Marigold's hold floods once her log is read; the sea-cave breathes with the swell; the Trench fills in the last phase
@@ -726,7 +763,7 @@ export class Story {
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
     if ((this.w.tick % 300) === 151 && this.w.flags.town_intro && this.stage !== 'title') for (const d of deedState(this.w)) if (d.done && !d.paid && !this.w.flags['deedseen_' + d.id]) { this.w.flags['deedseen_' + d.id] = 1; this.w.emit({ t: 'toast', s: `<span class="gold">Deed done:</span> ${d.text}. Collect at the notice board.` }); this.w.sfx('quest'); break; }
     // Lowmark notices where you have been: one short scene the next time you walk in after each lead
-    if ((this.w.tick % 60) === 31 && this.w.zone.id === 'overworld' && this.stage === 'leads' && !this.w.flags.surge && this.w.cine <= 0 && !this.w.bossId && this.w.time > (this.w.flags.reactAt ?? 0)) {
+    if ((this.w.tick % 60) === 31 && this.w.zone.id === 'overworld' && this.stage === 'leads' && !this.w.flags.surge && this.w.cine <= 0 && !this.bossFight() && this.w.time > (this.w.flags.reactAt ?? 0)) {
       const w = this.w, f = w.flags, tm = w.zone.markers.town, ld = w.players[0];
       if (tm && ld && ld.alive && Math.hypot(ld.x - tm.x, ld.y - tm.y) < 11 && !w.near(ld.x, ld.y, 12).some((o) => o.k === K.Enemy && o.alive && o.team !== 0)) {
         const R: [string, any, [string, string][]][] = [
@@ -734,8 +771,10 @@ export class Story {
           ['react_tangle', f.lead_tangle, [['pip', 'You smell like the singing pools. Did you see a man with a net down there?'], ['you', 'What comes up with the tide used to be people, Pip.'], ['pip', 'I know. I leave fish out for them. Do not tell Hale.']]],
           ['react_candle', f.lead_candle, [['hale', 'You have been up the Candle. Ansel talks when he is tired.'], ['you', 'Forty ships in his ledger. My name is the last line.'], ['hale', 'And in thirty winters nobody here has buried a child for hunger. Weigh it how you like.']]],
         ];
+        R.unshift(['sail_w', f.sail === 2 && w.day > (f.sail_day ?? 0), [['hale', 'Someone fed a cairn last night. Ships talk to other ships.'], ['hale', 'You cost this town a winter. I will remember who.'], ['pip', 'I saw her sails turn. I waved. Do not tell.']]]);
+        R.unshift(['sail_s', f.sail === 3 && w.day > (f.sail_day ?? 0), [['hale', 'The Petrel. Oak, rope, forty barrels. Your share is on the table.'], ['you', 'There were lanterns on her deck. People were holding them.'], ['hale', 'There always are.']]]);
         const nx = R.find((q) => q[1] && !this.hints['scene_' + q[0]] && this.npc(q[2][0][0]));
-        if (nx) { f.reactAt = w.time + 50; this.say(nx[0], nx[2]); }
+        if (nx) { f.reactAt = w.time + 50; this.say(nx[0], nx[2]); if (nx[0] === 'sail_s') { for (const q of w.players) q.pl!.char.brass += 60; w.emit({ t: 'toast', s: 'Your share of the Petrel: <span class="gold">+60◈</span>' }); } }
       }
     }
     // townsfolk stretch their legs by day

@@ -69,11 +69,16 @@ export class InputSys {
     const gps = navigator.getGamepads ? navigator.getGamepads() : [];
     for (let i = 0; i < 4; i++) {
       const g = gps[i];
-      if (!g || !g.connected) { if (this.pads[i]) { this.pads[i]!.held = 0; } continue; }
+      if (!g || !g.connected) { if (this.pads[i]) { this.pads[i]!.held = 0; (this.pads[i] as any).conn = false; } continue; }
       const d = (this.pads[i] ??= dev('pad' + i, 'pad', i));
+      // a device that shows up with something already held (a wheel, a throttle, a resting trigger, a stuck button) must not wash a second sailor ashore: what is down at first sight is ignored until it has been let go once
+      const dd = d as any; const raw = (n: number) => !!g.buttons[n] && (g.buttons[n].pressed || g.buttons[n].value > 0.35);
+      let tap = false;
+      if (!dd.conn || dd.gid !== g.id) { dd.conn = true; dd.gid = g.id; dd.stuck = 0; dd.seenAt = t; for (let n = 0; n < g.buttons.length && n < 31; n++) if (raw(n)) dd.stuck |= 1 << n; }
+      else if (dd.stuck) for (let n = 0; n < g.buttons.length && n < 31; n++) if ((dd.stuck & (1 << n)) && !raw(n)) { dd.stuck &= ~(1 << n); if (t - dd.seenAt < 2) tap = true; } // let go again straight away: that was a person tapping to join, not a resting input
       if (!(d as any).brand) (d as any).brand = /054c|dualsense|dualshock|playstation|ps[345]/i.test(g.id) ? 'ps' : /057e|nintendo|switch|joy-con/i.test(g.id) ? 'nin' : 'xbox';
       let held = 0;
-      const B = (n: number) => !!g.buttons[n] && (g.buttons[n].pressed || g.buttons[n].value > 0.35);
+      const B = (n: number) => raw(n) && !(dd.stuck & (1 << n));
       for (const [bi, bit] of PADMAP) if (B(bi)) held |= bit;
       if (this.swapTriggers) { held &= ~(BTN.S2 | BTN.S1); if (B(7)) held |= BTN.ATK; if (B(5)) held |= BTN.HEAVY; if (B(14)) held |= BTN.S1; if (B(15)) held |= BTN.S2; }
       d.pressedLatch |= held & ~d.held; d.releasedLatch |= d.held & ~held; d.held = held;
@@ -89,6 +94,7 @@ export class InputSys {
       const edge = (k: keyof Nav, on: boolean) => { const key = 'e_' + (k as string); if (on && d.navHeld[key] === undefined) { d.navHeld[key] = t; (d.nav as any)[k] = true; } else if (!on) delete d.navHeld[key]; };
       edge('ok', B(0)); edge('back', B(1)); edge('menu', B(9)); edge('map', B(8)); edge('tabL', B(4)); edge('tabR', B(5)); edge('alt', B(2));
       if (held || m > 0.3 || d.nav.ok || d.nav.menu) { d.lastUsed = t; if (d.pressedLatch || d.nav.ok || d.nav.menu) d.anyPress = true; }
+      if (tap) { d.lastUsed = t; d.anyPress = true; }
     }
   }
   devices(): Device[] { const out: Device[] = [this.kbm]; for (const p of this.pads) if (p) out.push(p); if (this.touchUsed) out.push(this.touch); return out; }

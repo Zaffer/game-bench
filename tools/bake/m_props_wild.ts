@@ -1614,3 +1614,19 @@ P('nameboard', 56, 26, 16, (s) => {
   for (let i = -3; i <= 3; i++) s.box(i * 0.11, 0.036, 0.17 + (i & 1) * 0.012, 0.03, 0.008, 0.055, boardInk);
   s.pop();
 });
+
+// ───────────────────────────── a ship under sail, seen from the flats at dusk ─────────────────────────────
+const brigHull = mat('wood', { bias: -1.2, dither: 0.4 }), brigDeck = mat('woodPale', { bias: -0.4 }), brigSail = mat('sail', { bias: 0.3, dither: 0.3 }), brigSailD = mat('sail', { bias: -0.8, dither: 0.3 }), brigLamp = mat('flame', { emit: 1, flat: 3 });
+P('brig', 150, 96, 30, (s) => {
+  s.group(0.12);
+  s.ellipsoid(0, 0, 0.32, 2.3, 0.6, 0.5, brigHull);
+  s.box(1.75, 0, 0.72, 0.5, 0.42, 0.22, brigHull, 0.05);          // stern castle
+  s.endGroup();
+  s.box(0, 0, 0.74, 1.7, 0.4, 0.05, brigDeck, 0.02);
+  s.cyl(-2.1, 0, 0.7, -3.1, 0, 1.05, 0.05, brigHull);              // bowsprit
+  s.cyl(-0.75, 0, 0.6, -0.75, 0, 3.5, 0.06, brigHull); s.cyl(0.75, 0, 0.6, 0.75, 0, 3.1, 0.06, brigHull);
+  s.box(-0.75, 0, 1.55, 0.05, 0.95, 0.5, brigSail, 0.03); s.box(-0.75, 0, 2.65, 0.05, 0.8, 0.45, brigSail, 0.03); s.box(-0.75, 0, 3.3, 0.04, 0.55, 0.16, brigSailD, 0.02);
+  s.box(0.75, 0, 1.5, 0.05, 0.9, 0.48, brigSail, 0.03); s.box(0.75, 0, 2.5, 0.05, 0.72, 0.4, brigSailD, 0.03);
+  s.box(-2.55, 0.02, 1.45, 0.4, 0.03, 0.42, brigSailD, 0.02);     // jib
+  s.sphere(2.3, 0, 1.2, 0.1, brigLamp); s.sphere(-2.2, 0, 0.98, 0.08, brigLamp); s.sphere(0, 0.45, 1.0, 0.07, brigLamp);
+});
