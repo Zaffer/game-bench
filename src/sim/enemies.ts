@@ -643,7 +643,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   // poise
   let pd = (h.poise ?? 0) * (armored && !h.heavy ? 0.4 : 1);
   // two of the crew on one foe: blows landed close together shake it far harder (and soon open a TANDEM)
-  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 0.7) { pd *= 1.8; if (!(e.data.togT > w.time)) { e.data.togT = w.time + 2.5; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
+  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 0.7) { pd *= 1.8; if (!((w.flags.togT ?? 0) > w.time)) { w.flags.togT = w.time + 4; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
   if (!stag && pd > 0 && !ai.boss) {
     e.poise -= pd;
     if (e.poise <= 0 || (h.flip && def.armorFront)) {
