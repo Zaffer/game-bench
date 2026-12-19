@@ -156,8 +156,9 @@ export function chainShock(w: World, src: Ent, from: Ent, dmg: number, jumps = 2
 
 function startDodge(w: World, e: Ent) {
   const pl = e.pl!, st = pl.stats, inp = pl.input;
-  if (pl.stam <= 0) return false;
+  if (pl.stam <= 0 || pl.buffs.winded > 0) { if (!(pl.buffs.windedMsg > 0)) { pl.buffs.windedMsg = 0.6; w.emit({ t: 'deny', slot: pl.slot }); } return false; }
   pl.stam = Math.max(-10, pl.stam - 22 * st.rollCost); pl.stamDelay = 0.5;
+  if (pl.stam <= 0) { pl.buffs.winded = 0.7; pl.stamDelay = 0.8; } // spent: no second roll until you have caught a breath
   let dx = inp.mx, dy = inp.my; const l = Math.hypot(dx, dy);
   if (l < 0.2) { dx = -Math.cos(e.face); dy = -Math.sin(e.face); } else { dx /= l; dy /= l; }
   pl.atkDirX = dx; pl.atkDirY = dy; if (l >= 0.2) e.face = Math.atan2(dy, dx);
@@ -226,7 +227,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
         if (st.flags.bell) for (const t of w.near(e.x, e.y, 4).slice()) if (t.alive && w.hostile(e, t) && t !== src) w.damage(e, t, { dmg: st.dmg * 0.3, poise: 999, kb: 4, kind: 'slam' });
         return 0;
       }
-      pl.stam -= 8 + dmg * 0.7; pl.stamDelay = 0.8; dmg *= 0.2;
+      pl.stam -= 11 + dmg * 1.05; pl.stamDelay = 1.0; dmg *= 0.25;
       w.sfx('block', e.x, e.y); w.emit({ t: 'blocked', x: e.x, y: e.y, slot: pl.slot });
       e.kx += nx * 2; e.ky += ny * 2;
       if (pl.stam <= 0) { setPS(e, PS.Stun); pl.psT = -0.35; w.sfx('stagger', e.x, e.y); }
@@ -262,6 +263,8 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   const bufMask = BTN.ATK | BTN.HEAVY | BTN.DODGE | BTN.S1 | BTN.S2 | BTN.S3 | BTN.FLASK;
   if (inp.pressed & bufMask) { pl.bufBtn = inp.pressed & bufMask; pl.bufT = BUF; } else if (pl.bufT > 0 && !(pl.ps === PS.Attack && pl.phase < 2 && (pl.bufBtn & (BTN.ATK | BTN.HEAVY | BTN.DODGE)))) { pl.bufT -= dt; if (pl.bufT <= 0) pl.bufBtn = 0; }
   const take = (b: number) => { if (pl.bufBtn & b) { pl.bufBtn = 0; pl.bufT = 0; return true; } return false; };
+  // a held strike button keeps the chain going at the weapon's own cadence (a timed press still links a touch sooner)
+  const pa = pl as any; pa.atkH = (inp.held & BTN.ATK) ? (pa.atkH || 0) + dt : 0; const holdAtk = pa.atkH > 0.26;
   // aim
   const ml = Math.hypot(inp.mx, inp.my);
   if (inp.aiming) { pl.aimX = inp.ax; pl.aimY = inp.ay; } else if (ml > 0.25) { pl.aimX = inp.mx / ml; pl.aimY = inp.my / ml; }
@@ -273,7 +276,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   // death check
   if (e.hp <= 0 && pl.ps !== PS.Down && pl.ps !== PS.Washed) goDown(w, e);
   // stamina
-  if (pl.stamDelay > 0) pl.stamDelay -= dt; else if (pl.ps !== PS.Dodge && !(pl.swim)) pl.stam = Math.min(st.stamMax, pl.stam + 38 * st.stamRegen * dt * (pl.ps === PS.Block ? 0.4 : 1) * (pl.buffs.ward > 0 ? 1.6 : 1));
+  if (pl.stamDelay > 0) pl.stamDelay -= dt; else if (pl.ps !== PS.Dodge && !(pl.swim)) pl.stam = Math.min(st.stamMax, pl.stam + 38 * st.stamRegen * dt * (pl.ps === PS.Block ? 0.12 : 1) * (pl.buffs.ward > 0 ? 1.6 : 1));
   // out-of-combat regeneration (gentle; keeps the pace up between fights)
   if (pl.combatT > 6 && e.hp > 0 && e.hp < e.maxHp && pl.ps !== PS.Down) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.02 * dt);
   // interact prompt
@@ -307,7 +310,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       if (ml > 0.1) { pl.stepT -= dt * speedMul * ml; if (pl.stepT <= 0) { pl.stepT = 0.3; w.emit({ t: 'step', x: e.x, y: e.y, a: depth, id: e.id, b: w.isWoodFloor(e.x, e.y) ? 1 : 0 }); } }
       // actions
       if (take(BTN.DODGE)) { if (startDodge(w, e)) break; }
-      if (take(BTN.ATK)) {
+      if (take(BTN.ATK) || holdAtk) {
         const wd = WEAPONS[pl.char.gear.weapon.wc!];
         if (pl.comboT > 0.5) pl.combo = 0;
         const m = wd.light[pl.combo % wd.light.length];
@@ -358,15 +361,15 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
         e.frame = hv ? 6 + Math.min(1, Math.floor(rt * 2)) : 4 + Math.min(1, Math.floor(rt * 2));
         wantVX = inp.mx * RUN * speedMul * 0.3; wantVY = inp.my * RUN * speedMul * 0.3;
         if (rt >= m.cancel) {
-          if (pl.bufBtn & BTN.ATK) {
-            pl.bufBtn = 0; const wd = WEAPONS[pl.char.gear.weapon.wc!];
+          if ((pl.bufBtn & BTN.ATK) || (holdAtk && rt >= Math.max(m.cancel, 0.86))) {
+            pl.bufBtn &= ~BTN.ATK; const wd = WEAPONS[pl.char.gear.weapon.wc!];
             pl.combo = hv ? 0 : (pl.combo + 1) % wd.light.length;
             if (startAttack(w, e, wd.light[pl.combo], 1, false)) break;
           }
           if (take(BTN.HEAVY)) { setPS(e, PS.Charge); pl.charge = 0; pl.combo = 0; break; }
           for (let i = 0; i < 3; i++) if (pl.bufBtn & (BTN.S1 << i)) { pl.bufBtn = 0; if (castSkill(w, e, i)) break; }
           if (pl.ps !== PS.Attack) break;
-          if (rt > 0.7 && ml > 0.3) { pl.combo = hv ? 0 : (pl.combo + 1) % WEAPONS[pl.char.gear.weapon.wc!].light.length; pl.comboT = 0; setPS(e, PS.Free); break; }
+          if (rt > 0.7 && ml > 0.3 && !holdAtk) { pl.combo = hv ? 0 : (pl.combo + 1) % WEAPONS[pl.char.gear.weapon.wc!].light.length; pl.comboT = 0; setPS(e, PS.Free); break; }
         }
         if (t >= total) { pl.combo = hv ? 0 : (pl.combo + 1) % WEAPONS[pl.char.gear.weapon.wc!].light.length; pl.comboT = 0; setPS(e, PS.Free); break; }
       }

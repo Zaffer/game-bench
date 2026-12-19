@@ -43,6 +43,8 @@ export class Brain {
     for (const t of w.near(e.x, e.y, 11)) {
       if (!t.alive || t.k !== K.Enemy || !w.hostile(e, t) || !t.ai) continue;
       if (t.def === 'undertow' && t.data?.immune) continue;
+      if (t.def === 'undertow') return t; // the maw is open: nothing else matters
+      if (t.def === 'tendril' && w.bossId) continue; // step off them, don't waste the window on them
       if (t.def === 'ut_arm' && t.ai.st !== AS.Recover && w.ents.some((o) => o.def === 'ut_arm' && o.alive && o.ai!.st === AS.Recover)) continue;
       const d = Math.hypot(t.x - e.x, t.y - e.y);
       const awake = t.ai.st !== AS.Idle && t.ai.st !== AS.Wander && t.ai.st !== AS.Hidden && t.ai.st !== AS.Return;
@@ -95,7 +97,7 @@ export class Brain {
     // matron's pool charge → get to dry ground
     const boss = w.get(w.bossId);
     // Bloom tendrils root you and bite: anyone would step off them
-    for (const o of w.near(e.x, e.y, 1.5)) if (o.alive && o.def === 'tendril') { const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 25 && this.skill > 0.3) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return i; }
+    for (const o of w.near(e.x, e.y, 1.5)) if (o.alive && o.def === 'tendril') { const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 60 && this.skill > 0.3) { i.pressed |= BTN.DODGE; this.dodgeCd = 50; } return i; }
     // the Captain's charge: step out of the lane (anyone can read a red line on the deck)
     if (boss && boss.alive && boss.def === 'captain' && boss.data?.dash) { const bd = boss.data; const rx = e.x - boss.x, ry = e.y - boss.y; const along = rx * bd.dx + ry * bd.dy; const side = rx * -bd.dy + ry * bd.dx; if (along > -1 && along < 12 && Math.abs(side) < 1.9 && (this.skill > 0.05 || bd.dash === 1 && bd.dashT < 0.6)) { const sg = side >= 0 ? 1 : -1; i.mx = -bd.dy * sg; i.my = bd.dx * sg; if (bd.dash === 2 && this.dodgeCd <= 0 && pl.stam > 20 && this.skill > 0.3) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return i; } }
     if (boss && boss.alive && boss.def === 'matron' && boss.data?.cast > 0 && w.depthAt(e.x, e.y) > 0.02) { const dx = e.x - POI.sinkhole[0], dy = e.y - POI.sinkhole[1]; const l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return; }

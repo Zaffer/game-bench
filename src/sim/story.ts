@@ -93,7 +93,14 @@ export class Story {
   private catchUp(p: Ent) { // late joiners get a kit near the host's level
     const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
     c.level = Math.max(1, hc.level - 1); c.pendingKnacks = 0; for (let i = 0; i < Math.floor(c.level / 2) - 1; i++) { const pick = draftKnacks(this.w.rng, c)[0]; if (pick) c.knacks.push(pick); } if (c.level >= 2) c.pendingKnacks = 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
-    c.gear.weapon = makeWeapon('cutlass', Math.max(1, hc.gear.weapon.tier - 1), 1); this.w.recalc(p); p.hp = p.maxHp;
+    const ht = Math.max(1, hc.gear.weapon.tier);
+    c.gear.weapon = makeWeapon('cutlass', ht, 1);
+    // a newcomer is kitted out like one of the crew: coat, hat, a share of brass, then their own pick from Tally's rack
+    if (!c.gear.coat) c.gear.coat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'coat', minRar: 1 });
+    if (!c.gear.hat && hc.gear.hat) c.gear.hat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'hat', minRar: 1 });
+    c.brass = Math.max(c.brass, 30 + Math.floor(hc.brass * 0.4));
+    this.w.recalc(p); p.hp = p.maxHp;
+    if (this.w.flags.surge1 && !c.seen.rack) { const slot = p.pl!.slot; this.after(0.8, () => { if (p.alive && !c.seen.rack) this.w.emit({ t: 'ui', s: 'rack', slot }); }); }
   }
 
   private populateOverworld(z: Zone) {
@@ -221,7 +228,7 @@ export class Story {
     if (x.need === 'boss_dead' && w.bossId && w.get(w.bossId)?.alive) return 'No way out';
     if (x.lowTideOnly && w.tide > 0.5) return 'Flooded. Wait for the ebb';
     if (w.flags.surge) return 'Not now';
-    for (const e of w.ents) if (e.k === K.Enemy && e.alive && e.ai!.boss && e.ai!.st !== AS.Hidden && e.ai!.st !== AS.Idle) return 'No way out';
+    for (const e of w.ents) if (e.k === K.Enemy && e.alive && e.ai!.boss && !e.data?.bounty && e.ai!.st !== AS.Hidden && e.ai!.st !== AS.Idle && w.players.some((p) => Math.hypot(p.x - e.x, p.y - e.y) < 24)) return 'No way out';
     return true;
   }
   promptFor(o: Ent, p: Ent): string {
@@ -237,7 +244,7 @@ export class Story {
       case 'boards': return 'Look at the wall';
       case 'bounty': return this.complete ? 'Bounties' : f.surge1 ? 'Read the notices' : '';
       case 'ferry': return '';
-      case 'ring': return f.surge1 ? 'The Ring' : '';
+      case 'ring': return f.surge1 && !this.w.ents.some((o: Ent) => o.def === 'duelist' && o.alive) ? 'The Ring' : '';
       case 'stormbell': return this.complete && !f.surge ? 'Ring the storm bell' : '';
       case 'plot': return f.surge1 ? 'Tend the plot' : '';
       case 'build': return 'Build defence';
@@ -625,6 +632,8 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    // you wake at the lit beacon nearest to where you last walked, not the last one you happened to touch
+    if ((this.w.tick % 120) === 11 && this.w.zone.id === 'overworld' && this.w.flags.surge1 && !this.w.flags.surge) { const ld = this.w.players[0]; if (ld && ld.alive) { let bd = 1e9; for (const k in this.beacons) { const mk = this.beacons[k] ? this.w.zone.markers[k] : null; if (!mk) continue; const d2 = Math.hypot(mk.x - ld.x, mk.y - ld.y); if (d2 < bd) { bd = d2; this.respawnAt = k; } } } }
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
     if ((this.w.tick % 300) === 151 && this.w.flags.town_intro && this.stage !== 'title') for (const d of deedState(this.w)) if (d.done && !d.paid && !this.w.flags['deedseen_' + d.id]) { this.w.flags['deedseen_' + d.id] = 1; this.w.emit({ t: 'toast', s: `<span class="gold">Deed done:</span> ${d.text}. Collect at the notice board.` }); this.w.sfx('quest'); break; }
     // townsfolk stretch their legs by day

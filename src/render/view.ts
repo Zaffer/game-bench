@@ -210,6 +210,7 @@ export class View {
     for (const ch of s) { const gi = GKEYS.indexOf(ch); if (gi >= 0) r.overlay.push(sx, sy, 7 * scale, 9 * scale, gi * 8, 0, 7, 9, 0, 0, r.fontPage, 3, col[0], col[1], col[2], alpha, 0, 16, 0, 0); sx += 6 * scale; }
   }
 
+  spreadZoom = 0; zoomT = 0; onZoom: (() => void) | null = null;
   // ------------------------------------------------------------ frame
   draw(w: World, alpha: number, dt: number, local: Ent[]) {
     const r = this.r; this.time += dt; this.lastDraw.sprites = 0;
@@ -222,6 +223,18 @@ export class View {
     if (!n && (this.introScene ?? this.attract)) { const at = (this.introScene ?? this.attract)!; const ax = at.x + Math.sin(this.time * 0.07) * 1.5, ay = at.y + Math.cos(this.time * 0.05) * 1.2; tx = projX(ax, ay); ty = projY(ax, ay, 0); n = 1; }
     const fe = this.cineFocus ? w.get(this.cineFocus) : null;
     if (n) { if (local.length) { tx /= n; ty /= n; } if (fe) { const fx = projX(fe.x, fe.y), fy = projY(fe.x, fe.y, 0) - 10; tx = local.length ? tx * 0.25 + fx * 0.75 : fx; ty = local.length ? ty * 0.25 + fy * 0.75 : fy; } if (Math.hypot(tx - this.cam.x, ty - this.cam.y) > 420) this.camInit = false; if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * (fe ? 3.2 : 9)); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
+    // couch co-op: the camera pulls back a notch when the crew spreads, and comes back in when they regroup
+    if (local.length > 1 && !this.introScene) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const p of local) { if (p.pl!.ps === PS.Washed) continue; const sx = projX(p.x, p.y), sy = projY(p.x, p.y, 0); x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+      const f = Math.max((x1 - x0) / r.vw, (y1 - y0) / r.vh * 1.1);
+      this.zoomT -= dt;
+      if (this.zoomT <= 0) {
+        const base = r.scale - this.spreadZoom;
+        if (f > 0.58 && r.scale - 1 >= Math.max(2, Math.ceil(base * 0.6))) { this.spreadZoom--; this.zoomT = 0.7; this.onZoom?.(); }
+        else if (this.spreadZoom < 0 && f * (r.scale + 1) / r.scale < 0.38) { this.spreadZoom++; this.zoomT = 0.7; this.onZoom?.(); }
+      }
+    } else if (this.spreadZoom) { this.spreadZoom = 0; this.onZoom?.(); }
     // shake (trauma²)
     this.shake = Math.max(0, this.shake - dt * 1.8); const s2 = this.shake * this.shake;
     this.shakeDX = Math.round((Math.sin(this.time * 97) + Math.sin(this.time * 61.3)) * 3.2 * s2); this.shakeDY = Math.round((Math.cos(this.time * 83) + Math.sin(this.time * 47.7)) * 2.6 * s2);

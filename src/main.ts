@@ -45,7 +45,7 @@ class Game implements GameApi {
     }
     this.renderer.setAtlas(pages, ATLAS.page, makeFontCanvas()); setIconPages(pages);
     try { await Promise.all([(document as any).fonts.load('16px Pix'), (document as any).fonts.load('16px Silk')]); } catch { /* fine */ }
-    this.view = new View(this.renderer); this.input = new InputSys(document.body); this.ui = new UI(this);
+    this.view = new View(this.renderer); this.view.onZoom = () => this.resize(); this.input = new InputSys(document.body); this.ui = new UI(this);
     this.touch = new TouchPad(this.input, this.ui.root, this); this.net = new Net(this); this.bot = new Bot(this);
     let wake: any = null; const lock = () => { if (wake || !(navigator as any).wakeLock || document.hidden) return; (navigator as any).wakeLock.request('screen').then((l: any) => { wake = l; l.addEventListener?.('release', () => { wake = null; }); }).catch(() => {}); };
     this.input.onAnyGesture = () => { audio.unlock(); lock(); };
@@ -74,7 +74,7 @@ class Game implements GameApi {
     this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
     (window as any).wrecklight.ready = true;
   }
-  resize() { const c = this.renderer.canvas; const dpr = Math.min(devicePixelRatio || 1, 3); const w = Math.max(320, Math.round(c.clientWidth * dpr)), h = Math.max(200, Math.round(c.clientHeight * dpr)); this.renderer.zoomBias = this.settings.zoom + (this.locals.length > 1 ? -1 : 0); this.renderer.resize(w, h); }
+  resize() { const c = this.renderer.canvas; const dpr = Math.min(devicePixelRatio || 1, 3); const w = Math.max(320, Math.round(c.clientWidth * dpr)), h = Math.max(200, Math.round(c.clientHeight * dpr)); this.renderer.zoomBias = this.settings.zoom + (this.locals.length > 1 ? -1 : 0) + (this.view?.spreadZoom ?? 0); this.renderer.resize(w, h); }
   applySettings() {
     const s = this.settings; audio.setVolumes(s.master, s.music, s.sfx); if (this.view) { this.view.shakeScale = s.shake; this.view.flashScale = s.flash; } if (this.input) this.input.swapTriggers = !!s.swap;
     if (this.renderer) this.resize();
@@ -139,6 +139,8 @@ class Game implements GameApi {
   saveNow() {
     if (this.state !== 'play' || this.net.role === 'client') { if (this.state === 'play' && this.net.role === 'client') this.net.saveGuest(); return; }
     try {
+      // the sea takes its cut the moment the crew falls, not when the screen fades back in
+      if (this.world.players.length && this.world.players.every((p) => p.pl!.ps === 10 /* PS.Washed */)) this.world.story.respawnAll();
       for (const l of this.locals) this.chars[l.slot] = l.ent.pl!.char;
       const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex); d.hs = this.ui.hintsSeen;
       // where you stood, if it was a quiet spot out in the open (otherwise you wake at your last beacon)

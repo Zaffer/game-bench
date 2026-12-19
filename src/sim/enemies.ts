@@ -756,7 +756,7 @@ function brainCritter(w: World, e: Ent, dt: number) {
 /** Pip's father: harmless, untouchable, drawn to the nearest lantern-bearer. */
 function brainMender(w: World, e: Ent, dt: number) {
   const d = e.data; e.invuln = 1; e.ai!.alert = 0;
-  const p = w.nearestPlayer(e.x, e.y, 10); const dd = p ? Math.hypot(p.x - e.x, p.y - e.y) : 99;
+  const p = w.nearestPlayer(e.x, e.y, d.met ? 26 : 10); const dd = p ? Math.hypot(p.x - e.x, p.y - e.y) : 99; // once he knows you he keeps you in sight
   if (!d.met) { e.anim = 'idle'; e.animT += dt * 0.5; e.frame = -1; e.vx = e.vy = 0; if (p && dd < 4.2 && w.los(e.x, e.y, p.x, p.y, false)) { d.met = 1; w.story.menderMet(e); } return; }
   if (p && dd > 2.3 && !w.flags.surge) { moveTo(w, e, p.x, p.y, dd > 5 ? 4.6 : 3.4, dt, true, true); e.anim = 'run'; e.animT += dt * 0.6; e.frame = -1; if ((w.tick + e.id) % 420 === 0) w.emit({ t: 'bark', id: e.id, s: w.rng.pick(['...mend...', '...the net...', '...Pip...']), x: e.x, y: e.y }); }
   else { e.vx = e.vy = 0; e.anim = 'idle'; e.animT += dt * 0.5; e.frame = -1; if (p) e.face = Math.atan2(p.y - e.y, p.x - e.x); }

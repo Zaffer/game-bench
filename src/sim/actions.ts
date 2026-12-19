@@ -23,7 +23,8 @@ export function sell(w: World, p: Ent, id: number): number {
 /** First real weapon: Tally's rack after the surge. */
 export function pickRack(w: World, p: Ent, wc: WClass): boolean {
   const c = p.pl!.char; if (c.seen.rack) return false; c.seen.rack = 1;
-  const it = rollItem(w.rng, 2, { slot: 'weapon', wc, minRar: 1 }); it.rar = 1; c.bag.push(it); equip(w, p, it.id); w.emit({ t: 'loot', x: p.x, y: p.y, s: it.name, a: 1, slot: p.pl!.slot, o: it }); return true;
+  const tier = Math.max(2, ...w.players.filter((q) => q !== p).map((q) => q.pl!.char.gear.weapon.tier)); // a late pick matches what the crew already carries
+  const it = rollItem(w.rng, tier, { slot: 'weapon', wc, minRar: 1 }); it.rar = 1; c.bag.push(it); equip(w, p, it.id); w.emit({ t: 'loot', x: p.x, y: p.y, s: it.name, a: 1, slot: p.pl!.slot, o: it }); return true;
 }
 export function sellJunk(w: World, p: Ent): number { const c = p.pl!.char; let v = 0; for (const it of c.bag.filter((x) => x.rar === 0)) v += sell(w, p, it.id); return v; }
 export function openCrates(w: World, p: Ent): { items: Item[]; brass: number; mats: [string, number][] } {
