@@ -18,6 +18,7 @@
 - Pause: 09:28 → 18:50 on 2026-12-18 (usage limit; not counted).
 - Session 3: 18:50 → 20:34 on 2026-12-18 = 1 h 44 min worked (stopped by the usage limit at ~20:34).
 - Pause: 20:34 → 21:08 (usage limit; not counted).
+- LIMIT PROTOCOL (user instruction 21:15): between work batches run `tools/usage.sh` (5-hour session %, week %, Fable week %, reset times). Near a limit: write the state hand-off here, then arm a one-shot CronCreate ~3 min after the reset. Timers armed as safety nets: 02:13 Dec 19 (5-hour reset 02:10) and 06:06 Dec 23 (Fable weekly reset). Sub-agents run on opus/sonnet to spare the Fable budget. On any wake-up: record the pause here and recompute the deadline.
 - Session 4: resumed 21:08 on 2026-12-18. Worked so far 4 h 39 min; remaining budget 7 h 21 min → **work until 04:29 on 2026-12-19** (adjust again if another pause happens).
 
 - 07:59 RESUMED. State at resume: balance pass in progress (attack cadence too fast: cutlass 4.5 hits/s; bosses die in <30 s to the bot; bot@skill 0.5 finishes story in ~9 min → target 15–18 min bot time ≈ 55 min human). Cave stall: Old Glim hidden + bot can't find it. Uncommitted: shader foam/shingle fix, enemy glow, HP rebalance, stern dungeon expansion, bloom-heart nests, icons.ts.
@@ -39,3 +40,4 @@
 
 - 20:15–20:34 Shipped: phone multi-crew HUD, drop-in hint / drop-out / hand-over of devices, snappier light chains, boss checkpoints (flags bossck_*), bot steps off tendrils. Judge #3 cut off by the usage limit at ~20:34.
 - 21:08 RESUMED (session 4). Judge #3 resumed on a refreshed snapshot.
+- 21:10 Judge #3 killed by the weekly Fable limit; user reset usage at ~21:15 (no meaningful pause; session 4 continues). Limit protocol set up (tools/usage.sh, wake-up timers).
