@@ -303,7 +303,7 @@ export class View {
     if (z.interior) amb = z.ambient ?? [0.4, 0.4, 0.5];
     else {
       const p = w.phase(); const dusk = Math.max(0, 1 - Math.abs(p - 0.56) / 0.09) + Math.max(0, 1 - Math.abs(p - 0.97) / 0.06) + Math.max(0, 1 - Math.abs(p + 0.03) / 0.06);
-      amb = [0.26 + 0.76 * day + 0.2 * dusk, 0.33 + 0.67 * day + 0.02 * dusk, 0.56 + 0.4 * day - 0.12 * dusk];
+      amb = [0.31 + 0.71 * day + 0.2 * dusk, 0.38 + 0.62 * day + 0.02 * dusk, 0.6 + 0.36 * day - 0.12 * dusk];
       // weather: rain greys and cools the light; fog flattens it
       const rn = this.introScene ? this.introScene.rain : w.rain, fg = this.introScene ? 0 : w.fog;
       if (rn > 0.01) { amb = [amb[0] * (1 - 0.3 * rn), amb[1] * (1 - 0.24 * rn), amb[2] * (1 - 0.12 * rn)]; this.drawRain(rn, dt, w); }

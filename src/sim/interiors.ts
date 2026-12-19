@@ -76,7 +76,7 @@ function genStern(): Zone {
 }
 
 function genCave(): Zone {
-  const z = new Zone('cave', 44, 44); z.interior = true; z.name = 'Sea-cave under the Candle'; z.ambient = [0.37, 0.43, 0.56]; z.music = 'deep';
+  const z = new Zone('cave', 44, 44); z.interior = true; z.name = 'Sea-cave under the Candle'; z.ambient = [0.41, 0.47, 0.6]; z.music = 'deep';
   const rng = new RNG(7702);
   const path: [number, number, number][] = [[6, 38, 3.2], [10, 33, 2.6], [15, 30, 2.4], [20, 31, 2.8], [25, 28, 2.4], [24, 21, 6.2], [17, 17, 2.2], [12, 13, 3.4], [18, 9, 2.2], [25, 8, 2.4], [31, 6, 3.2], [34, 14, 2.6], [36, 21, 3.4], [32, 26, 2.2]];
   const carve = (a: [number, number, number], b: [number, number, number]) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])); for (let i = 0; i <= n; i++) { const t = i / n; z.blob(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, T.SILT, 2, 900 + i, 0.25); } };
