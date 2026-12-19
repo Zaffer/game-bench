@@ -220,7 +220,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
   if (pl.ps === PS.Block && !h.unblockable && src) {
     const toSrc = Math.atan2(-ny, -nx);
     if (Math.abs(angDiff(e.face, toSrc)) < 1.9) {
-      if (pl.parryT <= 0.21 * st.parry) {
+      if (pl.parryT <= 0.27 * st.parry) {
         w.emit({ t: 'parry', x: e.x, y: e.y, slot: pl.slot, id: e.id }); w.sfx('parry', e.x, e.y);
         pl.stam = Math.min(st.stamMax, pl.stam + 30); pl.riposteT = 1.8; e.invuln = 0.3; e.hitstop = 0.1;
         if (st.flags.counter) e.hp = Math.min(e.maxHp, e.hp + 8);
