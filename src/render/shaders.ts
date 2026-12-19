@@ -127,7 +127,9 @@ void main(){
   float wetK;
   vec3 col;
   if(t == 0){
-    col = uInterior > 0.5 ? vec3(0.03, 0.03, 0.05) : uWater[2] * 0.8;
+    // indoors the dark beyond the walls is black water, slowly moving, so a room never floats in a flat void
+    if(uInterior > 0.5){ float n = fbm(floor(w * 4.0) / 4.0 * 0.35 + vec2(uTime * 0.03, -uTime * 0.02)); float b = step(0.55, n) + step(0.68, n); col = vec3(0.022, 0.028, 0.05) + vec3(0.012, 0.022, 0.036) * b; }
+    else col = uWater[2] * 0.8;
   } else {
     int s = shadeFor(t, w, P, wetK);
     col = tc(t, s);
