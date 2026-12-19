@@ -538,8 +538,17 @@ export class Story {
   bossFight() { return this.w.ents.some((e) => e.k === K.Enemy && e.alive && !!e.ai && e.ai.boss && e.ai.alert > 0 && e.ai.st !== AS.Hidden && e.ai.st !== AS.Idle); }
   private sailPos(k: number, turned: number): [number, number] { const kk = Math.min(1, k); let x = 214 + (129 - 214) * kk, y = 7 + (13.5 - 7) * kk; if (turned > 0) { x += turned * 0.55; y -= turned * 0.5; } return [x, y]; }
   private sailShip(): Ent | null { const w = this.w; if (w.zone.id !== 'overworld') return null; let s = w.ents.find((o) => o.data?.brig) ?? null; if (!s) { s = spawnObj(w, 'brig', 214, 7, { model: 'brig', r: 0.1, data: { brig: 1 } }); s.lightR = 7; s.lightC = [1, 0.74, 0.42]; } return s; }
+  /** If she struck: from the next day her crew walk the Teeth, in the dress the sea gave them. */
+  private petrelCrew() {
+    const w = this.w, f = w.flags; if (f.sail !== 3 || f.sail_crew === 2 || w.day <= (f.sail_day ?? 0) || w.zone.id !== 'overworld') return;
+    const here = w.ents.filter((e) => e.data?.petrel && e.alive); if (here.length) { const ld = w.players[0]; if (ld && here.some((e) => Math.hypot(e.x - ld.x, e.y - ld.y) < 12)) f.sail_crew = 2; return; }
+    const lvl = this.enemyLevel(); let n = 0;
+    for (const def of ['w_deck', 'w_deck', 'w_harp', 'w_deck', 'w_lamp']) { for (let k = 0; k < 20; k++) { const x = 121 + w.rng.range(-6, 6), y = 27 + w.rng.range(-5, 5); if (w.zone.free(x, y, 0.8) && w.zone.eAt(x, y) > 0.3) { const e = w.spawnEnemy(def, x, y, { lvl, tag: 'petrel' }); e.data.petrel = 1; n++; break; } } }
+    if (n) this.note('q_sail', 'The Petrel', 'She struck the Teeth at the top of the tide. Her crew walk the rocks under the Candle now, in the dress the sea gave them.', true);
+  }
   private sailUpdate() {
     const w = this.w, f = w.flags; const SAIL_SECS = 104;
+    if (f.sail === 3 && f.sail_crew !== 2 && (w.tick % 60) === 2) this.petrelCrew();
     if (!f.sail) {
       const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.44 || p > 0.5) return;
       f.sail = 1; f.sail_t0 = w.time; f.sail_day = w.day; const s = this.sailShip(); if (s) this.beat(s, 2.8);
