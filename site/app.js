@@ -253,7 +253,7 @@ function maker(g) {
     h('p', { className: 'maker' }, g.model),
     h('ul', { className: 'work' },
       h('li', {}, day(g.built.date)),
-      g.built.seconds >= 60 ? h('li', { title: 'From the start of the model to its last commit.' }, `built in ${span(g.built.seconds)}`) : null,
+      g.built.seconds >= 60 ? h('li', { title: `From the start of the model to its last commit${g.built.paused ? `, without the ${span(g.built.paused)} it was stopped at its usage limit` : ''}.` }, `built in ${span(g.built.seconds)}`) : null,
       h('li', {}, count(g.built.commits, 'commit')),
       g.later ? h('li', { title: 'Changes that were asked for after the first attempt.' }, `then ${count(g.later.commits, 'commit')} of later edits, to ${day(g.later.date)}`) : null,
       h('li', {}, count(g.lines, 'line'), ' of code'),

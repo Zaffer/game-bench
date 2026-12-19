@@ -1,7 +1,7 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, model, released, commit, prompt, reference?, started?, title?, tagline? }
+// games.json entry: { slug, model, released, commit, prompt, reference?, started?, pauses?, title?, tagline? }
 //   slug    the game's id: the folder the game is served from and the name of its branch (the game's
 //           name, so neither says which model made it). The branch is what keeps the id from being
 //           used twice: a model sees that the branch is there before it takes the name (the memo in prompts/).
@@ -18,6 +18,9 @@
 //           its source: nothing of a game is built here. Before 0.5 the whole branch is served.
 //   started when the model was started, if that wasn't straight after the commit its branch began from
 //           (a time with its zone, like 2026-12-11T01:18:35-05:00); the build time is counted from it
+//   pauses  the times the model was stopped at its usage limit and waited to go on: [[from, to], ...],
+//           each a time with its zone. They are left out of the build time, and a break that is such
+//           a pause doesn't end the model's first run. No commit can be inside one.
 //   reference  true for the one game the scores are measured from: it is 1500 for good, and every
 //           other score is a distance from it (worker/src/stats.js)
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
@@ -189,7 +192,8 @@ async function start(slug, shot) {
 async function snap(path, shot, width, height, wait) {
   const profile = mkdtempSync(join(tmpdir(), 'game-bench-'));
   try {
-    const proc = Bun.spawn([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
+    // No graphics card here, so WebGL is drawn in software: a game that needs WebGL can then start in the test too.
+    const proc = Bun.spawn([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio',
       `--user-data-dir=${profile}`, `--window-size=${width},${height}`, `--virtual-time-budget=${wait}`, '--enable-logging=stderr',
       `--screenshot=${shot}`, `http://localhost:${server.port}/${path}`], { stdout: 'ignore', stderr: 'pipe', timeout: 90_000 });
     const log = await new Response(proc.stderr).text();
@@ -250,7 +254,8 @@ const BREAK = 6 * 3600;
 
 // From the times of the branch's own commits: { commits, built: { commits, seconds, date }, later }.
 //   built  the first run: its commits, the time from its start to its last commit, and its day
-//          (at: that last commit's time, to list the games by age).
+//          (at: that last commit's time, to list the games by age). The entry's pauses are left out
+//          of the time (paused: how long they were).
 //          The start is the entry's "started" time if it has one, else the commit the branch began
 //          from (the last one it shares with main, or its first commit: the commit of the prompt, made as the model was
 //          started). If that commit is a long break before the model's first commit, the model was
@@ -259,17 +264,28 @@ const BREAK = 6 * 3600;
 const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
 // A branch with no history of its own (git worktree add --orphan) begins from its own first commit,
 // the one with only MEMO.md in it: that commit then has the part of the commit of the prompt.
-function work(commit, started) {
+function work(commit, started, pauses = []) {
   const base = gitOk('merge-base', 'HEAD', commit) ? git('merge-base', 'HEAD', commit) : git('rev-list', '--max-parents=0', commit);
   const times = git('log', '--reverse', '--format=%ct', commit, `^${base}`).split('\n').filter(Boolean).map(Number);
-  let first = times.findIndex((t, i) => i > 0 && t - times[i - 1] > BREAK);
+  // The pauses, in seconds: the model was stopped at its usage limit, so the time is not work and not a break.
+  const stops = pauses.map((p) => {
+    const [a, b] = Array.isArray(p) ? p.map((t) => Date.parse(t) / 1000) : [];
+    if (!(a < b)) throw new Error(`${JSON.stringify(p)} is not a pause: [from, to], each a time with its zone`);
+    if (times.some((t) => t > a && t < b)) throw new Error(`a commit was made inside the pause ${JSON.stringify(p)}`);
+    return [a, b];
+  });
+  // How much of the time from a to b the model was paused.
+  const paused = (a, b) => stops.reduce((n, [x, y]) => n + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
+  const gap = (a, b) => b - a - paused(a, b);
+  let first = times.findIndex((t, i) => i > 0 && gap(times[i - 1], t) > BREAK);
   if (first < 0) first = times.length;
   let from = started ? Date.parse(started) / 1000 : +git('log', '-1', '--format=%ct', base);
   if (Number.isNaN(from)) throw new Error(`"${started}" is not a time`);
-  if (times.length && (times[0] - from > BREAK || from > times[0])) [from] = times;
+  if (times.length && (gap(from, times[0]) > BREAK || from > times[0])) [from] = times;
+  const last = first ? times[first - 1] : 0;
   return {
     commits: times.length,
-    built: { commits: first, seconds: first ? times[first - 1] - from : 0, date: first ? date(times[first - 1]) : null, at: first ? times[first - 1] : 0 },
+    built: { commits: first, seconds: first ? gap(from, last) : 0, paused: first ? paused(from, last) : 0, date: first ? date(last) : null, at: last },
     later: first < times.length ? { commits: times.length - first, date: date(times[times.length - 1]) } : null,
   };
 }
@@ -399,7 +415,7 @@ for (const g of games) {
     prompt: g.prompt,
     commit: g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),
-    ...work(g.commit, g.started),
+    ...work(g.commit, g.started, g.pauses),
     files: all.length,
     bytes,
     lines: (built && sourceLines(served)) || code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),

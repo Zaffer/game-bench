@@ -57,6 +57,8 @@ From MEMO v0.5 the build takes the game from the `dist/` folder of the commit. I
 
 The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 
+A model can be stopped at its usage limit and go on hours later, in the same attempt. Such a stop is not work, and it is not the end of the attempt, so give these times in the entry as `"pauses": [["2026-12-18T00:52:00-05:00", "2026-12-18T07:59:00-05:00"]]`: each is a start and an end. The model's own log of its work has them, if it kept one. The build leaves them out of the build time, and a break that is a pause doesn't put the commits after it with the later edits. It stops if a commit was made inside a pause.
+
 ## Play tests
 
 An agent (a model that plays by itself) plays each game and scores it against the prompt. The result is a file in `playtests/`, named after the game's slug, and the site shows it on the game's card and in the ranking, closed until the visitor opens it. A play test belongs to one commit: when the commit of an entry changes, its play test is left out until the game is tested again.
