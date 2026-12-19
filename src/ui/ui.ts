@@ -428,17 +428,19 @@ export class UI {
   }
   private onlineBody() {
     const g = this.g, o = g.online; const inp = h('input.txt.f', { maxlength: '6', placeholder: 'CODE', onclick: () => inp.focus() }) as HTMLInputElement;
+    inp.value = this.joinCode; inp.addEventListener('input', () => { this.joinCode = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); });
+    const keys = h('div.grid', { style: 'grid-template-columns:repeat(9, auto);gap:calc(var(--u)*1)' }, ...'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('').map((ch) => { const b = this.btn(ch, () => { this.joinCode = (this.joinCode + ch).slice(0, 5); this.onlineMsg = ''; this.render(); }, { cls: '.small' }); b.style.fontFamily = 'Silk'; b.style.textAlign = 'center'; return b; }), this.btn('⌫', () => { this.joinCode = this.joinCode.slice(0, -1); this.render(); }, { cls: '.small' }));
     const join = () => { const v = inp.value.trim().toUpperCase(); if (v.length >= 4) { g.joinOnline(v); this.render(); } else { g.playSfx('ui_error'); this.onlineMsg = 'Type the five-letter code your host can see.'; this.render(); } };
     inp.addEventListener('keydown', (ev2) => { ev2.stopPropagation(); if (ev2.key === 'Enter') { ev2.preventDefault(); join(); } else if (ev2.key === 'Escape') { ev2.preventDefault(); inp.blur(); } });
     const inGame = (g as any).state === 'play';
     return h('div.panel', { style: 'width:calc(var(--u)*170)' }, h('div.title', null, 'CREW UP ONLINE'),
       o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.peers ? 'Crew aboard: ' + (o.peers + 1) : 'Waiting for crew'}. Friends choose "Join a crossing" on the title screen and type this code.`), inGame ? this.btn('Back to the voyage', () => this.close()) : null, this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
         : o.role === 'client' ? h('div.col', null, h('div', null, `Crossing ${o.code}: ${o.status}`), this.btn('Leave', () => { g.leaveOnline(); this.render(); }))
-          : h('div.col', null, h('div.sub', null, 'Peer-to-peer over WebRTC. One player hosts their world; up to three friends join with a code.'), this.btn('Host a crossing (your world)', () => { g.hostOnline(); this.render(); }), h('div.sep'), inGame ? null : h('div', null, 'Join a crossing:'), inGame ? null : inp, inGame ? null : this.btn('Join', join), this.onlineMsg && !inGame ? h('div.red', null, this.onlineMsg) : null),
+          : h('div.col', null, h('div.sub', null, 'Peer-to-peer over WebRTC. One player hosts their world; up to three friends join with a code.'), this.btn('Host a crossing (your world)', () => { g.hostOnline(); this.render(); }), h('div.sep'), inGame ? null : h('div', null, 'Join a crossing:'), inGame ? null : inp, inGame ? null : keys, inGame ? null : this.btn('Join', join), this.onlineMsg && !inGame ? h('div.red', null, this.onlineMsg) : null),
       o.role === 'host' && inGame ? null : this.btn('Back', () => this.close()));
   }
 
-  onlineMsg = '';
+  onlineMsg = ''; joinCode = '';
   // ------------------------------------------------------------------ title + epilogue
   titleEl: HTMLElement | null = null; titleFocus = 0;
   showTitle() {
