@@ -773,7 +773,7 @@ function brainCritter(w: World, e: Ent, dt: number) {
 function brainOmen(w: World, e: Ent, dt: number) {
   const d = e.data, f = w.flags, g = w.zone.markers.gate; e.invuln = 1; e.ai!.alert = 0; e.animT += dt * 0.5; e.frame = -1;
   const p = w.nearestPlayer(e.x, e.y, 30); const dd = p ? Math.hypot(p.x - e.x, p.y - e.y) : 99;
-  if (!(w.story.stage === 'strand' || w.story.stage === 'wake' || (w.story.stage === 'surge' && !f.surge)) || f.surge1) { f.omen_done = 1; if (dd > 34) { e.remove = true; return; } d.omen = 0; e.invuln = 0; e.team = TEAM.BLOOM; e.ai!.alert = 1; if (p) e.ai!.tgt = p.id; e.maxHp = e.hp = 150; d.nameTag = 'THE CARPENTER'; d.labelUntil = w.time + 14; return; }
+  if (!(w.story.stage === 'strand' || w.story.stage === 'wake' || (w.story.stage === 'surge' && !f.surge)) || f.surge1) { f.omen_done = 1; if (dd > 34) { e.remove = true; return; } d.omen = 0; e.invuln = 0; e.team = TEAM.BLOOM; e.ai!.alert = 1; if (p) e.ai!.tgt = p.id; e.ai!.homeX = 62; e.ai!.homeY = 128.5; setSt(e, AS.Chase); e.maxHp = e.hp = 150; d.nameTag = 'THE CARPENTER'; d.labelUntil = w.time + 14; return; }
   if (!d.mode) { e.anim = 'idle'; e.vx = e.vy = 0; e.face = Math.atan2(g.y - e.y, g.x - e.x); if (p && dd < 8 && w.los(e.x, e.y, p.x, p.y, false)) { d.mode = 1; d.t = 1.6; w.story.omenSeen(e); } return; }
   if (d.mode === 1) { e.anim = 'idle'; d.t -= dt; if (d.t <= 0) d.mode = 2; return; }
   if (Math.hypot(e.x - g.x, e.y - g.y) > 13) { moveTo(w, e, g.x + 8, g.y + 0.5, 2.5, dt, true, true); e.anim = 'run'; } else { e.vx = e.vy = 0; e.anim = 'idle'; e.face = Math.atan2(g.y - e.y, g.x - e.x); }

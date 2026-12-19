@@ -33,7 +33,7 @@ const glyphs = (d: Device | undefined) => d && d.type === 'pad' && (d as any).br
   ? { atk: 'Y', heavy: 'X', dodge: 'B', use: 'A', block: 'L', s: ['R', 'ZR', 'ZL'], flask: '▲', pet: '▼', menu: '+', ok: 'B', back: 'A', alt: 'Y', tab: 'L/R' }
   : d && d.type === 'pad'
   ? { atk: 'X', heavy: 'Y', dodge: 'A', use: 'B', block: 'LB', s: ['RB', 'RT', 'LT'], flask: '▲', pet: '▼', menu: '≡', ok: 'A', back: 'B', alt: 'X', tab: 'LB/RB' }
-  : d && d.type === 'touch' ? { atk: '', heavy: '', dodge: '', use: '', block: '', s: ['1', '2', '3'], flask: '', pet: '', menu: '', ok: '', back: '', alt: '', tab: '' }
+  : d && (d.type === 'touch' || (d.type as string) === 'bot') ? { atk: '', heavy: '', dodge: '', use: '', block: '', s: ['1', '2', '3'], flask: '', pet: '', menu: '', ok: '', back: '', alt: '', tab: '' }
   : { atk: 'LMB', heavy: 'RMB', dodge: 'SPACE', use: 'E', block: 'SHIFT', s: ['1', '2', '3'], flask: 'Q', pet: 'G', menu: 'TAB', ok: 'ENTER', back: 'ESC', alt: 'X', tab: 'Q/E' };
 
 interface HudEls { root: HTMLElement; nm: HTMLElement; hp: HTMLElement; hpLag: HTMLElement; hpT: HTMLElement; st: HTMLElement; xp: HTMLElement; pips: HTMLElement; sk: HTMLElement[]; skCd: HTMLElement[]; badge: HTMLElement; prompt: HTMLElement; promptT: HTMLElement; hold: HTMLElement; key: string }

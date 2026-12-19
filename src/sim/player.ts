@@ -27,7 +27,7 @@ export function grantXp(w: World, p: Ent, n: number) {
   c.xp += n;
   while (c.level < MAX_LEVEL && c.xp >= xpFor(c.level)) {
     c.xp -= xpFor(c.level); c.level++; if (c.level % 2 === 0) c.pendingKnacks++; // a knack every second level: fewer, weightier choices
-    w.recalc(p); p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5); p.pl!.flask = p.pl!.stats.flaskMax;
+    w.recalc(p); if (p.pl!.ps !== PS.Down && p.pl!.ps !== PS.Washed) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5); p.pl!.flask = p.pl!.stats.flaskMax;
     w.emit({ t: 'levelup', x: p.x, y: p.y, a: c.level, slot: p.pl!.slot, id: p.id });
   }
   if (c.pendingKnacks > 0 && !c.offer) c.offer = draftKnacks(w.rng, c);

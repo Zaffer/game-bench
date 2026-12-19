@@ -11,7 +11,7 @@ export function equip(w: World, p: Ent, id: number, charm = 0): boolean {
   const it = c.bag[i]; it.isNew = false;
   const key = (it.slot === 'charm' ? (charm === 1 || (charm === 0 && c.gear.charm1 && !c.gear.charm2) ? 'charm2' : 'charm1') : it.slot) as keyof typeof c.gear;
   const old = c.gear[key] as Item | null; (c.gear as any)[key] = it; c.bag.splice(i, 1); if (old) c.bag.push(old);
-  w.recalc(p); w.sfx('equip', p.x, p.y); if (it.slot === 'weapon') { p.pl!.combo = 0; p.pl!.ammo = 4; p.pl!.reloadT = 0; }
+  w.recalc(p); w.sfx('equip', p.x, p.y); if (it.slot === 'weapon') { p.pl!.combo = 0; if (p.pl!.reloadT > 0 || p.pl!.ammo < 4) { p.pl!.ammo = 0; p.pl!.reloadT = Math.max(p.pl!.reloadT, 1.25); } } // a half-spent gun comes back out of the bag unloaded
   return true;
 }
 export function unequip(w: World, p: Ent, key: 'coat' | 'hat' | 'charm1' | 'charm2'): boolean {

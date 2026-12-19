@@ -353,7 +353,7 @@ export class View {
     // boss-ish glow motes
     if (e.def === 'jelly' && e.alive && Math.random() < 0.08) this.part(x, y, 0.4, 0, 0, -0.5, 0.6, C.glim, 1, 0, 1);
     // player-only world UI: charge / channel / reload pips are drawn by the HUD
-    if (e.k === K.Enemy && e.alive && e.data?.nameTag && e.data.labelUntil > w.time) this.text(x, y, z + e.h + 0.45, e.data.nameTag, [1, 0.78, 0.3], 0.95, 1, -16);
+    if (e.k === K.Enemy && e.alive && e.data?.nameTag && e.data.labelUntil > w.time) this.text(x, y, z + e.h + 1.0, e.data.nameTag, [1, 0.78, 0.3], 0.95, 1, -16);
     if (e.k === K.Enemy && e.alive && e.ai!.elite && e.data?.affix && e.data.labelUntil > w.time && e.ai!.st !== AS.Hidden) this.text(x, y, z + e.h + 0.45, ELITE_NAMES[e.data.affix] ?? 'OLD ONE', [1, 0.78, 0.3], 0.95, 1, -16);
     if (e.k === K.Enemy && e.alive && e.hp < e.maxHp && !e.ai!.boss) { // small health bar
       const wpx = Math.round(clamp(e.r * 34, 10, 30)); const f = clamp(e.hp / e.maxHp, 0, 1); const r = this.r;

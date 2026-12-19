@@ -47,6 +47,7 @@ export class Brain {
       if (t.def === 'tendril' && w.bossId) continue; // step off them, don't waste the window on them
       if (t.def === 'ut_arm' && t.ai.st !== AS.Recover && w.ents.some((o) => o.def === 'ut_arm' && o.alive && o.ai!.st === AS.Recover)) continue;
       const d = Math.hypot(t.x - e.x, t.y - e.y);
+      if (this.companion && d > 3.5 && Math.hypot(t.x - this.companion.x, t.y - this.companion.y) > 9) continue; // a hired hand does not leave its skipper to chase
       const awake = t.ai.st !== AS.Idle && t.ai.st !== AS.Wander && t.ai.st !== AS.Hidden && t.ai.st !== AS.Return;
       if (t.ai.st === AS.Hidden && !(t.def === 'oldglim' && t.data?.woke)) { if (d > 2.2 || t.def === 'eel') continue; }
       if (!awake && d > 6.5 && !t.ai.boss) continue;
@@ -101,6 +102,7 @@ export class Brain {
     // the Captain's charge: step out of the lane (anyone can read a red line on the deck)
     if (boss && boss.alive && boss.def === 'captain' && boss.data?.dash) { const bd = boss.data; const rx = e.x - boss.x, ry = e.y - boss.y; const along = rx * bd.dx + ry * bd.dy; const side = rx * -bd.dy + ry * bd.dx; if (along > -1 && along < 12 && Math.abs(side) < 1.9 && (this.skill > 0.05 || bd.dash === 1 && bd.dashT < 0.6)) { const sg = side >= 0 ? 1 : -1; i.mx = -bd.dy * sg; i.my = bd.dx * sg; if (bd.dash === 2 && this.dodgeCd <= 0 && pl.stam > 20 && this.skill > 0.3) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return i; } }
     if (boss && boss.alive && boss.def === 'matron' && boss.data?.cast > 0 && w.depthAt(e.x, e.y) > 0.02) { const dx = e.x - POI.sinkhole[0], dy = e.y - POI.sinkhole[1]; const l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return; }
+    if (this.companion && this.companion.pl!.ps === PS.Down && !w.flags.duel) { const c2 = this.companion; if (pl.prompt && /^Haul up/.test(pl.prompt) && pl.promptId) { i.held |= BTN.USE; if (pl.ps !== PS.Channel) i.pressed |= BTN.USE; } else if (Math.hypot(c2.x - e.x, c2.y - e.y) > 0.8) this.nav(i, c2.x, c2.y); return; } // the skipper is down: nothing else matters
     if (this.duelTgt && this.duelTgt.alive && this.duelTgt.pl && this.duelTgt.pl.ps !== PS.Down && w.flags.duel) { this.duel(i, this.duelTgt); return; }
     const tgt = this.mode === 'idle' ? null : this.target();
     if (tgt && !(this.mode === 'goto' && !this.fightOnWay(tgt))) { this.hadTarget = true; this.fight(i, tgt); return; }

@@ -506,6 +506,7 @@ export class Story {
         if (o.s === 'bellhook') { if (!f.bell_hook) { f.bell_hook = 1; w.giveXp(60, o.x, o.y); w.sfx('story_sting'); this.note('bells', 'The bell room', 'One hook hangs empty. The rope on it is new, and has never been wet.', true); } w.emit({ t: 'banner', s: 'AN EMPTY HOOK', s2: 'The rope on it is new.' }); break; }
         w.sfx('bell', o.x, o.y); { const S2 = SHIPS[+o.s.slice(4)]; w.emit({ t: 'bark', id: o.id, s: `the ${S2[0]} · ${S2[1] === 1 ? 'last winter' : S2[1] + ' winters gone'}`, x: o.x, y: o.y }); }
         for (const q of w.near(o.x, o.y, 13)) if (q.k === K.Enemy && q.alive && q.ai && !q.ai.boss && q.ai.st !== AS.Hidden && !q.ai.alert) { q.ai.alert = 1; q.ai.tgt = p.id; } // a bell carries; what lives down here comes to it
+        { const bit = 1 << +o.s.slice(4); const was = f.bellsRung ?? 0; f.bellsRung = was | bit; if (was !== 4095 && f.bellsRung === 4095) { w.giveXp(160, o.x, o.y); w.sfx('story_sting'); this.note('bells', 'The bell room', 'I rang them all, once each. Twelve names said aloud down here, where the town cannot hear.', true); w.emit({ t: 'banner', s: 'TWELVE NAMES', s2: 'Rung once each. Nobody up there heard.' }); } }
         if (!f.bells) { f.bells = 1; w.giveXp(80, o.x, o.y); w.sfx('story_sting'); this.note('bells', 'The bell room', 'Under the Candle: every bell they ever took, hung in the dark where the town cannot hear them.'); w.emit({ t: 'banner', s: 'THE BELL ROOM', s2: 'Every bell they ever took.' }); }
         break;
       }

@@ -258,3 +258,13 @@ Ranked problems → status (04:10):
 14. Banner over busy art — left
 15. Bell room gives no text — bells now say the ship and how many winters gone
 Bugs: chart caption reworded; flask is buffered already (not reproduced); debug.sail in town left.
+
+## QA round 6 — opus, snapshot 04:09 Dec 19 build (scratchpad/qa6/REPORT.md) — no blockers, 2 major
+- M1 hired hand kept fighting while the skipper lay down — FIXED: a fallen skipper overrides everything (walks over, hauls up; 2.5–5 s in the middle of a five-enemy fight, scratchpad/resc.ts); a level-up no longer heals someone who is down
+- M2 the carpenter stood still after turning hostile — FIXED: he marches on the gate like the rest of the wave (scratchpad/omen5.ts); his name now sits above the alert mark
+- m1 swapping weapons mid-reload refilled the gun — FIXED (a half-spent gun comes back unloaded)
+- m3 hand dropped on Save & quit → Continue — FIXED earlier in the hour (the hired hand is a remembered setting, also on the title screen)
+- m5 hand 18 units from the skipper inside the stern — FIXED: it will not chase anything more than 9 units from its skipper
+- c2 hand's HUD corner showed keyboard hints — FIXED
+- m2 pad joining with Start takes over player one (the "changing hands" rule after 15 idle seconds) — left as designed; hireHand() by script with two humans — left
+- Verified working by QA: SLIPPED/COUNTER (17 and 6 in one fight) with its first-time hint, both optional rooms and their deeds, the tide banner naming the nearest fire, the Deeps at the ebb, endgame objectives, the hand through cave, menus, the Trench choice and the ending; no console errors in any run.
