@@ -14,7 +14,7 @@ function brainCaptain(w: World, e: Ent, dt: number) {
   const ai = e.ai!, def = ENEMIES.captain; const d = e.data; if (d.phase === undefined) Object.assign(d, { phase: 1 + (d.ck ?? 0), woke: false, sum: 0 });
   if (!d.woke) { e.anim = 'idle'; e.animT += dt; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 9); if (p || e.hp < e.maxHp) { d.woke = true; ai.tgt = p ? p.id : 0; setSt(e, AS.Chase); ai.stT = -1.2; wake(w, e, 'THE CAPTAIN', 'of the Marigold'); w.emit({ t: 'bark', id: e.id, s: '...steering... for it...', x: e.x, y: e.y }); } return; }
   // last third: the deck lamps come down around her, and the oil burns where it lands (it burns the Bloom too)
-  if (d.woke && d.phase >= 3 && e.alive) { d.fireCd = (d.fireCd ?? 1.5) - dt; if (d.fireCd <= 0) { d.fireCd = 5.5; const ps = w.players.filter((q) => q.alive && q.pl!.ps !== PS.Down); if (ps.length) { const p = w.rng.pick(ps); tele(w, e, p.x + p.vx * 0.4, p.y + p.vy * 0.4, 1.5, 1.15, 9 * lvlMul(e), { then: (w2: World, a: Ent) => { const fa = spawnArea(w2, 'fire', a.x, a.y, 1.35, 7, e); fa.dmg = 5 * lvlMul(e); w2.sfx('fire_whoosh', a.x, a.y); w2.emit({ t: 'burst', x: a.x, y: a.y, s: 'fire' }); } }); w.sfx('break_wood', e.x, e.y, 0.5); } } }
+  if (d.woke && d.phase >= 3 && e.alive) { d.fireCd = (d.fireCd ?? 1.5) - dt; if (d.fireCd <= 0) { d.fireCd = 6.5; const ps = w.players.filter((q) => q.alive && q.pl!.ps !== PS.Down); if (ps.length) { const p = w.rng.pick(ps); tele(w, e, p.x + p.vx * 0.4, p.y + p.vy * 0.4, 1.5, 1.25, 7 * lvlMul(e), { then: (w2: World, a: Ent) => { const fa = spawnArea(w2, 'fire', a.x, a.y, 1.3, 5, e); fa.dmg = 4 * lvlMul(e); w2.sfx('fire_whoosh', a.x, a.y); w2.emit({ t: 'burst', x: a.x, y: a.y, s: 'fire' }); } }); w.sfx('break_wood', e.x, e.y, 0.5); } } }
   // "Hard over": she lowers the blade and runs the length of the deck. Step aside and she buries it in the timbers.
   if (d.dashCd === undefined) { d.dashCd = 6; d.dash = 0; }
   d.dashCd -= dt;
@@ -22,7 +22,7 @@ function brainCaptain(w: World, e: Ent, dt: number) {
   if (d.dash === 2) {
     d.dashT -= dt; const sp = 21; const bx = e.x, by = e.y; w.move(e, d.dx * sp * dt, d.dy * sp * dt); const moved = Math.hypot(e.x - bx, e.y - by);
     e.anim = 'a3'; e.frame = 2; if (w.tick % 2 === 0) w.emit({ t: 'dust', x: e.x, y: e.y, a: 3 });
-    for (const p of w.near(e.x, e.y, 1.25)) if ((p.k === K.Player || p.k === K.Pet) && p.alive && !d.hit.includes(p.id)) { d.hit.push(p.id); w.damage(e, p, { dmg: 33 * lvlMul(e), kb: 10, dx: d.dx, dy: d.dy, heavy: true, kind: 'melee' }); }
+    for (const p of w.near(e.x, e.y, 1.25)) if ((p.k === K.Player || p.k === K.Pet) && p.alive && !d.hit.includes(p.id)) { d.hit.push(p.id); w.damage(e, p, { dmg: 28 * lvlMul(e), kb: 10, dx: d.dx, dy: d.dy, heavy: true, kind: 'melee' }); }
     if (moved < sp * dt * 0.35) { d.dash = 0; e.stagT = 2.4; e.poise = 0; setSt(e, AS.Stagger); w.emit({ t: 'shake', a: 0.7 }); w.emit({ t: 'slam', x: e.x, y: e.y, a: 1.6 }); w.sfx('break_wood', e.x, e.y); w.sfx('stagger', e.x, e.y); w.emit({ t: 'bossmsg', s: 'Her blade is stuck fast — strike!' }); return; }
     if (d.dashT <= 0) { d.dash = 0; ai.atk = 2; setSt(e, AS.Recover); }
     return;
