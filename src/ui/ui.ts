@@ -254,6 +254,7 @@ export class UI {
     const m = this.menu; if (!m) return; const l = this.local(m.slot); if (!l && m.name !== 'settings' && m.name !== 'online' && m.name !== 'controls' && m.name !== 'confirmnew') { this.close(true); return; }
     const sc = m.el.querySelector('.scroll'); const st = sc ? sc.scrollTop : 0;
     m.el.innerHTML = ''; const body = this.build(m.name, l); m.el.append(body);
+    if (l && this.g.locals.length > 1 && m.name !== 'fish' && !this.titleOpen) m.el.append(h('div.pausedby', null, `The tide holds while ${l.ent.pl!.char.name} is busy`)); // couch co-op: say why the world stopped
     const fs = this.focusables(); fs.forEach((e, i) => { e.addEventListener('pointerenter', () => { if (this.menu && this.menu.focus !== i) this.setFocus(i, false); }); });
     this.setFocus(m.focus, false); const sc2 = m.el.querySelector('.scroll'); if (sc2) sc2.scrollTop = st;
   }

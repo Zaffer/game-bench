@@ -176,3 +176,5 @@ body.cine .banner { top: auto; bottom: 15%; }
 .epi .btn.tf { text-align: center; min-width: calc(var(--u) * 110); }
 body.touch .range.f, body.touch .panel .btn { min-height: calc(var(--u) * 13); }
 body.touch .obj { top: calc(var(--u) * 34 + var(--sat)); }
+
+.pausedby { position: absolute; top: calc(var(--u) * 3 + var(--sat)); left: 0; right: 0; text-align: center; font-family: "Silk"; font-size: calc(var(--u) * 6); color: var(--gold); letter-spacing: calc(var(--u) * 0.6); text-shadow: calc(var(--u)) calc(var(--u)) 0 #000; pointer-events: none; }
