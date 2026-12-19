@@ -72,5 +72,6 @@
 
 ## TIME ACCOUNTING — FINAL
 - Sessions 1–3: 4 h 39 min. Session 4: 21:08 Dec 18 → 06:38 Dec 19 with recorded pauses 00:08–00:36, 00:47–01:23, 01:50–02:13, 02:33–02:46, 02:48–02:51, 02:58–03:23 (2 h 09 min not counted) = 7 h 21 min. **Total worked: 12 h 00 min at 06:38 on 2026-12-19.**
-- The self wake-up timers (07:13 Dec 19 for the 5-hour window, 06:06 Dec 23 for the weekly Fable limit) were cancelled at the end: the twelve hours are complete and nothing is left for them to resume. Usage at the end: about 72 % of the 5-hour window, 38 % of the weekly Fable allowance.
+- The self wake-up timers (07:13 Dec 19 for the 5-hour window, 06:06 Dec 23 for the weekly Fable limit) were cancelled at the end: the twelve hours are complete and nothing is left for them to resume. Usage at the end (06:34): 73 % of the 5-hour window, 48 % of the weekly Fable allowance, 27 % of the weekly all-models allowance.
 - State at the end: branch `wrecklight` pushed, dist current, nothing uncommitted. Open items by judged impact are listed at the foot of GOALS.md.
+- 06:20–06:38 Verification only, no code changes: 30 more solo bot runs and 12 co-op runs on the shipped build (0 failures), a further hired-hand autoplay to the ending, the agent loop twice more (130 s, 142 s), the final dist served from a sub-path (relative paths, service-worker scope /games/wrecklight/, prefixed keys and cache, Exit lands on "/"), offline start, and a real-keyboard start from the title into play.
