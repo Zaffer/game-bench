@@ -348,7 +348,7 @@ export class World {
     // the flats keep pace with the crew: common enemies are never more than a few levels behind the saltiest sailor (bosses keep their story levels; a fresh crew is left alone)
     let lvl = o.lvl ?? this.story.enemyLevel();
     if (!d.boss && def !== 'stray' && !def.startsWith('c_') && d.team !== TEAM.PLAYER) { let top = 1; for (const p of this.players) top = Math.max(top, p.pl!.char.level); if (top >= 4) lvl = Math.max(lvl, top - 2); }
-    const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 + Math.max(0, lvl - 3) * 0.3 : 1.45) * (1 + (lvl - 1) * 0.2) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
+    const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 + Math.max(0, lvl - 3) * 0.3 : 1.45) * (1 + (lvl - 1) * (d.boss ? 0.2 : 0.24)) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
     e.maxHp = e.hp = Math.round(d.hp * hpMul); e.maxPoise = e.poise = d.poise * (o.elite ? 1.6 : 1);
     // a boss you have already bled keeps the wound: fall to it and you come back to the phase you reached, not the start
     if (d.boss && def !== 'duelist') { const ck = (this.flags['bossck_' + def] as number) | 0; if (ck > 0) { e.data = e.data ?? {}; if (def === 'undertow') { const k = Math.min(2, ck); Object.assign(e.data, { phase: k, immune: true, woke: false, t: 0, glob: 3, stun: 0, flood: 0, ck: k }); e.hp = Math.round(e.maxHp * (1 - k / 3)); } else if (d.gates) { const g = Math.min(ck, d.gates.length); e.hp = Math.round(e.maxHp * d.gates[g - 1]); e.data.gate = g; e.data.ck = g; } } }
