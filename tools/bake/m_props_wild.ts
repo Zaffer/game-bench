@@ -1587,3 +1587,30 @@ P('hull_stern', 200, 130, 70, (s) => {
   barnacles(s, tr, R, 4, [-1, 2, 1, 3.5, 0.1, 1.0], 1, 5);
   hullWeed(s, R, c.M, [[-4.45, -0.7, 0.9, 1.0], [-4.45, 0.9, 0.86, 0.7], [-3.5, -1.5, 0.8, 1.0], [-2.3, -1.6, 0.6, 1.2], [-1.28, -1.6, 0.5, 1.3], [-0.04, -1.5, 0.6, 0.8], [-2.25, 0.3, 0.3, 0.9], [-2.2, -0.8, 0.3, 0.6]]);
 });
+
+// ───────────────────────────── what the ebb leaves behind ─────────────────────────────
+const digSandD = mat('rope', { bias: -1.1, dither: 0.6 }), digSandL = mat('rope', { bias: -0.2, dither: 0.5 }), digBrass = mat('brass', { spec: 1.6, bias: 0.8 });
+P('dig_spot', 44, 16, 14, (s) => {
+  s.group(0.06);
+  s.ellipsoid(0, 0, 0.02, 0.36, 0.3, 0.1, digSandD);
+  s.ellipsoid(0.08, -0.05, 0.06, 0.2, 0.17, 0.09, digSandL);
+  s.endGroup();
+  s.push(mRotZ(0.5), mRotY(-0.5)); s.box(0.03, 0.06, 0.15, 0.13, 0.09, 0.045, digBrass, 0.012); s.pop(); s.sphere(-0.12, -0.12, 0.1, 0.04, digBrass);
+  s.sphere(-0.3, 0.16, 0.03, 0.045, pebA); s.sphere(0.27, 0.2, 0.025, 0.035, pebC);
+});
+const bottleM = mat('glass', { spec: 1.6, bias: 0.6 }), corkM = mat('woodPale', { bias: 0.5 });
+P('bottle', 34, 22, 12, (s) => {
+  s.ellipsoid(0, 0, 0.0, 0.24, 0.2, 0.045, digSandD);
+  s.push(mRotZ(0.7), mRotY(0.75));
+  s.group(0.03); s.ellipsoid(0, 0, 0.1, 0.09, 0.09, 0.17, bottleM); s.ellipsoid(0, 0, 0.31, 0.036, 0.036, 0.09, bottleM); s.endGroup();
+  s.ellipsoid(0, 0, 0.41, 0.042, 0.042, 0.03, corkM);
+  s.pop();
+});
+const boardM = mat('woodPale', { dither: 0.3, pat: (lx) => (fr(lx * 5) < 0.1 ? -1.2 : 0) }), boardInk = mat('ink', { flat: 0 });
+P('nameboard', 56, 26, 16, (s) => {
+  s.ellipsoid(0.05, 0.05, 0.0, 0.42, 0.22, 0.04, digSandD);
+  s.push(mRotZ(-0.3), mRotX(0.45));
+  s.box(0, 0, 0.17, 0.46, 0.03, 0.12, boardM, 0.01);
+  for (let i = -3; i <= 3; i++) s.box(i * 0.11, 0.036, 0.17 + (i & 1) * 0.012, 0.03, 0.008, 0.055, boardInk);
+  s.pop();
+});

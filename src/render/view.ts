@@ -158,6 +158,7 @@ export class View {
       case 'shanty': this.burst(x, y, 1.6, 14, C.gold, 1.5, 3, 0.9, 1, -1, 1); break;
       case 'buff': this.addFx('ring', x, y, 0.3, 1.2, 0, 0, C.sand); break;
       case 'loot': this.burst(x, y, 0.5, 10, C.gold, 2, 3, 0.5, 1, 0, 1); break;
+      case 'glint': this.burst(x, y, 0.35, 2, C.gold, 0.6, 1.4, 0.7, 1, 0, 1); break;
       case 'brass': this.float(x, y, 1.2, '+' + ev.a, C.gold, 1, 0.6); break;
       case 'steal': this.float(x, y, 2, '!', C.gold, 1, 0.8); break;
       case 'down': this.addShake(0.8); this.flashScreen(C.red, 0.4); break;

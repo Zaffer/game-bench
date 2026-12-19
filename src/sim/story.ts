@@ -10,6 +10,22 @@ import { respawn } from './player';
 import { fishStart, deedState } from './actions';
 import { setSt } from './enemies';
 
+/** Letters the sea kept (bottles on the flats). */
+export const LETTERS: [string, string][] = [
+  ['A letter home', '"Ma — the pay is good and the captain is fair. Home by herring season. Keep my boots by the door. — T."'],
+  ['A mate\'s note', '"We saw a light where the chart shows rock. The mate says lighthouse. I say the chart was drawn by men who had been there."'],
+  ['To Anna', '"If the sea gives you this and not me, sell the fiddle. Do not wait on the wall. — J."'],
+  ['A receipt', '"Lowmark harbour dues, paid in full, the brig Petrel. Signed: H. Hale, clerk to the Reeve."'],
+  ['Torn page', '"They rowed out to us before the hull had settled. I thought: rescue. They brought hooks."'],
+  ['Day three', '"Day three on the Teeth. Water gone. Something walks the flats at night in a diving dress, carrying a lamp. We do not call to it."'],
+  ['For Pip', '"My little Pip — your father mends nets for the town now. They are good to us here. I do not ask where the timber comes from."'],
+  ['A copybook', 'A child\'s hand, over and over: "The sea gives." Underneath, an adult\'s: "It does not. We take."'],
+];
+/** Ships whose nameboards still lie out on the flats. */
+export const SHIPS: [string, number][] = [['Petrel', 29], ['Anna Lee', 27], ['Good Hope', 24], ['Calliope', 22], ['Saint Brigid', 19], ['Tern', 17], ['Halcyon', 14], ['Mary Ellen', 11], ['Providence', 9], ['Dunlin', 6], ['Fair Wind', 3], ['Sorrow\'s End', 1]];
+const FIND_MODEL: Record<string, string> = { dig: 'dig_spot', bottle: 'bottle', board: 'nameboard', net: 'net_pile' };
+const FIND_HOLD: Record<string, number> = { dig: 0.7, bottle: 0.35, board: 0.35, net: 0.9 };
+
 export const HEARTS: [number, number][] = [[-15, 3], [4, -16], [15, -2]];
 export interface JournalEntry { id: string; title: string; lines: string[]; done: boolean }
 type Table = [string, number, number, number?][]; // def, min, max, chanceHidden
@@ -115,6 +131,7 @@ export class Story {
     }
     spawnObj(w, 'rest', m.bed.x, m.bed.y - 0.4, { use: 'rest', hold: 0.6, r: 0.9, tag: 'beacon0' });
     spawnObj(w, 'pot', m.pot.x - 0.6, m.pot.y - 0.8, { use: 'cook', r: 0.7 });
+    this.spawnFinds();
     spawnObj(w, 'cards', m.cards.x, m.cards.y - 1.1, { use: 'cards', r: 0.7 });
     if (f.ending === 1) { const nb = z.propByTag('nameboards'); if (nb && !nb.hidden) z.removeProp(nb); } else spawnObj(w, 'nameboards', 31, 116.6, { use: 'boards', r: 1.6 });
     spawnObj(w, 'board', m.board.x, m.board.y - 1, { use: 'bounty', r: 0.6 });
@@ -235,6 +252,10 @@ export class Story {
   promptFor(o: Ent, p: Ent): string {
     const f = this.w.flags, c = p.pl!.char;
     switch (o.data.use) {
+      case 'dig': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Dig';
+      case 'bottle': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Uncork the bottle';
+      case 'board': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Read the nameboard';
+      case 'net': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Cut it free';
       case 'beacon': return this.beacons[o.s] ? '' : 'Light the beacon';
       case 'rest': return this.beacons[o.s] ? 'Rest until the ebb' : '';
       case 'chest': return 'Open';
@@ -402,6 +423,34 @@ export class Story {
         break;
       }
       case 'rest': this.rest(p); break;
+      case 'dig': {
+        this.taken.add(o.s); o.remove = true; w.sfx('crate_open', o.x, o.y, 0.6); w.emit({ t: 'dust', x: o.x, y: o.y, a: 6 }); w.giveXp(5, o.x, o.y); f.digs = (f.digs ?? 0) + 1;
+        const roll = w.rng.next(), tier = this.lootTier(1);
+        if (roll < 0.5) dropLoot(w, 'brass', o.x, o.y, 8 + w.rng.int(0, 10) + tier * 2);
+        else if (roll < 0.76) dropLoot(w, w.rng.pick(['chitin', 'pearl', 'timber', 'iron', 'feather']), o.x, o.y, 1);
+        else if (roll < 0.86) { dropLoot(w, 'brass', o.x, o.y, 30 + tier * 4); w.emit({ t: 'toast', s: 'A drowned purse.', slot: pl.slot }); }
+        else if (roll < 0.93) { const d = dropLoot(w, 'gear', o.x, o.y + 0.4, tier, null, 1); d.owner = pl.slot + 1; }
+        else { const s = w.spawnEnemy('scuttler', o.x, o.y, { lvl: Math.max(1, c.level - 1), tag: 'add' }); s.ai!.alert = 1; s.ai!.tgt = p.id; setSt(s, AS.Chase); w.emit({ t: 'bark', id: p.id, s: 'Something lives in it!', x: p.x, y: p.y }); }
+        if (!this.hints.dig) { this.hints.dig = 1; w.emit({ t: 'hint', s: 'Every ebb leaves new things on the flats: <span class="gold">glints in the sand</span>, bottles, nameboards. The flood covers them again.' }); }
+        break;
+      }
+      case 'bottle': {
+        this.taken.add(o.s); o.remove = true; w.sfx('pickup', o.x, o.y); const n = f.letters ?? 0;
+        if (n < LETTERS.length) { f.letters = n + 1; const L = LETTERS[n]; this.note('letter' + n, 'Bottle: ' + L[0], L[1], true); w.giveXp(15, o.x, o.y); w.sfx('story_sting', o.x, o.y, 0.5); this.say('letter', [[L[0], L[1]]], undefined, true); }
+        else { dropLoot(w, 'brass', o.x, o.y, 15); w.emit({ t: 'toast', s: 'Empty. The glass will sell.', slot: pl.slot }); }
+        break;
+      }
+      case 'board': {
+        this.taken.add(o.s); o.remove = true; w.sfx('pickup', o.x, o.y); const n = f.boards ?? 0;
+        if (n < SHIPS.length) { f.boards = n + 1; const S2 = SHIPS[n]; w.giveXp(18, o.x, o.y); this.note('boards', 'Names off the flats', SHIPS.slice(0, n + 1).map((q) => 'the ' + q[0]).join(', ') + '.', n + 1 >= 8); w.emit({ t: 'banner', s: 'THE ' + S2[0].toUpperCase(), s2: S2[1] === 1 ? 'Lost last winter.' : `Lost ${S2[1]} winters back.` }); }
+        break;
+      }
+      case 'net': {
+        this.taken.add(o.s); o.remove = true; w.sfx('swing_light', o.x, o.y); f.freed = (f.freed ?? 0) + 1; w.giveXp(12, o.x, o.y);
+        const b = w.spawnEnemy('c_puffin', o.x, o.y, {}); w.emit({ t: 'bark', id: b.id, s: '!', x: o.x, y: o.y }); w.emit({ t: 'heal', x: o.x, y: o.y, a: 0, id: b.id });
+        if (w.rng.chance(0.6)) dropLoot(w, 'feather', o.x, o.y, 1); else dropLoot(w, 'pearl', o.x, o.y, 1);
+        break;
+      }
       case 'chest': {
         const i = o.data.i; f[typeof i === 'number' ? 'chest' + i : 'got_' + i] = 1; o.model = 'chest_open'; o.data.use = ''; w.sfx('crate_open', o.x, o.y); w.emit({ t: 'burst', x: o.x, y: o.y, s: 'gold' });
         const tier = this.lootTier(2);
@@ -482,8 +531,22 @@ export class Story {
     w.emit({ t: 'banner', s: 'DAY ' + w.day, s2: 'The sea has gone out.' }); w.emit({ t: 'save' });
     if (this.stage === 'leads' && this.leads() >= 3 && !w.flags.long_ebb) this.beginEbb();
   }
+  /** What the ebb leaves on the flats each day: things to dig up, bottles, nameboards, something caught in a net. */
+  spawnFinds() {
+    const w = this.w, z = w.zone; if (z.id !== 'overworld') return;
+    for (const o of w.ents) if (o.k === K.Obj && o.data?.find) o.remove = true;
+    const rng = new RNG(9100 + w.day * 131); const pts: [number, number][] = []; const town = z.markers.town ?? z.markers.beacon0;
+    const kinds: string[] = []; for (let i = 0; i < 40; i++) kinds.push(i % 10 === 3 && (w.flags.boards ?? 0) < SHIPS.length ? 'board' : i % 13 === 6 ? 'bottle' : i % 13 === 11 ? 'net' : 'dig');
+    kinds.forEach((kind, i) => {
+      let ok = false, x = 0, y = 0;
+      for (let k = 0; k < 50 && !ok; k++) { x = rng.range(10, z.w - 10); y = rng.range(10, z.h - 10); const e = z.eAt(x, y); const t = z.tAt(x, y); ok = e > 0.13 && e < 0.85 && (t === T.SAND || t === T.MUD || t === T.SHINGLE) && z.free(x, y, 0.9) && Math.hypot(x - town.x, y - town.y) > 15 && !pts.some((q) => Math.hypot(q[0] - x, q[1] - y) < 6.5); }
+      if (!ok) return; pts.push([x, y]);
+      if (this.taken.has('find' + i)) return;
+      spawnObj(w, 'find', x, y, { model: FIND_MODEL[kind], use: kind, hold: FIND_HOLD[kind], r: 0.55, tag: 'find' + i, data: { find: 1, fm: FIND_MODEL[kind] } });
+    });
+  }
   onDawn() {
-    const w = this.w; this.cleared.clear(); this.taken.clear();
+    const w = this.w; this.cleared.clear(); this.taken.clear(); this.spawnFinds();
     if (w.flags.ending === 2 && this.complete) { for (const p of w.players) { const c = p.pl!.char; if (c.haul.length < p.pl!.stats.haulMax) c.haul.push(2); c.brass += 40; } w.emit({ t: 'toast', s: 'A ship struck the Teeth last night. <span class="gold">Your share.</span>' }); }
     w.flags.plotDay = w.day;
     // rain does a gardener's work: a wet day brings every planted plot on a stage
@@ -637,6 +700,8 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    // finds: hidden while the sea covers them; dig spots glint when someone is near
+    if ((this.w.tick % 40) === 13 && this.w.zone.id === 'overworld') { const w = this.w; for (const o of w.ents) { if (o.k !== K.Obj || !o.data?.find) continue; const dry = w.depthAt(o.x, o.y) <= 0.08; o.model = dry ? o.data.fm : ''; if (dry && o.data.use !== 'net' && w.rng.chance(0.4) && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 14)) w.emit({ t: 'glint', x: o.x, y: o.y }); if (dry && o.data.use === 'net' && (w.tick % 320) === 13 && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 10)) { w.emit({ t: 'bark', id: o.id, s: w.rng.pick(['peep!', 'peep...', '!']), x: o.x, y: o.y }); w.sfx('gull_cry', o.x, o.y, 0.35); } } }
     // ---- water inside: the Marigold's hold floods once her log is read; the sea-cave breathes with the swell; the Trench fills in the last phase
     { const w = this.w, f = w.flags, z = w.zone;
       if (z.id === 'stern') {
