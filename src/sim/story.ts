@@ -476,6 +476,8 @@ export class Story {
     const w = this.w; this.cleared.clear(); this.taken.clear();
     if (w.flags.ending === 2 && this.complete) { for (const p of w.players) { const c = p.pl!.char; if (c.haul.length < p.pl!.stats.haulMax) c.haul.push(2); c.brass += 40; } w.emit({ t: 'toast', s: 'A ship struck the Teeth last night. <span class="gold">Your share.</span>' }); }
     w.flags.plotDay = w.day;
+    // rain does a gardener's work: a wet day brings every planted plot on a stage
+    if (w.flags.rained) { w.flags.rained = 0; let any = false; for (let i = 0; i < 6; i++) { const v = w.flags['plot' + i]; if (v && typeof v === 'object' && w.day - v.d < 2) { v.d -= 1; any = true; } } if (any) w.emit({ t: 'toast', s: 'Rain overnight. <span class="green">The plots have shot up.</span>' }); }
     if (w.zone.id === 'overworld') { for (const e of w.ents) if ((e.k === K.Enemy && !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 26)) || (e.k === K.Obj && (e.def === 'crate' || e.def === 'box' || e.def === 'barrel' || e.def === 'barrel_oil') && !w.nearestPlayer(e.x, e.y, 26))) e.remove = true; this.restock(w.zone); }
   }
   onWipe() { this.w.emit({ t: 'fade', a: 2.6, s: 'wipe' }); }

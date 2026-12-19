@@ -271,6 +271,7 @@ export class World {
     this.tide += clamp(target - this.tide, -rate * dt * (this.flags.fastTide ? 6 : 1), rate * dt * (this.flags.fastTide ? 6 : 1));
     if (this.tideHold === null && Math.abs(target - this.tide) < 0.2) this.tide = target;
     if (!this.replica) { const [tr, tf] = this.weatherTarget(); this.rain += clamp(tr - this.rain, -dt * 0.12, dt * 0.12); this.fog += clamp(tf - this.fog, -dt * 0.08, dt * 0.08);
+      if (this.rain > 0.5) this.flags.rained = 1;
       if (this.rain > 0.4 && !this.zone.interior && (this.tick % 30) === 0) for (const e of this.ents) { if (!e.alive) continue; if (e.k === K.Player || e.k === K.Enemy || e.k === K.Pet) { e.wet = Math.max(e.wet, 1.2); if (e.burn > 0) e.burn = Math.max(0, e.burn - 0.5); } else if (e.k === K.Area && e.def === 'fire') e.ttl -= 0.6 * this.rain; } }
     this.rebuildGrid();
     // inputs
