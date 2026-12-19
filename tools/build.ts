@@ -17,7 +17,7 @@ const fonts: [string, string][] = [['@fontsource/pixelify-sans/files/pixelify-sa
 for (const [src, dst] of fonts) copyFileSync(join(ROOT, 'node_modules', src), join(DIST, 'fonts', dst));
 // service worker: precache list + version hash
 const files: string[] = [];
-const walk = (d: string, rel: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, rel + f + '/'); else if (!/^(sw\.js|AGENTS\.md|screen\d\.jpg)$/.test(f)) files.push(rel + f); } };
+const walk = (d: string, rel: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, rel + f + '/'); else if (!/^(sw\.js|AGENTS\.md|screen\d\.jpg|cover\.jpg|trailer\.mp4)$/.test(f)) files.push(rel + f); } };
 walk(DIST, '');
 const h = new Bun.CryptoHasher('sha1'); for (const f of files.sort()) h.update(readFileSync(join(DIST, f)));
 const ver = h.digest('hex').slice(0, 10);
