@@ -149,7 +149,7 @@ export class Story {
     N('ferry', 'npc_ferry', 'ferry', 'Ferryman', 3.0);
     if (f.long_ebb && !f.ending) { const a = spawnNpc(w, 'ansel', 'npc_ansel', m.gate.x + 0.3, m.gate.y + 0.9, 'Ansel, keeper', 2.6); void a; }
     const idle: [number, number, string][] = [[41, 126, 'npc_town1'], [47, 119, 'npc_town2'], [33, 131, 'npc_town3'], [38, 120.4, 'npc_town2'], [25, 127, 'npc_town1']];
-    idle.forEach((p, i) => { const e = spawnNpc(w, 'folk' + i, p[2], p[0], p[1], 'Lowmarker', i * 1.3); e.pal = i % 2 ? 7 : 8; });
+    idle.forEach((p, i) => { const e = spawnNpc(w, 'folk' + i, p[2], p[0], p[1], ['Mab, gaffer', 'Old Tar', 'Quick Sal', 'Jory, dockhand', 'Widow Kerr', 'Ned, lamp-boy', 'Corrin, cooper', 'Aunt Bessa'][i % 8], i * 1.3); e.pal = i % 2 ? 7 : 8; });
     // the gate lantern exists as a target during surges
     // salvage + breakables at wrecks (per-day)
     this.rngDay = new RNG(w.day * 7919 + 13);
@@ -325,7 +325,7 @@ export class Story {
     let dur = 0.6; for (const [, t] of lines) dur += t.length / 55 + 1.5 + t.length * 0.032;
     if (block) { w.cine = dur * 1.5 + 4; w.cineId = id; }
     if (then || block) { const tm = { t: block ? dur * 1.5 + 3.5 : w.headless ? 0.5 : dur, f: () => { delete this.sceneCb[id]; if (w.cineId === id) { w.cine = 0; w.cineId = ''; } then?.(); } }; this.timers.push(tm); this.sceneCb[id] = tm; }
-    w.emit({ t: 'scene', s: id, b: block ? 1 : 0, o: lines.map(([who, text]) => { const n = who === 'you' ? undefined : w.ents.find((e) => e.k === K.Npc && e.def === who); return { who: who === 'you' ? '' : n ? n.s.split(',')[0] : who, text, id: n?.id ?? 0, model: n?.model ?? '' }; }) });
+    w.emit({ t: 'scene', s: id, b: block ? 1 : 0, o: lines.map(([who, text]) => { const n = who === 'you' ? undefined : w.ents.find((e) => e.k === K.Npc && e.def === who); if (who === 'reeve') { const rv = w.ents.find((e) => e.data?.reeve); return { who: 'The Reeve', text, id: rv?.id ?? 0, model: 'reeve' }; } return { who: who === 'you' ? '' : n ? n.s.split(',')[0] : who, text, id: n?.id ?? 0, model: n?.model ?? '' }; }) });
   }
   timers: { t: number; f: () => void }[] = []; sceneCb: Record<string, { t: number; f: () => void }> = {};
   /** a client finished reading (or skipped) a scene: run its follow-up now */
@@ -376,7 +376,7 @@ export class Story {
           if (w.cine > 0) break;
           if (f.reeve_called && (this.sceneCb.ebb || w.ents.some((e) => e.def === 'duelist' && e.alive))) { this.bark(n, 'I cannot. You must.', 3); break; }
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
-          this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']], () => {
+          this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.'], ['reeve', 'Thirty winters I have carried what she decides. One more is no weight.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
             f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id; if (f.bossck_reeve) { e.hp = Math.round(e.maxHp * 0.5); e.data.gate = 1; e.data.fury = 1; }
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y); this.beat(e, 1.8);
@@ -667,7 +667,7 @@ export class Story {
     if (def === 'oldglim') { f.dead_oldglim = 1; this.learn(w.players[0], 'barnacle'); }
     if (def === 'duelist' && w.ents.find((o) => o.def === 'duelist' && o.data.reeve)) {
       f.reeve_done = 1; f.has_lamp = 1; delete f.bossck_reeve; w.sfx('story_sting'); for (const p of w.players) p.hp = p.maxHp;
-      this.after(1.4, () => this.say('ebb2', [['hale', '...Go, then. Drown for strangers.'], ['ansel', 'East, past Last Shelf. Before the sea remembers itself.']]));
+      this.after(1.4, () => this.say('ebb2', [['reeve', 'Enough. I am done hitting people for a lamp.'], ['hale', '...Go, then. Drown for strangers.'], ['ansel', 'East, past Last Shelf. Before the sea remembers itself.']]));
       this.note('q_ebb', 'The Long Ebb', 'Ansel unbolted the wrecking lamp. Hale set her Reeve on us, and lost. The thing in the Trench follows the lamp.'); for (const pp of w.players) w.emit({ t: 'toast', s: '<span class="gold">The wrecking lamp</span>', slot: pp.pl!.slot });
       w.giveXp(150); this.give(() => rollItem(w.rng, this.lootTier(3), { slot: 'hat', minRar: 2 })); w.emit({ t: 'save' });
     } else if (def === 'duelist') {
