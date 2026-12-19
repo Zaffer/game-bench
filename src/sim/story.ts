@@ -541,7 +541,7 @@ export class Story {
   private sailUpdate() {
     const w = this.w, f = w.flags; const SAIL_SECS = 104;
     if (!f.sail) {
-      const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.455 || p > 0.49) return;
+      const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.44 || p > 0.5) return;
       f.sail = 1; f.sail_t0 = w.time; f.sail_day = w.day; const s = this.sailShip(); if (s) this.beat(s, 2.8);
       w.sfx('story_sting'); w.emit({ t: 'banner', s: 'A SAIL', s2: 'Hale has lit the Candle early. She is steering for it.' });
       w.emit({ t: 'hint', s: 'A fire where the chart shows none would turn her. <span class="gold">Feed any lit beacon on the flats</span> before the sea closes in, and the town will know who did it. Or stay behind the wall.' });
@@ -557,8 +557,7 @@ export class Story {
     if (k >= 1) { // nobody warned her
       f.sail = 3; this.note('q_sail', 'The Petrel', 'She struck the Teeth at the top of the tide. Lowmark rowed out before the hull had settled.', true);
       if (s) { this.beat(s, 2.6); w.emit({ t: 'slam', x: s.x, y: s.y, a: 3 }); w.sfx('break_wood', s.x, s.y); this.after(3.2, () => { s.remove = true; }); }
-      w.emit({ t: 'shake', a: 1 }); w.sfx('roar', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); w.sfx('story_sting');
-      w.emit({ t: 'banner', s: 'THE PETREL STRIKES', s2: 'Lowmark rows out before the hull has settled.' });
+      if (w.zone.id === 'overworld') { w.emit({ t: 'shake', a: 1 }); w.sfx('roar', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); w.sfx('story_sting'); w.emit({ t: 'banner', s: 'THE PETREL STRIKES', s2: 'Lowmark rows out before the hull has settled.' }); }
     }
   }
   private sailWarn(o: Ent) {
