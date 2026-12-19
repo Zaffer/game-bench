@@ -670,7 +670,7 @@ export class Story {
   startSurge(level: number, story = false) {
     const w = this.w; const z = w.getZone('overworld'); const mk = z.markers.lantern;
     w.flags.surge = 1; w.flags.storm = story ? 0 : 1; w.tideHold = TIDE_HIGH - 0.1; w.timeFrozen = true; if (w.dayT < 0.64 * DAY_LEN || w.dayT > 0.9 * DAY_LEN) w.dayT = 0.68 * DAY_LEN;
-    for (const e of w.ents) if (e.k === K.Enemy) e.remove = true;
+    for (const e of w.ents) if (e.k === K.Enemy && !e.data?.omen) e.remove = true;
     const lan = spawnTurret(w, mk.x, mk.y, null, 1e9, 0); lan.def = 'lantern'; lan.model = ''; lan.maxHp = lan.hp = 260 + level * 60; lan.r = 0.6; lan.t = 1e9; this.lanternId = lan.id;
     const L = level; const waves = (story
       ? [[['scuttler', 6]], [['scuttler', 4], ['jelly', 3], ['w_deck', 2]], [['w_deck', 3], ['w_harp', 1], ['scuttler', 4], ['w_brute', 1]]]
