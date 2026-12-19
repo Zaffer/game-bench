@@ -447,9 +447,9 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       break;
     }
     case PS.Fish: {
-      e.anim = 'cast'; e.frame = pl.fish?.st === 'bite' ? 2 : 1;
+      e.anim = 'cast'; e.frame = pl.fish?.st === 'bite' || (pl.fish?.st === 'reel' && pl.fish.run) ? 2 : 1;
       const press = !!(inp.pressed & (BTN.USE | BTN.ATK)) || !!(pl as any).fishPress; (pl as any).fishPress = false;
-      const r = fishTick(w, e, dt, press); if (r) w.emit({ t: 'fish', s: r, slot: pl.slot, id: e.id });
+      const r = fishTick(w, e, dt, press, !!(inp.held & (BTN.USE | BTN.ATK)) || !!(pl as any).fishHold); if (r) w.emit({ t: 'fish', s: r, slot: pl.slot, id: e.id });
       if ((inp.pressed & BTN.DODGE) || ml > 0.5) { fishStop(e); w.emit({ t: 'fish', s: 'stop', slot: pl.slot, id: e.id }); }
       break;
     }

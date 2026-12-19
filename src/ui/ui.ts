@@ -79,6 +79,7 @@ export class UI {
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
     this.sceneUpd(dt);
+    if (this.menu?.name === 'fish') { const lf = this.local(this.menu.slot)?.ent.pl!.fish; if (lf && lf.st === 'reel') { const a1 = document.getElementById('fprog'), a2 = document.getElementById('ftens'); if (a1) a1.style.width = clamp(lf.prog, 0, 1) * 100 + '%'; if (a2) { a2.style.width = clamp(lf.tens, 0, 1) * 100 + '%'; a2.style.background = lf.tens > 0.75 ? 'var(--red)' : lf.tens > 0.5 ? 'var(--gold)' : 'var(--green)'; } } }
     { const mo = (!!this.menu && this.menu.name !== 'fish') || this.epiOpen || !!(g as any).cardsOpen; if (mo !== this.menuOpenCls) { this.menuOpenCls = mo; document.body.classList.toggle('menuopen', mo); } if (this.sceneEl) this.sceneEl.style.visibility = this.menu || this.titleOpen || this.epiOpen || (g as any).cardsOpen ? 'hidden' : ''; }
     if ((this.tick % 60) === 0 && !this.titleOpen && !w.zone.interior) { if (w.rain > 0.5 && !this.hintsSeen.rain) { this.hintsSeen.rain = 1; this.hint('Rain. Everything out here is soaked — <span class="teal">shock bites harder</span>, fire gutters out.'); } if (w.fog > 0.5 && !this.hintsSeen.fog) { this.hintsSeen.fog = 1; this.hint('Fog. Nothing sees far in it — not them, and not you.'); } }
     const hide = this.titleOpen || this.introOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
@@ -437,9 +438,14 @@ export class UI {
   }
   fishState = '';
   private fishBody(l: Local) {
-    const f = l.ent.pl!.fish; const gl = glyphs(l.dev); const st = f?.st ?? 'wait';
-    const msg = st === 'wait' ? 'The float sits still…' : st === 'bite' ? 'A BITE!' : st === 'got' ? f.got : 'It got away.';
-    return h('div.panel.pe', { style: 'position:absolute;left:50%;bottom:calc(var(--u)*40);transform:translateX(-50%);text-align:center;min-width:calc(var(--u)*120)', onclick: () => { this.g.act('fishPress', l.slot); } }, h('div.title', { style: st === 'bite' ? 'color:var(--red)' : '' }, msg), h('div.sub', { html: st === 'bite' ? `Strike! ${k(gl.use || 'TAP')}` : `Wait for the bite, then ${gl.use ? k(gl.use) : 'tap'}. ${gl.back ? k(gl.back) + ' to stop.' : ''}` }), h('div.btn.small.pe', { style: 'margin:calc(var(--u)*2) auto 0', onclick: (e: Event) => { e.stopPropagation(); this.close(); } }, 'Reel in and leave'));
+    const f = l.ent.pl!.fish; const gl = glyphs(l.dev); const st = f?.st ?? 'wait'; const touch = l.dev.type === 'touch';
+    const msg = st === 'wait' ? 'The float sits still…' : st === 'bite' ? 'A BITE!' : st === 'reel' ? (f.run ? 'IT RUNS — ease off!' : 'Reel it in!') : st === 'got' ? f.got : f?.got || 'It got away.';
+    const hold = (on: number) => (ev2: Event) => { ev2.preventDefault(); this.g.act('fishHold', l.slot, on); if (on) this.g.act('fishPress', l.slot); };
+    const bars = st === 'reel' ? h('div.col', { style: 'gap:calc(var(--u)*1.5);margin-top:calc(var(--u)*2)' },
+      h('div.row', { style: 'align-items:center' }, h('span.dim', { style: 'width:calc(var(--u)*26);text-align:right' }, 'catch'), h('div.bar', { style: 'flex:1;height:calc(var(--u)*5)' }, h('i', { id: 'fprog', style: 'background:var(--teal);transition:none' }))),
+      h('div.row', { style: 'align-items:center' }, h('span.dim', { style: 'width:calc(var(--u)*26);text-align:right' }, 'line'), h('div.bar', { style: 'flex:1;height:calc(var(--u)*5)' }, h('i', { id: 'ftens', style: 'transition:none' })))) : null;
+    const sub = st === 'bite' ? `Strike! ${k(gl.use || 'TAP')}` : st === 'reel' ? `${touch ? 'Hold here' : 'Hold ' + k(gl.use)} to reel. Let go when it runs, or the line parts.` : `Wait for the bite, then ${gl.use ? k(gl.use) : 'tap'}. ${gl.back ? k(gl.back) + ' to stop.' : ''}`;
+    return h('div.panel.pe', { style: 'position:absolute;left:50%;bottom:calc(var(--u)*40);transform:translateX(-50%);text-align:center;min-width:calc(var(--u)*130);touch-action:none', onpointerdown: hold(1), onpointerup: hold(0), onpointerleave: hold(0), onpointercancel: hold(0) }, h('div.title', { style: st === 'bite' || (st === 'reel' && f.run) ? 'color:var(--red)' : '' }, msg), h('div.sub', { html: sub }), bars, h('div.btn.small.pe', { style: 'margin:calc(var(--u)*2) auto 0', onpointerdown: (e: Event) => e.stopPropagation(), onclick: (e: Event) => { e.stopPropagation(); this.close(); } }, 'Reel in and leave'));
   }
   private onlineBody() {
     const g = this.g, o = g.online; const inp = h('input.txt.f', { maxlength: '6', placeholder: 'CODE', onclick: () => inp.focus() }) as HTMLInputElement;

@@ -345,7 +345,7 @@ export class View {
     if (e.pl && e.pl.ps === PS.Down) { this.text(x, y, 2.2, '+', C.heal, 0.6 + 0.4 * Math.sin(this.time * 6), 2, 0); }
     if (e.pl && e.pl.ps === PS.Fish) { // the line and the float
       const st = e.pl.fish?.st ?? this.fishSt.get(e.id) ?? 'wait'; const fx = Math.cos(e.face), fy = Math.sin(e.face);
-      const bx = x + fx * 1.9, by = y + fy * 1.9; const bite = st === 'bite'; const bz = bite ? -0.02 + Math.sin(this.time * 40) * 0.03 : 0.07 + Math.sin(this.time * 2.6 + e.id) * 0.025;
+      const run = st === 'reel' && !!e.pl.fish?.run; const jig = st === 'reel' ? Math.sin(this.time * (run ? 23 : 6) + e.id) * (run ? 0.35 : 0.08) : 0; const bx = x + fx * 1.9 - fy * jig, by = y + fy * 1.9 + fx * jig; const bite = st === 'bite' || run; const bz = bite ? -0.02 + Math.sin(this.time * 40) * 0.03 : 0.07 + Math.sin(this.time * 2.6 + e.id) * 0.025;
       const tx = x + fx * 0.75, ty = y + fy * 0.75, tz = 1.55; const op = this.r.opaque;
       if (st !== 'got' && st !== 'miss') {
         for (let i = 1; i < 26; i++) { const t = i / 26; const sag = bite ? 0 : Math.sin(t * Math.PI) * 0.22; this.rect(op, tx + (bx - tx) * t, ty + (by - ty) * t, tz + (bz + 0.1 - tz) * t * t - sag, 1, 1, [0.85, 0.88, 0.8], 1, 0.4); }

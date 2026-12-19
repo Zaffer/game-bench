@@ -114,25 +114,38 @@ export const FISH: { id: string; name: string; mat: string; n: number; lb: [numb
 ];
 // ---- fishing: cast → wait → bite window → catch
 export function fishStart(w: World, p: Ent) { const pl = p.pl!; pl.ps = PS.Fish; pl.psT = 0; pl.fish = { st: 'wait', t: w.rng.range(1.4, 4.2), got: '' }; w.sfx('fish_cast', p.x, p.y); }
-export function fishTick(w: World, p: Ent, dt: number, press: boolean): string {
+export function fishTick(w: World, p: Ent, dt: number, press: boolean, held = false): string {
   const pl = p.pl!, f = pl.fish; if (!f) return '';
   f.t -= dt;
   if (f.st === 'wait') { if (press) { f.st = 'miss'; f.t = 0.8; return 'early'; } if (f.t <= 0) { f.st = 'bite'; f.t = 0.75; w.sfx('fish_bite', p.x, p.y); w.emit({ t: 'burst', x: p.x + Math.cos(p.face) * 1.9, y: p.y + Math.sin(p.face) * 1.9, s: 'water' }); return 'bite'; } }
   else if (f.st === 'bite') {
-    if (press) {
-      const c = pl.char; c.fish++;
+    if (press) { // hooked: now bring it in
       const o = { night: w.isNight(), rain: w.rain, fog: w.fog, deep: w.depthAt(p.x + Math.cos(p.face) * 1.9, p.y + Math.sin(p.face) * 1.9) > 0.5 };
       const sp = w.rng.weighted(FISH, (s) => s.w(o)); const lb = Math.round((sp.lb[0] + (sp.lb[1] - sp.lb[0]) * Math.pow(w.rng.next(), 1.7)) * 10) / 10;
+      f.st = 'reel'; f.sp = sp.id; f.lb = lb; f.prog = 0.25; f.tens = 0.2; f.run = 0; f.t = w.rng.range(0.6, 1.2); f.grace = 0.45; w.sfx('fish_catch', p.x, p.y, 0.5); return 'hook';
+    }
+    if (f.t <= 0) { f.st = 'miss'; f.t = 0.8; return 'late'; }
+  } else if (f.st === 'reel') {
+    // hold to reel; ease off while it runs or the line parts. Heavier fish run longer and come in slower.
+    const heavy = Math.min(1, f.lb / 30);
+    if (f.t <= 0) { f.run = f.run ? 0 : 1; f.t = f.run ? w.rng.range(0.55, 0.95) + heavy * 0.9 : w.rng.range(0.8, 1.5) - heavy * 0.4; if (f.run) { w.emit({ t: 'burst', x: p.x + Math.cos(p.face) * 1.9, y: p.y + Math.sin(p.face) * 1.9, s: 'water' }); w.sfx('splash', p.x, p.y, 0.5); return 'run'; } return 'rest'; }
+    if (f.grace > 0) f.grace -= dt;
+    if (held) { f.prog += dt * (0.38 - heavy * 0.18) * (f.run ? 0.35 : 1); f.tens += dt * (f.run ? 1.15 + heavy * 0.4 : 0.16); }
+    else { f.tens -= dt * 0.95; f.prog -= dt * (f.run ? 0.16 + heavy * 0.1 : 0.05); }
+    f.tens = Math.max(0, f.tens); f.t += 0; 
+    if (f.tens >= 1 && f.grace <= 0) { f.st = 'miss'; f.t = 1.1; f.got = 'The line parted.'; w.sfx('swing_light', p.x, p.y); return 'snap'; }
+    if (f.prog <= 0) { f.st = 'miss'; f.t = 1.0; f.got = 'It threw the hook.'; return 'late'; }
+    if (f.prog >= 1) {
+      const c = pl.char; c.fish++; const sp = FISH.find((s) => s.id === f.sp)!; const lb = f.lb;
       const log = ((c as any).catches ??= {}) as Record<string, number>; const best = !log[sp.id] || lb > log[sp.id]; const first = !log[sp.id]; if (best) log[sp.id] = lb;
-      c.mats[sp.mat] = (c.mats[sp.mat] ?? 0) + sp.n; f.st = 'got'; f.t = sp.id === 'oldman' ? 3 : 1.5; f.got = `${sp.name}, ${lb} lb` + (first ? ' — a first!' : best ? ' — your best' : ''); w.sfx('fish_catch', p.x, p.y); w.giveXp(first ? 20 : 6);
+      c.mats[sp.mat] = (c.mats[sp.mat] ?? 0) + sp.n; f.st = 'got'; f.t = sp.id === 'oldman' ? 3 : 1.6; f.got = `${sp.name}, ${lb} lb` + (first ? ' — a first!' : best ? ' — your best' : ''); w.sfx('fish_catch', p.x, p.y); w.giveXp(first ? 20 : 6);
       if (sp.id === 'oldman') { w.emit({ t: 'banner', s: 'THE OLD MAN OF THE CHANNEL', s2: `${lb} lb. Nobody in Lowmark will believe it.` }); w.sfx('levelup', p.x, p.y); w.story.note('q_oldman', 'The Old Man of the Channel', `${c.name} landed him: ${lb} lb. He fed the whole tavern.`, true); }
       return 'got';
     }
-    if (f.t <= 0) { f.st = 'miss'; f.t = 0.8; return 'late'; }
-  } else if (f.t <= 0) { f.st = 'wait'; f.t = w.rng.range(1.4, 4.2) * (w.rain > 0.4 ? 0.6 : 1); w.sfx('fish_cast', p.x, p.y); return 'recast'; }
+  } else if (f.t <= 0) { f.st = 'wait'; f.got = ''; f.t = w.rng.range(1.4, 4.2) * (w.rain > 0.4 ? 0.6 : 1); w.sfx('fish_cast', p.x, p.y); return 'recast'; }
   return '';
 }
-export function fishStop(p: Ent) { const pl = p.pl!; if (pl.ps === PS.Fish) { pl.ps = PS.Free; pl.psT = 0; } pl.fish = null; }
+export function fishStop(p: Ent) { const pl = p.pl!; (pl as any).fishHold = false; if (pl.ps === PS.Fish) { pl.ps = PS.Free; pl.psT = 0; } pl.fish = null; }
 
 // ---- the Ring: duel an AI duelist, or each other
 export function startDuel(w: World, rank: number) {
@@ -152,6 +165,7 @@ export function setDuel(w: World, _p: Ent, on: number) { w.flags.duel = on ? 1 :
 export function setRank(w: World, _p: Ent, r: number) { if (!w.story.complete) return; w.flags.rank = Math.max(0, Math.min(6, r)); w.story.onDawn(); }
 export function fishStopP(_w: World, p: Ent) { fishStop(p); }
 export function fishPress(_w: World, p: Ent) { (p.pl as any).fishPress = true; }
+export function fishHold(_w: World, p: Ent, on: number) { (p.pl as any).fishHold = !!on; }
 // ---- Pip's scrap ring: your pet against one of her strays
 export const STRAYS: { name: string; model: string; pal: number; hp: number; dmg: number; speed: number; line: string }[] = [
   { name: 'Mops', model: 'crablet', pal: 13, hp: 400, dmg: 2.7, speed: 3.8, line: 'Mops only knows one trick. It is a good trick.' },
