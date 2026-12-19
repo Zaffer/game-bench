@@ -703,6 +703,8 @@ export class Story {
       if (o.def === 'lurepost' && (o.t -= dt) <= 0) { o.t = 16; spawnArea(w, 'lurelamp', o.x, o.y, 0.4, 7, null); }
       if (o.def === 'barricade' && (w.tick % 30) === 0) for (const e of w.near(o.x, o.y, 1.3)) if (e.k === K.Enemy && e.alive) { e.slow = 1.2; w.damage(null, e, { dmg: 4, kind: 'env', silent: true }); }
     }
+    // stragglers: anything from the wave still loitering far from the lantern is sent at it again, so a wave never ends in dead air
+    if ((w.tick % 120) === 60) for (const e of w.ents) { if (e.k !== K.Enemy || !e.alive || e.ai!.spawnTag !== 'surge') continue; e.data.sAge = (e.data.sAge ?? 0) + 2; if (e.data.sAge < 10 || Math.hypot(e.x - 62, e.y - 128.5) < 15 || e.ai!.st === AS.Windup || e.ai!.st === AS.Strike || e.ai!.st === AS.Stagger) continue; const np = w.nearestPlayer(e.x, e.y, 60); e.ai!.alert = 1; e.ai!.tgt = np && e.data.sAge > 20 ? np.id : this.lanternId; e.ai!.homeX = 62; e.ai!.homeY = 128.5; if (e.ai!.st !== AS.Chase && e.ai!.st !== AS.Circle) setSt(e, AS.Chase); e.data.rushT = w.time + 2.5; }
     if (alive === 0 && s.t <= 0) {
       s.i++;
       if (s.i >= s.waves.length) { this.endSurge(true); return; }

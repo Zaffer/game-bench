@@ -508,7 +508,7 @@ export class UI {
     if (g.hasSave()) items.push(['Continue', () => { this.hideTitle(); g.continueGame(); }]);
     items.push([g.hasSave() ? 'New voyage' : 'Set sail', () => { if (g.hasSave()) this.open('confirmnew', 0); else { this.hideTitle(); g.newGame(); } }]);
     items.push([`Seas: ${['Gentle (a relaxed evening)', 'Standard', 'Harsh (old salts)'][(g as any).settings.diff ?? 1]}`, () => { const s = (g as any).settings; s.diff = ((s.diff ?? 1) + 1) % 3; g.applySettings(); this.showTitle(); }]);
-    items.push([`Hired hand (AI crewmate): ${(g as any).settings.hand ? 'aboard' : 'none'}`, () => { const s = (g as any).settings; s.hand = s.hand ? 0 : 1; g.applySettings(); this.showTitle(); }]);
+    items.push([`Hired hand (AI mate): ${(g as any).settings.hand ? 'aboard' : 'none'}`, () => { const s = (g as any).settings; s.hand = s.hand ? 0 : 1; g.applySettings(); this.showTitle(); }]);
     items.push(['Join a crossing (online)', () => { this.open('online', 0); }]);
     items.push(['Settings', () => { this.open('settings', 0); }]);
     items.push(['Fullscreen', () => g.toggleFullscreen()]);
