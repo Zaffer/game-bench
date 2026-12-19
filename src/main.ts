@@ -167,7 +167,7 @@ class Game implements GameApi {
     this.devices();
     const w = this.world;
     const portrait = this.frame % 20 === 0 ? (typeof matchMedia === 'function' && matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)').matches) : this.portraitHold; this.portraitHold = portrait;
-    const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause || (portrait && this.net.role === '');
+    const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '' && !this.ui.isSide(this.ui.menu.name)) || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause || (portrait && this.net.role === '');
     if (this.state === 'play' && this.net.role === 'client') { this.playtime += dt; this.acc = 0; }
     else if (this.state === 'play' && !blocked) {
       if (this.slowT > 0) this.slowT -= dt;
@@ -195,7 +195,7 @@ class Game implements GameApi {
       const i = inp.build(l.dev, l.ent, this.view, this.inBuf[l.slot]);
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
       if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); } br.think(i); }
-      if (menuOpen) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
+      if (menuOpen && (this.ui.menu!.slot === l.slot || !this.ui.isSide(this.ui.menu!.name) || this.net.role !== '')) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
       if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
       if (this.ui.cineOn) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
       else if ((i.pressed & BTN.USE) && this.ui.sceneActive && !l.ent.pl!.prompt) { this.ui.sceneAdvance(); i.pressed &= ~BTN.USE; }

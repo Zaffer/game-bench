@@ -164,7 +164,7 @@ export class UI {
       case 'toast': this.toast(ev.s!); break;
       case 'cine': this.setCine(true); (g as any).view.cineFocus = ev.id ?? 0; clearTimeout(this.cineTimer); this.cineTimer = setTimeout(() => { if (!this.sceneQ.length) this.setCine(false); }, (ev.a ?? 1.7) * 1000 + 150) as any; break;
       case 'tandem': if (!this.hintsSeen.tandem) { this.hintsSeen.tandem = 1; this.hint('<span class="gold">TANDEM!</span> One opened it up, another cashed in. Bonus damage, stamina back, skills sooner.'); } break;
-      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; this.setCine(!!ev.b); { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
+      case 'scene': if (this.menu && this.isSide(this.menu.name)) this.close(true); if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; this.setCine(!!ev.b); { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
@@ -221,9 +221,11 @@ export class UI {
 
   // ------------------------------------------------------------------ menu framework
   isOpen() { return !!this.menu || this.titleOpen; }
+  /** Couch co-op: one sailor's bag, shop or level-up opens as a smaller panel on their side of the screen and the tide keeps running for the rest of the crew. System menus (pause, settings, online) still hold everything. */
+  isSide(name: string) { return this.g.locals.length > 1 && (this.g as any).net.role === '' && !this.titleOpen && !['pause', 'settings', 'controls', 'online', 'confirmnew', 'title-sub', 'epilogue', 'fish'].includes(name); }
   open(name: string, slot = 0, arg: any = null) {
     if (this.menu) this.close(true);
-    const el = h('div.modal' + (name === 'fish' ? '.clear' : '')); this.modalHost.append(el);
+    const el = h('div.modal' + (name === 'fish' ? '.clear' : '')); this.modalHost.append(el); if (this.isSide(name)) el.classList.add('side', slot & 1 ? 'sr' : 'sl');
     this.menu = { name, slot, tab: 0, arg, el, focus: 0, sel: null };
     this.g.playSfx('ui_ok'); this.render();
     { const fs = this.focusables(); if (fs.length && fs[0].classList.contains('dis')) { const i = fs.findIndex((e) => !e.classList.contains('dis')); if (i > 0) this.setFocus(i, false); } }
@@ -263,7 +265,7 @@ export class UI {
     const m = this.menu; if (!m) return; const l = this.local(m.slot); if (!l && m.name !== 'settings' && m.name !== 'online' && m.name !== 'controls' && m.name !== 'confirmnew') { this.close(true); return; }
     const sc = m.el.querySelector('.scroll'); const st = sc ? sc.scrollTop : 0;
     m.el.innerHTML = ''; const body = this.build(m.name, l); m.el.append(body);
-    if (l && this.g.locals.length > 1 && m.name !== 'fish' && !this.titleOpen) m.el.append(h('div.pausedby', null, `The tide holds while ${l.ent.pl!.char.name} is busy`)); // couch co-op: say why the world stopped
+    if (l && this.g.locals.length > 1 && m.name !== 'fish' && !this.titleOpen && !this.isSide(m.name)) m.el.append(h('div.pausedby', null, `The tide holds while ${l.ent.pl!.char.name} is busy`)); // couch co-op: say why the world stopped
     const fs = this.focusables(); fs.forEach((e, i) => { e.addEventListener('pointerenter', () => { if (this.menu && this.menu.focus !== i) this.setFocus(i, false); }); });
     this.setFocus(m.focus, false); const sc2 = m.el.querySelector('.scroll'); if (sc2) sc2.scrollTop = st;
   }
