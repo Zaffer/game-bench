@@ -466,7 +466,7 @@ export class Story {
       }
       case 'net': {
         this.taken.add(o.s); o.remove = true; w.sfx('swing_light', o.x, o.y); f.freed = (f.freed ?? 0) + 1; w.giveXp(12, o.x, o.y);
-        const b = w.spawnEnemy('c_puffin', o.x, o.y, {}); w.emit({ t: 'bark', id: b.id, s: '!', x: o.x, y: o.y }); w.emit({ t: 'heal', x: o.x, y: o.y, a: 0, id: b.id });
+        const b = w.spawnEnemy('c_puffin', o.x, o.y, {}); w.emit({ t: 'bark', id: b.id, s: '♥', x: o.x, y: o.y }); w.emit({ t: 'heal', x: o.x, y: o.y, a: 0, id: b.id });
         if (w.rng.chance(0.6)) dropLoot(w, 'feather', o.x, o.y, 1); else dropLoot(w, 'pearl', o.x, o.y, 1);
         break;
       }
