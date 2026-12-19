@@ -1,5 +1,6 @@
 // On-screen touch controls: floating move stick (left) + action buttons (right).
 import { BTN } from '../sim/ent';
+import { skillIcon } from './skillicons';
 import type { InputSys } from '../input/input';
 import { h } from './ui';
 
@@ -43,6 +44,6 @@ export class TouchPad {
     const l = this.g.locals[0]; if (!l || l.dev.type !== 'touch') return; const pl = l.ent.pl;
     this.useBtn.style.opacity = pl.prompt ? '1' : '0.25'; this.useBtn.textContent = pl.prompt ? 'USE' : '';
     this.petBtn.style.display = pl.char.pet ? '' : 'none'; this.petBtn.style.opacity = pl.petCd > 0 ? '0.3' : '1';
-    for (let i = 0; i < 3; i++) { const id = pl.char.slots[i]; this.skillBtns[i].style.display = id ? '' : 'none'; this.skillBtns[i].style.opacity = pl.cds[i] > 0 ? '0.3' : '1'; }
+    for (let i = 0; i < 3; i++) { const id = pl.char.slots[i]; this.skillBtns[i].style.display = id ? '' : 'none'; this.skillBtns[i].style.opacity = pl.cds[i] > 0 ? '0.3' : '1'; const b = this.skillBtns[i] as any; if (b._id !== id) { b._id = id; b.style.backgroundImage = id ? `url(${skillIcon(id)})` : ''; b.style.backgroundSize = '62%'; b.style.backgroundRepeat = 'no-repeat'; b.style.backgroundPosition = 'center'; b.style.imageRendering = 'pixelated'; b.textContent = id ? '' : String(i + 1); } }
   }
 }
