@@ -489,7 +489,9 @@ export class UI {
     items.push([g.hasSave() ? 'New voyage' : 'Set sail', () => { if (g.hasSave()) this.open('confirmnew', 0); else { this.hideTitle(); g.newGame(); } }]);
     items.push(['Join a crossing (online)', () => { this.open('online', 0); }]);
     items.push(['Settings', () => { this.open('settings', 0); }]);
-    items.push(['Fullscreen', () => g.toggleFullscreen()]); items.push(['Exit', () => g.exitSite()]);
+    items.push(['Fullscreen', () => g.toggleFullscreen()]);
+    { const ip = (window as any).__wlInstall; if (ip) items.push(['Install as an app', () => { try { ip.prompt(); ip.userChoice?.then(() => { (window as any).__wlInstall = null; if (this.titleOpen) this.showTitle(); }); } catch { /* the browser declined */ } }]); }
+    items.push(['Exit', () => g.exitSite()]);
     const menu = h('div.menu', null, ...items.map(([t, fn], i) => { const b = h('div.btn.tf' + (i === this.titleFocus ? '.f.focus' : ''), { onclick: () => { g.playSfx('ui_ok'); fn(); } }, t); b.addEventListener('pointerenter', () => { this.titleFocus = i; this.titleSync(); }); return b; }));
     this.titleEl = h('div.titlescr', null, h('div.logo', null, 'WRECKLIGHT', h('small', null, 'CHAPTER ONE · THE FALSE LIGHT')), menu, h('div.foot', { html: 'A co-op tidal action RPG · 1–4 players · press a button on any controller to join · best with friends' }));
     this.root.insertBefore(this.titleEl, this.modalHost);

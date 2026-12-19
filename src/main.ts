@@ -64,6 +64,8 @@ class Game implements GameApi {
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     this.toTitle();
     bar.style.width = '100%'; msg.textContent = ''; const boot = document.getElementById('boot')!; boot.style.opacity = '0'; setTimeout(() => boot.remove(), 600);
+    // installable app: keep the browser's offer so the title menu can show it
+    addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); (window as any).__wlInstall = e; if (this.ui.titleOpen) this.ui.showTitle(); }); addEventListener('appinstalled', () => { (window as any).__wlInstall = null; if (this.ui.titleOpen) this.ui.showTitle(); });
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     this.installApi();
     if (params.has('agent')) { this.bot.agentMode = true; this.settings.guide = 1; }
