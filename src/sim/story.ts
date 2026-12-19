@@ -336,7 +336,7 @@ export class Story {
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
           this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
-            f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'pl_gaff'; e.pal = 8; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 3.2); e.maxPoise = e.poise = e.maxPoise * 2.4; w.bossId = e.id;
+            f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'pl_gaff'; e.pal = 8; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id;
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y);
           });
         }
