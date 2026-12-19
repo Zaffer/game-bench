@@ -28,3 +28,24 @@ Best things to protect: the tide, art direction, co-op plumbing, premise + endin
 4 opening → DONE (crabs 55 % HP, stun threshold, poise while charging).  5 cards → DONE (Tidelines live; results go through `cardResult`).
 7 confirm → DONE.  9 fishing → DONE (line, float, bite splash, water gating).  10 loot → smart drops to empty slots, +60 % gear pity, coat at dawn, hat from the Reeve.
 11 → DONE.  12 → DONE: footprints generated from the SDF models (tools/footprint.ts → src/sim/footprints.ts).  13/14/15 → DONE.
+
+## Round 2 — snapshot ≈18:53 (before axes/tandem/vignettes/deeds/fishing depth) — **72.8 / 100**
+Scores: feel 7.5 · combat 7.0 · AI 7.0 · progression 6.5 · story 7.5 · visuals 8.0 · audio 6.0 (unheard) · co-op 7.5 · side 7.0 · platform 8.0 · stability 7.0.
+Ranked problems → plan:
+1. Bosses die before mechanics matter (bot) → phase gates 66/33 %, more HP, per-player scaling, bigger Captain/Reeve, intro push-in.
+2. Climax/ending under-staged (strip over combat; text on black) → blocking scene mode (letterbox, sim frozen, camera on speaker); Reeve attacks only after the last line; ending vignettes (done 19:07).
+3. SOFTLOCK: reload at stage `choice` → choice props missing in the Trench; `command('objective')` stalls there → fix.
+4. Digits ambiguous in the body font (5/S, 2, 8) → Silk numerals everywhere.
+5. First cairn mobbed (6 scuttlers + roller); beacon lighting interrupted by hits → thin the pack, resumable hold.
+6. Progression is a shower (12 level-ups, % knacks) → fewer picks, verb-changing knacks.
+7. Lose yourself in a scrum (Wearer heads = player hat colour; dark Trench) → player rings, retint Bloom, lift Trench light.
+8. Captain/Reeve/Glim mob-sized, stern arena half void → bigger sprites, intro card.
+9. Side systems shallow (defence = ballista only; surge 1 trivial at Salt 12; pets) → socket choices, surge scaling (pets/fishing deepened after snapshot).
+10. Scuttler packs samey → pack roles.
+11. Hints fire with no trigger; WRECKED banner overlaps prompt → contextual hints.
+12. Prompt/dialogue collisions (strip over cards; folk "Talk" steals table prompt; stacked co-op prompts).
+13. Online join: field not focused; no pad entry (pad done 19:11); add ?join=CODE link.
+14. Continue drops at last beacon with a knack modal → restore position, defer knack.
+15. Damage-number clutter, "+0" popups → merge per target, drop zeros.
+Bugs: C3 zero-length Q tap dropped; C8 folk Talk prompt; C10 scuttlers "chasing" but frozen at cairn edge.
+Keep: tide clock + diegetic framing, input response, art/lighting, Tidelines, co-op plumbing + writing economy.

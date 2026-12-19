@@ -27,7 +27,11 @@ export interface GameApi {
   newGame(): void; continueGame(): void; hasSave(): boolean; saveNow(): void; exitToTitle(): void; exitSite(): void; applySettings(): void; toggleFullscreen(): void;
   hostOnline(): void; joinOnline(code: string): void; leaveOnline(): void; act(name: string, slot: number, ...args: any[]): any; playSfx(n: string): void; explored: Uint8Array; playtime: number; openCards(slot: number): void;
 }
-const glyphs = (d: Device | undefined) => d && d.type === 'pad'
+const glyphs = (d: Device | undefined) => d && d.type === 'pad' && (d as any).brand === 'ps'
+  ? { atk: '□', heavy: '△', dodge: '✕', use: '○', block: 'L1', s: ['R1', 'R2', 'L2'], flask: '▲', pet: '▼', menu: 'OPTIONS', ok: '✕', back: '○', alt: '□', tab: 'L1/R1' }
+  : d && d.type === 'pad' && (d as any).brand === 'nin'
+  ? { atk: 'Y', heavy: 'X', dodge: 'B', use: 'A', block: 'L', s: ['R', 'ZR', 'ZL'], flask: '▲', pet: '▼', menu: '+', ok: 'B', back: 'A', alt: 'Y', tab: 'L/R' }
+  : d && d.type === 'pad'
   ? { atk: 'X', heavy: 'Y', dodge: 'A', use: 'B', block: 'LB', s: ['RB', 'RT', 'LT'], flask: '▲', pet: '▼', menu: '≡', ok: 'A', back: 'B', alt: 'X', tab: 'LB/RB' }
   : d && d.type === 'touch' ? { atk: '', heavy: '', dodge: '', use: '', block: '', s: ['1', '2', '3'], flask: '', pet: '', menu: '', ok: '', back: '', alt: '', tab: '' }
   : { atk: 'LMB', heavy: 'RMB', dodge: 'SPACE', use: 'E', block: 'SHIFT', s: ['1', '2', '3'], flask: 'Q', pet: 'G', menu: 'TAB', ok: 'ENTER', back: 'ESC', alt: 'X', tab: 'Q/E' };
@@ -84,7 +88,8 @@ export class UI {
     // hints queue
     if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) { const t = this.hintQ.shift()!; if (t.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { this.hintsSeen.flask = 0; return; } this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
-    if (!this.menu && !this.titleOpen && !this.epiOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
+    if (this.knackHold > 0) this.knackHold -= dt;
+    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
   private updHud(hd: HudEls, l: Local) {
@@ -172,7 +177,7 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
-  menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  knackHold = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
   private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length && this.sceneId) { const l0 = this.g.locals[0]; if (l0) this.g.act('sceneDone', l0.slot, this.sceneId); this.sceneId = ''; } if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }

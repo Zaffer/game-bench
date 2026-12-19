@@ -1,5 +1,8 @@
 @font-face { font-family: "Pix"; src: url("fonts/pixelify-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Pix"; src: url("fonts/pixelify-700.woff2") format("woff2"); font-weight: 700; font-display: block; }
+/* numerals: the body face's 5/2/8 are ambiguous at small sizes, so every digit is drawn in the display face */
+@font-face { font-family: "Pix"; src: url("fonts/silkscreen-400.woff2") format("woff2"); unicode-range: U+30-39; font-weight: 400; font-display: block; }
+@font-face { font-family: "Pix"; src: url("fonts/silkscreen-400.woff2") format("woff2"); unicode-range: U+30-39; font-weight: 700; font-display: block; }
 @font-face { font-family: "Silk"; src: url("fonts/silkscreen-400.woff2") format("woff2"); font-display: block; }
 :root { --u: 4px; --ink: #0b1220; --panel: #141c2e; --panel2: #1c2740; --line: #c9a45c; --line2: #7a6238; --bone: #e8dcc0; --dim: #9a9482; --teal: #6fd3c7; --red: #e0574f; --gold: #f2c14e; --green: #8fd36a;
   --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sat: env(safe-area-inset-top, 0px); }

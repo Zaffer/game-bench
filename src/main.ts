@@ -99,7 +99,7 @@ class Game implements GameApi {
     this.ui.hintsSeen = {};
     this.world = new World((Date.now() & 0xffff) + 7); this.chars = [null, null, null, null]; this.locals = []; this.explored.fill(0); this.playtime = 0; this.storyAnnounced = false;
     this.startPlay();
-    const d = this.locals[0]?.dev; const after = () => { audio.play('bell'); this.ui.banner('WRECKED', 'Low tide. The sea has gone out past the horizon.'); this.ui.hint(d?.type === 'touch' ? 'Left thumb moves. Buttons on the right strike, roll and interact.' : d?.type === 'pad' ? 'Left stick moves. <span class="k">X</span> strike · <span class="k">A</span> roll · <span class="k">B</span> interact' : '<span class="k">WASD</span> move · <span class="k">LMB</span> strike · <span class="k">SPACE</span> roll · <span class="k">E</span> interact'); };
+    const d = this.locals[0]?.dev; const after = () => { audio.play('bell'); this.ui.banner('WRECKED', 'Low tide. The sea has gone out past the horizon.'); this.ui.hint(d?.type === 'touch' ? 'Left thumb moves. Buttons on the right strike, roll and interact.' : d?.type === 'pad' ? 'Left stick moves. ' + this.ui.controlsText(this.locals[0]) : '<span class="k">WASD</span> move · <span class="k">LMB</span> strike · <span class="k">SPACE</span> roll · <span class="k">E</span> interact'); };
     if (params.has('autostart') || params.has('agent') || this.bot.active) after(); else { audio.play('explode', { vol: 0.5 }); audio.play('tide_turn'); this.ui.intro(after); }
   }
   continueGame() {
@@ -111,6 +111,7 @@ class Game implements GameApi {
     this.ui.hintsSeen = (d as any).hs ?? {};
     this.world.zones.delete('overworld'); this.world.setZone('overworld');
     this.startPlay(true);
+    { const ps = (d as any).pos; const w = this.world; if (Array.isArray(ps) && w.zone.free(ps[0], ps[1], 0.5) && w.depthAt(ps[0], ps[1]) <= 0.05) for (const l of this.locals) { l.ent.x = l.ent.px = ps[0] + l.slot * 0.6; l.ent.y = l.ent.py = ps[1]; } this.view.camInit = false; this.ui.knackHold = 8; }
   }
   private startPlay(loaded = false) {
     this.state = 'play'; this.view.attract = null; this.view.camInit = false; this.ui.hideTitle(); this.world.flags.diff = this.settings.diff;
@@ -139,6 +140,8 @@ class Game implements GameApi {
     try {
       for (const l of this.locals) this.chars[l.slot] = l.ent.pl!.char;
       const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex); d.hs = this.ui.hintsSeen;
+      // where you stood, if it was a quiet spot out in the open (otherwise you wake at your last beacon)
+      { const w = this.world, me = this.locals[0]?.ent; d.pos = null; if (me && me.alive && w.zone.id === 'overworld' && !w.flags.surge && w.depthAt(me.x, me.y) <= 0.02 && !w.near(me.x, me.y, 13).some((o) => o.k === K.Enemy && o.alive && o.team !== 0)) d.pos = [+me.x.toFixed(1), +me.y.toFixed(1)]; }
       const s = JSON.stringify(d); if (s.length > 240000) { for (const c of d.chars) if (c) c.bag = c.bag.slice(0, 20); }
       localStorage.setItem(KEY, JSON.stringify(d));
     } catch (e) { console.warn('[wrecklight] save failed', e); }

@@ -196,8 +196,11 @@ export class Story {
     });
   }
 
+  /** the three ways the story can end, standing in the Trench (also after a reload at that moment) */
+  spawnChoice() { const w = this.w; if (w.ents.some((o) => o.k === K.Obj && o.def === 'choice')) return; spawnObj(w, 'choice', 26, 15.5, { model: 'anvil', use: 'end_smash', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 30, 13.5, { model: 'vent', use: 'end_sink', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 34, 15.5, { model: 'crate_stack', use: 'end_carry', hold: 1.2, r: 0.7, solid: true }); }
   private populateInterior(z: Zone) {
     const w = this.w, f = w.flags;
+    if (z.id === 'trench' && this.stage === 'choice') { this.spawnChoice(); return; }
     for (const s of z.spawns) {
       if (s.tag && f['dead_' + s.tag]) continue;
       if (s.table.startsWith('boss:')) { w.spawnEnemy(s.table.slice(5), s.x, s.y, { lvl: 3 + this.leads() + (z.id === 'trench' ? 2 : 0), tag: s.tag }); continue; }
@@ -562,7 +565,7 @@ export class Story {
   bossDown(def: string) {
     const w = this.w, f = w.flags;
     if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and Lowmark goes dark and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, and let the thing follow its light down.']]);
-      spawnObj(w, 'choice', 26, 15.5, { model: 'anvil', use: 'end_smash', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 30, 13.5, { model: 'vent', use: 'end_sink', hold: 1.2, r: 0.7, solid: true }); spawnObj(w, 'choice', 34, 15.5, { model: 'crate_stack', use: 'end_carry', hold: 1.2, r: 0.7, solid: true });
+      this.spawnChoice();
       this.give(() => makeUnique('eye', this.lootTier(5)));
     }
     if (def === 'captain') { f.dead_captain = 1; this.give(() => makeUnique('captain', this.lootTier(3))); this.learn(w.players[0], 'whirl'); }

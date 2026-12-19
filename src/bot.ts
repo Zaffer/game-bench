@@ -201,7 +201,7 @@ export class Brain {
         if (w.zone.id !== 'overworld') return G(0, 0, false, 'overworld');
         return G(ow.bed.x, ow.bed.y - 0.4, true, 'overworld', 1.3);
       }
-      case 'choice': { const o = w.ents.find((x) => x.k === K.Obj && x.data?.use === ['', 'end_smash', 'end_carry', 'end_sink'][this.ending]); return o ? G(o.x, o.y + 1, true, 'trench', 1.5) : null; }
+      case 'choice': { if (w.zone.id !== 'trench') return G(236, 132, true, 'trench'); const o = w.ents.find((x) => x.k === K.Obj && x.data?.use === ['', 'end_smash', 'end_carry', 'end_sink'][this.ending]); return o ? G(o.x, o.y + 1, true, 'trench', 1.5) : null; }
     }
     return null;
   }

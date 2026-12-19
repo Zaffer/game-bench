@@ -71,6 +71,7 @@ export class InputSys {
       const g = gps[i];
       if (!g || !g.connected) { if (this.pads[i]) { this.pads[i]!.held = 0; } continue; }
       const d = (this.pads[i] ??= dev('pad' + i, 'pad', i));
+      if (!(d as any).brand) (d as any).brand = /054c|dualsense|dualshock|playstation|ps[345]/i.test(g.id) ? 'ps' : /057e|nintendo|switch|joy-con/i.test(g.id) ? 'nin' : 'xbox';
       let held = 0;
       const B = (n: number) => !!g.buttons[n] && (g.buttons[n].pressed || g.buttons[n].value > 0.35);
       for (const [bi, bit] of PADMAP) if (B(bi)) held |= bit;
