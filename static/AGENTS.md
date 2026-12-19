@@ -48,7 +48,7 @@ wrecklight.menu('crates')            // at Tally: open carried salvage crates
 wrecklight.menu('shop') / wrecklight.menu('buy', id) / wrecklight.menu('sell', id) / wrecklight.menu('sellJunk')
 wrecklight.menu('upgrade', itemId)   // at Brannock
 wrecklight.menu('cook', 'chowder'|'kalepie'|'glimjam'|'grill')
-wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry')
+wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry') / wrecklight.menu('scrap')   // pet bout at Pip's: whistle (step {pet:true}) when the rival rears up
 wrecklight.menu('build', socketIndex, kind) / wrecklight.menu('plant', plotIndex, 'a'|'b'|'c') / wrecklight.menu('ferry', 'beacon0'..'beacon5')
 wrecklight.menu('stormbell', level) / wrecklight.menu('duel', rank) / wrecklight.menu('close')
 ```
@@ -60,7 +60,7 @@ await wrecklight.step(seconds, {
   aimAt: [x, y],         // aim at a world position
   attack: true,          // light attacks (repeats while free)
   heavy: 'hold',         // charge a heavy attack; release by calling step again without it
-  dodge: true, block: 'hold', use: 'hold', flask: true, skill: 1|2|3
+  dodge: true, block: 'hold', use: 'hold', flask: true, pet: true, skill: 1|2|3
 })
 ```
 `step` runs the simulation for `seconds` (max 30) with those inputs, then pauses (in agent mode) and resolves with `state()`.

@@ -89,6 +89,7 @@ export class Brain {
     if (pl.ps === PS.Fish) { i.pressed = BTN.DODGE; return; }
     const hpF = e.hp / e.maxHp;
     if (hpF < 0.45 && pl.flask > 0 && pl.ps === PS.Free) i.pressed |= BTN.FLASK;
+    if (pl.char.pet && pl.petCd <= 0 && pl.combatT < 1.5 && this.skill > 0.15 && (w.tick % 20) === 0) i.pressed |= BTN.PET;
     // hazards: telegraphed ground attacks, fire, acid
     for (const a of w.ents) { if (a.k !== K.Area || !a.alive) continue; const d = Math.hypot(a.x - e.x, a.y - e.y); if (d > a.r + 0.6) continue; if ((a.def === 'tele' && a.ttl < 0.7) || a.def === 'acid' || (a.def === 'fire' && a.team !== e.team)) { const dx = d > 0.05 ? (e.x - a.x) / d : 1, dy = d > 0.05 ? (e.y - a.y) / d : 0; i.mx = dx; i.my = dy; if (a.def === 'tele' && this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 30; } return; } }
     // matron's pool charge → get to dry ground
@@ -229,7 +230,7 @@ export class Bot {
       if (o.moveWorld) { const l = Math.hypot(o.moveWorld[0], o.moveWorld[1]) || 1; i.mx = o.moveWorld[0] / l; i.my = o.moveWorld[1] / l; }
       if (o.aimAt) { const dx = o.aimAt[0] - e.x, dy = o.aimAt[1] - e.y; const l = Math.hypot(dx, dy) || 1; i.aiming = true; i.ax = dx / l; i.ay = dy / l; i.ad = l; }
       const b = (k: string, bit: number, hold = false) => { if (o[k]) { if (hold || o[k] === 'hold') i.held |= bit; if (first.v || (k === 'attack' && e.pl!.ps === PS.Free) || (k === 'attack' && e.pl!.ps === PS.Attack && e.pl!.phase === 2)) i.pressed |= bit; } };
-      b('attack', BTN.ATK); b('heavy', BTN.HEAVY, true); b('dodge', BTN.DODGE); b('block', BTN.BLOCK, true); b('use', BTN.USE, true); b('flask', BTN.FLASK);
+      b('attack', BTN.ATK); b('heavy', BTN.HEAVY, true); b('dodge', BTN.DODGE); b('block', BTN.BLOCK, true); b('use', BTN.USE, true); b('flask', BTN.FLASK); b('pet', BTN.PET);
       if (o.skill && first.v) i.pressed |= BTN.S1 << (o.skill - 1);
       first.v = false;
     });
@@ -260,7 +261,7 @@ export class Bot {
       case 'shop': return A.shopStock(w).map((s) => ({ id: s.item.id, name: s.item.name, price: s.price }));
       case 'buy': return A.buy(w, e, a[0]);
       case 'upgrade': { const it = [c.gear.weapon, c.gear.coat, c.gear.hat, ...c.bag].find((x) => x && x.id === a[0]) ?? c.gear.weapon; return A.upgrade(w, e, it!); }
-      case 'cook': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish');
+      case 'cook': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish'); case 'scrap': return A.petSpar(w, e);
       case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': return A.ferryTo(w, e, a[0]);
       case 'stormbell': return A.stormBell(w, e, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
       case 'close': g.ui.close(true); return this.state();
