@@ -327,6 +327,7 @@ export class Story {
         else if (f.long_ebb && !f.ending) this.bark(n, 'Every town on this coast starved. Not mine.', 4.5);
         else if (f.ending === 2) this.bark(n, 'Partners, then. Light it at dusk.', 4);
         else if (f.ending === 1) this.bark(n, 'So we starve honest.', 4);
+        else if (f.ending === 3) this.bark(n, 'Dark nights. Nothing at the wall. I do not know what to do with quiet.', 5);
         else if (this.leads() >= 1) this.bark(n, 'Stay off the Candle. I will not say it twice.', 4);
         else this.bark(n, 'Sea gives. Sea takes. Work, and you eat.', 4);
         break;
@@ -659,6 +660,10 @@ export class Story {
       const st = this.stage;
       if (n.def === 'cook' && !f.cook_dead) line = '...here... over here...';
       else if (n.def === 'tally' && st === 'town') line = 'Marigold stock. Good timber, that.';
+      else if (st === 'end' && n.def === 'tally') line = f.ending === 1 ? 'No wrecks, no stock. I am learning to fish. Badly.' : f.ending === 2 ? 'Fresh timber every spring tide. Your cut is in the till.' : 'Nothing comes up any more. Not Bloom, not salvage. Quiet shop.';
+      else if (st === 'end' && n.def === 'brannock') line = f.ending === 1 ? 'Took the boards down myself. Good oak. It will make a boat.' : f.ending === 2 ? 'More hooks. Always more hooks.' : 'Ansel walked east and did not look back. I banked his fire for him.';
+      else if (st === 'end' && n.def === 'pip') line = f.ending === 3 ? 'It is so dark now. The strays sleep better.' : f.ending === 1 ? 'A ship went by with all its lamps lit! It was the prettiest thing.' : 'Hale gave me a coin from the wreck. I buried it.';
+      else if (st === 'end' && n.def === 'ferry') line = f.ending === 3 ? 'No fires to row to. I row anyway.' : 'I row at the flood. To fires only.';
       else if (n.def === 'tally' && st === 'leads' && !f.odd_buried) line = 'Your cook is still out by the bow. The gulls will have him.';
       else if (n.def === 'pip' && st === 'leads' && !f.mender_done) line = 'Dad went out past the second cairn for his net. Hale says don\'t look.';
       else if (n.def === 'pip' && f.mender_done && !this.hints.b_pip_home) { this.hints.b_pip_home = 1; line = 'He hums when I bring the lamp.'; }

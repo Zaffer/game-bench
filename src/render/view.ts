@@ -248,7 +248,7 @@ export class View {
     }
     // static lights
     const lk = z.interior ? 1 : dark;
-    if (lk > 0.05) for (const l of z.lights) { if (l.x < minX - 10 || l.x > maxX || l.y < minY - 10 || l.y > maxY) continue; const fl = 0.92 + 0.08 * Math.sin(this.time * 9 + l.x * 3.1); this.light(l.x, l.y, l.z, l.r * fl, l.c, 0.95 * lk); }
+    if (lk > 0.05) for (const l of z.lights) { if (l.x < minX - 10 || l.x > maxX || l.y < minY - 10 || l.y > maxY) continue; const fl = 0.92 + 0.08 * Math.sin(this.time * 9 + l.x * 3.1); const town = z.id === 'overworld' && l.x > 28 && l.x < 60 && l.y > 100 && l.y < 156; if (town && w.flags.ending === 3 && (Math.round(l.x * 7 + l.y * 3) % 4) !== 0) continue; /* the dark ending: Lowmark keeps one lamp in four */ this.light(l.x, l.y, l.z, l.r * fl, l.c, 0.95 * lk); }
     // ---- entities
     let ri = 0;
     for (const e of w.ents) {
