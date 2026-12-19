@@ -810,7 +810,8 @@ export class Story {
           if ((w.tick % 300) === 150 && t > 6 && w.ents.filter((o) => o.alive && o.data?.floodAdd).length < 3) { const p = w.rng.pick(w.players); for (let k = 0; k < 12; k++) { const an = w.rng.range(0, 6.283), r = w.rng.range(5, 8); const x = p.x + Math.cos(an) * r, y = p.y + Math.sin(an) * r; if (z.tAt(x, y) !== 0 && z.free(x, y, 0.8) && w.depthAt(x, y) > 0.15) { const j = w.spawnEnemy('jelly', x, y, { lvl: Math.max(1, p.pl!.char.level - 1), tag: 'add' }); j.data.floodAdd = 1; j.ai!.alert = 1; w.emit({ t: 'ripple', x, y }); break; } } }
         } else z.sea = -10;
       } else if (f.stern_flood) f.stern_flood = 0;
-      if (z.id === 'cave') { const s = 0.5 - 0.5 * Math.cos(w.time * 6.283 / 20); z.sea = 1.08 + 0.9 * s * s * (3 - 2 * s); if ((w.tick % 1200) === 300) w.sfx('tide_turn', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); }
+      if (z.id === 'cave') { const s = 0.5 - 0.5 * Math.cos(w.time * 6.283 / 20); z.sea = 1.08 + 0.9 * s * s * (3 - 2 * s); if ((w.tick % 1200) === 300) w.sfx('tide_turn', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5);
+        if ((w.tick % 1200) === 900 && !f.bells) { const p0 = w.players[0]; if (p0) { const d = Math.hypot(p0.x - 39.5, p0.y - 33); if (d < 30) { w.sfx('bell', 39.5, 33, 0.5); const o = w.ents.find((q) => q.s === 'bell5'); if (o && d < 14) w.emit({ t: 'bark', id: o.id, s: '...', x: o.x, y: o.y }); } } } } // the swell stirs the bells: somewhere south, one tolls
       if (z.id === 'trench') { const u = w.ents.find((o) => o.def === 'undertow' && o.alive); const fl = u?.data?.flood ?? 0; const tgt = fl > 0 ? Math.min(2.5, 1.75 + fl * 0.0055) : -10; z.sea = tgt < 0 ? (z.sea > 1.5 ? z.sea - 0.004 : -10) : Math.max(tgt, Math.min(z.sea, tgt)); }
     }
     // you wake at the lit beacon nearest to where you last walked, not the last one you happened to touch
@@ -878,6 +879,8 @@ export class Story {
       else if (n.def === 'tally' && f.sail === 3 && st !== 'end' && !this.hints.b_tally_sail) { this.hints.b_tally_sail = 1; line = 'Petrel stock, fresh in. Do not look at the names on the crates.'; }
       else if (n.def === 'brannock' && f.sail === 3 && st !== 'end' && !this.hints.b_bran_sail) { this.hints.b_bran_sail = 1; line = 'Forty pair of boots came in on the tide. I am to make hooks of the nails.'; }
       else if (n.def === 'brannock' && f.sail === 2 && st !== 'end' && !this.hints.b_bran_sail) { this.hints.b_bran_sail = 1; line = 'Good fire, that. I said nothing. I saw nothing.'; }
+      else if (n.def === 'tally' && st === 'leads' && !f.read_manifest && !this.hints.b_tally_purser) { this.hints.b_tally_purser = 1; line = 'A purser keeps the papers aft of the galley, behind the stores. I never find the papers.'; }
+      else if (n.def === 'brannock' && st === 'leads' && !f.bells && !this.hints.b_bran_bells) { this.hints.b_bran_bells = 1; line = 'Forty ships, and not one bell ever came to my forge. Ask the keeper where bells go.'; }
       else if (n.def === 'tally' && st === 'leads' && !f.odd_buried) line = 'Your cook is still out by the bow. The gulls will have him.';
       else if (n.def === 'pip' && st === 'leads' && !f.mender_done) line = 'Dad went out past the second cairn for his net. Hale says don\'t look.';
       else if (n.def === 'pip' && f.mender_done && !this.hints.b_pip_home) { this.hints.b_pip_home = 1; line = 'He hums when I bring the lamp.'; }
