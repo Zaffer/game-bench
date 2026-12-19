@@ -150,8 +150,9 @@ export class UI {
     switch (ev.t) {
       case 'banner': this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
+      case 'cine': this.setCine(true); (g as any).view.cineFocus = ev.id ?? 0; clearTimeout(this.cineTimer); this.cineTimer = setTimeout(() => { if (!this.sceneQ.length) this.setCine(false); }, (ev.a ?? 1.7) * 1000 + 150) as any; break;
       case 'tandem': if (!this.hintsSeen.tandem) { this.hintsSeen.tandem = 1; this.hint('<span class="gold">TANDEM!</span> One opened it up, another cashed in. Bonus damage, stamina back, skills sooner.'); } break;
-      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
+      case 'scene': if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; this.setCine(!!ev.b); { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
@@ -180,14 +181,16 @@ export class UI {
   knackHold = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
-  private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length && this.sceneId) { const l0 = this.g.locals[0]; if (l0) this.g.act('sceneDone', l0.slot, this.sceneId); this.sceneId = ''; } if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
+  cineOn = false; cineTimer = 0;
+  setCine(on: boolean) { if (on !== this.cineOn) { this.cineOn = on; document.body.classList.toggle('cine', on); } if (!on) (this.g as any).view.cineFocus = 0; }
+  private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length) this.setCine(false); if (!this.sceneQ.length && this.sceneId) { const l0 = this.g.locals[0]; if (l0) this.g.act('sceneDone', l0.slot, this.sceneId); this.sceneId = ''; } if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
   private sceneUpd(dt: number) {
     const ln = this.sceneQ[0]; if (!ln) return; const g = this.g;
     if (this.menu || this.titleOpen || this.epiOpen) return;
     if (!this.sceneEl) {
       const me = g.locals[0]?.ent; const you = !ln.who; const model = you ? me?.model ?? 'pl_gaff' : ln.model; const variant = you ? me?.pal ?? 0 : (g.world.get(ln.id)?.pal ?? 0);
       const port = h('div.port'); if (model) { const src = spriteCanvas(model, 'idle', 1, 0, variant); if (src.width > 1) { const c = document.createElement('canvas'); const sz = Math.min(src.width, 18); c.width = sz; c.height = sz; const hy = Math.max(0, Math.floor(src.height * 0.06)); c.getContext('2d')!.drawImage(src, Math.floor((src.width - sz) / 2), hy, sz, sz, 0, 0, sz, sz); port.append(c); } }
-      this.sceneTxt = h('div.tx' + (you ? '.you' : ''));
+      this.sceneTxt = h('div.tx' + (you ? '.you' : '')); if (this.cineOn) (g as any).view.cineFocus = you ? me?.id ?? 0 : ln.id || (me?.id ?? 0);
       const gl = glyphs(g.locals[0]?.dev);
       this.sceneEl = h('div.scene', null, port, h('div.col', { style: 'flex:1;gap:calc(var(--u)*1)' }, h('div.nm', null, you ? (me?.pl?.char.name ?? 'You') : ln.who), this.sceneTxt), h('div.adv', { html: gl.use ? k(gl.use) : 'tap ▸' }));
       this.sceneEl.style.pointerEvents = 'auto'; this.sceneEl.addEventListener('pointerdown', (ev2) => { ev2.preventDefault(); this.sceneAdvance(); }); this.overlay.append(this.sceneEl);
@@ -455,7 +458,7 @@ export class UI {
   // ------------------------------------------------------------------ title + epilogue
   titleEl: HTMLElement | null = null; titleFocus = 0;
   showTitle() {
-    this.titleOpen = true; document.body.classList.add('attitle'); this.hintQ.length = 0; this.hintT = 0; this.sceneQ.length = 0; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } for (const o of Array.from(this.overlay.querySelectorAll('.hintbox,.banner,.bossmsg'))) o.remove(); if (this.titleEl) this.titleEl.remove(); const g = this.g;
+    this.titleOpen = true; this.setCine(false); document.body.classList.add('attitle'); this.hintQ.length = 0; this.hintT = 0; this.sceneQ.length = 0; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } for (const o of Array.from(this.overlay.querySelectorAll('.hintbox,.banner,.bossmsg'))) o.remove(); if (this.titleEl) this.titleEl.remove(); const g = this.g;
     const items: [string, () => void, boolean?][] = [];
     if (g.hasSave()) items.push(['Continue', () => { this.hideTitle(); g.continueGame(); }]);
     items.push([g.hasSave() ? 'New voyage' : 'Set sail', () => { if (g.hasSave()) this.open('confirmnew', 0); else { this.hideTitle(); g.newGame(); } }]);

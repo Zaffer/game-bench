@@ -58,7 +58,7 @@ export class View {
   time = 0; shakeScale = 1; flashScale = 1;
   beamAng = 0;
   focus: Ent[] = [];
-  attract: { x: number; y: number } | null = null;
+  attract: { x: number; y: number } | null = null; cineFocus = 0;
   /** the opening vignette: the false light on a storm night, whatever the world clock says */
   introScene: { x: number; y: number; rain: number } | null = null;
   lastZone: any = null;
@@ -213,7 +213,8 @@ export class View {
     for (const p of local) { const ix = p.px + (p.x - p.px) * alpha, iy = p.py + (p.y - p.py) * alpha; const la = p.pl!.ps === PS.Washed ? 0 : 1.1; tx += projX(ix + p.pl!.aimX * la, iy + p.pl!.aimY * la); ty += projY(ix + p.pl!.aimX * la, iy + p.pl!.aimY * la, 0.8); n++; }
     if (this.introScene) { tx = 0; ty = 0; n = 0; local = []; }
     if (!n && (this.introScene ?? this.attract)) { const at = (this.introScene ?? this.attract)!; const ax = at.x + Math.sin(this.time * 0.07) * 1.5, ay = at.y + Math.cos(this.time * 0.05) * 1.2; tx = projX(ax, ay); ty = projY(ax, ay, 0); n = 1; }
-    if (n) { if (local.length) { tx /= n; ty /= n; } if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * 9); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
+    const fe = this.cineFocus ? w.get(this.cineFocus) : null;
+    if (n) { if (local.length) { tx /= n; ty /= n; } if (fe) { const fx = projX(fe.x, fe.y), fy = projY(fe.x, fe.y, 0) - 10; tx = local.length ? tx * 0.25 + fx * 0.75 : fx; ty = local.length ? ty * 0.25 + fy * 0.75 : fy; } if (Math.hypot(tx - this.cam.x, ty - this.cam.y) > 420) this.camInit = false; if (!this.camInit) { this.cam.x = tx; this.cam.y = ty; this.camInit = true; } const k = 1 - Math.exp(-dt * (fe ? 3.2 : 9)); this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; }
     // shake (trauma²)
     this.shake = Math.max(0, this.shake - dt * 1.8); const s2 = this.shake * this.shake;
     this.shakeDX = Math.round((Math.sin(this.time * 97) + Math.sin(this.time * 61.3)) * 3.2 * s2); this.shakeDY = Math.round((Math.cos(this.time * 83) + Math.sin(this.time * 47.7)) * 2.6 * s2);

@@ -14,6 +14,8 @@ export interface EnemyDef {
   atks: Atk[]; brain: (w: World, e: Ent, dt: number) => void; init?: (w: World, e: Ent) => void;
   loot: { brass: [number, number]; mats: [string, number][]; gear: number };
   tier?: number; card?: string; walkAnim?: string;
+  /** boss phase gates (fractions of max health): a blow cannot carry it past one; it shrugs, throws everyone back and changes its tune */
+  gates?: number[]; onGate?: (w: World, e: Ent, n: number) => void;
 }
 
 // ------------------------------------------------------------------ shared helpers
@@ -254,7 +256,7 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
     // the Bloom follows light: when the lighthouse beam passes over an idle Wearer it stops, and turns to look
     if (def.lightDrawn && w.zone.id === 'overworld' && w.flags.ending !== 3 && w.isNight()) {
       const lx = POI.candle[0], ly = POI.candle[1]; const dx = e.x - lx, dy = e.y - ly;
-      if ((w.tick + e.id) % 6 === 0 && dx * dx + dy * dy < 110 * 110 && Math.abs(angDiff(Math.atan2(dy, dx), w.beamAngle())) < 0.11) { e.data.beamT = w.time + 2.4; if (!w.story.hints.scene_stare && w.nearestPlayer(e.x, e.y, 11)) w.story.say('stare', [['you', 'When the beam passes over them, they stop. Every one. They turn and look at it.'], ['you', 'Thirty years of that lamp. It is all they know how to want.']]); }
+      if ((w.tick + e.id) % 6 === 0 && dx * dx + dy * dy < 110 * 110 && Math.abs(angDiff(Math.atan2(dy, dx), w.beamAngle())) < 0.11) { e.data.beamT = w.time + 2.4; if (!w.story.hints.scene_stare && w.nearestPlayer(e.x, e.y, 11)) w.story.say('stare', [['you', 'When the beam passes over them, they stop. Every one. They turn and look at it.'], ['you', 'Thirty years of that lamp. It is all they know how to want.']], undefined, true); }
       if (e.data.beamT > w.time) { e.vx = e.vy = 0; e.anim = 'idle'; e.animT += dt * 0.5; e.frame = -1; e.face = turnToward(e.face, Math.atan2(-dy, -dx), 3 * dt); return; }
     }
     if (o.idle && o.idle(w, e, dt)) return; wander(w, e, def, dt); return;
@@ -629,6 +631,8 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
     e.poise -= pd;
     if (e.poise <= 0) { e.stagT = def.stag; e.poise = e.maxPoise; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0; w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }
   }
+  // phase gates
+  if (def.gates && dmg > 0) { const g = e.data.gate ?? 0; if (g < def.gates.length) { const thr = Math.round(e.maxHp * def.gates[g]); if (e.hp - dmg <= thr) { dmg = Math.max(0, e.hp - thr); e.data.gate = g + 1; bossGate(w, e, def, g + 1); } } }
   // morale: badly hurt small things run
   if (!ai.boss && !ai.elite && def.flinch && e.hp - dmg > 0 && e.hp - dmg < e.maxHp * 0.25 && ai.st !== AS.Flee && w.rng.chance(0.25) && !w.flags.surge) { releaseToken(w, e, def); setSt(e, AS.Flee); }
   return dmg;
@@ -676,6 +680,12 @@ const WEARER_LINES: Record<string, string[]> = {
   w_harp: ['...there she blows...', '...steady... steady...', '...mark the light...'],
   w_lamp: ['...follow me in...', '...this way... this way...', '...keep it lit...'],
 };
+function bossGate(w: World, e: Ent, def: EnemyDef, n: number) {
+  const ai = e.ai!; e.invuln = 2.2; e.data.roarT = 1.5; e.stagT = 0; e.poise = e.maxPoise; releaseToken(w, e, def); setSt(e, AS.Chase); ai.atkCd = Math.max(ai.atkCd, 1.2);
+  w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 0.7 }); w.emit({ t: 'slam', x: e.x, y: e.y, a: 3.2 }); w.emit({ t: 'ring', x: e.x, y: e.y, a: 5 });
+  for (const p of w.near(e.x, e.y, 4.6)) if ((p.k === K.Player || p.k === K.Pet) && p.alive) { const dx = p.x - e.x, dy = p.y - e.y, l = Math.hypot(dx, dy) || 1; for (let i = 0; i < 6; i++) w.move(p, dx / l * 0.5, dy / l * 0.5); }
+  def.onGate?.(w, e, n);
+}
 /** One of Pip's strays, in the scrap ring: fights a single pet. Rears up before a big hit — whistle your pet's trick into that and it folds. */
 function brainStray(w: World, e: Ent, dt: number) {
   const ai = e.ai!, d = e.data; const pet = w.get(d.spar); ai.alert = 1; if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Stagger) ai.st = AS.Chase;
@@ -747,6 +757,7 @@ export function updateEnemy(w: World, e: Ent, dt: number) {
   if (e.data?.asleep) return;
   if (e.data === null || e.data.asleep === undefined) { e.data = e.data ?? {}; e.data.asleep = !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 40) && !w.flags.surge; if (e.data.asleep) return; }
   if (e.data.mender) { brainMender(w, e, dt); return; }
+  if (e.data.roarT > 0) { e.data.roarT -= dt; e.vx = e.vy = 0; e.anim = ENEMIES[e.def].model === 'captain' || e.def === 'duelist' ? 'cast' : 'idle'; e.animT += dt; e.frame = -1; return; }
   if (e.stagT > 0 && e.ai!.st !== AS.Stagger) e.stagT -= dt;
   if (e.s === 'shocking' && e.ai!.tgt && (e.data.zapT = (e.data.zapT ?? 3) - dt) <= 0) { const t = w.get(e.ai!.tgt); if (t && Math.hypot(t.x - e.x, t.y - e.y) < 9) { e.data.zapT = 4.5; const a = spawnArea(w, 'tele', t.x, t.y, 1.5, 0.9, e); a.data = { dmg: 12 * (1 + (e.ai!.lvl - 1) * 0.13), shock: 1, sfx: 'zap' }; w.emit({ t: 'telegraph', x: t.x, y: t.y, a: 1.5, b: 0.9, c: 0 }); } else e.data.zapT = 1; }
   ENEMIES[e.def].brain(w, e, dt);

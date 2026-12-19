@@ -10,6 +10,10 @@ for (const w of ['gaff', 'cutlass', 'maul', 'gun', 'hatchet'] as Weapon[]) {
   });
 }
 
+// ---- Hale's Reeve: a head taller than anyone in Lowmark, and he knows it
+const REEVE_LOOK: Look = { coat: 'cloth', pants: 'slate', skin: 'skinDark', hair: 'hair', boots: 'ink', hat: 'tricorn', hatMat: 'ink', skirt: 1.0, scarf: 'oilRed', beard: true, bulk: 1.25, height: 1.34 };
+reg({ name: 'reeve', anims: PLAYER_ANIMS, dirs: 8, opts: { cw: 148, ch: 132, ay: 92 }, shadow: 0.46, build: (s, anim, f, n, facing) => humanoid(s, REEVE_LOOK, playerPose(anim, f, n, 'gaff'), 'gaff', facing) });
+
 // ---- townsfolk
 import { NPC_ANIMS, basePose, P } from './humanoid';
 const NPCS: Record<string, { look: Look; w?: Weapon; down?: boolean }> = {
@@ -37,7 +41,7 @@ const WEARERS: Record<string, { look: Look; w: Weapon; cw?: number; ch?: number;
   w_brute: { look: { coat: 'rust', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.3, wearer: true, bulk: 1.4, height: 1.12, belly: 1.3 }, w: 'maul', cw: 120, ch: 104, ay: 72 },
   w_harp: { look: { coat: 'seagrass', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.8, wearer: true }, w: 'gun' },
   w_lamp: { look: { coat: 'bloomDeep', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 1.0, wearer: true, pack: true }, w: 'lantern' },
-  captain: { look: { coat: 'oilRed', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'ink', hat: 'tricorn', hatMat: 'ink', skirt: 1.0, wearer: true, bulk: 1.2, height: 1.2, hairLong: true, scarf: 'bloom' }, w: 'cutlass', cw: 124, ch: 112, ay: 78 },
+  captain: { look: { coat: 'oilRed', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'ink', hat: 'tricorn', hatMat: 'ink', skirt: 1.0, wearer: true, bulk: 1.42, height: 1.55, hairLong: true, scarf: 'bloom' }, w: 'cutlass', cw: 168, ch: 150, ay: 104 },
 };
 for (const [name, d] of Object.entries(WEARERS)) {
   reg({

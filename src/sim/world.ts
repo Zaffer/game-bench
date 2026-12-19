@@ -48,6 +48,8 @@ export class World {
   tide = TIDE_LOW; tideHold: number | null = null; timeFrozen = false;
   /** weather, 0..1 each (smoothed). Rain soaks everything outdoors (wet: shock bites harder, fire gutters); fog shortens every eye's reach. */
   rain = 0; fog = 0; seed = 977;
+  /** A staged scene owns the screen while this is above zero: the world stands still and only the story's own clock runs. */
+  cine = 0; cineId = ''; headless = typeof document === 'undefined';
   /** Where the lighthouse beam points (world angle from the Candle). The false light lingers over the Teeth; the true one turns steadily. */
   beamAngle(): number { const a = this.time * 0.42; return (this.flags.ending === 1 ? a : a + Math.sin(a - 0.3) * 0.75) - Math.PI / 4; }
   /** What the sky wants to do right now: decided per day from the world seed, so every crew member sees the same weather. */
@@ -260,6 +262,7 @@ export class World {
   step(inputs: (Input | null)[]) {
     if (this.pause) return;
     const dt = DT;
+    if (this.cine > 0) { this.cine -= dt; this.story.tickTimers(dt); for (const e of this.ents) { e.px = e.x; e.py = e.y; } if (this.cine <= 0) this.cineId = ''; return; }
     this.tick++; this.time += dt;
     // time & tide
     if (!this.timeFrozen) { this.dayT += dt * (this.zone.interior ? 0.35 : 1); if (this.dayT >= DAY_LEN) { this.dayT -= DAY_LEN; this.day++; this.story.onDawn(); } }

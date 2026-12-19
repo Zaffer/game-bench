@@ -288,15 +288,22 @@ export class Story {
     w.emit({ t: 'save' });
   }
   /** A short staged exchange, shown as a dialogue strip. The sim never waits for it (co-op and online stay live). */
-  say(id: string, lines: [string, string][], then?: () => void) {
+  say(id: string, lines: [string, string][], then?: () => void, free = false) {
     const w = this.w; if (this.hints['scene_' + id]) { then?.(); return; } this.hints['scene_' + id] = 1;
-    if (then) { let dur = 0.6; for (const [, t] of lines) dur += t.length / 55 + 1.5 + t.length * 0.032; const tm = { t: dur, f: () => { delete this.sceneCb[id]; then(); } }; this.timers.push(tm); this.sceneCb[id] = tm; }
-    w.emit({ t: 'scene', s: id, o: lines.map(([who, text]) => { const n = who === 'you' ? undefined : w.ents.find((e) => e.k === K.Npc && e.def === who); return { who: who === 'you' ? '' : n ? n.s.split(',')[0] : who, text, id: n?.id ?? 0, model: n?.model ?? '' }; }) });
+    // staged scenes hold the world still (letterbox, camera on the speaker) until read or skipped; `free` ones are passing remarks
+    const block = !free && !w.headless;
+    let dur = 0.6; for (const [, t] of lines) dur += t.length / 55 + 1.5 + t.length * 0.032;
+    if (block) { w.cine = dur * 1.5 + 4; w.cineId = id; }
+    if (then || block) { const tm = { t: block ? dur * 1.5 + 3.5 : w.headless ? 0.5 : dur, f: () => { delete this.sceneCb[id]; if (w.cineId === id) { w.cine = 0; w.cineId = ''; } then?.(); } }; this.timers.push(tm); this.sceneCb[id] = tm; }
+    w.emit({ t: 'scene', s: id, b: block ? 1 : 0, o: lines.map(([who, text]) => { const n = who === 'you' ? undefined : w.ents.find((e) => e.k === K.Npc && e.def === who); return { who: who === 'you' ? '' : n ? n.s.split(',')[0] : who, text, id: n?.id ?? 0, model: n?.model ?? '' }; }) });
   }
   timers: { t: number; f: () => void }[] = []; sceneCb: Record<string, { t: number; f: () => void }> = {};
   /** a client finished reading (or skipped) a scene: run its follow-up now */
   sceneDone(id: string) { const tm = this.sceneCb[id]; if (tm) tm.t = Math.min(tm.t, 0.35); }
   after(t: number, f: () => void) { this.timers.push({ t, f }); }
+  tickTimers(dt: number) { if (this.timers.length) { for (const tm of this.timers) tm.t -= dt; const due = this.timers.filter((tm) => tm.t <= 0); this.timers = this.timers.filter((tm) => tm.t > 0); for (const tm of due) tm.f(); } }
+  /** a short held beat on something (a boss rising): letterbox, camera pushes in, nobody moves */
+  beat(e: Ent, secs = 1.7) { const w = this.w; if (w.headless || w.cine > 0) return; w.cine = secs; w.cineId = 'beat' + e.id; w.emit({ t: 'cine', id: e.id, a: secs }); }
   bark(n: Ent | undefined, text: string, dur = 3.2) { if (!n) return; n.talk = text; n.talkT = dur; this.w.emit({ t: 'bark', id: n.id, s: text, x: n.x, y: n.y }); }
   npc(id: string) { return this.w.ents.find((e) => e.k === K.Npc && e.def === id); }
 
@@ -339,8 +346,8 @@ export class Story {
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
           this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
-            f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'pl_gaff'; e.pal = 8; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id;
-            w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y);
+            f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id;
+            w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y); this.beat(e, 1.8);
           });
         }
         else if (w.zone.id === 'lighthouse') this.bark(n, f.lead_candle ? 'Thirty years. I kept count.' : 'Hale holds the oil. I hold the match.', 4.5);
@@ -564,7 +571,7 @@ export class Story {
   }
   bossDown(def: string) {
     const w = this.w, f = w.flags;
-    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and Lowmark goes dark and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, and let the thing follow its light down.']]);
+    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.after(1.8, () => this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and Lowmark goes dark and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, and let the thing follow its light down.']]));
       this.spawnChoice();
       this.give(() => makeUnique('eye', this.lootTier(5)));
     }
@@ -573,13 +580,13 @@ export class Story {
       f.lead_tangle = 1; w.sfx('story_sting');
       this.note('q_tide', '"What comes up with the tide?"', 'The Matron guarded a nursery. The Bloom grows inside the dead and their gear — and every pod leans toward the lighthouse beam. It follows light. We taught it to.', true);
       w.emit({ t: 'banner', s: 'THE NURSERY', s2: 'Every pod leans toward the lighthouse.' });
-      this.say('nursery', [['you', 'Every pod leans the same way. North-west. Toward the lighthouse.'], ['you', 'It follows light. Thirty years of wrecks taught it that light means food.'], ['you', 'It is not coming for ships any more. It is coming for Lowmark.']]);
+      this.after(1.8, () => this.say('nursery', [['you', 'Every pod leans the same way. North-west. Toward the lighthouse.'], ['you', 'It follows light. Thirty years of wrecks taught it that light means food.'], ['you', 'It is not coming for ships any more. It is coming for Lowmark.']]));
       this.learn(w.players[0], 'ward'); this.learn(w.players[0], 'coil'); this.give(() => makeUnique('stormglass', this.lootTier(3))); w.giveXp(120); this.afterLead();
     }
     if (def === 'oldglim') { f.dead_oldglim = 1; this.learn(w.players[0], 'barnacle'); }
     if (def === 'duelist' && w.ents.find((o) => o.def === 'duelist' && o.data.reeve)) {
       f.reeve_done = 1; f.has_lamp = 1; w.sfx('story_sting'); for (const p of w.players) p.hp = p.maxHp;
-      this.say('ebb2', [['hale', '...Go, then. Drown for strangers.'], ['ansel', 'East, past Last Shelf. Before the sea remembers itself.']]);
+      this.after(1.4, () => this.say('ebb2', [['hale', '...Go, then. Drown for strangers.'], ['ansel', 'East, past Last Shelf. Before the sea remembers itself.']]));
       this.note('q_ebb', 'The Long Ebb', 'Ansel unbolted the wrecking lamp. Hale set her Reeve on us, and lost. The thing in the Trench follows the lamp.'); for (const pp of w.players) w.emit({ t: 'toast', s: '<span class="gold">The wrecking lamp</span>', slot: pp.pl!.slot });
       w.giveXp(150); this.give(() => rollItem(w.rng, this.lootTier(3), { slot: 'hat', minRar: 2 })); w.emit({ t: 'save' });
     } else if (def === 'duelist') {
@@ -631,7 +638,7 @@ export class Story {
         const m = def === 'c_crab' ? w.rng.int(1, 3) : 1; for (let i = 0; i < m; i++) { const e = w.spawnEnemy(def, x + i * 0.5, y + (i % 2) * 0.4, { lvl: 1, tag: 'critter' }); e.team = TEAM.NONE; e.maxHp = e.hp = 9999; n++; }
       }
     }
-    if (this.timers.length) { for (const tm of this.timers) tm.t -= dt; const due = this.timers.filter((tm) => tm.t <= 0); this.timers = this.timers.filter((tm) => tm.t > 0); for (const tm of due) tm.f(); }
+    this.tickTimers(dt);
     const w = this.w, f = w.flags; this.t += dt;
     if (w.restT > 0) { w.restT -= dt; if (w.restT <= 0) this.doRest(); }
     if (this.surge) this.surgeTick(dt);
