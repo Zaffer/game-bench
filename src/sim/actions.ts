@@ -100,6 +100,18 @@ export function ferryTo(w: World, p: Ent, key: string): boolean {
 export function setSkillSlot(w: World, p: Ent, slot: number, id: string | null) { const c = p.pl!.char; if (id && !c.skills.includes(id)) return; for (let i = 0; i < 3; i++) if (c.slots[i] === id) c.slots[i] = c.slots[slot]; c.slots[slot] = id; void w; }
 export function discard(w: World, p: Ent, id: number) { const c = p.pl!.char; const i = c.bag.findIndex((x) => x.id === id); if (i >= 0) c.bag.splice(i, 1); void w; }
 
+// ---- what swims off Lowmark. w = how likely (given the hour, the weather and the water), lb = weight range.
+export const FISH: { id: string; name: string; mat: string; n: number; lb: [number, number]; when: string; w: (o: { night: boolean; rain: number; fog: number; deep: boolean }) => number }[] = [
+  { id: 'flounder', name: 'Flounder', mat: 'fish', n: 1, lb: [1, 4], when: 'any tide', w: () => 30 },
+  { id: 'herring', name: 'Silver herring', mat: 'fish', n: 2, lb: [0.5, 1.5], when: 'by day', w: (o) => (o.night ? 4 : 26) },
+  { id: 'bass', name: 'Night bass', mat: 'fish', n: 1, lb: [3, 9], when: 'after dark', w: (o) => (o.night ? 26 : 0) },
+  { id: 'mackerel', name: 'Rain-runner', mat: 'fish', n: 2, lb: [2, 6], when: 'in the rain', w: (o) => (o.rain > 0.4 ? 34 : 0) },
+  { id: 'cod', name: 'Ghost cod', mat: 'fish', n: 3, lb: [6, 16], when: 'in fog', w: (o) => (o.fog > 0.4 ? 30 : 0) },
+  { id: 'glimeel', name: 'Glim-eel', mat: 'glim', n: 1, lb: [1, 3], when: 'after dark, deep water', w: (o) => (o.night ? 9 : 3) + (o.deep ? 5 : 0) },
+  { id: 'oyster', name: 'Pearl oyster', mat: 'pearl', n: 1, lb: [0.5, 1], when: 'rarely', w: () => 5 },
+  { id: 'boot', name: 'Old boot', mat: 'iron', n: 1, lb: [2, 3], when: 'too often', w: () => 6 },
+  { id: 'oldman', name: 'The Old Man of the Channel', mat: 'fish', n: 6, lb: [31, 52], when: 'a wet night, if ever', w: (o) => (o.night && o.rain > 0.4 ? 5 : o.night || o.rain > 0.4 ? 1.4 : 0.5) },
+];
 // ---- fishing: cast → wait → bite window → catch
 export function fishStart(w: World, p: Ent) { const pl = p.pl!; pl.ps = PS.Fish; pl.psT = 0; pl.fish = { st: 'wait', t: w.rng.range(1.4, 4.2), got: '' }; w.sfx('fish_cast', p.x, p.y); }
 export function fishTick(w: World, p: Ent, dt: number, press: boolean): string {
@@ -108,13 +120,16 @@ export function fishTick(w: World, p: Ent, dt: number, press: boolean): string {
   if (f.st === 'wait') { if (press) { f.st = 'miss'; f.t = 0.8; return 'early'; } if (f.t <= 0) { f.st = 'bite'; f.t = 0.75; w.sfx('fish_bite', p.x, p.y); w.emit({ t: 'burst', x: p.x + Math.cos(p.face) * 1.9, y: p.y + Math.sin(p.face) * 1.9, s: 'water' }); return 'bite'; } }
   else if (f.st === 'bite') {
     if (press) {
-      const c = pl.char; const r = w.rng.next(); c.fish++;
-      let got = 'fish', n = 1, label = 'A fat flounder';
-      if (r < 0.06) { got = 'pearl'; label = 'A pearl oyster!'; } else if (r < 0.14) { got = 'glim'; label = 'A glim-eel, still glowing'; } else if (r < 0.2) { got = 'iron'; label = 'An old boot. Hobnails, though'; } else if (r < 0.5) { n = 2; label = 'Two silver herring'; } else if (w.isNight()) label = 'A night bass';
-      c.mats[got] = (c.mats[got] ?? 0) + n; f.st = 'got'; f.t = 1.2; f.got = label; w.sfx('fish_catch', p.x, p.y); w.giveXp(6); return 'got';
+      const c = pl.char; c.fish++;
+      const o = { night: w.isNight(), rain: w.rain, fog: w.fog, deep: w.depthAt(p.x + Math.cos(p.face) * 1.9, p.y + Math.sin(p.face) * 1.9) > 0.5 };
+      const sp = w.rng.weighted(FISH, (s) => s.w(o)); const lb = Math.round((sp.lb[0] + (sp.lb[1] - sp.lb[0]) * Math.pow(w.rng.next(), 1.7)) * 10) / 10;
+      const log = ((c as any).catches ??= {}) as Record<string, number>; const best = !log[sp.id] || lb > log[sp.id]; const first = !log[sp.id]; if (best) log[sp.id] = lb;
+      c.mats[sp.mat] = (c.mats[sp.mat] ?? 0) + sp.n; f.st = 'got'; f.t = sp.id === 'oldman' ? 3 : 1.5; f.got = `${sp.name}, ${lb} lb` + (first ? ' — a first!' : best ? ' — your best' : ''); w.sfx('fish_catch', p.x, p.y); w.giveXp(first ? 20 : 6);
+      if (sp.id === 'oldman') { w.emit({ t: 'banner', s: 'THE OLD MAN OF THE CHANNEL', s2: `${lb} lb. Nobody in Lowmark will believe it.` }); w.sfx('levelup', p.x, p.y); w.story.note('q_oldman', 'The Old Man of the Channel', `${c.name} landed him: ${lb} lb. He fed the whole tavern.`, true); }
+      return 'got';
     }
     if (f.t <= 0) { f.st = 'miss'; f.t = 0.8; return 'late'; }
-  } else if (f.t <= 0) { f.st = 'wait'; f.t = w.rng.range(1.4, 4.2); w.sfx('fish_cast', p.x, p.y); return 'recast'; }
+  } else if (f.t <= 0) { f.st = 'wait'; f.t = w.rng.range(1.4, 4.2) * (w.rain > 0.4 ? 0.6 : 1); w.sfx('fish_cast', p.x, p.y); return 'recast'; }
   return '';
 }
 export function fishStop(p: Ent) { const pl = p.pl!; if (pl.ps === PS.Fish) { pl.ps = PS.Free; pl.psT = 0; } pl.fish = null; }

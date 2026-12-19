@@ -349,6 +349,8 @@ export class UI {
       h('div.gold', { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, `WHAT COMES UP WITH THE TIDE · ${seen.length}/${B.length}`),
       ...seen.map((b) => { const src = spriteCanvas(b[1], 'idle', 1, 0); const ic = spriteEl(b[1], 'idle', 1, 0, 0, Math.min(0.7, 16 / Math.max(src.height, src.width * 0.7, 8))); return h('div.row', { style: 'align-items:center' }, h('div', { style: 'width:calc(var(--u)*30);display:flex;justify-content:center' }, ic), h('div.grow', null, h('span.teal', null, b[2] + ' '), h('span.dim', null, '— ' + b[3]))); }),
       seen.length < B.length ? h('div.sub', null, 'The first of each kind you bring down is sketched here.') : null,
+      h('div.sep'), h('div.gold', { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, `THE CATCH · ${Object.keys((c as any).catches ?? {}).length}/${A.FISH.length}`),
+      ...A.FISH.map((s) => { const lb = ((c as any).catches ?? {})[s.id]; return h('div.row', null, h('span.' + (lb ? 'teal' : 'dim'), { style: 'width:calc(var(--u)*120)' }, lb ? s.name : '· · ·'), h('span.dim', { style: 'width:calc(var(--u)*90)' }, lb ? `best ${lb} lb` : ''), h('span.dim', null, s.when)); }),
       h('div.sub', null, 'Gilded ones are old and cursed: embers mean it bursts when it dies, sparks call lightning, red ones rush, green ones feed on you.'), h('div.sep'),
       h('div.sub', null, `Foes felled ${c.kills} · Fish landed ${c.fish} · Day ${this.g.world.day} · ${Math.floor(this.g.playtime / 60)} min played`)));
   }
