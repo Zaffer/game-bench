@@ -5,7 +5,7 @@ import { DAY_LEN } from './world';
 import { Zone, POI, T, type Exit, TIDE_HIGH } from './map';
 import { RNG, dist, TAU, clamp } from './util';
 import { spawnObj, spawnNpc, spawnTurret, spawnArea, dropLoot, spawnPet } from './objs';
-import { makeUnique, makeWeapon, rollItem, SKILL, type Char } from './items';
+import { makeUnique, makeWeapon, rollItem, SKILL, draftKnacks, type Char } from './items';
 import { respawn } from './player';
 import { fishStart, deedState } from './actions';
 import { setSt } from './enemies';
@@ -72,7 +72,7 @@ export class Story {
         if (!f.lead_stern) { if (this.w.zone.id === 'stern') add('Find the captain.', 30, 8, 'stern'); else add('"Where is the captain?" The stern, in the Boneyard, north-east.', POI.stern[0] + 0.4, POI.stern[1] + 2.4); }
         if (!f.lead_tangle) { const left = HEARTS.map((h2, i) => ({ h2, i })).filter((q) => !f['heart' + q.i]); if (dist(this.w.players[0]?.x ?? 0, this.w.players[0]?.y ?? 0, POI.sinkhole[0], POI.sinkhole[1]) > 40 || !left.length) add(left.length ? '"What comes up with the tide?" Follow the singing, south-east.' : 'Face what rises from the sinkhole.', POI.sinkhole[0] - 6, POI.sinkhole[1] - 6); else for (const q of left) add('Burn out the singing nests.', POI.sinkhole[0] + q.h2[0], POI.sinkhole[1] + q.h2[1]); }
         break;
-      case 'ebb': if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
+      case 'ebb': if (!f.has_lamp && f.reeve_called) { const rv = this.w.ents.find((e) => e.data?.reeve && e.alive); if (rv) add('Put the Reeve down.', rv.x, rv.y); else add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); } else if (!f.has_lamp) add('Meet Ansel at the gate.', ow.gate.x + 0.3, ow.gate.y + 0.9); else if (this.w.zone.id === 'trench') add('Carry the lamp down. End it.', 30, 20, 'trench'); else add('Carry the lamp east, into the Trench.', 236, 132); break;
       case 'choice': add('Decide what becomes of the light.', 30, 16, 'trench'); break;
       case 'end': { const bo = this.bounty(); const be = this.w.ents.find((e) => e.data?.bounty && e.alive); if (bo && be) add(`Bounty: ${bo.name}, seen in ${bo.where}.`, be.x, be.y); else add('The tide is yours: bounties, the Deeps, the storm bell, the Ring.', ow.board.x, ow.board.y - 1); break; }
     }
@@ -92,7 +92,7 @@ export class Story {
   onPlayerJoin(p: Ent) { if (p.pl!.char.pet) spawnPet(this.w, p); this.restoreLost(p); if (this.stage !== 'wake' && p.pl!.char.level === 1 && this.w.players.length > 1) this.catchUp(p); }
   private catchUp(p: Ent) { // late joiners get a kit near the host's level
     const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
-    c.level = Math.max(1, hc.level - 1); c.pendingKnacks = Math.floor(c.level / 2); c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
+    c.level = Math.max(1, hc.level - 1); c.pendingKnacks = 0; for (let i = 0; i < Math.floor(c.level / 2) - 1; i++) { const pick = draftKnacks(this.w.rng, c)[0]; if (pick) c.knacks.push(pick); } if (c.level >= 2) c.pendingKnacks = 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
     c.gear.weapon = makeWeapon('cutlass', Math.max(1, hc.gear.weapon.tier - 1), 1); this.w.recalc(p); p.hp = p.maxHp;
   }
 
@@ -108,7 +108,7 @@ export class Story {
     spawnObj(w, 'rest', m.bed.x, m.bed.y - 0.4, { use: 'rest', hold: 0.6, r: 0.9, tag: 'beacon0' });
     spawnObj(w, 'pot', m.pot.x - 0.6, m.pot.y - 0.8, { use: 'cook', r: 0.7 });
     spawnObj(w, 'cards', m.cards.x, m.cards.y - 1.1, { use: 'cards', r: 0.7 });
-    spawnObj(w, 'nameboards', 31, 116.6, { use: 'boards', r: 1.6 });
+    if (f.ending === 1) { const nb = z.propByTag('nameboards'); if (nb && !nb.hidden) z.removeProp(nb); } else spawnObj(w, 'nameboards', 31, 116.6, { use: 'boards', r: 1.6 });
     spawnObj(w, 'board', m.board.x, m.board.y - 1, { use: 'bounty', r: 0.6 });
     spawnObj(w, 'skiff', m.ferry.x + 0.8, m.ferry.y + 1.6, { use: 'ferry', r: 1.6 });
     spawnObj(w, 'ring', m.ring.x, m.ring.y, { use: 'ring', r: 1.2 });
@@ -255,6 +255,7 @@ export class Story {
   }
   npcPrompt(n: Ent, p: Ent): string {
     void p; if (n.def === 'cook') return !this.w.flags.cook_dead ? 'Kneel' : this.w.flags.surge1 && !this.w.flags.odd_buried ? 'Bury Odd' : '';
+    if ((n.def === 'ansel' || n.def === 'hale') && this.w.ents.some((e) => e.data?.reeve && e.alive)) return '';
     if (n.def.startsWith('folk')) return 'Talk';
     if (n.def === 'ferry') return 'Ferry';
     return 'Talk';
@@ -343,11 +344,12 @@ export class Story {
         break;
       case 'ansel':
         if (f.long_ebb && !f.has_lamp) {
+          if (w.cine > 0) break;
           if (f.reeve_called && (this.sceneCb.ebb || w.ents.some((e) => e.def === 'duelist' && e.alive))) { this.bark(n, 'I cannot. You must.', 3); break; }
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
           this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
-            f.reeve_seen = 1; const m = w.zone.markers.gate; const e = w.spawnEnemy('duelist', m.x - 3, m.y - 0.4, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id;
+            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id;
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y); this.beat(e, 1.8);
           });
         }
@@ -701,6 +703,7 @@ export class Story {
     void killer; const w = this.w;
     if (e.data?.bounty) { w.flags['bounty' + w.day] = 1; w.flags.bounties = (w.flags.bounties ?? 0) + 1; w.emit({ t: 'banner', s: 'BOUNTY TAKEN', s2: e.data.bounty + ' will trouble Lowmark no more.' }); const tier = this.lootTier(4) + 1; for (const p of w.players) { const d = dropLoot(w, 'gear', e.x, e.y, tier, null, 2); d.owner = p.pl!.slot + 1; } dropLoot(w, 'brass', e.x, e.y, 150 + this.enemyLevel() * 20); dropLoot(w, 'pearl', e.x, e.y, 2); w.giveXp(250); if ((w.flags.bounties ?? 0) % 2 === 1) this.giveRelic(1); w.emit({ t: 'save' }); return; }
     if (e.def === 'stray' && e.data?.spar) this.sparEnd(e, true);
+    if (w.bossId === e.id) w.bossId = 0;
     if (e.ai!.boss) this.bossDown(e.def);
     if (e.ai!.spawnTag && e.ai!.spawnTag !== 'surge' && w.zone.id !== 'overworld' && !w.ents.some((o) => o !== e && o.k === K.Enemy && o.alive && o.ai!.spawnTag === e.ai!.spawnTag)) w.flags['dead_' + e.ai!.spawnTag] = 1;
     if (!this.hints.shell && e.def === 'scuttler') { /* first crab down */ }

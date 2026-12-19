@@ -30,7 +30,7 @@ class Game implements GameApi {
   playtime = 0; saveT = 0; explored = new Uint8Array(64 * 64);
   inputs: (Input | null)[] = [null, null, null, null]; inBuf: Input[] = [emptyInput(), emptyInput(), emptyInput(), emptyInput()];
   mood = ''; moodT = 0; storyAnnounced = false; stepping = 0; agentPause = false; timeScale = 1;
-  slowT = 0; swallowT = 0; cardsOpen = false; botBrains = new Map<number, Brain>();
+  portraitHold = false; slowT = 0; swallowT = 0; cardsOpen = false; botBrains = new Map<number, Brain>();
 
   async boot() {
     const bar = document.getElementById('bootbar')!; const msg = document.getElementById('bootmsg')!;
@@ -162,7 +162,8 @@ class Game implements GameApi {
     if (this.swallowT > 0) this.swallowT -= dt;
     this.devices();
     const w = this.world;
-    const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause;
+    const portrait = this.frame % 20 === 0 ? (typeof matchMedia === 'function' && matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)').matches) : this.portraitHold; this.portraitHold = portrait;
+    const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause || (portrait && this.net.role === '');
     if (this.state === 'play' && this.net.role === 'client') { this.playtime += dt; this.acc = 0; }
     else if (this.state === 'play' && !blocked) {
       if (this.slowT > 0) this.slowT -= dt;
@@ -243,7 +244,8 @@ class Game implements GameApi {
       case 'save': this.saveNow(); break;
       case 'fish': { const l = this.locals.find((x) => x.slot === ev.slot); if (!l) break; if (ev.s === 'stop') { if (this.ui.menu?.name === 'fish') this.ui.close(true); } else if (this.ui.menu?.name === 'fish') this.ui.render(); if (ev.s === 'bite') this.input.rumble(l.dev, 0.8, 0.8, 160); break; }
       case 'complete': this.announceComplete(ev.a ?? 0); break;
-      case 'scene': this.bot.lastScene = { id: ev.s ?? '', lines: ((ev.o as any[]) ?? []).map((l) => ({ who: l.who || 'you', text: l.text })) }; break;
+      case 'zone': case 'levelup': this.saveT = Math.min(this.saveT, 3); break;
+      case 'scene': this.saveT = Math.min(this.saveT, 6); this.bot.lastScene = { id: ev.s ?? '', lines: ((ev.o as any[]) ?? []).map((l) => ({ who: l.who || 'you', text: l.text })) }; break;
       case 'journal': case 'banner': break;
       case 'swept': audio.play('splash'); audio.play('tide_turn'); break;
       case 'ending': audio.setMood('ending'); this.mood = 'ending'; this.moodT = 30; break;

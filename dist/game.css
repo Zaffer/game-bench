@@ -171,3 +171,8 @@ body.cine #ui::before { height: 9%; } body.cine #ui::after { height: 13%; }
 body.cine .hud, body.cine .obj, body.cine .arrow, body.cine .top, body.cine .prompt, body.cine .tc, body.cine .hintbox, body.cine .boss, body.cine .toasts { visibility: hidden !important; }
 body.cine .scene { bottom: calc(var(--u) * 10); z-index: 7; }
 body.cine .banner { top: auto; bottom: 15%; }
+
+/* QA round 2 */
+.epi .btn.tf { text-align: center; min-width: calc(var(--u) * 110); }
+body.touch .range.f, body.touch .panel .btn { min-height: calc(var(--u) * 13); }
+body.touch .obj { top: calc(var(--u) * 34 + var(--sat)); }

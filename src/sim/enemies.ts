@@ -131,6 +131,7 @@ export function moveTo(w: World, e: Ent, tx: number, ty: number, speed: number, 
 }
 
 function canSee(w: World, e: Ent, t: Ent, range: number) {
+  if (w.story.stage === 'wake') range *= 0.5; // nothing hunts you while you are still finding your feet
   if (w.fog > 0.05 && !w.zone.interior) range *= 1 - 0.45 * w.fog;
   const d = Math.hypot(t.x - e.x, t.y - e.y);
   if (d > range) return false;
