@@ -171,5 +171,15 @@ export function petSpar(w: World, p: Ent): boolean {
   w.emit({ t: 'toast', s: 'When it <span class="red">rears up</span>, whistle — your pet\'s trick will floor it.', slot: p.pl!.slot });
   return true;
 }
+// ---- Brannock and the Marigold's bell: your charm, or the town's
+export function hasBell(p: Ent): boolean { const c = p.pl!.char; return c.gear.charm1?.uniq === 'bell' || c.gear.charm2?.uniq === 'bell' || c.bag.some((x) => x.uniq === 'bell'); }
+export function giveBell(w: World, p: Ent): boolean {
+  const c = p.pl!.char; if (w.flags.chapel_bell || !hasBell(p)) return false;
+  if (c.gear.charm1?.uniq === 'bell') c.gear.charm1 = null; else if (c.gear.charm2?.uniq === 'bell') c.gear.charm2 = null; else c.bag.splice(c.bag.findIndex((x) => x.uniq === 'bell'), 1);
+  w.recalc(p); w.flags.chapel_bell = 1; w.sfx('bell', p.x, p.y); w.sfx('story_sting');
+  w.story.say('bell', [['brannock', 'Eight bells off a dead ship. My father cast the storm bell. I only ever made hooks.'], ['brannock', 'I will hang her in the chapel. When the sea comes over the wall, she will ring for whoever is standing on it.'], ['you', 'Let her ring for the living, then.']]);
+  w.story.note('q_bell', "The Marigold's bell", 'Brannock hung our ship\'s bell in the chapel. When a surge breaks on the wall it rings, and everyone on it stands a little straighter.', true);
+  w.giveXp(120, p.x, p.y); w.emit({ t: 'save' }); return true;
+}
 export function sceneDone(w: World, _p: Ent, id: string) { w.story.sceneDone(String(id)); }
 export function cardResult(_w: World, p: Ent, wins: number, brass: number, tl: any, cards: string[]) { const c = p.pl!.char; c.cardWins = wins; c.brass = Math.max(0, brass); (c as any).tl = tl; if (Array.isArray(cards)) c.cards = cards; }

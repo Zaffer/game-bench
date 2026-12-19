@@ -526,7 +526,8 @@ export class Story {
         let x = 0, y = 0; for (let t = 0; t < 10; t++) { x = w.rng.range(84, 93); y = w.rng.range(119, 138); if (z.free(x, y, 0.7)) break; }
         const e = w.spawnEnemy(def, x, y, { lvl, tag: 'surge' }); e.ai!.homeX = 62; e.ai!.homeY = 128.5; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -w.rng.range(0, 1.5);
       }
-      s.t = 5; w.emit({ t: 'banner', s: `WAVE ${s.i + 1} / ${s.waves.length}`, s2: '' }); w.sfx('wave_warn');
+      s.t = 5; w.emit({ t: 'banner', s: `WAVE ${s.i + 1} / ${s.waves.length}`, s2: w.flags.chapel_bell ? 'The Marigold\'s bell rings from the chapel.' : '' }); w.sfx('wave_warn');
+      if (w.flags.chapel_bell) { w.sfx('bell'); for (const q of w.players) if (q.alive) { q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.25); q.pl!.buffs.ward = Math.max(q.pl!.buffs.ward ?? 0, 12); q.pl!.stam = q.pl!.stats.stamMax; w.emit({ t: 'heal', x: q.x, y: q.y, a: Math.round(q.maxHp * 0.25), id: q.id }); } }
     }
   }
   endSurge(win: boolean) {
