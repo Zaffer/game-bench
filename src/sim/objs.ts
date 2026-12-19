@@ -238,7 +238,7 @@ function updatePet(w: World, e: Ent, dt: number) {
         const dmg = (6 + pet.lvl * 3.2) * owner.pl!.stats.pet * (e.def === 'puffin' ? 1.3 : e.def === 'crablet' ? 0.8 : 1);
         w.damage(e, tgt, { dmg, poise: e.def === 'crablet' ? 14 : 6, kb: 1.5, kind: 'melee' });
         if (e.def === 'crablet' && tgt.ai && !tgt.ai.boss) tgt.ai.tgt = e.id; // taunt
-        pet.xp += 1; if (pet.xp >= 30 + pet.lvl * 25 && pet.lvl < 10) { pet.xp = 0; pet.lvl++; w.emit({ t: 'toast', s: pet.name + ' grew stronger', slot: owner.pl!.slot }); w.sfx('pet_happy', e.x, e.y); e.maxHp = Math.round(e.maxHp * 1.12); e.hp = e.maxHp; }
+        pet.xp += 1; if (pet.xp >= 30 + pet.lvl * 25 && pet.lvl < 10 && !w.ents.some((o) => o.data?.spar === e.id)) { pet.xp = 0; pet.lvl++; w.emit({ t: 'toast', s: pet.name + ' grew stronger', slot: owner.pl!.slot }); w.sfx('pet_happy', e.x, e.y); e.maxHp = Math.round(e.maxHp * 1.12); e.hp = e.maxHp; }
       }
     }
   }
@@ -302,7 +302,7 @@ export function findInteract(w: World, e: Ent) {
   for (const o of w.near(e.x, e.y, 2.2)) {
     if (!o.alive || o === e) continue;
     const d = Math.hypot(o.x - e.x, o.y - e.y) - o.r;
-    if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d, (o.data.hold ?? 0) >= 0.5 ? 'Hold: ' + t : t); } }
+    if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d + (o.data.use === 'rest' ? 0.7 : 0), (o.data.hold ?? 0) >= 0.5 ? 'Hold: ' + t : t); } }
     else if (o.k === K.Npc && d < 1.7) { const t = w.story.npcPrompt(o, e); if (t) consider(o.id, d + (o.def.startsWith('folk') ? 1.4 : 0.2), t); }
   }
   const z = w.zone;

@@ -227,7 +227,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
         if (st.flags.bell) for (const t of w.near(e.x, e.y, 4).slice()) if (t.alive && w.hostile(e, t) && t !== src) w.damage(e, t, { dmg: st.dmg * 0.3, poise: 999, kb: 4, kind: 'slam' });
         return 0;
       }
-      pl.stam -= 11 + dmg * 1.05; pl.stamDelay = 1.0; dmg *= 0.25;
+      pl.stam = Math.max(-10, pl.stam - (11 + dmg * 1.05)); pl.stamDelay = 1.0; dmg *= 0.25;
       w.sfx('block', e.x, e.y); w.emit({ t: 'blocked', x: e.x, y: e.y, slot: pl.slot });
       e.kx += nx * 2; e.ky += ny * 2;
       if (pl.stam <= 0) { setPS(e, PS.Stun); pl.psT = -0.35; w.sfx('stagger', e.x, e.y); }
@@ -264,7 +264,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   if (inp.pressed & bufMask) { pl.bufBtn = inp.pressed & bufMask; pl.bufT = BUF; } else if (pl.bufT > 0 && !(pl.ps === PS.Attack && pl.phase < 2 && (pl.bufBtn & (BTN.ATK | BTN.HEAVY | BTN.DODGE)))) { pl.bufT -= dt; if (pl.bufT <= 0) pl.bufBtn = 0; }
   const take = (b: number) => { if (pl.bufBtn & b) { pl.bufBtn = 0; pl.bufT = 0; return true; } return false; };
   // a held strike button keeps the chain going at the weapon's own cadence (a timed press still links a touch sooner)
-  const pa = pl as any; pa.atkH = (inp.held & BTN.ATK) ? (pa.atkH || 0) + dt : 0; const holdAtk = pa.atkH > 0.26;
+  const pa = pl as any; pa.atkH = (inp.held & BTN.ATK) ? (pa.atkH || 0) + dt : 0; const holdAtk = pa.atkH > 0.26 && !(inp.held & BTN.USE);
   // aim
   const ml = Math.hypot(inp.mx, inp.my);
   if (inp.aiming) { pl.aimX = inp.ax; pl.aimY = inp.ay; } else if (ml > 0.25) { pl.aimX = inp.mx / ml; pl.aimY = inp.my / ml; }
@@ -310,6 +310,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       if (ml > 0.1) { pl.stepT -= dt * speedMul * ml; if (pl.stepT <= 0) { pl.stepT = 0.3; w.emit({ t: 'step', x: e.x, y: e.y, a: depth, id: e.id, b: w.isWoodFloor(e.x, e.y) ? 1 : 0 }); } }
       // actions
       if (take(BTN.DODGE)) { if (startDodge(w, e)) break; }
+      if ((inp.pressed & BTN.USE) && pl.prompt) { interact(w, e); break; }
       if (take(BTN.ATK) || holdAtk) {
         const wd = WEAPONS[pl.char.gear.weapon.wc!];
         if (pl.comboT > 0.5) pl.combo = 0;
