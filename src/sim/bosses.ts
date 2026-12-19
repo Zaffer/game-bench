@@ -114,8 +114,9 @@ function brainArm(w: World, e: Ent, dt: number) {
 function brainUndertow(w: World, e: Ent, dt: number) {
   const ai = e.ai!; ai.stT += dt; const d = e.data; if (d.phase === undefined) Object.assign(d, { phase: 0, immune: true, woke: false, t: 0, glob: 3, stun: 0, flood: 0 });
   e.vx = e.vy = 0;
-  if (!d.woke) { e.anim = 'stun'; e.animT += dt * 0.4; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 13); if (p) { d.woke = true; wake(w, e, 'THE UNDERTOW', 'thirty years fed'); w.emit({ t: 'bossmsg', s: 'It strikes at the lamp. Hang it — or carry it.' }); d.t = 2.5; d.immune = true; d.spawn = true; } return; }
+  if (!d.woke) { e.anim = 'stun'; e.animT += dt * 0.4; e.frame = -1; const p = w.nearestPlayer(e.x, e.y, 13); if (p) { d.woke = true; wake(w, e, 'THE UNDERTOW', 'thirty years fed'); w.emit({ t: 'bossmsg', s: 'Its arms guard the maw. Cut them down, then strike. It grasps at the lamp: hang it, or carry it.' }); d.t = 2.5; d.immune = true; d.spawn = true; } return; }
   const arms = w.ents.filter((o) => o.def === 'ut_arm' && o.alive);
+  d.title = d.stun > 0 ? 'THE UNDERTOW · THE MAW IS OPEN — STRIKE IT' : d.spawn ? 'THE UNDERTOW' : arms.length ? `THE UNDERTOW · ${arms.length} ARM${arms.length > 1 ? 'S' : ''} GUARD THE MAW` : 'THE UNDERTOW';
   if (d.stun > 0) { // all arms down: the maw sags open
     d.stun -= dt; d.immune = false; e.anim = 'stun'; e.animT += dt; e.frame = -1; e.stagT = 0.2;
     if (d.stun <= 0 || e.hp < e.maxHp * (1 - (d.phase) / 3) - 1) { if (d.stun > 0 && d.phase < 3) w.flags.bossck_undertow = d.phase; d.stun = 0; d.immune = true; d.spawn = true; d.t = 2.2; e.anim = 'atk'; e.animT = 0; w.sfx('roar', e.x, e.y); w.emit({ t: 'shake', a: 1 }); for (const p of w.players) if (p.alive && Math.hypot(p.x - e.x, p.y - e.y) < 9) { const l = Math.hypot(p.x - e.x, p.y - e.y) || 1; p.kx += (p.x - e.x) / l * 14; p.ky += (p.y - e.y) / l * 14; } w.flags.lampAt = 0; }

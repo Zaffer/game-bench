@@ -87,3 +87,23 @@ Ranked problems → status:
 14. Endgame bugs (No way out vs bounty, Ring menu mid-bout; name mismatch already fixed) — FIXED 21:28
 15. Checkpointing (wake at nearest lit beacon; penalty written at the fall) — FIXED 21:28
 C10 bot stall on the Undertow — FIXED 21:28 (tendril cap, roots wither when the maw sags, bot priorities); seeds 3/7/11 finish in 11–14 min.
+
+## Round 4 — different judge model (opus), snapshot 21:46 build (scratchpad/judge4/REPORT.md) — **67.2 / 100**
+Scores: feel 7, combat 7, AI 6, progression 6, story 7, visuals 7, audio 5 (unheard), co-op 5.5, side 7, platform 8, stability 8. (Harsher scale than rounds 1–3; not directly comparable.)
+Ranked problems → status (22:25):
+1. Story consumed too fast (each lead = one dungeon + boss) — PARTLY (flooding escape, swell; no new lead beats yet)
+2. Combat beatable by mashing — FIXED: an enemy knocked off its swing once (or getting up from a stagger) steels itself, the next swing cannot be interrupted
+3. Boss readability (white-out, stacked numbers, player lost under the Undertow) — FIXED: boss flash 0.06 s at most every 0.24 s, numbers spread, dither window on bosses/arms over a player behind them
+4. Co-op leash yanks players — FIXED: distance pull removed; only a player stuck off-screen for 2 s is brought back
+5. Late joiner's rack freezes the world — FIXED: not offered to bots or mid-fight, closes itself after 14 s, Tally keeps the offer
+6. Phone HUD overlap — FIXED (objective below HUD on touch; BLOCK/USE spread)
+7. Loot/levels too fast — PARTLY (gear drops −30 %; knack is already every 2nd level)
+8. Onboarding wall of toasts — FIXED (one hint per 15 s, held during combat up to 9 s)
+9. Bosses do not demand their gimmick — OPEN (anti-mash helps; Captain lane dmg already heavy)
+10. Small world — OPEN (finds added; map size unchanged)
+11. Reload mid-boss → far beacon — FIXED (wake at the dungeon mouth; Undertow wipes return to the Trench mouth)
+12. Undertow does not read — FIXED (boss bar says how many arms guard the maw / when it is open; clearer first message)
+13. Chart label collision — FIXED (marker label below marker)
+14. Keyboard cannot hurry the intro — FIXED (any key after 1.2 s)
+15. PvP not found — exists (friendly bout at the Ring for couch players) but undiscoverable → TODO label
+Bugs: API close for card table FIXED; debug.time names FIXED; stale prompt after debug.tp (agent-pause artefact) left; ferry to unlit beacon returns false (by design).

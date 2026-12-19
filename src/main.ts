@@ -146,7 +146,7 @@ class Game implements GameApi {
       for (const l of this.locals) this.chars[l.slot] = l.ent.pl!.char;
       const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex); d.hs = this.ui.hintsSeen;
       // where you stood, if it was a quiet spot out in the open (otherwise you wake at your last beacon)
-      { const w = this.world, me = this.locals[0]?.ent; d.pos = null; if (me && me.alive && w.zone.id === 'overworld' && !w.flags.surge && w.depthAt(me.x, me.y) <= 0.02 && !w.near(me.x, me.y, 13).some((o) => o.k === K.Enemy && o.alive && o.team !== 0)) d.pos = [+me.x.toFixed(1), +me.y.toFixed(1)]; }
+      { const w = this.world, me = this.locals[0]?.ent; d.pos = null; if (me && me.alive && w.zone.id === 'overworld' && !w.flags.surge && w.depthAt(me.x, me.y) <= 0.02 && !w.near(me.x, me.y, 13).some((o) => o.k === K.Enemy && o.alive && o.team !== 0)) d.pos = [+me.x.toFixed(1), +me.y.toFixed(1)]; else if (me && w.zone.interior) { const x = w.zone.exits.find((q) => q.to === 'overworld'); if (x && x.tx !== undefined) d.pos = [x.tx, x.ty]; } } // inside a wreck or a cave: you wake at its mouth, not back in town
       const s = JSON.stringify(d); if (s.length > 240000) { for (const c of d.chars) if (c) c.bag = c.bag.slice(0, 20); }
       localStorage.setItem(KEY, JSON.stringify(d));
     } catch (e) { console.warn('[wrecklight] save failed', e); }
@@ -212,7 +212,7 @@ class Game implements GameApi {
     for (const d of inp.devices()) {
       const nav = inp.takeNav(d);
       if (this.state === 'title') { if (ui.menu) ui.nav(d, nav); else ui.titleNav(nav); d.anyPress = false; continue; }
-      if (ui.epiOpen && !ui.menu) { ui.epiNav(nav); d.anyPress = false; continue; }
+      if (ui.epiOpen && !ui.menu) { ui.epiNav(nav, d.anyPress); d.anyPress = false; continue; }
       // a staged scene: any action button moves to the next line (handled per frame, so it also works for a guest whose world is waiting on the host)
       if (ui.cineOn && !ui.menu && this.state === 'play') { if (((d.pressedLatch & (BTN.USE | BTN.ATK | BTN.DODGE)) || nav.ok) && ui.sceneActive) ui.sceneAdvance(); d.pressedLatch = 0; d.anyPress = false; if (!nav.menu && !nav.back) continue; }
       if (this.cardsOpen) { (window as any).__cardsNav?.(nav); d.anyPress = false; continue; }
@@ -296,7 +296,7 @@ class Game implements GameApi {
     api.menu = (action: string, ...args: any[]) => this.bot.menu(action, ...args);
     api.perf = () => { const a = Array.from(this.perfBuf.subarray(0, Math.min(600, this.perfI))).sort((x, y) => x - y); const q = (p: number) => +(a[Math.floor(a.length * p)] ?? 0).toFixed(2); return { frames: a.length, jsMsMedian: q(0.5), jsMsP95: q(0.95), jsMsP99: q(0.99), jsMsMax: q(0.999), fps: this.fpsText, ents: this.world.ents.length, sprites: this.view.lastDraw.sprites }; };
     api.help = () => 'See AGENTS.md. wrecklight.start(); wrecklight.autoplay(true); wrecklight.state(); wrecklight.describe(); wrecklight.command("goto"|"fight"|"interact"|"objective"|...); wrecklight.step(seconds).';
-    api.debug = { addBot: () => { const d: any = { id: 'bot' + g.locals.length, type: 'bot', index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; return !!g.addLocal(d); }, god: (v = 1) => (g.world.flags.god = v), tp: (x: number, y: number) => { for (const p of g.world.players) { p.x = x; p.y = y; p.px = x; p.py = y; } }, time: (p: number) => { g.world.dayT = p * DAY_LEN; g.world.timeFrozen = false; g.world.tideHold = null; g.world.tide = tideAt(p); }, zone: (id: string, x: number, y: number) => g.world.setZone(id, x, y), give: (lv: number) => { for (const p of g.world.players) { const c = p.pl!.char; while (c.level < lv) { c.xp = 1e9; g.world.giveXp(1); c.xp = 0; } } }, world: () => g.world, flags: () => g.world.flags, stage: (s: string) => (g.world.story.stage = s) };
+    api.debug = { addBot: () => { const d: any = { id: 'bot' + g.locals.length, type: 'bot', index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; return !!g.addLocal(d); }, god: (v = 1) => (g.world.flags.god = v), tp: (x: number, y: number) => { for (const p of g.world.players) { p.x = x; p.y = y; p.px = x; p.py = y; } }, time: (p0: number | string) => { const p: number = typeof p0 === 'string' ? (({ dawn: 0.03, ebb: 0.25, day: 0.25, noon: 0.25, dusk: 0.6, flood: 0.8, night: 0.8 } as Record<string, number>)[p0] ?? 0.25) : p0; g.world.dayT = p * DAY_LEN; g.world.timeFrozen = false; g.world.tideHold = null; g.world.tide = tideAt(p); }, zone: (id: string, x: number, y: number) => g.world.setZone(id, x, y), give: (lv: number) => { for (const p of g.world.players) { const c = p.pl!.char; while (c.level < lv) { c.xp = 1e9; g.world.giveXp(1); c.xp = 0; } } }, world: () => g.world, flags: () => g.world.flags, stage: (s: string) => (g.world.story.stage = s) };
   }
 }
 

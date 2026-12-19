@@ -75,7 +75,9 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ per-frame
+  autoCloseAt = 0; hintHold = 0;
   update(dt: number, fpsText: string) {
+    if (this.autoCloseAt && this.menu && this.menu.name === 'rack' && performance.now() > this.autoCloseAt) { this.autoCloseAt = 0; this.close(true); } else if (this.autoCloseAt && !this.menu) this.autoCloseAt = 0;
     const g = this.g, w = g.world; this.tick++;
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
@@ -88,7 +90,10 @@ export class UI {
     // barks follow their speakers
     for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
     // hints queue
-    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) { const t = this.hintQ.shift()!; if (t.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { this.hintsSeen.flask = 0; return; } this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
+    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) {
+      // one lesson at a time, and not while someone is in the thick of it (unless it has waited long enough)
+      if (g.locals.some((l) => l.ent.pl!.combatT < 2.2) && (this.hintHold += dt) < 9) return; this.hintHold = 0;
+      const t = this.hintQ.shift()!; if (t.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { this.hintsSeen.flask = 0; return; } this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6500)); this.hintT = 15; }
     // auto-open knack drafts when things are calm
     if (this.knackHold > 0) this.knackHold -= dt;
     // a pad is plugged in but nobody is holding it: say how to drop in
@@ -173,7 +178,7 @@ export class UI {
       case 'bossmsg': for (const o of Array.from(this.overlay.querySelectorAll('.bossmsg'))) o.remove(); this.overlay.append(this.autoRemove(h('div.bossmsg', null, ev.s!), 4000)); break;
       case 'boss': this.banner(ev.s!, ev.s2 ?? ''); break;
       case 'fade': this.fadeEl.style.transition = 'opacity .25s'; this.fadeEl.style.opacity = '1'; setTimeout(() => { this.fadeEl.style.transition = 'opacity .6s'; this.fadeEl.style.opacity = '0'; }, (ev.a ?? 0.4) * 1000 + 250); break;
-      case 'ui': if ((g as any).bot?.active || !g.locals.some((l) => l.slot === (ev.slot ?? 0))) break; this.open(ev.s!, ev.slot ?? 0, ev.id); break;
+      case 'ui': { if ((g as any).bot?.active || !g.locals.some((l) => l.slot === (ev.slot ?? 0))) break; const lj = g.locals.find((l) => l.slot === (ev.slot ?? 0)); if (ev.a === 1 && lj && (lj.dev.type as string) === 'bot') break; this.open(ev.s!, ev.slot ?? 0, ev.id); this.autoCloseAt = ev.a === 1 ? performance.now() + 14000 : 0; break; } // a newcomer's rack pick never holds the tide for long: unanswered, it closes and Tally keeps the offer open
       case 'ending': this.epilogue(ev.s!, ev.o as string[]); break;
       case 'zone': for (const [, b] of this.barks) b.el.remove(); this.barks.clear(); if (w.zone.interior) this.banner(w.zone.name.toUpperCase(), ''); break;
       case 'deny': g.playSfx('ui_error'); break;
@@ -517,12 +522,12 @@ export class UI {
     const el = h('div.epi.intro', { style: 'transition:opacity 1.2s, background-color .5s' }, ...ps, skip); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el; this.introOpen = true; let ended = false;
     const view = (this.g as any).view; if (view) { view.introScene = { x: POI.candle[0] - 9.5, y: POI.candle[1] - 1, rain: 0.95 }; view.camInit = false; }
     const end = () => { if (ended) return; ended = true; this.introEnd = null; el.classList.add('black'); setTimeout(() => { if (view) { view.introScene = null; view.camInit = false; } this.introOpen = false; el.style.opacity = '0'; this.epiOpen = false; setTimeout(() => el.remove(), 1200); done(); }, 520); };
-    this.introEnd = end; el.onclick = end;
+    this.introEnd = end; el.onclick = end; this.introAt = performance.now();
     ps.forEach((p2, i) => setTimeout(() => p2.classList.add('on'), 500 + i * 2100)); setTimeout(end, 500 + lines.length * 2100 + 1800);
   }
-  introEnd: (() => void) | null = null;
+  introEnd: (() => void) | null = null; introAt = 0;
   epiOpen = false; introOpen = false; epiEl: HTMLElement | null = null;
-  epiNav(n: Nav) { if (!this.epiOpen || !this.epiEl) return false; if (this.introEnd) { if (n.ok || n.back || n.menu) this.introEnd(); return true; } if (n.ok || n.back) { const b = this.epiEl.querySelector('.btn') as HTMLElement; if (b && b.classList.contains('focus')) b.click(); else this.epiReveal?.(); } return true; }
+  epiNav(n: Nav, any = false) { if (!this.epiOpen || !this.epiEl) return false; if (this.introEnd) { if (n.ok || n.back || n.menu || (any && performance.now() - this.introAt > 1200)) this.introEnd(); return true; } if (n.ok || n.back) { const b = this.epiEl.querySelector('.btn') as HTMLElement; if (b && b.classList.contains('focus')) b.click(); else this.epiReveal?.(); } return true; }
   epiReveal: (() => void) | null = null;
 }
 const TABS: Record<string, string[]> = { main: ['GEAR', 'KNACKS', 'SKILLS', 'JOURNAL', 'CHART', 'SETTINGS'], shop: ['CRATES', 'BUY', 'SELL'] };

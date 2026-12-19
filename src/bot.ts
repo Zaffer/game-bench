@@ -270,7 +270,7 @@ export class Bot {
       case 'cook': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish'); case 'scrap': return A.petSpar(w, e);
       case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': return A.ferryTo(w, e, a[0]);
       case 'stormbell': return A.stormBell(w, e, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
-      case 'close': g.ui.close(true); return this.state();
+      case 'close': if (typeof window !== 'undefined' && (window as any).__cardsClose) (window as any).__cardsClose(); g.ui.close(true); return this.state();
     }
     return { error: 'unknown menu action ' + action };
   }

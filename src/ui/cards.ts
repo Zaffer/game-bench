@@ -542,6 +542,7 @@ export function openCardGame(g: any, l: any, done: () => void): void {
 
   // ------------------------------------------------------------ open / close
   function close() { if (closed) return; closed = true; gen++; closeDialog(); root.remove(); delete (window as any).__cardsNav; done(); }
+  (window as any).__cardsClose = () => { close(); delete (window as any).__cardsClose; };
   (window as any).__cardsNav = (n: NavIn) => { if (closed || !n) return; if (!(n.up || n.down || n.left || n.right || n.ok || n.back || n.menu || n.map || n.alt)) return; if (dlg) dialogNav(n); else screenNav(n); };
   showLobby();
 }

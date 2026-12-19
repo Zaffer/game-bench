@@ -27,8 +27,8 @@ export class TouchPad {
     const atk = mk('STRIKE', BTN.ATK, 24 * s, 28 * s, 84 * s, true);
     const heavy = mk('HEAVY', BTN.HEAVY, 118 * s, 20 * s, 60 * s, true);
     const dodge = mk('ROLL', BTN.DODGE, 30 * s, 122 * s, 62 * s);
-    const block = mk('BLOCK', BTN.BLOCK, 104 * s, 92 * s, 54 * s);
-    this.useBtn = mk('USE', BTN.USE, 176 * s, 84 * s, 54 * s);
+    const block = mk('BLOCK', BTN.BLOCK, 114 * s, 96 * s, 52 * s);
+    this.useBtn = mk('USE', BTN.USE, 182 * s, 84 * s, 54 * s);
     const flask = mk('FLASK', BTN.FLASK, 190 * s, 20 * s, 48 * s);
     this.skillBtns = [mk('1', BTN.S1, 100 * s, 160 * s, 46 * s), mk('2', BTN.S2, 154 * s, 150 * s, 46 * s), mk('3', BTN.S3, 30 * s, 196 * s, 46 * s)];
     this.petBtn = mk('PET', BTN.PET, 210 * s, 146 * s, 40 * s);

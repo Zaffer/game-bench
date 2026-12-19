@@ -102,7 +102,7 @@ export class View {
         if (amt > 0) { // one running number per target rather than a pile of them
           const key = (ev.id ?? 0) * 4 + (dot ? (ev.s === 'fire' ? 1 : 2) : 0); const old = this.floaters.find((f) => (f as any).key === key && f.t < (dot ? 0.5 : 0.28));
           if (old) { (old as any).val += amt; (old as any).crit ||= crit; old.text = String((old as any).val) + ((old as any).crit ? '!' : ''); old.t = Math.min(old.t, 0.1); if (crit) { old.scale = 2; old.col = isP ? C.red : C.gold; old.life = 1; } }
-          else { this.float(x, y, dot ? z : z + 0.3, String(amt) + (crit ? '!' : ''), dot ? (ev.s === 'fire' ? C.fire : C.poison) : isP ? C.red : crit ? C.gold : C.white, crit ? 2 : 1, dot ? 0.6 : crit ? 1.0 : 0.75); const f = this.floaters[this.floaters.length - 1] as any; if (f) { f.key = key; f.val = amt; f.crit = crit; } }
+          else { this.float(x + (Math.random() - 0.5) * 0.7, y, dot ? z : z + 0.3 + Math.random() * 0.25, String(amt) + (crit ? '!' : ''), dot ? (ev.s === 'fire' ? C.fire : C.poison) : isP ? C.red : crit ? C.gold : C.white, crit ? 2 : 1, dot ? 0.6 : crit ? 1.0 : 0.75); const f = this.floaters[this.floaters.length - 1] as any; if (f) { f.key = key; f.val = amt; f.crit = crit; } }
         }
         if (dot) break;
         const nx = ev.o?.nx ?? 0, ny = ev.o?.ny ?? 0;
@@ -337,6 +337,7 @@ export class View {
     if (e.invuln > 0 && e.pl && e.pl.ps !== PS.Dodge && e.pl.ps !== PS.Washed && (Math.floor(this.time * 20) & 1)) param = -1.5;
     if (e.ai && e.ai.st === AS.Hidden && e.def !== 'angler' && e.def !== 'oldglim' && e.def !== 'scuttler' && e.def !== 'eel') return;
     const flash = e.flash > 0 ? 1 : 0;
+    if (param === 0 && e.k === K.Enemy && e.ai && (e.ai.boss || e.def === 'ut_arm')) param = 1; // big bodies open a dither window over a player standing behind them
     this.sprite(e.model, anim, dir, fr, x, y, z, e.pal, flash, tr, tg, tb, ta, e.sink, param);
     const sh = m.shadow ?? 0.3;
     if (sh > 0 && e.sink < 0.3 && !(e.ai && e.ai.st === AS.Hidden)) this.ell(sb, 2, x, y, 0, sh * (e.flying ? clamp(1 - z * 0.15, 0.5, 1) : 1), [0.05, 0.06, 0.14], 0.38);

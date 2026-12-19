@@ -117,7 +117,7 @@ export class Story {
     if (!c.gear.hat && hc.gear.hat) c.gear.hat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'hat', minRar: 1 });
     c.brass = Math.max(c.brass, 30 + Math.floor(hc.brass * 0.4));
     this.w.recalc(p); p.hp = p.maxHp;
-    if (this.w.flags.surge1 && !c.seen.rack) { const slot = p.pl!.slot; this.after(0.8, () => { if (p.alive && !c.seen.rack) this.w.emit({ t: 'ui', s: 'rack', slot }); }); }
+    if (this.w.flags.surge1 && !c.seen.rack) { const slot = p.pl!.slot; this.after(0.8, () => { if (p.alive && !c.seen.rack && !this.w.bossId && !this.w.flags.surge) this.w.emit({ t: 'ui', s: 'rack', slot, a: 1 }); }); }
   }
 
   private populateOverworld(z: Zone) {
@@ -363,7 +363,7 @@ export class Story {
         break;
       case 'tally':
         if (!c.skills.includes('flaskfire')) { this.learn(p, 'flaskfire'); this.bark(n, 'Lamp-oil. Burns anything dry. Take it.'); }
-        if (f.surge1 && !c.seen.rack) { this.bark(n, 'That oar won\'t do. Pick from the rack.'); ui('rack'); break; }
+        if (f.surge1 && !c.seen.rack) { this.bark(n, c.gear.weapon.name.includes('Oar') ? 'That oar won\'t do. Pick from the rack.' : 'New hands pick from the rack. No charge.'); ui('rack'); break; }
         ui('shop'); break;
       case 'brannock':
         if (f.surge1 && !c.skills.includes('ballista')) { this.learn(p, 'ballista'); this.bark(n, 'You held the wall. Take a ballista.'); }
@@ -571,7 +571,7 @@ export class Story {
     const du = w.ents.find((o) => o.def === 'duelist' && o.alive);
     if (du && du.data.reeve) { du.remove = true; w.bossId = 0; w.flags.reeve_called = 0; const m = w.zone.markers.town ?? w.zone.markers.beacon0; for (const p of w.players) { respawn(w, p); p.x = p.px = m.x + p.pl!.slot * 0.7; p.y = p.py = m.y + 1; } w.emit({ t: 'banner', s: 'THE REEVE STANDS', s2: 'Ansel is still waiting at the gate.' }); return; }
     if (du) { du.remove = true; w.bossId = 0; const m = w.zone.markers.ring; for (const p of w.players) { respawn(w, p); p.x = p.px = m.x - 2 + p.pl!.slot * 0.7; p.y = p.py = m.y + 1; } w.emit({ t: 'banner', s: 'BOUT LOST', s2: 'The Ring is patient. Come back sharper.' }); return; }
-    const ow = w.getZone('overworld'); const mk = ow.markers[this.respawnAt] ?? ow.markers.beacon0;
+    const ow = w.getZone('overworld'); const mk = w.zone.id === 'trench' ? { x: 232, y: 134.5 } : ow.markers[this.respawnAt] ?? ow.markers.beacon0; // fall to the Undertow and you come to at the Trench mouth, lamp in hand
     for (const p of w.players) respawn(w, p);
     if (w.flags.deepsFloor) w.flags.deepsFloor = 0;
     if (w.zone.id !== 'overworld') { w.zones.delete('deeps'); w.setZone('overworld', mk.x, mk.y); }

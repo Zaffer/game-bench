@@ -175,13 +175,13 @@ body.cine #ui:has(.scene) .banner { top: 13%; bottom: auto; z-index: 8; }
 
 .chartme { position: absolute; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * -2.5); border: calc(var(--u)) solid #2a1c0c; border-radius: 50%; box-shadow: 0 0 0 calc(var(--u)) rgba(255, 248, 220, .9); }
 .chartme.me { animation: chartPulse .9s steps(3) infinite; z-index: 2; }
-.chartme span { position: absolute; left: 130%; top: -30%; font-family: "Silk"; font-size: calc(var(--u) * 5); color: #2a1c0c; text-shadow: calc(var(--u) * 0.5) calc(var(--u) * 0.5) 0 rgba(255, 244, 210, .9); white-space: nowrap; }
+.chartme span { position: absolute; left: 50%; top: 135%; transform: translateX(-50%); font-family: "Silk"; font-size: calc(var(--u) * 5); color: #2a1c0c; text-shadow: calc(var(--u) * 0.5) calc(var(--u) * 0.5) 0 rgba(255, 244, 210, .9); white-space: nowrap; }
 @keyframes chartPulse { 0% { transform: scale(1); } 50% { transform: scale(1.5); } 100% { transform: scale(1); } }
 
 /* QA round 2 */
 .epi .btn.tf { text-align: center; min-width: calc(var(--u) * 110); }
 body.touch .range.f, body.touch .panel .btn { min-height: calc(var(--u) * 13); }
-body.touch .obj { top: calc(var(--u) * 34 + var(--sat)); }
+body.touch .obj { top: calc(var(--u) * 52 + var(--sat)); max-width: calc(var(--u) * 100); font-size: calc(var(--u) * 6); }
 
 .pausedby { position: absolute; top: calc(var(--u) * 3 + var(--sat)); left: 0; right: 0; text-align: center; font-family: "Silk"; font-size: calc(var(--u) * 6); color: var(--gold); letter-spacing: calc(var(--u) * 0.6); text-shadow: calc(var(--u)) calc(var(--u)) 0 #000; pointer-events: none; }
 /* phone with extra pads: every crew plate along the top, clear of the touch pad */

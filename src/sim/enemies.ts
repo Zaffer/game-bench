@@ -248,7 +248,7 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
   if (e.poise < e.maxPoise && ai.st !== AS.Stagger) e.poise = Math.min(e.maxPoise, e.poise + e.maxPoise * 0.25 * dt);
   if (ai.st === AS.Stagger) {
     e.anim = def.model === 'scuttler' && ai.t2 > 0 ? 'flip' : 'hit'; e.animT += dt; e.frame = def.model === 'scuttler' && ai.t2 > 0 ? -1 : Math.min(1, Math.floor(ai.stT * 8)); e.vx = e.vy = 0;
-    e.stagT -= dt; if (e.stagT <= 0) { e.poise = e.maxPoise; ai.t2 = 0; setSt(e, AS.Chase); ai.atkCd = Math.max(ai.atkCd, 0.4); }
+    e.stagT -= dt; if (e.stagT <= 0) { e.poise = e.maxPoise; ai.t2 = 0; setSt(e, AS.Chase); ai.atkCd = Math.max(ai.atkCd, 0.4); e.data.steel = w.time + 3; /* comes up swinging: its next blow will not be knocked aside */ }
     return;
   }
   acquire(w, e, def, dt);
@@ -643,7 +643,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
       releaseToken(w, e, def);
       e.stagT = def.stag * (h.flip && def.armorFront ? 1.5 : 1); ai.t2 = h.flip && e.def === 'scuttler' ? 1 : 0; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0;
       w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y);
-    } else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored) { releaseToken(w, e, def); setSt(e, AS.Chase); ai.stT = -0.25; ai.atkCd = 0.5; }
+    } else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored && !(e.data.steel > w.time)) { releaseToken(w, e, def); setSt(e, AS.Chase); ai.stT = -0.25; ai.atkCd = 0.5; e.data.steel = w.time + 4; /* knocked off its swing once; it grits and the next one comes through, so mashing alone gets you hit */ }
   } else if (ai.boss && pd > 0 && !stag) {
     e.poise -= pd;
     if (e.poise <= 0) { e.stagT = def.stag; e.poise = e.maxPoise; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0; w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }
@@ -673,8 +673,8 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   if (ours) w.giveXp(xp, e.x, e.y);
   if (ours) dropLoot(w, 'brass', e.x, e.y, Math.round(w.rng.range(def.loot.brass[0], def.loot.brass[1]) * (ai.elite ? 3 : 1) * (killer?.pl ? killer.pl.stats.brass : 1)));
   if (ours) for (const [m, ch] of def.loot.mats) if (w.rng.chance(ch * (ai.elite ? 2 : 1) * (killer?.pl?.stats.flags.scav ? 1.4 : 1))) dropLoot(w, m, e.x + w.rng.range(-0.5, 0.5), e.y + w.rng.range(-0.5, 0.5), 1);
-  const pity = (w.flags.pity ?? 0) + def.loot.gear * (ai.elite ? 6 : 1.6);
-  if (!ours) { /* nature took its course; nothing for us */ } else if (w.rng.chance(def.loot.gear * (ai.elite ? 8 : 1)) || pity > 1.0) { w.flags.pity = 0; for (const p of w.players) { const c = p.pl!.char; const empty = (['coat', 'hat', 'charm'] as const).filter((sl) => !(sl === 'charm' ? c.gear.charm1 && c.gear.charm2 : c.gear[sl]) && !c.bag.some((b) => b.slot === sl)); const tier = w.story.lootTier(def.tier ?? 1); const it = rollItem(w.rng, tier, { slot: empty.length && w.rng.chance(0.75) ? w.rng.pick(empty) : undefined, minRar: ai.elite || ai.boss ? 2 : 0, luck: ai.elite ? 0.2 : 0 }); const d = dropLoot(w, 'gear', e.x + w.rng.range(-0.6, 0.6), e.y + w.rng.range(-0.6, 0.6), tier, it, ai.elite ? 2 : 0); d.owner = p.pl!.slot + 1; } }
+  const pity = (w.flags.pity ?? 0) + def.loot.gear * (ai.elite ? 6 : 1.1);
+  if (!ours) { /* nature took its course; nothing for us */ } else if (w.rng.chance(def.loot.gear * (ai.elite ? 8 : 0.8)) || pity > 1.0) { w.flags.pity = 0; for (const p of w.players) { const c = p.pl!.char; const empty = (['coat', 'hat', 'charm'] as const).filter((sl) => !(sl === 'charm' ? c.gear.charm1 && c.gear.charm2 : c.gear[sl]) && !c.bag.some((b) => b.slot === sl)); const tier = w.story.lootTier(def.tier ?? 1); const it = rollItem(w.rng, tier, { slot: empty.length && w.rng.chance(0.75) ? w.rng.pick(empty) : undefined, minRar: ai.elite || ai.boss ? 2 : 0, luck: ai.elite ? 0.2 : 0 }); const d = dropLoot(w, 'gear', e.x + w.rng.range(-0.6, 0.6), e.y + w.rng.range(-0.6, 0.6), tier, it, ai.elite ? 2 : 0); d.owner = p.pl!.slot + 1; } }
   else w.flags.pity = pity;
   if (killer && killer.pl) {
     const pl = killer.pl; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 12); pl.char.kills++; pl.killStreak = Math.min(10, pl.killStreak + 1); pl.streakT = 5;
