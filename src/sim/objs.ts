@@ -246,7 +246,8 @@ function updateNpc(w: World, e: Ent, dt: number) {
   const d = e.data; e.animT += dt;
   if (d.walk) { // scripted walk
     const dx = d.walk.x - e.x, dy = d.walk.y - e.y; const l = Math.hypot(dx, dy);
-    if (l < 0.3) { d.homeX = e.x; d.homeY = e.y; d.walk = null; e.anim = 'idle'; return; }
+    d.walk.t = (d.walk.t ?? 0) + dt;
+    if (l < 0.3 || (d.walk.max && d.walk.t > d.walk.max)) { d.homeX = e.x; d.homeY = e.y; if (d.walk.face !== undefined) d.face = d.walk.face; d.walk = null; e.anim = 'idle'; return; }
     const sp = d.walk.speed ?? 2.6; w.move(e, dx / l * sp * dt, dy / l * sp * dt); e.face = Math.atan2(dy, dx); e.anim = 'run'; e.frame = -1; return;
   }
   e.anim = d.pose ?? 'idle'; e.frame = d.poseFrame ?? -1;

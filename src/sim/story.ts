@@ -610,6 +610,11 @@ export class Story {
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
+    // townsfolk stretch their legs by day
+    if ((this.w.tick % 200) === 77 && this.w.zone.id === 'overworld' && !this.w.flags.surge && !this.w.isNight() && this.stage !== 'title') {
+      const w = this.w; const folk = w.ents.filter((e) => e.k === K.Npc && e.def.startsWith('folk') && !e.data.walk); const n = folk.length ? w.rng.pick(folk) : null;
+      if (n && w.nearestPlayer(n.x, n.y, 30) && !w.nearestPlayer(n.x, n.y, 2)) { const d = n.data; d.ox ??= n.x; d.oy ??= n.y; const a = w.rng.range(0, TAU), r = w.rng.range(1.2, 3.6); const tx = d.ox + Math.cos(a) * r, ty = d.oy + Math.sin(a) * r; if (w.zone.free(tx, ty, 0.5) && w.los(n.x, n.y, tx, ty, false)) d.walk = { x: tx, y: ty, speed: 1.9, max: 6, face: w.rng.range(0, TAU) }; }
+    }
     // shore life: keep a few shy animals around the crew, out on the flats
     if ((this.w.tick % 100) === 31 && this.w.zone.id === 'overworld' && !this.w.flags.surge && this.stage !== 'title' && this.w.players[0]) {
       const w = this.w, z = w.zone, lead = w.players[0]; let n = 0; for (const e of w.ents) if (e.k === K.Enemy && e.def.startsWith('c_')) n++;
