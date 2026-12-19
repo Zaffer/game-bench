@@ -378,6 +378,7 @@ export class View {
       if (e.def === 'crate' || e.def === 'chest' && e.data.use) { if ((w.tick + e.id * 7) % 45 === 0) this.part(x + (Math.random() - 0.5) * 0.6, y + (Math.random() - 0.5) * 0.6, 0.6, 0, 0, 1.2, 0.7, C.gold, 1, 0, 1); }
       if (e.def === 'chest' && !e.data.use) this.light(x, y, 0.5, 2.5, [1, 0.8, 0.4], 0.5);
     }
+    if (e.def === 'brig') { const dk = Math.max(0.2, 1 - daylight(w.phase())); this.light(x, y, 1.4, 9.5, [1, 0.78, 0.45], dk); this.light(x + 2.2, y, 1.2, 4, [1, 0.8, 0.5], dk); this.light(x - 2.2, y, 1, 4, [1, 0.8, 0.5], dk); }
     if (e.def === 'plot') { const v = w.flags[e.s]; if (v) { const st = Math.min(3, 1 + (w.day - v.d)); this.sprite('crop_' + v.c + '_' + st, 'idle', 0, 0, x, y, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0.3); } }
     if (e.def === 'fishspot' && (w.tick + e.id * 13) % 70 === 0) this.addFx('ripple', x + (Math.random() - 0.5), y + (Math.random() - 0.5), 0.9, 0.7, 0, 0, C.foam);
     if (e.def === 'lampspot') { if (w.flags.lampAt === e.s) { this.light(x, y, 2, 11, [1, 0.9, 0.6], 1); if (Math.random() < 0.3) this.part(x, y, 2, (Math.random() - 0.5), (Math.random() - 0.5), 1, 0.5, C.fire2, 1, 0, 1); } }
