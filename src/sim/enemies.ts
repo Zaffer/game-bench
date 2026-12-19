@@ -328,6 +328,8 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
       const has = ai.atkCd <= 0 && tgt && (tgt.k !== K.Player || takeToken(w, e, def, tgt.id));
       if (has) {
         ai2.st = AS.Chase;
+        // a turn it cannot use (blocked by a rock, a hull, its own pack) goes back to the pack after a few seconds
+        if (reach > engage && tgt && tgt.k === K.Player) { e.data.tokHold = (e.data.tokHold ?? 0) + dt; if (e.data.tokHold > 3.2) { e.data.tokHold = 0; releaseToken(w, e, def); ai.atkCd = 1.2 + (e.id % 5) * 0.2; return; } } else e.data.tokHold = 0;
         if (reach > engage) {
           if (o.weave && reach > 2.2) { // crabs come in sideways
             const ang = Math.atan2(dy, dx) + ai.strafe * 0.9 * Math.sin(w.time * 2.4 + e.id); steer(w, e, e.x + Math.cos(ang) * 3, e.y + Math.sin(ang) * 3); go(w, e, def.speed, dt, false); e.face = turnToward(e.face, Math.atan2(dy, dx), 8 * dt);
