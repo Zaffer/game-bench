@@ -176,7 +176,7 @@ class Game implements GameApi {
       if (n === 6) this.acc = 0;
       this.playtime += dt;
     } else if (this.state === 'title') { this.acc += dt; while (this.acc >= DT) { w.step(this.inputs); w.events.length = 0; this.acc -= DT; } for (const d of inp.devices()) { d.pressedLatch = 0; d.releasedLatch = 0; } }
-    else { for (const l of this.locals) { l.dev.pressedLatch = 0; l.dev.releasedLatch = 0; } this.acc = 0; }
+    else { for (const l of this.locals) { l.dev.pressedLatch = 0; l.dev.releasedLatch = 0; } this.acc = 0; if (this.state === 'play') this.bot.blockedTick(dt); }
     this.net.update(dt);
     if (this.state === 'play' && this.net.role === 'client' && this.world.events.length) { const evs = this.world.events.splice(0); for (const ev of evs) { this.view.handle(ev, this.world); this.ui.onEvent(ev); } }
     const alpha = this.state === 'play' && !blocked && this.net.role !== 'client' ? this.acc / DT : 1;

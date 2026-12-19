@@ -725,6 +725,19 @@ export class Story {
     if ((this.w.tick % 120) === 11 && this.w.zone.id === 'overworld' && this.w.flags.surge1 && !this.w.flags.surge) { const ld = this.w.players[0]; if (ld && ld.alive) { let bd = 1e9; for (const k in this.beacons) { const mk = this.beacons[k] ? this.w.zone.markers[k] : null; if (!mk) continue; const d2 = Math.hypot(mk.x - ld.x, mk.y - ld.y); if (d2 < bd) { bd = d2; this.respawnAt = k; } } } }
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
     if ((this.w.tick % 300) === 151 && this.w.flags.town_intro && this.stage !== 'title') for (const d of deedState(this.w)) if (d.done && !d.paid && !this.w.flags['deedseen_' + d.id]) { this.w.flags['deedseen_' + d.id] = 1; this.w.emit({ t: 'toast', s: `<span class="gold">Deed done:</span> ${d.text}. Collect at the notice board.` }); this.w.sfx('quest'); break; }
+    // Lowmark notices where you have been: one short scene the next time you walk in after each lead
+    if ((this.w.tick % 60) === 31 && this.w.zone.id === 'overworld' && this.stage === 'leads' && !this.w.flags.surge && this.w.cine <= 0 && !this.w.bossId && this.w.time > (this.w.flags.reactAt ?? 0)) {
+      const w = this.w, f = w.flags, tm = w.zone.markers.town, ld = w.players[0];
+      if (tm && ld && ld.alive && Math.hypot(ld.x - tm.x, ld.y - tm.y) < 11 && !w.near(ld.x, ld.y, 12).some((o) => o.k === K.Enemy && o.alive && o.team !== 0)) {
+        const R: [string, any, [string, string][]][] = [
+          ['react_stern', f.lead_stern, [['tally', 'That is the Marigold\'s log under your arm. You went into the stern.'], ['you', 'Your shelves are full of her timber.'], ['tally', 'Everyone\'s shelves are. In Lowmark we do not ask the sea where it shops.']]],
+          ['react_tangle', f.lead_tangle, [['pip', 'You smell like the singing pools. Did you see a man with a net down there?'], ['you', 'What comes up with the tide used to be people, Pip.'], ['pip', 'I know. I leave fish out for them. Do not tell Hale.']]],
+          ['react_candle', f.lead_candle, [['hale', 'You have been up the Candle. Ansel talks when he is tired.'], ['you', 'Forty ships in his ledger. My name is the last line.'], ['hale', 'And in thirty winters nobody here has buried a child for hunger. Weigh it how you like.']]],
+        ];
+        const nx = R.find((q) => q[1] && !this.hints['scene_' + q[0]] && this.npc(q[2][0][0]));
+        if (nx) { f.reactAt = w.time + 50; this.say(nx[0], nx[2]); }
+      }
+    }
     // townsfolk stretch their legs by day
     if ((this.w.tick % 200) === 77 && this.w.zone.id === 'overworld' && !this.w.flags.surge && !this.w.isNight() && this.stage !== 'title') {
       const w = this.w; const folk = w.ents.filter((e) => e.k === K.Npc && e.def.startsWith('folk') && !e.data.walk); const n = folk.length ? w.rng.pick(folk) : null;

@@ -224,6 +224,18 @@ export class Bot {
     if (this.script) { const s = this.script; s.t -= 1 / 60; s.fn(i, e); if (s.t <= 0 || (s.until && s.until())) { this.script = null; if (!this.autoplay) { this.active = false; this.g.agentPause = this.agentMode; } s.done(this.state()); } return; }
     if (this.autoplay) { b.mode = 'story'; b.think(i); }
   }
+  /** Called every frame while the world is held (a menu, the epilogue, the card table) and an agent's command is waiting. Nothing the agent cannot see may hold its promise: what can be dismissed is dismissed, and the command still ends on time. */
+  blockedTick(dt: number) {
+    const s = this.script; if (!s) return; const g = this.g, ui = g.ui; this.blockT += dt;
+    if (this.blockT > 0.45) {
+      this.blockT = 0;
+      if (ui.epiOpen && ui.epiEl) { const b = ui.epiEl.querySelector('.btn') as HTMLElement | null; if (ui.introEnd) ui.introEnd(); else if (b) b.click(); }
+      else if (g.cardsOpen && typeof window !== 'undefined' && (window as any).__cardsClose) (window as any).__cardsClose();
+      else if (ui.menu) { if (ui.menu.name === 'knack') { const l = g.locals.find((x: any) => x.slot === ui.menu.slot) ?? g.locals[0]; if (l) this.ensure(l.ent).manage(); } ui.close(true); }
+    }
+    s.t -= dt; if (s.t <= 0 || (s.until && s.until())) { this.script = null; if (!this.autoplay) { this.active = false; g.agentPause = this.agentMode; } s.done(this.state()); }
+  }
+  blockT = 0;
   autoplay = false; agentMode = false; cineT = 0; lastScene: { id: string; lines: { who: string; text: string }[] } | null = null;
   private run(seconds: number, fn: (i: Input, e: Ent) => void, until?: () => boolean): Promise<any> {
     return new Promise((res) => { if (this.g.state !== 'play') { res({ error: 'not playing — call wrecklight.start() first' }); return; } this.script = { t: seconds, fn, done: res, until }; this.active = true; this.g.agentPause = false; });
