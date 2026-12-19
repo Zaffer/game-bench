@@ -220,7 +220,7 @@ function strike(w: World, e: Ent, def: EnemyDef, a: Atk, dirX: number, dirY: num
     else ok = Math.hypot(t.x - cx, t.y - cy) <= a.width + t.r;
     if (!ok) continue;
     ai.hitIds.push(t.id);
-    const h: Hit = { dmg: a.dmg * lvlMul * (ai.elite ? 1.3 : 1) * (ai.t3 > 0 ? 1.2 : 1) * (t.k === K.Enemy ? 2.5 : 1), kb: a.kb ?? 4, dx: dirX, dy: dirY, kind: a.shape === 'circle' ? 'slam' : 'melee', heavy: a.heavy, unblockable: a.unblockable, poise: 30 };
+    const h: Hit = { dmg: a.dmg * lvlMul * (ai.boss ? 1 : 1.18) * (ai.elite ? 1.3 : 1) * (ai.t3 > 0 ? 1.2 : 1) * (t.k === K.Enemy ? 2.5 : 1), kb: a.kb ?? 4, dx: dirX, dy: dirY, kind: a.shape === 'circle' ? 'slam' : 'melee', heavy: a.heavy, unblockable: a.unblockable, poise: 30 };
     if (a.shock && (t.wet > 0 || a.shock > 1)) h.shock = 1;
     if (a.poison) h.poison = a.poison;
     if (w.damage(e, t, h) > 0 && e.s === 'leeching') { e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.12); w.emit({ t: 'heal', x: e.x, y: e.y, a: 0, id: e.id }); }
@@ -350,7 +350,7 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
       break;
     }
     case AS.Windup: {
-      const a = def.atks[ai.atk % def.atks.length]; const wind = a.wind * (ai.elite ? 0.9 : 1);
+      const a = def.atks[ai.atk % def.atks.length]; const wind = a.wind * (ai.elite ? 0.9 : 1) * (ai.boss ? 1 : 1.12);
       e.anim = a.anim ?? 'atk'; e.frame = ai.stT < wind * 0.4 ? 0 : 1; e.vx = e.vy = 0;
       if (tgt && ai.stT < wind - (a.track ?? 0.15)) e.face = turnToward(e.face, Math.atan2(dy, dx), 7 * dt);
       if (ai.stT >= wind) { ai.dirX = Math.cos(e.face); ai.dirY = Math.sin(e.face); setSt(e, AS.Strike); w.sfx(a.sfx ?? 'swing_light', e.x, e.y, 0.7); if (o.onStrike && o.onStrike(w, e, a)) { /* custom strike handled */ } }
