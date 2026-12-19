@@ -302,7 +302,7 @@ export function findInteract(w: World, e: Ent) {
   for (const o of w.near(e.x, e.y, 2.2)) {
     if (!o.alive || o === e) continue;
     const d = Math.hypot(o.x - e.x, o.y - e.y) - o.r;
-    if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d + (o.data.use === 'rest' ? 0.7 : o.data.use === 'cards' ? 0.6 : 0), (o.data.hold ?? 0) >= 0.5 ? 'Hold: ' + t : t); } }
+    if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d + (o.data.use === 'rest' ? 0.7 : o.data.use === 'cards' ? 0.6 : o.data.use === 'read' ? -0.6 : 0), (o.data.hold ?? 0) >= 0.5 ? 'Hold: ' + t : t); } }
     else if (o.k === K.Npc && d < 1.7) { const t = w.story.npcPrompt(o, e); if (t) consider(o.id, d + (o.def.startsWith('folk') ? 1.4 : 0.2), t); }
   }
   const z = w.zone;
