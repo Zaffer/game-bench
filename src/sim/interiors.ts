@@ -86,6 +86,7 @@ function genCave(): Zone {
   S(z, 12, 13, 'spitter,spitter,scuttler', 3, 2.2, 'cv3'); S(z, 25, 8, 'angler,jelly,jelly', 3, 1.5, 'cv4'); S(z, 36, 21, 'jelly,jelly,eel', 3, 2, 'cv5');
   S(z, 36.5, 22.5, 'obj:chest:chest:chest', 1, 0, 'chest_cave');
   // the cave breathes with the swell: three sumps fill and drain (see Story.update); eels wait in them
+  sump(z, 24, 21, 5.6, 0.3); // Old Glim's hall takes a skin of water at the top of the swell
   sump(z, 12.5, 31.5, 3.0, 0.82); sump(z, 14.5, 15, 2.8, 0.82); sump(z, 21.5, 8.5, 2.8, 0.82); sump(z, 34.5, 17.5, 2.6, 0.82);
   S(z, 12.5, 31.5, 'eel', 1, 0, 'sump1'); S(z, 14.5, 15, 'eel,eel', 2, 0.8, 'sump2'); S(z, 21.5, 8.5, 'eel', 1, 0, 'sump3');
   sealAndDress(z, ['rock_m1', 'rock_m2', 'rock_m3', 'rock_l1', 'rock_s1'], rng); levelVoid(z);

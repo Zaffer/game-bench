@@ -177,7 +177,7 @@ export function goDown(w: World, e: Ent) {
   w.emit({ t: 'down', x: e.x, y: e.y, slot: pl.slot, id: e.id });
   if (others.length === 0) {
     if (pl.stats.flags.lifeline && !pl.buffs.lifelineUsed) {
-      pl.buffs.lifelineUsed = 1; e.hp = Math.round(e.maxHp * 0.3); e.invuln = 2; w.emit({ t: 'revive', x: e.x, y: e.y, id: e.id }); return;
+      pl.buffs.lifelineUsed = 1; e.hp = Math.round(e.maxHp * 0.3); e.invuln = 2; setPS(e, PS.Free); w.emit({ t: 'revive', x: e.x, y: e.y, id: e.id }); return;
     }
     // party wipe: everyone washes out
     for (const p of w.players) { setPS(p, PS.Washed); p.pl!.downT = 0; p.anim = 'down'; p.frame = 4; p.hp = 0; }
@@ -331,7 +331,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       break;
     }
     case PS.Attack: {
-      const m = pl.move as Move; const sp = st.aspd * (pl.shanty > 0 ? 1.1 : 1);
+      const m = pl.move as Move; if (!m) { setPS(e, PS.Free); break; } const sp = st.aspd * (pl.shanty > 0 ? 1.1 : 1);
       const t = pl.psT * sp; const total = m.wind + m.act + m.rec;
       const hv = pl.heavyHeld;
       e.anim = m.anim;
