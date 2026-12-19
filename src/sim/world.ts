@@ -237,7 +237,7 @@ export class World {
     if (h.kind === 'fire' && tgt.oil > 0) dmg *= 1.6;
     dmg = Math.max(1, Math.round(dmg));
     tgt.hp -= dmg;
-    if (!h.silent) { if (tgt.ai?.boss) { if (!(tgt.data.flashCd > this.time)) { tgt.flash = 0.06; tgt.data.flashCd = this.time + 0.24; } } else tgt.flash = 0.1; } // a boss under a flurry must stay readable, not stay white
+    if (!h.silent) { if (tgt.ai?.boss) { if (!(tgt.data.flashCd > this.time)) { tgt.flash = 0.06; tgt.data.flashCd = this.time + 0.24; } } else tgt.flash = 0.06; } // a boss under a flurry must stay readable, not stay white
     if (h.hitstop && tgt.k !== K.Player) tgt.hitstop = Math.max(tgt.hitstop, h.hitstop);
     if (h.kb && tgt.mass < 50) { const k = h.kb / Math.sqrt(tgt.mass); tgt.kx += nx * k; tgt.ky += ny * k; }
     if (h.pull && src && tgt.mass < 8) { const d = Math.hypot(tgt.x - src.x, tgt.y - src.y); const k = Math.min(h.pull * 5, Math.max(0, d - 1.1) * 7); tgt.kx = -nx * k; tgt.ky = -ny * k; }
