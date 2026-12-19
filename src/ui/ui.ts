@@ -162,7 +162,7 @@ export class UI {
     switch (ev.t) {
       case 'banner': this.knackHold = Math.max(this.knackHold, 6); this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
-      case 'cine': this.setCine(true); (g as any).view.cineFocus = ev.id ?? 0; clearTimeout(this.cineTimer); this.cineTimer = setTimeout(() => { if (!this.sceneQ.length) this.setCine(false); }, (ev.a ?? 1.7) * 1000 + 150) as any; break;
+      case 'cine': if (this.menu && this.isSide(this.menu.name)) this.close(true); this.setCine(true); (g as any).view.cineFocus = ev.id ?? 0; clearTimeout(this.cineTimer); this.cineTimer = setTimeout(() => { if (!this.sceneQ.length) this.setCine(false); }, (ev.a ?? 1.7) * 1000 + 150) as any; break;
       case 'tandem': if (!this.hintsSeen.tandem) { this.hintsSeen.tandem = 1; this.hint('<span class="gold">TANDEM!</span> One opened it up, another cashed in. Bonus damage, stamina back, skills sooner.'); } break;
       case 'scene': if (this.menu && this.isSide(this.menu.name)) this.close(true); if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; this.setCine(!!ev.b); { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
@@ -358,7 +358,7 @@ export class UI {
   private knackTab(l: Local) {
     const c = l.ent.pl!.char;
     return h('div.col', null, c.offer ? this.btn(`<span class="gold">A knack is waiting — choose now</span>`, () => this.open('knack', l.slot)) : null,
-      h('div.sub', null, `Salt ${c.level} · ${c.xp}/${xpFor(c.level)} to the next. Every level, the sea teaches you one knack.`),
+      h('div.sub', null, `Salt ${c.level} · ${c.xp}/${xpFor(c.level)} to the next. Every second level, the sea teaches you one knack.`),
       h('div.scroll', { style: 'max-height:calc(var(--u)*150)' }, c.knacks.length ? h('div.col', null, ...c.knacks.map((id) => h('div', null, h('span.gold', null, KNACK[id].name + ' '), h('span.dim', null, '· ' + KNACK[id].tag + ' · '), KNACK[id].text))) : h('div.sub', null, 'None yet.')));
   }
   private skillTab(l: Local) {

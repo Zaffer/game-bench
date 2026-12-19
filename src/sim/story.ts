@@ -272,7 +272,7 @@ export class Story {
       case 'plot': return f.surge1 ? 'Tend the plot' : '';
       case 'build': return 'Build defence';
       case 'divernote': return f.note_diver ? '' : 'Search the diving suit';
-      case 'read': return 'Read';
+      case 'read': return o.s === 'log' && this.w.ents.some((q) => q.def === 'captain' && q.alive) ? '' : 'Read';
       case 'lampspot': return f.lampAt === o.s ? 'Take the lamp' : 'Hang the lamp here';
       case 'end_smash': return 'Smash the lamp';
       case 'end_carry': return 'Carry it back to Hale';

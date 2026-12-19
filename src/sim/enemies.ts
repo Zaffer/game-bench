@@ -777,7 +777,7 @@ function brainMender(w: World, e: Ent, dt: number) {
 export const ELITE_NAMES: Record<string, string> = { tarred: 'TAR-SOAKED', caller: 'BELL-RINGER', shelled: 'BARNACLED' };
 function eliteTick(w: World, e: Ent, dt: number) {
   const ai = e.ai!, d = e.data; if (!e.alive || ai.alert < 1 || ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Hidden) return;
-  if (!d.labelUntil) d.labelUntil = w.time + 7;
+  if (!d.labelUntil) d.labelUntil = w.time + 7; else if (e.flash > 0) d.labelUntil = Math.max(d.labelUntil, w.time + 4);
   if (!w.story.hints.elite) { w.story.hints.elite = 1; w.emit({ t: 'hint', s: 'An old one leads this pack; its trait is written over it. <span class="gold">Tar-soaked</span> drips lamp-oil: light the trail. <span class="gold">Barnacled</span> is armoured in front: flank it or flip it with a heavy blow. <span class="gold">Bell-ringer</span> calls the next pack when it is hurt: finish it fast.' }); }
   if (d.affix === 'tarred') { d.tarT = (d.tarT ?? 1.2) - dt; if (d.tarT <= 0 && ai.st !== AS.Stagger) { d.tarT = 2.6; spawnArea(w, 'oil', e.x, e.y, 1.25, 7, e); } }
   else if (d.affix === 'caller' && !d.called && e.hp < e.maxHp * 0.6) {

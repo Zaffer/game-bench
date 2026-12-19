@@ -153,3 +153,8 @@ Ranked problems → status (00:10 Dec 19):
 13. cook returns false silently — FIXED (returns what is missing)
 14. Story thin between beats — see rounds 4–5
 15. Epilogue not kept for agents — FIXED (state().epilogue)
+
+### QA round 4 (opus, scratchpad/qa4, snapshot 00:04 Dec 19) — 4 major, 6 minor, 2 polish, no blockers, 0 console errors
+Fixed 00:50: side panels close when a cinematic beat starts and now dock at the top so they never cover their owner's health bar; a second player asking for a menu while one is open gets a toast and a sound (one panel at a time is kept) and a pad can join while a side panel is open; the Captain's log cannot be read while she is alive (the flood could start mid-fight); trait labels come back for 4 s whenever the leader is hit; knack tab says "every second level".
+Not reproduced: the Petrel share (+60 brass) and Hale's warned-branch scene both fire in a headless repro (scratchpad/sailpay.ts); QA's mash-vs-roll table used four-enemy packs that died in 3–6 s (tools/test/mash.ts covers larger packs).
+Verified by QA: side panels, both ship outcomes with wreck/crew/epilogue line, traits, novice opening (0 deaths), knack timing, Deeps loop, cook errors, new state() fields, the documented loop on a fresh game (16 game-minutes, 0 deaths).
