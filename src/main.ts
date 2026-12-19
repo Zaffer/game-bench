@@ -193,7 +193,7 @@ class Game implements GameApi {
       if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); } br.think(i); }
       if (menuOpen) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
       if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
-      if (this.ui.cineOn) { if ((i.pressed & (BTN.USE | BTN.ATK | BTN.DODGE)) && this.ui.sceneActive) this.ui.sceneAdvance(); i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
+      if (this.ui.cineOn) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
       else if ((i.pressed & BTN.USE) && this.ui.sceneActive && !l.ent.pl!.prompt) { this.ui.sceneAdvance(); i.pressed &= ~BTN.USE; }
       this.inputs[l.slot] = i;
     }
@@ -209,6 +209,8 @@ class Game implements GameApi {
       const nav = inp.takeNav(d);
       if (this.state === 'title') { if (ui.menu) ui.nav(d, nav); else ui.titleNav(nav); d.anyPress = false; continue; }
       if (ui.epiOpen && !ui.menu) { ui.epiNav(nav); d.anyPress = false; continue; }
+      // a staged scene: any action button moves to the next line (handled per frame, so it also works for a guest whose world is waiting on the host)
+      if (ui.cineOn && !ui.menu && this.state === 'play') { if (((d.pressedLatch & (BTN.USE | BTN.ATK | BTN.DODGE)) || nav.ok) && ui.sceneActive) ui.sceneAdvance(); d.pressedLatch = 0; d.anyPress = false; if (!nav.menu && !nav.back) continue; }
       if (this.cardsOpen) { (window as any).__cardsNav?.(nav); d.anyPress = false; continue; }
       let l = this.locals.find((x) => x.dev === d);
       if (!l && (d.type === 'kbm' || d.type === 'touch')) { const seat = this.locals.find((x) => x.dev.type === 'kbm' || x.dev.type === 'touch'); if (seat && d.anyPress) { seat.dev = d; l = seat; document.body.classList.toggle('touch', d.type === 'touch'); } }

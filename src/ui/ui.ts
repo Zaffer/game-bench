@@ -92,6 +92,8 @@ export class UI {
     // auto-open knack drafts when things are calm
     if (this.knackHold > 0) this.knackHold -= dt;
     if (w.cine > 0 || this.sceneQ.length) this.knackHold = Math.max(this.knackHold, 7);
+    // someone else in the crew moved the scene on: do not sit in letterbox while the world runs
+    if (this.cineOn && this.sceneQ.length) { this.sceneAge += dt; if (this.sceneAge > 1.2 && !(w.cine > 0)) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.setCine(false); } } else this.sceneAge = 0;
     if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive() && !w.ents.some((o) => o.data?.spar)) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
@@ -181,7 +183,7 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
-  knackHold = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  knackHold = 0; sceneAge = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
   cineOn = false; cineTimer = 0;

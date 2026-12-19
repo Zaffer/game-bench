@@ -157,7 +157,7 @@ export class Net {
       const st = pl.stats;
       this.t.send('p', { stam: Math.round(pl.stam), cds: pl.cds.map((c) => +c.toFixed(2)), flask: pl.flask, ps: pl.ps, charge: +pl.charge.toFixed(2), prompt: pl.prompt, chT: +pl.channelT.toFixed(2), chN: pl.channelNeed, ammo: pl.ammo, rl: pl.reloadT > 0 ? 1 : 0, depth: +pl.depth.toFixed(2), swim: pl.swim ? 1 : 0, sp: +(st.speed * (p.ent.slow > 0 ? 0.6 : 1) * (p.ent.snare > 0 ? 0.15 : 1) * (pl.shanty > 0 ? 1.15 : 1)).toFixed(2), fish: pl.fish ? { st: pl.fish.st, got: pl.fish.got, prog: +(pl.fish.prog ?? 0).toFixed(2), tens: +(pl.fish.tens ?? 0).toFixed(2), run: pl.fish.run ? 1 : 0 } : null, bn: pl.buffs.barnacle > 0 ? 1 : 0, rp: pl.riposteT > 0 ? 1 : 0, ct: +pl.combatT.toFixed(1), pc: +pl.petCd.toFixed(1), x: p.ent.x, y: p.ent.y }, p.id);
       // snapshot: everything within range of any player
-      const wr = new Wr(); wr.b(1); wr.u32(w.tick); wr.f32(w.dayT); wr.f32(w.tide); wr.u16(w.day); wr.b((w.timeFrozen ? 1 : 0) | (w.flags.surge ? 2 : 0)); wr.b(Math.round(w.rain * 255)); wr.b(Math.round(w.fog * 255)); wr.u16(w.bossId); wr.u16(this.sid(p, w.zone.id));
+      const wr = new Wr(); wr.b(1); wr.u32(w.tick); wr.f32(w.dayT); wr.f32(w.tide); wr.u16(w.day); wr.b((w.timeFrozen ? 1 : 0) | (w.flags.surge ? 2 : 0) | (w.cine > 0 ? 4 : 0)); wr.b(Math.round(w.rain * 255)); wr.b(Math.round(w.fog * 255)); wr.u16(w.bossId); wr.u16(this.sid(p, w.zone.id));
       const list: Ent[] = [];
       for (const e of w.ents) { if (e.remove) continue; if (e.k === K.Player) { list.push(e); continue; } if (e.data?.asleep && e.k === K.Enemy) continue; let near = false; for (const q of w.players) if (Math.abs(q.x - e.x) + Math.abs(q.y - e.y) < 46) { near = true; break; } if (near) list.push(e); if (list.length >= 700) break; }
       const body = new Wr(list.length * 34 + 64);
@@ -206,7 +206,7 @@ export class Net {
   private readSnap(buf: ArrayBuffer) {
     const g = this.g, w: World = g.world; if (!w.replica) return;
     const r = new Rd(buf); if (r.b() !== 1) return;
-    const tick = r.u32(); w.dayT = r.f32(); w.tide = r.f32(); w.day = r.u16(); const fb = r.b(); w.timeFrozen = !!(fb & 1); w.rain = r.b() / 255; w.fog = r.b() / 255; w.bossId = r.u16(); const zi = r.u16();
+    const tick = r.u32(); w.dayT = r.f32(); w.tide = r.f32(); w.day = r.u16(); const fb = r.b(); w.timeFrozen = !!(fb & 1); w.cine = fb & 4 ? 1 : 0; w.rain = r.b() / 255; w.fog = r.b() / 255; w.bossId = r.u16(); const zi = r.u16();
     const ns = r.b(); for (let i = 0; i < ns; i++) this.strs.push(r.str());
     if (this.strs[zi] !== w.zone.id) return; // world message for the new zone has not arrived yet
     w.tick = tick; w.time = tick * DT; const now = performance.now() / 1000; const ht = tick * DT;
