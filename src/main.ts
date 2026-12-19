@@ -141,7 +141,7 @@ class Game implements GameApi {
     return l;
   }
   /** An AI crewmate for a skipper sailing alone: joins like any drop-in player, played by the built-in brain. */
-  hireHand(): boolean { if (this.locals.some((l) => (l.dev as any).hand) || this.net.role === 'client') return false; const d: any = { id: 'hand', type: 'bot', hand: true, index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; const l = this.addLocal(d); if (!l) return false; const lead = this.locals.find((x) => x.dev.type !== 'bot'); if (lead) { l.ent.x = l.ent.px = lead.ent.x - 1.2; l.ent.y = l.ent.py = lead.ent.y + 0.9; } return true; }
+  hireHand(): boolean { if (this.locals.some((l) => (l.dev as any).hand) || this.net.role === 'client') return false; const d: any = { id: 'hand', type: 'bot', hand: true, index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; const l = this.addLocal(d); if (!l) return false; const lead = this.locals.find((x) => x.dev.type !== 'bot'); if (lead) { l.ent.x = l.ent.px = lead.ent.x - 1.2; l.ent.y = l.ent.py = lead.ent.y + 0.9; } this.world.emit({ t: 'bark', id: l.ent.id, s: `${l.ent.pl!.char.name}. I can hold a hook.`, x: l.ent.x, y: l.ent.y }); return true; }
   dismissHand() { const l = this.locals.find((x) => (x.dev as any).hand); if (l) { this.botBrains.delete(l.slot); this.removeLocal(l); } }
   removeLocal(l: Local) { this.world.removePlayer(l.ent); this.locals = this.locals.filter((x) => x !== l); this.resize(); }
   saveNow() {
@@ -203,7 +203,10 @@ class Game implements GameApi {
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
       if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); }
         const lead = (l.dev as any).hand ? this.locals.find((x) => x.dev.type !== 'bot') : undefined; // a hired hand keeps to its skipper's side, fights what comes near, and hauls a fallen skipper up
-        if (lead) { const le = lead.ent, down = le.pl!.ps === PS.Down; br.mode = 'fight'; br.skill = 0.5; br.companion = le; br.manualGoal = down ? { x: le.x, y: le.y, zone: w.zone.id, r: 0.9, use: true } : { x: le.x - 1.5, y: le.y + 1.1, zone: w.zone.id, r: 2.4 }; }
+        if (lead) { const le = lead.ent, down = le.pl!.ps === PS.Down; const hd = l.dev as any; const say = (s: string, cd = 14) => { if ((hd.sayT ?? 0) > w.time) return; hd.sayT = w.time + cd; w.emit({ t: 'bark', id: l.ent.id, s, x: l.ent.x, y: l.ent.y }); };
+          if (down && !hd.wasDown) say('Skipper is down!', 2); if (!down && hd.wasDown && le.alive) say('Up you get.', 2); hd.wasDown = down;
+          if (l.ent.hp < l.ent.maxHp * 0.3 && l.ent.pl!.ps !== PS.Down && !hd.hurtSaid) { hd.hurtSaid = 1; say('I am bleeding, skipper.', 6); } else if (l.ent.hp > l.ent.maxHp * 0.6) hd.hurtSaid = 0;
+          br.mode = 'fight'; br.skill = 0.5; br.companion = le; br.manualGoal = down ? { x: le.x, y: le.y, zone: w.zone.id, r: 0.9, use: true } : { x: le.x - 1.5, y: le.y + 1.1, zone: w.zone.id, r: 2.4 }; }
         br.think(i); }
       { const own = this.ui.menuFor(l.slot); if (holdAll || (own && own.name !== 'fish')) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; } }
       if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
@@ -246,6 +249,7 @@ class Game implements GameApi {
     const pan = (x?: number) => { if (x === undefined || ev.y === undefined) return 0; const c = this.view.cam; return Math.max(-0.8, Math.min(0.8, ((x - ev.y!) * 16 - c.x) / (this.renderer.vw * 0.6))); };
     const near = () => { if (ev.x === undefined) return 1; const c = this.view.cam; const dx = (ev.x - ev.y!) * 16 - c.x, dy = (ev.x + ev.y!) * 8 - c.y; const d = Math.hypot(dx, dy * 2) / (this.renderer.vw * 0.75); return d > 1.6 ? 0 : d < 0.6 ? 1 : 1 - (d - 0.6); };
     const rum = (slot: number | undefined, s: number, wk: number, ms: number) => { if (!this.settings.rumble) return; for (const l of this.locals) if (slot === undefined || l.slot === slot) this.input.rumble(l.dev, s, wk, ms); };
+    if (ev.t === 'tandem' || (ev.t === 'banner' && ev.s === 'THE TIDE IS TURNING')) { const hl = this.locals.find((x) => (x.dev as any).hand); const hd = hl?.dev as any; if (hl && !((hd.sayT ?? 0) > this.world.time)) { hd.sayT = this.world.time + 8; this.world.emit({ t: 'bark', id: hl.ent.id, s: ev.t === 'tandem' ? 'Now!' : 'Tide is on the turn. I would not stay out.', x: hl.ent.x, y: hl.ent.y }); } }
     switch (ev.t) {
       case 'sfx': { const v = near() * (ev.a ?? 1); if (v > 0.02) audio.play(ev.s!, { vol: v, pan: pan(ev.x) }); break; }
       case 'hit': { const v = near(); if (v <= 0.02) break; if (ev.c === 1) { audio.play('hurt', { vol: v }); break; } if (ev.s === 'fire' || ev.s === 'poison') break; const def = ENEMIES[ev.s2 ?? '']; audio.play(ev.b ? 'hit_crit' : ev.s2 === 'box' || ev.s2 === 'barrel' || ev.s2 === 'barrel_oil' ? 'break_wood' : def ? def.hitSfx : 'hit_flesh', { vol: v, pan: pan(ev.x) }); const src = w.get(ev.o?.src); if (src?.pl) rum(src.pl.slot, ev.b ? 0.7 : 0.35, ev.b ? 0.9 : 0.5, ev.b ? 110 : 60); break; }

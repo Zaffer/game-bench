@@ -334,7 +334,7 @@ export class View {
     else if (e.stagT > 0 && e.k === K.Enemy) { tr = 1; tg = 0.85; tb = 0.3; ta = 0.22 + 0.15 * Math.sin(this.time * 16); }
     else if (e.wet > 0 && e.k === K.Enemy) { tr = 0.3; tg = 0.55; tb = 0.75; ta = 0.2; }
     if (e.pl && e.pl.buffs.barnacle > 0) { tr = 0.75; tg = 0.72; tb = 0.6; ta = 0.45; }
-    if (e.pl && e.pl.riposteT > 0) { tr = 1; tg = 0.9; tb = 0.4; ta = 0.3; }
+    if (e.pl && (e.pl.riposteT > 0 || e.pl.buffs?.counter > 0)) { tr = 1; tg = 0.9; tb = 0.4; ta = e.pl.buffs?.counter > 0 ? 0.3 + 0.2 * Math.sin(w.time * 22) : 0.3; }
     let param = 0;
     if (e.alpha < 1) param = -(1 + (1 - e.alpha));
     if (e.invuln > 0 && e.pl && e.pl.ps !== PS.Dodge && e.pl.ps !== PS.Washed && (Math.floor(this.time * 20) & 1)) param = -1.5;
