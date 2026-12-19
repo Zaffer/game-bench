@@ -272,6 +272,17 @@ export class Bot {
       case 'objective': { const secs = a[0] ?? 20; const stage0 = w.story.stage, zone0 = w.zone.id; let idle = 0; return this.run(secs, (i) => { b.mode = 'story'; b.think(i); }, () => { if (w.story.complete && w.zone.id === 'overworld' && !b.goal()) idle++; else idle = 0; return w.story.stage !== stage0 || w.zone.id !== zone0 || idle > 90; }); }
       case 'fight': { const secs = a[0] ?? 12; let calm = 0; b.manualGoal = { x: e.x, y: e.y, zone: w.zone.id, r: 30 }; return this.run(secs, (i) => { b.mode = 'fight'; b.think(i); }, () => { let n = 0; for (const o of w.near(e.x, e.y, 9)) if (o.k === K.Enemy && o.alive && w.hostile(e, o) && o.ai && o.ai.st !== AS.Idle && o.ai.st !== AS.Wander && o.ai.st !== AS.Hidden) n++; calm = n ? 0 : calm + 1; return calm > 40; }); }
       case 'interact': return this.run(a[0] ?? 2.5, (i) => { i.mx = i.my = 0; i.held = BTN.USE; i.pressed = e.pl!.ps === PS.Channel ? 0 : BTN.USE; }, () => false);
+      case 'fish': { // walk to the nearest fishing spot, cast, strike on the bite, reel and ease off on the runs
+        const secs = a[0] ?? 60; if (w.zone.id !== 'overworld') return Promise.resolve({ error: 'fishing spots are on the flats and by the town: see state().places.fishing' });
+        const spots = w.ents.filter((o) => o.k === K.Obj && o.def === 'fishspot').sort((p1, p2) => Math.hypot(p1.x - e.x, p1.y - e.y) - Math.hypot(p2.x - e.x, p2.y - e.y)); const wet = spots.find((o) => w.depthAt(o.x, o.y) > 0.03);
+        if (!wet) return Promise.resolve({ error: 'the tide is out: fish when it is in (state().tidePhase; wait, or rest and come back at the flood)' });
+        let fished = false, got = '', quiet = 0, cd = 0; b.manualGoal = { x: wet.x, y: wet.y, zone: 'overworld', r: 1.1 };
+        return this.run(secs, (i) => { const pl = e.pl!; const f = pl.fish as any;
+          if (pl.ps === PS.Fish && f) { fished = true; i.mx = i.my = 0; i.held = 0; i.pressed = 0; if (f.st === 'bite') i.pressed = BTN.USE; else if (f.st === 'reel' && !f.run) i.held = BTN.USE; if (f.got) got = f.got; }
+          else if (fished) { quiet++; i.mx = i.my = 0; i.held = 0; i.pressed = 0; }
+          else if (Math.hypot(e.x - wet.x, e.y - wet.y) > 1.5) { b.mode = 'goto'; b.think(i); }
+          else { i.mx = i.my = 0; i.held = 0; i.pressed = 0; if (pl.prompt === 'Fish' && cd-- <= 0) { i.pressed = BTN.USE; cd = 40; } }
+        }, () => quiet > 20).then((st: any) => ({ ...st, fishing: fished ? (got || st.player?.fish?.got || 'the line came back empty: try again') : 'did not reach the water in time' })); }
       case 'wait': this.keepUi = true; return this.run(a[0] ?? 1, (i) => { i.mx = i.my = 0; i.held = 0; i.pressed = 0; }).then((r) => { this.keepUi = false; return r; });
       case 'manage': b.manage(); return Promise.resolve(this.state());
       case 'talk': { const n = w.ents.find((o) => o.k === K.Npc && (o.def === a[0] || o.s.toLowerCase().includes(String(a[0]).toLowerCase()))); if (!n) return Promise.resolve({ error: 'no such person here' }); if (Math.hypot(n.x - e.x, n.y - e.y) > 3) return Promise.resolve({ error: 'too far — goto first', x: n.x, y: n.y }); w.story.talk(n, e); return Promise.resolve(this.state()); }
