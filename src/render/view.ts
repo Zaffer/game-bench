@@ -102,7 +102,7 @@ export class View {
         const crit = ev.b === 1, isP = ev.c === 1; const z = ev.z ?? 0.8;
         const amt = Math.round(ev.a ?? 0); const dot = ev.s === 'fire' || ev.s === 'poison';
         if (amt > 0) { // one running number per target rather than a pile of them
-          const key = (ev.id ?? 0) * 4 + (dot ? (ev.s === 'fire' ? 1 : 2) : 0); const old = this.floaters.find((f) => (f as any).key === key && f.t < (dot ? 0.5 : 0.28));
+          const key = (ev.id ?? 0) * 4 + (dot ? (ev.s === 'fire' ? 1 : 2) : 0); const old = this.floaters.find((f) => (f as any).key === key && f.t < (dot ? 0.5 : 0.55));
           if (old) { (old as any).val += amt; (old as any).crit ||= crit; old.text = String((old as any).val) + ((old as any).crit ? '!' : ''); old.t = Math.min(old.t, 0.1); if (crit) { old.scale = (old as any).val < 100 ? 1.5 : 1; old.col = isP ? C.red : C.gold; old.life = 1; } }
           else { this.float(x + (Math.random() - 0.5) * 0.7, y, dot ? z : z + 0.3 + Math.random() * 0.25 + (amt >= 100 ? 0.9 : 0), String(amt) + (crit ? '!' : ''), dot ? (ev.s === 'fire' ? C.fire : C.poison) : isP ? C.red : crit ? C.gold : C.white, crit && amt < 100 ? 1.5 : 1, dot ? 0.6 : crit ? 1.0 : 0.75); const f = this.floaters[this.floaters.length - 1] as any; if (f) { f.key = key; f.val = amt; f.crit = crit; } }
         }
@@ -475,7 +475,7 @@ export class View {
           const half = shape === 'line' ? 0.16 : Math.min(f.c, 2.6); const rad = f.b + 0.3;
           const wpx = Math.round(rad * 22.63 * 2), hpx = Math.round(rad * 22.63); const sx = Math.round(projX(x, y)) - r.camIX - (wpx >> 1), sy = Math.round(projY(x, y, 0.75)) - r.camIY - (hpx >> 1);
           const start = f.a + Math.PI / 4 - half, sweep = half * 2 * Math.min(1, k * 2.2 + 0.25);
-          r.trans.push(sx, sy, wpx, hpx, start, sweep, shape === 'line' ? 0.2 : 0.55, k, x + y + rad * 2 + 2, 0, 0, 8, f.col[0], f.col[1], f.col[2], 1 - k * 0.8, 0, 16, 0, 0);
+          r.trans.push(sx, sy, wpx, hpx, start, sweep, shape === 'line' ? 0.2 : 0.55, k, x + y + rad * 2 + 2, 0, 0, 8, f.col[0], f.col[1], f.col[2], 0.72 - k * 0.62, 0, 16, 0, 0);
           break;
         }
         case 'ring': this.ell(r.trans, 6, f.x, f.y, 0.05, f.a * (0.3 + 0.7 * Math.sqrt(k)), f.col, 1 - k, 0.12 + 0.2 * (1 - k), f.a * 1.5 + 1); break;
