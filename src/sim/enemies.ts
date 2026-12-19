@@ -4,6 +4,7 @@ import type { World, Hit } from './world';
 import { clamp, angDiff, TAU, turnToward, dist } from './util';
 import { spawnProj, spawnArea, dropLoot } from './objs';
 import { rollItem } from './items';
+import { POI } from './map';
 
 export interface Atk { range: number; wind: number; act: number; rec: number; cd: number; dmg: number; shape: 'arc' | 'circle' | 'line'; width: number; lunge: number; reach?: number; anim?: string; kb?: number; heavy?: boolean; sfx?: string; unblockable?: boolean; shock?: number; poison?: number; track?: number }
 export interface EnemyDef {
@@ -249,7 +250,15 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
   }
   acquire(w, e, def, dt);
   const walk = def.walkAnim ?? 'move';
-  if (ai.st === AS.Idle || ai.st === AS.Wander) { if (o.idle && o.idle(w, e, dt)) return; wander(w, e, def, dt); return; }
+  if (ai.st === AS.Idle || ai.st === AS.Wander) {
+    // the Bloom follows light: when the lighthouse beam passes over an idle Wearer it stops, and turns to look
+    if (def.lightDrawn && w.zone.id === 'overworld' && w.flags.ending !== 3 && w.isNight()) {
+      const lx = POI.candle[0], ly = POI.candle[1]; const dx = e.x - lx, dy = e.y - ly;
+      if ((w.tick + e.id) % 6 === 0 && dx * dx + dy * dy < 110 * 110 && Math.abs(angDiff(Math.atan2(dy, dx), w.beamAngle())) < 0.11) { e.data.beamT = w.time + 2.4; if (!w.story.hints.scene_stare && w.nearestPlayer(e.x, e.y, 11)) w.story.say('stare', [['you', 'When the beam passes over them, they stop. Every one. They turn and look at it.'], ['you', 'Thirty years of that lamp. It is all they know how to want.']]); }
+      if (e.data.beamT > w.time) { e.vx = e.vy = 0; e.anim = 'idle'; e.animT += dt * 0.5; e.frame = -1; e.face = turnToward(e.face, Math.atan2(-dy, -dx), 3 * dt); return; }
+    }
+    if (o.idle && o.idle(w, e, dt)) return; wander(w, e, def, dt); return;
+  }
   if (ai.st === AS.Suspect) {
     e.anim = 'idle'; e.animT += dt; e.frame = -1; e.face = turnToward(e.face, Math.atan2(ai.seenY - e.y, ai.seenX - e.x), 5 * dt);
     if (ai.stT > 1.2 && ai.alert < 0.25) setSt(e, AS.Idle);

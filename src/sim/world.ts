@@ -48,6 +48,8 @@ export class World {
   tide = TIDE_LOW; tideHold: number | null = null; timeFrozen = false;
   /** weather, 0..1 each (smoothed). Rain soaks everything outdoors (wet: shock bites harder, fire gutters); fog shortens every eye's reach. */
   rain = 0; fog = 0; seed = 977;
+  /** Where the lighthouse beam points (world angle from the Candle). The false light lingers over the Teeth; the true one turns steadily. */
+  beamAngle(): number { const a = this.time * 0.42; return (this.flags.ending === 1 ? a : a + Math.sin(a - 0.3) * 0.75) - Math.PI / 4; }
   /** What the sky wants to do right now: decided per day from the world seed, so every crew member sees the same weather. */
   weatherTarget(): [number, number] {
     const f = this.flags; if (this.story.stage === 'wake' || this.story.stage === 'strand' || this.story.stage === 'surge' || this.story.stage === 'title' || (f.long_ebb && !f.ending)) return [0, 0];
