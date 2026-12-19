@@ -123,7 +123,7 @@ Ranked problems → status (23:40):
 3. Passive enemies / next room idle — PARTLY (third token; Deeps sight ×1.6)
 4. Any menu freezes couch co-op — FIXED 23:05 (side panels, world runs; system menus still pause)
 5. Agent stall in the Deeps — FIXED (objective walks to remaining enemies, takes the chest, descends twice, climbs out)
-6. No wall-sliding — NOT REPRODUCED (collision already slides; the judge noted it may have been a concave pocket in the hull footprint)
+6. No wall-sliding — FIXED 23:45: reproduced as concave pockets in hull footprints (14 of 36 fixed-direction walks around the opening wreck went nowhere); a corner assist now slips the player along the one free side (8 of 36 remain, all straight pushes into a flat hull side)
 7. Level-up prompts stack/interrupt — FIXED (never with the card table or epilogue up, never with an enemy within 15 units; side panel in co-op)
 8. Huge damage numbers — FIXED (crit scale 2 → 1.5)
 9. Thin ending payoff — exists since 21:55 (morning-after scene) but agent mode skips scenes; now also an extra epilogue line from the ship event

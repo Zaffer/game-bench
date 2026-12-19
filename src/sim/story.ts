@@ -578,7 +578,12 @@ export class Story {
   /** What the ebb leaves on the flats each day: things to dig up, bottles, nameboards, something caught in a net. */
   spawnFinds() {
     const w = this.w, z = w.zone; if (z.id !== 'overworld') return;
-    for (const o of w.ents) if (o.k === K.Obj && o.data?.find) o.remove = true;
+    for (const o of w.ents) if (o.k === K.Obj && (o.data?.find || o.data?.petrelWreck)) o.remove = true;
+    // if the Petrel struck, what is left of her lies under the Teeth, and the sand around her gives up her cargo for days
+    if (w.flags.sail === 3 && w.day > (w.flags.sail_day ?? 0)) {
+      spawnObj(w, 'wreckage', 129.6, 14.6, { model: 'hull_mid1', r: 0.2, data: { petrelWreck: 1 } }); spawnObj(w, 'wreckage', 126.4, 16.6, { model: 'mast_fallen', r: 0.2, data: { petrelWreck: 1 } });
+      const pr = new RNG(77 + w.day); let made = 0; for (let k = 0; k < 40 && made < 4; k++) { const x = 129 + pr.range(-6, 6), y = 17 + pr.range(-3, 5); if (z.free(x, y, 0.9) && z.eAt(x, y) > 0.1 && !this.taken.has('petrel' + made)) { spawnObj(w, 'find', x, y, { model: 'dig_spot', use: 'dig', hold: 0.7, r: 0.55, tag: 'petrel' + made, data: { find: 1, fm: 'dig_spot' } }); made++; } }
+    }
     const rng = new RNG(9100 + w.day * 131); const pts: [number, number][] = []; const town = z.markers.town ?? z.markers.beacon0;
     const kinds: string[] = []; for (let i = 0; i < 40; i++) kinds.push(i % 10 === 3 && (w.flags.boards ?? 0) < SHIPS.length ? 'board' : i % 13 === 6 ? 'bottle' : i % 13 === 11 ? 'net' : 'dig');
     kinds.forEach((kind, i) => {
