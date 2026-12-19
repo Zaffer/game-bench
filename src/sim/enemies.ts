@@ -644,6 +644,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
       e.stagT = def.stag * (h.flip && def.armorFront ? 1.5 : 1); ai.t2 = h.flip && e.def === 'scuttler' ? 1 : 0; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0;
       w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y);
     } else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored && !(e.data.steel > w.time)) { releaseToken(w, e, def); setSt(e, AS.Chase); ai.stT = -0.25; ai.atkCd = 0.5; e.data.steel = w.time + 4; /* knocked off its swing once; it grits and the next one comes through, so mashing alone gets you hit */ }
+    else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored && e.data.steel > w.time && !(e.data.gritFx > w.time)) { e.data.gritFx = w.time + 0.5; w.emit({ t: 'clank', x: e.x, y: e.y }); w.emit({ t: 'bark', id: e.id, s: '!', x: e.x, y: e.y }); } // it took the blow and kept swinging: a spark and a start, so the player reads why
   } else if (ai.boss && pd > 0 && !stag) {
     e.poise -= pd;
     if (e.poise <= 0) { e.stagT = def.stag; e.poise = e.maxPoise; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0; w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }

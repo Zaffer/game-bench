@@ -133,7 +133,7 @@ class Game implements GameApi {
     if (!this.locals.length && (loaded || w.story.stage !== 'wake')) { const mk = z.markers[w.story.respawnAt] ?? z.markers.beacon0; x = mk.x; y = mk.y; }
     const ent = w.addPlayer(slot, ch, x, y);
     const l: Local = { dev, ent, slot }; this.locals.push(l); this.locals.sort((a, b) => a.slot - b.slot);
-    if (this.locals.length > 1) { this.ui.toast(`<span class="gold">${ch.name}</span> washes ashore`); audio.play('revive'); this.resize(); if (!this.ui.hintsSeen.coop) { this.ui.hintsSeen.coop = 1; this.ui.hint('Crew tip: when one of you staggers a foe <span class="gold">(yellow)</span> and another strikes it, that is a <span class="gold">TANDEM</span> — extra damage, and you both get your wind back.'); } }
+    if (this.locals.length > 1) { this.ui.toast(`<span class="gold">${ch.name}</span> washes ashore`); audio.play('revive'); this.resize(); if (!this.ui.hintsSeen.coop) { this.ui.hintsSeen.coop = 1; this.ui.hint('Crew tip: when one of you staggers a foe <span class="gold">(yellow)</span> and another strikes it, that is a <span class="gold">TANDEM</span> — extra damage, and you both get your wind back.'); } if (!this.ui.hintsSeen.bout && this.world.flags.surge1) { this.ui.hintsSeen.bout = 1; this.ui.hint('Arguments in the crew? <span class="gold">The Ring</span>, on the sand west of town, takes crew bouts: fight each other, first to fall loses, no hard feelings.'); } }
     this.net.onLocalJoin(l);
     return l;
   }
