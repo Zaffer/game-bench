@@ -207,7 +207,8 @@ class Game implements GameApi {
         if (lead) { const le = lead.ent, down = le.pl!.ps === PS.Down; const hd = l.dev as any; const say = (s: string, cd = 14) => { if ((hd.sayT ?? 0) > w.time) return; hd.sayT = w.time + cd; w.emit({ t: 'bark', id: l.ent.id, s, x: l.ent.x, y: l.ent.y }); };
           if (down && !hd.wasDown) say('Skipper is down!', 2); if (!down && hd.wasDown && le.alive) say('Up you get.', 2); hd.wasDown = down;
           if (l.ent.hp < l.ent.maxHp * 0.3 && l.ent.pl!.ps !== PS.Down && !hd.hurtSaid) { hd.hurtSaid = 1; say('I am bleeding, skipper.', 6); } else if (l.ent.hp > l.ent.maxHp * 0.6) hd.hurtSaid = 0;
-          br.mode = 'fight'; br.skill = 0.5; br.companion = le; br.duelTgt = w.flags.duel ? le : null; br.manualGoal = down ? { x: le.x, y: le.y, zone: w.zone.id, r: 0.9, use: true } : { x: le.x - 1.5, y: le.y + 1.1, zone: w.zone.id, r: 2.4 }; }
+          br.mode = 'fight'; br.skill = 0.5; br.companion = le; br.duelTgt = w.flags.duel ? le : null; const mine = down ? undefined : w.ents.find((o) => o.k === K.Drop && o.alive && o.owner === l.slot + 1 && Math.hypot(o.x - le.x, o.y - le.y) < 13); // its own share of a chest: it walks over and takes it
+          br.manualGoal = down ? { x: le.x, y: le.y, zone: w.zone.id, r: 0.9, use: true } : mine ? { x: mine.x, y: mine.y, zone: w.zone.id, r: 0.15 } : { x: le.x - 1.5, y: le.y + 1.1, zone: w.zone.id, r: 2.4 }; }
         br.think(i); }
       { const own = this.ui.menuFor(l.slot); if (holdAll || (own && own.name !== 'fish')) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; } }
       if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
