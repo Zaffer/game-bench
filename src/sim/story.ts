@@ -436,7 +436,7 @@ export class Story {
       }
       case 'bottle': {
         this.taken.add(o.s); o.remove = true; w.sfx('pickup', o.x, o.y); const n = f.letters ?? 0;
-        if (n < LETTERS.length) { f.letters = n + 1; const L = LETTERS[n]; this.note('letter' + n, 'Bottle: ' + L[0], L[1], true); w.giveXp(15, o.x, o.y); w.sfx('story_sting', o.x, o.y, 0.5); this.say('letter', [[L[0], L[1]]], undefined, true); }
+        if (n < LETTERS.length) { f.letters = n + 1; const L = LETTERS[n]; this.note('letter' + n, 'Bottle: ' + L[0], L[1], true); w.giveXp(15, o.x, o.y); w.sfx('story_sting', o.x, o.y, 0.5); this.say('letter' + n, [[L[0], L[1]]], undefined, true); }
         else { dropLoot(w, 'brass', o.x, o.y, 15); w.emit({ t: 'toast', s: 'Empty. The glass will sell.', slot: pl.slot }); }
         break;
       }
@@ -695,6 +695,13 @@ export class Story {
     const ow = w.getZone('overworld'); const nb = ow.propByTag('nameboards'); if (ending === 1 && nb) ow.removeProp(nb);
     w.setZone('overworld', ow.markers.town.x, ow.markers.town.y); this.respawnAt = 'beacon0';
     this.onDawn();
+    // the town, the morning after: one short scene at the gate before the tide is yours
+    const AFTER: Record<number, [string, string][]> = {
+      1: [['hale', 'Thirty winters I kept them fed. You have made us honest. Honest is hungry.'], ['pip', 'A ship went by last night with all its lamps lit. Nobody rowed out.'], ['you', 'Then be hungry. Nobody else drowns for it.']],
+      2: [['hale', 'Your share, as agreed. Count it if you like.'], ['hale', 'You understand us now. I think that is worse for you than hating us.'], ['you', 'The wall has room for more names. One of them was nearly mine.']],
+      3: [['pip', 'It is so dark now. The strays sleep better.'], ['hale', 'No light, no wrecks, no Bloom. You ended this town and saved it in one throw.'], ['you', 'The sea keeps what it is given. Let it keep this.']],
+    };
+    this.after(1.6, () => this.say('after', AFTER[ending]));
     w.emit({ t: 'complete', a: ending }); w.emit({ t: 'save' });
   }
 
