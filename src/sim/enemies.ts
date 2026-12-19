@@ -220,7 +220,7 @@ function strike(w: World, e: Ent, def: EnemyDef, a: Atk, dirX: number, dirY: num
     else ok = Math.hypot(t.x - cx, t.y - cy) <= a.width + t.r;
     if (!ok) continue;
     ai.hitIds.push(t.id);
-    const h: Hit = { dmg: a.dmg * lvlMul * ([0.78, 1, 1.15][w.flags.diff ?? 1] ?? 1) * (ai.boss ? 1 : 1.18) * (ai.elite ? 1.3 : 1) * (ai.t3 > 0 ? 1.2 : 1) * (t.k === K.Enemy ? 2.5 : 1), kb: a.kb ?? 4, dx: dirX, dy: dirY, kind: a.shape === 'circle' ? 'slam' : 'melee', heavy: a.heavy, unblockable: a.unblockable, poise: 30 };
+    const h: Hit = { dmg: a.dmg * lvlMul * ([0.78, 1, 1.15][w.flags.diff ?? 1] ?? 1) * (ai.boss ? 1 : 1.18) * (e.data.steel > w.time && !ai.boss ? 1.2 : 1) * (ai.elite ? 1.3 : 1) * (ai.t3 > 0 ? 1.2 : 1) * (t.k === K.Enemy ? 2.5 : 1), kb: a.kb ?? 4, dx: dirX, dy: dirY, kind: a.shape === 'circle' ? 'slam' : 'melee', heavy: a.heavy, unblockable: a.unblockable, poise: 30 };
     if (a.shock && (t.wet > 0 || a.shock > 1)) h.shock = 1;
     if (a.poison) h.poison = a.poison;
     if (w.damage(e, t, h) > 0 && e.s === 'leeching') { e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.12); w.emit({ t: 'heal', x: e.x, y: e.y, a: 0, id: e.id }); }
@@ -643,7 +643,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   // poise
   let pd = (h.poise ?? 0) * (armored && !h.heavy ? 0.4 : 1);
   // two of the crew on one foe: blows landed close together shake it far harder (and soon open a TANDEM)
-  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 0.7) { pd *= 1.8; if (!((w.flags.togT ?? 0) > w.time)) { w.flags.togT = w.time + 4; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
+  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 1.1) { pd *= 1.8; if (!((w.flags.togT ?? 0) > w.time)) { w.flags.togT = w.time + 4; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
   if (!stag && pd > 0 && !ai.boss) {
     e.poise -= pd;
     if (e.poise <= 0 || (h.flip && def.armorFront)) {

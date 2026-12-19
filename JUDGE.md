@@ -220,3 +220,21 @@ Ranked problems → status (03:05):
 14. Every rack weapon named "Heavy …" — FIXED ("Tally's …")
 15. Weapon balance uneven — left
 Bugs: #chapter-complete documented as present only while the epilogue shows.
+
+## Round 10 — opus, snapshot 02:56 Dec 19 build (scratchpad/judge10/REPORT.md) — **67.7 / 100**
+Scores: feel 7, combat 6, AI 6, progression 6, story 7, visuals 8, audio 5 (unheard), co-op 6, side 7, platform 8, stability 8. Judge model's rounds: 65.4, 67.5, 67.8, 71.5, 66.5, 70.1, 67.7 (mean 68.1).
+Ranked problems → status (03:45):
+1–2. Mashing vs rolling in its lab; counter rarely earned (it rolled at 3–6 m, outside the 4.2 m rule) — FIXED: rule widened to 6.5 m, the roll returns 14 stamina, COUNTER is now a double-damage critical with triple stagger, a steeled enemy hits 20 % harder. tools/test/mash.ts: masher dies 10/12 vs big packs, roller wins 12/12.
+3. Leads short — left
+4. Opening rushed by the tide — FIXED a little: 50 s more ebb after the first cairn; lone-crab opening already in
+5. Town marker pointed at the cook pot, not the wall of names — FIXED (marker and wording)
+6. Reeve duel hidden behind town buildings — left (buildings already reveal a player behind them)
+7. UI layers collide — FIXED: hints hidden while a dialogue strip shows; objectives hidden under modal panels
+8. Reeve a sponge for human play — FIXED again: ×3.2 → ×2.6
+9. Weapon balance (anchor best, gun worst) — left
+10. Deeps unreachable via the API — not reproduced at ebb (goto arrives, prompt shows, interact enters); goto now says why it stopped (tide in) and the entrance note says to go at the ebb
+11. TOGETHER/TANDEM not seen — window widened to 1.1 s
+12. Camera does not zoom out — it was at its widest step
+13. Reload at the choice put you outside with the tide turning — FIXED: you come to in the Trench
+14. Boot splash over the title — FIXED (fades in 0.22 s, removed at 0.26 s)
+15. "Feed the beacon" at the town gate — FIXED (only beacons out on the flats)

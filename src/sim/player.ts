@@ -108,7 +108,7 @@ function meleeHit(w: World, e: Ent, m: Move) {
       if (st.flags.breaker && t.stagT > 0) dmg *= 1.25;
     }
     if (pl.riposteT > 0) { crit = true; dmg *= 1.5; pl.riposteT = 0; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5 }); }
-    else if (pl.buffs.counter > 0) { dmg *= 1.6; counter = true; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5, s: 'COUNTER!' }); }
+    else if (pl.buffs.counter > 0) { dmg *= 2; crit = true; counter = true; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5, s: 'COUNTER!' }); }
     if (pl.buffs.slip > 0) { dmg *= 1.5; pl.buffs.slip = 0; }
     if (pl.buffs.ink > 0) { dmg *= 1.6; crit = true; pl.buffs.ink = 0; }
     const finisher = !pl.heavyHeld && pl.combo === WEAPONS[pl.char.gear.weapon.wc!].light.length - 1;
@@ -164,7 +164,7 @@ function startDodge(w: World, e: Ent) {
   if (l < 0.2) { dx = -Math.cos(e.face); dy = -Math.sin(e.face); } else { dx /= l; dy /= l; }
   pl.atkDirX = dx; pl.atkDirY = dy; if (l >= 0.2) e.face = Math.atan2(dy, dx);
   setPS(e, PS.Dodge); pl.move = null; pl.hitIds.length = 0;
-  if (!pl.buffs.pdCd) for (const o of w.near(e.x, e.y, 4.2)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.6; e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
+  if (!pl.buffs.pdCd) for (const o of w.near(e.x, e.y, 6.5)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.8; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 14); e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
   e.invuln = Math.max(e.invuln, 0.25 * st.iframes);
   w.sfx('dodge', e.x, e.y); w.emit({ t: 'dust', x: e.x, y: e.y, a: 4 });
   if (st.flags.ghost) spawnArea(w, 'decoy', e.x, e.y, 0.6, 1.6, e);

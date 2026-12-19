@@ -63,7 +63,7 @@ class Game implements GameApi {
     addEventListener('beforeunload', () => this.saveNow());
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     this.toTitle();
-    bar.style.width = '100%'; msg.textContent = ''; const boot = document.getElementById('boot')!; boot.style.opacity = '0'; setTimeout(() => boot.remove(), 600);
+    bar.style.width = '100%'; msg.textContent = ''; const boot = document.getElementById('boot')!; boot.style.opacity = '0'; boot.style.pointerEvents = 'none'; setTimeout(() => boot.remove(), 260);
     // installable app: keep the browser's offer so the title menu can show it
     addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); (window as any).__wlInstall = e; if (this.ui.titleOpen) this.ui.showTitle(); }); addEventListener('appinstalled', () => { (window as any).__wlInstall = null; if (this.ui.titleOpen) this.ui.showTitle(); });
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
@@ -114,6 +114,7 @@ class Game implements GameApi {
     this.ui.hintsSeen = (d as any).hs ?? {};
     this.world.zones.delete('overworld'); this.world.setZone('overworld');
     this.startPlay(true);
+    if (this.world.story.stage === 'choice') this.world.setZone('trench', 30, 27); // saved at the choice: you come to where you stood, with the lamp, not out on the flats with the tide turning
     if (this.world.story.complete) { this.storyAnnounced = true; document.title = 'WRECKLIGHT — CHAPTER ONE COMPLETE'; document.body.setAttribute('data-story-complete', '1'); if ((window as any).wrecklight) (window as any).wrecklight.storyComplete = true; }
     { const hpf = (d as any).hpf; if (typeof hpf === 'number' && hpf < 1) for (const l of this.locals) l.ent.hp = Math.max(1, Math.round(l.ent.maxHp * Math.max(0.3, hpf))); }
     { const ps = (d as any).pos; const w = this.world; if (Array.isArray(ps) && w.zone.free(ps[0], ps[1], 0.5) && w.depthAt(ps[0], ps[1]) <= 0.05) for (const l of this.locals) { l.ent.x = l.ent.px = ps[0] + l.slot * 0.6; l.ent.y = l.ent.py = ps[1]; } this.view.camInit = false; this.ui.knackHold = 8; }

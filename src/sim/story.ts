@@ -82,7 +82,7 @@ export class Story {
       case 'wake': add('Search the wreck. Someone is alive by the bow.', ow.cook.x, ow.cook.y); break;
       case 'strand': if (!this.beacons.beacon1) add('Head west toward the bell. Light the cairn on the way.', ow.beacon1.x, ow.beacon1.y); else add('The tide is turning. Reach Lowmark.', ow.gate.x + 3, ow.gate.y); break;
       case 'surge': add('Hold the gate lantern.', ow.lantern.x + 6, ow.lantern.y); break;
-      case 'town': add('Visit the tavern in Lowmark.', ow.tavern.x, ow.tavern.y + 1.5); break;
+      case 'town': add('Look at the wall of names by the tavern in Lowmark.', 31.4, 118.1); break;
       case 'leads':
         if (this.leads() >= 3 && !f.long_ebb) add('Rest. Something is coming with the next tide.', ow.bed.x, ow.bed.y);
         if (!f.lead_candle) { if (this.w.zone.id === 'cave') add('Climb through the sea-cave.', 30, 6, 'cave'); else if (this.w.zone.id === 'lighthouse') add('Read the keeper\'s ledger.', 8, 5, 'lighthouse'); else add('"The light moved." The Candle, north. A sea-cave at low tide.', POI.cave[0] + 4, POI.cave[1] - 8); }
@@ -257,7 +257,7 @@ export class Story {
       case 'bottle': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Uncork the bottle';
       case 'board': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Read the nameboard';
       case 'net': return this.w.depthAt(o.x, o.y) > 0.08 ? '' : 'Cut it free';
-      case 'beacon': return this.beacons[o.s] ? (f.sail === 1 ? 'Feed the beacon: warn the ship' : '') : 'Light the beacon';
+      case 'beacon': return this.beacons[o.s] ? (f.sail === 1 && Math.hypot(o.x - POI.town[0], o.y - POI.town[1]) > 26 ? 'Feed the beacon: warn the ship' : '') : 'Light the beacon';
       case 'rest': return this.beacons[o.s] ? 'Rest until the ebb' : '';
       case 'chest': return 'Open';
       case 'haul': return c.haul.length < p.pl!.stats.haulMax ? 'Shoulder the crate' : 'Hands full';
@@ -379,7 +379,7 @@ export class Story {
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
           this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.'], ['reeve', 'Thirty winters I have carried what she decides. One more is no weight.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
-            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 3.2); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id; if (f.bossck_reeve) { e.hp = Math.round(e.maxHp * 0.5); e.data.gate = 1; e.data.fury = 1; }
+            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 2.6); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id; if (f.bossck_reeve) { e.hp = Math.round(e.maxHp * 0.5); e.data.gate = 1; e.data.fury = 1; }
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y); this.beat(e, 1.8);
           });
         }
@@ -412,14 +412,14 @@ export class Story {
     const ui = (s: string) => w.emit({ t: 'ui', s, slot: pl.slot, id: o.id });
     switch (o.data.use) {
       case 'beacon': {
-        if (this.beacons[o.s] && f.sail === 1) { this.sailWarn(o); break; }
+        if (this.beacons[o.s] && f.sail === 1 && Math.hypot(o.x - POI.town[0], o.y - POI.town[1]) > 26) { this.sailWarn(o); break; }
         if (this.beacons[o.s]) break;
         this.beacons[o.s] = 1; const pr = z.propByTag(o.s); if (pr) z.swapProp(pr, 'beacon_on'); o.data.hold = 0;
         this.respawnAt = o.s; w.sfx('beacon_light', o.x, o.y); w.emit({ t: 'beacon', x: o.x, y: o.y, s: o.s }); w.giveXp(40, o.x, o.y);
         for (const q of w.players) { q.hp = q.maxHp; q.pl!.flask = q.pl!.stats.flaskMax; }
         const n = Object.keys(this.beacons).length - 1;
         w.emit({ t: 'banner', s: 'BEACON LIT', s2: 'The ferryman can find you here.' });
-        if (this.stage === 'strand' && o.s === 'beacon1') { w.timeFrozen = false; w.dayT = 0.47 * DAY_LEN; }
+        if (this.stage === 'strand' && o.s === 'beacon1') { w.timeFrozen = false; w.dayT = 0.445 * DAY_LEN; }
         if (n >= 4 && !c.skills.includes('conch')) this.learn(p, 'conch');
         w.emit({ t: 'save' });
         break;
