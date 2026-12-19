@@ -154,7 +154,7 @@ export class World {
     if ((a.team === TEAM.BIRD && b.team === TEAM.BLOOM) || (a.team === TEAM.BLOOM && b.team === TEAM.BIRD)) return false;
     return true;
   }
-  depthAt(x: number, y: number) { return this.zone.interior ? 0 : Math.max(0, this.tide - this.zone.eAt(x, y)); }
+  depthAt(x: number, y: number) { return this.zone.interior ? (this.zone.sea < -5 ? 0 : Math.max(0, this.zone.sea - this.zone.eAt(x, y))) : Math.max(0, this.tide - this.zone.eAt(x, y)); }
   /** line of walk/sight on the collision grid. lowOk: low obstacles don't block */
   los(ax: number, ay: number, bx: number, by: number, lowOk = true) {
     const d = Math.hypot(bx - ax, by - ay); const n = Math.ceil(d * 2.2);

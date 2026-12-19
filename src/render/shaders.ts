@@ -141,7 +141,7 @@ void main(){
       if(wd > 0.5) col = mix(col, tc(t, 4) * (s == 0 ? 0.8 : s == 2 ? 1.12 : 1.0), 0.85 * wetK + 0.15);
     }
   }
-  if(uInterior < 0.5){
+  if(uInterior < 0.5 || (uTide > -5.0 && t != 0)){
     float wave = sin(uTime * 0.9 + w.x * 0.8 + w.y * 0.5) * 0.012 + sin(uTime * 0.37 + w.y * 1.3) * 0.008;
     float d = uTide + wave - e;
     if(t == 0) d = max(d, 1.0);

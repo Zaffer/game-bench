@@ -306,7 +306,7 @@ export class View {
       if (fg > 0.01) { const g = 0.5 + 0.25 * day; amb = [amb[0] + (g - amb[0]) * 0.35 * fg, amb[1] + (g - amb[1]) * 0.35 * fg, amb[2] + (g + 0.05 - amb[2]) * 0.35 * fg]; this.drawFog(fg, day); }
     }
     let anyDown = local.length > 0 && local.every((p) => p.pl!.ps === PS.Down || p.pl!.ps === PS.Washed);
-    const env: Env = { time: this.time, tide: this.introScene ? 0.92 : w.tide, ambient: amb, interior: z.interior, flash: this.flash, flashCol: this.flashCol, sat: anyDown ? 0.25 : 1, vignette: 1 + this.hurtVig * 3 + (z.interior ? 0.8 : dark * 0.6) };
+    const env: Env = { time: this.time, tide: this.introScene ? 0.92 : z.interior ? z.sea : w.tide, ambient: amb, interior: z.interior, flash: this.flash, flashCol: this.flashCol, sat: anyDown ? 0.25 : 1, vignette: 1 + this.hurtVig * 3 + (z.interior ? 0.8 : dark * 0.6) };
     r.end(env);
   }
 

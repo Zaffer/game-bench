@@ -19,6 +19,21 @@ function room(z: Zone, x0: number, y0: number, x1: number, y1: number, floor: nu
   for (let x = x0; x <= x1; x++) if (z.tAt(x, y0 - 1) === T.VOID) z.addProp(wx, x + 0.5, y0 + 0.02, { solid: false });
   for (let y = y0; y <= y1; y++) if (z.tAt(x0 - 1, y) === T.VOID) z.addProp(wy, x0 + 0.02, y + 0.5, { solid: false });
 }
+/** Walls take the height of the floor beside them, so water depth does not dip at the edge of a room. */
+function levelVoid(z: Zone) {
+  const known = new Uint8Array(z.w * z.h); for (let i = 0; i < known.length; i++) known[i] = z.type[i] !== T.VOID ? 1 : 0;
+  for (let pass = 0; pass < 2; pass++) {
+    const src = z.elev.slice(), k0 = known.slice();
+    for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) {
+      const i = y * z.w + x; if (k0[i]) continue; let m = -1;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const nx = x + ox, ny = y + oy; if (z.inb(nx, ny) && k0[ny * z.w + nx]) m = Math.max(m, src[ny * z.w + nx]); }
+      if (m > 0) { z.elev[i] = m; known[i] = 1; }
+    }
+  }
+}
+const setE = (z: Zone, x0: number, y0: number, x1: number, y1: number, e: number) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (z.inb(x, y) && z.type[y * z.w + x] !== T.VOID) z.elev[y * z.w + x] = e; };
+/** A low basin in a cave floor: dry when the swell draws out, deep when it comes in. */
+const sump = (z: Zone, cx: number, cy: number, r: number, depth: number) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { if (!z.inb(x, y) || z.type[y * z.w + x] === T.VOID) continue; const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r; if (d >= 1) continue; const k = d < 0.5 ? 1 : 1 - (d - 0.5) / 0.5; const i = y * z.w + x; z.elev[i] = Math.min(z.elev[i], 2 - depth * k); } };
 const S = (z: Zone, x: number, y: number, table: string, n = 1, rad = 0, tag?: string) => z.spawns.push({ x, y, table, n, rad, tag });
 
 function genStern(): Zone {
@@ -48,10 +63,12 @@ function genStern(): Zone {
   S(z, 7, 13, 'angler,jelly,jelly,jelly', 4, 2.5, 'st3');
   S(z, 36, 13, 'w_deck,w_brute,w_lamp,w_deck,w_harp', 5, 3.5, 'st4');
   S(z, 34, 28, 'w_harp,w_harp,jelly', 3, 2, 'st5');
+  // deck heights: lowest by the breach in the entry hold, highest in the cabin — when the hull lets go, the way out fills first
+  for (const [a, b, c, d2, e] of [[3, 23, 11, 31, 2.0], [12, 26, 14, 27, 2.04], [15, 21, 27, 32, 2.1], [20, 17, 22, 20, 2.2], [15, 10, 26, 16, 2.3], [12, 12, 14, 13, 2.2], [3, 8, 11, 18, 2.0], [27, 12, 29, 13, 2.35], [30, 8, 42, 18, 2.4], [36, 5, 38, 7, 2.4], [32, 19, 34, 24, 2.3], [30, 25, 38, 31, 2.2], [43, 12, 45, 13, 2.45], [46, 5, 57, 19, 2.5]]) setE(z, a, b, c, d2, e);
   S(z, 52, 12, 'boss:captain', 1, 0, 'captain');
   S(z, 5, 9.5, 'obj:chest:chest:chest', 1, 0, 'chest_stern'); S(z, 36.5, 30, 'obj:chest:chest:chest', 1, 0, 'chest_stern2'); S(z, 55.5, 7, 'obj:read:table:read', 1, 0, 'log');
   for (const [x, y] of [[7, 30.4], [19, 31], [25.5, 28], [22, 11.2], [23, 15.5], [9, 16.5], [32, 12], [40, 14], [35, 16.5], [33, 21], [33.5, 22.5], [32.5, 23.5], [48, 10], [50, 17]]) S(z, x, y, rng.chance(0.45) ? 'obj:barrel_oil:barrel_oil:' : 'obj:box:crate2:', 1, 0);
-  sealAndDress(z, null, rng);
+  sealAndDress(z, null, rng); levelVoid(z);
   return z;
 }
 
@@ -68,7 +85,10 @@ function genCave(): Zone {
   S(z, 14, 30, 'scuttler,scuttler,urchin', 3, 2, 'cv1'); S(z, 20.5, 30.5, 'angler', 1, 0, 'cv2'); S(z, 24, 21, 'boss:oldglim', 1, 0, 'oldglim');
   S(z, 12, 13, 'spitter,spitter,scuttler', 3, 2.2, 'cv3'); S(z, 25, 8, 'angler,jelly,jelly', 3, 1.5, 'cv4'); S(z, 36, 21, 'jelly,jelly,eel', 3, 2, 'cv5');
   S(z, 36.5, 22.5, 'obj:chest:chest:chest', 1, 0, 'chest_cave');
-  sealAndDress(z, ['rock_m1', 'rock_m2', 'rock_m3', 'rock_l1', 'rock_s1'], rng);
+  // the cave breathes with the swell: three sumps fill and drain (see Story.update); eels wait in them
+  sump(z, 12.5, 31.5, 3.0, 0.82); sump(z, 14.5, 15, 2.8, 0.82); sump(z, 21.5, 8.5, 2.8, 0.82); sump(z, 34.5, 17.5, 2.6, 0.82);
+  S(z, 12.5, 31.5, 'eel', 1, 0, 'sump1'); S(z, 14.5, 15, 'eel,eel', 2, 0.8, 'sump2'); S(z, 21.5, 8.5, 'eel', 1, 0, 'sump3');
+  sealAndDress(z, ['rock_m1', 'rock_m2', 'rock_m3', 'rock_l1', 'rock_s1'], rng); levelVoid(z);
   for (let i = 0; i < 60; i++) { const x = rng.range(3, 41), y = rng.range(3, 41); if (z.tAt(x, y) !== T.VOID && z.free(x, y, 0.9)) z.addProp(rng.pick(['glowcap1', 'glowcap2', 'glowcap1', 'coral_d', 'anemone_d1', 'bones1', 'shell2']), x, y); }
   return z;
 }
@@ -93,11 +113,12 @@ function genTrench(): Zone {
   z.blob(30, 22, 17, T.SILT, 2, 77, 0.2);
   for (let i = 0; i <= 24; i++) z.blob(30 + Math.sin(i * 0.5) * 2.2, 36 + i * 0.8, 3.4, T.SILT, 2, 800 + i, 0.3);
   for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) if (z.type[y * 60 + x] === T.SILT && fbm(x / 5, y / 5, 3) > 0.62) z.type[y * 60 + x] = T.ROCK;
+  for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) if (z.type[y * 60 + x] !== T.VOID) z.elev[y * 60 + x] = 2 + (fbm(x / 6, y / 6, 41) - 0.5) * 0.5 + Math.max(0, 1 - Math.hypot(x - 30, y - 14) / 9) * 0.25; // the sea comes back into the low places first; the maw sits on a rise
   z.exits.push({ x: 30, y: 54.5, r: 1.8, to: 'overworld', tx: 232, ty: 133, label: 'Climb back to the flats', need: 'boss_dead' });
   S(z, 30, 11, 'boss:undertow', 1, 0, 'undertow');
   S(z, 21, 26, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotA'); S(z, 39, 26, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotB'); S(z, 30, 31, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotC');
   S(z, 30.5, 49, 'w_deck,w_deck,jelly,jelly', 4, 2.2, 'tr1'); S(z, 30, 43.5, 'w_harp,w_harp,w_deck,angler', 4, 2.2, 'tr2'); S(z, 30, 38, 'w_brute,w_lamp,w_deck,jelly,jelly', 5, 2.4, 'tr3');
-  sealAndDress(z, ['rock_l1', 'rock_l2', 'rock_m1', 'rock_m2', 'stack1'], rng);
+  sealAndDress(z, ['rock_l1', 'rock_l2', 'rock_m1', 'rock_m2', 'stack1'], rng); levelVoid(z);
   for (let i = 0; i < 70; i++) { const x = rng.range(8, 52), y = rng.range(4, 56); if (z.tAt(x, y) !== T.VOID && z.free(x, y, 1.2) && Math.hypot(x - 30, y - 12) > 6 && Math.hypot(x - 30, y - 26) > 9) z.addProp(rng.pick(['vent', 'bones1', 'bones2', 'bloom_pod1', 'bloom_pod2', 'glowcap1', 'divesuit', 'ribs1']), x, y); }
   return z;
 }

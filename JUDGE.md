@@ -67,3 +67,23 @@ Open: Old Glim sprite size; stern arena void; farming/cooking depth.
 ### QA round 2 (scratchpad/qa2, on the ≈18:57 build) → fixed 19:53–20:00
 Blocker (choice-stage softlock) already fixed. Then: Reeve duel moved onto the open jetty (+ gate props reveal), knack draft never opens over scenes/banners/bosses or in agent mode, late joiners get knacks auto-picked but one, Ring names consistent, ending-1 boards stay down after reload, portrait overlay pauses, autosave on zone change/level-up/scenes, touch: slider halves, PET button moved, taller rows, tap anywhere to advance staged scenes; epilogue reveals on a press; tutorial crabs keep their distance; bossId cleared; curated signalling relays (no console noise; net_rtc.ts connects).
 Left as designed: couch menus pause everyone.
+
+## Round 3 — snapshot ≈19:40 build (report 21:21, scratchpad/judge3/REPORT.md) — **72.2 / 100**
+Scores: feel 7.3, combat 6.8, AI 7.5, progression 6.8, story 7.3, visuals 7.6, audio 5.0 (unheard), co-op 7.3, side 7.6, platform 8.0, stability 7.5.
+Ranked problems → status:
+1. Adventure between town and bosses too thin/short (leads need a mechanic space each) — OPEN
+2. Rigid couch camera — FIXED 21:28 (integer zoom-out with crew spread)
+3. Bosses lack staying power/presence — OPEN (more attacks per phase)
+4. Guests second-class — FIXED 21:28 (coat/hat/brass share + own rack pick at crew tier; chars already persist in host save)
+5. Defence too cheap — FIXED 21:28 (block drain 11+1.05×dmg, 12 % regen while guarding, roll locked 0.7 s when spent)
+6. No hold-to-attack — FIXED 21:28
+7. Traversal empty — OPEN
+8. Characters under-presented (portraits, epilogue) — OPEN
+9. Walls hide the player indoors — OPEN
+10. Chart weak — OPEN
+11. Pet bouts a stub — OPEN
+12. Enemy/animation variety — OPEN (expensive)
+13. HUD numerals clipped / banner under strip — FIXED 21:28
+14. Endgame bugs (No way out vs bounty, Ring menu mid-bout; name mismatch already fixed) — FIXED 21:28
+15. Checkpointing (wake at nearest lit beacon; penalty written at the fall) — FIXED 21:28
+C10 bot stall on the Undertow — FIXED 21:28 (tendril cap, roots wither when the maw sags, bot priorities); seeds 3/7/11 finish in 11–14 min.

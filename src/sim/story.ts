@@ -60,6 +60,7 @@ export class Story {
     const f = this.w.flags; const out: { text: string; zone: string; x: number; y: number }[] = [];
     const ow = this.w.getZone('overworld').markers;
     const add = (text: string, x: number, y: number, zone = 'overworld') => out.push({ text, zone, x, y });
+    if (f.stern_flood && this.w.zone.id === 'stern') { const x = this.w.zone.exits[0]; add('The hold is flooding. Climb out!', x.x, x.y, 'stern'); return out; }
     if (this.w.zone.id === 'deeps') { const me = this.w.players[0]; let best: Ent | null = null, bd = 1e9; let n = 0; for (const e of this.w.ents) if (e.k === K.Enemy && e.alive) { n++; const d = me ? dist(e.x, e.y, me.x, me.y) : 0; if (d < bd) { bd = d; best = e; } } if (best) add(n <= 3 ? `Something still moves here (${n}).` : `Clear the fathom (${n} left), then choose: deeper, or out.`, best.x, best.y, 'deeps'); else { const st = this.w.ents.find((e) => e.k === K.Obj && e.data?.use === 'descend'); if (st) add('The fathom is clear. Descend, or climb out with what you have.', st.x, st.y, 'deeps'); } return out; }
     switch (this.stage) {
       case 'wake': add('Search the wreck. Someone is alive by the bow.', ow.cook.x, ow.cook.y); break;
@@ -453,7 +454,7 @@ export class Story {
       f.lead_stern = 1; w.sfx('story_sting');
       this.note('q_captain', '"Where is the captain?"', 'Her log, last entry: "Light two points off the bow where none is charted. Steering for it." The Bloom wore her afterwards.', true);
       w.emit({ t: 'banner', s: 'THE LOG', s2: '"A light where none is charted. Steering for it."' });
-      this.say('log', [['The log', '"Light two points off the bow, where none is charted."'], ['The log', '"Steering for it. God keep us."'], ['you', 'She trusted a light. Then the Bloom wore her like a coat.']]);
+      this.say('log', [['The log', '"Light two points off the bow, where none is charted."'], ['The log', '"Steering for it. God keep us."'], ['you', 'She trusted a light. Then the Bloom wore her like a coat.']], () => { if (this.w.zone.id !== 'stern') return; f.stern_flood = this.w.time; this.w.emit({ t: 'banner', s: 'THE HULL LETS GO', s2: 'The sea is coming in. Climb out before the hold fills.' }); this.w.emit({ t: 'shake', a: 1 }); this.w.sfx('break_wood', p.x, p.y); this.w.sfx('tide_turn', p.x, p.y); });
       this.give(() => makeUnique('bell', this.lootTier(3))); w.giveXp(120, p.x, p.y); this.afterLead();
     } else w.emit({ t: 'bark', id: p.id, s: '...', x: p.x, y: p.y });
     o.data.use = '';
@@ -498,6 +499,10 @@ export class Story {
       const a = w.players.find((p) => p.pl!.ps !== PS.Washed && p.pl!.ps !== PS.Down)!;
       for (const p of w.players) if (p.pl!.ps === PS.Washed) { p.x = a.x + 0.7; p.y = a.y + 0.5; respawn(w, p); p.hp = Math.round(p.maxHp * 0.5); }
       return;
+    }
+    if (w.zone.id === 'stern' && w.flags.stern_flood) { // the flooded hold spits you out with the rest of her leavings: no toll, just a mouthful of sea
+      const x = w.zone.exits[0]; for (const p of w.players) { respawn(w, p, true); p.hp = Math.round(p.maxHp * 0.4); } w.setZone('overworld', x.tx, x.ty);
+      w.emit({ t: 'banner', s: 'SPAT OUT', s2: 'The Marigold keeps her dead. Not you.' }); w.emit({ t: 'save' }); return;
     }
     if (w.flags.surge) this.endSurge(false);
     const du = w.ents.find((o) => o.def === 'duelist' && o.alive);
@@ -632,6 +637,18 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    // ---- water inside: the Marigold's hold floods once her log is read; the sea-cave breathes with the swell; the Trench fills in the last phase
+    { const w = this.w, f = w.flags, z = w.zone;
+      if (z.id === 'stern') {
+        if (f.stern_flood) {
+          const t = w.time - f.stern_flood; z.sea = Math.min(3.2, 2.3 + t * 0.011);
+          if ((w.tick % 200) === 0) { w.emit({ t: 'shake', a: 0.3 }); w.sfx('break_wood', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); }
+          if ((w.tick % 300) === 150 && t > 6 && w.ents.filter((o) => o.alive && o.data?.floodAdd).length < 3) { const p = w.rng.pick(w.players); for (let k = 0; k < 12; k++) { const an = w.rng.range(0, 6.283), r = w.rng.range(5, 8); const x = p.x + Math.cos(an) * r, y = p.y + Math.sin(an) * r; if (z.tAt(x, y) !== 0 && z.free(x, y, 0.8) && w.depthAt(x, y) > 0.15) { const j = w.spawnEnemy('jelly', x, y, { lvl: Math.max(1, p.pl!.char.level - 1), tag: 'add' }); j.data.floodAdd = 1; j.ai!.alert = 1; w.emit({ t: 'ripple', x, y }); break; } } }
+        } else z.sea = -10;
+      } else if (f.stern_flood) f.stern_flood = 0;
+      if (z.id === 'cave') { const s = 0.5 - 0.5 * Math.cos(w.time * 6.283 / 20); z.sea = 1.08 + 0.9 * s * s * (3 - 2 * s); if ((w.tick % 1200) === 300) w.sfx('tide_turn', w.players[0]?.x ?? 0, w.players[0]?.y ?? 0, 0.5); }
+      if (z.id === 'trench') { const u = w.ents.find((o) => o.def === 'undertow' && o.alive); const fl = u?.data?.flood ?? 0; const tgt = fl > 0 ? Math.min(2.5, 1.75 + fl * 0.0055) : -10; z.sea = tgt < 0 ? (z.sea > 1.5 ? z.sea - 0.004 : -10) : Math.max(tgt, Math.min(z.sea, tgt)); }
+    }
     // you wake at the lit beacon nearest to where you last walked, not the last one you happened to touch
     if ((this.w.tick % 120) === 11 && this.w.zone.id === 'overworld' && this.w.flags.surge1 && !this.w.flags.surge) { const ld = this.w.players[0]; if (ld && ld.alive) { let bd = 1e9; for (const k in this.beacons) { const mk = this.beacons[k] ? this.w.zone.markers[k] : null; if (!mk) continue; const d2 = Math.hypot(mk.x - ld.x, mk.y - ld.y); if (d2 < bd) { bd = d2; this.respawnAt = k; } } } }
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);

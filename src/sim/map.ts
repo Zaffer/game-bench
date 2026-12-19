@@ -21,6 +21,8 @@ export class Zone {
   spawns: Spawn[] = []; exits: Exit[] = []; markers: Record<string, Marker> = {};
   lights: StaticLight[] = [];
   interior = false; ambient: [number, number, number] | null = null; music = '';
+  /** water level inside an interior (same units as elevation); far below the floor means dry */
+  sea = -10;
   name = '';
   private nextProp = 1;
   constructor(public id: string, public w: number, public h: number) {
