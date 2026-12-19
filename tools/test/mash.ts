@@ -3,7 +3,7 @@ import { World } from '../../src/sim/world';
 import { newChar, makeWeapon, rollItem } from '../../src/sim/items';
 import { emptyInput, BTN, K } from '../../src/sim/ent';
 import { Brain } from '../../src/bot';
-const PACK = ['w_deck', 'w_deck', 'w_deck', 'w_harp', 'w_harp', 'w_brute', 'w_lamp', 'scuttler', 'scuttler', 'scuttler'];
+const PACK = process.argv[2] === 'small' ? ['w_deck', 'w_deck', 'w_harp', 'scuttler'] : ['w_deck', 'w_deck', 'w_deck', 'w_harp', 'w_harp', 'w_brute', 'w_lamp', 'scuttler', 'scuttler', 'scuttler'];
 function run(mode: 'mash' | 'brain', seed: number, level: number, wc: 'cutlass' | 'gaff' | 'maul' | 'hatchet') {
   const w = new World(seed); w.headless = true; const c = newChar(0); const p = w.addPlayer(0, c);
   while (c.level < level) { c.xp = 1e9; w.giveXp(1); c.xp = 0; if (c.level > level) c.level = level; }

@@ -7,6 +7,7 @@ import { propInfo } from '../sim/props';
 import { projX, projY, U, ZH, clamp, TAU, hash2, unproject } from '../sim/util';
 import { POI } from '../sim/map';
 import { RARITY_COL } from '../sim/items';
+import { ELITE_NAMES } from '../sim/enemies';
 import atlasJson from '../gen/atlas.json';
 
 interface AnimMeta { n: number; fps: number; loop: boolean; f: number[]; anchors: Record<string, number[]> }
@@ -22,16 +23,17 @@ const GLYPHS: Record<string, string[]> = {
   '!': ['00100', '00100', '00100', '00100', '00100', '00000', '00100'], '?': ['01110', '10001', '00001', '00010', '00100', '00000', '00100'],
   '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'], '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
   'x': ['00000', '10001', '01010', '00100', '01010', '10001', '00000'], 'z': ['00000', '11111', '00010', '00100', '01000', '11111', '00000'],
+  'A': ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], 'B': ['11110', '10001', '10001', '11110', '10001', '10001', '11110'], 'C': ['01110', '10001', '10000', '10000', '10000', '10001', '01110'], 'D': ['11110', '10001', '10001', '10001', '10001', '10001', '11110'], 'E': ['11111', '10000', '10000', '11110', '10000', '10000', '11111'], 'F': ['11111', '10000', '10000', '11110', '10000', '10000', '10000'], 'G': ['01110', '10001', '10000', '10111', '10001', '10001', '01111'], 'H': ['10001', '10001', '10001', '11111', '10001', '10001', '10001'], 'I': ['01110', '00100', '00100', '00100', '00100', '00100', '01110'], 'J': ['00111', '00010', '00010', '00010', '00010', '10010', '01100'], 'K': ['10001', '10010', '10100', '11000', '10100', '10010', '10001'], 'L': ['10000', '10000', '10000', '10000', '10000', '10000', '11111'], 'M': ['10001', '11011', '10101', '10101', '10001', '10001', '10001'], 'N': ['10001', '11001', '10101', '10011', '10001', '10001', '10001'], 'O': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], 'P': ['11110', '10001', '10001', '11110', '10000', '10000', '10000'], 'Q': ['01110', '10001', '10001', '10001', '10101', '10010', '01101'], 'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], 'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'], 'T': ['11111', '00100', '00100', '00100', '00100', '00100', '00100'], 'U': ['10001', '10001', '10001', '10001', '10001', '10001', '01110'], 'V': ['10001', '10001', '10001', '10001', '10001', '01010', '00100'], 'W': ['10001', '10001', '10001', '10101', '10101', '11011', '10001'], 'X': ['10001', '10001', '01010', '00100', '01010', '10001', '10001'], 'Y': ['10001', '10001', '01010', '00100', '00100', '00100', '00100'], 'Z': ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
 };
 const GKEYS = Object.keys(GLYPHS);
 export function makeFontCanvas(): HTMLCanvasElement {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 16; const g = c.getContext('2d')!; const im = g.createImageData(256, 16);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 16; const g = c.getContext('2d')!; const im = g.createImageData(512, 16);
   GKEYS.forEach((k, gi) => {
     const rows = GLYPHS[k]; const bx = gi * 8 + 1, by = 1;
     for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (rows[y][x] === '1') {
-      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const o = ((by + y + oy) * 256 + bx + x + ox) * 4; im.data[o + 1] = 255; im.data[o + 3] = 255; }
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const o = ((by + y + oy) * 512 + bx + x + ox) * 4; im.data[o + 1] = 255; im.data[o + 3] = 255; }
     }
-    for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (rows[y][x] === '1') { const o = ((by + y) * 256 + bx + x) * 4; im.data[o] = 255; im.data[o + 3] = 255; }
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (rows[y][x] === '1') { const o = ((by + y) * 512 + bx + x) * 4; im.data[o] = 255; im.data[o + 3] = 255; }
   });
   g.putImageData(im, 0, 0); return c;
 }
@@ -119,7 +121,7 @@ export class View {
       case 'dust': this.burst(x, y, 0.05, ev.a ?? 3, C.dust, 1.5, 1.2, 0.35, 1, 4); break;
       case 'step': if ((ev.a ?? 0) > 0.03) { this.burst(x, y, 0.05, 3, C.foam, 1.6, 2, 0.3, 1, 9); this.addFx('ripple', x, y, 0.5, 0.6, 0, 0, C.foam); } else if (Math.random() < 0.5) this.burst(x, y, 0.02, 1, C.dust, 0.8, 0.8, 0.3, 1, 3); break;
       case 'ripple': this.addFx('ripple', x, y, 0.9, 1.1, 0, 0, C.foam); break;
-      case 'tandem': this.float(x, y, ev.z ?? 1.5, 'TANDEM!', C.gold, 2, 1.1); this.addFx('ring', x, y, 0.3, 1.6, 0, 0, C.gold); this.addShake(0.2); break;
+      case 'tandem': this.float(x, y, ev.z ?? 1.5, 'TANDEM!', C.gold, 1, 1.2); this.addFx('ring', x, y, 0.3, 1.6, 0, 0, C.gold); this.addShake(0.2); break;
       case 'fish': if (ev.id) this.fishSt.set(ev.id, ev.s === 'recast' ? 'wait' : ev.s === 'early' ? 'miss' : ev.s ?? 'wait'); break;
       case 'burst': {
         const s = ev.s; const col = s === 'ink' ? C.ink : s === 'sand' ? C.sand : s === 'water' ? C.water : s === 'poison' ? C.poison : s === 'fire' ? C.fire : s === 'gold' ? C.gold : C.spark;
@@ -133,8 +135,8 @@ export class View {
       case 'shake': this.addShake(ev.a ?? 0.2); if (ev.x !== undefined && ev.slot !== undefined) { this.kickX += (ev.x - (ev.y ?? 0)) * 2; this.kickY += (ev.x + (ev.y ?? 0)) * 1; } break;
       case 'stagger': this.addFx('ring', x, y, 0.3, 1.4, 0, 0, C.gold); this.float(x, y, (ev.z ?? 1) + 0.6, 'xx', C.gold, 1, 0.9); this.burst(x, y, ev.z ?? 1, 10, C.gold, 3, 3, 0.4, 1, 6, 1); break;
       case 'clank': this.burst(x, y, ev.z ?? 0.5, 7, C.spark, 5, 3, 0.2, 1, 6, 1); break;
-      case 'riposte': this.float(x, y, ev.z ?? 1.9, 'RIPOSTE!', C.gold, 1.5, 0.9); break;
-      case 'parry': this.float(x, y, 2.1, 'PARRY!', C.white, 1.5, 0.9); this.addFx('ring', x, y, 0.25, 2.2, 0, 0, C.white); this.burst(x, y, 1, 24, C.spark, 7, 4, 0.35, 1, 4, 1); this.addShake(0.5); this.flashScreen(C.white, 0.22); break;
+      case 'riposte': this.float(x, y, ev.z ?? 1.9, 'RIPOSTE!', C.gold, 1, 1.0); break;
+      case 'parry': this.float(x, y, 2.1, 'PARRY!', C.white, 1, 1.0); this.addFx('ring', x, y, 0.25, 2.2, 0, 0, C.white); this.burst(x, y, 1, 24, C.spark, 7, 4, 0.35, 1, 4, 1); this.addShake(0.5); this.flashScreen(C.white, 0.22); break;
       case 'dodged': this.float(x, y, 2, 'SLIPPED', C.xp, 1, 0.55); break;
       case 'blocked': this.burst(x, y, 1, 8, C.spark, 5, 3, 0.2, 1, 6, 1); this.addShake(0.2); break;
       case 'hurt': this.addShake(0.25 + (ev.a ?? 0) * 1.5); this.hurtVig = Math.min(1, this.hurtVig + 0.35 + (ev.a ?? 0) * 2); break;
@@ -351,6 +353,7 @@ export class View {
     // boss-ish glow motes
     if (e.def === 'jelly' && e.alive && Math.random() < 0.08) this.part(x, y, 0.4, 0, 0, -0.5, 0.6, C.glim, 1, 0, 1);
     // player-only world UI: charge / channel / reload pips are drawn by the HUD
+    if (e.k === K.Enemy && e.alive && e.ai!.elite && e.data?.affix && e.data.labelUntil > w.time && e.ai!.st !== AS.Hidden) this.text(x, y, z + e.h + 0.45, ELITE_NAMES[e.data.affix] ?? 'OLD ONE', [1, 0.78, 0.3], 0.95, 1, -9);
     if (e.k === K.Enemy && e.alive && e.hp < e.maxHp && !e.ai!.boss) { // small health bar
       const wpx = Math.round(clamp(e.r * 34, 10, 30)); const f = clamp(e.hp / e.maxHp, 0, 1); const r = this.r;
       const sx = Math.round(projX(x, y)) - r.camIX - (wpx >> 1), sy = Math.round(projY(x, y, z + e.h + 0.45)) - r.camIY;

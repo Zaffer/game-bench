@@ -616,7 +616,8 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   const stag = e.stagT > 0 || ai.st === AS.Stagger;
   let armored = false;
   if (h.kind === 'melee' || h.kind === 'proj' || h.kind === 'slam') {
-    if (def.armorFront && fromFront && !stag && !h.flip && h.kind !== 'slam' && ai.st !== AS.Recover) { dmg *= def.armorFront; armored = true; }
+    const af = def.armorFront ?? (e.data.affix === 'shelled' ? 0.4 : 0);
+    if (af && fromFront && !stag && !h.flip && h.kind !== 'slam' && ai.st !== AS.Recover) { dmg *= af; armored = true; }
     if (e.def === 'spitter' && ai.flag === 1 && !stag) { dmg *= 0.25; armored = true; }
     if (e.def === 'hullback') {
       if (ai.t2 > 0) { dmg *= 0.15; armored = true; }
@@ -670,7 +671,7 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   // gull drops what it stole
   if (e.data?.stolen) { const s = e.data.stolen; const d = dropLoot(w, s.s, e.x, e.y, s.n, s.item); d.owner = s.owner; }
   // rewards
-  const xp = Math.round(def.xp * (1 + (ai.lvl - 1) * 0.18) * (ai.elite ? 3 : 1));
+  const xp = Math.round(def.xp * (1 + (ai.lvl - 1) * 0.11) * (ai.elite ? 3 : 1));
   const ours = !!(src && src.team === TEAM.PLAYER) || !!w.nearestPlayer(e.x, e.y, 14);
   if (ours) w.giveXp(xp, e.x, e.y);
   if (ours) dropLoot(w, 'brass', e.x, e.y, Math.round(w.rng.range(def.loot.brass[0], def.loot.brass[1]) * (ai.elite ? 3 : 1) * (killer?.pl ? killer.pl.stats.brass : 1)));
@@ -771,6 +772,18 @@ function brainMender(w: World, e: Ent, dt: number) {
   if ((w.tick % 90) === 0) { w.flags.mender_x = Math.round(e.x * 10) / 10; w.flags.mender_y = Math.round(e.y * 10) / 10; }
   const g = w.zone.markers.gate; if (g && Math.hypot(e.x - g.x, e.y - g.y) < 9) w.story.menderHome(e);
 }
+/** The old ones that lead a pack each carry one trait, named over their heads. */
+export const ELITE_NAMES: Record<string, string> = { tarred: 'TAR-SOAKED', caller: 'BELL-RINGER', shelled: 'BARNACLED' };
+function eliteTick(w: World, e: Ent, dt: number) {
+  const ai = e.ai!, d = e.data; if (!e.alive || ai.alert < 1 || ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Hidden) return;
+  if (!d.labelUntil) d.labelUntil = w.time + 7;
+  if (!w.story.hints.elite) { w.story.hints.elite = 1; w.emit({ t: 'hint', s: 'An old one leads this pack; its trait is written over it. <span class="gold">Tar-soaked</span> drips lamp-oil: light the trail. <span class="gold">Barnacled</span> is armoured in front: flank it or flip it with a heavy blow. <span class="gold">Bell-ringer</span> calls the next pack when it is hurt: finish it fast.' }); }
+  if (d.affix === 'tarred') { d.tarT = (d.tarT ?? 1.2) - dt; if (d.tarT <= 0 && ai.st !== AS.Stagger) { d.tarT = 2.6; spawnArea(w, 'oil', e.x, e.y, 1.25, 7, e); } }
+  else if (d.affix === 'caller' && !d.called && e.hp < e.maxHp * 0.6) {
+    d.called = 1; d.labelUntil = w.time + 4; w.sfx('wearer_moan', e.x, e.y); w.emit({ t: 'bark', id: e.id, s: 'ALL HANDS!', x: e.x, y: e.y }); w.emit({ t: 'ring', x: e.x, y: e.y, a: 8 });
+    const tgt = w.get(ai.tgt); for (const o of w.near(e.x, e.y, 17)) { if (o === e || o.k !== K.Enemy || !o.alive || o.team !== e.team || !o.ai || o.ai.boss) continue; o.ai.t3 = 6; if (tgt && (o.ai.st === AS.Idle || o.ai.st === AS.Wander || o.ai.st === AS.Suspect)) { o.ai.tgt = tgt.id; o.ai.alert = 1; o.ai.seenX = tgt.x; o.ai.seenY = tgt.y; o.ai.seenT = 0; setSt(o, AS.Chase); } }
+  }
+}
 export function updateEnemy(w: World, e: Ent, dt: number) {
   if (!e.alive) { // corpse
     e.t += dt; e.animT += dt; e.vx = e.vy = 0;
@@ -786,6 +799,7 @@ export function updateEnemy(w: World, e: Ent, dt: number) {
   if (e.data.roarT > 0) { e.data.roarT -= dt; e.vx = e.vy = 0; e.anim = ENEMIES[e.def].model === 'captain' || e.def === 'duelist' ? 'cast' : 'idle'; e.animT += dt; e.frame = -1; return; }
   if (e.stagT > 0 && e.ai!.st !== AS.Stagger) e.stagT -= dt;
   if (e.s === 'shocking' && e.ai!.tgt && (e.data.zapT = (e.data.zapT ?? 3) - dt) <= 0) { const t = w.get(e.ai!.tgt); if (t && Math.hypot(t.x - e.x, t.y - e.y) < 9) { e.data.zapT = 4.5; const a = spawnArea(w, 'tele', t.x, t.y, 1.5, 0.9, e); a.data = { dmg: 12 * (1 + (e.ai!.lvl - 1) * 0.13), shock: 1, sfx: 'zap' }; w.emit({ t: 'telegraph', x: t.x, y: t.y, a: 1.5, b: 0.9, c: 0 }); } else e.data.zapT = 1; }
+  if (e.data.affix) eliteTick(w, e, dt);
   ENEMIES[e.def].brain(w, e, dt);
   if (e.flying && e.def === 'gull') { /* z handled in brain */ }
 }
