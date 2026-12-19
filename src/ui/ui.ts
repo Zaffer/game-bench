@@ -225,7 +225,7 @@ export class UI {
     const move = (dx: number, dy: number) => {
       if (!fs.length) return; const cur = fs[clamp(m.focus, 0, fs.length - 1)].getBoundingClientRect(); const cx = cur.left + cur.width / 2, cy = cur.top + cur.height / 2; let best = -1, bs = 1e9;
       fs.forEach((e, i) => { if (i === m.focus) return; const r = e.getBoundingClientRect(); const ex = r.left + r.width / 2, ey = r.top + r.height / 2; const ox = ex - cx, oy = ey - cy; const along = ox * dx + oy * dy; if (along < 4) return; const across = Math.abs(ox * dy) + Math.abs(oy * dx); const s = along + across * 2.4; if (s < bs) { bs = s; best = i; } });
-      if (best >= 0) { this.setFocus(best); g.playSfx('ui_move'); }
+      if (best >= 0) { this.setFocus(best); g.playSfx('ui_move'); } else if (dy) { const sc = m.el.querySelector('.scroll') as HTMLElement | null; if (sc) sc.scrollTop += dy * sc.clientHeight * 0.4; }
     };
     { const cur = fs[clamp(m.focus, 0, Math.max(0, fs.length - 1))] as any; if (cur && cur.onlr && (n.left || n.right)) { cur.onlr(n.right ? 1 : -1); return true; } }
     if (n.up) move(0, -1); if (n.down) move(0, 1); if (n.left) move(-1, 0); if (n.right) move(1, 0);
@@ -284,7 +284,7 @@ export class UI {
           ...(st ? [this.btn('Harvest', () => { this.g.act('plotAct', l.slot, i); this.close(true); }, { dis: st.stage < 3 })] : Object.keys(A.CROPS).map((cr) => this.btn(`Plant ${A.CROPS[cr].name}`, () => { this.g.act('plotAct', l.slot, i, cr); this.close(true); })))); }
       case 'ferry': { const names: Record<string, string> = { beacon0: 'Lowmark', beacon1: 'Strand Cairn', beacon2: 'Gull Rock', beacon3: 'Widow\'s Tooth', beacon4: 'Last Shelf', beacon5: 'The Candle' }; const high = w.tide > 0.55;
         return this.frame('FERRYMAN', l, name, h('div.sub', null, high ? '"Where to? I row to any fire I can see."' : '"Skiff\'s on the sand till the flood. Walk."'), ...Object.keys(names).filter((k2) => w.story.beacons[k2] && k2 !== 'beacon0').map((k2) => this.btn(names[k2], () => { this.g.act('ferryTo', l.slot, k2); this.close(true); }, { dis: !high }))); }
-      case 'bounty': return this.frame('NOTICES', l, name, ...this.bountyBody(l));
+      case 'bounty': return this.frame('NOTICES', l, name, h('div.scroll', { style: 'max-height:calc(var(--u)*175)' }, h('div.col', null, ...this.bountyBody(l), ...this.deedsBody(l))));
       case 'stormbell': { const best = w.flags.surgeBest ?? 0; return this.frame('THE STORM BELL', l, name, h('div.sub', null, 'Ring it and the sea answers. Harder surges give better salvage.'), ...Array.from({ length: Math.min(8, best + 1) }, (_, i) => this.btn(`Surge ${i + 1}` + (i < best ? ' <span class="dim">(beaten)</span>' : ''), () => { this.close(true); g.act('stormBell', l.slot, i + 1); }))); }
       case 'ring': { const best = c.duel ?? 0; return this.frame('THE RING', l, name, h('div.sub', null, 'Lowmark settles things on the sand. First to fall loses.'), ...['Mab the Gaffer', 'Old Tar', 'Quick Sal', 'The Reeve', 'Hale\'s Champion'].map((n2, i) => this.btn(`${n2}` + (i < best ? ' <span class="dim">(beaten)</span>' : ''), () => { this.close(true); g.act('startDuelP', l.slot, i); }, { dis: i > best })), g.locals.length > 1 ? this.btn(w.flags.duel ? 'End the bout between you' : 'Fight each other (friendly bout)', () => { const on = !w.flags.duel; g.act('setDuel', l.slot, on ? 1 : 0); this.close(true); this.banner(on ? 'BOUT!' : 'BOUT OVER', on ? 'Blows land on friends until someone falls.' : ''); }) : null); }
       case 'cards': { this.close(true); g.openCards(l.slot); return h('div'); }
@@ -412,6 +412,12 @@ export class UI {
   private sellTab(l: Local) {
     const p = l.ent, c = p.pl!.char, w = this.g.world;
     return h('div.row', { style: 'align-items:stretch' }, h('div.col.grow', null, this.btn('Sell all common gear', () => { this.g.act('sellJunk', l.slot); this.render(); }, { dis: !c.bag.some((x) => x.rar === 0) }), h('div.scroll', { style: 'max-height:calc(var(--u)*120)' }, h('div.grid', { style: 'grid-template-columns:repeat(6, auto);justify-content:start' }, ...c.bag.map((it) => this.itemCell(it, () => { this.g.act('sell', l.slot, it.id); this.render(); }, () => this.updDetail(it, null))))), this.matsLine(c)), h('div.detail', { id: 'det' }));
+  }
+  private deedsBody(l: Local): Child[] {
+    const w = this.g.world; if (!w.flags.town_intro) return [];
+    const ds = A.deedState(w); const n = ds.filter((d) => d.done).length;
+    return [h('div.sep'), h('div.gold', { style: 'font-family:Silk;font-size:calc(var(--u)*6.5)' }, `DEEDS · ${n}/${ds.length}`), h('div.sub', null, 'What Lowmark will remember you for. Each pays once.'),
+      ...ds.map((d) => d.done && !d.paid ? this.btn(`<span class="gold">✓ ${d.text}</span> — collect ${d.brass}◈${d.relic ? ' and a relic' : ''}`, () => { this.g.act('claimDeed', l.slot, d.id); this.render(); }) : h('div.' + (d.paid ? 'dim' : ''), null, `${d.paid ? '✓' : '◇'} ${d.text} `, h('span.dim', null, d.paid ? 'paid' : `${d.brass}◈${d.relic ? ' + relic' : ''}`)))];
   }
   private bountyBody(l: Local): Child[] {
     const w = this.g.world; void l;

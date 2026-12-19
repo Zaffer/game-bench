@@ -59,7 +59,7 @@ export function upgrade(w: World, p: Ent, it: Item): boolean {
 }
 export function cook(w: World, p: Ent, id: string): boolean {
   const c = p.pl!.char; const m = MEALS[id]; if (!m) return false; for (const k of Object.keys(m.need)) if ((c.mats[k] ?? 0) < m.need[k]) return false;
-  for (const k of Object.keys(m.need)) c.mats[k] -= m.need[k]; c.meal = id; c.mealT = w.flags.odd_buried ? 1800 : 900; w.recalc(p); p.hp = p.maxHp; w.sfx('eat', p.x, p.y); return true;
+  for (const k of Object.keys(m.need)) c.mats[k] -= m.need[k]; c.meal = id; ((c as any).cooked ??= {})[id] = 1; c.mealT = w.flags.odd_buried ? 1800 : 900; w.recalc(p); p.hp = p.maxHp; w.sfx('eat', p.x, p.y); return true;
 }
 export const PETS: Record<string, { name: string; text: string }> = { otter: { name: 'Biscuit', text: 'Sea otter. Fast biter. Fetches loot for you. Whistle: Snatch — trips a foe flat.' }, puffin: { name: 'Admiral', text: 'Puffin. Hunts gulls, spitters and harpooners first. Whistle: Dive — staggers a foe.' }, crablet: { name: 'Pinch', text: 'Baby crab. Tough. Whistle: Shell up — every foe nearby turns on it, and it shrugs them off.' } };
 export function pickPet(w: World, p: Ent, type: string): boolean { const c = p.pl!.char; if (!PETS[type]) return false; const old = c.pet; c.pet = { type, name: PETS[type].name, lvl: old ? old.lvl : 1, xp: old ? old.xp : 0, hp: 1, fed: old ? old.fed : 0, trick: 0 }; spawnPet(w, p); w.sfx('pet_happy', p.x, p.y); return true; }
@@ -89,7 +89,7 @@ export function plotState(w: World, i: number): { crop: string; stage: number } 
 export function plotAct(w: World, p: Ent, i: number, crop?: string): boolean {
   const c = p.pl!.char; const st = plotState(w, i);
   if (!st) { if (!crop || !CROPS[crop]) return false; w.flags['plot' + i] = { c: crop, d: w.day }; w.sfx('plant', p.x, p.y); return true; }
-  if (st.stage < 3) return false; const m = CROPS[st.crop].mat; const n = 2 + (w.rng.chance(0.5) ? 1 : 0); c.mats[m] = (c.mats[m] ?? 0) + n; w.flags['plot' + i] = 0; w.sfx('harvest', p.x, p.y); w.emit({ t: 'toast', s: `+${n} ${CROPS[st.crop].name}`, slot: p.pl!.slot }); return true;
+  if (st.stage < 3) return false; const m = CROPS[st.crop].mat; const n = 2 + (w.rng.chance(0.5) ? 1 : 0); c.mats[m] = (c.mats[m] ?? 0) + n; w.flags['plot' + i] = 0; w.flags.harvests = (w.flags.harvests ?? 0) + 1; w.sfx('harvest', p.x, p.y); w.emit({ t: 'toast', s: `+${n} ${CROPS[st.crop].name}`, slot: p.pl!.slot }); return true;
 }
 export function ferryTo(w: World, p: Ent, key: string): boolean {
   if (!w.story.beacons[key] || w.zone.id !== 'overworld' || w.flags.surge) return false; const mk = w.zone.markers[key]; if (!mk) return false;
@@ -180,6 +180,33 @@ export function giveBell(w: World, p: Ent): boolean {
   w.story.say('bell', [['brannock', 'Eight bells off a dead ship. My father cast the storm bell. I only ever made hooks.'], ['brannock', 'I will hang her in the chapel. When the sea comes over the wall, she will ring for whoever is standing on it.'], ['you', 'Let her ring for the living, then.']]);
   w.story.note('q_bell', "The Marigold's bell", 'Brannock hung our ship\'s bell in the chapel. When a surge breaks on the wall it rings, and everyone on it stands a little straighter.', true);
   w.giveXp(120, p.x, p.y); w.emit({ t: 'save' }); return true;
+}
+// ---- deeds: the things Lowmark will remember you for. Posted on the notice board; each pays once.
+type DeedCtx = { w: World; cs: any[] };
+const anyC = (x: DeedCtx, f: (c: any) => boolean) => x.cs.some(f);
+export const DEEDS: { id: string; text: string; brass: number; relic?: boolean; ok: (x: DeedCtx) => boolean }[] = [
+  { id: 'odd', text: 'Lay the Marigold\'s cook to rest', brass: 30, ok: (x) => !!x.w.flags.odd_buried },
+  { id: 'beacons', text: 'Light every beacon on the flats', brass: 60, ok: (x) => Object.values(x.w.story.beacons).filter(Boolean).length >= 6 },
+  { id: 'harvest', text: 'Bring in a harvest', brass: 30, ok: (x) => (x.w.flags.harvests ?? 0) >= 1 },
+  { id: 'feast', text: 'Cook all four meals', brass: 60, ok: (x) => anyC(x, (c) => Object.keys(c.cooked ?? {}).length >= 4) },
+  { id: 'mender', text: 'Walk the Net-Mender home', brass: 60, ok: (x) => !!x.w.flags.mender_done },
+  { id: 'bell', text: 'Hang a bell in the chapel', brass: 60, ok: (x) => !!x.w.flags.chapel_bell },
+  { id: 'catch', text: 'Land six kinds of catch', brass: 60, ok: (x) => anyC(x, (c) => Object.keys(c.catches ?? {}).length >= 6) },
+  { id: 'oldman', text: 'Land the Old Man of the Channel', brass: 150, relic: true, ok: (x) => anyC(x, (c) => !!c.catches?.oldman) },
+  { id: 'scrap', text: 'Beat every stray in Pip\'s pen', brass: 100, ok: (x) => anyC(x, (c) => (c.spar ?? 0) >= STRAYS.length) },
+  { id: 'cards', text: 'Take a hand off the Reeve at Tidelines', brass: 120, ok: (x) => anyC(x, (c) => !!c.tl?.beat?.reeve) },
+  { id: 'bestiary', text: 'Sketch all fifteen that come up with the tide', brass: 100, ok: (x) => anyC(x, (c) => (c.cards?.length ?? 0) >= 15) },
+  { id: 'ending', text: 'See the chapter through', brass: 100, ok: (x) => x.w.story.complete },
+  { id: 'bounty', text: 'Take three bounties', brass: 80, ok: (x) => (x.w.flags.bounties ?? 0) >= 3 },
+  { id: 'ring', text: 'Win five bouts in the Ring', brass: 150, relic: true, ok: (x) => anyC(x, (c) => (c.duel ?? 0) >= 5) },
+  { id: 'surge', text: 'Break storm surge 3', brass: 150, relic: true, ok: (x) => (x.w.flags.surgeBest ?? 0) >= 3 },
+  { id: 'deeps', text: 'Reach the fifth fathom of the Deeps', brass: 150, relic: true, ok: (x) => (x.w.flags.deepsBest ?? 0) >= 5 },
+];
+export function deedState(w: World): { id: string; text: string; brass: number; relic: boolean; done: boolean; paid: boolean }[] { const x = { w, cs: w.players.map((p) => p.pl!.char) }; return DEEDS.map((d) => ({ id: d.id, text: d.text, brass: d.brass, relic: !!d.relic, done: d.ok(x), paid: !!w.flags['deed_' + d.id] })); }
+export function claimDeed(w: World, p: Ent, id: string): boolean {
+  const d = deedState(w).find((q) => q.id === id); if (!d || !d.done || d.paid) return false; w.flags['deed_' + id] = 1;
+  for (const q of w.players) { q.pl!.char.brass += d.brass; w.emit({ t: 'toast', s: `Deed: ${d.text} <span class="gold">+${d.brass}◈</span>`, slot: q.pl!.slot }); }
+  if (d.relic) w.story.giveRelic(1); w.giveXp(40 + d.brass, p.x, p.y); w.sfx('quest', p.x, p.y); w.emit({ t: 'save' }); return true;
 }
 export function sceneDone(w: World, _p: Ent, id: string) { w.story.sceneDone(String(id)); }
 export function cardResult(_w: World, p: Ent, wins: number, brass: number, tl: any, cards: string[]) { const c = p.pl!.char; c.cardWins = wins; c.brass = Math.max(0, brass); (c as any).tl = tl; if (Array.isArray(cards)) c.cards = cards; }

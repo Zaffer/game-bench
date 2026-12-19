@@ -51,6 +51,7 @@ wrecklight.menu('cook', 'chowder'|'kalepie'|'glimjam'|'grill')
 wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry') / wrecklight.menu('scrap')   // pet bout at Pip's: whistle (step {pet:true}) when the rival rears up
 wrecklight.menu('build', socketIndex, kind) / wrecklight.menu('plant', plotIndex, 'a'|'b'|'c') / wrecklight.menu('ferry', 'beacon0'..'beacon5')
 wrecklight.menu('stormbell', level) / wrecklight.menu('duel', rank) / wrecklight.menu('close')
+wrecklight.game.act('claimDeed', 0, id)   // collect a finished deed (ids and state: wrecklight.game.world && the notice board by the gate lists sixteen one-time goals)
 ```
 
 ## 3. Low-level control (play it yourself)
