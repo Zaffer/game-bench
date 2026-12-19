@@ -63,3 +63,7 @@ Keep: tide clock + diegetic framing, input response, art/lighting, Tidelines, co
 11/12/13/14 → contextual hints, banner moved, folk prompt priority, co-op prompt offsets, strip hidden behind cards, online autofocus + invite link + pad letter pad, Continue restores position, knack prompt deferred.
 C3 → flask press is buffered.
 Open: Old Glim sprite size; stern arena void; farming/cooking depth.
+
+### QA round 2 (scratchpad/qa2, on the ≈18:57 build) → fixed 19:53–20:00
+Blocker (choice-stage softlock) already fixed. Then: Reeve duel moved onto the open jetty (+ gate props reveal), knack draft never opens over scenes/banners/bosses or in agent mode, late joiners get knacks auto-picked but one, Ring names consistent, ending-1 boards stay down after reload, portrait overlay pauses, autosave on zone change/level-up/scenes, touch: slider halves, PET button moved, taller rows, tap anywhere to advance staged scenes; epilogue reveals on a press; tutorial crabs keep their distance; bossId cleared; curated signalling relays (no console noise; net_rtc.ts connects).
+Left as designed: couch menus pause everyone.

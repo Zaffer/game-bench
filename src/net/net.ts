@@ -25,7 +25,9 @@ function bcTransport(code: string, self: string, onMsg: OnMsg, onJoin: (id: stri
 async function rtcTransport(code: string, onMsg: OnMsg, onJoin: (id: string) => void, onLeave: (id: string) => void, onErr: (m: string) => void): Promise<Transport> {
   const { joinRoom } = await import('trystero');
   // identity 'none': nothing is persisted outside our own localStorage keys
-  const room: any = joinRoom({ appId: APP, identity: 'none' } as any, 'wrecklight:' + code);
+  // signalling relays checked reachable on 2026-12-18; six are used at once, so a few can be down
+  const urls = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.snort.social', 'wss://offchain.pub', 'wss://purplerelay.com', 'wss://nostr.mom', 'wss://relay.nostr.net'];
+  const room: any = joinRoom({ appId: APP, identity: 'none', relayConfig: { urls, redundancy: 6 } } as any, 'wrecklight:' + code);
   const j = room.makeAction('j'), b = room.makeAction('b');
   j.onMessage((data: any, ctx: any) => onMsg(ctx.peerId, data.ch, data.d));
   b.onMessage((data: any, ctx: any) => onMsg(ctx.peerId, 's', data instanceof ArrayBuffer ? data : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)));
