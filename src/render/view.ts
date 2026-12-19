@@ -378,6 +378,12 @@ export class View {
     const op = this.r.opaque; const d = e.data;
     const sdx = (Math.cos(e.face) - Math.sin(e.face)) * U, sdy = (Math.cos(e.face) + Math.sin(e.face)) * (U / 2); const sl = Math.hypot(sdx, sdy) || 1;
     if (e.def === 'bolt') { const r = this.r; const bx = projX(x, y) - r.camIX, by = projY(x, y, z) - r.camIY; for (let i = 0; i < 6; i++) { const px = Math.round(bx - (sdx / sl) * i * 2), py = Math.round(by - (sdy / sl) * i * 2); op.push(px - 1, py - 1, 2, 2, 0, 0, 0, 0, x + y + 0.8 * z + 0.2, 0, 0, 1, i < 2 ? 0.9 : 0.55, i < 2 ? 0.92 : 0.4, i < 2 ? 0.95 : 0.25, 1, 0, 16, 0, 0); } this.ell(this.r.shadows, 2, x, y, 0, 0.12, [0.05, 0.06, 0.14], 0.3); }
+    else if (e.def === 'axe') { // a thrown hatchet, end over end
+      const r = this.r; const bx = Math.round(projX(x, y)) - r.camIX, by = Math.round(projY(x, y, z)) - r.camIY; const an = this.time * 26 + e.id; const cx = Math.cos(an), sy2 = Math.sin(an); const dep = x + y + 0.8 * z + 0.3;
+      for (let i = -4; i <= 3; i++) op.push(Math.round(bx + cx * i * 1.5) - 1, Math.round(by + sy2 * i * 1.5) - 1, 2, 2, 0, 0, 0, 0, dep, 0, 0, 1, 0.5, 0.33, 0.18, 1, 0, 16, 0, 0);
+      const hx = Math.round(bx + cx * 5 - sy2 * 2), hy = Math.round(by + sy2 * 5 + cx * 2); op.push(hx - 3, hy - 3, 6, 6, 0, 0, 0, 0, dep + 0.01, 0, 0, 1, 0.06, 0.05, 0.1, 1, 0, 16, 0, 0); op.push(hx - 2, hy - 2, 4, 4, 0, 0, 0, 0, dep + 0.02, 0, 0, 1, 0.78, 0.82, 0.88, 1, 0, 16, 0, 0);
+      this.ell(this.r.shadows, 2, x, y, 0, 0.2, [0.05, 0.06, 0.14], 0.35); if (Math.random() < 0.5) this.part(x, y, z, 0, 0, 0, 0.18, C.white, 1, 0);
+    }
     else if (e.def === 'ghostslash') { const r = this.r; const rad = 1.3; const w = Math.round(rad * 22.63 * 2), h = Math.round(rad * 22.63); const sx = Math.round(projX(x, y)) - r.camIX - (w >> 1), sy = Math.round(projY(x, y, 0.8)) - r.camIY - (h >> 1); r.add.push(sx, sy, w, h, e.face + Math.PI / 4 - 0.9, 1.8, 0.55, 1, x + y + 3, 0, 0, 8, 0.4, 0.95, 0.85, 0.9, 0, 16, 0, 0); if (Math.random() < 0.5) this.part(x, y, 0.8, 0, 0, 0.5, 0.3, C.glim, 1, 0, 1); }
     else {
       const col = d.model === 'spit' ? C.poison : d.model === 'flask' ? C.fire : d.model === 'flare' ? C.red : d.model === 'ink' ? C.ink : C.white;

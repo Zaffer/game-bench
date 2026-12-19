@@ -3,10 +3,10 @@ import { reg } from './registry';
 import { humanoid, playerPose, PLAYER_ANIMS, type Look, type Weapon } from './humanoid';
 
 const PLAYER_LOOK: Look = { coat: 'oilskin', pants: 'cloth', skin: 'skin', hair: 'hair', boots: 'leather', hat: 'souwester', skirt: 0.7 };
-for (const w of ['gaff', 'cutlass', 'maul', 'gun'] as Weapon[]) {
+for (const w of ['gaff', 'cutlass', 'maul', 'gun', 'hatchet'] as Weapon[]) {
   reg({
     name: 'pl_' + w, anims: PLAYER_ANIMS, dirs: 8, opts: { cw: 96, ch: 88, ay: 62 }, shadow: 0.34,
-    build: (s, anim, f, n, facing) => humanoid(s, PLAYER_LOOK, playerPose(anim, f, n, w), w, facing),
+    build: (s, anim, f, n, facing) => humanoid(s, PLAYER_LOOK, playerPose(anim, f, n, w), w, facing, w === 'hatchet' ? 'hatchet' : 'none'),
   });
 }
 
@@ -57,7 +57,7 @@ import { prop } from './registry';
 import { drawWeapon } from './humanoid';
 import { mat, mRotX, mRotY, mRotZ, mTrans } from './sdf';
 const D2 = Math.PI / 180;
-for (const w of ['gaff', 'cutlass', 'maul', 'gun'] as Weapon[]) prop('icon_' + w, 80, 80, (s) => { s.push(mTrans(0, 0, 0.9), mRotZ(-45 * D2), mRotY(-42 * D2), mRotX(90 * D2), mTrans(w === 'cutlass' ? -0.7 : -0.5, 0, 0)); s.push(mTrans(0, 0, 0)); (s as any).m; drawWeapon(s, w); s.pop(2); }, { ay: 62 });
+for (const w of ['gaff', 'cutlass', 'maul', 'gun', 'hatchet'] as Weapon[]) prop('icon_' + w, 80, 80, (s) => { s.push(mTrans(0, 0, 0.9), mRotZ(-45 * D2), mRotY(-42 * D2), mRotX(90 * D2), mTrans(w === 'cutlass' ? -0.7 : -0.5, 0, 0)); s.push(mTrans(0, 0, 0)); (s as any).m; drawWeapon(s, w); s.pop(2); }, { ay: 62 });
 {
   const oil = mat('oilskin'), oilD = mat('oilskin', { bias: -1 }), brass = mat('brass', { spec: 1 }), rope = mat('rope'), glass = mat('glass', { spec: 1 }), bone = mat('bone');
   prop('icon_coat', 80, 80, (s) => { s.push(mRotZ(40 * D2)); s.group(0.08); s.ellipsoid(0, 0, 0.72, 0.2, 0.3, 0.3, oil); s.cone(0, 0, 0.1, 0, 0, 0.62, 0.38, 0.22, oil); s.endGroup(); s.roundCone(0, 0.3, 0.9, 0.05, 0.52, 0.42, 0.12, 0.09, oilD); s.roundCone(0, -0.3, 0.9, 0.05, -0.52, 0.42, 0.12, 0.09, oilD); s.sphere(0.2, 0, 0.75, 0.035, brass); s.sphere(0.24, 0, 0.55, 0.035, brass); s.sphere(0.28, 0, 0.35, 0.035, brass); s.pop(); }, { ay: 62 });

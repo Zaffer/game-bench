@@ -61,12 +61,12 @@ function aimAssist(w: World, e: Ent, range: number): boolean {
 
 function startAttack(w: World, e: Ent, m: Move, chargeMul: number, heavy: boolean) {
   const pl = e.pl!, st = pl.stats;
-  if (m.stam > 0) { if (pl.stam <= 0) return false; pl.stam = Math.max(-10, pl.stam - m.stam); pl.stamDelay = 0.55; }
+  if (m.stam > 0) { if (pl.stam <= 0) return false; pl.stam = Math.max(-10, pl.stam - m.stam); pl.stamDelay = heavy ? 0.95 : 0.42; }
   if (m.shape === 'shot') {
     if (pl.reloadT > 0) return false;
     if (!heavy) { pl.ammo--; if (pl.ammo <= 0) { pl.reloadT = (WEAPONS.gun.reload ?? 1) * (st.flags.hands ? 0.7 : 1) / st.aspd; } }
   }
-  aimAssist(w, e, m.shape === 'shot' ? 9 : m.range * st.range + 1.6);
+  aimAssist(w, e, m.shape === 'shot' || m.shape === 'throw' ? 9 : m.range * st.range + 1.6);
   pl.move = m; pl.phase = 0; pl.hitIds.length = 0; pl.atkDirX = pl.aimX; pl.atkDirY = pl.aimY; pl.didHit = false;
   pl.charge = chargeMul; pl.heavyHeld = heavy;
   e.face = Math.atan2(pl.aimY, pl.aimX);
@@ -339,11 +339,12 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
             spawnProj(w, e, e.x + pl.atkDirX * 0.7, e.y + pl.atkDirY * 0.7, pl.atkDirX, pl.atkDirY, { speed: 26, dmg: st.dmg * m.dmg * st.dmgMul * pl.charge, poise: m.poise * st.poiseMul, kb: m.kb, pierce: m.pierce ?? 0, model: 'bolt', range: m.range, crit: st.crit, critMul: st.critMul, ricochet: st.flags.sealawyer ? 2 : 0, heavy: hv });
             void tier;
           }
+          if (m.shape === 'throw') spawnProj(w, e, e.x + pl.atkDirX * 0.6, e.y + pl.atkDirY * 0.6, pl.atkDirX, pl.atkDirY, { speed: 19, dmg: st.dmg * m.dmg * st.dmgMul * pl.charge, poise: m.poise * st.poiseMul, kb: m.kb, pierce: m.pierce ?? 0, model: 'axe', range: m.range, crit: st.crit, critMul: st.critMul, ricochet: st.flags.mutineer ? 2 : 0, heavy: true });
           if (m.shape === 'circle') { w.emit({ t: 'slam', x: e.x + pl.atkDirX * m.range, y: e.y + pl.atkDirY * m.range, a: m.width }); }
-          if (st.flags.captain && pl.combo === 2 && !hv && m.shape !== 'shot') spawnProj(w, e, e.x + pl.atkDirX, e.y + pl.atkDirY, pl.atkDirX, pl.atkDirY, { speed: 16, dmg: st.dmg * st.dmgMul * 1.2, poise: 20, kb: 3, pierce: 5, model: 'ghostslash', range: 9, crit: st.crit, critMul: st.critMul });
+          if (st.flags.captain && pl.combo === 2 && !hv && m.shape !== 'shot' && m.shape !== 'throw') spawnProj(w, e, e.x + pl.atkDirX, e.y + pl.atkDirY, pl.atkDirX, pl.atkDirY, { speed: 16, dmg: st.dmg * st.dmgMul * 1.2, poise: 20, kb: 3, pierce: 5, model: 'ghostslash', range: 9, crit: st.crit, critMul: st.critMul });
         }
         e.frame = hv ? 4 + Math.min(1, Math.floor((t - m.wind) / m.act * 2)) : 2 + Math.min(1, Math.floor((t - m.wind) / m.act * 2));
-        if (m.shape !== 'shot') meleeHit(w, e, m);
+        if (m.shape !== 'shot' && m.shape !== 'throw') meleeHit(w, e, m);
         const lv = m.lunge / (m.wind + m.act) * sp; wantVX = pl.atkDirX * lv; wantVY = pl.atkDirY * lv; accel = 400;
       } else {
         pl.phase = 2;

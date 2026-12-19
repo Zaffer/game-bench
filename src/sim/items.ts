@@ -2,7 +2,7 @@
 import { RNG } from './util';
 
 export type Slot = 'weapon' | 'coat' | 'hat' | 'charm';
-export type WClass = 'gaff' | 'cutlass' | 'maul' | 'gun';
+export type WClass = 'gaff' | 'cutlass' | 'maul' | 'gun' | 'hatchet';
 export interface Affix { k: string; v: number }
 export interface Item { id: number; slot: Slot; base: string; name: string; rar: number; tier: number; ups: number; aff: Affix[]; uniq?: string; wc?: WClass; isNew?: boolean }
 
@@ -27,7 +27,7 @@ export interface Stats {
 // ------------------------------------------------------------------ weapons
 export interface Move {
   anim: string; wind: number; act: number; rec: number; dmg: number; poise: number;
-  shape: 'arc' | 'line' | 'circle' | 'shot'; range: number; width: number; lunge: number; stam: number; kb: number;
+  shape: 'arc' | 'line' | 'circle' | 'shot' | 'throw'; range: number; width: number; lunge: number; stam: number; kb: number;
   hitstop: number; sfx: string; shake: number; cancel: number; pull?: number; flip?: boolean; pierce?: number;
 }
 export interface WeaponDef { id: WClass; name: string; model: string; base: number; light: Move[]; heavy: Move; chargeT: number; chargeMul: number; desc: string; clip?: number; reload?: number }
@@ -53,7 +53,7 @@ export const WEAPONS: Record<WClass, WeaponDef> = {
       mv({ anim: 'a2', range: 1.85, width: 1.15, wind: 0.07, rec: 0.2, dmg: 0.95, lunge: 0.6, stam: 4 }),
       mv({ anim: 'a3', shape: 'line', range: 2.5, width: 0.6, wind: 0.1, act: 0.1, rec: 0.26, dmg: 1.5, poise: 16, lunge: 1.7, kb: 4, hitstop: 0.07, shake: 0.3, stam: 9 }),
     ],
-    heavy: mv({ anim: 'hv', range: 2.1, width: 0.95, wind: 0.14, act: 0.1, rec: 0.32, dmg: 2.0, poise: 28, kb: 5, hitstop: 0.1, sfx: 'swing_heavy', shake: 0.45, stam: 16, lunge: 0.9 }),
+    heavy: mv({ anim: 'hv', range: 2.1, width: 0.95, wind: 0.14, act: 0.1, rec: 0.32, dmg: 1.75, poise: 28, kb: 5, hitstop: 0.1, sfx: 'swing_heavy', shake: 0.45, stam: 16, lunge: 0.9 }),
   },
   maul: {
     id: 'maul', name: 'Anchor', model: 'pl_maul', base: 1.5, chargeT: 0.6, chargeMul: 1.8,
@@ -63,13 +63,24 @@ export const WEAPONS: Record<WClass, WeaponDef> = {
       mv({ anim: 'a2', range: 2.1, width: 1.4, wind: 0.18, act: 0.1, rec: 0.3, dmg: 1.05, poise: 26, kb: 5, hitstop: 0.08, sfx: 'swing_heavy', shake: 0.35, stam: 11, lunge: 0.4, cancel: 0.85 }),
       mv({ anim: 'a3', shape: 'circle', range: 1.3, width: 1.6, wind: 0.26, act: 0.1, rec: 0.4, dmg: 1.6, poise: 40, kb: 6, hitstop: 0.11, sfx: 'swing_heavy', shake: 0.6, stam: 14, lunge: 0.5 }),
     ],
-    heavy: mv({ anim: 'hv', shape: 'circle', range: 1.3, width: 2.3, wind: 0.24, act: 0.1, rec: 0.45, dmg: 1.9, poise: 60, kb: 7, hitstop: 0.13, sfx: 'swing_heavy', shake: 0.8, stam: 20, lunge: 0.6 }),
+    heavy: mv({ anim: 'hv', shape: 'circle', range: 1.3, width: 2.3, wind: 0.24, act: 0.1, rec: 0.45, dmg: 1.65, poise: 60, kb: 7, hitstop: 0.13, sfx: 'swing_heavy', shake: 0.8, stam: 20, lunge: 0.6 }),
+  },
+  hatchet: {
+    id: 'hatchet', name: 'Boarding Axes', model: 'pl_hatchet', base: 0.78, chargeT: 0.3, chargeMul: 1.5,
+    desc: 'A pair. The fastest hands on the coast. Heavy throws one.',
+    light: [
+      mv({ anim: 'a1', range: 1.7, width: 1.25, wind: 0.055, rec: 0.13, dmg: 0.9, lunge: 0.5, stam: 2, poise: 5, cancel: 0.7 }),
+      mv({ anim: 'a2', range: 1.7, width: 1.25, wind: 0.055, rec: 0.13, dmg: 0.9, lunge: 0.5, stam: 2, poise: 5, cancel: 0.7 }),
+      mv({ anim: 'a1', range: 1.7, width: 1.25, wind: 0.055, rec: 0.13, dmg: 0.95, lunge: 0.5, stam: 2, poise: 5, cancel: 0.7 }),
+      mv({ anim: 'a2', shape: 'arc', range: 1.9, width: 1.7, wind: 0.09, act: 0.1, rec: 0.24, dmg: 1.5, poise: 18, kb: 4, hitstop: 0.07, shake: 0.3, stam: 6, lunge: 0.9 }),
+    ],
+    heavy: mv({ anim: 'hv', shape: 'throw', range: 8.5, width: 0.5, wind: 0.1, act: 0.06, rec: 0.26, dmg: 1.3, poise: 30, kb: 4, hitstop: 0.08, sfx: 'swing_heavy', shake: 0.35, stam: 12, lunge: -0.2, pierce: 1 }),
   },
   gun: {
     id: 'gun', name: 'Harpoon Gun', model: 'pl_gun', base: 1.1, chargeT: 0.6, chargeMul: 2.2, clip: 4, reload: 1.0,
     desc: 'Aimed bolts. Four shots, then reload. Heavy pierces a whole line.',
     light: [mv({ anim: 'a1', shape: 'shot', range: 15, width: 0.3, wind: 0.06, act: 0.05, rec: 0.24, dmg: 1.0, poise: 12, kb: 3, lunge: -0.25, stam: 0, sfx: 'gun_shot', shake: 0.25, cancel: 0.6 })],
-    heavy: mv({ anim: 'hv', shape: 'shot', range: 18, width: 0.4, wind: 0.08, act: 0.05, rec: 0.4, dmg: 1.7, poise: 30, kb: 6, lunge: -0.8, stam: 0, sfx: 'gun_shot', shake: 0.6, pierce: 6 }),
+    heavy: mv({ anim: 'hv', shape: 'shot', range: 18, width: 0.4, wind: 0.08, act: 0.05, rec: 0.4, dmg: 1.5, poise: 30, kb: 6, lunge: -0.8, stam: 0, sfx: 'gun_shot', shake: 0.6, pierce: 6 }),
   },
 };
 
@@ -109,6 +120,7 @@ export const UNIQUES: UniqueDef[] = [
   { id: 'captain', name: "Captain's Cutlass", slot: 'weapon', wc: 'cutlass', text: 'Third cut throws a spectral slash.', aff: [{ k: 'dmg', v: 18 }, { k: 'crit', v: 10 }], lore: 'Her grip is still on it.' },
   { id: 'widow', name: "Widow's Hook", slot: 'weapon', wc: 'gaff', text: 'Hooked foes are snared and take +40% damage.', aff: [{ k: 'poise', v: 30 }, { k: 'back', v: 30 }], lore: 'It has landed bigger things than fish.' },
   { id: 'bellfounder', name: 'Bellfounder', slot: 'weapon', wc: 'maul', text: 'Kills toll: +10% damage, stacks five times.', aff: [{ k: 'dmg', v: 14 }, { k: 'poise', v: 30 }], lore: 'An anchor that rings when it lands.' },
+  { id: 'mutineer', name: "Mutineers' Pair", slot: 'weapon', wc: 'hatchet', text: 'A thrown axe leaps on to two more foes.', aff: [{ k: 'aspd', v: 10 }, { k: 'crit', v: 12 }], lore: 'Two hands. Two captains. One night.' },
   { id: 'sealawyer', name: 'Sea-Lawyer', slot: 'weapon', wc: 'gun', text: 'Bolts leap to two more foes.', aff: [{ k: 'aspd', v: 12 }, { k: 'shock', v: 20 }], lore: 'Argues every point twice.' },
   { id: 'stormglass', name: 'Stormglass', slot: 'charm', text: 'Rolling through a foe shocks it.', aff: [{ k: 'wet', v: 30 }, { k: 'speed', v: 5 }], lore: 'The needle swings toward weather that is not there.' },
   { id: 'lens', name: "Keeper's Lens", slot: 'charm', text: 'Your flares and fire burn twice as long.', aff: [{ k: 'burn', v: 20 }, { k: 'cdr', v: 10 }], lore: 'Ground for a truer light.' },
@@ -123,7 +135,7 @@ export const UNIQUE: Record<string, UniqueDef> = {}; UNIQUES.forEach((u) => (UNI
 
 const BASE_NAMES: Record<string, string[]> = {
   gaff: ['Boat-hook', 'Gaff', 'Flensing Pole', 'Whaler\'s Lance'], cutlass: ['Rusty Cutlass', 'Cutlass', 'Hanger', 'Officer\'s Sabre'],
-  maul: ['Kedge', 'Anchor', 'Grapnel', 'Best Bower'], gun: ['Bolt-thrower', 'Harpoon Gun', 'Swivel Gun', 'Greener Gun'],
+  maul: ['Kedge', 'Anchor', 'Grapnel', 'Best Bower'], hatchet: ['Hand Axes', 'Boarding Axes', 'Wreckers\' Pair', 'Mutiny Irons'], gun: ['Bolt-thrower', 'Harpoon Gun', 'Swivel Gun', 'Greener Gun'],
   coat: ['Oilskin', 'Pea Coat', 'Sealskin Coat', 'Diver\'s Canvas'], hat: ['Sou\'wester', 'Watch Cap', 'Brass Brim', 'Storm Hood'], charm: ['Knotted Charm', 'Scrimshaw', 'Sea-glass Fob', 'Black-pearl Fob'],
 };
 const PREFIX: Record<string, string> = { dmg: 'Keen', aspd: 'Quick', crit: 'Lucky', critm: 'Cruel', hp: 'Stout', stam: 'Tireless', regen: 'Fresh', speed: 'Fleet', armor: 'Tarred', cdr: 'Clever', lok: 'Thirsty', burn: 'Smouldering', shock: 'Crackling', wet: 'Tidal', back: 'Sly', poise: 'Heavy', thorns: 'Barnacled', brass: 'Greedy', pet: 'Kindly', turret: 'Rigged', flask: 'Brimming', haul: 'Roomy' };
@@ -141,7 +153,7 @@ export function makeUnique(id: string, tier: number): Item {
 }
 export function rollItem(rng: RNG, tier: number, opts: { slot?: Slot; wc?: WClass; minRar?: number; luck?: number } = {}): Item {
   const slot: Slot = opts.slot ?? rng.weighted(['weapon', 'coat', 'hat', 'charm'] as Slot[], (s) => (s === 'weapon' ? 3.4 : s === 'charm' ? 2.4 : 2));
-  const wc: WClass | undefined = slot === 'weapon' ? opts.wc ?? rng.pick(['gaff', 'cutlass', 'maul', 'gun'] as WClass[]) : undefined;
+  const wc: WClass | undefined = slot === 'weapon' ? opts.wc ?? rng.pick(['gaff', 'cutlass', 'maul', 'gun', 'hatchet'] as WClass[]) : undefined;
   let rar = 0; const r = rng.next() - (opts.luck ?? 0);
   if (r < 0.1) rar = 2; else if (r < 0.48) rar = 1;
   rar = Math.max(rar, opts.minRar ?? 0);

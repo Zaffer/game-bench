@@ -42,8 +42,8 @@ export function openCrates(w: World, p: Ent): { items: Item[]; brass: number; ma
 export function shopStock(w: World): { item: Item; price: number }[] {
   const r = new RNG(w.day * 4099 + 71); const tier = w.story.lootTier(1); const out: { item: Item; price: number }[] = [];
   const slots: Slot[] = ['weapon', 'weapon', 'coat', 'hat', 'charm', 'charm'];
-  const wcs: WClass[] = ['cutlass', 'maul', 'gun', 'gaff'];
-  slots.forEach((s, i) => { const it = s === 'weapon' && i < 2 && tier <= 3 ? makeWeapon(wcs[(w.day + i) % 4], tier, 0) : rollItem(r, tier, { slot: s, minRar: i % 2 ? 1 : 0, wc: s === 'weapon' ? wcs[(w.day + i) % 4] : undefined }); it.id = 900000 + w.day * 10 + i; it.isNew = false; out.push({ item: it, price: Math.round(sellValue(it) * 3.2) }); });
+  const wcs: WClass[] = ['cutlass', 'maul', 'gun', 'gaff', 'hatchet'];
+  slots.forEach((s, i) => { const it = s === 'weapon' && i < 2 && tier <= 3 ? makeWeapon(wcs[(w.day + i * 2) % 5], tier, 0) : rollItem(r, tier, { slot: s, minRar: i % 2 ? 1 : 0, wc: s === 'weapon' ? wcs[(w.day + i * 2) % 5] : undefined }); it.id = 900000 + w.day * 10 + i; it.isNew = false; out.push({ item: it, price: Math.round(sellValue(it) * 3.2) }); });
   return out.filter((o) => !w.flags['bought' + o.item.id]);
 }
 export function buy(w: World, p: Ent, id: number): boolean {
