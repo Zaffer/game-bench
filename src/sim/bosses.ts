@@ -22,7 +22,7 @@ function brainCaptain(w: World, e: Ent, dt: number) {
   if (d.dash === 2) {
     d.dashT -= dt; const sp = 21; const bx = e.x, by = e.y; w.move(e, d.dx * sp * dt, d.dy * sp * dt); const moved = Math.hypot(e.x - bx, e.y - by);
     e.anim = 'a3'; e.frame = 2; if (w.tick % 2 === 0) w.emit({ t: 'dust', x: e.x, y: e.y, a: 3 });
-    for (const p of w.near(e.x, e.y, 1.25)) if ((p.k === K.Player || p.k === K.Pet) && p.alive && !d.hit.includes(p.id)) { d.hit.push(p.id); w.damage(e, p, { dmg: 25 * lvlMul(e), kb: 10, dx: d.dx, dy: d.dy, heavy: true, kind: 'melee' }); }
+    for (const p of w.near(e.x, e.y, 1.25)) if ((p.k === K.Player || p.k === K.Pet) && p.alive && !d.hit.includes(p.id)) { d.hit.push(p.id); w.damage(e, p, { dmg: 33 * lvlMul(e), kb: 10, dx: d.dx, dy: d.dy, heavy: true, kind: 'melee' }); }
     if (moved < sp * dt * 0.35) { d.dash = 0; e.stagT = 2.4; e.poise = 0; setSt(e, AS.Stagger); w.emit({ t: 'shake', a: 0.7 }); w.emit({ t: 'slam', x: e.x, y: e.y, a: 1.6 }); w.sfx('break_wood', e.x, e.y); w.sfx('stagger', e.x, e.y); w.emit({ t: 'bossmsg', s: 'Her blade is stuck fast — strike!' }); return; }
     if (d.dashT <= 0) { d.dash = 0; ai.atk = 2; setSt(e, AS.Recover); }
     return;
