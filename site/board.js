@@ -372,7 +372,7 @@ function byModel(list) {
 
 const figure = (name, about, content) => h('div', { className: 'figure' }, h('h3', {}, name), h('p', { className: 'note' }, about), content);
 
-function votesChart() {
+function votesChart(need) {
   const order = turns();
   const points = games.filter((g) => scored(g) && when(g)).map((g) => {
     const r = rating(g);
@@ -384,7 +384,6 @@ function votesChart() {
   const fixed = games.find((g) => g.slug === reference);
   const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ' The first game is the reference: its score is always 1500.' : ''}${stats ? ` ${lag(stats)}` : ''}`;
   if (!points.length) {
-    const need = stats ? minutes(stats.minVote) : '3 min';
     return figure('Score from the votes', about,
       h('p', { className: 'chart empty' }, api ? `No votes yet. Play two games for ${need} each and choose the better one: the scores show here from the first vote.` : 'The votes are not counted yet.'));
   }
@@ -455,8 +454,7 @@ function table() {
       stats && stats.minRank ? ` A game gets a place when it has ${num(stats.minRank)} votes.` : ''));
 }
 
-function method() {
-  const need = stats ? minutes(stats.minVote) : '3 min';
+function method(need) {
   return h('details', {},
     h('summary', {}, 'How the scores work'),
     h('p', {}, `People play two games and choose the better one. A vote counts only when the person played both games for ${need}.`),
@@ -468,8 +466,9 @@ function method() {
 }
 
 // What the scoreboard section holds, or nothing when there is nothing to show yet.
-//   from  { repo, api, reference, games, stats, visible(slug), plain }
+//   from  { repo, api, reference, games, stats, need, visible(slug), plain }
 export function scoreboard(from) {
+  const { need } = from;
   ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
   if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
   if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
@@ -480,7 +479,7 @@ export function scoreboard(from) {
       h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
       h('p', { className: 'note about' }, `How good the games of each model are, with the date the model came out and the date the game was made.${more}`),
       h('p', {}, 'The charts are not on the plain page. The table has their numbers.'),
-      table(), method(),
+      table(), method(need),
     ];
   }
   // The charts and the words over them are made again when the visitor changes the date. The table stays: it has both dates.
@@ -500,12 +499,12 @@ export function scoreboard(from) {
     about.textContent = axis === 'game'
       ? `How good the games are, against the date each game was made. The prompt changes over time, so this shows if the games get better with its newer versions: the number after a model's name is the version of the prompt its game was made from.${several ? ' A thin line goes from each game of a model to its next.' : ''}`
       : `How good the games of each model are, against the date the model came out.${more}${several ? ' In the charts they are side by side on the model\'s date, joined by a line.' : ''}`;
-    charts.replaceChildren(...[votesChart(), testChart()].filter(Boolean));
+    charts.replaceChildren(...[votesChart(need), testChart()].filter(Boolean));
   }
   fill();
   return [
     h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard'),
       h('div', { className: 'choice', role: 'group', ariaLabel: 'The date the charts set the scores against' }, choice)),
-    about, charts, table(), method(),
+    about, charts, table(), method(need),
   ];
 }

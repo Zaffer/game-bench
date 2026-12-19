@@ -98,12 +98,17 @@ test('play time never goes down, also when two devices that played at the same t
 
 // ---------------------------------------------------------------- votes
 
-test('a vote needs three minutes of play in both games', async () => {
-  await plays(A, 'one', 3);
-  await plays(A, 'two', 2);
-  expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 403, error: 'play-more' });
-  await plays(A, 'two', 1);
-  expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 200, ok: true });
+test('a vote needs 10 seconds of play in each game', async () => {
+  const vote = { id: A, winner: 'one', loser: 'two' };
+  await call('/play', { id: A, game: 'one', add: 10 });
+  await call('/play', { id: A, game: 'two', add: 9 });
+  expect(await call('/vote', vote)).toMatchObject({ status: 403, error: 'play-more', need: 10 });
+  await call('/play', { id: A, game: 'two', add: 1 });
+  expect(await call('/vote', vote)).toMatchObject({ status: 200, ok: true });
+  const stats = await call('/stats', null, { method: 'GET' });
+  expect(stats.minVote).toBe(10);
+  expect(stats.games.two.reach[stats.minVote]).toBe(1);
+  expect(stats.ratings.one.wins).toBe(1);
 });
 
 test('with a Turnstile secret, a vote needs a token for a vote, and Cloudflare is asked about it', async () => {
@@ -150,7 +155,7 @@ test('a game\'s numbers come from the people who played it for 10 seconds or mor
     players: 3,
     seconds: 4460,
     median: 400,
-    reach: { 60: 3, 180: 2, 900: 1, 1800: 1, 3600: 1 },
+    reach: { 10: 3, 60: 3, 180: 2, 900: 1, 1800: 1, 3600: 1 },
     input: { touch: 1, gamepad: 1 },
     back: 2,
     day: 1,
@@ -224,7 +229,7 @@ test('new ids joined into one don\'t add up to more than the time that passed', 
     await call('/link', { id, code });
   }
   expect((await call('/me', { id: A })).plays).toEqual({ one: 120, two: 120 });
-  expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 403, error: 'play-more' });
+  expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 200, ok: true });
 });
 
 test('an id is never taken from the address', async () => {

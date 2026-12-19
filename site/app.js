@@ -33,7 +33,7 @@ const when = (ms) => new Date(ms).toLocaleString('en', { day: 'numeric', month: 
 const share = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : '');
 const span = (seconds) => (seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
 function time(seconds) {
-  if (seconds < 60) return 'under a minute';
+  if (seconds < 60) return `${Math.floor(seconds)} sec`;
   if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
   return `${(seconds / 3600).toFixed(1)} hours`;
 }
@@ -71,7 +71,7 @@ let board = null; // what the scoreboard was last drawn from, so that it is draw
 
 const title = (slug) => games.find((g) => g.slug === slug)?.title || slug;
 const played = (slug) => json(`gb:play:${slug}`, {}).seconds || 0;
-const minVote = () => (stats ? stats.minVote : 180);
+const minVote = () => (stats ? stats.minVote : 10);
 const pairKey = (x, y) => [x, y].sort().join('|');
 const visible = (slug) => showAll || shown.has(slug);
 
@@ -140,7 +140,7 @@ const meter = (share) => h('div', { className: 'meter' }, h('span', { style: `wi
 function progress(slug) {
   const mine = played(slug);
   const need = minVote();
-  if (mine < 10) return null;
+  if (mine < 1) return null;
   return h('div', { className: 'mine' }, meter(mine / need),
     mine >= need ? `You played ${time(mine)}` : `You played ${time(mine)} of ${time(need)}`);
 }
@@ -451,7 +451,7 @@ function tile(g) {
   return h('li', {}, h('a', { className: 'button pick', href: `${g.slug}/` },
     picture(g) ? h('img', { src: picture(g), alt: '' }) : null,
     h('strong', {}, g.title), ' ',
-    h('span', {}, mine >= 10 ? `Play ${span(minVote() - mine)} more` : 'Play')));
+    h('span', {}, mine >= 1 ? `Play ${time(Math.ceil(minVote() - mine))} more` : 'Play')));
 }
 // The votes already made, below the games.
 const past = {
@@ -809,7 +809,6 @@ function section(id, content) {
 function draw() {
   const need = minVote();
   const voted = Object.keys(votes).length > 0;
-  $('need').textContent = time(need);
   [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
     .forEach((done, i) => $('steps').children[i].classList.toggle('done', done));
 
@@ -826,7 +825,7 @@ function draw() {
   const now = JSON.stringify([Boolean(stats), games.map((g) => visible(g.slug))]);
   if (now !== board) {
     board = now;
-    section('scoreboard', scoreboard({ repo, api, reference, fixCost, games, stats, visible, plain }));
+    section('scoreboard', scoreboard({ repo, api, reference, fixCost, games, stats, need: time(need), visible, plain }));
     $('jump').hidden = $('scoreboard').hidden;
   }
   if (!api) return;

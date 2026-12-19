@@ -30,7 +30,7 @@
 import { WORDS } from './words.js';
 import { ratings, PLAYED, REACH } from './stats.js';
 
-const MIN_VOTE = 180; // seconds of play in each game of a pair before a vote on it counts
+const MIN_VOTE = 10; // seconds of play in each game of a pair before a vote on it counts
 // Votes a game needs before it gets a place in the ranking. 0: a game has a place from its first vote.
 // Set it to about 20 when there are enough players: until a game has that many votes it then shows
 // its score and its range, but no place, and it is not counted in the places of the other games.
