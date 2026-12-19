@@ -95,7 +95,8 @@ export class UI {
     const hide = this.titleOpen || this.introOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
     // barks follow their speakers
-    for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
+    const bannerUp = !!this.overlay.querySelector('.banner');
+    for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; b.el.style.opacity = bannerUp && p.y < innerHeight * 0.34 && Math.abs(p.x - innerWidth / 2) < innerWidth * 0.3 ? '0' : ''; }
     // hints queue
     if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) {
       // one lesson at a time, and not while someone is in the thick of it (unless it has waited long enough)
@@ -187,7 +188,7 @@ export class UI {
       case 'fade': this.fadeEl.style.transition = 'opacity .25s'; this.fadeEl.style.opacity = '1'; setTimeout(() => { this.fadeEl.style.transition = 'opacity .6s'; this.fadeEl.style.opacity = '0'; }, (ev.a ?? 0.4) * 1000 + 250); break;
       case 'ui': { if ((g as any).bot?.active || !g.locals.some((l) => l.slot === (ev.slot ?? 0))) break; const lj = g.locals.find((l) => l.slot === (ev.slot ?? 0)); if (ev.a === 1 && lj && (lj.dev.type as string) === 'bot') break; this.open(ev.s!, ev.slot ?? 0, ev.id); this.autoCloseAt = ev.a === 1 ? performance.now() + 14000 : 0; break; } // a newcomer's rack pick never holds the tide for long: unanswered, it closes and Tally keeps the offer open
       case 'ending': this.epilogue(ev.s!, ev.o as string[]); break;
-      case 'zone': for (const [, b] of this.barks) b.el.remove(); this.barks.clear(); if (w.zone.interior) this.banner(w.zone.name.toUpperCase(), ''); break;
+      case 'zone': for (const [, b] of this.barks) b.el.remove(); this.barks.clear(); if (!this.cineOn && this.sceneQ.length) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } } if (w.zone.interior) this.banner(w.zone.name.toUpperCase(), ''); break;
       case 'deny': g.playSfx('ui_error'); break;
       case 'dodged': if (!this.hintsSeen.counter && g.locals.some((l) => l.slot === ev.slot && (l.dev.type as string) !== 'bot')) { this.hintsSeen.counter = 1; this.hint('<span class="gold">SLIPPED.</span> You rolled through a blow as it came: your next strike inside two seconds is a <span class="gold">COUNTER</span> — double damage, and it breaks their footing.'); } break;
       case 'tell': if (!this.hintsSeen.dodge && w.story.stage !== 'end' && this.nearLocal(ev, 7)) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.dodge = 1; const txt = `A red flash means a blow is coming. Roll ${k(gl.dodge)} through it — or block ${k(gl.block)} at the last instant to parry.`; if ((g as any).net.role === '' && !(g as any).bot?.active && !(g as any).bot?.agentMode) { for (const o of Array.from(this.overlay.querySelectorAll('.hintbox'))) o.remove(); this.hintQ.unshift(txt); this.hintT = 0; this.hintHold = 9; (g as any).slowT = 2.6; } else this.hint(txt); } break;
