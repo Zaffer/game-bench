@@ -817,7 +817,7 @@ export class Story {
   }
 
   // ---------------------------------------------------------------- save
-  serialize() { return { stage: this.stage, journal: this.journal, beacons: this.beacons, respawnAt: this.respawnAt, complete: this.complete, ending: this.ending, hints: this.hints }; }
-  load(d: any) { this.stage = d.stage; this.journal = d.journal ?? []; this.beacons = d.beacons ?? { beacon0: 1 }; this.respawnAt = d.respawnAt ?? 'beacon0'; this.complete = !!d.complete; this.ending = d.ending ?? ''; this.hints = d.hints ?? {}; if (this.stage === 'surge') this.stage = 'strand'; }
+  serialize() { return { stage: this.stage, journal: this.journal, beacons: this.beacons, respawnAt: this.respawnAt, complete: this.complete, ending: this.ending, hints: this.hints, taken: [...this.taken].slice(0, 200), takenDay: this.w.day }; }
+  load(d: any) { this.stage = d.stage; this.journal = d.journal ?? []; this.beacons = d.beacons ?? { beacon0: 1 }; this.respawnAt = d.respawnAt ?? 'beacon0'; this.complete = !!d.complete; this.ending = d.ending ?? ''; this.hints = d.hints ?? {}; if (this.stage === 'surge') this.stage = 'strand'; this.taken.clear(); if (Array.isArray(d.taken) && d.takenDay === this.w.day) for (const k of d.taken) this.taken.add(k); }
 }
 void rollItem;

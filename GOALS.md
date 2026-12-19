@@ -39,3 +39,9 @@ Self scores are mine; judge scores come from the blind judge sub-agent (dist/ on
 - Side content: Tidelines card game (24 cards, 4 opponents), Pip's scrap ring (pet bouts), fishing species/weights/catch log, Deeds board (16 goals).
 - Platform/QA: QA round 1 list fixed (touch menus, saves, forge, journal scroll, online panel + controller code pad, rotate prompt, ultrawide HUD); QA round 2 and blind judge round 2 in progress.
 Self-scores now: feel 7.5 · combat 8 · AI 7.5 · progression 8 · story 7.5 · visuals 8 · audio 6 (unheard) · co-op 8 · side 8 · platform 8 · stability 8.
+
+## Status at 22:10 on 2026-12-18 (session 4) — after blind judge round 3 (72.2)
+- Judge trend: 64 → 72.8 → 72.2 (round 3 was scored almost entirely on the 19:40 build). Round 4 (different model, fresh snapshot) in progress.
+- Answered from round 3: hold-to-strike; guard/roll stamina economy; couch camera zoom-out; guest kit + rack pick; Undertow stall; exit/Ring bugs; nearest-beacon waking; death toll written at the fall; HUD numerals; chart; wall reveal; portraits; Wearer silhouettes; pet scrap depth; morning-after scene; install entry.
+- New systems: water inside interiors (flooding hold escape, sea-cave swell, Trench fills), finds on the flats (dig spots, letters, nameboards, nets; 3 deeds → 19), Captain's burning deck.
+- Still open (by judged impact): overall length of the chapter; boss fight length for skilled play; audio cannot be judged blind; enemy animation frame counts.
