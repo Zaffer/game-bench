@@ -51,6 +51,7 @@ function brainMatron(w: World, e: Ent, dt: number) {
     return;
   }
   if (d.castCd <= 0 && (ai.st === AS.Chase || ai.st === AS.Circle) && e.hp < e.maxHp * 0.85) { d.castCd = e.hp < e.maxHp * 0.4 ? 9 : 13; d.cast = 2.4; w.emit({ t: 'poolwarn', x: e.x, y: e.y, a: 2.4 }); w.sfx('charge', e.x, e.y); w.emit({ t: 'bossmsg', s: 'The water hums — get to dry rock!' }); return; }
+  if (e.hp < e.maxHp * 0.45 && (ai.st === AS.Chase || ai.st === AS.Circle)) { d.lashCd = (d.lashCd ?? 3) - dt; const t = w.get(ai.tgt); if (d.lashCd <= 0 && t && t.alive) { d.lashCd = 7.5; const dx = t.x - e.x, dy = t.y - e.y, l = Math.hypot(dx, dy) || 1; w.sfx('eel_hiss', e.x, e.y); w.emit({ t: 'bossmsg', s: 'She lashes the water — step out of the line!' }); for (let i = 1; i <= 6; i++) { const x = e.x + dx / l * i * 1.7, y = e.y + dy / l * i * 1.7; w.story.after(i * 0.16, () => { if (e.alive) tele(w, e, x, y, 1.05, 0.75, 20 * lvlMul(e)); }); } } }
   const want = e.hp < e.maxHp * 0.33 ? 2 : e.hp < e.maxHp * 0.66 ? 1 : 0;
   if (d.adds < want) { d.adds++; for (let i = 0; i < 2; i++) { const an = w.rng.range(0, TAU); const x = e.x + Math.cos(an) * 5, y = e.y + Math.sin(an) * 5; const s = w.spawnEnemy('eel', x, y, { lvl: Math.max(1, ai.lvl - 1), tag: 'add' }); s.ai!.st = AS.Chase; s.ai!.alert = 1; s.ai!.tgt = ai.tgt; } w.sfx('eel_hiss', e.x, e.y); }
   fighter(w, e, dt, def, { superArmor: true, pickAtk: (w2, e2, reach) => (reach < 2.2 ? 1 : 0) });
@@ -67,6 +68,7 @@ function brainGlim(w: World, e: Ent, dt: number) {
     return;
   }
   d.hpAtHide = e.hp;
+  if (e.hp < e.maxHp * 0.36 && (ai.st === AS.Chase || ai.st === AS.Circle || ai.st === AS.Recover)) { d.sporeCd = (d.sporeCd ?? 2.5) - dt; if (d.sporeCd <= 0) { d.sporeCd = 6.5; w.sfx('lure_hum', e.x, e.y); for (let i = 0; i < 7; i++) { const an = i / 7 * TAU + w.time; tele(w, e, e.x + Math.cos(an) * 2.6, e.y + Math.sin(an) * 2.6, 1.1, 0.9, 18 * lvlMul(e)); } } }
   const want = e.hp < e.maxHp * 0.35 ? 2 : e.hp < e.maxHp * 0.7 ? 1 : 0;
   if (d.hides < want && (ai.st === AS.Chase || ai.st === AS.Circle)) { // lights out: three lures, one is real
     d.hides++; d.hpAtHide = e.hp; w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.sfx('lure_hum', e.x, e.y); w.emit({ t: 'bossmsg', s: 'Three lights. One is real.' });
