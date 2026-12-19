@@ -436,7 +436,8 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       const tgt = w.get(pl.useTarget);
       if (!(inp.held & BTN.USE) || !tgt || Math.hypot(tgt.x - e.x, tgt.y - e.y) > 2.6) { setPS(e, PS.Free); pl.channelT = 0; break; }
       pl.channelT += dt * (tgt.k === K.Player && st.flags.lifeline ? 2 : 1);
-      if (pl.channelT >= pl.channelNeed) { pl.channelT = 0; setPS(e, PS.Free); interact(w, e, tgt, true); }
+      if (tgt.k === K.Obj && tgt.data) { tgt.data.prog = pl.channelT; tgt.data.progT = w.time + 8; }
+      if (pl.channelT >= pl.channelNeed) { pl.channelT = 0; if (tgt.k === K.Obj && tgt.data) tgt.data.prog = 0; setPS(e, PS.Free); interact(w, e, tgt, true); }
       break;
     }
     case PS.Fish: {

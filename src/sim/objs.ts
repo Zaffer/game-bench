@@ -315,7 +315,7 @@ export function interact(w: World, e: Ent, tgt?: Ent, done = false) {
   if (tgt.k === K.Npc) { w.story.talk(tgt, e); return; }
   if (tgt.k !== K.Obj) return;
   const hold = tgt.data.hold ?? 0;
-  if (hold > 0 && !done) { pl.ps = PS.Channel; pl.psT = 0; pl.useTarget = tgt.id; pl.channelT = 0; pl.channelNeed = hold; return; }
+  if (hold > 0 && !done) { pl.ps = PS.Channel; pl.psT = 0; pl.useTarget = tgt.id; pl.channelT = tgt.data.progT > w.time ? Math.min(hold * 0.9, tgt.data.prog ?? 0) : 0; pl.channelNeed = hold; return; } // a knocked hand picks up where it left off
   w.story.use(tgt, e);
   void BTN; void clamp; void ENEMIES; void jellyBurst;
 }

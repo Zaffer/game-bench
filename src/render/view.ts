@@ -47,6 +47,8 @@ const C: Record<string, RGB> = {
 interface Floater { x: number; y: number; z: number; text: string; t: number; life: number; col: RGB; scale: number; vx: number }
 interface Fx { type: string; x: number; y: number; t: number; life: number; a: number; b: number; c: number; col: RGB; id?: number; x2?: number; y2?: number }
 
+/** ground-ring colour per player seat (matches the coats: yellow, red, teal, white) */
+const PLAYER_RING: RGB[] = [[1, 0.82, 0.25], [0.95, 0.35, 0.3], [0.35, 0.85, 0.78], [0.92, 0.92, 0.88]];
 export class View {
   cam = { x: 0, y: 0 }; camInit = false;
   shake = 0; shakeDX = 0; shakeDY = 0; kickX = 0; kickY = 0;
@@ -96,8 +98,13 @@ export class View {
     switch (ev.t) {
       case 'hit': {
         const crit = ev.b === 1, isP = ev.c === 1; const z = ev.z ?? 0.8;
-        if (ev.s === 'fire' || ev.s === 'poison') { this.float(x, y, z, String(ev.a), ev.s === 'fire' ? C.fire : C.poison, 1, 0.6); break; }
-        this.float(x, y, z + 0.3, String(ev.a) + (crit ? '!' : ''), isP ? C.red : crit ? C.gold : C.white, crit ? 2 : 1, crit ? 1.0 : 0.75);
+        const amt = Math.round(ev.a ?? 0); const dot = ev.s === 'fire' || ev.s === 'poison';
+        if (amt > 0) { // one running number per target rather than a pile of them
+          const key = (ev.id ?? 0) * 4 + (dot ? (ev.s === 'fire' ? 1 : 2) : 0); const old = this.floaters.find((f) => (f as any).key === key && f.t < (dot ? 0.5 : 0.28));
+          if (old) { (old as any).val += amt; (old as any).crit ||= crit; old.text = String((old as any).val) + ((old as any).crit ? '!' : ''); old.t = Math.min(old.t, 0.1); if (crit) { old.scale = 2; old.col = isP ? C.red : C.gold; old.life = 1; } }
+          else { this.float(x, y, dot ? z : z + 0.3, String(amt) + (crit ? '!' : ''), dot ? (ev.s === 'fire' ? C.fire : C.poison) : isP ? C.red : crit ? C.gold : C.white, crit ? 2 : 1, dot ? 0.6 : crit ? 1.0 : 0.75); const f = this.floaters[this.floaters.length - 1] as any; if (f) { f.key = key; f.val = amt; f.crit = crit; } }
+        }
+        if (dot) break;
         const nx = ev.o?.nx ?? 0, ny = ev.o?.ny ?? 0;
         const col = isP ? C.blood : ev.s2 === 'scuttler' || ev.s2 === 'urchin' || ev.s2 === 'hullback' ? C.shell : ev.s2 === 'jelly' || ev.s2?.startsWith('ut_') || ev.s2 === 'undertow' ? C.glim : ev.s2 === 'box' || ev.s2 === 'barrel' ? C.wood : C.blood;
         for (let i = 0; i < (crit ? 12 : 6); i++) this.part(x, y, z, nx * 4 + (Math.random() - 0.5) * 4, ny * 4 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, 0.35 + Math.random() * 0.3, col, crit ? 2 : 1, 14);
@@ -319,6 +326,7 @@ export class View {
     this.sprite(e.model, anim, dir, fr, x, y, z, e.pal, flash, tr, tg, tb, ta, e.sink, param);
     const sh = m.shadow ?? 0.3;
     if (sh > 0 && e.sink < 0.3 && !(e.ai && e.ai.st === AS.Hidden)) this.ell(sb, 2, x, y, 0, sh * (e.flying ? clamp(1 - z * 0.15, 0.5, 1) : 1), [0.05, 0.06, 0.14], 0.38);
+    if (e.k === K.Player && e.alive) { const pc = PLAYER_RING[e.pl!.slot & 3]; this.ell(this.r.trans, 6, x, y, 0.02, 0.62, pc, 0.75, 0.1, 0.02); } // whose feet are whose
     if (e.sink > 0.08 && e.k !== K.Enemy && w.depthAt(x, y) > 0.05 && (w.tick % 14) === 0) this.addFx('ripple', x, y, 0.5, 0.55, 0, 0, C.foam);
     // lights
     if (e.pl && e.alive) { const L = 5.2 + e.pl.stats.light + (w.flags.has_lamp && e.pl.slot === 0 && !w.flags.lampAt ? 5 : 0); const k = w.zone.interior ? 0.85 : dark * 0.9; if (k > 0.05) this.light(x, y, 1, L * (0.96 + 0.04 * Math.sin(this.time * 7 + e.id)), w.flags.has_lamp && e.pl.slot === 0 && !w.flags.lampAt ? [1, 0.9, 0.6] : [1, 0.74, 0.44], k); }

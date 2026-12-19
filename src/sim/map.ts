@@ -250,7 +250,7 @@ export function genOverworld(): Zone {
   // --- spawns (restocked each tide)
   const S = (x: number, y: number, table: string, n: number, rad: number, tag?: string) => z.spawns.push({ x, y, table, n, rad, tag });
   S(wx - 9, wy + 1, 'tutorial', 2, 2, 'tut1'); S(wx - 20, wy - 2, 'tutorial', 3, 3, 'tut2');
-  S(124, 146, 'strand', 3, 5); S(112, 132, 'strand', 3, 5); S(108, 152, 'strand', 4, 6); S(84, 150, 'strand', 2, 4); S(78, 112, 'strand', 3, 5); S(92, 118, 'strand', 3, 5);
+  S(124, 146, 'strand', 2, 5); S(113, 130, 'strand', 2, 4); S(106, 160, 'strand', 3, 6); S(82, 152, 'strand', 2, 4); S(78, 112, 'strand', 3, 5); S(92, 118, 'strand', 3, 5);
   S(132, 124, 'strand2', 4, 6); S(140, 172, 'strand2', 4, 6); S(118, 176, 'strand2', 4, 6); S(100, 186, 'strand2', 4, 6); S(128, 100, 'strand2', 4, 6);
   for (let i = 0; i < 9; i++) { const an = i * 0.7 + 0.3, rr = 12 + (i % 3) * 10; S(bx + Math.cos(an) * rr, by + Math.sin(an) * rr * 0.9, i % 3 === 2 ? 'boneyard_elite' : 'boneyard', 4, 5); }
   for (let i = 0; i < 9; i++) { const an = i * 0.7, rr = 10 + (i % 3) * 11; const x = POI.tangle[0] + Math.cos(an) * rr, y = POI.tangle[1] + Math.sin(an) * rr * 0.9; if (dist(x, y, POI.sinkhole[0], POI.sinkhole[1]) > 16) S(x, y, 'tangle', 4, 5); }

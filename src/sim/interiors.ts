@@ -22,7 +22,7 @@ function room(z: Zone, x0: number, y0: number, x1: number, y1: number, floor: nu
 const S = (z: Zone, x: number, y: number, table: string, n = 1, rad = 0, tag?: string) => z.spawns.push({ x, y, table, n, rad, tag });
 
 function genStern(): Zone {
-  const z = new Zone('stern', 60, 36); z.interior = true; z.name = 'Stern of the Marigold'; z.ambient = [0.3, 0.36, 0.5]; z.music = 'deep';
+  const z = new Zone('stern', 60, 36); z.interior = true; z.name = 'Stern of the Marigold'; z.ambient = [0.36, 0.42, 0.56]; z.music = 'deep';
   const rng = new RNG(4401);
   const R = (a: number, b: number, c: number, d: number) => room(z, a, b, c, d, T.IPLANK, 'wallh_x', 'wallh_y');
   R(3, 23, 11, 31);       // entry hold
@@ -88,7 +88,7 @@ function genLighthouse(): Zone {
 }
 
 function genTrench(): Zone {
-  const z = new Zone('trench', 60, 60); z.interior = true; z.name = 'The Trench'; z.ambient = [0.17, 0.22, 0.36]; z.music = 'boss';
+  const z = new Zone('trench', 60, 60); z.interior = true; z.name = 'The Trench'; z.ambient = [0.27, 0.33, 0.5]; z.music = 'boss';
   const rng = new RNG(5150);
   z.blob(30, 22, 17, T.SILT, 2, 77, 0.2);
   for (let i = 0; i <= 24; i++) z.blob(30 + Math.sin(i * 0.5) * 2.2, 36 + i * 0.8, 3.4, T.SILT, 2, 800 + i, 0.3);

@@ -171,7 +171,8 @@ export function humanoid(s: Scene, look: Look, p: Pose, weapon: Weapon, facing: 
   s.push(mTrans(0.01, 0, torsoH + 0.2 * sc + (look.child ? 0.03 : 0)), mRotZ(p.headYaw * D), mRotY(p.headPitch * D));
   if (look.hat === 'helmet') {
     // diving helmet
-    s.sphere(0, 0, 0, headR * 1.12, brass);
+    // verdigris: thirty years under the sea, and the Bloom has had the brass (also keeps them from reading as yellow sou'westers in a scrum)
+    s.sphere(0, 0, 0, headR * 1.12, look.wearer ? mm('bloom', { bias: -1 }) : brass);
     s.cyl(headR * 0.75, 0, 0, headR * 1.15, 0, 0, headR * 0.52, mm('brass', { bias: -1 }));
     s.cyl(headR * 1.1, 0, 0, headR * 1.2, 0, 0, headR * 0.4, look.wearer ? glowM : mm('glass', { spec: 1 }));
     s.cyl(0, headR * 0.9, 0.02, 0, headR * 1.18, 0.02, headR * 0.3, mm('brass', { bias: -1 }));
