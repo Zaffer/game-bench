@@ -215,10 +215,12 @@ export class Bot {
   private ensure(e: Ent) { if (!this.brain || this.brain.e !== e || this.brain.w !== this.g.world) this.brain = new Brain(this.g.world, e); return this.brain; }
   drive(i: Input, e: Ent) {
     const b = this.ensure(e);
+    // an agent at the wheel does not wait for dialogue to type out: the lines are in state().lastScene
+    { const w = this.g.world; if (w.cine > 0 && (this.agentMode || this.script)) { this.cineT += 1 / 60; if (this.cineT > 1.0 && w.cineId && !w.cineId.startsWith('beat')) w.story.sceneDone(w.cineId); } else this.cineT = 0; }
     if (this.script) { const s = this.script; s.t -= 1 / 60; s.fn(i, e); if (s.t <= 0 || (s.until && s.until())) { this.script = null; if (!this.autoplay) { this.active = false; this.g.agentPause = this.agentMode; } s.done(this.state()); } return; }
     if (this.autoplay) { b.mode = 'story'; b.think(i); }
   }
-  autoplay = false; agentMode = false;
+  autoplay = false; agentMode = false; cineT = 0; lastScene: { id: string; lines: { who: string; text: string }[] } | null = null;
   private run(seconds: number, fn: (i: Input, e: Ent) => void, until?: () => boolean): Promise<any> {
     return new Promise((res) => { if (this.g.state !== 'play') { res({ error: 'not playing — call wrecklight.start() first' }); return; } this.script = { t: seconds, fn, done: res, until }; this.active = true; this.g.agentPause = false; });
   }
@@ -270,7 +272,7 @@ export class Bot {
   }
   state() {
     const g = this.g, w: World = g.world; const l = g.locals[0]; const e: Ent | undefined = l?.ent;
-    const out: any = { mode: g.state, storyComplete: !!w.story.complete, ending: w.story.ending || null, stage: w.story.stage, zone: w.zone.id, zoneName: w.zone.name, day: w.day, tide: +w.tide.toFixed(2), tidePhase: w.timeFrozen ? 'held' : w.phase() < 0.5 ? 'ebb (flats are dry)' : w.phase() < 0.62 ? 'rising' : w.phase() < 0.9 ? 'flood (flats are under water)' : 'falling', secondsToTurn: w.timeFrozen ? null : Math.round(((w.phase() < 0.5 ? 0.5 : w.phase() < 0.9 ? 0.9 : 1.5) - w.phase()) * 840), objectives: w.story.objective(), paused: !!g.agentPause, menuOpen: g.ui?.menu?.name ?? null };
+    const out: any = { lastScene: this.lastScene, scenePlaying: w.cine > 0, mode: g.state, storyComplete: !!w.story.complete, ending: w.story.ending || null, stage: w.story.stage, zone: w.zone.id, zoneName: w.zone.name, day: w.day, tide: +w.tide.toFixed(2), tidePhase: w.timeFrozen ? 'held' : w.phase() < 0.5 ? 'ebb (flats are dry)' : w.phase() < 0.62 ? 'rising' : w.phase() < 0.9 ? 'flood (flats are under water)' : 'falling', secondsToTurn: w.timeFrozen ? null : Math.round(((w.phase() < 0.5 ? 0.5 : w.phase() < 0.9 ? 0.9 : 1.5) - w.phase()) * 840), objectives: w.story.objective(), paused: !!g.agentPause, menuOpen: g.ui?.menu?.name ?? null };
     if (e) {
       const pl = e.pl!, c = pl.char;
       out.player = { fish: pl.fish ? { st: pl.fish.st, run: !!pl.fish.run, tens: +(pl.fish.tens ?? 0).toFixed(2), prog: +(pl.fish.prog ?? 0).toFixed(2), got: pl.fish.got } : null, x: +e.x.toFixed(1), y: +e.y.toFixed(1), hp: Math.ceil(e.hp), maxHp: e.maxHp, stamina: Math.round(pl.stam), flask: pl.flask, level: c.level, xp: c.xp, brass: c.brass, state: ['free', 'attacking', 'charging', 'rolling', 'blocking', 'stunned', 'DOWN', 'casting', 'channeling', 'fishing', 'washed away', 'sitting'][pl.ps], prompt: pl.prompt || null, weapon: c.gear.weapon.name + ' (' + c.gear.weapon.wc + ')', skills: c.slots.map((s, i2) => (s ? { slot: i2 + 1, name: SKILL[s].name, ready: pl.cds[i2] <= 0 } : null)), knackOffer: c.offer, haul: c.haul.length, depth: +pl.depth.toFixed(2), bag: c.bag.map((it) => ({ id: it.id, name: it.name, slot: it.slot, rarity: it.rar, tier: it.tier })), mats: c.mats, pet: c.pet?.name ?? null };

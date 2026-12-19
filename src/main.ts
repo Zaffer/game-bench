@@ -243,6 +243,7 @@ class Game implements GameApi {
       case 'save': this.saveNow(); break;
       case 'fish': { const l = this.locals.find((x) => x.slot === ev.slot); if (!l) break; if (ev.s === 'stop') { if (this.ui.menu?.name === 'fish') this.ui.close(true); } else if (this.ui.menu?.name === 'fish') this.ui.render(); if (ev.s === 'bite') this.input.rumble(l.dev, 0.8, 0.8, 160); break; }
       case 'complete': this.announceComplete(ev.a ?? 0); break;
+      case 'scene': this.bot.lastScene = { id: ev.s ?? '', lines: ((ev.o as any[]) ?? []).map((l) => ({ who: l.who || 'you', text: l.text })) }; break;
       case 'journal': case 'banner': break;
       case 'swept': audio.play('splash'); audio.play('tide_turn'); break;
       case 'ending': audio.setMood('ending'); this.mood = 'ending'; this.moodT = 30; break;
