@@ -31,3 +31,11 @@ Self scores are mine; judge scores come from the blind judge sub-agent (dist/ on
 
 ## Stretch list (after targets met)
 - Twin hatchets weapon; second pet evolutions; more uniques; more Deeps modifiers; photo mode; accessibility options (shake/flash sliders, remap, colour-blind status icons); attract-mode autoplay on title.
+
+## Status at 19:17 on 2026-12-18 (session 3) — additions since judge round 1
+- Story: dialogue strip with 10 staged scenes, in-engine intro and per-ending epilogue vignettes, all three leads required, the Reeve duel, three optional character threads (bury Odd, the Net-Mender escort, the chapel bell trade-off), Wearer last words, Wearers staring at the beam.
+- Combat: fifth weapon class (Boarding Axes), heavy/light stamina rebalance (tools/test/dps.ts), Captain's charge, boss HP scaling by level, brass left at death marker (persists), co-op Tandem bonus, pet whistle tricks.
+- World: seeded weather (rain = wet, fog = short sight), shore critters, strolling townsfolk, SDF-derived prop footprints.
+- Side content: Tidelines card game (24 cards, 4 opponents), Pip's scrap ring (pet bouts), fishing species/weights/catch log, Deeds board (16 goals).
+- Platform/QA: QA round 1 list fixed (touch menus, saves, forge, journal scroll, online panel + controller code pad, rotate prompt, ultrawide HUD); QA round 2 and blind judge round 2 in progress.
+Self-scores now: feel 7.5 · combat 8 · AI 7.5 · progression 8 · story 7.5 · visuals 8 · audio 6 (unheard) · co-op 8 · side 8 · platform 8 · stability 8.
