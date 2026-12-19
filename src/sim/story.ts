@@ -92,7 +92,7 @@ export class Story {
   onPlayerJoin(p: Ent) { if (p.pl!.char.pet) spawnPet(this.w, p); this.restoreLost(p); if (this.stage !== 'wake' && p.pl!.char.level === 1 && this.w.players.length > 1) this.catchUp(p); }
   private catchUp(p: Ent) { // late joiners get a kit near the host's level
     const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
-    c.level = Math.max(1, hc.level - 1); c.pendingKnacks = c.level - 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
+    c.level = Math.max(1, hc.level - 1); c.pendingKnacks = Math.floor(c.level / 2); c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
     c.gear.weapon = makeWeapon('cutlass', Math.max(1, hc.gear.weapon.tier - 1), 1); this.w.recalc(p); p.hp = p.maxHp;
   }
 
@@ -151,7 +151,7 @@ export class Story {
 
   private spawnSocket(z: Zone, i: number) {
     const w = this.w, f = w.flags; const mk = z.markers['socket' + i]; const kinds = ['ballista', 'ballista', 'ballista', 'ballista', 'barricade', 'barricade', 'barricade', 'oil', 'oil', 'lure', 'lure'];
-    const kind = kinds[i]; const built = f['sock' + i] ?? (i === 0 ? 1 : 0);
+    const built = f['sock' + i] ?? (i === 0 ? 1 : 0); const kind = f['sockk' + i] ?? kinds[i]; // any socket takes any defence; the sign suggests one
     if (!built) { if (f.surge1) spawnObj(w, 'socket', mk.x, mk.y, { use: 'build', r: 0.6, model: 'sign_post', data: { i, kind }, tag: 'sock' + i }); return; }
     if (kind === 'ballista') { const t = spawnTurret(w, mk.x, mk.y, null, 1e9, 14 + 6 * built + this.enemyLevel() * 3); t.s = 'sock' + i; t.maxHp = t.hp = 9999; }
     else if (kind === 'barricade') { const o = spawnObj(w, 'barricade', mk.x, mk.y, { model: 'barricade', r: 0.7, solid: true, tag: 'sock' + i }); o.maxHp = 0; }
@@ -532,9 +532,10 @@ export class Story {
       s.i++;
       if (s.i >= s.waves.length) { this.endSurge(true); return; }
       const z = w.zone; const lvl = this.enemyLevel() + Math.floor(s.level / 2);
-      for (const [def, n] of s.waves[s.i]) for (let k = 0; k < n * (1 + (w.players.length - 1) * 0.5); k++) {
+      for (const [def, n] of s.waves[s.i]) for (let k = 0; k < n * (s.story ? 1 : 1.5) * (1 + (w.players.length - 1) * 0.5); k++) {
         let x = 0, y = 0; for (let t = 0; t < 10; t++) { x = w.rng.range(84, 93); y = w.rng.range(119, 138); if (z.free(x, y, 0.7)) break; }
         const e = w.spawnEnemy(def, x, y, { lvl, tag: 'surge' }); e.ai!.homeX = 62; e.ai!.homeY = 128.5; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -w.rng.range(0, 1.5);
+        if (!s.story && k % 3 === 1) { const pt = w.nearestPlayer(62, 128.5, 60); if (pt) e.ai!.tgt = pt.id; } // some come for the crew, not the lantern
       }
       s.t = 5; w.emit({ t: 'banner', s: `WAVE ${s.i + 1} / ${s.waves.length}`, s2: w.flags.chapel_bell ? 'The Marigold\'s bell rings from the chapel.' : '' }); w.sfx('wave_warn');
       if (w.flags.chapel_bell) { w.sfx('bell'); for (const q of w.players) if (q.alive) { q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.25); q.pl!.buffs.ward = Math.max(q.pl!.buffs.ward ?? 0, 12); q.pl!.stam = q.pl!.stats.stamMax; w.emit({ t: 'heal', x: q.x, y: q.y, a: Math.round(q.maxHp * 0.25), id: q.id }); } }

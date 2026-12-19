@@ -183,9 +183,9 @@ export function upgradeCost(it: Item): { brass: number; mats: Record<string, num
 export interface KnackDef { id: string; name: string; text: string; tag: 'reaction' | 'planning' | 'grit' | 'crew' }
 export const KNACKS: KnackDef[] = [
   { id: 'sealegs', name: 'Sea Legs', text: '+10% speed. Rolls cost 30% less.', tag: 'reaction' },
-  { id: 'hide', name: 'Thick Hide', text: '+35 health.', tag: 'grit' },
-  { id: 'wind', name: 'Second Wind', text: '+35% stamina recovery.', tag: 'grit' },
-  { id: 'riptide', name: 'Riptide', text: 'Combo finishers deal +60%.', tag: 'reaction' },
+  { id: 'hide', name: 'Barnacle Hide', text: '+30 health. Whatever strikes you in melee is cut for 10.', tag: 'grit' },
+  { id: 'wind', name: 'Second Wind', text: 'Roll through a blow: 40 stamina back at once. +15% stamina recovery.', tag: 'reaction' },
+  { id: 'riptide', name: 'Riptide', text: 'Combo finishers deal +45% and drag nearby foes in.', tag: 'reaction' },
   { id: 'counter', name: 'Counter-current', text: 'Wider parry window. Parries heal 8.', tag: 'reaction' },
   { id: 'deadeye', name: 'Deadeye', text: '+12% crit. Crits speed skill recovery.', tag: 'reaction' },
   { id: 'backbiter', name: 'Backbiter', text: '+50% damage from behind.', tag: 'planning' },
@@ -203,14 +203,14 @@ export const KNACKS: KnackDef[] = [
   { id: 'kennel', name: 'Kennel-master', text: 'Companion +50% damage and health.', tag: 'crew' },
   { id: 'slip', name: 'Slipstream', text: 'After a roll, your next hit deals +50%.', tag: 'reaction' },
   { id: 'unbowed', name: 'Unbowed', text: 'Heavy attacks cannot be interrupted.', tag: 'grit' },
-  { id: 'reach', name: 'Long Reach', text: '+15% melee reach.', tag: 'reaction' },
+  { id: 'reach', name: 'Slick Heels', text: 'Your roll leaves a slick of lamp-oil: it slows foes and takes fire.', tag: 'planning' },
   { id: 'hands', name: 'Quick Hands', text: '+10% attack speed. Faster reload.', tag: 'reaction' },
   { id: 'lifeline', name: 'Lifeline', text: 'Revive twice as fast. Once per rest, get back up alone.', tag: 'crew' },
-  { id: 'scav', name: 'Scavenger', text: 'Foes drop more parts.', tag: 'grit' },
+  { id: 'scav', name: 'Turn the Bolt', text: 'A parry sends bolts and spit straight back. Foes drop more parts.', tag: 'reaction' },
   { id: 'tidereader', name: 'Tide-reader', text: 'Wading never slows you. +20% damage in water.', tag: 'planning' },
-  { id: 'brine', name: 'Bloodbrine', text: 'Kills heal 5.', tag: 'grit' },
+  { id: 'brine', name: 'Bloodbrine', text: 'Kills heal 6 and stoke you: +20% damage for 4 s.', tag: 'grit' },
   { id: 'momentum', name: 'Momentum', text: 'Kill streaks build speed and damage.', tag: 'reaction' },
-  { id: 'hitter', name: 'Heavy Hitter', text: 'Charged heavies +35%, charge faster.', tag: 'grit' },
+  { id: 'hitter', name: 'Thunderclap', text: 'Charge faster. A full heavy bursts outward and staggers what stands close.', tag: 'grit' },
   { id: 'ghost', name: 'Ghost Step', text: 'Longer roll i-frames. Rolls shed a decoy.', tag: 'reaction' },
 ];
 export const KNACK: Record<string, KnackDef> = {}; KNACKS.forEach((k) => (KNACK[k.id] = k));
@@ -284,10 +284,10 @@ export function computeStats(c: Char): Stats {
   for (const k of c.knacks) {
     s.flags[k] = 1;
     switch (k) {
-      case 'sealegs': s.speed += 0.1; s.rollCost *= 0.7; break; case 'hide': s.maxHp += 35; break; case 'wind': s.stamRegen += 0.35; break;
+      case 'sealegs': s.speed += 0.1; s.rollCost *= 0.7; break; case 'hide': s.maxHp += 30; s.thorns += 10; break; case 'wind': s.stamRegen += 0.15; break;
       case 'counter': s.parry *= 1.6; break; case 'deadeye': s.crit += 0.12; break; case 'backbiter': s.back += 0.5; break;
       case 'greed': s.brass += 0.35; s.haulMax += 1; break; case 'hearty': s.flaskMax += 1; break; case 'draught': s.flaskHeal *= 1.4; break;
-      case 'breaker': s.poiseMul += 0.4; break; case 'tinker': s.turret += 0.5; break; case 'kennel': s.pet += 0.5; break; case 'reach': s.range += 0.15; break;
+      case 'breaker': s.poiseMul += 0.4; break; case 'tinker': s.turret += 0.5; break; case 'kennel': s.pet += 0.5; break; case 'reach': break;
       case 'hands': s.aspd += 0.1; break; case 'ghost': s.iframes *= 1.35; break;
     }
   }

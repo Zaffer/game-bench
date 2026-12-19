@@ -380,7 +380,21 @@ function brainScuttler(w: World, e: Ent, dt: number) {
     if (p || e.hp < e.maxHp) { setSt(e, AS.Chase); ai.stT = -0.45; ai.alert = 1; ai.tgt = p ? p.id : 0; w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.sfx('crab_click', e.x, e.y); }
     return;
   }
+  // pack trick: while its mates keep you busy, one dives under the sand and comes up behind you
+  const d = e.data;
+  if (d.tun) {
+    const tg = w.get(ai.tgt); d.tun.t -= dt; e.sink = Math.min(0.74, e.sink + dt * 3); e.invuln = 0.15; e.vx = e.vy = 0; e.anim = 'idle'; e.frame = 0;
+    if (tg && tg.alive) { d.tun.x = tg.x - Math.cos(tg.face) * 1.5; d.tun.y = tg.y - Math.sin(tg.face) * 1.5; }
+    const dx = d.tun.x - e.x, dy = d.tun.y - e.y, dl = Math.hypot(dx, dy) || 1; const sp = 6.2; if (dl > 0.25) w.move(e, dx / dl * Math.min(sp * dt, dl), dy / dl * Math.min(sp * dt, dl));
+    if ((w.tick + e.id) % 3 === 0) w.emit({ t: 'dust', x: e.x, y: e.y, a: 6 });
+    if (d.tun.t <= 0 || dl < 0.3 || w.depthAt(e.x, e.y) > 0.08) { d.tun = null; e.sink = 0.5; w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.sfx('crab_click', e.x, e.y); setSt(e, AS.Chase); ai.stT = -0.3; ai.atkCd = 0.25; if (tg) e.face = Math.atan2(tg.y - e.y, tg.x - e.x); }
+    return;
+  }
   if (e.sink > 0) e.sink = Math.max(0, e.sink - dt * 2);
+  if ((ai.st === AS.Chase || ai.st === AS.Circle) && !ai.token && !ai.elite && (w.tick + e.id * 7) % 40 === 0 && !(d.tunCd > w.time) && !w.flags.surge) {
+    const tg = w.get(ai.tgt); const dd = tg ? Math.hypot(tg.x - e.x, tg.y - e.y) : 0;
+    if (tg && tg.k === K.Player && dd > 2.6 && dd < 9 && w.depthAt(e.x, e.y) <= 0.02 && w.rng.chance(0.45)) { let mates = 0; for (const o of w.near(tg.x, tg.y, 5)) if (o !== e && o.alive && o.def === 'scuttler' && o.ai && o.ai.tgt === tg.id && !o.data.tun) mates++; if (mates >= 1) { d.tun = { t: 2.2, x: tg.x, y: tg.y }; d.tunCd = w.time + w.rng.range(9, 14); releaseToken(w, e, def); w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.sfx('crab_click', e.x, e.y, 0.7); } else d.tunCd = w.time + 2; }
+  }
   fighter(w, e, dt, def, { weave: true });
 }
 function brainFighter(w: World, e: Ent, dt: number) { fighter(w, e, dt, ENEMIES[e.def]); }
@@ -661,7 +675,7 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
   else w.flags.pity = pity;
   if (killer && killer.pl) {
     const pl = killer.pl; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 12); pl.char.kills++; pl.killStreak = Math.min(10, pl.killStreak + 1); pl.streakT = 5;
-    let heal = pl.stats.lok + (pl.stats.flags.brine ? 5 : 0); if (pl.stats.flags.brineheart && killer.hp < killer.maxHp * 0.34) heal += 12;
+    let heal = pl.stats.lok + (pl.stats.flags.brine ? 6 : 0); if (pl.stats.flags.brine) pl.buffs.brine = 4; if (pl.stats.flags.brineheart && killer.hp < killer.maxHp * 0.34) heal += 12;
     if (heal > 0) killer.hp = Math.min(killer.maxHp, killer.hp + heal);
     if (pl.stats.flags.bellfounder) { pl.buffs.bell = 6; pl.buffs.bellN = Math.min(5, (pl.buffs.bellN || 0) + 1); w.sfx('bell', killer.x, killer.y, 0.4); }
     if (pl.stats.flags.eye && w.rng.chance(0.25)) { for (let i = 0; i < 3; i++) if (pl.cds[i] > 0) { pl.cds[i] = 0; break; } }

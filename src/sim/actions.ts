@@ -75,7 +75,7 @@ export const BUILD: Record<string, { name: string; text: string; cost: { brass: 
   lure: { name: 'Lure lamp', text: 'Pulses. The Bloom gathers under it.', cost: { brass: 50, mats: { glim: 3, iron: 1 } } },
 };
 export function build(w: World, p: Ent, i: number, kind: string): boolean {
-  const c = p.pl!.char; const b = BUILD[kind]; if (!b || w.flags['sock' + i] || !canAfford(c, b.cost)) return false; pay(c, b.cost); w.flags['sock' + i] = 1;
+  const c = p.pl!.char; const b = BUILD[kind]; if (!b || w.flags['sock' + i] || !canAfford(c, b.cost)) return false; pay(c, b.cost); w.flags['sock' + i] = 1; w.flags['sockk' + i] = kind;
   const o = w.ents.find((e) => e.k === K.Obj && e.s === 'sock' + i); if (o) o.remove = true;
   const mk = w.zone.markers['socket' + i];
   if (kind === 'ballista') { const t = spawnTurret(w, mk.x, mk.y, null, 1e9, 20 + w.story.enemyLevel() * 3); t.s = 'sock' + i; t.maxHp = t.hp = 9999; }

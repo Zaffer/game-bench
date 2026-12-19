@@ -26,7 +26,7 @@ export function grantXp(w: World, p: Ent, n: number) {
   const c = p.pl!.char; if (c.level >= MAX_LEVEL) return;
   c.xp += n;
   while (c.level < MAX_LEVEL && c.xp >= xpFor(c.level)) {
-    c.xp -= xpFor(c.level); c.level++; c.pendingKnacks++;
+    c.xp -= xpFor(c.level); c.level++; if (c.level % 2 === 0) c.pendingKnacks++; // a knack every second level: fewer, weightier choices
     w.recalc(p); p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5); p.pl!.flask = p.pl!.stats.flaskMax;
     w.emit({ t: 'levelup', x: p.x, y: p.y, a: c.level, slot: p.pl!.slot, id: p.id });
   }
@@ -67,7 +67,7 @@ function startAttack(w: World, e: Ent, m: Move, chargeMul: number, heavy: boolea
     if (!heavy) { pl.ammo--; if (pl.ammo <= 0) { pl.reloadT = (WEAPONS.gun.reload ?? 1) * (st.flags.hands ? 0.7 : 1) / st.aspd; } }
   }
   aimAssist(w, e, m.shape === 'shot' || m.shape === 'throw' ? 9 : m.range * st.range + 1.6);
-  pl.move = m; pl.phase = 0; pl.hitIds.length = 0; pl.atkDirX = pl.aimX; pl.atkDirY = pl.aimY; pl.didHit = false;
+  pl.move = m; pl.phase = 0; pl.buffs.ripOnce = 0; pl.buffs.clapOnce = 0; pl.hitIds.length = 0; pl.atkDirX = pl.aimX; pl.atkDirY = pl.aimY; pl.didHit = false;
   pl.charge = chargeMul; pl.heavyHeld = heavy;
   e.face = Math.atan2(pl.aimY, pl.aimX);
   setPS(e, PS.Attack); pl.combatT = 0;
@@ -110,8 +110,9 @@ function meleeHit(w: World, e: Ent, m: Move) {
     if (pl.riposteT > 0) { crit = true; pl.riposteT = 0; }
     if (pl.buffs.slip > 0) { dmg *= 1.5; pl.buffs.slip = 0; }
     if (pl.buffs.ink > 0) { dmg *= 1.6; crit = true; pl.buffs.ink = 0; }
-    if (st.flags.riptide && pl.combo === 2 && !pl.heavyHeld) dmg *= 1.6;
-    if (st.flags.hitter && pl.heavyHeld && pl.charge > 1.2) dmg *= 1.35;
+    const finisher = !pl.heavyHeld && pl.combo === WEAPONS[pl.char.gear.weapon.wc!].light.length - 1;
+    if (st.flags.riptide && finisher) dmg *= 1.45;
+    if (pl.buffs.brine > 0) dmg *= 1.2;
     if (st.flags.close) dmg *= 1 + 0.12 * Math.min(3, nearCount);
     if (st.flags.tidereader && pl.depth > 0.05) dmg *= 1.2;
     if (st.flags.momentum) dmg *= 1 + 0.03 * pl.killStreak;
@@ -131,6 +132,9 @@ function meleeHit(w: World, e: Ent, m: Move) {
       if (!pl.heavyHeld) for (let i = 0; i < 3; i++) pl.cds[i] = Math.max(0, pl.cds[i] - 0.18);
       if (crit && st.flags.deadeye) for (let i = 0; i < 3; i++) pl.cds[i] = Math.max(0, pl.cds[i] - 0.5);
       if (hit.shock && t.alive) chainShock(w, e, t, dmg * 0.4);
+      // Riptide: the finisher drags the pack together; Thunderclap: a full heavy bursts outward
+      if (st.flags.riptide && finisher && !pl.buffs.ripOnce) { pl.buffs.ripOnce = 1; for (const o of w.near(t.x, t.y, 3.4)) if (o !== t && o.alive && o.k === K.Enemy && w.hostile(e, o) && !(o.ai && o.ai.boss)) { const ox = t.x - o.x, oy = t.y - o.y, ol = Math.hypot(ox, oy) || 1; for (let i = 0; i < 3; i++) w.move(o, ox / ol * Math.min(0.45, ol / 4), oy / ol * Math.min(0.45, ol / 4)); } w.emit({ t: 'ring', x: t.x, y: t.y, a: 3.2 }); }
+      if (st.flags.hitter && pl.heavyHeld && pl.charge >= 1 && !pl.buffs.clapOnce) { pl.buffs.clapOnce = 1; w.emit({ t: 'slam', x: t.x, y: t.y, a: 2.4 }); w.sfx('explode', t.x, t.y, 0.5); for (const o of w.near(t.x, t.y, 2.6).slice()) if (o !== t && o.alive && o.k === K.Enemy && w.hostile(e, o)) w.damage(e, o, { dmg: st.dmg * st.dmgMul * 0.45, poise: 34 * st.poiseMul, kb: 4, kind: 'slam', noCrit: true }); }
       w.emit({ t: 'shake', a: m.shake * (crit ? 1.5 : 1), x: dx, y: dy, slot: pl.slot });
     }
   }
@@ -161,6 +165,7 @@ function startDodge(w: World, e: Ent) {
   e.invuln = Math.max(e.invuln, 0.25 * st.iframes);
   w.sfx('dodge', e.x, e.y); w.emit({ t: 'dust', x: e.x, y: e.y, a: 4 });
   if (st.flags.ghost) spawnArea(w, 'decoy', e.x, e.y, 0.6, 1.6, e);
+  if (st.flags.reach && !(pl.buffs.slickCd > 0)) { pl.buffs.slickCd = 2.5; const a = spawnArea(w, 'oil', e.x, e.y, 1.5, 5, e); a.dmg = st.dmg * 0.35; }
   return true;
 }
 
@@ -206,7 +211,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
   const pl = e.pl!, st = pl.stats;
   if (pl.ps === PS.Down || pl.ps === PS.Washed || !e.alive) return 0;
   if (w.flags.god) return 0;
-  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
+  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
   let dmg = h.dmg;
   if (h.kind === 'fire' || h.kind === 'poison') { dmg *= 1 - st.armor * 0.5; pl.combatT = 0; return Math.max(1, dmg); }
   if (pl.ps === PS.Block && !h.unblockable && src) {
@@ -216,6 +221,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
         w.emit({ t: 'parry', x: e.x, y: e.y, slot: pl.slot, id: e.id }); w.sfx('parry', e.x, e.y);
         pl.stam = Math.min(st.stamMax, pl.stam + 30); pl.riposteT = 1.8; e.invuln = 0.3; e.hitstop = 0.1;
         if (st.flags.counter) e.hp = Math.min(e.maxHp, e.hp + 8);
+        if (st.flags.scav && h.kind === 'proj') { const sl = Math.hypot(src.x - e.x, src.y - e.y) || 1; spawnProj(w, e, e.x, e.y, (src.x - e.x) / sl, (src.y - e.y) / sl, { speed: 22, dmg: Math.max(h.dmg * 2, st.dmg * st.dmgMul), poise: 30, kb: 4, pierce: 1, model: 'bolt', range: 16, crit: st.crit, critMul: st.critMul, heavy: true }); }
         if (src.k === K.Enemy && h.kind !== 'proj') { src.hitstop = 0.14; w.damage(e, src, { dmg: st.dmg * 0.3, poise: 999, kb: 3, kind: 'melee', hitstop: 0.14 }); }
         if (st.flags.bell) for (const t of w.near(e.x, e.y, 4).slice()) if (t.alive && w.hostile(e, t) && t !== src) w.damage(e, t, { dmg: st.dmg * 0.3, poise: 999, kb: 4, kind: 'slam' });
         return 0;
