@@ -199,3 +199,24 @@ Fixed 02:50: a pause no longer discards a crewmate's open panel (a newcomer's we
 Left: mouse can click a crewmate's panel; resting at ebb during A Sail does nothing (rest only skips the flood; sleeping through the night now resolves the event); kelp can hide the Matron's body; long co-op tip.
 Its major: a script making light attacks and rolling died to the Matron and the Reeve in ~24 s having dealt 5–12 % — its rolls caught no boss tells; the built-in bot kills both in 32–34 s taking ~60 damage. Not changed.
 Verified by QA: two panels each driven by its own device, world running, pause for all, third player joining; SLIPPED → COUNTER!, PARRY!, THE PACK BREAKS!; Matron lash and Reeve phase; completion signals after reload; no repeated objectives; A SHIP PASSES after ending 1; first-attack slow-motion once only; goto/places/fish/cards APIs; both A Sail outcomes; cutlass frames clean.
+
+## Round 9 — opus, snapshot 02:35 Dec 19 build (scratchpad/judge9/REPORT.md) — **70.1 / 100**
+Scores: feel 7, combat 7, AI 7, progression 6, story 7, visuals 8, audio 5 (unheard), co-op 7, side 6, platform 8, stability 8. Judge model's rounds: 65.4, 67.5, 67.8, 71.5, 66.5, 70.1.
+Measured by the judge: at level 6 a mashing script was downed in ~15 s while rolling and parrying scripts survived; TOGETHER!/TANDEM! fired in a two-player fight; camera zooms to fit both players; two side panels at once; story from a fresh save in 926 game-seconds; completion survives reload.
+Ranked problems → status (03:05):
+1. Counter rarely triggers for a sideways roll — FIXED: a roll begun while a nearby enemy winds up or strikes at you counts as SLIPPED (ring, chime, brief hitstop) and opens a 1.6 s COUNTER
+2. Opening throws a pack at you before teaching — FIXED: one lone crab by the wreck, a pair further on, then the packs (first-flash slow-motion lesson already in)
+3. Mashing walls novices — Gentle difficulty (title screen) softens health and damage; left otherwise
+4. Chapter short (926 game-seconds for the bot) — left
+5. Co-op: an NPC scene near town froze both players — FIXED for the town reaction scenes (said in passing when a crew is aboard); story scenes still hold
+6. Late joiner forced into the rack — FIXED: B closes it (they keep the cutlass; Tally still offers)
+7. Reeve's telegraphs short — FIXED: his wind-ups 25 % longer, other bosses 8 %
+8. Approach to the Matron is a hazard soup — left
+9. No findable Deeps entrance for agents — FIXED: state().places.deepsEntrance + AGENTS.md
+10. Cooking gives no pointer to ingredients — FIXED: the pot says where each comes from
+11. Hero hidden behind props — partly (reveal on big props and walls)
+12. Phone buttons crowded — spread again
+13. Endings thin — first-dusk ship exists; left
+14. Every rack weapon named "Heavy …" — FIXED ("Tally's …")
+15. Weapon balance uneven — left
+Bugs: #chapter-complete documented as present only while the epilogue shows.

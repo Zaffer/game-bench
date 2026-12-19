@@ -3,7 +3,7 @@ import type { World } from './world';
 import { DAY_LEN } from './world';
 import { Ent, K, PS, AS } from './ent';
 import { RNG } from './util';
-import { type Item, rollItem, sellValue, upgradeCost, MEALS, type Slot, makeWeapon, type WClass } from './items';
+import { type Item, rollItem, sellValue, upgradeCost, MEALS, WEAPONS, type Slot, makeWeapon, type WClass } from './items';
 import { spawnPet, spawnTurret, spawnObj } from './objs';
 
 export function equip(w: World, p: Ent, id: number, charm = 0): boolean {
@@ -24,7 +24,7 @@ export function sell(w: World, p: Ent, id: number): number {
 export function pickRack(w: World, p: Ent, wc: WClass): boolean {
   const c = p.pl!.char; if (c.seen.rack) return false; c.seen.rack = 1;
   const tier = Math.max(2, ...w.players.filter((q) => q !== p).map((q) => q.pl!.char.gear.weapon.tier)); // a late pick matches what the crew already carries
-  const it = rollItem(w.rng, tier, { slot: 'weapon', wc, minRar: 1 }); it.rar = 1; c.bag.push(it); equip(w, p, it.id); w.emit({ t: 'loot', x: p.x, y: p.y, s: it.name, a: 1, slot: p.pl!.slot, o: it }); return true;
+  const it = rollItem(w.rng, tier, { slot: 'weapon', wc, minRar: 1 }); it.rar = 1; it.name = "Tally's " + WEAPONS[wc].name; c.bag.push(it); equip(w, p, it.id); w.emit({ t: 'loot', x: p.x, y: p.y, s: it.name, a: 1, slot: p.pl!.slot, o: it }); return true;
 }
 export function sellJunk(w: World, p: Ent): number { const c = p.pl!.char; let v = 0; for (const it of c.bag.filter((x) => x.rar === 0)) v += sell(w, p, it.id); return v; }
 export function openCrates(w: World, p: Ent): { items: Item[]; brass: number; mats: [string, number][] } {

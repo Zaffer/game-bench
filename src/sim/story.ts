@@ -769,6 +769,8 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    // the first minutes: one crab alone by the wreck to learn the roll on, a pair further on, and only then the packs
+    if (!this.w.flags.opened && !this.w.flags.surge1 && this.w.tick > 3 && this.w.zone.id === 'overworld') { this.w.flags.opened = 1; const es = this.w.ents.filter((q) => q.k === K.Enemy && q.alive && q.team !== 0 && !q.def.startsWith('c_') && !q.ai?.boss).map((q) => ({ q, d: Math.hypot(q.x - POI.wreck[0], q.y - POI.wreck[1]) })).filter((v) => v.d < 34).sort((a, b) => a.d - b.d); let nearN = 0, midN = 0; for (const v of es) { if (v.d < 15) { if (nearN++ >= 1) v.q.remove = true; } else if (midN++ >= 2) v.q.remove = true; } }
     if (this.stage !== this.savedStage) { if (this.savedStage) this.after(1.5, () => this.w.emit({ t: 'save' })); this.savedStage = this.stage; } // every story milestone is written down at once
     if ((this.w.tick % 6) === 2 && (this.w.flags.sail === 1 || this.w.flags.sail_turn || this.w.flags.epi_ship === 1 || (this.w.tick % 60) === 2)) this.sailUpdate();
     // finds: hidden while the sea covers them; dig spots glint when someone is near
@@ -802,7 +804,7 @@ export class Story {
         R.unshift(['sail_w', f.sail === 2 && w.day > (f.sail_day ?? 0), [['hale', 'Someone fed a cairn last night. Ships talk to other ships.'], ['hale', 'You cost this town a winter. I will remember who.'], ['pip', 'I saw her sails turn. I waved. Do not tell.']]]);
         R.unshift(['sail_s', f.sail === 3 && w.day > (f.sail_day ?? 0), [['hale', 'The Petrel. Oak, rope, forty barrels. Your share is on the table.'], ['you', 'There were lanterns on her deck. People were holding them.'], ['hale', 'There always are.']]]);
         const nx = R.find((q) => q[1] && !this.hints['scene_' + q[0]] && this.npc(q[2][0][0]));
-        if (nx) { f.reactAt = w.time + 50; this.say(nx[0], nx[2]); if (nx[0] === 'sail_s') { for (const q of w.players) q.pl!.char.brass += 60; w.emit({ t: 'toast', s: 'Your share of the Petrel: <span class="gold">+60◈</span>' }); } }
+        if (nx) { f.reactAt = w.time + 50; this.say(nx[0], nx[2], undefined, w.players.length > 1); if (nx[0] === 'sail_s') { for (const q of w.players) q.pl!.char.brass += 60; w.emit({ t: 'toast', s: 'Your share of the Petrel: <span class="gold">+60◈</span>' }); } }
       }
     }
     // townsfolk stretch their legs by day

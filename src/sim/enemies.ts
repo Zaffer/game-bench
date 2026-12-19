@@ -352,7 +352,7 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
       break;
     }
     case AS.Windup: {
-      const a = def.atks[ai.atk % def.atks.length]; const wind = a.wind * (ai.elite ? 0.9 : 1) * (ai.boss ? 1 : 1.12);
+      const a = def.atks[ai.atk % def.atks.length]; const wind = a.wind * (ai.elite ? 0.9 : 1) * (ai.boss ? (e.def === 'duelist' ? 1.25 : 1.08) : 1.12);
       e.anim = a.anim ?? 'atk'; e.frame = ai.stT < wind * 0.4 ? 0 : 1; e.vx = e.vy = 0;
       if (tgt && ai.stT < wind - (a.track ?? 0.15)) e.face = turnToward(e.face, Math.atan2(dy, dx), 7 * dt);
       if (ai.stT >= wind) { ai.dirX = Math.cos(e.face); ai.dirY = Math.sin(e.face); setSt(e, AS.Strike); w.sfx(a.sfx ?? 'swing_light', e.x, e.y, 0.7); if (o.onStrike && o.onStrike(w, e, a)) { /* custom strike handled */ } }

@@ -164,6 +164,7 @@ function startDodge(w: World, e: Ent) {
   if (l < 0.2) { dx = -Math.cos(e.face); dy = -Math.sin(e.face); } else { dx /= l; dy /= l; }
   pl.atkDirX = dx; pl.atkDirY = dy; if (l >= 0.2) e.face = Math.atan2(dy, dx);
   setPS(e, PS.Dodge); pl.move = null; pl.hitIds.length = 0;
+  if (!pl.buffs.pdCd) for (const o of w.near(e.x, e.y, 4.2)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.6; e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
   e.invuln = Math.max(e.invuln, 0.25 * st.iframes);
   w.sfx('dodge', e.x, e.y); w.emit({ t: 'dust', x: e.x, y: e.y, a: 4 });
   if (st.flags.ghost) spawnArea(w, 'decoy', e.x, e.y, 0.6, 1.6, e);
@@ -213,7 +214,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
   const pl = e.pl!, st = pl.stats;
   if (pl.ps === PS.Down || pl.ps === PS.Washed || !e.alive) return 0;
   if (w.flags.god) return 0;
-  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; pl.buffs.counter = 1.4; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
+  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; pl.buffs.counter = 1.6; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
   let dmg = h.dmg;
   if (h.kind === 'fire' || h.kind === 'poison') { dmg *= 1 - st.armor * 0.5; pl.combatT = 0; return Math.max(1, dmg); }
   if (pl.ps === PS.Block && !h.unblockable && src) {

@@ -137,7 +137,7 @@ export class View {
       case 'clank': this.burst(x, y, ev.z ?? 0.5, 7, C.spark, 5, 3, 0.2, 1, 6, 1); break;
       case 'riposte': this.float(x, y, ev.z ?? 1.9, ev.s ?? 'RIPOSTE!', C.gold, 1, 1.0); break;
       case 'parry': this.float(x, y, 2.1, 'PARRY!', C.white, 1, 1.0); this.addFx('ring', x, y, 0.25, 2.2, 0, 0, C.white); this.burst(x, y, 1, 24, C.spark, 7, 4, 0.35, 1, 4, 1); this.addShake(0.5); this.flashScreen(C.white, 0.22); break;
-      case 'dodged': this.float(x, y, 2, 'SLIPPED', C.xp, 1, 0.55); break;
+      case 'dodged': this.float(x, y, 2, 'SLIPPED', C.xp, 1, 0.7); this.addFx('ring', x, y, 0.22, 1.5, 0, 0, C.xp); break;
       case 'blocked': this.burst(x, y, 1, 8, C.spark, 5, 3, 0.2, 1, 6, 1); this.addShake(0.2); break;
       case 'hurt': this.addShake(0.25 + (ev.a ?? 0) * 1.5); this.hurtVig = Math.min(1, this.hurtVig + 0.35 + (ev.a ?? 0) * 2); break;
       case 'heal': this.burst(x, y, 0.8, 12, C.heal, 1.5, 3, 0.7, 1, -2, 1); if ((ev.a ?? 0) > 1) this.float(x, y, 1.8, '+' + Math.round(ev.a!), C.heal); break;
