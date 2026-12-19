@@ -214,6 +214,8 @@ class Game implements GameApi {
       if (this.cardsOpen) { (window as any).__cardsNav?.(nav); d.anyPress = false; continue; }
       let l = this.locals.find((x) => x.dev === d);
       if (!l && (d.type === 'kbm' || d.type === 'touch')) { const seat = this.locals.find((x) => x.dev.type === 'kbm' || x.dev.type === 'touch'); if (seat && d.anyPress) { seat.dev = d; l = seat; document.body.classList.toggle('touch', d.type === 'touch'); } }
+      // one person changing hands (keyboard put down a while ago, a controller picked up, or the reverse) keeps their character rather than washing a second one ashore
+      if (!l && d.anyPress && this.state === 'play' && !ui.menu && this.locals.length === 1 && this.locals[0].dev.type !== 'bot' && this.locals[0].dev.type !== d.type && inp.now - this.locals[0].dev.lastUsed > 15) { this.locals[0].dev = d; l = this.locals[0]; d.pressedLatch = 0; document.body.classList.toggle('touch', d.type === 'touch'); ui.toast(d.type === 'pad' ? 'Controller in hand' : 'Keyboard and mouse in hand'); }
       if (!l && d.anyPress && this.state === 'play' && !ui.menu && this.net.role !== 'client') { l = this.addLocal(d) ?? undefined; d.pressedLatch = 0; }
       d.anyPress = false;
       if (!l) continue;

@@ -91,6 +91,8 @@ export class UI {
     if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) { const t = this.hintQ.shift()!; if (t.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { this.hintsSeen.flask = 0; return; } this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
     if (this.knackHold > 0) this.knackHold -= dt;
+    // a pad is plugged in but nobody is holding it: say how to drop in
+    if ((this.tick % 45) === 0) { const free = !this.titleOpen && g.locals.length < 4 && (g as any).net.role !== 'client' && (g as any).input.devices().some((d2: Device) => d2.type === 'pad' && !g.locals.some((l) => l.dev === d2)); if (free && !this.joinEl) { this.joinEl = h('div.joinhint', null, 'Controller found — press any button to wash ashore'); this.hudLayer.append(this.joinEl); } else if (!free && this.joinEl) { this.joinEl.remove(); this.joinEl = null; } }
     if (w.cine > 0 || this.sceneQ.length) this.knackHold = Math.max(this.knackHold, 7);
     // someone else in the crew moved the scene on: do not sit in letterbox while the world runs
     if (this.cineOn && this.sceneQ.length) { this.sceneAge += dt; if (this.sceneAge > 1.2 && !(w.cine > 0)) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.setCine(false); } } else this.sceneAge = 0;
@@ -183,7 +185,7 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
-  knackHold = 0; sceneAge = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  joinEl: HTMLElement | null = null; knackHold = 0; sceneAge = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
   cineOn = false; cineTimer = 0;
@@ -273,7 +275,7 @@ export class UI {
     const done = () => this.render();
     switch (name) {
       case 'main': return this.frame(c.name, l, name, [() => this.gearTab(l), () => this.knackTab(l), () => this.skillTab(l), () => this.journalTab(), () => this.chartTab(l), () => this.settingsTab(l)][m.tab]());
-      case 'pause': return h('div.panel', { style: 'width:calc(var(--u)*120)' }, h('div.title', null, 'PAUSED'), this.btn('Resume', () => this.close()), this.btn('Gear & journal', () => { this.open('main', l.slot); }), g.online.role !== 'client' ? this.btn(g.online.role === 'host' ? `Crossing <span class="gold">${g.online.code}</span> · ${g.online.peers + 1} aboard` : 'Crew up online (host this voyage)', () => { this.open('online', l.slot); }) : h('div.sub', null, `Aboard crossing ${g.online.code}`), this.btn('Settings', () => { this.open('main', l.slot); this.menu!.tab = 5; this.render(); }), this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }), this.btn('Exit game', () => g.exitSite()), this.hintbar(l));
+      case 'pause': return h('div.panel', { style: 'width:calc(var(--u)*120)' }, h('div.title', null, 'PAUSED'), this.btn('Resume', () => this.close()), this.btn('Gear & journal', () => { this.open('main', l.slot); }), g.online.role !== 'client' ? this.btn(g.online.role === 'host' ? `Crossing <span class="gold">${g.online.code}</span> · ${g.online.peers + 1} aboard` : 'Crew up online (host this voyage)', () => { this.open('online', l.slot); }) : h('div.sub', null, `Aboard crossing ${g.online.code}`), this.btn('Settings', () => { this.open('main', l.slot); this.menu!.tab = 5; this.render(); }), g.locals.length > 1 && (g as any).net.role !== 'client' ? this.btn(`${l.ent.pl!.char.name}: leave the crew (drop out)`, () => { this.close(true); (g as any).removeLocal(l); this.toast(`${l.ent.pl!.char.name} goes back to the tavern`); }) : null, this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }), this.btn('Exit game', () => g.exitSite()), this.hintbar(l));
       case 'knack': {
         const offer = c.offer ?? [];
         return h('div.panel', null, h('div.title', null, `SALT ${c.level} — CHOOSE A KNACK`), h('div.sub', null, `${c.name}: what did the sea teach you?` + (c.pendingKnacks > 1 ? ` (${c.pendingKnacks} to choose)` : '')),
@@ -410,7 +412,7 @@ export class UI {
       this.btn(`Difficulty: <span class="gold">${['Gentle — for a relaxed evening', 'Standard', 'Harsh — for old salts'][s.diff ?? 1]}</span>`, () => { s.diff = ((s.diff ?? 1) + 1) % 3; g.applySettings(); this.render(); }),
       tog('guide', 'Guidance (objective + arrow)'), tog('rumble', 'Controller rumble'), tog('swap', 'Twin-stick triggers (RT attack, RB heavy)'), tog('fps', 'Show frame rate'),
       this.btn(`Zoom: <span class="gold">${['far', 'normal', 'near'][s.zoom + 1]}</span>`, () => { s.zoom = s.zoom >= 1 ? -1 : s.zoom + 1; g.applySettings(); this.render(); }), this.btn('Toggle fullscreen', () => g.toggleFullscreen()),
-      this.btn('Controls', () => { this.open('controls', l?.slot ?? 0); }), inGame ? this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }) : null, this.btn('Exit game', () => g.exitSite())));
+      this.btn('Controls', () => { this.open('controls', l?.slot ?? 0); }), inGame && l && g.locals.length > 1 && (g as any).net.role !== 'client' ? this.btn(`${l.ent.pl!.char.name}: leave the crew (drop out)`, () => { this.close(true); (g as any).removeLocal(l); this.toast(`${l.ent.pl!.char.name} goes back to the tavern`); }) : null, inGame ? this.btn('Save & quit to title', () => { this.close(true); g.exitToTitle(); }) : null, this.btn('Exit game', () => g.exitSite())));
   }
   controlsText(l: Local | undefined) { const gl = glyphs(l?.dev); return `${k(gl.atk)} strike · ${k(gl.heavy)} hold: heavy · ${k(gl.dodge)} roll · ${k(gl.block)} block/parry · ${k(gl.s.join(' '))} skills · ${k(gl.flask)} flask · ${k(gl.use)} interact · ${k(gl.menu)} sea-bag`; }
   private crateTab(l: Local) {

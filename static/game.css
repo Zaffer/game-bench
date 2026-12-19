@@ -184,3 +184,6 @@ body.touch .obj { top: calc(var(--u) * 34 + var(--sat)); }
 .touch .hud.p3 { top: calc(var(--u) * 4 + var(--sat)); right: auto; left: calc(var(--u) * 186 + var(--sal)); }
 .touch .hud .skills { display: none; }
 .touch.many .hud, .touch .many .hud { width: calc(var(--u) * 70); }
+
+.joinhint { position: absolute; right: calc(var(--u) * 4 + var(--sar)); top: calc(var(--u) * 4 + var(--sat)); font-size: calc(var(--u) * 6); color: var(--teal); text-shadow: calc(var(--u)) calc(var(--u)) 0 #000; animation: blink 2.4s steps(2) infinite; }
+body.cine .joinhint { visibility: hidden; }
