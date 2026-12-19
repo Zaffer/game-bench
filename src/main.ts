@@ -67,6 +67,7 @@ class Game implements GameApi {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && !params.has('nosw')) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     this.installApi();
     if (params.has('agent')) { this.bot.agentMode = true; this.settings.guide = 1; }
+    if (params.has('join') && !params.has('autostart')) { const code = String(params.get('join')).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); if (code.length >= 4) { this.ui.joinCode = code; this.ui.open('online', 0); this.joinOnline(code); } }
     if (params.has('autostart') || params.has('agent')) { this.ui.hideTitle(); if (params.has('continue') && this.hasSave()) this.continueGame(); else this.newGame(); }
     if (params.has('agent')) this.agentPause = true;
     if (params.has('autoplay')) { this.bot.autoplay = true; this.bot.active = true; this.agentPause = false; }

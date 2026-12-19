@@ -79,7 +79,7 @@ export class UI {
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
     this.sceneUpd(dt);
-    { const mo = (!!this.menu && this.menu.name !== 'fish') || this.epiOpen || !!(g as any).cardsOpen; if (mo !== this.menuOpenCls) { this.menuOpenCls = mo; document.body.classList.toggle('menuopen', mo); } if (this.sceneEl) this.sceneEl.style.visibility = this.menu || this.titleOpen || this.epiOpen ? 'hidden' : ''; }
+    { const mo = (!!this.menu && this.menu.name !== 'fish') || this.epiOpen || !!(g as any).cardsOpen; if (mo !== this.menuOpenCls) { this.menuOpenCls = mo; document.body.classList.toggle('menuopen', mo); } if (this.sceneEl) this.sceneEl.style.visibility = this.menu || this.titleOpen || this.epiOpen || (g as any).cardsOpen ? 'hidden' : ''; }
     if ((this.tick % 60) === 0 && !this.titleOpen && !w.zone.interior) { if (w.rain > 0.5 && !this.hintsSeen.rain) { this.hintsSeen.rain = 1; this.hint('Rain. Everything out here is soaked — <span class="teal">shock bites harder</span>, fire gutters out.'); } if (w.fog > 0.5 && !this.hintsSeen.fog) { this.hintsSeen.fog = 1; this.hint('Fog. Nothing sees far in it — not them, and not you.'); } }
     const hide = this.titleOpen || this.introOpen; this.hudLayer.style.display = hide ? 'none' : ''; this.world2d.style.display = hide ? 'none' : '';
     if ((this.tick & 3) === 0) this.updTop(fpsText);
@@ -113,7 +113,7 @@ export class UI {
     // interaction prompt
     const show = !!pl.prompt && !this.menu && pl.ps !== PS.Down;
     if (show || pl.ps === PS.Channel || pl.ps === PS.Charge) {
-      const p = this.g.view.toScreen(e.x, e.y, e.h + 0.9, this.tmp); hd.prompt.style.display = ''; hd.prompt.style.left = p.x + 'px'; hd.prompt.style.top = p.y + 'px';
+      const p = this.g.view.toScreen(e.x, e.y, e.h + 0.9, this.tmp); hd.prompt.style.display = ''; hd.prompt.style.left = p.x + 'px'; hd.prompt.style.top = (p.y - (this.g.locals.length > 1 ? l.slot * 22 : 0)) + 'px';
       if (pl.ps === PS.Charge) { hd.promptT.textContent = pl.charge >= 1 ? 'RELEASE!' : 'charging'; hd.hold.style.width = pl.charge * 100 + '%'; }
       else { const txt = (gl.use ? `<span class="k">${gl.use}</span>` : '') + pl.prompt; if ((hd.promptT as any)._t !== txt) { hd.promptT.innerHTML = txt; (hd.promptT as any)._t = txt; } hd.hold.style.width = pl.ps === PS.Channel ? clamp(pl.channelT / pl.channelNeed, 0, 1) * 100 + '%' : '0'; }
     } else hd.prompt.style.display = 'none';
@@ -170,10 +170,10 @@ export class UI {
       case 'ending': this.epilogue(ev.s!, ev.o as string[]); break;
       case 'zone': for (const [, b] of this.barks) b.el.remove(); this.barks.clear(); if (w.zone.interior) this.banner(w.zone.name.toUpperCase(), ''); break;
       case 'deny': g.playSfx('ui_error'); break;
-      case 'tell': if (!this.hintsSeen.dodge && w.story.stage !== 'end') { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.dodge = 1; this.hint(`A red flash means a blow is coming. Roll ${k(gl.dodge)} through it — or block ${k(gl.block)} at the last instant to parry.`); } break;
-      case 'clank': if (!this.hintsSeen.shell) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.shell = 1; this.hint(`Shells turn blades. Strike from behind — or hold ${k(gl.heavy)} for a heavy blow that flips them.`); } break;
+      case 'tell': if (!this.hintsSeen.dodge && w.story.stage !== 'end' && this.nearLocal(ev, 7)) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.dodge = 1; this.hint(`A red flash means a blow is coming. Roll ${k(gl.dodge)} through it — or block ${k(gl.block)} at the last instant to parry.`); } break;
+      case 'clank': if (!this.hintsSeen.shell && this.nearLocal(ev, 5)) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.shell = 1; this.hint(`Shells turn blades. Strike from behind — or hold ${k(gl.heavy)} for a heavy blow that flips them.`); } break;
       case 'hurt': { const l = g.locals.find((x) => x.slot === ev.slot); if (l && !this.hintsSeen.flask && l.ent.hp < l.ent.maxHp * 0.5 && l.ent.pl!.flask > 0) { this.hintsSeen.flask = 1; const gl = glyphs(l.dev); this.hint(`You are hurt. Drink from your flask ${k(gl.flask || 'FLASK')} — it refills when you rest.`); } break; }
-      case 'stagger': if (!this.hintsSeen.stag) { this.hintsSeen.stag = 1; this.hint('Staggered! A yellow, reeling foe takes half again as much damage. Heavy blows and parries break their guard.'); } break;
+      case 'stagger': if (!this.hintsSeen.stag && this.nearLocal(ev, 6)) { this.hintsSeen.stag = 1; this.hint('Staggered! A yellow, reeling foe takes half again as much damage. Heavy blows and parries break their guard.'); } break;
       case 'down': if (g.locals.length > 1) this.hint('A friend is down! Stand over them and hold the interact button.'); break;
     }
   }
@@ -186,7 +186,7 @@ export class UI {
   private sceneNext() { this.sceneQ.shift(); this.sceneT = 0; this.sceneN = -1; if (!this.sceneQ.length) this.setCine(false); if (!this.sceneQ.length && this.sceneId) { const l0 = this.g.locals[0]; if (l0) this.g.act('sceneDone', l0.slot, this.sceneId); this.sceneId = ''; } if (!this.sceneQ.length && this.sceneEl) { const el = this.sceneEl; this.sceneEl = null; el.classList.add('out'); setTimeout(() => el.remove(), 350); } else if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } }
   private sceneUpd(dt: number) {
     const ln = this.sceneQ[0]; if (!ln) return; const g = this.g;
-    if (this.menu || this.titleOpen || this.epiOpen) return;
+    if (this.menu || this.titleOpen || this.epiOpen || (g as any).cardsOpen) return;
     if (!this.sceneEl) {
       const me = g.locals[0]?.ent; const you = !ln.who; const model = you ? me?.model ?? 'pl_gaff' : ln.model; const variant = you ? me?.pal ?? 0 : (g.world.get(ln.id)?.pal ?? 0);
       const port = h('div.port'); if (model) { const src = spriteCanvas(model, 'idle', 1, 0, variant); if (src.width > 1) { const c = document.createElement('canvas'); const sz = Math.min(src.width, 18); c.width = sz; c.height = sz; const hy = Math.max(0, Math.floor(src.height * 0.06)); c.getContext('2d')!.drawImage(src, Math.floor((src.width - sz) / 2), hy, sz, sz, 0, 0, sz, sz); port.append(c); } }
@@ -200,6 +200,7 @@ export class UI {
     if (n !== this.sceneN) { this.sceneN = n; this.sceneTxt!.textContent = ln.text.slice(0, n); this.sceneEl.classList.toggle('done', n >= ln.text.length); }
     if (this.sceneT > ln.text.length / 55 + 1.5 + ln.text.length * 0.032) this.sceneNext();
   }
+  private nearLocal(ev: Ev, r: number) { if (ev.x === undefined || ev.y === undefined) return true; return this.g.locals.some((l) => Math.hypot(l.ent.x - ev.x!, l.ent.y - ev.y!) < r); }
   banner(a: string, b: string) { const el = h('div.banner', null, h('div.b1', null, a), h('div.b2', null, b)); for (const o of Array.from(this.overlay.querySelectorAll('.banner,.bossmsg'))) o.remove(); this.overlay.append(this.autoRemove(el, 3600)); }
   toast(html: string) { const el = h('div.toast', { html }); this.toasts.append(this.autoRemove(el, 3200)); while (this.toasts.children.length > 6) this.toasts.firstChild!.remove(); }
   hint(html: string) { if (this.hintQ.length < 4) this.hintQ.push(html); }
@@ -445,10 +446,12 @@ export class UI {
     inp.value = this.joinCode; inp.addEventListener('input', () => { this.joinCode = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); });
     const keys = h('div.grid', { style: 'grid-template-columns:repeat(9, auto);gap:calc(var(--u)*1)' }, ...'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('').map((ch) => { const b = this.btn(ch, () => { this.joinCode = (this.joinCode + ch).slice(0, 5); this.onlineMsg = ''; this.render(); }, { cls: '.small' }); b.style.fontFamily = 'Silk'; b.style.textAlign = 'center'; return b; }), this.btn('⌫', () => { this.joinCode = this.joinCode.slice(0, -1); this.render(); }, { cls: '.small' }));
     const join = () => { const v = inp.value.trim().toUpperCase(); if (v.length >= 4) { g.joinOnline(v); this.render(); } else { g.playSfx('ui_error'); this.onlineMsg = 'Type the five-letter code your host can see.'; this.render(); } };
-    inp.addEventListener('keydown', (ev2) => { ev2.stopPropagation(); if (ev2.key === 'Enter') { ev2.preventDefault(); join(); } else if (ev2.key === 'Escape') { ev2.preventDefault(); inp.blur(); } });
+    inp.addEventListener('keydown', (ev2) => { if (ev2.key !== 'ArrowDown' && ev2.key !== 'ArrowUp' && ev2.key !== 'Tab') ev2.stopPropagation(); if (ev2.key === 'Enter') { ev2.preventDefault(); join(); } else if (ev2.key === 'Escape') { ev2.preventDefault(); inp.blur(); } });
+    inp.addEventListener('keydown', (ev2) => { if (ev2.key === 'ArrowDown' || ev2.key === 'ArrowUp' || ev2.key === 'Tab') inp.blur(); }, true);
+    if (o.role === '' && (g as any).state !== 'play' && !document.body.classList.contains('touch') && !this.joinCode) setTimeout(() => { if (this.menu?.name === 'online' && document.activeElement !== inp) inp.focus(); }, 60);
     const inGame = (g as any).state === 'play';
     return h('div.panel', { style: 'width:calc(var(--u)*170)' }, h('div.title', null, 'CREW UP ONLINE'),
-      o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.peers ? 'Crew aboard: ' + (o.peers + 1) : 'Waiting for crew'}. Friends choose "Join a crossing" on the title screen and type this code.`), inGame ? this.btn('Back to the voyage', () => this.close()) : null, this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
+      o.role === 'host' ? h('div.col', null, h('div', null, 'Your crossing code:'), h('div.title', { style: 'font-size:calc(var(--u)*18);text-align:center;letter-spacing:calc(var(--u)*3)' }, o.code), h('div.sub', null, `${o.peers ? 'Crew aboard: ' + (o.peers + 1) : 'Waiting for crew'}. Friends choose "Join a crossing" on the title screen and type this code.`), this.btn('Copy an invite link', () => { const url = location.origin + location.pathname + '?join=' + o.code; try { navigator.clipboard.writeText(url).then(() => this.toast('Invite link copied'), () => this.toast(url)); } catch { this.toast(url); } }), inGame ? this.btn('Back to the voyage', () => this.close()) : null, this.btn('Close the crossing', () => { g.leaveOnline(); this.render(); }))
         : o.role === 'client' ? h('div.col', null, h('div', null, `Crossing ${o.code}: ${o.status}`), this.btn('Leave', () => { g.leaveOnline(); this.render(); }))
           : h('div.col', null, h('div.sub', null, 'Peer-to-peer over WebRTC. One player hosts their world; up to three friends join with a code.'), this.btn('Host a crossing (your world)', () => { g.hostOnline(); this.render(); }), h('div.sep'), inGame ? null : h('div', null, 'Join a crossing:'), inGame ? null : inp, inGame ? null : keys, inGame ? null : this.btn('Join', join), this.onlineMsg && !inGame ? h('div.red', null, this.onlineMsg) : null),
       o.role === 'host' && inGame ? null : this.btn('Back', () => this.close()));

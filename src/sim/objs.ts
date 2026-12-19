@@ -295,7 +295,7 @@ export function findInteract(w: World, e: Ent) {
     if (!o.alive || o === e) continue;
     const d = Math.hypot(o.x - e.x, o.y - e.y) - o.r;
     if (o.k === K.Obj && o.data?.use) { if (d < 1.5) { const t = w.story.promptFor(o, e); if (t) consider(o.id, d, (o.data.hold ?? 0) >= 0.5 ? 'Hold: ' + t : t); } }
-    else if (o.k === K.Npc && d < 1.7) { const t = w.story.npcPrompt(o, e); if (t) consider(o.id, d + 0.2, t); }
+    else if (o.k === K.Npc && d < 1.7) { const t = w.story.npcPrompt(o, e); if (t) consider(o.id, d + (o.def.startsWith('folk') ? 1.4 : 0.2), t); }
   }
   const z = w.zone;
   for (let i = 0; i < z.exits.length; i++) { const x = z.exits[i]; const d = Math.hypot(x.x - e.x, x.y - e.y); if (d < x.r + 0.6) { const ok = w.story.exitOpen(x); if (ok !== '') consider(-1 - i, d - 0.5, ok === true ? x.label : ok); } }

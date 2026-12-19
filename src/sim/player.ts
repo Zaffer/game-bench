@@ -253,7 +253,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   if (pl.streakT > 0) { pl.streakT -= dt; if (pl.streakT <= 0) pl.killStreak = 0; }
   if (pl.char.mealT > 0) { pl.char.mealT -= dt; if (pl.char.mealT <= 0) { pl.char.meal = ''; w.recalc(e); } }
   // input buffer
-  const bufMask = BTN.ATK | BTN.HEAVY | BTN.DODGE | BTN.S1 | BTN.S2 | BTN.S3;
+  const bufMask = BTN.ATK | BTN.HEAVY | BTN.DODGE | BTN.S1 | BTN.S2 | BTN.S3 | BTN.FLASK;
   if (inp.pressed & bufMask) { pl.bufBtn = inp.pressed & bufMask; pl.bufT = BUF; } else if (pl.bufT > 0 && !(pl.ps === PS.Attack && pl.phase < 2 && (pl.bufBtn & (BTN.ATK | BTN.HEAVY | BTN.DODGE)))) { pl.bufT -= dt; if (pl.bufT <= 0) pl.bufBtn = 0; }
   const take = (b: number) => { if (pl.bufBtn & b) { pl.bufBtn = 0; pl.bufT = 0; return true; } return false; };
   // aim
@@ -311,7 +311,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
       if (inp.held & BTN.BLOCK) { setPS(e, PS.Block); pl.parryT = 0; break; }
       for (let i = 0; i < 3; i++) if (pl.bufBtn & (BTN.S1 << i)) { pl.bufBtn = 0; if (castSkill(w, e, i)) break; }
       if (pl.ps !== PS.Free) break;
-      if (inp.pressed & BTN.FLASK) {
+      if (take(BTN.FLASK)) { // buffered: a tap mid-swing drinks as soon as your hands are free
         if (pl.flask > 0 && e.hp < e.maxHp) {
           pl.flask--; const heal = st.flaskHeal; e.hp = Math.min(e.maxHp, e.hp + heal);
           if (st.flags.draught) { e.burn = e.poison = e.shock = 0; }
