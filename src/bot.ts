@@ -244,6 +244,8 @@ export class Bot {
     s.t -= dt; if (s.t <= 0 || (s.until && s.until())) { this.script = null; if (!this.autoplay) { this.active = false; g.agentPause = this.agentMode; } s.done(this.state()); }
   }
   blockT = 0; keepUi = false;
+  /** what is written on the card table right now (for agents playing Tidelines through menu('cardkey', ...)) */
+  cardText() { if (typeof document === 'undefined') return { open: false }; const el = document.querySelector('.tl-root') as HTMLElement | null; return { open: !!el, text: el ? el.innerText.replace(/\n+/g, ' | ').slice(0, 1400) : '', focus: el ? ((el.querySelector('.tl-foc') as HTMLElement | null)?.innerText ?? '').replace(/\n+/g, ' ').slice(0, 120) : '' }; }
   autoplay = false; agentMode = false; cineT = 0; lastScene: { id: string; lines: { who: string; text: string }[] } | null = null;
   private run(seconds: number, fn: (i: Input, e: Ent) => void, until?: () => boolean): Promise<any> {
     return new Promise((res) => { if (this.g.state !== 'play') { res({ error: 'not playing — call wrecklight.start() first' }); return; } this.script = { t: seconds, fn, done: res, until }; this.active = true; this.g.agentPause = false; });
@@ -292,6 +294,8 @@ export class Bot {
       case 'cook_': return A.cook(w, e, a[0]); case 'pet': return A.pickPet(w, e, a[0] ?? 'otter'); case 'feed': return A.feedPet(w, e, a[0] ?? 'fish'); case 'scrap': return A.petSpar(w, e);
       case 'build': return A.build(w, e, a[0], a[1]); case 'plant': return A.plotAct(w, e, a[0], a[1]); case 'ferry': { if (!w.story.beacons[a[0]]) return { error: 'that beacon is not lit yet: walk there and light it first', lit: Object.keys(w.story.beacons).filter((k) => w.story.beacons[k]) }; if (w.zone.id !== 'overworld' || w.flags.surge) return { error: 'the ferry only runs from the flats, and not during a surge' }; return A.ferryTo(w, e, a[0]); }
       case 'stormbell': return A.stormBell(w, e, a[0] ?? 1); case 'duel': A.startDuel(w, a[0] ?? 0); return this.state();
+      case 'cards': { if (!g.cardsOpen) g.openCards(e.pl!.slot); return this.cardText(); }
+      case 'cardkey': { const nv = (typeof window !== 'undefined' && (window as any).__cardsNav) as ((n: any) => void) | undefined; if (!nv || !g.cardsOpen) return { error: 'the card table is not open: menu("cards") first' }; for (const k of a) nv({ [String(k)]: true }); return this.cardText(); }
       case 'close': if (typeof window !== 'undefined' && (window as any).__cardsClose) (window as any).__cardsClose(); g.ui.close(true); return this.state();
     }
     return { error: 'unknown menu action ' + action };
