@@ -325,7 +325,7 @@ function fighter(w: World, e: Ent, dt: number, def: EnemyDef, o: FighterOpts = {
       }
       const engage = a.range * 0.82 + (a.lunge > 0 ? a.lunge * 0.5 : 0);
       if (reach > def.ring + 2.5) { releaseToken(w, e, def); moveTo(w, e, tgt!.x, tgt!.y, def.speed, dt); return; }
-      const has = ai.atkCd <= 0 && tgt && (tgt.k !== K.Player || takeToken(w, e, def, tgt.id));
+      const has = ai.atkCd <= 0 && tgt && (tgt.k !== K.Player || e.data.rushT > w.time || takeToken(w, e, def, tgt.id)); // something shot from out of reach does not wait its turn
       if (has) {
         ai2.st = AS.Chase;
         // a turn it cannot use (blocked by a rock, a hull, its own pack) goes back to the pack after a few seconds
