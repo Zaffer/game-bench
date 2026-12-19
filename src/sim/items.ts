@@ -152,7 +152,7 @@ export function makeUnique(id: string, tier: number): Item {
   return { id: uid++, slot: u.slot, base: u.wc ?? u.slot, wc: u.wc, name: u.name, rar: 3, tier, ups: 0, aff: u.aff.map((a) => ({ ...a })), uniq: id, isNew: true };
 }
 export function rollItem(rng: RNG, tier: number, opts: { slot?: Slot; wc?: WClass; minRar?: number; luck?: number } = {}): Item {
-  const slot: Slot = opts.slot ?? rng.weighted(['weapon', 'coat', 'hat', 'charm'] as Slot[], (s) => (s === 'weapon' ? 3.4 : s === 'charm' ? 2.4 : 2));
+  const slot: Slot = opts.slot ?? rng.weighted(['weapon', 'coat', 'hat', 'charm'] as Slot[], (s) => (s === 'weapon' ? 3.4 : s === 'charm' ? 1.6 : 2.2));
   const wc: WClass | undefined = slot === 'weapon' ? opts.wc ?? rng.pick(['gaff', 'cutlass', 'maul', 'gun', 'hatchet'] as WClass[]) : undefined;
   let rar = 0; const r = rng.next() - (opts.luck ?? 0);
   if (r < 0.1) rar = 2; else if (r < 0.48) rar = 1;

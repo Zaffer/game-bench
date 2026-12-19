@@ -406,7 +406,7 @@ export class UI {
       const wet = !z.interior && e < w.tide; const edge = wet && Math.abs(w.tide - e) < 0.06;
       ctx.fillStyle = edge ? '#f4ead0' : wet ? (w.tide - e > 0.5 ? '#6f9fb4' : '#9cc4c8') : col[t] ?? '#b8a678'; ctx.fillRect(X - S, Y, S * 2, S);
     }
-    const mark = (x: number, y: number, c2: string, r = 4, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#3a2814'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '16px Silk, monospace'; ctx.fillStyle = 'rgba(240,228,190,0.85)'; ctx.fillText(label.toUpperCase(), X + r + 5, Y + 7); ctx.fillText(label.toUpperCase(), X + r + 3, Y + 5); ctx.fillStyle = '#3a2814'; ctx.fillText(label.toUpperCase(), X + r + 4, Y + 6); } };
+    const mark = (x: number, y: number, c2: string, r = 4, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#3a2814'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '16px Silk, monospace'; ctx.fillStyle = 'rgba(240,228,190,0.85)'; ctx.fillText(label.toUpperCase(), X + r + 11, Y + 7); ctx.fillText(label.toUpperCase(), X + r + 9, Y + 5); ctx.fillStyle = '#3a2814'; ctx.fillText(label.toUpperCase(), X + r + 10, Y + 6); } };
     if (ow) {
       const seen = (x: number, y: number) => g.explored[(Math.floor(y) >> 2) * 64 + (Math.floor(x) >> 2)];
       mark(POI.town[0], POI.town[1], '#c8402c', 5, 'LOWMARK');
