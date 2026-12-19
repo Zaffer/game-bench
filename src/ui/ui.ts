@@ -178,7 +178,7 @@ export class UI {
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
       case 'learn': this.banner(ev.s!.toUpperCase(), ev.s2 ?? ''); if (!this.hintsSeen.skill && g.locals.some((l) => l.slot === ev.slot)) { this.hintsSeen.skill = 1; const gl = glyphs(g.locals[0]?.dev); this.hint(`New skill! Use it with ${k(gl.s[0])} ${k(gl.s[1])} ${k(gl.s[2])}. Swap skills in the sea-bag ${k(gl.menu)}.`); } break;
       case 'knack': this.toast(`<span class="gold">Knack:</span> ${ev.s}`); break;
-      case 'levelup': this.toast(`<span class="gold">SALT ${ev.a}</span> — ` + ((ev.a ?? 0) % 2 === 0 ? 'a knack is ready' : 'tougher, harder to drown')); break;
+      case 'levelup': if (this.curHint && this.curHint.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { for (const o of Array.from(this.overlay.querySelectorAll('.hintbox'))) o.remove(); this.curHint = ''; this.hintsSeen.flask = 0; this.hintT = Math.min(this.hintT, 2); } this.toast(`<span class="gold">SALT ${ev.a}</span> — ` + ((ev.a ?? 0) % 2 === 0 ? 'a knack is ready' : 'tougher, harder to drown')); break;
       case 'card': this.toast(`<span class="teal">Card:</span> ${ev.s2}`); break;
       case 'flaskup': this.toast('<span class="green">Flask refilled</span>'); break;
       case 'bark': { const e = w.get(ev.id!); if (!e) break; let b = this.barks.get(e.id); if (!b) { b = { el: h('div.bark'), t: 0, ent: e.id }; this.world2d.append(b.el); this.barks.set(e.id, b); } b.el.textContent = ev.s!; b.t = 1.6 + ev.s!.length * 0.07; break; }

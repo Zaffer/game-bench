@@ -50,7 +50,7 @@ wrecklight.menu('upgrade', itemId)   // at Brannock
 wrecklight.menu('cook', 'chowder'|'kalepie'|'glimjam'|'grill'|'eelstew'|'pearlbroth')
 wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry') / wrecklight.menu('scrap')   // pet bout at Pip's: whistle (step {pet:true}) when the rival rears up; strike (step {attack:true}) when it curls up (it heals while curled; a strike then bowls it over)
 wrecklight.menu('build', socketIndex, kind) / wrecklight.menu('plant', plotIndex, 'a'|'b'|'c') / wrecklight.menu('ferry', 'beacon0'..'beacon5')
-wrecklight.menu('stormbell', level) / wrecklight.menu('duel', rank 0–4: Mab, Old Tar, Quick Sal, the Reeve, Hale's Champion) / wrecklight.menu('close')
+wrecklight.menu('stormbell', level) / wrecklight.menu('duel', rank 0–4: Mab, Old Tar, Quick Sal, the Reeve, Hale's Champion; 5 = crew bout) / wrecklight.menu('close')
 wrecklight.game.act('setDuel', 0, 1)      // crew bout in the Ring: sailors can hurt each other until one falls (with a hired hand aboard, it spars with you); 0 ends it
 wrecklight.game.act('claimDeed', 0, id)   // collect a finished deed: state().deeds lists the twenty-two one-time goals ({id, text, done, paid}); also on the notice board by the gate
 ```
