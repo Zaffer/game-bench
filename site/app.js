@@ -133,7 +133,7 @@ const unchecked = (e) => e.message === 'check' || e.message === 'check-failed';
 
 // ---------------------------------------------------------------- the games
 
-const picture = (g) => (plain ? null : g.screens[0] || g.shot); // the game's own picture, else its first screen from the start test
+const picture = (g) => (plain ? null : g.cover || g.screens[0] || g.shot); // the game's cover, else its own first picture, else its first screen from the start test
 const meter = (share) => h('div', { className: 'meter' }, h('span', { style: `width:${Math.max(0, Math.min(100, 100 * share))}%` }));
 
 // How far this visitor is towards a vote on the game. Nothing until they have played it.
@@ -269,11 +269,13 @@ function details() {
     return;
   }
   const g = open;
-  const pics = g.screens.length ? g.screens : [g.shot].filter(Boolean);
+  // The cover first, then the game's own pictures. With a cover the three pictures are one row below it.
+  const pics = [g.cover, ...(g.screens.length ? g.screens : [g.shot])].filter(Boolean);
+  const named = (i) => (g.cover ? (i ? `Picture ${i}` : 'Cover') : `Picture ${i + 1}`);
   box.replaceChildren(...[
     h('button', { type: 'button', className: 'close', ariaLabel: 'Close', onclick: () => box.close() }, '×'),
     h('div', { className: 'scroller' },
-      pics.length && !plain ? h('div', { className: 'shots' }, pics.map((src) => h('img', { src, alt: '' }))) : null,
+      pics.length && !plain ? h('div', { className: g.cover ? 'shots covered' : 'shots' }, pics.map((src) => h('img', { src, alt: '' }))) : null,
       h('div', { className: 'sheet' },
       h('div', { className: 'head' },
         h('div', {}, h('h2', {}, g.title), g.tagline ? h('p', {}, g.tagline) : null),
@@ -283,7 +285,7 @@ function details() {
       numbers(g),
         playtest(g),
         maker(g),
-        pics.length && plain ? block('Pictures', h('p', {}, pics.map((src, i) => [i ? ', ' : '', h('a', { href: src }, `Picture ${i + 1}`)]))) : null)),
+        pics.length && plain ? block('Pictures', h('p', {}, pics.map((src, i) => [i ? ', ' : '', h('a', { href: src }, named(i))]))) : null)),
   ].filter(Boolean));
   if (!box.open) box.showModal();
 }

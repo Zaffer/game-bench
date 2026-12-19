@@ -10,7 +10,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
 - **`prompts/` holds the two prompts**: the memo, which a model makes its game from, and `PLAYTEST.md`, which a model tests a game from. Each version of the memo is a file of its own, with the version in its name (`MEMO_v0.5.md`), and the newest is the one with the highest version.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
-- **The build makes the share card of each page**: the tags that say what a link shows where it is shared (X, Slack, a chat). A game's card has the game's own first picture and names no model. The site's card is a picture the build makes from the games' pictures (`card.jpg`). The tags need the site's full address, which is `site` in `config.json`.
+- **The build makes the share card of each page**: the tags that say what a link shows where it is shared (X, Slack, a chat). A game's card has the game's cover, or its own first picture, and names no model. The site's card is a picture the build makes from the games' pictures (`card.jpg`). The tags need the site's full address, which is `site` in `config.json`.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
 - **A Cloudflare Worker keeps the data** (`worker/`): play time, votes and cloud saves, in a D1 database. Its address goes in `config.json`; while that is empty the site only lists the games.
 - **Made-up votes are made slow and costly, not impossible.** Anyone can send requests to the Worker. Play time can't grow faster than the clock, a vote and a new cloud save code need a Cloudflare Turnstile check that a person is there, each network address has a limit of requests a minute, and saves have a size limit. The widget's site key is `check` in `config.json`; its secret key is the Worker's secret `TURNSTILE_SECRET`.
@@ -112,6 +112,12 @@ For a game with a `dist/` folder, a fix changes the source and `dist/` in the on
 A fix needs a play test of the entry's commit to be in, so the game is tested first. The fixes belong to that commit as the play test does: when the commit of the entry changes, both are left out. If a game is tested again at the same commit, carry `fixes` over to the new file: the build stops when the branch `fixes/<slug>` has a commit that the play test doesn't name.
 
 Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
+
+## Cover art
+
+Each game gets a cover: a picture named `cover.jpg`, 1280×720 like the game's own three, put in the folder the site serves (`dist/`, or the root of the branch for a game made before MEMO v0.5). It is the first picture of the game everywhere on the site: on its card on the rank page, at the top of its details with the game's three pictures in a row below, in a vote, and on its share card. A game with no cover has its own first picture there, as before.
+
+The cover is made after the model has finished and goes in as a direct edit (the next part), so the model's own work stays as it was. It is not the model's file: the build leaves `cover.jpg` (and a `trailer.mp4` beside it) out of the game's size, its number of files and the 20 MB limit (`ADDED` in `tools/build.js`).
 
 ## Direct edits
 

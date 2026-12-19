@@ -53,7 +53,7 @@
 // environment names the browser; without one the test is skipped.
 //
 // The share card: what a link shows where it is shared (X, Slack, a chat). Each page gets Open Graph
-// tags for it, which X reads too. A game's card has the game's own first picture. The site's card is
+// tags for it, which X reads too. A game's card has the game's cover, or its own first picture. The site's card is
 // dist/card.jpg: a picture the same Chrome takes of a page made here, with the games' pictures in it.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -212,7 +212,7 @@ async function snap(path, shot, width, height, wait) {
 const CARD = { width: 1200, height: 630 };
 async function card(list) {
   if (!chrome || !site) return null;
-  const pictures = list.map((g) => (g.screens.length ? g.screens : [g.shot]).filter(Boolean)).filter((p) => p.length);
+  const pictures = list.map((g) => [g.cover, ...(g.screens.length ? g.screens : [g.shot])].filter(Boolean)).filter((p) => p.length);
   if (!pictures.length) return null;
   const wall = Array.from({ length: 15 }, (_, i) => {
     const own = pictures[i % pictures.length];
@@ -244,7 +244,7 @@ b { align-self: flex-start; padding: 16px 30px; border-radius: 999px; background
   } finally {
     rmSync(join(dist, 'card.html'));
   }
-  return existsSync(join(dist, 'card.jpg')) ? { path: 'card.jpg', alt: 'Game Bench: ranking frontier models on one-shot games played by humans. Beside the name, screens from the games.', ...CARD } : null;
+  return existsSync(join(dist, 'card.jpg')) ? { path: 'card.jpg', alt: 'Game Bench: ranking frontier models on one-shot games played by humans. Beside the name, pictures from the games.', ...CARD } : null;
 }
 
 // ---------------------------------------------------------------- the work behind a game
@@ -313,6 +313,10 @@ const REACH_OUT = /\/api\/|['"`]gb:|turnstile|siteverify|challenges\.cloudflare/
 // is never run here, since it is code a model wrote, with packages it chose.
 const DIST_FROM = '0.5';
 const DIST_LIMIT = 20 * 1024 * 1024;
+// Files that are put into a game's folder after its model has finished, as direct edits: the cover
+// art, which is the game's first picture on the site, and a trailer. They are not the model's work,
+// so they are not in the game's size or its number of files, and not in the size limit.
+const ADDED = ['cover.jpg', 'trailer.mp4'];
 // If a version of the prompt ("0.4", "0.10") is this one or a later one.
 function atLeast(version, from) {
   const [a, b] = [version, from].map((v) => String(v).split('.').map((n) => +n || 0));
@@ -382,7 +386,7 @@ for (const g of games) {
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', built ? `${served}:dist` : served]));
   if (g.released && Number.isNaN(Date.parse(`${g.released}T00:00:00Z`))) throw new Error(`${g.slug}: "${g.released}" is not a day`);
 
-  const all = files(dir);
+  const all = files(dir).filter((f) => !ADDED.includes(f));
   const bytes = all.reduce((n, f) => n + statSync(join(dir, f)).size, 0);
   if (built && bytes >= DIST_LIMIT) {
     throw new Error(`${g.slug}: dist/ is ${(bytes / 1024 / 1024).toFixed(2)} MB at ${served.slice(0, 7)}. From MEMO v${DIST_FROM} a game is below ${DIST_LIMIT / 1024 / 1024} MB`);
@@ -405,6 +409,7 @@ for (const g of games) {
     title: g.title || own.title || (m && (m.json.short_name || m.json.name)) || g.slug,
     tagline: g.tagline || own.tagline || (m && m.json.description) || '',
     icon: art && existsSync(join(dir, art)) ? `${g.slug}/${art}` : null,
+    cover: existsSync(join(dir, 'cover.jpg')) ? `${g.slug}/cover.jpg` : null,
     screens: ['screen1.jpg', 'screen2.jpg', 'screen3.jpg'].filter((s) => existsSync(join(dir, s))).map((s) => `${g.slug}/${s}`),
     shot: started ? `shots/${g.slug}.jpg` : null,
     start: started,
@@ -420,14 +425,14 @@ for (const g of games) {
     bytes,
     lines: (built && sourceLines(served)) || code.reduce((n, f) => n + readFileSync(join(dir, f), 'utf8').split('\n').length, 0),
   });
-  // The game's card: its own first picture, else the picture of the start test. It names no model.
+  // The game's card: its cover, else its own first picture, else the picture of the start test. It names no model.
   const made = out[out.length - 1];
-  const first = made.screens[0] || made.shot;
+  const first = made.cover || made.screens[0] || made.shot;
   track(dir, g.slug, share({
     path: `${g.slug}/`,
     title: `${made.title} · Game Bench`,
     says: made.tagline || front.says,
-    picture: first && { path: first, alt: `A screen from the game ${made.title}` },
+    picture: first && { path: first, alt: made.cover ? `The cover of the game ${made.title}` : `A screen from the game ${made.title}` },
   }));
   const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;
   const since = [fixes.length && `${fixes.length} fix${fixes.length > 1 ? 'es' : ''}`, edits && `${edits} direct edit${edits > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
