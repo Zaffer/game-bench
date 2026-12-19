@@ -19,7 +19,7 @@ export class Brain {
   dodgeCd = 0; heavyHold = 0; tickN = 0; wantAll = true; ending = 1; skillT = 0; atkT = 0;
   skill = 1; rs = 12345; willDodge = true; hadThreat = false; lull = 0; hadTarget = false;
   rnd() { this.rs = (Math.imul(this.rs, 1664525) + 1013904223) | 0; return ((this.rs >>> 8) & 0xffff) / 65536; }
-  companion: Ent | null = null; manualGoal: Goal | null = null; mode: 'story' | 'goto' | 'fight' | 'idle' = 'story'; arrived = false; visited: Record<string, number> = {};
+  companion: Ent | null = null; duelTgt: Ent | null = null; manualGoal: Goal | null = null; mode: 'story' | 'goto' | 'fight' | 'idle' = 'story'; arrived = false; visited: Record<string, number> = {};
   constructor(public w: World, public e: Ent) {}
 
   // ------------------------------------------------------------ housekeeping (what a player does in menus)
@@ -101,6 +101,7 @@ export class Brain {
     // the Captain's charge: step out of the lane (anyone can read a red line on the deck)
     if (boss && boss.alive && boss.def === 'captain' && boss.data?.dash) { const bd = boss.data; const rx = e.x - boss.x, ry = e.y - boss.y; const along = rx * bd.dx + ry * bd.dy; const side = rx * -bd.dy + ry * bd.dx; if (along > -1 && along < 12 && Math.abs(side) < 1.9 && (this.skill > 0.05 || bd.dash === 1 && bd.dashT < 0.6)) { const sg = side >= 0 ? 1 : -1; i.mx = -bd.dy * sg; i.my = bd.dx * sg; if (bd.dash === 2 && this.dodgeCd <= 0 && pl.stam > 20 && this.skill > 0.3) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return i; } }
     if (boss && boss.alive && boss.def === 'matron' && boss.data?.cast > 0 && w.depthAt(e.x, e.y) > 0.02) { const dx = e.x - POI.sinkhole[0], dy = e.y - POI.sinkhole[1]; const l = Math.hypot(dx, dy) || 1; i.mx = dx / l; i.my = dy / l; if (this.dodgeCd <= 0 && pl.stam > 25) { i.pressed |= BTN.DODGE; this.dodgeCd = 26; } return; }
+    if (this.duelTgt && this.duelTgt.alive && this.duelTgt.pl && this.duelTgt.pl.ps !== PS.Down && w.flags.duel) { this.duel(i, this.duelTgt); return; }
     const tgt = this.mode === 'idle' ? null : this.target();
     if (tgt && !(this.mode === 'goto' && !this.fightOnWay(tgt))) { this.hadTarget = true; this.fight(i, tgt); return; }
     if (this.hadTarget) { this.hadTarget = false; this.lull = Math.round((1 - this.skill) * 80); }
@@ -132,6 +133,16 @@ export class Brain {
     return { x: ex.x, y: ex.y, zone: z.id, use: true, r: ex.r * 0.6 };
   }
 
+  /** A crew bout in the Ring: the hired hand spars with its skipper (close in, strike on a cadence, sometimes roll out of a swing). */
+  private duel(i: Input, t: Ent) {
+    const e = this.e, pl = e.pl!, wd = WEAPONS[pl.char.gear.weapon.wc!]; const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy) || 0.01, ux = dx / d, uy = dy / d;
+    i.aiming = true; i.ax = ux; i.ay = uy; i.ad = d; const reach = Math.min(6, wd.light[0].range * pl.stats.range) + t.r - 0.3; const tp = t.pl!;
+    const swinging = tp.ps === PS.Attack && tp.phase <= 1 && d < 3.4;
+    if (swinging && !this.hadThreat) this.willDodge = this.rnd() < 0.2 + 0.5 * this.skill; this.hadThreat = swinging;
+    if (swinging && this.willDodge && this.dodgeCd <= 0 && pl.stam > 22 && pl.ps !== PS.Dodge) { i.mx = -uy; i.my = ux; i.pressed |= BTN.DODGE; this.dodgeCd = 36; return; }
+    if (d > reach) { i.mx = ux; i.my = uy; return; }
+    if (this.atkT <= 0 && (pl.ps === PS.Free || (pl.ps === PS.Attack && pl.phase === 2)) && pl.stam > 8) { i.pressed |= BTN.ATK; this.atkT = 14 + Math.round((1 - this.skill) * 18); }
+  }
   private fight(i: Input, t: Ent) {
     const w = this.w, e = this.e, pl = e.pl!, c = pl.char; const wd = WEAPONS[c.gear.weapon.wc!];
     const dx = t.x - e.x, dy = t.y - e.y; const d = Math.hypot(dx, dy) || 0.01; const ux = dx / d, uy = dy / d; const ai = t.ai!;
