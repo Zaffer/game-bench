@@ -305,6 +305,10 @@ export class Story {
     const w = this.w; const z = w.zone; for (let k = 0; k < 30 && !z.free(x, y, 0.6); k++) { x += w.rng.range(-1.5, 1.5); y += w.rng.range(-1.5, 1.5); }
     const e = w.spawnEnemy('w_deck', x, y, { lvl: 1, tag: 'mender' }); e.team = TEAM.NONE; e.pal = 10; e.data.mender = 1; e.data.met = w.flags.mender_met ? 1 : 0; e.maxHp = e.hp = 9999; e.lightR = 1.6; e.lightC = [0.5, 0.9, 0.8]; e.ai!.alert = 0; return e;
   }
+  omenSeen(e: Ent) {
+    const w = this.w; w.flags.omen_seen = 1; w.sfx('wearer_moan', e.x, e.y);
+    this.say('omen', [['you', 'One of ours. The carpenter. He is not looking at me.'], ['you', 'He is looking at the light on the shore.']], undefined, true);
+  }
   menderMet(e: Ent) {
     const w = this.w; w.flags.mender_met = 1; w.sfx('wearer_moan', e.x, e.y);
     this.say('mender1', [['you', 'A Wearer. Sitting in the wet, mending a net that is not there.'], ['you', 'It does not reach for me. It turns its lamp-head toward my lantern, and waits.'], ['you', 'Pip said her father went out for his net.']]);
@@ -809,6 +813,7 @@ export class Story {
     }
     // you wake at the lit beacon nearest to where you last walked, not the last one you happened to touch
     if ((this.w.tick % 120) === 11 && this.w.zone.id === 'overworld' && this.w.flags.surge1 && !this.w.flags.surge) { const ld = this.w.players[0]; if (ld && ld.alive) { let bd = 1e9; for (const k in this.beacons) { const mk = this.beacons[k] ? this.w.zone.markers[k] : null; if (!mk) continue; const d2 = Math.hypot(mk.x - ld.x, mk.y - ld.y); if (d2 < bd) { bd = d2; this.respawnAt = k; } } } }
+    if ((this.w.tick % 120) === 11 && this.w.zone.id === 'overworld' && (this.stage === 'strand' || this.stage === 'wake') && !this.w.flags.surge1 && !this.w.flags.omen_done && !this.w.replica && !this.w.ents.some((e) => e.data?.omen)) { const f = this.w.flags; const e = this.w.spawnEnemy('w_brute', f.omen_x ?? 119, f.omen_y ?? 141.6, { lvl: 1, tag: 'omen' }); e.team = TEAM.NONE; e.data.omen = 1; e.data.mode = f.omen_seen ? 2 : 0; e.ai!.alert = 0; }
     if ((this.w.tick % 120) === 7 && this.w.zone.id === 'overworld' && this.w.flags.town_intro && !this.w.flags.mender_done && !this.w.ents.some((e) => e.data?.mender)) this.spawnMender(this.w.flags.mender_x ?? POI.beacon2[0] + 8, this.w.flags.mender_y ?? POI.beacon2[1] + 4);
     if ((this.w.tick % 300) === 151 && this.w.flags.town_intro && this.stage !== 'title') for (const d of deedState(this.w)) if (d.done && !d.paid && !this.w.flags['deedseen_' + d.id]) { this.w.flags['deedseen_' + d.id] = 1; this.w.emit({ t: 'toast', s: `<span class="gold">Deed done:</span> ${d.text}. Collect at the notice board.` }); this.w.sfx('quest'); break; }
     // Lowmark notices where you have been: one short scene the next time you walk in after each lead

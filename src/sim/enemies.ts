@@ -643,7 +643,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   // poise
   let pd = (h.poise ?? 0) * (armored && !h.heavy ? 0.4 : 1);
   // two of the crew on one foe: blows landed close together shake it far harder (and soon open a TANDEM)
-  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 1.1) { pd *= 1.8; if (!((w.flags.togT ?? 0) > w.time)) { w.flags.togT = w.time + 4; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
+  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 1.1) { pd *= 1.8; if (!((w.flags.togT ?? 0) > w.time)) { w.flags.togT = w.time + 2.4; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); w.sfx('parry', e.x, e.y, 0.45); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
   if (!stag && pd > 0 && !ai.boss) {
     e.poise -= pd;
     if (e.poise <= 0 || (h.flip && def.armorFront)) {
@@ -768,6 +768,16 @@ function brainCritter(w: World, e: Ent, dt: number) {
   else if (d.mode === 1) { e.anim = 'move'; w.move(e, d.dx * 1.6 * dt, d.dy * 1.6 * dt); e.face = Math.atan2(d.dy, d.dx) + 1.57; if (d.t <= 0) { d.mode = 0; d.t = w.rng.range(1, 4); } }
   else { e.anim = d.t > 2 ? 'sit' : 'idle'; if (d.t <= 0) { d.mode = 1; d.t = w.rng.range(0.5, 1.4); const a = w.rng.range(0, TAU); d.dx = Math.cos(a); d.dy = Math.sin(a); } }
 }
+/** The first Wearer you ever see: one of your own crew, standing on the flats, looking at the light on the shore. It walks to it. It will be at the gate with the others. */
+function brainOmen(w: World, e: Ent, dt: number) {
+  const d = e.data, f = w.flags, g = w.zone.markers.gate; e.invuln = 1; e.ai!.alert = 0; e.animT += dt * 0.5; e.frame = -1;
+  const p = w.nearestPlayer(e.x, e.y, 30); const dd = p ? Math.hypot(p.x - e.x, p.y - e.y) : 99;
+  if ((w.story.stage !== 'strand' && w.story.stage !== 'wake') || f.surge1) { f.omen_done = 1; if (dd > 15) { e.remove = true; return; } d.omen = 0; e.invuln = 0; e.team = TEAM.BLOOM; e.ai!.alert = 1; if (p) e.ai!.tgt = p.id; return; }
+  if (!d.mode) { e.anim = 'idle'; e.vx = e.vy = 0; e.face = Math.atan2(g.y - e.y, g.x - e.x); if (p && dd < 8 && w.los(e.x, e.y, p.x, p.y, false)) { d.mode = 1; d.t = 1.6; w.story.omenSeen(e); } return; }
+  if (d.mode === 1) { e.anim = 'idle'; d.t -= dt; if (d.t <= 0) d.mode = 2; return; }
+  if (Math.hypot(e.x - g.x, e.y - g.y) > 13) { moveTo(w, e, g.x + 8, g.y + 0.5, 2.5, dt, true, true); e.anim = 'run'; } else { e.vx = e.vy = 0; e.anim = 'idle'; e.face = Math.atan2(g.y - e.y, g.x - e.x); }
+  if ((w.tick % 90) === 0) { f.omen_x = Math.round(e.x * 10) / 10; f.omen_y = Math.round(e.y * 10) / 10; }
+}
 /** Pip's father: harmless, untouchable, drawn to the nearest lantern-bearer. */
 function brainMender(w: World, e: Ent, dt: number) {
   const d = e.data; e.invuln = 1; e.ai!.alert = 0;
@@ -802,6 +812,7 @@ export function updateEnemy(w: World, e: Ent, dt: number) {
   if (e.data?.asleep) return;
   if (e.data === null || e.data.asleep === undefined) { e.data = e.data ?? {}; e.data.asleep = !e.ai!.boss && !w.nearestPlayer(e.x, e.y, 40) && !w.flags.surge; if (e.data.asleep) return; }
   if (e.data.mender) { brainMender(w, e, dt); return; }
+  if (e.data.omen) { brainOmen(w, e, dt); return; }
   if (e.data.roarT > 0) { e.data.roarT -= dt; e.vx = e.vy = 0; e.anim = ENEMIES[e.def].model === 'captain' || e.def === 'duelist' ? 'cast' : 'idle'; e.animT += dt; e.frame = -1; return; }
   if (e.stagT > 0 && e.ai!.st !== AS.Stagger) e.stagT -= dt;
   if (e.s === 'shocking' && e.ai!.tgt && (e.data.zapT = (e.data.zapT ?? 3) - dt) <= 0) { const t = w.get(e.ai!.tgt); if (t && Math.hypot(t.x - e.x, t.y - e.y) < 9) { e.data.zapT = 4.5; const a = spawnArea(w, 'tele', t.x, t.y, 1.5, 0.9, e); a.data = { dmg: 12 * (1 + (e.ai!.lvl - 1) * 0.13), shock: 1, sfx: 'zap' }; w.emit({ t: 'telegraph', x: t.x, y: t.y, a: 1.5, b: 0.9, c: 0 }); } else e.data.zapT = 1; }

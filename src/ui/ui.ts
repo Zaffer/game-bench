@@ -239,7 +239,7 @@ export class UI {
     this.g.playSfx('ui_ok'); this.render();
     { const fs = this.focusables(); if (fs.length && fs[0].classList.contains('dis')) { const i = fs.findIndex((e) => !e.classList.contains('dis')); if (i > 0) this.setFocus(i, false); } }
   }
-  close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; (this.g as any).input?.clearEdges(); (this.g as any).swallowT = 0.18; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
+  close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; this.knackHold = Math.max(this.knackHold, 8); (this.g as any).input?.clearEdges(); (this.g as any).swallowT = 0.18; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
   local(slot: number) { return this.g.locals.find((l) => l.slot === slot) ?? this.g.locals[0]; }
   private focusables(): HTMLElement[] { return this.menu ? (Array.from(this.menu.el.querySelectorAll('.f')) as HTMLElement[]).filter((e) => e.offsetParent !== null) : []; }
   private setFocus(i: number, scroll = true) { const fs = this.focusables(); if (!fs.length || !this.menu) return; i = clamp(i, 0, fs.length - 1); fs.forEach((e, j) => e.classList.toggle('focus', j === i)); this.menu.focus = i; if (scroll) fs[i].scrollIntoView({ block: 'nearest' }); const hov = (fs[i] as any).onfocusItem; if (hov) hov(); }
