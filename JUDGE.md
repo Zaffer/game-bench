@@ -193,3 +193,9 @@ Ranked problems → status (02:50):
 15. Portrait refused — by design
 C7 resting during A Sail left it unresolved — FIXED (sleeping through it means she strikes)
 Also since round 7: two side panels at once in couch co-op (tools/test/pad2.ts).
+
+### QA round 5 (opus, scratchpad/qa5, snapshot 02:27 Dec 19) — no blockers, 1 major (balance, self-flagged as possibly its own script), 6 minor, 3 polish
+Fixed 02:50: a pause no longer discards a crewmate's open panel (a newcomer's weapon rack); the chart tab keeps a side panel narrow.
+Left: mouse can click a crewmate's panel; resting at ebb during A Sail does nothing (rest only skips the flood; sleeping through the night now resolves the event); kelp can hide the Matron's body; long co-op tip.
+Its major: a script making light attacks and rolling died to the Matron and the Reeve in ~24 s having dealt 5–12 % — its rolls caught no boss tells; the built-in bot kills both in 32–34 s taking ~60 damage. Not changed.
+Verified by QA: two panels each driven by its own device, world running, pause for all, third player joining; SLIPPED → COUNTER!, PARRY!, THE PACK BREAKS!; Matron lash and Reeve phase; completion signals after reload; no repeated objectives; A SHIP PASSES after ending 1; first-attack slow-motion once only; goto/places/fish/cards APIs; both A Sail outcomes; cutlass frames clean.

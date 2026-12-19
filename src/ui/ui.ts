@@ -232,7 +232,7 @@ export class UI {
   isSide(name: string) { return this.g.locals.length > 1 && (this.g as any).net.role === '' && !this.titleOpen && !['pause', 'settings', 'controls', 'online', 'confirmnew', 'title-sub', 'epilogue', 'fish'].includes(name); }
   open(name: string, slot = 0, arg: any = null) {
     const co = (nm: string) => nm === 'fish' || this.isSide(nm); // panels that can sit beside another sailor's
-    for (const m of [...this.menus.values()]) if (m.slot === slot || !(co(name) && co(m.name))) this.closeSlot(m.slot, true);
+    for (const m of [...this.menus.values()]) if (m.slot === slot || (!(co(name) && co(m.name)) && !(name === 'pause' && co(m.name)))) this.closeSlot(m.slot, true); // a pause holds the tide but leaves a crewmate's panel (a newcomer's weapon rack, say) where it was
     const el = h('div.modal' + (name === 'fish' ? '.clear' : '')); this.modalHost.append(el); if (this.isSide(name)) el.classList.add('side', slot & 1 ? 'sr' : 'sl');
     for (const evn of ['pointerdown', 'pointermove']) el.addEventListener(evn, () => { if (this.menus.has(slot)) this.curSlot = slot; }, true);
     this.menu = { name, slot, tab: 0, arg, el, focus: 0, sel: null };
