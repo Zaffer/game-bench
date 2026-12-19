@@ -114,6 +114,7 @@ class Game implements GameApi {
     this.ui.hintsSeen = (d as any).hs ?? {};
     this.world.zones.delete('overworld'); this.world.setZone('overworld');
     this.startPlay(true);
+    { const hpf = (d as any).hpf; if (typeof hpf === 'number' && hpf < 1) for (const l of this.locals) l.ent.hp = Math.max(1, Math.round(l.ent.maxHp * Math.max(0.3, hpf))); }
     { const ps = (d as any).pos; const w = this.world; if (Array.isArray(ps) && w.zone.free(ps[0], ps[1], 0.5) && w.depthAt(ps[0], ps[1]) <= 0.05) for (const l of this.locals) { l.ent.x = l.ent.px = ps[0] + l.slot * 0.6; l.ent.y = l.ent.py = ps[1]; } this.view.camInit = false; this.ui.knackHold = 8; }
   }
   private startPlay(loaded = false) {
@@ -146,6 +147,7 @@ class Game implements GameApi {
       for (const l of this.locals) this.chars[l.slot] = l.ent.pl!.char;
       const d = serialize(this.world, this.chars, this.playtime) as any; let ex = ''; for (let i = 0; i < 4096; i++) ex += String.fromCharCode(this.explored[i]); d.ex = btoa(ex); d.hs = this.ui.hintsSeen;
       // where you stood, if it was a quiet spot out in the open (otherwise you wake at your last beacon)
+      { const me0 = this.locals[0]?.ent; d.hpf = me0 && me0.alive && me0.maxHp > 0 ? +(me0.hp / me0.maxHp).toFixed(2) : 1; }
       { const w = this.world, me = this.locals[0]?.ent; d.pos = null; if (me && me.alive && w.zone.id === 'overworld' && !w.flags.surge && w.depthAt(me.x, me.y) <= 0.02 && !w.near(me.x, me.y, 13).some((o) => o.k === K.Enemy && o.alive && o.team !== 0)) d.pos = [+me.x.toFixed(1), +me.y.toFixed(1)]; else if (me && w.zone.interior) { const x = w.zone.exits.find((q) => q.to === 'overworld'); if (x && x.tx !== undefined) d.pos = [x.tx, x.ty]; } } // inside a wreck or a cave: you wake at its mouth, not back in town
       const s = JSON.stringify(d); if (s.length > 240000) { for (const c of d.chars) if (c) c.bag = c.bag.slice(0, 20); }
       localStorage.setItem(KEY, JSON.stringify(d));

@@ -45,3 +45,8 @@ Self-scores now: feel 7.5 · combat 8 · AI 7.5 · progression 8 · story 7.5 ·
 - Answered from round 3: hold-to-strike; guard/roll stamina economy; couch camera zoom-out; guest kit + rack pick; Undertow stall; exit/Ring bugs; nearest-beacon waking; death toll written at the fall; HUD numerals; chart; wall reveal; portraits; Wearer silhouettes; pet scrap depth; morning-after scene; install entry.
 - New systems: water inside interiors (flooding hold escape, sea-cave swell, Trench fills), finds on the flats (dig spots, letters, nameboards, nets; 3 deeds → 19), Captain's burning deck.
 - Still open (by judged impact): overall length of the chapter; boss fight length for skilled play; audio cannot be judged blind; enemy animation frame counts.
+
+## Status at 23:40 on 2026-12-18 (session 4, 7 h 10 min worked)
+- Blind judges so far: 64 → 72.8 → 72.2 (first judge model) and 65.4 → 67.5 (second, harsher judge model; round 6 running). Every ranked problem from rounds 3–5 has a status line in JUDGE.md.
+- Since round 5: enemies keep pace with the crew (mash test in tools/test/mash.ts), couch menus are side panels that do not hold the tide, the optional dusk event "A Sail" with two outcomes and town consequences, Deeps objective for agents, agent commands can no longer hang on any screen.
+- Hard requirements re-verified tonight: clean-clone `bun install && bun run build` reproduces dist byte-for-byte (22:05), dist 9.5 MB, agent loop completes with all completion signals, 0 console errors in three QA/judge passes.
