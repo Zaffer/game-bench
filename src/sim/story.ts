@@ -307,6 +307,14 @@ export class Story {
     const w = this.w; const z = w.zone; for (let k = 0; k < 30 && !z.free(x, y, 0.6); k++) { x += w.rng.range(-1.5, 1.5); y += w.rng.range(-1.5, 1.5); }
     const e = w.spawnEnemy('w_deck', x, y, { lvl: 1, tag: 'mender' }); e.team = TEAM.NONE; e.pal = 10; e.data.mender = 1; e.data.met = w.flags.mender_met ? 1 : 0; e.maxHp = e.hp = 9999; e.lightR = 1.6; e.lightC = [0.5, 0.9, 0.8]; e.ai!.alert = 0; return e;
   }
+  /** Where the lead sailor would run to at the turn: the nearest lit cairn, or the town gate. */
+  nearestFire(): { name: string; d: number; dir: string } | null {
+    const w = this.w, p = w.players[0]; if (!p || w.zone.id !== 'overworld') return null; const m = w.zone.markers;
+    const NAMES: Record<string, string> = { beacon0: 'Lowmark gate', beacon1: 'the strand cairn', beacon2: 'the north cairn', beacon3: 'the Tangle cairn', beacon4: 'the far cairn' };
+    let best: { name: string; d: number; dir: string } | null = null;
+    for (const k of Object.keys(NAMES)) { if (k !== 'beacon0' && !this.beacons[k]) continue; const q = k === 'beacon0' ? m.gate : m[k]; if (!q) continue; const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy); if (best && d >= best.d) continue; const a = Math.atan2(dy, dx); const dir = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; best = { name: NAMES[k], d, dir }; }
+    return best;
+  }
   omenSeen(e: Ent) {
     const w = this.w; w.flags.omen_seen = 1; w.sfx('wearer_moan', e.x, e.y);
     this.say('omen', [['you', 'One of ours. The carpenter. He is not looking at me.'], ['you', 'He is looking at the light on the shore.']], undefined, true);
@@ -898,8 +906,9 @@ export class Story {
     // tide bell
     const p = w.phase();
     if (!w.timeFrozen && w.zone.id === 'overworld') {
-      if (p > 0.455 && p < 0.46 && !this.barkT.bell) { this.barkT.bell = 1; w.sfx('bell'); w.emit({ t: 'banner', s: 'THE TIDE IS TURNING', s2: 'Get to high ground.' }); }
-      if (p > 0.6) this.barkT.bell = 0;
+      if (p > 0.455 && p < 0.46 && !this.barkT.bell) { this.barkT.bell = 1; w.sfx('bell'); const nf = this.nearestFire(); w.emit({ t: 'banner', s: 'THE TIDE IS TURNING', s2: nf && nf.d > 14 ? `Nearest fire: ${nf.name}, ${Math.round(nf.d)} paces ${nf.dir}.` : 'Get to high ground.' }); }
+      if (p > 0.395 && p < 0.4 && !this.barkT.bell0 && w.zone.id === 'overworld') { this.barkT.bell0 = 1; const nf = this.nearestFire(); if (nf && nf.d > 62) { w.sfx('bell', undefined, undefined, 0.6); w.emit({ t: 'toast', s: `Lowmark's bell: the tide turns soon, and the nearest fire is <span class="gold">${Math.round(nf.d)} paces ${nf.dir}</span> (${nf.name}).` }); } }
+      if (p > 0.6) this.barkT.bell = this.barkT.bell0 = 0;
     }
     // marker of cleared spawns (so a cleared camp stays cleared until the next tide)
     if ((w.tick % 120) === 0 && w.zone.id === 'overworld') {
