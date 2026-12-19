@@ -164,7 +164,7 @@ function startDodge(w: World, e: Ent) {
   if (l < 0.2) { dx = -Math.cos(e.face); dy = -Math.sin(e.face); } else { dx /= l; dy /= l; }
   pl.atkDirX = dx; pl.atkDirY = dy; if (l >= 0.2) e.face = Math.atan2(dy, dx);
   setPS(e, PS.Dodge); pl.move = null; pl.hitIds.length = 0;
-  if (!pl.buffs.pdCd) for (const o of w.near(e.x, e.y, 6.5)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.8; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 14); e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
+  if (!(pl.buffs.pdCd > 0)) for (const o of w.near(e.x, e.y, 6.5)) { if (o.k !== K.Enemy || !o.alive || !o.ai || o.ai.tgt !== e.id || (o.ai.st !== AS.Windup && o.ai.st !== AS.Strike)) continue; pl.buffs.pdCd = 0.6; pl.buffs.counter = 1.8; pl.stam = Math.min(pl.stats.stamMax, pl.stam + 14); e.hitstop = Math.max(e.hitstop, 0.05); w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); w.sfx('parry', e.x, e.y, 0.45); break; }
   e.invuln = Math.max(e.invuln, 0.25 * st.iframes);
   w.sfx('dodge', e.x, e.y); w.emit({ t: 'dust', x: e.x, y: e.y, a: 4 });
   if (st.flags.ghost) spawnArea(w, 'decoy', e.x, e.y, 0.6, 1.6, e);
@@ -214,13 +214,13 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
   const pl = e.pl!, st = pl.stats;
   if (pl.ps === PS.Down || pl.ps === PS.Washed || !e.alive) return 0;
   if (w.flags.god) return 0;
-  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; pl.buffs.counter = 1.6; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
+  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !(pl.buffs.pdCd > 0)) { pl.buffs.pdCd = 0.5; pl.buffs.counter = 1.6; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
   let dmg = h.dmg;
   if (h.kind === 'fire' || h.kind === 'poison') { dmg *= 1 - st.armor * 0.5; pl.combatT = 0; return Math.max(1, dmg); }
   if (pl.ps === PS.Block && !h.unblockable && src) {
     const toSrc = Math.atan2(-ny, -nx);
     if (Math.abs(angDiff(e.face, toSrc)) < 1.9) {
-      if (pl.parryT <= 0.15 * st.parry) {
+      if (pl.parryT <= 0.21 * st.parry) {
         w.emit({ t: 'parry', x: e.x, y: e.y, slot: pl.slot, id: e.id }); w.sfx('parry', e.x, e.y);
         pl.stam = Math.min(st.stamMax, pl.stam + 30); pl.riposteT = 1.8; e.invuln = 0.3; e.hitstop = 0.1;
         if (st.flags.counter) e.hp = Math.min(e.maxHp, e.hp + 8);
@@ -229,7 +229,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
         if (st.flags.bell) for (const t of w.near(e.x, e.y, 4).slice()) if (t.alive && w.hostile(e, t) && t !== src) w.damage(e, t, { dmg: st.dmg * 0.3, poise: 999, kb: 4, kind: 'slam' });
         return 0;
       }
-      pl.stam = Math.max(-10, pl.stam - (11 + dmg * 1.05)); pl.stamDelay = 1.0; dmg *= 0.25;
+      pl.stam = Math.max(-10, pl.stam - (8 + dmg * 0.8)); pl.stamDelay = 0.8; dmg *= 0.2;
       w.sfx('block', e.x, e.y); w.emit({ t: 'blocked', x: e.x, y: e.y, slot: pl.slot });
       e.kx += nx * 2; e.ky += ny * 2;
       if (pl.stam <= 0) { setPS(e, PS.Stun); pl.psT = -0.35; w.sfx('stagger', e.x, e.y); }
@@ -278,7 +278,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   // death check
   if (e.hp <= 0 && pl.ps !== PS.Down && pl.ps !== PS.Washed) goDown(w, e);
   // stamina
-  if (pl.stamDelay > 0) pl.stamDelay -= dt; else if (pl.ps !== PS.Dodge && !(pl.swim)) pl.stam = Math.min(st.stamMax, pl.stam + 38 * st.stamRegen * dt * (pl.ps === PS.Block ? 0.12 : 1) * (pl.buffs.ward > 0 ? 1.6 : 1));
+  if (pl.stamDelay > 0) pl.stamDelay -= dt; else if (pl.ps !== PS.Dodge && !(pl.swim)) pl.stam = Math.min(st.stamMax, pl.stam + 38 * st.stamRegen * dt * (pl.ps === PS.Block ? 0.3 : 1) * (pl.buffs.ward > 0 ? 1.6 : 1));
   // out-of-combat regeneration (gentle; keeps the pace up between fights)
   if (pl.combatT > 6 && e.hp > 0 && e.hp < e.maxHp && pl.ps !== PS.Down) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.02 * dt);
   // interact prompt
@@ -287,6 +287,7 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
 
   let speedMul = st.speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0.15 : 1) * (pl.shanty > 0 ? 1.15 : 1) * (1 + (st.flags.momentum ? 0.03 * pl.killStreak : 0));
   if (st.flags.drowned && e.wet > 0) speedMul *= 1.15;
+  if (pl.reloadT > 0) speedMul *= 0.62; // both hands on the windlass
   if (pl.swim) speedMul *= 0.5; else if (depth > 0.22 && !wadeFree) speedMul *= 1 - 0.42 * clamp((depth - 0.22) / 0.44, 0, 1);
   let wantVX = 0, wantVY = 0, accel = 90;
 

@@ -57,7 +57,7 @@ export function steer(w: World, e: Ent, tx: number, ty: number, avoidWater = tru
 }
 
 function go(w: World, e: Ent, speed: number, dt: number, faceMove = true) {
-  const ai = e.ai!; const sp = speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0 : 1) * (ai.t3 > 0 ? 1.25 : 1) * (e.s === 'frenzied' ? 1.3 : 1);
+  const ai = e.ai!; const sp = speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0 : 1) * (ai.t3 > 0 ? 1.25 : 1) * (e.s === 'frenzied' ? 1.3 : 1) * (e.data.rushT > w.time ? 1.45 : 1);
   e.vx = ai.dirX * sp; e.vy = ai.dirY * sp;
   w.move(e, e.vx * dt, e.vy * dt);
   if (faceMove && sp > 0.1) e.face = turnToward(e.face, Math.atan2(ai.dirY, ai.dirX), 10 * dt);
@@ -618,6 +618,7 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
   const fromFront = Math.abs(angDiff(e.face, Math.atan2(-ny, -nx))) < 1.25;
   const stag = e.stagT > 0 || ai.st === AS.Stagger;
   let armored = false;
+  if (h.kind === 'proj' && src && !ai.boss) { const sh = src.k === K.Player ? src : w.get(src.owner); if (sh && sh.k === K.Player && Math.hypot(sh.x - e.x, sh.y - e.y) > 4.5) e.data.rushT = w.time + 2.2; } // shot from out of reach: it comes for you
   if (h.kind === 'melee' || h.kind === 'proj' || h.kind === 'slam') {
     const af = def.armorFront ?? (e.data.affix === 'shelled' ? 0.4 : 0);
     if (af && fromFront && !stag && !h.flip && h.kind !== 'slam' && ai.st !== AS.Recover) { dmg *= af; armored = true; }
@@ -648,13 +649,13 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
     e.poise -= pd;
     if (e.poise <= 0 || (h.flip && def.armorFront)) {
       releaseToken(w, e, def);
-      e.stagT = def.stag * (h.flip && def.armorFront ? 1.5 : 1); ai.t2 = h.flip && e.def === 'scuttler' ? 1 : 0; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0;
+      e.stagT = def.stag * (h.flip && def.armorFront ? 1.5 : 1) * (w.players.length > 1 ? 1.3 : 1); ai.t2 = h.flip && e.def === 'scuttler' ? 1 : 0; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0;
       w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y);
     } else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored && !(e.data.steel > w.time)) { releaseToken(w, e, def); setSt(e, AS.Chase); ai.stT = -0.25; ai.atkCd = 0.5; e.data.steel = w.time + 4; /* knocked off its swing once; it grits and the next one comes through, so mashing alone gets you hit */ }
     else if (def.flinch && !ai.elite && ai.st === AS.Windup && !armored && e.data.steel > w.time && !(e.data.gritFx > w.time)) { e.data.gritFx = w.time + 0.5; w.emit({ t: 'clank', x: e.x, y: e.y }); w.emit({ t: 'bark', id: e.id, s: '!', x: e.x, y: e.y }); } // it took the blow and kept swinging: a spark and a start, so the player reads why
   } else if (ai.boss && pd > 0 && !stag) {
     e.poise -= pd;
-    if (e.poise <= 0) { e.stagT = def.stag; e.poise = e.maxPoise; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0; w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }
+    if (e.poise <= 0) { e.stagT = def.stag * (w.players.length > 1 ? 1.3 : 1); e.poise = e.maxPoise; setSt(e, AS.Stagger); e.data.stagBy = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; e.data.tandem = 0; w.emit({ t: 'stagger', x: e.x, y: e.y, z: e.h, id: e.id }); w.sfx('stagger', e.x, e.y); w.emit({ t: 'shake', a: 0.5 }); }
   }
   // phase gates
   if (def.gates && dmg > 0) { const g = e.data.gate ?? 0; if (g < def.gates.length) { const thr = Math.round(e.maxHp * def.gates[g]); if (e.hp - dmg <= thr) { dmg = Math.max(0, e.hp - thr); e.data.gate = g + 1; bossGate(w, e, def, g + 1); } } }

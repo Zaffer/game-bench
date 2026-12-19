@@ -140,6 +140,9 @@ class Game implements GameApi {
     this.net.onLocalJoin(l);
     return l;
   }
+  /** An AI crewmate for a skipper sailing alone: joins like any drop-in player, played by the built-in brain. */
+  hireHand(): boolean { if (this.locals.some((l) => (l.dev as any).hand) || this.net.role === 'client') return false; const d: any = { id: 'hand', type: 'bot', hand: true, index: 0, held: 0, prevHeld: 0, pressedLatch: 0, releasedLatch: 0, mx: 0, my: 0, ax: 1, ay: 0, aiming: false, ad: 0, aimHold: 0, nav: {}, navHeld: {}, anyPress: false, lastUsed: 0 }; const l = this.addLocal(d); if (!l) return false; const lead = this.locals.find((x) => x.dev.type !== 'bot'); if (lead) { l.ent.x = l.ent.px = lead.ent.x - 1.2; l.ent.y = l.ent.py = lead.ent.y + 0.9; } return true; }
+  dismissHand() { const l = this.locals.find((x) => (x.dev as any).hand); if (l) { this.botBrains.delete(l.slot); this.removeLocal(l); } }
   removeLocal(l: Local) { this.world.removePlayer(l.ent); this.locals = this.locals.filter((x) => x !== l); this.resize(); }
   saveNow() {
     if (this.state !== 'play' || this.net.role === 'client') { if (this.state === 'play' && this.net.role === 'client') this.net.saveGuest(); return; }
@@ -198,7 +201,10 @@ class Game implements GameApi {
     for (const l of this.locals) {
       const i = inp.build(l.dev, l.ent, this.view, this.inBuf[l.slot]);
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
-      if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); } br.think(i); }
+      if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); }
+        const lead = (l.dev as any).hand ? this.locals.find((x) => x.dev.type !== 'bot') : undefined; // a hired hand keeps to its skipper's side, fights what comes near, and hauls a fallen skipper up
+        if (lead) { const le = lead.ent, down = le.pl!.ps === PS.Down; br.mode = 'fight'; br.skill = 0.5; br.companion = le; br.manualGoal = down ? { x: le.x, y: le.y, zone: w.zone.id, r: 0.9, use: true } : { x: le.x - 1.5, y: le.y + 1.1, zone: w.zone.id, r: 2.4 }; }
+        br.think(i); }
       { const own = this.ui.menuFor(l.slot); if (holdAll || (own && own.name !== 'fish')) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; } }
       if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
       if (this.ui.cineOn) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
@@ -223,7 +229,7 @@ class Game implements GameApi {
       let l = this.locals.find((x) => x.dev === d);
       if (!l && (d.type === 'kbm' || d.type === 'touch')) { const seat = this.locals.find((x) => x.dev.type === 'kbm' || x.dev.type === 'touch'); if (seat && d.anyPress) { seat.dev = d; l = seat; document.body.classList.toggle('touch', d.type === 'touch'); } }
       // one person changing hands (keyboard put down a while ago, a controller picked up, or the reverse) keeps their character rather than washing a second one ashore
-      if (!l && d.anyPress && this.state === 'play' && !ui.menu && this.locals.length === 1 && this.locals[0].dev.type !== 'bot' && this.locals[0].dev.type !== d.type && inp.now - this.locals[0].dev.lastUsed > 15) { this.locals[0].dev = d; l = this.locals[0]; d.pressedLatch = 0; document.body.classList.toggle('touch', d.type === 'touch'); ui.toast(d.type === 'pad' ? 'Controller in hand' : 'Keyboard and mouse in hand'); }
+      if (!l && d.anyPress && this.state === 'play' && !ui.menu && this.locals.filter((x) => x.dev.type !== 'bot').length === 1 && this.locals[0].dev.type !== 'bot' && this.locals[0].dev.type !== d.type && inp.now - this.locals[0].dev.lastUsed > 15) { this.locals[0].dev = d; l = this.locals[0]; d.pressedLatch = 0; document.body.classList.toggle('touch', d.type === 'touch'); ui.toast(d.type === 'pad' ? 'Controller in hand' : 'Keyboard and mouse in hand'); }
       if (!l && d.anyPress && this.state === 'play' && !ui.blockingMenu() && this.net.role !== 'client') { l = this.addLocal(d) ?? undefined; d.pressedLatch = 0; }
       d.anyPress = false;
       if (!l) continue;

@@ -202,3 +202,4 @@ body.touch .obj { top: calc(var(--u) * 52 + var(--sat)); max-width: calc(var(--u
 
 .joinhint { position: absolute; right: calc(var(--u) * 4 + var(--sar)); top: calc(var(--u) * 4 + var(--sat)); font-size: calc(var(--u) * 6); color: var(--teal); text-shadow: calc(var(--u)) calc(var(--u)) 0 #000; animation: blink 2.4s steps(2) infinite; }
 body.cine .joinhint { visibility: hidden; }
+body.touch .bar span { font-size: max(9.5px, calc(var(--u) * 4.5)); }

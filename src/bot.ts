@@ -19,7 +19,7 @@ export class Brain {
   dodgeCd = 0; heavyHold = 0; tickN = 0; wantAll = true; ending = 1; skillT = 0; atkT = 0;
   skill = 1; rs = 12345; willDodge = true; hadThreat = false; lull = 0; hadTarget = false;
   rnd() { this.rs = (Math.imul(this.rs, 1664525) + 1013904223) | 0; return ((this.rs >>> 8) & 0xffff) / 65536; }
-  manualGoal: Goal | null = null; mode: 'story' | 'goto' | 'fight' | 'idle' = 'story'; arrived = false; visited: Record<string, number> = {};
+  companion: Ent | null = null; manualGoal: Goal | null = null; mode: 'story' | 'goto' | 'fight' | 'idle' = 'story'; arrived = false; visited: Record<string, number> = {};
   constructor(public w: World, public e: Ent) {}
 
   // ------------------------------------------------------------ housekeeping (what a player does in menus)
@@ -106,7 +106,8 @@ export class Brain {
     if (this.hadTarget) { this.hadTarget = false; this.lull = Math.round((1 - this.skill) * 80); }
     if (this.lull > 0) { this.lull--; return; }
     // carrying crates / opening things we pass
-    if (pl.prompt && /Shoulder|Open|Light the beacon|Search the diving/.test(pl.prompt) && pl.promptId) { i.held |= BTN.USE; if (pl.ps !== PS.Channel) i.pressed |= BTN.USE; return; }
+    if (this.companion && pl.prompt && /^Haul up/.test(pl.prompt) && pl.promptId) { i.held |= BTN.USE; if (pl.ps !== PS.Channel) i.pressed |= BTN.USE; return; }
+    if (!this.companion && pl.prompt && /Shoulder|Open|Light the beacon|Search the diving/.test(pl.prompt) && pl.promptId) { i.held |= BTN.USE; if (pl.ps !== PS.Channel) i.pressed |= BTN.USE; return; }
     // drowning risk
     if (pl.swim) { const z = w.zone; let bx = e.x - 1, by = e.y; let bd = 1e9; for (const k of Object.keys(w.story.beacons)) { const m = z.markers[k]; if (!m) continue; const d = Math.hypot(m.x - e.x, m.y - e.y); if (d < bd) { bd = d; bx = m.x; by = m.y; } } const l = Math.hypot(bx - e.x, by - e.y) || 1; i.mx = (bx - e.x) / l; i.my = (by - e.y) / l; return; }
     const g = this.mode === 'goto' || this.mode === 'fight' ? this.manualGoal : this.goal();

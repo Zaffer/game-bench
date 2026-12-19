@@ -238,3 +238,23 @@ Ranked problems → status (03:45):
 13. Reload at the choice put you outside with the tide turning — FIXED: you come to in the Trench
 14. Boot splash over the title — FIXED (fades in 0.22 s, removed at 0.26 s)
 15. "Feed the beacon" at the town gate — FIXED (only beacons out on the flats)
+
+## Round 11 — opus, snapshot 03:40 Dec 19 build (scratchpad/judge11/REPORT.md) — **70.7 / 100**
+Scores: feel 7, combat 7, AI 7, progression 6, story 8, visuals 8, audio 5 (unheard), co-op 6, side 7, platform 8, stability 8. Judge model's rounds: 65.4, 67.5, 67.8, 71.5, 66.5, 70.1, 67.7, 70.7.
+Ranked problems → status (04:10):
+1. Harpoon Gun kiting outclasses melee (6.6 s, no damage) — FIXED: base damage 1.1 → 0.95, reload 1.0 → 1.25 s and slow on the move, anything shot from out of reach rushes the shooter (×1.45 speed for 2.2 s). Sim (scratchpad/kite.ts): kiting now takes hits and is no faster than melee against Wearers.
+2. Guard is a trap — FIXED: a blocked blow costs 8 + 0.8×damage stamina (was 11 + 1.05×), 20 % chip (was 25 %), stamina returns at 30 % while guarding (was 12 %), parry window 0.15 → 0.21 s
+3. Counters almost never fire — ROOT CAUSE FOUND AND FIXED: the counter's cooldown decayed to a tiny negative number and the check `!cooldown` read that as still running, so only the first roll of a session could ever earn SLIPPED/COUNTER. Sim (scratchpad/ctr.ts): rolls on a tell that earn SLIPPED went from 1/24 and 1/29 to 14/20 and 26/26. This explains problems 1–2 of rounds 8–10 as well.
+4. Prompts overlap in co-op — FIXED: each player's prompt stacks by its real height
+5. Newcomer mashing into shells — left (hint exists; the first-flash lesson exists)
+6. Chapter short for the bot — two optional rooms, first-walk finds and the carpenter added this round and the last
+7. TANDEM never seen — staggers last 30 % longer with a crew; TOGETHER word every 2.4 s with a sound
+8. Second player has more health — left (joiners are given a coat and hat)
+9. Interiors dark — ambient raised in the stern and the Trench
+10. Loot icons alike — left
+11. Cook pot loses the prompt to the card table — FIXED (card table yields)
+12. No warning the tide will turn before a long walk — left (tide clock, banner, goto `why`)
+13. Phone health numerals small — FIXED (9.5 px floor on touch)
+14. Banner over busy art — left
+15. Bell room gives no text — bells now say the ship and how many winters gone
+Bugs: chart caption reworded; flask is buffered already (not reproduced); debug.sail in town left.
