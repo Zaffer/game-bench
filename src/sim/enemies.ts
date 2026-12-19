@@ -186,7 +186,7 @@ function acquire(w: World, e: Ent, def: EnemyDef, dt: number) {
   }
 }
 function alertGroup(w: World, e: Ent, tgt: Ent) {
-  for (const o of w.near(e.x, e.y, 7)) {
+  for (const o of w.near(e.x, e.y, w.zone.interior ? 11.5 : 8.5)) {
     if (o === e || o.k !== K.Enemy || !o.alive || o.team !== e.team || !o.ai) continue;
     if (o.ai.st === AS.Idle || o.ai.st === AS.Wander || o.ai.st === AS.Suspect) { o.ai.tgt = tgt.id; o.ai.alert = 1; o.ai.seenX = tgt.x; o.ai.seenY = tgt.y; o.ai.seenT = 0; setSt(o, AS.Chase); o.ai.stT = -0.15 - (o.id % 5) * 0.08; }
   }
