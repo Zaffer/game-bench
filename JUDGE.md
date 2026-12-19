@@ -268,3 +268,21 @@ Bugs: chart caption reworded; flask is buffered already (not reproduced); debug.
 - c2 hand's HUD corner showed keyboard hints — FIXED
 - m2 pad joining with Start takes over player one (the "changing hands" rule after 15 idle seconds) — left as designed; hireHand() by script with two humans — left
 - Verified working by QA: SLIPPED/COUNTER (17 and 6 in one fight) with its first-time hint, both optional rooms and their deeds, the tide banner naming the nearest fire, the Deeps at the ebb, endgame objectives, the hand through cave, menus, the Trench choice and the ending; no console errors in any run.
+
+## Round 12 — opus, snapshot 04:35 Dec 19 build (scratchpad/judge12/REPORT.md) — **68.0 / 100**
+Scores: feel 7, combat 6, AI 6, progression 6, story 7, visuals 7, audio 5 (unheard), co-op 6.5, side 7, platform 8.5, stability 9. This judge model's twelve-hour series: 65.4, 67.5, 67.8, 71.5, 66.5, 70.1, 67.7, 70.7, 68.0 (mean 68.4, spread ±3).
+Its lab this time (real mouse aim): Cutlass mash 64 HP lost vs counter 38 vs parry 36; Anchor mash 94 vs counter 66; counters and parries now pay (round 11's fix confirmed from outside). The hired hand "makes solo play trigger TOGETHER!/TANDEM!" and hauled the judge up in 1.7 s.
+Ranked problems → status (05:10):
+1. Harpoon Gun clears a wildlife pack in 5.8 s whatever you do — PARTLY: base 0.95 → 0.85, a charged heavy spends two bolts, shot-at enemies rush faster (×1.6) and no longer wait for a turn (that last change landed minutes after this snapshot)
+2. Chapter and bosses short when a bot plays at 3× — left
+3. Damage numbers pile into four-digit totals — FIXED: a running number takes three blows at most
+4. Dark interiors, dither silhouettes, black frames in transitions — left (stern and Trench were lightened before this round)
+5. Overlapping prompts in co-op — FIXED: prompts stack by actual overlap, wherever the two sailors stand; speech bubbles yield to banners (after this snapshot)
+6. Flask hint at full health — left (it is dropped if nobody is under 60 % when its turn comes; a level-up can still heal between)
+7. Cairn prompt out of reach at the marker — FIXED: unlit beacons can be lit from 2.2 units (and the hold no longer cancels at that range, a bug the bots caught)
+8. Enter falls through the rack into Tally's shop — FIXED: 0.9 s input lockout after the rack
+9. Knack picker during a Ring bout — FIXED
+10. Second player named like the hired hand — FIXED: a hand on a fresh berth is Ned
+11. Surge dead air — left
+12. Cooking gives no sources — the pot screen lists them; left
+Bugs: duel index 5 clamps to the last opponent (documented range is the five ranks); debug.tp with two players reported at the gate (flood at that spot; debug only); losing a Ring bout with a crewmate alive leaves you down to be hauled up (crew rule; left).

@@ -57,7 +57,7 @@ export function steer(w: World, e: Ent, tx: number, ty: number, avoidWater = tru
 }
 
 function go(w: World, e: Ent, speed: number, dt: number, faceMove = true) {
-  const ai = e.ai!; const sp = speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0 : 1) * (ai.t3 > 0 ? 1.25 : 1) * (e.s === 'frenzied' ? 1.3 : 1) * (e.data.rushT > w.time ? 1.45 : 1);
+  const ai = e.ai!; const sp = speed * (e.slow > 0 ? 0.6 : 1) * (e.snare > 0 ? 0 : 1) * (ai.t3 > 0 ? 1.25 : 1) * (e.s === 'frenzied' ? 1.3 : 1) * (e.data.rushT > w.time ? 1.6 : 1);
   e.vx = ai.dirX * sp; e.vy = ai.dirY * sp;
   w.move(e, e.vx * dt, e.vy * dt);
   if (faceMove && sp > 0.1) e.face = turnToward(e.face, Math.atan2(ai.dirY, ai.dirX), 10 * dt);

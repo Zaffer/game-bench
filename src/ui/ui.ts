@@ -109,7 +109,7 @@ export class UI {
     if (w.cine > 0 || this.sceneQ.length) this.knackHold = Math.max(this.knackHold, 7);
     // someone else in the crew moved the scene on: do not sit in letterbox while the world runs
     if (this.cineOn && this.sceneQ.length) { this.sceneAge += dt; if (this.sceneAge > 1.2 && !(w.cine > 0)) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.setCine(false); } } else this.sceneAge = 0;
-    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if ((l.dev.type as string) !== 'bot' && pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && ((l as any).stillT = Math.hypot(l.ent.vx, l.ent.vy) < 0.2 ? ((l as any).stillT ?? 0) + 0.5 : 0) >= 2 && !w.flags.surge && !w.bossActive() && !(g as any).cardsOpen && !w.ents.some((o) => o.data?.spar) && !w.near(l.ent.x, l.ent.y, 15).some((o) => o.k === K.Enemy && o.alive && o.team !== 0 && !!o.ai && o.ai.st !== AS.Hidden)) { this.open('knack', l.slot); break; } }
+    if (!this.menu && !this.titleOpen && !this.epiOpen && this.knackHold <= 0 && !(g as any).bot?.active && !(g as any).bot?.agentMode && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if ((l.dev.type as string) !== 'bot' && pl.char.offer && pl.combatT > 6 && pl.ps === PS.Free && ((l as any).stillT = Math.hypot(l.ent.vx, l.ent.vy) < 0.2 ? ((l as any).stillT ?? 0) + 0.5 : 0) >= 2 && !w.flags.surge && !w.bossActive() && !(g as any).cardsOpen && !w.flags.duel && !w.ents.some((o) => o.data?.spar || (o.def === 'duelist' && o.alive)) && !w.near(l.ent.x, l.ent.y, 15).some((o) => o.k === K.Enemy && o.alive && o.team !== 0 && !!o.ai && o.ai.st !== AS.Hidden)) { this.open('knack', l.slot); break; } }
   }
   private autoRemove(el: HTMLElement, ms: number) { setTimeout(() => el.remove(), ms); return el; }
   private updHud(hd: HudEls, l: Local) {
@@ -133,7 +133,7 @@ export class UI {
     // interaction prompt
     const show = !!pl.prompt && !this.menu && pl.ps !== PS.Down;
     if (show || pl.ps === PS.Channel || pl.ps === PS.Charge) {
-      const p = this.g.view.toScreen(e.x, e.y, e.h + 0.9, this.tmp); hd.prompt.style.display = ''; hd.prompt.style.left = p.x + 'px'; hd.prompt.style.top = (p.y - (this.g.locals.length > 1 ? l.slot * ((hd.prompt.offsetHeight || 22) + 3) : 0)) + 'px';
+      const p = this.g.view.toScreen(e.x, e.y, e.h + 0.9, this.tmp); hd.prompt.style.display = ''; let px = p.x, py = p.y; if (this.pTick !== this.tick) { this.pTick = this.tick; this.pPos.length = 0; } { const ph = (hd.prompt.offsetHeight || 22) + 3, pw = hd.prompt.offsetWidth || 120; for (const q of this.pPos) if (Math.abs(q.x - px) < (pw + q.w) / 2 && Math.abs(q.y - py) < ph) { px = q.x; py = q.y - ph; } this.pPos.push({ x: px, y: py, w: pw }); } hd.prompt.style.left = px + 'px'; hd.prompt.style.top = py + 'px'; // two sailors at one thing: their prompts stack instead of covering each other
       if (pl.ps === PS.Charge) { hd.promptT.textContent = pl.charge >= 1 ? 'RELEASE!' : 'charging'; hd.hold.style.width = pl.charge * 100 + '%'; }
       else { const txt = (gl.use ? `<span class="k">${gl.use}</span>` : '') + pl.prompt; if ((hd.promptT as any)._t !== txt) { hd.promptT.innerHTML = txt; (hd.promptT as any)._t = txt; } hd.hold.style.width = pl.ps === PS.Channel ? clamp(pl.channelT / pl.channelNeed, 0, 1) * 100 + '%' : '0'; }
     } else hd.prompt.style.display = 'none';
@@ -199,6 +199,7 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
+  pTick = -1; pPos: { x: number; y: number; w: number }[] = [];
   joinEl: HTMLElement | null = null; joinPads = 0; joinShown = 0; knackHold = 0; sceneAge = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
@@ -241,7 +242,7 @@ export class UI {
     this.g.playSfx('ui_ok'); this.render();
     { const fs = this.focusables(); if (fs.length && fs[0].classList.contains('dis')) { const i = fs.findIndex((e) => !e.classList.contains('dis')); if (i > 0) this.setFocus(i, false); } }
   }
-  close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; this.knackHold = Math.max(this.knackHold, 8); (this.g as any).input?.clearEdges(); (this.g as any).swallowT = 0.18; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
+  close(silent = false) { if (!this.menu) return; const m = this.menu; m.el.remove(); this.menu = null; this.knackHold = Math.max(this.knackHold, 8); (this.g as any).input?.clearEdges(); (this.g as any).swallowT = m.name === 'rack' ? 0.9 : 0.18; if (!silent) this.g.playSfx('ui_back'); if (m.name === 'fish') { const l = this.local(m.slot); if (l) this.g.act('fishStopP', l.slot); } this.g.saveNow(); }
   local(slot: number) { return this.g.locals.find((l) => l.slot === slot) ?? this.g.locals[0]; }
   private focusables(): HTMLElement[] { return this.menu ? (Array.from(this.menu.el.querySelectorAll('.f')) as HTMLElement[]).filter((e) => e.offsetParent !== null) : []; }
   private setFocus(i: number, scroll = true) { const fs = this.focusables(); if (!fs.length || !this.menu) return; i = clamp(i, 0, fs.length - 1); fs.forEach((e, j) => e.classList.toggle('focus', j === i)); this.menu.focus = i; if (scroll) fs[i].scrollIntoView({ block: 'nearest' }); const hov = (fs[i] as any).onfocusItem; if (hov) hov(); }
