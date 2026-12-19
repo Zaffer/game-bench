@@ -60,7 +60,7 @@ export class View {
   focus: Ent[] = [];
   attract: { x: number; y: number } | null = null;
   /** the opening vignette: the false light on a storm night, whatever the world clock says */
-  introScene: { x: number; y: number } | null = null;
+  introScene: { x: number; y: number; rain: number } | null = null;
   lastZone: any = null;
   lastDraw = { sprites: 0 };
   fishSt = new Map<number, string>();
@@ -280,7 +280,7 @@ export class View {
       const p = w.phase(); const dusk = Math.max(0, 1 - Math.abs(p - 0.56) / 0.09) + Math.max(0, 1 - Math.abs(p - 0.97) / 0.06) + Math.max(0, 1 - Math.abs(p + 0.03) / 0.06);
       amb = [0.26 + 0.76 * day + 0.2 * dusk, 0.33 + 0.67 * day + 0.02 * dusk, 0.56 + 0.4 * day - 0.12 * dusk];
       // weather: rain greys and cools the light; fog flattens it
-      const rn = this.introScene ? 0.95 : w.rain, fg = this.introScene ? 0 : w.fog;
+      const rn = this.introScene ? this.introScene.rain : w.rain, fg = this.introScene ? 0 : w.fog;
       if (rn > 0.01) { amb = [amb[0] * (1 - 0.3 * rn), amb[1] * (1 - 0.24 * rn), amb[2] * (1 - 0.12 * rn)]; this.drawRain(rn, dt, w); }
       if (fg > 0.01) { const g = 0.5 + 0.25 * day; amb = [amb[0] + (g - amb[0]) * 0.35 * fg, amb[1] + (g - amb[1]) * 0.35 * fg, amb[2] + (g + 0.05 - amb[2]) * 0.35 * fg]; this.drawFog(fg, day); }
     }

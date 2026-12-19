@@ -82,7 +82,7 @@ export class UI {
     // barks follow their speakers
     for (const [id, b] of this.barks) { b.t -= dt; const e = w.get(b.ent); if (b.t <= 0 || !e) { b.el.remove(); this.barks.delete(id); continue; } const p = g.view.toScreen(e.x, e.y, e.h + 0.7, this.tmp); b.el.style.left = p.x + 'px'; b.el.style.top = p.y + 'px'; }
     // hints queue
-    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length) { const t = this.hintQ.shift()!; this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
+    if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) { const t = this.hintQ.shift()!; this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6000)); this.hintT = 6.3; }
     // auto-open knack drafts when things are calm
     if (!this.menu && !this.titleOpen && !this.epiOpen && !(g as any).bot?.active && (this.tick % 30) === 0) for (const l of g.locals) { const pl = l.ent.pl!; if (pl.char.offer && pl.combatT > 2.5 && pl.ps === PS.Free && !w.flags.surge && !w.bossActive()) { this.open('knack', l.slot); break; } }
   }
@@ -457,10 +457,12 @@ export class UI {
   hideTitle() { this.titleOpen = false; document.body.classList.remove('attitle'); if (this.titleEl) { this.titleEl.remove(); this.titleEl = null; } }
   titleNav(n: Nav) { if (!this.titleEl || this.menu) return; const bs = Array.from(this.titleEl.querySelectorAll('.tf')) as HTMLElement[]; if (n.up) { this.titleFocus = (this.titleFocus + bs.length - 1) % bs.length; this.g.playSfx('ui_move'); } if (n.down) { this.titleFocus = (this.titleFocus + 1) % bs.length; this.g.playSfx('ui_move'); } this.titleSync(); if (n.ok) bs[this.titleFocus]?.click(); }
   epilogue(title: string, lines: string[]) {
-    if (this.menu) this.close(true);
+    if (this.menu) this.close(true); for (const o of Array.from(this.overlay.querySelectorAll('.hintbox,.banner,.bossmsg'))) o.remove(); this.sceneQ.length = 0; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; }
     const ps = lines.map((t) => h('p', null, t)); const tt = h('div.logo', { style: 'font-size:calc(var(--u)*16);opacity:0;transition:opacity 2s' }, title);
-    const fin = h('div.col', { style: 'opacity:0;transition:opacity 1.5s;align-items:center' }, h('div.title', { id: 'chapter-complete' }, 'CHAPTER ONE COMPLETE'), h('div.sub', null, 'The main story is finished. The Deeps, the storm bell, the Ring and a rising tide rank are open.'), this.btn('Go on living here', () => { el.remove(); this.epiOpen = false; this.banner('THE TIDE IS YOURS', 'Read the notices by the gate.'); }, { cls: '.tf' }));
-    const el = h('div.epi', null, tt, ...ps, fin); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el;
+    const fin = h('div.col', { style: 'opacity:0;transition:opacity 1.5s;align-items:center' }, h('div.title', { id: 'chapter-complete' }, 'CHAPTER ONE COMPLETE'), h('div.sub', null, 'The main story is finished. The Deeps, the storm bell, the Ring and a rising tide rank are open.'), this.btn('Go on living here', () => { el.classList.add('black'); setTimeout(() => { if (view) { view.introScene = null; view.camInit = false; } this.introOpen = false; el.remove(); this.epiOpen = false; this.banner('THE TIDE IS YOURS', 'Read the notices by the gate.'); }, 520); }, { cls: '.tf' }));
+    // the last picture: the Candle that night, as your choice left it
+    const view = (this.g as any).view; const ending = this.g.world.flags.ending | 0; if (view) { view.introScene = { x: POI.candle[0] - 9.5, y: POI.candle[1] - 1, rain: ending === 2 ? 0.8 : 0 }; view.camInit = false; } this.introOpen = true;
+    const el = h('div.epi.intro.end', { style: 'transition:background-color .5s' }, tt, ...ps, fin); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el;
     setTimeout(() => (tt.style.opacity = '1'), 600); ps.forEach((p2, i) => setTimeout(() => p2.classList.add('on'), 2600 + i * 2600)); setTimeout(() => { fin.style.opacity = '1'; fin.querySelector('.btn')!.classList.add('focus'); }, 2600 + ps.length * 2600 + 400);
   }
   /** Opening cards: three lines over black, skippable, then the beach. */
@@ -468,7 +470,7 @@ export class UI {
     const lines = ['The Marigold, nine days out.', 'A light on the headland, where the chart shows none.', 'The captain steered for it.'];
     const ps = lines.map((t) => h('p', null, t)); const skip = h('div.sub', { style: 'position:absolute;bottom:8%;left:0;right:0;text-align:center;opacity:.6' }, 'press any button');
     const el = h('div.epi.intro', { style: 'transition:opacity 1.2s, background-color .5s' }, ...ps, skip); this.root.insertBefore(el, this.modalHost); this.epiOpen = true; this.epiEl = el; this.introOpen = true; let ended = false;
-    const view = (this.g as any).view; if (view) { view.introScene = { x: POI.candle[0] - 9.5, y: POI.candle[1] - 1 }; view.camInit = false; }
+    const view = (this.g as any).view; if (view) { view.introScene = { x: POI.candle[0] - 9.5, y: POI.candle[1] - 1, rain: 0.95 }; view.camInit = false; }
     const end = () => { if (ended) return; ended = true; this.introEnd = null; el.classList.add('black'); setTimeout(() => { if (view) { view.introScene = null; view.camInit = false; } this.introOpen = false; el.style.opacity = '0'; this.epiOpen = false; setTimeout(() => el.remove(), 1200); done(); }, 520); };
     this.introEnd = end; el.onclick = end;
     ps.forEach((p2, i) => setTimeout(() => p2.classList.add('on'), 500 + i * 2100)); setTimeout(end, 500 + lines.length * 2100 + 1800);

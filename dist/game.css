@@ -157,3 +157,6 @@ input.txt.f.focus { outline: calc(var(--u)) solid var(--gold); }
 .epi.intro { background: linear-gradient(180deg, rgba(5, 8, 15, .7), rgba(5, 8, 15, .08) 32%, rgba(5, 8, 15, .12) 55%, rgba(5, 8, 15, .88) 80%); background-color: transparent; justify-content: flex-end; padding-bottom: 14%; }
 .epi.intro.black { background: #05080f; }
 .epi.intro p { text-shadow: 0 0 calc(var(--u) * 3) #000, calc(var(--u)) calc(var(--u)) 0 #000; }
+
+.epi.intro.end { justify-content: center; padding-bottom: 8%; background: linear-gradient(180deg, rgba(5, 8, 15, .55), rgba(5, 8, 15, .45) 40%, rgba(5, 8, 15, .8) 85%); }
+.epi.intro.end.black { background: #05080f; }
