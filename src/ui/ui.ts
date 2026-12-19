@@ -196,7 +196,9 @@ export class UI {
     if (this.menu || this.titleOpen || this.epiOpen || (g as any).cardsOpen) return;
     if (!this.sceneEl) {
       const me = g.locals[0]?.ent; const you = !ln.who; const model = you ? me?.model ?? 'pl_gaff' : ln.model; const variant = you ? me?.pal ?? 0 : (g.world.get(ln.id)?.pal ?? 0);
-      const port = h('div.port'); if (model) { const src = spriteCanvas(model, 'idle', 1, 0, variant); if (src.width > 1) { const c = document.createElement('canvas'); const sz = Math.min(src.width, 18); c.width = sz; c.height = sz; const hy = Math.max(0, Math.floor(src.height * 0.06)); c.getContext('2d')!.drawImage(src, Math.floor((src.width - sz) / 2), hy, sz, sz, 0, 0, sz, sz); port.append(c); } }
+      const port = h('div.port'); const pm = !model ? '' : model.startsWith('pl_') ? 'port_pl' : model.startsWith('npc_') ? 'port_' + model.slice(4) : 'port_' + model; const big = pm ? spriteCanvas(pm, 'idle', 0, 0, variant) : null;
+      if (big && big.width > 8) { const c = document.createElement('canvas'); const sz = Math.min(big.width, big.height); c.width = sz; c.height = sz; c.getContext('2d')!.drawImage(big, Math.floor((big.width - sz) / 2), 0, sz, sz, 0, 0, sz, sz); port.append(c); }
+      else if (model) { const src = spriteCanvas(model, 'idle', 1, 0, variant); if (src.width > 1) { const c = document.createElement('canvas'); const sz = Math.min(src.width, 18); c.width = sz; c.height = sz; const hy = Math.max(0, Math.floor(src.height * 0.06)); c.getContext('2d')!.drawImage(src, Math.floor((src.width - sz) / 2), hy, sz, sz, 0, 0, sz, sz); port.append(c); } }
       this.sceneTxt = h('div.tx' + (you ? '.you' : '')); if (this.cineOn) (g as any).view.cineFocus = you ? me?.id ?? 0 : ln.id || (me?.id ?? 0);
       const gl = glyphs(g.locals[0]?.dev);
       this.sceneEl = h('div.scene', null, port, h('div.col', { style: 'flex:1;gap:calc(var(--u)*1)' }, h('div.nm', null, you ? (me?.pl?.char.name ?? 'You') : ln.who), this.sceneTxt), h('div.adv', { html: gl.use ? k(gl.use) : 'tap ▸' }));
@@ -379,16 +381,14 @@ export class UI {
     // iso-oriented chart: x' = (x - y), y' = (x + y)/2
     const px = (x: number, y: number) => [(x - y) * S + N * S, (x + y) * S * 0.5] as [number, number];
     const col: Record<number, string> = { 1: '#e6d6a8', 3: '#cdb988', 4: '#aca08a', 5: '#d4c8a4', 6: '#b3bf86', 7: '#a3b276', 8: '#8a6a44', 9: '#9c9484', 10: '#c4ad7e', 11: '#d0b0a0', 12: '#7f8a94', 13: '#7a6850', 14: '#8a8478', 15: '#8a6c4c' };
-    const ow = z.id === 'overworld';
+    const ow = z.id === 'overworld'; let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       if (ow && !g.explored[(y >> 2) * 64 + (x >> 2)]) continue;
       const t = z.type[y * N + x]; if (!t) continue; const e = z.elev[y * N + x]; const [X, Y] = px(x, y);
+      if (X < bx0) bx0 = X; if (X > bx1) bx1 = X; if (Y < by0) by0 = Y; if (Y > by1) by1 = Y;
       const wet = !z.interior && e < w.tide; const edge = wet && Math.abs(w.tide - e) < 0.06;
       ctx.fillStyle = edge ? '#f4ead0' : wet ? (w.tide - e > 0.5 ? '#6f9fb4' : '#9cc4c8') : col[t] ?? '#b8a678'; ctx.fillRect(X - S, Y, S * 2, S);
     }
-    ctx.strokeStyle = 'rgba(70,48,22,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(6, 6, cv.width - 12, cv.height - 12); ctx.lineWidth = 1; ctx.strokeRect(11, 11, cv.width - 22, cv.height - 22);
-    // compass (screen-up is north-west on this coast)
-    ctx.fillStyle = '#4a3418'; ctx.font = '14px Silk, monospace'; ctx.fillText('N', cv.width - 92, 40); ctx.beginPath(); ctx.moveTo(cv.width - 60, 70); ctx.lineTo(cv.width - 84, 46); ctx.lineTo(cv.width - 74, 44); ctx.lineTo(cv.width - 82, 54); ctx.fill();
     const mark = (x: number, y: number, c2: string, r = 4, label = '') => { const [X, Y] = px(x, y); ctx.fillStyle = '#3a2814'; ctx.fillRect(X - r - 1, Y - r - 1, r * 2 + 2, r * 2 + 2); ctx.fillStyle = c2; ctx.fillRect(X - r, Y - r, r * 2, r * 2); if (label) { ctx.font = '16px Silk, monospace'; ctx.fillStyle = 'rgba(240,228,190,0.85)'; ctx.fillText(label.toUpperCase(), X + r + 5, Y + 7); ctx.fillText(label.toUpperCase(), X + r + 3, Y + 5); ctx.fillStyle = '#3a2814'; ctx.fillText(label.toUpperCase(), X + r + 4, Y + 6); } };
     if (ow) {
       const seen = (x: number, y: number) => g.explored[(Math.floor(y) >> 2) * 64 + (Math.floor(x) >> 2)];
@@ -399,10 +399,19 @@ export class UI {
       if (seen(POI.sinkhole[0], POI.sinkhole[1])) mark(POI.sinkhole[0], POI.sinkhole[1], '#6fd3c7', 2, 'Sinkhole');
     }
     if (g.settings.guide) for (const o of w.story.objective()) if (o.zone === z.id) mark(o.x, o.y, '#6fd3c7', 3, '◆');
-    for (const q of w.players) mark(q.x, q.y, ['#f2c14e', '#e0574f', '#6fd3c7', '#ffffff'][q.pl!.char.look], 3);
-    cv.style.cssText = 'width:min(86vw, calc(var(--u)*330));image-rendering:pixelated;border:calc(var(--u)) solid var(--line2);display:block';
-    void l;
-    return h('div.col', null, cv, h('div.sub', null, z.name + (ow ? ' — the chart fills in as you walk. Blue is water now; it will not be at low tide.' : '')));
+    // the sheet is cut to what you have walked, so the known coast fills the page
+    for (const q of w.players) { const [X, Y] = px(q.x, q.y); if (X < bx0) bx0 = X; if (X > bx1) bx1 = X; if (Y < by0) by0 = Y; if (Y > by1) by1 = Y; }
+    let bw = Math.max(bx1 - bx0 + 90, 360), bh = Math.max(by1 - by0 + 60, 180); if (bw < bh * 2) bw = bh * 2; else bh = bw / 2;
+    bw = Math.min(bw, cv.width); bh = Math.min(bh, cv.height);
+    const ox = Math.round(clamp((bx0 + bx1) / 2 - bw / 2, 0, cv.width - bw)), oy = Math.round(clamp((by0 + by1) / 2 - bh / 2, 0, cv.height - bh));
+    const out = document.createElement('canvas'); out.width = Math.round(bw); out.height = Math.round(bh); const c2 = out.getContext('2d')!; c2.imageSmoothingEnabled = false; c2.drawImage(cv, ox, oy, out.width, out.height, 0, 0, out.width, out.height);
+    c2.strokeStyle = 'rgba(70,48,22,0.55)'; c2.lineWidth = 3; c2.strokeRect(5, 5, out.width - 10, out.height - 10);
+    // compass (screen-up is north-west on this coast)
+    c2.fillStyle = '#4a3418'; c2.font = '14px Silk, monospace'; c2.fillText('N', out.width - 62, 30); c2.beginPath(); c2.moveTo(out.width - 30, 60); c2.lineTo(out.width - 54, 36); c2.lineTo(out.width - 44, 34); c2.lineTo(out.width - 52, 44); c2.fill();
+    out.style.cssText = 'width:100%;image-rendering:pixelated;display:block';
+    const wrap = h('div.chartwrap', { style: 'position:relative;width:min(86vw, calc(var(--u)*330));border:calc(var(--u)) solid var(--line2)' }, out);
+    for (const q of w.players) { const [X, Y] = px(q.x, q.y); const me = q === l.ent; wrap.append(h('div.chartme' + (me ? '.me' : ''), { style: `left:${((X - ox) / out.width * 100).toFixed(2)}%;top:${((Y - oy) / out.height * 100).toFixed(2)}%;background:${['#f2c14e', '#e0574f', '#6fd3c7', '#ffffff'][q.pl!.char.look]}` }, h('span', null, me ? 'YOU' : q.pl!.char.name.toUpperCase()))); }
+    return h('div.col', null, wrap, h('div.sub', null, z.name + (ow ? ' — the chart fills in as you walk. Blue is water now; it will not be at low tide. Orange squares are lit beacons; ◆ is where the story points.' : '')));
   }
   private settingsTab(l: Local | undefined) {
     const g = this.g, s = g.settings; const rng = (key: string, label: string, step = 0.1) => { const set = (v: number) => { s[key] = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); g.applySettings(); this.render(); }; const row = h('div.range.f', { onclick: (ev2: MouseEvent) => { const r = (ev2.currentTarget as HTMLElement).getBoundingClientRect(); if (ev2.clientX > 0 && ev2.clientX < r.left + r.width * 0.5) set(s[key] - step); else set(s[key] >= 1 && !(ev2.clientX > 0) ? 0 : s[key] + step); } },  h('span', { style: 'width:calc(var(--u)*70)' }, label), h('div.trk', null, h('i', { style: `width:${s[key] * 100}%` })), h('span', null, Math.round(s[key] * 100) + '%')); (row as any).onlr = (d: number) => set(s[key] + d * step); return row; };

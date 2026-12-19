@@ -36,7 +36,7 @@ export const PROPS: Record<string, PropInfo> = {
   seawall_x: { box: [0.5, 0.3] }, seawall_y: { box: [0.3, 0.5] }, seawall_post: { box: [0.5, 0.5], light: fire(5, 2.2), reveal: true },
   gate_closed: { box: [0.3, 1.5], reveal: true }, gate_open: { reveal: true },
   palisade_x: { box: [0.5, 0.2] }, palisade_y: { box: [0.2, 0.5] }, fence_x: { box: [0.5, 0.1], low: true }, fence_y: { box: [0.1, 0.5], low: true },
-  wallp_x: { box: [0.5, 0.12] }, wallp_y: { box: [0.12, 0.5] }, walls_x: { box: [0.5, 0.12] }, walls_y: { box: [0.12, 0.5] }, wallh_x: { box: [0.5, 0.12] }, wallh_y: { box: [0.12, 0.5] },
+  wallp_x: { box: [0.5, 0.12], reveal: true }, wallp_y: { box: [0.12, 0.5], reveal: true }, walls_x: { box: [0.5, 0.12], reveal: true }, walls_y: { box: [0.12, 0.5], reveal: true }, wallh_x: { box: [0.5, 0.12], reveal: true }, wallh_y: { box: [0.12, 0.5], reveal: true },
   door_x: {}, door_y: {},
   lamp_post: { r: 0.12, light: fire(5.5, 1.8) }, beacon_off: { r: 0.6 }, beacon_on: { r: 0.6, light: fire(9, 1.4) }, campfire: { r: 0.4, low: true, light: fire(6, 0.4) },
   bedroll: {}, bed: { box: [0.9, 0.5], low: true }, tent: { box: [0.9, 0.9] }, stall: { box: [1.1, 0.6] }, board: { r: 0.4 },

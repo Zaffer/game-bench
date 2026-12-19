@@ -68,3 +68,15 @@ for (const w of ['gaff', 'cutlass', 'maul', 'gun', 'hatchet'] as Weapon[]) prop(
   prop('icon_hat', 80, 80, (s) => { s.push(mRotZ(30 * D2), mTrans(0, 0, 0.3)); s.group(0.06); s.ellipsoid(0, 0, 0.3, 0.36, 0.36, 0.3, oil); s.ellipsoid(-0.16, 0, 0.12, 0.62, 0.52, 0.07, oil, mRotY(-10 * D2)); s.endGroup(); s.torus(0, 0, 0.2, 0.35, 0.035, oilD); s.pop(); }, { ay: 62 });
   prop('icon_charm', 80, 80, (s) => { s.push(mTrans(0, 0, 0.55), mRotZ(40 * D2)); s.torus(0, 0, 0.42, 0.2, 0.03, rope, mRotX(90 * D2)); s.sphere(0, 0, 0.1, 0.2, glass); s.torus(0, 0, 0.1, 0.2, 0.035, brass, mRotX(90 * D2)); s.sphere(0.12, 0, 0.2, 0.05, bone); s.pop(); }, { ay: 62 });
 }
+
+// ---- portraits for the dialogue strip: the same rigs, drawn close (head and shoulders, turned to the viewer)
+{
+  const PORT: Record<string, Look> = { port_pl: PLAYER_LOOK, port_reeve: REEVE_LOOK };
+  for (const [name, d] of Object.entries(NPCS)) PORT['port_' + name.slice(4)] = d.look;
+  for (const [name, look] of Object.entries(PORT)) {
+    reg({
+      name, anims: { idle: { n: 1, fps: 1, loop: true } }, dirs: 1, opts: { cw: 84, ch: 120, ay: 162, zoom: 3.2 }, shadow: 0,
+      build: (s, anim, f, n) => { const p0 = playerPose('idle', 0, 4, 'none'); humanoid(s, look, { ...p0, headPitch: p0.headPitch - 40, lean: p0.lean - 7 }, 'none', Math.PI / 4 - 0.38); },
+    });
+  }
+}
