@@ -347,7 +347,7 @@ export class World {
     const e = new Ent(); e.k = K.Enemy; e.def = def; e.model = d.model; e.team = d.team; e.r = d.r; e.h = d.h ?? 1; e.mass = d.mass ?? 1; e.x = x; e.y = y; e.flying = !!d.flying;
     // the flats keep pace with the crew: common enemies are never more than a few levels behind the saltiest sailor (bosses keep their story levels; a fresh crew is left alone)
     let lvl = o.lvl ?? this.story.enemyLevel();
-    if (!d.boss && def !== 'stray' && !def.startsWith('c_') && d.team !== TEAM.PLAYER) { let top = 1; for (const p of this.players) top = Math.max(top, p.pl!.char.level); if (top >= 4) lvl = Math.max(lvl, top - 2); }
+    if (!d.boss && def !== 'stray' && !def.startsWith('c_') && d.team !== TEAM.PLAYER) { let top = 1; for (const p of this.players) top = Math.max(top, p.pl!.char.level); if (top >= 4) { let want = top - 2; if (this.zone.id === 'overworld' && !o.tag?.startsWith('surge') && !this.flags.surge) { const tm = this.zone.markers.town; const dTown = tm ? Math.hypot(x - tm.x, y - tm.y) : 999; if (dTown < 75) want = Math.min(want, 3 + Math.floor(dTown / 25)); } lvl = Math.max(lvl, want); } }
     const hpMul = ([0.85, 1, 1.15][this.flags.diff ?? 1] ?? 1) * (d.boss ? 1 + Math.max(0, lvl - 3) * 0.3 : 1.45) * (1 + (lvl - 1) * (d.boss ? 0.2 : 0.24)) * (o.elite ? 2.2 : 1) * (1 + (Math.max(1, this.players.length) - 1) * 0.55);
     e.maxHp = e.hp = Math.round(d.hp * hpMul); e.maxPoise = e.poise = d.poise * (o.elite ? 1.6 : 1);
     // a boss you have already bled keeps the wound: fall to it and you come back to the phase you reached, not the start
