@@ -1,0 +1,220 @@
+<!doctype html><meta charset="utf-8"><title>cover</title>
+<!-- Key art for the promo page, drawn from the game's own sprites. Open in a browser and save the canvas
+     (or screenshot the page at 1280x720) to regenerate ../cover.jpg. -->
+<style>@font-face{font-family:'Pixelify';src:url('../assets/fonts/PixelifySans.ttf') format('truetype');font-weight:400 700}
+html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c" width="1280" height="720"></canvas>
+<script type="module">
+import { buildWorldSprites, T } from '../src/sprites_world.js';
+import { buildCharSprites } from '../src/sprites_chars.js';
+import { RNG } from '../src/util.js';
+
+const W = 1280, H = 720, LW = 320, LH = 180; // final size, and the 4x "big pixel" layer used for sky, light and glow
+const WS = buildWorldSprites(), CS = buildCharSprites();
+const rng = new RNG(4127);
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; };
+const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+const asSprite = (s) => (s.c ? s : { c: s, ax: s.width / 2, ay: s.height, w: s.width, h: s.height });
+
+// sprite with a flat colour laid over it (alpha a): pushes things back into the dark
+function dimmed(s, color, a) {
+  const [c, g] = mk(s.w, s.h);
+  g.drawImage(s.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = a; g.fillStyle = color; g.fillRect(0, 0, s.w, s.h);
+  return { ...s, c };
+}
+// rotate at 1x so the pixels stay on the art grid once scaled up
+function rotated(s, ang) {
+  const R = Math.ceil(Math.hypot(s.w, s.h)) + 2, [c, g] = mk(R * 2, R * 2);
+  g.translate(R, R); g.rotate(ang); g.drawImage(s.c, -s.ax, -s.ay);
+  return { c, ax: R, ay: R, w: R * 2, h: R * 2 };
+}
+function put(g, s, x, y, k, alpha = 1) {
+  g.globalAlpha = alpha;
+  g.drawImage(s.c, Math.round(x - s.ax * k), Math.round(y - s.ay * k), s.w * k, s.h * k);
+  g.globalAlpha = 1;
+}
+// soft additive glow, the way the game lights its fires
+function glow(g, cx, cy, rx, ry, color, strength) {
+  const [r, gr, b] = hex(color), col = (a) => `rgba(${r},${gr},${b},${a})`;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.translate(cx, cy); g.scale(1, ry / rx);
+  const gd = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  gd.addColorStop(0, col(strength)); gd.addColorStop(0.35, col(strength * 0.45)); gd.addColorStop(0.7, col(strength * 0.12)); gd.addColorStop(1, col(0));
+  g.fillStyle = gd; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
+}
+
+const [out, ctx] = [document.getElementById('c'), document.getElementById('c').getContext('2d')];
+ctx.imageSmoothingEnabled = false;
+
+// ------------------------------------------------------------------ sky
+{
+  const pal = ['#08060f', '#0b0814', '#0f0a1b', '#130c22', '#180f2b', '#1e1235', '#25163f', '#2d1a4a', '#371f56', '#422462', '#51296a', '#632e6c'].map(hex);
+  const [c, g] = mk(LW, LH), img = g.createImageData(LW, LH), HZ = 112;
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    // brightest toward the horizon and toward the middle, where the Lantern stands
+    const dx = (x - LW / 2) / (LW / 2);
+    let t = Math.min(1, y / HZ) * (0.74 + 0.26 * (1 - dx * dx)); if (y > HZ) t = Math.max(0, t - (y - HZ) / 22);
+    const f = t * (pal.length - 1), i0 = Math.min(pal.length - 1, Math.floor(f)), i1 = Math.min(pal.length - 1, i0 + 1);
+    const p = (f - i0) > bayer(x, y) ? pal[i1] : pal[i0], i = (y * LW + x) * 4;
+    img.data[i] = p[0]; img.data[i + 1] = p[1]; img.data[i + 2] = p[2]; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // stars
+  for (let n = 0; n < 150; n++) {
+    const x = rng.int(0, LW - 1), y = Math.floor(Math.pow(rng.next(), 1.5) * 100), big = rng.chance(0.12);
+    g.fillStyle = rng.chance(0.25) ? '#fdeeb0' : rng.chance(0.4) ? '#b783e6' : '#dcbcf5';
+    g.globalAlpha = big ? 0.95 : rng.range(0.3, 0.8); g.fillRect(x, y, 1, 1);
+    if (big) { g.globalAlpha = 0.4; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
+  }
+  g.globalAlpha = 1;
+  // the Gloam: banks of cloud creeping in from the edges
+  const cloud = (cx, cy, w, n, cols) => {
+    const bl = []; for (let i = 0; i < n; i++) bl.push([cx + rng.range(-w, w), cy + rng.range(-3, 3), rng.range(7, 16), rng.range(3, 6)]);
+    cols.forEach((col, k) => { g.fillStyle = col; for (const [x, y, rx, ry] of bl) { g.beginPath(); for (let yy = Math.floor(y - ry); yy <= y + ry; yy++) { const s = Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2)) * (rx - k * 1.5); if (s > 0) g.fillRect(Math.round(x - s), yy + k * 2, Math.round(s * 2), 1); } } });
+  };
+  for (const [cx, cy, w, n] of [[18, 16, 40, 9], [300, 12, 44, 10], [50, 44, 34, 6], [276, 50, 30, 6], [0, 78, 34, 7], [320, 82, 36, 7], [96, 96, 30, 5], [226, 99, 30, 5]]) cloud(cx, cy, w, n, ['#2a1846', '#1c1130', '#120b20']);
+  // far ridge of Vael
+  const ridge = (base, amp, col, seed) => { const r = new RNG(seed); const ph = [r.range(0, 6), r.range(0, 6), r.range(0, 6)]; g.fillStyle = col; for (let x = 0; x < LW; x++) { const hgt = base + amp * (Math.sin(x * 0.045 + ph[0]) * 0.5 + Math.sin(x * 0.11 + ph[1]) * 0.3 + Math.sin(x * 0.31 + ph[2]) * 0.12) + (x % 3 === 0 ? 1 : 0); g.fillRect(x, Math.round(HZ - hgt), 1, LH); } };
+  ridge(10, 9, '#1a1030', 5); ridge(4, 6, '#110a1f', 9);
+  ctx.drawImage(c, 0, 0, W, H);
+}
+
+// the three Beacons, dark, on the far ridge
+for (const [x, y, k] of [[118, 456, 4], [1194, 452, 4], [984, 438, 3]]) {
+  put(ctx, dimmed(WS.obj.beacon.unlit, '#0d0818', 0.6), x, y, k);
+  glow(ctx, x, y - 39 * k, 22 * k, 18 * k, '#8a52c4', 0.3);
+}
+
+// ------------------------------------------------------------------ the Lantern King, vast, behind everything
+const KK = 12, KX = 640, KY = 772, king = CS.mon.lanternking.r.move[0];
+const kx0 = KX - king.ax * KK, ky0 = KY - king.ay * KK, CAGE = [kx0 + 24 * KK, ky0 + 13 * KK];
+{
+  glow(ctx, KX, 230, 640, 400, '#6a3aa6', 0.42);
+  put(ctx, dimmed(king, '#0d0716', 0.46), KX, KY, KK);
+  // the caged flame, the crown and the orb keep their own light
+  for (const [sx, sy, sw, sh] of [[19, 7, 10, 12], [37, 5, 9, 10]]) ctx.drawImage(king.c, sx, sy, sw, sh, kx0 + sx * KK, ky0 + sy * KK, sw * KK, sh * KK);
+  ctx.drawImage(dimmed(king, '#0d0716', 0.12).c, 16, 0, 16, 5, kx0 + 16 * KK, ky0, 16 * KK, 5 * KK);
+  glow(ctx, CAGE[0], CAGE[1], 300, 270, '#f29a4a', 0.5);
+  glow(ctx, CAGE[0], CAGE[1] + 10, 110, 110, '#fdeeb0', 0.45);
+  glow(ctx, kx0 + 41.5 * KK, ky0 + 9.5 * KK, 130, 130, '#f29a4a', 0.5);
+}
+
+// ------------------------------------------------------------------ the ridge: ground, props, people, monsters
+const [gl, gg] = mk(W, H);
+const K = 6, TWp = 32 * K, THp = 16 * K, GY = 440; // centre line of the back row of tiles
+const FIRE = [650, 524];
+{
+  const d = (cx, cy) => Math.hypot((cx - FIRE[0]) / 2, cy - FIRE[1] + 8);
+  for (let r = 0; r < 4; r++) for (let n = -1; n < 9; n++) {
+    const cx = n * TWp + (r % 2 ? TWp / 2 : 0), cy = GY + r * THp / 2;
+    const front = r === 3 || (r === 2 && (n < 2 || n > 5) && rng.chance(0.5));
+    if (front) { const b = asSprite(WS.blocks.cliffGrass[rng.int(0, 1)]); gg.drawImage(b.c, cx - TWp / 2, cy - THp / 2, b.w * K, b.h * K); continue; }
+    const t = d(cx, cy) < 60 ? T.COBBLE : r > 0 && d(cx, cy) < 125 ? T.DIRT : rng.chance(0.3) ? T.LUSH : T.GRASS;
+    gg.drawImage(WS.tiles[t][rng.int(0, 3)], cx - TWp / 2, cy - THp / 2, TWp, THp);
+  }
+}
+const O = WS.obj, Hm = CS.human, M = CS.mon;
+const things = []; // [y, fn] painted back to front
+const add = (s, x, y, k = K, a = 1) => things.push([y, () => put(gg, s, x, y, k, a)]);
+add(O.hearth[1], FIRE[0], FIRE[1]);
+// the three who carry the lantern
+const HERO = { hunt: [398, 526], blade: [524, 562], ember: [792, 554] };
+things.push([HERO.hunt[1], () => { const [x, y] = HERO.hunt; put(gg, Hm.player_hunt.fl.idle[0], x, y, K); put(gg, rotated(CS.weapon.bow, Math.PI), x - 7 * K, y - 10 * K, K); }]);
+things.push([HERO.blade[1], () => { const [x, y] = HERO.blade; put(gg, Hm.player_blade.fl.atk[0], x, y, K); put(gg, rotated(CS.weapon.sword, -0.45), x - 4 * K, y - 8 * K, K); }]);
+things.push([HERO.ember[1], () => { const [x, y] = HERO.ember; put(gg, Hm.player_ember.fr.cast[0], x, y, K); put(gg, rotated(CS.weapon.staffFire, 0.2), x + 7 * K, y - 12 * K, K); }]);
+add(M.cindercub.r.move[1], 946, 584);
+// what the fire keeps at bay
+const FOES = [['gloamling', 'r', 0, 232, 546, '#b783e6'], ['gloamBrute', 'r', 2, 104, 590, '#e56b3f'], ['gloamDart', 'r', 1, 176, 652, '#c4de7c'], ['wraithGloam', 'r', 0, 44, 516, '#f8c96a'],
+  ['gloamShaman', 'l', 0, 1062, 548, '#9be0c8'], ['gloamling', 'l', 2, 1176, 600, '#b783e6'], ['gloamling', 'l', 1, 1096, 660, '#b783e6'], ['wraithGloam', 'l', 2, 1240, 540, '#f8c96a'], ['treantBlight', 'l', 0, 1262, 480, '#dcbcf5']];
+for (const [id, dir, f, x, y] of FOES) add(M[id][dir].move[f], x, y);
+// set dressing
+add(O.dead[0], 296, 478); add(O.dead[1], 1092, 472); add(O.statue[0], 884, 494); add(O.grave[0], 176, 500);
+add(O.bones[0], 1010, 590); add(O.tuft[0], 330, 590); add(O.tuft[1] || O.tuft[0], 620, 604); add(O.tuft[0], 980, 520);
+things.sort((a, b) => a[0] - b[0]); for (const t of things) t[1]();
+
+// night, with the hearth's light pushed into it
+{
+  const [lc, lg] = mk(W, H);
+  lg.fillStyle = '#40348a'; lg.fillRect(0, 0, W, H);
+  lg.save(); lg.translate(FIRE[0], FIRE[1] - 14); lg.scale(1, 0.5);
+  const gd = lg.createRadialGradient(0, 0, 0, 0, 0, 500);
+  gd.addColorStop(0, 'rgba(255,226,176,1)'); gd.addColorStop(0.3, 'rgba(255,214,160,0.92)'); gd.addColorStop(0.62, 'rgba(250,180,130,0.45)'); gd.addColorStop(1, 'rgba(240,150,110,0)');
+  lg.fillStyle = gd; lg.fillRect(-W, -H * 2, W * 2, H * 4); lg.restore();
+  const fall = lg.createLinearGradient(0, 590, 0, 706); fall.addColorStop(0, 'rgba(6,4,12,0)'); fall.addColorStop(1, 'rgba(6,4,12,0.92)'); // the cliff face falls away into black
+  lg.fillStyle = fall; lg.fillRect(0, 590, W, H);
+  const [mask, mg] = mk(W, H); mg.drawImage(gl, 0, 0);
+  gg.globalCompositeOperation = 'multiply'; gg.drawImage(lc, 0, 0);
+  gg.globalCompositeOperation = 'destination-in'; gg.drawImage(mask, 0, 0);
+  gg.globalCompositeOperation = 'source-over';
+}
+// mist where the ridge meets the dark
+{
+  const [c, g] = mk(LW, LH);
+  for (let n = 0; n < 64; n++) {
+    const x = rng.range(-10, LW + 10), edge = Math.abs(x - LW / 2) / (LW / 2), y = 101 + rng.range(-4, 5) - edge * 3, rx = rng.range(8, 20), ry = rng.range(2, 4.5);
+    g.fillStyle = rng.chance(0.5) ? '#1c1130' : '#2a1846'; g.globalAlpha = 0.6 + edge * 0.35;
+    for (let yy = Math.floor(y - ry); yy <= y + ry; yy++) { const s = Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2)) * rx; g.fillRect(Math.round(x - s), yy, Math.round(s * 2), 1); }
+  }
+  ctx.drawImage(c, 0, 0, W, H);
+}
+ctx.drawImage(gl, 0, 0);
+
+// ------------------------------------------------------------------ light on top
+glow(ctx, FIRE[0], FIRE[1] - 56, 300, 200, '#f29a4a', 0.4);
+glow(ctx, FIRE[0], FIRE[1] - 62, 100, 90, '#fdeeb0', 0.4);
+for (const [x, y] of Object.values(HERO)) glow(ctx, x, y - 40, 50, 46, '#f8c96a', 0.22);
+for (const [, , , x, y, c] of FOES) glow(ctx, x, y - 44, 46, 40, c, 0.2);
+// embers climbing from the hearth to the cage
+{
+  const er = new RNG(77), y0 = FIRE[1] - 96, y1 = CAGE[1] + 90;
+  for (let n = 0; n < 90; n++) {
+    const t = Math.pow(er.next(), 0.85), y = y0 + (y1 - y0) * t, x = FIRE[0] + (CAGE[0] - FIRE[0]) * t + Math.sin(t * 7 + n) * (16 + t * 40) + er.range(-14, 14), s = t < 0.5 && er.chance(0.5) ? 6 : 3;
+    ctx.globalAlpha = (1 - t) * 0.9 + 0.1; ctx.fillStyle = t < 0.25 ? '#fdeeb0' : t < 0.6 ? '#f8c96a' : '#f29a4a';
+    ctx.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, s, s);
+  }
+  ctx.globalAlpha = 1;
+}
+// corners close in
+{
+  const [c, g] = mk(LW, LH), img = g.createImageData(LW, LH);
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    const dx = (x - LW / 2) / (LW / 2), dy = (y - LH * 0.46) / (LH * 0.62);
+    let v = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 0.72) / 0.6; v = Math.min(5, Math.floor(v * 5 + bayer(x, y))) / 5;
+    const i = (y * LW + x) * 4; img.data[i] = 8; img.data[i + 1] = 5; img.data[i + 2] = 14; img.data[i + 3] = 255 * Math.min(0.85, v);
+  }
+  g.putImageData(img, 0, 0); ctx.drawImage(c, 0, 0, W, H);
+}
+
+// ------------------------------------------------------------------ title
+await document.fonts.load("700 120px 'Pixelify'");
+// The game's logo face, as a mask. Its "C" is nearly closed, which reads as an "O" at cover size, so the mouth is opened by a pixel each way.
+function lettering(str, size, spacing) {
+  const [c, g] = mk(W, size * 1.5); g.font = `700 ${size}px 'Pixelify'`; g.letterSpacing = spacing + 'px'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+  const base = Math.round(size * 1.1), width = Math.round(g.measureText(str).width - spacing), x0 = Math.round((W - width) / 2);
+  g.fillText(str, x0, base);
+  const u = size / 10, d = g.getImageData(0, 0, c.width, c.height), on = (x, y) => d.data[(Math.round(y) * c.width + Math.round(x)) * 4 + 3] > 128;
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] !== 'C') continue;
+    const gx = x0 + g.measureText(str.slice(0, i)).width; let xr = Math.round(gx + g.measureText('C').width - spacing) + 2;
+    const col = (x) => { for (let y = base - u * 7; y < base; y++) if (on(x, y)) return true; return false; };
+    while (xr > gx && !col(xr)) xr--; // right edge of the glyph
+    g.clearRect(Math.round(xr - u * 2) + 1, Math.round(base - u * 5), Math.round(u * 2) + 2, Math.round(u * 3)); // rows 2..4 of 7, right-hand stroke
+  }
+  return { c, x: 0, base };
+}
+{
+  const TY = 668, SY = 704;
+  const t = lettering('WICKBOUND', 120, 12), s = lettering('CHAPTER ONE · THE HOLLOW LANTERN', 20, 8);
+  const tintOf = (m, col) => { const [c, g] = mk(m.c.width, m.c.height); g.drawImage(m.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return c; };
+  const ty = TY - t.base, sy = SY - s.base;
+  ctx.save(); ctx.shadowColor = '#0a0610'; ctx.shadowBlur = 40; for (let i = 0; i < 3; i++) ctx.drawImage(tintOf(t, '#0a0610'), 0, ty + 4);
+  ctx.shadowColor = '#c4423a'; ctx.shadowBlur = 44; ctx.drawImage(tintOf(t, '#c4423a'), 0, ty);
+  ctx.shadowColor = '#f29a4a'; ctx.shadowBlur = 18; ctx.drawImage(tintOf(t, '#f29a4a'), 0, ty); ctx.restore();
+  ctx.drawImage(tintOf(t, '#5c1d2a'), 0, ty + 6);
+  ctx.drawImage(tintOf(t, '#fdeeb0'), 0, ty);
+  ctx.save(); ctx.shadowColor = '#000'; ctx.shadowBlur = 8; for (let i = 0; i < 3; i++) ctx.drawImage(tintOf(s, '#000'), 0, sy); ctx.restore();
+  ctx.drawImage(tintOf(s, '#f2c14e'), 0, sy);
+}
+document.title = 'ready';
+</script>
