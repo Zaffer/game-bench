@@ -108,7 +108,7 @@ function meleeHit(w: World, e: Ent, m: Move) {
       if (st.flags.breaker && t.stagT > 0) dmg *= 1.25;
     }
     if (pl.riposteT > 0) { crit = true; dmg *= 1.5; pl.riposteT = 0; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5 }); }
-    else if (pl.buffs.counter > 0) { dmg *= 2; crit = true; counter = true; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5, s: 'COUNTER!' }); }
+    else if (pl.buffs.counter > 0) { dmg *= t.ai?.boss ? 1.6 : 2; crit = true; counter = true; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5, s: 'COUNTER!' }); }
     if (pl.buffs.slip > 0) { dmg *= 1.5; pl.buffs.slip = 0; }
     if (pl.buffs.ink > 0) { dmg *= 1.6; crit = true; pl.buffs.ink = 0; }
     const finisher = !pl.heavyHeld && pl.combo === WEAPONS[pl.char.gear.weapon.wc!].light.length - 1;
