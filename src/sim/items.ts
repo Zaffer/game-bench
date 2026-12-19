@@ -32,7 +32,7 @@ export interface Move {
 }
 export interface WeaponDef { id: WClass; name: string; model: string; base: number; light: Move[]; heavy: Move; chargeT: number; chargeMul: number; desc: string; clip?: number; reload?: number }
 
-const mv = (o: Partial<Move> & { anim: string }): Move => ({ wind: 0.09, act: 0.08, rec: 0.2, dmg: 1, poise: 10, shape: 'arc', range: 1.7, width: 1.0, lunge: 0.5, stam: 5, kb: 2.5, hitstop: 0.05, sfx: 'swing_light', shake: 0.15, cancel: 0.8, ...o });
+const mv = (o: Partial<Move> & { anim: string }): Move => ({ wind: 0.09, act: 0.08, rec: 0.2, dmg: 1, poise: 10, shape: 'arc', range: 1.7, width: 1.0, lunge: 0.5, stam: 5, kb: 2.5, hitstop: 0.05, sfx: 'swing_light', shake: 0.15, cancel: 0.65, ...o });
 
 export const WEAPONS: Record<WClass, WeaponDef> = {
   gaff: {
