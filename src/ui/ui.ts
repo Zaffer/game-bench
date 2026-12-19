@@ -92,7 +92,7 @@ export class UI {
     // auto-open knack drafts when things are calm
     if (this.knackHold > 0) this.knackHold -= dt;
     // a pad is plugged in but nobody is holding it: say how to drop in
-    if ((this.tick % 45) === 0) { const free = !this.titleOpen && g.locals.length < 4 && (g as any).net.role !== 'client' && (g as any).input.devices().some((d2: Device) => d2.type === 'pad' && !g.locals.some((l) => l.dev === d2)); if (free && !this.joinEl) { this.joinEl = h('div.joinhint', null, 'Controller found — press any button to wash ashore'); this.hudLayer.append(this.joinEl); } else if (!free && this.joinEl) { this.joinEl.remove(); this.joinEl = null; } }
+    if ((this.tick % 45) === 0) { const free = !this.titleOpen && g.locals.length < 4 && (g as any).net.role !== 'client' && (g as any).input.devices().some((d2: Device) => d2.type === 'pad' && !g.locals.some((l) => l.dev === d2)); const pads = (g as any).input.devices().filter((d2: Device) => d2.type === 'pad').length; if (pads !== this.joinPads) { this.joinPads = pads; this.joinShown = 0; } if (free && !this.joinEl && this.joinShown < 20) { this.joinEl = h('div.joinhint', null, 'Controller found — press any button to wash ashore'); this.hudLayer.append(this.joinEl); } else if (this.joinEl && (!free || this.joinShown >= 20)) { this.joinEl.remove(); this.joinEl = null; } if (this.joinEl) this.joinShown += 0.75; }
     if (w.cine > 0 || this.sceneQ.length) this.knackHold = Math.max(this.knackHold, 7);
     // someone else in the crew moved the scene on: do not sit in letterbox while the world runs
     if (this.cineOn && this.sceneQ.length) { this.sceneAge += dt; if (this.sceneAge > 1.2 && !(w.cine > 0)) { this.sceneQ.length = 0; this.sceneId = ''; if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.setCine(false); } } else this.sceneAge = 0;
@@ -185,7 +185,7 @@ export class UI {
     }
   }
   // ---- staged dialogue: a strip at the bottom of the screen, typed out line by line; the world keeps running
-  joinEl: HTMLElement | null = null; knackHold = 0; sceneAge = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
+  joinEl: HTMLElement | null = null; joinPads = 0; joinShown = 0; knackHold = 0; sceneAge = 0; menuOpenCls = false; sceneId = ''; sceneQ: { who: string; text: string; id: number; model: string }[] = []; sceneEl: HTMLElement | null = null; sceneT = 0; sceneN = -1; sceneTxt: HTMLElement | null = null;
   get sceneActive() { return this.sceneQ.length > 0 && this.sceneT > 0.3; }
   sceneAdvance() { const ln = this.sceneQ[0]; if (!ln) return; const shown = Math.floor(this.sceneT * 55); if (shown < ln.text.length) this.sceneT = ln.text.length / 55 + 0.01; else this.sceneNext(); }
   cineOn = false; cineTimer = 0;
