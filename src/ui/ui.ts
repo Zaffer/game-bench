@@ -43,7 +43,14 @@ export class UI {
   huds: (HudEls | null)[] = [null, null, null, null];
   top!: HTMLElement; tideT!: HTMLElement; dialN!: HTMLElement; bossEl!: HTMLElement; bossNm!: HTMLElement; bossBar!: HTMLElement; objEl!: HTMLElement; arrow!: HTMLElement; toasts!: HTMLElement; fps!: HTMLElement;
   barks = new Map<number, { el: HTMLElement; t: number; ent: number }>();
-  menu: { name: string; slot: number; tab: number; arg: any; el: HTMLElement; focus: number; sel: any } | null = null;
+  /** Open menus by player slot. In couch co-op each sailor can have a side panel of their own; everything written against `this.menu` works on the current one (set by whoever is navigating or clicking). */
+  menus = new Map<number, { name: string; slot: number; tab: number; arg: any; el: HTMLElement; focus: number; sel: any }>(); curSlot = -1;
+  get menu(): { name: string; slot: number; tab: number; arg: any; el: HTMLElement; focus: number; sel: any } | null { return this.menus.get(this.curSlot) ?? (this.menus.size ? this.menus.values().next().value! : null); }
+  set menu(v: { name: string; slot: number; tab: number; arg: any; el: HTMLElement; focus: number; sel: any } | null) { if (v) { this.menus.set(v.slot, v); this.curSlot = v.slot; } else { const m = this.menu; if (m) this.menus.delete(m.slot); } }
+  menuFor(slot: number) { return this.menus.get(slot) ?? null; }
+  /** a menu that holds the whole world (pause, settings, any menu when playing alone) */
+  blockingMenu() { for (const m of this.menus.values()) if (m.name !== 'fish' && !this.isSide(m.name)) return m; return null; }
+  closeSlot(slot: number, silent = false) { if (!this.menus.has(slot)) return; this.curSlot = slot; this.close(silent); }
   tick = 0; hintQ: string[] = []; hintT = 0; curHint = ''; hintsSeen: Record<string, number> = {};
   tmp = { x: 0, y: 0 };
   titleOpen = false;
@@ -77,7 +84,7 @@ export class UI {
   // ------------------------------------------------------------------ per-frame
   autoCloseAt = 0; hintHold = 0;
   update(dt: number, fpsText: string) {
-    if (this.autoCloseAt && this.menu && this.menu.name === 'rack' && performance.now() > this.autoCloseAt) { this.autoCloseAt = 0; this.close(true); } else if (this.autoCloseAt && !this.menu) this.autoCloseAt = 0;
+    if (this.autoCloseAt && performance.now() > this.autoCloseAt) { this.autoCloseAt = 0; for (const m of [...this.menus.values()]) if (m.name === 'rack') this.closeSlot(m.slot, true); } else if (this.autoCloseAt && !this.menus.size) this.autoCloseAt = 0;
     const g = this.g, w = g.world; this.tick++;
     for (let s = 0; s < 4; s++) { const l = g.locals.find((x) => x.slot === s); let hd = this.huds[s]; if (!l) { if (hd) { hd.root.remove(); hd.prompt.remove(); this.huds[s] = null; } continue; } if (hd && hd.key !== l.dev.id) { hd.root.remove(); hd.prompt.remove(); hd = null; } if (!hd) hd = this.huds[s] = this.buildHud(l); this.updHud(hd, l); }
     this.root.classList.toggle('many', g.locals.length >= 3);
@@ -162,9 +169,9 @@ export class UI {
     switch (ev.t) {
       case 'banner': this.knackHold = Math.max(this.knackHold, 6); this.banner(ev.s!, ev.s2 ?? ''); if (ev.s === 'THE TIDE IS TURNING' && !this.hintsSeen.tide) { this.hintsSeen.tide = 1; this.hint('The flood comes in fast. Get to a lit beacon or Lowmark — deep water will sweep you away and you drop your salvage.'); } if (ev.s === 'BEACON LIT' && !this.hintsSeen.beacon) { this.hintsSeen.beacon = 1; this.hint('Lit beacons are safe ground. You wash up at the last one you rested at — and can rest there to skip the flood.'); } break;
       case 'toast': this.toast(ev.s!); break;
-      case 'cine': if (this.menu && this.isSide(this.menu.name)) this.close(true); this.setCine(true); (g as any).view.cineFocus = ev.id ?? 0; clearTimeout(this.cineTimer); this.cineTimer = setTimeout(() => { if (!this.sceneQ.length) this.setCine(false); }, (ev.a ?? 1.7) * 1000 + 150) as any; break;
+      case 'cine': for (const m of [...this.menus.values()]) if (this.isSide(m.name)) this.closeSlot(m.slot, true); this.setCine(true); (g as any).view.cineFocus = ev.id ?? 0; clearTimeout(this.cineTimer); this.cineTimer = setTimeout(() => { if (!this.sceneQ.length) this.setCine(false); }, (ev.a ?? 1.7) * 1000 + 150) as any; break;
       case 'tandem': if (!this.hintsSeen.tandem) { this.hintsSeen.tandem = 1; this.hint('<span class="gold">TANDEM!</span> One opened it up, another cashed in. Bonus damage, stamina back, skills sooner.'); } break;
-      case 'scene': if (this.menu && this.isSide(this.menu.name)) this.close(true); if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; this.setCine(!!ev.b); { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
+      case 'scene': for (const m of [...this.menus.values()]) if (this.isSide(m.name)) this.closeSlot(m.slot, true); if (this.sceneEl) { this.sceneEl.remove(); this.sceneEl = null; } this.sceneQ = (ev.o as any[]).slice(); this.sceneId = ev.s ?? ''; this.sceneT = 0; this.sceneN = -1; this.setCine(!!ev.b); { const hb = this.overlay.querySelector('.hintbox'); if (hb && this.curHint) { hb.remove(); this.hintQ.unshift(this.curHint); this.curHint = ''; this.hintT = 0; } } break;
       case 'loot': this.toast(`<span class="c${ev.a}">${ev.s}</span>`); break;
       case 'mat': this.toast(`+${ev.a} ${ev.s}`); break;
       case 'journal': this.toast(`<span class="teal">Journal:</span> ${ev.s}`); break;
@@ -224,8 +231,10 @@ export class UI {
   /** Couch co-op: one sailor's bag, shop or level-up opens as a smaller panel on their side of the screen and the tide keeps running for the rest of the crew. System menus (pause, settings, online) still hold everything. */
   isSide(name: string) { return this.g.locals.length > 1 && (this.g as any).net.role === '' && !this.titleOpen && !['pause', 'settings', 'controls', 'online', 'confirmnew', 'title-sub', 'epilogue', 'fish'].includes(name); }
   open(name: string, slot = 0, arg: any = null) {
-    if (this.menu) this.close(true);
+    const co = (nm: string) => nm === 'fish' || this.isSide(nm); // panels that can sit beside another sailor's
+    for (const m of [...this.menus.values()]) if (m.slot === slot || !(co(name) && co(m.name))) this.closeSlot(m.slot, true);
     const el = h('div.modal' + (name === 'fish' ? '.clear' : '')); this.modalHost.append(el); if (this.isSide(name)) el.classList.add('side', slot & 1 ? 'sr' : 'sl');
+    for (const evn of ['pointerdown', 'pointermove']) el.addEventListener(evn, () => { if (this.menus.has(slot)) this.curSlot = slot; }, true);
     this.menu = { name, slot, tab: 0, arg, el, focus: 0, sel: null };
     this.g.playSfx('ui_ok'); this.render();
     { const fs = this.focusables(); if (fs.length && fs[0].classList.contains('dis')) { const i = fs.findIndex((e) => !e.classList.contains('dis')); if (i > 0) this.setFocus(i, false); } }
@@ -236,7 +245,8 @@ export class UI {
   private setFocus(i: number, scroll = true) { const fs = this.focusables(); if (!fs.length || !this.menu) return; i = clamp(i, 0, fs.length - 1); fs.forEach((e, j) => e.classList.toggle('focus', j === i)); this.menu.focus = i; if (scroll) fs[i].scrollIntoView({ block: 'nearest' }); const hov = (fs[i] as any).onfocusItem; if (hov) hov(); }
   /** Returns true when the UI consumed the navigation (a menu is open). */
   nav(d: Device, n: Nav): boolean {
-    const g = this.g; const m = this.menu;
+    const g = this.g; const lcl = g.locals.find((x) => x.dev === d); const own = lcl ? this.menus.get(lcl.slot) ?? null : null; const bm = this.blockingMenu();
+    const m = own ?? bm ?? (lcl && !this.titleOpen ? null : this.menu); if (m) this.curSlot = m.slot;
     if (!m) {
       const l = g.locals.find((x) => x.dev === d); if (!l || this.titleOpen) return this.titleOpen;
       if (n.menu) { this.open('main', l.slot); return true; }

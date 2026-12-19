@@ -169,7 +169,7 @@ class Game implements GameApi {
     this.devices();
     const w = this.world;
     const portrait = this.frame % 20 === 0 ? (typeof matchMedia === 'function' && matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)').matches) : this.portraitHold; this.portraitHold = portrait;
-    const blocked = (this.ui.menu && this.ui.menu.name !== 'fish' && this.net.role === '' && !this.ui.isSide(this.ui.menu.name)) || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause || (portrait && this.net.role === '');
+    const blocked = (!!this.ui.blockingMenu() && this.net.role === '') || this.ui.titleOpen || this.ui.epiOpen || this.cardsOpen || this.agentPause || (portrait && this.net.role === '');
     if (this.state === 'play' && this.net.role === 'client') { this.playtime += dt; this.acc = 0; }
     else if (this.state === 'play' && !blocked) {
       if (this.slowT > 0) this.slowT -= dt;
@@ -192,12 +192,12 @@ class Game implements GameApi {
   private stepOnce() {
     const w = this.world; const inp = this.input;
     for (let s = 0; s < 4; s++) this.inputs[s] = null;
-    const menuOpen = !!this.ui.menu && this.ui.menu.name !== 'fish';
+    const menuOpen = [...this.ui.menus.values()].some((m) => m.name !== 'fish'); const holdAll = !!this.ui.blockingMenu() || (this.net.role !== '' && menuOpen);
     for (const l of this.locals) {
       const i = inp.build(l.dev, l.ent, this.view, this.inBuf[l.slot]);
       if (this.bot.active && l.slot === 0) this.bot.drive(i, l.ent);
       if (l.dev.type === 'bot') { let br = this.botBrains.get(l.slot); if (!br || br.e !== l.ent || br.w !== w) { br = new Brain(w, l.ent); br.skill = 0.6; this.botBrains.set(l.slot, br); } br.think(i); }
-      if (menuOpen && (this.ui.menu!.slot === l.slot || !this.ui.isSide(this.ui.menu!.name) || this.net.role !== '')) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
+      { const own = this.ui.menuFor(l.slot); if (holdAll || (own && own.name !== 'fish')) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; } }
       if (this.swallowT > 0) { i.pressed = 0; i.held &= ~(BTN.USE | BTN.ATK | BTN.DODGE); }
       if (this.ui.cineOn) { i.pressed = 0; i.held = 0; i.mx = i.my = 0; }
       else if ((i.pressed & BTN.USE) && this.ui.sceneActive && !l.ent.pl!.prompt) { this.ui.sceneAdvance(); i.pressed &= ~BTN.USE; }
@@ -222,10 +222,10 @@ class Game implements GameApi {
       if (!l && (d.type === 'kbm' || d.type === 'touch')) { const seat = this.locals.find((x) => x.dev.type === 'kbm' || x.dev.type === 'touch'); if (seat && d.anyPress) { seat.dev = d; l = seat; document.body.classList.toggle('touch', d.type === 'touch'); } }
       // one person changing hands (keyboard put down a while ago, a controller picked up, or the reverse) keeps their character rather than washing a second one ashore
       if (!l && d.anyPress && this.state === 'play' && !ui.menu && this.locals.length === 1 && this.locals[0].dev.type !== 'bot' && this.locals[0].dev.type !== d.type && inp.now - this.locals[0].dev.lastUsed > 15) { this.locals[0].dev = d; l = this.locals[0]; d.pressedLatch = 0; document.body.classList.toggle('touch', d.type === 'touch'); ui.toast(d.type === 'pad' ? 'Controller in hand' : 'Keyboard and mouse in hand'); }
-      if (!l && d.anyPress && this.state === 'play' && (!ui.menu || ui.isSide(ui.menu.name)) && this.net.role !== 'client') { l = this.addLocal(d) ?? undefined; d.pressedLatch = 0; }
+      if (!l && d.anyPress && this.state === 'play' && !ui.blockingMenu() && this.net.role !== 'client') { l = this.addLocal(d) ?? undefined; d.pressedLatch = 0; }
       d.anyPress = false;
       if (!l) continue;
-      if (ui.menu && ui.menu.slot !== l.slot && this.net.role === '') { if ((nav.menu || nav.map) && ui.isSide(ui.menu.name) && this.input.now - this.busyMsgT > 2.5) { this.busyMsgT = this.input.now; const who = this.locals.find((x) => x.slot === ui.menu!.slot); ui.toast(`One sea-bag open at a time: wait for <span class="gold">${who ? who.ent.pl!.char.name : 'your crewmate'}</span>`); audio.play('ui_error'); } continue; }
+      { const bm = ui.blockingMenu(); if (bm && bm.slot !== l.slot && !ui.menuFor(l.slot) && this.net.role === '') continue; } // someone else's pause or settings screen: not yours to drive
       ui.nav(d, nav);
     }
     if (this.locals[0]) document.body.classList.toggle('touch', this.locals[0].dev.type === 'touch');
@@ -252,7 +252,7 @@ class Game implements GameApi {
       case 'boss': rum(undefined, 1, 1, 500); break;
       case 'kill': if (ev.b && this.net.role === '') this.slowT = 0.9; break;
       case 'save': this.saveNow(); break;
-      case 'fish': { const l = this.locals.find((x) => x.slot === ev.slot); if (!l) break; if (ev.s === 'stop') { if (this.ui.menu?.name === 'fish') this.ui.close(true); } else if (this.ui.menu?.name === 'fish') this.ui.render(); if (ev.s === 'bite') this.input.rumble(l.dev, 0.8, 0.8, 160); break; }
+      case 'fish': { const l = this.locals.find((x) => x.slot === ev.slot); if (!l) break; if (ev.s === 'stop') { if (this.ui.menuFor(l.slot)?.name === 'fish') this.ui.closeSlot(l.slot, true); } else if (this.ui.menuFor(l.slot)?.name === 'fish') { this.ui.curSlot = l.slot; this.ui.render(); } if (ev.s === 'bite') this.input.rumble(l.dev, 0.8, 0.8, 160); break; }
       case 'complete': this.announceComplete(ev.a ?? 0); break;
       case 'zone': case 'levelup': this.saveT = Math.min(this.saveT, 3); break;
       case 'scene': this.saveT = Math.min(this.saveT, 6); this.bot.lastScene = { id: ev.s ?? '', lines: ((ev.o as any[]) ?? []).map((l) => ({ who: l.who || 'you', text: l.text })) }; break;
