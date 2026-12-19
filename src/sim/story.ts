@@ -114,7 +114,7 @@ export class Story {
     const host = this.w.players[0]; if (!host || host === p) return; const c = p.pl!.char, hc = host.pl!.char;
     c.level = Math.max(1, hc.level); c.pendingKnacks = 0; for (let i = 0; i < Math.floor(c.level / 2) - 1; i++) { const pick = draftKnacks(this.w.rng, c)[0]; if (pick) c.knacks.push(pick); } if (c.level >= 2) c.pendingKnacks = 1; c.skills = hc.skills.slice(); c.slots = hc.slots.slice();
     const ht = Math.max(1, hc.gear.weapon.tier);
-    c.gear.weapon = makeWeapon('cutlass', ht, 1); c.gear.weapon.ups = Math.max(0, (hc.gear.weapon.ups ?? 0) - 1);
+    { const taken = new Set(this.w.players.filter((q) => q !== p).map((q) => q.pl!.char.gear.weapon.wc)); const wc2 = (['cutlass', 'gaff', 'hatchet', 'maul'] as const).find((k) => !taken.has(k)) ?? 'cutlass'; c.gear.weapon = makeWeapon(wc2, ht, 1); } c.gear.weapon.ups = Math.max(0, (hc.gear.weapon.ups ?? 0) - 1); // a newcomer does not turn up with the skipper's own weapon
     // a newcomer is kitted out like one of the crew: coat, hat, a share of brass, then their own pick from Tally's rack
     if (!c.gear.coat) c.gear.coat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'coat', minRar: 1 });
     if (!c.gear.hat && hc.gear.hat) c.gear.hat = rollItem(this.w.rng, Math.max(1, ht - 1), { slot: 'hat', minRar: 1 });
