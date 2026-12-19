@@ -69,7 +69,7 @@ function brainGlim(w: World, e: Ent, dt: number) {
   if (d.hides < want && (ai.st === AS.Chase || ai.st === AS.Circle)) { // lights out: three lures, one is real
     d.hides++; d.hpAtHide = e.hp; w.emit({ t: 'burst', x: e.x, y: e.y, s: 'sand' }); w.sfx('lure_hum', e.x, e.y); w.emit({ t: 'bossmsg', s: 'Three lights. One is real.' });
     const hx = ai.homeX, hy = ai.homeY; const k = w.rng.int(0, 2);
-    for (let i = 0; i < 3; i++) { const an = i * TAU / 3 + w.time; const x = hx + Math.cos(an) * 4.5, y = hy + Math.sin(an) * 4.5; if (i === k) { e.x = x; e.y = y; } else { const j = w.spawnEnemy('jelly', x, y, { lvl: ai.lvl, tag: 'decoy' }); j.model = 'angler'; j.anim = 'hide'; j.data = { decoy: true }; j.ai!.st = AS.Special; j.lightR = 2.6; j.lightC = [1, 0.7, 0.3]; } }
+    for (let i = 0; i < 3; i++) { const an = i * TAU / 3 + w.time; const x = hx + Math.cos(an) * 4.5, y = hy + Math.sin(an) * 4.5; if (i === k) { e.x = x; e.y = y; } else { const j = w.spawnEnemy('jelly', x, y, { lvl: ai.lvl, tag: 'decoy' }); j.model = 'oldglim'; j.anim = 'hide'; j.data = { decoy: true }; j.ai!.st = AS.Special; j.lightR = 2.6; j.lightC = [1, 0.7, 0.3]; } }
     setSt(e, AS.Hidden); return;
   }
   fighter(w, e, dt, def, { superArmor: true });
@@ -162,8 +162,8 @@ const B: Record<string, EnemyDef> = {
   matron: { name: 'The Matron', model: 'matron', team: TEAM.WILD, hp: 2300, gates: [0.66, 0.33], onGate: (w, e) => { e.data.castCd = 0.4; }, r: 0.9, h: 2.2, mass: 80, speed: 3.0, poise: 170, xp: 260, sight: 16, stag: 2.6, hitSfx: 'hit_flesh', boss: true, aquatic: true, tokenW: 0, ring: 4,
     atks: [A({ range: 3.6, shape: 'line', width: 0.75, wind: 0.65, act: 0.16, rec: 1.25, dmg: 29, lunge: 1.8, cd: 1.0, kb: 6, heavy: true, sfx: 'eel_hiss', shock: 1 }), A({ range: 3.0, shape: 'arc', width: 3.2, wind: 0.75, act: 0.2, rec: 1.0, dmg: 25, cd: 1.2, anim: 'atk2', kb: 9, heavy: true, sfx: 'swing_heavy' })],
     brain: brainMatron, init: (w, e) => { e.ai!.st = AS.Hidden; }, loot: { brass: [90, 130], mats: [['gland', 1], ['pearl', 1], ['glim', 1]], gear: 1 }, tier: 4, card: 'matron' },
-  oldglim: { name: 'Old Glim', model: 'angler', team: TEAM.BLOOM, hp: 1750, gates: [0.69, 0.34], r: 0.7, h: 1.2, mass: 60, speed: 3.2, poise: 130, xp: 180, sight: 12, stag: 2.4, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 3.5, pal: 4,
-    atks: [A({ range: 2.4, wind: 0.6, act: 0.14, rec: 1.0, dmg: 31, width: 1.1, lunge: 1.6, cd: 0.9, heavy: true, kb: 7, sfx: 'swing_heavy' })], brain: brainGlim,
+  oldglim: { name: 'Old Glim', model: 'oldglim', team: TEAM.BLOOM, hp: 1750, gates: [0.69, 0.34], r: 1.05, h: 1.9, mass: 60, speed: 3.2, poise: 130, xp: 180, sight: 12, stag: 2.4, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 3.5, pal: 4,
+    atks: [A({ range: 3.0, wind: 0.6, act: 0.14, rec: 1.0, dmg: 31, width: 1.5, lunge: 1.8, cd: 0.9, heavy: true, kb: 7, sfx: 'swing_heavy' })], brain: brainGlim,
     init: (w, e) => { e.ai!.st = AS.Hidden; e.lightR = 3; e.lightC = [1, 0.7, 0.3]; Object.assign(e.data, { hittableHidden: true, woke: false, hides: 0, hpAtHide: 1e9 }); }, loot: { brass: [60, 90], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 4, card: 'angler' },
   undertow: { name: 'The Undertow', model: 'ut_maw', team: TEAM.BLOOM, hp: 1500, r: 2.3, h: 3.4, mass: 999, speed: 0, poise: 9999, xp: 600, sight: 30, stag: 1, hitSfx: 'hit_flesh', boss: true, tokenW: 0, ring: 0,
     atks: [A({})], brain: brainUndertow, loot: { brass: [200, 260], mats: [['glim', 1], ['pearl', 1]], gear: 1 }, tier: 6, card: 'undertow' },

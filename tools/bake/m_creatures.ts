@@ -1,6 +1,6 @@
 // Seabed creatures: scuttler, gull, spitter, eel, jelly, urchin, angler, hullback.
 import { Scene, mat, mTrans, mRotX, mRotY, mRotZ } from './sdf';
-import { reg } from './registry';
+import { reg, MODELS } from './registry';
 import { RAMP } from '../../src/shared/palette';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
@@ -1051,3 +1051,6 @@ reg({
     s.pop();
   },
 });
+
+// Old Glim: the same fish, thirty years fatter
+{ const a = MODELS.find((m) => m.name === 'angler')!; reg({ ...a, name: 'oldglim', shadow: 1.15, opts: { cw: 142, ch: 114, ay: 76, zoom: 1.7 } }); }

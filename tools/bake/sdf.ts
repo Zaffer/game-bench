@@ -274,6 +274,8 @@ export interface RenderOpts {
   /** anchor pixel inside the cell; defaults to (cw/2, ch*0.8) */
   ax?: number; ay?: number;
   outline?: boolean;
+  /** render the same geometry larger (a giant of its kind) without rebuilding the model */
+  zoom?: number;
   /** depth quantisation steps per world unit (default 16 → ±8 units). Use 8 for props deeper than 14 units. */
   dq?: number;
   shadows?: boolean;
@@ -283,7 +285,7 @@ export interface RenderOpts {
 
 export function render(sc: Scene, o: RenderOpts = {}): BakedFrame {
   const cw = o.cw ?? 64, ch = o.ch ?? 64;
-  const dq = o.dq ?? 16;
+  const dq = o.dq ?? 16; const zoom = o.zoom ?? 1;
   const ax = o.ax ?? Math.floor(cw / 2), ay = o.ay ?? Math.floor(ch * 0.8);
   // group ordering
   const byGroup = new Map<number, Prim[]>();
@@ -304,7 +306,7 @@ export function render(sc: Scene, o: RenderOpts = {}): BakedFrame {
   const EPS = 0.016;
   for (let py = 0; py < ch; py++) {
     for (let px = 0; px < cw; px++) {
-      const u = px + 0.5 - ax, v = py + 0.5 - ay;
+      const u = (px + 0.5 - ax) / zoom, v = (py + 0.5 - ay) / zoom;
       const ox = (u / U + v / (U / 2)) / 2, oy = (v / (U / 2) - u / U) / 2;
       // quick reject using bounding sphere (distance from ray to centre)
       const rx = cx - ox, ry = cy - oy, rz = cz;
@@ -406,6 +408,6 @@ export function render(sc: Scene, o: RenderOpts = {}): BakedFrame {
     data[o4 + 2] = 0; data[o4 + 3] = emi[k] ? 128 : 255;
   }
   const anchors: Record<string, [number, number]> = {};
-  for (const a of sc.anchors) anchors[a.name] = [Math.round((a.x - a.y) * U), Math.round((a.x + a.y) * (U / 2) - a.z * ZH)];
+  for (const a of sc.anchors) anchors[a.name] = [Math.round((a.x - a.y) * U * zoom), Math.round(((a.x + a.y) * (U / 2) - a.z * ZH) * zoom)];
   return { w, h, ox: ax - x0, oy: ay - y0, data, anchors };
 }

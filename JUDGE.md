@@ -49,3 +49,17 @@ Ranked problems → plan:
 15. Damage-number clutter, "+0" popups → merge per target, drop zeros.
 Bugs: C3 zero-length Q tap dropped; C8 folk Talk prompt; C10 scuttlers "chasing" but frozen at cairn edge.
 Keep: tide clock + diegetic framing, input response, art/lighting, Tidelines, co-op plumbing + writing economy.
+
+### Status after the 19:17–19:36 batches (all shipped)
+1 bosses → DONE: phase gates (Captain/Matron/Glim 66/33 %, duellists 50 %) with roar, knock-back and phase changes; Captain 1.55× tall, the Reeve has his own 1.34× model; intro beats; Reeve HP ×4.4. Bot (skill 0.5): bosses 37–61 s, lowest HP 11–37 %; skill 0–0.2: 1–3 deaths.
+2 staging → DONE: `Story.say` scenes hold the world (letterbox, HUD away, camera on speaker, skip with E/attack); Reeve arrives after the last line; intro + per-ending epilogue vignettes.
+3 softlock → FIXED (choice props respawn on Trench load; bot travels there; headless reload test passes).
+4 digits → FIXED (Silkscreen numerals via unicode-range).
+5 first cairn → thinner packs on the path; held interactions resume after a hit.
+6 progression → knack every second level (5–6 picks), seven knacks rewritten as verbs (thorns hide, perfect-roll stamina, oil-slick roll, reflecting parry, Riptide pull, Thunderclap burst, Bloodbrine stoke).
+7 scrum → verdigris Wearer helmets, player ground rings, merged damage numbers (no zeros), brighter Trench/stern.
+9 sides → any defence on any socket, storm surges 1.5× and a third target the crew; (pets/fishing/deeds done earlier).
+10 packs → scuttlers tunnel behind the player while mates engage.
+11/12/13/14 → contextual hints, banner moved, folk prompt priority, co-op prompt offsets, strip hidden behind cards, online autofocus + invite link + pad letter pad, Continue restores position, knack prompt deferred.
+C3 → flask press is buffered.
+Open: Old Glim sprite size; stern arena void; farming/cooking depth.
