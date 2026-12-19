@@ -37,9 +37,9 @@ for (const [name, d] of Object.entries(NPCS)) {
 // ---- Wearers (the Bloom in drowned sailors and diving suits)
 const E_ANIMS = { idle: PLAYER_ANIMS.idle, run: { n: 8, fps: 11, loop: true }, a1: PLAYER_ANIMS.a1, a3: PLAYER_ANIMS.a3, hv: PLAYER_ANIMS.hv, cast: PLAYER_ANIMS.cast, hit: PLAYER_ANIMS.hit, die: PLAYER_ANIMS.down, block: PLAYER_ANIMS.block };
 const WEARERS: Record<string, { look: Look; w: Weapon; cw?: number; ch?: number; ay?: number }> = {
-  w_deck: { look: { coat: 'woodWet', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.5, wearer: true }, w: 'cutlass' },
+  w_deck: { look: { coat: 'woodWet', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'bandana', hatMat: 'slate', hairLong: true, skirt: 0.5, wearer: true }, w: 'cutlass' },
   w_brute: { look: { coat: 'rust', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.3, wearer: true, bulk: 1.4, height: 1.12, belly: 1.3 }, w: 'maul', cw: 120, ch: 104, ay: 72 },
-  w_harp: { look: { coat: 'seagrass', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 0.8, wearer: true }, w: 'gun' },
+  w_harp: { look: { coat: 'seagrass', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'hood', hatMat: 'seagrass', skirt: 0.8, wearer: true }, w: 'gun' },
   w_lamp: { look: { coat: 'bloomDeep', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'slate', hat: 'helmet', skirt: 1.0, wearer: true, pack: true }, w: 'lantern' },
   captain: { look: { coat: 'oilRed', pants: 'slate', skin: 'flesh', hair: 'kelp', boots: 'ink', hat: 'tricorn', hatMat: 'ink', skirt: 1.0, wearer: true, bulk: 1.42, height: 1.55, hairLong: true, scarf: 'bloom' }, w: 'cutlass', cw: 168, ch: 150, ay: 104 },
 };

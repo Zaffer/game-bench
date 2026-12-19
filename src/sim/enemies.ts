@@ -709,9 +709,11 @@ function brainStray(w: World, e: Ent, dt: number) {
   const ai = e.ai!, d = e.data; const pet = w.get(d.spar); ai.alert = 1; if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Stagger) ai.st = AS.Chase;
   if (!pet || pet.remove || !w.get(pet.owner)) { e.remove = true; if (w.bossId === e.id) w.bossId = 0; return; }
   if (!pet.alive) { w.story.sparEnd(e, false); return; }
-  if (d.cd === undefined) { d.cd = 1; d.bigCd = w.rng.range(3, 4.5); d.wind = 0; d.st = 0; }
-  d.cd -= dt; d.bigCd -= dt; e.animT += dt; e.vx = e.vy = 0;
-  if (e.stagT > 0) { e.stagT -= dt; e.anim = 'sit'; e.frame = -1; d.wind = 0; return; }
+  if (d.cd === undefined) { d.cd = 1; d.bigCd = w.rng.range(3, 4.5); d.wind = 0; d.st = 0; d.hunk = 0; d.hunkCd = w.rng.range(5, 7); }
+  d.cd -= dt; d.bigCd -= dt; d.hunkCd -= dt; e.animT += dt; e.vx = e.vy = 0;
+  if (e.stagT > 0) { e.stagT -= dt; e.anim = 'sit'; e.frame = -1; d.wind = 0; d.hunk = 0; return; }
+  // curls up: shrugs off nips and gets its wind back — unless your animal is sent in to bowl it over
+  if (d.hunk > 0) { d.hunk -= dt; e.anim = 'sit'; e.frame = -1; e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.035 * dt); if ((w.tick % 24) === 0) w.emit({ t: 'ring', x: e.x, y: e.y, a: 1.1 }); if (d.hunk <= 0) d.cd = 0.5; return; }
   const dx = pet.x - e.x, dy = pet.y - e.y, dist = Math.hypot(dx, dy) || 1; e.face = Math.atan2(dy, dx);
   if (d.wind > 0) {
     d.wind -= dt; e.anim = 'idle'; e.frame = -1; e.z = Math.sin((0.85 - d.wind) / 0.85 * Math.PI) * 0.5;
@@ -723,6 +725,7 @@ function brainStray(w: World, e: Ent, dt: number) {
   }
   if (d.st > 0) { d.st -= dt; e.frame = -1; return; }
   if (dist > 1.05) { const sp = Math.min(d.speed, dist * 5); w.move(e, dx / dist * sp * dt, dy / dist * sp * dt); e.anim = 'move'; e.frame = -1; return; }
+  if (d.hunkCd <= 0 && d.bigCd > 1.2) { d.hunkCd = w.rng.range(6.5, 9); d.hunk = 2.0; w.sfx('block', e.x, e.y, 0.7); w.emit({ t: 'bark', id: e.id, s: '...curls up', x: e.x, y: e.y }); return; }
   if (d.bigCd <= 0) { d.bigCd = w.rng.range(5, 7.5); d.wind = 0.85; w.emit({ t: 'tell', x: e.x, y: e.y, z: 0.8, id: e.id, a: 0.85, s: 'heavy' }); w.sfx('charge', e.x, e.y, 0.6); return; }
   if (d.cd <= 0) { d.cd = 1.15; e.anim = 'atk'; e.animT = 0; d.st = 0.3; w.damage(e, pet, { dmg: d.dmg, kb: 1.2, kind: 'melee' }); } else { e.anim = 'idle'; e.frame = -1; }
 }

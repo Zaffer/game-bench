@@ -181,8 +181,9 @@ export function humanoid(s: Scene, look: Look, p: Pose, weapon: Weapon, facing: 
   } else {
     s.sphere(0, 0, 0, headR, skin);
     // eyes
-    s.sphere(headR * 0.86, headR * 0.36, 0.0, 0.04, eyeM);
-    s.sphere(headR * 0.86, -headR * 0.36, 0.0, 0.04, eyeM);
+    // the drowned keep their faces; the Bloom looks out through the eyes
+    s.sphere(headR * 0.86, headR * 0.36, 0.0, look.wearer ? 0.052 : 0.04, look.wearer ? glowM : eyeM);
+    s.sphere(headR * 0.86, -headR * 0.36, 0.0, look.wearer ? 0.052 : 0.04, look.wearer ? glowM : eyeM);
     if (look.beard) { s.group(0.04); s.ellipsoid(headR * 0.5, 0, -headR * 0.62, headR * 0.6, headR * 0.72, headR * 0.5, hair); s.endGroup(); }
     const hm = mm(look.hatMat ?? look.coat);
     switch (look.hat) {

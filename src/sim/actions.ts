@@ -169,10 +169,10 @@ export function fishPress(_w: World, p: Ent) { (p.pl as any).fishPress = true; }
 export function fishHold(_w: World, p: Ent, on: number) { (p.pl as any).fishHold = !!on; }
 // ---- Pip's scrap ring: your pet against one of her strays
 export const STRAYS: { name: string; model: string; pal: number; hp: number; dmg: number; speed: number; line: string }[] = [
-  { name: 'Mops', model: 'crablet', pal: 13, hp: 400, dmg: 2.7, speed: 3.8, line: 'Mops only knows one trick. It is a good trick.' },
-  { name: 'The Duchess', model: 'otter', pal: 13, hp: 780, dmg: 4.3, speed: 5.4, line: 'The Duchess bites. Sorry. She does.' },
-  { name: 'Old Barnacle', model: 'puffin', pal: 13, hp: 1250, dmg: 5.9, speed: 5.0, line: 'Old Barnacle lost an eye to a gull. The gull lost more.' },
-  { name: 'Admiral of the Pier', model: 'otter', pal: 14, hp: 1450, dmg: 7.0, speed: 5.8, line: 'Nobody has ever beaten him. I stopped keeping count.' },
+  { name: 'Mops', model: 'crablet', pal: 13, hp: 540, dmg: 2.7, speed: 3.8, line: 'Mops only knows one trick. It is a good trick.' },
+  { name: 'The Duchess', model: 'otter', pal: 13, hp: 1050, dmg: 4.3, speed: 5.4, line: 'The Duchess bites. Sorry. She does.' },
+  { name: 'Old Barnacle', model: 'puffin', pal: 13, hp: 1700, dmg: 5.9, speed: 5.0, line: 'Old Barnacle lost an eye to a gull. The gull lost more.' },
+  { name: 'Admiral of the Pier', model: 'otter', pal: 14, hp: 2000, dmg: 7.0, speed: 5.8, line: 'Nobody has ever beaten him. I stopped keeping count.' },
 ];
 export function petSpar(w: World, p: Ent): boolean {
   const c = p.pl!.char; const m = w.zone.markers.pip; if (!c.pet || !m || w.zone.id !== 'overworld' || w.flags.surge || w.ents.some((o) => o.data?.spar)) return false;
@@ -183,7 +183,7 @@ export function petSpar(w: World, p: Ent): boolean {
   pet.x = pet.px = cx - 1.3; pet.y = pet.py = cy; pet.hp = pet.maxHp; p.pl!.petCd = 2;
   const e = w.spawnEnemy('stray', cx + 1.3, cy, { lvl: 1, tag: 'spar' }); e.model = s.model; e.pal = s.pal; e.maxHp = e.hp = s.hp; e.data.spar = pet.id; e.data.tier = tier; e.data.dmg = s.dmg; e.data.speed = s.speed; e.data.title = s.name.toUpperCase(); e.data.owner = p.id; e.ai!.alert = 1; e.ai!.st = AS.Chase; w.bossId = e.id;
   w.emit({ t: 'boss', s: s.name.toUpperCase(), s2: 'one of Pip\'s strays', id: e.id }); w.sfx('pet_happy', e.x, e.y);
-  w.emit({ t: 'toast', s: 'When it <span class="red">rears up</span>, whistle — your pet\'s trick will floor it.', slot: p.pl!.slot });
+  w.emit({ t: 'toast', s: 'When it <span class="red">rears up</span>, whistle — your pet\'s trick will floor it. When it <span class="gold">curls up</span>, strike — your pet goes in and bowls it over.', slot: p.pl!.slot });
   return true;
 }
 // ---- Brannock and the Marigold's bell: your charm, or the town's

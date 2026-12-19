@@ -192,6 +192,14 @@ function updatePet(w: World, e: Ent, dt: number) {
   d.cd -= dt;
   // the whistle: each animal has one trick it will do on command
   const opl = owner.pl!; if (opl.petCd > 0) opl.petCd -= dt;
+  // in a scrap the strike button sends your animal in: it bowls over a rival that has curled up, and is wasted on one about to pounce
+  { const rival = w.ents.find((o) => o.data?.spar === e.id && o.alive); if (rival) { d.goCd = (d.goCd ?? 0) - dt;
+    if (opl.input && (opl.input.pressed & BTN.ATK) && d.goCd <= 0 && owner.alive && e.alive) {
+      d.goCd = 3; const b2 = (6 + pet.lvl * 3.2) * opl.stats.pet; const a2 = Math.atan2(rival.y - e.y, rival.x - e.x); e.kx += Math.cos(a2) * 5; e.ky += Math.sin(a2) * 5; e.anim = 'atk'; e.animT = 0; w.sfx('swing_light', e.x, e.y);
+      if (rival.data.hunk > 0) { rival.data.hunk = 0; rival.stagT = 2.6; w.damage(e, rival, { dmg: b2 * 3.2, kind: 'melee', heavy: true }); w.emit({ t: 'slam', x: rival.x, y: rival.y, a: 1 }); w.sfx('stagger', rival.x, rival.y); w.emit({ t: 'bark', id: e.id, s: 'Bowled it over!', x: e.x, y: e.y }); }
+      else if (rival.data.wind > 0) w.emit({ t: 'bark', id: e.id, s: 'Too eager...', x: e.x, y: e.y });
+      else w.damage(e, rival, { dmg: b2 * 1.1, kind: 'melee' });
+    } } }
   if (opl.input && (opl.input.pressed & BTN.PET) && opl.petCd <= 0 && owner.alive) {
     let t2: Ent | undefined = w.get(d.tgt); if (!t2 || !t2.alive) { let bd = 9; for (const t of w.near(owner.x, owner.y, 9)) { if (!t.alive || t.k !== K.Enemy || !w.hostile(e, t)) continue; const dd = Math.hypot(t.x - owner.x, t.y - owner.y); if (dd < bd) { bd = dd; t2 = t; } } }
     const base = (6 + pet.lvl * 3.2) * opl.stats.pet; const spar = t2 && t2.data?.spar ? t2 : null; const caught = !!spar && spar.data.wind > 0;

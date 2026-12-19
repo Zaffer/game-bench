@@ -48,7 +48,7 @@ wrecklight.menu('crates')            // at Tally: open carried salvage crates
 wrecklight.menu('shop') / wrecklight.menu('buy', id) / wrecklight.menu('sell', id) / wrecklight.menu('sellJunk')
 wrecklight.menu('upgrade', itemId)   // at Brannock
 wrecklight.menu('cook', 'chowder'|'kalepie'|'glimjam'|'grill'|'eelstew'|'pearlbroth')
-wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry') / wrecklight.menu('scrap')   // pet bout at Pip's: whistle (step {pet:true}) when the rival rears up
+wrecklight.menu('pet', 'otter'|'puffin'|'crablet') / wrecklight.menu('feed', 'fish'|'berry') / wrecklight.menu('scrap')   // pet bout at Pip's: whistle (step {pet:true}) when the rival rears up; strike (step {attack:true}) when it curls up (it heals while curled; a strike then bowls it over)
 wrecklight.menu('build', socketIndex, kind) / wrecklight.menu('plant', plotIndex, 'a'|'b'|'c') / wrecklight.menu('ferry', 'beacon0'..'beacon5')
 wrecklight.menu('stormbell', level) / wrecklight.menu('duel', rank) / wrecklight.menu('close')
 wrecklight.game.act('claimDeed', 0, id)   // collect a finished deed: state().deeds lists the nineteen one-time goals ({id, text, done, paid}); also on the notice board by the gate
