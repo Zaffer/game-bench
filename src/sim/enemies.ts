@@ -639,7 +639,9 @@ export function onEnemyDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: nu
     if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Suspect || ai.st === AS.Return) { ai.tgt = src.id; ai.alert = 1; ai.seenX = src.x; ai.seenY = src.y; ai.seenT = 0; setSt(e, AS.Chase); alertGroup(w, e, src); }
   }
   // poise
-  const pd = (h.poise ?? 0) * (armored && !h.heavy ? 0.4 : 1);
+  let pd = (h.poise ?? 0) * (armored && !h.heavy ? 0.4 : 1);
+  // two of the crew on one foe: blows landed close together shake it far harder (and soon open a TANDEM)
+  { const hitter = src ? (src.k === K.Player ? src.id : w.get(src.owner)?.k === K.Player ? src.owner : 0) : 0; if (hitter && w.players.length > 1) { if (e.data.hitBy && e.data.hitBy !== hitter && w.time - (e.data.hitAt ?? -9) < 0.7) { pd *= 1.8; if (!(e.data.togT > w.time)) { e.data.togT = w.time + 2.5; w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.7, s: 'TOGETHER!' }); } } e.data.hitBy = hitter; e.data.hitAt = w.time; } }
   if (!stag && pd > 0 && !ai.boss) {
     e.poise -= pd;
     if (e.poise <= 0 || (h.flip && def.armorFront)) {
@@ -690,6 +692,7 @@ export function enemyDie(w: World, e: Ent, src: Ent | null, nx: number, ny: numb
     if (def.card && !pl.char.seen[e.def]) { pl.char.seen[e.def] = 1; for (const p of w.players) { p.pl!.char.seen[e.def] = 1; if (!p.pl!.char.cards.includes(def.card)) p.pl!.char.cards.push(def.card); } w.emit({ t: 'card', s: def.card, s2: def.name }); }
   }
   // morale: a fallen leader shakes the pack
+  if ((ai.elite || e.def === 'w_lamp') && w.near(e.x, e.y, 8).some((o) => o !== e && o.alive && o.k === K.Enemy && o.team === e.team && !!o.ai && !o.ai.boss && !o.ai.elite)) w.emit({ t: 'riposte', x: e.x, y: e.y, z: e.h + 0.9, s: e.def === 'w_lamp' ? 'LAMP OUT!' : 'THE PACK BREAKS!' });
   if (ai.elite || e.def === 'w_lamp') for (const o of w.near(e.x, e.y, 8)) if (o !== e && o.alive && o.k === K.Enemy && o.team === e.team && o.ai && !o.ai.boss && !o.ai.elite) { releaseToken(w, o, ENEMIES[o.def]); if (e.def === 'w_lamp') { o.stagT = 1.0; setSt(o, AS.Stagger); } else setSt(o, AS.Flee); }
   w.story.onKill(e, killer);
 }
