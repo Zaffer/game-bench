@@ -577,7 +577,7 @@ export class Story {
   }
   bossDown(def: string) {
     const w = this.w, f = w.flags;
-    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.after(1.8, () => this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and Lowmark goes dark and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, and let the thing follow its light down.']]));
+    if (def === 'undertow') { this.stage = 'choice'; w.emit({ t: 'banner', s: 'IT RECOILS', s2: 'The lamp is yours. Choose.' }); w.sfx('story_sting'); this.after(1.8, () => this.say('choice', [['you', 'It is reeling. And the lamp is still burning.'], ['you', 'Smash it on the anvil, and the false light dies with it. Lowmark goes hungry and honest.'], ['you', 'Carry it home, and nothing changes but who holds the match.'], ['you', 'Or give it to the vent, still lit, and let the thing follow its light down into the dark.']]));
       this.spawnChoice();
       this.give(() => makeUnique('eye', this.lootTier(5)));
     }
