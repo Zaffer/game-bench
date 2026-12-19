@@ -108,3 +108,8 @@ Ranked problems → status (22:25):
 15. PvP not found — exists (friendly bout at the Ring for couch players) but undiscoverable → TODO label
 Bugs: API close for card table FIXED; debug.time names FIXED; stale prompt after debug.tp (agent-pause artefact) left; ferry to unlit beacon returns false (by design).
 0. (final report) Documented agent loop hung at the ending: the epilogue (or a level-up modal outside agent mode) held the world while a command was pending, so its timer never ran — FIXED 22:40 (Bot.blockedTick: pending commands tick in real time and dismiss blockers; tools/test/agent_choice.ts, agent_loop.ts).
+
+### QA round 3 (opus, scratchpad/qa3, snapshot 22:08) — 2 major, 8 minor, 4 polish, no blockers, 0 console errors
+Major: agent API hangs while a menu is open — FIXED (blockedTick, before the report landed); finds reappear after reload — FIXED (taken list saved per day).
+Minor/polish fixed 22:57: scrap forfeits when the owner walks off; no pet level-up heal mid-bout; stamina floor −10 on guard break; interact beats a held strike; rest prompt no longer outranks a person beside it; chart fills the panel, YOU label dropped; deed progress counts; AGENTS.md says 40 % health after the flood.
+Not bugs: debug bot companion leads the party out of the flooding hold (it follows the objective); rack offer is skipped for bot devices by design; phantom controller unconfirmed (pads need a button press to join).

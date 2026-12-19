@@ -710,6 +710,8 @@ function brainStray(w: World, e: Ent, dt: number) {
   const ai = e.ai!, d = e.data; const pet = w.get(d.spar); ai.alert = 1; if (ai.st === AS.Idle || ai.st === AS.Wander || ai.st === AS.Stagger) ai.st = AS.Chase;
   if (!pet || pet.remove || !w.get(pet.owner)) { e.remove = true; if (w.bossId === e.id) w.bossId = 0; return; }
   if (!pet.alive) { w.story.sparEnd(e, false); return; }
+  // Lowmark likes a scrap: whoever is near calls it
+  if ((w.tick % 170) === 60) { const crowd = w.near(e.x, e.y, 13).filter((o) => o.k === K.Npc && o.alive); if (crowd.length) { const n = w.rng.pick(crowd); const pn = w.get(pet.owner)?.pl?.char.pet?.name ?? 'the little one'; const line = w.rng.pick(n.def === 'pip' ? ['Go on, ' + pn + '!', 'Mind the pounce!', 'Bowl it over!', 'No biting. Well. Some biting.'] : ['A brass on ' + pn + '!', 'Ha! Did you see that?', 'My money is on the stray.', 'Go on, then!']); n.talk = line; n.talkT = 2.2; w.emit({ t: 'bark', id: n.id, s: line, x: n.x, y: n.y }); } }
   { const ow = w.get(pet.owner); if (ow && Math.hypot(ow.x - e.x, ow.y - e.y) > 15) { d.awayT = (d.awayT ?? 0) + dt; if (d.awayT > 2) { w.story.sparEnd(e, false); return; } } else d.awayT = 0; } // walk off and the scrap is forfeit
   if (d.cd === undefined) { d.cd = 1; d.bigCd = w.rng.range(3, 4.5); d.wind = 0; d.st = 0; d.hunk = 0; d.hunkCd = w.rng.range(5, 7); }
   d.cd -= dt; d.bigCd -= dt; d.hunkCd -= dt; e.animT += dt; e.vx = e.vy = 0;
