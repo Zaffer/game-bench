@@ -172,3 +172,24 @@ Ranked problems → status (01:35):
 7. Possible stall of chasing enemies — not reproduced
 8. Agent coordinates: beacon places now give a standing point beside the beacon; goto returns arrived/distanceLeft; describe() names the ending; card table and fishing have agent APIs (shipped just after this snapshot)
 Others: Undertow boss title shortened so it no longer wraps.
+
+## Round 8 — opus, snapshot 01:45 Dec 19 build (scratchpad/judge8/REPORT.md) — **66.5 / 100**
+Scores: feel 6.5, combat 6, AI 6, progression 6.5, story 7.5, visuals 7, audio 5 (unheard), co-op 6.5, side 7, platform 7, stability 8. (Same judge model as rounds 4–7: 65.4, 67.5, 67.8, 71.5, 66.5 — about ±3 between runs on similar builds.)
+Ranked problems → status (02:50):
+1. Defending not reliably better than mashing in its lab — FIXED further: a blow slipped by rolling opens a 1.4 s COUNTER (+60 %, triple stagger power); a parry's RIPOSTE is a crit with +50 %
+2. Hullback burst through its phases — not a gated boss (a large roaming enemy); left
+3. Reeve duel a sponge (6591 HP) — FIXED: ×4.4 → ×3.2 (bot: 24–35 s)
+4. Readability (numbers clump, heavy effects, tiny weapons) — PARTLY (earlier passes)
+5. Matron "does not read as a boss" — not reproduced (she is a large serpent; see scratchpad/lash.jpg)
+6. Co-op camera "never zooms out" — it already was at its widest step (render scale 2 at 1080p)
+7. TANDEM never triggered in its fight — left
+8. A player with the bag open keeps taking damage — FIXED: their panel closes the moment they are hit
+9. Completion flag/title lost on reload — FIXED (restored from the save; checked in a browser)
+10. Duplicate objective line — FIXED (de-duplicated)
+11. Text overlaps — left
+12. Saves lag milestones — FIXED (every stage change is saved)
+13. Endings are text — see the post-ending ship added just after this snapshot
+14. Card table Leave reachable mid-hand — left
+15. Portrait refused — by design
+C7 resting during A Sail left it unresolved — FIXED (sleeping through it means she strikes)
+Also since round 7: two side panels at once in couch co-op (tools/test/pad2.ts).

@@ -96,7 +96,7 @@ function meleeHit(w: World, e: Ent, m: Move) {
     if (!ok) continue;
     pl.hitIds.push(t.id);
     let dmg = st.dmg * m.dmg * st.dmgMul * pl.charge;
-    let crit = w.rng.chance(st.crit);
+    let crit = w.rng.chance(st.crit); let counter = false;
     // backstab / unaware
     if (t.k === K.Enemy && t.ai) {
       const behind = Math.abs(angDiff(t.face, Math.atan2(dy, dx))) < 1.0;
@@ -107,7 +107,8 @@ function meleeHit(w: World, e: Ent, m: Move) {
       if (st.flags.lampwise && t.dazzle > 0) dmg *= 1.25;
       if (st.flags.breaker && t.stagT > 0) dmg *= 1.25;
     }
-    if (pl.riposteT > 0) { crit = true; pl.riposteT = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5 }); }
+    if (pl.riposteT > 0) { crit = true; dmg *= 1.5; pl.riposteT = 0; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5 }); }
+    else if (pl.buffs.counter > 0) { dmg *= 1.6; counter = true; pl.buffs.counter = 0; w.emit({ t: 'riposte', x: t.x, y: t.y, z: (t.h ?? 1.6) + 0.5, s: 'COUNTER!' }); }
     if (pl.buffs.slip > 0) { dmg *= 1.5; pl.buffs.slip = 0; }
     if (pl.buffs.ink > 0) { dmg *= 1.6; crit = true; pl.buffs.ink = 0; }
     const finisher = !pl.heavyHeld && pl.combo === WEAPONS[pl.char.gear.weapon.wc!].light.length - 1;
@@ -121,7 +122,7 @@ function meleeHit(w: World, e: Ent, m: Move) {
     if (pl.buffs.bell > 0) dmg *= 1 + 0.1 * Math.min(5, pl.buffs.bellN || 0);
     if (pl.shanty > 0) dmg *= 1.25;
     if (crit) dmg *= st.critMul;
-    const hit: Hit = { dmg, poise: m.poise * st.poiseMul * (pl.charge > 1.2 ? 1.5 : 1), kb: m.kb, dx, dy, crit, kind: m.shape === 'circle' ? 'slam' : 'melee', hitstop: m.hitstop * (crit ? 1.6 : 1), flip: m.flip, pull: m.pull, heavy: pl.heavyHeld };
+    const hit: Hit = { dmg, poise: m.poise * st.poiseMul * (pl.charge > 1.2 ? 1.5 : 1) * (counter ? 3 : 1), kb: m.kb, dx, dy, crit, kind: m.shape === 'circle' ? 'slam' : 'melee', hitstop: m.hitstop * (crit ? 1.6 : 1), flip: m.flip, pull: m.pull, heavy: pl.heavyHeld };
     if (st.burn > 0 && w.rng.chance(st.burn)) hit.burn = 3 * (st.flags.lens ? 2 : 1);
     if ((st.shock > 0 && w.rng.chance(st.shock)) || (st.flags.storm && t.wet > 0 && !(t.data?.stormCd > w.time))) { hit.shock = 1.0; if (t.data) t.data.stormCd = w.time + 2; }
     if (st.flags.widow && m.pull) { hit.snare = 2; }
@@ -212,7 +213,7 @@ export function onPlayerDamaged(w: World, e: Ent, src: Ent | null, h: Hit, nx: n
   const pl = e.pl!, st = pl.stats;
   if (pl.ps === PS.Down || pl.ps === PS.Washed || !e.alive) return 0;
   if (w.flags.god) return 0;
-  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
+  if (e.invuln > 0) { if (pl.ps === PS.Dodge && src && !pl.buffs.pdCd) { pl.buffs.pdCd = 0.5; pl.buffs.counter = 1.4; w.emit({ t: 'dodged', x: e.x, y: e.y, slot: pl.slot }); if (st.flags.wind) pl.stam = Math.min(st.stamMax, pl.stam + 40); if (st.flags.stormglass && src.k === K.Enemy) w.damage(e, src, { dmg: st.dmg * 0.8, kind: 'shock', shock: 1.2, poise: 20 }); } return 0; }
   let dmg = h.dmg;
   if (h.kind === 'fire' || h.kind === 'poison') { dmg *= 1 - st.armor * 0.5; pl.combatT = 0; return Math.max(1, dmg); }
   if (pl.ps === PS.Block && !h.unblockable && src) {

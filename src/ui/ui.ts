@@ -153,7 +153,7 @@ export class UI {
     // objective + arrow
     const o = g.settings.guide ? w.story.objective() : []; const me = g.locals[0]?.ent;
     if (o.length && me) {
-      const txt = o.map((x) => `<b>◆</b> ${x.text}`).join('<br>'); if ((this.objEl as any)._t !== txt) { this.objEl.innerHTML = txt; (this.objEl as any)._t = txt; }
+      const txt = [...new Set(o.map((x) => x.text))].map((t) => `<b>◆</b> ${t}`).join('<br>'); if ((this.objEl as any)._t !== txt) { this.objEl.innerHTML = txt; (this.objEl as any)._t = txt; }
       // arrow to the nearest objective in this zone
       let best: { x: number; y: number } | null = null, bd = 1e9; for (const q of o) { if (q.zone !== w.zone.id) continue; const d = Math.hypot(q.x - me.x, q.y - me.y); if (d < bd) { bd = d; best = q; } }
       if (best && bd > 9) { const sx = projX(best.x, best.y) - projX(me.x, me.y), sy = projY(best.x, best.y, 0) - projY(me.x, me.y, 0); const an = Math.atan2(sy, sx); const R = Math.min(innerWidth, innerHeight) * 0.3; const pp = g.view.toScreen(me.x, me.y, 1, this.tmp); this.arrow.style.display = ''; this.arrow.style.left = pp.x + Math.cos(an) * R + 'px'; this.arrow.style.top = pp.y + Math.sin(an) * R * 0.7 + 'px'; this.arrow.style.transform = `translate(-50%,-50%) rotate(${an + Math.PI / 2}rad)`; this.arrow.style.opacity = String(0.55 + 0.3 * Math.sin(this.tick * 0.08)); }
@@ -191,7 +191,7 @@ export class UI {
       case 'deny': g.playSfx('ui_error'); break;
       case 'tell': if (!this.hintsSeen.dodge && w.story.stage !== 'end' && this.nearLocal(ev, 7)) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.dodge = 1; const txt = `A red flash means a blow is coming. Roll ${k(gl.dodge)} through it — or block ${k(gl.block)} at the last instant to parry.`; if ((g as any).net.role === '' && !(g as any).bot?.active && !(g as any).bot?.agentMode) { for (const o of Array.from(this.overlay.querySelectorAll('.hintbox'))) o.remove(); this.hintQ.unshift(txt); this.hintT = 0; this.hintHold = 9; (g as any).slowT = 2.6; } else this.hint(txt); } break;
       case 'clank': if (!this.hintsSeen.shell && this.nearLocal(ev, 5)) { const gl = glyphs(g.locals[0]?.dev); this.hintsSeen.shell = 1; this.hint(`Shells turn blades. Strike from behind — or hold ${k(gl.heavy)} for a heavy blow that flips them.`); } break;
-      case 'hurt': { const l = g.locals.find((x) => x.slot === ev.slot); if (l && !this.hintsSeen.flask && l.ent.hp < l.ent.maxHp * 0.5 && l.ent.pl!.flask > 0) { this.hintsSeen.flask = 1; const gl = glyphs(l.dev); this.hint(`You are hurt. Drink from your flask ${k(gl.flask || 'FLASK')} — it refills when you rest.`); } break; }
+      case 'hurt': { const l = g.locals.find((x) => x.slot === ev.slot); if (l && this.menus.has(l.slot) && this.isSide(this.menus.get(l.slot)!.name) && this.menus.get(l.slot)!.name !== 'knack') this.closeSlot(l.slot, true); if (l && !this.hintsSeen.flask && l.ent.hp < l.ent.maxHp * 0.5 && l.ent.pl!.flask > 0) { this.hintsSeen.flask = 1; const gl = glyphs(l.dev); this.hint(`You are hurt. Drink from your flask ${k(gl.flask || 'FLASK')} — it refills when you rest.`); } break; }
       case 'stagger': if (!this.hintsSeen.stag && this.nearLocal(ev, 6)) { this.hintsSeen.stag = 1; this.hint('Staggered! A yellow, reeling foe takes half again as much damage. Heavy blows and parries break their guard.'); } break;
       case 'down': if (g.locals.length > 1) this.hint('A friend is down! Stand over them and hold the interact button.'); break;
     }

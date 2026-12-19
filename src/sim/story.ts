@@ -55,7 +55,7 @@ export class Story {
   msgCd = 0;
   barkT: Record<string, number> = {};
   hints: Record<string, number> = {};
-  complete = false; ending = '';
+  complete = false; ending = ''; savedStage = '';
   rngDay = new RNG(1);
   constructor(public w: World) {}
 
@@ -379,7 +379,7 @@ export class Story {
           f.reeve_called = 1; delete this.hints.scene_ebb; w.sfx('story_sting');
           this.say('ebb', f.reeve_seen ? [['hale', 'Again, Reeve.']] : [['ansel', 'The sea has gone out past the horizon. It is drawing breath.'], ['ansel', 'It follows this lamp. Carry it down into the Trench, and it will never come here.'], ['hale', 'That lamp fed this town for thirty years. Every town on this coast starved. Not mine.'], ['hale', 'Reeve. They do not leave with it.'], ['reeve', 'Thirty winters I have carried what she decides. One more is no weight.']], () => {
             if (w.zone.id !== 'overworld' || f.has_lamp) { f.reeve_called = 0; return; }
-            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 4.4); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id; if (f.bossck_reeve) { e.hp = Math.round(e.maxHp * 0.5); e.data.gate = 1; e.data.fury = 1; }
+            f.reeve_seen = 1; const m = w.zone.markers.gate; let rx = m.x + 5.5, ry = m.y + 0.2; if (!w.zone.free(rx, ry, 0.6)) { rx = m.x - 3; ry = m.y - 0.4; } const e = w.spawnEnemy('duelist', rx, ry, { lvl: this.enemyLevel() + 1, tag: 'reeve' }); e.model = 'reeve'; e.pal = 0; e.r = 0.42; e.h = 2.3; e.data.woke = true; e.data.reeve = 1; e.data.title = 'THE REEVE'; e.ai!.alert = 1; setSt(e, AS.Chase); e.ai!.stT = -1; e.ai!.homeX = m.x; e.ai!.homeY = m.y; e.ai!.tgt = w.players[0].id; e.maxHp = e.hp = Math.round(e.maxHp * 3.2); e.maxPoise = e.poise = e.maxPoise * 2.6; w.bossId = e.id; if (f.bossck_reeve) { e.hp = Math.round(e.maxHp * 0.5); e.data.gate = 1; e.data.fury = 1; }
             w.emit({ t: 'boss', s: 'THE REEVE', s2: "Hale's law in Lowmark", id: e.id }); w.sfx('roar', e.x, e.y); this.beat(e, 1.8);
           });
         }
@@ -606,6 +606,7 @@ export class Story {
   }
   onDawn() {
     const w = this.w; this.cleared.clear(); this.taken.clear(); this.spawnFinds();
+    if (w.flags.sail === 1) { w.flags.sail = 3; for (const o of w.ents) if (o.data?.brig) o.remove = true; this.note('q_sail', 'The Petrel', 'You slept. She struck the Teeth at the top of the tide, and Lowmark rowed out before the hull had settled.', true); } // nobody was watching: the night went the way it always goes
     if (w.flags.ending === 2 && this.complete) { for (const p of w.players) { const c = p.pl!.char; if (c.haul.length < p.pl!.stats.haulMax) c.haul.push(2); c.brass += 40; } w.emit({ t: 'toast', s: 'A ship struck the Teeth last night. <span class="gold">Your share.</span>' }); }
     w.flags.plotDay = w.day;
     // rain does a gardener's work: a wet day brings every planted plot on a stage
@@ -768,6 +769,7 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
+    if (this.stage !== this.savedStage) { if (this.savedStage) this.after(1.5, () => this.w.emit({ t: 'save' })); this.savedStage = this.stage; } // every story milestone is written down at once
     if ((this.w.tick % 6) === 2 && (this.w.flags.sail === 1 || this.w.flags.sail_turn || this.w.flags.epi_ship === 1 || (this.w.tick % 60) === 2)) this.sailUpdate();
     // finds: hidden while the sea covers them; dig spots glint when someone is near
     if ((this.w.tick % 40) === 13 && this.w.zone.id === 'overworld') { const w = this.w; for (const o of w.ents) { if (o.k !== K.Obj || !o.data?.find) continue; const dry = w.depthAt(o.x, o.y) <= 0.08; o.model = dry ? o.data.fm : ''; if (dry && o.data.use !== 'net' && w.rng.chance(0.4) && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 14)) w.emit({ t: 'glint', x: o.x, y: o.y }); if (dry && o.data.use === 'net' && (w.tick % 320) === 13 && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 10)) { w.emit({ t: 'bark', id: o.id, s: w.rng.pick(['peep!', 'peep...', '!']), x: o.x, y: o.y }); w.sfx('gull_cry', o.x, o.y, 0.35); } } }

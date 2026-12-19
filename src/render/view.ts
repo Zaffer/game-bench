@@ -135,7 +135,7 @@ export class View {
       case 'shake': this.addShake(ev.a ?? 0.2); if (ev.x !== undefined && ev.slot !== undefined) { this.kickX += (ev.x - (ev.y ?? 0)) * 2; this.kickY += (ev.x + (ev.y ?? 0)) * 1; } break;
       case 'stagger': this.addFx('ring', x, y, 0.3, 1.4, 0, 0, C.gold); this.float(x, y, (ev.z ?? 1) + 0.6, 'xx', C.gold, 1, 0.9); this.burst(x, y, ev.z ?? 1, 10, C.gold, 3, 3, 0.4, 1, 6, 1); break;
       case 'clank': this.burst(x, y, ev.z ?? 0.5, 7, C.spark, 5, 3, 0.2, 1, 6, 1); break;
-      case 'riposte': this.float(x, y, ev.z ?? 1.9, 'RIPOSTE!', C.gold, 1, 1.0); break;
+      case 'riposte': this.float(x, y, ev.z ?? 1.9, ev.s ?? 'RIPOSTE!', C.gold, 1, 1.0); break;
       case 'parry': this.float(x, y, 2.1, 'PARRY!', C.white, 1, 1.0); this.addFx('ring', x, y, 0.25, 2.2, 0, 0, C.white); this.burst(x, y, 1, 24, C.spark, 7, 4, 0.35, 1, 4, 1); this.addShake(0.5); this.flashScreen(C.white, 0.22); break;
       case 'dodged': this.float(x, y, 2, 'SLIPPED', C.xp, 1, 0.55); break;
       case 'blocked': this.burst(x, y, 1, 8, C.spark, 5, 3, 0.2, 1, 6, 1); this.addShake(0.2); break;
