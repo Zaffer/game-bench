@@ -724,6 +724,8 @@ export class Story {
       2: ['THE WRECKERS', ['You carried the lamp home. Hale counted you a share.', 'The tavern wall has room for more names.', 'Each spring tide, something still comes up to look for the light.']],
       3: ['THE DEEP KEEPS IT', ['You gave the lamp, still burning, to the deep. The Undertow followed it down.', 'Ansel walked into the Trench after his light and was not seen again.', 'Lowmark is dark at night now. Nothing comes.']],
     };
+    if (f.sail === 2) lines[ending][1].push('Somewhere a brig called the Petrel made port, and nobody aboard knows why.');
+    else if (f.sail === 3) lines[ending][1].push(ending === 1 ? 'The Petrel\'s board was the last one nailed up, and the first taken down.' : 'The Petrel\'s board hangs with the rest.');
     w.emit({ t: 'ending', a: ending, s: lines[ending][0], o: lines[ending][1] });
     this.note('q_end', lines[ending][0], lines[ending][1].join(' '), true);
     for (const j of this.journal) j.done = true;
@@ -818,6 +820,10 @@ export class Story {
       else if (st === 'end' && n.def === 'brannock') line = f.ending === 1 ? 'Took the boards down myself. Good oak. It will make a boat.' : f.ending === 2 ? 'More hooks. Always more hooks.' : 'Ansel walked east and did not look back. I banked his fire for him.';
       else if (st === 'end' && n.def === 'pip') line = f.ending === 3 ? 'It is so dark now. The strays sleep better.' : f.ending === 1 ? 'A ship went by with all its lamps lit! It was the prettiest thing.' : 'Hale gave me a coin from the wreck. I buried it.';
       else if (st === 'end' && n.def === 'ferry') line = f.ending === 3 ? 'No fires to row to. I row anyway.' : 'I row at the flood. To fires only.';
+      else if (n.def === 'tally' && f.sail === 2 && st !== 'end' && !this.hints.b_tally_sail) { this.hints.b_tally_sail = 1; line = 'Hale says I am to charge you double. I shall charge you the same and tell her double.'; }
+      else if (n.def === 'tally' && f.sail === 3 && st !== 'end' && !this.hints.b_tally_sail) { this.hints.b_tally_sail = 1; line = 'Petrel stock, fresh in. Do not look at the names on the crates.'; }
+      else if (n.def === 'brannock' && f.sail === 3 && st !== 'end' && !this.hints.b_bran_sail) { this.hints.b_bran_sail = 1; line = 'Forty pair of boots came in on the tide. I am to make hooks of the nails.'; }
+      else if (n.def === 'brannock' && f.sail === 2 && st !== 'end' && !this.hints.b_bran_sail) { this.hints.b_bran_sail = 1; line = 'Good fire, that. I said nothing. I saw nothing.'; }
       else if (n.def === 'tally' && st === 'leads' && !f.odd_buried) line = 'Your cook is still out by the bow. The gulls will have him.';
       else if (n.def === 'pip' && st === 'leads' && !f.mender_done) line = 'Dad went out past the second cairn for his net. Hale says don\'t look.';
       else if (n.def === 'pip' && f.mender_done && !this.hints.b_pip_home) { this.hints.b_pip_home = 1; line = 'He hums when I bring the lamp.'; }
