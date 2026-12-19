@@ -93,7 +93,7 @@ export class UI {
     if (this.hintT > 0) this.hintT -= dt; else if (this.hintQ.length && !this.menu && !this.sceneQ.length && !this.epiOpen) {
       // one lesson at a time, and not while someone is in the thick of it (unless it has waited long enough)
       if (g.locals.some((l) => l.ent.pl!.combatT < 2.2) && (this.hintHold += dt) < 9) return; this.hintHold = 0;
-      const t = this.hintQ.shift()!; if (t.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { this.hintsSeen.flask = 0; return; } this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6500)); this.hintT = 15; }
+      const t = this.hintQ.shift()!; if (t.startsWith('You are hurt') && !g.locals.some((l) => l.ent.hp < l.ent.maxHp * 0.6)) { this.hintsSeen.flask = 0; return; } this.curHint = t; this.overlay.append(this.autoRemove(h('div.hintbox', { html: t }), 6500)); this.hintT = 15; setTimeout(() => { if (this.curHint === t) this.curHint = ''; }, 6400); }
     // auto-open knack drafts when things are calm
     if (this.knackHold > 0) this.knackHold -= dt;
     // a pad is plugged in but nobody is holding it: say how to drop in
