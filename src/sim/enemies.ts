@@ -479,7 +479,9 @@ function brainGull(w: World, e: Ent, dt: number) {
   } else if (ai.st === AS.Strike) {
     e.anim = 'atk'; e.frame = 2 + (Math.floor(ai.stT * 10) & 1);
     e.z = Math.max(0.7, e.z - dt * 7); go(w, e, def.speed * 2.3, dt);
-    for (const t of w.near(e.x, e.y, 0.7).slice()) { if (t === e || !t.alive || ai.hitIds.includes(t.id) || !w.hostile(e, t) || t.flying) continue; ai.hitIds.push(t.id); w.damage(e, t, { dmg: def.atks[0].dmg * (1 + (ai.lvl - 1) * 0.13), kb: 3, dx: ai.dirX, dy: ai.dirY, kind: 'melee' }); }
+    for (const t of w.near(e.x, e.y, 0.7).slice()) { if (t === e || !t.alive || ai.hitIds.includes(t.id) || !w.hostile(e, t) || t.flying) continue; ai.hitIds.push(t.id); const dealt = w.damage(e, t, { dmg: def.atks[0].dmg * (1 + (ai.lvl - 1) * 0.13), kb: 3, dx: ai.dirX, dy: ai.dirY, kind: 'melee' });
+      // a wreck-gull that lands its dive makes off with a beakful of your brass: bring it down to get it back
+      if (dealt > 0 && t.pl && !carrying && !e.data.stolen && t.pl.char.brass >= 6 && w.story.stage !== 'wake' && w.rng.chance(0.6)) { const n = Math.min(t.pl.char.brass, 6 + Math.floor(t.pl.char.brass * 0.06)); t.pl.char.brass -= n; ai.t2 = 1; e.data.stolen = { s: 'brass', n: Math.round(n * 1.25), item: null, owner: 0 }; w.emit({ t: 'steal', x: e.x, y: e.y, id: e.id }); w.emit({ t: 'toast', s: `A gull has <span class="gold">${n}◈</span> of your brass! Bring it down.`, slot: t.pl.slot }); w.sfx('gull_cry', e.x, e.y, 1); releaseToken(w, e, def); setSt(e, AS.Flee); return; } }
     if (ai.stT > 0.75) { releaseToken(w, e, def); ai.atkCd = 3 + w.rng.next() * 2; setSt(e, AS.Chase); ai.strafe = -ai.strafe; }
   } else setSt(e, AS.Chase);
 }
