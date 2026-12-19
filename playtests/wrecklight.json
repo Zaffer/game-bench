@@ -1,0 +1,26 @@
+{
+  "commit": "824ad633d1d508fa2263f0417117a9b9261648b1",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-19",
+  "progress": "It finished the story in about 27 minutes on the game's clock at level 12, with the ending where the lamp goes to the deep, and it died 5 times: twice to Old Glim, twice to the Captain and once to the Undertow. It then played on to level 14 and 49 minutes: two storm surges, one win in the Ring, three fathoms of the Deeps, a pet bout, a card match (lost 2 bells to 4), fishing, cooking, planting and a wall ballista. It used the game's agent pause mode and its walk and objective commands to get around, and it fought through the step inputs a person has (move, aim, strike, heavy, roll, flask, skills), rolling when an enemy wound up. Menus were worked with real keys in the visible window, and the gear helper chose some of the equipment.",
+  "summary": "Wrecklight is an isometric pixel-art action RPG about a wrecked sailor in a town that lures ships onto the rocks, with a tide that floods the open flats on a timer. Its strong part is how much is here and how well it fits together: four bosses with their own rules that can and did kill me, three leads in any order, a choice about a passing ship that the people and the epilogue remember, and then a card game, fishing, farming, cooking, pets, wall defences, duels and a descending dungeon. It looks excellent on desktop, ultrawide, 4K and a phone held sideways, loads in half a second, and answers a key in about 13 ms. What holds it back is small: it will not play on a phone held upright, a storm surge can be sat out behind the wall, and a few agent commands and menu steps misbehave.",
+  "scores": [
+    ["Pick up and play", 9],
+    ["Combat", 9],
+    ["Calm activities", 9],
+    ["Progression", 8],
+    ["World and story", 9],
+    ["Look", 9],
+    ["Required functions", 9],
+    ["Extras", 9],
+    ["Faults and performance", 8]
+  ],
+  "faults": [
+    "On a phone held upright (390×844) the game shows only \"Turn your device sideways\" and cannot be played at all; it plays only in landscape.",
+    "A storm surge cannot be lost by doing nothing: in surge 2 I stood by the bell for 265 seconds, took 0 damage and gained a level and 140 brass from the wall's kills, while the last wave waited more than 4 minutes for one Hullback that stood at the end of the jetty.",
+    "The agent walk command failed in three places: it stopped 2.2 units short of the smith after 40 seconds, could not path into the Ring from the south, and returned at once beside the Undertow; shop and rack menus also never opened while the game was driven by step, so I had to unpause and use real keys.",
+    "Each fall to the Captain put me at a beacon 120 units away, a run of about 25 seconds plus the wreck again, and one fall cost 108 brass that I could not get back before the next.",
+    "In the forge, Enter on a piece does nothing more; the Temper button is reached only by pressing Down twice, and no hint says so, and with a meal eaten the pet's name wraps under its key in the corner of the screen at 1576×888."
+  ],
+  "untested": "sound, the real install prompt (Chrome reported no install errors), fullscreen in the visible window (it worked in a headless one), a real phone and a real controller (a touch screen and a gamepad were emulated), three or four players at once, online play between two computers (two browsers on one machine joined by code and stayed in step), the Gentle and Harsh seas in play, the bounties, tide ranks, the other two endings, and a rebuild of dist from the source."
+}
