@@ -61,7 +61,7 @@ function genStern(): Zone {
   S(z, 21, 26, 'w_deck,w_deck,w_harp,jelly', 4, 3.2, 'st1'); S(z, 24.5, 30, 'jelly,scuttler,scuttler', 3, 1.5, 'st1b');
   S(z, 20, 13, 'scuttler,scuttler,scuttler,spitter,scuttler', 5, 2.5, 'st2');
   S(z, 7, 13, 'angler,jelly,jelly,jelly', 4, 2.5, 'st3');
-  S(z, 36, 13, 'w_deck,w_brute,w_lamp,w_deck,w_harp', 5, 3.5, 'st4');
+  S(z, 36, 13, 'w_deck,w_brute!,w_lamp,w_deck,w_harp', 5, 3.5, 'st4'); // the gun deck is held by her bosun: an old one that will not be knocked off its swing
   S(z, 34, 28, 'w_harp,w_harp,jelly', 3, 2, 'st5');
   // deck heights: lowest by the breach in the entry hold, highest in the cabin — when the hull lets go, the way out fills first
   for (const [a, b, c, d2, e] of [[3, 23, 11, 31, 2.0], [12, 26, 14, 27, 2.04], [15, 21, 27, 32, 2.1], [20, 17, 22, 20, 2.2], [15, 10, 26, 16, 2.3], [12, 12, 14, 13, 2.2], [3, 8, 11, 18, 2.0], [27, 12, 29, 13, 2.35], [30, 8, 42, 18, 2.4], [36, 5, 38, 7, 2.4], [32, 19, 34, 24, 2.3], [30, 25, 38, 31, 2.2], [43, 12, 45, 13, 2.45], [46, 5, 57, 19, 2.5]]) setE(z, a, b, c, d2, e);
@@ -83,7 +83,7 @@ function genCave(): Zone {
   z.exits.push({ x: 5, y: 39.5, r: 1.6, to: 'overworld', tx: POI.cave[0] + 5.5, ty: POI.cave[1] - 7.4, label: 'Back to the flats' });
   z.exits.push({ x: 31.5, y: 4.6, r: 1.5, to: 'lighthouse', tx: 8, ty: 10.5, label: 'Climb the well-stair', need: 'boss_dead' });
   S(z, 14, 30, 'scuttler,scuttler,urchin', 3, 2, 'cv1'); S(z, 20.5, 30.5, 'angler', 1, 0, 'cv2'); S(z, 24, 21, 'boss:oldglim', 1, 0, 'oldglim');
-  S(z, 12, 13, 'spitter,spitter,scuttler', 3, 2.2, 'cv3'); S(z, 25, 8, 'angler,jelly,jelly', 3, 1.5, 'cv4'); S(z, 36, 21, 'jelly,jelly,eel', 3, 2, 'cv5');
+  S(z, 12, 13, 'spitter,spitter,scuttler', 3, 2.2, 'cv3'); S(z, 25, 8, 'angler!,jelly,jelly', 3, 1.5, 'cv4'); S(z, 36, 21, 'jelly,jelly,eel', 3, 2, 'cv5');
   S(z, 36.5, 22.5, 'obj:chest:chest:chest', 1, 0, 'chest_cave');
   // the cave breathes with the swell: three sumps fill and drain (see Story.update); eels wait in them
   sump(z, 24, 21, 5.6, 0.3); // Old Glim's hall takes a skin of water at the top of the swell
@@ -118,7 +118,7 @@ function genTrench(): Zone {
   z.exits.push({ x: 30, y: 54.5, r: 1.8, to: 'overworld', tx: 232, ty: 133, label: 'Climb back to the flats', need: 'boss_dead' });
   S(z, 30, 11, 'boss:undertow', 1, 0, 'undertow');
   S(z, 21, 26, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotA'); S(z, 39, 26, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotB'); S(z, 30, 31, 'obj:lampspot:lamp_post:lampspot', 1, 0, 'spotC');
-  S(z, 30.5, 49, 'w_deck,w_deck,jelly,jelly', 4, 2.2, 'tr1'); S(z, 30, 43.5, 'w_harp,w_harp,w_deck,angler', 4, 2.2, 'tr2'); S(z, 30, 38, 'w_brute,w_lamp,w_deck,jelly,jelly', 5, 2.4, 'tr3');
+  S(z, 30.5, 49, 'w_deck,w_deck,jelly,jelly', 4, 2.2, 'tr1'); S(z, 30, 43.5, 'w_harp,w_harp,w_deck,angler', 4, 2.2, 'tr2'); S(z, 30, 38, 'w_brute!,w_lamp,w_deck,jelly,jelly', 5, 2.4, 'tr3');
   sealAndDress(z, ['rock_l1', 'rock_l2', 'rock_m1', 'rock_m2', 'stack1'], rng); levelVoid(z);
   for (let i = 0; i < 70; i++) { const x = rng.range(8, 52), y = rng.range(4, 56); if (z.tAt(x, y) !== T.VOID && z.free(x, y, 1.2) && Math.hypot(x - 30, y - 12) > 6 && Math.hypot(x - 30, y - 26) > 9) z.addProp(rng.pick(['vent', 'bones1', 'bones2', 'bloom_pod1', 'bloom_pod2', 'glowcap1', 'divesuit', 'ribs1']), x, y); }
   return z;

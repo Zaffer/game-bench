@@ -88,8 +88,8 @@ Ranked problems → status:
 15. Checkpointing (wake at nearest lit beacon; penalty written at the fall) — FIXED 21:28
 C10 bot stall on the Undertow — FIXED 21:28 (tendril cap, roots wither when the maw sags, bot priorities); seeds 3/7/11 finish in 11–14 min.
 
-## Round 4 — different judge model (opus), snapshot 21:46 build (scratchpad/judge4/REPORT.md) — **67.2 / 100**
-Scores: feel 7, combat 7, AI 6, progression 6, story 7, visuals 7, audio 5 (unheard), co-op 5.5, side 7, platform 8, stability 8. (Harsher scale than rounds 1–3; not directly comparable.)
+## Round 4 — different judge model (opus), snapshot 21:46 build (scratchpad/judge4/REPORT.md) — **65.4 / 100** (first draft 67.2; final lowered platform to 6.5 and stability to 7 for the agent hang below)
+Scores: feel 7, combat 7, AI 6, progression 6, story 7, visuals 7, audio 5 (unheard), co-op 5.5, side 7, platform 6.5, stability 7. (Harsher scale than rounds 1–3; not directly comparable.)
 Ranked problems → status (22:25):
 1. Story consumed too fast (each lead = one dungeon + boss) — PARTLY (flooding escape, swell; no new lead beats yet)
 2. Combat beatable by mashing — FIXED: an enemy knocked off its swing once (or getting up from a stagger) steels itself, the next swing cannot be interrupted
@@ -107,3 +107,4 @@ Ranked problems → status (22:25):
 14. Keyboard cannot hurry the intro — FIXED (any key after 1.2 s)
 15. PvP not found — exists (friendly bout at the Ring for couch players) but undiscoverable → TODO label
 Bugs: API close for card table FIXED; debug.time names FIXED; stale prompt after debug.tp (agent-pause artefact) left; ferry to unlit beacon returns false (by design).
+0. (final report) Documented agent loop hung at the ending: the epilogue (or a level-up modal outside agent mode) held the world while a command was pending, so its timer never ran — FIXED 22:40 (Bot.blockedTick: pending commands tick in real time and dismiss blockers; tools/test/agent_choice.ts, agent_loop.ts).
