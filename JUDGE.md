@@ -286,3 +286,6 @@ Ranked problems → status (05:10):
 11. Surge dead air — left
 12. Cooking gives no sources — the pot screen lists them; left
 Bugs: duel index 5 clamps to the last opponent (documented range is the five ranks); debug.tp with two players reported at the gate (flood at that spot; debug only); losing a Ring bout with a crewmate alive leaves you down to be hauled up (crew rule; left).
+
+## QA round 7 — opus, snapshot 05:41 Dec 19 build (scratchpad/qa7/REPORT.md), 18 tool calls — all seven checks passed, no errors
+Verified from outside: title at 1280×720 and as a two-column grid on a phone; a new voyage with the hired hand (two sailors, the second named Ned); the cairn lights from its marker; Enter twice at the rack does not fall into the shop; Harpoon Gun (four bolts, a heavy spends two, a mid-reload swap restarts the reload); crew bout via `menu('duel', 5)` ends with both standing; co-op prompts stack, weapon classes differ; the bag renders; the documented agent loop finished the story in 37 iterations (151 s). Cosmetic: the hired-hand title label wrapped — FIXED (now "AI crewmate: none/aboard").

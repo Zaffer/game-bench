@@ -15,5 +15,6 @@ console.log('guest sees', JSON.stringify(g1), '| host frozen', h1.cine, h2 === h
 console.log("guest menu before skip:", await B.evaluate("wrecklight.game.ui.menu && wrecklight.game.ui.menu.name"), "host menu:", await A.evaluate("wrecklight.game.ui.menu && wrecklight.game.ui.menu.name")); await B.bringToFront(); for (let i = 0; i < 8; i++) { await B.keyboard.press('KeyE'); await B.waitForTimeout(180); }
 await B.waitForTimeout(900);
 console.log('guest state', JSON.stringify(await B.evaluate('({q: wrecklight.game.ui.sceneQ.length, t: wrecklight.game.ui.sceneT, cineOn: wrecklight.game.ui.cineOn, act: wrecklight.game.ui.sceneActive, held: wrecklight.game.input.kbm.held, locals: wrecklight.game.locals.length})')));
+await B.waitForTimeout(1800); // the host page is in the background here and throttled: give it time to hear the skips
 console.log('after guest skips: host cine', await A.evaluate('wrecklight.game.world.cine > 0'), 'guest cine class', await B.evaluate('document.body.classList.contains("cine")'), 'errors', errors);
 await browser.close(); srv.stop(true);
