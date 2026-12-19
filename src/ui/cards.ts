@@ -268,8 +268,9 @@ export function openCardGame(g: any, l: any, done: () => void): void {
         h('div.tl-ostake', null, (Math.min(o.stake, brass()) ? `STAKE ${Math.min(o.stake, brass())} BRASS` : 'NO STAKE') + (beaten || tl.lost[o.id] ? ` · ${beaten}W ${tl.lost[o.id] | 0}L` : '')),
         h('div.tl-oprize', null, prize.el, h('div', null, beaten ? 'WON' : 'FIRST WIN', h('br'), beaten ? T.CARD[o.reward].name : `+${o.bonus} BRASS`, h('br'), beaten ? '' : '+ THIS CARD')));
     });
+    const born = performance.now();
     const btns = [{ label: 'YOUR DECK', fn: () => showDeck() }, { label: 'HOW TO PLAY', fn: () => showHelp() }, { label: 'LEAVE THE TABLE', fn: () => close() }];
-    const btnEls = btns.map((b, i) => h('div.tl-btn.pe', { onclick: () => { sfx('ui_ok'); b.fn(); }, onmouseenter: () => { row = 1; bcol = i; paint(); } }, b.label));
+    const btnEls = btns.map((b, i) => h('div.tl-btn.pe', { onclick: () => { sfx('ui_ok'); b.fn(); }, onmouseenter: () => { if (performance.now() - born < 300) return; row = 1; bcol = i; paint(); } }, b.label)); // a resting cursor must not steal focus from the table
     const nCre = myDeck().filter((id) => T.CARD[id].tier > 0).length;
     const el = h('div.tl-scr', null,
       h('div.tl-head', null, h('div.tl-title', null, 'TIDELINES'), h('div.tl-idim', null, 'The tavern table. Pick a chair.'), h('div.tl-brass', null, `${brass()} BRASS`)),
