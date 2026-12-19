@@ -546,8 +546,18 @@ export class Story {
     for (const def of ['w_deck', 'w_deck', 'w_harp', 'w_deck', 'w_lamp']) { for (let k = 0; k < 20; k++) { const x = 121 + w.rng.range(-6, 6), y = 27 + w.rng.range(-5, 5); if (w.zone.free(x, y, 0.8) && w.zone.eAt(x, y) > 0.3) { const e = w.spawnEnemy(def, x, y, { lvl, tag: 'petrel' }); e.data.petrel = 1; n++; break; } } }
     if (n) this.note('q_sail', 'The Petrel', 'She struck the Teeth at the top of the tide. Her crew walk the rocks under the Candle now, in the dress the sea gave them.', true);
   }
+  /** The first dusk after the chapter ends shows what the choice bought: under the true light a ship passes with her lamps lit; under the wreckers' light another one strikes. */
+  private epilogueShip() {
+    const w = this.w, f = w.flags; if (!this.complete || f.epi_ship === 2 || (f.ending !== 1 && f.ending !== 2) || w.zone.id !== 'overworld') return;
+    if (!f.epi_ship) { const p = w.phase(); if (p < 0.5 || p > 0.6 || f.surge || w.cine > 0 || this.bossFight()) return; f.epi_ship = 1; f.epi_t0 = w.time; const s = this.sailShip(); if (s) { s.x = s.px = 214; s.y = s.py = 7; this.beat(s, 3); } w.sfx('story_sting'); w.emit({ t: 'banner', s: f.ending === 1 ? 'A SHIP PASSES' : 'ANOTHER SAIL', s2: f.ending === 1 ? 'All her lamps lit. Nobody rows out.' : 'The lamp you carried home is doing its work.' }); return; }
+    const t = w.time - f.epi_t0, s = this.sailShip(); const k = t / 96;
+    if (s) { const [x, y] = f.ending === 1 ? [214 - t * 1.05, 7] : this.sailPos(k, 0); s.x = s.px = x; s.y = s.py = y; s.z = 0.06 * Math.sin(w.time * 1.7); }
+    if (f.ending === 2 && k >= 1) { f.epi_ship = 2; if (s) { this.beat(s, 2.6); w.emit({ t: 'slam', x: s.x, y: s.y, a: 3 }); w.sfx('break_wood', s.x, s.y); this.after(3.2, () => { s.remove = true; }); } w.emit({ t: 'shake', a: 1 }); w.emit({ t: 'banner', s: 'SHE STRIKES', s2: 'Your share will be on the table by morning.' }); }
+    else if (f.ending === 1 && t > 150) { f.epi_ship = 2; if (s) s.remove = true; }
+  }
   private sailUpdate() {
     const w = this.w, f = w.flags; const SAIL_SECS = 104;
+    if (this.complete) { this.epilogueShip(); return; }
     if (f.sail === 3 && f.sail_crew !== 2 && (w.tick % 60) === 2) this.petrelCrew();
     if (!f.sail) {
       const p = w.phase(); if (this.stage !== 'leads' || this.leads() < 1 || w.zone.id !== 'overworld' || f.surge || this.bossFight() || w.cine > 0 || w.timeFrozen || p < 0.44 || p > 0.6) return;
@@ -758,7 +768,7 @@ export class Story {
 
   // ---------------------------------------------------------------- per-tick
   update(dt: number) {
-    if ((this.w.tick % 6) === 2 && (this.w.flags.sail === 1 || this.w.flags.sail_turn || (this.w.tick % 60) === 2)) this.sailUpdate();
+    if ((this.w.tick % 6) === 2 && (this.w.flags.sail === 1 || this.w.flags.sail_turn || this.w.flags.epi_ship === 1 || (this.w.tick % 60) === 2)) this.sailUpdate();
     // finds: hidden while the sea covers them; dig spots glint when someone is near
     if ((this.w.tick % 40) === 13 && this.w.zone.id === 'overworld') { const w = this.w; for (const o of w.ents) { if (o.k !== K.Obj || !o.data?.find) continue; const dry = w.depthAt(o.x, o.y) <= 0.08; o.model = dry ? o.data.fm : ''; if (dry && o.data.use !== 'net' && w.rng.chance(0.4) && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 14)) w.emit({ t: 'glint', x: o.x, y: o.y }); if (dry && o.data.use === 'net' && (w.tick % 320) === 13 && w.players.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < 10)) { w.emit({ t: 'bark', id: o.id, s: w.rng.pick(['peep!', 'peep...', '!']), x: o.x, y: o.y }); w.sfx('gull_cry', o.x, o.y, 0.35); } } }
     // ---- water inside: the Marigold's hold floods once her log is read; the sea-cave breathes with the swell; the Trench fills in the last phase

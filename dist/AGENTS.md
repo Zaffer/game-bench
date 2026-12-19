@@ -8,7 +8,7 @@ WRECKLIGHT is a real-time isometric action RPG. You (an agent) can play it three
 - the console logs `[wrecklight] MAIN STORY COMPLETE — ending N (...)`
 - the screen shows an epilogue ending with **CHAPTER ONE COMPLETE** (element `#chapter-complete`)
 
-After that the game continues in its endgame (the Deeps, storm surges, the Ring, tide ranks). Once the epilogue is dismissed a short morning-after scene plays at the gate, different for each ending (`state().lastScene.id === 'after'`); `state().endingTitle` names the ending and `state().epilogue` keeps its title and lines.
+After that the game continues in its endgame (the Deeps, storm surges, the Ring, tide ranks). Once the epilogue is dismissed a short morning-after scene plays at the gate, different for each ending (`state().lastScene.id === 'after'`); `state().endingTitle` names the ending and `state().epilogue` keeps its title and lines. On the first dusk after the chapter the sea shows what the choice bought: a ship passes with her lamps lit (The True Light) or another one strikes the Teeth (The Wreckers).
 
 ## 0. Loading
 Open `index.html` (any static server). Useful URL flags:
