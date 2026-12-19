@@ -86,9 +86,9 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 .banner .b1 { font-family: "Silk"; font-size: calc(var(--u) * 15); color: var(--gold); letter-spacing: calc(var(--u) * 2); text-shadow: 0 calc(var(--u)) 0 #3a2508, 0 0 calc(var(--u) * 6) #000; }
 .banner .b2 { font-size: calc(var(--u) * 8); color: var(--bone); text-shadow: calc(var(--u)) calc(var(--u)) 0 #000; margin-top: calc(var(--u) * 2); }
 @keyframes bannerIn { 0% { opacity: 0; transform: translateY(calc(var(--u) * 4)); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
-.toasts { position: absolute; right: calc(var(--u) * 4 + var(--sar)); top: 30%; display: flex; flex-direction: column; gap: calc(var(--u)); align-items: flex-end; }
+.toasts { position: absolute; right: calc(var(--u) * 5 + var(--sar)); max-width: 46%; top: 30%; display: flex; flex-direction: column; gap: calc(var(--u)); align-items: flex-end; }
 .toast { background: rgba(8, 12, 22, .82); border-left: calc(var(--u)) solid var(--line); padding: calc(var(--u) * 0.75) calc(var(--u) * 3); font-size: calc(var(--u) * 6.5); animation: toastIn 3.2s forwards; }
-@keyframes toastIn { 0% { opacity: 0; transform: translateX(20%); } 6% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes toastIn { 0% { opacity: 0; transform: translateY(60%); } 6% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 .hintbox { position: absolute; left: 50%; bottom: calc(var(--u) * 34); transform: translateX(-50%); background: rgba(8, 12, 22, .9); border: calc(var(--u)) solid var(--teal); padding: calc(var(--u) * 2) calc(var(--u) * 5); font-size: calc(var(--u) * 7.5); text-align: center; max-width: 86%; animation: hintIn 6s forwards; }
 @keyframes hintIn { 0% { opacity: 0; } 5% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
 .fade { position: absolute; inset: 0; background: #05080f; opacity: 0; transition: opacity .3s; }

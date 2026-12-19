@@ -462,7 +462,20 @@ export function updatePlayer(w: World, e: Ent, dt: number) {
   // velocity → movement
   if (pl.ps !== PS.Washed) {
     e.vx = approach(e.vx, wantVX, accel * dt); e.vy = approach(e.vy, wantVY, accel * dt);
-    if (e.vx !== 0 || e.vy !== 0) w.move(e, e.vx * dt, e.vy * dt);
+    if (e.vx !== 0 || e.vy !== 0) {
+      const bx = e.x, by = e.y; const assist = pl.ps === PS.Free && ml > 0.5; let vx = e.vx, vy = e.vy;
+      // corner assist: pushing into the pocket of a hull or the corner of a rock goes nowhere, so after a moment slip along the one side that gives way (a flat wall, where both sides give, is left alone)
+      if (assist && pa.slipT > 0) { pa.slipT -= dt; const c = Math.cos(pa.slipA), s = Math.sin(pa.slipA); vx = e.vx * c - e.vy * s; vy = e.vx * s + e.vy * c; }
+      w.move(e, vx * dt, vy * dt);
+      if (assist) {
+        const want = Math.hypot(e.vx, e.vy) * dt, got = Math.hypot(e.x - bx, e.y - by);
+        if (got < want * 0.25) { pa.stuckT = (pa.stuckT || 0) + dt; pa.slipT = 0; } else pa.stuckT = 0;
+        if (pa.stuckT > 0.14 && want > 0) {
+          const probe = (ang: number) => { const c = Math.cos(ang), s = Math.sin(ang); const px = e.x, py = e.y; w.move(e, (e.vx * c - e.vy * s) * dt, (e.vx * s + e.vy * c) * dt); const d = Math.hypot(e.x - px, e.y - py); e.x = px; e.y = py; return d > want * 0.55; };
+          for (const a of [0.8, 1.35, 1.9]) { const l = probe(a), r = probe(-a); if (l !== r || (l && r && a > 1.6)) { pa.slipA = l && r ? (pa.slipA > 0 ? a : -a) : l ? a : -a; pa.slipT = 0.34; pa.stuckT = 0; break; } if (l && r) break; }
+        }
+      } else { pa.stuckT = 0; pa.slipT = 0; }
+    }
   }
   // couch co-op leash is applied by the presenter via w.leash
   if (w.leash && pl.ps !== PS.Washed) {
