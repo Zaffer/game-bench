@@ -1,0 +1,23 @@
+{
+  "name": "gloamwick",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bake": "bun run tools/bake/main.ts",
+    "build": "bun run tools/build.ts",
+    "dev": "bun run tools/build.ts --dev",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "serve": "bun run tools/serve.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "trystero": "^0.27.0"
+  }
+}
