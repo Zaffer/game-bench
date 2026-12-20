@@ -285,3 +285,208 @@ Known gaps:
 - Portraits and atlas icons untested (stub atlas was empty).
 - Help, co-op, confirm and 4-player HUD not inspected.
 - Portrait phone is a cramped fallback.
+
+## v2:ec7ddfbac0f2903b5355043b3ff96f1117d3cb8f20b719ad94cf9627c6b2c9fb
+
+Journal is written and working in a dev build; tsc is clean on my paths. One harness session at 1280x720 in the sandbox area (screenshots of Leads, Map fit + zoom, Bestiary read), no console errors. `G.world` and `G.story` were both absent in that run, so POIs, waylamps and the pinned-lead bearing are unexercised.
+
+**Files** (all mine, no edits elsewhere)
+- `/home/james/CODE/game-bench-f52-v07/src/ui/journal/index.ts` — `initJournal()`, screen id `'journal'`, CSS injected as `#gwj-style`.
+- `/home/james/CODE/game-bench-f52-v07/src/ui/journal/map.ts`
+- `/home/james/CODE/game-bench-f52-v07/src/ui/coophud.ts` — `initCoopHud()`, called from `initJournal`.
+- `/home/james/CODE/game-bench-f52-v07/tests/scratch/journal/shot.ts`
+
+**API: `G.journal`**
+- `registerTab({id, title, order?, screen?, render?(el, ctx), onAction?(a), visible?()})` — `ctx` is `{nav, close, refresh, setHints}`. A tab with `screen` is hidden until that screen is registered.
+- `open(tabId?)`, `bestiary()` (id → kills), `readLore(id)`.
+- Built-in tabs and orders: `leads` 0, `map` 10, `bestiary` 40, `lore` 50, `party` 80; default 60.
+- Save section `'journal'`: kills, lore read, discovered POIs.
+
+**Behaviour to know**
+- Leads falls back to the exported `storyApi` when `G.story` is unset.
+- Bestiary counts from `hit`/`kill` events; `boss_x` maps to `x`.
+- Lore is marked read on `objectUse` of `type: 'lore'` (`textId`).
+- The map uses `G.world.explored/pois/lamps/poi` when present.
+
+**Gaps**
+- Without `G.world.explored()`, the map uses its own reveal bitmap (11-tile radius), which is not saved.
+- No hold-Pause drop-out: players 2-4 leave from the Party tab instead. The join toast chains the sim's `onJoinRequest`.
+- No off-screen player arrows, System tab, or book open animation.
+- Pack/Lantern/Cards tabs must be registered by their owners.
+
+## v2:c0da2fb534a1f9f7ea07ccb396bc9d4a36724dd013f1da723268f30550cc2a11
+
+Pip is written in `/home/james/CODE/game-bench-f52-v07/src/pets/index.ts`; tsc is clean on my paths and the headless test passes 13/13 (`bun --define __DEV__=false tests/scratch/pets/logic.ts`). Not run in a browser, no screenshot.
+
+**What exists**
+- One entity (kind `pet`, def/tag/sprite `pip`, team 0): springy follow of the first standing player, never blocks or is targeted; perches on lit lamps or the lantern when idle.
+- Reactions: happy on `lampLit`/`kindle`, sad at <30% HP, `!` hint toward hidden lurkers and unseen stalkers (respects `settings.hints`).
+- PetCmd tap = fetch: kindles the nearest unlit lamp_post/brazier/campfire/candles via `setLit`, or carries a pickup home. Waylamps excluded; needs line of sight.
+- PetCmd hold (0.32 s) = dazzle: status `dazzled`; fearsLight mobs also stagger and flee. 12 s cooldown.
+- Bond 0–5 (`BOND_STEPS` 1/3/5/8/12), one treat per rest. Tricks: fetch range, 8 s cooldown, heal-moth on perfect dodge, area dazzle, hint range/glow.
+- Save section `pets`; flag `pip_bond`.
+
+**Exports**
+- `initPets`, `G.pets` (`entity, bond, xp, addBond, feed, emote, command, mode, cooldown, tricks`), `DAZZLE_STATUS`, `BOND_STEPS`.
+- Events `pipBond`, `pipFetch`, `pipDazzle`, `pipHint`.
+- Story hooks `feed_pip` and `pip` ({do: bond|scarf|shrine|point}); interaction kind `pip` runs `talk_pip`.
+
+**Integrator must wire**
+- The story `emote` hook should call `G.pets.emote(kind)` when `who === 'pip'`.
+- `G.progress` is probed for `count|has|itemCount` and `take|remove|consume|removeItem`; without it treats are free.
+- `initPets` wraps `G.sim.step`.
+- Any NPC entity `pip`/`pet_pip` is removed as a duplicate.
+
+**Gaps**
+- `pet_pip` alias covers anims only.
+- `icon/pip` and `icon/st_dazzled` are guessed.
+- No HUD cooldown widget.
+- Lurker detection assumes anim `hidden` or `mem.hidden`.
+
+No edits outside `src/pets` and `tests/scratch/pets`.
+
+## v2:61f08c9cf993cfdb1e797c023e7658dc718c6db7219cb8db93fd5d9fdbfaae51
+
+World runtime is in: New Game starts in `vale` at arrival `start` (182.5,168.5), with chapel and beacon loaded. tsc is clean on my paths; headless dev run had no errors, 0.010 ms/step, and both screenshots (Tallow Road, village) read fine.
+
+**Files:** `src/world/runtime.ts` (`initWorld`, type `WorldRt`), `src/ui/waylamp.ts` (screens `waylamp`, `waylamp_travel`). No edits outside my paths; I wrap `G.sim.step` for the per-step tick.
+
+**API:** full `WorldApi`, plus via `G.world as WorldRt`: `enterUndertow(depth, seed)`, `undertow`, `onUndertowExit`, `objects(type?, area?)`, `wakeGroup`, `rest`, `fastTravel`, `waitUntil`, `respawnZones`, `hostilesLeft`, `arrival`. `object(id)` also resolves gateId, triggerId, markerId and bossId.
+
+**Events:** `trigger`, `objectUse` (every used object), `regionChange`, `areaLoaded`, `pipHint`. Save section `world`.
+
+**Integrator must wire:**
+- Bosses stay unspawned until `setObjectActive(id, true)`; this needs `boss_<bossId>` defs (stub today, so untested). Undertow wardens auto-wake at 9 tiles.
+- Lore and signs show their own text; story should not repeat it.
+- Kindle calls `G.progress.openKindle()` or screen `kindle`; first kindle calls `G.progress.grantKindling(1)`.
+
+**Gaps:**
+- Critters other than `mothling_wild` are skipped (no sprites).
+- Chest, lever, gate, lore and shrine use fallback frames.
+- Chest loot is the sim's wax only.
+- Zone timers and broken barrels are not saved.
+- A save made in the Undertow resumes at the last lamp.
+- Day length is still 12 minutes.
+- Untested in play: waylamp screen, save reload, levers, caches.
+
+## v2:2a1299292dace5219c8d7cad3f7d7e7a074bdd5540ba82250508726d5e7c2639
+
+CALM module written: `src/calm/{index,fishing,cooking}.ts`. tsc clean on my paths; `bun tests/scratch/calm/logic.ts` passes 770 checks. One in-game smoke run (`tests/scratch/calm/boot.ts`, dev build): fishing reached the wait phase, a dish applied its buff, a lamp paid out, no page errors. The reel minigame, pot dialog and journal tab were not driven in-game.
+
+**What exists**
+- **Lamp rounds:** at dusk 3–5 neighbouring vale `lamp_post`s gutter. Relighting pays 6 wax each, +14 on completion. Flag `calm:bright` (0–100).
+- **Fishing:** spots `fish:mill_pond`, `fish:marsh_edge`, `fish:beach`; starts from `objectUse` `fishing_spot` or my own prompt. Hold/release cast → wait → bite → tension reel.
+- **Cooking:** lit campfires prompt "Cook" (I override the sim's `campfire` interaction; Snuff is in the pot menu), plus `objectUse` `cooking_pot`. 9 dishes; statuses `meal_glow|stout|swift|keen`.
+
+**API:** `G.calm` = `brightness, round, postRound, spots, startFishing, isFishing, openPot, cook, count, give, fishLog, price`. Events `fishCaught`, `dishCooked`, `lampRound`. Save section `calm`. No edits outside `src/calm`.
+
+**Integrator must wire**
+- Item ids for `src/content/items.ts`: `pond_roach, mill_carp, tallow_eel, mud_loach, salt_pike, sea_bream, strand_crab, wrecker_cod, lamp_fish, saltwort, drowned_locket`.
+- Items use `G.inv` or `G.progress` `give/take/count(player,id,n)`; otherwise a private stash.
+- Selling to Sabine: `G.calm.price(id)`.
+- Journal tab "Calm" registers once `G.journal.registerTab` exists.
+
+**Gaps**
+- All fish share `icon/fish`.
+- Marsh and beach spots have no prop, only ripples and a prompt.
+- Dishes are eaten on the spot.
+- Locket only sets `calm:locket`.
+- Meter is inline-styled DOM.
+
+## v2:ac843ab438f6d1c8b5ae05be49a8fc40dc999f328d4e03eea3b0fe8cce3f1ba9
+
+Items/progression is written and working: tsc is clean on my paths, and one headless dev-build run confirmed the give/equip/kindle/buy/sell/use maths, a Ward cast, and no page errors. I read the pack and kindle screenshots; lantern and shop were opened but not viewed.
+
+**Files:** `src/content/items.ts`, `src/progress/index.ts`, `src/progress/screens.ts`; check script `tests/scratch/items/screens.ts`. No edits outside my paths.
+
+**API** — `G.progress` (alias `G.inv`, which the story runner calls): `give/take/count/has/equip/setLens/setQuick/cycleQuick/use/recalc/sync`, `kindle/grantKindling/cost`, `derive/loadout`, `rollChest/rollDrops`, `buy/sell/shops`, `openPack/openLantern/openKindle/openShop`, `bestiary`, `tick`. Save section is `progress`.
+
+**Ids**
+- Screens: `pack`, `lantern`, `kindle`, `shop` (arg `{shop, slot}`).
+- Shops: `chandlery`, `inn`, `hunt`, `grove`, `kiln`.
+- New arts: `ward`, `wickstep`, `requiem`.
+- New weapons: `bow_harthorn`, `hammer_kiln`, `choir_blade`, `slagbreaker`, `keepers_staff`, `moth_needles`.
+- Every story item id is defined.
+
+**Integrator must wire**
+- Story hook `open_shop` → `G.progress.openShop(shop)`.
+- Journal/pause entry → `G.progress.openPack()`.
+- Boss rewards rely on the `bossDead {bossId}` event.
+- The kindle screen opens itself on `rest` only if no other screen is open.
+
+**Gaps**
+- Stash is shared, so co-op players can equip the same owned item.
+- No ItemNext cycling in play (quick item is set in the pack).
+- Loot "popup" is a toast.
+- Cut: Bellcall/Mothswarm/Tether/Snuff, oils, Hob upgrades (whetstone and dew vial replace them).
+- Sim status icons use `icon/st_*`, but the atlas has `icon/<id>`.
+
+## v2:7eda413afcc10188df94c764f93c1baab739453d7896835833c1f386acf56469
+
+Bosses module written and passing its headless test (`bun tests/scratch/bosses/logic.ts`: ALL OK; tsc clean on `src/bosses/**`). Not run in a browser, so anims, telegraph visuals and the boss bar are unseen.
+
+**What exists** (`/home/james/CODE/game-bench-f52-v07/src/bosses/` — `index.ts`, `core.ts`, `kits.ts`, `deps.ts`)
+- Mob defs + brains: `boss_choirmaster`, `boss_glimmerhart`, `boss_brannoch`, `boss_hollow_maw`, `boss_maren`, `boss_undertow`; bare aliases `glimmerhart`, `hollow_maw` for the vale's def strings.
+- `G.bosses`: `spawn(bossId,x?,y?,{dormant,warden,depth,id,force})`, `start(idOrEntity,{banner?})`, `entity`, `active`, `isDead`, `hartCalm`, `setDormant`, `makeWarden`, `reset`. Also exported: `startBoss`, `spawnBoss`, `hartCalm`.
+- Events: `bossStart` (emitting it for an unstarted boss wakes it), new `bossPhase {bossId,phase,entity}`, `bossDead {bossId,def}` plus `yielded`, `warden`, `entity`.
+- Flags: `boss:<id>` = `dead` | `yielded` (Brannoch, 5% hp) | `kneel` (Maren). Both stay alive, neutral and posed.
+- Non-dormant bosses auto-start on proximity + line of sight, or when struck. Wipe and area change reset the fight.
+
+**Integrator must wire**
+- World runtime: spawn `boss` objects with `G.bosses.spawn(...)`, or `G.sim.spawn('boss_<id>')` then `setDormant` / `makeWarden`.
+- Braziers must be sim `brazier` props with ids `chapel_brazier_1..4` / `beacon_brazier_1..4`; barrels breakable props with ids `hollow_barrel_1..4` (I explode them on `kill`).
+- Story `spawn_boss` → `G.bosses.start(id, {banner:false})`, then listen for `bossDead`.
+- Undertow allies read flags `ally_odile`, `ally_marta`, `ally_hart`, `flame=='ember'`.
+
+**Gaps**
+- I wrap `G.sim.step` for the per-step tick.
+- No `area.fog` writes; Gloam is a damage shroud instead.
+- Oil pools are drawn as repeating dark telegraph circles.
+- Brannoch and Maren are `TEAM_RIVAL` (FOLK cannot be hit).
+- Maw summons husks.
+
+## v2:27cb9d27079c9f9d9309373d2babee082f95ef7fa1826a23a8f47138a297b803
+
+Story runtime is written and passes its headless check; it has not been run in the real game (no browser session, credits screen and fade veil never rendered).
+
+**Verified:** tsc clean on my paths; dev build bundles; `bun tests/scratch/storyrt/full.ts` plays opening → two or three leads → finale for all three endings (including one kiln-siege fail and retry) and asserts `story.completed`/ending, flags `ending` and `endgame=1`, the banner, and the return to vale.
+
+**Files:** `src/story/runtime/{index,rt,hooks,siege}.ts`, `src/ui/credits.ts` (`showCredits`, screen `credits`). No edits outside my paths.
+
+**Exports:** `initStoryRuntime`, `tickStory(dt)`, `play`, `idle`, `RT`, `refreshObjective`, `buildBarricade`, `activeEncounter`, `bossPending`.
+
+**Events emitted:** `storyBoss {bossId,def,then,entity}`, `storyBossReveal`, `siegeStart`/`siegeEnd`, `barricadeBuilt`, `worldChange {id}`, `npcMoved`, `storyOpen {what,…}`, `storyItem`, `pipCmd`, `emote`, `storyAllies`, `allyAct`, `unlock`, `chapterComplete`.
+
+**Flags set:** `npc_at:<id>`, `gate:<id>`, `unlock:<what>`, `world:<id>`, `beat:<script>`, `boss_dead:<id>`, `siege_active`, `item:<id>` (inventory fallback), `gloam_cap`, `gloam_floor`, `danger_bonus:<region>`, `choir`.
+
+**Integrator must wire:**
+- World emits `trigger {id}`, `objectUse {obj}`, `bossDead {bossId}`.
+- Tick runs off a 100 ms `setInterval` reading `G.time.now`.
+- Siege mobs get `opts.objective` and `mob.mem.objX/objY`; AI should honour them.
+- World/env should honour `gate:*`, `gloam_cap`, `danger_bonus:*`.
+- Inventory needs `count`/`give`/`take` on `G.progress` or `G.inv`.
+
+**Gaps:** no Pip entity, tutorial hints beyond script toasts, Second Vigil, or camera pan; barricades use palisade frames and are not saved.
+
+## v2:097bc2b908282691a2abb08122bd5bbc05b5806e6b85a739c4c5d2e2ec94eb61
+
+AI module is written and passes its headless test (`bun tests/scratch/ai/logic.ts`: ALL OK); tsc is clean on my paths. Not run in the real game — no screenshots, so anim names are unverified against the atlas.
+
+**What exists**
+- `src/content/mobs.ts`: defs for the 11 roster ids (`MOB_DEFS`, `MOB_IDS`, `MOB_TIER`, `registerMobs()`), projectile `husk_pick`, status `petrified`.
+- `src/ai/core.ts`: stage manager (8 slots, grid cap 12, attack cap 10, 0.4 s between grants), senses with `?`/`!` emotes, lantern/shutter awareness, leash + give-up, cached BFS flow fields, stuck recovery.
+- `src/ai/brains.ts`: one brain per mob, brain id = mob id.
+- `src/ai/index.ts`: `initAI()` (boot already calls it), `makeElite`.
+
+**API**: `G.ai = { noise, setObjective, makeElite, attackLoad, mobIds, tier, gridCap, attackCap, stats }`; elite mods `kindled | veiled | bulwark | splitting`. New event `noise {x,y,r,kind}`.
+
+**Edit outside my paths**: `src/sim/mob.ts` — optional `Brain.anim?(e, moving)`, used in the idle/run `setAnim` line (needed for stone/hidden/guard/snuff/grab/block).
+
+**Integrator**
+- Snuffers call the sim's `setLit` on lit non-waylamp props directly, not `G.world.setLit`.
+- Lurkers never move; spawn them in shallows.
+- Sieges: call `G.ai.setObjective(mob, x, y)`.
+
+**Test numbers**: every mob attacks with telegraphs, no NaN; max concurrent attack weight 9; wolves end on opposite sides; tusker self-stuns 2 s on a wall; 80 mobs cost 0.05 ms per sim step.
+
+**Gaps**: no critters; caps not scaled by difficulty; elites not saved; poachers drop wax only; bow "cover" is strafing; husk lamp only emboldens dimlings; no A*.

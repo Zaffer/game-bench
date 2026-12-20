@@ -41,6 +41,8 @@ export interface Brain {
   onAttackEnd?(e: Ent, atk: MobAttackDef, hit: boolean): void;
   onStagger?(e: Ent): void;
   onDeath?(e: Ent): void;
+  /** OPTIONAL (src/ai): override the idle/run anim while not attacking or staggered ('' = default) */
+  anim?(e: Ent, moving: boolean): string;
 }
 const BRAINS: Record<string, Brain> = {};
 export function registerBrain(id: string, b: Brain): void { BRAINS[id] = b; }
@@ -220,7 +222,7 @@ export function updateMob(e: Ent, dt: number): void {
       const want = m.face === m.face ? m.face : moving ? Math.atan2(e.vy, e.vx) : e.facing;
       const turn = (d.turn ?? 9) * dt, da = angDiff(e.facing, want);
       e.facing += da > turn ? turn : da < -turn ? -turn : da;
-      setAnim(e, moving ? 'run' : 'idle');
+      setAnim(e, (b && b.anim && b.anim(e, moving)) || (moving ? 'run' : 'idle'));
       tickAnim(e, dt, moving ? clamp(v / Math.max(0.1, d.speed), 0.5, 1.8) : 1);
     }
   }
