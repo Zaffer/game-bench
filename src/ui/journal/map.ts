@@ -102,6 +102,7 @@ function baseFor(area: Area): HTMLCanvasElement {
   return canvas;
 }
 
+import { markerTo, objectiveMarker, shownObjective, screenWord, paces } from './nav';
 function hex(c: number): string { return '#' + (c & 0xffffff).toString(16).padStart(6, '0'); }
 const BEARINGS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 /** Compass word for a world-space offset, as it reads on screen (north = up). */
@@ -231,10 +232,16 @@ export function createMap(parent: HTMLElement): MapView {
         if (poi && elsewhere) text += ' It is not on this page.';
         else if (poi && me && area) {
           found = poi;
-          const far = Math.hypot(poi.x - me.x, poi.y - me.y);
-          const where = discovered.has(area.id + '|' + poi.id) ? poi.name : (poi.region ? pretty(poi.region) : 'unwalked ground');
-          text += far < 10 ? ` You are standing near it (${where}).` : ` Somewhere to the ${bearing(poi.x - me.x, poi.y - me.y)}: ${where}.`;
+          const m = markerTo(poi.id);
+          const where = discovered.has(area.id + '|' + poi.id) ? poi.name : 'ground you have not walked yet';
+          if (!m || m.dist < 8) text += ` You are standing near it (${poi.name}).`;
+          else text += ` ${where}: ${screenWord(m)} of Wick as you see the world, ${paces(m.dist)} off. The arrow under the sun dial points the way.`;
         }
+      }
+      else {
+        const obj = shownObjective(), m = objectiveMarker(obj);
+        if (obj) text = obj + '.';
+        if (m) { found = pois.find(p => p.id === m.poi) || null; text += m.dist < 8 ? ` You are standing near it (${m.name}).` : ` ${m.name}: ${screenWord(m)} of Wick as you see the world, ${paces(m.dist)} off. The arrow under the sun dial points the way.`; }
       }
     } catch { /* story not ready */ }
     if (pinLine.textContent !== text) pinLine.textContent = text;

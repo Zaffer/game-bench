@@ -372,6 +372,7 @@ class Cluster {
   }
 }
 
+import { objectiveMarker, paces } from './journal/nav';
 export class Hud {
   readonly layer: HTMLElement;
   private readonly corners: HTMLElement[] = [];
@@ -410,7 +411,34 @@ export class Hud {
     this.layer.classList.toggle('gw-hud-touch', this.touch);
   }
 
+  // objective arrow: lives on the objective plate (top-centre), points at the objective's place in screen space
+  private navT = 0; private navEl: HTMLElement | null = null; private navArrow: HTMLElement | null = null; private navDist: HTMLElement | null = null;
+  private navKey = '';
+  private updateNav(dt: number): void {
+    this.navT -= dt; if (this.navT > 0) return; this.navT = 0.15;
+    const plate = document.querySelector('.gw-objective') as HTMLElement | null;
+    if (!plate) return;
+    if (!this.navEl || this.navEl.parentElement !== plate) {
+      this.navEl = el('span', 'gw-nav'); this.navArrow = el('i', 'gw-nav-arrow'); this.navDist = el('span', 'gw-nav-dist');
+      this.navEl.appendChild(this.navArrow); this.navEl.appendChild(this.navDist); plate.appendChild(this.navEl);
+      this.navKey = '';
+    }
+    const txt = plate.querySelector('.gw-objective-text');
+    const m = objectiveMarker((txt && txt.textContent) || '');
+    let key = '';
+    if (m && m.dist >= 6) { const deg = Math.round(m.angle * 180 / Math.PI / 5) * 5; key = deg + '|' + paces(m.dist); }
+    if (key === this.navKey) return;
+    this.navKey = key;
+    this.navEl.style.display = key ? '' : 'none';
+    if (key && m) {
+      this.navArrow!.style.transform = 'rotate(' + key.split('|')[0] + 'deg)';
+      this.navDist!.textContent = paces(m.dist);
+      this.navEl.title = m.name;
+    }
+  }
+
   update(dt: number, show: boolean): void {
+    try { this.updateNav(dt); } catch { /* world not ready */ }
     if (show !== this.visible) { this.visible = show; this.layer.style.display = show ? '' : 'none'; }
     if (!show) return;
     if (this.layoutDirty) this.layout();

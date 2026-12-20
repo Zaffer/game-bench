@@ -28,7 +28,7 @@ export function waylampScreens(): UIScreen[] {
       ];
       list<Row>(ctx.nav, ctx.body, items, (it) => {
         ctx.close();
-        if (it.act === 'rest') w.rest(id);
+        if (it.act === 'rest') { w.rest(id); G.ui.openScreen('waylamp', { lampId: id }); }   // back to the lamp menu, never onward into a spending screen
         else if (it.act === 'kindle') {
           const pr = (G as unknown as { progress?: { openKindle?(): void } }).progress;
           if (pr && pr.openKindle) pr.openKindle(); else G.ui.openScreen('kindle', { lampId: id });

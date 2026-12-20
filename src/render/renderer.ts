@@ -768,7 +768,7 @@ export function createRenderer(): RendererX {
           const left = flip ? sx - (w - ax) : sx - ax, top = sy - ay;
           if (left > vr + 3 || left + w < camSX - 3 || top > vb || top + h < camSY) continue;
           let alpha = 1;
-          if (fl & 4) {
+          if ((fl & 4) || h >= 44) {     // every tall prop (tree canopies) fades off a player standing behind it
             let behind = false;
             for (let k = 0; k < np; k++) {
               if (plD[k] < dFront[i] && plX[k] > left + 2 && plX[k] < left + w - 2 && plY[k] > top + 6 && plY[k] - 26 < top + h - 10) { behind = true; break; }

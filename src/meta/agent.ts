@@ -9,6 +9,7 @@ import {
 } from '../core/types';
 import { initStoryMeta, story } from './story';
 import { savedEnding } from './save';
+import { objectiveMarker } from '../ui/journal/nav';
 
 export const AGENT_API_VERSION = '1.0';
 
@@ -265,7 +266,7 @@ function currentDialog(): AgentObservation | null {
 
 function phaseOf(dialog: AgentObservation | null): string {
   if (!tryGet(() => G.sim.started, false)) return 'title';
-  if (dialog) return 'dialog';
+  if (dialog && !tryGet(() => G.ui.currentScreen(), null)) return 'dialog';   // a screen over a dialogue hides it: that is a menu
   if (tryGet(() => G.ui.currentScreen(), null) || tryGet(() => G.ui.capturing, false)) return 'menu';
   if (tryGet(() => !!G.players[0]?.player?.downed, false)) return 'downed';
   return 'playing';
@@ -342,6 +343,8 @@ export function observe(): AgentObservation {
     out.time = { phase: todName(tod), clock: String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') };
     if (G.area) out.area = G.area.name || G.area.id;
     if (objectiveText) out.objective = objectiveText;
+    const nm = tryGet(() => objectiveMarker(objectiveText), null);
+    out.objectiveMarker = nm ? { name: nm.name, dx: r1(nm.dx), dy: r1(nm.dy), dist: r1(nm.dist), dir: compass(nm.dx, nm.dy) } : null;
 
     const me = lead();
     if (me && G.players) {
@@ -362,11 +365,31 @@ export function observe(): AgentObservation {
     const byDist = (a: Entity, b: Entity) => (a.x - ox) ** 2 + (a.y - oy) ** 2 - ((b.x - ox) ** 2 + (b.y - oy) ** 2);
     foes.sort(byDist); rest.sort(byDist);
     const ents: AgentObservation[] = [];
-    for (let i = 0; i < foes.length && i < 16; i++) ents.push(entityView(foes[i], me, ox, oy));
-    for (let i = 0; i < rest.length && i < 14; i++) ents.push(entityView(rest[i], me, ox, oy));
+    const sight = (e: Entity) => !me || tryGet(() => G.sim.los(me.x, me.y, e.x, e.y), true);
+    const push = (e: Entity) => { const o = entityView(e, me, ox, oy); o.los = sight(e); ents.push(o); };
+    for (let i = 0; i < foes.length && i < 16; i++) push(foes[i]);
+    // the cap keeps the nearest 14 others, then anything a live prompt belongs to and the nearest one of every def
+    const keep = new Set<Entity>(), defs = new Set<string>(), np0 = promptsLive();
+    for (let i = 0; i < rest.length; i++) {
+      const e = rest[i]; let k = i < 14;
+      if (!defs.has(e.kind + ':' + e.def)) { defs.add(e.kind + ':' + e.def); k = true; }
+      if (!k) for (let j = 0; j < np0; j++) if (Math.abs(prompts[j].x - e.x) + Math.abs(prompts[j].y - e.y) < 1.5) { k = true; break; }
+      if (k && keep.size < 30) keep.add(e);
+    }
+    for (let i = 0; i < rest.length; i++) if (keep.has(rest[i])) push(rest[i]);
     out.entities = ents;
-    const more = Math.max(0, foes.length - 16) + Math.max(0, rest.length - 14);
+    const more = Math.max(0, foes.length - 16) + (rest.length - keep.size);
     if (more) out.moreEntities = more;
+    if (me) {
+      const b: AgentObservation = {};
+      for (let i = 0; i < 8; i++) {
+        // COMPASS[i] is a SCREEN direction (N = up the screen); turn it into a world step and probe 0.6 and 1.2 tiles out
+        const a = i * Math.PI / 4, u = Math.cos(a), w = Math.sin(a);
+        let wx = u / 2 + w, wy = w - u / 2; const m = Math.hypot(wx, wy) || 1; wx /= m; wy /= m;
+        b[COMPASS[i]] = !tryGet(() => G.sim.walkable(me.x + wx * 0.6, me.y + wy * 0.6, 0.3) && G.sim.walkable(me.x + wx * 1.2, me.y + wy * 1.2, 0.3), true);
+      }
+      out.blocked = b;
+    }
 
     const tl: AgentObservation[] = [];
     for (let i = 0; i < TELE_MAX; i++) {

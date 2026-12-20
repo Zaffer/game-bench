@@ -163,7 +163,7 @@ function objectiveText(): string {
   if (beacon && pinned.id !== 'beacon' && (G.area?.id === 'beacon' || beacon.stage >= 2 || (pinned.main && pinned.stage <= 0))) pinned = beacon;
   const others = open.filter(l => l.id !== pinned.id && l.id !== 'beacon').length;
   // never force an order: say so while more than one question is open
-  return others > 0 && pinned.main ? `${pinned.objective}  (or follow another lead: ${others} more in the journal)` : pinned.objective;
+  return others > 0 && pinned.main ? `${pinned.objective}  \u00b7 +${others}` : pinned.objective;
 }
 export function refreshObjective(force = false): void {
   const t = objectiveText();
@@ -196,6 +196,12 @@ function idleBark(): void {
 
 // ------------------------------------------------------------------------------------------------ lead-specific watches
 function watchHart(): void {
+  // the poachers' wave is lost with a reload: Brannoch is still owed his duel
+  if (G.area?.id === 'vale' && !busy() && !bossPending() && !activeEncounter() && !flag('boss_due:brannoch') && !flag('boss_dead:brannoch')
+    && testCond({ all: [{ lead: 'oil', at: 'stood' }, { flag: 'lead_oil', lt: 2 }] }) && players().some(p => !p.dead && Math.hypot(p.x - 188, p.y - 45) < 14)) {
+    if (!passiveBoss('glimmerhart')) revealBoss('glimmerhart', true);
+    void play('oil_duel_pre'); return;
+  }
   if (!testCond({ all: [{ lead: 'oil', at: 'glade' }, { flag: 'lead_oil', lt: 2 }, { not: { lead: 'oil', at: 'stood' } }] }) || busy() || bossPending()) return;
   const hart = passiveBoss('glimmerhart');
   if (!hart) {

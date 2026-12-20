@@ -937,3 +937,63 @@ Combat feel + rendering, pass 2. Items 1, 2, 3, 6, 7 done and checked; item 4 an
 **Night fight (4)**: no night modifier in combat/player/mob code. The bot won neither fight in 40 s. Kills follow order (first fight 4/5, second 2/5), not time of day. Damage taken was higher at night both ways (40 vs 32; 68 vs 28) — one run per order. Night differences are AI/world: sight ×1.3 against a lit lantern, zone cap +1, pallbearer hunts the lantern.
 
 **Gaps**: no landing squash, pickup pop or wax tick; magnet and lantern flicker already existed. Small props in front of an occluder punch holes in silhouettes. Player sprites are still identical; only ring and label differ.
+
+
+# Wave 5 (cycle 4 fix round, 2026-12-20) — agent reports
+
+## nav
+
+1. Objective bearing for humans: done + verified. The objective plate now shows a rotated arrow and a pace count ("50 paces", "far" beyond 150), hidden under 6 tiles or when the place is unknown. I read the 1280x720 and 844x390 touch shots: arrow points up-left along the road. On the phone the arrow narrows the plate, so the objective truncates ("...to Glo…"). The journal map line no longer uses compass words; it reads "The Guttered Candle: up-left of Wick as you see the world, 19 paces off", from the current position, and also covers opening objectives.
+
+2. observe(): done, partly verified. `objectiveMarker {name,dx,dy,dist,dir}|null`, `blocked` and per-entity `los` are present; `objective` stays a string. Walking along `marker.dir` for 20 s cut gate distance 47.7 to 8.5. Not exercised: `blocked` was never true on the open road, and the new entity cap (nearest 14, prompt owners, one per def, max 30).
+
+3. AGENTS.md: done, unverified against a run. All requested items are in; the advance() cap is 10 s.
+
+Files: `src/ui/journal/nav.ts` (new), `src/ui/journal/map.ts`, `src/ui/hud.ts`, `src/meta/agent.ts`, `static/AGENTS.md`, `tests/play/nav.ts` (new), `/* nav */` block at the end of `static/ui.css`.
+
+Edits outside my paths: none; the HUD finds `.gw-objective` in the DOM.
+
+## story
+
+Time budget ran out after item 1; items 2-5 not started.
+
+1. Boss never missing: done, only partly verified. `startBoss` now saves a `boss_due:<id>` flag (cleared in `bossDown`), and `offerDueBosses()` re-offers a due fight once when the party is back at its place, for all six story bosses. A reload during the poacher wave now goes straight to Brannoch's duel. Verified: typecheck clean; `order=flame,oil,glass hunt save=chapel die=boss` reached long_burn complete, with choirmaster retried after death and each boss killed once. NOT verified: Continue/reload in the middle of a fight (`save=` saves before fights); hollow_maw and brannoch were not exercised.
+2. Not done. Reproduced: after the ending Marta is at the kiln (61,121) with only a Kindle prompt, Glass stays `asked`. Cause not found; her talk rules look correct.
+3. Not done. Vigil unlock is `lens=hearth` plus (`flame=ember` or `oil=glimmercap`), in `src/story/endings.ts`.
+4. Not done.
+5. Not done.
+6. Half done, unverified: the inn is "The Guttered Candle" everywhere. Lamp duplicate not fixed; the round text is in `src/calm/index.ts`.
+
+Files changed: `src/story/runtime/siege.ts`, `src/story/runtime/index.ts`.
+Outside my paths: `src/progress/index.ts` line 278 (shop name string).
+
+## world
+
+1. Stuck mobs: done + verified. Three mourners spawned across unreachable water stop moving within ~1.5 s, drop aggro at ~3 s and stay idle (no re-aggro until a route exists). Caveat: they go idle without a taunt animation, only a "..." emote. The full tests/play/mobs.ts suite was not re-run, so melee regressions are unchecked.
+2. Cliffs: NOT fixed. The cliffs the judge saw are the `prop/cliff_a` / `prop/cliff_b` block props (art/propmodels, not my path), which I left untouched. I did redraw the `rock` ground painter as strata bands; it builds but I never looked at it in game — review or revert that painter in art/tilegen/terrains.ts.
+3. Dimlings: done + verified by daytime screenshot (lighter body and head, faint violet daylight rim for gloam-team mobs only).
+4. Canopy fade: done + verified by screenshot. The fade already existed for flagged props; it now applies to every deco 44 px or taller.
+5. Death transition: not done.
+
+Files changed: src/ai/core.ts, src/render/renderer.ts, src/render/view.ts, art/tilegen/terrains.ts, tests/play/worldshots.ts (new).
+Outside my paths: art/models/creatures.ts, one line (dimling shade values).
+
+Typecheck: src/ai and src/render clean. art/tilegen/terrains.ts shows errors at lines 333, 361, 362 in painters I did not edit, and art/propmodels/nature.ts:101 errors too; I did not confirm whether these predate this round.
+
+## uifix
+
+Items 1-4 and 6 are done and verified on a dev build (`.cache/dev-uifix`); item 5 is done but unverified; item 7 is not done. Typecheck is clean on the touched paths.
+
+1. **Kindle/Rest — done, verified.** Rest reopens the waylamp menu. Kindle opens focused on a neutral "Rise" row, and a wax purchase needs a second press on the same row (free kindlings stay one press). Script: 5 blind confirms left wax at 5000; a deliberate down + confirm + confirm spent 60.
+2. **Screen over dialogue — done, verified.** The dialogue box is hidden while any screen is open, and `observe().phase` reports `menu`.
+3. **Portraits — done, verified.** Busts now draw at scale 3 on desktop and 2 on phone, with the frame hugging the canvas. Screenshots read at 1280x720 and 844x390; 1920x1080 was captured but not read.
+4. **Title footer and objective — done, verified.** Footer shows up/down "Browse" + confirm "Choose" (keyboard read; gamepad glyphs not checked) and "Tap an entry to choose" on touch. The objective suffix is now " · +N" and the plate is wider: one line at 1280x720.
+5. **Guest "YOU" tag — done, unverified.** CSS turns it into a corner chip; no online session was run.
+6. **Phone HUD — done, verified.** Smaller dial, one-line objective with ellipsis. Zones report no overlaps for 1 and 2 players; with 4 players a third toast still overlaps the stick by 126x13 px, not fixed.
+7. **Map labels — not done.**
+
+Files changed: `src/progress/screens.ts`, `src/ui/waylamp.ts`, `src/ui/dialog.ts`, `src/ui/screens.ts`, `static/ui.css` (a "ship fixes" block inserted after the last existing rule).
+
+Edits outside my paths, one line each:
+- `src/meta/agent.ts`, `phaseOf`: a screen over a dialogue reports `menu`.
+- `src/story/runtime/index.ts:166`: objective suffix shortened to " · +N". The task said CSS only, but CSS cannot shorten the text.

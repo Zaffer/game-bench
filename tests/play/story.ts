@@ -45,12 +45,16 @@ const tpObj = async (id: string, dx = 0, dy = 0) => {
   if (!r) console.log('  !! no object/poi', id); await s.sleep(700); await mash(4000); return r;
 };
 const use = async (npc: string) => {
+  for (let i = 0; i < 4 && await ev<boolean>(`return A.observe().phase!=='playing'`); i++) await mash(8000);   // finish the previous conversation first (menus only close through their own goodbye)
   const r = await ev<any>(`const e=G.world.npc('${npc}'); if(!e) return null; const a=e.area||G.area.id; D.tp(e.x+0.9,e.y+0.3); return {x:e.x,y:e.y,hidden:!!e.hidden}`);
   if (!r) { console.log('  !! npc missing', npc); return; }
   for (let i = 0; i < 4; i++) {   // a long teleport needs a beat before the Talk prompt exists; nobody talks with wolves on them
     await s.sleep(700);
     if (i === 3) console.log('  !! talk failed', npc, JSON.stringify(await ev(`const o=A.observe(); return {prompts:o.prompts, busy:G.story.busy, blocking:G.ui.blocking, phase:o.phase}`))); await ev(`await A.press('Interact',150)`); await s.sleep(400);
-    if (await ev<boolean>(`return A.observe().phase!=='playing'`)) break;
+    const ph = await ev<string>(`return A.observe().phase`);
+    if (process.env.DBG) console.log('   use', npc, i, ph, JSON.stringify(await ev(`const o=A.observe(); const e=G.world.npc('${npc}'); const p=G.players[0]; return {pr:o.prompts, dlg:o.dialog&&{sp:o.dialog.speaker,tx:(o.dialog.text||'').slice(0,60)}, scr:o.screen&&o.screen.id, d:e&&+Math.hypot(p.x-e.x,p.y-e.y).toFixed(1), near:G.area.entities.filter(m=>m.kind==='mob'&&!m.dead&&Math.hypot(m.x-p.x,m.y-p.y)<8).map(m=>m.def)}`)));
+    if (ph === 'dialog') break;
+    if (ph === 'menu') { await ev(`await A.ui.actions(['cancel'])`); await s.sleep(200); }   // a hint plate or banner, not the conversation
     await ev(`const e=G.world.npc('${npc}'); if(e) D.tp(e.x+0.9,e.y+0.3)`);
   }
   await mash(6000);

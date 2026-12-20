@@ -125,6 +125,18 @@ function fieldDir(f: Field, x: number, y: number): boolean {
   DIR.x = tx / l; DIR.y = ty / l;
   return true;
 }
+/** True when (x,y) lies inside the field's window but cannot be walked to its goal. */
+function fieldCut(f: Field, x: number, y: number): boolean {
+  const cx = Math.floor(x) - f.ox, cy = Math.floor(y) - f.oy;
+  if (cx < 1 || cy < 1 || cx >= FW - 1 || cy >= FW - 1) return false;
+  return f.d[cy * FW + cx] < 0;
+}
+/** Can this body walk to the point (straight, or along the cached distance field)? Unknown counts as yes. */
+export function reachable(e: Entity, tx: number, ty: number): boolean {
+  if (clearPath(e.x, e.y, tx, ty, e.radius * 0.9)) return true;
+  const f = fieldFor(Math.floor(tx), Math.floor(ty));
+  return !f || !fieldCut(f, e.x, e.y);
+}
 /** No SOLID_MOVE tile between the two points for a body of radius r (two parallel rays). */
 export function clearPath(x0: number, y0: number, x1: number, y1: number, r = 0.3): boolean {
   const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy);
@@ -140,6 +152,7 @@ export function moveTo(e: Ent, tx: number, ty: number, speed: number, anchor?: E
   if (!(d < 14 && !(m.mem.stk > 0) && clearPath(e.x, e.y, tx, ty, e.radius * 0.9))) {
     const f = anchor ? fieldFor(Math.floor(anchor.x), Math.floor(anchor.y)) : fieldFor(Math.floor(tx), Math.floor(ty));
     if (f && fieldDir(f, e.x, e.y)) { m.moveX = DIR.x * speed; m.moveY = DIR.y * speed; return; }
+    if (f && fieldCut(f, e.x, e.y)) { m.mem.nop = 1; if (m.mem.blk > 0.6) { m.moveX = 0; m.moveY = 0; m.face = Math.atan2(dy, dx); return; } }   // no walkable route at all (water, a chasm): tick() counts it
   }
   m.moveX = (dx / d) * speed; m.moveY = (dy / d) * speed;
 }
@@ -257,7 +270,7 @@ export function isAlpha(e: Ent, t: Entity): boolean {
 export function initMem(e: Ent): void {
   const mem = e.mob!.mem;
   mem.ai = 1; mem.st = 0; mem.ph = 0; mem.t = 0.4 + ((e.id * 7) % 10) * 0.12; mem.sign = (e.id & 1) ? 1 : -1;
-  mem.lost = 0; mem.sus = 0; mem.rt = 0; mem.lx = e.x; mem.ly = e.y; mem.px = e.x; mem.py = e.y; mem.sk = 0; mem.stk = 0; mem.wt = 0;
+  mem.lost = 0; mem.sus = 0; mem.rt = 0; mem.lx = e.x; mem.ly = e.y; mem.px = e.x; mem.py = e.y; mem.sk = 0; mem.stk = 0; mem.wt = 0; mem.blk = 0; mem.unr = 0; mem.nop = 0;
 }
 /** Per-think housekeeping: stuck detection (forces field-following + a sidestep), elite veil. */
 export function tick(e: Ent, dt: number): void {
@@ -266,10 +279,21 @@ export function tick(e: Ent, dt: number): void {
   const moved = Math.hypot(e.x - mem.px, e.y - mem.py), want = Math.hypot(m.moveX, m.moveY);
   mem.px = e.x; mem.py = e.y;
   if (mem.stk > 0) mem.stk -= dt;
-  if (want > 0.3 && moved < m.def.speed * want * dt * 0.2 && e.stagger <= 0) {
+  if (mem.unr > 0) mem.unr -= dt;
+  const stuck = want > 0.3 && moved < m.def.speed * want * dt * 0.2 && e.stagger <= 0;
+  if (stuck) {
     mem.sk += dt;
     if (mem.sk > 0.45) { mem.sk = 0; mem.stk = 1.6; mem.sign = -mem.sign; }
   } else mem.sk = 0;
+  // running in place (or no route at all) adds up; real progress bleeds it off. sense() gives up past 3 s.
+  if (stuck || mem.nop) mem.blk = (mem.blk || 0) + dt * (mem.nop ? 1.5 : 1);
+  else if (mem.blk > 0) mem.blk = Math.max(0, mem.blk - dt * (want > 0.3 ? 1.5 : 0.25));
+  mem.nop = 0;
+  // 1.5 s in: shove sideways along whatever blocks the way (the field-follow above handles real detours)
+  if (stuck && mem.blk > 1.5 && !m.atk) {
+    const a = Math.atan2(m.moveY, m.moveX) + 1.5 * mem.sign, sx = Math.cos(a), sy = Math.sin(a);
+    if (walkable(e.x + sx * 0.9, e.y + sy * 0.9, e.radius)) { m.moveX = sx * 0.8; m.moveY = sy * 0.8; }
+  }
   if (mem.elite === 2) {
     let seen = !!lampLightAt(e.x, e.y) || !!m.atk;
     for (let i = 0; i < G.players.length && !seen; i++) { const p = G.players[i]; if (p.player && p.player.lanternOn && dist(p, e) < 4.2) seen = true; }
@@ -317,6 +341,10 @@ export function sense(e: Ent, dt: number): Ent | null {
     if (mem.st !== 2) { mem.st = 2; mem.lost = 0; mem.ph = 0; emote(e, '!'); alertPack(e, t); }
     if (canSee(e, t, true)) { mem.lost = 0; mem.lx = t.x; mem.ly = t.y; } else mem.lost += dt;
     if (hd > leash && !mem.obj && now - m.lastHitT > 2) { giveUp(e, 4, 7); emote(e, '...', 0xb0b0c0); return null; }
+    if (mem.blk > 3 && !mem.obj && !m.atk && now - m.lastHitT > 1 && Math.hypot(t.x - e.x, t.y - e.y) > 2.5) {
+      // cannot get there: stop running in place, taunt, go home, and ignore them until there is a way across
+      giveUp(e, 4, 6); mem.blk = 0; mem.unr = 8; stop(e); m.face = Math.atan2(t.y - e.y, t.x - e.x); emote(e, '...', 0xb0b0c0); return null;
+    }
     if (mem.lost > 5) { giveUp(e, 3, 3.5); emote(e, '?', 0xd8d8e8); return null; }
     m.alert = Math.max(m.alert, 2);
     if (t.ctl) t.ctl.combatT = Math.min(t.ctl.combatT, 1.2);
@@ -330,7 +358,10 @@ export function sense(e: Ent, dt: number): Ent | null {
     const q = G.players[i] as Ent;
     if (q.dead || q.remove || !q.player || q.player.downed || !hostile(e, q)) continue;
     const d = Math.hypot(q.x - e.x, q.y - e.y);
-    if (d < bd && canSee(e, q, alerted)) { bd = d; p = q; }
+    if (d < bd && canSee(e, q, alerted)) {
+      if (mem.unr > 0 && !reachable(e, q.x, q.y)) { mem.unr = 4; continue; }   // still across the water
+      bd = d; p = q;
+    }
   }
   if (p) {
     if (mem.st !== 1) { mem.st = 1; mem.sus = alerted ? 0.2 : 0.5; emote(e, '?', 0xd8d8e8); }
@@ -373,7 +404,7 @@ export function idle(e: Ent, dt: number): void {
     return;
   }
   if (mem.st === 4) {
-    if (Math.hypot(m.homeX - e.x, m.homeY - e.y) < 1.2) { mem.st = 0; stop(e); return; }
+    if (Math.hypot(m.homeX - e.x, m.homeY - e.y) < 1.2 || mem.blk > 2) { mem.st = 0; mem.blk = 0; stop(e); return; }
     if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.12 * dt);
     moveTo(e, m.homeX, m.homeY, 0.85);
     return;
@@ -394,7 +425,8 @@ export function idle(e: Ent, dt: number): void {
   // wander about the home point; stand and look around most of the time
   mem.wt -= dt;
   const hx = m.homeX - e.x, hy = m.homeY - e.y, hd = Math.hypot(hx, hy);
-  if (hd > 5) { moveTo(e, m.homeX, m.homeY, 0.6); return; }
+  if (hd > 5 && !(mem.blk > 2)) { moveTo(e, m.homeX, m.homeY, 0.6); return; }
+  if (mem.blk > 2) { m.homeX = e.x; m.homeY = e.y; mem.blk = 0; stop(e); }   // home is cut off: settle here
   if (mem.wt <= 0) {
     mem.wt = rnd(1.2, 3.5); stop(e);
     if (G.rng.chance(0.45)) {

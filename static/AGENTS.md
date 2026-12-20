@@ -20,7 +20,7 @@ and no hidden state in the shipped build — the interface only reports what a p
 | `observe()` | JSON of what is on screen now (see below). |
 | `await act(input, ms)` | Hold an input for `ms` of game time, then return `observe()` plus `acted`. Returns early when you are hurt, a new enemy or prompt appears, a dialogue or menu opens, or you go down. |
 | `await press(button, ms)` | Tap one button, then let `ms` pass. |
-| `await advance(ms)` | Let time pass with nothing pressed. |
+| `await advance(ms)` | Let time pass with nothing pressed (at most 10 000 ms per call). |
 | `await ui.actions([...])` | Menu / dialogue presses: `up down left right confirm cancel tabL tabR menu journal alt alt2`. |
 | `ui.state()` | Open screen, focused item, dialogue and overlay text. |
 | `setStepLock(bool)` / `releaseAll()` | Toggle step-lock / let go of everything. |
@@ -35,9 +35,19 @@ and no hidden state in the shipped build — the interface only reports what a p
 
 - `phase`: `title | playing | dialog | menu | downed …` — who has the controls.
 - `objective`: the current suggestion (the story is non-linear: any lead, any order).
+- `objectiveMarker`: `{ name, dx, dy, dist, dir }` toward the place the objective is about, measured from you right now
+  (`dx, dy` in tiles — pass them to `toward`; `dir` is a screen compass word, `N` = up the screen). `null` when the place
+  is unknown or inside another area you have not entered (for a dungeon it points at its door). People see the same thing
+  as an arrow and a pace count on the objective plate.
+- `blocked`: `{ N, NE, E, SE, S, SW, W, NW }` — `true` when you cannot walk about a tile that way (screen directions,
+  the same words as `dir`; `N` is `move:[0,-1]`, `E` is `move:[1,0]`).
 - `players[0]`: hp, stamina, flame (fuel for lantern arts), flasks, wax (currency + experience), position, weapon, arts.
 - `entities[]`: what is visible near you — `kind` (mob / npc / prop / pet), `def`, `dx, dy, dist, dir`, `anim`, `hostile`.
   An enemy whose `anim` is `windup` is about to strike: dodge or block now.
+  `los` is false when a wall stands between you and it (listed because it is on screen, but you cannot hit or reach it
+  in a straight line). The list is capped: the nearest are kept, plus the nearest one of every kind of prop
+  (`moreEntities` counts what was left out). Neutral creatures such as the Glimmerhart are **not** `hostile`: striking
+  one, or approaching it with the lantern shuttered, are story choices, not requirements.
 - `interact[]` (alias `prompts[]`): interaction prompts in reach (text + button, sometimes hold progress). Absent when
   nothing is in reach. Walk around solid props (lore stones, carts, fences) — `toward` moves in a straight line.
 - `dialog`: speaker, text and — once the line has finished writing — `choices` with the cursor `focus`. While
@@ -45,6 +55,26 @@ and no hidden state in the shipped build — the interface only reports what a p
 - `screen`: the open menu, if any. `log`: recent banners and notes. `time`: `{ phase: dawn|day|dusk|night, clock }`.
   Nights are thick with fog: stay near lit lamps, and kindle the ones you pass.
 - `story`: `{ completed, ending }`.
+- `phase: 'menu'` with `screen.id: 'overlay'` is a hint or text plate (no menu behind it): read it with `ui.state()`,
+  then `ui.actions(['cancel'])` dismisses it.
+- `act()` / `advance()` run at most **10 seconds** of game time per call (longer values are capped): loop for long waits.
+
+### How to navigate
+
+1. Read `o = observe()`; if `o.objectiveMarker` is null open the journal (`Journal`) and read the lead, or explore.
+2. Take `d = o.objectiveMarker.dir`. If `o.blocked[d]` is true, try the neighbouring directions (NW -> W or N, ...).
+3. `await act({ move: screenVector(d) }, 400)` — or `{ toward: { dx, dy } }` when nothing is in the way.
+4. Repeat; `dist` should fall. If it does not for a few steps, keep the detour direction longer (walls are long).
+5. When `dist` < 3 look at `interact[]` and `entities[]` (prefer `los: true`) and walk `toward` the one you need.
+6. A new `objective` moves the marker: follow it again. Kindle every waylamp you pass (checkpoint + free kindling).
+
+### The kindle screen (`screen.id: 'kindle'`)
+
+Opens from a kindled waylamp's menu (entry "Kindle"); it can also open by itself when a kindling becomes affordable. Row 0 is
+**Rise** (leave, changes nothing); the rows below are the stats you can grow, each showing `FREE` or the wax cost
+(60 wax at first, about a third more each time). The first kindle of every waylamp grants one free kindling. To spend:
+move `down` to a stat and `confirm` — a free kindling is spent at once, a paid one asks for a second `confirm` on the
+same row. To leave: `confirm` on Rise, or `cancel`.
 
 ## Playing
 

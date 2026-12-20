@@ -327,6 +327,7 @@ export function startBoss(id: string, then: string): void {
   const p = lead();
   const e = ensureBoss(id);
   bosses[id] = { id, then, area: G.area?.id || '', x: e?.x ?? p?.x ?? 0, y: e?.y ?? p?.y ?? 0, e, checkT: now() + 3 };
+  G.setFlag('boss_due:' + id, then);   // survives Continue: see offerDueBosses
   try { X.world?.setSpawningEnabled?.(false); } catch { /* optional */ }
   try { X.bosses?.start?.(id, e); } catch { /* optional */ }
   emit('storyBoss', { bossId: id, def: 'boss_' + id, then, entity: e });
@@ -342,6 +343,7 @@ export function bossDown(id: string): void {
   if (!b) return;
   delete bosses[id];
   G.setFlag('boss_dead:' + id, true);
+  G.setFlag('boss_due:' + id, false);
   if (!bossPending() && !encs.length) { try { X.world?.setSpawningEnabled?.(true); } catch { /* optional */ } }
   void play(b.then);
 }
@@ -352,8 +354,31 @@ export function onKill(target: Entity): void {
     later(1.4, () => bossDown(id));   // bosses' own `bossDead` normally lands first; this is the safety net
   }
 }
+// A fight in progress lives only in memory. After Continue / reload / a reset the story still knows a fight is DUE
+// (saved flags + lead stage): offer it again, once, when the party is back at its place.
+const lt2 = (k: string): boolean => Number(flag(k) || 0) < 2;
+const DUE: { id: string; then: string; area: string; at: string; r: number; due?: () => boolean }[] = [
+  { id: 'choirmaster', then: 'flame_choirmaster_dead', area: 'chapel', at: 'chapel_crypt', r: 9, due: () => !!flag('beat:flame_choirmaster_pre') && lt2('lead_flame') },
+  { id: 'hollow_maw', then: 'glass_maw_dead', area: 'vale', at: 'hollow', r: 10, due: () => !!flag('beat:glass_hollow') && lt2('lead_glass') && !itemCount('sunstone') },
+  { id: 'glimmerhart', then: 'oil_hart_dead', area: 'vale', at: 'hart_glade', r: 14, due: () => !!flag('boss_due:glimmerhart') && lt2('lead_oil') },
+  { id: 'brannoch', then: 'oil_brannoch_down', area: 'vale', at: 'hart_glade', r: 14, due: () => !!flag('boss_due:brannoch') && lt2('lead_oil') },
+  { id: 'maren', then: 'beacon_maren_down', area: 'beacon', at: 'beacon_hearth', r: 14, due: () => !!flag('boss_due:maren') && !flag('ending') },
+  { id: 'undertow', then: 'beacon_undertow_dead', area: 'beacon', at: 'beacon_hearth', r: 16, due: () => !flag('ending') && (!!flag('boss_due:undertow') || !!flag('boss_dead:maren')) },
+];
+function offerDueBosses(): void {
+  if (busy() || encs.length || bossPending()) return;
+  for (const d of DUE) {
+    if (G.area?.id !== d.area || flag('boss_dead:' + d.id) || (d.id === 'undertow' && flag('undertow_down')) || !d.due?.()) continue;
+    const at = BOSS_AT[d.id], pos = place(d.at, d.area) || (at ? { x: at[1], y: at[2] } : null);
+    if (pos && !playerNear(pos.x, pos.y, d.r)) continue;
+    try { G.audio?.music?.('boss'); } catch { /* optional */ }
+    startBoss(d.id, d.then);
+    return;
+  }
+}
 function tickBosses(): void {
   const t = now();
+  offerDueBosses();
   for (const id in bosses) {
     const b = bosses[id];
     if (t < b.checkT || G.area?.id !== b.area) continue;

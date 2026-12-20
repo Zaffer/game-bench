@@ -121,3 +121,23 @@ status icons and dungeon props; UI screen zones (0 overlaps at 4 sizes × 1/2/4 
 852x480 @ 57 fps with a guest-side menu, 24/24 net checks incl. a touch guest; night grade, see-through silhouettes behind
 trees and walls, co-op rings. Integrator fixes: the passive hart no longer auto-starts its boss intro and is restored when
 missing; the scripted walkthrough passes again to `long_burn`.
+
+### Cycle 4 — fix round from the third judge and the playthrough (no fourth judge: usage budget)
+- Navigation: objective plate shows a screen-space arrow + paces to the current objective; journal bearings are computed
+  from where you stand, in screen terms. `observe()` gained `objectiveMarker`, `blocked` (8 directions) and per-entity `los`;
+  AGENTS.md documents them, the overlay/kindle screens and neutral creatures.
+- Story: fights in progress are remembered (`boss_due:<id>`) and offered again after Continue / wipe / leaving; the passive
+  hart returns to its glade; NPC talk now outranks furniture (Odile and Marta lost Interact to the card table, Marta to the
+  kiln lamp — this was also why the third lead could not be started after the ending).
+- Enemies/world: mobs that cannot reach you stop running in place and drop aggro; dimlings lighter with a daylight rim;
+  every tall tree fades when it covers a player.
+- UI: resting returns to the lamp menu and wax purchases need a second press; screens hide the dialogue beneath them;
+  portraits framed at integer scale; one-line objective; title legends per device.
+Verified on the final code: walkthrough to `long_burn` (hunt) incl. the third lead after the ending (siege + Hollow Maw);
+`quiet_tide` live; the stand-with-the-hart branch live (Wren's honeythistle → shuttered lantern → Brannoch duel → finale);
+60 fps locked in all four perf configs; offline boot; production agent-API road test + save/Continue; nav test.
+**Still not verified:** the `vigil` ending in the live game (needs all three leads with the hearth lens — its choice showed
+disabled with two leads, as designed, but the unlocked path was never played); Continue in the middle of a boss fight;
+online co-op across a real internet connection, with a gamepad guest or with 3+ players; anything by ear.
+**Not done from the judge's list:** cliff block props still noisy; no opening letter; no death fade; map labels overlap
+at zoom; Sabine's round can list a lamp twice; wailer lantern-dim scream. Not built at all: farming/base building, PvP, pet battles.

@@ -194,6 +194,7 @@ function kindleScreen() {
     hints: [['confirm', 'Kindle'], ['cancel', 'Rise']] as HintSpec[],
     build(ctx) {
       pickSlot(ctx.arg);
+      let armed = -1;
       const head = statusLine(ctx.body, '');
       const note = para(ctx.body, 'Feed the flame gloamwax and it gives a little back, for good. Choose what grows.');
       note.style.margin = '0 0 .5rem 0';
@@ -215,10 +216,17 @@ function kindleScreen() {
           if (nx.def !== cur.def) ch.push('Harm taken ' + pct(nx.def - cur.def));
           return { label: I.name + '  ' + l.stats[s] + ' \u2192 ' + (l.stats[s] + 1), sub: ch.join('  \u00b7  '), icon: I.icon, right: l.free > 0 ? 'FREE' : cost + ' wax', disabled: !can, hint: 'Not enough wax', desc: I.blurb };
         });
-        lw.setItems(rows);
-        lw.entries.forEach((en, i) => {
+        // Row 0 is a neutral "Rise" and holds the initial focus; spending wax takes two presses on the same row.
+        if (armed >= 0 && rows[armed] && !rows[armed].disabled && l.free <= 0) rows[armed].right = 'Again: spend ' + cost;
+        else armed = -1;
+        lw.setItems([{ label: 'Rise', sub: 'Leave the flame as it is.' } as ListItem].concat(rows));
+        lw.entries.forEach((en, j) => {
+          const i = j - 1;
+          if (i < 0) { en.onPick = () => ctx.close(); return; }
           en.sound = '';
           en.onPick = () => {
+            if (l.free <= 0 && can && armed !== i) { armed = i; sfx('ui_move'); rebuild(); return; }
+            armed = -1;
             if (P.kindle(slot, STATS[i])) { G.ui.toast(STAT_INFO[STATS[i]].name + ' kindled', { icon: STAT_INFO[STATS[i]].icon, kind: 'good' }); rebuild(); }
             else sfx('ui_error');
           };

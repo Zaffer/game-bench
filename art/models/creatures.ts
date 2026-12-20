@@ -82,7 +82,7 @@ export function bakePip(): BakedSet {
 interface DimPose { bob?: number; lean?: number; reach?: number; armZ?: number; stretch?: number; gone?: number; eyes?: number; drift?: number; back?: number }
 function dimParts(p: DimPose): Part[] {
   const bob = p.bob ?? 0, lean = p.lean ?? 0, reach = p.reach ?? 0, st = p.stretch ?? 1, gone = p.gone ?? 0, dr = p.drift ?? 0, back = p.back ?? 0;
-  const body = shade('gloam', -0.2), dark = shade('gloam', -1), lite = shade('gloam', 0.5);
+  const body = shade('gloam', 0.45), dark = shade('gloam', -0.5), lite = shade('gloam', 1.5);   // lifted values: reads on dark ground by day
   const fog: Mat = { ramp: 'gloam', bias: -1.2, outline: false, dither: true };
   const k = 1 - gone * 0.85;
   let core: Part[] = [

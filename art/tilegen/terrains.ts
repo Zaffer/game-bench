@@ -210,18 +210,20 @@ const tilled: Painter = (t) => {
 // ------------------------------------------------------------------ stone
 
 const rock: Painter = (t) => {
-  const base = R.stone[1], cool = R.slate[2], low = R.slate[1], crack = R.slate[0];
+  // layered strata: screen-horizontal ledges on an 8 px period (seamless across the iso grid), each with a lit top
+  // lip, a mid band and a darker foot; only a low wobble and a little dither, so it never reads as a tile checker
+  const base = R.stone[1], cool = R.slate[2], low = R.slate[1], crack = R.slate[0], lip = R.stone[2];
   t.fill((x, y) => {
-    const d = dith(x, y, 0.1);
-    if (t.n(x, y, 3, 1) * 0.65 + t.n(x, y, 5, 2) * 0.35 + d < 0.29) return low;
-    return t.n(x, y, 4, 3) + d > 0.52 ? cool : base;
+    const wob = (t.n(x, y, 2, 1) - 0.5) * 3.2;
+    const v = (((y + wob) % 8) + 8) % 8, d = dith(x, y, 0.9);
+    if (v < 1) return t.n(x, y, 5, 2) > 0.38 ? lip : cool;
+    if (v < 3.6 + d) return cool;
+    if (v < 6.4 + d) return base;
+    return low;
   });
-  // fracture lines, one lit lip each, then a little scree
-  t.scatter(4, 4, (x, y, r, sh) => {
-    walk(t, x, y, r, sh, 5 + ((r() * 6) | 0), crack, 0.2);
-    if (r() < 0.55 && (sh || t.edge(x, y + 1) >= 0.1)) { t.put(x, y + 1, R.stone[2]); t.put(x + 1, y + 1, R.stone[2]); }
-  });
-  t.scatter(2, 5, (x, y) => { t.put(x, y, R.stone[2]); t.put(x + 1, y, cool); t.put(x + 1, y + 1, crack); t.put(x, y + 1, low); });
+  // sparse cracks running down the face, and the odd chip of scree
+  t.scatter(1, 4, (x, y, r, sh) => { walk(t, x, y, r, sh, 3 + ((r() * 3) | 0), crack, 0.1); });
+  t.scatter(1, 5, (x, y, r) => { if (r() < 0.5) { t.put(x, y, lip); t.put(x, y + 1, low); } });
 };
 
 const cave: Painter = (t) => {

@@ -239,6 +239,8 @@ export function createView(): View {
         if (m!.locked || Math.sin(clock * 26) > -0.2) opt.outline = hot;
       } else if (!opt.outline && dark > 0.12) {
         opt.outline = e.team === TEAM_GLOAM ? (dark > 0.6 ? 0x9a7fd6 : 0x5b4690) : (dark > 0.6 ? 0xc98a5a : 0x7a5236);
+      } else if (!opt.outline && e.team === TEAM_GLOAM) {
+        opt.outline = 0x6a559c;     // daylight: a faint violet rim so gloam-things never melt into shade or fog
       }
       if (dark > 0.3 && !wind && e.height > 0.3) {
         // eyes in the dark: two emissive pixels where the head is, so a foe outside the pool is never just a smudge

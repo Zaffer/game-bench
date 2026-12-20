@@ -120,7 +120,8 @@ function titleScreen(): UIScreen {
       wrap.appendChild(menu);
 
       const foot = el('div', 'gw-title-foot');
-      hintBar(foot, [['confirm', 'Choose'], ['up', 'Browse']]);
+      hintBar(foot, [['up', ''], ['down', 'Browse'], ['confirm', 'Choose']]);
+      foot.appendChild(el('span', 'gw-title-tap', 'Tap an entry to choose'));
       foot.appendChild(el('span', 'gw-title-note', 'Chapter One \u00b7 one to four lamplighters'));
       root.appendChild(wrap);
       root.appendChild(foot);
