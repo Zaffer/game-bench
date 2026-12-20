@@ -290,6 +290,11 @@ export function initStoryRuntime(): void {
   // a loaded save: put everyone back where the story left them once the world exists
   on('playerJoin', () => { if (flag('opening')) { reapplyWorld(); refreshObjective(true); } });
   if (typeof window !== 'undefined' && typeof setInterval === 'function') setInterval(pump, 100);
+  // also pump from the sim itself (every 0.1 s of GAME time): under agent step-lock the wall clock barely moves
+  try {
+    const sim = G.sim as unknown as { step(): void; __storyPump?: boolean };
+    if (sim && !sim.__storyPump) { sim.__storyPump = true; const step = sim.step.bind(sim); let n = 0; sim.step = () => { step(); if (++n >= 12) { n = 0; pump(); } }; }
+  } catch { /* headless */ }
   if (G.dev && typeof window !== 'undefined') {
     (window as any).__story = { play, RT, tick: tickStory, bossDown, moveNpc, bark: worldBark, fadeTo, trigger: onTrigger };
   }

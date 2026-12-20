@@ -54,6 +54,10 @@ Fixed from its findings and from scripted playthroughs:
 - lore stone blocked the straight line from spawn to the first waylamp — moved; game now starts late afternoon so the
   "Dusk" opening is true; hero renamed Wick (was colliding with the NPC Wren)
 - duplicate boss spawn after a kill; boss lookup matched the Maren NPC — fixed
+- story engine ran on wall-clock timers, so under agent step-lock scripts and triggers lagged or never fired (the judge's
+  "talking failed" and stuck objective) — now pumped from game time as well; one free kindling per new waylamp (was two)
+- real (no god mode) bot fight vs the Choirmaster: 850 hp, toll / slam / melee telegraphs, naive bot dies at ~55 s and
+  wakes at the last waylamp with its wax dropped — the death loop works; couch co-op join (P2 "Tamsin") verified
 - QA sweep: Play Together copy (local couch co-op only), status icon fallbacks, toasts over open screens, touch close button
 
 Verified by script on the dev build (teleports between beats, real triggers / dialogue / boss deaths): opening → Flame

@@ -20,7 +20,12 @@ export const emit = (name: string, payload: unknown): void => { X.events?.emit?.
 export const on = (name: string, fn: (p: any) => void): void => { X.events?.on?.(name, fn); };
 export const flag = (k: string): number | string | boolean | undefined => G.flags[k];
 export const now = (): number => G.time?.now || 0;
-export const sleep = (s: number): Promise<void> => (RT.fast || s <= 0 ? Promise.resolve() : new Promise(r => setTimeout(r, s * 1000)));
+/** Pause a script: resolves after `s` seconds of real time OR of game time, whichever passes first — so a stepped
+ *  (agent) game, where game time runs far ahead of the wall clock, never leaves a script asleep. */
+export const sleep = (s: number): Promise<void> => (RT.fast || s <= 0 ? Promise.resolve() : new Promise(r => {
+  let done = false; const fin = (): void => { if (!done) { done = true; r(); } };
+  setTimeout(fin, s * 1000); later(s, fin);
+}));
 
 // ---------------------------------------------------------------- script queue (one script at a time, no duplicates)
 let chain: Promise<void> = Promise.resolve();
