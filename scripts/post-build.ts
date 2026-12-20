@@ -1,11 +1,11 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Copy promo screenshots if generated into assets-promo/ so clean builds include them
+// Copy promo cover art & screenshots if generated into assets-promo/ so clean builds include them
 const promoDir = join(process.cwd(), 'assets-promo');
 const distDir = join(process.cwd(), 'dist');
 
-for (const name of ['screen1.jpg', 'screen2.jpg', 'screen3.jpg']) {
+for (const name of ['cover.jpg', 'screen1.jpg', 'screen2.jpg', 'screen3.jpg']) {
   const src = join(promoDir, name);
   if (existsSync(src)) {
     copyFileSync(src, join(distDir, name));

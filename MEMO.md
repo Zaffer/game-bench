@@ -31,7 +31,7 @@ Nice to have features you should only implement if you will do it well, skip if 
 Reference games in order of most inspiration:
 - Diablo II/IV, Path of Exile II
 - The Witcher 3, Elder Scrolls Morrowind
-- Final Fantasy VIII, Zelda Breath of the Wild
+- Final Fantasy VII/VIII, Zelda Breath of the Wild
 - Elden Ring, Lords of the Fallen
 - World of Warcraft, DotA 2
 - Minecraft, Fallout 4
