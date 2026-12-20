@@ -410,6 +410,12 @@ export interface Rng { next(): number; range(a: number, b: number): number; int(
 /** The sim: owns entities, world rules, combat, time of day. */
 export interface Sim {
   init(): void;
+  /** true once a game is running (title screen dismissed) */
+  started: boolean;
+  /** start a fresh game (resets save sections, spawns player 0 in the opening area) */
+  newGame(): void;
+  /** load the save and start; returns false if no valid save */
+  continueGame(): boolean;
   /** advance exactly one fixed step of SIM_DT */
   step(): void;
   spawn(def: string, x: number, y: number, opts?: Record<string, unknown>): Entity;
