@@ -271,8 +271,8 @@ export function applyViewport(root: HTMLElement): boolean {
   viewport.w = w; viewport.h = h; viewport.scale = s;
   viewport.compact = h / s < 640;
   viewport.portrait = h > w * 1.15;
-  // Keep HUD clusters inside a ~2.4:1 centred zone so they are not lost at the edges of a 32:9 panel.
-  viewport.insetX = Math.max(0, Math.round((w - h * 2.4) / 2));
+  // Keep HUD clusters inside a ~2:1 centred zone so they are not lost at the edges of a 21:9 / 32:9 panel.
+  viewport.insetX = Math.max(0, Math.round((w - h * 2) / 2));
   const de = document.documentElement;
   de.style.setProperty('--ui-scale', String(s));
   de.style.fontSize = 16 * s + 'px';

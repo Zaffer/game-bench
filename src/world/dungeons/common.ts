@@ -21,7 +21,7 @@ export const ELEV_SUNK = 6;
 export const ELEV_LOW = 40;
 export const ELEV_FLOOR = 128;
 
-export type ObjSpec = Omit<AreaObject, 'x' | 'y'>;
+export type ObjSpec = { type: string; id?: string; lit?: boolean; [k: string]: unknown };
 export interface DecoSpec {
   /** one frame, or several picked per-tile by a stable hash */
   frame: string | string[];
@@ -305,19 +305,64 @@ export function openSquare(b: AreaBuild, block: Uint8Array, x: number, y: number
   }
   return best;
 }
+/** flood from the entry, also stepping through doors/stairs that lead elsewhere in the SAME area (tx/ty) */
+export function floodDoors(b: AreaBuild, block: Uint8Array): Uint8Array {
+  const seen = flood(b, b.entry, block), w = b.area.w;
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const o of b.objects) {
+      if (o.type !== 'door' || o.to !== b.area.id || typeof o.tx !== 'number' || typeof o.ty !== 'number') continue;
+      if (!touches(b, seen, o.x, o.y) || seen[(o.ty | 0) * w + (o.tx | 0)]) continue;
+      const more = flood(b, { x: o.tx, y: o.ty }, block);
+      for (let i = 0; i < seen.length; i++) if (more[i] && !seen[i]) { seen[i] = 1; grown = true; }
+    }
+  }
+  return seen;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Sketch: paint an ASCII map with rectangles / discs / stamps instead of typing 56 rows by hand.
+// `bun tools/dungeondump.ts` renders every dungeon to tests/out/dungeon_<id>.png for review.
+// ---------------------------------------------------------------------------------------------------------
+export class Sketch {
+  readonly g: string[][];
+  constructor(readonly w: number, readonly h: number, fill = '#') { this.g = Array.from({ length: h }, () => Array<string>(w).fill(fill)); }
+  /** one glyph; out-of-range is ignored */
+  put(x: number, y: number, ch: string): this { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.g[y][x] = ch; return this; }
+  get(x: number, y: number): string { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.g[y][x] : '#'; }
+  /** many cells of one glyph: pts = [x,y, x,y, ...] */
+  dots(ch: string, ...pts: number[]): this { for (let i = 0; i + 1 < pts.length; i += 2) this.put(pts[i], pts[i + 1], ch); return this; }
+  /** filled rectangle, corners inclusive */
+  rect(x0: number, y0: number, x1: number, y1: number, ch: string): this { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.put(x, y, ch); return this; }
+  /** filled disc around tile (cx,cy) */
+  disc(cx: number, cy: number, r: number, ch: string): this {
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) this.put(x, y, ch);
+    return this;
+  }
+  /** L-shaped corridor `wide` tiles thick between two tiles (x first, then y) */
+  hall(x0: number, y0: number, x1: number, y1: number, ch: string, wide = 3): this {
+    const a = -((wide - 1) >> 1), b = wide >> 1;
+    this.rect(Math.min(x0, x1) + a, y0 + a, Math.max(x0, x1) + b, y0 + b, ch);
+    return this.rect(x1 + a, Math.min(y0, y1) + a, x1 + b, Math.max(y0, y1) + b, ch);
+  }
+  /** write a literal row fragment (' ' = leave as is) */
+  text(x: number, y: number, s: string): this { for (let i = 0; i < s.length; i++) if (s[i] !== ' ') this.put(x + i, y, s[i]); return this; }
+  rows(): string[] { return this.g.map(r => r.join('')); }
+}
+
 export interface DungeonReport { ok: boolean; problems: string[]; notes: string[] }
 /** Solvability check shared by tests and the generator: entry -> every lever (gates shut) -> every object (gates open). */
 export function verifyBuild(b: AreaBuild): DungeonReport {
   const problems: string[] = [], notes: string[] = [];
   const shut = blockGrid(b, []), open = blockGrid(b, true);
-  const seenShut = flood(b, b.entry, shut), seenOpen = flood(b, b.entry, open);
+  const seenShut = floodDoors(b, shut), seenOpen = floodDoors(b, open);
   if (shut[(b.entry.y | 0) * b.area.w + (b.entry.x | 0)]) problems.push('entry is blocked');
   // levers must be reachable through gates that earlier levers opened
   const opened: string[] = []; let grown = true, seen = seenShut;
   while (grown) {
     grown = false;
     for (const o of b.objects) if (o.type === 'lever' && !opened.includes(String(o.gateId)) && touches(b, seen, o.x, o.y)) { opened.push(String(o.gateId)); grown = true; }
-    if (grown) seen = flood(b, b.entry, blockGrid(b, opened));
+    if (grown) seen = floodDoors(b, blockGrid(b, opened));
   }
   for (const o of b.objects) {
     if (o.type === 'gate' && !o.open && !opened.includes(String(o.gateId)) && !o.script) problems.push(`gate ${o.gateId} has no reachable lever`);

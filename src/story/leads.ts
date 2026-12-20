@@ -19,8 +19,8 @@ export const DIR = {
   oil_calm: "Shutter your lantern and hold out honeythistle. Let it come to you, or not at all.",
   // --- Lead C: the Glass (Marta)
   glass_road: "North-west up the river road, where the Tallow runs black. My kiln's the only thing smoking.",
-  glass_mine: "Mine mouth's north-west of the kiln, three terraces up. Follow the rails down.",
-  glass_hollow: "The Hollow's at the bottom of the old shaft. Where the miners' lamps stop, keep going.",
+  glass_mine: "Mine mouth's west of the kiln, three terraces up. Follow the cart rails; they know the way.",
+  glass_hollow: "The Hollow's the pit before the mouth, where the rails just stop. Nobody sensible goes near.",
   // --- Finale: the Dark Beacon (Sabine)
   beacon_causeway: "The causeway starts north of the village, past the last lamp post. Then it only goes up.",
   beacon_lamps: "There are waylamps on the moor, all dark. Kindle them as you climb, in case you fall.",
@@ -88,8 +88,8 @@ export const LEADS: LeadDef[] = [
         quote: q('marta', DIR.glass_road) },
       { id: 'siege', objective: 'Keep the kiln burning until dawn', hint: { poi: 'kiln_camp' },
         entry: "The kiln must burn from dusk to dawn, and things come up the old shaft after dark. Lamps, barricades, and a bolt-thrower named Gertrude. Three waves, by Marta's guess." },
-      { id: 'mine', objective: 'Descend the mine to the Hollow', hint: { poi: 'mine_mouth' },
-        entry: "Dawn. The cast has a pale seam through its heart: the sunstone was spent. The last seam lies at the bottom of the mine.",
+      { id: 'mine', objective: 'Follow the rails up to the Hollow', hint: { poi: 'mine_mouth' },
+        entry: "Dawn. The cast has a pale seam through its heart: the sunstone was spent. The last live seam shows at the Hollow, before the mine mouth, where the pickers came from.",
         quote: q('marta', DIR.glass_mine, DIR.glass_hollow) },
       { id: 'return', objective: 'Take the sunstone and the shards to Marta', hint: { poi: 'kiln_camp' },
         entry: "The Hollow is the valley's first grave, where the plague carts were tipped. Nobody carved a name. I have sunstone, warm as a held hand, and shards of the old lens ground the wrong way round." },

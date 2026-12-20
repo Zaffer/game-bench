@@ -36,7 +36,7 @@ export const PLACES: Record<string, Spot & { name: string }> = {
   quarry: { ...at('quarry', 62, 118), name: 'Cinder Quarry' },
   kiln_camp: { ...at('kiln_camp', 60, 120), name: 'Kiln Camp' },
   mine_mouth: { ...at('mine_mouth', 38, 114), name: 'Mine Mouth' },
-  hollow: { ...at('hollow', 32, 50, 'mine'), name: 'The Hollow' },
+  hollow: { ...at('hollow', 38, 114), name: 'The Hollow' },
   causeway: { ...at('causeway', 120, 100), name: "Keeper's Causeway" },
   keepers_rise: { ...at('keepers_rise', 104, 64), name: "Keeper's Rise" },
   beacon_tower: { ...at('beacon_tower', 90, 30), name: 'The Beacon' },
@@ -134,6 +134,7 @@ export const SPEAKERS: Record<string, { name: string; portrait?: string }> = {
   poacher: { name: 'Poacher' },
   choir: { name: 'The Choir' },
   plaque: { name: 'Plaque' },
+  pip: { name: 'Pip', portrait: 'portrait/pip' },
 };
 
 /** Where Maren is found after the finale, by `maren_fate`. 'tide' = she is not found. */

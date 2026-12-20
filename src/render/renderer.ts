@@ -250,7 +250,13 @@ export function createRenderer(): RendererX {
   }
 
   function measureDevice(): void {
-    if (observedW > 0 && observedH > 0) { devW = observedW; devH = observedH; }
+    if (observedW > 0 && observedH > 0) {
+      devW = observedW; devH = observedH;
+      // device-pixel-content-box only ever differs from css*dpr by rounding; a bigger gap means the box ignored the
+      // (emulated / zoomed) pixel ratio, so trust css*dpr instead
+      const dpr = window.devicePixelRatio || 1, ew = Math.round(cssW * dpr), eh = Math.round(cssH * dpr);
+      if (Math.abs(ew - devW) > 2 || Math.abs(eh - devH) > 2) { devW = Math.max(1, ew); devH = Math.max(1, eh); }
+    }
     else {
       const r = canvas.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;

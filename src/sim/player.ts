@@ -350,7 +350,7 @@ export function updatePlayer(e: Ent, wdt: number): void {
     c.buf = pr & Btn.Dodge ? Btn.Dodge : pr & Btn.Art1 ? Btn.Art1 : pr & Btn.Art2 ? Btn.Art2 : pr & Btn.Art3 ? Btn.Art3
       : pr & Btn.Heavy ? Btn.Heavy : pr & Btn.Attack ? Btn.Attack : Btn.Flask;
     c.bufT = BUFFER;
-  } else if (c.bufT > 0) { c.bufT -= SIM_DT; if (c.bufT <= 0) c.buf = 0; }
+  } else if (c.bufT > 0 && e.freeze <= 0) { c.bufT -= SIM_DT; if (c.bufT <= 0) c.buf = 0; }   // the buffer does not run down during hit-stop
 
   e.age += dt;
   if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 9);

@@ -76,7 +76,7 @@ export function poseSeq<P extends object>(base: P, keys: Partial<P>[]): (i: numb
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Blend two poses field by field (numbers and number arrays); other fields come from `b` when t >= 0.5. */
 export function mixPose<P extends object>(a: P, b: P, t: number): P {
-  const out: Record<string, unknown> = { ...(t < 0.5 ? a : b) };
+  const out = { ...(t < 0.5 ? a : b) } as Record<string, unknown>;
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const x = (a as Record<string, unknown>)[k], y = (b as Record<string, unknown>)[k];
     if (typeof x === 'number' && typeof y === 'number') out[k] = lerp(x, y, t);

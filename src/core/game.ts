@@ -48,7 +48,7 @@ export const G = {
   atlas: null as any,
   input: null as any, renderer: null as any, fx: null as any, view: null as any, audio: null as any, ui: null as any, sim: null as any, save: null as any,
   dev: typeof __DEV__ !== 'undefined' ? __DEV__ : false,
-} as Game;
+} as unknown as Game;
 
 export function clamp(v: number, a: number, b: number): number { return v < a ? a : v > b ? b : v; }
 export function lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }
