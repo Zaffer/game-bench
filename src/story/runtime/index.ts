@@ -22,6 +22,7 @@ const BEATS: Beat[] = [
   { script: 'opening_waylamp', trig: ['intro_fog'], at: 'road_waylamp', r: 5, if: { flag: 'opening', lt: 2 } },
   { script: 'opening_cart', at: 'oil_cart', r: 5, if: { flag: 'opening', lt: 2 } },
   { script: 'opening_gate', trig: ['village_gate'], at: 'village_gate', r: 4.5, if: { not: { flag: 'met_sabine' } } },
+  { script: 'opening_gate', at: 'inn', r: 8, if: { not: { flag: 'met_sabine' } } },   // came in by another gate
   { script: 'hearth_scene', at: 'inn', r: 3, if: { all: [{ flag: 'met_sabine' }, lt3] } },
   { script: 'fallow_rise_arrive', at: 'fallow_rise', r: 6, if: { all: [{ lead: 'fallow_rise', at: 'deed' }, { not: { lead: 'fallow_rise', at: 'arrived' } }] } },
   { script: 'oil_spoor', trig: ['thorn_gate'], at: 'thornwood_lamp_1', r: 4, if: { all: [{ lead: 'oil', at: 'thornwood' }, { flag: 'lead_oil', lt: 2 }] } },
@@ -81,9 +82,19 @@ function proximityBeats(): void {
 
 // ------------------------------------------------------------------------------------------------ talk / use
 let lastTalk = -9;
+const VILLAGER_LINES = ["Mind the fog past the last lamp. It minds you.", "Forty-one of us left. I count every morning.", "If the lamps go, we go. Simple as bread.", "I heard my mother in the Gloam last night. I didn't answer.", "Pretty moth. Keep it out of the chandler's wax."];
 function talk(npcId: string, entity?: Entity | null, player?: Entity | null): void {
-  if (!NPC_BY_ID[npcId] || busy() || now() - lastTalk < 0.25) return;
+  if (busy() || now() - lastTalk < 0.25) return;
   lastTalk = now();
+  if (!NPC_BY_ID[npcId]) {   // unnamed villagers never answer with silence
+    const L = VILLAGER_LINES; void G.ui.dialog({ speaker: 'Villager', text: L[Math.floor((now() * 7 + (entity?.id || 0)) % L.length)] });
+    return;
+  }
+  if (((flag('opening') as number) || 0) < 3 && npcId !== 'sabine' && npcId !== 'pip') {   // before the hearth scene everyone points you at it
+    if (entity && player) entity.facing = Math.atan2(player.y - entity.y, player.x - entity.x);
+    void G.ui.dialog({ speaker: NPC_BY_ID[npcId].short || NPC_BY_ID[npcId].name, text: flag('met_sabine') ? "The Guild's Wick. Sabine's holding the hearth for you at the Guttered Candle." : "You'll be the Guild's Wick. Elder Sabine wants you first: the inn with the lit windows." });
+    return;
+  }
   const script = storyApi.npcScriptFor(npcId);
   if (!script) return;
   if (entity && player) { entity.facing = Math.atan2(player.y - entity.y, player.x - entity.x); if (entity.sprite) entity.anim = 'talk'; }

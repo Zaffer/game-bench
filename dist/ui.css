@@ -583,3 +583,5 @@
   .gw-logo>span,.gw-panel,.gw-dialog-in,.gw-banner-on,.gw-toast{animation-duration:.01s}
   .gw-logo-halo,.gw-coop-lamp,.gw-banner-sweep{animation:none}
 }
+.gw-has-screen:not(.gw-at-title) .gw-toasts{top:auto;bottom:calc(var(--sa-b,0px) + .5rem);right:50%;transform:translateX(50%);align-items:center;pointer-events:none}
+.gw-dev-touch .gw-panel-close .gw-key{display:none}

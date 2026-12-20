@@ -330,8 +330,8 @@ function coopInfoScreen(): UIScreen {
       const hero = el('div', 'gw-coop-hero');
       for (let i = 0; i < 4; i++) { const l = el('i', 'gw-coop-lamp gw-coop-lamp-' + i); hero.appendChild(l); }
       body.appendChild(hero);
-      para(body, 'Press any button on another controller to join in at any time.', 'gw-lead');
-      para(body, 'Up to four lamplighters share one screen. Each carries their own lantern and belt; the party shares the road.');
+      para(body, 'Couch co-op for two to four. Once the game is under way, press any button on another controller, or a key on a second keyboard layout, to join in.', 'gw-lead');
+      para(body, 'Everyone shares this one screen: there is no online play in this chapter. Each lamplighter carries their own lantern and belt; the party shares the road.');
       para(body, 'Foes grow hardier with company, never crueller. A fallen friend can be rekindled: stand close and hold interact.');
       rule(body);
       const row = el('div', 'gw-btnrow');

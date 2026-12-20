@@ -193,7 +193,7 @@ function secrets(g: Gen): void {
   caches.forEach((p, k) => put(g, 'cache', p[0], p[1], { id: 'cache:' + (k + 1) }));
   const shrines: [number, number, string][] = [[139, 147, 'spark'], [85, 186, 'dazzle'], [150, 65, 'lullaby'], [107, 66, 'treat'], [61, 139, 'treat']];
   shrines.forEach(s => put(g, 'shrine_moth', s[0], s[1], { id: 'shrine:' + s[2] + (s[2] === 'treat' ? '_' + s[0] : ''), trick: s[2] }));
-  const lore: Pt[] = [[178, 164], [134, 137], [107, 139], [152, 104], [129, 163], [87, 178], [78, 212], [160, 94], [186, 49], [63, 117], [48, 114], [93, 32]];
+  const lore: Pt[] = [[180, 162], [134, 137], [107, 139], [152, 104], [129, 163], [87, 178], [78, 212], [160, 94], [186, 49], [63, 117], [48, 114], [93, 32]];
   lore.forEach((p, k) => put(g, 'lore', p[0], p[1], { id: 'lore:' + (k + 1), textId: 'lore_' + (k + 1) }));
   const trig: [string, number, number, number][] = [['intro_fog', 176, 160, 5], ['village_gate', 138, 140, 4], ['marsh_edge', 122, 168, 5], ['fenwick_farm', 89, 176, 5],
     ['thorn_gate', 158, 92, 4], ['hart_glade', 188, 46, 7], ['kiln_camp', 60, 120, 8], ['hollow', 38, 114, 7], ['rise_foot', 120, 100, 5], ['beacon_door', 90, 31, 3]];

@@ -38,10 +38,12 @@ and no hidden state in the shipped build — the interface only reports what a p
 - `players[0]`: hp, stamina, flame (fuel for lantern arts), flasks, wax (currency + experience), position, weapon, arts.
 - `entities[]`: what is visible near you — `kind` (mob / npc / prop / pet), `def`, `dx, dy, dist, dir`, `anim`, `hostile`.
   An enemy whose `anim` is `windup` is about to strike: dodge or block now.
-- `prompts[]`: interaction prompts in reach (text + button, sometimes hold progress).
+- `interact[]` (alias `prompts[]`): interaction prompts in reach (text + button, sometimes hold progress). Absent when
+  nothing is in reach. Walk around solid props (lore stones, carts, fences) — `toward` moves in a straight line.
 - `dialog`: speaker, text and — once the line has finished writing — `choices` with the cursor `focus`. While
   `dialog.typing` is true press `confirm` once and observe again before choosing.
-- `screen`: the open menu, if any. `log`: recent banners and toasts. `time`: day / dusk / night.
+- `screen`: the open menu, if any. `log`: recent banners and notes. `time`: `{ phase: dawn|day|dusk|night, clock }`.
+  Nights are thick with fog: stay near lit lamps, and kindle the ones you pass.
 - `story`: `{ completed, ending }`.
 
 ## Playing

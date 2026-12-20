@@ -27,4 +27,4 @@ export const S = {
 export const TOP_SPEED = 4.6;
 export const PERFECT_T = 0.13;
 export const PLAYER_COLORS = [0xe8a33d, 0x4fb3bf, 0xd4627a, 0x8fbf5a];
-export const PLAYER_NAMES = ['Wren', 'Tamsin', 'Corbin', 'Isolde'];
+export const PLAYER_NAMES = ['Wick', 'Tamsin', 'Corbin', 'Isolde'];

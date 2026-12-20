@@ -387,7 +387,7 @@ export function observe(): AgentObservation {
         if (p.progress >= 0) o.progress = r2(p.progress);
         pl.push(o);
       }
-      if (pl.length) out.interact = pl;
+      if (pl.length) { out.interact = pl; out.prompts = pl; }
     }
     if (boss.on) out.boss = { name: boss.name, hp: r2(boss.maxHp > 0 ? Math.max(0, boss.hp) / boss.maxHp : 0), ...(boss.sub ? { sub: boss.sub } : {}) };
   }

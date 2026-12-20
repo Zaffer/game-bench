@@ -318,7 +318,8 @@ class Cluster {
       if (!v.shown) { v.shown = true; v.root.style.display = ''; }
       if (s.id !== v.id) {
         v.id = s.id; v.iconHost.textContent = '';
-        v.iconHost.appendChild(hasFrame(s.icon) ? icon(s.icon, 1.5) : el('span', 'gw-status-letter', s.id.charAt(0).toUpperCase()));
+        const sf = hasFrame(s.icon) ? s.icon : hasFrame(s.icon.replace('st_', '')) ? s.icon.replace('st_', '') : hasFrame('icon/' + s.id) ? 'icon/' + s.id : '';
+        v.iconHost.appendChild(sf ? icon(sf, 1.5) : el('span', 'gw-status-letter', s.id.charAt(0).toUpperCase()));
         v.root.title = s.id;
       }
       const good = s.good ? 1 : 0;

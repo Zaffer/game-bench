@@ -31,3 +31,46 @@ jam game; 3 = tech demo). A dimension only counts when the judge has evidence (s
 
 ## Iteration log
 (appended each cycle: time, judge scores, top issues, what changed)
+
+## Iteration log
+
+### Build history (2026-12-20)
+- 01:48–02:30 — plan, research, contracts; first build wave launched too wide and the 5-hour usage window ran out with
+  every agent mid-file. ~4 h lost waiting for the reset. Lesson recorded: measure usage from session logs before each wave.
+- 08:23 — resumed. Finishing wave (11 agents, ~10 min): sim core, view, audio, UI css, vale + chapel + beacon + undertow
+  builders, story scripts, all sprite sets. First bootable `dist/`.
+- 08:47 — gameplay wave (8 agents, ~11 min): world runtime, mob AI + stage manager, bosses, story runtime + endings,
+  items/progression, journal + map, calm activities, Pip.
+- 09:05–09:45 — integration in the main thread, driven by scripted play (`tests/play/*.ts`).
+
+### Cycle 1 — blind judge (production build, agent API only) + menu QA sweep
+Judge scores: art 7 · feel 5 · enemies 4 · writing 6 · UI/onboarding 4 · agent-playability 3 · overall **4.5 / 10**.
+Fixed from its findings and from scripted playthroughs:
+- story scripts aborted on `{Button}` glyphs (hearth scene never finished → objective stuck) — fixed
+- Pip's prompt stole Interact from NPCs — fixed (companion never outranks the world)
+- NPCs answered with silence before the hearth scene / unnamed villagers never spoke — everyone now points you to Sabine
+- entering the village by a side gate skipped the gate scene — second trigger at the inn
+- agent API: `prompts` alias, choices hidden until selectable (`typing`), camera locked under step-lock, guide corrected
+- lore stone blocked the straight line from spawn to the first waylamp — moved; game now starts late afternoon so the
+  "Dusk" opening is true; hero renamed Wick (was colliding with the NPC Wren)
+- duplicate boss spawn after a kill; boss lookup matched the Maren NPC — fixed
+- QA sweep: Play Together copy (local couch co-op only), status icon fallbacks, toasts over open screens, touch close button
+
+Verified by script on the dev build (teleports between beats, real triggers / dialogue / boss deaths): opening → Flame
+(Choirmaster) → Oil (hunt) → Glass (kiln siege, Hollow Maw) → Beacon (Maren, the Undertow) → ending `long_burn` →
+`story.completed`, credits, return to village with `endgame=1`. Verified on the production build: agent-API combat
+(5 mobs, 30 s, no errors), save → reload → Continue, phone / ultrawide / TV layouts.
+
+### Honest status against the brief
+- **In:** real-time iso pixel-art open world, 11 enemy types with a slot-based stage manager, 5 boss encounters, three
+  leads in any order + finale after two, three endings, kindling progression, waylamps, journal + map, Pip companion,
+  fishing / cooking / lamp rounds, kiln siege (tower-defence beat), local couch co-op for 2–4, keyboard+mouse / gamepad /
+  touch, PWA + offline, agent API with step-lock, saves in local storage under `gloamwick:`.
+- **Not in:** online co-op over WebRTC (trystero is a dependency but `src/net` is a stub), the card game UI (rules + AI
+  exist in `src/cards`, unreachable in play), farming / base building, PvP, pet battles, the Undertow endgame beyond the
+  floor generator + wardens (entry flow untested).
+- **Not verified by a human-style end-to-end playthrough without teleports:** boss fights at real difficulty, the
+  "stand with the hart" branch, the `quiet_tide` and `vigil` endings in the live game (covered by the headless story test),
+  couch co-op with real controllers, audio by ear.
+- Next goals if work continues: second judge cycle after a full no-teleport agent playthrough; boss tuning; hit-feedback
+  pass; online co-op; cards table in the inn.

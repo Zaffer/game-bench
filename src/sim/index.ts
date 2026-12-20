@@ -128,7 +128,7 @@ export function createSim(): Sim {
     W.byId.clear();
     S.timeScale = 1; S.slowT = 0; S.wipeT = 0; S.lostWax = null; S.day = 1; S.cx = S.cy = 0; S.tetherN = 0;
     G.time.now = 0; G.time.step = 0;
-    G.env.tod = 0.34; G.env.weather = 'clear';
+    G.env.tod = 0.64; G.env.weather = 'clear';   // late afternoon: dusk falls on the road, night as you reach the village
     resetEnv();
     if (G.fx && G.fx.clear) G.fx.clear();
   }
