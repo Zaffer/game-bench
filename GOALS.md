@@ -103,3 +103,21 @@ Wave 3 (6 owners, 21 min, ≈3.8M weighted tokens):
   climbing out, half lost on death. Brannoch-duel branch verified live.
 - **Cards** — "Vigil" at the inn's card table: 4 opponents, collection earned from first wins / bosses / lore stones, deck
   editor, 22/22 checks on desktop and phone.
+
+### Cycle 3 — third blind judge (on the build after wave 3, before wave 4) and an honest agent playthrough
+Judge scores: art 7 · feel **6** (was 5) · enemies 5 · bosses 3 (provisional: the hart went missing on it) · writing 8 ·
+world 7 · progression 6 · calm activities 6 · UI/onboarding **7** (was 5) · technical 6 · agent-playability 6 · overall **6 / 10**
+(was 5.5). Its top problems: the Glimmerhart missing after leaving mid-fight + Continue (Oil lead dead-end), combat that
+never demands a plan, tree canopies hiding the player, dark enemies on dark ground, noisy cliff tiles, mourners stalling at
+deep water, vague compass hints, rest dropping straight into the kindle list, no opening framing, blob portraits.
+**Agent playthrough:** `tests/play/human.ts` completed the main story on the production build through `window.gloamwick`
+only (no dev hooks, no teleports): Flame (Choirmaster) → Oil (hunt) → Beacon (Maren, the Undertow) → `long_burn`; all
+completion signals fired; 2 deaths, 9 waylamps. Caveats: it path-finds on layouts read from source (observe() has no
+terrain) and resumed 7 times through the game's own save.
+Wave 4 (7 owners + judge + playthrough, 23 min): all six bosses now beatable by an honest dodge bot in 48–102 s and a
+never-dodge bot loses to Choirmaster / Glimmerhart / Undertow (the Choirmaster's phase-2 braziers were unreachable — fixed);
+every mob has a stated question/answer with max 2 attackers at once and no off-screen attacks; hand-painted 48 px portraits,
+status icons and dungeon props; UI screen zones (0 overlaps at 4 sizes × 1/2/4 players), 48 px touch targets; online stream
+852x480 @ 57 fps with a guest-side menu, 24/24 net checks incl. a touch guest; night grade, see-through silhouettes behind
+trees and walls, co-op rings. Integrator fixes: the passive hart no longer auto-starts its boss intro and is restored when
+missing; the scripted walkthrough passes again to `long_burn`.
