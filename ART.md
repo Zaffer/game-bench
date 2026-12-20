@@ -1,6 +1,12 @@
 # Emberwake art credits
 
-The built-in imagegen tool produced four original sheets. Their final game files and the prompts used are below. The app icons (`icon.png`, `icon192.png`) use the portrait in the skill sheet. The HUD also uses the coin, map and bag from the prop sheet as separate PNGs in `art/`. The game draws its terrain, lighting, effects and UI at runtime. The promo JPEGs are in-game Chrome captures.
+The built-in imagegen tool produced the cover and four original sheets. Their final game files and the prompts used are below. The app icons (`icon.png`, `icon192.png`) use the portrait in the skill sheet. The HUD also uses the coin, map and bag from the prop sheet as separate PNGs in `art/`. The game draws its terrain, lighting, effects and UI at runtime. The three screenshots are in-game Chrome captures.
+
+## cover.jpg
+
+```text
+Create original 16:9 landscape game cover art for Emberwake. Render “EMBERWAKE” as the only text, large, instantly legible at thumbnail scale. Custom hand-pixelled serif capitals in antique gold with ember-orange undersides and a midnight-violet shadow. Place the word in the clear dark sky in the upper third, fully inside the frame. Below, Pip, a small bright orange fox with black paws and a white-tipped tail, leads a young wandering knight along a mossy ridge. Pip looks back at him. The knight has spiky silver-white hair, a windblown scarlet scarf, a blue tunic, silver shoulder armor, and a broad silver sword. Give each a distinct, prominent silhouette. Beyond them, a cyan crystal shrine lights an autumn woodland above the terracotta rooftops of Briar Glen. Make a richly colored 16-bit pixel-art landscape with deliberate crisp pixel clusters, deep teal and plum shadows, a few airborne embers and amber rim light. Compose the landscape in broad readable layers, full bleed, no borders, interface or extra lettering.
+```
 
 ## art/scenery.png
 
