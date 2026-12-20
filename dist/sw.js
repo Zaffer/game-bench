@@ -1,11 +1,11 @@
 /* Gloamwick service worker.
  * The origin is shared with other games: this worker only ever touches Cache Storage entries whose name
  * starts with "gloamwick:" and only answers requests inside its own (relative) scope.
- * tools/build.ts stamps 1c3772ace87f120a (content hash of the build) and the precache list.
+ * tools/build.ts stamps 407fbf3c8af3c972 (content hash of the build) and the precache list.
  */
 'use strict';
 const PREFIX = 'gloamwick:';
-const BUILD_ID = '1c3772ace87f120a';
+const BUILD_ID = '407fbf3c8af3c972';
 const CACHE = PREFIX + BUILD_ID;
 /** Scope-relative URLs of the app shell + assets (injected at build time). */
 const PRECACHE = ["./assets/atlas.json","./assets/atlas.png","./assets/fonts/pixelify-sans-latin-400-normal.woff2","./assets/fonts/pixelify-sans-latin-600-normal.woff2","./assets/fonts/pixelify-sans-latin-700-normal.woff2","./assets/fonts/silkscreen-latin-400-normal.woff2","./assets/fonts/silkscreen-latin-700-normal.woff2","./assets/fonts/vt323-latin-400-normal.woff2","./game.js","./icons/favicon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./index.html","./manifest.webmanifest","./ui.css"];

@@ -659,8 +659,7 @@ export function initWorld(): void {
       restAt(t, p);
       G.ui.banner('Lamp kindled', String(t.interact!.data.name || ''), { kind: 'kindle' });
       G.events.emit('kindle', { lampId: t.tag, player: p });
-      const pr = (G as unknown as { progress?: { grantKindling?(n: number): void } }).progress;
-      if (pr && pr.grantKindling) pr.grantKindling(1);
+      // the free kindling for a newly kindled waylamp is granted by src/progress on the 'kindle' event (once per lamp)
       G.save.save(true);
     },
   });
