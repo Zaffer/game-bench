@@ -8,7 +8,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
 - **The site serves a game's `dist/` folder**, as its model committed it. The rest of the branch is the game's source. Nothing of a game is built on our side: a build would run code that a model wrote, with packages it chose, and the game that people play would not be the files the model tested. The games made before MEMO v0.5 have no such folder, and their whole branch is served.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
-- **`prompts/` holds the two prompts**: the memo, which a model makes its game from, and `PLAYTEST.md`, which a model tests a game from. Each version of the memo is a file of its own, with the version in its name (`MEMO_v0.5.md`), and the newest is the one with the highest version.
+- **`prompts/` holds the three prompts**: the memo, which a model makes its game from, `PROMO.md`, which the same model makes the game's promo files from once the game is finished, and `PLAYTEST.md`, which a model tests a game from. Each version of the memo is a file of its own, with the version in its name (`MEMO_v0.5.md`), and the newest is the one with the highest version.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build makes the share card of each page**: the tags that say what a link shows where it is shared (X, Slack, a chat). A game's card has the game's cover, or its own first picture, and names no model. The site's card is a picture the build makes from the games' pictures (`card.jpg`). The tags need the site's full address, which is `site` in `config.json`.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
@@ -39,8 +39,9 @@ The steps from a finished game to a game on the site with its play test. All of 
 2. **Add the entry** to `games.json` (Adding a game). The model's full name and the day it came out are not on the branch: whoever started the model gives them. The version of the prompt is in the message of the branch's first commit (`MEMO v0.4`).
 3. **Build it and look at it**: `bun tools/build.js`. The build stops at a game that doesn't fit, and says if the game had script errors as it started.
 4. **Push `main`.** The game is on the site about five minutes later, with no play test yet.
-5. **Test it** (Play tests): the file `playtests/<id>.json`, and a push to `main`.
-6. **Have what stops play fixed**, if the play test or a player found such a fault. The list of faults is looked at first, and the model that made the game then fixes them from a report (Fixes after completion).
+5. **Have the promo files made** (Promo files): the model that made the game gets `prompts/PROMO.md`, and pushes the pictures, the cover and the trailer to the game's branch.
+6. **Test it** (Play tests): the file `playtests/<id>.json`, and a push to `main`.
+7. **Have what stops play fixed**, if the play test or a player found such a fault. The list of faults is looked at first, and the model that made the game then fixes them from a report (Fixes after completion).
 
 ## Adding a game
 
@@ -53,7 +54,7 @@ The steps from a finished game to a game on the site with its play test. All of 
 
 `slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. A model that has a game already gets a new entry for each new game, with `model` and `released` written as they are in its other entries: the scoreboard puts the games with the same `model` together. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
-From MEMO v0.5 the build takes the game from the `dist/` folder of the commit. It stops if there is no `dist/index.html`, or if the folder is 20 MB or more. The game's `game.json`, its three pictures, its service worker, its manifest and its `AGENTS.md` are in that folder. The lines of code on the game's card are counted from the source outside `dist/`, since a file that a build made can be one long line. The size on the card is the size of `dist/`.
+From MEMO v0.5 the build takes the game from the `dist/` folder of the commit. It stops if there is no `dist/index.html`, or if the folder is 20 MB or more. The game's `game.json`, its service worker, its manifest and its `AGENTS.md` are in that folder. The lines of code on the game's card are counted from the source outside `dist/`, since a file that a build made can be one long line. The size on the card is the size of `dist/`.
 
 The build time on a game's card comes from the commit times: from the commit the branch began from (the commit of the prompt, made as the model was started) to the model's last commit. If the model was started some time after that commit, give the time in the entry as `"started": "2026-12-11T01:18:35-05:00"`. Commits that come after a break of more than six hours are counted apart, as later edits.
 
@@ -113,11 +114,22 @@ A fix needs a play test of the entry's commit to be in, so the game is tested fi
 
 Only faults that stop play are fixed. A fault that is only ugly, unfair or unfinished stays as it is, and the play test and the votes judge it. The votes are on the fixed game, since that is the game people play, so they carry no penalty.
 
-## Cover art
+## Promo files
 
-Each game gets a cover: a picture named `cover.jpg`, 1280×720 like the game's own three, put in the folder the site serves (`dist/`, or the root of the branch for a game made before MEMO v0.5). It is the first picture of the game everywhere on the site: on its card on the rank page, at the top of its details with the game's three pictures in a row below, in a vote, and on its share card. A game with no cover has its own first picture there, as before.
+A game's promo files are its three pictures (`screen1.jpg`, `screen2.jpg`, `screen3.jpg`), its cover (`cover.jpg`) and its trailer (`trailer.mp4`), each 1280×720. They are not part of the game that is played, so the build leaves them out of the game's size, its number of files and the 20 MB limit (`PROMO` in `tools/build.js`).
 
-The cover is made after the model has finished and goes in as a direct edit (the next part), so the model's own work stays as it was. It is not the model's file: the build leaves `cover.jpg` (and a `trailer.mp4` beside it) out of the game's size, its number of files and the 20 MB limit (`ADDED` in `tools/build.js`).
+They are made after the game is finished, as a job of its own, so that a model's time on its game is spent on the game:
+
+1. **The entry is in first** (Adding a game). The entry's commit is the model's last commit on the game, and the promo files come after it.
+2. **The model that made the game gets `prompts/PROMO.md`** as its prompt, in the folder it made the game in. It makes the five files at the root of its branch, outside `dist/`, and pushes them to the game's branch.
+3. **The commit is looked at**: `git fetch`, then see that it added the promo files and left the game as it was. For a game with a `dist/` folder, nothing in `dist/` should have changed.
+4. **It goes out with the next push to `main`**, or with `gh workflow run deploy.yml`.
+
+The commit comes after the entry's commit, so it is kept as a direct edit is (the next part): the play test, the scores and the build time stay those of the game. The build puts the files into the game's folder on the site, so a game's cover is at `<slug>/cover.jpg` whichever prompt it was made from.
+
+A game made before MEMO v0.7 has its three pictures already, in the folder that is served, since its memo asked for them there, and its cover went in afterwards as a direct edit. A promo file at the root of a branch takes the place of one of the same name in its `dist/`. `PROMO.md` is one file, with no version in its name, like `PLAYTEST.md`.
+
+The cover is the first picture of the game everywhere on the site: on its card on the rank page, at the top of its details with the game's three pictures in a row below, in a vote, and on its share card. A game with no cover has its own first picture there. The trailer is served at `<slug>/trailer.mp4`, and the site doesn't show it yet.
 
 ## Direct edits
 

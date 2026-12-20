@@ -313,10 +313,13 @@ const REACH_OUT = /\/api\/|['"`]gb:|turnstile|siteverify|challenges\.cloudflare/
 // is never run here, since it is code a model wrote, with packages it chose.
 const DIST_FROM = '0.5';
 const DIST_LIMIT = 20 * 1024 * 1024;
-// Files that are put into a game's folder after its model has finished, as direct edits: the cover
-// art, which is the game's first picture on the site, and a trailer. They are not the model's work,
-// so they are not in the game's size or its number of files, and not in the size limit.
-const ADDED = ['cover.jpg', 'trailer.mp4'];
+// The files of a game's promo page: its three pictures, its cover (the game's first picture on the
+// site) and its trailer. They are not part of the game that is played, so they are not in its size
+// or its number of files, and not in the size limit. The model makes them once its game is finished,
+// from prompts/PROMO.md, at the root of its branch: for a game with a dist/ folder they are put into
+// the game's folder on the site from there. A game made before MEMO v0.7 has its three pictures in
+// the folder that is served, since its memo asked for them there.
+const PROMO = ['screen1.jpg', 'screen2.jpg', 'screen3.jpg', 'cover.jpg', 'trailer.mp4'];
 // If a version of the prompt ("0.4", "0.10") is this one or a later one.
 function atLeast(version, from) {
   const [a, b] = [version, from].map((v) => String(v).split('.').map((n) => +n || 0));
@@ -386,7 +389,10 @@ for (const g of games) {
   run(['tar', '-x', '-C', dir], run(['git', 'archive', '--format=tar', built ? `${served}:dist` : served]));
   if (g.released && Number.isNaN(Date.parse(`${g.released}T00:00:00Z`))) throw new Error(`${g.slug}: "${g.released}" is not a day`);
 
-  const all = files(dir).filter((f) => !ADDED.includes(f));
+  if (built) {
+    for (const f of PROMO) if (gitOk('cat-file', '-e', `${served}:${f}`)) writeFileSync(join(dir, f), run(['git', 'show', `${served}:${f}`]));
+  }
+  const all = files(dir).filter((f) => !PROMO.includes(f));
   const bytes = all.reduce((n, f) => n + statSync(join(dir, f)).size, 0);
   if (built && bytes >= DIST_LIMIT) {
     throw new Error(`${g.slug}: dist/ is ${(bytes / 1024 / 1024).toFixed(2)} MB at ${served.slice(0, 7)}. From MEMO v${DIST_FROM} a game is below ${DIST_LIMIT / 1024 / 1024} MB`);
