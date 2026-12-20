@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .hint b { color: var(--gold); font-weight: normal; }
 
 /* ---------- dialog ---------- */
-#dialog { position: absolute; left: 50%; bottom: calc(var(--u) * 10 + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, calc(var(--u) * 300)); }
+#dialog { z-index: 1; position: absolute; left: 50%; bottom: calc(var(--u) * 10 + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, calc(var(--u) * 300)); }
 #dialog .who { color: var(--gold); margin-bottom: calc(var(--u) * 3); }
 #dialog .txt { min-height: calc(var(--u) * 30); white-space: pre-wrap; }
 #dialog .opts { display: flex; flex-direction: column; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 5); align-items: flex-start; }

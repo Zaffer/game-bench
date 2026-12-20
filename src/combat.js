@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 export const hooks = { kill: null, playerHit: null, hitDealt: null };
 export const ELEM_COL = { phys: '#ffffff', fire: '#ffb03a', frost: '#8ad8ff', storm: '#c8a0ff', gloam: '#b58ae0', light: '#fff2a0', poison: '#9ad84a' };
 
-export function isFoe(a, b) { return a.team !== b.team && a.team !== 2 && b.team !== 2 || (a.pvp && b.pvp && a !== b && a.pvpTeam !== b.pvpTeam); }
+export function isFoe(a, b) { return a.team !== b.team && (a.team !== 2 && b.team !== 2 || a.team === 0) || (a.pvp && b.pvp && a !== b && a.pvpTeam !== b.pvpTeam); }
 
 // apply a hit. returns damage dealt (0 if dodged)
 export function hit(t, h) {
