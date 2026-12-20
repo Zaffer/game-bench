@@ -15,6 +15,10 @@ export const OPENING: ScriptTable = {
   opening_wake: [
     hook('fade', { dir: 'in', ms: 1800 }),
     hook('music', { state: 'explore' }),
+    // the posting, read once on the road: three lines of framing before the player has control
+    nar('The letter is four lines long. "To the Wick, journeyman lamplighter: the Beacon at Gloamwick has been dark three nights."'),
+    nar('"Walk the Tallow Road. Kindle what is dead. Ask for Elder Orrell. Do not ask for more wax."'),
+    nar('It is signed by a clerk. Nobody mentions the fog, or the moth asleep in the lantern.'),
     banner('The Tallow Road', 'Dusk. Three nights since the Beacon went dark.', 'area'),
     emote('pip', 'sleep'),
     wait(1.2),

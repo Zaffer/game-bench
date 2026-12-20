@@ -139,5 +139,5 @@ Verified on the final code: walkthrough to `long_burn` (hunt) incl. the third le
 **Still not verified:** the `vigil` ending in the live game (needs all three leads with the hearth lens — its choice showed
 disabled with two leads, as designed, but the unlocked path was never played); Continue in the middle of a boss fight;
 online co-op across a real internet connection, with a gamepad guest or with 3+ players; anything by ear.
-**Not done from the judge's list:** cliff block props still noisy; no opening letter; no death fade; map labels overlap
+**Not done from the judge's list:** cliff block props still noisy; no death fade (the opening letter was added after this round); map labels overlap
 at zoom; Sabine's round can list a lamp twice; wailer lantern-dim scream. Not built at all: farming/base building, PvP, pet battles.
