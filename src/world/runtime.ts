@@ -239,7 +239,7 @@ function instantiate(areaId: string, b: AreaBuild): AreaRt {
     } else if (USE[t]) {
       const u = USE[t];
       const down = t === 'door' && (o.next || o.undertow === 'mouth'), up = t === 'door' && o.undertow === 'climb';
-      e = prop(a, o, id, down ? ['prop/well', 'prop/door'] : up ? ['prop/dock_post', 'prop/door'] : u[1], u[2] || !!down || !!up, t === 'door' ? str(o.label, 'Enter') : u[0], down || up ? 2 : u[3]);
+      e = prop(a, o, id, down ? ['prop/stairs_down', 'prop/door', 'prop/well'] : up ? ['prop/rope', 'prop/door', 'prop/dock_post'] : u[1], u[2] || !!down || !!up, t === 'door' ? str(o.label, 'Enter') : u[0], down || up ? 2 : u[3]);
       if (t === 'door') { e.radius = 0.5; e.height = 1.4; }
       if (down || up) { e.tint = down ? 0xb0a2ff : 0xffd9a0; e.emissive = !!down; e.light = { radius: down ? 4 : 3, color: down ? 0x8f7bff : 0xffc27a, intensity: 1, flicker: 0.3, z: 0.8 }; }
     }
@@ -322,8 +322,9 @@ function populate(ar: AreaRt, zr: ZoneRt): void {
   zr.populated = true; zr.killed = false; zr.alive.length = 0;
   if (!picks.length) return;
   let budget = z.cap + (night && a.outdoor ? 1 : 0);
+  const off = G.rng.int(0, picks.length - 1);   // one rotation per populate (re-rolling per k could field the same kind twice)
   for (let k = 0; k < picks.length && budget > 0; k++) {
-    const m = picks[(k + G.rng.int(0, picks.length - 1)) % picks.length];
+    const m = picks[(k + off) % picks.length];
     if (!mobDef(m.def)) continue;
     let n = Math.min(budget, G.rng.int(m.n[0], m.n[1]) + (night && z.danger >= 2 ? 1 : 0));
     for (let tries = 0; n > 0 && tries < 24; tries++) {

@@ -277,7 +277,9 @@ export class Prompts {
 // Toasts
 // ---------------------------------------------------------------------------------------------
 type ToastKind = 'info' | 'good' | 'bad' | 'lore';
-const MAX_TOASTS = 3;
+let MAX_TOASTS = 3;
+/** Phone layouts have room for two toasts in their zone; everything else shows three. */
+export function setMaxToasts(n: number): void { MAX_TOASTS = n < 1 ? 1 : n; }
 interface ToastRec { root: HTMLElement; countEl: HTMLElement; text: string; kind: ToastKind; t: number; n: number; leaving: boolean }
 export class Toasts {
   readonly layer: HTMLElement;

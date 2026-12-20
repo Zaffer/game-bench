@@ -182,6 +182,8 @@ function match(box: HTMLElement): void {
   }
 
   const board = el('div', 'vg-board'); box.appendChild(board);
+  // focus rows for pad/keys, top to bottom: their cards, the lanes, your cards (then the hand). Focusing a board card reads its rules.
+  const themRow: (() => void)[] = [], laneRow: (() => void)[] = [], meRow: (() => void)[] = [];
   for (let l = 0; l < 3; l++) {
     const a = laneTotal(disp, 0, l), b = laneTotal(disp, 1, l);
     const open = laneOpen(t.m, 0, l);
@@ -193,7 +195,13 @@ function match(box: HTMLElement): void {
         if (i < cs.length) {
           const ce = cardEl(cs[i].id, { mini: true, power: cardPower(disp, p, l, i), fx: t.fx[cs[i].uid] });
           const d = def(cs[i].id);
-          ce.addEventListener('pointerenter', () => setLine(kwLine(d)));
+          const pw = cardPower(disp, p, l, i), key = 'bd:' + p + ':' + l + ':' + i;
+          const info = (p ? t.opp.name + "'s " : 'Your ') + kwLine(d) + (pw !== d.power ? ` Worth ${pw} here.` : '');
+          ce.addEventListener('pointerenter', () => setLine(info));
+          if (live) (p ? themRow : meRow).push(() => {
+            nv.add(ce, { group: p ? 20 : 21, sound: '', onFocus: () => { focusKey = key; setLine(info); }, onPick: () => { setLine(info); sfx('ui_move'); } });
+            keys.push(key);
+          });
           r.appendChild(ce);
         } else if (p === 1 && i === cs.length && hidLane === l) r.appendChild(backEl());
         else r.appendChild(el('div', 'vg-slot'));
@@ -209,7 +217,7 @@ function match(box: HTMLElement): void {
     lane.appendChild(mid);
     lane.appendChild(rowOf(0));
     board.appendChild(lane);
-    if (live) {
+    if (live) laneRow.push(() => {
       const stTxt = disp.state[l] === 1 ? 'Lit: Light cards here have +1.' : disp.state[l] === 2 ? 'Gloamed: Shade cards here have +1.' : 'Dusk: lead it by 3 at the end of a round to tip it.';
       nv.add(lane, {
         group: 2, sound: '',
@@ -217,8 +225,9 @@ function match(box: HTMLElement): void {
         onPick: () => pickLane(l),
       });
       keys.push('lane:' + l);
-    }
+    });
   }
+  for (const f of themRow) f(); for (const f of laneRow) f(); for (const f of meRow) f();
 
   const c = coach(t);
   if (c) box.appendChild(el('div', 'vg-coach', c));

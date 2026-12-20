@@ -21,7 +21,7 @@ export const MOB_DEFS: MobDef[] = [
   { // "Did you bring light?"
     id: 'mourner', name: 'Mourner', hp: 95, speed: 2.0, radius: 0.4, height: 1.3, poise: 44, staggerTime: 0.7, team: TEAM_GLOAM, sprite: 'mourner',
     brain: 'mourner', sight: 9, prefRange: 1.7, weight: 8, mass: 2, turn: 5, drops: { wax: [8, 12] }, weak: { light: 1.3, fire: 1.2 }, flags: { fearsLight: true },
-    attacks: [atk({ id: 'slam', damage: 20, dtype: 'gloam', telegraph: 0.75, active: 0.12, recovery: 0.8, range: 2.0, arc: 2.7, lunge: 0.4, poise: 30, knock: 6, cooldown: 2.4, heavy: true, weight: 6, sfx: 'swing_heavy' })],
+    attacks: [atk({ id: 'slam', damage: 20, dtype: 'gloam', telegraph: 0.9, active: 0.12, recovery: 1.0, range: 2.0, arc: 2.7, lunge: 0.4, poise: 30, knock: 6, cooldown: 2.4, heavy: true, weight: 6, sfx: 'swing_heavy' })],
   },
   { // "What are you protecting?"
     id: 'snuffer', name: 'Snuffer', hp: 40, speed: 3.9, radius: 0.3, height: 1.1, poise: 14, staggerTime: 0.7, team: TEAM_GLOAM, sprite: 'snuffer',
@@ -58,7 +58,7 @@ export const MOB_DEFS: MobDef[] = [
     brain: 'tusker', sight: 10, prefRange: 5.5, weight: 8, mass: 3, turn: 3, drops: { wax: [9, 13] }, weak: { fire: 1.2 },
     attacks: [
       atk({ id: 'charge', damage: 26, anim: 'charge', telegraph: 0.7, lockAt: 0.45, active: 0.55, recovery: 0.5, shape: 'line', range: 1.0, width: 0.55, lunge: 7, poise: 40, knock: 9, cooldown: 3.4, heavy: true, guardBreak: true, weight: 6, minRange: 3, maxRange: 8, sfx: 'growl' }),
-      atk({ id: 'gore', damage: 16, telegraph: 0.5, active: 0.12, recovery: 0.6, range: 1.6, arc: 1.9, lunge: 0.4, poise: 22, knock: 6, cooldown: 2.2, weight: 3, sfx: 'swing_heavy' }),
+      atk({ id: 'gore', damage: 16, telegraph: 0.5, active: 0.12, recovery: 0.75, range: 1.6, arc: 1.9, lunge: 0.4, poise: 22, knock: 6, cooldown: 2.2, weight: 3, sfx: 'swing_heavy' }),
     ],
   },
   { // "Can you break the line?"
@@ -70,9 +70,9 @@ export const MOB_DEFS: MobDef[] = [
     id: 'poacher_bow', name: 'Poacher Archer', hp: 50, speed: 3.2, radius: 0.32, height: 1.3, poise: 18, staggerTime: 0.6, team: TEAM_RIVAL, sprite: 'poacher_bow',
     brain: 'poacher_bow', sight: 12, prefRange: 7, weight: 4, drops: { wax: [6, 10] },
     attacks: [
-      atk({ id: 'shot', damage: 12, shape: 'shot', proj: 'arrow', range: 10, minRange: 2, maxRange: 10, telegraph: 0.7, recovery: 0.5, cooldown: 2.6, sfx: 'bow_release' }),
+      atk({ id: 'shot', damage: 12, shape: 'shot', proj: 'arrow', range: 9, minRange: 2.6, maxRange: 9, telegraph: 0.7, recovery: 0.5, cooldown: 2.6, sfx: 'bow_release' }),
       atk({ id: 'oil_pot', damage: 2, shape: 'shot', proj: 'thrown_oil', range: 8, minRange: 2.5, maxRange: 8, telegraph: 0.6, recovery: 0.5, cooldown: 12, sfx: 'swing_light' }),
-      atk({ id: 'fire_arrow', damage: 9, dtype: 'fire', shape: 'shot', proj: 'cinder_bolt', range: 10, minRange: 2, maxRange: 10, telegraph: 0.75, recovery: 0.5, cooldown: 8, weight: 5, sfx: 'bow_release' }),
+      atk({ id: 'fire_arrow', damage: 9, dtype: 'fire', shape: 'shot', proj: 'cinder_bolt', range: 9, minRange: 2.6, maxRange: 9, telegraph: 0.75, recovery: 0.5, cooldown: 8, weight: 5, sfx: 'bow_release' }),
     ],
   },
   { // "Which lamp is real?"

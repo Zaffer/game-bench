@@ -11,17 +11,23 @@ export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';   // letters only: the p
 export const MAX_GUESTS = 3;
 const NBTN = 15, IN_BYTES = 28;
 const UI_ACTIONS: UiAction[] = ['up', 'down', 'left', 'right', 'confirm', 'cancel', 'tabL', 'tabR', 'menu', 'journal', 'alt', 'alt2'];
-const SILENCE_MS = 500, TIMEOUT_MS = 5000, KEEPALIVE_MS = 100, MIRROR_MS = 125;
+const SILENCE_MS = 500, TIMEOUT_MS = 5000, KEEPALIVE_MS = 100, MIRROR_MS = 125, AWAY_MS = 2000, RECONNECT_MS = 12000;
+/** the stream is the internal pixel-art picture at this integer multiple (sharp when shown with image-rendering: pixelated) */
+export const STREAM_MULT = 2;
 
 export type NetRole = 'none' | 'host' | 'guest';
 export type NetState = 'idle' | 'connecting' | 'waiting' | 'connected' | 'hostleft' | 'error';
 export interface NetGuestInfo { slot: number; name: string; ping: number }
-interface Hi { t: 'host' | 'hello' | 'welcome' | 'full' | 'bye' | 'hb'; slot?: number; name?: string }
+interface Hi { t: 'host' | 'hello' | 'welcome' | 'full' | 'bye' | 'hb'; slot?: number; name?: string; color?: number; hud?: number; n?: number }
 interface MirrorMsg { w: number; h: number; hs: string; cls: string; html: string; im?: Record<string, string> }
-interface Guest { id: string; slot: number; frame: InputFrame; last: number; seq: number; cnt: Uint8Array | null; ping: number; tuned: boolean; ptr: boolean; px: number; py: number; joined: boolean; sil: boolean }
+interface Guest { id: string; name: string; slot: number; frame: InputFrame; last: number; seq: number; cnt: Uint8Array | null; ping: number; tuned: boolean; ptr: boolean; px: number; py: number; joined: boolean; sil: boolean }
 
 export const net = {
   role: 'none' as NetRole, state: 'idle' as NetState, code: '', error: '', ping: -1, slot: -1,
+  /** guest: who the host made us ('' until welcomed), accent as #rrggbb, HUD card index */
+  name: '', color: '', hud: -1,
+  /** guest: no picture / word from the host for 2 s; guest: trying to find the host again */
+  away: false, reconnecting: false,
   /** bumps on every visible change (screens re-render when it moves) */
   version: 0,
 };
@@ -50,14 +56,15 @@ function every(ms: number, fn: () => void): void { timers.push(window.setInterva
 async function open(code: string): Promise<{ my: number; T: typeof import('trystero') }> {
   await leave(true);
   const my = ++epoch;
-  net.code = code; net.ping = -1; net.slot = -1;
+  net.code = code; net.ping = -1; net.slot = -1; net.name = ''; net.color = ''; net.hud = -1; net.away = false; net.reconnecting = false;
   setState('connecting');
   const T = await import('trystero');
   if (my !== epoch) return { my: -1, T };
   room = T.joinRoom({ appId: APP_ID }, 'gloamwick:' + code);
   aHi = room.makeAction<Hi>('hi'); aIn = room.makeAction<Uint8Array>('in'); aUi = room.makeAction<MirrorMsg>('ui'); aCk = room.makeAction<number[]>('ck');
+  let warned = false;
   offs.push(room.onError((e) => {
-    console.warn('[gloamwick] net error', e.code);
+    if (!warned) { warned = true; console.warn('[gloamwick] net: a relay or peer link failed (' + e.code + '); carrying on with the others'); }
     if (e.code === 'relay-failed' && net.state !== 'connected') setState('error', 'The relay could not be reached.');
   }));
   // no relay socket open after a while = signalling is unreachable from here
@@ -76,6 +83,7 @@ async function open(code: string): Promise<{ my: number; T: typeof import('tryst
 // HOST
 // =====================================================================================================================
 const guests = new Map<string, Guest>();
+const CHIP_CSS = 'left:50%;bottom:6px;transform:translateX(-50%);padding:3px 10px;border-radius:10px;background:rgba(13,11,20,.72);color:#f2ead2;font:12px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;letter-spacing:.04em;pointer-events:none';
 let stream: MediaStream | null = null, audioTap: MediaStreamAudioDestinationNode | null = null;
 let origUiActions: (() => UiAction[]) | null = null;
 const remoteUi: UiAction[] = [];
@@ -100,10 +108,25 @@ function freeSlot(): number {
   }
   return -1;
 }
+let cap: HTMLCanvasElement | null = null, capCtx: CanvasRenderingContext2D | null = null, capRaf = 0, hostChip: HTMLDivElement | null = null;
+/** copy the game picture, nearest-neighbour, to internal x STREAM_MULT. Registered after the game's own frame callback, so it
+ *  always sees the frame just drawn. Idle (one compare) while nobody is connected. */
+function capTick(): void {
+  capRaf = requestAnimationFrame(capTick);
+  if (!cap || !capCtx || !guests.size) return;
+  const src = document.getElementById('game') as HTMLCanvasElement;
+  const sc = Math.max(1, (G.renderer && G.renderer.scale) || 1), m = Math.min(sc, STREAM_MULT);
+  const w = Math.max(2, Math.round(src.width * m / sc) & ~1), h = Math.max(2, Math.round(src.height * m / sc) & ~1);
+  if (cap.width !== w || cap.height !== h) { cap.width = w; cap.height = h; }
+  capCtx.imageSmoothingEnabled = false;
+  try { capCtx.drawImage(src, 0, 0, w, h); } catch { /* context lost: keep the last picture */ }
+}
 function makeStream(): MediaStream {
-  const canvas = document.getElementById('game') as HTMLCanvasElement;
-  const st = canvas.captureStream(60);
-  for (const t of st.getVideoTracks()) { try { t.contentHint = 'motion'; } catch { /* optional */ } }
+  cap = document.createElement('canvas'); cap.width = 960; cap.height = 540;
+  capCtx = cap.getContext('2d', { alpha: false });
+  const st = cap.captureStream(60);
+  capRaf = requestAnimationFrame(capTick);
+  for (const t of st.getVideoTracks()) { try { t.contentHint = 'detail'; } catch { /* optional */ } }
   try {
     G.audio.unlock();
     const eng = (G.audio as unknown as { _engine?: () => { out: AudioNode } | null })._engine?.();
@@ -121,8 +144,9 @@ function tune(pc: RTCPeerConnection | null): boolean {
     if (!s.track || s.track.kind !== 'video') continue;
     const p = s.getParameters();
     if (!p.encodings || !p.encodings.length) return false;
-    p.encodings[0].maxBitrate = 6_000_000; p.encodings[0].maxFramerate = 60;
-    (p as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = 'maintain-framerate';
+    const e = p.encodings[0] as RTCRtpEncodingParameters & { minBitrate?: number };
+    e.maxBitrate = 8_000_000; e.minBitrate = 1_500_000; e.maxFramerate = 60; e.scaleResolutionDownBy = 1; e.priority = 'high'; e.networkPriority = 'high';
+    (p as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = 'maintain-resolution';
     s.setParameters(p).catch(() => { /* browser may refuse; defaults still work */ });
     return true;
   }
@@ -134,7 +158,7 @@ function dropGuest(id: string, why: string): void {
   const p = playerOf(g.slot);
   try { if (p) G.sim.removePlayer(p.player!.slot); } catch (e) { console.error('[gloamwick] net removePlayer failed', e); }
   G.input.setVirtual(g.slot, null);
-  if (g.joined) G.ui.toast('A friend ' + why + '.', { kind: 'info' });
+  if (g.joined) G.ui.toast((g.name || 'A friend') + ' ' + why + '.', { kind: 'info' });
   net.version++;
 }
 function onInput(d: Uint8Array, id: string): void {
@@ -155,6 +179,17 @@ function onInput(d: Uint8Array, id: string): void {
   if (!g.ptr) { f.hasAimPoint = false; f.aimWX = 0; f.aimWY = 0; }
   for (let i = IN_BYTES; i < d.length; i++) { const a = UI_ACTIONS[d[i]]; if (a && a !== 'menu') remoteUi.push(a); }
 }
+function welcome(g: Guest): void {
+  const p = playerOf(g.slot);
+  const m: Hi = p ? { t: 'welcome', slot: p.player!.slot, name: p.player!.name, color: p.player!.color, hud: G.players.indexOf(p) } : { t: 'welcome', slot: g.slot };
+  if (aHi) void aHi.send(m, { target: g.id }).catch(() => { /* gone */ });
+}
+function hostChipTick(): void {
+  if (!hostChip) return;
+  const n = guests.size, on = !!(G.sim && G.sim.started) && !G.ui.capturing;
+  const t = on ? 'ONLINE \u00b7 ' + net.code + ' \u00b7 ' + (n === 0 ? 'waiting for friends' : n === 1 ? '1 friend' : n + ' friends') : '';
+  if (hostChip.textContent !== t) { hostChip.textContent = t; hostChip.style.display = t ? '' : 'none'; }
+}
 function hostTick(): void {
   const now = performance.now(), canPlay = G.sim && G.sim.started && !G.ui.blocking;
   let cw = 0, ch = 0;
@@ -166,8 +201,8 @@ function hostTick(): void {
     if (!p && canPlay) {
       G.input.setVirtual(g.slot, f);
       try { G.sim.addPlayer(g.slot); p = playerOf(g.slot); } catch (e) { console.error('[gloamwick] net addPlayer failed', e); }
-      if (p && !g.joined) { g.joined = true; G.ui.toast(p.player!.name + ' joined from afar.', { kind: 'good' }); }
-      if (p && aHi) void aHi.send({ t: 'welcome', slot: p.player!.slot }, { target: g.id }).catch(() => { /* gone */ });
+      if (p && !g.joined) { g.joined = true; g.name = p.player!.name; G.ui.toast(g.name + ' joined from afar.', { kind: 'good' }); }
+      if (p) welcome(g);
       net.version++;
     }
     if (g.ptr && p && G.renderer) {                                    // mouse guests: cursor (normalised over the picture) -> world aim
@@ -228,13 +263,15 @@ export async function host(): Promise<void> {
   offs.push(r.onPeerLeave((c) => dropGuest(c.peerId, 'left the vigil')));
   offs.push(aHi!.onMessage((m, c) => {
     if (m.t === 'bye') { dropGuest(c.peerId, 'left the vigil'); return; }
-    if (m.t !== 'hello' || guests.has(c.peerId)) return;
+    if (m.t !== 'hello') return;
+    const old = guests.get(c.peerId);
+    if (old) { old.last = performance.now(); welcome(old); return; }   // a guest that lost us for a moment and found us again
     const slot = guests.size >= MAX_GUESTS ? -1 : freeSlot();
     if (slot < 0) { void aHi!.send({ t: 'full' }, { target: c.peerId }); return; }
-    const g: Guest = { id: c.peerId, slot, frame: emptyFrame(), last: performance.now(), seq: 0, cnt: null, ping: -1, tuned: false, ptr: false, px: 0, py: 0, joined: false, sil: false };
+    const g: Guest = { id: c.peerId, slot, name: '', frame: emptyFrame(), last: performance.now(), seq: 0, cnt: null, ping: -1, tuned: false, ptr: false, px: 0, py: 0, joined: false, sil: false };
     guests.set(c.peerId, g);
     G.input.setVirtual(slot, g.frame);
-    void aHi!.send({ t: 'welcome', slot }, { target: c.peerId });
+    welcome(g);
     if (stream) void r.addStream(stream, { target: c.peerId }).catch((e) => console.warn('[gloamwick] net addStream failed', e));
     lastHtml = ''; imgSent.clear(); mirrorDirty = true;                // newcomers need the whole picture
     net.version++;
@@ -248,7 +285,11 @@ export async function host(): Promise<void> {
   }));
   every(16, hostTick);
   every(MIRROR_MS, mirrorTick);
-  every(1000, () => { if (guests.size && aHi) void aHi.send({ t: 'hb' }).catch(() => { /* none */ }); });
+  every(1000, () => { if (guests.size && aHi) void aHi.send({ t: 'hb', n: G.players.length }).catch(() => { /* none */ }); });
+  hostChip = document.createElement('div'); hostChip.id = 'gloamwick-net-chip';
+  hostChip.style.cssText = CHIP_CSS + ';position:fixed;z-index:30;display:none';
+  document.body.appendChild(hostChip);
+  every(400, hostChipTick);
   every(2500, () => { guests.forEach((g) => { r.ping(g.id).then((ms) => { if (g.ping !== Math.round(ms)) { g.ping = Math.round(ms); net.version++; } }).catch(() => { /* gone */ }); }); });
   setState('connected');
   try { await r.ready; } catch { if (my === epoch) setState('error', 'The relay could not be reached.'); }
@@ -259,6 +300,13 @@ export async function host(): Promise<void> {
 // =====================================================================================================================
 let hostId = '', layer: HTMLDivElement | null = null, video: HTMLVideoElement | null = null, frameEl: HTMLIFrameElement | null = null, chip: HTMLDivElement | null = null;
 let raf = 0, lastMsg = 0, lastSend = 0, seq = 0, mirrorW = 0, mirrorH = 0, leaving = false, gotMirror = 0;
+let notice: HTMLDivElement | null = null, youStyle: HTMLStyleElement | null = null, recon = 0, vidT = -1, vidAt = 0, volume = 1, chipKey = '';
+const VOL_KEY = 'gloamwick:netvol';
+/** guest: loudness of the host's mix on this machine, 0..1 (remembered) */
+export function guestVolume(v?: number): number {
+  if (typeof v === 'number') { volume = Math.max(0, Math.min(1, v)); if (video) video.volume = volume; try { localStorage.setItem(VOL_KEY, String(volume)); } catch { /* private mode */ } }
+  return volume;
+}
 const cnt = new Uint8Array(NBTN), pkt = new Uint8Array(IN_BYTES), prev = new Uint8Array(IN_BYTES), outUi: number[] = [];
 const dict: Record<string, string> = {};
 const rect = { x: 0, y: 0, w: 1, h: 1, s: 1 };
@@ -320,9 +368,13 @@ function buildView(): void {
   layer.style.cssText = 'position:fixed;inset:0;background:#07060b;pointer-events:none;overflow:hidden';
   video = document.createElement('video'); video.autoplay = true; video.playsInline = true; video.disablePictureInPicture = true;
   frameEl = document.createElement('iframe'); frameEl.setAttribute('aria-hidden', 'true'); frameEl.tabIndex = -1;
-  chip = document.createElement('div');
-  chip.style.cssText = 'position:absolute;left:50%;top:6px;transform:translateX(-50%);padding:3px 10px;border-radius:10px;background:rgba(13,11,20,.72);color:#f2ead2;font:12px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;letter-spacing:.04em';
-  layer.appendChild(video); layer.appendChild(frameEl); layer.appendChild(chip);
+  chip = document.createElement('div'); chip.id = 'gloamwick-net-chip';
+  chip.style.cssText = CHIP_CSS + ';position:absolute';
+  notice = document.createElement('div'); notice.id = 'gloamwick-net-notice';
+  notice.style.cssText = 'position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:8px;border:1px solid rgba(255,210,122,.6);background:rgba(13,11,20,.86);color:#ffd27a;font:16px ui-monospace,Menlo,Consolas,monospace;text-align:center;display:none';
+  try { const sv = parseFloat(localStorage.getItem(VOL_KEY) || ''); if (sv >= 0 && sv <= 1) volume = sv; } catch { /* private mode */ }
+  video.volume = volume;
+  layer.appendChild(video); layer.appendChild(frameEl); layer.appendChild(chip); layer.appendChild(notice);
   ui.parentNode!.insertBefore(layer, ui);
   let head = '';
   document.head.querySelectorAll('style,link[rel="stylesheet"]').forEach((n) => { head += n.outerHTML; });
@@ -331,6 +383,7 @@ function buildView(): void {
   doc.write('<!doctype html><html><head><meta name="color-scheme" content="dark"><base href="' + document.baseURI.replace(/"/g, '%22') + '">' + head
     + '<style>html,body{background:transparent!important;margin:0;overflow:hidden}#boot{display:none!important}</style></head><body><div id="ui"></div></body></html>');
   doc.close();
+  youStyle = doc.createElement('style'); doc.head.appendChild(youStyle);
   layout();
   window.addEventListener('resize', layout);
   window.addEventListener('pointerup', onGuestTap, true);
@@ -358,11 +411,36 @@ function attach(st: MediaStream): void {
   const pc = room && hostId ? room.getPeers()[hostId]?.connection : null;
   if (pc) for (const r of pc.getReceivers()) { const x = r as RTCRtpReceiver & { playoutDelayHint?: number; jitterBufferTarget?: number }; try { x.playoutDelayHint = 0; x.jitterBufferTarget = 0; } catch { /* optional */ } }
 }
+function markYou(): void {
+  if (!youStyle) return;
+  const c = net.color || '#ffd27a';
+  youStyle.textContent = net.hud < 0 ? '' : `.gw-hc-${net.hud}{filter:drop-shadow(0 0 .1875rem ${c}) drop-shadow(0 0 .0625rem ${c})}`
+    + `.gw-hc-${net.hud} .gw-hc-main::before{content:"YOU";display:inline-block;margin:0 .375rem;padding:0 .3125rem;border-radius:.1875rem;background:${c};color:#0d0b14;font-size:.6875rem;font-weight:700;letter-spacing:.06em;line-height:1.35}`;
+}
+function guestChrome(now: number): void {
+  if (video) { const t = video.currentTime; if (t !== vidT) { vidT = t; vidAt = now; } }
+  const away = !recon && (now - lastMsg > AWAY_MS + 500 || (vidT > 0 && now - vidAt > AWAY_MS));
+  if (away !== net.away || !!recon !== net.reconnecting) { net.away = away; net.reconnecting = !!recon; net.version++; }
+  const nt = recon ? 'Lost the host \u2014 looking for them again\u2026' : away ? 'The host is away. Waiting for them to come back\u2026' : '';
+  if (notice && notice.textContent !== nt) { notice.textContent = nt; notice.style.display = nt ? '' : 'none'; }
+  if (!chip) return;
+  const key = net.name + net.slot + net.color + net.ping + G.input.device(0);
+  if (key === chipKey) return;
+  chipKey = key;
+  const dev = G.input.device(0);
+  chip.textContent = '';
+  const dot = document.createElement('i'); dot.style.cssText = 'display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:' + (net.color || '#ffd27a');
+  chip.appendChild(dot);
+  const ms = net.ping, q = ms < 0 ? '' : ms < 80 ? '' : ms < 160 ? ' (fair)' : ' (slow)';
+  chip.appendChild(document.createTextNode((net.name ? 'You are ' + net.name : 'ONLINE') + ' \u00b7 P' + (net.slot + 1) + (ms >= 0 ? ' \u00b7 ' + ms + ' ms' + q : '') + ' \u00b7 ' + (dev === 'touch' ? 'pause' : dev === 'kbm' ? 'Esc' : 'Start') + ': menu'));
+}
 function guestTick(): void {
   raf = requestAnimationFrame(guestTick);
   if (net.state !== 'connected' || !aIn) return;
   const now = performance.now();
-  if (now - lastMsg > TIMEOUT_MS) { void hostGone(); return; }
+  if (!recon && now - lastMsg > TIMEOUT_MS) recon = now;               // silence: give the link a while to come back
+  if (recon && now - recon > RECONNECT_MS) { void hostGone(); return; }
+  guestChrome(now);
   const f = G.input.frame(0);
   for (let i = 0; i < NBTN; i++) if (f.pressed & (1 << i)) cnt[i] = (cnt[i] + 1) & 255;
   G.input.consume(0);
@@ -386,7 +464,6 @@ function guestTick(): void {
   for (let i = 0; i < outUi.length; i++) out[IN_BYTES + i] = outUi[i];
   outUi.length = 0;
   void aIn.send(out, { target: hostId }).catch(() => { /* gone */ });
-  if (chip) { const t = 'ONLINE \u00b7 P' + (net.slot + 1) + (net.ping >= 0 ? ' \u00b7 ' + net.ping + ' ms' : '') + ' \u00b7 ' + (G.input.device(0) === 'kbm' ? 'Esc' : 'Start') + ': leave'; if (chip.textContent !== t) chip.textContent = t; }
 }
 async function hostGone(): Promise<void> {
   if (leaving) return;
@@ -396,6 +473,7 @@ async function hostGone(): Promise<void> {
 function enterGuestView(): void {
   for (let i = 0; i < 8 && G.ui.currentScreen(); i++) G.ui.closeScreen();
   G.audio.setVolumes(0, 0, 0);                                        // the host's mix arrives with the picture
+  try { G.input.setTouchVisible(true); } catch { /* no touch layer */ }
   origUiActions = G.input.uiActions;
   const orig = origUiActions.bind(G.input);
   G.input.uiActions = () => {
@@ -417,16 +495,23 @@ export async function join(raw: string): Promise<void> {
   const { my } = await open(code);
   if (my < 0 || !room) return;
   const r = room;
-  hostId = ''; seq = 0; cnt.fill(0); prev.fill(0); mirrorW = mirrorH = 0; gotMirror = 0; leaving = false;
+  hostId = ''; seq = 0; cnt.fill(0); prev.fill(0); mirrorW = mirrorH = 0; gotMirror = 0; leaving = false; recon = 0; vidT = -1; chipKey = '';
+  let said = false;
   buildView();
   if (layer) layer.style.display = 'none';
   let pending: MediaStream | null = null;
   offs.push(aHi!.onMessage((m, c) => {
     lastMsg = performance.now();
-    if (m.t === 'host' && !hostId) { hostId = c.peerId; void aHi!.send({ t: 'hello' }, { target: hostId }); }
+    if (m.t === 'host' && (!hostId || recon)) { hostId = c.peerId; void aHi!.send({ t: 'hello' }, { target: hostId }).catch(() => { /* gone */ }); }
     else if (m.t === 'welcome' && c.peerId === hostId) {
       net.slot = typeof m.slot === 'number' ? m.slot : 1;
-      if (net.state === 'connected') return;                           // a later welcome only corrects the party slot
+      recon = 0;
+      if (m.name) {
+        net.name = m.name; net.color = '#' + ((m.color || 0xffd27a) & 0xffffff).toString(16).padStart(6, '0'); net.hud = typeof m.hud === 'number' ? m.hud : -1;
+        markYou(); net.version++;
+        if (!said) { said = true; G.ui.toast('You are ' + net.name + ' (P' + (net.slot + 1) + ').', { kind: 'good', ms: 5000 }); }
+      }
+      if (net.state === 'connected') return;                           // a later welcome only corrects who we are
       if (layer) layer.style.display = '';
       setState('connected');
       enterGuestView();
@@ -436,7 +521,7 @@ export async function join(raw: string): Promise<void> {
   }));
   offs.push(aUi!.onMessage((m, c) => { if (c.peerId === hostId) { lastMsg = performance.now(); onMirror(m); } }));
   offs.push(r.onPeerStream((st, c) => { if (hostId && c.peerId !== hostId) return; if (net.state === 'connected') attach(st); else pending = st; }));
-  offs.push(r.onPeerLeave((c) => { if (c.peerId === hostId) void hostGone(); }));
+  offs.push(r.onPeerLeave((c) => { if (c.peerId !== hostId) return; if (net.state !== 'connected') void hostGone(); else if (!recon) recon = performance.now(); }));
   every(2000, () => { if (hostId && net.state === 'connected') r.ping(hostId).then((ms) => { net.ping = Math.round(ms); }).catch(() => { /* gone */ }); });
   const t0 = performance.now();
   every(1000, () => { if (!hostId && my === epoch && performance.now() - t0 > 45000 && net.state !== 'error') void leave(true).then(() => { net.role = 'guest'; setState('error', 'No game answered to that code.'); }); });
@@ -457,24 +542,29 @@ export async function leave(quiet = false): Promise<void> {
   if (wasHost) {
     Array.from(guests.keys()).forEach((id) => dropGuest(id, 'left the vigil'));
     if (observer) { observer.disconnect(); observer = null; }
-    if (stream) { for (const t of stream.getVideoTracks()) t.stop(); stream = null; }
+    if (stream) { for (const t of stream.getTracks()) t.stop(); stream = null; }
+    if (capRaf) { cancelAnimationFrame(capRaf); capRaf = 0; }
+    cap = null; capCtx = null;
+    if (hostChip) { hostChip.remove(); hostChip = null; }
     if (audioTap) { try { audioTap.disconnect(); } catch { /* fine */ } audioTap = null; }
     lastHtml = ''; imgSent.clear();
   }
   guests.clear();
   if (wasGuest) {
-    if (video) { video.srcObject = null; }
+    if (video) { const so = video.srcObject as MediaStream | null; if (so) for (const t of so.getTracks()) t.stop(); video.pause(); video.srcObject = null; }
     if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
-    layer = null; video = null; frameEl = null; chip = null; hostId = '';
+    layer = null; video = null; frameEl = null; chip = null; notice = null; youStyle = null; hostId = ''; recon = 0;
     const s = G.settings; G.audio.setVolumes(s.volMaster, s.volMusic, s.volSfx);
   }
   room = null; aHi = aIn = aUi = aCk = null;
   if (r) { try { await Promise.race([r.leave(), new Promise((res) => setTimeout(res, 1500))]); } catch { /* fine */ } }
   leaving = false;
-  if (!quiet) { net.role = 'none'; net.code = ''; net.ping = -1; setState('idle'); }
+  net.away = false; net.reconnecting = false;
+  if (!quiet) { net.role = 'none'; net.code = ''; net.ping = -1; net.name = ''; setState('idle'); }
 }
 
 /** WebRTC video numbers for the first peer (host: what is sent; guest: what arrives and how long it waits). */
+let stBytes = 0, stAt = 0;
 export async function rtcStats(): Promise<Record<string, number | string>> {
   const out: Record<string, number | string> = {};
   if (!room) return out;
@@ -484,8 +574,9 @@ export async function rtcStats(): Promise<Record<string, number | string>> {
     const st = await pc.getStats();
     st.forEach((r: Record<string, any>) => {
       if (r.kind !== 'video') return;
-      if (r.type === 'outbound-rtp') { out.sendW = r.frameWidth; out.sendH = r.frameHeight; out.sendFps = r.framesPerSecond; out.targetKbps = Math.round((r.targetBitrate || 0) / 1000); out.limit = r.qualityLimitationReason; out.encoder = r.encoderImplementation; }
+      if (r.type === 'outbound-rtp') { out.sendW = r.frameWidth; out.sendH = r.frameHeight; out.sendFps = r.framesPerSecond; out.targetKbps = Math.round((r.targetBitrate || 0) / 1000); out.limit = r.qualityLimitationReason; out.encoder = r.encoderImplementation; out.bytes = r.bytesSent; }
       if (r.type === 'inbound-rtp') {
+        out.bytes = r.bytesReceived; out.decoder = r.decoderImplementation;
         out.recvW = r.frameWidth; out.recvH = r.frameHeight; out.recvFps = r.framesPerSecond; out.decoded = r.framesDecoded;
         out.jitterBufferMs = r.jitterBufferEmittedCount ? Math.round(1000 * r.jitterBufferDelay / r.jitterBufferEmittedCount) : -1;
         out.processingMs = r.framesDecoded ? Math.round(1000 * (r.totalProcessingDelay || 0) / r.framesDecoded) : -1;
@@ -493,5 +584,7 @@ export async function rtcStats(): Promise<Record<string, number | string>> {
     });
     break;
   }
+  if (typeof out.bytes === 'number') { const now = performance.now(); if (stAt) out.kbps = Math.round((out.bytes - stBytes) * 8 / Math.max(1, now - stAt)); stBytes = out.bytes; stAt = now; }
+  out.peers = Object.keys(peers).length;
   return out;
 }

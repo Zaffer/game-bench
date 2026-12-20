@@ -3,12 +3,17 @@
 import { G } from '../core/game';
 import type { UiAction } from '../core/types';
 import { el, para, rule, list, buttonRow, defineScreen, confirm, type ListItem, type ScreenCtx } from '../ui/widgets';
-import { net, host, join, leave, guestList, guestInfo, mirrorText, rtcStats, setLeavePrompt, cleanCode, CODE_ALPHABET, type NetRole, type NetState, type NetGuestInfo } from './session';
+import { toggleFullscreen, isFullscreen } from '../ui/dom';
+import { net, host, join, leave, guestList, guestInfo, mirrorText, rtcStats, setLeavePrompt, guestVolume, cleanCode, CODE_ALPHABET, type NetRole, type NetState, type NetGuestInfo } from './session';
 
 export interface NetApi {
   readonly role: NetRole; readonly state: NetState; readonly code: string; readonly error: string;
   /** guest: round trip to the host in ms (-1 unknown) */
   readonly ping: number;
+  /** guest: the name / party slot the host gave us ('' / -1 until welcomed) */
+  readonly name: string; readonly slot: number;
+  /** guest: no picture or word from the host for 2 s / looking for the host again after a drop */
+  readonly away: boolean; readonly reconnecting: boolean;
   /** bumps whenever something a screen shows has changed */
   readonly version: number;
   /** host: connected friends */
@@ -112,7 +117,8 @@ export function initNet(): void {
   if (!document.getElementById('gloamwick-net-css')) { const st = document.createElement('style'); st.id = 'gloamwick-net-css'; st.textContent = CSS; document.head.appendChild(st); }
   G.net = {
     get role() { return net.role; }, get state() { return net.state; }, get code() { return net.code; }, get error() { return net.error; },
-    get ping() { return net.ping; }, get version() { return net.version; },
+    get ping() { return net.ping; }, get version() { return net.version; }, get name() { return net.name; }, get slot() { return net.slot; },
+    get away() { return net.away; }, get reconnecting() { return net.reconnecting; },
     guests: guestList, host, join, leave: () => leave(), link, info: guestInfo, mirrorHtml: mirrorText, stats: rtcStats,
   };
 
@@ -155,9 +161,28 @@ export function initNet(): void {
     onAction(a: UiAction) { return a !== 'cancel' && performance.now() - typedAt < 120; },
   }));
 
-  setLeavePrompt(() => {
-    void confirm('Leave your friend\u2019s game?', { title: 'Online game', yes: 'Leave', no: 'Stay' }).then((ok) => { if (ok && net.role === 'guest') void leave().then(() => G.ui.showTitle()); });
-  });
+  // guest: Esc / Start / the touch pause button opens a small menu of its own (the host's game never pauses for it)
+  G.ui.registerScreen(defineScreen({
+    id: 'net-guest', title: 'Online game', size: 'normal', cls: 'gw-coop',
+    build(c) {
+      const draw = (): void => {
+        c.body.textContent = ''; c.nav.clear();
+        para(c.body, (net.name ? 'You are ' + net.name + ' (P' + (net.slot + 1) + ') in a friend\u2019s game' : 'You are in a friend\u2019s game') + (net.ping >= 0 ? ' \u00b7 ' + net.ping + ' ms' : '') + '. The game goes on while this is open.', 'gw-lead');
+        const vol = Math.round(guestVolume() * 4) * 25;
+        type Item = ListItem & { act: () => void };
+        const items: Item[] = [
+          { label: 'Back to the game', kind: 'primary', act: () => c.close() },
+          { label: 'Volume', right: vol ? vol + '%' : 'Muted', sub: 'Pick to change.', act: () => { guestVolume(vol <= 0 ? 1 : (vol - 25) / 100); draw(); } },
+          { label: 'Fullscreen', right: isFullscreen() ? 'On' : 'Off', act: () => { toggleFullscreen(); window.setTimeout(draw, 300); } },
+          { label: 'Leave session', kind: 'danger', sub: 'Return to your own title screen.', act: () => { c.close(); void leave().then(() => G.ui.showTitle()); } },
+        ];
+        list(c.nav, c.body, items, (it) => it.act());
+        c.panel.bindNav(c.nav); c.nav.ready();
+      };
+      draw();
+    },
+  }));
+  setLeavePrompt(() => { if (net.role === 'guest' && G.ui.currentScreen() !== 'net-guest') G.ui.openScreen('net-guest'); });
   G.events.on('netState', (s) => {
     if (s.role !== 'guest' || (s.state !== 'hostleft' && s.state !== 'error')) return;
     if (G.ui.currentScreen() === null) G.ui.showTitle();

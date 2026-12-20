@@ -210,8 +210,8 @@ function spawns(g: Gen): void {
   // Tallow Road & fields (danger 1)
   // the teaching road: one dimling, then a pair, then one new face at a time where its answer is at hand
   zone('road_fields', 160, 160, 5, 1, 'wander', [{ def: 'dimling', n: [1, 1], when: 'any' }], 300, 1);
-  zone('road_pair', 149, 151, 5, 1, 'wander', [{ def: 'dimling', n: [2, 2], when: 'any' }], 300, 2);
-  zone('gate_snuffer', 146, 146, 3, 1, 'patrol', [{ def: 'snuffer', n: [1, 1], when: 'night' }], 360, 1);      // runs for the gate lamp posts: cut it off
+  zone('road_pair', 150, 154, 5, 1, 'wander', [{ def: 'dimling', n: [2, 2], when: 'any' }], 300, 2);
+  zone('gate_snuffer', 156, 149, 3, 1, 'patrol', [{ def: 'snuffer', n: [1, 1], when: 'night' }], 360, 1);      // runs for the gate lamp posts: cut it off (must sit > 12 tiles from any lit lamp or the zone never populates)
   zone('road_wolves', 163, 133, 7, 1, 'pack', [{ def: 'thornwolf', n: [2, 2], when: 'day' }, dim(2, 3)], 300, 2);
   zone('toll_bridge', 131, 163, 5, 1, 'ambush', [dim(2, 3), { def: 'poacher_blade', n: [1, 1], when: 'day', weight: 0.5 }], 300, 3, false);
   zone('west_road', 90, 128, 6, 1, 'wander', [dim(2, 4), { def: 'tusker', n: [1, 1], when: 'day', weight: 0.5 }], 280, 4);

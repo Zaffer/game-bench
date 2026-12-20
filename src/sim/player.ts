@@ -492,7 +492,13 @@ export function updatePlayer(e: Ent, wdt: number): void {
     case 'dodge': {
       c.t += dt;
       const u = c.t / DODGE_T;
-      if (u >= 1) { c.state = 'idle'; e.vx = c.dodgeX * TOP_SPEED * 0.5; e.vy = c.dodgeY * TOP_SPEED * 0.5; break; }
+      if (u >= 1) {
+        c.state = 'idle'; e.vx = c.dodgeX * TOP_SPEED * 0.5; e.vy = c.dodgeY * TOP_SPEED * 0.5;
+        // landing: a low skid of dust thrown forward along the roll (splash in water)
+        const wetL = (flagsAt(G.area, e.x, e.y) & T_WATER) !== 0;
+        G.fx.burst(wetL ? 'splash' : 'dust', e.x, e.y, 0.04, wetL ? 5 : 4, { speed: 1.5, dirX: c.dodgeX, dirY: c.dodgeY, spread: 1.4, up: wetL ? 1.4 : 0.3, life: 0.32 });
+        break;
+      }
       const sp = (DODGE_DIST / DODGE_T) * 1.5 * (1 - u * u);
       override = true; ovx = c.dodgeX * sp; ovy = c.dodgeY * sp;
       setAnim(e, 'dodge');
@@ -563,7 +569,11 @@ export function updatePlayer(e: Ent, wdt: number): void {
       const wet = (flagsAt(a, e.x, e.y) & T_WATER) !== 0;
       G.audio.play(tdef ? tdef.step : 'step_dirt', { x: e.x, y: e.y, vol: p.lanternOn ? 0.5 : 0.3 });
       if (wet) { G.fx.burst('splash', e.x, e.y, 0.05, 4, { speed: 1.2, up: 1.4 }); applyStatus(e, 'wet', 6); }
-      else if (speed > TOP_SPEED) G.fx.burst('dust', e.x, e.y, 0.03, 1, { speed: 0.4 });
+      else {
+        // a puff per footfall, by terrain: leaves off grass, dust elsewhere (one particle; two at a sprint)
+        const grass = !!tdef && tdef.step.indexOf('grass') >= 0;
+        G.fx.burst(grass ? 'leaf' : 'dust', e.x - e.vx * 0.04, e.y - e.vy * 0.04, 0.03, speed > TOP_SPEED ? 2 : 1, { speed: grass ? 0.9 : 0.4, up: grass ? 0.9 : 0.2, life: 0.35 });
+      }
     }
   }
 }

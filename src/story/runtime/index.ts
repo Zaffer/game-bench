@@ -4,13 +4,13 @@
 import { G } from '../../core/game';
 import { Btn } from '../../core/types';
 import type { Entity } from '../../core/types';
-import { initStory, storyApi, testCond, leads, LEAD_BY_ID, MAIN_LEADS, NPCS, NPC_BY_ID, LORE, LORE_BY_ID, resetStory } from '../index';
+import { initStory, storyApi, setObjectiveRefresher, testCond, leads, LEAD_BY_ID, MAIN_LEADS, NPCS, NPC_BY_ID, LORE, LORE_BY_ID, resetStory } from '../index';
 import type { Cond } from '../index';
 import { registerInteraction } from '../../sim/interact';
 import { undertowObjective } from '../../endgame/index';
 import { X, RT, on, emit, flag, now, play, idle, busy, isQueued, onScriptEnd, runTimers, clearTimers, place, players, lead, playerNear, npcEnt, itemCount } from './rt';
 import { registerHooks, reapplyWorld, completeChapter, moveNpc, worldBark, fadeTo } from './hooks';
-import { tickEncounters, resetEncounters, failEncounters, activeEncounter, bossDown, bossPending, onKill, passiveBoss, buildBarricade, spotPrompt, ensureSpots } from './siege';
+import { tickEncounters, resetEncounters, failEncounters, activeEncounter, bossDown, bossPending, onKill, passiveBoss, revealBoss, buildBarricade, spotPrompt, ensureSpots } from './siege';
 
 export { RT, play, idle } from './rt';
 export { buildBarricade, activeEncounter, bossPending } from './siege';
@@ -156,8 +156,11 @@ function objectiveText(): string {
     return p && p.id !== 'undertow' ? p.objective : u.text;
   }
   const all = leads(), open = all.filter(l => l.main && l.active);
-  const pinned = all.find(l => l.pinned && l.active) || all.find(l => l.id === 'beacon' && l.active) || open[0] || all.find(l => l.active);
+  const beacon = all.find(l => l.id === 'beacon' && l.active);
+  let pinned = all.find(l => l.pinned && l.active) || beacon || open[0] || all.find(l => l.active);
   if (!pinned) return '';
+  // the finale wins inside the tower, once the climb has reached it, and over a lead that was never started
+  if (beacon && pinned.id !== 'beacon' && (G.area?.id === 'beacon' || beacon.stage >= 2 || (pinned.main && pinned.stage <= 0))) pinned = beacon;
   const others = open.filter(l => l.id !== pinned.id && l.id !== 'beacon').length;
   // never force an order: say so while more than one question is open
   return others > 0 && pinned.main ? `${pinned.objective}  (or follow another lead: ${others} more in the journal)` : pinned.objective;
@@ -195,7 +198,11 @@ function idleBark(): void {
 function watchHart(): void {
   if (!testCond({ all: [{ lead: 'oil', at: 'glade' }, { flag: 'lead_oil', lt: 2 }, { not: { lead: 'oil', at: 'stood' } }] }) || busy() || bossPending()) return;
   const hart = passiveBoss('glimmerhart');
-  if (!hart) return;
+  if (!hart) {
+    // after a Continue, a wipe or a rest the hart must be back in its glade, undecided, or the Oil lead dead-ends
+    if (G.area?.id === 'vale' && players().some(p => !p.dead && Math.hypot(p.x - 188, p.y - 45) < 16)) revealBoss('glimmerhart', true);
+    return;
+  }
   for (const p of players()) {
     if (p.dead) continue;
     const d = Math.hypot(p.x - hart.x, p.y - hart.y);
@@ -255,6 +262,7 @@ export function initStoryRuntime(): void {
   inited = true;
   registerHooks();
   onScriptEnd(() => refreshObjective(true));
+  setObjectiveRefresher(() => refreshObjective(true));
 
   on('newGame', () => { resetStory(); resetEncounters(); clearTimers(); lastObjective = '\u0000'; lastTalk = -9; barkT = 0; for (const k in lastFired) delete lastFired[k]; });
   on('areaChange', (p: { to: string }) => onAreaChange(p?.to || G.area?.id || ''));

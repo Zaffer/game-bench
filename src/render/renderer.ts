@@ -32,12 +32,17 @@ export interface RendererX extends Renderer {
   overlay(color: number, alpha: number): void;
   /** width in internal px of a string at scale 1 */
   textWidth(str: string): number;
+  /** the next spriteId() is a character: it never counts as an occluder for see-through silhouettes */
+  charNext: boolean;
+  /** flat dithered silhouette of a frame, drawn only where a tall standing sprite in front covers it */
+  silhouette(id: number, x: number, y: number, z: number, color: number, flipX: boolean, scale: number): void;
   /** device px of the drawing buffer + CSS size, for input mapping / tests */
   readonly deviceW: number; readonly deviceH: number;
 }
 
 const MARGIN = 1;
 const MAX_SPRITES = 8192, MAX_OVERLAY = 512, MAX_TEXT = 2048, MAX_DECALS = 1024, MAX_LIGHTS = 256;
+const MAX_SIL = 48;
 const INST = 16;                       // 32-bit words per sprite instance (64 bytes)
 const CH = 16, CH_PAD = 12, CH_W = CH * 32 + CH_PAD * 2, CH_H = CH * 16 + CH_PAD * 2, MAX_CHUNKS = 40;
 const PX_X = 22.63, PX_Y = 11.32;      // screen px per world unit along the screen axes
@@ -83,6 +88,8 @@ export function createRenderer(): RendererX {
 
   // ---- CPU staging (preallocated; nothing below allocates per frame) ----
   const stBuf = new ArrayBuffer(MAX_SPRITES * INST * 4), stF = new Float32Array(stBuf), stU = new Uint32Array(stBuf);
+  const silBuf = new ArrayBuffer(MAX_SIL * INST * 4), silF = new Float32Array(silBuf), silU = new Uint32Array(silBuf);
+  let nSil = 0, charNext = false, silVAO: WebGLVertexArrayObject, silGlBuf: WebGLBuffer, depthRb: WebGLRenderbuffer | null = null;
   const soBuf = new ArrayBuffer(MAX_SPRITES * INST * 4), soF = new Float32Array(soBuf), soU = new Uint32Array(soBuf);
   const keys = new Uint32Array(MAX_SPRITES), idxA = new Uint32Array(MAX_SPRITES), idxB = new Uint32Array(MAX_SPRITES), cnt = new Uint32Array(4096);
   const ovBufC = new ArrayBuffer(MAX_OVERLAY * INST * 4), ovF = new Float32Array(ovBufC), ovU = new Uint32Array(ovBufC);
@@ -224,6 +231,7 @@ export function createRenderer(): RendererX {
     gl.bindVertexArray(quadVAO); cornerAttr(); gl.bindVertexArray(null);
     [worldVAO, worldBuf] = mkSpriteVAO(MAX_SPRITES);
     [ovVAO, ovBuf] = mkSpriteVAO(MAX_OVERLAY);
+    [silVAO, silGlBuf] = mkSpriteVAO(MAX_SIL);
     [textVAO, textBuf] = mkSpriteVAO(MAX_TEXT);
     [chunkVAO, chunkBuf] = mkSpriteVAO(CH * CH * 5);
     [decalVAO, decalBuf] = mkFloatVAO(MAX_DECALS, 16);
@@ -235,7 +243,7 @@ export function createRenderer(): RendererX {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, font.canvas);
     chunkFbo = gl.createFramebuffer();
     fogTex = null; fogW = fogH = 0;
-    sceneTex = emisTex = lightTex = finalTex = null; tw = th = 0;
+    sceneTex = emisTex = lightTex = finalTex = null; tw = th = 0; depthRb = null;
     for (let i = 0; i < chunkPool.length; i++) { chunkPool[i].tex = null; chunkPool[i].valid = false; }
     resizePending = true;
   }
@@ -247,7 +255,13 @@ export function createRenderer(): RendererX {
     if (sceneFbo) { gl.deleteFramebuffer(sceneFbo); gl.deleteFramebuffer(lightFbo); gl.deleteFramebuffer(finalFbo); }
     tw = w; th = h;
     sceneTex = mkTex(w, h, gl.NEAREST); emisTex = mkTex(w, h, gl.NEAREST); lightTex = mkTex(w, h, gl.NEAREST); finalTex = mkTex(w, h, gl.NEAREST);
-    sceneFbo = mkFbo(sceneTex, emisTex); lightFbo = mkFbo(lightTex, null); finalFbo = mkFbo(finalTex, null);
+    sceneFbo = mkFbo(sceneTex, emisTex);
+    if (depthRb) gl.deleteRenderbuffer(depthRb);
+    depthRb = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+    lightFbo = mkFbo(lightTex, null); finalFbo = mkFbo(finalTex, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -342,7 +356,8 @@ export function createRenderer(): RendererX {
     const ext = (w + h) * sc + 6;
     if (sx + ext < camSX || sx - ext > camSX + viewW || sy + ext < camSY || sy - ext > camSY + viewH) return;
     put(stF, stU, nSprites, sx, sy, w, h, fr[b], fr[b + 1], fr[b + 4], fr[b + 5], sc, rot, sway, flash,
-      packColor(tint, a255(alpha)), outline ? packColor(outline, 255) : 0, accent ? packColor(accent, 255) : 0, (flip << 8) | (emis << 16));
+      packColor(tint, a255(alpha)), outline ? packColor(outline, 255) : 0, accent ? packColor(accent, 255) : 0,
+      (flip << 8) | (emis << 16) | (!charNext && h >= 30 && alpha > 0.85 && emis === 0 && fr[b + 5] >= h * 0.7 ? 1 << 24 : 0));
     keys[nSprites++] = sortKey(depth, z);
   }
 
@@ -350,6 +365,15 @@ export function createRenderer(): RendererX {
     if (id < 0) return;
     const bias = o && o.depthBias ? o.depthBias : 0;
     pushFrame(id, Math.round((x - y) * HALF_W), Math.round((x + y) * HALF_H - z * Z_PX), x + y + bias, z, o);
+    charNext = false;
+  }
+  function silhouette(id: number, x: number, y: number, z: number, color: number, flipX: boolean, scale: number): void {
+    if (id < 0 || nSil >= MAX_SIL) return;
+    const b = id * 6, w = fr[b + 2], h = fr[b + 3];
+    const sx = Math.round((x - y) * HALF_W), sy = Math.round((x + y) * HALF_H - z * Z_PX), ext = (w + h) * scale + 6;
+    if (sx + ext < camSX || sx - ext > camSX + viewW || sy + ext < camSY || sy - ext > camSY + viewH) return;
+    put(silF, silU, nSil++, sx, sy, w, h, fr[b], fr[b + 1], fr[b + 4], fr[b + 5], scale, 0, 0, 0,
+      packColor(0xffffff, 255), packColor(color, 255), 0, 3 | ((flipX ? 1 : 0) << 8) | (1 << 16) | (2 << 24));
   }
   function sprite(frame: string, x: number, y: number, z: number, o?: SpriteOpts): void {
     const id = frameIds.get(frame);
@@ -754,12 +778,20 @@ export function createRenderer(): RendererX {
             if (alpha > 0.995) alpha = 1;
           }
           const tint = packColor(dTint[i], a255(alpha));
-          const sway = fl & 2 ? 1 : 0;
+          let sway = fl & 2 ? 1 : 0;
+          if (sway && h < 30) {
+            // low foliage rustles hard as a lamplighter wades through it
+            for (let k = 0; k < np; k++) {
+              const ddx = plX[k] - sx, ddy = (plY[k] - sy) * 2, dd = ddx * ddx + ddy * ddy;
+              if (dd < 196) { const v = 1 + 3.2 * (1 - Math.sqrt(dd) / 14); if (v > sway) sway = v; }
+            }
+          }
           const z = dZ[i];
+          const fbits = (flip << 8) | (h >= 30 ? 1 << 24 : 0);   // tall decos occlude (see silhouette pass)
           for (let s = dSlice[i], se = dSlice[i + 1]; s < se; s++) {
             if (nSprites >= MAX_SPRITES) return;
             const c0 = slF[s * 3], cw = slF[s * 3 + 1];
-            put(stF, stU, nSprites, sx, sy, cw, h, fr[b] + c0, fr[b + 1], ax - c0, ay, 1, 0, sway, 0, tint, 0, 0, flip << 8);
+            put(stF, stU, nSprites, sx, sy, cw, h, fr[b] + c0, fr[b + 1], ax - c0, ay, 1, 0, sway, 0, tint, 0, 0, fbits);
             keys[nSprites++] = sortKey(slF[s * 3 + 2], z);
           }
         }
@@ -820,7 +852,7 @@ export function createRenderer(): RendererX {
     camOX = (cam.x - cam.y) * HALF_W - viewW * 0.5;
     camOY = (cam.x + cam.y) * HALF_H - cam.z * Z_PX - viewH * 0.5;
     camSX = Math.floor(camOX); camSY = Math.floor(camOY);
-    nSprites = nOv = nText = nDecals = nLights = 0;
+    nSprites = nOv = nText = nDecals = nLights = 0; nSil = 0; charNext = false;
     flashAlpha = 0; edgeAlpha = 0;
     const tr = env.weather === 'rain' ? 1 : 0, tm = env.weather === 'mist' ? 1 : 0;
     const k = Math.min(1, frameDt * 1.5);
@@ -907,8 +939,20 @@ export function createRenderer(): RendererX {
       gl.bindVertexArray(worldVAO);
       gl.bindBuffer(gl.ARRAY_BUFFER, worldBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, soF, 0, nSprites * INST);
+      const sil = nSil > 0 && !!depthRb;
+      if (sil) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nSprites);
       draws++;
+      if (sil) {
+        // see-through silhouettes: pass only where a tall standing sprite nearer the camera wrote depth
+        gl.depthFunc(gl.GREATER); gl.depthMask(false);
+        gl.bindVertexArray(silVAO);
+        gl.bindBuffer(gl.ARRAY_BUFFER, silGlBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, silF, 0, nSil * INST);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nSil);
+        draws++;
+        gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+      }
     }
 
     // ---- lightmap ----
@@ -1099,7 +1143,8 @@ export function createRenderer(): RendererX {
       return s;
     },
     debugStats() { return { sprites: statSprites, draws: statDraws }; },
-    frameId, spriteId, dot, crescent, textWidth,
+    frameId, spriteId, dot, crescent, textWidth, silhouette,
+    get charNext() { return charNext; }, set charNext(v: boolean) { charNext = v; },
     edge(color: number, alpha: number): void { if (alpha > edgeAlpha) { edgeColor = color; edgeAlpha = alpha > 1 ? 1 : alpha; } },
     overlay(color: number, alpha: number): void { if (alpha > flashAlpha) { flashColor = color; flashAlpha = alpha > 1 ? 1 : alpha; } },
   };

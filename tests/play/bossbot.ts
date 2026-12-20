@@ -9,6 +9,7 @@ const PLAN: Record<string, { area: string; lvl: number }> = {
   choirmaster: { area: 'chapel', lvl: 3 }, glimmerhart: { area: 'vale', lvl: 5 }, brannoch: { area: 'vale', lvl: 5 },
   hollow_maw: { area: 'vale', lvl: 7 }, maren: { area: 'beacon', lvl: 10 }, undertow: { area: 'beacon', lvl: 11 },
 };
+const ALLIES = (process.env.BOT_ALLIES || '').split(',').filter(Boolean);     // e.g. BOT_ALLIES=ally_odile,ally_marta,ally_hart
 const ids = arg === 'all' ? Object.keys(PLAN) : arg.split(',');
 
 // ---- runs inside the page: one decision every 100 ms of game time
@@ -75,14 +76,16 @@ const BOT = `window.__bot = async function(bossId, maxS, dodge) {
     // -- 3. heal when it is quiet
     if (p.player.flask > 0 && ((p.hp < p.maxHp * 0.5 && !wind && (d > 3.2 || b.stagger > 0 || (m.atk && m.phase === 2))) || (p.hp < p.maxHp * 0.3 && (!wind || wind.left > 0.6)))) { st.flasks = fl0 - p.player.flask + 1; await act({ toward: { dx: -ux, dy: -uy }, press: ['Flask'] }, 750); continue; }
     // -- 4. the bar says "Shrouded": bring it to a flame, or light one
-    if (bs.shroud) {
-      const brs = G.area.entities.filter(e => e.interact && e.interact.kind === 'brazier' && /^(chapel|beacon)_brazier_/.test(e.tag || '') && Math.hypot(e.x - b.x, e.y - b.y) < 22);
-      let tgt = null, td = 1e9; for (const z of brs) { const zd = Math.hypot(z.x - p.x, z.y - p.y) + (z.interact.data.lit ? 0 : 4); if (zd < td) { td = zd; tgt = z; } }
-      if (tgt) {
-        const zx = tgt.x - p.x, zy = tgt.y - p.y, zd = Math.hypot(zx, zy);
-        const prompt = (o.interact || o.prompts || []).length > 0;
-        if (!tgt.interact.data.lit && prompt && zd < 2.6) { st.lit++; await act({ aimAt: { dx: zx, dy: zy }, hold: ['Interact'], press: ['Interact'] }, 500); continue; }
-        if (zd > (tgt.interact.data.lit ? 2.2 : 1.1)) { await act({ toward: { dx: zx, dy: zy } }, 100); continue; }
+    {
+      const brs = G.area.entities.filter(e => e.interact && e.interact.kind === 'brazier' && /^(crypt|beacon)_brazier_/.test(e.tag || '') && Math.hypot(e.x - b.x, e.y - b.y) < 22);
+      const nLit = brs.filter(z => z.interact.data.lit).length;
+      let tgt = null, td = 1e9; for (const z of brs) { if (z.interact.data.lit) continue; const zd = Math.hypot(z.x - p.x, z.y - p.y); if (zd < td) { td = zd; tgt = z; } }
+      // shrouded: run for the nearest unlit brazier. The Undertow snuffs them, so keep a spare burning when one is close by.
+      if (tgt && (bs.shroud || (bossId === 'undertow' && nLit < 3 && td < 7 && !m.atk))) {
+        const zx = tgt.x - p.x, zy = tgt.y - p.y, zd = td;
+        const prompt = (o.interact || o.prompts || []).some(q => /light|kindle/i.test(q.text || ''));
+        if (prompt && zd < 2.2) { st.lit++; await act({ aimAt: { dx: zx, dy: zy }, press: ['Interact'] }, 300); continue; }
+        await act({ toward: { dx: zx, dy: zy } }, 100); continue;
       }
     }
     // -- 5. small adds in the way die first; otherwise close and swing
@@ -93,7 +96,7 @@ const BOT = `window.__bot = async function(bossId, maxS, dodge) {
     st.swings++; await act({ aimAt: { dx: tx, dy: ty }, press: [b.stagger > 0.6 && td2 === d ? 'Heavy' : 'Attack'] }, 180);
   }
   st.t = +(G.time.now - t0).toFixed(1); st.dmg = Math.round(st.dmg); st.minHp = Math.round(st.minHp); st.flasks = fl0 - p.player.flask; st.specials = Object.keys(st.specials).join(',');
-  st.brz = G.area.entities.filter(e => e.interact && e.interact.kind === 'brazier' && /^(chapel|beacon)_brazier_/.test(e.tag || '')).map(e => (e.interact.data.lit ? 'L' : 'u') + Math.round(Math.hypot(e.x - b.x, e.y - b.y))).join(' '); st.maxHp = p.maxHp; st.maxFlask = p.player.maxFlask;
+  st.brz = G.area.entities.filter(e => e.interact && e.interact.kind === 'brazier' && /^(crypt|beacon)_brazier_/.test(e.tag || '')).map(e => (e.interact.data.lit ? 'L' : 'u') + Math.round(Math.hypot(e.x - b.x, e.y - b.y))).join(' '); st.maxHp = p.maxHp; st.maxFlask = p.player.maxFlask;
   return st;
 }`;
 
@@ -109,7 +112,8 @@ for (const id of ids) {
       await s.eval(BOT);
       await A(`G.progress.grantKindling(${plan.lvl}); const S=['vigor','edge','breath','vigor','edge','glow']; for (let i=0;i<${plan.lvl};i++) G.progress.kindle(G.players[0], S[i%S.length]); const p=G.players[0]; p.hp=p.maxHp; p.player.flask=p.player.maxFlask;`);
       if (plan.area !== 'vale') { await A(`await G.world.travel('${plan.area}')`); await A(`await A.advance(600)`); await settle(8); }
-      if (id === 'choirmaster') await A(`G.setFlag('opening',3); G.setFlag('lead_flame',1); const r=G.world.object('choirmaster_arena'); D.tp(r.obj.x, r.obj.y); await A.advance(2500)`);
+      if (id === 'undertow') await A(`const h=G.world.object('beacon_hearth'); D.tp(h.obj.x, h.obj.y+6); await A.advance(600); for (const k of (process_allies)) G.setFlag(k, 1); const e=G.bosses.spawn('undertow', h.obj.x, h.obj.y+2, {force:true}); await A.advance(400); G.bosses.start(e); await A.advance(1500);`.replace('process_allies', JSON.stringify(ALLIES)));
+      else if (id === 'choirmaster') await A(`G.setFlag('opening',3); G.setFlag('lead_flame',1); const r=G.world.object('choirmaster_arena'); D.tp(r.obj.x, r.obj.y); await A.advance(2500)`);
       else await A(`let e=G.bosses.entity('${id}'); const p=G.players[0];
         if (!e) { ${id === 'brannoch' ? 'D.tp(186.5,52.5); await A.advance(300);' : ''} e=G.bosses.spawn('${id}', p.x+5, p.y, {force:true}); }
         else { let ok=false; for (const [ox,oy] of [[0,5],[5,0],[-5,0],[0,-5],[4,4],[-4,4]]) if (!ok && G.sim.los(e.x,e.y,e.x+ox,e.y+oy)) { D.tp(e.x+ox,e.y+oy); ok=true; } }

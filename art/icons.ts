@@ -15,6 +15,10 @@ export const ICON_IDS: string[] = ICON_DEFS.map(d => d.id);
 export const ICON_ALIASES: Record<string, string> = {
   gloamwax: 'wax', candle: 'tallow', moth: 'charm_moth', pip: 'paw', gloam: 'gloamheart', low_fog: 'hidden',
   sword: 'blade', hp: 'heart', gold: 'coin',
+  // the sim registers statuses as `icon/st_<id>`
+  ...Object.fromEntries(STATUSES.map(d => ['st_' + d.id, d.id])),
+  kindled_mark: 'dazzled', st_kindled_mark: 'dazzled', ward_slow: 'warded', st_ward_slow: 'warded', st_shielded: 'warded', st_regen: 'fed',
+  card_wick: 'flame_pip', card_pip: 'paw', card_shrine_moth: 'charm_moth', card_hollow_maw: 'skull', card_choir_shade: 'cursed', card_poacher: 'sword_crossed',
 };
 
 export const source: BakeSource = {

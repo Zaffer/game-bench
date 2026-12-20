@@ -7,4 +7,4 @@ export { NPCS, NPC_BY_ID, PLACES, SPEAKERS, MAREN_AFTER } from './npcs';
 export { ENDINGS, ENDING_BY_ID, CREDITS, RELIGHT_WAX } from './endings';
 export { LORE, LORE_BY_ID, TIPS, BESTIARY, BESTIARY_BY_ID, BARKS } from './lore';
 export type { BarkSet } from './lore';
-export { initStory, storyApi, runScript, registerHook, advanceLead, resetStory, test as testCond, leads, journal } from './runner';
+export { initStory, storyApi, runScript, registerHook, advanceLead, resetStory, setObjectiveRefresher, test as testCond, leads, journal } from './runner';

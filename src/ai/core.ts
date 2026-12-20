@@ -167,6 +167,8 @@ export function orbit(e: Ent, t: Entity, ring: number, sign: number, speed: numb
 
 // ------------------------------------------------------------------ stage manager ("Belgian AI")
 export const GRID_CAP = 12, ATK_CAP = 10, ATK_GAP = 0.4;
+/** at most this many mobs hold an attack token on one player at a time (the rest circle and wait their turn) */
+export const MAX_ATTACKERS = 2;
 interface Token { id: number; w: number; until: number }
 interface Stage { slot: Int32Array; slotT: Float64Array; tok: Token[]; last: number; typeCd: Record<string, number>; alpha: number; alphaT: number }
 const stages = new Map<number, Stage>();
@@ -217,12 +219,24 @@ export function requestAttack(e: Ent, t: Entity, atk: MobAttackDef): boolean {
   if (now < s.last) s.last = -9;
   for (let i = 0; i < s.tok.length; i++) if (s.tok[i].id === e.id) return true;
   const used = cleanTokens(s, now), w = atk.weight ?? 3;
-  if (used + w > ATK_CAP || now - s.last < ATK_GAP) return false;
+  if (used + w > ATK_CAP || s.tok.length >= MAX_ATTACKERS || now - s.last < ATK_GAP) return false;
+  if (!onScreen(e, t)) return false;
   const cd = s.typeCd[atk.id];
   if (cd !== undefined && cd > now && cd < now + 5) return false;
   s.tok.push({ id: e.id, w, until: now + 2.6 + atk.telegraph + atk.active + atk.recovery });
-  s.last = now; s.typeCd[atk.id] = now + (atk.heavy ? 1.4 : 0.5);
+  s.last = now; s.typeCd[atk.id] = now + (atk.heavy ? 1.4 : atk.id === 'swipe' ? 1.6 : 0.5);
   return true;
+}
+/** Is the attacker inside the target's view (iso screen space, conservative box for 1280x720 at 3x)? */
+export function onScreen(e: Entity, t: Entity): boolean {
+  const dx = e.x - t.x, dy = e.y - t.y;
+  return Math.abs(dx - dy) < 12 && Math.abs(dx + dy) < 13;
+}
+/** Was `id` the pack leader on any stage? (clears the claim) */
+export function alphaFell(id: number): boolean {
+  let was = false;
+  stages.forEach(s => { if (s.alpha === id) { was = true; s.alpha = 0; } });
+  return was;
 }
 export function releaseAttack(e: Ent): void {
   stages.forEach(s => { for (let i = s.tok.length - 1; i >= 0; i--) if (s.tok[i].id === e.id) { s.tok[i] = s.tok[s.tok.length - 1]; s.tok.pop(); } });
@@ -392,7 +406,7 @@ export function idle(e: Ent, dt: number): void {
 }
 
 // ------------------------------------------------------------------ combat routines
-export interface MeleeOpt { ring: number; behind?: boolean; front?: boolean; wait: [number, number]; burst: number; feint?: number; atk?: number }
+export interface MeleeOpt { ring: number; behind?: boolean; front?: boolean; wait: [number, number]; burst: number; feint?: number; atk?: number; /** keep circling the ring at this speed while waiting */ circle?: number }
 /** Take a slot on the ring, wait for a turn, dart in, strike, back off. mem.ph: 0 position, 1 commit, 2 back off. */
 export function melee(e: Ent, t: Ent, dt: number, o: MeleeOpt): void {
   const m = e.mob!, mem = m.mem, ai = o.atk ?? 0, atk = m.def.attacks[ai];
@@ -424,9 +438,10 @@ export function melee(e: Ent, t: Ent, dt: number, o: MeleeOpt): void {
   if (k < 0) { if (d > o.ring + 6) moveTo(e, t.x, t.y, 1, t); else orbit(e, t, o.ring + 2.2, mem.sign, 0.5); return; }
   const sa = k * (TAU / 8), aerr = angDiff(own, sa);
   if (d > o.ring + 3 || mem.stk > 0 || !los(e.x, e.y, t.x, t.y, SOLID_MOVE)) { moveTo(e, t.x + Math.cos(sa) * o.ring, t.y + Math.sin(sa) * o.ring, 1, t); m.face = NaN; }
+  else if (o.circle) orbit(e, t, o.ring, mem.sign, o.circle);
   else if (Math.abs(aerr) > 0.3) orbit(e, t, o.ring, aerr > 0 ? 1 : -1, 0.95);
   else { const err = clamp(d - o.ring, -1, 1); m.moveX = ux * err * 0.8; m.moveY = uy * err * 0.8; }
-  const inPos = Math.abs(aerr) < 0.7 && d < o.ring + 1.3;
+  const inPos = (o.circle ? true : Math.abs(aerr) < 0.7) && d < o.ring + 1.3;
   if ((inPos ? mem.t <= 0 : mem.t <= -2.5 && d < o.ring + 3) && mobReady(e, ai) && requestAttack(e, t, atk)) {
     mem.ph = 1; mem.t = 2.2; mem.feint = o.feint && G.rng.chance(o.feint) ? 1 : 0;
   }

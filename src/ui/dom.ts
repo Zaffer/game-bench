@@ -295,6 +295,10 @@ export function applyViewport(root: HTMLElement): boolean {
   de.style.setProperty('--ui-scale', String(s));
   de.style.fontSize = 16 * s + 'px';
   de.style.setProperty('--hud-inset', viewport.insetX + 'px');
+  // Silkscreen is an 8 px bitmap face: label sizes snap to whole multiples of 8 device px so it never blurs.
+  const dpr = window.devicePixelRatio || 1;
+  const tiers: [string, number][] = [['xs', 10], ['s', 13], ['m', 16], ['l', 24], ['xl', 40], ['xxl', 56], ['logo', 104]];
+  for (const [n, d] of tiers) de.style.setProperty('--fl-' + n, (Math.max(1, Math.floor((d * s * dpr) / 8 + 0.5)) * 8) / dpr + 'px');
   root.dataset.vp = '1';
   root.classList.toggle('gw-compact', viewport.compact);
   root.classList.toggle('gw-portrait', viewport.portrait);

@@ -76,13 +76,81 @@ console.log('  host rtc :', JSON.stringify(await he<any>(`return await G.net.sta
 console.log('  guest rtc:', JSON.stringify(await ce<any>(`return await G.net.stats()`)));
 console.log('  guest video:', JSON.stringify(cs), 'ping', ping, 'ms');
 await H.screenshot('net_host2'); await C.screenshot('net_guest2');
-// guest opens the host pause menu? (no) - guest leaves -> host back to 1
-await ce(`G.net.leave()`);
-const one = await H.waitFor(`(()=>window.__dbg.G.players.length===1)()` as any, 8000, 'host 1 player');
-check('guest leave removes the player', !!one, 'players=' + await he<number>(`return G.players.length`));
-await C.waitFor(`(()=>window.__dbg.G.net.state==='idle')()` as any, 5000, 'idle');
-check('guest back to idle', (await ce<string>(`return G.net.state`)) === 'idle' && !(await C.eval<boolean>(`!!document.getElementById('gloamwick-net')`)));
+// ---- identity + chrome
+const who = await ce<any>(`return {name:G.net.name, slot:G.net.slot, chip:document.getElementById('gloamwick-net-chip').textContent, you:document.querySelector('#gloamwick-net iframe').contentDocument.head.lastChild.textContent.length}`);
+check('guest knows who it is', who.name === 'Tamsin' && /You are Tamsin/.test(who.chip) && / ms/.test(who.chip) && who.you > 20, JSON.stringify(who.chip));
+const hchip = await H.eval<string>(`document.getElementById('gloamwick-net-chip').textContent`);
+check('host chip shows code + friends', hchip.includes(String(code)) && /1 friend/.test(hchip), hchip);
+
+// ---- guest pause = local menu, host keeps playing
+await C.tap('Escape'); await C.sleep(400);
+const gm = await ce<any>(`return {scr:G.ui.currentScreen(), txt:document.getElementById('ui').textContent}`);
+const hp = await he<any>(`return {scr:G.ui.currentScreen(), blocking:G.ui.blocking}`);
+check('guest Esc opens a local menu, host not paused', gm.scr === 'net-guest' && /Leave session/.test(gm.txt) && /Volume/.test(gm.txt) && hp.scr === null && !hp.blocking, JSON.stringify(hp));
+await C.screenshot('net_guest_menu');
+await C.tap('Escape'); await C.sleep(300);
+check('guest menu closes', (await ce<any>(`return G.ui.currentScreen()`)) === null);
+
+// ---- code + link again from the host's Play Together screen; guest clicks a mirrored button
+await he(`G.ui.openScreen('coop')`); await H.sleep(700);
+const ht = await H.eval<string>(`document.getElementById('ui').textContent`);
+check('host screen shows code + link', ht.includes('join=' + code) && /Tamsin/.test(ht), '');
+const pt = await C.waitFor<any>(`(()=>{ const f=document.querySelector('#gloamwick-net iframe'), d=f.contentDocument; const b=[...d.querySelectorAll('.gw-btn')].find(e=>e.textContent.trim()==='Done'); if(!b) return null; const r=b.getBoundingClientRect(), fr=f.getBoundingClientRect(), s=fr.width/f.offsetWidth; return {x:fr.left+(r.left+r.width/2)*s, y:fr.top+(r.top+r.height/2)*s}; })()` as any, 5000, 'mirrored Done');
+await C.screenshot('net_guest_mirror');
+if (pt) await C.click(pt.x, pt.y);
+const closed = await H.waitFor(`(()=>window.__dbg.G.ui.currentScreen()===null)()` as any, 3000, 'host screen closed');
+check('guest click on mirrored button reaches host', !!pt && !!closed, JSON.stringify(pt));
+
+// ---- second guest: touch device, by ?join= link
+const t2 = Date.now();
+const T = await openGame({ dir: DIR, viewport: { width: 844, height: 390 }, touch: true, mobile: true, query: 'join=' + code });
+const tj = await T.waitFor(`(()=>window.__dbg.G.net.state==='connected')()` as any, 40000, 'touch guest connected');
+check('?join= link connects a touch guest', !!tj, (Date.now() - t2) + ' ms incl. boot; state=' + await T.eval<string>(`window.__dbg.G.net.state+' '+window.__dbg.G.net.error`));
+const three = await H.waitFor(`(()=>window.__dbg.G.players.length===3)()` as any, 8000, 'host 3 players');
+check('host has 3 players', !!three, 'players=' + await he<number>(`return G.players.length`));
+await T.waitFor(`(()=>{const i=window.__dbg.G.net.info(); return i.video && i.video.w>0 && i.video.t>0})()` as any, 15000, 'video');
+await T.sleep(800);
+const cdp = await T.page.context().newCDPSession(T.page);
+const touchAt = (type: string, x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] } as any);
+const q0 = await he<{ x: number; y: number }>(`const p=G.players[2]; return {x:p.x,y:p.y}`);
+await touchAt('touchStart', 120, 290); await T.sleep(60);
+for (let i = 1; i <= 6; i++) { await touchAt('touchMove', 120 + i * 12, 290); await T.sleep(30); }
+await T.sleep(900);
+const tshow = await T.eval<boolean>(`!!document.querySelector('.gw-touch.gw-show')`);
+await T.screenshot('net_touch');
+await touchAt('touchEnd', 0, 0); await H.sleep(300);
+const q1 = await he<{ x: number; y: number }>(`const p=G.players[2]; return {x:p.x,y:p.y}`);
+const tmoved = Math.hypot(q1.x - q0.x, q1.y - q0.y);
+check('touch guest: controls show and the stick moves host P3', tshow && tmoved > 0.3, `shown=${tshow} moved ${tmoved.toFixed(2)} tiles, name=${await T.eval<string>(`window.__dbg.G.net.name`)}`);
+await H.screenshot('net_host3');
+
+// ---- stream numbers 20 s after the first guest joined
+const wait20 = 20000 - (Date.now() - t1 - joinMs); if (wait20 > 0) await H.sleep(wait20);
+await he(`return await G.net.stats()`); await ce(`return await G.net.stats()`); await H.sleep(3000);
+const hs = await he<any>(`return await G.net.stats()`), gs = await ce<any>(`return await G.net.stats()`);
+console.log('  host rtc @20s :', JSON.stringify(hs)); console.log('  guest rtc @20s:', JSON.stringify(gs));
+check('stream is sharp: >= 2x internal and >= 30 fps', gs.recvH >= 440 && gs.recvFps >= 30, `${gs.recvW}x${gs.recvH} @ ${gs.recvFps} fps, ${gs.kbps} kbps, buffer ${gs.jitterBufferMs} ms, limit=${hs.limit}`);
+
+// ---- a guest that vanishes without a word is removed
+const t3 = Date.now();
+await T.page.close({ runBeforeUnload: false });
+const backTo2 = await H.waitFor(`(()=>window.__dbg.G.players.length===2)()` as any, 9000, 'host 2 players');
+check('vanished guest removed within 9 s', !!backTo2, (Date.now() - t3) + ' ms');
+await T.close().catch(() => {});
+
+// ---- host leaves: guest gets a clear message and returns to the title
 await he(`G.net.leave()`);
+const hl = await C.waitFor(`(()=>window.__dbg.G.net.state==='hostleft')()` as any, 15000, 'hostleft');
+await C.sleep(500);
+const gl = await ce<any>(`return {scr:G.ui.currentScreen(), txt:document.getElementById('ui').textContent, layer:!!document.getElementById('gloamwick-net')}`);
+check('host leaves -> guest told', !!hl && gl.scr === 'coop' && /host has left/i.test(gl.txt) && !gl.layer, gl.scr);
+await C.screenshot('net_hostleft');
+await C.tap('Enter'); await C.sleep(900);
+check('guest back on its title', (await ce<any>(`return G.ui.currentScreen()`)) === 'title' && (await ce<string>(`return G.net.state`)) === 'idle');
+const hd = await he<any>(`return {chip:!!document.getElementById('gloamwick-net-chip'), role:G.net.role, players:G.players.length, stats:Object.keys(await G.net.stats()).length}`);
+check('host torn down', !hd.chip && hd.role === 'none' && hd.players === 1 && hd.stats === 0, JSON.stringify(hd));
+const noisy = [...H.console, ...C.console].filter((l) => /\[gloamwick\] net/.test(l));
+check('console not spammed by relay errors', noisy.length <= 4, noisy.length + ' net lines');
 const errs = [...H.errors, ...C.errors].filter((e) => !/relay|WebSocket|wss:/i.test(e));
 console.log('ERRORS', errs.slice(0, 8).join('\n').slice(0, 1500));
 const bad = results.filter((r) => !r[1]);

@@ -7,3 +7,4 @@ export { spawnMob, mobDie, registerBrain, mobAttack, mobReady } from '../sim/mob
 export { setAnim, tickAnim, walkable, entityById } from '../sim/world';
 export { propByTag, isLit, setLit } from '../sim/interact';
 export { spawnWax } from '../sim/party';
+export { S as SIMSTATE } from '../sim/state';

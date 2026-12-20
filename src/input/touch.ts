@@ -12,8 +12,8 @@ const CSS = `
 .gw-touch.gw-show{opacity:1;visibility:visible;transition:opacity .1s linear}
 .gw-touch canvas,.gw-touch .gw-lbl,.gw-touch .gw-nub{position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated}
 .gw-tb{opacity:.8;transition:transform .1s ease-out,filter .14s linear,opacity .14s linear;will-change:transform}
-.gw-tb.gw-mini{opacity:.66}
-.gw-tb.on{opacity:1;transform:scale(.9);filter:brightness(1.5) saturate(1.2);transition:none}
+.gw-tb.gw-mini{opacity:.72}
+.gw-tb.on{opacity:1;transform:scale(.88);filter:brightness(1.6) saturate(1.25) drop-shadow(0 0 6px rgba(255,224,138,.7));transition:none}
 .gw-pill{opacity:.62}
 .gw-pill.lit{opacity:.96}
 .gw-lbl{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;text-transform:uppercase;
@@ -59,15 +59,15 @@ const SPECS: Omit<TBtn, 'el' | 'lbl'>[] = [
   disc('block', Btn.Block, 'shield', 102, 191, 31),
   disc('art1', Btn.Art1, 'art1', 263, 121, 24),
   disc('art2', Btn.Art2, 'art2', 225, 200, 24),
-  disc('art3', Btn.Art3, 'art3', 171, 246, 24),
+  disc('art3', Btn.Art3, 'art3', 184, 250, 24),
   disc('flask', Btn.Flask, 'flask', 271, 44, 25),
-  disc('lamp', Btn.Lantern, 'lamp', 326, 42, 21, { mini: true }),
+  disc('lamp', Btn.Lantern, 'lamp', 328, 42, 24, { mini: true }),
   disc('item', Btn.Item, 'pouch', 37, 171, 25),
-  disc('next', Btn.ItemNext, 'next', 24, 215, 14, { mini: true }),
-  { ...disc('interact', Btn.Interact, 'none', 86, 254, 0), pw: 52, ph: 20 },
-  disc('pause', Btn.Pause, 'pause', 30, 30, 19, { mini: true, anchor: ANCHOR_TR, ui: 'menu' }),
-  disc('journal', Btn.Journal, 'book', 77, 30, 19, { mini: true, anchor: ANCHOR_TR, ui: 'journal' }),
-  disc('pip', Btn.PetCmd, 'moth', 124, 30, 19, { mini: true, anchor: ANCHOR_TR }),
+  disc('next', Btn.ItemNext, 'next', 28, 232, 24, { mini: true }),
+  { ...disc('interact', Btn.Interact, 'none', 106, 258, 0), pw: 48, ph: 24 },
+  disc('pause', Btn.Pause, 'pause', 34, 32, 24, { mini: true, anchor: ANCHOR_TR, ui: 'menu' }),
+  disc('journal', Btn.Journal, 'book', 90, 32, 24, { mini: true, anchor: ANCHOR_TR, ui: 'journal' }),
+  disc('pip', Btn.PetCmd, 'moth', 146, 32, 24, { mini: true, anchor: ANCHOR_TR }),
 ];
 
 const STICK_R = 56, STICK_DEAD = 0.15, AIM_START = 14, AIM_STOP = 8, HIT_SLOP = 12, LEFT_ZONE = 0.45;
@@ -135,7 +135,7 @@ export class TouchPad {
     const minDim = Math.min(this.W, this.H);
     const auto = Math.max(0.82, Math.min(1.3, minDim / 390));
     // never let the cluster outgrow a short screen (pill top must stay below the top-right minis)
-    const fit = Math.max(0.6, (this.H - iT - iB - 58) / 276);
+    const fit = Math.max(0.6, (this.H - iT - iB - 62) / 284);
     const s = this.scale = Math.min(ts * auto, Math.max(fit, 0.6));
     // art pixel = an integer multiple of the game's own pixel so the overlay never looks "mixel-y"
     const dpr = window.devicePixelRatio || 1;

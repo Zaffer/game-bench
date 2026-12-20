@@ -85,3 +85,21 @@ It reached the village, the elders' council and three open leads unaided. Fixed 
 reported (and the solo "Pip's spark" revive explained in AGENTS.md), Pip's own prompt only when you step right onto her,
 pause label "&" glyph. Still open (next cycle): backing plates behind objective / bark text and bark font size, tutorial
 toast pacing in the first minute, portrait quality, night combat readability, Pallbearer placement near the village.
+
+### Cycle 3 (work-time 2h25m → ; wall 14:13 EST onward, third usage window)
+Measured before the wave on the cycle-2 build: 60 fps locked (p99 16.8 ms) at 1080p, ultrawide and phone-DPR3 with 4x CPU
+throttle; heap 23 MB; offline reload boots from the `gloamwick:` cache; audio output present but quiet (peak 0.24) → +7 dB.
+Wave 3 (6 owners, 21 min, ≈3.8M weighted tokens):
+- **Online co-op** — "remote couch" over WebRTC (trystero signalling): host streams canvas + audio, mirrors the DOM UI, guests
+  send input frames. Two-browser test over public relays passes 11/11 (join by code < 1 s, 5 taps → 5 presses, 54–61 fps).
+- **Feel** — hit-stop 42/75 ms (+crit/kill), white flash, stronger knockback, parry feedback, red edge pulse on hurt, night rim
+  outlines + eye glints, windup flashes (magenta = unblockable), float text de-duplicated.
+- **UI** — text plates, DOM speech bubbles for barks, one-at-a-time contextual hint queue (first-minute toasts 11 → hints),
+  framed portraits + numbered choices, text-size setting, controls reference.
+- **Encounters** — road gradient (lone dimling → pair → one snuffer at the gate lamps), pallbearer moved to the Rise and
+  softened; bosses retuned with an honest dodge bot (Glimmerhart 57 s, Brannoch 47 s, Maw 81 s, Maren 71 s wins;
+  Choirmaster phase 2 and the Undertow not yet won by the bot → next pass).
+- **Endgame** — the Undertow is now reachable after the ending (stair in the Hollow), 3 floors + warden, haul banked on
+  climbing out, half lost on death. Brannoch-duel branch verified live.
+- **Cards** — "Vigil" at the inn's card table: 4 opponents, collection earned from first wins / bosses / lore stones, deck
+  editor, 22/22 checks on desktop and phone.

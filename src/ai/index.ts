@@ -5,7 +5,7 @@ import { TEAM_RIVAL, type Entity } from '../core/types';
 import type { Ent } from '../sim/types';
 import { spawnMob } from '../sim/mob';
 import { registerMobs, MOB_IDS, MOB_TIER } from '../content/mobs';
-import { registerBrains, poacherFell } from './brains';
+import { registerBrains, poacherFell, packFell } from './brains';
 import { BUF, noise, setObjective, resetStages, attackLoad, navStats, GRID_CAP, ATK_CAP } from './core';
 
 export type EliteMod = 'kindled' | 'veiled' | 'bulwark' | 'splitting';
@@ -67,6 +67,7 @@ export function initAI(): void {
     if (!m) return;
     noise(t.x, t.y, 8, 'death');
     if (t.team === TEAM_RIVAL) poacherFell(t);
+    packFell(t);
     if (m.mem.elite === 4 && !m.mem.split) {
       for (let k = 0; k < 2; k++) {
         const s = spawnMob(t.def, t.x + (k ? 0.4 : -0.4), t.y + (k ? 0.3 : -0.3));

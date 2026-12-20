@@ -7,7 +7,8 @@ import { pointerPickedRecently, notePointerPick } from './nav';
 import { Hud } from './hud';
 import { TopCentre, BossBar, Prompts, Toasts, Banner, Fader } from './overlays';
 import { DialogBox } from './dialog';
-import { Hints, Speech } from './hints';
+import { Hints, Speech, speechSafe } from './hints';
+import { setMaxToasts } from './overlays';
 import { coreScreens, SCREEN_TITLE, SCREEN_PAUSE } from './screens';
 import { confirm, confirmScreen, refreshKeyHints, hideTooltip, type ConfirmOpts } from './widgets';
 
@@ -37,7 +38,7 @@ class UI implements UIService {
   private readonly stack: Open[] = [];
   private hud!: Hud; private top!: TopCentre; private boss!: BossBar; private prompts!: Prompts;
   private toasts!: Toasts; private bannerW!: Banner; private fader!: Fader; private dialogW!: DialogBox;
-  private hintsW!: Hints; private speechW!: Speech;
+  private hintsW!: Hints; private speechW!: Speech; private zoneT = 0; private zoneKey = '';
   private ready = false;
   private device: DeviceKind | '' = '';
   private pauseGuard = 0;
@@ -211,6 +212,7 @@ class UI implements UIService {
     this.top.update(dt, showHud);
     if (this.hud.topRightBusy !== this.hadPlayers) { this.hadPlayers = this.hud.topRightBusy; this.wrap.classList.toggle('gw-tr-busy', this.hadPlayers); }
     this.prompts.update(this.capturing || !showHud);
+    this.zoneT -= dt; if (this.zoneT <= 0) { this.zoneT = 0.25; this.zones(showHud); }
     this.toasts.update(dt);
     const quiet = this.capturing || !showHud || this.fader.busy;
     this.hintsW.update(dt, quiet);
@@ -279,6 +281,31 @@ class UI implements UIService {
   prompt(x: number, y: number, z: number, text: string, btn: BtnName, slot: number, progress?: number): void { if (this.ready) { this.prompts.add(x, y, z, text, btn, slot, progress); if (slot === 0) this.hintsW.notePrompt(text); } }
   bossBar(info: { name: string; hp: number; maxHp: number; sub?: string } | null): void { if (this.ready) this.boss.set(info); }
   objective(text: string): void { if (this.ready) { this.top.setObjective(text); this.hintsW.noteObjective(text || ''); } }
+  /** Screen zones. Touch landscape: HUD column top-left with toasts under it, dial + objective top-centre, pause and
+   *  buttons on the right, hint bottom-centre; speech bubbles are kept in the middle band. Elsewhere bubbles are free. */
+  private zones(showHud: boolean): void {
+    const touch = showHud && this.wrap.classList.contains('gw-dev-touch') && window.innerWidth > window.innerHeight;
+    let key = 'off';
+    if (touch) {
+      const w = window.innerWidth, h = window.innerHeight;
+      const hb = Math.ceil(this.hud.topLeftBottom()), hr = Math.ceil(this.hud.topLeftRight());
+      const tb = Math.ceil(this.top.root.getBoundingClientRect().bottom);
+      key = hb + ':' + hr + ':' + tb + ':' + w + ':' + h;
+      if (key !== this.zoneKey) {
+        const rem = parseFloat(document.documentElement.style.fontSize) || 16;
+        this.wrap.style.setProperty('--toast-top', (hb + rem * 0.5) + 'px');
+        this.wrap.style.setProperty('--toast-w', Math.max(rem * 12, hr - rem * 1.25) + 'px');
+        speechSafe.l = hr; speechSafe.r = Math.min(w * 0.36, 300); speechSafe.t = tb;
+        setMaxToasts(h < 480 ? 2 : 3);
+      }
+    } else {
+      if (this.zoneKey !== key) { speechSafe.l = 0; setMaxToasts(3); }
+      // keep barks below the dial/objective and left of the toast column while it has anything in it
+      speechSafe.t = showHud ? Math.ceil(this.top.root.getBoundingClientRect().bottom) : 0;
+      const tl = this.toasts.layer; speechSafe.r = showHud && tl.childElementCount ? Math.max(0, window.innerWidth - tl.getBoundingClientRect().left) : 0;
+    }
+    this.zoneKey = key;
+  }
   speech(text: string, x: number, y: number, z: number, who?: string, opts?: { life?: number; ent?: Entity | null }): void { if (this.ready) this.speechW.say(text, x, y, z, who, opts); }
   overlayState(): { hint: string; hintText: string; toasts: string[]; speech: string[] } {
     return this.ready ? { hint: this.hintsW.current, hintText: this.hintsW.text, toasts: this.toasts.texts(), speech: this.speechW.lines() } : { hint: '', hintText: '', toasts: [], speech: [] };

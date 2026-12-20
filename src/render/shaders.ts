@@ -51,13 +51,17 @@ void main(){
     }
   }
   vec2 p = a_ps.xy - u_cam + d;
-  gl_Position = vec4(p.x / u_view.x * 2.0 - 1.0, 1.0 - p.y / u_view.y * 2.0, 0.0, 1.0);
+  // depth is only used by the see-through silhouette pass: tall standing sprites (w=1) write their ground line,
+  // everything else writes "far"; silhouettes (w=2) test against it with a small bias
+  float gz = 1.0 - 2.0 * clamp((a_ps.y - u_cam.y) / u_view.y, 0.02, 0.98);
+  float zz = a_flags.w > 1.5 ? gz - 0.022 : a_flags.w > 0.5 ? gz : 0.999;
+  gl_Position = vec4(p.x / u_view.x * 2.0 - 1.0, 1.0 - p.y / u_view.y * 2.0, zz, 1.0);
   v_local = local;
   v_rect = vec4(a_uv.xy, size);
   v_tint = a_tint;
   v_outline = a_outline;
   v_accent = a_accent;
-  v_misc = vec4(mode, a_flags.z > 0.5 ? 1.0 : 0.0, proc ? 0.0 : a_xf.w, 0.0);
+  v_misc = vec4(mode, a_flags.z > 0.5 ? 1.0 : 0.0, proc ? 0.0 : a_xf.w, a_flags.w);
   v_par = a_xf;
 }`;
 
@@ -97,6 +101,7 @@ void main(){
       return;
     }
     if (mode > 2.5) {
+      if (v_misc.w > 1.5) { ivec2 g = ivec2(gl_FragCoord.xy); if (((g.x + g.y) & 1) == 0) discard; }
       c = vec4(v_outline.rgb, t.a * v_tint.a);
     } else {
       // accent pixels are authored with alpha == 254
@@ -339,6 +344,11 @@ void main(){
   float lumL = dot(L, vec3(0.30, 0.50, 0.20));
   float lumA = dot(u_ambient, vec3(0.30, 0.50, 0.20));
   float carve = clamp((lumL - lumA) * 1.9, 0.0, 1.0);
+  // night grade: outside any pool of light the world cools and loses colour; inside, the lamp reads warm
+  float nt = clamp((0.62 - lumA) / 0.34, 0.0, 1.0);
+  float keep = max(carve, em);
+  col = mix(col, vec3(dot(col, vec3(0.30, 0.50, 0.20))) * vec3(0.70, 0.84, 1.30), nt * (1.0 - keep) * 0.5);
+  col += scene * vec3(0.20, 0.09, 0.0) * carve * nt * (1.0 - em);
 
   if (u_area.x > 0.0) {
     float dens = texture(u_fog, w / u_area).r;
@@ -351,7 +361,8 @@ void main(){
     d = max(0.0, d - carve * (0.55 + d * 0.6));
     float q = clamp(floor(d * 5.0 + 0.5 + (by - 0.5) * 0.7) / 5.0, 0.0, 1.0);
     vec3 fogc = u_fogColor * (0.46 + 0.54 * clamp(lumA, 0.0, 1.0)) * (0.82 + 0.3 * n2);
-    fogc += max(L - u_ambient, vec3(0.0)) * 0.10;
+    fogc *= mix(vec3(1.0), vec3(0.56, 0.62, 0.92), nt);
+    fogc += max(L - u_ambient, vec3(0.0)) * (0.10 + 0.20 * nt);
     col = mix(col, fogc, q * 0.92 * (1.0 - 0.65 * em));
     // the void beyond the map edge
     vec2 o = max(max(-w, w - u_area), vec2(0.0));

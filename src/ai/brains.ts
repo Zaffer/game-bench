@@ -6,10 +6,11 @@ import { registerBrain, mobAttack, mobReady, spawnMob, type Brain } from '../sim
 import { applyDamage, applyStatus, hasStatus, staggerEnt } from '../sim/combat';
 import { entityById, walkable, los } from '../sim/world';
 import { setLit } from '../sim/interact';
+import { setLantern } from '../sim/player';
 import { isBurning } from '../sim/env';
 import {
-  BUF, dist, rnd, emote, noise, litLamps, lampLightAt, clearPath, moveTo, moveAway, stop, orbit, requestAttack, releaseAttack, isAlpha,
-  initMem, tick, sense, idle, melee, ranged, nearestPlayer,
+  BUF, dist, rnd, emote, noise, litLamps, isDark, lampLightAt, clearPath, moveTo, moveAway, stop, orbit, requestAttack, releaseAttack, isAlpha,
+  initMem, tick, sense, idle, melee, ranged, nearestPlayer, alphaFell,
 } from './core';
 
 const EXTRA: DamageInfo = { amount: 0, type: 'true', src: null, x: 0, y: 0, dirX: 0, dirY: 0 };
@@ -70,17 +71,29 @@ function mk(combat: (e: Ent, t: Ent, dt: number) => void, extra?: Partial<Brain>
 // ------------------------------------------------------------------ dimling — hovers at the rim of the lantern light, darts in from behind
 const dimling = mk((e, t, dt) => {
   const m = e.mob!, mem = m.mem;
-  if (m.fear > 0) { releaseAttack(e); mem.ph = 0; moveAway(e, t.x, t.y, 1.35); return; }
+  if (m.fear > 0) {
+    if (!mem.scat) { mem.scat = 1; emote(e, '!!', 0xb09cff); }
+    releaseAttack(e); mem.ph = 0; moveAway(e, t.x, t.y, 1.35); return;
+  }
+  mem.scat = 0;
+  if (mem.ph === 1 && !mem.dart) { mem.dart = 1; G.audio.play('telegraph', { x: e.x, y: e.y, vol: 0.45, pitch: 1.5 }); emote(e, '!', 0xff9a8a); }
+  else if (mem.ph !== 1) mem.dart = 0;
   mem.bt = (mem.bt || 0) - dt;
   if (mem.bt <= 0) { mem.bt = 1 + (e.id % 5) * 0.1; mem.bold = countNear(e, 'husk', 7) > 0 ? 0.5 : 1; }   // a husk's false lamp emboldens them
   const lr = t.player && t.player.lanternOn && t.ctl ? t.ctl.lantern.radius : 0;
   const b = mem.bold || 1;
-  melee(e, t, dt, { ring: clamp(lr * 0.62, 2.6, 4), behind: true, wait: [0.6 * b, 1.9 * b], burst: 1.45 });
+  // circle the rim of the lantern (wider and bolder when it is shuttered: they cannot see the edge), one darts at a time
+  melee(e, t, dt, { ring: lr ? clamp(lr * 0.8, 3, 4.4) : 2.6, wait: [0.9 * b, 2.2 * b], burst: 1.45, circle: 0.55 });
 });
 
 // ------------------------------------------------------------------ mourner — slow bruiser; strong light turns it to salt-stone
 const mourner = mk((e, t, dt) => {
-  melee(e, t, dt, { ring: 1.7, wait: [0.9, 1.8], burst: 1 });
+  const mem = e.mob!.mem;
+  if (mem.ph === 1 && !mem.moan) { mem.moan = 1; G.audio.play('wail', { x: e.x, y: e.y, vol: 0.5, pitch: 0.55 }); emote(e, '...', 0xb09cff); }
+  else if (mem.ph !== 1) mem.moan = 0;
+  // never circles, never backs off: it walks straight at you, so walk it into lamp light
+  melee(e, t, dt, { ring: 1.5, wait: [0.5, 1.0], burst: 1 });
+  if (mem.ph === 2) { mem.ph = 0; }
 }, {
   anim(e) { return e.mob!.mem.stone > 0 ? 'stone' : ''; },
   onHit(e, info) {
@@ -133,10 +146,27 @@ const snuffer: Brain = {
         return;
       }
     }
-    if (p && (dist(p, e) < 3.2 || m.fear > 0)) { moveAway(e, p.x, p.y, 1.25); return; }
+    if (mem.lch > 0) {
+      // pinching out the player's own lantern: hit it (or step away) to stop it
+      const q = entityById(mem.lp) as Ent | null;
+      if (!q || !q.player || !q.player.lanternOn || q.player.downed || dist(q, e) > 2.3) { mem.lch = 0; mem.cool = 0.6; }
+      else {
+        mem.lch += dt; stop(e); m.face = Math.atan2(q.y - e.y, q.x - e.x);
+        if (mem.lch >= SNUFF_TIME) {
+          mem.lch = 0; mem.flee = 4; mem.lcd = 9;
+          setLantern(q, false);
+          G.fx.floatText('snuffed!', q.x, q.y, 1.6, 0xb09cff);
+          noise(q.x, q.y, 8, 'snuff');
+        }
+        return;
+      }
+    }
+    if (mem.lcd > 0) mem.lcd -= dt;
+    if (mem.flee > 0) { mem.flee -= dt; if (p) { moveAway(e, p.x, p.y, 1.25); return; } }
+    if (m.fear > 0 && p) { moveAway(e, p.x, p.y, 1.25); return; }
     if (mem.cool > 0) { mem.cool -= dt; stop(e); return; }
     // nearest lit lamp that is not a waylamp (those are the player's anchors, never snuffed)
-    const ls = litLamps(); let lamp: Ent | null = null, bd = 40;
+    const ls = litLamps(); let lamp: Ent | null = null, bd = 22;
     for (let i = 0; i < ls.length; i++) {
       const l = ls[i];
       if (!l.interact || l.interact.kind === 'waylamp' || !l.interact.data.lit) continue;
@@ -152,17 +182,32 @@ const snuffer: Brain = {
       } else moveTo(e, lamp.x, lamp.y, 1);
       return;
     }
+    // no lamp left to put out: the lantern in your hand is the next light (night only; it skulks by day)
+    if (p && p.player!.lanternOn && !(mem.lcd > 0) && isDark()) {
+      const d = dist(p, e);
+      if (d < 1.5 + e.radius) {
+        mem.lch = 0.001; mem.lp = p.id; stop(e);
+        G.fx.telegraph('ring', p.x, p.y, { r: 1.2, r2: 0.9, color: 0x8a6cff }, SNUFF_TIME, p);
+        G.audio.play('telegraph', { x: e.x, y: e.y, pitch: 0.6 });
+        emote(e, '!', 0xb09cff);
+      } else moveTo(e, p.x, p.y, 1, p);
+      return;
+    }
     if (p && dist(p, e) < 7) moveAway(e, p.x, p.y, 0.7); else idle(e, dt);
   },
-  anim(e) { return e.mob!.mem.ch > 0 ? 'snuff' : ''; },
-  onHit(e) { e.mob!.mem.ch = 0; },
-  onStagger(e) { e.mob!.mem.ch = 0; },
+  anim(e) { const mem = e.mob!.mem; return mem.ch > 0 || mem.lch > 0 ? 'snuff' : ''; },
+  onHit(e) { const mem = e.mob!.mem; mem.ch = 0; if (mem.lch > 0) { mem.lch = 0; mem.flee = 2.5; mem.lcd = 4; } },
+  onStagger(e) { const mem = e.mob!.mem; mem.ch = 0; mem.lch = 0; },
 };
 
 // ------------------------------------------------------------------ wailer — floats behind allies, wards one, calls more unless interrupted
 const wailer = mk((e, t, dt) => {
   const m = e.mob!, mem = m.mem, d = dist(e, t);
-  if (m.fear > 0 || d < 3) { moveAway(e, t.x, t.y, 1.2); return; }
+  if (m.fear > 0 || d < 3.4) {
+    if (!mem.shriek) { mem.shriek = 1; G.audio.play('wail', { x: e.x, y: e.y, vol: 0.5, pitch: 1.6 }); emote(e, '!!', 0xb09cff); }
+    moveAway(e, t.x, t.y, 1.2); return;
+  }
+  if (d > 5) mem.shriek = 0;
   const ally = nearestMob(e, 7, o => o.team === e.team && o.def !== 'wailer' && !!o.mob!.def.attacks.length);
   if (ally) {
     ally.mob!.mem.shT = G.time.now + 0.4;             // the ward: see the 'hit' listener in index.ts
@@ -290,6 +335,8 @@ const thornwolf = mk((e, t, dt) => {
   const alpha = isAlpha(e, t);
   if (hasStatus(e, 'burning')) m.fear = Math.max(m.fear, 1);
   if (m.fear > 0) { releaseAttack(e); mem.ph = 0; moveAway(e, t.x, t.y, 1.4); return; }
+  if (mem.ph === 1 && !mem.snarl && !mem.feint) { mem.snarl = 1; G.audio.play('growl', { x: e.x, y: e.y, vol: 0.5, pitch: alpha ? 0.8 : 1.2 }); }
+  else if (mem.ph !== 1) mem.snarl = 0;
   if (e.hp < e.maxHp * 0.35 && !mem.howl) {
     mem.howl = 1; mem.ret = 3; releaseAttack(e); mem.ph = 0;
     G.audio.play('howl', { x: e.x, y: e.y });
@@ -387,13 +434,19 @@ const poacherBlade = mk((e, t, dt) => {
     // stand between the archer and the threat
     const ax = t.x - ward.x, ay = t.y - ward.y, al = Math.hypot(ax, ay) || 1, k = Math.min(3, al * 0.5);
     const gx = ward.x + (ax / al) * k, gy = ward.y + (ay / al) * k;
-    if (al < 9 && Math.hypot(gx - t.x, gy - t.y) > 2.6) {
+    mem.hold = (mem.hold || 0) + dt;
+    if (al < 9 && Math.hypot(gx - t.x, gy - t.y) > 2.6 && mem.hold < 3 + (e.id % 3) * 0.8) {   // holds the line a few seconds, then steps out for one exchange
       if (Math.hypot(gx - e.x, gy - e.y) > 0.5) moveTo(e, gx, gy, 0.9); else stop(e);
       m.face = Math.atan2(t.y - e.y, t.x - e.x); m.engaging = false;
       return;
     }
   }
-  melee(e, t, dt, { ring: 2, wait: [0.7, 1.6], burst: 1.3 });
+  // with an archer behind it: feint often and give ground after every exchange so the bow has a clear lane
+  const w = !!(ward && !ward.dead);
+  if (mem.ph === 2) mem.hold = 0;
+  if (mem.ph === 1 && !mem.cry) { mem.cry = 1; if (!mem.feint) emote(e, 'ha!', 0xff9a8a); }
+  else if (mem.ph !== 1) mem.cry = 0;
+  melee(e, t, dt, { ring: w ? 2.8 : 2.1, wait: w ? [1.2, 2.2] : [0.7, 1.6], burst: 1.3, feint: w ? 0.4 : 0.25, circle: w ? 0 : 0.35 });
 }, {
   anim(e, moving) { return !moving && G.time.now - (e.mob!.mem.pbT || -9) < 0.45 ? 'block' : ''; },
   onHit(e, info) {
@@ -415,8 +468,20 @@ const poacherBow = mk((e, t, dt) => {
     if (hasStatus(t, 'oiled') && mobReady(e, 2)) ai = 2;
     else if (mobReady(e, 1) && !hasStatus(t, 'oiled') && !hasStatus(t, 'burning')) ai = 1;
   }
+  if (ai === 1 && dist(e, t) > (m.def.attacks[1].maxRange ?? 8) - 0.3) ai = 0;
   ranged(e, t, dt, { want: 7, atk: ai });
-}, undefined, routed);
+}, undefined, (e, dt) => {
+  if (routed(e, dt)) return true;
+  // panics when you get in its face: no shot, drops the aim and runs for room
+  const m = e.mob!, mem = m.mem, p = nearestPlayer(e, 2.4);
+  if (p && !(mem.panic > 0) && !m.atk && m.targetId) { mem.panic = 1.4; emote(e, '!!', 0xff9a8a); releaseAttack(e); }
+  if (!(mem.panic > 0)) return false;
+  mem.panic -= dt;
+  const q = p || nearestPlayer(e, 8);
+  if (!q) { mem.panic = 0; return false; }
+  m.engaging = false; moveAway(e, q.x, q.y, 1.3);
+  return true;
+});
 
 // ------------------------------------------------------------------ husk — keeps its distance behind a false lamp, throws picks
 const husk = mk((e, t, dt) => {
@@ -424,8 +489,43 @@ const husk = mk((e, t, dt) => {
   m.mem.ph = 0;
   if (d < 1.9 && mobReady(e, 1) && requestAttack(e, t, m.def.attacks[1])) { stop(e); if (!mobAttack(e, 1)) releaseAttack(e); return; }
   ranged(e, t, dt, { want: 5.5, strafe: 0.35 });
+}, {
+  // the false lamp bursts into dimlings unless it dies inside real light (a lit lamp, or a lantern held close)
+  onDeath(e) {
+    releaseAttack(e);
+    let lit = !!lampLightAt(e.x, e.y);
+    for (let i = 0; i < G.players.length && !lit; i++) { const p = G.players[i]; if (p.player && p.player.lanternOn && !p.dead && dist(p, e) < 2.6) lit = true; }
+    if (lit) { G.fx.burst('light', e.x, e.y, 0.8, 10, { speed: 2 }); G.fx.floatText('laid to rest', e.x, e.y, e.height + 0.4, 0xffe08a); return; }
+    G.audio.play('wail', { x: e.x, y: e.y, pitch: 1.4, vol: 0.7 });
+    G.fx.floatText('it bursts in the dark', e.x, e.y, e.height + 0.4, 0x9adf9a);
+    const tid = e.mob!.targetId;
+    for (let k = 0; k < 2; k++) {
+      const a = k * Math.PI + 0.6, x = e.x + Math.cos(a) * 0.7, y = e.y + Math.sin(a) * 0.7;
+      const s = spawnMob('dimling', walkable(x, y, 0.3) ? x : e.x, walkable(x, y, 0.3) ? y : e.y);
+      if (!s) continue;
+      s.mob!.targetId = tid; s.mob!.alert = 6; s.mob!.mem.noDrop = 1;
+      G.fx.burst('gloam', s.x, s.y, 0.5, 10, { speed: 2, up: 1 });
+    }
+  },
 });
 
+/** A wolf died: if it led the pack the rest lose their nerve; any dimling near a dying dimling scatters. */
+export function packFell(dead: Ent): void {
+  if (dead.def === 'thornwolf') {
+    if (!alphaFell(dead.id)) return;
+    const n = G.sim.query(dead.x, dead.y, 12, BUF); let any = false;
+    for (let i = 0; i < n; i++) {
+      const o = BUF[i] as Ent;
+      if (o.def !== 'thornwolf' || o === dead || o.dead || !o.mob) continue;
+      o.mob.fear = Math.max(o.mob.fear, 3.2); o.mob.mem.howl = 1; any = true;
+      emote(o, '!!', 0xd8d8e8);
+    }
+    if (any) G.audio.play('howl', { x: dead.x, y: dead.y, pitch: 1.5, vol: 0.6 });
+  } else if (dead.def === 'dimling') {
+    const n = G.sim.query(dead.x, dead.y, 5.5, BUF);
+    for (let i = 0; i < n; i++) { const o = BUF[i] as Ent; if (o.def === 'dimling' && o !== dead && !o.dead && o.mob) o.mob.fear = Math.max(o.mob.fear, 1.1 + (o.id % 4) * 0.2); }
+  }
+}
 export function registerBrains(): void {
   registerBrain('dimling', dimling); registerBrain('mourner', mourner); registerBrain('snuffer', snuffer); registerBrain('wailer', wailer);
   registerBrain('pallbearer', pallbearer); registerBrain('lurker', lurker); registerBrain('thornwolf', thornwolf); registerBrain('tusker', tusker);

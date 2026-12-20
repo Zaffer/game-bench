@@ -1,5 +1,5 @@
 // UI layout sweep (dev build). Usage: bun tests/play/uishots.ts [dir] [tag] [caseFilter] [sceneFilter]
-// Shots land in tests/out/ui-<tag>-<case>-<scene>.png. Scenes: title play night dialog pack kindle journal map shop pause settings downed boss
+// Shots land in tests/out/ui-<tag>-<case>-<scene>.png. Scenes: title play night banner boss dialog pack kindle journal map shop pause settings help cards-lobby cards-match coop coop-join zones downed
 import { openGame, launch } from '../harness';
 const dir = process.argv[2] || '.cache/dev-ui', tag = process.argv[3] || 'a', only = process.argv[4] || '', sceneF = process.argv[5] || '';
 const browser = await launch();
@@ -47,6 +47,39 @@ for (const c of cases) {
   ] as const) {
     if (!want(n)) continue;
     await E(code + '; 0'); await s.sleep(600); await shot(n); await closeAll();
+  }
+  // cards + online co-op screens
+  for (const [n, code] of [
+    ['cards-lobby', `G.ui.openScreen('cards')`],
+    ['cards-match', `G.ui.openScreen('cards'); await new Promise(r=>setTimeout(r,300)); await A.ui.actions(['confirm']); await new Promise(r=>setTimeout(r,1800)); await A.ui.actions(['confirm']); await new Promise(r=>setTimeout(r,400)); await A.ui.actions(['confirm']); await new Promise(r=>setTimeout(r,4500)); await A.ui.actions(['up'])`],
+    ['coop', `G.ui.openScreen('coop')`], ['coop-join', `G.ui.openScreen('coop-join')`],
+  ] as const) {
+    if (!want(n)) continue;
+    await E(code + '; 0'); await s.sleep(700);
+    if (n === 'cards-match') console.log(c.name, 'cards focus:', await E(`const f=document.querySelector('.vg .gw-focus'); const l=document.querySelector('.vg-line'); return (f?f.className:'none')+' | '+(l?l.textContent:'')`));
+    await shot(n); await closeAll();
+  }
+  // zones: everything on screen at once, then pairwise overlap of plates / HUD / touch controls (CSS px)
+  if (want('zones')) for (const np of [1, 2, 4]) {
+    if ((c as any).touch) { await s.page.touchscreen.tap(c.viewport.width / 2, c.viewport.height * 0.62); await s.sleep(300); }
+    await E(`for (let i=G.players.length;i<${np};i++) G.sim.addPlayer(i); await new Promise(r=>setTimeout(r,400));
+      const p=G.players[0]; G.players.forEach((q,i)=>{ if(i){ q.x=p.x+i*0.9; q.y=p.y+0.6; } });
+      G.ui.objective('Follow the Tallow Road west and kindle the roadside waylamp.');
+      G.ui.toast('+12 gloamwax',{icon:'icon/wax',kind:'good'}); G.ui.toast('Dusk. The Gloam is rising.',{kind:'lore'}); G.ui.toast('The waylamp gutters.',{kind:'bad'});
+      G.ui.speech('Mind the low ground after dark, lamplighter.', p.x-1.5, p.y-1, 2.2, 'Sabine');
+      G.ui.speech('Over here!', p.x+6, p.y-5, 2.2, 'Pip');
+      G.ui.bossBar({name:'The Choirmaster',hp:620,maxHp:1000,sub:'Second verse'});`);
+    await s.sleep(900);
+    const rep = await E<any>(`const sel={toast:'.gw-toast',objective:'.gw-objective',hint:'.gw-tut',speech:'.gw-speech-inner',prompt:'.gw-prompt-text',hud:'.gw-hc',dial:'.gw-dial',boss:'.gw-boss-on',menu:'.gw-hud-menu',tbtn:'.gw-touch.gw-show canvas.gw-tb',stick:'.gw-touch.gw-show canvas.gw-stick'};
+      const rs=[]; for (const k in sel) document.querySelectorAll(sel[k]).forEach((e,i)=>{ const r=e.getBoundingClientRect(); const cs=getComputedStyle(e); if(r.width>1&&r.height>1&&cs.visibility!=='hidden'&&cs.display!=='none') rs.push({k,i,l:r.left,t:r.top,r:r.right,b:r.bottom}); });
+      const out=[]; for(let a=0;a<rs.length;a++) for(let b=a+1;b<rs.length;b++){ const A1=rs[a],B=rs[b]; if((A1.k===B.k&&A1.k!=='toast'&&A1.k!=='speech'&&A1.k!=='hud')||(A1.k==='tbtn'&&B.k==='stick')) continue; if (A1.k==='tbtn'&&B.k==='tbtn') continue;
+        const ox=Math.min(A1.r,B.r)-Math.max(A1.l,B.l), oy=Math.min(A1.b,B.b)-Math.max(A1.t,B.t); if(ox>1&&oy>1) out.push(A1.k+A1.i+'x'+B.k+B.i+' '+Math.round(ox)+'x'+Math.round(oy)); }
+      const off=rs.filter(r=>r.l<-1||r.t<-1||r.r>innerWidth+1||r.b>innerHeight+1).map(r=>r.k+r.i);
+      const sm=rs.filter(r=>r.k==='tbtn'&&Math.min(r.r-r.l,r.b-r.t)<40).map(r=>r.i+':'+Math.round(r.r-r.l)+'x'+Math.round(r.b-r.t));
+      return {n:rs.length,overlaps:out,offscreen:off,smallBtns:sm,hud:rs.filter(r=>r.k==='hud').length,hint:(G.ui.overlayState&&G.ui.overlayState().hint)};`);
+    console.log(c.name, 'zones p' + np, JSON.stringify(rep));
+    await s.screenshot(`ui-${tag}-${c.name}-zones${np}`);
+    await E(`G.ui.bossBar(null)`); await s.sleep(2600);
   }
   if (want('downed')) {
     await E(`D.god(false); const p=G.players[0]; p.hp=1; D.spawn('thornwolf',p.x+1,p.y); D.spawn('thornwolf',p.x-1,p.y);`);

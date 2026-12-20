@@ -81,7 +81,7 @@ function duelReact(e: Ent, b: BossState, chance: number, canParry: boolean): voi
 }
 
 // =================================================================== THE CHOIRMASTER
-const CH_B = ['chapel_brazier_1', 'chapel_brazier_2', 'chapel_brazier_3', 'chapel_brazier_4'];
+const CH_B = ['crypt_brazier_1', 'crypt_brazier_2', 'crypt_brazier_3', 'crypt_brazier_4'];     // the four on the crypt rim (chapel_brazier_* are the transept's)
 function tollRings(e: Ent, b: BossState): void {
   // alternate bands are safe; in phase 2 the gaps burn a beat later
   for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r2: 1.4 + k * 3.2, r: 3.0 + k * 3.2, t: 1.0, dmg: 14, src: e, color: 0xb48cff });
@@ -89,31 +89,45 @@ function tollRings(e: Ent, b: BossState): void {
 }
 boss({
   id: 'choirmaster', name: 'The Choirmaster', epithet: 'Vespers, without end', p2: 0.4, phaseAnim: 'cast', braziers: CH_B, wake: 9,
-  shrouded: (e, b, lit) => b.phase === 2 && !lit.some(p => Math.hypot(p.x - e.x, p.y - e.y) < 8),
+  // phase 2: one burning brazier anywhere in the crypt strips the shroud
+  shrouded: (_e, b, lit) => b.phase === 2 && lit.length === 0,
+  shroudHint: 'Shrouded in Gloam: light a brazier',
   think(e, b, t, dist) {
     approach(e, b, t, dist, 2.0, 0.2);
-    const far = b.phase === 2 && mobReady(e, 3) ? farthestLit(e, CH_B) : null;
-    if (far && use(e, 3, Math.atan2(far.y - e.y, far.x - e.x))) snuffLine(e, far, 1.0, 14);
+    if (b.shroud) {
+      // wrapped in the dark he only drifts after you: the run to a brazier is yours to make
+      const m = e.mob!; m.moveX *= 0.45; m.moveY *= 0.45;
+      if (dist < 2.6) use(e, 0);
+      return;
+    }
+    const far = b.phase === 2 && now() > (b.v.snuffOk || 0) && mobReady(e, 3) ? farthestLit(e, CH_B) : null;
+    if (far && use(e, 3, Math.atan2(far.y - e.y, far.x - e.x))) {
+      snuffLine(e, far, 1.2, 14); b.v.snuffOk = now() + 18;
+      if (!b.v.snuffSaid) { b.v.snuffSaid = 1; bark('He reaches for the flame to snuff it. When the dark closes round him, light another brazier.'); }
+    }
     else if (dist < 11 && use(e, 2)) tollRings(e, b);
     else if (dist < 2.3 && use(e, 1)) return;
     else if (dist < 2.9) use(e, 0);
   },
-  onPhase(e) {
+  onPhase(e, b) {
     // the crypt answers the first time: the nearest brazier catches, and shows what the shroud fears
     let best: Ent | null = null, bd = 1e9;
     for (const p of braziers(CH_B)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (!isLit(p) && d < bd) { bd = d; best = p; } }
-    if (best && !braziers(CH_B).some(isLit)) { setLit(best, true, null); bark('A brazier catches by itself. The Choirmaster flinches from it. Keep one burning near him.'); }
+    if (best && !braziers(CH_B).some(isLit)) { setLit(best, true, null); G.fx.burst('light', best.x, best.y, 1, 18, { speed: 3, up: 2 }); bark('A brazier catches by itself and the Choirmaster flinches. While one burns, he can be hurt.'); }
+    b.v.snuffOk = now() + 12;
   },
   tick(e, b) {
+    // a freshly lit brazier is safe for a while: time to make the light count
+    if (b.phase === 2) { if (b.shroud) b.v.wasSh = 1; else if (b.v.wasSh) { b.v.wasSh = 0; b.v.snuffOk = Math.max(b.v.snuffOk || 0, now() + 14); staggerEnt(e, 1.4, null); } }
     if (gate(e, b, 0.66, 1) || gate(e, b, 0.33, 2)) { summon(e, b, 'mourner', 2, 4); G.audio.play('wail', { x: e.x, y: e.y }); }
   },
 }, {
-  hp: 850, speed: 2.3, radius: 0.6, height: 2, poise: 60, staggerTime: 1.6, team: TEAM_GLOAM, sprite: 'choirmaster', mass: 6, turn: 5,
+  hp: 1550, speed: 2.3, radius: 0.6, height: 2, poise: 60, staggerTime: 1.6, team: TEAM_GLOAM, sprite: 'choirmaster', mass: 6, turn: 5,
   weak: { light: 1.4 }, flags: { noKnock: true }, drops: { wax: [60, 80] }, dieSfx: 'boss_roar',
   attacks: [
     atk({ id: 'censer', damage: 18, dtype: 'gloam', range: 2.7, arc: 2.6, telegraph: 0.8, recovery: 0.8, cooldown: 2.2, sfx: 'chain' }),
     atk({ id: 'slam', anim: 'slam', shape: 'circle', range: 2.5, damage: 26, dtype: 'gloam', telegraph: 1.0, recovery: 1.4, cooldown: 6, heavy: true, poise: 40, knock: 6, sfx: 'bell' }),
-    cast('toll', 'toll', 0.9, 0.9, 7), cast('snuff', 'cast', 1.0, 0.8, 16),
+    cast('toll', 'toll', 0.9, 0.9, 7), cast('snuff', 'cast', 1.2, 0.8, 6),
   ],
 });
 
@@ -139,7 +153,14 @@ boss({
         fire: (_h, hits) => { G.fx.burst('light', e.x, e.y, 1.4, 20, { speed: 5 }); G.audio.play('shine', { x: e.x, y: e.y }); if (hits) G.fx.screenFlash(0xffffff, 0.7, 0.7); } });
     } else if (dist < 2.3) use(e, 0);
   },
-  onAttackEnd(e, _b, a) {
+  onAttackEnd(e, b, a) {
+    if (a.id === 'gore' && G.rng.chance(b.phase === 2 ? 0.85 : 0.7)) {
+      // it never stands and trades: a bound away, then the charge. Sidestep it and the recovery is yours.
+      const t = entityById(e.mob!.targetId); if (!t) return;
+      const dx = e.x - t.x, dy = e.y - t.y, d = Math.hypot(dx, dy) || 1;
+      special(e, b, { kind: 'bound', dur: 0.42, anim: 'charge', vx: dx / d * 9.5, vy: dy / d * 9.5, end: (e2) => { const m2 = e2.mob!; m2.cd[1] = 0; m2.gcd = 0.1; } });
+      return;
+    }
     if (a.id !== 'charge') return;
     const c = Math.cos(e.facing), s = Math.sin(e.facing);
     if (!walkable(e.x + c * 0.9, e.y + s * 0.9, e.radius)) {      // baited into a tree / rock
@@ -151,11 +172,11 @@ boss({
     special(e, b, { kind: 'bound', dur: 0.8, anim: 'charge', iframes: true, vx: dx / 0.8, vy: dy / 0.8, end: (e2, b2) => { G.audio.play('howl', { x: e2.x, y: e2.y }); summon(e2, b2, 'thornwolf', 2, 4); } });
   },
 }, {
-  hp: 1250, speed: 4.6, radius: 0.55, height: 1.7, poise: 50, staggerTime: 1.4, team: TEAM_BEAST, sprite: 'glimmerhart', mass: 4, accel: 30,
+  hp: 1500, speed: 4.6, radius: 0.55, height: 1.7, poise: 50, staggerTime: 1.4, team: TEAM_BEAST, sprite: 'glimmerhart', mass: 4, accel: 30,
   drops: { wax: [50, 70] }, dieSfx: 'die_beast', light: { radius: 5, color: 0xcfe8ff, intensity: 0.8, flicker: 0.1, z: 1.4 },
   attacks: [
-    atk({ id: 'gore', damage: 26, range: 1.9, arc: 1.9, telegraph: 0.6, lunge: 0.8, recovery: 0.7, cooldown: 1.8, sfx: 'swing_heavy' }),
-    atk({ id: 'charge', windupAnim: 'windup', anim: 'charge', shape: 'line', range: 1.5, width: 0.6, lunge: 7, telegraph: 0.9, active: 0.45, recovery: 1.1, damage: 36, heavy: true, poise: 36, knock: 7, cooldown: 4.5, lockAt: 0.3, sfx: 'growl' }),
+    atk({ id: 'gore', damage: 30, range: 1.9, arc: 1.9, telegraph: 0.6, lunge: 0.8, recovery: 0.7, cooldown: 1.8, sfx: 'swing_heavy' }),
+    atk({ id: 'charge', windupAnim: 'windup', anim: 'charge', shape: 'line', range: 1.5, width: 0.6, lunge: 7, telegraph: 0.9, active: 0.45, recovery: 1.3, damage: 60, heavy: true, poise: 36, knock: 7, cooldown: 2.8, lockAt: 0.3, sfx: 'growl' }),
     cast('flare', 'flare', 1.0, 0.9, 8),
   ],
 });
@@ -201,7 +222,7 @@ function burrow(e: Ent, b: BossState, n: number): void {
     const t = pickTarget(e1, b1, KITS.hollow_maw);
     const tx = t ? t.x : e1.x, ty = t ? t.y : e1.y;          // where you WERE: keep moving
     e1.hidden = true;
-    hazard({ shape: 'circle', x: tx, y: ty, r: 1.9, t: 1.1, dmg: 20, dtype: 'phys', src: e1, heavy: true, knock: 6 });
+    hazard({ shape: 'circle', x: tx, y: ty, r: 1.9, t: 1.15, dmg: 14, dtype: 'phys', src: e1, heavy: true, knock: 6 });
     special(e1, b1, { kind: 'under', dur: 1.0, anim: 'burrow', iframes: true, end: (e2, b2) => {
       if (walkable(tx, ty, 0.4)) { e2.x = tx; e2.y = ty; }
       e2.hidden = false; G.audio.play('erupt', { x: e2.x, y: e2.y }); G.fx.shake(0.5); G.fx.burst('dust', e2.x, e2.y, 0.4, 22, { speed: 4, up: 3 });
@@ -220,15 +241,15 @@ boss({
     if (now() > (b.v.burrow || 0) && (b.v.far > 1.2 || now() > b.v.burrow + 6)) { burrow(e, b, b.phase === 2 ? 2 : 1); return; }
     if (b.phase === 2 && use(e, 2)) {
       // cave-in: one stone for each of you, the rest at random
-      for (let i = 0; i < G.players.length + 4; i++) {
+      for (let i = 0; i < G.players.length + 3; i++) {
         const p = G.players[i % G.players.length], on = i < G.players.length;
-        hazard({ shape: 'circle', x: p.x + (on ? 0 : G.rng.range(-4, 4)), y: p.y + (on ? 0 : G.rng.range(-4, 4)), r: 1.4, wait: i * 0.12, t: 1.2, dmg: 15, dtype: 'phys', src: e, knock: 4, fire: h => G.fx.burst('dust', h.x, h.y, 0.3, 10, { speed: 3, up: 2 }) });
+        hazard({ shape: 'circle', x: p.x + (on ? 0 : G.rng.range(-4, 4)), y: p.y + (on ? 0 : G.rng.range(-4, 4)), r: 1.4, wait: i * 0.15, t: 1.25, dmg: 10, dtype: 'phys', src: e, knock: 4, fire: h => G.fx.burst('dust', h.x, h.y, 0.3, 10, { speed: 3, up: 2 }) });
       }
     } else if (dist < 3.0 && use(e, 0)) return;
     else if (dist < 13 && use(e, 1)) {
       for (let i = 0; i < (b.phase === 2 ? 3 : 1); i++) {
         const gx = t.x + (i ? G.rng.range(-3, 3) : 0), gy = t.y + (i ? G.rng.range(-3, 3) : 0);
-        hazard({ shape: 'circle', x: gx, y: gy, r: 1.5, wait: i * 0.2, t: 1.0, dmg: 12, src: e, color: 0x8a7a40, status: { id: 'oiled', dur: 6 }, fire: () => addPool(gx, gy) });
+        hazard({ shape: 'circle', x: gx, y: gy, r: 1.5, wait: i * 0.25, t: 1.05, dmg: 8, src: e, color: 0x8a7a40, status: { id: 'oiled', dur: 6 }, fire: () => addPool(gx, gy) });
       }
     }
   },
@@ -243,11 +264,11 @@ boss({
     }
   },
 }, {
-  hp: 1700, speed: 0, radius: 0.9, height: 2.2, poise: 80, staggerTime: 1.8, team: TEAM_GLOAM, sprite: 'hollow_maw', mass: 0, turn: 6,
+  hp: 1500, speed: 0, radius: 0.9, height: 2.2, poise: 80, staggerTime: 1.8, team: TEAM_GLOAM, sprite: 'hollow_maw', mass: 0, turn: 6,
   weak: { fire: 1.3, light: 1.2 }, flags: { noKnock: true }, drops: { wax: [70, 90] }, dieSfx: 'boss_roar',
   attacks: [
-    atk({ id: 'bite', damage: 22, range: 2.7, arc: 1.7, telegraph: 0.7, recovery: 0.9, cooldown: 2.2, poise: 30, sfx: 'growl' }),
-    cast('spit', 'spit', 1.0, 0.8, 5), cast('cavein', 'windup', 1.1, 1.2, 10),
+    atk({ id: 'bite', damage: 15, range: 2.7, arc: 1.7, telegraph: 0.75, recovery: 1.0, cooldown: 2.4, poise: 30, sfx: 'growl' }),
+    cast('spit', 'spit', 1.0, 0.8, 6), cast('cavein', 'windup', 1.1, 1.2, 12),
   ],
 });
 // barrels in the Hollow (props tagged hollow_barrel_1..4): smash or burn one and it goes up
@@ -310,13 +331,17 @@ boss({
   id: 'undertow', name: 'The Undertow', epithet: 'Everything the Beacon burned, come to ask why', p2: 0.35, phaseAnim: 'pull', music: 'finale', braziers: BE_B, wake: 10,
   // only fully hurtable while at least two of the four rim braziers burn
   shrouded: (_e, _b, lit) => lit.length < 2,
-  onStart(_e, b) { b.v.pull = now() + 4; b.v.spawn = now() + 8; b.v.odile = now() + 12; b.v.marta = now() + 8; },
+  shroudHint: 'Shrouded: light two rim braziers',
+  onStart(_e, b) {
+    b.v.pull = now() + 4; b.v.spawn = now() + 10; b.v.odile = now() + 12; b.v.marta = now() + 8;
+    if (braziers(BE_B).filter(isLit).length < 2) bark('The dark drinks the lamp-room. Two rim braziers burning, and it can be hurt. More, and it has more to put out.');
+  },
   think(e, b, t, dist) {
     const m = e.mob!;
     if (b.phase === 2 && now() > (b.v.pull || 0)) {
       // the Pull: dragged to the centre while the rings close from the rim. Run out between them, or ride it in and strike.
       b.v.pull = now() + 13; G.audio.play('wail', { x: e.x, y: e.y, pitch: 0.6 });
-      for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r: 9.5 - k * 2.6, r2: 8 - k * 2.6, wait: 0.3 + k * 0.75, t: 0.9, dmg: 18, src: e, color: 0x8a6ad8 });
+      for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r: 9.5 - k * 2.6, r2: 8 - k * 2.6, wait: 0.3 + k * 0.75, t: 0.9, dmg: 24, src: e, color: 0x8a6ad8 });
       special(e, b, { kind: 'pull', dur: 2.9, anim: 'pull', step: (e2, _b2, _sp, dt) => {
         for (let i = 0; i < G.players.length; i++) {
           const p = G.players[i] as Ent, dx = e2.x - p.x, dy = e2.y - p.y, d = Math.hypot(dx, dy);
@@ -327,9 +352,12 @@ boss({
     }
     if (dist < 3.8 && use(e, 0)) return;
     if (mobReady(e, 1)) {
-      const br = farthestLit(e, BE_B), tx = br ? br.x : t.x, ty = br ? br.y : t.y;
+      // the Reach alternates: one for you, one for a flame (never the flame you only just lit)
+      const odd = ((b.v.reachN || 0) & 1) === 1;
+      const br = odd && now() > (b.v.snuffOk || 0) ? farthestLit(e, BE_B) : null, tx = br ? br.x : t.x, ty = br ? br.y : t.y;
       if (use(e, 1, Math.atan2(ty - e.y, tx - e.x))) {
-        if (br) snuffLine(e, br, 1.1, 20);
+        b.v.reachN = (b.v.reachN || 0) + 1;
+        if (br) snuffLine(e, br, 1.3, 20);
         else hazard({ shape: 'line', x: e.x, y: e.y, angle: m.atkAngle, len: dist + 1.5, width: 1, t: 1.1, dmg: 20, src: e, color: 0x8a6ad8 });
         return;
       }
@@ -337,14 +365,35 @@ boss({
     if (use(e, 2)) {
       for (let i = 0; i < G.players.length + 2; i++) {
         const p = G.players[i % G.players.length], on = i < G.players.length;
-        hazard({ shape: 'circle', x: p.x + (on ? 0 : G.rng.range(-3.5, 3.5)), y: p.y + (on ? 0 : G.rng.range(-3.5, 3.5)), r: 1.6, wait: i * 0.15, t: 1.0, dmg: 14, src: e, color: 0x5a4c8a, status: { id: 'chilled', dur: 3 } });
+        hazard({ shape: 'circle', x: p.x + (on ? 0 : G.rng.range(-3.5, 3.5)), y: p.y + (on ? 0 : G.rng.range(-3.5, 3.5)), r: 1.6, wait: i * 0.15, t: 1.0, dmg: 20, src: e, color: 0x5a4c8a, status: { id: 'chilled', dur: 3 } });
       }
     }
   },
   onAttackEnd(e, _b, a) { if (a.id === 'reach' && G.flags.flame === 'ember') e.mob!.cd[1] = a.cooldown * 1.4; },     // the choir holds a note: the dark comes slower
+  onPhase(e, b) {
+    // the last third: it stops reaching and starts pulling
+    b.v.pull = now() + 2.5; summon(e, b, 'dimling', 1, 6.5);
+    bark('It has stopped reaching for the flames. Now it pulls. Run out between the closing rings, or ride it in and strike.');
+  },
   tick(e, b) {
     const t = now(), v = b.v;
-    if (t > (v.spawn || 0)) { v.spawn = t + 14; if (liveAdds(b) < 3) summon(e, b, 'dimling', b.phase === 2 ? 2 : 1, 6.5); }
+    if (t > (v.spawn || 0)) { v.spawn = t + 16; if (liveAdds(b) < 2) summon(e, b, 'dimling', b.phase === 2 ? 2 : 1, 6.5); }
+    if (b.shroud) v.wasSh = 1; else if (v.wasSh) { v.wasSh = 0; v.snuffOk = t + 12; staggerEnt(e, 1.6, null); }      // the second flame lands like a blow
+    // two thirds: the Tide. Rings roll out from the hearth (stand in a gap), then every flame but one gutters.
+    if (!b.sp && !e.mob!.atk && e.stagger <= 0 && gate(e, b, 0.66, 1)) {
+      G.audio.play('wail', { x: e.x, y: e.y, pitch: 0.75 }); G.fx.shake(0.5); G.fx.screenFlash(0x2a2148, 0.35, 0.8);
+      bark('The Undertow draws itself up. The tide is coming over the rim.');
+      for (let k = 0; k < 4; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r2: 2.2 + k * 2.7, r: 3.9 + k * 2.7, wait: 0.5 + k * 0.5, t: 1.0, dmg: 16, src: e, color: 0x8a6ad8, heavy: k === 3 });
+      special(e, b, { kind: 'tide', dur: 3.0, anim: 'pull', end: (e2, b2) => {
+        const tg = pickTarget(e2, b2, KITS.undertow); let keep: Ent | null = null, kd = 1e9;
+        const lit = braziers(BE_B).filter(isLit);
+        for (const p of lit) { const d = tg ? Math.hypot(p.x - tg.x, p.y - tg.y) : 0; if (d < kd) { kd = d; keep = p; } }
+        for (const p of lit) if (p !== keep) { setLit(p, false, null); G.fx.burst('gloam', p.x, p.y, 1, 14, { speed: 3, up: 2 }); }
+        G.fx.shake(0.8); G.fx.screenFlash(0x2a2148, 0.5, 1.0); G.audio.play('boss_roar', { x: e2.x, y: e2.y, pitch: 0.7 });
+        if (lit.length > 1) bark('The flames gutter. One still burns: light another.');
+        summon(e2, b2, 'dimling', 2, 6.5); b2.v.snuffOk = now() + 16; e2.mob!.gcd = 1.5;
+      } });
+    }
     if (b.warden) return;
     if (flag('ally_odile') && t > (v.odile || 0)) {
       v.odile = t + 20;
@@ -363,11 +412,11 @@ boss({
     }
   },
 }, {
-  hp: 1100, speed: 0, radius: 1.1, height: 2.6, poise: 100, staggerTime: 2.0, team: TEAM_GLOAM, sprite: 'undertow', mass: 0, turn: 5,
+  hp: 1500, speed: 0, radius: 1.1, height: 2.6, poise: 100, staggerTime: 2.0, team: TEAM_GLOAM, sprite: 'undertow', mass: 0, turn: 5,
   weak: { light: 1.4 }, flags: { noKnock: true }, drops: { wax: [100, 120] }, dieSfx: 'boss_roar',
   attacks: [
-    atk({ id: 'sweep', damage: 26, dtype: 'gloam', range: 3.6, arc: 2.8, telegraph: 0.9, recovery: 1.0, cooldown: 2.6, poise: 30, knock: 6, sfx: 'swing_heavy' }),
-    cast('reach', 'reach', 1.1, 0.9, 13), cast('pools', 'cast', 1.0, 0.8, 6),
+    atk({ id: 'sweep', damage: 36, dtype: 'gloam', range: 3.6, arc: 2.8, telegraph: 0.9, recovery: 1.0, cooldown: 2.6, poise: 30, knock: 6, sfx: 'swing_heavy' }),
+    cast('reach', 'reach', 1.1, 0.9, 13), cast('pools', 'cast', 1.0, 0.8, 8.5),
   ],
 });
 

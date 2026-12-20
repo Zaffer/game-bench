@@ -96,6 +96,8 @@ export function advanceLead(id: string, stage: string): void {
   v.push(stage);
   const first = v.length === 1;
   if (first && !st.pinned && def.main) st.pinned = id;
+  // the finale takes the tracker when it opens, unless the Wick is already partway into the third lead
+  if (first && id === 'beacon') { const pv = st.pinned ? st.stages[st.pinned] || [] : []; if (pv.length <= 1) st.pinned = 'beacon'; }
   if (s.done) {
     G.setFlag('lead_' + id, 2);
     if ((MAIN_LEADS as readonly string[]).includes(id)) {
@@ -110,8 +112,12 @@ export function advanceLead(id: string, stage: string): void {
   refreshObjective();
 }
 
+let objectiveFn: (() => void) | null = null;
+/** The runtime owns the tracker text (siege, finale, endgame rules); the runner only asks it to refresh. */
+export function setObjectiveRefresher(fn: () => void): void { objectiveFn = fn; }
 function refreshObjective(): void {
-  const l = st.pinned ? leads().find(x => x.id === st.pinned) : null;
+  if (objectiveFn) { objectiveFn(); return; }
+  const l = st.pinned ? leads().find(x => x.id === st.pinned && x.active) : null;
   G.ui?.objective?.(l ? l.objective : '');
 }
 

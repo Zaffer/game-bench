@@ -326,10 +326,10 @@ const CSS = `
 .gwj-page{flex:1 1 auto;min-width:0;overflow-y:auto;scrollbar-width:thin;padding:1.25rem 1.75rem 1.5rem;position:relative;color:#2a1c22;
   background:linear-gradient(90deg,rgba(60,36,28,.22),transparent 1.25rem),repeating-linear-gradient(180deg,transparent 0 1.6875rem,rgba(94,58,44,.13) 1.6875rem 1.75rem),#e6d8b2;
   box-shadow:inset 0 0 0 var(--px) #8a5a3a,inset 0 0 2.5rem rgba(94,58,44,.35),0 0 0 var(--px) var(--ink)}
-.gwj-kicker{font-family:var(--f-label);font-size:.6875rem;letter-spacing:.16em;text-transform:uppercase;color:#8f1f33}
+.gwj-kicker{font-family:var(--f-label);font-size:var(--fl-xs);letter-spacing:.16em;text-transform:uppercase;color:#8f1f33}
 .gwj-q{margin:.25rem 0 .75rem;font-family:var(--f-body);font-weight:700;font-size:1.875rem;line-height:1.15;color:#24161a}
 .gwj-q.gwj-done{text-decoration:line-through;text-decoration-color:rgba(143,31,51,.7);color:#5e3a2c}
-.gwj-sub{margin:1rem 0 .375rem;font-family:var(--f-label);font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;color:#6b4416;border-bottom:var(--px) dashed rgba(107,68,22,.5);padding-bottom:.125rem}
+.gwj-sub{margin:1rem 0 .375rem;font-family:var(--f-label);font-size:var(--fl-xs);letter-spacing:.14em;text-transform:uppercase;color:#6b4416;border-bottom:var(--px) dashed rgba(107,68,22,.5);padding-bottom:.125rem}
 .gwj-entry{display:flex;gap:.5rem;margin:0 0 .5rem;font-size:1.125rem;line-height:1.4;color:#2a1c22}
 .gwj-entry p{margin:0 0 .25rem}
 .gwj-num{flex:0 0 1.25rem;font-family:var(--f-mono);font-size:1.125rem;color:#8a5a3a}
@@ -338,11 +338,11 @@ p.gwj-entry{display:block}
 .gwj-faint{color:#6b5a5c;font-style:italic}
 .gwj-next{margin:0;font-size:1.1875rem;line-height:1.4;font-weight:700;color:#56142a}
 .gwj-seal{position:absolute;top:1rem;right:1.25rem;width:4.25rem;height:4.25rem;border-radius:50%;display:flex;align-items:center;justify-content:center;transform:rotate(-12deg);
-  font-family:var(--f-label);font-size:.625rem;letter-spacing:.08em;text-transform:uppercase;color:#ffe08a;background:radial-gradient(circle at 38% 32%,#c7383e,#8f1f33 62%,#56142a);box-shadow:0 0 0 var(--px) #2a0d18,.125rem .1875rem 0 rgba(42,13,24,.4)}
-.gwj-leads .gw-item-right{font-family:var(--f-label);font-size:.6875rem;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+  font-family:var(--f-label);font-size:var(--fl-xs);letter-spacing:.08em;text-transform:uppercase;color:#ffe08a;background:radial-gradient(circle at 38% 32%,#c7383e,#8f1f33 62%,#56142a);box-shadow:0 0 0 var(--px) #2a0d18,.125rem .1875rem 0 rgba(42,13,24,.4)}
+.gwj-leads .gw-item-right{font-family:var(--f-label);font-size:var(--fl-xs);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
 .gwj-struck .gw-item-label{text-decoration:line-through;color:var(--bone-2)}
 .gwj-unknown .gw-item-label,.gwj-unknown .gw-item-sub{color:var(--slate-3)}
-.gwj-count{margin:0 0 .5rem;font-family:var(--f-label);font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;color:var(--brass-3)}
+.gwj-count{margin:0 0 .5rem;font-family:var(--f-label);font-size:var(--fl-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--brass-3)}
 .gwj-empty{margin:auto;max-width:34rem;padding:2rem;text-align:center;font-size:1.125rem;line-height:1.45;color:var(--bone-3)}
 .gwj-beast-head{display:flex;align-items:center;gap:1rem}
 .gwj-beast-icon{flex:0 0 auto;filter:drop-shadow(.125rem .125rem 0 rgba(42,28,34,.35))}
@@ -353,7 +353,7 @@ p.gwj-entry{display:block}
 .gwj-map-wrap{flex:1 1 auto;min-width:0;position:relative;background:#cdbb92;box-shadow:inset 0 0 0 var(--px) #8a5a3a,0 0 0 var(--px) var(--ink)}
 .gwj-map-canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
 .gwj-map-side{flex:0 0 17rem;min-width:0;overflow-y:auto;scrollbar-width:thin}
-.gwj-map-title{font-family:var(--f-label);font-size:1.125rem;letter-spacing:.08em;text-transform:uppercase;color:var(--flame-4)}
+.gwj-map-title{font-family:var(--f-label);font-size:var(--fl-m);letter-spacing:.08em;text-transform:uppercase;color:var(--flame-4)}
 .gwj-map-pin{margin:.375rem 0 .875rem;color:var(--bone-3);line-height:1.35}
 .gwj-legend{display:flex;flex-direction:column;gap:.375rem}
 .gwj-leg{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;color:var(--bone-3)}

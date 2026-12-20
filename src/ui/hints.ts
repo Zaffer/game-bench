@@ -42,6 +42,9 @@ const HINTS: HintDef[] = [
     when: c => c.objectiveAge > 8 && c.foe > 10, done: c => c.journalSeen || (c.held & Btn.Journal) !== 0 },
 ];
 
+/** Screen zones (CSS px) speech bubbles must stay out of: left/right columns and the top band. Set by the UI root. */
+export const speechSafe = { l: 0, r: 0, t: 0 };
+
 export class Hints {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
@@ -176,7 +179,7 @@ export class Hints {
 // ---------------------------------------------------------------------------------------------
 // Speech bubbles
 // ---------------------------------------------------------------------------------------------
-interface Bubble { root: HTMLElement; who: HTMLElement; text: HTMLElement; ent: Entity | null; x: number; y: number; z: number; t: number; live: boolean; dX: number; dY: number }
+interface Bubble { root: HTMLElement; who: HTMLElement; text: HTMLElement; ent: Entity | null; x: number; y: number; z: number; t: number; live: boolean; dX: number; dY: number; h: number; w: number }
 export class Speech {
   readonly layer: HTMLElement;
   private readonly pool: Bubble[] = [];
@@ -200,7 +203,7 @@ export class Speech {
         const whoEl = el('span', 'gw-speech-who'); const textEl = el('span', 'gw-speech-text');
         inner.appendChild(whoEl); inner.appendChild(textEl); root.appendChild(inner);
         this.layer.appendChild(root);
-        b = { root, who: whoEl, text: textEl, ent: null, x: 0, y: 0, z: 0, t: 0, live: false, dX: -1e9, dY: -1e9 };
+        b = { root, who: whoEl, text: textEl, ent: null, x: 0, y: 0, z: 0, t: 0, live: false, dX: -1e9, dY: -1e9, h: 0, w: 0 };
         this.pool.push(b);
       }
     }
@@ -209,7 +212,7 @@ export class Speech {
     b.t = (opts && opts.life) || Math.min(7, 2.2 + text.length * 0.055);
     b.live = true; b.dX = -1e9;
     b.root.style.display = '';
-    b.root.classList.remove('gw-speech-out', 'gw-speech-in'); void b.root.offsetWidth; b.root.classList.add('gw-speech-in');
+    b.root.classList.remove('gw-speech-out', 'gw-speech-in'); b.h = (b.root.firstElementChild as HTMLElement).offsetHeight + 14; b.w = (b.root.firstElementChild as HTMLElement).offsetWidth + 8; b.root.classList.add('gw-speech-in');
   }
 
   update(dt: number, hidden: boolean): void {
@@ -225,7 +228,11 @@ export class Speech {
       const s = r.worldToScreen(e ? e.x : b.x, e ? e.y : b.y, b.z, this.tmp);
       // keep the plate on screen
       const w = window.innerWidth, m = 150 * (parseFloat(document.documentElement.style.fontSize) || 16) / 16;
-      const sx = Math.round(Math.max(m, Math.min(w - m, s.x))), sy = Math.round(Math.max(m * 1.05, s.y));
+      const lo = m + speechSafe.l, hi = w - m - speechSafe.r;
+      const sx = Math.round(lo < hi ? Math.max(lo, Math.min(hi, s.x)) : (lo + hi) / 2), sy0 = Math.round(Math.max(m * 1.05, speechSafe.t + b.h, s.y));
+      // two barks squeezed into the same spot: the later one drops below the earlier
+      let sy = sy0;
+      for (const p of this.pool) { if (p === b) break; if (p.live && Math.abs(sx - p.dX) < (b.w + p.w) / 2 && sy > p.dY - p.h && sy - b.h < p.dY) sy = p.dY + b.h + 2; }
       if (sx !== b.dX || sy !== b.dY) { b.dX = sx; b.dY = sy; b.root.style.transform = 'translate(' + sx + 'px,' + sy + 'px)'; }
     }
   }

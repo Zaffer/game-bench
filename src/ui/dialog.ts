@@ -70,7 +70,7 @@ export class DialogBox {
     const pf = line.portrait && hasFrame(line.portrait) ? line.portrait : '';
     if (pf !== this.portraitFrame) {
       this.portraitFrame = pf; this.portrait.textContent = '';
-      if (pf) { const im = icon(pf, 4); im.classList.add('gw-dialog-face'); this.portrait.appendChild(im); }
+      if (pf) { const im = icon(pf, 5); im.classList.add('gw-dialog-face'); this.portrait.appendChild(im); }
       this.box.classList.toggle('gw-dialog-hasportrait', !!pf);
     }
     // text -> segments (stable wrapping: unrevealed text is laid out but invisible)

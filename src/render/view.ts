@@ -182,8 +182,15 @@ export function createView(): View {
         rx.text('HELP!', x, y, e.z + Math.max(0.6, e.height * 0.7) + 0.35 + pulse * 0.06, 0xffe08a, topt);
       } else if (!e.dead) {
         const r = e.radius + 0.24;
-        flat(r, r - 0.075, col, 0.5 * alpha);
-        rx.decal('ring', x, y, dec);
+        if (multi) {
+          // co-op: a bold accent ring + soft disc + facing notch so 2-4 lamplighters read apart at a glance
+          flat(r + 0.04, 0, col, 0.16 * alpha); rx.decal('circle', x, y, dec);
+          flat(r + 0.06, r - 0.1, col, 0.9 * alpha); rx.decal('ring', x, y, dec);
+          flat(r + 0.3, r + 0.1, col, 0.9 * alpha); dec.angle = e.facing; dec.arc = 0.5; rx.decal('ring', x, y, dec);
+        } else {
+          flat(r, r - 0.075, col, 0.5 * alpha);
+          rx.decal('ring', x, y, dec);
+        }
         if (multi) {
           topt.alpha = 0.8 * alpha; topt.scale = 1; topt.outline = true; topt.align = 'center';
           rx.text(SLOT_LABEL[p.slot & 3], x, y, e.z + e.height + 0.55, col, topt);
@@ -244,6 +251,11 @@ export function createView(): View {
       }
     } else if (p && !e.dead && dark > 0.45 && !opt.outline) {
       opt.outline = 0x2a2238;       // a quiet dark rim keeps the hero's shape off dark ground at night
+    }
+    if (char && !e.dead) {
+      rx.charNext = true;
+      const hostile = !p && e.team > TEAM_PLAYER && e.team !== TEAM_FOLK;
+      if (p || hostile) rx.silhouette(id, x + dx, y - dx, e.z + dz, p ? (p.color || e.accent || 0xf2ead2) : (e.team === TEAM_GLOAM ? 0xc8a6ff : 0xff8a5a), false, opt.scale || 1);
     }
     rx.spriteId(id, x + dx, y - dx, e.z + dz, opt);
   }

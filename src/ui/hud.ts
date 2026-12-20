@@ -383,6 +383,9 @@ export class Hud {
   private touch = false; private layoutDirty = true;
   /** set by the UI each frame: true when a top-right cluster is on screen (toasts shift below it) */
   topRightBusy = false;
+  /** bottom edge (client px) of the top-left HUD column; 0 when empty */
+  topLeftBottom(): number { const c = this.corners[2]; return c.childElementCount ? c.getBoundingClientRect().bottom : 0; }
+  topLeftRight(): number { const c = this.corners[2]; return c.childElementCount ? c.getBoundingClientRect().right : 0; }
 
   constructor() {
     this.layer = el('div', 'gw-layer gw-l-hud');
@@ -398,9 +401,11 @@ export class Hud {
     // default: P1 bottom-left, P2 bottom-right, P3 top-left, P4 top-right.
     // touch: thumbs own the bottom corners, so everyone moves to the top (P1/P3 left, P2/P4 right).
     for (let i = 0; i < 4; i++) {
-      const corner = this.touch ? (i & 1 ? 3 : 2) : i;
+      const corner = this.touch ? 2 : i;   // touch: one column top-left (the right is pause + buttons), P2-4 as mini panels
       if (this.home[i] !== corner) { this.home[i] = corner; this.corners[corner].appendChild(this.clusters[i].root); }
       this.clusters[i].root.classList.toggle('gw-hc-top', corner >= 2);
+      this.clusters[i].root.classList.toggle('gw-hc-mini', this.touch && i > 0);
+      this.clusters[i].root.classList.toggle('gw-hc-mirror', !this.touch && (i & 1) === 1);
     }
     this.layer.classList.toggle('gw-hud-touch', this.touch);
   }

@@ -44,37 +44,52 @@ const lamp = await A<any>(`const p=G.players[0]; let L=null,bd=1e9; for (const e
   const d1=Math.hypot(L.x-p.x,L.y-p.y); return {d1:+d1.toFixed(2), r:L.radius, hx, hy};`);
 if (lamp) { await s.screenshot('feel-waylamp'); console.log('WAYLAMP', JSON.stringify(lamp)); await A(`D.tp(${lamp.hx}, ${lamp.hy}); await A.advance(200)`); }
 
-// ---- 3. fights
+// ---- 2c. combo range: 3 buffered lights then a heavy on a passive target; every swing must connect
+const combo = async (def: string) => A<any>(`const p=G.players[0]; p.hp=p.maxHp; await A.advance(700); const m=D.spawn('${def}', p.x+1.5, p.y); m.mob.gcd=99; m.hp=m.maxHp=9999; await A.advance(60);
+  const hits=[]; const off=G.events.on('hit',h=>{ if(h.target===m) hits.push(+Math.hypot(m.x-p.x,m.y-p.y).toFixed(2)); });
+  for (let k=0;k<3;k++){ await A.act({aimAt:{dx:m.x-p.x,dy:m.y-p.y}, press:['Attack'], noInterrupt:true}, ${STEP}); for(let i=0;i<34;i++){ await A.act({aimAt:{dx:m.x-p.x,dy:m.y-p.y}, noInterrupt:true}, ${STEP}); if(hits.length>k && p.ctl.state==='attack' && p.ctl.phase===2) break; } }
+  const n3=hits.length; await A.advance(500); const gap=+Math.hypot(m.x-p.x,m.y-p.y).toFixed(2);
+  D.tp(m.x-1.5, m.y); await A.advance(80); m.mob.gcd=99; const x0=m.x, y0=m.y; await A.act({aimAt:{dx:1,dy:0}, press:['Heavy'], noInterrupt:true}, ${STEP}); await A.advance(900);
+  const launch=+Math.hypot(m.x-x0,m.y-y0).toFixed(2); const nh=hits.length-n3; if (typeof off==='function') off(); m.remove=true; return {def:'${def}', lightHits:n3, distAtHit:hits.slice(0,3), gapAfter:gap, heavyHits:nh, heavyLaunch:launch, mass:m.mass};`);
+for (const d of ['dimling', 'mourner', 'pallbearer']) console.log('COMBO', JSON.stringify(await combo(d)));
+
+// ---- 3. fights (identical pack + bot by day and by night; zone spawns that wander in are counted)
 const fight = async (tag: string, tod: number) => {
-  await A(`const p=G.players[0]; p.hp=p.maxHp; D.setTod(${tod}); for (const [d,dx,dy] of [['dimling',4,1],['dimling',4,-2],['pallbearer',-4,2],['thornwolf',5,3],['mourner',-5,-3]]) D.spawn(d,p.x+dx,p.y+dy);`);
-  let steps = 0, shotTele = false, shotHit = false, kills0 = 0;
-  const t0 = (await A<any>(`return A.observe()`)).t;
-  while (steps++ < 400) {
-    const o = await A<any>(`return A.observe()`);
-    if ((o.t - t0) > 30) break;
+  await A(`const p=G.players[0]; p.hp=p.maxHp; D.setTod(${tod}); await A.advance(400); window.__f={dealt:0,taken:0,hitsOut:0,hitsIn:0,swings:0,kills:0,by:{}};
+    if(!window.__fOn){ window.__fOn=1; G.events.on('hit',h=>{ const f=window.__f, a=h.amount||h.dmg||0; if(h.target===p){ f.taken+=a; f.hitsIn++; const s=h.src&&h.src.def||'?'; f.by[s]=(f.by[s]||0)+1; } else if(h.target&&h.target.mob){ f.dealt+=a; f.hitsOut++; if(h.killed) f.kills++; } }); }
+    for (const [d,dx,dy] of [['dimling',4,1],['dimling',4,-2],['pallbearer',-4,2],['thornwolf',5,3],['mourner',-5,-3]]) D.spawn(d,p.x+dx,p.y+dy);`);
+  let steps = 0, shotTele = false, shotHit = false, maxFoes = 0;
+  const o0 = await A<any>(`return A.observe()`), t0 = o0.t, hp0 = o0.players[0].hp;
+  let tEnd = t0;
+  while (steps++ < 500) {
+    const o = await A<any>(`return A.observe()`); tEnd = o.t;
+    if ((o.t - t0) > 40) break;
     if (o.phase === 'dialog' || o.phase === 'menu') { await A(`await A.ui.actions(['confirm'])`); continue; }
     if (o.phase !== 'playing') { console.log('  DOWN at', (o.t - t0).toFixed(1), 's'); break; }
     const foes = (o.entities || []).filter((e: any) => e.hostile).sort((a: any, b: any) => a.dist - b.dist);
     if (!foes.length) break;
+    maxFoes = Math.max(maxFoes, foes.length);
     const f = foes[0], threat = foes.find((e: any) => e.dist < 3 && e.anim === 'windup');
     if (threat && !shotTele) { shotTele = true; await A(`await A.advance(160)`); await s.screenshot('feel-' + tag + '-telegraph'); }
     if (threat && threat.dist < 2.4) await A(`await A.act({move:[${threat.dx > 0 ? -1 : 1},${threat.dy > 0 ? -0.5 : 0.5}], press:['Dodge'], noInterrupt:true}, 360)`);
     else if (f.dist > 1.6) await A(`await A.act({toward:{dx:${f.dx},dy:${f.dy}}, noInterrupt:true}, 200)`);
     else {
-      const hit = await A<boolean>(`const p=G.players[0]; let hit=false; const off=G.events.on('hit',h=>{ if(h.target!==p) hit=true; });
+      const hit = await A<boolean>(`const p=G.players[0]; let hit=false; const off=G.events.on('hit',h=>{ if(h.target!==p) hit=true; }); window.__f.swings++;
         await A.act({aimAt:{dx:${f.dx},dy:${f.dy}}, press:['Attack'], noInterrupt:true}, 8.34);
         for (let i=0;i<26 && !hit;i++) await A.act({noInterrupt:true}, 8.34); if (hit) await A.act({noInterrupt:true}, 25); if (typeof off==='function') off(); return hit;`);
       if (hit && !shotHit) { shotHit = true; await s.screenshot('feel-' + tag + '-hit'); }
       await A(`await A.advance(120)`);
     }
-    kills0 = foes.length;
   }
   await s.screenshot('feel-' + tag + '-end');
-  const o = await A<any>(`return A.observe()`);
-  console.log('FIGHT', tag, JSON.stringify({ steps, hp: o.players[0].hp, left: (o.entities || []).filter((e: any) => e.hostile).map((e: any) => e.def), phase: o.phase, shotTele, shotHit }));
+  const o = await A<any>(`return A.observe()`), st = await A<any>(`return window.__f`);
+  console.log('FIGHT', tag, JSON.stringify({ secs: +(tEnd - t0).toFixed(1), hp0, hp: o.players[0].hp, maxFoes, left: (o.entities || []).filter((e: any) => e.hostile).map((e: any) => e.def), phase: o.phase, ...st }));
 };
-await fight('night', 0.95);
-await A(`for (const e of G.area.entities) if (e.kind==='mob' && e.team>1 && e.team!==4) e.remove=true; await A.advance(300)`);
-if ((await A<any>(`return A.observe()`)).phase === 'playing') await fight('day', 0.5); else console.log('FIGHT day skipped: hero went down in the night fight');
+const clear = () => A(`for (const e of G.area.entities) if (e.kind==='mob' && e.team>1 && e.team!==4) e.remove=true; const p=G.players[0]; if(p.player.downed||p.dead){ D.tp(p.x,p.y); } await A.advance(300)`);
+const order = (process.env.FEEL_ORDER || 'day,night').split(',');
+for (const tag of order) {
+  if ((await A<any>(`return A.observe()`)).phase !== 'playing') { console.log('FIGHT', tag, 'skipped: hero is down'); continue; }
+  await fight(tag, tag === 'night' ? 0.95 : 0.5); await clear();
+}
 console.log('ERRORS', s.errors.length, s.errors.slice(0, 8).join('\n').slice(0, 1500));
 await s.close(); process.exit(s.errors.length ? 1 : 0);

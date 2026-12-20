@@ -23,6 +23,11 @@ for (const cfg of [
   await startGame(s);
   if (cfg.throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cfg.throttle });
   await measure(s, cfg.label);
+  // dev builds only: the same walk with 20 hostiles on screen at night (god mode so the run is not cut short)
+  if (await s.eval(`window.__dbg ? 1 : 0`)) {
+    await s.eval(`(function(){ const D=window.__dbg, p=D.G.players[0]; D.god(true); D.setTod(0.95); const k=['dimling','dimling','thornwolf','mourner','pallbearer']; for (let i=0;i<20;i++){ const a=i*0.9, r=3+(i%4)*1.3; D.spawn(k[i%5], p.x+Math.cos(a)*r, p.y+Math.sin(a)*r); } return 1; })()`);
+    await measure(s, cfg.label + ' +20 mobs night');
+  }
   const mem = await s.eval(`performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576) : -1`);
   console.log('  heapMB', mem, 'errors', s.errors.length, s.errors.slice(0, 3).join(' | ').slice(0, 300));
   await s.close();
@@ -31,7 +36,8 @@ for (const cfg of [
 {
   const s = await openGame({ dir, viewport: { width: 1280, height: 720 } });
   const ok = await s.waitFor(`navigator.serviceWorker && navigator.serviceWorker.controller ? 1 : 0`, 8000, 'sw');
-  const ready = await s.eval(`navigator.serviceWorker.ready.then(r => r.scope)`);
+  const ready = ok ? await s.eval(`navigator.serviceWorker.ready.then(r => r.scope)`) : 'no service worker (dev build): offline check skipped';
+  if (!ok) { console.log('OFFLINE', ready); await s.close(); process.exit(0); }
   await s.sleep(2500);
   const keys = await s.eval(`caches.keys()`);
   await s.context.setOffline(true);

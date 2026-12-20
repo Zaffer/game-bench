@@ -4,7 +4,7 @@ import { G } from '../core/game';
 import { SIM_DT, TEAM_NEUTRAL, type DamageInfo, type Entity, type MusicState } from '../core/types';
 import type { Ent } from '../sim/types';
 import type { MobAttackDef, MobDef, DamageType } from './deps';
-import { applyDamage, applyStatus, shapeHit, staggerEnt, spawnMob, mobDie, registerBrain, setAnim, tickAnim, walkable, entityById, propByTag, isLit, setLit, spawnWax, mobDef } from './deps';
+import { applyDamage, applyStatus, shapeHit, staggerEnt, spawnMob, mobDie, registerBrain, setAnim, tickAnim, walkable, entityById, propByTag, isLit, setLit, spawnWax, mobDef, SIMSTATE } from './deps';
 
 export interface Special {
   kind: string; t: number; dur: number; anim: string;
@@ -30,7 +30,9 @@ export interface Kit {
   id: string; name: string; epithet: string;
   /** hp fraction at which phase 2 begins */
   p2: number; phaseAnim?: string;
-  music?: MusicState; wake?: number;
+  music?: MusicState; wake?: number; introAnim?: string;
+  /** bar text while shrouded (the answer, in five words) */
+  shroudHint?: string;
   braziers?: string[];
   /** immortal bosses stop at this hp fraction and yield / kneel instead of dying (wardens die) */
   yieldAt?: number; yieldAnim?: string; yieldFlag?: string;
@@ -227,13 +229,14 @@ export function startBoss(boss: string | Entity, opts?: { banner?: boolean }): b
   if (!e || !b || b.started || b.done || e.dead) return false;
   const kit = KITS[b.id];
   b.dormant = false; e.hidden = false; e.iframes = 0;
-  b.started = true; b.t = 0; b.introT = 1.2; b.phase = 1; b.gates = 0;
+  b.started = true; b.t = 0; b.introT = 1.7; b.phase = 1; b.gates = 0;
   b.lit0 = {};
   for (const p of braziers(kit.braziers)) b.lit0[p.tag] = isLit(p);
   if (!opts || opts.banner !== false) G.ui.banner(b.name, kit.epithet, { kind: 'boss' });
   G.audio.play('boss_roar', { x: e.x, y: e.y });
   G.audio.music(kit.music || 'boss');
-  G.fx.shake(0.4);
+  G.fx.shake(0.4); G.fx.burst(e.team === 2 ? 'gloam' : 'dust', e.x, e.y, 0.8, 18, { speed: 3.5, up: 2 });
+  setAnim(e, kit.introAnim || kit.phaseAnim || 'windup'); e.animFrame = 0;
   if (G.world && G.world.setSpawningEnabled) G.world.setSpawningEnabled(false);
   if (kit.onStart) kit.onStart(e, b);
   G.events.emit('bossStart', { bossId: b.id, def: 'boss_' + b.id });
@@ -254,7 +257,10 @@ function finish(e: Ent, b: BossState, yielded: boolean): void {
   b.adds.length = 0;
   G.ui.bossBar(null);
   restoreMusic();
-  G.fx.shake(0.7); G.fx.screenFlash(0xfff0c8, 0.35, 0.6);
+  G.fx.shake(0.9); G.fx.screenFlash(0xfff0c8, 0.45, 0.9);
+  SIMSTATE.slowT = Math.max(SIMSTATE.slowT, 0.45);                       // the killing blow hangs in the air
+  for (let k = 0; k < 3; k++) G.fx.telegraph('ring', e.x, e.y, { r: 2.2 + k * 2.4, r2: 1.6 + k * 2.4, color: 0xfff0c8 }, 0.5 + k * 0.25);
+  G.fx.floatText(yielded ? 'YIELDED' : 'SNUFFED', e.x, e.y, 2.4, 0xfff0c8, { big: true, life: 1.8 });
   G.fx.burst('wax', e.x, e.y, 1, 30, { speed: 4, up: 3 }); G.fx.burst('light', e.x, e.y, 1, 16, { speed: 2.5 });
   if (!yielded) G.fx.burst('smoke', e.x, e.y, 1, 20, { speed: 1.2, up: 1.6, life: 1.6 });
   spawnWax(e.x, e.y, Math.round((b.warden ? 60 : 40) * b.dmgMul));
@@ -339,14 +345,22 @@ export function bossTick(dt: number): void {
     const kit = KITS[b.id];
     if (b.dormant) { e.hidden = true; e.iframes = 0.2; e.freeze = Math.max(e.freeze, 2 * SIM_DT); continue; }
     if (!b.started) {
-      if (wake && G.sim.started) {
+      if (wake && G.sim.started && !(e as unknown as { passive?: boolean }).passive) {   // a passive boss (the hart before you choose) never opens the fight itself
         const t = pickTarget(e, b, kit);
         if (t && Math.hypot(t.x - e.x, t.y - e.y) <= (kit.wake || 8) && G.sim.los(e.x, e.y, t.x, t.y)) startBoss(e);
       }
       continue;
     }
     b.t += dt;
-    if (b.introT > 0) { b.introT -= dt; e.freeze = Math.max(e.freeze, 2 * SIM_DT); e.iframes = b.introT > 0 ? 0.1 : 0; continue; }
+    if (b.introT > 0) {
+      b.introT -= dt; e.freeze = Math.max(e.freeze, 2 * SIM_DT);
+      setAnim(e, kit.introAnim || kit.phaseAnim || 'windup'); tickAnim(e, dt);
+      // skippable: swing or dodge and the fight is on
+      if (b.introT < 1.3) for (let k = 0; k < G.players.length; k++) { const c = (G.players[k] as Ent).ctl; if (c && (c.state === 'attack' || c.state === 'dodge')) b.introT = 0; }
+      e.iframes = b.introT > 0 ? 0.1 : 0;
+      if (b.introT <= 0) m.gcd = Math.max(m.gcd, 0.6);
+      continue;
+    }
     // ---- scripted state
     const sp = b.sp;
     if (sp) {
@@ -383,8 +397,16 @@ export function bossTick(dt: number): void {
         if (!sh) G.audio.play('shine', { x: e.x, y: e.y });
       }
     }
+    if (wake && b.shroud) {
+      b.v.beck = (b.v.beck || 0) + 1;
+      if (b.v.beck % 4 === 0) for (const p of braziers(kit.braziers)) if (!isLit(p)) {
+        G.fx.telegraph('ring', p.x, p.y, { r: 1.5, r2: 1.15, color: 0xfff2c0 }, 0.9);
+        G.fx.burst('spark', p.x, p.y, 1, 5, { speed: 1.2, up: 2.4, color: 0xffd98a });
+        if (b.v.beck % 12 === 0) G.fx.floatText('Kindle', p.x, p.y, 1.8, 0xffd98a, { life: 1.4 });
+      }
+    }
     if (kit.tick) kit.tick(e, b, dt);
-    if (barT <= 0) G.ui.bossBar({ name: b.name, hp: Math.max(0, e.hp), maxHp: e.maxHp, sub: b.shroud ? 'Shrouded in Gloam: bring light' : e.stagger > 0 ? 'Staggered' : b.phase === 2 ? kit.epithet : '' });
+    if (barT <= 0) G.ui.bossBar({ name: b.name, hp: Math.max(0, e.hp), maxHp: e.maxHp, sub: b.shroud ? (kit.shroudHint || 'Shrouded in Gloam: light a brazier') : e.stagger > 0 ? 'Staggered' : b.phase === 2 ? kit.epithet : '' });
   }
   if (barT <= 0) barT = 0.1;
 }

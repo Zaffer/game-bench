@@ -90,8 +90,8 @@ weapon({
 });
 
 // ------------------------------------------------------------------ lantern arts
-registerArt({ id: 'flare', name: 'Flare', icon: 'icon/art_flare', cost: 1, cooldown: 4, cast: 0.12, recovery: 0.28, effect: 'flare', sfx: 'art_flare', params: { range: 4.4, arc: 1.9, damage: 12, gloamMul: 2, poise: 40, knock: 4, fear: 2 }, desc: 'Throw the shutter wide: a cone of lamplight that sears and staggers Gloam-things and kindles braziers.' });
-registerArt({ id: 'bolt', name: 'Cinder Bolt', icon: 'icon/art_bolt', cost: 1, cooldown: 1.5, cast: 0.14, recovery: 0.22, effect: 'bolt', sfx: 'art_bolt', params: { range: 9, damage: 18, poise: 14, knock: 3 }, desc: 'A thrown coal of lamp-fire. Ignites what it hits and the ground it lands on.' });
+registerArt({ id: 'flare', name: 'Flare', icon: 'icon/lens_flare', cost: 1, cooldown: 4, cast: 0.12, recovery: 0.28, effect: 'flare', sfx: 'art_flare', params: { range: 4.4, arc: 1.9, damage: 12, gloamMul: 2, poise: 40, knock: 4, fear: 2 }, desc: 'Throw the shutter wide: a cone of lamplight that sears and staggers Gloam-things and kindles braziers.' });
+registerArt({ id: 'bolt', name: 'Cinder Bolt', icon: 'icon/lens_bolt', cost: 1, cooldown: 1.5, cast: 0.14, recovery: 0.22, effect: 'bolt', sfx: 'art_bolt', params: { range: 9, damage: 18, poise: 14, knock: 3 }, desc: 'A thrown coal of lamp-fire. Ignites what it hits and the ground it lands on.' });
 
 // ------------------------------------------------------------------ mobs
 function atk(a: Partial<MobAttackDef> & { id: string; damage: number }): MobAttackDef {
