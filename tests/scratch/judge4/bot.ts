@@ -61,7 +61,7 @@ export async function mk(opts: any) {
     st.hist.push(m.dist); if (st.hist.length > 14) st.hist.shift();
     let d = m.dir;
     const P = o.players[0]; (st as any).pos = (st as any).pos || []; (st as any).pos.push([P.x, P.y]); if ((st as any).pos.length > 7) (st as any).pos.shift();
-    const pp = (st as any).pos; if (pp.length >= 7 && Math.hypot(pp[6][0] - pp[0][0], pp[6][1] - pp[0][1]) < 0.5) { const free = RING.filter(x => !o.blocked[x]); st.detour = free[Math.floor(Math.random() * free.length)] || 'S'; st.detourN = 7; (st as any).pos = []; }
+    const pp = (st as any).pos; if (pp.length >= 7 && Math.hypot(pp[6][0] - pp[0][0], pp[6][1] - pp[0][1]) < 0.5) { const free = RING.filter(x => !o.blocked[x]); st.detour = free[Math.floor(Math.random() * free.length)] || 'S'; st.detourN = 4; (st as any).pos = []; }
     if (st.detourN > 0 && !o.blocked[st.detour]) { st.detourN--; d = st.detour; }
     else if (o.blocked[d]) {
       const i = RING.indexOf(d); const order = [1, -1, 2, -2, 3, -3];
@@ -84,9 +84,10 @@ export async function mk(opts: any) {
       if (await cond(o)) break;
       if (o.phase !== 'playing') { await nonplay(o); continue; }
       const hs = (o.entities || []).filter((e: any) => e.hostile && e.los !== false && e.dist < (opts.aggro ?? 6)).sort((a: any, b: any) => a.dist - b.dist);
+      if (hs.length && opts.pacifist?.()) { await g(`g.act({toward:{dx:${hs[0]?.dx},dy:${hs[0]?.dy}}},400)`); continue; }
       if (hs.length) { say('  MOB', hs[0].def); if (!st.shots['f' + hs[0].def] && hs[0].dist < 3) { st.shots['f' + hs[0].def] = 1; await shot('b_fight_' + hs[0].def); } await fight(o, hs[0]); continue; }
       const pr = (o.interact || [])[0];
-      if (pr && /kindle|open|pick|take|read|search|loot|gather/i.test(pr.text) && !seen.has('int' + pr.text + Math.round(o.players[0].x / 3) + '_' + Math.round(o.players[0].y / 3))) {
+      if (pr && /kindle|open|pick|take|search|loot|gather/i.test(pr.text) && !seen.has('int' + pr.text + Math.round(o.players[0].x / 3) + '_' + Math.round(o.players[0].y / 3))) {
         seen.add('int' + pr.text + Math.round(o.players[0].x / 3) + '_' + Math.round(o.players[0].y / 3));
         console.log('  INTERACT', pr.text); await g(`g.act({hold:['Interact'],noInterrupt:true},1600)`);
         if (/kindle/i.test(pr.text)) { const o2 = await g('g.observe()'); const p2 = (o2.interact || [])[0]; if (p2 && /rest/i.test(p2.text) && o2.phase === 'playing') await g(`g.press('Interact',300)`); }

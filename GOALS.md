@@ -141,3 +141,11 @@ disabled with two leads, as designed, but the unlocked path was never played); C
 online co-op across a real internet connection, with a gamepad guest or with 3+ players; anything by ear.
 **Not done from the judge's list:** cliff block props still noisy; no death fade (the opening letter was added after this round); map labels overlap
 at zoom; Sabine's round can list a lamp twice; wailer lantern-dim scream. Not built at all: farming/base building, PvP, pet battles.
+
+### Cycle 4 — fourth blind judge (final build, short 9-minute review, no boss reached)
+Scores: art **8** · feel 6 · enemies 5 · bosses not reached · writing 8 · world 6 · progression 5 · calm activities **7** ·
+UI/onboarding 6 · technical **7** · agent-playability 6 · overall **6.5 / 10** (4.5 → 5.5 → 6 → 6.5 across the four judges).
+Its top problems, all still open: overworld combat never pressures a mash-and-dodge bot; night and the clock have no
+consequences; the pixel font's C and G misread ("Ohoose", "Bloamwick"); the objective arrow points straight through fences
+(needs road/gate waypoints); the map opens tiny and unlabeled; too many touch buttons on a phone; early rewards are slow
+(shop gear 130–180 wax); stacked lore plates over the first fight and a lamp listed twice in Sabine's round.
