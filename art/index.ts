@@ -5,4 +5,7 @@ import { source as tiles } from './tiles';
 import { source as props } from './props';
 import { source as fx } from './fx';
 import { source as icons } from './icons';
-export const SOURCES: BakeSource[] = [tiles, props, characters, fx, icons];
+import { source as mobs } from './mobs';
+import { source as npcs } from './npcs';
+import { source as bosses } from './bosses';
+export const SOURCES: BakeSource[] = [tiles, props, characters, mobs, npcs, bosses, fx, icons];

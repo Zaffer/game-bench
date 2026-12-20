@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Gloamwick</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="The Beacon is dark. The fog remembers. An isometric pixel-art action RPG for one to four lamplighters.">
+<meta name="theme-color" content="#0d0b14">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gloamwick">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230d0b14'/%3E%3Cpath d='M7 2h2v2h1v2h1v2h1v4h-1v1h-1v1H6v-1H5v-1H4V8h1V6h1V4h1z' fill='%23de6f1c'/%3E%3Cpath d='M7 6h2v2h1v4H9v1H7v-1H6V8h1z' fill='%23f5a93b'/%3E%3Cpath d='M7 9h2v3H7z' fill='%23ffe08a'/%3E%3C/svg%3E">
+<link rel="preload" href="./assets/fonts/silkscreen-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/pixelify-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+html,body{margin:0;height:100%;background:#0d0b14;color:#f2ead2;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;touch-action:none;outline:none;background:#0d0b14}
+#ui{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#boot{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0b14;font-family:ui-monospace,Menlo,Consolas,monospace;text-align:center;transition:opacity .4s linear}
+#boot b{font-size:clamp(22px,5vw,44px);letter-spacing:.3em;margin-right:-.3em;color:#f5a93b;font-weight:700;text-shadow:0 3px 0 #5a1e12}
+#boot span{font-size:clamp(11px,1.6vw,15px);letter-spacing:.12em;color:#9c8a80}
+#boot i{width:6px;height:10px;background:#f5a93b;box-shadow:0 -4px 0 -1px #ffe08a,0 0 18px 6px rgba(245,169,59,.35);animation:bootf .5s steps(2) infinite alternate}
+#boot.gw-boot-out{opacity:0;pointer-events:none}
+@keyframes bootf{to{transform:translateY(-2px) scaleY(1.25)}}
+</style>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<canvas id="game" tabindex="-1"></canvas>
+<div id="ui"></div>
+<div id="boot" role="status"><i></i><b>GLOAMWICK</b><span>lighting the lamps&hellip;</span></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;font-family:monospace;color:#f2ead2;background:#0d0b14;z-index:99">Gloamwick needs JavaScript to light its lamps.</p></noscript>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

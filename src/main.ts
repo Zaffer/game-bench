@@ -8,6 +8,7 @@ import { createSim } from './sim/index';
 import { createUI } from './ui/index';
 import { createSave } from './meta/save';
 import { initMeta } from './meta/index';
+import { initGameSystems } from './game/boot';
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
   const img = new Image(); img.src = url; await img.decode(); return img;
@@ -29,6 +30,7 @@ async function boot() {
   G.sim = createSim(); G.sim.init();
   G.view = createView(); G.view.init();
   G.ui = createUI(); G.ui.init(uiRoot);
+  initGameSystems();   // AI, world, story, items, journal, homestead… (src/game/boot.ts)
   initMeta();   // PWA registration, fullscreen, agent API, visibility handling, extra systems
   G.ui.showTitle();
 
