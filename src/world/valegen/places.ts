@@ -208,12 +208,15 @@ function spawns(g: Gen): void {
   };
   const dim = (a: number, b: number): M[number] => ({ def: 'dimling', n: [a, b], when: 'night' });
   // Tallow Road & fields (danger 1)
-  zone('road_fields', 158, 161, 7, 1, 'wander', [dim(2, 4)], 240, 4);
-  zone('road_wolves', 163, 133, 7, 1, 'pack', [{ def: 'thornwolf', n: [2, 3], when: 'day' }, dim(2, 3)], 300, 3);
-  zone('toll_bridge', 131, 163, 5, 1, 'ambush', [dim(3, 4), { def: 'poacher_blade', n: [1, 2], when: 'day', weight: 0.5 }], 300, 4, false);
+  // the teaching road: one dimling, then a pair, then one new face at a time where its answer is at hand
+  zone('road_fields', 160, 160, 5, 1, 'wander', [{ def: 'dimling', n: [1, 1], when: 'any' }], 300, 1);
+  zone('road_pair', 149, 151, 5, 1, 'wander', [{ def: 'dimling', n: [2, 2], when: 'any' }], 300, 2);
+  zone('gate_snuffer', 146, 146, 3, 1, 'patrol', [{ def: 'snuffer', n: [1, 1], when: 'night' }], 360, 1);      // runs for the gate lamp posts: cut it off
+  zone('road_wolves', 163, 133, 7, 1, 'pack', [{ def: 'thornwolf', n: [2, 2], when: 'day' }, dim(2, 3)], 300, 2);
+  zone('toll_bridge', 131, 163, 5, 1, 'ambush', [dim(2, 3), { def: 'poacher_blade', n: [1, 1], when: 'day', weight: 0.5 }], 300, 3, false);
   zone('west_road', 90, 128, 6, 1, 'wander', [dim(2, 4), { def: 'tusker', n: [1, 1], when: 'day', weight: 0.5 }], 280, 4);
   // Saltmarsh (danger 2)
-  zone('marsh_mourners_e', 114, 186, 6, 2, 'wander', [{ def: 'mourner', n: [2, 3] }], 240, 3, false);
+  zone('marsh_mourners_e', 114, 186, 6, 2, 'wander', [{ def: 'mourner', n: [1, 1] }], 240, 2, false);      // first mourner: braziers at the marsh edge turn it to salt
   zone('marsh_lurkers', 95, 192, 6, 2, 'ambush', [{ def: 'lurker', n: [2, 3] }], 260, 3, false);
   zone('marsh_dimlings_w', 72, 186, 6, 2, 'wander', [{ def: 'dimling', n: [3, 5] }], 200, 5, false);
   zone('marsh_snuffers', 84, 196, 5, 2, 'patrol', [{ def: 'snuffer', n: [1, 2] }, { def: 'mourner', n: [1, 2], when: 'night' }], 280, 3, false);
@@ -239,9 +242,9 @@ function spawns(g: Gen): void {
   zone('quarry_north_terrace', 58, 94, 5, 3, 'guard', [{ def: 'husk', n: [2, 3] }, { def: 'snuffer', n: [1, 1], weight: 0.5 }], 320, 4, false);
   zone('quarry_ramp', 77, 110, 4, 3, 'wander', [{ def: 'husk', n: [1, 2] }, dim(2, 3)], 300, 3);
   // Keeper's Rise (danger 4)
-  zone('rise_pallbearers', 113, 84, 5, 4, 'patrol', [{ def: 'pallbearer', n: [1, 2] }], 420, 2, false);
-  zone('rise_wailers', 105, 66, 5, 4, 'guard', [{ def: 'wailer', n: [1, 2] }, { def: 'dimling', n: [2, 3] }], 420, 4, false);
-  zone('rise_swarm', 98, 50, 5, 4, 'wander', [{ def: 'dimling', n: [5, 7] }], 240, 7, false);
+  zone('rise_pallbearers', 113, 84, 5, 4, 'wander', [{ def: 'mourner', n: [1, 1] }, { def: 'dimling', n: [2, 3] }], 420, 4, false);   // id kept; the pallbearers now stand higher up
+  zone('rise_wailers', 105, 66, 5, 4, 'wander', [{ def: 'wailer', n: [1, 1] }, { def: 'dimling', n: [2, 3] }], 420, 4, false);
+  zone('rise_swarm', 98, 50, 5, 4, 'wander', [{ def: 'pallbearer', n: [1, 1] }, { def: 'dimling', n: [3, 4] }], 300, 5, false);
   zone('rise_vigil', 84, 34, 5, 4, 'guard', [{ def: 'pallbearer', n: [1, 1] }, { def: 'wailer', n: [1, 1] }, { def: 'mourner', n: [1, 2] }], 480, 4, false);
   // shore
   zone('shore_lurkers', 190, 22, 4, 2, 'ambush', [{ def: 'lurker', n: [1, 2] }], 360, 2, false);

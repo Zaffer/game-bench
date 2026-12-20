@@ -26,6 +26,8 @@ export interface RendererX extends Renderer {
   dot(x: number, y: number, z: number, size: number, color: number, alpha: number, emissive: boolean, depthBias: number, ox: number, oy: number): void;
   /** procedural slash crescent on the plane parallel to the ground at height z; progress 0..1 */
   crescent(x: number, y: number, z: number, angle: number, arc: number, range: number, color: number, progress: number): void;
+  /** screen-edge vignette for this frame (hurt pulse) */
+  edge?(color: number, alpha: number): void;
   /** full-screen colour overlay for this frame (screen flash) */
   overlay(color: number, alpha: number): void;
   /** width in internal px of a string at scale 1 */
@@ -97,7 +99,7 @@ export function createRenderer(): RendererX {
   let zoom = 1;
   let env: RenderEnv = { tod: 0.5, ambient: 0xffffff, gloam: 0, fogColor: 0x8f86b8, weather: 'clear', wind: 1 };
   let time = 0, lastTime = 0, frameDt = 0, frameNo = 0;
-  let flashColor = 0, flashAlpha = 0;
+  let flashColor = 0, flashAlpha = 0, edgeColor = 0, edgeAlpha = 0;
   let rainAmt = 0, mistAmt = 0;
 
   // ---- area / ground ----
@@ -213,7 +215,7 @@ export function createRenderer(): RendererX {
     lightProg = mkProg(LIGHT_VS, LIGHT_FS, ['u_cam', 'u_view', 'u_bayerOff']);
     blitProg = mkProg(BLIT_VS, BLIT_FS, ['u_rect', 'u_view', 'u_tex']);
     compProg = mkProg(FULL_VS, COMPOSITE_FS, ['u_scene', 'u_emis', 'u_light', 'u_fog', 'u_size', 'u_origin', 'u_area', 'u_ambient',
-      'u_fogColor', 'u_time', 'u_gloam', 'u_mist', 'u_rain', 'u_wind', 'u_flash']);
+      'u_fogColor', 'u_time', 'u_gloam', 'u_mist', 'u_rain', 'u_wind', 'u_flash', 'u_edge']);
 
     quadBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
@@ -819,7 +821,7 @@ export function createRenderer(): RendererX {
     camOY = (cam.x + cam.y) * HALF_H - cam.z * Z_PX - viewH * 0.5;
     camSX = Math.floor(camOX); camSY = Math.floor(camOY);
     nSprites = nOv = nText = nDecals = nLights = 0;
-    flashAlpha = 0;
+    flashAlpha = 0; edgeAlpha = 0;
     const tr = env.weather === 'rain' ? 1 : 0, tm = env.weather === 'mist' ? 1 : 0;
     const k = Math.min(1, frameDt * 1.5);
     rainAmt += (tr - rainAmt) * k; mistAmt += (tm - mistAmt) * k;
@@ -949,6 +951,7 @@ export function createRenderer(): RendererX {
     gl.uniform1f(cu.u_mist, mistAmt);
     gl.uniform1f(cu.u_rain, rainAmt);
     gl.uniform1f(cu.u_wind, env.wind);
+    gl.uniform4f(cu.u_edge, ((edgeColor >>> 16) & 255) / 255, ((edgeColor >>> 8) & 255) / 255, (edgeColor & 255) / 255, edgeAlpha);
     gl.uniform4f(cu.u_flash, ((flashColor >>> 16) & 255) / 255, ((flashColor >>> 8) & 255) / 255, (flashColor & 255) / 255, flashAlpha);
     gl.bindVertexArray(quadVAO);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1097,6 +1100,7 @@ export function createRenderer(): RendererX {
     },
     debugStats() { return { sprites: statSprites, draws: statDraws }; },
     frameId, spriteId, dot, crescent, textWidth,
+    edge(color: number, alpha: number): void { if (alpha > edgeAlpha) { edgeColor = color; edgeAlpha = alpha > 1 ? 1 : alpha; } },
     overlay(color: number, alpha: number): void { if (alpha > flashAlpha) { flashColor = color; flashAlpha = alpha > 1 ? 1 : alpha; } },
   };
   return api;

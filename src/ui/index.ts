@@ -1,12 +1,13 @@
 // GLOAMWICK UI service: screen stack, input routing, HUD, prompts, dialogue, toasts, banners, fades.
 // Screen authors: see src/ui/widgets.ts (API summary at the top of that file).
 import { G } from '../core/game';
-import { Btn, type UIService, type UIScreen, type DialogLine, type BtnName, type UiAction, type DeviceKind } from '../core/types';
+import { Btn, type UIService, type UIScreen, type DialogLine, type BtnName, type UiAction, type DeviceKind, type Entity } from '../core/types';
 import { el, icon, sfx, applyViewport, deviceOf } from './dom';
 import { pointerPickedRecently, notePointerPick } from './nav';
 import { Hud } from './hud';
 import { TopCentre, BossBar, Prompts, Toasts, Banner, Fader } from './overlays';
 import { DialogBox } from './dialog';
+import { Hints, Speech } from './hints';
 import { coreScreens, SCREEN_TITLE, SCREEN_PAUSE } from './screens';
 import { confirm, confirmScreen, refreshKeyHints, hideTooltip, type ConfirmOpts } from './widgets';
 
@@ -18,6 +19,10 @@ declare module '../core/types' {
     hasScreen(id: string): boolean;
     /** Modal yes/no (navigable with every device). Resolves false on cancel. */
     confirm(text: string, opts?: { title?: string; yes?: string; no?: string; danger?: boolean }): Promise<boolean>;
+    /** World-anchored speech bubble (NPC barks). Pass `opts.ent` to follow an entity. */
+    speech(text: string, x: number, y: number, z: number, who?: string, opts?: { life?: number; ent?: Entity | null }): void;
+    /** What the non-modal overlays currently show (for agents and tests). */
+    overlayState(): { hint: string; hintText: string; toasts: string[]; speech: string[] };
   }
 }
 
@@ -32,6 +37,7 @@ class UI implements UIService {
   private readonly stack: Open[] = [];
   private hud!: Hud; private top!: TopCentre; private boss!: BossBar; private prompts!: Prompts;
   private toasts!: Toasts; private bannerW!: Banner; private fader!: Fader; private dialogW!: DialogBox;
+  private hintsW!: Hints; private speechW!: Speech;
   private ready = false;
   private device: DeviceKind | '' = '';
   private pauseGuard = 0;
@@ -46,7 +52,9 @@ class UI implements UIService {
     const wrap = this.wrap = el('div', 'gw-ui');
     this.hud = new Hud(); this.top = new TopCentre(); this.boss = new BossBar(); this.prompts = new Prompts();
     this.toasts = new Toasts(); this.bannerW = new Banner(); this.fader = new Fader(); this.dialogW = new DialogBox();
+    this.hintsW = new Hints(); this.speechW = new Speech();
     this.hud.layer.appendChild(this.top.root);
+    this.hud.layer.appendChild(this.hintsW.root);
     this.hud.layer.appendChild(this.boss.root);
     this.screensLayer = el('div', 'gw-layer gw-l-screens');
     const bannerLayer = el('div', 'gw-layer gw-l-banner'); bannerLayer.appendChild(this.bannerW.root);
@@ -54,6 +62,7 @@ class UI implements UIService {
     const rotate = el('div', 'gw-rotate');
     rotate.appendChild(el('i', 'gw-rotate-icon'));
     rotate.appendChild(el('span', '', 'Turn your device sideways: Gloamwick is a wide country.'));
+    wrap.appendChild(this.speechW.layer);
     wrap.appendChild(this.prompts.layer);
     wrap.appendChild(this.hud.layer);
     wrap.appendChild(bannerLayer);
@@ -118,6 +127,7 @@ class UI implements UIService {
       return;
     }
     if (id !== SCREEN_TITLE) sfx('ui_open');
+    this.hintsW.noteScreen(id);
     this.restack();
     this.syncCapture();
   }
@@ -202,6 +212,9 @@ class UI implements UIService {
     if (this.hud.topRightBusy !== this.hadPlayers) { this.hadPlayers = this.hud.topRightBusy; this.wrap.classList.toggle('gw-tr-busy', this.hadPlayers); }
     this.prompts.update(this.capturing || !showHud);
     this.toasts.update(dt);
+    const quiet = this.capturing || !showHud || this.fader.busy;
+    this.hintsW.update(dt, quiet);
+    this.speechW.update(dt, this.capturing || !showHud);
     this.bannerW.update(dt);
     this.fader.update(dt);
     this.syncCapture();
@@ -263,9 +276,13 @@ class UI implements UIService {
   // ---------- overlays ----------
   toast(text: string, opts?: { icon?: string; kind?: 'info' | 'good' | 'bad' | 'lore'; ms?: number }): void { if (this.ready) this.toasts.add(text, opts); }
   banner(title: string, sub?: string, opts?: { ms?: number; kind?: 'area' | 'boss' | 'kindle' | 'death' | 'victory' }): void { if (this.ready) this.bannerW.show(title, sub, opts); }
-  prompt(x: number, y: number, z: number, text: string, btn: BtnName, slot: number, progress?: number): void { if (this.ready) this.prompts.add(x, y, z, text, btn, slot, progress); }
+  prompt(x: number, y: number, z: number, text: string, btn: BtnName, slot: number, progress?: number): void { if (this.ready) { this.prompts.add(x, y, z, text, btn, slot, progress); if (slot === 0) this.hintsW.notePrompt(text); } }
   bossBar(info: { name: string; hp: number; maxHp: number; sub?: string } | null): void { if (this.ready) this.boss.set(info); }
-  objective(text: string): void { if (this.ready) this.top.setObjective(text); }
+  objective(text: string): void { if (this.ready) { this.top.setObjective(text); this.hintsW.noteObjective(text || ''); } }
+  speech(text: string, x: number, y: number, z: number, who?: string, opts?: { life?: number; ent?: Entity | null }): void { if (this.ready) this.speechW.say(text, x, y, z, who, opts); }
+  overlayState(): { hint: string; hintText: string; toasts: string[]; speech: string[] } {
+    return this.ready ? { hint: this.hintsW.current, hintText: this.hintsW.text, toasts: this.toasts.texts(), speech: this.speechW.lines() } : { hint: '', hintText: '', toasts: [], speech: [] };
+  }
   fade(action: () => void | Promise<void>, ms?: number): Promise<void> {
     if (!this.ready) { try { const r = action(); return r instanceof Promise ? r : Promise.resolve(); } catch (e) { return Promise.reject(e); } }
     return this.fader.run(action, ms);

@@ -24,6 +24,7 @@
 // G.area.fog[cell], G.players[i].player.lanternOn, G.sim.query / los / walkable.
 // MobDef (src/sim/defs.ts) is plain data: registerMob({ id, hp, speed, attacks: [...], brain: 'stalker', ... }).
 // =====================================================================================
+import type { FxX } from '../render/fx';
 import { G, angDiff, clamp } from '../core/game';
 import { SIM_DT, TEAM_GLOAM, TEAM_BEAST, type DamageInfo, type Entity } from '../core/types';
 import type { Ent, MobState } from './types';
@@ -97,6 +98,7 @@ export function mobAttack(e: Ent, i: number, angle?: number): boolean {
   m.atkAngle = angle !== undefined ? angle : t ? Math.atan2(t.y - e.y, t.x - e.x) : e.facing;
   setAnim(e, atk.windupAnim || 'windup'); e.animFrame = 0;
   G.audio.play('telegraph', { x: e.x, y: e.y, pitch: atk.heavy ? 0.7 : 1.15, vol: 0.7 });
+  e.flash = Math.max(e.flash, 0.35);
   return true;
 }
 /** Current target entity (alive, not downed) or null. */
@@ -158,7 +160,18 @@ export function mobDie(e: Ent, by: Ent | null, info: DamageInfo): void {
   e.vx = e.vy = 0; e.light = null; e.outline = 0;
   setAnim(e, 'death'); e.animFrame = 0;
   G.audio.play(d.dieSfx || (d.team === TEAM_GLOAM ? 'die_gloam' : d.team === TEAM_BEAST ? 'die_beast' : 'die_folk'), { x: e.x, y: e.y });
-  G.fx.burst(d.team === TEAM_GLOAM ? 'gloam' : 'blood', e.x, e.y, e.height * 0.5, 16, { speed: 3.2, up: 1.6 });
+  // the kill: the body is thrown along the blow, a bright pop, a spray downrange and a ring of debris
+  const big = e.maxHp >= 60 || e.radius >= 0.5;
+  const kdx = info.dirX, kdy = info.dirY, dirn = kdx !== 0 || kdy !== 0;
+  if (dirn && e.mass > 0 && !(d.flags && d.flags.noKnock)) { e.kx += kdx * 5 / e.mass; e.ky += kdy * 5 / e.mass; }
+  e.flash = 1; e.shake = 5;
+  const kind = d.team === TEAM_GLOAM ? 'gloam' : 'blood';
+  G.fx.burst(kind, e.x, e.y, e.height * 0.5, big ? 26 : 14, { speed: 3.2, up: 1.8 });
+  if (dirn) G.fx.burst(kind, e.x, e.y, e.height * 0.55, big ? 16 : 10, { speed: 6, up: 2.2, dirX: kdx, dirY: kdy, spread: 0.8 });
+  G.fx.burst('spark', e.x, e.y, e.height * 0.5, 8, { speed: 5, up: 2.5, color: d.team === TEAM_GLOAM ? 0xd9c4ff : 0xffe08a });
+  G.fx.burst('dust', e.x, e.y, 0.05, big ? 12 : 7, { speed: 2.6, up: 0.3 });
+  (G.fx as FxX).impact(e.x, e.y, e.height * 0.55, d.team === TEAM_GLOAM ? 0xb79ae0 : 0xffe08a, big ? 9 : 7);
+  if (!info.silent) G.audio.play('kill_thump', { x: e.x, y: e.y, pitch: big ? 0.8 : 1.05, vol: big ? 1 : 0.8 });
   if (d.team === TEAM_GLOAM) G.fx.burst('smoke', e.x, e.y, e.height * 0.5, 6, { speed: 0.8, up: 1.2, color: 0x5a4c8a });
   const dr = d.drops;
   if (dr) {
@@ -229,7 +242,7 @@ export function updateMob(e: Ent, dt: number): void {
   if (e.mass > 0) {
     e.x += (e.vx + e.kx) * dt; e.y += (e.vy + e.ky) * dt;
   }
-  const kd = Math.max(0, 1 - 8 * dt); e.kx *= kd; e.ky *= kd;
+  const kd = Math.max(0, 1 - 11 * dt); e.kx *= kd; e.ky *= kd;     // hard shove, quick stop: reads as a blow, not a slide
 }
 
 function updateAttack(e: Ent, m: MobState, atk: MobAttackDef, dt: number): void {
@@ -246,11 +259,12 @@ function updateAttack(e: Ent, m: MobState, atk: MobAttackDef, dt: number): void 
       e.facing += da > turn ? turn : da < -turn ? -turn : da;
       if (m.pt >= lockAt) {
         m.locked = true; m.atkAngle = e.facing;
-        const rest = tele - m.pt, col = atk.heavy ? 0xff5a4a : 0xe8a33d;
+        const rest = tele - m.pt, col = atk.guardBreak ? 0xff4ad8 : atk.heavy ? 0xff5a4a : 0xe8a33d;   // magenta = cannot be blocked
         if (atk.shape === 'circle') G.fx.telegraph('circle', e.x, e.y, { r: atk.range, color: col }, rest, e);
         else if (atk.shape === 'arc') G.fx.telegraph('cone', e.x, e.y, { r: atk.range + (atk.lunge || 0), angle: e.facing, arc: atk.arc ?? 1.6, color: col }, rest, e);
         else G.fx.telegraph('line', e.x, e.y, { len: atk.shape === 'shot' ? Math.min(atk.range, 9) : atk.range + (atk.lunge || 0), width: (atk.width ?? 0.3) * 2, angle: e.facing, color: col }, rest, e);
-        e.flash = Math.max(e.flash, 0.55);          // the glint: "now"
+        e.flash = Math.max(e.flash, 0.8);           // the glint: "now"
+        (G.fx as FxX).impact(e.x, e.y, e.height * 0.75, col, atk.heavy || atk.guardBreak ? 7 : 5);
         G.audio.play('tick', { x: e.x, y: e.y, pitch: atk.heavy ? 0.8 : 1.3, vol: 0.6 });
       }
     }

@@ -131,7 +131,7 @@ export function spawnProp(def: string, x: number, y: number, opts?: Record<strin
     const way = def === 'waylamp';
     ic.kind = def === 'candles' ? 'brazier' : def;
     e.height = way ? 2.2 : def === 'lamp_post' ? 2 : def === 'campfire' || def === 'candles' ? 0.5 : 1;
-    e.radius = num(o.radius, def === 'campfire' ? 0.4 : way ? 0.36 : 0.26);
+    e.radius = num(o.radius, def === 'campfire' ? 0.4 : way ? 0.55 : 0.26);
     ic.range = 1.6;
     if (typeof o.name === 'string') ic.data.name = o.name;
     const saved = G.flags[(way ? 'lamp:' : 'lit:') + e.tag];

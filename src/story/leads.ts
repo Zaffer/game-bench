@@ -166,6 +166,17 @@ export const LEADS: LeadDef[] = [
     ],
   },
   {
+    id: 'undertow', title: 'The Undertow', question: 'How far down does the dark go?', main: false,
+    stages: [
+      { id: 'open', objective: 'Find the stair that has opened in the Hollow', hint: { poi: 'hollow' },
+        entry: "What I fought in the lamp room was only what came upstairs. The rest of it is under the Hollow, past the kiln camp, where the rails stop. There is a stair there now." },
+      { id: 'descended', objective: 'Go deeper into the Undertow', hint: { poi: 'hollow' },
+        entry: "I went down. Each floor pays in wax, and none of it is mine until I have climbed out with it. A rope hangs by every landing. The trick is knowing which landing." },
+      { id: 'warden', objective: 'Go deeper into the Undertow', hint: { poi: 'hollow' },
+        entry: "Every fourth floor something keeps. It wore a face I had already put down once. It left a stair behind it, and the stair remembers me." },
+    ],
+  },
+  {
     id: 'bounties', title: 'Bounties', question: 'What has been eating the valley?', main: false,
     stages: [
       { id: 'board', objective: 'Take a bounty from the noticeboard', hint: { poi: 'noticeboard' },

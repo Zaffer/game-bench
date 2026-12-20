@@ -2,7 +2,7 @@
 // Framework in core.ts, the fights in kits.ts. API on G.bosses; events bossStart / bossPhase / bossDead.
 import { G } from '../core/game';
 import { SIM_DT, type Entity } from '../core/types';
-import { bossTick, startBoss, spawnBoss, findBoss, activeBoss, resetBosses, setDormant, makeWarden, type BossesApi } from './core';
+import { bossTick, startBoss, spawnBoss, findBoss, activeBoss, resetBosses, setDormant, makeWarden, visibleHazards, type BossesApi } from './core';
 import { hartCalm } from './kits';
 
 export { startBoss, spawnBoss, resetBosses, setDormant, makeWarden, hartCalm };
@@ -14,7 +14,7 @@ export function initBosses(): void {
   const api: BossesApi = {
     spawn: spawnBoss, start: startBoss, entity: findBoss, active: activeBoss,
     isDead: (id: string) => !!G.flags['boss:' + id.replace(/^boss[_:]/, '')],
-    hartCalm: (e?: Entity) => hartCalm(e), setDormant, makeWarden, reset: resetBosses,
+    hartCalm: (e?: Entity) => hartCalm(e), setDormant, makeWarden, reset: resetBosses, hazards: visibleHazards,
   };
   G.bosses = api;
   // run after every fixed step (hazards, specials, phases, bar)

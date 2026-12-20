@@ -32,7 +32,6 @@ export const OPENING: ScriptTable = {
   // Trigger: near the dead waylamp.
   opening_waylamp: [
     emote('pip', 'alert'),
-    toast('A waylamp, stone cold. {Interact} to kindle it.'),
     toast('A Wick is bound to the flames it kindles. Fall, and the last one wakes you.'),
   ],
 
@@ -44,14 +43,11 @@ export const OPENING: ScriptTable = {
     toast('Fog on the road. It was not there a minute ago.'),
     emote('pip', 'alert'),
     hook('spawn_wave', { id: 'opening_dimlings', near: 'road_waylamp' }),
-    toast('Dimlings. {Attack} to strike, {Dodge} to roll clear.'),
     toast('They hate the lantern. Stand in my own light and make them come to me.'),
   ],
 
   // Trigger: first dimlings dead.
   opening_shutter: [
-    toast('{Lantern} shutters the lantern. They lose me in the dark; so do I.'),
-    toast('Hold {Heavy} for a stroke that breaks a guard.'),
     emote('pip', 'note'),
     toast('They left gloamwax. It burns clean, which makes it money.', 'good'),
   ],
@@ -120,7 +116,6 @@ export const OPENING: ScriptTable = {
     lead('fallow_rise', 'deed'),
     S('It grows nothing in the dark. Then again, nor do we.'),
     emote('pip', 'heart'),
-    toast('{Journal} opens the journal. Leads keep what people said, word for word.'),
     toast('Pin a lead and Pip will drift towards it when I stand idle.'),
     set('opening', 3),
     mark('hearth_done'),

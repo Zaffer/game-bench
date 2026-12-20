@@ -5,10 +5,16 @@ import type { Entity, Fx, ParticleKind, Renderer } from '../core/types';
 import type { RendererX } from './renderer';
 
 /** Fx + the camera-shake offset (internal px) that this module's View applies to the camera. */
-export interface FxX extends Fx { readonly shakeX: number; readonly shakeY: number }
+export interface FxX extends Fx {
+  readonly shakeX: number; readonly shakeY: number;
+  /** screen-edge vignette pulse (player hurt): reads as pain without washing out the fight */
+  edge(color: number, alpha: number, dur: number): void;
+  /** 4-ray impact star at a hit point; size in px (3..9) */
+  impact(x: number, y: number, z: number, color: number, size: number): void;
+}
 
 const MAXP = 2048, PS = 12;     // particle stride: x y z vx vy vz life maxLife size seed grav drag
-const MAX_SLASH = 32, MAX_TEXT = 48, MAX_TELE = 48;
+const MAX_SLASH = 32, MAX_TEXT = 48, MAX_TELE = 48, MAX_IMP = 24, IMP_T = 0.1;
 
 const K_SPARK = 0, K_BLOOD = 1, K_DUST = 2, K_EMBER = 3, K_SMOKE = 4, K_LEAF = 5, K_SPLASH = 6, K_WAX = 7, K_GLOAM = 8,
   K_LIGHT = 9, K_SHARD = 10, K_HEART = 11, K_NOTE = 12, K_STAR = 13, K_FEATHER = 14, K_BUBBLE = 15;
@@ -77,6 +83,9 @@ export function createFx(): FxX {
   // ---- shake / flash ----
   let trauma = 0, kickX = 0, kickY = 0, shakeT = 0, shakeX = 0, shakeY = 0;
   let flColor = 0, flAlpha = 0, flDur = 0, flT = 0;
+  let egColor = 0, egAlpha = 0, egDur = 0, egT = 0;
+  const imf = new Float32Array(MAX_IMP * 5), imColor = new Uint32Array(MAX_IMP);   // x y z size life
+  let imn = 0;
   let clock = 0;
   // ---- optional atlas frames for particle kinds (fx/<kind> or fx_<kind>) ----
   let framesFor: unknown = null;
@@ -179,6 +188,24 @@ export function createFx(): FxX {
       shakeY = smoothNoise(shakeT, 47.9) * 4.5 * amt + kickY;
     } else { shakeX = 0; shakeY = 0; }
     if (flT > 0) flT = Math.max(0, flT - dt);
+    if (egT > 0) egT = Math.max(0, egT - dt);
+    for (let i = 0; i < imn;) {
+      const o = i * 5;
+      imf[o + 4] -= dt;
+      if (imf[o + 4] <= 0) { imn--; if (i !== imn) { imf.copyWithin(o, imn * 5, imn * 5 + 5); imColor[i] = imColor[imn]; } continue; }
+      i++;
+    }
+  }
+  function edge(color: number, alpha: number, dur: number): void {
+    if (egT > 0 && alpha < egAlpha * (egT / egDur)) return;
+    egColor = color; egAlpha = alpha; egDur = dur > 0.01 ? dur : 0.01; egT = egDur;
+  }
+  function impact(x: number, y: number, z: number, color: number, size: number): void {
+    let i = imn;
+    if (imn < MAX_IMP) imn++; else i = 0;
+    const o = i * 5;
+    imf[o] = x; imf[o + 1] = y; imf[o + 2] = z; imf[o + 3] = size; imf[o + 4] = IMP_T;
+    imColor[i] = color;
   }
 
   function shake(t: number, dirX?: number, dirY?: number): void {
@@ -230,6 +257,18 @@ export function createFx(): FxX {
   }
 
   function floatText(str: string, x: number, y: number, z: number, color: number, opts?: { big?: boolean; life?: number }): void {
+    // one readable text per event: an identical label on the same spot within 0.4 s is dropped, and anything else
+    // arriving while earlier texts are still young is stacked above them instead of drawn through them
+    let stack = 0;
+    for (let k = 0; k < tn; k++) {
+      const q = k * 7, dx = tf[q] - x, dy = tf[q + 1] - y;
+      if (dx * dx + dy * dy > 1.0) continue;
+      const age = tf[q + 4] - tf[q + 3];
+      if (age < 0.4 && tStr[k] === str) return;
+      if (age < 0.5) stack += tBig[k] ? 2 : 1;
+    }
+    if (stack > 5) stack = 5;
+    z += stack * 0.36;
     let i = tn;
     if (tn < MAX_TEXT) tn++; else {
       // recycle the oldest (least remaining life)
@@ -239,7 +278,7 @@ export function createFx(): FxX {
     }
     const o = i * 7, l = opts && opts.life !== undefined ? opts.life : 0.9;
     tStr[i] = str;
-    tf[o] = x; tf[o + 1] = y; tf[o + 2] = z; tf[o + 3] = l; tf[o + 4] = l; tf[o + 5] = (rnd() - 0.5) * 0.5; tf[o + 6] = 0;
+    tf[o] = x; tf[o + 1] = y; tf[o + 2] = z; tf[o + 3] = l; tf[o + 4] = l; tf[o + 5] = (rnd() - 0.5) * 0.3; tf[o + 6] = 0;
     tColor[i] = color; tBig[i] = opts && opts.big ? 1 : 0;
   }
 
@@ -397,11 +436,25 @@ export function createFx(): FxX {
       rx.text(tStr[i], tf[o] + dr, tf[o + 1] - dr, tf[o + 2] + e * (tBig[i] ? 1.0 : 0.8), tColor[i], topt);
     }
 
+    // impact stars: four rays that shoot out and thin over ~100 ms (always emissive: they read at night)
+    for (let i = 0; i < imn; i++) {
+      const o = i * 5, u = 1 - imf[o + 4] / IMP_T, sz = imf[o + 3];
+      const x = imf[o], y = imf[o + 1], z = imf[o + 2], col = u < 0.35 ? 0xffffff : imColor[i];
+      const r0 = (sz * u * 0.9) | 0, r1 = (sz * (0.45 + 0.55 * u)) | 0;
+      if (u < 0.5) rx.dot(x, y, z, u < 0.25 ? 3 : 2, 0xffffff, 1, true, 0.4, -1, -1);
+      for (let d = r0; d <= r1; d++) {
+        rx.dot(x, y, z, 1, col, 1, true, 0.4, d, 0); rx.dot(x, y, z, 1, col, 1, true, 0.4, -d, 0);
+        rx.dot(x, y, z, 1, col, 1, true, 0.4, 0, d); rx.dot(x, y, z, 1, col, 1, true, 0.4, 0, -d);
+        if (sz > 5 && d * 0.7 >= 1) { const k = (d * 0.7) | 0; rx.dot(x, y, z, 1, col, 1, true, 0.4, k, k); rx.dot(x, y, z, 1, col, 1, true, 0.4, -k, k); rx.dot(x, y, z, 1, col, 1, true, 0.4, k, -k); rx.dot(x, y, z, 1, col, 1, true, 0.4, -k, -k); }
+      }
+    }
+
     if (flT > 0) rx.overlay(flColor, flAlpha * (flT / flDur));
+    if (egT > 0 && rx.edge) rx.edge(egColor, egAlpha * (egT / egDur));
   }
 
   function clear(): void {
-    pn = 0; sn = 0; gn = 0;
+    pn = 0; sn = 0; gn = 0; imn = 0; egT = 0;
     for (let i = 0; i < tn; i++) tStr[i] = '';
     tn = 0;
     for (let i = 0; i < MAX_TELE; i++) gFollow[i] = null;
@@ -409,7 +462,7 @@ export function createFx(): FxX {
   }
 
   return {
-    update, shake, burst, slash, floatText, telegraph, screenFlash, draw, clear,
+    update, shake, burst, slash, floatText, telegraph, screenFlash, draw, clear, edge, impact,
     get shakeX() { return shakeX; }, get shakeY() { return shakeY; },
   };
 }

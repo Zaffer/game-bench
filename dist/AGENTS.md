@@ -89,7 +89,22 @@ All of these happen together when an ending has played:
   Start pause. A second, third and fourth controller (or keyboard) can join from the pause menu for couch co-op.
 - Touch: left thumb stick, right button cluster. Fullscreen and "Exit to site" are on the title and pause menus.
 
+## Online play (optional)
+
+Title or pause menu -> Play Together -> **Host online game** shows a five-letter code (and a `?join=CODE` link); a friend
+chooses **Join online game** and enters it. The host runs the game; guests see its picture and HUD and send their input,
+exactly like extra couch players (max 3 guests). Nothing connects unless one of these is chosen, and agents do not need it:
+on a guest page `window.gloamwick` observes that page's own idle title state, not the host's game.
+
 ## Fair play
 
 Use only `window.gloamwick` and ordinary keyboard / pointer / gamepad events. Do not edit local storage, call game
 internals, or change the clock; the interface is designed so you never need to.
+
+## After the chapter: the Undertow (endgame)
+Once `observe().story.completed` is true a stair opens in the Hollow (west, past the kiln camp; journal lead "The Undertow",
+world object `undertow_mouth`, prompt "The Undertow"). Use it and pick "Go down." Each floor: kill everything, then use the
+stair ("Descend"). Every cleared floor adds wax to a haul that is paid only when you use the rope by a floor's entry
+("Climb out"); a party wipe pays half the haul and half your purse and wakes you at your last waylamp. Each new deepest floor
+grants a free kindling. Every 4th floor is a warden; beating one adds "Take the warden's stair." to the mouth's menu.
+The objective line shows depth and haul while you are below.

@@ -1,9 +1,9 @@
 // Built-in screens: title, pause, settings, help, couch co-op explainer.
 import { G } from '../core/game';
 import type { UIScreen, UiAction, Settings, BtnName, DeviceKind } from '../core/types';
-import { el, sfx, deviceOf, btnGlyph, keycap, fmtPlaytime, isFullscreen, toggleFullscreen } from './dom';
+import { el, sfx, deviceOf, btnGlyph, keycap, fmtPlaytime, isFullscreen, toggleFullscreen, textScale, setTextScale } from './dom';
 import { Nav, nav, notePointerPick } from './nav';
-import { defineScreen, list, slider, toggle, select, heading, para, rule, confirm, hintBar, keyFor, type ListItem, type ScreenCtx } from './widgets';
+import { defineScreen, list, button, slider, toggle, select, heading, para, rule, confirm, hintBar, keyFor, type ListItem, type ScreenCtx } from './widgets';
 
 export const SCREEN_TITLE = 'title', SCREEN_PAUSE = 'pause', SCREEN_SETTINGS = 'settings', SCREEN_HELP = 'help', SCREEN_COOP_INFO = 'coop-info';
 
@@ -212,14 +212,17 @@ function settingsScreen(): UIScreen {
       toggle(nv, body, 'Hints', s.hints, (v) => set('hints', v), { desc: 'Pip offers the occasional pointer while you find your feet.' });
       slider(nv, body, 'Screen shake', { min: 0, max: 1.5, step: 0.1, value: s.shake, format: pct, desc: 'How hard the world rattles when blows land.' }, (v) => set('shake', v));
 
-      heading(body, 'Controls & display');
+      heading(body, 'Controls and display');
       toggle(nv, body, 'Rumble', s.rumble, (v) => { set('rumble', v); if (v) { try { G.input.rumble(0, 0.6, 0.4, 160); } catch { /* ignore */ } } }, { desc: 'Controller vibration on hits, parries and heavy footfalls.' });
       slider(nv, body, 'Touch control size', { min: 0.7, max: 1.5, step: 0.1, value: s.touchScale, format: pct, desc: 'Size of the on-screen stick and buttons on phones and tablets.' }, (v) => set('touchScale', v));
       toggle(nv, body, 'Low-latency mode', s.lowLatency, (v) => set('lowLatency', v), { desc: 'Skips a compositor step for snappier input where the browser allows. Applies on next launch; switch off if you see tearing.' });
       toggle(nv, body, 'Show FPS', s.showFps, (v) => set('showFps', v), { desc: 'A small frame counter by the sun dial.' });
+      slider(nv, body, 'Text size', { min: 0.875, max: 1.5, step: 0.125, value: textScale(), format: pct, desc: 'Scales every panel, label and hint. Larger suits a television across the room.' }, (v) => setTextScale(v));
       const fs = toggle(nv, body, 'Fullscreen', isFullscreen(), () => toggleFullscreen(), { desc: 'Fill the whole display. Also in your browser menu: Install app.' });
       const onFs = () => fs.set(isFullscreen(), true);
       document.addEventListener('fullscreenchange', onFs);
+      heading(body, 'Reference');
+      button(nv, body, 'Controls for this device', () => G.ui.openScreen(SCREEN_HELP));
       return () => { document.removeEventListener('fullscreenchange', onFs); dirty = dirty > 0 ? 1 : 0; flush(); };
     },
     update(dt) { if (dirty > 0) { dirty -= dt; if (dirty <= 0) { dirty = 1; flush(); } } },
@@ -239,7 +242,7 @@ const TIPS: string[] = [
   'The Gloam rises at night and pools in low ground. Shutter your lantern to pass unseen; open it to burn the fog back.',
   'Nobody marks your map. Listen to directions: your journal keeps their exact words.',
 ];
-const DEVICE_NAMES: Record<DeviceKind, string> = { kbm: 'Keyboard & mouse', xbox: 'Xbox controller', ps: 'PlayStation controller', switch: 'Switch controller', touch: 'Touch screen', virtual: 'Keyboard & mouse' };
+const DEVICE_NAMES: Record<DeviceKind, string> = { kbm: 'Keyboard and mouse', xbox: 'Xbox controller', ps: 'PlayStation controller', switch: 'Switch controller', touch: 'Touch screen', virtual: 'Keyboard and mouse' };
 
 function controlRows(dev: DeviceKind): [string, (BtnName | string)[]][] {
   const pad = dev === 'xbox' || dev === 'ps' || dev === 'switch';
@@ -331,7 +334,7 @@ function coopInfoScreen(): UIScreen {
       for (let i = 0; i < 4; i++) { const l = el('i', 'gw-coop-lamp gw-coop-lamp-' + i); hero.appendChild(l); }
       body.appendChild(hero);
       para(body, 'Couch co-op for two to four. Once the game is under way, press any button on another controller, or a key on a second keyboard layout, to join in.', 'gw-lead');
-      para(body, 'Everyone shares this one screen: there is no online play in this chapter. Each lamplighter carries their own lantern and belt; the party shares the road.');
+      para(body, 'Everyone shares this one screen (friends far away can share it too: Play Together, Host online game). Each lamplighter carries their own lantern and belt; the party shares the road.');
       para(body, 'Foes grow hardier with company, never crueller. A fallen friend can be rekindled: stand close and hold interact.');
       rule(body);
       const row = el('div', 'gw-btnrow');

@@ -317,6 +317,7 @@ uniform float u_mist;
 uniform float u_rain;
 uniform float u_wind;
 uniform vec4 u_flash;
+uniform vec4 u_edge;
 layout(location=0) out vec4 o_col;
 ${BAYER}
 float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -368,6 +369,12 @@ void main(){
       float ph = fract(px.y / (46.0 + h * 150.0) - u_time * (3.1 + h * 5.0) + h * 61.0);
       if (ph < 0.14) col += vec3(0.20, 0.25, 0.33) * (1.0 - ph / 0.14) * (1.0 - 0.6 * carve);
     }
+  }
+  if (u_edge.a > 0.0) {
+    vec2 ev = abs(gl_FragCoord.xy / u_size - 0.5) * 2.0;
+    float eg = max(ev.x * ev.x * ev.x, ev.y * ev.y * ev.y);
+    eg = clamp(floor(eg * 6.0 + by) / 5.0, 0.0, 1.0);
+    col = mix(col, u_edge.rgb, u_edge.a * eg);
   }
   col = mix(col, u_flash.rgb, u_flash.a);
   o_col = vec4(col, 1.0);

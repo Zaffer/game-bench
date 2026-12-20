@@ -256,10 +256,28 @@ export const viewport: Viewport = { w: 1920, h: 1080, scale: 1, compact: false, 
  */
 export function computeScale(w: number, h: number): number {
   let s = Math.min(h / 1080, w / 1280);
-  const floor = w < 560 ? 0.5625 : 0.75;
+  // floors: a laptop-sized window keeps 14 px body text; phones (held close, little room) go lower
+  const floor = w < 560 ? 0.5625 : h >= 600 ? 0.875 : 0.75;
   if (s < floor) s = floor;
+  s *= textScale();
+  const cap = Math.max(floor, Math.min(h / 560, w / 1000));   // never let big text push panels off a small screen
+  if (s > cap) s = cap;
   s = Math.round(s * 8) / 8;
   return s < 0.5 ? 0.5 : s > 4 ? 4 : s;
+}
+
+const TEXT_KEY = 'gloamwick:textScale';
+let textMul = 0;
+/** Player's text-size preference (0.875 .. 1.5, default 1). */
+export function textScale(): number {
+  if (!textMul) { textMul = 1; try { const v = parseFloat(localStorage.getItem(TEXT_KEY) || ''); if (v >= 0.75 && v <= 1.5) textMul = v; } catch { /* default */ } }
+  return textMul;
+}
+export function setTextScale(v: number): void {
+  textMul = Math.max(0.875, Math.min(1.5, v));
+  try { localStorage.setItem(TEXT_KEY, String(textMul)); } catch { /* private mode */ }
+  const root = document.getElementById('ui'); if (root) { delete root.dataset.vp; applyViewport(root); }
+  try { window.dispatchEvent(new Event('resize')); } catch { /* ignore */ }
 }
 
 /** Recompute --ui-scale and layout classes; `root` is the #ui element. Returns true if anything changed. */

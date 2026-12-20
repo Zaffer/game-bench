@@ -72,9 +72,9 @@ const LIST: CardDef[] = [
   c('tusker', 'Tusker', 6, 'shade', 'wane', 'common', ch('tusker', 'tusker'), 'A straight line with a temper.'),
   c('poacher', 'Poacher', 2, 'shade', 'pack', 'common', { frame: 'poacher_blade/idle/1/0', alt: ['poacher_bow/idle/1/0', 'poacher/idle/1/0', 'poacher_blade/idle/0/0', 'icon/card_poacher'] }, 'Works for the ledger. Never alone.'),
   c('low_fog', 'Low Fog', 2, 'shade', 'wax', 'common', pr('icon/low_fog', 'low_fog', 'fx/fog/0/0', 'icon/gloam'), 'It rises from the low ground first. It remembers.'),
-  c('choir_shade', 'Choir Shade', 3, 'shade', 'vesper', 'common', { frame: 'choir/idle/1/0', alt: ['choir_shade/idle/1/0', 'shade/idle/1/0', 'icon/card_choir_shade'] }, 'Sings vespers. Does not like to be interrupted.'),
-  c('grubmaw', 'Grubmaw', 5, 'shade', 'flank', 'fine', ch('grubmaw', 'grubmaw'), 'Comes up where you were standing.'),
-  c('slagcrawler', 'Slag-crawler', 4, 'shade', 'snuff', 'fine', ch('slagcrawler', 'slagcrawler'), 'A short fuse on six legs.'),
+  c('choir_shade', 'Choir Shade', 3, 'shade', 'vesper', 'common', { frame: 'choir/idle/1/0', alt: ['choir_shade/idle/1/0', 'shade/idle/1/0', 'icon/card_choir_shade', 'wailer/idle/0/0'] }, 'Sings vespers. Does not like to be interrupted.'),
+  c('grubmaw', 'Grubmaw', 5, 'shade', 'flank', 'fine', { frame: 'grubmaw/idle/1/0', alt: ['lurker/idle/0/0'] }, 'Comes up where you were standing.'),
+  c('slagcrawler', 'Slag-crawler', 4, 'shade', 'snuff', 'fine', { frame: 'slagcrawler/idle/1/0', alt: ['husk/idle/0/0'] }, 'A short fuse on six legs.'),
   c('husk', 'Husk', 4, 'shade', 'lure', 'fine', ch('husk', 'husk'), 'Its lamp is a lie. The moths never learn.'),
   c('greaves', 'Old Greaves', 4, 'shade', 'vesper', 'fine', ch('greaves', 'greaves'), '"Everyone comes to me in the end. Some walk."'),
   c('choirmaster', 'The Choirmaster', 5, 'shade', 'kindle', 'rare', ch('choirmaster', 'choirmaster'), 'When the bell rings, mind where you stand.'),
@@ -147,8 +147,8 @@ export const OPPONENTS: OpponentDef[] = [
     win: 'Terribly sorry. Truly. Same time tomorrow?', lose: 'Well played! Well. Played. I shall be fine. Take her.',
     personality: { aggression: 0.5, laneFocus: [0.2, 0.2, 0], bluff: 0.6, kw: { flank: 0.6, snuff: 0.4 } },
     rematch: {
-      afterWins: 2, skill: 'hard', wax: 25, ante: 'finch',
-      deck: ['finch', 'grubmaw', 'dimling', 'slagcrawler', 'sabine', 'odile', 'hob', 'tusker', 'wick', 'maren'],
+      afterWins: 2, skill: 'medium', wax: 25, ante: 'finch',
+      deck: ['finch', 'shrine_moth', 'dimling', 'snuffer', 'sabine', 'dusk_bell', 'waylamp', 'fenwick', 'wick', 'maren'],
       taunts: ['I have been practising. Only every night since.', 'You will forgive me if I stop letting you win.', 'I counted your deck while you blinked. Sorry.'],
       win: 'There. I do feel better. Do you? No? Oh dear.', lose: 'Twice might be luck. This is a habit. Take me, then.',
     },
@@ -195,6 +195,8 @@ export const OPPONENTS: OpponentDef[] = [
     requires: { flag: 'lead_flame', min: 2, hint: 'Odile has no heart for cards until the Flame is settled.' },
   },
 ];
+/** Who sits at the inn table, gentlest first. */
+export const TABLE: string[] = ['tam', 'wren', 'finch', 'sabine'];
 export const OPPONENT: Record<string, OpponentDef> = {};
 for (const o of OPPONENTS) OPPONENT[o.id] = o;
 

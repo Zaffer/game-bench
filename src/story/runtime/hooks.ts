@@ -52,8 +52,10 @@ export function emoteAt(who: string, kind: string, ctx?: StoryCtx): void {
 }
 export function worldBark(who: string, text: string): void {
   const n = NPC_BY_ID[who], e = who ? npcEnt(who) : null;
-  if (e && lead() && Math.hypot(e.x - lead()!.x, e.y - lead()!.y) < 12) attempt(() => G.fx?.floatText?.(text, e.x, e.y, (e.height || 1.6) + 0.5, 0xefe6d2, { life: 3.5 }));
-  G.ui?.toast?.((n ? n.short + ': ' : '') + text, { kind: 'lore', ms: 4500 });
+  const near = !!(e && lead() && Math.hypot(e.x - lead()!.x, e.y - lead()!.y) < 12), bubble = near && !!G.ui?.speech;
+  if (bubble) attempt(() => G.ui.speech(text, e!.x, e!.y, (e!.height || 1.6) + 0.5, n ? n.short : '', { ent: e }));   // readable plate over the speaker
+  else if (near) attempt(() => G.fx?.floatText?.(text, e!.x, e!.y, (e!.height || 1.6) + 0.5, 0xefe6d2, { life: 3.5 }));
+  if (!bubble) G.ui?.toast?.((n ? n.short + ': ' : '') + text, { kind: 'lore', ms: 4500 });
   if (n) attempt(() => G.audio?.play?.(n.voice));
 }
 

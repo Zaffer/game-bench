@@ -12,6 +12,7 @@ import { perfectDodge, addFlame, spendStamina, playerFlinch } from './player';
 import { goDown } from './party';
 import { mobDie, mobOnHit } from './mob';
 import { igniteTile } from './env';
+import type { FxX } from '../render/fx';
 
 declare module '../core/types' {
   interface DamageInfo {
@@ -233,17 +234,22 @@ export function applyDamage(t: Ent, info: DamageInfo): boolean {
     if (Math.abs(angDiff(t.facing, ang)) <= w.blockArc * 0.5) {
       if (pc.parryT <= w.parryWindow && !info.noParry) {
         info.parried = true;
-        t.freeze = Math.max(t.freeze, 0.08);
+        t.freeze = Math.max(t.freeze, 0.11);
         pc.mercy = Math.max(pc.mercy, 0.3);
         ps.stamina = Math.min(ps.maxStamina, ps.stamina + 18); pc.stamDelay = 0; pc.winded = false;
         addFlame(t, 1);
-        if (src && !info.ranged) { src.freeze = Math.max(src.freeze, 0.08); staggerEnt(src, 1.3, t); src.flash = 1; }
+        if (src && !info.ranged) { src.freeze = Math.max(src.freeze, 0.11); staggerEnt(src, 1.5, t); src.flash = 1; src.shake = 5; src.kx -= info.dirX * 2.5; src.ky -= info.dirY * 2.5; }
         const mx = src && !info.ranged ? (t.x + src.x) * 0.5 : t.x + Math.cos(t.facing) * 0.5, my = src && !info.ranged ? (t.y + src.y) * 0.5 : t.y + Math.sin(t.facing) * 0.5;
         G.fx.burst('spark', mx, my, 0.9, 14, { speed: 4.5, color: 0xffe9a8 });
         G.fx.burst('light', mx, my, 0.9, 6, { speed: 1.5 });
-        G.fx.screenFlash(0xfff0c8, 0.16, 0.14);
-        G.fx.shake(0.28 * shakeScale(), -info.dirX, -info.dirY);
+        G.fx.burst('star', mx, my, 1.0, 8, { speed: 3.2, up: 1.2 });
+        (G.fx as FxX).impact(mx, my, 0.9, 0xffe08a, 9);
+        t.flash = Math.max(t.flash, 0.7);
+        G.fx.screenFlash(0xfff0c8, 0.24, 0.16);
+        G.fx.shake(0.34 * shakeScale(), -info.dirX, -info.dirY);
+        G.fx.floatText('PARRY', t.x, t.y, t.height + 0.35, 0xffe08a, { big: true, life: 0.7 });
         G.audio.play('parry', { x: t.x, y: t.y });
+        G.audio.play('hit_weight', { x: t.x, y: t.y, pitch: 1.2 });
         rumble(t, 0.5, 0.9, 110);
         G.events.emit('parry', { player: t, attacker: src });
         HIT.target = t; HIT.info = info; G.events.emit('hit', HIT);
@@ -257,7 +263,8 @@ export function applyDamage(t: Ent, info: DamageInfo): boolean {
       amount *= 1 - (gb ? w.blockReduce * 0.5 : w.blockReduce);
       knock *= 0.35; poiseDmg = 0;
       G.audio.play('block', { x: t.x, y: t.y });
-      G.fx.burst('spark', t.x + Math.cos(ang) * 0.4, t.y + Math.sin(ang) * 0.4, 0.9, 6, { speed: 3 });
+      G.fx.burst('spark', t.x + Math.cos(ang) * 0.4, t.y + Math.sin(ang) * 0.4, 0.9, 8, { speed: 3.4, dirX: Math.cos(ang), dirY: Math.sin(ang), spread: 2.2, color: 0xcfe4ff });
+      (G.fx as FxX).impact(t.x + Math.cos(ang) * 0.4, t.y + Math.sin(ang) * 0.4, 0.9, 0xcfe4ff, 5);
       if (had - cost <= 0) {
         // guard crushed
         G.audio.play('guard_break', { x: t.x, y: t.y });
@@ -291,40 +298,58 @@ export function applyDamage(t: Ent, info: DamageInfo): boolean {
 
   // knockback
   if (knock > 0 && t.mass > 0 && !(fl && fl.noKnock)) {
-    const k = knock / t.mass;
+    const k = (mob ? knock * 1.45 : knock) / t.mass;
     t.kx += info.dirX * k; t.ky += info.dirY * k;
   }
 
   if (!info.silent) {
     // per-entity hit-stop — never the world
-    let stop = info.heavy ? 0.06 : 0.025;
-    if (info.crit) stop += 0.012;
-    if (killed) stop += 0.025;
-    if (ps) stop = Math.max(stop, 0.05);
+    // light 42 ms, heavy 75 ms, +17 crit, +42 on the killing blow (cap 125 ms); big bodies hold a touch longer
+    let stop = info.heavy ? 0.075 : 0.042;
+    if (info.crit) stop += 0.017;
+    if (t.mass >= 2 || t.mass <= 0) stop += 0.008;
+    if (killed) stop += 0.042;
+    if (info.ranged) stop *= 0.6;
+    if (info.blocked) stop = 0.05;
+    if (ps) stop = Math.max(stop, 0.058);
+    if (stop > 0.125) stop = 0.125;
     t.freeze = Math.max(t.freeze, stop);
     if (src && !info.ranged && !src.dead) src.freeze = Math.max(src.freeze, stop);
-    t.flash = 1; t.shake = info.heavy || info.crit ? 4 : 2.5;
+    t.flash = 1; t.shake = killed ? 5 : info.heavy || info.crit ? 4 : 2.5;
 
     // particles + sound by what was struck
     const hz = t.height * 0.55;
     const team = t.team;
+    const armored = !!mob && (mob.def.hitSfx === 'hit_armor' || (!!mob.def.weak && mob.def.weak.phys !== undefined && mob.def.weak.phys < 1));
+    const FXX = G.fx as FxX;
     if (info.blocked) { /* sparks already thrown */ }
     else if (t.breakable || (fl && fl.dummy)) { G.fx.burst('dust', t.x, t.y, hz, 5, { speed: 2, dirX: info.dirX, dirY: info.dirY, spread: 1.2 }); G.fx.burst('shard', t.x, t.y, hz, 3, { speed: 2.5, dirX: info.dirX, dirY: info.dirY, spread: 1 }); }
     else if (team === TEAM_GLOAM) G.fx.burst('gloam', t.x, t.y, hz, info.heavy ? 12 : 7, { speed: 3, dirX: info.dirX, dirY: info.dirY, spread: 1.1 });
     else G.fx.burst('blood', t.x, t.y, hz, info.heavy ? 10 : 6, { speed: 3, dirX: info.dirX, dirY: info.dirY, spread: 0.9 });
-    if (!info.blocked) G.fx.burst('spark', t.x, t.y, hz, info.crit ? 8 : 3, { speed: 4, dirX: info.dirX, dirY: info.dirY, spread: 1.4 });
+    if (!info.blocked) {
+      G.fx.burst('spark', t.x, t.y, hz, armored ? 9 : info.crit ? 8 : 3, { speed: armored ? 5 : 4, dirX: info.dirX, dirY: info.dirY, spread: 1.4, color: armored ? 0xdfe8f5 : undefined });
+      if (armored) G.fx.burst('shard', t.x, t.y, hz, 3, { speed: 3, dirX: info.dirX, dirY: info.dirY, spread: 1.2 });
+      // the contact point sits between the two bodies, on the victim's near side
+      FXX.impact(t.x - info.dirX * t.radius * 0.6, t.y - info.dirY * t.radius * 0.6, hz,
+        ps ? 0xff7a7a : armored ? 0xdfe8f5 : info.crit ? 0xffd27a : team === TEAM_GLOAM ? 0xd9c4ff : 0xfff0c8, killed || info.heavy || info.crit ? 8 : 5);
+    }
     if (!info.blocked) {
       let sfx = info.crit ? 'hit_crit' : mob && mob.def.hitSfx ? mob.def.hitSfx : t.breakable ? 'hit_wood' : team === TEAM_GLOAM ? 'hit_gloam' : 'hit_flesh';
       if (ps) sfx = 'hurt';
       G.audio.play(sfx, { x: t.x, y: t.y, pitch: info.heavy ? 0.85 : 1 });
+      if ((info.heavy || info.crit) && !killed && !ps) G.audio.play('hit_weight', { x: t.x, y: t.y, pitch: info.crit ? 1.1 : 0.9 });
     }
     const sc = shakeScale();
     if (ps) {
       G.fx.shake((info.heavy ? 0.45 : 0.3) * sc, info.dirX, info.dirY);
-      if (ps.local) G.fx.screenFlash(0x9c2338, info.blocked ? 0.08 : 0.22, 0.25);
+      if (ps.local) {
+        // pain reads at the screen edge; the centre (the fight) stays clear
+        if (!info.blocked) { FXX.edge(0xc7283e, info.heavy ? 0.85 : 0.65, info.heavy ? 0.5 : 0.38); G.fx.screenFlash(0x9c2338, 0.07, 0.12); }
+        else FXX.edge(0x8fb4e8, 0.3, 0.2);
+      }
       rumble(t, info.blocked ? 0.4 : 1, info.blocked ? 0.3 : 0.6, info.blocked ? 70 : 150);
     } else {
-      G.fx.shake((info.heavy ? 0.35 : info.crit ? 0.24 : 0.15) * sc, info.dirX, info.dirY);
+      G.fx.shake((killed ? 0.38 : info.heavy ? 0.36 : info.crit ? 0.27 : 0.17) * sc, info.dirX, info.dirY);
       if (info.heavy) rumble(src, 0.7, 0.4, 90); else rumble(src, 0, 0.4, 40);
     }
     if (G.settings.damageNumbers && amount >= 0.5) {

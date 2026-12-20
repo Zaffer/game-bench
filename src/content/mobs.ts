@@ -36,11 +36,11 @@ export const MOB_DEFS: MobDef[] = [
     ],
   },
   { // "Can you get behind me?"
-    id: 'pallbearer', name: 'Pallbearer', hp: 170, speed: 1.8, radius: 0.5, height: 1.5, poise: 70, staggerTime: 1.0, team: TEAM_GLOAM, sprite: 'pallbearer',
+    id: 'pallbearer', name: 'Pallbearer', hp: 150, speed: 1.6, radius: 0.5, height: 1.5, poise: 70, staggerTime: 1.0, team: TEAM_GLOAM, sprite: 'pallbearer',
     brain: 'pallbearer', sight: 9, prefRange: 1.8, weight: 8, mass: 3.5, turn: 2.2, accel: 14, drops: { wax: [11, 14] }, weak: { light: 1.25 },
     attacks: [
-      atk({ id: 'slam', damage: 24, dtype: 'gloam', telegraph: 0.8, lockAt: 0.4, active: 0.12, recovery: 0.9, range: 2.1, arc: 1.9, lunge: 0.5, poise: 34, knock: 7, cooldown: 2.8, heavy: true, weight: 6, sfx: 'swing_heavy' }),
-      atk({ id: 'bash', damage: 12, telegraph: 0.35, active: 0.1, recovery: 0.55, range: 1.6, arc: 1.8, lunge: 0.5, poise: 30, knock: 8, cooldown: 3, weight: 3, sfx: 'block' }),
+      atk({ id: 'slam', damage: 20, dtype: 'gloam', telegraph: 0.9, lockAt: 0.4, active: 0.12, recovery: 1.1, range: 2.1, arc: 1.9, lunge: 0.5, poise: 34, knock: 7, cooldown: 2.8, heavy: true, weight: 6, sfx: 'swing_heavy' }),
+      atk({ id: 'bash', damage: 8, telegraph: 0.4, active: 0.1, recovery: 0.55, range: 1.6, arc: 1.8, lunge: 0.5, poise: 30, knock: 8, cooldown: 3, weight: 3, sfx: 'block' }),
     ],
   },
   { // "Did you read the water?"

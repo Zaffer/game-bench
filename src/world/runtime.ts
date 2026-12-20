@@ -238,8 +238,10 @@ function instantiate(areaId: string, b: AreaBuild): AreaRt {
       e = G.sim.spawn('pickup', o.x, o.y, { area: areaId, item: str(o.item, 'wax'), n: num(o.n, 1), still: true }) as Ent;
     } else if (USE[t]) {
       const u = USE[t];
-      e = prop(a, o, id, u[1], u[2], t === 'door' ? str(o.label, 'Enter') : u[0], u[3]);
+      const down = t === 'door' && (o.next || o.undertow === 'mouth'), up = t === 'door' && o.undertow === 'climb';
+      e = prop(a, o, id, down ? ['prop/well', 'prop/door'] : up ? ['prop/dock_post', 'prop/door'] : u[1], u[2] || !!down || !!up, t === 'door' ? str(o.label, 'Enter') : u[0], down || up ? 2 : u[3]);
       if (t === 'door') { e.radius = 0.5; e.height = 1.4; }
+      if (down || up) { e.tint = down ? 0xb0a2ff : 0xffd9a0; e.emissive = !!down; e.light = { radius: down ? 4 : 3, color: down ? 0x8f7bff : 0xffc27a, intensity: 1, flicker: 0.3, z: 0.8 }; }
     }
     // barricade_spot, marker, build_site: data only (look them up with G.world.object / objects)
     if (e) { r.entity = e; byEnt.set(e.id, r); }
@@ -267,8 +269,10 @@ function useObject(p: Ent, t: Ent): void {
     case 'door': {
       const lock = G.flags['lock:' + r.id];
       if (typeof lock === 'string' && lock) { G.ui.toast(lock, { kind: 'info' }); G.audio.play('ui_error'); return; }
+      if (o.undertow) break;   // the Undertow's mouth and its way out: the endgame module answers `objectUse`
       if (o.next) {
-        if (o.needsClear && api.hostilesLeft() > 0) { G.ui.toast('Something still stirs on this floor.', { kind: 'bad' }); G.audio.play('ui_error'); return; }
+        const arz = rt();
+        if (o.needsClear && (api.hostilesLeft() > 0 || (arz && arz.zones.some(z => !z.killed && !z.populated && z.timer <= 0 && !zoneBlocked(arz, z.z))))) { G.ui.toast('Something still stirs on this floor.', { kind: 'bad' }); G.audio.play('ui_error'); return; }
         const d = api.undertow ? api.undertow.depth : 0;
         if (api.onUndertowExit) api.onUndertowExit(d); else void api.enterUndertow(d + 1, api.undertow ? api.undertow.seed : 1);
         return;
@@ -480,6 +484,8 @@ function placeNpc(r: Ref, areaId: string, x: number, y: number): void {
   e.x = s.x; e.y = s.y; e.vx = e.vy = 0;
 }
 
+/** where the Undertow opens in the vale (the Hollow) */
+export const MOUTH = { x: 45.5, y: 114.5 };
 // ------------------------------------------------------------------ the API
 const api: WorldRt = {
   undertow: null,
@@ -491,7 +497,11 @@ const api: WorldRt = {
     spawning = true; travelling = false; bossOn = false; curRegion = ''; lastMusic = ''; lastAmb = ''; bannerArea = '';
     for (const k in regionSeen) delete regionSeen[k];
     api.undertow = null;
-    instantiate('vale', buildVale());
+    const vale = buildVale();
+    // the way down (endgame): a stair in the Hollow, hidden until the story unlocks it
+    vale.objects.push({ type: 'door', id: 'undertow_mouth', x: MOUTH.x, y: MOUTH.y, undertow: 'mouth', label: 'The Undertow' });
+    instantiate('vale', vale);
+    api.setObjectActive('undertow_mouth', false);
     for (const id in DUNGEON_BUILDERS) instantiate(id, DUNGEON_BUILDERS[id]());
     for (const id in areas) G.events.emit('areaLoaded', { id });
   },
@@ -517,6 +527,7 @@ const api: WorldRt = {
         const es = G.area.entities; for (let i = 0; i < es.length; i++) if (es[i].kind !== 'player' && es[i].kind !== 'pet') es[i].remove = true;
       }
       dropArea('undertow');
+      spawning = true; bossOn = false;   // a warden left standing must not keep the next floor empty
       const b = buildUndertowFloor(depth, seed + depth * 7919);
       const old = G.areas.undertow;
       if (old) for (const e of old.entities) if (e.kind === 'player' || e.kind === 'pet') b.area.entities.push(e);

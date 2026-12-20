@@ -136,13 +136,25 @@ export class BossBar {
   readonly root: HTMLElement;
   private readonly nameEl: HTMLElement; private readonly subEl: HTMLElement;
   private readonly fill: HTMLElement; private readonly chip: HTMLElement; private readonly track: HTMLElement;
+  private readonly pips: HTMLElement; private phase = 1; private hooked = false;
   private shown = false; private name = '\u0000'; private sub = '\u0000'; private hpQ = -1; private hitFlip = false;
+
+  private setPhase(n: number): void {
+    if (n === this.phase) return;
+    this.phase = n;
+    const k = this.pips.children;
+    for (let i = 0; i < k.length; i++) k[i].classList.toggle('on', i < n);
+    this.root.classList.toggle('gw-boss-p2', n >= 2);
+  }
 
   constructor() {
     this.root = el('div', 'gw-boss');
     const head = el('div', 'gw-boss-head');
     this.nameEl = el('span', 'gw-boss-name'); this.subEl = el('span', 'gw-boss-sub');
-    head.appendChild(this.nameEl); head.appendChild(this.subEl);
+    this.pips = el('span', 'gw-boss-pips');
+    for (let i = 0; i < 2; i++) this.pips.appendChild(el('i', 'gw-boss-pip' + (i === 0 ? ' on' : '')));
+    this.pips.setAttribute('aria-label', 'Phase');
+    head.appendChild(this.nameEl); head.appendChild(this.pips); head.appendChild(this.subEl);
     this.track = el('div', 'gw-boss-track');
     this.chip = el('div', 'gw-boss-chip'); this.fill = el('div', 'gw-boss-fill');
     this.track.appendChild(this.chip); this.track.appendChild(this.fill); this.track.appendChild(el('div', 'gw-boss-ticks'));
@@ -150,8 +162,13 @@ export class BossBar {
   }
 
   set(info: { name: string; hp: number; maxHp: number; sub?: string } | null): void {
+    if (!this.hooked && G.events) {
+      this.hooked = true;
+      const ev = G.events as unknown as { on(t: string, f: (p: { phase?: number }) => void): void };
+      try { ev.on('bossPhase', (p) => this.setPhase(p && p.phase ? p.phase : 2)); ev.on('bossStart', () => this.setPhase(1)); } catch { /* optional */ }
+    }
     if (!info) {
-      if (this.shown) { this.shown = false; this.root.classList.remove('gw-boss-on'); this.hpQ = -1; }
+      if (this.shown) { this.shown = false; this.root.classList.remove('gw-boss-on'); this.hpQ = -1; this.setPhase(1); }
       return;
     }
     if (info.name !== this.name) { this.name = info.name; this.nameEl.textContent = info.name; }
@@ -260,6 +277,7 @@ export class Prompts {
 // Toasts
 // ---------------------------------------------------------------------------------------------
 type ToastKind = 'info' | 'good' | 'bad' | 'lore';
+const MAX_TOASTS = 3;
 interface ToastRec { root: HTMLElement; countEl: HTMLElement; text: string; kind: ToastKind; t: number; n: number; leaving: boolean }
 export class Toasts {
   readonly layer: HTMLElement;
@@ -267,16 +285,31 @@ export class Toasts {
 
   constructor() { this.layer = el('div', 'gw-toasts'); }
 
+  private readonly queue: { text: string; opts?: { icon?: string; kind?: ToastKind; ms?: number } }[] = [];
+
+  /** texts on screen (agent / test introspection) */
+  texts(): string[] { const out: string[] = []; for (const it of this.items) if (!it.leaving) out.push(it.text); return out; }
+
   add(text: string, opts?: { icon?: string; kind?: ToastKind; ms?: number }): void {
     if (!text) return;
     const kind: ToastKind = (opts && opts.kind) || 'info';
-    const life = ((opts && opts.ms) || (kind === 'lore' ? 5200 : 3400)) / 1000;
+    // reading time scales with length: short loot lines go quickly, narration lingers
+    const life = Math.max(1.4, Math.min(8, ((opts && opts.ms) || (kind === 'lore' ? 2600 + text.length * 45 : 2200 + text.length * 30)) / 1000));
     for (const it of this.items) {
       if (!it.leaving && it.text === text && it.kind === kind) {
+        if (kind === 'lore') { it.t = Math.max(it.t, 1.5); return; }   // narration never counts up
         it.n++; it.t = life; it.countEl.textContent = '\u00d7' + it.n;
         it.root.classList.remove('gw-toast-again'); void it.root.offsetWidth; it.root.classList.add('gw-toast-again');
         return;
       }
+    }
+    for (const q of this.queue) if (q.text === text) return;
+    let live = 0; for (const it of this.items) if (!it.leaving) live++;
+    if (live >= MAX_TOASTS) {
+      // full: wait in line (bounded); the oldest on screen is hurried along
+      if (this.queue.length < 8) this.queue.push({ text, opts });
+      for (const it of this.items) if (!it.leaving) { if (it.t > 0.9) it.t = 0.9; break; }
+      return;
     }
     const root = el('div', 'gw-toast gw-toast-' + kind);
     if (opts && opts.icon && hasFrame(opts.icon)) root.appendChild(icon(opts.icon, 2));
@@ -286,9 +319,6 @@ export class Toasts {
     root.appendChild(countEl);
     this.layer.appendChild(root);
     this.items.push({ root, countEl, text, kind, t: life, n: 1, leaving: false });
-    // keep the stack short: hurry the oldest out
-    let live = 0; for (const it of this.items) if (!it.leaving) live++;
-    for (let i = 0; live > 5 && i < this.items.length; i++) { const it = this.items[i]; if (!it.leaving) { it.t = 0; live--; } }
   }
 
   update(dt: number): void {
@@ -298,6 +328,10 @@ export class Toasts {
       it.t -= dt;
       if (!it.leaving && it.t <= 0) { it.leaving = true; it.t = 0.3; it.root.classList.add('gw-toast-out'); }
       else if (it.leaving && it.t <= 0) { it.root.remove(); items.splice(i, 1); }
+    }
+    if (this.queue.length) {
+      let live = 0; for (const it of items) if (!it.leaving) live++;
+      if (live < MAX_TOASTS) { const q = this.queue.shift()!; this.add(q.text, q.opts); }
     }
   }
 }

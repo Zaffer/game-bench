@@ -1,7 +1,7 @@
 // Dev-build story walk: teleports between beats (dev hook), but uses REAL triggers, NPC interaction, dialogs and boss deaths.
 //   bun tests/play/story.ts [stand|hunt]   -> log of every beat; screenshots tests/out/story-*.png
 import { openGame, build } from '../harness';
-const dir = await build('dev');
+const dir = await build('dev', ['--out', '.cache/dev-story']);
 const s = await openGame({ dir, viewport: { width: 1280, height: 720 } });
 const ev = <T>(code: string) => s.eval<T>(`(async()=>{ const D=window.__dbg, G=D.G, A=window.gloamwick; ${code} })()`);
 const picked = new Set<string>();
@@ -68,7 +68,14 @@ await ev(`await G.world.travel('vale','from_chapel')`); await s.sleep(1000); awa
 // ---- Oil
 await use('brannoch'); await use('wren'); await state('wren');
 await tpObj('thorn_gate'); await tpObj('hart_glade'); await state('glade'); await s.screenshot('story-4-glade');
-if (stand) { await ev(`const h=G.area.entities.find(e=>e.def==='boss_glimmerhart'); if(h){ D.tp(h.x+1.2,h.y); }`); await s.sleep(300); await ev(`await A.press('Lantern',120)`); await s.sleep(2500); await mash(5000); await state('stood'); for (let i = 0; i < 5; i++) { await s.sleep(1200); await kill(); await mash(2500); } await state('poachers'); await boss('brannoch'); }
+if (stand) { await ev(`const h=G.area.entities.find(e=>e.def==='boss_glimmerhart'); if(h){ D.tp(h.x+1.2,h.y); }`); await s.sleep(300);
+  for (let i = 0; i < 3; i++) {
+    const d = await ev<any>(`const h=G.area.entities.find(e=>e.def==='boss_glimmerhart'); const p=G.players[0]; return {lantern:p.player.lanternOn, passive:h&&h.passive, team:h&&h.team, d:h&&Math.hypot(p.x-h.x,p.y-h.y), thistle:G.progress.count('honeythistle'), phase:A.observe().phase, oil:G.story.leads().find(l=>l.id==='oil').stageId}`);
+    console.log('  stand?', JSON.stringify(d)); if (d.oil !== 'glade') break;
+    if (!d.thistle) { console.log('  !! no honeythistle (Wren was not reached by the test): granting one'); await ev(`G.progress.give(G.players[0],'honeythistle',1)`); }
+    if (d.lantern) await ev(`await A.press('Lantern',120)`); await s.sleep(2500); await mash(5000);
+  }
+  await state('stood'); for (let i = 0; i < 5; i++) { await s.sleep(1200); await kill(); await mash(2500); } await state('poachers'); await boss('brannoch'); }
 else { await ev(`const h=G.area.entities.find(e=>e.def==='boss_glimmerhart'); if(h) G.sim.damage(h,{amount:5,type:'phys',src:G.players[0],x:h.x,y:h.y,dirX:1,dirY:0})`); await boss('glimmerhart'); }
 await state('oil done');
 if (doGlass) {

@@ -28,6 +28,7 @@ const LEGEND: Legend = {
   'i': { obj: { type: 'candles', lit: true } },
   '@': { arrival: 'entry' },
   '>': { obj: { type: 'door', id: 'undertow_exit', to: 'undertow', next: true, needsClear: true, label: 'Descend' } },
+  '<': { obj: { type: 'door', id: 'undertow_climb', undertow: 'climb', label: 'Climb out' } },
   '$': { obj: { type: 'chest_rare', id: 'undertow_chest' } },
   'm': { obj: { type: 'shrine_moth', id: 'undertow_shrine', trick: 'random' } },
   'E': { obj: { type: 'trigger', id: 'ember_choice', triggerId: 'ember_choice', r: 1.8, once: true } },
@@ -84,7 +85,7 @@ export function buildUndertowFloor(depth: number, seed: number): AreaBuild {
   if (warden) {
     m.rect(16, 32, 24, 37, '.').hall(20, 32, 20, 28, '.').disc(20, 18, 10, '.').disc(20, 18, 4, ',');
     m.hall(20, 8, 20, 5, '.').rect(16, 2, 24, 5, '.');
-    m.dots('@', 20, 35).dots('S', 17, 33).dots('B', 13, 11, 27, 11, 13, 25, 27, 25).dots('T', 20, 26);
+    m.dots('@', 20, 35).dots('S', 17, 33).dots('<', 23, 36).dots('B', 13, 11, 27, 11, 13, 25, 27, 25).dots('T', 20, 26);
     m.dots('>', 20, 2).dots('$', 17, 3).dots('E', 23, 3).dots('i', 24, 2).dots('b', 14, 18, 26, 20, 19, 10);
     const boss = UNDERTOW_WARDENS[((depth >> 2) - 1 + (hash2(seed | 0, 0, 5) % UNDERTOW_WARDENS.length)) % UNDERTOW_WARDENS.length];
     extra.push({ type: 'boss', id: 'undertow_warden', def: 'boss_' + boss, bossId: boss, warden: true, depth, x: 20.5, y: 16.5 });
@@ -115,7 +116,7 @@ export function buildUndertowFloor(depth: number, seed: number): AreaBuild {
     const sinkAt = 1 + ((rnd() * nCombat) | 0);
     path.forEach((s, k) => {
       const [cx, cy] = at(s);
-      if (k === 0) { m.dots('@', cx, cy).dots('S', cx - 3, cy - 3); return; }
+      if (k === 0) { m.dots('@', cx, cy).dots('S', cx - 3, cy - 3).dots('<', cx + 3, cy - 3); return; }
       if (k === path.length - 1) { m.dots('>', cx, cy).dots('i', cx - 3, cy - 3, cx + 3, cy - 3); if (rs < 0) m.dots('$', cx + 3, cy + 3); return; }
       const mobs = pickMobs(depth, rnd);
       spawns.push({ id: `undertow_room_${k}`, x: cx + 0.5, y: cy + 0.5, r: 4, danger, kind: rnd() < 0.3 ? 'ambush' : 'guard', mobs, respawn: 0, cap: mobs.reduce((n, q) => n + q.n[1], 0) });

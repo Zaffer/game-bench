@@ -294,7 +294,7 @@ function journalScreen(): UIScreen {
       const want = typeof arg === 'string' ? arg : lastTab;
       const start = Math.max(0, shown.findIndex(t => t.id === want));
       const p = panel('Journal', { size: 'full', cls: 'gwj', onClose: close });
-      setHints = (h) => p.setHints([['tabL', 'Page'], ['tabR', ''], ...h] as Parameters<typeof p.setHints>[0]);
+      setHints = (h) => p.setHints([['tabL', 'Prev page'], ['tabR', 'Next page'], ...h] as Parameters<typeof p.setHints>[0]);
       root.appendChild(p.el);
       content = el('div', 'gwj-content');
       strip = tabs(p.body, shown.map(t => t.title), (i) => {

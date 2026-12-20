@@ -58,6 +58,8 @@ export interface BossesApi {
   makeWarden(e: Entity, depth?: number): void;
   /** heal + rewind every unfinished fight (also runs on party wipe / area change) */
   reset(): void;
+  /** ground telegraphs currently drawn (what a player can see): shape, place and seconds until they strike */
+  hazards(): { shape: string; x: number; y: number; r: number; r2: number; angle: number; arc: number; len: number; width: number; t: number }[];
 }
 declare module '../core/types' {
   interface Entity { boss?: BossState }
@@ -119,6 +121,11 @@ function tickHazards(dt: number): void {
     }
     if (h.fire) h.fire(h, hits);
   }
+}
+export function visibleHazards(): ReturnType<BossesApi['hazards']> {
+  const out: ReturnType<BossesApi['hazards']> = [];
+  for (const h of HAZ) if (h.shown) out.push({ shape: h.shape, x: h.x, y: h.y, r: h.r || 0, r2: h.r2 || 0, angle: h.angle || 0, arc: h.arc || 0, len: h.len || 0, width: h.width || 0, t: h.t });
+  return out;
 }
 function clearHazards(src?: Ent): void { for (let i = HAZ.length - 1; i >= 0; i--) if (!src || HAZ[i].src === src) HAZ.splice(i, 1); }
 

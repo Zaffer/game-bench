@@ -2,10 +2,11 @@
 // Ground tiles, fringes, decos, fog and weather are drawn by the renderer itself (setArea/begin/end); the View only
 // feeds it the dynamic world. render() never allocates: frame ids are cached per (sprite set, anim).
 import { G } from '../core/game';
-import { type Area, type Camera, type Entity, type SpriteOpts, type View, HALF_W, HALF_H, Z_PX, dir8 } from '../core/types';
+import { type Area, type Camera, type Entity, type SpriteOpts, type View, HALF_W, HALF_H, Z_PX, dir8, TEAM_PLAYER, TEAM_FOLK, TEAM_GLOAM } from '../core/types';
 import type { RendererX } from './renderer';
 import type { FxX } from './fx';
 
+interface KB { kx?: number; ky?: number; mob?: { atk: { heavy?: boolean; guardBreak?: boolean } | null; phase: number; locked: boolean } | null }
 interface AnimIds { ids: Int32Array; frames: number; dirs: number; loop: boolean }
 
 const CAM_OMEGA = 9;            // spring stiffness (critically damped)
@@ -213,11 +214,42 @@ export function createView(): View {
     opt.accent = e.accent;
     opt.emissive = e.emissive;
     opt.outline = e.outline;
+    opt.rot = 0;
+    const char = e.kind === 'mob' || !!p;
+    if (char) {
+      // hit reaction: a pop in size on the flash frame, a lean + slide along the knockback
+      const kx = (e as KB).kx || 0, ky = (e as KB).ky || 0;
+      if (e.flash > 0.05 && e.kind === 'mob') opt.scale *= 1 + 0.14 * e.flash * e.flash;
+      const ks = (kx - ky) * 0.03;
+      if (ks !== 0 && !e.dead) opt.rot = ks > 0.22 ? 0.22 : ks < -0.22 ? -0.22 : ks;
+    }
+    if (e.kind === 'mob' && !e.dead && e.team > TEAM_PLAYER && e.team !== TEAM_FOLK) {
+      const m = (e as KB).mob;
+      const wind = m && m.atk && m.phase === 0;
+      if (wind) {
+        // wind-up: the whole silhouette is edged hot, blinking faster as the blow comes (magenta = unblockable)
+        const hot = m!.atk!.guardBreak ? 0xff4ad8 : m!.atk!.heavy ? 0xff5a4a : 0xffc04a;
+        if (m!.locked || Math.sin(clock * 26) > -0.2) opt.outline = hot;
+      } else if (!opt.outline && dark > 0.12) {
+        opt.outline = e.team === TEAM_GLOAM ? (dark > 0.6 ? 0x9a7fd6 : 0x5b4690) : (dark > 0.6 ? 0xc98a5a : 0x7a5236);
+      }
+      if (dark > 0.3 && !wind && e.height > 0.3) {
+        // eyes in the dark: two emissive pixels where the head is, so a foe outside the pool is never just a smudge
+        const cf = Math.cos(e.facing - FRONT), ex = Math.sin(e.facing - FRONT);
+        if (cf > -0.35) {
+          const hx = Math.round(-ex * 3), eyeCol = e.team === TEAM_GLOAM ? 0xe6d8ff : 0xffd27a;
+          const ez = e.z + e.height * 0.78;
+          rx.dot(x, y, ez, 1, eyeCol, 1, true, 0.35, hx - 2, 0); rx.dot(x, y, ez, 1, eyeCol, 1, true, 0.35, hx + 1, 0);
+        }
+      }
+    } else if (p && !e.dead && dark > 0.45 && !opt.outline) {
+      opt.outline = 0x2a2238;       // a quiet dark rim keeps the hero's shape off dark ground at night
+    }
     rx.spriteId(id, x + dx, y - dx, e.z + dz, opt);
   }
 
   // ---------------------------------------------------------------------------------------------
-  let camPX = 0, camPY = 0, viewW = 0, viewH = 0;
+  let camPX = 0, camPY = 0, viewW = 0, viewH = 0, dark = 0;
 
   function render(): void {
     const rx = G.renderer as RendererX;
@@ -249,6 +281,12 @@ export function createView(): View {
     camPX = (drawCam.x - drawCam.y) * HALF_W - viewW * 0.5;
     camPY = (drawCam.x + drawCam.y) * HALF_H - drawCam.z * Z_PX - viewH * 0.5;
 
+    {
+      // how dark is the world right now (0 day .. 1 deep night): drives rim lights and eye glints
+      const am = G.env ? G.env.ambient : 0xffffff;
+      const lum = (((am >>> 16) & 255) * 0.3 + ((am >>> 8) & 255) * 0.5 + (am & 255) * 0.2) / 255;
+      dark = lum >= 0.8 ? 0 : lum <= 0.35 ? 1 : (0.8 - lum) / 0.45;
+    }
     if (area) {
       const pl = G.players;
       let locals = 0;

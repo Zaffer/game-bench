@@ -67,6 +67,17 @@ def('hit_flesh', -15, 0.05, v => {
   nz(v, W, 'bandpass', 1500, 900, 0.04, 1.1, 0.001, 0.045, 0.45);        // wet slap
   nz(v, W, 'highpass', 3200, 3200, 0, 0.7, 0.0004, 0.005, 0.9);          // click transient
 });
+// layered under the material hit when a blow kills or lands heavy: sub drop + short crack, so weight is felt not heard
+def('kill_thump', -12, 0.12, v => {
+  tone(v, 'sine', 118, 38, 0.16, 0.001, 0.22, 1.3);
+  tone(v, 'triangle', 64, 40, 0.1, 0.001, 0.16, 0.7);
+  nz(v, P, 'lowpass', 520, 140, 0.12, 0.8, 0.001, 0.14, 1.1);
+  nz(v, W, 'highpass', 2600, 2600, 0, 0.7, 0.0004, 0.008, 0.7);
+});
+def('hit_weight', -17, 0.04, v => {
+  tone(v, 'sine', 96, 44, 0.08, 0.001, 0.1, 1.1);
+  nz(v, P, 'lowpass', 380, 160, 0.06, 0.8, 0.001, 0.07, 0.8);
+});
 def('hit_gloam', -16, 0.22, v => {
   nz(v, P, 'bandpass', 1000, 240, 0.25, 3.2, 0.004, 0.3, 1.5);           // hollow breath
   nz(v, W, 'bandpass', 1900, 520, 0.2, 4, 0.004, 0.22, 0.5);

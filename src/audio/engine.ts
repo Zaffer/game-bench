@@ -42,7 +42,7 @@ export class Engine {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -15; comp.knee.value = 12; comp.ratio.value = 4;
     comp.attack.value = 0.004; comp.release.value = 0.22;
-    const post = ctx.createGain(); post.gain.value = 0.62;   // tames the compressor's built-in make-up gain
+    const post = ctx.createGain(); post.gain.value = 1.4;   // measured: the mix peaked at 0.24 / RMS -32 dBFS with 0.62 (too quiet next to other web audio); the soft clipper below keeps peaks < 1
     master.connect(comp); comp.connect(post);
     if (limiter) {
       // Soft safety clipper: transparent below 0.6, asymptotically 0.98 — the output can never reach full scale.

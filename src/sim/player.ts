@@ -157,11 +157,12 @@ function canStart(e: Ent, c: PlayerCtl, btn: number): boolean {
       if (btn === Btn.Dodge) {
         if (c.holding) return true;                                   // let go of a held charge
         if (c.phase === 0) return !!mv.dodgeWindup;
-        if (c.phase === 1) return false;
+        if (c.phase === 1) return c.swingHit;                         // hit-confirm: a blow that connected can be rolled out of at once
         return c.pt >= mv.cancelDodge;
       }
       if (btn === Btn.Flask) return false;
-      return c.phase === 2 && c.pt >= mv.recovery * mv.cancelChain;
+      // a swing that connected chains sooner: landing hits never leaves you stuck in the follow-through
+      return c.phase === 2 && c.pt >= mv.recovery * mv.cancelChain * (c.swingHit ? 0.6 : 1);
     }
     case 'draw': return btn === Btn.Dodge;
     case 'dodge': return btn === Btn.Dodge ? c.t >= DODGE_T - SIM_DT : btn !== Btn.Flask && c.t >= DODGE_CHAIN;

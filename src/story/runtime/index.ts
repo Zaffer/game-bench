@@ -7,6 +7,7 @@ import type { Entity } from '../../core/types';
 import { initStory, storyApi, testCond, leads, LEAD_BY_ID, MAIN_LEADS, NPCS, NPC_BY_ID, LORE, LORE_BY_ID, resetStory } from '../index';
 import type { Cond } from '../index';
 import { registerInteraction } from '../../sim/interact';
+import { undertowObjective } from '../../endgame/index';
 import { X, RT, on, emit, flag, now, play, idle, busy, isQueued, onScriptEnd, runTimers, clearTimers, place, players, lead, playerNear, npcEnt, itemCount } from './rt';
 import { registerHooks, reapplyWorld, completeChapter, moveNpc, worldBark, fadeTo } from './hooks';
 import { tickEncounters, resetEncounters, failEncounters, activeEncounter, bossDown, bossPending, onKill, passiveBoss, buildBarricade, spotPrompt, ensureSpots } from './siege';
@@ -36,7 +37,7 @@ const BEATS: Beat[] = [
   { script: 'flame_choirmaster_pre', trig: ['choirmaster_arena'], at: 'chapel_crypt', area: 'chapel', r: 5, if: { all: [{ flag: 'lead_flame', lt: 2 }, { not: { flag: 'boss_dead:choirmaster' } }] } },
   { script: 'flame_altar', trig: ['flame_altar'], at: 'first_flame', area: 'chapel', r: 2.5, again: 20, if: { flag: 'boss_dead:choirmaster' } },
   { script: 'beacon_stair', trig: ['beacon_stair', 'floor2'], area: 'beacon', if: { not: { flag: 'ending' } } },
-  { script: 'beacon_maren_pre', trig: ['lamp_room'], area: 'beacon', if: { all: [{ not: { flag: 'undertow_down' } }, { not: { flag: 'ending' } }] } },
+  { script: 'beacon_maren_pre', trig: ['lamp_room'], area: 'beacon', if: { all: [{ flag: 'lead_beacon', gte: 1 }, { not: { flag: 'undertow_down' } }, { not: { flag: 'ending' } }] } },   // never before two leads are in
   { script: 'beacon_hearth', trig: ['beacon_hearth'], area: 'beacon', again: 15, if: { all: [{ flag: 'undertow_down' }, { not: { flag: 'ending' } }] } },
 ];
 const lastFired: Record<string, number> = {};
@@ -150,10 +151,12 @@ function objectiveText(): string {
   }
   if (flag('endgame')) {
     const p = storyApi.pinned ? leads().find(l => l.id === storyApi.pinned && l.active && !MAIN_LEADS.includes(l.id as never)) : null;
-    return p ? p.objective : 'The valley is yours to walk. The Undertow waits below the Hollow';
+    const u = undertowObjective();
+    if (u.run) return u.text;
+    return p && p.id !== 'undertow' ? p.objective : u.text;
   }
   const all = leads(), open = all.filter(l => l.main && l.active);
-  const pinned = all.find(l => l.pinned && l.active) || open.find(l => l.id === 'beacon') || open[0] || all.find(l => l.active);
+  const pinned = all.find(l => l.pinned && l.active) || all.find(l => l.id === 'beacon' && l.active) || open[0] || all.find(l => l.active);
   if (!pinned) return '';
   const others = open.filter(l => l.id !== pinned.id && l.id !== 'beacon').length;
   // never force an order: say so while more than one question is open
@@ -185,7 +188,7 @@ function idleBark(): void {
   if (!best) return;
   const e = npcEnt(best)!;
   const line = (isNight() && storyApi.bark(best, 'night')) || storyApi.bark(best, 'idle');
-  if (line) { try { G.fx?.floatText?.(line, e.x, e.y, (e.height || 1.6) + 0.5, 0xefe6d2, { life: 4 }); } catch { /* optional */ } }
+  if (line) { try { if (G.ui?.speech) G.ui.speech(line, e.x, e.y, (e.height || 1.6) + 0.5, NPC_BY_ID[best]?.short || '', { ent: e }); else G.fx?.floatText?.(line, e.x, e.y, (e.height || 1.6) + 0.5, 0xefe6d2, { life: 4 }); } catch { /* optional */ } }
 }
 
 // ------------------------------------------------------------------------------------------------ lead-specific watches
@@ -267,7 +270,7 @@ export function initStoryRuntime(): void {
     }
     refreshObjective(true);
   });
-  on('bossDead', (p: { bossId: string }) => bossDown(String(p?.bossId || '')));
+  on('bossDead', (p: { bossId: string }) => { if (G.area?.id !== 'undertow') bossDown(String(p?.bossId || '')); });   // Undertow wardens are not the story's bosses
   on('kill', (p: { target: Entity }) => { if (p?.target) onKill(p.target); });
   on('hit', (p: { target: Entity; info: { src: Entity | null } }) => {
     const t = p?.target;

@@ -15,6 +15,7 @@ export class DialogBox {
   /** true from the first line until the box has closed (stays true between consecutive lines) */
   active = false;
   private readonly box: HTMLElement; private readonly plate: HTMLElement; private readonly portrait: HTMLElement;
+  private readonly moreLabel: HTMLElement; private readonly seen: Record<string, 1> = {};
   private readonly textEl: HTMLElement; private readonly choicesEl: HTMLElement; private readonly more: HTMLElement;
   private segs: Seg[] = [];
   private total = 0; private count = 0; private clock = 0; private pause = 0; private sinceBlip = 0;
@@ -36,6 +37,8 @@ export class DialogBox {
     this.choicesEl = el('div', 'gw-dialog-choices');
     this.more = el('div', 'gw-dialog-more');
     this.more.appendChild(keyFor('confirm'));
+    this.moreLabel = el('span', 'gw-dialog-morelabel', 'Skip');
+    this.more.appendChild(this.moreLabel);
     this.more.appendChild(el('i', 'gw-dialog-arrow'));
     main.appendChild(this.textEl); main.appendChild(this.choicesEl);
     this.box.appendChild(this.plate); this.box.appendChild(this.portrait); this.box.appendChild(main); this.box.appendChild(this.more);
@@ -59,11 +62,15 @@ export class DialogBox {
     const sp = line.speaker || '';
     if (sp !== this.speaker) {
       this.speaker = sp; this.plate.textContent = sp; this.plate.style.display = sp ? '' : 'none';
+      // accent colour by speaker: a stable hue from the name (the hero keeps the house amber)
+      let h = 0; for (let i = 0; i < sp.length; i++) h = (h * 31 + sp.charCodeAt(i)) >>> 0;
+      const hue = !sp || /^(wick|you)$/i.test(sp) ? 36 : [36, 268, 12, 96, 188, 320, 210, 52][h % 8];
+      this.box.style.setProperty('--sp', 'hsl(' + hue + ' 62% 62%)'); this.box.style.setProperty('--sp-d', 'hsl(' + hue + ' 45% 22%)');
     }
     const pf = line.portrait && hasFrame(line.portrait) ? line.portrait : '';
     if (pf !== this.portraitFrame) {
       this.portraitFrame = pf; this.portrait.textContent = '';
-      if (pf) this.portrait.appendChild(icon(pf, 4));
+      if (pf) { const im = icon(pf, 4); im.classList.add('gw-dialog-face'); this.portrait.appendChild(im); }
       this.box.classList.toggle('gw-dialog-hasportrait', !!pf);
     }
     // text -> segments (stable wrapping: unrevealed text is laid out but invisible)
@@ -83,6 +90,7 @@ export class DialogBox {
     this.count = 0; this.clock = 0; this.pause = 0; this.sinceBlip = BLIP_EVERY; this.typing = this.total > 0;
     this.choicesEl.textContent = ''; this.choicesEl.style.display = 'none'; this.nav = null;
     this.box.classList.remove('gw-dialog-done', 'gw-dialog-choosing');
+    this.box.classList.add('gw-dialog-typing'); this.moreLabel.textContent = 'Skip';
     this.layer.classList.add('gw-on');
     if (fresh) { this.box.classList.remove('gw-dialog-in'); void this.box.offsetWidth; this.box.classList.add('gw-dialog-in'); sfx('ui_open'); }
     if (!this.typing) this.finishTyping();
@@ -110,7 +118,7 @@ export class DialogBox {
     this.reveal(this.total);
     this.typing = false;
     const line = this.line; if (!line) return;
-    this.box.classList.add('gw-dialog-done');
+    this.box.classList.add('gw-dialog-done'); this.box.classList.remove('gw-dialog-typing'); this.moreLabel.textContent = 'Continue';
     const ch = line.choices;
     if (ch && ch.length) {
       this.box.classList.add('gw-dialog-choosing');
@@ -118,12 +126,15 @@ export class DialogBox {
       this.choicesEl.style.display = '';
       let first = -1;
       ch.forEach((c, i) => {
-        const row = el('div', 'gw-choice');
+        const key = (line.speaker || '') + '|' + c.text;
+        const was = !!this.seen[key] || !!(c as { seen?: boolean }).seen;
+        const row = el('div', 'gw-choice' + (was ? ' gw-choice-seen' : ''));
         row.appendChild(el('i', 'gw-choice-mark'));
+        row.appendChild(el('span', 'gw-choice-num', String(i + 1)));
         row.appendChild(el('span', 'gw-choice-text', c.text));
         if (c.disabled && c.hint) row.appendChild(el('span', 'gw-choice-hint', c.hint));
         this.choicesEl.appendChild(row);
-        n.add(row, { disabled: !!c.disabled, onPick: () => this.finish(i) });
+        n.add(row, { disabled: !!c.disabled, onPick: () => { this.seen[key] = 1; this.finish(i); } });
         if (first < 0 && !c.disabled) first = i;
       });
       n.ready(first < 0 ? 0 : first);

@@ -84,12 +84,12 @@ function duelReact(e: Ent, b: BossState, chance: number, canParry: boolean): voi
 const CH_B = ['chapel_brazier_1', 'chapel_brazier_2', 'chapel_brazier_3', 'chapel_brazier_4'];
 function tollRings(e: Ent, b: BossState): void {
   // alternate bands are safe; in phase 2 the gaps burn a beat later
-  for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r2: 1.4 + k * 3.2, r: 3.0 + k * 3.2, t: 0.9, dmg: 18, src: e, color: 0xb48cff });
-  if (b.phase === 2) for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r2: 3.0 + k * 3.2, r: 4.6 + k * 3.2, wait: 0.9, t: 0.9, dmg: 18, src: e, color: 0xb48cff });
+  for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r2: 1.4 + k * 3.2, r: 3.0 + k * 3.2, t: 1.0, dmg: 14, src: e, color: 0xb48cff });
+  if (b.phase === 2) for (let k = 0; k < 3; k++) hazard({ shape: 'ring', x: e.x, y: e.y, r2: 3.0 + k * 3.2, r: 4.6 + k * 3.2, wait: 1.0, t: 0.9, dmg: 14, src: e, color: 0xb48cff });
 }
 boss({
   id: 'choirmaster', name: 'The Choirmaster', epithet: 'Vespers, without end', p2: 0.4, phaseAnim: 'cast', braziers: CH_B, wake: 9,
-  shrouded: (e, b, lit) => b.phase === 2 && !lit.some(p => Math.hypot(p.x - e.x, p.y - e.y) < 6),
+  shrouded: (e, b, lit) => b.phase === 2 && !lit.some(p => Math.hypot(p.x - e.x, p.y - e.y) < 8),
   think(e, b, t, dist) {
     approach(e, b, t, dist, 2.0, 0.2);
     const far = b.phase === 2 && mobReady(e, 3) ? farthestLit(e, CH_B) : null;
@@ -98,6 +98,12 @@ boss({
     else if (dist < 2.3 && use(e, 1)) return;
     else if (dist < 2.9) use(e, 0);
   },
+  onPhase(e) {
+    // the crypt answers the first time: the nearest brazier catches, and shows what the shroud fears
+    let best: Ent | null = null, bd = 1e9;
+    for (const p of braziers(CH_B)) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (!isLit(p) && d < bd) { bd = d; best = p; } }
+    if (best && !braziers(CH_B).some(isLit)) { setLit(best, true, null); bark('A brazier catches by itself. The Choirmaster flinches from it. Keep one burning near him.'); }
+  },
   tick(e, b) {
     if (gate(e, b, 0.66, 1) || gate(e, b, 0.33, 2)) { summon(e, b, 'mourner', 2, 4); G.audio.play('wail', { x: e.x, y: e.y }); }
   },
@@ -105,9 +111,9 @@ boss({
   hp: 850, speed: 2.3, radius: 0.6, height: 2, poise: 60, staggerTime: 1.6, team: TEAM_GLOAM, sprite: 'choirmaster', mass: 6, turn: 5,
   weak: { light: 1.4 }, flags: { noKnock: true }, drops: { wax: [60, 80] }, dieSfx: 'boss_roar',
   attacks: [
-    atk({ id: 'censer', damage: 22, dtype: 'gloam', range: 2.7, arc: 2.6, telegraph: 0.8, recovery: 0.8, cooldown: 2.2, sfx: 'chain' }),
-    atk({ id: 'slam', anim: 'slam', shape: 'circle', range: 2.5, damage: 30, dtype: 'gloam', telegraph: 1.0, recovery: 1.4, cooldown: 6, heavy: true, poise: 40, knock: 6, sfx: 'bell' }),
-    cast('toll', 'toll', 0.9, 0.9, 7), cast('snuff', 'cast', 1.0, 0.8, 11),
+    atk({ id: 'censer', damage: 18, dtype: 'gloam', range: 2.7, arc: 2.6, telegraph: 0.8, recovery: 0.8, cooldown: 2.2, sfx: 'chain' }),
+    atk({ id: 'slam', anim: 'slam', shape: 'circle', range: 2.5, damage: 26, dtype: 'gloam', telegraph: 1.0, recovery: 1.4, cooldown: 6, heavy: true, poise: 40, knock: 6, sfx: 'bell' }),
+    cast('toll', 'toll', 0.9, 0.9, 7), cast('snuff', 'cast', 1.0, 0.8, 16),
   ],
 });
 
@@ -127,7 +133,7 @@ boss({
       }
     } else if (dist < 6 && use(e, 2)) {
       const a = m.atkAngle;
-      hazard({ shape: 'cone', x: e.x, y: e.y, r: 6.5, angle: a, arc: 1.7, t: 1.0, dmg: 8, dtype: 'light', src: e, color: 0xfff2c0, knock: 1, status: { id: 'dazzled', dur: 1.5 },
+      hazard({ shape: 'cone', x: e.x, y: e.y, r: 6.5, angle: a, arc: 1.7, t: 1.0, dmg: 14, dtype: 'light', src: e, color: 0xfff2c0, knock: 1, status: { id: 'dazzled', dur: 1.5 },
         // look away, or shutter the lantern, and the flare washes past
         filter: p => !!p.player!.lanternOn && Math.abs(angDiff(p.facing, Math.atan2(e.y - p.y, e.x - p.x))) < 1.3,
         fire: (_h, hits) => { G.fx.burst('light', e.x, e.y, 1.4, 20, { speed: 5 }); G.audio.play('shine', { x: e.x, y: e.y }); if (hits) G.fx.screenFlash(0xffffff, 0.7, 0.7); } });
@@ -145,11 +151,11 @@ boss({
     special(e, b, { kind: 'bound', dur: 0.8, anim: 'charge', iframes: true, vx: dx / 0.8, vy: dy / 0.8, end: (e2, b2) => { G.audio.play('howl', { x: e2.x, y: e2.y }); summon(e2, b2, 'thornwolf', 2, 4); } });
   },
 }, {
-  hp: 700, speed: 4.6, radius: 0.55, height: 1.7, poise: 50, staggerTime: 1.4, team: TEAM_BEAST, sprite: 'glimmerhart', mass: 4, accel: 30,
+  hp: 1250, speed: 4.6, radius: 0.55, height: 1.7, poise: 50, staggerTime: 1.4, team: TEAM_BEAST, sprite: 'glimmerhart', mass: 4, accel: 30,
   drops: { wax: [50, 70] }, dieSfx: 'die_beast', light: { radius: 5, color: 0xcfe8ff, intensity: 0.8, flicker: 0.1, z: 1.4 },
   attacks: [
-    atk({ id: 'gore', damage: 20, range: 1.9, arc: 1.9, telegraph: 0.6, lunge: 0.8, recovery: 0.7, cooldown: 1.8, sfx: 'swing_heavy' }),
-    atk({ id: 'charge', windupAnim: 'windup', anim: 'charge', shape: 'line', range: 1.5, width: 0.6, lunge: 7, telegraph: 0.9, active: 0.45, recovery: 1.1, damage: 28, heavy: true, poise: 36, knock: 7, cooldown: 4.5, lockAt: 0.3, sfx: 'growl' }),
+    atk({ id: 'gore', damage: 26, range: 1.9, arc: 1.9, telegraph: 0.6, lunge: 0.8, recovery: 0.7, cooldown: 1.8, sfx: 'swing_heavy' }),
+    atk({ id: 'charge', windupAnim: 'windup', anim: 'charge', shape: 'line', range: 1.5, width: 0.6, lunge: 7, telegraph: 0.9, active: 0.45, recovery: 1.1, damage: 36, heavy: true, poise: 36, knock: 7, cooldown: 4.5, lockAt: 0.3, sfx: 'growl' }),
     cast('flare', 'flare', 1.0, 0.9, 8),
   ],
 });
@@ -178,7 +184,7 @@ boss({
   },
   onPhase(e, b) { G.audio.play('whistle', { x: e.x, y: e.y }); summon(e, b, 'thornwolf', 2, 4, TEAM_RIVAL, 'hound'); },
 }, {
-  hp: 520, speed: 4.2, radius: 0.34, height: 1.5, poise: 40, staggerTime: 1.2, team: TEAM_RIVAL, sprite: 'brannoch', mass: 1.5, accel: 34,
+  hp: 1200, speed: 4.2, radius: 0.34, height: 1.5, poise: 40, staggerTime: 1.2, team: TEAM_RIVAL, sprite: 'brannoch', mass: 1.5, accel: 34,
   flags: { immortal: true }, drops: { wax: [40, 55] },
   attacks: [
     atk({ id: 'slash', damage: 16, range: 1.7, arc: 2.0, telegraph: 0.5, lunge: 0.6, recovery: 0.55, cooldown: 1.3, sfx: 'swing_light' }),
@@ -195,7 +201,7 @@ function burrow(e: Ent, b: BossState, n: number): void {
     const t = pickTarget(e1, b1, KITS.hollow_maw);
     const tx = t ? t.x : e1.x, ty = t ? t.y : e1.y;          // where you WERE: keep moving
     e1.hidden = true;
-    hazard({ shape: 'circle', x: tx, y: ty, r: 1.9, t: 1.0, dmg: 26, dtype: 'phys', src: e1, heavy: true, knock: 6 });
+    hazard({ shape: 'circle', x: tx, y: ty, r: 1.9, t: 1.1, dmg: 20, dtype: 'phys', src: e1, heavy: true, knock: 6 });
     special(e1, b1, { kind: 'under', dur: 1.0, anim: 'burrow', iframes: true, end: (e2, b2) => {
       if (walkable(tx, ty, 0.4)) { e2.x = tx; e2.y = ty; }
       e2.hidden = false; G.audio.play('erupt', { x: e2.x, y: e2.y }); G.fx.shake(0.5); G.fx.burst('dust', e2.x, e2.y, 0.4, 22, { speed: 4, up: 3 });
@@ -216,13 +222,13 @@ boss({
       // cave-in: one stone for each of you, the rest at random
       for (let i = 0; i < G.players.length + 4; i++) {
         const p = G.players[i % G.players.length], on = i < G.players.length;
-        hazard({ shape: 'circle', x: p.x + (on ? 0 : G.rng.range(-4, 4)), y: p.y + (on ? 0 : G.rng.range(-4, 4)), r: 1.4, wait: i * 0.12, t: 1.1, dmg: 20, dtype: 'phys', src: e, knock: 4, fire: h => G.fx.burst('dust', h.x, h.y, 0.3, 10, { speed: 3, up: 2 }) });
+        hazard({ shape: 'circle', x: p.x + (on ? 0 : G.rng.range(-4, 4)), y: p.y + (on ? 0 : G.rng.range(-4, 4)), r: 1.4, wait: i * 0.12, t: 1.2, dmg: 15, dtype: 'phys', src: e, knock: 4, fire: h => G.fx.burst('dust', h.x, h.y, 0.3, 10, { speed: 3, up: 2 }) });
       }
     } else if (dist < 3.0 && use(e, 0)) return;
     else if (dist < 13 && use(e, 1)) {
       for (let i = 0; i < (b.phase === 2 ? 3 : 1); i++) {
         const gx = t.x + (i ? G.rng.range(-3, 3) : 0), gy = t.y + (i ? G.rng.range(-3, 3) : 0);
-        hazard({ shape: 'circle', x: gx, y: gy, r: 1.5, wait: i * 0.2, t: 1.0, dmg: 16, src: e, color: 0x8a7a40, status: { id: 'oiled', dur: 6 }, fire: () => addPool(gx, gy) });
+        hazard({ shape: 'circle', x: gx, y: gy, r: 1.5, wait: i * 0.2, t: 1.0, dmg: 12, src: e, color: 0x8a7a40, status: { id: 'oiled', dur: 6 }, fire: () => addPool(gx, gy) });
       }
     }
   },
@@ -237,10 +243,10 @@ boss({
     }
   },
 }, {
-  hp: 1000, speed: 0, radius: 0.9, height: 2.2, poise: 80, staggerTime: 1.8, team: TEAM_GLOAM, sprite: 'hollow_maw', mass: 0, turn: 6,
+  hp: 1700, speed: 0, radius: 0.9, height: 2.2, poise: 80, staggerTime: 1.8, team: TEAM_GLOAM, sprite: 'hollow_maw', mass: 0, turn: 6,
   weak: { fire: 1.3, light: 1.2 }, flags: { noKnock: true }, drops: { wax: [70, 90] }, dieSfx: 'boss_roar',
   attacks: [
-    atk({ id: 'bite', damage: 26, range: 2.7, arc: 1.7, telegraph: 0.7, recovery: 0.9, cooldown: 2.2, poise: 30, sfx: 'growl' }),
+    atk({ id: 'bite', damage: 22, range: 2.7, arc: 1.7, telegraph: 0.7, recovery: 0.9, cooldown: 2.2, poise: 30, sfx: 'growl' }),
     cast('spit', 'spit', 1.0, 0.8, 5), cast('cavein', 'windup', 1.1, 1.2, 10),
   ],
 });
@@ -289,7 +295,7 @@ boss({
     if (b.v.combo < 2) { m.cd[0] = 0; mobAttack(e, 0); } else { m.cd[1] = 0; mobAttack(e, 1); }
   },
 }, {
-  hp: 650, speed: 4.4, radius: 0.34, height: 1.5, poise: 45, staggerTime: 1.2, team: TEAM_RIVAL, sprite: 'maren', mass: 1.5, accel: 34,
+  hp: 1600, speed: 4.4, radius: 0.34, height: 1.5, poise: 45, staggerTime: 1.2, team: TEAM_RIVAL, sprite: 'maren', mass: 1.5, accel: 34,
   flags: { immortal: true }, light: { radius: 4.5, color: 0xffc880, intensity: 0.9, flicker: 0.1, z: 1.2 },
   attacks: [
     atk({ id: 'sweep', damage: 15, range: 2.1, arc: 2.4, telegraph: 0.5, lunge: 0.4, recovery: 0.3, cooldown: 2.6, sfx: 'swing_pole' }),
@@ -361,7 +367,7 @@ boss({
   weak: { light: 1.4 }, flags: { noKnock: true }, drops: { wax: [100, 120] }, dieSfx: 'boss_roar',
   attacks: [
     atk({ id: 'sweep', damage: 26, dtype: 'gloam', range: 3.6, arc: 2.8, telegraph: 0.9, recovery: 1.0, cooldown: 2.6, poise: 30, knock: 6, sfx: 'swing_heavy' }),
-    cast('reach', 'reach', 1.1, 0.9, 9), cast('pools', 'cast', 1.0, 0.8, 6),
+    cast('reach', 'reach', 1.1, 0.9, 13), cast('pools', 'cast', 1.0, 0.8, 6),
   ],
 });
 

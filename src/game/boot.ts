@@ -8,6 +8,7 @@ import { initWorld } from '../world/runtime';
 import { initStoryRuntime } from '../story/runtime/index';
 import { initHome } from '../home/index';
 import { initJournal } from '../ui/journal/index';
+import { initCards } from '../cards/index';
 import { initNet } from '../net/index';
 import { initPets } from '../pets/index';
 import { initPit } from '../pit/index';
@@ -16,7 +17,7 @@ import { initCalm } from '../calm/index';
 
 const STEPS: [string, () => void][] = [
   ['progress', initProgress], ['ai', initAI], ['bosses', initBosses], ['world', initWorld], ['story', initStoryRuntime],
-  ['home', initHome], ['pets', initPets], ['pit', initPit], ['endgame', initEndgame], ['calm', initCalm], ['journal', initJournal], ['net', initNet],
+  ['home', initHome], ['pets', initPets], ['pit', initPit], ['endgame', initEndgame], ['calm', initCalm], ['journal', initJournal], ['cards', initCards], ['net', initNet],
 ];
 export function initGameSystems(): void {
   for (const [name, fn] of STEPS) {

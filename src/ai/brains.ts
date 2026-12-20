@@ -222,7 +222,7 @@ const pallbearer = mk((e, t, dt) => {
   melee(e, t, dt, { ring: 1.8, wait: [1.1, 2.2], burst: 1 });
 }, {
   anim(e, moving) { const m = e.mob!; return !moving && m.targetId && !(m.mem.open > 0) ? 'guard' : ''; },
-  onAttackEnd(e, atk) { releaseAttack(e); const mem = e.mob!.mem; mem.ph = 0; mem.t = rnd(1.1, 2); if (atk.id === 'slam') mem.open = 1.2; },
+  onAttackEnd(e, atk) { releaseAttack(e); const mem = e.mob!.mem; mem.ph = 0; mem.t = rnd(1.1, 2); if (atk.id === 'slam') { mem.open = 1.6; emote(e, '...', 0xffd27a); } },
   onHit(e, info) {
     const m = e.mob!, mem = m.mem;
     if (info.silent || info.type === 'true' || mem.open > 0 || e.stagger > 0 || (m.atk && m.phase >= 1) || !frontal(e, info, 1.22)) return;
