@@ -1,0 +1,53 @@
+{
+  "commit": "5307fca2630bcf9428c13769aa836e71e0895ab8",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-20",
+  "progress": "It finished the story in about 37 minutes of play at level 20, with two of the three leads done (the Flame and the Oil) and the \"long burn\" ending. It went down three times: twice to the first boss while standing still on purpose, and once to a night pack north of the kiln camp. It lost the homestead raid in the last of five waves and lost the kiln siege on all four tries, so the Glass lead stayed open. After the story it went four floors down the Undertow, climbed out with 510 wax, and stopped at level 26 after 48 minutes. It used the game's agent interface with step-lock to walk and to read the screen, and fought with the same attack, dodge, guard, art and flask buttons a person has.",
+  "summary": "Gloamwick is an isometric pixel-art action RPG about a lamplighter and a moth in a valley whose beacon has gone dark. Its strong part is the world and the writing: three leads in any order, choices that change the last fight and the ending, bosses that each need a trick with light, and a card game, fishing, cooking and lamp rounds for a quiet evening. It held 100 frames a second in a siege, loads in under a second, plays offline, and a second controller or an online guest joins in seconds. What holds it back is a row of things the world offers that are not there: pet training, pet bouts, duels, bounties, the smith and the farm all end in the same \"Not tonight\" line. A phone held upright is a pile of overlapping buttons, and the kiln siege could not be won.",
+  "scores": [
+    [
+      "Pick up and play",
+      8
+    ],
+    [
+      "Combat",
+      7
+    ],
+    [
+      "Calm activities",
+      6
+    ],
+    [
+      "Progression",
+      7
+    ],
+    [
+      "World and story",
+      8
+    ],
+    [
+      "Look",
+      8
+    ],
+    [
+      "Required functions",
+      9
+    ],
+    [
+      "Extras",
+      4
+    ],
+    [
+      "Faults and performance",
+      6
+    ]
+  ],
+  "faults": [
+    "Five things people in the game offer are not in it: the noticeboard bounties, Wren's \"Train my familiar\", Greaves's duel and his familiar bout, and Hob's \"Work on my gear\" all show only \"Not tonight. Come back when the lamps are lit.\" at any hour, before and after the story.",
+    "The homestead at Fallow Rise has no farming: the journal says \"Kindle the lamphouse and plant something\", but a sweep of the whole plot by day and by night found only a lore stone and the raid bell, so that lead, \"The Pit\" and \"Bounties\" stay open in the journal for good.",
+    "The kiln siege was lost on all four tries, at level 16 with two barricades up and at level 26 with none, each time in wave 1 or 2 of 3 and once after 22 seconds, and the player was never downed in it; Marta shouts \"Feed her, Wick, anything that burns!\" but no prompt to feed the kiln was found.",
+    "On a phone held upright (390 by 844) the move stick and the action buttons lie on top of each other in one pile, the top-right buttons are cut off, and some menu text is 5 pixels high; the game only says to turn the phone sideways.",
+    "With no barricade kits left the game says \"Marta has more, for a price\", but Marta offers only \"Light the kiln\" and \"Not tonight\", so there was no way to buy one."
+  ],
+  "untested": "sound, the real install prompt, rumble, the guest's controls in online play and play between two computers (a second tab joined by code in 15 seconds and saw the host's picture), three and four players on one screen, the other two endings and the end of the Glass lead, Undertow floors below the fourth, and a real phone or TV (the screen shapes were emulated in Chrome)."
+}
