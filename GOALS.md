@@ -78,3 +78,10 @@ Verified by script on the dev build (teleports between beats, real triggers / di
   couch co-op with real controllers, audio by ear.
 - Next goals if work continues: second judge cycle after a full no-teleport agent playthrough; boss tuning; hit-feedback
   pass; online co-op; cards table in the inn.
+
+### Cycle 2 — second blind judge (production build, after the cycle-1 fixes)
+Scores: art 7 · feel 5 · enemies 5 · writing **8** · UI/onboarding 5 · agent-playability **6** (was 3) · overall **5.5 / 10** (was 4.5).
+It reached the village, the elders' council and three open leads unaided. Fixed from its findings: `phase: "downed"` now
+reported (and the solo "Pip's spark" revive explained in AGENTS.md), Pip's own prompt only when you step right onto her,
+pause label "&" glyph. Still open (next cycle): backing plates behind objective / bark text and bark font size, tutorial
+toast pacing in the first minute, portrait quality, night combat readability, Pallbearer placement near the village.

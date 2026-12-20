@@ -57,7 +57,10 @@ and no hidden state in the shipped build — the interface only reports what a p
 - **PetCmd**: tap — Pip fetches a pickup or lights the nearest unlit lamp; hold — Pip dazzles what you aim at.
 - **Journal** opens leads (who said what, where to go next), the map, bestiary and lore. `cancel` closes any screen.
 - In shops and loops of dialogue choices, the last option (or `cancel`) leaves.
-- If you fall, you wake at the last waylamp; dropped wax waits where you fell.
+- If you fall, `phase` becomes `downed`. Alone, hold **Interact**: once per rest Pip's spark rekindles you where you lie
+  (it also happens by itself after a few seconds). Otherwise you wake at the last waylamp and your dropped wax waits
+  where you fell. In co-op a partner revives you by holding Interact beside you.
+- Tall shielded enemies block frontal hits: get behind them, use **Heavy** to break the guard, or bring light.
 - Calm things (optional): lamp rounds at dusk, fishing spots, cooking at lit campfires, feeding Pip.
 
 ### Shape of the chapter (about an hour for a person)

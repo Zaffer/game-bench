@@ -267,6 +267,7 @@ function phaseOf(dialog: AgentObservation | null): string {
   if (!tryGet(() => G.sim.started, false)) return 'title';
   if (dialog) return 'dialog';
   if (tryGet(() => G.ui.currentScreen(), null) || tryGet(() => G.ui.capturing, false)) return 'menu';
+  if (tryGet(() => !!G.players[0]?.player?.downed, false)) return 'downed';
   return 'playing';
 }
 

@@ -104,7 +104,7 @@ function ensure(): Ent | null {
   e.radius = 0.18; e.height = 0.6; e.mass = 1e-6;   // featherweight: the sim's separation can never shove anyone with it
   e.solid = false; e.team = 0; e.shadow = 0.14;
   e.hp = e.maxHp = 1; e.iframes = 1e9; e.emissive = true;
-  e.interact = { kind: 'pip', prompt: 'Pip', range: 1.0, hold: 0, enabled: true, btn: 'Interact', data: {} };
+  e.interact = { kind: 'pip', prompt: 'Pip', range: 0.3, hold: 0, enabled: true, btn: 'Interact', data: {} };
   pip = addEntity(e); sx = e.x; sy = e.y;
   mode = 'follow'; modeT = 0; perched = false; targetId = 0; cmdBy = null;
   dress();

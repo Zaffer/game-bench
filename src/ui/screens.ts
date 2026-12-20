@@ -158,7 +158,7 @@ function pauseScreen(): UIScreen {
       items.push({ label: 'Settings', act: () => G.ui.openScreen(SCREEN_SETTINGS) });
       items.push({ label: 'How to Play', act: () => G.ui.openScreen(SCREEN_HELP) });
       items.push({
-        label: 'Save & Quit to Title', act: () => {
+        label: 'Save and Quit to Title', act: () => {
           void G.ui.fade(() => {
             try { G.save.save(true); } catch (e) { console.error('[gloamwick] save failed', e); }
             try { G.sim.started = false; } catch { /* ignore */ }
