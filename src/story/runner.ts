@@ -63,8 +63,14 @@ function speaker(who: string): Pick<DialogLine, 'speaker' | 'portrait'> {
 
 /** Replace {Interact}-style tokens with the device's glyphs when the input module offers them. */
 function glyphs(text: string): string {
-  const g = (G.input as unknown as { glyph?: (a: string) => string } | undefined)?.glyph;
-  return text.replace(/\{(\w+)\}/g, (_, a: string) => (g ? g.call(G.input, a.toLowerCase()) : a));
+  return text.replace(/\{(\w+)\}/g, (_, a: string) => {
+    try {
+      const inp = G.input as unknown as { glyph?: (slot: number, btn: string) => string } | undefined;
+      const slot = G.players?.[0]?.player?.inputSlot ?? 0;
+      const name = a.charAt(0).toUpperCase() + a.slice(1);
+      return (inp?.glyph ? inp.glyph(slot, name) : '') || a;
+    } catch { return a; }
+  });
 }
 
 function giveItem(item: string, n: number, ctx: StoryCtx): void {

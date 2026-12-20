@@ -218,7 +218,7 @@ export function updateInteract(dt: number): void {
       const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy) - t.radius;
       if (d > ic.range) continue;
       // prefer what you are facing
-      const score = d - 0.5 * (dx * Math.cos(e.facing) + dy * Math.sin(e.facing)) / (d + t.radius + 0.01);
+      const score = d - 0.5 * (dx * Math.cos(e.facing) + dy * Math.sin(e.facing)) / (d + t.radius + 0.01) + (ic.kind === 'pip' ? 4 : 0);   // the companion never steals a prompt from the world
       if (score < bs) { bs = score; best = t; }
     }
     if (!best) { c.holdT = 0; continue; }

@@ -233,6 +233,8 @@ export function createView(): View {
       if (area) rx.setArea(area);
       needSnap = true;
     }
+    // agent step-lock: game time runs in bursts between frames, so a real-time spring would trail far behind — stay locked on
+    if ((G as unknown as { agentLock?: boolean }).agentLock) needSnap = true;
     updateCamera(dt);
 
     // screen shake is applied in whole-pixel space on top of the smooth camera

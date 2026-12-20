@@ -291,7 +291,7 @@ const BOSS_AT: Record<string, [string, number, number]> = {
   glimmerhart: ['vale', 188, 45], hollow_maw: ['vale', 36, 114], brannoch: ['vale', 185, 49],
 };
 export const bossPending = (id?: string): boolean => (id ? !!bosses[id] : Object.keys(bosses).length > 0);
-const bossEnt = (id: string): Entity | null => findEnt(e => e.def === 'boss_' + id && !e.dead);
+const bossEnt = (id: string): Entity | null => findEnt(e => !e.dead && (e.def === 'boss_' + id || e.def === id || (e as unknown as { bossId?: string }).bossId === id));
 
 function ensureBoss(id: string, passive = false): Entity | null {
   let e = bossEnt(id);

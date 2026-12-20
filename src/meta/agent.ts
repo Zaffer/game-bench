@@ -247,7 +247,9 @@ function currentDialog(): AgentObservation | null {
   if (!line) return null;
   const out: AgentObservation = { text: line.text };
   if (line.speaker) out.speaker = line.speaker;
-  if (line.choices && line.choices.length) {
+  const choosing = !line.choices || !line.choices.length || typeof document === 'undefined' || !!document.querySelector('.gw-dialog-choosing');
+  if (line.choices && line.choices.length && !choosing) { out.typing = true; out.how = "the line is still being written: ui.actions(['confirm']) once to finish it, then observe() again to see the choices"; }
+  else if (line.choices && line.choices.length) {
     out.choices = line.choices.map((c, i) => {
       const o: AgentObservation = { i, text: c.text };
       if (c.disabled) o.disabled = true;
