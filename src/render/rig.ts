@@ -18,7 +18,7 @@ export abstract class Rig {
   dispose() { (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
   /** Common look: frost crust, burning, hit flash, melting away. */
   protected surface(a: Actor, dt: number) {
-    const f = this.U.uFrost!.value as THREE.Vector4, ti = this.U.uTintAdd!.value as THREE.Vector4; const want = a.frozen > 0 ? 1 : sat(a.chill / 130) + (a.rime > 0 ? 0.85 : 0); this.frost = damp(this.frost, Math.min(1, want), 9, dt); f.x = this.frost; f.y = a.burn > 0 ? 1 : 0; this.flash = (a.kind === "mother" ? a.flash * 0.3 : a.boss ? a.flash * 0.7 : a.flash); f.z = clamp(a.flash * 1.1 - 0.25, 0, 0.85);
+    const f = this.U.uFrost!.value as THREE.Vector4, ti = this.U.uTintAdd!.value as THREE.Vector4; const want = a.frozen > 0 ? 1 : sat(a.chill / 130) + (a.rime > 0 ? 0.85 : 0); this.frost = damp(this.frost, Math.min(1, want), 9, dt); f.x = this.frost; f.y = a.burn > 0 ? 1 : 0; this.flash = (a.kind === "mother" ? a.flash * 0.3 : a.boss ? a.flash * 0.7 : a.flash); f.z = clamp(this.flash * 1.1 - 0.25, 0, 0.85);
     if (a.frozen > 0) ti.set(0.62, 0.85, 1, 0.42); else if (a.crack > 0) ti.set(1, 0.95, 0.8, 0.16 + 0.12 * Math.sin(this.t * 14)); else if (a.burn > 0) ti.set(1, 0.4, 0.1, 0.2 + 0.1 * Math.sin(this.t * 21)); else ti.w = damp(ti.w, 0, 12, dt);
     this.dissolve = a.dead ? (a.mv === "rest" ? sat(a.t / 1.6) : a.boss ? sat((a.t - 3) / 2.6) : sat((a.t - 1.1) / 1.1)) : 0; f.w = this.dissolve; if (a.dead && a.mv === "rest") f.y = 1; this.jit = a.stop > 0.01 && !a.pl ? Math.sin(this.t * 190) * 0.045 : 0;
   }

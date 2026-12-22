@@ -63,7 +63,8 @@ void main(){
   if(vA.y>0. && vA.w<=0.) c=mix(c*vec3(.86,.95,1.02),c*vec3(1.12,1.12,.8),live);
   float sn=vA.z*H.g*(1.-uIndoor); float up=N.y+.35*(vn(vW.xz*3.+vW.y*2.)-.5);
   float cap=step(1.-sn*.62,up*.98+.02)*step(.06,sn);
-  c=mix(c,vec3(.86,.91,.97)-.05*dn,cap); e*=1.-cap*.0;
+  vec3 capc=vec3(.86,.91,.97)-.05*dn; if(uSize>200.){ float sm=smoothstep(33.,20.,length(vW.xz-vec2(46.,110.))); capc=mix(capc,vec3(.36,.355,.41)-.12*step(.6,dn),sm*(.45+.4*step(.42,vn(vW.xz*1.7+vW.y)))); }
+  c=mix(c,capc,cap); e*=1.-cap*.0;
 #endif
 #ifdef BONES
   c=mix(c,vec3(.66,.82,.93)*(.75+.35*dn),uFrost.x*step(.45,uFrost.x*.6+N.y*.3+dn*.35));
@@ -88,6 +89,7 @@ ${GOUT}
 in vec3 vN; in vec3 vW; in vec4 vS;
 vec2 h22(vec2 p){ return vec2(h21(p),h21(p+31.7)); }
 vec2 voro(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float d=length(g+h22(i+g)-f); if(d<a){b=a;a=d;}else if(d<b)b=d; } return vec2(a,b-a); }
+float rg(vec2 q,vec2 c,float r,float w){ return smoothstep(r,r*.62,length(q-c)+w); }
 void main(){
   vec3 N=normalize(vN); vec2 q=pix(vW.xz); vec4 H=heatAt(q); float d=h21(floor(vW.xz*vec2(${PPM}.,${PPM}.*.66))); float n1=fb(q*.9), n2=vn(q*3.7), n3=vn(q*7.);
   float life=H.a, snow=H.g, temp=H.r, wet=H.b;
@@ -109,6 +111,15 @@ void main(){
   c=mix(c*(1.-.35*smoothstep(.2,.9,wet)*(1.-cover)),sc,cover*(1.-packed*.18*step(.5,n3))); c=mix(c,vec3(.68,.77,.9),edge*.6);
   float dx=fb((q+vec2(.25,0.))*.35)-fb((q-vec2(.25,0.))*.35), dz=fb((q+vec2(0.,.25))*.35)-fb((q-vec2(0.,.25))*.35);
   N=normalize(N-cover*vec3(dx,0.,dz)*2.2+cover*vec3(tx,0.,tz)*1.3+vec3(n2-.5,0.,n3-.5)*.1*(1.-cover));
+  // every place has its own dirt
+  if(uIndoor<.5&&uSize>200.){ float w=(n1-.5)*16.+(n2-.5)*3., oc=1.-rock*.7; float sm=rg(q,vec2(46.,110.),33.,w), orc=rg(q,vec2(207.,114.),34.,w), pn=rg(q,vec2(200.,200.),44.,w), ms=rg(q,vec2(66.,214.),38.,w), bt=rg(q,vec2(38.,42.),25.,w), wt=rg(q,vec2(216.,45.),25.,w);
+    if(sm>0.){ float soot=smoothstep(.34,.66,n1*.7+vn(q*1.3)*.4)*sm; c=mix(c,mix(vec3(.23,.22,.26),vec3(.4,.4,.45),n2*.7+cover*.35),soot*.78*oc); c=mix(c,vec3(.09,.085,.11),step(.84,n3)*step(.62,n2)*sm*.7); }
+    if(orc>0.){ c=mix(c,c*vec3(1.01,.94,1.05),orc*cover*.7); vec2 gv=voro(q*2.3); float sh=step(gv.x,.24+.1*n2)*step(.6,h21(floor(q*.8)+7.))*step(.4,n2); float tw=.5+.5*sin(uTime*1.6+h21(floor(q*2.3))*40.); c=mix(c,mix(vec3(.55,.78,.92),vec3(.98,.86,.96),n3),sh*orc*.95); spark=max(spark,sh*orc*step(.93,tw)); }
+    if(pn>0.){ float nd=step(.71,vn(vec2(q.x*9.+q.y*3.,q.y*4.)))*smoothstep(.3,.55,n1); c=mix(c,c*vec3(.84,.9,.95),pn*cover*.8); c=mix(c,vec3(.25,.24,.19),nd*pn*.8); float ms2=smoothstep(.6,.7,vn(q*.6+4.))*pn; c=mix(c,mix(vec3(.16,.25,.17),vec3(.27,.37,.2),n2),ms2*.55*(1.-cover*.45)); }
+    if(ms>0.){ c=mix(c,c*vec3(.95,.98,.94),ms*cover*.8); float straw=step(.74,vn(vec2(q.x*2.2+q.y*.6,q.y*11.)))*smoothstep(.42,.6,vn(q*.7+2.)); c=mix(c,mix(vec3(.55,.47,.28),vec3(.7,.62,.4),n3),straw*ms*.75); float pd=smoothstep(.66,.71,vn(q*.33+11.))*cover; vec2 pc=voro(q*.8+3.); c=mix(c,mix(vec3(.4,.58,.63),vec3(.78,.88,.9),step(pc.y,.05)),pd*ms*.8); }
+    if(bt>0.){ float r=length((q-vec2(36.,38.))*vec2(1.,1.25)); vec2 tq=fract(q*.95+vec2(.0,.5*mod(floor(q.x*.95),2.))); float gr=step(min(min(tq.x,1.-tq.x),min(tq.y,1.-tq.y)),.05), tl=smoothstep(.5,.62,n1*.7+vn(q*.8)*.5)+smoothstep(9.,6.,r); vec3 tc=mix(vec3(.5,.56,.56),vec3(.66,.67,.62),h21(floor(q*.95)+3.)); tc=mix(tc,vec3(.25,.45,.47),step(.8,h21(floor(q*.95)+9.))); tc=mix(tc,vec3(.3,.31,.34),gr); c=mix(c,tc,clamp(tl,0.,1.)*bt*(1.-cover*.35)*oc);
+      float pool=smoothstep(4.75,4.55,r+(n2-.5)*.35), rim=smoothstep(5.7,5.3,r+(n2-.5)*.5); c=mix(c,mix(vec3(.62,.47,.32),vec3(.8,.7,.52),n3),rim*.9); float wv=sin(r*5.-uTime*1.7+n1*7.); vec3 hw=mix(vec3(.12,.5,.53),vec3(.38,.8,.74),smoothstep(4.6,1.,r)*.7+.18*wv); hw=mix(hw,vec3(.86,.98,.95),step(.94,wv*.5+.5*vn(q*3.+uTime*.4))); c=mix(c,hw,pool); if(pool>.5) N=vec3(0.,1.,0.); }
+    if(wt>0.){ float ridge=sin((q.x*.9-q.y*.55+n1*2.2)*4.2); c=mix(c,vec3(.93,.95,.99),step(.55,ridge)*wt*cover*.6); float bare=smoothstep(.5,.62,n1*.6+vn(q*1.1+8.)*.5)*wt; c=mix(c,rk*vec3(.92,.96,1.08),bare*.75); } }
   // scorched, glowing ground
   float hot=smoothstep(.72,1.,temp); c=mix(c,vec3(.12,.09,.08),hot*.7*step(.4,n3));
   o0=vec4(c,cover*spark*.8+hot*step(.72,n3)*.35); o1=vec4(N*.5+.5,0.);
@@ -200,11 +211,11 @@ in vec2 vU; out vec4 o; uniform sampler2D t; uniform vec2 uD; void main(){ vec3 
 
 export const gradeFS = /* glsl */ `#version 300 es
 ${HEAD}
-in vec2 vU; out vec4 o; uniform sampler2D t,b,gi; uniform float uTime,uNight,uCold,uFade; uniform vec3 uHurt; uniform vec2 uPx;
+in vec2 vU; out vec4 o; uniform sampler2D t,b,gi; uniform float uTime,uNight,uCold,uFade; uniform vec3 uHurt,uAir; uniform vec2 uPx;
 float bay(vec2 p){ ivec2 i=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i.y*4+i.x])+.5)/16.-.5; }
 void main(){
   vec3 c=texelFetch(t,ivec2(gl_FragCoord.xy),0).rgb+texture(b,vU).rgb*(texelFetch(gi,ivec2(gl_FragCoord.xy),0).a>.51?.3:.8); float mxx=max(max(c.r,c.g),c.b); float tm=mxx<.55?mxx:.55+.45*(1.-exp(-(mxx-.55)/.45)); c*=tm/max(mxx,1e-4); c=mix(c,vec3(tm),smoothstep(1.4,5.,mxx)*.6); c=pow(max(c,0.),vec3(.5));
-  float l=dot(c,vec3(.3,.55,.15)); c=mix(vec3(l),c,1.12); c=mix(c*vec3(.93,.97,1.1),c*vec3(1.06,1.,.92),smoothstep(.2,.8,l)); c=c*c*(3.-2.*c)*.35+c*.65;
+  float l=dot(c,vec3(.3,.55,.15)); c=mix(vec3(l),c,1.12)*mix(uAir,vec3(1.),smoothstep(.55,1.,l)*.45); c=mix(c*vec3(.93,.97,1.1),c*vec3(1.06,1.,.92),smoothstep(.2,.8,l)); c=c*c*(3.-2.*c)*.35+c*.65;
   vec2 v=(vU-.5)*vec2(1.05,1.); float vg=dot(v,v); c*=1.-vg*.55; c=mix(c,c*vec3(.75,.88,1.12)+vec3(.02,.05,.09),clamp(uCold*vg*3.2,0.,.8)); c=mix(c,uHurt,clamp(max(uHurt.r,uHurt.b)*vg*1.6,0.,.7));
   c=floor(c*40.+bay(gl_FragCoord.xy)*.55+.5)/40.; o=vec4(c*uFade,1.);
 }`;

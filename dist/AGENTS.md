@@ -42,7 +42,7 @@ await coalbearers.act({ tap: ['use'], ms: 200 })                              //
 - sets `data-story="complete"` on `<html>`,
 - resolves `await coalbearers.whenComplete()`.
 
-You can keep playing afterwards. The story takes most people under an hour.
+You can keep playing afterwards: the watch bell in Hob starts a Long Night (hold the hearth against waves), the Hollow opens in the north-east (deeper each time), and there are bouts, cards, wolves and turnips. None of that is needed for `storyComplete`. The story takes most people under an hour.
 
 ## How not to freeze
 
@@ -52,7 +52,9 @@ You can keep playing afterwards. The story takes most people under an hour.
 - Cold things hunt by heat. A thrown coal burns them, or baits them away. Some of the frozen dead only want to be warm: throw one a coal, wait, and it lies down in peace.
 - Light every hearth you pass (stand by it, `use`, costs one coal). It heals you, saves the game, and lets you choose a permanent change.
 - Follow `look().lead`. If it is off screen it gives a `direction`; walk that way in steps of 10 to 20 m.
-- After the great fire in Hob you will have three people to find, in any order. Then a choice. Read what people say: there is more than one way to finish most fights.
+- After the great fire in Hob you will have three people to find, in any order: in the Glass Orchard (east), the Deep Seam (west) and the Drowned Bell (south-west). Hear all three out, go back to Isolde Marrow in Hob, then decide. Read what people say: there is more than one way to finish most fights, and gentler ways are usually shown as a bar or a line of talk.
+- On ice, the black patches are open water. Walking stops at the edge; dashing or being knocked does not. Standing still near a fire or a coal melts what you stand on.
+- Hob itself is safe. You can rest, trade with Una, eat with Bettany, and play cards there.
 - If a winter is too bitter, a person would open Settings and make it gentler. So can you.
 
 ## Fair play

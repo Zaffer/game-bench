@@ -19,7 +19,7 @@ export class Renderer {
   mLight: THREE.RawShaderMaterial; mBlur: THREE.RawShaderMaterial; mGrade: THREE.RawShaderMaterial; mBlit: THREE.RawShaderMaterial;
   /** Shared by every world material. */
   world: Record<string, THREE.IUniform>; heatTex: THREE.DataTexture; heatData: Uint8Array;
-  lights: Light[] = []; env = { sun: new THREE.Vector3(-0.5, 0.62, 0.42), sunC: new THREE.Color(1, 1, 1), sky: new THREE.Color(), gnd: new THREE.Color(), fog: new THREE.Color(), fogK: 0.5, night: 0, cold: 0, fade: 1, hurt: new THREE.Vector3() };
+  lights: Light[] = []; env = { sun: new THREE.Vector3(-0.5, 0.62, 0.42), sunC: new THREE.Color(1, 1, 1), sky: new THREE.Color(), gnd: new THREE.Color(), fog: new THREE.Color(), fogK: 0.5, night: 0, cold: 0, fade: 1, hurt: new THREE.Vector3(), air: new THREE.Vector3(1, 1, 1) };
   private mapGroup = new THREE.Group(); private insts = new Map<string, Inst>(); private buckets = new Map<number, number[]>(); private lastCull = { x: 1e9, z: 1e9, w: 0 };
   map!: GameMap; fades = new Float32Array(0); hidden = new Set<number>(); waterMat!: THREE.RawShaderMaterial; grassMat!: THREE.RawShaderMaterial; private grass: { m: THREE.Mesh; x: number; z: number }[] = []; private chunks: { m: THREE.Mesh; x: number; z: number }[] = [];
   actors = new THREE.Group(); fx = new THREE.Scene(); stampScene = new THREE.Scene(); private stampCam = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
@@ -36,7 +36,7 @@ export class Renderer {
     const L = () => Array.from({ length: MAXL }, () => new THREE.Vector4());
     this.mLight = raw(S.fsq, S.lightFS, { g0: { value: null }, g1: { value: null }, gD: { value: null }, uSh: { value: this.rtS.depthTexture }, uInv: { value: new THREE.Matrix4() }, uShM: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() }, uSun: { value: this.env.sun }, uSunC: { value: this.env.sunC }, uSky: { value: this.env.sky }, uGnd: { value: this.env.gnd }, uFog: { value: this.env.fog }, uL: { value: L() }, uLC: { value: L() }, uLN: { value: 0 }, uTime: this.world.uTime!, uShOn: { value: 1 }, uFogK: { value: 0 }, uNight: { value: 0 }, uFocus: { value: new THREE.Vector4() } }, { depthTest: false, depthWrite: false });
     this.mBlur = raw(S.fsq, S.blurFS, { t: { value: null }, uD: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
-    this.mGrade = raw(S.fsq, S.gradeFS, { t: { value: null }, b: { value: null }, gi: { value: null }, uTime: this.world.uTime!, uNight: { value: 0 }, uCold: { value: 0 }, uFade: { value: 1 }, uHurt: { value: this.env.hurt }, uPx: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
+    this.mGrade = raw(S.fsq, S.gradeFS, { t: { value: null }, b: { value: null }, gi: { value: null }, uTime: this.world.uTime!, uNight: { value: 0 }, uCold: { value: 0 }, uFade: { value: 1 }, uHurt: { value: this.env.hurt }, uAir: { value: this.env.air }, uPx: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
     this.mBlit = raw(S.fsq, S.blitFS, { t: { value: null }, uR: { value: new THREE.Vector4(0, 0, 1, 1) } }, { depthTest: false, depthWrite: false });
     this.scene.add(this.mapGroup, this.actors); this.scene.matrixWorldAutoUpdate = true; this.resize();
   }
@@ -158,5 +158,5 @@ export class Renderer {
   stamp() { this.gl.setRenderTarget(this.rtT); this.gl.render(this.stampScene, this.stampCam); }
 }
 export { raw };
-const TALL: Record<string, [number, number]> = { pine: [5.6, 1.3], birch: [4.6, 1.5], apple: [3, 1.5], deadtree: [3.4, 1], house: [4.6, 3.6], house2: [4.2, 3.2], longhouse: [5, 4.6], cottage: [3.6, 2.8], lodge: [4.2, 3.4], boathouse: [4.2, 3.4], shed: [2.8, 2.2], minehead: [3.8, 3.4], belltower: [8.5, 2.6], watchtower: [7.4, 2.2], greathearth: [3.4, 1.8], column: [3.1, 0.7], iceplug: [2.4, 1.8], stalag: [2, 0.7], standing: [2.6, 0.7], palisade: [2, 0.9] };
+const TALL: Record<string, [number, number]> = { headframe: [9.6, 2.6], dome: [7, 4.2], oldglass: [7.2, 4], spoil: [2.8, 2.8], banner: [3.4, 0.8], pine: [5.6, 1.3], birch: [4.6, 1.5], apple: [3, 1.5], deadtree: [3.4, 1], house: [4.6, 3.6], house2: [4.2, 3.2], longhouse: [5, 4.6], cottage: [3.6, 2.8], lodge: [4.2, 3.4], boathouse: [4.2, 3.4], shed: [2.8, 2.2], minehead: [3.8, 3.4], belltower: [8.5, 2.6], watchtower: [7.4, 2.2], greathearth: [3.4, 1.8], column: [3.1, 0.7], iceplug: [2.4, 1.8], stalag: [2, 0.7], standing: [2.6, 0.7], palisade: [2, 0.9] };
 void damp; void smooth;

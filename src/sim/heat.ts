@@ -23,6 +23,7 @@ export class Heat {
     const m = this.map, n = this.n, lit = m.hearths.filter((h) => h.lit);
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
       let w = 0; for (const h of lit) { const d = hyp(x + 0.5 - h.x, z + 0.5 - h.z); if (d < h.r + 5) w = Math.max(w, smooth(h.r, h.r * 0.5, d + (fbm(x / 5, z / 5, 3) - 0.5) * 7)); }
+      if (!m.indoor && n > 200) w = Math.max(w, 0.72 * smooth(6.5, 4, hyp(x + 0.5 - 36, (z + 0.5 - 38) * 1.25)));
       const nz = (fbm(x / 13, z / 13, 61) - 0.5) * 0.5; this.base[z * n + x] = Math.max(-this.cold + this.thaw * (0.95 + nz), -this.cold + w * (this.cold + 0.5));
     }
   }

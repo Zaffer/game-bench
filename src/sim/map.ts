@@ -203,7 +203,7 @@ export function buildVale(seed = 7): GameMap {
     m.splat[s] = sat(smooth(0.75, -1.15, roadD(x, z) + (vnoise(x / 3.5, z / 3.5, 13) - 0.5) * 0.7)) * 255;
     m.splat[s + 1] = sat(smooth(6, 9, h) * 0.6 + edge * 0.7) * 255;
     m.splat[s + 2] = sat(mk * 0.8 + smooth(1.2, 1.02, ld) * 0.4) * 255;
-    m.splat[s + 3] = sat((0.35 + forest * 0.6) * smooth(0, 1.6, rd) * (h > 0.1 ? 1 : 0)) * 255;
+    m.splat[s + 3] = hyp(x - 36, (z - 38) * 1.25) < 8 ? 0 : sat((0.35 + forest * 0.6) * smooth(0, 1.6, rd) * (h > 0.1 ? 1 : 0)) * 255;
   }
   // The southern rim stands between the camera and the road, so it climbs gently and is closed by a snowbank instead of a cliff.
   for (let xi = 0; xi < n; xi++) for (let zi = Math.round(214 * HRES); zi < n; zi++) { const i = zi * n + xi, k = smooth(214, 232, zi / HRES), cap = m.hgt[i - n]! + lerp(3, 0.62, k) / HRES; if (m.hgt[i]! > cap) m.hgt[i] = cap; }
@@ -227,8 +227,13 @@ export function buildVale(seed = 7): GameMap {
   fence(104, 150, 113, 159); fence(143, 159, 152, 150); fence(100, 136, 107, 128, "palisade"); fence(149, 128, 156, 135, "palisade");
   for (const [x, z, t] of [[124, 146, "cart"], [133, 146.5, "barrels"], [120, 138.5, "barrels"], [136, 137, "woodpile"], [111, 137, "woodpile"], [131, 151, "well"], [124, 166, "sign"], [146, 135, "anvil"], [126, 234, "cart"], [130, 238, "crates"], [54, 113, "cart"], [42, 114, "crates"], [40, 105, "crates"], [48, 108, "orepile"], [38, 116, "orepile"], [43, 101, "orepile"], [202, 207, "woodpile"], [196, 206, "sled"], [126, 110, "rowboat"], [117, 104, "rowboat"], [137, 106, "rowboat"], [210, 48, "crates"]] as [number, number, string][]) m.add({ t, x, z, r: R.range(0, 6.28), cr: t === "sign" ? 0.2 : t === "orepile" ? 1.1 : 0.65, low: true });
   for (const [x, z] of [[122, 135], [134, 135], [121, 147], [135, 148], [128, 160], [128, 118], [60, 120], [200, 119], [212, 119]] as [number, number][]) m.add({ t: "lamppost", x, z, cr: 0.18, low: true });
+  // Things you can steer by.
+  m.add({ t: "headframe", x: 31, z: 114.5, r: 0.4, bx: 2, bz: 1.6 }); m.add({ t: "spoil", x: 40, z: 97.5, r: 0, cr: 2.7 }); m.add({ t: "spoil", x: 53, z: 126.5, r: 2, cr: 2.7, s: 0.8 }); m.add({ t: "spoil", x: 63, z: 108, r: 4, cr: 2.2, s: 0.7 });
+  m.add({ t: "dome", x: 36, z: 31.5, r: 0, bx: 3.6, bz: 1.2 }); m.add({ t: "oldglass", x: 215.5, z: 100, r: 1, cr: 0.8, s: 1 });
+  for (const [x, z, r] of [[212, 41, 0.3], [223.5, 45, -0.3], [218, 50.5, 0.1], [210.5, 49.5, 0.5], [214, 66, 0.2]] as [number, number, number][]) m.add({ t: "banner", x, z, r, cr: 0.14, low: true }); fence(208, 38, 214, 35, "palisade"); fence(226, 40, 227, 46, "palisade");
+  for (let i = 0; i < 46; i++) { const a = R.range(0, 6.283), d = 9 + R.next() * 28, x = 200 + Math.cos(a) * d, z = 200 + Math.sin(a) * d; if (m.bed(x, z) > 0.3 && roadD(x, z) > 0.8) m.add({ t: "glowcaps", x, z, r: a, s: R.range(1, 1.7), low: true }); }
   // Orchard rows.
-  for (let gz = 0; gz < 6; gz++) for (let gx = 0; gx < 8; gx++) { const x = 186 + gx * 5.6 + (gz % 2) * 2.2, z = 98 + gz * 6.4; if (hyp(x - 206, z - 114) < 7 || roadD(x, z) < 1.2 || hyp(x - 199, z - 125) < 4 || hyp(x - 206, z - 104) < 4.5) continue; m.add({ t: "apple", x: x + R.range(-0.4, 0.4), z: z + R.range(-0.4, 0.4), r: R.range(0, 6.28), s: R.range(0.9, 1.15), cr: 0.32 }); }
+  for (let gz = 0; gz < 6; gz++) for (let gx = 0; gx < 8; gx++) { const x = 186 + gx * 5.6 + (gz % 2) * 2.2, z = 98 + gz * 6.4; if (hyp(x - 206, z - 114) < 7 || roadD(x, z) < 1.2 || hyp(x - 199, z - 125) < 4 || hyp(x - 206, z - 104) < 4.5 || hyp(x - 215.5, z - 100) < 6 || (z > 119 && z < 131 && Math.abs(x - 199) < 7)) continue; m.add({ t: "apple", x: x + R.range(-0.4, 0.4), z: z + R.range(-0.4, 0.4), r: R.range(0, 6.28), s: R.range(0.9, 1.15), cr: 0.32 }); }
   // Bath columns, watch stones, nest.
   for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; m.add({ t: i % 3 === 1 ? "columnbroken" : "column", x: 36 + Math.cos(a) * 6.5, z: 38 + Math.sin(a) * 5, cr: 0.42, r: a }); }
   for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + 0.3; m.add({ t: "standing", x: 128 + Math.cos(a) * 6.2, z: 52 + Math.sin(a) * 5.4, cr: 0.5, r: a, s: R.range(0.8, 1.3) }); }
@@ -244,10 +249,11 @@ export function buildVale(seed = 7): GameMap {
     if (R.next() > den || !clearOf(x, z, 1.15)) continue;
     const dead = md < 1.1 ? 0.9 : 0.1; m.add({ t: R.chance(dead) ? "deadtree" : R.chance(0.82) ? "pine" : "birch", x, z, r: R.range(0, 6.28), s: R.range(0.75, 1.35), cr: 0.34 });
   }
-  for (let k = 0; k < 2600; k++) {
+  for (let k = 0; k < 1750; k++) {
     const x = R.range(4, S - 4), z = R.range(4, S - 4), h = m.bed(x, z); if (h < 0.2 || roadD(x, z) < 0.9 || inTown(x, z) || !clearOf(x, z, 0.7)) continue;
     const q = R.next(); const md = ell(x, z, 66, 214, 34, 28);
     if (md < 1.05) { if (q < 0.75) m.add({ t: "reeds", x, z, r: R.range(0, 6.28), s: R.range(0.8, 1.3) }); continue; }
+    if (hyp(x - 38, z - 40) < 12 || hyp(x - 206, z - 114) < 13 || hyp(x - 46, z - 111) < 15) continue;
     if (q < 0.2) m.add({ t: "boulder", x, z, r: R.range(0, 6.28), s: R.range(0.6, 1.5), cr: 0.62 }); else if (q < 0.42) m.add({ t: "rocks", x, z, r: R.range(0, 6.28), s: R.range(0.7, 1.4) });
     else if (q < 0.5) m.add({ t: "log", x, z, r: R.range(0, 6.28), bx: 1.1, bz: 0.3, low: true }); else if (q < 0.58) m.add({ t: "stump", x, z, r: R.range(0, 6.28), cr: 0.36, low: true }); else if (q < 0.86) m.add({ t: "bush", x, z, r: R.range(0, 6.28), s: R.range(0.7, 1.2) });
   }
