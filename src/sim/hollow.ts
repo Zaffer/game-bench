@@ -5,8 +5,9 @@ import type { Heat } from "./heat";
 import { Actor, Usable } from "./types";
 import { FITS } from "./data";
 import { keepSpawns, spawnSquad } from "./ai";
-import { heal, playerHurt } from "./player";
+import { heal, playerHurt, recalc } from "./player";
 import { makeBoss } from "./boss";
+import type { Node } from "./text";
 import { weather } from "./winter";
 void _G;
 
@@ -54,7 +55,7 @@ export function digFloor(depth: number, seed: number, players: number, twist: Tw
   for (let xi = 0; xi < n; xi++) for (let zi = 1; zi < n; zi++) { const i = zi * n + xi; if (D[i]! > 0) { const cap = Math.max(0.7, m.hgt[i - n]!) + 0.5 / HRES; if (m.hgt[i]! > cap) m.hgt[i] = cap; } }
   m.finish(); for (let i = 0; i < n * n; i++) if (D[i]! > 0.35) m.block[i] = 1;
   const st = rooms[0]!, last = rooms.filter((r) => r.kind === "last" || r.kind === "camp").pop()!; m.start = { x: st.x, z: st.z + 0.8 }; m.pois.push({ id: "up", name: "Up", x: st.x - 1.8, z: st.z - st.r * 0.72, r: 2 });
-  const F: Floor = { map: m, rooms, boxes: [], plugs: [], doors: [], lamps: [], twist, name: NAMES[(depth * 7 + 4) % NAMES.length]!, seed, camp, keeper };
+  const F: Floor = { map: m, rooms, boxes: [], plugs: [], doors: [], lamps: [], twist, name: NAMES[seed % NAMES.length]!, seed, camp, keeper };
   // Two ways down, in the far wall.
   const bag = R.shuffle<Prize>(["iron", "scrip", "temper", "fit", "coal", "iron"]); const two = R.chance(0.8) || camp; for (let i = 0; i < (two ? 2 : 1); i++) { const a = two ? (i ? 0.62 : -0.62) : 0; let q = last.r; const X = (t: number) => last.x + Math.sin(a) * t * 1.12, Z = (t: number) => last.z - Math.cos(a) * t; while (q > 2 && !m.walkable(X(q), Z(q), 0.9)) q -= 0.25; F.doors.push({ x: X(q), z: Z(q), prize: bag.find((b) => !F.doors.some((e) => e.prize === b))!, twist: "" }); m.pois.push({ id: "exit", name: "Down", x: X(q), z: Z(q), r: 2 }); }
   for (const s of sides) { const p = m.add({ t: "iceplug", x: s.px, z: s.pz, r: Math.atan2(s.room.x - s.px, s.room.z - s.pz), cr: 1.5, id: "plug" }); F.plugs.push({ x: s.px, z: s.pz, r: 1.5, hp: 5, gone: 0, p }); F.boxes.push({ x: s.room.x, z: s.room.z, r: R.range(-0.5, 0.5), open: false, prize: R.pick(["iron", "scrip", "fit", "coal"] as Prize[]), n: 1 + (depth >> 2) }); }
@@ -67,35 +68,60 @@ export function digFloor(depth: number, seed: number, players: number, twist: Tw
 }
 const segNear = (L: [number, number, number, number, number][], x: number, z: number) => { let d = 1e9; for (const l of L) d = Math.min(d, segDist(x, z, l[0], l[1], l[2], l[3]).d); return d; };
 
+/** What the big ones do when they are losing. Each has one trick, and does it twice. */
+export function chiefCall(g: Game, a: Actor, add: (k: string, x: number, z: number) => Actor) {
+  const round = (n: number, r: number, f: (x: number, z: number) => void) => { for (let i = 0; i < n; i++) { const t = (i / n) * 6.28 + a.id, q = g.solid(a.x + Math.sin(t) * r, a.z + Math.cos(t) * r); f(q.x, q.z); } }, more = g.players.length - 1; g.ev("roar", a.x, a.z, { id: a.id });
+  if (a.name === "The Tally-man") { g.bark(a, "Answer your names.", 2.6); round(3 + more, 3.4, (x, z) => { const m = add("hollow", x, z); g.setAct(m, "buried", 1e9); m.y = g.map.height(x, z); m.ai!.mem.roll = g.time + g.rng.range(0.5, 1.3); }); }
+  else if (a.name === "White Tooth") { g.ev("howlfar", a.x, a.z); round(2 + more, 5, (x, z) => add("wolf", x, z)); a.ai && (a.ai.mem.haste = g.time + 6); }
+  else if (a.name === "Candle Aunt") { g.bark(a, "Bedtime.", 2.4); for (const p of g.livePlayers()) if (dist(p.x, p.z, a.x, a.z) < 12) { const n = Math.min(2, p.pl!.coals); p.pl!.coals -= n; if (n) g.ev("fizzle", p.x, p.z, { id: p.id }); } for (const q of g.projs) if (q.rest && (q.kind === "coal" || q.kind === "ember")) { q.t = 1e9; g.ev("fizzle", q.x, q.z); } g.story.hollow.snuff = 9; const n = g.story.night.on; if (n) for (const q of n.posts) if (q.s === 1) { q.s = 0; g.ev("fizzle", q.x, q.z); } }
+  else { g.bark(a, "Mind your heads.", 2.4); g.story.hollow.roof = 7; }
+}
 export class Hollow {
+  /** Tempers the pit has given each of them on this way down. They are not theirs until they carry one out. */
+  run = new Map<number, string[]>(); /** Tempers still to be offered. */ owed = new Map<number, number>(); private base = { scrip: 0, bogiron: 0 }; /** Seconds of dark, and of falling roof. */ snuff = 0; roof = 0; private called = 0; private order: number[] = []; private who = 0;
+  /** What is really theirs, whatever they are carrying at the moment. */
+  owns(p: Actor) { const L = (this.run.get(p.id) ?? []).slice(); return p.pl!.tempers.slice().reverse().filter((t) => { const i = L.indexOf(t); if (i < 0) return true; L.splice(i, 1); return false; }).reverse(); }
+  picked(p: Actor, id: string) { if (this.g.mapId !== "hollow") return; const L = this.run.get(p.id) ?? []; L.push(id); this.run.set(p.id, L); this.g.story.toast2("pitgift", "What the pit gives you stays in the pit. Climb out on your own feet, and one of them comes with you."); }
+  /** Takes back what was lent. Climbing out, they may each keep one. */
+  private settle(alive: boolean) {
+    const g = this.g, st = g.story; let any = false; for (const p of g.players) { const L = this.run.get(p.id) ?? []; p.pl!.pick = undefined; if (!L.length) continue; any = true; for (const id of L) { const i = p.pl!.tempers.lastIndexOf(id); if (i >= 0) p.pl!.tempers.splice(i, 1); } recalc(p); p.hp = Math.min(p.hp, p.max); if (alive) { p.pl!.pick = g.rng.shuffle([...new Set(L)]).slice(0, 3); p.pl!.pickWhy = "up"; g.ev("offer", p.x, p.z, { id: p.id }); } }
+    if (!alive) { let lost = 0; for (const k of ["scrip", "bogiron"] as const) { const n = Math.floor(Math.max(0, st.has(k) - this.base[k]) / 2); if (n) { st.give(k, -n); lost += n; } } if (any || lost) st.toast(`${any ? "What the pit gave you, it has taken back" : "You left some of it down there"}${lost ? `, and half of what you had picked up` : ""}.`); } this.run.clear(); this.owed.clear();
+  }
+
   floor: Floor | null = null; depth = 0; prize: Prize = "iron"; private vale: { map: GameMap; heat: Heat } | null = null; private go: { t: number; f: () => void } | null = null; private guard = 0; done = false; keeper: Actor | null = null; private bias = 0;
   constructor(private g: Game) {}
   get moving() { return !!this.go; }
   /** Screens go dark first, then the ground changes. */
   private later(f: () => void) { if (this.go) return; this.go = { t: 0.42, f }; this.g.ev("dark", 0, 0); for (const p of this.g.players) p.inv = 2; }
-  enter() { this.later(() => { const g = this.g; this.vale = { map: g.map, heat: g.heat }; g.story.litVale = g.map.hearths.filter((h) => h.lit).map((h) => h.id); g.story.thawVale = g.heat.thaw; this.bias = g.levelBias; const t = g.tier; keepSpawns(g); this.depth = 0; g.levelBias = Math.min(4, t); this.load(["iron", "scrip", "fit"][Math.floor(g.rng.next() * 3)] as Prize); }); }
+  enter(at = 0) { this.later(() => { const g = this.g; this.run.clear(); this.owed.clear(); this.base = { scrip: g.story.has("scrip"), bogiron: g.story.has("bogiron") }; this.order = g.rng.shuffle(NAMES.map((_, i) => i)); this.who = Math.floor(g.rng.next() * KEEPERS.length); this.vale = { map: g.map, heat: g.heat }; g.story.litVale = g.map.hearths.filter((h) => h.lit).map((h) => h.id); g.story.thawVale = g.heat.thaw; this.bias = g.levelBias; const t = g.tier; keepSpawns(g); this.depth = Math.max(0, at - 1); g.levelBias = Math.min(4, t) + (at > 1 ? (at - 2) * 1.1 : 0); if (at > 1) for (const p of g.players) this.owed.set(p.id, Math.ceil(at / 2)); this.load(["iron", "scrip", "fit"][Math.floor(g.rng.next() * 3)] as Prize); }); }
   deeper(i: number) { const d = this.floor?.doors[i]; this.later(() => this.load(d?.prize ?? "iron", d?.twist)); }
-  leave(now = false) { const f = () => this.surface(); if (now) f(); else this.later(f); }
+  private fell = false;
+  leave(now = false) { const f = () => this.surface(); if (now) { this.fell = true; f(); } else this.later(f); }
   beat = 0; told = false; /** Counts down to the pit letting its breath go. */ breath = 0;
   private load(prize: Prize, twist: Twist = "") {
-    const g = this.g; this.depth++; g.levelBias += this.depth > 1 ? 1.1 : 0; this.prize = prize; const F = (this.floor = digFloor(this.depth, (g.rng.next() * 1e9) | 0, g.players.length, twist)); this.beat = twist === "lung" ? 9 : 4; this.breath = 0; this.told = false; this.done = F.camp; this.keeper = null; const dog = g.story.dog; for (const q of g.squads) for (const m of q.members) m.gone = true; g.useMap(F.map); g.heat.cold = 0.5; g.heat.reset(); if (dog && !dog.gone) { g.actors.push(dog); g.byId.set(dog.id, dog); }
+    const g = this.g; this.depth++; g.levelBias += this.depth > 1 ? 1.1 : 0; this.prize = prize; const F = (this.floor = digFloor(this.depth, Math.floor(g.rng.next() * 6e7) * NAMES.length + (this.order[this.depth % NAMES.length] ?? 0), g.players.length, twist)); this.called = this.snuff = this.roof = 0; this.beat = twist === "lung" ? 9 : 4; this.breath = 0; this.told = false; this.done = F.camp; this.keeper = null; const dog = g.story.dog; for (const q of g.squads) for (const m of q.members) m.gone = true; g.useMap(F.map); g.heat.cold = 0.5; g.heat.reset(); if (dog && !dog.gone) { g.actors.push(dog); g.byId.set(dog.id, dog); }
     g.players.forEach((p, k) => { const q = g.solid(F.map.start.x + (k % 2 ? 1 : -1) * (k ? 0.9 : 0), F.map.start.z + (k > 1 ? 1 : 0)); p.x = p.pl!.safeX = q.x; p.z = p.pl!.safeZ = q.z; p.y = g.map.height(q.x, q.z); p.vx = p.vz = p.kx = p.kz = 0; }); if (dog) { dog.x = F.map.start.x - 1.2; dog.z = F.map.start.z + 0.8; dog.y = g.map.height(dog.x, dog.z); }
     const D = this.depth, pool = CREWS.filter((c) => c[2] <= D); let left = 3 + D * 1.5 + (g.players.length - 1) * 2; const halls = F.rooms.filter((r) => r.kind === "hall" || r.kind === "lake");
     for (const r of halls) { const c = g.rng.pick(pool.filter((q) => q[1] <= Math.max(2, left * 0.7))); left -= c[1] * 0.5; this.crew(c[0], r, 0); if (left > 7 && g.rng.chance(0.4)) this.crew(g.rng.pick(pool.filter((q) => q[1] <= 3))[0], r, 0); }
-    if (!F.camp) { const r = F.rooms.find((q) => q.kind === "last")!; if (F.keeper) { const [k, name, crew] = KEEPERS[(D / 4 - 1) % KEEPERS.length]!; this.crew(crew, r, 1); const a = g.spawn(k, r.x, r.z - 2, { lvl: g.tier + 2, name, scale: 1.55 }); a.max *= k === "alpha" ? 2 : 4.2; a.hp = a.max; a.pmax *= 1.8; a.poise = a.pmax; a.rime = 60; const q = g.squads[g.squads.length - 1]!; a.squad = q; q.members.push(a); this.keeper = a; } else { const fit = pool.filter((q) => q[1] >= Math.min(5, 1.5 + D * 0.7)); this.crew(g.rng.pick(fit.length ? fit : pool)[0], r, 1); if (D > 2) this.crew(g.rng.pick(pool.filter((q) => q[1] < 4))[0], r, 1); } }
+    if (!F.camp) { const r = F.rooms.find((q) => q.kind === "last")!; if (F.keeper) { const [k, name, crew] = KEEPERS[(D / 4 - 1 + this.who) % KEEPERS.length]!; this.crew(crew, r, 1); const a = g.spawn(k, r.x, r.z - 2, { lvl: g.tier + 2, name, scale: 1.55 }); a.max *= k === "alpha" ? 2 : 4.2; a.hp = a.max; a.pmax *= 1.8; a.poise = a.pmax; a.rime = 60; const q = g.squads[g.squads.length - 1]!; a.squad = q; q.members.push(a); this.keeper = a; } else { const fit = pool.filter((q) => q[1] >= Math.min(5, 1.5 + D * 0.7)); this.crew(g.rng.pick(fit.length ? fit : pool)[0], r, 1); if (D > 2) this.crew(g.rng.pick(pool.filter((q) => q[1] < 4))[0], r, 1); } }
     this.guard = g.squads.filter((q) => q.id === "guard").reduce((s, q) => s + q.members.length, 0);
     if (twist === "restless") for (const q of g.squads) for (const m of q.members) if ((m.kind === "hollow" || m.kind === "picker" || m.kind === "snuffer") && m !== this.keeper) { g.setAct(m, "buried", 1e9); m.y = g.map.height(m.x, m.z); }
-    const fl = g.flags; fl.deepest = Math.max(fl.deepest ?? 0, D); g.ev("map", 0, 0); g.ev("place", F.map.start.x, F.map.start.z, { s: `${F.name}|${D === 1 ? "The Guild's first pit. The first down." : `${ORD[D] ?? D + "th"} down. ${twist ? TWIST[twist][1] : NOTES[(D * 3 + F.rooms.length) % NOTES.length]}`}` }); g.ev("save", 0, 0);
+    const fl = g.flags; if (D > (fl.deepest ?? 0) && D > 1 && fl.deepest) g.story.toast2("deep" + D, `Nobody in Hob has been ${D} down. Not to come back.`); fl.deepest = Math.max(fl.deepest ?? 0, D); if (F.camp) fl.deepcamp = Math.max(fl.deepcamp ?? 0, D); g.ev("map", 0, 0); g.ev("place", F.map.start.x, F.map.start.z, { s: `${F.name}|${D === 1 ? "The Guild's first pit. The first down." : `${ORD[D] ?? D + "th"} down. ${twist ? TWIST[twist][1] : NOTES[(D * 3 + F.rooms.length) % NOTES.length]}`}` }); g.ev("save", 0, 0);
   }
   private crew(kind: string, r: Room, guard: number) { spawnSquad(this.g, { kind, x: r.x, z: r.z, n: 1, r: r.r * 0.62, squad: guard ? "guard" : "deep", leash: 60, lvl: 0 }); }
   private surface() {
-    const g = this.g, v = this.vale; if (!v) return; this.floor = null; this.keeper = null; const dog = g.story.dog; g.levelBias = this.bias; g.useMap(v.map, v.heat); this.vale = null; if (dog) { g.actors.push(dog); g.byId.set(dog.id, dog); } g.players.forEach((p, k) => { const q = g.solid(222.6 + k, 37 + (k % 2)); p.x = p.pl!.safeX = q.x; p.z = p.pl!.safeZ = q.z; p.y = g.map.height(q.x, q.z); }); if (dog) { dog.x = 221; dog.z = 38.4; } g.story.begin(); g.story.zoneSeen = { ...g.story.zoneSeen }; g.ev("map", 0, 0); if (this.depth > 1) g.story.toast(`Daylight, or what passes for it. You went ${this.depth} down.`); this.depth = 0; g.ev("save", 0, 0);
+    const g = this.g, v = this.vale; if (!v) return; this.floor = null; this.keeper = null; const dog = g.story.dog; g.levelBias = this.bias; g.useMap(v.map, v.heat); this.vale = null; if (dog) { g.actors.push(dog); g.byId.set(dog.id, dog); } g.players.forEach((p, k) => { const q = g.solid(222.6 + k, 37 + (k % 2)); p.x = p.pl!.safeX = q.x; p.z = p.pl!.safeZ = q.z; p.y = g.map.height(q.x, q.z); }); if (dog) { dog.x = 221; dog.z = 38.4; } g.story.begin(); g.story.zoneSeen = { ...g.story.zoneSeen }; g.ev("map", 0, 0); if (this.depth > 1) g.story.toast(`Daylight, or what passes for it. You went ${this.depth} down.`); this.settle(!this.fell); this.fell = false; this.depth = 0; g.ev("save", 0, 0);
   }
   step(dt: number) {
-    const g = this.g; if (this.go && (this.go.t -= dt) <= 0) { const f = this.go.f; this.go = null; f(); return; } const F = this.floor; if (!F) return;
+    const g = this.g; if (this.go && (this.go.t -= dt) <= 0) { const f = this.go.f; this.go = null; f(); return; } const F = this.floor; if (!F) return; if (!g.client) this.keep(dt);
     for (const q of F.plugs) if (!q.gone && (g.heat.at(q.x, q.z) > 0.14 || g.heat.at(q.x + 0.9, q.z) > 0.24 || g.heat.at(q.x - 0.9, q.z) > 0.24 || g.heat.at(q.x, q.z + 0.9) > 0.24)) { q.hp -= dt * 3.2; if (q.hp <= 0) this.unplug(q, "melt"); }
     if (F.twist && !g.client) weather(g, F.twist, dt, this, this.depth);
-    if (!this.done) { const n = g.squads.filter((q) => q.id === "guard").reduce((s, q) => s + q.members.filter((m) => !m.dead && m.act !== "rest").length, 0); if (this.guard && n === 0) { this.done = true; const r = F.rooms.find((q) => q.kind === "last")!; this.pay(this.prize, r.x, r.z, true); if (F.twist) this.pay(this.prize === "temper" ? "iron" : this.prize, r.x, r.z, true); if (F.keeper) { this.pay("temper", r.x, r.z, false); g.flags.keepers = (g.flags.keepers ?? 0) + 1; } g.ev("opened", F.doors[0]!.x, F.doors[0]!.z); } }
+    if (!this.done) { const n = g.squads.filter((q) => q.id === "guard").reduce((s, q) => s + q.members.filter((m) => !m.dead && m.act !== "rest").length, 0); if (this.guard && n === 0) { this.done = true; const r = F.rooms.find((q) => q.kind === "last")!; this.pay(this.prize, r.x, r.z, true); if (F.twist) this.pay(this.prize === "temper" ? "iron" : this.prize, r.x, r.z, true); if (F.keeper) { this.pay("temper", r.x, r.z, false); g.flags.keepers = (g.flags.keepers ?? 0) + 1; } else if (this.prize !== "temper") for (const p of g.players) this.owed.set(p.id, (this.owed.get(p.id) ?? 0) + 1); g.ev("opened", F.doors[0]!.x, F.doors[0]!.z); } }
+  }
+  private keep(dt: number) {
+    const g = this.g, K = this.keeper, F = this.floor!; if (this.snuff > 0) this.snuff -= dt; if (this.roof > 0) { this.roof -= dt; weather(g, "drip", dt * 2.2, this, this.depth); }
+    if (K && !K.dead && !K.gone) { const f = K.hp / K.max; if (this.called < 2 && f < (this.called ? 0.34 : 0.67)) { this.called++; chiefCall(g, K, (k, x, z) => { const a = g.spawn(k, x, z, { squad: K.squad, lvl: g.tier }); a.ai = { role: "engage", roleT: 0, goal: { x, z }, cd: 1, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x, z }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 2, mood: "", target: 0 }; K.squad?.members.push(a); return a; }); } }
+    if (Math.floor(g.time * 3) !== Math.floor((g.time - dt) * 3)) for (const p of g.players) { const n = this.owed.get(p.id) ?? 0; if (n > 0 && !p.pl!.pick && !g.story.dlg && p.pl!.combatT > 2) { this.owed.set(p.id, n - 1); g.story.offer(p); } } void F;
   }
   private unplug(q: Plug, how: string) { q.gone = 1; this.g.map.removeCollider(q.p); this.g.ev(how === "melt" ? "plugmelt" : "shatter", q.x, q.z, { p: 1, a: 0, s: "ice" }); this.g.ev("unplug", q.x, q.z, { q: this.g.map.props.indexOf(q.p) }); }
   strike(x: number, z: number, r: number) { for (const q of this.floor?.plugs ?? []) if (!q.gone && dist(x, z, q.x, q.z) < q.r + r * 0.5 + 0.4) { q.hp -= 1; this.g.ev("clang", q.x, q.z, { a: 0 }); if (q.hp <= 0) this.unplug(q, "break"); } }
@@ -111,11 +137,15 @@ export class Hollow {
     for (let i = 0; i < 3; i++) g.drop("coal", x, z); for (const q of g.livePlayers()) heal(g, q, big ? 25 : 0); g.ev("treasure", x, z);
   }
   usable(p: Actor, at: (id: string, kind: string, label: string, x: number, z: number, r: number, y?: number, bias?: number) => void) {
-    const F = this.floor!; if (this.go) return; F.doors.forEach((d, i) => { if (this.done) at("exit:" + i, "exit", `Go down: ${PRIZE[d.prize]}${d.twist ? `, doubled. ${TWIST[d.twist][0]}` : ""}`, d.x, d.z, 2.2, 1.8); }); const u = F.map.pois[0]!; at("climb", "climb", "Climb back up to daylight", u.x, u.z, 1.9, 1.8); F.boxes.forEach((b, i) => { if (!b.open) at("box:" + i, "box", "Open the strongbox", b.x, b.z, 1.7, 1); }); void p;
+    const F = this.floor!; if (this.go || p.pl!.combatT < 2) return; F.doors.forEach((d, i) => { if (this.done) at("exit:" + i, "exit", `Go down: ${PRIZE[d.prize]}${d.twist ? `, doubled. ${TWIST[d.twist][0]}` : ""}`, d.x, d.z, 2.2, 1.8); }); const u = F.map.pois[0]!; at("climb", "climb", "Climb back up to daylight", u.x, u.z, 1.9, 1.8); F.boxes.forEach((b, i) => { if (!b.open) at("box:" + i, "box", "Open the strongbox", b.x, b.z, 1.7, 1); }); void p;
   }
   open(i: number) { const b = this.floor?.boxes[i]; if (!b || b.open) return; b.open = true; this.pay(b.prize, b.x, b.z + 0.8, false, b.n); this.g.ev("box", b.x, b.z); }
-  hint() { const F = this.floor!; return this.done ? "The way down is open. Read the chalk and choose." : F.keeper ? "Something keeps this one. Put it to rest." : "Clear the far chamber. The way down is behind it."; }
+  hint() { const F = this.floor!; const n = Math.max(0, ...[...this.run.values()].map((l) => l.length)); return this.done ? n ? `The way down is open. So is the ladder: ${n === 1 ? "what the pit gave you is yours if you climb" : `climb, and one of the ${n} tempers is yours for good`}. Go deeper, and it might be a better one.` : "The way down is open. Read the chalk and choose." : F.keeper ? "Something keeps this one. Put it to rest." : "Clear the far chamber. The way down is behind it."; }
   target() { const F = this.floor!; return this.done ? F.doors[0]! : F.rooms.find((r) => r.kind === "last") ?? F.doors[0]!; }
 }
+export const HNODES: Record<string, Node> = {
+  hollow_ask: { l: (s) => [["none", `The crew's rope still goes down to the hearth at ${s.g.flags.deepcamp}, and it will bear you. The deepest anybody has been is ${s.g.flags.deepest}.`]], c: [
+    { t: "Down the rope.", big: true, do: (s) => s.hollow.enter(s.g.flags.deepcamp) }, { t: "From the top.", big: true, do: (s) => s.hollow.enter() }, { t: "Not today." }] },
+};
 const ORD = ["", "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"];
 void ({} as Usable); void makeBoss;

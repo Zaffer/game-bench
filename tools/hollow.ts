@@ -1,0 +1,15 @@
+// The bargain in the Hollow: what is lent, what is kept, and what the keepers do. bun tools/hollow.ts
+import { Game } from "../src/sim/game"; import { buildVale } from "../src/sim/map";
+let bad = 0; const ok = (n: string, c: boolean, s = "") => { console.log(c ? "ok  " : "BAD ", n, s); if (!c) bad++; };
+const make = (np: number) => { const g = new Game(buildVale(), 9); ["maren", "odd"].slice(0, np).forEach((h, i) => g.addPlayer(h, i)); g.story.begin(); Object.assign(g.flags, { begun: 1, joss: 1, met_marrow: 1, hollow_open: 1, ended: 1, i_scrip: 10 }); g.noSpawn = true; return g; };
+const run = (g: Game, s: number, pick = true) => { for (let i = 0; i < s * 60; i++) { for (const p of g.players) { p.hp = p.max; p.pl!.combatT = 9; if (pick && p.pl!.pick) g.story.ui(p, "pick", p.pl!.pick[0]!); } g.step(1 / 60); g.events.length = 0; } };
+const clear = (g: Game) => { for (const a of g.actors) if (a.ai && !a.pl && !a.npc && !a.dead) { a.dead = true; a.gone = true; } for (const q of g.squads) for (const m of q.members) m.dead = true; };
+for (const np of [1, 2]) {
+  const g = make(np), H = g.story.hollow, p = g.players[0]!; p.pl!.tempers = ["bareembers"]; H.enter(); run(g, 2); ok("in", g.mapId === "hollow" && H.depth === 1); const names = [H.floor!.name];
+  for (let d = 1; d < 4; d++) { clear(g); run(g, 3); H.deeper(0); run(g, 2); names.push(H.floor!.name); } ok("lent some", p.pl!.tempers.length > 2, p.pl!.tempers.join()); ok("a save keeps only what is owned", (g.story.save() as any).players[0].tempers.join() === "bareembers"); ok("names differ", new Set(names).size === names.length, names.join(", ")); const n = p.pl!.tempers.length;
+  const K = H.keeper!; ok("fourth floor is kept", !!K, K?.name); if (K) { const c0 = g.actors.length, coals = p.pl!.coals; p.x = K.x + 3; p.z = K.z; K.hp = K.max * 0.6; run(g, 1); ok("it does its trick", g.actors.length > c0 || H.snuff > 0 || H.roof > 0 || p.pl!.coals < coals, `${K.name}: +${g.actors.length - c0} snuff ${H.snuff.toFixed(0)} roof ${H.roof.toFixed(0)}`); }
+  clear(g); run(g, 3); H.leave(); run(g, 1, false); ok("up, and asked which one", g.mapId === "vale" && !!p.pl!.pick && p.pl!.pickWhy === "up" && p.pl!.tempers.length === 1, `${n} -> ${p.pl!.tempers.length}, of ${p.pl!.pick?.join()}`); run(g, 1); ok("kept one", p.pl!.tempers.length === 2);
+  g.story.say("hollow_ask", null, p); ok("the rope is offered", g.story.dlg?.node === "hollow_ask" && g.flags.deepcamp === 3); g.story.dlg = null; H.enter(3); run(g, 3); ok("down the rope", H.depth === 3 && H.floor!.camp, `${H.depth}`); ok("with something in hand", p.pl!.tempers.length > 2, `${p.pl!.tempers.length}`);
+  g.flags.i_scrip = (g.flags.i_scrip ?? 0) + 40; const s0 = g.flags.i_scrip; for (const q of g.players) { q.hp = 0; q.act = "down"; } g.story.wipe(); run(g, 1); ok("dead: nothing comes up", g.mapId === "vale" && p.pl!.tempers.length === 2 && g.flags.i_scrip < s0, `${p.pl!.tempers.length}, scrip ${s0} -> ${g.flags.i_scrip}`);
+}
+console.log(bad ? bad + " bad" : "all good");

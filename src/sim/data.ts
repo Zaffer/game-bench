@@ -99,6 +99,8 @@ export const FITS: Record<string, Fit> = {
   barb: { id: "barb", name: "Heron-beak barb", desc: "Thrusts and shots pass through.", price: 5 },
   leadcore: { id: "leadcore", name: "Lead core", desc: "Blows crack guard and ice a third faster.", price: 5 },
   wickwrap: { id: "wickwrap", name: "Wick wrapping", desc: "Striking a burning thing flares: extra harm around it.", price: 5 },
+  shoes: { id: "shoes", name: "Dancing shoes", desc: "Worn through at the toe, by somebody who enjoyed it. Slip a blow and everybody near you is quicker for a while.", price: 9, own: true },
+  belt: { id: "belt", name: "The belt", desc: "HOB, it says, and on the back, BEST ONE. A blow turned clean warms everybody near you.", price: 9, own: true },
   wolftooth: { id: "wolftooth", name: "Wolf-tooth rivets", desc: "A third more harm from behind.", price: 5 },
   thimble: { id: "thimble", name: "Widow's thimble", desc: "Every shatter returns 6 warmth.", price: 7 },
   magnet: { id: "magnet", name: "Lodestone", desc: "Heavy blows drag things in before they land.", price: 7 },

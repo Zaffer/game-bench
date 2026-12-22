@@ -140,3 +140,17 @@ What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 
 - [x] bugs: map one floor behind; "to the The"; a fitting you own; "Answer back" always first
 - [ ] bugs: Old Hunger's text if you never fed him; "Wave to her" steals the nest prompt; card table opens on "Get up"
 - Keep: villagers commenting on what you did, the Watch roster, the ride, two-player cards, the Long Night's shape, chalked doors, fish soup, joint consent.
+
+## Round 5
+### Phone (first minutes 8.5, movement 8, combat controls 7, readability 6.5, menus 7.5, feedback 8, comfort 6.5, overall 7.5)
+- [ ] P1 heal disappears near anything usable: Use gets its own place, or heal stays while hurt with foes near
+- [ ] P2 the cluster covers the fight: camera leads away from it, buttons fade over foes
+- [ ] P3 a tap finishing a line can choose an answer (600 ms): longer deaf time, fresh press
+- [ ] P4 five controls arrive at once after the Reeve: one at a time, with a name
+- [ ] P5 hint banners sit where foes arrive, linger through fights
+- [ ] P6 raid arrows confuse: one family, pinned to the edge, no quest arrow
+- [ ] P7 quest text unboxed over snow; working costs vanish on snow
+- [ ] P8 the shop buys on one tap, list shifts under the finger
+- [ ] P9 downed explained badly; hearth beside Tam not prompted
+- [ ] P10 top buttons small and tight; dog and ember next to Map
+- [ ] P11 lid lesson never starts (walked up with `walk`); 150 % words break pack, long dialogue, map; 140 % buttons overlap; Firedog price ignores the old trade; toasts overprint; strike held blocks guard; bubble tail while fishing; combat buttons while fishing

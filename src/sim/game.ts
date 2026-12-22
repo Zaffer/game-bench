@@ -1,5 +1,6 @@
 import { parry } from "./named";
 import { isPet } from "./pets";
+import { dancing } from "./dance";
 import { seated } from "./ferry"; import { soaking } from "./soak";
 import { Rng, angDiff, angOf, clamp, damp, dist, hyp, lerp, sat, segDist, wrap } from "../core/math";
 import { Actor, Cmd, Ev, Flags, Item, Proj, Squad, Team, Zone, noCmd } from "./types";
@@ -9,7 +10,7 @@ import { EAtk, FITS, HEROES, KINDS, Kind } from "./data";
 import { stepPlayer, makePlayer, playerHurt, recalc, mod, heal } from "./player";
 import { stepAI, stepSquads, onHurtAI } from "./ai";
 import { Story } from "./story";
-import type { Bout } from "./night";
+import type { Bout } from "./ring";
 
 export interface Hurt { dmg: number; poise?: number; kb?: number; dx: number; dz: number; by?: Actor | null; el?: "iron" | "fire" | "frost" | "blunt" | "steam"; stop?: number; unblock?: boolean; heavy?: boolean; chill?: number; burn?: number; proj?: Proj; mv?: string; back?: boolean; soft?: boolean }
 
@@ -52,9 +53,9 @@ export class Game {
   step(dt: number) {
     if (this.paused) return; if (this.slowT > 0) { this.slowT -= dt; dt *= this.slow; } this.time += dt; if (!this.flags.stopclock) this.clock = (this.clock + (dt * 24) / this.dayLen) % 24;
     this.regrid(); this.heat.step(dt, this.story.eye ? [this.story.eye] : this.players.length ? this.players : [this.map.start]);
-    const hush = !!this.story.dlg && !this.duel, cold = (a: Actor) => hush && !a.npc && (a.team === Team.Cold || a.team === Team.Soot) && a.kind !== "mother" && !(a.squad?.id === "pack" && a.inv > 1); for (const p of this.players) if (!this.client || p.id === this.me) { if (!seated(this, p, dt) && !soaking(this, p, dt)) stepPlayer(this, p, dt); } for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]!; if ((q.t -= dt) <= 0) { this.late.splice(i, 1); if (!q.v.gone) playerHurt(this, q.v, q.h); } }
+    const hush = !!this.story.dlg && !this.duel, cold = (a: Actor) => hush && !a.npc && (a.team === Team.Cold || a.team === Team.Soot) && a.kind !== "mother" && !(a.squad?.id === "pack" && a.inv > 1); for (const p of this.players) if (!this.client || p.id === this.me) { if (!dancing(this, p, dt) && !seated(this, p, dt) && !soaking(this, p, dt)) stepPlayer(this, p, dt); } for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]!; if ((q.t -= dt) <= 0) { this.late.splice(i, 1); if (!q.v.gone) playerHurt(this, q.v, q.h); } }
     if (!this.client && !hush) stepSquads(this, dt);
-    for (const a of this.actors) { if (a.pl) continue; if (this.client || cold(a) || (isPet(a.kind) && (seated(this, a, dt) || soaking(this, a, dt)))) continue; this.stepActor(a, dt); }
+    for (const a of this.actors) { if (a.pl) continue; if (!this.client && this.story.ball.on && dancing(this, a, dt)) continue; if (this.client || cold(a) || (isPet(a.kind) && (seated(this, a, dt) || soaking(this, a, dt)))) continue; this.stepActor(a, dt); }
     if (!this.client) this.separate(); if (!hush) { this.stepProjs(dt); this.stepZones(dt); } this.stepItems(dt); this.story.step(dt);
     for (let i = this.actors.length - 1; i >= 0; i--) { const a = this.actors[i]!; if (a.gone) { this.actors.splice(i, 1); this.byId.delete(a.id); } }
     if (!this.client) this.wipe(dt);
@@ -75,7 +76,7 @@ export class Game {
     stepAI(this, a, dt); this.drift(a, dt);
   }
   /** Black ice: the year the ground keeps its shine. */
-  slick(x: number, z: number) { return this.story.winter.has("ice") && this.heat.snow[this.heat.idx(x, z)]! > 0.35; }
+  slick(x: number, z: number) { if (this.duel?.rule === "ice") return true; return this.story.winter.has("ice") && this.heat.snow[this.heat.idx(x, z)]! > 0.35; }
   /** Integrates velocity plus knockback, resolves collision, ice and water. */
   drift(a: Actor, dt: number) {
     const k = Math.exp((this.slick(a.x, a.z) && !a.boss ? (a.pl ? -5 : -2.4) : -7) * dt); a.kx *= k; a.kz *= k; const ox = a.x, oz = a.z; a.x += (a.vx + a.kx) * dt; a.z += (a.vz + a.kz) * dt; const fly = a.alt > 0.5; if (!fly && !a.boss) { const m = hyp(a.x - ox, a.z - oz); if (m > 0.004) { const up = (this.map.height(a.x, a.z) - this.map.height(ox, oz)) / m; if (up > 0.85) { const q = Math.max(0.45, 1.3 - up * 0.45); a.x = ox + (a.x - ox) * q; a.z = oz + (a.z - oz) * q; } } }

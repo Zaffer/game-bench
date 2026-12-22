@@ -44,3 +44,8 @@
 ### min ~390
 - Round 4 couch (7.5) and solo (8.3) lists answered. New: `src/sim/gifts.ts` (bench = seats 4,5 of soak.ts, act `perch`; swing, bunting, oven), reunion scene, Mags' lid lesson (`startDuel("lesson")`), duet, song kept in `flags.song`, `S.put(..., tilt)`, arrow uses `findPath` (`tools/arrow.ts`), `tools/cart.ts`.
 - Next: "The last round" (Corrie Sedge, `src/sim/round.ts`), the after-the-ending judge's list, then another blind round.
+
+### min ~430
+- The ones who remember (`src/sim/named.ts`, `tools/named.ts`): seven named dead with a trick, a nameplate and an epitaph each. Looks 5000+index.
+- Endgame overhaul: `src/sim/board.ts` (sixteen jobs, flags `gift_*`, `tools/board.ts`), numbered Long Nights with twists and chiefs (`night.ts`, `tools/night.ts`), bout ladder (`ring.ts`), the Hollow lends its tempers and has a rope (`hollow.ts`, `tools/hollow.ts`).
+- The midsummer dance (`src/sim/dance.ts`, `src/ui/dance.ts`, `src/band.ts`, `tools/dance.ts`, `tools/band.ts out.wav`): capstone of the board. `Ball.on` holds it; `dancing()` places everybody; the band is synthesised from `band` events sent 0.24 s early.

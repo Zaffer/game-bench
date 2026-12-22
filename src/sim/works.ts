@@ -35,7 +35,7 @@ export class Works {
   begin() { SPOTS.forEach((_, i) => { this.zone[i] = 0; this.lit[i] = this.spent[i] = 0; this.start(i); }); }
   end() { SPOTS.forEach((_, i) => { this.stop(i); this.lit[i] = 0; }); }
   wave() { this.spent.fill(0); }
-  private wear(i: number, n: number) { const g = this.g, k = "kh" + i, was = HP(g, i); g.flags[k] = Math.max(0, was - n); if (was > 0 && was - n <= 0) { const s = SPOTS[i]!; g.ev("collapse", s.x, s.z, { p: K(g, i) }); this.stop(i); this.st.toast(`The ${WORKS[K(g, i)]!.name} on ${LANE[s.lane]} has gone.`); } }
+  private wear(i: number, n: number) { const g = this.g, k = "kh" + i, was = HP(g, i); if (g.flags.gift_timber) n *= 0.5; g.flags[k] = Math.max(0, was - n); if (was > 0 && was - n <= 0) { const s = SPOTS[i]!; g.ev("collapse", s.x, s.z, { p: K(g, i) }); this.stop(i); this.st.toast(`The ${WORKS[K(g, i)]!.name} on ${LANE[s.lane]} has gone.`); } }
   /** Someone lay down and slept by a stove. */
   rested(a: Actor) { SPOTS.forEach((s, i) => { if (K(this.g, i) === 3 && dist(a.x, a.z, s.x, s.z) < 3.4) this.wear(i, 9); }); }
   step(dt: number, foes: Actor[]) {

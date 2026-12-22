@@ -203,6 +203,7 @@ export function buildVale(seed = 7): GameMap {
     const rd = roadD(x, z) + (vnoise(x / 2.5, z / 2.5, 13) - 0.5) * 0.8;
     const grade = smooth(5.5, 0.6, rd); h = lerp(h, Math.max(b, mk > 0.3 || ld < 1.15 ? 0.5 : -9), grade);
     h += (fbm(x / 3.2, z / 3.2, 21, 2) - 0.5) * 0.22 * (1 - grade * 0.7);
+    { const q = hyp(x - 133.6, (z - 161.4) * 0.92); if (q < 8) h = lerp(h, 1.92, smooth(7.6, 5, q)); }   // the ground Mags fights on
     if (h > -0.3 && h < 0.12) h = h > -0.05 ? 0.14 : -0.3;           // no ambiguous shoreline
     m.hgt[i] = h;
     const s = i * 4, forest = smooth(0.42, 0.6, fbm(x / 22, z / 22, 91, 3));
@@ -231,7 +232,7 @@ export function buildVale(seed = 7): GameMap {
   house("belltower", 58, 216, D, 1.9, 1.9, "bell"); house("watchtower", 220, 40, D, 1.6, 1.6, "watch");
   const fence = (ax: number, az: number, bx: number, bz: number, t = "fence") => { const L = hyp(bx - ax, bz - az), k = Math.max(1, Math.round(L / 1.6)), r = Math.atan2(-(bz - az), bx - ax); for (let i = 0; i < k; i++) { const u = (i + 0.5) / k; m.add({ t, x: lerp(ax, bx, u), z: lerp(az, bz, u), r, bx: L / k / 2, bz: 0.14, low: true }); } };
   fence(104, 150, 113, 159); fence(143, 159, 152, 150); fence(100, 136, 107, 128, "palisade"); fence(149, 128, 156, 135, "palisade");
-  for (const [x, z, t] of [[124, 146, "cart"], [133, 146.5, "barrels"], [120, 138.5, "barrels"], [136, 137, "woodpile"], [111, 137, "woodpile"], [131, 151, "well"], [124, 166, "sign"], [146, 135, "anvil"], [126, 234, "cart"], [130, 238, "crates"], [54, 113, "cart"], [42, 114, "crates"], [40, 105, "crates"], [48, 108, "orepile"], [38, 116, "orepile"], [43, 101, "orepile"], [202, 207, "woodpile"], [196, 206, "sled"], [126, 110, "rowboat"], [117, 104, "rowboat"], [137, 106, "rowboat"], [210, 48, "crates"]] as [number, number, string][]) m.add({ t, x, z, r: R.range(0, 6.28), cr: t === "sign" ? 0.2 : t === "orepile" ? 1.1 : 0.65, low: true });
+  for (const [x, z, t] of [[138.4, 149.2, "cart"], [133, 146.5, "barrels"], [120, 138.5, "barrels"], [136, 137, "woodpile"], [111, 137, "woodpile"], [131, 151, "well"], [124, 166, "sign"], [146, 135, "anvil"], [126, 234, "cart"], [130, 238, "crates"], [54, 113, "cart"], [42, 114, "crates"], [40, 105, "crates"], [48, 108, "orepile"], [38, 116, "orepile"], [43, 101, "orepile"], [202, 207, "woodpile"], [196, 206, "sled"], [126, 110, "rowboat"], [117, 104, "rowboat"], [137, 106, "rowboat"], [210, 48, "crates"]] as [number, number, string][]) m.add({ t, x, z, r: R.range(0, 6.28), cr: t === "sign" ? 0.2 : t === "orepile" ? 1.1 : 0.65, low: true });
   for (const [x, z] of [[122, 135], [134, 135], [121, 147], [135, 148], [128, 160], [128, 118], [60, 120], [200, 119], [212, 119]] as [number, number][]) m.add({ t: "lamppost", x, z, cr: 0.18, low: true });
   for (const s of STOOLS) m.add({ t: "stool", x: s.x, z: s.z, r: angOf(s.hx - s.x, s.hz - s.z), low: true, y: Math.max(0, m.bed(s.x, s.z)) } as never);
   // Things you can steer by.
@@ -254,7 +255,7 @@ export function buildVale(seed = 7): GameMap {
     if (ell(x, z, 155.5, 145, 6.4, 4.8) < 1.7 || inTown(x, z) || od < 24 || qd < 16 || pd < 9 || hyp(x - 38, z - 42) < 11 || hyp(x - 216, z - 45) < 8 || hyp(x - 128, z - 52) < 10 || hyp(x - 126, z - 232) < 7) continue;
     let den = smooth(0.46, 0.62, fbm(x / 22, z / 22, 91, 3)) * 0.8 + 0.03; if (pd < 42) den = Math.max(den, 0.75); if (md < 1) den *= 0.12; if (ell(x, z, MERE.x, MERE.z, MERE.rx, MERE.rz) < 1.22) den *= 0.15;
     if (R.next() > den || !clearOf(x, z, 1.15)) continue;
-    const dead = md < 1.1 ? 0.9 : 0.1, tr = { t: R.chance(dead) ? "deadtree" : R.chance(0.82) ? "pine" : "birch", x, z, r: R.range(0, 6.28), s: R.range(0.75, 1.35), cr: 0.34 }; if (hyp(x - DEN.x, z - DEN.z) > 12.5) m.add(tr);
+    const dead = md < 1.1 ? 0.9 : 0.1, tr = { t: R.chance(dead) ? "deadtree" : R.chance(0.82) ? "pine" : "birch", x, z, r: R.range(0, 6.28), s: R.range(0.75, 1.35), cr: 0.34 }; if (hyp(x - DEN.x, z - DEN.z) > 12.5 && hyp(x - 133.6, (z - 165) * 0.9) > 5.4) m.add(tr);
   }
   for (let k = 0; k < 1750; k++) {
     const x = R.range(4, S - 4), z = R.range(4, S - 4), h = m.bed(x, z); if (h < 0.2 || roadD(x, z) < 0.9 || inTown(x, z) || ell(x, z, 155.5, 145, 6.4, 4.8) < 1.15 || !clearOf(x, z, 0.7)) continue;
