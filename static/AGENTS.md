@@ -48,6 +48,8 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 
 - **Warmth is health and coals are everything else.** Coals are ammunition, medicine and light. Striking wakes them back up, so fight to refill.
 - Watch `foes[].state`. When it says `about to strike`, `landsInMs` is how long you have. Dash **through** the blow, or raise `guard` so that it is up when the blow lands: `act({ hold: ['guard'], aimAt: id, ms: landsInMs + 150 })`. Raising it in the last 200 ms turns the blow back completely. A `tap` is too short to block with. `striking` means it is landing now. `cannotBeBlocked` means dash.
+- If something takes hold of you, `look().prompt` reads "Shake it off": `mash: ['dash']`. A plain pink mark can be turned with the lid; a red one with stripes is the kind that `cannotBeBlocked`.
+- When the fire offers you a permanent change, `next()` puts it off. It will still be there at the next lit hearth.
 - Three light blows end in a big one. `hazards[].landsInMs` is the same for marks on the ground: be outside `radius` by then. When a foe is `cracked open` or `frozen`, a `heavy` blow shatters it.
 - Cold things hunt by heat. A thrown coal burns them, or baits them away. Some of the frozen dead only want to be warm: throw one a coal, wait, and it lies down in peace.
 - Light every hearth you pass (stand by it, `use`, costs one coal). It heals you, saves the game, and lets you choose a permanent change.
@@ -55,6 +57,7 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 - After the great fire in Hob you will have three people to find, in any order: in the Glass Orchard (east), the Deep Seam (west) and the Drowned Bell (south-west). Hear all three out, go back to Isolde Marrow in Hob, then decide. Read what people say: there is more than one way to finish most fights, and gentler ways are usually shown as a bar or a line of talk.
 - Carrying the thing from the hearth, you cannot fight, and `strike` hums instead. Out on the ice, let the shape under the ice come close and then hum, or put it down (`use`) and stand well back. When she comes up she sings a line, low and high; `look().boss.tune` holds the notes as a person sees them, `strike` for low and `heavy` for high. Wait for "your note", then press them in order, one tap at a time. Three lines and she knows you; `look().boss.listening` shows how it is going. You cannot reach the stones in the middle until it is full.
 - On ice, the black patches are open water. Walking stops at the edge; dashing or being knocked does not. Standing still near a fire or a coal melts what you stand on.
+- `others[]` called "a neighbour" are Hob going about its day. They say things as you pass; there is nothing to press.
 - Hob itself is safe. You can rest, trade with Una, eat with Bettany, and play cards there.
 - Low mounds in deep snow may be the frozen dead, lying still. Heat and running feet wake them. A thrown coal wakes them from a distance; walking slowly round them does not.
 - In the Black Pines (south-east) an old wolf watches before he decides. Three gifts of meat on the flat stone in his clearing settle it without a blow. If it comes to a fight he goes under the snow: he cannot dig where the ground is thawed, so throw coals at your own feet. When he sits down, you are asked what to do.
