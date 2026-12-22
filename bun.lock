@@ -9,6 +9,12 @@
         "trystero": "^0.27.0",
       },
       "devDependencies": {
+        "@fontsource/jacquard-12": "^5.3.1",
+        "@fontsource/jacquard-24": "^5.3.1",
+        "@fontsource/jersey-10": "^5.3.1",
+        "@fontsource/jersey-15": "^5.3.1",
+        "@fontsource/jersey-20": "^5.3.1",
+        "@fontsource/pixelify-sans": "^5.3.1",
         "@types/bun": "^1.5.0",
         "@types/three": "^0.188.0",
         "playwright": "^1.66.1",
@@ -18,6 +24,18 @@
   },
   "packages": {
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
+
+    "@fontsource/jacquard-12": ["@fontsource/jacquard-12@5.3.1", "", {}, "sha512-F4hlGVg2EjxscOjAkdlbTRpS9u6WocFzoSoUTxjv8grEoOehmpagoXlXs3saPVT1HF5U/Yz47BaXb0NMcE7B6A=="],
+
+    "@fontsource/jacquard-24": ["@fontsource/jacquard-24@5.3.1", "", {}, "sha512-hXSn00wV8t1VZhkXlNKu8hnDNIn2q4XWVy2YTAI4iXbWnmzImXV+LHW3ZYSXVT4D64dl4vXldBT1SWKxNGRqWA=="],
+
+    "@fontsource/jersey-10": ["@fontsource/jersey-10@5.3.1", "", {}, "sha512-tJhUYIMt3QXXpifrnu30Vd3INe4Pp6ReY8oNITJeNDXlyyN+BXGclkRDnvBHpfaMonF1LDol3uWXaNuYxii2Uw=="],
+
+    "@fontsource/jersey-15": ["@fontsource/jersey-15@5.3.1", "", {}, "sha512-uzPNz0PiLJb1YoyfC6rszDonu+WqzZtQoKCuwa4O9ELb4zfP65EhbmtZjQN81mHkIxbOc0T0qYJKPn0Oy6Sqow=="],
+
+    "@fontsource/jersey-20": ["@fontsource/jersey-20@5.3.1", "", {}, "sha512-/HOwWbW2O4geMgA/2Obq1Dvzqay74HGf7Do1GOsZsQLD/ZJGFeS/2bhPEBYU0yIPSASNmPDya49AtEECzMDwng=="],
+
+    "@fontsource/pixelify-sans": ["@fontsource/pixelify-sans@5.3.1", "", {}, "sha512-K0LXKpITSpGAGUhmIDyfyKG0ooPwqeunFn871emxD98YwWGIPWBMmfPwjObnbShxSQeq56BNvYP/ZGgUXPWtKA=="],
 
     "@noble/secp256k1": ["@noble/secp256k1@3.3.0", "", {}, "sha512-CK4x4wbZ69I1EoRMb4gtKlRXUwcRliCyuXfdwv93zcj8a9Ghn0JO+Ro8DB8GF+b4wh8wQE7rD6/BMqSxg15VWQ=="],
 

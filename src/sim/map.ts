@@ -199,7 +199,9 @@ export function buildVale(seed = 7): GameMap {
     m.splat[s + 2] = sat(mk * 0.8 + smooth(1.2, 1.02, ld) * 0.4) * 255;
     m.splat[s + 3] = sat((0.35 + forest * 0.6) * smooth(0, 1.6, rd) * (h > 0.1 ? 1 : 0)) * 255;
   }
-  m.finish();
+  // The southern rim stands between the camera and the road, so it climbs gently and is closed by a snowbank instead of a cliff.
+  for (let xi = 0; xi < n; xi++) for (let zi = Math.round(214 * HRES); zi < n; zi++) { const i = zi * n + xi, k = smooth(214, 232, zi / HRES), cap = m.hgt[i - n]! + lerp(3, 0.62, k) / HRES; if (m.hgt[i]! > cap) m.hgt[i] = cap; }
+  m.finish(); for (let xi = 0; xi < n; xi++) for (let zi = Math.round(240 * HRES); zi < n; zi++) if (zi / HRES > 245 + (vnoise(xi / 9, 3.3, 5) - 0.5) * 3) m.block[zi * n + xi] = 1;
 
   /* ---- structures ---- */
   const D = Math.PI / 4;

@@ -59,7 +59,7 @@ export class Story {
     const g = this.g; if (this.dlg) { this.dlg.t += dt; const n = g.get(this.dlg.npc); void n; } for (const p of g.players) p.pl!.busy = !!this.dlg || !!this.card || (this.shop?.by === p.id) || (this.cards?.by === p.id) || !!p.pl!.pick;
     this.useT -= dt; if (this.useT <= 0) { this.useT = 0.1; for (const p of g.players) p.pl!.use = p.act === "down" || p.pl!.busy ? null : this.usable(p); }
     if (this.egg) { const h = this.egg.held ? g.get(this.egg.held) : null; if (h) { this.egg.x = h.x; this.egg.z = h.z; this.egg.y = 1; if (Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4)) g.heat.add(h.x, h.z, 2.2, 0.16); h.hp = Math.min(h.max, h.hp + 2 * dt); } else { this.egg.held = 0; this.egg.y = Math.max(0, this.egg.y - 3 * dt); if (Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4)) g.heat.add(this.egg.x, this.egg.z, 2.6, 0.2); } }
-    if (g.client) return; this.hooks.step?.(dt);
+    if (g.client) return; this.hooks.step?.(dt); if (this.queue.length && !this.dlg && !this.bossOn && !this.siege && !this.egg && g.livePlayers().length && g.livePlayers().every((p) => p.pl!.combatT > 2.5)) this.say(this.queue.shift()!, null);
     for (const q of this.plots) if (q.stage > 0 && q.stage < 4) { q.t += dt * (q.wet > 0 ? 2 : 1); q.wet = Math.max(0, q.wet - dt); if (q.t > 75) { q.t = 0; q.stage++; g.ev("grow", q.x, q.z); } }
     for (const b of this.braziers) if (b.lit && Math.floor(g.time * 5) !== Math.floor((g.time - dt) * 5)) g.heat.add(b.x, b.z, 2.4, 0.09);
     if (g.mapId === "vale") this.places(dt); this.banter(dt); if (this.siege) this.stepSiege(dt); if (g.duel?.on) this.stepDuel(dt); this.eggWatch(dt);
@@ -92,8 +92,8 @@ export class Story {
   }
 
   /* ---- kills, rests, rewards ---- */
-  onKill(v: Actor, by: Actor | null, how: string) { if (v.boss) { this.bossEnd(v, "killed"); return; } if (v.kind === "alpha") { this.g.flags.alpha_done = 1; this.toast("Old Hunger is dead. The woods sound smaller."); } if (v.kind === "hollow" && !this.F("joss")) { this.g.flags.joss = 1; this.say("joss", null); } if (this.siege) this.siege.left--; if (how === "drown") this.toast2("drown", "The ice took it. Heavy things don't come back up."); void by; if (v.id === this.duelFoe?.id) this.duelFoe = null; }
-  onRest(a: Actor) { const g = this.g; g.flags.rested = (g.flags.rested ?? 0) + 1; this.give("keepsake", 1); if (this.siege) this.siege.left--; g.ev("rested", a.x, a.z, { id: a.id }); for (const p of g.livePlayers()) if (dist(p.x, p.z, a.x, a.z) < 14) { heal(g, p, 12); p.pl!.stir += 1; } if (!this.F("joss")) { g.flags.joss = 1; this.say("joss", null); } if (g.flags.rested === 3) this.toast("Three laid to rest. Someone in Hob keeps a list."); if (a.squad) a.squad.members = a.squad.members.filter((m) => m !== a); }
+  onKill(v: Actor, by: Actor | null, how: string) { if (v.boss) { this.bossEnd(v, "killed"); return; } if (v.kind === "alpha") { this.g.flags.alpha_done = 1; this.toast("Old Hunger is dead. The woods sound smaller."); } if (v.kind === "hollow" && !this.F("joss")) { this.g.flags.joss = 1; this.later("joss"); } if (this.siege) this.siege.left--; if (how === "drown") this.toast2("drown", "The ice took it. Heavy things don't come back up."); void by; if (v.id === this.duelFoe?.id) this.duelFoe = null; }
+  onRest(a: Actor) { const g = this.g; g.flags.rested = (g.flags.rested ?? 0) + 1; this.give("keepsake", 1); if (this.siege) this.siege.left--; g.ev("rested", a.x, a.z, { id: a.id }); for (const p of g.livePlayers()) if (dist(p.x, p.z, a.x, a.z) < 14) { heal(g, p, 12); p.pl!.stir += 1; } if (!this.F("joss")) { g.flags.joss = 1; this.later("joss"); } if (g.flags.rested === 3) this.toast("Three laid to rest. Someone in Hob keeps a list."); if (a.squad) a.squad.members = a.squad.members.filter((m) => m !== a); }
   onClear(id: string) { this.g.ev("cleared", 0, 0, { s: id }); }
   private toast2(k: string, s: string) { if (this.firstDrop.has(k)) return; this.firstDrop.add(k); this.toast(s); }
   pickup(p: Actor, it: Item) {
@@ -138,6 +138,9 @@ export class Story {
 
   /* ---- talk ---- */
   talkingTo(a: Actor) { return this.dlg?.npc === a.id; }
+  private queue: string[] = [];
+  /** Said once the fighting is over. */
+  later(node: string) { this.queue.push(node); }
   say(node: string, n: Actor | null, p?: Actor) { const by = p ?? this.g.players[0]; this.dlg = { node, i: 0, npc: n?.id ?? 0, by: by?.id ?? 0, votes: {}, choices: [], t: 0 }; this.enter(node); this.g.ev("talk", n?.x ?? 0, n?.z ?? 0, { s: node }); }
   node(): Node | null { return this.dlg ? NODES[this.dlg.node] ?? null : null; }
   private enter(id: string) { const n = NODES[id]!, d = this.dlg!; d.node = id; d.i = 0; d.votes = {}; d.choices = []; d.t = 0; n.do?.(this); if (!n.l.length) this.reveal(); }

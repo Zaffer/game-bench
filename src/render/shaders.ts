@@ -180,7 +180,7 @@ void main(){
   vec3 amb=mix(uGnd,uSky,N.y*.5+.5); vec3 L=amb+uSunC*s; vec3 P=vec3(0.);
   for(int i=0;i<uLN;i++){ vec3 v=uL[i].xyz-w; float r=uL[i].w; float l=length(v*vec3(1.,.8,1.)); if(l>r) continue; float a=1.-l/r; a*=a; float nl=clamp(dot(N,v/max(length(v),.01))*.7+.42,0.,1.); P+=uLC[i].rgb*(a*nl*(1.+a*1.6)); }
   float pl=max(P.r,max(P.g,P.b)); if(pl>.001){ float qn=6.; float ql=floor(sqrt(pl)*qn+by*.8)/qn; P*=ql*ql/pl; } L+=P;
-  vec3 c=alb*L; c+=alb*hi*.35*(L+.2); c=mix(c,c*vec3(.2,.18,.28),ln*.82*(1.-A.a)); c=mix(c,alb*2.1+vec3(.12,.06,.0)*A.a,A.a);
+  vec3 c=alb*L; c+=alb*hi*.35*(L+.2); c=mix(c,min(c*vec3(.2,.18,.28),vec3(.075,.055,.11)),ln*.88*(1.-A.a)); c=mix(c,alb*2.1+vec3(.12,.06,.0)*A.a,A.a);
   float fog=uFogK*smoothstep(0.,1.,length((w.xz-uFocus.xz)*vec2(.8,1.))/uFocus.w-.35); c=mix(c,uFog,clamp(fog,0.,.85));
   o=vec4(c,1.); vec3 br=max(c-.75,0.)*.9+c*A.a*.35; ob=vec4(br,1.);
 }`;
