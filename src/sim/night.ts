@@ -69,7 +69,7 @@ export class Night {
   }
   end(won: boolean) {
     const g = this.g, S = this.on, st = this.st; if (!S) return; this.on = null; g.flags.stopclock = 0; g.flags.nightbest = Math.max(g.flags.nightbest ?? 0, won ? 6 : S.wave - 1); for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
-    if (won) { g.clock = 6; g.flags.nights = (g.flags.nights ?? 0) + 1; st.give("bogiron", 2 + Math.min(4, g.flags.nights)); st.give("scrip", 8 + g.flags.nights * 2); st.giveFit(g.rng.pick(Object.keys(FITS))); st.toast(g.flags.nights === 1 ? "Dawn. Every door in Hob opens at once." : `Dawn. That is ${g.flags.nights} Long Nights. The next will be longer.`); for (const p of g.players) st.offer(p); }
+    if (won) { g.clock = 6; g.flags.nights = (g.flags.nights ?? 0) + 1; st.give("bogiron", 2 + Math.min(4, g.flags.nights)); st.give("scrip", 8 + g.flags.nights * 2); st.giveFit(g.rng.pick(Object.keys(FITS).filter((k) => !FITS[k]!.own))); st.toast(g.flags.nights === 1 ? "Dawn. Every door in Hob opens at once." : `Dawn. That is ${g.flags.nights} Long Nights. The next will be longer.`); for (const p of g.players) st.offer(p); }
     else { const n = Math.max(0, S.wave - 1); if (n) st.give("scrip", n); st.toast(`The fire guttered. Somebody got to it with a shovel before it died. You held ${n} ${n === 1 ? "wave" : "waves"} of six${n ? `, and Hob found you ${n} scrip` : ""}.`); }
     g.ev("siegeend", HX, HZ, { p: won ? 1 : 0 }); g.ev("save", 0, 0);
   }

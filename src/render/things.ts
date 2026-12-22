@@ -1,6 +1,7 @@
 import { Kit, shade } from "./kit";
 import { TAU } from "../core/math";
 import { PROPS } from "./props";
+import { FISH } from "../sim/fish";
 
 const WOOD = 0x6b4a32, WOODD = 0x4a3325, WOODL = 0x8a6444, STONE = 0x6d6a72, STONED = 0x4d4a54, IRON = 0x4a4e58, IRONL = 0x7d838f, BRASS = 0xc99a4a, EMBER = 0xff8a2c, HOT = 0xffc35a, ICE = 0xbfe4ee;
 type B = (k: Kit) => void;
@@ -36,8 +37,21 @@ const T: Record<string, B[]> = {
   ladder: [sn((k) => { for (const x of [-0.3, 0.3]) k.limb([x, 0, 0.35], [x, 3.1, -0.45], 0.06, 0.06, WOODL, 4); for (let i = 0; i < 8; i++) k.g(0, 0.3 + i * 0.36, 0.27 - i * 0.093, 0, 0, 0, () => k.box(0.66, 0.06, 0.08, WOOD)); k.set({ glow: 0.55 }); k.g(0, 0.02, 0.1, 0, 0, 0, () => k.cyl(0.8, 0.8, 0.02, 0x8fb4d8, { seg: 10, flat: true, top: 0x9fc4e8 })); k.set({ glow: 0 }); })],
   lantern: [sn((k) => { k.limb([0, 0, 0], [0, 0.75, 0], 0.03, 0.025, WOODD, 4); k.g(0, 0.72, 0, 0, 0, 0, () => { k.set({ glow: 0.95 }); k.box(0.17, 0.2, 0.17, 0xffc46a); k.set({ glow: 0 }); k.cyl(0.15, 0.02, 0.1, 0xb8463c, { seg: 4, y: 0.2 }); }); })],
   hatchling: [sn((k) => { k.ball(0.17, 0x7ea2b0, { y: 0.14, seg: 8, sz: 1.6, sy: 0.75, under: 0xf0c8a8 }); k.g(0, 0.2, 0.28, 0, 0, 0, () => { k.ball(0.17, 0x7ea2b0, { seg: 8, sy: 0.72, sx: 1.2, under: 0xf0c8a8 }); k.set({ glow: 0.4 }); for (const s of [-1, 1]) k.g(s * 0.12, 0.07, 0.09, 0, 0, 0, () => k.ball(0.055, 0x1a1016, { seg: 5 })); k.set({ glow: 0.85 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.limb([s * 0.17, 0.03, -0.05], [s * 0.36, 0.16 - i * 0.1, -0.12 - i * 0.04], 0.03, 0.02, 0xff7a4a, 4); k.set({ glow: 0 }); }); k.limb([0, 0.13, -0.24], [0.08, 0.08, -0.6], 0.09, 0.015, 0x7ea2b0, 5); for (const s of [-1, 1]) for (const z of [-0.13, 0.14]) k.g(s * 0.17, 0.05, z, 0, 0, 0, () => k.ball(0.055, 0x5d8290, { seg: 5 })); })],
+  stool: [sn((k) => { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.4; k.limb([Math.sin(a) * 0.24, 0, Math.cos(a) * 0.24], [Math.sin(a) * 0.13, 0.32, Math.cos(a) * 0.13], 0.035, 0.035, WOODD, 4); } k.cyl(0.24, 0.24, 0.07, WOODL, { y: 0.31, seg: 8, top: 0x9a7350 }); k.g(0.62, 0, -0.1, 0, 0, 0, () => { k.cyl(0.17, 0.2, 0.3, IRONL, { seg: 8, open: true }); k.cyl(0.16, 0.16, 0.02, 0x2b4a58, { seg: 8, y: 0.2 }); }); k.g(-0.55, 0, 0.1, 0, 0, 0, () => { k.limb([0, 0, 0], [0, 0.9, 0], 0.04, 0.035, WOODD, 4); k.g(0, 0.86, 0.05, 0, 0, 0, () => { k.box(0.1, 0.05, 0.22, WOOD); k.set({ glow: 0.95 }); k.g(0, -0.24, 0.09, 0, 0, 0, () => k.box(0.12, 0.15, 0.12, 0xffc46a)); k.set({ glow: 0 }); }); }); }, 0.5)],
+  rod: [sn((k) => { k.limb([0, -0.08, -0.22], [0, 0.42, 0.62], 0.032, 0.022, 0xb08a54, 4); k.limb([0, 0.42, 0.62], [0, 0.78, 1.25], 0.022, 0.012, 0xd8b678, 4); k.g(0, 0.0, -0.06, 0, 0, 0, () => k.cyl(0.06, 0.06, 0.09, 0x6b4a32, { seg: 6 })); })],
+  rodbent: [sn((k) => { k.limb([0, -0.08, -0.22], [0, 0.42, 0.52], 0.032, 0.024, 0xb08a54, 4); k.limb([0, 0.42, 0.52], [0, 0.58, 0.88], 0.024, 0.018, 0xc8a064, 4); k.limb([0, 0.58, 0.88], [0, 0.48, 1.18], 0.018, 0.012, 0xd8b678, 4); k.g(0, 0.0, -0.06, 0, 0, 0, () => k.cyl(0.06, 0.06, 0.09, 0x6b4a32, { seg: 6 })); })],
+  bob: [sn((k) => { k.ball(0.085, 0xd8402c, { y: 0.06, seg: 7, under: 0xf6ecd8 }); k.g(0, 0.12, 0, 0, 0, 0, () => k.cyl(0.018, 0.012, 0.13, 0xf6ecd8, { seg: 4 })); })],
   target: [sn((k) => { rib(k, WOOD, 3, 0.2, 0.9); k.g(0, 0.7, 0.1, Math.PI / 2, 0, 0, () => k.cyl(0.34, 0.34, 0.08, 0xe6d8b8, { seg: 10 })); })],
   icespike: [sn((k) => { for (let i = 0; i < 5; i++) k.g(k.rng.range(-0.3, 0.3), 0, k.rng.range(-0.3, 0.3), k.rng.range(-0.25, 0.25), 0, k.rng.range(-0.25, 0.25), () => k.cyl(0.15, 0.01, k.rng.range(0.5, 1.1), i % 2 ? ICE : 0x8cc4d6, { seg: 5 })); })],
 };
+/** One body plan, stretched and painted. Lies along x. */
+const fishy = (c: number, b: number, fat: number, eely = false): B => (k) => {
+  const L = 0.5; for (let i = 0; i < 6; i++) { const u = i / 5, w = (eely ? 0.6 + 0.25 * Math.sin(u * 3) : Math.sin(0.35 + u * 2.35)) * 0.15 * fat; k.g(-L + u * L * 1.72, (eely ? Math.sin(u * 7) * 0.07 : 0), 0, 0, 0, 0, () => k.ball(Math.max(0.05, w), i % 2 ? c : shade(c, 0.88), { seg: 7, sx: 1.25, sy: 1.15, sz: 0.62, under: b })); }
+  k.g(0.5, eely ? -0.05 : 0, 0, 0, 0, 0, () => { k.limb([-0.04, 0, 0], [0.2, 0.15, 0], 0.045, 0.07, shade(c, 0.8), 4); k.limb([-0.04, 0, 0], [0.2, -0.13, 0], 0.045, 0.06, shade(c, 0.8), 4); });
+  if (!eely) { k.limb([-0.12, 0.12 * fat, 0], [0.1, 0.24 * fat, 0], 0.05, 0.03, shade(c, 0.75), 4); k.limb([-0.1, -0.1 * fat, 0.04], [0.05, -0.2 * fat, 0.06], 0.035, 0.025, b, 4); }
+  k.g(-0.5, 0.035, 0.075 * fat, 0, 0, 0, () => k.ball(0.032, 0x14101a, { seg: 5 })); k.g(-0.5, 0.05, 0.1 * fat, 0, 0, 0, () => k.ball(0.012, 0xffffff, { seg: 4 }));
+};
+for (const f of FISH) T["f_" + f.id] = [sn(f.junk ? (k) => { k.box(0.17, 0.42, 0.2, f.col, { top: 0x1c1412 }); k.g(0, 0, 0.12, 0, 0, 0, () => k.box(0.18, 0.15, 0.4, f.col, { tz: 0.8 })); k.g(0, -0.04, 0.08, 0, 0, 0, () => k.box(0.2, 0.05, 0.46, f.belly)); } : fishy(f.col, f.belly, f.id === "carp" || f.id === "bathfish" ? 1.35 : f.id === "pike" || f.id === "char" ? 0.85 : f.id === "eel" || f.id === "burbot" ? 0.8 : 1, f.id === "eel" || f.id === "burbot"))];
 for (const k in T) PROPS["_" + k] = T[k]!;
+PROPS.stool = T.stool!;
 export const THINGS = Object.keys(T);

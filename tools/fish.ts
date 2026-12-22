@@ -1,0 +1,9 @@
+// Headless fishing. bun tools/fish.ts [minutes] [night 0|1]: sits at each stool, plays the line properly, reports what came up.
+import { buildVale } from "../src/sim/map"; import { Game } from "../src/sim/game"; import { FISH, STOOLS } from "../src/sim/fish"; import { B } from "../src/sim/types";
+const [mins = "6", night = "0"] = process.argv.slice(2);
+for (const S of STOOLS) {
+  const g = new Game(buildVale(), 9); g.addPlayer("maren", 0); g.addPlayer("odd", 1); g.story.begin(); Object.assign(g.flags, { met_marrow: 1 }); g.map.hearths[0]!.lit = true; g.heat.reset(); g.noSpawn = true; g.players.forEach((p, i) => { p.x = S.x + i * 1.5; p.z = S.z + i * 0.8; }); const C: Record<string, number> = {}, ev: Record<string, number> = {}, says: string[] = []; let hits = 0;
+  console.log(S.id, "ice at hole", g.heat.iceAt(S.hx, S.hz).toFixed(2), "hole", g.heat.hole(S.hx, S.hz), "stool hole", g.heat.hole(S.x, S.z), "walk", g.map.walkable(S.x, S.z, 0.35), "h", g.map.height(S.x, S.z).toFixed(2));
+  for (let i = 0; i < +mins * 60 * 90; i++) { if (+night) g.clock = 1; g.players.forEach((p) => { const f = p.pl!.fish, c = p.pl!.cmd; c.b = 0; if (!f) { if (i % 20 === 0) c.b = B.use; } else if (f.ph === "bite" && f.t > 0.35) c.b = B.strike; else if (f.ph === "haul") c.b = f.ten < 0.72 && !(f.run > 0.15) ? B.strike : 0; }); g.step(1 / 90); for (const e of g.events) { ev[e.k] = (ev[e.k] ?? 0) + 1; if (e.k === "caught") C[e.s!] = (C[e.s!] ?? 0) + 1; if (e.k === "bark") says.push((g.get(e.id!)?.name ?? "?") + ": " + e.s); if (e.k === "ouch") hits++; } g.events.length = 0; }
+  console.log("  caught", C, "snap", ev.snap ?? 0, "bites", ev.bite ?? 0, "best", FISH.filter((f) => g.flags["f_" + f.id]).map((f) => f.id + " " + g.flags["f_" + f.id]).join(", "), "fits", g.players[0]!.pl!.fitBag.join()); if (S.id === "pond") console.log(says.slice(0, 24).join("\n"));
+}

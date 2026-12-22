@@ -1,6 +1,7 @@
 import { angDiff, angOf, clamp, damp, dampAng, dist, hyp, sat, segDist } from "../core/math";
 import type { Game, Hurt } from "./game";
 import { Actor, B, Btn, Cmd, PlayerData, noCmd } from "./types";
+import { stepFish } from "./fish";
 import { COATS, FITS, HEROES, KINDS, Move, TEMPERS, TOOLS, WORKINGS } from "./data";
 
 const BUF = 0.17, RUN = 5.5, DASH_T = 0.25, DASH_INV = 0.2, COMBO_KEEP = 0.45;
@@ -70,6 +71,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   if (p.act === "down") { down(g, p, dt); return; }
   if (pl.grabbed) { const e = g.get(pl.grabbed); if (!e || e.dead || e.crack > 0 || e.frozen > 0) pl.grabbed = 0; else { if (press) pl.mash += press & B.dash ? 0.16 : 0.11; pl.mash += hyp(c.mx, c.mz) * dt * 0.25; p.vx = p.vz = 0; p.x = damp(p.x, e.x + Math.sin(e.face) * (e.r + 0.45), 14, dt); p.z = damp(p.z, e.z + Math.cos(e.face) * (e.r + 0.45), 14, dt); if (p.act !== "held") g.setAct(p, "held", 9); if (Math.floor(p.t * 2.5) !== Math.floor((p.t - dt) * 2.5)) { drain(g, p, 3 * pl.ease, "grab"); e.hp = Math.min(e.max, e.hp + 3); } if (pl.mash >= 1 || p.t > 3.2) { pl.grabbed = 0; g.setAct(p, "idle"); p.inv = 0.5; g.hurt(e, { dmg: 4, poise: 40, kb: 7, dx: Math.sin(e.face + Math.PI), dz: Math.cos(e.face + Math.PI), by: p }); g.ev("breakfree", p.x, p.z); } else { p.y = damp(p.y, g.map.height(p.x, p.z), 26, dt); return; } } } else if (p.act === "held") g.setAct(p, "idle");
   if (p.frozen > 0) { p.frozen -= dt + (press ? 0.12 : 0); p.vx = p.vz = 0; g.drift(p, dt); if (p.frozen <= 0) { p.chill = 0; p.inv = 0.5; g.ev("thaw", p.x, p.z); } return; }
+  if (pl.fish && stepFish(g, p, dt, press)) { for (const b of BTN) pl.buf[b] = 0; g.drift(p, dt); return; }
   if (pl.busy) { p.vx = damp(p.vx, 0, 20, dt); p.vz = damp(p.vz, 0, 20, dt); if (p.act !== "idle" && p.act !== "talk") g.setAct(p, "idle"); for (const b of BTN) pl.buf[b] = 0; g.drift(p, dt); return; }
 
   if (pl.humT! > 0) pl.humT! -= dt; const slowK = (p.chill > 30 ? 0.82 : 1) * (pl.carryEgg ? (pl.humT! > 0.6 ? 0.42 : 0.8) : 1), spd = RUN * (HEROES[p.look]?.speed ?? 1) * slowK * (pl.combatT > 4 && !pl.carryEgg ? 1.13 : 1); let mx = c.mx, mz = c.mz; const ml = hyp(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } let k = 1, acc = 24, turn = true;
@@ -120,7 +122,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
 
   /* ---- locomotion ---- */
   const now = p.act as string; if (now === "idle" || now === "guard" || now === "charge" || now === "atk" || now === "aim" || now === "throw" || now === "cast" || now === "stoke" || now === "stagger" || now === "hug") {
-    const tx = mx * spd * k, tz = mz * spd * k, a = hyp(tx, tz) > hyp(p.vx, p.vz) ? acc : acc * 1.5, i = g.heat.idx(p.x, p.z), slip = g.map.isWater(p.x, p.z) && g.heat.snow[i]! > 0.2 ? 0.42 : 1; p.vx = damp(p.vx, tx, a * slip, dt); p.vz = damp(p.vz, tz, a * slip, dt);
+    const tx = mx * spd * k, tz = mz * spd * k, a = hyp(tx, tz) > hyp(p.vx, p.vz) ? acc : acc * 1.5, i = g.heat.idx(p.x, p.z), slip = g.map.isWater(p.x, p.z) && g.heat.snow[i]! > 0.2 && !mod(p, "boots") ? 0.42 : 1; p.vx = damp(p.vx, tx, a * slip, dt); p.vz = damp(p.vz, tz, a * slip, dt);
     if (turn && now === "idle") { if (c.aim && !c.auto && pl.combatT < 0.7) p.face = dampAng(p.face, angOf(c.ax, c.az), 22, dt); else if (ml > 0.15) p.face = dampAng(p.face, angOf(mx, mz), 22, dt); }
     // Feet do not walk off the ice by themselves: only a dash, a shove or the ice giving way puts you in.
     if (p.alt <= 0 && hyp(p.kx, p.kz) < 3.5 && !g.heat.hole(p.x, p.z)) { const m = 0.34, nx = p.x + p.vx * dt, nz = p.z + p.vz * dt; let edge = false; if (Math.abs(p.vx) > 0.05 && g.heat.hole(nx + Math.sign(p.vx) * m, p.z)) { p.vx = 0; edge = true; } if (Math.abs(p.vz) > 0.05 && g.heat.hole(p.x, nz + Math.sign(p.vz) * m)) { p.vz = 0; edge = true; } if (!edge && (p.vx || p.vz) && g.heat.hole(nx + p.vx * 0.05, nz + p.vz * 0.05)) { p.vx = p.vz = 0; edge = true; } if (edge && ml > 0.3) { if (pl.teeter <= 0) g.ev("teeter", p.x, p.z, { id: p.id }); pl.teeter = 0.35; } }
@@ -132,7 +134,7 @@ function friend(g: Game, p: Actor): Actor | null { let b: Actor | null = null, b
 export function heal(g: Game, p: Actor, n: number) { p.hp = Math.min(p.max, p.hp + n); p.chill = 0; g.ev("heal", p.x, p.z, { id: p.id, p: n }); }
 export function revive(g: Game, p: Actor, f: number) { p.hp = Math.max(1, p.max * f); g.setAct(p, "idle"); p.inv = 1.6; p.frozen = 0; p.chill = 0; p.pl!.downT = 0; g.ev("revive", p.x, p.z, { id: p.id }); }
 function drain(g: Game, p: Actor, n: number, s: string) { if (g.client) return; p.hp -= n; if (p.hp <= 0) goDown(g, p); void s; }
-function goDown(g: Game, p: Actor) { p.hp = 0; g.setAct(p, "down", 99); p.vx = p.vz = 0; p.pl!.grabbed = 0; p.pl!.downT = 0; p.pl!.hugT = 0; p.pl!.downs++; p.pl!.charge = 0; p.burn = 0; if (p.pl!.carryEgg) g.story.dropEgg(p); g.ev("down", p.x, p.z, { id: p.id }); }
+function goDown(g: Game, p: Actor) { p.hp = 0; g.setAct(p, "down", 99); p.vx = p.vz = 0; p.pl!.grabbed = 0; p.pl!.fish = undefined; p.pl!.downT = 0; p.pl!.hugT = 0; p.pl!.downs++; p.pl!.charge = 0; p.burn = 0; if (p.pl!.carryEgg) g.story.dropEgg(p); g.ev("down", p.x, p.z, { id: p.id }); }
 function down(g: Game, p: Actor, dt: number) { p.pl!.downT += dt; p.vx = p.vz = 0; g.drift(p, dt); p.pl!.hugT = Math.max(0, p.pl!.hugT - dt * 0.15); if (g.heat.at(p.x, p.z) > 0.12 && p.pl!.downT > 5 && g.livePlayers().length) revive(g, p, 0.35); }
 
 /** The place itself: warmth, wind, fire underfoot. */

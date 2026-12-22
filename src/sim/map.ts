@@ -1,4 +1,5 @@
-import { Rng, clamp, fbm, hash, hyp, lerp, sat, segDist, smooth, vnoise } from "../core/math";
+import { Rng, angOf, clamp, fbm, hash, hyp, lerp, sat, segDist, smooth, vnoise } from "../core/math";
+import { STOOLS } from "./fish";
 
 /** Terrain sample grid is 0.5 m. Heat grid is 1 m. Water level is y = 0 everywhere. */
 export const HRES = 2;
@@ -185,13 +186,15 @@ export function buildVale(seed = 7): GameMap {
     // The Mere.
     const ld = ell(x, z, MERE.x, MERE.z, MERE.rx, MERE.rz) + (fbm(x / 14, z / 14, 77, 3) - 0.5) * 0.16;
     b = lerp(b, 0.9, smooth(1.3, 1.08, ld)); b = lerp(b, -2.4, smooth(1.04, 0.94, ld));
+    // The mill pond, in a dip east of the square.
+    const pd = ell(x, z, 155.5, 145, 6.4, 4.8) + (vnoise(x / 3, z / 3, 19) - 0.5) * 0.22; if (pd < 2.4) b = lerp(b, lerp(0.35, 1.7, smooth(1.1, 2.1, pd)), smooth(2.4, 2, pd)); b = lerp(b, -1.1, smooth(1.06, 0.86, pd));
     // Nest island.
     const nd = hyp(x - 128, z - 52) + (vnoise(x / 3, z / 3, 8) - 0.5) * 2; b = lerp(b, 0.75, smooth(8.5, 5.5, nd));
     // Terraces: cliffs where the ground wants to climb, ramps where noise says so.
     const step = 1.9, t = b / step, f = Math.floor(t), fr = t - f;
     const rampy = smooth(0.52, 0.7, vnoise(x / 17, z / 17, 41));
     const w = lerp(0.035, 0.42, rampy), terr = (f + smooth(0.5 - w, 0.5 + w, fr)) * step;
-    const wild = smooth(0.9, 1.3, b) * (1 - mk) * smooth(1.12, 1.3, ld);
+    const wild = (pd < 2.5 ? 0 : 1) * smooth(0.9, 1.3, b) * (1 - mk) * smooth(1.12, 1.3, ld);
     let h = lerp(b, terr + (b - terr) * 0.12, wild);
     // Roads and squares are graded smooth.
     const rd = roadD(x, z) + (vnoise(x / 2.5, z / 2.5, 13) - 0.5) * 0.8;
@@ -227,6 +230,7 @@ export function buildVale(seed = 7): GameMap {
   fence(104, 150, 113, 159); fence(143, 159, 152, 150); fence(100, 136, 107, 128, "palisade"); fence(149, 128, 156, 135, "palisade");
   for (const [x, z, t] of [[124, 146, "cart"], [133, 146.5, "barrels"], [120, 138.5, "barrels"], [136, 137, "woodpile"], [111, 137, "woodpile"], [131, 151, "well"], [124, 166, "sign"], [146, 135, "anvil"], [126, 234, "cart"], [130, 238, "crates"], [54, 113, "cart"], [42, 114, "crates"], [40, 105, "crates"], [48, 108, "orepile"], [38, 116, "orepile"], [43, 101, "orepile"], [202, 207, "woodpile"], [196, 206, "sled"], [126, 110, "rowboat"], [117, 104, "rowboat"], [137, 106, "rowboat"], [210, 48, "crates"]] as [number, number, string][]) m.add({ t, x, z, r: R.range(0, 6.28), cr: t === "sign" ? 0.2 : t === "orepile" ? 1.1 : 0.65, low: true });
   for (const [x, z] of [[122, 135], [134, 135], [121, 147], [135, 148], [128, 160], [128, 118], [60, 120], [200, 119], [212, 119]] as [number, number][]) m.add({ t: "lamppost", x, z, cr: 0.18, low: true });
+  for (const s of STOOLS) m.add({ t: "stool", x: s.x, z: s.z, r: angOf(s.hx - s.x, s.hz - s.z), low: true, y: Math.max(0, m.bed(s.x, s.z)) } as never);
   // Things you can steer by.
   m.add({ t: "headframe", x: 31, z: 114.5, r: 0.4, bx: 2, bz: 1.6 }); m.add({ t: "spoil", x: 40, z: 97.5, r: 0, cr: 2.7 }); m.add({ t: "spoil", x: 53, z: 126.5, r: 2, cr: 2.7, s: 0.8 }); m.add({ t: "spoil", x: 63, z: 108, r: 4, cr: 2.2, s: 0.7 });
   m.add({ t: "dome", x: 36, z: 31.5, r: 0, bx: 3.6, bz: 1.2 }); m.add({ t: "oldglass", x: 215.5, z: 100, r: 1, cr: 0.8, s: 1 });
@@ -244,13 +248,13 @@ export function buildVale(seed = 7): GameMap {
   for (let k = 0; k < 14000; k++) {
     const x = R.range(4, S - 4), z = R.range(4, S - 4), h = m.bed(x, z); if (h < 0.2 || roadD(x, z) < 1.3 || m.blockedAt(x, z)) continue;
     const md = ell(x, z, 66, 214, 34, 28), od = hyp(x - 206, z - 114), qd = hyp(x - 46, z - 111), pd = hyp(x - 200, z - 200);
-    if (inTown(x, z) || od < 24 || qd < 16 || pd < 9 || hyp(x - 38, z - 42) < 11 || hyp(x - 216, z - 45) < 8 || hyp(x - 128, z - 52) < 10 || hyp(x - 126, z - 232) < 7) continue;
+    if (ell(x, z, 155.5, 145, 6.4, 4.8) < 1.7 || inTown(x, z) || od < 24 || qd < 16 || pd < 9 || hyp(x - 38, z - 42) < 11 || hyp(x - 216, z - 45) < 8 || hyp(x - 128, z - 52) < 10 || hyp(x - 126, z - 232) < 7) continue;
     let den = smooth(0.46, 0.62, fbm(x / 22, z / 22, 91, 3)) * 0.8 + 0.03; if (pd < 42) den = Math.max(den, 0.75); if (md < 1) den *= 0.12; if (ell(x, z, MERE.x, MERE.z, MERE.rx, MERE.rz) < 1.22) den *= 0.15;
     if (R.next() > den || !clearOf(x, z, 1.15)) continue;
     const dead = md < 1.1 ? 0.9 : 0.1; m.add({ t: R.chance(dead) ? "deadtree" : R.chance(0.82) ? "pine" : "birch", x, z, r: R.range(0, 6.28), s: R.range(0.75, 1.35), cr: 0.34 });
   }
   for (let k = 0; k < 1750; k++) {
-    const x = R.range(4, S - 4), z = R.range(4, S - 4), h = m.bed(x, z); if (h < 0.2 || roadD(x, z) < 0.9 || inTown(x, z) || !clearOf(x, z, 0.7)) continue;
+    const x = R.range(4, S - 4), z = R.range(4, S - 4), h = m.bed(x, z); if (h < 0.2 || roadD(x, z) < 0.9 || inTown(x, z) || ell(x, z, 155.5, 145, 6.4, 4.8) < 1.15 || !clearOf(x, z, 0.7)) continue;
     const q = R.next(); const md = ell(x, z, 66, 214, 34, 28);
     if (md < 1.05) { if (q < 0.75) m.add({ t: "reeds", x, z, r: R.range(0, 6.28), s: R.range(0.8, 1.3) }); continue; }
     if (hyp(x - 38, z - 40) < 12 || hyp(x - 206, z - 114) < 13 || hyp(x - 46, z - 111) < 15) continue;

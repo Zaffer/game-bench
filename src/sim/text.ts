@@ -1,3 +1,4 @@
+import { FISH } from "./fish";
 import type { Story } from "./story";
 import { DOCKS } from "./ferry";
 export type Line = [who: string, text: string];
@@ -6,7 +7,7 @@ export interface Node { l: Line[] | ((s: Story) => Line[]); c?: Choice[]; go?: s
 export const PEOPLE: Record<string, { name: string; role: string; col: number }> = {
   marrow: { name: "Isolde Marrow", role: "Reeve of Hob", col: 0x8c2f2a }, bettany: { name: "Bettany Orrin", role: "keeps the Trivet", col: 0x4f7a52 }, una: { name: "Una Vane", role: "smith", col: 0x5b6472 }, pip: { name: "Pip", role: "nine, keeps the list", col: 0xc98d3e }, mags: { name: "Mags Tun", role: "cooper, Wednesday champion", col: 0x7a5a8c }, nessa: { name: "Old Nessa Brand", role: "trapper", col: 0x6b5a48 }, vesper: { name: "Sister Vesper", role: "keeps the bell", col: 0x3c4a5e }, dagny: { name: "Dagny Clinker", role: "foreman of the Sootcoats", col: 0xb0522c }, tam: { name: "Tam Orrin", role: "orchardman", col: 0x7f9db0 }, joss: { name: "Joss Wick", role: "a bearer, once", col: 0x7f9db0 }, you: { name: "You", role: "", col: 0xd9b36a }, none: { name: "", role: "", col: 0x9aa4b4 }, suet: { name: "Suet", role: "a good dog", col: 0xc9b79a },
 };
-const F = (s: Story, k: string) => !!s.g.flags[k];
+const F = (s: Story, k: string) => !!s.g.flags[k], N = (s: Story, k: string) => s.g.flags[k] ?? 0;
 const set = (...k: string[]) => (s: Story) => { for (const q of k) s.g.flags[q] = 1; };
 
 export const INTRO: string[] = ["Eleven winters, and no summer between them.", "In Hob there is a fire that never asks for fuel. Bearers carry its coal out along the old roads, hearth to hearth, and wherever it is set down the ground remembers what it was.", "The last bearers sent this way did not come back. So now it is you."];
@@ -51,13 +52,14 @@ export const NODES: Record<string, Node> = {
   b_first: { do: set("met_bettany"), l: [["bettany", "In, in, you're letting the warm out. Bearers eat free. Bearers' dogs eat better than free, apparently, he's had my heel of ham."], ["bettany", "I'm Bettany. The Trivet's mine. It was going to be ours, but my husband went out to see to his trees."], ["bettany", "Eleven years back. He's still seeing to them."]], c: [{ t: "We're going to the orchard.", go: "b_tam" }, { t: "Is there soup?", go: "b_soup" }, { t: "Keep warm, Bettany." }] },
   b_tam: { do: set("leads", "bettany_asked"), l: [["bettany", "Then I'll ask, since nobody else has the nerve to be asked. If there's nothing left of him, end it. I'd rather have a grave than a rumour."], ["bettany", "But there are three braziers in the top row. He'd light them against late frost, to save the blossom. If something in there remembers being warm, that's where it'd remember it."], ["bettany", "I put a lamp in the window every night. You'd think I'd have run out of oil by now."]] },
   b_soup: { do: (s) => s.eat(), l: [["bettany", "Turnip. It's always turnip. But I've been making it for eleven years, so it's very good turnip."], ["none", "It is very good turnip. You feel it reach your feet."]] },
-  b_again: { l: [["bettany", "Sit a minute. It's allowed."]], c: [{ t: "Soup, please.", go: "b_soup" }, { t: "About Tam.", go: "b_tam", if: (s) => !F(s, "tam_done") }, { t: "Tell us about Hob.", go: "b_hob" }, { t: "Keep warm." }] },
+  b_fish: { do: (s) => s.stew(), l: (s) => [["bettany", N(s, "stews") > 1 ? "Give it here. Mind the floor." : "Is that a fish? An actual fish? Put it down before it hears you."], ["none", "Fish, onion, turnip. There is a silence at every table that isn't anything to do with being sad."], ["bettany", F(s, "tam_home") ? "He'll say he could have caught a bigger one. Let him." : "That's his line, isn't it? Tam's. He never caught a thing with it. He talked to them, mostly."]] },
+  b_again: { l: [["bettany", "Sit a minute. It's allowed."]], c: [{ t: "Put the catch in the pot.", go: "b_fish", if: (s) => F(s, "i_fish") }, { t: "Soup, please.", go: "b_soup" }, { t: "About Tam.", go: "b_tam", if: (s) => !F(s, "tam_done") }, { t: "Tell us about Hob.", go: "b_hob" }, { t: "Keep warm." }] },
   b_hob: { l: [["bettany", "Isolde counts us every night before bed. Out loud. Walls are thin. I used to find it frightening and now I can't sleep without it."]] },
   b_dead: { do: set("b_told", "met_bettany"), l: [["bettany", "You needn't say it. You've come in slow, with your hats off."], ["bettany", "Was he…? No. No, don't. Thank you. That's an odd thing to say, isn't it. Thank you."], ["none", "She takes the lamp out of the window. She stands holding it for a while, then puts it back."]] },
-  b_grief: { l: [["bettany", "There's soup. There's always soup."]], c: [{ t: "Soup, please.", go: "b_soup" }, { t: "Keep warm." }] },
-  b_home: { do: set("met_bettany"), l: [["bettany", "That's him, there, standing about as if somebody's got to invite him into his own house. He slept eleven hours. One for each, he said."], ["bettany", "He asked me what year it was, and then he asked me if I was angry. I said ask me in the spring. He laughed. Eleven years, and he laughed."]], c: [{ t: "Soup, please.", go: "b_soup" }, { t: "Keep warm, both of you." }] },
+  b_grief: { l: [["bettany", "There's soup. There's always soup."]], c: [{ t: "Put the catch in the pot.", go: "b_fish", if: (s) => F(s, "i_fish") }, { t: "Soup, please.", go: "b_soup" }, { t: "Keep warm." }] },
+  b_home: { do: set("met_bettany"), l: [["bettany", "That's him, there, standing about as if somebody's got to invite him into his own house. He slept eleven hours. One for each, he said."], ["bettany", "He asked me what year it was, and then he asked me if I was angry. I said ask me in the spring. He laughed. Eleven years, and he laughed."]], c: [{ t: "Put the catch in the pot.", go: "b_fish", if: (s) => F(s, "i_fish") }, { t: "Soup, please.", go: "b_soup" }, { t: "Keep warm, both of you." }] },
   b_spring: { do: set("sprung", "met_bettany"), l: [["tam", "It's spring."], ["bettany", "I can see that it's spring."], ["tam", "You said to ask."], ["none", "She looks at him for long enough that a pan boils over."], ["bettany", "Furious. I am furious with you, Tam Orrin. Peel those."], ["none", "He peels them. Neither of them looks up. They are both smiling at turnips."]] },
-  b_after: { l: [["bettany", "I've stopped putting the lamp in the window. Then I put it back. It's for whoever, now."]], c: [{ t: "Soup, please.", go: "b_soup" }, { t: "Keep warm, both of you." }] },
+  b_after: { l: [["bettany", "I've stopped putting the lamp in the window. Then I put it back. It's for whoever, now."]], c: [{ t: "Put the catch in the pot.", go: "b_fish", if: (s) => F(s, "i_fish") }, { t: "Soup, please.", go: "b_soup" }, { t: "Keep warm, both of you." }] },
   t_two: { l: [["tam", "Bettany says I'm humming. I'm not. It's got into the wood of me, that's all."], ["tam", "I keep going to put my coat on it. Eleven years, and I still go to put my coat on it."]] },
   t_spring: { l: [["tam", "I heard her, the night you took it back. The whole lake. She knew all the words. I never knew there were words."], ["tam", "There's bud on the top row. I've told it I'm not going to touch it. It can do what it likes."]] },
   t_kill: { l: [["tam", "The rows are in blossom. You should go up. It's… you should go up."], ["tam", "I can't hear anything under it. I'm not blaming you. I'm the one that carried it."]] },
@@ -68,7 +70,8 @@ export const NODES: Record<string, Node> = {
   /* ---- Pip ---- */
   p_first: { do: set("met_pip"), l: [["pip", "Are you bearers? You don't look dead. The other ones always look a bit dead before they go."], ["pip", "I keep the list. Everybody who went out and didn't come back in. If you find anything of theirs, bring it me, and I'll find out whose, and put a lantern up."], ["pip", "Also I have turnip seeds. I've had them two years. There's a bed behind the inn that's gone soft where the Everember reaches. You can have four if you promise to actually water them."]], go: "p_seeds" },
   p_seeds: { do: (s) => { s.g.flags.seeds = (s.g.flags.seeds ?? 0) + 4; s.toast("Four turnip seeds. The soft bed is behind the inn."); }, l: [["pip", "Warm ones don't hurt you if you let them get warm. The people, I mean. Throw a coal down and they go to it and then they stop. I've watched from the wall. Mags says I'm not to."]] },
-  p_again: { l: [["pip", "Got anything for the wall?"]], c: [{ t: "Give Pip the keepsakes.", if: (s) => (s.g.flags.i_keepsake ?? 0) > 0, go: "p_give" }, { t: "Any more seeds?", go: "p_more", if: (s) => (s.g.flags.seeds ?? 0) < 1 }, { t: "What are you drawing?", go: "p_draw" }, { t: "Not yet." }] },
+  p_again: { l: [["pip", "Got anything for the wall?"]], c: [{ t: "Give Pip the keepsakes.", if: (s) => (s.g.flags.i_keepsake ?? 0) > 0, go: "p_give" }, { t: "Any more seeds?", go: "p_more", if: (s) => (s.g.flags.seeds ?? 0) < 1 }, { t: "What are you drawing?", go: "p_draw" }, { t: "About the fish list.", go: "p_fish", if: (s) => F(s, "line") }, { t: "Not yet." }] },
+  p_fish: { l: (s) => { const n = FISH.filter((f) => !f.junk && F(s, "f_" + f.id)).length, all = FISH.filter((f) => !f.junk).length, big = FISH.filter((f) => !f.junk && F(s, "f_" + f.id)).sort((a, b) => N(s, "f_" + b.id) - N(s, "f_" + a.id))[0]; return n >= all ? [["pip", "That's all of them. That's ALL of them. I've run out of list."], ["pip", "I'm going to put you at the bottom, under The Old Reeve. In the 'Seen' column."]] : [["pip", n ? `You've got ${n} out of ${all}. I've drawn them actual size. ${big && N(s, "f_" + big.id) > 3000 ? `The ${big.name.replace(/^The /, "")} goes round the corner.` : "They're mostly quite small."}` : `There's ${all} kinds. I've got a page for each and no fish on any of them.`], ["pip", F(s, "f_burbot") ? (F(s, "f_bathfish") ? "Mr Orrin always said there was one in the Mere as old as the ice. You'd need to have practised." : "There's gold ones in the Old Baths. I've only heard. I'm not allowed.") : "Some of them only come up in the dark. And they like a warm hole. If you dropped a coal in they'd think it was their birthday."]]; } },
   p_give: { do: (s) => s.giveKeepsakes(), l: (s) => { const n = s.g.flags.lastgave ?? 1, was = (s.g.flags.lanterns ?? n) - n; return [...Array.from({ length: Math.min(n, 3) }, (_, i): Line => ["pip", KEEPS[(was + i) % KEEPS.length]!]), ["pip", n > 1 ? `I'll do ${n > 3 ? "all of them" : n === 2 ? "both lanterns" : "all three"} tonight.` : "I'll do the lantern tonight."]]; } },
   p_spring: { do: set("p_sprung"), l: [["pip", "I crossed out the top of the list, where it said Didn't Come Back. I put So Far."], ["pip", "Mags cried. I'm allowed on the wall now. There's nothing to see from it. It's brilliant."]] },
   p_more: { do: (s) => { s.g.flags.seeds = (s.g.flags.seeds ?? 0) + 2; s.toast("Two more seeds, counted out twice."); }, l: [["pip", "You're very hard on seeds."]] },
@@ -171,4 +174,56 @@ export const QUIP: Record<string, [string, string, string]> = {
 export const ENDINGS: Record<string, { title: string; shots: number[][]; lines: (n: number, s: Story) => string[] }> = {
   home: { title: "Carried Home", shots: [[128, 57, 128, 53, 1], [122, 47, 130, 52, 0.8], [128, 116, 128, 98, 0.8], [140, 158, 128, 149, 0.8], [128, 74, 128, 60, 0.7], [128, 158, 128, 147, 0.8]], lines: (n, s) => ["You put it down in the hollow, and it fits, and for a moment nothing in the world makes a sound.", s.g.flags.lullaby ? "Then you hum Tam's song, badly, and from under the ice something enormous hums it back." : "Then the water goes warm around the stones, and she comes up slowly, the way you would come into a room where someone is sleeping.", "The thaw takes nine days. It goes at a walking pace. People follow it, just to be standing where it happens.", n >= 7 ? "Hob does not miss the Everember. There are hearths from the pass to the watch, and people at every one of them, complaining about the smoke. Isolde Marrow counts forty-one. Then in autumn, forty-two." : n >= 4 ? "It is a hard first spring without the Everember. The hearths you lit are enough, just. Isolde Marrow counts forty-one every night, and some nights she counts twice." : "It is a very hard first spring. There were not enough hearths. Isolde Marrow does not count aloud any more. But the ones who are left plant everything they have, and it comes up.", "At dusk they ring the bell. And the whole Mere hums."] },
   kill: { title: "What It Cost", shots: [[128, 66, 128, 58, 0.8], [140, 158, 128, 150, 0.8], [122, 150, 125, 147, 1], [128, 145, 128, 140, 1], [128, 116, 128, 98, 0.8]], lines: (n, s) => ["She is a long time dying. At the end she turns, not toward you, but toward Hob.", "All the heat she ever took comes back at once. The Mere boils off its ice in an afternoon. The lower street floods. By evening there are people standing barefoot in the mud, laughing, and you are given a great deal to drink.", s.g.flags.know_egg ? "You do not tell them. You catch Marrow's eye across the square, and she does not tell them either." : "In the square, a boy with his ear to the hearthstone says: it's stopped. Nobody asks him what he means.", "The Everember goes out in the second week of summer. There was never any ash. There is a little, now.", n >= 5 ? "The hearths you lit keep burning. They have to be fed. People get used to it. People get used to anything." : "The next winter is an ordinary winter. It is still longer than anyone had hoped."] },
+};
+
+/** Said beside a hole in the ice, two people and a line each. In order: they get further in every time you sit down. */
+export const LINES2: Record<string, [string, string][][]> = {
+  maren_odd: [
+    [["odd", "Do they like bread?"], ["maren", "Everybody likes bread, Odd."], ["odd", "I've put a bit on. It's the good rye."]],
+    [["maren", "You're humming."], ["odd", "It's for the fish."], ["maren", "I know. I wasn't complaining."]],
+    [["odd", "Your nine. Did they fish?"], ["maren", "Harl did. Harl caught a cold."], ["maren", "…He'd have liked that you laughed."]],
+    [["odd", "When this is done I'm going to build an oven outdoors. A big one. Anybody can use it."], ["maren", "Who'll stoke it?"], ["odd", "I was coming to that."]],
+    [["maren", "I'm not cold."], ["odd", "No. Me neither."], ["maren", "It's the first time I've noticed not being."]],
+  ],
+  ines_maren: [
+    [["ines", "How long does this take?"], ["maren", "It's been a minute."], ["ines", "It's been a very long one."]],
+    [["maren", "Who is it you actually owe?"], ["ines", "A man called Pask. He's dead. I still count it up."], ["maren", "Then you're square with everybody I can see."]],
+    [["ines", "You sit still like it's a skill."], ["maren", "Waiting on pressure. Twenty years of it."], ["ines", "Teach me. Not now. Later. Quickly."]],
+    [["ines", "I had a letter for you once. From the Guild. After the pit."], ["maren", "I know. You left it on the step, and knocked, and waited round the corner."], ["ines", "You saw me?"], ["maren", "I saw your feet. It was kind."]],
+    [["maren", "Stop looking at the road."], ["ines", "I'm not."], ["maren", "…"], ["ines", "I'm looking at it less."]],
+  ],
+  cob_maren: [
+    [["cob", "The apostles were fishermen, you know."], ["maren", "And how did that go?"], ["cob", "Mixed."]],
+    [["maren", "Say something for my nine, then. If you like. Nobody did."], ["cob", "Tell me one thing about each."], ["maren", "Harl whistled. Bett cheated at cards. Little Jo was six foot four."], ["cob", "Go on. We have the whole hole to ourselves."]],
+    [["cob", "I was put out of the order for a second bowl of soup. That's the short version."], ["maren", "What's the long one?"], ["cob", "There was a queue. I gave away the feast-day soup. All of it. The bishop was in the queue."]],
+    [["maren", "Do you miss it?"], ["cob", "The singing. Forty bad voices make one good one. I've never understood how."]],
+    [["cob", "This is nearer to prayer than most of what I was paid for."], ["maren", "We're not getting paid."], ["cob", "No. That'll be it."]],
+  ],
+  ines_odd: [
+    [["ines", "You're blocking the wind."], ["odd", "Sorry."], ["ines", "I meant stay there."]],
+    [["odd", "I used to put a pie on the sill for you. Every Thursday."], ["ines", "I thought I was stealing those!"], ["odd", "I know. You looked so pleased."]],
+    [["ines", "What do you do when you're frightened?"], ["odd", "Hum. You?"], ["ines", "Leave."], ["odd", "You haven't, though."]],
+    [["odd", "What would you carry, if you could pick?"], ["ines", "Good news. I've only ever had it twice. People give you cake."]],
+    [["ines", "If we get out of this I might stop somewhere."], ["odd", "Where?"], ["ines", "I don't know. Somewhere with a sill."]],
+  ],
+  cob_odd: [
+    [["odd", "Do fish go to heaven?"], ["cob", "The good ones go to supper."]],
+    [["cob", "Your mother baked for the chapel. I had two slices at every funeral."], ["odd", "She made extra. She said the monk was thin."], ["cob", "I was never thin. She was being kind to both of us."]],
+    [["odd", "I hit something today and it was somebody."], ["cob", "Yes."], ["odd", "What do I do with that?"], ["cob", "Carry your end. I've got the other."]],
+    [["cob", "I've a confession, Odd. I ate the last bun."], ["odd", "I saw. I've got another one. I was waiting to see if you'd say."]],
+    [["odd", "Is this what it's like, being a monk?"], ["cob", "Very. There was less fish and more kneeling."]],
+  ],
+  cob_ines: [
+    [["ines", "Is it a sin to cheat at fishing?"], ["cob", "How would one cheat?"], ["ines", "I'm asking so I can find out."]],
+    [["cob", "You carried a letter of mine, once. To the bishop."], ["ines", "I read it."], ["cob", "And?"], ["ines", "I'd have let you keep the soup."]],
+    [["ines", "Do you think anybody's keeping count? Of what you owe?"], ["cob", "I used to be certain. Now I rather think it's just us, with little notebooks."]],
+    [["cob", "Sit. You're allowed to be in one place."], ["ines", "I am sitting."], ["cob", "Your heel is running."]],
+    [["ines", "Say a blessing. For the fish."], ["cob", "May it be slow, and stupid, and enough."], ["ines", "That's lovely. That's what I want on my stone."]],
+  ],
+};
+export const LINES1: Record<string, string[]> = {
+  maren: ["Same as a boiler. You watch it, and you don't let it know.", "Harl used to do this. Harl never caught a thing. Harl was happy.", "Twenty years underground, and it turns out what I like is a hole.", "Don't look at me, dog. I don't know when either.", "It's quiet enough to hear the pot tick.", "I could do an hour of this. I've earned an hour.", "My hands don't know what to do. It's been a while since they were asked to do nothing."],
+  odd: ["Hello, fish. I've brought bread.", "I'll put you in butter. That's not a threat. It's a promise.", "Mother said a watched pot never boils. She never said about holes.", "I like it here. Nobody needs hitting.", "If I catch two I'll let one go. If I catch one I'll think about it.", "Suet, no. That's bait. That's… all right. That was bait."],
+  ines: ["This is the longest I've been anywhere.", "Come on. I've got places to be. I've got no places to be. Come on.", "One. Two. Three. Is that long enough? That felt long.", "I bet there's a faster fish somewhere else.", "It's a bit like waiting for somebody to answer the door.", "Huh. You can see the whole valley, if you stop."],
+  cob: ["Blessed are the patient. They get the big ones.", "I shall call this contemplation and nobody can stop me.", "Lord, I'm not asking for much. About so long. With fins.", "They made us fast on Fridays. I should have taken up this instead.", "The ice is singing. We had a bass who sounded like that.", "Somebody carved this bobbin with a very small knife and a great deal of time."],
 };

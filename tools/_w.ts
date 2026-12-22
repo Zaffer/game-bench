@@ -1,1 +1,0 @@
-import { buildVale } from "../src/sim/map"; const m = buildVale(); for (let z=134;z<148;z+=0.5){ let s=""; for(let x=104;x<126;x+=0.5) s+= m.blockedAt(x,z)?"#": m.walkable(x,z,0.4)?".":"o"; console.log(z.toFixed(1),s);} console.log(m.props.filter((p:any)=>Math.abs(p.x-114)<4&&Math.abs(p.z-140)<5).map((p:any)=>JSON.stringify(p)).join("\n"));

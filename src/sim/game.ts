@@ -88,7 +88,7 @@ export class Game {
   /** Through the ice. Heavy things do not come back up. */
   plunge(a: Actor) {
     this.ev("plunge", a.x, a.z, { p: a.r }); a.wet = 1; a.burn = 0;
-    if (a.pl) { playerHurt(this, a, { dmg: 8, dx: 0, dz: 0, el: "frost", unblock: true, soft: true }); const q = this.solid(a.pl.safeX, a.pl.safeZ); a.x = q.x; a.z = q.z; a.vx = a.vz = a.kx = a.kz = 0; a.inv = 0.8; a.stop = 0.12; return; }
+    if (a.pl) { if (!mod(a, "cork")) playerHurt(this, a, { dmg: 8, dx: 0, dz: 0, el: "frost", unblock: true, soft: true }); const q = this.solid(a.pl.safeX, a.pl.safeZ); a.x = q.x; a.z = q.z; a.vx = a.vz = a.kx = a.kz = 0; a.inv = 0.8; a.stop = 0.12; return; }
     if (a.boss) { const d = angOf(a.boss.arena.x - a.x, a.boss.arena.z - a.z); a.x += Math.sin(d) * 3; a.z += Math.cos(d) * 3; this.hurt(a, { dmg: a.max * 0.05, poise: 90, dx: 0, dz: 0, el: "frost" }); return; }
     if (isPet(a.kind)) { const p = this.players[0]; if (p) { a.x = p.x; a.z = p.z; } return; }
     this.flags.plunged = (this.flags.plunged ?? 0) + 1; a.hp = 0; this.kill(a, null, "drown"); a.gone = true;

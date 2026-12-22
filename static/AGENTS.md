@@ -56,6 +56,7 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 - Carrying the thing from the hearth, you cannot fight, and `strike` hums instead. Out on the ice, hum when the shape under the ice comes for you, or put it down (`use`) and stand well back; `look().boss.listening` shows how it is going. You cannot reach the stones in the middle until it is full.
 - On ice, the black patches are open water. Walking stops at the edge; dashing or being knocked does not. Standing still near a fire or a coal melts what you stand on.
 - Hob itself is safe. You can rest, trade with Una, eat with Bettany, and play cards there.
+- **Fishing.** By the mill pond east of Hob's square (and in two other places) there is a stool by a hole in the ice. `use` to sit. `look().you.fishing.float` tells you what the float is doing. When it says `under: strike now` you have under a second to `strike`. Then hold `strike` to haul in, and let go whenever it says the fish is running: at `lineStrain` 1 the line parts. Dash to get up. Fish can be cooked at any lit hearth, or taken to Bettany.
 - If a winter is too bitter, a person would open Settings and make it gentler. So can you.
 
 ## Fair play

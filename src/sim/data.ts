@@ -72,7 +72,7 @@ export const TEMPERS: Temper[] = [
 ];
 
 /* ---------------- fittings: found, bought or made; change how a tool behaves ---------------- */
-export interface Fit { id: string; name: string; desc: string; price: number }
+export interface Fit { id: string; name: string; desc: string; price: number; /** Only ever earned one way. */ own?: boolean }
 export const FITS: Record<string, Fit> = {
   barb: { id: "barb", name: "Heron-beak barb", desc: "Thrusts and shots pass through.", price: 3 },
   leadcore: { id: "leadcore", name: "Lead core", desc: "Blows crack guard and ice a third faster.", price: 3 },
@@ -84,6 +84,8 @@ export const FITS: Record<string, Fit> = {
   marrow: { id: "marrow", name: "Hollow haft", desc: "Strikes come a tenth quicker.", price: 4 },
   tar: { id: "tar", name: "Pitch-pot", desc: "Fires you start last twice as long.", price: 3 },
   mirror: { id: "mirror", name: "Ice mirror", desc: "Deflected missiles come back threefold.", price: 3 },
+  boots: { id: "boots", name: "A pair of dead man's boots", desc: "Your feet keep hold of the ice, and the ice stops noticing them.", price: 4, own: true },
+  cork: { id: "cork", name: "Tam's float", desc: "Open water gives you straight back, and takes nothing.", price: 4, own: true },
 };
 export interface Coat { id: string; name: string; desc: string; col: number; trim: number; price: number }
 export const COATS: Record<string, Coat> = {
@@ -125,7 +127,7 @@ export const KINDS: Record<string, Kind> = {
 };
 
 export const ITEMS: Record<string, { name: string; desc: string }> = {
-  coal: { name: "Live coal", desc: "" }, bogiron: { name: "Bog iron", desc: "Rust-red and heavy. The smith wants it." }, scrip: { name: "Hob scrip", desc: "Paper money. The paper is worth more." }, meat: { name: "Meat", desc: "For the pot, or the dog." }, pelt: { name: "Wolf pelt", desc: "Still smells angry." }, feather: { name: "Heron plume", desc: "Bettany trades for these." }, keepsake: { name: "Keepsake", desc: "Somebody's. Somebody will want it back." }, wax: { name: "Snuffer wax", desc: "Burns blue." }, horn: { name: "Ox horn", desc: "" }, turnip: { name: "Turnip", desc: "Eleven years since anyone saw a new one." }, seed: { name: "Seed", desc: "Needs thawed soil." }, soup: { name: "Flask of soup", desc: "" }, bean: { name: "Red beans", desc: "" }, fish: { name: "Mere char", desc: "" },
+  coal: { name: "Live coal", desc: "" }, bogiron: { name: "Bog iron", desc: "Rust-red and heavy. The smith wants it." }, scrip: { name: "Hob scrip", desc: "Paper money. The paper is worth more." }, meat: { name: "Meat", desc: "For the pot, or the dog." }, pelt: { name: "Wolf pelt", desc: "Still smells angry." }, feather: { name: "Heron plume", desc: "Bettany trades for these." }, keepsake: { name: "Keepsake", desc: "Somebody's. Somebody will want it back." }, wax: { name: "Snuffer wax", desc: "Burns blue." }, horn: { name: "Ox horn", desc: "" }, turnip: { name: "Turnip", desc: "Eleven years since anyone saw a new one." }, seed: { name: "Seed", desc: "Needs thawed soil." }, soup: { name: "Flask of soup", desc: "" }, bean: { name: "Red beans", desc: "" }, fish: { name: "Fish", desc: "" },
 };
 const folk = (name: string, team: Team): Kind => ({ name, team, hp: 100, poise: 60, r: 0.38, speed: 3, turn: 9, heat: 0.8, mass: 1.2, sense: "sight", range: 0, cold: false, ring: 2, drop: [], atk: {} });
 KINDS.npc = folk("", Team.Folk); KINDS.hero = folk("", Team.Players);
