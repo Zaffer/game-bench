@@ -51,7 +51,7 @@ Solo
 - [x] K12 temper column jumps when the other finishes; card colours reversed, win page shows no prize; revive prompt in a bout; bout win only a toast
 - [x] K13 Long Night: arrow hidden behind toasts/HUD, one arrow for many lanes, fire bar unlabelled; "Working learned" does not say who; Tam's first blow 550 ms after intro; Warm hands too strong; P2 HUD order of RB/LB
 - [x] K14 short three-wave Long Night in the first half hour
-- [ ] K15 the evening's account: a shared page of what the two of you did
+- [x] K15 the evening's account: a shared page of what the two of you did
 - [x] K16 something only two people can carry; both on the egg
 ### Solo (feel 7, combat 6, visuals 7, fun 7, story 8.5, progression 5, interface 6.5, onboarding 6, overall 6.5)
 - [x] L1 fights hard to read: rim light on heroes and foes, one warning colour nothing else uses, camera in for duels
