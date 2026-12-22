@@ -16,7 +16,7 @@ export abstract class Rig {
   }
   veil?: THREE.Mesh;
   /** The see-through copy of a player, for when a hollow or a tree stands in front. */
-  addVeil(col: number, depth: THREE.IUniform) { const c = new THREE.Color(col), m = new THREE.RawShaderMaterial({ uniforms: { ...this.U, gD: depth, uCol: { value: new THREE.Vector3(c.r, c.g, c.b) } }, vertexShader: S.solidVS("#define BONES").replace("#version 300 es\n", ""), fragmentShader: S.veilFS.replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false }); this.veil = new THREE.Mesh(this.mesh.geometry, m); this.veil.frustumCulled = false; this.veil.renderOrder = -2; return this.veil; }
+  addVeil(slot: number) { const m = new THREE.RawShaderMaterial({ uniforms: { ...this.U, uCh: { value: new THREE.Vector4(+(slot === 0), +(slot === 1), +(slot === 2), +(slot === 3)) } }, vertexShader: S.solidVS("#define BONES").replace("#version 300 es\n", ""), fragmentShader: S.veilFS.replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }); this.veil = new THREE.Mesh(this.mesh.geometry, m); this.veil.frustumCulled = false; this.veil.renderOrder = -2; return this.veil; }
   setGeo(g: THREE.BufferGeometry) { this.mesh.geometry = g; }
   dispose() { (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); if (this.veil) { (this.veil.material as THREE.Material).dispose(); this.veil.removeFromParent(); } }
   /** Common look: frost crust, burning, hit flash, melting away. */

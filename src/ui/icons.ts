@@ -16,6 +16,8 @@ const I: Record<string, string> = {
   body: "..pp..pp..|.prrpprrp.|.rrrrrrrr.|.rrwrrrrr.|..rrrrrr..|...rrrr...|....rr....|..........",
   lid: "...gggg...|..gGGGGg..|.gGgwwgGg.|.gGwttwGg.|.gGwttwGg.|.gGgwwgGg.|..gGGGGg..|...gggg...",
   force: "......ggg.|.....gGGGg|..y.gGGGGg|.y.y.gGGg.|y.y..Tgg..|..y.T.....|...T......|..T.......",
+  lo: ".........|.........|.........|.........|aaaaaaaaa|aaaaaaaaa|.aaaaaaa.|...aaa...", hi: "...aaa...|.aaaaaaa.|aaaaaaaaa|aaaaaaaaa|.........|.........|.........|.........",
+  pair: ".aa..bb...|aaaabbbb..|aaaabbbb..|.aa..bb...|aaaabbbb..|aaaaabbbb.|aaaaabbbb.|.aaa.bbb..",
   dog: ".tt....tt.|.tTttttTt.|.ttottott..|.tttttttt.|..twoowt..|..twwwwt..|...tppt...|....pp....",
   dash: "..w....|...w...|....w..|.....ww|....w..|...w...|..w....", up: "...w...|..www..|.ww.ww.|ww...ww|.......", iron: "...aT...|..aTTR..|.aTTRRT.|aTTRTTRR|.RTTRRR.|..RRRR..", scrip: "wwwwwwww|wgwwwwgw|wwwrrwww|wwwrrwww|wgwwwwgw|wwwwwwww",
   t_slicebar: "........gg|.......gwg|......gwgg|.....gwg..|....gwg...|...gwg....|..TTg.....|.TT.......|TT........", t_maul: "..gggggg..|.gwwwwwwG.|.gwGGGGGG.|..gGGGGG..|....TT....|....TT....|....TT....|....TT....|....tt....", t_hatchets: ".gg....gg.|gwwT..Twwg|gwwT..Twwg|.ggT..Tgg.|...T..T...|...T..T...|...T..T...|...t..t...", t_censer: ".gg.......|...g......|....g.....|.....g....|....ttt...|...tyayt..|..tayyyat.|..ttaaatt.|...ttttt..|....ttt...", t_rivetgun: "..........|gggggggg..|gwwwwwwwgg|gGGGGGGGgg|..GtGG....|.TTGG.....|.TT.......|.TT.......",

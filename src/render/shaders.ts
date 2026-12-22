@@ -132,7 +132,7 @@ export const waterFS = /* glsl */ `#version 300 es
 ${HEAD}
 ${WORLD}
 ${GOUT}
-in vec3 vW; uniform vec4 uBeast[14]; uniform float uBeastOn;
+in vec3 vW; uniform vec4 uBeast[14]; uniform float uBeastOn, uSummer;
 vec2 h22(vec2 p){ return vec2(h21(p),h21(p+31.7)); }
 vec2 voro(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float d=length(g+h22(i+g)-f); if(d<a){b=a;a=d;}else if(d<b)b=d; } return vec2(a,b-a); }
 void main(){
@@ -147,7 +147,7 @@ void main(){
     float sm=1e3; for(int i=0;i<10;i++){ vec2 A=uBeast[i].xy,B=uBeast[i+1].xy-A; float t=clamp(dot(q-A,B)/max(dot(B,B),1e-4),0.,1.); vec2 r=q-A-B*t; float z=mix(uBeast[i].z,uBeast[i+1].z,t); float cut=step(.36,abs(fract(t*1.)-.5))*9.; sm=min(sm,.02+length(r)*1.15+cut); vec2 nn=normalize(B+1e-4); nn=vec2(-nn.y,nn.x); sm=min(sm,min(length(q-A-nn*uBeast[i].z*.6),length(q-A+nn*uBeast[i].z*.6))*1.1); }
     float sh=smoothstep(.5,-.5,s+(n2-.5)*.5)*uBeastOn; c=mix(c,vec3(.03,.07,.12),sh*.85*(1.-bs*.7)); c=mix(c,vec3(.62,.2,.08),eg*sh*.42); float pl=.65+.35*sin(uTime*2.2+q.x*.6-q.y*.5), line=(1.-smoothstep(.1,.24,sm+(n2-.5)*.14))*sh; c=mix(c,vec3(.55,.74,.82),(1.-smoothstep(.05,.13,abs(s+.02)))*.55*uBeastOn*(1.-bs*.6)); c=mix(c,vec3(1.,.55,.16),line*pl); e=max(eg*sh*.1,line*pl*.5); }
   // open water
-  float w=sin(q.x*1.1+uTime*1.1+n1*6.)*.5+sin(q.y*1.9-uTime*.9+n2*2.)*.5; vec3 wc=mix(vec3(.035,.1,.16),vec3(.07,.17,.24),smoothstep(-.2,.5,w)); wc=mix(wc,vec3(.45,.62,.7),step(.93,w*.5+.5*vn(q*vec2(1.4,4.)+uTime*.35))*.8);
+  float w=sin(q.x*1.1+uTime*1.1+n1*6.)*.5+sin(q.y*1.9-uTime*.9+n2*2.)*.5; vec3 wc=mix(vec3(.035,.1,.16),vec3(.07,.17,.24),smoothstep(-.2,.5,w)); wc=mix(wc,mix(vec3(.16,.42,.5),vec3(.3,.62,.62),smoothstep(-.2,.5,w)),uSummer); wc=mix(wc,mix(vec3(.45,.62,.7),vec3(.95,1.,.94),uSummer),step(.93,w*.5+.5*vn(q*vec2(1.4,4.)+uTime*.35))*.8);
   float rim=m*(1.-smoothstep(.36,.46,ice+(n2-.5)*.18)); c=mix(wc,c,m); c=mix(c,vec3(.85,.94,.98),rim*.85); N=normalize(vec3((n2-.5)*.12*(1.-m),1.,(vn(q*2.+uTime*.3)-.5)*.2*(1.-m)));
   o0=vec4(c,e); o1=vec4(N*.5+.5,m>.5?.012:.02);
 }`;
@@ -194,23 +194,30 @@ void main(){
   for(int i=0;i<4;i++){ ivec2 J=clamp(I+O[i],ivec2(0),mx); float dd=texelFetch(gD,J,0).r; vec4 b=texelFetch(g1,J,0); float dz=(dd-d); if(b.a>.968&&B.a<=.968&&dz<-.00002){ ow=max(ow,b.a); rim=true; }
     if(B.a>.03 && abs(b.a-B.a)>.003 && dz>.00004) ln=1.; else if(B.a>.03 && dz>.0011) ln=max(ln,.8);
     vec3 n=b.xyz*2.-1.; if(abs(b.a-B.a)<.003 && B.a>.03 && dot(n,N)<.75 && dz>-.0004 && n.y<N.y) hi=max(hi,.6); }
-  vec3 alb=A.rgb*A.rgb; // to linear-ish
+  vec3 alb=A.rgb*A.rgb; if(B.a>.76){ float al=dot(alb,vec3(.3,.55,.15)); alb+=vec3(.75,.95,1.15)*max(0.,.1-al)*.75; } // to linear-ish; nothing hostile is ever quite black
   float ndl=dot(N,uSun); float sh=uShOn>.5?shadow(w,N):1.; float s=ndl*.85+.15; s=clamp(s,0.,1.); s=floor(s*5.+.3+by*.4)/5.; s*=sh;
   vec3 amb=mix(uGnd,uSky,N.y*.5+.5); vec3 L=amb+uSunC*s; vec3 P=vec3(0.);
   for(int i=0;i<uLN;i++){ vec3 v=uL[i].xyz-w; float r=uL[i].w; float l=length(v*vec3(1.,.8,1.)); if(l>r) continue; float a=1.-l/r; a*=a; float nl=clamp(dot(N,v/max(length(v),.01))*.7+.42,0.,1.); P+=uLC[i].rgb*(a*nl*(1.+a*1.6)); }
-  float pl=max(P.r,max(P.g,P.b)); bool act=B.a>.51, foe=B.a>.76; if(act&&pl>.6){ P*=(.6+(pl-.6)*.22)/pl; pl=.6+(pl-.6)*.22; } if(pl>.001){ float qn=6.; float ql=floor(sqrt(pl)*qn+by*.8)/qn; P*=ql*ql/pl; } L+=P; if(act){ float lm=max(L.r,max(L.g,L.b)); if(lm>1.5) L*=(1.5+(lm-1.5)*.2)/lm; L=max(L,foe?vec3(.34,.42,.56):vec3(.36,.36,.42)); } else { float lm=max(L.r,max(L.g,L.b)); if(lm>1.15) L*=(1.15+(lm-1.15)*.32)/lm; }
-  vec3 c=alb*L; c+=alb*hi*.35*(L+.2); c=mix(c,min(c*vec3(.2,.18,.28),vec3(.075,.055,.11)),ln*.88*(1.-A.a)); c=mix(c,alb*2.1+vec3(.12,.06,.0)*A.a,A.a);
+  float pl=max(P.r,max(P.g,P.b)); bool act=B.a>.51, foe=B.a>.76; if(act&&pl>.6){ P*=(.6+(pl-.6)*.22)/pl; pl=.6+(pl-.6)*.22; } if(pl>.001){ float qn=6.; float ql=floor(sqrt(pl)*qn+by*.8)/qn; P*=ql*ql/pl; } L+=P; if(act){ float lm=max(L.r,max(L.g,L.b)); if(lm>1.5) L*=(1.5+(lm-1.5)*.2)/lm; L=max(L,foe?mix(vec3(.4,.46,.58),vec3(.5,.64,.86),uNight):vec3(.42,.42,.46)); } else { float lm=max(L.r,max(L.g,L.b)); if(lm>1.15) L*=(1.15+(lm-1.15)*.32)/lm; }
+  vec3 c=alb*L; c+=alb*hi*.35*(L+.2); float dark=act?uNight*(1.-smoothstep(.12,.45,pl)):0.; c=mix(c,mix(min(c*vec3(.2,.18,.28),vec3(.075,.055,.11)),foe?vec3(.5,.74,.92):vec3(.95,.62,.3),dark*.85),ln*.88*(1.-A.a)); c=mix(c,alb*2.1+vec3(.12,.06,.0)*A.a,A.a);
   if(act && ln<.5){ ivec2 J=clamp(I+ivec2(0,2),ivec2(0),mx); float ub=texelFetch(g1,J,0).a; if(abs(ub-B.a)>.003 && texelFetch(gD,J,0).r-d>.00004) c=mix(c,foe?mix(vec3(.62,.8,.95),vec3(.3,.72,1.),uNight):mix(vec3(1.,.93,.8),vec3(1.,.66,.3),uNight),foe?.62:.45)*1.; }
-  if(ow>0.&&(rim||ln>.5)){ c=ow>.985?vec3(1.5,.16,.3):vec3(1.5,.62,.12); A.a=.9; }
+  if(ow>0.&&(rim||ln>.5)){ c=ow>.985?vec3(1.6,.05,.16):vec3(1.5,.3,.95); A.a=.9; }
   float fog=uFogK*smoothstep(0.,1.,length((w.xz-uFocus.xz)*vec2(.8,1.))/uFocus.w-.35); c=mix(c,uFog,clamp(fog,0.,.85));
   o=vec4(c,1.); vec3 br=max(c-.75,0.)*(act?.25:.9)+c*A.a*.35; ob=vec4(br,1.);
 }`;
 
-/** A bearer behind something still shows, as a scrim in their own colour. Drawn over the lit picture, reading depth. */
+/** The nearest depth of each bearer, one channel each, whatever stands in front of them. */
 export const veilFS = /* glsl */ `#version 300 es
 ${HEAD}
-layout(location=0) out vec4 o; layout(location=1) out vec4 ob; uniform sampler2D gD; uniform vec3 uCol;
-void main(){ ivec2 I=ivec2(gl_FragCoord.xy); float d=(gl_FragCoord.z-texelFetch(gD,I,0).r)*179.; if(d<.98) discard; if(((I.x+I.y)&1)==1) discard; o=vec4(uCol,.5); ob=vec4(0.); }`;
+out vec4 o; uniform vec4 uCh; void main(){ o=mix(vec4(1.),vec4(gl_FragCoord.z),uCh); }`;
+/** A bearer behind something still shows: a solid line round them in their own colour, and a scrim if it is not another bearer in the way. */
+export const veilMixFS = /* glsl */ `#version 300 es
+${HEAD}
+layout(location=0) out vec4 o; layout(location=1) out vec4 ob; uniform sampler2D tV,gD,g1; uniform vec3 uCols[4];
+void main(){ ivec2 I=ivec2(gl_FragCoord.xy),mx=textureSize(tV,0)-1; vec4 v=texelFetch(tV,I,0); if(min(min(v.x,v.y),min(v.z,v.w))>.999) discard; float d=texelFetch(gD,I,0).r,id=texelFetch(g1,I,0).a;
+  vec4 a=texelFetch(tV,min(I+ivec2(1,0),mx),0),b=texelFetch(tV,max(I-ivec2(1,0),ivec2(0)),0),e=texelFetch(tV,min(I+ivec2(0,1),mx),0),f=texelFetch(tV,max(I-ivec2(0,1),ivec2(0)),0);
+  for(int i=0;i<4;i++){ if(v[i]>.999||(v[i]-d)*179.<.16) continue; if(max(max(a[i],b[i]),max(e[i],f[i]))>.999){ o=vec4(uCols[i],1.); ob=vec4(uCols[i]*.12,0.); return; } bool bearer=id>.51&&id<.76; if(!bearer&&((I.x+I.y)&1)==0){ o=vec4(uCols[i],.5); ob=vec4(0.); return; } }
+  discard; }`;
 
 export const blurFS = /* glsl */ `#version 300 es
 ${HEAD}

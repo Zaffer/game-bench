@@ -30,6 +30,9 @@ const S: Record<string, [number, (i: number) => M, number?]> = {
   // the lullaby, a phrase at a time: hummed by whoever is carrying, and then by something with lungs like a church
   hum: [3, (i) => { const P = [["D4", "A4", "G4"], ["G4", "E4", "F4"], ["A4", "F4", "D4"]][i]!; let r: M = buf(0.1), t = 0; P.forEach((n, j) => { const d = j === 1 ? 0.26 : 0.46; r = sum(r, choir(H(n), d, 0.9, "mm", 2, { att: 0.07, rel: 0.22 }), t, 1.4); t += d; }); return r; }, 0.62],
   croon: [3, (i) => { const P = [["D2", "A2", "G2"], ["G2", "E2", "F2"], ["A2", "F2", "D2"]][i]!; let r: M = buf(0.1), t = 0; P.forEach((n, j) => { const d = j === 1 ? 0.45 : 0.8; r = sum(r, choir(H(n), d, 1, "oo", 5, { att: 0.16, rel: 0.7 }), t, 1.2); r = sum(r, choir(H(n) * 2, d, 0.7, "ah", 4, { att: 0.2, rel: 0.7 }), t, 0.5); t += d; }); return r; }, 0.9],
+  // one note of it at a time: yours, and hers
+  notelo: [1, () => choir(H("D4"), 0.5, 1, "mm", 3, { att: 0.03, rel: 0.3 }), 0.66], notehi: [1, () => choir(H("A4"), 0.5, 1, "mm", 3, { att: 0.03, rel: 0.3 }), 0.66], notebad: [1, () => sum(choir(H("C#4"), 0.35, 1, "mm", 2, { att: 0.03, rel: 0.2 }), choir(H("C4"), 0.5, 0.8, "mm", 2, { att: 0.03, rel: 0.3 }), 0.12, 1), 0.6],
+  herlo: [1, () => { let r: M = choir(H("D2"), 0.6, 1, "oo", 5, { att: 0.05, rel: 0.8 }); r = sum(r, choir(H("D3"), 0.6, 0.8, "ah", 4, { att: 0.05, rel: 0.7 }), 0, 0.6); return r; }, 0.95], herhi: [1, () => { let r: M = choir(H("A2"), 0.6, 1, "oo", 5, { att: 0.05, rel: 0.8 }); r = sum(r, choir(H("A3"), 0.6, 0.8, "ah", 4, { att: 0.05, rel: 0.7 }), 0, 0.6); return r; }, 0.95],
   // the line
   plop: [3, (i) => mix([chirp(230 + i * 40, 720 + i * 70, 0.075, [1, 0.25]), 1], [nb(0.14, 1200, 500, 1.2, ad(0.005, 26)), 0.35]), 0.34],
   nibble: [3, (i) => mix([chirp(520 + i * 60, 900 + i * 60, 0.035, [1, 0.2]), 0.9], [ping(1650 + i * 90, 60), 0.3]), 0.2],
@@ -45,7 +48,7 @@ const S: Record<string, [number, (i: number) => M, number?]> = {
   blip: [5, (i) => { const f = 165 * 2 ** ((i * 1.5) / 12), v = [480, 650, 380, 560, 720][i]!; const b = buf(0.075); let p = 0; for (let k = 0; k < b.length; k++) { const t = k / SR; p += (f * (1 + 0.06 * Math.sin(t * 60))) / SR; b[k] = (p % 1) * 2 - 1; } return env(mix([filt(b.slice(), "bp", v, 4), 1.2], [filt(b.slice(), "bp", v * 2.6, 5), 0.5], [filt(b, "lp", 300), 0.4]), (t) => Math.sin(Math.min(1, t / 0.075) * Math.PI) ** 0.7); }, 0.24],
 };
 function H(n: string) { return mtof(N(n)); }
-const ROOM = new Set(["deflect", "shatter", "boom", "slam", "roar", "groan", "howl", "bell", "hearth", "temper", "rest", "treasure", "wave", "combo", "lift", "revive", "down", "handbell", "icebreak", "crack", "hitbig", "moan", "hum", "croon", "caught"]);
+const ROOM = new Set(["deflect", "shatter", "boom", "slam", "roar", "groan", "howl", "bell", "hearth", "temper", "rest", "treasure", "wave", "combo", "lift", "revive", "down", "handbell", "icebreak", "crack", "hitbig", "moan", "hum", "croon", "notelo", "notehi", "herlo", "herhi", "caught"]);
 export function sfx() {
   srand(4242); const clips: { k: string; m: M }[] = []; for (const k in S) { const [n, f, g = 0.6] = S[k]!; for (let i = 0; i < n; i++) { let m = norm(f(i), g * 0.8); if (ROOM.has(k)) { const b = new Buf(m.length + SR * 0.9); b.add(m, 0, 0.8); const r = reverb(b, 0.9, 0.3, { wrap: false, dark: 0.5, hp: 200 }); m = new Float32Array(r.n); for (let j = 0; j < r.n; j++) m[j] = (r.L[j]! + r.R[j]!) / 2; norm(m, g * 0.8); } let e = m.length; while (e > 200 && Math.abs(m[e - 1]!) < 0.0012) e--; m = m.slice(0, e); const fd = Math.min(400, m.length >> 2); for (let j = 0; j < fd; j++) m[m.length - 1 - j]! *= j / fd; clips.push({ k, m }); } }
   // loops at the end: wind, storm, fire

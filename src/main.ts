@@ -67,7 +67,7 @@ export class App {
   toTitle() { this.save(); this.net.leave(); this.fade(() => { this.game = null; this.seats = []; this.state = "title"; this.idle = this.backdrop(); this.view.g = this.idle; this.view.setMap(); this.camTitle(); this.ui.touchUI(false); this.ui.title(); }); }
   save() { const g = this.game; if (!g || this.state !== "play" || g.client || !g.flags.begun || g.duel?.on) return; const s = g.story.save(); for (const r of this.roster) if (!s.players.some((p) => p.hero === r.hero)) s.players.push(r); store.set("save", s); this.saveT = 45; }
   act(p: Actor, act: string, arg = "") { if (act === "travel") { this.travel(arg); return; } if (this.net.on && !this.net.host) this.net.send(act, arg); else this.game!.story.ui(p, act, arg); }
-  canTravel(p: Actor) { const g = this.game!; return g.mapId === "vale" && !g.client && !g.story.boss && !g.story.egg && !g.story.siege && !g.duel?.on && g.map.hearths.some((h) => h.lit && dist(h.x, h.z, p.x, p.z) < 7); }
+  canTravel(p: Actor) { const g = this.game!; return g.mapId === "vale" && !g.client && !g.story.boss && !(g.story.egg && !g.flags.egg_home) && !g.story.siege && !g.duel?.on && g.map.hearths.some((h) => h.lit && dist(h.x, h.z, p.x, p.z) < 7); }
   private travel(id: string) { const g = this.game!, h = g.map.hearths.find((q) => q.id === id); if (!h?.lit) return; this.sound("travel"); this.fade(() => { g.story.lastHearth = id; g.players.forEach((p, i) => { const q = g.solid(h.x + Math.sin(i * 1.3 + 0.4) * 2.7, h.z + Math.cos(i * 1.3 + 0.4) * 2.7); p.x = q.x; p.z = q.z; p.y = g.map.height(q.x, q.z); }); const d = g.story.dog; if (d) { d.x = h.x + 2; d.z = h.z + 2.4; } g.clock = (g.clock + 1) % 24; this.view.cam.snap = true; this.save(); }); }
 
   /* ---- the loop ---- */

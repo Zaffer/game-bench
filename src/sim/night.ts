@@ -45,7 +45,7 @@ export class Night {
   }
   private send() {
     const g = this.g, S = this.on!, W = WAVES[S.wave]!; S.wave++; S.phase = "fight"; this.st.works.wave(); const more = g.players.length - 1;
-    W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i]!]!, list = kinds.slice(); for (let k = 0; k < Math.round(more * 1.5) + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
+    W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i] ?? i]!, list = kinds.slice(); for (let k = 0; k < Math.round(more * 1.5) + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
       const a = (j - list.length / 2) * 1.5, q = g.solid(HX + dx * 24 + dz * a + g.rng.range(-1, 1), HZ + 1 + dz * 21 + dx * a + g.rng.range(-1, 1)), f = this.st.addFoe(k, q.x, q.z); f.lvl += S.grade * 2 + (this.st.F("ended") ? 1 : 0); f.max *= 1 + 0.08 * S.wave + 0.12 * S.grade; f.hp = f.max;
       if (f.ai) f.ai.mem.hearth = k === "nipper" || k === "ox" || j % 3 !== 1 ? 1 : 0; }); });
     g.ev("wave", HX, HZ, { p: S.wave }); if (S.wave >= 3 && this.st.F("dagny_ally")) this.muster(S.wave); if (S.wave >= 2) this.turnOut();

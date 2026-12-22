@@ -28,7 +28,7 @@ function bury(g: Game, a: Actor, s: { x: number; z: number; r: number }) {
 }
 export function stepSquads(g: Game, dt: number) {
   if (!g.noSpawn) { let L = slots.get(g.map); if (!L) slots.set(g.map, (L = g.map.spawns.map((s) => ({ s, q: null, clearedAt: -1e9 })))); const k = Math.floor(g.time * 4); if (k !== Math.floor((g.time - dt) * 4)) for (const o of L) {
-    let near = 1e9; for (const p of g.players) near = Math.min(near, dist(p.x, p.z, o.s.x, o.s.z)); const ok = (!o.s.when || g.story.cond(o.s.when)) && (!o.s.night || g.night);
+    let near = 1e9; for (const p of g.players) near = Math.min(near, dist(p.x, p.z, o.s.x, o.s.z)); const ok = (!o.s.when || g.story.cond(o.s.when)) && (!o.s.night || g.night) && (!g.flags.ended || g.map.indoor || !KINDS[o.s.kind.split(/[+*]/)[0]!]!.cold || (/^wolf|^alpha/.test(o.s.kind) ? !g.flags.alpha_done : g.night && dist(o.s.x, o.s.z, 224, 34) < 46));
     if (!o.q) { const B = g.story.boss; if (ok && !g.duel && !(B && dist(B.x, B.z, o.s.x, o.s.z) < 44) && near < 36 && near > 17 && g.time - o.clearedAt > 700) o.q = spawnSquad(g, o.s); } else if (!o.q.members.some((m) => !m.dead && !m.gone)) { o.q.cleared = true; o.clearedAt = g.time; g.story.onClear(o.q.id); o.q = null; } else if (near > 62 || (!ok && near > 40)) { for (const m of o.q.members) m.gone = true; o.q = null; }
   } }
   for (let i = g.squads.length - 1; i >= 0; i--) { const q = g.squads[i]!; q.members = q.members.filter((m) => !m.dead && !m.gone); if (!q.members.length) { g.squads.splice(i, 1); continue; } think(g, q, dt); }

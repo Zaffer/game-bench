@@ -10,6 +10,8 @@ export interface Light { x: number; y: number; z: number; r: number; c: [number,
 interface Inst { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; pos: Float32Array; par: Float32Array; ap: THREE.InstancedBufferAttribute; aq: THREE.InstancedBufferAttribute; n: number }
 const raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o: Partial<THREE.ShaderMaterialParameters> = {}) => { const m = new THREE.RawShaderMaterial({ uniforms: u, vertexShader: vs.replace("#version 300 es\n", ""), fragmentShader: fs.replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, ...o }); return m; };
 
+/** Whose is whose, everywhere: gold, blue, green, violet. */
+export const SLOT = [0xffc35a, 0x6fc8ff, 0x9fe07a, 0xe79bff];
 export class Renderer {
   gl: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.OrthographicCamera(); sunCam = new THREE.OrthographicCamera();
   elev = 0.72; scale = 3; lw = 640; lh = 360; zoom = 1; quality = 2;
@@ -22,7 +24,7 @@ export class Renderer {
   lights: Light[] = []; env = { sun: new THREE.Vector3(-0.5, 0.62, 0.42), sunC: new THREE.Color(1, 1, 1), sky: new THREE.Color(), gnd: new THREE.Color(), fog: new THREE.Color(), fogK: 0.5, night: 0, cold: 0, fade: 1, hurt: new THREE.Vector3(), air: new THREE.Vector3(1, 1, 1) };
   private mapGroup = new THREE.Group(); private insts = new Map<string, Inst>(); private buckets = new Map<number, number[]>(); private lastCull = { x: 1e9, z: 1e9, w: 0 };
   map!: GameMap; fades = new Float32Array(0); hidden = new Set<number>(); waterMat!: THREE.RawShaderMaterial; grassMat!: THREE.RawShaderMaterial; private grass: { m: THREE.Mesh; x: number; z: number }[] = []; private chunks: { m: THREE.Mesh; x: number; z: number }[] = [];
-  actors = new THREE.Group(); fx = new THREE.Scene(); stampScene = new THREE.Scene(); private stampCam = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
+  actors = new THREE.Group(); fx = new THREE.Scene(); veils = new THREE.Scene(); private mVeil: THREE.RawShaderMaterial; private rtV!: THREE.WebGLRenderTarget; stampScene = new THREE.Scene(); private stampCam = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
   stats = { draws: 0, tris: 0 };
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -30,7 +32,7 @@ export class Renderer {
     this.gl.autoClear = false; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.info.autoReset = false; THREE.ColorManagement.enabled = false;
     this.heatData = new Uint8Array(4); this.heatTex = new THREE.DataTexture(this.heatData, 1, 1);
     this.rtT = new THREE.WebGLRenderTarget(2048, 2048, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    this.world = { uHeat: { value: this.heatTex }, uTrail: { value: this.rtT.texture }, uSize: { value: 256 }, uTime: { value: 0 }, uIndoor: { value: 0 } };
+    this.world = { uHeat: { value: this.heatTex }, uTrail: { value: this.rtT.texture }, uSize: { value: 256 }, uTime: { value: 0 }, uIndoor: { value: 0 }, uSummer: { value: 0 } };
     this.rtS = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) });
     this.quad.geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad.frustumCulled = false; this.qs.add(this.quad);
     const L = () => Array.from({ length: MAXL }, () => new THREE.Vector4());
@@ -38,6 +40,7 @@ export class Renderer {
     this.mBlur = raw(S.fsq, S.blurFS, { t: { value: null }, uD: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
     this.mGrade = raw(S.fsq, S.gradeFS, { t: { value: null }, b: { value: null }, gi: { value: null }, uTime: this.world.uTime!, uNight: { value: 0 }, uCold: { value: 0 }, uFade: { value: 1 }, uHurt: { value: this.env.hurt }, uAir: { value: this.env.air }, uPx: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
     this.mBlit = raw(S.fsq, S.blitFS, { t: { value: null }, uR: { value: new THREE.Vector4(0, 0, 1, 1) } }, { depthTest: false, depthWrite: false });
+    this.mVeil = raw(S.fsq, S.veilMixFS, { tV: { value: null }, gD: { value: null }, g1: { value: null }, uCols: { value: SLOT.slice(0, 4).map((c) => { const q = new THREE.Color(c); return new THREE.Vector3(q.r, q.g, q.b); }) } }, { transparent: true, depthTest: false, depthWrite: false });
     this.scene.add(this.mapGroup, this.actors); this.scene.matrixWorldAutoUpdate = true; this.resize();
   }
 
@@ -47,11 +50,12 @@ export class Renderer {
     const target = innerHeight < 480 ? 300 : 360; this.scale = Math.max(1, Math.round(h / target)); if (w / this.scale > 1100) this.scale = Math.ceil(w / 1100);
     this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); this.canvas.style.width = innerWidth + "px"; this.canvas.style.height = innerHeight + "px";
     this.lw = Math.ceil(w / this.scale) + 2; this.lh = Math.ceil(h / this.scale) + 2;
-    for (const r of [this.rtG, this.rtL, this.rtB1, this.rtB2, this.rtF]) r?.dispose();
+    for (const r of [this.rtV, this.rtG, this.rtL, this.rtB1, this.rtB2, this.rtF]) r?.dispose();
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
     this.rtG = new THREE.WebGLRenderTarget(this.lw, this.lh, { count: 2, ...near, depthTexture: new THREE.DepthTexture(this.lw, this.lh, THREE.UnsignedIntType) });
     this.rtL = new THREE.WebGLRenderTarget(this.lw, this.lh, { count: 2, ...near, type: THREE.HalfFloatType, depthBuffer: false }); this.rtL.textures[1]!.minFilter = this.rtL.textures[1]!.magFilter = THREE.LinearFilter;
     const bw = this.lw >> 1, bh = this.lh >> 1; for (const k of ["rtB1", "rtB2"] as const) this[k] = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.rtV = new THREE.WebGLRenderTarget(this.lw, this.lh, { ...near, type: THREE.HalfFloatType, depthBuffer: false });
     this.rtF = new THREE.WebGLRenderTarget(this.lw, this.lh, { ...near, depthBuffer: false }); this.lastCull.x = 1e9;
   }
   get ppm() { return PPM * this.zoom; }
@@ -147,7 +151,7 @@ export class Renderer {
     const L = this.lights, hw = this.viewW() / 2, hh = this.viewH() / 2; const vis = L.filter((l) => Math.abs(l.x - fx) < hw + l.r && Math.abs(l.z - this.focus.z) < hh + l.r + 2); if (vis.length > MAXL) vis.sort((a, b) => (b.pr ?? 0) - (a.pr ?? 0) || hyp(a.x - fx, a.z - this.focus.z) - hyp(b.x - fx, b.z - this.focus.z)); const n = Math.min(this.quality > 1 ? MAXL : this.quality ? 14 : 7, MAXL, vis.length), U = this.mLight.uniforms;
     for (let i = 0; i < n; i++) { const l = vis[i]!; U.uL!.value[i].set(l.x, l.y, l.z, l.r); U.uLC!.value[i].set(l.c[0], l.c[1], l.c[2], 0); }
     U.uLN!.value = n; U.g0!.value = this.rtG.textures[0]; U.g1!.value = this.rtG.textures[1]; U.gD!.value = this.rtG.depthTexture; U.uInv!.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); U.uShOn!.value = shOn ? 1 : 0; U.uFogK!.value = this.env.fogK; U.uFocus!.value.set(this.focus.x, this.focus.y, this.focus.z, Math.max(hw, hh)); U.uNight!.value = this.env.night;
-    this.pass(this.mLight, this.rtL); this.onFx?.(this.rtG.depthTexture!, 1 / this.lw, 1 / this.lh); g.setRenderTarget(this.rtL); g.render(this.fx, c);
+    this.pass(this.mLight, this.rtL); this.onFx?.(this.rtG.depthTexture!, 1 / this.lw, 1 / this.lh); if (this.veils.children.length) { g.setRenderTarget(this.rtV); g.setClearColor(0xffffff, 1); g.clear(); g.render(this.veils, c); const V = this.mVeil.uniforms; V.tV!.value = this.rtV.texture; V.gD!.value = this.rtG.depthTexture; V.g1!.value = this.rtG.textures[1]; this.pass(this.mVeil, this.rtL); } g.setRenderTarget(this.rtL); g.render(this.fx, c);
     const B = this.mBlur.uniforms; B.t!.value = this.rtL.textures[1]; B.uD!.value.set(1.5 / this.rtB1.width, 0); this.pass(this.mBlur, this.rtB1); B.t!.value = this.rtB1.texture; B.uD!.value.set(0, 1.5 / this.rtB1.height); this.pass(this.mBlur, this.rtB2); B.t!.value = this.rtB2.texture; B.uD!.value.set(3.5 / this.rtB1.width, 0); this.pass(this.mBlur, this.rtB1); B.t!.value = this.rtB1.texture; B.uD!.value.set(0, 3.5 / this.rtB1.height); this.pass(this.mBlur, this.rtB2);
     const Q = this.mGrade.uniforms; Q.t!.value = this.rtL.textures[0]; Q.b!.value = this.rtB2.texture; Q.gi!.value = this.rtG.textures[1]; Q.uNight!.value = this.env.night; Q.uCold!.value = this.env.cold; Q.uFade!.value = this.env.fade; this.pass(this.mGrade, this.rtF);
     const w = this.canvas.width / this.scale / this.lw, h = this.canvas.height / this.scale / this.lh; this.mBlit.uniforms.t!.value = this.rtF.texture; this.mBlit.uniforms.uR!.value.set((1 - w) / 2 + this.sub.x / this.lw, (1 - h) / 2 - this.sub.y / this.lh, w, h); this.pass(this.mBlit, null);
