@@ -12,7 +12,7 @@ export class Heat {
   tex: Uint8Array; dirty = true; thaw = 0; cold = 0.6; private acc = 0;
   burning = new Set<number>(); /** Fishing holes: somebody, or something, keeps them open. */ kept = new Set<number>();
   constructor(public map: GameMap) {
-    const n = (this.n = map.size), c = n * n; this.temp = new Float32Array(c); this.snow = new Float32Array(c); this.wet = new Float32Array(c); this.ice = new Float32Array(c); this.fire = new Float32Array(c); this.fuel = new Float32Array(c); this.life = new Float32Array(c); this.base = new Float32Array(c); this.tex = new Uint8Array(c * 4); this.reset();
+    const n = (this.n = map.size), c = n * n; this.temp = new Float32Array(c); this.snow = new Float32Array(c); this.wet = new Float32Array(c); this.ice = new Float32Array(c); this.fire = new Float32Array(c); this.fuel = new Float32Array(c); this.life = new Float32Array(c); this.base = new Float32Array(c); this.tex = new Uint8Array(c * 4); this.banks(); this.reset();
   }
   reset() {
     this.kept.clear(); if (!this.map.indoor && this.n > 200) for (const s of STOOLS) for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) if (hyp((s.hx | 0) + x + 0.5 - s.hx, (s.hz | 0) + z + 0.5 - s.hz) < 1.05) this.kept.add(this.idx(s.hx + x, s.hz + z));
@@ -57,6 +57,9 @@ export class Heat {
     }
     this.dirty = true;
   }
-  private write(i: number) { const o = i * 4; this.tex[o] = sat(this.temp[i]! * 0.5 + 0.5) * 255; this.tex[o + 1] = sat(this.snow[i]!) * 255; this.tex[o + 2] = (this.map.water[i] ? this.ice[i]! : this.wet[i]!) * 255; this.tex[o + 3] = this.life[i]! * 255; }
+  /** Banks take the ice beside them, so the shore is drawn where the ground dips and not where the grid does. */
+  private bank = new Map<number, number[]>(); private bankOf = new Map<number, number>();
+  private banks() { const n = this.n, W = this.map.water; for (let z = 2; z < n - 2; z++) for (let x = 2; x < n - 2; x++) { const i = z * n + x; if (W[i]) continue; let b = -1, bd = 99; for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const j = i + dz * n + dx, d = dx * dx + dz * dz; if (W[j] && d < bd) { bd = d; b = j; } } if (b < 0) continue; this.bankOf.set(i, b); const L = this.bank.get(b); if (L) L.push(i); else this.bank.set(b, [i]); } }
+  private write(i: number) { const o = i * 4; this.tex[o] = sat(this.temp[i]! * 0.5 + 0.5) * 255; this.tex[o + 1] = sat(this.snow[i]!) * 255; this.tex[o + 2] = (this.map.water[i] ? this.ice[i]! : this.bankOf.has(i) ? this.ice[this.bankOf.get(i)!]! : this.wet[i]!) * 255; this.tex[o + 3] = this.life[i]! * 255; const L = this.bank.get(i); if (L) for (const j of L) this.tex[j * 4 + 2] = this.tex[o + 2]!; }
   writeAll() { for (let i = 0; i < this.temp.length; i++) this.write(i); this.dirty = true; }
 }

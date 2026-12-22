@@ -134,7 +134,7 @@ export class Renderer {
     let ch = false; const want = new Set<number>(); const tan = Math.cos(this.elev) / Math.sin(this.elev);
     for (const p of pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
     for (const i of this.fading) if (!want.has(i)) { this.fades[i] = Math.min(1, this.fades[i]! + dt * 4); ch = true; if (this.fades[i]! >= 1) this.fading.delete(i); }
-    for (const i of want) { this.fading.add(i); const v = Math.max(0, this.fades[i]! - dt * 6); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
+    for (const i of want) { this.fading.add(i); const v = Math.max(this.map.props[i]!.t === "greathearth" ? Math.min(0.52, this.fades[i]!) : 0, this.fades[i]! - dt * 6); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
   }
   private fading = new Set<number>();
 
