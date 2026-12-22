@@ -39,10 +39,10 @@ export function beastGeo(B: Beast) {
 }
 const T = { a: new V(), b: new V(), c: new V() }, tm = new THREE.Matrix4();
 export class Quad extends Rig {
-  ph = Math.random() * 6; face = 0; first = true; crouch = 0; pit = 0; headP = 0; headY = 0; jaw = 0; roll = 0; stretch = 0; lagT = 0; muzzle = new V(); headYw = 0; top = 1; sit = 0;
+  ph = Math.random() * 6; face = 0; first = true; crouch = 0; pit = 0; headP = 0; headY = 0; jaw = 0; roll = 0; stretch = 0; lagT = 0; muzzle = new V(); headYw = 0; top = 1; sit = 0; lean = 1;
   constructor(geo: THREE.BufferGeometry, world: Record<string, THREE.IUniform>, id: number, public B: Beast) { super(geo, world, id); }
   update(a: Actor, dt: number) {
-    this.t += dt; this.surface(a, dt); if (this.first) { this.face = a.face; this.first = false; } const live = a.stop <= 0 && a.frozen <= 0, h = live ? dt : 0, B = this.B, bs = this.bones, s = a.scale; this.face = dampAng(this.face, a.face, 18, h); const c = Math.cos(this.face), sn = Math.sin(this.face), v = Math.hypot(a.vx, a.vz), vf = a.vx * sn + a.vz * c, run = sat((v - 3.2) / 3); this.ph += (v * h * TAU) / (B.stride * s * (0.65 + run * 0.6));
+    this.t += dt; this.surface(a, dt); if (this.first) { this.face = a.face; this.first = false; } const live = a.stop <= 0 && a.frozen <= 0, h = live ? dt : 0, B = this.B, bs = this.bones, s = a.scale; /* Head on, a dog is a post. Standing still they turn a little and look at you over the shoulder. */ const w0 = Math.atan2(Math.sin(a.face), Math.cos(a.face)), look = (B.pack || a.kind === "pup") && (a.act === "idle" || a.act === "sit" || a.act === "happy") && Math.hypot(a.vx, a.vz) < 0.5 && Math.abs(w0) < 0.8; if (!look || Math.abs(w0) > 0.2) this.lean = w0 >= 0 ? 1 : -1; const want = look ? this.lean * 0.95 : a.face; this.face = dampAng(this.face, want, look ? 7 : 18, h); const c = Math.cos(this.face), sn = Math.sin(this.face), v = Math.hypot(a.vx, a.vz), vf = a.vx * sn + a.vz * c, run = sat((v - 3.2) / 3); this.ph += (v * h * TAU) / (B.stride * s * (0.65 + run * 0.6));
     let cr = 0, pit = 0, hp = 0, hy = Math.sin(this.t * 0.7 + a.id) * 0.25 * (1 - sat(v)), jaw = 0, roll = 0, st = 0, sit = 0, k = 14; const u = sat(a.t / Math.max(0.01, a.dur)), f = this.ph;
     if (v > 0.4) { pit = Math.sin(f) * 0.15 * run; cr = run * 0.08; hp = -0.1 * run + Math.sin(f + 0.6) * 0.1; } else hp = Math.sin(this.t * 1.6) * 0.05;
     switch (a.act) {
@@ -54,6 +54,7 @@ export class Quad extends Rig {
       case "dead": roll = 1.5 * easeIn(sat(a.t / 0.35)); cr = 0.55; hp = 0.3; k = 20; break;
     }
     if (this.B.pack && a.act === "idle" && v < 0.5) jaw = 0.25 + Math.sin(this.t * 9) * 0.08; if (a.panic > 0) { hp = -0.5; jaw = 0.5; }
+    if (look) hy = clamp(w0 - want, -0.75, 0.75);
     this.crouch = damp(this.crouch, cr, k, h); this.pit = damp(this.pit, pit, k, h); this.headP = damp(this.headP, hp, k, h); this.headYw = damp(this.headYw, hy, k * 0.7, h); this.jaw = damp(this.jaw, jaw, 22, h); this.roll = damp(this.roll, roll, k, h); this.stretch = damp(this.stretch, st, k, h); this.sit = damp(this.sit, sit, 9, h);
     const L = B.len, R = this.root, H = B.leg * (1 - this.crouch) + B.r * 0.35, bob = v > 0.4 ? Math.abs(Math.sin(f)) * B.leg * 0.16 * (0.3 + run) : Math.sin(this.t * 2.2 + a.id) * 0.006; trs(R, a.x + this.jit, a.y + a.alt + 0.01 + Math.abs(Math.sin(Math.min(1.57, this.roll))) * B.r * 0.7 * (a.dead ? 1 : 0), a.z, 0, this.face, this.roll * (a.dead ? 1 : 0.5), s);
     const sitD = this.sit; const rump = trs(bs[1]!, 0, H + bob - this.pit * L * 0.35 - sitD * B.leg * 0.62, -L * 0.36, this.pit + run * 0.02 - sitD * 0.55, 0, 0), ch = trs(bs[2]!, 0, H + bob + this.pit * L * -0.0 + 0.02 - this.pit * -L * -0.4 + sitD * 0.03, L * 0.36 + this.stretch * 0.4, this.pit - sitD * 0.5, this.headYw * 0.2, 0);
