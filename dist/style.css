@@ -201,3 +201,5 @@ body[data-dev=touch] .lead.aside p{display:none}
 body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
 
 .hud.unv>*:not(.toasts):not(.bark){opacity:0!important}
+
+.rimeedge{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 calc(var(--u)*46) calc(var(--u)*4) #bfe6ffb0,inset 0 0 calc(var(--u)*14) #eaf8ffd0;animation:rimep 1s steps(4) infinite}@keyframes rimep{50%{filter:opacity(.55)}}

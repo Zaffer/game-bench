@@ -130,7 +130,7 @@ export class Renderer {
   }
   /** Dither tall things that stand between a point and the camera. */
   updateFades(pts: { x: number; y: number; z: number; r?: number }[], dt: number) {
-    this.peep.forEach((v, i) => { const p = pts[i]; if (!p) { v.z = 0; return; } const k = this.ppm; v.set(this.lw / 2 + (p.x - this.focus.x) * k, this.lh / 2 - ((p.z - this.focus.z) * Math.sin(this.elev) - (p.y + 0.85 - this.focus.y) * Math.cos(this.elev)) * k, (p.r ?? 44) * this.zoom, 0); });
+    this.peep.forEach((v, i) => { const p = pts[i]; if (!p) { v.z = 0; return; } const k = this.ppm; v.set(this.lw / 2 + (p.x - this.focus.x) * k, this.lh / 2 - ((p.z - this.focus.z) * Math.sin(this.elev) - (p.y + 0.85 - this.focus.y) * Math.cos(this.elev)) * k, (p.r ?? 60) * this.zoom, 0); });
     let ch = false; const want = new Set<number>(); const tan = Math.cos(this.elev) / Math.sin(this.elev);
     for (const p of pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
     for (const i of this.fading) if (!want.has(i)) { this.fades[i] = Math.min(1, this.fades[i]! + dt * 4); ch = true; if (this.fades[i]! >= 1) this.fading.delete(i); }
