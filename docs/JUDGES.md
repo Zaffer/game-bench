@@ -182,3 +182,23 @@ Phone **8.0**, couch **7.5**, solo **8.5**, after the ending **8.2**.
 - [x] money: Long Nights 14+4n, winters 28+8n, bouts doubled, the pit pays by depth; wax for the lamps is held back from the sale; a lost card game gives a card every other time, and rivals have more to say
 - [x] building has a moment: menu closes, camera goes there, Hob comes out to look, two knocks and it is up
 - [x] bouts and the pit scale with the tempers and edges you bring; crew floors have Wren Clinker, who chalks the doors, and says what keeps the next one
+
+## Round 7 (build of min 525): combat 8, newcomer 8.5, couch 8.5
+Best of it: the deflect, crack, heavy, shatter loop; Pip's "I put So Far"; Bettany and Tam; the lullaby with wrong notes; "You cannot agree"; one shops while the other talks.
+### Combat
+- [x] grabs always let go within about two seconds and say what to press; others hurt less while you are held; the guard rises whenever it is held and you are free
+- [x] coal from ordinary blows falls off per target; a heavy on something cracked still pays; poise falls off for repeated light blows and rises with progress
+- [x] striped red = dash, plain pink = lid; no temper page during bosses, raids and bouts; frost at the edge of the picture when nearly out
+- [x] attacks overlap more as the hearths come back, on ordinary and hard winters only
+### Newcomer
+- [x] Joss leaves his coat on the snow, and it stays; the egg always comes out where everybody can see, the hearth is no longer cut open; big lines are said in the middle of the picture
+- [x] the Reeve cannot be left before she names the three; she remembers "light more first"; Bettany no longer answers questions nobody asked; Vesper knows Cob
+- [x] shores, burns, melt edges, ice, moss and puddles follow no grid (warped sampling, banks take the ice beside them, floes instead of mesh)
+- [x] hints: once each, not in Hob, not after the fact; place remarks not after the place is settled; after the ending "See who is still up" comes before the Long Night
+- [x] Hob has something to say to the hatchling, once each; the perk page has "Later"
+### Couch
+- [x] "Down" sits with that player's own warmth; "Maren is talking. You're next."; half panels hide the warmth under them; danger circles go when the boss does
+- [x] each seat is taught its own basics; four times down and the game mentions a kinder winter; a pointer to a boss off the picture; a glint on the bell rope; Suet fetches a friend left far behind
+- [x] packs have a clearing to fight in
+### Found on the way
+- [x] a foe pacing behind the longhouse could hold a night open for ever: `night.ts` now measures progress, not stillness
