@@ -14,8 +14,11 @@ export abstract class Rig {
     const mat = new THREE.RawShaderMaterial({ uniforms: this.U, vertexShader: S.solidVS("#define BONES").replace("#version 300 es\n", ""), fragmentShader: S.solidFS("#define BONES").replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false;
   }
+  veil?: THREE.Mesh;
+  /** The see-through copy of a player, for when a hollow or a tree stands in front. */
+  addVeil(col: number, depth: THREE.IUniform) { const c = new THREE.Color(col), m = new THREE.RawShaderMaterial({ uniforms: { ...this.U, gD: depth, uCol: { value: new THREE.Vector3(c.r, c.g, c.b) } }, vertexShader: S.solidVS("#define BONES").replace("#version 300 es\n", ""), fragmentShader: S.veilFS.replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false }); this.veil = new THREE.Mesh(this.mesh.geometry, m); this.veil.frustumCulled = false; this.veil.renderOrder = -2; return this.veil; }
   setGeo(g: THREE.BufferGeometry) { this.mesh.geometry = g; }
-  dispose() { (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
+  dispose() { (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); if (this.veil) { (this.veil.material as THREE.Material).dispose(); this.veil.removeFromParent(); } }
   /** Common look: frost crust, burning, hit flash, melting away. */
   protected surface(a: Actor, dt: number) {
     const f = this.U.uFrost!.value as THREE.Vector4, ti = this.U.uTintAdd!.value as THREE.Vector4; const want = a.frozen > 0 ? 1 : sat(a.chill / 130) + (a.rime > 0 ? 0.85 : 0); this.frost = damp(this.frost, Math.min(1, want), 9, dt); f.x = this.frost; f.y = a.burn > 0 ? 1 : 0; this.flash = (a.kind === "mother" ? a.flash * 0.3 : a.boss ? a.flash * 0.7 : a.flash); f.z = clamp(this.flash * 1.1 - 0.25, 0, 0.85);

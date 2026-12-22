@@ -23,7 +23,7 @@ export function spawnSquad(g: Game, s: Spawn): Squad {
 export function stepSquads(g: Game, dt: number) {
   if (!g.noSpawn) { let L = slots.get(g.map); if (!L) slots.set(g.map, (L = g.map.spawns.map((s) => ({ s, q: null, clearedAt: -1e9 })))); const k = Math.floor(g.time * 4); if (k !== Math.floor((g.time - dt) * 4)) for (const o of L) {
     let near = 1e9; for (const p of g.players) near = Math.min(near, dist(p.x, p.z, o.s.x, o.s.z)); const ok = (!o.s.when || g.story.cond(o.s.when)) && (!o.s.night || g.night);
-    if (!o.q) { if (ok && near < 36 && near > 17 && g.time - o.clearedAt > 700) o.q = spawnSquad(g, o.s); } else if (!o.q.members.some((m) => !m.dead && !m.gone)) { o.q.cleared = true; o.clearedAt = g.time; g.story.onClear(o.q.id); o.q = null; } else if (near > 62 || (!ok && near > 40)) { for (const m of o.q.members) m.gone = true; o.q = null; }
+    if (!o.q) { const B = g.story.boss; if (ok && !(B && dist(B.x, B.z, o.s.x, o.s.z) < 44) && near < 36 && near > 17 && g.time - o.clearedAt > 700) o.q = spawnSquad(g, o.s); } else if (!o.q.members.some((m) => !m.dead && !m.gone)) { o.q.cleared = true; o.clearedAt = g.time; g.story.onClear(o.q.id); o.q = null; } else if (near > 62 || (!ok && near > 40)) { for (const m of o.q.members) m.gone = true; o.q = null; }
   } }
   for (let i = g.squads.length - 1; i >= 0; i--) { const q = g.squads[i]!; q.members = q.members.filter((m) => !m.dead && !m.gone); if (!q.members.length) { g.squads.splice(i, 1); continue; } think(g, q, dt); }
 }
@@ -71,9 +71,9 @@ export function steer(g: Game, a: Actor, gx: number, gz: number, sp: number, dt:
   const v = sp * (a.chill > 40 ? 0.7 : 1) * Math.min(1, 0.35 + d * 0.8); a.vx = damp(a.vx, b.tx * v, 9, dt); a.vz = damp(a.vz, b.tz * v, 9, dt); a.face = turnTo(a.face, o.face ?? angOf(a.vx, a.vz), k.turn * dt); return false;
 }
 /** Long way round: uses the path finder when the straight line is blocked. */
-export function travel(g: Game, a: Actor, gx: number, gz: number, sp: number, dt: number, stopAt = 0.5) {
+export function travel(g: Game, a: Actor, gx: number, gz: number, sp: number, dt: number, stopAt = 0.5, brave = false) {
   const b = brain(a); if (dist(a.x, a.z, gx, gz) < stopAt) { a.vx = damp(a.vx, 0, 12, dt); a.vz = damp(a.vz, 0, 12, dt); b.path = undefined; return true; } b.pathT -= dt; if (b.pathT <= 0) { b.pathT = 1.1 + (a.id % 7) * 0.1; b.path = clear(g, a.x, a.z, gx, gz, a.r) ? undefined : findPath(g, a.x, a.z, gx, gz, 2600) ?? undefined; }
-  while (b.path?.length && dist(b.path[0]!.x, b.path[0]!.z, a.x, a.z) < 0.7) b.path.shift(); const w = b.path?.[0]; steer(g, a, w?.x ?? gx, w?.z ?? gz, sp, dt); return false;
+  while (b.path?.length && dist(b.path[0]!.x, b.path[0]!.z, a.x, a.z) < 0.7) b.path.shift(); const w = b.path?.[0]; steer(g, a, w?.x ?? gx, w?.z ?? gz, sp, dt, brave ? { brave } : undefined); return false;
 }
 const halt = (a: Actor, dt: number) => { a.vx = damp(a.vx, 0, 12, dt); a.vz = damp(a.vz, 0, 12, dt); };
 const faceTo = (a: Actor, t: { x: number; z: number }, dt: number, k = 1) => { a.face = turnTo(a.face, angOf(t.x - a.x, t.z - a.z), KINDS[a.kind]!.turn * k * dt); };
@@ -115,10 +115,15 @@ export function onHurtAI(g: Game, v: Actor, by: Actor | null, h: Hurt) {
   if (q?.state === "yield") { q.state = "fight"; for (const m of q.members) g.setAct(m, "idle"); q.morale = 0.5; } if (b.role === "warm") b.role = "engage"; b.target = by.pl || by.kind === "firedog" ? by.id : b.target; if (v.team === Team.Soot && g.rng.chance(0.18)) speak(g, q, "hurt");
 }
 
+/** Dagny's lot, told to keep out of it: they make a ring, and they have opinions. */
+function ringside(g: Game, a: Actor, dt: number) {
+  const B = g.story.boss; if (B?.kind !== "dagny") { g.setAct(a, "idle"); if (a.squad!.state === "yield" && !g.flags.sootpeace) a.squad!.state = "calm"; return; } const A = B.boss!.arena, t = angOf(a.x - A.x, a.z - A.z), R = 10.5 + (a.id % 3), gx = A.x + Math.sin(t) * R, gz = A.z + Math.cos(t) * R; if (dist(a.x, a.z, gx, gz) > 1.4 && g.map.walkable(gx, gz, 0.5)) steer(g, a, gx, gz, 3.4, dt); else { halt(a, dt); faceTo(a, B, dt); }
+  if (a.squad!.bark <= 0) { a.squad!.bark = g.rng.range(4, 8); const low = B.hp < B.max * 0.5; g.bark(a, g.rng.pick(low ? ["Get up, Dag!", "Not the knee! Everyone knows about the knee!", "She's just letting them tire.", "I've got soup riding on this.", "Dag! Behind you! No, other behind!"] : ["Hammer! Hammer! Hammer!", "Two scrip on the boss.", "That's how you got ME, Dag!", "Mind the rails!", "Careful! Bystander! I'm a bystander!", "Keep your lid up, bearer!", "Ooh. That'll be a dent."]), 2.2); }
+}
 /* ------------------------------------------------------------------ minds */
 export function stepAI(g: Game, a: Actor, dt: number) {
   const b = brain(a), k = KINDS[a.kind]; if (a.npc) { stepNpc(g, a, dt); return; } if (!k) return; b.cd -= dt; b.roleT -= dt;
-  if (a.boss) { stepBoss(g, a, dt); return; } if (stepAtk(g, a, dt)) return; if (a.act === "alert") { halt(a, dt); const t = g.get(a.squad?.target ?? 0); if (t) faceTo(a, t, dt); if (a.t >= a.dur) g.setAct(a, "idle"); return; } if (a.act === "yield") { halt(a, dt); return; }
+  if (a.boss) { stepBoss(g, a, dt); return; } if (stepAtk(g, a, dt)) return; if (a.act === "alert") { halt(a, dt); const t = g.get(a.squad?.target ?? 0); if (t) faceTo(a, t, dt); if (a.t >= a.dur) g.setAct(a, "idle"); return; } if (a.act === "yield") { halt(a, dt); return; } if (a.act === "watch" && a.squad?.state === "yield") { ringside(g, a, dt); return; }
   if (a.kind === "firedog") { a.dur -= dt; a.hp -= dt * 0.5; if (a.dur <= 0 || a.hp <= 0) { a.gone = true; g.ev("fizzle", a.x, a.z); return; } if (Math.floor(g.time * 3) !== Math.floor((g.time - dt) * 3)) g.heat.add(a.x, a.z, 1.4, 0.07); let t: Actor | null = null, bd = 9; for (const e of g.near(a.x, a.z, 9, (q) => g.hostile(a, q) && q.kind !== "deer" && q.kind !== "hare")) { const d = dist(e.x, e.z, a.x, a.z); if (d < bd && g.map.ray(a.x, a.z, e.x, e.z) > 0.97) { bd = d; t = e; } } if (t) { faceTo(a, t, dt, 2); b.target = t.id; if ((b.mem.spit ?? 0) < g.time) startAtk(g, a, "spit", t); } return; }
   if (a.kind === "dog") { g.story.stepDog(a, dt); return; } if (a.kind === "pup" || a.kind === "nymph") { stepPet(g, a, dt); return; }
   if (a.kind === "hare" || a.kind === "deer") { prey(g, a, dt); return; }

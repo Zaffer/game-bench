@@ -15,3 +15,4 @@
 - min 154 the crossing (`seek`/`kin` in boss.ts, `flags.trust`, hum = strike while carrying), ferry (`src/sim/ferry.ts`, "Wave to her"), siege posts really work (`s:` ids), Long Night harder, dialogue holds the world still, spring scenes, Pip's keepsake memories, no-repeat banter.
 - min 159 swing arcs follow the weapon tip, animation leads the hit (`leadOf`), wider body separation, automatic detail easing (`easeOff`), `tools/perf.ts`, `tools/cross.ts`.
 - Judges: agent playthrough (v1) done and addressed. Pending: solo feel (port 7730), couch co-op (port 7731), both on the min-139 build.
+- min ~175 players show through what hides them (veil), Dagny duel has a ring of onlookers who keep out of it (`ringside`), cold braves a lit post after 5.5 s, fire gnawing capped by crowd.

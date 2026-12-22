@@ -205,6 +205,12 @@ void main(){
   o=vec4(c,1.); vec3 br=max(c-.75,0.)*(act?.25:.9)+c*A.a*.35; ob=vec4(br,1.);
 }`;
 
+/** A bearer behind something still shows, as a scrim in their own colour. Drawn over the lit picture, reading depth. */
+export const veilFS = /* glsl */ `#version 300 es
+${HEAD}
+layout(location=0) out vec4 o; layout(location=1) out vec4 ob; uniform sampler2D gD; uniform vec3 uCol;
+void main(){ ivec2 I=ivec2(gl_FragCoord.xy); float d=(gl_FragCoord.z-texelFetch(gD,I,0).r)*179.; if(d<.98) discard; if(((I.x+I.y)&1)==1) discard; o=vec4(uCol,.5); ob=vec4(0.); }`;
+
 export const blurFS = /* glsl */ `#version 300 es
 ${HEAD}
 in vec2 vU; out vec4 o; uniform sampler2D t; uniform vec2 uD; void main(){ vec3 c=texture(t,vU).rgb*.227; c+=(texture(t,vU+uD*1.38).rgb+texture(t,vU-uD*1.38).rgb)*.316; c+=(texture(t,vU+uD*3.23).rgb+texture(t,vU-uD*3.23).rgb)*.07; o=vec4(c,1.); }`;
