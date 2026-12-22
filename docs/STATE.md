@@ -29,3 +29,9 @@
 
 - Things to put up round Hob (`src/sim/works.ts`, flags k0..k7, kh0..kh7): stakes, slag trough, old stove on eight places. `WORKS=12331213 bun tools/night.ts 1 0.7 1`: a bot that loses at grade 1 without them wins with any of the three.
 - Things that happen on the road (`src/sim/strays.ts`, `tools/strays.ts [1..6]`): dog's scent, Wen Harrow's chimney (then lamps along every road), Duchess the ox (walks to Nessa's lodge and stays), a pair of Hearthless, a coal cart under attack, the procession in the storm. One about every 90 s of walking; state in flags st_k/st_x/st_z/st_s, seen in sy1..sy6. Fixed: random wardens crashed the renderer (look >= 100 meant a named one; now 1000+).
+
+### min ~315
+- The crossing is a song (`VERSE`, `Tune` in boss.ts; `tools/cross.ts`), endings are staged over the vale (`src/sim/staging.ts`), real summer after the ending, short first night (`Siege.of`), boss checkpoints (`ck_*`), arm wrestling on a beat, travel asks a friend first, a leaver's pad can come back in.
+- Talk between heroes is `src/sim/company.ts` (in order, once each, reactions to what happened). Bigger mixed packs (`tools/fights.ts`).
+- Rewards: nine tempers that change what a button does (`verb`), one always on offer, nothing repeats until all are seen (`pl.seen`); rank belongs to the smith (`rank(pl)`); Una and Dagny restock per testimony (`shelf`), Una rakes a temper back out for 6 scrip; Pip's marble. `bun tools/tempers.ts` checks each one does what it says.
+- "People who came back in" (`src/sim/account.ts`, `ui.list`): Pip's list of the evening on leaving, after the ending, and on asking. Counted from events in `App.onEvents`.

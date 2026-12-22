@@ -10,3 +10,4 @@ const hurt: Record<string, number> = {}; let n = 0, stuck = 0; while (!F.ended &
 console.log("ended", F.ended, "min", (g.time / 60).toFixed(1), "wall", ((performance.now() - t0) / 1000).toFixed(1) + "s", "kills", g.players.map((p) => p.pl!.kills), "downs", g.players.map((p) => p.pl!.downs), "wipes", F.wipes ?? 0, "actors", g.actors.length); console.log(Object.entries(seen).map(([k, v]) => k + ":" + v).join(" ")); console.log(Object.entries(F).filter(([k]) => k.startsWith("k_") || k.startsWith("i_")).map(([k, v]) => k + ":" + v).join(" "));
 
 console.log("HURT", Object.entries(hurt).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + "=" + (v | 0)).join(" "));
+if (process.env.SAVE) { const s = g.story.save(); await Bun.write(process.env.SAVE, JSON.stringify(s)); }
