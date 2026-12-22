@@ -25,7 +25,7 @@ export class Account {
       case "coalcatch": if (A && B) this.add(`coal.${B}.${A}`); break; case "hug": this.add("hug"); break; case "dogsave": this.add("dog"); break;
       case "wrestle": if (e.p && A) this.add("arm." + A); break; case "caught": if (A && e.p && e.s && !FISH.find((f) => f.id === e.s)?.junk) { this.add("fish." + A); if (e.p > (this.now["big"] ?? 0)) this.now.bigk = FISH.findIndex((f) => f.id === e.s) * 10 + HEROES.findIndex((q) => q.id === A); if (e.p > (this.all["big"] ?? 0)) this.all.bigk = FISH.findIndex((f) => f.id === e.s) * 10 + HEROES.findIndex((q) => q.id === A); this.top("big", e.p); } break;
       case "deflect": if (A) this.add("lid." + A); break; case "slip": if (A) this.add("slip." + A); break; case "hearth": this.add("lit"); break; case "petdog": this.add("pet"); break;
-      case "plunge": if (A) this.add("swim." + A); break; case "eggcatch": this.add("egg"); break; case "siegeend": if (e.p) this.add("night"); break; case "eat": this.add("eat"); break; case "relay": case "combo": this.add("both"); break;
+      case "plunge": if (A) this.add("swim." + A); break; case "eggcatch": this.add("egg"); break; case "siegeend": if (e.p) this.add("night"); break; case "eat": this.add("eat"); break; case "winterend": this.add("wint"); break; case "relay": case "combo": this.add("both"); break;
       case "hit": if (B && e.p === 2) this.add("big." + B); break;
     }
   }
@@ -45,6 +45,7 @@ export class Account {
     if (v("lit")) add("hearth", 6.5, `${cap(num(v("lit")))} hearth${v("lit") > 1 ? "s" : ""} lit. You can count them from the wall now. I do.`);
     if (v("egg") > 1) add("star", 7.4, `Threw the egg ${times(v("egg"))}. I am not to tell Marrow.`);
     if (v("night")) add("eye", 8, v("night") > 1 ? `Stood out in ${num(v("night"))} Long Nights so we could sit in.` : "Stood out in a Long Night so we could sit in.");
+    if (v("wint")) add("eye", 9.2, v("wint") > 1 ? `Got through ${num(v("wint"))} whole winters. I am running out of wall to write them on.` : "Got through a WHOLE winter. That's one more than Mags said.");
     if (v("both") > 5) add("pair", 5.5, `Hit the same thing at the same time ${v("both")} times. Nobody told them to.`);
     if (v("eat")) add("i_meat", 4, `Had soup ${times(v("eat"))}. Bettany says that's not enough.`); if (v("pet") > 1) add("dog", 5, `Suet was stroked ${times(v("pet"))}. He says ${num(v("pet") + 1)}.`);
     return o.filter((q) => q.text).sort((a, b) => b.w - a.w).slice(0, most);

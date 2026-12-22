@@ -57,7 +57,7 @@ export class Winter {
     for (const p of g.players) { const pl = p.pl!; pl.tempers = pl.tempers.filter((t) => TEMPERS.find((q) => q.id === t)?.keep); pl.pick = undefined; pl.seen = []; recalc(p); p.hp = p.max; pl.coals = pl.maxCoals; pl.fish = undefined; pl.soak = undefined; this.more.set(p.id, mod(p, "k_two") ? 3 : 2); }
     for (const h of g.map.hearths) h.lit = !!h.great; for (const q of g.squads) for (const m of q.members) if (!m.pl && !m.boss) m.gone = true; g.squads = []; g.zones.length = g.projs.length = 0; st.lastHearth = "great"; st.thawTo = 0; g.heat.thaw = 0; g.heat.cold = 0.6; g.heat.reset(); g.clock = this.has("dark") ? 23 : 7.2; resetSpawns(g); this.resume(); this.wait = 9; this.late = 1.6; st.people();
     g.players.forEach((p, k) => { const q = g.solid(127 + k * 1.3, 135.4 + (k % 2)); p.x = p.pl!.safeX = q.x; p.z = p.pl!.safeZ = q.z; p.vx = p.vz = p.kx = p.kz = 0; }); if (st.dog) { st.dog.x = 125.5; st.dog.z = 136; }
-    g.ev("map", 0, 0); g.ev("place", 128, 136, { s: `${this.title()}|${this.types.map((y) => y.name).join(", and ").replace(/, and A/, ", and a")}. ${this.types[0]!.short}` }); st.toast(`Every fire but Hob's went out the first night. Light ${NEED} of them, and ring the bell.`); g.ev("save", 0, 0);
+    g.ev("map", 0, 0, { q: 1 }); g.ev("place", 128, 136, { s: `${this.title()}|${this.types.map((y) => y.name).join(", and ").replace(/, and A/, ", and a")}. ${this.types[0]!.short}` }); st.toast(`Every fire but Hob's went out the first night. Light ${NEED} of them, and ring the bell.`); g.ev("save", 0, 0);
   }
   /** Also when a saved game is opened in the middle of one. */
   resume() { const g = this.g; this.sat.clear(); this.a = { beat: 8, breath: 0, told: false }; this.b = { beat: 15, breath: 0, told: false }; g.levelBias = this.on ? 4 + 1.5 * Math.min(8, this.past) : 0; }
@@ -102,7 +102,7 @@ export class Winter {
   get him() { return this.on ? this.g.actors.find((a) => a.kind === "pall" && !a.dead && !a.gone) : undefined; }
   over() {
     const g = this.g, st = this.st, F = g.flags, n = this.n; F.winters = this.past + 1; F.wn = 0; g.levelBias = 0; for (const h of g.map.hearths) h.lit = true; g.heat.rebase(); st.thawTo = F.end_kill ? 1.15 : 0.95; st.hurry(st.thawTo / 30, 9); g.clock = 6.3; g.storm = 0; for (const q of g.squads) for (const m of q.members) if (!m.pl && !m.dead && KINDS[m.kind]?.cold) { if (g.players.some((p) => dist(p.x, p.z, m.x, m.z) < 26)) g.kill(m, null, "melt"); else m.gone = true; } resetSpawns(g); this.sat.clear();
-    st.give("scrip", 12 + 4 * F.winters!); st.give("bogiron", 3); for (const p of g.players) { this.keepsake(p); heal(g, p, 200); } g.ev("place", 128, 141, { s: `Thaw|The ${nth(n)} winter is over` }); st.later("w_after"); g.ev("save", 0, 0);
+    st.give("scrip", 12 + 4 * F.winters!); st.give("bogiron", 3); for (const p of g.players) { this.keepsake(p); heal(g, p, 200); } g.ev("place", 128, 141, { s: `Thaw|The ${nth(n)} winter is over` }); st.later("w_after"); g.ev("winterend", 128, 141, { p: n }); g.ev("save", 0, 0);
   }
   /** What a winter leaves you with, and the next one cannot take. */
   private keepsake(p: Actor) { const g = this.g, L = g.rng.shuffle(TEMPERS.filter((t) => t.keep && !p.pl!.tempers.includes(t.id) && (!t.pair || g.players.length > 1))); if (!L.length) { this.st.offer(p); return; } p.pl!.pick = L.slice(0, 3).map((t) => t.id); g.ev("offer", p.x, p.z, { id: p.id }); }

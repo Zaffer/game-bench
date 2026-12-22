@@ -126,7 +126,7 @@ export class Net {
     if (X.k[2] !== this.tp) { this.tp = X.k[2]; a.x = r[1]; a.z = r[2]; a.vx = a.vz = a.kx = a.kz = 0; a.y = G.map.height(a.x, a.z); if (this.first) { this.first = false; this.app.view.cam.snap = true; } } else if (l.grabbed || theirs === "down" || a.frozen > 0) { a.x += (r[1] - a.x) * 0.3; a.z += (r[2] - a.z) * 0.3; } if (theirs === "stagger" && r[6] < 0.12 && Math.hypot(a.kx, a.kz) < 1) { a.kx = X.k[0]; a.kz = X.k[1]; }
   }
   first = true;
-  private fire(G: Game, S: Snap) { for (const e of S.E) { if (e.k === "map") continue; if (OWN.has(e.k) && (e.id === this.me || e.q === this.me) && (e.k !== "hit" || e.q === this.me)) continue; if (e.k === "ouch" && e.id === this.me) { const p = G.byId.get(this.me); if (p) { p.flash = 1; p.lastHit = 0; p.stop = 0.05; } } if (e.k === "hit" || e.k === "dmg") { const v = G.byId.get(e.id ?? 0); if (v && e.k === "dmg") v.flash = 1; } G.events.push(e); } S.E = []; }
+  private fire(G: Game, S: Snap) { for (const e of S.E) { if (e.k === "map" && !e.q) continue; if (OWN.has(e.k) && (e.id === this.me || e.q === this.me) && (e.k !== "hit" || e.q === this.me)) continue; if (e.k === "ouch" && e.id === this.me) { const p = G.byId.get(this.me); if (p) { p.flash = 1; p.lastHit = 0; p.stop = 0.05; } } if (e.k === "hit" || e.k === "dmg") { const v = G.byId.get(e.id ?? 0); if (v && e.k === "dmg") v.flash = 1; } G.events.push(e); } S.E = []; }
 }
 const EMPTYB = { cold: 0, quick: 0, veil: 0, strong: 0, fed: 0 };
 const num = (v: unknown, m: number) => { const n = +(v as number); return Number.isFinite(n) ? clamp(n, -m, m) : 0; };

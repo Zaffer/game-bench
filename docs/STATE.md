@@ -35,3 +35,8 @@
 - Talk between heroes is `src/sim/company.ts` (in order, once each, reactions to what happened). Bigger mixed packs (`tools/fights.ts`).
 - Rewards: nine tempers that change what a button does (`verb`), one always on offer, nothing repeats until all are seen (`pl.seen`); rank belongs to the smith (`rank(pl)`); Una and Dagny restock per testimony (`shelf`), Una rakes a temper back out for 6 scrip; Pip's marble. `bun tools/tempers.ts` checks each one does what it says.
 - "People who came back in" (`src/sim/account.ts`, `ui.list`): Pip's list of the evening on leaving, after the ending, and on asking. Counted from events in `App.onEvents`.
+
+### min ~345
+- Winters that come back (`src/sim/winter.ts`, `tools/winter.ts`, `tools/late.json`): ask Marrow, choose a year, four fires, the last night, the Pallbearer, a keepsake temper.
+- Phone round 4 (6.5) answered: corner menu, buttons appear as they are taught, `pl.both` (tap takes, hold heals, also on a pad), edge marks for unseen attackers (`ui.threats`), chip for a waiting temper, aim arc with cancel, stronger danger shapes.
+- Waiting on three judges of round 4 (7750 solo, 7751 couch, 7753 after the ending).
