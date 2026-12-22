@@ -124,15 +124,18 @@ export class Renderer {
     if (!moved) return; this.lastCull = { x: f.x, z: f.z, w }; for (const i of this.insts.values()) i.n = 0;
     const X0 = (f.x - w - 4) >> 4, X1 = (f.x + w + 4) >> 4, Z0 = (f.z - h - 5) >> 4, Z1 = (f.z + h + 13) >> 4;
     for (let bz = Z0; bz <= Z1; bz++) for (let bx = X0; bx <= X1; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) {
-      if (this.hidden.has(i)) continue; const p = this.map.props[i]!; const q = this.insts.get(p.t + "#" + (p.seed % (PROPS[p.t]?.length ?? 1))); if (!q || q.n * 4 >= q.pos.length) continue; const o = q.n++ * 4; q.pos[o] = p.x; q.pos[o + 1] = p.y ?? this.map.bed(p.x, p.z) - 0.04; q.pos[o + 2] = p.z; q.pos[o + 3] = p.s; q.par[o] = p.r; q.par[o + 1] = 1 + (p.seed % 251); q.par[o + 2] = this.fades[i]!; q.par[o + 3] = SLIM.has(p.t) ? 1 : 0;
+      if (this.hidden.has(i)) continue; const p = this.map.props[i]!; const q = this.insts.get(p.t + "#" + (p.seed % (PROPS[p.t]?.length ?? 1))); if (!q || q.n * 4 >= q.pos.length) continue; const o = q.n++ * 4; q.pos[o] = p.x; q.pos[o + 1] = p.y ?? this.map.bed(p.x, p.z) - 0.04; q.pos[o + 2] = p.z; q.pos[o + 3] = p.s; q.par[o] = p.r; q.par[o + 1] = 1 + (p.seed % 251); q.par[o + 2] = this.fades[i]!; q.par[o + 3] = SLIM.has(p.t) || (this.thin && ROOF.has(p.t)) ? 1 : 0;
     }
     for (const i of this.insts.values()) { i.geo.instanceCount = i.n; i.mesh.visible = i.n > 0; i.ap.needsUpdate = i.aq.needsUpdate = true; }
   }
   /** Dither tall things that stand between a point and the camera. */
-  updateFades(pts: { x: number; y: number; z: number; r?: number }[], dt: number) {
+  /** On a siege night a whole roof goes thin, not only a hole round whoever is nearest: there are a dozen of them behind it. */
+  thin = false;
+  updateFades(pts: { x: number; y: number; z: number; r?: number }[], dt: number, more: { x: number; y: number; z: number; r?: number }[] = [], thin = false) {
+    if (thin !== this.thin) { this.thin = thin; this.lastCull.x = 1e9; }
     this.peep.forEach((v, i) => { const p = pts[i]; if (!p) { v.z = 0; return; } const k = this.ppm; v.set(this.lw / 2 + (p.x - this.focus.x) * k, this.lh / 2 - ((p.z - this.focus.z) * Math.sin(this.elev) - (p.y + 0.85 - this.focus.y) * Math.cos(this.elev)) * k, (p.r ?? 60) * this.zoom, 0); });
     let ch = false; const want = new Set<number>(); const tan = Math.cos(this.elev) / Math.sin(this.elev);
-    for (const p of pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
+    for (const p of more.length ? pts.concat(more) : pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
     for (const i of this.fading) if (!want.has(i)) { this.fades[i] = Math.min(1, this.fades[i]! + dt * 4); ch = true; if (this.fades[i]! >= 1) this.fading.delete(i); }
     for (const i of want) { this.fading.add(i); const v = Math.max(this.map.props[i]!.t === "greathearth" ? Math.min(0.76, this.fades[i]!) : 0, this.fades[i]! - dt * 6); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
   }
@@ -166,5 +169,6 @@ export class Renderer {
 }
 export { raw };
 const SLIM = new Set(["pine", "birch", "apple", "deadtree", "headframe", "banner", "column", "standing", "stalag", "watchtower", "palisade"]);
+const ROOF = new Set(["house", "house2", "longhouse", "cottage", "lodge", "boathouse", "shed"]);
 const TALL: Record<string, [number, number]> = { headframe: [9.6, 2.6], dome: [7, 4.2], oldglass: [7.2, 4], spoil: [2.8, 2.8], banner: [3.4, 0.8], pine: [5.6, 1.3], birch: [4.6, 1.5], apple: [3, 1.5], deadtree: [3.4, 1], house: [4.6, 3.6], house2: [4.2, 3.2], longhouse: [5, 4.6], cottage: [3.6, 2.8], lodge: [4.2, 3.4], boathouse: [4.2, 3.4], shed: [2.8, 2.2], minehead: [3.8, 3.4], belltower: [8.5, 2.6], watchtower: [7.4, 2.2], greathearth: [3.4, 1.8], column: [3.1, 0.7], iceplug: [2.4, 1.8], stalag: [2, 0.7], standing: [2.6, 0.7], palisade: [2, 0.9] };
 void damp; void smooth;
