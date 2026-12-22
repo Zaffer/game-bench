@@ -166,7 +166,7 @@ function working(g: Game, p: Actor, id: string) {
 export function playerHurt(g: Game, p: Actor, h: Hurt): number {
   const pl = p.pl!, by = h.by ?? null; if (p.act === "down" || pl.away || pl.busy || g.client) return -1;
   if (p.inv > 0 && !h.soft) { if (pl.perfect > 0 && p.act === "dash") { pl.perfect = 0; g.ev("slip", p.x, p.z, { id: p.id }); heal2(p, 4); pl.stir += 0.5; if (mod(p, "secondwind")) { pl.dashes = Math.min(pl.maxDash, pl.dashes + 1); pl.buffs.quick = 2.5; } if (g.players.length === 1) { g.slow = 0.35; g.slowT = 0.16; } } return -1; }
-  pl.combatT = 0; const face = h.dx || h.dz ? Math.abs(angDiff(p.face, angOf(-h.dx, -h.dz))) : 0; const guard = p.act === "guard" && face < 1.45 && !h.soft;
+  if (by && !by.pl && by.lvl > 2) h = { ...h, dmg: h.dmg * (1 + 0.035 * (by.lvl - 2)) }; pl.combatT = 0; const face = h.dx || h.dz ? Math.abs(angDiff(p.face, angOf(-h.dx, -h.dz))) : 0; const guard = p.act === "guard" && face < 1.45 && !h.soft;
   if (guard) {
     const win = 0.17 + (pl.hero === "maren" ? 0.06 : 0) + (pl.ease < 1 ? 0.05 : 0); if (g.time - pl.guardAt < win) {
       g.ev("deflect", p.x + Math.sin(p.face) * 0.6, p.z + Math.cos(p.face) * 0.6, { a: p.face, id: p.id }); p.stop = 0.07; p.inv = 0.25; pl.guardAt = g.time - 0.02; const n = mod(p, "bell") ? 2 : 1; pl.coals = Math.min(pl.maxCoals, pl.coals + n);

@@ -150,5 +150,5 @@ export class Renderer {
   stamp() { this.gl.setRenderTarget(this.rtT); this.gl.render(this.stampScene, this.stampCam); }
 }
 export { raw };
-const TALL: Record<string, [number, number]> = { pine: [5.6, 1.3], birch: [4.6, 1.5], apple: [3, 1.5], deadtree: [3.4, 1], house: [4.6, 3.6], house2: [4.2, 3.2], longhouse: [5, 4.6], cottage: [3.6, 2.8], lodge: [4.2, 3.4], boathouse: [4.2, 3.4], shed: [2.8, 2.2], minehead: [3.8, 3.4], belltower: [8.5, 2.6], watchtower: [7.4, 2.2], greathearth: [3.4, 1.8], column: [3.1, 0.7], standing: [2.6, 0.7], palisade: [2, 0.9] };
+const TALL: Record<string, [number, number]> = { pine: [5.6, 1.3], birch: [4.6, 1.5], apple: [3, 1.5], deadtree: [3.4, 1], house: [4.6, 3.6], house2: [4.2, 3.2], longhouse: [5, 4.6], cottage: [3.6, 2.8], lodge: [4.2, 3.4], boathouse: [4.2, 3.4], shed: [2.8, 2.2], minehead: [3.8, 3.4], belltower: [8.5, 2.6], watchtower: [7.4, 2.2], greathearth: [3.4, 1.8], column: [3.1, 0.7], iceplug: [2.4, 1.8], stalag: [2, 0.7], standing: [2.6, 0.7], palisade: [2, 0.9] };
 void damp; void smooth;

@@ -12,6 +12,8 @@ const brain = (a: Actor): Brain => (a.ai ??= { role: "idle", roleT: 0, goal: { x
 interface Slot { s: Spawn; q: Squad | null; clearedAt: number }
 const slots = new WeakMap<object, Slot[]>();
 export function resetSpawns(g: Game) { slots.delete(g.map); }
+/** Leaving a map: whoever stood in it is forgotten, but cleared ground stays cleared. */
+export function keepSpawns(g: Game) { for (const o of slots.get(g.map) ?? []) o.q = null; }
 export function spawnSquad(g: Game, s: Spawn): Squad {
   const q: Squad = { id: s.squad, kind: s.kind, members: [], state: "calm", t: 0, last: { x: s.x, z: s.z, t: -99 }, target: 0, morale: 1, leader: 0, home: { x: s.x, z: s.z, r: s.r }, leash: s.leash ?? 30, tokT: 0, bark: 0, start: 0, when: s.when, night: s.night }; const kinds = s.kind.split("+"), extra = Math.max(0, g.players.length - 1);
   let n = 0; for (const part of kinds) { const [k, c] = part.split("*") as [string, string?]; const count = +(c ?? 1) + (extra && KINDS[k]!.mass < 1.3 && +(c ?? 1) > 1 ? 1 : 0); for (let i = 0; i < count; i++) { let x = s.x, z = s.z; for (let t = 0; t < 12; t++) { const a = g.rng.range(0, TAU), r = g.rng.range(0, s.r); x = s.x + Math.sin(a) * r; z = s.z + Math.cos(a) * r; if (g.map.walkable(x, z, 0.5) && !g.map.isWater(x, z)) break; } const a = g.spawn(k, x, z, { squad: q, lvl: g.tier + (s.lvl ?? 0) }); brain(a); if (g.tier + (s.lvl ?? 0) >= 2 && KINDS[k]!.cold && KINDS[k]!.mass >= 0.8 && g.rng.chance(0.12 + 0.05 * g.tier)) a.rime = 30 + 8 * g.tier; q.members.push(a); n++; } }
