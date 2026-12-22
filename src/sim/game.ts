@@ -1,3 +1,4 @@
+import { isPet } from "./pets";
 import { Rng, angDiff, angOf, clamp, damp, dist, hyp, lerp, sat, segDist, wrap } from "../core/math";
 import { Actor, Cmd, Ev, Flags, Item, Proj, Squad, Team, Zone, noCmd } from "./types";
 import { GameMap } from "./map";
@@ -88,12 +89,12 @@ export class Game {
     this.ev("plunge", a.x, a.z, { p: a.r }); a.wet = 1; a.burn = 0;
     if (a.pl) { playerHurt(this, a, { dmg: 8, dx: 0, dz: 0, el: "frost", unblock: true, soft: true }); const q = this.solid(a.pl.safeX, a.pl.safeZ); a.x = q.x; a.z = q.z; a.vx = a.vz = a.kx = a.kz = 0; a.inv = 0.8; a.stop = 0.12; return; }
     if (a.boss) { const d = angOf(a.boss.arena.x - a.x, a.boss.arena.z - a.z); a.x += Math.sin(d) * 3; a.z += Math.cos(d) * 3; this.hurt(a, { dmg: a.max * 0.05, poise: 90, dx: 0, dz: 0, el: "frost" }); return; }
-    if (a.kind === "dog") { const p = this.players[0]; if (p) { a.x = p.x; a.z = p.z; } return; }
+    if (isPet(a.kind)) { const p = this.players[0]; if (p) { a.x = p.x; a.z = p.z; } return; }
     this.flags.plunged = (this.flags.plunged ?? 0) + 1; a.hp = 0; this.kill(a, null, "drown"); a.gone = true;
   }
   private status(a: Actor, dt: number) {
     const k = this.kind(a), h = this.heat.at(a.x, a.z), i = this.heat.idx(a.x, a.z), onFire = this.heat.fire[i]! > 0.2;
-    if ((onFire || h > 0.85) && a.alt < 0.3 && k && a.kind !== "firedog" && a.kind !== "dog" && a.kind !== "mother" && a.team !== Team.Folk) { a.burn = Math.max(a.burn, 1.6); }
+    if ((onFire || h > 0.85) && a.alt < 0.3 && k && a.kind !== "firedog" && !isPet(a.kind) && a.kind !== "mother" && a.team !== Team.Folk) { a.burn = Math.max(a.burn, 1.6); }
     if (a.burn > 0) { a.burn -= dt * (a.wet > 0.3 ? 3 : 1); a.chill = 0; if (a.rime > 0) { a.rime -= dt * 40; if (a.rime <= 0) this.ev("rimebreak", a.x, a.z); } const n = Math.floor(a.burn * 3) !== Math.floor((a.burn + dt) * 3); if (n) this.hurt(a, { dmg: (k.cold ? 3.2 : 2.2) * (a.boss ? 1.4 : 1), poise: 3, dx: 0, dz: 0, el: "fire", soft: true, by: this.get(a.lastBy) ?? null }); if (k.fear && !a.boss) a.panic = Math.max(a.panic, 0.5); }
     a.panic = Math.max(0, a.panic - dt); a.wet = Math.max(0, a.wet - dt * 0.09); if (this.heat.wet[i]! > 0.5) a.wet = Math.max(a.wet, 0.5); a.chill = Math.max(0, a.chill - dt * 6);
   }
@@ -104,7 +105,7 @@ export class Game {
   /** All harm goes through here. Returns the damage dealt. */
   hurt(v: Actor, h: Hurt): number {
     if (v.squad?.id === "joss" && h.el === "fire" && !this.flags.joss && v.hp >= v.max) return 0;
-    if (v.dead || v.gone || v.team === Team.Folk) return 0; if (this.client) { if (v.pl || h.by?.id !== this.me) return 0; v.flash = 1; return h.dmg; } if (v.pl) { if (v.pl.remote && !h.soft) { this.late.push({ v, h, t: v.pl.lag ?? 0.15 }); return 0; } return playerHurt(this, v, h); } if (v.inv > 0 && !h.soft) return 0; if (v.kind === "dog") { if (!h.soft && v.act !== "lick") { v.kx += h.dx * 4; v.kz += h.dz * 4; v.flash = 1; } return 0; }
+    if (v.dead || v.gone || v.team === Team.Folk) return 0; if (this.client) { if (v.pl || h.by?.id !== this.me) return 0; v.flash = 1; return h.dmg; } if (v.pl) { if (v.pl.remote && !h.soft) { this.late.push({ v, h, t: v.pl.lag ?? 0.15 }); return 0; } return playerHurt(this, v, h); } if (v.inv > 0 && !h.soft) return 0; if (isPet(v.kind)) { if (!h.soft && v.act !== "lick") { v.kx += h.dx * 4; v.kz += h.dz * 4; v.flash = 1; } return 0; }
     if (v.kind === "mseg") { const m = this.get(+v.carry!); if (!m || m.dead || m.inv > 0) return 0; if (!h.soft && h.by) { const q = "h" + h.by.id, M = m.ai!.mem; if (this.time - (M[q] ?? -9) < 0.12) return 0; M[q] = this.time; } return this.hurt(m, { ...h, dmg: h.dmg * 0.75, poise: (h.poise ?? h.dmg) * 0.8 }); }
     if (v.kind === "mother" && !h.soft && h.by && h.poise !== undefined) { const q = "m" + h.by.id, M = v.ai!.mem; if (this.time - (M[q] ?? -9) < 0.1) return 0; M[q] = this.time; }
     const k = this.kind(v), by = h.by ?? null, P = by?.pl ? by : by?.owner ? this.get(by.owner) : null; let d = h.dmg, poise = h.poise ?? d; if (P?.pl) v.lastBy = P.id;

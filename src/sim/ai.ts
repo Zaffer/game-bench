@@ -1,3 +1,4 @@
+import { isPet, stepPet } from "./pets";
 import { TAU, angDiff, angOf, clamp, damp, dist, hyp, sat, turnTo, wrap } from "../core/math";
 import type { Game, Hurt } from "./game";
 import { Actor, Brain, Squad, Team } from "./types";
@@ -32,7 +33,7 @@ function sees(g: Game, a: Actor, t: Actor): number {
 function think(g: Game, q: Squad, dt: number) {
   q.t += dt; q.tokT -= dt; q.bark -= dt; const L = q.members, lead = L.find((m) => m.id === q.leader) ?? L[0]!; q.leader = lead.id; if (Math.floor(q.t * 7) === Math.floor((q.t - dt) * 7)) return; const h = 1 / 7;
   // Who can be sensed, by anyone in the group?
-  let best: Actor | null = null, bs = 0; for (const p of g.actors) { if (p.dead || p.gone || p.kind === "dog" || p.kind === "hare" || (p.pl && (p.act === "down" || p.pl.away || p.pl.busy)) || !g.hostile(lead, p)) continue; if ((p.pl || p.kind === "firedog") && g.story.haven(p.x, p.z)) continue; if (!p.pl && dist(p.x, p.z, lead.x, lead.z) > 22) continue; let s = 0; for (const m of L) s = Math.max(s, sees(g, m, p)); if (s <= 0) continue; s *= p.pl ? 1 : p.kind === "firedog" ? 1.25 : 0.7; if (p.id === q.target) s *= 1.25; if (s > bs) { bs = s; best = p; } }
+  let best: Actor | null = null, bs = 0; for (const p of g.actors) { if (p.dead || p.gone || isPet(p.kind) || p.kind === "hare" || (p.pl && (p.act === "down" || p.pl.away || p.pl.busy)) || !g.hostile(lead, p)) continue; if ((p.pl || p.kind === "firedog") && g.story.haven(p.x, p.z)) continue; if (!p.pl && dist(p.x, p.z, lead.x, lead.z) > 22) continue; let s = 0; for (const m of L) s = Math.max(s, sees(g, m, p)); if (s <= 0) continue; s *= p.pl ? 1 : p.kind === "firedog" ? 1.25 : 0.7; if (p.id === q.target) s *= 1.25; if (s > bs) { bs = s; best = p; } }
   const far = dist(lead.x, lead.z, q.home.x, q.home.z); if (q.state !== "calm" && lead.team !== Team.Soot && L.some((m) => g.story.haven(m.x, m.z)) && !L.some((m) => m.boss)) { q.state = "calm"; q.t = 0; for (const m of L) { m.ai!.aware = -3; m.ai!.token = 0; } }
   if (q.state === "yield") return;
   if (best) { q.last = { x: best.x, z: best.z, t: g.time }; if (q.state === "calm" || q.state === "search") { for (const m of L) m.ai!.aware += h * (0.8 + bs * 4.5); if (L.some((m) => m.ai!.aware > 1)) { q.state = "fight"; q.t = 0; q.target = best.id; g.ev("alert", lead.x, lead.z, { id: lead.id, s: lead.kind }); for (const m of L) { m.ai!.cd = Math.max(m.ai!.cd, g.rng.range(0.4, 1.3)); if (m.act === "idle" && !m.boss) g.setAct(m, "alert", g.rng.range(0.25, 0.5)); m.ai!.role = "engage"; } speak(g, q, "spot"); } } else if (q.state === "fight" && (!g.get(q.target) || g.get(q.target)!.act === "down" || g.time - q.last.t > 1 || (best.id !== q.target && g.rng.chance(0.12)))) q.target = best.id; }
@@ -119,7 +120,7 @@ export function stepAI(g: Game, a: Actor, dt: number) {
   const b = brain(a), k = KINDS[a.kind]; if (a.npc) { stepNpc(g, a, dt); return; } if (!k) return; b.cd -= dt; b.roleT -= dt;
   if (a.boss) { stepBoss(g, a, dt); return; } if (stepAtk(g, a, dt)) return; if (a.act === "alert") { halt(a, dt); const t = g.get(a.squad?.target ?? 0); if (t) faceTo(a, t, dt); if (a.t >= a.dur) g.setAct(a, "idle"); return; } if (a.act === "yield") { halt(a, dt); return; }
   if (a.kind === "firedog") { a.dur -= dt; a.hp -= dt * 0.5; if (a.dur <= 0 || a.hp <= 0) { a.gone = true; g.ev("fizzle", a.x, a.z); return; } if (Math.floor(g.time * 3) !== Math.floor((g.time - dt) * 3)) g.heat.add(a.x, a.z, 1.4, 0.07); let t: Actor | null = null, bd = 9; for (const e of g.near(a.x, a.z, 9, (q) => g.hostile(a, q) && q.kind !== "deer" && q.kind !== "hare")) { const d = dist(e.x, e.z, a.x, a.z); if (d < bd && g.map.ray(a.x, a.z, e.x, e.z) > 0.97) { bd = d; t = e; } } if (t) { faceTo(a, t, dt, 2); b.target = t.id; if ((b.mem.spit ?? 0) < g.time) startAtk(g, a, "spit", t); } return; }
-  if (a.kind === "dog") { g.story.stepDog(a, dt); return; }
+  if (a.kind === "dog") { g.story.stepDog(a, dt); return; } if (a.kind === "pup" || a.kind === "nymph") { stepPet(g, a, dt); return; }
   if (a.kind === "hare" || a.kind === "deer") { prey(g, a, dt); return; }
   if (a.panic > 0 && k.fear) { const f = nearFire(g, a) ?? g.nearestPlayer(a.x, a.z); if (f) { const d = dist(a.x, a.z, f.x, f.z) || 1; steer(g, a, a.x + ((a.x - f.x) / d) * 6, a.z + ((a.z - f.z) / d) * 6, k.speed * 1.05, dt); return; } }
   if (g.story.siege && g.story.night.march(a, dt)) return;

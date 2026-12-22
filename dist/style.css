@@ -96,7 +96,7 @@ body[data-dev=touch] .bearer .wk{display:none}
 
 @media (orientation:portrait){.sel .cards,.box>.cards{flex-wrap:wrap}.bearer.s1{bottom:calc(var(--u)*46 + var(--sb));right:auto;left:calc(var(--u)*9 + var(--sl));flex-direction:row;text-align:left}}
 body[data-dev=touch] .bearer.s1{bottom:auto;right:auto;top:calc(var(--u)*8 + var(--st));left:calc(var(--u)*9 + var(--sl));flex-direction:row;text-align:left}
-.duo{display:flex;align-items:flex-end;justify-content:center;margin-bottom:calc(var(--u)*5)}.duo .bust{width:calc(var(--u)*58)!important;height:calc(var(--u)*58)!important;margin:0!important}.fig2{width:calc(var(--u)*96);height:calc(var(--u)*96);margin:calc(var(--u)*-22) calc(var(--u)*-22) calc(var(--u)*-10) calc(var(--u)*-18);image-rendering:pixelated;filter:brightness(1.12)}
+.duo{display:flex;align-items:flex-end;justify-content:center;margin-bottom:calc(var(--u)*5)}.duo .bust{width:calc(var(--u)*58)!important;height:calc(var(--u)*58)!important;margin:0!important}.fig2{width:calc(var(--u)*96);height:calc(var(--u)*96);margin:calc(var(--u)*-16) calc(var(--u)*-22) calc(var(--u)*-27) calc(var(--u)*-18);image-rendering:pixelated;filter:brightness(1.12)}
 @media (orientation:portrait){.heroes{display:grid;grid-template-columns:1fr 1fr;justify-items:center}}
 .tablebox{width:max-content}
 @media (orientation:portrait){.duo .bust{width:calc(var(--u)*54)!important;height:calc(var(--u)*54)!important}}
