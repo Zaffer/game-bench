@@ -60,3 +60,5 @@
 - ~657: the couple's list answered (docs/JUDGES.md, round 9). `g.ev("lookat",x,z)` holds the camera until the dialogue closes; the perk page opens by itself only when all stand still and no panel is open (`stillT`).
 
 - ~702: rounds 10 and 11 answered. `Choice.dim` shows what you cannot afford yet; `place` events with `q:1` show at once; `updateFades(pts, dt, more, thin)` thins whole roofs on siege nights; `saved()` in main.ts checks the shape of a save.
+
+- ~713, final: 24 full stories (1 to 4 players, both endings) all end; shipped build checked offline, through `window.coalbearers`, and for leaving to `/`; clean clone rebuilds identically (14.05 MB). Open, small: crowds in the thick forest at the North Watch; the right arrow stays lit at the last winter in settings; both can stand on the rim of the pond.
