@@ -218,3 +218,5 @@ body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
 body:not([data-dev=touch]) .s1 .bars,body:not([data-dev=touch]) .s3 .bars{align-items:flex-end}@media (orientation:portrait){body:not([data-dev=touch]) .s1 .bars{align-items:flex-start}}
 @media (min-width:1000px){.lead{max-width:min(calc(var(--u)*330),38vw)}.lead p,.lead b{text-wrap:balance}}
 .aloud.hi{bottom:auto;top:calc(var(--u)*26 + var(--st))}#ui:has(.dlg) .aloud{opacity:0!important}
+
+body[data-dev=touch] .hud:has(~.pick) .lead,body[data-dev=touch]:has(.pick) .lead{visibility:hidden}
