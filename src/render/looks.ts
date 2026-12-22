@@ -95,7 +95,7 @@ function bustFace(k: Kit, L: Look) {
   G(0, -0.056, 0.17, () => k.box(0.034, 0.07, 0.036, sk, { tx: 0.6, tz: 0.3, side: bl })); G(0, -0.066, 0.18, () => k.box(0.046, 0.024, 0.03, shade(sk, 0.93))); k.set({ bone: 26 }); G(0, -0.112, 0.146, () => k.box(0.062, 0.01, 0.022, shade(sk, 0.48))); k.set({ bone: 25 }); G(0, -0.125, 0.145, () => k.box(0.05, 0.034, 0.024, 0x3a1418)); k.set({ bone: 3 }); G(0, -0.135, 0.138, () => k.box(0.05, 0.012, 0.02, bl));
 }
 /** Lamplight and a pot of coals wash a face out at thirty pixels, so the doll is painted deeper and a little cooler than the portrait. */
-const doll = (c: number) => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r * 0.3 + g * 0.55 + b * 0.15), m = (v: number, k: number) => Math.round(Math.min(255, (v + (l - v) * 0.14) * k)), d = 0.48 + 0.64 * (l / 255) ** 2; return (m(r, d) << 16) | (m(g, d * 1.02) << 8) | m(b, d * 1.1); };
+const doll = (c: number) => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r * 0.3 + g * 0.55 + b * 0.15), m = (v: number, k: number) => Math.round(Math.min(255, (v + (l - v) * 0.05) * k)), d = 0.62 + 0.46 * (l / 255) ** 2; return (m(r, d) << 16) | (m(g, d * 1.02) << 8) | m(b, d * 1.1); };
 export function person(L: Look, toolId?: string, coatId?: string): { geo: THREE.BufferGeometry; body: Body } {
   if (!L.bust && !L.ice) L = { ...L, skin: doll(L.skin) };
   const k = new Kit(3); k.set({ snow: 0 }); const w = L.w ?? 1, C = coatId && COATS[coatId] && coatId !== "guild" ? COATS[coatId]! : null, coat = C ? C.col : L.coat, own = L.coat, trim = C ? C.trim : L.trim ?? 0xd9b36a, cd = shade(coat, 0.8), pants = L.pants ?? 0x3a3440, boots = L.boots ?? 0x3b2a22, glove = L.glove ?? (L.ragged ? L.skin : 0x5a3f2c), hs = L.hip ?? 0.7;
