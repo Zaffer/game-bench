@@ -65,7 +65,10 @@ function roles(g: Game, q: Squad) {
   let n = 0, line = 0; const cap = (g.players.length > 1 ? 3 : 2) + (g.tier >= 6 && t.pl && t.pl.ease >= 1 ? 1 : 0); for (const m of by) { const b = m.ai!, k = m.kind; if (b.role === "retreat" && b.roleT > 0) continue; if (k === "bow" || k === "bomber" || k === "snuffer" || k === "heron") b.role = "range"; else if (k === "nipper") b.role = m.carry ? "home" : "thief"; else if (n < cap || press && n < cap + 1) { b.role = "engage"; const at = angOf(m.x - t.x, m.z - t.z); if (!n) { line = at; b.mem.side = 0; } else { const d = angDiff(line, at); b.mem.side = Math.abs(d) < 1.1 ? (d === 0 ? (m.id % 2 ? 1 : -1) : Math.sign(d)) : 0; } n++; } else { b.role = "wait"; b.mem.ang = wrap(angOf(m.x - t.x, m.z - t.z) + 0.2 * Math.sin(m.id)); } if (b.role === "engage" && n === 2 && m.team === Team.Soot) { b.role = "flankin"; b.mem.ang = wrap(t.face + (m.id % 2 ? 1.7 : -1.7)); } }
 }
 /** May this creature start an attack now? Keeps blows arriving one after another, never as a wall. */
+/** Nothing is thrown at a player from outside the picture, or from the top of a cliff they cannot see up. */
+const framed = (g: Game, a: Actor, t: Actor) => Math.abs(a.x - t.x) < 13.5 && a.z - t.z > -7.2 && a.z - t.z < 8.5 && g.map.ray(a.x, a.z, t.x, t.z, 1) > 0.9;
 function permit(g: Game, a: Actor, e: EAtk, t: Actor): boolean {
+  if (t.pl && e.shape === "proj" && e.dmg > 0 && !framed(g, a, t)) return false;
   const need = e.tok ?? 1; if (!need || a.boss) return true; let used = 0; for (const o of g.actors) if (o !== a && o.ai && o.ai.token > 0 && o.ai.target === t.id && !o.dead) used += o.ai.token; const cap = (t.pl ? 1.5 + (g.hard > 1.05 ? 1 : 0) + (t.pl.ease < 1 ? 0.12 : 0.21) * g.tier + (t.pl.ease < 1 ? -0.5 : 0) : 3); if (used + need > Math.max(1, cap) + 0.01) return false; const last = (t as { atkAt?: number }).atkAt ?? -9; if (g.time - last < (t.pl && t.pl.ease < 1 ? 0.75 : Math.max(0.27, 0.42 - 0.016 * g.tier))) return false; (t as { atkAt?: number }).atkAt = g.time; return true;
 }
 

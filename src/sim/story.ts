@@ -35,6 +35,8 @@ import { resetSpawns, startAtk, steer, stepAtk, travel } from "./ai";
 
 export interface Lead { id: string; title: string; text: string; x: number; z: number; done: boolean; main?: boolean }
 export interface Dlg { node: string; i: number; npc: number; by: number; votes: Record<number, number>; choices: { t: string; k: number; big?: boolean }[]; t: number; said?: Line[]; use?: string; /** The other one is busy a long way off, so this is only for whoever asked. */ solo?: boolean; /** Everybody has said, and this is what they said. */ show?: number; /** Who has read this line and said so. */ rd?: Record<number, number> }
+/** Somebody on their own does not say we. */
+const one = (g: Game, t: string) => g.players.length > 1 ? t : t.replace(/\bWe'(ll|ve)\b/g, "I'$1").replace(/\bwe'(ll|ve)\b/g, "I'$1").replace(/\b[Ww]e're\b/g, "I'm").replace(/\b[Ww]e (need|came|don't|know|can)\b/g, "I $1").replace(/\bus\b/g, "me");
 /** Two people, one table, no agreement. */
 export interface Wrestle { a: number; b: number; ka: number; kb: number; v: number; t: number; /** What is coming, soonest first. */ beats: ArmBeat[]; n: number; /** How each side did last, and when. */ say: number[]; at: number[]; over: number; w: number }
 export interface ArmBeat { t: number; hold: number; got: number }
@@ -255,7 +257,7 @@ export class Story {
   dockHere() { const p = this.g.get(this.dlg?.by ?? 0) ?? this.g.players[0]!; return dockNear(p.x, p.z, 9); }
   private said: Line[] = [];
   private enter(id: string) { const n = NODES[id]!, d = this.dlg!; d.node = id; d.i = 0; d.votes = {}; d.choices = []; d.t = 0; this.deep++; n.do?.(this); this.deep--; this.said = d.said = typeof n.l === "function" ? n.l(this) : n.l; if (n.c?.some((c) => c.big)) d.solo = false; if (!this.said.length) this.reveal(); }
-  private reveal() { const n = this.node()!, d = this.dlg!; if (n.c) { d.choices = n.c.map((c, k) => ({ t: c.dyn ? c.dyn(this) : c.t, k, big: c.big, ok: (!c.if || c.if(this)) && !this.asked[d.node + ":" + k] })).filter((c) => c.ok); if (!d.choices.length) this.dlg = null; } }
+  private reveal() { const n = this.node()!, d = this.dlg!; if (n.c) { d.choices = n.c.map((c, k) => ({ t: one(this.g, c.dyn ? c.dyn(this) : c.t), k, big: c.big, ok: (!c.if || c.if(this)) && !this.asked[d.node + ":" + k] })).filter((c) => c.ok); if (!d.choices.length) this.dlg = null; } }
   line() { const n = this.node(); if (!n || !this.dlg) return null; const L = this.dlg.said ?? (typeof n.l === "function" ? n.l(this) : n.l), l = L[Math.min(this.dlg.i, L.length - 1)]; return l ? { who: l[0], text: l[1] } : { who: "marrow", text: "…" }; }
   /** With two of you reading, a line waits for the slower one, up to as long as anybody needs for it. */
   private readers() { return this.g.players.filter((q) => !q.pl!.away && this.inTalk(q)); }
@@ -292,7 +294,7 @@ export class Story {
   }
   private settleOn(k: number) {
     const d = this.dlg, n = this.node(); if (!d || !n?.c?.[k]) return;
-    const pick = n.c![k]!; { const T = pick.go ? NODES[pick.go] : null; this.asked[d.node + ":" + k] = 1; this.hub = T && !T.c && !T.go && !pick.big && k < n.c!.length - 1 ? { node: d.node } : null; } d.votes = {}; this.deep++; if (pick.do) pick.do(this); this.deep--; if (pick.go && this.dlg) this.enter(pick.go); else if (this.dlg === d) this.close(); this.g.ev("page", 0, 0);
+    const pick = n.c![k]!; { const T = pick.go ? NODES[pick.go] : null; this.asked[d.node + ":" + k] = 1; this.hub = T && !T.c && !T.go && !pick.big && !pick.bye && k < n.c!.length - 1 ? { node: d.node } : null; } d.votes = {}; this.deep++; if (pick.do) pick.do(this); this.deep--; if (pick.go && this.dlg) this.enter(pick.go); else if (this.dlg === d) this.close(); this.g.ev("page", 0, 0);
   }
   /** Every menu action, from any seat, local or remote, comes through this door. */
   ui(p: Actor, act: string, arg = ""): void {
