@@ -25,7 +25,7 @@ export class Stage {
   /** The thaw keeps pace with whoever is reading, not with a clock. */
   private thaw(k: number, s: number) { const to = this.st.thawTo * k, g = this.g; this.st.hurry(Math.max(0.01, (to - g.heat.thaw) / s), to); }
   set(at: string) {
-    const g = this.g; if (g.client || g.mapId !== "vale" || at === this.at) return; this.at = at; const great = g.map.hearths.find((h) => h.great)!, solo = g.players.length < 2;
+    const g = this.g; if (g.client || g.mapId !== "vale" || at === this.at || (at !== "done" && !at.startsWith("p_") && !this.st.card)) return; /* a page that is closing must not put anybody back on the shore */ this.at = at; const great = g.map.hearths.find((h) => h.great)!, solo = g.players.length < 2;
     switch (at) {
       // The opening: the ice and what is under it; a fire with everybody round it; a hearth somebody else lit; and them.
       case "p_mere": g.clock = 17.6; break;

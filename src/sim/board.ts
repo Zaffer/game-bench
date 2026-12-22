@@ -43,8 +43,10 @@ export function jobs(st: Story): Row[] {
 }
 export function raise(st: Story, id: string, p: Actor) {
   const g = st.g, q = JOBS.find((y) => y.id === id); if (!q || has(g, id) || !affords(st, q)) { g.ev("deny", 0, 0); return; }
-  st.give("scrip", -q.scrip); for (const [k, n] of q.items ?? []) st.give(k, -n); g.flags["gift_" + id] = 1; g.ev("built", q.x, q.z, { p: 3 }); st.shops = []; st.people();
-  st.later("job_" + id); if (id === "school") st.later("schoolday"); void p; g.ev("save", 0, 0);
+  if (st.unv) return; void p; st.unveil(q.x, q.z, () => {
+    if (!affords(st, q)) return; st.give("scrip", -q.scrip); for (const [k, n] of q.items ?? []) st.give(k, -n); g.flags["gift_" + id] = 1; g.ev("built", q.x, q.z, { p: 3 }); st.people();
+    st.later("job_" + id); if (id === "school") st.later("schoolday"); g.ev("save", 0, 0);
+  }, id === "ring" ? 1.75 : id === "boards" ? 1.6 : id === "table" ? 1.2 : 1);
 }
 /** What cannot be walked through, once it is there. */
 const SOLID: Record<string, [number, number, number][]> = { kennel: [[0, 0, 0.7]], table: [[-1.8, 0, 0.55], [-0.6, 0, 0.55], [0.6, 0, 0.55], [1.8, 0, 0.55]], wall: [[-1.2, 0, 0.35], [-0.4, 0, 0.35], [0.4, 0, 0.35], [1.2, 0, 0.35]], tower: [[-1, 0.9, 0.2], [1, 0.9, 0.2], [-1, -0.9, 0.2], [1, -0.9, 0.2]], hammer: [[-0.9, 0, 0.4], [0.4, 0, 0.4], [1.5, 0, 0.6]], chime: [[-0.85, 0, 0.3], [0.85, 0, 0.3]], school: [[-0.9, 0, 0.6], [0.7, 0.2, 0.5]] };

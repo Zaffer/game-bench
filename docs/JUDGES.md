@@ -167,3 +167,18 @@ What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 
 - [x] D10 a "Not yet" to travel should only cancel
 - [x] D11 stale purse with two shops; buying twice by a double press; B closes shop and then reopens the talk; pack over cards; half pack overprints; "Open the tin" does nothing from the right; coal thrown at 2-2.5 m lands on the floor; bubbles overlap; boss under his own bar; dunked with the egg when standing still; anglers overlap; Dagny beside the lit hearth heals; lean shows nothing on the HUD
 - Wishes: Pip's list as a picture to keep, a line of it and a dare on Carry on
+
+## Round 6 (build of min 469)
+Phone **8.0**, couch **7.5**, solo **8.5**, after the ending **8.2**.
+### Couch
+- [x] rooted with a waiting gift; first A on a shared choice places the mark (hammering A still chooses nothing); quiet pad named; second pad told how to join; fire off screen marked
+- [x] a half page hid the other player: the camera keeps both in the free half
+- [x] Tam stronger for two when a brazier is lit; bouts for two had friendly fire on (found while testing): same corner now
+- [ ] boat/egg lifting has little staging; arm wrestling favours the better player
+### Solo
+- [x] "Climb on" did nothing; quick coal throw went where you were looking, not aiming; cold foes round the nest during the finale stop and watch; ice hint over the best moment; marsh mist drawn as chequered discs; card table opened on "Get up"; shop's last row dimmed; `walk(NaN)`
+### After the ending
+- [x] two titles over each other in the winter finale; black slab behind the cave; repeated pit line; same coat twice; Mags on fire before the bell; "you had never been to the baths"
+- [x] money: Long Nights 14+4n, winters 28+8n, bouts doubled, the pit pays by depth; wax for the lamps is held back from the sale; a lost card game gives a card every other time, and rivals have more to say
+- [x] building has a moment: menu closes, camera goes there, Hob comes out to look, two knocks and it is up
+- [x] bouts and the pit scale with the tempers and edges you bring; crew floors have Wren Clinker, who chalks the doors, and says what keeps the next one

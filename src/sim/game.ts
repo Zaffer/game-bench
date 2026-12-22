@@ -38,7 +38,7 @@ export class Game {
   kind(a: Actor): Kind { return KINDS[a.kind]!; }
   hostile(a: Actor, b: Actor) { if (a.act === "watch" || b.act === "watch" || b.act === "seat") return false; if (this.flags.egg_out && (b.kind === "mother" || b.kind === "mseg")) return false;
     if (a === b || b.dead || a.owner === b.id || b.owner === a.id) return false; const s = a.team, t = b.team;
-    if (s === t) return s === Team.Players && !!this.duel?.on && !!a.pl && !!b.pl;
+    if (s === t) return s === Team.Players && !!this.duel?.on && this.duel.b !== -1 /* the two of you are in the same corner unless you asked not to be */ && !!a.pl && !!b.pl;
     if (s === Team.Folk || t === Team.Folk) return s === Team.Cold || t === Team.Cold; if (s === Team.Wild || t === Team.Wild) { const w = s === Team.Wild ? a : b, o = w === a ? b : a; return o.team === Team.Players || (o.team === Team.Cold && w.kind !== "ox") || w.kind === "ox"; }
     if ((s === Team.Soot && t === Team.Players) || (t === Team.Soot && s === Team.Players)) return !this.flags.sootpeace; return true;
   }
@@ -205,7 +205,7 @@ export class Game {
       // Bodies.
       const by = this.get(p.owner) ?? null; let gone = false;
       if (p.y < 1.9) for (const v of this.near(p.x, p.z, p.r + 0.25)) {
-        if (p.hits.includes(v.id) || v.id === p.owner || v.team === p.team && !(this.duel?.on && v.pl && by?.pl)) continue; if (by ? !this.hostile(by, v) : v.team === p.team) continue; if (p.kind === "keg" || p.kind === "slag") { if (!straight && p.vy < 0) { p.t = p.life + 1; } continue; } if (p.dmg <= 0) continue;
+        if (p.hits.includes(v.id) || v.id === p.owner || v.team === p.team && !(this.duel?.on && this.duel.b !== -1 && v.pl && by?.pl)) continue; if (by ? !this.hostile(by, v) : v.team === p.team) continue; if (p.kind === "keg" || p.kind === "slag") { if (!straight && p.vy < 0) { p.t = p.life + 1; } continue; } if (p.dmg <= 0) continue;
         const sp = hyp(p.vx, p.vz) || 1, dx = p.vx / sp, dz = p.vz / sp, was = p.team; p.hits.push(v.id);
         const r = this.hurt(v, { dmg: p.dmg, poise: p.kind === "bigshot" ? 90 : p.kind === "bowlball" ? 34 : p.kind === "coal" ? 16 : p.dmg, kb: p.kind === "bigshot" ? 13 : p.kind === "bowlball" ? 10 : p.kind === "coal" ? 3 : 2.5, dx, dz, by, el: p.heat ? "fire" : "iron", burn: p.kind === "coal" || p.kind === "ember" ? 2.6 : p.heat ? 1 : 0, proj: p, stop: 0.03, heavy: p.kind === "bigshot", chill: p.kind === "brine" ? 30 : p.kind === "snowball" ? 12 : 0 }); if (p.kind === "bowlball" && !v.pl && v.hp > 0) { this.crackOpen(v, 1.4); if (this.rng.chance(0.5)) { const o = this.actors.find((q) => q.look === 5005 && !q.dead && !q.pl); if (o) this.bark(o, ["That's a spare.", "And they're DOWN.", "Counts double."][this.rng.int(0, 2)]!, 2); } }
         if (p.team !== was) { p.hits.length = 0; break; } if (r === -1) { p.hits.pop(); continue; } if (p.kind === "coal") { p.vx *= -0.18; p.vz *= -0.18; p.vy = 2.5; } else if (p.kind === "lid") this.skip(p, v); else if ((p.pierce ?? 0) > 0) p.pierce!--; else { gone = true; } break;

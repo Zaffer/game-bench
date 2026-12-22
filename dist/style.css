@@ -194,3 +194,10 @@ body[data-dev=touch] .hint{bottom:auto;top:calc(var(--u)*7 + var(--st));left:50%
 body[data-dev=touch] .mapr .scroll:has([data-a^="go:"]){display:flex;flex-direction:column}body[data-dev=touch] .mapr .scroll:has([data-a^="go:"])>*{flex:none}body[data-dev=touch] .mapr .scroll:has([data-a^="go:"])>[data-a^="go:"]{order:-1}body[data-dev=touch] .mapr .scroll:has([data-a^="go:"])>.hint0{order:-2}
 body[data-dev=touch] .lead.aside p{display:none}
 @media (orientation:portrait){body[data-dev=touch] .box:not(.book) .scroll{max-height:calc(100dvh - var(--u)*150)!important}}
+
+.scroll .f{scroll-margin-block:calc(var(--u)*6) calc(var(--u)*30)}
+
+.siege.under{top:calc(var(--u)*46 + var(--st))}.siege.under span,.siege.under small{display:none}
+body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
+
+.hud.unv>*:not(.toasts):not(.bark){opacity:0!important}

@@ -23,5 +23,5 @@ export const HINTS: Hint[] = [
   { id: "map", when: (_p, g) => !!g.flags.leads && !g.story.dlg, done: (_p, g) => g.time > 1e9, text: (k, d) => (d === "touch" ? "The map has everyone you've heard about." : `${k("map")} for the map, your pack, and everyone you've heard about.`) },
   { id: "sneak", when: (p, g) => foe(p, g, 14).some((a) => a.squad?.state === "calm" && a.kind !== "warden" && !!KINDS[a.kind]?.cold && KINDS[a.kind]?.sense === "heat") && p.pl!.kills > 2, done: (_p, g) => g.time > 1e9, text: () => "They hunt by heat. Every coal in your pot is a light to them. Bait them with one, or go round." },
   { id: "hum", b: ["strike"], when: (p, g) => p.pl!.carryEgg && g.story.boss?.kind === "mother", done: (_p, g) => (g.flags.trust ?? 0) > 0.45 || !g.flags.egg_out, text: (k) => `${k("strike")} hums. When you see her coming, hum.` },
-  { id: "ice", when: (p, g) => g.map.isWater(p.x, p.z) && dist(p.x, p.z, 128, 62) < 40, done: (_p, g) => g.time > 1e9, text: () => "Heavy blows and hot coals break the ice. That works on whoever is standing on it." },
+  { id: "ice", when: (p, g) => !g.flags.egg_out && !g.flags.ended && g.map.isWater(p.x, p.z) && dist(p.x, p.z, 128, 62) < 40, done: (_p, g) => g.time > 1e9, text: () => "Heavy blows and hot coals break the ice. That works on whoever is standing on it." },
 ];

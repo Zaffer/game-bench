@@ -28,8 +28,10 @@ let lastAt = new WeakMap<Game, number>();
 const M = (a: Actor) => a.ai!.mem;
 function dress(g: Game, a: Actor, i: number) { const t = TALES[i]!; a.look = 5000 + i; a.name = t.name; a.max = a.hp = a.max * t.hp; a.pmax *= 1.35; a.poise = a.pmax; a.scale *= 1.08; a.rime = 0; M(a).tale = 1; }
 /** One of a big enough crowd turns out to be somebody. */
+/** Nobody with a story of their own comes up while the egg is out. There is one story going on. */
+const F0 = (g: Game) => !!g.flags.egg_out;
 export function promote(g: Game, q: Squad, force?: string) {
-  if (!force && (g.tier < 2 || q.members.length < 3 || g.story.siege || q.id === "joss" || q.id.startsWith("~") || q.night || g.time - (lastAt.get(g) ?? -999) < 150 || !g.rng.chance(g.map.indoor ? 0.4 : 0.6))) return; if (g.actors.some((a) => taleOf(a) && !a.dead && !a.gone)) return;
+  if (!force && (g.tier < 2 || q.members.length < 3 || g.story.siege || F0(g) || q.id === "joss" || q.id.startsWith("~") || q.night || g.time - (lastAt.get(g) ?? -999) < 150 || !g.rng.chance(g.map.indoor ? 0.4 : 0.6))) return; if (g.actors.some((a) => taleOf(a) && !a.dead && !a.gone)) return;
   const has = (k: string) => q.members.find((m) => m.kind === k && m.look < 5000 && m.act !== "buried"); let L = TALES.filter((t) => (force ? t.id === force : F(g, t) < 2) && has(t.kind) && (t.id !== "dogs" || g.story.dog) && (t.id !== "twins" || q.members.filter((m) => m.kind === "hollow" && m.act !== "buried").length > 1)); if (!L.length) return; const fresh = L.filter((t) => !F(g, t)); if (fresh.length) L = fresh;
   const t = g.rng.pick(L), i = TALES.indexOf(t), a = has(t.kind)!; dress(g, a, i); q.leader = a.id; lastAt.set(g, g.time); if (t.id === "twins") { const b = has("hollow"); if (b) { dress(g, b, i); b.name = "Wil Aske"; M(b).bro = a.id; M(a).bro = b.id; } }
 }
@@ -39,7 +41,7 @@ export function stepTale(g: Game, a: Actor, t: Actor | null, dt: number): boolea
   const T = taleOf(a), q = a.squad; if (!q) return false; const duel = !T && q.state === "fight" && q.members.find((m) => m.look === 5006 && !m.dead && M(m).bow && !M(m).foul);
   if (duel && t) { if (M(a).loose || a.lastHit < 1.5) { M(duel).foul = 1; g.bark(duel, "…As you like, then. All of you.", 2.6); return false; } const o = g.get(duel.ai!.target) ?? t, cx = (duel.x + o.x) / 2, cz = (duel.z + o.z) / 2, an = angOf(a.x - cx, a.z - cz) + 0.1 * Math.sin(g.time * 0.4 + a.id); a.ai!.token = 0; if (steer(g, a, cx + Math.sin(an) * 6.6, cz + Math.cos(an) * 6.6, 2.6, dt, { stopAt: 0.6, face: angOf(cx - a.x, cz - a.z) }) && a.act === "idle" && g.rng.chance(dt * 0.25)) g.setAct(a, "watch", 2); return true; }
   if (!T || q.state !== "fight" || !t) return false; const m = M(a), d = dist(a.x, a.z, t.x, t.z), b = a.ai!;
-  if (!m.shown && d < 13) { m.shown = 1; g.ev("named", a.x, a.z, { id: a.id, s: T.id }); if (!F(g, T)) { g.flags["tl_" + T.id] = 1; g.story.toast(T.first); } g.story.named = { t: g.time }; } m.sayT = (m.sayT ?? 2.5) - dt; if (m.sayT <= 0 && d < 13) { m.sayT = g.rng.range(7, 12); if (T.id !== "dogs" && T.id !== "choir") g.bark(a, g.rng.pick(T.say), 2.4); }
+  if (!m.shown && d < 13 && !g.story.haven(t.x, t.z)) { m.shown = 1; g.ev("named", a.x, a.z, { id: a.id, s: T.id }); if (!F(g, T)) { g.flags["tl_" + T.id] = 1; g.story.toast(T.first); } g.story.named = { t: g.time }; } m.sayT = (m.sayT ?? 2.5) - dt; if (m.sayT <= 0 && d < 13) { m.sayT = g.rng.range(7, 12); if (T.id !== "dogs" && T.id !== "choir") g.bark(a, g.rng.pick(T.say), 2.4); }
   const keep = (R: number, sp = 2.6) => { const an = angOf(a.x - t.x, a.z - t.z) + 0.25 * (a.id % 2 ? 1 : -1); steer(g, a, t.x + Math.sin(an) * R, t.z + Math.cos(an) * R, sp, dt, { face: angOf(t.x - a.x, t.z - a.z) }); };
   switch (T.id) {
     case "choir": {

@@ -255,6 +255,7 @@ void main(){
   else if(k==2){ float r=length(u); if(r>1.||r<1.-.28*max(.2,a)) discard; }  // ring
   else if(k==3){ float n=vn(vec2(vU.x*4.+vS.y*9.,vU.y*3.-uTime*2.4)+iTime()); float y=vU.y+.5; float w=(1.-y)*.62+.06; float f=1.-abs(u.x)/max(w,.02)*.5-y*.75+(n-.5)*.9; if(f<.18) discard; c=f>.78?vec3(1.6,1.35,.75):f>.5?vec3(1.5,.75,.2):f>.3?vec3(1.15,.33,.08):vec3(.5,.1,.06); c*=mix(vec3(1.),vC.rgb,.0); a=1.; } // flame
   else if(k==4){ float r=length(u), n=vn(vU*5.+vS.y*7.+uTime*.3); if(r+n*.55>1.12) discard; if(mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)>.5 && a<.55) discard; } // smoke, dithered
+  else if(k==9){ float row=floor((vU.y+.5)*7.), n=vn(vec2(row*1.7+vS.y*31.,vS.w*40.)), m=vn(vec2(row*2.3+9.,vS.w*17.)); float x=u.x-(m-.5)*.5, e=.35+.6*n-abs(row-3.)*.09; float d=e-abs(x); if(d<=0.||mod(row,2.)>.5&&n<.55) discard; a*=d>.22?1.:.5; glow=0.; } // low mist, in lines
   else if(k==5){ float an=atan(u.x,-u.y), r=length(u); if(r>1.||r<.52+.38*abs(an)/2.2||abs(an)>1.9) discard; } // slash crescent
   o=vec4(c,a); ob=vec4(c*glow,a);
 }`.replace("+iTime()", "");

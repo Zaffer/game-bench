@@ -102,7 +102,7 @@ export class Winter {
   get him() { return this.on ? this.g.actors.find((a) => a.kind === "pall" && !a.dead && !a.gone) : undefined; }
   over() {
     const g = this.g, st = this.st, F = g.flags, n = this.n; F.winters = this.past + 1; F.wn = 0; g.levelBias = 0; for (const h of g.map.hearths) h.lit = true; g.heat.rebase(); st.thawTo = F.end_kill ? 1.15 : 0.95; st.hurry(st.thawTo / 30, 9); g.clock = 6.3; g.storm = 0; for (const q of g.squads) for (const m of q.members) if (!m.pl && !m.dead && KINDS[m.kind]?.cold) { if (g.players.some((p) => dist(p.x, p.z, m.x, m.z) < 26)) g.kill(m, null, "melt"); else m.gone = true; } resetSpawns(g); this.sat.clear();
-    st.give("scrip", 12 + 4 * F.winters!); st.give("bogiron", 3); for (const p of g.players) { this.keepsake(p); heal(g, p, 200); } g.ev("place", 128, 141, { s: `Thaw|The ${nth(n)} winter is over` }); st.later("w_after"); g.ev("winterend", 128, 141, { p: n }); g.ev("save", 0, 0);
+    st.give("scrip", 28 + 8 * F.winters!); st.give("bogiron", 3); for (const p of g.players) { this.keepsake(p); heal(g, p, 200); } g.ev("place", 128, 141, { s: `Thaw|The ${nth(n)} winter is over` }); st.later("w_after"); g.ev("winterend", 128, 141, { p: n }); g.ev("save", 0, 0);
   }
   /** What a winter leaves you with, and the next one cannot take. */
   private keepsake(p: Actor) { const g = this.g, L = g.rng.shuffle(TEMPERS.filter((t) => t.keep && !t.own && !p.pl!.tempers.includes(t.id) && (!t.pair || g.players.length > 1))); if (!L.length) { this.st.offer(p); return; } p.pl!.pick = L.slice(0, 3).map((t) => t.id); g.ev("offer", p.x, p.z, { id: p.id }); }
