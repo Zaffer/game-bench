@@ -1,0 +1,11 @@
+import { Renderer } from "./render/renderer";
+import { buildVale } from "./sim/map";
+import { fbm, hyp, sat, smooth } from "./core/math";
+declare const DEV: boolean;
+const r = new Renderer(document.getElementById("view") as HTMLCanvasElement); const m = buildVale();
+const heat = new Uint8Array(256 * 256 * 4);
+const paint = (lit: string[]) => { for (let z = 0; z < 256; z++) for (let x = 0; x < 256; x++) { let w = 0; for (const h of m.hearths) if (lit.includes(h.id)) w = Math.max(w, smooth(h.r, h.r * 0.55, hyp(x - h.x, z - h.z) + (fbm(x / 5, z / 5, 3) - 0.5) * 6)); const i = (z * 256 + x) * 4; heat[i] = 60 + w * 120; heat[i + 1] = sat(0.95 - w * 1.2) * 255; heat[i + 2] = m.water[z * 256 + x] ? 255 : w * 20; heat[i + 3] = w * 255; } };
+paint(["great", "orchard"]); r.setMap(m, heat);
+const e = r.env; const T = (window as any).T = { r, m, paint: (l: string[]) => { paint(l); r.heatTex.needsUpdate = true; }, day() { e.sunC.setRGB(0.78, 0.66, 0.5); e.sky.setRGB(0.3, 0.38, 0.55); e.gnd.setRGB(0.2, 0.19, 0.27); e.fog.setRGB(0.5, 0.6, 0.75); e.fogK = 0.35; }, night() { e.sunC.setRGB(0.16, 0.22, 0.4); e.sky.setRGB(0.1, 0.14, 0.27); e.gnd.setRGB(0.06, 0.07, 0.14); e.fog.setRGB(0.05, 0.08, 0.16); e.fogK = 0.6; }, go(x: number, z: number) { r.focus = { x, y: m.height(x, z), z }; } }; T.day(); T.go(128, 141);
+r.lights = []; for (const h of m.hearths) if (h.lit) r.lights.push({ x: h.x, y: m.height(h.x, h.z) + 1.6, z: h.z, r: 14, c: [2.2, 1.1, 0.4] }); for (const p of m.props) if (p.t === "lamppost") r.lights.push({ x: p.x + 0.4, y: m.height(p.x, p.z) + 1.9, z: p.z, r: 6, c: [1.3, 0.75, 0.3] });
+addEventListener("resize", () => r.resize()); let t0 = performance.now(); const f = () => { r.render((performance.now() - t0) / 1000); requestAnimationFrame(f); }; f();

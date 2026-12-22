@@ -1,0 +1,224 @@
+/** All GLSL lives here. Deferred at low resolution: solid things write a g-buffer, one pass lights it. */
+export const PPM = 24;
+
+const HEAD = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D;`;
+const WORLD = /* glsl */ `
+uniform sampler2D uHeat; uniform sampler2D uTrail; uniform float uSize; uniform float uTime; uniform float uIndoor;
+float h21(vec2 p){ uvec2 q=uvec2(ivec2(floor(p*8.+.5)))*uvec2(1597334673u,3812015801u); uint n=(q.x^q.y)*1597334673u; n^=n>>15; n*=2246822519u; n^=n>>13; return float(n)*(1./4294967295.); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float fb(vec2 p){ return vn(p)*.55+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.15; }
+vec4 heatAt(vec2 xz){ return texture(uHeat, xz/uSize); }
+vec2 pix(vec2 xz){ return floor(xz*vec2(${PPM}.,${PPM}.*.66))/vec2(${PPM}.,${PPM}.*.66); }
+`;
+const GOUT = /* glsl */ `layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;`;
+
+/** Solid shader, for instanced props and boned actors. */
+export const solidVS = (d: string) => /* glsl */ `#version 300 es
+${d}
+${HEAD}
+${WORLD}
+in vec3 position; in vec3 normal; in vec4 color; in vec4 aux;
+#ifdef INST
+in vec4 iPos; in vec4 iPar; // xyz scale ; rot seed fade tint
+#endif
+#ifdef BONES
+uniform mat4 uBones[28]; uniform vec4 uId;
+#endif
+uniform mat4 projectionMatrix, viewMatrix;
+out vec3 vN; out vec4 vC; out vec3 vW; out vec4 vA; flat out vec4 vI;
+void main(){
+  vec3 p=position, n=normal;
+#ifdef INST
+  float c=cos(iPar.x), s=sin(iPar.x); mat3 R=mat3(c,0.,-s, 0.,1.,0., s,0.,c);
+  p=R*p*iPos.w; n=R*n;
+  float w=aux.y*(sin(uTime*1.3+iPos.x*.7+iPos.z*.4+p.y*1.2)+.45*sin(uTime*3.1+iPos.x*1.9+p.x*3.))*.06; p.x+=w; p.z+=w*.4;
+  p+=iPos.xyz; vI=vec4(iPar.y,iPar.z,iPar.w,0.);
+#endif
+#ifdef BONES
+  mat4 B=uBones[int(aux.x+.5)]; p=(B*vec4(p,1.)).xyz; n=mat3(B)*n; vI=uId;
+#endif
+  vN=n; vC=color; vW=p; vA=aux; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`;
+export const solidFS = (d: string) => /* glsl */ `#version 300 es
+${d}
+${HEAD}
+${WORLD}
+${GOUT}
+in vec3 vN; in vec4 vC; in vec3 vW; in vec4 vA; flat in vec4 vI;
+#ifdef BONES
+uniform vec4 uTintAdd; uniform vec4 uFrost; // frost amount, burn, flash, dissolve
+#endif
+void main(){
+  vec3 N=normalize(vN); vec3 c=vC.rgb; float e=vC.a; vec4 H=heatAt(vW.xz);
+  float dn=h21(floor(vW.xy*${PPM}.)+floor(vW.z*${PPM}.));
+#ifdef INST
+  if(vI.y<1. && h21(gl_FragCoord.xy)>vI.y) discard; // fade when hiding players
+  if(vA.w>0.){ float g=smoothstep(.25,.95,H.a); if(h21(floor(vW.xy*9.)+floor(vW.z*9.))>g*1.05) discard; }
+  if(vA.w>0.){ vec3 lq=floor(vW*vec3(8.,8.,8.)); float lf=h21(lq.xy+lq.z*3.7), l2=h21(floor(vW.xy*14.)+floor(vW.z*14.)*5.); N=normalize(N+vec3(lf-.5,l2*.6-.2,l2-.5)*1.15); c*=.74+.5*lf*l2+.14*lf; if(l2>.93) c*=1.25; }
+  c*=.94+.12*dn; c=mix(c,c*vec3(1.08,.98,.9),fract(vI.x*7.3)-.3);
+  float live=smoothstep(.2,.8,H.a);
+  if(vA.y>0. && vA.w<=0.) c=mix(c*vec3(.86,.95,1.02),c*vec3(1.12,1.12,.8),live);
+  float sn=vA.z*H.g*(1.-uIndoor); float up=N.y+.35*(vn(vW.xz*3.+vW.y*2.)-.5);
+  float cap=step(1.-sn*.62,up*.98+.02)*step(.06,sn);
+  c=mix(c,vec3(.86,.91,.97)-.05*dn,cap); e*=1.-cap*.0;
+#endif
+#ifdef BONES
+  c=mix(c,vec3(.66,.82,.93)*(.75+.35*dn),uFrost.x*step(.45,uFrost.x*.6+N.y*.3+dn*.35));
+  c=mix(c,uTintAdd.rgb,uTintAdd.a); if(uFrost.z>0.){ c=mix(c,vec3(1.),uFrost.z); e=max(e,uFrost.z*.8); }
+  if(uFrost.w>0. && dn<uFrost.w) discard; e=max(e,uFrost.y*.25*dn);
+#endif
+  o0=vec4(c,e); o1=vec4(N*.5+.5,fract(vI.x*.6180339)*.95+.045);
+}`;
+
+export const terrainVS = /* glsl */ `#version 300 es
+${HEAD}
+in vec3 position; in vec3 normal; in vec4 splat; uniform mat4 projectionMatrix, viewMatrix; out vec3 vN; out vec3 vW; out vec4 vS;
+void main(){ vN=normal; vW=position; vS=splat; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
+export const terrainFS = /* glsl */ `#version 300 es
+${HEAD}
+${WORLD}
+${GOUT}
+in vec3 vN; in vec3 vW; in vec4 vS;
+vec2 h22(vec2 p){ return vec2(h21(p),h21(p+31.7)); }
+vec2 voro(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float d=length(g+h22(i+g)-f); if(d<a){b=a;a=d;}else if(d<b)b=d; } return vec2(a,b-a); }
+void main(){
+  vec3 N=normalize(vN); vec2 q=pix(vW.xz); vec4 H=heatAt(q); float d=h21(floor(vW.xz*vec2(${PPM}.,${PPM}.*.66))); float n1=fb(q*.9), n2=vn(q*3.7), n3=vn(q*7.);
+  float life=H.a, snow=H.g, temp=H.r, wet=H.b;
+  // ground
+  vec3 dead=mix(vec3(.36,.31,.22),vec3(.46,.41,.27),n2), lush=mix(vec3(.17,.31,.13),vec3(.36,.5,.17),smoothstep(.25,.75,n1*.6+n2*.4));
+  vec3 soil=mix(vec3(.25,.18,.13),vec3(.34,.25,.17),n2); float gd=smoothstep(.2,.55,vS.a*1.1+n1*.35-.15);
+  vec3 c=mix(soil,mix(dead,lush,smoothstep(.15,.7,life+ (n1-.5)*.5)),gd);
+  c=mix(c,c*vec3(1.25,1.2,.9),step(.86,n3)*life);
+  c=mix(c,mix(vec3(.2,.18,.15),vec3(.29,.26,.19),n2),smoothstep(.35,.7,vS.b+n1*.3-.1));
+  float path=smoothstep(.35,.6,vS.r+(n2-.5)*.45); vec2 pv=voro(q*vec2(1.7,1.9)+n1*.6); float stn=step(.09,pv.y)*step(.47,vn(q*.42)+n1*.4-.12); vec3 cob=mix(vec3(.31,.245,.18),vec3(.38,.3,.22),step(.55,n2)); cob=mix(cob,mix(vec3(.43,.4,.38),vec3(.52,.48,.44),step(.2,pv.y))*(.9+.16*n3),stn); c=mix(c,cob,path);
+  // rock faces, layered like slate
+  float steep=smoothstep(.8,.62,N.y); float st=floor(vW.y*5.+n1*2.5); vec3 rk=mix(vec3(.27,.27,.32),vec3(.44,.42,.44),h21(vec2(st,3.))); rk=mix(rk,rk*.72,step(.8,fract(vW.y*5.+n1*2.5))); rk*=.88+.24*vn(vec2(vW.x+vW.z,vW.y*2.)*5.);
+  float rock=max(steep,smoothstep(.45,.75,vS.g*.9+(n1-.5)*.4)*.9); c=mix(c,rk,rock);
+  // snow with trodden trails
+  float tr=texture(uTrail,vW.xz/uSize).r; float thr=.26+(n1-.5)*.34+(n2-.5)*.16+path*.16; float cover=smoothstep(thr-.03,thr+.03,snow*(1.-steep*1.05));
+  vec2 e=vec2(1./${PPM}.,0.); float tx=texture(uTrail,(vW.xz+e.xy)/uSize).r-texture(uTrail,(vW.xz-e.xy)/uSize).r, tz=texture(uTrail,(vW.xz+e.yx*1.5)/uSize).r-texture(uTrail,(vW.xz-e.yx*1.5)/uSize).r;
+  float packed=smoothstep(.15,.6,tr); float rip=sin((q.x*.55+q.y*1.25+n1*3.4)*3.6); vec3 sc=mix(vec3(.72,.79,.9),vec3(.83,.88,.95),smoothstep(.3,.62,n1)); sc=mix(sc,vec3(.9,.93,.97),step(.72,rip*.5+.5)*step(.48,n1)*.55); sc=mix(sc,vec3(.66,.74,.87),step(.965,n3)*.5); sc=mix(sc,vec3(.62,.7,.83),packed*.75); sc=mix(sc,vec3(.6,.69,.84),smoothstep(.3,.8,wet)*.45);
+  float spark=step(.9965,h21(floor(vW.xz*${PPM}.)+floor(uTime*.7+d*6.)*0.13)); float edge=cover*(1.-smoothstep(thr+.02,thr+.12,snow));
+  c=mix(c*(1.-.35*smoothstep(.2,.9,wet)*(1.-cover)),sc,cover*(1.-packed*.18*step(.5,n3))); c=mix(c,vec3(.68,.77,.9),edge*.6);
+  float dx=fb((q+vec2(.25,0.))*.35)-fb((q-vec2(.25,0.))*.35), dz=fb((q+vec2(0.,.25))*.35)-fb((q-vec2(0.,.25))*.35);
+  N=normalize(N-cover*vec3(dx,0.,dz)*2.2+cover*vec3(tx,0.,tz)*1.3+vec3(n2-.5,0.,n3-.5)*.1*(1.-cover));
+  // scorched, glowing ground
+  float hot=smoothstep(.78,1.,temp); c=mix(c,vec3(.12,.09,.08),hot*.7*step(.4,n3));
+  o0=vec4(c,cover*spark*.8+hot*step(.72,n3)*.35); o1=vec4(N*.5+.5,0.);
+}`;
+
+export const waterVS = /* glsl */ `#version 300 es
+${HEAD}
+in vec3 position; uniform mat4 projectionMatrix, viewMatrix; out vec3 vW; void main(){ vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
+export const waterFS = /* glsl */ `#version 300 es
+${HEAD}
+${WORLD}
+${GOUT}
+in vec3 vW; uniform vec4 uBeast[14]; uniform float uBeastOn;
+vec2 h22(vec2 p){ return vec2(h21(p),h21(p+31.7)); }
+vec2 voro(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float d=length(g+h22(i+g)-f); if(d<a){b=a;a=d;}else if(d<b)b=d; } return vec2(a,b-a); }
+void main(){
+  vec2 q=pix(vW.xz); vec4 H=heatAt(q); float ice=H.b, n1=fb(q*.5), n2=vn(q*3.); float m=smoothstep(.3,.36,ice+(n2-.5)*.18);
+  vec3 N=vec3(0.,1.,0.); float e=0.;
+  // ice: deep teal with cracks, bubbles, blown snow
+  vec2 v1=voro(q*.23+n1*.5), v2=voro(q*.9+3.); vec3 c=mix(vec3(.16,.32,.42),vec3(.33,.53,.62),smoothstep(.3,.75,n1)); c=mix(c,vec3(.2,.38,.49),step(.5,vn(q*vec2(.35,1.4)))*.5);
+  float weak=smoothstep(.85,.4,ice); float cr=max(step(v1.y,.028),step(v2.y,.04)*max(.35*step(.55,n1),weak)); c=mix(c,vec3(.72,.86,.92),cr*.8); c=mix(c,vec3(.1,.22,.32),weak*.5*(1.-cr));
+  c=mix(c,vec3(.6,.76,.84),step(.93,vn(q*5.))*step(.5,n1)*.5);
+  float bs=smoothstep(.5,.62,fb(q*vec2(.13,.21)+9.)+ (n2-.5)*.16)*H.g; c=mix(c,vec3(.83,.88,.95),bs*.92*(1.-smoothstep(.15,.6,texture(uTrail,vW.xz/uSize).r)*.7));
+  if(uBeastOn>0.){ float s=1e3; float eg=0.; for(int i=0;i<14;i++){ float d=length((q-uBeast[i].xy)*vec2(1.,1.))-uBeast[i].z; s=min(s,d); eg=max(eg,uBeast[i].w*smoothstep(1.4,0.,length(q-uBeast[i].xy)-uBeast[i].z*.2)); }
+    float sh=smoothstep(.5,-.5,s+(n2-.5)*.5)*uBeastOn; c=mix(c,vec3(.03,.07,.12),sh*.85*(1.-bs*.7)); c=mix(c,vec3(1.,.45,.12),eg*sh*.6); e=eg*sh*.4; }
+  // open water
+  float w=sin(q.x*1.1+uTime*1.1+n1*6.)*.5+sin(q.y*1.9-uTime*.9+n2*2.)*.5; vec3 wc=mix(vec3(.035,.1,.16),vec3(.07,.17,.24),smoothstep(-.2,.5,w)); wc=mix(wc,vec3(.45,.62,.7),step(.93,w*.5+.5*vn(q*vec2(1.4,4.)+uTime*.35))*.8);
+  float rim=m*(1.-smoothstep(.36,.46,ice+(n2-.5)*.18)); c=mix(wc,c,m); c=mix(c,vec3(.85,.94,.98),rim*.85); N=normalize(vec3((n2-.5)*.12*(1.-m),1.,(vn(q*2.+uTime*.3)-.5)*.2*(1.-m)));
+  o0=vec4(c,e); o1=vec4(N*.5+.5,m>.5?.012:.02);
+}`;
+
+/** Grass and flower tufts: instanced crossed cards, revealed by life in the soil. */
+export const grassVS = /* glsl */ `#version 300 es
+${HEAD}
+${WORLD}
+in vec3 position; in vec4 iG; in float iK; uniform mat4 projectionMatrix, viewMatrix; uniform vec4 uPush[8]; out vec2 vU; flat out vec4 vK; out vec3 vW;
+void main(){
+  vec4 H=textureLod(uHeat,iG.xz/uSize,0.); float life=H.a, bury=H.g*.62; float r=fract(iK*13.7); float k=mix(.5,1.1,life)*mix(.75,1.25,r)*step(fract(iK*3.1),.3+life*.75);
+  float tr=textureLod(uTrail,iG.xz/uSize,0.).r; k*=1.-.65*tr;
+  vec3 p=vec3(position.x*.34*(.6+.4*k),position.y*.62*k-bury*.36,0.); float sw=(sin(uTime*1.7+iG.x*.8+iG.z*.5)*.09+sin(uTime*4.1+iG.x*2.)*.03)*position.y; vec2 push=vec2(0.); for(int i=0;i<8;i++){ vec2 d=iG.xz-uPush[i].xy; float l=length(d); push+=uPush[i].z*d/(l+.05)*smoothstep(uPush[i].w,0.,l); }
+  p.x+=sw+push.x*position.y*.4; p.z+=push.y*position.y*.35; p.y*=1.-min(.5,length(push)*.4);
+  vU=vec2(position.x+.5,position.y); vK=vec4(iK,life,H.g,r); vW=iG.xyz; gl_Position=projectionMatrix*viewMatrix*vec4(iG.xyz+p,1.);
+}`;
+export const grassFS = /* glsl */ `#version 300 es
+${HEAD}
+${GOUT}
+in vec2 vU; flat in vec4 vK; in vec3 vW; float h1(float n){ return fract(sin(n*91.7)*4375.5); }
+void main(){
+  float b=floor(vU.x*8.), id=h1(b+vK.x*57.), ht=.35+.65*id; float x=abs(fract(vU.x*8.)-.5); if(vU.y>ht || x>.5*(1.-vU.y/ht*.6)+.02 || id<.22) discard;
+  float t=vU.y/ht; vec3 dry=mix(vec3(.33,.27,.17),vec3(.62,.54,.34),t), g=mix(vec3(.13,.26,.11),mix(vec3(.4,.56,.18),vec3(.5,.62,.24),vK.w),t); vec3 c=mix(dry,g,smoothstep(.25,.65,vK.y)); float e=0.;
+  if(vK.y>.6 && fract(vK.x*29.)<.13 && id>.72 && t>.66){ float f=fract(vK.x*101.); c=f<.35?vec3(.93,.9,.96):f<.6?vec3(.95,.75,.25):f<.8?vec3(.72,.45,.85):vec3(.9,.42,.4); }
+  o0=vec4(c,e); o1=vec4(vec3(0.,.94,.33)*.5+.5,0.);
+}`;
+
+export const fsq = /* glsl */ `#version 300 es
+${HEAD}
+in vec3 position; out vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
+
+export const MAXL = 40;
+export const lightFS = /* glsl */ `#version 300 es
+${HEAD}
+in vec2 vU; layout(location=0) out vec4 o; layout(location=1) out vec4 ob;
+uniform sampler2D g0,g1,gD,uSh; uniform mat4 uInv,uShM; uniform vec2 uPx; uniform vec3 uSun,uSunC,uSky,uGnd,uFog; uniform vec4 uL[${MAXL}]; uniform vec4 uLC[${MAXL}]; uniform int uLN; uniform float uTime,uShOn,uFogK,uNight; uniform vec4 uFocus;
+float bay(vec2 p){ ivec2 i=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i.y*4+i.x])+.5)/16.; }
+vec3 wpos(vec2 u,float d){ vec4 p=uInv*vec4(vec3(u,d)*2.-1.,1.); return p.xyz/p.w; }
+float shadow(vec3 w,vec3 N){ vec4 s=uShM*vec4(w+N*.05,1.); vec3 p=s.xyz*.5+.5; if(p.x<0.||p.y<0.||p.x>1.||p.y>1.) return 1.; return step(p.z-.0012,texture(uSh,p.xy).r); }
+void main(){
+  ivec2 I=ivec2(gl_FragCoord.xy); vec4 A=texelFetch(g0,I,0),B=texelFetch(g1,I,0); float d=texelFetch(gD,I,0).r; vec3 w=wpos(vU,d); vec3 N=normalize(B.xyz*2.-1.); float by=bay(gl_FragCoord.xy);
+  // outlines from ids, depth and creases
+  float ln=0.,hi=0.; ivec2 O[4]=ivec2[4](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1)); ivec2 mx=textureSize(g0,0)-1;
+  for(int i=0;i<4;i++){ ivec2 J=clamp(I+O[i],ivec2(0),mx); float dd=texelFetch(gD,J,0).r; vec4 b=texelFetch(g1,J,0); float dz=(dd-d); 
+    if(B.a>.03 && abs(b.a-B.a)>.003 && dz>.00004) ln=1.; else if(B.a>.03 && dz>.0011) ln=max(ln,.8);
+    vec3 n=b.xyz*2.-1.; if(abs(b.a-B.a)<.003 && B.a>.03 && dot(n,N)<.75 && dz>-.0004 && n.y<N.y) hi=max(hi,.6); }
+  vec3 alb=A.rgb*A.rgb; // to linear-ish
+  float ndl=dot(N,uSun); float sh=uShOn>.5?shadow(w,N):1.; float s=ndl*.85+.15; s=clamp(s,0.,1.); s=floor(s*5.+.3+by*.4)/5.; s*=sh;
+  vec3 amb=mix(uGnd,uSky,N.y*.5+.5); vec3 L=amb+uSunC*s; vec3 P=vec3(0.);
+  for(int i=0;i<uLN;i++){ vec3 v=uL[i].xyz-w; float r=uL[i].w; float l=length(v*vec3(1.,.8,1.)); if(l>r) continue; float a=1.-l/r; a*=a; float nl=clamp(dot(N,v/max(length(v),.01))*.7+.42,0.,1.); P+=uLC[i].rgb*(a*nl*(1.+a*1.6)); }
+  float pl=max(P.r,max(P.g,P.b)); if(pl>.001){ float qn=6.; float ql=floor(sqrt(pl)*qn+by*.8)/qn; P*=ql*ql/pl; } L+=P;
+  vec3 c=alb*L; c+=alb*hi*.35*(L+.2); c=mix(c,c*vec3(.2,.18,.28),ln*.82*(1.-A.a)); c=mix(c,alb*2.1+vec3(.12,.06,.0)*A.a,A.a);
+  float fog=uFogK*smoothstep(0.,1.,length((w.xz-uFocus.xz)*vec2(.8,1.))/uFocus.w-.35); c=mix(c,uFog,clamp(fog,0.,.85));
+  o=vec4(c,1.); vec3 br=max(c-.75,0.)*.9+c*A.a*.35; ob=vec4(br,1.);
+}`;
+
+export const blurFS = /* glsl */ `#version 300 es
+${HEAD}
+in vec2 vU; out vec4 o; uniform sampler2D t; uniform vec2 uD; void main(){ vec3 c=texture(t,vU).rgb*.227; c+=(texture(t,vU+uD*1.38).rgb+texture(t,vU-uD*1.38).rgb)*.316; c+=(texture(t,vU+uD*3.23).rgb+texture(t,vU-uD*3.23).rgb)*.07; o=vec4(c,1.); }`;
+
+export const gradeFS = /* glsl */ `#version 300 es
+${HEAD}
+in vec2 vU; out vec4 o; uniform sampler2D t,b; uniform float uTime,uNight,uCold,uFade; uniform vec3 uHurt; uniform vec2 uPx;
+float bay(vec2 p){ ivec2 i=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i.y*4+i.x])+.5)/16.-.5; }
+void main(){
+  vec3 c=texelFetch(t,ivec2(gl_FragCoord.xy),0).rgb+texture(b,vU).rgb*.85; float mxx=max(max(c.r,c.g),c.b); float tm=mxx<.55?mxx:.55+.45*(1.-exp(-(mxx-.55)/.45)); c*=tm/max(mxx,1e-4); c=mix(c,vec3(tm),smoothstep(1.4,5.,mxx)*.6); c=pow(max(c,0.),vec3(.5));
+  float l=dot(c,vec3(.3,.55,.15)); c=mix(vec3(l),c,1.12); c=mix(c*vec3(.93,.97,1.1),c*vec3(1.06,1.,.92),smoothstep(.2,.8,l)); c=c*c*(3.-2.*c)*.35+c*.65;
+  vec2 v=(vU-.5)*vec2(1.05,1.); float vg=dot(v,v); c*=1.-vg*.55; c=mix(c,c*vec3(.75,.88,1.12)+vec3(.02,.05,.09),clamp(uCold*vg*3.2,0.,.8)); c=mix(c,uHurt,clamp(max(uHurt.r,uHurt.b)*vg*1.6,0.,.7));
+  c=floor(c*40.+bay(gl_FragCoord.xy)*.55+.5)/40.; o=vec4(c*uFade,1.);
+}`;
+export const blitFS = /* glsl */ `#version 300 es
+${HEAD}
+in vec2 vU; out vec4 o; uniform sampler2D t; uniform vec4 uR; void main(){ o=vec4(texture(t,uR.xy+vU*uR.zw).rgb,1.); }`;
+
+/** Particles: instanced camera-facing squares, tested against depth in the shader. */
+export const partVS = /* glsl */ `#version 300 es
+${HEAD}
+in vec3 position; in vec4 iP; in vec4 iC; in vec4 iS; uniform mat4 projectionMatrix, viewMatrix; uniform vec2 uPx; out vec2 vU; flat out vec4 vC; flat out vec4 vS; out float vZ;
+void main(){ vec4 c=projectionMatrix*viewMatrix*vec4(iP.xyz,1.); vec2 px=iP.w*vec2(iS.x,1.)*position.xy; float a=iS.y; px=vec2(px.x*cos(a)-px.y*sin(a),px.x*sin(a)+px.y*cos(a)); vec2 base=floor((c.xy*.5+.5)/uPx)+.5; c.xy=((base+px)*uPx)*2.-1.; vU=position.xy; vC=iC; vS=iS; vZ=c.z*.5+.5; gl_Position=c; }`;
+export const partFS = /* glsl */ `#version 300 es
+${HEAD}
+in vec2 vU; flat in vec4 vC; flat in vec4 vS; in float vZ; layout(location=0) out vec4 o; layout(location=1) out vec4 ob; uniform sampler2D gD; uniform float uTime;
+float h21(vec2 p){ uvec2 q=uvec2(ivec2(floor(p*8.+.5)))*uvec2(1597334673u,3812015801u); uint n=(q.x^q.y)*1597334673u; n^=n>>15; n*=2246822519u; n^=n>>13; return float(n)*(1./4294967295.); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+void main(){
+  if(texelFetch(gD,ivec2(gl_FragCoord.xy),0).r<vZ-.0004) discard; int k=int(vS.z+.5); vec3 c=vC.rgb; float a=vC.a, glow=vS.w; vec2 u=vU*2.;
+  if(k==1){ if(dot(u,u)>1.) discard; }                                     // disc
+  else if(k==2){ float r=length(u); if(r>1.||r<1.-.28*max(.2,a)) discard; }  // ring
+  else if(k==3){ float n=vn(vec2(vU.x*4.+vS.y*9.,vU.y*3.-uTime*2.4)+iTime()); float y=vU.y+.5; float w=(1.-y)*.62+.06; float f=1.-abs(u.x)/max(w,.02)*.5-y*.75+(n-.5)*.9; if(f<.18) discard; c=f>.78?vec3(1.6,1.35,.75):f>.5?vec3(1.5,.75,.2):f>.3?vec3(1.15,.33,.08):vec3(.5,.1,.06); c*=mix(vec3(1.),vC.rgb,.0); a=1.; } // flame
+  else if(k==4){ float r=length(u), n=vn(vU*5.+vS.y*7.+uTime*.3); if(r+n*.55>1.12) discard; if(mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)>.5 && a<.55) discard; } // smoke, dithered
+  else if(k==5){ float an=atan(u.x,-u.y), r=length(u); if(r>1.||r<.52+.38*abs(an)/2.2||abs(an)>1.9) discard; } // slash crescent
+  o=vec4(c,a); ob=vec4(c*glow,a);
+}`.replace("+iTime()", "");
