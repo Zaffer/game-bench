@@ -11,6 +11,11 @@ export function bringPets(g: Game) {
   if (g.client) return; const m = g.players[0]; if (!m) return;
   for (const k in PETS) { const P = PETS[k]!; if (!g.flags[P.flag] || g.actors.some((a) => a.kind === k && !a.gone)) continue; g.spawn(k, m.x + P.side, m.z + 1.4, { name: P.name, team: Team.Players }); }
 }
+/** It is there at somebody's boot before anybody has decided anything. If it is told to stay, it goes back to the nest. */
+export function hatchling(g: Game, here: boolean) {
+  const a = g.actors.find((q) => q.kind === "nymph" && !q.gone); if (!here) { if (a) { g.ev("brazier", a.x, a.z); a.gone = true; } return; } if (a) return;
+  const p = [...g.livePlayers()].sort((q, r) => dist(q.x, q.z, 128, 52) - dist(r.x, r.z, 128, 52))[0]; if (!p) return; const n = g.spawn("nymph", p.x - 0.62, p.z + 0.3, { name: PETS.nymph!.name, team: Team.Players }); n.face = angOf(p.x - n.x, p.z - n.z); g.setAct(n, "happy", 2.5); g.ev("lookat", p.x, p.z + 0.6);
+}
 export function stepPet(g: Game, a: Actor, dt: number) {
   const b = (a.ai ??= { role: "pet", roleT: 0, goal: { x: a.x, z: a.z }, cd: 2, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x: a.x, z: a.z }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 0, mood: "", target: 0 }), P = PETS[a.kind]!, nymph = a.kind === "nymph"; if (stepAtk(g, a, dt)) return;
   if (a.act === "happy") { a.vx = a.vz = 0; if (a.t > a.dur) g.setAct(a, "idle"); return; }

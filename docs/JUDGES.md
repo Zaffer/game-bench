@@ -239,7 +239,7 @@ First ten minutes 9, joining 8.5, combat for two 8, readability 7, the less expe
 - [x] nobody told you to spend your iron: a line in Hob when you can afford an edge
 - [x] defences: the first night pays for one, and what you cannot afford is shown, dimmed
 - [x] the Mere marker sat 13 m short of where she wakes; duels filmed closer; people no longer talk from inside each other; Mags remembers losing; big captions have a backing
-- [ ] the hatchling holds your bootlace in the text but lies in the nest in the picture; a rejoining friend starts on the first free bearer, not their last
+- [x] the hatchling is there at your boot when the text says so, and the camera goes to it; a rejoining friend starts on their own bearer
 
 ### Round 11 (blind couple, from a finished save, build of min 684): 8
 - [x] the reward page and its chip wait until nobody is down
