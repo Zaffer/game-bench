@@ -2,6 +2,8 @@
 const PAL: Record<string, string> = { ".": "", o: "#1a1622", w: "#fff3d6", y: "#ffd27a", a: "#ff9a3c", r: "#d8452e", R: "#8a2420", b: "#bfefff", B: "#5fb4d8", n: "#2f6a94", g: "#9a93a6", G: "#5b5568", k: "#3a3546", t: "#c99a4a", T: "#7a5636", l: "#9fd060", L: "#4f8a3a", p: "#ff9aa4", v: "#b98ae0" };
 const I: Record<string, string> = {
   coal: "....aa....|...ayya...|..ayywya..|.aywwwyya.|.ayywwyra.|.rayyyarr.|..rraarr..|...rrrr...",
+  warmth: ".rr..a.rr.|raaraaraar|rayyaayyar|rayywwyyar|.rayywyar.|..rayyar..|...rayr...|....rr....",
+  lean: "..a.......|.aya......|.aywa.....|..aywa....|...awwa..w|....aa.www|......wwwy|.....yyyy.",
   ember: "...a...|..aya..|.aywya.|.aywya.|..aya..|...a...",
   bellows: "..........|.TT.......|TttT..b.b.|TtttTT..bb|TttttTbbb.|TtttTT..bb|TttT..b.b.|.TT.......",
   firedog: ".g......g.|gGg....gGg|gGGggggGGg|.gGyaayGg.|.gGayyaGg.|.gGGGGGGg.|.gG.gg.Gg.|.gg....gg.",

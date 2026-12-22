@@ -75,15 +75,15 @@ Solo
 
 ## Round 4, phone touch (min ~345): 6.5 overall (was 4)
 First minutes 7, movement 8, combat controls 6, readability 5, menus 7, feedback 8, comfort 6.
-- [ ] Controls vanish after lighting a hearth with foes near, until the cards open
-- [ ] Boss camera pushes the hero under the boss bar
-- [ ] Enemies arrive under the HUD (≡ / Map, objective, health bar); off-screen or covered attackers need edge markers
-- [ ] Messages cover each other (speech over hint, prompt over hint, guard hint over siege bar)
-- [ ] Healing taught at 9.4 min, guarding at 13 min
-- [ ] Settings list jumps after a change (second tap hits another row)
-- [ ] Use and Heal share a button: beside a brazier, no healing mid-boss
-- [ ] Too many similar buttons (coal, heal, lean, flashover all orange flames); reveal as taught
-- [ ] Fishing prompt covers the float; Use lights while told to wait
-- [ ] Coal aim: outline, arc, cancel at centre
-- [ ] Danger shapes wash out on pink snow; map: tap a lit hearth; pack counts "scrip5"; dim shop names; "As it was"
-- [ ] Settings > Keys shows the wrong workings icons for the hero; 140 % left-handed overlap; "Call Suet" may mean stay; solo wording "Someone is down"
+- [x] Controls vanish after lighting a hearth with foes near, until the cards open
+- [x] Boss camera pushes the hero under the boss bar
+- [x] Enemies arrive under the HUD (≡ / Map, objective, health bar); off-screen or covered attackers need edge markers
+- [x] Messages cover each other (speech over hint, prompt over hint, guard hint over siege bar)
+- [x] Healing taught at 9.4 min, guarding at 13 min
+- [x] Settings list jumps after a change (second tap hits another row)
+- [x] Use and Heal share a button: beside a brazier, no healing mid-boss
+- [x] Too many similar buttons (coal, heal, lean, flashover all orange flames); reveal as taught
+- [x] Fishing prompt covers the float; Use lights while told to wait
+- [x] Coal aim: outline, arc, cancel at centre
+- [x] Danger shapes wash out on pink snow; map: tap a lit hearth; pack counts "scrip5"; dim shop names; "As it was"
+- [x] Settings > Keys shows the wrong workings icons for the hero; 140 % left-handed overlap; "Call Suet" may mean stay; solo wording "Someone is down"

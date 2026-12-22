@@ -9,7 +9,7 @@ const BTN = Object.keys(B) as Btn[];
 
 export function makePlayer(g: Game, hero: string, slot: number, name?: string): Actor {
   const H = HEROES.find((h) => h.id === hero) ?? HEROES[0]!; const s = g.map.start;
-  const pl: PlayerData = { slot, hero: H.id, name: name ?? H.name.split(" ")[H.id === "cob" ? 1 : 0]!, cmd: noCmd(), prev: 0, buf: {}, combo: 0, comboT: 0, teeter: 0, fx: 0, fz: 0, charge: 0, queued: "", coals: 5, maxCoals: 5, stir: 0, dashes: 2, maxDash: 2, dashT: 0, lid: 100, lidT: 0, guardT: 0, guardAt: -9, lastGuard: -9, perfect: 0, tool: H.tool, tools: { [H.tool]: 1 }, coat: "guild", coats: ["guild"], w: [...H.w], workings: [...H.w], tempers: [], fits: [], fitBag: [], mods: {}, cd: [0, 0], aimX: 0, aimZ: 1, tgt: 0, use: null, downT: 0, hugT: 0, hugWith: 0, grabbed: 0, mash: 0, safeX: s.x, safeZ: s.z, cold: 0, ease: 1, busy: false, revives: 1, buffs: {}, last: "", combatT: 9, kills: 0, downs: 0, carryEgg: false, leanT: 0, stokeT: 0 };
+  const pl: PlayerData = { slot, hero: H.id, name: name ?? H.name.split(" ")[H.id === "cob" ? 1 : 0]!, cmd: noCmd(), prev: 0, buf: {}, combo: 0, comboT: 0, teeter: 0, fx: 0, fz: 0, charge: 0, queued: "", coals: 5, maxCoals: 5, stir: 0, dashes: 2, maxDash: 2, dashT: 0, lid: 100, lidT: 0, guardT: 0, guardAt: -9, lastGuard: -9, perfect: 0, tool: H.tool, tools: { [H.tool]: 1 }, coat: "guild", coats: ["guild"], w: [...H.w], workings: [...H.w], tempers: [], fits: [], fitBag: [], mods: {}, cd: [0, 0], aimX: 0, aimZ: 1, tgt: 0, use: null, downT: 0, hugT: 0, hugWith: 0, grabbed: 0, mash: 0, safeX: s.x, safeZ: s.z, cold: 0, ease: 1, busy: false, revives: 1, buffs: {}, last: "", combatT: 9, kills: 0, downs: 0, carryEgg: false, leanT: 0, stokeT: 0, both: 0 };
   return g.spawn("hero", s.x + slot * 1.1 - 0.5, s.z + slot * 0.4, { team: 0, pl, name: pl.name, r: 0.36, hp: H.hp, max: H.hp, face: Math.PI, look: HEROES.indexOf(H) });
 }
 export const mod = (p: Actor, id: string) => p.pl?.mods[id] ?? 0;
@@ -66,7 +66,10 @@ export const beside = (g: Game, p: Actor, r: number) => g.players.some((q) => q 
 const boost = (p: Actor) => (p.pl!.buffs.vow! > 0 ? 1.5 : 1) * (mod(p, "banked") && p.hp < p.max / 3 ? 1.33 : 1) * (p.pl!.buffs.strong! > 0 ? 1.15 : 1);
 
 export function stepPlayer(g: Game, p: Actor, dt: number) {
-  const pl = p.pl!, c = pl.cmd, press = c.b & ~pl.prev, rel = pl.prev & ~c.b; pl.prev = c.b;
+  const pl = p.pl!, c = pl.cmd; let press = c.b & ~pl.prev; const rel = pl.prev & ~c.b; pl.prev = c.b;
+  // One button gives and takes: hurt, with something on offer, a tap is for the thing and a hold is for you.
+  const BOTH = B.use | B.stoke; if ((press & BOTH) === BOTH && pl.use && (pl.use.key ?? "use") === "use" && !pl.fish && !pl.busy && !pl.carryEgg && p.hp < p.max - 6 && pl.coals > 0) { pl.both = 1e-6; press &= ~BOTH; } else if (press & BOTH) pl.both = 0;
+  if (pl.both > 0) { pl.both += dt; if (!(c.b & B.stoke)) { if (pl.both < 0.24) press |= B.use; pl.both = 0; } else if (pl.both >= 0.24) { pl.both = -1; press |= B.stoke; } } else if (pl.both < 0 && !(c.b & B.stoke)) pl.both = 0;
   for (const b of BTN) { if (press & B[b]) pl.buf[b] = BUF; else if ((pl.buf[b] ?? 0) > 0) pl.buf[b]! -= dt; }
   p.flash = Math.max(0, p.flash - dt * 6); p.lastHit += dt; if (p.say && (p.say.t -= dt) <= 0) p.say = undefined;
   if (p.stop > 0) { p.stop -= dt; return; }
@@ -102,7 +105,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   } else if (p.act === "guard") {
     k = 0.42; turn = false; pl.guardT += dt; const a = c.aim ? angOf(c.ax, c.az) : ml > 0.3 ? angOf(mx, mz) : p.face; p.face = dampAng(p.face, a, 18, dt); if (mod(p, "discus") && want(pl, "strike")) { take(pl, "strike"); throwLid(g, p); } else if (!held(pl, "guard")) g.setAct(p, "idle");
   } else if (p.act === "aim") {
-    k = 0.6; turn = false; p.face = dampAng(p.face, c.aim ? angOf(c.ax, c.az) : aimFor(g, p, 8), 22, dt); if (!held(pl, "coal")) throwCoal(g, p);
+    k = 0.6; turn = false; p.face = dampAng(p.face, c.aim ? angOf(c.ax, c.az) : aimFor(g, p, 8), 22, dt); if (want(pl, "guard")) { take(pl, "guard"); g.setAct(p, "idle"); } else if (!held(pl, "coal")) throwCoal(g, p);
   } else if (p.act === "throw") { k = 0.55; turn = false; if (p.t >= p.dur) g.setAct(p, "idle"); }
   else if (p.act === "cast") { k = 0.15; turn = false; const W = WORKINGS[p.mv]!; if (!p.hits.length && p.t >= W.cast) { p.hits.push(-1); working(g, p, p.mv); } if (p.mv === "flashover" && p.t < 0.2) { p.vx = Math.sin(p.face) * 27; p.vz = Math.cos(p.face) * 27; p.inv = Math.max(p.inv, 0.06); for (const e of g.near(p.x, p.z, 0.9, (q) => g.hostile(p, q))) if (!p.hits.includes(e.id)) { p.hits.push(e.id); g.hurt(e, { dmg: 17 * boost(p), poise: 24, kb: 3, dx: Math.sin(p.face), dz: Math.cos(p.face), by: p, el: "fire", burn: 3, stop: 0.05 }); g.ev("hit", e.x, e.z, { p: 1.4, a: p.face, id: e.id, s: "fire", q: p.id }); } g.heat.add(p.x, p.z, 0.8, 0.35); g.heat.ignite(p.x, p.z, 0.4, 0.45 * (mod(p, "tar") ? 2 : 1)); g.drift(p, dt); return; } if (p.t >= p.dur) g.setAct(p, "idle"); }
   else if (p.act === "stoke") {
@@ -125,7 +128,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
     else if (want(pl, "heavy") && (free || late)) { take(pl, "heavy"); g.setAct(p, "charge", 9); pl.charge = 0; }
     else if (want(pl, "strike") || (held(pl, "strike") && free && (T.ranged || c.auto || pl.combo > 0))) { take(pl, "strike"); const i = pl.combo % T.chain.length; begin(g, p, T.chain[i]!, "c" + i, pl.tool); pl.combo = (i + 1) % T.chain.length; pl.comboT = p.dur + COMBO_KEEP; pl.comboT = Math.max(pl.comboT, 0.6); if (i === T.chain.length - 1) pl.comboT = p.dur; }
     else if (free && press & B.use && pl.use) { g.story.use(p, pl.use); }
-    else if (free && held(pl, "stoke") && !(pl.use && held(pl, "use")) && (want(pl, "stoke") || pl.stokeT > 0.12)) { take(pl, "stoke"); pl.stokeT = 0; const f = friend(g, p); if (f) { g.setAct(p, "hug", 9); pl.hugWith = f.id; } else if (p.hp < p.max - 6 || pl.coals === 0) { if (pl.coals > 0) g.setAct(p, "stoke", 9); else { g.ev("empty", p.x, p.z, { id: p.id }); } } }
+    else if (free && held(pl, "stoke") && pl.both <= 0 && !(pl.use && held(pl, "use") && pl.both === 0) && (want(pl, "stoke") || pl.stokeT > 0.12)) { take(pl, "stoke"); pl.stokeT = 0; const f = friend(g, p); if (f) { g.setAct(p, "hug", 9); pl.hugWith = f.id; } else if (p.hp < p.max - 6 || pl.coals === 0) { if (pl.coals > 0) g.setAct(p, "stoke", 9); else { g.ev("empty", p.x, p.z, { id: p.id }); } } }
   }
   void rel; if (held(pl, "stoke")) pl.stokeT += dt; else pl.stokeT = 0;
 
