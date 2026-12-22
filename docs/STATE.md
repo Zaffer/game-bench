@@ -9,3 +9,9 @@
 (none)
 
 ## Log
+- min 131 Mere-mother fight fixed and rebalanced; hole edges teeter; judge round 1 addressed.
+- min 139 regional ground/air/landmarks, hero figures, portrait layouts.
+- min 145 pets (Dumpling, Splinter).
+- min 154 the crossing (`seek`/`kin` in boss.ts, `flags.trust`, hum = strike while carrying), ferry (`src/sim/ferry.ts`, "Wave to her"), siege posts really work (`s:` ids), Long Night harder, dialogue holds the world still, spring scenes, Pip's keepsake memories, no-repeat banter.
+- min 159 swing arcs follow the weapon tip, animation leads the hit (`leadOf`), wider body separation, automatic detail easing (`easeOff`), `tools/perf.ts`, `tools/cross.ts`.
+- Judges: agent playthrough (v1) done and addressed. Pending: solo feel (port 7730), couch co-op (port 7731), both on the min-139 build.
