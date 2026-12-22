@@ -101,7 +101,7 @@ export class Human extends Rig {
 
     /* acts */
     switch (act) {
-      case "atk": { const T = TOOLS[pl!.tool]!, n = pl!.last, m = n === "dsh" ? T.dash : n === "hvy" || n === "spin" ? T.heavy : n === "chg" ? T.charged : T.chain[+n[1]!]!; const s = a.dur / m.dur, h0 = m.h0 * s, h1 = m.h1 * s; this.attack(q, m.pose, sat(a.t / Math.max(0.01, h0)), sat((a.t - h0) / (h1 - h0)), sat((a.t - h1) / (a.dur - h1)), a, n === "chg"); return a.t < h0 ? 55 : a.t < h1 ? 90 : 22; }
+      case "atk": { const T = TOOLS[pl!.tool]!, n = pl!.last, m = n === "dsh" ? T.dash : n === "hvy" || n === "spin" ? T.heavy : n === "chg" ? T.charged : T.chain[+n[1]!]!; const s = a.dur / m.dur, L = leadOf(m, s), h0 = m.h0 * s - L, h1 = m.h1 * s - L; this.attack(q, m.pose, sat(a.t / Math.max(0.01, h0)), sat((a.t - h0) / (h1 - h0)), sat((a.t - h1) / (a.dur - h1)), a, n === "chg"); return a.t < h0 ? 55 : a.t < h1 ? 90 : 22; }
       case "wind": case "hit": case "rec": { const e = KINDS[a.kind]?.atk[a.mv]; if (!e) break; const pose = e.pose ?? DEF[a.mv] ?? (e.shape === "line" ? "thrust" : "sweepR"); const u = sat(a.t / Math.max(0.01, a.dur)); this.attack(q, pose === "sweepR" && b.carry === "none" ? "rake" : pose, act === "wind" ? Math.min(1, u * 1.5) : 1, act === "wind" ? 0 : act === "hit" ? u : 1, act === "rec" ? u : 0, a, false); if (act === "wind" && u > 0.6) q[P.squash]! -= 0.03; return act === "wind" ? 17 : act === "hit" ? 70 : 10; }
       case "dash": case "side": case "hop": { const bk = a.mv === "b" ? -1 : 1, u = sat(a.t / 0.25); q[P.hpit] = 0.72 * bk; q[P.hy] = hip - 0.2; q[P.npit] = -0.4 * bk; q[P.frx] = -0.12; q[P.flx] = 0.12; q[P.frz] = -0.42 + u * 0.3; q[P.fry] = 0.12; q[P.flz] = 0.36 - u * 0.5; q[P.fly] = 0.14; q[P.lx] = 0.32; q[P.ly] = 0.72; q[P.lz] = -0.2; q[P.rz]! -= 0.2; q[P.squash] = -0.07; return 70; }
       case "charge": { const T = TOOLS[pl!.tool]!, full = pl!.charge >= T.chargeT; this.attack(q, T.spin ? "spinhold" : T.charged.pose === "spin" && full ? "spin" : T.heavy.pose, 1, 0, 0, a, true); const sh = full ? 0.012 : 0.004 + pl!.charge * 0.008; q[P.rx]! += Math.sin(this.t * 60) * sh; q[P.ry]! += Math.cos(this.t * 71) * sh; if (moving) { /* keep legs */ } return 20; }
@@ -175,6 +175,8 @@ export class Human extends Rig {
     void a;
   }
 }
+/** The arm starts early, so that when the blow lands the weapon is on them and not still behind you. */
+export const leadOf = (m: { pose: string; h0: number; h1: number }, s: number) => (/^(shoot|spin)/.test(m.pose) ? 0 : Math.min(m.h0 * s * 0.6, (m.h1 - m.h0) * s * 0.38 + 0.018));
 const DEF: Record<string, string> = { swipe: "sweepR", chop: "sweepR", sweep: "sweepR", hammer: "sweepR", shears: "sweepR", bash: "bash", slam: "slam", maul: "slam", hook: "thrust", prune: "thrust", roots: "slam", grab: "reach", butt: "bash", keg: "lob", bolt: "aim" };
 const tmpM2 = new M(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new V(), pb = new V(), sa = new V(), sb = new V();
 const mix = (a: THREE.Matrix4, b: THREE.Matrix4, t: number) => { a.decompose(pa, qa, sa); b.decompose(pb, qb, sb); a.compose(pa.lerp(pb, t), qa.slerp(qb, t), sa.lerp(sb, t)); };
