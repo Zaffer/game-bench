@@ -31,7 +31,7 @@ export class Stage {
       case "p_mere": g.clock = 17.6; break;
       case "p_hob": g.clock = 20.8; this.folk([["marrow", 124.6, 144.4], ["pip", 126, 146], ["bettany", 131.4, 144.6], ["mags", 123.6, 141.6], ["una", 132.6, 142.2]], 128, 141); break;
       case "p_road": g.clock = 8.6; { const h = g.map.hearths.find((q) => q.id === "orchard"); if (h) { h.lit = true; g.heat.rebase(); g.heat.add(h.x, h.z, 5, 1); g.ev("hearth", h.x, h.z, { s: "", p: h.r }); } } break;
-      case "p_pass": g.clock = 9.5; for (const h of g.map.hearths) if (!h.great) h.lit = false; g.heat.reset(); this.st.people(); this.row(g.map.start.x, g.map.start.z, g.map.start.x, 200); break;
+      case "p_pass": g.clock = this.dawn; for (const h of g.map.hearths) if (!h.great) h.lit = false; g.heat.reset(); this.st.people(); this.row(g.map.start.x, g.map.start.z, g.map.start.x, 200); break;
       case "p_done": g.clock = this.dawn; break;
       case "nest": this.her(128, 42.6, 0, 0.5); if (solo) this.put(0, 125.9, 54.6, 128, 52); else this.row(128, 55.6, 128, 51, 3.4); this.dog(131.4, 54.2, 128, 52); this.thaw(0.12, 6); break;
       case "sing": this.her(128, 44.2, 0, 0.5); g.ev("croon", 128, 45); this.thaw(0.25, 6); break;
