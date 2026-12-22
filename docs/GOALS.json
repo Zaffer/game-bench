@@ -78,6 +78,17 @@
       "art_and_polish": 7.5,
       "late_game": 7.5,
       "note": "lists in docs/JUDGES.md, answered by min 640; a blind couple is playing the build of min 618"
+    },
+    {
+      "round": 9,
+      "minute": 618,
+      "couple_first_hour": 9,
+      "first_ten_minutes": 9,
+      "combat_for_two": 8,
+      "readability": 7,
+      "story": 9.5,
+      "art": 9,
+      "note": "a blind couple, answered by min 657"
     }
   ],
   "checks": {

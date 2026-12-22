@@ -56,3 +56,5 @@
 
 - ~585: round 7 answered (docs/JUDGES.md). New: `story.aloud(s)` (centre caption, event `aloud`), `story.waiting(p,u)`, `OWN` hints per seat (`seen["1.strike"]`), `heat.bank` (shore cells take their neighbour's ice), `warp()` in shaders, clearings in map.ts after the spawns, flag `more_first`, lead `thaw`, thing `coatdown` at `flags.joss_x/z`. Round 8 out: phone, late game, art.
 - ~638: round 8 answered. New: `src/sim/town.ts` (neighbours, role `town`), `story.beat(t,f)`, choice `bye`, worst winter (`WINTERS` in ui.ts, `press()` in ai.ts, `g.worst`), `night.lostCard`, `ck_mohp` (the Mere-mother's wounds), `hollow.from` (rope lends), floor materials `MADE`/`DRESS`/`PIT` (words underground), `PITS` (air) in view.ts, rock blocks in shaders.ts, arm wrestling forgives the last loser (`flags.sore`). Keeper `ganger` is spawned as Cold, or the peace with Dagny makes him untouchable.
+
+- ~657: the couple's list answered (docs/JUDGES.md, round 9). `g.ev("lookat",x,z)` holds the camera until the dialogue closes; the perk page opens by itself only when all stand still and no panel is open (`stillT`).

@@ -216,3 +216,15 @@ Best of it: the deflect, crack, heavy, shatter loop; Pip's "I put So Far"; Betta
 - [x] a lost night has a title and says what to do next; the fire warns out loud at 45
 - [x] the top end: "The worst winter" (twice the hurt of an ordinary one in `fights.ts`), bitter presses closer, Old Hunger and the Pallbearer grow with the build
 - [x] the bearers have something to say underground; Pip's page comes straight after the ending; a swapped fitting is named
+
+### Round 9: a couple, first hour (blind, two pads, build of min 618): 9
+First ten minutes 9, joining 8.5, combat for two 8, readability 7, the less experienced of the two 8.5, story 9.5, art 9, things to do together 9.5.
+- [x] trees and roofs in front hid the fight, and the see-through cut sawed them in half: half-tone trees with a clear pocket, a round dithered hole in buildings
+- [x] a bearer behind a slope was lost: filled outline with a dark line round it
+- [x] the song panel sat on top of the singers: now under the boss bar, slimmer on a phone
+- [x] a friend's unpicked reward locked your map and book; the reward page opened over a shop or a fight
+- [x] the long night's scene opened over a shop or a hand of cards
+- [x] Tam came home off screen: the camera goes to him
+- [x] too many notes on screen in a fight, some twice; snowfall over the fight
+- [x] Dagny fell before her hose was understood: a line about it, and a little more of her (2500, no more retries than before over 12 seeds)
+- [x] stray foes standing about in the ending
