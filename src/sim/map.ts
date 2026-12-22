@@ -104,7 +104,7 @@ export class GameMap {
     return Math.abs(dx * c - dz * s) < (p.bx ?? 0) * p.s + pad && Math.abs(dx * s + dz * c) < (p.bz ?? 0) * p.s + pad;
   }
   walkable(x: number, z: number, r = 0.35) {
-    if (this.blockedAt(x, z)) return false;
+    if (this.blockedAt(x, z)) return false; if (r > 0.2) { const q = r + 0.16, n = this.hn; for (let zi = Math.ceil((z - q) * HRES); zi <= (z + q) * HRES; zi++) for (let xi = Math.ceil((x - q) * HRES); xi <= (x + q) * HRES; xi++) if (this.block[zi * n + xi] === 1 && hyp(xi / HRES - x, zi / HRES - z) < q) return false; }
     for (const p of this.near(x, z)) if (this.inside(p, x, z, r)) return false;
     return true;
   }
@@ -243,5 +243,15 @@ export function buildVale(seed = 7): GameMap {
     if (q < 0.2) m.add({ t: "boulder", x, z, r: R.range(0, 6.28), s: R.range(0.6, 1.5), cr: 0.62 }); else if (q < 0.42) m.add({ t: "rocks", x, z, r: R.range(0, 6.28), s: R.range(0.7, 1.4) });
     else if (q < 0.5) m.add({ t: "log", x, z, r: R.range(0, 6.28), bx: 1.1, bz: 0.3, low: true }); else if (q < 0.58) m.add({ t: "stump", x, z, r: R.range(0, 6.28), cr: 0.36, low: true }); else if (q < 0.86) m.add({ t: "bush", x, z, r: R.range(0, 6.28), s: R.range(0.7, 1.2) });
   }
+  /* ---- who lives where ---- */
+  const sp = (kind: string, x: number, z: number, r: number, squad: string, o: Partial<Spawn> = {}) => m.spawns.push({ kind, x, z, n: 1, r, squad, ...o });
+  sp("hollow", 132, 206, 1, "joss"); sp("nipper*3", 122, 188, 4, "road1"); sp("hollow*2", 140, 176, 2, "road2"); sp("nipper*3", 112, 206, 5, "road3");
+  sp("hollow*3", 162, 124, 3, "eastroad"); sp("nipper*4", 176, 140, 6, "eastfield"); sp("hollow*2+picker", 189, 112, 3, "orch1"); sp("picker*2", 222, 108, 3, "orch2"); sp("hollow*2+picker*2+snuffer", 208, 94, 5, "orch3");
+  sp("wolf*3", 178, 176, 7, "wolves1", { when: "!wolfpeace", leash: 34 }); sp("wolf*4", 176, 214, 8, "wolves2", { when: "!wolfpeace", leash: 34 }); sp("wolf*3", 222, 178, 7, "wolves3", { when: "!wolfpeace", leash: 34 }); sp("alpha+wolf*2", 222, 214, 5, "den", { when: "!alpha_done", leash: 34 });
+  sp("shield+bow", 88, 128, 3, "sootroad"); sp("shield+bow+bomber", 64, 126, 3, "seam1", { when: "!sootpeace" }); sp("ganger+bow*2", 52, 104, 3, "seam2", { when: "!sootpeace" }); sp("shield*2+bomber", 38, 120, 3, "seam3", { when: "!sootpeace" });
+  sp("heron*2", 88, 214, 6, "marsh1"); sp("nipper*4", 74, 200, 5, "marsh2"); sp("hollow*2+heron", 46, 206, 5, "marsh3"); sp("heron*2+snuffer", 58, 232, 5, "marsh4");
+  sp("ox", 170, 152, 6, "ox1"); sp("ox", 76, 160, 6, "ox2"); sp("ox*2", 186, 60, 7, "ox3"); sp("deer*3", 152, 192, 7, "deer1"); sp("deer*3", 96, 170, 8, "deer2"); sp("hare*3", 206, 172, 7, "hare1"); sp("hare*3", 146, 158, 6, "hare2"); sp("deer*2+hare*2", 232, 140, 7, "deer3"); sp("hare*3", 106, 224, 7, "hare3");
+  sp("warden+hollow*2", 220, 74, 4, "north1", { lvl: 1 }); sp("warden+picker+snuffer", 208, 52, 4, "watch1", { lvl: 1 }); sp("warden*2", 226, 52, 4, "watch2", { lvl: 1 }); sp("snuffer+hollow*3", 34, 84, 4, "west1", { lvl: 1 }); sp("heron+picker*2", 40, 58, 5, "baths1", { lvl: 1 }); sp("wolf*3", 58, 78, 7, "west2", { when: "!wolfpeace", lvl: 1 });
+  sp("hollow*3", 118, 98, 4, "shore1"); sp("heron*2", 106, 76, 6, "ice1", { when: "!ended" }); sp("snuffer+hollow*2", 152, 74, 5, "ice2", { when: "!ended" }); sp("hollow*4", 150, 164, 4, "night1", { night: true }); sp("wolf*3", 100, 156, 6, "night2", { night: true, when: "!wolfpeace" }); sp("snuffer+hollow*2", 108, 118, 5, "night3", { night: true });
   return m;
 }

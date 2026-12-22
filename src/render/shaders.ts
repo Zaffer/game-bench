@@ -103,7 +103,7 @@ void main(){
   float dx=fb((q+vec2(.25,0.))*.35)-fb((q-vec2(.25,0.))*.35), dz=fb((q+vec2(0.,.25))*.35)-fb((q-vec2(0.,.25))*.35);
   N=normalize(N-cover*vec3(dx,0.,dz)*2.2+cover*vec3(tx,0.,tz)*1.3+vec3(n2-.5,0.,n3-.5)*.1*(1.-cover));
   // scorched, glowing ground
-  float hot=smoothstep(.78,1.,temp); c=mix(c,vec3(.12,.09,.08),hot*.7*step(.4,n3));
+  float hot=smoothstep(.72,1.,temp); c=mix(c,vec3(.12,.09,.08),hot*.7*step(.4,n3));
   o0=vec4(c,cover*spark*.8+hot*step(.72,n3)*.35); o1=vec4(N*.5+.5,0.);
 }`;
 
