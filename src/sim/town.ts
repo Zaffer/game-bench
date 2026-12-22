@@ -52,7 +52,7 @@ export class Town {
     }
   }
   private talk(a: Actor) {
-    const g = this.g, m = a.ai!.mem, F = g.flags; if (this.quiet > 0 || g.story.dlg || g.story.winter.on && g.rng.chance(0.4)) return; const lit = g.map.hearths.filter((h) => h.lit && !h.great).length;
+    const g = this.g, m = a.ai!.mem, F = g.flags; if (this.quiet > 0 || g.story.dlg || g.players.some((p) => p.pl!.use && dist(p.x, p.z, a.x, a.z) < 7) /* not across what they are reading */ || g.story.winter.on && g.rng.chance(0.4)) return; const lit = g.map.hearths.filter((h) => h.lit && !h.great).length;
     const k: keyof typeof SAY = g.story.winter.on ? "winter" : F.end_kill ? (g.rng.chance(0.5) ? "grim" : "spring") : F.ended ? "spring" : F.egg_out ? "egg" : F.tam_home && g.rng.chance(0.3) ? "tam" : lit > 2 && g.rng.chance(0.5) ? "hope" : "cold", L = SAY[k], i = this.deck[k] ?? Math.floor(g.rng.next() * L.length); this.deck[k] = i + 1;
     g.bark(a, L[i % L.length]!, 3.6); m.said = g.time + 40; m.stand = 2.6; this.quiet = 14;
   }

@@ -58,3 +58,5 @@
 - ~638: round 8 answered. New: `src/sim/town.ts` (neighbours, role `town`), `story.beat(t,f)`, choice `bye`, worst winter (`WINTERS` in ui.ts, `press()` in ai.ts, `g.worst`), `night.lostCard`, `ck_mohp` (the Mere-mother's wounds), `hollow.from` (rope lends), floor materials `MADE`/`DRESS`/`PIT` (words underground), `PITS` (air) in view.ts, rock blocks in shaders.ts, arm wrestling forgives the last loser (`flags.sore`). Keeper `ganger` is spawned as Cold, or the peace with Dagny makes him untouchable.
 
 - ~657: the couple's list answered (docs/JUDGES.md, round 9). `g.ev("lookat",x,z)` holds the camera until the dialogue closes; the perk page opens by itself only when all stand still and no panel is open (`stillT`).
+
+- ~702: rounds 10 and 11 answered. `Choice.dim` shows what you cannot afford yet; `place` events with `q:1` show at once; `updateFades(pts, dt, more, thin)` thins whole roofs on siege nights; `saved()` in main.ts checks the shape of a save.

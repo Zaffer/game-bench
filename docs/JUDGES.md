@@ -240,3 +240,12 @@ First ten minutes 9, joining 8.5, combat for two 8, readability 7, the less expe
 - [x] defences: the first night pays for one, and what you cannot afford is shown, dimmed
 - [x] the Mere marker sat 13 m short of where she wakes; duels filmed closer; people no longer talk from inside each other; Mags remembers losing; big captions have a backing
 - [ ] the hatchling holds your bootlace in the text but lies in the nest in the picture; a rejoining friend starts on the first free bearer, not their last
+
+### Round 11 (blind couple, from a finished save, build of min 684): 8
+- [x] the reward page and its chip wait until nobody is down
+- [x] neighbours keep quiet while somebody beside them is reading a prompt
+- [x] settings say what each winter changes
+- [x] a chalk circle for the duel in the square
+- [x] siege roofs, lane markers clear of hints, buttons and each other; your own colour in dialogue; an early press on a joint choice shakes the box
+- [ ] crowds in thick forest at the North Watch still hide people; right arrow stays lit at the last winter; both can stand on the rim of the pond
+- not reached by any judge this round: dance, baths, arm wrestling, a new winter (covered by tools/dance.ts, winter.ts and earlier rounds)
