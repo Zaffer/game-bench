@@ -18,7 +18,7 @@ export abstract class Rig {
   dispose() { (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
   /** Common look: frost crust, burning, hit flash, melting away. */
   protected surface(a: Actor, dt: number) {
-    const f = this.U.uFrost!.value as THREE.Vector4, ti = this.U.uTintAdd!.value as THREE.Vector4; const want = a.frozen > 0 ? 1 : sat(a.chill / 130) + (a.rime > 0 ? 0.85 : 0); this.frost = damp(this.frost, Math.min(1, want), 9, dt); f.x = this.frost; f.y = a.burn > 0 ? 1 : 0; this.flash = a.flash; f.z = clamp(a.flash * 1.1 - 0.25, 0, 0.85);
+    const f = this.U.uFrost!.value as THREE.Vector4, ti = this.U.uTintAdd!.value as THREE.Vector4; const want = a.frozen > 0 ? 1 : sat(a.chill / 130) + (a.rime > 0 ? 0.85 : 0); this.frost = damp(this.frost, Math.min(1, want), 9, dt); f.x = this.frost; f.y = a.burn > 0 ? 1 : 0; this.flash = (a.kind === "mother" ? a.flash * 0.3 : a.boss ? a.flash * 0.7 : a.flash); f.z = clamp(a.flash * 1.1 - 0.25, 0, 0.85);
     if (a.frozen > 0) ti.set(0.62, 0.85, 1, 0.42); else if (a.crack > 0) ti.set(1, 0.95, 0.8, 0.16 + 0.12 * Math.sin(this.t * 14)); else if (a.burn > 0) ti.set(1, 0.4, 0.1, 0.2 + 0.1 * Math.sin(this.t * 21)); else ti.w = damp(ti.w, 0, 12, dt);
     this.dissolve = a.dead ? (a.mv === "rest" ? sat(a.t / 1.6) : a.boss ? sat((a.t - 3) / 2.6) : sat((a.t - 1.1) / 1.1)) : 0; f.w = this.dissolve; if (a.dead && a.mv === "rest") f.y = 1; this.jit = a.stop > 0.01 && !a.pl ? Math.sin(this.t * 190) * 0.045 : 0;
   }
@@ -53,7 +53,7 @@ export interface Body { carry: string; scale: number; hip: number; hunch: number
 const A = { a: new V(), b: new V(), c: new V(), d: new V(), e: new V(), f: new V() };
 const TH = 0.35, SH = 0.33, UA = 0.27, FA = 0.27;
 
-const SQ = new THREE.Matrix4();
+const SQ = new THREE.Matrix4(), SQ2 = new THREE.Matrix4();
 export class Human extends Rig {
   p: Pose = new Float32Array(P.N); q: Pose = new Float32Array(P.N); ph = 0; first = true; lag = 0; sway = 0; swv = 0; cx = 0; cz = 0; cvx = 0; cvz = 0; calmT = 0; face = 0; muzzle = new V(); hand = new V(); tip = new V(); headY = 1.6; coal = 1; leanZ = 0; leanX = 0; talk = 0; blink = 0; expr = 0;
   constructor(geo: THREE.BufferGeometry, world: Record<string, THREE.IUniform>, id: number, public body: Body) { super(geo, world, id); this.p[P.hy] = body.hip; }
@@ -75,9 +75,15 @@ export class Human extends Rig {
     // cloth
     const fl = this.lag + Math.sin(this.t * 5 + a.id) * 0.03; B[14]!.multiplyMatrices(hip, trs(tmpM, 0, 0.06, -0.12, clamp(fl, -0.15, 1.2) + p[P.hpit]! * -0.6 + 0.06, 0, vs * -0.03)); B[17]!.multiplyMatrices(ch, trs(tmpM, 0.05, 0.36, -0.13, clamp(this.lag * 1.25 + 0.12 + Math.sin(this.t * 7) * 0.08, 0, 1.5), 0.2, Math.sin(this.t * 4.3) * 0.15)); B[18]!.multiplyMatrices(B[17]!, trs(tmpM, 0, -0.26, 0, Math.sin(this.t * 7 - 1.1) * 0.25 + this.lag * 0.2, 0, 0));
     trs(tmpM, 0, 0.1, -0.02, 0, 0, 0, Math.max(0.02, this.coal)); B[19]!.multiplyMatrices(ch, trs(tmpM2, 0, 0.2, -0.26)).multiply(tmpM); B[20]!.copy(B[3]!); this.muzzle.copy(this.tip).applyMatrix4(R); this.hand.applyMatrix4(R);
-    for (let i = 1; i < 23; i++) B[i]!.premultiply(R); v1.set(0, 0.45, 0).applyMatrix4(B[3]!); this.headY = v1.y; B[24]!.copy(B[3]!).multiply(SQ.makeScale(this.expr === 1 ? 1 : 0, 1, this.expr === 1 ? 1 : 0)); B[25]!.copy(B[3]!).multiply(SQ.makeScale(this.expr === 2 ? 1 : 0, 1, this.expr === 2 ? 1 : 0)); B[26]!.copy(B[3]!).multiply(SQ.makeScale(this.expr === 2 ? 0 : 1, 1, this.expr === 2 ? 0 : 1));
+    for (let i = 1; i < 23; i++) B[i]!.premultiply(R); this.cheat(a, B[3]!); v1.set(0, 0.45, 0).applyMatrix4(B[3]!); this.headY = v1.y; B[24]!.copy(B[3]!).multiply(SQ.makeScale(this.expr === 1 ? 1 : 0, 1, this.expr === 1 ? 1 : 0)); B[25]!.copy(B[3]!).multiply(SQ.makeScale(this.expr === 2 ? 1 : 0, 1, this.expr === 2 ? 1 : 0)); B[26]!.copy(B[3]!).multiply(SQ.makeScale(this.expr === 2 ? 0 : 1, 1, this.expr === 2 ? 0 : 1));
   }
 
+  /** The camera looks down on hats. Heads tip back and round toward it a little, so that people have faces. */
+  private cheatY = 0; private cheatP = 0;
+  private cheat(a: Actor, H: THREE.Matrix4) {
+    const f = wrap(a.face), toward = Math.cos(f), alive = !a.dead && a.act !== "down" && a.act !== "rest"; const wantP = alive ? (toward > 0 ? 0.5 : 0.5 * Math.max(0, 1 + toward * 1.6)) : 0, wantY = alive && toward > -0.75 ? -Math.sign(f) * Math.min(Math.abs(f), a.pl && this.calmT > 1.2 && a.speed < 0.3 ? 1.2 : 0.55) * sat((toward + 0.75) * 2) : 0; this.cheatP += (wantP - this.cheatP) * 0.2; this.cheatY += (wantY - this.cheatY) * 0.2;
+    const x = H.elements[12]!, y = H.elements[13]!, z = H.elements[14]!; H.elements[12] = H.elements[13] = H.elements[14] = 0; H.premultiply(SQ2.makeRotationY(this.cheatY)).premultiply(SQ2.makeRotationX(-this.cheatP)).multiply(SQ2.makeScale(1.14, 1.14, 1.14)); H.elements[12] = x; H.elements[13] = y; H.elements[14] = z;
+  }
   /** What the body should be doing. Returns how hard to chase it. */
   private pose(a: Actor, q: Pose, dt: number): number {
     const b = this.body, cr = CARRY[b.carry]!, pl = a.pl, c = Math.cos(a.face), sn = Math.sin(a.face), v = Math.hypot(a.vx, a.vz), act = a.act; let vf = v > 0.05 ? (a.vx * sn + a.vz * c) / v : 1, vs = v > 0.05 ? (a.vx * c - a.vz * sn) / v : 0; const combat = pl ? pl.combatT < 4 : !a.npc && (a.squad ? a.squad.state === "fight" : !!a.boss); this.calmT = combat ? 0 : this.calmT + dt; const cm = combat ? 0 : sat(this.calmT * 2); const W = combat ? cr.ready : cr.calm;
@@ -112,13 +118,25 @@ export class Human extends Rig {
       case "dead": { const u = sat(a.t / 0.42); q[P.two] = 0; if (a.mv === "rest") { this.kneel(q); return 9; } q[P.fall] = 1.5 * easeIn(u); q[P.hy] = hip - 0.5 * u + 0.05; q[P.cpit] = -0.25; q[P.npit] = -0.3; q[P.rx] = -0.55; q[P.lx] = 0.5; q[P.ry] = 1.15; q[P.ly] = 0.95; q[P.rz] = -0.05; q[P.lz] = 0; q[P.frz] = 0.1; q[P.flz] = 0.22; q[P.wx] = -1; q[P.wy] = 0.2; q[P.wz] = 0; return 16; }
       case "rest": this.kneel(q); return 5;
       case "yield": this.kneel(q); q[P.rx] = -0.3; q[P.lx] = 0.3; q[P.ry] = q[P.ly] = 1.3 + Math.sin(this.t * 9) * 0.015; q[P.rz] = q[P.lz] = 0.12; q[P.cpit] = 0; q[P.npit] = -0.1; q[P.wy] = -1; return 9;
+      case "beg": q[P.two] = 0; q[P.rx] = -0.08; q[P.ry] = 1.12 + Math.sin(this.t * 2.2) * 0.04; q[P.rz] = 0.56; q[P.lx] = 0.24; q[P.ly] = 0.62; q[P.lz] = 0.08; q[P.cpit] = 0.22; q[P.npit] = 0.05; q[P.wy] = -1; return 5;
       case "warm": q[P.two] = 0; q[P.rx] = -0.13; q[P.lx] = 0.13; q[P.ry] = q[P.ly] = 0.86; q[P.rz] = q[P.lz] = 0.5; q[P.cpit] = 0.3; q[P.npit] = 0.2; q[P.hy]! -= 0.1; q[P.wy] = -1; return 5;
       case "watch": q[P.two] = 0; q[P.rx] = 0.08; q[P.lx] = -0.06; q[P.ry] = 0.98; q[P.ly] = 0.92; q[P.rz] = 0.27; q[P.lz] = 0.31; q[P.cpit] = -0.05; return 6;
       case "alert": q[P.squash] = Math.sin(sat(a.t / 0.25) * Math.PI) * 0.12; q[P.npit] = -0.15; if (!cr.two) { q[P.ly] = 1.15; q[P.lz] = 0.45; } return 26;
     }
     if (a.npc && act === "idle") { this.talk = a.say ? 1 : 0; if (this.talk) { q[P.rx] = -0.26; q[P.ry] = 0.95 + Math.sin(this.t * 6) * 0.1; q[P.rz] = 0.34; q[P.npit] = Math.sin(this.t * 8) * 0.06; } else if (a.id % 3 === 0) { q[P.two] = 0; q[P.lx] = -0.02; q[P.ly] = 0.92; q[P.lz] = 0.28; } }
+    if ((pl || a.npc) && act === "idle" && !moving && !combat && this.calmT > 3 && !this.talk && !pl?.carryEgg) this.fidget(a, q);
+    if (pl && pl.teeter > 0) { const w = this.t * 15; q[P.two] = 0; q[P.cpit] = -0.22 + Math.sin(w * 0.6) * 0.16; q[P.hpit] = 0.1; q[P.crol] = Math.sin(w * 0.5) * 0.14; q[P.rx] = -0.5; q[P.lx] = 0.5; q[P.ry] = 1.12 + Math.sin(w) * 0.24; q[P.ly] = 1.12 - Math.sin(w) * 0.24; q[P.rz] = Math.cos(w) * 0.2; q[P.lz] = -Math.cos(w) * 0.2; q[P.npit] = 0.35; rate = 34; }
     if (a.panic > 0 && !a.boss) { q[P.two] = 0; q[P.ry] = 1.45 + Math.sin(this.t * 25) * 0.12; q[P.ly] = 1.45 + Math.cos(this.t * 23) * 0.12; q[P.rx] = -0.35; q[P.lx] = 0.35; q[P.rz] = q[P.lz] = 0.05; }
     return rate;
+  }
+  /** Small things people do when they are cold and think nobody is looking. One every few seconds, each on their own clock. */
+  private fidget(a: Actor, q: Pose) {
+    const T = this.t + a.id * 3.7, n = Math.floor(T / 5.5), u = (T / 5.5 - n) * 5.5; if (u > 2.6) return; const e = Math.min(1, u * 4) * Math.min(1, (2.6 - u) * 4), h = Math.abs(Math.sin(n * 91.7 + a.id * 7.3) * 43758.5) % 1, two = CARRY[this.body.carry]!.two; const to = (i: number, v: number) => { q[i] = lerp(q[i]!, v, e); };
+    if (h < 0.3 && !two) { to(P.lx, -0.05); to(P.ly, 1.24 + Math.sin(u * 16) * 0.012); to(P.lz, 0.27); to(P.npit, 0.3); to(P.cpit, 0.1); to(P.hy, this.body.hip - 0.05); } // breath on cold fingers
+    else if (h < 0.55) { const s = Math.sin(u * 13); q[P.fry]! += Math.max(0, s) * 0.13 * e; q[P.fly]! += Math.max(0, -s) * 0.13 * e; q[P.hy]! += Math.abs(s) * 0.025 * e; to(P.ly, 0.86); to(P.lx, 0.12); to(P.lz, 0.2); } // stamping feet
+    else if (h < 0.75) { to(P.nyaw, Math.sin(u * 2.4) * 0.95); to(P.cyaw, Math.sin(u * 2.4) * 0.3); } // a look round
+    else if (h < 0.9) { to(P.lx, 0.17); to(P.ly, 1.5 + Math.sin(u * 14) * 0.02); to(P.lz, 0.04); to(P.nrol, -0.18); to(P.npit, 0.12); } // hat, or what is under it
+    else { to(P.cpit, -0.24); to(P.hpit, -0.05); to(P.lx, 0.48); to(P.ly, 1.42); to(P.lz, -0.08); to(P.npit, -0.3); to(P.hy, this.body.hip + 0.02); } // the small of the back
   }
   private hold(q: Pose) { q[P.two] = 0; q[P.rx] = -0.2; q[P.lx] = 0.2; q[P.ry] = q[P.ly] = 0.86; q[P.rz] = q[P.lz] = 0.38; q[P.wx] = -0.1; q[P.wy] = -1; q[P.wz] = -0.3; q[P.npit] = 0.16; }
   private kneel(q: Pose) { q[P.two] = 0; q[P.hy] = this.body.hip - 0.36; q[P.frz] = -0.36; q[P.flz] = -0.3; q[P.cpit] = 0.32; q[P.npit] = 0.5; q[P.rx] = -0.08; q[P.lx] = 0.08; q[P.ry] = q[P.ly] = 0.5; q[P.rz] = q[P.lz] = 0.32; q[P.wx] = -1; q[P.wy] = -0.2; q[P.wz] = 0.3; }

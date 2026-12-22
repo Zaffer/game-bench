@@ -109,6 +109,12 @@ export class GameMap {
     return true;
   }
   zoneAt(x: number, z: number): Poi | undefined { let best: Poi | undefined, bd = 1; for (const p of this.pois) { const d = hyp(x - p.x, z - p.z) / p.r; if (d < bd) { bd = d; best = p; } } return best; }
+  /** A cliff you could step over is only a dark scribble on the snow: round those off, and keep the ones that mean it. */
+  soften() {
+    const n = this.hn, h = this.hgt, seen = new Uint8Array(n * n), steep = (i: number) => Math.max(Math.abs(h[i + 1]! - h[i - 1]!), Math.abs(h[i + n]! - h[i - n]!)) > 0.62;
+    for (let z = 4; z < n - 4; z++) for (let x = 4; x < n - 4; x++) { const s = z * n + x; if (seen[s] || !steep(s)) continue; const Q = [s]; seen[s] = 1; let lo = 1e9, hi = -1e9; for (let k = 0; k < Q.length; k++) { const i = Q[k]!, X = i % n, Z = (i / n) | 0; lo = Math.min(lo, h[i]!); hi = Math.max(hi, h[i]!); if (X < 4 || Z < 4 || X > n - 5 || Z > n - 5) continue; for (const j of [i + 1, i - 1, i + n, i - n, i + n + 1, i - n - 1, i + n - 1, i - n + 1]) if (!seen[j] && steep(j)) { seen[j] = 1; Q.push(j); } }
+      if (Q.length > 130 || lo < -0.1) continue; const A = new Set<number>(); for (const i of Q) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const j = i + dz * n + dx; if (j > n * 2 && j < n * n - n * 2) A.add(j); } for (let k = 0; k < 14; k++) { const o: [number, number][] = []; for (const j of A) o.push([j, (h[j]! * 2 + h[j - 1]! + h[j + 1]! + h[j - n]! + h[j + n]!) / 6]); for (const [j, v] of o) h[j] = v; } }
+  }
   finish() {
     const n = this.hn, h = this.hgt;
     for (let z = 0; z < this.size; z++) for (let x = 0; x < this.size; x++) this.water[z * this.size + x] = this.bed(x + 0.5, z + 0.5) < -0.12 ? 1 : 0;
@@ -194,14 +200,14 @@ export function buildVale(seed = 7): GameMap {
     if (h > -0.3 && h < 0.12) h = h > -0.05 ? 0.14 : -0.3;           // no ambiguous shoreline
     m.hgt[i] = h;
     const s = i * 4, forest = smooth(0.42, 0.6, fbm(x / 22, z / 22, 91, 3));
-    m.splat[s] = sat(smooth(0.5, -0.4, rd) * 1) * 255;
+    m.splat[s] = sat(smooth(0.75, -1.15, roadD(x, z) + (vnoise(x / 3.5, z / 3.5, 13) - 0.5) * 0.7)) * 255;
     m.splat[s + 1] = sat(smooth(6, 9, h) * 0.6 + edge * 0.7) * 255;
     m.splat[s + 2] = sat(mk * 0.8 + smooth(1.2, 1.02, ld) * 0.4) * 255;
     m.splat[s + 3] = sat((0.35 + forest * 0.6) * smooth(0, 1.6, rd) * (h > 0.1 ? 1 : 0)) * 255;
   }
   // The southern rim stands between the camera and the road, so it climbs gently and is closed by a snowbank instead of a cliff.
   for (let xi = 0; xi < n; xi++) for (let zi = Math.round(214 * HRES); zi < n; zi++) { const i = zi * n + xi, k = smooth(214, 232, zi / HRES), cap = m.hgt[i - n]! + lerp(3, 0.62, k) / HRES; if (m.hgt[i]! > cap) m.hgt[i] = cap; }
-  m.finish(); for (let xi = 0; xi < n; xi++) for (let zi = Math.round(240 * HRES); zi < n; zi++) if (zi / HRES > 245 + (vnoise(xi / 9, 3.3, 5) - 0.5) * 3) m.block[zi * n + xi] = 1;
+  m.soften(); m.finish(); for (let xi = 0; xi < n; xi++) for (let zi = Math.round(240 * HRES); zi < n; zi++) if (zi / HRES > 245 + (vnoise(xi / 9, 3.3, 5) - 0.5) * 3) m.block[zi * n + xi] = 1;
 
   /* ---- structures ---- */
   const D = Math.PI / 4;
@@ -247,12 +253,12 @@ export function buildVale(seed = 7): GameMap {
   }
   /* ---- who lives where ---- */
   const sp = (kind: string, x: number, z: number, r: number, squad: string, o: Partial<Spawn> = {}) => m.spawns.push({ kind, x, z, n: 1, r, squad, ...o });
-  sp("hollow", 132, 206, 1, "joss"); sp("nipper*3", 122, 188, 4, "road1"); sp("hollow*2", 140, 176, 2, "road2"); sp("nipper*3", 112, 206, 5, "road3");
-  sp("hollow*3", 162, 124, 3, "eastroad"); sp("nipper*4", 176, 140, 6, "eastfield"); sp("hollow*2+picker", 189, 112, 3, "orch1"); sp("picker*2", 222, 108, 3, "orch2"); sp("hollow*2+picker*2+snuffer", 208, 94, 5, "orch3");
+  sp("hollow", 132, 208, 0.5, "joss"); sp("nipper*2", 124, 187, 2, "road1", { leash: 18 }); sp("hollow+nipper*2", 137, 168, 2.5, "road2", { leash: 18 }); sp("nipper*3", 104, 208, 4, "road3", { leash: 18 });
+  sp("hollow*2+nipper", 166, 124, 3, "eastroad", { leash: 20 }); sp("nipper*4", 180, 144, 5, "eastfield", { leash: 20 }); sp("hollow*2+picker", 189, 112, 3, "orch1"); sp("picker*2", 222, 108, 3, "orch2"); sp("hollow*2+picker*2+snuffer", 208, 94, 5, "orch3");
   sp("wolf*3", 178, 176, 7, "wolves1", { when: "!wolfpeace", leash: 34 }); sp("wolf*4", 176, 214, 8, "wolves2", { when: "!wolfpeace", leash: 34 }); sp("wolf*3", 222, 178, 7, "wolves3", { when: "!wolfpeace", leash: 34 }); sp("alpha+wolf*2", 222, 214, 5, "den", { when: "!alpha_done", leash: 34 });
   sp("shield+bow", 88, 128, 3, "sootroad"); sp("shield+bow+bomber", 64, 126, 3, "seam1", { when: "!sootpeace" }); sp("ganger+bow*2", 52, 104, 3, "seam2", { when: "!sootpeace" }); sp("shield*2+bomber", 38, 120, 3, "seam3", { when: "!sootpeace" });
   sp("heron*2", 88, 214, 6, "marsh1"); sp("nipper*4", 74, 200, 5, "marsh2"); sp("hollow*2+heron", 46, 206, 5, "marsh3"); sp("heron*2+snuffer", 58, 232, 5, "marsh4");
-  sp("ox", 170, 152, 6, "ox1"); sp("ox", 76, 160, 6, "ox2"); sp("ox*2", 186, 60, 7, "ox3"); sp("deer*3", 152, 192, 7, "deer1"); sp("deer*3", 96, 170, 8, "deer2"); sp("hare*3", 206, 172, 7, "hare1"); sp("hare*3", 146, 158, 6, "hare2"); sp("deer*2+hare*2", 232, 140, 7, "deer3"); sp("hare*3", 106, 224, 7, "hare3");
+  sp("ox", 160, 166, 5, "ox1", { leash: 20 }); sp("ox", 76, 160, 6, "ox2"); sp("ox*2", 186, 60, 7, "ox3"); sp("deer*3", 152, 192, 7, "deer1"); sp("deer*3", 96, 170, 8, "deer2"); sp("hare*3", 206, 172, 7, "hare1"); sp("hare*3", 146, 158, 6, "hare2"); sp("deer*2+hare*2", 232, 140, 7, "deer3"); sp("hare*3", 106, 224, 7, "hare3");
   sp("warden+hollow*2", 220, 74, 4, "north1", { lvl: 1 }); sp("warden+picker+snuffer", 208, 52, 4, "watch1", { lvl: 1 }); sp("warden*2", 226, 52, 4, "watch2", { lvl: 1 }); sp("snuffer+hollow*3", 34, 84, 4, "west1", { lvl: 1 }); sp("heron+picker*2", 40, 58, 5, "baths1", { lvl: 1 }); sp("wolf*3", 58, 78, 7, "west2", { when: "!wolfpeace", lvl: 1 });
   sp("hollow*3", 118, 98, 4, "shore1"); sp("heron*2", 106, 76, 6, "ice1", { when: "!ended" }); sp("snuffer+hollow*2", 152, 74, 5, "ice2", { when: "!ended" }); sp("hollow*4", 150, 164, 4, "night1", { night: true }); sp("wolf*3", 100, 156, 6, "night2", { night: true, when: "!wolfpeace" }); sp("snuffer+hollow*2", 108, 118, 5, "night3", { night: true });
   return m;

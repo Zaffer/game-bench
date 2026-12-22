@@ -25,7 +25,7 @@ export class Game {
   get tier() { return this.map.hearths.reduce((n, h) => n + (h.lit && !h.great ? 1 : 0), 0) + this.levelBias; }
   spawn(kind: string, x: number, z: number, o: Partial<Actor> = {}): Actor {
     const k = KINDS[kind], np = Math.max(1, this.players.filter((p) => !p.pl!.away).length), T = o.lvl ?? this.tier, boss = !!o.boss, hp = k ? k.hp * (k.team === Team.Players || k.team === Team.Folk ? 1 : (1 + 0.055 * T) * (1 + (boss ? 0.55 : 0.3) * (np - 1)) * (boss ? 1 : 1)) : 100;
-    const a: Actor = { id: this.nextId++, kind, team: k?.team ?? Team.Folk, x, z, vx: 0, vz: 0, kx: 0, kz: 0, face: this.rng.range(-3, 3), r: k?.r ?? 0.4, alt: 0, va: 0, hp, max: hp, poise: k?.poise ?? 50, pmax: k?.poise ?? 50, pdelay: 0, act: "idle", mv: "", t: 0, dur: 0, stop: 0, inv: 0, flash: 0, hits: [], burn: 0, wet: 0, chill: 0, frozen: 0, crack: 0, rime: 0, panic: 0, speed: 0, phase: this.rng.next() * 6, dead: false, gone: false, look: this.rng.int(0, 999), lvl: T, lastHit: 9, lastBy: 0, y: this.map.height(x, z), scale: k?.scale ?? 1, ...o };
+    const a: Actor = { id: this.nextId++, kind, team: k?.team ?? Team.Folk, x, z, vx: 0, vz: 0, kx: 0, kz: 0, face: this.rng.range(-3, 3), r: k?.r ?? 0.4, alt: 0, va: 0, hp, max: hp, poise: (k?.poise ?? 50) * (boss ? 1 + 0.5 * (np - 1) : 1), pmax: (k?.poise ?? 50) * (boss ? 1 + 0.5 * (np - 1) : 1), pdelay: 0, act: "idle", mv: "", t: 0, dur: 0, stop: 0, inv: 0, flash: 0, hits: [], burn: 0, wet: 0, chill: 0, frozen: 0, crack: 0, rime: 0, panic: 0, speed: 0, phase: this.rng.next() * 6, dead: false, gone: false, look: this.rng.int(0, 999), lvl: T, lastHit: 9, lastBy: 0, y: this.map.height(x, z), scale: k?.scale ?? 1, ...o };
     this.actors.push(a); this.byId.set(a.id, a); return a;
   }
   addPlayer(hero: string, slot: number, name?: string): Actor { const p = makePlayer(this, hero, slot, name); this.players.push(p); this.players.sort((a, b) => a.pl!.slot - b.pl!.slot); recalc(p); return p; }
@@ -78,7 +78,8 @@ export class Game {
     if (wall && pushed && !a.dead && a.team !== Team.Players) { a.kx *= -0.25; a.kz *= -0.25; this.hurt(a, { dmg: 7, poise: 24, dx: 0, dz: 0, el: "blunt", soft: true }); this.ev("wall", a.x, a.z); }
     if (a.alt > 0 || a.va !== 0) { a.va -= 26 * dt; a.alt += a.va * dt; if (a.alt <= 0) { a.alt = 0; a.va = 0; } }
     const v = hyp(a.x - ox, a.z - oz) / Math.max(dt, 1e-5); a.speed = damp(a.speed, v, 18, dt); a.phase += v * dt; a.y = damp(a.y, this.map.height(a.x, a.z), 26, dt);
-    if (a.alt <= 0.05 && this.heat.hole(a.x, a.z) && a.kind !== "heron" && a.kind !== "abbot" && a.kind !== "mother" && a.kind !== "mseg" && a.team !== Team.Folk) this.plunge(a);
+    if (a.pl) { if (a.alt <= 0.05 && a.act !== "dash" && (a.lastHit > 0.45 || hyp(a.kx, a.kz) < 4) && this.heat.hole(a.x, a.z) && !this.heat.hole(ox, oz)) { a.x = ox; a.z = oz; a.kx = a.kz = a.vx = a.vz = 0; a.pl.teeter = Math.max(a.pl.teeter, 0.3); } a.pl.fx = a.x; a.pl.fz = a.z; }
+    if (a.alt <= 0.05 && this.heat.hole(a.x, a.z) && !(a.pl && a.act === "dash") && a.kind !== "heron" && a.kind !== "abbot" && a.kind !== "mother" && a.kind !== "mseg" && a.team !== Team.Folk) this.plunge(a);
   }
   /** Nearest footing that will hold, with a little room around it. */
   solid(x: number, z: number) { const ok = (px: number, pz: number) => { if (!this.map.walkable(px, pz, 0.4)) return false; for (let i = 0; i < 6; i++) if (this.heat.hole(px + Math.sin(i * 1.047) * 0.9, pz + Math.cos(i * 1.047) * 0.9)) return false; return !this.heat.hole(px, pz); }; for (let r = 0; r < 14; r += 0.8) for (let i = 0; i < 10; i++) { const a = i * 0.628 + r, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (ok(px, pz)) return { x: px, z: pz }; } return { x, z }; }
@@ -102,8 +103,10 @@ export class Game {
 
   /** All harm goes through here. Returns the damage dealt. */
   hurt(v: Actor, h: Hurt): number {
+    if (v.squad?.id === "joss" && h.el === "fire" && !this.flags.joss && v.hp >= v.max) return 0;
     if (v.dead || v.gone || v.team === Team.Folk) return 0; if (this.client) { if (v.pl || h.by?.id !== this.me) return 0; v.flash = 1; return h.dmg; } if (v.pl) { if (v.pl.remote && !h.soft) { this.late.push({ v, h, t: v.pl.lag ?? 0.15 }); return 0; } return playerHurt(this, v, h); } if (v.inv > 0 && !h.soft) return 0; if (v.kind === "dog") { if (!h.soft && v.act !== "lick") { v.kx += h.dx * 4; v.kz += h.dz * 4; v.flash = 1; } return 0; }
-    if (v.kind === "mseg") { const m = this.get(+v.carry!); if (!m || m.dead || m.inv > 0) return 0; return this.hurt(m, { ...h, dmg: h.dmg * 0.75, poise: (h.poise ?? h.dmg) * 0.8 }); }
+    if (v.kind === "mseg") { const m = this.get(+v.carry!); if (!m || m.dead || m.inv > 0) return 0; if (!h.soft && h.by) { const q = "h" + h.by.id, M = m.ai!.mem; if (this.time - (M[q] ?? -9) < 0.12) return 0; M[q] = this.time; } return this.hurt(m, { ...h, dmg: h.dmg * 0.75, poise: (h.poise ?? h.dmg) * 0.8 }); }
+    if (v.kind === "mother" && !h.soft && h.by && h.poise !== undefined) { const q = "m" + h.by.id, M = v.ai!.mem; if (this.time - (M[q] ?? -9) < 0.1) return 0; M[q] = this.time; }
     const k = this.kind(v), by = h.by ?? null, P = by?.pl ? by : by?.owner ? this.get(by.owner) : null; let d = h.dmg, poise = h.poise ?? d; if (P?.pl) v.lastBy = P.id;
     // Shields face you; go round, burn it, or hit hard.
     if ((v.kind === "shield" || v.kind === "warden") && !h.soft && v.frozen <= 0 && v.crack <= 0 && v.burn <= 0 && v.act !== "hit" && v.act !== "rec" && !h.unblock) {
@@ -213,7 +216,7 @@ export class Game {
     }
   }
   private separate() {
-    const A = this.actors; for (const a of A) { if (a.dead || a.sleep || a.alt > 1) continue; for (let cz = (a.z - 2) >> 2; cz <= (a.z + 2) >> 2; cz++) for (let cx = (a.x - 2) >> 2; cx <= (a.x + 2) >> 2; cx++) for (const b of this.grid.get(cz * 1024 + cx) ?? NONE) { if (b.id <= a.id || b.dead || b.sleep || b.alt > 1) continue; if (a.pl && (a.act === "dash" || a.act === "down") || b.pl && (b.act === "dash" || b.act === "down")) continue; const R = (a.r + b.r) * (a.pl && b.pl ? 0.6 : 0.92), dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 >= R * R || d2 < 1e-6) continue; const d = Math.sqrt(d2), o = (R - d) * 0.5, ma = a.npc ? 99 : this.kind(a)?.mass ?? 1.2, mb = b.npc ? 99 : this.kind(b)?.mass ?? 1.2, wa = mb / (ma + mb), wb = ma / (ma + mb), nx = dx / d, nz = dz / d; if (!this.client || a.pl) { a.x -= nx * o * 2 * wa; a.z -= nz * o * 2 * wa; } if (!this.client || b.pl) { b.x += nx * o * 2 * wb; b.z += nz * o * 2 * wb; } } }
+    const A = this.actors; for (const a of A) { if (a.dead || a.sleep || a.alt > 1) continue; for (let cz = (a.z - 2) >> 2; cz <= (a.z + 2) >> 2; cz++) for (let cx = (a.x - 2) >> 2; cx <= (a.x + 2) >> 2; cx++) for (const b of this.grid.get(cz * 1024 + cx) ?? NONE) { if (b.id <= a.id || b.dead || b.sleep || b.alt > 1 || ((a.kind === "mseg" || a.kind === "mother") && (b.kind === "mseg" || b.kind === "mother"))) continue; if (a.pl && (a.act === "dash" || a.act === "down") || b.pl && (b.act === "dash" || b.act === "down")) continue; const R = (a.r + b.r) * (a.pl && b.pl ? 0.6 : 0.92), dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 >= R * R || d2 < 1e-6) continue; const d = Math.sqrt(d2), o = (R - d) * 0.5, ma = a.npc ? 99 : this.kind(a)?.mass ?? 1.2, mb = b.npc ? 99 : this.kind(b)?.mass ?? 1.2, wa = mb / (ma + mb), wb = ma / (ma + mb), nx = dx / d, nz = dz / d; if (!this.client || a.pl) { a.x -= nx * o * 2 * wa; a.z -= nz * o * 2 * wa; } if (!this.client || b.pl) { b.x += nx * o * 2 * wb; b.z += nz * o * 2 * wb; } } }
   }
   /** What a cold creature feels at this point: fires, coals, bodies. */
   signature(p: Actor) { if (p.pl) { if (p.act === "down") return 0.05; let s = 1 + p.pl.coals * 0.08; if (p.pl.buffs.cold! > 0) s = 0; if (p.pl.buffs.veil! > 0) s *= 0.12; if (p.pl.carryEgg) s = 6; if (p.act === "guard" || p.speed < 0.5) s *= 0.8; return s; } return KINDS[p.kind]?.heat ?? 0.6; }

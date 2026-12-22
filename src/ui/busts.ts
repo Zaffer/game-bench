@@ -38,6 +38,12 @@ const F = this.shoot(3, top, (f) => { h.expr = f; h.update(a, 0.001); }); h.disp
       const h = this.view.make(a); if (!h) return; this.scene.add(h.mesh); for (let i = 0; i < 40; i++) h.update(a, 0.05); const s = S[1]!, y = S[0]!, cam = this.cam; cam.left = -s; cam.right = s; cam.top = s; cam.bottom = -s; cam.near = 0.1; cam.far = 40; cam.updateProjectionMatrix(); cam.position.set(0, y + 3.4, 14); cam.lookAt(0, y, 0); cam.updateMatrixWorld(true); cam.layers.enableAll(); F = this.shoot(1, y + 0.4, () => h.update(a, 0.001)); h.dispose(); this.scene.clear(); this.cache.set(K, F); }
     const x = c.getContext("2d")!; x.clearRect(0, 0, c.width, c.height); if (F[0]) x.drawImage(F[0], 0, 0);
   }
+  /** The whole bearer, in what they are wearing. */
+  body(p: Actor, c: HTMLCanvasElement) {
+    const pl = p.pl!, K = "b:" + [pl.hero, pl.tool, pl.coat].join(); let F = this.cache.get(K);
+    if (!F) { const a = { ...p, x: 0, z: 0, y: 0, vx: 0, vz: 0, face: 0.42, act: "idle", mv: "", t: 0, speed: 0, flash: 0, chill: 0, burn: 0, wet: 0, frozen: 0, stop: 0, alt: 0, lastHit: 9, dead: false, pl: { ...pl, combatT: 9 } } as unknown as Actor; const h = this.view.make(a); if (!h) return; this.scene.add(h.mesh); for (let i = 0; i < 40; i++) h.update(a, 0.05); const s = 1.02 * Math.max(1, p.scale), y = 0.9, cam = this.cam; cam.left = -s; cam.right = s; cam.top = s; cam.bottom = -s; cam.near = 0.1; cam.far = 40; cam.updateProjectionMatrix(); cam.position.set(0, y + 5, 14); cam.lookAt(0, y, 0); cam.updateMatrixWorld(true); cam.layers.enableAll(); F = this.shoot(1, y + 0.5, () => h.update(a, 0.001)); h.dispose(); this.scene.clear(); this.cache.set(K, F); }
+    const x = c.getContext("2d")!; x.clearRect(0, 0, c.width, c.height); if (F[0]) x.drawImage(F[0], 0, 0);
+  }
   draw(id: string, c: HTMLCanvasElement, f = 0) { const F = this.frames(id); if (F[f] && c.width !== F[f]!.width) c.width = c.height = F[f]!.width; const x = c.getContext("2d")!; x.clearRect(0, 0, c.width, c.height); if (F[f]) x.drawImage(F[f]!, 0, 0); }
   /** Talk and blink. */
   live(id: string, c: HTMLCanvasElement, talking: boolean, dt: number) { let s = this.st.get(c); if (!s) this.st.set(c, (s = { f: -1, t: 0, b: 2 })); s.t += dt; s.b -= dt; const f = s.b < 0 ? (s.b < -0.12 && (s.b = 1.5 + Math.random() * 3), 1) : talking && Math.floor(s.t * 9) % 2 ? 2 : 0; if (f !== s.f) { s.f = f; this.draw(id, c, f); } }
