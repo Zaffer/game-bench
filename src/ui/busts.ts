@@ -3,6 +3,7 @@ import { Actor, Team } from "../sim/types";
 import { HEROES } from "../sim/data";
 import { Renderer } from "../render/renderer";
 import { Human } from "../render/rig";
+import { FACES, paintFace } from "./faces";
 import type { View } from "../render/view";
 import { FOLK_LOOK, HERO_LOOK, person } from "../render/looks";
 
@@ -14,8 +15,8 @@ export class Busts {
   private rt: THREE.WebGLRenderTarget; private out: THREE.WebGLRenderTarget; private cam = new THREE.OrthographicCamera(); private scene = new THREE.Scene(); private cache = new Map<string, HTMLCanvasElement[]>(); private st = new WeakMap<HTMLCanvasElement, { f: number; t: number; b: number }>();
   constructor(private r: Renderer, private view: View) { const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const; this.rt = new THREE.WebGLRenderTarget(N, N, { count: 2, ...near, depthTexture: new THREE.DepthTexture(N, N, THREE.UnsignedIntType) }); this.out = new THREE.WebGLRenderTarget(N, N, { count: 2, ...near, type: THREE.FloatType, depthBuffer: false }); }
   private frames(id: string): HTMLCanvasElement[] {
-    const c = this.cache.get(id); if (c) return c; const L = HERO_LOOK[id] ?? FOLK_LOOK[id]; if (!L) return []; const H = HEROES.find((h) => h.id === id); const r = this.r;
-    const e = person({ ...L, bust: true } as typeof L, H ? undefined : undefined, H ? "greatcoat" : undefined); const a = { id: 1, kind: H ? "hero" : "npc", team: Team.Folk, x: 0, z: 0, y: 0, vx: 0, vz: 0, face: 0.32, r: 0.4, alt: 0, hp: 100, max: 100, act: "idle", mv: "", t: 0, dur: 0, speed: 0, phase: 0, scale: 1, burn: 0, frozen: 0, crack: 0, chill: 0, rime: 0, flash: 0, wet: 0, panic: 0, stop: 0, inv: 0, kx: 0, kz: 0, dead: false, look: 0, hits: [], lastHit: 9, npc: H ? undefined : id } as unknown as Actor;
+    const c = this.cache.get(id); if (c) return c; if (FACES[id]) { const O = [0, 1, 2].map((f) => { const k = document.createElement("canvas"); k.width = k.height = 64; k.getContext("2d")!.putImageData(new ImageData(paintFace(id, f)!, 64, 64), 0, 0); return k; }); this.cache.set(id, O); return O; } const L = HERO_LOOK[id] ?? FOLK_LOOK[id]; if (!L) return []; const H = HEROES.find((h) => h.id === id); const r = this.r;
+    const e = person({ ...L, bust: true, pack: undefined, carry: "none", tool: undefined } as typeof L, H ? undefined : undefined, H ? "greatcoat" : undefined); const a = { id: 1, kind: H ? "hero" : "npc", team: Team.Folk, x: 0, z: 0, y: 0, vx: 0, vz: 0, face: 0.32, r: 0.4, alt: 0, hp: 100, max: 100, act: "idle", mv: "", t: 0, dur: 0, speed: 0, phase: 0, scale: 1, burn: 0, frozen: 0, crack: 0, chill: 0, rime: 0, flash: 0, wet: 0, panic: 0, stop: 0, inv: 0, kx: 0, kz: 0, dead: false, look: 0, hits: [], lastHit: 9, npc: H ? undefined : id } as unknown as Actor;
     const h = new Human(e.geo, r.world, 1, e.body); this.scene.add(h.mesh); for (let i = 0; i < 40; i++) h.update(a, 0.05); const top = h.headY, s = (L as any).kid ? 0.34 : 0.36; const cam = this.cam; cam.left = -s; cam.right = s; cam.top = s; cam.bottom = -s; cam.near = 0.1; cam.far = 20; cam.updateProjectionMatrix(); cam.position.set(0, top - 0.2 + 1.1, 8); cam.lookAt(0, top - 0.2, 0); cam.updateMatrixWorld(true); cam.layers.enableAll();
 const F = this.shoot(3, top, (f) => { h.expr = f; h.update(a, 0.001); }); h.dispose(); this.scene.clear(); this.cache.set(id, F); return F;
   }
@@ -37,7 +38,7 @@ const F = this.shoot(3, top, (f) => { h.expr = f; h.update(a, 0.001); }); h.disp
       const h = this.view.make(a); if (!h) return; this.scene.add(h.mesh); for (let i = 0; i < 40; i++) h.update(a, 0.05); const s = S[1]!, y = S[0]!, cam = this.cam; cam.left = -s; cam.right = s; cam.top = s; cam.bottom = -s; cam.near = 0.1; cam.far = 40; cam.updateProjectionMatrix(); cam.position.set(0, y + 3.4, 14); cam.lookAt(0, y, 0); cam.updateMatrixWorld(true); cam.layers.enableAll(); F = this.shoot(1, y + 0.4, () => h.update(a, 0.001)); h.dispose(); this.scene.clear(); this.cache.set(K, F); }
     const x = c.getContext("2d")!; x.clearRect(0, 0, c.width, c.height); if (F[0]) x.drawImage(F[0], 0, 0);
   }
-  draw(id: string, c: HTMLCanvasElement, f = 0) { const F = this.frames(id); const x = c.getContext("2d")!; x.clearRect(0, 0, c.width, c.height); if (F[f]) x.drawImage(F[f]!, 0, 0); }
+  draw(id: string, c: HTMLCanvasElement, f = 0) { const F = this.frames(id); if (F[f] && c.width !== F[f]!.width) c.width = c.height = F[f]!.width; const x = c.getContext("2d")!; x.clearRect(0, 0, c.width, c.height); if (F[f]) x.drawImage(F[f]!, 0, 0); }
   /** Talk and blink. */
   live(id: string, c: HTMLCanvasElement, talking: boolean, dt: number) { let s = this.st.get(c); if (!s) this.st.set(c, (s = { f: -1, t: 0, b: 2 })); s.t += dt; s.b -= dt; const f = s.b < 0 ? (s.b < -0.12 && (s.b = 1.5 + Math.random() * 3), 1) : talking && Math.floor(s.t * 9) % 2 ? 2 : 0; if (f !== s.f) { s.f = f; this.draw(id, c, f); } }
 }

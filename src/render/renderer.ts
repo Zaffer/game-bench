@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GameMap, HRES } from "../sim/map";
-import { clamp, damp, hyp, Rng, smooth } from "../core/math";
+import { clamp, damp, fbm, hyp, Rng, smooth } from "../core/math";
 import { Kit } from "./kit";
 import { PROPS } from "./props";
 import * as S from "./shaders";
@@ -73,11 +73,19 @@ export class Renderer {
     this.mapGroup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.mapGroup.clear(); this.insts.clear(); this.buckets.clear(); this.grass = []; this.chunks = [];
     this.buildTerrain(m); this.buildProps(m); this.lastCull.x = 1e9;
   }
+  /** The land goes on past the edge of the map, so no camera ever looks at nothing. */
+  private skirt(m: GameMap, mat: THREE.Material) {
+    if (m.indoor) return; const S = m.size, n = m.hn, out = [0, 3, 7, 13, 22, 34], p: number[] = [], no: number[] = [], sp: number[] = [], ix: number[] = []; const at = (x: number, z: number) => clamp(Math.round(z * HRES), 0, n - 1) * n + clamp(Math.round(x * HRES), 0, n - 1);
+    const strip = (len: number, f: (u: number, o: number) => [number, number], flip: boolean) => { const b = p.length / 3, k = out.length, c = Math.floor(len / 2); for (let i = 0; i <= c; i++) for (const o of out) { const [x, z] = f(i * 2, o), q = at(x, z), y = m.hgt[q]! + (o ? (fbm(x / 9, z / 9, 77) - 0.5) * Math.min(1, o / 7) * 2.6 : 0); p.push(x, y, z); const e = 0.8, w = Math.min(1, o / 7) * 2.6, hx = (fbm((x + e) / 9, z / 9, 77) - fbm((x - e) / 9, z / 9, 77)) * w / (2 * e), hz = (fbm(x / 9, (z + e) / 9, 77) - fbm(x / 9, (z - e) / 9, 77)) * w / (2 * e), l = Math.hypot(hx, 1, hz); no.push(-hx / l, 1 / l, -hz / l); for (let s = 0; s < 4; s++) sp.push(m.splat[q * 4 + s]!); } for (let i = 0; i < c; i++) for (let j = 0; j < k - 1; j++) { const a = b + i * k + j, d = a + k; if (flip) ix.push(a, a + 1, d, d, a + 1, d + 1); else ix.push(a, d, a + 1, d, d + 1, a + 1); } };
+    const E = S - 1 / HRES * 0; strip(S + 68, (u, o) => [u - 34, E + o - 0.02], true); strip(S + 68, (u, o) => [u - 34, -o + 0.02], false); strip(S, (u, o) => [-o + 0.02, u], true); strip(S, (u, o) => [E + o - 0.02, u], false);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setAttribute("splat", new THREE.Uint8BufferAttribute(sp, 4, true)); g.setIndex(ix); const me = new THREE.Mesh(g, mat); me.frustumCulled = false; this.mapGroup.add(me);
+  }
   private buildTerrain(m: GameMap) {
     const mat = raw(S.terrainVS, S.terrainFS, this.world), n = m.hn, C = 32; this.waterMat = raw(S.waterVS, S.waterFS, { ...this.world, uBeast: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, uBeastOn: { value: 0 } });
     this.grassMat = raw(S.grassVS, S.grassFS, { ...this.world, uPush: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, { side: THREE.DoubleSide });
     const R = new Rng(5), blade = new THREE.BufferGeometry(); blade.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); blade.setIndex([0, 1, 2, 0, 2, 3]);
     const N = (xi: number, zi: number, o: number[]) => { const a = (x: number, z: number) => m.hgt[clamp(z, 0, n - 1) * n + clamp(x, 0, n - 1)]!; const dx = a(xi + 1, zi) - a(xi - 1, zi), dz = a(xi, zi + 1) - a(xi, zi - 1), l = Math.hypot(dx, 1, dz); o.push(-dx / l, 1 / l, -dz / l); };
+    this.skirt(m, mat);
     for (let cz = 0; cz < n - 1; cz += C) for (let cx = 0; cx < n - 1; cx += C) {
       const p: number[] = [], no: number[] = [], sp: number[] = [], ix: number[] = [], w = Math.min(C, n - 1 - cx), h = Math.min(C, n - 1 - cz); let dry = false;
       for (let z = 0; z <= h; z++) for (let x = 0; x <= w; x++) { const xi = cx + x, zi = cz + z, i = zi * n + xi; const y = m.hgt[i]!; if (y > -1.8) dry = true; p.push(xi / HRES, y, zi / HRES); N(xi, zi, no); for (let k = 0; k < 4; k++) sp.push(m.splat[i * 4 + k]!); }
