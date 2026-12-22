@@ -18,3 +18,7 @@
 - min ~175 players show through what hides them (veil), Dagny duel has a ring of onlookers who keep out of it (`ringside`), cold braves a lit post after 5.5 s, fire gnawing capped by crowd.
 - min ~178 ice fishing (`src/sim/fish.ts`, `tools/fish.ts`, `tools/netfish.ts`): three stools, any melted hole works too, ten fish, two boots, pair conversations, Bettany's stew, Pip's list.
 - min ~188 judge round 2 answered in part, see docs/JUDGES.md: join/resume fixed (`ui.sit`), arm-wrestle (`src/ui/arms.ts`, `story.wrestle`), egg and coal can be thrown to a friend (`tossEgg`, `catcher`), pair tempers, per-side book, winters on the hero page, boss bar on top, great hearth goes dark (`everember` model). `tools/couch.ts` drives two pads through all of it.
+
+### min ~225
+- Shipped: Old Hunger as a stalking boss with a spare/finish scene (pack stands in front of him, then they limp off), buried Hearthless, wind-up outlines, villagers that react (egg taken, spring, kill ending), Sootcoat allies in the Long Night, economy pass, bout ring cleared of strangers, barks kept off toasts and bars.
+- Judge round 3 launched on this build (copy in scratchpad `jdist`): solo 7740, couch 7741, touch 7742.

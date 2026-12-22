@@ -51,7 +51,7 @@ export class Game {
   step(dt: number) {
     if (this.paused) return; if (this.slowT > 0) { this.slowT -= dt; dt *= this.slow; } this.time += dt; if (!this.flags.stopclock) this.clock = (this.clock + (dt * 24) / this.dayLen) % 24;
     this.regrid(); this.heat.step(dt, this.story.eye ? [this.story.eye] : this.players.length ? this.players : [this.map.start]);
-    const hush = !!this.story.dlg && !this.duel, cold = (a: Actor) => hush && !a.npc && (a.team === Team.Cold || a.team === Team.Soot) && a.kind !== "mother"; for (const p of this.players) if (!this.client || p.id === this.me) { if (!seated(this, p, dt)) stepPlayer(this, p, dt); } for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]!; if ((q.t -= dt) <= 0) { this.late.splice(i, 1); if (!q.v.gone) playerHurt(this, q.v, q.h); } }
+    const hush = !!this.story.dlg && !this.duel, cold = (a: Actor) => hush && !a.npc && (a.team === Team.Cold || a.team === Team.Soot) && a.kind !== "mother" && !(a.squad?.id === "pack" && a.inv > 1); for (const p of this.players) if (!this.client || p.id === this.me) { if (!seated(this, p, dt)) stepPlayer(this, p, dt); } for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]!; if ((q.t -= dt) <= 0) { this.late.splice(i, 1); if (!q.v.gone) playerHurt(this, q.v, q.h); } }
     if (!this.client && !hush) stepSquads(this, dt);
     for (const a of this.actors) { if (a.pl) continue; if (this.client || cold(a) || (isPet(a.kind) && seated(this, a, dt))) continue; this.stepActor(a, dt); }
     if (!this.client) this.separate(); if (!hush) { this.stepProjs(dt); this.stepZones(dt); } this.stepItems(dt); this.story.step(dt);

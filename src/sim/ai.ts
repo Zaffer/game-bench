@@ -27,7 +27,7 @@ function bury(g: Game, a: Actor, s: { x: number; z: number; r: number }) {
 export function stepSquads(g: Game, dt: number) {
   if (!g.noSpawn) { let L = slots.get(g.map); if (!L) slots.set(g.map, (L = g.map.spawns.map((s) => ({ s, q: null, clearedAt: -1e9 })))); const k = Math.floor(g.time * 4); if (k !== Math.floor((g.time - dt) * 4)) for (const o of L) {
     let near = 1e9; for (const p of g.players) near = Math.min(near, dist(p.x, p.z, o.s.x, o.s.z)); const ok = (!o.s.when || g.story.cond(o.s.when)) && (!o.s.night || g.night);
-    if (!o.q) { const B = g.story.boss; if (ok && !(B && dist(B.x, B.z, o.s.x, o.s.z) < 44) && near < 36 && near > 17 && g.time - o.clearedAt > 700) o.q = spawnSquad(g, o.s); } else if (!o.q.members.some((m) => !m.dead && !m.gone)) { o.q.cleared = true; o.clearedAt = g.time; g.story.onClear(o.q.id); o.q = null; } else if (near > 62 || (!ok && near > 40)) { for (const m of o.q.members) m.gone = true; o.q = null; }
+    if (!o.q) { const B = g.story.boss; if (ok && !g.duel && !(B && dist(B.x, B.z, o.s.x, o.s.z) < 44) && near < 36 && near > 17 && g.time - o.clearedAt > 700) o.q = spawnSquad(g, o.s); } else if (!o.q.members.some((m) => !m.dead && !m.gone)) { o.q.cleared = true; o.clearedAt = g.time; g.story.onClear(o.q.id); o.q = null; } else if (near > 62 || (!ok && near > 40)) { for (const m of o.q.members) m.gone = true; o.q = null; }
   } }
   for (let i = g.squads.length - 1; i >= 0; i--) { const q = g.squads[i]!; q.members = q.members.filter((m) => !m.dead && !m.gone); if (!q.members.length) { g.squads.splice(i, 1); continue; } think(g, q, dt); }
 }
@@ -128,7 +128,7 @@ function ringside(g: Game, a: Actor, dt: number) {
 /** The eleven mouths behind Old Hunger. They hold the edge of the clearing, and leave the rest to him, until he calls. */
 function ringPack(g: Game, a: Actor, dt: number) {
   const b = brain(a), o = g.actors.find((m) => m.kind === "hunger" && !m.dead && !m.gone), q = a.squad!; if (!o || q.state === "flee") return false; q.morale = 1; const A = o.boss!.arena, p = g.nearestPlayer(a.x, a.z), low = o.boss!.data.low; if (b.mem.join && o.boss!.active) return false; b.token = 0;
-  if (low) { const i = q.members.indexOf(a), an = (p ? angOf(p.x - o.x, p.z - o.z) : 0) + (i - (q.members.length - 1) / 2) * 0.55; if (steer(g, a, o.x + Math.sin(an) * 2.1, o.z + Math.cos(an) * 2.1, 6, dt, { stopAt: 0.4, brave: true }) && p) faceTo(a, p, dt); return true; }
+  if (low) { const i = q.members.indexOf(a), an = (o.boss!.data.leave ? a.id * 2.4 : p ? angOf(p.x - o.x, p.z - o.z) : 0) + (i - (q.members.length - 1) / 2) * 0.55; if (steer(g, a, o.x + Math.sin(an) * 2.1, o.z + Math.cos(an) * 2.1, 6, dt, { stopAt: 0.4, brave: true }) && p) faceTo(a, p, dt); return true; }
   if (!p || dist(p.x, p.z, A.x, A.z) > A.r + 9) { wander(g, a, dt, 0.35); return true; } const i = q.members.indexOf(a), an = g.time * (o.boss!.active ? 0.34 : 0.16) + (i / Math.max(1, q.members.length)) * TAU, R = A.r - 3; const near = dist(p.x, p.z, a.x, a.z) < 3.2; if (near) { const u = angOf(a.x - p.x, a.z - p.z); steer(g, a, a.x + Math.sin(u) * 3, a.z + Math.cos(u) * 3, 6, dt, { face: angOf(p.x - a.x, p.z - a.z) }); } else steer(g, a, A.x + Math.sin(an) * R, A.z + Math.cos(an) * R, 5, dt); return true;
 }
 /* ------------------------------------------------------------------ minds */

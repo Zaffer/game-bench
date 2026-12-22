@@ -93,7 +93,7 @@ export class Ring {
   private place() {
     const g = this.g, D = g.duel!, L = g.players, solo = D.b === -1; L.forEach((p, i) => { const a = solo ? -Math.PI / 2 + (i - (L.length - 1) / 2) * 0.6 : (i / L.length) * TAU - Math.PI / 2; revive(g, p, 1); p.inv = 0; p.x = 128 + Math.sin(a) * 3.6; p.z = 152 + Math.cos(a) * 3; p.vx = p.vz = p.kx = p.kz = 0; p.face = angOf(128 - p.x, 152 - p.z); p.pl!.coals = Math.max(3, p.pl!.coals); p.pl!.cd = [0, 0]; });
     if (solo) { if (this.foe) this.foe.gone = true; g.squads = g.squads.filter((q) => q.id !== "duel"); const f = g.spawn("ganger", 131.6, 152, { team: Team.Soot, name: "Mags Tun", carry: "mags" }); f.max *= 1.6 + 0.3 * Math.min(8, g.flags.magswins ?? 0) + 0.7 * (L.length - 1); f.hp = f.max; f.squad = { id: "duel", kind: "ganger", members: [f], state: "fight", t: 0, last: { x: 128, z: 152, t: g.time }, target: L[0]!.id, morale: 9, leader: f.id, home: { x: 128, z: 152, r: 8 }, leash: 99, tokT: 0, bark: 0, start: 1 }; g.squads.push(f.squad); f.ai = undefined; f.face = -Math.PI / 2; this.foe = f; }
-    for (const p of g.projs) p.t = 1e9; g.zones.length = 0;
+    for (const p of g.projs) p.t = 1e9; g.zones.length = 0; for (const a of g.actors) if (!a.pl && !a.npc && !a.boss && a !== this.foe && a.team !== Team.Players && a.team !== Team.Folk && dist(a.x, a.z, 128, 152) < 30) a.gone = true;
   }
   step(dt: number) {
     const g = this.g, D = g.duel; if (!D) return; const was = D.t; D.t += dt; for (const p of [...g.players, ...(this.foe ? [this.foe] : [])]) { const d = dist(p.x, p.z, 128, 152); if (d > 8.5) { p.x += ((128 - p.x) / d) * (d - 8.5); p.z += ((152 - p.z) / d) * (d - 8.5); } if (D.t < 0) { p.vx = p.vz = 0; if (p.ai) p.ai.cd = 0.5; } }

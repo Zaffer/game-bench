@@ -16,18 +16,18 @@ Co-op
 - [x] C11 book per side
 - [x] C12 winter explained on hero page
 - [x] C13 "The old trade" shows its price; "Cards?" twice
-- [ ] C14 egg unreachable in open water; egg over water; dog on water
-- [ ] C15 strangers wander into bouts
+- [x] C14 egg unreachable in open water; egg over water; dog on water
+- [x] C15 strangers wander into bouts
 - [x] C16 throw the egg to each other, taught early
 Solo
 - [ ] S1 stranded after the ending (ferry?)
-- [ ] S2 villagers react: egg taken, spring, post-game; no repeats
-- [ ] S3 last boss must be faced, must be visible
-- [ ] S4 one Dagny
-- [ ] S5 melee legible: bodies, wind-up outline, less effect near hero, wolves on snow, cut-out trees noisy
+- [x] S2 villagers react: egg taken, spring, post-game; no repeats
+- [x] S3 last boss must be faced, must be visible
+- [x] S4 one Dagny
+- [x] S5 melee legible: bodies, wind-up outline, less effect near hero, wolves on snow, cut-out trees noisy
 - [x] S6 great hearth goes out when the egg is taken
-- [ ] S7 common foes: packs wake when hit; one trick each
-- [ ] S8 economy
-- [ ] S9 Old Hunger: clearing, entrance, fight, spare
-- [ ] S10 dash and guard taught in the pass; perk later; invisible wall south of Hob
-- [ ] S11 egg reusable after ending; quest arrow over text; buying auto-equips; Pip keepsakes; Bettany asleep/first meeting; Vesper outside; Mags solo barks; R burns extra coal; Esc closes talk; ask more than one question; hold Q; villagers outside in siege; objective text pale; Tam bars alike; Abbot respawn walk
+- [x] S7 common foes: packs wake when hit; one trick each
+- [x] S8 economy
+- [x] S9 Old Hunger: clearing, entrance, fight, spare
+- [x] S10 dash and guard taught in the pass; perk later; invisible wall south of Hob
+- [x] S11 egg reusable after ending; quest arrow over text; buying auto-equips; Pip keepsakes; Bettany asleep/first meeting; Vesper outside; Mags solo barks; R burns extra coal; Esc closes talk; ask more than one question; hold Q; villagers outside in siege; objective text pale; Tam bars alike; Abbot respawn walk
