@@ -5,7 +5,7 @@
   "rounds": [
     { "round": 1, "minute": 95, "note": "first critic, agent playthrough, art audit; all answered" },
     { "round": 2, "minute": 160, "solo": 7, "coop": 6, "note": "see docs/JUDGES.md" },
-    { "round": 3, "minute": 226, "note": "running: solo, couch, phone" }
+    { "round": 3, "minute": 226, "couch": 7, "phone": 4, "note": "phone 4 before the overhaul; solo still running" }
   ],
   "checks": {
     "story_minutes_bot": { "goal": "8-13 at bot speed, under 60 for a person", "last": "8.0-11.3" },

@@ -1,6 +1,7 @@
 import { angOf, clamp, dist, turnTo } from "../core/math";
 import { steer, travel } from "./ai";
 import type { Game } from "./game";
+import { heal, recalc } from "./player";
 import type { Story } from "./story";
 import type { Choice, Node } from "./text";
 import { Team, type Actor, type Squad } from "./types";
@@ -56,6 +57,7 @@ export class Strays {
   warm() { const g = this.g; this.pay(); g.heat.add(this.x, this.z, 2, 0.7); this.s = 1; this.t = 0; for (const a of this.crew) { g.setAct(a, "rest", 9); g.ev("rest", a.x, a.z, { id: a.id }); } this.met(); }
   stoveLit() { const g = this.g; this.pay(); g.heat.add(this.x, this.z, 4.5, 1); this.s = 1; this.t = 0; for (let i = 0; i < 5; i++) g.ev("snowburst", this.x + Math.sin(i * 1.3) * 1.7, this.z + Math.cos(i * 1.3) * 1.4, { p: 2 }); g.ev("box", this.x, this.z); g.flags.lamps = 1; this.st.give("scrip", 5); this.met(); }
   lightLine() { const g = this.g; this.pay(); this.s = 2; this.t = 0; const l = this.crew[this.crew.length - 1]!; g.ev("lantern", l.x, l.z); this.met(); }
+  /** Bettany pays for good news in the only coin she has. */ dance() { const g = this.g; for (const p of g.livePlayers()) { heal(g, p, 200); p.pl!.buffs.fed = 420; recalc(p); p.hp = p.max; } this.st.give("scrip", 6); }
   private leave() { this.wait = 75; }
   /** Which way the procession is going. */ get heading() { return this.dir; }
 
@@ -132,5 +134,14 @@ export const YNODES: Record<string, Node> = {
   y_pair2: { l: [["none", "They go down together, slowly, like people getting into a bed they know."], ["none", "In the pocket, under where the hand was: two tickets for the Candlemas dance at Hob. Admit one. Admit one."]] },
   y_line: { l: [["none", "The last one is holding a lantern up, so that the ones in front can see where they are going. The wick has been trimmed. It is out. It has been out for years."]], c: [c("Light it. (1 coal)", (s) => s.strays.lightLine()), { t: "Let them go by." }] },
   y_line2: { l: [["none", "They had been walking to the Mere, because something down there was warm and nothing else was."], ["none", "Any light would have done. It was only that nobody had thought to bring one."]] },
+  b_tix: { do: (s) => { s.g.flags.b_tix = 1; s.strays.dance(); }, l: [["bettany", "Where did you find those. Oh. Oh, no, don't tell me, I know that coat you mean."], ["bettany", "We sold forty for the Candlemas dance and thirty-eight came. People said they'd had a row. People were quite sure about it. I'd made a cake with their names on, for after, because he was going to ask."], ["bettany", "So they were on their way. I'm going round every house in Hob tonight to say so. I'll do it before I've washed up. Here. It isn't cake."]], c: [{ t: "Keep warm." }] },
+  m_line: { do: (s) => { s.g.flags.m_line = 1; }, l: [["marrow", "Seven, in a row. With a lantern at the back."], ["marrow", "That's Tanner's Yard. They went in the second winter, all seven, the same night. I wrote down 'moved away'. There was nowhere to move to. I wrote it in ink."], ["marrow", "I'll get the ledger. No. In a minute. I'll get it in a minute."]], c: [{ t: "Sit with her a moment." }] },
+  m_lamps: { do: (s) => { s.g.flags.m_lamps = 1; }, l: [["marrow", "There are lamps on the south road. I thought I was having a stroke."], ["marrow", "Wen Harrow left a bill. Fifteen lamps, one cardigan, and 'distress'. I'm going to pay it. I'm going to have it framed, and then I'm going to pay it."]], c: [{ t: "Keep warm." }] },
   n_duchess: { do: (s) => { s.g.flags.n_duch = 1; s.give("scrip", 6); s.give("horn", 1); }, l: [["nessa", "Eleven years I've had that ox. She went out for a look round in November."], ["nessa", "I'd given her a stone. I'd carved it and everything. I'll have to turn it round and use it for the step."], ["nessa", "Take this. It's what I'd put by for the funeral."]] },
 };
+/** People in Hob have opinions about what happens on the roads. */
+export const YCHOICES: [string, Choice][] = [
+  ["b_again", { t: "Show her the two tickets.", go: "b_tix", if: (s) => s.F("sy4") && !s.F("b_tix") }], ["b_home", { t: "Show her the two tickets.", go: "b_tix", if: (s) => s.F("sy4") && !s.F("b_tix") }], ["b_grief", { t: "Show her the two tickets.", go: "b_tix", if: (s) => s.F("sy4") && !s.F("b_tix") }], ["b_after", { t: "Show her the two tickets.", go: "b_tix", if: (s) => s.F("sy4") && !s.F("b_tix") }],
+  ["m_again", { t: "There were seven people on the road.", go: "m_line", if: (s) => s.F("sy6") && !s.F("m_line") }], ["m_after", { t: "There were seven people on the road.", go: "m_line", if: (s) => s.F("sy6") && !s.F("m_line") }],
+  ["m_again", { t: "Have you seen the lamps?", go: "m_lamps", if: (s) => s.F("lamps") && !s.F("m_lamps") }], ["m_after", { t: "Have you seen the lamps?", go: "m_lamps", if: (s) => s.F("lamps") && !s.F("m_lamps") }],
+];

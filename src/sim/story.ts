@@ -12,7 +12,7 @@ import { DOCKS, Ride, dockNear, hail } from "./ferry";
 import { Hollow } from "./hollow";
 import { getIn, outHint, seatFor } from "./soak";
 import { KNODES, Works } from "./works";
-import { Strays, YNODES, YPEOPLE } from "./strays";
+import { Strays, YCHOICES, YNODES, YPEOPLE } from "./strays";
 import { Relief, WNODES, WPEOPLE, standing } from "./relief";
 import { RIVALS, START, Table, deal, legal, stepTable } from "./cards";
 import { LANES, Night, Ring, Siege } from "./night";
@@ -27,7 +27,7 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 export interface Card { title: string; lines: string[]; kind: string }
 
 /** Everything that remembers: quests, people, the dog, the garden, and what has been decided. */
-Object.assign(NODES, WNODES, KNODES, YNODES); Object.assign(PEOPLE, WPEOPLE, YPEOPLE); { const n = TALK.nessa!; TALK.nessa = (s) => (s.F("duchess") && !s.F("n_duch") && s.F("met_nessa") && (!s.F("egg_out") || s.F("ended")) ? "n_duchess" : n(s)); } for (let i = 0; i < 5; i++) TALK["w" + i] = () => "w_" + i;
+Object.assign(NODES, WNODES, KNODES, YNODES); Object.assign(PEOPLE, WPEOPLE, YPEOPLE); for (const [n, c] of YCHOICES) { const N = NODES[n]!; N.c ??= [{ t: "Keep warm." }]; N.c.splice(0, 0, c); } { const n = TALK.nessa!; TALK.nessa = (s) => (s.F("duchess") && !s.F("n_duch") && s.F("met_nessa") && (!s.F("egg_out") || s.F("ended")) ? "n_duchess" : n(s)); } for (let i = 0; i < 5; i++) TALK["w" + i] = () => "w_" + i;
 export class Story {
   dagAt = { x: 46, z: 112 }; tamAt = { x: 206, z: 113 }; dlg: Dlg | null = null; braziers: { x: number; z: number; lit: boolean; t: number }[] = []; plots: Plot[] = []; card: Card | null = null; shop: { who: string; by: number } | null = null; cards: { by: number; who: string; T: Table | null } | null = null; box: string[] = START.slice(); deck: string[] = START.slice();
   ride: Ride | null = null; egg: { x: number; z: number; held: number; y: number; fly?: { x0: number; z0: number; x1: number; z1: number; t: number; T: number; to: number; by: number } } | null = null; bell: { n: number; t: number } = { n: 0, t: -99 }; tracked = ""; zoneSeen: Record<string, number> = {}; banterT = 25; private bossOn: Actor | null = null; dog: Actor | null = null; private useT = 0; meat = 0; lastHearth = "pass"; stash: Record<string, number> = {}; endT = 0; ending = ""; ending2 = 0; firstDrop = new Set<string>(); hooks: { step?: (dt: number) => void } = {};
@@ -99,7 +99,7 @@ export class Story {
     for (const h of g.map.hearths) if (h.lit && h.id !== this.lastHearth && g.livePlayers().some((p) => dist(p.x, p.z, h.x, h.z) < (h.great ? 16 : 8))) this.lastHearth = h.id;
     if (this.F("tam_here") && !this.dlg && !g.players.some((p) => { const t = g.actors.find((a) => a.npc === "tam"); return t && dist(p.x, p.z, t.x, t.z) < 24; })) { g.flags.tam_here = 0; const t = g.actors.find((a) => a.npc === "tam"); if (t) t.gone = true; g.actors = g.actors.filter((a) => a !== t); this.people(); }
     // Weather: the Mere has its own wind; night puts teeth in it.
-    let s = 0; for (const p of g.players) { const d = hyp((p.x - 128) / 52, (p.z - 62) / 38); if (d < 1) s = Math.max(s, sat((1 - d) * 3) * (g.night ? 1 : 0.55)); } if (this.F("ended")) s = 0; s = Math.max(s, this.strays.storm); g.storm += (s - g.storm) * Math.min(1, dt * 0.7);
+    let s = 0; for (const p of g.players) { const d = hyp((p.x - 128) / 52, (p.z - 62) / 38); if (d < 1) s = Math.max(s, sat((1 - d) * 3) * (g.night ? 1 : 0.55)); } s = Math.max(s, 0.19 * sat((Math.sin(g.time / 61 + 4) + Math.sin(g.time / 37)) * 0.9 - 0.2)); if (this.F("ended")) s = 0; s = Math.max(s, this.strays.storm); g.storm += (s - g.storm) * Math.min(1, dt * 0.7);
     // Bosses wake when approached.
     if (!this.bossOn && !this.dlg) { const near = (x: number, z: number, r: number) => g.livePlayers().some((p) => dist(p.x, p.z, x, z) < r); if (!this.F("tam_done") && near(206, 112, 9.5) && !this.F("tam_started")) this.say(this.F("tam_met") ? "t_retry" : "t_start", null); const ab = g.actors.find((a) => a.kind === "abbot" && !a.dead); if (ab && !this.F("abbot_done") && near(ab.x, ab.z, 9)) this.wake(ab); const mo = this.F("kin") && this.F("egg_out") ? null : g.actors.find((a) => a.kind === "mother" && !a.dead); if (mo && !this.F("mother_done") && (near(128, 60, 17) || (this.F("egg_out") && g.livePlayers().some((p) => g.map.isWater(p.x, p.z) && hyp((p.x - 128) / 46, (p.z - 62) / 32) < 0.82)))) { this.wake(mo); } }
     if (this.bossOn?.kind === "dagny" && this.F("dagny_duel") && !this.bossOn.dead) for (const q of g.squads) if (q.members[0]?.team === Team.Soot && q.id !== "adds" && q.members.some((m) => dist(m.x, m.z, 46, 111) < 34)) { q.state = "yield"; for (const m of q.members) if (!m.boss && m.act !== "watch" && m.act !== "stagger") { g.setAct(m, "watch", 999); m.ai!.token = 0; } }

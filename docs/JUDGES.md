@@ -6,11 +6,11 @@ Co-op
 - [x] C1 joining mid-game crashes ("Cannot access 'e'")
 - [x] C2 Carry on restores the partner; A on a second pad joins anywhere
 - [x] C3 two people pressing B together loses a conversation
-- [ ] C4 finale camera loses people vertically; HUD counts as off-screen
+- [x] C4 finale camera loses people vertically; HUD counts as off-screen (checked 12 to 30 m apart)
 - [x] C5 arm-wrestle is a real mini-game; epilogue remembers
 - [x] C6 downed partner always wins the use button
 - [x] C7 hug, revive, vote taught ("waiting for Odd")
-- [ ] C8 text on text: hints, prompts, titles, toasts
+- [x] C8 text on text: hints, prompts, titles, toasts
 - [ ] C9 players push apart; seen through terrain
 - [x] C10 pair perks
 - [x] C11 book per side
@@ -36,3 +36,20 @@ Solo
 ### Phone (touch controls 6, legibility 6, menus 2, combat 6, onboarding 4, looks 9, overall 4)
 - [x] Book cannot be closed; hero tap starts at once; settings arrows; use prompt out of reach; hints over buttons and not matching icons; only the panel advances talk; buttons during talk; HUD over play; size of words has no effect; small rows; Done at the end of a scroll; keys page; left-handed; button size; frame cap; dog and lean buttons.
 - [x] Prompt over the menu button at Hob; map opens over a temper choice; Dagny's men keep fighting after peace; `look()` volumes.
+### Couch (joining 7, camera 7, who is who 5, reasons to work together 8, fairness 7, downtime 7, combat for two 6, fun 8, overall 7)
+- [ ] K1 heroes vanish behind each other, bosses, trees: nudge apart, outline through anything, fade bosses
+- [ ] K2 pair temper cards: no icon, squeezed text, run off the page
+- [ ] K3 temper page opens in a fight; A picks by accident: wait for calm, 0.5 s deaf
+- [ ] K4 shop covers the middle while the other walks; talk stacks on it
+- [ ] K5 B too busy: kegs laid in the peaceful finale
+- [ ] K6 prompts have no owner; hide one another (line fishing); bubbles over heads
+- [ ] K7 arm wrestle is mashing: rhythm, handicap from their winter, arms should tilt
+- [ ] K8 fast reader skips the slow one; ferry takes both without asking
+- [ ] K9 lost fights replay intros; Dagny back to full; duel does not say who fights
+- [ ] K10 banter repeats; should react to revives, lost wrestles, fish
+- [ ] K11 leaving needs a question; pad 2 drives P1 after leaving; rejoin page says One in gold, no winter
+- [ ] K12 temper column jumps when the other finishes; card colours reversed, win page shows no prize; revive prompt in a bout; bout win only a toast
+- [ ] K13 Long Night: arrow hidden behind toasts/HUD, one arrow for many lanes, fire bar unlabelled; "Working learned" does not say who; Tam's first blow 550 ms after intro; Warm hands too strong; P2 HUD order of RB/LB
+- [ ] K14 short three-wave Long Night in the first half hour
+- [ ] K15 the evening's account: a shared page of what the two of you did
+- [ ] K16 something only two people can carry; both on the egg

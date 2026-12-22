@@ -1,0 +1,11 @@
+// Puts every creature, look, item and road event on the screen in a real browser and fails on any page error. bun tools/smoke.ts (after a --dev build)
+import { chromium } from "playwright"; import { serve } from "./serve"; import { KINDS, ITEMS } from "../src/sim/data";
+const s = serve(0), b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--headless=new", "--use-angle=gl", "--ignore-gpu-blocklist"] }), errs = new Map<string, string>(); let at = "start";
+const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on("pageerror", (e) => { const k = e.message; if (!errs.has(k)) errs.set(k, at + "\n   " + (e.stack ?? "").split("\n").slice(1, 4).join("\n   ")); }); p.on("console", (m) => { if (m.type() === "error" && !errs.has(m.text())) errs.set(m.text(), at); });
+await p.goto(`http://localhost:${s.port}/`); await p.waitForTimeout(500); const go = async (name: string, js: string, ms = 350) => { at = name; await p.evaluate(`(()=>{${js}})()`); await p.waitForTimeout(ms); };
+await p.evaluate(`D.start(["maren","odd","ines","cob"])`); await go("setup", `const g=__cb.game,f=g.flags;f.met_marrow=f.met_nessa=f.joss=1;g.map.hearths[1].lit=true;g.noSpawn=true;g.squads.length=0;g.players.forEach((p,i)=>{p.x=150+i;p.z=182;p.inv=1e9})`);
+for (const k of Object.keys(KINDS)) if (!/npc|hero|tam|dagny|abbot|mother|hunger|dog$/.test(k)) await go("kind " + k, `const g=__cb.game;for(let i=0;i<8;i++){const a=g.spawn(${JSON.stringify(k)},144+i*2,177,{look:[0,1,2,99,100,104,500,999][i]});a.inv=9}`, 160).then(() => go("clear", `const g=__cb.game;for(const a of g.actors)if(!a.pl&&!a.npc&&!a.boss&&a.kind!=='dog')a.gone=true;g.squads.length=0`, 40));
+for (const k of Object.keys(ITEMS)) await go("item " + k, `__cb.game.drop(${JSON.stringify(k)},150,178,2)`, 60);
+for (const k of [1, 2, 3, 4, 5, 6]) await go("road " + k, `const g=__cb.game;g.squads.length=0;g.story.strays.begin(${k},150,177,1,0)`, 600);
+for (const k of ["tam", "dagny", "abbot"]) await go("boss " + k, `const b=__cb.game.actors.find(q=>q.kind===${JSON.stringify(k)}&&!q.gone);if(b){D.go(b.x,b.z+5);D.boss(b.kind)}`, 900);
+await b.close(); s.stop(); for (const [k, v] of errs) console.log("ERROR", k, "at", v); console.log(errs.size ? `${errs.size} errors` : "smoke ok"); process.exit(errs.size ? 1 : 0);

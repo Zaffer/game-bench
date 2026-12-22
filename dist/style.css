@@ -131,3 +131,4 @@ body[data-dev=touch] .box:has(input:focus){top:calc(var(--u)*4);transform:transl
 body[data-dev=touch] .book.full .pack{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr)}body[data-dev=touch] .book.full .pack .opts{grid-column:1/3}body[data-dev=touch] .book.full .slots{width:auto}}
 .sbtn .f.on:not(:hover){box-shadow:none;background:var(--slab)}
 body[data-dev=touch] .sbtn .f{display:grid;place-items:center}
+@media (max-height:520px){body[data-dev=touch] .ch:has(.f:nth-of-type(5)){display:grid;grid-template-columns:1fr 1fr;gap:0 calc(var(--u)*4)}}
