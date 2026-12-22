@@ -137,7 +137,7 @@ export const NODES: Record<string, Node> = {
   hearth_look: { l: [["none", "It is warm. There is no ash. In eleven years, there has never been any ash."]] },
   hearth_look1: { l: [["none", "You put your ear to the hearthstone and count, feeling foolish. Then you stop feeling foolish."], ["none", "There is something in there that is not the crackle of a fire. It comes about once for every nine breaths."]] },
   hearth_look2: { do: set("saw_egg"), l: [["none", "You look past the glow this time. There is a curve in it. A shell, thin as a lampshade."], ["none", "Something on the other side turns over, slowly, and settles against your side of it."]] },
-  bath: { do: set("know_mother", "saw_mural"), l: [["none", "The tiles under the ice are blue and gold. Bathers, dancing. And under them, wrapped right round the pool like a hand round a cup, a great smiling salamander with a clutch of little suns."], ["none", "Every bather has one arm raised. It takes you a moment to see that they are waving to her."]] },
+  bath: { do: set("know_mother", "saw_mural"), l: [["none", "The tiles under the water are blue and gold. Bathers, dancing. And under them, wrapped right round the pool like a hand round a cup, a great smiling salamander with a clutch of little suns."], ["none", "Every bather has one arm raised. It takes you a moment to see that they are waving to her."]] },
   nest_home: { do: (s) => { s.g.flags.hatched = 1; }, l: (s) => F(s, "hatched_said") ? [["none", "It is still here. It has your other bootlace."]] : [["none", "Behind you there is a small wet crack, like a cup being set down badly. The shell is in two halves. There is nobody in it."], ["none", "Something the size of a loaf has hold of your bootlace. It has her mouth, and six very small orange feathers for ears, and it is on fire, slightly."], ["none", "Out on the water a long back rises, and stops. She is watching. She pushes one wave at it, with her nose, toward you."]], c: [{ t: "\"Come on, then.\"", do: (s) => { s.g.flags.nymph = 1; s.g.ev("lantern", 128, 52); s.toast("Dumpling walks with you now. It is warm to stand near. (Pip named it. Nobody was asked.)"); s.g.flags.hatched_said = 1; }, go: "nest_wait" }, { t: "\"Not yet. Stay with your mother.\"", do: (s) => { s.g.flags.hatched_said = 1; }, go: "nest_wait" }] },
   nest_wait: { l: [["none", "The ice is gone, and it is a long way to the shore. She has noticed this too."], ["none", "She puts her chin on the stones and lies alongside, very still, the way a horse does for a child. In the tiles at the old baths they were all waving. Now you know what for."]], c: [{ t: "Climb on.", do: (s) => s.callFerry("shore") }, { t: "In a minute. (Wave to her when you are ready.)" }] },
   wave: { l: [["none", "You put one arm up. You feel foolish for about as long as it takes a wave to reach your boots."]], c: [...["shore", "nest", "baths", "watch"].map((k): Choice => ({ t: DOCKS[k]!.name + ".", if: (s) => s.dockHere() !== k, do: (s) => s.callFerry(k) })), { t: "Just waving." }] },
@@ -252,6 +252,45 @@ export const LINES2: Record<string, [string, string][][]> = {
     [["cob", "Sit. You're allowed to be in one place."], ["ines", "I am sitting."], ["cob", "Your heel is running."]],
     [["ines", "Say a blessing. For the fish."], ["cob", "May it be slow, and stupid, and enough."], ["ines", "That's lovely. That's what I want on my stone."]],
   ],
+};
+/** The same, in hot water. */
+export const SOAK2: Record<string, [string, string][][]> = {
+  maren_odd: [
+    [["odd", "Is it meant to be this warm?"], ["maren", "Yes."], ["odd", "And nobody has to do anything? To keep it going?"], ["maren", "No, Odd. Nobody's shovelling."], ["odd", "Huh."], ["maren", "I know. I keep listening for it."]],
+    [["odd", "That scar looks like a duck."], ["maren", "It's a boiler plate."], ["odd", "No, but look."], ["maren", "…Twenty years, and nobody told me it was a duck."]],
+    [["maren", "What will you do? After?"], ["odd", "Bread."], ["maren", "And if there's no after?"], ["odd", "Still bread. Just quicker."]],
+  ],
+  ines_maren: [
+    [["ines", "Five minutes. Then we go."], ["maren", "Yes."], ["ines", "You said that like someone who isn't going."], ["maren", "Yes."]],
+    [["ines", "My feet have stopped hurting. I didn't know they were hurting."], ["maren", "Since when?"], ["ines", "I think since I was nineteen."]],
+    [["maren", "You could stop, you know. Running."], ["ines", "What would I be, though?"], ["maren", "Late, mostly. The rest of us manage."]],
+  ],
+  cob_maren: [
+    [["cob", "The brothers had a rule about this place."], ["maren", "What was it?"], ["cob", "'Don't.'"], ["maren", "Just that?"], ["cob", "There was a longer version. It was mostly about Brother Anselm."]],
+    [["maren", "Do you still pray?"], ["cob", "I say thank you. I've stopped being particular about the address."], ["maren", "Thank you, then. For the water."]],
+    [["cob", "You've your eyes shut, Maren."], ["maren", "I'm checking whether it's still there when I open them."], ["cob", "And?"], ["maren", "Haven't dared."]],
+  ],
+  ines_odd: [
+    [["odd", "Race you to the other side."], ["ines", "I'd win."], ["odd", "I know. I just wanted to see you want something silly."]],
+    [["ines", "Do people actually pay you? For the bread?"], ["odd", "They say they will."], ["ines", "Oh, Odd. I'm collecting for you when we're done. No fee."], ["odd", "Some of them are sad, though."], ["ines", "I'll collect from the happy ones."]],
+    [["odd", "If you had a house, what would be in it?"], ["ines", "A door."], ["odd", "And?"], ["ines", "I haven't got past the door."]],
+  ],
+  cob_ines: [
+    [["ines", "I carried a letter out of here once. Eleven pages. Perfumed."], ["cob", "To whom?"], ["ines", "An abbot."], ["cob", "WHICH abbot?"], ["ines", "I'm a professional, Brother."]],
+    [["cob", "You've not looked for the door in ten minutes."], ["ines", "There isn't a door."], ["cob", "No. But you always look."], ["ines", "It's nice. Not having one."]],
+    [["cob", "What do I owe you for the last delivery?"], ["ines", "You gave me soup."], ["cob", "That was hardly payment."], ["ines", "You weren't there for how cold I was."]],
+  ],
+  cob_odd: [
+    [["odd", "Is this what soup feels like?"], ["cob", "I left an order over a sentence very like that."], ["odd", "Sorry."], ["cob", "No, no. Say it again."]],
+    [["odd", "If we stay in long enough, are we done?"], ["cob", "Another hour. With onions."]],
+    [["cob", "They waved to her, you know. The people who built this."], ["odd", "Did she wave back?"], ["cob", "The tiles don't say."], ["odd", "I bet she did."]],
+  ],
+};
+export const SOAK1: Record<string, string[]> = {
+  maren: ["Twenty years I made hot water for other people. Well.", "If I fall asleep, Suet, it's your job.", "Listen to that. Nothing needs me.", "Harl, you'd have hated this. You'd have stayed in till Tuesday."],
+  odd: ["I can feel my knees thinking.", "I'm going to be so clean. I'm going to be a different colour.", "Somebody carried all these tiles up here. On purpose. Just to be nice.", "I'll tell Mother about this. She'll ask who swept."],
+  ines: ["Nobody knows where I am. …Nobody knows where I AM.", "All right. This is worth being late for.", "One more minute. I've said that. I'm saying it again.", "I ran past this place forty times. Forty."],
+  cob: ["Brother Anselm, you old sinner. You were quite right.", "A hymn, I think. No. No, just this.", "Forgive me, I am about to make a noise like a walrus.", "I came to give up the world, once. They never mentioned this part of it."],
 };
 export const LINES1: Record<string, string[]> = {
   maren: ["Same as a boiler. You watch it, and you don't let it know.", "Harl used to do this. Harl never caught a thing. Harl was happy.", "Twenty years underground, and it turns out what I like is a hole.", "Don't look at me, dog. I don't know when either.", "It's quiet enough to hear the pot tick.", "I could do an hour of this. I've earned an hour.", "My hands don't know what to do. It's been a while since they were asked to do nothing."],

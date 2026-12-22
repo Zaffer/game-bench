@@ -1,3 +1,4 @@
+import type { Soak } from "./soak";
 import type { Rng } from "../core/math";
 import type { Line } from "./fish";
 
@@ -20,7 +21,7 @@ export interface PlayerData {
   slot: number; hero: string; name: string; cmd: Cmd; prev: number; buf: Record<string, number>; combo: number; comboT: number; charge: number; queued: string;
   coals: number; maxCoals: number; stir: number; dashes: number; maxDash: number; dashT: number; lid: number; lidT: number; guardT: number; guardAt: number; lastGuard: number; perfect: number;
   tool: string; tools: Record<string, number>; coat: string; coats: string[]; w: [string, string]; workings: string[]; tempers: string[]; fits: string[]; fitBag: string[]; mods: Record<string, number>; cd: [number, number];
-  aimX: number; aimZ: number; tgt: number; use: Usable | null; downT: number; teeter: number; fx: number; fz: number; hugT: number; hugWith: number; grabbed: number; mash: number; safeX: number; safeZ: number; cold: number; ease: number; busy: boolean; revives: number; buffs: Record<string, number>; last: string; combatT: number; kills: number; downs: number; carryEgg: boolean; humT?: number; fish?: Line; leanT: number; pick?: string[]; stokeT: number; away?: boolean; remote?: string; lag?: number;
+  aimX: number; aimZ: number; tgt: number; use: Usable | null; downT: number; teeter: number; fx: number; fz: number; hugT: number; hugWith: number; grabbed: number; mash: number; safeX: number; safeZ: number; cold: number; ease: number; busy: boolean; revives: number; buffs: Record<string, number>; last: string; combatT: number; kills: number; downs: number; carryEgg: boolean; humT?: number; fish?: Line; soak?: Soak; leanT: number; pick?: string[]; stokeT: number; away?: boolean; remote?: string; lag?: number;
 }
 export interface Usable { id: string; /** Named for a different button than the usual one. */ key?: string; kind: string; label: string; x: number; z: number; y: number; hold?: number }
 export interface Brain {

@@ -22,3 +22,6 @@
 ### min ~225
 - Shipped: Old Hunger as a stalking boss with a spare/finish scene (pack stands in front of him, then they limp off), buried Hearthless, wind-up outlines, villagers that react (egg taken, spring, kill ending), Sootcoat allies in the Long Night, economy pass, bout ring cleared of strangers, barks kept off toasts and bars.
 - Judge round 3 launched on this build (copy in scratchpad `jdist`): solo 7740, couch 7741, touch 7742.
+
+### min ~245
+- The bath (`src/sim/soak.ts`). Phone overhaul (`src/ui/touch.ts`): use/stoke share one button that lights up, hints pulse the real button, tap anywhere to advance talk, X on every page, hero select with Back/Set out, arrows with their own targets, left-handed, button size, 30 fps cap. Sootcoats drop a target that has become a friend.

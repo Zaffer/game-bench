@@ -31,3 +31,8 @@ Solo
 - [x] S9 Old Hunger: clearing, entrance, fight, spare
 - [x] S10 dash and guard taught in the pass; perk later; invisible wall south of Hob
 - [x] S11 egg reusable after ending; quest arrow over text; buying auto-equips; Pip keepsakes; Bettany asleep/first meeting; Vesper outside; Mags solo barks; R burns extra coal; Esc closes talk; ask more than one question; hold Q; villagers outside in siege; objective text pale; Tam bars alike; Abbot respawn walk
+
+## Round 3
+### Phone (touch controls 6, legibility 6, menus 2, combat 6, onboarding 4, looks 9, overall 4)
+- [x] Book cannot be closed; hero tap starts at once; settings arrows; use prompt out of reach; hints over buttons and not matching icons; only the panel advances talk; buttons during talk; HUD over play; size of words has no effect; small rows; Done at the end of a scroll; keys page; left-handed; button size; frame cap; dog and lean buttons.
+- [x] Prompt over the menu button at Hob; map opens over a temper choice; Dagny's men keep fighting after peace; `look()` volumes.
