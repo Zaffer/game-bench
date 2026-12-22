@@ -5,13 +5,16 @@ import { Team } from "./types";
 
 /** Where the camera goes for each line of the ending: from x, z to x, z, and how close. */
 export const SHOTS: Record<string, number[]> = {
+  p_mere: [120, 77, 131, 66, 0.72], p_hob: [128, 151, 128, 145.5, 0.9], p_road: [196, 130, 199, 127, 0.8], p_pass: [131, 247, 128, 240, 1],
   nest: [128, 51, 128, 49.5, 0.92], sing: [128, 49.6, 128, 48.6, 1.2], thaw: [128, 112, 128, 97, 0.8], hob: [137, 153, 128, 147, 0.85], shore: [130, 101, 128, 97, 1.15], hum: [128, 98, 128, 93.5, 0.9],
   death: [128, 71, 128, 67, 1], street: [134, 153, 128.5, 148.5, 0.95], square: [123, 150, 125.5, 148, 1.3], ash: [128, 145, 128, 140, 1.15], fed: [127, 233, 125, 229, 1.1],
 };
+/** One for each line of the opening. */
+export const PROLOGUE = ["p_mere", "p_hob", "p_road", "p_pass"];
 /** The endings are played by the people in them, on the ground where they happened. */
 export class Stage {
   /** Where the Mere-mother has been asked to be, and which way to look. */
-  mother: { x: number; z: number; f: number } | null = null; at = "";
+  mother: { x: number; z: number; f: number } | null = null; at = ""; dawn = 10;
   constructor(private st: Story, private g: Game) {}
   private put(k: number, x: number, z: number, tx: number, tz: number) { const p = this.g.players[k]; if (!p) return; p.x = x; p.z = z; p.vx = p.vz = p.kx = p.kz = 0; p.face = angOf(tx - x, tz - z); p.alt = 0; this.g.setAct(p, "idle"); const l = p.pl!; l.safeX = l.fx = x; l.safeZ = l.fz = z; l.cmd.mx = l.cmd.mz = 0; }
   /** Two stand together; one stands in the middle; four make a row of it. */
@@ -24,6 +27,12 @@ export class Stage {
   set(at: string) {
     const g = this.g; if (g.client || g.mapId !== "vale" || at === this.at) return; this.at = at; const great = g.map.hearths.find((h) => h.great)!, solo = g.players.length < 2;
     switch (at) {
+      // The opening: the ice and what is under it; a fire with everybody round it; a hearth somebody else lit; and them.
+      case "p_mere": g.clock = 17.6; break;
+      case "p_hob": g.clock = 20.8; this.folk([["marrow", 124.6, 144.4], ["pip", 126, 146], ["bettany", 131.4, 144.6], ["mags", 123.6, 141.6], ["una", 132.6, 142.2]], 128, 141); break;
+      case "p_road": g.clock = 8.6; { const h = g.map.hearths.find((q) => q.id === "orchard"); if (h) { h.lit = true; g.heat.rebase(); g.heat.add(h.x, h.z, 5, 1); g.ev("hearth", h.x, h.z, { s: "", p: h.r }); } } break;
+      case "p_pass": g.clock = 9.5; for (const h of g.map.hearths) if (!h.great) h.lit = false; g.heat.reset(); this.st.people(); this.row(g.map.start.x, g.map.start.z, g.map.start.x, 200); break;
+      case "p_done": g.clock = this.dawn; break;
       case "nest": this.her(128, 42.6, 0, 0.5); if (solo) this.put(0, 125.9, 54.6, 128, 52); else this.row(128, 55.6, 128, 51, 3.4); this.dog(131.4, 54.2, 128, 52); this.thaw(0.12, 6); break;
       case "sing": this.her(128, 44.2, 0, 0.5); g.ev("croon", 128, 45); this.thaw(0.25, 6); break;
       case "thaw": g.clock = 9; this.mother = { x: 128, z: 40, f: 0 }; this.thaw(0.72, 7); break;

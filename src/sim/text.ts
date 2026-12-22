@@ -14,7 +14,7 @@ const set = (...k: string[]) => (s: Story) => { for (const q of k) s.g.flags[q] 
 const cyc = (key: string, L: Line[][] | ((s: Story) => Line[][])) => (s: Story): Line[] => { const A = typeof L === "function" ? L(s) : L, n = N(s, "c_" + key); s.g.flags["c_" + key] = n + 1; return A[n % A.length]!; };
 const lit = (s: Story) => s.g.map.hearths.filter((h) => h.lit && !h.great).length;
 
-export const INTRO: string[] = ["Eleven winters, and no summer between them.", "In Hob there is a fire that never asks for fuel. Bearers carry its coal out along the old roads, hearth to hearth, and wherever it is set down the ground remembers what it was.", "The last bearers sent this way did not come back. So now it is you."];
+export const INTRO: string[] = ["Eleven winters, and no summer between them.", "In Hob there is one fire that never asks for fuel.", "Bearers carry its coal out along the old roads, hearth to hearth. Wherever it is set down, the ground remembers what it was.", "The last bearers sent this way did not come back. So now it is you."];
 
 const dark = (s: Story) => F(s, "egg_out") && !F(s, "ended");
 export const TALK: Record<string, (s: Story) => string> = {
