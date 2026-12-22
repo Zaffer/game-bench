@@ -59,6 +59,7 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 - Low mounds in deep snow may be the frozen dead, lying still. Heat and running feet wake them. A thrown coal wakes them from a distance; walking slowly round them does not.
 - In the Black Pines (south-east) an old wolf watches before he decides. Three gifts of meat on the flat stone in his clearing settle it without a blow. If it comes to a fight he goes under the snow: he cannot dig where the ground is thawed, so throw coals at your own feet. When he sits down, you are asked what to do.
 - The Grey Abbot walks outside the Drowned Bell. Vesper comes out when he is gone.
+- In the Hollow, a way down may be chalked with what is wrong below. Those floors pay double. If `look().pitBreathesOutInMs` appears, throw a coal at your feet and stand by it.
 - **Fishing.** By the mill pond east of Hob's square (and in two other places) there is a stool by a hole in the ice. `use` to sit. `look().you.fishing.float` tells you what the float is doing. When it says `under: strike now` you have under a second to `strike`. Then hold `strike` to haul in, and let go whenever it says the fish is running: at `lineStrain` 1 the line parts. Dash to get up. Fish can be cooked at any lit hearth, or taken to Bettany.
 - If a winter is too bitter, a person would open Settings and make it gentler. So can you.
 

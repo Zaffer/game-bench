@@ -207,6 +207,7 @@ export class Game {
         case "steam": if (tick(0.3)) for (const p of this.near(z.x, z.z, z.r, (a) => !!a.pl)) p.pl!.buffs.veil = 0.5; break;
         case "frost": if (tick(0.25)) { this.heat.add(z.x, z.z, z.r, -0.12); for (const a of this.near(z.x, z.z, z.r, (q) => !!q.pl)) { a.chill = Math.min(100, a.chill + 14); } } break;
         case "bloom": if (z.t >= z.data! && was < z.data!) { this.ev("bloom", z.x, z.z, { p: z.r }); this.heat.add(z.x, z.z, z.r, -0.9); this.heat.douse(z.x, z.z, z.r * 0.8); for (const v of this.near(z.x, z.z, z.r, (q) => (by ? this.hostile(by, q) : !!q.pl))) { const d = Math.max(0.1, dist(v.x, v.z, z.x, z.z)); this.hurt(v, { dmg: 13 * (1 + 0.035 * (by?.lvl ?? 0)), poise: 22, kb: 5, dx: (v.x - z.x) / d, dz: (v.z - z.z) / d, by, el: "frost", chill: 55 }); } } break;
+        case "icicle": if (z.t >= z.data! && was < z.data!) { this.ev("icicle", z.x, z.z, { p: z.r }); for (const v of this.near(z.x, z.z, z.r, (q) => !q.npc && !isPet(q.kind))) { const d = Math.max(0.1, dist(v.x, v.z, z.x, z.z)); this.hurt(v, { dmg: v.pl ? 15 : 34, poise: 60, kb: 4, dx: (v.x - z.x) / d, dz: (v.z - z.z) / d, el: "blunt" }); } } break;
         case "pull": break;
       }
     }
