@@ -39,7 +39,7 @@ function resolve(g: Game, p: Actor, m: Move, heavy: boolean) {
   const pl = p.pl!, fx = Math.sin(p.face), fz = Math.cos(p.face), kindled = mod(p, "kindled") && p.hp >= p.max * 0.97, R = m.range * (kindled ? 1.15 : 1);
   if (m.shape === "shot") { if (p.hits.length) return; p.hits.push(-1); const n = m.w && m.w > 0 ? m.w : 1, big = m.w === -1; for (let i = 0; i < n; i++) { const a = p.face + (n > 1 ? (i / (n - 1) - 0.5) * 2 * m.arc : g.rng.range(-0.025, 0.025)); g.shoot(big ? "bigshot" : "shot", p, a, big ? 30 : 23, { dmg: m.dmg * toolDmg(p) * boost(p), life: m.range / (big ? 30 : 23), pierce: big ? 9 : mod(p, "barb") ? 2 : 0, r: big ? 0.35 : 0.2, heat: kindled ? 1 : 0 }); } g.ev("shot", p.x + fx * 0.8, p.z + fz * 0.8, { a: p.face, p: big ? 2 : 1 }); return; }
   const ox = p.x + fx * (m.off ?? 0), oz = p.z + fz * (m.off ?? 0);
-  if (!p.hits.includes(-2)) { p.hits.push(-2); if (m.shape === "circ") { g.ev("slam", ox, oz, { p: R, s: m.sfx }); if (m.heat) { g.heat.add(ox, oz, R, m.heat); g.heat.ignite(ox, oz, R * 0.5, 0.25 * (mod(p, "tar") ? 2 : 1)); } } else if (m.heat) g.heat.add(p.x + fx * 1.6, p.z + fz * 1.6, 1.4, m.heat); if (m.ice && g.heat.breakIce(ox, oz, R * 0.7, m.ice)) g.ev("icebreak", ox, oz, { p: R * 0.7 }); g.story.onStrike(ox + fx * 0.8, oz + fz * 0.8, R, p); }
+  if (!p.hits.includes(-2)) { p.hits.push(-2); if (m.shape === "circ") { g.ev("slam", ox, oz, { p: R, s: m.sfx, id: p.id }); if (m.heat) { g.heat.add(ox, oz, R, m.heat); g.heat.ignite(ox, oz, R * 0.5, 0.25 * (mod(p, "tar") ? 2 : 1)); } } else if (m.heat) g.heat.add(p.x + fx * 1.6, p.z + fz * 1.6, 1.4, m.heat); if (m.ice && g.heat.breakIce(ox, oz, R * 0.7, m.ice)) g.ev("icebreak", ox, oz, { p: R * 0.7 }); g.story.onStrike(ox + fx * 0.8, oz + fz * 0.8, R, p); }
   for (const q of g.map.near(p.x + fx * 1.4, p.z + fz * 1.4)) if ((q.t === "pine" || q.t === "birch" || q.t === "deadtree" || q.t === "apple") && dist(q.x, q.z, p.x + fx * 1.2, p.z + fz * 1.2) < 1.2) g.shake(q.x, q.z);
   for (const e of g.near(ox, oz, R + 0.4, (a) => g.hostile(p, a))) {
     if (p.hits.includes(e.id)) continue; const dx = e.x - ox, dz = e.z - oz, d = hyp(dx, dz) || 0.01; let ok: boolean;
@@ -128,7 +128,7 @@ const moveOf = (T: (typeof TOOLS)[string], n: string): Move | null => (n[0] === 
 function friend(g: Game, p: Actor): Actor | null { let b: Actor | null = null, bd = 1.7; for (const q of g.players) { if (q === p || q.pl!.away || (g.duel?.on)) continue; const d = dist(q.x, q.z, p.x, p.z) - (q.act === "down" ? 0.6 : 0); if (d < bd && (q.act === "down" || q.hp < q.max - 1 || p.hp < p.max - 1)) { bd = d; b = q; } } return b; }
 export function heal(g: Game, p: Actor, n: number) { p.hp = Math.min(p.max, p.hp + n); p.chill = 0; g.ev("heal", p.x, p.z, { id: p.id, p: n }); }
 export function revive(g: Game, p: Actor, f: number) { p.hp = Math.max(1, p.max * f); g.setAct(p, "idle"); p.inv = 1.6; p.frozen = 0; p.chill = 0; p.pl!.downT = 0; g.ev("revive", p.x, p.z, { id: p.id }); }
-function drain(g: Game, p: Actor, n: number, s: string) { p.hp -= n; if (p.hp <= 0) goDown(g, p); void s; }
+function drain(g: Game, p: Actor, n: number, s: string) { if (g.client) return; p.hp -= n; if (p.hp <= 0) goDown(g, p); void s; }
 function goDown(g: Game, p: Actor) { p.hp = 0; g.setAct(p, "down", 99); p.vx = p.vz = 0; p.pl!.grabbed = 0; p.pl!.downT = 0; p.pl!.hugT = 0; p.pl!.downs++; p.pl!.charge = 0; p.burn = 0; if (p.pl!.carryEgg) g.story.dropEgg(p); g.ev("down", p.x, p.z, { id: p.id }); }
 function down(g: Game, p: Actor, dt: number) { p.pl!.downT += dt; p.vx = p.vz = 0; g.drift(p, dt); p.pl!.hugT = Math.max(0, p.pl!.hugT - dt * 0.15); if (g.heat.at(p.x, p.z) > 0.12 && p.pl!.downT > 5 && g.livePlayers().length) revive(g, p, 0.35); }
 
@@ -147,7 +147,7 @@ function startWorking(g: Game, p: Actor, i: 0 | 1) {
   const pl = p.pl!, id = pl.w[i], W = WORKINGS[id]; if (!W) return; const cost = Math.max(1, W.cost - (mod(p, "oldtrade") ? 1 : 0)); if (pl.cd[i]! > 0 || pl.coals < cost) { g.ev("empty", p.x, p.z, { id: p.id, s: pl.cd[i]! > 0 ? "cd" : "coal" }); return; }
   pl.coals -= cost; pl.cd[i] = W.cd; p.face = aimFor(g, p, 6); g.setAct(p, "cast", W.dur, id); pl.combatT = Math.min(pl.combatT, 1); g.ev("cast", p.x, p.z, { id: p.id, s: id }); if (id === "flashover") p.inv = 0.22;
 }
-function working(g: Game, p: Actor, id: string) {
+function working(g: Game, p: Actor, id: string) { if (g.client) return;
   const pl = p.pl!, fx = Math.sin(p.face), fz = Math.cos(p.face), b = boost(p), foe = (a: Actor) => g.hostile(p, a);
   switch (id) {
     case "bellows": { g.ev("bellows", p.x, p.z, { a: p.face }); for (const e of g.near(p.x, p.z, 6, foe)) { const dx = e.x - p.x, dz = e.z - p.z, d = hyp(dx, dz) || 1; if (Math.abs(angDiff(p.face, angOf(dx, dz))) > 0.75) continue; const hot = e.burn > 0; g.hurt(e, { dmg: (hot ? 15 : 7) * b, poise: 24, kb: 17 * (1.15 - d / 9), dx: dx / d, dz: dz / d, by: p, el: hot ? "fire" : "blunt", burn: hot ? 3.5 : 0 }); if (!e.boss) e.stop = 0.04; }
@@ -166,7 +166,7 @@ function working(g: Game, p: Actor, id: string) {
 export function playerHurt(g: Game, p: Actor, h: Hurt): number {
   const pl = p.pl!, by = h.by ?? null; if (p.act === "down" || pl.away || pl.busy || g.client) return -1;
   if (p.inv > 0 && !h.soft) { if (pl.perfect > 0 && p.act === "dash") { pl.perfect = 0; g.ev("slip", p.x, p.z, { id: p.id }); heal2(p, 4); pl.stir += 0.5; if (mod(p, "secondwind")) { pl.dashes = Math.min(pl.maxDash, pl.dashes + 1); pl.buffs.quick = 2.5; } if (g.players.length === 1) { g.slow = 0.35; g.slowT = 0.16; } } return -1; }
-  if (by && !by.pl && by.lvl > 2) h = { ...h, dmg: h.dmg * (1 + 0.035 * (by.lvl - 2)) }; pl.combatT = 0; const face = h.dx || h.dz ? Math.abs(angDiff(p.face, angOf(-h.dx, -h.dz))) : 0; const guard = p.act === "guard" && face < 1.45 && !h.soft;
+  pl.combatT = 0; const face = h.dx || h.dz ? Math.abs(angDiff(p.face, angOf(-h.dx, -h.dz))) : 0; const guard = p.act === "guard" && face < 1.45 && !h.soft;
   if (guard) {
     const win = 0.17 + (pl.hero === "maren" ? 0.06 : 0) + (pl.ease < 1 ? 0.05 : 0); if (g.time - pl.guardAt < win) {
       g.ev("deflect", p.x + Math.sin(p.face) * 0.6, p.z + Math.cos(p.face) * 0.6, { a: p.face, id: p.id }); p.stop = 0.07; p.inv = 0.25; pl.guardAt = g.time - 0.02; const n = mod(p, "bell") ? 2 : 1; pl.coals = Math.min(pl.maxCoals, pl.coals + n);

@@ -19,7 +19,7 @@ export const PRIZE: Record<Prize, string> = { iron: "bog iron", scrip: "scrip", 
 interface Room { x: number; z: number; r: number; kind: "start" | "hall" | "lake" | "last" | "side" | "camp" }
 export interface Box { x: number; z: number; r: number; open: boolean; prize: Prize; n: number }
 export interface Plug { x: number; z: number; r: number; hp: number; gone: number; p: Prop }
-export interface Floor { map: GameMap; rooms: Room[]; boxes: Box[]; plugs: Plug[]; doors: { x: number; z: number; prize: Prize }[]; lamps: { x: number; z: number; y: number; r: number; c: [number, number, number] }[]; name: string; camp: boolean; keeper: boolean }
+export interface Floor { map: GameMap; rooms: Room[]; boxes: Box[]; plugs: Plug[]; doors: { x: number; z: number; prize: Prize }[]; lamps: { x: number; z: number; y: number; r: number; c: [number, number, number] }[]; name: string; seed: number; camp: boolean; keeper: boolean }
 
 const NAMES = ["The Adit", "Long Gallery", "The Drip", "The Choirloft", "Lamp's End", "Grandmother's Stair", "The Cold Room", "Two Brothers", "The Listening Face", "Bread and Salt", "The Wet Mile", "No. 9", "The Quiet", "Where They Stopped", "Old Shift", "The Lung"];
 const NOTES = ["Chalked on the wall: all accounted for.", "Someone has left one glove.", "The draught comes from below, and it is regular.", "A tally of days. It stops in the middle of one.", "The ice here has boots in it.", "Somebody has carved a very good dog.", "Lids up. Mind the third step.", "The timbers are Guild cut. The scratches are not."];
@@ -50,7 +50,7 @@ export function digFloor(depth: number, seed: number, players: number): Floor {
   for (let xi = 0; xi < n; xi++) for (let zi = 1; zi < n; zi++) { const i = zi * n + xi; if (D[i]! > 0) { const cap = Math.max(0.7, m.hgt[i - n]!) + 0.5 / HRES; if (m.hgt[i]! > cap) m.hgt[i] = cap; } }
   m.finish(); for (let i = 0; i < n * n; i++) if (D[i]! > 0.35) m.block[i] = 1;
   const st = rooms[0]!, last = rooms.filter((r) => r.kind === "last" || r.kind === "camp").pop()!; m.start = { x: st.x, z: st.z + 0.8 }; m.pois.push({ id: "up", name: "Up", x: st.x - 1.8, z: st.z - st.r * 0.72, r: 2 });
-  const F: Floor = { map: m, rooms, boxes: [], plugs: [], doors: [], lamps: [], name: NAMES[(depth * 7 + 4) % NAMES.length]!, camp, keeper };
+  const F: Floor = { map: m, rooms, boxes: [], plugs: [], doors: [], lamps: [], name: NAMES[(depth * 7 + 4) % NAMES.length]!, seed, camp, keeper };
   // Two ways down, in the far wall.
   const bag = R.shuffle<Prize>(["iron", "scrip", "temper", "fit", "coal", "iron"]); const two = R.chance(0.8) || camp; for (let i = 0; i < (two ? 2 : 1); i++) { const a = two ? (i ? 0.62 : -0.62) : 0; let q = last.r; const X = (t: number) => last.x + Math.sin(a) * t * 1.12, Z = (t: number) => last.z - Math.cos(a) * t; while (q > 2 && !m.walkable(X(q), Z(q), 0.9)) q -= 0.25; F.doors.push({ x: X(q), z: Z(q), prize: bag.find((b) => !F.doors.some((e) => e.prize === b))! }); m.pois.push({ id: "exit", name: "Down", x: X(q), z: Z(q), r: 2 }); }
   for (const s of sides) { const p = m.add({ t: "iceplug", x: s.px, z: s.pz, r: Math.atan2(s.room.x - s.px, s.room.z - s.pz), cr: 1.5, id: "plug" }); F.plugs.push({ x: s.px, z: s.pz, r: 1.5, hp: 5, gone: 0, p }); F.boxes.push({ x: s.room.x, z: s.room.z, r: R.range(-0.5, 0.5), open: false, prize: R.pick(["iron", "scrip", "fit", "coal"] as Prize[]), n: 1 + (depth >> 2) }); }
@@ -91,6 +91,12 @@ export class Hollow {
   }
   private unplug(q: Plug, how: string) { q.gone = 1; this.g.map.removeCollider(q.p); this.g.ev(how === "melt" ? "plugmelt" : "shatter", q.x, q.z, { p: 1, a: 0, s: "ice" }); this.g.ev("unplug", q.x, q.z, { q: this.g.map.props.indexOf(q.p) }); }
   strike(x: number, z: number, r: number) { for (const q of this.floor?.plugs ?? []) if (!q.gone && dist(x, z, q.x, q.z) < q.r + r * 0.5 + 0.4) { q.hp -= 1; this.g.ev("clang", q.x, q.z, { a: 0 }); if (q.hp <= 0) this.unplug(q, "break"); } }
+  /** A guest's copy of wherever the host is. */
+  mirror(h: { d: number; s: number; done: boolean; o: number[]; g: number[] } | null) {
+    const g = this.g; if (!h) { if (this.floor && this.vale) { this.floor = null; g.useMap(this.vale.map, this.vale.heat); this.vale = null; g.ev("map", 0, 0); } this.depth = 0; return; }
+    if (!this.floor || this.floor.seed !== h.s) { this.vale ??= { map: g.map, heat: g.heat }; this.floor = digFloor(h.d, h.s, 1); this.depth = h.d; g.useMap(this.floor.map); g.heat.cold = 0.5; g.heat.reset(); g.ev("map", 0, 0); }
+    this.done = h.done; h.o.forEach((v, i) => (this.floor!.boxes[i]!.open = !!v)); h.g.forEach((v, i) => { const q = this.floor!.plugs[i]!; if (v && !q.gone) this.unplug(q, "break"); });
+  }
   /** What the old crews left behind. */
   private pay(p: Prize, x: number, z: number, big: boolean, n = 1) {
     const g = this.g, st = g.story, D = this.depth; if (p === "iron") for (let i = 0; i < (big ? 2 : 1) + (D >> 2) * n; i++) g.drop("bogiron", x, z); else if (p === "scrip") g.drop("scrip", x, z, (big ? 5 : 3) + D); else if (p === "coal") { g.drop("meat", x, z, 2); g.flags.seeds = (g.flags.seeds ?? 0) + 2; st.toast("Seed in a sealed tin. It might still take."); } else if (p === "fit") { const own = new Set(g.players[0]!.pl!.fits.concat(g.players[0]!.pl!.fitBag)), L = Object.keys(FITS).filter((f) => !own.has(f)); if (L.length) st.giveFit(g.rng.pick(L), x, z); else g.drop("scrip", x, z, 8); } else { for (const q of g.players) if (!q.pl!.pick) st.offer(q); if (!g.players.some((q) => q.pl!.pick)) g.drop("bogiron", x, z, 3); }

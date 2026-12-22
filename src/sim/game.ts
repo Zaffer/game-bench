@@ -13,7 +13,7 @@ export interface Hurt { dmg: number; poise?: number; kb?: number; dx: number; dz
 export class Game {
   map!: GameMap; heat!: Heat; rng: Rng; actors: Actor[] = []; projs: Proj[] = []; zones: Zone[] = []; items: Item[] = []; squads: Squad[] = []; events: Ev[] = [];
   players: Actor[] = []; time = 0; clock = 15.6; dayLen = 900; nextId = 1; slow = 1; slowT = 0; paused = false; storm = 0; duel: { t: number; a: number; b: number; score: [number, number]; on: boolean } | null = null;
-  flags: Flags = {}; story: Story; wipeT = 0; byId = new Map<number, Actor>(); levelBias = 0; hard = 1; noSpawn = false; client = false; mapId = "vale"; private grid = new Map<number, Actor[]>();
+  flags: Flags = {}; story: Story; wipeT = 0; byId = new Map<number, Actor>(); levelBias = 0; hard = 1; noSpawn = false; client = false; me = 0; private late: { v: Actor; h: Hurt; t: number }[] = []; mapId = "vale"; private grid = new Map<number, Actor[]>();
   constructor(map: GameMap, seed = 1) { this.rng = new Rng(seed); this.useMap(map); this.story = new Story(this); }
   useMap(map: GameMap, heat?: Heat) { this.map = map; this.mapId = map.id; this.heat = heat ?? new Heat(map); this.projs = []; this.zones = []; this.items = []; this.squads = []; this.actors = this.players.slice(); this.byId = new Map(this.actors.map((a) => [a.id, a])); }
 
@@ -48,10 +48,10 @@ export class Game {
   step(dt: number) {
     if (this.paused) return; if (this.slowT > 0) { this.slowT -= dt; dt *= this.slow; } this.time += dt; if (!this.flags.stopclock) this.clock = (this.clock + (dt * 24) / this.dayLen) % 24;
     this.regrid(); this.heat.step(dt, this.players.length ? this.players : [this.map.start]);
-    for (const p of this.players) stepPlayer(this, p, dt);
+    for (const p of this.players) if (!this.client || p.id === this.me) stepPlayer(this, p, dt); for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]!; if ((q.t -= dt) <= 0) { this.late.splice(i, 1); if (!q.v.gone) playerHurt(this, q.v, q.h); } }
     if (!this.client) stepSquads(this, dt);
     for (const a of this.actors) { if (a.pl) continue; if (this.client) continue; this.stepActor(a, dt); }
-    this.separate(); this.stepProjs(dt); this.stepZones(dt); this.stepItems(dt); this.story.step(dt);
+    if (!this.client) this.separate(); this.stepProjs(dt); this.stepZones(dt); this.stepItems(dt); this.story.step(dt);
     for (let i = this.actors.length - 1; i >= 0; i--) { const a = this.actors[i]!; if (a.gone) { this.actors.splice(i, 1); this.byId.delete(a.id); } }
     if (!this.client) this.wipe(dt);
   }
@@ -101,7 +101,7 @@ export class Game {
 
   /** All harm goes through here. Returns the damage dealt. */
   hurt(v: Actor, h: Hurt): number {
-    if (v.dead || v.gone || v.team === Team.Folk) return 0; if (v.pl) return playerHurt(this, v, h); if (v.inv > 0 && !h.soft) return 0; if (v.kind === "dog") { if (!h.soft && v.act !== "lick") { v.kx += h.dx * 4; v.kz += h.dz * 4; v.flash = 1; } return 0; }
+    if (v.dead || v.gone || v.team === Team.Folk) return 0; if (this.client) { if (v.pl || h.by?.id !== this.me) return 0; v.flash = 1; return h.dmg; } if (v.pl) { if (v.pl.remote && !h.soft) { this.late.push({ v, h, t: v.pl.lag ?? 0.15 }); return 0; } return playerHurt(this, v, h); } if (v.inv > 0 && !h.soft) return 0; if (v.kind === "dog") { if (!h.soft && v.act !== "lick") { v.kx += h.dx * 4; v.kz += h.dz * 4; v.flash = 1; } return 0; }
     if (v.kind === "mseg") { const m = this.get(+v.carry!); if (!m || m.dead || m.inv > 0) return 0; return this.hurt(m, { ...h, dmg: h.dmg * 0.75, poise: (h.poise ?? h.dmg) * 0.8 }); }
     const k = this.kind(v), by = h.by ?? null, P = by?.pl ? by : by?.owner ? this.get(by.owner) : null; let d = h.dmg, poise = h.poise ?? d; if (P?.pl) v.lastBy = P.id;
     // Shields face you; go round, burn it, or hit hard.
@@ -136,11 +136,11 @@ export class Game {
     for (const [id, p] of k.drop) if (this.rng.chance(p)) { if (FITS[id]) this.story.giveFit(id, v.x, v.z); else if (id === "wolfskin") this.story.giveCoat(id); else this.drop(id, v.x, v.z, 1); }
     if (v.team === Team.Cold && !v.boss && this.rng.chance(0.22)) this.drop("ember", v.x, v.z, 1);
   }
-  drop(kind: string, x: number, z: number, n = 1, sub?: string): Item { const a = this.rng.range(0, 6.28); const it: Item = { id: this.nextId++, kind, x, z, y: 0.6, vy: 4, vx: Math.sin(a) * 1.8, vz: Math.cos(a) * 1.8, t: 0, n, sub }; this.items.push(it); return it; }
+  drop(kind: string, x: number, z: number, n = 1, sub?: string): Item { const a = this.rng.range(0, 6.28); const it: Item = { id: this.nextId++, kind, x, z, y: 0.6, vy: 4, vx: Math.sin(a) * 1.8, vz: Math.cos(a) * 1.8, t: 0, n, sub }; if (!this.client) this.items.push(it); return it; }
 
   /** Resolve a creature's or boss's attack volume. */
   enemyHit(a: Actor, e: EAtk, mult = 1): number {
-    const s = a.boss ? 1 : a.scale, fx = Math.sin(a.face), fz = Math.cos(a.face); let n = 0; const ox = a.x + fx * (e.off ?? 0) * s, oz = a.z + fz * (e.off ?? 0) * s, R = e.range * s, dmg = e.dmg * mult * (1 + 0.035 * a.lvl);
+    const s = a.boss ? 1 : a.scale, fx = Math.sin(a.face), fz = Math.cos(a.face); let n = 0; const ox = a.x + fx * (e.off ?? 0) * s, oz = a.z + fz * (e.off ?? 0) * s, R = e.range * s, dmg = e.dmg * mult * (1 + 0.045 * a.lvl);
     for (const v of this.near(ox, oz, R + 0.3, (q) => this.hostile(a, q))) {
       if (a.hits.includes(v.id)) continue; const dx = v.x - ox, dz = v.z - oz, d = hyp(dx, dz) || 0.01; let ok = false;
       if (e.shape === "circ") ok = d < R + v.r * 0.6; else if (e.shape === "line") { const q = segDist(v.x, v.z, a.x, a.z, a.x + fx * R, a.z + fz * R); ok = q.d < (e.w ?? 0.5) * s + v.r * 0.7; } else ok = d < R + v.r * 0.7 && (Math.abs(angDiff(a.face, angOf(dx, dz))) < (e.arc ?? 1) || d < a.r + v.r);
@@ -151,10 +151,10 @@ export class Game {
     }
     return n;
   }
-  shoot(kind: string, a: Actor, ang: number, sp: number, o: Partial<Proj> = {}): Proj { const p: Proj = { id: this.nextId++, kind, x: a.x + Math.sin(ang) * (a.r + 0.35), z: a.z + Math.cos(ang) * (a.r + 0.35), y: 0.85, vx: Math.sin(ang) * sp, vz: Math.cos(ang) * sp, vy: 0, team: a.team, owner: a.id, t: 0, life: 2, dmg: 8, r: 0.18, hits: [], heat: 0, ...o }; this.projs.push(p); return p; }
+  shoot(kind: string, a: Actor, ang: number, sp: number, o: Partial<Proj> = {}): Proj { const p: Proj = { id: this.nextId++, kind, x: a.x + Math.sin(ang) * (a.r + 0.35), z: a.z + Math.cos(ang) * (a.r + 0.35), y: 0.85, vx: Math.sin(ang) * sp, vz: Math.cos(ang) * sp, vy: 0, team: a.team, owner: a.id, t: 0, life: 2, dmg: 8, r: 0.18, hits: [], heat: 0, ...o }; if (!this.client) this.projs.push(p); return p; }
   /** Ballistic throw that lands on a point after `T` seconds. */
-  lob(kind: string, a: Actor, tx: number, tz: number, T: number, o: Partial<Proj> = {}): Proj { const dx = tx - a.x, dz = tz - a.z, g = 22, dy = 0; const p: Proj = { id: this.nextId++, kind, x: a.x, z: a.z, y: 1.3, vx: dx / T, vz: dz / T, vy: (dy - 1.3 + 0.5 * g * T * T) / T, team: a.team, owner: a.id, t: 0, life: 9, dmg: 12, r: 0.25, hits: [], heat: 0, ...o }; this.projs.push(p); return p; }
-  zone(kind: string, x: number, z: number, r: number, dur: number, owner: Actor | null, data = 0): Zone { const q: Zone = { id: this.nextId++, kind, x, z, r, t: 0, dur, owner: owner?.id ?? 0, team: owner?.team ?? Team.Wild, data }; this.zones.push(q); return q; }
+  lob(kind: string, a: Actor, tx: number, tz: number, T: number, o: Partial<Proj> = {}): Proj { const dx = tx - a.x, dz = tz - a.z, g = 22, dy = 0; const p: Proj = { id: this.nextId++, kind, x: a.x, z: a.z, y: 1.3, vx: dx / T, vz: dz / T, vy: (dy - 1.3 + 0.5 * g * T * T) / T, team: a.team, owner: a.id, t: 0, life: 9, dmg: 12, r: 0.25, hits: [], heat: 0, ...o }; if (!this.client) this.projs.push(p); return p; }
+  zone(kind: string, x: number, z: number, r: number, dur: number, owner: Actor | null, data = 0): Zone { const q: Zone = { id: this.nextId++, kind, x, z, r, t: 0, dur, owner: owner?.id ?? 0, team: owner?.team ?? Team.Wild, data }; if (!this.client) this.zones.push(q); return q; }
   explode(x: number, z: number, r: number, dmg: number, by: Actor | null, o: { fire?: boolean; kb?: number; all?: boolean } = {}) {
     this.ev("boom", x, z, { p: r }); if (o.fire !== false) { this.heat.add(x, z, r * 0.9, 0.9); this.heat.ignite(x, z, r * 0.55, 0.3); } if (this.heat.breakIce(x, z, r * 0.8, 0.9)) this.ev("icebreak", x, z, { p: r });
     for (const v of this.near(x, z, r)) { if (by && !o.all && !this.hostile(by, v)) continue; const d = Math.max(0.1, dist(v.x, v.z, x, z)), f = 1 - 0.45 * sat(d / r); this.hurt(v, { dmg: dmg * f, poise: dmg * 2, kb: o.kb ?? 11, dx: (v.x - x) / d, dz: (v.z - z) / d, by, el: "fire", burn: o.fire === false ? 0 : 2, heavy: true, stop: 0.08 }); }
