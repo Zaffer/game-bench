@@ -67,3 +67,17 @@ export class Account {
     if (T.dog) return `You're back! Suet's been by the door. He's got somebody up ${times(Math.floor(T.dog))} now and he wants to know if it's going to be a regular thing.`; if (T.big) return "You're back! I showed everybody the fish. The drawing of the fish. Mags said it was a boat."; if (T.lit) return `You're back! I can see ${num(Math.floor(T.lit))} fires from the wall. I counted them every night while you were asleep.`; return "";
   }
 }
+
+/** One thing worth coming back for, in Pip's hand. Read straight out of what was saved, with nobody playing yet. */
+export function dare(F: Record<string, number>, T: Tally, heroes: string[], pick: number): string {
+  const nm = (h: string) => HEROES.find((q) => q.id === h)?.name.split(" ")[h === "cob" ? 1 : 0] ?? "Somebody", o: string[] = [], [a, b] = heroes, v = (k: string) => Math.floor(T[k] ?? 0);
+  if (a && b) {
+    const x = v("arm." + a), y = v("arm." + b); if (x || y) o.push(x === y ? `Arm wrestling is ${num(x)} all. That can't be right. Somebody settle it.` : `${nm(x > y ? b : a)} is ${num(Math.abs(x - y))} behind at arm wrestling. The table is free.`);
+    const u = v(`up.${a}.${b}`), w = v(`up.${b}.${a}`); if (Math.abs(u - w) > 0) o.push(`${nm(u > w ? b : a)} owes ${nm(u > w ? a : b)} ${num(Math.abs(u - w))} getting-up${Math.abs(u - w) > 1 ? "s" : ""}. I am keeping count.`); if (!v(`coal.${a}.${b}`) && !v(`coal.${b}.${a}`)) o.push("You can throw a coal at your friend and they will CATCH it. With their hands. Try it.");
+    if (v("peek." + a) || v("peek." + b) || F.dealt) o.push("When one of you is playing cards the other one can look. I didn't say it. You didn't hear it from me.");
+  }
+  if (F.met_pip) { const n = FISH.filter((f) => !f.junk && F["f_" + f.id]).length, all = FISH.filter((f) => !f.junk).length; if (!F.line) o.push("There's a stool by the mill pond, and a line, and nobody on it."); else if (n < all) o.push(`${cap(num(n))} fish drawn. ${cap(num(all - n))} to go. Some of them only come out when it's dark.`); else if (T.big) o.push(`The biggest fish is ${(v("big") / 1000).toFixed(1)} kilos. I have left room on the wall for a bigger one.`); }
+  if (F.ended) { if (F.dancebest && F.dancebest < 42) o.push(`${F.dancebest} people danced. There are forty-two of us. I counted who didn't.`); if (F.nights) o.push(`You've stood ${num(F.nights)} Long Night${F.nights > 1 ? "s" : ""}. Mags has a bet on about the next one. I'm not allowed to say which way.`); if (F.deepest) o.push(`The Hollow goes further down than ${num(F.deepest)}. You can hear it.`); else o.push("There's a cave behind the North Watch and it BREATHES."); }
+  else { if (F.met_marrow && !F.tam_done) o.push("Bettany still sets a place for Tam Orrin. It's the one with the good spoon."); if (F.met_marrow && !F.dagny_done) o.push("Nobody has asked Dagny Clinker yet. People say that's because of her hammer."); if (F.met_marrow && !F.vesper_told) o.push("There's a bell under the marsh and somebody still rings it. Go and see who."); if (F.egg_out) o.push("You left it out there. In the SNOW. Hurry up."); if (F.know_egg && !F.egg_out) o.push("You know what's in the hearth now. So do I. I was behind the door."); }
+  if (!o.length) return ""; return `“${o[Math.abs(pick) % o.length]}” <i>Pip</i>`;
+}

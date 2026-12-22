@@ -2,6 +2,7 @@ import { Renderer } from "./render/renderer";
 import { View } from "./render/view";
 import { buildVale } from "./sim/map";
 import { Game } from "./sim/game";
+import { dare } from "./sim/account";
 import { Actor, B, Cmd, Ev, noCmd } from "./sim/types";
 import { HEROES } from "./sim/data";
 import { clamp, dist, hyp } from "./core/math";
@@ -39,6 +40,8 @@ export class App {
   seatDev(i: number): Dev | undefined { if (this.seats.length > 1) return this.input.dev(this.seats[i]!.dev); if (!this.gone.has(this.input.last.id)) return this.input.last; const own = this.input.dev(this.seats[0]?.dev ?? ""); if (!own) this.gone.clear(); return own ?? this.input.last; }
   /** Who was carrying it, and how far they had got. */
   savedSong(): number { const F = store.get<Save>("save")?.flags as Record<string, number> | undefined; return F?.end_home ? F.song ?? 0 : 0; }
+  /** Something Pip would like to see tried. */
+  savedDare(): string { const s = store.get<Save>("save") as any; if (!s) return ""; try { return dare(s.flags ?? {}, s.acct ?? {}, (Object.values(s.players ?? {}) as any[]).map((p) => p.hero ?? p.h ?? p[0]), Math.floor((s.time ?? 0) / 97)); } catch { return ""; } }
   savedLine(): string { const s = store.get<Save>("save"); if (!s) return ""; try { const F = s.flags as Record<string, number>, L = Object.values(s.players as any) as any[], N = L.map((p) => { const h = p.hero ?? p.h ?? p[0]; return p.name ?? HEROES.find((q) => q.id === h)?.name.split(" ")[h === "cob" ? 1 : 0]; }).filter(Boolean), m = Math.round((s.time ?? 0) / 60), n = Array.isArray(s.lit) ? s.lit.filter((h: string) => h !== "great").length : 0, w = F.wn ?? 0, k = F.winters ?? 0, fires = `${n || "no"} ${n === 1 ? "hearth" : "hearths"} lit`; return `${N.length > 1 ? N.slice(0, -1).join(", ") + " and " + N[N.length - 1] : N[0] ?? "Somebody"}. ${w ? `The ${nth(w)} winter, ${fires}` : F.ended ? (k ? `Summer, ${k} more ${k > 1 ? "winters" : "winter"} behind you` : "The first summer in eleven years") : `The eleventh winter, ${fires}`}. ${m < 90 ? m + " minutes" : Math.floor(m / 60) + " h " + (m % 60) + " min"} on the road.`; } catch { return ""; } }
   hasSave() { return !!store.get<Save>("save"); }
   saveSettings() { store.set("settings", this.set); }
