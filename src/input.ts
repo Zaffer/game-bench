@@ -14,7 +14,7 @@ const PADN: Record<string, string[]> = { xbox: ["A", "B", "X", "Y", "LB", "RB", 
 const DZ = 0.2;
 
 export class Input {
-  keys = new Set<string>(); latched = new Set<string>(); mx = 0; my = 0; mouseT = -9; map: Record<string, string>; devs: Dev[] = [{ id: "kb", kind: "kb", style: "kb" }]; private padPrev = new Map<number, number>(); private navQ: { dev: string; n: Nav }[] = []; private rep = new Map<string, { n: Nav; t: number }>(); last: Dev = this.devs[0]!; onDev?: (d: Dev, fresh: boolean) => void; capture: ((code: string) => void) | null = null; touch = { on: false, lx: 0, ly: 0, sx: 0, sy: 0, id: -1, b: 0, latch: 0, aim: null as null | { x: number; z: number } }; rumble = 1; agent: Cmd | null = null; swallow = 0; uiMouse = false;
+  keys = new Set<string>(); latched = new Set<string>(); mx = 0; my = 0; mouseT = -9; map: Record<string, string>; devs: Dev[] = [{ id: "kb", kind: "kb", style: "kb" }]; private padPrev = new Map<number, number>(); private navQ: { dev: string; n: Nav }[] = []; private rep = new Map<string, { n: Nav; t: number }>(); last: Dev = this.devs[0]!; onDev?: (d: Dev, fresh: boolean) => void; capture: ((code: string) => void) | null = null; touch = { on: false, lx: 0, ly: 0, sx: 0, sy: 0, id: -1, b: 0, latch: 0, aim: null as null | { x: number; z: number } }; rumble = 1; swallow = 0; uiMouse = false;
   constructor(map?: Record<string, string>) {
     this.map = { ...KEYS, ...map }; const P = { passive: false } as const;
     window.addEventListener("keydown", (e) => { if ((e.target as HTMLElement)?.tagName === "INPUT") { if (e.code !== "Escape" && e.code !== "Enter") return; } if (this.capture) { e.preventDefault(); const c = this.capture; this.capture = null; c(e.code); return; } if (e.code === "Tab" || e.code === "Space" || e.code.startsWith("Arrow") || e.code === "AltLeft") e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); this.latched.add(e.code); this.use(this.devs[0]!); this.keyNav(e.code); }, P); window.addEventListener("keyup", (e) => this.keys.delete(e.code)); window.addEventListener("blur", () => { this.keys.clear(); this.touch.b = 0; });
@@ -39,7 +39,7 @@ export class Input {
   }
   /** What this device is asking its bearer to do. `at` maps the mouse to a ground offset from the player. */
   read(d: Dev, at: () => { x: number; z: number }): Cmd {
-    const c = noCmd(); if (this.agent && d.kind === "agent") return this.agent; if (d.kind === "pad") {
+    const c = noCmd(); if (d.kind === "pad") {
       const g = navigator.getGamepads?.()[d.pad!]; if (!g) return c; const dz = (x: number, y: number): [number, number] => { const l = hyp(x, y); if (l < DZ) return [0, 0]; const k = Math.min(1, (l - DZ) / (0.92 - DZ)) / l; return [x * k, y * k]; }; [c.mx, c.mz] = dz(g.axes[0] ?? 0, g.axes[1] ?? 0); const [ax, ay] = dz(g.axes[2] ?? 0, g.axes[3] ?? 0), al = hyp(ax, ay); if (al > 0.25) { c.aim = true; c.ax = ax / al; c.az = ay / al; c.ad = 1.5 + al * 7.5; } const P = (i: number) => { const b = g.buttons[i]; return !!b && (b.pressed || b.value > 0.35); }; for (const k in B) { if (PADMAP[k] !== undefined && P(PADMAP[k]!)) c.b |= B[k as Btn]; } return c;
     }
     if (d.kind === "touch") { const T = this.touch; c.mx = T.lx; c.mz = T.ly; c.auto = true; c.b = T.b | T.latch; T.latch = 0; if (T.aim) { c.aim = true; c.ax = T.aim.x; c.az = T.aim.z; c.auto = false; const l = hyp(T.aim.x, T.aim.z) || 1; c.ax /= l; c.az /= l; c.ad = 1.5 + Math.min(1, l) * 8; } return c; }

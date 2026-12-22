@@ -1,0 +1,11 @@
+{
+  "id": "./", "name": "Coalbearers", "short_name": "Coalbearers",
+  "description": "Eleven winters, one stolen fire, and the two of you carrying it hearth to hearth.",
+  "start_url": "./index.html", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "landscape",
+  "background_color": "#0b0911", "theme_color": "#0b0911", "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

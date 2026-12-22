@@ -1,0 +1,60 @@
+# Playing Coalbearers as an agent
+
+Coalbearers is a real-time action RPG. You carry live coals through a frozen vale, light hearths, and find out who stole the summer. You can play it two ways. Both use the same buttons a person has.
+
+## 1. With a keyboard and mouse
+
+Take screenshots, send keys. WASD walks, the mouse aims, left button strikes, right button is a heavy blow, Space dashes, Shift raises the lid (a guard), Q throws a coal, 1 and 2 are workings, hold R to warm yourself, E uses, talks and lights. Tab opens the map, Esc the menu. In menus: arrows or WASD, Enter to choose, Esc to go back. Menu text is ordinary DOM text.
+
+## 2. With `window.coalbearers`
+
+Run these in the page (Playwright `page.evaluate`, a console, a browser tool). Everything returns plain JSON.
+
+```js
+await coalbearers.start({ hero: 'maren' })   // maren, odd, ines or cob. { resume: true } carries on a save
+coalbearers.pace('turns')                    // the world waits between your actions. 'live' never waits
+coalbearers.look()                           // what is on the screen right now
+await coalbearers.walk(dx, dz)               // on foot, up to 20 m, round obstacles. Stops if you are hit
+await coalbearers.act({ ... })               // hold or press buttons for a while, then look()
+await coalbearers.next()                     // next line of talk, or close a page
+await coalbearers.choose(i)                  // pick option i of look().menu.options
+coalbearers.map()                            // the map page: hearths, leads, you
+coalbearers.track(id)                        // follow a lead from map().leads
+await coalbearers.open('pack')               // map, pack, journal or pause
+coalbearers.status()                         // { storyComplete, ending, minutesPlayed, hearthsLit }
+```
+
+Distances are metres from you. `dx` is right on the screen, `dz` is **down** the screen. The camera never turns.
+
+`act` takes: `move: [x, z]`, `aim: [x, z]` or `aimAt: foeId`, `ms` (game time, 20 to 6000), `stopOnHit`, and buttons as `tap` (pressed once), `hold` (for the whole time) or `mash` (over and over). Button names: `strike heavy dash guard coal w1 w2 stoke use lean dog`.
+
+```js
+await coalbearers.act({ mash: ['strike'], aimAt: 41, ms: 700 })               // a three-blow combo
+await coalbearers.act({ tap: ['dash'], move: [-1, 0], ms: 250 })              // dash left
+await coalbearers.act({ hold: ['stoke'], ms: 1100 })                          // burn a coal to warm up
+await coalbearers.act({ tap: ['use'], ms: 200 })                              // whatever look().prompt says
+```
+
+## When the story is over
+
+`coalbearers.status().storyComplete` becomes `true` when the main story ends, by either ending. The page also:
+- fires a `coalbearers:complete` event on `window`, and logs `[coalbearers] main story complete: home` (or `kill`),
+- sets `data-story="complete"` on `<html>`,
+- resolves `await coalbearers.whenComplete()`.
+
+You can keep playing afterwards. The story takes most people under an hour.
+
+## How not to freeze
+
+- **Warmth is health and coals are everything else.** Coals are ammunition, medicine and light. Striking wakes them back up, so fight to refill.
+- Watch `foes[].state`. When it says `about to strike`, `landsInMs` is how long you have. Dash **through** the blow, or tap `guard` in the last 150 ms to turn it back. `cannotBeBlocked` means dash.
+- Three light blows end in a big one. When a foe is `cracked open` or `frozen`, a `heavy` blow shatters it.
+- Cold things hunt by heat. A thrown coal burns them, or baits them away. Some of the frozen dead only want to be warm: throw one a coal, wait, and it lies down in peace.
+- Light every hearth you pass (stand by it, `use`, costs one coal). It heals you, saves the game, and lets you choose a permanent change.
+- Follow `look().lead`. If it is off screen it gives a `direction`; walk that way in steps of 10 to 20 m.
+- After the great fire in Hob you will have three people to find, in any order. Then a choice. Read what people say: there is more than one way to finish most fights.
+- If a winter is too bitter, a person would open Settings and make it gentler. So can you.
+
+## Fair play
+
+The interface shows what a player can see and does what a player can do. Please do not edit saves or reach into the page's internals. Winning that way is not winning, and the story is better if you hear it.

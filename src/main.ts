@@ -2,7 +2,7 @@ import { Renderer } from "./render/renderer";
 import { View } from "./render/view";
 import { buildVale } from "./sim/map";
 import { Game } from "./sim/game";
-import { Actor, Ev, noCmd } from "./sim/types";
+import { Actor, Cmd, Ev, noCmd } from "./sim/types";
 import { HEROES } from "./sim/data";
 import { clamp, dist, hyp } from "./core/math";
 import { Dev, Input } from "./input";
@@ -23,9 +23,9 @@ type Save = ReturnType<Game["story"]["save"]>;
 export interface Seat { dev: string; p: Actor }
 
 export class App {
-  set: Settings = { ...DEF, ...store.get<Settings>("settings") }; input = new Input(this.set.keys); view: View; busts: Busts; ui: UI; audio = new Audio(); net: Net; game: Game | null = null; state: "title" | "play" = "title"; seats: Seat[] = []; roster: Save["players"] = []; private last = performance.now(); private held = new Map<string, number>(); private idle: Game; private saveT = 0; perf = { ms: 0, n: 0, worst: 0, fps: 60 }; private titleT = 0; speed = 1; agentPause = false; busyT = 0; onFrame: ((dt: number, evs: Ev[]) => void)[] = [];
+  set: Settings = { ...DEF, ...store.get<Settings>("settings") }; input = new Input(this.set.keys); view: View; busts: Busts; ui: UI; audio: Audio; net: Net; game: Game | null = null; state: "title" | "play" = "title"; seats: Seat[] = []; roster: Save["players"] = []; private last = performance.now(); private held = new Map<string, number>(); private idle: Game; private saveT = 0; perf = { ms: 0, n: 0, worst: 0, fps: 60 }; private titleT = 0; speed = 1; agentPause = false; agentCmds: Record<number, () => Cmd> = {}; busyT = 0; onFrame: ((dt: number, evs: Ev[]) => void)[] = [];
   constructor() {
-    const r = new Renderer(document.getElementById("view") as HTMLCanvasElement); this.idle = this.backdrop(); this.view = new View(r, this.idle); this.busts = new Busts(r); this.net = new Net(this); this.ui = new UI(this); this.applySettings();
+    const r = new Renderer(document.getElementById("view") as HTMLCanvasElement); this.idle = this.backdrop(); this.view = new View(r, this.idle); this.busts = new Busts(r); this.audio = new Audio(this); this.view.onStep = (a, s, i) => this.audio.step(a, s, i); this.view.onGlint = (a, u) => this.audio.glint(a, u); this.net = new Net(this); this.ui = new UI(this); this.applySettings();
     this.input.onDev = (d) => { if (this.state === "play") this.ui.touchUI(d.kind === "touch"); document.body.dataset.dev = d.kind; for (const p of this.ui.panels) p.root.dataset.dev = d.kind; }; this.input.onLost = (id) => { if (this.state === "play" && this.seats.some((s) => s.dev === id)) { if (!this.ui.pausing) this.ui.pause(id); this.ui.toast("A pad has gone quiet. Wake it up, or carry on with something else."); } };
     window.addEventListener("resize", () => { r.resize(); this.ui.resize(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) this.save(); this.audio.mute(); this.last = performance.now(); }); window.addEventListener("pagehide", () => this.save());
     this.ui.title(); this.camTitle(); requestAnimationFrame(this.tick);
@@ -71,10 +71,11 @@ export class App {
       if (n === "start") { if (s < 0) this.askJoin(dev); else ui.pause(dev); this.eat(dev); } else if (n === "map" && s >= 0) { ui.book(s, 0); this.eat(dev); } else if (n === "alt" && dev === "kb" && s >= 0) { ui.book(s, 1); this.eat(dev); } else if (n === "left" && dev.startsWith("pad") && s >= 0 && navigator.getGamepads()[+dev.slice(3)]?.buttons[14]?.pressed) { ui.book(s, 1); this.eat(dev); }
     }
   }
+  agentHold(i: number) { const p = this.seats[i]?.p; if (p) p.pl!.cmd = noCmd(); }
   /** Buttons that closed a menu do nothing in the world until they are let go. */
   private eat(dev: string) { this.held.set(dev, -1); }
   private feed() {
-    const g = this.game!, v = this.view; this.seats.forEach((s, i) => { const d = this.input.agent && i === 0 ? ({ id: "agent", kind: "agent", style: "kb" } as Dev) : this.seatDev(i), pl = s.p.pl!; if (!d) { pl.cmd = noCmd(); return; } const c = this.input.read(d, () => { const y = g.map.height(s.p.x, s.p.z) + 0.5, [x, z] = v.r.unproject(this.input.mx, this.input.my, y); return { x: x - s.p.x, z: z - s.p.z }; }); let h = this.held.get(d.id) ?? 0; h &= c.b; this.held.set(d.id, h); const own = this.ui.panels.some((p) => !p.seatless && p.owner === i); c.b &= ~h; if (own) { this.held.set(d.id, c.b | h); c.b = 0; c.mx = c.mz = 0; } pl.cmd = c; });
+    const g = this.game!, v = this.view; this.seats.forEach((s, i) => { const pl = s.p.pl!, ag = this.agentCmds[i]; if (ag) { pl.cmd = { ...ag() }; return; } const d = this.seatDev(i); if (!d) { pl.cmd = noCmd(); return; } const c = this.input.read(d, () => { const y = g.map.height(s.p.x, s.p.z) + 0.5, [x, z] = v.r.unproject(this.input.mx, this.input.my, y); return { x: x - s.p.x, z: z - s.p.z }; }); let h = this.held.get(d.id) ?? 0; h &= c.b; this.held.set(d.id, h); const own = this.ui.panels.some((p) => !p.seatless && p.owner === i); c.b &= ~h; if (own) { this.held.set(d.id, c.b | h); c.b = 0; c.mx = c.mz = 0; } pl.cmd = c; });
   }
   /** Two people on one sofa share one screen, so neither can walk off the edge of it. */
   private leash() {
@@ -82,7 +83,7 @@ export class App {
     for (const p of L) { const ox = Math.abs(p.x - cx) - W / 2, oz = Math.abs(p.z - cz) - H / 2; if (ox <= 0 && oz <= 0) continue; if (ox > 4 || oz > 4) { const o = A.find((q) => q !== p); if (o) { const q = g.solid(o.x + 1, o.z + 0.5); p.x = q.x; p.z = q.z; } continue; } const nx = clamp(p.x, cx - W / 2, cx + W / 2), nz = clamp(p.z, cz - H / 2, cz + H / 2); if (g.map.walkable(nx, nz, 0.3)) { p.x = nx; p.z = nz; } }
   }
   tick = (now: number) => {
-    requestAnimationFrame(this.tick); const t0 = performance.now(); let dt = Math.min(0.1, (t0 - this.last) / 1000); this.last = t0; void now; if (dt <= 0) return; this.perf.fps += (1 / dt - this.perf.fps) * 0.05; this.input.poll(t0); this.nav();
+    requestAnimationFrame(this.tick); const t0 = performance.now(); if (this.audio.ctx?.state === "suspended" && navigator.userActivation?.hasBeenActive) this.audio.wake(); let dt = Math.min(0.1, (t0 - this.last) / 1000); this.last = t0; void now; if (dt <= 0) return; this.perf.fps += (1 / dt - this.perf.fps) * 0.05; this.input.poll(t0); this.nav();
     const g = this.game ?? this.idle, play = this.state === "play"; let evs: Ev[] = []; if (play) { this.net.frame(dt); const stop = (this.ui.pausing && !this.net.on) || this.busyT > 0 || this.agentPause; if (!stop) { this.feed(); const T = dt * this.speed, n = Math.max(1, Math.ceil(T / (1 / 90))); for (let i = 0; i < n; i++) { g.step(T / n); for (const s of this.seats) s.p.pl!.cmd.b &= ~0; } this.leash(); if ((this.saveT -= dt) < 0 && !g.story.boss && !g.story.siege) this.save(); } else if (!this.net.on) for (const s of this.seats) { const d = this.seatDev(this.seats.indexOf(s)); if (d) this.eat(d.id); } evs = g.events; g.events = []; if (stop && !evs.length && this.ui.pausing) dt *= 0.0001; this.onEvents(evs); } else { this.titleT += dt; const f = this.view.cam.free; if (f) { f.x = 121 + Math.sin(this.titleT * 0.05) * 5; f.z = 142.5 + Math.cos(this.titleT * 0.037) * 3; } const q = this.idle; q.step(Math.min(dt, 0.034)); evs = q.events; q.events = []; }
     this.view.frame(dt, evs); this.audio.frame(dt, evs); this.ui.frame(dt); for (const f of this.onFrame) f(dt, evs); this.input.endFrame(); const ms = performance.now() - t0; this.perf.ms += (ms - this.perf.ms) * 0.05; this.perf.worst = Math.max(this.perf.worst * 0.99, ms);
   };
@@ -94,4 +95,4 @@ export class App {
   }
 }
 const app = new App(); if (DEV) installDev(app); installAgent(app);
-if ("serviceWorker" in navigator && !DEV && location.protocol !== "file:") navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {}); void VERSION;
+if ("serviceWorker" in navigator && !DEV && location.protocol !== "file:") navigator.serviceWorker.register("sw.js", { scope: "./" }).then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => r.active?.postMessage("late"), 20000)).catch(() => {}); void VERSION;
