@@ -34,11 +34,11 @@ export class Stage {
       case "p_pass": g.clock = this.dawn; for (const h of g.map.hearths) if (!h.great) h.lit = false; g.heat.reset(); this.st.people(); this.row(g.map.start.x, g.map.start.z, g.map.start.x, 200); break;
       case "p_done": g.clock = this.dawn; break;
       case "nest": this.her(128, 42.6, 0, 0.5); if (solo) this.put(0, 125.9, 54.6, 128, 52); else this.row(128, 55.6, 128, 51, 3.4); this.dog(131.4, 54.2, 128, 52); this.thaw(0.12, 6); break;
-      case "sing": this.her(128, 44.2, 0, 0.5); g.ev("croon", 128, 45); this.thaw(0.25, 6); break;
-      case "thaw": g.clock = 9; this.mother = { x: 128, z: 40, f: 0 }; this.thaw(0.72, 7); break;
-      case "hob": g.clock = 12; this.thaw(0.9, 3); break;
+      case "sing": this.her(128, 44.2, 0, 0.5); g.ev("croon", 128, 45); this.thaw(0.34, 4); break;
+      case "thaw": g.clock = 9; this.mother = { x: 128, z: 40, f: 0 }; this.thaw(0.94, 5); break;
+      case "hob": g.clock = 12; this.thaw(0.97, 3); break;
       case "shore": g.clock = 17.5; this.thaw(1, 2); this.row(128, 99.6, 128, 90); break;
-      case "hum": this.thaw(1, 1); g.clock = 19.3; this.row(128, 99.6, 128, 88); this.folk([["marrow", 124.4, 100.6], ["pip", 125.2, 99.4], ["bettany", 132.8, 100.4], ["joss", 134.2, 99.8], ["tam", 122.8, 100], ["vesper", 121.8, 101.2]], 128, 88); this.her(126, 87.5, 0.25, 0.7); g.ev("bell", 0, 0); break;
+      case "hum": this.thaw(1, 1); g.clock = 19.3; this.row(128, 99.6, 128, 88); this.folk([["marrow", 124.4, 100.6], ["pip", 125.2, 99.4], ["bettany", 132.8, 100.4], ["joss", 134.2, 99.8], ["tam", 122.8, 100], ["vesper", 121.8, 101.2]], 128, 88); this.her(126.6, 90.6, 0.2, 0.7); g.ev("bell", 0, 0); break;
       case "death": this.her(128, 66, 0, 0.7); { const m = g.actors.find((a) => a.kind === "mother"); if (m) m.crack = 1e6; } this.row(124, 71, 128, 66); g.clock = 20.5; break;
       case "street": for (const a of g.actors) if (a.kind === "mother") a.gone = true; this.mother = null; g.clock = 18; this.row(127.6, 149, 126, 144); this.thaw(0.96, 1); break;
       case "square": g.clock = 20.6; this.row(127.6, 149, 126, 144); this.folk([["marrow", 122.6, 147.8]], 128, 149); break;

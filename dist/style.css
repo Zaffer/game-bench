@@ -200,7 +200,7 @@ body[data-dev=touch] .lead.aside p{display:none}
 .siege.under{top:calc(var(--u)*46 + var(--st))}.siege.under span,.siege.under small{display:none}
 body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
 
-.hud.unv>*:not(.toasts):not(.bark){opacity:0!important}
+.hud.unv>*:not(.toasts):not(.bark):not(.aloud){opacity:0!important}
 
 .rimeedge{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 calc(var(--u)*46) calc(var(--u)*4) #bfe6ffb0,inset 0 0 calc(var(--u)*14) #eaf8ffd0;animation:rimep 1s steps(4) infinite}@keyframes rimep{50%{filter:opacity(.55)}}
 
@@ -213,3 +213,8 @@ body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
 @media (orientation:portrait){.title h1{font-size:calc(var(--u)*62)}}
 @media (orientation:landscape){body[data-dev=touch] .lead{max-width:min(calc(var(--u)*300),50vw)}body[data-dev=touch] .lead p{font-size:calc(var(--u)*9.5);-webkit-line-clamp:2}}
 .hud:has(.hint.h3) .lead{visibility:hidden}
+.hud:has(.tune) .aloud{bottom:auto;top:calc(var(--u)*62 + var(--st))}
+.dlg .mk{transform:none}
+body:not([data-dev=touch]) .s1 .bars,body:not([data-dev=touch]) .s3 .bars{align-items:flex-end}@media (orientation:portrait){body:not([data-dev=touch]) .s1 .bars{align-items:flex-start}}
+@media (min-width:1000px){.lead{max-width:min(calc(var(--u)*330),38vw)}.lead p,.lead b{text-wrap:balance}}
+.aloud.hi{bottom:auto;top:calc(var(--u)*26 + var(--st))}#ui:has(.dlg) .aloud{opacity:0!important}

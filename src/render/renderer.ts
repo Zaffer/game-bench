@@ -88,7 +88,7 @@ export class Renderer {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.setAttribute("splat", new THREE.Uint8BufferAttribute(sp, 4, true)); g.setIndex(ix); const me = new THREE.Mesh(g, mat); me.frustumCulled = false; this.mapGroup.add(me);
   }
   private buildTerrain(m: GameMap) {
-    const mat = raw(S.terrainVS, S.terrainFS, this.world), n = m.hn, C = 32; this.waterMat = raw(S.waterVS, S.waterFS, { ...this.world, uBeast: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, uBeastOn: { value: 0 } });
+    const mat = raw(S.terrainVS, S.terrainFS, this.world), n = m.hn, C = 32; this.waterMat = raw(S.waterVS, S.waterFS, { ...this.world, uBeast: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, uBeastOn: { value: 0 }, uWake: { value: 0 } });
     this.grassMat = raw(S.grassVS, S.grassFS, { ...this.world, uPush: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, { side: THREE.DoubleSide });
     const R = new Rng(5), blade = new THREE.BufferGeometry(); blade.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); blade.setIndex([0, 1, 2, 0, 2, 3]);
     const N = (xi: number, zi: number, o: number[]) => { const a = (x: number, z: number) => m.hgt[clamp(z, 0, n - 1) * n + clamp(x, 0, n - 1)]!; const dx = a(xi + 1, zi) - a(xi - 1, zi), dz = a(xi, zi + 1) - a(xi, zi - 1), l = Math.hypot(dx, 1, dz); o.push(-dx / l, 1 / l, -dz / l); };
@@ -124,7 +124,7 @@ export class Renderer {
     if (!moved) return; this.lastCull = { x: f.x, z: f.z, w }; for (const i of this.insts.values()) i.n = 0;
     const X0 = (f.x - w - 4) >> 4, X1 = (f.x + w + 4) >> 4, Z0 = (f.z - h - 5) >> 4, Z1 = (f.z + h + 13) >> 4;
     for (let bz = Z0; bz <= Z1; bz++) for (let bx = X0; bx <= X1; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) {
-      if (this.hidden.has(i)) continue; const p = this.map.props[i]!; const q = this.insts.get(p.t + "#" + (p.seed % (PROPS[p.t]?.length ?? 1))); if (!q || q.n * 4 >= q.pos.length) continue; const o = q.n++ * 4; q.pos[o] = p.x; q.pos[o + 1] = p.y ?? this.map.bed(p.x, p.z) - 0.04; q.pos[o + 2] = p.z; q.pos[o + 3] = p.s; q.par[o] = p.r; q.par[o + 1] = 1 + (p.seed % 251); q.par[o + 2] = this.fades[i]!; q.par[o + 3] = 0;
+      if (this.hidden.has(i)) continue; const p = this.map.props[i]!; const q = this.insts.get(p.t + "#" + (p.seed % (PROPS[p.t]?.length ?? 1))); if (!q || q.n * 4 >= q.pos.length) continue; const o = q.n++ * 4; q.pos[o] = p.x; q.pos[o + 1] = p.y ?? this.map.bed(p.x, p.z) - 0.04; q.pos[o + 2] = p.z; q.pos[o + 3] = p.s; q.par[o] = p.r; q.par[o + 1] = 1 + (p.seed % 251); q.par[o + 2] = this.fades[i]!; q.par[o + 3] = SLIM.has(p.t) ? 1 : 0;
     }
     for (const i of this.insts.values()) { i.geo.instanceCount = i.n; i.mesh.visible = i.n > 0; i.ap.needsUpdate = i.aq.needsUpdate = true; }
   }
@@ -134,7 +134,7 @@ export class Renderer {
     let ch = false; const want = new Set<number>(); const tan = Math.cos(this.elev) / Math.sin(this.elev);
     for (const p of pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
     for (const i of this.fading) if (!want.has(i)) { this.fades[i] = Math.min(1, this.fades[i]! + dt * 4); ch = true; if (this.fades[i]! >= 1) this.fading.delete(i); }
-    for (const i of want) { this.fading.add(i); const v = Math.max(this.map.props[i]!.t === "greathearth" ? Math.min(0.52, this.fades[i]!) : 0, this.fades[i]! - dt * 6); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
+    for (const i of want) { this.fading.add(i); const v = Math.max(this.map.props[i]!.t === "greathearth" ? Math.min(0.76, this.fades[i]!) : 0, this.fades[i]! - dt * 6); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
   }
   private fading = new Set<number>();
 
@@ -165,5 +165,6 @@ export class Renderer {
   stamp() { this.gl.setRenderTarget(this.rtT); this.gl.render(this.stampScene, this.stampCam); }
 }
 export { raw };
+const SLIM = new Set(["pine", "birch", "apple", "deadtree", "headframe", "banner", "column", "standing", "stalag", "belltower", "watchtower", "palisade"]);
 const TALL: Record<string, [number, number]> = { headframe: [9.6, 2.6], dome: [7, 4.2], oldglass: [7.2, 4], spoil: [2.8, 2.8], banner: [3.4, 0.8], pine: [5.6, 1.3], birch: [4.6, 1.5], apple: [3, 1.5], deadtree: [3.4, 1], house: [4.6, 3.6], house2: [4.2, 3.2], longhouse: [5, 4.6], cottage: [3.6, 2.8], lodge: [4.2, 3.4], boathouse: [4.2, 3.4], shed: [2.8, 2.2], minehead: [3.8, 3.4], belltower: [8.5, 2.6], watchtower: [7.4, 2.2], greathearth: [3.4, 1.8], column: [3.1, 0.7], iceplug: [2.4, 1.8], stalag: [2, 0.7], standing: [2.6, 0.7], palisade: [2, 0.9] };
 void damp; void smooth;

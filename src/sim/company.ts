@@ -106,7 +106,7 @@ export class Company {
   private used(k: string) { return this.st.said1(k); }
   private live() { return this.g.livePlayers(); }
   /** Something happened that a person would mention, once their hands were free. */
-  react(k: string, a: Actor | undefined, wait = 1.5) { if (!a?.pl || !REACT[k] || this.due.length > 3 || this.due.some((q) => q.k === k)) return; const L = REACT[k]![ID[a.pl.hero] ?? ""]; if (L?.some((_, i) => !this.used(`r_${k}${a.pl!.hero[0]}${i}`))) this.due.push({ k, a: a.id, t: wait }); }
+  react(k: string, a: Actor | undefined, wait = 1.5) { if (!a?.pl || !REACT[k] || this.g.flags.egg_out && !this.g.flags.ended || this.due.length > 3 || this.due.some((q) => q.k === k)) return; const L = REACT[k]![ID[a.pl.hero] ?? ""]; if (L?.some((_, i) => !this.used(`r_${k}${a.pl!.hero[0]}${i}`))) this.due.push({ k, a: a.id, t: wait }); }
   heard(e: Ev) {
     const g = this.g, p = e.id ? g.get(e.id) : undefined, others = () => this.live().find((q) => q !== p && p && dist(q.x, q.z, p.x, p.z) < 14);
     switch (e.k) {

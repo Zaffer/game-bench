@@ -190,7 +190,7 @@ export function buildVale(seed = 7): GameMap {
     const ld = ell(x, z, MERE.x, MERE.z, MERE.rx, MERE.rz) + (fbm(x / 14, z / 14, 77, 3) - 0.5) * 0.16;
     b = lerp(b, 0.9, smooth(1.3, 1.08, ld)); b = lerp(b, -2.4, smooth(1.04, 0.94, ld));
     // The mill pond, in a dip east of the square.
-    const pd = ell(x, z, 155.5, 145, 6.4, 4.8) + (vnoise(x / 3, z / 3, 19) - 0.5) * 0.22; if (pd < 2.4) b = lerp(b, lerp(0.35, 1.7, smooth(1.1, 2.1, pd)), smooth(2.4, 2, pd)); b = lerp(b, -1.1, smooth(1.06, 0.86, pd));
+    const pd = ell(x, z, 155.5, 145, 6.4, 4.8) + (vnoise(x / 3, z / 3, 19) - 0.5) * 0.22 + (vnoise(x / 1.9, z / 2.3, 23) - 0.45) * 0.5 * smooth(146.5, 148.6, z); if (pd < 2.4) b = lerp(b, lerp(0.35, 1.7, smooth(1.1, 2.1, pd)), smooth(2.4, 2, pd)); b = lerp(b, -1.1, smooth(1.06, 0.86, pd));
     // Nest island.
     const nd = hyp(x - 128, z - 52) + (vnoise(x / 3, z / 3, 8) - 0.5) * 2; b = lerp(b, 0.75, smooth(8.5, 5.5, nd));
     // Terraces: cliffs where the ground wants to climb, ramps where noise says so.
