@@ -27,7 +27,9 @@ export class Game {
   ev(k: string, x: number, z: number, o: Partial<Ev> = {}) { const e = { k, x, z, ...o }; this.events.push(e); if (!this.client) this.story?.company?.heard(e); }
   get night() { return this.clock >= 19.5 || this.clock < 5.5; }
   /** Challenge follows how much of the vale has been warmed, not a hidden level. */
-  get tier() { return this.map.hearths.reduce((n, h) => n + (h.lit && !h.great ? 1 : 0), 0) + this.levelBias; }
+  get tier() { return this.map.hearths.reduce((n, h) => n + (h.lit && !h.great ? 1 : 0), 0) + this.levelBias + this.worst; }
+  /** Two hearths' worth of extra trouble, for as many of them as asked for the worst winter. */
+  get worst() { const L = this.players; return L.length ? (2 * L.filter((p) => p.pl!.ease > 1.5).length) / L.length : 0; }
   spawn(kind: string, x: number, z: number, o: Partial<Actor> = {}): Actor {
     const k = KINDS[kind], np = Math.max(1, this.players.filter((p) => !p.pl!.away).length), T = o.lvl ?? this.tier, boss = !!o.boss, hp = k ? k.hp * (k.team === Team.Players || k.team === Team.Folk ? 1 : (1 + 0.055 * T) * (1 + (boss ? 0.55 : 0.3) * (np - 1)) * (boss ? 1 : 1)) : 100;
     const a: Actor = { id: this.nextId++, kind, team: k?.team ?? Team.Folk, x, z, vx: 0, vz: 0, kx: 0, kz: 0, face: this.rng.range(-3, 3), r: k?.r ?? 0.4, alt: 0, va: 0, hp, max: hp, poise: (k?.poise ?? 50) * (boss ? 1 + 0.5 * (np - 1) : 1 + 0.06 * T), pmax: (k?.poise ?? 50) * (boss ? 1 + 0.5 * (np - 1) : 1 + 0.06 * T), pdelay: 0, act: "idle", mv: "", t: 0, dur: 0, stop: 0, inv: 0, flash: 0, hits: [], burn: 0, wet: 0, chill: 0, frozen: 0, crack: 0, rime: 0, panic: 0, speed: 0, phase: this.rng.next() * 6, dead: false, gone: false, look: this.rng.int(0, 999), lvl: T, lastHit: 9, lastBy: 0, y: this.map.height(x, z), scale: k?.scale ?? 1, ...o };

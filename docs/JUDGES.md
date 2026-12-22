@@ -202,3 +202,17 @@ Best of it: the deflect, crack, heavy, shatter loop; Pip's "I put So Far"; Betta
 - [x] packs have a clearing to fight in
 ### Found on the way
 - [x] a foe pacing behind the longhouse could hold a night open for ever: `night.ts` now measures progress, not stillness
+
+## Round 8 (builds of min 583 to 620): phone 8.5, art and polish 7.5, late game 7.5
+### Phone
+- [x] nothing is thrown from outside the picture; hints retire in fights; names, prompts and toasts keep off each other
+### Art and polish (2560x1080)
+- [x] nothing walks into the ending; open water; staged boss exits; thaw keeps pace with the words; chapel rebuilt; lighter faces; two whole books and longer lists on a wide screen; the crack in the snow at the map's edge
+- [ ] low banks can still read as strips of bark; the five-line boss rule sits in a far corner
+### Late game (solo, bitter winter, by script)
+- [x] **the Last Foreman could not be hurt once Dagny had made peace, so the floor never opened** (`tools/hollow.ts` now fights every keeper after the peace)
+- [x] the rope gave free tempers: what it lends goes back down it unless a floor is beaten
+- [x] the lead after "We'll kill her" points at the Mere; the Mere-mother keeps her wounds, and strays leave the ice when she wakes
+- [x] a lost night has a title and says what to do next; the fire warns out loud at 45
+- [x] the top end: "The worst winter" (twice the hurt of an ordinary one in `fights.ts`), bitter presses closer, Old Hunger and the Pallbearer grow with the build
+- [x] the bearers have something to say underground; Pip's page comes straight after the ending; a swapped fitting is named

@@ -14,7 +14,7 @@ const TOWER = { x: 135.2, z: 124.6 };
 
 /** An emplacement: 0 bare, 1 brazier, 2 brazier with a firedog on it. */
 export interface Post { x: number; z: number; s: number; dog: number }
-export interface Siege { wave: number; t: number; phase: "wait" | "fight"; lanes: number[]; posts: Post[]; hp: number; best: number; grade: number; /** How many waves there are tonight. */ of: number; /** When something last had its hands in the fire. */ hurt: number; /** The last night of a winter: four waves, and then him. */ win?: number; /** Which Long Night this is, from 1, and what is the matter with it. */ n: number; tw: string[]; /** The chapel bell has been rung. */ rung?: number; }
+export interface Siege { wave: number; t: number; phase: "wait" | "fight"; lanes: number[]; posts: Post[]; hp: number; best: number; grade: number; /** How many waves there are tonight. */ of: number; /** When something last had its hands in the fire. */ hurt: number; /** The last night of a winter: four waves, and then him. */ win?: number; /** Which Long Night this is, from 1, and what is the matter with it. */ n: number; tw: string[]; /** The chapel bell has been rung. */ rung?: number; /** Everybody has been told that it is nearly out. */ low?: number; }
 export const LANES = ["the north road", "the east gate", "the south pass", "the west lane"];
 const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const, HX = 128, HZ = 141;
 /** Every Long Night is a different one. They are numbered, and they do not get kinder. */
@@ -62,7 +62,7 @@ export class Night {
     for (const q of g.squads) if (q.id === "adds" && q.state !== "fight") { q.state = "fight"; q.morale = 1; }
     if (tick && S.phase === "fight") this.calls(L); if (has(g, "tower") && S.phase === "fight") this.tower(dt, L); st0.works.step(dt, L); for (const p of S.posts) if (p.s) { if (tick) g.heat.add(p.x, p.z, 3, 0.12); if (p.s === 2) { const d = g.get(p.dog); if (!d || d.gone || d.hp <= 0) { p.s = 1; p.dog = 0; } else { d.dur = 99; d.hp += dt * 0.5; } } }
     { const c = g.clock < 12 ? g.clock + 24 : g.clock; g.clock = Math.min(Math.max(c, 20.2 + (S.win ? Math.max(0, S.wave - 0.5) : S.wave) * 1.5), c + dt * 0.05) % 24; }
-    if (S.hp <= 0) { this.end(false); return; }
+    if (S.hp < 45 && !S.low) { S.low = 1; this.st.aloud("The fire is going. Get back to it."); } if (S.hp > 80) S.low = 0; if (S.hp <= 0) { this.end(false); return; }
     if (S.phase === "wait" && S.t <= 0) this.send(); else if (S.phase === "fight" && !L.length && !(S.win && this.st.boss)) {
       if (S.wave >= S.of) { this.end(true); return; } S.phase = "wait"; S.t = S.tw.includes("quick") ? 5 : S.wave < 2 ? 10 : S.wave < 3 ? 13 : 16; if (S.tw.includes("wind")) for (const p of S.posts) if (p.s === 1) { p.s = 0; g.ev("fizzle", p.x, p.z); } S.hp = Math.min(100, S.hp + 6); this.fill(); this.lanes(); g.ev("held", HX, HZ, { p: S.wave });
     }
@@ -118,13 +118,15 @@ export class Night {
     else if (q.s === 1) { if (pay(3)) { const [dx, dz] = DIR[S.posts.indexOf(q)]!, d = g.spawn("firedog", q.x + dx * 1.3, q.z + dz * 1.3, { owner: p.id, face: angOf(q.x - HX, q.z - HZ), hp: 170, max: 170, dur: 99, team: Team.Players }); d.ai = undefined; q.s = 2; q.dog = d.id; g.ev("plant", q.x, q.z); } }
     else { const d = g.get(q.dog); if (d && pay(1)) { d.hp = d.max; g.ev("brazier", q.x, q.z); } }
   }
+  /** A night lost is said in the middle of the picture, with how far they got. */
+  private lostCard(wave: number, of: number, s: string) { const N = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight"], n = Math.max(0, wave - 1); this.g.ev("place", HX, HZ, { s: `The fire guttered|You held ${N[n] ?? n} of ${N[of] ?? of}.` }); this.st.toast(s); }
   end(won: boolean) {
     const g = this.g, S = this.on, st = this.st; if (!S) return; st.works.end(); this.on = null; g.flags.stopclock = 0; const short = S.of === 3; if (!short && !S.win) { if (S.n === nextNight(g)) g.flags.nightbest = won ? 0 : Math.max(g.flags.nightbest ?? 0, S.wave - 1); if (has(g, "timber")) for (let i = 0; i < 8; i++) if (g.flags["k" + i]) g.flags["kh" + i] = 100; } for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of g.squads) if (q.id === "allies") for (const m of q.members) m.gone = true; st.people(); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
-    if (S.win) { g.clock = won ? 6.3 : 7; if (won) st.winter.over(); else { g.flags.wb = Math.max(g.flags.wb ?? 0, S.wave); st.winter.gone(); st.toast(S.wave > 2 ? "The fire guttered. Somebody got to it with a shovel before it died. They will not have to be beaten back all over again." : "The fire guttered. Somebody got to it with a shovel before it died."); st.winter.lost(); } }
+    if (S.win) { g.clock = won ? 6.3 : 7; if (won) st.winter.over(); else { g.flags.wb = Math.max(g.flags.wb ?? 0, S.wave); st.winter.gone(); const out = st.winter.lost(); this.lostCard(S.wave, S.of, `${out ? `He put the ${out} out on his way past. Light it, and ring the bell again.` : "Somebody got to it with a shovel. Ring the bell again when you are ready."}${S.wave > 2 ? " What you beat back stays beaten." : ""}`); } }
     else if (won && short) { g.clock = 6; g.flags.short_done = 1; st.give("scrip", 6); st.give("bogiron", 1); st.toast("Dawn, and every door in Hob opens at once."); for (const p of g.players) st.offer(p); st.later("hn_after"); }
     else if (won && S.n < nextNight(g)) { g.clock = 6; st.give("scrip", 5 + (g.flags.nights ?? 1)); st.give("bogiron", 2); st.toast(`Dawn, again. ${5 + (g.flags.nights ?? 1)} scrip, and nobody writes it on the door.`); }
     else if (won) { g.clock = 6; g.flags.nights = S.n; st.give("bogiron", 2 + Math.min(4, S.n)); st.give("scrip", pay(S.n)); st.giveFit(g.rng.pick(Object.keys(FITS).filter((k) => !FITS[k]!.own))); st.toast(g.flags.nights === 1 ? "Dawn. Every door in Hob opens at once." : `Dawn. That is ${g.flags.nights} Long Nights, and ${pay(S.n)} scrip. Pip has chalked it on the door.`); if (tempers(S.n)) for (const p of g.players) st.offer(p); }
-    else { const n = Math.max(0, S.wave - 1); if (n) st.give("scrip", n); st.toast(`The fire guttered. Somebody got to it with a shovel before it died. You held ${n} ${n === 1 ? "wave" : "waves"} of ${["", "one", "two", "three", "four", "five", "six", "seven", "eight"][S.of]}${n ? `, and Hob found you ${n} scrip` : ""}.`); }
+    else { const n = Math.max(0, S.wave - 1); if (n) st.give("scrip", n); this.lostCard(S.wave, S.of, `Somebody got to it with a shovel before it died${n ? `, and Hob found you ${n} scrip` : ""}.`); }
     g.ev("siegeend", HX, HZ, { p: won ? 1 : 0 }); g.ev("save", 0, 0);
   }
 }

@@ -2,7 +2,7 @@ import type { Game } from "./game";
 import type { Story } from "./story";
 import { dist } from "../core/math";
 import { Actor, Ev } from "./types";
-import { PLACE_SAY, SOLO, SUMMER } from "./text";
+import { PIT, PLACE_SAY, SOLO, SUMMER } from "./text";
 
 /** "m" Maren, "o" Odd, "i" Ines, "c" Cob. A line each, in turn, and only ever once in a winter. */
 type Say = [string, string];
@@ -124,6 +124,6 @@ export class Company {
     if ((this.t -= dt) > 0) return; if (L.some((p) => p.pl!.combatT < 6 || p.pl!.fish || p.pl!.soak)) { this.t = 4; return; } this.t = g.rng.range(50, 80);
     const zn = g.mapId === "vale" ? g.map.zoneAt(L[0]!.x, L[0]!.z)?.id ?? "" : "", late = zn === "orchard" && !!g.flags.tam_done || zn === "seam" && !!g.flags.dagny_done || zn === "marsh" && !!g.flags.abbot_done, w = late ? undefined : L.find((p) => PLACE_SAY[zn]?.[p.pl!.hero] && !this.used("say_" + zn)); if (w) { st.mark1("say_" + zn); g.bark(w, PLACE_SAY[zn]![w.pl!.hero]!, 4); this.t = 35; return; }
     const warm = !!g.flags.ended && !st.winter.on, dated = (s: string) => warm && WINTERY.test(s); for (const a of L) for (const b of L) { if (a === b || dist(a.x, a.z, b.x, b.z) > 12) continue; const k = ID[a.pl!.hero]! + ID[b.pl!.hero]!, T = TALKS[k]; if (!T) continue; const i = T.findIndex((t, n) => !this.used("b_" + k + n) && (Array.isArray(t) ? !t.some((q) => dated(q[1])) : t.if(st))); if (i < 0) continue; st.mark1("b_" + k + i); const t = T[i]!, S = Array.isArray(t) ? t : t.l; let at = 0; for (const [who, s] of S) { this.q.push({ a: (who === k[0] ? a : b).id, s, t: at }); at += 1.5 + s.length / 17; } return; }
-    const a = L[Math.floor(g.rng.range(0, L.length - 0.01))]!, u = warm && g.mapId === "vale" && SUMMER[a.pl!.hero]!.some((_, n) => !this.used("u_" + a.pl!.hero[0] + n)), S = (u ? SUMMER : SOLO)[a.pl!.hero]!, h = u ? "u_" : "o_", i = S.findIndex((s, n) => !this.used(h + a.pl!.hero[0] + n) && (u || !dated(s))); if (i >= 0) { st.mark1(h + a.pl!.hero[0] + i); g.bark(a, S[i]!, 3.8); this.t += 25; }
+    const a = L[Math.floor(g.rng.range(0, L.length - 0.01))]!, u = warm && g.mapId === "vale" && SUMMER[a.pl!.hero]!.some((_, n) => !this.used("u_" + a.pl!.hero[0] + n)), pit = g.mapId === "hollow", S = (u ? SUMMER : pit ? PIT : SOLO)[a.pl!.hero]!, h = u ? "u_" : pit ? "v_" : "o_", i = S.findIndex((s, n) => !this.used(h + a.pl!.hero[0] + n) && (u || !dated(s))); if (i >= 0) { st.mark1(h + a.pl!.hero[0] + i); g.bark(a, S[i]!, 3.8); this.t += 25; }
   }
 }

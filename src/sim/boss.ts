@@ -8,6 +8,7 @@ import { pall } from "./winter";
 
 export function makeBoss(g: Game, kind: string, x: number, z: number, arena: { x: number; z: number; r: number }): Actor {
   const a = g.spawn(kind, x, z, { boss: { id: kind, phase: 1, t: 0, next: "", seq: 0, active: false, data: {}, arena } }); a.ai = { role: "boss", roleT: 0, goal: { x, z }, cd: 1.2, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x, z }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 2, mood: "", target: 0 };
+  if (kind === "hunger" || kind === "pall") { /* they have heard about you */ const n = g.players.reduce((s, p) => s + p.pl!.tempers.length, 0) / Math.max(1, g.players.length); a.max *= 1 + clamp((n - 5) * 0.1, 0, 0.9); a.hp = a.max; }
   if (kind === "mother") { a.boss!.nodes = Array.from({ length: 12 }, (_, i) => ({ x, z: z + i * 0.9, r: [1.5, 1.6, 1.75, 1.8, 1.7, 1.5, 1.25, 1, 0.8, 0.6, 0.45, 0.3][i]!, hot: i > 1 && i < 6 ? 1 : 0.2 })); for (const i of [2, 4, 6]) g.spawn("mseg", x, z, { owner: undefined, team: Team.Cold, r: 1.5, hp: 1e9, max: 1e9, look: i, ai: undefined, carry: String(a.id), scale: 1 }); }
   return a;
 }

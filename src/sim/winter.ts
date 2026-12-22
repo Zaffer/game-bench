@@ -94,7 +94,7 @@ export class Winter {
   }
   /** Beaten off, or left standing while you ran. */
   leave(b: Actor) { const g = this.g, F = g.flags; F.wh = Math.min(45, (F.wh ?? 0) + 22); g.bark(b, g.rng.pick(["Later, then.", "No hurry. I'm always early.", "I'll let you get on."]), 3.4); this.st.bossOff(b); for (let i = 0; i < 3; i++) g.drop("coal", b.x, b.z); g.drop("bogiron", b.x, b.z); g.drop("scrip", b.x, b.z, 4); for (const p of g.livePlayers()) heal(g, p, 30); this.st.toast("He picks up his box and goes. What you took off him stays off."); }
-  lost() { const g = this.g, L = g.map.hearths.filter((h) => h.lit && !h.great && h.id !== this.st.lastHearth), h = L.length ? g.rng.pick(L) : undefined; if (!h || !this.on) return; h.lit = false; g.heat.rebase(); g.ev("snuff", h.x, h.z); this.st.toast(`He put the ${h.name} out on his way past.`); }
+  lost() { const g = this.g, L = g.map.hearths.filter((h) => h.lit && !h.great && h.id !== this.st.lastHearth), h = L.length ? g.rng.pick(L) : undefined; if (!h || !this.on) return ""; h.lit = false; g.heat.rebase(); g.ev("snuff", h.x, h.z); return h.name; }
   /** The last wave is one man, walking. */
   arrive(x: number, z: number) { const g = this.g, b = makeBoss(g, "pall", x, z, { x: 128, z: 142, r: 25 }); b.max *= 1.3 + 0.12 * Math.min(8, this.past); b.hp = b.max * (1 - (g.flags.wh ?? 0) / 100); this.st.wake(b); g.bark(b, "Good evening, Hob. Is it all right if I come in?", 4); }
   /** The night was lost with him still standing in it. */
