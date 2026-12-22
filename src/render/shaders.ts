@@ -234,7 +234,7 @@ in vec2 vU; flat in vec4 vC; flat in vec4 vS; in float vZ; layout(location=0) ou
 float h21(vec2 p){ uvec2 q=uvec2(ivec2(floor(p*8.+.5)))*uvec2(1597334673u,3812015801u); uint n=(q.x^q.y)*1597334673u; n^=n>>15; n*=2246822519u; n^=n>>13; return float(n)*(1./4294967295.); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 void main(){
-  if(texelFetch(gD,ivec2(gl_FragCoord.xy),0).r<vZ-.0004) discard; int k=int(vS.z+.5); vec3 c=vC.rgb; float a=vC.a, glow=vS.w; vec2 u=vU*2.;
+  int k=int(vS.z+.5); if(k!=2 && texelFetch(gD,ivec2(gl_FragCoord.xy),0).r<vZ-.0004) discard; vec3 c=vC.rgb; float a=vC.a, glow=vS.w; vec2 u=vU*2.;
   if(k==1){ if(dot(u,u)>1.) discard; }                                     // disc
   else if(k==2){ float r=length(u); if(r>1.||r<1.-.28*max(.2,a)) discard; }  // ring
   else if(k==3){ float n=vn(vec2(vU.x*4.+vS.y*9.,vU.y*3.-uTime*2.4)+iTime()); float y=vU.y+.5; float w=(1.-y)*.62+.06; float f=1.-abs(u.x)/max(w,.02)*.5-y*.75+(n-.5)*.9; if(f<.18) discard; c=f>.78?vec3(1.6,1.35,.75):f>.5?vec3(1.5,.75,.2):f>.3?vec3(1.15,.33,.08):vec3(.5,.1,.06); c*=mix(vec3(1.),vC.rgb,.0); a=1.; } // flame

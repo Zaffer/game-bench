@@ -14,7 +14,7 @@ Run these in the page (Playwright `page.evaluate`, a console, a browser tool). E
 await coalbearers.start({ hero: 'maren' })   // maren, odd, ines or cob. { resume: true } carries on a save
 coalbearers.pace('turns')                    // the world waits between your actions. 'live' never waits
 coalbearers.look()                           // what is on the screen right now
-await coalbearers.walk(dx, dz)               // on foot, up to 20 m, round obstacles. Stops if you are hit
+await coalbearers.walk(dx, dz)               // on foot, up to 20 m, round obstacles. Stops if you are hit. ended: arrived, blocked, time, you were hit, menu opened, a menu is open
 await coalbearers.act({ ... })               // hold or press buttons for a while, then look()
 await coalbearers.next()                     // next line of talk, or close a page
 await coalbearers.choose(i)                  // pick option i of look().menu.options
@@ -42,17 +42,18 @@ await coalbearers.act({ tap: ['use'], ms: 200 })                              //
 - sets `data-story="complete"` on `<html>`,
 - resolves `await coalbearers.whenComplete()`.
 
-You can keep playing afterwards: the watch bell in Hob starts a Long Night (hold the hearth against waves), the Hollow opens in the north-east (deeper each time), and there are bouts, cards, wolves and turnips. None of that is needed for `storyComplete`. The story takes most people under an hour.
+You can keep playing afterwards. After the gentle ending, stand on the shore and `use` "Wave to her" to cross the water. The watch bell in Hob starts a Long Night (hold the hearth against waves), the Hollow opens in the north-east (deeper each time), and there are bouts, cards, wolves and turnips. None of that is needed for `storyComplete`. The story takes most people under an hour.
 
 ## How not to freeze
 
 - **Warmth is health and coals are everything else.** Coals are ammunition, medicine and light. Striking wakes them back up, so fight to refill.
-- Watch `foes[].state`. When it says `about to strike`, `landsInMs` is how long you have. Dash **through** the blow, or tap `guard` in the last 150 ms to turn it back. `cannotBeBlocked` means dash.
-- Three light blows end in a big one. When a foe is `cracked open` or `frozen`, a `heavy` blow shatters it.
+- Watch `foes[].state`. When it says `about to strike`, `landsInMs` is how long you have. Dash **through** the blow, or raise `guard` so that it is up when the blow lands: `act({ hold: ['guard'], aimAt: id, ms: landsInMs + 150 })`. Raising it in the last 200 ms turns the blow back completely. A `tap` is too short to block with. `striking` means it is landing now. `cannotBeBlocked` means dash.
+- Three light blows end in a big one. `hazards[].landsInMs` is the same for marks on the ground: be outside `radius` by then. When a foe is `cracked open` or `frozen`, a `heavy` blow shatters it.
 - Cold things hunt by heat. A thrown coal burns them, or baits them away. Some of the frozen dead only want to be warm: throw one a coal, wait, and it lies down in peace.
 - Light every hearth you pass (stand by it, `use`, costs one coal). It heals you, saves the game, and lets you choose a permanent change.
 - Follow `look().lead`. If it is off screen it gives a `direction`; walk that way in steps of 10 to 20 m.
 - After the great fire in Hob you will have three people to find, in any order: in the Glass Orchard (east), the Deep Seam (west) and the Drowned Bell (south-west). Hear all three out, go back to Isolde Marrow in Hob, then decide. Read what people say: there is more than one way to finish most fights, and gentler ways are usually shown as a bar or a line of talk.
+- Carrying the thing from the hearth, you cannot fight, and `strike` hums instead. Out on the ice, hum when the shape under the ice comes for you, or put it down (`use`) and stand well back; `look().boss.listening` shows how it is going. You cannot reach the stones in the middle until it is full.
 - On ice, the black patches are open water. Walking stops at the edge; dashing or being knocked does not. Standing still near a fire or a coal melts what you stand on.
 - Hob itself is safe. You can rest, trade with Una, eat with Bettany, and play cards there.
 - If a winter is too bitter, a person would open Settings and make it gentler. So can you.

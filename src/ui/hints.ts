@@ -19,5 +19,6 @@ export const HINTS: Hint[] = [
   { id: "revive", when: (p, g) => g.players.some((q) => q !== p && q.act === "down"), done: (p, g) => !g.players.some((q) => q.act === "down") || p.act === "hug", text: (k, d) => (d === "touch" ? "They're down. Hold the heart beside them." : `They're down. Hold ${k("stoke")} beside them and share your warmth.`) },
   { id: "map", when: (_p, g) => !!g.flags.leads && !g.story.dlg, done: (_p, g) => g.time > 1e9, text: (k, d) => (d === "touch" ? "The map has everyone you've heard about." : `${k("map")} for the map, your pack, and everyone you've heard about.`) },
   { id: "sneak", when: (p, g) => foe(p, g, 13).some((a) => a.squad?.state === "calm") && p.pl!.kills > 10, done: (_p, g) => g.time > 1e9, text: () => "They hunt by heat. Every coal in your pot is a light to them. Bait them with one, or go round." },
+  { id: "hum", when: (p, g) => p.pl!.carryEgg && g.story.boss?.kind === "mother", done: (_p, g) => (g.flags.trust ?? 0) > 0.45 || !g.flags.egg_out, text: (k, d) => (d === "touch" ? "The big button hums. When she comes for you, hum." : `${k("strike")} hums. When you see her coming, hum.`) },
   { id: "ice", when: (p, g) => g.map.isWater(p.x, p.z) && dist(p.x, p.z, 128, 62) < 40, done: (_p, g) => g.time > 1e9, text: () => "Heavy blows and hot coals break the ice. That works on whoever is standing on it." },
 ];

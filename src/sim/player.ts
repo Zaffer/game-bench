@@ -72,7 +72,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   if (p.frozen > 0) { p.frozen -= dt + (press ? 0.12 : 0); p.vx = p.vz = 0; g.drift(p, dt); if (p.frozen <= 0) { p.chill = 0; p.inv = 0.5; g.ev("thaw", p.x, p.z); } return; }
   if (pl.busy) { p.vx = damp(p.vx, 0, 20, dt); p.vz = damp(p.vz, 0, 20, dt); if (p.act !== "idle" && p.act !== "talk") g.setAct(p, "idle"); for (const b of BTN) pl.buf[b] = 0; g.drift(p, dt); return; }
 
-  const slowK = (p.chill > 30 ? 0.82 : 1) * (pl.carryEgg ? 0.8 : 1), spd = RUN * (HEROES[p.look]?.speed ?? 1) * slowK * (pl.combatT > 4 && !pl.carryEgg ? 1.13 : 1); let mx = c.mx, mz = c.mz; const ml = hyp(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } let k = 1, acc = 24, turn = true;
+  if (pl.humT! > 0) pl.humT! -= dt; const slowK = (p.chill > 30 ? 0.82 : 1) * (pl.carryEgg ? (pl.humT! > 0.6 ? 0.42 : 0.8) : 1), spd = RUN * (HEROES[p.look]?.speed ?? 1) * slowK * (pl.combatT > 4 && !pl.carryEgg ? 1.13 : 1); let mx = c.mx, mz = c.mz; const ml = hyp(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } let k = 1, acc = 24, turn = true;
   const T = TOOLS[pl.tool]!, canCancel = () => p.act !== "dash" || p.t > DASH_T * 0.8;
   if (press & B.lean) { pl.leanT = 4; g.ev("lean", p.x, p.z, { id: p.id }); } if (press & B.dog) g.story.dogCommand(p);
 
@@ -106,7 +106,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   if (want(pl, "dash") && pl.dashes > 0 && p.act !== "stagger" && canCancel() && !pl.carryEgg) {
     take(pl, "dash"); pl.dashes--; pl.dashT = 0; const back = ml < 0.25; const d = back ? p.face : angOf(mx, mz); g.setAct(p, "dash", DASH_T, back ? "b" : ""); p.face = d; p.inv = DASH_INV; pl.perfect = 0.15; p.kx = p.kz = 0; pl.charge = 0; if (pl.combo) pl.comboT = COMBO_KEEP; g.ev("dash", p.x, p.z, { id: p.id, a: back ? d + Math.PI : d }); const f = 24; p.vx = Math.sin(back ? d + Math.PI : d) * f; p.vz = Math.cos(back ? d + Math.PI : d) * f; g.drift(p, dt); return;
   }
-  const free = p.act === "idle", late = p.act === "atk" && move !== null && p.t >= move.next * (p.dur / move.dur); if (pl.carryEgg && press & B.use && pl.use) g.story.use(p, pl.use);
+  const free = p.act === "idle", late = p.act === "atk" && move !== null && p.t >= move.next * (p.dur / move.dur); if (pl.carryEgg && press & B.use && pl.use) g.story.use(p, pl.use); if (pl.carryEgg && press & (B.strike | B.heavy)) g.story.hum(p);
   if (!pl.carryEgg && (free || late || (p.act === "atk" && p.t < 0.05)) && want(pl, "guard")) { take(pl, "guard"); g.setAct(p, "guard", 9); pl.guardAt = g.time - pl.lastGuard < 0.32 ? g.time - 0.12 : g.time; pl.lastGuard = g.time; pl.guardT = 0; g.ev("lid", p.x, p.z, { id: p.id }); }
   else if (!pl.carryEgg && (free || late || p.act === "guard")) {
     if (want(pl, "w1") || want(pl, "w2")) { const i = want(pl, "w1") ? 0 : 1; take(pl, i ? "w2" : "w1"); startWorking(g, p, i); }

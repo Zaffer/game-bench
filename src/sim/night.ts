@@ -13,12 +13,12 @@ export const LANES = ["the north road", "the east gate", "the south pass", "the 
 const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const, HX = 128, HZ = 141;
 /** What comes, wave by wave. A list per lane. */
 const WAVES: string[][][] = [
-  [["nipper", "nipper", "hollow", "hollow"]],
-  [["hollow", "hollow", "hollow", "picker"]],
-  [["wolf", "wolf", "wolf"], ["hollow", "hollow", "hollow"]],
-  [["warden", "hollow", "hollow", "snuffer"], ["nipper", "nipper", "nipper"]],
-  [["heron", "picker", "hollow"], ["wolf", "wolf", "wolf", "snuffer"]],
-  [["warden", "hollow", "hollow", "picker"], ["wolf", "wolf", "heron"], ["ox"]],
+  [["nipper", "nipper", "hollow", "hollow", "hollow"]],
+  [["hollow", "hollow", "hollow", "picker"], ["nipper", "nipper", "nipper"]],
+  [["wolf", "wolf", "wolf", "wolf"], ["hollow", "hollow", "hollow", "snuffer"]],
+  [["warden", "hollow", "hollow", "snuffer"], ["nipper", "nipper", "nipper", "nipper", "picker"]],
+  [["heron", "picker", "hollow", "hollow"], ["wolf", "wolf", "wolf", "snuffer"], ["hollow", "hollow", "hollow"]],
+  [["warden", "hollow", "hollow", "picker"], ["wolf", "wolf", "heron", "snuffer"], ["ox", "hollow", "hollow"]],
 ];
 /** The Long Night: six waves at Hob's own fire, with a breath between them to spend coal on the lanes. */
 export class Night {
@@ -44,9 +44,9 @@ export class Night {
   }
   private send() {
     const g = this.g, S = this.on!, W = WAVES[S.wave]!; S.wave++; S.phase = "fight"; const more = g.players.length - 1;
-    W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i]!]!, list = kinds.slice(); for (let k = 0; k < more * 2 + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
-      const a = (j - list.length / 2) * 1.5, q = g.solid(HX + dx * 24 + dz * a + g.rng.range(-1, 1), HZ + 1 + dz * 21 + dx * a + g.rng.range(-1, 1)), f = this.st.addFoe(k, q.x, q.z); f.lvl += S.grade * 2 + (this.st.F("ended") ? 1 : 0); f.max *= 1 + 0.05 * S.wave + 0.12 * S.grade; f.hp = f.max;
-      if (f.ai) f.ai.mem.hearth = k === "nipper" || j % 2 === 0 ? 1 : 0; }); });
+    W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i]!]!, list = kinds.slice(); for (let k = 0; k < Math.round(more * 1.5) + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
+      const a = (j - list.length / 2) * 1.5, q = g.solid(HX + dx * 24 + dz * a + g.rng.range(-1, 1), HZ + 1 + dz * 21 + dx * a + g.rng.range(-1, 1)), f = this.st.addFoe(k, q.x, q.z); f.lvl += S.grade * 2 + (this.st.F("ended") ? 1 : 0); f.max *= 1 + 0.08 * S.wave + 0.12 * S.grade; f.hp = f.max;
+      if (f.ai) f.ai.mem.hearth = k === "nipper" || k === "ox" || j % 3 !== 1 ? 1 : 0; }); });
     g.ev("wave", HX, HZ, { p: S.wave });
   }
   /** Half of them did not come for you. They came for the fire. Returns true while one is about that. */
@@ -54,7 +54,7 @@ export class Night {
     const S = this.on, b = a.ai; if (!S || S.phase !== "fight" || !b || !b.mem.hearth) return false; const g = this.g; if (a.lastHit < 3) return false;
     for (const p of g.livePlayers()) if (dist(p.x, p.z, a.x, a.z) < (a.kind === "ox" ? 1.5 : 2.6)) return false; for (const p of S.posts) if (p.s === 2 && dist(p.x, p.z, a.x, a.z) < 4) return false;
     const d = dist(a.x, a.z, HX, HZ); if (d > 3.3) { travel(g, a, HX, HZ, KINDS[a.kind]!.speed * 0.8, dt, 3); return true; }
-    a.vx *= 0.8; a.vz *= 0.8; a.face = angOf(HX - a.x, HZ - a.z); if ((b.mem.gnaw ?? 0) < g.time) { b.mem.gnaw = g.time + 1.5 + (a.id % 4) * 0.1; const n = Object.keys(KINDS[a.kind]!.atk)[0]; if (n) startAtk(g, a, n, null); S.hp -= a.kind === "ox" ? 7 : a.kind === "warden" ? 4 : 2.2; g.ev("chillhearth", a.x + (HX - a.x) * 0.5, a.z + (HZ - a.z) * 0.5, { p: S.hp }); } return true;
+    a.vx *= 0.8; a.vz *= 0.8; a.face = angOf(HX - a.x, HZ - a.z); if ((b.mem.gnaw ?? 0) < g.time) { b.mem.gnaw = g.time + 1.5 + (a.id % 4) * 0.1; const n = Object.keys(KINDS[a.kind]!.atk)[0]; if (n) startAtk(g, a, n, null); S.hp -= a.kind === "ox" ? 9 : a.kind === "warden" ? 6 : a.kind === "nipper" ? 2.2 : 3.4; g.ev("chillhearth", a.x + (HX - a.x) * 0.5, a.z + (HZ - a.z) * 0.5, { p: S.hp }); } return true;
   }
   usable(p: Actor, at: (id: string, kind: string, label: string, x: number, z: number, r: number, y?: number, bias?: number) => void) {
     const S = this.on; if (!S) return; void p; S.posts.forEach((q, i) => { const d = this.g.get(q.dog); if (q.s === 0) at("s:" + i, "post", "Light the brazier (1 coal)", q.x, q.z, 2, 1.4, -0.5); else if (q.s === 1) at("s:" + i, "post", "Set a firedog on it (3 coals)", q.x, q.z, 2, 1.8, -0.5); else if (d && d.hp < d.max * 0.7) at("s:" + i, "post", "Feed the firedog (1 coal)", q.x, q.z, 2, 1.8, -0.5); });
@@ -70,7 +70,7 @@ export class Night {
   end(won: boolean) {
     const g = this.g, S = this.on, st = this.st; if (!S) return; this.on = null; g.flags.stopclock = 0; g.flags.nightbest = Math.max(g.flags.nightbest ?? 0, won ? 6 : S.wave - 1); for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
     if (won) { g.clock = 6; g.flags.nights = (g.flags.nights ?? 0) + 1; st.give("bogiron", 2 + Math.min(4, g.flags.nights)); st.give("scrip", 8 + g.flags.nights * 2); st.giveFit(g.rng.pick(Object.keys(FITS))); st.toast(g.flags.nights === 1 ? "Dawn. Every door in Hob opens at once." : `Dawn. That is ${g.flags.nights} Long Nights. The next will be longer.`); for (const p of g.players) st.offer(p); }
-    else st.toast(`The fire guttered. Somebody got to it with a shovel before it died. You held ${Math.max(0, S.wave - 1)} waves of six.`);
+    else { const n = Math.max(0, S.wave - 1); if (n) st.give("scrip", n); st.toast(`The fire guttered. Somebody got to it with a shovel before it died. You held ${n} ${n === 1 ? "wave" : "waves"} of six${n ? `, and Hob found you ${n} scrip` : ""}.`); }
     g.ev("siegeend", HX, HZ, { p: won ? 1 : 0 }); g.ev("save", 0, 0);
   }
 }
@@ -86,7 +86,7 @@ export class Ring {
   }
   private place() {
     const g = this.g, D = g.duel!, L = g.players, solo = D.b === -1; L.forEach((p, i) => { const a = solo ? -Math.PI / 2 + (i - (L.length - 1) / 2) * 0.6 : (i / L.length) * TAU - Math.PI / 2; revive(g, p, 1); p.inv = 0; p.x = 128 + Math.sin(a) * 3.6; p.z = 152 + Math.cos(a) * 3; p.vx = p.vz = p.kx = p.kz = 0; p.face = angOf(128 - p.x, 152 - p.z); p.pl!.coals = Math.max(3, p.pl!.coals); p.pl!.cd = [0, 0]; });
-    if (solo) { if (this.foe) this.foe.gone = true; g.squads = g.squads.filter((q) => q.id !== "duel"); const f = g.spawn("ganger", 131.6, 152, { team: Team.Soot, name: "Mags Tun", carry: "mags" }); f.max *= 1.25 + 0.2 * (g.flags.magswins ?? 0) + 0.7 * (L.length - 1); f.hp = f.max; f.squad = { id: "duel", kind: "ganger", members: [f], state: "fight", t: 0, last: { x: 128, z: 152, t: g.time }, target: L[0]!.id, morale: 9, leader: f.id, home: { x: 128, z: 152, r: 8 }, leash: 99, tokT: 0, bark: 0, start: 1 }; g.squads.push(f.squad); f.ai = undefined; f.face = -Math.PI / 2; this.foe = f; }
+    if (solo) { if (this.foe) this.foe.gone = true; g.squads = g.squads.filter((q) => q.id !== "duel"); const f = g.spawn("ganger", 131.6, 152, { team: Team.Soot, name: "Mags Tun", carry: "mags" }); f.max *= 1.6 + 0.25 * (g.flags.magswins ?? 0) + 0.7 * (L.length - 1); f.hp = f.max; f.squad = { id: "duel", kind: "ganger", members: [f], state: "fight", t: 0, last: { x: 128, z: 152, t: g.time }, target: L[0]!.id, morale: 9, leader: f.id, home: { x: 128, z: 152, r: 8 }, leash: 99, tokT: 0, bark: 0, start: 1 }; g.squads.push(f.squad); f.ai = undefined; f.face = -Math.PI / 2; this.foe = f; }
     for (const p of g.projs) p.t = 1e9; g.zones.length = 0;
   }
   step(dt: number) {
