@@ -97,9 +97,10 @@ export class Renderer {
   private buildProps(m: GameMap) {
     this.fades = new Float32Array(m.props.length).fill(1); this.hidden.clear(); const counts = new Map<string, number>();
     m.props.forEach((p, i) => { const k = (p.z >> 4) * 64 + (p.x >> 4); (this.buckets.get(k) ?? this.buckets.set(k, []).get(k)!).push(i); const key = p.t + "#" + (p.seed % (PROPS[p.t]?.length ?? 1)); counts.set(key, (counts.get(key) ?? 0) + 1); });
-    this.propMat ??= raw(S.solidVS("#define INST"), S.solidFS("#define INST"), this.world, { side: THREE.DoubleSide });
+    this.propMat ??= raw(S.solidVS("#define INST"), S.solidFS("#define INST"), { ...this.world, uPeep: { value: this.peep } }, { side: THREE.DoubleSide });
     for (const [key, c] of counts) { const [t, v] = key.split("#") as [string, string]; const src = this.geoFor(t)[+v]; if (!src) continue; const cap = Math.min(c, 420), g = new THREE.InstancedBufferGeometry(); for (const a of ["position", "normal", "color", "aux"]) g.setAttribute(a, src.getAttribute(a)); const pos = new Float32Array(cap * 4), par = new Float32Array(cap * 4), ap = new THREE.InstancedBufferAttribute(pos, 4), aq = new THREE.InstancedBufferAttribute(par, 4); ap.setUsage(THREE.DynamicDrawUsage); aq.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iPos", ap); g.setAttribute("iPar", aq); g.instanceCount = 0; const me = new THREE.Mesh(g, this.propMat); me.frustumCulled = false; this.mapGroup.add(me); this.insts.set(key, { mesh: me, geo: g, pos, par, ap, aq, n: 0 }); }
   }
+  peep = Array.from({ length: 8 }, () => new THREE.Vector4());
   private propMat?: THREE.RawShaderMaterial;
   invalidate() { this.lastCull.x = 1e9; }
   private cull() {
@@ -113,11 +114,12 @@ export class Renderer {
     for (const i of this.insts.values()) { i.geo.instanceCount = i.n; i.mesh.visible = i.n > 0; i.ap.needsUpdate = i.aq.needsUpdate = true; }
   }
   /** Dither tall things that stand between a point and the camera. */
-  updateFades(pts: { x: number; y: number; z: number }[], dt: number) {
+  updateFades(pts: { x: number; y: number; z: number; r?: number }[], dt: number) {
+    this.peep.forEach((v, i) => { const p = pts[i]; if (!p) { v.z = 0; return; } const k = this.ppm; v.set(this.lw / 2 + (p.x - this.focus.x) * k, this.lh / 2 - ((p.z - this.focus.z) * Math.sin(this.elev) - (p.y + 0.85 - this.focus.y) * Math.cos(this.elev)) * k, (p.r ?? 44) * this.zoom, 0); });
     let ch = false; const want = new Set<number>(); const tan = Math.cos(this.elev) / Math.sin(this.elev);
     for (const p of pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
     for (const i of this.fading) if (!want.has(i)) { this.fades[i] = Math.min(1, this.fades[i]! + dt * 4); ch = true; if (this.fades[i]! >= 1) this.fading.delete(i); }
-    for (const i of want) { this.fading.add(i); const v = Math.max(0.32, this.fades[i]! - dt * 5); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
+    for (const i of want) { this.fading.add(i); const v = Math.max(0, this.fades[i]! - dt * 6); if (v !== this.fades[i]) { this.fades[i] = v; ch = true; } } if (ch) this.lastCull.x = 1e9;
   }
   private fading = new Set<number>();
 

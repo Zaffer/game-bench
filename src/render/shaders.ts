@@ -48,11 +48,14 @@ in vec3 vN; in vec4 vC; in vec3 vW; in vec4 vA; flat in vec4 vI;
 #ifdef BONES
 uniform vec4 uTintAdd; uniform vec4 uFrost; // frost amount, burn, flash, dissolve
 #endif
+#ifdef INST
+uniform vec4 uPeep[8];
+#endif
 void main(){
   vec3 N=normalize(vN); vec3 c=vC.rgb; float e=vC.a; vec4 H=heatAt(vW.xz);
   float dn=h21(floor(vW.xy*${PPM}.)+floor(vW.z*${PPM}.));
 #ifdef INST
-  if(vI.y<1. && h21(gl_FragCoord.xy)>vI.y) discard; // fade when hiding players
+  if(vI.y<1.){ float m=0.; for(int i=0;i<8;i++){ if(uPeep[i].z<1.) continue; float d=length((gl_FragCoord.xy-uPeep[i].xy)*vec2(1.,.82)); m=max(m,1.-smoothstep(uPeep[i].z*.62,uPeep[i].z,d)); } ivec2 q=ivec2(gl_FragCoord.xy)&3; int bm[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); if((float(bm[q.y*4+q.x])+.5)/16.>1.-m*(1.-vI.y)*.97) discard; } // a hole in whatever hides someone
   if(vA.w>0.){ float g=smoothstep(.25,.95,H.a); if(h21(floor(vW.xy*9.)+floor(vW.z*9.))>g*1.05) discard; }
   if(vA.w>0.){ vec3 lq=floor(vW*vec3(8.,8.,8.)); float lf=h21(lq.xy+lq.z*3.7), l2=h21(floor(vW.xy*14.)+floor(vW.z*14.)*5.); N=normalize(N+vec3(lf-.5,l2*.6-.2,l2-.5)*1.15); c*=.74+.5*lf*l2+.14*lf; if(l2>.93) c*=1.25; }
   c*=.94+.12*dn; c=mix(c,c*vec3(1.08,.98,.9),fract(vI.x*7.3)-.3);
