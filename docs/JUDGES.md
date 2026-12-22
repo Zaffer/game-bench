@@ -143,14 +143,27 @@ What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 
 
 ## Round 5
 ### Phone (first minutes 8.5, movement 8, combat controls 7, readability 6.5, menus 7.5, feedback 8, comfort 6.5, overall 7.5)
-- [ ] P1 heal disappears near anything usable: Use gets its own place, or heal stays while hurt with foes near
-- [ ] P2 the cluster covers the fight: camera leads away from it, buttons fade over foes
-- [ ] P3 a tap finishing a line can choose an answer (600 ms): longer deaf time, fresh press
-- [ ] P4 five controls arrive at once after the Reeve: one at a time, with a name
-- [ ] P5 hint banners sit where foes arrive, linger through fights
+- [x] P1 heal disappears near anything usable: Use gets its own place, or heal stays while hurt with foes near
+- [x] P2 the cluster covers the fight: camera leads away from it, buttons fade over foes
+- [x] P3 a tap finishing a line can choose an answer (600 ms): longer deaf time, fresh press
+- [x] P4 five controls arrive at once after the Reeve: one at a time, with a name
+- [x] P5 hint banners sit where foes arrive, linger through fights
 - [ ] P6 raid arrows confuse: one family, pinned to the edge, no quest arrow
-- [ ] P7 quest text unboxed over snow; working costs vanish on snow
-- [ ] P8 the shop buys on one tap, list shifts under the finger
-- [ ] P9 downed explained badly; hearth beside Tam not prompted
-- [ ] P10 top buttons small and tight; dog and ember next to Map
+- [x] P7 quest text unboxed over snow; working costs vanish on snow
+- [x] P8 the shop buys on one tap, list shifts under the finger
+- [x] P9 downed explained badly; hearth beside Tam not prompted
+- [x] P10 top buttons small and tight; dog and ember next to Map
 - [ ] P11 lid lesson never starts (walked up with `walk`); 150 % words break pack, long dialogue, map; 140 % buttons overlap; Firedog price ignores the old trade; toasts overprint; strike held blocks guard; bubble tail while fishing; combat buttons while fishing
+### Couch (joining 9.5, camera 6, who is who 7, together 9, fairness 8.5, downtime 6, combat 7, fun 8.5, overall 8)
+- [x] D1 the great choice can be tapped away by both pressing A: deaf time, no default, a marker each; secret vote revealed at once, arm-wrestle, the loser's objection remembered
+- [x] D2 small choices share one cursor: gold and blue markers
+- [x] D3 talk seizes the partner anywhere: beyond 8 m or in a menu, the talk is the talker's own, half width
+- [x] D4 walking apart hides players under the HUD; no arrow to a partner; leash 59 m to about 35 m
+- [x] D5 finale tune: portrait of the singer on each note, neutral icons; colour when one sings alone
+- [x] D6 melee pile-ups, hidden foes outlined, brighter night rims
+- [x] D7 coats remove identity: keep the hero's colour on every coat
+- [x] D8 partner at NPC cards: whisper, bet, or roam
+- [x] D9 last act belongs to one player: both hold; text off the heroes
+- [x] D10 a "Not yet" to travel should only cancel
+- [ ] D11 stale purse with two shops; buying twice by a double press; B closes shop and then reopens the talk; pack over cards; half pack overprints; "Open the tin" does nothing from the right; coal thrown at 2-2.5 m lands on the floor; bubbles overlap; boss under his own bar; dunked with the egg when standing still; anglers overlap; Dagny beside the lit hearth heals; lean shows nothing on the HUD
+- Wishes: Pip's list as a picture to keep, a line of it and a dare on Carry on

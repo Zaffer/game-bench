@@ -2,7 +2,7 @@ import { Renderer } from "./render/renderer";
 import { View } from "./render/view";
 import { buildVale } from "./sim/map";
 import { Game } from "./sim/game";
-import { Actor, Cmd, Ev, noCmd } from "./sim/types";
+import { Actor, B, Cmd, Ev, noCmd } from "./sim/types";
 import { HEROES } from "./sim/data";
 import { clamp, dist, hyp } from "./core/math";
 import { Dev, Input } from "./input";
@@ -94,12 +94,12 @@ export class App {
   /** Buttons that closed a menu do nothing in the world until they are let go. */
   private eat(dev: string) { this.held.set(dev, -1); }
   private feed() {
-    const g = this.game!, v = this.view; this.input.feet = !!g.story.ball.on; this.seats.forEach((s, i) => { const pl = s.p.pl!, ag = this.agentCmds[i]; if (ag) { pl.cmd = { ...ag() }; return; } const d = this.seatDev(i); if (!d) { pl.cmd = noCmd(); return; } const c = this.input.read(d, () => { const y = g.map.height(s.p.x, s.p.z) + 0.5, [x, z] = v.r.unproject(this.input.mx, this.input.my, y); return { x: x - s.p.x, z: z - s.p.z }; }); let h = this.held.get(d.id) ?? 0; h &= c.b; this.held.set(d.id, h); const own = this.ui.panels.some((p) => !p.seatless && p.owner === i); c.b &= ~h; if (own) { this.held.set(d.id, c.b | h); c.b = 0; c.mx = c.mz = 0; } pl.cmd = c; });
+    const g = this.game!, v = this.view; this.input.feet = !!g.story.ball.on; this.seats.forEach((s, i) => { const pl = s.p.pl!, ag = this.agentCmds[i]; if (ag) { pl.cmd = { ...ag() }; return; } const d = this.seatDev(i); if (!d) { pl.cmd = noCmd(); return; } const c = this.input.read(d, () => { const y = g.map.height(s.p.x, s.p.z) + 0.5, [x, z] = v.r.unproject(this.input.mx, this.input.my, y); return { x: x - s.p.x, z: z - s.p.z }; }); const Z = g.story.cards?.z; this.watch[i] = !!Z && Z.by === s.p.id && !!g.story.cards?.T && !!(c.b & (B.dash | B.use | B.strike)); let h = this.held.get(d.id) ?? 0; h &= c.b; this.held.set(d.id, h); const own = this.ui.panels.some((p) => !p.seatless && p.owner === i); c.b &= ~h; if (Z && Z.by === s.p.id && this.ui.any("cards")) { c.b = 0; c.mx = c.mz = 0; } if (own) { this.held.set(d.id, c.b | h); c.b = 0; c.mx = c.mz = 0; this.shut[i] = performance.now(); } else if (performance.now() - (this.shut[i] ?? -9e9) < 450) c.b &= ~(B.use | B.stoke); /* the press that says goodbye does not say hello again */ pl.cmd = c; });
   }
   /** Two people on one sofa share one screen, so neither can walk off the edge of it. */
-  private tugT = 0; private tugAt = -99;
+  private tugT = 0; private tugAt = -99; private shut: number[] = []; /** Leaning over somebody's shoulder, by seat. */ watch: boolean[] = [];
   private leash() {
-    const L = this.seats.map((s) => s.p); if (L.length < 2) return; const r = this.view.r, g = this.game!, W = r.lw / 24 / 0.5 - 6, H = r.lh / 24 / Math.sin(r.elev) / 0.5 - 10; const up = L.filter((p) => p.act !== "down"), A = up.length ? up : L; const x0 = Math.min(...A.map((p) => p.x)), x1 = Math.max(...A.map((p) => p.x)), z0 = Math.min(...A.map((p) => p.z)), z1 = Math.max(...A.map((p) => p.z)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const L = this.seats.map((s) => s.p); if (L.length < 2) return; const r = this.view.r, g = this.game!, W = Math.min(36, r.lw / 24 / 0.58 - 9), H = Math.min(26, (r.lh / 24 / Math.sin(r.elev) - 9) / 0.58); const up = L.filter((p) => p.act !== "down"), A = up.length ? up : L; const x0 = Math.min(...A.map((p) => p.x)), x1 = Math.max(...A.map((p) => p.x)), z0 = Math.min(...A.map((p) => p.z)), z1 = Math.max(...A.map((p) => p.z)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     let tug: Actor | null = null as Actor | null; for (const p of L) { const ox = Math.abs(p.x - cx) - W / 2, oz = Math.abs(p.z - cz) - H / 2; if (ox <= 0 && oz <= 0) continue; if (ox > 4 || oz > 4) { const o = A.find((q) => q !== p); if (o) { const q = g.solid(o.x + 1, o.z + 0.5); g.ev("tug", p.x, p.z, { id: p.id }); p.x = q.x; p.z = q.z; g.ev("tug", p.x, p.z, { id: p.id }); g.story.toast2("catchup", `${p.pl!.name} runs to catch up. Nobody gets left out of the light.`); } continue; } const nx = clamp(p.x, cx - W / 2, cx + W / 2), nz = clamp(p.z, cz - H / 2, cz + H / 2); if (g.map.walkable(nx, nz, 0.3)) { p.x = nx; p.z = nz; } const c = p.pl!.cmd; if (c.mx * (p.x - cx) * +(ox > 0) + c.mz * (p.z - cz) * +(oz > 0) > 0 && p.act !== "down") tug = p; }
     if (!tug) { this.tugT = Math.max(0, this.tugT - 0.03); return; } this.tugT += 1 / 60; if (this.tugT > 0.8 && g.time - this.tugAt > 14) { this.tugAt = g.time; this.tugT = 0; const o = A.find((q) => q !== tug); g.ev("tug", tug.x, tug.z, { id: tug.id }); if (o && !o.say) { g.bark(o, ["Wait for me.", "Not without me.", "Hold on. Hold ON.", "We go together or I go home."][g.rng.int(0, 3)]!, 2.2); g.ev("tug", o.x, o.z, { id: o.id }); } }
   }
