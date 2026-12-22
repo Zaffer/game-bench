@@ -40,7 +40,7 @@ export class Night {
     { const c = g.clock < 12 ? g.clock + 24 : g.clock; g.clock = Math.min(Math.max(c, 20.2 + (S.win ? Math.max(0, S.wave - 0.5) : S.wave) * 1.5), c + dt * 0.05) % 24; }
     if (S.hp <= 0) { this.end(false); return; }
     if (S.phase === "wait" && S.t <= 0) this.send(); else if (S.phase === "fight" && !L.length && !(S.win && this.st.boss)) {
-      if (S.wave >= S.of) { this.end(true); return; } S.phase = "wait"; S.t = 17; S.hp = Math.min(100, S.hp + 6); this.fill(); this.lanes(); g.ev("held", HX, HZ, { p: S.wave });
+      if (S.wave >= S.of) { this.end(true); return; } S.phase = "wait"; S.t = S.wave < 2 ? 10 : S.wave < 3 ? 13 : 16; S.hp = Math.min(100, S.hp + 6); this.fill(); this.lanes(); g.ev("held", HX, HZ, { p: S.wave });
     }
   }
   private send() {
@@ -93,14 +93,14 @@ export class Night {
   }
 }
 
-export interface Bout { t: number; b: number; score: number[]; ids: number[]; on: boolean; round: number; say: string }
+export interface Bout { /** Mags is showing somebody how the lid works: how many blows have been turned so far, plus one. */ lesson?: number;  t: number; b: number; score: number[]; ids: number[]; on: boolean; round: number; say: string }
 /** Wednesday nights in the square. First to two; nobody gets hurt, not properly. */
 export class Ring {
-  foe: Actor | null = null;
+  foe: Actor | null = null; private was = 0;
   constructor(private st: Story, private g: Game) {}
   start(k: string) {
     const g = this.g; this.st.dlg = null; g.duel = { t: -2.4, b: k === "pvp" ? 0 : -1, score: g.players.map(() => 0), ids: g.players.map((p) => p.id), on: true, round: 1, say: "" }; if (k !== "pvp") g.duel.score = [0, 0];
-    if (k === "mags") { const n = g.actors.find((a) => a.npc === "mags"); if (n) n.gone = true; g.flags.sootwas = g.flags.sootpeace ?? 0; g.flags.sootpeace = 0; } this.place(); g.ev("duel", 128, 152);
+    if (k === "lesson") g.duel.lesson = 1; if (k === "mags" || k === "lesson") { const n = g.actors.find((a) => a.npc === "mags"); if (n) n.gone = true; g.flags.sootwas = g.flags.sootpeace ?? 0; g.flags.sootpeace = 0; } this.place(); g.ev("duel", 128, 152);
   }
   private place() {
     const g = this.g, D = g.duel!, L = g.players, solo = D.b === -1; L.forEach((p, i) => { const a = solo ? -Math.PI / 2 + (i - (L.length - 1) / 2) * 0.6 : (i / L.length) * TAU - Math.PI / 2; revive(g, p, 1); p.inv = 0; p.x = 128 + Math.sin(a) * 3.6; p.z = 152 + Math.cos(a) * 3; p.vx = p.vz = p.kx = p.kz = 0; p.face = angOf(128 - p.x, 152 - p.z); p.pl!.coals = Math.max(3, p.pl!.coals); p.pl!.cd = [0, 0]; });
@@ -108,9 +108,10 @@ export class Ring {
     for (const p of g.projs) p.t = 1e9; g.zones.length = 0; for (const a of g.actors) if (!a.pl && !a.npc && !a.boss && a !== this.foe && a.team !== Team.Players && a.team !== Team.Folk && dist(a.x, a.z, 128, 152) < 30) a.gone = true;
   }
   step(dt: number) {
-    const g = this.g, D = g.duel; if (!D) return; const was = D.t; D.t += dt; for (const p of [...g.players, ...(this.foe ? [this.foe] : [])]) { const d = dist(p.x, p.z, 128, 152); if (d > 8.5) { p.x += ((128 - p.x) / d) * (d - 8.5); p.z += ((152 - p.z) / d) * (d - 8.5); } if (D.t < 0) { p.vx = p.vz = 0; if (p.ai) p.ai.cd = 0.5; } }
+    const g = this.g, st = this.st, D = g.duel; if (!D) return; const was = D.t; D.t += dt; for (const p of [...g.players, ...(this.foe ? [this.foe] : [])]) { const d = dist(p.x, p.z, 128, 152); if (d > 8.5) { p.x += ((128 - p.x) / d) * (d - 8.5); p.z += ((152 - p.z) / d) * (d - 8.5); } if (D.t < 0) { p.vx = p.vz = 0; if (p.ai) p.ai.cd = 0.5; } }
     for (const s of [-2.4, -1.6, -0.8]) if (was <= s && D.t > s) g.ev("count", 128, 152); if (was < 0 && D.t >= 0) g.ev("fight", 128, 152); D.say = D.t < 0 ? (D.t < -1.6 ? "Round " + ["one", "two", "three", "four", "five"][D.round - 1] : D.t < -0.8 ? "Ready" : "Set") : D.t < 0.7 ? "Go" : "";
     if (D.t < 0.2) return; const solo = D.b === -1, f = this.foe, up = g.players.filter((p) => p.act !== "down"); if (D.t > 900) { if (D.t > 902) { D.t = -2.4; D.round++; this.place(); } return; }
+    if (D.lesson && f) { f.hp = f.max; f.poise = f.pmax; if (f.ai) f.ai.cd = Math.max(f.ai.cd, 0.25); for (const p of g.players) p.hp = Math.max(p.hp, p.max * 0.4); if (D.lesson !== this.was) { this.was = D.lesson; if (D.lesson > 1 && D.lesson < 4) g.bark(f, ["", "", "There. Hear that? That's the sound.", "Again. Don't look so pleased."][D.lesson]!, 2.2); } if (D.lesson < 4 && D.t < 80) return; const ok = D.lesson >= 4; g.duel = null; this.was = 0; f.gone = true; this.foe = null; g.squads = g.squads.filter((q) => q.id !== "duel"); g.flags.sootpeace = g.flags.sootwas ?? 0; if (ok) g.flags.lidlesson = 1; for (const p of g.players) { revive(g, p, 1); } st.people(); g.ev("duelend", 128, 152); st.toast(ok ? "“That's it. That's all it is.” A blow turned gives you a coal back, and leaves whoever threw it standing there wondering." : "“That'll do. It's only timing. Something bigger will finish the lesson.”"); g.ev("save", 0, 0); return; }
     let win = -1; if (solo) { if (!f || f.dead || f.gone || f.hp < f.max * 0.1) win = 0; else if (!up.length) win = 1; } else if (up.length <= 1) win = up.length ? D.ids.indexOf(up[0]!.id) : 0; if (win < 0) return;
     D.score[win]!++; g.slow = 0.25; g.slowT = 0.5; g.ev("point", 128, 152, { p: win }); if (solo && f && win === 0) { f.hp = Math.max(1, f.hp); f.dead = false; g.setAct(f, "yield", 9); if (f.squad) f.squad.state = "yield"; }
     if (D.score[win]! < 2) { D.t = 900; const n = solo ? (win ? "Mags" : g.players.length > 1 ? "You two" : g.players[0]!.pl!.name) : g.get(D.ids[win]!)?.pl?.name; D.say = `${n} ${n === "You two" ? "take" : "takes"} the round`; return; } this.end(win);

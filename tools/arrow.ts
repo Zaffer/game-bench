@@ -1,0 +1,4 @@
+// Where the arrow sends you: from a spot, towards a lead. bun tools/arrow.ts
+import { Game } from "../src/sim/game"; import { buildVale } from "../src/sim/map"; import { findPath, clear } from "../src/sim/path";
+const g = new Game(buildVale(), 5); g.addPlayer("maren", 0); g.story.begin();
+for (const [sx, sz] of [[135, 147], [128, 160], [121, 141], [135, 120], [128, 128]] as const) for (const [tx, tz] of [[125, 229], [199, 125], [60, 224], [128, 133]] as const) { const d = Math.hypot(tx - sx, tz - sz), k = Math.min(1, 26 / d), x = sx + (tx - sx) * k, z = sz + (tz - sz) * k, t0 = performance.now(), o = findPath(g, sx, sz, x, z, 2600), ms = performance.now() - t0; console.log(sx, sz, "->", tx, tz, clear(g, sx, sz, sx + (x - sx) * .6, sz + (z - sz) * .6) ? "clear" : "via " + JSON.stringify(o?.find((q) => Math.hypot(q.x - sx, q.z - sz) > 6)) + " of " + o?.length, ms.toFixed(1) + "ms"); }

@@ -44,6 +44,9 @@ export class Renderer {
     this.scene.add(this.mapGroup, this.actors); this.scene.matrixWorldAutoUpdate = true; this.resize();
   }
 
+  /** With nobody in the fourth seat, its outline is lent to whoever you are fighting. */
+  veilFoe() { (this.mVeil.uniforms.uCols!.value as THREE.Vector3[])[3]!.set(1, 0.42, 0.34); }
+
   /** Internal height sits near 360 lines whatever the panel is; upscale is always a whole number. */
   resize() {
     const dpr = window.devicePixelRatio || 1, w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));

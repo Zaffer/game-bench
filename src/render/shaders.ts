@@ -29,7 +29,7 @@ out vec3 vN; out vec4 vC; out vec3 vW; out vec4 vA; flat out vec4 vI;
 void main(){
   vec3 p=position, n=normal;
 #ifdef INST
-  float c=cos(iPar.x), s=sin(iPar.x); mat3 R=mat3(c,0.,-s, 0.,1.,0., s,0.,c);
+  float tk=floor((iPar.x+32.)/64.), yw=iPar.x-tk*64., c=cos(yw), s=sin(yw), tc=cos(tk*.02), ts=sin(tk*.02); mat3 R=mat3(c,0.,-s, 0.,1.,0., s,0.,c)*mat3(1.,0.,0., 0.,tc,ts, 0.,-ts,tc);
   p=R*p*iPos.w; n=R*n;
   float w=aux.y*(sin(uTime*1.3+iPos.x*.7+iPos.z*.4+p.y*1.2)+.45*sin(uTime*3.1+iPos.x*1.9+p.x*3.))*.06; p.x+=w; p.z+=w*.4;
   p+=iPos.xyz; vI=vec4(iPar.y,iPar.z,iPar.w,0.);
