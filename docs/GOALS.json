@@ -89,6 +89,17 @@
       "story": 9.5,
       "art": 9,
       "note": "a blind couple, answered by min 657"
+    },
+    {
+      "round": 10,
+      "minute": 657,
+      "solo_whole_story": 8.5,
+      "first_ten_minutes": 9,
+      "writing": 9.5,
+      "art": 9.5,
+      "solo_combat": 7.5,
+      "couple_before_the_ending": 7.5,
+      "note": "the couple did not reach the ending, so its score covers Hob, nights and menus only; answered by min 690"
     }
   ],
   "checks": {

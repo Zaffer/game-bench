@@ -228,3 +228,15 @@ First ten minutes 9, joining 8.5, combat for two 8, readability 7, the less expe
 - [x] too many notes on screen in a fight, some twice; snowfall over the fight
 - [x] Dagny fell before her hose was understood: a line about it, and a little more of her (2500, no more retries than before over 12 seeds)
 - [x] stray foes standing about in the ending
+
+### Round 10 (blind, build of min 657): solo, whole story 8.5; couple in Hob 7.5 (did not reach the ending)
+- [x] **a title held back by a fight was thrown away** ("The fire guttered" after a lost night, hearth names): only names of places you have left are dropped now
+- [x] bosses fought behind their own name: the camera keeps the top strip clear
+- [x] wanderers walked into Dagny's duel
+- [x] the hint about warming yourself comes first when you are below 40 %, in boss fights too
+- [x] "The fire has something for you" waits until the fight is over
+- [x] fewer blows at once from the others while a boss is up
+- [x] nobody told you to spend your iron: a line in Hob when you can afford an edge
+- [x] defences: the first night pays for one, and what you cannot afford is shown, dimmed
+- [x] the Mere marker sat 13 m short of where she wakes; duels filmed closer; people no longer talk from inside each other; Mags remembers losing; big captions have a backing
+- [ ] the hatchling holds your bootlace in the text but lies in the nest in the picture; a rejoining friend starts on the first free bearer, not their last

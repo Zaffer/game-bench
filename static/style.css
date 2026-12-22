@@ -226,3 +226,5 @@ body[data-dev=touch] .hud:has(~.pick) .lead,body[data-dev=touch]:has(.pick) .lea
 @media (orientation:portrait){body[data-dev=touch] .hud.bossy .toasts{top:calc(var(--u)*82 + var(--th) + var(--st))!important}}.hud:has(.tune) .toasts{opacity:0}
 .tablebox .hand.own .cd.held{transform:translateY(calc(var(--u)*-2))}.tablebox .tip{position:relative;z-index:3}
 @media (orientation:portrait){body[data-dev=touch] .bearer.s0 .chg{top:calc(100% + var(--u)*11 + var(--th))}}
+.ch .f.dim{opacity:.5}.aloud{background:radial-gradient(ellipse 52% 60% at 50% 50%,#100d18a0 0,#100d1860 55%,#100d1800 100%);padding:calc(var(--u)*9) 0}
+@media (orientation:landscape){body[data-dev=touch] .hud.bossy .hint{left:calc(var(--u)*8 + var(--sl,0px));right:auto;top:calc(var(--u)*44 + var(--st));transform:none;animation:none;text-align:left;max-width:29vw}body[data-dev=touch] .hud.bossy:has(.hint) .toasts{opacity:0}}
