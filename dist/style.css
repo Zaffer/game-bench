@@ -212,3 +212,4 @@ body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
 .pick .later{width:max-content;margin:calc(var(--u)*5) auto 0;padding:calc(var(--u)*3) calc(var(--u)*10);color:#e2d6c2;font:calc(var(--u)*12)/1.2 J10;background:#14121cc0;cursor:pointer;pointer-events:auto}body[data-dev=touch] .pick .later{font:calc(var(--u)*14)/1.3 J15;padding:calc(var(--u)*6) calc(var(--u)*22);box-shadow:0 0 0 calc(var(--u)*1) var(--line)}
 @media (orientation:portrait){.title h1{font-size:calc(var(--u)*62)}}
 @media (orientation:landscape){body[data-dev=touch] .lead{max-width:min(calc(var(--u)*300),50vw)}body[data-dev=touch] .lead p{font-size:calc(var(--u)*9.5);-webkit-line-clamp:2}}
+.hud:has(.hint.h3) .lead{visibility:hidden}
