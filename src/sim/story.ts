@@ -327,8 +327,12 @@ export class Story {
   /** Something new for Hob, and everybody out of doors to see it go up. */
   unv: { x: number; z: number; t: number; up: boolean; f: () => void } | null = null;
   unveil(x: number, z: number, f: () => void, r = 1) {
-    const g = this.g; this.shops = []; this.unv = { x, z, t: 0, up: false, f }; const L = g.actors.filter((a) => a.npc && a.kind === "npc" && !a.gone && a.act !== "seat" && dist(a.x, a.z, 128, 143) < 40).slice(0, 7);
-    L.forEach((a, i) => { const t = (i + 0.5) / L.length, b = -1.35 + t * 2.7, q = g.solid(x + Math.sin(b) * 4.1 * r, z + Math.cos(b) * 3.1 * r); a.x = q.x; a.z = q.z; a.y = g.map.height(q.x, q.z); a.vx = a.vz = 0; a.face = angOf(x - q.x, z - q.z); if (a.ai) { a.ai.goal = { x: q.x, z: q.z }; a.ai.roleT = 5; } g.setAct(a, "idle"); }); for (const p of g.livePlayers()) p.face = angOf(x - p.x, z - p.z); g.ev("unveil", x, z);
+    const g = this.g; this.shops = []; this.unv = { x, z, t: 0, up: false, f }; this.gather(x, z, r); for (const p of g.livePlayers()) p.face = angOf(x - p.x, z - p.z); g.ev("unveil", x, z);
+  }
+  /** Hob comes out of doors and stands about, looking at something. */
+  private gather(x: number, z: number, r: number) {
+    const g = this.g, L = g.actors.filter((a) => a.npc && a.kind === "npc" && !a.gone && a.act !== "seat" && dist(a.x, a.z, 128, 143) < 40 && !g.players.some((p) => dist(p.x, p.z, a.x, a.z) < 2.6)).slice(0, 7);
+    L.forEach((a, i) => { const t = (i + 0.5) / L.length, b = -1.35 + t * 2.7, far = g.players.some((p) => dist(p.x, p.z, x + Math.sin(b) * 4.1 * r, z + Math.cos(b) * 3.1 * r) < 1.7) ? 1.5 : 1, q = g.solid(x + Math.sin(b) * 4.1 * r * far, z + Math.cos(b) * 3.1 * r * far); a.x = q.x; a.z = q.z; a.y = g.map.height(q.x, q.z); a.vx = a.vz = 0; a.face = angOf(x - q.x, z - q.z); if (a.ai) { a.ai.goal = { x: q.x, z: q.z }; a.ai.roleT = 5; } g.setAct(a, "idle"); });
   }
   private stepUnv(dt: number) {
     const U = this.unv, g = this.g; if (!U) return; const was = U.t; U.t += dt; for (const k of [0.45, 0.72]) if (was < k && U.t >= k) g.ev("knock", U.x, U.z); if (!U.up && U.t > 1) { U.up = true; U.f(); const L = g.actors.filter((a) => a.npc && a.kind === "npc" && !a.gone && dist(a.x, a.z, U.x, U.z) < 8); L.slice(0, 3).forEach((a) => g.setAct(a, "happy", 1.4)); if (L.length) g.bark(g.rng.pick(L), g.rng.pick(["Oh.", "Would you look at that.", "It's level. I checked.", "That's ours, that is.", "Well. There it is."]), 2); } if (U.t > 3.3) this.unv = null;
@@ -360,7 +364,7 @@ export class Story {
   }
 
   /* ---- the egg ---- */
-  takeEgg() { const g = this.g; g.flags.egg_out = 1; const h = g.map.hearths.find((q) => q.great)!; h.lit = false; g.heat.rebase(); const p = g.get(this.dlg?.by ?? 0) ?? g.players[0]!; this.egg = { x: p.x, z: p.z, held: 0, y: 1 }; g.ev("eggout", h.x, h.z); g.flags.trust = 0; g.flags.kin = 0; if (g.clock < 19.2 && g.clock > 5) g.clock = 19.2; this.tracked = "carry"; this.wakeAll(); }
+  takeEgg() { const g = this.g; g.flags.egg_out = 1; const h = g.map.hearths.find((q) => q.great)!; h.lit = false; g.heat.rebase(); const p = g.get(this.dlg?.by ?? 0) ?? g.players[0]!; { /* it comes out of the hearth, on the side they are standing */ const a = angOf(p.x - h.x, p.z - h.z), q = g.solid(h.x + Math.sin(a) * 3.1, h.z + Math.cos(a) * 3.1); this.egg = { x: q.x, z: q.z, held: 0, y: 1 }; this.gather(q.x, q.z, 1.5); } g.ev("eggout", h.x, h.z); g.flags.trust = 0; g.flags.kin = 0; if (g.clock < 19.2 && g.clock > 5) g.clock = 19.2; this.tracked = "carry"; this.wakeAll(); }
   private wakeAll() { this.g.flags.hunted = 1; }
   lift(p: Actor) { if (!this.egg) return; this.egg.held = p.id; p.pl!.carryEgg = true; this.g.ev("lift", p.x, p.z, { id: p.id }); }
   /** Thrown, underarm, to somebody who had better be looking. */
