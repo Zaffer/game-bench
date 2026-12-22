@@ -1,4 +1,5 @@
 import { onWatch } from "./relief";
+import { strayed } from "./strays";
 import { isPet, stepPet } from "./pets";
 import { TAU, angDiff, angOf, clamp, damp, dist, hyp, sat, turnTo, wrap } from "../core/math";
 import type { Game, Hurt } from "./game";
@@ -134,7 +135,7 @@ function ringPack(g: Game, a: Actor, dt: number) {
 }
 /* ------------------------------------------------------------------ minds */
 export function stepAI(g: Game, a: Actor, dt: number) {
-  const b = brain(a), k = KINDS[a.kind]; if (a.npc) { stepNpc(g, a, dt); return; } if (!k) return; b.cd -= dt; b.roleT -= dt;
+  const b = brain(a), k = KINDS[a.kind]; if (a.npc) { stepNpc(g, a, dt); return; } if (!k) return; if (strayed(g, a, dt)) return; b.cd -= dt; b.roleT -= dt;
   if (a.boss) { stepBoss(g, a, dt); return; } if (stepAtk(g, a, dt)) return; if (a.act === "alert") { halt(a, dt); const t = g.get(a.squad?.target ?? 0); if (t) faceTo(a, t, dt); if (a.t >= a.dur) g.setAct(a, "idle"); return; } if (a.act === "yield") { halt(a, dt); return; } if (a.act === "watch" && a.squad?.state === "yield") { ringside(g, a, dt); return; }
   if (a.act === "buried") { a.vx = a.vz = 0; const warm = g.heat.at(a.x, a.z) > 0.25; let near = false; for (const p of g.near(a.x, a.z, 2.5, (q) => !!q.pl && q.act !== "down")) if (dist(p.x, p.z, a.x, a.z) < (p.speed > 3.6 ? 2.3 : 1.5) && g.signature(p) > 0.05) near = true; b.mem.up = (b.mem.up ?? 0) + (near || warm ? dt : a.squad?.state === "fight" ? dt * 0.12 : 0); if (b.mem.up > (near ? 0.12 : 0.5) || a.lastHit < 0.2) { g.setAct(a, "rise", 0.62); g.ev("unbury", a.x, a.z, { id: a.id }); b.aware = 2; b.cd = 0.15; } return; }
   if (a.act === "rise") { a.vx = a.vz = 0; const t = g.nearestPlayer(a.x, a.z); if (t) faceTo(a, t, dt); if (a.t >= a.dur) { g.setAct(a, "idle"); const q = a.squad; if (q && t && (q.state === "calm" || q.state === "search")) { q.state = "fight"; q.t = 0; q.target = t.id; q.last = { x: t.x, z: t.z, t: g.time }; for (const m of q.members) if (m.act !== "buried") m.ai!.aware = 2; } } return; }

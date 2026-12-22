@@ -77,7 +77,7 @@ export class Relief {
   private waking = 0;
   private wake() {
     const g = this.st.g, i = (this.post = this.at), q = POSTS[i]!; for (const a of g.actors) if (a.npc === "w" + i) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc === "w" + i)); const t = g.nearestPlayer(q.x, q.z); const S: Squad = { id: "posted", kind: "warden", members: [], state: "fight", t: 0, last: { x: q.x, z: q.z, t: g.time }, target: t?.id ?? 0, morale: 9, leader: 0, home: { x: q.x, z: q.z, r: 2 }, leash: 15, tokT: 0, bark: 0, start: 1 };
-    const a = g.spawn("warden", q.x, q.z, { squad: S, lvl: 1, look: 100 + i, name: "Somebody on watch", face: q.f }); a.ai = { role: "engage", roleT: 0, goal: { x: q.x, z: q.z }, cd: 0.9, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x: q.x, z: q.z }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 2, mood: "", target: t?.id ?? 0 }; S.members.push(a); S.leader = a.id; g.squads.push(S); g.setAct(a, "alert", 0.7); g.ev("crack", q.x, q.z, { id: a.id }); g.ev("alert", q.x, q.z, { id: a.id, s: "warden" }); this.foe = a;
+    const a = g.spawn("warden", q.x, q.z, { squad: S, lvl: 1, look: 1000 + i, name: "Somebody on watch", face: q.f }); a.ai = { role: "engage", roleT: 0, goal: { x: q.x, z: q.z }, cd: 0.9, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x: q.x, z: q.z }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 2, mood: "", target: t?.id ?? 0 }; S.members.push(a); S.leader = a.id; g.squads.push(S); g.setAct(a, "alert", 0.7); g.ev("crack", q.x, q.z, { id: a.id }); g.ev("alert", q.x, q.z, { id: a.id, s: "warden" }); this.foe = a;
   }
   step(dt: number) {
     const st = this.st, g = st.g; if (g.client || g.mapId !== "vale") return; if (this.waking && !st.dlg) { this.waking = 0; this.wake(); }

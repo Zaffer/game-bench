@@ -20,7 +20,7 @@ Co-op
 - [x] C15 strangers wander into bouts
 - [x] C16 throw the egg to each other, taught early
 Solo
-- [ ] S1 stranded after the ending (ferry?)
+- [x] S1 stranded after the ending (kill ends in Hob, home ends at the ferry stone; both walk back)
 - [x] S2 villagers react: egg taken, spring, post-game; no repeats
 - [x] S3 last boss must be faced, must be visible
 - [x] S4 one Dagny

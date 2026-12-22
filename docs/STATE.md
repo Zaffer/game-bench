@@ -28,3 +28,4 @@
 - The Relief of the North Watch (`src/sim/relief.ts`, `tools/relief.ts`): five posts, a roster, names matched to looks; wrong name wakes one; relieved ones sit at the table, give the Watch greatcoat and turn out in Long Nights from wave 2. Barks no longer overlap each other.
 
 - Things to put up round Hob (`src/sim/works.ts`, flags k0..k7, kh0..kh7): stakes, slag trough, old stove on eight places. `WORKS=12331213 bun tools/night.ts 1 0.7 1`: a bot that loses at grade 1 without them wins with any of the three.
+- Things that happen on the road (`src/sim/strays.ts`, `tools/strays.ts [1..6]`): dog's scent, Wen Harrow's chimney (then lamps along every road), Duchess the ox (walks to Nessa's lodge and stays), a pair of Hearthless, a coal cart under attack, the procession in the storm. One about every 90 s of walking; state in flags st_k/st_x/st_z/st_s, seen in sy1..sy6. Fixed: random wardens crashed the renderer (look >= 100 meant a named one; now 1000+).
