@@ -1,0 +1,21 @@
+{
+  "name": "coalbearers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun tools/build.ts",
+    "dev": "bun tools/dev.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "trystero": "^0.27.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}
