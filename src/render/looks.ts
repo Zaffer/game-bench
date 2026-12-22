@@ -26,6 +26,8 @@ export const FOLK_LOOK: Record<string, Look> = {
   dagny: { coat: 0xb0522c, trim: 0x2d2b33, skin: 0xd2a284, hair: 0xe0913a, hairdo: "braid", hat: "none", goggles: true, carry: "maul", tool: "steamhammer", pants: 0x2d2b33, w: 1.14, skirt: 0.3, hem: 1.2, shoulder: 0x4a4e58 },
   tam: { coat: 0x7c9a66, trim: 0xe8dcc0, skin: 0xc99f86, hair: 0x8a6a48, hairdo: "short", beard: 0x8a6a48, hat: "wide", hatCol: 0xb99a5e, carry: "none", pants: 0x5a4a3c, skirt: 0.26 },
 };
+const WATCH: Partial<Look> = { trim: 0xc3d4de, skin: 0x9fb4c0, pants: 0x34404e, skirt: 0.44, hem: 1.24, shoulder: 0x9cc3d4, w: 1.14, eyes: 0xd9f4ff, ice: true };
+for (const [i, L] of ([{ coat: 0x3f5468, hair: 0xc8ced6, hairdo: "bun", hat: "none", carry: "staff", tool: "spear", old: true }, { coat: 0x4a6076, hair: 0x7a5a40, hairdo: "mop", hat: "wool", hatCol: 0x6b7f90, scarf: 0xc23a30, carry: "staff", tool: "spear", w: 1, scale: 0.94 }, { coat: 0x3a4a54, hair: 0x3a3438, hairdo: "braid", hat: "helm", hatCol: 0x6d7f90, carry: "axe", tool: "icemace", lid: "door", w: 1.26 }, { coat: 0x4c4f6a, hair: 0x8d8a88, hairdo: "short", beard: 0x9d9a98, hat: "hood", hatCol: 0x3c4058, carry: "staff", tool: "spear", hunch: 0.24, w: 1.2 }, { coat: 0x33424e, hair: 0x2c2a30, hairdo: "long", hat: "cap", hatCol: 0x2c3640, carry: "staff", tool: "spear", w: 1.02 }] as Look[]).entries()) FOLK_LOOK["w" + i] = { ...WATCH, ...L } as Look;
 export const FOE_LOOK: Record<string, Look[]> = {
   hollow: [{ coat: 0x66758c, trim: 0x8fa6b8, skin: 0x8ea9b8, hair: 0xb9ccd6, hairdo: "long", hat: "none", eyes: 0xc9f6ff, eyeGlow: true, carry: "none", ragged: true, ice: true, hunch: 0.32, idle: "limp", pants: 0x465062, skirt: 0.4, hem: 1.2, w: 0.92 }, { coat: 0x7a6d6a, trim: 0x9fb2bd, skin: 0x8ea9b8, hair: 0x9fb2bd, hairdo: "none", hat: "hood", hatCol: 0x5c5456, eyes: 0xc9f6ff, eyeGlow: true, carry: "none", ragged: true, ice: true, hunch: 0.36, idle: "limp", pants: 0x465062, skirt: 0.34, w: 0.95 }, { coat: 0x5c7070, trim: 0x9fb2bd, skin: 0x8ea9b8, hair: 0xa9bcc6, hairdo: "none", hat: "cap", hatCol: 0x3f4b52, eyes: 0xc9f6ff, eyeGlow: true, carry: "none", ragged: true, ice: true, hunch: 0.28, idle: "limp", pants: 0x465062, skirt: 0.18, w: 1 }],
   picker: [{ coat: 0x60777a, trim: 0x9fb2bd, skin: 0x8ea9b8, hair: 0xa9bcc6, hat: "wide", hatCol: 0x64604e, eyes: 0xc9f6ff, eyeGlow: true, carry: "pole", tool: "hook", ragged: true, ice: true, hunch: 0.24, idle: "limp", pants: 0x465062, skirt: 0.3, w: 0.96 }],
@@ -120,3 +122,5 @@ export function person(L: Look, toolId?: string, coatId?: string): { geo: THREE.
   return { geo: k.geo(), body: { carry: toolId && HERO_LOOK[toolId] === undefined ? toolId : L.carry, scale: L.scale ?? 1, hip: hs, hunch: L.hunch ?? 0, idle: L.idle } };
 }
 void HEROES;
+
+FOE_LOOK.posted = [0, 1, 2, 3, 4].map((i) => ({ ...FOLK_LOOK["w" + i]!, eyes: 0xc9f6ff, eyeGlow: true }));

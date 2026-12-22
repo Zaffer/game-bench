@@ -1,3 +1,4 @@
+import { turnout } from "./relief";
 import { TAU, angOf, dist } from "../core/math";
 import type { Game } from "./game";
 import type { Story } from "./story";
@@ -26,7 +27,7 @@ export class Night {
   constructor(private st: Story, private g: Game) {}
   start() {
     const g = this.g, st = this.st; if (this.on) return; const posts = DIR.map(([x, z]) => { const q = g.solid(HX + x * 10.5, HZ + z * 8.5 + (z > 0 ? 3 : 0)); return { x: q.x, z: q.z, s: 0, dog: 0 }; });
-    this.on = { wave: 0, t: 16, phase: "wait", lanes: [], posts, hp: 100, best: g.flags.nightbest ?? 0, grade: g.flags.nights ?? 0 }; g.clock = 20.2; g.flags.stopclock = 1; g.ev("siege", 124.5, 149.5); this.lanes(); this.fill(); this.came = false; for (const a of g.actors) if (a.npc && dist(a.x, a.z, HX, HZ) < 34) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc && a.gone)); st.toast("Doors bar, one after another. Put coal in the posts on the lanes, and keep the cold off the great fire until dawn."); for (const p of g.players) { p.hp = p.max; }
+    this.on = { wave: 0, t: 16, phase: "wait", lanes: [], posts, hp: 100, best: g.flags.nightbest ?? 0, grade: g.flags.nights ?? 0 }; g.clock = 20.2; g.flags.stopclock = 1; g.ev("siege", 124.5, 149.5); this.lanes(); this.fill(); this.came = false; this.turned = 0; for (const a of g.actors) if (a.npc && dist(a.x, a.z, HX, HZ) < 34) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc && a.gone)); st.toast("Doors bar, one after another. Put coal in the posts on the lanes, and keep the cold off the great fire until dawn."); for (const p of g.players) { p.hp = p.max; }
   }
   private lanes() { const S = this.on!, n = WAVES[Math.min(S.wave, 5)]!.length, r = this.g.rng, L = [0, 1, 2, 3]; const o: number[] = []; while (o.length < n) o.push(L.splice(Math.floor(r.range(0, L.length - 0.001)), 1)[0]!); S.lanes = o; }
   private fill() { for (const p of this.g.players) { if (p.act === "down") revive(this.g, p, 0.5); p.pl!.coals = p.pl!.maxCoals; } }
@@ -47,13 +48,19 @@ export class Night {
     W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i]!]!, list = kinds.slice(); for (let k = 0; k < Math.round(more * 1.5) + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
       const a = (j - list.length / 2) * 1.5, q = g.solid(HX + dx * 24 + dz * a + g.rng.range(-1, 1), HZ + 1 + dz * 21 + dx * a + g.rng.range(-1, 1)), f = this.st.addFoe(k, q.x, q.z); f.lvl += S.grade * 2 + (this.st.F("ended") ? 1 : 0); f.max *= 1 + 0.08 * S.wave + 0.12 * S.grade; f.hp = f.max;
       if (f.ai) f.ai.mem.hearth = k === "nipper" || k === "ox" || j % 3 !== 1 ? 1 : 0; }); });
-    g.ev("wave", HX, HZ, { p: S.wave }); if (S.wave >= 3 && this.st.F("dagny_ally")) this.muster(S.wave);
+    g.ev("wave", HX, HZ, { p: S.wave }); if (S.wave >= 3 && this.st.F("dagny_ally")) this.muster(S.wave); if (S.wave >= 2) this.turnOut();
   }
   /** "Light a fire and shout. We'll be the ones complaining." */
   private muster(w: number) {
     const g = this.g; let q = g.squads.find((s) => s.id === "allies"); const have = new Set(q?.members.filter((m) => !m.dead && !m.gone).map((m) => m.kind)), first = !this.came; this.came = true; if (!q) { q = { id: "allies", kind: "shield", members: [], state: "calm", t: 0, last: { x: HX, z: HZ, t: -99 }, target: 0, morale: 9, leader: 0, home: { x: HX - 3, z: HZ + 4, r: 5 }, leash: 40, tokT: 0, bark: 0, start: 3 }; g.squads.push(q); }
     ["shield", "bow", "ganger"].slice(0, w >= 5 ? 3 : 2).forEach((k, i) => { if (have.has(k)) return; const p = g.solid(HX - 17 - i, HZ + 1 + i * 1.4), a = g.spawn(k, p.x, p.z, { squad: q!, team: Team.Players }); a.ai = { role: "engage", roleT: 0, goal: { x: HX, z: HZ }, cd: 1, think: 0, tx: 1, tz: 0, seen: 0, mem: {}, home: { x: HX - 3, z: HZ + 4 }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 0, mood: "", target: 0 }; q!.members.push(a); if (!i) g.bark(a, first ? "You shouted. We're here. My feet are wet." : g.rng.pick(["Again? Again. Fine.", "I was in BED.", "Dagny says hold the line. Dagny's not even here."]), 4); }); q.leader = q.members[0]?.id ?? 0;
   }
+  /** The North Watch, called by the bell, on the correct side of a door for once. */
+  private turnOut() {
+    const g = this.g, L = turnout(g); if (!L.length) return; let q = g.squads.find((s) => s.id === "watch"); if (!q) { q = { id: "watch", kind: "warden", members: [], state: "calm", t: 0, last: { x: HX, z: HZ, t: -99 }, target: 0, morale: 9, leader: 0, home: { x: HX + 3, z: HZ - 3, r: 5 }, leash: 40, tokT: 0, bark: 0, start: 2 }; g.squads.push(q); }
+    if (q.members.some((m) => !m.dead && !m.gone)) return; const n = this.turned++; L.sort((a, b) => ((a.i + n * 2) % 5) - ((b.i + n * 2) % 5)); L.slice(0, 2).forEach((w, i) => { const p = g.solid(HX + 9 + i * 1.5, HZ - 14 - i), a = g.spawn("warden", p.x, p.z, { squad: q!, team: Team.Players, look: 100 + w.i, name: w.name }); a.max *= 1.4; a.hp = a.max; a.ai = { role: "engage", roleT: 0, goal: { x: HX, z: HZ }, cd: 1, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x: HX + 3, z: HZ - 3 }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 0, mood: "", target: 0 }; q!.members.push(a); if (!i) g.bark(a, n ? g.rng.pick(["Still here.", "Watch is out.", "I was awake."]) : "North Watch. We heard the bell. We've been meaning to come down.", 4); }); q.leader = q.members[0]?.id ?? 0;
+  }
+  private turned = 0;
   private came = false;
   /** Half of them did not come for you. They came for the fire. Returns true while one is about that. */
   march(a: Actor, dt: number): boolean {

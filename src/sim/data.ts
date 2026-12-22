@@ -98,6 +98,7 @@ export const COATS: Record<string, Coat> = {
   wolfskin: { id: "wolfskin", name: "Winter-wolf coat", desc: "Wolves think twice. You hit a little harder from behind.", col: 0xb9c2cc, trim: 0x6f7884, price: 10 },
   leather: { id: "leather", name: "Smelter's leathers", desc: "Fire does not hurt you.", col: 0x5a3c2c, trim: 0xc0763a, price: 9 },
   oilskin: { id: "oilskin", name: "Marsh oilskin", desc: "Water and cold slide off. The Mere's wind cannot bite.", col: 0x6d7a45, trim: 0x2f3b3a, price: 9 },
+  watch: { id: "watch", name: "Watch greatcoat", desc: "The Hearthless take you for one of their own until you are half as far away.", col: 0x3f5468, trim: 0xd8e4ea, price: 0 },
   soot: { id: "soot", name: "Sootcoat", desc: "Sootcoats hesitate before they shoot at one of their own.", col: 0x2d2b33, trim: 0xb03a2c, price: 8 },
 };
 

@@ -34,7 +34,7 @@ export class Game {
   removePlayer(p: Actor) { p.gone = true; this.players = this.players.filter((q) => q !== p); this.actors = this.actors.filter((q) => q !== p); this.byId.delete(p.id); }
   get(id: number) { return this.byId.get(id); }
   kind(a: Actor): Kind { return KINDS[a.kind]!; }
-  hostile(a: Actor, b: Actor) { if (a.act === "watch" || b.act === "watch") return false; if (this.flags.egg_out && (b.kind === "mother" || b.kind === "mseg")) return false;
+  hostile(a: Actor, b: Actor) { if (a.act === "watch" || b.act === "watch" || b.act === "seat") return false; if (this.flags.egg_out && (b.kind === "mother" || b.kind === "mseg")) return false;
     if (a === b || b.dead || a.owner === b.id || b.owner === a.id) return false; const s = a.team, t = b.team;
     if (s === t) return s === Team.Players && !!this.duel?.on && !!a.pl && !!b.pl;
     if (s === Team.Folk || t === Team.Folk) return s === Team.Cold || t === Team.Cold; if (s === Team.Wild || t === Team.Wild) { const w = s === Team.Wild ? a : b, o = w === a ? b : a; return o.team === Team.Players || (o.team === Team.Cold && w.kind !== "ox") || w.kind === "ox"; }
