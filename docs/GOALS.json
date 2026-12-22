@@ -70,6 +70,14 @@
       "newcomer": 8.5,
       "couch": 8.5,
       "note": "answered by min 580"
+    },
+    {
+      "round": 8,
+      "minute": 620,
+      "phone": 8.5,
+      "art_and_polish": 7.5,
+      "late_game": 7.5,
+      "note": "lists in docs/JUDGES.md, answered by min 640; a blind couple is playing the build of min 618"
     }
   ],
   "checks": {

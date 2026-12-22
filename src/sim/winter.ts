@@ -53,14 +53,16 @@ export class Winter {
   /** Screens go dark, and it is eleven weeks later. */
   begin(i: number) { if (this.on || this.then) return; const g = this.g; g.ev("dark", 0, 0); for (const p of g.players) p.inv = 3; this.go = 0.45; this.then = () => this.come(i); }
   private come(i: number) {
-    const g = this.g, st = this.st, F = g.flags; F.wu = this.second(i); F.wt = i; F.wlast = i; F.wn = 12 + this.past; F.ws = g.rng.int(1, 90000); F.wv = 0; F.wh = 0; F.wb = 0; for (const k of Object.keys(F)) if (k.startsWith("wl_") || k.startsWith("wq_")) delete F[k];
+    const g = this.g, st = this.st, F = g.flags; F.wu = this.second(i); F.wt = i; F.wlast = i; F.wn = 12 + this.past; F.ws = g.rng.int(1, 90000); F.wv = 0; F.wx = 0; F.wh = 0; F.wb = 0; for (const k of Object.keys(F)) if (k.startsWith("wl_") || k.startsWith("wq_")) delete F[k];
     for (const p of g.players) { const pl = p.pl!; pl.tempers = pl.tempers.filter((t) => TEMPERS.find((q) => q.id === t)?.keep); pl.pick = undefined; pl.seen = []; recalc(p); p.hp = p.max; pl.coals = pl.maxCoals; pl.fish = undefined; pl.soak = undefined; this.more.set(p.id, mod(p, "k_two") ? 3 : 2); }
     for (const h of g.map.hearths) h.lit = !!h.great; for (const q of g.squads) for (const m of q.members) if (!m.pl && !m.boss) m.gone = true; g.squads = []; g.zones.length = g.projs.length = 0; st.lastHearth = "great"; st.thawTo = 0; g.heat.thaw = 0; g.heat.cold = 0.6; g.heat.reset(); g.clock = this.has("dark") ? 23 : 7.2; resetSpawns(g); this.resume(); this.wait = 9; this.late = 1.6; st.people();
     g.players.forEach((p, k) => { const q = g.solid(127 + k * 1.3, 135.4 + (k % 2)); p.x = p.pl!.safeX = q.x; p.z = p.pl!.safeZ = q.z; p.vx = p.vz = p.kx = p.kz = 0; }); if (st.dog) { st.dog.x = 125.5; st.dog.z = 136; }
     g.ev("map", 0, 0, { q: 1 }); g.ev("place", 128, 136, { s: `${this.title()}|${this.types.map((y) => y.name).join(", and ").replace(/, and A/, ", and a")}. ${this.types[0]!.short}` }); st.toast(`Every fire but Hob's went out the first night. Light ${NEED} of them, and ring the bell.`); g.ev("save", 0, 0);
   }
   /** Also when a saved game is opened in the middle of one. */
-  resume() { const g = this.g; this.sat.clear(); this.a = { beat: 8, breath: 0, told: false }; this.b = { beat: 15, breath: 0, told: false }; g.levelBias = this.on ? 4 + 1.5 * Math.min(8, this.past) : 0; }
+  resume() { const g = this.g; this.sat.clear(); this.a = { beat: 8, breath: 0, told: false }; this.b = { beat: 15, breath: 0, told: false }; g.levelBias = this.on ? this.weight : 0; }
+  /** How hard the year leans on them. Every night it has won has cost it something too. */
+  private get weight() { return Math.max(2, 4 + 1.5 * Math.min(8, this.past) - 0.9 * Math.min(12, this.g.flags.wx ?? 0)); }
   /** A fire lit for the first time this winter is worth a temper. Lit again, it is only a fire. */
   lit(id: string): boolean { if (!this.on) return true; const F = this.g.flags, k = "wl_" + id, first = !F[k]; F[k] = 1; if (first) for (const p of this.g.players) if (mod(p, "k_two")) this.more.set(p.id, (this.more.get(p.id) ?? 0) + 1); const n = this.fires; if (first) this.st.toast(n < NEED ? `${cap(["no", "one", "two", "three"][n]!)} ${n === 1 ? "fire" : "fires"}. ${cap(["four", "three", "two", "one"][n]!)} more, and we ring the bell.` : n === NEED ? "Four fires. That will do. Ring the bell in Hob, or light more, and let it get angrier." : `${n} fires. It is noticing.`); return first; }
 
@@ -69,7 +71,7 @@ export class Winter {
     for (const p of g.players) if (mod(p, "k_pilot")) { const t = p.pl!.coals > 0 ? 0 : (this.pilot.get(p.id) ?? 0) + dt; if (t > 6) { p.pl!.coals = 1; g.ev("stir", p.x, p.z, { id: p.id }); } this.pilot.set(p.id, t > 6 ? 0 : t); }
     if (this.late > 0) this.late -= dt; else if (this.more.size && !st.dlg && !st.siege) for (const [id, n] of this.more) { const p = g.get(id); if (!p?.pl) this.more.delete(id); else if (!p.pl.pick && p.act !== "down" && p.pl.combatT > 1.5) { st.offer(p); if (n > 1) this.more.set(id, n - 1); else this.more.delete(id); } }
     if (!this.on || g.mapId !== "vale") return; if (this.has("dark") && !st.siege) g.clock = 23;
-    const Y = this.types; if (!st.dlg && !st.card) { if (Y[0] && Y[0].w !== "ice") weather(g, Y[0].w as Twist, dt, this.a, 2 + this.past); if (Y[1] && Y[1].w !== "ice") weather(g, Y[1].w as Twist, dt, this.b, 2 + this.past); }
+    const Y = this.types; if (!st.dlg && !st.card) { if (Y[0] && Y[0].w !== "ice") weather(g, Y[0].w as Twist, dt, this.a, 2 + Math.min(8, this.past)); if (Y[1] && Y[1].w !== "ice") weather(g, Y[1].w as Twist, dt, this.b, 2 + Math.min(8, this.past)); }
     if (Math.floor(g.time * 3) !== Math.floor((g.time - dt) * 3)) this.sitters(); this.traits(dt); this.call(dt);
   }
 
@@ -94,7 +96,7 @@ export class Winter {
   }
   /** Beaten off, or left standing while you ran. */
   leave(b: Actor) { const g = this.g, F = g.flags; F.wh = Math.min(45, (F.wh ?? 0) + 22); g.bark(b, g.rng.pick(["Later, then.", "No hurry. I'm always early.", "I'll let you get on."]), 3.4); this.st.bossOff(b); for (let i = 0; i < 3; i++) g.drop("coal", b.x, b.z); g.drop("bogiron", b.x, b.z); g.drop("scrip", b.x, b.z, 4); for (const p of g.livePlayers()) heal(g, p, 30); this.st.toast("He picks up his box and goes. What you took off him stays off."); }
-  lost() { const g = this.g, L = g.map.hearths.filter((h) => h.lit && !h.great && h.id !== this.st.lastHearth), h = L.length ? g.rng.pick(L) : undefined; if (!h || !this.on) return ""; h.lit = false; g.heat.rebase(); g.ev("snuff", h.x, h.z); return h.name; }
+  lost() { const g = this.g, L = g.map.hearths.filter((h) => h.lit && !h.great && h.id !== this.st.lastHearth), h = L.length ? g.rng.pick(L) : undefined; if (!h || !this.on) return ""; h.lit = false; g.flags.wx = (g.flags.wx ?? 0) + 1; g.levelBias = this.weight; g.heat.rebase(); g.ev("snuff", h.x, h.z); return h.name; }
   /** The last wave is one man, walking. */
   arrive(x: number, z: number) { const g = this.g, b = makeBoss(g, "pall", x, z, { x: 128, z: 142, r: 25 }); b.max *= 1.3 + 0.12 * Math.min(8, this.past); b.hp = b.max * (1 - (g.flags.wh ?? 0) / 100); this.st.wake(b); g.bark(b, "Good evening, Hob. Is it all right if I come in?", 4); }
   /** The night was lost with him still standing in it. */
