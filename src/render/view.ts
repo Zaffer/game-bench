@@ -34,7 +34,7 @@ export class View {
 
   /* ---- actors ---- */
   private geo(key: string, f: () => { geo: THREE.BufferGeometry; body?: any }) { let e = this.geos.get(key); if (!e) { e = f(); this.geos.set(key, e); } return e; }
-  private make(a: Actor): Rig | null {
+  make(a: Actor): Rig | null {
     const W = this.r.world; if (HUMAN.has(a.kind)) { const pl = a.pl; if (pl) { const e = this.geo(`h:${pl.hero}:${pl.tool}:${pl.coat}`, () => person(HERO_LOOK[pl.hero]!, pl.tool, pl.coat)); return new Human(e.geo, W, a.id, e.body); } if (a.npc) { const e = this.geo("n:" + a.npc, () => person(FOLK_LOOK[a.npc!] ?? FOLK_LOOK.una!)); return new Human(e.geo, W, a.id, e.body); } if (a.carry === "mags") { const e = this.geo("n:magsfight", () => person({ ...FOLK_LOOK.mags!, carry: "maul", tool: "maul" })); return new Human(e.geo, W, a.id, e.body); } const L = FOE_LOOK[a.kind]!, i = a.look % L.length, e = this.geo(`f:${a.kind}:${i}`, () => person(L[i]!)); return new Human(e.geo, W, a.id, e.body); }
     if (BEASTS[a.kind]) { const e = this.geo("b:" + a.kind, () => ({ geo: beastGeo(BEASTS[a.kind]!) })); return new Quad(e.geo, W, a.id, BEASTS[a.kind]!); } if (a.kind === "heron" || a.kind === "abbot") { const e = this.geo("b:" + a.kind, () => ({ geo: heronGeo(a.kind === "abbot") })); return new Heron(e.geo, W, a.id); } if (a.kind === "firedog") { const e = this.geo("b:firedog", () => ({ geo: firedogGeo() })); return new Firedog(e.geo, W, a.id); } if (a.kind === "mother") { const e = this.geo("b:mother", () => ({ geo: motherGeo() })); return new Mother(e.geo, W, a.id); } return null;
   }
