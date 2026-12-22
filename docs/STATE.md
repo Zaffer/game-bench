@@ -40,3 +40,7 @@
 - Winters that come back (`src/sim/winter.ts`, `tools/winter.ts`, `tools/late.json`): ask Marrow, choose a year, four fires, the last night, the Pallbearer, a keepsake temper.
 - Phone round 4 (6.5) answered: corner menu, buttons appear as they are taught, `pl.both` (tap takes, hold heals, also on a pad), edge marks for unseen attackers (`ui.threats`), chip for a waiting temper, aim arc with cancel, stronger danger shapes.
 - Waiting on three judges of round 4 (7750 solo, 7751 couch, 7753 after the ending).
+
+### min ~390
+- Round 4 couch (7.5) and solo (8.3) lists answered. New: `src/sim/gifts.ts` (bench = seats 4,5 of soak.ts, act `perch`; swing, bunting, oven), reunion scene, Mags' lid lesson (`startDuel("lesson")`), duet, song kept in `flags.song`, `S.put(..., tilt)`, arrow uses `findPath` (`tools/arrow.ts`), `tools/cart.ts`.
+- Next: "The last round" (Corrie Sedge, `src/sim/round.ts`), the after-the-ending judge's list, then another blind round.

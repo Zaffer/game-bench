@@ -49,7 +49,7 @@ export const WORKINGS: Record<string, Working> = {
 };
 
 /* ---------------- tempers: one of three at each relit hearth ---------------- */
-export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean; /** Changes what a button does, rather than how much. One of these is always on offer while any are left. */ verb?: boolean; /** Left by a winter. Never offered by a hearth, never raked out by a summer. */ keep?: boolean }
+export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean; /** Changes what a button does, rather than how much. One of these is always on offer while any are left. */ verb?: boolean; /** Left by a winter. Never offered by a hearth, never raked out by a summer. */ keep?: boolean; /** Has one owner, and is never offered. */ own?: boolean }
 export const TEMPERS: Temper[] = [
   { id: "hotiron", name: "Hot iron", desc: "Every third blow in a chain sets the target burning.", tag: "fire" },
   { id: "shatterglass", name: "Shatterglass", desc: "Things you shatter burst into shards that crack their neighbours.", tag: "frost" },
@@ -83,6 +83,7 @@ export const TEMPERS: Temper[] = [
   { id: "shoulder", name: "Shoulder to shoulder", desc: "Within three steps of each other, you both take a fifth less harm.", tag: "pair", pair: true },
   { id: "nottoday", name: "Not today", desc: "When a friend falls, everything round them is thrown back, and for nine seconds you hit half as hard again.", tag: "pair", pair: true },
   { id: "goodarm", name: "A good arm", desc: "A coal you throw to a friend warms them too, and leaves them quicker on their feet.", tag: "pair", pair: true },
+  { id: "k_joss", name: "Joss's half", desc: "One more coal than a pot ought to hold. He would have shared it.", tag: "pot", keep: true, own: true },
   { id: "k_two", name: "The habit of lighting", desc: "Every hearth you light in a winter offers you a second temper after the first.", tag: "fire", keep: true },
   { id: "k_pilot", name: "Pilot light", desc: "Your pot never stays empty. Six seconds, and there is a coal in it again.", tag: "pot", keep: true },
   { id: "k_rings", name: "Year rings", desc: "+30 warmth. You have seen worse, and you can count it.", tag: "body", keep: true },

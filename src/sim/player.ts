@@ -16,7 +16,7 @@ export function makePlayer(g: Game, hero: string, slot: number, name?: string): 
 export const mod = (p: Actor, id: string) => p.pl?.mods[id] ?? 0;
 export function recalc(p: Actor) {
   const pl = p.pl!, H = HEROES.find((h) => h.id === pl.hero)!, m: Record<string, number> = {}; for (const t of [...pl.tempers, ...pl.fits]) m[t] = (m[t] ?? 0) + 1; m["coat_" + pl.coat] = 1; m["hero_" + pl.hero] = 1; pl.mods = m;
-  const f = p.hp / p.max; p.max = H.hp + 25 * (m.thickblood ?? 0) + (m.k_rings ? 30 : 0) + (pl.buffs.fed! > 0 ? 20 : 0); p.hp = p.max * f; pl.maxCoals = 5 + (m.deepcoat ?? 0) + (pl.hero === "cob" ? 1 : 0); pl.maxDash = 2 + (m.longbreath ?? 0) + (pl.hero === "ines" ? 1 : 0); void FITS; void COATS; void TEMPERS;
+  const f = p.hp / p.max; p.max = H.hp + 25 * (m.thickblood ?? 0) + (m.k_rings ? 30 : 0) + (pl.buffs.fed! > 0 ? 20 : 0); p.hp = p.max * f; pl.maxCoals = 5 + (m.deepcoat ?? 0) + (m.k_joss ? 1 : 0) + (pl.hero === "cob" ? 1 : 0); pl.maxDash = 2 + (m.longbreath ?? 0) + (pl.hero === "ines" ? 1 : 0); void FITS; void COATS; void TEMPERS;
 }
 const want = (pl: PlayerData, b: Btn) => (pl.buf[b] ?? 0) > 0;
 const take = (pl: PlayerData, b: Btn) => { pl.buf[b] = 0; };

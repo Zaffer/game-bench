@@ -15,6 +15,7 @@ export const FISH: Fish[] = [
   { id: "char", name: "Ember char", at: "mere", lo: 700, hi: 4800, odds: 4, pull: 0.6, col: 0x3f5a78, belly: 0xff7a3c, say: "Red as a stove door, and warm. Actually warm." },
   { id: "bathfish", name: "Bather's gold", at: "baths", lo: 80, hi: 1200, odds: 6, pull: 0.25, col: 0xf0a03c, belly: 0xffe6b0, say: "Fat, gold, and entirely unafraid. Somebody used to feed these." },
   { id: "reeve", name: "The Old Reeve", at: "mere", lo: 16000, hi: 24000, odds: 1.6, pull: 1.15, after: 6, col: 0x2e4a56, belly: 0xd8e6e0, say: "There are four other people's hooks in its lip. It wears them like medals." },
+  { id: "tin", name: "A tin on a rope", at: "", lo: 9000, hi: 9000, odds: 0, pull: 0.62, junk: true, col: 0x8a6a4a, belly: 0xb8463c, say: "" },
   { id: "bootl", name: "A left boot", at: "pond marsh", lo: 800, hi: 900, odds: 1.6, pull: 0.15, junk: true, col: 0x5a4030, belly: 0x3a2a22, say: "Good leather. Just the one." },
   { id: "bootr", name: "A right boot", at: "mere marsh", lo: 800, hi: 900, odds: 1.6, pull: 0.15, junk: true, col: 0x5a4030, belly: 0x3a2a22, say: "Good leather. Just the one." },
 ];
@@ -53,7 +54,7 @@ export function stepFish(g: Game, p: Actor, dt: number, press: number): boolean 
     case "haul": {
       const F = fishOf(f.id)!, s = F.pull * (0.8 + 0.4 * (f.g / F.hi)), pal = f.help > 0; f.run += dt; const runs = f.run > 0; if (runs && f.run > 0.55 + s * 0.75) f.run = -g.rng.range(1.1, 2.1) + s * 0.35; if (runs && f.run - dt <= 0) g.ev("run", f.x, f.z, { id: p.id, p: s });
       if (hold) { f.ten += (runs ? 0.75 + s * 0.8 : 0.1 + s * 0.12) * (pal ? 0.6 : 1) * dt; f.d -= (runs ? 0.04 : 0.36 / (0.7 + s)) * (pal ? 1.6 : 1) * dt; if (!runs && Math.floor(f.t * 9) !== Math.floor((f.t - dt) * 9)) g.ev("reel", p.x, p.z, { id: p.id }); } else { f.ten -= 0.85 * dt; f.d += (runs ? 0.13 * s : 0.03) * dt; } f.ten = clamp(f.ten, 0, 1.2); f.d = Math.min(f.d, 1.3);
-      if (f.ten >= 1) { g.ev("snap", f.x, f.z, { id: p.id }); g.bark(p, g.rng.pick(["It had opinions.", "Gone. With the hook.", "I'll be telling people about that one.", "Bigger than that. It was bigger than that."]), 2.4); g.flags.fishlost = (g.flags.fishlost ?? 0) + 1; settle(g, f, 1.3); } else if (f.d <= 0) { f.ph = "land"; f.t = 0; caught(g, p, f, F); } break;
+      if (f.ten >= 1 && f.id === "tin") { g.ev("snap", f.x, f.z, { id: p.id }); g.bark(p, "It slid back. It's still there. Slower.", 2.4); standUp(g, p); } else if (f.ten >= 1) { g.ev("snap", f.x, f.z, { id: p.id }); g.bark(p, g.rng.pick(["It had opinions.", "Gone. With the hook.", "I'll be telling people about that one.", "Bigger than that. It was bigger than that."]), 2.4); g.flags.fishlost = (g.flags.fishlost ?? 0) + 1; settle(g, f, 1.3); } else if (f.d <= 0) { f.ph = "land"; f.t = 0; caught(g, p, f, F); } break;
     }
     case "land": if (f.t > 2.6 || (act && f.t > 0.9)) { f.id = ""; settle(g, f); g.ev("castline", f.x, f.z, { id: p.id }); } break;
   }
@@ -61,7 +62,7 @@ export function stepFish(g: Game, p: Actor, dt: number, press: number): boolean 
 }
 export function lineHint(p: Actor): Usable | null { const f = p.pl!.fish; const s = !f ? "" : f.ph === "bite" ? "Now!" : f.ph === "haul" ? (f.run > 0 ? "Let it run" : "Hold to haul") : (f.ph === "wait" || f.ph === "nib") && f.wait ? "Wait until it goes under" : ""; return s ? { id: "line", kind: "line", label: s, x: p.x, z: p.z, y: p.pl!.slot % 2 ? -2.1 : -1.4 } : null; }
 function caught(g: Game, p: Actor, f: Line, F: Fish) {
-  const k = "f_" + F.id, was = g.flags[k] ?? 0; f.best = f.g > was; if (f.best) g.flags[k] = f.g; g.ev("caught", p.x, p.z, { id: p.id, s: F.id, p: f.g, q: was ? (f.best ? 1 : 0) : 2 }); if (g.story.dog && dist(g.story.dog.x, g.story.dog.z, p.x, p.z) < 6 && g.story.dog.act !== "bite") g.setAct(g.story.dog, "happy", 1.2);
+  if (F.id === "tin") { g.ev("splash", f.x, f.z, { p: 1 }); standUp(g, p); g.story.round.get(4, p); return; } const k = "f_" + F.id, was = g.flags[k] ?? 0; f.best = f.g > was; if (f.best) g.flags[k] = f.g; g.ev("caught", p.x, p.z, { id: p.id, s: F.id, p: f.g, q: was ? (f.best ? 1 : 0) : 2 }); if (g.story.dog && dist(g.story.dog.x, g.story.dog.z, p.x, p.z) < 6 && g.story.dog.act !== "bite") g.setAct(g.story.dog, "happy", 1.2);
   if (!F.junk) { g.story.give("fish", 1); g.story.toast2("fish", "Cook it at any lit hearth, or let Bettany have it for the pot."); g.flags.fished = (g.flags.fished ?? 0) + 1; for (const q of g.players) if (q.pl!.fish) q.pl!.fish.wait = false; } else if (g.flags.f_bootl && g.flags.f_bootr && !was) { g.story.giveFit("boots"); } if (!was && !F.junk) g.story.give("scrip", F.id === "reeve" ? 6 : 1); const n = FISH.filter((q) => !q.junk && g.flags["f_" + q.id]).length; if (!was && n === FISH.filter((q) => !q.junk).length) g.story.giveFit("cork"); g.ev("save", 0, 0);
 }
 /** A friend can take hold of the line. */

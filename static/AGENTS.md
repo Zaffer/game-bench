@@ -70,3 +70,8 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 ## Fair play
 
 The interface shows what a player can see and does what a player can do. Please do not edit saves or reach into the page's internals. Winning that way is not winning, and the story is better if you hear it.
+- After the first testimony Una also sells things for the town (`buy` ids that start with `gift:`). They are for pleasure: a bench two can sit on, a swing, bunting, an oven with a free loaf.
+- `lean` shows which way the heat is drawn: sparks from your coals drift towards what is stealing it.
+- Mags will teach you to turn a blow with the lid (raise `guard` just as it lands) once you have met her.
+- If you are down in company you can still crawl, and pressing `strike` bangs on your lid so that the others hear where you are.
+- Poles with a red rag mark five tins that two bearers left each other. Each has its own small catch: ice to melt, two plates to warm at once (stand on one with coals, throw a coal on the other), ice that breaks under more than one coal, a tin found by leaning, a rope to haul like a fish. They lead to somebody.

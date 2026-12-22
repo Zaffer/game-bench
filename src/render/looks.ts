@@ -24,6 +24,7 @@ export const FOLK_LOOK: Record<string, Look> = {
   nessa: { coat: 0x7a6650, trim: 0xcfc4b4, skin: 0xb28468, hair: 0xe4e0dc, hairdo: "long", hat: "wide", hatCol: 0x4e4034, carry: "pole", tool: "spear", shoulder: 0xc9beae, skirt: 0.42, hem: 1.3 },
   vesper: { coat: 0x33425a, trim: 0xdfe4ea, skin: 0xe4c6b4, hair: 0x555050, hairdo: "none", hat: "hood", hatCol: 0x26344a, carry: "staff", tool: "lantern", robe: true, skirt: 0.56, hem: 1.4, w: 0.94 },
   dagny: { coat: 0xb0522c, trim: 0x2d2b33, skin: 0xd2a284, hair: 0xe0913a, hairdo: "braid", hat: "none", goggles: true, carry: "maul", tool: "steamhammer", pants: 0x2d2b33, w: 1.14, skirt: 0.3, hem: 1.2, shoulder: 0x4a4e58 },
+  corrie: { coat: 0x4c5f78, trim: 0xcfc4b4, skin: 0xa06c4c, hair: 0x2a2024, hairdo: "short", hat: "wool", hatCol: 0x5a4a44, scarf: 0xc23a30, pack: "pot", carry: "none", pants: 0x3a3640, skirt: 0.42, hem: 1.32, w: 1.06 },
   tam: { coat: 0x7c9a66, trim: 0xe8dcc0, skin: 0xc99f86, hair: 0x8a6a48, hairdo: "short", beard: 0x8a6a48, hat: "wide", hatCol: 0xb99a5e, carry: "none", pants: 0x5a4a3c, skirt: 0.26 },
 };
 const WATCH: Partial<Look> = { trim: 0xc3d4de, skin: 0x9fb4c0, pants: 0x34404e, skirt: 0.44, hem: 1.24, shoulder: 0x9cc3d4, w: 1.14, eyes: 0xd9f4ff, ice: true };

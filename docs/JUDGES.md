@@ -89,36 +89,36 @@ First minutes 7, movement 8, combat controls 6, readability 5, menus 7, feedback
 - [x] Settings > Keys shows the wrong workings icons for the hero; 140 % left-handed overlap; "Call Suet" may mean stay; solo wording "Someone is down"
 
 ## Round 4, couch co-op (min ~350): 7.5 (joining 7, camera 6, who is who 7.5, together 8.5, fairness 7, downtime 6.5, combat for two 6.5, fun 8.5)
-- [ ] Song panel stays after the crossing, over everything, even after a load
-- [ ] Climax: only the carrier sings; make it a duet, remember their version
-- [ ] A rejoining player loses their winter setting
-- [ ] Prompts cover the fight ("Share a coal", "Put it down")
-- [ ] Bosses vanish behind terrain with no outline
-- [ ] Walking apart ends in a mute wall; no way to call your partner; the hop beside them unexplained
-- [ ] The temper picker opens with foes about; whoever is quicker waits locked
-- [ ] Being down is dead time
-- [ ] Shop: covers the other player; a second customer is ignored
-- [ ] Dagny is mashing for two; the bell is rung by accident while helping a friend
-- [ ] Carry on: "Set out" highlighted leaves the partner; pad 2 can take over player 1's hero after that
-- [ ] Title flashes between select and intro; "the The Great Hearth"; "Someone beside you?" stays; one shared cursor in talk; one "Not today" cancels both
-- [ ] Pip's page should mention finishing the story; long gaps in early night waves; lesson in turning a blow
-- [ ] The lean button does nothing anybody can see (found by me)
+- [x] Song panel stays after the crossing, over everything, even after a load
+- [x] Climax: only the carrier sings; make it a duet, remember their version
+- [x] A rejoining player loses their winter setting
+- [x] Prompts cover the fight ("Share a coal", "Put it down")
+- [x] Bosses vanish behind terrain with no outline
+- [x] Walking apart ends in a mute wall; no way to call your partner; the hop beside them unexplained
+- [x] The temper picker opens with foes about; whoever is quicker waits locked
+- [x] Being down is dead time
+- [x] Shop: covers the other player; a second customer is ignored
+- [x] Dagny is mashing for two; the bell is rung by accident while helping a friend
+- [x] Carry on: "Set out" highlighted leaves the partner; pad 2 can take over player 1's hero after that
+- [x] Title flashes between select and intro; "the The Great Hearth"; "Someone beside you?" stays; one shared cursor in talk; one "Not today" cancels both
+- [x] Pip's page should mention finishing the story; long gaps in early night waves; lesson in turning a blow
+- [x] The lean button does nothing anybody can see (found by me)
 - Keep: arm wrestling, Pip's page, throwing the egg, Tam, Long Night, both reading at once, cards, fishing, thrown coals.
 - Next morning: Pip's pages pinned up in Hob, last night's page mentioned on Carry on.
 
 ## Round 4, solo (8.3)
 First ten minutes 9, combat 7, enemies 7.5, bosses 8.5, progression 7.5, writing 9.5, art 9, clarity 6.5, pacing 8.5, ending 9, continue 8.
-- [ ] 1 song panel never leaves
-- [ ] 2 trapped at the Sootcoat cart on the road SW of the North Watch
-- [ ] 3 the Abbot is a wall without the lid and nothing with it: teach the lid first, soften hits, shrink deflect reward, make the bell rope obvious
-- [ ] 4 ordinary packs too easy by mid-game, siege barely dents, too much scrip: scale with hearths, a late money sink
-- [ ] 5 adds hit you while you sing: freeze or scatter them
-- [ ] 6 dropping the egg is too quiet: cry, flash, ground marker, route round the hall
-- [ ] 7 prompts and speech cover fights
-- [ ] 8 Old Hunger lost in the trees: rim light, clear arena; a hare near the lodge
-- [ ] 9 Bettany and Tam's reunion happens off-screen: stage it before the bell
-- [ ] 10 barks that contradict what is happening ("I didn't see anything" while shooting); Mags' "Your left!" to her opponent
-- [ ] 11 doll faces do not match portraits (Maren, Bettany, Suet head on)
-- [ ] 12 "the two of you" to one person
-- [ ] bugs: pack keyboard nav to new workings; "Felled" over "Bog iron"; fits row spill; count spacing; Old trade firedog cost; food warmth lost on load; Tam's scene mid-fight; cards focus on "Get up"; Joss/Aldous keepsake; pup "last of the meat"; forty-one before and after Tam; marble text twice; arrow over coal pips; lane label over fire
-- [ ] epilogue names what you did: the Watch, the wolf, the Sootcoats
+- [x] 1 song panel never leaves
+- [x] 2 trapped at the Sootcoat cart on the road SW of the North Watch
+- [x] 3 the Abbot is a wall without the lid and nothing with it: teach the lid first, soften hits, shrink deflect reward, make the bell rope obvious
+- [x] 4 ordinary packs too easy by mid-game, siege barely dents, too much scrip: scale with hearths, a late money sink
+- [x] 5 adds hit you while you sing: freeze or scatter them
+- [x] 6 dropping the egg is too quiet: cry, flash, ground marker, route round the hall
+- [x] 7 prompts and speech cover fights
+- [x] 8 Old Hunger lost in the trees: rim light, clear arena; a hare near the lodge
+- [x] 9 Bettany and Tam's reunion happens off-screen: stage it before the bell
+- [x] 10 barks that contradict what is happening ("I didn't see anything" while shooting); Mags' "Your left!" to her opponent
+- [x] 11 doll faces do not match portraits (Maren, Bettany, Suet head on)
+- [x] 12 "the two of you" to one person
+- [x] bugs: pack keyboard nav to new workings; "Felled" over "Bog iron"; fits row spill; count spacing; Old trade firedog cost; food warmth lost on load; Tam's scene mid-fight; cards focus on "Get up"; Joss/Aldous keepsake; pup "last of the meat"; forty-one before and after Tam; marble text twice; arrow over coal pips; lane label over fire
+- [x] epilogue names what you did: the Watch, the wolf, the Sootcoats

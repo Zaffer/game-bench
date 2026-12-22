@@ -105,7 +105,7 @@ export class Winter {
     st.give("scrip", 12 + 4 * F.winters!); st.give("bogiron", 3); for (const p of g.players) { this.keepsake(p); heal(g, p, 200); } g.ev("place", 128, 141, { s: `Thaw|The ${nth(n)} winter is over` }); st.later("w_after"); g.ev("winterend", 128, 141, { p: n }); g.ev("save", 0, 0);
   }
   /** What a winter leaves you with, and the next one cannot take. */
-  private keepsake(p: Actor) { const g = this.g, L = g.rng.shuffle(TEMPERS.filter((t) => t.keep && !p.pl!.tempers.includes(t.id) && (!t.pair || g.players.length > 1))); if (!L.length) { this.st.offer(p); return; } p.pl!.pick = L.slice(0, 3).map((t) => t.id); g.ev("offer", p.x, p.z, { id: p.id }); }
+  private keepsake(p: Actor) { const g = this.g, L = g.rng.shuffle(TEMPERS.filter((t) => t.keep && !t.own && !p.pl!.tempers.includes(t.id) && (!t.pair || g.players.length > 1))); if (!L.length) { this.st.offer(p); return; } p.pl!.pick = L.slice(0, 3).map((t) => t.id); g.ev("offer", p.x, p.z, { id: p.id }); }
 }
 
 /** The weathers the Hollow keeps, and that a bad year lets out. */
