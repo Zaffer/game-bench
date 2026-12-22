@@ -45,20 +45,20 @@ Solo
 - [ ] K6 prompts have no owner; hide one another (line fishing); bubbles over heads
 - [ ] K7 arm wrestle is mashing: rhythm, handicap from their winter, arms should tilt
 - [ ] K8 fast reader skips the slow one; ferry takes both without asking
-- [ ] K9 lost fights replay intros; Dagny back to full; duel does not say who fights
+- [x] K9 lost fights replay intros; Dagny back to full; duel does not say who fights
 - [ ] K10 banter repeats; should react to revives, lost wrestles, fish
 - [ ] K11 leaving needs a question; pad 2 drives P1 after leaving; rejoin page says One in gold, no winter
 - [ ] K12 temper column jumps when the other finishes; card colours reversed, win page shows no prize; revive prompt in a bout; bout win only a toast
-- [ ] K13 Long Night: arrow hidden behind toasts/HUD, one arrow for many lanes, fire bar unlabelled; "Working learned" does not say who; Tam's first blow 550 ms after intro; Warm hands too strong; P2 HUD order of RB/LB
-- [ ] K14 short three-wave Long Night in the first half hour
+- [x] K13 Long Night: arrow hidden behind toasts/HUD, one arrow for many lanes, fire bar unlabelled; "Working learned" does not say who; Tam's first blow 550 ms after intro; Warm hands too strong; P2 HUD order of RB/LB
+- [x] K14 short three-wave Long Night in the first half hour
 - [ ] K15 the evening's account: a shared page of what the two of you did
 - [ ] K16 something only two people can carry; both on the egg
 ### Solo (feel 7, combat 6, visuals 7, fun 7, story 8.5, progression 5, interface 6.5, onboarding 6, overall 6.5)
 - [x] L1 fights hard to read: rim light on heroes and foes, one warning colour nothing else uses, camera in for duels
 - [x] L2 the last crossing plays itself: trust must need humming, shielding, answering
-- [ ] L3 Abbot: 140 s for 20 %, bell ends him in 17 s; wipe resets. Less health, bell under pressure, a checkpoint per phase
+- [x] L3 Abbot: 140 s for 20 %, bell ends him in 17 s; wipe resets. Less health, bell under pressure, a checkpoint per phase
 - [x] L4 summer: no snow by day, clear light, roads safe; danger only in the Hollow and Long Night
-- [ ] L5 Long Night: fire's health always shown, alarm, every lane marked
+- [x] L5 Long Night: fire's health always shown, alarm, every lane marked
 - [ ] L6 ordinary fights too easy, then a jump at Dagny's gang; mixed packs; cap bout pay
 - [ ] L7 rewards run dry: shop restock, rank carries across tools, rule-changing tempers, no repeats, Pip's gift unique
 - [ ] L8 lessons late: heal and a working in the pass; heat at the first frozen enemy
@@ -70,5 +70,5 @@ Solo
 - [x] M4 snow falls in the Hollow
 - [ ] M5 "Shattergla/ss" breaks; fittings list overflows its descriptions
 - [ ] M6 act in the bout countdown; dog joins; Mags barks squad lines; shield shouts bomber line
-- [ ] M7 Dagny repeats her intro after a loss
+- [x] M7 Dagny repeats her intro after a loss
 - [ ] M8 snuffer on a ledge near 54,86 cannot be reached
