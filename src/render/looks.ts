@@ -18,7 +18,7 @@ export const HERO_LOOK: Record<string, Look> = {
 export const FOLK_LOOK: Record<string, Look> = {
   marrow: { coat: 0x7c2430, trim: 0xd0b27a, skin: 0xc79a80, hair: 0xd8d4d2, hairdo: "bun", hat: "none", scarf: 0x2f2a34, carry: "staff", tool: "cane", robe: true, skirt: 0.54, hem: 1.35, shoulder: 0x4b3a3a },
   bettany: { coat: 0x5c8a5e, trim: 0xe8dcc0, skin: 0xdba888, hair: 0xa4553a, hairdo: "bun", hat: "kerchief", hatCol: 0xb5483c, apron: 0xefe6d2, carry: "none", tool: "ladle", robe: true, skirt: 0.52, hem: 1.4, w: 1.08 },
-  chalk: { coat: 0x9a4a2c, trim: 0xe8dcc0, skin: 0xc98f6c, hair: 0x2a1c18, hairdo: "mop", hat: "cap", hatCol: 0x3a3a44, scarf: 0xe8e4da, carry: "none", pants: 0x3a3438, skirt: 0.2, hem: 1.1, scale: 0.86 },
+  chalk: { coat: 0x9a4a2c, trim: 0xe8dcc0, skin: 0xc98f6c, hair: 0xb8622c, hairdo: "mop", hat: "cap", hatCol: 0x3a3a44, scarf: 0xe8e4da, carry: "none", pants: 0x3a3438, skirt: 0.2, hem: 1.1, scale: 0.86 },
   una: { coat: 0x5b6472, trim: 0x2f3440, skin: 0x7a4d38, hair: 0x1f1a1e, hairdo: "short", hat: "none", apron: 0x6b4630, goggles: true, carry: "axe", tool: "hammer", pants: 0x33303a, w: 1.14, skirt: 0.2, hem: 1.05 },
   pip: { coat: 0xd99a3a, trim: 0x7a4a2c, skin: 0xd8a27e, hair: 0x5a3a24, hairdo: "mop", hat: "wool", hatCol: 0xb8463c, scarf: 0x4f7a92, carry: "none", pants: 0x4c5464, skirt: 0.24, hem: 1.3 },
   mags: { coat: 0x7d5a92, trim: 0xd9c8a0, skin: 0xe0b498, hair: 0xb8542e, hairdo: "braid", hat: "none", apron: 0x7a5636, carry: "none", pants: 0x3d3844, w: 1.24, scale: 1.08, skirt: 0.2 },
