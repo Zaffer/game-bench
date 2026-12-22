@@ -125,20 +125,20 @@ First ten minutes 9, combat 7, enemies 7.5, bosses 8.5, progression 7.5, writing
 
 ## Round 4, after the ending (6.5)
 What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 4, variety 8, tomorrow 5.
-- [ ] 1 money dies at once: a rebuilding ladder for Hob (scrip plus something from each activity), each step visible
-- [ ] 2 Long Nights never grow: number them, each adds a named threat, a boss every fifth, stated reward
+- [x] 1 money dies at once: a rebuilding ladder for Hob (scrip plus something from each activity), each step visible
+- [x] 2 Long Nights never grow: number them, each adds a named threat, a boss every fifth, stated reward
 - [x] 3 "Climb back up to daylight" did nothing (its kind collided with helping a friend up)
-- [ ] 4 the Hollow has no stakes: tempers last the run, bank one on climbing out, start from the last rest floor, depth record
-- [ ] 5 the Hollow repeats its order; its keepers need names, bars and moves
-- [ ] 6 defences are secret and shallow: tell, show on the map, quicker to build, better tiers
+- [x] 4 the Hollow has no stakes: tempers last the run, bank one on climbing out, start from the last rest floor, depth record
+- [x] 5 the Hollow repeats its order; its keepers need names, bars and moves
+- [x] 6 defences are secret and shallow: tell, show on the map, quicker to build, better tiers
 - [x] 7 the pond stool stood on open water after the thaw (the Mere one and the last tin too)
-- [ ] 8 the turnip bed is hidden behind a roof
-- [ ] 9 bouts are a stub: a ladder with odd rules and a belt
-- [ ] 10 cards have no frame: ties, count, rivals, something for the partner to do
+- [x] 8 the turnip bed is hidden behind a roof
+- [x] 9 bouts are a stub: a ladder with odd rules and a belt
+- [x] 10 cards have no frame: ties, count, rivals, something for the partner to do
 - [x] 11 summer: nobody talks about snow, everybody has something new to say
-- [ ] 12 prompts and speech cover the action
+- [x] 12 prompts and speech cover the action
 - [x] bugs: map one floor behind; "to the The"; a fitting you own; "Answer back" always first
-- [ ] bugs: Old Hunger's text if you never fed him; "Wave to her" steals the nest prompt; card table opens on "Get up"
+- [x] bugs: Old Hunger's text if you never fed him; "Wave to her" steals the nest prompt; card table opens on "Get up"
 - Keep: villagers commenting on what you did, the Watch roster, the ride, two-player cards, the Long Night's shape, chalked doors, fish soup, joint consent.
 
 ## Round 5
@@ -148,12 +148,12 @@ What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 
 - [x] P3 a tap finishing a line can choose an answer (600 ms): longer deaf time, fresh press
 - [x] P4 five controls arrive at once after the Reeve: one at a time, with a name
 - [x] P5 hint banners sit where foes arrive, linger through fights
-- [ ] P6 raid arrows confuse: one family, pinned to the edge, no quest arrow
+- [x] P6 raid arrows confuse: one family, pinned to the edge, no quest arrow
 - [x] P7 quest text unboxed over snow; working costs vanish on snow
 - [x] P8 the shop buys on one tap, list shifts under the finger
 - [x] P9 downed explained badly; hearth beside Tam not prompted
 - [x] P10 top buttons small and tight; dog and ember next to Map
-- [ ] P11 lid lesson never starts (walked up with `walk`); 150 % words break pack, long dialogue, map; 140 % buttons overlap; Firedog price ignores the old trade; toasts overprint; strike held blocks guard; bubble tail while fishing; combat buttons while fishing
+- [x] P11 lid lesson never starts (walked up with `walk`); 150 % words break pack, long dialogue, map; 140 % buttons overlap; Firedog price ignores the old trade; toasts overprint; strike held blocks guard; bubble tail while fishing; combat buttons while fishing
 ### Couch (joining 9.5, camera 6, who is who 7, together 9, fairness 8.5, downtime 6, combat 7, fun 8.5, overall 8)
 - [x] D1 the great choice can be tapped away by both pressing A: deaf time, no default, a marker each; secret vote revealed at once, arm-wrestle, the loser's objection remembered
 - [x] D2 small choices share one cursor: gold and blue markers
@@ -165,5 +165,5 @@ What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 
 - [x] D8 partner at NPC cards: whisper, bet, or roam
 - [x] D9 last act belongs to one player: both hold; text off the heroes
 - [x] D10 a "Not yet" to travel should only cancel
-- [ ] D11 stale purse with two shops; buying twice by a double press; B closes shop and then reopens the talk; pack over cards; half pack overprints; "Open the tin" does nothing from the right; coal thrown at 2-2.5 m lands on the floor; bubbles overlap; boss under his own bar; dunked with the egg when standing still; anglers overlap; Dagny beside the lit hearth heals; lean shows nothing on the HUD
+- [x] D11 stale purse with two shops; buying twice by a double press; B closes shop and then reopens the talk; pack over cards; half pack overprints; "Open the tin" does nothing from the right; coal thrown at 2-2.5 m lands on the floor; bubbles overlap; boss under his own bar; dunked with the egg when standing still; anglers overlap; Dagny beside the lit hearth heals; lean shows nothing on the HUD
 - Wishes: Pip's list as a picture to keep, a line of it and a dare on Carry on

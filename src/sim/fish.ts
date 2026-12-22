@@ -30,7 +30,9 @@ export function holeBy(g: Game, p: Actor): { x: number; z: number } | null {
   if (g.mapId !== "vale" || g.heat.hole(p.x, p.z)) return null; let b: { x: number; z: number } | null = null, bd = 9; for (let i = 0; i < 12; i++) for (const r of [1.2, 1.7]) { const a = (i / 12) * TAU, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!g.heat.hole(x, z) || !g.heat.hole(x + Math.sin(a) * 0.35, z + Math.cos(a) * 0.35)) continue; const s = r - Math.cos(a - p.face) * 0.6; if (s < bd) { bd = s; b = { x, z }; } } return b;
 }
 export function sitDown(g: Game, p: Actor, x: number, z: number) {
-  const pl = p.pl!; pl.fish = { x, z, ph: "cast", t: 0, next: 0, nibs: 0, id: "", g: 0, d: 1, ten: 0, run: 0, lure: 0, help: 0, wait: !g.flags.fished }; p.face = angOf(x - p.x, z - p.z); p.vx = p.vz = 0; g.setAct(p, "fish", 9); g.ev("castline", x, z, { id: p.id }); if (!g.flags.line) { g.flags.line = 1; }
+  const pl = p.pl!, by = g.players.find((q) => q !== p && q.act === "fish" && dist(q.x, q.z, p.x, p.z) < 1.15);
+  if (by) { /* budge up */ const a = angOf(x - p.x, z - p.z), sx = Math.cos(a), sz = -Math.sin(a), k = (p.x - by.x) * sx + (p.z - by.z) * sz >= 0 ? 1 : -1; for (const s of [k, -k]) { const nx = by.x + sx * s * 1.2, nz = by.z + sz * s * 1.2; if (g.heat.hole(nx, nz) || g.map.blockedAt(nx, nz) || dist(nx, nz, x, z) > 2.6) continue; p.x = nx; p.z = nz; break; } }
+  pl.fish = { x, z, ph: "cast", t: 0, next: 0, nibs: 0, id: "", g: 0, d: 1, ten: 0, run: 0, lure: 0, help: 0, wait: !g.flags.fished }; p.face = angOf(x - p.x, z - p.z); p.vx = p.vz = 0; g.setAct(p, "fish", 9); g.ev("castline", x, z, { id: p.id }); if (!g.flags.line) { g.flags.line = 1; }
 }
 export function standUp(g: Game, p: Actor) { p.pl!.fish = undefined; if (p.act === "fish") g.setAct(p, "idle"); }
 const settle = (g: Game, f: Line, k = 1) => { f.ph = "wait"; f.t = 0; f.nibs = 1 + Math.floor(g.rng.next() * 3); f.next = g.rng.range(2.4, 6) * k * (f.lure > 0 ? 0.5 : 1); };

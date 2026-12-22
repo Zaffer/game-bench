@@ -2,6 +2,7 @@ import { turnout } from "./relief";
 import { chiefCall } from "./hollow";
 import { TAU, angOf, dist, hash } from "../core/math";
 import { has } from "./gifts";
+import { filled, roads } from "./works";
 import type { Node } from "./text";
 import type { Game } from "./game";
 import type { Story } from "./story";
@@ -28,7 +29,7 @@ const nextNight = (g: Game) => (g.flags.nights ?? 0) + 1, wavesOf = (n: number) 
 export const nightTitle = (n: number) => twistsOf(n).map((t) => TWISTS[t]![0]).join(", and "), nightText = (n: number) => twistsOf(n).map((t) => TWISTS[t]![1]).join(" ");
 export const nightLead = (g: Game): [string, string] => { const n = nextNight(g); return [n === 1 ? "Stand a Long Night" : `The ${ord(n)} Long Night`, n === 1 ? "Ring the watch bell in the square and hold Hob until dawn." : `${nightTitle(n)}. ${nightText(n)}`]; };
 export const NNODES: Record<string, Node> = {
-  night_ask: { l: (s) => { const n = nextNight(s.g), b = s.g.flags.nightbest ?? 0; return [["none", `The rope is cold. This would be the ${ord(n)} Long Night. ${nightTitle(n)}: ${nightText(n)}`], ["pip", n > 1 ? `We've held ${n - 1}. I've put ${n - 1 === 1 ? "it" : "them"} on the door in chalk. Are we doing ${n}?` : b ? `Last time we got to ${b}. I counted from under the bed.` : "I'll do the shouting. I'm good at the shouting."]]; }, c: [
+  night_ask: { l: (s) => { const n = nextNight(s.g), b = s.g.flags.nightbest ?? 0; return [["none", `The rope is cold. This would be the ${ord(n)} Long Night. ${nightTitle(n)}: ${nightText(n)}`], ["none", roads(s.g)], ["pip", n > 1 ? `We've held ${n - 1}. I've put ${n - 1 === 1 ? "it" : "them"} on the door in chalk. Are we doing ${n}?` : b ? `Last time we got to ${b}. I counted from under the bed.` : "I'll do the shouting. I'm good at the shouting."]]; }, c: [
     { t: "Ring it.", big: true, do: (s) => s.startSiege() },
     { t: "Ring it for one we've held before.", big: true, if: (s) => (s.g.flags.nights ?? 0) > 1, go: "night_old" },
     { t: "What's in it for us?", go: "night_pay" }, { t: "Not tonight." }] },
