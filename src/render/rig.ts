@@ -99,6 +99,7 @@ export class Human extends Rig {
       q[P.hy] = hip - 0.045 + Math.abs(Math.sin(f)) * (0.03 + run * 0.055); q[P.hpit] = (0.06 + run * 0.16) * vf; q[P.hrol] = -vs * run * 0.12 + Math.cos(f) * 0.03; q[P.cyaw] = (combat ? -0.15 : 0) + Math.cos(f) * (0.1 + run * 0.16) * vf; q[P.hyaw] = -Math.cos(f) * 0.12 * vf; q[P.npit] = -run * 0.12; const sw = Math.cos(f) * A2 * (0.5 + run * 0.5); if (!q[P.two]) { q[P.lz] = 0.06 + sw * vf; q[P.ly] = 0.76 + run * 0.12 + Math.abs(sw) * 0.12; q[P.lx] = 0.27; } if (b.carry !== "staff" && !(cr.two && !combat)) { q[P.rz]! += -sw * 0.5; q[P.ry]! += Math.abs(Math.sin(f)) * 0.05; } else if (cr.two) q[P.ry]! += Math.abs(Math.sin(f)) * 0.035; if (b.idle === "limp") { q[P.crol] = Math.cos(f) * 0.13; q[P.cpit] = 0.18; q[P.lx] = 0.24; q[P.lz] = 0.32; q[P.ly] = 0.9; if (b.carry === "none") { q[P.rx] = -0.24; q[P.rz] = 0.36; q[P.ry] = 0.95; } } rate = 26;
     }
     if (b.idle === "float") { q[P.hy] = hip + 0.05 + Math.sin(this.t * 1.7 + a.id) * 0.04; q[P.hpit] = 0.1 * vf * sat(v / 2); }
+    if (a.npc && a.mv && a.mv !== "") { this.hold(q); q[P.hpit]! += 0.04; }
     if (pl?.carryEgg) { this.hold(q); q[P.hpit]! -= 0.08; }
     if (a.alt > 0.3 && act !== "hit") { q[P.fry] = 0.16; q[P.fly] = 0.06; q[P.frz] = 0.12; q[P.flz] = -0.18; }
 
