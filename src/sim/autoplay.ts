@@ -1,0 +1,14 @@
+import type { Game } from "./game";
+import { Bot } from "./bot";
+import { dist } from "../core/math";
+/** Bots that know the way through the story. For tests only: the game never uses it. */
+export class Auto {
+  bots: Bot[]; constructor(public g: Game, public ending: "home" | "kill" = "home", public skill = 0.8) { this.bots = g.players.map((p) => new Bot(g, p, skill)); }
+  private prefer(cs: { t: string; k: number }[]) { const ending = this.ending; const w = ending === "home" ? ["taking it", "First to yield", "Just you and us", "Fair", "Come and help", "is an egg", "Who else", "go to the ice", "going to the orchard", "find them", "den"] : ["kill her", "All of you", "You'll leave", "is an egg", "Who else", "go to the ice", "den"]; for (const q of w) { const c = cs.find((x) => x.t.includes(q)); if (c) return c.k; } return cs[cs.length - 1]!.k; }
+  goal(): { x: number; z: number } { const g = this.g, F = g.flags, ending = this.ending;  const S = g.story; const h = (id: string) => g.map.hearths.find((q) => q.id === id)!; const go = (o: { x: number; z: number }) => o; if (S.boss?.kind === "tam" && ending === "home") { const b = S.braziers.find((q) => !q.lit); if (b) return go(b); } if (!h("pass").lit) return go(h("pass")); if (!F.met_marrow) return go({ x: 128, z: 133 }); if (F.egg_out) return S.egg && !S.egg.held ? go(S.egg) : go({ x: 128, z: 52 }); for (const [k, id] of [["tam_done", "orchard"], ["dagny_done", "seam"], ["vesper_told", "marsh"]] as const) { if (!F[k]) { if (!h(id).lit) return go(h(id)); if (id === "orchard") return go({ x: 206, z: 114 }); if (id === "seam") return go({ x: 43.5, z: 111 }); if (!F.abbot_done) return go({ x: 61, z: 221 }); return go({ x: 61.5, z: 218.6 }); } } if (!F.met_bettany) return go({ x: 118.6, z: 138 }); for (const id of ["pines", "shore"]) if (!h(id).lit) return go(h(id)); if (!F.marrow_told || ending === "home") return go({ x: 128, z: 133 }); return go({ x: 128, z: 70 }); }
+  step(dt: number) {
+    const g = this.g, bots = this.bots, prefer = (c: { t: string; k: number }[]) => this.prefer(c), goal = () => this.goal();
+  for (const p of g.players) if (p.pl!.pick) g.story.ui(p, "pick", p.pl!.pick[0]); if (g.story.shop) g.story.ui(g.players[0]!, "shopclose"); const d = g.story.dlg; if (d && d.t > 0.8) { if (d.choices.length) for (const p of g.players) { if (g.story.dlg === d && d.choices.length) g.story.ui(p, "choose", String(prefer(d.choices))); } else g.story.ui(g.players[0]!, "advance"); }
+  const G = goal(); bots.forEach((b, i) => { const lead = g.players[0]!; b.step(dt, i && dist(b.p.x, b.p.z, lead.x, lead.z) > 4 ? { x: lead.x + 1, z: lead.z + 1 } : i ? null : G, { use: i === 0 && b.p.pl!.use?.kind !== "siege" && b.p.pl!.use?.kind !== "eggdrop" && !(b.p.pl!.use?.kind === "talk" && (dist(b.p.x, b.p.z, G.x, G.z) > 3 || "lit" in G)) && b.p.pl!.use?.kind !== "look" && b.p.pl!.use?.kind !== "plot" }); });
+  }
+}
