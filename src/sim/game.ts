@@ -75,7 +75,7 @@ export class Game {
   }
   /** Integrates velocity plus knockback, resolves collision, ice and water. */
   drift(a: Actor, dt: number) {
-    const k = Math.exp(-7 * dt); a.kx *= k; a.kz *= k; const ox = a.x, oz = a.z; a.x += (a.vx + a.kx) * dt; a.z += (a.vz + a.kz) * dt; const fly = a.alt > 0.5;
+    const k = Math.exp(-7 * dt); a.kx *= k; a.kz *= k; const ox = a.x, oz = a.z; a.x += (a.vx + a.kx) * dt; a.z += (a.vz + a.kz) * dt; const fly = a.alt > 0.5; if (!fly && !a.boss) { const m = hyp(a.x - ox, a.z - oz); if (m > 0.004) { const up = (this.map.height(a.x, a.z) - this.map.height(ox, oz)) / m; if (up > 0.85) { const q = Math.max(0.45, 1.3 - up * 0.45); a.x = ox + (a.x - ox) * q; a.z = oz + (a.z - oz) * q; } } }
     const pushed = hyp(a.kx, a.kz) > 5; const wall = a.kind !== "mother" && a.kind !== "mseg" && this.map.collide(a, a.r * (a.boss ? 0.7 : 1), fly);
     if (wall && pushed && !a.dead && a.team !== Team.Players) { a.kx *= -0.25; a.kz *= -0.25; this.hurt(a, { dmg: 7, poise: 24, dx: 0, dz: 0, el: "blunt", soft: true }); this.ev("wall", a.x, a.z); }
     if (a.alt > 0 || a.va !== 0) { a.va -= 26 * dt; a.alt += a.va * dt; if (a.alt <= 0) { a.alt = 0; a.va = 0; } }

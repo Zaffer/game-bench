@@ -125,6 +125,8 @@ export class GameMap {
       if (Math.max(gx, gz) > 1.05 && !under) this.block[i] = 1;
       if (Math.max(gx, gz) > 0.75) this.splat[i * 4 + 1] = 255;
     }
+    // A bank lower than a person is something to scramble up, not a wall nobody can see.
+    const seen = new Uint8Array(n * n); for (let s = 0; s < n * n; s++) { if (this.block[s] !== 1 || seen[s]) continue; const Q = [s]; seen[s] = 1; let lo = 1e9, hi = -1e9; for (let k = 0; k < Q.length; k++) { const i = Q[k]!; lo = Math.min(lo, h[i]!); hi = Math.max(hi, h[i]!); for (const j of [i + 1, i - 1, i + n, i - n, i + n + 1, i - n - 1, i + n - 1, i - n + 1]) if (this.block[j] === 1 && !seen[j]) { seen[j] = 1; Q.push(j); } } if (hi - lo < 2.6) for (const i of Q) this.block[i] = 0; }
   }
   /** Flood fill at 1 m from a point; used by tests and by spawn placement. */
   reach(sx: number, sz: number): Uint8Array {
@@ -155,6 +157,7 @@ export const ROADS: { w: number; p: [number, number][] }[] = [
 ];
 const roadD = (x: number, z: number) => { let b = 1e9; for (const r of ROADS) for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i]!, c = r.p[i + 1]!; const d = segDist(x, z, a[0], a[1], c[0], c[1]).d - r.w; if (d < b) b = d; } return b; };
 const ell = (x: number, z: number, cx: number, cz: number, rx: number, rz: number) => hyp((x - cx) / rx, (z - cz) / rz);
+export const DEN = { x: 220, z: 212, r: 11 };
 export const MERE = { x: 128, z: 62, rx: 50, rz: 36 };
 
 export function buildVale(seed = 7): GameMap {
@@ -206,7 +209,7 @@ export function buildVale(seed = 7): GameMap {
     m.splat[s] = sat(smooth(0.75, -1.15, roadD(x, z) + (vnoise(x / 3.5, z / 3.5, 13) - 0.5) * 0.7)) * 255;
     m.splat[s + 1] = sat(smooth(6, 9, h) * 0.6 + edge * 0.7) * 255;
     m.splat[s + 2] = sat(mk * 0.8 + smooth(1.2, 1.02, ld) * 0.4) * 255;
-    m.splat[s + 3] = hyp(x - 36, (z - 38) * 1.25) < 8 ? 0 : sat((0.35 + forest * 0.6) * smooth(0, 1.6, rd) * (h > 0.1 ? 1 : 0)) * 255;
+    m.splat[s + 3] = hyp(x - 36, (z - 38) * 1.25) < 8 ? 0 : sat((0.35 + forest * 0.6) * smooth(0, 1.6, rd) * (h > 0.1 ? 1 : 0) * lerp(0.12, 1, smooth(0.42, 0.72, vnoise(x / 6.5, z / 6.5, 55))) * smooth(DEN.r - 2, DEN.r + 3, hyp(x - DEN.x, z - DEN.z))) * 255;
   }
   // The southern rim stands between the camera and the road, so it climbs gently and is closed by a snowbank instead of a cliff.
   for (let xi = 0; xi < n; xi++) for (let zi = Math.round(214 * HRES); zi < n; zi++) { const i = zi * n + xi, k = smooth(214, 232, zi / HRES), cap = m.hgt[i - n]! + lerp(3, 0.62, k) / HRES; if (m.hgt[i]! > cap) m.hgt[i] = cap; }
@@ -251,7 +254,7 @@ export function buildVale(seed = 7): GameMap {
     if (ell(x, z, 155.5, 145, 6.4, 4.8) < 1.7 || inTown(x, z) || od < 24 || qd < 16 || pd < 9 || hyp(x - 38, z - 42) < 11 || hyp(x - 216, z - 45) < 8 || hyp(x - 128, z - 52) < 10 || hyp(x - 126, z - 232) < 7) continue;
     let den = smooth(0.46, 0.62, fbm(x / 22, z / 22, 91, 3)) * 0.8 + 0.03; if (pd < 42) den = Math.max(den, 0.75); if (md < 1) den *= 0.12; if (ell(x, z, MERE.x, MERE.z, MERE.rx, MERE.rz) < 1.22) den *= 0.15;
     if (R.next() > den || !clearOf(x, z, 1.15)) continue;
-    const dead = md < 1.1 ? 0.9 : 0.1; m.add({ t: R.chance(dead) ? "deadtree" : R.chance(0.82) ? "pine" : "birch", x, z, r: R.range(0, 6.28), s: R.range(0.75, 1.35), cr: 0.34 });
+    const dead = md < 1.1 ? 0.9 : 0.1, tr = { t: R.chance(dead) ? "deadtree" : R.chance(0.82) ? "pine" : "birch", x, z, r: R.range(0, 6.28), s: R.range(0.75, 1.35), cr: 0.34 }; if (hyp(x - DEN.x, z - DEN.z) > 12.5) m.add(tr);
   }
   for (let k = 0; k < 1750; k++) {
     const x = R.range(4, S - 4), z = R.range(4, S - 4), h = m.bed(x, z); if (h < 0.2 || roadD(x, z) < 0.9 || inTown(x, z) || ell(x, z, 155.5, 145, 6.4, 4.8) < 1.15 || !clearOf(x, z, 0.7)) continue;
@@ -261,11 +264,15 @@ export function buildVale(seed = 7): GameMap {
     if (q < 0.2) m.add({ t: "boulder", x, z, r: R.range(0, 6.28), s: R.range(0.6, 1.5), cr: 0.62 }); else if (q < 0.42) m.add({ t: "rocks", x, z, r: R.range(0, 6.28), s: R.range(0.7, 1.4) });
     else if (q < 0.5) m.add({ t: "log", x, z, r: R.range(0, 6.28), bx: 1.1, bz: 0.3, low: true }); else if (q < 0.58) m.add({ t: "stump", x, z, r: R.range(0, 6.28), cr: 0.36, low: true }); else if (q < 0.86) m.add({ t: "bush", x, z, r: R.range(0, 6.28), s: R.range(0.7, 1.2) });
   }
+  // Old Hunger's table: a clearing with a stone in it, bones, and trees that stay back.
+  for (let i = m.props.length - 1; i >= 0; i--) { const p = m.props[i]!; if (hyp(p.x - DEN.x, p.z - DEN.z) < 11.5) m.removeCollider(p), m.props.splice(i, 1); }
+  for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.42; m.add({ t: "boulder", x: DEN.x + Math.sin(a) * 12.6, z: DEN.z + Math.cos(a) * 12.2, r: i * 1.7, s: 1.5 + (i % 3) * 0.35, cr: 0.62 }); }
+  for (const [x, z, r] of [[-7, 5, 0.6], [8, -4, 2.2], [6.5, 7, 4.1]] as [number, number, number][]) m.add({ t: "log", x: DEN.x + x, z: DEN.z + z, r, bx: 1.1, bz: 0.3, low: true });
   /* ---- who lives where ---- */
   const sp = (kind: string, x: number, z: number, r: number, squad: string, o: Partial<Spawn> = {}) => m.spawns.push({ kind, x, z, n: 1, r, squad, ...o });
   sp("hollow", 132, 208, 0.5, "joss"); sp("nipper*2", 124, 187, 2, "road1", { leash: 18 }); sp("hollow+nipper*2", 137, 168, 2.5, "road2", { leash: 18 }); sp("nipper*3", 104, 208, 4, "road3", { leash: 18 });
   sp("hollow*2+nipper", 166, 124, 3, "eastroad", { leash: 20 }); sp("nipper*4", 180, 144, 5, "eastfield", { leash: 20 }); sp("hollow*2+picker", 189, 112, 3, "orch1"); sp("picker*2", 222, 108, 3, "orch2"); sp("hollow*2+picker*2+snuffer", 208, 94, 5, "orch3");
-  sp("wolf*3", 178, 176, 7, "wolves1", { when: "!wolfpeace", leash: 34 }); sp("wolf*4", 176, 214, 8, "wolves2", { when: "!wolfpeace", leash: 34 }); sp("wolf*3", 222, 178, 7, "wolves3", { when: "!wolfpeace", leash: 34 }); sp("alpha+wolf*4", 222, 214, 5, "den", { when: "!alpha_done", leash: 34 });
+  sp("wolf*3", 178, 176, 7, "wolves1", { when: "!wolfpeace", leash: 34 }); sp("wolf*4", 176, 214, 8, "wolves2", { when: "!wolfpeace", leash: 34 }); sp("wolf*3", 222, 178, 7, "wolves3", { when: "!wolfpeace", leash: 34 });
   sp("shield+bow", 88, 128, 3, "sootroad"); sp("shield+bow+bomber", 64, 126, 3, "seam1", { when: "!sootpeace" }); sp("ganger+bow*2", 52, 104, 3, "seam2", { when: "!sootpeace" }); sp("shield*2+bomber", 38, 120, 3, "seam3", { when: "!sootpeace" });
   sp("heron*2", 88, 214, 6, "marsh1"); sp("nipper*4", 74, 200, 5, "marsh2"); sp("hollow*2+heron", 46, 206, 5, "marsh3"); sp("heron*2+snuffer", 58, 232, 5, "marsh4");
   sp("ox", 160, 166, 5, "ox1", { leash: 20 }); sp("ox", 76, 160, 6, "ox2"); sp("ox*2", 186, 60, 7, "ox3"); sp("deer*3", 152, 192, 7, "deer1"); sp("deer*3", 96, 170, 8, "deer2"); sp("hare*3", 206, 172, 7, "hare1"); sp("hare*3", 146, 158, 6, "hare2"); sp("deer*2+hare*2", 232, 140, 7, "deer3"); sp("hare*3", 106, 224, 7, "hare3");

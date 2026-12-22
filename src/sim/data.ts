@@ -79,26 +79,26 @@ export const TEMPERS: Temper[] = [
 /* ---------------- fittings: found, bought or made; change how a tool behaves ---------------- */
 export interface Fit { id: string; name: string; desc: string; price: number; /** Only ever earned one way. */ own?: boolean }
 export const FITS: Record<string, Fit> = {
-  barb: { id: "barb", name: "Heron-beak barb", desc: "Thrusts and shots pass through.", price: 3 },
-  leadcore: { id: "leadcore", name: "Lead core", desc: "Blows crack guard and ice a third faster.", price: 3 },
-  wickwrap: { id: "wickwrap", name: "Wick wrapping", desc: "Striking a burning thing flares: extra harm around it.", price: 3 },
-  wolftooth: { id: "wolftooth", name: "Wolf-tooth rivets", desc: "A third more harm from behind.", price: 3 },
-  thimble: { id: "thimble", name: "Widow's thimble", desc: "Every shatter returns 6 warmth.", price: 4 },
-  magnet: { id: "magnet", name: "Lodestone", desc: "Heavy blows drag things in before they land.", price: 4 },
-  bell: { id: "bell", name: "Bell-metal ring", desc: "A deflect stirs two coals instead of one.", price: 4 },
-  marrow: { id: "marrow", name: "Hollow haft", desc: "Strikes come a tenth quicker.", price: 4 },
-  tar: { id: "tar", name: "Pitch-pot", desc: "Fires you start last twice as long.", price: 3 },
-  mirror: { id: "mirror", name: "Ice mirror", desc: "Deflected missiles come back threefold.", price: 3 },
-  boots: { id: "boots", name: "A pair of dead man's boots", desc: "Your feet keep hold of the ice, and the ice stops noticing them.", price: 4, own: true },
-  cork: { id: "cork", name: "Tam's float", desc: "Open water gives you straight back, and takes nothing.", price: 4, own: true },
+  barb: { id: "barb", name: "Heron-beak barb", desc: "Thrusts and shots pass through.", price: 5 },
+  leadcore: { id: "leadcore", name: "Lead core", desc: "Blows crack guard and ice a third faster.", price: 5 },
+  wickwrap: { id: "wickwrap", name: "Wick wrapping", desc: "Striking a burning thing flares: extra harm around it.", price: 5 },
+  wolftooth: { id: "wolftooth", name: "Wolf-tooth rivets", desc: "A third more harm from behind.", price: 5 },
+  thimble: { id: "thimble", name: "Widow's thimble", desc: "Every shatter returns 6 warmth.", price: 7 },
+  magnet: { id: "magnet", name: "Lodestone", desc: "Heavy blows drag things in before they land.", price: 7 },
+  bell: { id: "bell", name: "Bell-metal ring", desc: "A deflect stirs two coals instead of one.", price: 7 },
+  marrow: { id: "marrow", name: "Hollow haft", desc: "Strikes come a tenth quicker.", price: 7 },
+  tar: { id: "tar", name: "Pitch-pot", desc: "Fires you start last twice as long.", price: 5 },
+  mirror: { id: "mirror", name: "Ice mirror", desc: "Deflected missiles come back threefold.", price: 5 },
+  boots: { id: "boots", name: "A pair of dead man's boots", desc: "Your feet keep hold of the ice, and the ice stops noticing them.", price: 7, own: true },
+  cork: { id: "cork", name: "Tam's float", desc: "Open water gives you straight back, and takes nothing.", price: 7, own: true },
 };
 export interface Coat { id: string; name: string; desc: string; col: number; trim: number; price: number }
 export const COATS: Record<string, Coat> = {
   guild: { id: "guild", name: "Guild coat", desc: "Yours. Warm enough.", col: 0, trim: 0xd9b36a, price: 0 },
-  wolfskin: { id: "wolfskin", name: "Winter-wolf coat", desc: "Wolves think twice. You hit a little harder from behind.", col: 0xb9c2cc, trim: 0x6f7884, price: 6 },
-  leather: { id: "leather", name: "Smelter's leathers", desc: "Fire does not hurt you.", col: 0x5a3c2c, trim: 0xc0763a, price: 5 },
-  oilskin: { id: "oilskin", name: "Marsh oilskin", desc: "Water and cold slide off. The Mere's wind cannot bite.", col: 0x6d7a45, trim: 0x2f3b3a, price: 5 },
-  soot: { id: "soot", name: "Sootcoat", desc: "Sootcoats hesitate before they shoot at one of their own.", col: 0x2d2b33, trim: 0xb03a2c, price: 5 },
+  wolfskin: { id: "wolfskin", name: "Winter-wolf coat", desc: "Wolves think twice. You hit a little harder from behind.", col: 0xb9c2cc, trim: 0x6f7884, price: 10 },
+  leather: { id: "leather", name: "Smelter's leathers", desc: "Fire does not hurt you.", col: 0x5a3c2c, trim: 0xc0763a, price: 9 },
+  oilskin: { id: "oilskin", name: "Marsh oilskin", desc: "Water and cold slide off. The Mere's wind cannot bite.", col: 0x6d7a45, trim: 0x2f3b3a, price: 9 },
+  soot: { id: "soot", name: "Sootcoat", desc: "Sootcoats hesitate before they shoot at one of their own.", col: 0x2d2b33, trim: 0xb03a2c, price: 8 },
 };
 
 /* ---------------- creatures ---------------- */
@@ -108,6 +108,7 @@ export const KINDS: Record<string, Kind> = {
   nipper: { name: "Nipper", team: Team.Cold, hp: 16, poise: 6, r: 0.28, speed: 6.4, turn: 14, heat: 0.05, mass: 0.4, sense: "heat", range: 15, cold: true, ring: 3.4, drop: [], atk: { bite: { wind: 0.24, act: 0.12, rec: 0.3, range: 0.9, shape: "arc", arc: 0.8, dmg: 4, lunge: 1.6, far: 2.1, cd: 1.4, tok: 0.5, kb: 1 } } },
   wolf: { name: "Rimewolf", team: Team.Cold, hp: 44, poise: 26, r: 0.45, speed: 7.2, turn: 10, heat: 0.3, mass: 0.9, sense: "scent", range: 17, fear: true, cold: true, ring: 5.2, drop: [["pelt", 0.35]], atk: { pounce: { wind: 0.46, act: 0.26, rec: 0.55, range: 1.25, shape: "arc", arc: 0.9, dmg: 14, lunge: 5.2, near: 2.2, far: 6, cd: 2.6, tok: 1, kb: 6, pose: "pounce" }, snap: { wind: 0.26, act: 0.1, rec: 0.36, range: 1.3, shape: "arc", arc: 0.8, dmg: 9, lunge: 0.9, far: 1.9, cd: 1.5, tok: 1, kb: 3 } } },
   alpha: { name: "Old Hunger", team: Team.Cold, hp: 400, poise: 120, r: 0.68, speed: 7.4, turn: 9, heat: 0.3, mass: 2, sense: "scent", range: 20, cold: true, ring: 5.6, scale: 1.45, drop: [["wolfskin", 1], ["bogiron", 1], ["wolftooth", 1]], atk: { pounce: { wind: 0.5, act: 0.3, rec: 0.6, range: 1.8, shape: "arc", arc: 1.1, dmg: 22, lunge: 7, near: 3, far: 8.5, cd: 2.4, tok: 1, kb: 9, pose: "pounce" }, snap: { wind: 0.3, act: 0.12, rec: 0.36, range: 1.9, shape: "arc", arc: 1, dmg: 15, lunge: 1.4, far: 2.7, cd: 1.3, tok: 1, kb: 4 }, howl: { wind: 0.9, act: 0.3, rec: 0.5, range: 4.4, shape: "circ", dmg: 8, chill: 45, far: 8, cd: 13, tok: 1, kb: 7, pose: "howl", unblock: true } } },
+  hunger: { name: "Old Hunger", team: Team.Cold, hp: 2100, poise: 170, r: 0.72, speed: 7.8, turn: 8, heat: 0.3, mass: 3, sense: "scent", range: 40, cold: true, ring: 6, scale: 1.72, drop: [["wolfskin", 1], ["wolftooth", 1]], atk: { pounce: { wind: 0.52, act: 0.3, rec: 0.78, range: 2.4, shape: "arc", arc: 1.1, dmg: 22, lunge: 7.6, near: 3.2, far: 9.5, cd: 2.2, tok: 1, kb: 9, pose: "pounce" }, snap: { wind: 0.34, act: 0.12, rec: 0.34, range: 2.6, shape: "arc", arc: 1.05, dmg: 14, lunge: 1.5, far: 3.3, cd: 1.1, tok: 1, kb: 4 }, wheel: { wind: 0.36, act: 0.2, rec: 0.5, range: 3, shape: "circ", dmg: 11, far: 2.8, cd: 4, tok: 1, kb: 11 }, howl: { wind: 1.0, act: 0.3, rec: 0.5, range: 5.4, shape: "circ", dmg: 7, chill: 45, far: 40, cd: 18, tok: 1, kb: 8, pose: "howl", unblock: true } } },
   hollow: { name: "Hearthless", team: Team.Cold, hp: 56, poise: 34, r: 0.42, speed: 2.5, turn: 4, heat: 0.02, mass: 1.2, sense: "heat", range: 17, cold: true, ring: 1.6, drop: [["keepsake", 0.3]], atk: { swipe: { wind: 0.52, act: 0.16, rec: 0.6, range: 1.7, shape: "arc", arc: 1.1, dmg: 13, lunge: 0.9, far: 1.9, cd: 1.9, tok: 1, kb: 4 }, grab: { wind: 0.7, act: 0.22, rec: 0.8, range: 1.35, shape: "grab", arc: 0.7, dmg: 4, lunge: 1.9, far: 2.7, cd: 6, tok: 1, unblock: true, wt: 0.6, pose: "reach" } } },
   picker: { name: "Hearthless picker", team: Team.Cold, hp: 48, poise: 28, r: 0.42, speed: 3.1, turn: 5, heat: 0.02, mass: 1.1, sense: "heat", range: 17, cold: true, ring: 2.8, drop: [["keepsake", 0.3]], atk: { hook: { wind: 0.62, act: 0.16, rec: 0.62, range: 3.1, shape: "line", w: 0.6, dmg: 15, lunge: 0.5, far: 3.3, near: 1.3, cd: 2.2, tok: 1, kb: -9, pose: "thrust" }, swipe: { wind: 0.46, act: 0.16, rec: 0.5, range: 1.9, shape: "arc", arc: 1.1, dmg: 11, lunge: 0.6, far: 1.9, cd: 2, tok: 1, kb: 4 } } },
   warden: { name: "Hearthless warden", team: Team.Cold, hp: 90, poise: 60, r: 0.5, speed: 2.3, turn: 3.4, heat: 0.02, mass: 2, sense: "heat", range: 17, cold: true, ring: 1.8, scale: 1.12, drop: [["keepsake", 0.5], ["bogiron", 0.35]], atk: { bash: { wind: 0.5, act: 0.18, rec: 0.7, range: 1.7, shape: "arc", arc: 0.9, dmg: 14, lunge: 2, far: 3, cd: 2.6, tok: 1, kb: 10, pose: "bash" }, slam: { wind: 0.85, act: 0.16, rec: 0.9, range: 1.7, off: 1.5, shape: "circ", dmg: 24, far: 2.4, cd: 4.5, tok: 2, kb: 8, unblock: true, ice: 0.4 } } },

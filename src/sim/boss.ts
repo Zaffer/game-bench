@@ -20,8 +20,8 @@ function pickAtk(g: Game, a: Actor, t: Actor, names: string[]): string | null {
 const approach = (g: Game, a: Actor, t: Actor, ring: number, sp: number, dt: number) => { const d = dist(a.x, a.z, t.x, t.z), cur = angOf(a.x - t.x, a.z - t.z) + Math.sin(g.time * 0.6 + a.id) * 0.4, want = angOf(t.x - a.x, t.z - a.z); if (d > ring + 1.5) steer(g, a, t.x, t.z, sp, dt, { brave: true }); else steer(g, a, t.x + Math.sin(cur) * ring, t.z + Math.cos(cur) * ring, sp * 0.5, dt, { face: want, brave: true }); };
 
 export function stepBoss(g: Game, a: Actor, dt: number) {
-  const b = a.ai!, B = a.boss!; if (!B.active) { if (a.kind === "mother") mother(g, a, dt); else { a.vx = damp(a.vx, 0, 10, dt); a.vz = damp(a.vz, 0, 10, dt); } return; } B.t += dt; const f = a.hp / a.max; const A = B.arena, dd = dist(a.x, a.z, A.x, A.z); if (dd > A.r && a.alt <= 0 && a.kind !== "mother") { const k = (dd - A.r) / dd; a.x += (A.x - a.x) * k; a.z += (A.z - a.z) * k; }
-  if (a.kind === "tam") { tam(g, a, dt, f); return; } if (a.kind === "dagny") { dagny(g, a, dt, f); return; } if (a.kind === "abbot") { abbot(g, a, dt, f); return; } if (a.kind === "mother") { mother(g, a, dt); return; } void b;
+  const b = a.ai!, B = a.boss!; if (!B.active) { if (a.kind === "mother") mother(g, a, dt); else if (a.kind === "hunger") stalk(g, a, dt); else { a.vx = damp(a.vx, 0, 10, dt); a.vz = damp(a.vz, 0, 10, dt); } return; } B.t += dt; const f = a.hp / a.max; const A = B.arena, dd = dist(a.x, a.z, A.x, A.z); if (dd > A.r && a.alt <= 0 && a.kind !== "mother") { const k = (dd - A.r) / dd; a.x += (A.x - a.x) * k; a.z += (A.z - a.z) * k; }
+  if (a.kind === "hunger") { hunger(g, a, dt, f); return; } if (a.kind === "tam") { tam(g, a, dt, f); return; } if (a.kind === "dagny") { dagny(g, a, dt, f); return; } if (a.kind === "abbot") { abbot(g, a, dt, f); return; } if (a.kind === "mother") { mother(g, a, dt); return; } void b;
 }
 
 function tam(g: Game, a: Actor, dt: number, f: number) {
@@ -48,6 +48,36 @@ function abbot(g: Game, a: Actor, dt: number, f: number) {
   if (a.act === "hop") { if (a.alt <= 0 && a.t > 0.1) g.setAct(a, "idle"); return; } if (stepAtk(g, a, dt)) { if (a.mv === "triple" && a.act === "rec" && a.t > 0.16) { const n = (b.mem.tri ?? 0) + 1, t = g.get(b.target); if (n < 3 && t) { b.mem.tri = n; startAtk(g, a, "triple", t); a.dur *= 0.7; } else b.mem.tri = 0; } return; }
   const t = target(g, a); if (!t) return; const d = dist(a.x, a.z, t.x, t.z); if (b.cd <= 0 && (b.mem.dive ?? 0) < g.time && B.t > 6) { b.mem.dive = g.time + (B.phase > 1 ? 9 : 13); g.setAct(a, "sky", 9); g.ev("flap", a.x, a.z, { p: 2 }); return; }
   if (d < 2.6 && (b.mem.hop ?? 0) < g.time) { b.mem.hop = g.time + 3; const an = angOf(B.arena.x - a.x, B.arena.z - a.z) + g.rng.range(-0.9, 0.9); g.setAct(a, "hop", 0.7); a.va = 8.5; a.alt = 0.01; a.vx = Math.sin(an) * 11; a.vz = Math.cos(an) * 11; g.ev("flap", a.x, a.z, { p: 1.5 }); return; } if (b.cd <= 0) { const n = pickAtk(g, a, t, B.phase > 1 ? ["spear", "triple", "gust", "quills"] : ["spear", "gust", "quills"]); if (n) { startAtk(g, a, n, t); b.cd = 0.45; return; } } approach(g, a, t, 6, 5.2, dt);
+}
+/** Before he fights you he looks at you. Meat on the stone buys time; a raised hand spends it. */
+function stalk(g: Game, a: Actor, dt: number) {
+  const D = a.boss!.data, A = a.boss!.arena, p = g.nearestPlayer(A.x, A.z), R0 = A.r - 2.5, d = p ? dist(p.x, p.z, A.x, A.z) : 99; if (D.low) { a.vx = a.vz = 0; a.inv = 1; if (a.act !== "crack") g.setAct(a, "crack", 1e9); return; }
+  if (!p || d > A.r + 8) { D.pat = 13; D.met = 0; steer(g, a, A.x + 2, A.z - 7, 2, dt, { stopAt: 0.6 }); return; } if (g.story.dlg) { a.vx = a.vz = 0; return; }
+  if (!D.met && d < R0 - 0.5) { D.met = 1; D.pat = 13; g.ev("howlfar", a.x, a.z); g.story.onStalk(0); } if (!D.met) { a.vx = damp(a.vx, 0, 8, dt); a.vz = damp(a.vz, 0, 8, dt); a.face = turnTo(a.face, angOf(p.x - a.x, p.z - a.z), 3 * dt); return; }
+  if (g.flags.fed && g.flags.fed !== D.fed) { D.fed = g.flags.fed; D.pat = 17; D.eat = 3.4; } if (D.eat! > 0) { D.eat! -= dt; if (steer(g, a, 219, 209.4, 5, dt, { stopAt: 0.7, brave: true })) { a.face = turnTo(a.face, 0, 4 * dt); if (a.act !== "lick") g.setAct(a, "lick", 9); } return; } if (a.act === "lick") g.setAct(a, "idle");
+  D.pat! -= dt * (p.speed > 4.4 ? 2.2 : p.speed > 0.6 ? 1 : 0.55); if (D.pat! < 5 && !D.warned) { D.warned = 1; g.ev("growl", a.x, a.z); g.ev("alert", a.x, a.z, { id: a.id, s: "wolf" }); g.story.onStalk(1); } if (D.pat! > 6) D.warned = 0;
+  if (a.lastHit < 0.4 || D.sore || D.pat! <= 0) { g.story.wake(a); a.ai!.cd = 0.7; a.ai!.mem.dig = g.time + 9; g.setAct(a, "wind", 1, "howl"); return; }
+  const cur = angOf(a.x - p.x, a.z - p.z) + 0.3, R = 6.6 - (1 - Math.min(1, D.pat! / 13)) * 1.8; let x = p.x + Math.sin(cur) * R, z = p.z + Math.cos(cur) * R; const e = dist(x, z, A.x, A.z); if (e > R0 - 1.5) { x = A.x + ((x - A.x) / e) * (R0 - 1.5); z = A.z + ((z - A.z) / e) * (R0 - 1.5); } steer(g, a, x, z, 2.8, dt, { face: angOf(p.x - a.x, p.z - a.z) });
+}
+/** Old Hunger. He hunts under the snow like a pike, and he cannot dig where the ground is thawed. */
+function hunger(g: Game, a: Actor, dt: number, f: number) {
+  const b = a.ai!, B = a.boss!, D = B.data, pack = g.squads.find((q) => q.id === "pack"); if (g.story.dlg) { a.vx = a.vz = 0; b.cd = 1; return; } if (f < 0.3) { g.story.bossEnd(a, "low"); return; }
+  const call = (n: number) => { let c = 0; for (const m of pack?.members ?? []) if (!m.ai!.mem.join && c < n) { m.ai!.mem.join = 1; m.ai!.cd = g.rng.range(0.3, 1); c++; } pack && (pack.state = "fight"); };
+  if (B.phase === 1 && f < 0.68) { B.phase = 2; b.mem.dig = 0; startAtk(g, a, "howl", null); call(1 + g.players.length); return; }
+  if (a.act === "dig") { a.vx = damp(a.vx, 0, 6, dt); a.vz = damp(a.vz, 0, 6, dt); if (a.t >= a.dur) { g.setAct(a, "snow", 99); D.n = B.phase > 1 ? 2 : 1; } return; }
+  if (a.act === "snow") {
+    a.inv = 0.3; const t = target(g, a) ?? g.players[0]; if (!t) return; const i = g.heat.idx(a.x, a.z); if (a.t > 0.2 && (g.heat.at(a.x, a.z) > 0.22 || g.heat.snow[i]! < 0.25)) { a.inv = 0; g.ev("snowburst", a.x, a.z, { p: 2 }); g.crackOpen(a, 2.3); b.mem.dig = g.time + 11; b.cd = 0.4; g.story.onStalk(2); return; }
+    const dx = t.x + t.vx * 0.3 - a.x, dz = t.z + t.vz * 0.3 - a.z, d = Math.hypot(dx, dz) || 1, s = 9.4 + B.phase * 0.7 + Math.min(3, a.t); a.face = turnTo(a.face, angOf(dx, dz) + (d > 4 ? Math.sin(a.t * 3) * 0.5 : 0), 3.6 * dt); a.x += Math.sin(a.face) * s * dt; a.z += Math.cos(a.face) * s * dt; a.vx = a.vz = 0; if (Math.floor(a.t * 14) !== Math.floor((a.t - dt) * 14)) g.ev("furrow", a.x, a.z, { a: a.face });
+    if ((d < 1.4 && a.t > 0.55) || a.t > 2.6) { g.setAct(a, "lurk", 0.56); g.zone("mark", a.x, a.z, 2.5, 0.56, a); g.ev("growl", a.x, a.z); } return;
+  }
+  if (a.act === "lurk") { a.inv = 0.3; a.vx = a.vz = 0; if (a.t >= a.dur) { a.inv = 0; a.hits.length = 0; g.ev("snowburst", a.x, a.z, { p: 2.4 }); g.enemyHit(a, { wind: 0, act: 0, rec: 0, range: 2.5, shape: "circ", dmg: 21, kb: 12, far: 0, cd: 0 }); D.n = (D.n ?? 1) - 1; g.setAct(a, "pop", 0.62); a.va = 6.4; a.alt = 0.01; } return; }
+  if (a.act === "pop") { a.vx = Math.sin(a.face) * 3; a.vz = Math.cos(a.face) * 3; if (a.t > 0.2 && a.alt <= 0) { if ((D.n ?? 0) > 0) { g.setAct(a, "dig", 0.24); g.ev("furrow", a.x, a.z, { a: a.face }); } else { g.setAct(a, "rec", 0.9, "pounce"); b.mem.dig = g.time + (B.phase > 1 ? 10 : 14); b.cd = 0.4; } } return; }
+  if (stepAtk(g, a, dt)) { if (a.mv === "howl" && a.act === "hit" && B.phase > 1 && a.t < dt * 1.5) call(1); if (B.phase > 1 && a.mv === "pounce" && a.act === "rec" && a.t > 0.2 && !D.twice) { D.twice = 1; const t = g.get(b.target); if (t && dist(t.x, t.z, a.x, a.z) < 8 && g.rng.chance(0.55)) startAtk(g, a, "pounce", t); } return; } D.twice = 0;
+  const t = target(g, a); if (!t) return; const d = dist(a.x, a.z, t.x, t.z), behind = Math.abs(angDiff(a.face, angOf(t.x - a.x, t.z - a.z))) > 1.2;
+  if ((b.mem.dig ?? 0) < g.time && b.cd <= 0 && g.heat.at(a.x, a.z) < 0.1 && g.heat.snow[g.heat.idx(a.x, a.z)]! > 0.4) { g.setAct(a, "dig", 0.42); g.ev("snowburst", a.x, a.z, { p: 1.2 }); return; }
+  if (behind && d < 3 && (b.mem.wheel ?? 0) < g.time && b.cd < 0.3) { startAtk(g, a, "wheel", t); return; }
+  if (b.cd <= 0) { const n = pickAtk(g, a, t, B.phase > 1 ? ["pounce", "snap", "howl"] : ["pounce", "snap"]); if (n) { startAtk(g, a, n, t); b.cd = B.phase > 1 ? 0.4 : 0.7; return; } }
+  const cur = angOf(a.x - t.x, a.z - t.z) + (Math.sin(B.t * 0.5) > 0 ? 0.55 : -0.55), R = 5.4; steer(g, a, t.x + Math.sin(cur) * R, t.z + Math.cos(cur) * R, d > 8 ? 7.8 : 5.6, dt, { face: d < 7 ? angOf(t.x - a.x, t.z - a.z) : undefined, brave: true });
 }
 /** She is long. The head leads, the body follows its path, under the ice or over it. */
 function mother(g: Game, a: Actor, dt: number) {
