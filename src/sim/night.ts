@@ -9,7 +9,7 @@ import { revive } from "./player";
 
 /** An emplacement: 0 bare, 1 brazier, 2 brazier with a firedog on it. */
 export interface Post { x: number; z: number; s: number; dog: number }
-export interface Siege { wave: number; t: number; phase: "wait" | "fight"; lanes: number[]; posts: Post[]; hp: number; best: number; grade: number; /** How many waves there are tonight. */ of: number; /** When something last had its hands in the fire. */ hurt: number }
+export interface Siege { wave: number; t: number; phase: "wait" | "fight"; lanes: number[]; posts: Post[]; hp: number; best: number; grade: number; /** How many waves there are tonight. */ of: number; /** When something last had its hands in the fire. */ hurt: number; /** The last night of a winter: four waves, and then him. */ win?: number }
 export const LANES = ["the north road", "the east gate", "the south pass", "the west lane"];
 const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const, HX = 128, HZ = 141;
 /** What comes, wave by wave. A list per lane. */
@@ -27,9 +27,9 @@ export class Night {
   constructor(private st: Story, private g: Game) {}
   start(short = !this.st.F("short_done") && !this.st.F("ended")) {
     const g = this.g, st = this.st; if (this.on) return; const posts = DIR.map(([x, z]) => { const q = g.solid(HX + x * 10.5, HZ + z * 8.5 + (z > 0 ? 3 : 0)); return { x: q.x, z: q.z, s: 0, dog: 0 }; });
-    this.on = { wave: 0, t: 16, phase: "wait", lanes: [], posts, hp: 100, best: g.flags.nightbest ?? 0, grade: short ? 0 : g.flags.nights ?? 0, of: short ? 3 : 6, hurt: -99 }; g.clock = 20.2; g.flags.stopclock = 1; g.ev("siege", 124.5, 149.5); this.lanes(); this.fill(); this.came = false; this.turned = 0; st.works.begin(); for (const a of g.actors) if (a.npc && dist(a.x, a.z, HX, HZ) < 34) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc && a.gone)); st.toast(short ? "Doors bar, one after another. Three lots of them, Pip says. Put coal in the posts on the lanes, and keep the cold off the great fire." : "Doors bar, one after another. Put coal in the posts on the lanes, and keep the cold off the great fire until dawn."); for (const p of g.players) { p.hp = p.max; }
+    this.on = { wave: st.winter.on ? Math.max(0, (g.flags.wb ?? 0) - 2) : 0, t: 16, phase: "wait", lanes: [], posts, hp: 100, best: g.flags.nightbest ?? 0, grade: st.winter.on ? Math.min(4, st.winter.past >> 1) : short ? 0 : g.flags.nights ?? 0, of: st.winter.on ? 5 : short ? 3 : 6, hurt: -99, win: st.winter.on ? 1 : 0 }; g.clock = 20.2; g.flags.stopclock = 1; g.ev("siege", 124.5, 149.5); this.lanes(); this.fill(); this.came = false; this.turned = 0; st.works.begin(); for (const a of g.actors) if (a.npc && dist(a.x, a.z, HX, HZ) < 34) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc && a.gone)); st.toast(st.winter.on ? "Doors bar, one after another. Four lots of them, and then him. Coal in the posts, and keep the cold off the great fire." : short ? "Doors bar, one after another. Three lots of them, Pip says. Put coal in the posts on the lanes, and keep the cold off the great fire." : "Doors bar, one after another. Put coal in the posts on the lanes, and keep the cold off the great fire until dawn."); for (const p of g.players) { p.hp = p.max; }
   }
-  private lanes() { const S = this.on!, n = WAVES[Math.min(S.wave, 5)]!.length, r = this.g.rng, L = [0, 1, 2, 3]; const o: number[] = []; while (o.length < n) o.push(L.splice(Math.floor(r.range(0, L.length - 0.001)), 1)[0]!); if (S.of < 6 && !S.wave) o[0] = 0; S.lanes = o; }
+  private lanes() { const S = this.on!, n = S.win && S.wave === 4 ? 1 : WAVES[Math.min(S.wave + (S.win ? 1 : 0), 5)]!.length, r = this.g.rng, L = [0, 1, 2, 3]; const o: number[] = []; while (o.length < n) o.push(L.splice(Math.floor(r.range(0, L.length - 0.001)), 1)[0]!); if (S.of === 3 && !S.wave) o[0] = 0; S.lanes = o; }
   private fill() { for (const p of this.g.players) { if (p.act === "down") revive(this.g, p, 0.5); p.pl!.coals = p.pl!.maxCoals; } }
   foes() { const o: Actor[] = []; for (const q of this.g.squads) if (q.id === "adds") for (const m of q.members) if (!m.dead && !m.gone) o.push(m); return o; }
   step(dt: number) {
@@ -37,17 +37,18 @@ export class Night {
     if (tick && S.phase === "fight") for (const m of L) { const M = m.ai!.mem; if (dist(m.x, m.z, HX, HZ) > 5 && !g.livePlayers().some((p) => dist(p.x, p.z, m.x, m.z) < 7)) { if (S.t < -14) M.hearth = 1; const px = M.px ?? 0, pz = M.pz ?? 0; if (dist(m.x, m.z, px, pz) < 1) { M.stuck = (M.stuck ?? 0) + 0.25; if (M.stuck > 5) { const [dx, dz] = DIR[S.lanes[0]!]!, q = g.solid(HX + dx * 17, HZ + dz * 15); m.x = q.x; m.z = q.z; M.stuck = 0; } } else { M.px = m.x; M.pz = m.z; M.stuck = 0; } } }
     for (const q of g.squads) if (q.id === "adds" && q.state !== "fight") { q.state = "fight"; q.morale = 1; }
     st0.works.step(dt, L); for (const p of S.posts) if (p.s) { if (tick) g.heat.add(p.x, p.z, 3, 0.12); if (p.s === 2) { const d = g.get(p.dog); if (!d || d.gone || d.hp <= 0) { p.s = 1; p.dog = 0; } else { d.dur = 99; d.hp += dt * 0.5; } } }
-    { const c = g.clock < 12 ? g.clock + 24 : g.clock; g.clock = Math.min(Math.max(c, 20.2 + S.wave * 1.5), c + dt * 0.05) % 24; }
+    { const c = g.clock < 12 ? g.clock + 24 : g.clock; g.clock = Math.min(Math.max(c, 20.2 + (S.win ? Math.max(0, S.wave - 0.5) : S.wave) * 1.5), c + dt * 0.05) % 24; }
     if (S.hp <= 0) { this.end(false); return; }
-    if (S.phase === "wait" && S.t <= 0) this.send(); else if (S.phase === "fight" && !L.length) {
+    if (S.phase === "wait" && S.t <= 0) this.send(); else if (S.phase === "fight" && !L.length && !(S.win && this.st.boss)) {
       if (S.wave >= S.of) { this.end(true); return; } S.phase = "wait"; S.t = 17; S.hp = Math.min(100, S.hp + 6); this.fill(); this.lanes(); g.ev("held", HX, HZ, { p: S.wave });
     }
   }
   private send() {
-    const g = this.g, S = this.on!, W = WAVES[S.wave]!; S.wave++; S.phase = "fight"; this.st.works.wave(); const more = g.players.length - 1;
+    const g = this.g, S = this.on!, last = !!S.win && S.wave === 4, W = last ? [["nipper", "nipper", "nipper", "hollow"]] : WAVES[S.wave + (S.win ? 1 : 0)]!; S.wave++; S.phase = "fight"; this.st.works.wave(); const more = g.players.length - 1;
     W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i] ?? i]!, list = kinds.slice(); for (let k = 0; k < Math.round(more * 1.5) + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
       const a = (j - list.length / 2) * 1.5, q = g.solid(HX + dx * 24 + dz * a + g.rng.range(-1, 1), HZ + 1 + dz * 21 + dx * a + g.rng.range(-1, 1)), f = this.st.addFoe(k, q.x, q.z); f.lvl += S.grade * 2 + (this.st.F("ended") ? 1 : 0); f.max *= 1 + 0.08 * S.wave + 0.12 * S.grade; f.hp = f.max;
       if (f.ai) f.ai.mem.hearth = k === "nipper" || k === "ox" || j % 3 !== 1 ? 1 : 0; }); });
+    if (last) { const [dx, dz] = DIR[S.lanes[0] ?? 0]!, q = g.solid(HX + dx * 21, HZ + dz * 18); this.st.winter.arrive(q.x, q.z); }
     g.ev("wave", HX, HZ, { p: S.wave }); if (S.of === 3 && S.wave === 1 && !this.st.F("sootpeace")) this.mags(); if (S.wave >= Math.min(3, S.of - 1) && this.st.F("dagny_ally")) this.muster(S.wave); if (S.wave >= 2) this.turnOut();
   }
   /** "Light a fire and shout. We'll be the ones complaining." */
@@ -83,8 +84,9 @@ export class Night {
     else { const d = g.get(q.dog); if (d && pay(1)) { d.hp = d.max; g.ev("brazier", q.x, q.z); } }
   }
   end(won: boolean) {
-    const g = this.g, S = this.on, st = this.st; if (!S) return; st.works.end(); this.on = null; g.flags.stopclock = 0; const short = S.of < 6; if (!short) g.flags.nightbest = Math.max(g.flags.nightbest ?? 0, won ? 6 : S.wave - 1); for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of g.squads) if (q.id === "allies") for (const m of q.members) m.gone = true; st.people(); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
-    if (won && short) { g.clock = 6; g.flags.short_done = 1; st.give("scrip", 6); st.give("bogiron", 1); st.toast("Dawn, and every door in Hob opens at once."); for (const p of g.players) st.offer(p); st.later("hn_after"); }
+    const g = this.g, S = this.on, st = this.st; if (!S) return; st.works.end(); this.on = null; g.flags.stopclock = 0; const short = S.of === 3; if (!short && !S.win) g.flags.nightbest = Math.max(g.flags.nightbest ?? 0, won ? 6 : S.wave - 1); for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of g.squads) if (q.id === "allies") for (const m of q.members) m.gone = true; st.people(); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
+    if (S.win) { g.clock = won ? 6.3 : 7; if (won) st.winter.over(); else { g.flags.wb = Math.max(g.flags.wb ?? 0, S.wave); st.winter.gone(); st.toast(S.wave > 2 ? "The fire guttered. Somebody got to it with a shovel before it died. They will not have to be beaten back all over again." : "The fire guttered. Somebody got to it with a shovel before it died."); st.winter.lost(); } }
+    else if (won && short) { g.clock = 6; g.flags.short_done = 1; st.give("scrip", 6); st.give("bogiron", 1); st.toast("Dawn, and every door in Hob opens at once."); for (const p of g.players) st.offer(p); st.later("hn_after"); }
     else if (won) { g.clock = 6; g.flags.nights = (g.flags.nights ?? 0) + 1; st.give("bogiron", 2 + Math.min(4, g.flags.nights)); st.give("scrip", 8 + g.flags.nights * 2); st.giveFit(g.rng.pick(Object.keys(FITS).filter((k) => !FITS[k]!.own))); st.toast(g.flags.nights === 1 ? "Dawn. Every door in Hob opens at once." : `Dawn. That is ${g.flags.nights} Long Nights. The next will be longer.`); for (const p of g.players) st.offer(p); }
     else { const n = Math.max(0, S.wave - 1); if (n) st.give("scrip", n); st.toast(`The fire guttered. Somebody got to it with a shovel before it died. You held ${n} ${n === 1 ? "wave" : "waves"} of ${short ? "three" : "six"}${n ? `, and Hob found you ${n} scrip` : ""}.`); }
     g.ev("siegeend", HX, HZ, { p: won ? 1 : 0 }); g.ev("save", 0, 0);

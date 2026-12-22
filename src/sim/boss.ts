@@ -4,6 +4,7 @@ import { Actor, Team } from "./types";
 import { KINDS } from "./data";
 import { startAtk, stepAtk, steer } from "./ai";
 import { swim } from "./ferry";
+import { pall } from "./winter";
 
 export function makeBoss(g: Game, kind: string, x: number, z: number, arena: { x: number; z: number; r: number }): Actor {
   const a = g.spawn(kind, x, z, { boss: { id: kind, phase: 1, t: 0, next: "", seq: 0, active: false, data: {}, arena } }); a.ai = { role: "boss", roleT: 0, goal: { x, z }, cd: 1.2, think: 0, tx: 0, tz: 1, seen: 0, mem: {}, home: { x, z }, feint: 0, token: 0, pathT: 0, stuck: 0, aware: 2, mood: "", target: 0 };
@@ -12,16 +13,16 @@ export function makeBoss(g: Game, kind: string, x: number, z: number, arena: { x
 }
 KINDS.mseg = { name: "", team: Team.Cold, hp: 1e9, poise: 1e9, r: 1.5, speed: 0, turn: 0, heat: 0, mass: 60, sense: "heat", range: 0, cold: false, ring: 0, drop: [], atk: {} };
 
-const target = (g: Game, a: Actor) => { const b = a.ai!; let t = g.get(b.target); if (!t || t.act === "down" || t.dead || b.roleT <= 0) { b.roleT = 5; const L = g.livePlayers().filter((p) => !p.pl!.busy); if (!L.length) return null; t = L.sort((p, q) => dist(p.x, p.z, a.x, a.z) - dist(q.x, q.z, a.x, a.z) + (p.pl!.combatT - q.pl!.combatT) * 0.5)[0]!; if (L.length > 1 && g.rng.chance(0.35)) t = g.rng.pick(L); b.target = t.id; } return t; };
+export const target = (g: Game, a: Actor) => { const b = a.ai!; let t = g.get(b.target); if (!t || t.act === "down" || t.dead || b.roleT <= 0) { b.roleT = 5; const L = g.livePlayers().filter((p) => !p.pl!.busy); if (!L.length) return null; t = L.sort((p, q) => dist(p.x, p.z, a.x, a.z) - dist(q.x, q.z, a.x, a.z) + (p.pl!.combatT - q.pl!.combatT) * 0.5)[0]!; if (L.length > 1 && g.rng.chance(0.35)) t = g.rng.pick(L); b.target = t.id; } return t; };
 /** Bosses pick from what fits the distance, never the same trick three times. */
-function pickAtk(g: Game, a: Actor, t: Actor, names: string[]): string | null {
+export function pickAtk(g: Game, a: Actor, t: Actor, names: string[]): string | null {
   const b = a.ai!, k = KINDS[a.kind]!, d = dist(a.x, a.z, t.x, t.z) - t.r; const ang = Math.abs(angDiff(a.face, angOf(t.x - a.x, t.z - a.z))); let best: string | null = null, bs = 0; for (const n of names) { const e = k.atk[n]!; if ((b.mem[n] ?? 0) > g.time || d > e.far || d < (e.near ?? 0) || (ang > 0.9 && e.shape !== "circ" && n !== "tail")) continue; const s = g.rng.range(0.4, 1) * (a.boss!.next === n ? 0.5 : 1) * (e.cd > 4 ? 1.25 : 1); if (s > bs) { bs = s; best = n; } } if (best) a.boss!.next = best; return best;
 }
-const approach = (g: Game, a: Actor, t: Actor, ring: number, sp: number, dt: number) => { const d = dist(a.x, a.z, t.x, t.z), cur = angOf(a.x - t.x, a.z - t.z) + Math.sin(g.time * 0.6 + a.id) * 0.4, want = angOf(t.x - a.x, t.z - a.z); if (d > ring + 1.5) steer(g, a, t.x, t.z, sp, dt, { brave: true }); else steer(g, a, t.x + Math.sin(cur) * ring, t.z + Math.cos(cur) * ring, sp * 0.5, dt, { face: want, brave: true }); };
+export const approach = (g: Game, a: Actor, t: Actor, ring: number, sp: number, dt: number) => { const d = dist(a.x, a.z, t.x, t.z), cur = angOf(a.x - t.x, a.z - t.z) + Math.sin(g.time * 0.6 + a.id) * 0.4, want = angOf(t.x - a.x, t.z - a.z); if (d > ring + 1.5) steer(g, a, t.x, t.z, sp, dt, { brave: true }); else steer(g, a, t.x + Math.sin(cur) * ring, t.z + Math.cos(cur) * ring, sp * 0.5, dt, { face: want, brave: true }); };
 
 export function stepBoss(g: Game, a: Actor, dt: number) {
   const b = a.ai!, B = a.boss!; if (!B.active) { if (a.kind === "mother") mother(g, a, dt); else if (a.kind === "hunger") stalk(g, a, dt); else { a.vx = damp(a.vx, 0, 10, dt); a.vz = damp(a.vz, 0, 10, dt); } return; } B.t += dt; const f = a.hp / a.max; const A = B.arena, dd = dist(a.x, a.z, A.x, A.z); if (dd > A.r && a.alt <= 0 && a.kind !== "mother") { const k = (dd - A.r) / dd; a.x += (A.x - a.x) * k; a.z += (A.z - a.z) * k; }
-  if (a.kind === "hunger") { hunger(g, a, dt, f); return; } if (a.kind === "tam") { tam(g, a, dt, f); return; } if (a.kind === "dagny") { dagny(g, a, dt, f); return; } if (a.kind === "abbot") { abbot(g, a, dt, f); return; } if (a.kind === "mother") { mother(g, a, dt); return; } void b;
+  if (a.kind === "hunger") { hunger(g, a, dt, f); return; } if (a.kind === "tam") { tam(g, a, dt, f); return; } if (a.kind === "dagny") { dagny(g, a, dt, f); return; } if (a.kind === "abbot") { abbot(g, a, dt, f); return; } if (a.kind === "mother") { mother(g, a, dt); return; } if (a.kind === "pall") { pall(g, a, dt, f); return; } void b;
 }
 
 function tam(g: Game, a: Actor, dt: number, f: number) {

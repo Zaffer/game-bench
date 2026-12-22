@@ -7,6 +7,7 @@ import { FITS } from "./data";
 import { keepSpawns, spawnSquad } from "./ai";
 import { heal, playerHurt } from "./player";
 import { makeBoss } from "./boss";
+import { weather } from "./winter";
 void _G;
 
 /**
@@ -75,7 +76,7 @@ export class Hollow {
   enter() { this.later(() => { const g = this.g; this.vale = { map: g.map, heat: g.heat }; g.story.litVale = g.map.hearths.filter((h) => h.lit).map((h) => h.id); g.story.thawVale = g.heat.thaw; this.bias = g.levelBias; const t = g.tier; keepSpawns(g); this.depth = 0; g.levelBias = Math.min(4, t); this.load(["iron", "scrip", "fit"][Math.floor(g.rng.next() * 3)] as Prize); }); }
   deeper(i: number) { const d = this.floor?.doors[i]; this.later(() => this.load(d?.prize ?? "iron", d?.twist)); }
   leave(now = false) { const f = () => this.surface(); if (now) f(); else this.later(f); }
-  private beat = 0; private told = false; /** Counts down to the pit letting its breath go. */ breath = 0;
+  beat = 0; told = false; /** Counts down to the pit letting its breath go. */ breath = 0;
   private load(prize: Prize, twist: Twist = "") {
     const g = this.g; this.depth++; g.levelBias += this.depth > 1 ? 1.1 : 0; this.prize = prize; const F = (this.floor = digFloor(this.depth, (g.rng.next() * 1e9) | 0, g.players.length, twist)); this.beat = twist === "lung" ? 9 : 4; this.breath = 0; this.told = false; this.done = F.camp; this.keeper = null; const dog = g.story.dog; for (const q of g.squads) for (const m of q.members) m.gone = true; g.useMap(F.map); g.heat.cold = 0.5; g.heat.reset(); if (dog && !dog.gone) { g.actors.push(dog); g.byId.set(dog.id, dog); }
     g.players.forEach((p, k) => { const q = g.solid(F.map.start.x + (k % 2 ? 1 : -1) * (k ? 0.9 : 0), F.map.start.z + (k > 1 ? 1 : 0)); p.x = p.pl!.safeX = q.x; p.z = p.pl!.safeZ = q.z; p.y = g.map.height(q.x, q.z); p.vx = p.vz = p.kx = p.kz = 0; }); if (dog) { dog.x = F.map.start.x - 1.2; dog.z = F.map.start.z + 0.8; dog.y = g.map.height(dog.x, dog.z); }
@@ -93,14 +94,8 @@ export class Hollow {
   step(dt: number) {
     const g = this.g; if (this.go && (this.go.t -= dt) <= 0) { const f = this.go.f; this.go = null; f(); return; } const F = this.floor; if (!F) return;
     for (const q of F.plugs) if (!q.gone && (g.heat.at(q.x, q.z) > 0.14 || g.heat.at(q.x + 0.9, q.z) > 0.24 || g.heat.at(q.x - 0.9, q.z) > 0.24 || g.heat.at(q.x, q.z + 0.9) > 0.24)) { q.hp -= dt * 3.2; if (q.hp <= 0) this.unplug(q, "melt"); }
-    if (F.twist && !g.client) this.twisted(F.twist, dt);
+    if (F.twist && !g.client) weather(g, F.twist, dt, this, this.depth);
     if (!this.done) { const n = g.squads.filter((q) => q.id === "guard").reduce((s, q) => s + q.members.filter((m) => !m.dead && m.act !== "rest").length, 0); if (this.guard && n === 0) { this.done = true; const r = F.rooms.find((q) => q.kind === "last")!; this.pay(this.prize, r.x, r.z, true); if (F.twist) this.pay(this.prize === "temper" ? "iron" : this.prize, r.x, r.z, true); if (F.keeper) { this.pay("temper", r.x, r.z, false); g.flags.keepers = (g.flags.keepers ?? 0) + 1; } g.ev("opened", F.doors[0]!.x, F.doors[0]!.z); } }
-  }
-  private twisted(w: Twist, dt: number) {
-    const g = this.g, L = g.livePlayers(); if (!L.length) return; this.beat -= dt;
-    if (w === "drip" && this.beat <= 0 && !g.story.dlg) { this.beat = g.rng.range(0.55, 1.3) / (1 + 0.25 * (L.length - 1)); const p = g.rng.pick(L), o = g.rng.chance(0.4) ? g.near(p.x, p.z, 7, (q) => g.hostile(p, q))[0] ?? p : p, x = o.x + o.vx * 0.55 + g.rng.range(-1.1, 1.1), z = o.z + o.vz * 0.55 + g.rng.range(-1.1, 1.1); if (g.map.walkable(x, z, 0.2)) g.zone("icicle", x, z, 1.25, 1.25, null, 1.05); }
-    if (w === "choir" && this.beat <= 0) { this.beat = 0.8; if (g.squads.some((q) => q.state === "fight" && q.members.some((m) => !m.dead))) for (const q of g.squads) if ((q.id === "deep" || q.id === "guard") && q.state !== "fight" && q.state !== "flee") { const p = g.nearestPlayer(q.members[0]?.x ?? 0, q.members[0]?.z ?? 0); if (p && q.members.some((m) => !m.dead)) { if (q.state === "calm") g.ev("alert", q.members[0]!.x, q.members[0]!.z, { id: q.members[0]!.id, s: q.members[0]!.kind }); q.state = "search"; q.t = 0; q.last = { x: p.x, z: p.z, t: g.time }; } } }
-    if (w === "lung") { if (this.breath > 0) { this.breath -= dt; if (this.breath <= 0) { this.beat = g.rng.range(13, 18); g.ev("lungout", L[0]!.x, L[0]!.z); for (const p of L) { if (g.heat.at(p.x, p.z) > 0.2 || p.act === "stoke" || p.act === "warm" || p.pl!.buffs.veil! > 0) continue; playerHurt(g, p, { dmg: 14 + this.depth, dx: 0, dz: 0.4, el: "frost", chill: 60, unblock: true, soft: true }); } for (const a of g.actors) if (!a.pl && !a.dead && g.kind(a)?.cold && g.heat.at(a.x, a.z) < 0.2) a.rime = Math.max(a.rime, 26); } } else if (this.beat <= 0 && !g.story.dlg) { this.breath = 2.7; g.ev("lungin", L[0]!.x, L[0]!.z); if (!this.told) { this.told = true; g.story.toast("It is breathing in. Throw a coal down and stand by it."); } } }
   }
   private unplug(q: Plug, how: string) { q.gone = 1; this.g.map.removeCollider(q.p); this.g.ev(how === "melt" ? "plugmelt" : "shatter", q.x, q.z, { p: 1, a: 0, s: "ice" }); this.g.ev("unplug", q.x, q.z, { q: this.g.map.props.indexOf(q.p) }); }
   strike(x: number, z: number, r: number) { for (const q of this.floor?.plugs ?? []) if (!q.gone && dist(x, z, q.x, q.z) < q.r + r * 0.5 + 0.4) { q.hp -= 1; this.g.ev("clang", q.x, q.z, { a: 0 }); if (q.hp <= 0) this.unplug(q, "break"); } }

@@ -86,7 +86,7 @@ export const terrainFS = /* glsl */ `#version 300 es
 ${HEAD}
 ${WORLD}
 ${GOUT}
-in vec3 vN; in vec3 vW; in vec4 vS;
+in vec3 vN; in vec3 vW; in vec4 vS; uniform float uSlick;
 vec2 h22(vec2 p){ return vec2(h21(p),h21(p+31.7)); }
 vec2 voro(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float d=length(g+h22(i+g)-f); if(d<a){b=a;a=d;}else if(d<b)b=d; } return vec2(a,b-a); }
 float rg(vec2 q,vec2 c,float r,float w){ return smoothstep(r,r*.62,length(q-c)+w); }
@@ -107,6 +107,7 @@ void main(){
   float tr=texture(uTrail,vW.xz/uSize).r; float thr=.26+(n1-.5)*.34+(n2-.5)*.16+path*.16+path*(.3*step(.09,pv.y)*smoothstep(.56,.66,n1+.2*(n2-.5))); float cover=smoothstep(thr-.03,thr+.03,snow*(1.-steep*1.05));
   vec2 e=vec2(1./${PPM}.,0.); float tx=texture(uTrail,(vW.xz+e.xy)/uSize).r-texture(uTrail,(vW.xz-e.xy)/uSize).r, tz=texture(uTrail,(vW.xz+e.yx*1.5)/uSize).r-texture(uTrail,(vW.xz-e.yx*1.5)/uSize).r;
   float packed=smoothstep(.15,.6,tr); float rip=sin((q.x*.55+q.y*1.25+n1*3.4)*3.6); vec3 sc=mix(vec3(.72,.79,.9),vec3(.83,.88,.95),smoothstep(.3,.62,n1)); sc=mix(sc,vec3(.9,.93,.97),step(.72,rip*.5+.5)*step(.48,n1)*.55); sc=mix(sc,vec3(.66,.74,.87),step(.965,n3)*.5); sc=mix(sc,vec3(.62,.7,.83),packed*.75); sc=mix(sc,vec3(.6,.69,.84),smoothstep(.3,.8,wet)*.45); sc=mix(sc,mix(vec3(.66,.7,.8),vec3(.74,.77,.84),smoothstep(.3,.7,n1+.3*(n2-.5))),path*.62); sc=mix(sc,vec3(.47,.52,.66),rut*.75); sc=mix(sc,vec3(.93,.95,.98),smoothstep(.1,.2,vS.r)*smoothstep(.36,.24,vS.r)*.6);
+  if(uSlick>.5){ vec2 iv=voro(q*vec2(.34,.42)+n1*.8); float gl=smoothstep(.35,.62,vn(q*vec2(.22,.5)+3.)*.7+n1*.3); vec3 bi=mix(vec3(.3,.42,.58),vec3(.5,.64,.78),gl); float st=smoothstep(.78,.86,vn(vec2(q.x*.7+q.y*1.6,q.y*.35-q.x*.2)*2.3)); bi=mix(bi,vec3(.78,.88,.96),st*.55); bi=mix(bi,vec3(.86,.94,.99),step(iv.y,.03)*.42); sc=mix(sc,bi,smoothstep(.36,.56,n1*.75+n2*.25+.08)*.92*(1.-packed*.5)); }
   float spark=step(.9965,h21(floor(vW.xz*${PPM}.)+floor(uTime*.7+d*6.)*0.13)); float edge=cover*(1.-smoothstep(thr+.02,thr+.12,snow));
   c=mix(c*(1.-.35*smoothstep(.2,.9,wet)*(1.-cover)),sc,cover*(1.-packed*.18*step(.5,n3))); c=mix(c,vec3(.68,.77,.9),edge*.6);
   float dx=fb((q+vec2(.25,0.))*.35)-fb((q-vec2(.25,0.))*.35), dz=fb((q+vec2(0.,.25))*.35)-fb((q-vec2(0.,.25))*.35);

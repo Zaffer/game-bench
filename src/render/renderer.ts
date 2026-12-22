@@ -32,7 +32,7 @@ export class Renderer {
     this.gl.autoClear = false; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.info.autoReset = false; THREE.ColorManagement.enabled = false;
     this.heatData = new Uint8Array(4); this.heatTex = new THREE.DataTexture(this.heatData, 1, 1);
     this.rtT = new THREE.WebGLRenderTarget(2048, 2048, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    this.world = { uHeat: { value: this.heatTex }, uTrail: { value: this.rtT.texture }, uSize: { value: 256 }, uTime: { value: 0 }, uIndoor: { value: 0 }, uSummer: { value: 0 } };
+    this.world = { uHeat: { value: this.heatTex }, uTrail: { value: this.rtT.texture }, uSize: { value: 256 }, uTime: { value: 0 }, uIndoor: { value: 0 }, uSummer: { value: 0 }, uSlick: { value: 0 } };
     this.rtS = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) });
     this.quad.geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad.frustumCulled = false; this.qs.add(this.quad);
     const L = () => Array.from({ length: MAXL }, () => new THREE.Vector4());

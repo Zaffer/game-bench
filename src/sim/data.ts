@@ -49,7 +49,7 @@ export const WORKINGS: Record<string, Working> = {
 };
 
 /* ---------------- tempers: one of three at each relit hearth ---------------- */
-export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean; /** Changes what a button does, rather than how much. One of these is always on offer while any are left. */ verb?: boolean }
+export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean; /** Changes what a button does, rather than how much. One of these is always on offer while any are left. */ verb?: boolean; /** Left by a winter. Never offered by a hearth, never raked out by a summer. */ keep?: boolean }
 export const TEMPERS: Temper[] = [
   { id: "hotiron", name: "Hot iron", desc: "Every third blow in a chain sets the target burning.", tag: "fire" },
   { id: "shatterglass", name: "Shatterglass", desc: "Things you shatter burst into shards that crack their neighbours.", tag: "frost" },
@@ -83,6 +83,13 @@ export const TEMPERS: Temper[] = [
   { id: "shoulder", name: "Shoulder to shoulder", desc: "Within three steps of each other, you both take a fifth less harm.", tag: "pair", pair: true },
   { id: "nottoday", name: "Not today", desc: "When a friend falls, everything round them is thrown back, and for nine seconds you hit half as hard again.", tag: "pair", pair: true },
   { id: "goodarm", name: "A good arm", desc: "A coal you throw to a friend warms them too, and leaves them quicker on their feet.", tag: "pair", pair: true },
+  { id: "k_two", name: "The habit of lighting", desc: "Every hearth you light in a winter offers you a second temper after the first.", tag: "fire", keep: true },
+  { id: "k_pilot", name: "Pilot light", desc: "Your pot never stays empty. Six seconds, and there is a coal in it again.", tag: "pot", keep: true },
+  { id: "k_rings", name: "Year rings", desc: "+30 warmth. You have seen worse, and you can count it.", tag: "body", keep: true },
+  { id: "k_spade", name: "The way he shovels", desc: "Your heavy blows throw a spadeful of frozen ground ahead of them.", tag: "force", keep: true },
+  { id: "k_box", name: "A corner of the box", desc: "A coal you throw drags everything cold in towards it as it lands.", tag: "pot", keep: true },
+  { id: "k_toll", name: "Toll", desc: "Shatter one thing, and everything cold within six steps feels it, and comes nearer to cracking.", tag: "frost", keep: true },
+  { id: "k_door", name: "Leave the door open", desc: "Stoking warms everyone round you as much as you, and pushes the cold back a step.", tag: "body", keep: true },
 ];
 
 /* ---------------- fittings: found, bought or made; change how a tool behaves ---------------- */

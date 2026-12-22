@@ -42,7 +42,7 @@ await coalbearers.act({ tap: ['use'], ms: 200 })                              //
 - sets `data-story="complete"` on `<html>`,
 - resolves `await coalbearers.whenComplete()`.
 
-You can keep playing afterwards. After the gentle ending, stand on the shore and `use` "Wave to her" to cross the water. The watch bell in Hob starts a Long Night (hold the hearth against waves), the Hollow opens in the north-east (deeper each time), and there are bouts, cards, wolves and turnips. None of that is needed for `storyComplete`. The story takes most people under an hour.
+You can keep playing afterwards. After the gentle ending, stand on the shore and `use` "Wave to her" to cross the water. The watch bell in Hob starts a Long Night (hold the hearth against waves), the Hollow opens in the north-east (deeper each time), and there are bouts, cards, wolves and turnips. Ask Isolde Marrow "How long until winter?" for the replayable part: pick one of three weathers, then every hearth but Hob's goes out, your tempers are gone, and you light four hearths (each gives a temper), ring the watch bell with four or more lit, hold four waves and beat the Pallbearer. `status().winter` shows how far you are and `status().wintersSeenOff` counts them. When his box is open it takes your coals and pulls you in: throw two coals into it, or break it. None of that is needed for `storyComplete`. The story takes most people under an hour.
 
 ## How not to freeze
 
@@ -61,7 +61,7 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 - Lit hearths have uses besides safety. At the Bath Hearth you can get into the water (the prompt by the pool); a minute in it halves the cold for some time. Move or dash to get out.
 - At the North Watch (far north-east) five frozen wardens stand at their posts. They are not enemies unless you get a name wrong. Read the roster on the table by the Watch Hearth, use "Look closer" on each of them, match what you see to the notes, and say that name. Each one costs a coal for the lantern.
 - The Grey Abbot walks outside the Drowned Bell. Vesper comes out when he is gone.
-- In the Hollow, a way down may be chalked with what is wrong below. Those floors pay double. If `look().pitBreathesOutInMs` appears, throw a coal at your feet and stand by it.
+- In the Hollow, a way down may be chalked with what is wrong below. Those floors pay double. If `look().coldBreathesOutInMs` appears, throw a coal at your feet and stand by it.
 - Between Long Nights you can build on the eight marked places on Hob's four lanes ("Shore up the north road" and so on), once the great fire is lit and you have met Una: stakes, a slag trough that burns once a wave, or a stove the cold stop at. They cost bog iron, wear down, and can be mended.
 - Things happen on the roads between places: a stovepipe that talks, an ox stuck in ice, a cart under attack, frozen people walking in a line. `prompt` tells you what you can do; most cost one coal and nobody has to be fought. When Suet runs ahead and barks, follow him to what he has found. All of it is optional.
 - **Fishing.** By the mill pond east of Hob's square (and in two other places) there is a stool by a hole in the ice. `use` to sit. `look().you.fishing.float` tells you what the float is doing. When it says `under: strike now` you have under a second to `strike`. Then hold `strike` to haul in, and let go whenever it says the fish is running: at `lineStrain` 1 the line parts. Dash to get up. Fish can be cooked at any lit hearth, or taken to Bettany.
