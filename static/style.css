@@ -213,10 +213,13 @@ body[data-dev=touch] .siege.under{top:calc(var(--u)*34 + var(--st))}
 @media (orientation:portrait){.title h1{font-size:calc(var(--u)*62)}}
 @media (orientation:landscape){body[data-dev=touch] .lead{max-width:min(calc(var(--u)*300),50vw)}body[data-dev=touch] .lead p{font-size:calc(var(--u)*9.5);-webkit-line-clamp:2}}
 .hud:has(.hint.h3) .lead{visibility:hidden}
-.hud:has(.tune) .aloud{bottom:auto;top:calc(var(--u)*62 + var(--st))}
+.tune{bottom:auto;top:calc(var(--u)*56 + var(--st))}
 .dlg .mk{transform:none}
 body:not([data-dev=touch]) .s1 .bars,body:not([data-dev=touch]) .s3 .bars{align-items:flex-end}@media (orientation:portrait){body:not([data-dev=touch]) .s1 .bars{align-items:flex-start}}
 @media (min-width:1000px){.lead{max-width:min(calc(var(--u)*330),38vw)}.lead p,.lead b{text-wrap:balance}}
 .aloud.hi{bottom:auto;top:calc(var(--u)*26 + var(--st))}#ui:has(.dlg) .aloud{opacity:0!important}
 
 body[data-dev=touch] .hud:has(~.pick) .lead,body[data-dev=touch]:has(.pick) .lead{visibility:hidden}
+@media (orientation:landscape){body[data-dev=touch] .aloud{width:min(calc(var(--u)*330),54vw)}}
+@media (orientation:portrait){body[data-dev=touch] .tune{top:calc(var(--u)*92 + var(--th) + var(--st))}}
+@media (orientation:landscape){body[data-dev=touch] .tune{top:calc(var(--u)*43 + var(--st));padding:calc(var(--u)*4) calc(var(--u)*8)}body[data-dev=touch] .tune:has(s){padding-top:calc(var(--u)*22)}body[data-dev=touch] .tune i{height:calc(var(--u)*34)}body[data-dev=touch] .tune i.hi>*:not(b):not(s){transform:translateY(calc(var(--u)*-8)) scale(1.4)}body[data-dev=touch] .tune i.lo>*:not(b):not(s){transform:translateY(calc(var(--u)*8)) scale(1.4)}}

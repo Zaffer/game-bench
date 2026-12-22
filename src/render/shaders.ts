@@ -56,7 +56,7 @@ void main(){
   vec3 N=normalize(vN); vec3 c=vC.rgb; float e=vC.a; vec4 H=heatAt(vW.xz);
   float dn=h21(floor(vW.xy*${PPM}.)+floor(vW.z*${PPM}.));
 #ifdef INST
-  if(vI.y<1.){ float m=-99.; for(int i=0;i<8;i++){ if(uPeep[i].z<1.) continue; vec2 dv=(gl_FragCoord.xy-uPeep[i].xy)*vec2(1.,.82); if(vI.z>.5&&dv.y>0.) dv.y*=.22; /* a tree is let go of all the way up, so that its top does not hang there */ float d=length(dv); m=max(m,uPeep[i].z*(1.-vI.y)*1.12-d); } ivec2 q=ivec2(gl_FragCoord.xy)&1; if(m>3.||(m>0.&&((q.x+q.y)&1)==0)) discard; } // a hole in whatever hides someone
+  if(vI.y<1.){ float m=-99.; for(int i=0;i<8;i++){ if(uPeep[i].z<1.) continue; vec2 dv=(gl_FragCoord.xy-uPeep[i].xy)*vec2(1.,.82); float d=length(dv); m=max(m,uPeep[i].z*(1.-vI.y)*(vI.z>.5?.8:1.12)-d); } ivec2 q=ivec2(gl_FragCoord.xy)&1; if(vI.z>.5){ /* a tree goes thin all over, and is never sawn in half */ float th=float((q.x*2)^(q.y*3))*.25; if((1.-vI.y)*.49>th) discard; } if(m>9.||(m>0.&&((q.x+q.y)&1)==0)) discard; } // a hole in whatever hides someone
   bool glass=false; if(vA.w>0.){ float g=smoothstep(.25,.95,H.a); if(h21(floor(vW.xy*9.)+floor(vW.z*9.))>g*1.05){ if(vA.w<1.5) discard; float gl=h21(floor(vW.xy*9.)*1.7+floor(vW.z*7.)); if(gl<.66) discard; glass=true; float tw=h21(floor(vW.xy*12.)+floor(vW.z*12.)*3.1); c=mix(vec3(.42,.72,.86),vec3(.86,.97,1.),step(.5,gl*3.-1.9)*.6+.4*tw); e=max(e,step(.8,tw)*(.25+.75*step(.75,sin(uTime*1.7+tw*60.+vW.x)))); N=normalize(vec3(tw-.5,.6,gl-.6)); } }
   if(vA.w>0.&&!glass){ vec3 lq=floor(vW*vec3(8.,8.,8.)); float lf=h21(lq.xy+lq.z*3.7), l2=h21(floor(vW.xy*14.)+floor(vW.z*14.)*5.); N=normalize(N+vec3(lf-.5,l2*.6-.2,l2-.5)*1.15); c*=.74+.5*lf*l2+.14*lf; if(l2>.93) c*=1.25; }
   c*=.94+.12*dn; c=mix(c,c*vec3(1.08,.98,.9),fract(vI.x*7.3)-.3);
@@ -223,9 +223,10 @@ out vec4 o; uniform vec4 uCh; void main(){ o=mix(vec4(1.),vec4(gl_FragCoord.z),u
 export const veilMixFS = /* glsl */ `#version 300 es
 ${HEAD}
 layout(location=0) out vec4 o; layout(location=1) out vec4 ob; uniform sampler2D tV,gD,g1; uniform vec3 uCols[4];
-void main(){ ivec2 I=ivec2(gl_FragCoord.xy),mx=textureSize(tV,0)-1; vec4 v=texelFetch(tV,I,0); if(min(min(v.x,v.y),min(v.z,v.w))>.999) discard; float d=texelFetch(gD,I,0).r,id=texelFetch(g1,I,0).a;
-  vec4 a=texelFetch(tV,min(I+ivec2(1,0),mx),0),b=texelFetch(tV,max(I-ivec2(1,0),ivec2(0)),0),e=texelFetch(tV,min(I+ivec2(0,1),mx),0),f=texelFetch(tV,max(I-ivec2(0,1),ivec2(0)),0);
-  for(int i=0;i<4;i++){ if(v[i]>.999||(v[i]-d)*179.<.16) continue; if(max(max(a[i],b[i]),max(e[i],f[i]))>.999){ o=vec4(uCols[i],1.); ob=vec4(uCols[i]*.12,0.); return; } bool bearer=id>.51&&id<.76; if(!bearer&&((I.x+I.y)&1)==0){ o=vec4(uCols[i],.5); ob=vec4(0.); return; } }
+void main(){ ivec2 I=ivec2(gl_FragCoord.xy),mx=textureSize(tV,0)-1; vec4 v=texelFetch(tV,I,0); float d=texelFetch(gD,I,0).r,id=texelFetch(g1,I,0).a;
+  vec4 a=texelFetch(tV,min(I+ivec2(1,0),mx),0),b=texelFetch(tV,max(I-ivec2(1,0),ivec2(0)),0),e=texelFetch(tV,min(I+ivec2(0,1),mx),0),f=texelFetch(tV,max(I-ivec2(0,1),ivec2(0)),0); bool bearer=id>.51&&id<.76;
+  vec4 mn=min(min(a,b),min(e,f)); if(min(min(v.x,v.y),min(v.z,v.w))>.999){ /* a dark line outside the coloured one, so that it reads on snow as well as on coal */ if(!bearer) for(int i=0;i<4;i++) if(mn[i]<.999&&(mn[i]-d)*179.>=.16){ o=vec4(.012,.01,.03,.82); ob=vec4(0.); return; } discard; }
+  for(int i=0;i<4;i++){ if(v[i]>.999||(v[i]-d)*179.<.16) continue; if(max(max(a[i],b[i]),max(e[i],f[i]))>.999){ o=vec4(uCols[i],1.); ob=vec4(uCols[i]*.12,0.); return; } if(!bearer){ o=((I.x+I.y)&1)==0?vec4(uCols[i]*.55,.8):vec4(uCols[i]*.05,.8); ob=vec4(0.); return; } }
   discard; }`;
 
 export const blurFS = /* glsl */ `#version 300 es
