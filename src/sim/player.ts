@@ -20,6 +20,7 @@ export function recalc(p: Actor) {
 const want = (pl: PlayerData, b: Btn) => (pl.buf[b] ?? 0) > 0;
 const take = (pl: PlayerData, b: Btn) => { pl.buf[b] = 0; };
 const held = (pl: PlayerData, b: Btn) => (pl.cmd.b & B[b]) !== 0;
+const hugging = (pl: PlayerData) => held(pl, "stoke") || held(pl, "use");
 
 /** Where should this attack go? Sticks and touch get a generous nudge, a mouse is taken at its word. */
 function aimFor(g: Game, p: Actor, reach: number): number {
@@ -46,7 +47,7 @@ function resolve(g: Game, p: Actor, m: Move, heavy: boolean) {
     if (p.hits.includes(e.id)) continue; const dx = e.x - ox, dz = e.z - oz, d = hyp(dx, dz) || 0.01; let ok: boolean;
     if (m.shape === "circ") ok = d < R + e.r * 0.8; else if (m.shape === "line") ok = segDist(e.x, e.z, p.x, p.z, p.x + fx * R, p.z + fz * R).d < m.w! + e.r; else ok = d < R + e.r * 0.8 && (Math.abs(angDiff(p.face, angOf(dx, dz))) < m.arc || d < p.r + e.r + 0.15);
     if (!ok || Math.abs(e.y - p.y) > 1.7) continue; if (m.shape !== "circ" && d > 1.2 && g.map.ray(p.x, p.z, e.x, e.z) < 0.98) continue; p.hits.push(e.id);
-    const back = !e.boss && e.kind !== "firedog" && Math.abs(angDiff(e.face, angOf(e.x - p.x, e.z - p.z))) < 1; let dmg = m.dmg * toolDmg(p) * boost(p) * (back ? 1 + (mod(p, "wolftooth") ? 0.33 : 0) + (mod(p, "coat_wolfskin") ? 0.15 : 0) + 0.1 : 1); const cold = pl.buffs.cold! > 0; if (cold) dmg *= 2;
+    const back = !e.boss && e.kind !== "firedog" && Math.abs(angDiff(e.face, angOf(e.x - p.x, e.z - p.z))) < 1; const relay = mod(p, "relay") && !!e.lastBy && e.lastBy !== p.id && e.lastHit < 1.6 && !!g.get(e.lastBy)?.pl; if (relay) g.ev("relay", e.x, e.z, { id: p.id }); let dmg = m.dmg * toolDmg(p) * boost(p) * (relay ? 1.4 : 1) * (back ? 1 + (mod(p, "wolftooth") ? 0.33 : 0) + (mod(p, "coat_wolfskin") ? 0.15 : 0) + 0.1 : 1); const cold = pl.buffs.cold! > 0; if (cold) dmg *= 2;
     const third = pl.combo === TOOLS[pl.tool]!.chain.length - 1 && !heavy; const wasBurn = e.burn > 0; const hadCrack = e.crack > 0;
     const got = g.hurt(e, { dmg, poise: m.poise, kb: m.kb, dx: m.shape === "circ" ? dx / d : m.shape === "line" ? fx : (dx / d) * 0.5 + fx * 0.5, dz: m.shape === "circ" ? dz / d : m.shape === "line" ? fz : (dz / d) * 0.5 + fz * 0.5, by: p, el: m.dmg > 22 ? "blunt" : "iron", stop: m.stop, heavy, burn: (mod(p, "hotiron") && third) || kindled ? 2.4 : 0, chill: mod(p, "coldiron") ? 14 + (heavy ? 16 : 0) : 0, back });
     if (!hadCrack && e.crack > 0 && e.ai) e.ai.mem.crackBy = p.id; if (got <= 0) continue; if (cold) pl.buffs.cold = 0; p.stop = Math.max(p.stop, m.stop * 0.85); pl.combatT = 0;
@@ -55,7 +56,9 @@ function resolve(g: Game, p: Actor, m: Move, heavy: boolean) {
   }
   while (pl.stir >= 1) { pl.stir -= 1; if (pl.coals < pl.maxCoals) { pl.coals++; g.ev("stir", p.x, p.z, { id: p.id }); } else pl.stir = Math.min(pl.stir, 0.9); }
 }
-const boost = (p: Actor) => (mod(p, "banked") && p.hp < p.max / 3 ? 1.33 : 1) * (p.pl!.buffs.strong! > 0 ? 1.15 : 1);
+/** The nearest friend still standing, within arm's reach or a little more. */
+export const beside = (g: Game, p: Actor, r: number) => g.players.some((q) => q !== p && q.act !== "down" && !q.pl!.away && dist(q.x, q.z, p.x, p.z) < r);
+const boost = (p: Actor) => (p.pl!.buffs.vow! > 0 ? 1.5 : 1) * (mod(p, "banked") && p.hp < p.max / 3 ? 1.33 : 1) * (p.pl!.buffs.strong! > 0 ? 1.15 : 1);
 
 export function stepPlayer(g: Game, p: Actor, dt: number) {
   const pl = p.pl!, c = pl.cmd, press = c.b & ~pl.prev, rel = pl.prev & ~c.b; pl.prev = c.b;
@@ -100,7 +103,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   else if (p.act === "stoke") {
     k = 0.3; const need = mod(p, "hearthhand") ? 0.38 : 0.72; const f = friend(g, p); if (!held(pl, "stoke")) g.setAct(p, "idle"); else if (f) { g.setAct(p, "hug", 9); f.pl!.hugWith = p.id; pl.hugWith = f.id; } else if (p.t >= need) { if (pl.coals > 0 && p.hp < p.max) { pl.coals--; heal(g, p, 30 * (mod(p, "hearthhand") ? 1.35 : 1)); p.t = 0; if (p.hp >= p.max) g.setAct(p, "idle"); } else { if (pl.coals <= 0) g.ev("empty", p.x, p.z, { id: p.id }); g.setAct(p, "idle"); } }
   } else if (p.act === "hug") {
-    k = 0; const f = g.get(pl.hugWith); if (!f?.pl || dist(f.x, f.z, p.x, p.z) > 2 || (!held(pl, "stoke") && f.act === "down") || (!held(pl, "stoke") && p.t > 0.75)) { g.setAct(p, "idle"); if (f?.pl) f.pl.hugWith = 0; pl.hugWith = 0; } else { p.face = dampAng(p.face, angOf(f.x - p.x, f.z - p.z), 14, dt); const kk = pl.hero === "odd" || f.pl.hero === "odd" ? 1.5 : 1; if (f.act === "down") { f.pl.hugT += dt * (pl.combatT < 2 ? 1 : 1.3) * kk; if (f.pl.hugT >= 1.5) { revive(g, f, 0.5); f.pl.hugT = 0; g.setAct(p, "idle"); } } else if (p.t >= 0.65 && !p.hits.length) { p.hits.push(1); if (pl.coals > 0 || f.pl.coals > 0) { if (pl.coals >= f.pl.coals) pl.coals--; else f.pl.coals--; heal(g, p, 30 * kk); heal(g, f, 30 * kk); g.ev("hug", (p.x + f.x) / 2, (p.z + f.z) / 2, { id: p.id }); g.flags.hugs = (g.flags.hugs ?? 0) + 1; } } }
+    k = 0; const f = g.get(pl.hugWith); if (!f?.pl || dist(f.x, f.z, p.x, p.z) > 2 || (!hugging(pl) && f.act === "down") || (!hugging(pl) && p.t > 0.75)) { g.setAct(p, "idle"); if (f?.pl) f.pl.hugWith = 0; pl.hugWith = 0; } else { p.face = dampAng(p.face, angOf(f.x - p.x, f.z - p.z), 14, dt); const kk = pl.hero === "odd" || f.pl.hero === "odd" ? 1.5 : 1; if (f.act === "down") { f.pl.hugT += dt * (pl.combatT < 2 ? 1 : 1.3) * kk; if (f.pl.hugT >= 1.5) { revive(g, f, 0.5); f.pl.hugT = 0; g.setAct(p, "idle"); } } else if (p.t >= 0.65 && !p.hits.length) { p.hits.push(1); if (pl.coals > 0 || f.pl.coals > 0) { if (pl.coals >= f.pl.coals) pl.coals--; else f.pl.coals--; heal(g, p, 30 * kk); heal(g, f, 30 * kk); if (mod(p, "warmhands") || mod(f, "warmhands")) for (const q of [p, f]) { q.pl!.coals = Math.min(q.pl!.maxCoals, q.pl!.coals + 1); q.pl!.buffs.strong = Math.max(q.pl!.buffs.strong ?? 0, 12); } g.ev("hug", (p.x + f.x) / 2, (p.z + f.z) / 2, { id: p.id }); g.flags.hugs = (g.flags.hugs ?? 0) + 1; } } }
   } else if (p.act === "stagger") { k = 0; turn = false; if (p.t >= p.dur) g.setAct(p, "idle"); }
   else if (p.act === "talk") k = 0;
 
@@ -108,7 +111,7 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   if (want(pl, "dash") && pl.dashes > 0 && p.act !== "stagger" && canCancel() && !pl.carryEgg) {
     take(pl, "dash"); pl.dashes--; pl.dashT = 0; const back = ml < 0.25; const d = back ? p.face : angOf(mx, mz); g.setAct(p, "dash", DASH_T, back ? "b" : ""); p.face = d; p.inv = DASH_INV; pl.perfect = 0.15; p.kx = p.kz = 0; pl.charge = 0; if (pl.combo) pl.comboT = COMBO_KEEP; g.ev("dash", p.x, p.z, { id: p.id, a: back ? d + Math.PI : d }); const f = 24; p.vx = Math.sin(back ? d + Math.PI : d) * f; p.vz = Math.cos(back ? d + Math.PI : d) * f; g.drift(p, dt); return;
   }
-  const free = p.act === "idle", late = p.act === "atk" && move !== null && p.t >= move.next * (p.dur / move.dur); if (pl.carryEgg && press & B.use && pl.use) g.story.use(p, pl.use); if (pl.carryEgg && press & (B.strike | B.heavy)) g.story.hum(p);
+  const free = p.act === "idle", late = p.act === "atk" && move !== null && p.t >= move.next * (p.dur / move.dur); if (pl.carryEgg && press & B.use && pl.use) g.story.use(p, pl.use); if (pl.carryEgg && press & (B.strike | B.heavy)) g.story.hum(p); if (pl.carryEgg && press & (B.coal | B.dash) && g.players.length > 1) g.story.tossEgg(p);
   if (!pl.carryEgg && (free || late || (p.act === "atk" && p.t < 0.05)) && want(pl, "guard")) { take(pl, "guard"); g.setAct(p, "guard", 9); pl.guardAt = g.time - pl.lastGuard < 0.32 ? g.time - 0.12 : g.time; pl.lastGuard = g.time; pl.guardT = 0; g.ev("lid", p.x, p.z, { id: p.id }); }
   else if (!pl.carryEgg && (free || late || p.act === "guard")) {
     if (want(pl, "w1") || want(pl, "w2")) { const i = want(pl, "w1") ? 0 : 1; take(pl, i ? "w2" : "w1"); startWorking(g, p, i); }
@@ -130,11 +133,11 @@ export function stepPlayer(g: Game, p: Actor, dt: number) {
   pl.teeter = Math.max(0, pl.teeter - dt); g.drift(p, dt);
 }
 const moveOf = (T: (typeof TOOLS)[string], n: string): Move | null => (n[0] === "c" && n !== "chg" ? T.chain[+n[1]!] ?? null : n === "dsh" ? T.dash : n === "hvy" || n === "spin" ? T.heavy : n === "chg" ? T.charged : null);
-function friend(g: Game, p: Actor): Actor | null { let b: Actor | null = null, bd = 1.7; for (const q of g.players) { if (q === p || q.pl!.away || (g.duel?.on)) continue; const d = dist(q.x, q.z, p.x, p.z) - (q.act === "down" ? 0.6 : 0); if (d < bd && (q.act === "down" || q.hp < q.max - 1 || p.hp < p.max - 1)) { bd = d; b = q; } } return b; }
+export function friend(g: Game, p: Actor): Actor | null { let b: Actor | null = null, bd = 1.7; for (const q of g.players) { if (q === p || q.pl!.away || (g.duel?.on)) continue; const d = dist(q.x, q.z, p.x, p.z) - (q.act === "down" ? 0.6 : 0); if (d < bd && (q.act === "down" || q.hp < q.max - 1 || p.hp < p.max - 1)) { bd = d; b = q; } } return b; }
 export function heal(g: Game, p: Actor, n: number) { p.hp = Math.min(p.max, p.hp + n); p.chill = 0; g.ev("heal", p.x, p.z, { id: p.id, p: n }); }
 export function revive(g: Game, p: Actor, f: number) { p.hp = Math.max(1, p.max * f); g.setAct(p, "idle"); p.inv = 1.6; p.frozen = 0; p.chill = 0; p.pl!.downT = 0; g.ev("revive", p.x, p.z, { id: p.id }); }
 function drain(g: Game, p: Actor, n: number, s: string) { if (g.client) return; p.hp -= n; if (p.hp <= 0) goDown(g, p); void s; }
-function goDown(g: Game, p: Actor) { p.hp = 0; g.setAct(p, "down", 99); p.vx = p.vz = 0; p.pl!.grabbed = 0; p.pl!.fish = undefined; p.pl!.downT = 0; p.pl!.hugT = 0; p.pl!.downs++; p.pl!.charge = 0; p.burn = 0; if (p.pl!.carryEgg) g.story.dropEgg(p); g.ev("down", p.x, p.z, { id: p.id }); }
+function goDown(g: Game, p: Actor) { p.hp = 0; g.setAct(p, "down", 99); p.vx = p.vz = 0; p.pl!.grabbed = 0; p.pl!.fish = undefined; p.pl!.downT = 0; p.pl!.hugT = 0; p.pl!.downs++; p.pl!.charge = 0; p.burn = 0; if (p.pl!.carryEgg) g.story.dropEgg(p); g.ev("down", p.x, p.z, { id: p.id }); for (const q of g.players) if (q !== p && q.act !== "down" && mod(q, "nottoday")) { q.pl!.buffs.vow = 9; q.pl!.dashes = q.pl!.maxDash; g.ev("ring", q.x, q.z, { p: 4 }); for (const e of g.near(p.x, p.z, 4, (a) => g.hostile(q, a) && !a.boss)) { const d = dist(e.x, e.z, p.x, p.z) || 1; g.hurt(e, { dmg: 6, poise: 50, kb: 12, dx: (e.x - p.x) / d, dz: (e.z - p.z) / d, by: q, el: "blunt" }); } } }
 function down(g: Game, p: Actor, dt: number) { p.pl!.downT += dt; p.vx = p.vz = 0; g.drift(p, dt); p.pl!.hugT = Math.max(0, p.pl!.hugT - dt * 0.15); if (g.heat.at(p.x, p.z) > 0.12 && p.pl!.downT > 5 && g.livePlayers().length) revive(g, p, 0.35); }
 
 /** The place itself: warmth, wind, fire underfoot. */
@@ -144,9 +147,11 @@ function env(g: Game, p: Actor, dt: number) {
   if (p.act === "down") return; const calm = pl.combatT > 3.5; if (h > 0.12 && !fire) { const near = g.map.hearths.some((q) => q.lit && dist(q.x, q.z, p.x, p.z) < 4.5); const r = near ? 16 : calm ? 3.5 : 0.8; p.hp = Math.min(p.max, p.hp + r * dt); if (near && pl.coals < pl.maxCoals) { pl.cold += dt; if (pl.cold > 0.35) { pl.cold = 0; pl.coals++; g.ev("stir", p.x, p.z, { id: p.id }); } } }
   const wind = g.storm * (mod(p, "coat_oilskin") ? 0 : 1); if (wind > 0.2 && h < 0.05 && !pl.carryEgg && pl.buffs.veil! <= 0 !== false && p.hp > p.max * 0.3) p.hp -= wind * dt * 2.2 * pl.ease;
 }
+/** Whoever is standing where this throw is going, with room in the pot. Foes come first. */
+export function catcher(g: Game, p: Actor, d: number, foe: boolean): Actor | null { if (g.duel?.on || (foe && !d)) return null; let b: Actor | null = null, bs = 0.5; for (const q of g.players) { if (q === p || q.act === "down" || q.pl!.away) continue; const D = dist(q.x, q.z, p.x, p.z); const da = Math.abs(angDiff(p.face, angOf(q.x - p.x, q.z - p.z))); if (D < 1.1 || D > 11 || (d && Math.abs(D - d) > 1.9 && (foe || da > 0.35))) continue; const a = da * (d ? Math.max(1, D * 0.3) : 1); if (a < bs) { bs = a; b = q; } } return b; }
 function throwCoal(g: Game, p: Actor) {
-  const pl = p.pl!, c = pl.cmd; pl.coals--; const t = g.get(pl.tgt); let d = c.aim && !c.auto ? clamp(c.ad, 1.5, 9.5) : t && !t.dead ? dist(t.x, t.z, p.x, p.z) : 5.5; const T = 0.26 + d * 0.036; let tx = p.x + Math.sin(p.face) * d, tz = p.z + Math.cos(p.face) * d; if (t && !t.dead && (!c.aim || c.auto)) { tx = t.x + t.vx * T * 0.8; tz = t.z + t.vz * T * 0.8; }
-  g.lob("coal", p, tx, tz, T, { dmg: 14 * boost(p), heat: 1 }); if (mod(p, "splitcoal")) for (const s of [-1, 1]) g.lob("ember", p, tx + Math.cos(p.face) * s * 1.7, tz - Math.sin(p.face) * s * 1.7, T * 1.08, { dmg: 7, heat: 1 }); g.setAct(p, "throw", 0.24); pl.combatT = Math.min(pl.combatT, 2); g.ev("throw", p.x, p.z, { id: p.id });
+  const pl = p.pl!, c = pl.cmd; pl.coals--; const t = g.get(pl.tgt); let d = c.aim && !c.auto ? clamp(c.ad, 1.5, 9.5) : t && !t.dead ? dist(t.x, t.z, p.x, p.z) : 5.5; const pal = catcher(g, p, c.aim && !c.auto ? d : 0, !!t && !t.dead); if (pal) d = dist(pal.x, pal.z, p.x, p.z); const T = 0.26 + d * 0.036; let tx = p.x + Math.sin(p.face) * d, tz = p.z + Math.cos(p.face) * d; if (t && !t.dead && (!c.aim || c.auto)) { tx = t.x + t.vx * T * 0.8; tz = t.z + t.vz * T * 0.8; }
+  if (pal) { p.face = angOf(pal.x - p.x, pal.z - p.z); tx = pal.x + pal.vx * T * 0.8; tz = pal.z + pal.vz * T * 0.8; } const L = g.lob("coal", p, tx, tz, T, { dmg: 14 * boost(p), heat: 1 }); if (pal) L.to = pal.id; if (mod(p, "splitcoal") && !pal) for (const s of [-1, 1]) g.lob("ember", p, tx + Math.cos(p.face) * s * 1.7, tz - Math.sin(p.face) * s * 1.7, T * 1.08, { dmg: 7, heat: 1 }); g.setAct(p, "throw", 0.24); pl.combatT = Math.min(pl.combatT, 2); g.ev("throw", p.x, p.z, { id: p.id });
 }
 function startWorking(g: Game, p: Actor, i: 0 | 1) {
   const pl = p.pl!, id = pl.w[i], W = WORKINGS[id]; if (!W) return; const cost = Math.max(1, W.cost - (mod(p, "oldtrade") ? 1 : 0)); if (pl.cd[i]! > 0 || pl.coals < cost) { g.ev("empty", p.x, p.z, { id: p.id, s: pl.cd[i]! > 0 ? "cd" : "coal" }); return; }
@@ -181,7 +186,7 @@ export function playerHurt(g: Game, p: Actor, h: Hurt): number {
     }
     if (!h.unblock) { pl.lid -= h.dmg * 1.7; pl.lidT = 1.1; p.kx += h.dx * (h.kb ?? 3) * 0.7; p.kz += h.dz * (h.kb ?? 3) * 0.7; g.ev("block", p.x + Math.sin(p.face) * 0.6, p.z + Math.cos(p.face) * 0.6, { a: p.face, id: p.id }); if (pl.lid <= 0) { pl.lid = 40; g.setAct(p, "stagger", 0.75); g.ev("guardbreak", p.x, p.z, { id: p.id }); } const d = h.dmg * 0.12 * pl.ease * g.hard; p.hp = Math.max(1, p.hp - d); return 0; }
   }
-  let d = g.duel && by?.pl ? h.dmg * 0.5 : h.dmg * pl.ease * g.hard; if (h.el === "fire" && mod(p, "coat_leather")) d *= 0.15; if (h.el === "frost" && mod(p, "coat_oilskin")) d *= 0.6; if (h.chill && !(mod(p, "coat_oilskin"))) p.chill += h.chill * (pl.ease < 1 ? 0.7 : 1); if (by?.kind === "wolf" && mod(p, "coat_wolfskin")) d *= 0.75;
+  let d = g.duel && by?.pl ? h.dmg * 0.5 : h.dmg * pl.ease * g.hard; if (h.el === "fire" && mod(p, "coat_leather")) d *= 0.15; if (h.el === "frost" && mod(p, "coat_oilskin")) d *= 0.6; if (h.chill && !(mod(p, "coat_oilskin"))) p.chill += h.chill * (pl.ease < 1 ? 0.7 : 1); if (by?.kind === "wolf" && mod(p, "coat_wolfskin")) d *= 0.75; if (!g.duel && g.players.some((q) => mod(q, "shoulder") && (q === p ? beside(g, p, 3.2) : q.act !== "down" && dist(q.x, q.z, p.x, p.z) < 3.2))) d *= 0.78;
   p.hp -= d; p.flash = 1; p.lastHit = 0; const kb = h.kb ?? 3; p.kx += h.dx * kb; p.kz += h.dz * kb; if (h.stop) p.stop = Math.max(p.stop, h.stop); g.ev("ouch", p.x, p.z, { id: p.id, p: d, a: angOf(h.dx, h.dz), s: h.proj ? "proj:" + h.proj.kind : by ? by.kind + ":" + (h.mv ?? "") : h.el });
   if (p.hp <= 0) { goDown(g, p); return d; } p.inv = Math.max(p.inv, h.soft ? 0 : 0.36); const iw = mod(p, "ironwill") && (p.act === "charge" || (p.act === "atk" && (pl.last === "hvy" || pl.last === "chg"))); if (!h.soft && !iw && !pl.carryEgg) { const hv = d > 18 || Math.abs(kb) > 9; g.setAct(p, "stagger", hv ? 0.4 : 0.2); pl.charge = 0; pl.combo = 0; } if (pl.carryEgg && d > 14 && !h.soft) g.story.dropEgg(p); void sat; return d;
 }

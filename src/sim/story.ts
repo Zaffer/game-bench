@@ -1,11 +1,11 @@
 import { bringPets } from "./pets";
-import { TAU, angOf, clamp, dist, hyp, sat } from "../core/math";
+import { TAU, angDiff, angOf, clamp, dist, hyp, sat } from "../core/math";
 import type { Game } from "./game";
 import { Actor, B, Item, Team, Usable } from "./types";
 import { COATS, FITS, KINDS, TEMPERS, TOOLS, WORKINGS } from "./data";
 import { FISH, hauling, holeBy, lineHint, sitDown, STOOLS } from "./fish";
-import { BANTER, ENDINGS, LEAN, LINES1, LINES2, Line, NODES, Node, PEOPLE, PLACE_SAY, SOLO, TALK, TITLES } from "./text";
-import { heal, mod, recalc, revive } from "./player";
+import { ARMLOSE, BANTER, ENDINGS, LEAN, LINES1, LINES2, Line, NODES, Node, PEOPLE, PLACE_SAY, SOLO, TALK, TITLES } from "./text";
+import { friend, heal, mod, recalc, revive } from "./player";
 import { hears, makeBoss } from "./boss";
 import { DOCKS, Ride, dockNear, hail } from "./ferry";
 import { Hollow } from "./hollow";
@@ -14,7 +14,9 @@ import { LANES, Night, Ring, Siege } from "./night";
 import { resetSpawns, startAtk, steer, stepAtk, travel } from "./ai";
 
 export interface Lead { id: string; title: string; text: string; x: number; z: number; done: boolean; main?: boolean }
-export interface Dlg { node: string; i: number; npc: number; by: number; votes: Record<number, number>; choices: { t: string; k: number; big?: boolean }[]; t: number; said?: Line[] }
+export interface Dlg { node: string; i: number; npc: number; by: number; votes: Record<number, number>; choices: { t: string; k: number; big?: boolean }[]; t: number; said?: Line[]; use?: string }
+/** Two people, one table, no agreement. */
+export interface Wrestle { a: number; b: number; ka: number; kb: number; v: number; t: number; now: number; next: number; hit: number; over: number; w: number }
 export interface Plot { x: number; z: number; stage: number; t: number; wet: number }
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 export interface Card { title: string; lines: string[]; kind: string }
@@ -22,7 +24,7 @@ export interface Card { title: string; lines: string[]; kind: string }
 /** Everything that remembers: quests, people, the dog, the garden, and what has been decided. */
 export class Story {
   tamAt = { x: 206, z: 113 }; dlg: Dlg | null = null; braziers: { x: number; z: number; lit: boolean; t: number }[] = []; plots: Plot[] = []; card: Card | null = null; shop: { who: string; by: number } | null = null; cards: { by: number; who: string; T: Table | null } | null = null; box: string[] = START.slice(); deck: string[] = START.slice();
-  ride: Ride | null = null; egg: { x: number; z: number; held: number; y: number } | null = null; bell: { n: number; t: number } = { n: 0, t: -99 }; tracked = ""; zoneSeen: Record<string, number> = {}; banterT = 25; private bossOn: Actor | null = null; dog: Actor | null = null; private useT = 0; meat = 0; lastHearth = "pass"; stash: Record<string, number> = {}; endT = 0; ending = ""; ending2 = 0; firstDrop = new Set<string>(); hooks: { step?: (dt: number) => void } = {};
+  ride: Ride | null = null; egg: { x: number; z: number; held: number; y: number; fly?: { x0: number; z0: number; x1: number; z1: number; t: number; T: number; to: number; by: number } } | null = null; bell: { n: number; t: number } = { n: 0, t: -99 }; tracked = ""; zoneSeen: Record<string, number> = {}; banterT = 25; private bossOn: Actor | null = null; dog: Actor | null = null; private useT = 0; meat = 0; lastHearth = "pass"; stash: Record<string, number> = {}; endT = 0; ending = ""; ending2 = 0; firstDrop = new Set<string>(); hooks: { step?: (dt: number) => void } = {};
   hollow: Hollow; night: Night; bout: Ring; get siege() { return this.night.on; } set siege(v: Siege | null) { this.night.on = v; }
   constructor(public g: Game) { this.hollow = new Hollow(g); this.night = new Night(this, g); this.bout = new Ring(this, g); this.plots = [[109.5, 139.5], [111, 140.5], [112.5, 141.5], [108.5, 141], [110, 142], [111.5, 143]].map(([x, z]) => ({ x: x!, z: z!, stage: 0, t: 0, wet: 0 })); this.braziers = [[201, 109], [212, 109], [206.5, 118.5]].map(([x, z]) => ({ x: x!, z: z!, lit: false, t: 0 })); }
   F(k: string) { return !!this.g.flags[k]; }
@@ -71,10 +73,10 @@ export class Story {
 
   /* ---- per step ---- */
   step(dt: number) {
-    const g = this.g; if (this.dlg) { this.dlg.t += dt; const n = g.get(this.dlg.npc); void n; } for (const p of g.players) p.pl!.busy = !!this.dlg || !!this.card || (this.shop?.by === p.id) || (!!this.cards && (this.cards.by === p.id || !!this.cards.T?.s.some((q) => q.id === p.id))) || !!p.pl!.pick;
+    const g = this.g; if (this.dlg) this.dlg.t += dt; if (this.wrestle && !g.client) this.arms(dt); if (!this.dlg && this.pend.length && !this.card && !this.siege) { const q = this.pend[0]!; if ((q.t += dt) > 0.35) { this.pend.shift(); const p = g.get(q.p); if (p?.pl && p.act !== "down" && dist(p.x, p.z, q.u.x, q.u.z) < 5) this.use(p, q.u); } } for (const p of g.players) p.pl!.busy = !!this.dlg || !!this.card || (this.shop?.by === p.id) || (!!this.cards && (this.cards.by === p.id || !!this.cards.T?.s.some((q) => q.id === p.id))) || !!p.pl!.pick;
     if ((this.petT -= dt) < 0) { this.petT = 2; bringPets(g); }
     this.useT -= dt; if (this.useT <= 0) { this.useT = 0.1; for (const p of g.players) p.pl!.use = p.act === "down" || p.pl!.busy ? null : this.usable(p); }
-    if (this.egg) { const h = this.egg.held ? g.get(this.egg.held) : null; if (h) { this.egg.x = h.x; this.egg.z = h.z; this.egg.y = 1; if (Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4)) g.heat.add(h.x, h.z, 2.2, 0.16); h.hp = Math.min(h.max, h.hp + 2 * dt); } else { this.egg.held = 0; this.egg.y = Math.max(0, this.egg.y - 3 * dt); if (Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4)) { if (this.F("egg_home") || !g.map.isWater(this.egg.x, this.egg.z)) g.heat.add(this.egg.x, this.egg.z, 2.6, 0.2); else g.heat.breakIce(this.egg.x, this.egg.z, 2.4, -0.2); } } }
+    if (this.egg?.fly && !g.client) this.flyEgg(dt); if (this.egg) { const h = this.egg.held ? g.get(this.egg.held) : null; if (this.egg.fly) { /* in the air */ } else if (h) { this.egg.x = h.x; this.egg.z = h.z; this.egg.y = 1; if (Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4)) g.heat.add(h.x, h.z, 2.2, 0.16); h.hp = Math.min(h.max, h.hp + 2 * dt); } else { this.egg.held = 0; this.egg.y = Math.max(0, this.egg.y - 3 * dt); if (Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4)) { if (this.F("egg_home") || !g.map.isWater(this.egg.x, this.egg.z)) g.heat.add(this.egg.x, this.egg.z, 2.6, 0.2); else g.heat.breakIce(this.egg.x, this.egg.z, 2.4, -0.2); } } }
     if (this.ride) this.ride.t += dt;
     if (g.client) return; if (this.thawTo > g.heat.thaw && g.mapId === "vale") { this.thawT += dt; if (this.thawT > 0.4) { g.heat.thaw = Math.min(this.thawTo, g.heat.thaw + this.thawT * this.thawRate); g.heat.cold = Math.max(0.45, g.heat.cold - this.thawT * 0.03); this.thawT = 0; g.heat.rebase(); } }
     this.fishTalk(dt); this.stepCards(dt); this.hooks.step?.(dt); this.hollow.step(dt); if (this.queue.length && !this.dlg && !this.ride && !this.bossOn && !this.siege && !this.egg && g.livePlayers().length && g.livePlayers().every((p) => p.pl!.combatT > 2.5)) this.say(this.queue.shift()!, null);
@@ -131,31 +133,40 @@ export class Story {
     const g = this.g, h = g.map.hearths.find((q) => q.id === id)!; if (h.lit) return; h.lit = true; if (g.mapId === "vale") this.lastHearth = id; g.heat.rebase(); g.heat.add(h.x, h.z, 5, 1); g.ev("hearth", h.x, h.z, { s: h.name, p: h.r, id: by.id }); for (const p of g.players) { heal(g, p, 100); p.pl!.coals = p.pl!.maxCoals; p.pl!.revives = 1 + mod(p, "packleader"); this.offer(p); } for (const a of g.near(h.x, h.z, 9, (q) => KINDS[q.kind]?.cold === true && !q.boss)) { const d = dist(a.x, a.z, h.x, h.z) || 1; g.hurt(a, { dmg: 16, poise: 60, kb: 14, dx: (a.x - h.x) / d, dz: (a.z - h.z) / d, el: "fire", burn: 2 }); }
     g.flags.lit = (g.flags.lit ?? 0) + 1; if (id === "marsh") this.learn("quench"); if (id === "baths") this.learn("kettle"); if (id === "watch") { this.learn("gocold"); g.flags.hollow_open = 1; } if (id === "orchard") this.learn(g.players.every((p) => p.pl!.workings.includes("firedog")) ? "flashover" : "firedog"); if (id === "shore") this.learn("bellows"); g.ev("save", 0, 0);
   }
-  offer(p: Actor) { const pl = p.pl!, g = this.g; const pool = TEMPERS.filter((t) => pl.tempers.filter((q) => q === t.id).length < (t.max ?? 1) && !(t.id === "packleader" && !this.dog)); if (!pool.length) return; g.rng.shuffle(pool); const o: string[] = []; const tags = new Set<string>(); for (const t of pool) if (!tags.has(t.tag)) { o.push(t.id); tags.add(t.tag); if (o.length === 3) break; } for (const t of pool) if (o.length < 3 && !o.includes(t.id)) o.push(t.id); pl.pick = o; g.ev("offer", p.x, p.z, { id: p.id }); }
+  offer(p: Actor) { const pl = p.pl!, g = this.g; const pool = TEMPERS.filter((t) => pl.tempers.filter((q) => q === t.id).length < (t.max ?? 1) && !(t.id === "packleader" && !this.dog) && (!t.pair || g.players.length > 1)); if (!pool.length) return; g.rng.shuffle(pool); const o: string[] = []; const tags = new Set<string>(); const two = pool.find((t) => t.pair); if (two) { o.push(two.id); tags.add("pair"); } for (const t of pool) if (!tags.has(t.tag)) { o.push(t.id); tags.add(t.tag); if (o.length === 3) break; } for (const t of pool) if (o.length < 3 && !o.includes(t.id)) o.push(t.id); if (two) o.push(o.shift()!); pl.pick = o; g.ev("offer", p.x, p.z, { id: p.id }); }
 
   /* ---- interaction ---- */
   usable(p: Actor): Usable | null {
     if (p.pl!.fish) return lineHint(p); const g = this.g; let b: Usable | null = null, bd = 1e9; const at = (id: string, kind: string, label: string, x: number, z: number, r: number, y = 1.6, bias = 0) => { const d = dist(p.x, p.z, x, z); if (d < r && d + bias < bd) { bd = d + bias; b = { id, kind, label, x, z, y }; } };
-    if (this.egg && !this.egg.held && !p.pl!.carryEgg && !this.F("egg_home")) at("egg", "egg", "Pick it up", this.egg.x, this.egg.z, 2.7, 1, g.map.hearths.some((h) => !h.lit && dist(p.x, p.z, h.x, h.z) < 2.5) ? 1 : -2); if (p.pl!.carryEgg) { if (dist(p.x, p.z, 128, 52) < 3.4) return { id: "nestput", kind: "nest", label: "Set it down, gently", x: 128, z: 52, y: 1 }; return { id: "eggdrop", kind: "eggdrop", label: "Put it down", x: p.x, z: p.z, y: 2 }; }
+    for (const q of g.players) if (q !== p && q.act === "down" && !q.pl!.away && dist(q.x, q.z, p.x, p.z) < 2) return { id: "up:" + q.id, kind: "up", label: `Hold to get ${q.pl!.name} up`, x: q.x, z: q.z, y: 1.9 };
+    if (this.egg && !this.egg.held && !this.egg.fly && !p.pl!.carryEgg && !this.F("egg_home")) at("egg", "egg", "Pick it up", this.egg.x, this.egg.z, 2.7, 1, g.map.hearths.some((h) => !h.lit && dist(p.x, p.z, h.x, h.z) < 2.5) ? 1 : -2); if (p.pl!.carryEgg) { if (dist(p.x, p.z, 128, 52) < 3.4) return { id: "nestput", kind: "nest", label: "Set it down, gently", x: 128, z: 52, y: 1 }; return { id: "eggdrop", kind: "eggdrop", label: "Put it down", x: p.x, z: p.z, y: 2.4 }; }
     if (this.siege) { this.night.usable(p, at); return b; } if (g.duel) return null;
     if (g.mapId !== "vale") { this.hollow.usable(p, at); for (const h of g.map.hearths) if (!h.lit) at("h:" + h.id, "hearth", `Light the ${h.name}`, h.x, h.z, 2.5, 1.9, -0.5); return b; }
-    for (const h of g.map.hearths) { if (!h.lit) at("h:" + h.id, "hearth", `Light the ${h.name}`, h.x, h.z, 2.5, 1.9, -0.5); else if (h.great) { if (!this.F("egg_out") && !this.F("ended")) at("look", "look", this.F("know_egg") ? "Look into the hearth" : "Look closely", h.x, h.z, 2.9, 3.4, 0.6); } }
+    for (const h of g.map.hearths) { if (!h.lit && h.great) { if (this.F("egg_out")) at("look", "look", "Look into the hearth", h.x, h.z, 2.9, 3.4, 0.6); } else if (!h.lit) at("h:" + h.id, "hearth", `Light the ${h.name}`, h.x, h.z, 2.5, 1.9, -0.5); else if (h.great) { if (!this.F("egg_out") && !this.F("ended")) at("look", "look", this.F("know_egg") ? "Look into the hearth" : "Look closely", h.x, h.z, 2.9, 3.4, 0.6); } }
     if (p.pl!.combatT > 1.6 && !this.boss) for (const n of g.actors) if (n.npc) at("n:" + n.npc, "talk", n.npc === "vesper" && !this.F("abbot_done") ? "Call through the shutter" : `Talk to ${n.name}`, n.x, n.z, 2.5, 2.1 * n.scale, -0.4);
     if (g.map.hearths[0]!.lit) this.plots.forEach((q, i) => { if (q.stage === 0 && (g.flags.seeds ?? 0) > 0) at("p:" + i, "plot", "Plant a seed", q.x, q.z, 1.1, 0.4); else if (q.stage > 0 && q.stage < 4 && q.wet <= 0) at("p:" + i, "plot", "Water it", q.x, q.z, 1.1, 0.4); else if (q.stage === 4) at("p:" + i, "plot", "Pull the turnip", q.x, q.z, 1.1, 0.4); });
     if (!this.F("tam_done") && this.F("tam_started")) this.braziers.forEach((q, i) => { if (!q.lit) at("b:" + i, "brazier", "Light the brazier", q.x, q.z, 1.7, 1.2, -0.6); }); if (!this.F("abbot_done")) at("bellrope", "bell", "Ring the bell", 59.6, 218, 2.1, 2, -0.8); at("bath", "look", "Look at the tiles", 36, 38, 2.6); if (this.F("egg_home") && !this.ride && !this.siege) for (const k in DOCKS) at("wave:" + k, "wave", "Wave to her", DOCKS[k]!.lx, DOCKS[k]!.lz, 3.2, 1.6, 0.9); if (this.has("meat") + this.has("fish") > 0 && !this.F("alpha_done") && this.F("met_nessa")) at("den", "meat", `Lay down meat (${g.flags.fed ?? 0}/3)`, 219, 211, 2.4, 0.8); if (!this.F("egg_out") && !this.boss) at("nest", "look", this.F("egg_home") ? "Look into the nest" : "Look at the hollow", 128, 52, 2.4);
     if (this.F("met_marrow") && !this.siege && !this.F("egg_out")) at("watchbell", "siege", "Ring the watch bell: stand a Long Night", 124.5, 149.5, 1.7, 2); if (this.F("ended") || this.F("hollow_open")) at("hollow", "hollow", "Go down into the Hollow", 224, 34, 2.4, 1.6); if (this.F("powder") && g.map.isWater(p.x, p.z) && this.boss?.kind === "mother") at("powder", "powder", `Lay a powder keg (${g.flags.powder})`, p.x, p.z, 9, 2.2, 5); if (this.F("bell") && this.boss?.kind === "mother" && (g.flags.bellcd ?? 0) < g.time) at("handbell", "handbell", "Ring the hand-bell", p.x, p.z, 9, 2.2, 6);
     const pal = hauling(g, p); if (pal) at("pal:" + pal.id, "line", "Take hold of the line", pal.x, pal.z, 2.4, 2.1, -3);
     if (p.pl!.combatT > 3 && !this.boss) { for (const s of STOOLS) if (g.heat.hole(s.hx, s.hz) && !g.players.some((q) => q !== p && q.pl!.fish && dist(q.x, q.z, s.x, s.z) < 0.8)) at(`fish:${s.hx},${s.hz}`, "fish", this.F("line") ? "Sit and fish" : "Try the line somebody left", s.x, s.z, 1.6, 1.3, 0.1); if (!b && this.F("line") && p.speed < 0.6) { const w = holeBy(g, p); if (w) return { id: `fish:${w.x.toFixed(2)},${w.z.toFixed(2)}`, kind: "fish", label: "Drop a line", x: p.x, z: p.z, y: 2.1 }; } if (this.has("fish") > 0) for (const h of g.map.hearths) if (h.lit) at("cook", "cook", "Cook a fish", h.x, h.z, h.great ? 3 : 2.3, h.great ? 3.4 : 1.9, 1.2); }
+    if (!b && (g.flags.hugs ?? 0) < 4) { const f = friend(g, p); if (f && f.act !== "down" && f.pl!.coals + p.pl!.coals > 0 && Math.min(f.hp / f.max, p.hp / p.max) < 0.72) return { id: "hug:" + f.id, kind: "hug", label: `Share a coal with ${f.pl!.name}`, x: (p.x + f.x) / 2, z: (p.z + f.z) / 2, y: 2.5 }; }
     return b;
   }
+  /** Somebody else is mid-sentence. This waits its turn. */
+  private pend: { p: number; u: Usable; t: number }[] = [];
   use(p: Actor, u: Usable) {
-    const g = this.g; if (g.client) return; const [k, id] = u.id.split(":") as [string, string?]; if (k === "s") { this.night.use(p, u.id); return; } if (k === "wave") { this.say("wave", null, p); return; }
+    const g = this.g; if (g.client) return; if (this.dlg) { if (this.dlg.use !== u.id && !this.pend.some((q) => q.u.id === u.id)) this.pend.push({ p: p.id, u, t: 0 }); return; }
+    if (u.kind === "up" || u.kind === "hug") { const f = g.get(+u.id.split(":")[1]!); if (f?.pl && (p.act === "idle" || p.pl!.carryEgg)) { g.setAct(p, "hug", 9); p.pl!.hugWith = f.id; f.pl.hugWith = p.id; } return; }
+    this.using = u.id; try { this.use2(p, u); } finally { this.using = ""; } }
+  private using = "";
+  private use2(p: Actor, u: Usable) {
+    const g = this.g; const [k, id] = u.id.split(":") as [string, string?]; if (k === "s") { this.night.use(p, u.id); return; } if (k === "wave") { this.say("wave", null, p); return; }
     if (k === "h") { if (p.pl!.coals < 1) { this.toast("It needs a live coal, and your pot is empty."); g.ev("empty", p.x, p.z, { id: p.id }); return; } p.pl!.coals--; this.light(id!, p); return; } if (k === "n") { const n = g.actors.find((a) => a.npc === id)!; if (n) this.say(TALK[id!]!(this), n, p); return; }
     if (k === "p") { const q = this.plots[+id!]!; if (q.stage === 0) { q.stage = 1; q.t = 0; g.flags.seeds = (g.flags.seeds ?? 1) - 1; g.ev("plantseed", q.x, q.z); } else if (q.stage < 4) { q.wet = 40; g.ev("water", q.x, q.z); } else { q.stage = 0; this.give("turnip", 2); g.flags.seeds = (g.flags.seeds ?? 0) + 1; g.ev("harvest", q.x, q.z); this.toast(this.has("turnip") >= 2 ? "Two turnips, and a seed back. Bettany could do something with these." : "A turnip!"); g.flags.harvests = (g.flags.harvests ?? 0) + 1; } return; }
     if (k === "fish") { const [x, z] = id!.split(",").map(Number); sitDown(g, p, x!, z!); if (!this.F("line_said")) { g.flags.line_said = 1; this.toast("A hand line, wound on a bobbin somebody whittled. T.O. is cut into it."); } return; } if (k === "pal") { const q = g.get(+id!); if (q?.pl?.fish) { q.pl.fish.help = 1.6; p.face = angOf(q.x - p.x, q.z - p.z); g.ev("reel", p.x, p.z, { id: p.id }); } return; } if (k === "cook") { this.give("fish", -1); for (const q of g.players) if (dist(q.x, q.z, p.x, p.z) < 6 && q.act !== "down") { heal(g, q, 100); q.pl!.buffs.fed = Math.max(q.pl!.buffs.fed ?? 0, 240); recalc(q); } g.ev("eat", p.x, p.z, { id: p.id }); this.toast2("cooked", "Fish, on a shovel, over a fire. More warmth than you can usually hold, for a while."); return; }
     if (k === "b") { if (p.pl!.coals < 1) { g.ev("empty", p.x, p.z, { id: p.id }); return; } p.pl!.coals--; this.lightBrazier(this.braziers[+id!]!); return; }
     switch (k) {
-      case "look": this.say(this.F("know_egg") ? "hearth_look2" : this.heard() ? "hearth_look1" : "hearth_look", null, p); break; case "bath": this.say("bath", null, p); break; case "nest": this.say(this.F("egg_home") ? (this.F("nymph") ? "nest_empty" : "nest_home") : "nest", null, p); break; case "bellrope": this.ring(p); break; case "egg": this.lift(p); break; case "eggdrop": this.dropEgg(p); break; case "nestput": this.placeEgg(p); break; case "rest": break;
+      case "look": this.say(this.F("egg_out") ? "hearth_out" : this.F("know_egg") ? "hearth_look2" : this.heard() ? "hearth_look1" : "hearth_look", null, p); break; case "bath": this.say("bath", null, p); break; case "nest": this.say(this.F("egg_home") ? (this.F("nymph") ? "nest_empty" : "nest_home") : "nest", null, p); break; case "bellrope": this.ring(p); break; case "egg": this.lift(p); break; case "eggdrop": this.dropEgg(p); break; case "nestput": this.placeEgg(p); break; case "rest": break;
       case "den": { this.give(this.has("meat") > 0 ? "meat" : "fish", -1); g.flags.fed = (g.flags.fed ?? 0) + 1; g.ev("meat", u.x, u.z); if (g.flags.fed >= 3) { for (const a of g.actors) if (a.kind === "alpha" || a.kind === "wolf") a.gone = true; this.say("alpha_fed", null, p); this.giveFit("wolftooth"); } break; }
       case "watchbell": this.startSiege(); break; case "hollow": this.hollow.enter(); break; case "exit": this.hollow.deeper(+(id ?? 0)); break; case "box": this.hollow.open(+(id ?? 0)); break; case "up": this.hollow.leave(); break; case "powder": g.flags.powder = Math.max(0, (g.flags.powder ?? 1) - 1); { const q = g.lob("keg", p, p.x + Math.sin(p.face) * 1.4, p.z + Math.cos(p.face) * 1.4, 0.3, { dmg: 60 }); q.life = 30; q.rest = false; q.data = 1; } break; case "handbell": { g.flags.bellcd = g.time + 24; g.ev("handbell", p.x, p.z); const b = this.boss; if (b?.kind === "mother" && this.F("egg_out")) { hears(g, b, 0.24, p.x, p.z); break; } if (b && (b.act === "swim" || b.act === "surge")) { g.setAct(b, "climb", 0.7); b.inv = 0; g.crackOpen(b, 2.2); g.heat.breakIce(b.x, b.z, 2, 1); } else if (b) g.crackOpen(b, 1.2); break; }
     }
@@ -166,20 +177,35 @@ export class Story {
   private queue: string[] = [];
   /** Said once the fighting is over. */
   later(node: string) { this.queue.push(node); }
-  say(node: string, n: Actor | null, p?: Actor) { const by = p ?? this.g.players[0]; if (n && p) { p.face = angOf(n.x - p.x, n.z - p.z); n.face = angOf(p.x - n.x, p.z - n.z); } this.dlg = { node, i: 0, npc: n?.id ?? 0, by: by?.id ?? 0, votes: {}, choices: [], t: 0 }; this.enter(node); this.g.ev("talk", n?.x ?? 0, n?.z ?? 0, { s: node }); }
+  /** The world never talks over somebody who is already talking. */
+  private deep = 0;
+  say(node: string, n: Actor | null, p?: Actor) { if (this.dlg && !this.deep && !p) { this.queue.unshift(node); return; } const by = p ?? this.g.players[0]; if (n && p) { p.face = angOf(n.x - p.x, n.z - p.z); n.face = angOf(p.x - n.x, p.z - n.z); } this.dlg = { node, i: 0, npc: n?.id ?? 0, by: by?.id ?? 0, votes: {}, choices: [], t: 0, use: this.using }; this.enter(node); this.g.ev("talk", n?.x ?? 0, n?.z ?? 0, { s: node }); }
   node(): Node | null { return this.dlg ? NODES[this.dlg.node] ?? null : null; }
   callFerry(to: string) { const p = this.g.get(this.dlg?.by ?? 0) ?? this.g.players[0]!; hail(this.g, to, p.x, p.z); }
   dockHere() { const p = this.g.get(this.dlg?.by ?? 0) ?? this.g.players[0]!; return dockNear(p.x, p.z, 9); }
   private said: Line[] = [];
-  private enter(id: string) { const n = NODES[id]!, d = this.dlg!; d.node = id; d.i = 0; d.votes = {}; d.choices = []; d.t = 0; n.do?.(this); this.said = d.said = typeof n.l === "function" ? n.l(this) : n.l; if (!this.said.length) this.reveal(); }
+  private enter(id: string) { const n = NODES[id]!, d = this.dlg!; d.node = id; d.i = 0; d.votes = {}; d.choices = []; d.t = 0; this.deep++; n.do?.(this); this.deep--; this.said = d.said = typeof n.l === "function" ? n.l(this) : n.l; if (!this.said.length) this.reveal(); }
   private reveal() { const n = this.node()!, d = this.dlg!; if (n.c) { d.choices = n.c.map((c, k) => ({ t: c.t, k, big: c.big, ok: !c.if || c.if(this) })).filter((c) => c.ok); if (!d.choices.length) this.dlg = null; } }
   line() { const n = this.node(); if (!n || !this.dlg) return null; const L = this.dlg.said ?? (typeof n.l === "function" ? n.l(this) : n.l), l = L[Math.min(this.dlg.i, L.length - 1)]; return l ? { who: l[0], text: l[1] } : { who: "marrow", text: "…" }; }
   advance() { const d = this.dlg, n = this.node(); if (!d || !n) return; if (d.choices.length) return; if (d.i < this.said.length - 1) { d.i++; d.t = 0; this.g.ev("page", 0, 0); return; } if (n.c) { this.reveal(); return; } if (n.go) { this.enter(n.go); return; } this.close(); }
   private close() { this.dlg = null; this.people(); this.g.ev("talkend", 0, 0); if (this.F("ending_card")) this.g.flags.ending_card = 0; }
   /** Big decisions need everyone. If two people disagree they arm-wrestle for it, which is to say: a coin, but louder. */
   choose(p: Actor, k: number) {
-    const d = this.dlg, n = this.node(); if (!d || !n || !d.choices.length) return; const c = d.choices.find((q) => q.k === k); if (!c) return; const L = this.g.players.filter((q) => !q.pl!.away); if (c.big && L.length > 1) { d.votes[p.id] = k; if (L.some((q) => d.votes[q.id] === undefined)) { this.g.ev("vote", 0, 0, { id: p.id }); return; } const v = L.map((q) => d.votes[q.id]!); if (v.some((q) => q !== v[0])) { const w = this.g.rng.pick(L); k = d.votes[w.id]!; this.toast(`You cannot agree, so you arm-wrestle. ${w.pl!.name} wins.`); this.g.ev("wrestle", 0, 0, { id: w.id }); } }
-    const pick = n.c![k]!; d.votes = {}; if (pick.do) pick.do(this); if (pick.go && this.dlg) this.enter(pick.go); else if (this.dlg === d) this.close(); this.g.ev("page", 0, 0);
+    const d = this.dlg, n = this.node(); if (!d || !n || !d.choices.length) return; const c = d.choices.find((q) => q.k === k); if (!c) return; const L = this.g.players.filter((q) => !q.pl!.away); if (c.big && L.length > 1) { d.votes[p.id] = k; if (L.some((q) => d.votes[q.id] === undefined)) { this.g.ev("vote", 0, 0, { id: p.id }); return; } const v = L.map((q) => d.votes[q.id]!); if (v.some((q) => q !== v[0])) { const a = L[0]!, b = L.find((q) => d.votes[q.id] !== d.votes[a.id])!; this.wrestle = { a: a.id, b: b.id, ka: d.votes[a.id]!, kb: d.votes[b.id]!, v: 0, t: 0, now: 0, next: 2.6, hit: 0, over: 0, w: 0 }; this.armPrev = {}; this.g.ev("wrestle", 0, 0, { p: 0 }); return; } }
+    this.settleOn(k);
+  }
+  wrestle: Wrestle | null = null; private armPrev: Record<number, number> = {}; private armCd: Record<number, number> = {};
+  /** Mash to push. When the table shouts, the first to answer gets a real shove. */
+  private arms(dt: number) {
+    const w = this.wrestle!, g = this.g, d = this.dlg; if (!d) { this.wrestle = null; return; } const A = g.get(w.a), C = g.get(w.b); if (!A?.pl || !C?.pl) { this.wrestle = null; this.settleOn(A?.pl ? w.ka : w.kb); return; } w.t += dt;
+    if (w.over > 0) { w.over -= dt; w.v += (Math.sign(w.v) * 1.15 - w.v) * Math.min(1, dt * 9); if (w.over <= 0) { this.wrestle = null; const win = w.w === w.a ? A : C, lose = win === A ? C : A; g.flags.arms = (g.flags.arms ?? 0) + 1; if (d.node.startsWith("m_")) { g.flags.arm_win = win.look + 1; g.flags.arm_lose = lose.look + 1; } g.bark(lose, g.rng.pick(ARMLOSE[lose.pl!.hero] ?? ["Best of three."]), 4); this.settleOn(w.w === w.a ? w.ka : w.kb); } return; }
+    const L = g.players.filter((q) => !q.pl!.away); if (w.t > 1.5) { if (w.now > 0) w.now -= dt; else if (w.t > w.next) { w.now = 0.62; w.hit = 0; w.next = w.t + g.rng.range(1.5, 2.7); g.ev("armnow", 0, 0); } }
+    for (const q of L) { const c = q.pl!.cmd.b, press = c & ~(this.armPrev[q.id] ?? -1); this.armPrev[q.id] = c; this.armCd[q.id] = (this.armCd[q.id] ?? 0) - dt; if (!press || w.t < 1.5 || this.armCd[q.id]! > 0) continue; this.armCd[q.id] = 0.085; const side = d.votes[q.id] === w.ka ? -1 : 1, bit = side < 0 ? 1 : 2, k = q.pl!.ease < 1 ? 1.2 : 1; if (w.now > 0 && !(w.hit & bit)) { w.v += side * k * (w.hit ? 0.12 : 0.25); w.hit |= bit; g.ev("armshove", 0, 0, { id: q.id, p: 2 }); } else { w.v += side * k * 0.042; g.ev("armshove", 0, 0, { id: q.id, p: 1 }); } }
+    w.v *= 1 - 0.1 * dt; if (Math.abs(w.v) >= 1 || w.t > 12) { w.w = w.v < 0 ? w.a : w.b; w.over = 1.7; g.ev("wrestle", 0, 0, { id: w.w, p: 1 }); }
+  }
+  private settleOn(k: number) {
+    const d = this.dlg, n = this.node(); if (!d || !n?.c?.[k]) return;
+    const pick = n.c![k]!; d.votes = {}; this.deep++; if (pick.do) pick.do(this); this.deep--; if (pick.go && this.dlg) this.enter(pick.go); else if (this.dlg === d) this.close(); this.g.ev("page", 0, 0);
   }
   /** Every menu action, from any seat, local or remote, comes through this door. */
   ui(p: Actor, act: string, arg = ""): void {
@@ -222,6 +248,16 @@ export class Story {
   takeEgg() { const g = this.g; g.flags.egg_out = 1; const h = g.map.hearths.find((q) => q.great)!; h.lit = false; g.heat.rebase(); const p = g.get(this.dlg?.by ?? 0) ?? g.players[0]!; this.egg = { x: p.x, z: p.z, held: 0, y: 1 }; g.ev("eggout", h.x, h.z); g.flags.trust = 0; g.flags.kin = 0; if (g.clock < 19.2 && g.clock > 5) g.clock = 19.2; this.tracked = "carry"; this.wakeAll(); }
   private wakeAll() { this.g.flags.hunted = 1; }
   lift(p: Actor) { if (!this.egg) return; this.egg.held = p.id; p.pl!.carryEgg = true; this.g.ev("lift", p.x, p.z, { id: p.id }); }
+  /** Thrown, underarm, to somebody who had better be looking. */
+  tossEgg(p: Actor) {
+    const g = this.g, e = this.egg; if (g.client || !e || e.held !== p.id || e.fly || p.act !== "idle") return; const c = p.pl!.cmd, aim = c.aim ? angOf(c.ax, c.az) : hyp(c.mx, c.mz) > 0.3 ? angOf(c.mx, c.mz) : null; let to: Actor | null = null, bs = 1e9; for (const q of g.livePlayers()) { if (q === p) continue; const d = dist(q.x, q.z, p.x, p.z), da = aim === null ? 0 : Math.abs(angDiff(aim, angOf(q.x - p.x, q.z - p.z))); if (d > 11 || da > 1.1) continue; const s = d + da * 5; if (s < bs) { bs = s; to = q; } }
+    if (!to) return; const d = Math.max(1, dist(to.x, to.z, p.x, p.z)), T = 0.34 + d * 0.05; e.held = 0; p.pl!.carryEgg = false; p.face = angOf(to.x - p.x, to.z - p.z); e.fly = { x0: p.x, z0: p.z, x1: to.x + to.vx * T * 0.7, z1: to.z + to.vz * T * 0.7, t: 0, T, to: to.id, by: p.id }; e.x = p.x; e.z = p.z; e.y = 1; g.setAct(p, "throw", 0.24); g.ev("eggtoss", p.x, p.z, { id: p.id, q: to.id });
+  }
+  private flyEgg(dt: number) {
+    const g = this.g, e = this.egg!, f = e.fly!; f.t += dt; const k = Math.min(1, f.t / f.T), to = g.get(f.to); if (to?.pl && to.act !== "down") { const s = 5 * dt; f.x1 += clamp(to.x - f.x1, -s, s); f.z1 += clamp(to.z - f.z1, -s, s); } e.x = f.x0 + (f.x1 - f.x0) * k; e.z = f.z0 + (f.z1 - f.z0) * k; e.y = 1 + 4 * (0.5 + f.T * 1.1) * k * (1 - k); if (k < 1) return; e.fly = undefined;
+    const by = g.get(f.by), c = g.livePlayers().find((q) => q.id !== f.by && dist(q.x, q.z, e.x, e.z) < (q.id === f.to ? 1.9 : 1.2) && q.act !== "held" && q.frozen <= 0); if (c) { g.setAct(c, "idle"); this.lift(c); c.inv = Math.max(c.inv, 0.35); g.flags.passes = (g.flags.passes ?? 0) + 1; g.ev("eggcatch", c.x, c.z, { id: c.id }); heal(g, c, 6); return; }
+    if (g.heat.hole(e.x, e.z)) { const q = g.solid(e.x, e.z); e.x = q.x; e.z = q.z; } e.y = 0.4; g.ev("eggdrop", e.x, e.z); if (by) g.bark(by, "Yours!", 1.6);
+  }
   dropEgg(p: Actor) { p.pl!.carryEgg = false; if (this.egg && this.egg.held === p.id) { this.egg.held = 0; this.egg.x = p.x + Math.sin(p.face) * 0.7; this.egg.z = p.z + Math.cos(p.face) * 0.7; const w = this.g.heat.hole(this.egg.x, this.egg.z); if (w) { this.egg.x = p.pl!.safeX; this.egg.z = p.pl!.safeZ; } this.g.ev("eggdrop", p.x, p.z); } }
   private huntT = 4;
   /** The moment she understands. */

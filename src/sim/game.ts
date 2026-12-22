@@ -5,7 +5,7 @@ import { Actor, Cmd, Ev, Flags, Item, Proj, Squad, Team, Zone, noCmd } from "./t
 import { GameMap } from "./map";
 import { Heat } from "./heat";
 import { EAtk, FITS, HEROES, KINDS, Kind } from "./data";
-import { stepPlayer, makePlayer, playerHurt, recalc, mod } from "./player";
+import { stepPlayer, makePlayer, playerHurt, recalc, mod, heal } from "./player";
 import { stepAI, stepSquads, onHurtAI } from "./ai";
 import { Story } from "./story";
 import type { Bout } from "./night";
@@ -172,6 +172,7 @@ export class Game {
       if (p.rest) { if (p.kind === "coal" && !this.client) { if (Math.floor(p.t * 5) !== Math.floor((p.t - dt) * 5)) this.heat.add(p.x, p.z, 1.2, 0.09); if (p.t > 0.7) for (const q of this.players) if (q.act !== "down" && q.pl!.coals < q.pl!.maxCoals && dist(q.x, q.z, p.x, p.z) < 0.9 && q.speed > 1) { q.pl!.coals++; this.ev("pickcoal", p.x, p.z, { id: q.id }); this.projs.splice(i, 1); break; } } if (p.kind === "keg" && !this.client && this.heat.at(p.x, p.z) > 0.6 && p.life - p.t > 0.25) p.life = p.t + 0.2; continue; }
       if (p.kind === "quill" || p.kind === "bolt" || p.kind === "rivet" || p.kind === "shot" || p.kind === "spark" || p.kind === "bigshot") { p.vy = 0; } else p.vy -= 22 * dt;
       const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; const ground = this.map.height(p.x, p.z), straight = p.vy === 0; if (this.client) continue;
+      if (p.to) { const q = this.get(p.to); if (q?.pl && q.act !== "down") { const s = 5 * dt; p.x += clamp(q.x - p.x, -s, s) * sat(p.t * 4); p.z += clamp(q.z - p.z, -s, s) * sat(p.t * 4); if (p.vy < 0 && p.y < ground + 1.7 && dist(q.x, q.z, p.x, p.z) < 1.25) { const by2 = this.get(p.owner); if (q.pl.coals < q.pl.maxCoals) q.pl.coals++; else heal(this, q, 10); if (by2 && mod(by2, "goodarm")) { heal(this, q, 25); q.pl.buffs.quick = Math.max(q.pl.buffs.quick ?? 0, 5); q.pl.dashes = q.pl.maxDash; } this.flags.tossed = (this.flags.tossed ?? 0) + 1; this.ev("coalcatch", q.x, q.z, { id: q.id }); this.projs.splice(i, 1); continue; } } }
       // Walls and tall things.
       let stop = this.map.blockedAt(p.x, p.z) && this.map.height(p.x, p.z) > this.map.height(ox, oz) + 0.8; if (!stop && p.y < 2.4) for (const q of this.map.near(p.x, p.z)) if (!q.low && this.map.inside(q, p.x, p.z)) { stop = true; if (q.t === "pine" || q.t === "birch" || q.t === "deadtree") this.shake(q.x, q.z); break; }
       if (stop) { if (straight) { this.ev("ping", p.x, p.z, { s: p.kind }); this.projs.splice(i, 1); } else { p.x = ox; p.z = oz; p.vx *= -0.3; p.vz *= -0.3; } continue; }

@@ -49,7 +49,7 @@ export const WORKINGS: Record<string, Working> = {
 };
 
 /* ---------------- tempers: one of three at each relit hearth ---------------- */
-export interface Temper { id: string; name: string; desc: string; tag: string; max?: number }
+export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean }
 export const TEMPERS: Temper[] = [
   { id: "hotiron", name: "Hot iron", desc: "Every third blow in a chain sets the target burning.", tag: "fire" },
   { id: "shatterglass", name: "Shatterglass", desc: "Things you shatter burst into shards that crack their neighbours.", tag: "frost" },
@@ -69,6 +69,11 @@ export const TEMPERS: Temper[] = [
   { id: "oldtrade", name: "The old trade", desc: "Workings cost one coal less, never below one.", tag: "pot" },
   { id: "ironwill", name: "Iron will", desc: "Nothing interrupts your heavy blows.", tag: "force" },
   { id: "kindled", name: "Kindled", desc: "At full warmth your blows reach further and burn.", tag: "fire" },
+  { id: "warmhands", name: "Warm hands", desc: "Sharing a coal with a friend puts one back in both your pots, and strengthens both your arms.", tag: "pair", pair: true },
+  { id: "relay", name: "Relay", desc: "Hit what a friend has just hit, and hit it two fifths harder.", tag: "pair", pair: true },
+  { id: "shoulder", name: "Shoulder to shoulder", desc: "Within three steps of each other, you both take a fifth less harm.", tag: "pair", pair: true },
+  { id: "nottoday", name: "Not today", desc: "When a friend falls, everything round them is thrown back, and for nine seconds you hit half as hard again.", tag: "pair", pair: true },
+  { id: "goodarm", name: "A good arm", desc: "A coal you throw to a friend warms them too, and leaves them quicker on their feet.", tag: "pair", pair: true },
 ];
 
 /* ---------------- fittings: found, bought or made; change how a tool behaves ---------------- */

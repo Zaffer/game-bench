@@ -22,13 +22,13 @@ export interface PlayerData {
   tool: string; tools: Record<string, number>; coat: string; coats: string[]; w: [string, string]; workings: string[]; tempers: string[]; fits: string[]; fitBag: string[]; mods: Record<string, number>; cd: [number, number];
   aimX: number; aimZ: number; tgt: number; use: Usable | null; downT: number; teeter: number; fx: number; fz: number; hugT: number; hugWith: number; grabbed: number; mash: number; safeX: number; safeZ: number; cold: number; ease: number; busy: boolean; revives: number; buffs: Record<string, number>; last: string; combatT: number; kills: number; downs: number; carryEgg: boolean; humT?: number; fish?: Line; leanT: number; pick?: string[]; stokeT: number; away?: boolean; remote?: string; lag?: number;
 }
-export interface Usable { id: string; kind: string; label: string; x: number; z: number; y: number; hold?: number }
+export interface Usable { id: string; /** Named for a different button than the usual one. */ key?: string; kind: string; label: string; x: number; z: number; y: number; hold?: number }
 export interface Brain {
   role: string; roleT: number; goal: { x: number; z: number }; cd: number; think: number; tx: number; tz: number; seen: number; mem: Record<string, number>; home: { x: number; z: number }; feint: number; token: number; path?: { x: number; z: number }[]; pathT: number; stuck: number; aware: number; mood: string; target: number;
 }
 export interface Squad { id: string; kind: string; members: Actor[]; state: "calm" | "alert" | "fight" | "search" | "flee" | "yield"; t: number; last: { x: number; z: number; t: number }; target: number; morale: number; leader: number; home: { x: number; z: number; r: number }; leash: number; tokT: number; bark: number; start: number; when?: string; night?: boolean; spawn?: unknown; cleared?: boolean }
 export interface BossData { id: string; phase: number; t: number; next: string; seq: number; active: boolean; data: Record<string, number>; arena: { x: number; z: number; r: number }; nodes?: { x: number; z: number; r: number; hot: number }[] }
-export interface Proj { id: number; kind: string; x: number; z: number; y: number; vx: number; vz: number; vy: number; team: Team; owner: number; t: number; life: number; dmg: number; r: number; rest?: boolean; pierce?: number; hits: number[]; heat: number; data?: number }
+export interface Proj { id: number; kind: string; x: number; z: number; y: number; vx: number; vz: number; vy: number; team: Team; owner: number; t: number; life: number; dmg: number; r: number; rest?: boolean; pierce?: number; hits: number[]; heat: number; data?: number; /** Thrown to somebody, not at them. */ to?: number }
 export interface Zone { id: number; kind: string; x: number; z: number; r: number; t: number; dur: number; owner: number; team: Team; data?: number }
 export interface Item { id: number; kind: string; x: number; z: number; y: number; vy: number; vx: number; vz: number; t: number; n: number; sub?: string; owner?: number }
 /** Things that happened this step, for sound, particles, camera and remote players. */
