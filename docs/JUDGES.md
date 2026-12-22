@@ -46,9 +46,9 @@ Solo
 - [x] K7 arm wrestle is mashing: rhythm, handicap from their winter, arms should tilt
 - [x] K8 fast reader skips the slow one; ferry takes both without asking
 - [x] K9 lost fights replay intros; Dagny back to full; duel does not say who fights
-- [ ] K10 banter repeats; should react to revives, lost wrestles, fish
+- [x] K10 banter repeats; should react to revives, lost wrestles, fish
 - [x] K11 leaving needs a question; pad 2 drives P1 after leaving; rejoin page says One in gold, no winter
-- [ ] K12 temper column jumps when the other finishes; card colours reversed, win page shows no prize; revive prompt in a bout; bout win only a toast
+- [x] K12 temper column jumps when the other finishes; card colours reversed, win page shows no prize; revive prompt in a bout; bout win only a toast
 - [x] K13 Long Night: arrow hidden behind toasts/HUD, one arrow for many lanes, fire bar unlabelled; "Working learned" does not say who; Tam's first blow 550 ms after intro; Warm hands too strong; P2 HUD order of RB/LB
 - [x] K14 short three-wave Long Night in the first half hour
 - [ ] K15 the evening's account: a shared page of what the two of you did
@@ -59,16 +59,16 @@ Solo
 - [x] L3 Abbot: 140 s for 20 %, bell ends him in 17 s; wipe resets. Less health, bell under pressure, a checkpoint per phase
 - [x] L4 summer: no snow by day, clear light, roads safe; danger only in the Hollow and Long Night
 - [x] L5 Long Night: fire's health always shown, alarm, every lane marked
-- [ ] L6 ordinary fights too easy, then a jump at Dagny's gang; mixed packs; cap bout pay
-- [ ] L7 rewards run dry: shop restock, rank carries across tools, rule-changing tempers, no repeats, Pip's gift unique
-- [ ] L8 lessons late: heal and a working in the pass; heat at the first frozen enemy
+- [x] L6 ordinary fights too easy, then a jump at Dagny's gang; mixed packs; cap bout pay
+- [x] L7 rewards run dry: shop restock, rank carries across tools, rule-changing tempers, no repeats, Pip's gift unique
+- [x] L8 lessons late: heal and a working in the pass; heat at the first frozen enemy
 - [x] L9 temper page: wait for calm, hold to choose
 - [x] L10 ending shot: mother cropped, hero on the egg; "a long back rises" with nothing rising
 - [x] M1 fast travel gone after the ending (home) at great and boathouse hearths
 - [x] M2 bell prompt ignores cooldown
 - [x] M3 Hollow keeper alpha closes the woods ("Old Hunger is dead")
 - [x] M4 snow falls in the Hollow
-- [ ] M5 "Shattergla/ss" breaks; fittings list overflows its descriptions
-- [ ] M6 act in the bout countdown; dog joins; Mags barks squad lines; shield shouts bomber line
+- [x] M5 "Shattergla/ss" breaks; fittings list overflows its descriptions
+- [x] M6 act in the bout countdown; dog joins; Mags barks squad lines; shield shouts bomber line
 - [x] M7 Dagny repeats her intro after a loss
-- [ ] M8 snuffer on a ledge near 54,86 cannot be reached
+- [x] M8 snuffer on a ledge near 54,86 cannot be reached

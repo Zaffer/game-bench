@@ -11,6 +11,8 @@ const rib = (k: Kit, col: number, n: number, r: number, h: number) => { for (let
 const T: Record<string, B[]> = {
   coal: [sn((k) => { k.set({ glow: 0.98 }); k.ball(0.15, HOT, { y: 0.1, seg: 6, rough: 0.4, under: EMBER }); })],
   ember: [sn((k) => { k.set({ glow: 0.98 }); k.ball(0.085, HOT, { y: 0.08, seg: 5, rough: 0.4, under: EMBER }); })],
+  recoal: [sn((k) => { k.set({ glow: 0.98 }); k.ball(0.17, HOT, { y: 0, seg: 6, rough: 0.4, under: EMBER }); })],
+  lid: [sn((k) => { k.cyl(0.4, 0.4, 0.07, IRONL, { y: 0, seg: 12 }); k.cyl(0.3, 0.34, 0.08, IRON, { y: 0.05, seg: 12 }); k.box(0.16, 0.1, 0.07, BRASS, { y: 0.12 }); k.g(0.38, 0.02, 0, 0, 0, 0, () => k.box(0.12, 0.06, 0.12, WOODD)); })],
   slag: [sn((k) => { k.set({ glow: 0.98 }); k.ball(0.24, 0xffd27a, { y: 0.1, seg: 7, rough: 0.35, under: 0xff5a1c }); })],
   shot: [sn((k) => { k.set({ glow: 0.95 }); k.box(0.07, 0.07, 0.5, 0xffd98a, { y: -0.03 }); })], spark: [sn((k) => { k.set({ glow: 0.98 }); k.box(0.09, 0.09, 0.34, HOT, { y: -0.04 }); })],
   bigshot: [sn((k) => { k.set({ glow: 0.98 }); k.box(0.17, 0.17, 0.9, 0xfff0c0, { y: -0.08 }); })], rivet: [sn((k) => { k.set({ glow: 0.75 }); k.box(0.09, 0.09, 0.4, 0xff9a4a, { y: -0.04 }); })],

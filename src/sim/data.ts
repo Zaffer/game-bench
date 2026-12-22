@@ -49,7 +49,7 @@ export const WORKINGS: Record<string, Working> = {
 };
 
 /* ---------------- tempers: one of three at each relit hearth ---------------- */
-export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean }
+export interface Temper { id: string; name: string; desc: string; tag: string; max?: number; /** Only offered when there is somebody to share it with. */ pair?: boolean; /** Changes what a button does, rather than how much. One of these is always on offer while any are left. */ verb?: boolean }
 export const TEMPERS: Temper[] = [
   { id: "hotiron", name: "Hot iron", desc: "Every third blow in a chain sets the target burning.", tag: "fire" },
   { id: "shatterglass", name: "Shatterglass", desc: "Things you shatter burst into shards that crack their neighbours.", tag: "frost" },
@@ -69,7 +69,16 @@ export const TEMPERS: Temper[] = [
   { id: "oldtrade", name: "The old trade", desc: "Workings cost one coal less, never below one.", tag: "pot" },
   { id: "ironwill", name: "Iron will", desc: "Nothing interrupts your heavy blows.", tag: "force" },
   { id: "kindled", name: "Kindled", desc: "At full warmth your blows reach further and burn.", tag: "fire" },
-  { id: "warmhands", name: "Warm hands", desc: "Sharing a coal with a friend puts one back in both your pots, and strengthens both your arms.", tag: "pair", pair: true },
+  { id: "discus", name: "The lid comes off", desc: "Strike while you are guarding to throw the lid. It goes from one to the next, and comes back. Until it does, you have no lid.", tag: "lid", verb: true },
+  { id: "homing", name: "They know the way home", desc: "A thrown coal burns where it lands, then flies back to your pot through anything in between.", tag: "fire", verb: true },
+  { id: "backdraught", name: "Backdraught", desc: "Dash through a fire and you take it with you. Your next blow lets it out all at once.", tag: "fire", verb: true },
+  { id: "bareembers", name: "Bare embers", desc: "With one coal or none in the pot, your blows freeze what they touch.", tag: "frost", verb: true },
+  { id: "answer", name: "Answer back", desc: "After a clean deflect, your next heavy blow lands fully wound, at once.", tag: "force", verb: true },
+  { id: "lastcoal", name: "The last one", desc: "The last coal in your pot goes off like a powder keg.", tag: "pot", verb: true },
+  { id: "curling", name: "Curling stone", desc: "Strike a frozen thing and it slides off across the ground, and bowls over whatever it meets.", tag: "frost", verb: true },
+  { id: "chorus", name: "In chorus", desc: "When you use a working, a friend within five steps does it too, and it costs them nothing.", tag: "pair", pair: true, verb: true },
+  { id: "leapfrog", name: "Leapfrog", desc: "Dash close past a friend, and both your next heavy blows land fully wound, at once.", tag: "pair", pair: true, verb: true },
+  { id: "warmhands", name: "Warm hands", desc: "Sharing a coal with a friend strengthens both your arms for twelve seconds.", tag: "pair", pair: true },
   { id: "relay", name: "Relay", desc: "Hit what a friend has just hit, and hit it two fifths harder.", tag: "pair", pair: true },
   { id: "shoulder", name: "Shoulder to shoulder", desc: "Within three steps of each other, you both take a fifth less harm.", tag: "pair", pair: true },
   { id: "nottoday", name: "Not today", desc: "When a friend falls, everything round them is thrown back, and for nine seconds you hit half as hard again.", tag: "pair", pair: true },
@@ -89,6 +98,10 @@ export const FITS: Record<string, Fit> = {
   marrow: { id: "marrow", name: "Hollow haft", desc: "Strikes come a tenth quicker.", price: 7 },
   tar: { id: "tar", name: "Pitch-pot", desc: "Fires you start last twice as long.", price: 5 },
   mirror: { id: "mirror", name: "Ice mirror", desc: "Deflected missiles come back threefold.", price: 5 },
+  flue: { id: "flue", name: "Flue pipe", desc: "A fully wound heavy blow sends a line of fire out along the ground.", price: 7 },
+  sinker: { id: "sinker", name: "Net sinker", desc: "A blow struck out of a dash pins what it hits to the spot.", price: 5 },
+  boilover: { id: "boilover", name: "Loose lid", desc: "When your pot is full and your blows wake another coal, it boils over on everything near.", price: 7 },
+  marble: { id: "marble", name: "Pip's marble", desc: "There is a fire in it. Once in every minute and a half, the blow that would put you down does not.", price: 9, own: true },
   boots: { id: "boots", name: "A pair of dead man's boots", desc: "Your feet keep hold of the ice, and the ice stops noticing them.", price: 7, own: true },
   cork: { id: "cork", name: "Tam's float", desc: "Open water gives you straight back, and takes nothing.", price: 7, own: true },
 };

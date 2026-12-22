@@ -21,7 +21,7 @@ export class Game {
   useMap(map: GameMap, heat?: Heat) { this.map = map; this.mapId = map.id; this.heat = heat ?? new Heat(map); this.projs = []; this.zones = []; this.items = []; this.squads = []; this.actors = this.players.slice(); this.byId = new Map(this.actors.map((a) => [a.id, a])); }
 
   /* ---- bookkeeping ---- */
-  ev(k: string, x: number, z: number, o: Partial<Ev> = {}) { this.events.push({ k, x, z, ...o }); }
+  ev(k: string, x: number, z: number, o: Partial<Ev> = {}) { const e = { k, x, z, ...o }; this.events.push(e); if (!this.client) this.story?.company?.heard(e); }
   get night() { return this.clock >= 19.5 || this.clock < 5.5; }
   /** Challenge follows how much of the vale has been warmed, not a hidden level. */
   get tier() { return this.map.hearths.reduce((n, h) => n + (h.lit && !h.great ? 1 : 0), 0) + this.levelBias; }
@@ -67,7 +67,7 @@ export class Game {
     if (a.stop > 0) { a.stop -= dt; return; } a.inv = Math.max(0, a.inv - dt); a.t += dt;
     if (a.dead) { this.drift(a, dt); if (a.t > (a.boss ? 6 : a.mv === "shatter" ? 0.02 : 2.4)) a.gone = true; return; }
     this.status(a, dt); if (a.dead) return;
-    if (a.frozen > 0) { a.frozen -= dt; a.vx = a.vz = 0; this.drift(a, dt); if (a.frozen <= 0) { a.chill = 20; this.ev("thaw", a.x, a.z); } return; }
+    if (a.frozen > 0) { a.frozen -= dt; a.vx = a.vz = 0; this.curl(a, dt); this.drift(a, dt); if (a.frozen <= 0) { a.chill = 20; this.ev("thaw", a.x, a.z); } return; }
     if (a.crack > 0) { a.crack -= dt; a.vx = a.vz = 0; this.drift(a, dt); if (a.crack <= 0) { a.poise = a.pmax; if (a.act === "crack") this.setAct(a, "idle"); } return; }
     if (a.pdelay > 0) a.pdelay -= dt; else a.poise = Math.min(a.pmax, a.poise + a.pmax * 0.25 * dt);
     if (a.act === "stagger") { if (a.t >= a.dur) this.setAct(a, "idle"); this.drift(a, dt); return; }
@@ -84,7 +84,9 @@ export class Game {
     if (a.alt <= 0.05 && this.heat.hole(a.x, a.z) && !(a.pl && a.act === "dash") && a.kind !== "heron" && a.kind !== "abbot" && a.kind !== "mother" && a.kind !== "mseg" && a.team !== Team.Folk) this.plunge(a);
   }
   /** Nearest footing that will hold, with a little room around it. */
-  solid(x: number, z: number) { const ok = (px: number, pz: number) => { if (!this.map.walkable(px, pz, 0.4)) return false; for (let i = 0; i < 6; i++) if (this.heat.hole(px + Math.sin(i * 1.047) * 0.9, pz + Math.cos(i * 1.047) * 0.9)) return false; return !this.heat.hole(px, pz); }; for (let r = 0; r < 14; r += 0.8) for (let i = 0; i < 10; i++) { const a = i * 0.628 + r, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (ok(px, pz)) return { x: px, z: pz }; } return { x, z }; }
+  /** Everywhere a person could get to on foot, so that nothing is put where nobody can reach it. */ private feet: { m: unknown; r: Uint8Array } | null = null;
+  private onFoot(x: number, z: number) { const m = this.map; if (m.id !== "vale") return true; if (this.feet?.m !== m) this.feet = { m, r: m.reach(m.start.x, m.start.z) }; return !!this.feet.r[(z | 0) * m.size + (x | 0)]; }
+  solid(x: number, z: number) { const ok = (px: number, pz: number) => { if (!this.map.walkable(px, pz, 0.4) || !this.onFoot(px, pz)) return false; for (let i = 0; i < 6; i++) if (this.heat.hole(px + Math.sin(i * 1.047) * 0.9, pz + Math.cos(i * 1.047) * 0.9)) return false; return !this.heat.hole(px, pz); }; for (let r = 0; r < 14; r += 0.8) for (let i = 0; i < 10; i++) { const a = i * 0.628 + r, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (ok(px, pz)) return { x: px, z: pz }; } return { x, z }; }
   /** Through the ice. Heavy things do not come back up. */
   plunge(a: Actor) {
     this.ev("plunge", a.x, a.z, { p: a.r }); a.wet = 1; a.burn = 0;
@@ -117,6 +119,7 @@ export class Game {
     if (v.rime > 0 && h.el !== "fire") { d *= 0.4; v.rime -= poise * 0.9; if (v.rime <= 0) this.ev("rimebreak", v.x, v.z); } else if (v.rime > 0) { v.rime -= d * 4; if (v.rime <= 0) this.ev("rimebreak", v.x, v.z); }
     if (v.boss?.data.armor && h.el !== "fire") d *= 1 - v.boss.data.armor;
     const wasFrozen = v.frozen > 0, wasCrack = v.crack > 0; let shatter = false; if (wasFrozen || wasCrack) { d *= wasFrozen ? 1.5 : 1.3; if (P && mod(P, "finisher") && h.heavy) d *= 1.5; if (h.heavy && !h.soft) { shatter = true; d += v.boss ? h.dmg * 0.9 + 18 : v.max * (wasFrozen ? 0.6 : 0.3); } }
+    if (wasFrozen && !h.heavy && !h.soft && !h.proj && P && !v.boss && mod(P, "curling") && v.ai) { const M = v.ai.mem; if (!(M.slide! > this.time + 0.35)) { M.slide = this.time + 0.95; M.slideA = angOf(h.dx, h.dz); M.slideBy = P.id; v.frozen = Math.max(v.frozen, 1.2); this.ev("slide", v.x, v.z, { id: v.id, a: M.slideA }); } }
     if (h.chill) { v.chill += h.chill * (v.wet > 0.3 ? 2 : 1) * (v.boss ? 0.4 : 1); if (v.chill >= 100) this.freeze(v); } if (h.burn) { v.burn = Math.max(v.burn, h.burn); }
     v.hp -= d; if (!h.soft) { v.flash = 1; v.lastHit = 0; }
     const m = k.mass, kb = (h.kb ?? 0) / Math.sqrt(m) * (wasFrozen ? 1.5 : 1); if (kb) { v.kx += h.dx * kb; v.kz += h.dz * kb; } if (h.stop) v.stop = Math.max(v.stop, h.stop);
@@ -166,28 +169,46 @@ export class Game {
     for (const v of this.near(x, z, r)) { if (by && !o.all && !this.hostile(by, v)) continue; const d = Math.max(0.1, dist(v.x, v.z, x, z)), f = 1 - 0.45 * sat(d / r); this.hurt(v, { dmg: dmg * f, poise: dmg * 2, kb: o.kb ?? 11, dx: (v.x - x) / d, dz: (v.z - z) / d, by, el: "fire", burn: o.fire === false ? 0 : 2, heavy: true, stop: 0.08 }); }
   }
 
+  /** A lid on its way out turns for home in the end; a coal is always on its way home. True once caught. */
+  private homeward(p: Proj, dt: number): boolean {
+    const o = this.get(p.owner); if (!o?.pl || o.act === "down") return true; if (p.kind === "lid" && !p.data) { if (p.t > 0.5 + 0.35 * (4 - (p.pierce ?? 0))) { p.data = 1; p.hits.length = 0; } else return false; }
+    const dx = o.x - p.x, dz = o.z - p.z, d = hyp(dx, dz) || 0.01, v = p.kind === "lid" ? 22 : Math.min(17, 4 + p.t * 22); p.vx = (dx / d) * v; p.vz = (dz / d) * v; p.vy = 0; p.x += p.vx * dt; p.z += p.vz * dt; p.y = damp(p.y, 0.9, 12, dt); if (p.kind === "recoal") this.heat.add(p.x, p.z, 0.8, 0.12);
+    for (const v2 of this.near(p.x, p.z, p.r + 0.3, (q) => this.hostile(o, q))) if (!p.hits.includes(v2.id)) { p.hits.push(v2.id); this.hurt(v2, { dmg: p.dmg, poise: p.kind === "lid" ? 26 : 12, kb: 4, dx: dx / d, dz: dz / d, by: o, el: p.kind === "lid" ? "blunt" : "fire", burn: p.kind === "lid" ? 0 : 2.4, stop: 0.03 }); this.ev("hit", v2.x, v2.z, { p: 1, a: angOf(dx, dz), id: v2.id, s: p.kind === "lid" ? "flesh" : "fire", q: o.id }); }
+    if (d > 0.7) return false; if (p.kind === "lid") { o.pl.buffs.lidout = 0; this.ev("lidback", o.x, o.z, { id: o.id }); } else { if (o.pl.coals < o.pl.maxCoals) o.pl.coals++; else o.hp = Math.min(o.max, o.hp + 6); this.ev("pickcoal", o.x, o.z, { id: o.id }); } return true;
+  }
+  /** The lid leaves one head for the next. */
+  private skip(p: Proj, v: Actor) {
+    this.ev("clang", v.x, v.z, { a: angOf(p.vx, p.vz) }); const o = this.get(p.owner); p.pierce = (p.pierce ?? 0) - 1; let n: Actor | null = null, bd = 6.5; if (o && p.pierce > 0) for (const q of this.near(v.x, v.z, 6.5, (a) => this.hostile(o, a))) { const d = dist(q.x, q.z, v.x, v.z); if (!p.hits.includes(q.id) && d < bd && this.map.ray(v.x, v.z, q.x, q.z) > 0.98) { bd = d; n = q; } }
+    if (!n) { p.data = 1; p.hits.length = 0; p.hits.push(v.id); return; } const s = 21, d = dist(n.x, n.z, p.x, p.z) || 1; p.vx = ((n.x - p.x) / d) * s; p.vz = ((n.z - p.z) / d) * s;
+  }
+  /** Something frozen, sent sliding: it goes where it was hit and takes the legs from under the rest. */
+  private curl(a: Actor, dt: number) {
+    const M = a.ai?.mem; if (!M?.slide) return; if (M.slide <= this.time) { M.slide = 0; return; } const s = 15 * sat((M.slide - this.time) * 2.2); a.kx = Math.sin(M.slideA!) * s; a.kz = Math.cos(M.slideA!) * s; const by = this.get(M.slideBy!) ?? null; if (!by) return; void dt;
+    for (const v of this.near(a.x, a.z, a.r + 0.35, (q) => q !== a && this.hostile(by, q))) { const k = "s" + v.id; if ((M[k] ?? -9) > this.time - 1.2) continue; M[k] = this.time; const dx = Math.sin(M.slideA!), dz = Math.cos(M.slideA!); this.hurt(v, { dmg: 16, poise: 70, kb: 11, dx, dz, by, el: "frost", chill: 30, stop: 0.05 }); this.ev("hit", v.x, v.z, { p: 2, a: M.slideA!, id: v.id, s: "ice", q: by.id }); }
+  }
   private stepProjs(dt: number) {
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const p = this.projs[i]!; p.t += dt; if (p.t > p.life) { if (p.kind === "keg") this.explode(p.x, p.z, 2.6, p.dmg, this.get(p.owner) ?? null, { all: true }); this.projs.splice(i, 1); continue; }
-      if (p.rest) { if (p.kind === "coal" && !this.client) { if (Math.floor(p.t * 5) !== Math.floor((p.t - dt) * 5)) this.heat.add(p.x, p.z, 1.2, 0.09); if (p.t > 0.7) for (const q of this.players) if (q.act !== "down" && q.pl!.coals < q.pl!.maxCoals && dist(q.x, q.z, p.x, p.z) < 0.9 && q.speed > 1) { q.pl!.coals++; this.ev("pickcoal", p.x, p.z, { id: q.id }); this.projs.splice(i, 1); break; } } if (p.kind === "keg" && !this.client && this.heat.at(p.x, p.z) > 0.6 && p.life - p.t > 0.25) p.life = p.t + 0.2; continue; }
-      if (p.kind === "quill" || p.kind === "bolt" || p.kind === "rivet" || p.kind === "shot" || p.kind === "spark" || p.kind === "bigshot") { p.vy = 0; } else p.vy -= 22 * dt;
+      if ((p.kind === "lid" || p.kind === "recoal") && !this.client) { if (this.homeward(p, dt)) { this.projs.splice(i, 1); continue; } if (p.data) continue; }
+      if (p.rest) { if (p.kind === "coal" && !this.client) { const by0 = this.get(p.owner); if (p.t > 0.9 && by0?.pl && mod(by0, "homing") && by0.act !== "down" && dist(by0.x, by0.z, p.x, p.z) < 16) { this.projs[i] = { ...p, id: this.nextId++, kind: "recoal", rest: false, y: 0.85, vx: 0, vz: 0, vy: 0, t: 0, life: 3, dmg: 12, r: 0.3, hits: [], pierce: 99, data: 1 }; this.ev("recoal", p.x, p.z); continue; } if (Math.floor(p.t * 5) !== Math.floor((p.t - dt) * 5)) this.heat.add(p.x, p.z, 1.2, 0.09); if (p.t > 0.7) for (const q of this.players) if (q.act !== "down" && q.pl!.coals < q.pl!.maxCoals && dist(q.x, q.z, p.x, p.z) < 0.9 && q.speed > 1) { q.pl!.coals++; this.ev("pickcoal", p.x, p.z, { id: q.id }); this.projs.splice(i, 1); break; } } if (p.kind === "keg" && !this.client && this.heat.at(p.x, p.z) > 0.6 && p.life - p.t > 0.25) p.life = p.t + 0.2; continue; }
+      if (p.kind === "quill" || p.kind === "bolt" || p.kind === "rivet" || p.kind === "shot" || p.kind === "spark" || p.kind === "bigshot" || p.kind === "lid" || p.kind === "recoal") { p.vy = 0; } else p.vy -= 22 * dt;
       const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; const ground = this.map.height(p.x, p.z), straight = p.vy === 0; if (this.client) continue;
       if (p.to) { const q = this.get(p.to); if (q?.pl && q.act !== "down") { const s = 5 * dt; p.x += clamp(q.x - p.x, -s, s) * sat(p.t * 4); p.z += clamp(q.z - p.z, -s, s) * sat(p.t * 4); if (p.vy < 0 && p.y < ground + 1.7 && dist(q.x, q.z, p.x, p.z) < 1.25) { const by2 = this.get(p.owner); if (q.pl.coals < q.pl.maxCoals) q.pl.coals++; else heal(this, q, 10); if (by2 && mod(by2, "goodarm")) { heal(this, q, 25); q.pl.buffs.quick = Math.max(q.pl.buffs.quick ?? 0, 5); q.pl.dashes = q.pl.maxDash; } this.flags.tossed = (this.flags.tossed ?? 0) + 1; this.ev("coalcatch", q.x, q.z, { id: q.id }); this.projs.splice(i, 1); continue; } } }
       // Walls and tall things.
       let stop = this.map.blockedAt(p.x, p.z) && this.map.height(p.x, p.z) > this.map.height(ox, oz) + 0.8; if (!stop && p.y < 2.4) for (const q of this.map.near(p.x, p.z)) if (!q.low && this.map.inside(q, p.x, p.z)) { stop = true; if (q.t === "pine" || q.t === "birch" || q.t === "deadtree") this.shake(q.x, q.z); break; }
-      if (stop) { if (straight) { this.ev("ping", p.x, p.z, { s: p.kind }); this.projs.splice(i, 1); } else { p.x = ox; p.z = oz; p.vx *= -0.3; p.vz *= -0.3; } continue; }
+      if (stop && p.kind === "lid") { this.ev("ping", p.x, p.z, { s: "lid" }); p.x = ox; p.z = oz; p.data = 1; p.hits.length = 0; continue; } if (stop) { if (straight) { this.ev("ping", p.x, p.z, { s: p.kind }); this.projs.splice(i, 1); } else { p.x = ox; p.z = oz; p.vx *= -0.3; p.vz *= -0.3; } continue; }
       // Bodies.
       const by = this.get(p.owner) ?? null; let gone = false;
       if (p.y < 1.9) for (const v of this.near(p.x, p.z, p.r + 0.25)) {
         if (p.hits.includes(v.id) || v.id === p.owner || v.team === p.team && !(this.duel?.on && v.pl && by?.pl)) continue; if (by ? !this.hostile(by, v) : v.team === p.team) continue; if (p.kind === "keg" || p.kind === "slag") { if (!straight && p.vy < 0) { p.t = p.life + 1; } continue; } if (p.dmg <= 0) continue;
         const sp = hyp(p.vx, p.vz) || 1, dx = p.vx / sp, dz = p.vz / sp, was = p.team; p.hits.push(v.id);
         const r = this.hurt(v, { dmg: p.dmg, poise: p.kind === "bigshot" ? 90 : p.kind === "coal" ? 16 : p.dmg, kb: p.kind === "bigshot" ? 13 : p.kind === "coal" ? 3 : 2.5, dx, dz, by, el: p.heat ? "fire" : "iron", burn: p.kind === "coal" || p.kind === "ember" ? 2.6 : p.heat ? 1 : 0, proj: p, stop: 0.03, heavy: p.kind === "bigshot", chill: p.kind === "brine" ? 30 : 0 });
-        if (p.team !== was) { p.hits.length = 0; break; } if (r === -1) { p.hits.pop(); continue; } if (p.kind === "coal") { p.vx *= -0.18; p.vz *= -0.18; p.vy = 2.5; } else if ((p.pierce ?? 0) > 0) p.pierce!--; else { gone = true; } break;
+        if (p.team !== was) { p.hits.length = 0; break; } if (r === -1) { p.hits.pop(); continue; } if (p.kind === "coal") { p.vx *= -0.18; p.vz *= -0.18; p.vy = 2.5; } else if (p.kind === "lid") this.skip(p, v); else if ((p.pierce ?? 0) > 0) p.pierce!--; else { gone = true; } break;
       }
       if (gone) { this.projs.splice(i, 1); continue; }
       if (straight) continue; if (p.y > 0.12) continue; p.y = 0.12; void ground;
       switch (p.kind) {
-        case "coal": case "ember": { const hole = this.heat.hole(p.x, p.z); if (hole) { this.ev("hiss", p.x, p.z); this.zone("steam", p.x, p.z, 1.6, 2, by); this.projs.splice(i, 1); break; } const tar = by && mod(by, "tar") ? 2 : 1; if (!p.data) { this.heat.add(p.x, p.z, 1.5, 0.75); this.heat.ignite(p.x, p.z, p.kind === "ember" ? 0.3 : 0.75, 0.3 * tar); if (p.kind === "coal") { this.ev("coalhit", p.x, p.z); if (this.map.isWater(p.x, p.z)) this.heat.breakIce(p.x, p.z, 1.5, 0.28); this.story.onCoal(p.x, p.z, by); } p.data = 1; } if (p.kind === "ember") { this.projs.splice(i, 1); break; } if (Math.abs(p.vy) > 3.2) { p.vy *= -0.3; p.vx *= 0.35; p.vz *= 0.35; } else { p.rest = true; p.vx = p.vz = p.vy = 0; p.t = 0; p.life = 7.5; } break; }
+        case "coal": case "ember": { const hole = this.heat.hole(p.x, p.z); if (hole) { this.ev("hiss", p.x, p.z); this.zone("steam", p.x, p.z, 1.6, 2, by); this.projs.splice(i, 1); break; } const tar = by && mod(by, "tar") ? 2 : 1; if (!p.data && p.last) { this.explode(p.x, p.z, 2.8, 46, by, { fire: true, kb: 12 }); this.heat.ignite(p.x, p.z, 1.6, 0.4 * tar); this.projs.splice(i, 1); break; } if (!p.data) { this.heat.add(p.x, p.z, 1.5, 0.75); this.heat.ignite(p.x, p.z, p.kind === "ember" ? 0.3 : 0.75, 0.3 * tar); if (p.kind === "coal") { this.ev("coalhit", p.x, p.z); if (this.map.isWater(p.x, p.z)) this.heat.breakIce(p.x, p.z, 1.5, 0.28); this.story.onCoal(p.x, p.z, by); } p.data = 1; } if (p.kind === "ember") { this.projs.splice(i, 1); break; } if (Math.abs(p.vy) > 3.2) { p.vy *= -0.3; p.vx *= 0.35; p.vz *= 0.35; } else { p.rest = true; p.vx = p.vz = p.vy = 0; p.t = 0; p.life = 7.5; } break; }
         case "keg": p.rest = true; p.vx = p.vz = p.vy = 0; p.life = p.t + 0.75; this.ev("kegland", p.x, p.z); break;
         case "slag": this.explode(p.x, p.z, 2.3, p.dmg, by, { kb: 6 }); this.heat.ignite(p.x, p.z, 1.9, 0.9 * (by && mod(by, "tar") ? 2 : 1)); this.projs.splice(i, 1); break;
         case "brine": this.ev("splash", p.x, p.z); this.zone("frost", p.x, p.z, 1.3, 3, by); this.projs.splice(i, 1); break;
