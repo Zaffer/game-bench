@@ -122,6 +122,7 @@ export function stepAI(g: Game, a: Actor, dt: number) {
   if (a.kind === "dog") { g.story.stepDog(a, dt); return; }
   if (a.kind === "hare" || a.kind === "deer") { prey(g, a, dt); return; }
   if (a.panic > 0 && k.fear) { const f = nearFire(g, a) ?? g.nearestPlayer(a.x, a.z); if (f) { const d = dist(a.x, a.z, f.x, f.z) || 1; steer(g, a, a.x + ((a.x - f.x) / d) * 6, a.z + ((a.z - f.z) / d) * 6, k.speed * 1.05, dt); return; } }
+  if (g.story.siege && g.story.night.march(a, dt)) return;
   const q = a.squad; if (!q) { wander(g, a, dt, 0.4); return; } const t = g.get(q.target) ?? null; if (q.state === "fight") b.target = pick(g, a, t)?.id ?? 0; const me = g.get(b.target) ?? t;
   if (q.state === "flee") { const p = g.nearestPlayer(a.x, a.z); if (p) { const d = dist(a.x, a.z, p.x, p.z) || 1; steer(g, a, a.x + ((a.x - p.x) / d) * 7, a.z + ((a.z - p.z) / d) * 7, k.speed, dt); } else halt(a, dt); return; }
   if (a.kind === "hollow" || a.kind === "picker" || a.kind === "warden") if (warmth(g, a, dt)) return;

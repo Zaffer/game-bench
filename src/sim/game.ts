@@ -6,13 +6,14 @@ import { EAtk, FITS, HEROES, KINDS, Kind } from "./data";
 import { stepPlayer, makePlayer, playerHurt, recalc, mod } from "./player";
 import { stepAI, stepSquads, onHurtAI } from "./ai";
 import { Story } from "./story";
+import type { Bout } from "./night";
 
 export interface Hurt { dmg: number; poise?: number; kb?: number; dx: number; dz: number; by?: Actor | null; el?: "iron" | "fire" | "frost" | "blunt" | "steam"; stop?: number; unblock?: boolean; heavy?: boolean; chill?: number; burn?: number; proj?: Proj; mv?: string; back?: boolean; soft?: boolean }
 
 /** The whole simulation. Knows nothing about screens, sound or devices, so bots can run it flat out. */
 export class Game {
   map!: GameMap; heat!: Heat; rng: Rng; actors: Actor[] = []; projs: Proj[] = []; zones: Zone[] = []; items: Item[] = []; squads: Squad[] = []; events: Ev[] = [];
-  players: Actor[] = []; time = 0; clock = 15.6; dayLen = 900; nextId = 1; slow = 1; slowT = 0; paused = false; storm = 0; duel: { t: number; a: number; b: number; score: [number, number]; on: boolean } | null = null;
+  players: Actor[] = []; time = 0; clock = 15.6; dayLen = 900; nextId = 1; slow = 1; slowT = 0; paused = false; storm = 0; duel: Bout | null = null;
   flags: Flags = {}; story: Story; wipeT = 0; byId = new Map<number, Actor>(); levelBias = 0; hard = 1; noSpawn = false; client = false; me = 0; private late: { v: Actor; h: Hurt; t: number }[] = []; mapId = "vale"; private grid = new Map<number, Actor[]>();
   constructor(map: GameMap, seed = 1) { this.rng = new Rng(seed); this.useMap(map); this.story = new Story(this); }
   useMap(map: GameMap, heat?: Heat) { this.map = map; this.mapId = map.id; this.heat = heat ?? new Heat(map); this.projs = []; this.zones = []; this.items = []; this.squads = []; this.actors = this.players.slice(); this.byId = new Map(this.actors.map((a) => [a.id, a])); }
@@ -47,7 +48,7 @@ export class Game {
   /* ---- main step ---- */
   step(dt: number) {
     if (this.paused) return; if (this.slowT > 0) { this.slowT -= dt; dt *= this.slow; } this.time += dt; if (!this.flags.stopclock) this.clock = (this.clock + (dt * 24) / this.dayLen) % 24;
-    this.regrid(); this.heat.step(dt, this.players.length ? this.players : [this.map.start]);
+    this.regrid(); this.heat.step(dt, this.story.eye ? [this.story.eye] : this.players.length ? this.players : [this.map.start]);
     for (const p of this.players) if (!this.client || p.id === this.me) stepPlayer(this, p, dt); for (let i = this.late.length - 1; i >= 0; i--) { const q = this.late[i]!; if ((q.t -= dt) <= 0) { this.late.splice(i, 1); if (!q.v.gone) playerHurt(this, q.v, q.h); } }
     if (!this.client) stepSquads(this, dt);
     for (const a of this.actors) { if (a.pl) continue; if (this.client) continue; this.stepActor(a, dt); }

@@ -164,7 +164,7 @@ function working(g: Game, p: Actor, id: string) { if (g.client) return;
 
 /** Harm to a player. Returns -1 for a miss, 0 when turned aside, otherwise damage taken. */
 export function playerHurt(g: Game, p: Actor, h: Hurt): number {
-  const pl = p.pl!, by = h.by ?? null; if (p.act === "down" || pl.away || pl.busy || g.client) return -1;
+  const pl = p.pl!, by = h.by ?? null; if (p.act === "down" || pl.away || pl.busy || g.client || (g.duel && g.duel.t < 0)) return -1;
   if (p.inv > 0 && !h.soft) { if (pl.perfect > 0 && p.act === "dash") { pl.perfect = 0; g.ev("slip", p.x, p.z, { id: p.id }); heal2(p, 4); pl.stir += 0.5; if (mod(p, "secondwind")) { pl.dashes = Math.min(pl.maxDash, pl.dashes + 1); pl.buffs.quick = 2.5; } if (g.players.length === 1) { g.slow = 0.35; g.slowT = 0.16; } } return -1; }
   pl.combatT = 0; const face = h.dx || h.dz ? Math.abs(angDiff(p.face, angOf(-h.dx, -h.dz))) : 0; const guard = p.act === "guard" && face < 1.45 && !h.soft;
   if (guard) {
@@ -176,7 +176,7 @@ export function playerHurt(g: Game, p: Actor, h: Hurt): number {
     }
     if (!h.unblock) { pl.lid -= h.dmg * 1.7; pl.lidT = 1.1; p.kx += h.dx * (h.kb ?? 3) * 0.7; p.kz += h.dz * (h.kb ?? 3) * 0.7; g.ev("block", p.x + Math.sin(p.face) * 0.6, p.z + Math.cos(p.face) * 0.6, { a: p.face, id: p.id }); if (pl.lid <= 0) { pl.lid = 40; g.setAct(p, "stagger", 0.75); g.ev("guardbreak", p.x, p.z, { id: p.id }); } const d = h.dmg * 0.12 * pl.ease * g.hard; p.hp = Math.max(1, p.hp - d); return 0; }
   }
-  let d = h.dmg * pl.ease * g.hard; if (h.el === "fire" && mod(p, "coat_leather")) d *= 0.15; if (h.el === "frost" && mod(p, "coat_oilskin")) d *= 0.6; if (h.chill && !(mod(p, "coat_oilskin"))) p.chill += h.chill * (pl.ease < 1 ? 0.7 : 1); if (by?.kind === "wolf" && mod(p, "coat_wolfskin")) d *= 0.75;
+  let d = g.duel && by?.pl ? h.dmg * 0.5 : h.dmg * pl.ease * g.hard; if (h.el === "fire" && mod(p, "coat_leather")) d *= 0.15; if (h.el === "frost" && mod(p, "coat_oilskin")) d *= 0.6; if (h.chill && !(mod(p, "coat_oilskin"))) p.chill += h.chill * (pl.ease < 1 ? 0.7 : 1); if (by?.kind === "wolf" && mod(p, "coat_wolfskin")) d *= 0.75;
   p.hp -= d; p.flash = 1; p.lastHit = 0; const kb = h.kb ?? 3; p.kx += h.dx * kb; p.kz += h.dz * kb; if (h.stop) p.stop = Math.max(p.stop, h.stop); g.ev("ouch", p.x, p.z, { id: p.id, p: d, a: angOf(h.dx, h.dz), s: h.proj ? "proj:" + h.proj.kind : by ? by.kind + ":" + (h.mv ?? "") : h.el });
   if (p.hp <= 0) { goDown(g, p); return d; } p.inv = Math.max(p.inv, h.soft ? 0 : 0.36); const iw = mod(p, "ironwill") && (p.act === "charge" || (p.act === "atk" && (pl.last === "hvy" || pl.last === "chg"))); if (!h.soft && !iw && !pl.carryEgg) { const hv = d > 18 || Math.abs(kb) > 9; g.setAct(p, "stagger", hv ? 0.4 : 0.2); pl.charge = 0; pl.combo = 0; } if (pl.carryEgg && d > 14 && !h.soft) g.story.dropEgg(p); void sat; return d;
 }

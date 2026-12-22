@@ -46,7 +46,7 @@ export class App {
   newGame(heroes: string[], devs: string[], intro = true) {
     this.fade(() => { const g = this.boot(devs); this.roster = []; heroes.forEach((h, i) => { const p = g.addPlayer(h, i); p.pl!.ease = this.set.ease; this.seats.push({ dev: devs[i]!, p }); }); g.story.begin(); this.enter(); if (intro) this.ui.intro(() => { this.view.cam.snap = true; }); this.save(); });
   }
-  resume() { const s = store.get<Save>("save"); if (!s) return; this.fade(() => { const g = this.boot([]); g.story.load(s); this.roster = s.players; const a = s.players[0]!, h = g.map.hearths.find((q) => q.id === s.last) ?? g.map.hearths[0]!; const p = g.addPlayer(a.hero, 0, a.name); g.story.applyPlayer(p, a); const q = g.solid(h.x + 1.5, h.z + 2.6); p.x = q.x; p.z = q.z; this.seats.push({ dev: this.input.last.id, p }); g.story.begin(); if (g.story.dog) { g.story.dog.x = p.x - 1.5; g.story.dog.z = p.z + 0.5; } this.enter(); if (s.players.length > 1) this.ui.toast(`${s.players.slice(1).map((x) => x.name).join(" and ")} can sit back down at any time: pause, then "Someone sits down beside you".`); }); }
+  resume() { const s = store.get<Save>("save"); if (!s) return; this.fade(() => { const g = this.boot([]); g.story.load(s); this.roster = s.players; const a = s.players[0]!, h = g.map.hearths.find((q) => q.id === s.last) ?? g.map.hearths[0]!; const p = g.addPlayer(a.hero, 0, a.name); g.story.applyPlayer(p, a); const q = g.solid(h.x + 1.5, h.z + 2.6); p.x = q.x; p.z = q.z; this.seats.push({ dev: this.input.last.id, p }); g.story.begin(); if (g.story.dog) { g.story.dog.x = p.x - 1.5; g.story.dog.z = p.z + 0.5; } this.enter(); if (s.players.length > 1) this.ui.toast(`${s.players.slice(1).map((x) => x.name).join(" and ")} can sit back down at any time: pause, then "A friend sits down".`); }); }
   private enter() { this.view.setMap(); this.view.locals = this.seats.map((s) => s.p); this.ui.startHud(); this.saveT = 60; }
   fade(f: () => void) { const e = this.ui.fade; e.style.opacity = "1"; this.busyT = 0.5; setTimeout(() => { f(); this.last = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => { e.style.opacity = "0"; this.busyT = 0; })); }, 330); }
   /** Another pair of hands. They bring back whoever they were last time. */
@@ -74,7 +74,7 @@ export class App {
   private nav() {
     const kb = this.input.latched, ui = this.ui; if (kb.has("Mouse0") && ui.dlgOk()) this.eat("kb"); for (const { dev, n } of this.input.takeNav()) {
       if (ui.handle(dev, n)) { this.eat(dev); continue; } if (this.state !== "play" || this.busyT > 0) continue; const s = this.seatOf(dev);
-      if (n === "start") { if (s < 0) this.askJoin(dev); else ui.pause(dev); this.eat(dev); } else if (n === "map" && s >= 0) { ui.book(s, 0); this.eat(dev); } else if (n === "alt" && dev === "kb" && s >= 0) { ui.book(s, 1); this.eat(dev); } else if (n === "left" && dev.startsWith("pad") && s >= 0 && navigator.getGamepads()[+dev.slice(3)]?.buttons[14]?.pressed) { ui.book(s, 1); this.eat(dev); }
+      if (n === "start" || (n === "back" && dev === "kb")) { if (s < 0) this.askJoin(dev); else ui.pause(dev); this.eat(dev); } else if (n === "map" && s >= 0) { ui.book(s, 0); this.eat(dev); } else if (n === "alt" && dev === "kb" && s >= 0) { ui.book(s, 1); this.eat(dev); } else if (n === "left" && dev.startsWith("pad") && s >= 0 && navigator.getGamepads()[+dev.slice(3)]?.buttons[14]?.pressed) { ui.book(s, 1); this.eat(dev); }
     }
   }
   agentHold(i: number) { const p = this.seats[i]?.p; if (p) p.pl!.cmd = noCmd(); }

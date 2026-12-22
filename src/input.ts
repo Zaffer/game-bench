@@ -27,7 +27,7 @@ export class Input {
   dev(id: string) { return this.devs.find((d) => d.id === id); }
   label(d: Dev, a: string): string { if (d.kind === "pad") return PADN[d.style as string]![PADMAP[a] ?? 0]!; if (d.kind === "touch") return ""; return keyName(this.map[a] ?? "?"); }
   private nav(dev: string, n: Nav) { this.navQ.push({ dev, n }); }
-  private keyNav(c: string) { const m = this.map; const n: Nav | null = c === "ArrowUp" || c === m.up ? "up" : c === "ArrowDown" || c === m.down ? "down" : c === "ArrowLeft" || c === m.left ? "left" : c === "ArrowRight" || c === m.right ? "right" : c === "Enter" || c === "Space" || c === "NumpadEnter" ? "ok" : c === m.use ? "use" : c === "Escape" || c === "Backspace" ? "back" : c === "KeyQ" ? "tabl" : c === m.map ? "map" : c === m.bag ? "alt" : null; if (n) this.nav("kb", n); if (c === "Escape") this.nav("kb", "start"); }
+  private keyNav(c: string) { const m = this.map; const n: Nav | null = c === "ArrowUp" || c === m.up ? "up" : c === "ArrowDown" || c === m.down ? "down" : c === "ArrowLeft" || c === m.left ? "left" : c === "ArrowRight" || c === m.right ? "right" : c === "Enter" || c === "Space" || c === "NumpadEnter" ? "ok" : c === m.use ? "use" : c === "Escape" || c === "Backspace" ? "back" : c === "KeyQ" ? "tabl" : c === m.map ? "map" : c === m.bag ? "alt" : null; if (n) this.nav("kb", n); }
   /** Menu presses since last asked. */
   takeNav() { const q = this.navQ; this.navQ = []; return q; }
   pushNav(dev: string, n: Nav) { this.nav(dev, n); }
