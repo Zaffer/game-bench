@@ -1,4 +1,5 @@
 import { SWING, has as given } from "./gifts";
+import { parry, promote, stepTale } from "./named";
 import { onWatch } from "./relief";
 import { strayed } from "./strays";
 import { isPet, stepPet } from "./pets";
@@ -22,7 +23,7 @@ export function spawnSquad(g: Game, s: Spawn): Squad {
   const q: Squad = { id: s.squad, kind: s.kind, members: [], state: "calm", t: 0, last: { x: s.x, z: s.z, t: -99 }, target: 0, morale: 1, leader: 0, home: { x: s.x, z: s.z, r: s.r }, leash: s.leash ?? 30, tokT: 0, bark: 0, start: 0, when: s.when, night: s.night }; const kinds = s.kind.split("+"), extra = Math.max(0, g.players.length - 1);
   let more = g.mapId !== "vale" || g.players.length > 3 || /^(joss|deer|hare)/.test(s.squad) ? 0 : Math.min(3, Math.floor(Math.max(0, g.tier - 1) / 2.4));
   let n = 0; for (const part of kinds) { const [k, c] = part.split("*") as [string, string?]; const n0 = +(c ?? 1), count = n0 + (extra && KINDS[k]!.mass < 1.5 && n0 > 1 ? Math.min(3, Math.ceil(n0 * 0.45 * extra)) : 0) + (more && KINDS[k]!.mass < 1.5 && k !== "bomber" && k !== "snuffer" ? more : 0); if (KINDS[k]!.mass < 1.5 && k !== "bomber" && k !== "snuffer") more = 0; for (let i = 0; i < count; i++) { let x = s.x, z = s.z; for (let t = 0; t < 12; t++) { const a = g.rng.range(0, TAU), r = g.rng.range(0, s.r); x = s.x + Math.sin(a) * r; z = s.z + Math.cos(a) * r; if (g.map.walkable(x, z, 0.5) && !g.map.isWater(x, z)) break; } const a = g.spawn(k, x, z, { squad: q, lvl: g.tier + (s.lvl ?? 0) }); brain(a); if (g.tier + (s.lvl ?? 0) >= 2 && KINDS[k]!.cold && KINDS[k]!.mass >= 0.8 && g.rng.chance(0.12 + 0.05 * g.tier)) a.rime = 30 + 8 * g.tier; q.members.push(a); n++; if (n > 1 && (k === "hollow" || k === "picker") && g.mapId === "vale" && s.squad !== "joss" && !g.story.siege && g.rng.chance(g.story.winter.has("restless") ? 1 : 0.42)) bury(g, a, s); } }
-  q.start = n; q.leader = q.members[0]?.id ?? 0; g.squads.push(q); return q;
+  q.start = n; q.leader = q.members[0]?.id ?? 0; g.squads.push(q); promote(g, q); return q;
 }
 /** Some of them have lain down in it. You walk past a hat in the snow, and it is not a hat. */
 function bury(g: Game, a: Actor, s: { x: number; z: number; r: number }) {
@@ -84,7 +85,7 @@ export function travel(g: Game, a: Actor, gx: number, gz: number, sp: number, dt
   const b = brain(a); if (dist(a.x, a.z, gx, gz) < stopAt) { a.vx = damp(a.vx, 0, 12, dt); a.vz = damp(a.vz, 0, 12, dt); b.path = undefined; return true; } b.pathT -= dt; if (b.pathT <= 0) { b.pathT = 1.1 + (a.id % 7) * 0.1; b.path = clear(g, a.x, a.z, gx, gz, a.r) ? undefined : findPath(g, a.x, a.z, gx, gz, 2600) ?? undefined; }
   while (b.path?.length && dist(b.path[0]!.x, b.path[0]!.z, a.x, a.z) < 0.7) b.path.shift(); const w = b.path?.[0]; steer(g, a, w?.x ?? gx, w?.z ?? gz, sp, dt, brave ? { brave } : undefined); return false;
 }
-const halt = (a: Actor, dt: number) => { a.vx = damp(a.vx, 0, 12, dt); a.vz = damp(a.vz, 0, 12, dt); };
+export const halt = (a: Actor, dt: number) => { a.vx = damp(a.vx, 0, 12, dt); a.vz = damp(a.vz, 0, 12, dt); };
 const faceTo = (a: Actor, t: { x: number; z: number }, dt: number, k = 1) => { a.face = turnTo(a.face, angOf(t.x - a.x, t.z - a.z), KINDS[a.kind]!.turn * k * dt); };
 
 /* ------------------------------------------------------------------ attacking */
@@ -110,6 +111,8 @@ function launch(g: Game, a: Actor, e: EAtk, t: Actor | null) {
     case "ward": { let w: Actor | null = null; for (const m of a.squad?.members ?? []) if (m !== a && !m.dead && m.rime < 20 && dist(m.x, m.z, a.x, a.z) < 12 && (!w || m.hp > w.hp)) w = m; if (w) { w.rime = 45; w.burn = 0; g.ev("ward", w.x, w.z, { id: w.id }); } break; }
     case "rimeline": for (let i = 0; i < 7; i++) { const r = 1.8 + i * 1.65, z = g.zone("bloom", a.x + Math.sin(a.face) * r, a.z + Math.cos(a.face) * r, 1.25, 0.75 + i * 0.11, a, 0.5 + i * 0.1); void z; } break;
     case "order": { const q = a.squad; if (q) { q.morale = Math.min(1, q.morale + 0.3); for (const m of q.members) { m.ai!.cd = Math.min(m.ai!.cd, 0.3); if (m !== a) m.ai!.mem.haste = g.time + 3.5; } if (q.id !== "duel" && q.members.filter((m) => !m.dead).length > 1) g.bark(a, g.rng.pick(LINES.flank!)); } g.ev("whistle", a.x, a.z); break; }
+    case "bowl": { const q = g.shoot("bowlball", a, a.face, 11, { dmg: dm, life: 1.7, r: 0.5, pierce: 9 }); q.team = Team.Wild; q.owner = 0; q.hits = [a.id]; g.ev("throw", a.x, a.z, { id: a.id }); break; }
+    case "snowball": { const l = t ? 0.4 : 0; g.lob("snowball", a, gx + (t?.vx ?? 0) * l, gz + (t?.vz ?? 0) * l, 0.42 + d * 0.035, { dmg: dm, r: 0.3 }); g.ev("throw", a.x, a.z, { id: a.id }); break; }
     case "quill": for (let i = 0; i < (e.n ?? 5); i++) g.shoot("quill", a, a.face + (i / ((e.n ?? 5) - 1) - 0.5) * 1.5, 13, { dmg: dm, life: 1.3 }); break;
     case "clod": for (let i = 0; i < (e.n ?? 5); i++) g.shoot("clod", a, a.face + (i / ((e.n ?? 5) - 1) - 0.5) * 0.95, 12.5 + (i % 2) * 1.6, { dmg: dm, life: 1.15, r: 0.26 }); break;
     case "rimefan": for (const s of [-0.62, 0, 0.62]) for (let i = 0; i < 7; i++) { const r = 1.8 + i * 1.65; g.zone("bloom", a.x + Math.sin(a.face + s) * r, a.z + Math.cos(a.face + s) * r, 1.25, 0.75 + i * 0.11, a, 0.5 + i * 0.1); } break;
@@ -118,8 +121,8 @@ function launch(g: Game, a: Actor, e: EAtk, t: Actor | null) {
   }
 }
 /** Pick a legal attack for the current distance. */
-function choose(g: Game, a: Actor, t: Actor, names?: string[]): string | null {
-  const k = KINDS[a.kind]!, b = brain(a), d = dist(a.x, a.z, t.x, t.z) - t.r, ang = Math.abs(angDiff(a.face, angOf(t.x - a.x, t.z - a.z))); let best: string | null = null, bs = 0; for (const n of names ?? Object.keys(k.atk)) { const e = k.atk[n]!; if ((b.mem[n] ?? 0) > g.time || d > e.far * (a.boss ? 1 : a.scale) || d < (e.near ?? 0) || (ang > 0.7 && e.shape !== "circ" && e.proj !== "ward" && e.proj !== "order")) continue; const s = (e.wt ?? 1) * g.rng.range(0.5, 1); if (s > bs) { bs = s; best = n; } } return best;
+export function choose(g: Game, a: Actor, t: Actor, names?: string[]): string | null {
+  const k = KINDS[a.kind]!, b = brain(a), d = dist(a.x, a.z, t.x, t.z) - t.r, ang = Math.abs(angDiff(a.face, angOf(t.x - a.x, t.z - a.z))); let best: string | null = null, bs = 0; for (const n of names ?? Object.keys(k.atk)) { const e = k.atk[n]!; if ((e.tale && !names) || (b.mem[n] ?? 0) > g.time || d > e.far * (a.boss ? 1 : a.scale) || d < (e.near ?? 0) || (ang > 0.7 && e.shape !== "circ" && e.proj !== "ward" && e.proj !== "order")) continue; const s = (e.wt ?? 1) * g.rng.range(0.5, 1); if (s > bs) { bs = s; best = n; } } return best;
 }
 export function onHurtAI(g: Game, v: Actor, by: Actor | null, h: Hurt) {
   if (!v.ai && !v.squad) return; const b = brain(v), q = v.squad; if (q?.id === "pack") { const o = g.actors.find((m) => m.kind === "hunger" && !m.dead && !m.gone); if (o) o.boss!.data.sore = 1; } if (!by || h.soft) return; b.aware = 2; if (q && q.state !== "yield" && (q.state === "calm" || q.state === "search")) { q.state = "fight"; q.t = 0; q.target = by.id; q.last = { x: by.x, z: by.z, t: g.time }; for (const m of q.members) m.ai!.aware = Math.max(m.ai!.aware, 1.2); g.ev("alert", v.x, v.z, { id: v.id, s: v.kind }); }
@@ -152,6 +155,7 @@ export function stepAI(g: Game, a: Actor, dt: number) {
   const q = a.squad; if (!q) { wander(g, a, dt, 0.4); return; } if (q.id === "pack" && ringPack(g, a, dt)) return; const t = g.get(q.target) ?? null; if (q.state === "fight") b.target = pick(g, a, t)?.id ?? 0; const me = g.get(b.target) ?? t;
   if (q.state === "flee") { const p = g.nearestPlayer(a.x, a.z); if (p) { const d = dist(a.x, a.z, p.x, p.z) || 1; steer(g, a, a.x + ((a.x - p.x) / d) * 7, a.z + ((a.z - p.z) / d) * 7, k.speed, dt); } else halt(a, dt); return; }
   if (a.team === Team.Cold && (a.kind === "hollow" || a.kind === "picker" || a.kind === "warden")) if (warmth(g, a, dt)) return;
+  if (stepTale(g, a, me, dt)) return;
   if (q.id === "joss" && !g.story.F("joss") && a.kind === "hollow" && joss(g, a, dt)) return;
   if (a.kind === "nipper") { nipper(g, a, q, me, dt); return; }
   if (q.state === "calm") { calm(g, a, q, dt); return; } if (q.state === "search") { const i = q.members.indexOf(a), an = i * 2.1 + q.t * 0.2; steer(g, a, q.last.x + Math.sin(an) * (1.5 + i), q.last.z + Math.cos(an) * (1.5 + i), k.speed * 0.5, dt); return; }

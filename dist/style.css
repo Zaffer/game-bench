@@ -142,3 +142,9 @@ body[data-dev=touch] .sbtn .f{display:grid;place-items:center}
 .paper .f.done{color:#3b2a22;border-color:#a08c68;align-self:flex-start}.paper .f.on{background:#d9c49a;color:#3b2a22}
 .hud.four .lead{top:calc(var(--u)*34 + var(--st));background:none;padding-top:calc(var(--u)*6)}
 .picks.multi .card{width:min(calc(var(--u)*170),calc((100vw - var(--u)*30)/var(--n,2)))}.picks.multi{gap:0}.picks.multi .pick{padding:calc(var(--u)*6) calc(var(--u)*2)}
+
+/* somebody with a name */
+.named{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;animation:rise .2s steps(3)}
+.named b{display:block;font:calc(var(--u)*15)/1 J20;color:#eaf8ff}.named i{display:block;font:calc(var(--u)*11)/1.2 J15;font-style:normal;color:#a9d3e4}
+.epi{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);text-align:center;max-width:calc(var(--u)*300);width:max-content;padding:calc(var(--u)*7) calc(var(--u)*18);background:radial-gradient(ellipse 60% 70% at 50% 50%,#100d18c0,#100d1800);pointer-events:none;animation:place 7s both}
+.epi b{display:block;font:calc(var(--u)*22)/1 JQ;font-weight:400}.epi i{display:block;font-style:normal;font:calc(var(--u)*12)/1.3 J15;color:#a9d3e4}.epi p{margin:calc(var(--u)*3) 0 0;font:calc(var(--u)*13)/1.3 J15;color:#e2d6c2}

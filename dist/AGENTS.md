@@ -67,6 +67,9 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 - **Fishing.** By the mill pond east of Hob's square (and in two other places) there is a stool by a hole in the ice. `use` to sit. `look().you.fishing.float` tells you what the float is doing. When it says `under: strike now` you have under a second to `strike`. Then hold `strike` to haul in, and let go whenever it says the fish is running: at `lineStrain` 1 the line parts. Dash to get up. Fish can be cooked at any lit hearth, or taken to Bettany.
 - If a winter is too bitter, a person would open Settings and make it gentler. So can you.
 
+## People with names
+Some of the Hearthless remember who they were. A name appears over them and they fight like nobody else: a bandmaster who counts the others in, a man who is afraid of dogs, two brothers who pick each other up. The line on the left says what to do about it. Laying one to rest at a hearth or a warm place tells you how their story ended.
+
 ## Fair play
 
 The interface shows what a player can see and does what a player can do. Please do not edit saves or reach into the page's internals. Winning that way is not winning, and the story is better if you hear it.

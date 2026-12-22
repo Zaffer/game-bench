@@ -122,3 +122,21 @@ First ten minutes 9, combat 7, enemies 7.5, bosses 8.5, progression 7.5, writing
 - [x] 12 "the two of you" to one person
 - [x] bugs: pack keyboard nav to new workings; "Felled" over "Bog iron"; fits row spill; count spacing; Old trade firedog cost; food warmth lost on load; Tam's scene mid-fight; cards focus on "Get up"; Joss/Aldous keepsake; pup "last of the meat"; forty-one before and after Tam; marble text twice; arrow over coal pips; lane label over fire
 - [x] epilogue names what you did: the Watch, the wolf, the Sootcoats
+
+## Round 4, after the ending (6.5)
+What next 6, night 7, Hollow 7, cards 8.5, bouts 4, calm 6.5, progression after 4, variety 8, tomorrow 5.
+- [ ] 1 money dies at once: a rebuilding ladder for Hob (scrip plus something from each activity), each step visible
+- [ ] 2 Long Nights never grow: number them, each adds a named threat, a boss every fifth, stated reward
+- [x] 3 "Climb back up to daylight" did nothing (its kind collided with helping a friend up)
+- [ ] 4 the Hollow has no stakes: tempers last the run, bank one on climbing out, start from the last rest floor, depth record
+- [ ] 5 the Hollow repeats its order; its keepers need names, bars and moves
+- [ ] 6 defences are secret and shallow: tell, show on the map, quicker to build, better tiers
+- [x] 7 the pond stool stood on open water after the thaw (the Mere one and the last tin too)
+- [ ] 8 the turnip bed is hidden behind a roof
+- [ ] 9 bouts are a stub: a ladder with odd rules and a belt
+- [ ] 10 cards have no frame: ties, count, rivals, something for the partner to do
+- [x] 11 summer: nobody talks about snow, everybody has something new to say
+- [ ] 12 prompts and speech cover the action
+- [x] bugs: map one floor behind; "to the The"; a fitting you own; "Answer back" always first
+- [ ] bugs: Old Hunger's text if you never fed him; "Wave to her" steals the nest prompt; card table opens on "Get up"
+- Keep: villagers commenting on what you did, the Watch roster, the ride, two-player cards, the Long Night's shape, chalked doors, fish soup, joint consent.

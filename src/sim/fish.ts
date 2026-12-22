@@ -21,7 +21,7 @@ export const FISH: Fish[] = [
 ];
 export const fishOf = (id: string) => FISH.find((f) => f.id === id);
 /** Stools somebody left out, each by a hole that something keeps open. Any other open water will do as well. */
-export const STOOLS = [{ id: "pond", x: 153.6, z: 146.6, hx: 155.5, hz: 145.4 }, { id: "marsh", x: 87.2, z: 210.8, hx: 89, hz: 211 }, { id: "mere", x: 141.2, z: 96.6, hx: 139.8, hz: 94.6 }];
+export const STOOLS = [{ id: "pond", x: 149.9, z: 146.9, hx: 151.6, hz: 146.3 }, { id: "marsh", x: 87.2, z: 210.8, hx: 89, hz: 211 }, { id: "mere", x: 141.2, z: 97.8, hx: 140.9, hz: 96 }];
 
 export interface Line { x: number; z: number; ph: "cast" | "wait" | "nib" | "bite" | "haul" | "land"; t: number; next: number; nibs: number; id: string; g: number; d: number; ten: number; run: number; lure: number; help: number; best?: boolean; /** Has not done this before. */ wait?: boolean; out?: number }
 const water = (g: Game, x: number, z: number) => { if (dist(x, z, 36, 38) < 9) return "baths"; const k = g.map.zoneAt(x, z)?.id; return k === "marsh" ? "marsh" : k === "mere" ? "mere" : dist(x, z, 155.5, 145) < 9 ? "pond" : k === "baths" ? "mere" : "marsh"; };

@@ -3,6 +3,8 @@ import { KINDS } from "./sim/data";
 import { makeBoss } from "./sim/boss";
 import { Bot } from "./sim/bot";
 import { Auto } from "./sim/autoplay";
+import { spawnSquad } from "./sim/ai";
+import { promote } from "./sim/named";
 /** Handles for the screenshot and test tools. Not in the shipped build. */
 export function installDev(a: App) {
   const w = window as any; w.__cb = a; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -16,6 +18,8 @@ export function installDev(a: App) {
     /** Play the whole thing by itself, at a multiple of real time. */
     auto(speed = 1, ending: "home" | "kill" = "home", skill = 0.8) { const au = new Auto(a.game!, ending, skill); a.speed = speed; a.set.hints = false; (a as any).feed = () => au.step(speed / 60); },
     foes(kinds: string[], r = 6) { const g = a.game!, p = g.players[0]!; kinds.forEach((k, i) => { const t = (i / kinds.length) * 6.28; g.story.addFoe(k, p.x + Math.sin(t) * r, p.z + Math.cos(t) * r); }); },
+    /** One of the ones who remember, and their company, in front of you. */
+    tale(id: string, zoo = false) { const g = a.game!, p = g.players[0]!; g.noSpawn = true; for (const q of g.actors) if (q.ai && !q.npc && !q.pl && !q.boss) q.gone = true; g.flags.met_nessa = 1; const q = spawnSquad(g, { squad: "t", kind: "hollow*3+picker+warden", x: p.x, z: p.z - 5, r: 3, lvl: 0 } as any); for (const m of q.members) { g.setAct(m, "idle"); m.sleep = false; } promote(g, q, id); if (zoo) { q.members.forEach((m) => { if (m.look < 5000) m.gone = true; else { m.x = p.x + (m.name === "Wil Aske" ? 1.5 : 0); m.z = p.z - 2; m.face = 0; m.ai = undefined; g.ev("named", m.x, m.z, { id: m.id, s: id }); } }); } else q.state = "fight", q.members.forEach((m) => { m.ai!.target = p.id; }); },
     boss(k: string) { const g = a.game!; const b = g.actors.find((q) => q.kind === k && !q.gone)!; g.story.wake(b); },
     warm(v = 0.5) { const g = a.game!; for (const h of g.map.hearths) h.lit = true; g.heat.rebase(); void v; },
     keys(k: string, ms = 60) { window.dispatchEvent(new KeyboardEvent("keydown", { code: k })); setTimeout(() => window.dispatchEvent(new KeyboardEvent("keyup", { code: k })), ms); },

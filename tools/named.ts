@@ -1,0 +1,10 @@
+// Each of the ones who remember, against one bot or two. bun tools/named.ts [players] [id]
+import { Game } from "../src/sim/game"; import { buildVale } from "../src/sim/map"; import { Bot } from "../src/sim/bot"; import { TALES, promote, taleOf } from "../src/sim/named"; import { spawnSquad } from "../src/sim/ai";
+const np = +(process.argv[2] ?? 1), only = process.argv[3];
+for (const T of TALES) if (!only || T.id === only) for (const seed of [1, 2, 3]) {
+  const g = new Game(buildVale(), seed); ["maren", "odd"].slice(0, np).forEach((h, i) => g.addPlayer(h, i)); g.story.begin(); Object.assign(g.flags, { begun: 1, joss: 1, met_marrow: 1, leads: 1, met_nessa: 1 }); for (const h of g.map.hearths) if (["pass", "great", "orchard", "seam"].includes(h.id)) h.lit = true; g.heat.reset(); g.noSpawn = true; g.squads.length = 0; g.story.strays.step = () => {}; for (let i = 0; i < 30; i++) g.step(1 / 60);
+  const X = 156, Z = 176; g.players.forEach((p, i) => { p.x = X + i; p.z = Z + 8; }); const q = spawnSquad(g, { squad: "t", kind: "hollow*3+picker+warden", x: X, z: Z, r: 3, lvl: 0 } as any); for (const m of q.members) if (m.act === "buried") g.setAct(m, "idle"); for (const m of q.members) promote(g, q, T.id);
+  const bots = g.players.map((p) => new Bot(g, p, 0.6)); let t = 0, hurt = 0, downs = 0; const ev: Record<string, number> = {}, said: string[] = [];
+  while (t < 90 && q.members.some((m) => !m.dead && !m.gone)) { t += 1 / 60; for (const b of bots) b.step(1 / 60, { x: X, z: Z }); g.step(1 / 60); for (const e of g.events) { if (e.k === "ouch") hurt += e.p ?? 0; if (e.k === "down") downs++; if (/^(note|notebad|bees|named|epitaph|lantern|unbury|singe)$/.test(e.k)) ev[e.k] = (ev[e.k] ?? 0) + 1; if (e.k === "bark" || e.k === "say") said.push(e.s ?? ""); } g.events.length = 0; for (const p of g.players) if (p.act === "down" && np === 1) { p.hp = p.max; g.setAct(p, "idle"); } }
+  console.log(T.id.padEnd(6), `p${np} #${seed} ${t.toFixed(0)}s hurt ${hurt.toFixed(0)} downs ${downs} left ${q.members.filter((m) => !m.dead).map((m) => m.kind + (taleOf(m) ? "!" : "")).join()} flag ${g.flags["tl_" + T.id]}`, JSON.stringify(ev));
+}
