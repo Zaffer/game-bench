@@ -40,19 +40,19 @@ Solo
 - [x] K1 heroes vanish behind each other, bosses, trees: nudge apart, outline through anything, fade bosses
 - [x] K2 pair temper cards: no icon, squeezed text, run off the page
 - [x] K3 temper page opens in a fight; A picks by accident: wait for calm, 0.5 s deaf
-- [ ] K4 shop covers the middle while the other walks; talk stacks on it
+- [x] K4 shop covers the middle while the other walks; talk stacks on it
 - [x] K5 B too busy: kegs laid in the peaceful finale
-- [ ] K6 prompts have no owner; hide one another (line fishing); bubbles over heads
-- [ ] K7 arm wrestle is mashing: rhythm, handicap from their winter, arms should tilt
-- [ ] K8 fast reader skips the slow one; ferry takes both without asking
+- [x] K6 prompts have no owner; hide one another (line fishing); bubbles over heads
+- [x] K7 arm wrestle is mashing: rhythm, handicap from their winter, arms should tilt
+- [x] K8 fast reader skips the slow one; ferry takes both without asking
 - [x] K9 lost fights replay intros; Dagny back to full; duel does not say who fights
 - [ ] K10 banter repeats; should react to revives, lost wrestles, fish
-- [ ] K11 leaving needs a question; pad 2 drives P1 after leaving; rejoin page says One in gold, no winter
+- [x] K11 leaving needs a question; pad 2 drives P1 after leaving; rejoin page says One in gold, no winter
 - [ ] K12 temper column jumps when the other finishes; card colours reversed, win page shows no prize; revive prompt in a bout; bout win only a toast
 - [x] K13 Long Night: arrow hidden behind toasts/HUD, one arrow for many lanes, fire bar unlabelled; "Working learned" does not say who; Tam's first blow 550 ms after intro; Warm hands too strong; P2 HUD order of RB/LB
 - [x] K14 short three-wave Long Night in the first half hour
 - [ ] K15 the evening's account: a shared page of what the two of you did
-- [ ] K16 something only two people can carry; both on the egg
+- [x] K16 something only two people can carry; both on the egg
 ### Solo (feel 7, combat 6, visuals 7, fun 7, story 8.5, progression 5, interface 6.5, onboarding 6, overall 6.5)
 - [x] L1 fights hard to read: rim light on heroes and foes, one warning colour nothing else uses, camera in for duels
 - [x] L2 the last crossing plays itself: trust must need humming, shielding, answering
