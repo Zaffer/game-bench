@@ -203,6 +203,7 @@ export class Game {
     for (let i = this.zones.length - 1; i >= 0; i--) {
       const z = this.zones[i]!; const was = z.t; z.t += dt; if (z.t >= z.dur) { this.zones.splice(i, 1); continue; } if (this.client) continue; const tick = (h: number) => Math.floor(z.t / h) !== Math.floor(was / h), by = this.get(z.owner) ?? null;
       switch (z.kind) {
+        case "stove": if (tick(0.5)) { for (const p of this.near(z.x, z.z, z.r, (a) => !!a.pl && a.act !== "down")) p.hp = Math.min(p.max, p.hp + 2.5); this.heat.add(z.x, z.z, 1.8, 0.09); } break;
         case "kettle": if (tick(0.5)) { for (const p of this.near(z.x, z.z, z.r, (a) => !!a.pl && a.act !== "down")) { p.hp = Math.min(p.max, p.hp + 4 * (by?.pl?.hero === "odd" ? 1.5 : 1)); p.pl!.buffs.veil = 0.7; } this.heat.add(z.x, z.z, 1.6, 0.08); } break;
         case "steam": if (tick(0.3)) for (const p of this.near(z.x, z.z, z.r, (a) => !!a.pl)) p.pl!.buffs.veil = 0.5; break;
         case "frost": if (tick(0.25)) { this.heat.add(z.x, z.z, z.r, -0.12); for (const a of this.near(z.x, z.z, z.r, (q) => !!q.pl)) { a.chill = Math.min(100, a.chill + 14); } } break;

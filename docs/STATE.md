@@ -26,3 +26,5 @@
 ### min ~245
 - The bath (`src/sim/soak.ts`). Phone overhaul (`src/ui/touch.ts`): use/stoke share one button that lights up, hints pulse the real button, tap anywhere to advance talk, X on every page, hero select with Back/Set out, arrows with their own targets, left-handed, button size, 30 fps cap. Sootcoats drop a target that has become a friend.
 - The Relief of the North Watch (`src/sim/relief.ts`, `tools/relief.ts`): five posts, a roster, names matched to looks; wrong name wakes one; relieved ones sit at the table, give the Watch greatcoat and turn out in Long Nights from wave 2. Barks no longer overlap each other.
+
+- Things to put up round Hob (`src/sim/works.ts`, flags k0..k7, kh0..kh7): stakes, slag trough, old stove on eight places. `WORKS=12331213 bun tools/night.ts 1 0.7 1`: a bot that loses at grade 1 without them wins with any of the three.

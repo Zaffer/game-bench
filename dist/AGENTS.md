@@ -62,6 +62,7 @@ You can keep playing afterwards. After the gentle ending, stand on the shore and
 - At the North Watch (far north-east) five frozen wardens stand at their posts. They are not enemies unless you get a name wrong. Read the roster on the table by the Watch Hearth, use "Look closer" on each of them, match what you see to the notes, and say that name. Each one costs a coal for the lantern.
 - The Grey Abbot walks outside the Drowned Bell. Vesper comes out when he is gone.
 - In the Hollow, a way down may be chalked with what is wrong below. Those floors pay double. If `look().pitBreathesOutInMs` appears, throw a coal at your feet and stand by it.
+- Between Long Nights you can build on the eight marked places on Hob's four lanes ("Shore up the north road" and so on), once the great fire is lit and you have met Una: stakes, a slag trough that burns once a wave, or a stove the cold stop at. They cost bog iron, wear down, and can be mended.
 - **Fishing.** By the mill pond east of Hob's square (and in two other places) there is a stool by a hole in the ice. `use` to sit. `look().you.fishing.float` tells you what the float is doing. When it says `under: strike now` you have under a second to `strike`. Then hold `strike` to haul in, and let go whenever it says the fish is running: at `lineStrain` 1 the line parts. Dash to get up. Fish can be cooked at any lit hearth, or taken to Bettany.
 - If a winter is too bitter, a person would open Settings and make it gentler. So can you.
 

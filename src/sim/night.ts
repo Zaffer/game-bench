@@ -27,16 +27,16 @@ export class Night {
   constructor(private st: Story, private g: Game) {}
   start() {
     const g = this.g, st = this.st; if (this.on) return; const posts = DIR.map(([x, z]) => { const q = g.solid(HX + x * 10.5, HZ + z * 8.5 + (z > 0 ? 3 : 0)); return { x: q.x, z: q.z, s: 0, dog: 0 }; });
-    this.on = { wave: 0, t: 16, phase: "wait", lanes: [], posts, hp: 100, best: g.flags.nightbest ?? 0, grade: g.flags.nights ?? 0 }; g.clock = 20.2; g.flags.stopclock = 1; g.ev("siege", 124.5, 149.5); this.lanes(); this.fill(); this.came = false; this.turned = 0; for (const a of g.actors) if (a.npc && dist(a.x, a.z, HX, HZ) < 34) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc && a.gone)); st.toast("Doors bar, one after another. Put coal in the posts on the lanes, and keep the cold off the great fire until dawn."); for (const p of g.players) { p.hp = p.max; }
+    this.on = { wave: 0, t: 16, phase: "wait", lanes: [], posts, hp: 100, best: g.flags.nightbest ?? 0, grade: g.flags.nights ?? 0 }; g.clock = 20.2; g.flags.stopclock = 1; g.ev("siege", 124.5, 149.5); this.lanes(); this.fill(); this.came = false; this.turned = 0; st.works.begin(); for (const a of g.actors) if (a.npc && dist(a.x, a.z, HX, HZ) < 34) a.gone = true; g.actors = g.actors.filter((a) => !(a.npc && a.gone)); st.toast("Doors bar, one after another. Put coal in the posts on the lanes, and keep the cold off the great fire until dawn."); for (const p of g.players) { p.hp = p.max; }
   }
   private lanes() { const S = this.on!, n = WAVES[Math.min(S.wave, 5)]!.length, r = this.g.rng, L = [0, 1, 2, 3]; const o: number[] = []; while (o.length < n) o.push(L.splice(Math.floor(r.range(0, L.length - 0.001)), 1)[0]!); S.lanes = o; }
   private fill() { for (const p of this.g.players) { if (p.act === "down") revive(this.g, p, 0.5); p.pl!.coals = p.pl!.maxCoals; } }
   foes() { const o: Actor[] = []; for (const q of this.g.squads) if (q.id === "adds") for (const m of q.members) if (!m.dead && !m.gone) o.push(m); return o; }
   step(dt: number) {
-    const g = this.g, S = this.on; if (!S) return; S.t -= dt; const L = this.foes(), tick = Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4);
+    const g = this.g, S = this.on, st0 = this.st; if (!S) return; S.t -= dt; const L = this.foes(), tick = Math.floor(g.time * 4) !== Math.floor((g.time - dt) * 4);
     if (tick && S.phase === "fight") for (const m of L) { const M = m.ai!.mem; if (dist(m.x, m.z, HX, HZ) > 5 && !g.livePlayers().some((p) => dist(p.x, p.z, m.x, m.z) < 7)) { if (S.t < -14) M.hearth = 1; const px = M.px ?? 0, pz = M.pz ?? 0; if (dist(m.x, m.z, px, pz) < 1) { M.stuck = (M.stuck ?? 0) + 0.25; if (M.stuck > 5) { const [dx, dz] = DIR[S.lanes[0]!]!, q = g.solid(HX + dx * 17, HZ + dz * 15); m.x = q.x; m.z = q.z; M.stuck = 0; } } else { M.px = m.x; M.pz = m.z; M.stuck = 0; } } }
     for (const q of g.squads) if (q.id === "adds" && q.state !== "fight") { q.state = "fight"; q.morale = 1; }
-    for (const p of S.posts) if (p.s) { if (tick) g.heat.add(p.x, p.z, 3, 0.12); if (p.s === 2) { const d = g.get(p.dog); if (!d || d.gone || d.hp <= 0) { p.s = 1; p.dog = 0; } else { d.dur = 99; d.hp += dt * 0.5; } } }
+    st0.works.step(dt, L); for (const p of S.posts) if (p.s) { if (tick) g.heat.add(p.x, p.z, 3, 0.12); if (p.s === 2) { const d = g.get(p.dog); if (!d || d.gone || d.hp <= 0) { p.s = 1; p.dog = 0; } else { d.dur = 99; d.hp += dt * 0.5; } } }
     { const c = g.clock < 12 ? g.clock + 24 : g.clock; g.clock = Math.min(Math.max(c, 20.2 + S.wave * 1.5), c + dt * 0.05) % 24; }
     if (S.hp <= 0) { this.end(false); return; }
     if (S.phase === "wait" && S.t <= 0) this.send(); else if (S.phase === "fight" && !L.length) {
@@ -44,7 +44,7 @@ export class Night {
     }
   }
   private send() {
-    const g = this.g, S = this.on!, W = WAVES[S.wave]!; S.wave++; S.phase = "fight"; const more = g.players.length - 1;
+    const g = this.g, S = this.on!, W = WAVES[S.wave]!; S.wave++; S.phase = "fight"; this.st.works.wave(); const more = g.players.length - 1;
     W.forEach((kinds, i) => { const [dx, dz] = DIR[S.lanes[i]!]!, list = kinds.slice(); for (let k = 0; k < Math.round(more * 1.5) + S.grade; k++) list.push(kinds[k % kinds.length]!); list.slice(0, 12).forEach((k, j) => {
       const a = (j - list.length / 2) * 1.5, q = g.solid(HX + dx * 24 + dz * a + g.rng.range(-1, 1), HZ + 1 + dz * 21 + dx * a + g.rng.range(-1, 1)), f = this.st.addFoe(k, q.x, q.z); f.lvl += S.grade * 2 + (this.st.F("ended") ? 1 : 0); f.max *= 1 + 0.08 * S.wave + 0.12 * S.grade; f.hp = f.max;
       if (f.ai) f.ai.mem.hearth = k === "nipper" || k === "ox" || j % 3 !== 1 ? 1 : 0; }); });
@@ -66,7 +66,7 @@ export class Night {
   march(a: Actor, dt: number): boolean {
     const S = this.on, b = a.ai; if (!S || S.phase !== "fight" || !b || !b.mem.hearth) return false; const g = this.g; if (a.lastHit < 3) return false;
     for (const p of g.livePlayers()) if (dist(p.x, p.z, a.x, a.z) < (a.kind === "ox" ? 1.5 : 2.6)) return false; for (const p of S.posts) if (p.s === 2 && dist(p.x, p.z, a.x, a.z) < 4) return false;
-    const d = dist(a.x, a.z, HX, HZ); if (d > 3.3) { /* a lit post holds them at the edge of its warmth, but not for ever */ const M = b.mem; if (S.posts.some((p) => p.s && dist(p.x, p.z, a.x, a.z) < 8)) M.held = (M.held ?? 0) + dt; travel(g, a, HX, HZ, KINDS[a.kind]!.speed * 0.8, dt, 3, (M.held ?? 0) > 5.5); return true; }
+    if ((a.kind === "hollow" || a.kind === "picker") && g.zones.some((z) => z.kind === "stove" && z.t < z.dur && dist(z.x, z.z, a.x, a.z) < 6.5)) return false; const d = dist(a.x, a.z, HX, HZ); if (d > 3.3) { /* a lit post holds them at the edge of its warmth, but not for ever */ const M = b.mem; if (S.posts.some((p) => p.s && dist(p.x, p.z, a.x, a.z) < 8)) M.held = (M.held ?? 0) + dt; travel(g, a, HX, HZ, KINDS[a.kind]!.speed * 0.8, dt, 3, (M.held ?? 0) > 5.5); return true; }
     a.vx *= 0.8; a.vz *= 0.8; a.face = angOf(HX - a.x, HZ - a.z); if ((b.mem.gnaw ?? 0) < g.time) { b.mem.gnaw = g.time + 1.5 + (a.id % 4) * 0.1; const n = Object.keys(KINDS[a.kind]!.atk)[0]; if (n) startAtk(g, a, n, null); const crowd = this.foes().filter((m) => m.ai?.mem.hearth && dist(m.x, m.z, HX, HZ) < 4.2).length; /* only so many can get their hands in at once */ S.hp -= (a.kind === "ox" ? 9 : a.kind === "warden" ? 6 : a.kind === "nipper" ? 2.2 : 3.4) * Math.min(1, 2.6 / Math.max(1, crowd) + 0.12); g.ev("chillhearth", a.x + (HX - a.x) * 0.5, a.z + (HZ - a.z) * 0.5, { p: S.hp }); } return true;
   }
   usable(p: Actor, at: (id: string, kind: string, label: string, x: number, z: number, r: number, y?: number, bias?: number) => void) {
@@ -81,7 +81,7 @@ export class Night {
     else { const d = g.get(q.dog); if (d && pay(1)) { d.hp = d.max; g.ev("brazier", q.x, q.z); } }
   }
   end(won: boolean) {
-    const g = this.g, S = this.on, st = this.st; if (!S) return; this.on = null; g.flags.stopclock = 0; g.flags.nightbest = Math.max(g.flags.nightbest ?? 0, won ? 6 : S.wave - 1); for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of g.squads) if (q.id === "allies") for (const m of q.members) m.gone = true; st.people(); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
+    const g = this.g, S = this.on, st = this.st; if (!S) return; st.works.end(); this.on = null; g.flags.stopclock = 0; g.flags.nightbest = Math.max(g.flags.nightbest ?? 0, won ? 6 : S.wave - 1); for (const m of this.foes()) g.kill(m, null, "melt"); for (const q of g.squads) if (q.id === "allies") for (const m of q.members) m.gone = true; st.people(); for (const q of S.posts) { const d = g.get(q.dog); if (d) d.gone = true; }
     if (won) { g.clock = 6; g.flags.nights = (g.flags.nights ?? 0) + 1; st.give("bogiron", 2 + Math.min(4, g.flags.nights)); st.give("scrip", 8 + g.flags.nights * 2); st.giveFit(g.rng.pick(Object.keys(FITS).filter((k) => !FITS[k]!.own))); st.toast(g.flags.nights === 1 ? "Dawn. Every door in Hob opens at once." : `Dawn. That is ${g.flags.nights} Long Nights. The next will be longer.`); for (const p of g.players) st.offer(p); }
     else { const n = Math.max(0, S.wave - 1); if (n) st.give("scrip", n); st.toast(`The fire guttered. Somebody got to it with a shovel before it died. You held ${n} ${n === 1 ? "wave" : "waves"} of six${n ? `, and Hob found you ${n} scrip` : ""}.`); }
     g.ev("siegeend", HX, HZ, { p: won ? 1 : 0 }); g.ev("save", 0, 0);
