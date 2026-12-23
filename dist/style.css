@@ -471,3 +471,5 @@ body[data-mode=base][data-can=n] #tb-use{display:none}#hubtip[hidden]{display:no
 
 #jobs{z-index:2;background:#0d0708b8;padding:.35em .7em}#jobs:empty{display:none}
 body[data-play='1']:not([data-dev=touch]):not([data-mode=deep]) #hint{left:57%;bottom:calc(var(--u)*8.2);max-width:52vw}
+#result .recs .rec small{margin-left:0}
+@media (max-aspect-ratio:4/5){body[data-fight='1'] #radio,body[data-dev=touch] #radio,body[data-dev=touch][data-fight='1'] #radio{width:74vw}body[data-play='1']:not([data-dev=touch]):not([data-mode=deep]) #hint{left:50%;bottom:calc(var(--u)*20);max-width:88vw;width:max-content}}
