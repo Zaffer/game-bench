@@ -1,44 +1,9 @@
-Create a single demo chapter for the ultimate action adventure role playing game.
+Create a single demo chapter for the ultimate browser based game.
 
-Game design choices:
-- real-time
-- isometric
-- pixel art
-- open world
-- combat, adventure, progression
-
-Primary gameplay descriptions:
-- The main play style is for it to be fun as a couch co-op with a friend or online with a couple of friends.
-- I want to be able to run around adventuring, exploring, and fighting monsters, while having enough other useful stuff to do if I want to have a session that is not adrenaline inducing.
-- I want the combat to be a combination of fast-paced action and strategic thinking, I can win with reactions or thinking.
-- Really prioritize game feel; I need ultra low latency input, tight controls, good reactivity, crisp fluid responsiveness; I want to feel like the character is a physical extension of my hands through the controls.
-- The AI needs to be more interesting and require you to think, instead of just doing beelines with dumb aggro.
-- Make sure the progression feels worthwhile, so that you want to come back to it, but it must not feel like a grind.
-- Make sure the gameplay is enjoyable and rewarding, it must be the perfect game for a Friday night with friends.
-- The game must be designed to pick up and play, where a novice and expert can both get into it.
-- Feel free to break the genre mold and implement elements from other genres like roguelite, soulslike, twin-stick shooter, tower defense, co-operative.
-- Make the characters enjoyable and keep dialogue succinct.
-- For the game design be diegetic and simulationist, avoiding cliche conventions while maintaining self-consistent reality.
-- Overall the game theme can be mature for my preference, but have select elements with hints of cuteness for when playing with my wife.
-- The story must be non-linear and not just a series of fetch quests.
-
-Nice to have features you should only implement if you will do it well, skip if it's going to be half done:
-- pets to train and battle
-- an in-game trading card game
-- farming and base building with defences
-- player versus player capability to test my skills against other humans and AI
-
-Reference games in order of most inspiration:
-- Diablo II/IV, Path of Exile II
-- The Witcher 3, Elder Scrolls Morrowind
-- Final Fantasy VII/VIII, Zelda Breath of the Wild
-- Elden Ring, Lords of the Fallen
-- World of Warcraft, DotA 2
-- Minecraft, Fallout 4
-- Pokemon Red, Monster Rancher
+Refer to the GENRE.md file for the type of game we are making. 
 
 It must have the following functionality:
-- Proper controller support.
+- Proper controller supported design.
 - Browser-based for Chrome, installable PWA with fullscreen.
 - Plays equally well on mobile, ultrawide monitor, and large screen TV.
 - Easily playable by an agent like yourself, add instructions in dist/AGENTS.md, must inform when the main story is completed, and not allow cheating, it must just make it easier for an agent to play the game as a human would.
@@ -70,7 +35,7 @@ Process:
 - Really take your time to make sure you are progressing in the correct direction at every decision point, agonise your decisions so that you deliver an exceptional end result.
 - Setup scored goals for the game that you must work towards achieving, think carefully about the score and update it if necessary.
 - Setup an iteration loop to achieve and then exceed your goal so that you keep working continuously for the full allowed timeframe.
-- You need to keep improving the game for a full 5 hours, even if you achieve your original goal, add to it or create additional goals, you are not done until the clock runs out.
+- Your build time window is 12 hours, and you need to keep improving the game for that full time, even if you achieve your original goal, add to it or create additional goals, you are not done until the clock runs out.
 - Setup an impartial blind critical judge that evaluates and scores the game against what a AAA or critically acclaimed indie game studio would produce.
 - Playtest many times thoroughly and comprehensively, also playtest as a human would play it.
 - Every time you get feedback for improvement you must be willing to heavily redo any or all aspects of the game in order to make it exceptional in all areas.
@@ -78,8 +43,9 @@ Process:
 - When using sub-agents be careful of using inferior models for critically important tasks like judging and feedback.
 - Commit and push as you build.
 - You need to manage your context limits to be aware when it is a good time to compact your context.
-- You need to manage your 5 hour usage limit, so do not let your usage max out otherwise you will burn time waiting for a reset, so check it before commencing new work and consider how to optimise usage while still leveraging the best model for the task possible.
-- For this task you may fully utilise all your usage limits within the 5 hour window, including weekly limits, premium model limits etc.
+- You need to manage your 5 hour usage limit, so do not let your usage max out otherwise you will need to wait for a reset, so check it before commencing new work and consider how to optimise usage while still leveraging the selected model for the task.
+- If you are about to run out of time based usage limit, set a wake up for yourself after the reset to continue working, and only count the period where you are working as counting towards your build time window.
+- For this task you may fully utilise all your usage limits within the build time window, including weekly limits, premium model limits etc.
 
 You are in a competition with other coding agents and this challenge will benchmark your ability to make the best possible game one-shot from a single prompt, so you must set up your workflow to keep working on it over many hours so that you have the best chance to make the end result incredible with no shortcuts. If you stop iterating or become lazy for any reason and don't fully utilise your allotted time, there is a strong chance the game will just be slop flop instead of the masterpiece you need to make in order to win the competition.
 
