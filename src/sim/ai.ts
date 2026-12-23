@@ -2,7 +2,7 @@
 import { clamp, damp, d2, hyp, angDiff, turnTo, lead, TAU, segPoint } from '../core/math';
 import { FOES } from './defs';
 import type { World, Ent } from './world';
-export interface Squad { id: number; team: number; m: Ent[]; play: string; pt: number; alert: boolean; hx: number; hy: number; morale: number; n0: number; tgt: number; next: number; voice: number; flank: number; ang: number; seenT: number; boss?: boolean; quiet?: boolean; escort?: number }
+export interface Squad { id: number; team: number; m: Ent[]; play: string; pt: number; alert: boolean; hx: number; hy: number; morale: number; n0: number; tgt: number; next: number; voice: number; flank: number; ang: number; seenT: number; boss?: boolean; quiet?: boolean; escort?: number; read?: '' | 'g' | 'i' | 'v'; readT?: number; readCd?: number }
 const TOK = { 1: 3, 2: 4, 4: 4 } as Record<number, number>;
 const seeRange = (w: World, p: Ent) => { let r = 34; if (p.pl) { r *= 0.62 + 0.75 * p.pl.heat / p.pl.st.cap; if (p.pl.st.quiet) r *= 0.6; if (p.pl.lastFire < 0.5) r = Math.max(r, 40); } if (w.dustHere(p.x, p.y) > 0.6 && !(p.pl && p.pl.heat > 45)) r *= 0.5; return r; };
 export function pickTarget(w: World, e: Ent): Ent | undefined {
@@ -18,11 +18,16 @@ function choosePlay(w: World, s: Squad, t: Ent) {
   if (t.pl && t.pl.seize > 0) opts.push(['rush', 9]); if (t.pl && t.hp / t.max < 0.3) opts.push(['rush', 3]); if (s.morale < 0.35 && !s.boss) opts.push(['regroup', 5]); const last = s.play; let tot = 0; for (const o of opts) { if (o[0] === last) o[1] *= 0.25; tot += o[1]; } let k = r.f() * tot; let p = 'press'; for (const o of opts) if ((k -= o[1]) <= 0) { p = o[0]; break; }
   s.play = p; s.pt = 0; s.next = r.r(5, 9) * (herald ? 0.8 : 1.15); s.flank = r.chance(0.5) ? 1 : -1; if (p !== last) bark(w, s, p === 'pincer' ? (s.flank > 0 ? 'pincerL' : 'pincerR') : p, s.m.find(m => m.foe === 'herald' && !m.dead));
 }
+/** A Herald watches how you fight and tells everyone. It holds until it wears off, or until the Herald does. */
+function readYou(w: World, s: Squad, dt: number) {
+  const h = s.m.find(m => m.foe === 'herald' && !(m.stunT! > 0)); if (s.read) { if (!s.m.some(m => m.foe === 'herald') || (s.readT! -= dt) <= 0) { s.read = ''; s.readCd = w.t + 9; } return; }
+  if (!h || s.m.length < 2 || s.team === 0) return; if (s.readCd === undefined) s.readCd = w.t + 5; if (w.t < s.readCd) return; const b = w.habit, tot = b.g + b.i + b.v; if (tot < 110) return; const k = b.g >= b.i && b.g >= b.v ? 'g' : b.i >= b.v ? 'i' : 'v'; if (b[k] / tot < 0.62) return;
+  s.read = k; s.readT = 12; bark(w, s, 'read' + k, h); w.ev('read', h.x, h.y, { id: h.id, s: k }); }
 export function aiTick(w: World, dt: number) {
   for (let i = w.squads.length - 1; i >= 0; i--) { const s = w.squads[i]!; s.m = s.m.filter(m => !m.dead); if (!s.m.length) { w.squads.splice(i, 1); continue; }
     s.pt += dt; const L = s.m[0]!; if (s.team === 0) { s.alert = true; }
     if (!s.alert) { let seen: Ent | undefined; for (const m of s.m) { for (const p of w.alivePlayers()) if (s.team !== 0 && s.team !== w.truce) { const r = seeRange(w, p); if (d2(m.x, m.y, p.x, p.y) < r * r && !w.blocked(m.x, m.y, p.x, p.y)) { s.seenT += dt * (d2(m.x, m.y, p.x, p.y) < r * r * 0.3 ? 3 : 1); seen = p; } } if (!seen) for (const q of w.ents) if ((q.k === 'foe' || q.k === 'target') && !q.dead && w.hostile(q.team, s.team) && d2(q.x, q.y, m.x, m.y) < 900) { s.seenT += dt; seen = q; break; } if (seen) break; } if (!seen) s.seenT = Math.max(0, s.seenT - dt); if (s.seenT > 0.8) { s.alert = true; s.pt = 0; s.next = 1.2; s.play = 'press'; bark(w, s, 'alert'); w.ev('alert', L.x, L.y, { id: L.id }); } }
-    else { s.ang += dt * 0.25 * s.flank; const t = pickTarget(w, L); s.tgt = t?.id ?? 0; if (t && s.pt > s.next && s.team !== 0) choosePlay(w, s, t); if (t?.pl && t.pl.seize > 1.4 && s.play !== 'rush' && s.team !== 0) { s.play = 'rush'; s.pt = 0; s.next = 3; bark(w, s, 'rush'); } }
+    else { readYou(w, s, dt); s.ang += dt * 0.25 * s.flank; const t = pickTarget(w, L); s.tgt = t?.id ?? 0; if (t && s.pt > s.next && s.team !== 0) choosePlay(w, s, t); if (t?.pl && t.pl.seize > 1.4 && s.play !== 'rush' && s.team !== 0) { s.play = 'rush'; s.pt = 0; s.next = 3; bark(w, s, 'rush'); } }
     let shooters = 0; const cap = Math.round((TOK[s.team] ?? 3) * (0.7 + 0.3 * w.diff) + (w.players.length - 1)); s.m.forEach((m, k) => { if (m.ai.fire > 0) shooters++; m.ai.slot = k; }); for (const m of s.m) { m.ai.token = m.ai.fire > 0 || shooters < cap; if (m.ai.token && !(m.ai.fire > 0)) shooters += 0.34; if (m.foe === 'wick') wickTick(w, m, dt); else foeTick(w, s, m, dt); }
   }
 }
@@ -48,13 +53,16 @@ function foeTick(w: World, s: Squad, e: Ent, dt: number) {
   // slot from the play
   let ang = Math.atan2(e.y - t.y, e.x - t.x), rad = D.range; const base = Math.atan2(s.m[0]!.y - t.y, s.m[0]!.x - t.x);
   if (s.play === 'pincer') { ang = base + s.flank * (ai.slot % 2 ? 1.25 : -1.25) * clamp(s.pt / 1.5) + (ai.slot >> 1) * 0.25; } else if (s.play === 'press') ang = base + (ai.slot - (n - 1) / 2) * 0.55 + Math.sin(s.ang) * 0.6; else if (s.play === 'bait') { rad *= s.pt < 3 ? 1.9 : 0.8; ang = base + (ai.slot - n / 2) * 0.5; } else if (s.play === 'rush') rad *= 0.55; else if (s.play === 'regroup') rad *= 1.9; else if (s.play === 'suppress') { if (D.role === 'interceptor') ang = base + Math.PI * clamp(s.pt / 2.5) * s.flank; } else if (s.play === 'wall') { const b = s.m.find(m => m.foe === 'bulwark'); if (b && b !== e && D.role !== 'interceptor') { const ba = Math.atan2(b.y - t.y, b.x - t.x); const br = hyp(b.x - t.x, b.y - t.y) + 4.5 + (ai.slot % 2) * 2; ang = ba + (ai.slot - n / 2) * 0.16; rad = br; } }
+  // read: guns make them weave, vents make them keep off, thrown things they step out of the way of
+  if (s.read && e.foe !== 'gunship') { if (s.read === 'v') rad = Math.max(rad * 1.15, 14); else if (s.read === 'g' && e.foe !== 'bulwark') ang += Math.sin(w.t * 3.4 + ai.slot * 2.1) * 5 / Math.max(8, rad);
+    if (s.read === 'i' && (ai.stp ?? 0) < w.t && ai.st !== 'charge' && ai.st !== 'lunge') w.near(e.x, e.y, 9, q => { if (!(q.thrown! > 0) || q.k === 'foe' && q.team === e.team && !q.own || (ai.stp ?? 0) >= w.t) return; const o = w.get(q.own ?? 0); if (!o?.pl || !w.hostile(o.team, e.team) || o.pl.hook.tid === q.id && o.pl.hook.st === 2) return; const rx = e.x - q.x, ry = e.y - q.y, d = hyp(rx, ry) || 1; if ((q.vx * rx + q.vy * ry) / d < 14) return; const sd = q.vx * ry - q.vy * rx > 0 ? 1 : -1, v = hyp(q.vx, q.vy) || 1; ai.stp = w.t + (e.foe === 'bulwark' ? 2.6 : 1.5); const p = e.foe === 'bulwark' ? 13 : 24; e.vx += -q.vy / v * sd * p; e.vy += q.vx / v * sd * p; if (q.aim === e.id) q.aim = 0; w.ev('juke', e.x, e.y, { a: Math.atan2(q.vx * sd, -q.vy * sd), id: e.id }); }); }
   let gx = t.x + Math.cos(ang) * rad, gy = t.y + Math.sin(ang) * rad;
   // if there is a rock to hide behind while reloading, use it (cantors/heralds)
   const L = (sx = 1) => lead(e.x, e.y, t!.x, t!.y, t!.vx * sx, t!.vy * sx, 30);
   switch (e.foe) {
     case 'pip': {
       // dodge when a player's aim settles on them
-      for (const p of w.players) if (w.hostile(p.team, e.team) && !p.pl!.dead && d2(p.x, p.y, e.x, e.y) < 700) { const off = Math.abs(angDiff(p.pl!.aimA, Math.atan2(e.y - p.y, e.x - p.x))); if (off < 0.12 && p.pl!.inp.fire) ai.dodge += dt; else ai.dodge = Math.max(0, ai.dodge - dt); if (ai.dodge > (herald ? 0.22 : 0.4) && ai.ddcd < w.t) { ai.dodge = 0; ai.ddcd = w.t + 1.6; const a = p.pl!.aimA + (w.rng.chance(0.5) ? 1.57 : -1.57); e.vx += Math.cos(a) * 26; e.vy += Math.sin(a) * 26; w.ev('juke', e.x, e.y, { a, id: e.id }); } } ai.ddcd = ai.ddcd ?? 0;
+      for (const p of w.players) if (w.hostile(p.team, e.team) && !p.pl!.dead && d2(p.x, p.y, e.x, e.y) < 700) { const off = Math.abs(angDiff(p.pl!.aimA, Math.atan2(e.y - p.y, e.x - p.x))); if (off < 0.12 && p.pl!.inp.fire) ai.dodge += dt; else ai.dodge = Math.max(0, ai.dodge - dt); if (ai.dodge > (s.read === 'g' ? 0.12 : herald ? 0.22 : 0.4) && ai.ddcd < w.t) { ai.dodge = 0; ai.ddcd = w.t + 1.6; const a = p.pl!.aimA + (w.rng.chance(0.5) ? 1.57 : -1.57); e.vx += Math.cos(a) * 26; e.vy += Math.sin(a) * 26; w.ev('juke', e.x, e.y, { a, id: e.id }); } } ai.ddcd = ai.ddcd ?? 0;
       const orb = ang + ai.side * 0.55; steer(w, e, t.x + Math.cos(orb) * rad, t.y + Math.sin(orb) * rad, sp, ac, dt, 3); if (w.rng.chance(dt * 0.25)) ai.side *= -1; const p = L(); e.a = turnTo(e.a, Math.atan2(p.y - e.y, p.x - e.x), D.turn * dt);
       if (ai.burst > 0) { ai.bt -= dt; if (ai.bt <= 0) { ai.bt = 0.11; ai.burst--; shootAt(w, e, e.a + w.rng.r(-acc, acc), 31, 6.5, { size: 0.19 }); } } else if (ai.cd <= 0 && ai.token && los && dist < 20) { ai.cd = w.rng.r(1.5, 2.6); ai.burst = 3; ai.bt = 0.18; ai.fire = 0.6; e.tele = 1; } break; }
     case 'lancer': {

@@ -68,6 +68,7 @@ export class World {
       const cap = e.foe ? FOES[e.foe]!.stun * (e.data?.stunK ?? 1) : 1e9; if (e.stun! >= cap && !(e.stunT! > 0)) { e.stunT = e.foe === 'wick' ? 3.2 : 2.6; e.stun = 0; this.ev('stun', e.x, e.y, { id: e.id }); }
       if (e.sq && !e.sq.alert) { e.sq.alert = true; e.sq.seenT = 0; }
       if (src?.pl && this.useTruce && (e.team === 1 || e.team === 2)) { this.favor[e.team]! += dmg; const o2 = 3 - e.team; if (this.truce === e.team && this.favor[e.team]! > 40) { this.truce = 0; this.favor[o2] = 99999; this.ev('truceoff', e.x, e.y, { n: e.team }); } else if (!this.truce && this.favor[e.team]! > 90 && this.favor[o2]! < 40) { this.truce = o2; this.favor[o2] = 0; this.ev('truce', e.x, e.y, { n: o2 }); } }
+      if (src?.pl && e.k === 'foe') this.habit[o.kind === 'impact' ? 'i' : o.kind === 'vent' ? 'v' : 'g'] += o.kind === 'burn' || o.kind === 'blast' ? 0 : Math.min(dmg, e.hp);
       if (src?.pl) { src.pl.dmgDone += dmg; e.data = e.data ?? {}; e.data.lastBy = src.id; }
     }
     if (this.hail && e.k === 'foe' && e.hp - dmg <= 0 && !e.data?.adrift && !e.ally && e.foe !== 'gunship' && e.foe !== 'wick') { e.data = { ...e.data, adrift: 1 }; e.hp = Math.max(6, e.max * 0.12); e.stunT = 7; e.inv = 0.9; e.burn = 0; e.hit = 1; this.ev('adrift', e.x, e.y, { id: e.id }); return dmg; }
@@ -160,6 +161,8 @@ export class World {
     p.heat += dt * 2;
   }
   told = 0;
+  /** what the players lean on, fading over a quarter of a minute: guns, thrown things, vents. Heralds read this. */
+  habit = { g: 0, i: 0, v: 0 };
   turn(t: Ent, e: Ent) { this.told++; if (t.data?.adrift) t.data = { ...t.data, adrift: 0 }; t.team = 0; t.ally = 1; t.stunT = 0; t.stun = 0; t.hp = Math.max(t.hp, t.max * 0.8); t.tint = [0.55, 0.95, 0.6]; if (t.sq) { t.sq.m = t.sq.m.filter(q => q !== t); t.sq.morale -= 0.25; } let s = this.squads.find(q => q.team === 0); if (!s) { s = { id: this.nid++, team: 0, m: [], play: 'escort', pt: 0, alert: true, hx: 0, hy: 0, morale: 9, n0: 3, tgt: 0, next: 1, voice: 1, flank: 1, ang: 0, seenT: 0 }; this.squads.push(s); } t.sq = s; s.m.push(t); this.allies++; this.ev('hail', t.x, t.y, { id: t.id, w: t.name }); void e; this.onHail?.(t); }
   attach(e: Ent, t: Ent, x: number, y: number) { const h = e.pl!.hook; h.st = 2; h.tid = t.id; h.t = 0; h.hail = 0; const c = Math.cos(-t.a), s = Math.sin(-t.a), dx = x - t.x, dy = y - t.y; h.lx = (dx * c - dy * s) * 0.7; h.ly = (dx * s + dy * c) * 0.7; h.mod = -1; if (t.mods) { let bd = 1e9; t.mods.forEach((m, i) => { if (!m.on) return; const p = this.modPos(t, m); const d = d2(p.x, p.y, x, y); if (d < bd) { bd = d; h.mod = i; } }); } h.len = hyp(t.x - e.x, t.y - e.y); if (t.sq && !t.sq.alert) t.sq.alert = true; this.ev('hookbite', x, y, { id: t.id, s: t.k }); }
   cableBurn(ax: number, ay: number, bx: number, by: number, dmg: number, e: Ent, t: Ent) { const mx = (ax + bx) / 2, my = (ay + by) / 2, L = hyp(bx - ax, by - ay) / 2; this.near(mx, my, L, q => { if (q === e || q.team === e.team || (q.k !== 'foe' && q.k !== 'missile' && q.k !== 'node' && q.k !== 'part' && !(this.pvp && q.pl)) || (q === t && e.pl!.st.live <= 0)) return; if (segPoint(ax, ay, bx, by, q.x, q.y).d < q.r + 0.4) { this.damage(q, dmg, { own: e.id, team: e.team, stun: dmg * 0.8 }); if (this.rng.chance(0.12)) this.ev('beamhit', q.x, q.y, { a: this.rng.r(0, 6) }); } }); for (const b of this.bullets) if (b.team !== e.team && segPoint(ax, ay, bx, by, b.x, b.y).d < 0.7) { b.life = 0; this.ev('hit', b.x, b.y, { a: 0, n: 0.5, c: b.col }); } }
@@ -223,7 +226,7 @@ export class World {
     if (this.ents.some(e => e.dead && !e.pl)) { for (const e of this.ents) if (e.dead && !e.pl) this.byId.delete(e.id); this.ents = this.ents.filter(e => !e.dead || e.pl); }
   }
   step(dt: number) {
-    if (this.ghost) { this.ghostStep(dt); return; } this.t += dt; this.tk++; this.sinceHit += dt; this.solids = this.ents.filter(e => !e.dead && (e.k === 'rock' || e.k === 'wreck' || e.k === 'part')); this.rebuild();
+    if (this.ghost) { this.ghostStep(dt); return; } { const k = Math.exp(-dt / 15), h = this.habit; h.g *= k; h.i *= k; h.v *= k; } this.t += dt; this.tk++; this.sinceHit += dt; this.solids = this.ents.filter(e => !e.dead && (e.k === 'rock' || e.k === 'wreck' || e.k === 'part')); this.rebuild();
     for (let i = this.sched.length - 1; i >= 0; i--) if (this.sched[i]!.t <= this.t) { const f = this.sched[i]!.f; this.sched.splice(i, 1); f(); }
     for (const p of this.players) { this.ctx = p.id; this.tickPlayer(p, dt); } this.ctx = 0; if (!this.freeze) { aiTick(this, dt); this.tick?.(dt); if (this.bolts > 0 && (this.boltT -= dt) <= 0) { this.boltT = this.rng.r(1.6, 3.6) / this.bolts; const l = this.alivePlayers(); if (l.length) { const p = this.rng.pick(l); const f = this.rng.chance(0.6); const x = p.x + p.vx * 0.8 + (f ? this.rng.r(-4, 4) : this.rng.r(-22, 22)), y = p.y + p.vy * 0.8 + (f ? this.rng.r(-4, 4) : this.rng.r(-14, 14)); this.zones.push({ x, y, r: 5, t: 0, life: 1.15, kind: 'bolt', dmg: 20, team: 5, own: 0 }); } } }
     for (const e of this.ents) { if (e.dead) continue; e.t += dt; e.hit = Math.max(0, e.hit - dt * 9); this.tickEnt(e, dt); }

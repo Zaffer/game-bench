@@ -22,6 +22,7 @@ export const HINTS: Record<string, () => string> = {
   tow: () => `Hold ${glyph('hook')} to keep the line on. Let go only if you must`,
   kick: () => `${glyph('kick')} to kick: a short dash that passes through shots`,
   tear: () => `Hook a ship and keep pulling: its <b class="or">guns and shields tear off</b>. Reel them in to wear them`,
+  read: () => `<b class="or">The Herald has read you.</b> Fight some other way for a bit, or take the Herald down`,
   plate: () => `<b class="or">Plated.</b> Break it with a thrown rock, a vent, or by tearing a part off`,
   adrift: () => `Adrift. ${glyph('hook')} them before the ring runs out, or the Depot has them back`,
   hail: () => `<b class="or">Stun</b> one with a vent, a kick or a thrown rock. Then ${glyph('hook')} it and hold until it hears you`,
@@ -87,6 +88,7 @@ export class Sortie implements Host {
       case 'revive': { const p = this.w.byId.get(e.id)?.pl; if (p) { this.reelN++; if (this.reelN <= 3) this.radio(this.reelN % 2 ? 'reel1' : 'reel2'); if (p.lives === 0) ui.hud.toast('Last reel', 'Go down again and we lose you'); S.reels++; } break; }
       case 'ping': if (this.def.n !== 7 && this.w.byId.get(e.id)?.plate && !this.said.has('plate') && !S.seen.v_plate && this.w.players.some(p => hyp(p.x - e.x, p.y - e.y) < 30)) { this.said.add('plate'); S.seen.v_plate = 1; this.radio('plate'); this.hint('plate'); } break;
       case 'plateoff': if (this.def.n !== 7 && this.said.has('plate') && !this.said.has('off')) { this.said.add('off'); this.radio('plateoff'); } break;
+      case 'read': if (!this.said.has('read')) { this.said.add('read'); if (!S.seen.v_read && this.def.n !== 7) { S.seen.v_read = 1; this.radio('read'); } this.hint('read'); } break;
       case 'adrift': if (this.def.n !== 6 || this.w.told > 0) this.hint('adrift'); break;
       case 'hail': { const en = this.w.byId.get(e.id); ui.hud.toast(`${esc(en?.name ?? 'Someone')} stands down`, 'and flies with you'); break; }
       case 'graft': { const en = this.g.mine.find(m => m.id === e.id); const G = en?.pl?.graft && GRAFT[en.pl.graft.t]; if (G) ui.hud.toast(G.name, 'Yours, until it runs dry'); break; }
