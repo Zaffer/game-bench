@@ -263,7 +263,7 @@ const BREAK = 6 * 3600;
 //   later  the commits after a long break, or null: { commits, date }
 const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
 // A branch with no history of its own (git worktree add --orphan) begins from its own first commit,
-// the one with only MEMO.md in it: that commit then has the part of the commit of the prompt.
+// the one with only the prompt in it: that commit then has the part of the commit of the prompt.
 function work(commit, started, pauses = []) {
   const base = gitOk('merge-base', 'HEAD', commit) ? git('merge-base', 'HEAD', commit) : git('rev-list', '--max-parents=0', commit);
   const times = git('log', '--reverse', '--format=%ct', commit, `^${base}`).split('\n').filter(Boolean).map(Number);

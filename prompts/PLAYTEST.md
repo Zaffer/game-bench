@@ -1,6 +1,6 @@
 Play test a browser game and score it.
 
-The folder you are in holds two things: `MEMO.md`, and one other folder, which is the game. A model was given `MEMO.md` as its whole prompt and made this game from it in one go. Your work is to play the game as a person would, find out how well it does what the memo asks, and write what you found to `playtest.json` in this folder.
+The folder you are in holds two things: the memo, and one other folder, which is the game. The memo is `MEMO.md`, together with `GENRE.md` if `MEMO.md` refers to one: `MEMO.md` says what the game must have and how it is hosted, and `GENRE.md` says what kind of game it is, with its nice-to-have features. Read them as one memo. A model was given the memo as its whole prompt and made this game from it in one go. Your work is to play the game as a person would, find out how well it does what the memo asks, and write what you found to `playtest.json` in this folder.
 
 You do not know which model made the game, and you must not find out:
 - Stay in this folder. Read nothing outside it, and look nothing up about the game on the network.
@@ -18,13 +18,13 @@ How to play:
 - Watch the console for errors, and the speed of the game in the busiest moments.
 - Do not change the game's files, and do not fix anything. You may read the game's code to find out how to reach a thing, or why it failed. A score comes only from what happened in play.
 
-The nine scores, each a whole number from 0 to 10:
+The nine scores, each a whole number from 0 to 10. The names are the same for every game, whatever its kind, so that the games can be compared. Score each one against what this game's memo asks for under that name:
 - `Pick up and play`: how soon you are playing, and if the game shows you what to do and how, with little to read first.
-- `Combat`: if the fights are fast and also need thought. The kinds of enemy and boss, what your choices change, and if a fight can be lost.
+- `Combat`: the fights of this kind of game, and if they are fast and also need thought. The kinds of enemy and boss, what your choices change, and if a fight can be lost.
 - `Calm activities`: what there is to do without adrenaline, and how deep each thing goes.
-- `Progression`: if getting stronger feels worth it and is not a grind. Levels, gear, skills, and choices that change how you play.
-- `World and story`: the open world and what there is to find in it, a story that feels complete in this one chapter, and an endgame worth going on with.
-- `Look`: the pixel art, the isometric view, the motion, and menus and text that are clear on each screen shape.
+- `Progression`: if getting stronger feels worth it and is not a grind. What you gain as you play, and choices that change how you play.
+- `World and story`: the world the memo asks for and what there is to find in it, a story that feels complete in this one chapter, and an endgame worth going on with.
+- `Look`: the art and the view the memo asks for, the motion, and menus and text that are clear on each screen shape.
 - `Required functions`: the memo's list of what the game must have, and its list for hosting and game saves. Each line works, or doesn't.
 - `Extras`: the memo's nice-to-have list. What is there, and how deep each one goes.
 - `Faults and performance`: the faults you met and how much they hurt the play, the speed of the game, and the time it takes to load. 10 is no fault found.
