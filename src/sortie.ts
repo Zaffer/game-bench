@@ -24,7 +24,7 @@ export const HINTS: Record<string, () => string> = {
   fire: () => inp.dev === 'touch' ? 'Drag the right side of the screen to aim and fire' : `Hold ${glyph('fire')} to shoot`,
   vent: () => `${glyph('vent')} to vent. Wait until heat passes the <b class="wh">white tick</b>: shots hit harder there, and the vent goes white`,
   hook: () => inp.dev === 'touch' ? `Hold ${glyph('hook')} and drag from it to aim the line. Let go to throw` : `Hold ${glyph('hook')} to hook and reel. Aim to swing. Let go to throw`,
-  tow: () => `Hold ${glyph('hook')} to keep the line on. Let go only if you must`,
+  tow: () => inp.dev === 'touch' ? `The line holds by itself. Tap ${glyph('hook')} again to let go, or to sling it` : `Hold ${glyph('hook')} to keep the line on. Let go only if you must`,
   kick: () => `${glyph('kick')} to kick: a short dash that passes through shots`,
   tear: () => `Hook a ship and keep pulling: its <b class="or">guns and shields tear off</b>. Reel them in to wear them`,
   read: () => `<b class="or">The Herald has read you.</b> Fight some other way for a bit, or take the Herald down`,
