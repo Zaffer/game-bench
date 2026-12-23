@@ -330,7 +330,7 @@ body[data-mode=deep] #hint{bottom:auto;top:calc(var(--u)*4)}
 [data-id=chart] .sheet .cl,[data-id=chart] .sheet .tag{display:none}[data-id=chart] .sheet{padding:calc(var(--u)*1.4)}[data-id=chart] .sheet>*{margin-block:.1em}[data-id=chart] .sheet .blurb{font-size:calc(var(--u)*1.95);line-height:1.25}
 .wares,.hulls{grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*.8)}.wares .card,.hulls .card{padding:calc(var(--u)*1)}.wares .btn,.hulls .btn{min-width:0;padding-inline:calc(var(--u)*1)}.wares h3,.hulls h3{font-size:calc(var(--u)*2.2)}.hulls .mini{zoom:.72}
 .keep{bottom:calc(var(--u)*6.4)}.keep img{height:calc(var(--u)*19)}.keep p{font-size:calc(var(--u)*1.9);margin-bottom:calc(var(--u)*3);padding:.45em .8em;max-width:19em}
-.card0{top:56%}.card0 b{font-size:calc(var(--u)*6)}
+.card0{top:66%}.card0 b{font-size:calc(var(--u)*6)}
 }
 @media (max-aspect-ratio:4/5){.told div{flex-direction:column;align-items:center;gap:0}.told img{height:calc(var(--u)*30);margin:0;order:0}.told div p{flex:none;order:1}.card0{top:30%;right:4vw}.card0 b{font-size:11vw}}
 body[data-fight='1']:not([data-dev=touch]) #hint{left:57%}
@@ -434,3 +434,5 @@ body[data-panel] #toast{top:auto;bottom:calc(var(--u)*9);z-index:9}body[data-pan
 .fv.sel{opacity:1;border-color:#ff8a3c}.fv.sel img{filter:none}.fv.no{opacity:.3}.fv.no img{filter:brightness(0) opacity(.6)}.fv.foc{outline:calc(var(--u)*.3) solid #fff3dc;opacity:1}
 #tb-call{right:calc(36vmin + var(--sr));bottom:62vmin;width:13vmin;height:13vmin;font-size:3vmin;border-color:#5fd3c0}body:not([data-call='1']) #tb-call{display:none}
 @media (orientation:portrait){#tb-call{right:calc(38vmin + var(--sr));bottom:62vmin}}
+@media (max-height:480px){[data-id=chart] .sheet>p.dim,[data-id=chart] .sheet>.dim{display:none}[data-id=chart] .sheet p{margin:.35em 0}[data-id=chart] .sheet h2{font-size:calc(var(--u)*3.2)}.fav{padding:4px 6px;margin:0 0 6px;display:grid;gap:4px}.fav .fr{gap:4px}.fv{height:42px}.fav p{min-height:2.6em;margin:0!important;font-size:calc(var(--u)*1.55)}}
+@media (max-height:480px){[data-id=chart] .sheet>div:not(.fav){display:none}}
