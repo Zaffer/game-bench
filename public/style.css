@@ -517,3 +517,4 @@ body[data-dev=pad] .cats:has(.cat)::before,body[data-dev=pad] .cats:has(.cat)::a
 @media (max-height:480px) and (min-aspect-ratio:4/5){#result .rec b{font-size:calc(var(--u)*2.8)}#result .rec{padding-block:calc(var(--u)*1)}#result .rec p{margin:.2em 0 0}#result .keel img{height:calc(var(--u)*9)}#result .nw{margin-top:.2em}}
 .dh{display:contents}
 .btn *{pointer-events:none}
+@media (min-height:481px) and (min-aspect-ratio:4/5){:is([data-id=fab],[data-id=furnace]) .sheet .hero{height:calc(var(--u)*13.5)}:is([data-id=fab],[data-id=furnace]) .sheet .hero .pic{zoom:.72}:is([data-id=fab],[data-id=furnace]) .keep img{height:calc(var(--u)*26)}:is([data-id=fab],[data-id=furnace]) .keep p{margin-bottom:calc(var(--u)*1.5)}}
