@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cinderwake:';
-const CACHE_NAME = 'cinderwake:cache-v1';
+const CACHE_NAME = 'cinderwake:cache-v2';
 
 const PRECACHE_URLS = [
   './',
@@ -37,18 +37,37 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
+  // Strictly scope all reads/writes to our own cinderwake: cache!
+  // Network-first for HTML documents (prevents stale chunk hash mismatch after updates)
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(req)
         .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
+          if (res && res.status === 200) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+        .catch(() => caches.open(CACHE_NAME).then((c) => c.match(req)))
+    );
+    return;
+  }
+
+  // Cache-first with background refresh for hashed assets & portraits
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (res && res.status === 200 && res.type === 'basic') {
+              cache.put(req, res.clone());
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || net;
+      })
+    )
   );
 });

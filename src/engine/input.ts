@@ -20,6 +20,7 @@ function processStick(rawX: number, rawY: number, deadzone: number, curvePower: 
 
 export interface TouchState {
   active: boolean;
+  hasSeenTouchPointer: boolean;
   moveX: number;
   moveY: number;
   aimX: number;
@@ -32,6 +33,17 @@ export interface TouchState {
   vent: boolean;
 }
 
+interface EdgeBufferState {
+  prevBoost: boolean;
+  prevParry: boolean;
+  prevVent: boolean;
+  boostBufUntil: number;
+  parryBufUntil: number;
+  ventBufUntil: number;
+}
+
+const INPUT_BUFFER_MS = 135;
+
 export class InputManager {
   private keys = new Set<string>();
   private mouseNdcX = 0;
@@ -40,7 +52,14 @@ export class InputManager {
   private mouseButtons = { left: false, right: false, middle: false };
   private settings: GameSettings;
 
-  // Co-op slot management
+  // Hysteresis so micro stick drift doesn't fight mouse+keyboard
+  private lastKbmActivityMs = 0;
+  private lastPad0ActivityMs = 0;
+
+  // Per-player edge-triggered ability buffers (135ms input buffer!)
+  private edgeP1: EdgeBufferState = { prevBoost: false, prevParry: false, prevVent: false, boostBufUntil: 0, parryBufUntil: 0, ventBufUntil: 0 };
+  private edgeP2: EdgeBufferState = { prevBoost: false, prevParry: false, prevVent: false, boostBufUntil: 0, parryBufUntil: 0, ventBufUntil: 0 };
+
   public couchCoopEnabled = false;
   public couchP2Joined = false;
   private prevGamepadButtons = new Map<number, boolean[]>();
@@ -50,6 +69,7 @@ export class InputManager {
 
   public touch: TouchState = {
     active: false,
+    hasSeenTouchPointer: false,
     moveX: 0,
     moveY: 0,
     aimX: 0,
@@ -82,8 +102,27 @@ export class InputManager {
     this.onP2JoinCallback = cb;
   }
 
+  public shouldShowTouchControls(): boolean {
+    if (this.touch.hasSeenTouchPointer) return true;
+    const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 760;
+    return Boolean(coarse && narrow);
+  }
+
   private bindEvents(): void {
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        this.touch.hasSeenTouchPointer = true;
+      } else if (e.pointerType === 'mouse') {
+        this.touch.active = false;
+        this.touch.hasSeenTouchPointer = false;
+        this.lastKbmActivityMs = performance.now();
+      }
+    });
+
     window.addEventListener('keydown', (e) => {
+      this.touch.active = false;
+      this.lastKbmActivityMs = performance.now();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         const activeTag = document.activeElement?.tagName;
         if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
@@ -112,9 +151,11 @@ export class InputManager {
       this.mouseNdcX = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       this.mouseNdcY = -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1;
       this.mouseMoved = true;
+      this.lastKbmActivityMs = performance.now();
     });
 
     window.addEventListener('mousedown', (e) => {
+      this.lastKbmActivityMs = performance.now();
       if (e.button === 0) this.mouseButtons.left = true;
       if (e.button === 2) this.mouseButtons.right = true;
       if (e.button === 1) this.mouseButtons.middle = true;
@@ -127,11 +168,32 @@ export class InputManager {
     });
 
     window.addEventListener('contextmenu', (e) => {
-      // Allow right-click parry/secondary smoothly in combat
       if ((e.target as HTMLElement)?.id === 'gl-canvas' || (e.target as HTMLElement)?.id === 'overlay-canvas') {
         e.preventDefault();
       }
     });
+  }
+
+  private sampleEdges(buf: EdgeBufferState, rawBoost: boolean, rawParry: boolean, rawVent: boolean): { boost: boolean; parry: boolean; vent: boolean } {
+    const now = performance.now();
+    if (rawBoost && !buf.prevBoost) buf.boostBufUntil = now + INPUT_BUFFER_MS;
+    if (rawParry && !buf.prevParry) buf.parryBufUntil = now + INPUT_BUFFER_MS;
+    if (rawVent && !buf.prevVent) buf.ventBufUntil = now + INPUT_BUFFER_MS;
+    buf.prevBoost = rawBoost;
+    buf.prevParry = rawParry;
+    buf.prevVent = rawVent;
+    return {
+      boost: now <= buf.boostBufUntil,
+      parry: now <= buf.parryBufUntil,
+      vent: now <= buf.ventBufUntil,
+    };
+  }
+
+  public consumeEdgeBuffer(playerIdx: 0 | 1, kind: 'boost' | 'parry' | 'vent'): void {
+    const buf = playerIdx === 0 ? this.edgeP1 : this.edgeP2;
+    if (kind === 'boost') buf.boostBufUntil = 0;
+    else if (kind === 'parry') buf.parryBufUntil = 0;
+    else buf.ventBufUntil = 0;
   }
 
   public getConnectedGamepads(): Gamepad[] {
@@ -143,10 +205,6 @@ export class InputManager {
       if (gp && gp.connected) out.push(gp);
     }
     return out;
-  }
-
-  public getMouseNdc(): { x: number; y: number; active: boolean } {
-    return { x: this.mouseNdcX, y: this.mouseNdcY, active: this.mouseMoved };
   }
 
   public consumePausePress(): boolean {
@@ -165,7 +223,6 @@ export class InputManager {
       const pressed = (idx: number) => Boolean(gp.buttons[idx]?.pressed);
       const justPressed = (idx: number) => pressed(idx) && !prev[idx];
 
-      // Allow Gamepad 1 (or any extra pad) to hot-join Couch Co-op!
       if (gp.index >= 1 && !this.couchP2Joined && (justPressed(0) || justPressed(9))) {
         this.couchCoopEnabled = true;
         this.couchP2Joined = true;
@@ -207,10 +264,12 @@ export class InputManager {
   public samplePlayer1(screenToWorld: (ndcX: number, ndcY: number) => { x: number; y: number }): PlayerInputState {
     const pads = this.getConnectedGamepads();
     const dz = this.settings.deadzone;
+    const now = performance.now();
 
     // 1. Touch twin-stick
     if (this.touch.active) {
       const autoFire = this.settings.autoFireTouch && this.touch.aimMag > 0.42;
+      const edges = this.sampleEdges(this.edgeP1, this.touch.boost, this.touch.parry, this.touch.vent);
       return {
         moveX: this.touch.moveX,
         moveY: this.touch.moveY,
@@ -219,39 +278,29 @@ export class InputManager {
         aimActive: this.touch.aimMag > 0.15,
         firePrimary: this.touch.firePrimary || autoFire,
         fireSecondary: this.touch.fireSecondary,
-        boost: this.touch.boost,
-        parry: this.touch.parry,
-        vent: this.touch.vent,
+        boost: edges.boost,
+        parry: edges.parry,
+        vent: edges.vent,
         pause: this.consumePausePress(),
         source: 'touch',
       };
     }
 
-    // 2. Keyboard + Mouse input
+    // 2. Keyboard + Mouse input (NOTE: KeyJ/KeyK are disabled for P1 when split-keyboard Couch Co-op is active!)
     let kx = 0;
     let ky = 0;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) kx -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) kx += 1;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) ky -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) ky += 1;
+    if (this.keys.has('KeyA') || (!this.couchCoopEnabled && this.keys.has('ArrowLeft'))) kx -= 1;
+    if (this.keys.has('KeyD') || (!this.couchCoopEnabled && this.keys.has('ArrowRight'))) kx += 1;
+    if (this.keys.has('KeyW') || (!this.couchCoopEnabled && this.keys.has('ArrowUp'))) ky -= 1;
+    if (this.keys.has('KeyS') || (!this.couchCoopEnabled && this.keys.has('ArrowDown'))) ky += 1;
     const kmag = Math.hypot(kx, ky);
     if (kmag > 1) {
       kx /= kmag;
       ky /= kmag;
     }
 
-    // 3. Gamepad 0 (if no couch P2 is using pad 0, OR always allow pad 0 for P1 unless KB+M is active and pad 0 is assigned to P2)
-    const kbmActive =
-      kmag > 0 ||
-      this.mouseButtons.left ||
-      this.mouseButtons.right ||
-      this.keys.has('Space') ||
-      this.keys.has('ShiftLeft') ||
-      this.keys.has('KeyE') ||
-      this.keys.has('KeyQ');
-
     const pad0 = pads[0];
-    if (pad0 && !(this.couchCoopEnabled && pads.length === 1 && kbmActive)) {
+    if (pad0 && !(this.couchCoopEnabled && pads.length === 1 && now - this.lastKbmActivityMs < 3000)) {
       const ls = processStick(pad0.axes[0] ?? 0, (pad0.axes[1] ?? 0) * (this.settings.invertY ? -1 : 1), dz, 1.35);
       const rs = processStick(pad0.axes[2] ?? 0, (pad0.axes[3] ?? 0) * (this.settings.invertY ? -1 : 1), dz, 1.85);
       const rt = (pad0.buttons[7]?.value ?? 0) > 0.25 || Boolean(pad0.buttons[7]?.pressed);
@@ -261,9 +310,11 @@ export class InputManager {
       const btnA = Boolean(pad0.buttons[0]?.pressed);
       const btnX = Boolean(pad0.buttons[2]?.pressed);
       const btnB = Boolean(pad0.buttons[1]?.pressed);
-      const padHasActivity = ls.mag > 0 || rs.mag > 0 || rt || lt || rb || lb || btnA || btnX || btnB;
+      const padHasActivity = ls.mag > 0.05 || rs.mag > 0.05 || rt || lt || rb || lb || btnA || btnX || btnB;
 
-      if (padHasActivity && !kbmActive) {
+      if (padHasActivity) this.lastPad0ActivityMs = now;
+      if (this.lastPad0ActivityMs > this.lastKbmActivityMs + 150) {
+        const edges = this.sampleEdges(this.edgeP1, lt || btnA, lb, btnX);
         return {
           moveX: ls.x,
           moveY: ls.y,
@@ -272,15 +323,21 @@ export class InputManager {
           aimActive: rs.mag > 0.12,
           firePrimary: rt || rs.mag > 0.85,
           fireSecondary: rb || btnB,
-          boost: lt || btnA,
-          parry: lb,
-          vent: btnX,
+          boost: edges.boost,
+          parry: edges.parry,
+          vent: edges.vent,
           pause: this.consumePausePress(),
           source: 'gamepad',
           gamepadIndex: pad0.index,
         };
       }
     }
+
+    const allowAltKeys = !this.couchCoopEnabled;
+    const rawBoost = this.keys.has('Space') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const rawParry = this.mouseButtons.right || this.keys.has('KeyE') || this.keys.has('KeyF');
+    const rawVent = this.keys.has('KeyR');
+    const edges = this.sampleEdges(this.edgeP1, rawBoost, rawParry, rawVent);
 
     const worldAim = screenToWorld(this.mouseNdcX, this.mouseNdcY);
     return {
@@ -291,11 +348,11 @@ export class InputManager {
       aimActive: this.mouseMoved,
       aimWorldX: worldAim.x,
       aimWorldY: worldAim.y,
-      firePrimary: this.mouseButtons.left || this.keys.has('KeyJ'),
-      fireSecondary: this.keys.has('KeyQ') || this.mouseButtons.middle || this.keys.has('KeyK'),
-      boost: this.keys.has('Space') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
-      parry: this.mouseButtons.right || this.keys.has('KeyE') || this.keys.has('KeyF'),
-      vent: this.keys.has('KeyR'),
+      firePrimary: this.mouseButtons.left || (allowAltKeys && this.keys.has('KeyJ')),
+      fireSecondary: this.keys.has('KeyQ') || this.mouseButtons.middle || (allowAltKeys && this.keys.has('KeyK')),
+      boost: edges.boost,
+      parry: edges.parry,
+      vent: edges.vent,
       pause: this.consumePausePress(),
       source: 'kbm',
     };
@@ -306,7 +363,6 @@ export class InputManager {
     const pads = this.getConnectedGamepads();
     const dz = this.settings.deadzone;
 
-    // If 2+ gamepads: pad 1 controls P2. If 1 gamepad + KB/M P1: pad 0 controls P2!
     const pad = pads.length >= 2 ? pads[1] : pads[0];
     if (pad) {
       const ls = processStick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, dz, 1.35);
@@ -318,6 +374,7 @@ export class InputManager {
       const btnA = Boolean(pad.buttons[0]?.pressed);
       const btnX = Boolean(pad.buttons[2]?.pressed);
       const btnB = Boolean(pad.buttons[1]?.pressed);
+      const edges = this.sampleEdges(this.edgeP2, lt || btnA, lb, btnX);
       return {
         moveX: ls.x,
         moveY: ls.y,
@@ -326,27 +383,28 @@ export class InputManager {
         aimActive: rs.mag > 0.12,
         firePrimary: rt || rs.mag > 0.78,
         fireSecondary: rb || btnB,
-        boost: lt || btnA,
-        parry: lb,
-        vent: btnX,
+        boost: edges.boost,
+        parry: edges.parry,
+        vent: edges.vent,
         pause: false,
         source: 'gamepad',
         gamepadIndex: pad.index,
       };
     }
 
-    // Fallback: Split-keyboard IJKL + U/O/N/M for testing couch co-op without a gamepad!
+    // Conflict-free Split-Keyboard P2: IJKL (or Arrows) + U fire + O secondary + N boost + M parry + P vent!
     let mx = 0;
     let my = 0;
-    if (this.keys.has('KeyJ')) mx -= 1;
-    if (this.keys.has('KeyL')) mx += 1;
-    if (this.keys.has('KeyI')) my -= 1;
-    if (this.keys.has('KeyK')) my += 1;
+    if (this.keys.has('KeyJ') || this.keys.has('ArrowLeft')) mx -= 1;
+    if (this.keys.has('KeyL') || this.keys.has('ArrowRight')) mx += 1;
+    if (this.keys.has('KeyI') || this.keys.has('ArrowUp')) my -= 1;
+    if (this.keys.has('KeyK') || this.keys.has('ArrowDown')) my += 1;
     const m = Math.hypot(mx, my);
     if (m > 1) {
       mx /= m;
       my /= m;
     }
+    const edges = this.sampleEdges(this.edgeP2, this.keys.has('KeyN'), this.keys.has('KeyM'), this.keys.has('KeyP'));
     return {
       moveX: mx,
       moveY: my,
@@ -355,9 +413,9 @@ export class InputManager {
       aimActive: m > 0.1,
       firePrimary: this.keys.has('KeyU') || this.keys.has('Enter'),
       fireSecondary: this.keys.has('KeyO'),
-      boost: this.keys.has('KeyN'),
-      parry: this.keys.has('KeyM'),
-      vent: this.keys.has('KeyP'),
+      boost: edges.boost,
+      parry: edges.parry,
+      vent: edges.vent,
       pause: false,
       source: 'kbm',
     };

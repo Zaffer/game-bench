@@ -11,7 +11,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#e8a238',
     icon: '⚡',
     description: 'Coughs amber sparks, leaks coolant, keeps the lights barely on.',
-    synergyText: 'Adjacent Conduits gain +12% power output.',
+    synergyText: 'Adjacent Conduits +6W power; adjacent Weapons +14% DMG & +10% RoF.',
     powerDelta: 18,
     mass: 14,
     hullBonus: 15,
@@ -23,6 +23,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     capacitorBonus: 20,
     damageMult: 0,
     fireRateMult: 0,
+    unlockCost: 90,
+    maxCopies: 2,
   },
   reactor_flux: {
     id: 'reactor_flux',
@@ -33,7 +35,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#3be8ff',
     icon: '⚛',
     description: 'Stolen toll-relay generator. Clean, vicious energy delivery.',
-    synergyText: 'Adjacent Weapons gain +18% fire rate; Conduits boost power +20%.',
+    synergyText: 'Adjacent Conduits +6W; adjacent Weapons +14% DMG; adjacent Thrusters +10 Thrust.',
     powerDelta: 34,
     mass: 16,
     hullBonus: 25,
@@ -46,6 +48,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0.05,
     fireRateMult: 0.05,
     unlockCost: 180,
+    maxCopies: 2,
   },
   reactor_starcore: {
     id: 'reactor_starcore',
@@ -55,8 +58,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     tier: 4,
     color: '#ff9e3d',
     icon: '☀',
-    description: 'Miniaturized stellar siphon recovered from Hearth-09. God-tier output.',
-    synergyText: 'Supercharges EVERY adjacent module: +25% damage, cooling, or shields.',
+    description: 'Miniaturized stellar siphon recovered from Hearth-09. Unique god-tier core.',
+    synergyText: 'Supercharges EVERY adjacent module: +24% weapon DMG, +18 cooling, +35 shields, or +10W.',
     powerDelta: 56,
     mass: 18,
     hullBonus: 55,
@@ -68,7 +71,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     capacitorBonus: 70,
     damageMult: 0.16,
     fireRateMult: 0.12,
-    unlockCost: 520,
+    unlockCost: 480,
+    maxCopies: 1,
   },
 
   // === PRIMARY WEAPONS ===
@@ -79,7 +83,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'weapon_primary',
     tier: 1,
     color: '#c98a5b',
-    icon: '🔫',
+    icon: '▪',
     description: 'Sputtering single-barrel kinetic salvager. Pathetic, reliable, loud.',
     synergyText: 'Detonates ARC-primed targets for Kinetic Shatter.',
     powerDelta: -5,
@@ -95,6 +99,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     fireRateMult: 0,
     weaponKind: 'rust_autocannon',
     element: 'kinetic',
+    unlockCost: 60,
+    maxCopies: 2,
   },
   wpn_rotary_gatling: {
     id: 'wpn_rotary_gatling',
@@ -103,9 +109,9 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'weapon_primary',
     tier: 2,
     color: '#ffd166',
-    icon: '💥',
+    icon: '✦',
     description: 'High-RPM twin kinetic shredder. Chews armor & shatters Arc-primed foes.',
-    synergyText: 'Adjacent Radiators reduce heat buildup by 28%.',
+    synergyText: 'Adjacent Radiators cut per-shot heat buildup by 25% & boost RoF +12%.',
     powerDelta: -10,
     mass: 12,
     hullBonus: 0,
@@ -120,6 +126,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     weaponKind: 'rotary_gatling',
     element: 'kinetic',
     unlockCost: 140,
+    maxCopies: 2,
   },
   wpn_plasma_repeater: {
     id: 'wpn_plasma_repeater',
@@ -128,9 +135,9 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'weapon_primary',
     tier: 2,
     color: '#ff5a1f',
-    icon: '🔥',
+    icon: '◆',
     description: 'Twin superheated bolts that prime targets with THERMAL melt.',
-    synergyText: 'Primes enemies with THERMAL. Pair with Grav/Pulse to detonate Implosion Nova!',
+    synergyText: 'Primes enemies with THERMAL. Pair with Grav/Parry to detonate Implosion Nova!',
     powerDelta: -11,
     mass: 10,
     hullBonus: 0,
@@ -145,6 +152,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     weaponKind: 'plasma_repeater',
     element: 'thermal',
     unlockCost: 190,
+    maxCopies: 2,
   },
   wpn_arc_flak: {
     id: 'wpn_arc_flak',
@@ -154,8 +162,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     tier: 3,
     color: '#9b6bff',
     icon: '⚡',
-    description: 'Wide burst of ionized bolts that strip Phalanx shields and prime ARC.',
-    synergyText: 'Adjacent Conduits add +25% bolt spread & chain range.',
+    description: 'Wide burst of ionized bolts that shred Phalanx shields and prime ARC.',
+    synergyText: 'Adjacent Conduits add +12% DMG & +3 Cap Regen.',
     powerDelta: -14,
     mass: 11,
     hullBonus: 0,
@@ -170,6 +178,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     weaponKind: 'arc_flak',
     element: 'arc',
     unlockCost: 260,
+    maxCopies: 2,
   },
   wpn_rail_lance: {
     id: 'wpn_rail_lance',
@@ -179,7 +188,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     tier: 3,
     color: '#3be8ff',
     icon: '☄',
-    description: 'Piercing hypersonic kinetic-arc lance. Rewards precision & weakpoint flanks.',
+    description: 'Instant hitscan ionizing rail beam. Pierces entire lines & rewards flank precision.',
     synergyText: 'Pierces all enemies; chains 100% crit across Singularity-linked targets!',
     powerDelta: -16,
     mass: 14,
@@ -195,6 +204,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     weaponKind: 'rail_lance',
     element: 'kinetic',
     unlockCost: 340,
+    maxCopies: 1,
   },
   wpn_solaris_beam: {
     id: 'wpn_solaris_beam',
@@ -203,9 +213,9 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'weapon_primary',
     tier: 4,
     color: '#fff0a8',
-    icon: '✦',
-    description: 'God-tier resonant tri-beam cannon. Melts dreadnought plating into stardust.',
-    synergyText: 'Unleashes tri-vector thermal+arc beams when powered by Star-Core!',
+    icon: '★',
+    description: 'Continuous tri-vector solar laser forged exclusively in the Alloy Foundry.',
+    synergyText: 'Sustained burning beam + ARC twin rails. Unique Foundry masterpiece.',
     powerDelta: -22,
     mass: 15,
     hullBonus: 10,
@@ -219,7 +229,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     fireRateMult: 0.22,
     weaponKind: 'solaris_beam',
     element: 'thermal',
-    unlockCost: 620,
+    foundryOnly: true,
+    maxCopies: 1,
     foundryRecipeId: 'craft_solaris_beam',
   },
 
@@ -248,6 +259,33 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     weaponKind: 'emp_torpedo',
     element: 'arc',
     unlockCost: 90,
+    maxCopies: 1,
+  },
+  sec_tether_harpoon: {
+    id: 'sec_tether_harpoon',
+    name: 'Graviton Tether Harpoon',
+    shortName: 'Harpoon',
+    category: 'weapon_secondary',
+    tier: 2,
+    color: '#34f5a4',
+    icon: '⚓',
+    description: 'Fires a magnetic tether that yanks enemies into clusters, strips shields & primes ARC.',
+    synergyText: 'Links targets together for instant Railgun chain-crits & Kinetic Shatters!',
+    powerDelta: -9,
+    mass: 8,
+    hullBonus: 8,
+    shieldBonus: 10,
+    shieldRegen: 0,
+    thrustBonus: 0,
+    heatCapacity: 0,
+    coolingRate: 0,
+    capacitorBonus: 16,
+    damageMult: 0.1,
+    fireRateMult: 0,
+    weaponKind: 'tether_harpoon',
+    element: 'grav',
+    unlockCost: 210,
+    maxCopies: 1,
   },
   sec_singularity: {
     id: 'sec_singularity',
@@ -273,6 +311,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     weaponKind: 'singularity_mortar',
     element: 'grav',
     unlockCost: 290,
+    maxCopies: 1,
   },
   sec_prism_nova: {
     id: 'sec_prism_nova',
@@ -282,7 +321,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     tier: 4,
     color: '#53ffd9',
     icon: '✴',
-    description: 'Homing resonant star-shards that seek weakpoints and detonate ALL primes.',
+    description: 'Homing resonant star-shards crafted exclusively in the Alloy Foundry.',
     synergyText: 'Detonates both ARC & THERMAL primes simultaneously for Supernova Chains!',
     powerDelta: -16,
     mass: 9,
@@ -297,7 +336,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     fireRateMult: 0.08,
     weaponKind: 'prism_nova',
     element: 'grav',
-    unlockCost: 540,
+    foundryOnly: true,
+    maxCopies: 1,
     foundryRecipeId: 'craft_prism_nova',
   },
 
@@ -311,7 +351,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#ff914d',
     icon: '➤',
     description: 'Barely stops you from kissing asteroids. Rattles your molars.',
-    synergyText: 'Adjacent Reactors improve boost efficiency.',
+    synergyText: 'Adjacent Reactors/Conduits add +10 Thrust & +2 Cap Regen.',
     powerDelta: -4,
     mass: 6,
     hullBonus: 0,
@@ -323,6 +363,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     capacitorBonus: 0,
     damageMult: 0,
     fireRateMult: 0,
+    unlockCost: 75,
+    maxCopies: 2,
   },
   thruster_vector: {
     id: 'thruster_vector',
@@ -333,7 +375,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#46d9ff',
     icon: '»',
     description: 'Razor-sharp lateral counter-thrust and longer boost invulnerability.',
-    synergyText: 'Adjacent Capacitors increase Graze energy gain.',
+    synergyText: 'Adjacent Reactors/Conduits add +10 Thrust & +2 Cap Regen.',
     powerDelta: -8,
     mass: 7,
     hullBonus: 5,
@@ -346,6 +388,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0,
     fireRateMult: 0.05,
     unlockCost: 150,
+    maxCopies: 2,
   },
   thruster_phase: {
     id: 'thruster_phase',
@@ -354,9 +397,9 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'thruster',
     tier: 4,
     color: '#88f7ff',
-    icon: '✦',
+    icon: '✧',
     description: 'Folds local inertia for instantaneous snap-dodges and glowing afterimages.',
-    synergyText: 'Grants insane maneuverability + adds wing engine nacelles!',
+    synergyText: 'Grants apex maneuverability + mounts visible wing engine nacelles!',
     powerDelta: -12,
     mass: 6,
     hullBonus: 15,
@@ -368,7 +411,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     capacitorBonus: 25,
     damageMult: 0.08,
     fireRateMult: 0.08,
-    unlockCost: 460,
+    unlockCost: 440,
+    maxCopies: 1,
   },
 
   // === SHIELDS ===
@@ -379,9 +423,9 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'shield',
     tier: 1,
     color: '#39b8ff',
-    icon: '🛡',
+    icon: '⛨',
     description: 'Thin magnetic skin. Absorbs a stray shot or two before whining.',
-    synergyText: 'Adjacent Conduits boost recharge speed +35%.',
+    synergyText: 'Adjacent Conduits add +4 Shield Regen; Armor adds +22 Hull & +16 Shield.',
     powerDelta: -5,
     mass: 6,
     hullBonus: 0,
@@ -393,7 +437,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     capacitorBonus: 8,
     damageMult: 0,
     fireRateMult: 0,
-    unlockCost: 80,
+    unlockCost: 85,
+    maxCopies: 2,
   },
   shield_aegis: {
     id: 'shield_aegis',
@@ -404,7 +449,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#2be4ff',
     icon: '❖',
     description: 'Hex-lattice barrier with rapid recharge and wide Parry-Reflect arc.',
-    synergyText: 'Overclocks your Parry-Reflect radius & reflected shot damage!',
+    synergyText: 'Overclocks Parry-Reflect radius (+36%) & adjacent Star-Core adds +35 Shield!',
     powerDelta: -11,
     mass: 9,
     hullBonus: 15,
@@ -417,6 +462,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0.05,
     fireRateMult: 0,
     unlockCost: 310,
+    maxCopies: 2,
   },
 
   // === RADIATORS & COOLING ===
@@ -429,7 +475,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#57e3c7',
     icon: '❄',
     description: 'Extends glowing heat sinks to keep weapons firing in the Overclock Sweet Spot.',
-    synergyText: 'Adjacent Weapons dissipate heat 28% faster & hit harder in Sweet Spot!',
+    synergyText: 'Adjacent Weapons generate 22% LESS heat, cool +12/s faster & gain +12% RoF!',
     powerDelta: -2,
     mass: 5,
     hullBonus: 8,
@@ -442,6 +488,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0,
     fireRateMult: 0.08,
     unlockCost: 95,
+    maxCopies: 3,
   },
   rad_cryo: {
     id: 'rad_cryo',
@@ -452,7 +499,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#6bf2ff',
     icon: '❆',
     description: 'Liquid-helium manifold. Turns Active Vent into a massive frost-shockwave.',
-    synergyText: 'Adjacent Weapons gain +20% fire rate & +40% cooling.',
+    synergyText: 'Adjacent Weapons generate 28% LESS heat & cool +16/s faster!',
     powerDelta: -6,
     mass: 7,
     hullBonus: 14,
@@ -465,6 +512,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0.08,
     fireRateMult: 0.14,
     unlockCost: 290,
+    maxCopies: 2,
   },
 
   // === CONDUITS / CAPACITORS ===
@@ -477,7 +525,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#b47bff',
     icon: '╬',
     description: 'Routes reactor surge cleanly across adjacent cells.',
-    synergyText: 'Links adjacent Reactor -> Weapons/Shields for +18% bonus stats each!',
+    synergyText: 'Adjacent Reactor +6W power; adjacent Weapons/Shields +12% DMG & +4 Shield Regen.',
     powerDelta: 4,
     mass: 4,
     hullBonus: 5,
@@ -490,6 +538,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0.1,
     fireRateMult: 0.1,
     unlockCost: 165,
+    maxCopies: 3,
   },
 
   // === ARMOR ===
@@ -502,7 +551,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#9aa4b8',
     icon: '▤',
     description: 'Heavy salvage hull plating. Soaks punishment at the cost of mass.',
-    synergyText: 'Adjacent Reactors & Shields gain +15% structural integrity.',
+    synergyText: 'Adjacent Reactors & Shields gain +22 Hull & +16 Shield.',
     powerDelta: 0,
     mass: 12,
     hullBonus: 65,
@@ -515,6 +564,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0,
     fireRateMult: 0,
     unlockCost: 110,
+    maxCopies: 3,
   },
   armor_starglass: {
     id: 'armor_starglass',
@@ -523,13 +573,13 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     category: 'armor',
     tier: 3,
     color: '#ffbe6b',
-    icon: '◆',
-    description: 'Featherweight crystalline armor forged in the Foundry. Absorbs & reflects.',
-    synergyText: 'Adds massive hull with almost zero mass penalty + +12% weapon damage!',
+    icon: '◇',
+    description: 'Featherweight crystalline armor annealed exclusively in the Alloy Foundry.',
+    synergyText: 'Massive hull at featherweight mass + reinforces adjacent Shields/Reactors!',
     powerDelta: -3,
     mass: 4,
-    hullBonus: 120,
-    shieldBonus: 35,
+    hullBonus: 125,
+    shieldBonus: 38,
     shieldRegen: 4,
     thrustBonus: 8,
     heatCapacity: 20,
@@ -537,7 +587,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     capacitorBonus: 15,
     damageMult: 0.12,
     fireRateMult: 0.06,
-    unlockCost: 380,
+    foundryOnly: true,
+    maxCopies: 2,
     foundryRecipeId: 'craft_starglass_armor',
   },
 
@@ -551,7 +602,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     color: '#ffb84d',
     icon: '🐾',
     description: 'Upgrades Pippin with rapid hull-weld arcs, wider tractor scoop & primer zaps!',
-    synergyText: 'Boosts Pippin wing-buddy repair & attack speed +60%!',
+    synergyText: 'Neural-syncs every adjacent module (+10% DMG/RoF, +5 cooling) & supercharges Pippin!',
     powerDelta: -4,
     mass: 4,
     hullBonus: 20,
@@ -564,6 +615,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0.1,
     fireRateMult: 0.08,
     unlockCost: 175,
+    maxCopies: 1,
   },
   ai_ghost_cloak: {
     id: 'ai_ghost_cloak',
@@ -573,8 +625,8 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     tier: 4,
     color: '#34f5a4',
     icon: '◈',
-    description: 'Black-market Helix Breach reward. Boosts twin-barrel output & Parry window.',
-    synergyText: 'Unlocks Twin-Barrel overclock & boosts ALL adjacent modules +20%!',
+    description: 'Unique Helix Breach Tier 3 reward. Overclocks twin barrels & Parry window.',
+    synergyText: 'Unlocks Twin-Barrel overclock & boosts EVERY adjacent module (+16% DMG/RoF)!',
     powerDelta: -5,
     mass: 3,
     hullBonus: 15,
@@ -587,6 +639,7 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     damageMult: 0.28,
     fireRateMult: 0.22,
     unlockCost: 480,
+    maxCopies: 1,
   },
 };
 
@@ -595,9 +648,7 @@ export function getGridSizeForTier(tier: 1 | 2 | 3): number {
 }
 
 export function isCellActiveInChassis(gx: number, gy: number, gridSize: number): boolean {
-  // Subtle chamfered ship-hull silhouette: corners cut on 5x5 and 6x6 for organic engineering puzzle!
   if (gridSize === 4) {
-    // 14 cells (skip rear-bottom corners? Actually keep 14 cells: skip top corners (0,0) and (3,0))
     if ((gx === 0 || gx === 3) && gy === 0) return false;
     return true;
   }
@@ -606,15 +657,21 @@ export function isCellActiveInChassis(gx: number, gy: number, gridSize: number):
     if ((gx === 0 || gx === 4) && gy === 4) return false;
     return true;
   }
-  // 6x6 Apex Sovereign: 32 cells
   if ((gx === 0 || gx === 5) && (gy === 0 || gy === 5)) return false;
   return true;
+}
+
+export function getPlacedCount(placed: PlacedModule[], moduleId: string): number {
+  let c = 0;
+  for (const p of placed) if (p.moduleId === moduleId) c++;
+  return c;
 }
 
 export function computeShipStats(
   chassisTier: 1 | 2 | 3,
   placed: PlacedModule[],
-  pippinBuffActive = false
+  pippinBuffActive = false,
+  marenRapport = 1
 ): ComputedShipStats {
   const gridSize = getGridSizeForTier(chassisTier);
   const byCoord = new Map<string, { placed: PlacedModule; def: GridModuleDef }>();
@@ -636,6 +693,8 @@ export function computeShipStats(
   let thrustTotal = chassisTier === 1 ? 18 : chassisTier === 2 ? 32 : 48;
   let maxHeat = 100;
   let coolingRate = 24;
+  let heatGenMult = 1.0;
+  let comboDmgMult = marenRapport >= 3 ? 1.2 : 1.0;
   let maxCapacitor = 80;
   let capacitorRegen = 12;
   let damageMult = chassisTier === 1 ? 0.85 : chassisTier === 2 ? 1.15 : 1.5;
@@ -693,7 +752,7 @@ export function computeShipStats(
     if (def.id === 'thruster_phase' || def.id === 'wpn_solaris_beam') hasWingPods = true;
   }
 
-  // Adjacency synergy evaluation!
+  // Exact 1:1 Adjacency Synergy Solver matching every tooltip!
   const synergyLinks: ComputedShipStats['synergyLinks'] = [];
   const dirs = [
     [1, 0],
@@ -707,48 +766,70 @@ export function computeShipStats(
       const b = neighbor.placed;
       const db = neighbor.def;
       const cats = new Set([da.category, db.category]);
+      const hasStarCore = da.id === 'reactor_starcore' || db.id === 'reactor_starcore';
+      const hasGhost = da.id === 'ai_ghost_cloak' || db.id === 'ai_ghost_cloak';
 
-      // Reactor <-> Conduit
       if (cats.has('reactor') && cats.has('conduit')) {
-        powerGenerated += 6;
+        const w = hasStarCore ? 10 : 6;
+        powerGenerated += w;
         capacitorRegen += 3;
-        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Power Surge +6W', color: '#b47bff' });
-      }
-      // Reactor <-> Weapon
-      else if (cats.has('reactor') && (cats.has('weapon_primary') || cats.has('weapon_secondary'))) {
-        const boost = da.id === 'reactor_starcore' || db.id === 'reactor_starcore' ? 0.24 : 0.14;
+        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: `Power Surge +${w}W`, color: '#b47bff' });
+      } else if (cats.has('reactor') && (cats.has('weapon_primary') || cats.has('weapon_secondary'))) {
+        const boost = hasStarCore ? 0.24 : 0.14;
         damageMult += boost;
         fireRateMult += 0.1;
-        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Direct Overdrive', color: '#ff9e3d' });
-      }
-      // Radiator <-> Weapon
-      else if (cats.has('radiator') && (cats.has('weapon_primary') || cats.has('weapon_secondary'))) {
-        coolingRate += 12;
+        synergyLinks.push({
+          ax: a.gx,
+          ay: a.gy,
+          bx: b.gx,
+          by: b.gy,
+          label: hasStarCore ? 'Star Overdrive +24%' : 'Direct Overdrive +14%',
+          color: '#ff9e3d',
+        });
+      } else if (hasStarCore && cats.has('shield')) {
+        maxShield += 35;
+        shieldRegen += 6;
+        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Star Barrier +35', color: '#3be8ff' });
+      } else if (hasStarCore && cats.has('radiator')) {
+        coolingRate += 18;
+        heatGenMult *= 0.85;
+        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Solar Heatsink +18', color: '#57e3c7' });
+      } else if (cats.has('radiator') && (cats.has('weapon_primary') || cats.has('weapon_secondary'))) {
+        const isCryo = da.id === 'rad_cryo' || db.id === 'rad_cryo';
+        coolingRate += isCryo ? 16 : 12;
         fireRateMult += 0.12;
-        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Cryo-Feed', color: '#57e3c7' });
-      }
-      // Conduit <-> Weapon or Shield
-      else if (cats.has('conduit') && (cats.has('weapon_primary') || cats.has('weapon_secondary') || cats.has('shield'))) {
+        heatGenMult *= isCryo ? 0.72 : 0.78;
+        synergyLinks.push({
+          ax: a.gx,
+          ay: a.gy,
+          bx: b.gx,
+          by: b.gy,
+          label: isCryo ? 'Cryo-Feed -28% Heat' : 'Thermal Pipe -22% Heat',
+          color: '#57e3c7',
+        });
+      } else if (cats.has('conduit') && (cats.has('weapon_primary') || cats.has('weapon_secondary') || cats.has('shield'))) {
         damageMult += 0.12;
         shieldRegen += 4;
         capacitorRegen += 3;
-        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Flux Link', color: '#3be8ff' });
-      }
-      // AI Core <-> Anything
-      else if (cats.has('ai_core')) {
-        damageMult += 0.1;
-        fireRateMult += 0.1;
+        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Flux Link +12%', color: '#3be8ff' });
+      } else if (cats.has('ai_core')) {
+        const boost = hasGhost ? 0.16 : 0.1;
+        damageMult += boost;
+        fireRateMult += boost;
         coolingRate += 5;
-        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Neural Sync', color: '#34f5a4' });
-      }
-      // Armor <-> Shield or Reactor
-      else if (cats.has('armor') && (cats.has('shield') || cats.has('reactor'))) {
+        synergyLinks.push({
+          ax: a.gx,
+          ay: a.gy,
+          bx: b.gx,
+          by: b.gy,
+          label: hasGhost ? 'Ghost Overclock +16%' : 'Neural Sync +10%',
+          color: '#34f5a4',
+        });
+      } else if (cats.has('armor') && (cats.has('shield') || cats.has('reactor'))) {
         maxHull += 22;
         maxShield += 16;
-        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Reinforced Bulkhead', color: '#ffd166' });
-      }
-      // Thruster <-> Reactor or Conduit
-      else if (cats.has('thruster') && (cats.has('reactor') || cats.has('conduit'))) {
+        synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Bulkhead +22H/+16S', color: '#ffd166' });
+      } else if (cats.has('thruster') && (cats.has('reactor') || cats.has('conduit'))) {
         thrustTotal += 10;
         capacitorRegen += 2;
         synergyLinks.push({ ax: a.gx, ay: a.gy, bx: b.gx, by: b.gy, label: 'Vector Afterburn', color: '#46d9ff' });
@@ -756,7 +837,6 @@ export function computeShipStats(
     }
   }
 
-  // Pippin petting buff!
   if (pippinBuffActive) {
     capacitorRegen += 5;
     shieldRegen += 4;
@@ -771,7 +851,6 @@ export function computeShipStats(
     fireRateMult *= Math.max(0.55, powerRatio);
     shieldRegen *= Math.max(0.45, powerRatio);
   } else if (powerRatio >= 1.15) {
-    // Surplus power efficiency bonus!
     capacitorRegen *= 1.2;
     coolingRate *= 1.12;
   }
@@ -784,13 +863,16 @@ export function computeShipStats(
     warnings.push('No primary weapon mounted — fallback Rust Cannon active.');
   }
 
-  const powerRating = Math.round(
-    maxHull * 0.65 +
-      maxShield * 0.9 +
-      damageMult * fireRateMult * 150 +
-      maxSpeed * 4.5 +
-      synergyLinks.length * 32 +
-      chassisTier * 60
+  const powerRating = Math.max(
+    90,
+    Math.round(
+      (maxHull - 60) * 0.65 +
+        maxShield * 0.95 +
+        Math.max(0, damageMult * fireRateMult - 0.72) * 195 +
+        Math.max(0, maxSpeed - 14) * 5.2 +
+        synergyLinks.length * 36 +
+        (chassisTier - 1) * 120
+    )
   );
 
   return {
@@ -807,6 +889,8 @@ export function computeShipStats(
     accel: Math.round(accel),
     maxHeat: Math.round(maxHeat),
     coolingRate: Math.round(coolingRate),
+    heatGenMult: Math.max(0.45, Math.round(heatGenMult * 100) / 100),
+    comboDmgMult,
     maxCapacitor: Math.round(maxCapacitor),
     capacitorRegen: Math.round(capacitorRegen * 10) / 10,
     damageMult: Math.round(damageMult * 100) / 100,
@@ -836,19 +920,22 @@ export function getStarterPlacedModules(): PlacedModule[] {
 
 export function autoOptimizeLoadout(
   chassisTier: 1 | 2 | 3,
-  unlockedModules: string[],
+  inventory: Record<string, number>,
   style: 'balanced' | 'brawler' | 'sniper' | 'combo'
 ): PlacedModule[] {
   const gridSize = getGridSizeForTier(chassisTier);
-  const unlocked = new Set(unlockedModules);
-  const pickBest = (ids: string[]): string | null => {
+  const remaining: Record<string, number> = { ...inventory };
+  const takeBest = (ids: string[]): string | null => {
     for (const id of ids) {
-      if (unlocked.has(id)) return id;
+      if ((remaining[id] ?? 0) > 0) {
+        remaining[id]--;
+        return id;
+      }
     }
     return null;
   };
 
-  const reactor = pickBest(['reactor_starcore', 'reactor_flux', 'reactor_scrap']) ?? 'reactor_scrap';
+  const reactor = takeBest(['reactor_starcore', 'reactor_flux', 'reactor_scrap']) ?? 'reactor_scrap';
   const primaryOrder =
     style === 'sniper'
       ? ['wpn_rail_lance', 'wpn_solaris_beam', 'wpn_plasma_repeater', 'wpn_rotary_gatling', 'wpn_rust_cannon']
@@ -857,15 +944,19 @@ export function autoOptimizeLoadout(
         : style === 'brawler'
           ? ['wpn_solaris_beam', 'wpn_rotary_gatling', 'wpn_plasma_repeater', 'wpn_arc_flak', 'wpn_rust_cannon']
           : ['wpn_solaris_beam', 'wpn_rail_lance', 'wpn_arc_flak', 'wpn_plasma_repeater', 'wpn_rotary_gatling', 'wpn_rust_cannon'];
-  const primary = pickBest(primaryOrder) ?? 'wpn_rust_cannon';
-  const secondary = pickBest(['sec_prism_nova', 'sec_singularity', 'sec_emp_torpedo']);
-  const thruster = pickBest(['thruster_phase', 'thruster_vector', 'thruster_tug']) ?? 'thruster_tug';
-  const shield = pickBest(['shield_aegis', 'shield_scrap']);
-  const radiator = pickBest(['rad_cryo', 'rad_fins']);
-  const conduit = pickBest(['conduit_flux']);
-  const armor = pickBest(['armor_starglass', 'armor_plate']);
-  const ai1 = pickBest(['ai_ghost_cloak']);
-  const ai2 = pickBest(['ai_pippin_dock']);
+  const primary = takeBest(primaryOrder) ?? 'wpn_rust_cannon';
+  const secondary = takeBest(['sec_prism_nova', 'sec_singularity', 'sec_tether_harpoon', 'sec_emp_torpedo']);
+  const thruster = takeBest(['thruster_phase', 'thruster_vector', 'thruster_tug']) ?? 'thruster_tug';
+  const shield = takeBest(['shield_aegis', 'shield_scrap']);
+  const radiator = takeBest(['rad_cryo', 'rad_fins']);
+  const conduit = takeBest(['conduit_flux']);
+  const armor = takeBest(['armor_starglass', 'armor_plate']);
+  const ai1 = takeBest(['ai_ghost_cloak']);
+  const ai2 = takeBest(['ai_pippin_dock']);
+  const extraReactor = takeBest(['reactor_flux', 'reactor_scrap']);
+  const extraConduit = takeBest(['conduit_flux']);
+  const extraArmor = takeBest(['armor_starglass', 'armor_plate']);
+  const extraRad = takeBest(['rad_cryo', 'rad_fins']);
 
   const cx = Math.floor(gridSize / 2);
   const cy = Math.floor(gridSize / 2);
@@ -880,21 +971,11 @@ export function autoOptimizeLoadout(
     { id: ai1, gx: cx - 1, gy: cy + 1 },
     { id: ai2, gx: cx + 1, gy: cy + 1 },
     { id: armor, gx: cx, gy: Math.min(gridSize - 1, cy + 2) },
+    { id: extraReactor, gx: Math.max(0, cx - 2), gy: cy },
+    { id: extraConduit, gx: Math.min(gridSize - 1, cx + 2), gy: cy },
+    { id: extraArmor, gx: Math.max(0, cx - 1), gy: Math.min(gridSize - 1, cy + 2) },
+    { id: extraRad, gx: cx + 1, gy: Math.max(0, cy - 2) },
   ];
-
-  // Add second reactor or extra modules for Tier 2/3 power headroom
-  if (chassisTier >= 2 && unlocked.has('reactor_flux')) {
-    desired.push({ id: 'reactor_flux', gx: Math.max(0, cx - 2), gy: cy });
-  }
-  if (chassisTier >= 3 && unlocked.has('conduit_flux')) {
-    desired.push({ id: 'conduit_flux', gx: Math.min(gridSize - 1, cx + 2), gy: cy });
-  }
-  if (chassisTier >= 2 && armor) {
-    desired.push({ id: armor, gx: Math.max(0, cx - 1), gy: Math.min(gridSize - 1, cy + 2) });
-  }
-  if (chassisTier >= 3 && radiator) {
-    desired.push({ id: radiator, gx: cx + 1, gy: Math.max(0, cy - 2) });
-  }
 
   const out: PlacedModule[] = [];
   const used = new Set<string>();

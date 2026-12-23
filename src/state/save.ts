@@ -5,10 +5,10 @@ import { getStarterPlacedModules } from './modules';
 export function createDefaultSave(): SaveData {
   const now = Date.now();
   return {
-    version: 1,
+    version: 2,
     createdAt: now,
     updatedAt: now,
-    scrap: 95,
+    scrap: 110,
     starGlass: 0,
     cryoCoolant: 1,
     chassisTier: 1,
@@ -21,7 +21,16 @@ export function createDefaultSave(): SaveData {
     helixBestTier: 0,
     helixBestScore: 0,
     unlockedModules: ['reactor_scrap', 'wpn_rust_cannon', 'thruster_tug', 'shield_scrap', 'sec_emp_torpedo'],
+    moduleInventory: {
+      reactor_scrap: 1,
+      wpn_rust_cannon: 1,
+      thruster_tug: 1,
+      shield_scrap: 1,
+      sec_emp_torpedo: 1,
+    },
     placedModules: getStarterPlacedModules(),
+    netCallsign: 'Cinder-01',
+    p2BuildPreset: 'combo',
     foundryJobs: [],
     crewRapport: {
       sera: 1,
@@ -65,12 +74,22 @@ export function loadSave(): SaveData {
     if (!raw) return createDefaultSave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     const def = createDefaultSave();
+    const unlocked = Array.isArray(parsed.unlockedModules) ? parsed.unlockedModules : def.unlockedModules;
+    const inv: Record<string, number> = { ...def.moduleInventory, ...(parsed.moduleInventory ?? {}) };
+    // Ensure every unlocked module has at least 1 owned copy for backward save compatibility
+    for (const mid of unlocked) {
+      if (!inv[mid] || inv[mid] < 1) inv[mid] = 1;
+    }
     return {
       ...def,
       ...parsed,
       crewRapport: { ...def.crewRapport, ...(parsed.crewRapport ?? {}) },
-      unlockedModules: Array.isArray(parsed.unlockedModules) ? parsed.unlockedModules : def.unlockedModules,
-      placedModules: Array.isArray(parsed.placedModules) && parsed.placedModules.length > 0 ? parsed.placedModules : def.placedModules,
+      unlockedModules: unlocked,
+      moduleInventory: inv,
+      placedModules:
+        Array.isArray(parsed.placedModules) && parsed.placedModules.length > 0
+          ? parsed.placedModules
+          : def.placedModules,
       foundryJobs: Array.isArray(parsed.foundryJobs) ? parsed.foundryJobs : [],
       completedMissions: Array.isArray(parsed.completedMissions) ? parsed.completedMissions : [],
       seenDialogues: Array.isArray(parsed.seenDialogues) ? parsed.seenDialogues : [],
@@ -85,13 +104,11 @@ export function loadSave(): SaveData {
 export function persistSave(save: SaveData): boolean {
   try {
     save.updatedAt = Date.now();
-    // Keep foundry jobs list pruned so save stays well under 500 kB
     if (save.foundryJobs.length > 32) {
       save.foundryJobs = save.foundryJobs.slice(-32);
     }
     const serialized = JSON.stringify(save);
     if (serialized.length > MAX_SAVE_BYTES) {
-      console.warn('[Cinderwake] Save size exceeded budget, pruning history');
       save.foundryJobs = save.foundryJobs.filter((j) => !j.claimed).slice(-12);
     }
     localStorage.setItem(STORAGE_KEYS.save, JSON.stringify(save));
@@ -103,7 +120,6 @@ export function persistSave(save: SaveData): boolean {
 }
 
 export function clearOwnSave(): void {
-  // Strictly delete ONLY our own cinderwake: keys!
   localStorage.removeItem(STORAGE_KEYS.save);
   localStorage.removeItem(STORAGE_KEYS.bestScores);
 }

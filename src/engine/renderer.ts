@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -38,17 +39,26 @@ export interface ParticleState {
   spin: number;
 }
 
+interface ShockRing {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  life: number;
+  maxLife: number;
+  maxRadius: number;
+}
+
 const MAX_PARTICLES = 2400;
 const MAX_PROJECTILE_INSTANCES = 650;
-const MAX_STAR_DUST = 480;
+const MAX_STAR_DUST = 320;
+const BEAM_POOL_SIZE = 64;
 
 const SKY_THEMES: Record<string, { c1: number; c2: number; star: number; ring: number; ambient: number }> = {
-  ice_ring: { c1: 0x061020, c2: 0x163954, star: 0xffb36b, ring: 0x7fd4ff, ambient: 0x7cb8e8 },
-  toll_relay: { c1: 0x090c1c, c2: 0x261d4a, star: 0xff8c42, ring: 0x5be8ff, ambient: 0x8ea0dc },
-  crucible: { c1: 0x180708, c2: 0x4f1712, star: 0xff5a1f, ring: 0xff9f45, ambient: 0xe88b68 },
-  halo_spire: { c1: 0x070a1a, c2: 0x1d1448, star: 0x4de8ff, ring: 0xa76bff, ambient: 0x8d95e8 },
-  vesper_core: { c1: 0x1f0b05, c2: 0x6b280c, star: 0xfff0b5, ring: 0xffaa33, ambient: 0xffb878 },
-  abyssal: { c1: 0x060412, c2: 0x230d45, star: 0x52ffd8, ring: 0xc25bff, ambient: 0x9980e8 },
+  ice_ring: { c1: 0x030712, c2: 0x0d2642, star: 0xffa852, ring: 0x5bc8ff, ambient: 0x7cb8e8 },
+  toll_relay: { c1: 0x040614, c2: 0x1a1338, star: 0xff823a, ring: 0x4de8ff, ambient: 0x8ea0dc },
+  crucible: { c1: 0x0e0406, c2: 0x3b110d, star: 0xff5a1f, ring: 0xff9f45, ambient: 0xe88b68 },
+  halo_spire: { c1: 0x040614, c2: 0x150f3a, star: 0x3be8ff, ring: 0x9b6bff, ambient: 0x8d95e8 },
+  vesper_core: { c1: 0x120604, c2: 0x4d1a08, star: 0xffdf8c, ring: 0xff9830, ambient: 0xffb878 },
+  abyssal: { c1: 0x03020d, c2: 0x180936, star: 0x52ffd8, ring: 0xc25bff, ambient: 0x9980e8 },
 };
 
 const ShockwavePostShader = {
@@ -57,7 +67,7 @@ const ShockwavePostShader = {
     uCenter: { value: new THREE.Vector2(0.5, 0.5) },
     uProgress: { value: 1.0 },
     uStrength: { value: 0.0 },
-    uChromatic: { value: 0.0012 },
+    uChromatic: { value: 0.0009 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -94,13 +104,37 @@ const ShockwavePostShader = {
       float b = texture2D(tDiffuse, uv - dir).b;
       vec3 col = vec3(r, g, b);
 
-      // Subtle cinematic vignette
       vec2 vigUv = vUv * (1.0 - vUv.yx);
-      float vig = pow(clamp(vigUv.x * vigUv.y * 16.0, 0.0, 1.0), 0.18);
-      gl_FragColor = vec4(col * mix(0.76, 1.0, vig), 1.0);
+      float vig = pow(clamp(vigUv.x * vigUv.y * 16.0, 0.0, 1.0), 0.16);
+      gl_FragColor = vec4(col * mix(0.8, 1.0, vig), 1.0);
     }
   `,
 };
+
+function disposeObject3D(obj: THREE.Object3D): void {
+  obj.traverse((child) => {
+    const m = child as THREE.Mesh;
+    if (m.geometry) m.geometry.dispose();
+    if (m.material) {
+      if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+      else m.material.dispose();
+    }
+  });
+}
+
+function createSoftGlowSpriteTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255, 250, 235, 1)');
+  g.addColorStop(0.35, 'rgba(255, 190, 95, 0.68)');
+  g.addColorStop(1, 'rgba(255, 140, 40, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
 
 export class GameRenderer {
   public canvas: HTMLCanvasElement;
@@ -112,22 +146,21 @@ export class GameRenderer {
   private bloomPass: UnrealBloomPass | null = null;
   private shockwavePass: ShaderPass | null = null;
   private renderTarget: THREE.WebGLRenderTarget | null = null;
+  private envRT: THREE.WebGLRenderTarget | null = null;
 
   private quality: GraphicsQuality = 'high';
   private viewMode: 'space' | 'hangar' = 'space';
 
-  // Groups
   private spaceGroup = new THREE.Group();
   private hangarGroup = new THREE.Group();
   private entityGroup = new THREE.Group();
   private hazardGroup = new THREE.Group();
   private beamGroup = new THREE.Group();
+  private ringGroup = new THREE.Group();
 
-  // Backdrop Shader
   private backdropMat!: THREE.ShaderMaterial;
   private backdropMesh!: THREE.Mesh;
 
-  // Dynamic Light Pool
   private pointLights: THREE.PointLight[] = [];
   private activeLightLimit = 8;
   private keyLight!: THREE.DirectionalLight;
@@ -137,17 +170,22 @@ export class GameRenderer {
   // Hangar visuals
   private hangarShipVisual: PlayerShipVisual | null = null;
   private hangarPippin: THREE.Group | null = null;
-  private hangarRot = 0;
+  private hangarSparks: THREE.Points | null = null;
+  private hangarArms: THREE.Object3D[] = [];
+  private hangarRot = 0.62;
 
   // Combat dynamic visual pools
   private playerVisuals = new Map<string, PlayerShipVisual>();
   private enemyVisuals = new Map<number, EnemyMeshBundle>();
   private pippinCombatMesh: THREE.Group | null = null;
-  private obstacleMeshes: THREE.Mesh[] = [];
+  private obstacleMeshes: THREE.Group[] = [];
   private pylonMeshes = new Map<number, THREE.Group>();
   private pickupMeshes = new Map<number, THREE.Mesh>();
+  private shockRings: ShockRing[] = [];
 
-  // GPU Instanced particles & projectiles & star dust
+  // Reusable zero-GC Beam Pool!
+  private beamPool: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial }> = [];
+
   private particleMesh!: THREE.InstancedMesh;
   private particles: ParticleState[] = [];
   private particleCursor = 0;
@@ -157,14 +195,12 @@ export class GameRenderer {
   private dustMesh!: THREE.InstancedMesh;
   private dustOffsets: Array<{ x: number; y: number; z: number; s: number; speed: number }> = [];
 
-  // Reusable math objects (zero per-frame GC!)
   private dummy = new THREE.Object3D();
   private tmpColor = new THREE.Color();
   private raycaster = new THREE.Raycaster();
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private rayHit = new THREE.Vector3();
 
-  // Camera & Shockwave
   public camTargetX = 0;
   public camTargetZ = 0;
   private shakeMag = 0;
@@ -183,11 +219,30 @@ export class GameRenderer {
       alpha: false,
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    // Context loss resilience
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.applyGraphicsQuality(this.quality);
+    });
+
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x05070e);
+    this.scene.background = new THREE.Color(0x03060f);
+
+    // PMREM metallic IBL environment so starship armor gleams cinematically!
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.035);
+      this.scene.environment = this.envRT.texture;
+      this.scene.environmentIntensity = 0.52;
+      pmrem.dispose();
+    } catch {
+      // ignore if software fallback lacks PMREM
+    }
 
     this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 420);
     this.camera.position.set(0, 44, 15);
@@ -196,10 +251,11 @@ export class GameRenderer {
     this.setupLights();
     this.setupSpaceBackdrop();
     this.setupInstancedSystems();
+    this.setupBeamPool();
     this.setupHangarScene();
 
     this.scene.add(this.spaceGroup);
-    this.spaceGroup.add(this.hazardGroup, this.entityGroup, this.beamGroup);
+    this.spaceGroup.add(this.hazardGroup, this.entityGroup, this.beamGroup, this.ringGroup);
     this.scene.add(this.hangarGroup);
     this.hangarGroup.visible = false;
 
@@ -208,14 +264,14 @@ export class GameRenderer {
   }
 
   private setupLights(): void {
-    this.hemiLight = new THREE.HemisphereLight(0x88b4e8, 0x1b1526, 0.95);
+    this.hemiLight = new THREE.HemisphereLight(0x88b4e8, 0x151122, 0.85);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xffcf99, 2.3);
+    this.keyLight = new THREE.DirectionalLight(0xffcf99, 2.2);
     this.keyLight.position.set(34, 48, -22);
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x4bc8ff, 1.15);
+    this.rimLight = new THREE.DirectionalLight(0x4bc8ff, 1.3);
     this.rimLight.position.set(-36, 20, 32);
     this.scene.add(this.rimLight);
 
@@ -233,10 +289,10 @@ export class GameRenderer {
       uniforms: {
         uTime: { value: 0 },
         uCamOffset: { value: new THREE.Vector2(0, 0) },
-        uColor1: { value: new THREE.Color(0x061020) },
-        uColor2: { value: new THREE.Color(0x163954) },
-        uStarColor: { value: new THREE.Color(0xffb36b) },
-        uRingColor: { value: new THREE.Color(0x7fd4ff) },
+        uColor1: { value: new THREE.Color(0x030712) },
+        uColor2: { value: new THREE.Color(0x0d2642) },
+        uStarColor: { value: new THREE.Color(0xffa852) },
+        uRingColor: { value: new THREE.Color(0x5bc8ff) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -270,63 +326,64 @@ export class GameRenderer {
         float fbm(vec2 p) {
           float v = 0.0;
           float a = 0.5;
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < 5; i++) {
             v += a * noise(p);
-            p *= 2.03;
+            p *= 2.04;
             a *= 0.5;
           }
           return v;
         }
 
+        float starLayer(vec2 uv, float scale, float threshold, float time) {
+          vec2 g = floor(uv * scale);
+          vec2 f = fract(uv * scale) - 0.5;
+          float r = hash(g);
+          if (r < threshold) return 0.0;
+          vec2 off = vec2(hash(g + 19.3) - 0.5, hash(g + 47.1) - 0.5) * 0.6;
+          float d = length(f - off);
+          float twinkle = 0.72 + 0.28 * sin(time * 2.6 + r * 80.0);
+          return smoothstep(0.13, 0.014, d) * twinkle;
+        }
+
         void main() {
           vec2 p = (vUv - 0.5) * 2.0;
-          vec2 par = p + uCamOffset * 0.0022;
+          vec2 par = p + uCamOffset * 0.0024;
 
-          // Rich drifting FBM nebula clouds
-          float n1 = fbm(par * 2.2 + vec2(uTime * 0.014, -uTime * 0.009));
-          float n2 = fbm(par * 4.1 - vec2(uTime * 0.011, uTime * 0.015));
-          vec3 col = mix(uColor1, uColor2, smoothstep(0.22, 0.85, n1 * 0.72 + n2 * 0.42));
+          float n1 = fbm(par * 2.6 + vec2(uTime * 0.01, -uTime * 0.008));
+          float n2 = fbm(par * 5.2 - vec2(uTime * 0.012, uTime * 0.01));
+          float wisp = smoothstep(0.38, 0.88, n1 * 0.68 + n2 * 0.44);
+          vec3 col = mix(uColor1, uColor2, wisp * 0.8);
+          col += uRingColor * smoothstep(0.6, 0.94, n2) * 0.14;
 
-          // Dying amber star VESPER-9 off in the deep orbital distance!
-          vec2 starPos = vec2(0.46, 0.28) - uCamOffset * 0.0008;
+          // Pull dying amber star VESPER-9 right into the upper-right combat frustum!
+          vec2 starPos = vec2(0.16, -0.11) - uCamOffset * 0.0005;
           float sd = length(p - starPos);
-          float core = exp(-sd * 9.5);
-          float corona = exp(-sd * 3.1) * (0.65 + 0.35 * sin(atan(p.y - starPos.y, p.x - starPos.x) * 8.0 + uTime * 1.4));
-          col += uStarColor * (corona * 0.65 + core * 1.45);
+          float core = exp(-sd * 26.0);
+          float corona = exp(-sd * 9.5) * (0.76 + 0.24 * sin(atan(p.y - starPos.y, p.x - starPos.x) * 8.0 + uTime * 1.4));
+          col += uStarColor * (corona * 0.45 + core * 1.25);
 
-          // Shattered Caldera orbital ring arc across the horizon
-          float ringDist = abs(length((p - starPos) * vec2(0.55, 1.35)) - 0.62);
-          float ringBand = exp(-ringDist * 28.0) * (0.45 + 0.55 * noise(par * 14.0 + uTime * 0.05));
-          col += uRingColor * ringBand * 0.38;
+          // Sweeping Shattered Caldera Ring arc curving gracefully across the combat plane
+          float ringDist = abs(length((p - starPos) * vec2(0.62, 1.5)) - 0.24);
+          float ringBand = exp(-ringDist * 48.0) * (0.35 + 0.65 * noise(par * 26.0 + uTime * 0.05));
+          col += mix(uRingColor, uStarColor, 0.42) * ringBand * 0.46;
 
-          // Crisp parallax starfield
-          vec2 starGrid = floor((par + 5.0) * 68.0);
-          float rnd = hash(starGrid);
-          if (rnd > 0.992) {
-            vec2 cell = fract((par + 5.0) * 68.0) - 0.5;
-            float twinkle = 0.6 + 0.4 * sin(uTime * 3.5 + rnd * 90.0);
-            float dotStar = smoothstep(0.26, 0.02, length(cell)) * twinkle;
-            col += mix(vec3(0.8, 0.9, 1.0), uStarColor, fract(rnd * 73.0)) * dotStar * 1.3;
-          }
-
-          // Subtle diegetic orbital sector grid lines (faint, clean depth cue)
-          vec2 worldGrid = abs(fract((p * 10.0 + uCamOffset * 0.04)) - 0.5);
-          float gLine = smoothstep(0.488, 0.5, max(worldGrid.x, worldGrid.y));
-          col += uRingColor * gLine * 0.045;
+          float s1 = starLayer(par + 3.0, 110.0, 0.984, uTime);
+          float s2 = starLayer(p + uCamOffset * 0.0042 + 7.0, 68.0, 0.99, uTime * 1.3);
+          col += vec3(0.84, 0.92, 1.0) * s1 * 0.92;
+          col += mix(vec3(0.8, 0.95, 1.0), uStarColor, 0.45) * s2 * 1.2;
 
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
 
-    this.backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 240), this.backdropMat);
+    this.backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(320, 240), this.backdropMat);
     this.backdropMesh.rotation.x = -Math.PI / 2;
     this.backdropMesh.position.set(0, -18, 0);
     this.spaceGroup.add(this.backdropMesh);
   }
 
   private setupInstancedSystems(): void {
-    // 1. GPU Instanced Particles (sparks, embers, hull shards)
     const pGeo = new THREE.OctahedronGeometry(0.24, 0);
     const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, MAX_PARTICLES);
@@ -356,80 +413,251 @@ export class GameRenderer {
       this.particleMesh.setColorAt(i, this.tmpColor.setHex(0xffffff));
     }
 
-    // 2. GPU Instanced Projectiles
-    const projGeo = new THREE.CapsuleGeometry(0.2, 0.72, 4, 6);
-    projGeo.rotateZ(Math.PI / 2);
-    const projMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    // Core + Glowing Plasma Halo Projectile Shader (kills flat "tic-tac" pills!)
+    const projGeo = new THREE.PlaneGeometry(1.75, 0.78);
+    projGeo.rotateX(-Math.PI / 2);
+    const projMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vColor;
+        void main() {
+          vUv = uv;
+          #ifdef USE_INSTANCING_COLOR
+            vColor = instanceColor;
+          #else
+            vColor = vec3(1.0);
+          #endif
+          vec4 mvPos = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vColor;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          // Elongated glowing plasma bolt with blazing white-hot core and soft comet tail!
+          float coreDist = length(vec2((p.x - 0.18) * 1.15, p.y * 2.4));
+          float core = exp(-coreDist * coreDist * 5.2);
+          float haloDist = length(vec2(p.x * 0.95, p.y * 1.55));
+          float halo = exp(-haloDist * haloDist * 2.6);
+          vec3 col = vColor * (halo * 1.4) + vec3(1.0, 0.98, 0.92) * core * 1.5;
+          float alpha = clamp(halo * 1.15, 0.0, 1.0);
+          if (alpha < 0.03) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
     this.projectileMesh = new THREE.InstancedMesh(projGeo, projMat, MAX_PROJECTILE_INSTANCES);
     this.projectileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.projectileMesh.frustumCulled = false;
+    // Initialize instanceColor attribute cleanly
+    for (let i = 0; i < MAX_PROJECTILE_INSTANCES; i++) {
+      this.projectileMesh.setColorAt(i, this.tmpColor.setHex(0xffffff));
+    }
     this.spaceGroup.add(this.projectileMesh);
 
-    // 3. Sunlit Orbital Ice/Dust Motes (subtle atmospheric depth!)
-    const dGeo = new THREE.DodecahedronGeometry(0.12, 0);
-    const dMat = new THREE.MeshBasicMaterial({ color: 0xffe4bd, transparent: true, opacity: 0.45 });
+    const dGeo = new THREE.SphereGeometry(0.05, 5, 5);
+    const dMat = new THREE.MeshBasicMaterial({ color: 0xffe4bd, transparent: true, opacity: 0.3 });
     this.dustMesh = new THREE.InstancedMesh(dGeo, dMat, MAX_STAR_DUST);
     this.dustMesh.frustumCulled = false;
     this.spaceGroup.add(this.dustMesh);
     for (let i = 0; i < MAX_STAR_DUST; i++) {
       this.dustOffsets.push({
         x: (Math.random() - 0.5) * 140,
-        y: -7 + Math.random() * 11,
+        y: -8 + Math.random() * 10,
         z: (Math.random() - 0.5) * 140,
-        s: 0.4 + Math.random() * 1.4,
-        speed: 0.25 + Math.random() * 0.7,
+        s: 0.5 + Math.random() * 0.8,
+        speed: 0.2 + Math.random() * 0.6,
       });
+    }
+  }
+
+  private setupBeamPool(): void {
+    // Pre-allocated zero-GC additive glowing beam pool (white-hot center core + colored outer energy aura!)
+    const unitGeo = new THREE.PlaneGeometry(1, 1);
+    unitGeo.rotateX(-Math.PI / 2);
+
+    for (let i = 0; i < BEAM_POOL_SIZE; i++) {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uColor: { value: new THREE.Color(0x3be8ff) },
+          uOpacity: { value: 0.9 },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          void main() {
+            float across = abs(vUv.y - 0.5) * 2.0;
+            float core = exp(-across * across * 14.0);
+            float glow = exp(-across * across * 3.0);
+            float endFade = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x);
+            vec3 col = uColor * glow * 1.35 + vec3(1.0) * core * 1.3;
+            gl_FragColor = vec4(col, clamp(glow * uOpacity * endFade, 0.0, 1.0));
+          }
+        `,
+      });
+      const mesh = new THREE.Mesh(unitGeo, mat);
+      mesh.visible = false;
+      this.beamGroup.add(mesh);
+      this.beamPool.push({ mesh, mat });
     }
   }
 
   private setupHangarScene(): void {
     const tex = getProceduralTextures();
 
-    // Warm industrial drydock floor
     const floor = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 16, 0.6, 32),
+      new THREE.CylinderGeometry(16, 16, 0.6, 40),
       new THREE.MeshStandardMaterial({
         map: tex.hangarDeck,
-        metalness: 0.68,
-        roughness: 0.45,
+        metalness: 0.72,
+        roughness: 0.42,
       })
     );
-    floor.position.set(0, -2.5, 0);
+    floor.position.set(0, -2.35, 0);
     this.hangarGroup.add(floor);
 
-    // Overhead industrial gantry arches
-    const gantryMat = new THREE.MeshStandardMaterial({ color: 0x262e3d, metalness: 0.8, roughness: 0.35 });
-    const lightStripMat = new THREE.MeshBasicMaterial({ color: 0xffb35c });
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 10, 0.9), gantryMat);
-      pillar.position.set(Math.cos(a) * 9.5, 2.2, Math.sin(a) * 9.5);
+    const holoRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.0, 0.045, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.45 })
+    );
+    holoRing.rotation.x = Math.PI / 2;
+    holoRing.position.y = -2.02;
+    this.hangarGroup.add(holoRing);
+
+    const gantryMat = new THREE.MeshStandardMaterial({ color: 0x222938, metalness: 0.84, roughness: 0.34 });
+    const lightStripMat = new THREE.MeshBasicMaterial({ color: 0xe69b48 });
+
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 11, 0.75), gantryMat);
+      pillar.position.set(Math.cos(a) * 10.8, 2.8, Math.sin(a) * 10.8);
+      pillar.lookAt(0, 2.8, 0);
       this.hangarGroup.add(pillar);
 
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.25, 6.5, 0.25), lightStripMat);
-      strip.position.set(Math.cos(a) * 8.9, 2.0, Math.sin(a) * 8.9);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.8, 0.14), lightStripMat);
+      strip.position.set(Math.cos(a) * 10.2, 2.4, Math.sin(a) * 10.2);
       this.hangarGroup.add(strip);
     }
 
-    // Warm amber hangar work lamps
-    const warmLight1 = new THREE.PointLight(0xffa448, 34, 28, 1.5);
-    warmLight1.position.set(5, 5.5, 4);
+    // Two articulated drydock robotic welding arms swaying gently around the bay!
+    for (const side of [-1, 1]) {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 5.8, 3.8, -3.5);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 0.28), gantryMat);
+      upper.position.set(0, -1.4, 0);
+      upper.rotation.z = side * 0.38;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
+      tip.position.set(-side * 0.65, -2.8, 0);
+      armPivot.add(upper, tip);
+      this.hangarGroup.add(armPivot);
+      this.hangarArms.push(armPivot);
+    }
+
+    // Soft Fresnel-faded shader volumetric god-ray cone (zero harsh orange sheet!)
+    const godRayMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(0xffb866) },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float edgeSoft = pow(abs(dot(vNormal, vViewDir)), 2.0);
+          float vFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+          float alpha = edgeSoft * vFade * 0.095;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+    const shaft = new THREE.Mesh(new THREE.ConeGeometry(5.5, 11.5, 28, 1, true), godRayMat);
+    shaft.position.set(0, 3.2, 0);
+    this.hangarGroup.add(shaft);
+
+    // Balanced warm/cool drydock lighting (no blowout!)
+    const warmLight1 = new THREE.PointLight(0xffb266, 22, 28, 1.5);
+    warmLight1.position.set(5.5, 6.0, 4.5);
     this.hangarGroup.add(warmLight1);
 
-    const coolFill = new THREE.PointLight(0x4ac8ff, 18, 26, 1.5);
-    coolFill.position.set(-6, 3.5, -5);
+    const coolFill = new THREE.PointLight(0x4ac8ff, 15, 26, 1.5);
+    coolFill.position.set(-6.0, 4.2, -5.0);
     this.hangarGroup.add(coolFill);
 
-    // Outer Caldera Ring holographic bay window backdrop
-    const bayWindow = new THREE.Mesh(
-      new THREE.CylinderGeometry(24, 24, 22, 32, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0x0b1526,
-        side: THREE.BackSide,
+    // Circular soft-glow welding embers drifting lazily in the drydock!
+    const sparkCount = 85;
+    const pos = new Float32Array(sparkCount * 3);
+    for (let i = 0; i < sparkCount; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 14;
+      pos[i * 3 + 1] = -1.5 + Math.random() * 8;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 14;
+    }
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const glowSprite = createSoftGlowSpriteTexture();
+    this.hangarSparks = new THREE.Points(
+      sparkGeo,
+      new THREE.PointsMaterial({
+        map: glowSprite,
+        color: 0xffc878,
+        size: 0.28,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       })
     );
-    bayWindow.position.y = 4;
-    this.hangarGroup.add(bayWindow);
+    this.hangarGroup.add(this.hangarSparks);
+
+    const bayStars = new Float32Array(260 * 3);
+    for (let i = 0; i < 260; i++) {
+      const th = Math.random() * Math.PI * 2;
+      const ph = (Math.random() - 0.25) * Math.PI * 0.7;
+      bayStars[i * 3] = Math.cos(th) * Math.cos(ph) * 26;
+      bayStars[i * 3 + 1] = Math.sin(ph) * 22 + 3;
+      bayStars[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * 26;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(bayStars, 3));
+    this.hangarGroup.add(
+      new THREE.Points(
+        starGeo,
+        new THREE.PointsMaterial({ map: glowSprite, color: 0xcbe4ff, size: 0.3, transparent: true, depthWrite: false })
+      )
+    );
   }
 
   public applyGraphicsQuality(quality: GraphicsQuality): void {
@@ -441,7 +669,7 @@ export class GameRenderer {
       ultra: Math.min(window.devicePixelRatio || 1, 2.0),
     };
     const lightMap: Record<GraphicsQuality, number> = { low: 2, medium: 4, high: 8, ultra: 12 };
-    const partMap: Record<GraphicsQuality, number> = { low: 420, medium: 1000, high: 1800, ultra: MAX_PARTICLES };
+    const partMap: Record<GraphicsQuality, number> = { low: 450, medium: 1100, high: 1900, ultra: MAX_PARTICLES };
 
     this.renderer.setPixelRatio(dprMap[quality]);
     this.activeLightLimit = lightMap[quality];
@@ -477,12 +705,12 @@ export class GameRenderer {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
     const bloomScale = this.quality === 'ultra' ? 0.65 : 0.48;
-    const bloomStrength = this.quality === 'ultra' ? 0.82 : this.quality === 'high' ? 0.68 : 0.48;
+    const bloomStrength = this.quality === 'ultra' ? 0.72 : this.quality === 'high' ? 0.58 : 0.42;
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(64, Math.floor(w * bloomScale)), Math.max(64, Math.floor(h * bloomScale))),
       bloomStrength,
-      0.45,
-      0.72
+      0.38,
+      this.viewMode === 'hangar' ? 0.98 : 0.78
     );
     this.composer.addPass(this.bloomPass);
 
@@ -499,14 +727,11 @@ export class GameRenderer {
     const h = Math.max(1, window.innerHeight);
     const aspect = w / h;
 
-    // Responsive FOV for Ultrawide (21:9/32:9), 16:9 TV, and Mobile Portrait!
     if (this.viewMode === 'hangar') {
-      this.camera.fov = aspect < 1 ? 54 : 38;
+      this.camera.fov = aspect < 1 ? 52 : 36;
     } else if (aspect < 0.95) {
-      // Portrait mobile: pull wider so player sees threats in all directions
       this.camera.fov = 58;
     } else if (aspect > 2.05) {
-      // Ultrawide monitors: crisp tactical framing with glorious wide wings
       this.camera.fov = 40;
     } else {
       this.camera.fov = 44;
@@ -515,9 +740,7 @@ export class GameRenderer {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
-    if (this.composer) {
-      this.composer.setSize(w, h);
-    }
+    if (this.composer) this.composer.setSize(w, h);
   }
 
   public setSkyTheme(themeKey: string): void {
@@ -533,6 +756,10 @@ export class GameRenderer {
     this.viewMode = mode;
     this.spaceGroup.visible = mode === 'space';
     this.hangarGroup.visible = mode === 'hangar';
+    if (this.bloomPass) {
+      this.bloomPass.threshold = mode === 'hangar' ? 0.98 : 0.78;
+      this.bloomPass.strength = mode === 'hangar' ? 0.42 : this.quality === 'ultra' ? 0.72 : 0.58;
+    }
     if (mode === 'hangar' && stats) {
       this.refreshHangarShip(stats, hat ?? 'hardhat');
     }
@@ -542,65 +769,126 @@ export class GameRenderer {
   public refreshHangarShip(stats: ComputedShipStats, hat: PippinHatId): void {
     if (this.hangarShipVisual) {
       this.hangarGroup.remove(this.hangarShipVisual.group);
+      disposeObject3D(this.hangarShipVisual.group);
     }
     if (this.hangarPippin) {
       this.hangarGroup.remove(this.hangarPippin);
+      disposeObject3D(this.hangarPippin);
     }
+
     this.hangarShipVisual = buildPlayerShipMesh(stats);
-    this.hangarShipVisual.group.scale.setScalar(1.38);
-    this.hangarShipVisual.group.position.set(0, 0.35, 0);
+    this.hangarShipVisual.group.scale.setScalar(1.18);
+    this.hangarShipVisual.group.position.set(0, 0.3, 0);
+    for (const fl of this.hangarShipVisual.thrusterFlames) fl.scale.set(0.42, 0.52, 0.52);
     this.hangarGroup.add(this.hangarShipVisual.group);
 
     this.hangarPippin = buildPippinMesh(hat);
-    this.hangarPippin.scale.setScalar(1.32);
-    this.hangarPippin.position.set(3.2, 0.9, 1.8);
+    this.hangarPippin.scale.setScalar(0.86);
+    this.hangarPippin.position.set(3.8, 1.0, 2.0);
     this.hangarGroup.add(this.hangarPippin);
   }
 
+  public hitTestHangarPippin(clientX: number, clientY: number): boolean {
+    if (this.viewMode !== 'hangar' || !this.hangarPippin) return false;
+    const ndcX = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ndcY = -(clientY / Math.max(1, window.innerHeight)) * 2 + 1;
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    return this.raycaster.intersectObject(this.hangarPippin, true).length > 0;
+  }
+
   public clearCombatScene(): void {
-    for (const v of this.playerVisuals.values()) this.entityGroup.remove(v.group);
+    for (const v of this.playerVisuals.values()) {
+      this.entityGroup.remove(v.group);
+      disposeObject3D(v.group);
+    }
     this.playerVisuals.clear();
-    for (const e of this.enemyVisuals.values()) this.entityGroup.remove(e.group);
+    for (const e of this.enemyVisuals.values()) {
+      this.entityGroup.remove(e.group);
+      disposeObject3D(e.group);
+    }
     this.enemyVisuals.clear();
     if (this.pippinCombatMesh) {
       this.entityGroup.remove(this.pippinCombatMesh);
+      disposeObject3D(this.pippinCombatMesh);
       this.pippinCombatMesh = null;
     }
-    for (const o of this.obstacleMeshes) this.hazardGroup.remove(o);
+    for (const o of this.obstacleMeshes) {
+      this.hazardGroup.remove(o);
+      disposeObject3D(o);
+    }
     this.obstacleMeshes = [];
-    for (const p of this.pylonMeshes.values()) this.hazardGroup.remove(p);
+    for (const p of this.pylonMeshes.values()) {
+      this.hazardGroup.remove(p);
+      disposeObject3D(p);
+    }
     this.pylonMeshes.clear();
-    for (const pk of this.pickupMeshes.values()) this.entityGroup.remove(pk);
+    for (const pk of this.pickupMeshes.values()) {
+      this.entityGroup.remove(pk);
+      disposeObject3D(pk);
+    }
     this.pickupMeshes.clear();
+    for (const r of this.shockRings) {
+      this.ringGroup.remove(r.mesh);
+      r.mesh.geometry.dispose();
+      r.mat.dispose();
+    }
+    this.shockRings = [];
     this.clearBeams();
     for (const p of this.particles) p.active = false;
   }
 
   public setObstacles(obstacles: Array<{ x: number; y: number; r: number }>): void {
-    for (const o of this.obstacleMeshes) this.hazardGroup.remove(o);
+    for (const o of this.obstacleMeshes) {
+      this.hazardGroup.remove(o);
+      disposeObject3D(o);
+    }
     this.obstacleMeshes = [];
     const tex = getProceduralTextures();
-    const mat = new THREE.MeshStandardMaterial({
+    const rockMat = new THREE.MeshStandardMaterial({
       map: tex.asteroidRock,
       bumpMap: tex.hullBump,
-      bumpScale: 0.14,
-      roughness: 0.82,
-      metalness: 0.25,
+      bumpScale: 0.18,
+      roughness: 0.78,
+      metalness: 0.3,
+      flatShading: true,
     });
+    const crystalMat = new THREE.MeshBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.8 });
+
     for (const obs of obstacles) {
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(obs.r, 1), mat);
-      m.position.set(obs.x, 0, obs.y);
-      m.rotation.set(obs.x * 0.3, obs.y * 0.4, obs.r);
-      m.scale.set(1.0, 0.72, 1.0);
-      this.hazardGroup.add(m);
-      this.obstacleMeshes.push(m);
+      const grp = new THREE.Group();
+      const geo = new THREE.IcosahedronGeometry(obs.r, 1);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const n = 0.82 + 0.34 * Math.abs(Math.sin(vx * 2.1 + obs.x) * Math.cos(vz * 2.3 + obs.y));
+        pos.setXYZ(i, vx * n, vy * n * 0.72, vz * n);
+      }
+      geo.computeVertexNormals();
+      grp.add(new THREE.Mesh(geo, rockMat));
+
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(obs.r * 0.25, 0), crystalMat);
+      crystal.position.set(obs.r * 0.42, obs.r * 0.32, obs.r * 0.25);
+      crystal.rotation.set(0.4, 0.8, 0.5);
+      grp.add(crystal);
+
+      grp.position.set(obs.x, 0, obs.y);
+      grp.rotation.set(obs.x * 0.2, obs.y * 0.3, 0);
+      this.hazardGroup.add(grp);
+      this.obstacleMeshes.push(grp);
     }
   }
 
   public ensurePlayerVisual(id: string, stats: ComputedShipStats, accentHex?: number): PlayerShipVisual {
     const existing = this.playerVisuals.get(id);
-    if (existing && existing.chassisTier === stats.chassisTier) return existing;
-    if (existing) this.entityGroup.remove(existing.group);
+    if (existing && existing.chassisTier === stats.chassisTier && existing.weaponKind === stats.primaryWeapon) {
+      return existing;
+    }
+    if (existing) {
+      this.entityGroup.remove(existing.group);
+      disposeObject3D(existing.group);
+    }
     const vis = buildPlayerShipMesh(stats, accentHex);
     this.entityGroup.add(vis.group);
     this.playerVisuals.set(id, vis);
@@ -633,33 +921,36 @@ export class GameRenderer {
       vis.group.position.set(p.x, 0, p.y);
       vis.group.rotation.y = -p.angle;
 
-      // Subtle dynamic banking tilt when strafing!
       const localRight = -Math.sin(p.angle) * p.vx + Math.cos(p.angle) * p.vy;
-      vis.group.rotation.x = THREE.MathUtils.lerp(vis.group.rotation.x, THREE.MathUtils.clamp(localRight * 0.018, -0.32, 0.32), 0.18);
+      vis.group.rotation.x = THREE.MathUtils.lerp(
+        vis.group.rotation.x,
+        THREE.MathUtils.clamp(localRight * 0.018, -0.34, 0.34),
+        0.18
+      );
 
-      // Diegetic glowing heat radiators!
       for (const rm of vis.radiatorMats) {
-        rm.emissiveIntensity = 0.08 + p.heatRatio * p.heatRatio * 2.8;
+        rm.emissiveIntensity = 0.08 + p.heatRatio * p.heatRatio * 3.0;
       }
 
-      // Dynamic thruster plume length!
       const speed = Math.hypot(p.vx, p.vy);
-      const flameScale = (p.boosting ? 2.1 : 0.65 + Math.min(1, speed / 22) * 0.75) * (0.88 + Math.random() * 0.24);
-      for (const fl of vis.thrusterFlames) {
-        fl.scale.set(1, flameScale, 1);
+      const flameLen = (p.boosting ? 1.85 : 0.55 + Math.min(1, speed / 22) * 0.72) * (0.9 + Math.random() * 0.2);
+      for (const fl of vis.thrusterFlames) fl.scale.set(flameLen, 1, 1);
+      for (const tm of vis.thrusterMats) {
+        tm.uniforms.uTime.value = this.elapsed;
+        tm.uniforms.uBoost.value = p.boosting ? 1.0 : 0.0;
       }
 
-      // Fresnel shield glow
       vis.shieldMat.uniforms.uTime.value = this.elapsed;
       vis.shieldMat.uniforms.uHitPulse.value = p.shieldHitPulse;
-      vis.shieldMat.uniforms.uOpacity.value = p.shieldRatio > 0.01 ? 0.18 + p.shieldHitPulse * 0.75 : 0.0;
+      vis.shieldMat.uniforms.uOpacity.value = p.shieldRatio > 0.01 ? 0.1 + p.shieldHitPulse * 0.88 : 0.0;
 
-      if (vis.spinRing) vis.spinRing.rotation.z += dt * (2.2 + p.heatRatio * 3.5);
+      if (vis.spinRing) vis.spinRing.rotation.z += dt * (2.4 + p.heatRatio * 3.8);
     }
 
     for (const [id, vis] of this.playerVisuals.entries()) {
       if (!aliveIds.has(id)) {
         this.entityGroup.remove(vis.group);
+        disposeObject3D(vis.group);
         this.playerVisuals.delete(id);
       }
     }
@@ -703,23 +994,20 @@ export class GameRenderer {
       }
       bundle.group.position.set(e.x, 0, e.y);
       bundle.group.rotation.y = -e.angle;
-      bundle.coreMat.emissiveIntensity = e.hitFlash > 0 ? 4.2 : e.primed !== 'none' ? 2.5 : 1.4;
+      bundle.coreMat.emissiveIntensity = e.hitFlash > 0 ? 4.4 : e.primed !== 'none' ? 2.6 : 1.5;
       if (e.primed === 'arc') bundle.coreMat.emissive.setHex(0x9b6bff);
       else if (e.primed === 'thermal') bundle.coreMat.emissive.setHex(0xff5a1f);
       else if (e.hitFlash > 0) bundle.coreMat.emissive.setHex(0xffffff);
       else bundle.coreMat.emissive.copy(bundle.coreMat.color);
 
-      if (bundle.frontShieldMesh) {
-        bundle.frontShieldMesh.visible = e.shieldRatio > 0.02;
-      }
-      if (bundle.spinPart) {
-        bundle.spinPart.rotation.y += dt * (e.type.startsWith('boss_') ? 0.65 : 2.1);
-      }
+      if (bundle.frontShieldMesh) bundle.frontShieldMesh.visible = e.shieldRatio > 0.02;
+      if (bundle.spinPart) bundle.spinPart.rotation.y += dt * (e.type.startsWith('boss_') ? 0.65 : 2.1);
     }
 
     for (const [id, b] of this.enemyVisuals.entries()) {
       if (!present.has(id)) {
         this.entityGroup.remove(b.group);
+        disposeObject3D(b.group);
         this.enemyVisuals.delete(id);
       }
     }
@@ -736,15 +1024,9 @@ export class GameRenderer {
           new THREE.CylinderGeometry(1.1, 1.4, 3.8, 6),
           new THREE.MeshStandardMaterial({ color: 0x2a3145, metalness: 0.8, roughness: 0.25 })
         );
-        const crystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(1.3, 0),
-          new THREE.MeshBasicMaterial({ color: 0x3be8ff })
-        );
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
         crystal.position.y = 2.4;
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(2.1, 0.14, 8, 24),
-          new THREE.MeshBasicMaterial({ color: 0x9b6bff })
-        );
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.14, 8, 24), new THREE.MeshBasicMaterial({ color: 0x9b6bff }));
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 1.6;
         grp.add(col, crystal, ring);
@@ -757,6 +1039,7 @@ export class GameRenderer {
     for (const [id, g] of this.pylonMeshes.entries()) {
       if (!present.has(id)) {
         this.hazardGroup.remove(g);
+        disposeObject3D(g);
         this.pylonMeshes.delete(id);
       }
     }
@@ -782,6 +1065,7 @@ export class GameRenderer {
     for (const [id, m] of this.pickupMeshes.entries()) {
       if (!present.has(id)) {
         this.entityGroup.remove(m);
+        disposeObject3D(m);
         this.pickupMeshes.delete(id);
       }
     }
@@ -794,9 +1078,9 @@ export class GameRenderer {
     this.projectileMesh.count = count;
     for (let i = 0; i < count; i++) {
       const p = projectiles[i];
-      this.dummy.position.set(p.x, 0.15, p.y);
+      this.dummy.position.set(p.x, 0.22, p.y);
       this.dummy.rotation.set(0, -p.angle, 0);
-      this.dummy.scale.set(p.scale, p.scale * 0.72, p.scale * 0.72);
+      this.dummy.scale.set(p.scale * 1.15, 1, p.scale * 0.95);
       this.dummy.updateMatrix();
       this.projectileMesh.setMatrixAt(i, this.dummy.matrix);
       this.projectileMesh.setColorAt(i, this.tmpColor.setHex(p.color));
@@ -806,37 +1090,48 @@ export class GameRenderer {
   }
 
   public clearBeams(): void {
-    while (this.beamGroup.children.length > 0) {
-      const ch = this.beamGroup.children[0] as THREE.Mesh;
-      this.beamGroup.remove(ch);
-      ch.geometry.dispose();
-      (ch.material as THREE.Material).dispose();
-    }
+    for (const slot of this.beamPool) slot.mesh.visible = false;
   }
 
   public setBeams(
     beams: Array<{ ax: number; ay: number; bx: number; by: number; width: number; color: number; opacity?: number }>
   ): void {
-    this.clearBeams();
+    // Zero-GC pooled beam updates!
+    let used = 0;
     for (const b of beams) {
+      if (used >= BEAM_POOL_SIZE) break;
       const dx = b.bx - b.ax;
       const dy = b.by - b.ay;
       const len = Math.hypot(dx, dy);
       if (len < 0.1) continue;
-      const geo = new THREE.PlaneGeometry(len, b.width);
-      geo.rotateX(-Math.PI / 2);
-      const mat = new THREE.MeshBasicMaterial({
-        color: b.color,
-        transparent: true,
-        opacity: b.opacity ?? 0.88,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set((b.ax + b.bx) * 0.5, 0.25, (b.ay + b.by) * 0.5);
-      mesh.rotation.y = -Math.atan2(dy, dx);
-      this.beamGroup.add(mesh);
+      const slot = this.beamPool[used++];
+      slot.mesh.visible = true;
+      slot.mesh.position.set((b.ax + b.bx) * 0.5, 0.28, (b.ay + b.by) * 0.5);
+      slot.mesh.rotation.y = -Math.atan2(dy, dx);
+      slot.mesh.scale.set(len, 1, b.width * 1.65);
+      slot.mat.uniforms.uColor.value.setHex(b.color);
+      slot.mat.uniforms.uOpacity.value = b.opacity ?? 0.9;
     }
+    for (let i = used; i < BEAM_POOL_SIZE; i++) {
+      this.beamPool[i].mesh.visible = false;
+    }
+  }
+
+  public spawnShockRing(x: number, y: number, colorHex: number, maxRadius = 10, duration = 0.42): void {
+    const geo = new THREE.RingGeometry(0.76, 1.0, 28);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, 0.28, y);
+    this.ringGroup.add(mesh);
+    this.shockRings.push({ mesh, mat, life: duration, maxLife: duration, maxRadius });
   }
 
   public spawnBurst(
@@ -849,7 +1144,8 @@ export class GameRenderer {
     size = 1.0,
     life = 0.45
   ): void {
-    const budget = this.quality === 'low' ? Math.ceil(count * 0.4) : this.quality === 'medium' ? Math.ceil(count * 0.7) : count;
+    const budget =
+      this.quality === 'low' ? Math.ceil(count * 0.4) : this.quality === 'medium' ? Math.ceil(count * 0.7) : count;
     for (let i = 0; i < budget; i++) {
       const p = this.particles[this.particleCursor];
       this.particleCursor = (this.particleCursor + 1) % this.activeParticleLimit;
@@ -874,7 +1170,8 @@ export class GameRenderer {
     this.shakeMag = Math.max(this.shakeMag, amount * settingMult);
   }
 
-  public triggerShockwave(worldX: number, worldY: number, strength = 0.045): void {
+  public triggerShockwave(worldX: number, worldY: number, strength = 0.045, ringColor = 0x3be8ff): void {
+    this.spawnShockRing(worldX, worldY, ringColor, 9 + strength * 140, 0.45);
     if (!this.shockwavePass) return;
     const v = new THREE.Vector3(worldX, 0, worldY).project(this.camera);
     this.shockwavePass.uniforms.uCenter.value.set((v.x + 1) * 0.5, (v.y + 1) * 0.5);
@@ -919,21 +1216,31 @@ export class GameRenderer {
     this.elapsed += dt;
 
     if (this.viewMode === 'hangar') {
-      this.hangarRot += dt * 0.24;
-      const dist = window.innerWidth < 720 ? 11.5 : 9.4;
-      this.camera.position.set(Math.cos(this.hangarRot) * dist, 4.4, Math.sin(this.hangarRot) * dist);
-      this.camera.lookAt(0, 0.4, 0);
+      this.hangarRot += dt * 0.18;
+      const dist = window.innerWidth < 720 ? 11.4 : 9.2;
+      this.camera.position.set(Math.cos(this.hangarRot) * dist, 3.6, Math.sin(this.hangarRot) * dist);
+      this.camera.lookAt(0, 0.25, 0);
       if (this.hangarShipVisual) {
-        this.hangarShipVisual.group.position.y = 0.35 + Math.sin(this.elapsed * 1.6) * 0.14;
+        this.hangarShipVisual.group.position.y = 0.3 + Math.sin(this.elapsed * 1.5) * 0.1;
         if (this.hangarShipVisual.spinRing) this.hangarShipVisual.spinRing.rotation.z += dt * 1.4;
+        for (const tm of this.hangarShipVisual.thrusterMats) tm.uniforms.uTime.value = this.elapsed;
       }
       if (this.hangarPippin) {
-        const pa = this.elapsed * 0.72;
-        this.hangarPippin.position.set(Math.cos(pa) * 3.6, 0.85 + Math.sin(this.elapsed * 3.2) * 0.24, Math.sin(pa) * 3.6);
-        this.hangarPippin.rotation.y = -pa - Math.PI / 2;
+        // Generous 4.35-unit orbit clearance so Pippin NEVER clips into the tug nose or Sovereign wings!
+        const pa = this.hangarRot - 0.58 + Math.sin(this.elapsed * 0.75) * 0.2;
+        this.hangarPippin.position.set(
+          Math.cos(pa) * 4.35,
+          0.95 + Math.sin(this.elapsed * 3.0) * 0.18,
+          Math.sin(pa) * 4.35
+        );
+        this.hangarPippin.lookAt(this.camera.position.x, 1.0, this.camera.position.z);
+        this.hangarPippin.rotateY(-Math.PI / 2);
       }
+      for (let i = 0; i < this.hangarArms.length; i++) {
+        this.hangarArms[i].rotation.x = Math.sin(this.elapsed * 0.7 + i * 2) * 0.14;
+      }
+      if (this.hangarSparks) this.hangarSparks.rotation.y += dt * 0.04;
     } else {
-      // Smooth tactical top-down camera with subtle perspective depth!
       this.camTargetX = THREE.MathUtils.lerp(this.camTargetX, focusX, Math.min(1, dt * 7.5));
       this.camTargetZ = THREE.MathUtils.lerp(this.camTargetZ, focusZ, Math.min(1, dt * 7.5));
 
@@ -948,7 +1255,22 @@ export class GameRenderer {
       this.backdropMat.uniforms.uTime.value = this.elapsed;
       this.backdropMat.uniforms.uCamOffset.value.set(this.camTargetX, this.camTargetZ);
 
-      // Update particles
+      for (let i = this.shockRings.length - 1; i >= 0; i--) {
+        const r = this.shockRings[i];
+        r.life -= dt;
+        if (r.life <= 0) {
+          this.ringGroup.remove(r.mesh);
+          r.mesh.geometry.dispose();
+          r.mat.dispose();
+          this.shockRings.splice(i, 1);
+          continue;
+        }
+        const pct = 1 - r.life / r.maxLife;
+        const sc = 0.5 + pct * r.maxRadius;
+        r.mesh.scale.set(sc, 1, sc);
+        r.mat.opacity = (1 - pct) * 0.85;
+      }
+
       for (let i = 0; i < this.activeParticleLimit; i++) {
         const p = this.particles[i];
         if (!p.active) {
@@ -983,14 +1305,13 @@ export class GameRenderer {
       this.particleMesh.instanceMatrix.needsUpdate = true;
       if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
 
-      // Update floating sunlit dust motes
       if (this.dustMesh.visible) {
         for (let i = 0; i < MAX_STAR_DUST; i++) {
           const d = this.dustOffsets[i];
-          const wx = d.x + Math.sin(this.elapsed * d.speed + i) * 1.2;
-          const wz = d.z + Math.cos(this.elapsed * d.speed * 0.8 + i) * 1.2;
+          const wx = d.x + Math.sin(this.elapsed * d.speed + i) * 1.1;
+          const wz = d.z + Math.cos(this.elapsed * d.speed * 0.8 + i) * 1.1;
           this.dummy.position.set(wx, d.y, wz);
-          this.dummy.rotation.set(0, this.elapsed * 0.4 + i, 0);
+          this.dummy.rotation.set(0, 0, 0);
           this.dummy.scale.setScalar(d.s);
           this.dummy.updateMatrix();
           this.dustMesh.setMatrixAt(i, this.dummy.matrix);
@@ -998,7 +1319,6 @@ export class GameRenderer {
         this.dustMesh.instanceMatrix.needsUpdate = true;
       }
 
-      // Advance refractive shockwave pass
       if (this.shockwavePass) {
         if (this.shockProgress < 1.0) {
           this.shockProgress = Math.min(1.0, this.shockProgress + dt * 2.1);

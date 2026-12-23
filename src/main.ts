@@ -81,6 +81,14 @@ class CinderwakeApp {
       onExitToSiteRoot: () => {
         window.location.href = '/';
       },
+      onStartFreshIntro: () => {
+        const stats = this.computeStats();
+        this.renderer.setViewMode('hangar', stats, this.save.equippedHat);
+        this.audio.setMood('hangar', 0.35);
+        this.screens.startDialogue('intro_m1', this.save, () => this.navigate('hangar'));
+        this.mode = 'dialogue';
+        this.screens.render('dialogue', this.save, this.settings);
+      },
     });
 
     this.input.setMenuNavHandler((act) => {
@@ -92,7 +100,7 @@ class CinderwakeApp {
     });
 
     this.input.setP2JoinHandler(() => {
-      this.toast('🎮 Player 2 Joined for Couch Co-op!');
+      this.toast('Player 2 Joined for Couch Co-op!');
       this.audio.playPippinChirp(true);
     });
 
@@ -105,7 +113,15 @@ class CinderwakeApp {
       this.launchMission(missionId, { pvpMode: netMode === 'pvp' ? 'online' : undefined });
     };
 
-    // Keyboard shortcuts for non-combat UI (Helix Breach & Dialogue)
+    // Click directly on 3D Pippin in the Hangar to pet him!
+    glCanvas.addEventListener('pointerdown', (e) => {
+      if (this.mode === 'hangar' && this.renderer.hitTestHangarPippin(e.clientX, e.clientY)) {
+        this.petPippin();
+        this.screens.render('hangar', this.save, this.settings);
+      }
+    });
+
+    // Full Keyboard Navigation for Dialogue & Helix Breach Minigame!
     window.addEventListener('keydown', (e) => {
       if (this.mode === 'dialogue' && (e.code === 'Space' || e.code === 'Enter')) {
         const next = document.getElementById('btn-dlg-next');
@@ -113,13 +129,31 @@ class CinderwakeApp {
           e.preventDefault();
           next.click();
         }
-      } else if (this.mode === 'minigame') {
-        if (e.code === 'KeyE') document.getElementById('btn-hx-emp')?.click();
-        else if (e.code === 'KeyF') document.getElementById('btn-hx-launch')?.click();
+      } else if (this.mode === 'minigame' && this.screens.helixGame) {
+        const hx = this.screens.helixGame;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          hx.handleKeyOrNav('up');
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          e.preventDefault();
+          hx.handleKeyOrNav('down');
+        } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          hx.handleKeyOrNav('left');
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          hx.handleKeyOrNav('right');
+        } else if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          hx.handleKeyOrNav('rotate');
+        } else if (e.code === 'KeyE') {
+          hx.handleKeyOrNav('emp');
+        } else if (e.code === 'KeyF') {
+          hx.handleKeyOrNav('launch');
+        }
       }
     });
 
-    // Unlock Web Audio on first gesture
     const unlockOnce = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlockOnce, { once: true });
     window.addEventListener('keydown', unlockOnce, { once: true });
@@ -132,6 +166,15 @@ class CinderwakeApp {
     this.loop(performance.now());
   }
 
+  private computeStats() {
+    return computeShipStats(
+      this.save.chassisTier,
+      this.save.placedModules,
+      Date.now() < this.save.pippinBuffUntil,
+      this.save.crewRapport.maren
+    );
+  }
+
   private applyBodyFlags(): void {
     document.body.classList.toggle('tv-mode', this.settings.tvMode);
     this.appRoot.dataset.storyCompleted = String(this.save.mainStoryCompleted);
@@ -141,8 +184,7 @@ class CinderwakeApp {
     persistSave(this.save);
     this.applyBodyFlags();
     if (this.mode === 'hangar' || this.mode === 'engineering' || this.mode === 'crew') {
-      const stats = computeShipStats(this.save.chassisTier, this.save.placedModules, Date.now() < this.save.pippinBuffUntil);
-      this.renderer.refreshHangarShip(stats, this.save.equippedHat);
+      this.renderer.refreshHangarShip(this.computeStats(), this.save.equippedHat);
     }
   }
 
@@ -162,12 +204,11 @@ class CinderwakeApp {
       this.hud.clear();
     }
 
-    const stats = computeShipStats(this.save.chassisTier, this.save.placedModules, Date.now() < this.save.pippinBuffUntil);
-
+    const stats = this.computeStats();
     if (next === 'title') {
       this.renderer.setViewMode('space');
       this.renderer.setSkyTheme('vesper_core');
-      this.audio.setMood('title', 0.3);
+      this.audio.setMood('title', 0.3, 'vesper_core');
     } else if (['hangar', 'engineering', 'foundry', 'crew', 'multiplayer', 'minigame', 'dialogue'].includes(next)) {
       this.renderer.setViewMode('hangar', stats, this.save.equippedHat);
       if (next !== 'minigame') this.audio.setMood('hangar', 0.35);
@@ -178,7 +219,7 @@ class CinderwakeApp {
 
   private launchMission(
     missionId: string,
-    opts: { couchCoop?: boolean; pvpMode?: 'bot' | 'local' | 'online' } = {}
+    opts: { couchCoop?: boolean; pvpMode?: 'bot' | 'local' | 'online'; p2BuildPreset?: SaveData['p2BuildPreset'] } = {}
   ): void {
     const mission = getMissionById(missionId);
     if (!mission) return;
@@ -186,12 +227,10 @@ class CinderwakeApp {
     const beginCombat = () => {
       this.mode = 'combat';
       this.screens.render('combat', this.save, this.settings);
-      const stats = computeShipStats(
-        this.save.chassisTier,
-        this.save.placedModules,
-        Date.now() < this.save.pippinBuffUntil
-      );
-      this.combat.startMission(mission, stats, this.save.equippedHat, opts);
+      this.combat.startMission(mission, this.computeStats(), this.save.equippedHat, {
+        ...opts,
+        inventory: this.save.moduleInventory,
+      });
     };
 
     if (mission.preDialogueId && !this.save.seenDialogues.includes(mission.preDialogueId) && !opts.pvpMode) {
@@ -221,20 +260,20 @@ class CinderwakeApp {
       if (summary.isPvp) {
         this.save.pvpWins++;
       } else if (summary.isAbyssal) {
-        if (summary.waveReached > this.save.abyssalBestWave) {
-          this.save.abyssalBestWave = summary.waveReached;
-        }
+        if (summary.waveReached > this.save.abyssalBestWave) this.save.abyssalBestWave = summary.waveReached;
       } else if (mission) {
         const firstTime = !this.save.completedMissions.includes(mission.id);
         if (firstTime) {
           this.save.completedMissions.push(mission.id);
           if (mission.unlocksChassisTier && this.save.chassisTier < mission.unlocksChassisTier) {
             this.save.chassisTier = mission.unlocksChassisTier;
-            this.toast(`🚀 Ship Chassis Evolved to Tier ${mission.unlocksChassisTier}!`);
+            this.toast(`Ship Chassis Evolved to Tier ${mission.unlocksChassisTier}!`);
           }
           if (mission.unlocksModules) {
             for (const mid of mission.unlocksModules) {
               if (!this.save.unlockedModules.includes(mid)) this.save.unlockedModules.push(mid);
+              // Grant 1 starter salvaged copy of each milestone mission reward module!
+              if ((this.save.moduleInventory[mid] ?? 0) === 0) this.save.moduleInventory[mid] = 1;
             }
           }
           if (mission.id === 'm5_cinderwake') {
@@ -244,9 +283,7 @@ class CinderwakeApp {
               this.save.unlockedHats.push('crown');
               this.save.equippedHat = 'crown';
             }
-            if (!this.save.loreUnlocked.includes('log_lyra_final')) {
-              this.save.loreUnlocked.push('log_lyra_final');
-            }
+            if (!this.save.loreUnlocked.includes('log_lyra_final')) this.save.loreUnlocked.push('log_lyra_final');
           }
           const next = STORY_MISSIONS.find((m) => !this.save.completedMissions.includes(m.id));
           if (next) this.save.currentMissionId = next.id;
@@ -274,6 +311,7 @@ class CinderwakeApp {
   private openPause(): void {
     if (this.mode === 'combat') {
       this.combat.paused = true;
+      this.hud.setPaused(true);
       this.mode = 'pause';
       this.screens.render('pause', this.save, this.settings);
     }
@@ -281,6 +319,7 @@ class CinderwakeApp {
 
   private resumeCombat(): void {
     this.combat.paused = false;
+    this.hud.setPaused(false);
     this.mode = 'combat';
     this.screens.render('combat', this.save, this.settings);
   }
@@ -297,16 +336,13 @@ class CinderwakeApp {
     this.save.crewRapport.pippin++;
     this.save.pippinBuffUntil = Date.now() + 10 * 60_000;
     this.audio.playPippinChirp(true);
-    this.toast('🐾 *Happy Chirp!* Pippin grants Lucky Capacitor (+8% DMG, +5 Cap Regen for 10m)!');
+    this.toast('*Happy Chirp!* Pippin grants Lucky Capacitor (+8% DMG, +5 Cap Regen for 10m)!');
     this.onSaveMutated();
   }
 
   private toggleFullscreen(): void {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
   }
 
   private resetSave(): void {
@@ -322,25 +358,22 @@ class CinderwakeApp {
     el.className = 'toast';
     el.textContent = msg;
     this.toastRoot.appendChild(el);
-    window.setTimeout(() => el.remove(), 3800);
+    window.setTimeout(() => el.remove(), 3600);
   }
 
   private registerServiceWorker(): void {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-        // Ignore in dev or non-secure context
-      });
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     }
   }
 
   /**
-   * Fair, strictly READ-ONLY observation snapshot for AI Agents (zero cheating, zero mutators).
-   * Gives an agent the same perceptual information a human sees on screen.
+   * Strictly READ-ONLY observation snapshot for AI Agents (zero cheating, zero mutators).
    */
   private installFairAgentObserver(): void {
     const observe = () => {
       const p1 = this.combat.players[0];
-      const stats = computeShipStats(this.save.chassisTier, this.save.placedModules, Date.now() < this.save.pippinBuffUntil);
+      const stats = this.computeStats();
       return Object.freeze({
         gameId: 'cinderwake',
         screen: this.mode,
@@ -359,9 +392,11 @@ class CinderwakeApp {
           chassisTier: this.save.chassisTier,
           powerRating: stats.powerRating,
         },
+        helix: this.mode === 'minigame' && this.screens.helixGame ? this.screens.helixGame.getObserveSnapshot() : null,
         combat: this.combat.active
           ? {
               missionId: this.combat.mission.id,
+              isPvp: this.combat.isPvp,
               waveIndex: this.combat.waveIndex,
               waveLabel: this.combat.waveLabel,
               paused: this.combat.paused,
@@ -386,6 +421,16 @@ class CinderwakeApp {
                     alive: p1.alive,
                   }
                 : null,
+              otherShips: this.combat.players.slice(1).map((op) => ({
+                id: op.id,
+                label: op.label,
+                team: op.team,
+                x: Math.round(op.x * 10) / 10,
+                y: Math.round(op.y * 10) / 10,
+                hull: Math.round(op.hull),
+                shield: Math.round(op.shield),
+                alive: op.alive,
+              })),
               enemies: this.combat.enemies.slice(0, 24).map((e) => ({
                 id: e.id,
                 type: e.type,
@@ -399,10 +444,30 @@ class CinderwakeApp {
               })),
               pylons: this.combat.pylons.map((py) => ({
                 id: py.id,
+                label: py.label,
                 x: Math.round(py.x * 10) / 10,
                 y: Math.round(py.y * 10) / 10,
                 hp: Math.round(py.hp),
               })),
+              obstacles: this.combat.obstacles.map((o) => ({
+                x: Math.round(o.x * 10) / 10,
+                y: Math.round(o.y * 10) / 10,
+                r: Math.round(o.r * 10) / 10,
+              })),
+              gravWells: this.combat.gravWells.map((g) => ({
+                x: Math.round(g.x * 10) / 10,
+                y: Math.round(g.y * 10) / 10,
+                radius: g.radius,
+              })),
+              solarFlare:
+                this.combat.solarFlareActive > 0
+                  ? {
+                      x: Math.round(this.combat.solarFlareX * 10) / 10,
+                      y: Math.round(this.combat.solarFlareY * 10) / 10,
+                      radius: 9.5,
+                      countdown: Math.round(this.combat.solarFlareActive * 10) / 10,
+                    }
+                  : null,
               threatsNearby: this.combat.projectiles
                 .filter((pr) => pr.team !== 'ally')
                 .slice(0, 24)

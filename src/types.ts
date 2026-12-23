@@ -63,6 +63,8 @@ export interface GridModuleDef {
   weaponKind?: WeaponKind;
   element?: DamageElement;
   unlockCost?: number;
+  foundryOnly?: boolean;
+  maxCopies?: number;
   foundryRecipeId?: string;
 }
 
@@ -87,6 +89,8 @@ export interface ComputedShipStats {
   accel: number;
   maxHeat: number;
   coolingRate: number;
+  heatGenMult: number;
+  comboDmgMult: number;
   maxCapacitor: number;
   capacitorRegen: number;
   damageMult: number;
@@ -133,7 +137,10 @@ export interface SaveData {
   helixBestTier: number;
   helixBestScore: number;
   unlockedModules: string[];
+  moduleInventory: Record<string, number>;
   placedModules: PlacedModule[];
+  netCallsign: string;
+  p2BuildPreset: 'balanced' | 'brawler' | 'combo' | 'sniper';
   foundryJobs: FoundryJob[];
   crewRapport: {
     sera: number;

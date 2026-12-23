@@ -1,6 +1,7 @@
 import { SPEAKERS, type SpeakerId } from '../content/story';
 import { InputManager } from '../engine/input';
 import { CombatSimulation } from '../game/combat';
+import { getSpeakerPortraitSvg } from './portraits';
 
 export class CombatHUD {
   private hudRoot: HTMLElement;
@@ -9,10 +10,45 @@ export class CombatHUD {
   private commsTimer = 0;
   private commsSpeaker: SpeakerId = 'sera';
   private commsLine = '';
+  private commsDirty = false;
+  private hudMounted = false;
   private touchMounted = false;
+  private pauseHandler: (() => void) | null = null;
   private fpsSamples = 0;
   private fpsAccum = 0;
   private fpsDisplay = 60;
+
+  // Persistent DOM refs (ZERO innerHTML thrashing at 60 FPS!)
+  private elSector!: HTMLElement;
+  private elWave!: HTMLElement;
+  private elCount!: HTMLElement;
+  private elBossWrap!: HTMLElement;
+  private elBossTitle!: HTMLElement;
+  private elBossHp!: HTMLElement;
+  private elBossShieldWrap!: HTMLElement;
+  private elBossShield!: HTMLElement;
+  private elFps!: HTMLElement;
+  private elScrap!: HTMLElement;
+  private elWaveBanner!: HTMLElement;
+  private elCommsWrap!: HTMLElement;
+  private elCommsAvatar!: HTMLElement;
+  private elCommsName!: HTMLElement;
+  private elCommsText!: HTMLElement;
+  private elHullBar!: HTMLElement;
+  private elHullNum!: HTMLElement;
+  private elShieldBar!: HTMLElement;
+  private elShieldNum!: HTMLElement;
+  private elHeatLbl!: HTMLElement;
+  private elHeatBar!: HTMLElement;
+  private elHeatNum!: HTMLElement;
+  private elCapBar!: HTMLElement;
+  private elCapNum!: HTMLElement;
+  private elAbBoost!: HTMLElement;
+  private elAbParry!: HTMLElement;
+  private elAbSec!: HTMLElement;
+  private elAbVent!: HTMLElement;
+  private elAbTether!: HTMLElement;
+  private elAbPippin!: HTMLElement;
 
   constructor(hudRoot: HTMLElement, touchRoot: HTMLElement, input: InputManager) {
     this.hudRoot = hudRoot;
@@ -24,13 +60,131 @@ export class CombatHUD {
     this.commsSpeaker = (speaker in SPEAKERS ? speaker : 'sera') as SpeakerId;
     this.commsLine = line;
     this.commsTimer = 6.2;
+    this.commsDirty = true;
+  }
+
+  public setPaused(paused: boolean): void {
+    if (this.elCommsWrap) this.elCommsWrap.style.display = paused ? 'none' : this.commsTimer > 0 ? 'flex' : 'none';
+    if (this.elWaveBanner) this.elWaveBanner.style.display = paused ? 'none' : 'block';
   }
 
   public clear(): void {
     this.hudRoot.innerHTML = '';
     this.touchRoot.innerHTML = '';
+    this.hudMounted = false;
     this.touchMounted = false;
     this.commsTimer = 0;
+    this.pauseHandler = null;
+  }
+
+  private mountHud(): void {
+    if (this.hudMounted) return;
+    this.hudMounted = true;
+    this.hudRoot.innerHTML = `
+      <div class="hud-top-bar">
+        <div class="hud-mission-pill">
+          <span class="hud-sector" id="h-sector"></span>
+          <span class="hud-wave" id="h-wave"></span>
+          <span class="hud-count" id="h-count"></span>
+        </div>
+
+        <div class="hud-boss-bar" id="h-boss-wrap" style="display:none;">
+          <div class="hud-boss-title" id="h-boss-title"></div>
+          <div class="bar-track boss-track">
+            <div class="bar-fill boss-hp" id="h-boss-hp" style="width:100%"></div>
+          </div>
+          <div class="bar-track boss-shield-track" id="h-boss-sh-wrap" style="display:none;">
+            <div class="bar-fill shield-fill" id="h-boss-sh" style="width:100%"></div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <span class="hud-fps" id="h-fps" style="display:none;">60 FPS</span>
+          <span class="hud-scrap" id="h-scrap">⚙ 0</span>
+          <button class="hud-pause-btn" id="hud-pause-btn" data-testid="btn-pause" aria-label="Pause">⏸</button>
+        </div>
+      </div>
+
+      <div class="hud-wave-banner" id="h-wave-banner" style="display:none;"></div>
+
+      <div class="hud-comms-box" id="h-comms-wrap" style="display:none;">
+        <div class="comms-avatar" id="h-comms-avatar"></div>
+        <div class="comms-body">
+          <div class="comms-name" id="h-comms-name"></div>
+          <div class="comms-text" id="h-comms-text"></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-bar">
+        <div class="hud-vitals">
+          <div class="vital-row">
+            <span class="vital-lbl">HULL</span>
+            <div class="bar-track"><div class="bar-fill hull-fill" id="h-hull-bar"></div></div>
+            <span class="vital-num" id="h-hull-num"></span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-lbl">SHIELD</span>
+            <div class="bar-track"><div class="bar-fill shield-fill" id="h-sh-bar"></div></div>
+            <span class="vital-num" id="h-sh-num"></span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-lbl" id="h-heat-lbl">HEAT</span>
+            <div class="bar-track heat-track">
+              <div class="heat-sweet-zone"></div>
+              <div class="bar-fill heat-fill" id="h-heat-bar"></div>
+            </div>
+            <span class="vital-num" id="h-heat-num"></span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-lbl">CAP</span>
+            <div class="bar-track"><div class="bar-fill cap-fill" id="h-cap-bar"></div></div>
+            <span class="vital-num" id="h-cap-num"></span>
+          </div>
+        </div>
+
+        <div class="hud-abilities">
+          <div class="ab-chip ready" id="h-ab-boost"><span class="ab-key">SHIFT/LT</span><span>BOOST</span></div>
+          <div class="ab-chip ready" id="h-ab-parry"><span class="ab-key">RMB/LB</span><span>PARRY</span></div>
+          <div class="ab-chip ready" id="h-ab-sec"><span class="ab-key">Q/RB</span><span>TACTICAL</span></div>
+          <div class="ab-chip" id="h-ab-vent"><span class="ab-key">R/X</span><span>VENT</span></div>
+          <div class="ab-chip highlight" id="h-ab-tether" style="display:none;"><span>⚡ TETHER</span></div>
+          <div class="ab-chip ready" id="h-ab-pippin" style="display:none;"><span>🐾 PIPPIN</span></div>
+        </div>
+      </div>
+    `;
+
+    this.elSector = document.getElementById('h-sector')!;
+    this.elWave = document.getElementById('h-wave')!;
+    this.elCount = document.getElementById('h-count')!;
+    this.elBossWrap = document.getElementById('h-boss-wrap')!;
+    this.elBossTitle = document.getElementById('h-boss-title')!;
+    this.elBossHp = document.getElementById('h-boss-hp')!;
+    this.elBossShieldWrap = document.getElementById('h-boss-sh-wrap')!;
+    this.elBossShield = document.getElementById('h-boss-sh')!;
+    this.elFps = document.getElementById('h-fps')!;
+    this.elScrap = document.getElementById('h-scrap')!;
+    this.elWaveBanner = document.getElementById('h-wave-banner')!;
+    this.elCommsWrap = document.getElementById('h-comms-wrap')!;
+    this.elCommsAvatar = document.getElementById('h-comms-avatar')!;
+    this.elCommsName = document.getElementById('h-comms-name')!;
+    this.elCommsText = document.getElementById('h-comms-text')!;
+    this.elHullBar = document.getElementById('h-hull-bar')!;
+    this.elHullNum = document.getElementById('h-hull-num')!;
+    this.elShieldBar = document.getElementById('h-sh-bar')!;
+    this.elShieldNum = document.getElementById('h-sh-num')!;
+    this.elHeatLbl = document.getElementById('h-heat-lbl')!;
+    this.elHeatBar = document.getElementById('h-heat-bar')!;
+    this.elHeatNum = document.getElementById('h-heat-num')!;
+    this.elCapBar = document.getElementById('h-cap-bar')!;
+    this.elCapNum = document.getElementById('h-cap-num')!;
+    this.elAbBoost = document.getElementById('h-ab-boost')!;
+    this.elAbParry = document.getElementById('h-ab-parry')!;
+    this.elAbSec = document.getElementById('h-ab-sec')!;
+    this.elAbVent = document.getElementById('h-ab-vent')!;
+    this.elAbTether = document.getElementById('h-ab-tether')!;
+    this.elAbPippin = document.getElementById('h-ab-pippin')!;
+
+    document.getElementById('hud-pause-btn')!.onclick = () => this.pauseHandler?.();
   }
 
   public update(sim: CombatSimulation, dt: number, showFps: boolean, onPause: () => void): void {
@@ -38,6 +192,9 @@ export class CombatHUD {
       this.clear();
       return;
     }
+
+    this.pauseHandler = onPause;
+    this.mountHud();
 
     if (this.commsTimer > 0) this.commsTimer = Math.max(0, this.commsTimer - dt);
 
@@ -51,129 +208,99 @@ export class CombatHUD {
 
     const p1 = sim.players[0];
     if (!p1) return;
-    const boss = sim.getBossInfo();
-    const hullPct = Math.round((p1.hull / p1.stats.maxHull) * 100);
-    const shPct = p1.stats.maxShield > 0 ? Math.round((p1.shield / p1.stats.maxShield) * 100) : 0;
-    const heatPct = Math.round((p1.heat / p1.stats.maxHeat) * 100);
-    const capPct = Math.round((p1.capacitor / p1.stats.maxCapacitor) * 100);
 
-    const sp = SPEAKERS[this.commsSpeaker];
+    this.elSector.textContent = sim.mission.sectorName;
+    this.elWave.textContent = sim.waveLabel;
     const remainingCount = sim.isPvp
       ? sim.players.filter((p) => p.team === 'rival' && p.alive).length
       : sim.enemies.length + sim.pylons.length;
+    this.elCount.textContent = sim.isPvp ? 'RIVAL ACTIVE' : `HOSTILES: ${remainingCount}`;
 
+    const boss = sim.getBossInfo();
     const rival = sim.isPvp ? sim.players.find((p) => p.team === 'rival') : null;
-
-    this.hudRoot.innerHTML = `
-      <div class="hud-top-bar">
-        <div class="hud-mission-pill">
-          <span class="hud-sector">${sim.mission.sectorName}</span>
-          <span class="hud-wave">${sim.waveLabel}</span>
-          <span class="hud-count">${sim.isPvp ? 'RIVAL ACTIVE' : `HOSTILES: ${remainingCount}`}</span>
-        </div>
-
-        ${
-          boss
-            ? `<div class="hud-boss-bar">
-                <div class="hud-boss-title">${boss.name} <span>PHASE ${boss.phase}</span></div>
-                <div class="bar-track boss-track">
-                  <div class="bar-fill boss-hp" style="width:${(boss.hp / boss.maxHp) * 100}%"></div>
-                </div>
-                ${
-                  boss.maxShield > 0 && boss.shield > 0
-                    ? `<div class="bar-track boss-shield-track"><div class="bar-fill shield-fill" style="width:${(boss.shield / boss.maxShield) * 100}%"></div></div>`
-                    : ''
-                }
-              </div>`
-            : rival
-              ? `<div class="hud-boss-bar">
-                  <div class="hud-boss-title">${rival.label}</div>
-                  <div class="bar-track boss-track"><div class="bar-fill boss-hp" style="width:${(rival.hull / rival.stats.maxHull) * 100}%"></div></div>
-                  <div class="bar-track boss-shield-track"><div class="bar-fill shield-fill" style="width:${rival.stats.maxShield > 0 ? (rival.shield / rival.stats.maxShield) * 100 : 0}%"></div></div>
-                </div>`
-              : ''
-        }
-
-        <div class="hud-top-right">
-          ${showFps ? `<span class="hud-fps">${this.fpsDisplay} FPS</span>` : ''}
-          <span class="hud-scrap">⚙ ${sim.scrapCollected}</span>
-          <button class="hud-pause-btn" id="hud-pause-btn" data-testid="btn-pause" aria-label="Pause">⏸</button>
-        </div>
-      </div>
-
-      ${
-        sim.waveBannerTimer > 0
-          ? `<div class="hud-wave-banner">${sim.waveLabel}</div>`
-          : ''
+    if (boss) {
+      this.elBossWrap.style.display = 'block';
+      this.elBossTitle.innerHTML = `${boss.name} <span>PHASE ${boss.phase}</span>`;
+      this.elBossHp.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      if (boss.maxShield > 0 && boss.shield > 0) {
+        this.elBossShieldWrap.style.display = 'block';
+        this.elBossShield.style.width = `${(boss.shield / boss.maxShield) * 100}%`;
+      } else {
+        this.elBossShieldWrap.style.display = 'none';
       }
+    } else if (rival) {
+      this.elBossWrap.style.display = 'block';
+      this.elBossTitle.textContent = rival.label;
+      this.elBossHp.style.width = `${Math.max(0, (rival.hull / rival.stats.maxHull) * 100)}%`;
+      this.elBossShieldWrap.style.display = rival.stats.maxShield > 0 ? 'block' : 'none';
+      this.elBossShield.style.width = `${rival.stats.maxShield > 0 ? (rival.shield / rival.stats.maxShield) * 100 : 0}%`;
+    } else {
+      this.elBossWrap.style.display = 'none';
+    }
 
-      ${
-        this.commsTimer > 0
-          ? `<div class="hud-comms-box" style="border-color:${sp.accent}">
-              <div class="comms-avatar" style="background:${sp.portraitBg};border-color:${sp.accent}">${sp.monogram}</div>
-              <div class="comms-body">
-                <div class="comms-name" style="color:${sp.accent}">${sp.name}</div>
-                <div class="comms-text">${this.commsLine}</div>
-              </div>
-            </div>`
-          : ''
+    this.elFps.style.display = showFps ? 'inline-block' : 'none';
+    if (showFps) this.elFps.textContent = `${this.fpsDisplay} FPS`;
+    this.elScrap.textContent = `⚙ ${sim.scrapCollected}`;
+
+    if (sim.waveBannerTimer > 0) {
+      this.elWaveBanner.style.display = 'block';
+      this.elWaveBanner.textContent = sim.waveLabel;
+    } else {
+      this.elWaveBanner.style.display = 'none';
+    }
+
+    if (this.commsTimer > 0 && !sim.paused) {
+      this.elCommsWrap.style.display = 'flex';
+      if (this.commsDirty) {
+        this.commsDirty = false;
+        const sp = SPEAKERS[this.commsSpeaker];
+        this.elCommsWrap.style.borderColor = sp.accent;
+        this.elCommsAvatar.style.borderColor = sp.accent;
+        this.elCommsAvatar.innerHTML = getSpeakerPortraitSvg(this.commsSpeaker);
+        this.elCommsName.style.color = sp.accent;
+        this.elCommsName.textContent = sp.name;
+        this.elCommsText.textContent = this.commsLine;
       }
+    } else {
+      this.elCommsWrap.style.display = 'none';
+    }
 
-      <div class="hud-bottom-bar">
-        <div class="hud-vitals">
-          <div class="vital-row">
-            <span class="vital-lbl">HULL</span>
-            <div class="bar-track"><div class="bar-fill hull-fill" style="width:${hullPct}%"></div></div>
-            <span class="vital-num">${Math.ceil(p1.hull)}/${p1.stats.maxHull}</span>
-          </div>
-          <div class="vital-row">
-            <span class="vital-lbl">SHIELD</span>
-            <div class="bar-track"><div class="bar-fill shield-fill" style="width:${shPct}%"></div></div>
-            <span class="vital-num">${Math.ceil(p1.shield)}/${p1.stats.maxShield}</span>
-          </div>
-          <div class="vital-row">
-            <span class="vital-lbl">${p1.overheated ? 'OVERHEAT!' : p1.sweetSpotActive ? 'OVERCLOCK!' : 'HEAT'}</span>
-            <div class="bar-track heat-track">
-              <div class="heat-sweet-zone"></div>
-              <div class="bar-fill ${p1.overheated ? 'danger-fill' : p1.sweetSpotActive ? 'gold-fill' : 'heat-fill'}" style="width:${heatPct}%"></div>
-            </div>
-            <span class="vital-num">${heatPct}%</span>
-          </div>
-          <div class="vital-row">
-            <span class="vital-lbl">CAP</span>
-            <div class="bar-track"><div class="bar-fill cap-fill" style="width:${capPct}%"></div></div>
-            <span class="vital-num">${Math.floor(p1.capacitor)}</span>
-          </div>
-        </div>
+    const hullPct = Math.max(0, Math.round((p1.hull / p1.stats.maxHull) * 100));
+    const shPct = p1.stats.maxShield > 0 ? Math.max(0, Math.round((p1.shield / p1.stats.maxShield) * 100)) : 0;
+    const heatPct = Math.round((p1.heat / p1.stats.maxHeat) * 100);
+    const capPct = Math.round((p1.capacitor / p1.stats.maxCapacitor) * 100);
 
-        <div class="hud-abilities">
-          <div class="ab-chip ${p1.boostCd <= 0 && p1.capacitor >= 18 ? 'ready' : 'cooling'}">
-            <span class="ab-key">SHIFT/LT</span><span>BOOST</span>
-          </div>
-          <div class="ab-chip ${p1.parryCd <= 0 && p1.capacitor >= 14 ? 'ready' : 'cooling'}">
-            <span class="ab-key">RMB/LB</span><span>PARRY</span>
-          </div>
-          <div class="ab-chip ${p1.secondaryCd <= 0 && p1.capacitor >= 22 ? 'ready' : 'cooling'}">
-            <span class="ab-key">Q/RB</span><span>TACTICAL</span>
-          </div>
-          <div class="ab-chip ${p1.sweetSpotActive || p1.overheated ? 'highlight' : ''}">
-            <span class="ab-key">R/X</span><span>VENT</span>
-          </div>
-          ${sim.tetherActive ? `<div class="ab-chip highlight"><span>⚡ TETHER LINKED</span></div>` : ''}
-          ${sim.pippin.active ? `<div class="ab-chip ready"><span>🐾 PIPPIN ACTIVE</span></div>` : ''}
-        </div>
-      </div>
-    `;
+    this.elHullBar.style.width = `${hullPct}%`;
+    this.elHullNum.textContent = `${Math.ceil(p1.hull)}/${p1.stats.maxHull}`;
+    this.elShieldBar.style.width = `${shPct}%`;
+    this.elShieldNum.textContent = `${Math.ceil(p1.shield)}/${p1.stats.maxShield}`;
+    this.elHeatLbl.textContent = p1.overheated ? 'OVERHEAT!' : p1.sweetSpotActive ? 'OVERCLOCK!' : 'HEAT';
+    this.elHeatBar.style.width = `${heatPct}%`;
+    this.elHeatBar.className = `bar-fill ${p1.overheated ? 'danger-fill' : p1.sweetSpotActive ? 'gold-fill' : 'heat-fill'}`;
+    this.elHeatNum.textContent = `${heatPct}%`;
+    this.elCapBar.style.width = `${capPct}%`;
+    this.elCapNum.textContent = `${Math.floor(p1.capacitor)}`;
 
-    const pauseBtn = document.getElementById('hud-pause-btn');
-    if (pauseBtn) pauseBtn.onclick = onPause;
+    this.elAbBoost.className = `ab-chip ${p1.boostCd <= 0 && p1.capacitor >= 18 ? 'ready' : 'cooling'}`;
+    this.elAbParry.className = `ab-chip ${p1.parryCd <= 0 && p1.capacitor >= 14 ? 'ready' : 'cooling'}`;
+    this.elAbSec.className = `ab-chip ${p1.secondaryCd <= 0 && p1.capacitor >= 22 ? 'ready' : 'cooling'}`;
+    this.elAbVent.className = `ab-chip ${p1.sweetSpotActive || p1.overheated ? 'highlight' : ''}`;
+    this.elAbTether.style.display = sim.tetherActive ? 'flex' : 'none';
+    this.elAbPippin.style.display = sim.pippin.active ? 'flex' : 'none';
 
     this.ensureTouchControls();
   }
 
   private ensureTouchControls(): void {
-    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 860;
-    if (!isTouch || this.touchMounted) return;
+    const show = this.input.shouldShowTouchControls();
+    if (!show) {
+      if (this.touchMounted) {
+        this.touchRoot.innerHTML = '';
+        this.touchMounted = false;
+      }
+      return;
+    }
+    if (this.touchMounted) return;
     this.touchMounted = true;
 
     this.touchRoot.innerHTML = `

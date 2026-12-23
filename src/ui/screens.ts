@@ -17,14 +17,19 @@ import {
   autoOptimizeLoadout,
   computeShipStats,
   getGridSizeForTier,
+  getPlacedCount,
   isCellActiveInChassis,
   MODULE_CATALOG,
 } from '../state/modules';
 import { clearOwnSave, getSaveSizeBytes } from '../state/save';
-import type { GameSettings, GraphicsQuality, PippinHatId, SaveData, ScreenMode } from '../types';
+import type { GameSettings, GraphicsQuality, PippinHatId, PlacedModule, SaveData, ScreenMode } from '../types';
+import { getSpeakerPortraitSvg } from './portraits';
 
 export interface UIActions {
-  onPlayStory: (missionId: string, opts?: { couchCoop?: boolean; pvpMode?: 'bot' | 'local' | 'online' }) => void;
+  onPlayStory: (
+    missionId: string,
+    opts?: { couchCoop?: boolean; pvpMode?: 'bot' | 'local' | 'online'; p2BuildPreset?: SaveData['p2BuildPreset'] }
+  ) => void;
   onNavigate: (mode: ScreenMode) => void;
   onSaveChanged: () => void;
   onSettingsChanged: () => void;
@@ -35,6 +40,7 @@ export interface UIActions {
   onToggleFullscreen: () => void;
   onResetSave: () => void;
   onExitToSiteRoot: () => void;
+  onStartFreshIntro: () => void;
 }
 
 export class ScreenController {
@@ -46,23 +52,21 @@ export class ScreenController {
 
   public mode: ScreenMode = 'title';
   private focusIndex = 0;
+  private currentSettings: GameSettings | null = null;
 
-  // Engineering state
   private selectedModuleId: string = 'reactor_scrap';
-  // Dialogue state
+  private engUndoStack: PlacedModule[][] = [];
+
   private activeScene: DialogueScene | null = null;
   private dialogueLineIdx = 0;
   private pendingChoiceReply: { speaker: keyof typeof SPEAKERS; text: string } | null = null;
   private onDialogueDone: (() => void) | null = null;
-  // Crew Lounge state
+
   private selectedCrew: 'sera' | 'orin' | 'maren' | 'pippin' = 'sera';
-  // Helix Breach minigame state
-  private helixGame: HelixBreachGame | null = null;
+  public helixGame: HelixBreachGame | null = null;
   private helixLastResult: HelixResult | null = null;
   private helixTierToPlay = 1;
-  // Last combat summary
   private lastSummary: CombatSummary | null = null;
-  // Foundry live countdown timer
   private foundryInterval: number | null = null;
 
   constructor(
@@ -111,10 +115,14 @@ export class ScreenController {
     this.lastSummary = summary;
   }
 
-  public handleGamepadNav(action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'pause', save: SaveData, settings: GameSettings): void {
+  public handleGamepadNav(
+    action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'pause',
+    save: SaveData,
+    settings: GameSettings
+  ): void {
     if (this.mode === 'combat') return;
 
-    if (this.mode === 'minigame' && this.helixGame?.active) {
+    if (this.mode === 'minigame' && this.helixGame && (this.helixGame.active || this.helixGame.previewOnly)) {
       if (action === 'confirm') this.helixGame.handleKeyOrNav('rotate');
       else if (action === 'cancel') this.helixGame.handleKeyOrNav('emp');
       else if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
@@ -155,6 +163,7 @@ export class ScreenController {
 
   public render(mode: ScreenMode, save: SaveData, settings: GameSettings): void {
     this.mode = mode;
+    this.currentSettings = settings;
     this.stopTimers();
     this.focusIndex = 0;
 
@@ -164,7 +173,7 @@ export class ScreenController {
     }
 
     const pippinBuff = Date.now() < save.pippinBuffUntil;
-    const stats = computeShipStats(save.chassisTier, save.placedModules, pippinBuff);
+    const stats = computeShipStats(save.chassisTier, save.placedModules, pippinBuff, save.crewRapport.maren);
 
     if (mode === 'title') this.renderTitle(save, settings);
     else if (mode === 'hangar') this.renderHangar(save, stats, pippinBuff);
@@ -176,10 +185,35 @@ export class ScreenController {
     else if (mode === 'multiplayer') this.renderMultiplayer(save, stats);
     else if (mode === 'pause') this.renderPause(save, settings);
     else if (mode === 'victory' || mode === 'gameover') this.renderPostMission(save);
+
+    // TV 10ft / Gamepad immediate focus highlight!
+    if (settings.tvMode || this.input.getConnectedGamepads().length > 0) {
+      const firstBtn = this.root.querySelector<HTMLButtonElement>('button:not(:disabled)');
+      if (firstBtn) firstBtn.classList.add('gp-focus');
+    }
+  }
+
+  private getSettings(): GameSettings {
+    return (
+      this.currentSettings ?? {
+        graphics: 'high',
+        masterVolume: 0.78,
+        musicVolume: 0.52,
+        sfxVolume: 0.88,
+        screenShake: 0.85,
+        aimAssist: false,
+        autoFireTouch: true,
+        rumble: true,
+        deadzone: 0.14,
+        tvMode: false,
+        showFps: false,
+        invertY: false,
+      }
+    );
   }
 
   private renderTitle(save: SaveData, settings: GameSettings): void {
-    const hasProgress = save.completedMissions.length > 0 || save.scrap !== 95;
+    const hasProgress = save.completedMissions.length > 0 || save.seenDialogues.length > 0;
     const pads = this.input.getConnectedGamepads();
     this.root.innerHTML = `
       <div class="title-overlay">
@@ -216,15 +250,11 @@ export class ScreenController {
           <button class="small" id="btn-title-tv" data-testid="btn-tv-mode">
             TV 10ft UI: ${settings.tvMode ? 'ON' : 'OFF'}
           </button>
-          ${
-            hasProgress
-              ? `<button class="small danger" id="btn-new-save" data-testid="btn-reset-save">NEW SAVE</button>`
-              : ''
-          }
+          ${hasProgress ? `<button class="small danger" id="btn-new-save" data-testid="btn-reset-save">NEW SAVE</button>` : ''}
         </div>
 
         <div class="title-footer">
-          <span>🎮 Controllers: ${pads.length > 0 ? `${pads.length} Connected (Twin-Stick Ready)` : 'KB+M / Touch / Plug-in Gamepad'}</span>
+          <span>Controllers: ${pads.length > 0 ? `${pads.length} Connected (Twin-Stick Ready)` : 'KB+M / Touch / Plug-in Gamepad'}</span>
           <span>Story: ${save.mainStoryCompleted ? 'CHAPTER 1 COMPLETE · ENDGAME UNLOCKED' : `${save.completedMissions.length}/5 Missions`}</span>
         </div>
       </div>
@@ -233,8 +263,8 @@ export class ScreenController {
     document.getElementById('btn-start')!.onclick = () => {
       this.audio.unlock();
       this.audio.playUiClick(760);
-      if (save.completedMissions.length === 0 && !save.seenDialogues.includes('intro_m1')) {
-        this.actions.onNavigate('hangar');
+      if (!save.seenDialogues.includes('intro_m1') && save.completedMissions.length === 0) {
+        this.actions.onStartFreshIntro();
       } else {
         this.actions.onNavigate('hangar');
       }
@@ -269,8 +299,7 @@ export class ScreenController {
   }
 
   private renderHangar(save: SaveData, stats: ReturnType<typeof computeShipStats>, pippinBuff: boolean): void {
-    const nextMission =
-      STORY_MISSIONS.find((m) => !save.completedMissions.includes(m.id)) ?? ABYSSAL_RIFT_MISSION;
+    const nextMission = STORY_MISSIONS.find((m) => !save.completedMissions.includes(m.id)) ?? ABYSSAL_RIFT_MISSION;
     const shipNames = { 1: 'CINDER-0 // RUST TUG', 2: 'CINDER-II // INTERCEPTOR', 3: 'SOLARIS SOVEREIGN // GODSHIP' };
     const readyJobs = save.foundryJobs.filter((j) => !j.claimed && Date.now() >= j.startedAt + j.durationMs).length;
     const activeJobs = save.foundryJobs.filter((j) => !j.claimed).length;
@@ -285,10 +314,10 @@ export class ScreenController {
             ${save.mainStoryCompleted ? `<span class="badge mint" data-testid="badge-story-complete">★ STORY COMPLETE · ENDGAME LIVE</span>` : ''}
           </div>
           <div class="resource-strip">
-            <span class="res-pill" style="color:#ffd166">⚙ SCRAP: ${save.scrap}</span>
-            <span class="res-pill" style="color:#3be8ff">✦ STAR-GLASS: ${save.starGlass}</span>
-            <span class="res-pill" style="color:#52ffd8">❄ COOLANT: ${save.cryoCoolant}</span>
-            <button class="small" id="btn-hangar-settings" data-testid="btn-settings">⚙ SETTINGS</button>
+            <span class="res-pill" style="color:#ffd166">SCRAP: ${save.scrap}</span>
+            <span class="res-pill" style="color:#3be8ff">STAR-GLASS: ${save.starGlass}</span>
+            <span class="res-pill" style="color:#52ffd8">COOLANT: ${save.cryoCoolant}</span>
+            <button class="small" id="btn-hangar-settings" data-testid="btn-settings">SETTINGS</button>
             <button class="small danger" id="btn-hangar-exit" data-testid="btn-exit">EXIT /</button>
           </div>
         </div>
@@ -315,13 +344,13 @@ export class ScreenController {
 
           <div class="hangar-side-card" style="text-align:right;">
             <div style="font-family:var(--font-mono);font-size:11px;color:#ffd166;letter-spacing:0.12em;">
-              MASCOT // PIPPIN (${PIPPIN_HATS[save.equippedHat].icon} ${PIPPIN_HATS[save.equippedHat].name})
+              MASCOT // PIPPIN (${PIPPIN_HATS[save.equippedHat].name})
             </div>
             <p style="margin:6px 0 10px;font-size:13px;color:var(--text-dim);">
               ${
                 pippinBuff
-                  ? '🐾 Pippin is purring! (+8% DMG, +5 Cap Regen active!)'
-                  : 'Pippin is bobbing happily around your hull. Boop him for a Lucky Capacitor buff!'
+                  ? 'Pippin is purring! (+8% DMG, +5 Cap Regen active!)'
+                  : 'Click Pippin in the 3D bay or below for a Lucky Capacitor buff!'
               }
             </p>
             <button class="cyan small" id="btn-pet-pippin" data-testid="btn-pet-pippin">
@@ -332,27 +361,27 @@ export class ScreenController {
 
         <div class="hangar-dock-nav">
           <button class="dock-btn primary" id="nav-missions" data-testid="nav-missions">
-            <span>🚀 LAUNCH BAY</span>
+            <span>LAUNCH BAY</span>
             <span class="sub">${save.completedMissions.length}/5 Story · Abyssal · PvP</span>
           </button>
           <button class="dock-btn" id="nav-eng" data-testid="nav-engineering">
-            <span>🔧 ENGINEERING GRID</span>
+            <span>ENGINEERING GRID</span>
             <span class="sub">${stats.synergyCount} Synergies · ${stats.powerGenerated}/${stats.powerConsumed}W</span>
           </button>
           <button class="dock-btn" id="nav-foundry" data-testid="nav-foundry">
-            <span>🔥 ALLOY FOUNDRY ${readyJobs > 0 ? `(★${readyJobs} READY!)` : ''}</span>
-            <span class="sub">${activeJobs > 0 ? `${activeJobs} Real-Time Job(s)` : 'Craft & Dispatch Probes'}</span>
+            <span>ALLOY FOUNDRY ${readyJobs > 0 ? `(★${readyJobs} READY!)` : ''}</span>
+            <span class="sub">${activeJobs > 0 ? `${activeJobs} Real-Time Job(s)` : 'Exclusive Crafts & Probes'}</span>
           </button>
           <button class="dock-btn" id="nav-helix" data-testid="nav-minigame">
-            <span>💠 HELIX BREACH</span>
-            <span class="sub">Minigame · Best Tier ${save.helixBestTier}</span>
+            <span>HELIX BREACH</span>
+            <span class="sub">Minigame · Best Tier ${save.helixBestTier}/12</span>
           </button>
           <button class="dock-btn" id="nav-crew" data-testid="nav-crew">
-            <span>💬 CREW & PIPPIN</span>
+            <span>CREW & PIPPIN</span>
             <span class="sub">Sera · Orin · Maren · Hats</span>
           </button>
           <button class="dock-btn" id="nav-mp" data-testid="nav-multiplayer">
-            <span>🌐 CO-OP & PVP DUEL</span>
+            <span>CO-OP & PVP DUEL</span>
             <span class="sub">${this.net.isConnected ? `Room ${this.net.roomCode}` : this.input.couchCoopEnabled ? 'Couch Co-op ON' : 'Couch + WebRTC'}</span>
           </button>
         </div>
@@ -365,7 +394,7 @@ export class ScreenController {
     };
     document.getElementById('btn-pet-pippin')!.onclick = () => {
       this.actions.onPetPippin();
-      this.render('hangar', save, this.getSettingsFallback());
+      this.render('hangar', save, this.getSettings());
     };
     document.getElementById('nav-missions')!.onclick = () => this.actions.onNavigate('multiplayer');
     document.getElementById('nav-eng')!.onclick = () => this.actions.onNavigate('engineering');
@@ -375,23 +404,6 @@ export class ScreenController {
     document.getElementById('nav-mp')!.onclick = () => this.actions.onNavigate('multiplayer');
     document.getElementById('btn-hangar-settings')!.onclick = () => this.actions.onNavigate('pause');
     document.getElementById('btn-hangar-exit')!.onclick = () => this.actions.onExitToSiteRoot();
-  }
-
-  private getSettingsFallback(): GameSettings {
-    return {
-      graphics: 'high',
-      masterVolume: 0.78,
-      musicVolume: 0.52,
-      sfxVolume: 0.88,
-      screenShake: 0.85,
-      aimAssist: false,
-      autoFireTouch: true,
-      rumble: true,
-      deadzone: 0.14,
-      tvMode: false,
-      showFps: false,
-      invertY: false,
-    };
   }
 
   private renderDialogue(save: SaveData): void {
@@ -411,11 +423,11 @@ export class ScreenController {
           <button class="small" id="btn-dlg-skip" data-testid="btn-dialogue-skip">SKIP ⏭</button>
         </div>
         <div class="dialogue-top">
-          <div class="dialogue-avatar" style="background:${sp.portraitBg};border-color:${sp.accent};color:#fff;">
-            ${sp.monogram}
+          <div class="dialogue-avatar" style="background:${sp.portraitBg};border-color:${sp.accent};width:82px;height:82px;">
+            ${getSpeakerPortraitSvg(speakerId)}
           </div>
           <div style="flex:1;">
-            <div style="font-weight:800;font-size:15px;color:${sp.accent}">${sp.name}</div>
+            <div style="font-weight:800;font-size:16px;color:${sp.accent}">${sp.name}</div>
             <div style="font-size:11px;color:var(--text-dim);">${sp.role}</div>
             <div class="dialogue-text">${text}</div>
           </div>
@@ -487,12 +499,12 @@ export class ScreenController {
     const byCell = new Map<string, { instanceId: string; moduleId: string }>();
     for (const p of save.placedModules) byCell.set(`${p.gx},${p.gy}`, p);
 
-    if (!save.unlockedModules.includes(this.selectedModuleId)) {
-      this.selectedModuleId = save.unlockedModules[0] ?? 'reactor_scrap';
+    if ((save.moduleInventory[this.selectedModuleId] ?? 0) <= 0) {
+      this.selectedModuleId = Object.keys(save.moduleInventory).find((k) => save.moduleInventory[k] > 0) ?? 'reactor_scrap';
     }
     const selDef = MODULE_CATALOG[this.selectedModuleId];
+    const seraDiscount = save.crewRapport.sera >= 3 ? 0.85 : 1.0;
 
-    // Build cells HTML
     let cellsHtml = '';
     for (let gy = 0; gy < gridSize; gy++) {
       for (let gx = 0; gx < gridSize; gx++) {
@@ -518,18 +530,20 @@ export class ScreenController {
       }
     }
 
-    // Shop + Unlocked modules list
     const allModules = Object.values(MODULE_CATALOG).sort((a, b) => a.tier - b.tier);
 
     this.root.innerHTML = `
       <div class="station-modal">
         <div class="modal-header">
           <div>
-            <h2>🔧 ENGINEERING BAY // ${gridSize}×${gridSize} REACTOR CHASSIS (TIER ${save.chassisTier})</h2>
-            <div style="font-size:12px;color:var(--text-dim);">Place adjacent Reactors, Conduits, Radiators & Weapons to unlock real physical synergies!</div>
+            <h2>ENGINEERING BAY // ${gridSize}×${gridSize} CHASSIS (TIER ${save.chassisTier})</h2>
+            <div style="font-size:12px;color:var(--text-dim);">
+              Finite module stock & real adjacency synergies! ${seraDiscount < 1 ? '<span style="color:#34f5a4">★ Sera Lv.3 Discount (-15%) Active!</span>' : ''}
+            </div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
-            <span class="res-pill" style="color:#ffd166">⚙ ${save.scrap}</span>
+            <span class="res-pill" style="color:#ffd166">SCRAP ${save.scrap}</span>
+            <button class="small" id="btn-eng-undo" ${this.engUndoStack.length === 0 ? 'disabled' : ''}>↶ UNDO</button>
             <button class="cyan small" id="btn-eng-back" data-testid="btn-back-hangar">← HANGAR</button>
           </div>
         </div>
@@ -541,15 +555,29 @@ export class ScreenController {
                 <strong style="font-size:13px;">CHASSIS GRID (Click cell to Install / Remove)</strong>
                 <span class="badge mint">${stats.synergyCount} SYNERGY LINKS</span>
               </div>
-              <div class="eng-grid" style="grid-template-columns: repeat(${gridSize}, 1fr);">
-                ${cellsHtml}
+              <div class="eng-grid-wrap">
+                <div class="eng-grid" style="grid-template-columns: repeat(${gridSize}, 1fr);">
+                  ${cellsHtml}
+                </div>
+                <svg class="eng-synergy-svg" viewBox="0 0 ${gridSize * 100} ${gridSize * 100}" preserveAspectRatio="none">
+                  ${stats.synergyLinks
+                    .map((l) => {
+                      const x1 = l.ax * 100 + 50;
+                      const y1 = l.ay * 100 + 50;
+                      const x2 = l.bx * 100 + 50;
+                      const y2 = l.by * 100 + 50;
+                      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${l.color}" stroke-width="8" stroke-linecap="round" stroke-opacity="0.72" />
+                              <circle cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" r="6" fill="${l.color}" />`;
+                    })
+                    .join('')}
+                </svg>
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
-                <button class="small primary" id="auto-bal" data-testid="btn-auto-balanced">⚡ Auto: Balanced</button>
-                <button class="small" id="auto-brawl">💥 Brawler</button>
-                <button class="small" id="auto-combo">🌀 Combo IQ</button>
-                <button class="small" id="auto-sniper">☄ Precision</button>
+                <button class="small primary" id="auto-bal" data-testid="btn-auto-balanced">Auto: Balanced</button>
+                <button class="small" id="auto-brawl">Brawler</button>
+                <button class="small" id="auto-combo">Combo IQ</button>
+                <button class="small" id="auto-sniper">Precision</button>
               </div>
 
               ${
@@ -562,30 +590,42 @@ export class ScreenController {
             </div>
 
             <div>
-              <strong style="font-size:13px;display:block;margin-bottom:8px;">MODULES & BLUEPRINTS (Select to Paint onto Grid)</strong>
+              <strong style="font-size:13px;display:block;margin-bottom:8px;">INVENTORY & BLUEPRINTS (Finite Stock!)</strong>
               <div class="module-list">
                 ${allModules
                   .map((m) => {
-                    const owned = save.unlockedModules.includes(m.id);
+                    const owned = save.moduleInventory[m.id] ?? 0;
+                    const placed = getPlacedCount(save.placedModules, m.id);
+                    const spare = owned - placed;
+                    const maxCopies = m.maxCopies ?? 2;
                     const isSel = m.id === this.selectedModuleId;
-                    const cost = m.unlockCost ?? 0;
+                    const cost = Math.round((m.unlockCost ?? 120) * (1 + owned * 0.45) * seraDiscount);
                     return `
                       <div class="mod-card ${isSel ? 'active' : ''}" data-mod="${m.id}" data-testid="mod-${m.id}">
-                        <div>
+                        <div style="flex:1;">
                           <div style="font-weight:800;font-size:13px;color:${m.color}">
-                            ${m.icon} ${m.name} <span style="opacity:0.7;font-size:11px;">T${m.tier}</span>
+                            ${m.icon} ${m.name} <span style="opacity:0.75;font-size:11px;">T${m.tier} · Stock ${spare}/${owned} (Max ${maxCopies})</span>
                           </div>
                           <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${m.description}</div>
-                          <div style="font-size:11px;color:#52ffd8;margin-top:2px;">Synergy: ${m.synergyText}</div>
+                          <div style="font-size:11px;color:#52ffd8;margin-top:2px;">${m.synergyText}</div>
                           <div style="font-size:10px;font-family:var(--font-mono);color:#9ab0d4;margin-top:3px;">
                             PWR ${m.powerDelta >= 0 ? `+${m.powerDelta}` : m.powerDelta}W · MASS ${m.mass}t
                           </div>
                         </div>
-                        <div>
+                        <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;">
                           ${
-                            owned
-                              ? `<button class="small ${isSel ? 'primary' : ''}" data-select="${m.id}">${isSel ? 'SELECTED' : 'SELECT'}</button>`
-                              : `<button class="small cyan" data-buy="${m.id}" ${save.scrap < cost ? 'disabled' : ''}>BUY ⚙${cost}</button>`
+                            owned > 0
+                              ? `<button class="small ${isSel ? 'primary' : ''}" data-select="${m.id}">${isSel ? 'SELECTED' : spare > 0 ? 'SELECT' : 'INSTALLED'}</button>`
+                              : ''
+                          }
+                          ${
+                            m.foundryOnly
+                              ? owned === 0
+                                ? `<button class="small cyan" data-goto-foundry="1">FOUNDRY →</button>`
+                                : ''
+                              : owned < maxCopies
+                                ? `<button class="small cyan" data-buy="${m.id}" ${save.scrap < cost ? 'disabled' : ''}>${owned > 0 ? '+1 COPY' : 'BUY'} ${cost}</button>`
+                                : ''
                           }
                         </div>
                       </div>
@@ -603,7 +643,7 @@ export class ScreenController {
                 <div class="stat-box"><span>HULL / SHIELD</span><strong>${stats.maxHull} / ${stats.maxShield}</strong></div>
                 <div class="stat-box"><span>THRUST SPEED</span><strong>${stats.maxSpeed} m/s</strong></div>
                 <div class="stat-box"><span>DMG × ROF</span><strong>${stats.damageMult}x × ${stats.fireRateMult}x</strong></div>
-                <div class="stat-box"><span>COOLING / CAP</span><strong>${stats.coolingRate}/s · ${stats.maxCapacitor}</strong></div>
+                <div class="stat-box"><span>HEAT GEN / COOL</span><strong>${Math.round(stats.heatGenMult * 100)}% · ${stats.coolingRate}/s</strong></div>
                 <div class="stat-box"><span>PRIMARY</span><strong style="font-size:11px">${stats.primaryWeapon.replace(/_/g, ' ').toUpperCase()}</strong></div>
                 <div class="stat-box"><span>TACTICAL</span><strong style="font-size:11px">${stats.secondaryWeapon.replace(/_/g, ' ').toUpperCase()}</strong></div>
               </div>
@@ -628,14 +668,14 @@ export class ScreenController {
                       <div style="font-size:12px;color:var(--text-dim);">
                         ${
                           save.chassisTier === 1
-                            ? 'Complete Mission 2 (or spend 340 Scrap) to upgrade to Mk-II 5×5 Interceptor!'
-                            : 'Complete Mission 3 (or spend 680 Scrap) to ascend to Mk-III 6×6 Solaris Sovereign!'
+                            ? 'Complete Mission 2 (or spend Scrap) to upgrade to Mk-II 5×5 Interceptor!'
+                            : 'Complete Mission 3 (or spend Scrap) to ascend to Mk-III 6×6 Solaris Sovereign!'
                         }
                       </div>
                       <button class="small primary" id="btn-upgrade-chassis" ${
-                        save.scrap < (save.chassisTier === 1 ? 340 : 680) ? 'disabled' : ''
+                        save.scrap < Math.round((save.chassisTier === 1 ? 340 : 680) * seraDiscount) ? 'disabled' : ''
                       }>
-                        UPGRADE CHASSIS (⚙ ${save.chassisTier === 1 ? 340 : 680})
+                        UPGRADE CHASSIS (${Math.round((save.chassisTier === 1 ? 340 : 680) * seraDiscount)} SCRAP)
                       </button>
                     </div>`
                   : ''
@@ -646,23 +686,50 @@ export class ScreenController {
       </div>
     `;
 
+    const pushUndo = () => {
+      this.engUndoStack.push(save.placedModules.map((p) => ({ ...p })));
+      if (this.engUndoStack.length > 20) this.engUndoStack.shift();
+    };
+
     document.getElementById('btn-eng-back')!.onclick = () => this.actions.onNavigate('hangar');
+    document.getElementById('btn-eng-undo')!.onclick = () => {
+      const prev = this.engUndoStack.pop();
+      if (!prev) return;
+      save.placedModules = prev;
+      this.audio.playUiClick(500);
+      this.actions.onSaveChanged();
+      this.render('engineering', save, this.getSettings());
+    };
 
     this.root.querySelectorAll<HTMLButtonElement>('.eng-cell').forEach((cell) => {
       cell.onclick = () => {
         const gx = Number(cell.dataset.gx);
         const gy = Number(cell.dataset.gy);
         const idx = save.placedModules.findIndex((p) => p.gx === gx && p.gy === gy);
+        const owned = save.moduleInventory[this.selectedModuleId] ?? 0;
+        const placed = getPlacedCount(save.placedModules, this.selectedModuleId);
+
         if (idx >= 0) {
-          // If clicking same module type, remove it; otherwise replace it!
+          pushUndo();
           if (save.placedModules[idx].moduleId === this.selectedModuleId) {
             save.placedModules.splice(idx, 1);
             this.audio.playUiClick(420);
           } else {
+            if (placed >= owned) {
+              this.actions.onToast(`All owned copies (${owned}) of ${selDef?.shortName} are already installed! Buy another copy or remove one first.`);
+              this.audio.playUiClick(240);
+              return;
+            }
             save.placedModules[idx].moduleId = this.selectedModuleId;
             this.audio.playUiClick(780);
           }
         } else {
+          if (placed >= owned) {
+            this.actions.onToast(`No spare copies of ${selDef?.shortName} left (${placed}/${owned} installed)!`);
+            this.audio.playUiClick(240);
+            return;
+          }
+          pushUndo();
           save.placedModules.push({
             instanceId: `mod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             moduleId: this.selectedModuleId,
@@ -672,7 +739,7 @@ export class ScreenController {
           this.audio.playUiClick(820);
         }
         this.actions.onSaveChanged();
-        this.render('engineering', save, this.getSettingsFallback());
+        this.render('engineering', save, this.getSettings());
       };
     });
 
@@ -681,7 +748,14 @@ export class ScreenController {
         e.stopPropagation();
         this.selectedModuleId = btn.dataset.select!;
         this.audio.playUiClick(660);
-        this.render('engineering', save, this.getSettingsFallback());
+        this.render('engineering', save, this.getSettings());
+      };
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-goto-foundry]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        this.actions.onNavigate('foundry');
       };
     });
 
@@ -690,24 +764,29 @@ export class ScreenController {
         e.stopPropagation();
         const id = btn.dataset.buy!;
         const def = MODULE_CATALOG[id];
-        if (!def || save.scrap < (def.unlockCost ?? 0)) return;
-        save.scrap -= def.unlockCost ?? 0;
-        save.unlockedModules.push(id);
+        const owned = save.moduleInventory[id] ?? 0;
+        if (!def || def.foundryOnly || owned >= (def.maxCopies ?? 2)) return;
+        const cost = Math.round((def.unlockCost ?? 120) * (1 + owned * 0.45) * seraDiscount);
+        if (save.scrap < cost) return;
+        save.scrap -= cost;
+        save.moduleInventory[id] = owned + 1;
+        if (!save.unlockedModules.includes(id)) save.unlockedModules.push(id);
         this.selectedModuleId = id;
         this.audio.playParry();
-        this.actions.onToast(`Unlocked ${def.name}! Click any grid cell to install.`);
+        this.actions.onToast(`Acquired ${def.name} (Stock: ${owned + 1})! Click any grid cell to install.`);
         this.actions.onSaveChanged();
-        this.render('engineering', save, this.getSettingsFallback());
+        this.render('engineering', save, this.getSettings());
       };
     });
 
     const bindAuto = (id: string, style: 'balanced' | 'brawler' | 'combo' | 'sniper') => {
       document.getElementById(id)!.onclick = () => {
-        save.placedModules = autoOptimizeLoadout(save.chassisTier, save.unlockedModules, style);
+        pushUndo();
+        save.placedModules = autoOptimizeLoadout(save.chassisTier, save.moduleInventory, style);
         this.audio.playParry();
         this.actions.onToast(`Auto-optimized grid for ${style.toUpperCase()} synergies!`);
         this.actions.onSaveChanged();
-        this.render('engineering', save, this.getSettingsFallback());
+        this.render('engineering', save, this.getSettings());
       };
     };
     bindAuto('auto-bal', 'balanced');
@@ -718,20 +797,20 @@ export class ScreenController {
     const upgBtn = document.getElementById('btn-upgrade-chassis');
     if (upgBtn) {
       upgBtn.onclick = () => {
-        const cost = save.chassisTier === 1 ? 340 : 680;
+        const cost = Math.round((save.chassisTier === 1 ? 340 : 680) * seraDiscount);
         if (save.scrap < cost) return;
         save.scrap -= cost;
         save.chassisTier = (save.chassisTier + 1) as 2 | 3;
         this.audio.playParry();
-        this.actions.onToast(`Chassis upgraded to Tier ${save.chassisTier}! Look at your ship in the Hangar!`);
+        this.actions.onToast(`Chassis upgraded to Tier ${save.chassisTier}! Check your evolved ship in Bay 04!`);
         this.actions.onSaveChanged();
-        this.render('engineering', save, this.getSettingsFallback());
+        this.render('engineering', save, this.getSettings());
       };
     }
   }
 
   private renderFoundry(save: SaveData): void {
-    const draw = () => {
+    const drawFull = () => {
       const now = Date.now();
       const activeJobs = save.foundryJobs.filter((j) => !j.claimed);
 
@@ -739,13 +818,13 @@ export class ScreenController {
         <div class="station-modal">
           <div class="modal-header">
             <div>
-              <h2>🔥 ALLOY FOUNDRY // REAL-WORLD TIME FABRICATION</h2>
-              <div style="font-size:12px;color:var(--text-dim);">Jobs run on real wall-clock time—even while you fly missions or close the browser! Spend Cryo-Coolant or beat Helix Breach to rush.</div>
+              <h2>ALLOY FOUNDRY // REAL-WORLD TIME FABRICATION</h2>
+              <div style="font-size:12px;color:var(--text-dim);">Real wall-clock fabrication—ticks during missions & offline! Forge Foundry-Exclusive Tier 3/4 gear or rush with Cryo-Coolant & Helix Breach.</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
-              <span class="res-pill" style="color:#ffd166">⚙ ${save.scrap}</span>
-              <span class="res-pill" style="color:#3be8ff">✦ ${save.starGlass}</span>
-              <span class="res-pill" style="color:#52ffd8">❄ ${save.cryoCoolant}</span>
+              <span class="res-pill" style="color:#ffd166">SCRAP ${save.scrap}</span>
+              <span class="res-pill" style="color:#3be8ff">STAR-GLASS ${save.starGlass}</span>
+              <span class="res-pill" style="color:#52ffd8">COOLANT ${save.cryoCoolant}</span>
               <button class="cyan small" id="btn-f-back" data-testid="btn-back-hangar">← HANGAR</button>
             </div>
           </div>
@@ -754,7 +833,7 @@ export class ScreenController {
             <h3 style="margin-top:0;">ACTIVE FOUNDRY QUEUE (${activeJobs.length})</h3>
             ${
               activeJobs.length === 0
-                ? `<div class="card" style="margin-bottom:18px;color:var(--text-dim);">No active real-time fabrication jobs. Queue an alloy forge, probe dispatch, or Black-Box decryption below!</div>`
+                ? `<div class="card" style="margin-bottom:18px;color:var(--text-dim);">No active real-time jobs. Queue an Exclusive Blueprint, Salvage Probe, or Ledger Decryption below!</div>`
                 : `<div class="card-grid" style="margin-bottom:20px;">
                     ${activeJobs
                       .map((job) => {
@@ -765,16 +844,16 @@ export class ScreenController {
                         const mm = Math.floor(remMs / 60000);
                         const ss = Math.floor((remMs % 60000) / 1000);
                         return `
-                          <div class="card ${ready ? 'done' : 'highlight'}">
+                          <div class="card ${ready ? 'done' : 'highlight'}" data-job-card="${job.id}">
                             <strong>${rec?.name ?? job.recipeId}</strong>
                             <div style="font-size:12px;color:var(--text-dim);">${rec?.rewardText ?? ''}</div>
-                            <div class="bar-track"><div class="bar-fill ${ready ? 'hull-fill' : 'cap-fill'}" style="width:${pct}%;background:${ready ? '#34f5a4' : ''}"></div></div>
+                            <div class="bar-track"><div class="bar-fill ${ready ? 'hull-fill' : 'cap-fill'}" data-job-bar="${job.id}" style="width:${pct}%;background:${ready ? '#34f5a4' : ''}"></div></div>
                             <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:12px;">
-                              <span>${ready ? 'COMPLETE!' : `${mm}:${String(ss).padStart(2, '0')} remaining`}</span>
+                              <span data-job-timer="${job.id}">${ready ? 'COMPLETE!' : `${mm}:${String(ss).padStart(2, '0')} remaining`}</span>
                               ${
                                 ready
                                   ? `<button class="small primary" data-claim="${job.id}" data-testid="btn-claim-${job.id}">CLAIM REWARD</button>`
-                                  : `<button class="small cyan" data-rush="${job.id}" ${save.cryoCoolant <= 0 ? 'disabled' : ''}>❄ RUSH (-90s)</button>`
+                                  : `<button class="small cyan" data-rush="${job.id}" ${save.cryoCoolant <= 0 ? 'disabled' : ''}>RUSH (-90s)</button>`
                               }
                             </div>
                           </div>
@@ -784,11 +863,13 @@ export class ScreenController {
                   </div>`
             }
 
-            <h3>AVAILABLE BLUEPRINTS & PROBES</h3>
+            <h3>FOUNDRY BLUEPRINTS & DEEP-SPACE PROBES</h3>
             <div class="card-grid">
               ${FOUNDRY_RECIPES.map((r) => {
+                const ownedCount = r.rewardModuleId ? save.moduleInventory[r.rewardModuleId] ?? 0 : 0;
+                const maxC = r.rewardModuleId ? MODULE_CATALOG[r.rewardModuleId]?.maxCopies ?? 1 : 1;
                 const alreadyOwned =
-                  (r.rewardModuleId && save.unlockedModules.includes(r.rewardModuleId)) ||
+                  (r.rewardModuleId && ownedCount >= maxC) ||
                   (r.rewardHatId && save.unlockedHats.includes(r.rewardHatId));
                 const inProgress = activeJobs.some((j) => j.recipeId === r.id);
                 const canAfford = save.scrap >= r.costScrap && save.starGlass >= r.costStarGlass;
@@ -796,15 +877,15 @@ export class ScreenController {
                   <div class="card ${alreadyOwned ? 'done' : ''}">
                     <div style="display:flex;justify-content:space-between;">
                       <span class="badge amber">${r.category.toUpperCase()}</span>
-                      <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-dim);">⏱ ${Math.floor(r.durationSec / 60)}m ${r.durationSec % 60}s</span>
+                      <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-dim);">${Math.floor(r.durationSec / 60)}m ${r.durationSec % 60}s</span>
                     </div>
                     <strong>${r.name}</strong>
                     <div style="font-size:12px;color:var(--text-dim);">${r.description}</div>
                     <div style="font-size:12px;color:#52ffd8;">${r.rewardText}</div>
                     <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding-top:8px;">
-                      <span style="font-family:var(--font-mono);font-size:12px;">⚙${r.costScrap} ${r.costStarGlass > 0 ? `· ✦${r.costStarGlass}` : ''}</span>
+                      <span style="font-family:var(--font-mono);font-size:12px;">SCRAP ${r.costScrap} ${r.costStarGlass > 0 ? `· SG ${r.costStarGlass}` : ''}</span>
                       <button class="small ${alreadyOwned ? '' : 'primary'}" data-start-rec="${r.id}" data-testid="btn-foundry-${r.id}" ${alreadyOwned || inProgress || !canAfford ? 'disabled' : ''}>
-                        ${alreadyOwned ? 'UNLOCKED' : inProgress ? 'IN PROGRESS' : 'START JOB'}
+                        ${alreadyOwned ? 'FORGED' : inProgress ? 'IN PROGRESS' : 'START JOB'}
                       </button>
                     </div>
                   </div>
@@ -834,7 +915,7 @@ export class ScreenController {
           this.audio.playUiClick(760);
           this.actions.onToast(`Started ${rec.name}! Ticks in real time.`);
           this.actions.onSaveChanged();
-          draw();
+          drawFull();
         };
       });
 
@@ -847,7 +928,7 @@ export class ScreenController {
           job.startedAt -= 90_000;
           this.audio.playVent(true);
           this.actions.onSaveChanged();
-          draw();
+          drawFull();
         };
       });
 
@@ -862,8 +943,9 @@ export class ScreenController {
             if (rec.rewardScrap) save.scrap += rec.rewardScrap;
             if (rec.rewardStarGlass) save.starGlass += rec.rewardStarGlass;
             if (rec.category === 'probe') save.cryoCoolant += 1;
-            if (rec.rewardModuleId && !save.unlockedModules.includes(rec.rewardModuleId)) {
-              save.unlockedModules.push(rec.rewardModuleId);
+            if (rec.rewardModuleId) {
+              save.moduleInventory[rec.rewardModuleId] = (save.moduleInventory[rec.rewardModuleId] ?? 0) + 1;
+              if (!save.unlockedModules.includes(rec.rewardModuleId)) save.unlockedModules.push(rec.rewardModuleId);
             }
             if (rec.rewardHatId && !save.unlockedHats.includes(rec.rewardHatId)) {
               save.unlockedHats.push(rec.rewardHatId);
@@ -876,13 +958,37 @@ export class ScreenController {
             this.actions.onToast(`Claimed: ${rec.rewardText}!`);
           }
           this.actions.onSaveChanged();
-          draw();
+          drawFull();
         };
       });
     };
 
-    draw();
-    this.foundryInterval = window.setInterval(draw, 1000);
+    drawFull();
+    // In-place 1Hz timer updates (ZERO DOM innerHTML wiping mid-click!)
+    this.foundryInterval = window.setInterval(() => {
+      const now = Date.now();
+      let needRebuild = false;
+      for (const job of save.foundryJobs) {
+        if (job.claimed) continue;
+        const remMs = Math.max(0, job.startedAt + job.durationMs - now);
+        const timerEl = this.root.querySelector<HTMLElement>(`[data-job-timer="${job.id}"]`);
+        const barEl = this.root.querySelector<HTMLElement>(`[data-job-bar="${job.id}"]`);
+        if (remMs <= 0 && timerEl && timerEl.textContent !== 'COMPLETE!') {
+          needRebuild = true;
+          break;
+        }
+        if (timerEl && remMs > 0) {
+          const mm = Math.floor(remMs / 60000);
+          const ss = Math.floor((remMs % 60000) / 1000);
+          timerEl.textContent = `${mm}:${String(ss).padStart(2, '0')} remaining`;
+        }
+        if (barEl) {
+          const pct = Math.min(100, ((job.durationMs - remMs) / job.durationMs) * 100);
+          barEl.style.width = `${pct}%`;
+        }
+      }
+      if (needRebuild) drawFull();
+    }, 500);
   }
 
   private renderCrew(save: SaveData): void {
@@ -896,7 +1002,7 @@ export class ScreenController {
     this.root.innerHTML = `
       <div class="station-modal">
         <div class="modal-header">
-          <h2>💬 CREW LOUNGE & PIPPIN'S WARDROBE</h2>
+          <h2>CREW LOUNGE & PIPPIN'S WARDROBE</h2>
           <button class="cyan small" id="btn-crew-back" data-testid="btn-back-hangar">← HANGAR</button>
         </div>
         <div class="modal-body">
@@ -905,7 +1011,7 @@ export class ScreenController {
               .map((cid) => {
                 const p = SPEAKERS[cid];
                 return `<button class="${this.selectedCrew === cid ? 'primary' : ''}" data-crew="${cid}" data-testid="crew-${cid}">
-                  ${p.monogram} ${p.name.split(' ')[0]} · ♥${save.crewRapport[cid]}
+                  ${p.shortName} · ♥${save.crewRapport[cid]}
                 </button>`;
               })
               .join('')}
@@ -913,10 +1019,13 @@ export class ScreenController {
 
           <div class="card highlight" style="margin-bottom:18px;border-color:${sp.accent}">
             <div class="dialogue-top">
-              <div class="dialogue-avatar" style="background:${sp.portraitBg};border-color:${sp.accent};">${sp.monogram}</div>
+              <div class="dialogue-avatar" style="background:${sp.portraitBg};border-color:${sp.accent};width:96px;height:96px;">
+                ${getSpeakerPortraitSvg(this.selectedCrew)}
+              </div>
               <div style="flex:1;">
-                <strong style="font-size:17px;color:${sp.accent}">${sp.name}</strong>
-                <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">${sp.role} · Rapport Lv.${save.crewRapport[this.selectedCrew]}</div>
+                <strong style="font-size:18px;color:${sp.accent}">${sp.name}</strong>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:6px;">${sp.role} · Rapport Lv.${save.crewRapport[this.selectedCrew]}</div>
+                ${sp.perkDesc ? `<div style="font-size:12px;color:#34f5a4;margin-bottom:10px;font-family:var(--font-mono);">PERK: ${sp.perkDesc}</div>` : ''}
                 ${activeChat.lines.map((l) => `<p style="margin:0 0 8px;line-height:1.5;">${l}</p>`).join('')}
                 ${
                   this.selectedCrew === 'pippin'
@@ -930,7 +1039,7 @@ export class ScreenController {
                               const eq = save.equippedHat === hid;
                               const h = PIPPIN_HATS[hid];
                               return `<button class="small ${eq ? 'cyan' : ''}" data-hat="${hid}" ${unlocked ? '' : 'disabled'}>
-                                ${h.icon} ${h.name} ${unlocked ? (eq ? '✓' : '') : '(Locked)'}
+                                ${h.name} ${unlocked ? (eq ? '✓' : '') : '(Locked)'}
                               </button>`;
                             })
                             .join('')}
@@ -963,14 +1072,14 @@ export class ScreenController {
       b.onclick = () => {
         this.selectedCrew = b.dataset.crew as typeof this.selectedCrew;
         this.audio.playUiClick(640);
-        this.render('crew', save, this.getSettingsFallback());
+        this.render('crew', save, this.getSettings());
       };
     });
     const petBtn = document.getElementById('btn-crew-pet');
     if (petBtn) {
       petBtn.onclick = () => {
         this.actions.onPetPippin();
-        this.render('crew', save, this.getSettingsFallback());
+        this.render('crew', save, this.getSettings());
       };
     }
     this.root.querySelectorAll<HTMLButtonElement>('[data-hat]').forEach((b) => {
@@ -978,7 +1087,7 @@ export class ScreenController {
         save.equippedHat = b.dataset.hat as PippinHatId;
         this.audio.playPippinChirp(true);
         this.actions.onSaveChanged();
-        this.render('crew', save, this.getSettingsFallback());
+        this.render('crew', save, this.getSettings());
       };
     });
     const replyBtn = document.getElementById('btn-crew-reply');
@@ -986,22 +1095,23 @@ export class ScreenController {
       replyBtn.onclick = () => {
         save.crewRapport[this.selectedCrew] += 1;
         this.audio.playUiClick(780);
-        this.actions.onToast(`${sp.name.split(' ')[0]}: "${activeChat.choice!.replyText}"`);
+        this.actions.onToast(`${sp.shortName}: "${activeChat.choice!.replyText}"`);
         this.actions.onSaveChanged();
-        this.render('crew', save, this.getSettingsFallback());
+        this.render('crew', save, this.getSettings());
       };
     }
   }
 
   private renderMinigame(save: SaveData): void {
-    this.helixTierToPlay = Math.max(1, Math.min(12, save.helixBestTier + 1));
+    const maxUnlockedTier = Math.min(12, save.helixBestTier + 1);
+    this.helixTierToPlay = Math.max(1, Math.min(maxUnlockedTier, this.helixTierToPlay || maxUnlockedTier));
 
     this.root.innerHTML = `
       <div class="station-modal">
         <div class="modal-header">
           <div>
-            <h2>💠 ORIN'S HELIX BREACH // SIGNAL-ROUTING MINIGAME</h2>
-            <div style="font-size:12px;color:var(--text-dim);">Rotate conduits in real time to guide the live Data Pulse from IN → OUT! Captures Scrap, speeds up Foundry jobs & unlocks Black-Market gear.</div>
+            <h2>ORIN'S HELIX BREACH // SIGNAL-ROUTING MINIGAME</h2>
+            <div style="font-size:12px;color:var(--text-dim);">Route the live Data Pulse from IN → OUT! Dodge or EMP-Freeze pulsing red ICE Firewalls (Tier 2+). Speeds up Foundry jobs & unlocks Black-Market gear.</div>
           </div>
           <button class="cyan small" id="btn-mg-back" data-testid="btn-back-hangar">← HANGAR</button>
         </div>
@@ -1009,10 +1119,10 @@ export class ScreenController {
           <div class="helix-wrap">
             <div>
               <canvas id="helix-canvas" data-testid="helix-canvas"></canvas>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-                <button class="primary" id="btn-hx-start" data-testid="btn-helix-start">▶ START TIER ${this.helixTierToPlay}</button>
-                <button class="cyan" id="btn-hx-launch" data-testid="btn-helix-launch">⚡ LAUNCH / SPEED BOOST</button>
-                <button id="btn-hx-emp" data-testid="btn-helix-emp">❄ EMP FREEZE [E]</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+                <button class="small primary" id="btn-hx-start" data-testid="btn-helix-start">▶ START TIER ${this.helixTierToPlay}</button>
+                <button class="small cyan" id="btn-hx-launch" data-testid="btn-helix-launch">LAUNCH / BOOST [F]</button>
+                <button class="small" id="btn-hx-emp" data-testid="btn-helix-emp">EMP FREEZE [E]</button>
                 <button class="small" id="btn-hx-prev">◀ Tier -</button>
                 <button class="small" id="btn-hx-next">Tier + ▶</button>
               </div>
@@ -1021,21 +1131,21 @@ export class ScreenController {
               <div class="card highlight">
                 <strong>BREACHER PROGRESSION</strong>
                 <div style="font-family:var(--font-mono);font-size:13px;">
-                  Best Security Tier: <strong>${save.helixBestTier} / 12</strong><br/>
+                  Unlocked Tiers: <strong>1 – ${maxUnlockedTier} / 12</strong><br/>
                   High Score: <strong>${save.helixBestScore}</strong>
                 </div>
                 <div style="font-size:12px;color:var(--text-dim);line-height:1.45;">
                   • <strong>Tier 1+</strong>: +Scrap & speeds up ALL Foundry jobs by 45–200s!<br/>
-                  • <strong>Tier 2</strong>: Unlocks Pippin's Welder Goggles 🥽<br/>
-                  • <strong>Tier 3</strong>: Unlocks Orin's Legendary <strong>Ghost-Overclock Chip</strong>!<br/>
-                  • <strong>Tier 5</strong>: Unlocks Pippin's Cozy Thermal Scarf 🧣
+                  • <strong>Tier 2</strong>: Live ICE Firewalls + Pippin's Welder Goggles<br/>
+                  • <strong>Tier 3</strong>: Unlocks Orin's Unique <strong>Ghost-Overclock Chip</strong>!<br/>
+                  • <strong>Tier 5</strong>: 7×7 Grid + Pippin's Cozy Thermal Scarf
                 </div>
               </div>
               ${
                 this.helixLastResult
                   ? `<div class="card ${this.helixLastResult.success ? 'done' : ''}" data-testid="helix-result">
                       <strong style="color:${this.helixLastResult.success ? '#34f5a4' : '#ff4d6d'}">
-                        ${this.helixLastResult.success ? `BREACH SUCCESSFUL (TIER ${this.helixLastResult.tier})!` : 'SIGNAL LOST / TRACE LOCKED'}
+                        ${this.helixLastResult.success ? `BREACH SUCCESSFUL (TIER ${this.helixLastResult.tier})!` : `BREACH FAILED: ${this.helixLastResult.failReason ?? 'TRACE LOCKED'}`}
                       </strong>
                       <div style="font-size:12px;font-family:var(--font-mono);">
                         Score: ${this.helixLastResult.score} · Shards: ${this.helixLastResult.shards}<br/>
@@ -1046,10 +1156,10 @@ export class ScreenController {
                   : ''
               }
               <div class="card">
-                <strong style="font-size:12px;">CONTROLS</strong>
+                <strong style="font-size:12px;">CONTROLS (MOUSE, TOUCH, KEYBOARD, GAMEPAD)</strong>
                 <div style="font-size:12px;color:var(--text-dim);">
                   • Click / Tap any conduit tile to rotate 90°<br/>
-                  • Keyboard / Gamepad: Arrows/D-Pad + Space/A to rotate, E/B for EMP Freeze, F to Launch Early
+                  • Keyboard / Gamepad: Arrows/WASD/D-Pad to move cursor, Space/Enter/A to rotate, E/B for EMP Freeze, F to Launch Early
                 </div>
               </div>
             </div>
@@ -1066,17 +1176,19 @@ export class ScreenController {
       if (res.score > save.helixBestScore) save.helixBestScore = res.score;
       if (res.success && res.tier > save.helixBestTier) {
         save.helixBestTier = res.tier;
+        this.helixTierToPlay = Math.min(12, res.tier + 1);
         if (res.tier >= 2 && !save.unlockedHats.includes('goggles')) {
           save.unlockedHats.push('goggles');
-          this.actions.onToast("Unlocked Pippin's Welder Goggles! 🥽");
+          this.actions.onToast("Unlocked Pippin's Welder Goggles!");
         }
-        if (res.tier >= 3 && !save.unlockedModules.includes('ai_ghost_cloak')) {
-          save.unlockedModules.push('ai_ghost_cloak');
-          this.actions.onToast("Unlocked Orin's Legendary Ghost-Overclock Chip!");
+        if (res.tier >= 3 && (save.moduleInventory['ai_ghost_cloak'] ?? 0) === 0) {
+          save.moduleInventory['ai_ghost_cloak'] = 1;
+          if (!save.unlockedModules.includes('ai_ghost_cloak')) save.unlockedModules.push('ai_ghost_cloak');
+          this.actions.onToast("Unlocked Orin's Unique Ghost-Overclock Chip!");
         }
         if (res.tier >= 5 && !save.unlockedHats.includes('scarf')) {
           save.unlockedHats.push('scarf');
-          this.actions.onToast("Unlocked Pippin's Cozy Thermal Scarf! 🧣");
+          this.actions.onToast("Unlocked Pippin's Cozy Thermal Scarf!");
         }
       }
       if (res.foundrySpeedupSec > 0) {
@@ -1085,13 +1197,13 @@ export class ScreenController {
         }
       }
       this.actions.onSaveChanged();
-      this.render('minigame', save, this.getSettingsFallback());
+      this.render('minigame', save, this.getSettings());
     });
 
     const startCurrent = () => {
       this.helixLastResult = null;
       this.audio.setMood('minigame', 0.6);
-      this.helixGame?.start(this.helixTierToPlay);
+      this.helixGame?.start(this.helixTierToPlay, save.crewRapport.orin);
     };
 
     document.getElementById('btn-mg-back')!.onclick = () => {
@@ -1099,19 +1211,25 @@ export class ScreenController {
       this.actions.onNavigate('hangar');
     };
     document.getElementById('btn-hx-start')!.onclick = startCurrent;
-    document.getElementById('btn-hx-launch')!.onclick = () => this.helixGame?.launchOrBoost();
+    document.getElementById('btn-hx-launch')!.onclick = () => {
+      if (this.helixGame?.previewOnly) startCurrent();
+      else this.helixGame?.launchOrBoost();
+    };
     document.getElementById('btn-hx-emp')!.onclick = () => this.helixGame?.triggerEmpFreeze();
     document.getElementById('btn-hx-prev')!.onclick = () => {
       this.helixTierToPlay = Math.max(1, this.helixTierToPlay - 1);
       document.getElementById('btn-hx-start')!.textContent = `▶ START TIER ${this.helixTierToPlay}`;
+      this.helixGame?.preparePreview(this.helixTierToPlay, save.crewRapport.orin);
     };
     document.getElementById('btn-hx-next')!.onclick = () => {
-      this.helixTierToPlay = Math.min(12, Math.max(1, save.helixBestTier + 1, this.helixTierToPlay + 1));
+      // Strictly locked to beat previous tiers first!
+      this.helixTierToPlay = Math.min(maxUnlockedTier, this.helixTierToPlay + 1);
       document.getElementById('btn-hx-start')!.textContent = `▶ START TIER ${this.helixTierToPlay}`;
+      this.helixGame?.preparePreview(this.helixTierToPlay, save.crewRapport.orin);
     };
 
-    // Auto-start Tier board cleanly so the player immediately sees an alive interactive circuit!
-    startCurrent();
+    // Show clean board preview first (no surprise countdown until player clicks Start or a conduit!)
+    this.helixGame.preparePreview(this.helixTierToPlay, save.crewRapport.orin);
   }
 
   private renderMultiplayer(save: SaveData, stats: ReturnType<typeof computeShipStats>): void {
@@ -1122,8 +1240,8 @@ export class ScreenController {
       <div class="station-modal">
         <div class="modal-header">
           <div>
-            <h2>🚀 LAUNCH BAY // STORY, CO-OP & PVP ARENA</h2>
-            <div style="font-size:12px;color:var(--text-dim);">Fly Solo with Pippin, Couch Co-op with a friend (Resonance Tether!), Online WebRTC Co-op, or PvP Build Duels.</div>
+            <h2>LAUNCH BAY // STORY, CO-OP & PVP ARENA</h2>
+            <div style="font-size:12px;color:var(--text-dim);">Fly Solo with Pippin, Couch Co-op (Resonance Tether!), Host-Authoritative WebRTC Co-op, or Build-vs-Build PvP Duels.</div>
           </div>
           <button class="cyan small" id="btn-mp-back" data-testid="btn-back-hangar">← HANGAR</button>
         </div>
@@ -1134,7 +1252,7 @@ export class ScreenController {
               <span class="badge amber">LOCAL COUCH CO-OP</span>
               <strong>2-Player Shared-Screen Co-op</strong>
               <div style="font-size:12px;color:var(--text-dim);">
-                P1: KB+M or Pad 1 · P2: Pad 2 (or Pad 1 if P1 uses KB+M, or IJKL fallback).<br/>
+                P1: WASD+Mouse or Pad 1 · P2: Pad 2 (or Pad 1 if P1 uses Mouse, or IJKL/U/O/N/M).<br/>
                 Connected Gamepads: <strong>${pads.length}</strong><br/>
                 Includes Resonance Tether beam, Cross-Combos & Escape Pod Revives!
               </div>
@@ -1148,10 +1266,14 @@ export class ScreenController {
               <strong>Online Co-op & PvP Room</strong>
               <div style="font-size:12px;color:var(--text-dim);">
                 Status: <strong>${this.net.statusText}</strong><br/>
-                Peers in room: <strong>${peers.length}</strong> ${peers.map((p) => `(${p.callsign})`).join(' ')}
+                Peers (${peers.length}): ${peers.length === 0 ? 'None yet' : peers.map((p) => `${p.callsign} [T${p.chassisTier}]`).join(', ')}
               </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <input type="text" id="mp-room-code" value="${this.net.roomCode || this.net.generateRoomCode()}" style="width:118px;" aria-label="Room Code" />
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <input type="text" id="mp-callsign" value="${save.netCallsign}" placeholder="Callsign" style="width:110px;" aria-label="Callsign" />
+                <input type="text" id="mp-room-code" value="${this.net.roomCode || this.net.generateRoomCode()}" style="width:94px;" aria-label="Room Code" />
+                <button class="small" id="btn-mp-copy" title="Copy room code">COPY</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                 <select id="mp-mode" aria-label="Multiplayer Mode">
                   <option value="coop" ${this.net.mode === 'coop' ? 'selected' : ''}>CO-OP</option>
                   <option value="pvp" ${this.net.mode === 'pvp' ? 'selected' : ''}>PVP DUEL</option>
@@ -1169,16 +1291,20 @@ export class ScreenController {
               <span class="badge mint">PVP ARENA // TEST YOUR BUILD</span>
               <strong>Caldera Proving Ring (${save.pvpWins} Wins)</strong>
               <div style="font-size:12px;color:var(--text-dim);">
-                Pit your engineered ship build against an Apex AI Duelist, a local couch rival, or an online WebRTC opponent!
+                Test your engineered ship build against an Apex AI Duelist, a local rival (choose P2 build preset!), or an online opponent!
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);">
+                P2 Build:
+                <select id="p2-preset-sel" style="padding:4px 8px;font-size:12px;">
+                  ${(['balanced', 'brawler', 'combo', 'sniper'] as const)
+                    .map((pr) => `<option value="${pr}" ${save.p2BuildPreset === pr ? 'selected' : ''}>${pr.toUpperCase()}</option>`)
+                    .join('')}
+                </select>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
-                <button class="small primary" id="btn-pvp-bot" data-testid="btn-pvp-bot">⚔ DUEL APEX BOT</button>
-                <button class="small cyan" id="btn-pvp-local" data-testid="btn-pvp-local">🎮 1v1 COUCH PVP</button>
-                ${
-                  this.net.isConnected && peers.length > 0
-                    ? `<button class="small primary" id="btn-pvp-online">🌐 ONLINE PVP</button>`
-                    : ''
-                }
+                <button class="small primary" id="btn-pvp-bot" data-testid="btn-pvp-bot">DUEL APEX BOT</button>
+                <button class="small cyan" id="btn-pvp-local" data-testid="btn-pvp-local">1v1 COUCH PVP</button>
+                ${this.net.isConnected && peers.length > 0 ? `<button class="small primary" id="btn-pvp-online">ONLINE PVP</button>` : ''}
               </div>
             </div>
           </div>
@@ -1197,7 +1323,7 @@ export class ScreenController {
                   <strong>${m.title}</strong>
                   <div style="font-size:11px;color:var(--accent-cyan);">${m.sectorName}</div>
                   <div style="font-size:12px;color:var(--text-dim);">${m.tagline}</div>
-                  <div style="font-size:11px;font-family:var(--font-mono);color:#ffd166;">Reward: ⚙${m.rewardScrap} · ✦${m.rewardStarGlass}</div>
+                  <div style="font-size:11px;font-family:var(--font-mono);color:#ffd166;">Reward: ${m.rewardScrap} Scrap · ${m.rewardStarGlass} SG</div>
                   <button class="small ${unlocked ? 'primary' : ''}" data-mission="${m.id}" data-testid="btn-mission-${m.id}" ${unlocked ? '' : 'disabled'}>
                     ${unlocked ? (done ? 'REPLAY MISSION' : '▶ LAUNCH MISSION') : 'LOCKED'}
                   </button>
@@ -1213,7 +1339,7 @@ export class ScreenController {
               <strong>${ABYSSAL_RIFT_MISSION.title}</strong>
               <div style="font-size:12px;color:var(--text-dim);">${ABYSSAL_RIFT_MISSION.tagline}</div>
               <button class="small cyan" id="btn-launch-abyssal" data-testid="btn-mission-abyssal" ${save.endgameUnlocked ? '' : 'disabled'}>
-                ${save.endgameUnlocked ? '▶ ENTER ABYSSAL RIFT' : 'COMPLETE CHAPTER 1 TO UNLOCK'}
+                ${save.endgameUnlocked ? '▶ ENTER ABYSSAL RIFT' : 'LOCKED (CLEAR ACT 5)'}
               </button>
             </div>
           </div>
@@ -1225,7 +1351,24 @@ export class ScreenController {
     document.getElementById('btn-toggle-couch')!.onclick = () => {
       this.input.couchCoopEnabled = !this.input.couchCoopEnabled;
       this.audio.playUiClick(740);
-      this.render('multiplayer', save, this.getSettingsFallback());
+      this.render('multiplayer', save, this.getSettings());
+    };
+
+    const callsignEl = document.getElementById('mp-callsign') as HTMLInputElement;
+    callsignEl.onchange = () => {
+      save.netCallsign = callsignEl.value.trim() || 'Cinder-01';
+      this.actions.onSaveChanged();
+    };
+
+    document.getElementById('btn-mp-copy')!.onclick = () => {
+      const code = (document.getElementById('mp-room-code') as HTMLInputElement).value;
+      navigator.clipboard?.writeText(code).catch(() => {});
+      this.actions.onToast(`Copied Room Code: ${code}`);
+    };
+
+    (document.getElementById('p2-preset-sel') as HTMLSelectElement).onchange = (e) => {
+      save.p2BuildPreset = (e.target as HTMLSelectElement).value as SaveData['p2BuildPreset'];
+      this.actions.onSaveChanged();
     };
 
     const hostBtn = document.getElementById('btn-mp-host');
@@ -1235,24 +1378,24 @@ export class ScreenController {
       hostBtn.onclick = () => {
         const code = (document.getElementById('mp-room-code') as HTMLInputElement).value;
         const m = (document.getElementById('mp-mode') as HTMLSelectElement).value as NetMode;
-        this.net.join(code, m, 'Host-Cinder', stats, true);
+        this.net.join(code, m, callsignEl.value || save.netCallsign, stats, true);
         this.actions.onToast(`Hosting WebRTC room ${this.net.roomCode}! Share code with friends.`);
-        this.render('multiplayer', save, this.getSettingsFallback());
+        this.render('multiplayer', save, this.getSettings());
       };
     }
     if (joinBtn) {
       joinBtn.onclick = () => {
         const code = (document.getElementById('mp-room-code') as HTMLInputElement).value;
         const m = (document.getElementById('mp-mode') as HTMLSelectElement).value as NetMode;
-        this.net.join(code, m, 'Wing-Pilot', stats, false);
+        this.net.join(code, m, callsignEl.value || save.netCallsign, stats, false);
         this.actions.onToast(`Joining WebRTC room ${this.net.roomCode}...`);
-        this.render('multiplayer', save, this.getSettingsFallback());
+        this.render('multiplayer', save, this.getSettings());
       };
     }
     if (leaveBtn) {
       leaveBtn.onclick = () => {
         this.net.leave();
-        this.render('multiplayer', save, this.getSettingsFallback());
+        this.render('multiplayer', save, this.getSettings());
       };
     }
 
@@ -1261,7 +1404,11 @@ export class ScreenController {
     };
     document.getElementById('btn-pvp-local')!.onclick = () => {
       this.input.couchCoopEnabled = true;
-      this.actions.onPlayStory(PVP_ARENA_MISSION.id, { pvpMode: 'local', couchCoop: true });
+      this.actions.onPlayStory(PVP_ARENA_MISSION.id, {
+        pvpMode: 'local',
+        couchCoop: true,
+        p2BuildPreset: save.p2BuildPreset,
+      });
     };
     const pvpOnline = document.getElementById('btn-pvp-online');
     if (pvpOnline) {
@@ -1274,9 +1421,7 @@ export class ScreenController {
     this.root.querySelectorAll<HTMLButtonElement>('[data-mission]').forEach((b) => {
       b.onclick = () => {
         const id = b.dataset.mission!;
-        if (this.net.isConnected && this.net.isHost) {
-          this.net.broadcastMatchStart(id, 'coop');
-        }
+        if (this.net.isConnected && this.net.isHost) this.net.broadcastMatchStart(id, 'coop');
         this.actions.onPlayStory(id, { couchCoop: this.input.couchCoopEnabled });
       };
     });
@@ -1284,9 +1429,7 @@ export class ScreenController {
     const aby = document.getElementById('btn-launch-abyssal');
     if (aby) {
       aby.onclick = () => {
-        if (this.net.isConnected && this.net.isHost) {
-          this.net.broadcastMatchStart(ABYSSAL_RIFT_MISSION.id, 'coop');
-        }
+        if (this.net.isConnected && this.net.isHost) this.net.broadcastMatchStart(ABYSSAL_RIFT_MISSION.id, 'coop');
         this.actions.onPlayStory(ABYSSAL_RIFT_MISSION.id, { couchCoop: this.input.couchCoopEnabled });
       };
     }
@@ -1299,7 +1442,7 @@ export class ScreenController {
     this.root.innerHTML = `
       <div class="station-modal" style="max-width:680px;">
         <div class="modal-header">
-          <h2>⚙ ${inCombat ? 'PAUSED // TACTICAL OPTIONS' : 'SETTINGS & SYSTEM'}</h2>
+          <h2>${inCombat ? 'PAUSED // TACTICAL OPTIONS' : 'SETTINGS & SYSTEM'}</h2>
           <button class="cyan small" id="btn-close-pause" data-testid="btn-resume">${inCombat ? '▶ RESUME' : '← BACK'}</button>
         </div>
         <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
@@ -1321,10 +1464,14 @@ export class ScreenController {
           </div>
 
           <div class="card">
-            <strong>AUDIO & GAME FEEL</strong>
+            <strong>AUDIO, CONTROLLER & GAME FEEL</strong>
             <label style="display:flex;justify-content:space-between;font-size:13px;">
               Master Volume (${Math.round(settings.masterVolume * 100)}%)
               <input type="range" id="set-vol" min="0" max="1" step="0.05" value="${settings.masterVolume}" />
+            </label>
+            <label style="display:flex;justify-content:space-between;font-size:13px;">
+              SFX Volume (${Math.round(settings.sfxVolume * 100)}%)
+              <input type="range" id="set-sfx" min="0" max="1" step="0.05" value="${settings.sfxVolume}" />
             </label>
             <label style="display:flex;justify-content:space-between;font-size:13px;">
               Music Volume (${Math.round(settings.musicVolume * 100)}%)
@@ -1334,9 +1481,14 @@ export class ScreenController {
               Screen Shake (${Math.round(settings.screenShake * 100)}%)
               <input type="range" id="set-shake" min="0" max="1" step="0.05" value="${settings.screenShake}" />
             </label>
+            <label style="display:flex;justify-content:space-between;font-size:13px;">
+              Stick Deadzone (${Math.round(settings.deadzone * 100)}%)
+              <input type="range" id="set-dz" min="0.05" max="0.35" step="0.01" value="${settings.deadzone}" />
+            </label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="small" id="set-aim">Aim Assist: ${settings.aimAssist ? 'ON' : 'OFF'}</button>
-              <button class="small" id="set-rumble">Controller Rumble: ${settings.rumble ? 'ON' : 'OFF'}</button>
+              <button class="small" id="set-rumble">Rumble: ${settings.rumble ? 'ON' : 'OFF'}</button>
+              <button class="small" id="set-touchfire">Touch Auto-Fire: ${settings.autoFireTouch ? 'ON' : 'OFF'}</button>
             </div>
           </div>
 
@@ -1384,12 +1536,20 @@ export class ScreenController {
       settings.masterVolume = Number((e.target as HTMLInputElement).value);
       this.actions.onSettingsChanged();
     };
+    (document.getElementById('set-sfx') as HTMLInputElement).oninput = (e) => {
+      settings.sfxVolume = Number((e.target as HTMLInputElement).value);
+      this.actions.onSettingsChanged();
+    };
     (document.getElementById('set-mus') as HTMLInputElement).oninput = (e) => {
       settings.musicVolume = Number((e.target as HTMLInputElement).value);
       this.actions.onSettingsChanged();
     };
     (document.getElementById('set-shake') as HTMLInputElement).oninput = (e) => {
       settings.screenShake = Number((e.target as HTMLInputElement).value);
+      this.actions.onSettingsChanged();
+    };
+    (document.getElementById('set-dz') as HTMLInputElement).oninput = (e) => {
+      settings.deadzone = Number((e.target as HTMLInputElement).value);
       this.actions.onSettingsChanged();
     };
     document.getElementById('set-aim')!.onclick = () => {
@@ -1399,6 +1559,11 @@ export class ScreenController {
     };
     document.getElementById('set-rumble')!.onclick = () => {
       settings.rumble = !settings.rumble;
+      this.actions.onSettingsChanged();
+      this.render('pause', save, settings);
+    };
+    document.getElementById('set-touchfire')!.onclick = () => {
+      settings.autoFireTouch = !settings.autoFireTouch;
       this.actions.onSettingsChanged();
       this.render('pause', save, settings);
     };
@@ -1451,20 +1616,14 @@ export class ScreenController {
 
         <div class="title-actions" style="margin-bottom:0;">
           <button class="primary" id="btn-post-hangar" data-testid="btn-return-hangar">RETURN TO BRIMSTONE LADY</button>
-          ${
-            !isWin && s
-              ? `<button class="cyan" id="btn-post-retry" data-testid="btn-retry-mission">↻ RETRY MISSION</button>`
-              : ''
-          }
+          ${!isWin && s ? `<button class="cyan" id="btn-post-retry" data-testid="btn-retry-mission">↻ RETRY MISSION</button>` : ''}
         </div>
       </div>
     `;
 
     document.getElementById('btn-post-hangar')!.onclick = () => this.actions.onNavigate('hangar');
     const retry = document.getElementById('btn-post-retry');
-    if (retry && s) {
-      retry.onclick = () => this.actions.onPlayStory(s.missionId);
-    }
+    if (retry && s) retry.onclick = () => this.actions.onPlayStory(s.missionId);
   }
 }
 

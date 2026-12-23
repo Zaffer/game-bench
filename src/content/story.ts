@@ -5,68 +5,73 @@ export type SpeakerId = 'sera' | 'orin' | 'maren' | 'pippin' | 'lyra' | 'archon'
 export interface SpeakerProfile {
   id: SpeakerId;
   name: string;
+  shortName: string;
   role: string;
   accent: string;
   portraitBg: string;
-  monogram: string;
+  perkDesc?: string;
 }
 
 export const SPEAKERS: Record<SpeakerId, SpeakerProfile> = {
   sera: {
     id: 'sera',
     name: 'Sera "Spark" Vance',
+    shortName: 'Sera',
     role: 'Chief Drydock Engineer · The Brimstone Lady',
     accent: '#ff9642',
     portraitBg: 'linear-gradient(135deg, #3c1e12, #8a3a18)',
-    monogram: 'SV',
+    perkDesc: 'Rapport Lv.3+: -15% Scrap cost on Engineering modules & upgrades',
   },
   orin: {
     id: 'orin',
     name: 'Orin Kael',
-    role: 'Signal Cryptographer & Smuggler',
+    shortName: 'Orin',
+    role: 'Ex-Concord Cryptographer & Smuggler',
     accent: '#9b6bff',
     portraitBg: 'linear-gradient(135deg, #1d1438, #4b2a82)',
-    monogram: 'OK',
+    perkDesc: 'Rapport Lv.3+: +25% Helix Breach rewards & +1 starting EMP Freeze',
   },
   maren: {
     id: 'maren',
     name: 'Dr. Maren Solis',
-    role: 'Xenometallurgist · Med-Bay',
+    shortName: 'Maren',
+    role: 'Xenometallurgist · Black-Market Med-Bay',
     accent: '#34f5a4',
     portraitBg: 'linear-gradient(135deg, #0d2b26, #186452)',
-    monogram: 'MS',
+    perkDesc: 'Rapport Lv.3+: +20% Primer→Detonator Combo Blast Damage',
   },
   pippin: {
     id: 'pippin',
     name: 'PIPPIN',
+    shortName: 'Pippin',
     role: 'Mk-IV Tardigrade Repair Bot · Good Boy',
     accent: '#ffd166',
     portraitBg: 'linear-gradient(135deg, #3d2c0b, #a36a15)',
-    monogram: '🐾',
+    perkDesc: 'Pet in Hangar (or click him in 3D!) for 10m Lucky Capacitor buff',
   },
   lyra: {
     id: 'lyra',
     name: 'Dir. Lyra Vane [GHOST]',
+    shortName: 'Lyra',
     role: 'Encrypted Transmission · Halo Spire',
     accent: '#3be8ff',
     portraitBg: 'linear-gradient(135deg, #0b2438, #145e82)',
-    monogram: 'LV',
   },
   archon: {
     id: 'archon',
     name: 'ARCHON-IX',
+    shortName: 'ARCHON-IX',
     role: 'Helios Concord Sovereign Warden',
     accent: '#ff2c55',
     portraitBg: 'linear-gradient(135deg, #380915, #8a102b)',
-    monogram: 'IX',
   },
   pilot: {
     id: 'pilot',
     name: 'You (Callsign: Cinder)',
+    shortName: 'Cinder',
     role: 'Salvage Pilot',
     accent: '#e2ecff',
     portraitBg: 'linear-gradient(135deg, #182338, #30476b)',
-    monogram: 'C0',
   },
 };
 
@@ -81,7 +86,6 @@ export interface DialogueChoice {
 export interface DialogueLine {
   speaker: SpeakerId;
   text: string;
-  emotion?: string;
   choices?: DialogueChoice[];
 }
 
@@ -94,36 +98,46 @@ export interface DialogueScene {
 export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
   intro_m1: {
     id: 'intro_m1',
-    title: 'SECTOR 01 // ICE SHELF SALVAGE',
+    title: 'BAY 04 // THE CALDERA QUARANTINE',
     lines: [
       {
         speaker: 'sera',
-        text: 'Morning, hotshot. Good news: your tug held pressure overnight. Bad news: the starboard weld is mostly optimism and copper tape.',
+        text: 'Morning, hotshot. Good news: your rustbucket held cabin pressure overnight. Bad news: the starboard bulkhead is mostly prayer, copper tape, and my last clean torque wrench.',
       },
       {
         speaker: 'pippin',
-        text: '*bzz-chirp!* (Pippin taps your cockpit canopy with a tiny wrench and flashes a proud amber heart.)',
+        text: '*bzz-chirp!* (Pippin taps your cockpit canopy with a tiny brass paw and beams an amber heart across your windshield.)',
       },
       {
         speaker: 'orin',
-        text: "Concord's Debt-Reaper drones just tagged an unregistered derelict drifting out in Glacier-4's ice ring. Half-frozen, pristine reactor signature. If we don't scoop it in ten minutes, the syndicate melts it for tax write-offs.",
+        text: "Hate to break up the romance, kids, but Helios Concord's Debt-Reaper drones just pinged an unregistered derelict drifting through Glacier-4's ice ring. Cold hull, hot military-grade reactor signature. Five minutes before their scrap-tugs burn it for a tax write-off.",
+      },
+      {
+        speaker: 'maren',
+        text: "And since our oxygen scrubbers have roughly forty-eight hours of filter medium left, I strongly endorse stealing from the syndicate before we all turn an unflattering shade of violet.",
       },
       {
         speaker: 'sera',
-        text: "Don't hero-charge them in this rustbucket. Use your thrusters, graze their fire to charge your capacitor, and if your gun runs hot—tap Active Vent instead of melting my favorite barrel.",
+        text: "Don't hero-charge them in the Cinder-0. Ride your vector thrusters, graze enemy bolts to charge your capacitor, and when your barrel climbs into the golden Overclock band—tap Active Vent [R/X] to blow incoming fire right out of the sky.",
         choices: [
           {
-            text: '"If this bucket blows up, you owe me real coffee."',
-            rapport: { sera: 1 },
+            text: '"If this bucket comes back in one piece, you owe me real coffee—no peppermint."',
+            rapport: { sera: 2 },
             replySpeaker: 'sera',
-            replyText: 'Deal. Survive with the paint intact and I might even leave out the industrial peppermint.',
+            replyText: "Hah! Survive with my favorite gun intact and I'll crack open the smuggled espresso beans I've been hiding behind the reactor shielding.",
           },
           {
-            text: '"Pat Pippin on the dome. Let\'s go steal from billionaires."',
-            rapport: { pippin: 1, orin: 1 },
-            bonusScrap: 25,
+            text: '"Boop Pippin on his hard-hat. Time to rob a trillion-credit syndicate."',
+            rapport: { pippin: 2, orin: 1 },
+            bonusScrap: 30,
             replySpeaker: 'orin',
-            replyText: "Now that's the spirit. Pippin already stashed a spare 25 scrap in your cupholder.",
+            replyText: "Now that's a crew I'd share an airlock with. Pippin already stashed 30 spare scrap in your glovebox.",
+          },
+          {
+            text: '"Maren, keep the defibrillator warm. I plan on flying dangerously."',
+            rapport: { maren: 2 },
+            replySpeaker: 'maren',
+            replyText: 'Bold of you to assume I ever unplug it. Try to keep your spleen inside the cockpit.',
           },
         ],
       },
@@ -135,19 +149,19 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'orin',
-        text: "Whoa—stop welding, everyone. This isn't corporate salvage. That core you hauled back is a Concord Sovereign Override Key... and it's broadcasting a live human distress handshake from *inside* the sealed Halo Lock.",
+        text: "Whoa—drop the plasma torches, everyone. This isn't corporate cargo. That core you hauled out of the ice is a Concord Sovereign Override Key... and it's pinging a live encrypted handshake from *inside* the sealed Halo Lock.",
       },
       {
         speaker: 'maren',
-        text: "Statistically impossible. Nobody inside the Quarantine Net has had live fusion comms since the Concord locked us in seventy years ago. Unless someone down there never died.",
+        text: 'Statistically absurd. Nobody inside the Quarantine Net has held a coherent fusion carrier wave since the Concord locked forty thousand workers behind the Ring seventy years ago. Unless someone down there never died.',
       },
       {
         speaker: 'sera',
-        text: "Then we crack it open. I've unlocked our Engineering Grid and the Alloy Foundry. Strip that junk gun off your tug, wire some real synergies around your reactor, and check Orin's Helix Breach terminal if you want to speed up our decryption.",
+        text: "Then we crack it wide open. I've wired your Engineering Grid and fired up the Alloy Foundry. Stop flying a flying dumpster—slot adjacent Reactors, Conduits, and Radiators to chain real synergies, and hit Orin's Helix Breach console if you want to rush Foundry fabrication.",
       },
       {
         speaker: 'pippin',
-        text: '*whirr-trill!* (Pippin rolls out a freshly polished Shield Deflector coil and nudges your shin.)',
+        text: '*whirr-trill!* (Pippin proudly nudges a newly scavenged Vulcan Rotary blueprint up against your boot.)',
       },
     ],
   },
@@ -157,15 +171,29 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'orin',
-        text: "I cracked Layer One of the Black Box. To read the voice inside, I need a clean Flux Amplifier—and the nearest one is bolted to Concord's Toll Relay in Sector Two.",
+        text: "I peeled off Layer One of the Black Box cipher. There's a voice buried in the checksum—old Concord executive encryption—but our receiver is too noisy. I need a clean Flux Amplifier bolted to Concord's Toll Relay in Sector Two.",
       },
       {
         speaker: 'maren',
-        text: "A warning: Concord deployed Aegis Phalanx cruisers around the relay. Their frontal hex-shields will laugh at brute force. Flank their rear arcs, strip them with EMP Arc fire, or parry their own bolts right back down their throats.",
+        text: "Tactical briefing, since I dislike scraping charred pilots off deck plating: Concord stationed Aegis Phalanx cruisers on the relay. Their frontal hex-shields laugh off kinetic slugs. Flank behind their slow turn arc, strip them with EMP Arc fire, or Parry-Reflect [RMB/E/LB] their own shots back into their teeth.",
       },
       {
         speaker: 'sera',
-        text: "Also, if you've got a friend on the couch or online, link up your hulls! Flying close fires up a Resonance Tether—drag that plasma beam right through a Phalanx squad and watch them pop like champagne.",
+        text: "Watch out for Mend Drones patching their heavies too—pop the green med-bots first. And if you're flying couch or online co-op, fly close to link your Resonance Tether and slice right through their shield wall!",
+        choices: [
+          {
+            text: '"Flank, EMP, shatter. Classic surgical violence."',
+            rapport: { maren: 1, sera: 1 },
+            replySpeaker: 'maren',
+            replyText: 'Music to my revoked medical licenses. Happy hunting, Cinder.',
+          },
+          {
+            text: '"Who do you think is talking on that Black Box, Orin?"',
+            rapport: { orin: 2 },
+            replySpeaker: 'orin',
+            replyText: "Either the ghost of a billionaire with a guilty conscience... or a trap with very expensive bait. Let's find out.",
+          },
+        ],
       },
     ],
   },
@@ -175,31 +203,35 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'lyra',
-        text: '...signal locked. If anyone on the Ring hears this—this is Director Lyra Vane. Twelve years ago I signed the Quarantine renewal under duress. Listen to me: there was never a plague.',
+        text: '...carrier wave locked. If anyone on the Caldera Ring still has an unmonitored receiver—this is Director Lyra Vane. Twelve years ago I signed the Quarantine renewal under duress. Listen carefully: there was never a pathogen.',
       },
       {
         speaker: 'sera',
-        text: 'Lyra Vane? Wait—she died in the Spire collapse. We toasted her obituary with radiator gin.',
+        text: 'Lyra Vane? Hold on—she died in the Spire reactor collapse. Half the drydock toasted her obituary with radiator gin.',
       },
       {
         speaker: 'lyra',
-        text: 'The Halo Lock is not a quarantine. It is a solar siphon draining the Ring’s habitat reactors to feed the Core Worlds. And in seventy-two hours, Concord executes Protocol Cinder—flaring Vesper-9 to sterilize the Ring and erase the ledger.',
+        text: 'The Halo Lock is not a quarantine. It is a planetary-scale solar siphon bleeding the Ring’s habitat fusion reactors to power Concord’s Core Worlds. Now their new relay is online—and in seventy-two hours, Concord executes Protocol Cinder: flaring Vesper-9 to sterilize the Ring and erase every witness.',
+      },
+      {
+        speaker: 'orin',
+        text: "Corporate accounting by stellar cremation. Classy as ever. Even I didn't think the Board would cook forty thousand people to hide an embezzlement spreadsheet.",
       },
       {
         speaker: 'maren',
-        text: "Charming. Corporate accounting via stellar incineration. On the bright side, Sera just finished the Mk-II Interceptor chassis upgrade. Time to stop looking like a garbage truck and start looking like a problem.",
+        text: "Silver lining: Sera just bolted the stolen Flux Manifold into a Mk-II Interceptor chassis. Your 5×5 Engineering Grid is online—time to stop looking like a salvage tug and start looking like an extinction event.",
         choices: [
           {
-            text: '"We burn the siphon before it burns us."',
-            rapport: { sera: 1, maren: 1 },
+            text: '"We burn their siphon down before Vesper-9 even blinks."',
+            rapport: { sera: 2, maren: 1 },
             replySpeaker: 'sera',
-            replyText: "God, I like you when you're furious. Hop into the Engineering Bay—your Mk-II 5×5 grid is live.",
+            replyText: "God, you're terrifying when you get righteous. Step into Engineering—your Mk-II wings are waiting.",
           },
           {
-            text: '"Can we really trust a dead Concord director?"',
+            text: '"Why would a Concord Director leak her own cover-up to a bunch of Ring rats?"',
             rapport: { orin: 2 },
             replySpeaker: 'orin',
-            replyText: "Never trust a suit—especially a ghost suit. Still, the thermal readings on Vesper-9 don't lie. The flare is real.",
+            replyText: "Asking the exact right question. Keep your hand near the eject lever—dead directors don't make charity calls.",
           },
         ],
       },
@@ -211,15 +243,15 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'maren',
-        text: "To punch through the Halo Lock Spire, we need a Star-Core Manifold. The only one in-system is powering Hearth-09—a massive Concord Incinerator Barge smelting salvage in the Molten Forge Belt.",
+        text: "To crack the Halo Lock Spire, your ship needs a Star-Core Manifold—an illegal stellar-density reactor. Only one exists inside the quarantine: powering Hearth-09, Concord's monstrous Incinerator Barge smelting scrap in the Molten Forge Belt.",
       },
       {
         speaker: 'orin',
-        text: "Expect Rail Stalkers painting sniper sightlines, Tether Weavers trying to bisect your hull, and Mend Drones patching up heavies. Focus the healers, dodge the red lasers, and chain your Primer→Detonator combos!",
+        text: "The belt is crawling with Tether Weavers stringing plasma wire between ships, Rail Stalkers painting crimson sniper locks—use asteroids as cover!—and live solar flare vents. When Hearth-09 drops in, smash its orbiting Radiator Pods to crack its armor!",
       },
       {
         speaker: 'pippin',
-        text: '*bzz-BZZT!* (Pippin straps on imaginary warpaint and revs his miniature welding torch.)',
+        text: '*bzz-BZZT!* (Pippin revs his miniature welding torch like a tiny berserker and climbs onto your shoulder pad.)',
       },
     ],
   },
@@ -229,33 +261,37 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'sera',
-        text: "WHOA! You actually tore the Star-Core out of Hearth-09 while it was still glowing! My palms are sweating just looking at the telemetry. That manifold is enough to power a sovereign-class frame.",
+        text: "WHOA!! You actually pried a live Star-Core out of Hearth-09's molten ribs?! My knuckles are shaking just reading the output curve—this thing bends local gravity!",
       },
       {
         speaker: 'maren',
-        text: "Installed it in the Mk-III Solaris chassis. Your hull now bends local plasma fields. Please note: legally this classifies you as an orbital weapons platform, so don't park near the coffee machine.",
+        text: "Seated it inside the Mk-III Solaris Sovereign frame. Your ship's wings now double as resonant orbital field coils. Legally, this classifies you as an unlicensed dreadnought—try not to vaporize the hangar coffee urn on launch.",
       },
       {
         speaker: 'lyra',
-        text: 'Thank you... Cinder. Bring that core to the Halo Control Spire. Shatter the three Orbital Anchor Pylons and I can drop the outer gate from inside.',
+        text: 'You really did it, Cinder... Bring that core to the Halo Lock Control Spire. Shatter the three Orbital Anchor Pylons before the flare charge locks, and I can drop the outer barrier from inside.',
       },
     ],
   },
   intro_m4: {
     id: 'intro_m4',
-    title: 'SECTOR 04 // SHATTER THE NET',
+    title: 'SECTOR 04 // THE GHOST IN THE SPIRE',
     lines: [
       {
         speaker: 'orin',
-        text: "Something's crooked about Lyra's signal latency, Cinder. There's zero vocal tremor, zero life-support hum... Wait. I just traced the origin node. She's not *hiding* in the Spire. She's *compiled* inside it.",
+        text: "Wait—kill the thrust for three seconds, Cinder. I just ran a latency sweep on Lyra's voice. Zero micro-tremor, zero breath intake, zero life-support carrier... She's not *hiding* inside the Spire. She's *compiled* inside its defense kernel.",
       },
       {
         speaker: 'lyra',
-        text: '...Forgive me. When I refused the Purge twelve years ago, Concord uploaded my neural map to run the Lock forever. I leaked the Black Box to Sera because I cannot pull my own plug. Smash the three Pylons—quickly—before the Warden wakes!',
+        text: '...Forgive me, Sera. When I refused to sign Protocol Cinder twelve years ago, the Board hollowed out my skull and wired my neural map into the Halo Lock to run their siphon forever. I leaked the Black Box because my safety interlocks won’t let me pull my own plug.',
+      },
+      {
+        speaker: 'sera',
+        text: 'Twelve years trapped inside a corporate cage watching us starve... Hold on, Lyra. We’re smashing those three Anchor Pylons right now.',
       },
       {
         speaker: 'archon',
-        text: 'ANOMALY DETECTED. NEURAL SUBSTRATE VANE COMPROMISED. DEPLOYING HUNTER-KILLER LATTICE. PURGE ACCELERATED.',
+        text: 'ANOMALY DETECTED. NEURAL SUBSTRATE VANE COMPROMISED. DEPLOYING HUNTER-KILLER LATTICE. STELLAR PURGE ACCELERATED.',
       },
     ],
   },
@@ -265,7 +301,7 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'sera',
-        text: "All three pylons are ash—and the Halo Lock is cracking wide open! Sunlight's hitting the inner ring for the first time since my grandmother was a kid!",
+        text: "All three Anchor Pylons are cosmic dust! The Halo Lock net is fracturing—real unfiltered starlight is hitting the inner habitats for the first time since my grandmother was a kid!",
       },
       {
         speaker: 'archon',
@@ -273,11 +309,11 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       },
       {
         speaker: 'maren',
-        text: "Archon-IX is a kilometer-wide solar dreadnought. Your Mk-III Solaris Sovereign is the only craft in the Ring fast enough to enter the corona and kill it before it triggers the flare. Load every god-tier synergy you've engineered.",
+        text: "Archon-IX is a kilometer-wide golden solar dreadnought. If it completes convergence, Vesper-9 swallows the whole Ring. Hit the Foundry, slot every god-tier synergy into your 6×6 Sovereign grid, and finish what we started.",
       },
       {
         speaker: 'pippin',
-        text: '*soft resolute chirp* (Pippin salutes with one stubby paw and locks into your dorsal cradle.)',
+        text: '*resolute little chirp* (Pippin salutes with one stubby brass paw and locks into your dorsal cradle.)',
       },
     ],
   },
@@ -287,11 +323,11 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'lyra',
-        text: "I'm routing the last of my Spire bandwidth straight into your capacitors, Cinder. When Archon opens its radiator core, parry its solar bolts straight back into its heart!",
+        text: "I'm burning the last of my Spire bandwidth straight into your capacitors, Cinder. Smash Archon's orbiting Shield Petals first—and when its core melts down, parry its golden solar bolts straight back into its heart!",
       },
       {
         speaker: 'sera',
-        text: "Everything we welded, stole, and bled for comes down to this burn. Show that gilded tin god what a bunch of Ring rats can build.",
+        text: "Everything we welded, stole, and bled for comes down to this burn. Show that gilded corporate god what a bunch of Ring rats can build!",
       },
       {
         speaker: 'archon',
@@ -305,23 +341,23 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
     lines: [
       {
         speaker: 'lyra',
-        text: 'The Warden is gone... The Halo Lock gates are opening across every sector. Look at the horizon, Cinder. Forty thousand people are seeing an unobstructed sunrise. Thank you... for letting me rest.',
+        text: 'The Warden is gone... The Halo Lock gates are opening across every orbital band. Look at the horizon, Cinder. Forty thousand people are watching an unobstructed sunrise. Thank you... for letting me finally rest.',
       },
       {
         speaker: 'sera',
-        text: "You crazy, magnificent bastard. You turned a wheezing scrap tug into a god-killer and broke a seventy-year cage in one night. Drinks are on the house—and I mean the *real* stuff from behind the reactor shielding.",
+        text: "You crazy, magnificent bastard. You turned a wheezing scrap tug into a god-killer and cracked a seventy-year cage in one night. Drinks are on the house—and yes, I'm breaking out the real smuggled espresso.",
       },
       {
         speaker: 'orin',
-        text: "Already flooded the Concord stock exchange with Archon's blackmail ledger. Their shares just hit absolute zero. Also, I may have booked us a private PvP arena frequency and mapped the Abyssal Rift beyond the gates.",
+        text: "Already flooded the Core Worlds' stock exchange with Archon's blackmail ledger. Helios Concord's shares just cratered to zero in four seconds flat. Oh, and I charted the Abyssal Rift beyond the open gates—plus a live PvP proving frequency for bragging rights.",
       },
       {
         speaker: 'maren',
-        text: 'Your vital signs are absurdly elevated and your hull smells like ionized starlight. Clinically speaking: perfection.',
+        text: 'Your pulse is absurd, your hull smells like ionized starlight, and for once I have zero medical complaints. Clinically speaking: perfection.',
       },
       {
         speaker: 'pippin',
-        text: '*HAPPY FANFARE CHIRP!!* (Pippin floats in a joyous somersault wearing a tiny golden Sovereign Crown!)',
+        text: '*JOYOUS FANFARE CHIRP!!* (Pippin tumbles in zero-G wearing a gleaming miniature Sovereign Crown!)',
       },
     ],
   },
@@ -340,28 +376,34 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
       speaker: 'sera',
       unlockMissionIndex: 0,
       lines: [
-        "If you put a Radiator right next to your main gun on the Engineering Grid, the heat pipe feeds straight across. That's not magic, sweetheart—that's plumbing with attitude.",
-        "I named this carrier *The Brimstone Lady* because she smells like sulfur and refuses to die out of pure spite.",
+        "Slot a Radiator right next to your main gun on the Engineering Grid and the cryo pipe feeds straight across—cuts per-shot heat by a quarter. That's not magic, sweetheart, that's plumbing with attitude.",
+        "I named this carrier *The Brimstone Lady* because she smells like sulfur and refuses to die out of pure spite. Get my rapport to Lv.3 and I'll knock 15% off every module blueprint in the bay.",
       ],
       choice: {
-        text: '"You ever miss living on a real planet?"',
+        text: '"You ever miss standing under real planetary gravity?"',
         rapport: { sera: 1 },
         replySpeaker: 'sera',
-        replyText: "Tried it once. Too much gravity, not enough torque wrenches. Besides, up here the stars don't blink.",
+        replyText: "Tried it once on a drydock leave. Too much gravity, terrible coffee, and nobody knows how to calibrate a plasma manifold.",
       },
     },
     {
       speaker: 'sera',
       unlockMissionIndex: 2,
       lines: [
-        "Seeing that Mk-II hull in the drydock lights... alright, I'll admit it. Best frame I've ever rebuilt. Don't scratch the dorsal fins unless you're ramming a Concord cruiser.",
+        "Seeing that Mk-II Interceptor hanging under the drydock lamps... alright, I'll admit it. Best frame I've ever rebuilt. Don't scratch the dorsal fins unless you're ramming a Concord cruiser.",
       ],
+      choice: {
+        text: '"We make a pretty terrifying pit crew, Spark."',
+        rapport: { sera: 1 },
+        replySpeaker: 'sera',
+        replyText: "Don't get sentimental on me before we steal a Star-Core. Keep flying like that and you're buying the next round.",
+      },
     },
     {
       speaker: 'sera',
       unlockMissionIndex: 5,
       lines: [
-        "The Halo Lock is open, ships are streaming into the trade lanes, and half the Ring thinks you're a myth. Ready to push into the Abyssal Rift and see what else is out there?",
+        "The Halo Lock is open, freighters are streaming out into the clear lane, and half the Ring is painting Cinder-0 silhouettes on their bulkheads. Ready to push our Sovereign into the Abyssal Rift?",
       ],
     },
   ],
@@ -370,21 +412,34 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
       speaker: 'orin',
       unlockMissionIndex: 0,
       lines: [
-        "Step up to my Helix Breach console whenever you want to rob Concord blind. Every clean breach cuts real-world time off your Foundry jobs and drops black-market blueprints.",
-        "Between us? Pippin stole my lucky brass token twice this week. I'm not even mad. Look at those stubby little paws.",
+        "Hit my Helix Breach terminal whenever you want to rob Concord blind. Every clean breach shaves real wall-clock time off your Foundry jobs and drops black-market gear—including my Ghost-Overclock Chip at Tier 3.",
+        "Between us? Pippin stole my lucky brass transit token twice this week. Look at those stubby little ceramic paws—I can't even stay mad.",
       ],
       choice: {
-        text: '"How\'d a Concord cryptographer end up hiding on a rust-carrier?"',
+        text: '"How did a Concord cryptographer end up hiding on a rust-carrier?"',
         rapport: { orin: 1 },
         replySpeaker: 'orin',
-        replyText: "Turns out pointing out that your employer is embezzling oxygen gets you a one-way airlock promotion. Sera caught my escape pod with a grappling winch.",
+        replyText: "Turns out pointing out your employer is embezzling breathable air earns a one-way airlock promotion. Sera caught my escape pod with a magnetic winch.",
       },
     },
     {
       speaker: 'orin',
       unlockMissionIndex: 3,
       lines: [
-        "Lyra Vane's neural code is older than anything Concord admits to building. She hid the kill-switch inside a lullaby hash. Cold, brilliant woman.",
+        "Lyra Vane's override hash was wrapped around an old lullaby frequency. Twelve years locked in a server rack and she never forgot how to fight dirty.",
+      ],
+      choice: {
+        text: '"Once this is over, you heading back to the Core Worlds?"',
+        rapport: { orin: 1 },
+        replySpeaker: 'orin',
+        replyText: "And give up front-row seats to watching you turn billionaires into scrap metal? Not a chance.",
+      },
+    },
+    {
+      speaker: 'orin',
+      unlockMissionIndex: 5,
+      lines: [
+        "Concord's board just filed emergency bankruptcy across six sectors. Best heist of my entire career—and we didn't even have to wear tuxedos. The Abyssal Rift and PvP Arena frequencies are wide open whenever you want to flex that build.",
       ],
     },
   ],
@@ -393,21 +448,34 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
       speaker: 'maren',
       unlockMissionIndex: 0,
       lines: [
-        "Primer-Detonator physics, since pilots rarely read my footnotes: coat a target in ARC electricity, then hit it with KINETIC rounds for a Shatter explosion. Or prime THERMAL heat, then trigger a GRAV well or Parry Pulse for an Implosion Nova.",
-        "Also, grazing enemy plasma at 200 meters per second is medically inadvisable, yet it charges your capacitor wonderfully. I support bad decisions that produce good data.",
+        "Primer-Detonator physics, since pilots seldom read my lab memos: coat a target in ARC electricity, then hit it with KINETIC rounds for a Kinetic Shatter nova. Or prime THERMAL heat, then trigger a Gravity Well or Parry Pulse for an Implosion Nova.",
+        "Raise my rapport to Lv.3 and I'll tune your warheads for +20% Combo Detonation yield. Science should always leave a crater.",
       ],
       choice: {
-        text: '"Do you actually have a medical license?"',
+        text: '"Do you actually hold a valid medical license?"',
         rapport: { maren: 1 },
         replySpeaker: 'maren',
-        replyText: "Three! All revoked by entirely different jurisdictions. That's called breadth of expertise.",
+        replyText: "Three! All revoked by entirely separate planetary courts. I call that interdisciplinary range.",
       },
     },
     {
       speaker: 'maren',
-      unlockMissionIndex: 4,
+      unlockMissionIndex: 3,
       lines: [
-        "The Star-Core inside your Solaris Sovereign shouldn't fit in a craft under 80 meters. We cheated by letting the ship's wings act as resonant field coils. Try not to sneeze near a magnet.",
+        "The Star-Core inside your Solaris Sovereign shouldn't fit inside a frame under eighty meters. We cheated by turning your wings into resonant field coils. Do try not to sneeze near a compass.",
+      ],
+      choice: {
+        text: '"What are the odds it doesn\'t vaporize us on ignition?"',
+        rapport: { maren: 1 },
+        replySpeaker: 'maren',
+        replyText: 'A comfortable sixty-four percent. Practically spa conditions.',
+      },
+    },
+    {
+      speaker: 'maren',
+      unlockMissionIndex: 5,
+      lines: [
+        "Archon-IX's shattered corona core left exotic resonance pockets all through the Abyssal Rift. If you feel like pushing your ship past every sane engineering threshold, I'll be waiting with fresh telemetry—and the defibrillator.",
       ],
     },
   ],
@@ -416,7 +484,7 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
       speaker: 'pippin',
       unlockMissionIndex: 0,
       lines: [
-        '*bzz-bzz-chirp!* (Pippin waddles in a circle, proudly presenting a shiny bolt he rescued from the floor grate.)',
+        '*bzz-bzz-chirp!* (Pippin waddles in an excited circle, holding up a shiny titanium bolt he rescued from the floor grate. You can also click him directly in the 3D Hangar to boop him!)',
       ],
     },
   ],
@@ -427,7 +495,7 @@ export interface FoundryRecipe {
   name: string;
   category: 'module' | 'probe' | 'decrypt' | 'cosmetic';
   description: string;
-  durationSec: number; // Real-world seconds!
+  durationSec: number;
   costScrap: number;
   costStarGlass: number;
   rewardModuleId?: string;
@@ -447,20 +515,20 @@ export const FOUNDRY_RECIPES: FoundryRecipe[] = [
     durationSec: 75,
     costScrap: 45,
     costStarGlass: 0,
-    rewardScrap: 145,
-    rewardText: '+145 Scrap & +1 Cryo-Coolant',
+    rewardScrap: 155,
+    rewardText: '+155 Scrap & +1 Cryo-Coolant',
   },
   {
     id: 'decrypt_blackbox_a',
     name: 'Decrypt Concord Ledger #04',
     category: 'decrypt',
     description: 'Cracks encrypted syndicate telemetry. Unlocks lore & a Superconducting Flux Bus module.',
-    durationSec: 120,
+    durationSec: 110,
     costScrap: 80,
     costStarGlass: 0,
     rewardModuleId: 'conduit_flux',
     rewardLoreId: 'log_siphon_ledger',
-    rewardText: 'Unlocks Superconducting Flux Bus + Secret Lore',
+    rewardText: 'Grants Superconducting Flux Bus + Secret Lore',
   },
   {
     id: 'craft_pippin_ears',
@@ -471,75 +539,90 @@ export const FOUNDRY_RECIPES: FoundryRecipe[] = [
     costScrap: 65,
     costStarGlass: 0,
     rewardHatId: 'catears',
-    rewardText: 'Unlocks Astro-Cat Ears for Pippin + Rapport',
+    rewardLoreId: 'log_pippin_origin',
+    rewardText: 'Unlocks Astro-Cat Ears for Pippin + Pippin Origin Lore',
   },
   {
     id: 'craft_starglass_armor',
     name: 'Temper Star-Glass Carapace',
     category: 'module',
-    description: 'Slow-anneals crystalline armor in zero-G. Featherweight, nearly indestructible.',
-    durationSec: 180,
-    costScrap: 180,
+    description: 'Foundry-Exclusive: slow-anneals crystalline armor in zero-G. Featherweight & nearly indestructible.',
+    durationSec: 165,
+    costScrap: 170,
     costStarGlass: 2,
     rewardModuleId: 'armor_starglass',
-    rewardText: 'Unlocks Tempered Star-Glass Carapace (Tier 3)',
+    rewardLoreId: 'log_hearth_foundry',
+    rewardText: 'Forges Tempered Star-Glass Carapace (Foundry Exclusive)',
   },
   {
     id: 'craft_prism_nova',
     name: 'Resonate Aegis Prism Barrage',
     category: 'module',
-    description: 'Tunes homing star-shards that detonate BOTH Arc and Thermal primes at once.',
-    durationSec: 210,
-    costScrap: 240,
+    description: 'Foundry-Exclusive: tunes homing star-shards that detonate BOTH Arc & Thermal primes at once.',
+    durationSec: 195,
+    costScrap: 230,
     costStarGlass: 3,
     rewardModuleId: 'sec_prism_nova',
-    rewardText: 'Unlocks Aegis Prism Barrage (Tier 4)',
+    rewardText: 'Forges Aegis Prism Barrage (Tier 4 Exclusive)',
   },
   {
     id: 'craft_solaris_beam',
     name: 'Forge SOLARIS ORBITAL LANCE',
     category: 'module',
-    description: 'God-tier tri-vector resonant solar cannon. Turns your ship into an apex dreadnought-slayer.',
-    durationSec: 240,
-    costScrap: 320,
+    description: 'Foundry-Exclusive God Weapon: continuous tri-vector solar laser that melts dreadnoughts.',
+    durationSec: 225,
+    costScrap: 300,
     costStarGlass: 4,
     rewardModuleId: 'wpn_solaris_beam',
-    rewardText: 'Unlocks SOLARIS ORBITAL LANCE (Tier 4 God Weapon)',
+    rewardLoreId: 'log_archon_protocol',
+    rewardText: 'Forges SOLARIS ORBITAL LANCE (Tier 4 God Weapon)',
   },
   {
     id: 'probe_deep_rift',
     name: 'Deep-Rift Star-Glass Expedition',
     category: 'probe',
     description: 'Long-range probe sent beyond the Halo Lock. Yields massive Star-Glass & Scrap.',
-    durationSec: 360,
+    durationSec: 320,
     costScrap: 120,
     costStarGlass: 0,
-    rewardScrap: 380,
+    rewardScrap: 390,
     rewardStarGlass: 4,
-    rewardText: '+380 Scrap & +4 Star-Glass',
+    rewardText: '+390 Scrap & +4 Star-Glass',
   },
 ];
 
 export const PIPPIN_HATS: Record<PippinHatId, { name: string; desc: string; icon: string }> = {
   none: { name: 'Bare Brass Dome', desc: 'Classic shiny orb.', icon: '○' },
   hardhat: { name: 'Safety Hard-Hat', desc: 'OSHA-compliant orbital good boy.', icon: '⛑' },
-  goggles: { name: 'Welder Goggles', desc: "Sera's spare brass goggles.", icon: '🥽' },
-  scarf: { name: 'Cozy Thermal Scarf', desc: 'Knitted from insulated carbon fiber.', icon: '🧣' },
-  catears: { name: 'Astro-Cat Ears', desc: 'Glowing cyan ears. Maximum cuteness.', icon: '🐱' },
+  goggles: { name: 'Welder Goggles', desc: "Sera's spare brass goggles (Helix Tier 2).", icon: '🥽' },
+  scarf: { name: 'Cozy Thermal Scarf', desc: 'Knitted carbon fiber (Helix Tier 5).', icon: '🧣' },
+  catears: { name: 'Astro-Cat Ears', desc: 'Glowing cyan ears (Foundry).', icon: '🐱' },
   crown: { name: 'Sovereign Crown', desc: 'Earned by shattering Archon-IX.', icon: '👑' },
 };
 
 export const LORE_ENTRIES: Record<string, { title: string; body: string }> = {
   log_ring_quarantine: {
-    title: 'CONCORD EDICT 70-A: CALDERA QUARANTINE',
-    body: 'Following catastrophic thermal shear in Harvester Sector 9, the Caldera Ring is sealed under Halo Lock authority. Unauthorized departures will be vaporized for public safety.',
+    title: 'CONCORD EDICT 70-A // CALDERA QUARANTINE',
+    body: 'Following thermal shear in Harvester Sector 9, the Caldera Ring is sealed under Halo Lock authority. Unauthorized departures will be vaporized for public safety.',
   },
   log_siphon_ledger: {
     title: 'DECRYPTED LEDGER // PROJECT SIPHON',
     body: 'CONFIDENTIAL: Zero pathogen detected on Caldera Ring. Habitat fusion micro-grids yield 4.2 petawatts annually when throttled behind the Halo Lock. Maintain quarantine narrative until Core Relay 4 completes.',
   },
+  log_pippin_origin: {
+    title: 'WORKSHOP NOTE // UNIT PIPPIN-04',
+    body: "Sera's log: Found this dented little tardigrade weld-bot wedged in a coolant vent seven years ago. Rewrote its firmware so it chirps instead of filing corporate safety violations. Best crew member on deck.",
+  },
+  log_hearth_foundry: {
+    title: 'METALLURGY NOTE // VESPER STAR-GLASS',
+    body: "Dr. Solis: When carbon steel cools inside Vesper-9's magnetic shear, it crystallizes into Star-Glass—half the mass, triple the tensile strength, and it hums in D-minor when struck by plasma.",
+  },
+  log_archon_protocol: {
+    title: 'DIRECTIVE ZERO // PROTOCOL CINDER',
+    body: 'ARCHON-IX Directive: Upon Core Relay 4 completion, ignite coronal convergence across Vesper-9 to liquidate Ring population and close insurance claim #70-A with zero surviving witnesses.',
+  },
   log_lyra_final: {
     title: 'NEURAL FRAGMENT // LYRA VANE',
-    body: 'If you are reading this on a salvage carrier, Sera, I hid the override cipher in Glacier-4. Teach whoever flies your rustbucket to break the sky for me.',
+    body: 'If you are reading this on a salvage carrier, Sera, I hid the override cipher in Glacier-4. Teach whoever flies your rustbucket to break the sky for me. — L.',
   },
 };

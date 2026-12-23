@@ -33,11 +33,15 @@ Returned fields:
 - `screen`: `'title' | 'hangar' | 'combat' | 'dialogue' | 'engineering' | 'foundry' | 'crew' | 'minigame' | 'multiplayer' | 'pause' | 'victory' | 'gameover'`
 - `story`: `{ chapter, completedMissions, totalStoryMissions, currentMissionId, mainStoryCompleted, endgameUnlocked }`
 - `resources`: `{ scrap, starGlass, cryoCoolant, chassisTier, powerRating }`
+- `helix`: when on the Helix Breach minigame screen, `{ active, previewOnly, tier, gridSize, cursorX, cursorY, pulseTileX, pulseTileY, empCharges, traceTimer, score }`
 - `combat` (when in combat, else `null`):
-  - `missionId`, `waveIndex`, `waveLabel`, `paused`
+  - `missionId`, `isPvp`, `waveIndex`, `waveLabel`, `paused`
   - `player`: `{ x, y, vx, vy, angle, hull, maxHull, shield, maxShield, heat, maxHeat, overheated, sweetSpotActive, capacitor, boostReady, parryReady, alive }`
+  - `otherShips`: co-op allies or PvP rival ships `{ id, label, team, x, y, hull, shield, alive }`
   - `enemies`: array of `{ id, type, x, y, hp, maxHp, shield, primed, telegraphing }`
-  - `pylons`: array of `{ id, x, y, hp }` (Mission 4 objective targets)
+  - `pylons`: array of `{ id, label, x, y, hp }` (Mission 4 Anchor Pylons & Boss destructible Radiator/Shield Pods)
+  - `obstacles`: array of solid asteroid cover `{ x, y, r }` (blocks shots and Stalker sniper lasers!)
+  - `gravWells` & `solarFlare`: active arena hazards
   - `threatsNearby`: array of hostile projectiles `{ x, y, vx, vy, parryable }`
   - `pickups`: array of `{ x, y, kind }`
 
