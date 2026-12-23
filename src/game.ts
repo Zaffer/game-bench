@@ -40,7 +40,7 @@ export class Game {
   sortieDone(r: Result) { snd.tgtInt = 0; this.paused = false; this.slowmo = 1; applyResult(r); this.net?.done(r); const go = () => { ui.hud.show(false); document.body.dataset.play = '0'; snd.play(r.win ? 'sortie_win' : 'sortie_lose', { ui: true }); if (!r.win) ui.radio.play(['fail', 'fail2', 'fail3'][(Math.random() * 3) | 0]!); const e = resultScreen(r, a => { ui.close(p); ui.radio.stop(); if (a === 'retry') this.launch(r.def); else { this.toBase('dock'); if (r.def.n === 105) ui.radio.play('deep5'); if (r.def.n === 110) ui.radio.play('deep10'); } }); const p = { el: e, id: 'result', back: () => { ui.close(p); ui.radio.stop(); this.toBase('dock'); } }; ui.open(p); }; if (r.win && r.def.id === 'm8') menus.epilogue(this, go); else go(); }
   askEnding(f: (c: string) => void) { menus.ending(this, f); }
   pauseMenu() { if (ui.top || ui.talk.on) return; save(true); menus.pause(this); }
-  netPanel() { void import('./net').then(m => m.netPanel(this)); }
+  netPanel() { if (ui.top?.id === 'net') return; void import('./net').then(m => m.netPanel(this)); }
   ringMenu(fromTitle = false) { ringPanel(this, fromTitle); this.ringFrom = fromTitle; } ringFrom = false;
   startRing(fs: Fighter[], o: any) { if (this.guest) { this.toast('Not while you are in a crew', 'The host can start a bout for everyone'); return; } this.stopAll(); this.mode = 'space'; this.ringFrom = !!o.fromTitle; this.ring = new Ring(this, fs, o); this.arrive(0, 0); void snd.music('boss'); }
   leaveArena() { const t = this.ringFrom && !this.isRange; this.stopAll(); if (this.guest) { this.net?.lobby(); return; } if (t || S.mission === 0) this.toTitle(); else this.toBase('spawn'); }

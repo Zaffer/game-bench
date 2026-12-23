@@ -14,7 +14,7 @@ class Ui {
   init() { this.hud = new Hud(); this.radio = new Radio(); this.talk = new Talk(); addEventListener('pointermove', e => { const b = (e.target as HTMLElement).closest?.('.f') as HTMLElement | null; if (b && this.top && this.top.el.contains(b) && this.top.foc !== b && e.pointerType !== 'touch') this.focus(b, false); }); }
   get top() { return this.stack[this.stack.length - 1]; }
   mark() { this.stack.forEach((q, i) => q.el.classList.toggle('under', i < this.stack.length - 1)); }
-  open(p: Panel) { root().appendChild(p.el); this.stack.push(p); this.mark(); inp.navq = []; requestAnimationFrame(() => { if (this.top === p && !p.foc) { const f = (p.el.querySelector('.f.first') ?? p.el.querySelector('.f:not([disabled])')) as HTMLElement; if (f) this.focus(f, false); } }); return p; }
+  open(p: Panel) { const o = this.top; if (o && p.id && o.id === p.id) this.close(o); root().appendChild(p.el); this.stack.push(p); this.mark(); inp.navq = []; requestAnimationFrame(() => { if (this.top === p && !p.foc) { const f = (p.el.querySelector('.f.first') ?? p.el.querySelector('.f:not([disabled])')) as HTMLElement; if (f) this.focus(f, false); } }); return p; }
   close(p = this.top) { if (!p) return; const i = this.stack.indexOf(p); if (i >= 0) this.stack.splice(i, 1); p.el.remove(); this.mark(); p.close?.(); inp.navq = []; }
   closeAll() { while (this.stack.length) this.close(); }
   replace(p: Panel) { this.close(); this.open(p); }
@@ -39,7 +39,7 @@ class Hud {
   boss(n: string, f: number) { const b = this.q('#boss'); b.hidden = !n; if (n) { this.q('#boss .n').textContent = n; this.q('#boss .b i').style.width = f * 100 + '%'; } }
   toast(t: string, s = '') { const x = this.q('#toast'); x.innerHTML = `<div>${t}${s ? `<small>${s}</small>` : ''}</div>`; }
   hint(h: string, secs = 9) { this.hintK = h; const x = this.q('#hint'); x.classList.toggle('off', !h); if (h) { x.innerHTML = h; this.hintT = secs; } }
-  arrow(i: number, x: number, y: number, on: boolean, ang: number, label: string) { let a = this.arrows[i]; if (!a) { a = el('<div class="arrow"><i></i><span></span></div>'); this.arrows[i] = a; this.e.appendChild(a); } a.hidden = false; a.classList.toggle('on', on); a.style.transform = `translate(${x}px,${y}px)`; (a.firstChild as HTMLElement).style.transform = on ? '' : `rotate(${ang}rad)`; const l = a.lastChild as HTMLElement; if (l.textContent !== label) l.textContent = label; }
+  arrow(i: number, x: number, y: number, on: boolean, ang: number, label: string) { while (this.arrows.length <= i) { const q = el('<div class="arrow" hidden><i></i><span></span></div>'); this.arrows.push(q); this.e.appendChild(q); } const a = this.arrows[i]!; a.hidden = false; a.classList.toggle('on', on); a.style.transform = `translate(${x}px,${y}px)`; (a.firstChild as HTMLElement).style.transform = on ? '' : `rotate(${ang}rad)`; const l = a.lastChild as HTMLElement; if (l.textContent !== label) l.textContent = label; }
   trimArrows(n: number) { for (let i = n; i < this.arrows.length; i++) this.arrows[i]!.hidden = true; }
   bark(id: number, name: string, text: string, team: number) { if (S.set.subs < 1) return; const old = this.barks.find(b => b.id === id); if (old) { old.e.remove(); this.barks.splice(this.barks.indexOf(old), 1); } if (this.barks.length > 2) this.barks.shift()!.e.remove(); const e = el(`<div class="bark t${team}"><b>${esc(name)}</b>${esc(text)}</div>`); this.e.appendChild(e); this.barks.push({ e, id, t: 2.8 }); }
   tick(dt: number) { if (this.hintK && (this.hintT -= dt) <= 0) this.hint(''); }
