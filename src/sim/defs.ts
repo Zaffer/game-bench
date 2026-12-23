@@ -2,12 +2,12 @@ export interface GunDef { id: string; name: string; rate: number; dmg: number; s
 export const GUNS: Record<string, GunDef> = {
   rivet: { id: 'rivet', name: 'Rivet Gun', rate: 5.6, dmg: 13, speed: 64, spread: 0.018, n: 1, heat: 3.0, range: 34, kind: 'shot', knock: 3, stun: 5, mesh: 'w_rivet', sfx: 'shot_rivet', col: [7, 3.4, 1.0], size: 0.17 },
   auto: { id: 'auto', name: 'Autocannon', rate: 12, dmg: 8.4, speed: 78, spread: 0.05, n: 1, heat: 2.3, range: 38, kind: 'shot', knock: 1.6, stun: 2.4, mesh: 'w_auto', sfx: 'shot_auto', col: [7, 4.6, 1.6], size: 0.14 },
-  scatter: { id: 'scatter', name: 'Scattergun', rate: 1.7, dmg: 9, speed: 62, spread: 0.26, n: 9, heat: 10, range: 15, kind: 'shot', knock: 5, stun: 5, mesh: 'w_scatter', sfx: 'shot_scatter', col: [8, 3.0, 0.8], size: 0.13 },
+  scatter: { id: 'scatter', name: 'Scattergun', rate: 1.7, dmg: 8, speed: 62, spread: 0.26, n: 9, heat: 10, range: 15, kind: 'shot', knock: 5, stun: 5, mesh: 'w_scatter', sfx: 'shot_scatter', col: [8, 3.0, 0.8], size: 0.13 },
   rail: { id: 'rail', name: 'Railgun', rate: 1.15, dmg: 95, speed: 0, spread: 0, n: 1, heat: 24, range: 60, pierce: 9, kind: 'rail', knock: 12, stun: 34, mesh: 'w_rail', sfx: 'shot_rail', col: [2.2, 4.4, 9], size: 0.2 },
   arc: { id: 'arc', name: 'Arc Welder', rate: 9, dmg: 8.5, speed: 0, spread: 0, n: 1, heat: 2.7, range: 14, kind: 'arc', knock: 0, stun: 5.5, mesh: 'w_arc', sfx: 'shot_arc', col: [2.6, 5, 9], size: 0.1 },
   cutter: { id: 'cutter', name: 'Plasma Cutter', rate: 20, dmg: 7.4, speed: 0, spread: 0, n: 1, heat: 1.6, range: 9.5, pierce: 2, kind: 'beam', knock: 0, stun: 1.6, mesh: 'w_cutter', sfx: 'cutter_loop', col: [2, 8, 5.5], size: 0.2 },
-  flak: { id: 'flak', name: 'Flak Mortar', rate: 1.9, dmg: 34, speed: 40, spread: 0.03, n: 1, heat: 9.5, range: 30, aoe: 4.6, kind: 'flak', knock: 9, stun: 20, mesh: 'w_flak', sfx: 'shot_flak', col: [8, 2.6, 0.6], size: 0.26 },
-  seeker: { id: 'seeker', name: 'Seeker Rack', rate: 3.8, dmg: 19, speed: 34, spread: 0.5, n: 1, heat: 5.2, range: 60, aoe: 1.8, kind: 'seek', knock: 4, stun: 8, mesh: 'w_seeker', sfx: 'shot_seeker', col: [6, 1.6, 4.4], size: 0.2 },
+  flak: { id: 'flak', name: 'Flak Mortar', rate: 1.9, dmg: 48, speed: 40, spread: 0.03, n: 1, heat: 9.5, range: 30, aoe: 4.6, kind: 'flak', knock: 9, stun: 20, mesh: 'w_flak', sfx: 'shot_flak', col: [8, 2.6, 0.6], size: 0.26 },
+  seeker: { id: 'seeker', name: 'Seeker Rack', rate: 3.8, dmg: 25, speed: 34, spread: 0.5, n: 1, heat: 5.2, range: 60, aoe: 1.8, kind: 'seek', knock: 4, stun: 8, mesh: 'w_seeker', sfx: 'shot_seeker', col: [6, 1.6, 4.4], size: 0.2 },
 };
 export interface EnemyDef { id: string; name: string; hp: number; r: number; mass: number; speed: number; accel: number; turn: number; mesh: string; range: number; mods: { t: string; x: number; y: number; hp: number; joint: number }[]; scrap: number; value: number; stun: number; role: string }
 export const FOES: Record<string, EnemyDef> = {
@@ -33,7 +33,7 @@ const L = (id: string, name: string, cat: Cat, w: number, h: number, mass: numbe
 export const MODS: Record<string, ModDef> = Object.fromEntries([
   L('g_rivet', 'Rivet Gun', 'gun', 2, 1, 2, -2, 20, 40, 0, 'Honest bolts, honest speed. It came with the tug.', { gun: 'rivet' }),
   L('g_auto', 'Autocannon', 'gun', 2, 1, 3, -4, 32, 140, 1, 'Fast and loose. Loves cooling, hates restraint.', { gun: 'auto' }),
-  L('g_scatter', 'Scattergun', 'gun', 2, 1, 3, -3, 34, 140, 1, 'Nine pellets of closing argument. Kicks everything back.', { gun: 'scatter' }),
+  L('g_scatter', 'Scattergun', 'gun', 2, 1, 3, -3, 34, 165, 1, 'Nine pellets of closing argument. Kicks everything back.', { gun: 'scatter' }),
   L('g_arc', 'Arc Welder', 'gun', 2, 1, 3, -5, 26, 190, 2, 'Short lightning that finds its own way. Runs along cables.', { gun: 'arc' }),
   L('g_flak', 'Flak Mortar', 'gun', 2, 2, 5, -4, 36, 230, 2, 'Bursts near things. Staggers crowds.', { gun: 'flak' }),
   L('g_cutter', 'Plasma Cutter', 'gun', 2, 1, 2, -6, 42, 230, 2, 'A yard tool. Slices joints, cables and personal space.', { gun: 'cutter' }),
@@ -79,6 +79,13 @@ export const MODS: Record<string, ModDef> = Object.fromEntries([
   L('a_echo', 'Echo', 'abil', 1, 1, 2, -6, 14, 360, 3, 'A copy of you repeats your last three seconds.', { abil: 'echo' }),
   L('a_over', 'Overclock', 'abil', 1, 1, 1, -3, 18, 240, 2, 'Four seconds: guns do not heat. Then they really do.', { abil: 'overclock' }),
   L('a_mines', 'Limpet Mines', 'abil', 1, 1, 2, -2, 6, 200, 1, 'Drop three. Hookable. Throwable. Regrettable.', { abil: 'mines' }),
+  // one of each, and none of them for sale
+  L('u_iron', 'The Old Harpoon', 'tool', 1, 1, 2, -1, 0, 400, 9, 'Out of her side, where somebody left it. +55% cable, +50% reel, +30% fling. There is only one.', { eff: { hookR: 0.55, reel: 0.5, fling: 0.3 } }),
+  L('u_stamp', 'Auditor\'s Stamp', 'kink', 1, 1, 1, -2, 0, 400, 9, 'Touching guns fire in triplicate, and all three copies go straight through. There is only one.', { kink: 'split+pierce' }),
+  L('u_heart', 'Night Watch', 'power', 1, 1, 4, 34, 24, 600, 9, 'The pile out of a Depot nobody relieved. Thirty-four units, and it hums. There is only one.', {}),
+  L('u_barnacle', 'Barnacle', 'hull', 1, 1, 2, 0, -10, 600, 9, 'She left it on you. +90 hull, knits 5 a second, and it is slightly cold. There is only one.', { k: 2, eff: { hp: 90, regen: 5 } }),
+  L('u_notice', 'Final Notice', 'gun', 2, 1, 4, -7, 34, 700, 9, 'A railgun with the paperwork removed. Two cells, not three. There is only one.', { gun: 'rail' }),
+  L('u_relief', 'Relief', 'drive', 1, 1, 1, -2, 0, 900, 9, 'A brass bell and a very good engine. +30% speed, cools like a wing, one more reel-in. There is only one.', { eff: { speed: 0.3, thrust: 0.4, lives: 1, rad: 1.35, gyro: 1 } }),
 ].map(m => [m.id, m]));
 export const ABIL: Record<string, { name: string; cd: number; heat: number; sfx: string }> = {
   bollard: { name: 'Bollard', cd: 7, heat: 8, sfx: 'bollard' }, polarity: { name: 'Polarity', cd: 7, heat: 10, sfx: 'polarity' }, cryo: { name: 'Cryo Burst', cd: 11, heat: -25, sfx: 'cryo' }, flare: { name: 'Decoy Flare', cd: 10, heat: 0, sfx: 'flare' },

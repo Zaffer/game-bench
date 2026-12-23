@@ -12,7 +12,7 @@ export const lvOf = (id: string) => S.lv[id] ?? 1;
 export const tierOpen = () => (S.mission >= 5 ? 3 : S.mission >= 3 ? 2 : S.mission >= 1 ? 1 : 0);
 /** which job each drawing turns up after. A handful at a time, so each one gets looked at */
 export const UNLOCK: Record<string, number> = {}; ([['g_auto g_scatter r_twin c_wing h_belt t_drum k_burn a_bollard', 1], ['c_sink d_gyro t_winch k_pierce k_frost a_flare a_cryo', 2], ['t_spike t_bellows k_hot k_cold k_bounce a_polar a_mines g_arc d_torch', 3], ['g_flak g_cutter c_cryo h_mender h_second t_fly t_live k_split', 4], ['g_rail r_star t_shroud t_siphon k_tap k_mag a_over', 5], ['g_seeker a_sink a_echo', 6]] as [string, number][]).forEach(([s, n]) => s.split(' ').forEach(k => { UNLOCK[k] = n; }));
-export const unlockOf = (id: string) => UNLOCK[id] ?? 0;
+export const unlockOf = (id: string) => UNLOCK[id] ?? (MODS[id]?.tier === 9 ? 99 : 0);
 export const modsKnown = () => Object.values(MODS).filter(m => unlockOf(m.id) <= S.mission).sort((a, b) => +(isNew(b)) - +(isNew(a)));
 export const isNew = (m: ModDef) => S.mission > 0 && unlockOf(m.id) === S.mission && !(S.inv[m.id]! > 0);
 export const fabCost = (m: ModDef) => ({ scrap: Math.round(m.cost * 0.7 / 5) * 5, cores: m.cores ?? 0, time: Math.round(12 + m.cost * 0.32) });
