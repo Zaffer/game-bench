@@ -15,7 +15,7 @@ import { ui, el, btn, panel, esc, Panel } from './ui/ui';
 import { RECORDERS } from './story/script';
 import { angDiff, hyp } from './core/math';
 import * as menus from './ui/menus';
-export const VER = 4;
+export const VER = 5;
 const APP = 'tenderhook:v1', AB = 'BCDFGHJKLMNPQRSTVWXZ';
 const r2 = (v: number) => Math.round(v * 100) / 100, r3 = (v: number) => Math.round(v * 1000) / 1000;
 interface Tp { id: string; send(m: any, to?: string): void; close(): void }
