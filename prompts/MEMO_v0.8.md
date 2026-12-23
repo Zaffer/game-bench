@@ -27,15 +27,15 @@ Use any well-trusted JavaScript packages you need to make your life easier or im
 for example Three.js, Rapier, trystero etc. consider using GPU acceleration and WebAssembly.
 Use any reliable tooling you need from packages under Bun and Python, I also have Blender and ffmpeg installed.
 
-The demo must have a self-contained story that feels complete within an hour of play, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
+The demo must have a self-contained story that feels complete within an hour or so of play, and the player can get to experience the full range of the game's mechanics and features within that single chapter, then continue playing in the endgame.
 
 Process:
+- Your build time window is 5 hours, and you need to keep improving the game for that full time, even if you achieve your original goal, add to it or create additional goals, you are not done until the clock runs out.
 - Expand this memo to a full plan with more details and elaborate so that you can flesh out and fully capture all the things I want.
 - Do online research on game development, story telling, game design, game mechanics, browser based web game optimisation etc. actually do research and look for inspiration, even make sure you understand the best way to do coding agent one-shot tasks.
 - Really take your time to make sure you are progressing in the correct direction at every decision point, agonise your decisions so that you deliver an exceptional end result.
 - Setup scored goals for the game that you must work towards achieving, think carefully about the score and update it if necessary.
 - Setup an iteration loop to achieve and then exceed your goal so that you keep working continuously for the full allowed timeframe.
-- Your build time window is 12 hours, and you need to keep improving the game for that full time, even if you achieve your original goal, add to it or create additional goals, you are not done until the clock runs out.
 - Setup an impartial blind critical judge that evaluates and scores the game against what a AAA or critically acclaimed indie game studio would produce.
 - Playtest many times thoroughly and comprehensively, also playtest as a human would play it.
 - Every time you get feedback for improvement you must be willing to heavily redo any or all aspects of the game in order to make it exceptional in all areas.
