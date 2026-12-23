@@ -177,7 +177,7 @@ def walls():
                 with m.at(c,y-.05,-.5,rx=PI/2):m.lathe(0,0,0,[(.27,0),(.27,.05),(.2,.07),(.19,.03),(0,.03)],'brass',14);m.cyl(0,0,.03,.18,.012,'e_warm',12,0,emis=170)
         m.tube([(x0,y-.12,.3),(x1,y-.12,.3)],.05,'brassd',6);m.box((x0+x1)/2,y-.02,-1.9,x1-x0,.5,.2,'dark',.05)
     skirt(-24,-8,-13.02);skirt(8,24,-13.02);skirt(-8.2,8.2,-13.55)
-    with m.at(0,-13.66,-1.05):text(m,'SECOND HELPING',.62,.85,.07,'cream',.4,seg=4,emis=70)
+    with m.at(0,-13.66,-1.05):text(m,'SECOND HELPING',.6,.92,.078,'cream',.42,seg=4,emis=70)
     for s in(-1,1):
         n=9
         for i in range(n):

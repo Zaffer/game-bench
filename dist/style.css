@@ -391,3 +391,6 @@ body[data-mode=deep] #hint{top:auto;bottom:calc(var(--u)*4);font-size:calc(var(-
 #vscard{align-items:flex-start;padding-top:36vh}#vscard>i{align-self:flex-start;margin-top:calc(var(--u)*11)}
 #vscard .fi img{display:block;height:calc(var(--u)*15);margin:0 auto calc(var(--u)*.6);filter:drop-shadow(0 0 calc(var(--u)*1.2) var(--c)) drop-shadow(0 .4em .4em #000a)}
 @media (max-aspect-ratio:4/5){#vscard{justify-content:flex-start;align-items:center;padding-top:32vh}#vscard>i{align-self:center;margin:0}#vscard .fi img{height:calc(var(--u)*11)}}
+
+@media (max-height:480px){#result .tugpic{display:none}#result .tally{gap:.18em}#result h1{font-size:calc(var(--u)*7)}}
+@media (max-aspect-ratio:4/5){body:has(#vs) #pausebtn{top:calc(var(--u)*13)}}

@@ -32,6 +32,7 @@ export class SpaceView {
     if (this.reel) { const q = this.reel, b = (this.time * 0.6) % 1; P.quad(3, q.x, q.y, -1, 7, 7, 0, 0.3, 1.5, 1.2, 0.5, 0, 0, 0.03); P.quad(3, q.x, q.y, -1, 7 * (1 - b), 7 * (1 - b), 0, 0.5, 2.2, 1.8, 0.5 * b, 0, 0, 0.05); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; P.quad(0, q.x + Math.cos(a) * 7, q.y + Math.sin(a) * 7, 0, 0.6, 0.6, 0, 1.2, 5, 4, 0.7 + 0.3 * Math.sin(this.time * 3 + i), 1.4); } }
     if (this.ring === w) this.drawRing(w, dt);
     for (const e of w.ents) { if (e.dead && !e.pl) continue; if (!vis(e) && !e.parts) continue; const fl = Math.min(1, e.hit) * 0.55 * clamp(1.5 / (e.r || 1), 0.1, 1); const fr = e.frost ?? 0;
+      if ((e.thrown ?? 0) > 0 && !e.pl) { const v = hyp(e.vx, e.vy); if (v > 9) { const a = Math.atan2(e.vy, e.vx), l = Math.min(4, v * 0.075 + e.r), k = clamp((v - 9) / 24); const foe = e.own !== undefined && !w.byId.get(e.own)?.pl; P.quad(1, e.x - Math.cos(a) * l * 0.85, e.y - Math.sin(a) * l * 0.85, -0.4, l, e.r * 0.7, a, (foe ? 3.6 : 1.7) * k, (foe ? 0.5 : 0.85) * k, (foe ? 0.4 : 0.32) * k, 0.8, 0.9); st.fluid.add({ x: e.x, y: e.y, r: e.r * 1.2, vx: e.vx * 0.9, vy: e.vy * 0.9 }); } }
       switch (e.k) {
         case 'ship': this.ship(w, e, dt, me.has(e.id)); break;
         case 'rock': B.add(e.m, e.x, e.y, 0, e.a, e.scale, { flash: fl * 0.3, frost: fr, fade: 1.32 }, e.data?.ra ?? e.seed * 6, e.data?.rb ?? e.seed * 9); break;

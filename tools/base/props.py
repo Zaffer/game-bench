@@ -12,10 +12,10 @@ FONT={'T':[[(0,1),(1,1)],[(.5,1),(.5,0)]],'U':[[(0,1),(0,.25),(.25,0),(.75,0),(1
 'K':[[(0,0),(0,1)],[(1,1),(0,.4)],[(.3,.6),(1,0)]],' ':[],'F':[[(0,0),(0,1),(1,1)],[(0,.5),(.8,.5)]],'Y':[[(0,1),(.5,.5),(1,1)],[(.5,.5),(.5,0)]]}
 def text(m,s,w,h,r,mat,sp=.35,flat=1.,seg=5,**k):
     """strokes in the local XZ plane, centred on x, facing -Y"""
-    W=len(s)*w+(len(s)-1)*w*sp;x=-W/2
+    A=lambda ch:w*{'I':.16,' ':.55,'L':.85,'E':.88,'F':.85,'P':.92,'M':1.15}.get(ch,1.);W=sum(map(A,s))+(len(s)-1)*w*sp;x=-W/2
     for ch in s:
-        for st in FONT[ch]: m.tube([(x+a*w,0,b*h) for a,b in st],r,mat,seg,flat=flat,up=(0,1,0),jit=0,**k)
-        x+=w*(1+sp)
+        for st in FONT[ch]: m.tube([(x+a*A(ch),0,b*h) for a,b in st],r,mat,seg,flat=flat,up=(0,1,0),jit=0,**k)
+        x+=A(ch)+w*sp
 def leaf(m,a,l,w,lift,droop,mat,x=0,y=0,z=0,n=2):
     ca,sa=cos(a),sin(a)
     def f(u,v):
