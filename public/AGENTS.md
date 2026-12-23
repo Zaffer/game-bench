@@ -1,0 +1,78 @@
+# Tenderhook, for agents
+
+A top-down space shooter with a home ship to walk around between jobs. You tow flight recorders out of a war graveyard. The main story is eight jobs. You can play it entirely from the page's JavaScript console.
+
+**Goal:** finish the main story. When it is done, `agent.observe().story.complete` is `true`, `document.documentElement.dataset.story` is `"complete"`, and the console prints `TENDERHOOK: the main story is complete.` Everything after that is optional.
+
+## How it works
+
+`window.agent` reads what is on the screen and moves the same controls a person has. **Time only passes while a call is running**, so take as long as you like to think. Every call is async and returns the new observation.
+
+```js
+await agent.observe()              // what is on the screen now
+await agent.click('First day')     // press a button: start of its text, or its number in panel.buttons
+await agent.press('ok')            // 'ok' 'back' 'up' 'down' 'left' 'right' 'pause' 'alt'
+await agent.talk()                 // read a conversation until it ends or you must choose
+await agent.goto('chart')          // aboard: walk to a place and use it. IDs are in observe().places
+await agent.wait(3)                // let 3 seconds pass
+await agent.act({ ... })           // fly. See below
+```
+
+The game saves by itself. Reload and choose `Continue` at any time. `agent.release()` gives the clock back to a person.
+
+## Flying: `agent.act({...})`
+
+| Field | Meaning |
+|---|---|
+| `move` | `[x, y]` direction (y is up), `'marker'` (go to the objective), `'away'` (from the nearest enemy), `{orbit: id, r: 12}` (circle something), `{to: id}` or `{to: [dx, dy], r: 5}` |
+| `aim` | `'nearest'` enemy, an `id`, or `[dx, dy]`. Guns lead moving targets for you |
+| `fire` | hold the trigger |
+| `hook` | hold the grapple: fires, grabs, then reels in. **Letting go throws what you hold** where you aim. It stays held only if you pass `hook: true` in every call |
+| `kick` | a short dash. Shots pass through you |
+| `vent` | dump your heat as a shockwave that stuns and clears bullets |
+| `q`, `e` | ship abilities, if fitted |
+| `for` | seconds, up to 10. Default 0.5 |
+| `until` | stop early on any of `'hit'`, `'hot'`, `'hooked'`, `'objective'`, `'panel'` |
+
+Positions in `observe()` are relative to you, in metres. `markers` are the objective. `enemies`, `things`, `rocks` and `dangerCircles` are what is on the screen.
+
+### How to survive
+
+- **Keep moving.** `{move: {orbit: id, r: 12}, aim: id, fire: true, for: 2, until: ['hot']}` is a good default. It circles and shoots, and stops when you run hot.
+- **Heat:** firing heats the ship. At 100% the guns seize. Vent at 80% or more (`me.whiteVentReady`) for the big one.
+- **Danger circles** land in `in` seconds. Be somewhere else, or `kick`.
+- **Tearing:** enemies and wrecks with `parts` can be pulled apart. Hook one and keep holding for about three seconds.
+- **Towing:** hook the thing, keep `hook: true`, and `move: 'marker'`. The marker becomes the place to bring it.
+- **Talking them round** (later jobs): stun an enemy with a vent, kick or thrown rock, then hook it and hold for two seconds.
+- If the ship is destroyed you are reeled in and can go again. Each failure makes that job slightly easier. Settings has a `Difficulty` button; `Gentle` is allowed and nobody will say anything.
+
+### Example: a fight
+
+```js
+let o = await agent.observe();
+while (o.mode === 'space' && !o.panel) {
+  const foe = o.enemies[0];
+  if (o.me.whiteVentReady && foe && foe.dist < 9) o = await agent.act({ vent: true, for: 0.2 });
+  else if (foe && foe.dist < 32) o = await agent.act({ move: { orbit: foe.id, r: 12 }, aim: foe.id, fire: !o.me.overheated, for: 1.5, until: ['hot', 'panel'] });
+  else o = await agent.act({ move: 'marker', aim: 'nearest', fire: true, for: 1.5, until: ['hot', 'panel', 'objective'] });
+}
+```
+
+Read `o.objective` and `o.hint` between calls. They say what to do, and `hook` jobs will not finish by shooting.
+
+## Aboard the Second Helping
+
+`observe().places` lists everywhere you can go, with a mark such as `[!]` where somebody has something to say. A sensible round between jobs:
+
+1. `goto` each person with a `!`, then `talk()`. Pick answers with `click`.
+2. `goto('bench')` to fit parts to the ship. The `Ask Tam` button does a decent job of it for you.
+3. `goto('fabricator')` and `goto('bar')` to turn scrap into parts. A bigger hull is at `goto('press')`.
+4. `goto('chart')`, choose the next job, and launch.
+
+You are only ever as strong as the ship you built. If a job keeps going wrong, spend some scrap.
+
+## Playing with others
+
+`Fly with friends` on the title or pause menu makes a four-letter code. Open the page with `?join=CODE` to join one directly.
+
+Please do not edit the save or reach into the page's internals. The game is the interesting part.

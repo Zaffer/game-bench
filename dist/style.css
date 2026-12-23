@@ -202,6 +202,7 @@ canvas.fill{width:100%;height:100%;display:block}
 .cat{font:600 calc(var(--u)*1.55)/1 BS;padding:.45em .7em;background:#1d1211;border-bottom:calc(var(--u)*.35) solid #6b5344}
 .cat.sel{background:var(--paper);color:var(--ink)}
 .btn.used{opacity:.5}
+body[data-mode=deep] #toast{top:calc(var(--u)*17)}
 #deepui{left:50%;top:calc(var(--u)*2.4);transform:translateX(-50%);text-align:center;text-shadow:0 0 .4em #000}
 #deepui b{display:block;font:800 calc(var(--u)*7)/.9 BS}
 #deepui span{font-size:calc(var(--u)*1.8);color:#d9e6e8}
@@ -223,3 +224,20 @@ body[data-mode=deep] #obj,body[data-mode=base] #obj,body[data-mode=base] #purse,
 .lets .btn{min-width:0;padding:.55em 0;text-align:center;justify-content:center;font-size:1.15em}
 .crewl{display:flex;flex-direction:column;gap:.35em}.crewl>div{display:flex;gap:.8em;align-items:baseline}.crewl small{opacity:.65}
 .under{visibility:hidden}.under *{visibility:hidden}
+.arrow span{white-space:nowrap}
+#tb-kick{left:auto;right:calc(29vmin + var(--sr));bottom:22vmin}#tb-vent{right:calc(26vmin + var(--sr));bottom:42vmin}#tb-q{right:calc(6vmin + var(--sr));bottom:54vmin}#tb-e{right:calc(22vmin + var(--sr));bottom:62vmin}
+body[data-dev=touch] #hint{bottom:16%;max-width:46vw;left:44%}body[data-dev=touch] #radio{width:39vw}
+body[data-dev=touch] #radio .x{font-size:calc(var(--u)*1.85)}
+/* a phone held upright */
+@media (max-aspect-ratio:4/5){
+#title .l{right:0;width:auto;padding-right:1em}#title h1{font-size:15.5vw;hyphens:none;-webkit-hyphens:none}
+.panel>header{flex-wrap:wrap;gap:.4em 1em}.panel>header p{flex:1 1 100%;order:3}
+.panel>main{flex-direction:column;overflow-y:auto;touch-action:pan-y;gap:calc(var(--u)*1.6)}
+.panel>main>*{width:100%!important;flex:none;max-width:none}.panel>main>.list{max-height:42vh}.panel.side{width:100vw}
+.panel[data-id=bench]>main .stats{order:3}.panel[data-id=bench]>main .parts{order:2}.panel[data-id=bench] .parts .list{max-height:26vh}
+#talk{flex-direction:column;height:auto;align-items:stretch;padding-top:0}#talk img{height:38vh;align-self:flex-start;margin:0 0 -1em}#talk .bx{width:100%;background:#0d0708e6;padding:1em;min-height:9em}
+#radio,body[data-dev=touch] #radio{width:80vw;bottom:auto;top:calc(var(--u)*15)}
+#toast{white-space:normal;width:80vw;top:calc(var(--u)*34)}#boss{top:calc(var(--u)*9);width:70vw}
+body[data-dev=touch] #hint{bottom:3%;left:50%;max-width:92vw;width:92vw}#abil{bottom:calc(var(--u)*13)}
+#obj{max-width:62vw}
+}

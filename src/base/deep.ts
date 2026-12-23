@@ -31,7 +31,7 @@ export class Deep {
     while (this.genR > y) { this.genR -= 3.1; for (const s of [-1, 1]) { const w = this.wall(this.genR, s); this.rocks.push({ x: w + s * 3.6, y: this.genR + this.r.r(-1, 1), s: this.r.r(3.2, 4.8), m: this.r.i(1, 8), a: this.r.r(0, 6), b: this.r.r(0, 6) }); } } }
   frame(dt: number) {
     const st = this.g.st; if (ui.top) { this.draw(0); inp.endFrame(); return; } this.t += dt; const p = st.project(this.x, this.y); const last = { ...this.li }; const i = inp.read(0, p.x, p.y, last as any, 20); this.li = i; let mx = i.mx; if (inp.dev === 'kbm' && !mx && performance.now() - inp.mouse.moved < 5000) mx = clamp((inp.mouse.x - p.x) / (innerWidth * 0.06), -1, 1); if (inp.dev === 'touch' && !mx && i.aiming) mx = i.ax * clamp(i.aimD / 8); const b = i.kick || i.fire || i.use || i.hook; const press = b && !this.prevB; this.prevB = b; inp.endFrame(); this.flare = Math.max(0, this.flare - dt * 1.4); this.yankCd -= dt; this.yank -= dt; this.stun -= dt;
-    if (this.st === 'drop' || this.st === 'rise') this.swim(dt, mx, press); else if (this.st === 'land') this.land(dt, mx); this.draw(dt);
+    if (this.st === 'drop' || this.st === 'rise') this.swim(dt, mx, press); else if (this.st === 'land') this.land(dt, mx); if (!this.g.quick) this.draw(dt);
   }
   li: any = { ax: 1, ay: 0 };
   swim(dt: number, mx: number, press: boolean) {
