@@ -49,6 +49,7 @@ export class CombatHUD {
   private elBossShieldWrap!: HTMLElement;
   private elBossShield!: HTMLElement;
   private elFps!: HTMLElement;
+  private elStyle!: HTMLElement;
   private elScrap!: HTMLElement;
   private elWaveBanner!: HTMLElement;
   private elCommsWrap!: HTMLElement;
@@ -126,6 +127,7 @@ export class CombatHUD {
         </div>
 
         <div class="hud-top-right">
+          <span class="hud-fps" id="h-style" style="display:none;color:#ffd166;border-color:rgba(255,209,102,0.5);">×2</span>
           <span class="hud-fps" id="h-fps" style="display:none;">60 FPS</span>
           <span class="hud-scrap" id="h-scrap">⚙ 0</span>
           <button class="hud-pause-btn" id="hud-pause-btn" data-testid="btn-pause" aria-label="Pause">⏸</button>
@@ -189,6 +191,7 @@ export class CombatHUD {
     this.elBossShieldWrap = document.getElementById('h-boss-sh-wrap')!;
     this.elBossShield = document.getElementById('h-boss-sh')!;
     this.elFps = document.getElementById('h-fps')!;
+    this.elStyle = document.getElementById('h-style')!;
     this.elScrap = document.getElementById('h-scrap')!;
     this.elWaveBanner = document.getElementById('h-wave-banner')!;
     this.elCommsWrap = document.getElementById('h-comms-wrap')!;
@@ -277,16 +280,18 @@ export class CombatHUD {
 
     this.elFps.style.display = showFps ? 'inline-block' : 'none';
     if (showFps) this.elFps.textContent = `${this.fpsDisplay} FPS`;
+    this.elStyle.style.display = sim.styleMult > 1 ? 'inline-block' : 'none';
+    if (sim.styleMult > 1) this.elStyle.textContent = `CHAIN ×${sim.styleMult}`;
     this.elScrap.textContent = `⚙ ${sim.scrapCollected}`;
 
-    if (sim.waveBannerTimer > 0) {
+    if (sim.waveBannerTimer > 0 && sim.duelCountdown <= 0) {
       this.elWaveBanner.style.display = 'block';
       this.elWaveBanner.textContent = sim.waveLabel;
     } else {
       this.elWaveBanner.style.display = 'none';
     }
 
-    if (this.commsTimer > 0 && !sim.paused) {
+    if (this.commsTimer > 0 && !sim.paused && sim.duelCountdown <= 0) {
       this.elCommsWrap.style.display = 'flex';
       if (this.commsDirty) {
         this.commsDirty = false;
@@ -327,7 +332,7 @@ export class CombatHUD {
 
     this.elAbSecLbl.textContent = SHORT_WEAPON_NAME[p1.stats.secondaryWeapon] ?? 'TACTICAL';
     this.elAbSec.className = `ab-chip ${p1.secondaryCd <= 0 && p1.capacitor >= 22 ? 'ready' : 'cooling'}`;
-    this.elAbSecBar.style.width = `${Math.max(0, Math.min(100, (1 - p1.secondaryCd / 2.1) * 100))}%`;
+    this.elAbSecBar.style.width = `${Math.max(0, Math.min(100, (1 - p1.secondaryCd / Math.max(0.5, p1.secondaryCdMax)) * 100))}%`;
 
     this.elAbVent.className = `ab-chip ${p1.sweetSpotActive || p1.overheated ? 'highlight' : ''}`;
     this.elAbTether.style.display = sim.tetherActive ? 'flex' : 'none';
@@ -353,8 +358,8 @@ export class CombatHUD {
     this.touchMounted = true;
 
     this.touchRoot.innerHTML = `
-      <div class="touch-stick touch-left" id="touch-left"><div class="touch-knob" id="knob-left"></div></div>
-      <div class="touch-stick touch-right" id="touch-right"><div class="touch-knob" id="knob-right"></div></div>
+      <div class="touch-stick touch-left" id="touch-left"><span class="touch-stick-lbl">MOVE</span><div class="touch-knob" id="knob-left"></div></div>
+      <div class="touch-stick touch-right" id="touch-right"><span class="touch-stick-lbl">AIM</span><div class="touch-knob" id="knob-right"></div></div>
       <div class="touch-action-cluster">
         <button class="touch-btn" id="tbtn-boost">BOOST</button>
         <button class="touch-btn" id="tbtn-parry">PARRY</button>

@@ -36,6 +36,7 @@ export interface CombatShip {
   capacitor: number;
   primaryCd: number;
   secondaryCd: number;
+  secondaryCdMax: number;
   boostTimer: number;
   boostCd: number;
   parryTimer: number;
@@ -240,7 +241,19 @@ export class CombatSimulation {
   public combos = 0;
   public grazes = 0;
   public damageTaken = 0;
+  public styleScore = 0;
+  public styleMult = 1;
+  private styleDecayTimer = 0;
   public tetherActive = false;
+  private gravHazardTimer = 7.5;
+  private gravWarnTimer = 0;
+  private gravWarnX = 0;
+  private gravWarnY = 0;
+  private lastDeflectCalloutAt = 0;
+
+  // Reusable zero-GC frame render buffers
+  private beamsBuf: Array<{ ax: number; ay: number; bx: number; by: number; width: number; color: number; opacity?: number }> = [];
+  private lightsBuf: RenderLightRequest[] = [];
 
   // Reactive reticle & hitmarker feedback
   private aimWorldX = 0;
@@ -307,10 +320,11 @@ export class CombatSimulation {
         this.solarFlareY = sync.solarFlare.y;
       }
 
-      // Sync authoritative player HP/shield/alive states
+      // Sync authoritative player HP/shield/alive states using exact Trystero peerId!
       if (Array.isArray(sync.players)) {
         for (const sp of sync.players) {
-          const target = this.players.find((p) => p.id === sp.id || (sp.id === 'client' && p.id === 'p1'));
+          const isSelf = sp.peerId === this.net.selfPeerId;
+          const target = isSelf ? this.players[0] : this.players.find((p) => p.id === sp.peerId);
           if (target) {
             target.hull = sp.hull;
             target.shield = sp.shield;
@@ -367,7 +381,7 @@ export class CombatSimulation {
         orbitBossId: sp.orbitBossId,
       }));
 
-      // Sync authoritative host projectiles (enemy bullets, mortars, rival shots)
+      // Sync authoritative host projectiles (with real damage!)
       if (Array.isArray(sync.projectiles)) {
         this.projectiles = sync.projectiles.map((sp) => ({
           id: sp.id,
@@ -379,7 +393,7 @@ export class CombatSimulation {
           vy: sp.vy,
           angle: sp.angle,
           radius: 0.48 * sp.scale,
-          damage: 14,
+          damage: sp.damage ?? 14,
           element: sp.element,
           life: sp.life,
           maxLife: sp.maxLife,
@@ -398,7 +412,7 @@ export class CombatSimulation {
 
       // Sync gravity wells & pickups
       if (Array.isArray(sync.gravWells)) {
-        this.gravWells = sync.gravWells.map((gw) => ({ ...gw, ownerTeam: 'ally' }));
+        this.gravWells = sync.gravWells.map((gw) => ({ ...gw }));
       }
       if (Array.isArray(sync.pickups)) {
         this.pickups = sync.pickups.map((pk) => ({
@@ -413,12 +427,17 @@ export class CombatSimulation {
         }));
       }
 
-      // Mirror authoritative host match completion!
+      // Mirror authoritative host match completion relative to THIS player (zero inverted PvP win/loss!)
       if (!this.missionEnded && sync.matchState && sync.matchState !== 'playing') {
         this.missionEnded = true;
         this.clearOverlay();
         this.audio.setThrusterLevel(0);
-        const won = sync.matchState === 'victory';
+        this.audio.setLaserBeamActive(false);
+        const won = this.isPvp
+          ? sync.winnerPeerId
+            ? sync.winnerPeerId === this.net.selfPeerId
+            : sync.winnerTeam === this.players[0]?.team
+          : sync.matchState === 'victory';
         this.audio.setMood(won ? 'victory' : 'hangar', 0.6);
         const summary = this.buildSummary(won, sync.matchWinner);
         if (won) this.callbacks.onMissionComplete(summary);
@@ -430,25 +449,32 @@ export class CombatSimulation {
       if (!this.active) return;
       const peerShip = this.players.find((p) => p.id === peerId);
       if (ev.type === 'firePrimary' && peerShip && peerShip.alive) {
+        const p = ev.payload as { x?: number; y?: number; angle?: number } | undefined;
+        if (p?.angle !== undefined) peerShip.angle = p.angle;
+        if (p?.x !== undefined && p?.y !== undefined) {
+          peerShip.x = p.x;
+          peerShip.y = p.y;
+        }
         this.firePrimaryWeapon(peerShip, false);
       } else if (ev.type === 'fireSecondary' && peerShip && peerShip.alive) {
+        const p = ev.payload as { x?: number; y?: number; angle?: number } | undefined;
+        if (p?.angle !== undefined) peerShip.angle = p.angle;
         this.fireSecondaryWeapon(peerShip, false);
       } else if (ev.type === 'parry' && peerShip && peerShip.alive) {
         this.executeParryPulse(peerShip, false);
       } else if (ev.type === 'hitEnemy' && this.net.isHost) {
         const payload = ev.payload as { enemyId: number; dmg: number; element: DamageElement; angle: number };
         const target = this.enemies.find((e) => e.id === payload?.enemyId);
-        // Clamp damage on authoritative host to prevent spoofed values
         if (target) {
-          const clampedDmg = Math.max(1, Math.min(220, Number(payload.dmg) || 0));
+          const maxLegal = Math.max(480, (peerShip?.stats.damageMult ?? 1) * 340);
+          const clampedDmg = Math.max(1, Math.min(maxLegal, Number(payload.dmg) || 0));
           this.damageEnemy(target, clampedDmg, payload.element, peerShip, payload.angle);
         }
       } else if (ev.type === 'hitPlayer') {
         const payload = ev.payload as { targetId: string; dmg: number; sourceX?: number; sourceY?: number };
-        const dmg = Math.max(1, Math.min(140, Number(payload?.dmg) || 0));
-        // Route strictly to the targeted player (local p1 when targeted by peer, or exact id match)
+        const dmg = Math.max(1, Math.min(260, Number(payload?.dmg) || 0));
         const target =
-          payload?.targetId === 'self' || payload?.targetId === this.net.selfId
+          payload?.targetId === 'self' || payload?.targetId === this.net.selfPeerId
             ? this.players[0]
             : this.players.find((p) => p.id === payload?.targetId);
         if (target) {
@@ -548,8 +574,13 @@ export class CombatSimulation {
     this.combos = 0;
     this.grazes = 0;
     this.damageTaken = 0;
+    this.styleScore = 0;
+    this.styleMult = 1;
+    this.styleDecayTimer = 0;
     this.solarFlareTimer = 9;
     this.solarFlareActive = 0;
+    this.gravHazardTimer = 6.5;
+    this.gravWarnTimer = 0;
     this.hitmarkerTimer = 0;
     this.reticleRecoil = 0;
 
@@ -592,13 +623,13 @@ export class CombatSimulation {
           wpn_plasma_repeater: 1,
           wpn_rotary_gatling: 1,
           wpn_arc_flak: 1,
-          wpn_rust_autocannon: 1,
+          wpn_rust_cannon: 1,
           sec_singularity: tier >= 2 ? 1 : 0,
           sec_emp_torpedo: 1,
           sec_tether_harpoon: 1,
           thruster_phase: tier === 3 ? 1 : 0,
           thruster_vector: 1,
-          thruster_scrap: 1,
+          thruster_tug: 1,
           shield_aegis: tier >= 2 ? 1 : 0,
           shield_scrap: 1,
           rad_cryo: tier >= 2 ? 1 : 0,
@@ -658,12 +689,12 @@ export class CombatSimulation {
         wpn_rail_lance: botTier === 3 ? 1 : 0,
         wpn_plasma_repeater: botTier >= 2 ? 1 : 0,
         wpn_rotary_gatling: 1,
-        wpn_rust_autocannon: 1,
+        wpn_rust_cannon: 1,
         sec_singularity: botTier >= 2 ? 1 : 0,
         sec_emp_torpedo: 1,
         thruster_phase: botTier === 3 ? 1 : 0,
         thruster_vector: botTier >= 2 ? 1 : 0,
-        thruster_scrap: 1,
+        thruster_tug: 1,
         shield_aegis: botTier >= 2 ? 1 : 0,
         shield_scrap: 1,
         rad_cryo: botTier >= 2 ? 1 : 0,
@@ -740,6 +771,7 @@ export class CombatSimulation {
       capacitor: stats.maxCapacitor,
       primaryCd: 0,
       secondaryCd: 0,
+      secondaryCdMax: 1.5,
       boostTimer: 0,
       boostCd: 0,
       parryTimer: 0,
@@ -788,6 +820,7 @@ export class CombatSimulation {
     }
 
     let hasBoss = false;
+    let bossKind: 'hearth' | 'archon' = 'hearth';
     const weaverIds: number[] = [];
     const scaleMult = this.mission.isEndgame ? 1 + idx * 0.16 : 1.0;
     const p0 = this.players[0];
@@ -803,6 +836,7 @@ export class CombatSimulation {
         if (grp.type === 'weaver') weaverIds.push(enemy.id);
         if (isBoss) {
           hasBoss = true;
+          if (grp.type === 'boss_archon') bossKind = 'archon';
           this.spawnBossHardpoints(enemy);
         }
       }
@@ -833,7 +867,10 @@ export class CombatSimulation {
     }
 
     this.audio.setMood(hasBoss ? 'boss' : 'combat', hasBoss ? 0.9 : 0.45 + Math.min(0.45, idx * 0.14), this.mission.skyTheme as BiomeTheme);
-    if (hasBoss) this.audio.setBossPhase(1);
+    if (hasBoss) {
+      this.audio.setBossTheme(bossKind);
+      this.audio.setBossPhase(1);
+    }
   }
 
   private spawnBossHardpoints(boss: EnemyEntity): void {
@@ -865,8 +902,8 @@ export class CombatSimulation {
       weaver: { hp: 88, sh: 35, spd: 9.2, r: 1.5, cd: 2.1 },
       mend_drone: { hp: 58, sh: 45, spd: 11.2, r: 1.3, cd: 1.2 },
       mortar: { hp: 105, sh: 25, spd: 4.8, r: 1.85, cd: 2.6 },
-      boss_hearth: { hp: 1480, sh: 380, spd: 5.5, r: 5.2, cd: 1.15 },
-      boss_archon: { hp: 2650, sh: 720, spd: 6.8, r: 6.2, cd: 0.9 },
+      boss_hearth: { hp: 1950, sh: 520, spd: 5.5, r: 5.2, cd: 1.1 },
+      boss_archon: { hp: 4200, sh: 1150, spd: 6.8, r: 6.2, cd: 0.88 },
     };
     const cfg = base[type];
     const coopScale = this.players.filter((p) => p.team === 'ally').length > 1 ? 1.3 : 1.0;
@@ -901,11 +938,16 @@ export class CombatSimulation {
   }
 
   public addCallout(x: number, y: number, text: string, color: string, scale = 1): void {
+    // Deduplicate rapid repeated utility callouts so screen text never clusters
+    if (text === 'GRAZE +CAP' && this.callouts.some((c) => c.text === 'GRAZE +CAP' && c.life > 0.35)) {
+      return;
+    }
     let oy = y;
     for (const c of this.callouts) {
-      if (Math.hypot(c.x - x, c.y - oy) < 2.2) oy -= 2.1;
+      if (Math.hypot(c.x - x, c.y - oy) < 2.6) oy -= 2.4;
     }
     this.callouts.push({ x, y: oy, text, color, life: 1.05, maxLife: 1.05, scale });
+    if (this.callouts.length > 10) this.callouts.shift();
   }
 
   private buildSummary(victory: boolean, pvpWinnerLabel?: string): CombatSummary {
@@ -954,18 +996,26 @@ export class CombatSimulation {
     };
   }
 
-  private buildNetWorldSync(matchState: 'playing' | 'victory' | 'gameover', matchWinner?: string): NetWorldSync {
+  private buildNetWorldSync(
+    matchState: 'playing' | 'victory' | 'gameover',
+    matchWinner?: string,
+    winnerTeam?: 'ally' | 'rival',
+    winnerPeerId?: string
+  ): NetWorldSync {
     return {
       t: this.elapsedSec,
+      hostPeerId: this.net.selfPeerId,
       missionId: this.mission.id,
       mode: this.isPvp ? 'pvp' : 'coop',
       waveIndex: this.waveIndex,
       waveLabel: this.waveLabel,
       matchState,
+      winnerTeam,
+      winnerPeerId,
       matchWinner,
       solarFlare: { active: this.solarFlareActive, x: this.solarFlareX, y: this.solarFlareY },
       players: this.players.map((p) => ({
-        id: p.id,
+        peerId: p.id === 'p1' ? this.net.selfPeerId : p.id,
         hull: Math.round(p.hull),
         shield: Math.round(p.shield),
         alive: p.alive,
@@ -998,7 +1048,7 @@ export class CombatSimulation {
         label: py.label,
         orbitBossId: py.orbitBossId,
       })),
-      projectiles: this.projectiles.slice(0, 96).map((pr) => ({
+      projectiles: this.projectiles.slice(0, 160).map((pr) => ({
         id: pr.id,
         team: pr.team,
         x: Math.round(pr.x * 10) / 10,
@@ -1006,6 +1056,7 @@ export class CombatSimulation {
         vx: Math.round(pr.vx * 10) / 10,
         vy: Math.round(pr.vy * 10) / 10,
         angle: Math.round(pr.angle * 100) / 100,
+        damage: Math.round(pr.damage),
         color: pr.color,
         scale: pr.scale,
         element: pr.element,
@@ -1022,8 +1073,9 @@ export class CombatSimulation {
         y: Math.round(gw.y * 10) / 10,
         radius: gw.radius,
         life: Math.round(gw.life * 100) / 100,
+        ownerTeam: gw.ownerTeam,
       })),
-      pickups: this.pickups.slice(0, 40).map((pk) => ({
+      pickups: this.pickups.slice(0, 48).map((pk) => ({
         id: pk.id,
         x: Math.round(pk.x * 10) / 10,
         y: Math.round(pk.y * 10) / 10,
@@ -1071,6 +1123,13 @@ export class CombatSimulation {
     if (this.waveBannerTimer > 0) this.waveBannerTimer = Math.max(0, this.waveBannerTimer - dt);
     this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
     this.reticleRecoil = Math.max(0, this.reticleRecoil - dt * 5.2);
+    if (this.styleDecayTimer > 0) {
+      this.styleDecayTimer -= dt;
+      if (this.styleDecayTimer <= 0) {
+        this.styleMult = Math.max(1, this.styleMult - 1);
+        if (this.styleMult > 1) this.styleDecayTimer = 3.5;
+      }
+    }
 
     for (let i = this.damageArcs.length - 1; i >= 0; i--) {
       this.damageArcs[i].life -= dt;
@@ -1110,13 +1169,15 @@ export class CombatSimulation {
       }
     }
 
-    // Thruster audio modulation for P1
+    // Thruster & Solaris continuous beam audio modulation for P1
     const p1 = this.players[0];
     if (p1 && p1.alive) {
       const spdRatio = Math.hypot(p1.vx, p1.vy) / Math.max(1, p1.stats.maxSpeed);
       this.audio.setThrusterLevel(p1.boostTimer > 0 ? 1.4 : spdRatio);
+      this.audio.setLaserBeamActive(p1.stats.primaryWeapon === 'solaris_beam' && p1.firingPrimaryNow && !p1.overheated);
     } else {
       this.audio.setThrusterLevel(0);
+      this.audio.setLaserBeamActive(false);
     }
 
     // Diegetic Hull Damage Smoke/Sparks & Low-Hull Heartbeat below 45% HP!
@@ -1242,18 +1303,20 @@ export class CombatSimulation {
     const heatPct = ship.heat / ship.stats.maxHeat;
     ship.sweetSpotActive = !ship.overheated && heatPct >= 0.68 && heatPct <= 0.96;
 
-    // Edge-triggered Active Vent (with 135ms input buffer)
+    // Edge-triggered Active Vent (with 135ms input buffer for humans; bot isolated!)
     if (inp.vent && ship.ventCd <= 0 && ship.heat > ship.stats.maxHeat * 0.28) {
-      this.input.consumeEdgeBuffer(slotIdx, 'vent');
+      if (ship.isHuman) this.input.consumeEdgeBuffer(slotIdx, 'vent');
       const perfect = ship.sweetSpotActive || ship.overheated;
       ship.heat = 0;
       ship.overheated = false;
       ship.ventCd = 2.0;
-      this.audio.playVent(perfect);
+      if (ship.isHuman) this.audio.playVent(perfect);
       this.renderer.spawnBurst(ship.x, ship.y, perfect ? 0x57f2ff : 0xffb36b, perfect ? 28 : 14, 7, 22, 1.15, 0.45);
       if (perfect) {
-        this.renderer.triggerShockwave(ship.x, ship.y, 0.032, 0x57f2ff);
-        this.addCallout(ship.x, ship.y - 2.4, 'CRYO VENT!', '#57f2ff', 1.15);
+        if (ship.isHuman) {
+          this.renderer.triggerShockwave(ship.x, ship.y, 0.032, 0x57f2ff);
+          this.addCallout(ship.x, ship.y - 2.4, 'CRYO VENT!', '#57f2ff', 1.15);
+        }
         for (let i = this.projectiles.length - 1; i >= 0; i--) {
           const pr = this.projectiles[i];
           if (pr.team !== ship.team && Math.hypot(pr.x - ship.x, pr.y - ship.y) < 11.5) {
@@ -1339,7 +1402,7 @@ export class CombatSimulation {
 
     // Edge-triggered Phase-Boost Dash
     if (inp.boost && ship.boostCd <= 0 && ship.capacitor >= 18) {
-      this.input.consumeEdgeBuffer(slotIdx, 'boost');
+      if (ship.isHuman) this.input.consumeEdgeBuffer(slotIdx, 'boost');
       ship.capacitor -= 18;
       ship.boostCd = 0.72;
       ship.boostTimer = 0.24;
@@ -1349,15 +1412,17 @@ export class CombatSimulation {
       const norm = Math.hypot(dirX, dirY) || 1;
       ship.vx = (dirX / norm) * ship.stats.maxSpeed * 1.9;
       ship.vy = (dirY / norm) * ship.stats.maxSpeed * 1.9;
-      this.audio.playBoost();
-      this.input.triggerRumble(ship.gamepadIndex, 0.25, 0.4, 90);
+      if (ship.isHuman) {
+        this.audio.playBoost();
+        this.input.triggerRumble(ship.gamepadIndex, 0.25, 0.4, 90);
+      }
       this.renderer.spawnShockRing(ship.x, ship.y, ship.accentHex, 5.2, 0.28);
       this.renderer.spawnBurst(ship.x, ship.y, ship.accentHex, 22, 5, 18, 0.95, 0.38);
     }
 
     // Edge-triggered Parry-Reflect Pulse
     if (inp.parry && ship.parryCd <= 0 && ship.capacitor >= 14) {
-      this.input.consumeEdgeBuffer(slotIdx, 'parry');
+      if (ship.isHuman) this.input.consumeEdgeBuffer(slotIdx, 'parry');
       ship.capacitor -= 14;
       ship.parryCd = ship.stats.hasParryOverclock ? 0.8 : 1.15;
       ship.parryTimer = 0.22;
@@ -1496,18 +1561,24 @@ export class CombatSimulation {
     }
 
     if (reflected > 0) {
-      this.parries += reflected;
+      if (ship.isHuman) this.parries += reflected;
+      if (ship.id === 'p1') this.bumpStyle(reflected * 2);
       ship.capacitor = Math.min(ship.stats.maxCapacitor, ship.capacitor + reflected * 16);
       ship.shield = Math.min(ship.stats.maxShield, ship.shield + reflected * 10);
-      this.hitstopTimer = 0.055;
-      this.audio.playParry();
-      this.renderer.triggerShake(1.3, this.settings.screenShake);
-      this.renderer.triggerShockwave(ship.x, ship.y, 0.048, 0x52ffd8);
-      this.renderer.spawnBurst(ship.x, ship.y, 0x52ffd8, 32, 8, 26, 1.3, 0.5);
-      this.input.triggerRumble(ship.gamepadIndex, 0.7, 0.9, 140);
-      this.addCallout(ship.x, ship.y - 2.6, reflected > 1 ? `MULTI-PARRY x${reflected}!` : 'PARRY REFLECT!', '#52ffd8', 1.3);
+      if (ship.isHuman) {
+        this.hitstopTimer = 0.055;
+        this.audio.playParry();
+        this.renderer.triggerShake(1.3, this.settings.screenShake);
+        this.renderer.triggerShockwave(ship.x, ship.y, 0.048, 0x52ffd8);
+        this.input.triggerRumble(ship.gamepadIndex, 0.7, 0.9, 140);
+        this.addCallout(ship.x, ship.y - 2.6, reflected > 1 ? `MULTI-PARRY x${reflected}!` : 'PARRY REFLECT!', '#52ffd8', 1.3);
+      } else {
+        this.renderer.spawnShockRing(ship.x, ship.y, 0xff4d6d, 8.5, 0.32);
+        this.addCallout(ship.x, ship.y - 2.4, 'RIVAL PARRY!', '#ff4d6d', 1.0);
+      }
+      this.renderer.spawnBurst(ship.x, ship.y, 0x52ffd8, 28, 8, 26, 1.2, 0.48);
     } else {
-      this.audio.playUiClick(520);
+      if (ship.isHuman) this.audio.playUiClick(520);
       this.renderer.spawnShockRing(ship.x, ship.y, 0x3be8ff, radius * 0.85, 0.25);
     }
   }
@@ -1531,9 +1602,17 @@ export class CombatSimulation {
     return best;
   }
 
+  private bumpStyle(points: number): void {
+    this.styleScore += points;
+    this.styleMult = Math.min(8, 1 + Math.floor(this.styleScore / 4));
+    this.styleDecayTimer = 5.5;
+  }
+
   private firePrimaryWeapon(ship: CombatShip, broadcast: boolean): void {
     ship.firingPrimaryNow = true;
-    if (broadcast && this.net.isConnected) this.net.broadcastEvent('firePrimary');
+    if (broadcast && this.net.isConnected) {
+      this.net.broadcastEvent('firePrimary', { x: ship.x, y: ship.y, angle: ship.angle });
+    }
 
     const kind = ship.stats.primaryWeapon;
     const sweetMult = ship.sweetSpotActive ? 1.35 : 1.0;
@@ -1622,19 +1701,20 @@ export class CombatSimulation {
       }
       this.renderer.triggerShake(0.45, this.settings.screenShake);
     } else if (kind === 'solaris_beam') {
-      ship.primaryCd = 0.085 / fr;
-      heatGain = 4.5;
+      // Balanced sustained tri-vector Solaris orbital laser (~205 base DPS, razor-sharp crisp golden beam!)
+      ship.primaryCd = 0.095 / fr;
+      heatGain = 4.8;
       for (const [spread, col, w, elem, mult] of [
-        [0, 0xfff0a8, 1.45, 'thermal', 1.0],
-        [0.055, 0x3be8ff, 0.65, 'arc', 0.45],
-        [-0.055, 0xff8c38, 0.65, 'thermal', 0.45],
+        [0, 0xffe494, 0.78, 'thermal', 1.0],
+        [0.045, 0x3be8ff, 0.34, 'arc', 0.38],
+        [-0.045, 0xff8c38, 0.34, 'thermal', 0.38],
       ] as const) {
         const ang = ship.angle + spread;
-        const len = this.raycastObstacles(muzzleX, muzzleY, ang, 54);
+        const len = this.raycastObstacles(muzzleX, muzzleY, ang, 52);
         const bx = muzzleX + Math.cos(ang) * len;
         const by = muzzleY + Math.sin(ang) * len;
         this.flashBeams.push({ ax: muzzleX, ay: muzzleY, bx, by, width: w, color: col, life: 0.11, maxLife: 0.11 });
-        this.applyHitscanBeam(ship, muzzleX, muzzleY, bx, by, 1.4, 24 * dmgBase * mult, elem);
+        this.applyHitscanBeam(ship, muzzleX, muzzleY, bx, by, 1.15, 11.5 * dmgBase * mult, elem);
       }
     }
 
@@ -1701,7 +1781,9 @@ export class CombatSimulation {
 
   private fireSecondaryWeapon(ship: CombatShip, broadcast: boolean): void {
     ship.firingSecondaryNow = true;
-    if (broadcast && this.net.isConnected) this.net.broadcastEvent('fireSecondary');
+    if (broadcast && this.net.isConnected) {
+      this.net.broadcastEvent('fireSecondary', { x: ship.x, y: ship.y, angle: ship.angle });
+    }
 
     const kind = ship.stats.secondaryWeapon;
     const dmg = ship.stats.damageMult;
@@ -1709,6 +1791,7 @@ export class CombatSimulation {
 
     if (kind === 'tether_harpoon') {
       ship.secondaryCd = 1.45;
+      ship.secondaryCdMax = 1.45;
       const mx = ship.x + Math.cos(ship.angle) * 2.0;
       const my = ship.y + Math.sin(ship.angle) * 2.0;
       let hitTarget: EnemyEntity | null = null;
@@ -1749,6 +1832,7 @@ export class CombatSimulation {
       }
     } else if (kind === 'emp_torpedo') {
       ship.secondaryCd = 1.4;
+      ship.secondaryCdMax = 1.4;
       this.projectiles.push({
         id: this.nextId++,
         ownerId: ship.id,
@@ -1773,6 +1857,7 @@ export class CombatSimulation {
       });
     } else if (kind === 'singularity_mortar') {
       ship.secondaryCd = 2.1;
+      ship.secondaryCdMax = 2.1;
       this.projectiles.push({
         id: this.nextId++,
         ownerId: ship.id,
@@ -1798,6 +1883,7 @@ export class CombatSimulation {
       });
     } else {
       ship.secondaryCd = 1.5;
+      ship.secondaryCdMax = 1.5;
       for (let i = 0; i < 6; i++) {
         const sp = (i / 5 - 0.5) * 1.1;
         const ang = ship.angle + sp;
@@ -1956,33 +2042,54 @@ export class CombatSimulation {
   }
 
   private updateHazards(dt: number): void {
-    if (this.mission.hazardType !== 'solar_flares') return;
-    if (this.solarFlareActive > 0) {
-      this.solarFlareActive -= dt;
-      if (this.solarFlareActive <= 0.15) {
-        this.renderer.spawnBurst(this.solarFlareX, this.solarFlareY, 0xff6a24, 34, 6, 24, 1.4, 0.6);
-        this.audio.playExplosion(0.8, this.computePan(this.solarFlareX), this.computeDistAtten(this.solarFlareX, this.solarFlareY));
-        for (const p of this.players) {
-          if (p.alive && Math.hypot(p.x - this.solarFlareX, p.y - this.solarFlareY) < 9.5) {
-            this.damagePlayer(p, 18, this.solarFlareX, this.solarFlareY);
+    if (this.mission.hazardType === 'solar_flares') {
+      if (this.solarFlareActive > 0) {
+        this.solarFlareActive -= dt;
+        if (this.solarFlareActive <= 0.15) {
+          this.renderer.spawnBurst(this.solarFlareX, this.solarFlareY, 0xff6a24, 34, 6, 24, 1.4, 0.6);
+          this.audio.playExplosion(0.8, this.computePan(this.solarFlareX), this.computeDistAtten(this.solarFlareX, this.solarFlareY));
+          for (const p of this.players) {
+            if (p.alive && Math.hypot(p.x - this.solarFlareX, p.y - this.solarFlareY) < 9.5) {
+              this.damagePlayer(p, 18, this.solarFlareX, this.solarFlareY);
+            }
           }
-        }
-        for (const e of this.enemies) {
-          if (Math.hypot(e.x - this.solarFlareX, e.y - this.solarFlareY) < 9.5) {
-            this.damageEnemy(e, 45, 'thermal', this.players[0], 0);
+          for (const e of this.enemies) {
+            if (Math.hypot(e.x - this.solarFlareX, e.y - this.solarFlareY) < 9.5) {
+              this.damageEnemy(e, 45, 'thermal', this.players[0], Math.atan2(e.y - this.solarFlareY, e.x - this.solarFlareX));
+            }
           }
+          this.solarFlareActive = 0;
         }
-        this.solarFlareActive = 0;
+        return;
       }
-      return;
-    }
 
-    this.solarFlareTimer -= dt;
-    if (this.solarFlareTimer <= 0 && this.players[0]) {
-      this.solarFlareTimer = 7.5;
-      this.solarFlareActive = 2.0;
-      this.solarFlareX = this.players[0].x + (Math.random() - 0.5) * 14;
-      this.solarFlareY = this.players[0].y + (Math.random() - 0.5) * 14;
+      this.solarFlareTimer -= dt;
+      if (this.solarFlareTimer <= 0 && this.players[0]) {
+        this.solarFlareTimer = 7.5;
+        this.solarFlareActive = 2.0;
+        this.solarFlareX = this.players[0].x + (Math.random() - 0.5) * 14;
+        this.solarFlareY = this.players[0].y + (Math.random() - 0.5) * 14;
+      }
+    } else if (this.mission.hazardType === 'gravity_wells') {
+      // Live environmental Singularity Pockets in Mission 5 & Abyssal Rift!
+      if (this.gravWarnTimer > 0) {
+        this.gravWarnTimer -= dt;
+        if (this.gravWarnTimer <= 0) {
+          this.gravWells.push({ x: this.gravWarnX, y: this.gravWarnY, radius: 14.5, life: 4.8, ownerTeam: 'enemy' });
+          this.renderer.triggerShockwave(this.gravWarnX, this.gravWarnY, 0.036, 0x9b6bff);
+          this.renderer.spawnBurst(this.gravWarnX, this.gravWarnY, 0x9b6bff, 22, 4, 15, 1.0, 0.5);
+        }
+        return;
+      }
+      this.gravHazardTimer -= dt;
+      if (this.gravHazardTimer <= 0 && this.players[0]) {
+        this.gravHazardTimer = 8.5;
+        this.gravWarnTimer = 1.4;
+        const a = Math.random() * Math.PI * 2;
+        const d = 10 + Math.random() * 14;
+        this.gravWarnX = Math.max(-this.arenaRadius + 10, Math.min(this.arenaRadius - 10, this.players[0].x + Math.cos(a) * d));
+        this.gravWarnY = Math.max(-this.arenaRadius + 10, Math.min(this.arenaRadius - 10, this.players[0].y + Math.sin(a) * d));
+      }
     }
   }
 
@@ -1994,6 +2101,31 @@ export class CombatSimulation {
         this.gravWells.splice(i, 1);
         continue;
       }
+      if (gw.ownerTeam === 'enemy') {
+        // Environmental Singularity gently pulls ships & curves nearby projectiles!
+        for (const p of this.players) {
+          if (!p.alive) continue;
+          const dx = gw.x - p.x;
+          const dy = gw.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < gw.radius && d > 1.2) {
+            const pull = (1 - d / gw.radius) * 19;
+            p.vx += (dx / d) * pull * dt;
+            p.vy += (dy / d) * pull * dt;
+          }
+        }
+        for (const pr of this.projectiles) {
+          const dx = gw.x - pr.x;
+          const dy = gw.y - pr.y;
+          const d = Math.hypot(dx, dy);
+          if (d < gw.radius && d > 1.0) {
+            const pull = (1 - d / gw.radius) * 32;
+            pr.vx += (dx / d) * pull * dt;
+            pr.vy += (dy / d) * pull * dt;
+            pr.angle = Math.atan2(pr.vy, pr.vx);
+          }
+        }
+      }
       for (const e of this.enemies) {
         const dx = gw.x - e.x;
         const dy = gw.y - e.y;
@@ -2003,7 +2135,7 @@ export class CombatSimulation {
           e.vx += (dx / d) * pull * dt;
           e.vy += (dy / d) * pull * dt;
           e.linkedTimer = 3.0;
-          if (e.primed === 'thermal') {
+          if (gw.ownerTeam === 'ally' && e.primed === 'thermal') {
             this.triggerComboDetonation(e, 'implosion', this.players[0]);
           }
         }
@@ -2083,8 +2215,15 @@ export class CombatSimulation {
           e.vy += ((dy / dist) * push + (dx / dist) * e.strafeDir * 0.7) * e.speed * 2.2 * dt;
           e.angle = angToP;
           if (e.fireCd <= 0 && dist < 48) {
-            e.telegraphTimer = 1.15;
-            e.telegraphAngle = angToP;
+            // Check asteroid Line-Of-Sight before telegraphing so Stalkers strafe around rocks instead of shooting cover!
+            const clearDist = this.raycastObstacles(e.x, e.y, angToP, dist);
+            if (clearDist >= dist - 1.5) {
+              e.telegraphTimer = 1.15;
+              e.telegraphAngle = angToP;
+            } else {
+              e.vx += (-dy / dist) * e.strafeDir * e.speed * 2.5 * dt;
+              e.vy += (dx / dist) * e.strafeDir * e.speed * 2.5 * dt;
+            }
           }
         }
       } else if (e.type === 'weaver') {
@@ -2175,6 +2314,11 @@ export class CombatSimulation {
           this.audio.playBossPhaseSting();
           this.renderer.triggerShockwave(e.x, e.y, 0.055, 0xff6229);
           this.addCallout(e.x, e.y - 5, `HEARTH-09 PHASE ${newPhase}!`, '#ff6229', 1.45);
+          // Spawn escort wing on boss phase transition!
+          for (let s = 0; s < 2; s++) {
+            const pt = this.findClearSpawnPoint(e.x, e.y, 2, 10, 15);
+            this.enemies.push(this.createEnemy(newPhase === 3 ? 'weaver' : 'skiff', pt.x, pt.y, 1));
+          }
           this.callbacks.onComms('sera', newPhase === 2 ? 'Hearth-09 vented its furnace locks—smash its orbiting Radiator Pods to weaken its armor!' : 'Core exposed! Pour everything into Hearth-09!');
         }
         e.vx += (dx / dist) * (dist > 20 ? 1 : -0.3) * e.speed * 1.4 * dt;
@@ -2215,6 +2359,11 @@ export class CombatSimulation {
           this.audio.playBossPhaseSting();
           this.renderer.triggerShockwave(e.x, e.y, 0.068, 0xffd166);
           this.addCallout(e.x, e.y - 6, `ARCHON-IX // PHASE ${newPhase}`, '#ffd166', 1.55);
+          // Reinforce Sovereign with Royal Guard escorts!
+          for (let s = 0; s < 2; s++) {
+            const pt = this.findClearSpawnPoint(e.x, e.y, 2, 11, 16);
+            this.enemies.push(this.createEnemy(newPhase === 3 ? 'stalker' : 'skiff', pt.x, pt.y, 1));
+          }
           if (newPhase === 2) {
             this.callbacks.onComms('lyra', 'Solar Convergence beams active! Shatter its orbiting Shield Petals to expose its core!');
           } else {
@@ -2507,9 +2656,11 @@ export class CombatSimulation {
               }
               if (pr.blastRadius) {
                 this.renderer.spawnBurst(pr.x, pr.y, pr.color, 20, 6, 18, 1.1, 0.4);
-                for (const oe of [...this.enemies]) {
+                for (let oi = this.enemies.length - 1; oi >= 0; oi--) {
+                  const oe = this.enemies[oi];
                   if (Math.hypot(oe.x - pr.x, oe.y - pr.y) < pr.blastRadius + oe.radius) {
-                    this.damageEnemy(oe, pr.damage, pr.element, owner, pr.angle);
+                    const blastAng = Math.atan2(oe.y - pr.y, oe.x - pr.x);
+                    this.damageEnemy(oe, pr.damage, pr.element, owner, blastAng);
                   }
                 }
                 consumed = true;
@@ -2558,14 +2709,13 @@ export class CombatSimulation {
             break;
           } else if (!pr.grazed && !pr.isMortar && d < 3.9 + pr.radius) {
             pr.grazed = true;
-            this.grazes++;
+            if (p.id === 'p1') this.grazes++;
             p.capacitor = Math.min(p.stats.maxCapacitor, p.capacitor + 8);
             p.heat = Math.max(0, p.heat - 6);
             if (p.isHuman) {
               this.audio.playGraze();
-              const now = performance.now();
-              if (now - this.lastGrazeCalloutAt > 420) {
-                this.lastGrazeCalloutAt = now;
+              if (this.elapsedSec - this.lastGrazeCalloutAt > 0.75) {
+                this.lastGrazeCalloutAt = this.elapsedSec;
                 this.addCallout(p.x, p.y - 2.0, 'GRAZE +CAP', '#52ffd8', 0.85);
               }
             }
@@ -2595,8 +2745,15 @@ export class CombatSimulation {
   ): void {
     if (e.hp <= 0) return;
 
-    if (this.net.isConnected && !this.net.isHost && attacker?.id === 'p1') {
-      this.net.broadcastEvent('hitEnemy', { enemyId: e.id, dmg: rawDmg, element, angle: hitAngle });
+    // If online client, forward hit claim to host and play local feedback only (NO ghost client kills/pickups!)
+    if (this.net.isConnected && !this.net.isHost) {
+      if (attacker?.id === 'p1') {
+        this.net.broadcastEvent('hitEnemy', { enemyId: e.id, dmg: rawDmg, element, angle: hitAngle });
+        this.audio.playHit(e.shield > 0, false, this.computePan(e.x), this.computeDistAtten(e.x, e.y));
+        this.triggerHitmarker(e.shield > 0 ? 'shield' : 'normal');
+        this.renderer.spawnBurst(e.x, e.y, e.shield > 0 ? 0x39b8ff : 0xff7b38, 5, 4, 14, 0.7, 0.24);
+      }
+      return;
     }
 
     let dmg = rawDmg;
@@ -2613,7 +2770,14 @@ export class CombatSimulation {
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) < 1.15) {
         if (element === 'arc') dmg *= 1.85;
-        else dmg *= 0.28;
+        else {
+          dmg *= 0.28;
+          this.renderer.spawnBurst(e.x + Math.cos(e.angle) * 2.1, e.y + Math.sin(e.angle) * 2.1, 0x39b8ff, 8, 5, 16, 0.7, 0.24);
+          if (attacker?.id === 'p1' && this.elapsedSec - this.lastDeflectCalloutAt > 1.4) {
+            this.lastDeflectCalloutAt = this.elapsedSec;
+            this.addCallout(e.x, e.y - 2.6, 'FRONT SHIELD — FLANK / EMP!', '#39b8ff', 0.92);
+          }
+        }
       } else {
         dmg *= 1.85;
         isCrit = true;
@@ -2677,6 +2841,7 @@ export class CombatSimulation {
     center.primed = 'none';
     center.primeTimer = 0;
     this.combos++;
+    this.bumpStyle(3);
     const bonus = (kind === 'shatter' ? 82 : 96) * (attacker?.stats.damageMult ?? 1) * (attacker?.stats.comboDmgMult ?? 1);
     const radius = kind === 'shatter' ? 12.5 : 14.5;
     const col = kind === 'shatter' ? 0x3be8ff : 0xff6229;
@@ -2721,6 +2886,7 @@ export class CombatSimulation {
     if (idx === -1) return;
     this.enemies.splice(idx, 1);
     this.kills++;
+    this.bumpStyle(e.type.startsWith('boss_') ? 10 : 1);
 
     const isBoss = e.type.startsWith('boss_');
     this.audio.playExplosion(isBoss ? 1.8 : e.type === 'phalanx' ? 1.15 : 0.82, this.computePan(e.x), this.computeDistAtten(e.x, e.y));
@@ -2879,7 +3045,7 @@ export class CombatSimulation {
 
       if (pulledBy && minD < 2.2) {
         this.audio.playPickup();
-        if (pk.kind === 'scrap') this.scrapCollected += pk.value;
+        if (pk.kind === 'scrap') this.scrapCollected += Math.round(pk.value * (1 + (this.styleMult - 1) * 0.1));
         else if (pk.kind === 'starglass') {
           this.starGlassCollected += 1;
           this.addCallout(pk.x, pk.y - 1.5, '+1 STAR-GLASS', '#3be8ff', 1.05);
@@ -2901,12 +3067,19 @@ export class CombatSimulation {
       if (!alliesAlive || !rivalsAlive) {
         this.missionEnded = true;
         const won = alliesAlive;
-        const winner = this.players.find((p) => p.alive)?.label ?? (won ? 'CINDER-1' : 'RIVAL');
+        const winnerShip = this.players.find((p) => p.alive);
+        const winner = winnerShip?.label ?? (won ? 'CINDER-1' : 'RIVAL');
+        const winnerTeam: 'ally' | 'rival' = won ? 'ally' : 'rival';
+        const winnerPeerId = winnerShip ? (winnerShip.id === 'p1' ? this.net.selfPeerId : winnerShip.id) : undefined;
         if (this.net.isConnected && this.net.isHost) {
-          this.net.broadcastWorldSync(this.buildNetWorldSync(won ? 'victory' : 'gameover', winner), true);
+          this.net.broadcastWorldSync(
+            this.buildNetWorldSync(won ? 'victory' : 'gameover', winner, winnerTeam, winnerPeerId),
+            true
+          );
         }
         this.clearOverlay();
         this.audio.setThrusterLevel(0);
+        this.audio.setLaserBeamActive(false);
         this.audio.setMood(won ? 'victory' : 'hangar', 0.6);
         this.callbacks.onMissionComplete(this.buildSummary(won, winner));
       }
@@ -2988,7 +3161,8 @@ export class CombatSimulation {
     this.renderer.syncPickups(this.pickups.map((p) => ({ id: p.id, x: p.x, y: p.y, kind: p.kind })));
     this.renderer.syncProjectiles(this.projectiles);
 
-    const beams: Array<{ ax: number; ay: number; bx: number; by: number; width: number; color: number; opacity?: number }> = [];
+    this.beamsBuf.length = 0;
+    const beams = this.beamsBuf;
 
     for (const fb of this.flashBeams) {
       beams.push({
@@ -3085,7 +3259,8 @@ export class CombatSimulation {
     }
     this.renderer.setBeams(beams);
 
-    const lights: RenderLightRequest[] = [];
+    this.lightsBuf.length = 0;
+    const lights = this.lightsBuf;
     for (const p of this.players) {
       if (!p.alive) continue;
       lights.push({ x: p.x, y: 2.2, z: p.y, color: p.accentHex, intensity: 14, distance: 20 });
@@ -3115,7 +3290,7 @@ export class CombatSimulation {
       const p1 = this.players[0];
       fx = p1.x + Math.cos(p1.angle) * 4.2;
       fz = p1.y + Math.sin(p1.angle) * 4.2;
-      camHeight = window.innerWidth < 760 ? 54 : 46;
+      camHeight = window.innerWidth < 760 ? 68 : 46;
     }
 
     if (!this.isPvp && !this.enemies.some((e) => e.type.startsWith('boss_'))) {
@@ -3344,6 +3519,27 @@ export class CombatSimulation {
       ctx.restore();
     }
 
+    // Environmental Gravity Well warning ring
+    if (this.gravWarnTimer > 0) {
+      const c = this.renderer.worldToScreen(this.gravWarnX, this.gravWarnY);
+      const edge = this.renderer.worldToScreen(this.gravWarnX + 14.5, this.gravWarnY);
+      const rad = Math.max(28, Math.abs(edge.x - c.x));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(155, 107, 255, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(155, 107, 255, 0.12)';
+      ctx.fill();
+      ctx.fillStyle = '#c8a6ff';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('SINGULARITY WELL', c.x, c.y + 4);
+      ctx.restore();
+    }
+
     for (const gw of this.gravWells) {
       const c = this.renderer.worldToScreen(gw.x, gw.y);
       const edge = this.renderer.worldToScreen(gw.x + gw.radius, gw.y);
@@ -3405,6 +3601,52 @@ export class CombatSimulation {
       ctx.fillText(c.text, sc.x + 1.5, sc.y + 1.5);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, sc.x, sc.y);
+      ctx.restore();
+    }
+
+    // Translucent Tactical Mini-Radar (desktop upper-right below Scrap pill!)
+    if (w >= 960 && this.players[0] && this.duelCountdown <= 0) {
+      const rRad = 44;
+      const rCx = w - 66;
+      const rCy = 108;
+      const scale = rRad / this.arenaRadius;
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 14, 26, 0.62)';
+      ctx.strokeStyle = 'rgba(59, 232, 255, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(rCx, rCy, rRad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(59, 232, 255, 0.14)';
+      ctx.beginPath();
+      ctx.arc(rCx, rCy, rRad * 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(140, 165, 200, 0.35)';
+      for (const o of this.obstacles) {
+        ctx.beginPath();
+        ctx.arc(rCx + o.x * scale, rCy + o.y * scale, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const py of this.pylons) {
+        ctx.fillStyle = '#3be8ff';
+        ctx.fillRect(rCx + py.x * scale - 2, rCy + py.y * scale - 2, 4, 4);
+      }
+      for (const e of this.enemies) {
+        ctx.fillStyle = e.type.startsWith('boss_') ? '#ffd166' : '#ff3b5c';
+        const s = e.type.startsWith('boss_') ? 4.2 : 2.2;
+        ctx.beginPath();
+        ctx.arc(rCx + e.x * scale, rCy + e.y * scale, s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const p of this.players) {
+        if (!p.alive) continue;
+        ctx.fillStyle = p.team === 'rival' ? '#ff2c55' : '#52ffd8';
+        ctx.beginPath();
+        ctx.arc(rCx + p.x * scale, rCy + p.y * scale, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 

@@ -23,7 +23,7 @@ function cinderwakeSwPrecache(): Plugin {
 
       const extraUrls = [...collect('assets'), ...collect('portraits')];
       let swSrc = fs.readFileSync(swPath, 'utf-8');
-      const marker = '/*__BUILD_PRECACHE__*/';
+      const marker = '  /*__BUILD_PRECACHE__*/';
       if (swSrc.includes(marker)) {
         const injected = extraUrls.map((u) => `  '${u}',`).join('\n');
         swSrc = swSrc.replace(marker, injected);

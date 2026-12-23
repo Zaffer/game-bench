@@ -323,7 +323,7 @@ export function getProceduralTextures(): ProceduralTextureSet {
   cached = {
     hullRust: drawPanelTexture('#58514c', '#665d56', '#c46028', '#e29e38', true),
     hullInterceptor: drawPanelTexture('#34465e', '#405673', '#2cb8e8', '#ff9642', false),
-    hullSovereign: drawPanelTexture('#d4ddf0', '#e3eaf7', '#ffab38', '#3be8ff', false),
+    hullSovereign: drawPanelTexture('#8b9ab5', '#9aa9c4', '#e89d34', '#2ecbe8', false),
     hullBump: drawBumpTexture(),
     hullRoughness: drawRoughnessTexture(),
     enemyHull: drawPanelTexture('#242230', '#2e2b3d', '#d9264a', '#ff6b35', false),

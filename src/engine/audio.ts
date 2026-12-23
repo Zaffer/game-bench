@@ -17,14 +17,18 @@ export class AudioEngine {
   private compressor: DynamicsCompressorNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
-  // Subtle thruster ambience
+  // Subtle thruster ambience, sustained laser hum, and hangar bay bed
   private thrusterGain: GainNode | null = null;
   private thrusterFilter: BiquadFilterNode | null = null;
   private thrusterOsc: OscillatorNode | null = null;
+  private laserGain: GainNode | null = null;
+  private laserOsc: OscillatorNode | null = null;
+  private hangarBedGain: GainNode | null = null;
 
   private mood: MusicMood = 'silent';
   private biome: BiomeTheme = 'ice_ring';
   private bossPhase: 1 | 2 | 3 = 1;
+  private bossTheme: 'hearth' | 'archon' | 'pvp' = 'hearth';
   private step = 0;
   private nextNoteTime = 0;
   private schedulerTimer: number | null = null;
@@ -34,6 +38,8 @@ export class AudioEngine {
   private lastHitSfx = 0;
   private lastLowHullPulse = 0;
   private lastVoiceBlip = 0;
+  private activeTransientVoices = 0;
+  private readonly maxTransientVoices = 16;
 
   constructor(settings: GameSettings) {
     this.settings = settings;
@@ -121,6 +127,31 @@ export class AudioEngine {
       this.thrusterGain.connect(this.sfxGain);
       this.thrusterOsc.start(now);
 
+      // Continuous gated Solaris Beam laser resonance
+      this.laserOsc = this.ctx.createOscillator();
+      this.laserOsc.type = 'sawtooth';
+      this.laserOsc.frequency.setValueAtTime(164, now);
+      const laserFilt = this.ctx.createBiquadFilter();
+      laserFilt.type = 'bandpass';
+      laserFilt.frequency.setValueAtTime(640, now);
+      laserFilt.Q.setValueAtTime(2.4, now);
+      this.laserGain = this.ctx.createGain();
+      this.laserGain.gain.setValueAtTime(0.0001, now);
+      this.laserOsc.connect(laserFilt);
+      laserFilt.connect(this.laserGain);
+      this.laserGain.connect(this.sfxGain);
+      this.laserOsc.start(now);
+
+      // Subtle warm Bay 04 Hangar reactor hum bed
+      const bedOsc = this.ctx.createOscillator();
+      bedOsc.type = 'sine';
+      bedOsc.frequency.setValueAtTime(55, now);
+      this.hangarBedGain = this.ctx.createGain();
+      this.hangarBedGain.gain.setValueAtTime(0.0001, now);
+      bedOsc.connect(this.hangarBedGain);
+      this.hangarBedGain.connect(this.musicGain);
+      bedOsc.start(now);
+
       this.applySettings(this.settings);
       this.startLookaheadScheduler();
     }
@@ -158,7 +189,8 @@ export class AudioEngine {
     this.settings = settings;
     if (!this.ctx || !this.masterGain || !this.sfxGain || !this.musicGain) return;
     const now = this.ctx.currentTime;
-    this.masterGain.gain.setTargetAtTime(settings.masterVolume, now, 0.03);
+    const mutedMult = settings.muted ? 0 : 1;
+    this.masterGain.gain.setTargetAtTime(settings.masterVolume * mutedMult, now, 0.03);
     this.sfxGain.gain.setTargetAtTime(settings.sfxVolume, now, 0.03);
     this.musicGain.gain.setTargetAtTime(settings.musicVolume * 0.46, now, 0.05);
   }
@@ -170,7 +202,31 @@ export class AudioEngine {
     if (mood !== 'boss') this.bossPhase = 1;
     if (mood !== 'combat' && mood !== 'boss') {
       this.setThrusterLevel(0);
+      this.setLaserBeamActive(false);
     }
+    if (this.ctx && this.hangarBedGain) {
+      this.hangarBedGain.gain.setTargetAtTime(mood === 'hangar' ? 0.045 : 0.0001, this.ctx.currentTime, 0.25);
+    }
+  }
+
+  public setBossTheme(theme: 'hearth' | 'archon' | 'pvp'): void {
+    this.bossTheme = theme;
+  }
+
+  public setLaserBeamActive(active: boolean): void {
+    if (!this.ctx || !this.laserGain || !this.laserOsc) return;
+    const now = this.ctx.currentTime;
+    this.laserGain.gain.setTargetAtTime(active ? 0.14 : 0.0001, now, 0.04);
+    if (active) this.laserOsc.frequency.setTargetAtTime(164 + Math.sin(now * 14) * 12, now, 0.05);
+  }
+
+  private claimVoice(durSec: number): boolean {
+    if (this.activeTransientVoices >= this.maxTransientVoices) return false;
+    this.activeTransientVoices++;
+    window.setTimeout(() => {
+      this.activeTransientVoices = Math.max(0, this.activeTransientVoices - 1);
+    }, Math.max(40, Math.round(durSec * 1000)));
+    return true;
   }
 
   public setBossPhase(phase: 1 | 2 | 3): void {
@@ -363,14 +419,17 @@ export class AudioEngine {
       this.playNoiseAt(s % 2 === 1 ? 0.032 : 0.018, 0.032, 7600, 'highpass', t, this.musicGain);
     }
 
-    // Expressive diatonic combat / boss lead
+    // Expressive diatonic combat / boss lead (distinct signature motifs for Hearth-09 vs Archon-IX!)
     if ((this.intensity > 0.52 || isBoss) && (s % 4 === 2 || (isBoss && bp >= 2 && s % 4 === 3) || (isBoss && bp === 3 && s % 2 === 0))) {
-      const leadMotif = isBoss ? [0, 2, 4, 6, 4, 5, 3, 2] : [0, 4, 2, 5, 3, 4, 6, 4];
+      const leadMotif = isBoss
+        ? this.bossTheme === 'archon'
+          ? [0, 4, 5, 6, 7, 6, 4, 2] // Soaring D Harmonic Minor royal anthem
+          : [0, 1, 0, 3, 1, 0, 4, 1] // Heavy industrial Phrygian furnace riff
+        : [0, 4, 2, 5, 3, 4, 6, 4];
       const lDeg = leadMotif[(s + (isBoss ? bp : 0)) % leadMotif.length];
       const leadFreq = this.getScaleNote(lDeg, 2);
       this.playSynthAt(leadFreq, isBoss && bp === 3 ? 'sawtooth' : 'triangle', 0.052, 0.16, 2900, t);
       if (isBoss && bp >= 2) {
-        // Power fifth harmony layer in Phase 2/3!
         this.playSynthAt(this.getScaleNote(lDeg + 4, 2), 'triangle', 0.028, 0.15, 2400, t);
       }
     }
@@ -449,9 +508,11 @@ export class AudioEngine {
 
   public playWeapon(kind: WeaponKind, sweetSpot = false, pan = 0, shipId = 'p1', distAtten = 1): void {
     if (!this.ctx || !this.sfxGain) return;
+    if (kind === 'solaris_beam') return; // Handled by continuous gated laser resonance!
     const now = performance.now();
     const last = this.lastShotByShip.get(shipId) ?? 0;
     if (now - last < 32) return;
+    if (!this.claimVoice(0.18)) return;
     this.lastShotByShip.set(shipId, now);
 
     const att = Math.max(0.18, Math.min(1, distAtten));
@@ -475,17 +536,17 @@ export class AudioEngine {
       return;
     }
 
-    if (kind === 'plasma_repeater' || kind === 'solaris_beam') {
+    if (kind === 'plasma_repeater') {
       const osc = this.ctx.createOscillator();
-      osc.type = kind === 'solaris_beam' ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime((kind === 'solaris_beam' ? 920 : 620) * jitter * pitchBoost, t);
-      osc.frequency.exponentialRampToValueAtTime(kind === 'solaris_beam' ? 240 : 140, t + 0.14);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(620 * jitter * pitchBoost, t);
+      osc.frequency.exponentialRampToValueAtTime(140, t + 0.14);
       const f = this.ctx.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.setValueAtTime(3400, t);
       f.frequency.exponentialRampToValueAtTime(380, t + 0.14);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime((kind === 'solaris_beam' ? 0.23 : 0.22) * att, t);
+      g.gain.setValueAtTime(0.22 * att, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
       osc.connect(f);
       f.connect(g);
@@ -546,6 +607,7 @@ export class AudioEngine {
     if (!this.ctx || !this.sfxGain) return;
     const now = performance.now();
     if (now - this.lastHitSfx < 26) return;
+    if (!this.claimVoice(0.09)) return;
     this.lastHitSfx = now;
 
     const att = Math.max(0.25, Math.min(1, distAtten));

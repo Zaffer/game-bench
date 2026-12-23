@@ -14,7 +14,11 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_URLS).catch((err) => {
+        console.warn('[Cinderwake SW] Precache warning:', err);
+      })
+    )
   );
   self.skipWaiting();
 });
@@ -50,7 +54,11 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.open(CACHE_NAME).then((c) => c.match(req)))
+        .catch(() =>
+          caches
+            .open(CACHE_NAME)
+            .then((c) => c.match(req, { ignoreSearch: true }).then((m) => m || c.match('./index.html')))
+        )
     );
     return;
   }

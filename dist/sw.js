@@ -9,9 +9,9 @@ const PRECACHE_URLS = [
   './AGENTS.md',
   './icon-192.png',
   './icon-512.png',
-    './assets/index-BqwGftEU.js',
-  './assets/index-DwcvvAPv.css',
-  './assets/net-Cz-ye81H.js',
+  './assets/index-BiBTe6is.js',
+  './assets/index-DAMNQCvn.css',
+  './assets/net-JJHPZ_AZ.js',
   './assets/three-BeLeNxYZ.js',
   './portraits/archon.webp',
   './portraits/lyra.webp',
@@ -23,7 +23,11 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_URLS).catch((err) => {
+        console.warn('[Cinderwake SW] Precache warning:', err);
+      })
+    )
   );
   self.skipWaiting();
 });
@@ -59,7 +63,11 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.open(CACHE_NAME).then((c) => c.match(req)))
+        .catch(() =>
+          caches
+            .open(CACHE_NAME)
+            .then((c) => c.match(req, { ignoreSearch: true }).then((m) => m || c.match('./index.html')))
+        )
     );
     return;
   }

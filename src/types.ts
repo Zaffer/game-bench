@@ -49,7 +49,7 @@ export interface GridModuleDef {
   icon: string;
   description: string;
   synergyText: string;
-  powerDelta: number; // + generates power, - consumes power
+  powerDelta: number;
   mass: number;
   hullBonus: number;
   shieldBonus: number;
@@ -80,7 +80,7 @@ export interface ComputedShipStats {
   gridSize: number;
   powerGenerated: number;
   powerConsumed: number;
-  powerRatio: number; // 0..1.35 (overpowered gives efficiency bonus!)
+  powerRatio: number;
   totalMass: number;
   maxHull: number;
   maxShield: number;
@@ -101,7 +101,7 @@ export interface ComputedShipStats {
   secondaryElement: DamageElement;
   synergyLinks: Array<{ ax: number; ay: number; bx: number; by: number; label: string; color: string }>;
   synergyCount: number;
-  powerRating: number; // Overall ship rating (100 = pathetic tug -> 1200+ = godship)
+  powerRating: number;
   warnings: string[];
   hasPippinMod: boolean;
   hasParryOverclock: boolean;
@@ -112,7 +112,7 @@ export interface ComputedShipStats {
 export interface FoundryJob {
   id: string;
   recipeId: string;
-  startedAt: number; // Real wall-clock ms (Date.now())
+  startedAt: number;
   durationMs: number;
   completed: boolean;
   claimed: boolean;
@@ -143,6 +143,7 @@ export interface SaveData {
   p2BuildPreset: 'balanced' | 'brawler' | 'combo' | 'sniper';
   pvpBotDifficulty: 'fair' | 'veteran' | 'apex';
   storyFlags: Record<string, string | boolean>;
+  seenCrewChoices: string[];
   foundryJobs: FoundryJob[];
   crewRapport: {
     sera: number;
@@ -166,7 +167,8 @@ export interface GameSettings {
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
-  screenShake: number; // 0..1
+  muted: boolean;
+  screenShake: number;
   aimAssist: boolean;
   autoFireTouch: boolean;
   rumble: boolean;

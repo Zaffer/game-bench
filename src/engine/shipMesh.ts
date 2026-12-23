@@ -180,8 +180,8 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
     bumpMap: tex.hullBump,
     bumpScale: 0.08,
     roughnessMap: tex.hullRoughness,
-    metalness: tier === 1 ? 0.58 : tier === 2 ? 0.74 : 0.84,
-    roughness: tier === 1 ? 0.65 : tier === 2 ? 0.36 : 0.24,
+    metalness: tier === 1 ? 0.56 : tier === 2 ? 0.68 : 0.72,
+    roughness: tier === 1 ? 0.66 : tier === 2 ? 0.42 : 0.42,
   });
 
   const darkFrameMat = new THREE.MeshStandardMaterial({
@@ -264,13 +264,30 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
     );
     group.add(new THREE.Mesh(hullGeo, hullMat));
 
-    // Twin front salvage grappling fork prongs (replaces flat orange bar!)
+    // Twin tapered salvage grappling mandibles + plasma cutter tips (sleek industrial silhouette!)
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
     for (const s of [-1, 1]) {
-      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.18), trimMat);
-      prong.position.set(2.15, -0.06, s * 0.36);
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.2), darkFrameMat);
-      brace.position.set(1.88, -0.06, s * 0.36);
-      group.add(prong, brace);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.22), darkFrameMat);
+      collar.position.set(1.9, -0.05, s * 0.38);
+      const jaw = new THREE.Mesh(
+        makeExtrudedHull(
+          [
+            [0.0, -0.11],
+            [0.54, -0.06],
+            [0.64, 0.0],
+            [0.52, 0.08],
+            [0.0, 0.11],
+          ],
+          0.18,
+          0.03
+        ),
+        trimMat
+      );
+      jaw.position.set(1.92, -0.06, s * 0.36);
+      jaw.rotation.y = -s * 0.12;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.08), tipMat);
+      tip.position.set(2.5, -0.06, s * 0.3);
+      group.add(collar, jaw, tip);
     }
 
     // Armored stepped bridge superstructure + glowing recessed slit viewport!
@@ -426,21 +443,35 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
     );
     group.add(new THREE.Mesh(hullGeo, hullMat));
 
+    // Sculpted dark-titanium reactor shroud framing the golden Star-Core turbine (no poached-egg orb!)
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.02, 0.24, 16), darkFrameMat);
+    housing.position.set(-0.35, 0.34, 0);
+    group.add(housing);
+
     const ringMat = new THREE.MeshStandardMaterial({
-      color: 0xffd166,
-      emissive: new THREE.Color(0xff9e3d),
-      emissiveIntensity: 1.9,
-      metalness: 0.92,
-      roughness: 0.14,
+      color: 0xe6a840,
+      emissive: new THREE.Color(0xff9633),
+      emissiveIntensity: 0.95,
+      metalness: 0.85,
+      roughness: 0.28,
     });
-    spinRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.09, 10, 28), ringMat);
+    spinRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 10, 28), ringMat);
     spinRing.rotation.x = Math.PI / 2;
-    spinRing.position.set(-0.35, 0.52, 0);
+    spinRing.position.set(-0.35, 0.48, 0);
     group.add(spinRing);
 
-    const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), new THREE.MeshBasicMaterial({ color: 0xfff2c6 }));
-    coreOrb.position.set(-0.35, 0.52, 0);
-    group.add(coreOrb);
+    const coreWell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.36, 0.16, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd27a,
+        emissive: new THREE.Color(0xffa038),
+        emissiveIntensity: 1.1,
+        roughness: 0.25,
+        metalness: 0.3,
+      })
+    );
+    coreWell.position.set(-0.35, 0.44, 0);
+    group.add(coreWell);
 
     const canopyGlass = new THREE.Mesh(
       makeExtrudedHull(
@@ -451,23 +482,27 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
           [0.22, -0.28],
           [0.85, -0.36],
         ],
-        0.24,
-        0.05
+        0.22,
+        0.04
       ),
       glassMat
     );
-    canopyGlass.position.set(0.25, 0.34, 0);
+    canopyGlass.position.set(0.25, 0.32, 0);
     group.add(canopyGlass);
 
     for (const s of [-1, 1]) {
-      const conduit = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 0.2), trimMat);
-      conduit.position.set(0.15, 0.3, s * 1.45);
-      conduit.rotation.y = -s * 0.22;
-      group.add(conduit);
+      // Flush integrated dorsal cowling ribs & glowing vents (embedded into wings, zero floating bars!)
+      const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.28), darkFrameMat);
+      cowl.position.set(0.15, 0.26, s * 1.38);
+      cowl.rotation.y = -s * 0.22;
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.06, 0.1), trimMat);
+      vent.position.set(0.18, 0.32, s * 1.38);
+      vent.rotation.y = -s * 0.22;
+      group.add(cowl, vent);
 
-      const rad = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 0.36), radMat);
-      rad.position.set(-1.1, 0.3, s * 1.85);
-      rad.rotation.y = s * 0.35;
+      const rad = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 0.3), radMat);
+      rad.position.set(-1.05, 0.26, s * 1.75);
+      rad.rotation.y = s * 0.32;
       group.add(rad);
 
       addWeaponHardpoint(group, stats.primaryWeapon, 1.25, s * 1.38, radMat, trimMat);
@@ -534,30 +569,35 @@ export function buildPippinMesh(hat: PippinHatId): THREE.Group {
     metalness: 0.72,
     roughness: 0.45,
   });
-  const eyeSocketMat = new THREE.MeshStandardMaterial({ color: 0x101824, roughness: 0.2, metalness: 0.5 });
-  const eyeIrisMat = new THREE.MeshBasicMaterial({ color: 0x3be8ff });
-  const eyePupilMat = new THREE.MeshBasicMaterial({ color: 0x06101c });
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff8a80 });
+  // Glossy deep-sapphire optical lenses matching pippin.webp (no stark cartoon white rings!)
+  const lensMat = new THREE.MeshStandardMaterial({
+    color: 0x091a30,
+    emissive: new THREE.Color(0x1f9ec9),
+    emissiveIntensity: 0.42,
+    roughness: 0.12,
+    metalness: 0.55,
+  });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff });
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xd98a78, roughness: 0.6, metalness: 0.1 });
 
   // 3 segmented tardigrade ceramic carapace lobes (head -> mid -> rear)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), ceramicMat);
-  head.position.set(0.16, 0.08, 0);
-  head.scale.set(0.95, 0.96, 0.98);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 16), ceramicMat);
+  head.position.set(0.16, 0.06, 0);
+  head.scale.set(0.96, 0.94, 0.98);
   g.add(head);
 
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 16), ceramicMat);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.51, 20, 16), ceramicMat);
   torso.position.set(-0.18, -0.02, 0);
-  torso.scale.set(1.05, 0.94, 1.02);
+  torso.scale.set(1.06, 0.92, 1.02);
   g.add(torso);
 
-  const rear = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), ceramicMat);
-  rear.position.set(-0.52, -0.08, 0);
+  const rear = new THREE.Mesh(new THREE.SphereGeometry(0.41, 18, 14), ceramicMat);
+  rear.position.set(-0.52, -0.07, 0);
   g.add(rear);
 
-  // Brass segment collar rings between ceramic plates!
-  for (const rx of [-0.02, -0.38]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 22), seamBrassMat);
+  // Recessed brushed-brass segment collar rings between ceramic plates
+  for (const rx of [-0.02, -0.37]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.036, 8, 24), seamBrassMat);
     ring.rotation.y = Math.PI / 2;
     ring.position.set(rx, -0.02, 0);
     g.add(ring);
@@ -565,50 +605,42 @@ export function buildPippinMesh(hat: PippinHatId): THREE.Group {
 
   // Brass side ear-bolts
   for (const s of [-1, 1]) {
-    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), seamBrassMat);
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.07, 12), seamBrassMat);
     bolt.rotation.x = Math.PI / 2;
-    bolt.position.set(0.14, 0.08, s * 0.45);
+    bolt.position.set(0.14, 0.07, s * 0.44);
     g.add(bolt);
   }
 
-  // Expressive oversized ringed cyan eyes + pupils + rosy cheeks!
+  // Glossy dark-sapphire optical lenses + tiny cyan crescent glint + warm brass bezel!
   for (const s of [-1, 1]) {
-    const brassRim = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.022, 8, 16), seamBrassMat);
-    brassRim.rotation.y = Math.PI / 2;
-    brassRim.position.set(0.55, 0.14, s * 0.16);
-    g.add(brassRim);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.018, 8, 18), seamBrassMat);
+    bezel.rotation.y = Math.PI / 2;
+    bezel.position.set(0.54, 0.13, s * 0.155);
+    g.add(bezel);
 
-    const sock = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), eyeSocketMat);
-    sock.position.set(0.54, 0.14, s * 0.16);
-    g.add(sock);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.098, 14, 12), lensMat);
+    lens.position.set(0.545, 0.13, s * 0.155);
+    g.add(lens);
 
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), eyeIrisMat);
-    iris.position.set(0.585, 0.14, s * 0.165);
-    g.add(iris);
-
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), eyePupilMat);
-    pupil.position.set(0.625, 0.14, s * 0.165);
-    g.add(pupil);
-
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), glintMat);
-    glint.position.set(0.64, 0.175, s * 0.14);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), glintMat);
+    glint.position.set(0.635, 0.165, s * 0.135);
     g.add(glint);
 
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), cheekMat);
-    cheek.position.set(0.5, 0.01, s * 0.25);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), cheekMat);
+    cheek.position.set(0.5, 0.02, s * 0.24);
     g.add(cheek);
 
-    // 3 pairs of stubby articulated tardigrade brass-and-steel grabber paws!
+    // 3 pairs of sleek tucked tardigrade brass-and-steel paws
     for (const [px, py, pz] of [
-      [0.24, -0.22, s * 0.36],
-      [-0.14, -0.32, s * 0.42],
-      [-0.46, -0.3, s * 0.36],
+      [0.22, -0.22, s * 0.34],
+      [-0.14, -0.3, s * 0.4],
+      [-0.45, -0.28, s * 0.34],
     ]) {
-      const joint = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), darkJointMat);
+      const joint = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkJointMat);
       joint.position.set(px, py, pz);
-      const paw = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.12, 4, 8), seamBrassMat);
-      paw.position.set(px + 0.08, py - 0.08, pz + s * 0.05);
-      paw.rotation.z = 0.65;
+      const paw = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.09, 4, 8), seamBrassMat);
+      paw.position.set(px + 0.06, py - 0.07, pz + s * 0.04);
+      paw.rotation.z = 0.62;
       g.add(joint, paw);
     }
   }

@@ -33,9 +33,9 @@ Returned fields:
 - `screen`: `'title' | 'hangar' | 'combat' | 'dialogue' | 'engineering' | 'foundry' | 'crew' | 'minigame' | 'multiplayer' | 'pause' | 'victory' | 'gameover'`
 - `story`: `{ chapter, completedMissions, totalStoryMissions, currentMissionId, mainStoryCompleted, endgameUnlocked }`
 - `resources`: `{ scrap, starGlass, cryoCoolant, chassisTier, powerRating }`
-- `helix`: when on the Helix Breach minigame screen, `{ active, previewOnly, tier, gridSize, cursorX, cursorY, pulseTileX, pulseTileY, empCharges, traceTimer, score }`
+- `helix`: when on the Helix Breach minigame screen, `{ active, previewOnly, tier, gridSize, cursorX, cursorY, pulseTileX, pulseTileY, integrity, empCharges, traceTimer, score }`
 - `combat` (when in combat, else `null`):
-  - `missionId`, `isPvp`, `waveIndex`, `waveLabel`, `paused`
+  - `missionId`, `isPvp`, `waveIndex`, `waveLabel`, `paused`, `duelCountdown`, `styleMultiplier`
   - `player`: `{ x, y, vx, vy, angle, hull, maxHull, shield, maxShield, heat, maxHeat, overheated, sweetSpotActive, capacitor, boostReady, parryReady, alive }`
   - `otherShips`: co-op allies or PvP rival ships `{ id, label, team, x, y, hull, shield, alive }`
   - `enemies`: array of `{ id, type, x, y, hp, maxHp, shield, primed, telegraphing }`
@@ -72,7 +72,8 @@ Standard twin-stick mapping (`Left Stick` move, `Right Stick` aim, `RT` primary 
 - Hangar: `[data-testid="btn-launch-next"]`, `[data-testid="nav-engineering"]`, `[data-testid="nav-foundry"]`, `[data-testid="nav-minigame"]`, `[data-testid="nav-crew"]`, `[data-testid="nav-missions"]`, `[data-testid="btn-pet-pippin"]`
 - Dialogue: `[data-testid="btn-dialogue-next"]`, `[data-testid="dialogue-choice-0"]`, `[data-testid="btn-dialogue-skip"]`
 - Engineering Grid: `[data-testid="btn-auto-balanced"]`, `[data-testid="mod-<id>"]`, `[data-testid="eng-cell-<x>-<y>"]`, `[data-testid="btn-back-hangar"]`
-- Victory / Game Over: `[data-testid="btn-return-hangar"]`, `[data-testid="btn-retry-mission"]`
+- Launch Bay / Co-op / PvP: `[data-testid="btn-couch-coop"]`, `[data-testid="btn-webrtc-host"]`, `[data-testid="btn-webrtc-join"]`, `[data-testid="btn-pvp-bot"]`, `[data-testid="btn-pvp-local"]`, `[data-testid="btn-mission-<id>"]`
+- Victory / Game Over: `[data-testid="btn-next-mission"]`, `[data-testid="btn-return-hangar"]`, `[data-testid="btn-retry-mission"]`
 
 ---
 

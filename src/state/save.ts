@@ -33,6 +33,7 @@ export function createDefaultSave(): SaveData {
     p2BuildPreset: 'combo',
     pvpBotDifficulty: 'fair',
     storyFlags: {},
+    seenCrewChoices: [],
     foundryJobs: [],
     crewRapport: {
       sera: 1,
@@ -59,6 +60,7 @@ export function createDefaultSettings(): GameSettings {
     masterVolume: 0.78,
     musicVolume: 0.52,
     sfxVolume: 0.88,
+    muted: false,
     screenShake: 0.85,
     aimAssist: isMobile,
     autoFireTouch: true,
@@ -87,6 +89,7 @@ export function loadSave(): SaveData {
       ...parsed,
       crewRapport: { ...def.crewRapport, ...(parsed.crewRapport ?? {}) },
       storyFlags: { ...def.storyFlags, ...(parsed.storyFlags ?? {}) },
+      seenCrewChoices: Array.isArray(parsed.seenCrewChoices) ? parsed.seenCrewChoices : [],
       unlockedModules: unlocked,
       moduleInventory: inv,
       placedModules:

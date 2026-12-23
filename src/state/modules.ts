@@ -625,19 +625,19 @@ export const MODULE_CATALOG: Record<string, GridModuleDef> = {
     tier: 4,
     color: '#34f5a4',
     icon: '◈',
-    description: 'Unique Helix Breach Tier 3 reward. Overclocks twin barrels & Parry window.',
-    synergyText: 'Unlocks Twin-Barrel overclock & boosts EVERY adjacent module (+16% DMG/RoF)!',
+    description: 'Unique Helix Breach Tier 3 reward. Overclocks Parry reflection radius, speed & weapon cycling.',
+    synergyText: 'Parry-Overclock (+35% radius, faster CD) & boosts EVERY adjacent module (+16% DMG/RoF)!',
     powerDelta: -5,
     mass: 3,
     hullBonus: 15,
     shieldBonus: 25,
     shieldRegen: 5,
-    thrustBonus: 12,
+    thrustBonus: 14,
     heatCapacity: 18,
     coolingRate: 10,
     capacitorBonus: 35,
-    damageMult: 0.28,
-    fireRateMult: 0.22,
+    damageMult: 0.24,
+    fireRateMult: 0.2,
     unlockCost: 480,
     maxCopies: 1,
   },
@@ -855,6 +855,13 @@ export function computeShipStats(
     coolingRate *= 1.12;
   }
 
+  const softCap = (v: number, knee: number, ceil: number): number =>
+    v <= knee ? v : knee + (ceil - knee) * (1 - Math.exp(-(v - knee) / Math.max(0.2, ceil - knee)));
+
+  // Smooth diminishing returns so late-game 6×6 builds feel godlike without trivializing boss phases
+  damageMult = softCap(damageMult, 1.55, 2.55);
+  fireRateMult = softCap(fireRateMult, 1.28, 1.65);
+
   const thrustToWeight = thrustTotal / Math.max(20, totalMass);
   const maxSpeed = Math.max(15, Math.min(38, 13.5 + thrustToWeight * 11.5));
   const accel = Math.max(48, Math.min(135, 42 + thrustToWeight * 48));
@@ -866,12 +873,12 @@ export function computeShipStats(
   const powerRating = Math.max(
     90,
     Math.round(
-      (maxHull - 60) * 0.65 +
-        maxShield * 0.95 +
-        Math.max(0, damageMult * fireRateMult - 0.72) * 195 +
-        Math.max(0, maxSpeed - 14) * 5.2 +
-        synergyLinks.length * 36 +
-        (chassisTier - 1) * 120
+      (maxHull - 60) * 0.55 +
+        maxShield * 0.8 +
+        Math.max(0, damageMult * fireRateMult - 0.72) * 210 +
+        Math.max(0, maxSpeed - 14) * 4.5 +
+        synergyLinks.length * 32 +
+        (chassisTier - 1) * 140
     )
   );
 

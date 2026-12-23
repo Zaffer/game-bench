@@ -105,8 +105,8 @@ export class InputManager {
   public shouldShowTouchControls(): boolean {
     if (this.touch.hasSeenTouchPointer) return true;
     const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-    const narrow = typeof window !== 'undefined' && window.innerWidth < 760;
-    return Boolean(coarse && narrow);
+    const mobileScreen = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 820;
+    return Boolean(coarse && mobileScreen);
   }
 
   private bindEvents(): void {
@@ -299,8 +299,10 @@ export class InputManager {
       ky /= kmag;
     }
 
+    // When Couch Co-op is enabled with only 1 gamepad, lock Pad 0 permanently to P2 so P1's KBM never loses control!
     const pad0 = pads[0];
-    if (pad0 && !(this.couchCoopEnabled && pads.length === 1 && now - this.lastKbmActivityMs < 3000)) {
+    const allowPad0ForP1 = !(this.couchCoopEnabled && pads.length === 1);
+    if (pad0 && allowPad0ForP1) {
       const ls = processStick(pad0.axes[0] ?? 0, (pad0.axes[1] ?? 0) * (this.settings.invertY ? -1 : 1), dz, 1.35);
       const rs = processStick(pad0.axes[2] ?? 0, (pad0.axes[3] ?? 0) * (this.settings.invertY ? -1 : 1), dz, 1.85);
       const rt = (pad0.buttons[7]?.value ?? 0) > 0.25 || Boolean(pad0.buttons[7]?.pressed);

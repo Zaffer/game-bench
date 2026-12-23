@@ -5,7 +5,7 @@ import { InputManager } from './engine/input';
 import { WebRTCNetManager } from './engine/net';
 import { GameRenderer } from './engine/renderer';
 import { CombatSimulation, type CombatSummary } from './game/combat';
-import { computeShipStats } from './state/modules';
+import { computeShipStats, MODULE_CATALOG } from './state/modules';
 import {
   clearOwnSave,
   createDefaultSave,
@@ -33,6 +33,7 @@ class CinderwakeApp {
 
   private mode: ScreenMode = 'title';
   private lastTs = performance.now();
+  private lastHangarVisualKey = '';
 
   constructor() {
     this.save = loadSave();
@@ -88,6 +89,7 @@ class CinderwakeApp {
       onStartFreshIntro: () => {
         const stats = this.computeStats();
         this.renderer.setModalOpen(false);
+        this.renderer.setDialogueFraming(true);
         this.renderer.setViewMode('hangar', stats, this.save.equippedHat);
         this.audio.setMood('hangar', 0.35);
         this.screens.startDialogue('intro_m1', this.save, () => this.navigate('hangar'));
@@ -149,6 +151,7 @@ class CinderwakeApp {
           e.preventDefault();
           hx.handleKeyOrNav('right');
         } else if (e.code === 'Space' || e.code === 'Enter') {
+          if (document.activeElement?.tagName === 'BUTTON') return;
           e.preventDefault();
           hx.handleKeyOrNav('rotate');
         } else if (e.code === 'KeyE') {
@@ -185,10 +188,16 @@ class CinderwakeApp {
     this.appRoot.dataset.storyCompleted = String(this.save.mainStoryCompleted);
   }
 
+  private getVisualKey(): string {
+    return `${this.save.chassisTier}|${this.save.equippedHat}|${this.save.placedModules.map((p) => `${p.moduleId}@${p.gx},${p.gy}`).join(',')}`;
+  }
+
   private onSaveMutated(): void {
     persistSave(this.save);
     this.applyBodyFlags();
-    if (this.mode === 'hangar' || this.mode === 'engineering' || this.mode === 'crew') {
+    const vKey = this.getVisualKey();
+    if (vKey !== this.lastHangarVisualKey && (this.mode === 'hangar' || this.mode === 'engineering' || this.mode === 'crew')) {
+      this.lastHangarVisualKey = vKey;
       this.renderer.refreshHangarShip(this.computeStats(), this.save.equippedHat);
     }
   }
@@ -213,13 +222,15 @@ class CinderwakeApp {
 
     const isModal = ['engineering', 'foundry', 'crew', 'minigame', 'multiplayer', 'pause', 'victory', 'gameover'].includes(next);
     this.renderer.setModalOpen(isModal);
+    this.renderer.setDialogueFraming(next === 'dialogue');
 
     const stats = this.computeStats();
     if (next === 'title') {
-      this.renderer.setViewMode('space');
+      this.renderer.setViewMode('title', stats, this.save.equippedHat);
       this.renderer.setSkyTheme('vesper_core');
       this.audio.setMood('title', 0.3, 'vesper_core');
     } else if (['hangar', 'engineering', 'foundry', 'crew', 'multiplayer', 'minigame', 'dialogue', 'victory', 'gameover'].includes(next)) {
+      this.lastHangarVisualKey = this.getVisualKey();
       this.renderer.setViewMode('hangar', stats, this.save.equippedHat);
       if (next !== 'minigame' && next !== 'victory') this.audio.setMood('hangar', 0.35);
     }
@@ -247,6 +258,7 @@ class CinderwakeApp {
 
     if (mission.preDialogueId && !this.save.seenDialogues.includes(mission.preDialogueId) && !opts.pvpMode) {
       this.renderer.setModalOpen(false);
+      this.renderer.setDialogueFraming(true);
       this.screens.startDialogue(mission.preDialogueId, this.save, beginCombat);
       this.mode = 'dialogue';
       this.screens.render('dialogue', this.save, this.settings);
@@ -290,7 +302,7 @@ class CinderwakeApp {
               if (!this.save.unlockedModules.includes(mid)) this.save.unlockedModules.push(mid);
               if ((this.save.moduleInventory[mid] ?? 0) === 0) {
                 this.save.moduleInventory[mid] = 1;
-                newlyUnlockedLabels.push(mid.replace(/^(wpn|sec|reactor|thruster|shield|rad|conduit|armor|ai)_/, '').replace(/_/g, ' ').toUpperCase());
+                newlyUnlockedLabels.push(MODULE_CATALOG[mid]?.name ?? mid);
               }
             }
           }
@@ -320,6 +332,7 @@ class CinderwakeApp {
 
     if (postDlgId) {
       this.renderer.setModalOpen(false);
+      this.renderer.setDialogueFraming(true);
       this.renderer.setViewMode('hangar', this.computeStats(), this.save.equippedHat);
       this.screens.startDialogue(postDlgId, this.save, showResultScreen);
       this.mode = 'dialogue';
@@ -467,6 +480,7 @@ class CinderwakeApp {
               waveLabel: this.combat.waveLabel,
               paused: this.combat.paused,
               duelCountdown: Math.round(this.combat.duelCountdown * 10) / 10,
+              styleMultiplier: this.combat.styleMult,
               player: p1
                 ? {
                     x: Math.round(p1.x * 10) / 10,

@@ -1,4 +1,4 @@
-import { joinRoom, type ActionSender, type DataPayload, type Room } from 'trystero/torrent';
+import { joinRoom, selfId as trysteroSelfId, type ActionSender, type DataPayload, type Room } from 'trystero/torrent';
 import { NET_CONFIG } from '../constants';
 import type { ComputedShipStats, DamageElement, EnemyArchetype } from '../types';
 
@@ -36,15 +36,18 @@ export interface NetShipSnapshot {
 
 export interface NetWorldSync {
   t: number;
+  hostPeerId: string;
   missionId: string;
   mode: NetMode;
   waveIndex: number;
   waveLabel: string;
   matchState: 'playing' | 'victory' | 'gameover';
+  winnerTeam?: 'ally' | 'rival';
+  winnerPeerId?: string;
   matchWinner?: string;
   solarFlare: { active: number; x: number; y: number };
   players: Array<{
-    id: string;
+    peerId: string;
     hull: number;
     shield: number;
     alive: boolean;
@@ -85,6 +88,7 @@ export interface NetWorldSync {
     vx: number;
     vy: number;
     angle: number;
+    damage: number;
     color: number;
     scale: number;
     element: DamageElement;
@@ -96,7 +100,7 @@ export interface NetWorldSync {
     life: number;
     maxLife: number;
   }>;
-  gravWells: Array<{ x: number; y: number; radius: number; life: number }>;
+  gravWells: Array<{ x: number; y: number; radius: number; life: number; ownerTeam: 'ally' | 'enemy' | 'rival' }>;
   pickups: Array<{ id: number; x: number; y: number; kind: 'scrap' | 'repair' | 'starglass'; value: number }>;
 }
 
@@ -107,7 +111,8 @@ export class WebRTCNetManager {
   public isHost = false;
   public mode: NetMode = 'coop';
   public selfCallsign = 'Cinder-01';
-  public selfId = 'local';
+  public selfPeerId: string = trysteroSelfId;
+  public hostPeerId = '';
   public peers = new Map<string, NetPeerInfo>();
   public remoteSnapshots = new Map<string, NetShipSnapshot>();
   public latestWorldSync: NetWorldSync | null = null;
@@ -151,7 +156,8 @@ export class WebRTCNetManager {
     this.mode = mode;
     this.isHost = asHost;
     this.selfCallsign = callsign.trim() || 'Cinder-01';
-    this.selfId = `${this.selfCallsign}-${Math.random().toString(36).slice(2, 6)}`;
+    this.selfPeerId = trysteroSelfId;
+    this.hostPeerId = asHost ? this.selfPeerId : '';
 
     try {
       const fullRoomId = `${NET_CONFIG.roomPrefix}${cleanCode}`;
@@ -180,6 +186,7 @@ export class WebRTCNetManager {
             chassisTier: stats.chassisTier,
             powerRating: stats.powerRating,
             stats: stats as unknown as DataPayload,
+            isHost: this.isHost,
             ready: true,
           } as unknown as DataPayload,
           targetPeer
@@ -209,7 +216,8 @@ export class WebRTCNetManager {
       });
 
       getHello((raw, peerId) => {
-        const data = raw as unknown as Partial<NetPeerInfo>;
+        const data = raw as unknown as Partial<NetPeerInfo & { isHost?: boolean }>;
+        if (data.isHost) this.hostPeerId = peerId;
         this.peers.set(peerId, {
           peerId,
           callsign: data.callsign ?? `Pilot-${peerId.slice(0, 4)}`,
@@ -228,9 +236,10 @@ export class WebRTCNetManager {
         this.remoteSnapshots.set(peerId, snap);
       });
 
-      getStart((raw) => {
+      getStart((raw, peerId) => {
         const data = raw as unknown as { missionId: string; mode: NetMode };
         if (data?.missionId) {
+          this.hostPeerId = peerId;
           this.mode = data.mode ?? 'coop';
           this.onMatchStart?.(data.missionId, this.mode);
         }
@@ -239,6 +248,7 @@ export class WebRTCNetManager {
       getWorld((raw) => {
         const sync = raw as unknown as NetWorldSync;
         if (sync && Array.isArray(sync.enemies)) {
+          if (sync.hostPeerId) this.hostPeerId = sync.hostPeerId;
           this.latestWorldSync = sync;
           this.onWorldSync?.(sync);
         }
@@ -266,7 +276,6 @@ export class WebRTCNetManager {
         }
       });
 
-      // Measure RTT every 2 seconds while peers are connected
       this.pingTimer = window.setInterval(() => {
         if (!this.isConnected || this.peers.size === 0 || !this.sendPing) return;
         this.sendPing({ kind: 'req', ts: performance.now() } as unknown as DataPayload);
@@ -323,6 +332,7 @@ export class WebRTCNetManager {
     }
     this.isConnected = false;
     this.roomCode = '';
+    this.hostPeerId = '';
     this.latestWorldSync = null;
     this.rttMs = null;
     this.peers.clear();

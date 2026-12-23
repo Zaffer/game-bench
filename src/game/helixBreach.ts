@@ -108,6 +108,17 @@ export class HelixBreachGame {
 
   private bindInput(): void {
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.active && !this.previewOnly) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const { ox, oy, cell } = this.getLayout(rect.width, rect.height);
+      const gx = Math.floor((e.clientX - rect.left - ox) / cell);
+      const gy = Math.floor((e.clientY - rect.top - oy) / cell);
+      if (gx >= 0 && gy >= 0 && gx < this.gridSize && gy < this.gridSize) {
+        this.cursorX = gx;
+        this.cursorY = gy;
+      }
+    });
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.active && !this.previewOnly) return;
       const rect = this.canvas.getBoundingClientRect();
@@ -318,7 +329,19 @@ export class HelixBreachGame {
         const d1 = this.dirBetween(cur.x, cur.y, prev.x, prev.y);
         const d2 = this.dirBetween(cur.x, cur.y, next.x, next.y);
         tile.shape = (d1 + 2) % 4 === d2 ? (Math.random() < 0.25 ? 'tee' : 'straight') : Math.random() < 0.25 ? 'tee' : 'corner';
-        tile.rot = i === 1 ? this.rotForPorts(tile.shape, d1, d2) : (this.rotForPorts(tile.shape, d1, d2) + 1 + Math.floor(Math.random() * 3)) % 4;
+        const solvedRot = this.rotForPorts(tile.shape, d1, d2);
+        if (i === 1) {
+          tile.rot = solvedRot;
+        } else if (this.tier >= 6 && i === Math.floor(path.length * 0.5)) {
+          // Tier 6+ Firewall Relay Lock: pre-aligned locked hub you MUST route through!
+          tile.rot = solvedRot;
+          tile.locked = true;
+        } else if (tile.shape === 'straight') {
+          // Straight pipes MUST rotate ±90° (+1 or +3), never +180° (which leaves them already solved!)
+          tile.rot = (solvedRot + (Math.random() < 0.5 ? 1 : 3)) % 4;
+        } else {
+          tile.rot = (solvedRot + 1 + Math.floor(Math.random() * 3)) % 4;
+        }
       }
       tile.visualAngle = (tile.rot * Math.PI) / 2;
     }
@@ -687,13 +710,13 @@ export class HelixBreachGame {
       12,
       compact ? 17 : 17
     );
-    ctx.fillStyle = this.traceTimer < 8 ? '#ff4d6d' : '#ffd166';
+    ctx.fillStyle = this.traceTimer < 8 ? '#ff4d6d' : this.boostActive ? '#52ffd8' : '#ffd166';
     const subLine = this.previewOnly
-      ? `READY · ${this.statusMsg}`
+      ? `READY · CLICK START OR ANY CONDUIT (RMB = CCW)`
       : this.pulseLaunched
-        ? `TRACE ${this.traceTimer.toFixed(1)}s · ${this.statusMsg}`
+        ? `${this.boostActive ? 'BOOST ×2.4 · ' : ''}TRACE ${this.traceTimer.toFixed(1)}s · ${this.statusMsg}`
         : `LAUNCH ${this.prepTimer.toFixed(1)}s · ${this.statusMsg}`;
-    ctx.fillText(subLine.slice(0, compact ? 48 : 84), 12, compact ? 37 : 34);
+    ctx.fillText(subLine.slice(0, compact ? 48 : 86), 12, compact ? 37 : 34);
 
     if (this.shakeTimer > 0) {
       const m = this.shakeTimer * 14;
@@ -779,7 +802,7 @@ export class HelixBreachGame {
                     ? '#3be8ff'
                     : isExitWired
                       ? '#2ac98c'
-                      : '#3b537a';
+                      : '#4f6ea1';
 
         ctx.strokeStyle = pipeCol;
         ctx.lineWidth = Math.max(6, cell * 0.17);

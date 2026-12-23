@@ -126,14 +126,14 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
         choices: [
           {
             text: '"If this bucket comes back in one piece, you owe me real coffee—no peppermint."',
-            rapport: { sera: 2 },
+            rapport: { sera: 1 },
             setFlag: { key: 'coffeePromise', value: true },
             replySpeaker: 'sera',
             replyText: "Hah! Survive with my favorite gun intact and I'll crack open the smuggled espresso beans I've been hiding behind the reactor shielding.",
           },
           {
             text: '"Boop Pippin on his hard-hat. Time to rob a trillion-credit syndicate."',
-            rapport: { pippin: 2, orin: 1 },
+            rapport: { pippin: 1, orin: 1 },
             bonusScrap: 30,
             setFlag: { key: 'pippinBoop', value: true },
             replySpeaker: 'orin',
@@ -141,7 +141,7 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
           },
           {
             text: '"Maren, keep the defibrillator warm. I plan on flying dangerously."',
-            rapport: { maren: 2 },
+            rapport: { maren: 1 },
             setFlag: { key: 'marenDefib', value: true },
             replySpeaker: 'maren',
             replyText: 'Bold of you to assume I ever unplug it. Try to keep your spleen inside the cockpit.',
@@ -305,6 +305,22 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       {
         speaker: 'sera',
         text: 'Twelve years trapped inside a corporate cage watching us starve... Hold on, Lyra. We’re smashing those three Anchor Pylons right now.',
+        choices: [
+          {
+            text: '"Twelve years is long enough, Lyra. We are bringing down your cage."',
+            rapport: { sera: 1, maren: 1 },
+            setFlag: { key: 'forgaveLyra', value: true },
+            replySpeaker: 'lyra',
+            replyText: 'Thank you, Cinder. Dropping Spire shield harmonizers—hit those three Pylons hard.',
+          },
+          {
+            text: '"You should have told us what you were before we flew into a Spire kill-box."',
+            rapport: { orin: 1 },
+            setFlag: { key: 'confrontedLyra', value: true },
+            replySpeaker: 'lyra',
+            replyText: 'Fair. If I had told you first, no sane crew would have come. Shoot the Pylons—then you can judge me.',
+          },
+        ],
       },
       {
         speaker: 'archon',
@@ -345,6 +361,20 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       {
         speaker: 'sera',
         text: "Everything we welded, stole, and bled for comes down to this burn. Show that gilded corporate god what a bunch of Ring rats can build!",
+        choices: [
+          {
+            text: '"For forty thousand people on the Ring—light the Star-Core!"',
+            rapport: { sera: 1, maren: 1 },
+            replySpeaker: 'sera',
+            replyText: "That's my pilot!! Full power to weapons—tear Archon out of the sky!",
+          },
+          {
+            text: '"Orin, record this telemetry. I want Concord’s board to watch their stock hit zero live."',
+            rapport: { orin: 1, pippin: 1 },
+            replySpeaker: 'orin',
+            replyText: "Already streaming in 8K straight to the Core Exchange. Make it cinematic!",
+          },
+        ],
       },
       {
         speaker: 'archon',
@@ -389,6 +419,20 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       {
         speaker: 'pippin',
         text: '*JOYOUS FANFARE CHIRP!!* (Pippin tumbles in zero-G wearing a gleaming miniature Sovereign Crown!)',
+        choices: [
+          {
+            text: '"Raise a mug of real espresso to Lyra—and to an open sky."',
+            rapport: { sera: 1, maren: 1 },
+            replySpeaker: 'sera',
+            replyText: 'To open skies, Cinder. And to whatever madness waits past the Abyssal Rift.',
+          },
+          {
+            text: '"Crown Pippin Admiral of Bay 04 and chart the Abyssal Rift!"',
+            rapport: { pippin: 2, orin: 1 },
+            replySpeaker: 'orin',
+            replyText: 'All hail Admiral Pippin! Rift coordinates locked whenever you feel like flying again.',
+          },
+        ],
       },
     ],
   },
