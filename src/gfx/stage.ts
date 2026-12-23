@@ -12,7 +12,7 @@ export const TIERS: Tier[] = [
   { name: 'Phone', scale: 0.8, dpr: 1.5, gi: 96, dye: 208, vel: 72, jac: 10, steps: 4, parts: 0.5, samples: 0, bloom: 5 },
   { name: 'Medium', scale: 1, dpr: 1.25, gi: 160, dye: 320, vel: 104, jac: 14, steps: 5, parts: 0.8, samples: 2, bloom: 6 },
   { name: 'High', scale: 1, dpr: 1.5, gi: 224, dye: 480, vel: 144, jac: 18, steps: 6, parts: 1, samples: 4, bloom: 6 },
-  { name: 'Ultra', scale: 1, dpr: 2, gi: 352, dye: 800, vel: 224, jac: 26, steps: 8, parts: 1.4, samples: 4, bloom: 7 },
+  { name: 'Ultra', scale: 1, dpr: 2, gi: 448, dye: 1080, vel: 288, jac: 28, steps: 8, parts: 1.4, samples: 4, bloom: 7 },
 ];
 export interface Env {
   sun: [number, number, number]; sunDir: number; sunW: number; sky: [number, number, number]; amb: [number, number, number];
@@ -74,8 +74,8 @@ export class Stage {
   }
   setTier(t: number) { this.tier = clamp(t, 0, 4) | 0; this.T = TIERS[this.tier]!; this.dyn = 1; this.w = 0; this.first = true; }
   resize() {
-    const cw = Math.max(320, innerWidth), ch = Math.max(240, innerHeight); const dpr = Math.min(devicePixelRatio || 1, this.T.dpr) * this.T.scale * this.dyn; let w = Math.round(cw * dpr), h = Math.round(ch * dpr);
-    const cap = this.tier >= 4 ? 8.4e6 : this.tier === 3 ? 4.2e6 : this.tier === 2 ? 2.4e6 : this.tier === 1 ? 1.2e6 : 0.42e6; const px = w * h; if (px > cap) { const k = Math.sqrt(cap / px); w = Math.round(w * k); h = Math.round(h * k); }
+    const cw = Math.max(320, innerWidth), ch = Math.max(240, innerHeight); const dpr = Math.min(devicePixelRatio || 1, this.T.dpr) * this.T.scale * this.dyn * (this.tier >= 4 && (devicePixelRatio || 1) < 1.4 ? 1.35 : 1); let w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+    const cap = this.tier >= 4 ? 9.4e6 : this.tier === 3 ? 4.2e6 : this.tier === 2 ? 2.4e6 : this.tier === 1 ? 1.2e6 : 0.42e6; const px = w * h; if (px > cap) { const k = Math.sqrt(cap / px); w = Math.round(w * k); h = Math.round(h * k); }
     this.aspect = cw / ch; if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.hdr?.dispose(); this.blooms.forEach(b => b.dispose());
     this.hdr = rt(w, h, { depthBuffer: true, samples: this.T.samples }); this.blooms = []; let bw = w, bh = h; for (let i = 0; i < this.T.bloom; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); this.blooms.push(rt(bw, bh)); }
   }

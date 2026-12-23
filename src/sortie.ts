@@ -77,8 +77,10 @@ export class Sortie implements Host {
       case 'hail': { const en = this.w.byId.get(e.id); ui.hud.toast(`${esc(en?.name ?? 'Someone')} stands down`, 'and flies with you'); break; }
       case 'graft': { const en = this.g.mine.find(m => m.id === e.id); const G = en?.pl?.graft && GRAFT[en.pl.graft.t]; if (G) ui.hud.toast(G.name, 'Yours, until it runs dry'); break; }
     } }
-  finish(win: boolean) { if (this.ended) return; this.ended = true; const w = this.w; const res: Result = { win, scrap: Math.round(this.scrap() * (win ? 1 : 0.6)), kills: w.killed, time: w.t, recs: this.recs, def: this.def, reward: win ? this.def.reward : { scrap: 0, cores: 0 }, allies: w.allies, best: 0 }; ui.radio.stop(); this.g.sortieDone(res); }
+  finish(win: boolean) { if (this.ended) return; this.ended = true; const w = this.w; const res: Result = { win, scrap: Math.round(this.scrap() * (win ? 1 : 0.6)), kills: w.killed, time: w.t, recs: this.recs, def: this.def, reward: win ? payFor(this.def) : { scrap: 0, cores: 0 }, allies: w.allies, best: 0 }; ui.radio.stop(); this.g.sortieDone(res); }
 }
+/** old ground pays half */
+export const payFor = (d: MDef) => { const old = d.n < 100 ? S.done.includes(d.id) : d.n - 100 <= S.deep; return old ? { scrap: Math.round(d.reward.scrap / 2), cores: Math.floor(d.reward.cores / 2) } : d.reward; };
 export function applyResult(r: Result, guest = false) {
   S.scrap += r.scrap + r.reward.scrap; S.cores += r.reward.cores; S.kills += r.kills; S.sorties++; S.time += r.time; for (const i of r.recs) if (!S.recs.includes(String(i))) S.recs.push(String(i)); S.meal = '';
   if (r.win) { if (r.def.n < 100) { if (r.def.n > S.mission && (!guest || r.def.n === S.mission + 1)) S.mission = r.def.n; if (!S.done.includes(r.def.id)) S.done.push(r.def.id); S.flags['fail_' + r.def.id] = 0; } else { const d = r.def.n - 100; S.deep = Math.max(S.deep, d); } } else S.flags['fail_' + r.def.id] = (S.flags['fail_' + r.def.id] ?? 0) + 1; save(true);

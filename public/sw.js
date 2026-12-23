@@ -1,5 +1,5 @@
 // Offline play. Only ever touches caches that belong to this game.
-const PRE = 'tenderhook:', V = PRE + '__VER__', CORE = __CORE__;
+const PRE = 'tenderhook:', V = PRE + '__VER__', CORE = __CORE__, REST = __REST__;
 self.addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(V); await Promise.all(CORE.map(u => c.add(new Request(u, { cache: 'no-cache' })).catch(() => { }))); await self.skipWaiting(); })()));
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith(PRE) && k !== V) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('fetch', e => {
@@ -11,3 +11,5 @@ self.addEventListener('fetch', e => {
     const h = await c.match(key); if (h) return h; const n = await fetch(r); if (n.ok && n.status === 200 && n.type === 'basic') c.put(key, n.clone()); return n;
   })());
 });
+// Once the page is settled it asks for the voices and music too, a few at a time, so the whole game works offline.
+self.addEventListener('message', e => { if (e.data !== 'warm') return; e.waitUntil((async () => { const c = await caches.open(V); const q = REST.slice(); const go = async () => { for (let u; (u = q.shift());) { if (!(await c.match(u))) await c.add(u).catch(() => { }); } }; await Promise.all([go(), go()]); })()); });
