@@ -345,7 +345,7 @@ export const SCENES: Record<string, Node[]> = {
   deep_3: [S('A bell. When you lift it, it rings once, very politely. Far below, something stands up.')],
   deep_4: [S('It is an office. A small one, long drowned. There is one chair. On the desk is a note: GONE TO FIND THEM. BACK SOON.')],
   // shift
-  shift_go: [T('Furnace shift! Billets out of the fire, into the quench, onto the press. Don\'t dawdle, don\'t trip, don\'t hug them!', 'grin')],
+  shift_go: [T('Furnace shift! Read the ticket. Fire, press, quench, in the order it says, then down the hatch. Don\'t dawdle, don\'t trip, don\'t hug them!', 'grin')],
   shift_end: [T('That\'ll do! You\'ve shaved real time off the furnace. My back thanks you. My back hates you.', 'grin')],
 };
 /** last messages: [name, service, message, voice] */
