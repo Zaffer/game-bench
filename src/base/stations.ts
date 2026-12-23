@@ -13,6 +13,7 @@ import { picIn } from '../ui/pic';
 import { MEALS, SLOTS, annealCost, can, fabCost, jobFor, jobName, jobOf, lvOf, MAXLV, modsKnown, pay, startJob, stock, tierOpen, waiting, isNew } from './data';
 import { benchPanel, CATCOL } from './bench';
 import { compute } from '../sim/ship';
+import { react } from '../story/react';
 import { FAVOURS, callable, chosen, fond } from '../sim/favour';
 import { PLAYER_TINT } from '../sim/world';
 import { FISH, BOXES } from './deep';
@@ -24,10 +25,10 @@ export const chip = (m: ModDef, extra = '') => `<span class="thumb" style="--k:$
 let snapStations: Station[] = [];
 export function stations(b: Base): Station[] {
   const s = b.j.stations; const at = (k: string) => ({ x: s[k][0], y: s[k][1] }); const L: Station[] = []; const m = S.mission; const add = (x: Station) => L.push(x);
-  const npc = (id: string, label: string) => { const n = b.npcs.get(id); if (!n) return false; const a = n.a; const d = 0.85; add({ id, x: n.x + Math.cos(a) * d * 0.4, y: n.y + Math.sin(a) * d * 0.4, mx: n.x, my: n.y, z: 2.2, label, face: id, mark: b.newTalk(id) ? '!' : undefined, go: () => { b.talk(id); }, dir: 'people' }); return true; };
+  const npc = (id: string, label: string) => { const n = b.npcs.get(id); if (!n) return false; const a = n.a; const d = 0.85; add({ id, x: n.x + Math.cos(a) * d * 0.4, y: n.y + Math.sin(a) * d * 0.4, mx: n.x, my: n.y, z: 2.2, label, face: id, mark: b.newTalk(id) ? '!' : react(id) ? '…' : undefined, go: () => { b.talk(id); }, dir: 'people' }); return true; };
   npc('pym', 'Captain Pym'); npc('tam', 'Tam'); npc('quill', 'Quill'); npc('tutt', 'Ambrose Tutt');
   if (S.ending === 'choose') add({ id: 'pym', ...at('chair'), label: 'Call the Depot', face: 'pym', mark: b.newTalk('pym') ? '!' : undefined, go: () => b.talk('pym'), dir: 'people' });
-  const box = (id: string, label: string, x: number, y: number, mx: number, my: number) => add({ id, x, y, mx, my, z: 1.9, label: S.ending === 'rest' ? (id === 'dobbs' ? 'The empty place' : 'The mug') : label, face: S.ending === 'rest' ? undefined : id, mark: b.newTalk(id) ? '!' : undefined, go: () => b.talk(id), dir: 'people' }); if (m >= 6) box('dobbs', 'Dobbs', -0.2, 2.35, -1.05, 0.95); if (m >= 7) box('wick', 'Wick', -17.6, 7.0, -17.75, 7.95);
+  const box = (id: string, label: string, x: number, y: number, mx: number, my: number) => add({ id, x, y, mx, my, z: 1.9, label: S.ending === 'rest' ? (id === 'dobbs' ? 'The empty place' : 'The mug') : label, face: S.ending === 'rest' ? undefined : id, mark: b.newTalk(id) ? '!' : react(id) ? '…' : undefined, go: () => b.talk(id), dir: 'people' }); if (m >= 6) box('dobbs', 'Dobbs', -0.2, 2.35, -1.05, 0.95); if (m >= 7) box('wick', 'Wick', -17.6, 7.0, -17.75, 7.95);
   const g = b.npcs.get('gasket'); if (g) add({ id: 'gasket', x: g.x, y: g.y, label: 'Pet Gasket', mark: b.newTalk('gasket') && m === 1 ? '♥' : undefined, go: () => pet(b) });
   add({ id: 'chart', ...at('chart'), mx: 15, my: 1, z: 2, label: 'Chart table', sub: 'choose a sortie', go: () => openStation(b, 'chart'), dir: 'ship' });
   add({ id: 'launch', ...at('launch'), z: 1.6, label: 'Launch', sub: nextName() + (board().length ? `, ${board().length} odd job${board().length > 1 ? 's' : ''}` : ''), mark: !['pym', 'tam', 'quill', 'tutt'].some(k => b.npcs.has(k) && b.newTalk(k)) && !(m >= 6 && b.newTalk('dobbs')) && !(m >= 7 && b.newTalk('wick')) ? 'Go' : undefined, go: () => openStation(b, 'chart'), dir: 'ship' });
