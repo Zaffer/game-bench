@@ -1,0 +1,28 @@
+{
+  "id": "./",
+  "name": "CINDERWAKE",
+  "short_name": "CINDERWAKE",
+  "description": "Salvage a burning orbital ring, outsmart a syndicate that owns your breath, and rewire a dying tug into a god-killer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#05070e",
+  "theme_color": "#090c14",
+  "categories": ["games", "action"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
