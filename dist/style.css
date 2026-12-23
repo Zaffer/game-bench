@@ -497,3 +497,9 @@ body[data-play='1'][data-dev=touch]:has(#radio:not(.off)):not([data-mode=deep]) 
 }
 [data-id=chart] .list .btn.picked{background:#4a2a1c;border-left-color:var(--or)}
 @media (max-height:480px) and (min-aspect-ratio:4/5){[data-id=chart] .sheet{width:44%}[data-id=chart] .sheet>.btn.pri{box-shadow:0 0 0 calc(var(--u)*1) #0d0708}[data-id=chart] .sheet h2{margin-bottom:0}}
+
+#toast div{background:linear-gradient(90deg,#0d070800,#0d0708c8 16%,#0d0708c8 84%,#0d070800);padding:.22em 1.9em}
+#prog span{display:inline-block;background:#0d0708c4;padding:.12em .8em}#prog i{background:#0d0708c4;padding:2px}
+.nums{font:400 calc(var(--u)*1.75)/1.35 AS;color:#eadcc2}.nums b{color:#fff}
+[data-id=asktam] small b{display:inline-block;margin-top:.3em}[data-id=asktam] small b.dim{font-weight:400}
+[data-id=chart] .sheet{background:#0d0708f4}
