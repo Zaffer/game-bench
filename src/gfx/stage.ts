@@ -36,7 +36,7 @@ export class Stage {
   hdr: THREE.WebGLRenderTarget; blooms: THREE.WebGLRenderTarget[] = []; w = 1; h = 1; pw = 1; ph = 1; dyn = 1; time = 0; gc = new THREE.Vector2(); gs = new THREE.Vector2(1, 1); gc0 = new THREE.Vector2(); gs0 = new THREE.Vector2(1, 1); first = true;
   env: Env = ENVS.shallows!; ripples: Ripple[] = []; hurt = 0; desat = 0; fadeV = 0; ca = 0; tint = [1, 1, 1]; flash = 0; holes: [number, number, number][] = [];
   private pBg: Pass; private pField: Pass; private pDown: Pass; private pUp: Pass; private pFinal: Pass; private dustM: THREE.RawShaderMaterial; private dustS = new THREE.Scene(); private pre: Pass; private noFluid = 0; frameMs = 8; bright = 1;
-  viewW = 80; viewH = 45; aspect = 1.77;
+  viewW = 80; viewH = 45; aspect = 1.77; /** xy, strength, radius: the haze thins around these */ clear = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 1));
   constructor(public canvas: HTMLCanvasElement, meshes: Map<string, MeshInfo>) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.r.autoClear = false; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
@@ -50,14 +50,14 @@ export class Stage {
         vec3 st=stars(p*26.+cam*.02,.10,time)+stars(p*52.+cam*.012,.12,time)*.5+stars(p*95.+cam*.006,.16,time)*.28; c+=st*(1.-shelf*.7)*(1.-dk*.6)*.9;
         vec2 sp=p-sunP; float d=length(sp); float an=atan(sp.y,sp.x); c+=sun*star*(.0035/(d*d+.0012)*.5+.05*exp(-d*3.2)+.03*exp(-d*1.4)*(.7+.3*vn(vec2(an*5.,time*.1)))); c+=sun*star*smoothstep(.034,.028,d)*1.5;
         o=vec4(c*expo,1.); }`, { b0: null, b1: null, b2: null, sun: null, cam: new THREE.Vector2(), asp: new THREE.Vector2(), sunP: new THREE.Vector2(), seed: 0, star: 1, time: 0, expo: 1 });
-    this.pField = new Pass(`uniform sampler2D tDye; uniform float ext; out vec4 o; void main(){ vec4 d=texture(tDye,uv); float h=d.g; vec3 e=vec3(1.,.36,.09)*min(h,3.)*1.5+vec3(.9,.8,.6)*max(0.,h-2.2)*1.3; float x=ext*(d.r*.030+d.b*.10+d.a*.02)+min(h,2.)*.05; o=vec4(e*(.10+.05*min(h,3.)),x); }`, { tDye: null, ext: 1 });
-    this.dustM = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: `precision highp float; in vec3 position; uniform mat4 viewProj; uniform vec2 gc,gs; uniform float z; out vec2 w; void main(){ w=position.xy*gs+gc; gl_Position=viewProj*vec4(w,z,1.); }`, fragmentShader: `precision highp float; in vec2 w; out vec4 o; uniform sampler2D tDye,tL,tV; uniform vec2 gc,gs; uniform vec3 dc; uniform float k,fireK,expo,time; ${NOISE}
+    this.pField = new Pass(`uniform sampler2D tDye; uniform float ext; out vec4 o; void main(){ vec4 d=texture(tDye,uv); float h=d.g/(1.+d.g*.42); vec3 e=vec3(1.,.36,.09)*min(h,3.)*1.5+vec3(.9,.8,.6)*max(0.,h-1.5)*.9; float x=ext*(d.r*.030+d.b*.10+d.a*.02)+min(h,2.)*.05; o=vec4(e*(.10+.05*min(h,3.)),x); }`, { tDye: null, ext: 1 });
+    this.dustM = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: `precision highp float; in vec3 position; uniform mat4 viewProj; uniform vec2 gc,gs; uniform float z; out vec2 w; void main(){ w=position.xy*gs+gc; gl_Position=viewProj*vec4(w,z,1.); }`, fragmentShader: `precision highp float; in vec2 w; out vec4 o; uniform sampler2D tDye,tL,tV; uniform vec2 gc,gs; uniform vec3 dc; uniform float k,fireK,expo,time; uniform vec4 pl[4]; ${NOISE}
       void main(){ vec2 q=(w-gc)/gs+.5; vec4 d=texture(tDye,q); vec3 L=texture(tL,q).rgb; vec2 v=texture(tV,q).xy;
         float dt=vn(w*.55+v*.02)*.6+vn(w*1.4+9.-v*.03)*.4; float dn=d.r*(.62+.76*dt);
         float od=(dn*.42+d.b*1.5+d.a*.4)*k; float a=1.-exp(-od);
         vec3 c=dc*min(L,vec3(6.))*dn*.27+vec3(.35,.33,.32)*L*d.b*.5+vec3(.6,.9,1.15)*(L+.05)*d.a*.6;
-        float h=max(0.,d.g*(.55+.9*dt)-.05); vec3 f=vec3(1.7,.42,.07)*smoothstep(0.,1.,h)*h+vec3(1.5,.95,.4)*smoothstep(.8,2.6,h)*1.6+vec3(1.6,1.6,1.7)*smoothstep(3.,7.,h)*2.;
-        o=vec4((c*k+f*fireK)*expo,a*(1.-min(.8,h*.2))); }`, uniforms: { viewProj: { value: this.vp }, gc: { value: this.gc }, gs: { value: this.gs }, z: { value: -1.5 }, tDye: { value: null }, tL: { value: null }, tV: { value: null }, dc: { value: new THREE.Color() }, k: { value: 1 }, fireK: { value: 1 }, expo: { value: 1 }, time: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
+        float h=max(0.,d.g*(.55+.9*dt)-.05); h=h/(1.+h*.26); float sh=1.; for(int i=0;i<4;i++){ vec2 e=w-pl[i].xy; sh*=1.-pl[i].z*exp(-dot(e,e)/(pl[i].w*pl[i].w)); } vec3 f=vec3(1.7,.42,.07)*smoothstep(0.,1.,h)*h+vec3(1.5,.95,.4)*smoothstep(.8,2.6,h)*1.6+vec3(1.2,1.1,1.)*smoothstep(2.4,3.6,h)*.8; f/=1.+dot(f,vec3(.3,.5,.2))*.42;
+        o=vec4((c*k*(.35+.65*sh)+f*fireK*sh)*expo,a*(1.-min(.8,h*.2))*(.5+.5*sh)); }`, uniforms: { viewProj: { value: this.vp }, gc: { value: this.gc }, gs: { value: this.gs }, z: { value: -1.5 }, tDye: { value: null }, tL: { value: null }, tV: { value: null }, dc: { value: new THREE.Color() }, k: { value: 1 }, fireK: { value: 1 }, expo: { value: 1 }, time: { value: 0 }, pl: { value: this.clear } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
     const qg = new THREE.BufferGeometry(); qg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); qg.setIndex([0, 1, 2, 0, 2, 3]); const qm = new THREE.Mesh(qg, this.dustM); qm.frustumCulled = false; this.dustS.add(qm);
     this.pre = new Pass(`uniform sampler2D t; uniform vec2 px; out vec4 o; void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 q=vec2(float(i&1),float(i>>1))-.5; vec3 s=min(texture(t,uv+q*px*2.).rgb,vec3(40.)); float l=max(s.r,max(s.g,s.b)); s*=1./(1.+l*.25); c+=s; } c*=.25; float l=max(c.r,max(c.g,c.b)); c/=max(.25,1.-l*.25); l=max(c.r,max(c.g,c.b)); o=vec4(c*smoothstep(.55,1.6,l)+c*.02,1.); }`, { t: null, px: new THREE.Vector2() });
     this.pDown = new Pass(`uniform sampler2D t; uniform vec2 px; out vec4 o; void main(){ vec3 c=texture(t,uv).rgb*4.; c+=texture(t,uv+px).rgb+texture(t,uv-px).rgb+texture(t,uv+vec2(px.x,-px.y)).rgb+texture(t,uv+vec2(-px.x,px.y)).rgb; o=vec4(c/8.,1.); }`, { t: null, px: new THREE.Vector2() });
@@ -67,8 +67,8 @@ export class Stage {
       vec3 tm(vec3 x){ x*=.82; vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14; return clamp(a/b,0.,1.); }
       void main(){ vec2 q=uv; for(int i=0;i<nr;i++){ vec2 d=(uv-rip[i].xy)*vec2(asp,1.); float l=length(d)+1e-4; float x=(l-rip[i].z)/rip[i].w; q-=d/l/vec2(asp,1.)*exp(-x*x)*ripS[i]; }
         if(haze>0.){ vec2 dq=vr.xy+uv*vr.zw; float h=min(texture(tDye,dq).g,2.); q+=vec2(sin(uv.y*160.+time*19.),cos(uv.x*170.-time*23.))*h*.0011*haze; }
-        vec2 c=uv-.5; float e=dot(c,c); vec2 sh=c*(e*.010+ca*.012); vec3 col; col.r=texture(t,q+sh).r; col.g=texture(t,q).g; col.b=texture(t,q-sh).b;
-        vec3 b=texture(tB,q).rgb; col+=b*.62; col*=tint; col*=1.-e*.75; col+=vec3(1.,.12,.05)*hurt*smoothstep(.12,.55,e)*.7; col=mix(col,vec3(3.),flash);
+        vec2 c=uv-.5; float e=dot(c,c); vec2 sh=c*(e*.010+ca*.012*smoothstep(.06,.4,e)); vec3 col; col.r=texture(t,q+sh).r; col.g=texture(t,q).g; col.b=texture(t,q-sh).b;
+        vec3 b=texture(tB,q).rgb; col+=b*.62; col*=tint; col*=1.-e*.75; col+=vec3(1.,.12,.05)*hurt*smoothstep(.16,.52,e)*.6; col=mix(col,vec3(3.),flash);
         col=tm(col*mix(.45,1.55,bright*.5)); float l=dot(col,vec3(.25,.6,.15)); col=mix(vec3(l),col,1.10-desat); col=pow(col,vec3(1./2.2)); col+=(h12(gl_FragCoord.xy+fract(time)*61.)-.5)*.020; o=vec4(col*(1.-fade),1.); }`,
       { t: null, tB: null, tDye: null, rip: Array.from({ length: 8 }, () => new THREE.Vector4()), ripS: new Array(8).fill(0), nr: 0, asp: 1, time: 0, hurt: 0, desat: 0, fade: 0, ca: 0, flash: 0, haze: 1, bright: 1, vr: new THREE.Vector4(), tint: new THREE.Vector3(1, 1, 1) });
   }
@@ -90,7 +90,7 @@ export class Stage {
   }
   render(dt: number, v: View) {
     const r = this.r, T = this.T, E = this.env; this.time += dt; this.resize(); this.setCam(v); r.info.reset();
-    const tilt = v.tilt > 0.01; const m = tilt ? 1.55 : 1.24; const gh = T.gi; let gw = Math.max(64, Math.round(gh * this.aspect * (tilt ? 0.92 : 1) / 32) * 32); gw = Math.min(gw, gh * 4); this.gi.resize(gw, gh);
+    const tilt = v.tilt > 0.01; const m = tilt ? 1.55 : 1.34; const gh = T.gi; let gw = Math.max(64, Math.round(gh * this.aspect * (tilt ? 0.92 : 1) / 32) * 32); gw = Math.min(gw, gh * 4); this.gi.resize(gw, gh);
     const sz = Math.ceil(this.viewH * m / 2) * 2; this.gs0.copy(this.gs); this.gc0.copy(this.gc); this.gs.set(sz * gw / gh, sz); const tex = sz / gh; const sn = tex * 8; this.gc.set(Math.round(v.x / sn) * sn, Math.round((v.y + (tilt ? this.viewH * 0.12 : 0)) / sn) * sn);
     if (this.first || Math.abs(this.gc.x - this.gc0.x) > sz * 0.7 || Math.abs(this.gc.y - this.gc0.y) > sz * 0.7) { this.gc0.copy(this.gc); this.gs0.copy(this.gs); this.fluid.fresh = true; }
     const da = gw / gh; this.fluid.resize(Math.round(T.vel * da), T.vel, Math.round(T.dye * da), T.dye);
@@ -112,7 +112,7 @@ export class Stage {
     const du = this.dustM.uniforms; du.tDye!.value = this.fluid.dye.a.texture; du.tL!.value = this.gi.light; du.tV!.value = this.fluid.vel.a.texture; du.dc!.value.setRGB(...E.dustCol); du.expo!.value = E.expo; du.k!.value = tilt ? 0.35 : 1; du.fireK!.value = 0.8; du.z!.value = tilt ? 0.6 : -1.5; if (!tilt) r.render(this.dustS, this.dummy);
     r.render(this.main.scene, this.dummy);
     for (const mt of [P.mat, R.mat]) { const u = mt.uniforms; u.viewProj!.value = this.vp; u.tL!.value = this.gi.light; u.gc!.value.copy(this.gc); u.gs!.value.copy(this.gs); u.expo!.value = E.expo; }
-    r.render(R.scene, this.dummy); r.render(P.scene, this.dummy); du.k!.value = tilt ? 0.35 : 0.30; du.fireK!.value = 0.55; du.z!.value = 1.2; r.render(this.dustS, this.dummy);
+    r.render(R.scene, this.dummy); r.render(P.scene, this.dummy); du.k!.value = tilt ? 0.35 : 0.30; du.fireK!.value = tilt ? 0.55 : 0.2; du.z!.value = 1.2; r.render(this.dustS, this.dummy);
     // bloom
     const B = this.blooms; this.pre.set({ t: this.hdr.texture }).u.px!.value.set(1 / this.w, 1 / this.h); this.pre.render(r, B[0]!);
     for (let i = 1; i < B.length; i++) { const s = B[i - 1]!; this.pDown.set({ t: s.texture }).u.px!.value.set(1 / s.width, 1 / s.height); this.pDown.render(r, B[i]!); }

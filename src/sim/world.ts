@@ -137,7 +137,7 @@ export class World {
     }
     const t = this.get(h.tid); if (!t) { h.st = 0; return; }
     const c = Math.cos(t.a), s = Math.sin(t.a); let hx = t.x + h.lx * c - h.ly * s, hy = t.y + h.lx * s + h.ly * c; if (h.mod >= 0 && t.mods?.[h.mod]?.on) { const mp = this.modPos(t, t.mods[h.mod]!); hx = mp.x; hy = mp.y; } h.x = hx; h.y = hy; h.t += dt; t.hookedBy = e.id;
-    let dx = hx - e.x, dy = hy - e.y; const d = hyp(dx, dy) || 1e-3; dx /= d; dy /= d; if (d > p.st.hookR * 1.9) { this.unhook(e, false); this.ev('snap', (e.x + hx) / 2, (e.y + hy) / 2); return; }
+    let dx = hx - e.x, dy = hy - e.y; const d = hyp(dx, dy) || 1e-3; dx /= d; dy /= d; if (d > p.st.hookR * 1.9) { this.unhook(e, false); this.ev('snap', hx, hy, { id: e.id }); return; }
     const heavy = t.fixed || t.mass > 40; const minL = t.pl ? 5 : heavy ? t.r * 0.4 + 2 : 2.6 + t.r + (t.tow ? 1.5 : 0); const rs = (heavy ? 24 : t.tow ? 14 : 20) * Math.sqrt(p.st.reel) * clamp(1.15 - (heavy ? 0 : t.mass / 60), 0.4, 1.1); h.len = Math.max(minL, Math.min(h.len, d + 0.6) - rs * dt);
     if (t.k === 'mod' && d < 3.4) { this.graft(e, t); return; } if (t.k === 'recorder' && t.data?.scoop && d < 3 && !this.ghost) { this.ev('recorder', t.x, t.y, { id: t.id }); t.dead = true; h.st = 0; return; }
     if (d > h.len) { const rel = (t.vx - e.vx) * dx + (t.vy - e.vy) * dy; const im1 = 1 / e.mass, im2 = t.fixed ? 0 : 1 / t.mass; const want = -(d - h.len) * 9; const imp = rel > want ? (rel - want) / (im1 + im2) : 0; e.vx += dx * imp * im1; e.vy += dy * imp * im1; if (!t.fixed) this.push(t, -dx * imp * im2, -dy * imp * im2);

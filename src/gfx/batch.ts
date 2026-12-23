@@ -44,6 +44,7 @@ export function meshMaterial() {
       vec3 col=alb*(1.-metal*.45)*(diff+key+amb*(.55+.45*N.z)+vec3(.30,.31,.34)*rk*max(0.,dot(N,vec3(-.35,.45,.82))))*ao + sc*(min(F,vec3(4.))*sp*2.+sunCol*sp2*(.15+sv)*1.2)*ao;
       float fr=pow(max(0.,1.-max(0.,dot(N,V))),3.); col+=F*fr*.35*ao;
       vec3 em=mix(vA.rgb*vA.rgb,vA.rgb*vA.rgb*vT.rgb,vB.a)*vA.a*2.6*vX.y; col+=em;
+      float rim=max(0.,vX.z-1.); if(rim>0.){ float rm=pow(clamp(1.-N.z,0.,1.),1.4); col+=(alb*(.38+rm*.5)+mix(vec3(1.),vT.rgb,.6)*rm*.28)*rim*ao; }
       float ht=vX.x; col+=vec3(1.5,.30,.04)*ht*ht*(.10+.9*fr+.9*(1.-ao)+metal*.35)*.9;
       col=mix(col,vec3(.55,.85,1.1)*(.35+F+fr),vX.w*(.35+.35*hh(floor(vP*5.))));
       col=mix(col,vec3(1.5,1.35,1.2)+alb,vT.a);
