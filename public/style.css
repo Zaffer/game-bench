@@ -396,3 +396,16 @@ body[data-mode=deep] #hint{top:auto;bottom:calc(var(--u)*4);font-size:calc(var(-
 @media (max-aspect-ratio:4/5){body:has(#vs) #pausebtn{top:calc(var(--u)*13)}}
 
 .log p{margin:0 0 calc(var(--u)*1.1);line-height:1.35;font-size:calc(var(--u)*2)}.log b{display:block;font-size:.8em;letter-spacing:.06em}
+
+/* a panel owns the screen: the flight HUD waits behind it */
+body[data-panel] #hud>:not(#toast):not(#vscard){visibility:hidden}
+body[data-panel] #toast{top:auto;bottom:calc(var(--u)*9);background:#0d0708e6;padding:.25em .9em;z-index:9}body[data-panel] #toast:empty{display:none}
+.wh{color:#fff;text-shadow:0 0 .4em #fff8}
+#obj .t:not(:empty),#obj .s:not(:empty){background:linear-gradient(90deg,#0d0708b8,#0d070880 70%,#0d070800);padding:.18em 1.6em .18em .5em;margin-left:-.5em}#obj .s:not(:empty){margin-top:0}
+#radio .n:not(:empty){display:inline-block;background:#0d0708cc;padding:.3em .7em .2em;margin-left:-.4em}
+#result .recs .rec{padding:calc(var(--u)*2) calc(var(--u)*2.6)}#result .recs .rec b{font:800 calc(var(--u)*3.8)/1 BS;text-transform:uppercase;color:#ffdcae;display:block}#result .recs .rec small{font-size:calc(var(--u)*2)}#result .recs .rec p{font-size:calc(var(--u)*2)}
+@media (max-height:480px),(max-aspect-ratio:1/1){#result .recs .rec{padding:.6em 1em}#result .recs .rec b{font-size:calc(var(--u)*2.8)}}
+#obj{max-width:calc(var(--u)*62)}#crew{top:calc(var(--u)*12.4)}
+.kept:has(.parts) .keep p{max-width:11.5em;min-width:0}
+@media (min-aspect-ratio:1/1){#result .recs{flex:1;max-width:calc(var(--u)*84)}#result .recs .rec b{font-size:calc(var(--u)*5)}}
+#result .recs .rec{position:relative;padding-left:calc(var(--u)*6)}#result .recs .rec::before{content:"";position:absolute;left:calc(var(--u)*2);top:calc(var(--u)*2.8);width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);border-radius:50%;background:var(--or);box-shadow:0 0 calc(var(--u)*2.4) var(--or);animation:lampb 1.6s ease-in-out infinite}@keyframes lampb{50%{opacity:.25;box-shadow:none}}

@@ -114,6 +114,7 @@ export const SCENES: Record<string, Node[]> = {
   m4_guns: [M('You are removing office property. Please stop removing office property.')],
   m4_half: [M('I note that you are still here. I am disappointed, but I am not surprised. Reinforcements have been requisitioned from both departments.', 'displeased')],
   m4_both: [T('Both? Why would it have both? Captain, those are Concord and Berths. On the same side!', 'angry')],
+  m4_ram: [T('It\'s lining up on you! Get a rock between you and it. No, a bigger one!', 'angry')],
   m4_recess: [M('This audit will now adjourn. Clerks, please restore the missing items.'), T('It\'s bolting its guns back on! Those little ones, get the little ones!', 'angry')],
   m4_resume: [M('Thank you for your patience. Where were we.', 'neutral')],
   m4_core: [T('Hatch is off! That\'s the heart of it. Hook it and pull!', 'grin')],

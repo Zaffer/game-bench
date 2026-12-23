@@ -176,3 +176,35 @@ def node(m):
     pr += [(.34, 1.8), (.001, 1.8)]
     m.lathe(pr, IVORY, 16, axis='z', mats=[COPPER] + [IVORY, IVORY, COPPER] * 4 + [COPPER][:0] + [COPPER]); m.lathe([(.001, 1.75), (.3, 1.85), (.36, 2.1), (.2, 2.35), (.001, 2.4)], G_CYAN, 12, axis='z', wear=0, split=70)
     m.anchor('core', 0, 0, 2.1)
+
+
+@mesh('b_barge', sub=2.2, ao_dist=1.2, chips=70, view=.45)
+def barge(m):
+    """a goods barge: two lanes of other people's boxes, a wheelhouse nobody has washed, and a gantry"""
+    HULL = mat('6e4a3a', .1, .6, .6, wearc='c08a6a', wear=.6, grime=1.1); TEAL = mat('3d7f7a', .05, .5, wearc='bfe0da', wear=.5, grime=.8); MUS = mat('c9973a', .05, .5, wearc='ffe9b0', wear=.55, grime=.8); BRICK = mat('9c4334', .05, .55, wearc='f0b09a', wear=.5, grime=.9); PALE = mat('b9b2a0', .05, .5, wearc='ffffff', wear=.45, grime=.8)
+    m.plate(sym([(8.8, 0), (8.6, 1.5), (7.2, 2.9), (-7.4, 2.9), (-8.0, 2.3), (-8.0, 0)]), -1.5, -.3, HULL, .22, bottom=True)
+    m.plate(sym([(8.2, 0), (8.0, 1.3), (6.9, 2.45), (-7.2, 2.45), (-7.2, 0)]), -.3, -.12, DECK, .06)
+    for s in m.both():
+        m.box(-.2, 2.72, -.3, 14.0, .22, .36, HULL, .06); m.hazard(5.9, 2.1, -.115, 1.8, .26, 6)
+        for k in range(9): m.box(-6.6 + k * 1.6, 2.86, -.9, .26, .22, .8, STEEL, .05, skirt=0)
+        cols = [TEAL, MUS, BRICK, PALE] if s > 0 else [BRICK, PALE, TEAL, MUS]
+        for k in range(4):                                            # container lanes, one missing on the port side
+            if s < 0 and k == 2: m.box(-4.3 + k * 2.5, 1.55, -.12, 2.1, 1.2, .05, BLACK, .02, skirt=0); continue
+            x = -4.3 + k * 2.5; h = 1.0 + (.95 if (k + (s > 0)) % 3 == 0 else 0); c = cols[k]
+            m.box(x, 1.55, -.12, 2.2, 1.3, h, c, .06)
+            for j in range(6): m.box(x - .9 + j * .36, 1.55, -.12 + h, .12, 1.15, .05, c, .015, skirt=0)
+            m.box(x + 1.1, 1.55, .1, .05, 1.0, h - .4, STEEL, .02, skirt=0)
+            if k == 1: m.digits('19' if s > 0 else '07', x, 1.55, h - .06, .6, PALE, rot=0)
+        m.nozzle(-8.0, 1.9, -.75, .8, 1.3, FR, GT, 12); m.lamp(7.6, 1.5, -.1, .16)
+        m.disc(6.6, 1.1, -.12, .28, .5, STEEL, 10, .06); m.disc(7.3, .5, -.12, .2, .4, STEEL, 10, .05)
+    # wheelhouse aft, washing line and all
+    m.cbox(-6.5, 0, -.12, 1.7, 3.2, 1.5, PALE, .25, .1); m.cbox(-6.4, 0, 1.38, 1.3, 2.2, .8, TEAL, .2, .08)
+    for k in range(5): m.box(-5.72, -.8 + k * .4, 1.6, .06, .28, .34, GT, .02, skirt=0)
+    m.vent(-6.9, .9, 2.2, .5, .5, 4, h=.12); m.tube([(-6.9, -.7, 2.1), (-6.9, -.7, 3.4)], .06, STEEL, 5); m.lathe([(.001, 0), (.3, .06), (.36, .2), (.3, .22), (.001, .1)], PALE, 12, at=(-6.6, .1, 2.2), axis='z')
+    # gantry crane straddling the lanes
+    for s in m.both(): m.bar((3.6, 2.5, -.1), (3.6, 2.5, 2.7), .22, .22, YELLOW, .04)
+    m.truss((3.6, -2.6, 2.7), (3.6, 2.6, 2.7), .5, YELLOW, 7, .1); m.drum(3.6, .3, 2.5, .28, .6); m.hazard(3.6, 0, 3.0, .4, 1.4, 5, rot=math.pi / 2)
+    # the empty cradle in the middle, where the grey one sits
+    for k in range(5): m.box(-3.6 + k * 1.7, 0, -.12, .18, 1.5, .16, YELLOW, .03)
+    m.digits('88', 7.55, 0, -.11, .7, PALE, rot=-math.pi / 2)
+    for i, (x, y) in enumerate(((-9.0, 1.9), (-9.0, -1.9))): m.anchor(f'eng{i}', x, y, -.75)

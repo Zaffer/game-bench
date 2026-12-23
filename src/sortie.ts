@@ -14,16 +14,19 @@ import { inp } from './core/input';
 import { BARKS, NAMES, RECORDERS } from './story/script';
 import { ABIL, FOES, GRAFT, MODS } from './sim/defs';
 import { mealApply } from './base/data';
+/** lessons stay up until the next one replaces them */
+const HOLD: Record<string, number> = { move: 45, fire: 40, vent: 75, hook: 60, tow: 20 };
 export const HINTS: Record<string, () => string> = {
   move: () => `${glyph('move')} to fly, ${glyph('aim')} to point`,
   fire: () => inp.dev === 'touch' ? 'Drag the right side of the screen to aim and fire' : `Hold ${glyph('fire')} to shoot`,
-  vent: () => `${glyph('vent')} to vent. Wait until heat passes the <b class="or">white tick</b> for a white vent`,
+  vent: () => `${glyph('vent')} to vent. Wait until heat passes the <b class="wh">white tick</b> for a white vent`,
   hook: () => inp.dev === 'touch' ? `Hold ${glyph('hook')} and drag from it to aim the line. Let go to throw` : `Hold ${glyph('hook')} to hook and reel. Aim to swing. Let go to throw`,
   tow: () => `Hold ${glyph('hook')} to keep the line on. Let go only if you must`,
   kick: () => `${glyph('kick')} to kick: a short dash that passes through shots`,
   tear: () => `Hook a ship and keep pulling: its <b class="or">guns and shields tear off</b>. Reel them in to wear them`,
   read: () => `<b class="or">The Herald has read you.</b> Fight some other way for a bit, or take the Herald down`,
   plate: () => `<b class="or">Plated.</b> Break it with a thrown rock, a vent, or by tearing a part off`,
+  ram: () => `<b class="or">It is going to ram.</b> Stand in front of a big rock, or throw one at its nose`,
   surge: () => `It is bolting. <b class="or">Pull the other way</b>, or ${glyph('kick')} to wrench it loose`,
   chase: () => `${glyph('hook')} the orange box and hold on. Your hook reaches further than you think`,
   adrift: () => `Adrift. ${glyph('hook')} them before the ring runs out, or the Depot has them back`,
@@ -33,7 +36,7 @@ export interface Result { win: boolean; scrap: number; kills: number; time: numb
 export class Sortie implements Host {
   w: World; gen: Script; wait: Wait = 0; def: MDef; over = 0; objText = ''; objSub = ''; pts?: () => { x: number; y: number }[]; floor = 0; bossE: Ent | null = null; bossN = ''; choice = ''; recs: number[] = []; ended = false; t0 = 0; lastN = 0; fxh: Host['fx']; focusT?: { x: number; y: number; h: number; k: number }; stormK = 0; music_ = 'sill'; hinted = new Set<string>(); reelN = 0; guests = 0; combat = 0; quietT = 0;
   constructor(public g: Game, def: MDef, public opt: { remote?: boolean; from?: number } = {}) { this.from = this.at = opt.from ?? 0;
-    this.def = def; const w = (this.w = new World(def.seed)); w.R = def.R; w.names = NAMES; const env = ENVS[def.env] ?? ENVS.shallows!; g.st.env = env; w.dust = [...env.dust]; w.dustSeed = env.seed; w.diff = (def.n < 100 ? [0.86, 0.9, 0.94, 0.95, 0.98, 1.12, 1.18, 1.2, 1.34][def.n] ?? 1.1 : w.diff) * (1 - 0.09 * Math.min(4, S.flags['fail_' + def.id] ?? 0)); const r = new Rng(def.seed * 31 + 5); def.build(w, r);
+    this.def = def; const w = (this.w = new World(def.seed)); w.R = def.R; w.names = NAMES.filter(n => n !== 'Dobbs' && !S.crew.some(c => c[1] === n)); const env = ENVS[def.env] ?? ENVS.shallows!; g.st.env = env; w.dust = [...env.dust]; w.dustSeed = env.seed; w.diff = (def.n < 100 ? [0.86, 0.9, 0.94, 0.95, 0.98, 1.12, 1.18, 1.2, 1.34][def.n] ?? 1.1 : w.diff) * (1 - 0.09 * Math.min(4, S.flags['fail_' + def.id] ?? 0)); const r = new Rng(def.seed * 31 + 5); def.build(w, r);
     if (boon('odd_school') && def.n !== 7 && !isOdd(def.n) && !opt.remote) { const s = w.squad(0, w.reel.x + 5, w.reel.y + 3, ['pip'], { alert: true, play: 'escort' }); const t = s.m[0]!; t.ally = 1; t.tint = [0.55, 0.95, 0.6]; t.hp = t.max = t.max * 3; t.name = 'Little Tom'; }
     if (S.crew.length && S.mission >= 6 && def.n !== 7 && !isOdd(def.n) && !opt.remote) { const s = w.squad(0, w.reel.x - 5, w.reel.y + 3, S.crew.map(c => c[0]), { alert: true, play: 'escort' }); s.m.forEach((t, i) => { t.ally = 1; t.tint = [0.55, 0.95, 0.6]; t.hp = t.max = t.max * 2; t.name = S.crew[i]![1]; }); }
     g.view.scatter(def.seed, def.R, 95, def.hulks ?? 7); g.view.props = g.view.props.filter(p => hyp(p.x - w.reel.x, p.y - w.reel.y) > 40 || p.m.startsWith('rock')); g.view.tender = undefined; g.view.zone = undefined; g.view.storm = 0; g.view.reel = w.reel;
@@ -47,7 +50,7 @@ export class Sortie implements Host {
   progV = 0; progL = '';
   prog(f: number, l = '') { this.progV = f; this.progL = l; ui.hud.prog(f, l); }
   boss(e: Ent | null, n = '') { this.bossE = e; this.bossN = n; if (!e) ui.hud.boss('', []); else snd.play('boss_horn', { ui: true }); }
-  hint(id: string) { if ((S.seen['h_' + id] ?? 0) > 2) return; S.seen['h_' + id] = (S.seen['h_' + id] ?? 0) + 1; const h = HINTS[id]; if (h) ui.hud.hint(h(), 11); this.g.net?.cast({ t: 'hint', id }); }
+  hint(id: string) { if ((S.seen['h_' + id] ?? 0) > 2) { if (HOLD[id]) ui.hud.hint(''); return; } S.seen['h_' + id] = (S.seen['h_' + id] ?? 0) + 1; const h = HINTS[id]; if (h) ui.hud.hint(h(), HOLD[id] ?? 11); this.g.net?.cast({ t: 'hint', id }); }
   music(t: string, floor = 0) { this.music_ = t; this.floor = floor; void snd.music(t); }
   xcore = 0;
   from = 0; at = 0; cp(n: number) { if (n > this.at) { this.at = n; if (n > this.from && !this.opt.remote) ui.hud.toast('Marked', 'If it goes wrong, you start again from here'); } }
@@ -93,6 +96,7 @@ export class Sortie implements Host {
       case 'ping': if (this.def.n !== 7 && this.w.byId.get(e.id)?.plate && !this.said.has('plate') && !S.seen.v_plate && this.w.players.some(p => hyp(p.x - e.x, p.y - e.y) < 30)) { this.said.add('plate'); S.seen.v_plate = 1; this.radio('plate'); this.hint('plate'); } break;
       case 'plateoff': if (this.def.n !== 7 && this.said.has('plate') && !this.said.has('off')) { this.said.add('off'); this.radio('plateoff'); } break;
       case 'read': if (!this.said.has('read')) { this.said.add('read'); if (!S.seen.v_read && this.def.n !== 7) { S.seen.v_read = 1; this.radio('read'); } this.hint('read'); } break;
+      case 'ram': if (!this.said.has('ram')) { this.said.add('ram'); this.radio('m4_ram', true); } this.hint('ram'); break; case 'reeling': ui.hud.toast('It is reeling', 'Its bolts are loose. Pull'); this.fxh.shake(0.8); break;
       case 'surge': this.hint('surge'); break; case 'wrench': ui.hud.toast(['', 'It gives', 'It gives a bit more', 'Nearly out'][e.n] ?? 'Nearly out'); break;
       case 'adrift': if (this.def.n !== 6 || this.w.told > 0) this.hint('adrift'); break;
       case 'hail': { const en = this.w.byId.get(e.id); ui.hud.toast(`${esc(en?.name ?? 'One of them')} ${en?.ally ? 'stands down' : 'lets go'}`, 'and flies with you'); break; }
