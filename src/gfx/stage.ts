@@ -89,7 +89,7 @@ export class Stage {
   }
   setTier(t: number) { this.tier = clamp(t, 0, 4) | 0; this.T = TIERS[this.tier]!; this.dyn = 1; this.w = 0; this.first = true; }
   resize() {
-    const cw = Math.max(320, innerWidth), ch = Math.max(240, innerHeight); const dpr = Math.min(devicePixelRatio || 1, this.T.dpr) * this.T.scale * this.dyn * (this.tier >= 4 && (devicePixelRatio || 1) < 1.4 ? 1.35 : 1); let w = Math.round(cw * dpr), h = Math.round(ch * dpr);
+    const cw = Math.max(320, innerWidth), ch = Math.max(240, innerHeight); const dpr = Math.max(Math.min(devicePixelRatio || 1, this.T.dpr) * this.T.scale * this.dyn * (this.tier >= 4 && (devicePixelRatio || 1) < 1.4 ? 1.35 : 1), /* a small screen is cheap: never go blocky on one */ Math.min(1, 420 / Math.min(cw, ch))); let w = Math.round(cw * dpr), h = Math.round(ch * dpr);
     const cap = this.tier >= 4 ? 9.4e6 : this.tier === 3 ? 4.2e6 : this.tier === 2 ? 2.4e6 : this.tier === 1 ? 1.2e6 : 0.42e6; const px = w * h; if (px > cap) { const k = Math.sqrt(cap / px); w = Math.round(w * k); h = Math.round(h * k); }
     this.aspect = cw / ch; if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.hdr?.dispose(); this.blooms.forEach(b => b.dispose());
     this.hdr = rt(w, h, { depthBuffer: true, samples: this.T.samples }); this.blooms = []; let bw = w, bh = h; for (let i = 0; i < this.T.bloom; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); this.blooms.push(rt(bw, bh)); }
