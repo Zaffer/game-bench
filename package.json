@@ -1,0 +1,24 @@
+{
+  "name": "tenderhook",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun tools/build.ts",
+    "dev": "bun tools/dev.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/big-shoulders-display": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "three": "0.188.0",
+    "trystero": "0.27.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

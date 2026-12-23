@@ -1,0 +1,93 @@
+// Runs one flight: mission script, HUD, score, failure, results.
+import type { Game } from './game';
+import { World, Ent } from './sim/world';
+import type { MDef, Host, Script, Wait } from './sim/missions';
+import { MISSIONS } from './sim/missions';
+import { compute, STARTER } from './sim/ship';
+import { Rng, clamp, hyp, rnd } from './core/math';
+import { ENVS } from './gfx/stage';
+import { ui, glyph, el, btn, esc } from './ui/ui';
+import { S, save } from './core/save';
+import { snd } from './core/audio';
+import { inp } from './core/input';
+import { BARKS, NAMES, RECORDERS } from './story/script';
+import { ABIL, GRAFT, MODS } from './sim/defs';
+import { mealApply } from './base/data';
+export const HINTS: Record<string, () => string> = {
+  move: () => `${glyph('move')} to fly, ${glyph('aim')} to point`,
+  fire: () => inp.dev === 'touch' ? 'Drag the right side of the screen to aim and fire' : `Hold ${glyph('fire')} to shoot`,
+  vent: () => `${glyph('vent')} to vent. Wait until heat passes the <b class="or">white tick</b> for a white vent`,
+  hook: () => inp.dev === 'touch' ? `Hold ${glyph('hook')} and drag from it to aim the line. Let go to throw` : `Hold ${glyph('hook')} to hook and reel. Aim to swing. Let go to throw`,
+  tow: () => `Hold ${glyph('hook')} to keep the line on. Let go only if you must`,
+  kick: () => `${glyph('kick')} to kick: a short dash that passes through shots`,
+  tear: () => `Hook a ship and keep pulling: its <b class="or">guns and shields tear off</b>. Reel them in to wear them`,
+  hail: () => `<b class="or">Stun</b> one with a vent, a kick or a thrown rock. Then ${glyph('hook')} it and hold until it hears you`,
+};
+export interface Result { win: boolean; scrap: number; kills: number; time: number; recs: number[]; def: MDef; reward: { scrap: number; cores: number }; allies: number; best: number }
+export class Sortie implements Host {
+  w: World; gen: Script; wait: Wait = 0; def: MDef; over = 0; objText = ''; objSub = ''; pts?: () => { x: number; y: number }[]; floor = 0; bossE: Ent | null = null; bossN = ''; choice = ''; recs: number[] = []; ended = false; t0 = 0; lastN = 0; fxh: Host['fx']; focusT?: { x: number; y: number; h: number; k: number }; stormK = 0; music_ = 'sill'; hinted = new Set<string>(); reelN = 0; guests = 0; combat = 0; quietT = 0;
+  constructor(public g: Game, def: MDef, public opt: { remote?: boolean } = {}) {
+    this.def = def; const w = (this.w = new World(def.seed)); w.R = def.R; w.names = NAMES; const env = ENVS[def.env] ?? ENVS.shallows!; g.st.env = env; w.dust = [...env.dust]; w.dustSeed = env.seed; w.diff = (def.n < 100 ? 0.86 + def.n * 0.045 : w.diff) * (1 - 0.09 * Math.min(4, S.flags['fail_' + def.id] ?? 0)); const r = new Rng(def.seed * 31 + 5); def.build(w, r);
+    g.view.scatter(def.seed, def.R, 95, def.hulks ?? 7); g.view.props = g.view.props.filter(p => hyp(p.x - w.reel.x, p.y - w.reel.y) > 40 || p.m.startsWith('rock')); g.view.tender = undefined; g.view.storm = 0; g.view.reel = w.reel;
+    this.fxh = { explode: (x, y, n) => g.fx.explode(x, y, n), shake: v => g.fx.addShake(v) };
+    this.gen = def.run(w, this, r);
+  }
+  get fx() { return this.fxh; }
+  // ─── Host
+  radio(sc: string, front = false) { this.g.net?.cast({ t: 'radio', sc, front }); return ui.radio.play(sc, front); }
+  obj(t: string, pts?: () => { x: number; y: number }[], sub = '') { this.objText = t; this.objSub = sub; this.pts = pts; ui.hud.obj(t, sub); }
+  progV = 0; progL = '';
+  prog(f: number, l = '') { this.progV = f; this.progL = l; ui.hud.prog(f, l); }
+  boss(e: Ent | null, n = '') { this.bossE = e; this.bossN = n; if (!e) ui.hud.boss('', 0); else snd.play('boss_horn', { ui: true }); }
+  hint(id: string) { if ((S.seen['h_' + id] ?? 0) > 2) return; S.seen['h_' + id] = (S.seen['h_' + id] ?? 0) + 1; const h = HINTS[id]; if (h) ui.hud.hint(h(), 11); this.g.net?.cast({ t: 'hint', id }); }
+  music(t: string, floor = 0) { this.music_ = t; this.floor = floor; void snd.music(t); }
+  collect(kind: string, n = 0) { if (kind === 'rec') { let i = n; if (i === 100) { const left = RECORDERS.map((_, k) => k).filter(k => k !== 3 && k !== 22 && k !== 23 && !S.recs.includes(String(k)) && !this.recs.includes(k)); if (!left.length) { this.bonus += 45; ui.hud.toast('A blank recorder', '+45 scrap'); return; } i = left[(Math.random() * left.length) | 0]!; } if (this.recs.includes(i) || S.recs.includes(String(i))) return; this.recs.push(i); const r = RECORDERS[i]!; ui.hud.toast(esc(r.n), esc(r.s) + ', aboard'); snd.ui('objective_done'); } else { S.flags[kind] = 1; snd.ui('objective_done'); } }
+  bonus = 0;
+  choose() { this.choice = ''; this.g.askEnding(c => { this.choice = c; }); return () => this.choice; }
+  focus(f?: { x: number; y: number; h: number; k: number }) { this.focusT = f; }
+  tender(x: number, y: number, a = 0) { this.g.view.tender = { x, y, a, z: -9 }; }
+  slow(k: number) { this.g.slowmo = k; }
+  storm(k: number) { this.stormK = k; this.g.view.storm = k; }
+  // ─── loop
+  step(dt: number) { const w = this.w; w.step(dt); if (this.ended) return; if (this.over > 0) { this.over -= dt; if (this.over <= 0) this.finish(false); return; }
+    for (let n = 0; n < 4; n++) { if (typeof this.wait === 'number') { this.wait -= dt; if (this.wait > 0) break; } else if (!this.wait()) break; const r = this.gen.next(); if (r.done) { this.finish(true); return; } this.wait = r.value ?? 0; if (typeof this.wait === 'number') dt = 0; }
+    if (w.players.length && w.players.every(p => p.pl!.dead)) { this.over = 1.6; }
+  }
+  /** once per rendered frame */
+  frame(dt: number) {
+    const w = this.w, hud = ui.hud, g = this.g; hud.tick(dt); const me = g.mine[0]; if (!me) return;
+    // combat music
+    let c = 0; const lead = w.alivePlayers()[0]; if (lead) for (const e of w.ents) if (e.k === 'foe' && !e.dead && e.team !== 0 && e.team !== w.truce && e.sq?.alert && !(e.stunT! > 5) && hyp(e.x - lead.x, e.y - lead.y) < 42) c += e.mass > 4 ? 1.6 : 1; this.combat = c; const tgt = c ? clamp(0.34 + c * 0.1) : 0; if (tgt > 0) this.quietT = 3.5; else this.quietT -= dt; snd.tgtInt = Math.max(this.floor, tgt, this.quietT > 0 ? 0.3 : 0);
+    // boss bar
+    if (this.bossE) { const e = this.bossE; let f = e.hp / e.max; if (e.m === 'b_auditor_hull') { const L = e.mods!.filter(m => m.t === 'm_turret'); f = L.reduce((s, m) => s + (m.on ? 0.35 + 0.65 * clamp(1 - m.strain / m.joint) * m.hp / m.max : 0), 0) / L.length; if (L.every(m => !m.on)) { const k = e.mods!.find(m => m.t === 'b_auditor_core'); f = k?.on ? 0.02 + 0.2 * (1 - k.strain / k.joint) : 0; } } else if (e.m === 'b_qm_eye') { const n = w.ents.filter(q => q.k === 'node' && !q.dead).length, s = w.ents.filter(q => q.m === 'b_qm_shutter' && !q.dead).length; f = (f * 4 + n * 1.5 + s * 0.4) / 11.7; } hud.boss(this.bossN, clamp(f)); }
+    this.arrows(); this.barks(); this.status(me); g.focusLerp(this.focusT, dt);
+    if (this.stormK > 0) snd.loop('storm_loop', 0.5 * this.stormK); else snd.loop('space_ambience_loop', 0.35);
+  }
+  arrows() { const st = this.g.st, hud = ui.hud; const L = this.pts?.() ?? []; const me = this.g.mine[0]!; const show = !this.g.paused && !ui.top && this.over <= 0; let n = 0; if (show) for (const p of L) { if (!p) continue; const s = st.project(p.x, p.y); const mx = innerWidth * 0.07 + 26, my = innerHeight * 0.1 + 26; const on = s.w > 0 && s.x > mx && s.x < innerWidth - mx && s.y > my && s.y < innerHeight - my; const d = Math.round(hyp(p.x - me.x, p.y - me.y)); let x = s.x, y = s.y, a = 0; if (!on) { const c = st.project(this.g.cam.x, this.g.cam.y); const dx = p.x - this.g.cam.x, dy = -(p.y - this.g.cam.y); a = Math.atan2(dy, dx); const k = Math.min((innerWidth / 2 - mx) / Math.max(1e-3, Math.abs(Math.cos(a))), (innerHeight / 2 - my) / Math.max(1e-3, Math.abs(Math.sin(a)))); x = c.x + Math.cos(a) * k; y = c.y + Math.sin(a) * k; } else { const r = (p as Ent).r ?? 1; y -= (Math.min(r, 4) + 1.6) * innerHeight / st.viewH; } hud.arrow(n++, x, y, on, a, on && d < 26 ? '' : d + ' m'); if (n > 5) break; } hud.trimArrows(n); }
+  barks() { const st = this.g.st; for (const b of ui.hud.barks) { const e = this.w.byId.get(b.id); b.t -= 1 / 60; if (!e || e.dead || b.t <= 0) { b.t = -1; b.e.remove(); continue; } const s = st.project(e.x, e.y); b.e.style.transform = `translate(${clamp(s.x + 14, 4, innerWidth - b.e.offsetWidth - 4)}px,${clamp(s.y - 34 * innerHeight / 900, 40, innerHeight - 40)}px)`; } ui.hud.barks = ui.hud.barks.filter(b => b.t > 0); }
+  abilK = '';
+  status(me: Ent) { const p = me.pl!; const q = ui.hud.q('#purse'); const sc = this.scrap(); const t = `${sc}<small>scrap</small>`; if (q.innerHTML !== t) q.innerHTML = t; const ab = ui.hud.q('#abil'); const items: { n: string; k: string; f: number; r: boolean }[] = []; if (p.graft) { const G = GRAFT[p.graft.t]!; items.push({ n: G.name, k: 'fire', f: clamp(p.graft.ammo / (G.ammo || 1)), r: true }); } p.st.abil.forEach((a, i) => { if (a) { const d = ABIL[a]!; items.push({ n: d.name, k: i ? 'e' : 'q', f: 1 - clamp(p.cd[i]! / d.cd), r: p.cd[i]! <= 0 }); } }); const key = items.map(i => i.n).join() + inp.dev; if (key !== this.abilK) { this.abilK = key; ab.innerHTML = items.map(i => `<div>${i.k === 'fire' ? '' : glyph(i.k)} ${i.n}<span class="c"><b></b></span></div>`).join(''); document.body.dataset.abil = String(p.st.abil.filter(Boolean).length); } items.forEach((it, i) => { const d = ab.children[i] as HTMLElement; if (!d) return; d.classList.toggle('rdy', it.r); (d.querySelector('b') as HTMLElement).style.width = it.f * 100 + '%'; });
+    const L = this.w.players; const txt = L.length > 1 ? L.map(e => `${esc(e.name ?? '')} ${e.pl!.dead ? 'lost' : e.pl!.pod > 0 ? '<span class="red">DOWN: hook them</span>' : '◆'.repeat(e.pl!.lives)}`).join('<br>') : `<span class="dim">Reels</span> ${'◆'.repeat(Math.max(0, p.lives)) || '<span class="red">none</span>'}`; const cr = ui.hud.q('#crew'); if (cr.innerHTML !== txt) cr.innerHTML = txt; }
+  scrap() { return Math.round(this.w.players.reduce((s, p) => s + p.pl!.scrap, 0) * this.w.scrapMul) + this.bonus; }
+  onEv(e: any) {
+    switch (e.t) { case 'bark': { const L = BARKS[e.s]; if (!L) break; const i = (Math.random() * L.length) | 0; const en = this.w.byId.get(e.id); if (en && this.g.view.onScreen(en)) { ui.hud.bark(e.id, en.name ?? 'Unknown', L[i]!, e.w ?? 1); if (e.s === 'alert') snd.play('enemy_alert', { x: e.x, y: e.y, v: 0.5, gap: 2 }); if (!ui.radio.busy && !snd.vo && Math.random() < 0.65) void snd.say(`bark_${e.s}_${i}_${[1 + (i * 2 + e.s.length) % 6, 1 + (i * 2 + e.s.length + 3) % 6][(e.n ?? 0) % 2]}`, () => { }); } break; }
+      case 'recorder': { const q = this.w.byId.get(e.id); if (q?.data?.scoop && q.data.idx >= 0) this.collect('rec', q.data.idx); else snd.ui('objective_done', 0.7); break; }
+      case 'truce': this.radio(e.n === 1 ? 'truce1' : 'truce2'); ui.hud.toast(e.n === 1 ? 'The Concord holds fire' : 'The Berths hold fire', 'Do not hit them'); break; case 'truceoff': this.radio('truceoff'); ui.hud.toast('Truce broken'); break;
+      case 'revive': { const p = this.w.byId.get(e.id)?.pl; if (p) { this.reelN++; if (this.reelN <= 3) this.radio(this.reelN % 2 ? 'reel1' : 'reel2'); if (p.lives === 0) ui.hud.toast('Last reel', 'Go down again and we lose you'); S.reels++; } break; }
+      case 'hail': { const en = this.w.byId.get(e.id); ui.hud.toast(`${esc(en?.name ?? 'Someone')} stands down`, 'and flies with you'); break; }
+      case 'graft': { const en = this.g.mine.find(m => m.id === e.id); const G = en?.pl?.graft && GRAFT[en.pl.graft.t]; if (G) ui.hud.toast(G.name, 'Yours, until it runs dry'); break; }
+    } }
+  finish(win: boolean) { if (this.ended) return; this.ended = true; const w = this.w; const res: Result = { win, scrap: Math.round(this.scrap() * (win ? 1 : 0.6)), kills: w.killed, time: w.t, recs: this.recs, def: this.def, reward: win ? this.def.reward : { scrap: 0, cores: 0 }, allies: w.allies, best: 0 }; ui.radio.stop(); this.g.sortieDone(res); }
+}
+export function applyResult(r: Result) {
+  S.scrap += r.scrap + r.reward.scrap; S.cores += r.reward.cores; S.kills += r.kills; S.sorties++; S.time += r.time; for (const i of r.recs) if (!S.recs.includes(String(i))) S.recs.push(String(i)); S.meal = '';
+  if (r.win) { if (r.def.n < 100) { if (r.def.n > S.mission) S.mission = r.def.n; if (!S.done.includes(r.def.id)) S.done.push(r.def.id); S.flags['fail_' + r.def.id] = 0; } else { const d = r.def.n - 100; S.deep = Math.max(S.deep, d); } } else S.flags['fail_' + r.def.id] = (S.flags['fail_' + r.def.id] ?? 0) + 1; save(true);
+}
+export const shipFor = (slot: number) => { const l = S.ships[slot] ?? S.ships[1] ?? STARTER; const st = compute(l); return mealApply(st); };
+export function resultScreen(r: Result, go: (a: 'home' | 'retry') => void) {
+  const e = el(`<section class="panel ui-solid" id="result"><main class="res"><div class="col"><h1 class="${r.win ? '' : 'red'}">${r.win ? (r.def.n > 100 ? r.def.title + ' cleared' : 'Home') : 'Reeled in'}</h1><p class="big2">${r.win ? esc(r.def.title) : 'The tug is scrap. You are not.'}</p><div class="tally"></div></div><div class="col list recs"></div></main><footer><span class="sp"></span></footer></section>`);
+  const t = e.querySelector('.tally')!; const row = (a: string, b: string) => t.appendChild(el(`<div><span>${a}</span><b>${b}</b></div>`)); row(r.win ? 'Scrap picked up' : 'Scrap we saved', String(r.scrap)); if (r.win) { row('Pay', `${r.reward.scrap}`); if (r.reward.cores) row('Cores', `+${r.reward.cores}`); } if (r.allies && r.def.n >= 6) row('Talked round', String(r.allies)); row('Wrecks made', String(r.kills)); row('Time out', `${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`);
+  const L = e.querySelector('.recs')!; for (const i of r.recs) { const q = RECORDERS[i]!; L.appendChild(el(`<div class="card rec"><b>${esc(q.n)}</b><small>${esc(q.s)}</small><p>Sealed. Quill can open it.</p></div>`)); }
+  const f = e.querySelector('footer')!; if (!r.win) f.appendChild(btn('Go again', () => go('retry'), { cls: 'pri first' })); f.appendChild(btn(r.win ? 'Dock with the Second Helping' : 'Back to the ship', () => go('home'), { cls: r.win ? 'pri first' : '' })); return e;
+}
+void MODS; void MISSIONS; void rnd;

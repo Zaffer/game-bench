@@ -1,0 +1,79 @@
+{
+ "title": {
+  "bpm": 60,
+  "loopStart": 0.25,
+  "loopEnd": 64.25,
+  "stems": [
+   "music/title.ogg"
+  ]
+ },
+ "base": {
+  "bpm": 72,
+  "loopStart": 0.25,
+  "loopEnd": 80.25,
+  "stems": [
+   "music/base_a.ogg",
+   "music/base_b.ogg"
+  ]
+ },
+ "sill": {
+  "bpm": 112,
+  "loopStart": 0.25,
+  "loopEnd": 68.821438,
+  "stems": [
+   "music/sill_calm.ogg",
+   "music/sill_pulse.ogg",
+   "music/sill_drums.ogg",
+   "music/sill_lead.ogg"
+  ]
+ },
+ "storm": {
+  "bpm": 100,
+  "loopStart": 0.25,
+  "loopEnd": 67.45,
+  "stems": [
+   "music/storm_calm.ogg",
+   "music/storm_pulse.ogg",
+   "music/storm_drums.ogg",
+   "music/storm_lead.ogg"
+  ]
+ },
+ "depot": {
+  "bpm": 108,
+  "loopStart": 0.25,
+  "loopEnd": 71.361104,
+  "stems": [
+   "music/depot_calm.ogg",
+   "music/depot_pulse.ogg",
+   "music/depot_drums.ogg",
+   "music/depot_lead.ogg"
+  ]
+ },
+ "boss": {
+  "bpm": 140,
+  "loopStart": 0.25,
+  "loopEnd": 61.964292,
+  "stems": [
+   "music/boss_a.ogg",
+   "music/boss_b.ogg"
+  ]
+ },
+ "deep": {
+  "bpm": 64,
+  "loopStart": 0.25,
+  "loopEnd": 60.25,
+  "stems": [
+   "music/deep_a.ogg",
+   "music/deep_b.ogg"
+  ]
+ },
+ "ending": {
+  "bpm": 54,
+  "loopStart": 0.25,
+  "loopEnd": 79.45,
+  "stems": [
+   "music/ending.ogg"
+  ],
+  "loop": false
+ }
+}
