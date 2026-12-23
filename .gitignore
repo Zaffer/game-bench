@@ -1,0 +1,7 @@
+node_modules
+.cache
+tools/**/downloads
+tools/**/.venv
+__pycache__
+*.blend1
+shots
