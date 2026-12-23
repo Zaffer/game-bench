@@ -424,3 +424,13 @@ body[data-panel] #toast{top:auto;bottom:calc(var(--u)*9);z-index:9}body[data-pan
 .hear .hs{font:800 calc(var(--u)*4)/1 BS;text-transform:uppercase;letter-spacing:.08em;color:#5fd3c0;opacity:0;transform:scale(1.7) rotate(-7deg);height:1em}.hear.sent .hs{opacity:1;transform:rotate(-4deg);transition:transform .16s cubic-bezier(.3,0,.2,1),opacity .1s}
 .hear .hg{height:1.4em;font:400 calc(var(--u)*1.9) AS;color:#cbbf9f}
 @media (orientation:portrait){.hear .ht{font-size:calc(var(--u)*3)}}
+
+#talk img,#radio img{-webkit-mask-image:linear-gradient(90deg,#0000,#000 9%,#000 90%,#0000);mask-image:linear-gradient(90deg,#0000,#000 9%,#000 90%,#0000)}
+.keep img{-webkit-mask-image:linear-gradient(#000 82%,#0000),linear-gradient(90deg,#0000,#000 9%,#000 90%,#0000);mask-image:linear-gradient(#000 82%,#0000),linear-gradient(90deg,#0000,#000 9%,#000 90%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
+
+.fav{background:#0d070866;padding:calc(var(--u)*.7) calc(var(--u)*.9);margin:0 0 calc(var(--u)*1.2)}.fav .fr{display:flex;gap:calc(var(--u)*.6)}.fav p{margin:.5em 0 0;min-height:3.9em;font-size:calc(var(--u)*1.75);line-height:1.3}.fav i{font-style:normal;color:#ff8a3c;letter-spacing:.1em;font-size:.8em}
+.fh{margin:0 0 .35em!important;font-size:calc(var(--u)*1.7)}
+.fv{position:relative;flex:1;height:calc(var(--u)*7);overflow:hidden;background:#2a1a16;border-bottom:calc(var(--u)*.35) solid #0000;opacity:.62;min-width:0}.fv img{position:absolute;left:50%;top:-6%;height:128%;transform:translateX(-50%);filter:saturate(.7)}.fv span{position:absolute;left:0;right:0;bottom:0;text-align:center;font:600 calc(var(--u)*1.5)/1.25 BS;text-transform:uppercase;background:#0d0708c8}
+.fv.sel{opacity:1;border-color:#ff8a3c}.fv.sel img{filter:none}.fv.no{opacity:.3}.fv.no img{filter:brightness(0) opacity(.6)}.fv.foc{outline:calc(var(--u)*.3) solid #fff3dc;opacity:1}
+#tb-call{right:calc(36vmin + var(--sr));bottom:62vmin;width:13vmin;height:13vmin;font-size:3vmin;border-color:#5fd3c0}body:not([data-call='1']) #tb-call{display:none}
+@media (orientation:portrait){#tb-call{right:calc(38vmin + var(--sr));bottom:62vmin}}

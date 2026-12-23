@@ -3,7 +3,7 @@ import { GUNS, FOES, GRAFT, ABIL } from './defs';
 import type { Stats, GunStat } from './ship';
 import { aiTick, Squad, wickTick } from './ai';
 
-export interface Input { mx: number; my: number; ax: number; ay: number; aimD: number; aiming: boolean; fire: boolean; hook: boolean; kick: boolean; vent: boolean; q: boolean; e: boolean; use: boolean; ping?: boolean }
+export interface Input { mx: number; my: number; ax: number; ay: number; aimD: number; aiming: boolean; fire: boolean; hook: boolean; kick: boolean; vent: boolean; q: boolean; e: boolean; use: boolean; ping?: boolean; call?: boolean }
 export const noInput = (): Input => ({ mx: 0, my: 0, ax: 1, ay: 0, aimD: 12, aiming: false, fire: false, hook: false, kick: false, vent: false, q: false, e: false, use: false });
 export interface Mod { t: string; x: number; y: number; hp: number; max: number; joint: number; strain: number; on: boolean }
 export interface Hook { st: 0 | 1 | 2; x: number; y: number; vx: number; vy: number; tid: number; lx: number; ly: number; len: number; mod: number; t: number; hail: number; live: boolean; want?: number }
@@ -20,7 +20,7 @@ const CELL = 8;
 export const PLAYER_TINT = [[1.0, 0.72, 0.42], [0.42, 0.95, 0.90], [1.0, 0.9, 0.45], [0.92, 0.55, 0.95]];
 export const TEAM_TINT: Record<number, number[]> = { 1: [0.50, 0.70, 1.05], 2: [1.05, 0.36, 0.15], 4: [1.0, 0.95, 0.92] };
 export class World {
-  t = 0; ents: Ent[] = []; byId = new Map<number, Ent>(); bullets: Bullet[] = []; zones: Zone[] = []; evs: Ev[] = []; rng: Rng; nid = 1; players: Ent[] = []; squads: Squad[] = []; R = 120; grid = new Map<number, Ent[]>(); dust: [number, number, number] = [0.02, 0.36, 1]; dustSeed = 11.3; burnt: { x: number; y: number; r: number; t: number }[] = []; diff = 1; allPlate = false; coolK = 1; pvp = false; hail = false; reel = { x: 0, y: 0 }; ghost = false; slow = 0; timeScale = 1; allies = 0; noDrops = false; freeze = false; killed = 0; names: string[] = []; onKill?: (e: Ent) => void; onHail?: (e: Ent) => void; muted = false; friendly = 0.0; scrapMul = 1; hurtK = 1; sinceHit = 99; truce = 0; favor: Record<number, number> = { 1: 0, 2: 0 }; useTruce = false; tick?: (dt: number) => void; bolts = 0; boltT = 3;
+  t = 0; ents: Ent[] = []; byId = new Map<number, Ent>(); bullets: Bullet[] = []; zones: Zone[] = []; evs: Ev[] = []; rng: Rng; nid = 1; players: Ent[] = []; squads: Squad[] = []; R = 120; grid = new Map<number, Ent[]>(); dust: [number, number, number] = [0.02, 0.36, 1]; dustSeed = 11.3; burnt: { x: number; y: number; r: number; t: number }[] = []; diff = 1; allPlate = false; coolK = 1; pvp = false; hail = false; reel = { x: 0, y: 0 }; ghost = false; slow = 0; timeScale = 1; allies = 0; noDrops = false; freeze = false; killed = 0; names: string[] = []; onKill?: (e: Ent) => void; onHail?: (e: Ent) => void; muted = false; friendly = 0.0; scrapMul = 1; hurtK = 1; sinceHit = 99; /** nobody fires while they are watching the fireworks */ lull = 0; truce = 0; favor: Record<number, number> = { 1: 0, 2: 0 }; useTruce = false; tick?: (dt: number) => void; bolts = 0; boltT = 3;
   // online: who decides what. Damage dealt by a pilot is decided on that pilot's machine; bullets that hit a pilot are decided on theirs too.
   meId = 0; ctx = 0; ctxB = false; repd = false; remote?: Set<number>; blog?: Bullet[]; rep = new Map<string, any[]>();
   push(e: Ent, dx: number, dy: number) { e.vx += dx; e.vy += dy; if (this.remote?.has(e.id)) { e.pl!.pvx = (e.pl!.pvx ?? 0) + dx; e.pl!.pvy = (e.pl!.pvy ?? 0) + dy; } }
@@ -230,7 +230,7 @@ export class World {
     if (this.ents.some(e => e.dead && !e.pl)) { for (const e of this.ents) if (e.dead && !e.pl) this.byId.delete(e.id); this.ents = this.ents.filter(e => !e.dead || e.pl); }
   }
   step(dt: number) {
-    if (this.ghost) { this.ghostStep(dt); return; } { const k = Math.exp(-dt / 15), h = this.habit; h.g *= k; h.i *= k; h.v *= k; } this.t += dt; this.tk++; this.sinceHit += dt; this.solids = this.ents.filter(e => !e.dead && (e.k === 'rock' || e.k === 'wreck' || e.k === 'part')); this.rebuild();
+    if (this.ghost) { this.ghostStep(dt); return; } { const k = Math.exp(-dt / 15), h = this.habit; h.g *= k; h.i *= k; h.v *= k; } this.t += dt; this.tk++; if (this.lull > 0) this.lull -= dt; this.sinceHit += dt; this.solids = this.ents.filter(e => !e.dead && (e.k === 'rock' || e.k === 'wreck' || e.k === 'part')); this.rebuild();
     for (let i = this.sched.length - 1; i >= 0; i--) if (this.sched[i]!.t <= this.t) { const f = this.sched[i]!.f; this.sched.splice(i, 1); f(); }
     for (const p of this.players) { this.ctx = p.id; this.tickPlayer(p, dt); } this.ctx = 0; if (!this.freeze) { aiTick(this, dt); this.tick?.(dt); if (this.bolts > 0 && (this.boltT -= dt) <= 0) { this.boltT = this.rng.r(1.6, 3.6) / this.bolts; const l = this.alivePlayers(); if (l.length) { const p = this.rng.pick(l); const f = this.rng.chance(0.6); const x = p.x + p.vx * 0.8 + (f ? this.rng.r(-4, 4) : this.rng.r(-22, 22)), y = p.y + p.vy * 0.8 + (f ? this.rng.r(-4, 4) : this.rng.r(-14, 14)); this.zones.push({ x, y, r: 5, t: 0, life: 1.15, kind: 'bolt', dmg: 20, team: 5, own: 0 }); } } }
     for (const e of this.ents) { if (e.dead) continue; e.t += dt; e.hit = Math.max(0, e.hit - dt * 9); this.tickEnt(e, dt); }

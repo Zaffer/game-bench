@@ -31,6 +31,7 @@ The game saves by itself. Reload and choose `Continue` at any time. `agent.relea
 | `kick` | a short dash. Shots pass through you |
 | `vent` | dump your heat as a shockwave that stuns and clears bullets |
 | `q`, `e` | ship abilities, if fitted |
+| `call` | call in the favour you chose at the chart. Once a job |
 | `for` | seconds, up to 10. Default 0.5 |
 | `until` | stop early on any of `'hit'`, `'hot'`, `'hooked'`, `'objective'`, `'panel'` |
 
@@ -71,7 +72,7 @@ Read `o.objective` and `o.hint` between calls. They say what to do, and `hook` j
 1. `goto` each person with a `!`, then `talk()`. Pick answers with `click`.
 2. `goto('bench')` to fit parts to the ship. `Ask Tam` offers three ways to build and does a decent job of whichever you pick. By hand: `observe().bench` has the hull (`#` is a usable cell), what is fitted and what is spare, then `await agent.fit('Radiator Fin', [x, y], turn)` (turn is 0 to 3 quarter turns) and `await agent.unfit([x, y])`. Cool guns fire longer, and fins like an open edge.
 3. `goto('fabricator')` and `goto('bar')` to turn scrap into parts. A bigger hull is at `goto('press')`.
-4. `goto('chart')`, choose the next job, and launch. `Odd job` entries are optional: a minute or two each. Every one leaves you something that lasts (the chart says what), pays more for a clean run, and can be flown again if it goes badly.
+4. `goto('chart')`, choose the next job, pick who is on the radio for it (one favour a job, stronger the more they like you), and launch. `Odd job` entries are optional: a minute or two each. Every one leaves you something that lasts (the chart says what), pays more for a clean run, and can be flown again if it goes badly.
 
 After the second job there is also the furnace shift, `goto('quench')`, an 80 second kitchen panic with hot metal. `observe().shift` shows the tickets, what you are holding and what it needs `next`. `goto('furnace')`, `goto('press')`, `goto('quench')` and `goto('fabricator')` (the hatch) walk there and do whatever the place offers. If it was not ready, `wait(0.5)` and `press('ok')`. On the press, `press('ok')` once more while `needle` is inside `strikeBetween`.
 
