@@ -11,7 +11,7 @@ a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [
 J = json.load(open(os.path.join(D, 'ships.json')))['meshes']; B = open(os.path.join(D, 'ships.bin'), 'rb').read()
 REQ = {'tug[1-5]': 'gun0 gun1 gun2 gun3 winch eng0 eng1 rcsL rcsR lamp', 'w_*': 'muzzle0', 'e_*': 'eng0 muzzle0', 'e_gunship': 'mod0 mod1 mod2 mod3', 'e_bulwark': 'mod0', 'm_gun': 'muzzle0', 'm_turret': 'muzzle0',
        'b_auditor_hull': ' '.join([f'mod{i}' for i in range(8)] + ['core eng0 eng1 eng2 eng3 bay0 bay1']), 'tender': 'dock stern'}
-WANT = '''tug1 tug2 tug3 tug4 tug5 w_rivet w_auto w_scatter w_rail w_arc w_cutter w_flak w_seeker p_radiator p_armor p_thruster p_winch p_reactor p_dish hook pod bollard recorder drone
+WANT = '''pan tug1 tug2 tug3 tug4 tug5 w_rivet w_auto w_scatter w_rail w_arc w_cutter w_flak w_seeker p_radiator p_armor p_thruster p_winch p_reactor p_dish hook pod bollard recorder drone
 e_pip e_lancer e_bulwark e_stitcher e_cantor e_herald e_snare e_gunship e_wick m_shield m_gun m_mortar m_lance m_engine m_repair m_turret b_auditor_hull b_auditor_core b_auditor_plate b_qm_ring b_qm_eye b_qm_arm
 b_qm_shutter b_qm_node tender rock1 rock2 rock3 rock4 rock5 rock6 rock7 rock8 hulk1 hulk2 hulk3 hulk4 hulk5 wreck1 wreck2 wreck3 wreck4 container crate scrap1 scrap2 scrap3 scrap4 mine missile bomb buoy clamp relay girder pylon'''.split()
 bad = [f'missing {n}' for n in WANT if n not in J]; end = 0; tot = 0; data = {}

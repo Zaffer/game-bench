@@ -4,7 +4,8 @@ export interface MeshInfo { name: string; geo: THREE.BufferGeometry; anchors: Re
 const STRIDE = 20;
 class Lot { buf: THREE.InstancedInterleavedBuffer; data: Float32Array; n = 0; cap = 0; geo: THREE.InstancedBufferGeometry; mesh: THREE.Mesh;
   constructor(public info: MeshInfo, mat: THREE.Material) { this.geo = new THREE.InstancedBufferGeometry(); this.geo.index = info.geo.index; for (const k of ['position', 'normal', 'c0', 'c1']) this.geo.setAttribute(k, info.geo.getAttribute(k)); this.grow(8); this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; }
-  grow(n: number) { const d = new Float32Array(n * STRIDE); if (this.data) d.set(this.data); this.data = d; this.cap = n; this.buf = new THREE.InstancedInterleavedBuffer(d, STRIDE, 1); this.buf.setUsage(THREE.DynamicDrawUsage); ['i0', 'i1', 'i2', 'i3', 'i4'].forEach((k, i) => this.geo.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4))); }
+  /** three remembers how many instances the first buffer held and never draws more, so a bigger buffer has to make it forget */
+  grow(n: number) { delete (this.geo as any)._maxInstanceCount; const d = new Float32Array(n * STRIDE); if (this.data) d.set(this.data); this.data = d; this.cap = n; this.buf = new THREE.InstancedInterleavedBuffer(d, STRIDE, 1); this.buf.setUsage(THREE.DynamicDrawUsage); ['i0', 'i1', 'i2', 'i3', 'i4'].forEach((k, i) => this.geo.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4))); }
 }
 export interface Look { tint?: number[]; flash?: number; heat?: number; glow?: number; fade?: number; frost?: number; gi?: number }
 const WHITE = [1, 1, 1];
