@@ -40,7 +40,7 @@ Positions in `observe()` are relative to you, in metres. `markers` are the objec
 ### How to survive
 
 - **Keep moving.** `{move: {orbit: id, r: 12}, aim: id, fire: true, for: 2, until: ['hot']}` is a good default. It circles and shoots, and stops when you run hot.
-- **Heat:** firing heats the ship. At 100% the guns seize. Vent at 80% or more (`me.whiteVentReady`) for the big one.
+- **Heat:** firing heats the ship. At 100% the guns seize. Vent at 80% or more (`me.whiteVentReady`) for the big one. Between 80% and 100% your guns also hit 25% harder.
 - **Danger circles** land in `in` seconds. Be somewhere else, or `kick`.
 - **Tearing:** enemies and wrecks with `parts` can be pulled apart. Hook one and keep holding for about three seconds.
 - **Towing:** hook the thing, keep `hook: true`, and `move: 'marker'`. The marker becomes the place to bring it.

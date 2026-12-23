@@ -3,7 +3,7 @@ import { GUNS, FOES, GRAFT, ABIL } from './defs';
 import type { Stats, GunStat } from './ship';
 import { aiTick, Squad, wickTick } from './ai';
 
-export interface Input { mx: number; my: number; ax: number; ay: number; aimD: number; aiming: boolean; fire: boolean; hook: boolean; kick: boolean; vent: boolean; q: boolean; e: boolean; use: boolean; ping?: boolean; call?: boolean }
+export interface Input { mx: number; my: number; ax: number; ay: number; aimD: number; aiming: boolean; fire: boolean; hook: boolean; kick: boolean; vent: boolean; q: boolean; e: boolean; use: boolean; ping?: boolean; call?: boolean; /** thumbs: a line that missed goes out again while the button is held */ re?: boolean }
 export const noInput = (): Input => ({ mx: 0, my: 0, ax: 1, ay: 0, aimD: 12, aiming: false, fire: false, hook: false, kick: false, vent: false, q: false, e: false, use: false });
 export interface Mod { t: string; x: number; y: number; hp: number; max: number; joint: number; strain: number; on: boolean }
 export interface Hook { st: 0 | 1 | 2; x: number; y: number; vx: number; vy: number; tid: number; lx: number; ly: number; len: number; mod: number; t: number; hail: number; live: boolean; want?: number }
@@ -136,7 +136,7 @@ export class World {
   }
   private tickHook(e: Ent, dt: number) {
     const p = e.pl!, h = p.hook, i = p.inp; p.lastHook += dt;
-    if (h.st === 0) { if (i.hook && !p.prev.hook && p.lastHook > 0.12) { h.st = 1; h.t = 0; p.lastHook = 0; let a = p.aimA; const wn = this.hookMark(e, a); h.want = wn?.id ?? 0; if (wn) { const T = hyp(this.hmx - e.x, this.hmy - e.y) / 100; a = Math.atan2(this.hmy + wn.vy * T - e.y, this.hmx + wn.vx * T - e.x); } h.x = e.x + Math.cos(a) * 1.4; h.y = e.y + Math.sin(a) * 1.4; const s = 96 * (1 + (p.st.hookR / 17 - 1) * 0.5); h.vx = Math.cos(a) * s + e.vx * 0.3; h.vy = Math.sin(a) * s + e.vy * 0.3; this.ev('hookfire', e.x, e.y, { a, id: e.id }); if (wn && hyp(this.hmx - e.x, this.hmy - e.y) < wn.r + e.r + 2.2) this.attach(e, wn, this.hmx, this.hmy); } return; }
+    if (h.st === 0) { if (i.hook && (!p.prev.hook || (i.re && p.lastHook > 0.55)) && p.lastHook > 0.12) { h.st = 1; h.t = 0; p.lastHook = 0; let a = p.aimA; const wn = this.hookMark(e, a); h.want = wn?.id ?? 0; if (wn) { const T = hyp(this.hmx - e.x, this.hmy - e.y) / 100; a = Math.atan2(this.hmy + wn.vy * T - e.y, this.hmx + wn.vx * T - e.x); } h.x = e.x + Math.cos(a) * 1.4; h.y = e.y + Math.sin(a) * 1.4; const s = 96 * (1 + (p.st.hookR / 17 - 1) * 0.5); h.vx = Math.cos(a) * s + e.vx * 0.3; h.vy = Math.sin(a) * s + e.vy * 0.3; this.ev('hookfire', e.x, e.y, { a, id: e.id }); if (wn && hyp(this.hmx - e.x, this.hmy - e.y) < wn.r + e.r + 2.2) this.attach(e, wn, this.hmx, this.hmy); } return; }
     if (!i.hook) { if (h.st === 2) this.unhook(e); else h.st = 0; return; }
     if (h.st === 1) {
       const n = 3; for (let k = 0; k < n && h.st === 1; k++) { h.x += h.vx * dt / n; h.y += h.vy * dt / n; let best: Ent | undefined, bd = 1e9; this.near(h.x, h.y, 1.0, q => { if (q === e || q.no || q.k === 'scrap' || (q.pl && q.pl.dead) || (h.want !== q.id && (q.k === 'foe' && (q.ally || q.team === e.team) || (q.pl && !this.pvp && q.pl.pod <= 0))) || (h.want && q.id !== h.want && ((q.k === 'rock' && !q.fixed) || q.k === 'crate' || q.k === 'cell' || (q.fixed && hyp(q.x - h.x, q.y - h.y) > q.r - 0.4) || (q.k !== 'foe' && this.get(h.want)?.k === 'recorder')))) return; const dd = d2(q.x, q.y, h.x, h.y) - q.r * q.r; const pri = q.k === 'rock' && q.fixed ? 40 : 0; if (dd + pri < bd) { bd = dd + pri; best = q; } });

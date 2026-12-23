@@ -447,3 +447,21 @@ body[data-panel] #toast{top:auto;bottom:calc(var(--u)*9);z-index:9}body[data-pan
 #vscard .fi .rv{height:calc(var(--u)*15);background:none;margin:0 auto calc(var(--u)*.6)}#vscard .fi .rv img{height:100%;margin:0;display:initial}
 @media (max-aspect-ratio:4/5){#vscard .fi .rv{height:calc(var(--u)*11)}}
 @media (max-height:480px){[data-id=ring] .keep{display:none}.rvd{padding:calc(var(--u)*1)}.rvd .rv{height:calc(var(--u)*11)}.rvd h2,.rvd p{margin:.15em 0}}
+
+/* the interface sits above the thumbs, and lets through whatever it does not want */
+#ui{z-index:3}
+#tb-use{display:none}body[data-mode=base] #tb-use{display:flex;right:calc(6vmin + var(--sr));bottom:16vmin;width:20vmin;height:20vmin;border-color:#ff8a3c;opacity:.35}body[data-mode=base][data-can='1'] #tb-use{opacity:1;background:#ff8a3c55}
+body[data-panel] .tb{display:none!important}
+.mark{pointer-events:auto;cursor:pointer}.mark::before,.mark img{pointer-events:auto}
+#hubtip{left:50%;bottom:calc(var(--u)*7);transform:translateX(-50%);background:#0d0708e0;border-left:calc(var(--u)*.5) solid var(--or);padding:.6em 1.1em;font-size:calc(var(--u)*2);max-width:86vw;pointer-events:none}
+@media (min-aspect-ratio:4/5){body[data-dev=touch] #hint,body[data-dev=touch][data-fight='1'] #hint{bottom:auto;top:calc(var(--u)*1.4);left:57%;max-width:41vw;padding:.45em .9em}body[data-dev=touch] #hud:has(#boss:not([hidden])) #hint{top:calc(var(--u)*8)}body[data-dev=touch] #hud:has(#hint:not(.off)) #toast{top:calc(var(--u)*12)}}
+body[data-dev=touch] #hud:has(#hint:not(.off)) #obj .s{display:none}
+body[data-dev=touch] .btn:not(.pt):not(.paint):not(:has(small)){padding-block:calc((44px - 1.1em)/2)}body[data-dev=touch] .btn:has(small){padding-block:6px;min-height:44px}body[data-dev=touch] .cat{padding:0 .8em;min-height:38px}body[data-dev=touch] #pausebtn{min-width:60px;min-height:44px}
+body[data-dev=touch] .lets .btn{padding-block:.55em}
+#crew{text-shadow:0 0 3px #000,0 0 6px #000c}
+.ui-solid{pointer-events:auto}
+body[data-mode=base][data-can=n] #tb-use{display:none}#hubtip[hidden]{display:none}
+@media (min-aspect-ratio:4/5){body[data-dev=touch][data-mode=deep] #hint{top:34%;left:calc(var(--u)*3 + var(--sl));transform:none;max-width:25vw}}
+@media (max-height:480px){[data-id=bench]>footer{justify-content:flex-end;gap:calc(var(--u)*2)}[data-id=bench]>footer .sp{display:none}body[data-dev=touch] [data-id=pause] .btn:not(:has(small)){padding-block:9px}body[data-dev=touch] [data-id=pause] .btn:has(small){min-height:40px;padding-block:3px}[data-id=pause] .list{gap:5px}[data-id=pause]>header{margin:0}}
+@media (max-height:480px){[data-id=pause]>footer{display:none}}
+@media (max-aspect-ratio:4/5){#hubtip{bottom:42vmin;width:80vw}}

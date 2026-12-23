@@ -50,7 +50,8 @@ export class Game {
   netPanel() { if (ui.top?.id === 'net') return; void import('./net').then(m => m.netPanel(this)); }
   ringMenu(fromTitle = false) { ringPanel(this, fromTitle); this.ringFrom = fromTitle; } ringFrom = false;
   startRing(fs: Fighter[], o: any) { if (this.guest) { this.toast('Not while you are in a crew', 'The host can start a bout for everyone'); return; } this.stopAll(); this.mode = 'space'; this.ringFrom = !!o.fromTitle; this.ring = new Ring(this, fs, o); this.arrive(0, 0); void snd.music('boss'); }
-  leaveArena() { const t = this.ringFrom && !this.isRange; this.stopAll(); if (this.guest) { this.net?.lobby(); return; } if (t || S.mission === 0) this.toTitle(); else this.toBase('spawn'); }
+  leaveArena() { const t = this.ringFrom && !this.isRange; this.wasRange = this.isRange; this.stopAll(); if (this.guest) { this.net?.lobby(); return; } if (t || S.mission === 0) this.toTitle(); else { const r = this.wasRange; this.toBase('spawn'); if (r) { const s = this.base.list().find(q => q.id === 'bench'); if (s) { this.base.me.x = s.x; this.base.me.y = s.y; s.go(); } } } }
+  wasRange = false;
   deepStart() { this.stopAll(); ui.hud.show(true); ui.hud.q('#purse').innerHTML = ''; ui.hud.q('#abil').innerHTML = ''; ui.hud.q('#crew').innerHTML = ''; this.deep = new Deep(this); }
   refit(f: number) { const l = S.ships[0]!; const o = FRAMES[l.frame]!.mask, n = FRAMES[f]!.mask; const dx = Math.floor((n[0]!.length - o[0]!.length) / 2), dy = Math.floor((n.length - o.length) / 2); const c = { ...l, frame: f, mods: l.mods.map(m => ({ ...m, x: m.x + dx, y: m.y + dy })) }; S.ships[0] = keepFitting(c); for (let i = 1; i < S.ships.length; i++) S.ships[i] = structuredClone(S.ships[0]!); save(true); if (this.mode === 'base') this.base.rebuildTug(); }
   /** test range: things that do not mind being shot */
