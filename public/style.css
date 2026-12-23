@@ -265,3 +265,9 @@ body[data-dev=touch] #hint{bottom:3%;left:50%;max-width:92vw;width:92vw}#abil{bo
 }
 
 .panel.side header{flex-wrap:wrap}.panel.side header p{flex-basis:100%}
+
+[data-id=chart] main{gap:0}[data-id=chart] .map{position:absolute;inset:0;width:100%;height:100%;z-index:-1;-webkit-mask-image:linear-gradient(90deg,#0003,#000 45%)}
+[data-id=chart] .list{width:33%;flex:none}[data-id=chart] .sheet{margin-left:auto;align-self:flex-end;width:36%;background:#0d0708d9;padding:calc(var(--u)*2.2);border-left:4px solid var(--or);max-height:100%}
+[data-id=chart] .sheet h2{margin-top:0}
+@media (max-aspect-ratio:4/5){[data-id=chart] main{flex-direction:column;gap:1em}[data-id=chart] .list{width:100%;flex:1 1 0;order:2}[data-id=chart] .sheet{width:100%;order:1;margin:0}}
+[data-id=chart]{isolation:isolate}[data-id=chart] header{text-shadow:0 0 .5em #0d0708}

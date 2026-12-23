@@ -69,6 +69,8 @@ Read `o.objective` and `o.hint` between calls. They say what to do, and `hook` j
 3. `goto('fabricator')` and `goto('bar')` to turn scrap into parts. A bigger hull is at `goto('press')`.
 4. `goto('chart')`, choose the next job, and launch.
 
+After the second job there is also the furnace shift, `goto('quench')`, an 80 second kitchen panic with hot metal. `observe().shift` shows the tickets, what you are holding and what it needs `next`. `goto('furnace')`, `goto('press')`, `goto('quench')` and `goto('fabricator')` (the hatch) walk there and do whatever the place offers. If it was not ready, `wait(0.5)` and `press('ok')`. On the press, `press('ok')` once more while `needle` is inside `strikeBetween`.
+
 You are only ever as strong as the ship you built. If a job keeps going wrong, spend some scrap.
 
 ## Playing with others
