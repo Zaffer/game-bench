@@ -27,7 +27,7 @@ export class SpaceView {
       switch (e.k) {
         case 'ship': this.ship(w, e, dt, me.has(e.id)); break;
         case 'rock': B.add(e.m, e.x, e.y, 0, e.a, e.scale, { flash: fl * 0.3, frost: fr }, e.data?.ra ?? e.seed * 6, e.data?.rb ?? e.seed * 9); break;
-        case 'wreck': B.add(e.m, e.x, e.y, 0, e.a, e.scale, { tint: e.tint, flash: 0, glow: 1 }, (e.seed - 0.5) * 0.5); break;
+        case 'wreck': B.add(e.m, e.x, e.y, 0, e.a, e.scale, { tint: e.tint, flash: 0, glow: 1 }, e.mods ? 0 : (e.seed - 0.5) * 0.5); if (e.mods) this.fixtures(w, e, dt); break;
         case 'scrap': { const f = (e.life ?? 9) < 3 ? (Math.sin(this.time * 20) > 0 ? 1 : 0.2) : 1; B.add(e.m, e.x, e.y, 0.1, e.a, 1.25, { glow: 1, heat: 0.35 }, e.a * 1.3, e.a); P.quad(0, e.x, e.y, 0.3, 0.42, 0.42, 0, 1.1 * f, 0.55 * f, 0.12 * f, 0.8, 0.1); break; }
         case 'foe': this.foe(w, e, dt); break;
         case 'mod': B.add(e.m, e.x, e.y, 0.1, e.a, 1, { tint: e.tint, glow: 1.4 }); P.quad(3, e.x, e.y, 0.2, 1.3, 1.3, 0, 0.5, 1.5, 0.8, 0.5 + 0.4 * Math.sin(this.time * 7), 0, 0, 0.12); if (Math.random() < dt * 9) this.fx.sparks(e.x, e.y, 0, 3.1, 1, 8, [6, 4, 2], 0.3); break;
@@ -41,7 +41,7 @@ export class SpaceView {
         case 'echo': B.add(e.m, e.x, e.y, 0, e.a, 1, { tint: [0.4, 0.9, 1], glow: 3, fade: 0.55 + 0.2 * Math.sin(this.time * 30) }); break;
         case 'pod': B.add('pod', e.x, e.y, 0, e.a, e.scale * 1.7, { glow: 2, flash: fl, tint: e.tint }); P.quad(0, e.x, e.y, 0.5, 1.4, 1.4, 0, 2.2, 1.5, 0.7, 0.6, 1.8); break;
         case 'part': case 'node': B.add(e.m, e.x, e.y, e.z, e.a, e.scale, { flash: fl, tint: e.tint, glow: e.glow ?? 1, heat: e.heat }, e.bank); if (e.k === 'node') P.quad(0, e.x, e.y, 2, 2.4, 2.4, 0, 4, 0.6, 0.7, 0.5 + 0.3 * Math.sin(this.time * 4), 1.6); break;
-        case 'target': B.add(e.m, e.x, e.y, e.z, e.a, e.scale, { flash: fl, tint: e.tint, glow: e.glow ?? 1 }, e.bank); break;
+        case 'target': B.add(e.m, e.x, e.y, e.z, e.a, e.scale, { flash: fl, tint: e.tint, glow: e.glow ?? 1 }, e.bank); if (e.mods) this.fixtures(w, e, dt); break;
         case 'deco': B.add(e.m, e.x, e.y, e.z, e.a, e.scale, { tint: e.tint, glow: e.glow ?? 1 }, e.bank); break;
         case 'buoy': { const b = Math.max(0, Math.sin(this.time * 2.4 + e.seed * 9)); B.add('buoy', e.x, e.y, 0, e.a, 1.2, { glow: 0.4 + b * 5 }); P.quad(0, e.x, e.y, 1, 1.2, 1.2, 0, 1.4 * b, 3.8 * b, 2.4 * b, 0.8, 2.4); break; }
       }
@@ -57,6 +57,8 @@ export class SpaceView {
     // ambient motes give the void a sense of speed
     if (Math.random() < dt * 40 * st.T.parts) P.spawn({ x: cam.x + rnd(-st.viewW, st.viewW) * 0.55, y: cam.y + rnd(-st.viewH, st.viewH) * 0.55, z: rnd(-6, 4), vx: rnd(-0.6, 0.6), vy: rnd(-0.6, 0.6), life: rnd(2, 4), size: rnd(0.02, 0.05), size1: 0.02, r: 0.9, g: 0.8, b: 0.65, a: 0.6, kind: 0, drag: 0 });
   }
+  /** clamps and recorders wedged into big things */
+  fixtures(w: World, e: Ent, dt: number) { for (const m of e.mods!) { if (!m.on) continue; const q = w.modPos(e, m); const k = m.strain / m.joint, j = k * 0.14; const x = q.x + rnd(-j, j), y = q.y + rnd(-j, j); const b = 0.5 + 0.5 * Math.sin(this.time * 5 + m.x); this.st.main.add(m.t, x, y, 0.7, e.a + Math.atan2(m.y, m.x), m.t === 'recorder' ? 1.7 : 1.5, { glow: 1 + b * 2, heat: k }); const P = this.st.parts; P.quad(0, x, y, 1.2, 1.3, 1.3, 0, 5 * b, 1.8 * b, 0.4 * b, 0.6, 1.5); P.quad(3, x, y, 1, 1.7, 1.7, 0, 3, 1.2, 0.3, 0.7, 0, 0, 0.07); if (k > 0) { this.arc(x, y, 2.1, k, [9, 5, 1.5]); if (Math.random() < dt * 40) this.fx.sparks(x, y, 0, 3.1, 1, 14, [8, 4, 1.4], 0.3); } } }
   ship(w: World, e: Ent, dt: number, mine: boolean) {
     const p = e.pl!; const st = this.st, B = st.main, P = st.parts; if (p.dead) return; const cs = Math.cos(e.a), sn = Math.sin(e.a); const hf = p.heat / p.st.cap; const t0 = this.time;
     if (p.pod > 0) { B.add('pod', e.x, e.y, 0, t0 * 1.6, 1.4, { tint: e.tint, glow: 2 }); const b = 0.5 + 0.5 * Math.sin(t0 * 12); P.quad(0, e.x, e.y, 0.5, 1.6, 1.6, 0, 6 * b, 1.4 * b, 0.4, 0.8, 2); P.quad(3, e.x, e.y, 0.5, 2.4, 2.4, 0, 3, 1, 0.3, 0.7, 0, 0, 0.08); if (p.repairT > 0) this.arc(e.x, e.y, 2.8, p.repairT / 1.6, [1, 6, 2]); return; }

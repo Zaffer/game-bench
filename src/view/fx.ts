@@ -61,6 +61,8 @@ export class Fx {
         case 'juke': this.sparks(x, y, e.a! + Math.PI, 0.4, 6, 24, [3, 5, 8], 0.2); break; case 'alert': snd.play('enemy_alert', { x, y, v: 0.6 }); this.rings.push({ x, y, r0: 0.5, r1: 3, t: 0, l: 0.4, c: [9, 2, 1], w: 0.12 }); break;
         case 'snarefire': this.rails.push({ x, y, x2: e.x2!, y2: e.y2!, t: 0.05, c: [6, 5, 3] }); snd.play('hook_fire', { x, y, p: 0.8 }); break; case 'snared': snd.play('hook_bite', { x, y }); this.addShake(0.3, x, y); break;
         case 'hail': this.rings.push({ x, y, r0: 5, r1: 0.6, t: 0, l: 0.6, c: [2, 9, 4], w: 0.12 }); this.light(x, y, [2, 9, 4], 1.2, 0.5); snd.play('hail_success', { x, y }); break;
+        case 'adrift': this.explode(x, y, 0.9, undefined, true); this.rings.push({ x, y, r0: 0.6, r1: 3, t: 0, l: 0.4, c: [2, 8, 5], w: 0.12 }); snd.play('stun', { x, y, v: 0.7 }); break;
+        case 'siren': snd.play('herald_horn', { x, y, v: 0.9 }); for (let i = 0; i < 3; i++) this.rings.push({ x, y, r0: 1, r1: 14 + i * 8, t: -i * 0.18, l: 0.8, c: [7, 2, 0.8], w: 0.06 }); this.light(x, y, [9, 2.5, 1], 1.4, 0.5); break;
         case 'wickvent': snd.play('overheat', { x, y, v: 0.8 }); break; case 'bolt': this.light(x, y, [14, 13, 22], 2.4, 0.2); this.explode(x, y, 2.4, [7, 6, 12], false); for (let i = 0; i < 3; i++) this.arcs.push({ x: x + rnd(-14, 14), y: y + 30, x2: x, y2: y, t: -i * 0.05, n: 2 }); snd.play('thunder', { x, y }); st.flash = S.set.flash ? 0.1 : 0; break;
         case 'stamp': this.shells.push({ x, y, x2: e.x2!, y2: e.y2!, t: 0, T: e.n ?? 1.3, c: [9, 6, 5] }); snd.play('stamp', { x: e.x2!, y: e.y2!, v: 0.7, gap: 0.1 }); break;
         case 'qwarn': { const f = e.n ?? 0; this.q.push([x, y, e.x2!, e.y2!, f]); break; }
