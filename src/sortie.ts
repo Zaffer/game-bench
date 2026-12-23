@@ -41,7 +41,7 @@ export class Sortie implements Host {
   boss(e: Ent | null, n = '') { this.bossE = e; this.bossN = n; if (!e) ui.hud.boss('', 0); else snd.play('boss_horn', { ui: true }); }
   hint(id: string) { if ((S.seen['h_' + id] ?? 0) > 2) return; S.seen['h_' + id] = (S.seen['h_' + id] ?? 0) + 1; const h = HINTS[id]; if (h) ui.hud.hint(h(), 11); this.g.net?.cast({ t: 'hint', id }); }
   music(t: string, floor = 0) { this.music_ = t; this.floor = floor; void snd.music(t); }
-  collect(kind: string, n = 0) { if (kind === 'rec') { let i = n; if (i === 100) { const left = RECORDERS.map((_, k) => k).filter(k => k !== 3 && k !== 22 && k !== 23 && !S.recs.includes(String(k)) && !this.recs.includes(k)); if (!left.length) { this.bonus += 45; ui.hud.toast('A blank recorder', '+45 scrap'); return; } i = left[(Math.random() * left.length) | 0]!; } if (this.recs.includes(i) || S.recs.includes(String(i))) return; this.recs.push(i); const r = RECORDERS[i]!; ui.hud.toast(esc(r.n), esc(r.s) + ', aboard'); snd.ui('objective_done'); } else { S.flags[kind] = 1; snd.ui('objective_done'); } }
+  collect(kind: string, n = 0) { if (kind === 'rec') { let i = n; if (i === 100) { const left = RECORDERS.map((_, k) => k).filter(k => k !== 3 && k !== 22 && k !== 23 && !S.recs.includes(String(k)) && !this.recs.includes(k)); if (!left.length) { this.bonus += 45; ui.hud.toast('A blank recorder', '+45 scrap'); return; } i = left[(Math.random() * left.length) | 0]!; } if (this.recs.includes(i) || S.recs.includes(String(i))) return; this.recs.push(i); this.g.net?.cast({ t: 'rec', i }); const r = RECORDERS[i]!; ui.hud.toast(esc(r.n), esc(r.s) + ', aboard'); snd.ui('objective_done'); } else { S.flags[kind] = 1; snd.ui('objective_done'); } }
   bonus = 0;
   choose() { this.choice = ''; this.g.askEnding(c => { this.choice = c; }); return () => this.choice; }
   focus(f?: { x: number; y: number; h: number; k: number }) { this.focusT = f; }
@@ -79,9 +79,9 @@ export class Sortie implements Host {
     } }
   finish(win: boolean) { if (this.ended) return; this.ended = true; const w = this.w; const res: Result = { win, scrap: Math.round(this.scrap() * (win ? 1 : 0.6)), kills: w.killed, time: w.t, recs: this.recs, def: this.def, reward: win ? this.def.reward : { scrap: 0, cores: 0 }, allies: w.allies, best: 0 }; ui.radio.stop(); this.g.sortieDone(res); }
 }
-export function applyResult(r: Result) {
+export function applyResult(r: Result, guest = false) {
   S.scrap += r.scrap + r.reward.scrap; S.cores += r.reward.cores; S.kills += r.kills; S.sorties++; S.time += r.time; for (const i of r.recs) if (!S.recs.includes(String(i))) S.recs.push(String(i)); S.meal = '';
-  if (r.win) { if (r.def.n < 100) { if (r.def.n > S.mission) S.mission = r.def.n; if (!S.done.includes(r.def.id)) S.done.push(r.def.id); S.flags['fail_' + r.def.id] = 0; } else { const d = r.def.n - 100; S.deep = Math.max(S.deep, d); } } else S.flags['fail_' + r.def.id] = (S.flags['fail_' + r.def.id] ?? 0) + 1; save(true);
+  if (r.win) { if (r.def.n < 100) { if (r.def.n > S.mission && (!guest || r.def.n === S.mission + 1)) S.mission = r.def.n; if (!S.done.includes(r.def.id)) S.done.push(r.def.id); S.flags['fail_' + r.def.id] = 0; } else { const d = r.def.n - 100; S.deep = Math.max(S.deep, d); } } else S.flags['fail_' + r.def.id] = (S.flags['fail_' + r.def.id] ?? 0) + 1; save(true);
 }
 export const shipFor = (slot: number) => { const l = S.ships[slot] ?? S.ships[1] ?? STARTER; const st = compute(l); return mealApply(st); };
 export function resultScreen(r: Result, go: (a: 'home' | 'retry') => void) {

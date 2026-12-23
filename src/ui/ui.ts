@@ -13,8 +13,9 @@ class Ui {
   stack: Panel[] = []; hud: Hud; radio: Radio; talk: Talk;
   init() { this.hud = new Hud(); this.radio = new Radio(); this.talk = new Talk(); addEventListener('pointermove', e => { const b = (e.target as HTMLElement).closest?.('.f') as HTMLElement | null; if (b && this.top && this.top.el.contains(b) && this.top.foc !== b && e.pointerType !== 'touch') this.focus(b, false); }); }
   get top() { return this.stack[this.stack.length - 1]; }
-  open(p: Panel) { root().appendChild(p.el); this.stack.push(p); inp.navq = []; requestAnimationFrame(() => { if (this.top === p && !p.foc) { const f = (p.el.querySelector('.f.first') ?? p.el.querySelector('.f:not([disabled])')) as HTMLElement; if (f) this.focus(f, false); } }); return p; }
-  close(p = this.top) { if (!p) return; const i = this.stack.indexOf(p); if (i >= 0) this.stack.splice(i, 1); p.el.remove(); p.close?.(); inp.navq = []; }
+  mark() { this.stack.forEach((q, i) => q.el.classList.toggle('under', i < this.stack.length - 1)); }
+  open(p: Panel) { root().appendChild(p.el); this.stack.push(p); this.mark(); inp.navq = []; requestAnimationFrame(() => { if (this.top === p && !p.foc) { const f = (p.el.querySelector('.f.first') ?? p.el.querySelector('.f:not([disabled])')) as HTMLElement; if (f) this.focus(f, false); } }); return p; }
+  close(p = this.top) { if (!p) return; const i = this.stack.indexOf(p); if (i >= 0) this.stack.splice(i, 1); p.el.remove(); this.mark(); p.close?.(); inp.navq = []; }
   closeAll() { while (this.stack.length) this.close(); }
   replace(p: Panel) { this.close(); this.open(p); }
   focus(b: HTMLElement, snd_ = true) { const p = this.top; if (!p) return; p.foc?.classList.remove('foc'); p.foc = b; b.classList.add('foc'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); b.dispatchEvent(new CustomEvent('foc')); if (snd_) snd.ui('ui_move', 0.5); }

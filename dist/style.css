@@ -216,3 +216,10 @@ body[data-mode=deep] #obj,body[data-mode=base] #obj,body[data-mode=base] #purse,
 .chip svg{display:inline-block;vertical-align:middle}
 .mod s{position:absolute;left:.3em;top:.2em;font:700 calc(var(--u)*1.25) AS;text-decoration:none;opacity:.8}
 .panel>header .money{margin-left:auto}
+.code{display:flex;gap:.35em;font:800 calc(var(--u)*3) BS}
+.code span{width:1.35em;height:1.5em;display:grid;place-items:center;background:#0008;border-bottom:3px solid var(--or,#ff8a3c)}
+.code.big{font-size:calc(var(--u)*5)}
+.lets{display:grid;grid-template-columns:repeat(7,1fr);gap:.3em;max-width:26em}
+.lets .btn{min-width:0;padding:.55em 0;text-align:center;justify-content:center;font-size:1.15em}
+.crewl{display:flex;flex-direction:column;gap:.35em}.crewl>div{display:flex;gap:.8em;align-items:baseline}.crewl small{opacity:.65}
+.under{visibility:hidden}.under *{visibility:hidden}
