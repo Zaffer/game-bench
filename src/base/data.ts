@@ -1,5 +1,6 @@
 // Economy, timed work, meals. Everything here is plain functions over the save.
 import { S, save, Job, jobLeft } from '../core/save';
+import { boon } from '../sim/odd';
 import { MODS, FRAMES, ModDef } from '../sim/defs';
 import type { Stats } from '../sim/ship';
 import { Rng } from '../core/math';
@@ -25,7 +26,7 @@ export function syncLv() { for (const l of S.ships) for (const p of l.mods) p.lv
 export const jobMsg = (j: Job): [string, string] => j.kind === 'anneal' ? ['Out of the furnace', jobName(j)] : j.kind === 'fab' ? ['Fresh off the bench', jobName(j)] : j.kind === 'refit' ? ['New hull on the slip', FRAMES[+j.what]!.name] : j.kind === 'decode' ? ['Quill has opened a letter', jobName(j)] : ['Something is on the line', 'Check the stern hatch'];
 export const speedUp = (kind: Job['kind'], secs: number) => { for (const j of jobOf(kind)) j.t0 -= secs * 1000; };
 // ─── Tutt's market: stock changes with each sortie and every ten minutes
-export function stock() { const seed = (S.sorties * 977 + Math.floor(Date.now() / 600000)) | 0; const r = new Rng(seed); const top = Math.min(3, tierOpen() + 1); const pool = r.shuffle(Object.values(MODS).filter(m => m.tier > 0 && m.tier <= top)); return pool.slice(0, 5).map((m, i) => ({ m, cost: Math.round(m.cost * (i === 0 ? 0.75 : m.tier > tierOpen() ? 1.7 : 1.15) / 5) * 5, cores: m.cores ?? 0, deal: i === 0, early: m.tier > tierOpen(), key: `t${seed}_${i}` })); }
+export function stock() { const seed = (S.sorties * 977 + Math.floor(Date.now() / 600000)) | 0; const r = new Rng(seed); const top = Math.min(3, tierOpen() + 1); const pool = r.shuffle(Object.values(MODS).filter(m => m.tier > 0 && m.tier <= top)); return pool.slice(0, 5).map((m, i) => ({ m, cost: Math.round(m.cost * (i === 0 ? 0.75 : m.tier > tierOpen() ? 1.7 : 1.15) * (boon('odd_parcels') ? 0.85 : 1) / 5) * 5, cores: m.cores ?? 0, deal: i === 0, early: m.tier > tierOpen(), key: `t${seed}_${i}` })); }
 // ─── Hob
 export interface Meal { id: string; name: string; desc: string; scrap: number; fish?: string; need?: number; stage: number; f: (s: Stats) => void }
 export const MEALS: Meal[] = [
@@ -37,7 +38,7 @@ export const MEALS: Meal[] = [
   { id: 'angler', name: 'Choir angler, whole', desc: '+25% weapon damage, +20% heat capacity.', scrap: 0, fish: 'angler', need: 1, stage: 2, f: s => { s.guns.forEach(g => { g.dmg *= 1.25; }); s.cap *= 1.2; } },
   { id: 'levi', name: 'Leviathan fillet', desc: 'Everything, a bit more than is reasonable.', scrap: 0, fish: 'levi', need: 1, stage: 3, f: s => { s.hp *= 1.4; s.speed *= 1.1; s.cool *= 1.25; s.guns.forEach(g => { g.dmg *= 1.3; }); s.lives += 1; } },
 ];
-export const mealApply = (s: Stats) => { const m = MEALS.find(q => q.id === S.meal); if (m) m.f(s); return s; };
+export const mealApply = (s: Stats) => { const m = MEALS.find(q => q.id === S.meal); if (m) m.f(s); if (boon('odd_cable')) s.hookR *= 1.15; if (boon('odd_cat')) s.lives++; if (boon('odd_duel')) s.hp *= 1.2; if (boon('odd_bell')) s.cdk = 0.8; return s; };
 /** things waiting for you, shown at stations */
 export const waiting = { decode: () => S.recs.filter(r => !S.decoded.includes(r) && !jobFor('decode', r)).length, line: () => S.jobs.filter(j => j.kind === 'line' && jobLeft(j) <= 0).length };
 void ui;

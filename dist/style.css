@@ -333,3 +333,4 @@ body[data-mode=deep] #hint{bottom:auto;top:calc(var(--u)*4)}
 .card0{top:56%}.card0 b{font-size:calc(var(--u)*6)}
 }
 @media (max-aspect-ratio:4/5){.told div{flex-direction:column;align-items:center;gap:0}.told img{height:calc(var(--u)*30);margin:0;order:0}.told div p{flex:none;order:1}.card0{top:30%;right:4vw}.card0 b{font-size:11vw}}
+body[data-fight='1']:not([data-dev=touch]) #hint{left:57%}

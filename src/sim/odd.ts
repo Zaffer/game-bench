@@ -6,6 +6,12 @@ import { S } from '../core/save';
 export interface Odd extends MDef { who: string; from: number }
 export const ODD0 = 9000;
 export const oddOf = (id: string) => ODDS.find(o => o.id === id);
+/** what each errand leaves behind, for good */
+export const BOONS: Record<string, [string, string]> = {
+  odd_pan: ['Leftovers', 'Hob\'s meals last two sorties.'], odd_cable: ['Forty metres', 'Your hook reaches 15% further.'], odd_parcels: ['Friend of the house', 'Tutt takes 15% off everything.'], odd_cat: ['Gasket rides along', 'One more reel, every sortie.'],
+  odd_school: ['Little Tom', 'He passed. He flies with you now.'], odd_duel: ['Its armour', '20% more hull. It was not using it.'], odd_bell: ['Ship\'s bell', 'Abilities come back a fifth faster.'],
+};
+export const boon = (id: string) => S.done.includes(id);
 export const isOdd = (n: number) => n >= 100 + ODD0;
 const lvl = (w: World) => { w.diff = 0.86 + Math.min(9, S.mission + 1 + S.deep * 0.4) * 0.045; w.hail = S.mission >= 5; };
 const pay = (n: number) => Math.round((90 + n * 32) / 5) * 5;

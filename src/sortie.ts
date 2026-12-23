@@ -1,5 +1,5 @@
 // Runs one flight: mission script, HUD, score, failure, results.
-import { isOdd } from './sim/odd';
+import { isOdd, boon, BOONS } from './sim/odd';
 import type { Game } from './game';
 import { World, Ent } from './sim/world';
 import type { MDef, Host, Script, Wait } from './sim/missions';
@@ -30,6 +30,7 @@ export class Sortie implements Host {
   w: World; gen: Script; wait: Wait = 0; def: MDef; over = 0; objText = ''; objSub = ''; pts?: () => { x: number; y: number }[]; floor = 0; bossE: Ent | null = null; bossN = ''; choice = ''; recs: number[] = []; ended = false; t0 = 0; lastN = 0; fxh: Host['fx']; focusT?: { x: number; y: number; h: number; k: number }; stormK = 0; music_ = 'sill'; hinted = new Set<string>(); reelN = 0; guests = 0; combat = 0; quietT = 0;
   constructor(public g: Game, def: MDef, public opt: { remote?: boolean; from?: number } = {}) { this.from = this.at = opt.from ?? 0;
     this.def = def; const w = (this.w = new World(def.seed)); w.R = def.R; w.names = NAMES; const env = ENVS[def.env] ?? ENVS.shallows!; g.st.env = env; w.dust = [...env.dust]; w.dustSeed = env.seed; w.diff = (def.n < 100 ? 0.86 + def.n * 0.045 : w.diff) * (1 - 0.09 * Math.min(4, S.flags['fail_' + def.id] ?? 0)); const r = new Rng(def.seed * 31 + 5); def.build(w, r);
+    if (boon('odd_school') && def.n !== 7 && !isOdd(def.n) && !opt.remote) { const s = w.squad(0, w.reel.x + 5, w.reel.y + 3, ['pip'], { alert: true, play: 'escort' }); const t = s.m[0]!; t.ally = 1; t.tint = [0.55, 0.95, 0.6]; t.hp = t.max = t.max * 3; t.name = 'Little Tom'; }
     g.view.scatter(def.seed, def.R, 95, def.hulks ?? 7); g.view.props = g.view.props.filter(p => hyp(p.x - w.reel.x, p.y - w.reel.y) > 40 || p.m.startsWith('rock')); g.view.tender = undefined; g.view.storm = 0; g.view.reel = w.reel;
     this.fxh = { explode: (x, y, n) => g.fx.explode(x, y, n), shake: v => g.fx.addShake(v) };
     this.gen = def.run(w, this, r);
@@ -91,14 +92,14 @@ export class Sortie implements Host {
 /** old ground pays half */
 export const payFor = (d: MDef) => { const old = d.n < 100 || isOdd(d.n) ? S.done.includes(d.id) : (d.n - 100) % 1000 <= S.deep; return old ? { scrap: Math.round(d.reward.scrap / 2), cores: Math.floor(d.reward.cores / 2) } : d.reward; };
 export function applyResult(r: Result, guest = false) {
-  S.scrap += r.scrap + r.reward.scrap; S.cores += r.reward.cores; S.kills += r.kills; S.sorties++; S.time += r.time; for (const i of r.recs) if (!S.recs.includes(String(i))) S.recs.push(String(i)); S.meal = '';
+  S.scrap += r.scrap + r.reward.scrap; S.cores += r.reward.cores; S.kills += r.kills; S.sorties++; S.time += r.time; for (const i of r.recs) if (!S.recs.includes(String(i))) S.recs.push(String(i)); if (S.meal && boon('odd_pan') && !S.flags.left) S.flags.left = 1; else { S.meal = ''; S.flags.left = 0; }
   if (r.win && isOdd(r.def.n)) { if (!S.done.includes(r.def.id)) S.done.push(r.def.id); S.flags['fail_' + r.def.id] = 0; } else if (r.win) { if (r.def.n < 100) { if (r.def.n > S.mission && (!guest || r.def.n === S.mission + 1)) S.mission = r.def.n; if (!S.done.includes(r.def.id)) S.done.push(r.def.id); S.flags['fail_' + r.def.id] = 0; } else { const d = (r.def.n - 100) % 1000; S.deep = Math.max(S.deep, d); } } else S.flags['fail_' + r.def.id] = (S.flags['fail_' + r.def.id] ?? 0) + 1; save(true);
 }
 export const shipFor = (slot: number) => { const l = S.ships[slot] ?? S.ships[1] ?? STARTER; const st = compute(l); return mealApply(st); };
 export function resultScreen(r: Result, go: (a: 'home' | 'retry') => void) {
   const e = el(`<section class="panel ui-solid" id="result"><main class="res"><div class="col"><h1 class="${r.win ? '' : 'red'}">${r.win ? (r.def.n > 100 && !isOdd(r.def.n) ? r.def.title + ' cleared' : 'Home') : 'Reeled in'}</h1><p class="big2">${r.win ? esc(r.def.title) : 'The tug is scrap. You are not.'}</p><div class="tally"></div></div><div class="col list recs"></div></main><footer><span class="sp"></span></footer></section>`);
   const t = e.querySelector('.tally')!; const row = (a: string, b: string) => t.appendChild(el(`<div><span>${a}</span><b>${b}</b></div>`)); row(r.win ? 'Scrap picked up' : 'Scrap we saved', String(r.scrap)); if (r.win) { row('Your cut', `${r.reward.scrap}`); if (r.reward.cores) row('Cores', `+${r.reward.cores}`); } if (r.allies && r.def.n >= 6) row('Talked round', String(r.allies)); row('Wrecks made', String(r.kills)); row('Time out', `${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`);
-  const L = e.querySelector('.recs')!; for (const i of r.recs) { const q = RECORDERS[i]!; L.appendChild(el(`<div class="card rec"><b>${esc(q.n)}</b><small>${esc(q.s)}</small><p>Sealed. Quill can open it.</p></div>`)); }
+  const L = e.querySelector('.recs')!; if (r.win && BOONS[r.def.id]) L.appendChild(el(`<div class="card rec"><b>${BOONS[r.def.id]![0]}</b><small>from now on</small><p>${BOONS[r.def.id]![1]}</p></div>`)); for (const i of r.recs) { const q = RECORDERS[i]!; L.appendChild(el(`<div class="card rec"><b>${esc(q.n)}</b><small>${esc(q.s)}</small><p>Sealed. Quill can open it.</p></div>`)); }
   const f = e.querySelector('footer')!; if (!r.win) f.appendChild(btn('Go again', () => go('retry'), { cls: 'pri first', sub: r.cp ? 'from where you got to' : 'from the top' })); f.appendChild(btn(r.win ? 'Dock with the Second Helping' : 'Back to the ship', () => go('home'), { cls: r.win ? 'pri first' : '' })); return e;
 }
 void MODS; void MISSIONS; void rnd;
