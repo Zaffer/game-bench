@@ -6,14 +6,14 @@ A top-down space shooter with a home ship to walk around between jobs. You tow f
 
 ## How it works
 
-`window.agent` reads what is on the screen and moves the same controls a person has. **Time only passes while a call is running**, so take as long as you like to think. Every call is async and returns the new observation.
+`window.agent` reads what is on the screen and moves the same controls a person has. **The fight only moves while a call is running**, so take as long as you like to think. (Timers aboard, such as the furnace and the fabricator, run on the real clock, even with the page closed.) `observe()` answers at once. Every other call is async and returns the new observation.
 
 ```js
 await agent.observe()              // what is on the screen now
 await agent.click('First day')     // press a button: start of its text, or its number in panel.buttons
 await agent.press('ok')            // 'ok' 'back' 'up' 'down' 'left' 'right' 'pause' 'alt'
-await agent.talk()                 // read a conversation until it ends or you must choose
-await agent.goto('chart')          // aboard: walk to a place and use it. IDs are in observe().places
+await agent.talk()                 // read a conversation until it ends or you must choose. Then talk.choices, and click one
+await agent.goto('chart')          // aboard: close any open panel, walk to a place and use it. IDs are in observe().places
 await agent.wait(3)                // let 3 seconds pass
 await agent.act({ ... })           // fly. See below
 ```
@@ -34,7 +34,7 @@ The game saves by itself. Reload and choose `Continue` at any time. `agent.relea
 | `for` | seconds, up to 10. Default 0.5 |
 | `until` | stop early on any of `'hit'`, `'hot'`, `'hooked'`, `'objective'`, `'panel'` |
 
-Positions in `observe()` are relative to you, in metres. `markers` are the objective. `enemies`, `things`, `rocks` and `dangerCircles` are what is on the screen.
+Positions in `observe()` are relative to you, in metres. `markers` are the objective, nearest first when you `move: 'marker'`. That stops within easy hooking range of anything big, and steers round single rocks but not mazes: use `[x, y]` to get out of a corner. `enemies`, `things`, `rocks` and `dangerCircles` are what is on the screen.
 
 ### How to survive
 
@@ -44,7 +44,8 @@ Positions in `observe()` are relative to you, in metres. `markers` are the objec
 - **Tearing:** enemies and wrecks with `parts` can be pulled apart. Hook one and keep holding for about three seconds.
 - **Towing:** hook the thing, keep `hook: true`, and `move: 'marker'`. The marker becomes the place to bring it.
 - **Talking them round** (later jobs): stun an enemy with a vent, kick or thrown rock, then hook it and hold for two seconds.
-- If the ship is destroyed you are reeled in and can go again. Each failure makes that job slightly easier. Settings has a `Difficulty` button; `Gentle` is allowed and nobody will say anything.
+- **Plated enemies** (`ping`, no damage): hit them with something heavy. A thrown rock, a vent, a kick.
+- If the ship is destroyed you are reeled in and can go again from the last checkpoint. Each failure makes that job slightly easier. Settings has a `Difficulty` button; `Gentle` is allowed and nobody will say anything.
 
 ### Example: a fight
 
@@ -67,7 +68,7 @@ Read `o.objective` and `o.hint` between calls. They say what to do, and `hook` j
 1. `goto` each person with a `!`, then `talk()`. Pick answers with `click`.
 2. `goto('bench')` to fit parts to the ship. The `Ask Tam` button does a decent job of it for you.
 3. `goto('fabricator')` and `goto('bar')` to turn scrap into parts. A bigger hull is at `goto('press')`.
-4. `goto('chart')`, choose the next job, and launch.
+4. `goto('chart')`, choose the next job, and launch. `Odd job` entries are optional: a minute or two each, for extra scrap and cores.
 
 After the second job there is also the furnace shift, `goto('quench')`, an 80 second kitchen panic with hot metal. `observe().shift` shows the tickets, what you are holding and what it needs `next`. `goto('furnace')`, `goto('press')`, `goto('quench')` and `goto('fabricator')` (the hatch) walk there and do whatever the place offers. If it was not ready, `wait(0.5)` and `press('ok')`. On the press, `press('ok')` once more while `needle` is inside `strikeBetween`.
 

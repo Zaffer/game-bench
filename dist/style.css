@@ -323,3 +323,13 @@ body[data-mode=deep] #hint{bottom:auto;top:calc(var(--u)*4)}
 .sheet .cl{float:none;align-self:flex-start;object-fit:contain;object-position:left bottom;height:calc(var(--u)*15);width:auto;max-width:100%;margin:calc(var(--u)*-1.5) 0 calc(var(--u)*-1)}
 #shift .ptr{font:800 calc(var(--u)*2)/1 BS;text-transform:uppercase;font-style:normal;white-space:nowrap;text-shadow:0 0 .3em #000,0 0 .3em #000;width:0;display:flex;justify-content:center;align-items:flex-end;height:0;padding-bottom:0}#shift .ptr[hidden]{display:none}#shift .ptr{text-indent:0;line-height:calc(var(--u)*9)}
 #shift .ptr{line-height:1;margin-top:calc(var(--u)*-3.3)}#shift .ptr::before{left:0;top:calc(var(--u)*3.3)}
+.letter:not(.small){font-size:min(calc(var(--u)*2.7),2.55vh);max-width:min(92vw,34em)}
+[data-id=chart] .sheet{overflow:hidden auto}[data-id=chart] .sheet>.btn.pri{position:sticky;bottom:0;flex:none;z-index:1}
+@media (max-height:480px){
+.letter:not(.small){font-size:min(3.9vh,2.1vw);line-height:1.3;max-width:88vw;padding:1em 2em}.letter:not(.small) p{margin:.5em 0}
+[data-id=chart] .sheet .cl,[data-id=chart] .sheet .tag{display:none}[data-id=chart] .sheet{padding:calc(var(--u)*1.4)}[data-id=chart] .sheet>*{margin-block:.1em}[data-id=chart] .sheet .blurb{font-size:calc(var(--u)*1.95);line-height:1.25}
+.wares,.hulls{grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*.8)}.wares .card,.hulls .card{padding:calc(var(--u)*1)}.wares .btn,.hulls .btn{min-width:0;padding-inline:calc(var(--u)*1)}.wares h3,.hulls h3{font-size:calc(var(--u)*2.2)}.hulls .mini{zoom:.72}
+.keep{bottom:calc(var(--u)*6.4)}.keep img{height:calc(var(--u)*19)}.keep p{font-size:calc(var(--u)*1.9);margin-bottom:calc(var(--u)*3);padding:.45em .8em;max-width:19em}
+.card0{top:56%}.card0 b{font-size:calc(var(--u)*6)}
+}
+@media (max-aspect-ratio:4/5){.told div{flex-direction:column;align-items:center;gap:0}.told img{height:calc(var(--u)*30);margin:0;order:0}.told div p{flex:none;order:1}.card0{top:30%;right:4vw}.card0 b{font-size:11vw}}

@@ -37,6 +37,8 @@ export class Fluid {
     if (vw === this.vw && vh === this.vh && dw === this.dw && dh === this.dh) return; for (const s of [this.vel, this.dye, this.prs]) s?.dispose(); this.div?.dispose(); this.crl?.dispose();
     this.vw = vw; this.vh = vh; this.dw = dw; this.dh = dh; this.vel = new Swap(vw, vh, { ch: 2 }); this.prs = new Swap(vw, vh, { ch: 1 }); this.div = rt(vw, vh, { ch: 1 }); this.crl = rt(vw, vh, { ch: 1 }); this.dye = new Swap(dw, dh, {}); this.fresh = true;
   }
+  /** a frame passed that nobody drew: what was queued has mostly blown away */
+  age() { for (const s of this.splats) { s.heat *= 0.86; s.dust *= 0.94; s.soot *= 0.94; s.frost *= 0.94; s.vx *= 0.9; s.vy *= 0.9; s.push *= 0.9; } this.splats = this.splats.filter(s => Math.abs(s.heat) + Math.abs(s.dust) + Math.abs(s.soot) + Math.abs(s.frost) + Math.abs(s.push) * 0.1 > 0.02); }
   add(s: Partial<Splat> & { x: number; y: number; r: number }) { if (this.splats.length < MAX) this.splats.push({ vx: 0, vy: 0, push: 0, dust: 0, heat: 0, soot: 0, frost: 0, ...s }); }
   run(r: THREE.WebGLRenderer, dt: number, c0: THREE.Vector2, s0: THREE.Vector2, c1: THREE.Vector2, s1: THREE.Vector2, dust: { x: number; y: number; z: number }, seed: number, relax: number, iters: number) {
     const cellx = s1.x / this.vw; const px = new THREE.Vector2(1 / this.vw, 1 / this.vh);

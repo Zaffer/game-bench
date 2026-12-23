@@ -19,6 +19,7 @@ const NPCS: Record<string, { mesh: string; name: string; from: number; home: [nu
   pym: { mesh: 'c_pym', name: 'Captain Pym', from: 1, home: [[17.5, 3.6], [19.6, 4.2], [14.2, 4.2]] }, tam: { mesh: 'c_tam', name: 'Tam', from: 1, home: [[-16.2, 7.1], [-14, 8], [-17.6, 4.6], [-11.6, 5.4]] },
   quill: { mesh: 'c_quill', name: 'Quill', from: 1, home: [[4.1, 10.0], [-3.4, 11.2], [3.2, 11.3]] }, tutt: { mesh: 'c_tutt', name: 'Ambrose Tutt', from: 2, home: [[6, 5.2], [4.7, 5.3]] }, gasket: { mesh: 'c_gasket', name: 'Gasket', from: 1, home: [[2.1, 5.6]] },
 };
+const AFTER: Record<string, string> = { b3_quill: 'b3_letter', b3_tutt: 'b3_letter', b3_hob: 'b3_letter', b4_pym: 'b4_quill', b4_tam: 'b4_quill', b4_tutt: 'b4_quill', b4_hob: 'b4_quill', b5_pym: 'b5_tam', b6_tam: 'b6_pym' };
 const IDLE: Record<string, string[]> = { quill: ['She is copying a name on to the inside of her wrist, very small.', 'She hums as she files. It is not a hymn. It is considerably worse.'], pym: ['She is looking at a patch of dust as if it owes her something.', 'Her tea has gone cold. She drinks it as though that were the plan.'], tam: ['She is arguing with a bolt. The bolt is losing.', 'She points at your boots, then at the floor she has just swept, then at you.'], tutt: ['He is polishing a glass with the sleeve of a gown worth more than the ship.', 'He winks. It takes some time and a certain amount of moustache.'] };
 export class Base {
   deck: Deck; walkers: Walker[] = []; npcs = new Map<string, Walker>(); others = new Map<string, Walker>(); view: View = { x: 0, y: -2, h: 15, tilt: 0.66, roll: 0, sx: 0, sy: 0 }; time = 0; j: any; prompt = el('<div id="prompt" class="ui-solid"></div>'); marks = new Map<string, HTMLElement>(); near?: Station; w = new World(1); tug!: Ent; press = 0; shift?: Shift; jobEl = el('<div id="jobs"></div>'); jt = 0; meshes: Map<string, MeshInfo>; lid = 0; petT = 0; hearts = 0; first = true; bob = 0;
@@ -32,13 +33,15 @@ export class Base {
   }
   leave() { this.prompt.remove(); this.jobEl.remove(); this.marks.forEach(m => m.remove()); this.marks.clear(); this.shift?.gone(); this.shift = undefined; delete document.body.dataset.mode; }
   rebuildTug() { this.w = new World(1); this.tug = this.w.addPlayer(0, shipFor(0), 0, -10.5); this.tug.a = -Math.PI / 2; }
-  newTalk(id: string) { const k = this.sceneFor(id); return !!k && !S.seen[k]; }
+  newTalk(id: string) { const k = this.sceneFor(id); return !!k && !S.seen[k] && !this.early(k); }
+  /** nobody talks about a thing before it has happened */
+  early(k: string) { const a = AFTER[k]; return !!a && !S.seen[a]; }
   sceneFor(id: string) { const st = S.mission >= 8 ? 8 : S.mission; const k = `b${st}_${id}`; return SCENES[k] ? k : ''; }
   list(): Station[] { return stations(this); }
   goto(s: { x: number; y: number }, then?: () => void) { const m = this.me; m.path = this.deck.path(m.x, m.y, s.x, s.y); m.then = then; m.run = 1; if (!m.path.length) then?.(); }
   click(sx: number, sy: number) { const p = this.g.st.unproject(sx, sy, 0.4); let hit: Station | undefined, bd = 1.7; for (const s of this.list()) { const d = Math.min(hyp(s.x - p.x, s.y - p.y), hyp((s.mx ?? s.x) - p.x, (s.my ?? s.y) - p.y)); if (d < bd) { bd = d; hit = s; } } if (hit) { const h = hit; if (hyp(h.x - this.me.x, h.y - this.me.y) < 1.5) this.use(h); else this.goto(h, () => this.use(h)); } else this.goto(p); }
   use(s = this.near) { if (this.shift) { this.shift.use(this.me); return; } if (!s || ui.top || ui.talk.on) return; snd.unlock(); const m = this.me; m.path = []; m.a = Math.atan2((s.my ?? s.y) - m.y, (s.mx ?? s.x) - m.x); snd.ui('ui_ok', 0.6); s.go(); }
-  talk(id: string) { const w = this.npcs.get(id); const m = this.me; if (w) { w.look = m; w.talkT = 1; w.path = []; } const k = this.sceneFor(id); const end = () => { if (w) w.look = undefined; save(true); this.g.saveSoon(); }; if (k && !S.seen[k]) { S.seen[k] = 1; ui.talk.scene(k, end, S.ending); return; } const idle = IDLE[id]; if (idle) ui.talk.start([{ w: 'system', t: pick(idle) }], end); else if (k) ui.talk.scene(k, end, S.ending); }
+  talk(id: string) { const w = this.npcs.get(id); const m = this.me; if (w) { w.look = m; w.talkT = 1; w.path = []; } const k = this.sceneFor(id); const end = () => { if (w) w.look = undefined; save(true); this.g.saveSoon(); }; if (k && !S.seen[k] && !this.early(k)) { S.seen[k] = 1; ui.talk.scene(k, end, S.ending); return; } const idle = IDLE[id]; if (idle) ui.talk.start([{ w: 'system', t: pick(idle) }], end); else if (k) ui.talk.scene(k, end, S.ending); }
   nav(n: Nav, slot = 0) { void slot; if (n === 'ok') this.use(); if (n === 'pause') this.g.pauseMenu(); if (n === 'alt') openStation(this, 'directory'); }
   frame(dt: number) {
     this.time += dt; const st = this.g.st, busy = !!ui.top || ui.talk.on; if (inp.latched.has('Tab') && !busy) openStation(this, 'directory');

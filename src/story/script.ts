@@ -40,15 +40,15 @@ export const SCENES: Record<string, Node[]> = {
   m1_home: [P('Good. That is what a day looks like. Bring the box home, there\'s soup.', 'amused')],
   // ───────────────────────── sortie 2: Small Debts
   // ── odd jobs
-  o_pan: [H('It is called Good Pan. I have had two husbands and one pan. Bring me the pan.', 'cross')],
-  o_pan2: [H('There is a dent.', 'cross'), T('That was there before.'), H('There is a second dent.', 'cross')],
+  o_pan: [H('IT IS CALLED GOOD PAN. THERE ARE OTHER PANS. THEY ARE NOT CALLED GOOD PAN. BRING IT TO ME.', 'cross')],
+  o_pan2: [H('THERE IS A DENT.', 'cross'), T('That was there before.'), H('THERE IS A SECOND DENT. IT WILL BE IN THE SOUP. YOU WILL TASTE IT.', 'cross')],
   o_cable: [T('Six winches, going spare. The owners won\'t mind. I did ask. Sweep comes through in a minute and a half, so don\'t get precious.', 'grin')],
   o_cable2: [T('That\'s three. Three\'s plenty. There\'s three more, though.', 'grin')],
   o_cable3: [T('That\'s the sweep. Big one at the front. Come home now, or come home later in a bucket.', 'angry')],
   o_parcels: [A('Twelve parcels, twelve lamps. Fly through, don\'t stop, and if customs wants a name, give them Quill\'s.', 'charm'), Q('I heard that.')],
   o_parcels2: [A('Ah. Customs. Wave at them. They hate that.', 'charm')],
   o_cat: [T('It\'s fine. It\'s in a crate. It likes crates. Everything\'s fine. Please find it.')],
-  o_cat2: [P('Tam has now looked in the oven four times. Do hurry.')],
+  o_cat2: [P('Tam has now looked in Hob four times. He is being very good about it. Do hurry.')],
   o_cat3: [T('That\'s it. That\'s the purr. Oh, you rotten little barnacle. Bring it home.', 'grin')],
   o_cat4: [T('It had the hat on the whole time.', 'grin')],
   o_school: [D('Class, this is the hire. The hire is going to hit you. Not hard. Not hard, please. The lesson is what you do next.')],
@@ -233,7 +233,7 @@ export const SCENES: Record<string, Node[]> = {
   b1_tam: [
     T('So you\'re the new Wick. Sorry. Pilot. New pilot. Come here, look at this.', 'neutral'),
     T('Your tug\'s a grid. Guns, reactor, fins, pipes. Heat moves through all of it. Put a gun next to a fin and it sings. Put it next to the reactor and it cooks.'),
-    T('Get it right and that rust bucket hits like a cathedral falling over. Get it wrong and you\'re a very brave toaster.', 'grin'),
+    T('Get it right and she\'ll sing all day. Get it wrong and you come home medium rare.', 'grin'),
     O({ t: 'Whose mug is that?', then: [T('Nobody\'s. Don\'t touch it.', 'hurt')], rel: ['tam', 1] }, { t: 'I\'ll try not to dent it.', then: [T('You\'ll dent it. Just dent the front. The front\'s cheap.', 'grin')], rel: ['tam', 1] }),
   ],
   b1_quill: [
@@ -336,7 +336,7 @@ export const SCENES: Record<string, Node[]> = {
     O({ t: 'What did you say?', then: [T('I said, eleven seconds is a long time, for you. You usually decide things in two.', 'hurt'), T('And then I cut her hair, because it needed it.', 'neutral')], rel: ['tam', 2] }, { t: 'Do you forgive her?', then: [T('Ask me when he\'s home.', 'angry')], rel: ['tam', 1] }),
   ],
   b6_quill: [Q('I\'ve got eleven of them awake in the chapel. They\'re singing. Two of them are flat. It\'s the best thing I have ever heard.', 'smirk'), Q('When this is done, I\'d like to show you the back of this dress. It\'s mostly names. It\'s partly not.', 'smirk')],
-  b6_tutt: [A('I have closed the Ring for the evening. The dead men wanted a go. I have never been so soundly beaten, or so pleased about it.', 'charm')],
+  b6_tutt: [A('The dead men wanted a go in the Ring. I let them. I have never been so soundly beaten, or so pleased about it.', 'charm')],
   b6_hob: [H('THE SMALL DEAD ONE DESCRIBED THE SOUP TO THE OTHERS. HE WAS ACCURATE. I HAVE PROMOTED HIM TO SPOON.', 'pleased')],
   b7_tam: [
     T('He\'s in the workshop. He can\'t hold the mug. He asked me to put it where he can see it.', 'hurt'),
