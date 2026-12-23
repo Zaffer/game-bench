@@ -8,3 +8,7 @@ Open index.html over HTTP in Chrome. Play using the same controls as a human. Do
 - Collect gold salvage and green repairs. Between missions, Engineering builds upgrades that apply on the next launch. Armory swaps guns. In the relay lab rotate tiles to connect every wire to the orange source.
 - The game autosaves after each flight. Continue resumes at the current sortie. After the last victory send the ledger and wait for the visible Main Story Complete screen. Report completion to the user then. Endless patrol is optional.
 - Use Multiplayer for a second local pilot or a WebRTC room. P2 uses arrows, slash for assisted fire, period for dash and comma for pulse.
+
+During a field refit, choose one temporary benefit. The host chooses for online co-op. A yellow ring left after the last wave still needs to be collected or linked. Red circles mark incoming bombardments that can also hit enemies. Use Shift to avoid the blast.
+
+The Flight Log replays completed sorties. Ace challenge is optional and removes shields and repairs. If a room code fails to link two devices, use Direct Invite on both devices in the room. The host creates one message per guest. The guest pastes it and makes a reply for the host to accept. Share connection details privately with trusted players only.

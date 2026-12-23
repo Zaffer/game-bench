@@ -45,7 +45,7 @@ export default (initiator, {rtcConfig, rtcPolyfill, turnConfig}) => {
     }))
 
   if (initiator) {
-    dataChannel = pc.createDataChannel('data')
+    dataChannel = pc.createDataChannel('wakefall:data')
     setupDataChannel(dataChannel)
   } else {
     pc.ondatachannel = ({channel}) => {
