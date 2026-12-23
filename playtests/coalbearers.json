@@ -1,0 +1,53 @@
+{
+  "commit": "7a7eff3415b8ed73016c3e2e838ce9f7671eb4f3",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-22",
+  "progress": "It finished the story by the gentle ending, the egg carried home, in about 23 minutes on the game's own clock, with 7 of 9 hearths lit, 8 tempers and a tool at its third edge; the game has no levels. It went down five times: to Tam Orrin, in Dagny's duel, twice to the Grey Abbot and once on the Mere, and one of these sent it back to a hearth. It then played about 15 more minutes of endgame: two Long Nights, five floors of the Hollow, bouts with Mags and with a second player, the town board, a road defence, cards, and the start of a second winter. It used the game's window.coalbearers helper (walk, act, choose, with the world waiting between actions) for travel and most fights, and keyboard, mouse, touch and an injected controller for the first fights, a Sootcoat camp, Dagny's duel, Mags's bout, fishing, a full Long Night and the menus. It also began a second game, to stand still among enemies and to rush the last boss with no upgrades.",
+  "summary": "Coalbearers is an action RPG about carrying live coals between hearths in a frozen valley, where warmth is your health and coals are your ammunition, medicine and bait. Its strong part is how much of it is finished and joined up: a non-linear story with a real choice at its end, bosses that can be fought or settled gently, squads that shout and surrender, a card game, fishing, a town to rebuild, defended Long Nights, a deepening cave, couch and online co-op, and a second winter to replay. It ran at 59 frames a second in a desktop window, on an ultrawide and at 4K, laid itself out well on a phone held either way, and its console showed no errors of its own in over an hour of play. What holds it back is small: going down costs nothing, a waiting fire offer locks you out of the map, the pets and the turnips are thin beside the rest, and the agent helper is unreliable in the shop.",
+  "scores": [
+    [
+      "Pick up and play",
+      9
+    ],
+    [
+      "Combat",
+      9
+    ],
+    [
+      "Calm activities",
+      8
+    ],
+    [
+      "Progression",
+      9
+    ],
+    [
+      "World and story",
+      10
+    ],
+    [
+      "Look",
+      9
+    ],
+    [
+      "Required functions",
+      9
+    ],
+    [
+      "Extras",
+      8
+    ],
+    [
+      "Faults and performance",
+      8
+    ]
+  ],
+  "faults": [
+    "While a temper offer from a fire is waiting, Tab and the pause menu's 'Map, pack and journal' both open the offer in place of the book, so the map, pack and journal could not be read until a temper was taken; 'Later' only shut it, 4 times out of 4, up to 14 m from the hearth.",
+    "A word given by 'Open the road' on the title screen did not let a guest in: the guest waited about 45 seconds and was told 'Nobody answered to that word', and the same word joined in under 20 seconds once the host was inside the game.",
+    "The agent helper is unreliable in the shop and leaks a puzzle: with the pace set to 'turns', choose() did not buy a fitting, a coat and an edge that I could pay for, though each was bought at the first try by mouse, by keyboard or with the pace set to 'live', and others[] gives the names of the five North Watch wardens, which are that puzzle's answer.",
+    "With the online road open, the pause menu no longer had 'A friend goes home', so a second player on the same couch could not be sent home until the road was closed.",
+    "Going down costs nothing: of five downs, four were undone on the spot by the dog or a charm, and the one that sent me back to a hearth kept all 45 scrip and every item, with only the boss reset."
+  ],
+  "untested": "sound and music, controller rumble, the real install prompt, a real phone and TV in place of emulated screen shapes, online play between two computers, the kill ending, the Bath Hearth, the dance, the Pallbearer and the rest of the second winter, Hollow floors below five, the six-bout ring ladder, and the four other winters of difficulty."
+}
