@@ -196,7 +196,7 @@ export const SCENES: Record<string, Node[]> = {
   b1_pym: [
     P('There you are. Boots off the good rug. Welcome aboard the Second Helping. She was a grain barge, then a hospital, and now she is mine.', 'neutral'),
     P('We go out. We find the boxes. We bring them home and a very discreet client pays nine hundred marks for each one. It isn\'t a noble living, but it is a clean one.'),
-    O({ t: 'Who\'s the client?', then: [P('Discreet.', 'stern')] }, { t: 'What happened to the last pilot?', then: [P('There is a line on every tug, you know. If your hull goes, we reel you in. It works every time.', 'neutral'), P('Nearly every time.', 'grief')], rel: ['pym', 1] }, { t: 'Is there really soup?', then: [P('There is always soup. Talk to Hob. Do not criticise the soup.', 'amused')], rel: ['hob', 1] }),
+    O({ t: 'Who\'s the client?', then: [P('A discreet one.', 'stern')] }, { t: 'What happened to the last pilot?', then: [P('There is a line on every tug, you know. If your hull goes, we reel you in. It works every time.', 'neutral'), P('Nearly every time.', 'grief')], rel: ['pym', 1] }, { t: 'Is there really soup?', then: [P('There is always soup. Talk to Hob. Do not criticise the soup.', 'amused')], rel: ['hob', 1] }),
     P('Go and see Tamsin about your tug. She will be rude to you. It means she has started thinking about your survival.', 'amused'),
   ],
   b1_tam: [
@@ -384,10 +384,10 @@ export const BARKS: Record<string, string[]> = {
   bait: ['Fall back! Make them follow!', 'Pull back, let them come to us!'],
   suppress: ['Mortars, keep their head down! Pips, go round the back!', 'Pin them there! Flankers, move!'],
   wall: ['Behind the shield! Everyone behind the shield!', 'Form up on the Bulwark!'],
-  rush: ['Their guns have seized! Go, go, go!', 'They\'re hurt! Finish it!'],
+  rush: ['Their guns have seized! Go, go, go!', 'They\'re hurt! Finish it, now!'],
   regroup: ['Too many down! Back to the line!', 'I don\'t want to do this any more! Regroup!'],
   panic: ['The Herald\'s gone! Who\'s giving orders?', 'We\'ve lost command! Scatter!'],
-  snare: ['Got a line on them! Pull!', 'Hooked! Hold still, you!'],
+  snare: ['Got a line on them! Pull!', 'Hooked! Hold still, will you!'],
 };
 export const NAMES = ['Dobbs', 'Varga', 'Crane', 'Achterberg', 'Bly', 'Halloway', 'Lund', 'Marsh', 'Oduya', 'Toft', 'Serrano', 'Farrow', 'Achebe', 'Brandt', 'Petrosyan', 'Osgood', 'Knox', 'Rook', 'Cole', 'Abel', 'Whitlock', 'Mbeki', 'Tanaka', 'Pell', 'Gorse', 'Lindqvist', 'Hatch', 'Quint', 'Amadi', 'Fenn'];
 export const WHO: Record<string, { n: string; c: string }> = { pym: { n: 'Captain Pym', c: '#9fc3ff' }, tam: { n: 'Tam', c: '#ffb257' }, quill: { n: 'Quill', c: '#c9a2ff' }, tutt: { n: 'Ambrose Tutt', c: '#ff8fd0' }, hob: { n: 'Hob', c: '#ff9a7a' }, wick: { n: 'Wick', c: '#ffc46b' }, dobbs: { n: 'Cpl. Dobbs', c: '#8fc7ff' }, qm: { n: 'The Quartermaster', c: '#f4f1ea' }, system: { n: '', c: '#c8bfae' }, gasket: { n: 'Gasket', c: '#8ff0c8' }, c1: { n: 'Unknown voice', c: '#a9c4d8' }, c2: { n: 'Josephine', c: '#a9c4d8' }, c3: { n: 'Pilot Halloway', c: '#a9c4d8' }, c4: { n: 'Unknown voice', c: '#a9c4d8' }, c5: { n: 'Unknown voice', c: '#a9c4d8' }, c6: { n: 'Unknown voice', c: '#a9c4d8' } };
