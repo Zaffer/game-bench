@@ -385,6 +385,29 @@ export const SCENES: Record<string, Node[]> = {
   b6_quill: [Q('I\'ve got eleven of them awake in the chapel. They\'re singing. Two of them are flat. It\'s the best thing I have ever heard.', 'smirk'), Q('When this is done, I\'d like to show you the back of this dress. It\'s mostly names. It\'s partly not.', 'smirk')],
   b6_tutt: [A('The dead men wanted a go in the Ring. I let them. I have never been so soundly beaten, or so pleased about it.', 'charm')],
   b6_hob: [H('THE SMALL DEAD ONE DESCRIBED THE SOUP TO THE OTHERS. HE WAS ACCURATE. I HAVE PROMOTED HIM TO SPOON.', 'pleased')],
+  b6_dobbs: [
+    D('Hello. Don\'t mind me. Somebody\'s having the soup and I\'m, um. I\'m having it with them.', 'smile'),
+    O({ t: 'What is it like, in there?', then: [D('Like when you\'ve just woken up, and you can\'t think what day it is. All the time. It\'s not bad. I just keep thinking I\'m late.', 'neutral')] }, { t: 'I hope the jumper still fits.', then: [D('Oh. You heard that one. She did the sleeves too long, you know. I told her they were perfect. I\'d say that again, I think.', 'smile')] }),
+    D('Could you stay till they\'ve finished eating? It goes ever so quiet when everybody gets up.', 'neutral'),
+  ],
+  b7_dobbs: [
+    D('They\'ve asked me to do the talking tomorrow. On the radio. To all of them. Me!', 'scared'),
+    O({ t: 'You talked to me.', then: [D('I asked you to leave, and then I missed. I don\'t think that\'s a qualification.', 'smile')] }, { t: 'What will you say?', then: [D('The date. And then that there\'s soup. I know they can\'t have any. But it was the soup that got me.', 'smile')] }),
+  ],
+  b7_wick: [
+    W('Mind the mug.', 'peace'),
+    O({ t: 'What was it like, out there?', then: [W('Nineteen years of the same Tuesday. I got very good at it.', 'peace')] }, { t: 'Are you angry with the Captain?', then: [W('I was. For about eleven seconds.', 'peace')] }),
+    W('Look after them for me. Tam shouts when she\'s frightened. Pym makes tea.', 'neutral'),
+  ],
+  b8_dobbs: [
+    S('The box on the table is dark. Somebody has laid a place in front of it. The spoon is very clean.', 'neutral', { if: 'rest' }),
+    D('I went to see her! She\'s eighty-four. She opened the door, and she looked at me, all the engines and that, and she said, you\'re late.', 'smile', { if: 'choose' }),
+    D('And then she said, come in, and mind the wings. She\'s still got the wool.', 'smile', { if: 'choose' }),
+  ],
+  b8_wick: [
+    S('The mug is on the bench, washed, with a ring of coffee drying in the bottom. It is two inches to the left of where it used to be.', 'neutral', { if: 'rest' }),
+    W('She\'s told me to stop saluting. I said I haven\'t got arms. She said she could tell I was doing it.', 'peace', { if: 'choose' }),
+  ],
   b7_tam: [
     T('He\'s in the workshop. He can\'t hold the mug. He asked me to put it where he can see it.', 'hurt'),
     W('She moved it. Two inches. I can tell.', 'peace'),

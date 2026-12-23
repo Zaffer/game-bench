@@ -339,7 +339,7 @@ TR=dict(title=(title,60,46,-15.5,{}),base=(base,72,28,-19,dict(base_a=-20.5,base
  storm=(storm,100,26,-14.5,dict(storm_calm=-21.5,storm_pulse=-19.5,storm_drums=-19,storm_lead=-20)),
  depot=(depot,108,26,-14.5,dict(depot_calm=-20.5,depot_pulse=-20.5,depot_drums=-19.5,depot_lead=-18.8)),
  boss=(boss,140,32,-13,dict(boss_a=-15.8,boss_b=-17)),deep=(deep,64,28,-18,dict(deep_a=-20,deep_b=-21.5)),ending=(ending,54,46,-16,{}))
-KB=dict(sill_drums=25,storm_drums=24,depot_drums=22,sill_calm=20,storm_calm=20,depot_calm=20,sill_pulse=21,storm_pulse=22,depot_pulse=22,sill_lead=20,storm_lead=20,depot_lead=22,base_a=26,base_b=21,deep_a=22,deep_b=24,boss_a=34,boss_b=30)
+KB=dict(title=33,ending=33,sill_drums=25,storm_drums=24,depot_drums=22,sill_calm=20,storm_calm=20,depot_calm=20,sill_pulse=21,storm_pulse=22,depot_pulse=22,sill_lead=20,storm_lead=20,depot_lead=22,base_a=26,base_b=21,deep_a=22,deep_b=24,boss_a=34,boss_b=30)
 def master(x,target,solo):
     x=chp(x,28,2); x=ceq(x,('hs',9000,1.5,.7))
     if solo: x=ccomp(x*db(target-lufs(x)),th=-18,ratio=1.8,a=.03,r=.25); x=ctape(x,1.12,hf=17000,bump=.6)
