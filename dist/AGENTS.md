@@ -43,7 +43,8 @@ Positions in `observe()` are relative to you, in metres. `markers` are the objec
 - **Danger circles** land in `in` seconds. Be somewhere else, or `kick`.
 - **Tearing:** enemies and wrecks with `parts` can be pulled apart. Hook one and keep holding for about three seconds.
 - **Towing:** hook the thing, keep `hook: true`, and `move: 'marker'`. The marker becomes the place to bring it.
-- **Talking them round** (later jobs): stun an enemy with a vent, kick or thrown rock, then hook it and hold for two seconds.
+- **Talking them round** (later jobs): stun an enemy with a vent, kick or thrown rock, then hook it and hold for two seconds. From job 6 a beaten ship goes adrift (`stunned: true`, low hull) for seven seconds before it is lost, and that is the easiest time to do it. Whoever you talk round fights for you, and up to three come along on the next job.
+- **`progress`** is a bar with a percentage. Stay where the objective says until it fills.
 - **Plated enemies** (`ping`, no damage): hit them with something heavy. A thrown rock, a vent, a kick.
 - If the ship is destroyed you are reeled in and can go again from the last checkpoint. Each failure makes that job slightly easier. Settings has a `Difficulty` button; `Gentle` is allowed and nobody will say anything.
 
@@ -66,11 +67,13 @@ Read `o.objective` and `o.hint` between calls. They say what to do, and `hook` j
 `observe().places` lists everywhere you can go, with a mark such as `[!]` where somebody has something to say. A sensible round between jobs:
 
 1. `goto` each person with a `!`, then `talk()`. Pick answers with `click`.
-2. `goto('bench')` to fit parts to the ship. The `Ask Tam` button does a decent job of it for you.
+2. `goto('bench')` to fit parts to the ship. `Ask Tam` offers three ways to build and does a decent job of whichever you pick. By hand: `observe().bench` has the hull (`#` is a usable cell), what is fitted and what is spare, then `await agent.fit('Radiator Fin', [x, y], turn)` (turn is 0 to 3 quarter turns) and `await agent.unfit([x, y])`. Cool guns fire longer, and fins like an open edge.
 3. `goto('fabricator')` and `goto('bar')` to turn scrap into parts. A bigger hull is at `goto('press')`.
-4. `goto('chart')`, choose the next job, and launch. `Odd job` entries are optional: a minute or two each, for extra scrap and cores.
+4. `goto('chart')`, choose the next job, and launch. `Odd job` entries are optional: a minute or two each. Every one leaves you something that lasts (the chart says what), pays more for a clean run, and can be flown again if it goes badly.
 
 After the second job there is also the furnace shift, `goto('quench')`, an 80 second kitchen panic with hot metal. `observe().shift` shows the tickets, what you are holding and what it needs `next`. `goto('furnace')`, `goto('press')`, `goto('quench')` and `goto('fabricator')` (the hatch) walk there and do whatever the place offers. If it was not ready, `wait(0.5)` and `press('ok')`. On the press, `press('ok')` once more while `needle` is inside `strikeBetween`.
+
+`goto('longline')` is The Deep, a fishing line. While it runs, `act({ move: [-1, 0] })` or `[1, 0]` steers: miss the fish on the way down, steer into them on the way up, and `observe().deep` lists what is near. `kick` yanks the line.
 
 You are only ever as strong as the ship you built. If a job keeps going wrong, spend some scrap.
 
