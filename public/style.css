@@ -409,3 +409,7 @@ body[data-panel] #toast{top:auto;bottom:calc(var(--u)*9);background:#0d0708e6;pa
 .kept:has(.parts) .keep p{max-width:11.5em;min-width:0}
 @media (min-aspect-ratio:1/1){#result .recs{flex:1;max-width:calc(var(--u)*84)}#result .recs .rec b{font-size:calc(var(--u)*5)}}
 #result .recs .rec{position:relative;padding-left:calc(var(--u)*6)}#result .recs .rec::before{content:"";position:absolute;left:calc(var(--u)*2);top:calc(var(--u)*2.8);width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);border-radius:50%;background:var(--or);box-shadow:0 0 calc(var(--u)*2.4) var(--or);animation:lampb 1.6s ease-in-out infinite}@keyframes lampb{50%{opacity:.25;box-shadow:none}}
+#hud:has(#boss:not([hidden])) #obj{max-width:27vw}
+@media (max-aspect-ratio:4/5){#hud:has(#boss:not([hidden])) #obj{max-width:74vw}#boss{top:calc(var(--u)*12.5)}#crew{top:calc(var(--u)*16.5)}#radio,body[data-dev=touch] #radio{top:calc(var(--u)*20)}.card0{top:40%}}
+@media (max-aspect-ratio:4/5){.panel:not([data-id=bench])>main:has(>.parts){overflow:hidden}.panel:not([data-id=bench])>main>.parts{flex:1 1 0;min-height:0;order:2}.panel:not([data-id=bench])>main>.parts>.list{min-height:0;overflow-y:auto}.panel:not([data-id=bench])>main:has(>.parts)>.sheet{order:1;max-height:46vh;overflow:auto;gap:.2em}.panel>main:has(>.parts)>.sheet .hero{zoom:.62}.panel>main:has(>.parts)>.sheet>*{margin-block:.12em}}
+@media (max-aspect-ratio:4/5){.panel.side>main{overflow:hidden}.panel.side>main>.list{max-height:none;flex:1 1 0;min-height:0}}
