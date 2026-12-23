@@ -10,6 +10,7 @@ import { FRAMES } from './sim/defs';
 import { clamp, damp, hyp, angDiff, Rng, rnd } from './core/math';
 import type { MeshInfo } from './gfx/batch';
 import { addBlobs } from './gfx/blobs';
+import { addFish } from './gfx/fishmesh';
 import { ui, el, glyph } from './ui/ui';
 import { Sortie, applyResult, resultScreen, shipFor, Result } from './sortie';
 import { MISSIONS, deepMission, MDef, crate, cell } from './sim/missions';
@@ -24,7 +25,7 @@ type Mode = 'title' | 'scene' | 'space' | 'base' | 'deep' | 'none';
 export class Game {
   st: Stage; fx: Fx; view: SpaceView; w!: World; mode: Mode = 'none'; cam: View = { x: 0, y: 0, h: 38, tilt: 0, roll: 0, sx: 0, sy: 0 }; me = new Set<number>(); mine: Ent[] = []; acc = 0; paused = false; time = 0; zoom = 38; look = { x: 0, y: 0 }; focus?: { x: number; y: number; h: number; k: number }; slowmo = 1; fade = 0; fadeTo = 0;
   sortie?: Sortie; base: Base; deep?: Deep; ring?: Ring; isRange = false; net?: Net; guest = false; saveT = 0; fdt = 0.016; quick = false; rangeD = { t: 0, d: 0, v: 0, hist: [] as number[] }; botMems: any[] = []; ms = 8; slowT = 0; tierUp = 0; bench = 0;
-  constructor(cv: HTMLCanvasElement, public meshes: Map<string, MeshInfo>, public baseJson: any) { addBlobs(meshes); this.st = new Stage(cv, meshes); this.st.bright = S.set.bright; this.fx = new Fx(this.st); this.view = new SpaceView(this.st, this.fx); this.base = new Base(this, meshes, baseJson); this.fx.onEv = e => { this.sortie?.onEv(e); };
+  constructor(cv: HTMLCanvasElement, public meshes: Map<string, MeshInfo>, public baseJson: any) { addBlobs(meshes); addFish(meshes); this.st = new Stage(cv, meshes); this.st.bright = S.set.bright; this.fx = new Fx(this.st); this.view = new SpaceView(this.st, this.fx); this.base = new Base(this, meshes, baseJson); this.fx.onEv = e => { this.sortie?.onEv(e); };
     inp.onJoin = pad => { if (!S.set.couch) { inp.slots[0]!.pad = pad; return; } if (inp.slots.length >= 4 || this.guest) return; inp.slots.push({ pad, kbm: false }); this.joinSlot(inp.slots.length - 1); }; inp.onDev = () => { ui.hud.hintK && 0; document.body.dataset.hidecur = inp.dev === 'kbm' ? '0' : '1'; }; }
   toast(a: string, b = '') { ui.hud.e.hidden = false; ui.hud.toast(a, b); }
   saveSoon() { save(); }
