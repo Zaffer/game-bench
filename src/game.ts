@@ -11,6 +11,7 @@ import { clamp, damp, hyp, angDiff, Rng, rnd } from './core/math';
 import type { MeshInfo } from './gfx/batch';
 import { addBlobs } from './gfx/blobs';
 import { addFish } from './gfx/fishmesh';
+import { addLev } from './gfx/levmesh';
 import { ui, el, glyph } from './ui/ui';
 import { Sortie, applyResult, resultScreen, shipFor, Result } from './sortie';
 import { MISSIONS, deepMission, MDef, crate, cell } from './sim/missions';
@@ -25,7 +26,7 @@ type Mode = 'title' | 'scene' | 'space' | 'base' | 'deep' | 'none';
 export class Game {
   st: Stage; fx: Fx; view: SpaceView; w!: World; mode: Mode = 'none'; cam: View = { x: 0, y: 0, h: 38, tilt: 0, roll: 0, sx: 0, sy: 0 }; me = new Set<number>(); mine: Ent[] = []; acc = 0; paused = false; time = 0; zoom = 38; look = { x: 0, y: 0 }; focus?: { x: number; y: number; h: number; k: number }; slowmo = 1; fade = 0; fadeTo = 0;
   sortie?: Sortie; base: Base; deep?: Deep; ring?: Ring; isRange = false; net?: Net; guest = false; saveT = 0; fdt = 0.016; quick = false; rangeD = { t: 0, d: 0, v: 0, hist: [] as number[] }; botMems: any[] = []; ms = 8; slowT = 0; tierUp = 0; bench = 0;
-  constructor(cv: HTMLCanvasElement, public meshes: Map<string, MeshInfo>, public baseJson: any) { addBlobs(meshes); addFish(meshes); this.st = new Stage(cv, meshes); this.st.bright = S.set.bright; this.fx = new Fx(this.st); this.view = new SpaceView(this.st, this.fx); this.base = new Base(this, meshes, baseJson); this.fx.onEv = e => { this.sortie?.onEv(e); };
+  constructor(cv: HTMLCanvasElement, public meshes: Map<string, MeshInfo>, public baseJson: any) { addBlobs(meshes); addFish(meshes); addLev(meshes); this.st = new Stage(cv, meshes); this.st.bright = S.set.bright; this.fx = new Fx(this.st); this.view = new SpaceView(this.st, this.fx); this.base = new Base(this, meshes, baseJson); this.fx.onEv = e => { this.sortie?.onEv(e); };
     inp.onJoin = pad => { if (!S.set.couch) { inp.slots[0]!.pad = pad; return; } if (inp.slots.length >= 4 || this.guest) return; inp.slots.push({ pad, kbm: false }); this.joinSlot(inp.slots.length - 1); }; inp.onDev = () => { ui.hud.hintK && 0; document.body.dataset.hidecur = inp.dev === 'kbm' ? '0' : '1'; }; }
   toast(a: string, b = '') { ui.hud.e.hidden = false; ui.hud.toast(a, b); }
   saveSoon() { save(); }
@@ -45,7 +46,7 @@ export class Game {
   arrive(x: number, y: number) { this.acc = 0; this.cam.x = x; this.cam.y = y + 5; this.cam.h = 30; this.st.first = true; this.fade = 1; this.fadeTo = 0; ui.hud.show(true); document.body.dataset.play = '1'; document.body.dataset.mode = 'space'; this.slowmo = 1; this.time = 0; }
   sortieDone(r: Result) { snd.tgtInt = 0; this.paused = false; this.slowmo = 1; applyResult(r); this.net?.done(r); const go = () => { this.fadeTo = 0; this.focus = undefined; ui.hud.show(false); document.body.dataset.play = '0'; if (r.win) ui.radio.stop(); snd.play(r.win ? 'sortie_win' : 'sortie_lose', { ui: true }); if (!r.win) ui.radio.play(['fail', 'fail2', 'fail3'][(Math.random() * 3) | 0]!); const e = resultScreen(r, a => { ui.close(p); ui.radio.stop(); if (a === 'retry') this.launch(r.def, r.cp ?? 0); else { this.toBase('dock'); if (r.def.n === 105) ui.radio.play('deep5'); if (r.def.n === 110) ui.radio.play('deep10'); } }); const p = { el: e, id: 'result', back: () => { ui.close(p); ui.radio.stop(); this.toBase('dock'); } }; ui.open(p); }; if (r.win && r.def.id === 'm8') menus.epilogue(this, go); else go(); }
   askEnding(f: (c: string) => void) { menus.ending(this, f); }
-  pauseMenu() { if (ui.top || ui.talk.on) return; save(true); menus.pause(this); }
+  pauseMenu() { if (ui.top || ui.talk.on) return; if (this.isRange) { this.leaveArena(); return; } save(true); menus.pause(this); }
   netPanel() { if (ui.top?.id === 'net') return; void import('./net').then(m => m.netPanel(this)); }
   ringMenu(fromTitle = false) { ringPanel(this, fromTitle); this.ringFrom = fromTitle; } ringFrom = false;
   startRing(fs: Fighter[], o: any) { if (this.guest) { this.toast('Not while you are in a crew', 'The host can start a bout for everyone'); return; } this.stopAll(); this.mode = 'space'; this.ringFrom = !!o.fromTitle; this.ring = new Ring(this, fs, o); this.arrive(0, 0); void snd.music('boss'); }
@@ -74,7 +75,7 @@ export class Game {
   }
   camera(dt: number) {
     const v = this.cam; let L = this.mine.filter(p => !p.pl!.dead); if (!L.length && this.guest) L = this.w.alivePlayers().slice(0, 1); if (!L.length) { if (this.focus) { v.x = damp(v.x, this.focus.x, 3, dt); v.y = damp(v.y, this.focus.y, 3, dt); } return; } if (this.ring) L = this.w.players.filter(p => this.mine.includes(p) || (p.pl!.pod <= 0 && !p.pl!.dead && (this.w.players.length < 3 || hyp(p.x - L[0]!.x, p.y - L[0]!.y) < 40))); let x = 0, y = 0, minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9; for (const p of L) { x += p.x + p.vx * 0.16; y += p.y + p.vy * 0.16; minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y); } x /= L.length; y /= L.length; if (L.length === 1) { const p = L[0]!.pl!; const m = inp.dev === 'kbm' ? clamp(p.inp.aimD / 24) * 5 : p.inp.aiming ? 5 : 2.5; this.look.x = damp(this.look.x, Math.cos(p.aimA) * m, 4.5, dt); this.look.y = damp(this.look.y, Math.sin(p.aimA) * m, 4.5, dt); } else { x = (minx + maxx) / 2; y = (miny + maxy) / 2; this.look.x = damp(this.look.x, 0, 4, dt); this.look.y = damp(this.look.y, 0, 4, dt); }
-    let tx = x + this.look.x, ty = y + this.look.y, th = this.zoom * (innerHeight < 500 ? 0.9 : 1) + Math.min(5, Math.max(0, hyp(L[0]!.vx, L[0]!.vy) - 14) * 0.16); if (L.length > 1) th = Math.max(th, (maxy - miny) * 1.35 + 18, ((maxx - minx) * 1.3 + 26) / this.st.aspect); if (this.focus) { const k = this.focus.k; tx = tx * (1 - k) + this.focus.x * k; ty = ty * (1 - k) + this.focus.y * k; th = th * (1 - k) + this.focus.h * k; }
+    let tx = x + this.look.x, ty = y + this.look.y, th = this.zoom * (innerHeight < 500 ? 0.9 : 1) * (this.sortie && this.sortie.combat > 0 && this.sortie.combat < 4 && !this.sortie.bossE ? 0.9 : 0.97) + Math.min(5, Math.max(0, hyp(L[0]!.vx, L[0]!.vy) - 14) * 0.16); if (L.length > 1) th = Math.max(th, (maxy - miny) * 1.35 + 18, ((maxx - minx) * 1.3 + 26) / this.st.aspect); if (this.focus) { const k = this.focus.k; tx = tx * (1 - k) + this.focus.x * k; ty = ty * (1 - k) + this.focus.y * k; th = th * (1 - k) + this.focus.h * k; }
     if (!this.ring && L.length) { const e = this.st.extents(v.h); let ax = 0, ay = 0; for (const p of L) { ax += p.x / L.length; ay += p.y / L.length; } tx = clamp(tx, ax - e.W * 0.27, ax + e.W * 0.27); ty = clamp(ty, ay - e.H * 0.27, ay + e.H * 0.27); }
     const k = this.time < 0.05 ? 1 : 1 - Math.exp(-dt * 9); v.x += (tx - v.x) * k; v.y += (ty - v.y) * k; v.h = damp(v.h, this.sortie && this.sortie.intro > 0 && !this.guest ? 14 : th, this.sortie?.intro! > 0 ? 1.2 : 2.4, dt); this.jolt(v);
   }

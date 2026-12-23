@@ -1,8 +1,8 @@
 // Things that live under the hatch, grown at load from a few curves each. x is forward, y is its back, z faces the lamp.
 import * as THREE from 'three';
 import type { MeshInfo } from './batch';
-type C = [number, number, number]; type C4 = [number, number, number, number];
-class M {
+export type C = [number, number, number]; export type C4 = [number, number, number, number];
+export class M {
   p: number[] = []; c: number[] = []; m: number[] = []; ix: number[] = [];
   v(x: number, y: number, z: number, c: C | C4, ao = 1, metal = 0.1, rough = 0.5) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2], (c as C4)[3] ?? 0); this.m.push(ao, metal, rough, 0); return this.p.length / 3 - 1; }
   /** a body: rings along x, each with its own back, belly and width */
@@ -17,10 +17,10 @@ class M {
   eye(x: number, y: number, z: number, r: number, glow?: C) { this.ball(x, y, z - r * 0.35, r * 1.28, [0.10, 0.08, 0.09], [1, 1, 0.7], 0.6); this.ball(x, y, z, r, glow ? [glow[0], glow[1], glow[2], 0.55] : [0.96, 0.92, 0.8, 0.05], [1, 1, 0.75], 0.15); this.ball(x + r * 0.16, y, z + r * 0.42, r * 0.56, [0.012, 0.012, 0.02], [1, 1, 0.7], 0.08); this.ball(x + r * 0.34, y + r * 0.3, z + r * 0.78, r * 0.16, [1, 1, 1, 0.6], [1, 1, 0.6]); }
   done(name: string): MeshInfo { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setIndex(this.ix); g.computeVertexNormals(); const q = (a: number[]) => new THREE.BufferAttribute(Uint8Array.from(a, v => Math.round(Math.max(0, Math.min(1, v)) * 255)), 4, true); g.setAttribute('c0', q(this.c)); g.setAttribute('c1', q(this.m)); return { name, geo: g, anchors: {}, radius: 1.6, half: [1.6, 1.6, 1.6], center: [0, 0, 0] }; }
 }
-const mix = (a: C, b: C, t: number): C => { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
-const st = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const mix = (a: C, b: C, t: number): C => { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+export const st = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** a body curve through points (u, value) */
-const curve = (pts: [number, number][]) => (u: number) => { for (let i = 1; i < pts.length; i++) if (u <= pts[i]![0]) { const [a, b] = [pts[i - 1]!, pts[i]!]; const t = (u - a[0]) / (b[0] - a[0]); const k = t * t * (3 - 2 * t); return a[1] + (b[1] - a[1]) * (k * 0.6 + t * 0.4); } return pts[pts.length - 1]![1]; };
+export const curve = (pts: [number, number][]) => (u: number) => { for (let i = 1; i < pts.length; i++) if (u <= pts[i]![0]) { const [a, b] = [pts[i - 1]!, pts[i]!]; const t = (u - a[0]) / (b[0] - a[0]); const k = t * t * (3 - 2 * t); return a[1] + (b[1] - a[1]) * (k * 0.6 + t * 0.4); } return pts[pts.length - 1]![1]; };
 export function addFish(out: Map<string, MeshInfo>) {
   const put = (n: string, f: (m: M) => void) => { const m = new M(); f(m); out.set(n, m.done(n)); };
   // rust sprat: plated like an old bucket

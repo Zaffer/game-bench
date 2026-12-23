@@ -23,6 +23,7 @@ export const FOES: Record<string, EnemyDef> = {
 };
 /** what a torn-off module becomes when it grafts onto your hull */
 export const GRAFT: Record<string, { name: string; gun?: string; ammo: number; fx?: string }> = {
+  lv_hook: { name: 'Old harpoon', gun: 'rail', ammo: 8 },
   m_gun: { name: 'Twin gun', gun: 'auto', ammo: 90 }, m_turret: { name: 'Siege turret', gun: 'flak', ammo: 24 }, m_mortar: { name: 'Mortar', gun: 'flak', ammo: 18 }, m_lance: { name: 'Lance', gun: 'rail', ammo: 8 },
   m_shield: { name: 'Stolen shield', ammo: 1, fx: 'shield' }, m_engine: { name: 'Hot engine', ammo: 1, fx: 'engine' }, m_repair: { name: 'Repair spool', ammo: 1, fx: 'repair' },
 };
