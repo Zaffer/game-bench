@@ -40,7 +40,10 @@ Returned fields:
   - `otherShips`: co-op allies or PvP rival ships `{ id, label, team, x, y, hull, shield, alive }`
   - `enemies`: array of `{ id, type, x, y, hp, maxHp, shield, primed, telegraphing }`
   - `pylons`: array of `{ id, label, x, y, hp }` (Mission 4 Anchor Pylons & Boss destructible Radiator/Shield Pods)
-  - `obstacles`: array of solid asteroid cover `{ x, y, r }` (blocks shots and Stalker sniper lasers!)
+  - `obstacles`: array of solid asteroid cover `{ x, y, r }` (blocks shots, Stalker sniper lasers, Weaver beams, and Boss thermal beams!)
+  - `bossBeams`: array of active/winding-up boss beams `{ x, y, angle, length, active, windingUp }`
+  - `weaverBeams`: array of active Weaver laser tripwires `{ ax, ay, bx, by }`
+  - `mortars`: array of incoming mortar impact zones `{ x, y, radius, eta }`
   - `gravWells` & `solarFlare`: active arena hazards
   - `threatsNearby`: array of hostile projectiles `{ x, y, vx, vy, parryable }`
   - `pickups`: array of `{ x, y, kind }`

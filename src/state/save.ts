@@ -31,6 +31,8 @@ export function createDefaultSave(): SaveData {
     placedModules: getStarterPlacedModules(),
     netCallsign: 'Cinder-01',
     p2BuildPreset: 'combo',
+    pvpBotDifficulty: 'fair',
+    storyFlags: {},
     foundryJobs: [],
     crewRapport: {
       sera: 1,
@@ -84,6 +86,7 @@ export function loadSave(): SaveData {
       ...def,
       ...parsed,
       crewRapport: { ...def.crewRapport, ...(parsed.crewRapport ?? {}) },
+      storyFlags: { ...def.storyFlags, ...(parsed.storyFlags ?? {}) },
       unlockedModules: unlocked,
       moduleInventory: inv,
       placedModules:

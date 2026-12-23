@@ -79,6 +79,7 @@ export interface DialogueChoice {
   text: string;
   rapport?: Partial<Record<'sera' | 'orin' | 'maren' | 'pippin', number>>;
   bonusScrap?: number;
+  setFlag?: { key: string; value: string | boolean };
   replySpeaker: SpeakerId;
   replyText: string;
 }
@@ -86,6 +87,8 @@ export interface DialogueChoice {
 export interface DialogueLine {
   speaker: SpeakerId;
   text: string;
+  tipBadge?: string;
+  flagOverrides?: Array<{ flag: string; value: string | boolean; text: string }>;
   choices?: DialogueChoice[];
 }
 
@@ -118,11 +121,13 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       },
       {
         speaker: 'sera',
-        text: "Don't hero-charge them in the Cinder-0. Ride your vector thrusters, graze enemy bolts to charge your capacitor, and when your barrel climbs into the golden Overclock band—tap Active Vent [R/X] to blow incoming fire right out of the sky.",
+        text: "Don't hero-charge them in the Cinder-0. Ride your vector thrusters, skim close to incoming bolts to top up your capacitor, and when your barrels glow golden-hot, crack the cryo vents to blow enemy fire right out of the sky.",
+        tipBadge: 'TIP: ACTIVE VENT [R / X] IN GOLDEN HEAT BAND (68–95%) CLEARS BULLETS',
         choices: [
           {
             text: '"If this bucket comes back in one piece, you owe me real coffee—no peppermint."',
             rapport: { sera: 2 },
+            setFlag: { key: 'coffeePromise', value: true },
             replySpeaker: 'sera',
             replyText: "Hah! Survive with my favorite gun intact and I'll crack open the smuggled espresso beans I've been hiding behind the reactor shielding.",
           },
@@ -130,12 +135,14 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
             text: '"Boop Pippin on his hard-hat. Time to rob a trillion-credit syndicate."',
             rapport: { pippin: 2, orin: 1 },
             bonusScrap: 30,
+            setFlag: { key: 'pippinBoop', value: true },
             replySpeaker: 'orin',
             replyText: "Now that's a crew I'd share an airlock with. Pippin already stashed 30 spare scrap in your glovebox.",
           },
           {
             text: '"Maren, keep the defibrillator warm. I plan on flying dangerously."',
             rapport: { maren: 2 },
+            setFlag: { key: 'marenDefib', value: true },
             replySpeaker: 'maren',
             replyText: 'Bold of you to assume I ever unplug it. Try to keep your spleen inside the cockpit.',
           },
@@ -175,7 +182,8 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       },
       {
         speaker: 'maren',
-        text: "Tactical briefing, since I dislike scraping charred pilots off deck plating: Concord stationed Aegis Phalanx cruisers on the relay. Their frontal hex-shields laugh off kinetic slugs. Flank behind their slow turn arc, strip them with EMP Arc fire, or Parry-Reflect [RMB/E/LB] their own shots back into their teeth.",
+        text: "Tactical briefing, since I dislike scraping charred pilots off deck plating: Concord stationed Aegis Phalanx cruisers on the relay. Their frontal hex-shields laugh off kinetic slugs. Flank behind their slow turn arc, strip them with EMP Arc fire, or reflect their own plasma straight back into their teeth.",
+        tipBadge: 'TIP: PARRY-REFLECT [RMB / E / LB] RETURNS INCOMING SHOTS AT 3× DMG',
       },
       {
         speaker: 'sera',
@@ -224,12 +232,14 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
           {
             text: '"We burn their siphon down before Vesper-9 even blinks."',
             rapport: { sera: 2, maren: 1 },
+            setFlag: { key: 'trustedLyra', value: true },
             replySpeaker: 'sera',
             replyText: "God, you're terrifying when you get righteous. Step into Engineering—your Mk-II wings are waiting.",
           },
           {
             text: '"Why would a Concord Director leak her own cover-up to a bunch of Ring rats?"',
             rapport: { orin: 2 },
+            setFlag: { key: 'doubtedLyra', value: true },
             replySpeaker: 'orin',
             replyText: "Asking the exact right question. Keep your hand near the eject lever—dead directors don't make charity calls.",
           },
@@ -284,6 +294,13 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       {
         speaker: 'lyra',
         text: '...Forgive me, Sera. When I refused to sign Protocol Cinder twelve years ago, the Board hollowed out my skull and wired my neural map into the Halo Lock to run their siphon forever. I leaked the Black Box because my safety interlocks won’t let me pull my own plug.',
+        flagOverrides: [
+          {
+            flag: 'doubtedLyra',
+            value: true,
+            text: "...You were right to doubt a dead director's charity, Cinder. Twelve years ago I refused Protocol Cinder, so the Board hollowed out my skull and wired my neural map into the Halo Lock to run their siphon forever. I leaked the Black Box because my safety interlocks won't let me pull my own plug.",
+          },
+        ],
       },
       {
         speaker: 'sera',
@@ -345,7 +362,14 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       },
       {
         speaker: 'sera',
-        text: "You crazy, magnificent bastard. You turned a wheezing scrap tug into a god-killer and cracked a seventy-year cage in one night. Drinks are on the house—and yes, I'm breaking out the real smuggled espresso.",
+        text: "You crazy, magnificent bastard. You turned a wheezing scrap tug into a god-killer and cracked a seventy-year cage in one night. Drinks are on the house tonight.",
+        flagOverrides: [
+          {
+            flag: 'coffeePromise',
+            value: true,
+            text: "You crazy, magnificent bastard. You turned a wheezing scrap tug into a god-killer and cracked a seventy-year cage in one night—and a deal's a deal. I just cracked open the smuggled espresso beans. Zero peppermint.",
+          },
+        ],
       },
       {
         speaker: 'orin',
@@ -354,6 +378,13 @@ export const DIALOGUE_SCENES: Record<string, DialogueScene> = {
       {
         speaker: 'maren',
         text: 'Your pulse is absurd, your hull smells like ionized starlight, and for once I have zero medical complaints. Clinically speaking: perfection.',
+        flagOverrides: [
+          {
+            flag: 'marenDefib',
+            value: true,
+            text: "Your pulse is absurd, your hull smells like ionized starlight, and somehow you flew straight through a solar dreadnought without needing my defibrillator once. Clinically speaking: infuriating perfection.",
+          },
+        ],
       },
       {
         speaker: 'pippin',
@@ -377,7 +408,7 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
       unlockMissionIndex: 0,
       lines: [
         "Slot a Radiator right next to your main gun on the Engineering Grid and the cryo pipe feeds straight across—cuts per-shot heat by a quarter. That's not magic, sweetheart, that's plumbing with attitude.",
-        "I named this carrier *The Brimstone Lady* because she smells like sulfur and refuses to die out of pure spite. Get my rapport to Lv.3 and I'll knock 15% off every module blueprint in the bay.",
+        "I named this carrier *The Brimstone Lady* because she smells like sulfur and refuses to die out of pure spite. Earn my trust on deck and I'll knock fifteen percent off every blueprint in the bay.",
       ],
       choice: {
         text: '"You ever miss standing under real planetary gravity?"',
@@ -449,7 +480,7 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
       unlockMissionIndex: 0,
       lines: [
         "Primer-Detonator physics, since pilots seldom read my lab memos: coat a target in ARC electricity, then hit it with KINETIC rounds for a Kinetic Shatter nova. Or prime THERMAL heat, then trigger a Gravity Well or Parry Pulse for an Implosion Nova.",
-        "Raise my rapport to Lv.3 and I'll tune your warheads for +20% Combo Detonation yield. Science should always leave a crater.",
+        "Stick around my lab long enough to earn my respect and I'll personally tune your warheads for extra Combo Detonation yield. Science should always leave a crater.",
       ],
       choice: {
         text: '"Do you actually hold a valid medical license?"',

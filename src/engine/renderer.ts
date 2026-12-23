@@ -36,12 +36,11 @@ export interface ParticleState {
   maxLife: number;
   size: number;
   color: THREE.Color;
-  spin: number;
 }
 
 interface ShockRing {
   mesh: THREE.Mesh;
-  mat: THREE.MeshBasicMaterial;
+  mat: THREE.ShaderMaterial;
   life: number;
   maxLife: number;
   maxRadius: number;
@@ -49,8 +48,8 @@ interface ShockRing {
 
 const MAX_PARTICLES = 2400;
 const MAX_PROJECTILE_INSTANCES = 650;
-const MAX_STAR_DUST = 320;
-const BEAM_POOL_SIZE = 64;
+const MAX_STAR_DUST = 300;
+const BEAM_POOL_SIZE = 72;
 
 const SKY_THEMES: Record<string, { c1: number; c2: number; star: number; ring: number; ambient: number }> = {
   ice_ring: { c1: 0x030712, c2: 0x0d2642, star: 0xffa852, ring: 0x5bc8ff, ambient: 0x7cb8e8 },
@@ -67,7 +66,7 @@ const ShockwavePostShader = {
     uCenter: { value: new THREE.Vector2(0.5, 0.5) },
     uProgress: { value: 1.0 },
     uStrength: { value: 0.0 },
-    uChromatic: { value: 0.0009 },
+    uChromatic: { value: 0.0008 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -106,7 +105,7 @@ const ShockwavePostShader = {
 
       vec2 vigUv = vUv * (1.0 - vUv.yx);
       float vig = pow(clamp(vigUv.x * vigUv.y * 16.0, 0.0, 1.0), 0.16);
-      gl_FragColor = vec4(col * mix(0.8, 1.0, vig), 1.0);
+      gl_FragColor = vec4(col * mix(0.82, 1.0, vig), 1.0);
     }
   `,
 };
@@ -122,20 +121,6 @@ function disposeObject3D(obj: THREE.Object3D): void {
   });
 }
 
-function createSoftGlowSpriteTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  g.addColorStop(0, 'rgba(255, 250, 235, 1)');
-  g.addColorStop(0.35, 'rgba(255, 190, 95, 0.68)');
-  g.addColorStop(1, 'rgba(255, 140, 40, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
-
 export class GameRenderer {
   public canvas: HTMLCanvasElement;
   public renderer: THREE.WebGLRenderer;
@@ -147,14 +132,18 @@ export class GameRenderer {
   private shockwavePass: ShaderPass | null = null;
   private renderTarget: THREE.WebGLRenderTarget | null = null;
   private envRT: THREE.WebGLRenderTarget | null = null;
+  private bloomScale = 0.48;
 
   private quality: GraphicsQuality = 'high';
   private viewMode: 'space' | 'hangar' = 'space';
+  private currentBiome = 'ice_ring';
+  private modalOpen = false;
 
   private spaceGroup = new THREE.Group();
   private hangarGroup = new THREE.Group();
   private entityGroup = new THREE.Group();
   private hazardGroup = new THREE.Group();
+  private parallaxGroup = new THREE.Group();
   private beamGroup = new THREE.Group();
   private ringGroup = new THREE.Group();
 
@@ -167,25 +156,32 @@ export class GameRenderer {
   private rimLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
 
-  // Hangar visuals
+  // Hangar visuals + interactive orbit drag!
   private hangarShipVisual: PlayerShipVisual | null = null;
   private hangarPippin: THREE.Group | null = null;
   private hangarSparks: THREE.Points | null = null;
   private hangarArms: THREE.Object3D[] = [];
   private hangarRot = 0.62;
+  private hangarTargetRot = 0.62;
+  private hangarDragging = false;
+  private hangarLastDragX = 0;
+  private hangarWeldBurst: Array<{ x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number }> = [];
+  private hangarWeldPoints: THREE.Points | null = null;
 
   // Combat dynamic visual pools
   private playerVisuals = new Map<string, PlayerShipVisual>();
   private enemyVisuals = new Map<number, EnemyMeshBundle>();
   private pippinCombatMesh: THREE.Group | null = null;
   private obstacleMeshes: THREE.Group[] = [];
+  private setpieceGroup = new THREE.Group();
   private pylonMeshes = new Map<number, THREE.Group>();
   private pickupMeshes = new Map<number, THREE.Mesh>();
   private shockRings: ShockRing[] = [];
+  private shockRingUnitGeo = new THREE.PlaneGeometry(2, 2);
 
-  // Reusable zero-GC Beam Pool!
   private beamPool: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial }> = [];
 
+  // Velocity-stretched additive plasma sparks (replaces diamond confetti!)
   private particleMesh!: THREE.InstancedMesh;
   private particles: ParticleState[] = [];
   private particleCursor = 0;
@@ -211,10 +207,11 @@ export class GameRenderer {
   constructor(canvas: HTMLCanvasElement, settings: GameSettings) {
     this.canvas = canvas;
     this.quality = settings.graphics;
+    this.shockRingUnitGeo.rotateX(-Math.PI / 2);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: this.quality === 'low',
+      antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
     });
@@ -222,26 +219,38 @@ export class GameRenderer {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Context loss resilience
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
+    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    canvas.addEventListener('webglcontextrestored', () => this.applyGraphicsQuality(this.quality));
+
+    // Interactive click-drag orbit in the 3D Hangar!
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.viewMode === 'hangar' && !this.modalOpen && e.button === 0) {
+        this.hangarDragging = true;
+        this.hangarLastDragX = e.clientX;
+      }
     });
-    canvas.addEventListener('webglcontextrestored', () => {
-      this.applyGraphicsQuality(this.quality);
+    window.addEventListener('pointermove', (e) => {
+      if (this.hangarDragging && this.viewMode === 'hangar') {
+        const dx = e.clientX - this.hangarLastDragX;
+        this.hangarLastDragX = e.clientX;
+        this.hangarTargetRot += dx * 0.008;
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      this.hangarDragging = false;
     });
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x03060f);
 
-    // PMREM metallic IBL environment so starship armor gleams cinematically!
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.035);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = 0.52;
+      this.scene.environmentIntensity = 0.5;
       pmrem.dispose();
     } catch {
-      // ignore if software fallback lacks PMREM
+      // ignore on restricted WebGL drivers
     }
 
     this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 420);
@@ -250,12 +259,13 @@ export class GameRenderer {
 
     this.setupLights();
     this.setupSpaceBackdrop();
+    this.setupParallaxMegastructures();
     this.setupInstancedSystems();
     this.setupBeamPool();
     this.setupHangarScene();
 
     this.scene.add(this.spaceGroup);
-    this.spaceGroup.add(this.hazardGroup, this.entityGroup, this.beamGroup, this.ringGroup);
+    this.spaceGroup.add(this.parallaxGroup, this.hazardGroup, this.setpieceGroup, this.entityGroup, this.beamGroup, this.ringGroup);
     this.scene.add(this.hangarGroup);
     this.hangarGroup.visible = false;
 
@@ -333,7 +343,6 @@ export class GameRenderer {
           }
           return v;
         }
-
         float starLayer(vec2 uv, float scale, float threshold, float time) {
           vec2 g = floor(uv * scale);
           vec2 f = fract(uv * scale) - 0.5;
@@ -344,28 +353,24 @@ export class GameRenderer {
           float twinkle = 0.72 + 0.28 * sin(time * 2.6 + r * 80.0);
           return smoothstep(0.13, 0.014, d) * twinkle;
         }
-
         void main() {
           vec2 p = (vUv - 0.5) * 2.0;
           vec2 par = p + uCamOffset * 0.0024;
-
           float n1 = fbm(par * 2.6 + vec2(uTime * 0.01, -uTime * 0.008));
           float n2 = fbm(par * 5.2 - vec2(uTime * 0.012, uTime * 0.01));
           float wisp = smoothstep(0.38, 0.88, n1 * 0.68 + n2 * 0.44);
           vec3 col = mix(uColor1, uColor2, wisp * 0.8);
           col += uRingColor * smoothstep(0.6, 0.94, n2) * 0.14;
 
-          // Pull dying amber star VESPER-9 right into the upper-right combat frustum!
           vec2 starPos = vec2(0.16, -0.11) - uCamOffset * 0.0005;
           float sd = length(p - starPos);
           float core = exp(-sd * 26.0);
           float corona = exp(-sd * 9.5) * (0.76 + 0.24 * sin(atan(p.y - starPos.y, p.x - starPos.x) * 8.0 + uTime * 1.4));
-          col += uStarColor * (corona * 0.45 + core * 1.25);
+          col += uStarColor * (corona * 0.44 + core * 1.2);
 
-          // Sweeping Shattered Caldera Ring arc curving gracefully across the combat plane
           float ringDist = abs(length((p - starPos) * vec2(0.62, 1.5)) - 0.24);
           float ringBand = exp(-ringDist * 48.0) * (0.35 + 0.65 * noise(par * 26.0 + uTime * 0.05));
-          col += mix(uRingColor, uStarColor, 0.42) * ringBand * 0.46;
+          col += mix(uRingColor, uStarColor, 0.42) * ringBand * 0.44;
 
           float s1 = starLayer(par + 3.0, 110.0, 0.984, uTime);
           float s2 = starLayer(p + uCamOffset * 0.0042 + 7.0, 68.0, 0.99, uTime * 1.3);
@@ -379,13 +384,89 @@ export class GameRenderer {
 
     this.backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(320, 240), this.backdropMat);
     this.backdropMesh.rotation.x = -Math.PI / 2;
-    this.backdropMesh.position.set(0, -18, 0);
+    this.backdropMesh.position.set(0, -22, 0);
     this.spaceGroup.add(this.backdropMesh);
   }
 
+  private setupParallaxMegastructures(): void {
+    // Sleek distant orbital ring truss segments with twin rails & subtle running strips (epic depth, zero blocky crosses!)
+    const tex = getProceduralTextures();
+    const girderMat = new THREE.MeshStandardMaterial({
+      map: tex.hangarWall,
+      color: 0x20304d,
+      metalness: 0.72,
+      roughness: 0.58,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const amberStripMat = new THREE.MeshBasicMaterial({ color: 0xff9a44, transparent: true, opacity: 0.75 });
+    const cyanStripMat = new THREE.MeshBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.25;
+      const dist = 42 + (i % 3) * 24;
+      const len = 18 + (i % 3) * 7;
+      const truss = new THREE.Group();
+
+      // Twin parallel lattice rails
+      for (const zOff of [-1.45, 1.45]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.55), girderMat);
+        rail.position.set(0, 0, zOff);
+        truss.add(rail);
+      }
+      // Subtle angled cross-braces inside the twin rails
+      const bays = 4;
+      for (let b = 0; b < bays; b++) {
+        const bx = -len * 0.38 + (b / (bays - 1)) * len * 0.76;
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 2.9), girderMat);
+        brace.position.set(bx, 0, 0);
+        brace.rotation.y = b % 2 === 0 ? 0.42 : -0.42;
+        truss.add(brace);
+      }
+      // Thin orbital running light strip along inner rail
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(len * 0.6, 0.12, 0.14), i % 2 === 0 ? amberStripMat : cyanStripMat);
+      strip.position.set(0, 0.34, 1.45);
+      truss.add(strip);
+
+      truss.position.set(Math.cos(a) * dist, -15 - (i % 3) * 2.4, Math.sin(a) * dist);
+      truss.rotation.set(0.06, a + Math.PI * 0.5, 0.04);
+      this.parallaxGroup.add(truss);
+    }
+  }
+
   private setupInstancedSystems(): void {
-    const pGeo = new THREE.OctahedronGeometry(0.24, 0);
-    const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    // Velocity-stretched glowing additive plasma sparks (replaces opaque diamond confetti!)
+    const pGeo = new THREE.PlaneGeometry(1.15, 0.28);
+    pGeo.rotateX(-Math.PI / 2);
+    const pMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vColor;
+        void main() {
+          vUv = uv;
+          #ifdef USE_INSTANCING_COLOR
+            vColor = instanceColor;
+          #else
+            vColor = vec3(1.0);
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vColor;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float d = length(vec2(p.x, p.y * 1.4));
+          float glow = exp(-d * d * 3.8);
+          float core = exp(-d * d * 12.0);
+          if (glow < 0.04) discard;
+          gl_FragColor = vec4(vColor * glow * 1.5 + vec3(1.0) * core * 0.9, clamp(glow, 0.0, 1.0));
+        }
+      `,
+    });
     this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, MAX_PARTICLES);
     this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.particleMesh.frustumCulled = false;
@@ -404,16 +485,12 @@ export class GameRenderer {
         maxLife: 1,
         size: 1,
         color: new THREE.Color(0xffffff),
-        spin: 0,
       });
-      this.dummy.position.set(0, -999, 0);
-      this.dummy.scale.set(0, 0, 0);
-      this.dummy.updateMatrix();
-      this.particleMesh.setMatrixAt(i, this.dummy.matrix);
       this.particleMesh.setColorAt(i, this.tmpColor.setHex(0xffffff));
     }
+    this.particleMesh.count = 0;
 
-    // Core + Glowing Plasma Halo Projectile Shader (kills flat "tic-tac" pills!)
+    // Core + Glowing Plasma Halo Projectile Shader
     const projGeo = new THREE.PlaneGeometry(1.75, 0.78);
     projGeo.rotateX(-Math.PI / 2);
     const projMat = new THREE.ShaderMaterial({
@@ -430,8 +507,7 @@ export class GameRenderer {
           #else
             vColor = vec3(1.0);
           #endif
-          vec4 mvPos = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mvPos;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
@@ -439,7 +515,6 @@ export class GameRenderer {
         varying vec3 vColor;
         void main() {
           vec2 p = (vUv - 0.5) * 2.0;
-          // Elongated glowing plasma bolt with blazing white-hot core and soft comet tail!
           float coreDist = length(vec2((p.x - 0.18) * 1.15, p.y * 2.4));
           float core = exp(-coreDist * coreDist * 5.2);
           float haloDist = length(vec2(p.x * 0.95, p.y * 1.55));
@@ -454,14 +529,13 @@ export class GameRenderer {
     this.projectileMesh = new THREE.InstancedMesh(projGeo, projMat, MAX_PROJECTILE_INSTANCES);
     this.projectileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.projectileMesh.frustumCulled = false;
-    // Initialize instanceColor attribute cleanly
     for (let i = 0; i < MAX_PROJECTILE_INSTANCES; i++) {
       this.projectileMesh.setColorAt(i, this.tmpColor.setHex(0xffffff));
     }
     this.spaceGroup.add(this.projectileMesh);
 
     const dGeo = new THREE.SphereGeometry(0.05, 5, 5);
-    const dMat = new THREE.MeshBasicMaterial({ color: 0xffe4bd, transparent: true, opacity: 0.3 });
+    const dMat = new THREE.MeshBasicMaterial({ color: 0xffe4bd, transparent: true, opacity: 0.28 });
     this.dustMesh = new THREE.InstancedMesh(dGeo, dMat, MAX_STAR_DUST);
     this.dustMesh.frustumCulled = false;
     this.spaceGroup.add(this.dustMesh);
@@ -477,7 +551,6 @@ export class GameRenderer {
   }
 
   private setupBeamPool(): void {
-    // Pre-allocated zero-GC additive glowing beam pool (white-hot center core + colored outer energy aura!)
     const unitGeo = new THREE.PlaneGeometry(1, 1);
     unitGeo.rotateX(-Math.PI / 2);
 
@@ -522,11 +595,13 @@ export class GameRenderer {
   private setupHangarScene(): void {
     const tex = getProceduralTextures();
 
+    // High-res 1024px drydock floor
     const floor = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 16, 0.6, 40),
+      new THREE.CylinderGeometry(16.5, 16.5, 0.6, 48),
       new THREE.MeshStandardMaterial({
         map: tex.hangarDeck,
-        metalness: 0.72,
+        roughnessMap: tex.hullRoughness,
+        metalness: 0.68,
         roughness: 0.42,
       })
     );
@@ -541,25 +616,80 @@ export class GameRenderer {
     holoRing.position.y = -2.02;
     this.hangarGroup.add(holoRing);
 
-    const gantryMat = new THREE.MeshStandardMaterial({ color: 0x222938, metalness: 0.84, roughness: 0.34 });
+    // ENCLOSED curved industrial bulkhead bay walls (with giant panoramic sunlit orbital viewport!)
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: tex.hangarWall,
+      metalness: 0.65,
+      roughness: 0.58,
+      side: THREE.BackSide,
+    });
+    const wallArc = new THREE.Mesh(
+      new THREE.CylinderGeometry(16.2, 16.2, 12.5, 36, 1, true, Math.PI * 0.35, Math.PI * 1.35),
+      wallMat
+    );
+    wallArc.position.y = 3.8;
+    this.hangarGroup.add(wallArc);
+
+    // Panoramic sunlit Vesper-9 Star & Caldera Ring viewport behind the open bay window!
+    const viewportMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          vec3 col = mix(vec3(0.03, 0.06, 0.14), vec3(0.14, 0.09, 0.2), clamp(vUv.y, 0.0, 1.0));
+          float sd = length(p - vec2(0.05, 0.1));
+          col += vec3(1.0, 0.68, 0.32) * (exp(-sd * 4.2) * 0.85 + exp(-sd * 14.0) * 1.4);
+          float ring = exp(-abs(p.y + p.x * 0.22 - 0.05) * 18.0);
+          col += vec3(0.45, 0.85, 1.0) * ring * 0.35;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const viewport = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.5, 18.5, 13, 24, 1, true, -Math.PI * 0.32, Math.PI * 0.68),
+      viewportMat
+    );
+    viewport.position.y = 3.8;
+    this.hangarGroup.add(viewport);
+
+    // Overhead steel gantry trusses, pillars, and textured cargo crates!
+    const gantryMat = new THREE.MeshStandardMaterial({ color: 0x202736, metalness: 0.84, roughness: 0.36 });
+    const crateMat = new THREE.MeshStandardMaterial({ map: tex.hullRust, color: 0x627084, metalness: 0.52, roughness: 0.55 });
     const lightStripMat = new THREE.MeshBasicMaterial({ color: 0xe69b48 });
 
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.3;
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 11, 0.75), gantryMat);
-      pillar.position.set(Math.cos(a) * 10.8, 2.8, Math.sin(a) * 10.8);
-      pillar.lookAt(0, 2.8, 0);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 11.5, 0.85), gantryMat);
+      pillar.position.set(Math.cos(a) * 12.2, 3.0, Math.sin(a) * 12.2);
+      pillar.lookAt(0, 3.0, 0);
       this.hangarGroup.add(pillar);
 
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.8, 0.14), lightStripMat);
-      strip.position.set(Math.cos(a) * 10.2, 2.4, Math.sin(a) * 10.2);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5.2, 0.12), lightStripMat);
+      strip.position.set(Math.cos(a) * 11.6, 2.5, Math.sin(a) * 11.6);
       this.hangarGroup.add(strip);
+
+      // Industrial supply crates & fuel drums around bay edge
+      if (i % 2 === 0) {
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 1.3), crateMat);
+        crate.position.set(Math.cos(a + 0.25) * 9.8, -1.35, Math.sin(a + 0.25) * 9.8);
+        crate.rotation.y = a;
+        this.hangarGroup.add(crate);
+      }
     }
 
-    // Two articulated drydock robotic welding arms swaying gently around the bay!
+    // Overhead circular catwalk ring
+    const catwalk = new THREE.Mesh(new THREE.TorusGeometry(11.8, 0.42, 8, 32), gantryMat);
+    catwalk.rotation.x = Math.PI / 2;
+    catwalk.position.y = 7.4;
+    this.hangarGroup.add(catwalk);
+
+    // Two articulated drydock robotic welding arms!
     for (const side of [-1, 1]) {
       const armPivot = new THREE.Group();
-      armPivot.position.set(side * 5.8, 3.8, -3.5);
+      armPivot.position.set(side * 5.8, 4.2, -3.8);
       const upper = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.2, 0.28), gantryMat);
       upper.position.set(0, -1.4, 0);
       upper.rotation.z = side * 0.38;
@@ -570,15 +700,13 @@ export class GameRenderer {
       this.hangarArms.push(armPivot);
     }
 
-    // Soft Fresnel-faded shader volumetric god-ray cone (zero harsh orange sheet!)
+    // Soft Fresnel-faded overhead volumetric god-ray
     const godRayMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
-      uniforms: {
-        uColor: { value: new THREE.Color(0xffb866) },
-      },
+      uniforms: { uColor: { value: new THREE.Color(0xffb866) } },
       vertexShader: `
         varying vec2 vUv;
         varying vec3 vNormal;
@@ -597,10 +725,9 @@ export class GameRenderer {
         varying vec3 vNormal;
         varying vec3 vViewDir;
         void main() {
-          float edgeSoft = pow(abs(dot(vNormal, vViewDir)), 2.0);
+          float edgeSoft = pow(abs(dot(vNormal, vViewDir)), 2.2);
           float vFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
-          float alpha = edgeSoft * vFade * 0.095;
-          gl_FragColor = vec4(uColor, alpha);
+          gl_FragColor = vec4(uColor, edgeSoft * vFade * 0.085);
         }
       `,
     });
@@ -608,17 +735,16 @@ export class GameRenderer {
     shaft.position.set(0, 3.2, 0);
     this.hangarGroup.add(shaft);
 
-    // Balanced warm/cool drydock lighting (no blowout!)
-    const warmLight1 = new THREE.PointLight(0xffb266, 22, 28, 1.5);
+    const warmLight1 = new THREE.PointLight(0xffb46b, 19, 28, 1.5);
     warmLight1.position.set(5.5, 6.0, 4.5);
     this.hangarGroup.add(warmLight1);
 
-    const coolFill = new THREE.PointLight(0x4ac8ff, 15, 26, 1.5);
+    const coolFill = new THREE.PointLight(0x4ac8ff, 14, 26, 1.5);
     coolFill.position.set(-6.0, 4.2, -5.0);
     this.hangarGroup.add(coolFill);
 
-    // Circular soft-glow welding embers drifting lazily in the drydock!
-    const sparkCount = 85;
+    // Floating warm welding bokeh dust
+    const sparkCount = 75;
     const pos = new Float32Array(sparkCount * 3);
     for (let i = 0; i < sparkCount; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 14;
@@ -627,37 +753,62 @@ export class GameRenderer {
     }
     const sparkGeo = new THREE.BufferGeometry();
     sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const glowSprite = createSoftGlowSpriteTexture();
     this.hangarSparks = new THREE.Points(
       sparkGeo,
       new THREE.PointsMaterial({
-        map: glowSprite,
+        map: tex.glowSprite,
         color: 0xffc878,
-        size: 0.28,
+        size: 0.24,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.72,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     this.hangarGroup.add(this.hangarSparks);
 
-    const bayStars = new Float32Array(260 * 3);
-    for (let i = 0; i < 260; i++) {
-      const th = Math.random() * Math.PI * 2;
-      const ph = (Math.random() - 0.25) * Math.PI * 0.7;
-      bayStars[i * 3] = Math.cos(th) * Math.cos(ph) * 26;
-      bayStars[i * 3 + 1] = Math.sin(ph) * 22 + 3;
-      bayStars[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * 26;
-    }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(bayStars, 3));
-    this.hangarGroup.add(
-      new THREE.Points(
-        starGeo,
-        new THREE.PointsMaterial({ map: glowSprite, color: 0xcbe4ff, size: 0.3, transparent: true, depthWrite: false })
-      )
+    // Interactive ship-install welding burst points!
+    const wPos = new Float32Array(48 * 3);
+    const wGeo = new THREE.BufferGeometry();
+    wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+    this.hangarWeldPoints = new THREE.Points(
+      wGeo,
+      new THREE.PointsMaterial({
+        map: tex.glowSprite,
+        color: 0x3be8ff,
+        size: 0.36,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
+    this.hangarWeldPoints.visible = false;
+    this.hangarGroup.add(this.hangarWeldPoints);
+  }
+
+  public triggerHangarWeldSparks(): void {
+    this.hangarWeldBurst = [];
+    for (let i = 0; i < 48; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 2 + Math.random() * 5.5;
+      this.hangarWeldBurst.push({
+        x: (Math.random() - 0.5) * 1.8,
+        y: 0.4 + Math.random() * 0.6,
+        z: (Math.random() - 0.5) * 1.4,
+        vx: Math.cos(a) * spd,
+        vy: 1.5 + Math.random() * 3.5,
+        vz: Math.sin(a) * spd,
+        life: 0.65 + Math.random() * 0.45,
+      });
+    }
+  }
+
+  public setModalOpen(open: boolean): void {
+    this.modalOpen = open;
+    if (this.hangarPippin) {
+      this.hangarPippin.visible = !open;
+    }
   }
 
   public applyGraphicsQuality(quality: GraphicsQuality): void {
@@ -670,6 +821,7 @@ export class GameRenderer {
     };
     const lightMap: Record<GraphicsQuality, number> = { low: 2, medium: 4, high: 8, ultra: 12 };
     const partMap: Record<GraphicsQuality, number> = { low: 450, medium: 1100, high: 1900, ultra: MAX_PARTICLES };
+    this.bloomScale = quality === 'ultra' ? 0.62 : 0.46;
 
     this.renderer.setPixelRatio(dprMap[quality]);
     this.activeLightLimit = lightMap[quality];
@@ -696,21 +848,27 @@ export class GameRenderer {
 
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
+    const gl = this.renderer.getContext();
+    const hasHalfFloat = Boolean(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
+    const rendererStr = String(gl.getParameter(gl.RENDERER) || '');
+    const isSoftwareGl = /swiftshader|llvmpipe|software/i.test(rendererStr);
+    const samples = !isSoftwareGl && (this.quality === 'high' || this.quality === 'ultra') ? 4 : 0;
+
     this.renderTarget = new THREE.WebGLRenderTarget(w, h, {
-      type: THREE.HalfFloatType,
+      type: hasHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
       format: THREE.RGBAFormat,
+      samples,
     });
 
     this.composer = new EffectComposer(this.renderer, this.renderTarget);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
-    const bloomScale = this.quality === 'ultra' ? 0.65 : 0.48;
-    const bloomStrength = this.quality === 'ultra' ? 0.72 : this.quality === 'high' ? 0.58 : 0.42;
+    const bloomStrength = this.quality === 'ultra' ? 0.68 : this.quality === 'high' ? 0.56 : 0.4;
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(64, Math.floor(w * bloomScale)), Math.max(64, Math.floor(h * bloomScale))),
+      new THREE.Vector2(Math.max(64, Math.floor(w * this.bloomScale)), Math.max(64, Math.floor(h * this.bloomScale))),
       bloomStrength,
       0.38,
-      this.viewMode === 'hangar' ? 0.98 : 0.78
+      this.viewMode === 'hangar' ? 0.98 : 0.8
     );
     this.composer.addPass(this.bloomPass);
 
@@ -740,10 +898,20 @@ export class GameRenderer {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
-    if (this.composer) this.composer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+      // Preserve half-resolution bloom downscaling after resize!
+      if (this.bloomPass) {
+        this.bloomPass.setSize(
+          Math.max(64, Math.floor(w * this.bloomScale)),
+          Math.max(64, Math.floor(h * this.bloomScale))
+        );
+      }
+    }
   }
 
   public setSkyTheme(themeKey: string): void {
+    this.currentBiome = themeKey;
     const t = SKY_THEMES[themeKey] ?? SKY_THEMES.ice_ring;
     this.backdropMat.uniforms.uColor1.value.setHex(t.c1);
     this.backdropMat.uniforms.uColor2.value.setHex(t.c2);
@@ -757,8 +925,8 @@ export class GameRenderer {
     this.spaceGroup.visible = mode === 'space';
     this.hangarGroup.visible = mode === 'hangar';
     if (this.bloomPass) {
-      this.bloomPass.threshold = mode === 'hangar' ? 0.98 : 0.78;
-      this.bloomPass.strength = mode === 'hangar' ? 0.42 : this.quality === 'ultra' ? 0.72 : 0.58;
+      this.bloomPass.threshold = mode === 'hangar' ? 0.98 : 0.8;
+      this.bloomPass.strength = mode === 'hangar' ? 0.38 : this.quality === 'ultra' ? 0.68 : 0.56;
     }
     if (mode === 'hangar' && stats) {
       this.refreshHangarShip(stats, hat ?? 'hardhat');
@@ -777,19 +945,20 @@ export class GameRenderer {
     }
 
     this.hangarShipVisual = buildPlayerShipMesh(stats);
-    this.hangarShipVisual.group.scale.setScalar(1.18);
+    this.hangarShipVisual.group.scale.setScalar(1.16);
     this.hangarShipVisual.group.position.set(0, 0.3, 0);
-    for (const fl of this.hangarShipVisual.thrusterFlames) fl.scale.set(0.42, 0.52, 0.52);
+    for (const fl of this.hangarShipVisual.thrusterFlames) fl.scale.set(0.4, 0.5, 0.5);
     this.hangarGroup.add(this.hangarShipVisual.group);
 
     this.hangarPippin = buildPippinMesh(hat);
-    this.hangarPippin.scale.setScalar(0.86);
+    this.hangarPippin.scale.setScalar(0.84);
     this.hangarPippin.position.set(3.8, 1.0, 2.0);
+    this.hangarPippin.visible = !this.modalOpen;
     this.hangarGroup.add(this.hangarPippin);
   }
 
   public hitTestHangarPippin(clientX: number, clientY: number): boolean {
-    if (this.viewMode !== 'hangar' || !this.hangarPippin) return false;
+    if (this.viewMode !== 'hangar' || this.modalOpen || !this.hangarPippin) return false;
     const ndcX = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     const ndcY = -(clientY / Math.max(1, window.innerHeight)) * 2 + 1;
     this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
@@ -804,7 +973,7 @@ export class GameRenderer {
     this.playerVisuals.clear();
     for (const e of this.enemyVisuals.values()) {
       this.entityGroup.remove(e.group);
-      disposeObject3D(e.group);
+      e.coreMat.dispose();
     }
     this.enemyVisuals.clear();
     if (this.pippinCombatMesh) {
@@ -817,6 +986,11 @@ export class GameRenderer {
       disposeObject3D(o);
     }
     this.obstacleMeshes = [];
+    while (this.setpieceGroup.children.length > 0) {
+      const ch = this.setpieceGroup.children[0];
+      this.setpieceGroup.remove(ch);
+      disposeObject3D(ch);
+    }
     for (const p of this.pylonMeshes.values()) {
       this.hazardGroup.remove(p);
       disposeObject3D(p);
@@ -829,12 +1003,50 @@ export class GameRenderer {
     this.pickupMeshes.clear();
     for (const r of this.shockRings) {
       this.ringGroup.remove(r.mesh);
-      r.mesh.geometry.dispose();
       r.mat.dispose();
     }
     this.shockRings = [];
     this.clearBeams();
     for (const p of this.particles) p.active = false;
+    this.particleMesh.count = 0;
+  }
+
+  public setMissionSetpiece(missionId: string): void {
+    while (this.setpieceGroup.children.length > 0) {
+      const ch = this.setpieceGroup.children[0];
+      this.setpieceGroup.remove(ch);
+      disposeObject3D(ch);
+    }
+    if (missionId === 'm1_rust_and_debt') {
+      // Drifting frozen Concord Derelict Freighter pulsing with the cyan Black-Box distress beacon!
+      const tex = getProceduralTextures();
+      const grp = new THREE.Group();
+      const hull = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 2.2, 3.4),
+        new THREE.MeshStandardMaterial({ map: tex.hullRust, metalness: 0.65, roughness: 0.55 })
+      );
+      const brokenWing = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.5, 4.8),
+        new THREE.MeshStandardMaterial({ map: tex.hullRust, metalness: 0.6, roughness: 0.6 })
+      );
+      brokenWing.position.set(-1.2, 0.2, 2.5);
+      brokenWing.rotation.y = 0.35;
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
+      beacon.position.set(1.8, 1.8, 0);
+      grp.add(hull, brokenWing, beacon);
+      grp.position.set(-16, -2.2, -14);
+      grp.rotation.set(0.18, 0.55, -0.14);
+      this.setpieceGroup.add(grp);
+    } else if (missionId === 'm4_shatter_the_net') {
+      // Halo Lock Central Spire Emitter Dome!
+      const dome = new THREE.Mesh(
+        new THREE.TorusGeometry(9.5, 0.35, 10, 48),
+        new THREE.MeshBasicMaterial({ color: 0x9b6bff, transparent: true, opacity: 0.32 })
+      );
+      dome.rotation.x = Math.PI / 2;
+      dome.position.set(0, -1.5, 0);
+      this.setpieceGroup.add(dome);
+    }
   }
 
   public setObstacles(obstacles: Array<{ x: number; y: number; r: number }>): void {
@@ -844,15 +1056,20 @@ export class GameRenderer {
     }
     this.obstacleMeshes = [];
     const tex = getProceduralTextures();
+    const isCrucible = this.currentBiome === 'crucible' || this.currentBiome === 'vesper_core';
+    const isIce = this.currentBiome === 'ice_ring';
+    const map = isCrucible ? tex.asteroidCrucible : isIce ? tex.asteroidIce : tex.asteroidAlloy;
+    const veinColor = isCrucible ? 0xff6229 : isIce ? 0x5be8ff : 0xa478ff;
+
     const rockMat = new THREE.MeshStandardMaterial({
-      map: tex.asteroidRock,
+      map,
       bumpMap: tex.hullBump,
-      bumpScale: 0.18,
-      roughness: 0.78,
-      metalness: 0.3,
+      bumpScale: 0.16,
+      roughness: isIce ? 0.52 : 0.82,
+      metalness: isIce ? 0.22 : 0.38,
       flatShading: true,
     });
-    const crystalMat = new THREE.MeshBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.8 });
+    const crystalMat = new THREE.MeshBasicMaterial({ color: veinColor, transparent: true, opacity: 0.85 });
 
     for (const obs of obstacles) {
       const grp = new THREE.Group();
@@ -868,10 +1085,14 @@ export class GameRenderer {
       geo.computeVertexNormals();
       grp.add(new THREE.Mesh(geo, rockMat));
 
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(obs.r * 0.25, 0), crystalMat);
-      crystal.position.set(obs.r * 0.42, obs.r * 0.32, obs.r * 0.25);
-      crystal.rotation.set(0.4, 0.8, 0.5);
-      grp.add(crystal);
+      // Biome-specific accent (ice shard, molten core seam, or Spire relay beacon)
+      const accent = new THREE.Mesh(
+        isCrucible ? new THREE.DodecahedronGeometry(obs.r * 0.24, 0) : new THREE.OctahedronGeometry(obs.r * 0.24, 0),
+        crystalMat
+      );
+      accent.position.set(obs.r * 0.42, obs.r * 0.3, obs.r * 0.25);
+      accent.rotation.set(0.4, 0.8, 0.5);
+      grp.add(accent);
 
       grp.position.set(obs.x, 0, obs.y);
       grp.rotation.set(obs.x * 0.2, obs.y * 0.3, 0);
@@ -1007,7 +1228,7 @@ export class GameRenderer {
     for (const [id, b] of this.enemyVisuals.entries()) {
       if (!present.has(id)) {
         this.entityGroup.remove(b.group);
-        disposeObject3D(b.group);
+        b.coreMat.dispose(); // Geometries are shared in cache — ZERO geometry churn!
         this.enemyVisuals.delete(id);
       }
     }
@@ -1021,14 +1242,14 @@ export class GameRenderer {
       if (!grp) {
         grp = new THREE.Group();
         const col = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.1, 1.4, 3.8, 6),
+          new THREE.CylinderGeometry(1.0, 1.3, 3.4, 6),
           new THREE.MeshStandardMaterial({ color: 0x2a3145, metalness: 0.8, roughness: 0.25 })
         );
-        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
-        crystal.position.y = 2.4;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.14, 8, 24), new THREE.MeshBasicMaterial({ color: 0x9b6bff }));
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
+        crystal.position.y = 2.2;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0x9b6bff }));
         ring.rotation.x = Math.PI / 2;
-        ring.position.y = 1.6;
+        ring.position.y = 1.4;
         grp.add(col, crystal, ring);
         this.hazardGroup.add(grp);
         this.pylonMeshes.set(p.id, grp);
@@ -1071,9 +1292,7 @@ export class GameRenderer {
     }
   }
 
-  public syncProjectiles(
-    projectiles: Array<{ x: number; y: number; angle: number; scale: number; color: number }>
-  ): void {
+  public syncProjectiles(projectiles: Array<{ x: number; y: number; angle: number; scale: number; color: number }>): void {
     const count = Math.min(projectiles.length, MAX_PROJECTILE_INSTANCES);
     this.projectileMesh.count = count;
     for (let i = 0; i < count; i++) {
@@ -1096,7 +1315,6 @@ export class GameRenderer {
   public setBeams(
     beams: Array<{ ax: number; ay: number; bx: number; by: number; width: number; color: number; opacity?: number }>
   ): void {
-    // Zero-GC pooled beam updates!
     let used = 0;
     for (const b of beams) {
       if (used >= BEAM_POOL_SIZE) break;
@@ -1112,24 +1330,49 @@ export class GameRenderer {
       slot.mat.uniforms.uColor.value.setHex(b.color);
       slot.mat.uniforms.uOpacity.value = b.opacity ?? 0.9;
     }
-    for (let i = used; i < BEAM_POOL_SIZE; i++) {
-      this.beamPool[i].mesh.visible = false;
-    }
+    for (let i = used; i < BEAM_POOL_SIZE; i++) this.beamPool[i].mesh.visible = false;
   }
 
+  /**
+   * Feathered radial energy shockwave shader (kills ugly flat solid green donut!)
+   */
   public spawnShockRing(x: number, y: number, colorHex: number, maxRadius = 10, duration = 0.42): void {
-    const geo = new THREE.RingGeometry(0.76, 1.0, 28);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.9,
+      depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
-      depthWrite: false,
+      uniforms: {
+        uColor: { value: new THREE.Color(colorHex) },
+        uProgress: { value: 0.0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uProgress;
+        varying vec2 vUv;
+        void main() {
+          float r = length((vUv - 0.5) * 2.0);
+          float edge = mix(0.18, 0.96, uProgress);
+          float rim = exp(-pow((r - edge) * 16.0, 2.0));
+          float wake = smoothstep(edge - 0.22, edge, r) * step(r, edge) * 0.32;
+          float fade = (1.0 - uProgress) * (1.0 - uProgress * 0.35);
+          float alpha = (rim + wake) * fade;
+          if (alpha < 0.015) discard;
+          vec3 col = uColor * (1.25 + rim * 0.7) + vec3(1.0) * rim * 0.55;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+        }
+      `,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, 0.28, y);
+    const mesh = new THREE.Mesh(this.shockRingUnitGeo, mat);
+    mesh.position.set(x, 0.3, y);
+    mesh.scale.set(maxRadius, 1, maxRadius);
     this.ringGroup.add(mesh);
     this.shockRings.push({ mesh, mat, life: duration, maxLife: duration, maxRadius });
   }
@@ -1153,16 +1396,15 @@ export class GameRenderer {
       const spd = speedMin + Math.random() * (speedMax - speedMin);
       p.active = true;
       p.x = x;
-      p.y = 0.2 + (Math.random() - 0.5) * 0.5;
+      p.y = 0.25 + (Math.random() - 0.5) * 0.35;
       p.z = y;
       p.vx = Math.cos(ang) * spd;
-      p.vy = (Math.random() - 0.35) * spd * 0.4;
+      p.vy = (Math.random() - 0.35) * spd * 0.25;
       p.vz = Math.sin(ang) * spd;
       p.maxLife = life * (0.65 + Math.random() * 0.7);
       p.life = p.maxLife;
-      p.size = size * (0.5 + Math.random() * 0.9);
+      p.size = size * (0.55 + Math.random() * 0.9);
       p.color.setHex(colorHex);
-      p.spin = (Math.random() - 0.5) * 14;
     }
   }
 
@@ -1171,7 +1413,7 @@ export class GameRenderer {
   }
 
   public triggerShockwave(worldX: number, worldY: number, strength = 0.045, ringColor = 0x3be8ff): void {
-    this.spawnShockRing(worldX, worldY, ringColor, 9 + strength * 140, 0.45);
+    this.spawnShockRing(worldX, worldY, ringColor, 9 + strength * 130, 0.44);
     if (!this.shockwavePass) return;
     const v = new THREE.Vector3(worldX, 0, worldY).project(this.camera);
     this.shockwavePass.uniforms.uCenter.value.set((v.x + 1) * 0.5, (v.y + 1) * 0.5);
@@ -1216,30 +1458,55 @@ export class GameRenderer {
     this.elapsed += dt;
 
     if (this.viewMode === 'hangar') {
-      this.hangarRot += dt * 0.18;
-      const dist = window.innerWidth < 720 ? 11.4 : 9.2;
-      this.camera.position.set(Math.cos(this.hangarRot) * dist, 3.6, Math.sin(this.hangarRot) * dist);
-      this.camera.lookAt(0, 0.25, 0);
+      if (!this.hangarDragging) this.hangarTargetRot += dt * 0.16;
+      this.hangarRot = THREE.MathUtils.lerp(this.hangarRot, this.hangarTargetRot, Math.min(1, dt * 8));
+      const tierZoom = this.hangarShipVisual?.chassisTier === 3 ? 2.4 : this.hangarShipVisual?.chassisTier === 2 ? 0.9 : 0;
+      const dist = (window.innerWidth < 720 ? 11.4 : 9.6) + tierZoom;
+      this.camera.position.set(Math.cos(this.hangarRot) * dist, 3.8 + tierZoom * 0.35, Math.sin(this.hangarRot) * dist);
+      this.camera.lookAt(0, 0.35, 0);
       if (this.hangarShipVisual) {
         this.hangarShipVisual.group.position.y = 0.3 + Math.sin(this.elapsed * 1.5) * 0.1;
         if (this.hangarShipVisual.spinRing) this.hangarShipVisual.spinRing.rotation.z += dt * 1.4;
         for (const tm of this.hangarShipVisual.thrusterMats) tm.uniforms.uTime.value = this.elapsed;
       }
-      if (this.hangarPippin) {
-        // Generous 4.35-unit orbit clearance so Pippin NEVER clips into the tug nose or Sovereign wings!
-        const pa = this.hangarRot - 0.58 + Math.sin(this.elapsed * 0.75) * 0.2;
+      if (this.hangarPippin && this.hangarPippin.visible) {
+        const pa = this.hangarRot - 0.34 + Math.sin(this.elapsed * 0.75) * 0.14;
+        const pRad = 3.55 + tierZoom * 0.45;
         this.hangarPippin.position.set(
-          Math.cos(pa) * 4.35,
-          0.95 + Math.sin(this.elapsed * 3.0) * 0.18,
-          Math.sin(pa) * 4.35
+          Math.cos(pa) * pRad,
+          1.45 + Math.sin(this.elapsed * 3.0) * 0.14,
+          Math.sin(pa) * pRad
         );
-        this.hangarPippin.lookAt(this.camera.position.x, 1.0, this.camera.position.z);
+        this.hangarPippin.lookAt(this.camera.position.x, 1.45, this.camera.position.z);
         this.hangarPippin.rotateY(-Math.PI / 2);
       }
       for (let i = 0; i < this.hangarArms.length; i++) {
         this.hangarArms[i].rotation.x = Math.sin(this.elapsed * 0.7 + i * 2) * 0.14;
       }
-      if (this.hangarSparks) this.hangarSparks.rotation.y += dt * 0.04;
+      if (this.hangarSparks) this.hangarSparks.rotation.y += dt * 0.035;
+
+      // Update hangar module-install welding spark burst!
+      if (this.hangarWeldPoints && this.hangarWeldBurst.length > 0) {
+        const attr = this.hangarWeldPoints.geometry.attributes.position as THREE.BufferAttribute;
+        let alive = 0;
+        for (let i = 0; i < this.hangarWeldBurst.length; i++) {
+          const sp = this.hangarWeldBurst[i];
+          sp.life -= dt;
+          if (sp.life > 0) {
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.z += sp.vz * dt;
+            sp.vy -= 9.5 * dt;
+            attr.setXYZ(i, sp.x, sp.y, sp.z);
+            alive++;
+          } else {
+            attr.setXYZ(i, 0, -99, 0);
+          }
+        }
+        attr.needsUpdate = true;
+        this.hangarWeldPoints.visible = alive > 0;
+        if (alive === 0) this.hangarWeldBurst = [];
+      }
     } else {
       this.camTargetX = THREE.MathUtils.lerp(this.camTargetX, focusX, Math.min(1, dt * 7.5));
       this.camTargetZ = THREE.MathUtils.lerp(this.camTargetZ, focusZ, Math.min(1, dt * 7.5));
@@ -1251,66 +1518,66 @@ export class GameRenderer {
       this.camera.position.set(this.camTargetX + sx, camHeight, this.camTargetZ + camHeight * 0.28 + sz);
       this.camera.lookAt(this.camTargetX + sx * 0.3, 0, this.camTargetZ + sz * 0.3);
 
-      this.backdropMesh.position.set(this.camTargetX, -18, this.camTargetZ);
+      this.backdropMesh.position.set(this.camTargetX, -22, this.camTargetZ);
       this.backdropMat.uniforms.uTime.value = this.elapsed;
       this.backdropMat.uniforms.uCamOffset.value.set(this.camTargetX, this.camTargetZ);
+
+      // Gentle parallax drift of deep megastructures
+      this.parallaxGroup.position.set(this.camTargetX * 0.35, 0, this.camTargetZ * 0.35);
 
       for (let i = this.shockRings.length - 1; i >= 0; i--) {
         const r = this.shockRings[i];
         r.life -= dt;
         if (r.life <= 0) {
           this.ringGroup.remove(r.mesh);
-          r.mesh.geometry.dispose();
           r.mat.dispose();
           this.shockRings.splice(i, 1);
           continue;
         }
-        const pct = 1 - r.life / r.maxLife;
-        const sc = 0.5 + pct * r.maxRadius;
-        r.mesh.scale.set(sc, 1, sc);
-        r.mat.opacity = (1 - pct) * 0.85;
+        r.mat.uniforms.uProgress.value = 1 - r.life / r.maxLife;
       }
 
+      // Compact active-slot particle upload (zero wasted uploads when idle!)
+      let activeOut = 0;
       for (let i = 0; i < this.activeParticleLimit; i++) {
         const p = this.particles[i];
-        if (!p.active) {
-          this.dummy.scale.set(0, 0, 0);
-          this.dummy.updateMatrix();
-          this.particleMesh.setMatrixAt(i, this.dummy.matrix);
-          continue;
-        }
+        if (!p.active) continue;
         p.life -= dt;
         if (p.life <= 0) {
           p.active = false;
-          this.dummy.scale.set(0, 0, 0);
-          this.dummy.updateMatrix();
-          this.particleMesh.setMatrixAt(i, this.dummy.matrix);
           continue;
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.z += p.vz * dt;
-        p.vx *= 0.94;
-        p.vz *= 0.94;
+        p.vx *= 0.93;
+        p.vz *= 0.93;
         const ratio = p.life / p.maxLife;
-        const sc = p.size * ratio;
+        const spd = Math.hypot(p.vx, p.vz);
+        const streakLen = p.size * (0.65 + Math.min(2.6, spd * 0.14)) * ratio;
+        const streakW = p.size * 0.72 * ratio;
         this.dummy.position.set(p.x, p.y, p.z);
-        this.dummy.rotation.set(this.elapsed * p.spin, this.elapsed * p.spin * 0.7, 0);
-        this.dummy.scale.set(sc, sc, sc);
+        this.dummy.rotation.set(0, -Math.atan2(p.vz, p.vx), 0);
+        this.dummy.scale.set(streakLen, 1, streakW);
         this.dummy.updateMatrix();
-        this.particleMesh.setMatrixAt(i, this.dummy.matrix);
-        this.particleMesh.setColorAt(i, p.color);
+        this.particleMesh.setMatrixAt(activeOut, this.dummy.matrix);
+        this.particleMesh.setColorAt(activeOut, p.color);
+        activeOut++;
       }
-      this.particleMesh.count = this.activeParticleLimit;
-      this.particleMesh.instanceMatrix.needsUpdate = true;
-      if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
+      this.particleMesh.count = activeOut;
+      if (activeOut > 0) {
+        this.particleMesh.instanceMatrix.needsUpdate = true;
+        if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
+      }
 
       if (this.dustMesh.visible) {
         for (let i = 0; i < MAX_STAR_DUST; i++) {
           const d = this.dustOffsets[i];
-          const wx = d.x + Math.sin(this.elapsed * d.speed + i) * 1.1;
-          const wz = d.z + Math.cos(this.elapsed * d.speed * 0.8 + i) * 1.1;
-          this.dummy.position.set(wx, d.y, wz);
+          this.dummy.position.set(
+            d.x + Math.sin(this.elapsed * d.speed + i) * 1.1,
+            d.y,
+            d.z + Math.cos(this.elapsed * d.speed * 0.8 + i) * 1.1
+          );
           this.dummy.rotation.set(0, 0, 0);
           this.dummy.scale.setScalar(d.s);
           this.dummy.updateMatrix();
@@ -1320,20 +1587,14 @@ export class GameRenderer {
       }
 
       if (this.shockwavePass) {
-        if (this.shockProgress < 1.0) {
-          this.shockProgress = Math.min(1.0, this.shockProgress + dt * 2.1);
-        } else {
-          this.shockStrength = 0;
-        }
+        if (this.shockProgress < 1.0) this.shockProgress = Math.min(1.0, this.shockProgress + dt * 2.1);
+        else this.shockStrength = 0;
         this.shockwavePass.uniforms.uProgress.value = this.shockProgress;
         this.shockwavePass.uniforms.uStrength.value = this.shockStrength;
       }
     }
 
-    if (this.composer && this.quality !== 'low') {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    if (this.composer && this.quality !== 'low') this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 }

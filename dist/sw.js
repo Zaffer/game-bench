@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cinderwake:';
-const CACHE_NAME = 'cinderwake:cache-v2';
+const CACHE_NAME = 'cinderwake:cache-v3';
 
 const PRECACHE_URLS = [
   './',
@@ -9,6 +9,16 @@ const PRECACHE_URLS = [
   './AGENTS.md',
   './icon-192.png',
   './icon-512.png',
+    './assets/index-BqwGftEU.js',
+  './assets/index-DwcvvAPv.css',
+  './assets/net-Cz-ye81H.js',
+  './assets/three-BeLeNxYZ.js',
+  './portraits/archon.webp',
+  './portraits/lyra.webp',
+  './portraits/maren.webp',
+  './portraits/orin.webp',
+  './portraits/pippin.webp',
+  './portraits/sera.webp',
 ];
 
 self.addEventListener('install', (event) => {

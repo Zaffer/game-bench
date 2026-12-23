@@ -1,7 +1,28 @@
 import { SPEAKERS, type SpeakerId } from '../content/story';
 import { InputManager } from '../engine/input';
 import { CombatSimulation } from '../game/combat';
+import type { WeaponKind } from '../types';
 import { getSpeakerPortraitSvg } from './portraits';
+
+const SHORT_WEAPON_NAME: Record<WeaponKind, string> = {
+  rust_autocannon: 'AUTOCANNON',
+  rotary_gatling: 'VULCAN',
+  plasma_repeater: 'PLASMA',
+  arc_flak: 'ARC FLAK',
+  rail_lance: 'RAIL LANCE',
+  solaris_beam: 'SOLARIS',
+  singularity_mortar: 'GRAV WELL',
+  emp_torpedo: 'EMP TORP',
+  tether_harpoon: 'HARPOON',
+  prism_nova: 'PRISM NOVA',
+};
+
+const TOUCH_SEC_LABEL: Record<string, string> = {
+  emp_torpedo: 'EMP',
+  tether_harpoon: 'POON',
+  singularity_mortar: 'GRAV',
+  prism_nova: 'PRISM',
+};
 
 export class CombatHUD {
   private hudRoot: HTMLElement;
@@ -44,11 +65,16 @@ export class CombatHUD {
   private elCapBar!: HTMLElement;
   private elCapNum!: HTMLElement;
   private elAbBoost!: HTMLElement;
+  private elAbBoostBar!: HTMLElement;
   private elAbParry!: HTMLElement;
+  private elAbParryBar!: HTMLElement;
   private elAbSec!: HTMLElement;
+  private elAbSecLbl!: HTMLElement;
+  private elAbSecBar!: HTMLElement;
   private elAbVent!: HTMLElement;
   private elAbTether!: HTMLElement;
   private elAbPippin!: HTMLElement;
+  private elTouchSecBtn: HTMLElement | null = null;
 
   constructor(hudRoot: HTMLElement, touchRoot: HTMLElement, input: InputManager) {
     this.hudRoot = hudRoot;
@@ -58,8 +84,8 @@ export class CombatHUD {
 
   public showComms(speaker: string, line: string): void {
     this.commsSpeaker = (speaker in SPEAKERS ? speaker : 'sera') as SpeakerId;
-    this.commsLine = line;
-    this.commsTimer = 6.2;
+    this.commsLine = line.replace(/\*/g, '');
+    this.commsTimer = 5.8;
     this.commsDirty = true;
   }
 
@@ -73,6 +99,7 @@ export class CombatHUD {
     this.touchRoot.innerHTML = '';
     this.hudMounted = false;
     this.touchMounted = false;
+    this.elTouchSecBtn = null;
     this.commsTimer = 0;
     this.pauseHandler = null;
   }
@@ -143,9 +170,9 @@ export class CombatHUD {
         </div>
 
         <div class="hud-abilities">
-          <div class="ab-chip ready" id="h-ab-boost"><span class="ab-key">SHIFT/LT</span><span>BOOST</span></div>
-          <div class="ab-chip ready" id="h-ab-parry"><span class="ab-key">RMB/LB</span><span>PARRY</span></div>
-          <div class="ab-chip ready" id="h-ab-sec"><span class="ab-key">Q/RB</span><span>TACTICAL</span></div>
+          <div class="ab-chip ready" id="h-ab-boost"><span class="ab-key">SHIFT/LT</span><span>BOOST</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-boost"></div></div></div>
+          <div class="ab-chip ready" id="h-ab-parry"><span class="ab-key">RMB/LB</span><span>PARRY</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-parry"></div></div></div>
+          <div class="ab-chip ready" id="h-ab-sec"><span class="ab-key">Q/RB</span><span id="h-ab-sec-lbl">EMP TORP</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-sec"></div></div></div>
           <div class="ab-chip" id="h-ab-vent"><span class="ab-key">R/X</span><span>VENT</span></div>
           <div class="ab-chip highlight" id="h-ab-tether" style="display:none;"><span>⚡ TETHER</span></div>
           <div class="ab-chip ready" id="h-ab-pippin" style="display:none;"><span>🐾 PIPPIN</span></div>
@@ -178,8 +205,12 @@ export class CombatHUD {
     this.elCapBar = document.getElementById('h-cap-bar')!;
     this.elCapNum = document.getElementById('h-cap-num')!;
     this.elAbBoost = document.getElementById('h-ab-boost')!;
+    this.elAbBoostBar = document.getElementById('h-cd-boost')!;
     this.elAbParry = document.getElementById('h-ab-parry')!;
+    this.elAbParryBar = document.getElementById('h-cd-parry')!;
     this.elAbSec = document.getElementById('h-ab-sec')!;
+    this.elAbSecLbl = document.getElementById('h-ab-sec-lbl')!;
+    this.elAbSecBar = document.getElementById('h-cd-sec')!;
     this.elAbVent = document.getElementById('h-ab-vent')!;
     this.elAbTether = document.getElementById('h-ab-tether')!;
     this.elAbPippin = document.getElementById('h-ab-pippin')!;
@@ -211,10 +242,16 @@ export class CombatHUD {
 
     this.elSector.textContent = sim.mission.sectorName;
     this.elWave.textContent = sim.waveLabel;
-    const remainingCount = sim.isPvp
-      ? sim.players.filter((p) => p.team === 'rival' && p.alive).length
-      : sim.enemies.length + sim.pylons.length;
-    this.elCount.textContent = sim.isPvp ? 'RIVAL ACTIVE' : `HOSTILES: ${remainingCount}`;
+
+    // Separate orbiting boss pods from regular hostile count so wave readouts are crystal clear!
+    const anchorPylons = sim.pylons.filter((py) => py.orbitBossId === undefined).length;
+    const bossPods = sim.pylons.length - anchorPylons;
+    const activeHostiles = sim.enemies.length + anchorPylons;
+    this.elCount.textContent = sim.isPvp
+      ? 'RIVAL ACTIVE'
+      : bossPods > 0
+        ? `HOSTILES: ${activeHostiles} · PODS: ${bossPods}`
+        : `HOSTILES: ${activeHostiles}`;
 
     const boss = sim.getBossInfo();
     const rival = sim.isPvp ? sim.players.find((p) => p.team === 'rival') : null;
@@ -282,25 +319,37 @@ export class CombatHUD {
     this.elCapNum.textContent = `${Math.floor(p1.capacitor)}`;
 
     this.elAbBoost.className = `ab-chip ${p1.boostCd <= 0 && p1.capacitor >= 18 ? 'ready' : 'cooling'}`;
+    this.elAbBoostBar.style.width = `${Math.max(0, Math.min(100, (1 - p1.boostCd / 0.72) * 100))}%`;
+
+    const parryMax = p1.stats.hasParryOverclock ? 0.8 : 1.15;
     this.elAbParry.className = `ab-chip ${p1.parryCd <= 0 && p1.capacitor >= 14 ? 'ready' : 'cooling'}`;
+    this.elAbParryBar.style.width = `${Math.max(0, Math.min(100, (1 - p1.parryCd / parryMax) * 100))}%`;
+
+    this.elAbSecLbl.textContent = SHORT_WEAPON_NAME[p1.stats.secondaryWeapon] ?? 'TACTICAL';
     this.elAbSec.className = `ab-chip ${p1.secondaryCd <= 0 && p1.capacitor >= 22 ? 'ready' : 'cooling'}`;
+    this.elAbSecBar.style.width = `${Math.max(0, Math.min(100, (1 - p1.secondaryCd / 2.1) * 100))}%`;
+
     this.elAbVent.className = `ab-chip ${p1.sweetSpotActive || p1.overheated ? 'highlight' : ''}`;
     this.elAbTether.style.display = sim.tetherActive ? 'flex' : 'none';
     this.elAbPippin.style.display = sim.pippin.active ? 'flex' : 'none';
 
-    this.ensureTouchControls();
+    this.ensureTouchControls(p1.stats.secondaryWeapon);
   }
 
-  private ensureTouchControls(): void {
+  private ensureTouchControls(secKind: WeaponKind): void {
     const show = this.input.shouldShowTouchControls();
     if (!show) {
       if (this.touchMounted) {
         this.touchRoot.innerHTML = '';
         this.touchMounted = false;
+        this.elTouchSecBtn = null;
       }
       return;
     }
-    if (this.touchMounted) return;
+    if (this.touchMounted) {
+      if (this.elTouchSecBtn) this.elTouchSecBtn.textContent = TOUCH_SEC_LABEL[secKind] ?? 'EMP';
+      return;
+    }
     this.touchMounted = true;
 
     this.touchRoot.innerHTML = `
@@ -309,10 +358,11 @@ export class CombatHUD {
       <div class="touch-action-cluster">
         <button class="touch-btn" id="tbtn-boost">BOOST</button>
         <button class="touch-btn" id="tbtn-parry">PARRY</button>
-        <button class="touch-btn" id="tbtn-sec">EMP</button>
+        <button class="touch-btn" id="tbtn-sec">${TOUCH_SEC_LABEL[secKind] ?? 'EMP'}</button>
         <button class="touch-btn" id="tbtn-vent">VENT</button>
       </div>
     `;
+    this.elTouchSecBtn = document.getElementById('tbtn-sec');
 
     const bindStick = (
       el: HTMLElement,

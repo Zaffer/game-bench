@@ -25,6 +25,14 @@ import { clearOwnSave, getSaveSizeBytes } from '../state/save';
 import type { GameSettings, GraphicsQuality, PippinHatId, PlacedModule, SaveData, ScreenMode } from '../types';
 import { getSpeakerPortraitSvg } from './portraits';
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function formatStoryText(raw: string): string {
+  return escapeHtml(raw).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+}
+
 export interface UIActions {
   onPlayStory: (
     missionId: string,
@@ -37,6 +45,7 @@ export interface UIActions {
   onAbortMission: () => void;
   onToast: (msg: string) => void;
   onPetPippin: () => void;
+  onWeldEffect: () => void;
   onToggleFullscreen: () => void;
   onResetSave: () => void;
   onExitToSiteRoot: () => void;
@@ -53,6 +62,7 @@ export class ScreenController {
   public mode: ScreenMode = 'title';
   private focusIndex = 0;
   private currentSettings: GameSettings | null = null;
+  private confirmingNewSave = false;
 
   private selectedModuleId: string = 'reactor_scrap';
   private engUndoStack: PlacedModule[][] = [];
@@ -61,12 +71,16 @@ export class ScreenController {
   private dialogueLineIdx = 0;
   private pendingChoiceReply: { speaker: keyof typeof SPEAKERS; text: string } | null = null;
   private onDialogueDone: (() => void) | null = null;
+  private typewriterTimer: number | null = null;
+  private typewriterDone = true;
+  private typewriterFullHtml = '';
 
   private selectedCrew: 'sera' | 'orin' | 'maren' | 'pippin' = 'sera';
   public helixGame: HelixBreachGame | null = null;
   private helixLastResult: HelixResult | null = null;
   private helixTierToPlay = 1;
   private lastSummary: CombatSummary | null = null;
+  private lastUnlocks: string[] = [];
   private foundryInterval: number | null = null;
 
   constructor(
@@ -87,6 +101,10 @@ export class ScreenController {
     if (this.foundryInterval !== null) {
       clearInterval(this.foundryInterval);
       this.foundryInterval = null;
+    }
+    if (this.typewriterTimer !== null) {
+      clearInterval(this.typewriterTimer);
+      this.typewriterTimer = null;
     }
     if (this.helixGame) {
       this.helixGame.stop();
@@ -111,14 +129,15 @@ export class ScreenController {
     this.mode = 'dialogue';
   }
 
-  public setLastSummary(summary: CombatSummary): void {
+  public setLastSummary(summary: CombatSummary, unlocks: string[] = []): void {
     this.lastSummary = summary;
+    this.lastUnlocks = unlocks;
   }
 
   public handleGamepadNav(
     action: 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'pause',
-    save: SaveData,
-    settings: GameSettings
+    _save: SaveData,
+    _settings: GameSettings
   ): void {
     if (this.mode === 'combat') return;
 
@@ -149,10 +168,10 @@ export class ScreenController {
 
     if (action === 'down' || action === 'right') {
       this.focusIndex = (this.focusIndex + 1) % buttons.length;
-      this.audio.playUiClick(580);
+      this.audio.playUiHover();
     } else if (action === 'up' || action === 'left') {
       this.focusIndex = (this.focusIndex + buttons.length - 1) % buttons.length;
-      this.audio.playUiClick(520);
+      this.audio.playUiHover();
     }
 
     buttons.forEach((b, i) => {
@@ -186,7 +205,6 @@ export class ScreenController {
     else if (mode === 'pause') this.renderPause(save, settings);
     else if (mode === 'victory' || mode === 'gameover') this.renderPostMission(save);
 
-    // TV 10ft / Gamepad immediate focus highlight!
     if (settings.tvMode || this.input.getConnectedGamepads().length > 0) {
       const firstBtn = this.root.querySelector<HTMLButtonElement>('button:not(:disabled)');
       if (firstBtn) firstBtn.classList.add('gp-focus');
@@ -212,6 +230,15 @@ export class ScreenController {
     );
   }
 
+  private countSpareModules(save: SaveData): number {
+    let spare = 0;
+    for (const [mid, owned] of Object.entries(save.moduleInventory)) {
+      const placed = getPlacedCount(save.placedModules, mid);
+      if (owned > placed) spare += owned - placed;
+    }
+    return spare;
+  }
+
   private renderTitle(save: SaveData, settings: GameSettings): void {
     const hasProgress = save.completedMissions.length > 0 || save.seenDialogues.length > 0;
     const pads = this.input.getConnectedGamepads();
@@ -234,7 +261,7 @@ export class ScreenController {
             ⛶ FULLSCREEN
           </button>
           <button class="danger" id="btn-exit-root" data-testid="btn-exit">
-            EXIT TO HUB /
+            EXIT TO PORTAL
           </button>
         </div>
 
@@ -253,7 +280,19 @@ export class ScreenController {
           ${hasProgress ? `<button class="small danger" id="btn-new-save" data-testid="btn-reset-save">NEW SAVE</button>` : ''}
         </div>
 
-        <div class="title-footer">
+        ${
+          this.confirmingNewSave
+            ? `<div class="inline-confirm" data-testid="confirm-reset-box">
+                <span style="font-size:13px;color:#ffd0d9;">Erase your Cinderwake save and restart in the Cinder-0 rustbucket?</span>
+                <div style="display:flex;gap:8px;">
+                  <button class="small danger" id="btn-confirm-reset-yes">YES, ERASE SAVE</button>
+                  <button class="small" id="btn-confirm-reset-no">CANCEL</button>
+                </div>
+              </div>`
+            : ''
+        }
+
+        <div class="title-footer" style="margin-top:14px;">
           <span>Controllers: ${pads.length > 0 ? `${pads.length} Connected (Twin-Stick Ready)` : 'KB+M / Touch / Plug-in Gamepad'}</span>
           <span>Story: ${save.mainStoryCompleted ? 'CHAPTER 1 COMPLETE · ENDGAME UNLOCKED' : `${save.completedMissions.length}/5 Missions`}</span>
         </div>
@@ -261,6 +300,7 @@ export class ScreenController {
     `;
 
     document.getElementById('btn-start')!.onclick = () => {
+      this.confirmingNewSave = false;
       this.audio.unlock();
       this.audio.playUiClick(760);
       if (!save.seenDialogues.includes('intro_m1') && save.completedMissions.length === 0) {
@@ -270,6 +310,7 @@ export class ScreenController {
       }
     };
     document.getElementById('btn-title-mp')!.onclick = () => {
+      this.confirmingNewSave = false;
       this.audio.unlock();
       this.audio.playUiClick(680);
       this.actions.onNavigate('multiplayer');
@@ -291,9 +332,23 @@ export class ScreenController {
     const resetBtn = document.getElementById('btn-new-save');
     if (resetBtn) {
       resetBtn.onclick = () => {
-        if (confirm('Erase your Cinderwake save and start fresh in the Cinder-0 rustbucket?')) {
-          this.actions.onResetSave();
-        }
+        this.confirmingNewSave = !this.confirmingNewSave;
+        this.audio.playUiClick(440);
+        this.render('title', save, settings);
+      };
+    }
+    const yesBtn = document.getElementById('btn-confirm-reset-yes');
+    if (yesBtn) {
+      yesBtn.onclick = () => {
+        this.confirmingNewSave = false;
+        this.actions.onResetSave();
+      };
+    }
+    const noBtn = document.getElementById('btn-confirm-reset-no');
+    if (noBtn) {
+      noBtn.onclick = () => {
+        this.confirmingNewSave = false;
+        this.render('title', save, settings);
       };
     }
   }
@@ -303,6 +358,7 @@ export class ScreenController {
     const shipNames = { 1: 'CINDER-0 // RUST TUG', 2: 'CINDER-II // INTERCEPTOR', 3: 'SOLARIS SOVEREIGN // GODSHIP' };
     const readyJobs = save.foundryJobs.filter((j) => !j.claimed && Date.now() >= j.startedAt + j.durationMs).length;
     const activeJobs = save.foundryJobs.filter((j) => !j.claimed).length;
+    const spareMods = this.countSpareModules(save);
 
     this.root.innerHTML = `
       <div class="hangar-shell">
@@ -318,7 +374,7 @@ export class ScreenController {
             <span class="res-pill" style="color:#3be8ff">STAR-GLASS: ${save.starGlass}</span>
             <span class="res-pill" style="color:#52ffd8">COOLANT: ${save.cryoCoolant}</span>
             <button class="small" id="btn-hangar-settings" data-testid="btn-settings">SETTINGS</button>
-            <button class="small danger" id="btn-hangar-exit" data-testid="btn-exit">EXIT /</button>
+            <button class="small danger" id="btn-hangar-exit" data-testid="btn-exit">EXIT TO PORTAL</button>
           </div>
         </div>
 
@@ -350,7 +406,7 @@ export class ScreenController {
               ${
                 pippinBuff
                   ? 'Pippin is purring! (+8% DMG, +5 Cap Regen active!)'
-                  : 'Click Pippin in the 3D bay or below for a Lucky Capacitor buff!'
+                  : 'Drag to orbit Bay 04 or click Pippin for a Lucky Capacitor buff!'
               }
             </p>
             <button class="cyan small" id="btn-pet-pippin" data-testid="btn-pet-pippin">
@@ -365,11 +421,11 @@ export class ScreenController {
             <span class="sub">${save.completedMissions.length}/5 Story · Abyssal · PvP</span>
           </button>
           <button class="dock-btn" id="nav-eng" data-testid="nav-engineering">
-            <span>ENGINEERING GRID</span>
+            <span>ENGINEERING GRID ${spareMods > 0 ? `<span class="dock-badge">${spareMods} SPARE</span>` : ''}</span>
             <span class="sub">${stats.synergyCount} Synergies · ${stats.powerGenerated}/${stats.powerConsumed}W</span>
           </button>
           <button class="dock-btn" id="nav-foundry" data-testid="nav-foundry">
-            <span>ALLOY FOUNDRY ${readyJobs > 0 ? `(★${readyJobs} READY!)` : ''}</span>
+            <span>ALLOY FOUNDRY ${readyJobs > 0 ? `<span class="dock-badge">★${readyJobs} READY</span>` : ''}</span>
             <span class="sub">${activeJobs > 0 ? `${activeJobs} Real-Time Job(s)` : 'Exclusive Crafts & Probes'}</span>
           </button>
           <button class="dock-btn" id="nav-helix" data-testid="nav-minigame">
@@ -410,11 +466,30 @@ export class ScreenController {
     const sc = this.activeScene;
     if (!sc) return;
 
+    if (this.typewriterTimer !== null) {
+      clearInterval(this.typewriterTimer);
+      this.typewriterTimer = null;
+    }
+
     const line = sc.lines[this.dialogueLineIdx];
     const speakerId = this.pendingChoiceReply ? this.pendingChoiceReply.speaker : line.speaker;
-    const text = this.pendingChoiceReply ? this.pendingChoiceReply.text : line.text;
+
+    // Resolve story-flag callback variants cleanly!
+    let rawText = this.pendingChoiceReply ? this.pendingChoiceReply.text : line.text;
+    if (!this.pendingChoiceReply && line.flagOverrides) {
+      for (const ov of line.flagOverrides) {
+        if (save.storyFlags?.[ov.flag] === ov.value) {
+          rawText = ov.text;
+          break;
+        }
+      }
+    }
+
     const sp = SPEAKERS[speakerId];
     const showChoices = !this.pendingChoiceReply && Boolean(line.choices && line.choices.length > 0);
+    const formattedFull = formatStoryText(rawText);
+    this.typewriterFullHtml = formattedFull;
+    this.typewriterDone = false;
 
     this.root.innerHTML = `
       <div class="dialogue-box" style="border-color:${sp.accent}" data-testid="dialogue-box">
@@ -429,20 +504,21 @@ export class ScreenController {
           <div style="flex:1;">
             <div style="font-weight:800;font-size:16px;color:${sp.accent}">${sp.name}</div>
             <div style="font-size:11px;color:var(--text-dim);">${sp.role}</div>
-            <div class="dialogue-text">${text}</div>
+            <div class="dialogue-text" id="dlg-text-el"></div>
+            ${!this.pendingChoiceReply && line.tipBadge ? `<div class="dlg-tip-badge">${escapeHtml(line.tipBadge)}</div>` : ''}
           </div>
         </div>
         ${
           showChoices
-            ? `<div class="dialogue-choices">
+            ? `<div class="dialogue-choices" style="margin-top:12px;">
                 ${line.choices!
                   .map(
                     (c, idx) =>
-                      `<button class="dlg-choice-btn" data-idx="${idx}" data-testid="dialogue-choice-${idx}">${c.text}</button>`
+                      `<button class="dlg-choice-btn" data-idx="${idx}" data-testid="dialogue-choice-${idx}">${escapeHtml(c.text)}</button>`
                   )
                   .join('')}
               </div>`
-            : `<div style="display:flex;justify-content:flex-end;">
+            : `<div style="display:flex;justify-content:flex-end;margin-top:12px;">
                 <button class="primary" id="btn-dlg-next" data-testid="btn-dialogue-next">
                   ${this.dialogueLineIdx + 1 >= sc.lines.length ? 'CONTINUE ▶' : 'NEXT ▶'}
                 </button>
@@ -451,7 +527,32 @@ export class ScreenController {
       </div>
     `;
 
+    // Typewriter reveal with expressive per-speaker voice blips!
+    const textEl = document.getElementById('dlg-text-el')!;
+    let charIdx = 0;
+    const finishTypewriter = () => {
+      if (this.typewriterTimer !== null) {
+        clearInterval(this.typewriterTimer);
+        this.typewriterTimer = null;
+      }
+      textEl.innerHTML = this.typewriterFullHtml;
+      this.typewriterDone = true;
+    };
+
+    // Fast readable cadence (~55 chars/sec) so lines feel crisp, never sluggish
+    this.typewriterTimer = window.setInterval(() => {
+      charIdx = Math.min(rawText.length, charIdx + 3);
+      textEl.innerHTML = formatStoryText(rawText.slice(0, charIdx));
+      if (charIdx % 6 === 0 && rawText[charIdx - 1] && rawText[charIdx - 1] !== ' ') {
+        this.audio.playVoiceBlip(speakerId);
+      }
+      if (charIdx >= rawText.length) {
+        finishTypewriter();
+      }
+    }, 22);
+
     document.getElementById('btn-dlg-skip')!.onclick = () => {
+      finishTypewriter();
       this.audio.playUiClick(640);
       const cb = this.onDialogueDone;
       this.activeScene = null;
@@ -460,6 +561,10 @@ export class ScreenController {
     };
 
     const advance = () => {
+      if (!this.typewriterDone) {
+        finishTypewriter();
+        return;
+      }
       this.audio.playUiClick(680);
       this.pendingChoiceReply = null;
       this.dialogueLineIdx++;
@@ -478,6 +583,7 @@ export class ScreenController {
 
     this.root.querySelectorAll<HTMLButtonElement>('.dlg-choice-btn').forEach((btn) => {
       btn.onclick = () => {
+        finishTypewriter();
         const idx = Number(btn.dataset.idx);
         const choice = line.choices![idx];
         if (choice.rapport) {
@@ -486,6 +592,9 @@ export class ScreenController {
           }
         }
         if (choice.bonusScrap) save.scrap += choice.bonusScrap;
+        if (choice.setFlag) {
+          save.storyFlags[choice.setFlag.key] = choice.setFlag.value;
+        }
         this.actions.onSaveChanged();
         this.audio.playPippinChirp(true);
         this.pendingChoiceReply = { speaker: choice.replySpeaker, text: choice.replyText };
@@ -552,7 +661,7 @@ export class ScreenController {
           <div class="eng-layout">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:13px;">CHASSIS GRID (Click cell to Install / Remove)</strong>
+                <strong style="font-size:13px;">CHASSIS GRID (Hover for stat delta)</strong>
                 <span class="badge mint">${stats.synergyCount} SYNERGY LINKS</span>
               </div>
               <div class="eng-grid-wrap">
@@ -573,10 +682,14 @@ export class ScreenController {
                 </svg>
               </div>
 
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
-                <button class="small primary" id="auto-bal" data-testid="btn-auto-balanced">Auto: Balanced</button>
+              <div class="eng-hover-preview" id="eng-hover-preview">
+                Hover any grid cell to preview Rating, Power, Hull & Synergy changes for <strong>${selDef?.shortName ?? 'module'}</strong>.
+              </div>
+
+              <div class="auto-preset-bar">
+                <button class="small primary" id="auto-bal" data-testid="btn-auto-balanced">Balanced</button>
                 <button class="small" id="auto-brawl">Brawler</button>
-                <button class="small" id="auto-combo">Combo IQ</button>
+                <button class="small" id="auto-combo">Combo</button>
                 <button class="small" id="auto-sniper">Precision</button>
               </div>
 
@@ -590,7 +703,7 @@ export class ScreenController {
             </div>
 
             <div>
-              <strong style="font-size:13px;display:block;margin-bottom:8px;">INVENTORY & BLUEPRINTS (Finite Stock!)</strong>
+              <strong style="font-size:13px;display:block;margin-bottom:8px;">INVENTORY & BLUEPRINTS (Finite Stock)</strong>
               <div class="module-list">
                 ${allModules
                   .map((m) => {
@@ -701,7 +814,37 @@ export class ScreenController {
       this.render('engineering', save, this.getSettings());
     };
 
+    const previewEl = document.getElementById('eng-hover-preview')!;
+    const pippinBuff = Date.now() < save.pippinBuffUntil;
+    const fmtDelta = (d: number, unit = '') =>
+      d === 0 ? '' : `<span style="color:${d > 0 ? '#34f5a4' : '#ff4d6d'}">${d > 0 ? '+' : ''}${d}${unit}</span>`;
+
     this.root.querySelectorAll<HTMLButtonElement>('.eng-cell').forEach((cell) => {
+      cell.onmouseenter = () => {
+        const gx = Number(cell.dataset.gx);
+        const gy = Number(cell.dataset.gy);
+        const clone = save.placedModules.map((p) => ({ ...p }));
+        const idx = clone.findIndex((p) => p.gx === gx && p.gy === gy);
+        let actionLabel = '';
+        if (idx >= 0 && clone[idx].moduleId === this.selectedModuleId) {
+          actionLabel = `REMOVE ${MODULE_CATALOG[clone[idx].moduleId]?.shortName}`;
+          clone.splice(idx, 1);
+        } else if (idx >= 0) {
+          actionLabel = `SWAP → ${selDef?.shortName}`;
+          clone[idx].moduleId = this.selectedModuleId;
+        } else {
+          actionLabel = `INSTALL ${selDef?.shortName}`;
+          clone.push({ instanceId: 'preview', moduleId: this.selectedModuleId, gx, gy });
+        }
+        const proj = computeShipStats(save.chassisTier, clone, pippinBuff, save.crewRapport.maren);
+        const dRat = proj.powerRating - stats.powerRating;
+        const dHull = proj.maxHull - stats.maxHull;
+        const dSh = proj.maxShield - stats.maxShield;
+        const dSyn = proj.synergyCount - stats.synergyCount;
+        const dSpd = Math.round((proj.maxSpeed - stats.maxSpeed) * 10) / 10;
+        previewEl.innerHTML = `<strong style="color:#a8eeff">${actionLabel}</strong> · Rating ${fmtDelta(dRat) || '0'} · Syn ${fmtDelta(dSyn) || '0'} · Hull ${fmtDelta(dHull) || '0'} · Shield ${fmtDelta(dSh) || '0'} · Spd ${fmtDelta(dSpd) || '0'}`;
+      };
+
       cell.onclick = () => {
         const gx = Number(cell.dataset.gx);
         const gy = Number(cell.dataset.gy);
@@ -716,17 +859,17 @@ export class ScreenController {
             this.audio.playUiClick(420);
           } else {
             if (placed >= owned) {
-              this.actions.onToast(`All owned copies (${owned}) of ${selDef?.shortName} are already installed! Buy another copy or remove one first.`);
-              this.audio.playUiClick(240);
+              this.actions.onToast(`All owned copies (${owned}) of ${selDef?.shortName} are installed! Buy another copy or remove one first.`);
+              this.audio.playUiError();
               return;
             }
             save.placedModules[idx].moduleId = this.selectedModuleId;
-            this.audio.playUiClick(780);
+            this.actions.onWeldEffect();
           }
         } else {
           if (placed >= owned) {
             this.actions.onToast(`No spare copies of ${selDef?.shortName} left (${placed}/${owned} installed)!`);
-            this.audio.playUiClick(240);
+            this.audio.playUiError();
             return;
           }
           pushUndo();
@@ -736,7 +879,7 @@ export class ScreenController {
             gx,
             gy,
           });
-          this.audio.playUiClick(820);
+          this.actions.onWeldEffect();
         }
         this.actions.onSaveChanged();
         this.render('engineering', save, this.getSettings());
@@ -772,7 +915,7 @@ export class ScreenController {
         save.moduleInventory[id] = owned + 1;
         if (!save.unlockedModules.includes(id)) save.unlockedModules.push(id);
         this.selectedModuleId = id;
-        this.audio.playParry();
+        this.actions.onWeldEffect();
         this.actions.onToast(`Acquired ${def.name} (Stock: ${owned + 1})! Click any grid cell to install.`);
         this.actions.onSaveChanged();
         this.render('engineering', save, this.getSettings());
@@ -783,7 +926,7 @@ export class ScreenController {
       document.getElementById(id)!.onclick = () => {
         pushUndo();
         save.placedModules = autoOptimizeLoadout(save.chassisTier, save.moduleInventory, style);
-        this.audio.playParry();
+        this.actions.onWeldEffect();
         this.actions.onToast(`Auto-optimized grid for ${style.toUpperCase()} synergies!`);
         this.actions.onSaveChanged();
         this.render('engineering', save, this.getSettings());
@@ -801,7 +944,8 @@ export class ScreenController {
         if (save.scrap < cost) return;
         save.scrap -= cost;
         save.chassisTier = (save.chassisTier + 1) as 2 | 3;
-        this.audio.playParry();
+        this.actions.onWeldEffect();
+        this.audio.playClaimFanfare();
         this.actions.onToast(`Chassis upgraded to Tier ${save.chassisTier}! Check your evolved ship in Bay 04!`);
         this.actions.onSaveChanged();
         this.render('engineering', save, this.getSettings());
@@ -954,7 +1098,7 @@ export class ScreenController {
             if (rec.rewardLoreId && !save.loreUnlocked.includes(rec.rewardLoreId)) {
               save.loreUnlocked.push(rec.rewardLoreId);
             }
-            this.audio.playParry();
+            this.audio.playClaimFanfare();
             this.actions.onToast(`Claimed: ${rec.rewardText}!`);
           }
           this.actions.onSaveChanged();
@@ -964,7 +1108,6 @@ export class ScreenController {
     };
 
     drawFull();
-    // In-place 1Hz timer updates (ZERO DOM innerHTML wiping mid-click!)
     this.foundryInterval = window.setInterval(() => {
       const now = Date.now();
       let needRebuild = false;
@@ -1026,7 +1169,7 @@ export class ScreenController {
                 <strong style="font-size:18px;color:${sp.accent}">${sp.name}</strong>
                 <div style="font-size:12px;color:var(--text-dim);margin-bottom:6px;">${sp.role} · Rapport Lv.${save.crewRapport[this.selectedCrew]}</div>
                 ${sp.perkDesc ? `<div style="font-size:12px;color:#34f5a4;margin-bottom:10px;font-family:var(--font-mono);">PERK: ${sp.perkDesc}</div>` : ''}
-                ${activeChat.lines.map((l) => `<p style="margin:0 0 8px;line-height:1.5;">${l}</p>`).join('')}
+                ${activeChat.lines.map((l) => `<p style="margin:0 0 8px;line-height:1.5;">${formatStoryText(l)}</p>`).join('')}
                 ${
                   this.selectedCrew === 'pippin'
                     ? `<div style="margin-top:12px;">
@@ -1046,7 +1189,7 @@ export class ScreenController {
                         </div>
                       </div>`
                     : activeChat.choice
-                      ? `<button class="small cyan" id="btn-crew-reply">${activeChat.choice.text}</button>`
+                      ? `<button class="small cyan" id="btn-crew-reply">${escapeHtml(activeChat.choice.text)}</button>`
                       : ''
                 }
               </div>
@@ -1106,12 +1249,20 @@ export class ScreenController {
     const maxUnlockedTier = Math.min(12, save.helixBestTier + 1);
     this.helixTierToPlay = Math.max(1, Math.min(maxUnlockedTier, this.helixTierToPlay || maxUnlockedTier));
 
+    const tierRewards: Record<number, string> = {
+      2: '🥽',
+      3: '⚡',
+      5: '🧣',
+      8: '💎',
+      12: '👑',
+    };
+
     this.root.innerHTML = `
       <div class="station-modal">
         <div class="modal-header">
           <div>
             <h2>ORIN'S HELIX BREACH // SIGNAL-ROUTING MINIGAME</h2>
-            <div style="font-size:12px;color:var(--text-dim);">Route the live Data Pulse from IN → OUT! Dodge or EMP-Freeze pulsing red ICE Firewalls (Tier 2+). Speeds up Foundry jobs & unlocks Black-Market gear.</div>
+            <div style="font-size:12px;color:var(--text-dim);">Route the live Data Pulse from IN → OUT! 2 Signal Integrity pips buffer ICE hits. Left-click CW, Right-click CCW.</div>
           </div>
           <button class="cyan small" id="btn-mg-back" data-testid="btn-back-hangar">← HANGAR</button>
         </div>
@@ -1123,22 +1274,30 @@ export class ScreenController {
                 <button class="small primary" id="btn-hx-start" data-testid="btn-helix-start">▶ START TIER ${this.helixTierToPlay}</button>
                 <button class="small cyan" id="btn-hx-launch" data-testid="btn-helix-launch">LAUNCH / BOOST [F]</button>
                 <button class="small" id="btn-hx-emp" data-testid="btn-helix-emp">EMP FREEZE [E]</button>
-                <button class="small" id="btn-hx-prev">◀ Tier -</button>
-                <button class="small" id="btn-hx-next">Tier + ▶</button>
               </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:12px;">
               <div class="card highlight">
-                <strong>BREACHER PROGRESSION</strong>
-                <div style="font-family:var(--font-mono);font-size:13px;">
-                  Unlocked Tiers: <strong>1 – ${maxUnlockedTier} / 12</strong><br/>
-                  High Score: <strong>${save.helixBestScore}</strong>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>SECURITY NODE LADDER</strong>
+                  <span style="font-family:var(--font-mono);font-size:12px;color:#ffd166">BEST ${save.helixBestScore}</span>
                 </div>
-                <div style="font-size:12px;color:var(--text-dim);line-height:1.45;">
-                  • <strong>Tier 1+</strong>: +Scrap & speeds up ALL Foundry jobs by 45–200s!<br/>
-                  • <strong>Tier 2</strong>: Live ICE Firewalls + Pippin's Welder Goggles<br/>
-                  • <strong>Tier 3</strong>: Unlocks Orin's Unique <strong>Ghost-Overclock Chip</strong>!<br/>
-                  • <strong>Tier 5</strong>: 7×7 Grid + Pippin's Cozy Thermal Scarf
+                <div class="tier-ladder">
+                  ${Array.from({ length: 12 }, (_, i) => {
+                    const t = i + 1;
+                    const cleared = t <= save.helixBestTier;
+                    const unlocked = t <= maxUnlockedTier;
+                    const isCur = t === this.helixTierToPlay;
+                    return `<button class="tier-node ${cleared ? 'cleared' : ''} ${isCur ? 'active' : ''} ${!unlocked ? 'locked' : ''}" data-hx-tier="${t}" ${unlocked ? '' : 'disabled'}>
+                      T${t}${tierRewards[t] ? ` ${tierRewards[t]}` : cleared ? ' ✓' : ''}
+                    </button>`;
+                  }).join('')}
+                </div>
+                <div style="font-size:11px;color:var(--text-dim);line-height:1.45;margin-top:6px;">
+                  • <strong>Every Tier</strong>: +Scrap & speeds up ALL Foundry jobs!<br/>
+                  • <strong>T2 🥽</strong>: ICE Firewalls + Pippin's Welder Goggles<br/>
+                  • <strong>T3 ⚡</strong>: Orin's Unique <strong>Ghost-Overclock Chip</strong><br/>
+                  • <strong>T5 🧣</strong>: 7×7 Grid + Pippin's Cozy Thermal Scarf
                 </div>
               </div>
               ${
@@ -1158,8 +1317,8 @@ export class ScreenController {
               <div class="card">
                 <strong style="font-size:12px;">CONTROLS (MOUSE, TOUCH, KEYBOARD, GAMEPAD)</strong>
                 <div style="font-size:12px;color:var(--text-dim);">
-                  • Click / Tap any conduit tile to rotate 90°<br/>
-                  • Keyboard / Gamepad: Arrows/WASD/D-Pad to move cursor, Space/Enter/A to rotate, E/B for EMP Freeze, F to Launch Early
+                  • Left-Click / Tap: Rotate CW · Right-Click: Rotate CCW<br/>
+                  • Keys / Pad: Arrows/WASD move, Space/A rotate, E/B EMP Freeze, F Launch Early
                 </div>
               </div>
             </div>
@@ -1216,19 +1375,17 @@ export class ScreenController {
       else this.helixGame?.launchOrBoost();
     };
     document.getElementById('btn-hx-emp')!.onclick = () => this.helixGame?.triggerEmpFreeze();
-    document.getElementById('btn-hx-prev')!.onclick = () => {
-      this.helixTierToPlay = Math.max(1, this.helixTierToPlay - 1);
-      document.getElementById('btn-hx-start')!.textContent = `▶ START TIER ${this.helixTierToPlay}`;
-      this.helixGame?.preparePreview(this.helixTierToPlay, save.crewRapport.orin);
-    };
-    document.getElementById('btn-hx-next')!.onclick = () => {
-      // Strictly locked to beat previous tiers first!
-      this.helixTierToPlay = Math.min(maxUnlockedTier, this.helixTierToPlay + 1);
-      document.getElementById('btn-hx-start')!.textContent = `▶ START TIER ${this.helixTierToPlay}`;
-      this.helixGame?.preparePreview(this.helixTierToPlay, save.crewRapport.orin);
-    };
 
-    // Show clean board preview first (no surprise countdown until player clicks Start or a conduit!)
+    this.root.querySelectorAll<HTMLButtonElement>('[data-hx-tier]').forEach((btn) => {
+      btn.onclick = () => {
+        const t = Number(btn.dataset.hxTier);
+        if (t > maxUnlockedTier) return;
+        this.helixTierToPlay = t;
+        this.audio.playUiClick(640);
+        this.render('minigame', save, this.getSettings());
+      };
+    });
+
     this.helixGame.preparePreview(this.helixTierToPlay, save.crewRapport.orin);
   }
 
@@ -1241,7 +1398,7 @@ export class ScreenController {
         <div class="modal-header">
           <div>
             <h2>LAUNCH BAY // STORY, CO-OP & PVP ARENA</h2>
-            <div style="font-size:12px;color:var(--text-dim);">Fly Solo with Pippin, Couch Co-op (Resonance Tether!), Host-Authoritative WebRTC Co-op, or Build-vs-Build PvP Duels.</div>
+            <div style="font-size:12px;color:var(--text-dim);">Fly Solo with Pippin, Couch Co-op (Resonance Tether!), Authoritative WebRTC Co-op, or Build-vs-Build PvP Duels.</div>
           </div>
           <button class="cyan small" id="btn-mp-back" data-testid="btn-back-hangar">← HANGAR</button>
         </div>
@@ -1250,9 +1407,9 @@ export class ScreenController {
           <div class="card-grid" style="margin-bottom:20px;">
             <div class="card ${this.input.couchCoopEnabled ? 'highlight' : ''}">
               <span class="badge amber">LOCAL COUCH CO-OP</span>
-              <strong>2-Player Shared-Screen Co-op</strong>
+              <strong>2-Player Shared-Screen</strong>
               <div style="font-size:12px;color:var(--text-dim);">
-                P1: WASD+Mouse or Pad 1 · P2: Pad 2 (or Pad 1 if P1 uses Mouse, or IJKL/U/O/N/M).<br/>
+                P1: WASD+Mouse or Pad 1 · P2: Pad 2 (or IJKL+U/O/N/M with auto-aim cone).<br/>
                 Connected Gamepads: <strong>${pads.length}</strong><br/>
                 Includes Resonance Tether beam, Cross-Combos & Escape Pod Revives!
               </div>
@@ -1262,14 +1419,17 @@ export class ScreenController {
             </div>
 
             <div class="card ${this.net.isConnected ? 'done' : ''}">
-              <span class="badge">ONLINE WEBRTC (TRYSTERO)</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="badge">ONLINE WEBRTC</span>
+                ${this.net.rttMs !== null ? `<span class="badge mint">RTT ${this.net.rttMs}ms</span>` : ''}
+              </div>
               <strong>Online Co-op & PvP Room</strong>
               <div style="font-size:12px;color:var(--text-dim);">
                 Status: <strong>${this.net.statusText}</strong><br/>
-                Peers (${peers.length}): ${peers.length === 0 ? 'None yet' : peers.map((p) => `${p.callsign} [T${p.chassisTier}]`).join(', ')}
+                Peers (${peers.length}): ${peers.length === 0 ? 'None yet' : peers.map((p) => `${p.callsign} [T${p.chassisTier}${p.rttMs ? ` · ${p.rttMs}ms` : ''}]`).join(', ')}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                <input type="text" id="mp-callsign" value="${save.netCallsign}" placeholder="Callsign" style="width:110px;" aria-label="Callsign" />
+                <input type="text" id="mp-callsign" value="${escapeHtml(save.netCallsign)}" placeholder="Callsign" style="width:110px;" aria-label="Callsign" />
                 <input type="text" id="mp-room-code" value="${this.net.roomCode || this.net.generateRoomCode()}" style="width:94px;" aria-label="Room Code" />
                 <button class="small" id="btn-mp-copy" title="Copy room code">COPY</button>
               </div>
@@ -1291,18 +1451,24 @@ export class ScreenController {
               <span class="badge mint">PVP ARENA // TEST YOUR BUILD</span>
               <strong>Caldera Proving Ring (${save.pvpWins} Wins)</strong>
               <div style="font-size:12px;color:var(--text-dim);">
-                Test your engineered ship build against an Apex AI Duelist, a local rival (choose P2 build preset!), or an online opponent!
+                Duel an AI rival matched to your chassis, challenge P2 locally, or clash online!
               </div>
-              <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);">
-                P2 Build:
-                <select id="p2-preset-sel" style="padding:4px 8px;font-size:12px;">
+              <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);flex-wrap:wrap;">
+                Bot:
+                <select id="pvp-diff-sel" style="padding:4px 7px;font-size:11px;">
+                  ${(['fair', 'veteran', 'apex'] as const)
+                    .map((d) => `<option value="${d}" ${save.pvpBotDifficulty === d ? 'selected' : ''}>${d.toUpperCase()}</option>`)
+                    .join('')}
+                </select>
+                P2 Kit:
+                <select id="p2-preset-sel" style="padding:4px 7px;font-size:11px;">
                   ${(['balanced', 'brawler', 'combo', 'sniper'] as const)
                     .map((pr) => `<option value="${pr}" ${save.p2BuildPreset === pr ? 'selected' : ''}>${pr.toUpperCase()}</option>`)
                     .join('')}
                 </select>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
-                <button class="small primary" id="btn-pvp-bot" data-testid="btn-pvp-bot">DUEL APEX BOT</button>
+                <button class="small primary" id="btn-pvp-bot" data-testid="btn-pvp-bot">DUEL AI BOT</button>
                 <button class="small cyan" id="btn-pvp-local" data-testid="btn-pvp-local">1v1 COUCH PVP</button>
                 ${this.net.isConnected && peers.length > 0 ? `<button class="small primary" id="btn-pvp-online">ONLINE PVP</button>` : ''}
               </div>
@@ -1366,6 +1532,10 @@ export class ScreenController {
       this.actions.onToast(`Copied Room Code: ${code}`);
     };
 
+    (document.getElementById('pvp-diff-sel') as HTMLSelectElement).onchange = (e) => {
+      save.pvpBotDifficulty = (e.target as HTMLSelectElement).value as SaveData['pvpBotDifficulty'];
+      this.actions.onSaveChanged();
+    };
     (document.getElementById('p2-preset-sel') as HTMLSelectElement).onchange = (e) => {
       save.p2BuildPreset = (e.target as HTMLSelectElement).value as SaveData['p2BuildPreset'];
       this.actions.onSaveChanged();
@@ -1506,7 +1676,7 @@ export class ScreenController {
             <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-dim);">Save Size: ${saveKb} kB / 500 kB</span>
             <div style="display:flex;gap:8px;">
               ${inCombat ? `<button class="danger" id="btn-abort" data-testid="btn-abort">RETURN TO HANGAR</button>` : ''}
-              <button class="danger" id="btn-pause-exit" data-testid="btn-exit">EXIT TO /</button>
+              <button class="danger" id="btn-pause-exit" data-testid="btn-exit">EXIT TO PORTAL</button>
             </div>
           </div>
         </div>
@@ -1576,9 +1746,14 @@ export class ScreenController {
     const s = this.lastSummary;
     const isWin = s?.victory ?? false;
     const justFinishedStory = s?.missionId === 'm5_cinderwake' && isWin;
+    const rank = s?.rank ?? (isWin ? 'A' : 'C');
+    const rankColors: Record<string, string> = { S: '#ffd166', A: '#34f5a4', B: '#3be8ff', C: '#ff7b54' };
+    const nextMission = STORY_MISSIONS.find((m) => !save.completedMissions.includes(m.id));
+    const mins = Math.floor((s?.durationSec ?? 0) / 60);
+    const secs = String((s?.durationSec ?? 0) % 60).padStart(2, '0');
 
     this.root.innerHTML = `
-      <div class="title-overlay" style="max-width:660px;" data-testid="${isWin ? 'screen-victory' : 'screen-gameover'}">
+      <div class="title-overlay" style="max-width:700px;" data-testid="${isWin ? 'screen-victory' : 'screen-gameover'}">
         <div class="title-kicker">${
           justFinishedStory
             ? '★ CHAPTER ONE MAIN STORY COMPLETED ★'
@@ -1588,17 +1763,27 @@ export class ScreenController {
                 ? 'CONTRACT COMPLETE'
                 : 'HULL BREACHED — EMERGENCY TOW'
         }</div>
-        <h2 style="font-size:36px;margin:0 0 10px;color:${isWin ? '#34f5a4' : '#ff4d6d'}">
-          ${
-            justFinishedStory
-              ? 'THE SKY IS OPEN'
-              : s?.isPvp
-                ? `${s.pvpWinnerLabel ?? 'CINDER-1'} WINS!`
-                : isWin
-                  ? 'VICTORY'
-                  : 'SORTIE FAILED'
-          }
-        </h2>
+
+        <div style="display:flex;align-items:center;justify-content:center;gap:20px;margin:8px 0 12px;">
+          ${isWin ? `<div class="rank-medal" style="color:${rankColors[rank]};border-color:${rankColors[rank]}">${rank}</div>` : ''}
+          <div style="text-align:${isWin ? 'left' : 'center'};">
+            <h2 style="font-size:36px;margin:0;color:${isWin ? '#34f5a4' : '#ff4d6d'}">
+              ${
+                justFinishedStory
+                  ? 'THE SKY IS OPEN'
+                  : s?.isPvp
+                    ? `${s.pvpWinnerLabel ?? 'CINDER-1'} WINS!`
+                    : isWin
+                      ? 'VICTORY'
+                      : 'SORTIE FAILED'
+              }
+            </h2>
+            <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-dim);margin-top:4px;">
+              SORTIE TIME ${mins}:${secs} · WAVE ${s?.waveReached ?? 1} · GRAZES ${s?.grazes ?? 0}
+            </div>
+          </div>
+        </div>
+
         ${
           justFinishedStory
             ? `<p style="color:#ffd166;font-weight:700;margin:0 0 14px;" data-testid="story-complete-banner">
@@ -1607,7 +1792,18 @@ export class ScreenController {
             : ''
         }
 
-        <div class="stat-grid" style="margin:18px 0;text-align:left;">
+        ${
+          this.lastUnlocks.length > 0
+            ? `<div style="margin:12px 0;padding:10px 14px;border-radius:12px;background:rgba(52,245,164,0.12);border:1px solid rgba(52,245,164,0.45);">
+                <div style="font-family:var(--font-mono);font-size:10px;color:#34f5a4;letter-spacing:0.14em;margin-bottom:6px;">NEW SALVAGE & UNLOCKS</div>
+                <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;">
+                  ${this.lastUnlocks.map((u) => `<span class="badge mint">★ ${u}</span>`).join('')}
+                </div>
+              </div>`
+            : ''
+        }
+
+        <div class="stat-grid" style="margin:16px 0;text-align:left;">
           <div class="stat-box"><span>HOSTILES DESTROYED</span><strong>${s?.kills ?? 0}</strong></div>
           <div class="stat-box"><span>PARRIES / COMBOS</span><strong>${s?.parries ?? 0} / ${s?.combos ?? 0}</strong></div>
           <div class="stat-box"><span>SCRAP SALVAGED</span><strong style="color:#ffd166">+${s?.scrapEarned ?? 0}</strong></div>
@@ -1615,13 +1811,20 @@ export class ScreenController {
         </div>
 
         <div class="title-actions" style="margin-bottom:0;">
-          <button class="primary" id="btn-post-hangar" data-testid="btn-return-hangar">RETURN TO BRIMSTONE LADY</button>
+          ${
+            isWin && !s?.isPvp && !s?.isAbyssal && nextMission
+              ? `<button class="primary" id="btn-post-next" data-testid="btn-next-mission">▶ NEXT: ${nextMission.title.toUpperCase()}</button>`
+              : ''
+          }
+          <button class="${isWin && nextMission ? 'cyan' : 'primary'}" id="btn-post-hangar" data-testid="btn-return-hangar">RETURN TO BRIMSTONE LADY</button>
           ${!isWin && s ? `<button class="cyan" id="btn-post-retry" data-testid="btn-retry-mission">↻ RETRY MISSION</button>` : ''}
         </div>
       </div>
     `;
 
     document.getElementById('btn-post-hangar')!.onclick = () => this.actions.onNavigate('hangar');
+    const nextBtn = document.getElementById('btn-post-next');
+    if (nextBtn && nextMission) nextBtn.onclick = () => this.actions.onPlayStory(nextMission.id);
     const retry = document.getElementById('btn-post-retry');
     if (retry && s) retry.onclick = () => this.actions.onPlayStory(s.missionId);
   }

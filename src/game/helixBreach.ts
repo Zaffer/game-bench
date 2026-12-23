@@ -8,13 +8,25 @@ interface CircuitTile {
   y: number;
   shape: PipeShape;
   rot: number;
-  visualAngle: number; // Smooth eased rotation radians!
+  visualAngle: number;
   locked: boolean;
   hasShard: boolean;
   shardCollected: boolean;
-  hasIceNode: boolean; // Tier 2+ Concord ICE Firewall emitter!
+  hasIceNode: boolean;
   icePhaseOffset: number;
+  iceGraceUntil: number;
+  wasWarn: boolean;
   visited: boolean;
+}
+
+interface SparkParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
 }
 
 const BASE_PORTS: Record<PipeShape, Dir[]> = {
@@ -69,6 +81,8 @@ export class HelixBreachGame {
   private pulseSpeed = 0.72;
   private boostActive = false;
 
+  public integrity = 2;
+  public maxIntegrity = 2;
   public empFreezeTimer = 0;
   public empCharges = 2;
   public score = 0;
@@ -76,10 +90,12 @@ export class HelixBreachGame {
   public totalShards = 0;
   private traceTimer = 40;
   private elapsed = 0;
+  private shakeTimer = 0;
   private trail: Array<{ x: number; y: number }> = [];
+  private sparks: SparkParticle[] = [];
   private rafId: number | null = null;
   private lastTs = 0;
-  private statusMsg = 'PRESS START TO INITIATE BREACH';
+  private statusMsg = 'CLICK START OR ANY CONDUIT TO BEGIN';
   private orinRapportBonus = 1;
 
   constructor(canvas: HTMLCanvasElement, audio: AudioEngine, onFinish: (res: HelixResult) => void) {
@@ -91,6 +107,7 @@ export class HelixBreachGame {
   }
 
   private bindInput(): void {
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.active && !this.previewOnly) return;
       const rect = this.canvas.getBoundingClientRect();
@@ -103,7 +120,7 @@ export class HelixBreachGame {
         this.cursorX = gx;
         this.cursorY = gy;
         if (this.previewOnly) this.start(this.tier, this.orinRapportBonus);
-        this.rotateTile(gx, gy);
+        this.rotateTile(gx, gy, e.button === 2 ? -1 : 1);
       }
     });
   }
@@ -116,7 +133,7 @@ export class HelixBreachGame {
     else if (action === 'right') this.cursorX = (this.cursorX + 1) % this.gridSize;
     else if (action === 'rotate') {
       if (this.previewOnly) this.start(this.tier, this.orinRapportBonus);
-      this.rotateTile(this.cursorX, this.cursorY);
+      this.rotateTile(this.cursorX, this.cursorY, 1);
     } else if (action === 'emp') this.triggerEmpFreeze();
     else if (action === 'launch') {
       if (this.previewOnly) this.start(this.tier, this.orinRapportBonus);
@@ -135,10 +152,14 @@ export class HelixBreachGame {
     this.prepTimer = Math.max(5.5, 9.5 - this.tier * 0.35);
     this.traceTimer = Math.max(28, 44 - this.tier * 1.1);
     this.empCharges = 2 + (orinRapport >= 3 ? 1 : 0) + (this.tier >= 4 ? 1 : 0);
+    this.integrity = 2;
+    this.maxIntegrity = 2;
     this.score = 0;
     this.shardsCollected = 0;
     this.trail = [];
-    this.statusMsg = 'CLICK START (OR ANY CONDUIT) TO BEGIN BREACH';
+    this.sparks = [];
+    this.shakeTimer = 0;
+    this.statusMsg = 'CLICK START OR ANY CONDUIT (RMB = CCW)';
     this.generateSolvableBoard();
     this.lastTs = performance.now();
     this.loop(this.lastTs);
@@ -150,10 +171,10 @@ export class HelixBreachGame {
     }
     this.previewOnly = false;
     this.active = true;
-    this.pulseSpeed = 0.6 + Math.min(0.62, this.tier * 0.052);
+    this.pulseSpeed = 0.58 + Math.min(0.58, this.tier * 0.05);
     this.boostActive = false;
     this.empFreezeTimer = 0;
-    this.statusMsg = 'ROTATE CONDUITS · WATCH RED ICE PULSES · [F] LAUNCH EARLY';
+    this.statusMsg = 'ROUTE IN → OUT · [E] EMP ICE · [F] LAUNCH';
   }
 
   public stop(): void {
@@ -171,7 +192,7 @@ export class HelixBreachGame {
       this.pulseLaunched = true;
       this.score += Math.round(this.prepTimer * 40);
       this.audio.playUiClick(880);
-      this.statusMsg = 'SIGNAL LIVE — KEEP ROUTING AHEAD OF THE PULSE!';
+      this.statusMsg = 'SIGNAL LIVE — KEEP ROUTING AHEAD!';
     } else {
       this.boostActive = !this.boostActive;
       this.audio.playUiClick(this.boostActive ? 1020 : 540);
@@ -179,35 +200,58 @@ export class HelixBreachGame {
   }
 
   public triggerEmpFreeze(): void {
-    if (!this.active || this.empCharges <= 0) return;
+    if (!this.active || this.empCharges <= 0) {
+      this.audio.playUiError();
+      return;
+    }
     this.empCharges--;
     this.empFreezeTimer = 4.5;
     this.audio.playParry();
-    this.statusMsg = 'EMP FREEZE (4.5s) — ICE FIREWALLS & PULSE FROZEN!';
+    this.statusMsg = 'EMP FREEZE (4.5s) — ICE & PULSE PAUSED!';
   }
 
-  public rotateTile(gx: number, gy: number): void {
+  private spawnSparks(gx: number, gy: number, color: string, count = 10): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const { ox, oy, cell } = this.getLayout(rect.width, rect.height);
+    const cx = ox + (gx + 0.5) * cell;
+    const cy = oy + (gy + 0.5) * cell;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 35 + Math.random() * 85;
+      this.sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.35 + Math.random() * 0.2,
+        maxLife: 0.55,
+        color,
+      });
+    }
+  }
+
+  public rotateTile(gx: number, gy: number, delta: 1 | -1 = 1): void {
     const t = this.tiles[gy]?.[gx];
     if (!t || t.locked) return;
     if (this.pulseLaunched && gx === this.pulseTileX && gy === this.pulseTileY) {
-      this.audio.playUiClick(240);
+      this.audio.playUiError();
       return;
     }
-    t.rot = (t.rot + 1) % 4;
+    t.rot = (t.rot + delta + 4) % 4;
     this.audio.playUiClick(620 + t.rot * 60);
+    this.spawnSparks(gx, gy, '#3be8ff', 6);
   }
 
   private isIceActive(tile: CircuitTile): boolean {
-    if (!tile.hasIceNode || this.empFreezeTimer > 0) return false;
-    // Rhythmic 4.2s cycle: 2.2s safe -> 0.8s warning -> 1.2s ACTIVE RED ICE!
-    const cycle = (this.elapsed + tile.icePhaseOffset) % 4.2;
-    return cycle >= 3.0;
+    if (!tile.hasIceNode || this.empFreezeTimer > 0 || this.elapsed < tile.iceGraceUntil) return false;
+    const cycle = (this.elapsed + tile.icePhaseOffset) % 4.4;
+    return cycle >= 3.2;
   }
 
   private isIceWarning(tile: CircuitTile): boolean {
-    if (!tile.hasIceNode || this.empFreezeTimer > 0) return false;
-    const cycle = (this.elapsed + tile.icePhaseOffset) % 4.2;
-    return cycle >= 2.2 && cycle < 3.0;
+    if (!tile.hasIceNode || this.empFreezeTimer > 0 || this.elapsed < tile.iceGraceUntil) return false;
+    const cycle = (this.elapsed + tile.icePhaseOffset) % 4.4;
+    return cycle >= 2.3 && cycle < 3.2;
   }
 
   private generateSolvableBoard(): void {
@@ -227,14 +271,15 @@ export class HelixBreachGame {
           hasShard: false,
           shardCollected: false,
           hasIceNode: false,
-          icePhaseOffset: Math.random() * 4.2,
+          icePhaseOffset: Math.random() * 4.4,
+          iceGraceUntil: 0,
+          wasWarn: false,
           visited: false,
         });
       }
       this.tiles.push(row);
     }
 
-    // Guaranteed contiguous monotonic-right + vertical-jog path (zero self-overlap, zero teleport jumps!)
     const startY = Math.floor(Math.random() * (n - 2)) + 1;
     const endY = Math.floor(Math.random() * (n - 2)) + 1;
     const path: Array<{ x: number; y: number }> = [{ x: 0, y: startY }, { x: 1, y: startY }];
@@ -242,7 +287,6 @@ export class HelixBreachGame {
     let cy = startY;
 
     while (cx < n - 2) {
-      // Decide whether to jog vertically up/down 1-2 cells before stepping right!
       const targetRow = cx === n - 3 ? endY : Math.floor(Math.random() * n);
       while (cy !== targetRow) {
         cy += cy < targetRow ? 1 : -1;
@@ -279,7 +323,6 @@ export class HelixBreachGame {
       tile.visualAngle = (tile.rot * Math.PI) / 2;
     }
 
-    // Place Golden Data Shards along path
     this.totalShards = Math.min(4, 2 + Math.floor(this.tier / 2));
     let placed = 0;
     for (let i = 2; i < path.length - 1 && placed < this.totalShards; i += 2) {
@@ -288,7 +331,6 @@ export class HelixBreachGame {
     }
     this.totalShards = placed;
 
-    // Place live pulsing Concord ICE Firewall nodes on Tier 2+!
     if (this.tier >= 2) {
       const iceCount = Math.min(5, 1 + Math.floor(this.tier * 0.7));
       let added = 0;
@@ -296,7 +338,7 @@ export class HelixBreachGame {
         const node = this.tiles[path[i].y][path[i].x];
         if (!node.locked) {
           node.hasIceNode = true;
-          node.icePhaseOffset = added * 1.4;
+          node.icePhaseOffset = added * 1.45;
           added++;
         }
       }
@@ -326,6 +368,67 @@ export class HelixBreachGame {
     return 0;
   }
 
+  // BFS lookahead from a candidate exit direction so tee/cross junctions ALWAYS prefer a live route to OUT (or shard)!
+  private chooseSmartExit(nx: number, ny: number, neededEntry: Dir, exits: Dir[]): Dir {
+    const valid = exits.filter((dir) => {
+      const tx = nx + DX[dir];
+      const ty = ny + DY[dir];
+      const neighbor = this.tiles[ty]?.[tx];
+      return neighbor && getPorts(neighbor).includes(OPP[dir]);
+    });
+    if (valid.length === 0) return exits[0] ?? OPP[neededEntry];
+    if (valid.length === 1) return valid[0];
+
+    let bestDir = valid[0];
+    let bestScore = -Infinity;
+
+    for (const dir of valid) {
+      const sx = nx + DX[dir];
+      const sy = ny + DY[dir];
+      const seen = new Set<string>([`${nx},${ny}`, `${sx},${sy}`]);
+      const queue: Array<[number, number, number]> = [[sx, sy, 1]];
+      let reachesExit = false;
+      let exitSteps = 99;
+      let reachesShard = false;
+      let reachableCount = 0;
+
+      while (queue.length > 0) {
+        const [qx, qy, dist] = queue.shift()!;
+        const qt = this.tiles[qy]?.[qx];
+        if (!qt) continue;
+        reachableCount++;
+        if (qt.shape === 'exit') {
+          reachesExit = true;
+          exitSteps = Math.min(exitSteps, dist);
+        }
+        if (qt.hasShard && !qt.shardCollected) reachesShard = true;
+        for (const pDir of getPorts(qt)) {
+          const cx = qx + DX[pDir];
+          const cy = qy + DY[pDir];
+          const key = `${cx},${cy}`;
+          if (seen.has(key)) continue;
+          const ct = this.tiles[cy]?.[cx];
+          if (ct && getPorts(ct).includes(OPP[pDir])) {
+            seen.add(key);
+            queue.push([cx, cy, dist + 1]);
+          }
+        }
+      }
+
+      const branchScore =
+        (reachesExit ? 1000 - exitSteps * 5 : 0) +
+        (reachesShard ? 140 : 0) +
+        reachableCount * 12 +
+        (dir === 1 ? 4 : 0);
+      if (branchScore > bestScore) {
+        bestScore = branchScore;
+        bestDir = dir;
+      }
+    }
+
+    return bestDir;
+  }
+
   private loop = (ts: number): void => {
     if (!this.active && !this.previewOnly) return;
     const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
@@ -337,8 +440,18 @@ export class HelixBreachGame {
 
   private update(dt: number): void {
     this.elapsed += dt;
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
-    // Smooth 90° tile rotation easing!
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.life -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 0.92;
+      s.vy *= 0.92;
+      if (s.life <= 0) this.sparks.splice(i, 1);
+    }
+
     for (let y = 0; y < this.gridSize; y++) {
       for (let x = 0; x < this.gridSize; x++) {
         const t = this.tiles[y][x];
@@ -347,6 +460,14 @@ export class HelixBreachGame {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         t.visualAngle += diff * Math.min(1, dt * 18);
+
+        if (this.active && t.hasIceNode) {
+          const warnNow = this.isIceWarning(t);
+          if (warnNow && !t.wasWarn && Math.hypot(x - this.pulseTileX, y - this.pulseTileY) <= 2.5) {
+            this.audio.playIceTick(true);
+          }
+          t.wasWarn = warnNow;
+        }
       }
     }
 
@@ -368,7 +489,7 @@ export class HelixBreachGame {
       if (this.prepTimer <= 0) {
         this.pulseLaunched = true;
         this.audio.playUiClick(820);
-        this.statusMsg = 'SIGNAL LIVE — ROUTE INTO THE EXIT CORE!';
+        this.statusMsg = 'SIGNAL LIVE — ROUTE INTO OUT CORE!';
       }
       return;
     }
@@ -377,10 +498,19 @@ export class HelixBreachGame {
     this.pulseProgress += spd * dt;
 
     const curTile = this.tiles[this.pulseTileY][this.pulseTileX];
-    // Check live ICE Firewall hazard!
+    // 2-pip Signal Integrity absorbs first ICE burn with dramatic stun & grace!
     if (this.isIceActive(curTile)) {
-      this.finish(false, 'FRIED BY CONCORD ICE FIREWALL (USE EMP [E]!)');
-      return;
+      this.integrity--;
+      this.shakeTimer = 0.38;
+      this.spawnSparks(this.pulseTileX, this.pulseTileY, '#ff2c55', 18);
+      if (this.integrity <= 0) {
+        this.finish(false, 'SIGNAL INTEGRITY LOST TO CONCORD ICE');
+        return;
+      } else {
+        curTile.iceGraceUntil = this.elapsed + 1.6;
+        this.audio.playShieldBreak();
+        this.statusMsg = `ICE HIT! INTEGRITY ${this.integrity}/${this.maxIntegrity} — USE EMP [E]!`;
+      }
     }
 
     if (curTile.hasShard && !curTile.shardCollected && this.pulseProgress >= 0.45) {
@@ -388,7 +518,8 @@ export class HelixBreachGame {
       this.shardsCollected++;
       this.score += 220 * this.tier;
       this.audio.playPickup();
-      this.statusMsg = `DATA SHARD CAPTURED (${this.shardsCollected}/${this.totalShards})!`;
+      this.spawnSparks(this.pulseTileX, this.pulseTileY, '#ffd166', 16);
+      this.statusMsg = `SHARD CAPTURED (${this.shardsCollected}/${this.totalShards})!`;
     }
 
     if (this.pulseProgress >= 1.0) {
@@ -423,17 +554,8 @@ export class HelixBreachGame {
       if (nextTile.shape === 'exit') {
         this.pulseExitDir = 1;
       } else {
-        // Smart neighbor-aware routing for Tee/Cross junctions!
         const exits = ports.filter((p) => p !== neededEntry);
-        const connectedExits = exits.filter((dir) => {
-          const tx = nx + DX[dir];
-          const ty = ny + DY[dir];
-          const neighbor = this.tiles[ty]?.[tx];
-          return neighbor && getPorts(neighbor).includes(OPP[dir]);
-        });
-        const pool = connectedExits.length > 0 ? connectedExits : exits;
-        const preferred = pool.includes(1) ? 1 : pool[0] ?? OPP[neededEntry];
-        this.pulseExitDir = preferred;
+        this.pulseExitDir = this.chooseSmartExit(nx, ny, neededEntry, exits);
       }
       this.audio.playUiClick(740 + this.shardsCollected * 70);
     }
@@ -444,8 +566,8 @@ export class HelixBreachGame {
     this.previewOnly = false;
     this.stop();
     if (success) {
-      this.score += 400 * this.tier + Math.round(this.traceTimer * 25);
-      this.audio.playParry();
+      this.score += 400 * this.tier + Math.round(this.traceTimer * 25) + this.integrity * 100;
+      this.audio.playClaimFanfare();
     } else {
       this.audio.playExplosion(0.6);
     }
@@ -473,6 +595,7 @@ export class HelixBreachGame {
       cursorY: this.cursorY,
       pulseTileX: this.pulseTileX,
       pulseTileY: this.pulseTileY,
+      integrity: this.integrity,
       empCharges: this.empCharges,
       traceTimer: Math.round(this.traceTimer * 10) / 10,
       score: this.score,
@@ -480,16 +603,17 @@ export class HelixBreachGame {
   }
 
   private getLayout(w: number, h: number): { pad: number; cell: number; ox: number; oy: number } {
-    const size = Math.min(w, h - 54);
-    const pad = 16;
+    const headerH = w < 480 ? 52 : 44;
+    const size = Math.min(w, h - headerH - 8);
+    const pad = 12;
     const cell = (size - pad * 2) / this.gridSize;
-    return { pad, cell, ox: (w - size) * 0.5 + pad, oy: 44 + pad };
+    return { pad, cell, ox: (w - size) * 0.5 + pad, oy: headerH + pad };
   }
 
-  private computeLiveConnected(): Set<string> {
+  private computeConnectedFrom(startX: number, startY: number): Set<string> {
     const out = new Set<string>();
-    const queue: Array<[number, number]> = [[this.pulseTileX, this.pulseTileY]];
-    out.add(`${this.pulseTileX},${this.pulseTileY}`);
+    const queue: Array<[number, number]> = [[startX, startY]];
+    out.add(`${startX},${startY}`);
     while (queue.length > 0) {
       const [x, y] = queue.shift()!;
       const t = this.tiles[y]?.[x];
@@ -513,7 +637,7 @@ export class HelixBreachGame {
   private draw(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(300, Math.floor(rect.width));
+    const w = Math.max(280, Math.floor(rect.width));
     const h = Math.max(340, Math.floor(rect.height));
     if (this.canvas.width !== Math.floor(w * dpr) || this.canvas.height !== Math.floor(h * dpr)) {
       this.canvas.width = Math.floor(w * dpr);
@@ -524,37 +648,79 @@ export class HelixBreachGame {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Subtle PCB dark grid backdrop
-    ctx.fillStyle = '#070c18';
+    // Subtle PCB trace background
+    ctx.fillStyle = '#060b16';
     ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(42, 74, 120, 0.14)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < w; gx += 28) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 44);
+      ctx.lineTo(gx, h);
+      ctx.stroke();
+    }
+    for (let gy = 44; gy < h; gy += 28) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(w, gy);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = '#111a2e';
-    ctx.fillRect(0, 0, w, 42);
+    // Compact responsive header bar (never clips on mobile!)
+    const compact = w < 480;
+    const headerH = compact ? 50 : 42;
+    ctx.fillStyle = '#0f192d';
+    ctx.fillRect(0, 0, w, headerH);
+    ctx.strokeStyle = 'rgba(59, 232, 255, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(0, headerH);
+    ctx.lineTo(w, headerH);
+    ctx.stroke();
+
+    const pips = '◆'.repeat(this.integrity) + '◇'.repeat(Math.max(0, this.maxIntegrity - this.integrity));
     ctx.fillStyle = this.empFreezeTimer > 0 ? '#52ffd8' : '#a8eeff';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = compact ? 'bold 10px monospace' : 'bold 12px monospace';
     ctx.fillText(
-      `TIER ${this.tier}  |  SCORE ${this.score}  |  SHARDS ${this.shardsCollected}/${this.totalShards}  |  EMP [E]: ${this.empCharges}`,
-      14,
-      17
+      compact
+        ? `T${this.tier} · SCR ${this.score} · SHRD ${this.shardsCollected}/${this.totalShards} · HP ${pips} · EMP ${this.empCharges}`
+        : `TIER ${this.tier}  |  SCORE ${this.score}  |  SHARDS ${this.shardsCollected}/${this.totalShards}  |  INTEGRITY ${pips}  |  EMP [E]: ${this.empCharges}`,
+      12,
+      compact ? 17 : 17
     );
     ctx.fillStyle = this.traceTimer < 8 ? '#ff4d6d' : '#ffd166';
-    ctx.fillText(
-      this.previewOnly
-        ? `READY · ${this.statusMsg}`
-        : this.pulseLaunched
-          ? `TRACE: ${this.traceTimer.toFixed(1)}s  ·  ${this.statusMsg}`
-          : `LAUNCH IN ${this.prepTimer.toFixed(1)}s  ·  ${this.statusMsg}`,
-      14,
-      35
-    );
+    const subLine = this.previewOnly
+      ? `READY · ${this.statusMsg}`
+      : this.pulseLaunched
+        ? `TRACE ${this.traceTimer.toFixed(1)}s · ${this.statusMsg}`
+        : `LAUNCH ${this.prepTimer.toFixed(1)}s · ${this.statusMsg}`;
+    ctx.fillText(subLine.slice(0, compact ? 48 : 84), 12, compact ? 37 : 34);
+
+    if (this.shakeTimer > 0) {
+      const m = this.shakeTimer * 14;
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
 
     const { cell, ox, oy } = this.getLayout(w, h);
-    const liveConnected = this.computeLiveConnected();
+    const liveConnected = this.computeConnectedFrom(this.pulseTileX, this.pulseTileY);
+
+    // Reverse connectivity from OUT node (illuminates tiles wired to exit in emerald!)
+    let exitX = this.gridSize - 1;
+    let exitY = 0;
+    for (let y = 0; y < this.gridSize; y++) {
+      if (this.tiles[y][this.gridSize - 1]?.shape === 'exit') {
+        exitY = y;
+        break;
+      }
+    }
+    const exitConnected = this.computeConnectedFrom(exitX, exitY);
+    const fullCircuitSolved = liveConnected.has(`${exitX},${exitY}`);
 
     for (let y = 0; y < this.gridSize; y++) {
       for (let x = 0; x < this.gridSize; x++) {
         const t = this.tiles[y][x];
-        const isLive = liveConnected.has(`${x},${y}`);
+        const key = `${x},${y}`;
+        const isLive = liveConnected.has(key);
+        const isExitWired = exitConnected.has(key);
         const iceHot = this.isIceActive(t);
         const iceWarn = this.isIceWarning(t);
         const tx = ox + x * cell;
@@ -563,49 +729,60 @@ export class HelixBreachGame {
         const cy = ty + cell * 0.5;
 
         ctx.fillStyle = iceHot
-          ? 'rgba(255, 44, 85, 0.32)'
+          ? 'rgba(255, 44, 85, 0.34)'
           : iceWarn
-            ? 'rgba(255, 140, 43, 0.22)'
-            : t.locked
-              ? '#13243b'
-              : t.visited
-                ? '#11293d'
-                : isLive
-                  ? '#11223a'
-                  : '#0c1424';
+            ? 'rgba(255, 140, 43, 0.24)'
+            : fullCircuitSolved && isLive
+              ? '#0e2d2e'
+              : t.locked
+                ? '#13243b'
+                : t.visited
+                  ? '#11293d'
+                  : isLive
+                    ? '#112440'
+                    : isExitWired
+                      ? '#0e2426'
+                      : '#0b1322';
         ctx.strokeStyle =
           x === this.cursorX && y === this.cursorY
             ? '#ffd166'
             : iceHot
               ? '#ff2c55'
-              : isLive
-                ? 'rgba(59,232,255,0.48)'
-                : '#1f3152';
+              : fullCircuitSolved && isLive
+                ? '#34f5a4'
+                : isLive
+                  ? 'rgba(59,232,255,0.55)'
+                  : isExitWired
+                    ? 'rgba(52,245,164,0.38)'
+                    : '#1f3152';
         ctx.lineWidth = x === this.cursorX && y === this.cursorY ? 2.5 : iceHot ? 2 : 1;
         ctx.beginPath();
         ctx.roundRect(tx + 3, ty + 3, cell - 6, cell - 6, 8);
         ctx.fill();
         ctx.stroke();
 
-        // Draw smooth-eased rotating conduits!
+        // Smooth-eased rotating conduit with subtle outer glow + inner bright core
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(t.visualAngle);
-        ctx.strokeStyle =
-          iceHot
-            ? '#ff4d6d'
+        const pipeCol = iceHot
+          ? '#ff4d6d'
+          : fullCircuitSolved && isLive
+            ? '#34f5a4'
             : t.shape === 'source'
               ? '#3be8ff'
               : t.shape === 'exit'
-                ? isLive
-                  ? '#52ffd8'
-                  : '#239e6d'
+                ? '#34f5a4'
                 : t.visited
                   ? '#52ffd8'
                   : isLive
                     ? '#3be8ff'
-                    : '#415b85';
-        ctx.lineWidth = Math.max(6, cell * 0.16);
+                    : isExitWired
+                      ? '#2ac98c'
+                      : '#3b537a';
+
+        ctx.strokeStyle = pipeCol;
+        ctx.lineWidth = Math.max(6, cell * 0.17);
         ctx.lineCap = 'round';
         for (const baseDir of BASE_PORTS[t.shape]) {
           ctx.beginPath();
@@ -613,15 +790,29 @@ export class HelixBreachGame {
           ctx.lineTo(DX[baseDir] * cell * 0.44, DY[baseDir] * cell * 0.44);
           ctx.stroke();
         }
+
+        // Animated marching light packet ticks along live powered conduits!
+        if (isLive && !iceHot) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.lineWidth = Math.max(2, cell * 0.05);
+          ctx.setLineDash([4, 8]);
+          ctx.lineDashOffset = -this.elapsed * 32;
+          for (const baseDir of BASE_PORTS[t.shape]) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(DX[baseDir] * cell * 0.44, DY[baseDir] * cell * 0.44);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
         ctx.restore();
 
-        // Center hub
+        // Center solder node
         ctx.fillStyle = iceHot ? '#ff2c55' : t.shape === 'source' ? '#3be8ff' : t.shape === 'exit' ? '#34f5a4' : isLive ? '#295782' : '#1f3152';
         ctx.beginPath();
-        ctx.arc(cx, cy, cell * (t.locked ? 0.18 : 0.12), 0, Math.PI * 2);
+        ctx.arc(cx, cy, cell * (t.locked ? 0.17 : 0.11), 0, Math.PI * 2);
         ctx.fill();
 
-        // Crisp corner badges (never obscured by the live orb!)
         if (t.shape === 'source' || t.shape === 'exit') {
           ctx.fillStyle = t.shape === 'source' ? '#3be8ff' : '#34f5a4';
           ctx.font = 'bold 10px monospace';
@@ -630,14 +821,14 @@ export class HelixBreachGame {
         }
 
         if (t.hasIceNode) {
-          ctx.fillStyle = iceHot ? '#ff9fb0' : iceWarn ? '#ffd166' : 'rgba(255,90,110,0.6)';
+          ctx.fillStyle = iceHot ? '#ff9fb0' : iceWarn ? '#ffd166' : 'rgba(255,90,110,0.62)';
           ctx.font = 'bold 9px monospace';
           ctx.textAlign = 'center';
           ctx.fillText(iceHot ? 'ICE!' : iceWarn ? 'WARN' : 'ICE', cx, ty + cell - 7);
         }
 
         if (t.hasShard && !t.shardCollected) {
-          const pulse = 1 + 0.15 * Math.sin(this.elapsed * 6);
+          const pulse = 1 + 0.16 * Math.sin(this.elapsed * 6);
           ctx.fillStyle = '#ffd166';
           ctx.beginPath();
           ctx.arc(cx, cy, cell * 0.14 * pulse, 0, Math.PI * 2);
@@ -685,6 +876,16 @@ export class HelixBreachGame {
     ctx.beginPath();
     ctx.arc(px, py, 16, 0, Math.PI * 2);
     ctx.fill();
+
+    // Spark burst particles
+    for (const s of this.sparks) {
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     ctx.restore();
   }

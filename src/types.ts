@@ -141,6 +141,8 @@ export interface SaveData {
   placedModules: PlacedModule[];
   netCallsign: string;
   p2BuildPreset: 'balanced' | 'brawler' | 'combo' | 'sniper';
+  pvpBotDifficulty: 'fair' | 'veteran' | 'apex';
+  storyFlags: Record<string, string | boolean>;
   foundryJobs: FoundryJob[];
   crewRapport: {
     sera: number;
