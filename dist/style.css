@@ -516,3 +516,4 @@ body[data-dev=pad] .cats:has(.cat)::before,body[data-dev=pad] .cats:has(.cat)::a
 .keel{display:flex;gap:calc(var(--u)*1.6);align-items:center;border-left-color:var(--or)!important}.keel img{height:calc(var(--u)*11);flex:none}.keel p{margin:.3em 0 0}
 @media (max-height:480px) and (min-aspect-ratio:4/5){#result .rec b{font-size:calc(var(--u)*2.8)}#result .rec{padding-block:calc(var(--u)*1)}#result .rec p{margin:.2em 0 0}#result .keel img{height:calc(var(--u)*9)}#result .nw{margin-top:.2em}}
 .dh{display:contents}
+.btn *{pointer-events:none}

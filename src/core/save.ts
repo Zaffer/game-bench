@@ -3,7 +3,7 @@ import { STARTER } from '../sim/ship';
 export const ID = 'tenderhook';
 export interface Job { id: string; kind: 'anneal' | 'fab' | 'refit' | 'decode' | 'line' | 'meal'; what: string; lv?: number; t0: number; dur: number; done?: boolean }
 export interface Save {
-  v: number; created: number; scrap: number; cores: number; inv: Record<string, number>; lv: Record<string, number>; frame: number; ships: Loadout[]; mission: number; ending: string; done: string[]; flags: Record<string, number>; seen: Record<string, number>; jobs: Job[]; recs: string[]; decoded: string[]; rel: Record<string, number>;
+  v: number; created: number; scrap: number; cores: number; inv: Record<string, number>; lv: Record<string, number>; frame: number; ships: Loadout[]; /** how you left each hull */ lay?: Record<string, Loadout['mods']>; mission: number; ending: string; done: string[]; flags: Record<string, number>; seen: Record<string, number>; jobs: Job[]; recs: string[]; decoded: string[]; rel: Record<string, number>;
   fish: { best: number; line: number; hook: number; lamp: number; log: Record<string, number>; bait: number; casts: number }; deep: number; bestDeep: number; ring: number; ringWins: number; meal: string; call: string; /** pilots you talked round, ever */ told: number; /** the ones still flying with you */ crew: [string, string][]; time: number; kills: number; reels: number; petted: number; sorties: number; shift: number; forge: { lv: number; stars: Record<number, number> };
   set: { tier: number; auto: boolean; music: number; sfx: number; voice: number; shake: number; autofire: boolean; assist: number; subs: number; bright: number; name: string; couch: boolean; haptics: boolean; scale: number; speed: number; flash: boolean; cb: boolean }; agent?: boolean;
 }
