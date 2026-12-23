@@ -28,7 +28,7 @@ kbd{font:800 calc(var(--u)*1.45)/1 BS;display:inline-block;padding:.22em .5em .1
 #purse small{font:400 calc(var(--u)*1.9) AS;color:#e6d6ba;margin-left:.4em}
 #boss{position:absolute;left:50%;top:calc(var(--u)*2.6);transform:translateX(-50%);width:min(44vw,calc(var(--u)*64));text-align:center;text-shadow:0 0 .4em #000}
 #boss .n{font:800 calc(var(--u)*2.4)/1 BS;letter-spacing:.16em}
-#boss .b{height:calc(var(--u)*.8);background:#1a0c0bcc;margin-top:.5em;transform:skewX(-20deg)}#boss .b i{display:block;height:100%;background:linear-gradient(#fff2e0,#ff6b45);transition:width .15s}
+#boss .b{height:calc(var(--u)*.95);margin-top:.5em;transform:skewX(-20deg);display:flex;gap:calc(var(--u)*.32)}#boss .b u{flex:1 1 0;background:#1a0c0bcc;outline:1px solid #ffffff24;transition:background .4s}#boss .b u.gone{background:#0008;outline-color:#ffffff14}#boss .b i{display:block;height:100%;background:linear-gradient(#fff2e0,#ff6b45);transition:width .15s}
 #abil{position:absolute;left:50%;bottom:calc(var(--u)*2.4);transform:translateX(-50%);display:flex;gap:calc(var(--u)*1.2);align-items:flex-end;font:600 calc(var(--u)*1.8)/1 BS;text-shadow:0 0 .4em #000;text-transform:uppercase}
 #abil div{text-align:center;opacity:.95}#abil .c{display:block;height:calc(var(--u)*.45);width:calc(var(--u)*9);background:#0009;margin-top:.45em}#abil .c b{display:block;height:100%;background:var(--paper)}#abil .rdy .c b{background:var(--teal)}
 #crew{position:absolute;left:calc(var(--u)*3 + var(--sl));top:calc(var(--u)*11);font:600 calc(var(--u)*2)/1.4 BS;text-shadow:0 0 .3em #000,0 0 .3em #000}#crew .dim{color:#eadcc2;opacity:1}
@@ -394,3 +394,5 @@ body[data-mode=deep] #hint{top:auto;bottom:calc(var(--u)*4);font-size:calc(var(-
 
 @media (max-height:480px){#result .tugpic{display:none}#result .tally{gap:.18em}#result h1{font-size:calc(var(--u)*7)}}
 @media (max-aspect-ratio:4/5){body:has(#vs) #pausebtn{top:calc(var(--u)*13)}}
+
+.log p{margin:0 0 calc(var(--u)*1.1);line-height:1.35;font-size:calc(var(--u)*2)}.log b{display:block;font-size:.8em;letter-spacing:.06em}

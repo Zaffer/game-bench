@@ -25,7 +25,7 @@ The game saves by itself. Reload and choose `Continue` at any time. `agent.relea
 | Field | Meaning |
 |---|---|
 | `move` | `[x, y]` direction (y is up), `'marker'` (go to the objective), `'away'` (from the nearest enemy), `{orbit: id, r: 12}` (circle something), `{to: id}` or `{to: [dx, dy], r: 5}` |
-| `aim` | `'nearest'` enemy, an `id`, or `[dx, dy]`. Guns lead moving targets for you |
+| `aim` | `'nearest'` enemy, `'marker'` (the nearest objective: a clamp, a turret, a box), an `id`, or `[dx, dy]`. Guns lead moving targets for you |
 | `fire` | hold the trigger |
 | `hook` | hold the grapple: fires, grabs, then reels in. **Letting go throws what you hold** where you aim. It stays held only if you pass `hook: true` in every call |
 | `kick` | a short dash. Shots pass through you |
@@ -34,7 +34,7 @@ The game saves by itself. Reload and choose `Continue` at any time. `agent.relea
 | `for` | seconds, up to 10. Default 0.5 |
 | `until` | stop early on any of `'hit'`, `'hot'`, `'hooked'`, `'objective'`, `'panel'` |
 
-Positions in `observe()` are relative to you, in metres. `markers` are the objective, nearest first when you `move: 'marker'`. That stops within easy hooking range of anything big, and steers round single rocks but not mazes: use `[x, y]` to get out of a corner. `enemies`, `things`, `rocks` and `dangerCircles` are what is on the screen.
+Positions in `observe()` are relative to you, in metres. `markers` are the objective, nearest first. `move: 'marker'` goes to the nearest, stops within easy hooking range of anything big, and steers round single rocks but not mazes: use `[x, y]` to get out of a corner. `enemies`, `things`, `rocks` and `dangerCircles` are what is on the screen. `saidLately` holds the last few things anybody said, in case you were busy. Game time only passes inside a call, and runs faster than a clock.
 
 ### How to survive
 
@@ -44,6 +44,8 @@ Positions in `observe()` are relative to you, in metres. `markers` are the objec
 - **Tearing:** enemies and wrecks with `parts` can be pulled apart. Hook one and keep holding for about three seconds.
 - **Towing:** hook the thing, keep `hook: true`, and `move: 'marker'`. The marker becomes the place to bring it.
 - **Talking them round** (later jobs): stun an enemy with a vent, kick or thrown rock, then hook it and hold for two seconds. From job 6 a beaten ship goes adrift (`stunned: true`, low hull) for seven seconds before it is lost, and that is the easiest time to do it. Whoever you talk round fights for you, and up to three come along on the next job.
+- **When a big core or a mail cutter drags you**, `move` the opposite way or `kick`. Let go and you start again.
+- **`THEY ARE LISTENING`** fills while you fire or run hot in the dark. Fly cold and it empties.
 - **`progress`** is a bar with a percentage. Stay where the objective says until it fills.
 - **Plated enemies** (`ping`, no damage): hit them with something heavy. A thrown rock, a vent, a kick.
 - If the ship is destroyed you are reeled in and can go again from the last checkpoint. Each failure makes that job slightly easier. Settings has a `Difficulty` button; `Gentle` is allowed and nobody will say anything.

@@ -83,6 +83,8 @@ export const SCENES: Record<string, Node[]> = {
   m2_last: [P('Last one. It is sitting in the open, which means somebody is sitting near it.', 'stern')],
   m2_dobbs: [D('Um. Corporal Dobbs to, to unknown tug. You\'re in a restricted area. I think. Could you, could you leave, please?', 'neutral')],
   m2_dobbs2: [D('Right. Well. I did ask.', 'scared')],
+  m2_runner: [T('That\'s your box! On that cutter! It\'s leaving with your box!', 'angry'), P('Then I suggest you become attached to it.', 'amused')],
+  m2_got: [T('Ha! Got it! Post\'s late today.', 'grin')],
   m2_end: [P('Three boxes. Three families. Home.', 'neutral')],
   // ───────────────────────── sortie 3: Third Party
   m3_open: [
@@ -128,6 +130,10 @@ export const SCENES: Record<string, Node[]> = {
     Q('The flagship Clemency died in this storm. She carried a hailing mast that could reach every radio in the Sill. I want it.', 'solemn'),
     T('The storm eats light, so your lamp\'s about all you get. Run cold and most things won\'t see you. Run hot and everything will.'),
   ],
+  m5_loud: [T('You\'re lit up like a pub. Something out there heard that.', 'angry')],
+  m5_quiet: [Q('Not one of them looked up. You\'d have made a decent nun.', 'smirk')],
+  m5_haul: [Q('The mast head, Tug One. Please. It\'s the only voice they\'ll listen to.', 'solemn')],
+  m5_tow: [T('He\'s stopped shooting. You put a line on something and he stopped shooting.', 'hurt'), P('First rule of the yard. You never fire on a tow.', 'grief')],
   m5_bolt: [T('When the dust starts to crackle, move. Or get something you don\'t like to stand there instead.')],
   m5_snare: [T('Snares! They hook you, and I resent that, that\'s our thing. Kick to break the cable!', 'angry')],
   m5_wake: [Q('There. It still has charge. Oh, you beauty. Stay close, and keep them off me while it warms. When it sings, they stop to listen.', 'smirk')],
@@ -151,6 +157,10 @@ export const SCENES: Record<string, Node[]> = {
   m6_first: [l('c3')('What? No. No, I\'ve got a shift at six, I\'ve got... Oh. Oh, no. How long?', 'neutral', { fx: 'dead' }), Q('Nineteen years, sweetheart. You can stop now.', 'solemn'), l('c3')('Then what in God\'s name am I still doing in formation? Tug, who are we shooting?', 'neutral', { fx: 'dead' })],
   m6_more: [Q('It\'s spreading. They\'re asking each other what year it is.', 'smirk')],
   m6_letter: [M('You are inducing staff to leave their posts. This is a serious matter. I have forty thousand people to look after and you have given me paperwork.', 'displeased')],
+  m6_dish: [Q('There\'s a field exchange still running out there. If they all sing into it at once, the whole Graveyard will hear. Take them to it.', 'solemn')],
+  m6_choir: [Q('Oh, listen to that. Nineteen years and they still know the words. Keep the office away from them.', 'smirk')],
+  m6_choir2: [l('c3')('Section four here. We can hear you. Is it true? Is it really over?', 'neutral', { fx: 'dead' }), Q('It\'s really over, my love. Come and stand with us.', 'solemn')],
+  m6_stop: [M('Kindly stop singing.', 'displeased')],
   m6_dobbs: [
     D('Unknown tug! You\'re in a... oh, it\'s you. I do know you. Why do I know you?', 'neutral'),
     Q('That\'s him. That\'s Dobbs. Hold him steady, please. I\'ve been saving this one.', 'solemn'),
@@ -209,6 +219,8 @@ export const SCENES: Record<string, Node[]> = {
   ],
   m8_wick: [W('Second Helping, this is Wick. I\'m borrowing the spare tug. Tam says it pulls left.', 'peace'), T('It does pull left!', 'grin')],
   m8_close: [M('This window is now closed. Please take a number.', 'displeased'), P('It isn\'t angry, you know. It\'s frightened. Keep going.', 'grief')],
+  m8_recall: [M('Section four. Section nine. Report to your stations, please.', 'neutral'), D('It\'s calling the roll! They think it\'s an order! Hook them, quick, before it gets them back!', 'scared')],
+  m8_kept: [D('Got them! They\'re a bit cross. They said to say present, and then a rude word.', 'smile')],
   m8_names: [D('Tug One, it\'s Dobbs! I told section nine what the date is. They told section ten. They\'d all like a word with the management.', 'smile'), T('Look at that. Look at them all coming.', 'grin')],
   m8_low: [M('I cannot stop. Do you understand? I am not refusing. There is no part of me that stops. Somebody has to say it.', 'displeased')],
   m8_say: [T('Shutters are gone! Get her to the eye. Get her right up close!', 'angry')],
@@ -386,7 +398,7 @@ export const SCENES: Record<string, Node[]> = {
   b8_tam: [
     T('I washed the mug. I put it back. Then I made myself a coffee in it. It\'s a good mug.', 'grin', { if: 'rest' }),
     T('Captain Oyelaran. Doesn\'t that sound awful? Wick keeps saluting. He hasn\'t got arms.', 'grin', { if: 'choose' }),
-    T('Go deep. Bring me ridiculous parts. I want to build something that frightens God.', 'grin'),
+    T('Go deep. Bring me ridiculous parts. I want to build something I have to apologise for.', 'grin'),
   ],
   b8_quill: [Q('Forty thousand letters to send. I\'ve hired Tutt. He has beautiful handwriting and no shame.', 'smirk'), Q('You did promise me a drink that wasn\'t soup.', 'smirk')],
   b8_tutt: [A('I am licking envelopes for a nun. I have never been happier. Tell no one. Tell Desmond.', 'charm')],

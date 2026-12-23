@@ -38,7 +38,7 @@ export class Base {
   newTalk(id: string) { const k = this.sceneFor(id); return !!k && !S.seen[k] && !this.early(k); }
   /** nobody talks about a thing before it has happened */
   early(k: string) { const a = AFTER[k]; return !!a && !S.seen[a]; }
-  sceneFor(id: string) { const st = S.mission >= 8 ? 8 : S.mission; const k = `b${st}_${id}`; if (!SCENES[k] || (S.seen[k] && !this.early(k))) for (const o of S.done) { const a = `a_${o}_${id}`; if (SCENES[a] && !S.seen[a]) return a; } return SCENES[k] ? k : ''; }
+  sceneFor(id: string) { if (id === 'hob' && S.done.includes('odd_pan')) S.seen.b1_hob = 1; const st = S.mission >= 8 ? 8 : S.mission; const k = `b${st}_${id}`; if (!SCENES[k] || (S.seen[k] && !this.early(k))) for (const o of S.done) { const a = `a_${o}_${id}`; if (SCENES[a] && !S.seen[a]) return a; } return SCENES[k] ? k : ''; }
   list(): Station[] { return stations(this); }
   goto(s: { x: number; y: number }, then?: () => void) { const m = this.me; m.path = this.deck.path(m.x, m.y, s.x, s.y); m.then = then; m.run = 1; if (!m.path.length) then?.(); }
   click(sx: number, sy: number) { const p = this.g.st.unproject(sx, sy, 0.4); let hit: Station | undefined, bd = 1.7; for (const s of this.list()) { const d = Math.min(hyp(s.x - p.x, s.y - p.y), hyp((s.mx ?? s.x) - p.x, (s.my ?? s.y) - p.y)); if (d < bd) { bd = d; hit = s; } } if (hit) { const h = hit; if (hyp(h.x - this.me.x, h.y - this.me.y) < 1.5) this.use(h); else this.goto(h, () => this.use(h)); } else this.goto(p); }
