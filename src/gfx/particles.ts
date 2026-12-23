@@ -17,7 +17,7 @@ export class Particles {
         else if(k<1.5){ float asp=inf.z; vec2 p=vec2(max(0.,abs(q.x)*asp-(asp-1.)),q.y); float g=max(0.,1.-length(p)); float tail=.35+.65*smoothstep(-1.,.8,q.x); c*=(pow(g,1.6)+smoothstep(.55,.9,g)*1.2)*tail*a; }
         else if(k<2.5){ float n=vn(q*1.7+inf.y*31.)*.6+vn(q*3.9+inf.y*17.)*.4; float g=smoothstep(1.,.15,r+(n-.5)*.9); a*=g; vec3 L=texture(tL,(wp.xy-gc)/gs+.5).rgb; o=vec4(c*(L+.04)*a*expo,a); return; }
         else if(k<3.5){ float w=inf.w; float g=smoothstep(w,0.,abs(r-(1.-w))); c*=g*g*a; }
-        else if(k>5.5){ float w=inf.w; float hs=(wp.y>-1e9)?1.:1.; float core=smoothstep(.40,.30,r); float ring=smoothstep(.62,.50,r)*(1.-core); float halo=smoothstep(1.,.55,r); vec3 cc=mix(c*ring*1.0,vec3(3.2,3.,3.),core)*expo*hs; float al=max(halo*.72,max(core,ring)); o=vec4(cc,al*a); return; }
+        else if(k>5.5){ float w=inf.w; float hs=(wp.y>-1e9)?1.:1.; float core=smoothstep(.27,.19,r); float ring=smoothstep(.62,.55,r)*(1.-core); float halo=smoothstep(1.,.74,r); vec3 cc=mix(c*ring*1.0,vec3(2.4,2.2,2.1),core)*expo*hs; float al=max(halo*.94,max(core,ring)); o=vec4(cc,al*a); return; }
         else if(k<4.5){ float g=step(max(abs(q.x),abs(q.y)),.8); c*=g*a; }
         else { float g=smoothstep(1.,.93,r); c*=g*a; }
         o=vec4(c*expo,0.); }`,

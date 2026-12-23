@@ -11,7 +11,8 @@ export const FAVOURS: Record<string, { who: string; n: string; d: string }> = {
 };
 /** how much somebody likes you: talk to them, and pick what you mean */
 export const fond = (id: string) => { const r = S.rel[id] ?? 0; return id === 'hob' ? (S.done.includes('odd_pan') ? 3 : r > 0 ? 2 : S.mission >= 2 ? 1 : 0) : r >= 5 ? 3 : r >= 2 ? 2 : r >= 1 || ((id === 'pym' || id === 'tam') && S.mission >= 1) ? 1 : 0; };
-export const callable = () => S.mission < 1 ? [] : Object.keys(FAVOURS).filter(k => fond(k) > 0);
+const GUN = FAVOURS.pym!.d;
+export const callable = () => (FAVOURS.pym!.d = S.ending === 'choose' ? 'Pym has the Depot\'s guns now. She borrows one, and lays shells on whatever is nearest you.' : GUN, S.mission < 1) ? [] : Object.keys(FAVOURS).filter(k => fond(k) > 0);
 export const chosen = () => { const L = callable(); return L.includes(S.call ?? '') ? S.call! : L[0] ?? ''; };
 export function favour(w: World, id: string, p: Ent, lv = fond(id)) {
   const pw = 1 + S.mission * 0.42;

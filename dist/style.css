@@ -468,3 +468,6 @@ body[data-mode=base][data-can=n] #tb-use{display:none}#hubtip[hidden]{display:no
 #talk::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:100vh}
 @media (max-aspect-ratio:4/5){body[data-dev=touch] #obj{max-width:72vw}body[data-dev=touch] #obj .s{max-width:58vw}body[data-dev=touch] #abil{left:4vw;right:auto;transform:none;justify-content:flex-start;max-width:52vw;flex-wrap:wrap}}
 @media (min-aspect-ratio:4/5){body[data-dev=touch] #obj{max-width:34vw}body[data-dev=touch] #toast{left:58%}body[data-dev=touch] #hud:has(#boss:not([hidden])):has(#hint:not(.off)) #toast{top:calc(var(--u)*17)}}
+
+#jobs{z-index:2;background:#0d0708b8;padding:.35em .7em}#jobs:empty{display:none}
+body[data-play='1']:not([data-dev=touch]):not([data-mode=deep]) #hint{left:57%;bottom:calc(var(--u)*8.2);max-width:52vw}
