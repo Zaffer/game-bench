@@ -38,3 +38,9 @@ Ideas for the shooting feel:
 - I want the progression of the ship can do to really rewarding, from a dead-simple pathetic start, to an all-powerfull god-level space ship
 - the abilities should be smart, dynamic, and strategic in a way where you can play by blasting your way through everything, or be super skilled and use high IQ combos, or be super technical and precise, and more or any combo
 - think about how to make this shoorter rich and basically push the boundary of what is considered possible for a top-down arcade space shooter
+
+Graphics:
+- one of the technical milestones I want the game to achieve is new level of graphical impressiveness for the top-down shooting scenes
+- the idea is to see how much you can push the bounderies of the browser based graphics within the confines of a relatively simple game scene
+- look online for impressive techinques in lighting, particles, physics, effects, and other cutting edge concepts
+- the stack you decide to use here is important because at the advanced end we want to fully utilise high-end gaming machine, so the choice is really between custom, babylon.js, three.js and rapier, and using WebGPU renderers and WASM etc. don't relegate your ability to make bleeding edge graphics simply because of what has been done before, push the bleeding edge and make sure it look fanstastic
