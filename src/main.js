@@ -47,7 +47,10 @@ async function boot() {
   hubScene();
   // warm the pipeline: draw one frame with representative content so first combat doesn't hitch
   try { const tmp = ['mite', 'bailiff', 'runt'].map((k) => { const m = buildModel(k); m.position.set(0, 0, -5); gfx.scene.add(m); return m; }); frame(performance.now()); for (const m of tmp) gfx.scene.remove(m); } catch (e) { console.warn(e); }
-  gfx.renderer.setAnimationLoop(frame);
+  gfx.renderer.setAnimationLoop((t) => { try { frame(t); G._errs = 0; } catch (e) { G._errs = (G._errs || 0) + 1; if (G._errs < 4) console.error(e); if (G._errs === 30 && gfx.backend === 'WebGPU') fallbackToWebGL('render loop failing: ' + e.message); } });
+  addEventListener('pagehide', () => { G.leaving = true; });
+  gfx.renderer.onDeviceLost = (info) => { console.warn('device lost', info && info.message); // 'destroyed' is what a normal tab close looks like: never downgrade on that
+    if (gfx.backend === 'WebGPU' && !G.leaving && !(info && info.reason === 'destroyed')) fallbackToWebGL('graphics device lost'); };
   bootMsg('ready', 100);
   document.getElementById('boot').classList.add('gone');
   setTimeout(() => document.getElementById('boot').remove(), 800);
@@ -267,7 +270,7 @@ function frame(now) {
       let avg = -1, mx = 0;
       try { const k = G._pc || (G._pc = Object.assign(document.createElement('canvas'), { width: 64, height: 36 })); const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(gfx.renderer.domElement, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let sum = 0; for (let q = 0; q < d.length; q += 4) { const v = d[q] + d[q + 1] + d[q + 2]; sum += v; if (v > mx) mx = v; } avg = sum / (64 * 36 * 3); } catch (e) { avg = -1; }
       window.__bpFrame = { backend: gfx.backend, avg: +avg.toFixed(2), max: Math.round(mx / 3), n: G._probeN };
-      if (G._selfN < 4 && !document.hidden) { G._selfN++; if (avg === 0) G._selfBlack++; if (G._selfN === 4 && G._selfBlack === 4 && gfx.backend === 'WebGPU' && S.settings.renderer !== 'webgl') { S.settings.renderer = 'webgl'; S.flags.glFallback = true; save(); console.warn('[BAD PENNY] WebGPU output check failed — reloading with the WebGL2 backend'); location.reload(); } }
+      if (G._selfN < 4 && !document.hidden) { G._selfN++; if (avg === 0) G._selfBlack++; if (G._selfN === 4 && G._selfBlack === 4 && gfx.backend === 'WebGPU') fallbackToWebGL('WebGPU output check failed'); }
     }
   }
   gfx.perf(rdt * 1000, now);
@@ -277,4 +280,15 @@ input.uiStart = () => pause();
 const _h = ui.handle.bind(ui);
 ui.handle = (ev, pi, arg) => { if (ev === 'start' && (G.state === 'play' || G.state === 'net' /* [net] */) && !G.paused && ui.scopeDepth === 0) { pause(); return; } _h(ev, pi, arg); };
 
-boot().catch((e) => { console.error(e); bootMsg('Boot failed: ' + e.message, 100); });
+/** WebGPU could not be exercised on real hardware while building this, so every way it can fail lands on the same exit:
+ *  switch the renderer to its WebGL2 backend (identical scene graph and node materials) and reload — once. */
+const GL_RETRY = 'bad-penny:glretry';
+function fallbackToWebGL(why) {
+  try {
+    if (S.settings.renderer === 'webgl' || /[?&]gl=1/.test(location.search) || localStorage.getItem(GL_RETRY)) return false;
+    console.warn('[BAD PENNY] ' + why + ' — reloading on the WebGL2 backend');
+    localStorage.setItem(GL_RETRY, '1'); S.settings.renderer = 'webgl'; S.flags.glFallback = true; save(); location.reload(); return true;
+  } catch (e) { return false; }
+}
+boot().then(() => { try { if (gfx.backend !== 'WebGPU') localStorage.removeItem(GL_RETRY); } catch (e) { /* private mode */ } })
+  .catch((e) => { console.error(e); if (!fallbackToWebGL('boot failed: ' + e.message)) bootMsg('Boot failed: ' + e.message, 100); });
