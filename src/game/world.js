@@ -847,14 +847,14 @@ export const W = {
     cx = cx / n + lx / n; cy = cy / n + ly / n;
     if (this.focus) { cx += (this.focus.x - cx) * this.focus.w; cy += (this.focus.y - cy) * this.focus.w; }
     // a boss (or duel rival) is a camera subject too: lean toward it and widen so you fight a ship, not a chevron
-    let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.42; const ox = (b.x - cx) * w, oy = (b.y - cy) * w; cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
+    let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.5; const ox = (b.x - cx) * w, oy = (b.y - cy) * w; cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
     const k = Math.min(1, dt * 6.5);
     c.x += (cx - c.x) * k; c.y += (cy - c.y) * k;
     const z = S.settings.zoom;
     let thr = 0; if (this.mode !== 'hub') for (const e of this.enemies) { if (e.def.attached) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < 55) thr += e.def.boss ? 4 : d < 30 ? 1 : 0.5; }
     this._thr = (this._thr || 0) + (Math.min(1, thr / 9) - (this._thr || 0)) * Math.min(1, dt * 0.9);
     let h = (33 + this._thr * 12) * z * (gfx.h < 800 ? 0.9 : 1);
-    if (bossFit) h = Math.max(h, Math.min(68 * z, bossFit * 1.45));
+    if (bossFit) h = Math.max(h, Math.min(84 * z, bossFit * 1.5));
     if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect * 1.15, (maxy - miny) * 1.45) + 30; h = Math.max(h, need * 1.3); c.y -= 0; cy -= (maxy - miny) * 0.06 + 1.5; } // margins: the comms box and hint bar live at the bottom
     const p0 = this.players[0]; if (p0) h += Math.min(6, Math.hypot(p0.vx, p0.vy) * 0.12);
     if (this.zoomBias) h *= this.zoomBias;

@@ -424,7 +424,7 @@ export const MISSIONS = {
       hud.objective('Kill the Matriarch', boss); hud.hint(G('Bulletproof from the front. {tether} a rock and SLING it into her to STUN — then unload into the glowing rear'));
       let half = false, ht = 14;
       W.hooks.step = (dt) => { if (ht > 0) { ht -= dt; if (ht <= 0) hud.hint(''); } };
-      W.hooks.bossStunned = () => { hud.hint('STUNNED — her armour is down. Unload!'); ht = 3; if (W.pop) W.pop(boss.x, boss.y + 4, 'STUNNED', 'big'); };
+      W.hooks.bossStunned = () => { hud.hint('STUNNED — her armour is down. Unload!'); ht = 4; };
       yield () => { if (!half && boss.hp < boss.maxHp * 0.5) { half = true; say('m4_matriarch_half'); } return boss.dead; };
       W.zoomBias = 0; hud.hint(''); W.hooks.step = null; combat(false); music('none'); yield 2.5;
       yield* sayWait('m4_matriarch_dead');

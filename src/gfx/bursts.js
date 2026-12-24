@@ -47,8 +47,8 @@ export class Bursts {
     const alpha = pow(ay, 2.0).mul(smoothstep(-1.0, 0.4, q.x)).mul(smoothstep(1.0, 0.7, q.x));
     // white-hot at birth, cooling into the burst colour, then ember
     const heat = saturate(float(1).sub(vK.mul(2.2)));
-    mat.colorNode = mix(vCol, vec3(3.2, 3.0, 2.6), heat.mul(vHot.mul(0.6).add(0.4)));
-    mat.opacityNode = alpha.mul(pow(saturate(float(1).sub(vK)), 1.4));
+    mat.colorNode = mix(vCol, vec3(2.3, 2.1, 1.8), heat.mul(vHot.mul(0.5).add(0.25)));
+    mat.opacityNode = alpha.mul(pow(saturate(float(1).sub(vK)), 1.4)).mul(0.7); // sparks, not a flashbang: ships under a burst stay readable
     mat.transparent = true; mat.depthWrite = false; mat.depthTest = false; mat.blending = THREE.AdditiveBlending; mat.fog = false; mat.lights = false;
     const mesh = (this.mesh = new THREE.Mesh(geo, mat));
     mesh.frustumCulled = false; mesh.renderOrder = 13; mesh.matrixAutoUpdate = false;

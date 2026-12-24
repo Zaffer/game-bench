@@ -135,13 +135,13 @@ export const hud = {
   pop(x, y, text, cls = '') {
     if (!this._pops) this._pops = [];
     if (this._pops.length > 7) { const o = this._pops.shift(); o.e.remove(); }
-    for (const o of this._pops) if (o.t < 0.9 && Math.abs(o.x - x) < 7 && Math.abs(o.y - y) < 2.2) y += 2.3; // callouts never print on top of each other
+    let stack = 0; for (const o of this._pops) if (o.t < 1.0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 9) stack++; // callouts never print on top of each other: they stack upward
     const e = el('div.hud-pop' + (cls ? '.' + cls : ''), { text }); this.root.append(e);
-    this._pops.push({ e, x, y, t: 0 });
+    this._pops.push({ e, x, y, t: 0, oy: stack * (parseFloat(document.documentElement.style.fontSize) || 16) * 2.3 });
   },
   _popUpdate(dt) {
     const ps = this._pops; if (!ps || !ps.length) return;
-    for (let i = ps.length - 1; i >= 0; i--) { const o = ps[i]; o.t += dt; if (o.t > 1.3) { o.e.remove(); ps.splice(i, 1); continue; } const s = gfx.worldToScreen(o.x, o.y); const k = o.t / 1.3; o.e.style.transform = `translate(${s.x.toFixed(0)}px,${(s.y - 30 - k * 46).toFixed(0)}px) translate(-50%,-50%) scale(${(k < 0.12 ? 0.6 + k * 5 : 1.2 - k * 0.2).toFixed(2)})`; o.e.style.opacity = k < 0.7 ? 1 : (1 - k) / 0.3; }
+    for (let i = ps.length - 1; i >= 0; i--) { const o = ps[i]; o.t += dt; if (o.t > 1.3) { o.e.remove(); ps.splice(i, 1); continue; } const s = gfx.worldToScreen(o.x, o.y); const k = o.t / 1.3; o.e.style.transform = `translate(${s.x.toFixed(0)}px,${(s.y - 30 - k * 46 - (o.oy || 0)).toFixed(0)}px) translate(-50%,-50%) scale(${(k < 0.12 ? 0.6 + k * 5 : 1.2 - k * 0.2).toFixed(2)})`; o.e.style.opacity = k < 0.7 ? 1 : (1 - k) / 0.3; }
   },
   /** Fill {tokens} in hint strings with device glyphs: "{fire} to shoot" */
   glyphs(s) { return s.replace(/\{(\w+)\}/g, (_, a) => key(a)); },
