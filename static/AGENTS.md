@@ -86,6 +86,8 @@ while (o.scene === 'play') {
 - **TETHER** latches the first thing along your aim within `tetherRange`: rocks, cargo, the black box, mines,
   enemies. Towed objects follow on a rope. Swing and release to **sling**; **KICK while tethered = YANK**
   (light things fly to you, you fly to heavy things). Slung rocks/enemies do heavy collision damage, and sling kills usually drop a repair pickup and bleed heat.
+  Release while the towed object is moving roughly toward a hostile (within ~28° of its line of flight, 42 m): the throw
+  bends onto that target and keeps curving gently until it connects or passes — the same help a human gets from the yellow aim line.
 - Some objectives **need** the tether: in mission 2 the black-box fragment is pinned in the wreck — tether it, then KICK to YANK it free; in mission 4 brood pods (`props` with `kind:"cell"`) are welded to wrecks — tether one and YANK to rip it off (bullets do nothing). Dragging a Notary on your tether cuts its shield link for a few seconds.
 - **Optional salvage**: story missions hide a few crates (`props` with `kind:"cargo"`). Keep one on your tether for about a second and Pip tags it for pickup (+scrap). Never required.
 - Mission objects are delivered by towing them: black box → the Bad Penny (inside the dashed crane-reach ring, ~33 m from the ship's centre),
