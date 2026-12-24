@@ -212,6 +212,9 @@
 .drink-fx,.drink-d{grid-column:1}
 .drink-c{grid-column:2;grid-row:1/4;align-self:center;font-size:.8rem;color:var(--amber);white-space:nowrap}
 .drink.on{border-color:var(--green);opacity:1!important}.drink.on .drink-c{color:var(--green)}
+.drink-c{text-align:right}
+.drink-no{display:block;margin-top:.15rem;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--red);font-weight:700}
+.btn.drink.broke{opacity:.78!important;border-style:dashed}.btn.drink.broke .drink-n,.btn.drink.broke .drink-fx,.btn.drink.broke .drink-d{opacity:.6}
 
 .loglist{display:flex;flex-direction:column;gap:.4rem}
 .log{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.9rem;padding:.5rem .8rem;min-height:3.5rem;border:1px solid var(--line);background:rgba(0,0,0,.25)}
@@ -252,7 +255,8 @@
 
 /* ── dialogue overlay ──────────────────────────────────────────────────── */
 .dlg{--who:var(--amber);position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;animation:hub-fade .2s ease both;cursor:pointer}
-.dlg.out{opacity:0;transition:opacity .18s;animation:none}
+.dlg.out{opacity:0;transition:opacity .18s;animation:none;pointer-events:none}
+.dlg.out *{pointer-events:none!important}
 .dlg-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,.45),rgba(4,6,10,.72) 45%,rgba(4,6,10,.96))}
 .dlg-stage{position:relative;display:flex;align-items:flex-end;gap:1.5rem;width:100%;max-width:82rem;
   padding:calc(1rem + var(--sat)) calc(2rem + var(--sar)) calc(2.2rem + var(--sab)) calc(2rem + var(--sal))}
@@ -304,7 +308,7 @@
 @media (pointer:coarse){ .dlg-skip{padding:.55rem 0 .55rem .8rem;margin:-.55rem 0} .dlg-skip .key{font-size:.9em;padding:.3em .7em} }
 /* ── credits ───────────────────────────────────────────────────────────── */
 .credits{position:fixed;inset:0;z-index:40;background:radial-gradient(90% 80% at 50% 50%,rgba(6,8,13,.86),rgba(3,4,7,.97));animation:hub-fade .6s ease both;cursor:pointer}
-.credits.out{opacity:0;transition:opacity .5s;animation:none}
+.credits.out{opacity:0;transition:opacity .5s;animation:none;pointer-events:none}
 .credits-view{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
 .credits-col{position:absolute;left:50%;top:100%;width:min(42rem,88vw);text-align:center;transform:translate(-50%,0);animation:credits-roll 40s linear forwards}
 @keyframes credits-roll{from{top:100%;transform:translate(-50%,0)}to{top:0;transform:translate(-50%,-100%)}}
@@ -379,7 +383,22 @@
   .btn.code-k{min-height:max(2.8rem,38px)}
   .hub-foot-keys{visibility:hidden} /* key prompts mean nothing on a touchscreen; every action is a visible button */
 }
+/* ── crew idle life: slow breathing, staggered so nobody moves in step; humans blink ───── */
+.room-crew .portrait>svg,.rv-mate .portrait>svg,.opp .portrait>svg,.cat-row .portrait>svg{transform-origin:50% 100%;animation:crew-breathe 5.2s ease-in-out infinite;will-change:transform}
+.room-crew .portrait:nth-child(2)>svg,.rv-mate:nth-child(2) .portrait>svg,.opp:nth-child(2n) .portrait>svg{animation-duration:4.4s;animation-delay:-1.9s}
+.room--mess .room-crew .portrait:first-child>svg,.opp:nth-child(3n) .portrait>svg{animation-duration:5.8s;animation-delay:-3.1s}
+.room--hangar .room-crew .portrait>svg{animation-duration:4.7s;animation-delay:-.8s}
+.room--archive .room-crew .portrait>svg,.room--sim .room-crew .portrait>svg{animation-duration:6s;animation-delay:-2.4s}
+.cat-row .portrait>svg{animation-duration:3.6s}
+@keyframes crew-breathe{0%,100%{transform:scale(1.03) translateY(.5%)}50%{transform:scale(1.045) translateY(-.4%)}}
+.room-crew svg clipPath[id$="_el"]+path,.room-crew svg clipPath[id$="_er"]+path,.room-crew svg clipPath[id$="_el"]+path+g,.room-crew svg clipPath[id$="_er"]+path+g,
+.rv-mate svg clipPath[id$="_el"]+path,.rv-mate svg clipPath[id$="_er"]+path,.rv-mate svg clipPath[id$="_el"]+path+g,.rv-mate svg clipPath[id$="_er"]+path+g,
+.opp svg clipPath[id$="_el"]+path,.opp svg clipPath[id$="_er"]+path,.opp svg clipPath[id$="_el"]+path+g,.opp svg clipPath[id$="_er"]+path+g{animation:crew-blink 5.6s linear infinite}
+.room--bridge .room-crew svg clipPath+path,.room--bridge .room-crew svg clipPath+path+g,.opp:nth-child(2n) svg clipPath+path,.opp:nth-child(2n) svg clipPath+path+g{animation-duration:7.1s;animation-delay:-2.2s}
+.room--hangar .room-crew svg clipPath+path,.room--hangar .room-crew svg clipPath+path+g,.rv-mate:nth-child(2) svg clipPath+path,.rv-mate:nth-child(2) svg clipPath+path+g{animation-duration:4.9s;animation-delay:-3.3s}
+@keyframes crew-blink{0%,95.4%{opacity:1}95.5%,97.6%{opacity:0}97.7%,100%{opacity:1}}
 .hub-main.still .sec,.hub-main.still .rv-side,.hub-main.still .room{animation:none}
 @media (prefers-reduced-motion:reduce){
   .room,.sec,.rv-side,.hub,.dlg-pic.in,.dlg-box.in{animation:none}
+  .hub .portrait>svg,.hub .portrait>svg *{animation:none!important}
 }

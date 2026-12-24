@@ -1,6 +1,6 @@
 // BAD PENNY — the home-ship hub. The menu IS the ship: a cutaway deck plan whose rooms are the screens.
-import { el, ui, key, clear } from './ui.js';
-import { S, save, addScrap, canAfford, startJob, jobDone, jobRemaining, jobProgress, removeJob, jobsOf, fmtTime, buffActive, setBuff, itemDef } from '../core/save.js';
+import { el, ui, key, clear, esc } from './ui.js';
+import { S, save, addScrap, canAfford, startJob, jobDone, jobRemaining, jobProgress, removeJob, jobsOf, fmtTime, buffActive, setBuff, itemDef, owns } from '../core/save.js';
 import { computeStats, FRAMES } from '../game/data.js';
 import { audio } from '../core/audio.js';
 import { input } from '../core/input.js';
@@ -85,6 +85,14 @@ function heal() {
   for (const id in S.logs) if (S.logs[id] === 'decrypting' && !S.jobs.some((j) => j.kind === 'decrypt' && j.what === id)) S.logs[id] = 'ready';
 }
 
+/** First-timer nudge: there are blueprints the player can afford and they have never fabricated anything. */
+function fabNudge() {
+  try {
+    if ((S.owned || []).length > 6 || (S.framesOwned || []).length > 1 || S.jobs.some((j) => j.kind === 'fab')) return false;
+    return (S.blueprints || []).some((id) => { const d = itemDef(id); return !!d && !owns(id) && d.cost > 0 && canAfford(d.cost); });
+  } catch { return false; }
+}
+
 function nextInfo() {
   const st = S.stage, g = logGate();
   if (g === 'ready') return { text: 'Decrypt the black box fragment in the ARCHIVE', room: 'archive' };
@@ -92,7 +100,8 @@ function nextInfo() {
   if (g === 'decoded') return { text: 'Play the decrypted log in the ARCHIVE', room: 'archive' };
   if (st < 6) {
     if (!power()) return { text: 'Power budget exceeded — fix your fitting in the HANGAR', room: 'hangar' };
-    return { text: `Launch «${brief('m' + (st + 1)).title}» from the BRIDGE`, room: 'bridge' };
+    const nudge = fabNudge(); // appended, never reworded: agents and other code match on the leading phrase
+    return { text: `Launch «${brief('m' + (st + 1)).title}» from the BRIDGE${nudge ? ' · Tam has new blueprints — visit the HANGAR first' : ''}`, room: 'bridge', nudge: nudge ? 'hangar' : null };
   }
   return { text: 'The Hollow is open: take CONTRACTS on the Bridge, duel in the SIM POD, beat everyone at Scram', room: 'bridge' };
 }
@@ -124,18 +133,20 @@ export function openHub(ctx = {}) {
   const head = el('header.hub-head'), main = el('main.hub-main'), foot = el('footer.hub-foot'), sub = el('div.hub-sub');
   root.append(el('div.hub-scrim'), el('div.hub-frame', head, main, foot), sub);
   ui.root.append(root);
-  const h = (H = { ctx, root, head, main, foot, sub, room: null, lastRoom: null, live: [], flavor: {}, sig: '', closed: false, depth: 0, threat: 0 });
+  const h = (H = { ctx, root, head, main, foot, sub, room: null, lastRoom: null, live: [], flavor: {}, sig: '', closed: false, depth: 0, threat: 0, modals: new Set(), doneSeen: new Set(), subKind: null, sysHold: 0 });
   h.pop = ui.pushScope(root, { onBack: () => goBack() });
   h.depth = ui.scopeDepth;
   h.timer = setInterval(tick, 500);
   try { audio.music('base'); } catch { /* noop */ }
   settleJobs();
+  notifyJobs(true); // whatever finished while we were away is already badged on the deck plan: no toast storm on arrival
   render(true);
   return { close: closeHub };
 }
 
 function closeHub() {
   const h = H; if (!h || h.closed) return;
+  closeModals(h);
   h.closed = true; clearInterval(h.timer);
   try { h.pop(); } catch { /* noop */ }
   h.root.remove(); H = null;
@@ -144,8 +155,10 @@ function closeHub() {
 function tick() {
   const h = H; if (!h || h.closed) return;
   if (!document.contains(h.root)) { closeHub(); return; }
-  if (h.root.classList.contains('hub--sub')) return; // hangar / dice own the screen
+  closeStrays(h);
+  if (h.root.classList.contains('hub--sub')) { settleJobs(); notifyJobs(); return; } // hangar / dice own the screen (jobs still report in)
   const changed = settleJobs();
+  notifyJobs();
   if (changed || signature() !== h.sig) { render(false, changed); return; }
   for (const f of h.live) f();
 }
@@ -157,18 +170,45 @@ function settleJobs() {
     if (j.kind === 'decrypt' && jobDone(j)) {
       if (S.logs[j.what] === 'decrypting' || !S.logs[j.what] || S.logs[j.what] === 'ready') S.logs[j.what] = 'decoded';
       removeJob(j); ch = true;
-      sfx('job_done'); ui.toast('Black box fragment decrypted — play it in the <b>ARCHIVE</b>', 'good');
+      sfx('craft_done'); ui.toast('Decryption complete — play the fragment in the <b>ARCHIVE</b>', 'good');
     }
   }
   if (ch) save();
   return ch;
 }
 
+/** One toast per real-time job that finishes while the hub is open (fabricator / probes; decrypts report from settleJobs). */
+function notifyJobs(quiet) {
+  const h = H; if (!h) return;
+  for (const j of S.jobs) {
+    if (j.claimed || !jobDone(j) || h.doneSeen.has(j.id)) continue;
+    h.doneSeen.add(j.id);
+    if (quiet || (j.kind !== 'fab' && j.kind !== 'probe')) continue;
+    if (j.kind === 'fab' && h.subKind === 'hangar') continue; // the fabricator screen announces its own
+    sfx('craft_done');
+    if (j.kind === 'fab') ui.toast(`Fabricator: <b>${esc(fabName(j.what))}</b> ready — <b>HANGAR</b>`, 'good');
+    else { const d = PROBES.find((p) => p.id === j.what); ui.toast(`Probe back${d ? ` from the ${esc(d.name.toLowerCase())}` : ''} — unload it on the <b>BRIDGE</b>`, 'good'); }
+  }
+}
+
+/** Close every hub modal (system drawer, haul, code entry). Nothing of ours may sit on top of another screen. */
+function closeModals(h = H) {
+  if (!h) return;
+  for (const c of [...h.modals]) { try { c(true); } catch { /* noop */ } }
+  h.modals.clear();
+  closeStrays(h);
+}
+function closeStrays(h) { // belt and braces: a modal node whose close handle we no longer hold, or one under a sub-screen
+  const sub = h.root.classList.contains('hub--sub');
+  for (const m of h.root.querySelectorAll('.hub-modal')) if (sub || !m._live) m.remove();
+}
+
 function goBack() {
   const h = H; if (!h) return;
-  if (h.room) { h.lastRoom = h.room; h.room = null; render(true); } else systemMenu();
+  const had = h.modals.size; closeModals(h);
+  if (h.room) { h.lastRoom = h.room; h.room = null; render(true); } else if (!had && performance.now() > h.sysHold) systemMenu();
 }
-function enter(id) { const h = H; if (!h) return; h.room = id; h.lastRoom = id; render(true); }
+function enter(id) { const h = H; if (!h) return; closeModals(h); h.room = id; h.lastRoom = id; render(true); }
 
 // ── render ───────────────────────────────────────────────────────────────────
 function render(viewChanged, preferFirst) {
@@ -188,7 +228,7 @@ function render(viewChanged, preferFirst) {
   for (const f of h.live) f();
   const top = ui.scopeDepth === h.depth;
   const want = viewChanged
-    ? (h.room ? h.main.querySelector('[data-first]') || h.main.querySelector('.rv-body button:not([disabled])') || h.head.querySelector('.hub-back') : h.main.querySelector(`[data-room="${h.lastRoom || nextInfo().room || 'bridge'}"]`))
+    ? (h.room ? h.main.querySelector('[data-first]') || h.main.querySelector('.rv-body button:not([disabled])') || h.main.querySelector('.rv-side button:not([disabled])') || h.head.querySelector('.hub-back') : h.main.querySelector(`[data-room="${h.lastRoom || nextInfo().room || 'bridge'}"]`))
     : ((preferFirst && (!fid || fid === 'back')) || (hadFocus && !fid) ? h.main.querySelector('[data-first]') : null) || (fid && h.root.querySelector(`[data-fid="${fid}"]:not([disabled])`)) || (hadFocus || !h.root.contains(document.activeElement) ? h.main.querySelector('[data-first]') : null);
   if (viewChanged) requestAnimationFrame(() => { if (H === h && ui.scopeDepth === h.depth && want && document.contains(want)) want.focus({ preventScroll: true }); });
   else if (top && want) want.focus({ preventScroll: true });
@@ -237,6 +277,7 @@ function roomBadges(id) {
   if (running.length) out.push(el('span.badge.run.mono', '◷ ', liveText('span', () => fmtTime(jobRemaining(running[0])))));
   if (id === 'mess' && S.flags.drink) out.push(el('span.badge', 'on the tab'));
   if (id === 'mess' && buffActive('cat')) out.push(el('span.badge.buff', '♥ blessed'));
+  if (id === 'hangar' && nextInfo().nudge === 'hangar') out.push(el('span.badge.new', el('b', '!'), ' blueprints'));
   if (id === 'sim' && S.stage < 1) out.push(el('span.badge', 'laundry'));
   if (id === 'bridge' && S.stage < 6 && logGate() === 'read' && power()) out.push(el('span.badge.go', '▸ job ready'));
   return { badges: out, running: running[0] };
@@ -400,16 +441,17 @@ function claimProbe(job) {
 }
 
 // Hangar ───────────────────────────────────────────────────────────────────────
-function subScreen(open) {
+function subScreen(open, kind = null) {
   const h = H; if (!h) return;
-  clear(h.sub); h.root.classList.add('hub--sub');
+  closeModals(h);
+  clear(h.sub); h.root.classList.add('hub--sub'); h.subKind = kind;
   let closed = false, inst = null;
   const onClose = () => {
     if (closed) return; closed = true;
     try { if (inst && inst.close) inst.close(); } catch (e) { console.warn(e); }
     if (H !== h) return;
-    h.root.classList.remove('hub--sub'); clear(h.sub);
-    settleJobs(); render(true);
+    h.root.classList.remove('hub--sub'); clear(h.sub); h.subKind = null;
+    closeModals(h); settleJobs(); notifyJobs(); render(true);
     setTimeout(() => { if (H === h && ui.scopeDepth === h.depth && !h.root.contains(document.activeElement)) ui.refocus('[data-first]'); }, 60);
   };
   try { inst = open(h.sub, onClose); if (closed && inst && inst.close) inst.close(); } catch (e) { console.error(e); onClose(); ui.toast('That console is out of order.', 'bad'); }
@@ -432,7 +474,7 @@ function bodyHangar(body) {
       st.maxSpeed != null ? el('div.readout', el('span.k', 'Speed'), el('span.v.mono', { text: num(st.maxSpeed) })) : null,
     ) : null,
     st && st.powerOK === false ? el('p.job-lock', 'TAM: “You’re drawing more than the reactor makes. Physics noticed. Pull something or tune it down.”') : null,
-    el('div.row.job-go', el('button.btn.primary.big', { dataset: { fid: 'fit', first: '1' }, onclick: () => subScreen((c, onClose) => openHangar(c, { onClose })) }, el('span', 'Fitting & Fabricator'), el('span.big-a', '▸'))),
+    el('div.row.job-go', el('button.btn.primary.big', { dataset: { fid: 'fit', first: '1' }, onclick: () => subScreen((c, onClose) => openHangar(c, { onClose }), 'hangar') }, el('span', 'Fitting & Fabricator'), el('span.big-a', '▸'))),
   ));
   if (fab.length) body.append(sec('Fabricator', `${fab.length} job${fab.length > 1 ? 's' : ''}`,
     el('div.probes', fab.map((j) => el('div.probe' + (jobDone(j) ? '.done' : ''),
@@ -451,7 +493,7 @@ function bodyMess(body) {
     el('div.opps', OPPONENTS.map((o, i) => {
       const ok = unlocked(o), c = cast(o.id);
       const w = S.dice.wins[o.id] | 0, l = S.dice.losses[o.id] | 0;
-      return el('button.btn.opp' + (ok ? '' : '.locked'), { disabled: !ok, dataset: ds({ fid: 'opp-' + o.id, first: i === 0 && ok ? '1' : null }), onclick: () => subScreen((cn, onClose) => openDice(cn, { opponent: o.id, onClose })) },
+      return el('button.btn.opp' + (ok ? '' : '.locked'), { disabled: !ok, dataset: ds({ fid: 'opp-' + o.id, first: i === 0 && ok ? '1' : null }), onclick: () => subScreen((cn, onClose) => openDice(cn, { opponent: o.id, onClose }), 'dice') },
         ok ? pic(o.id) : el('span.portrait.shade', { html: face(o.id) }),
         el('span.opp-n', { text: ok ? c.name.replace(/^Adjuster |^Capt\. /, '') : '???' }),
         el('span.opp-l', { text: ok ? o.line : (o.id === 'voss' ? 'After the story' : `After job ${o.stage}`) }),
@@ -467,15 +509,16 @@ function bodyMess(body) {
   ));
   const tab = S.flags.drink;
   body.append(sec('Laz’s bar', tab ? `on the tab: ${(DRINKS.find((d) => d.id === tab) || {}).name || tab}` : 'one drink per sortie',
-    el('div.drinks', DRINKS.map((d) => el('button.btn.drink' + (tab === d.id ? '.on' : ''), {
+    el('div.drinks', DRINKS.map((d) => el('button.btn.drink' + (tab === d.id ? '.on' : '') + (tab !== d.id && !canAfford(d.cost) ? '.broke' : ''), {
       disabled: tab === d.id || !canAfford(d.cost), dataset: { fid: 'drink-' + d.id }, onclick: () => {
         if (!canAfford(d.cost) || S.flags.drink === d.id) return;
         const had = S.flags.drink; addScrap(-d.cost); S.flags.drink = d.id; save(); sfx('ui_buy');
         ui.toast(`<b>${d.name}</b> is on the tab — ${d.fx} next sortie${had ? '. Laz pours the other one back in the bottle.' : ''}`, 'good'); render(false);
       } },
       el('span.drink-n', { text: d.name }), el('span.drink-fx.mono', { text: d.fx + ' · next sortie' }), el('span.drink-d', { text: d.desc }),
-      el('span.drink-c.mono', { text: tab === d.id ? 'ON THE TAB' : `${d.cost} scrap` })))),
+      el('span.drink-c.mono', { text: tab === d.id ? 'ON THE TAB' : `${d.cost} scrap` }, tab !== d.id && !canAfford(d.cost) ? el('small.drink-no', { text: `can’t afford · need ${d.cost - S.scrap} more` }) : null)))),
     tab ? el('p.dim.small', 'Only one drink rides along. Ordering another replaces it — no refunds, house policy.') : null,
+    DRINKS.some((d) => tab !== d.id && !canAfford(d.cost)) ? el('p.dim.small', 'LAZ: “No scrap, no pour. The tab is a figure of speech, not a credit line.”') : null,
   ));
   void h;
 }
@@ -518,9 +561,12 @@ function bodyArchive(body) {
         if (H === h) { render(false); setTimeout(() => { if (H === h && ui.scopeDepth === h.depth) ui.refocus(`[data-fid="play-${lg.id}"]`); }, 40); }
       } }), read ? 'Replay' : '▸ Play'));
   });
+  const empty = !Object.keys(S.logs).length;
   body.append(el('div.sec.panel.logs',
     el('div.sec-h', el('h2', 'Black box fragments'), el('span.tag', { text: `${Object.values(S.logs).filter((s) => s === 'read').length}/6 heard` })),
-    el('p.dim', 'Recovered from wrecks with our name on the hull. Each one is us, a few weeks from now, getting it wrong.'),
+    el('p.dim', empty ? 'Six empty cradles and a reader that hums to itself. Nothing recovered yet.' : 'Recovered from wrecks with our name on the hull. Each one is us, a few weeks from now, getting it wrong.'),
+    empty ? el('p.job-lock', 'KETTLE: “The reader is warm and the shelves are bare. Bring back a black box and I will have something to decrypt. Until then this room is, technically, a cupboard.”') : null,
+    empty ? el('div.row.job-go', el('button.btn', { dataset: { fid: 'goto-bridge', first: '1' }, onclick: () => enter('bridge') }, 'First job is on the Bridge ▸')) : null,
     el('div.loglist', rows)));
 }
 const GLY = '▓▒░#%&@$01<>/\\=+*';
@@ -536,7 +582,9 @@ function bodySim(body) {
   const h = H, go = (o) => h.ctx.launchDuel && h.ctx.launchDuel(o);
   if (S.stage < 1) {
     body.append(el('div.sec.panel.job.locked', el('div.job-k.mono', 'OUT OF ORDER'), el('h1.job-title', 'Sim Pod'),
-      el('p.job-lock', 'TAM’S NOTE, TAPED TO THE HATCH: “Sim pod’s full of Laz’s laundry. Fly one real job and I’ll dig it out. — T”')));
+      el('p.job-lock', 'TAM’S NOTE, TAPED TO THE HATCH: “Sim pod’s full of Laz’s laundry. Fly one real job and I’ll dig it out. — T”'),
+      el('p.dim', 'Something in there goes beep when you knock. Pip, probably. It has opinions about your flying and nowhere to load them.'),
+      el('div.row.job-go', el('button.btn', { dataset: { fid: 'goto-bridge', first: '1' }, onclick: () => enter('bridge') }, 'Fly a real job — Bridge ▸'))));
     return;
   }
   body.append(el('div.sec.panel.job',
@@ -578,22 +626,31 @@ function codeEntry(title, onCode) {
 function modal(build, initial, onClosed) {
   const h = H; if (!h) return;
   let open = true, pop = null;
-  const close = () => { if (!open) return; open = false; if (pop) pop(); m.remove(); if (onClosed) onClosed(); };
+  // close(true) = swept away by navigation: tear down without the "what next" callback
+  const close = (swept) => { if (!open) return; open = false; h.modals.delete(close); m._live = false; if (pop) pop(); m.remove(); if (onClosed && swept !== true) onClosed(); };
   const m = el('div.modal.hub-modal');
+  m._live = true;
   m.append(build(close));
   m.addEventListener('click', (e) => { if (e.target === m) close(); });
   h.root.append(m);
-  pop = ui.pushScope(m, { onBack: close, initial: initial || '.btn.primary' });
+  h.modals.add(close);
+  pop = ui.pushScope(m, { onBack: () => close(), initial: initial || '.btn.primary' });
   return close;
 }
 
-function systemMenu() {
-  const h = H; if (!h) return;
+function systemMenu(focus) {
+  const h = H; if (!h || h.closed) return;
+  closeModals(h); // never two drawers, never a drawer under a room
+  if (h.room || h.root.classList.contains('hub--sub')) return;
   modal((close) => el('div.panel.dialog.sysmenu',
     el('h2', 'System'),
     el('p.dim.mono', { text: `STAGE ${S.stage}/6 · ${S.scrap} SCRAP · ${S.stats.missions | 0} SORTIES` }),
-    el('button.btn.wide', { onclick: close }, 'Back to the ship'),
-    el('button.btn.wide', { onclick: () => { close(); if (h.ctx.openSettings) h.ctx.openSettings(() => { if (H === h && ui.scopeDepth === h.depth) ui.refocus('[data-fid="sys"]'); }); } }, 'Settings'),
+    el('button.btn.wide.sys-ship', { onclick: () => close() }, 'Back to the ship'),
+    el('button.btn.wide.sys-set', { onclick: () => {
+      close(); // the drawer is gone (DOM + scope) before Settings mounts…
+      const reopen = () => { if (H !== h || h.closed) return; h.sysHold = performance.now() + 250; if (!h.room && !h.root.classList.contains('hub--sub') && ui.scopeDepth === h.depth) systemMenu('.sys-set'); };
+      if (h.ctx.openSettings) h.ctx.openSettings(reopen); // …and Back from Settings returns one level up, to System; Back again is the deck plan
+    } }, 'Settings'),
     el('button.btn.wide.danger', { onclick: async () => { close(); if (await ui.confirm('Leave the Bad Penny and return to the title screen?<br><span class="dim">Progress is saved. Jobs keep running.</span>', 'Exit to title', 'Stay')) { save(); if (h.ctx.exitToTitle) h.ctx.exitToTitle(); } } }, 'Exit to title'),
-  ), '.btn');
+  ), typeof focus === 'string' ? focus : '.btn', () => { h.sysHold = performance.now() + 250; }); // (also wired straight to onclick: ignore the event)
 }

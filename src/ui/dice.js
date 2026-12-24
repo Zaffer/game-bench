@@ -191,19 +191,19 @@ const ICON = {
   SS: `<svg viewBox="0 0 34 24" class="ic bolt"><g transform="translate(-2 0)">${BOLT}</g><g transform="translate(12 0)">${BOLT}</g></svg>`,
   K: '<svg viewBox="0 0 24 24" class="ic line"><circle cx="12" cy="12" r="7.5"/><path d="M6.5 17.5 17.5 6.5"/></svg>',
   C: '<svg viewBox="0 0 24 24" class="ic line"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8 20.2 7.2M9.5 3.6 12 6l2.5-2.4M9.5 20.4 12 18l2.5 2.4M3.2 10.6l3.3-.9-.9-3.3M20.8 13.4l-3.3.9.9 3.3M3.2 13.4l3.3.9-.9 3.3M20.8 10.6l-3.3-.9.9-3.3"/></svg>',
-  X: '<svg viewBox="0 0 24 24" class="ic fill"><ellipse cx="12" cy="15.6" rx="4.6" ry="3.8"/><circle cx="5.6" cy="10.6" r="2.1"/><circle cx="9.6" cy="6.4" r="2.2"/><circle cx="14.4" cy="6.4" r="2.2"/><circle cx="18.4" cy="10.6" r="2.1"/></svg><b class="fx2">×2</b>',
+  X: '<svg viewBox="0 0 24 24" class="ic fill"><ellipse cx="12" cy="15.6" rx="4.6" ry="3.8"/><circle cx="5.6" cy="10.6" r="2.1"/><circle cx="9.6" cy="6.4" r="2.2"/><circle cx="14.4" cy="6.4" r="2.2"/><circle cx="18.4" cy="10.6" r="2.1"/></svg><b class="fx2" data-t="×2"></b>',
   E: '<svg viewBox="0 0 24 24" class="ic line"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="5.8" opacity=".75"/><circle cx="12" cy="12" r="9.4" opacity=".45"/></svg>',
   B: '<svg viewBox="0 0 24 24" class="ic fill"><path d="M5 10.5h14v10H5z"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="15.4" r="1.7" class="hole"/></svg>',
   L: '<svg viewBox="0 0 24 24" class="ic fill"><text x="12" y="19.5" text-anchor="middle" font-size="22" font-weight="700" font-family="Georgia,\'Times New Roman\',serif">§</text></svg>',
 };
 function faceHTML(id, f, val) {
-  if (f == null) return '<span class="q">?</span>';
+  if (f == null) return '<span class="q" data-t="?"></span>'; // glyph text comes from CSS (data-t) so a rod's innerText stays empty and its aria-label speaks
   if (typeof f === 'number') {
     const on = PIPS[Math.min(9, f)] || [];
     let h = '<span class="pips">'; for (let i = 0; i < 9; i++) h += on.includes(i) ? '<i></i>' : '<u></u>'; h += '</span>';
-    return h + ((DICE_DEFS[id].mult || 1) > 1 ? '<b class="fx2">×2</b>' : '');
+    return h + ((DICE_DEFS[id].mult || 1) > 1 ? '<b class="fx2" data-t="×2"></b>' : '');
   }
-  if (f === 'E' && val) return `${ICON.E}<b class="num">${val}</b>`;
+  if (f === 'E' && val) return `${ICON.E}<b class="num" data-t="${val}"></b>`;
   return ICON[f] || '';
 }
 const faceKind = (f) => (typeof f === 'number' ? 'p' : f);
@@ -459,7 +459,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       $.turnlbl.textContent = who === 'you' ? 'YOUR REACTOR' : `${O.name.toUpperCase()}'S REACTOR`;
       $.dice = m.t.dice.map((x) => dieEl(x.id, null, '.big.idle'));
       $.rods = m.t.dice.map((x, i) => el('div.sc-rod', { tabindex: '0', role: 'img', dataset: { tag: ROD_TAG[x.id] || '', silent: 1 },
-        onmouseenter: () => rodInfo(i), onfocus: () => rodInfo(i), onclick: () => rodInfo(i), onmouseleave: () => rodInfo(-1), onblur: () => rodInfo(-1) }, $.dice[i]));
+        onmouseenter: () => rodInfo(i), onfocus: () => rodInfo(i), onclick: () => rodInfo(i), onmouseleave: () => { rodInfo(-1); if (document.activeElement === $.rods[i] && m.phase === 'you' && !$.push.disabled) $.push.focus({ preventScroll: true }); }, onblur: () => rodInfo(-1) }, $.dice[i]));
       $.tray.replaceChildren(...$.rods);
       m.t.dice.forEach((x, i) => rodLabel(i));
       rodInfo(-1);
@@ -506,7 +506,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       });
       const coolWorks = ev.heatBefore + ev.spikes > 0;
       for (let k = 0; k < els.length; k++) {
-        if (!skipRoll) await wait((k === 0 ? (opp ? 200 : 250) : (opp ? 45 : 60)) + (tense && k === els.length - 1 ? 100 : 0));
+        if (!skipRoll) await wait((k === 0 ? (opp ? (t.rolls > 1 ? 140 : 200) : 250) : (opp ? 45 : 60)) + (tense && k === els.length - 1 ? 100 : 0));
         if (!alive()) { timers.forEach(clearInterval); return; }
         clearInterval(timers[k]);
         const di = ev.idx[k], x = t.dice[di], e = els[k], f = x.face;
@@ -516,12 +516,12 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
         else if (f === 'C') e.classList.add('cooled');
         // name the special doing its thing, right on the rod
         if (typeof f === 'number') { if ((DICE_DEFS[x.id].mult || 1) > 1) rodPop(di, `TWIN ×2 = ${x.val}`); }
-        else if (f === 'C') rodPop(di, coolWorks ? 'COOLANT −1 HEAT' : 'COOLANT · CORE COLD');
-        else if (f === 'X') rodPop(di, 'PAW ×2 ALL PIPS');
-        else if (f === 'B') rodPop(di, `STRONGBOX +${BOX_VALUE} SAFE`);
+        else if (f === 'C') rodPop(di, coolWorks ? 'COOLANT −1 HEAT' : 'COOLANT · NO HEAT');
+        else if (f === 'X') rodPop(di, 'PAW ×2 ALL');
+        else if (f === 'B') rodPop(di, `STRONGBOX +${BOX_VALUE}`);
         else if (f === 'L') rodPop(di, who === 'you' ? 'LIEN SERVED' : 'LIEN ON YOU', who === 'you' ? 'good' : 'bad');
         else if (f === 'E') rodPop(di, x.val ? `ECHO COPIES ${x.val}` : 'ECHO · ALARM', x.val ? 'good' : 'bad');
-        else if (f === 'SS') rodPop(di, 'DOUBLE SPIKE +2 HEAT', 'bad');
+        else if (f === 'SS') rodPop(di, '⚡⚡ +2 HEAT', 'bad');
         else if (f === 'K') rodPop(di, 'SPENT', 'bad');
         rodLabel(di);
       }
@@ -569,7 +569,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       $[who + 'Gauge'].classList.remove('chunk'); void $[who + 'Gauge'].offsetWidth; $[who + 'Gauge'].classList.add('chunk');
       $.math.innerHTML = `score ${m[who] - pot} + ${pot} = <b class="amber">${m[who]}</b>`;
       countTo($.pot, pot, 0, 240); paintGauges();
-      await wait(450); $.pot.parentNode.classList.remove('banked');
+      await wait(who === 'opp' ? 380 : 450); $.pot.parentNode.classList.remove('banked');
     }
 
     async function playerTurn() {
@@ -600,11 +600,11 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       if (m.final && m.you >= m.target) callout(`${O.name} gets one turn to beat ${m.you}`, '');
       const t = m.t;
       const lbl = `${O.name.toUpperCase()}'S REACTOR`;
-      await wait(260); if (!alive()) return;
+      await wait(180); if (!alive()) return;
       for (;;) {
         $.turnlbl.textContent = lbl;
         const ev = rollTurn(t); await showRoll(ev, 'opp'); if (!alive()) return;
-        if (t.bust) { say(line(oid, 'selfBust'), 'angry'); await wait(1100); return; } // banter never holds the game up, the SCRAM stamp does
+        if (t.bust) { say(line(oid, 'selfBust'), 'angry'); await wait(950); return; } // banter never holds the game up, the SCRAM stamp does
         if (ev.pips >= 20 && Math.random() < 0.7) say(line(oid, 'bigRoll'), 'happy');
         if (!liveIds(t).length) { await wait(350); await doBank('opp', true); return; }
         const dec = aiDecide(oid, t, { my: m.opp, opp: m.you, target: m.target, final: m.final });
@@ -613,7 +613,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
         else if (dec.why === 'must' && Math.random() < 0.5) mood('worried');
         else if (dec.why === 'greed' && p >= 35 && Math.random() < 0.6) say(line(oid, 'taunt'), 'happy');
         $.turnlbl.textContent = `${lbl} · ${dec.act === 'push' ? 'PUSHES ON…' : 'BANKS'}`; // the roll's own callout + sum stay readable
-        await wait(dec.act === 'push' ? 400 : 340); if (!alive()) return;
+        await wait(dec.act === 'push' ? Math.max(230, 380 - 45 * (t.rolls - 1)) : 300); if (!alive()) return; // one readable beat per decision, quicker deep into a long turn
         if (dec.act === 'bank') { await doBank('opp'); return; }
       }
     }
@@ -631,7 +631,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
         if (closer === 'you') { if (m.you !== m.opp) break; closer = null; } else if (!closer && m.opp >= m.target) closer = 'opp';
         if (!closer && m.round >= ROUND_CAP && m.you !== m.opp) break;
         m.round++;
-        await wait(200); if (!alive()) return;
+        await wait(150); if (!alive()) return;
       }
       finish();
     })();

@@ -49,12 +49,12 @@ await badPenny.wait(ms)     // real-time wait (hub jobs), max 60 s per call
 
 World units are metres; +x is right, +y is up; bearings are degrees counter-clockwise from +x.
 
-- `scene`: `title | intro | hub | play | paused | debrief | fail`
+- `scene`: `title | intro | hub | play | paused | debrief | fail` (`debrief` also covers the credits roll after the final mission — click `Skip` or press `back`)
 - `storyComplete`, `stage`, `scrap`, `frame`
 - `ui`: visible menu buttons (when a menu/dialog is open). `dialogue`: text of an open conversation.
 - `hub`: `{ next, nextRoom, room }` — **`next` always says the one thing that advances the story.**
 - In a mission (`scene: "play"`):
-  - `mission`: `{ id, objective, hint, timer, time, cutscene, choiceOpen, bound }` — `hint` is the on-screen tutorial prompt; `cutscene: true` means controls are briefly locked; `bound` is the arena radius around (0,0).
+  - `mission`: `{ id, objective, hint, timer, time, cutscene, choiceOpen, bound, rescuesLeft, checkpoint, timesDowned, damageTakenFrom }` — `hint` is the on-screen tutorial prompt; `cutscene: true` means controls are briefly locked; `bound` is the arena radius around (0,0).
   - `comms`: the last radio lines (the story).
   - `player`: position, velocity, `hull`, `shield`, `heat/heatCap`, `overheated`, `kicks`, `tether` (`{id, kind}` or null), `tetherRange`, `down`, `invulnerable`.
   - `objectiveTarget`: `{ id, kind, x, y, dist, bearingDeg }` when the HUD shows a nav marker.
@@ -89,7 +89,9 @@ while (o.scene === 'play') {
   **Auditors** snipe along a visible laser; break line of sight with a rock. **Lien** drones explode on contact — and hurt
   other enemies too. **Matriarch**: armoured from the front; hit the rear or slam a rock into her to stun.
   **Fine Print** (frigate): destroy both shield generators before the hull takes damage. **Echo**: dodges like you do.
-- Being downed is not a fail state on Story/Standard: Pip drags you clear and the fight resumes (bosses heal a little, you lose 15 % of the sortie's scrap). Mission 3 fails if the Bad Penny is destroyed.
+- **Being downed**: Pip drags you clear and the fight resumes, but only `mission.rescuesLeft` times per checkpoint (Standard: 3, Story: unlimited, Brutal: 0; the tutorial mission is always unlimited). Each rescue costs 15 % of the sortie's scrap and lets a boss heal a little. Out of rescues → `scene: "fail"` with a **Retry from checkpoint** button (`mission.checkpoint` shows how far you've banked; rescues refill at every checkpoint). After a failed retry the fail screen also offers *Switch to Story difficulty & retry*. Mission 3 also fails if the Bad Penny is destroyed.
+- **Story beats**: at big moments the game letterboxes and the world freezes (`mission.cutscene: true`); just keep calling `act({ms: 1000})` (or `press('ok')` to skip radio lines) until it clears. One beat in mission 5 opens a dialogue choice (`mission.choiceOpen`, buttons in `ui()`).
+- If fights feel too hard: build and fit gear in the HANGAR between missions (you earn enough scrap for an upgrade or two after every mission), vent heat as a weapon, and use rocks.
 
 ### The hub (the ship is the menu)
 

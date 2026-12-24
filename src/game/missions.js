@@ -39,7 +39,7 @@ export const Mission = {
     if (b && !def.noBanner) hud.banner(b.title, this.cp ? 'checkpoint' : def.sub || '', 3600);
   },
   /** Pip can drag you clear a couple of times per checkpoint. Story: always. Brutal: never. The tutorial: always. */
-  _refill() { const d = S.settings.difficulty; this.rescues = this.def.mode === 'duel' ? Infinity : this.def.safe || d === 'story' ? Infinity : d === 'brutal' ? 0 : 2; hud.setRescues(this.rescues); },
+  _refill() { const d = S.settings.difficulty; this.rescues = this.def.mode === 'duel' ? Infinity : this.def.safe || d === 'story' ? Infinity : d === 'brutal' ? 0 : 3; hud.setRescues(this.rescues); },
   checkpoint(n) { if (n <= this.cp) return; this.cp = n; this.bank = Math.round(W.stats.scrap); this._refill(); for (const p of W.players) if (p && !p.down) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35); } if (W.pop && W.players[0]) W.pop(W.players[0].x, W.players[0].y + 3, 'CHECKPOINT', 'teal'); audio.sfx('objective', { vol: 0.4, pitch: 0.8 }); },
 
   _down(p) {
@@ -193,7 +193,7 @@ export const MISSIONS = {
 
   // ═════════════════════════════════════ M2 — PAPER TRAIL ══════════════════════════════════
   m2: {
-    theme: 'hollow', seed: 4, bound: 120, par: 420, sub: 'Coordinates from a dead woman',
+    theme: 'hollow', seed: 4, bound: 120, par: 420, sub: 'Coordinates from a dead woman', dmg: 0.8,
     setup(o) {
       this.wreck = W.spawnProp('wreck', 30, 8, { seed: 2, rot: -0.6, r: 8 });
       W.rockField(85, 115, { avoid: [{ x: 30, y: 8, r: 14 }, { x: -70, y: 0, r: 10 }, { x: 6, y: -6, r: 8 }] });
@@ -211,6 +211,7 @@ export const MISSIONS = {
         music('none'); yield 0.8;
       }
       Mission.checkpoint(1);
+      if (cp < 2) {
       // Voss: his ships arrive first, then his voice
       const p = P(), a0 = Math.atan2(p.y - m.wreck.y, p.x - m.wreck.x);
       w = wave([['bailiff', 1], ['notary', 1]], { rmin: 26, rmax: 30, arc: 0.5, dir: a0 });
@@ -228,15 +229,16 @@ export const MISSIONS = {
       if (!w.every((e) => e.dead)) { tut('m2_yank'); hud.hint(G('While tethered: {kick} to YANK — light things come to you, you fly to heavy things')); }
       yield () => { if (yanked) { hud.dropTut(); hud.hint(''); } return w.every((e) => e.dead); };
       hud.hint(''); hud.dropTut(); combat(false);
+      }
       Mission.checkpoint(2);
       // the box
       m.box = W.spawnProp('blackbox', m.wreck.x - 9, m.wreck.y - 6); fx.ring(m.box.x, m.box.y, 4, COL.amber, 0.5);
       say('m2_box'); hud.objective('Tether the black box fragment', m.box);
       yield () => !!m.box.tetheredBy;
       combat(true); say('m2_wave2'); hud.objective('Protect the fragment until Kettle plots the jump');
-      w = wave([['bailiff', 2], ['notary', 1], ['mite', 6]], { rmin: 34, rmax: 42 });
+      w = wave([['bailiff', 1], ['notary', 1], ['mite', 6]], { rmin: 34, rmax: 42 });
       let t = 40; W.hooks.step = (dt) => { t -= dt; hud.timer(t > 0 ? `JUMP PLOT ${Math.ceil(t)}s` : ''); leash(m.box); };
-      yield 14; const w3 = wave([['bailiff', 1], ['mite', 7]], { rmin: 34, rmax: 42 });
+      yield 14; const w3 = wave([['bailiff', 1], ['mite', 6]], { rmin: 34, rmax: 42 });
       yield () => t <= 0 || (w.every((e) => e.dead) && w3.every((e) => e.dead));
       W.hooks.step = null; hud.timer('');
       hud.objective('Grab the fragment and hold on', m.box);
@@ -415,8 +417,8 @@ export const MISSIONS = {
       const pulses = []; W._maxDivers = 4;
       W.hooks.draw = (A, T) => {
         // the wound itself
-        for (let i = 0; i < 5; i++) A.add(L.x, L.y, -3, 26 - i * 4 + Math.sin(T * (1 + i * 0.4) + i) * 1.5, 2.0, 0.9 + i * 0.25, 3.8, 0.1 + i * 0.05, T * (0.2 + i * 0.1) * (i % 2 ? 1 : -1), 1, SHAPE.RING, 0.14);
-        A.add(L.x, L.y, -3, 20 + Math.sin(T * 2) * 2, 2.2, 1.2, 3.6, 0.3); A.add(L.x, L.y, -3, 7, 4, 4, 4, 0.75);
+        for (let i = 0; i < 5; i++) A.add(L.x, L.y, -3, 26 - i * 4 + Math.sin(T * (1 + i * 0.4) + i) * 1.5, 2.0, 0.9 + i * 0.25, 3.8, 0.06 + i * 0.03, T * (0.2 + i * 0.1) * (i % 2 ? 1 : -1), 1, SHAPE.RING, 0.14);
+        A.add(L.x, L.y, -3, 20 + Math.sin(T * 2) * 2, 2.2, 1.2, 3.6, 0.2); A.add(L.x, L.y, -3, 6, 4, 4, 4, 0.55);
         for (const pz of pulses) { A.add(L.x, L.y, 0.5, pz.r * 2, 3.2, 1.2, 4, 0.9, 0, 1, SHAPE.RING, Math.min(0.2, 1.6 / pz.r)); A.add(L.x, L.y, 0.5, pz.r * 2 + 1.2, 2, 0.8, 3.5, 0.35, 0, 1, SHAPE.RING, Math.min(0.3, 3 / pz.r)); }
       };
       W.hooks.step = (dt) => {
@@ -444,9 +446,9 @@ export const MISSIONS = {
       Mission.checkpoint(2);
       // Echo
       gfx.addShake(1); audio.sfx('warp'); audio.sfx('boss_phase'); fx.nova(L.x, L.y, 16, COL.violet, 1.5);
-      const boss = W.spawnEnemy('echo', L.x, L.y - 4, {});
+      const boss = W.spawnEnemy('echo', L.x, L.y - 17, { rot: -Math.PI / 2 });
       hud.objective('');
-      if (cp < 2 || Mission.retries === 0) yield* beat('m6_echo_arrives', { x: boss.x, y: boss.y - 3, h: 30 }, { pre: 1.8 }); else yield 1.5;
+      if (cp < 2 || Mission.retries === 0) yield* beat('m6_echo_arrives', { x: boss.x, y: boss.y - 2, h: 24 }, { pre: 1.8 }); else yield 1.5;
       hud.boss(boss); music('boss'); hud.objective('Break the loop'); W.zoomBias = 1.1;
       let pulseT = 0, ph = 1;
       W.hooks.bossPhase = (e, n) => { ph = n; if (n === 2) { say('m6_echo_p2'); wave([['echoling', 3]], { x: L.x, y: L.y, rmin: 5, rmax: 10 }); } else { say('m6_echo_p3'); audio.intensity(1); hud.hint(G('The Lantern is pulsing — {kick} THROUGH the wave')); pulseT = 3; } };

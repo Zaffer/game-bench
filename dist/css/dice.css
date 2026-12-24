@@ -25,6 +25,7 @@
 .die .fx2{position:absolute;right:7%;bottom:4%;font:800 calc(var(--sz)*.2)/1 var(--mono);color:var(--pip);opacity:.85}
 .die .num{position:absolute;font:800 calc(var(--sz)*.4)/1 var(--mono);color:#fff;text-shadow:0 0 calc(var(--sz)*.1) var(--teal),0 .1rem .1rem #000}
 .die .q{font:800 calc(var(--sz)*.46)/1 var(--mono);opacity:.3}
+.die [data-t]::before{content:attr(data-t)}
 .die[data-k=E] .ic{width:82%;height:82%}
 .die[data-k=S],.die[data-k=SS]{box-shadow:inset 0 0 0 calc(var(--sz)*.03) rgba(255,138,60,.7),inset 0 0 calc(var(--sz)*.25) rgba(255,110,30,.35),0 0 calc(var(--sz)*.22) rgba(255,110,30,.5),0 calc(var(--sz)*.08) calc(var(--sz)*.12) rgba(0,0,0,.6)}
 .die[data-k=C]{box-shadow:inset 0 0 0 calc(var(--sz)*.03) rgba(111,227,214,.8),0 0 calc(var(--sz)*.22) rgba(111,227,214,.5),0 calc(var(--sz)*.08) calc(var(--sz)*.12) rgba(0,0,0,.6)}
@@ -140,8 +141,28 @@
 .sc-match[data-turn=opp] .sc-table{background:radial-gradient(ellipse at 50% 45%,rgba(84,38,34,.45),rgba(10,13,20,.95) 80%),var(--panel)}
 .sc-turnlbl{font-size:.78rem;letter-spacing:.3em;color:var(--dim);font-weight:700}
 .sc-match[data-turn=you] .sc-turnlbl{color:var(--amber)}.sc-match[data-turn=opp] .sc-turnlbl{color:#ff8f7a}
-.sc-tray{display:flex;gap:calc(var(--ds)*.14);justify-content:center;padding:1rem 0 1.5rem}
-.sc-status{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:1.6rem;align-items:center;width:100%;max-width:52rem}
+.sc-tray{display:flex;gap:calc(var(--ds)*.14);justify-content:center;padding:1.3rem 0 1.5rem}
+/* a rod = the die + its name tag (above) + a chip naming the special face that just fired */
+.sc-rod{position:relative;display:flex;flex:none;outline:none;cursor:help;-webkit-tap-highlight-color:transparent}
+.sc-rod::before{content:attr(data-tag);position:absolute;left:50%;top:-1.2rem;transform:translateX(-50%);font:700 .62rem/1 var(--mono);letter-spacing:.14em;color:var(--teal);white-space:nowrap;opacity:.9;pointer-events:none}
+.sc-rod:focus::before,.sc-rod.sel::before{color:var(--amber);opacity:1}
+.sc-rod.pop::before{opacity:0}
+.scram .sc-rod:focus,.scram .sc-rod:focus-visible{outline:none;box-shadow:none}
+.sc-rod:focus .die,.sc-rod.sel .die{outline:.14rem solid var(--amber);outline-offset:.22rem}
+.sc-rod::after{content:attr(data-pop);position:absolute;left:50%;top:-.55rem;transform:translateX(-50%);z-index:2;display:none;white-space:nowrap;pointer-events:none;
+  font:800 .64rem/1 var(--mono);letter-spacing:.08em;padding:.24rem .42rem;color:#0a1404;background:var(--green);box-shadow:0 .15rem .5rem rgba(0,0,0,.6)}
+.sc-rod.pop::after{display:block;animation:sc-rodpop .45s cubic-bezier(.3,1.6,.5,1) both}
+.sc-rod.pop.bad::after{background:var(--or);color:#160a02}
+@keyframes sc-rodpop{0%{opacity:0;transform:translateX(-50%) translateY(.9rem) scale(.6)}60%{opacity:1;transform:translateX(-50%) translateY(-.25rem) scale(1.18)}100%{opacity:1;transform:translateX(-50%)}}
+.sc-rodinfo{min-height:1.2rem;max-width:56rem;font-size:.8rem;line-height:1.2;color:var(--dim);text-align:center;letter-spacing:.03em}
+.sc-rodinfo b{color:var(--ink);letter-spacing:.08em;text-transform:uppercase;font-size:.92em}
+.sc-rodinfo.on{color:#d9d4c7}.sc-rodinfo.on b{color:var(--amber);margin-right:.35rem}
+.sc-status{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:1.6rem;align-items:center;width:100%;max-width:56rem}
+.sc-tally{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.sc-math{font-size:.86rem;letter-spacing:.03em;color:#cfcabd;min-height:1.15rem;line-height:1.25}
+.sc-math b{color:var(--ink)}.sc-math b.amber{color:var(--amber)}.sc-math .arr{color:var(--mute);margin:0 .2rem}.sc-math .green{color:var(--green)}
+.sc-rules{font-size:.8rem;letter-spacing:.04em;color:var(--dim);text-align:center;line-height:1.25;padding-top:.3rem;border-top:1px dashed var(--line);width:100%;max-width:60rem}
+.sc-rules b{color:var(--ink);font-weight:700}.sc-rules b.sc-or{color:var(--or)}
 .sc-heat,.sc-pot{display:flex;flex-direction:column;gap:.2rem}
 .sc-lamps{display:flex;gap:.45rem}
 .sc-lamps i{width:1.9rem;height:1.9rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a3a30,#1a1412 70%);border:.14rem solid #000;box-shadow:0 0 0 1px var(--line2),inset 0 -.2rem .3rem rgba(0,0,0,.6);transition:background .15s,box-shadow .15s}
@@ -190,7 +211,7 @@
   .sc-main{gap:.45rem}
   .sc-head h1{font-size:1.5rem}
   .sc-oppcard .sc-port{width:8.5rem}
-  .sc-tray{padding:.5rem 0 1.3rem}
+  .sc-tray{padding:1.05rem 0 1.25rem}.sc-table{padding:.35rem .8rem;gap:.15rem}.sc-rules{font-size:.64rem;padding-top:.15rem}.sc-rodinfo{font-size:.72rem;min-height:1rem}.sc-math{font-size:.78rem}.sc-status{gap:1rem}
   .sc-big{min-height:3.7rem}.sc-big b{font-size:1.4rem}
   .sc-pot b{font-size:2.2rem}.sc-lamps i{width:1.6rem;height:1.6rem}
   .sc-stamp{font-size:3.6rem}
@@ -210,7 +231,7 @@
   .sc-side{display:grid;grid-template-columns:8rem minmax(0,1fr);grid-template-rows:auto 1fr;gap:.4rem .8rem}
   .sc-side .sc-port{grid-row:1/3}
   .sc-table{justify-content:center;gap:1.5rem}
-  .sc-status{grid-template-columns:auto 1fr;gap:.8rem 1.6rem}.sc-call{grid-column:1/3;text-align:center}
+  .sc-status{grid-template-columns:auto 1fr;gap:.8rem 1.6rem}.sc-tally{grid-column:1/3;text-align:center}
   .sc-sub{display:block;margin:.2rem 0 0}
   .sc-slots{flex-wrap:wrap;gap:.4rem}.sc-slot{width:4.6rem}.sc-slot small{display:none}
   .sc-big{min-height:5.2rem}

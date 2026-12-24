@@ -18,7 +18,7 @@ const grp = (member, filter) => ((member << 16) | filter) >>> 0;
 const MAT_FLASH = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) });
 const MAT_FLASH_SOFT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.2, 1.2) }); // big hulls: a blink, not a white-out
 export const MAT_ECHOLING = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a4a9a, roughness: 0.6, metalness: 0.5, flatShading: true, emissive: 0x1a0a30 });
-export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xa3958a, roughness: 0.95, metalness: 0.15, flatShading: true });
+export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xcbbcae, roughness: 0.9, metalness: 0.1, flatShading: true, emissive: 0x0d0906 });
 const MAXB = 1600;
 const ROCK_VARIANTS = 6, ROCK_CAP = 96;
 const TAU = Math.PI * 2;
@@ -712,6 +712,8 @@ export const W = {
           const dealt = this.damage(e, B.dmg[i], { src: owner, ang, team, crit: B.flags[i] & 2, what: 'gunfire' });
           if (dealt > 0 || e.type === 'enemy') { fx.hit(x, y, ang, this.colList[B.col[i]], (B.flags[i] & 2) > 0); if (team === TEAM.PLAYER && e.type === 'enemy') audio.sfx('hit', { vol: 0.4, pitch: 0.9 + Math.random() * 0.3 }); }
           if ((B.flags[i] & 1) && e.body && !e.dead && !e.fixed) e.body.applyImpulse({ x: B.vx[i] * 0.03, y: B.vy[i] * 0.03 }, true);
+          else if (team === TEAM.PLAYER && e.type === 'enemy' && e.body && !e.dead && !e.def.boss && !e.def.attached) { const sp = Math.hypot(B.vx[i], B.vy[i]) || 1, k = Math.min(2.4, B.dmg[i] * 0.13) * Math.min(1.5, e.mass); e.body.applyImpulse({ x: (B.vx[i] / sp) * k, y: (B.vy[i] / sp) * k }, true); } // every hit shoves: shots have weight
+          if ((B.flags[i] & 2) && dealt > 0) { fx.ring(x, y, 2.2, COL.white, 0.18, 0.12, 0.9); fx.hitstop = Math.max(fx.hitstop, 0.018); }
           B.pierce[i]--; B.last[i] = e.id;
         }
         if (B.pierce[i] <= 0) { this._killBullet(i); break; }
@@ -819,7 +821,7 @@ export const W = {
       const x = L(e.px, e.x), y = L(e.py, e.y);
       if (e.type === 'player') {
         m.position.set(x, y, 0); m.rotation.z = e.rot; m.rotation.x = e.roll;
-        m.visible = !(e.iframes > 0 && !e.down && e.kicking <= 0 && Math.floor(T * 20) % 2 === 0);
+        m.visible = !(e.iframes > 0 && !e.down && e.kicking <= 0 && !this.hold && Math.floor(T * 20) % 2 === 0);
         if (e.down) { m.rotation.x = T * 2; m.rotation.z = e.rot + T; }
         if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : MAT_BODY;
       } else if (e.type === 'enemy') {
