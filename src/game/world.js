@@ -303,7 +303,9 @@ export const W = {
     if (!def.attached && e.r >= 0.8) fx.hitstop = Math.max(fx.hitstop, 0.022);
     gfx.kick((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
     this.dropScrap(e.x, e.y, (def.scrap || 4) * (1 + Math.min(0.6, this.combo * 0.03)), e.r + 1); // kill chains pay better
-    if (Math.random() < (def.heal || 0.05)) this.PK.push({ x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), val: 14, life: 14, kind: 1 });
+    // slams and slings shake repair paste loose far more often than gunfire does: the clever kill is also the one that keeps you alive
+    if (Math.random() < (info.sling ? 0.6 : def.heal || 0.05)) this.PK.push({ x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), val: info.sling ? 18 : 14, life: 14, kind: 1 });
+    if (info.sling && info.src && info.src.type === 'player') info.src.heat = Math.max(0, info.src.heat - 18);
     this.stats.kills++; S.stats.kills++;
     this.combo++; this.comboT = 2.6;
     if (this.combo > 0 && this.combo % 8 === 0) this.say('kill_streak', 0.6);

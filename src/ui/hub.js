@@ -281,7 +281,7 @@ const whereIs = (c) => CREW.where[c] || HOME[c];
 const occupants = (room) => CREW_ORDER.filter((c) => whereIs(c) === room);
 const visitors = (room) => occupants(room).filter((c) => HOME[c] !== room);
 const roomTag = (id) => (ROOM[id] ? ROOM[id].name.toUpperCase() : '');
-const shortName = (c) => (c === 'oda' ? 'Captain' : c === 'biscuit' ? 'The Admiral' : cast(c).name.split(' ').pop());
+const shortName = (c) => (c === 'oda' ? 'Captain' : c === 'biscuit' ? 'Admiral' : c === 'log' ? 'Box' : cast(c).name.split(' ').pop());
 const calmMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 const propFor = (id) => PROPS[id].replace('<!--cat-->', whereIs('biscuit') === id ? CAT_AT[id] || '' : '');
 

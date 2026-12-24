@@ -83,7 +83,7 @@ while (o.scene === 'play') {
   pass through bullets and the Lantern's pulse waves.
 - **TETHER** latches the first thing along your aim within `tetherRange`: rocks, cargo, the black box, mines,
   enemies. Towed objects follow on a rope. Swing and release to **sling**; **KICK while tethered = YANK**
-  (light things fly to you, you fly to heavy things). Slung rocks/enemies do heavy collision damage.
+  (light things fly to you, you fly to heavy things). Slung rocks/enemies do heavy collision damage, and sling kills usually drop a repair pickup and bleed heat.
 - Mission objects are delivered by towing them: black box → the Bad Penny (get it within ~25 m of the ship's centre),
   power cells → empty pylons (`props` with `kind:"pylon", active:false`), contract crates → the beacon at (−60, 0).
 - Enemies: **Mites** swarm and dive (red flash = dive). **Welders** latch on (kick to shake). **Haulers** throw glowing rocks.
