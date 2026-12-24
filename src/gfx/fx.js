@@ -152,8 +152,8 @@ export const fx = {
   },
   engine(x, y, ang, speed, col = COL.teal, size = 1) {
     // called per sim-frame per engine; emits a short-lived streak
-    const a = ang + Math.PI + (Math.random() - 0.5) * 0.25, s = 9 + speed * 0.3;
-    this.p(x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.16 + Math.random() * 0.1, s0: 0.5 * size, s1: 0.08, col, a: 0.8, drag: 2, z: 0.2 });
+    const a = ang + Math.PI + (Math.random() - 0.5) * 0.2, s = 8 + speed * 0.25;
+    this.p(x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.2 + Math.random() * 0.12, s0: 0.62 * size, s1: 0.06, col, a: 0.75, drag: 1.5, z: 0.2, stretch: 0.11 });
   },
   warpIn(x, y, r, col = COL.magenta) {
     this.ring(x, y, r * 2.2, col, 0.5, 0.08, 1);

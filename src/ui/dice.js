@@ -480,7 +480,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       if (x) { $.rodinfo.innerHTML = `<b>${DICE_DEFS[x.id].name}</b> ${ROD_NOTE[x.id] || ''}`; $.rodinfo.classList.add('on'); return; }
       const sp = [...new Set(m.t.dice.map((y) => y.id).filter((id) => id !== 'd_std'))];
       $.rodinfo.classList.remove('on');
-      $.rodinfo.innerHTML = sp.length ? `${m.turn === 'you' ? 'Your' : 'Their'} specials: ${sp.map((id) => `<b>${DICE_DEFS[id].name}</b>`).join(' · ')} <span class="mute">— point at a rod to see what it does</span>` : `<span class="mute">Five standard Fuel Rods${m.turn === 'you' ? ' · win special rods off the crew' : ''}</span>`;
+      $.rodinfo.innerHTML = sp.length ? `${m.turn === 'you' ? 'Your' : 'Their'} specials: ${sp.map((id) => `<b>${DICE_DEFS[id].name}</b>`).join(' · ')} <span class="mute">— ${document.documentElement.dataset.device === 'touch' ? 'tap' : 'point at'} a rod to see what it does</span>` : `<span class="mute">Five standard Fuel Rods${m.turn === 'you' ? ' · win special rods off the crew' : ''}</span>`;
     };
     const rodPop = (i, text, kind) => { const r = $.rods[i]; if (!text) { delete r.dataset.pop; r.classList.remove('pop', 'good', 'bad'); return; } r.dataset.pop = text; r.classList.remove('pop', 'good', 'bad'); void r.offsetWidth; r.classList.add('pop', kind || 'good'); };
     const steam = () => {

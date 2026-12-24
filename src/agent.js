@@ -26,11 +26,14 @@ const deg = (dx, dy) => Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
 let Gref = null;
 
 function uiItems() {
-  const els = [...document.querySelectorAll('#ui button, #ui [tabindex="0"], #ui input, #ui select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-  // only the top-most scope is interactive: last top-level child of #ui that contains buttons
-  const tops = [...document.getElementById('ui').children].filter((c) => c.querySelector('button, [tabindex="0"]'));
-  const top = tops[tops.length - 1];
-  return els.filter((e) => !top || top.contains(e) || (e.closest('.modal') != null)).map((e, i) => ({ i, el: e, text: (e.innerText || e.value || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 90), disabled: !!e.disabled, focused: document.activeElement === e }));
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const sel = 'button, [tabindex="0"], input, select';
+  // only the top-most layer is interactive, exactly as for a person: modal > dialogue / in-mission choice > full-screen menu or sub-screen > hub
+  const layers = [...document.querySelectorAll('#ui .modal, #ui .dlg:not(.out), #ui .credits:not(.out), #ui .hud-choice, #ui .menu, #ui .scram, #ui .hangar')].filter((n) => vis(n) && n.querySelector(sel));
+  let top = null;
+  for (const n of layers) if (!top || n.classList.contains('modal') || !top.classList.contains('modal')) { if (!top || !(top.classList.contains('modal') && !n.classList.contains('modal'))) top = n; }
+  const scope = top || document.getElementById('ui');
+  return [...scope.querySelectorAll(sel)].filter(vis).map((e, i) => ({ i, el: e, text: (e.innerText || e.value || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 90), disabled: !!e.disabled, focused: document.activeElement === e }));
 }
 
 function observe() {

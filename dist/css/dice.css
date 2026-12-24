@@ -211,7 +211,7 @@
   .sc-main{gap:.45rem}
   .sc-head h1{font-size:1.5rem}
   .sc-oppcard .sc-port{width:8.5rem}
-  .sc-tray{padding:1.05rem 0 1.25rem}.sc-table{padding:.35rem .8rem;gap:.15rem}.sc-rules{font-size:.64rem;padding-top:.15rem}.sc-rodinfo{font-size:.72rem;min-height:1rem}.sc-math{font-size:.78rem}.sc-status{gap:1rem}
+  .sc-tray{padding:1.05rem 0 1.25rem}.sc-table{padding:.35rem .8rem;gap:.15rem}.sc-rules{font-size:.74rem;padding-top:.15rem}.sc-rod::after{font-size:.54rem;letter-spacing:0;padding:.2rem .3rem}.sc-rod::before{font-size:.56rem;letter-spacing:.06em}.sc-rodinfo{font-size:.72rem;min-height:1rem}.sc-math{font-size:.78rem}.sc-status{gap:1rem}
   .sc-big{min-height:3.7rem}.sc-big b{font-size:1.4rem}
   .sc-pot b{font-size:2.2rem}.sc-lamps i{width:1.6rem;height:1.6rem}
   .sc-stamp{font-size:3.6rem}

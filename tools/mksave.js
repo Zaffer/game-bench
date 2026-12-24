@@ -12,5 +12,6 @@ if (kit === 'mid') { give(['pulse', 'vector', 'ablative', 'cryo', 'fusebox', 'bu
 if (kit === 'late') { give(['pulse', 'seeker', 'heartfire', 'scream', 'sink', 'reactive', 'bastion', 'gravhook', 'lead', 'ventamp']); S.framesOwned.push('mongrel', 'dreadful'); S.frame = 'dreadful'; Object.assign(S.loadout, { primary: 'pulse', secondary: 'seeker', reactor: 'heartfire', engine: 'scream', radiator: 'sink', plating: 'reactive', shield: 'bastion', tether: 'gravhook', util1: 'lead', util2: 'ventamp' }); S.tune.pulse = 1; }
 if (kit === 'full') { give(['hydra', 'swarm', 'lanterncore', 'slip', 'starve', 'bulwark', 'mirror', 'ouroboros', 'overseer', 'ventamp']); S.framesOwned.push('mongrel', 'dreadful'); S.frame = 'dreadful'; Object.assign(S.loadout, { primary: 'hydra', secondary: 'swarm', reactor: 'lanterncore', engine: 'slip', radiator: 'starve', plating: 'bulwark', shield: 'mirror', tether: 'ouroboros', util1: 'overseer', util2: 'ventamp' }); S.tune.lanterncore = 1; S.tune.mirror = -1; }
 if (process.env.BP_DIFF) S.settings.difficulty = process.env.BP_DIFF;
+if (process.env.BP_QUALITY) S.settings.quality = process.env.BP_QUALITY;
 const d = JSON.stringify(S);
 console.log(JSON.stringify({ d, h: seal(d) }));

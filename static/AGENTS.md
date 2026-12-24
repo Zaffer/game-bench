@@ -61,7 +61,9 @@ World units are metres; +x is right, +y is up; bearings are degrees counter-cloc
   - `enemies[]`: `{ id, kind, x, y, vx, vy, r, hp, hpMax, dist, bearingDeg, facingDeg, shield?, boss?, phase?, immune?, state? }`
   - `rocks[]` (nearest; `incoming: true` = thrown at you), `props[]` (black box, power cells, pylons `active`, the Penny…), `bullets[]` (hostile, near you), `missiles[]`, `pickups`.
 
-### A minimal loop
+#`ui()` / `click()` only ever see the top-most layer (a confirm dialog hides what is under it), the same as for a person. In a Scram match the five rods are listed too (focus one to read its ability); the actions are the `ROLL` / `PUSH` / `BANK` buttons.
+
+## A minimal loop
 
 ```js
 let o = badPenny.state();

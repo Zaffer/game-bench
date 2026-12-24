@@ -271,6 +271,7 @@ export const MISSIONS = {
       // arc fence between armed pylons
       const fence = () => { const out = []; const P3 = m.pylons; for (let i = 0; i < 3; i++) { const a = P3[i], b = P3[(i + 1) % 3]; if (a.active && b.active) out.push([a, b]); } return out; };
       W.hooks.step = (dt) => {
+        { const f = Math.max(0, penny.hp / penny.maxHp); hud.timer(`BAD PENNY HULL ${Math.ceil(f * 100)}%` + (f < 0.35 ? '  ◄ SHE IS DYING' : '')); }
         for (const c of m.cells) { if (c.dead) continue; leash(c, 100); for (const py of m.pylons) if (!py.active && dist(c, py) < 6.2) { py.active = true; armed++; for (const q of W.players) if (q && q.tether.target === c) W.tetherRelease(q, true); fx.ring(py.x, py.y, 8, COL.cyan, 0.6, 0.1); fx.flare(py.x, py.y, 8, COL.cyan, 0.4); gfx.light(py.x, py.y, 0x60d0ff, 80, 0.5); audio.sfx('craft_done'); W.remove(c); if (W.pop) W.pop(py.x, py.y, `PYLON ${armed}/3`, 'teal'); say('m3_cell' + armed); hud.objective(`Tow power cells to the pylons (${armed}/3)`, m.cells.find((k) => !k.dead) || null); break; } }
         for (const [a, b] of fence()) { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), nx = dx / L, ny = dy / L; for (const e of W.enemies) { const ox = e.x - a.x, oy = e.y - a.y, pr = ox * nx + oy * ny; if (pr < 0 || pr > L) continue; if (Math.abs(ox * ny - oy * nx) < e.r + 0.7) { W.damage(e, 34 * dt, { src: P(), wire: true }); if (Math.random() < 0.4) fx.sparks(e.x, e.y, 2, COL.cyan, 12); } } }
       };
@@ -308,7 +309,7 @@ export const MISSIONS = {
       yield 12; let w2 = wave([['lien', 6], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } });
       yield 12; w2 = w2.concat(wave([['lien', 6], ['welder', 3], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } }), wave([['auditor', 2], ['notary', 1], ['mite', 8]], { rmin: 42, rmax: 52 }));
       yield () => w.every((e) => e.dead) && w2.every((e) => e.dead);
-      combat(false); hud.objective(''); W.hooks.step = null;
+      combat(false); hud.objective(''); W.hooks.step = null; hud.timer('');
       yield* sayWait('m3_outro');
     },
   },

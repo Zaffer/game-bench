@@ -338,7 +338,7 @@ export function enemyDeath(e, info, W) {
     // goes off whether it reached you or you shot it: pop it among its friends
     const x = e.x, y = e.y, sling = info.sling || e.boomSling;
     setTimeout(() => {}, 0);
-    W.query(x, y, 5.2, (o) => { if (o === e || o.dead) return; const dd = Math.hypot(o.x - x, o.y - y), kf = clamp(1.2 - dd / 5.2, 0.3, 1); if (o.type === 'player') W.damage(o, 22 * kf, { src: e, ang: Math.atan2(y - o.y, x - o.x) }); else if (o.type === 'enemy') { W._later.push(() => W.damage(o, 45 * kf, { src: e.thrownBy || info.src, sling, ang: Math.atan2(y - o.y, x - o.x) })); } else if (o.type === 'prop' && o.hp !== Infinity) W.damage(o, 16, { team: TEAM.ENEMY }); });
+    W.query(x, y, 5.2, (o) => { if (o === e || o.dead) return; const dd = Math.hypot(o.x - x, o.y - y), kf = clamp(1.2 - dd / 5.2, 0.3, 1); if (o.type === 'player') W.damage(o, 22 * kf, { src: e, ang: Math.atan2(y - o.y, x - o.x) }); else if (o.type === 'enemy') { W._later.push(() => W.damage(o, 45 * kf, { src: e.thrownBy || info.src, sling, ang: Math.atan2(y - o.y, x - o.x) })); } else if (o.type === 'prop' && o.hp !== Infinity) W.damage(o, 11, { team: TEAM.ENEMY }); });
     if (sling) W.say('lien_returned', 0.8);
   }
   if (k === 'shieldgen') { gfx.addShake(0.6); gfx.chroma(0.6); }

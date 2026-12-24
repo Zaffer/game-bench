@@ -450,7 +450,7 @@ export const W = {
     p.roll += (clamp(-lat * 0.012, -0.7, 0.7) - p.roll) * Math.min(1, dt * 9);
     // engines
     p.engT -= dt; const sp = Math.hypot(vx, vy);
-    if (p.engT <= 0 && (sp > 1.5 || (mx * mx + my * my) > 0.05)) { p.engT = 0.016; const eng = p.mesh.userData.engines; const c = Math.cos(p.aim), s = Math.sin(p.aim); for (const g of eng) fx.engine(p.x + (g.x * c - g.y * s) * VIS, p.y + (g.x * s + g.y * c) * VIS, Math.atan2(vy, vx), sp, p.color, 0.8 + sp * 0.02); }
+    if (p.engT <= 0 && (sp > 1.5 || (mx * mx + my * my) > 0.05)) { p.engT = 0.011; const eng = p.mesh.userData.engines; const c = Math.cos(p.aim), s = Math.sin(p.aim); for (const g of eng) fx.engine(p.x + (g.x * c - g.y * s) * VIS, p.y + (g.x * s + g.y * c) * VIS, Math.atan2(vy, vx), sp, p.color, 0.8 + sp * 0.02); }
     // kick
     p.kickT -= dt; if (p.kicks < st.kicks && p.kickT <= 0) { p.kicks++; p.kickT = st.kickCd; if (p.kicks === st.kicks) p.kickT = 0; }
     if (kick && !this.frozen) {
@@ -472,6 +472,7 @@ export const W = {
     p.heat = Math.max(0, p.heat - cool * dt);
     if (p.lock > 0) { p.lock -= dt; if (Math.random() < 0.5) fx.puff(p.x, p.y, 1, [0.35, 0.3, 0.3], 3, 1.2, 0.6, 0.35); if (p.lock <= 0) audio.sfx('shield_up', { vol: 0.5 }); }
     const hf = p.heat / st.heatCap;
+    if (hf > 0.7) { p._shim = (p._shim || 0) - dt; if (p._shim <= 0) { p._shim = 0.22; gfx.shock(p.x, p.y, 0.22 * hf, 0.035, 0.3); fx.p(p.x + (Math.random() - 0.5) * 2, p.y + (Math.random() - 0.5) * 2, { vx: 0, vy: 0, life: 0.5, s0: 0.25, s1: 1.2, col: COL.fire, a: 0.25, drag: 0 }); } }
     if (hf > 0.8 && !p._hw) { p._hw = true; audio.sfx('heat_warn', { vol: 0.6 }); if (this.hooks.heatHigh) this.hooks.heatHigh(p); } else if (hf < 0.6) p._hw = false;
     if (p.heat >= st.heatCap && p.lock <= 0) { this.vent(p, true); }
     if (vent && p.lock <= 0) { if (p.heat >= st.heatCap * 0.2 && p.ventCd <= 0) this.vent(p, false); else audio.sfx('ui_deny', { vol: 0.4 }); }

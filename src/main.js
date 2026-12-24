@@ -157,7 +157,15 @@ async function endMission(r) {
     audio.music('victory'); await showCredits(CREDITS);
     ui.toast('MAIN STORY COMPLETE — the Hollow is open. Endgame unlocked.', 'rare');
     toHub({ after: () => playDialogue(COMMS.endgame_intro, {}) });
-  } else toHub({ after: () => setTimeout(() => crewReact(r), 900) });
+  } else toHub({ after: () => {
+    // first time home: the crew shows you round in four lines
+    if (S.stage >= 1 && !S.flags.hubIntro) { S.flags.hubIntro = true; save(); playDialogue([
+      { who: 'oda', text: "Welcome aboard the Bad Penny, Rook. Five decks. Four of them work." },
+      { who: 'kettle', text: "Your black box is in the ARCHIVE. Decrypting takes a minute: I have one processor, and it is also a kettle." },
+      { who: 'tam', text: "While it cooks, come find me in the HANGAR. You earned scrap. I turn scrap into not dying." },
+      { who: 'laz', mood: 'happy', text: "And when you're bored, gorgeous — the MESS. Dice, drinks, and a cat who outranks you." },
+    ], {}).then(() => crewReact(r)); } else setTimeout(() => crewReact(r), 900);
+  } });
 }
 
 function pause() {

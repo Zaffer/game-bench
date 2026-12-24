@@ -30,7 +30,8 @@ export const bg = {
     // ── nebula plane (far below the play plane, follows the camera with heavy parallax) ──
     const neb = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicNodeMaterial());
     const wp = positionWorld.xy.mul(0.0016).add(u.cam.mul(0.00022)).add(u.seed);
-    const warp = vec2(mx_noise_float(wp.mul(2.1).add(7.3)), mx_noise_float(wp.mul(2.1).add(19.1))).mul(0.35);
+    const drift = time.mul(0.004); // the sky is alive: gas folds over itself very slowly
+    const warp = vec2(mx_noise_float(wp.mul(2.1).add(7.3).add(drift)), mx_noise_float(wp.mul(2.1).add(19.1).sub(drift))).mul(0.35);
     const n1 = mx_fractal_noise_float(wp.add(warp), oct, 2.1, 0.52).mul(0.5).add(0.5);
     const n2 = mx_fractal_noise_float(wp.mul(1.7).add(warp.mul(1.6)).add(31.7), Math.max(2, oct - 1), 2.2, 0.5).mul(0.5).add(0.5);
     const cloud = smoothstep(0.38, 0.85, n1);
