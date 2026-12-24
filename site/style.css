@@ -105,6 +105,24 @@ h1 svg { flex: none; width: 1.3em; height: auto; fill: var(--accent); } /* the m
 .steps li.done { border-color: var(--accent); }
 .steps li.done::before { content: counter(step) " \2713"; color: var(--accent); }
 
+/* The genres: a row of links, and the one that is shown is filled. */
+.genres { margin-top: 2.25rem; }
+.genres ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.genres a {
+  display: block;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--panel);
+  color: var(--soft);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.genres a:hover { border-color: var(--soft); color: var(--text); }
+.genres a span { margin-left: 0.2rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.genres a[aria-current] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 650; }
+
 /* ------------------------------------------------------------------ shared parts */
 
 main > section { margin-top: 3.25rem; }

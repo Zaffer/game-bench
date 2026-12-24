@@ -57,27 +57,39 @@ const isId = (s) => typeof s === 'string' && /^[a-z0-9-]{16,40}$/.test(s);
 const hash = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
   .map((b) => b.toString(16).padStart(2, '0')).join('');
 
-// The games that exist, and the one the scores are measured from: the folders and the reference
-// in the site's data.json, re-read every few minutes.
-// (GAMES, a comma-separated list, and REFERENCE replace them when developing.)
-let known = { at: 0, set: null, reference: null };
+// The games that exist, each with its genre, and the game the scores of each genre are measured
+// from: the games and the genres in the site's data.json, re-read every few minutes.
+//   genre      Map of a game → the id of its genre
+//   reference  { genre: its reference game, or null }
+// (GAMES, a comma-separated list, and REFERENCE replace them when developing. A game there is its
+// name, or name:genre, and REFERENCE lists the reference games: one of a genre at the most.)
+let known = { at: 0, genre: null, reference: null };
 async function catalog(env) {
-  if (env.GAMES) return { set: new Set(env.GAMES.split(',')), reference: env.REFERENCE || null };
-  if (known.set && Date.now() - known.at < 300_000) return known;
+  if (env.GAMES) {
+    const genre = new Map(env.GAMES.split(',').map((g) => { const [slug, kind = ''] = g.split(':'); return [slug, kind]; }));
+    const reference = Object.fromEntries((env.REFERENCE || '').split(',').filter((slug) => genre.has(slug)).map((slug) => [genre.get(slug), slug]));
+    return { genre, reference };
+  }
+  if (known.genre && Date.now() - known.at < 300_000) return known;
   try {
     const res = await fetch(`${env.SITE}/data.json`);
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    known = { at: Date.now(), set: new Set(data.games.map((g) => g.slug)), reference: data.reference || null };
+    // A data.json with no genres in it: its games are all of one genre, with the one reference.
+    const genres = data.genres || [{ id: '', reference: data.reference }];
+    known = {
+      at: Date.now(),
+      genre: new Map(data.games.map((g) => [g.slug, g.genre ?? ''])),
+      reference: Object.fromEntries(genres.map((x) => [x.id, x.reference || null])),
+    };
   } catch (e) {
-    if (!known.set) throw new Refused(503, 'no-games');
+    if (!known.genre) throw new Refused(503, 'no-games');
   }
   return known;
 }
-const games = async (env) => (await catalog(env)).set;
 
 async function game(env, slug) {
-  if (typeof slug !== 'string' || !(await games(env)).has(slug)) throw new Refused(400, 'unknown-game');
+  if (typeof slug !== 'string' || !(await catalog(env)).genre.has(slug)) throw new Refused(400, 'unknown-game');
   return slug;
 }
 
@@ -126,6 +138,9 @@ async function vote(env, body, request) {
   const winner = await game(env, body.winner);
   const loser = await game(env, body.loser);
   if (winner === loser) throw new Refused(400, 'same-game');
+  // Each genre is ranked by itself, so a vote is between two games of one genre.
+  const { genre } = await catalog(env);
+  if (genre.get(winner) !== genre.get(loser)) throw new Refused(400, 'other-genre');
   const [a, b] = [winner, loser].sort();
   const played = await env.DB.prepare('SELECT COUNT(*) AS n FROM play WHERE person = ?1 AND game IN (?2, ?3) AND seconds >= ?4')
     .bind(id, a, b, MIN_VOTE).first();
@@ -149,10 +164,13 @@ async function vote(env, body, request) {
 //          games counted once.
 //   age    the seconds these numbers are kept before they are worked out again: a new vote can take
 //          that long to show. The rank page says so.
+//   ratings  the score of each game, from the votes (stats.js). Each genre is ranked by itself: from
+//          the votes between its own games, with its own reference game (references), and with
+//          places of its own.
 async function stats(env) {
-  const { set: live, reference } = await catalog(env);
+  const { genre, reference } = await catalog(env);
   const now = Math.floor(Date.now() / 1000);
-  const names = JSON.stringify([...live]);
+  const names = JSON.stringify([...genre.keys()]);
   const from = 'FROM play WHERE seconds >= ?1 AND game IN (SELECT value FROM json_each(?2))';
   const [rows, medians, whole, votes] = await env.DB.batch([
     env.DB.prepare(`
@@ -188,14 +206,21 @@ async function stats(env) {
       month: r.month,
     };
   }
+  // The votes of each genre: those between two of its games that still exist.
+  const counted = new Map();
+  for (const v of votes.results) {
+    const kind = genre.get(v.a);
+    if (kind === undefined || kind !== genre.get(v.b)) continue;
+    counted.set(kind, [...(counted.get(kind) || []), v]);
+  }
   return {
     minVote: MIN_VOTE,
     minRank: MIN_RANK,
     age: STATS_AGE,
-    reference,
+    references: reference,
     site: whole.results[0],
     games,
-    ratings: ratings(votes.results.filter((v) => live.has(v.a) && live.has(v.b)), { reference, min: MIN_RANK }),
+    ratings: Object.assign({}, ...[...counted].map(([kind, list]) => ratings(list, { reference: reference[kind] ?? null, min: MIN_RANK }))),
     pairs: votes.results,
   };
 }

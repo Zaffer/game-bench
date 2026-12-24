@@ -1,11 +1,13 @@
 // The rank page. Lists the games in data.json (written by tools/build.js), in a random order and
-// without the model that made each one. With a data service (data.json's api, see worker/) it also
+// without the model that made each one. The games are of more than one genre, and the page shows
+// one genre at a time: its games, its votes, its ranking and its scoreboard.
+// With a data service (data.json's api, see worker/) it also
 // shows how much each game is played, takes votes between pairs of games, ranks the games by those
 // votes, and carries saves between devices with a cloud save code.
 //
 // The model behind a game is shown once the visitor has voted on it, or asks to see them all.
 //
-// The page, top to bottom: the vote (while there is a pair to vote on), the games, the votes made, the ranking,
+// The page, top to bottom: the genres, the vote (while there is a pair to vote on), the games, the votes made, the ranking,
 // the scoreboard of the models over time (board.js), the visitor's saves. A game's numbers, play test and maker are in its details window, which
 // opens from the address #<slug>.
 import { digest, mark, read, restore, synced, unpack, upload } from './save.js';
@@ -51,10 +53,12 @@ function shuffle(list) {
 let repo;
 let api;
 let check; // the key of the site's Turnstile widget, if it has one
-let reference = null; // the game the scores are measured from
 let fixCost = 0; // what one fix after completion takes off a play test's score
-let games = []; // in the order shown
-let stats = null; // from the data service: { minVote, minRank, age, reference, site, games, ratings }
+let genres = []; // { id, name, reference }, in the order of their links
+let genre = null; // the id of the genre the page shows
+let every = []; // all the games, of every genre, in a random order
+let games = []; // the games of the genre the page shows, in that order
+let stats = null; // from the data service: { minVote, minRank, age, references, site, games, ratings }
 const votes = {}; // "a|b" (a sorts first) → the game this visitor chose
 const shown = new Set(); // games whose model is shown
 let showAll = false;
@@ -69,10 +73,14 @@ let draft = ''; // what the visitor typed in the code field, kept while the page
 let order = 'random'; // how the games are listed: random, high, low, newest or oldest
 let board = null; // what the scoreboard was last drawn from, so that it is drawn again only when that changes
 
-const title = (slug) => games.find((g) => g.slug === slug)?.title || slug;
+const title = (slug) => every.find((g) => g.slug === slug)?.title || slug;
 const played = (slug) => json(`gb:play:${slug}`, {}).seconds || 0;
 const minVote = () => (stats ? stats.minVote : 10);
 const pairKey = (x, y) => [x, y].sort().join('|');
+const ours = (key) => key.split('|').every((slug) => games.some((g) => g.slug === slug)); // a pair of the genre the page shows
+// The game the scores of that genre are measured from: the one the data service worked them out
+// with, else the one in data.json. A genre can have none.
+const fixed = () => (stats && stats.references ? stats.references[genre] : genres.find((x) => x.id === genre).reference) ?? null;
 const visible = (slug) => showAll || shown.has(slug);
 
 function person() {
@@ -130,6 +138,48 @@ function human(action) {
 }
 const NO_CHECK = 'The check that you are a person didn\'t pass. Try again in a moment.';
 const unchecked = (e) => e.message === 'check' || e.message === 'check-failed';
+
+// ---------------------------------------------------------------- the genres
+
+// The genre the page shows: the one in the address (?genre=space-shooter), else the one this visitor
+// saw last, else the first. Each genre is by itself: a vote is between two of its games, and its
+// scores are measured from its own reference game.
+function show(id) {
+  genre = (genres.find((x) => x.id === id) || genres[0]).id;
+  games = every.filter((g) => g.genre === genre);
+  ls.setItem('gb:genre', genre);
+}
+// Another genre, without a new page. The address gets it, so that a copy of the address shows the same games.
+function turnTo(id) {
+  if (id === genre) return;
+  show(id);
+  const address = new URL(location.href);
+  address.searchParams.set('genre', genre);
+  history.replaceState(null, '', address);
+  draw();
+}
+// The genres are links, so that one can be opened in a new tab or sent to someone. They are made
+// once and then changed in place, so that the keyboard keeps its place. The plain page has no
+// styles to mark the genre that is shown, so it has a tick there.
+const tabs = new Map(); // a genre's id → its link
+function genreLinks() {
+  for (const x of genres) {
+    const n = every.filter((g) => g.genre === x.id).length;
+    if (!tabs.has(x.id)) {
+      const own = (e) => !(e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey); // a plain press, and not one for a new tab
+      const link = h('a', { href: `?genre=${x.id}`, onclick: (e) => { if (own(e)) { e.preventDefault(); turnTo(x.id); } } },
+        plain ? '' : [x.name, ' ', h('span', { ariaHidden: 'true' }, num(n))]);
+      if (!plain) link.ariaLabel = `${x.name}, ${count(n, 'game')}`;
+      tabs.set(x.id, link);
+      $('genres').firstElementChild.append(h('li', {}, link));
+    }
+    const link = tabs.get(x.id);
+    const on = x.id === genre;
+    if (on) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
+    if (plain) link.textContent = `${on ? '✓ ' : ''}${x.name} (${count(n, 'game')})`;
+  }
+  $('genres').hidden = genres.length < 2;
+}
 
 // ---------------------------------------------------------------- the games
 
@@ -291,10 +341,11 @@ function details() {
 }
 
 // The details window follows the address: #<slug> opens that game's, anything else closes it.
+// A game of another genre brings the page to its genre.
 function route() {
   const slug = decodeURIComponent(location.hash.slice(1));
-  open = games.find((g) => g.slug === slug) || null;
-  details();
+  open = every.find((g) => g.slug === slug) || null;
+  if (open && open.genre !== genre) turnTo(open.genre); else details();
 }
 
 // ---------------------------------------------------------------- voting
@@ -495,7 +546,7 @@ function ballot() {
     stage.next.classList.toggle('quiet', !voted);
     stage.next.textContent = !voted ? 'Another pair' : next ? `Next vote (${others.length} more)` : 'Done';
     box = stage.box;
-  } else if (known && cast.size && !hush) {
+  } else if (known && [...cast].some(ours) && !hush) {
     // Every vote is in: the games to play next. First the ones the visitor has begun, last the ones that may not work.
     const need = minVote();
     const fresh = games.filter((g) => played(g.slug) < need)
@@ -567,7 +618,7 @@ function ranking() {
   const kind = (c) => `n${c.extra ? ' extra' : ''}`;
   const ranked = rows.some((row) => row.r && row.r.ranked);
   const voted = rows.some((row) => row.r);
-  const base = stats.reference && 'the first game';
+  const base = fixed() && 'the first game';
   const all = stats.site;
   return [
     h('div', { className: 'bar' },
@@ -605,7 +656,7 @@ async function sync() {
   const id = ls.getItem('gb:id');
   if (!id) return;
   // Play time the games couldn't send as they were left (see tracker.js).
-  for (const g of games) {
+  for (const g of every) {
     const local = json(`gb:play:${g.slug}`, {});
     const add = Math.floor(local.unsent || 0);
     if (add < 1) continue;
@@ -641,7 +692,7 @@ async function sync() {
     else conflicts.push({ game: s.game, text, at });
   }
   // What this device has that the cloud doesn't.
-  for (const g of games) if (!conflicts.some((c) => c.game === g.slug)) await upload(api, id, g.slug, false).catch(() => {});
+  for (const g of every) if (!conflicts.some((c) => c.game === g.slug)) await upload(api, id, g.slug, false).catch(() => {});
 }
 
 // Something that takes a moment, most of all a request to the data service. While it runs, the
@@ -775,7 +826,7 @@ const removeCopies = () => act('copies', async () => {
 
 // The saved games on this device, or null if there is nothing here.
 function devicePanel() {
-  const rows = games.map((g) => ({ g, size: kept(g.slug).size })).filter((x) => x.size);
+  const rows = every.map((g) => ({ g, size: kept(g.slug).size })).filter((x) => x.size);
   const copies = used && used.copies;
   if (!rows.length && !copies) return null;
   const all = Object.keys(ls).reduce((n, k) => n + chars(k), 0);
@@ -810,7 +861,8 @@ function section(id, content) {
 
 function draw() {
   const need = minVote();
-  const voted = Object.keys(votes).length > 0;
+  const voted = Object.keys(votes).some(ours);
+  genreLinks();
   [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
     .forEach((done, i) => $('steps').children[i].classList.toggle('done', done));
 
@@ -824,10 +876,10 @@ function draw() {
   details();
   section('yours', yours());
   // The charts are left as they are (with what the visitor is pointing at) unless their numbers changed.
-  const now = JSON.stringify([Boolean(stats), games.map((g) => visible(g.slug))]);
+  const now = JSON.stringify([genre, Boolean(stats), games.map((g) => visible(g.slug))]);
   if (now !== board) {
     board = now;
-    section('scoreboard', scoreboard({ repo, api, reference, fixCost, games, stats, need: time(need), visible, plain }));
+    section('scoreboard', scoreboard({ repo, api, reference: fixed(), fixCost, games, stats, need: time(need), visible, plain }));
     $('jump').hidden = $('scoreboard').hidden;
   }
   if (!api) return;
@@ -889,8 +941,9 @@ window.addEventListener('hashchange', route);
 try {
   const res = await fetch('data.json');
   if (!res.ok) throw new Error(res.status);
-  ({ repo, api, check, reference, fixCost = 0, games } = await res.json());
-  shuffle(games);
+  ({ repo, api, check, genres, fixCost = 0, games: every } = await res.json());
+  shuffle(every);
+  show(new URLSearchParams(location.search).get('genre') || ls.getItem('gb:genre'));
   $('source').href = `https://github.com/${repo}`;
   draw();
   route();

@@ -1,7 +1,7 @@
 // Builds the site into dist/: the rank page (site/) at the root, and each game in games.json
 // in its own folder, taken from its pinned commit. Run with Bun: bun tools/build.js
 //
-// games.json entry: { slug, model, released, commit, prompt, reference?, started?, pauses?, title?, tagline? }
+// games.json entry: { slug, model, released, genre, commit, prompt, reference?, started?, pauses?, title?, tagline? }
 //   slug    the game's id: the folder the game is served from and the name of its branch (the game's
 //           name, so neither says which model made it). The branch is what keeps the id from being
 //           used twice: a model sees that the branch is there before it takes the name (the memo in prompts/).
@@ -10,6 +10,10 @@
 //           at the same one. Each is an entry of its own, with the same name here, written the same way:
 //           the scoreboard puts the games with one name together.
 //   released  the day the model came out (2026-11-09), for the scoreboard's chart over time
+//   genre   the kind of game the prompt asked for ("ARPG", "Space Shooter"), written the same way in
+//           each entry of the genre. The rank page shows one genre at a time, and each genre has its
+//           own votes, its own ranking and its own scoreboard. The genres are in the order this file
+//           first names them, and the first is the one a new visitor sees.
 //   commit  the model's last commit: the game as its model made it. The play test, the scores, the
 //           build time and the source link are of this commit. The site serves the branch at its last
 //           commit, which is this one until a direct edit is pushed to the branch after it.
@@ -21,8 +25,9 @@
 //   pauses  the times the model was stopped at its usage limit and waited to go on: [[from, to], ...],
 //           each a time with its zone. They are left out of the build time, and a break that is such
 //           a pause doesn't end the model's first run. No commit can be inside one.
-//   reference  true for the one game the scores are measured from: it is 1500 for good, and every
-//           other score is a distance from it (worker/src/stats.js)
+//   reference  true for the one game of its genre that the scores are measured from: it is 1500 for
+//           good, and every other score of the genre is a distance from it (worker/src/stats.js).
+//           In a genre with no such game, the middle of the games is 1500.
 // title and tagline come from the game's game.json, else its web manifest, unless given here.
 //
 // playtests/<slug>.json: what a model found when it played the game, shown on the game's card and in
@@ -338,6 +343,23 @@ function sourceLines(commit) {
   return paths.reduce((n, p) => n + run(['git', 'show', `${commit}:${p}`]).toString().split('\n').length, 0);
 }
 
+// The genres, in the order games.json first names them: { id, name, reference }. The id is the name
+// in lower case with hyphens ("space-shooter"): the rank page has it in its address, and the data
+// service gets it with each game.
+const genreId = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const genres = [];
+for (const g of games) {
+  const id = genreId(g.genre);
+  if (!id) throw new Error(`${g.slug}: the entry has no genre`);
+  let genre = genres.find((x) => x.id === id);
+  if (!genre) genres.push(genre = { id, name: g.genre, reference: null });
+  if (genre.name !== g.genre) throw new Error(`${g.slug}: its genre is written "${g.genre}", and another entry has "${genre.name}". A genre is written one way`);
+  if (g.reference) {
+    if (genre.reference) throw new Error(`${genre.name}: ${genre.reference} and ${g.slug} are both the reference. A genre has one`);
+    genre.reference = g.slug;
+  }
+}
+
 const out = [];
 for (const g of games) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.slug)) throw new Error(`"${g.slug}": a slug is lower case letters, digits and hyphens`);
@@ -423,6 +445,7 @@ for (const g of games) {
     served,
     model: g.model,
     released: g.released || null,
+    genre: genreId(g.genre),
     prompt: g.prompt,
     commit: g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),
@@ -453,8 +476,5 @@ const legal = about(readFileSync(join(dist, 'legal/index.html'), 'utf8'));
 head('legal/index.html', share({ path: 'legal/', title: legal.title, says: legal.says || front.says, picture }));
 if (server) server.stop(true);
 
-const references = games.filter((g) => g.reference);
-if (references.length > 1) throw new Error('Only one game can be the reference');
-const reference = references.length ? references[0].slug : null;
-writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, check, reference, fixCost: FIX_COST, games: out }, null, 1));
-console.log(`Wrote dist/ with ${out.length} games.`);
+writeFileSync(join(dist, 'data.json'), JSON.stringify({ repo, api, check, genres, fixCost: FIX_COST, games: out }, null, 1));
+console.log(`Wrote dist/ with ${out.length} games: ${genres.map((x) => `${out.filter((g) => g.genre === x.id).length} ${x.name}`).join(', ')}.`);

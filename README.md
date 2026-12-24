@@ -7,6 +7,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **Each game is one attempt by one model**, from one version of the prompt. A model can have more than one game: from another version of the prompt, or from another attempt at the same one. Each game is voted on and scored by itself, and a model has no score of its own.
 - **Each game has a branch**, named after the game, holding the game as its model made it. The name is the game's id, and the branch is what keeps an id from being used twice: before a model takes a name it asks GitHub if a branch of that name is there, so it never has to look at the other games.
 - **The site serves a game's `dist/` folder**, as its model committed it. The rest of the branch is the game's source. Nothing of a game is built on our side: a build would run code that a model wrote, with packages it chose, and the game that people play would not be the files the model tested. The games made before MEMO v0.5 have no such folder, and their whole branch is served.
+- **Each game has a genre**, the kind of game its prompt asked for: ARPG or Space Shooter. The rank page shows one genre at a time, with a link for each above the games, and each genre is by itself: its own games, votes, ranking and scoreboard. A game is only compared with games that were made from the same kind of prompt.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
 - **`prompts/` holds the three prompts**: the memo, which a model makes its game from, `PROMO.md`, which the same model makes the game's promo files from once the game is finished, and `PLAYTEST.md`, which a model tests a game from. Each version of the memo is a file of its own, with the version in its name (`MEMO_v0.5.md`), and the newest is the one with the highest version.
 - **From MEMO v0.8 the memo is in two files.** The memo itself is the same for every game: what a game must have, how it is hosted, and how to work. What kind of game to make is in a genre file beside it (`prompts/GENRE-ARPG.md`), with the play that is wanted, the nice-to-have features and the games to look to. A model gets the memo and one genre file, as `MEMO.md` and `GENRE.md`. A genre file has no version in its name: the copy a game was made from is in the first commit of its branch.
@@ -57,10 +58,10 @@ The steps from a finished game to a game on the site with its play test. All of 
 2. Add an entry to `games.json` and push `main`:
 
    ```json
-   { "slug": "game-name", "model": "Full Model Name", "released": "2026-11-09", "commit": "<full commit id>", "prompt": "0.1" }
+   { "slug": "game-name", "model": "Full Model Name", "released": "2026-11-09", "genre": "Space Shooter", "commit": "<full commit id>", "prompt": "0.1" }
    ```
 
-`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. A model that has a game already gets a new entry for each new game, with `model` and `released` written as they are in its other entries: the scoreboard puts the games with the same `model` together. `prompt` is the version of the prompt the game was made from. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
+`slug` is the name of the game's branch, and the `id` in the game's `game.json`: the build stops if the three are not one name. `commit` is the model's last commit, the game as its model made it: the play test, the scores, the build time and the source link are of that commit. The site serves the branch at its latest commit, which is the same one until a direct edit is pushed after it (see below). `model` is the full name of the model, as the model card of its maker writes it, and `released` is the day the model came out. A model that has a game already gets a new entry for each new game, with `model` and `released` written as they are in its other entries: the scoreboard puts the games with the same `model` together. `prompt` is the version of the prompt the game was made from. `genre` is the name of the game's genre, as the rank page shows it (`ARPG`, `Space Shooter`), written as it is in the other entries of the genre: the build stops if one genre is written in two ways. A name that no entry has yet makes a new genre, with a link of its own on the rank page. The genres are in the order `games.json` first names them, and the first is the one a new visitor sees. The games made before MEMO v0.8 are ARPGs: their memo asked for one. The title and tagline come from the game's `game.json`, or its web manifest if it has none.
 
 From MEMO v0.5 the build takes the game from the `dist/` folder of the commit. It stops if there is no `dist/index.html`, or if the folder is 20 MB or more. The game's `game.json`, its service worker, its manifest and its `AGENTS.md` are in that folder. The lines of code on the game's card are counted from the source outside `dist/`, since a file that a build made can be one long line. The size on the card is the size of `dist/`.
 
@@ -91,6 +92,16 @@ The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and w
 3. Add `"commit": "<the entry's commit>"` to the `playtest.json` that it writes, and keep the file as `playtests/<id>.json`.
 
 Coalbearers is the one game whose first commit doesn't hold its memo. Its branch began from the commit of MEMO v0.7, and the two files of v0.8 were put into its folder by hand before the model was started. They were committed after the game was finished: its memo is the `MEMO.md` and the `GENRE.md` of the commit `79f5052` on its branch. Leave the `MEMO.md` at the root of its export out of the test folder, since that one is the v0.7 text.
+
+The first three Space Shooters don't have a `GENRE.md` in their first commit either: that commit holds every genre file under its own name, since the choice of the genre was not committed. Take the genre for their test folders from here:
+
+| Game | `GENRE.md` for the test |
+| --- | --- |
+| Wakefall | `GENRE-SPACE_SHOOTER.md` of its first commit (the branch has no `GENRE.md`) |
+| Cinderwake | `GENRE-SPACE_SHOOTER.md` of its first commit (the same text as its `GENRE.md`) |
+| Tenderhook | `GENRE.md` of its entry's commit. The genre file was changed before the model was started, so the one in its first commit is an older text |
+
+Their `MEMO.md` is that of the first commit, as for the other games.
 
 **The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why its folder holds no git history (a commit message can name the model), and why it is told nothing about the game. The folder is inside this repository, so `games.json` and the history are in the folders above it: the tester's prompt tells it to stay in its own folder and read nothing outside it. An agent that has seen `games.json` can't be the tester.
 
@@ -156,7 +167,9 @@ While the prompt is at 0.x, a game can also be changed by hand: a small thing th
 
 People can vote between two games once they have played each for 10 seconds (`MIN_VOTE` in `worker/src/index.js`). The votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
 
-The votes only say how far apart two games are, so one game is the fixed point of the scale: the entry with `"reference": true` in `games.json` is 1500 for good, and every other score is a distance from it. A new game then doesn't move the scores of the old ones. Each score comes with the range it is in, 95 times in 100, and each game with the places it could have (like 1–2) until the votes tell it apart from its neighbours. A game that no votes join to the reference has no score.
+Each genre is ranked by itself. A vote is between two games of one genre: the page asks about no other pair, and the Worker refuses one. The scores and the places of a genre come from the votes between its own games.
+
+The votes only say how far apart two games are, so one game of a genre is the fixed point of its scale: the entry with `"reference": true` in `games.json` is 1500 for good, and every other score of the genre is a distance from it. A new game then doesn't move the scores of the old ones. Each score comes with the range it is in, 95 times in 100, and each game with the places it could have (like 1–2) until the votes tell it apart from its neighbours. A game that no votes join to the reference has no score. A genre can have one reference at the most. In a genre with none, the middle of the games is 1500, and the scores move as games are added: Space Shooter has none yet.
 
 `MIN_RANK` in `worker/src/index.js` is the number of votes a game needs before it gets a place. It is 0 for now; set it to about 20 once there are enough players.
 
@@ -171,11 +184,17 @@ Two buttons beside the heading choose the date, for both charts, and the page ke
 
 When a model has more than one game, each game is a point of its own. By the models' dates, the charts put the model's games side by side on the model's date, in the order of their prompt versions, with a thin line between them and the model's name once. By the games' dates, each game is at its own date, and a thin line goes from each game of a model to its next. A point's details give the version of its prompt. The table has both dates, and keeps a model's games in rows one after the other, with the version of the prompt beside the model's name.
 
+The scoreboard is of the genre the page shows, like the ranking.
+
 The time axis has whole months. While all the points of a chart are within 45 days it has whole days, since months would put every point in one corner.
 
 ## The plain page
 
 The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, in the browser's own light or dark, for an agent that reads the page. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
+
+## The genres in the address
+
+`?genre=` in the address names the genre the page shows (`https://gamebench.party/?genre=space-shooter`): the genre's name in lower case, with hyphens. A link to a genre puts it there. Without it the page shows the genre the visitor saw last, or the first one. The address of a game's details (`#tenderhook`) brings the page to that game's genre.
 
 ## Building it locally
 

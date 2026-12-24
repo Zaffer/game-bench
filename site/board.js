@@ -467,10 +467,10 @@ function method(need) {
 
 // What the scoreboard section holds, or nothing when there is nothing to show yet.
 //   from  { repo, api, reference, games, stats, need, visible(slug), plain }
+//         games: those of one genre. reference: the game their scores are measured from, if there is one.
 export function scoreboard(from) {
   const { need } = from;
   ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
-  if (stats && stats.reference !== undefined) reference = stats.reference; // what the scores were worked out with
   if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
   const several = byModel(games).some((set) => set.length > 1);
   const more = several ? ' A model can have more than one game, each from its own attempt at the prompt.' : '';

@@ -111,6 +111,34 @@ test('a vote needs 10 seconds of play in each game', async () => {
   expect(stats.ratings.one.wins).toBe(1);
 });
 
+test('a vote is between two games of one genre', async () => {
+  env.GAMES = 'one:a,two:a,three:b';
+  for (const game of ['one', 'two', 'three']) await plays(A, game, 1);
+  expect(await call('/vote', { id: A, winner: 'one', loser: 'three' })).toMatchObject({ status: 400, error: 'other-genre' });
+  expect(await call('/vote', { id: A, winner: 'one', loser: 'two' })).toMatchObject({ status: 200, ok: true });
+  expect(db.query('SELECT COUNT(*) AS n FROM vote').get().n).toBe(1);
+});
+
+test('each genre has its own scores, its own places and its own reference', async () => {
+  env.GAMES = 'one:a,two:a,three:b,four:b';
+  for (const game of ['one', 'two', 'three', 'four']) await plays(A, game, 1);
+  await call('/vote', { id: A, winner: 'two', loser: 'one' });
+  await call('/vote', { id: A, winner: 'four', loser: 'three' });
+  // A vote from before the genres, between games of two of them: it is not counted.
+  db.run('INSERT INTO vote (person, a, b, winner, at) VALUES (?1, \'one\', \'three\', \'three\', 0)', [A]);
+  const stats = async () => { const out = await call('/stats', null, { method: 'GET' }); return [out.references, out.ratings]; };
+  // The genre with a reference is measured from it. The other has its middle at 1500.
+  let [references, r] = await stats();
+  expect(references).toEqual({ a: 'one' });
+  expect([r.one.score, r.two.score > 1500, r.three.score + r.four.score]).toEqual([1500, true, 3000]);
+  expect([r.one.votes, r.three.votes]).toEqual([1, 1]);
+  expect([r.two.place, r.one.place, r.four.place, r.three.place]).toEqual([1, 2, 1, 2]);
+  env.REFERENCE = 'one,three';
+  [references, r] = await stats();
+  expect(references).toEqual({ a: 'one', b: 'three' });
+  expect([r.one.score, r.three.score, r.four.score > 1500]).toEqual([1500, 1500, true]);
+});
+
 test('with a Turnstile secret, a vote needs a token for a vote, and Cloudflare is asked about it', async () => {
   env.TURNSTILE_SECRET = 'secret';
   await plays(A, 'one', 5);
@@ -184,7 +212,7 @@ test('an even number of players: the median is between the middle two', async ()
 
 test('no players: the statistics are empty, not an error', async () => {
   expect(await call('/stats', null, { method: 'GET' })).toMatchObject({
-    status: 200, reference: 'one', site: { players: 0, seconds: 0, day: 0, month: 0 }, games: {}, ratings: {}, pairs: [],
+    status: 200, references: { '': 'one' }, site: { players: 0, seconds: 0, day: 0, month: 0 }, games: {}, ratings: {}, pairs: [],
   });
 });
 
