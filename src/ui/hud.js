@@ -74,7 +74,7 @@ export const hud = {
   hint(html, ttl = 0) { this.hintTtl = ttl; if (html === this.hintHtml) return; this.hintHtml = html || ''; this.eHint.innerHTML = this.hintHtml; this.eHint.classList.toggle('on', !!html); },
   timer(text) { if (text !== this.timerText) { this.timerText = text || ''; this.eTimer.textContent = this.timerText; } },
   boss(ent) { this.bossEnt = ent; this.eBoss.classList.toggle('on', !!ent); if (ent) this.eBossN.textContent = ent.def.name || ent.kind; },
-  banner(title, sub = '', ms = 3200) { this.eBanT.textContent = title; this.eBanS.textContent = sub; this.eBanner.classList.remove('on'); void this.eBanner.offsetWidth; this.eBanner.classList.add('on'); clearTimeout(this._bt); this._bt = setTimeout(() => this.eBanner.classList.remove('on'), ms); },
+  banner(title, sub = '', ms = 3200) { this.eBanT.textContent = title; this.eBanS.textContent = sub; this.eBanner.classList.remove('on'); this.eBanner.style.animationDuration = ms + 'ms'; void this.eBanner.offsetWidth; this.eBanner.classList.add('on'); clearTimeout(this._bt); this._bt = setTimeout(() => this.eBanner.classList.remove('on'), ms); },
 
   clearBanner() { clearTimeout(this._bt); this.eBanner.classList.remove('on'); },
   /** In-mission dialogue choice. Resolves with the picked option. Sim should be frozen by the caller. */

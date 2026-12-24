@@ -415,16 +415,16 @@ export const W = {
       if (!e.dead) { let sp = Math.hypot(e.vx, e.vy); if (sp > 9) { e.thrownT = 3; e.thrownBy = p; e.wasThrown = true;
           // the throw you meant: if something hostile sits near the line of flight, the release bends onto it and gets a floor on speed
           const tg = !silent && e.body && !e.fixed ? this.slingTarget(e) : null;
-          if (tg) { sp = Math.max(sp, 26); const tt = Math.hypot(tg.x - e.x, tg.y - e.y) / sp, ax = tg.x + tg.vx * tt * 0.7 - e.x, ay = tg.y + tg.vy * tt * 0.7 - e.y, al = Math.hypot(ax, ay) || 1; e.body.setLinvel({ x: (ax / al) * sp, y: (ay / al) * sp }, true); e.vx = (ax / al) * sp; e.vy = (ay / al) * sp; e.slingAt = tg; fx.ring(e.x, e.y, 2.5 + e.r, COL.teal, 0.25, 0.1, 0.8); }
+          e.slingAt = null; if (tg) { sp = Math.max(sp, 30); const tt = Math.hypot(tg.x - e.x, tg.y - e.y) / sp, ax = tg.x + tg.vx * tt * 0.7 - e.x, ay = tg.y + tg.vy * tt * 0.7 - e.y, al = Math.hypot(ax, ay) || 1; e.body.setLinvel({ x: (ax / al) * sp, y: (ay / al) * sp }, true); e.vx = (ax / al) * sp; e.vy = (ay / al) * sp; e.slingAt = tg; fx.ring(e.x, e.y, 2.5 + e.r, COL.teal, 0.25, 0.1, 0.8); }
           if (!silent) audio.sfx('tether_release', { vol: 0.8, pitch: clamp(0.8 + sp / 60, 0.8, 1.6) }); } }
       if (this.hooks.released) this.hooks.released(p, e);
     }
     t.state = 0; t.target = null; t.joint = null; t.cd = silent ? 0.75 : 0.12; t.toggled = false;
   },
-  /** Hostile nearest the towed object's line of flight (±~20°, 42 m). Used for the release assist and the on-screen cue. */
+  /** Hostile nearest the towed object's line of flight (±~28°, 42 m). Used for the release assist and the on-screen cue. */
   slingTarget(e) {
     const sp = Math.hypot(e.vx, e.vy); if (sp < 7) return null;
-    const dx = e.vx / sp, dy = e.vy / sp; let best = null, bs = 0.36;
+    const dx = e.vx / sp, dy = e.vy / sp; let best = null, bs = 0.5;
     for (const o of this.enemies) { if (o.dead || o === e || o.def.attached) continue; const ox = o.x - e.x, oy = o.y - e.y, d = Math.hypot(ox, oy); if (d > 42 || d < 0.5) continue; const a = Math.abs(angDiff(Math.atan2(oy, ox), Math.atan2(dy, dx))) - Math.atan2(o.r, d); const sc = a - (o.def.boss ? 0.1 : 0); if (sc < bs) { bs = sc; best = o; } }
     return best;
   },
@@ -684,6 +684,11 @@ export const W = {
       if (!e.body || e.dead) continue;
       const tr = e.body.translation(), lv = e.body.linvel(); e.x = tr.x; e.y = tr.y; e.vx = lv.x; e.vy = lv.y;
       if (e.thrownT > 0) e.thrownT -= dt;
+      if (e.slingAt) { /* the throw you meant: a released sling curves gently onto the target it was let go at, until it connects or passes */
+        const g = e.slingAt, sp = Math.hypot(e.vx, e.vy), gx = g.x - e.x, gy = g.y - e.y, gd = Math.hypot(gx, gy) || 1;
+        if (e.thrownT <= 0 || g.dead || e.tetheredBy || sp < 8 || gx * e.vx + gy * e.vy <= 0) e.slingAt = null;
+        else { const k = Math.min(1, 5 * dt), nx = e.vx / sp + (gx / gd - e.vx / sp) * k, ny = e.vy / sp + (gy / gd - e.vy / sp) * k, nl = Math.hypot(nx, ny) || 1; e.vx = (nx / nl) * sp; e.vy = (ny / nl) * sp; e.body.setLinvel({ x: e.vx, y: e.vy }, true); }
+      }
       if (e.type === 'rock') { e.ta += e.tumble * dt; const bd = Math.hypot(e.x, e.y); if (bd > this.bound + 25) e.body.applyImpulse({ x: (-e.x / bd) * e.mass * 0.2, y: (-e.y / bd) * e.mass * 0.2 }, true); }
     }
     if (!this.hold) this._bullets(dt); this._pickups(dt);

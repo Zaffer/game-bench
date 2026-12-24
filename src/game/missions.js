@@ -41,7 +41,7 @@ export const Mission = {
     // an honest warning beats a wall: if the fit is far below what this job expects, Tam says so before the shooting starts
     { const need = { m3: 44, m4: 52, m5: 62, m6: 70 }[id], p0 = W.players[0]; if (need && p0 && p0.st.dps < need && !this.cp) { hud.say([{ who: 'tam', text: "Rook. You are flying a stock gun into THIS. You have scrap, I have blueprints." }, { who: 'tam', text: "Pause. Go home. Hangar. I am not scraping you off a rock today." }], { keep: true }); hud.hint('UNDERGUNNED for this job — pause, return to the Penny, build and fit upgrades in the HANGAR', 12); } }
     const b = MISSION_BRIEFS[id];
-    if (b && !def.noBanner) hud.banner(b.title, this.cp ? 'checkpoint' : def.sub || '', 3600);
+    if (b && !def.noBanner) hud.banner(b.title, this.cp ? 'checkpoint' : def.sub || '', this.cp ? 2000 : 2800);
   },
   /** Pip can drag you clear a couple of times per checkpoint. Story: always. Brutal: never. The tutorial: always. */
   _refill() { const d = S.settings.difficulty; this.rescues = this.def.mode === 'duel' ? Infinity : this.def.safe || d === 'story' ? Infinity : d === 'brutal' ? 0 : 3; hud.setRescues(this.rescues); },
@@ -403,7 +403,7 @@ export const MISSIONS = {
           W.hooks.yanked = tear;
           // gunfire does chew through a pod eventually (slowly, and it keeps hatching): the cable is the answer, not the only one
           for (const q of pods) { q.hp = q.maxHp = 420; } W.hooks.propDestroyed = (e) => tear(P(), e);
-          yield () => { hatch -= W.dt; const live = pods.filter((q) => !q.dead); if (hatch <= 0) { hatch = 6; for (const q of live) { if (W.enemies.length >= 9) break; W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true }); if (W.enemies.length < 6) W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true }); fx.puff(q.x, q.y, 3, [0.2, 0.5, 0.2], 3, 1.6, 0.7, 0.5); } } // hatchlings: pressure, not a wall
+          let podT = 0; yield () => { hatch -= W.dt; podT += W.dt; const live = pods.filter((q) => !q.dead), tired = podT > 75; /* a long siege runs the nests dry: never a stalemate */ if (hatch <= 0) { hatch = tired ? 12 : 6; for (const q of live) { if (W.enemies.length >= (tired ? 4 : 9)) break; W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true }); if (W.enemies.length < 6) W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true }); fx.puff(q.x, q.y, 3, [0.2, 0.5, 0.2], 3, 1.6, 0.7, 0.5); } } // hatchlings: pressure, not a wall
             let near = null, nd = 1e9; for (const q of live) { const dd = nearestPlayerDist(q); if (dd < nd) { nd = dd; near = q; } }
             hud.objective(`Rip the brood pods off the hulls (${torn}/3)`, near); return torn >= 3; };
           W.hooks.yanked = prevY; W.hooks.propDestroyed = null; hud.hint(''); hud.objective('Clear out the hatchlings'); yield fieldClear; }

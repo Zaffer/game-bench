@@ -27,8 +27,7 @@ export const COMMS = {
     { who: 'tam', text: "She drifts. Lean into it. Like a shopping trolley with opinions." },
   ],
   m1_shoot: [
-    { who: 'tam', text: "That's a rivet gun. Technically a tool. Point it and make something a problem." },
-    { who: 'kettle', text: "The Runt faces where you aim, not where you fly. Aim at the debris. Fire." },
+    { who: 'tam', text: "That's a rivet gun. Technically a tool. She points where you aim. Make something a problem." },
   ],
   m1_mites: [
     { who: 'kettle', text: "Movement on the wreck. Gleaners — feral salvage drones. The small ones are Mites." },
@@ -38,7 +37,6 @@ export const COMMS = {
   m1_heat: [
     { who: 'kettle', text: "Your heat ring is climbing. At full you lock up, and they eat you." },
     { who: 'tam', text: "So VENT it! Dump the lot before it redlines. The blast cooks anything close." },
-    { who: 'kettle', text: "Hotter vent, bigger bang. Do enjoy that responsibly." },
   ],
   m1_cleared: [
     { who: 'laz', text: "Would you look at that. Fewer new dents than I bet on." },
