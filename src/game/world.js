@@ -16,6 +16,7 @@ export const TEAM = { PLAYER: 0, ENEMY: 1, NEUTRAL: 2 };
 const G_PLAYER = 0x0001, G_ENEMY = 0x0002, G_ROCK = 0x0004, G_PROP = 0x0008, G_STATIC = 0x0010;
 const grp = (member, filter) => ((member << 16) | filter) >>> 0;
 const MAT_FLASH = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) });
+export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x4a423c, roughness: 0.95, metalness: 0.2, flatShading: true });
 const MAXB = 1600;
 const ROCK_VARIANTS = 6, ROCK_CAP = 96;
 const TAU = Math.PI * 2;
@@ -77,10 +78,10 @@ export const W = {
   },
 
   // ── entity plumbing ─────────────────────────────────────────────────────
-  _body(e, { dynamic = true, mass = 1, group = G_PROP, filter = 0xffff, damping = 0.4, fixed = false, sensor = false, restitution = 0.35 } = {}) {
+  _body(e, { dynamic = true, mass = 1, group = G_PROP, filter = 0xffff, damping = 0.4, fixed = false, sensor = false, restitution = 0.35, capsule = null } = {}) {
     const bd = (fixed ? RAPIER.RigidBodyDesc.fixed() : dynamic ? RAPIER.RigidBodyDesc.dynamic() : RAPIER.RigidBodyDesc.kinematicPositionBased()).setTranslation(e.x, e.y).setLinearDamping(damping).setAngularDamping(0.6).setCcdEnabled(false);
     const body = this.world.createRigidBody(bd);
-    const cd = RAPIER.ColliderDesc.ball(e.r).setRestitution(restitution).setFriction(0.1).setCollisionGroups(grp(group, filter)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS).setSensor(sensor);
+    const cd = (capsule ? RAPIER.ColliderDesc.capsule(capsule[0], capsule[1]).setRotation(Math.PI / 2) : RAPIER.ColliderDesc.ball(e.r)).setRestitution(restitution).setFriction(0.1).setCollisionGroups(grp(group, filter)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS).setSensor(sensor);
     cd.setMass(mass);
     const col = this.world.createCollider(cd, body);
     e.body = body; e.col = col; e.mass = mass;
@@ -90,7 +91,7 @@ export const W = {
   remove(e) {
     if (e.dead) return; e.dead = true;
     // drop any tether holding it
-    for (const p of this.players) if (p.tether.target === e) this.tetherRelease(p, true);
+    for (const p of this.players) if (p && /* [net] slots can be empty */ p.tether.target === e) this.tetherRelease(p, true);
     for (const en of this.enemies) if (en.cable && en.cable.target === e) { if (en.cable.joint) this.world.removeImpulseJoint(en.cable.joint, true); en.cable = null; }
     if (e.cable && e.cable.joint) { this.world.removeImpulseJoint(e.cable.joint, true); e.cable = null; }
     if (e.body) { this.byHandle.delete(e.col.handle); this.world.removeRigidBody(e.body); e.body = null; }
@@ -127,6 +128,7 @@ export const W = {
     const e = { type: 'prop', kind, x, y, r: def.r, team: def.team ?? TEAM.NEUTRAL, hp: def.hp || Infinity, maxHp: def.hp || 1, tetherable: kind !== 'lantern', fixed: !!def.fixed, rot: opts.rot || 0, spin: 0, ...opts };
     e.mesh = buildModel(kind, { radius: kind === 'wreck' ? def.r : undefined, seed: opts.seed });
     e.mesh.position.set(x, y, kind === 'penny' ? -2.5 : kind === 'wreck' ? -1.5 : 0); e.mesh.rotation.z = e.rot;
+    if (kind === 'wreck') { const b = e.mesh.getObjectByName('body'); if (b) b.material = MAT_WRECK; const g = e.mesh.getObjectByName('glow'); if (g) g.visible = false; e.mesh.rotation.x = (opts.seed || 0) % 2 ? 0.25 : -0.2; }
     if (!def.noCollide) {
       this._body(e, { fixed: !!def.fixed, mass: def.mass || 1, group: def.fixed ? G_STATIC : G_PROP, damping: 0.5 });
       if (kind === 'penny' || kind === 'wreck') { e.col.setRadius ? e.col.setRadius(def.r * 0.82) : 0; }
@@ -141,7 +143,8 @@ export const W = {
     e.mesh = buildModel(def.model || kind, { radius: def.r });
     e.mesh.position.set(x, y, 0); e.mesh.rotation.order = 'ZYX'; if (def.r < 2) e.mesh.scale.setScalar(VIS);
     e.bodyMesh = e.mesh.getObjectByName('body');
-    this._body(e, { mass: def.mass || 1, group: G_ENEMY, damping: def.damping ?? 0.2, sensor: !!def.sensor });
+    this._body(e, { mass: def.mass || 1, group: G_ENEMY, damping: def.damping ?? 0.2, sensor: !!def.sensor, capsule: def.capsule || null });
+    if (def.capsule) { e.body.lockRotations(true, true); e.body.setRotation(e.rot, true); }
     this._add(e); this.enemies.push(e);
     enemyInit(e, this);
     if (!opts.quiet) fx.warpIn(x, y, def.r, def.faction === 'gleaner' ? COL.green : def.faction === 'echo' ? COL.violet : COL.magenta);
@@ -254,6 +257,7 @@ export const W = {
     if (p.team === TEAM.PLAYER && this.mode !== 'duel') amount *= this.diff.dmgIn;
     amount *= 1 - p.st.armor;
     this.stats.dmgTaken += amount; p.lastHit = this.time; p.shieldT = p.st.shieldDelay;
+    { const k = info.src ? (info.src.def && info.src.def.name) || info.src.kind : info.what || 'debris'; const by = this.stats.by || (this.stats.by = {}); by[k] = (by[k] || 0) + amount; }
     if (p.shield > 0) {
       const a = Math.min(p.shield, amount); p.shield -= a; amount -= a;
       fx.shieldHit(p.x, p.y, p.r * 1.5, info.ang ?? 0, COL.cyan); audio.sfx('hit_shield', { vol: 0.7 });
@@ -396,7 +400,7 @@ export const W = {
       p.downT += dt; p.body.setLinvel({ x: p.vx * 0.985, y: p.vy * 0.985 }, true);
       if (Math.random() < 0.2) fx.puff(p.x, p.y, 1, COL.smoke, 1, 1, 1, 0.5);
       // co-op revive: partner hovers close
-      const other = this.players[1 - p.index];
+      const other = this.players.find((q) => q && q !== p && !q.down && !q.dead && q.team === p.team && Math.hypot(q.x - p.x, q.y - p.y) < 4.5) || this.players[1 - p.index]; // [net] any wingman (3 pilots online) can revive
       if (this.mode !== 'duel' && other && !other.down && Math.hypot(other.x - p.x, other.y - p.y) < 4.5) { p.revive += dt / 2.2; if (p.revive >= 1) { this.revivePlayer(p, 0.45); this.say('coop_revive'); } } else p.revive = Math.max(0, p.revive - dt * 0.5);
       return;
     }
@@ -672,11 +676,15 @@ export const W = {
       const x = (B.x[i] += B.vx[i] * dt), y = (B.y[i] += B.vy[i] * dt);
       const cell = this.cellAt(x, y); if (!cell) continue;
       const team = B.team[i], br = B.r[i];
-      for (let k = 0; k < cell.length; k++) {
-        const e = cell[k]; if (e.dead || e.id === B.last[i] || e.id === B.owner[i]) continue;
+      let late = null;
+      for (let k = 0; k <= cell.length; k++) {
+        // hull-mounted parts (turrets, generators) are tested before the hull they sit on
+        let e = cell[k]; if (k === cell.length) { if (!late) break; e = late; late = null; } else if (e.parts) { late = e; continue; }
+        if (e.dead || e.id === B.last[i] || e.id === B.owner[i]) continue;
         if (e.team === team && e.type !== 'rock') { continue; }
         if (e.type === 'prop' && (e.kind === 'mine' ? e.team === team : e.hp === Infinity && !e.fixed)) continue;
-        const dx = x - e.x, dy = y - e.y, rr = (e.type === 'enemy' && e.r < 2 ? e.r * 1.25 : e.r) + br, d2 = dx * dx + dy * dy;
+        const dx = x - e.x, dy = y - e.y, rr = (e.type === 'enemy' && e.r < 2 ? e.r * 1.25 : e.r) + br; let d2 = dx * dx + dy * dy;
+        if (e.def && e.def.capsule) { const cp = e.def.capsule, c = Math.cos(e.rot), sn = Math.sin(e.rot), lx = dx * c + dy * sn, ly = -dx * sn + dy * c, cx = lx < -cp[0] ? -cp[0] : lx > cp[0] ? cp[0] : lx; d2 = ((lx - cx) ** 2 + ly * ly) * ((rr * rr) / ((cp[1] + br) ** 2)); }
         if (e.type === 'player') {
           if (e.down) continue;
           // graze: near miss vents a little heat
@@ -772,7 +780,7 @@ export const W = {
     const c = gfx.cam;
     if (this.camLock) { const L = this.camLock; c.x += (L.x - c.x) * Math.min(1, dt * 2.2); c.y += (L.y - c.y) * Math.min(1, dt * 2.2); c.th = L.h; return; }
     let n = 0, cx = 0, cy = 0, minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, lx = 0, ly = 0;
-    for (const p of this.players) { if (!p) continue; cx += p.x; cy += p.y; n++; minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
+    for (const p of this.players) { if (!p || (this.camSkip && this.camSkip(p) /* [net] online: follow the local ship only */)) continue; cx += p.x; cy += p.y; n++; minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
       if (!p.down) { if (p.inp.aimScreen && !p.bot) { lx += clamp((p.aimX - p.x) * 0.16, -7, 7); ly += clamp((p.aimY - p.y) * 0.16, -5, 5); } else { lx += Math.cos(p.aim) * 3.2 + p.vx * 0.1; ly += Math.sin(p.aim) * 2.6 + p.vy * 0.1; } } }
     if (!n) return;
     cx = cx / n + lx / n; cy = cy / n + ly / n;
@@ -864,6 +872,8 @@ export const W = {
       if (p.st.shield > 0 && p.shield > 0) A.add(x, y, 0.5, (p.r + 0.75) * 2, ...COL.cyan, 0.12 + 0.3 * (p.shield / p.st.shield), 0, 1, SHAPE.RING, 0.05);
       for (let i = 0; i < p.st.kicks; i++) { const a = -Math.PI / 2 + (i - (p.st.kicks - 1) / 2) * 0.22; const on = i < p.kicks; A.add(x + Math.cos(a) * (R + 0.1), y + Math.sin(a) * (R + 0.1), 0.5, on ? 0.34 : 0.2, ...(on ? COL.teal : [0.3, 0.3, 0.3]), on ? 1 : 0.6); }
       if (p.charge > 0) arc(A, x, y, R + 0.45, p.aim - p.charge * 1.2, p.charge * 2.4, 0.14, COL.white, 0.9);
+      // lead computer: where to shoot to hit the thing you're pointing at
+      if (p.st.lead && p.st.primary && p.st.primary.speed) { let best = null, ba = 0.5; for (const e of this.enemies) { const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy); if (d > 50) continue; const a = Math.abs(angDiff(Math.atan2(dy, dx), p.aim)); if (a < ba) { ba = a; best = e; } } if (best) { const t = Math.hypot(best.x - x, best.y - y) / p.st.primary.speed; const lx = best.x + best.vx * t, ly = best.y + best.vy * t; A.add(lx, ly, 0.6, 1.3, 3, 2.4, 0.6, 0.9, Math.PI / 4, 1, SHAPE.RING, 0.12); A.line(best.x, best.y, lx, ly, 0.5, 0.08, 3, 2.4, 0.6, 0.5); } }
       // aim line / reticle
       const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
       if (!p.bot && p.inp.aimScreen) { A.add(p.aimX, p.aimY, 0.6, 1.5, 3, 3, 3, 0.8, T, 1, SHAPE.RING, 0.08); A.add(p.aimX, p.aimY, 0.6, 0.25, 3, 3, 3, 1); }
@@ -872,6 +882,8 @@ export const W = {
     }
     // enemy extras (telegraphs, shields, links)
     for (const e of this.enemies) enemyDraw(e, A, alpha, T, this);
+    // the ship's own glow lights nearby rock and hull
+    const p0 = this.players[0]; if (p0 && !p0.down && this.mode !== 'hub') { gfx.shipLight.position.set(p0.x - Math.cos(p0.aim) * 1.5, p0.y - Math.sin(p0.aim) * 1.5, 2.6); gfx.shipLight.intensity = 16 + Math.min(14, Math.hypot(p0.vx, p0.vy) * 0.6) + (p0.heat / p0.st.heatCap) * 22; gfx.shipLight.color.setRGB(0.4 + (p0.heat / p0.st.heatCap) * 0.8, 0.9 - (p0.heat / p0.st.heatCap) * 0.4, 0.85 - (p0.heat / p0.st.heatCap) * 0.6); } else gfx.shipLight.intensity = 0;
     if (this.hooks.draw) this.hooks.draw(A, T);
   },
 };

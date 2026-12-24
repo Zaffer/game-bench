@@ -36,13 +36,14 @@ export const Mission = {
 
   _down(p) {
     hud.say(COMMS.player_down, { pool: true });
-    const other = W.players[1 - p.index];
+    const other = W.players.find((q) => q && q !== p && !q.down && !q.dead); // [net] works for 3 pilots too
     const boss = W.enemies.find((e) => e.def.boss);
     const solo = !other || other.down;
     if (W.mode === 'duel') return;
     if (solo) {
       // Pip drags you clear; Tam's field patch. The fight goes on — bosses claw back a little.
-      const heal = S.settings.difficulty === 'brutal' ? 0.3 : 0.12;
+      // bosses claw back less each time: nobody gets stuck in a loop (unless they asked for Brutal)
+      const dth = W.stats.deaths; const heal = S.settings.difficulty === 'brutal' ? 0.3 : S.settings.difficulty === 'story' ? 0 : Math.max(0, 0.12 - 0.04 * (dth - 1));
       setTimeout(() => {
         if (this.done || this.failed || !W.players[0]) return;
         if (boss && !boss.dead) boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * heal);
@@ -57,7 +58,7 @@ export const Mission = {
     if (!this.gen || this.done || this.failed) return;
     this.t += dt;
     // co-op: scale as soon as a second pilot is in
-    if (W.players[1] && W.coopScale === 1) W.coopScale = 1.55;
+    { const n = W.players.filter((q) => q && !q.dead).length; if (n > 1 && W.mode !== 'duel' ? W.coopScale !== 1 + 0.55 * (n - 1) : false) W.coopScale = 1 + 0.55 * (n - 1); } // [net] 1.55 for two pilots, 2.1 for three
     let guard = 0;
     while (guard++ < 20) {
       if (this.waitFn) { if (!this.waitFn()) return; this.waitFn = null; }
@@ -75,7 +76,8 @@ export const Mission = {
     let score = 3; if (st.deaths > 0) score--; if (st.deaths > 2) score--; if (st.time > par * 1.5) score--; if (st.slingKills >= 3 || st.ventKills >= 4) score++;
     const rating = ['C', 'C', 'B', 'A', 'S'][Math.max(0, Math.min(4, score))];
     const bonus = rating === 'S' ? 0.5 : rating === 'A' ? 0.25 : 0;
-    return { id: this.id, time: st.time, kills: st.kills, deaths: st.deaths, slingKills: st.slingKills, ventKills: st.ventKills, scrap: Math.round(st.scrap), rating, bonus };
+    let worst = '', wv = 0; for (const k in st.by || {}) if (st.by[k] > wv) { wv = st.by[k]; worst = k; }
+    return { id: this.id, worst, time: st.time, kills: st.kills, deaths: st.deaths, slingKills: st.slingKills, ventKills: st.ventKills, scrap: Math.round(st.scrap), rating, bonus };
   },
 };
 
@@ -93,7 +95,7 @@ function wave(list, { x, y, rmin = 34, rmax = 46, arc = TAU, dir = null, opts = 
   for (const [kind, n] of list) for (let i = 0; i < n; i++) {
     let px = 0, py = 0, tries = 0;
     do { const a = base + (Math.random() - 0.5) * arc, d = rnd(rmin, rmax); px = cx + Math.cos(a) * d; py = cy + Math.sin(a) * d; } while (tries++ < 12 && (Math.hypot(px, py) > W.bound - 4 || blocked(px, py, ENEMIES[kind].r)));
-    const e = W.spawnEnemy(kind, px, py, { ...opts, hpMul: opts.hpMul || 1 }); if (e) out.push(e);
+    const e = W.spawnEnemy(kind, px, py, { ...opts, hpMul: (opts.hpMul || 1) * (ENEMIES[kind].boss ? 1 : (Mission.def && Mission.def.tough) || 1) }); if (e) out.push(e);
   }
   audio.sfx('warp', { vol: 0.5 });
   return out;
@@ -142,16 +144,16 @@ export const MISSIONS = {
       say('m1_tether'); hud.objective('Tether the black box', m.box); hud.hint(G('Aim at the black box · {tether} fire the TETHER' + (S.settings.toggleTether || p.inp.device === 'touch' ? '' : ' (hold)')));
       yield () => !!m.box.tetheredBy || dist(m.box, penny) < 26;
       say('m1_tow'); hud.hint(G('Keep holding {tether} · tow it home')); hud.objective('Tow the black box to the Bad Penny', penny);
-      yield () => dist(m.box, penny) < 62 || W.stats.time > 600;
+      const mark = () => { leash(m.box); hud.objTarget = m.box.tetheredBy ? penny : m.box; };
+      yield () => { mark(); return dist(m.box, penny) < 62 || W.stats.time > 600; };
       hud.hint(''); combat(true); say('m1_ambush');
       const w2 = wave([['mite', 7]], { x: m.box.x, y: m.box.y, rmin: 26, rmax: 34 });
       yield 2.5; say('m1_kick'); hud.hint(G('{kick} KICK — a burst of speed that slips through fire'));
       let kicked = false; W.hooks.kicked = () => { kicked = true; };
-      yield () => (kicked && w2.every((e) => e.dead)) || w2.every((e) => e.dead);
+      yield () => { mark(); return w2.every((e) => e.dead); };
       hud.hint(''); combat(false);
       hud.objective('Tow the black box to the Bad Penny', penny);
-      if (!m.box.tetheredBy) hud.hint(G('{tether} re-attach the tether'));
-      yield () => { leash(m.box); if (m.box.tetheredBy) hud.hint(''); return dist(m.box, penny) < 25; };
+      yield () => { mark(); hud.hint(m.box.tetheredBy ? '' : G('{tether} re-attach the tether to the black box')); return dist(m.box, penny) < 25; };
       for (const q of W.players) if (q) W.tetherRelease(q, true);
       fx.ring(m.box.x, m.box.y, 5, COL.amber, 0.6); fx.flare(m.box.x, m.box.y, 5, COL.amber, 0.3); audio.sfx('dock'); W.remove(m.box);
       hud.objective(''); hud.hint('');
@@ -184,7 +186,7 @@ export const MISSIONS = {
       yield 1.5; say('m2_notary'); hud.objective('Repel the Combine — break the Notary\'s shield link first'); hud.hint(G('The NOTARY shields its friends. Kill it first — or {tether} it and drag it away'));
       yield allDead(w); hud.hint('');
       say('m2_sling'); hud.hint(G('{tether} a rock · swing it · release to SLING'));
-      w = wave([['bailiff', 3], ['notary', 1]], { rmin: 32, rmax: 40, arc: 1.5 });
+      w = wave([['bailiff', 2], ['notary', 1], ['mite', 3]], { rmin: 32, rmax: 40, arc: 1.5 });
       let slung = false, yanked = false; W.hooks.released = (pl, e) => { if (e.type === 'rock' && e.thrownT > 0) slung = true; }; W.hooks.yanked = () => { yanked = true; };
       yield () => slung || w.every((e) => e.dead);
       say('m2_yank'); hud.hint(G('While tethered: {kick} to YANK — light things come to you, you fly to heavy things'));
@@ -195,9 +197,9 @@ export const MISSIONS = {
       say('m2_box'); hud.objective('Tether the black box fragment', m.box);
       yield () => !!m.box.tetheredBy;
       combat(true); say('m2_wave2'); hud.objective('Protect the fragment until Kettle plots the jump');
-      w = wave([['bailiff', 3], ['notary', 1], ['mite', 5]], { rmin: 34, rmax: 42 });
+      w = wave([['bailiff', 2], ['notary', 1], ['mite', 4]], { rmin: 34, rmax: 42 });
       let t = 40; W.hooks.step = (dt) => { t -= dt; hud.timer(t > 0 ? `JUMP PLOT ${Math.ceil(t)}s` : ''); leash(m.box); };
-      yield 14; const w3 = wave([['bailiff', 2], ['mite', 4]], { rmin: 34, rmax: 42 });
+      yield 14; const w3 = wave([['bailiff', 1], ['mite', 4]], { rmin: 34, rmax: 42 });
       yield () => t <= 0 || (w.every((e) => e.dead) && w3.every((e) => e.dead));
       W.hooks.step = null; hud.timer('');
       hud.objective('Grab the fragment and hold on', m.box);
@@ -210,7 +212,7 @@ export const MISSIONS = {
 
   // ═════════════════════════════════════ M3 — STANDING ORDER ═══════════════════════════════
   m3: {
-    theme: 'anvil', seed: 7, bound: 108, par: 460, sub: 'The Anvil — bait',
+    theme: 'anvil', seed: 7, bound: 108, par: 460, sub: 'The Anvil — bait', tough: 1.45,
     setup() {
       const penny = (this.penny = W.spawnProp('penny', 0, 0, { rot: -0.4 })); penny.hp = penny.maxHp = 1500;
       this.pylons = []; this.cells = [];
@@ -229,7 +231,7 @@ export const MISSIONS = {
       const fence = () => { const out = []; const P3 = m.pylons; for (let i = 0; i < 3; i++) { const a = P3[i], b = P3[(i + 1) % 3]; if (a.active && b.active) out.push([a, b]); } return out; };
       W.hooks.step = (dt) => {
         for (const c of m.cells) { if (c.dead) continue; leash(c, 100); for (const py of m.pylons) if (!py.active && dist(c, py) < 4.2) { py.active = true; armed++; for (const q of W.players) if (q && q.tether.target === c) W.tetherRelease(q, true); fx.ring(py.x, py.y, 8, COL.cyan, 0.6, 0.1); fx.flare(py.x, py.y, 8, COL.cyan, 0.4); gfx.light(py.x, py.y, 0x60d0ff, 80, 0.5); audio.sfx('craft_done'); W.remove(c); say('m3_cell' + armed); hud.objective(`Tow power cells to the pylons (${armed}/3)`, m.cells.find((k) => !k.dead) || null); break; } }
-        for (const [a, b] of fence()) { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), nx = dx / L, ny = dy / L; for (const e of W.enemies) { const ox = e.x - a.x, oy = e.y - a.y, pr = ox * nx + oy * ny; if (pr < 0 || pr > L) continue; if (Math.abs(ox * ny - oy * nx) < e.r + 0.7) { W.damage(e, 70 * dt, { src: P(), wire: true }); if (Math.random() < 0.4) fx.sparks(e.x, e.y, 2, COL.cyan, 12); } } }
+        for (const [a, b] of fence()) { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), nx = dx / L, ny = dy / L; for (const e of W.enemies) { const ox = e.x - a.x, oy = e.y - a.y, pr = ox * nx + oy * ny; if (pr < 0 || pr > L) continue; if (Math.abs(ox * ny - oy * nx) < e.r + 0.7) { W.damage(e, 34 * dt, { src: P(), wire: true }); if (Math.random() < 0.4) fx.sparks(e.x, e.y, 2, COL.cyan, 12); } } }
       };
       W.hooks.draw = (A, T) => {
         for (const py of m.pylons) { A.add(py.x, py.y, 1.5, py.active ? 2.2 + Math.sin(T * 6) * 0.3 : 4.5, ...(py.active ? COL.cyan : COL.amber), py.active ? 0.9 : 0.25 + 0.15 * Math.sin(T * 3), 0, 1, py.active ? SHAPE.DOT : SHAPE.RING, 0.06); }
@@ -242,15 +244,18 @@ export const MISSIONS = {
       hud.hint(''); hud.objective('Hold the line — protect the Bad Penny', null);
       yield* sayWait('m3_cell3'); yield 1;
       combat(true); say('m3_wave1');
-      let w = wave([['lien', 6]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }).concat(wave([['lien', 3], ['mite', 5]], { rmin: 36, rmax: 46 }));
+      let w = wave([['lien', 7]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }).concat(wave([['lien', 4], ['mite', 6]], { rmin: 36, rmax: 46 }));
+      yield 9; w = w.concat(wave([['lien', 6], ['welder', 2]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }), wave([['bailiff', 2]], { rmin: 36, rmax: 46 }));
       hud.hint(G('LIEN drones explode on contact — shoot them early, or {tether} one and throw it back'));
       yield allDead(w); hud.hint(''); yield 1.5;
       say('m3_wave2'); hud.hint('AUDITORS need line of sight. Rocks are cover — tow one with you');
       w = wave([['auditor', 3], ['bailiff', 3]], { rmin: 40, rmax: 50, arc: 2 }).concat(wave([['lien', 5]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }));
+      yield 10; w = w.concat(wave([['auditor', 2], ['bailiff', 2], ['notary', 1]], { rmin: 40, rmax: 50, arc: 2 }), wave([['lien', 5], ['mite', 5]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }));
       yield allDead(w); hud.hint(''); yield 1.5;
       say('m3_wave3'); audio.intensity(1);
       w = wave([['notary', 2], ['bailiff', 4], ['auditor', 2]], { rmin: 40, rmax: 52 }).concat(wave([['lien', 8], ['welder', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } }));
-      yield 12; const w2 = wave([['lien', 6], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } });
+      yield 12; let w2 = wave([['lien', 6], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } });
+      yield 12; w2 = w2.concat(wave([['lien', 6], ['welder', 3], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } }), wave([['auditor', 2], ['notary', 1]], { rmin: 42, rmax: 52 }));
       yield () => w.every((e) => e.dead) && w2.every((e) => e.dead);
       combat(false); hud.objective(''); W.hooks.step = null;
       yield* sayWait('m3_outro');
@@ -259,7 +264,7 @@ export const MISSIONS = {
 
   // ═════════════════════════════════════ M4 — THE BONEYARD ═════════════════════════════════
   m4: {
-    theme: 'boneyard', seed: 11, bound: 135, par: 520, sub: 'Deep Hollow', music: 'calm',
+    theme: 'boneyard', seed: 11, bound: 135, par: 520, sub: 'Deep Hollow', music: 'calm', tough: 1.8,
     setup() {
       const spots = [[0, 0, 9], [38, 30, 7], [-30, 38, 8], [22, -40, 7], [-46, -22, 6], [64, -8, 8], [-8, 66, 7], [70, 48, 6], [-78, 30, 7], [40, -78, 6], [-40, -70, 8], [96, 20, 7]];
       this.wrecks = spots.map(([x, y, r], i) => W.spawnProp('wreck', x, y, { seed: i + 3, rot: rnd(TAU), r }));
@@ -304,7 +309,7 @@ export const MISSIONS = {
 
   // ═════════════════════════════════════ M5 — TERMS & CONDITIONS ═══════════════════════════
   m5: {
-    theme: 'combine', seed: 15, bound: 112, par: 480, sub: 'An offer, in writing', music: 'none',
+    theme: 'combine', seed: 15, bound: 112, par: 480, sub: 'An offer, in writing', music: 'none', tough: 2.1,
     setup() {
       W.rockField(52, 106, { avoid: [{ x: 0, y: 26, r: 26 }, { x: 0, y: -40, r: 10 }], max: 3.4 });
       player(0, -42); P().aim = Math.PI / 2; P().rot = Math.PI / 2;
@@ -321,7 +326,7 @@ export const MISSIONS = {
       S.flags.refusal = pick.next;
       yield* sayWait(pick.next);
       W.camLock = null; W.frozen = false; boss.stun = 0; for (const q of boss.parts) q.stun = 0;
-      music('boss'); hud.boss(boss); say('m5_boss_start');
+      music('boss'); hud.boss(boss); say('m5_boss_start'); W.zoomBias = 1.4;
       hud.objective('Destroy the shield generators on the Fine Print');
       let tip = 0, esc = 18, ph = 1;
       W.hooks.immuneHit = () => { if (++tip === 25) hud.hint('The hull is shielded. Destroy the two glowing SHIELD GENERATORS first'); };
@@ -329,14 +334,14 @@ export const MISSIONS = {
       W.hooks.tractor = () => hud.hint(G('REPOSSESSION BEAM — {kick} to break free, or put a rock between you'));
       W.hooks.tractorBroken = () => hud.hint('');
       yield () => { esc -= W.dt; if (esc <= 0 && !boss.dead) { esc = ph === 1 ? 22 : 30; if (W.enemies.filter((e) => e.kind === 'bailiff').length < 3) wave([['bailiff', 2]], { rmin: 34, rmax: 44 }); } return boss.dead; };
-      hud.hint(''); hud.objective(''); music('none'); yield 3;
+      hud.hint(''); hud.objective(''); music('none'); W.zoomBias = 0; yield 3;
       yield* sayWait('m5_boss_dead'); yield 0.5; yield* sayWait('m5_outro');
     },
   },
 
   // ═════════════════════════════════════ M6 — BAD PENNY ════════════════════════════════════
   m6: {
-    theme: 'lantern', seed: 21, bound: 118, par: 540, sub: 'The Lantern', music: 'calm',
+    theme: 'lantern', seed: 21, bound: 118, par: 540, sub: 'The Lantern', music: 'calm', tough: 2.4,
     setup() {
       this.lantern = W.spawnProp('lantern', 0, 30, {}); this.lantern.mesh.position.z = -14; this.lantern.noBlock = true;
       this.penny = W.spawnProp('penny', -30, -92, { rot: 0.6 });
@@ -373,7 +378,7 @@ export const MISSIONS = {
       const boss = W.spawnEnemy('echo', L.x, L.y - 4, {}); boss.stun = 999;
       W.frozen = true; W.focus = { x: boss.x, y: boss.y, w: 0.6 }; W.zoomBias = 0.8;
       yield* sayWait('m6_echo_arrives');
-      W.frozen = false; W.focus = null; W.zoomBias = 0; boss.stun = 0; hud.boss(boss); music('boss'); hud.objective('Break the loop');
+      W.frozen = false; W.focus = null; W.zoomBias = 0; boss.stun = 0; hud.boss(boss); music('boss'); hud.objective('Break the loop'); W.zoomBias = 1.15;
       let pulseT = 0, ph = 1;
       W.hooks.bossPhase = (e, n) => { ph = n; if (n === 2) { say('m6_echo_p2'); wave([['echoling', 2]], { x: L.x, y: L.y, rmin: 5, rmax: 10 }); } else { say('m6_echo_p3'); audio.intensity(1); hud.hint(G('The Lantern is pulsing — {kick} THROUGH the wave')); setTimeout(() => hud.hint(''), 8000); } };
       yield () => { if (ph === 3) { pulseT -= W.dt; if (pulseT <= 0) { pulseT = 5.5; pulses.push({ r: 4, hit: [0, 0] }); audio.sfx('boss_phase', { vol: 0.5, pitch: 1.5 }); gfx.addShake(0.3); } } return boss.dead; };

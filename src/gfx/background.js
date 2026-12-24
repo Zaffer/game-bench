@@ -4,10 +4,10 @@ import { uniform, vec2, vec3, vec4, float, positionWorld, positionLocal, uv, mx_
 import { gfx } from './renderer.js';
 
 export const THEMES = {
-  hollow:   { a: [0.02, 0.05, 0.11], b: [0.10, 0.30, 0.36], c: [0.55, 0.22, 0.10], dust: 0.9, planet: [0.62, 0.38, 0.22], planet2: [0.25, 0.14, 0.12], px: 120, py: 70, ps: 62, sun: 0xfff1dc },
-  combine:  { a: [0.03, 0.03, 0.10], b: [0.26, 0.10, 0.36], c: [0.60, 0.12, 0.30], dust: 0.7, planet: [0.62, 0.38, 0.22], planet2: [0.25, 0.14, 0.12], px: -190, py: 60, ps: 50, sun: 0xffe6f0 },
-  anvil:    { a: [0.02, 0.06, 0.09], b: [0.08, 0.32, 0.30], c: [0.20, 0.45, 0.55], dust: 1.0, planet: [0.55, 0.70, 0.80], planet2: [0.15, 0.25, 0.35], px: 60, py: 150, ps: 80, sun: 0xe6f4ff },
-  boneyard: { a: [0.05, 0.03, 0.03], b: [0.34, 0.16, 0.08], c: [0.16, 0.30, 0.20], dust: 1.3, planet: [0.50, 0.28, 0.18], planet2: [0.2, 0.1, 0.08], px: -120, py: -110, ps: 95, sun: 0xffd9b0 },
+  hollow:   { a: [0.02, 0.05, 0.11], b: [0.10, 0.30, 0.36], c: [0.55, 0.22, 0.10], dust: 0.9, planet: [0.62, 0.38, 0.22], planet2: [0.25, 0.14, 0.12], px: 255, py: 120, ps: 66, sun: 0xfff1dc },
+  combine:  { a: [0.03, 0.03, 0.09], b: [0.20, 0.09, 0.30], c: [0.55, 0.12, 0.26], dust: 0.7, planet: [0.62, 0.38, 0.22], planet2: [0.25, 0.14, 0.12], px: -260, py: 110, ps: 60, sun: 0xffe6f0 },
+  anvil:    { a: [0.02, 0.06, 0.09], b: [0.08, 0.32, 0.30], c: [0.20, 0.45, 0.55], dust: 1.0, planet: [0.55, 0.70, 0.80], planet2: [0.15, 0.25, 0.35], px: 250, py: -130, ps: 80, sun: 0xe6f4ff },
+  boneyard: { a: [0.05, 0.03, 0.03], b: [0.34, 0.16, 0.08], c: [0.16, 0.30, 0.20], dust: 1.3, planet: [0.50, 0.28, 0.18], planet2: [0.2, 0.1, 0.08], px: -250, py: -130, ps: 84, sun: 0xffd9b0 },
   lantern:  { a: [0.04, 0.02, 0.10], b: [0.30, 0.14, 0.55], c: [0.75, 0.55, 0.95], dust: 1.1, planet: [0.4, 0.3, 0.6], planet2: [0.1, 0.06, 0.2], px: 400, py: 300, ps: 60, sun: 0xe0d0ff },
   sim:      { a: [0.01, 0.04, 0.05], b: [0.04, 0.22, 0.20], c: [0.10, 0.40, 0.30], dust: 0.4, planet: [0.2, 0.5, 0.4], planet2: [0.05, 0.15, 0.12], px: 500, py: 500, ps: 10, sun: 0xd8fff0 },
 };
@@ -41,7 +41,7 @@ export const bg = {
     // the Lantern: a soft violet wound in the sky around lanternPos (world coords)
     const ld = length(positionWorld.xy.sub(u.lanternPos.mul(1.0))).mul(0.004);
     col = col.add(vec3(0.75, 0.45, 1.3).mul(exp(ld.mul(-3.0))).mul(u.lantern).mul(n1.mul(0.6).add(0.5)));
-    neb.material.colorNode = col.mul(col).mul(1.6).add(col.mul(0.12));
+    neb.material.colorNode = col.mul(col).mul(1.7).add(col.mul(0.24));
     neb.material.depthWrite = false; neb.material.depthTest = false;
     neb.renderOrder = -10; neb.frustumCulled = false; neb.position.z = -420; neb.scale.set(1900, 1300, 1);
     g.add(neb); this.neb = neb;
@@ -84,7 +84,7 @@ export const bg = {
     const nd = saturate(dot(normalWorld, L));
     const limb = pow(float(1).sub(saturate(normalWorld.z)), 3.0);
     pc = pc.mul(pow(nd, 0.8).mul(1.25).add(0.015)).add(mix(u.pc1, vec3(0.6, 0.75, 1.0), 0.5).mul(limb).mul(nd.add(0.08)).mul(0.9));
-    pm.colorNode = pc.mul(0.55);
+    pm.colorNode = pc.mul(0.42);
     pm.depthWrite = false; pm.depthTest = false; pm.transparent = true;
     const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), pm); planet.renderOrder = -8; planet.frustumCulled = false; planet.rotation.set(0.5, 0.3, 0.35);
     g.add(planet); this.planet = planet;

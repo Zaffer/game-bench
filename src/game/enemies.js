@@ -22,7 +22,7 @@ export const ENEMIES = {
   notary:    { r: 1.0, hp: 46, mass: 1.2, speed: 13.5, accel: 30, faction: 'combine', scrap: 12, heal: 0.2 },
   auditor:   { r: 1.2, hp: 40, mass: 1.4, speed: 13, accel: 30, faction: 'combine', scrap: 12 },
   lien:      { r: 0.6, hp: 13, mass: 0.5, speed: 24, accel: 30, faction: 'combine', scrap: 3, contactBoom: true, boom: 2 },
-  frigate:   { r: 9, hp: 1700, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
+  frigate:   { r: 9, capsule: [6.2, 3.0], hp: 2300, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
   turret:    { r: 0.9, hp: 85, mass: 1, speed: 0, faction: 'combine', scrap: 8, sensor: true, tetherable: false, attached: true },
   shieldgen: { r: 1.2, hp: 170, mass: 1, speed: 0, faction: 'combine', scrap: 20, sensor: true, tetherable: false, attached: true, boom: 3 },
   // ── Echo ──
@@ -204,7 +204,7 @@ const AI = {
       for (const o of W.enemies) { if (o === e || o.kind === 'notary' || o.dead || o.def.attached || o.kind === 'lien') continue; const dd = distTo(e, o); if (dd < 16) c.push([dd, o]); }
       c.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(3, c.length); i++) e.links.push(c[i][1]);
     }
-    if (e.links) for (const o of e.links) { if (o.dead) continue; const cap = o.def.boss ? 120 : 34; if (o.shield < cap) o.shield = Math.min(cap, o.shield + 16 * dt); o.linkT = 0.3; }
+    if (e.links) for (const o of e.links) { if (o.dead) continue; const cap = o.def.boss ? 120 : o.kind === 'mite' ? 12 : 28; if (o.shield < cap) o.shield = Math.min(cap, o.shield + 11 * dt); o.linkT = 0.3; }
   },
   auditor(e, dt, W, tg, d, toT) {
     const def = e.def;
@@ -243,7 +243,7 @@ const AI = {
     // lumber broadside to the player, orbiting the arena centre
     const oa = Math.atan2(e.y, e.x) + 0.35, R = 26;
     steer(e, Math.cos(oa) * R, Math.sin(oa) * R, def.speed * (e.phase === 3 ? 1.6 : 1), dt);
-    face(e, toT + Math.PI / 2, 0.22, dt);
+    face(e, toT + Math.PI / 2, 0.22, dt); e.body.setRotation(e.rot, true);
     if (e.phase >= 2) {
       e.salvoT -= dt; e.lienT -= dt; e.tractorT -= dt;
       if (e.salvoT <= 0) { e.salvoT = e.phase === 3 ? 4.5 : 6.5; const n = e.phase === 3 ? 7 : 5; for (let i = 0; i < n; i++) { const a = e.rot + Math.PI / 2 * (i % 2 ? 1 : -1) + rnd(-0.5, 0.5); W.missiles.push(W._add({ type: 'missile', kind: 'missile', x: e.x + rnd(-5, 5), y: e.y + rnd(-3, 3), vx: Math.cos(a) * 14, vy: Math.sin(a) * 14, rot: a, r: 0.35, team: TEAM.ENEMY, owner: e, dmg: 14, blastR: 3.4, speed: 21, turn: 2.1, life: 5.5, delay: 0.3 + i * 0.12, target: null, col: COL.magenta, mesh: buildModel('missile') })); } audio.sfx('shoot_missile', { pitch: 0.7 }); }
@@ -289,7 +289,7 @@ const AI = {
     const la = lead(e, tg, 60, 0.85); face(e, la, 14, dt); e.roll += (-e.strafe * 0.5 - e.roll) * dt * 4;
     // hydra bursts
     e.burstT -= dt;
-    if (e.burstN > 0) { if (e.burstT <= 0) { e.burstT = 0.115 / fast; e.burstN--; for (let i = -1; i <= 1; i++) eshoot(W, e, e.rot + i * 0.13 + rnd(-0.03, 0.03), 46, 6.5, { quiet: i !== 0, size: 1.1, pitch: 1.3 }); } }
+    if (e.burstN > 0) { if (e.burstT <= 0) { e.burstT = 0.115 / fast; e.burstN--; for (let i = -1; i <= 1; i++) eshoot(W, e, e.rot + i * 0.16 + rnd(-0.03, 0.03), 42, 5.5, { quiet: i !== 0, size: 1.1, pitch: 1.3 }); } }
     else if (e.burstT <= 0 && d < 40 && W.los(e.x, e.y, tg.x, tg.y)) { e.burstN = ph === 3 ? 9 : 6; e.burstT = 0; e._rest = true; }
     else if (e._rest) { e._rest = false; e.burstT = ph === 3 ? 0.8 : 1.3; }
     if (e.misT <= 0 && ph >= 2) { e.misT = 8 / fast; for (let i = 0; i < 6; i++) { const ma = e.rot + (i % 2 ? 1 : -1) * (0.6 + i * 0.15); W.missiles.push(W._add({ type: 'missile', kind: 'missile', x: e.x, y: e.y, vx: Math.cos(ma) * 18, vy: Math.sin(ma) * 18, rot: ma, r: 0.3, team: TEAM.ENEMY, owner: e, dmg: 12, blastR: 3, speed: 25, turn: 2.6, life: 4.5, delay: 0.15 + i * 0.05, target: null, col: COL.violet, mesh: buildModel('missile') })); } audio.sfx('shoot_missile', { pitch: 1.2 }); }
@@ -307,8 +307,8 @@ function attachedAI(e, dt, W) {
     const tg = e.target; if (!tg) return; const d = distTo(e, tg);
     face(e, lead(e, tg, 34, 0.8), 3.2, dt);
     const fast = p.phase === 3 ? 0.6 : 1;
-    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.16; eshoot(W, e, e.rot + rnd(-0.04, 0.04), 34, 7, { off: 1.2 }); } }
-    else if (e.fireT <= 0 && d < 46 && Math.abs(angDiff(Math.atan2(tg.y - e.y, tg.x - e.x), e.rot)) < 0.5) { e.burst = 2; e.burstT = 0; e.fireT = rnd(1.7, 2.6) * fast; }
+    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.16; eshoot(W, e, e.rot + rnd(-0.05, 0.05), 30, 5.5, { off: 1.2 }); } }
+    else if (e.fireT <= 0 && d < 42 && Math.abs(angDiff(Math.atan2(tg.y - e.y, tg.x - e.x), e.rot)) < 0.5) { e.burst = 2; e.burstT = 0; e.fireT = rnd(2.3, 3.4) * fast; }
   } else e.rot += dt;
 }
 

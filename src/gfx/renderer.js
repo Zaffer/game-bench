@@ -36,7 +36,8 @@ export const gfx = {
 
   async init(canvas) {
     this.resolveQuality();
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+    const forceWebGL = S.settings.renderer === 'webgl' || /[?&]gl=1/.test(location.search);
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, forceWebGL });
     this.renderer = renderer;
     await renderer.init();
     this.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
@@ -48,9 +49,10 @@ export const gfx = {
     camera.up.set(0, 1, 0);
 
     // lighting: warm key "sun", cool rim, soft fill; pooled point lights for flashes (count is constant => no shader rebuilds)
-    const sun = new THREE.DirectionalLight(0xfff1dc, 2.8); sun.position.set(-0.55, 0.5, 0.75); scene.add(sun); this.sun = sun;
-    const rim = new THREE.DirectionalLight(0x3d6bff, 1.1); rim.position.set(0.7, -0.6, 0.25); scene.add(rim); this.rim = rim;
-    const hemi = new THREE.HemisphereLight(0x8fa3c8, 0x1a1420, 0.75); hemi.position.set(0, 0, 1); scene.add(hemi); this.hemi = hemi;
+    const sun = new THREE.DirectionalLight(0xfff1dc, 3.3); sun.position.set(-0.55, 0.5, 0.75); scene.add(sun); this.sun = sun;
+    const rim = new THREE.DirectionalLight(0x3d6bff, 1.5); rim.position.set(0.7, -0.6, 0.25); scene.add(rim); this.rim = rim;
+    const hemi = new THREE.HemisphereLight(0x8fa3c8, 0x1a1420, 0.42); hemi.position.set(0, 0, 1); scene.add(hemi); this.hemi = hemi;
+    const sl = (this.shipLight = new THREE.PointLight(0x70ffe0, 0, 26, 1.7)); scene.add(sl);
     for (let i = 0; i < LIGHTS; i++) { const l = new THREE.PointLight(0xffffff, 0, 60, 1.6); l.position.set(0, 0, 4); scene.add(l); this.lights.push({ l, t: 0, dur: 1, i0: 0 }); }
 
     // ── post chain ────────────────────────────────────────────────────────
@@ -199,4 +201,13 @@ export const gfx = {
     this.post.render();
   },
   fade(v) { this.u.fadeAmt.value = v; },
+  /** Diagnostics (?probe=1): render the scene into a tiny target and report its brightness — lets headless tests verify a backend really draws. */
+  async probe() {
+    const rt = new THREE.RenderTarget(64, 36);
+    const r = this.renderer, tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping;
+    r.setRenderTarget(rt); await r.renderAsync(this.scene, this.camera); r.setRenderTarget(null); r.toneMapping = tm;
+    const px = await r.readRenderTargetPixelsAsync(rt, 0, 0, 64, 36); rt.dispose();
+    let s = 0, mx = 0; for (let i = 0; i < px.length; i += 4) { const v = px[i] + px[i + 1] + px[i + 2]; s += v; if (v > mx) mx = v; }
+    return { backend: this.backend, avg: +(s / (64 * 36 * 3)).toFixed(4), max: +(mx / 3).toFixed(3) };
+  },
 };

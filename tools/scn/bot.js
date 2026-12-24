@@ -23,6 +23,7 @@ export async function runBot(page, { maxSim = 600, tag = '' } = {}) {
         else if (p.tether.kind === 'cargo') { dest = { x: -60, y: 0 }; stopAt = 1; }
         else if (ot && ot.kind === 'penny') { dest = ot; stopAt = 19; }
       }
+      if (!carrying && !dest) { const loose = (o.props || []).filter((q) => towKinds.includes(q.kind) && !q.tethered).sort((a, b) => a.dist - b.dist)[0]; if (loose && /tow|tether|cell|crate|fragment|black box|grab/i.test(m.objective) && !(tgt && tgt.dist < 20)) { dest = loose; stopAt = 6; cmd.aimAt = loose.id; if (loose.dist < 11) cmd.tether = true; } }
       if (!dest && ot) {
         if (towKinds.includes(ot.kind) && !p.tether) { dest = ot; stopAt = 6; cmd.aimAt = ot.id; if (ot.dist < 11) cmd.tether = true; }
         else if (!towKinds.includes(ot.kind)) { dest = ot; stopAt = ot.kind === 'penny' ? 19 : ot.kind === 'wreck' ? 14 : 6; }

@@ -2,7 +2,7 @@
 import { join, normalize } from 'node:path';
 const dir = join(process.cwd(), process.argv[2] || 'dist');
 const port = +(process.argv[3] || 8080);
-export function makeServer(dir, port) {
+export function makeServer(dir, port) { // dir: absolute path
   return Bun.serve({
     port,
     async fetch(req) {

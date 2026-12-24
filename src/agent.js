@@ -40,7 +40,7 @@ function observe() {
   const dlg = document.querySelector('#ui .dlg, #ui [class*=dialog], #ui [class*=dlg]'); if (dlg) o.dialogue = dlg.innerText.replace(/\s+/g, ' ').trim().slice(0, 400);
   if (G.state === 'hub') o.hub = hubStatus();
   if (G.state === 'play' && p) {
-    o.mission = { id: Mission.id, objective: hud.objText.replace(/<[^>]+>/g, ''), hint: hud.hintHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), timer: hud.timerText, time: r1(W.stats.time), cutscene: !!W.frozen, choiceOpen: !!hud.choiceOpen, bound: W.bound, sortieScrap: Math.round(W.stats.scrap) };
+    o.mission = { id: Mission.id, objective: hud.objText.replace(/<[^>]+>/g, ''), hint: hud.hintHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), timer: hud.timerText, time: r1(W.stats.time), cutscene: !!W.frozen, choiceOpen: !!hud.choiceOpen, bound: W.bound, sortieScrap: Math.round(W.stats.scrap), timesDowned: W.stats.deaths, damageTakenFrom: Object.fromEntries(Object.entries(W.stats.by || {}).map(([k, v]) => [k, Math.round(v)])) };
     o.comms = hud.log.slice(-4);
     const t = p.tether.target;
     o.player = { x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), aimDeg: deg(Math.cos(p.aim), Math.sin(p.aim)), hull: Math.round(p.hp), hullMax: p.maxHp, shield: Math.round(p.shield), heat: Math.round(p.heat), heatCap: p.st.heatCap, overheated: p.lock > 0, kicks: p.kicks, down: p.down, invulnerable: p.iframes > 0,
@@ -56,7 +56,7 @@ function observe() {
     o.missiles = W.missiles.filter((m) => m.team === 1).map((m) => ({ x: r1(m.x), y: r1(m.y), dist: r1(Math.hypot(m.x - p.x, m.y - p.y)) })).slice(0, 8);
     let np = null, nd = 1e9; for (const k of W.PK) { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < nd) { nd = d; np = k; } }
     o.pickups = { count: W.PK.length, ...(np ? { nearest: { x: r1(np.x), y: r1(np.y), dist: r1(nd), kind: np.kind ? 'repair' : 'scrap' } } : {}) };
-    if (W.players[1]) { const q = W.players[1]; o.partner = { x: r1(q.x), y: r1(q.y), hull: Math.round(q.hp), down: q.down }; }
+    if (W.players[1]) { const q = W.players[1]; o.partner = { x: r1(q.x), y: r1(q.y), hull: Math.round(q.hp), heat: Math.round(q.heat), down: q.down }; }
   }
   return o;
 }
@@ -93,7 +93,7 @@ export function installAgent(G, ctx) {
     /** Visible menu buttons of the top-most screen. */
     ui: () => uiItems().map(({ i, text, disabled, focused }) => ({ i, text, disabled, focused })),
     /** Click a menu button by index (from ui()) or by (partial, case-insensitive) label. */
-    click(sel) { const items = uiItems(); const it = typeof sel === 'number' ? items[sel] : items.find((k) => k.text.toLowerCase() === String(sel).toLowerCase()) || items.find((k) => k.text.toLowerCase().includes(String(sel).toLowerCase())); if (!it) return { ok: false, error: 'no such button', ui: items.map((k) => k.text) }; if (it.disabled) return { ok: false, error: 'disabled' }; it.el.focus(); it.el.click(); return { ok: true, clicked: it.text }; },
+    click(sel) { const items = uiItems(); const norm = (t) => String(t).toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''); const q = norm(sel); const live = items.filter((k) => !k.disabled); const it = typeof sel === 'number' ? items[sel] : live.find((k) => norm(k.text) === q) || live.find((k) => norm(k.text).startsWith(q)) || live.find((k) => new RegExp('(^|[^a-z0-9])' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(k.text.toLowerCase())) || items.find((k) => k.text.toLowerCase().includes(q)); if (!it) return { ok: false, error: 'no such button', ui: items.map((k) => k.text) }; if (it.disabled) return { ok: false, error: 'disabled' }; it.el.focus(); it.el.click(); return { ok: true, clicked: it.text }; },
     /** Send a navigation press: up down left right ok back tabL tabR start. Also skips the current comms line in missions ('ok'). */
     press(ev) { if (G.state === 'play' && !G.paused && ui.scopeDepth === 0) { if (ev === 'ok') hud.skip(); if (ev === 'start') ui.handle('start', 0); return observe(); } ui.handle(ev, 0); return observe(); },
     /** Resolve after real milliseconds (for real-time jobs in the hub). */

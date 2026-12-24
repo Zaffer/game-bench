@@ -16,6 +16,7 @@ import { playDialogue, showCredits } from './ui/dialogue.js';
 import { showTitle, showPause, showDebrief, showFail, showIntro, showSettings } from './ui/menus.js';
 import { COMMS, CREDITS, MISSION_BRIEFS } from './story/script.js';
 import { installAgent, agentCtl } from './agent.js';
+import { net } from './net/net.js'; // [net]
 
 export const G = { state: 'boot', paused: false, acc: 0, hub: null, missionId: null, missionOpts: null, t: 0, parked: null };
 const bootMsg = (t, p) => { const m = document.getElementById('boot-msg'), b = document.getElementById('boot-bar'); if (m) m.textContent = t; if (b) b.style.width = p + '%'; };
@@ -38,6 +39,8 @@ async function boot() {
   await W.initOnce();
   hud.init(); hud.show(false);
   installAgent(G, { startMission, toTitle });
+  net.bind({ G, startMission, toHub, netEnter }); // [net]
+  if (/[?&]probe=1/.test(location.search)) window.__bpProbe = () => gfx.probe();
   bootMsg('counting the wrecks…', 80);
   hubScene();
   // warm the pipeline: draw one frame with representative content so first combat doesn't hitch
@@ -81,16 +84,26 @@ function closeHub() { if (G.hub) { G.hub.close(); G.hub = null; } }
 async function toHub(opts = {}) {
   await fade(true);
   closeHub(); ui.clearScopes(); hubScene();
+  net.onHub(); // [net]
   G.state = 'hub'; input.setMode('ui'); audio.music('base');
   G.hub = openHub({
     launchMission: (id) => { closeHub(); startMission(id); },
     launchContract: ({ threat }) => { closeHub(); startMission('contract', { threat: threat || 1 }); },
-    launchDuel: (o) => { if (o.mode !== 'local') { ui.toast('Online rooms need the relay — couch play is live now', 'bad'); return; } closeHub(); startMission('duel', { pvp: input.players[1].active }); },
+    launchDuel: (o) => { if (o.mode !== 'local') { net.launch(o); return; } /* [net] */ closeHub(); startMission('duel', { pvp: input.players[1].active }); },
     openSettings: (cb) => showSettings(cb),
     exitToTitle: () => { closeHub(); toTitle(); },
   });
   await fade(false);
   if (opts.after) opts.after();
+}
+
+// [net] guest: enter the replica state (host's mission, rendered from snapshots)
+async function netEnter(setup) {
+  await fade(true);
+  closeHub(); ui.clearScopes(); G.parked = null; hud.show(true); hud.reset();
+  if (setup() === false) { if (!net.isGuest) toHub(); return; }
+  G.state = 'net'; G.paused = false; G.acc = 0; input.setMode('game'); document.body.classList.add('playing');
+  await fade(false);
 }
 
 async function startMission(id, opts = {}) {
@@ -100,14 +113,16 @@ async function startMission(id, opts = {}) {
   G.missionId = id; G.missionOpts = opts;
   hud.show(true);
   Mission.onEnd = (r) => endMission(r);
-  Mission.onFail = (reason) => { G.state = 'fail'; input.setMode('ui'); audio.music('none'); setTimeout(() => showFail(reason, { restart: () => startMission(id, opts), abandon: () => toHub() }), 1600); };
+  Mission.onFail = (reason) => { net.onMissionFail(reason); /* [net] */ G.state = 'fail'; input.setMode('ui'); audio.music('none'); setTimeout(() => showFail(reason, { restart: () => startMission(id, opts), abandon: () => toHub() }), 1600); };
   Mission.start(id, opts);
+  net.onMissionStart(id, opts); // [net] pull linked guests in
   G.state = 'play'; G.paused = false; G.acc = 0; input.setMode('game');
   document.body.classList.add('playing');
   await fade(false);
 }
 
 async function endMission(r) {
+  net.onMissionEnd(r); // [net]
   G.state = 'debrief'; input.setMode('ui'); document.body.classList.remove('playing');
   const id = r.id; let pay = 0, payLabel = '', unlocks = [], title = '', note = '', kind = 'story';
   const story = /^m\d$/.test(id), n = story ? +id[1] : 0;
@@ -124,7 +139,7 @@ async function endMission(r) {
     if (MISSIONS.duel.vsAI) { if (Mission.duelWon) { S.duel.wins++; pay = 60; payLabel = 'Laz\'s side bet'; } else S.duel.losses++; }
     scrap = 0;
   }
-  const bonusScrap = Math.round((scrap + pay) * (r.bonus || 0));
+  const bonusScrap = Math.round(scrap * (r.bonus || 0));
   const total = scrap + pay + bonusScrap;
   addScrap(total); S.stats.missions++; S.stats.deaths += r.deaths; save();
   if (story && n === 6) { document.documentElement.dataset.storyComplete = 'true'; console.log('[BAD PENNY] MAIN STORY COMPLETE'); }
@@ -139,6 +154,7 @@ async function endMission(r) {
 }
 
 function pause() {
+  if (G.state === 'net') { net.guestMenu(); return; } // [net]
   if (G.state !== 'play' || G.paused) return;
   G.paused = true; input.setMode('ui'); audio.sfx('ui_back');
   showPause({
@@ -177,6 +193,8 @@ function frame(now) {
       }
       audio.intensity(Math.min(1, W.enemies.length / 14));
     }
+    if (net.isHost) net.hostTick(rdt); // [net] snapshots → guests
+  } else if (G.state === 'net') { net.guestFrame(rdt); // [net] guest replica: no sim stepping
   } else if (G.state !== 'boot') {
     // ambient scene behind menus
     if (W.mode === 'hub') { W.camLock = { x: 4 + Math.sin(G.t * 0.05) * 7, y: 2 + Math.cos(G.t * 0.04) * 5, h: 58 + Math.sin(G.t * 0.07) * 6 }; W.step(W.dt); simDt = rdt; if (G.parked) G.parked.position.z = 1 + Math.sin(G.t * 0.8) * 0.25; }
@@ -190,13 +208,13 @@ function frame(now) {
   bg.update(gfx.cam.x, gfx.cam.y);
   fx.add.begin(); fx.alpha.begin();
   fx.draw();
-  W.draw(agentCtl.enabled ? 1 : Math.min(1, G.acc / W.dt), G.paused ? 0 : rdt);
+  W.draw(G.state === 'net' || G.state === 'netdebrief' ? net.alpha /* [net] */ : agentCtl.enabled ? 1 : Math.min(1, G.acc / W.dt), G.paused ? 0 : rdt);
   fx.add.end(); fx.alpha.end();
   gfx.render(rdt);
   gfx.perf(rdt * 1000, now);
 }
 input.uiStart = () => pause();
 const _h = ui.handle.bind(ui);
-ui.handle = (ev, pi, arg) => { if (ev === 'start' && G.state === 'play' && !G.paused && ui.scopeDepth === 0) { pause(); return; } _h(ev, pi, arg); };
+ui.handle = (ev, pi, arg) => { if (ev === 'start' && (G.state === 'play' || G.state === 'net' /* [net] */) && !G.paused && ui.scopeDepth === 0) { pause(); return; } _h(ev, pi, arg); };
 
 boot().catch((e) => { console.error(e); bootMsg('Boot failed: ' + e.message, 100); });
