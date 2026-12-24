@@ -35,11 +35,14 @@ export const input = {
     const any = () => { if (this.onAnyInput) this.onAnyInput(); };
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox'))) { if (e.code === 'Escape') e.target.blur(); return; }
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-      if (e.repeat) { const ev = KEY_UI[e.code]; if (ev && this.mode === 'ui' && 'up down left right'.includes(ev)) uiQueue.push([ev, 0]); return; }
+      // Enter is ours too: the browser's own button activation would fire alongside the nav 'ok' (a toggle would flip twice)
+      if (['Tab', 'Space', 'Enter', 'NumpadEnter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      // menu keys act synchronously, in press order: Down then Enter can never land on the old focus
+      const fire = (ev) => { if (this.uiHandler) this.uiHandler(ev, 0); else uiQueue.push([ev, 0]); };
+      if (e.repeat) { const ev = KEY_UI[e.code]; if (ev && this.mode === 'ui' && 'up down left right'.includes(ev)) fire(ev); return; }
       keys.add(e.code); this._dev('kbm'); any();
       const ev = KEY_UI[e.code];
-      if (this.mode === 'ui') { if (ev) uiQueue.push([ev, 0]); }
+      if (this.mode === 'ui') { if (ev) fire(ev); }
       else {
         const p = this.players[0];
         if (e.code === 'Space' || e.code === 'ShiftLeft') p.kickQ = true;
