@@ -8,7 +8,7 @@ import * as S from "./shaders";
 const { PPM, MAXL } = S;
 export interface Light { x: number; y: number; z: number; r: number; c: [number, number, number]; pr?: number }
 interface Inst { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; pos: Float32Array; par: Float32Array; ap: THREE.InstancedBufferAttribute; aq: THREE.InstancedBufferAttribute; n: number }
-const raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o: Partial<THREE.ShaderMaterialParameters> = {}) => { const m = new THREE.RawShaderMaterial({ uniforms: u, vertexShader: vs.replace("#version 300 es\n", ""), fragmentShader: fs.replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, ...o }); return m; };
+const raw = (vs: string, fs: string, u: Record<string, THREE.IUniform>, o: Partial<THREE.ShaderMaterialParameters> = {}) => { const m = new THREE.RawShaderMaterial({ uniforms: { ...u, uHD: S.HD }, vertexShader: vs.replace("#version 300 es\n", ""), fragmentShader: fs.replace("#version 300 es\n", ""), glslVersion: THREE.GLSL3, ...o }); return m; };
 
 /** Whose is whose, everywhere: gold, blue, green, violet. */
 export const SLOT = [0xffc35a, 0x6fc8ff, 0x9fe07a, 0xe79bff];
@@ -18,7 +18,9 @@ export class Renderer {
   focus = { x: 128, y: 0, z: 240 }; private sub = { x: 0, y: 0 };
   rtG!: THREE.WebGLRenderTarget; rtL!: THREE.WebGLRenderTarget; rtB1!: THREE.WebGLRenderTarget; rtB2!: THREE.WebGLRenderTarget; rtF!: THREE.WebGLRenderTarget; rtS: THREE.WebGLRenderTarget; rtT: THREE.WebGLRenderTarget;
   private quad = new THREE.Mesh(new THREE.BufferGeometry()); private qs = new THREE.Scene(); private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  mLight: THREE.RawShaderMaterial; mBlur: THREE.RawShaderMaterial; mGrade: THREE.RawShaderMaterial; mBlit: THREE.RawShaderMaterial;
+  mLight: THREE.RawShaderMaterial; mBlur: THREE.RawShaderMaterial; mGrade: THREE.RawShaderMaterial; mBlit: THREE.RawShaderMaterial; private mDown: THREE.RawShaderMaterial; private mSmooth: THREE.RawShaderMaterial;
+  /** Off: the pixel look. On: the same scene at the resolution of the screen. */
+  smooth = false; /** Rendered pixels per art pixel. */ private ss = 1;
   /** Shared by every world material. */
   world: Record<string, THREE.IUniform>; heatTex: THREE.DataTexture; heatData: Uint8Array;
   lights: Light[] = []; env = { sun: new THREE.Vector3(-0.5, 0.62, 0.42), sunC: new THREE.Color(1, 1, 1), sky: new THREE.Color(), gnd: new THREE.Color(), fog: new THREE.Color(), fogK: 0.5, night: 0, cold: 0, fade: 1, hurt: new THREE.Vector3(), air: new THREE.Vector3(1, 1, 1) };
@@ -32,7 +34,7 @@ export class Renderer {
     this.gl.autoClear = false; this.gl.outputColorSpace = THREE.LinearSRGBColorSpace; this.gl.info.autoReset = false; THREE.ColorManagement.enabled = false;
     this.heatData = new Uint8Array(4); this.heatTex = new THREE.DataTexture(this.heatData, 1, 1);
     this.rtT = new THREE.WebGLRenderTarget(2048, 2048, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    this.world = { uHeat: { value: this.heatTex }, uTrail: { value: this.rtT.texture }, uSize: { value: 256 }, uTime: { value: 0 }, uIndoor: { value: 0 }, uSummer: { value: 0 }, uSlick: { value: 0 } };
+    this.world = { uHeat: { value: this.heatTex }, uTrail: { value: this.rtT.texture }, uSize: { value: 256 }, uTime: { value: 0 }, uIndoor: { value: 0 }, uSummer: { value: 0 }, uSlick: { value: 0 }, uHD: S.HD };
     this.rtS = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) });
     this.quad.geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad.frustumCulled = false; this.qs.add(this.quad);
     const L = () => Array.from({ length: MAXL }, () => new THREE.Vector4());
@@ -40,6 +42,7 @@ export class Renderer {
     this.mBlur = raw(S.fsq, S.blurFS, { t: { value: null }, uD: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
     this.mGrade = raw(S.fsq, S.gradeFS, { t: { value: null }, b: { value: null }, gi: { value: null }, uTime: this.world.uTime!, uNight: { value: 0 }, uCold: { value: 0 }, uFade: { value: 1 }, uHurt: { value: this.env.hurt }, uAir: { value: this.env.air }, uPx: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false });
     this.mBlit = raw(S.fsq, S.blitFS, { t: { value: null }, uR: { value: new THREE.Vector4(0, 0, 1, 1) } }, { depthTest: false, depthWrite: false });
+    this.mDown = raw(S.fsq, S.downFS, { t: { value: null }, uD: { value: new THREE.Vector2() } }, { depthTest: false, depthWrite: false }); this.mSmooth = raw(S.fsq, S.smoothFS, { t: { value: null } }, { depthTest: false, depthWrite: false });
     this.mVeil = raw(S.fsq, S.veilMixFS, { tV: { value: null }, gD: { value: null }, g1: { value: null }, uCols: { value: SLOT.slice(0, 4).map((c) => { const q = new THREE.Color(c); return new THREE.Vector3(q.r, q.g, q.b); }) } }, { transparent: true, depthTest: false, depthWrite: false });
     this.scene.add(this.mapGroup, this.actors); this.scene.matrixWorldAutoUpdate = true; this.resize();
   }
@@ -47,19 +50,23 @@ export class Renderer {
   /** With nobody in the fourth seat, its outline is lent to whoever you are fighting. */
   veilFoe() { (this.mVeil.uniforms.uCols!.value as THREE.Vector3[])[3]!.set(1, 0.42, 0.34); }
 
+  /** Settings that change the size of what is drawn into. */
+  look(smooth: boolean, quality: number) { const was = this.smooth !== smooth || (smooth && this.quality !== quality); this.smooth = smooth; this.quality = quality; if (was) this.resize(); }
   /** Internal height sits near 360 lines whatever the panel is; upscale is always a whole number. */
   resize() {
     const dpr = window.devicePixelRatio || 1, w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
     const target = innerHeight < 480 ? 300 : 360; this.scale = Math.max(1, Math.round(h / target)); if (w / this.scale > 1100) this.scale = Math.ceil(w / 1100);
     this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); this.canvas.style.width = innerWidth + "px"; this.canvas.style.height = innerHeight + "px";
-    this.lw = Math.ceil(w / this.scale) + 2; this.lh = Math.ceil(h / this.scale) + 2;
+    this.lw = Math.ceil(w / this.scale) + 2; this.lh = Math.ceil(h / this.scale) + 2; let W = this.lw, H = this.lh; this.ss = 1; S.HD.value = 0;
+    // Smooth: lw and lh go on counting art pixels, for everything that measures the view by them; only the targets get finer. Twice the screen if there is room, else the screen itself, else what the budget allows.
+    if (this.smooth) { const f = Math.sqrt([1e6, 3.7e6, 8.4e6][this.quality]! / (w * h)), k = f >= 2 ? 2 : Math.min(1, f); this.lw = w / this.scale; this.lh = h / this.scale; W = Math.max(2, Math.round(w * k)); H = Math.max(2, Math.round(h * k)); this.ss = W / this.lw; S.HD.value = Math.max(1, this.ss); }
     for (const r of [this.rtV, this.rtG, this.rtL, this.rtB1, this.rtB2, this.rtF]) r?.dispose();
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
-    this.rtG = new THREE.WebGLRenderTarget(this.lw, this.lh, { count: 2, ...near, depthTexture: new THREE.DepthTexture(this.lw, this.lh, THREE.UnsignedIntType) });
-    this.rtL = new THREE.WebGLRenderTarget(this.lw, this.lh, { count: 2, ...near, type: THREE.HalfFloatType, depthBuffer: false }); this.rtL.textures[1]!.minFilter = this.rtL.textures[1]!.magFilter = THREE.LinearFilter;
+    this.rtG = new THREE.WebGLRenderTarget(W, H, { count: 2, ...near, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
+    this.rtL = new THREE.WebGLRenderTarget(W, H, { count: 2, ...near, type: THREE.HalfFloatType, depthBuffer: false }); this.rtL.textures[1]!.minFilter = this.rtL.textures[1]!.magFilter = THREE.LinearFilter;
     const bw = this.lw >> 1, bh = this.lh >> 1; for (const k of ["rtB1", "rtB2"] as const) this[k] = new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    this.rtV = new THREE.WebGLRenderTarget(this.lw, this.lh, { ...near, type: THREE.HalfFloatType, depthBuffer: false });
-    this.rtF = new THREE.WebGLRenderTarget(this.lw, this.lh, { ...near, depthBuffer: false }); this.lastCull.x = 1e9;
+    this.rtV = new THREE.WebGLRenderTarget(W, H, { ...near, type: THREE.HalfFloatType, depthBuffer: false });
+    this.rtF = new THREE.WebGLRenderTarget(W, H, { ...near, depthBuffer: false }); if (this.smooth) this.rtF.texture.minFilter = this.rtF.texture.magFilter = THREE.LinearFilter; this.lastCull.x = 1e9;
   }
   get ppm() { return PPM * this.zoom; }
   /** World point to CSS pixels. */
@@ -133,7 +140,7 @@ export class Renderer {
   thin = false;
   updateFades(pts: { x: number; y: number; z: number; r?: number }[], dt: number, more: { x: number; y: number; z: number; r?: number }[] = [], thin = false) {
     if (thin !== this.thin) { this.thin = thin; this.lastCull.x = 1e9; }
-    this.peep.forEach((v, i) => { const p = pts[i]; if (!p) { v.z = 0; return; } const k = this.ppm; v.set(this.lw / 2 + (p.x - this.focus.x) * k, this.lh / 2 - ((p.z - this.focus.z) * Math.sin(this.elev) - (p.y + 0.85 - this.focus.y) * Math.cos(this.elev)) * k, (p.r ?? 60) * this.zoom, 0); });
+    this.peep.forEach((v, i) => { const p = pts[i]; if (!p) { v.z = 0; return; } const k = this.ppm, q = this.ss; v.set((this.lw / 2 + (p.x - this.focus.x) * k) * q, (this.lh / 2 - ((p.z - this.focus.z) * Math.sin(this.elev) - (p.y + 0.85 - this.focus.y) * Math.cos(this.elev)) * k) * q, (p.r ?? 60) * this.zoom * q, 0); });
     let ch = false; const want = new Set<number>(); const tan = Math.cos(this.elev) / Math.sin(this.elev);
     for (const p of more.length ? pts.concat(more) : pts) for (let bz = (p.z - 2) >> 4; bz <= (p.z + 12) >> 4; bz++) for (let bx = (p.x - 4) >> 4; bx <= (p.x + 4) >> 4; bx++) for (const i of this.buckets.get(bz * 64 + bx) ?? []) { const q = this.map.props[i]!; const H = TALL[q.t]; if (!H) continue; const dz = q.z + (q.bz ?? 0) - p.z, dx = Math.abs(q.x - p.x); if (dz > -0.2 && dz < H[0] * q.s * tan * 0.95 + (q.bz ?? 0) && dx < H[1] * q.s + 0.4) want.add(i); }
     for (const i of this.fading) if (!want.has(i)) { this.fades[i] = Math.min(1, this.fades[i]! + dt * 4); ch = true; if (this.fades[i]! >= 1) this.fading.delete(i); }
@@ -144,26 +151,29 @@ export class Renderer {
   private pass(m: THREE.Material, rt: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.gl.setRenderTarget(rt); this.gl.render(this.qs, this.qc); }
   render(time: number) {
     const g = this.gl, k = this.ppm, se = Math.sin(this.elev), ce = Math.cos(this.elev); g.info.reset(); this.world.uTime!.value = time % 3600;
-    // Snap the camera to whole low-res pixels and hand the remainder to the upscale.
-    const u = this.focus.x * k, v = (this.focus.z * se - this.focus.y * ce) * k, us = Math.round(u), vs = Math.round(v); this.sub.x = u - us; this.sub.y = v - vs; const fx = us / k, fzv = vs / k;
+    // Snap the camera to whole low-res pixels and hand the remainder to the upscale. The smooth picture goes exactly where it is pointed.
+    const u = this.focus.x * k, v = (this.focus.z * se - this.focus.y * ce) * k, us = this.smooth ? u : Math.round(u), vs = this.smooth ? v : Math.round(v); this.sub.x = u - us; this.sub.y = v - vs; const fx = us / k, fzv = vs / k;
     const D = 90, c = this.cam; c.left = -this.lw / 2 / k; c.right = this.lw / 2 / k; c.top = this.lh / 2 / k; c.bottom = -this.lh / 2 / k; c.near = 1; c.far = D * 2; c.updateProjectionMatrix();
     const cz = fzv / se; c.position.set(fx, D * se, cz + D * ce); c.rotation.set(-this.elev, 0, 0); c.updateMatrixWorld(true); c.layers.enableAll();
     this.cull();
     // sun
     const sun = this.env.sun.normalize(), shOn = this.env.sunC.r + this.env.sunC.g + this.env.sunC.b > 0.05 && this.quality > 0;
-    if (shOn) { const q = this.sunCam, ex = Math.max(this.viewW() / 2 + 5, this.viewH() / 2 + 11); q.left = -ex; q.right = ex; q.top = ex; q.bottom = -ex; q.near = 1; q.far = 140; q.updateProjectionMatrix(); const tx = (ex * 2) / 2048, r = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3().crossVectors(sun, r).normalize(); r.crossVectors(up, sun).normalize(); const f = new THREE.Vector3(fx, this.focus.y, this.focus.z - 1), a = Math.round(f.dot(r) / tx) * tx, b = Math.round(f.dot(up) / tx) * tx, w = f.dot(sun); const t = new THREE.Vector3().addScaledVector(r, a).addScaledVector(up, b).addScaledVector(sun, w); q.position.copy(t).addScaledVector(sun, 70); q.up.copy(up); q.lookAt(t); q.updateMatrixWorld(true); q.layers.set(0); g.setRenderTarget(this.rtS); g.setClearColor(0, 1); g.clear(); g.render(this.scene, q); this.mLight.uniforms.uShM!.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); }
+    if (shOn) { /* the holes round people are cut in the camera's picture, not in the sun's */ const holes = this.smooth ? this.peep.map((v) => v.z) : null; if (holes) for (const v of this.peep) v.z = 0; const q = this.sunCam, ex = Math.max(this.viewW() / 2 + 5, this.viewH() / 2 + 11); q.left = -ex; q.right = ex; q.top = ex; q.bottom = -ex; q.near = 1; q.far = 140; q.updateProjectionMatrix(); const tx = (ex * 2) / 2048, r = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3().crossVectors(sun, r).normalize(); r.crossVectors(up, sun).normalize(); const f = new THREE.Vector3(fx, this.focus.y, this.focus.z - 1), a = Math.round(f.dot(r) / tx) * tx, b = Math.round(f.dot(up) / tx) * tx, w = f.dot(sun); const t = new THREE.Vector3().addScaledVector(r, a).addScaledVector(up, b).addScaledVector(sun, w); q.position.copy(t).addScaledVector(sun, 70); q.up.copy(up); q.lookAt(t); q.updateMatrixWorld(true); q.layers.set(0); g.setRenderTarget(this.rtS); g.setClearColor(0, 1); g.clear(); g.render(this.scene, q); if (holes) this.peep.forEach((v, i) => (v.z = holes[i]!)); this.mLight.uniforms.uShM!.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); }
     g.setRenderTarget(this.rtG); g.setClearColor(0x0a0d14, 0); g.clear(); g.render(this.scene, c);
     // lights: keep the most important
     const L = this.lights, hw = this.viewW() / 2, hh = this.viewH() / 2; const vis = L.filter((l) => Math.abs(l.x - fx) < hw + l.r && Math.abs(l.z - this.focus.z) < hh + l.r + 2); if (vis.length > MAXL) vis.sort((a, b) => (b.pr ?? 0) - (a.pr ?? 0) || hyp(a.x - fx, a.z - this.focus.z) - hyp(b.x - fx, b.z - this.focus.z)); const n = Math.min(this.quality > 1 ? MAXL : this.quality ? 14 : 7, MAXL, vis.length), U = this.mLight.uniforms;
     for (let i = 0; i < n; i++) { const l = vis[i]!; U.uL!.value[i].set(l.x, l.y, l.z, l.r); U.uLC!.value[i].set(l.c[0], l.c[1], l.c[2], 0); }
     U.uLN!.value = n; U.g0!.value = this.rtG.textures[0]; U.g1!.value = this.rtG.textures[1]; U.gD!.value = this.rtG.depthTexture; U.uInv!.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); U.uShOn!.value = shOn ? 1 : 0; U.uFogK!.value = this.env.fogK; U.uFocus!.value.set(this.focus.x, this.focus.y, this.focus.z, Math.max(hw, hh)); U.uNight!.value = this.env.night;
-    this.pass(this.mLight, this.rtL); this.onFx?.(this.rtG.depthTexture!, 1 / this.lw, 1 / this.lh); if (this.veils.children.length) { g.setRenderTarget(this.rtV); g.setClearColor(0xffffff, 1); g.clear(); g.render(this.veils, c); const V = this.mVeil.uniforms; V.tV!.value = this.rtV.texture; V.gD!.value = this.rtG.depthTexture; V.g1!.value = this.rtG.textures[1]; this.pass(this.mVeil, this.rtL); } g.setRenderTarget(this.rtL); g.render(this.fx, c);
-    const B = this.mBlur.uniforms; B.t!.value = this.rtL.textures[1]; B.uD!.value.set(1.5 / this.rtB1.width, 0); this.pass(this.mBlur, this.rtB1); B.t!.value = this.rtB1.texture; B.uD!.value.set(0, 1.5 / this.rtB1.height); this.pass(this.mBlur, this.rtB2); B.t!.value = this.rtB2.texture; B.uD!.value.set(3.5 / this.rtB1.width, 0); this.pass(this.mBlur, this.rtB1); B.t!.value = this.rtB1.texture; B.uD!.value.set(0, 3.5 / this.rtB1.height); this.pass(this.mBlur, this.rtB2);
+    this.pass(this.mLight, this.rtL); this.onFx?.(this.rtG.depthTexture!, 1 / this.rtG.width, 1 / this.rtG.height, 1 / this.lw, 1 / this.lh); if (this.veils.children.length) { g.setRenderTarget(this.rtV); g.setClearColor(0xffffff, 1); g.clear(); g.render(this.veils, c); const V = this.mVeil.uniforms; V.tV!.value = this.rtV.texture; V.gD!.value = this.rtG.depthTexture; V.g1!.value = this.rtG.textures[1]; this.pass(this.mVeil, this.rtL); } g.setRenderTarget(this.rtL); g.render(this.fx, c);
+    let glow = this.rtL.textures[1]!; if (this.smooth) { const D = this.mDown.uniforms; D.t!.value = glow; D.uD!.value.set(1 / this.rtB2.width, 1 / this.rtB2.height); this.pass(this.mDown, this.rtB2); glow = this.rtB2.texture; }
+    const B = this.mBlur.uniforms; B.t!.value = glow; B.uD!.value.set(1.5 / this.rtB1.width, 0); this.pass(this.mBlur, this.rtB1); B.t!.value = this.rtB1.texture; B.uD!.value.set(0, 1.5 / this.rtB1.height); this.pass(this.mBlur, this.rtB2); B.t!.value = this.rtB2.texture; B.uD!.value.set(3.5 / this.rtB1.width, 0); this.pass(this.mBlur, this.rtB1); B.t!.value = this.rtB1.texture; B.uD!.value.set(0, 3.5 / this.rtB1.height); this.pass(this.mBlur, this.rtB2);
     const Q = this.mGrade.uniforms; Q.t!.value = this.rtL.textures[0]; Q.b!.value = this.rtB2.texture; Q.gi!.value = this.rtG.textures[1]; Q.uNight!.value = this.env.night; Q.uCold!.value = this.env.cold; Q.uFade!.value = this.env.fade; this.pass(this.mGrade, this.rtF);
+    if (this.smooth) { this.mSmooth.uniforms.t!.value = this.rtF.texture; this.pass(this.mSmooth, null); this.stats.draws = g.info.render.calls; this.stats.tris = g.info.render.triangles; return; }
     const w = this.canvas.width / this.scale / this.lw, h = this.canvas.height / this.scale / this.lh; this.mBlit.uniforms.t!.value = this.rtF.texture; this.mBlit.uniforms.uR!.value.set((1 - w) / 2 + this.sub.x / this.lw, (1 - h) / 2 - this.sub.y / this.lh, w, h); this.pass(this.mBlit, null);
     this.stats.draws = g.info.render.calls; this.stats.tris = g.info.render.triangles;
   }
-  onFx?: (depth: THREE.DepthTexture, px: number, py: number) => void;
+  /** Sizes come twice: of a rendered pixel, and of an art pixel. */
+  onFx?: (depth: THREE.DepthTexture, px: number, py: number, ax: number, ay: number) => void;
   /** Draws queued stamps (footprints, drags) into the trail texture; fade lets snow fill them again. */
   stamp() { this.gl.setRenderTarget(this.rtT); this.gl.render(this.stampScene, this.stampCam); }
 }

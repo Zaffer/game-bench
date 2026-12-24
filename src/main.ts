@@ -17,7 +17,7 @@ import { installDev } from "./dev";
 declare const DEV: boolean;
 declare const VERSION: string;
 
-export interface Settings { master: number; music: number; sfx: number; shake: number; ui: number; quality: number; rumble: number; bars: boolean; hints: boolean; seen: Record<string, number>; keys: Record<string, string>; ease: number; fixq?: boolean; lefty?: boolean; tsize?: number; cap?: number }
+export interface Settings { master: number; music: number; sfx: number; shake: number; ui: number; quality: number; rumble: number; bars: boolean; hints: boolean; seen: Record<string, number>; keys: Record<string, string>; ease: number; fixq?: boolean; lefty?: boolean; tsize?: number; cap?: number; smooth?: boolean }
 const DEF: Settings = { master: 0.8, music: 0.7, sfx: 0.9, shake: 1, ui: 1, quality: 2, rumble: 1, bars: true, hints: true, seen: {}, keys: {}, ease: 1 };
 const KEY = "coalbearers:";
 const store = { get<T>(k: string): T | null { try { const s = localStorage.getItem(KEY + k); return s ? (JSON.parse(s) as T) : null; } catch { return null; } }, set(k: string, v: unknown) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* private mode: play on without */ } }, del(k: string) { try { localStorage.removeItem(KEY + k); } catch { /* nothing to do */ } } };
@@ -47,7 +47,7 @@ export class App {
   savedLine(): string { const s = saved(); if (!s) return ""; try { const F = s.flags as Record<string, number>, L = Object.values(s.players as any) as any[], N = L.map((p) => { const h = p.hero ?? p.h ?? p[0]; return p.name ?? HEROES.find((q) => q.id === h)?.name.split(" ")[h === "cob" ? 1 : 0]; }).filter(Boolean), m = Math.round((s.time ?? 0) / 60), n = Array.isArray(s.lit) ? s.lit.filter((h: string) => h !== "great").length : 0, w = F.wn ?? 0, k = F.winters ?? 0, fires = `${n || "no"} ${n === 1 ? "hearth" : "hearths"} lit`; return `${N.length > 1 ? N.slice(0, -1).join(", ") + " and " + N[N.length - 1] : N[0] ?? "Somebody"}. ${w ? `The ${nth(w)} winter, ${fires}` : F.ended ? (k ? `Summer, ${k} more ${k > 1 ? "winters" : "winter"} behind you` : "The first summer in eleven years") : `The eleventh winter, ${fires}`}. ${m < 90 ? m + " minutes" : Math.floor(m / 60) + " h " + (m % 60) + " min"} on the road.`; } catch { return ""; } }
   hasSave() { return !!saved(); }
   saveSettings() { store.set("settings", this.set); }
-  applySettings() { const s = this.set, v = this.view; v.shakeK = s.shake; v.bars = s.bars; v.r.quality = s.quality; v.weather = s.quality === 0 ? 0.4 : 1; v.parts.budget = [0.45, 0.8, 1][s.quality]!; this.input.rumble = s.rumble; this.audio.vol(s.master, s.music, s.sfx); this.ui?.resize(); this.saveSettings(); }
+  applySettings() { const s = this.set, v = this.view; v.shakeK = s.shake; v.bars = s.bars; v.r.look(!!s.smooth, s.quality); v.weather = s.quality === 0 ? 0.4 : 1; v.parts.budget = [0.45, 0.8, 1][s.quality]!; this.input.rumble = s.rumble; this.audio.vol(s.master, s.music, s.sfx); this.ui?.resize(); this.saveSettings(); }
   fullscreen() { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).then(() => (screen.orientation as any)?.lock?.("landscape").catch(() => {})).catch(() => {}); }
   exit() { this.save(); location.href = "/"; }
   /** Nobody goes home without hearing how they did, if there is anything to tell. */

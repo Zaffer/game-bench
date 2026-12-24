@@ -3,6 +3,7 @@ import { Actor, Team } from "../sim/types";
 import { HEROES } from "../sim/data";
 import { Renderer } from "../render/renderer";
 import { Human } from "../render/rig";
+import { HD } from "../render/shaders";
 import { FACES, paintFace } from "./faces";
 import type { View } from "../render/view";
 import { FOLK_LOOK, HERO_LOOK, person } from "../render/looks";
@@ -22,14 +23,14 @@ const F = this.shoot(3, top, (f) => { h.expr = f; h.update(a, 0.001); }); h.disp
   }
   /** Lights and photographs whatever is in the scene. */
   private shoot(n: number, top: number, pose: (f: number) => void): HTMLCanvasElement[] {
-    const out: HTMLCanvasElement[] = [], r = this.r, g = r.gl, cam = this.cam;
+    const out: HTMLCanvasElement[] = [], r = this.r, g = r.gl, cam = this.cam, hd = HD.value; HD.value = 0; // portraits are small pictures whichever look is on
     const U = r.mLight.uniforms, keep: Record<string, any> = {}; for (const k of ["g0", "g1", "gD", "uShOn", "uFogK", "uNight", "uLN"]) keep[k] = U[k]!.value; const px = U.uPx?.value.clone(), inv = U.uInv!.value.clone(), foc = U.uFocus!.value.clone(), en = r.env, sv = [en.sun.clone(), en.sunC.clone(), en.sky.clone(), en.gnd.clone()] as const, l0 = U.uL!.value[0].clone(), c0 = U.uLC!.value[0].clone();
     en.sun.set(-0.5, 0.55, 0.65).normalize(); en.sunC.setRGB(1.15, 0.95, 0.72); en.sky.setRGB(0.42, 0.44, 0.56); en.gnd.setRGB(0.2, 0.17, 0.24);
     for (let f = 0; f < n; f++) {
       pose(f); g.setRenderTarget(this.rt); g.setClearColor(0x0a0d14, 0); g.clear(); g.render(this.scene, cam); U.g0!.value = this.rt.textures[0]; U.g1!.value = this.rt.textures[1]; U.gD!.value = this.rt.depthTexture; U.uShOn!.value = 0; U.uFogK!.value = 0; U.uNight!.value = 0; U.uLN!.value = 1; U.uL!.value[0].set(0.9, top - 0.1, 0.9, 3); U.uLC!.value[0].set(0.9, 0.42, 0.14, 0); U.uPx?.value.set(1 / N, 1 / N); U.uInv!.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); U.uFocus!.value.set(0, 0, 0, 99); (r as any).pass(r.mLight, this.out);
       const buf = new Float32Array(N * N * 4); g.readRenderTargetPixels(this.out, 0, 0, N, N, buf); const id2 = new Uint8Array(N * N * 4); g.readRenderTargetPixels(this.rt, 0, 0, N, N, id2, undefined, 1); const c2 = document.createElement("canvas"); c2.width = c2.height = N; const x = c2.getContext("2d")!, I = x.createImageData(N, N); for (let i = 0; i < N * N; i++) { const o = ((N - 1 - ((i / N) | 0)) * N + (i % N)) * 4; const on = id2[i * 4 + 2]! + id2[i * 4]! + id2[i * 4 + 1]! > 0; for (let k = 0; k < 3; k++) { const v = Math.max(0, buf[i * 4 + k]!); I.data[o + k] = Math.min(255, Math.pow(v / (1 + v * 0.25), 0.94) * 268); } I.data[o + 3] = on ? 255 : 0; } x.putImageData(I, 0, 0); out.push(c2);
     }
-    for (const k in keep) U[k]!.value = keep[k]; if (px) U.uPx!.value.copy(px); U.uInv!.value.copy(inv); U.uFocus!.value.copy(foc); en.sun.copy(sv[0]); en.sunC.copy(sv[1]); en.sky.copy(sv[2]); en.gnd.copy(sv[3]); U.uL!.value[0].copy(l0); U.uLC!.value[0].copy(c0); return out;
+    HD.value = hd; for (const k in keep) U[k]!.value = keep[k]; if (px) U.uPx!.value.copy(px); U.uInv!.value.copy(inv); U.uFocus!.value.copy(foc); en.sun.copy(sv[0]); en.sunC.copy(sv[1]); en.sky.copy(sv[2]); en.gnd.copy(sv[3]); U.uL!.value[0].copy(l0); U.uLC!.value[0].copy(c0); return out;
   }
   /** Card pictures: a person's bust, or the beast itself, caught mid-stride. */
   card(id: string, c: HTMLCanvasElement) {
