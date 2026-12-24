@@ -25,6 +25,14 @@ CREATE TABLE IF NOT EXISTS vote (
   PRIMARY KEY (person, a, b)
 );
 
+-- People who passed the check that a person is there (Cloudflare Turnstile): once for an id, on
+-- their first visit to the rank page, or with a vote or a new code. The statistics count only
+-- their play time.
+CREATE TABLE IF NOT EXISTS checked (
+  person TEXT PRIMARY KEY,
+  at     INTEGER NOT NULL             -- unix time of the check
+);
+
 -- People who made a cloud save code. Only the code's hash is kept.
 CREATE TABLE IF NOT EXISTS person (
   id   TEXT PRIMARY KEY,

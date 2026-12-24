@@ -166,6 +166,66 @@ test('when Cloudflare can\'t be asked, the vote is not taken', async () => {
   expect(db.query('SELECT COUNT(*) AS n FROM vote').get().n).toBe(0);
 });
 
+// ---------------------------------------------------------------- the check, once for an id
+
+test('with a Turnstile secret, an id passes the check with a token for a visit', async () => {
+  env.TURNSTILE_SECRET = 'secret';
+  expect(await call('/check', { id: A })).toMatchObject({ status: 403, error: 'check' });
+  expect(await call('/check', { id: A, check: 'good-vote' })).toMatchObject({ status: 403, error: 'check' });
+  expect((await call('/me', { id: A })).checked).toBe(false);
+  expect(await call('/check', { id: A, check: 'good-visit' })).toMatchObject({ status: 200, ok: true });
+  expect((await call('/me', { id: A })).checked).toBe(true);
+  expect((await call('/me', { id: B })).checked).toBe(false);
+  later(60);
+  expect(await call('/check', { id: A, check: 'good-visit' })).toMatchObject({ status: 200, ok: true });
+  expect(db.query('SELECT person, at FROM checked').all()).toEqual([{ person: A, at: START / 1000 }]); // the first check stays
+});
+
+test('with a Turnstile secret, the play time of an id counts once it passed the check', async () => {
+  env.TURNSTILE_SECRET = 'secret';
+  await plays(A, 'one', 5);
+  await plays(B, 'one', 2);
+  await plays(B, 'two', 2);
+  const none = await call('/stats', null, { method: 'GET' });
+  expect(none.site.players).toBe(0);
+  expect(none.games).toEqual({});
+  await call('/check', { id: A, check: 'good-visit' });
+  const one = await call('/stats', null, { method: 'GET' });
+  expect(one.site).toMatchObject({ players: 1, seconds: 300 });
+  expect(one.games.one).toMatchObject({ players: 1, seconds: 300, median: 300 });
+  expect(one.games.two).toBeUndefined();
+  // A vote had the check too: the voter's play time counts from then on.
+  await call('/vote', { id: B, winner: 'one', loser: 'two', check: 'good-vote' });
+  const two = await call('/stats', null, { method: 'GET' });
+  expect(two.site).toMatchObject({ players: 2, seconds: 540 });
+  expect(two.games.one).toMatchObject({ players: 2, median: 210 });
+  expect(two.games.two).toMatchObject({ players: 1 });
+});
+
+test('without a Turnstile secret there is no check, and all play time counts', async () => {
+  await plays(A, 'one', 5);
+  expect((await call('/stats', null, { method: 'GET' })).site.players).toBe(1);
+  expect(await call('/check', { id: A })).toMatchObject({ status: 200, ok: true });
+  expect(checks).toEqual([]);
+});
+
+test('a new code is a check too, and the check moves over when a device joins', async () => {
+  env.TURNSTILE_SECRET = 'secret';
+  const { code } = await call('/code', { id: A, check: 'good-code' });
+  expect((await call('/me', { id: A })).checked).toBe(true);
+  db.exec('DELETE FROM checked');
+  await call('/check', { id: B, check: 'good-visit' });
+  expect(await call('/link', { id: B, code })).toMatchObject({ id: A });
+  expect((await call('/me', { id: A })).checked).toBe(true);
+  expect(db.query('SELECT COUNT(*) AS n FROM checked').get().n).toBe(1); // the device's own id is gone
+});
+
+test('forgetting a person takes their check away too', async () => {
+  await call('/check', { id: A });
+  await call('/forget', { id: A });
+  expect(db.query('SELECT COUNT(*) AS n FROM checked').get().n).toBe(0);
+});
+
 // ---------------------------------------------------------------- statistics
 
 test('a game\'s numbers come from the people who played it for 10 seconds or more', async () => {

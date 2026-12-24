@@ -24,5 +24,6 @@
     { "name": "LIMIT_RARE", "namespace_id": "1002", "simple": { "limit": 6, "period": 60 } }
   ]
   // One secret, not in this file: TURNSTILE_SECRET, the secret key of the site's Turnstile widget
-  // (bunx wrangler secret put TURNSTILE_SECRET). With it, a vote and a new code need the check.
+  // (bunx wrangler secret put TURNSTILE_SECRET). With it, a vote and a new code need the check, and
+  // the statistics count only the play time of the ids that passed it.
 }

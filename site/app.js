@@ -7,11 +7,12 @@
 //
 // The model behind a game is shown once the visitor has voted on it, or asks to see them all.
 //
-// The page, top to bottom: the genres, the vote (while there is a pair to vote on), the games, the votes made, the ranking,
+// The page, top to bottom: the visitor's badges (badges.js), the genres, the vote (while there is a pair to vote on), the games, the votes made, the ranking,
 // the scoreboard of the models over time (board.js), the visitor's saves. A game's numbers, play test and maker are in its details window, which
 // opens from the address #<slug>.
 import { digest, mark, read, restore, synced, unpack, upload } from './save.js';
 import { lag, scoreboard } from './board.js';
+import { badges } from './badges.js';
 
 const ls = localStorage;
 const json = (key, fallback) => { try { return JSON.parse(ls.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
@@ -104,8 +105,10 @@ async function call(path, body) {
 // the site has a key for it (data.json's check). Its script is loaded when the first check is needed.
 // Most people see nothing: the box (#check) shows only when Turnstile asks them to do something.
 // → the token to send with the request ('' without a key). A token works once.
+// With calm, the page stays where it is when the check has something to ask: the visitor didn't
+// ask for this one (visit).
 let turnstile = null;
-function human(action) {
+function human(action, calm) {
   if (!check) return Promise.resolve('');
   if (!turnstile) {
     turnstile = new Promise((ready, failed) => document.head.append(h('script', {
@@ -119,7 +122,7 @@ function human(action) {
     const slot = $('check').appendChild(h('div'));
     let widget;
     // When the check has something to ask, it gets a height: bring it into view (it is at the end of the plain page).
-    const asks = new ResizeObserver(() => { if (slot.offsetHeight) slot.scrollIntoView({ block: 'nearest' }); });
+    const asks = new ResizeObserver(() => { if (slot.offsetHeight && !calm) slot.scrollIntoView({ block: 'nearest' }); });
     asks.observe(slot);
     const end = (run, value) => {
       asks.disconnect();
@@ -142,6 +145,22 @@ function human(action) {
 }
 const NO_CHECK = 'The check that you are a person didn\'t pass. Try again in a moment.';
 const unchecked = (e) => e.message === 'check' || e.message === 'check-failed';
+
+// Play time has no check of its own, since a game sends it every minute. So each id passes the check
+// once, and the data service counts only the play time of the ids that did. The page runs it for an
+// id that has none: most often on the first visit, before the visitor has played. A vote and a new
+// code are such a check too. gb:checked is the id that passed.
+// A browser driven by a program isn't a player (tracker.js), and gets no check.
+const checked = () => ls.setItem('gb:checked', person());
+let visited = false; // the check was tried on this visit: if it didn't pass, the next visit tries again
+async function visit() {
+  if (!api || visited || navigator.webdriver || ls.getItem('gb:checked') === person()) return;
+  visited = true;
+  try {
+    await call('/check', { id: person(), check: await human('visit', true) });
+    checked();
+  } catch (e) { /* not counted yet */ }
+}
 
 // ---------------------------------------------------------------- the genres
 
@@ -358,6 +377,7 @@ const sending = {}; // "a|b" → the game of a choice that is on its way to the 
 let featured = null; // "a|b" of the pair in the big vote at the top of the page
 const cast = new Set(); // "a|b" of the pairs voted on in this visit
 let known = false; // the visitor's votes have come from the data service: until then no pair is asked about
+let told = false; // …and they really came: known is also set when the data service gave no answer
 const matches = new Map(); // "a|b" → the pair's element
 const BEAT = 500; // ms a choice shows as on its way at least, so that the page doesn't flicker
 const LINGER = 1500; // ms a pair stays in the big vote once its vote is in, before the vote goes on by itself
@@ -413,6 +433,7 @@ async function choose(winner, loser, e) {
   const [answer] = await Promise.allSettled([sent, wait(BEAT)]);
   delete sending[key];
   if (answer.status === 'fulfilled') {
+    checked();
     votes[key] = winner;
     cast.add(key);
     shown.add(winner);
@@ -668,7 +689,7 @@ const tidy = (text) => text.toLowerCase().match(/[a-z]+/g)?.join('-') || '';
 // votes, and for people with a code, their saves.
 async function sync() {
   const id = ls.getItem('gb:id');
-  if (!id) return;
+  if (!id) { told = true; return; } // nobody yet: no votes
   // Play time the games couldn't send as they were left (see tracker.js).
   for (const g of every) {
     const local = json(`gb:play:${g.slug}`, {});
@@ -690,6 +711,8 @@ async function sync() {
     shown.add(v.a);
     shown.add(v.b);
   }
+  told = true;
+  if (me.checked) checked();
   if (!me.cloud) { ls.removeItem('gb:code'); return; }
   if (!ls.getItem('gb:code')) return;
 
@@ -740,6 +763,7 @@ function doer(name, label, during, props, held) {
 const getCode = () => act('code', async () => {
   const { code } = await call('/code', { id: person(), check: await human('code') });
   ls.setItem('gb:code', code);
+  checked();
   await sync();
 }, (e) => (unchecked(e) ? NO_CHECK : 'A code couldn\'t be made just now. Try again in a moment.'));
 
@@ -758,7 +782,7 @@ const settle = (c, useCloud) => act(`settle:${c.game}:${useCloud ? 'cloud' : 'de
 
 const forget = () => window.confirm('Delete your play time, votes and cloud saves? The saved games on this device stay.') && act('forget', async () => {
   await call('/forget', { id: person() });
-  for (const key of Object.keys(ls)) if (/^gb:(id|code|play:|saved:)/.test(key)) ls.removeItem(key);
+  for (const key of Object.keys(ls)) if (/^gb:(id|code|checked|badges|play:|saved:)/.test(key)) ls.removeItem(key);
   Object.keys(votes).forEach((k) => delete votes[k]);
   cast.clear();
   cloudSaves = [];
@@ -877,6 +901,7 @@ function draw() {
   const need = minVote();
   const voted = Object.keys(votes).some(ours);
   genreLinks();
+  badges($('badges'), { games: every, votes, played, need, voting: Boolean(api), known: !api || told, plain });
   [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
     .forEach((done, i) => $('steps').children[i].classList.toggle('done', done));
 
@@ -906,7 +931,7 @@ function draw() {
   ballot();
   section('rank', stats ? ranking() : []);
   $('privacy').replaceChildren(
-    `This site keeps a random id in your browser to count play time and votes. It has no account, and never asks for your name or email. Visits are counted without cookies. ${check ? 'A vote or a new cloud save code runs a Cloudflare check that you are a person. ' : ''}`,
+    `This site keeps a random id in your browser to count play time and votes. It has no account, and never asks for your name or email. Visits are counted without cookies. ${check ? 'Your first visit, a vote or a new cloud save code runs a Cloudflare check that you are a person. ' : ''}`,
     ls.getItem('gb:id') ? doer('forget', 'Delete my play time, votes and cloud saves', 'Deleting your play time, votes and cloud saves…', { className: 'quiet', onclick: forget }) : '');
   $('privacy').hidden = false;
 }
@@ -983,6 +1008,21 @@ if (api) {
   ]);
   known = true;
   draw();
+  visit();
 }
+
+// Back on the page after a game, by the browser's back button (which can bring the page back as it
+// was left) or from another tab: the play time since then, and the badges with it.
+let asked = Date.now(); // when the data service was last asked
+async function back() {
+  if (!every.length) return;
+  if (api && Date.now() - asked > 10_000 && !busy.size) {
+    asked = Date.now();
+    await sync().catch(() => {});
+  }
+  draw();
+}
+addEventListener('pageshow', (e) => { if (e.persisted) back(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') back(); });
 // The address #scoreboard, when the scoreboard wasn't on the page yet as it loaded.
 if (location.hash === '#scoreboard') $('scoreboard').scrollIntoView();

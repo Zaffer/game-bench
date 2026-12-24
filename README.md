@@ -16,6 +16,7 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
 - **A Cloudflare Worker keeps the data** (`worker/`): play time, votes and cloud saves, in a D1 database. Its address goes in `config.json`; while that is empty the site only lists the games.
 - **Made-up votes are made slow and costly, not impossible.** Anyone can send requests to the Worker. Play time can't grow faster than the clock, a vote and a new cloud save code need a Cloudflare Turnstile check that a person is there, each network address has a limit of requests a minute, and saves have a size limit. The widget's site key is `check` in `config.json`; its secret key is the Worker's secret `TURNSTILE_SECRET`.
+- **Play time is counted for the ids that passed the check.** A game sends play time each minute and as its page closes, and a Turnstile token works once, so play time has no check of its own. Each id passes the check once: the rank page runs it on the visitor's first visit, and a vote or a new code is such a check too. The numbers of players and of play time count only those ids (the table `checked` in `worker/schema.sql`). A person who opens a game by its own address and never opens the rank page is not counted until they do.
 - **Visits are counted by GoatCounter**, without cookies. The build adds its script to the rank page and to each game when `config.json` has a `count` address.
 
 ## Starting a model
@@ -188,6 +189,22 @@ The scoreboard is of the genre the page shows, like the ranking.
 
 The time axis has whole months. While all the points of a chart are within 45 days it has whole days, since months would put every point in one corner.
 
+## The badges
+
+The top left of the rank page has the visitor's three badges (`site/badges.js`), for fun and to bring people back to play more. Only the visitor sees them. They come from what the page knows already, the visitor's play time and votes, so nothing new is kept for them.
+
+| Badge | Bronze | Silver | Gold | Diamond |
+| --- | --- | --- | --- | --- |
+| Games played, of all the games on the site | 3 | 6 | 10 | every game |
+| Games voted on, of the games the visitor played | 2 | 5 | 9 | every game |
+| Time played, in all the games | 15 min | 1 hour | 3 hours | 10 hours |
+
+- A game is played once the visitor played it for the time a vote needs (`MIN_VOTE`), and voted on once it is in one of their votes.
+- The top tier of the first two is every game, so a new game on the site opens it again.
+- A badge is a button: the pointer over it, the keyboard on it or a press opens what each tier needs.
+- The browser keeps the numbers the visitor last saw (`gb:badges`). When they come back with more, each badge that changed counts up from there, and a new tier turns the badge over. A visitor who asked their device for less motion gets the new numbers with no effect.
+- The plain page has the badges as three lines of text, after the steps.
+
 ## The plain page
 
 The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, in the browser's own light or dark, for an agent that reads the page. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
@@ -203,4 +220,4 @@ bun tools/build.js
 python3 -m http.server -d dist
 ```
 
-The Worker's tests run with `bun test` in `worker/`. To run the Worker itself on your computer you need Node.js (`npx wrangler dev --var "ORIGINS:http://localhost:*"` in `worker/`; it doesn't run under Bun), then build the site with `GB_API=http://localhost:8787 GB_CHECK= bun tools/build.js`. The Worker on your computer has no Turnstile secret, so it asks for no check.
+The Worker's tests run with `bun test` in `worker/`. To run the Worker itself on your computer you need Node.js (`npx wrangler dev --var "ORIGINS:http://localhost:*"` in `worker/`; it doesn't run under Bun), then build the site with `GB_API=http://localhost:8787 GB_CHECK= bun tools/build.js`. The Worker on your computer has no Turnstile secret, so it asks for no check, and counts the play time of every id.

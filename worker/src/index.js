@@ -6,8 +6,9 @@
 //
 //   POST /play    { id, game, add, input, batch }  add seconds of play   → { seconds }
 //   POST /vote    { id, winner, loser, check }  choose one game of a pair  → { ok } or 403 { error: 'play-more' }
+//   POST /check   { id, check }               the check that a person is there, once for an id → { ok }
 //   GET  /stats                               everything the rank page shows
-//   POST /me      { id }                      this person's play time, votes and cloud saves
+//   POST /me      { id }                      this person's play time, votes and cloud saves, and if they passed the check
 //   POST /code    { id, check }               make a cloud save code     → { code }
 //   POST /link    { id, code }                join the person who has that code → { id }
 //   POST /save    { id, game, data, at }      keep a save (only with a code)
@@ -23,6 +24,8 @@
 // Anyone can send these requests, with any id they make up. What stands in the way of misuse:
 //   - Play time can't grow faster than the clock (play), so a vote takes minutes of waiting at least.
 //   - A vote and a new code need a check that a person is there (human): Cloudflare Turnstile.
+//   - Play time is sent too often for a check with each request, so an id passes the check once
+//     (checkIn, or a vote or a code), and the statistics count only the play time of those ids.
 //   - A network address can send only so many requests in a minute (limit).
 //   - A request and a save can only be so large, and no new saves are taken when the database is
 //     filling up, so that play time and votes always have room.
@@ -146,9 +149,27 @@ async function vote(env, body, request) {
     .bind(id, a, b, MIN_VOTE).first();
   if (played.n < 2) throw new Refused(403, 'play-more', { need: MIN_VOTE });
   await human(env, request, body.check, 'vote');
-  await env.DB.prepare(`
-    INSERT INTO vote (person, a, b, winner, at) VALUES (?1, ?2, ?3, ?4, ?5)
-    ON CONFLICT (person, a, b) DO UPDATE SET winner = ?4, at = ?5`).bind(id, a, b, winner, Math.floor(Date.now() / 1000)).run();
+  await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO vote (person, a, b, winner, at) VALUES (?1, ?2, ?3, ?4, ?5)
+      ON CONFLICT (person, a, b) DO UPDATE SET winner = ?4, at = ?5`).bind(id, a, b, winner, Math.floor(Date.now() / 1000)),
+    passed(env, id),
+  ]);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- the check, once for an id
+
+// The id passed the check that a person is there: now, or with a vote or a code.
+const passed = (env, id) => env.DB.prepare('INSERT OR IGNORE INTO checked (person, at) VALUES (?1, ?2)').bind(id, Math.floor(Date.now() / 1000));
+
+// The rank page runs the check for an id that has none yet, most often on the person's first visit.
+// A game sends play time every minute and as its page closes, and a token works once, so play time
+// has no check of its own: the statistics count the play time of the ids that passed this one.
+async function checkIn(env, body, request) {
+  const id = person(body.id);
+  await human(env, request, body.check, 'visit');
+  await passed(env, id).run();
   return { ok: true };
 }
 
@@ -156,6 +177,8 @@ async function vote(env, body, request) {
 
 // The database does the counting, so the rows of every player never have to fit in here.
 // Only votes by people who played both games long enough are counted, as things stand now.
+// Only the play time of ids that passed the check is counted (checked), when there is a check: a
+// made-up id can send play time, but can't pass for a person. Each vote had its own check.
 //   games  { game: { players, seconds, median, reach, input, back, day, month } } for people who played
 //          at least PLAYED seconds. seconds: everyone's play time added up. reach: { 60: n, … }, how
 //          many played that long. input: { keyboard: n, … }. back: how many played on a second day.
@@ -171,7 +194,7 @@ async function stats(env) {
   const { genre, reference } = await catalog(env);
   const now = Math.floor(Date.now() / 1000);
   const names = JSON.stringify([...genre.keys()]);
-  const from = 'FROM play WHERE seconds >= ?1 AND game IN (SELECT value FROM json_each(?2))';
+  const from = `FROM play WHERE seconds >= ?1 AND game IN (SELECT value FROM json_each(?2))${env.TURNSTILE_SECRET ? ' AND person IN (SELECT person FROM checked)' : ''}`;
   const [rows, medians, whole, votes] = await env.DB.batch([
     env.DB.prepare(`
       SELECT game, COUNT(*) AS players, SUM(seconds) AS seconds, SUM(days > 1) AS back, SUM(last > ?3) AS day, SUM(last > ?4) AS month,
@@ -227,15 +250,17 @@ async function stats(env) {
 
 async function me(env, body) {
   const id = person(body.id);
-  const [plays, votes, code, saves] = await env.DB.batch([
+  const [plays, votes, code, saves, checks] = await env.DB.batch([
     env.DB.prepare('SELECT game, seconds FROM play WHERE person = ?1').bind(id),
     env.DB.prepare('SELECT a, b, winner FROM vote WHERE person = ?1').bind(id),
     env.DB.prepare('SELECT 1 FROM person WHERE id = ?1').bind(id),
     env.DB.prepare('SELECT game, at, LENGTH(data) AS size FROM save WHERE person = ?1').bind(id),
+    env.DB.prepare('SELECT 1 FROM checked WHERE person = ?1').bind(id),
   ]);
   return {
     plays: Object.fromEntries(plays.results.map((p) => [p.game, p.seconds])),
     votes: votes.results,
+    checked: checks.results.length > 0,
     cloud: code.results.length > 0,
     saves: saves.results,
   };
@@ -253,6 +278,7 @@ async function code(env, body, request) {
     const words = [...picks].map((n) => WORDS[n % WORDS.length]).join('-');
     try {
       await env.DB.prepare('INSERT INTO person (id, code) VALUES (?1, ?2) ON CONFLICT (id) DO UPDATE SET code = ?2').bind(id, await hash(words)).run();
+      await passed(env, id).run();
       return { code: words };
     } catch (e) { /* someone has that code already: try another */ }
   }
@@ -261,8 +287,8 @@ async function code(env, body, request) {
 
 const tidy = (text) => String(text).toLowerCase().match(/[a-z]+/g)?.join('-') || '';
 
-// A second device joins the person who has the code: what this device did so far (play time, votes)
-// moves over to them, and from then on the device uses their id. The play time added up is no more than
+// A second device joins the person who has the code: what this device did so far (play time, votes,
+// the check it passed) moves over to them, and from then on the device uses their id. The play time added up is no more than
 // the time from the first update to the last, plus two minutes, as in play(): else new ids, each with
 // its first two minutes, could be joined into one until it has enough to vote.
 async function link(env, body) {
@@ -282,6 +308,7 @@ async function link(env, body) {
           day = MAX(day, excluded.day)`).bind(owner.id, id),
       env.DB.prepare('INSERT OR IGNORE INTO vote (person, a, b, winner, at) SELECT ?1, a, b, winner, at FROM vote WHERE person = ?2').bind(owner.id, id),
       env.DB.prepare('INSERT OR IGNORE INTO save (person, game, data, at) SELECT ?1, game, data, at FROM save WHERE person = ?2').bind(owner.id, id),
+      env.DB.prepare('INSERT OR IGNORE INTO checked (person, at) SELECT ?1, at FROM checked WHERE person = ?2').bind(owner.id, id),
       ...forgetAll(env, id),
     ]);
   }
@@ -320,7 +347,7 @@ async function dropSave(env, body) {
   return { ok: true };
 }
 
-const forgetAll = (env, id) => ['play', 'vote', 'save'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE person = ?1`).bind(id))
+const forgetAll = (env, id) => ['play', 'vote', 'save', 'checked'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE person = ?1`).bind(id))
   .concat(env.DB.prepare('DELETE FROM person WHERE id = ?1').bind(id));
 
 async function forget(env, body) {
@@ -391,7 +418,7 @@ export const allows = (origins, origin) => Boolean(origin) && origins.split(',')
 
 // ---------------------------------------------------------------- requests
 
-const posts = { '/play': play, '/vote': vote, '/me': me, '/code': code, '/link': link, '/save': putSave, '/load': getSave, '/unsave': dropSave, '/forget': forget };
+const posts = { '/play': play, '/vote': vote, '/check': checkIn, '/me': me, '/code': code, '/link': link, '/save': putSave, '/load': getSave, '/unsave': dropSave, '/forget': forget };
 // These have a lower limit of their own: a code fills the database, and a link is a guess at a code.
 const rare = new Set(['/code', '/link']);
 

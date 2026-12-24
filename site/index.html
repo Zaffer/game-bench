@@ -31,9 +31,13 @@
 </head>
 <body>
 <header>
-  <div class="prefs">
-    <button id="theme" class="quiet" type="button" title="Change between light and dark colours" aria-label="Light colours">☀&#xFE0E;</button>
-    <button id="plain" class="quiet" type="button" title="The page without styles, pictures and charts: simple to read for an agent or a screen reader" aria-label="The plain page">¶</button>
+  <div class="rail">
+    <!-- The visitor's badges: games played, games voted on, time played. badges.js draws them. -->
+    <div id="badges" class="badges" hidden></div>
+    <div class="prefs">
+      <button id="theme" class="quiet" type="button" title="Change between light and dark colours" aria-label="Light colours">☀&#xFE0E;</button>
+      <button id="plain" class="quiet" type="button" title="The page without styles, pictures and charts: simple to read for an agent or a screen reader" aria-label="The plain page">¶</button>
+    </div>
   </div>
   <div class="top">
     <h1>
