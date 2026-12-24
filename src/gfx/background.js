@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform, vec2, vec3, vec4, float, positionWorld, positionLocal, uv, mx_fractal_noise_float, mx_noise_float, smoothstep, mix, pow, saturate, length, sin, cos, time, normalWorld, normalLocal, dot, abs, max, instancedBufferAttribute, positionGeometry, mod, fract, atan, exp } from 'three/tsl';
 import { gfx } from './renderer.js';
+import { asteroidGeometry, MAT_ROCK } from './models.js';
 
 export const THEMES = {
   hollow:   { a: [0.02, 0.05, 0.11], b: [0.10, 0.30, 0.36], c: [0.55, 0.22, 0.10], dust: 0.9, planet: [0.62, 0.38, 0.22], planet2: [0.25, 0.14, 0.12], px: 255, py: 120, ps: 66, sun: 0xfff1dc },
@@ -40,7 +41,7 @@ export const bg = {
     col = col.mul(mix(float(1), float(0.25), dark));
     // the Lantern: a soft violet wound in the sky around lanternPos (world coords)
     const ld = length(positionWorld.xy.sub(u.lanternPos.mul(1.0))).mul(0.004);
-    col = col.add(vec3(0.75, 0.45, 1.3).mul(exp(ld.mul(-3.0))).mul(u.lantern).mul(n1.mul(0.6).add(0.5)));
+    col = col.add(vec3(0.55, 0.3, 1.0).mul(exp(ld.mul(-3.4))).mul(u.lantern).mul(n1.mul(0.7).add(0.25)));
     neb.material.colorNode = col.mul(col).mul(1.7).add(col.mul(0.24));
     neb.material.depthWrite = false; neb.material.depthTest = false;
     neb.renderOrder = -10; neb.frustumCulled = false; neb.position.z = -420; neb.scale.set(1900, 1300, 1);
@@ -106,6 +107,19 @@ export const bg = {
     dmat.transparent = true; dmat.depthWrite = false; dmat.depthTest = true; dmat.blending = THREE.AdditiveBlending;
     const dust = new THREE.Mesh(dgeo, dmat); dust.frustumCulled = false; dust.renderOrder = 6;
     g.add(dust);
+    // ── the debris ring itself: tumbling rock far below and a little above the play plane (pure depth cue, never collides) ──
+    const FAR = gfx.qName === 'low' ? 60 : 150;
+    const fm = new THREE.InstancedMesh(asteroidGeometry(5, gfx.qName === 'low' ? 0 : 1), MAT_ROCK, FAR);
+    const m4 = new THREE.Matrix4(), fq = new THREE.Quaternion(), fv = new THREE.Vector3(), fsc = new THREE.Vector3(), fax = new THREE.Vector3(), fc = new THREE.Color();
+    this.far = [];
+    for (let i = 0; i < FAR; i++) {
+      const z = -48 - Math.pow(Math.random(), 1.4) * 170, r = 2 + Math.pow(Math.random(), 3) * 13;
+      const o = { x: (Math.random() - 0.5) * 900, y: (Math.random() - 0.5) * 740, z, r, ax: fax.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().clone(), a: Math.random() * 6, w: (Math.random() - 0.5) * 0.25 };
+      this.far.push(o);
+      const k = 0.3 - Math.min(0.2, -z / 700); fc.setRGB(k, k * 0.98, k * 1.05); fm.setColorAt(i, fc);
+      fq.setFromAxisAngle(o.ax, o.a); m4.compose(fv.set(o.x, o.y, o.z), fq, fsc.setScalar(o.r)); fm.setMatrixAt(i, m4);
+    }
+    fm.frustumCulled = false; fm.renderOrder = -5; g.add(fm); this.farMesh = fm; this._ft = 0;
     this.setTheme('hollow', 1);
   },
 
@@ -125,5 +139,7 @@ export const bg = {
     // planet sits far away; tiny parallax
     this.planet.position.set(t.px + cx * 0.72, t.py + cy * 0.72, -330);
     this.planet.scale.setScalar(t.ps);
+    // slow tumble of the far rocks (a few per frame is plenty)
+    if (this.far) { const fm = this.farMesh, n = this.far.length, m4 = this._m4 || (this._m4 = new THREE.Matrix4()), q = this._q || (this._q = new THREE.Quaternion()), v = this._v || (this._v = new THREE.Vector3()), sc = this._s || (this._s = new THREE.Vector3()); for (let k = 0; k < 12; k++) { const i = this._ft++ % n, o = this.far[i]; o.a += o.w * 0.4; q.setFromAxisAngle(o.ax, o.a); m4.compose(v.set(o.x, o.y, o.z), q, sc.setScalar(o.r)); fm.setMatrixAt(i, m4); } fm.instanceMatrix.needsUpdate = true; }
   },
 };

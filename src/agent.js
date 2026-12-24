@@ -11,7 +11,7 @@ import { Mission } from './game/missions.js';
 import { hubStatus } from './ui/hub.js';
 
 export const agentCtl = {
-  enabled: false, budget: 0, cmd: null, resolve: null,
+  enabled: false, budget: 0, cmd: null, resolve: null, stepMs: 0,
   tick() {
     const c = this.cmd, a = input.agent, p = W.players[0]; if (!c || !a || !p) return;
     // re-evaluate tracking inputs every sim step, like a thumb following a target
@@ -49,6 +49,7 @@ function observe() {
     const near = (list, n, f) => list.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.y - p.y) })).filter((k) => k.d < 95).sort((a, b) => a.d - b.d).slice(0, n).map(({ e, d }) => ({ id: e.id, kind: e.kind, x: r1(e.x), y: r1(e.y), dist: r1(d), bearingDeg: deg(e.x - p.x, e.y - p.y), ...f(e) }));
     o.enemies = near(W.enemies, 24, (e) => ({ vx: r1(e.vx), vy: r1(e.vy), r: e.r, hp: Math.round(e.hp), hpMax: Math.round(e.maxHp), ...(e.shield > 0 ? { shield: Math.round(e.shield) } : {}), ...(e.def.boss ? { boss: true, phase: e.phase } : {}), ...(e.immune ? { immune: true } : {}), ...(e.state && typeof e.state === 'string' ? { state: e.state } : {}), facingDeg: deg(Math.cos(e.rot), Math.sin(e.rot)) }));
     o.enemyCount = W.enemies.length;
+    o.perf = { simStepMs: +agentCtl.stepMs.toFixed(3), bullets: W.B.n, entities: W.ents.length };
     o.rocks = near(W.rocks, 10, (e) => ({ r: r1(e.r), ...(e.hostile > 0 ? { incoming: true } : {}) }));
     o.props = near(W.props, 12, (e) => ({ r: e.r, ...(e.tetheredBy ? { tethered: true } : {}), ...(e.hp !== Infinity ? { hp: Math.round(e.hp), hpMax: e.maxHp } : {}), ...(e.active !== undefined ? { active: e.active } : {}) }));
     const B = W.B, bl = []; for (let i = 0; i < B.n; i++) { if (B.team[i] !== 1) continue; const d = Math.hypot(B.x[i] - p.x, B.y[i] - p.y); if (d < 26) bl.push({ x: r1(B.x[i]), y: r1(B.y[i]), vx: r1(B.vx[i]), vy: r1(B.vy[i]), dist: r1(d) }); }

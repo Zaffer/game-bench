@@ -108,6 +108,8 @@ export const hud = {
       const e = this.eMark; e.style.display = d < 6 ? 'none' : ''; e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; e.firstChild.style.transform = off ? `rotate(${ang}rad)` : 'rotate(90deg)';
       e.classList.toggle('off', off); this.eMarkD.textContent = Math.round(d) + ' m';
     } else this.eMark.style.display = 'none';
+    // hull critical: the cockpit pulses red
+    if (p && !p.down && p.hp < p.maxHp * 0.3 && W.mode !== 'hub') { this._lp = (this._lp || 0) + dt; if (this._lp > 0.85) { this._lp = 0; gfx.flash(0xff2030, 0.28); audio.sfx('heat_warn', { vol: 0.25, pitch: 0.6 }); } }
     // co-op prompt + bounds warning
     const p2 = W.players[1];
     const want = W.mode === 'mission' && !p2 && input.padCount > (input.lastDevice === 'pad' ? 1 : 0) ? 'P2: press any button to join' : '';

@@ -176,12 +176,13 @@ function frame(now) {
     const p0 = input.players[0];
     if (p0.interactQ) { p0.interactQ = false; hud.skip(); }
     if (p0.zoomStep) { p0.zoomStep = 0; const z = S.settings.zoom; S.settings.zoom = z < 0.8 ? 1 : z < 1.3 ? 1.6 : 0.6; }
-    if (p0.zoom) { S.settings.zoom = Math.max(0.45, Math.min(2.4, S.settings.zoom * (1 + p0.zoom * 0.08))); p0.zoom = 0; }
+    if (p0.zoom) { S.settings.zoom = Math.max(0.45, Math.min(2.4, S.settings.zoom * (1 + Math.max(-3, Math.min(3, p0.zoom)) * 0.11))); p0.zoom = 0; }
     if (!G.paused) {
       ensureP2(input.players[1].active);
       W.preFrame();
       if (agentCtl.enabled) {
-        let n = 0; while (agentCtl.budget > 0 && n++ < 20) { agentCtl.tick(); Mission.update(W.dt); W.step(W.dt); agentCtl.budget -= W.dt; simDt += W.dt; if (G.state !== 'play') break; }
+        let n = 0; const _t = performance.now(); while (agentCtl.budget > 0 && n++ < 20) { agentCtl.tick(); Mission.update(W.dt); W.step(W.dt); agentCtl.budget -= W.dt; simDt += W.dt; if (G.state !== 'play') break; }
+        if (n > 1) agentCtl.stepMs = agentCtl.stepMs * 0.9 + ((performance.now() - _t) / (n - 1)) * 0.1;
         if (agentCtl.budget <= 0) agentCtl.done();
         G.acc = 0;
       } else if (fx.hitstop > 0) fx.hitstop -= rdt;
@@ -206,6 +207,7 @@ function frame(now) {
   W.camera(rdt);
   gfx.updateCamera(rdt);
   bg.update(gfx.cam.x, gfx.cam.y);
+  const aimCur = G.state === 'play' && !G.paused && input.lastDevice === 'kbm' && ui.scopeDepth === 0; if (aimCur !== G._cur) { G._cur = aimCur; document.body.classList.toggle('aiming', aimCur); }
   fx.add.begin(); fx.alpha.begin();
   fx.draw();
   W.draw(G.state === 'net' || G.state === 'netdebrief' ? net.alpha /* [net] */ : agentCtl.enabled ? 1 : Math.min(1, G.acc / W.dt), G.paused ? 0 : rdt);

@@ -162,3 +162,5 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .intro p{font-size:1.5rem;letter-spacing:.14em;max-width:44rem;opacity:0;transition:opacity 1.2s}
 .intro p.on{opacity:1}
 .intro small{position:absolute;bottom:2rem;color:var(--mute);letter-spacing:.2em}
+
+body.aiming,body.aiming #c{cursor:none}

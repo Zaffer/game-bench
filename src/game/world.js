@@ -16,6 +16,7 @@ export const TEAM = { PLAYER: 0, ENEMY: 1, NEUTRAL: 2 };
 const G_PLAYER = 0x0001, G_ENEMY = 0x0002, G_ROCK = 0x0004, G_PROP = 0x0008, G_STATIC = 0x0010;
 const grp = (member, filter) => ((member << 16) | filter) >>> 0;
 const MAT_FLASH = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) });
+export const MAT_ECHOLING = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a4a9a, roughness: 0.6, metalness: 0.5, flatShading: true, emissive: 0x1a0a30 });
 export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x4a423c, roughness: 0.95, metalness: 0.2, flatShading: true });
 const MAXB = 1600;
 const ROCK_VARIANTS = 6, ROCK_CAP = 96;
@@ -146,6 +147,7 @@ export const W = {
     this._body(e, { mass: def.mass || 1, group: G_ENEMY, damping: def.damping ?? 0.2, sensor: !!def.sensor, capsule: def.capsule || null });
     if (def.capsule) { e.body.lockRotations(true, true); e.body.setRotation(e.rot, true); }
     this._add(e); this.enemies.push(e);
+    if (kind === 'echoling') e.baseMat = MAT_ECHOLING;
     enemyInit(e, this);
     if (!opts.quiet) fx.warpIn(x, y, def.r, def.faction === 'gleaner' ? COL.green : def.faction === 'echo' ? COL.violet : COL.magenta);
     return e;
@@ -304,6 +306,8 @@ export const W = {
     if (info.src && info.src.type === 'player') input.rumble(info.src.index, 0.3, 0.5, 60 + e.r * 40);
     if (this.hooks.enemyKilled) this.hooks.enemyKilled(e, info);
     this.remove(e);
+    // last one standing: a breath of slow-motion punctuates the wave
+    if (this.mode === 'mission' && !def.attached && this.stats.kills > 2) { let left = 0; for (const o of this.enemies) if (!o.dead) left++; if (left === 0) { this.slowT = Math.max(this.slowT, 0.5); gfx.chroma(0.5); audio.sfx('objective', { vol: 0.5, pitch: 1.3 }); } }
   },
   dropScrap(x, y, total, spread = 2) {
     let n = Math.min(10, Math.max(1, Math.round(total / 3)));
@@ -658,8 +662,8 @@ export const W = {
         this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: true, ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
         fx.hitstop = Math.max(fx.hitstop, Math.min(0.07, dmg * 0.001)); gfx.addShake(Math.min(0.5, dmg * 0.006));
       } else if (v.type === 'player') {
-        if (o.type === 'rock' && o.hostile > 0) { this.damage(v, o.hostileDmg || 20, { ang: Math.atan2(o.y - v.y, o.x - v.x) }); o.hostile = 0; }
-        else if (o.type === 'rock' && rel > 26 && !o.tetheredBy && o.thrownBy !== v) this.damage(v, (rel - 22) * 0.5, { ang: Math.atan2(o.y - v.y, o.x - v.x) });
+        if (o.type === 'rock' && o.hostile > 0) { if (o.hostileDmg > 0) { this.damage(v, o.hostileDmg, { ang: Math.atan2(o.y - v.y, o.x - v.x), what: 'thrown rock' }); o.hostile = 0; } }
+        else if (o.type === 'rock' && rel > 26 && !o.tetheredBy && o.thrownBy !== v) this.damage(v, (rel - 22) * 0.5, { ang: Math.atan2(o.y - v.y, o.x - v.x), what: 'collision' });
         else if (o.type === 'enemy' && o.def.ram && o.ramT > 0) { this.damage(v, o.def.ram, { src: o, ang: Math.atan2(o.y - v.y, o.x - v.x) }); o.ramT = 0; }
         else if (o.type === 'player' && this.mode === 'duel' && o.kicking > 0) this.damage(v, 10, { src: o });
       } else if (v.type === 'rock' && v.hp !== Infinity && rel > 14) this.damage(v, base * 2, {});
@@ -696,7 +700,7 @@ export const W = {
         const owner = B.owner[i] ? this.players.find((p) => p && p.id === B.owner[i]) || null : null;
         if (e.type === 'rock' || (e.type === 'prop' && e.fixed && e.hp === Infinity)) { fx.hit(x, y, ang, COL.dust); if (e.body && !e.fixed) e.body.applyImpulse({ x: B.vx[i] * 0.012 * B.dmg[i] * 0.1, y: B.vy[i] * 0.012 * B.dmg[i] * 0.1 }, true); this.damage(e, B.dmg[i] * 0.5, {}); audio.sfx('hit_rock', { vol: 0.25 }); B.pierce[i] = 0; }
         else {
-          const dealt = this.damage(e, B.dmg[i], { src: owner, ang, team, crit: B.flags[i] & 2 });
+          const dealt = this.damage(e, B.dmg[i], { src: owner, ang, team, crit: B.flags[i] & 2, what: 'gunfire' });
           if (dealt > 0 || e.type === 'enemy') { fx.hit(x, y, ang, this.colList[B.col[i]], (B.flags[i] & 2) > 0); if (team === TEAM.PLAYER && e.type === 'enemy') audio.sfx('hit', { vol: 0.4, pitch: 0.9 + Math.random() * 0.3 }); }
           if ((B.flags[i] & 1) && e.body && !e.dead && !e.fixed) e.body.applyImpulse({ x: B.vx[i] * 0.03, y: B.vy[i] * 0.03 }, true);
           B.pierce[i]--; B.last[i] = e.id;
@@ -809,7 +813,7 @@ export const W = {
         if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : MAT_BODY;
       } else if (e.type === 'enemy') {
         m.position.set(x, y, e.z || 0); m.rotation.z = e.prot + angDiff(e.rot, e.prot) * alpha; m.rotation.x = e.roll || 0;
-        if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : MAT_BODY; e.flashT -= dt;
+        if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : e.baseMat || MAT_BODY; e.flashT -= dt;
       } else if (e.type === 'prop') {
         if (!e.fixed) { m.position.set(x, y, 0); e.rot += (e.spin || 0.3) * dt; m.rotation.z = e.rot; m.rotation.x = Math.sin(T * 0.7 + e.id) * 0.25; }
         else if (e.kind === 'lantern') { m.rotation.z += dt * 0.03; }
@@ -836,7 +840,7 @@ export const W = {
       const c = CL[B.col[i]], enemy = B.team[i] === TEAM.ENEMY, s = B.size[i];
       const ang = Math.atan2(B.vy[i], B.vx[i]);
       const x = B.x[i] + B.vx[i] * this.dt * (alpha - 1), y = B.y[i] + B.vy[i] * this.dt * (alpha - 1);
-      if (enemy) { A.add(x, y, 0.5, 1.35 * s, c[0], c[1], c[2], 1, 0, 1, SHAPE.DOT, 0); A.add(x, y, 0.5, 2.0 * s, c[0], c[1], c[2], 0.35, 0, 1, SHAPE.RING, 0.2); }
+      if (enemy) { A.add(x, y, 0.5, 1.35 * s, c[0], c[1], c[2], 1, 0, 1, SHAPE.DOT, 0); A.add(x, y, 0.5, 2.0 * s, c[0], c[1], c[2], 0.35, 0, 1, SHAPE.RING, 0.2); A.add(x, y, 0.55, 0.5 * s, 3.5, 3.5, 3.5, 1, 0, 1, SHAPE.DOT, 0); }
       else A.add(x, y, 0.5, 0.62 * s, c[0], c[1], c[2], 1, ang, 4.6, SHAPE.BOLT, 0);
     }
     // pickups

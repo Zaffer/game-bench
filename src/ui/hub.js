@@ -537,7 +537,7 @@ function bodySim(body) {
     el('div.job-k.mono', 'DUEL RECORD'),
     el('div.readouts', el('div.readout', el('span.k', 'Wins'), el('span.v.mono', { text: S.duel.wins | 0 })), el('div.readout', el('span.k', 'Losses'), el('span.v.mono', { text: S.duel.losses | 0 }))),
     el('p.job-brief', 'Full-fidelity combat sim. Your real fitting, none of the funerals. Settle arguments properly.'),
-    el('div.row.job-go', el('button.btn.primary.big', { dataset: { fid: 'couch', first: '1' }, onclick: () => go({ mode: 'local' }) }, el('span', 'Couch duel'), el('span.big-s', '2 controllers'), el('span.big-a', '▸'))),
+    el('div.row.job-go', el('button.btn.primary.big', { dataset: { fid: 'couch', first: '1' }, onclick: () => go({ mode: 'local' }) }, el('span', 'Enter the sim'), el('span.big-s', '2 controllers: couch PvP · solo: duel the Echo pattern'), el('span.big-a', '▸'))),
   ));
   body.append(sec('Online duel', 'peer-to-peer',
     el('p.dim', 'Host a room and read your friend the four-letter code, or punch in theirs.'),

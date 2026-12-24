@@ -21,7 +21,7 @@ export const Mission = {
   id: null, def: null, gen: null, waitFn: null, waitT: 0, done: false, failed: null, phase: '', result: null, onEnd: null, t: 0, storyBeat: false,
 
   start(id, opts = {}) {
-    const def = MISSIONS[id]; this.id = id; this.def = def; this.done = false; this.failed = null; this.result = null; this.t = 0; this.opts = opts;
+    const def = MISSIONS[id]; this.id = id; this.def = def; this.done = false; this.failed = null; this._reviveAt = 0; this.result = null; this.t = 0; this.opts = opts;
     W.coopScale = 1;
     W.drink = S.flags.drink || null; if (S.flags.drink) { S.flags.drink = null; }
     W.reset({ bound: def.bound || 120, theme: def.theme, seed: def.seed || 1, mode: def.mode || 'mission' });
@@ -40,23 +40,24 @@ export const Mission = {
     const boss = W.enemies.find((e) => e.def.boss);
     const solo = !other || other.down;
     if (W.mode === 'duel') return;
-    if (solo) {
-      // Pip drags you clear; Tam's field patch. The fight goes on — bosses claw back a little.
-      // bosses claw back less each time: nobody gets stuck in a loop (unless they asked for Brutal)
-      const dth = W.stats.deaths; const heal = S.settings.difficulty === 'brutal' ? 0.3 : S.settings.difficulty === 'story' ? 0 : Math.max(0, 0.12 - 0.04 * (dth - 1));
-      setTimeout(() => {
-        if (this.done || this.failed || !W.players[0]) return;
-        if (boss && !boss.dead) boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * heal);
-        for (const q of W.players) if (q && q.down) W.revivePlayer(q, 1);
-        W.stats.scrap = Math.round(W.stats.scrap * 0.85);
-        hud.say(COMMS.retry, { pool: true });
-      }, 1900);
-    }
+    if (solo) this._reviveAt = W.time + 1.9; // sim-time, so it behaves the same at any game speed
+  },
+  _revive() {
+    this._reviveAt = 0;
+    if (this.done || this.failed || !W.players[0]) return;
+    // Pip drags you clear; Tam's field patch. The fight goes on — bosses claw back a little, less each time.
+    const boss = W.enemies.find((e) => e.def.boss);
+    const dth = W.stats.deaths; const heal = S.settings.difficulty === 'brutal' ? 0.3 : S.settings.difficulty === 'story' ? 0 : Math.max(0, 0.12 - 0.04 * (dth - 1));
+    if (boss && !boss.dead) boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * heal);
+    for (const q of W.players) if (q && q.down) W.revivePlayer(q, 1);
+    W.stats.scrap = Math.round(W.stats.scrap * 0.85);
+    hud.say(COMMS.retry, { pool: true });
   },
 
   update(dt) {
     if (!this.gen || this.done || this.failed) return;
     this.t += dt;
+    if (this._reviveAt && W.time >= this._reviveAt) this._revive();
     // co-op: scale as soon as a second pilot is in
     { const n = W.players.filter((q) => q && !q.dead).length; if (n > 1 && W.mode !== 'duel' ? W.coopScale !== 1 + 0.55 * (n - 1) : false) W.coopScale = 1 + 0.55 * (n - 1); } // [net] 1.55 for two pilots, 2.1 for three
     let guard = 0;
@@ -127,11 +128,10 @@ export const MISSIONS = {
       const m = MISSIONS.m1, p = P(), penny = W.props[0];
       W._maxDivers = 2;
       // no cutscene: you're flying inside two seconds, the crew talks over it
-      hud.hint(G('{move} fly &nbsp;·&nbsp; {aim} aim')); yield 0.5; say('m1_intro');
-      const sx = p.x, sy = p.y; yield () => Math.hypot(p.x - sx, p.y - sy) > 12;
-      yield quiet; say('m1_move'); yield 1.5;
-      say('m1_shoot'); hud.hint(G('{fire} fire the rivet driver'));
-      const s0 = W.stats.shots; yield () => W.stats.shots - s0 >= 5;
+      hud.hint(G('{move} fly &nbsp;·&nbsp; {aim} aim')); yield 0.4; say('m1_intro'); say('m1_move');
+      const sx = p.x, sy = p.y; yield () => Math.hypot(p.x - sx, p.y - sy) > 10;
+      hud.hint(G('{fire} fire the rivet driver')); say('m1_shoot');
+      const s0 = W.stats.shots; yield () => W.stats.shots - s0 >= 4;
       hud.hint(''); hud.objective('Reach the wreck', m.wreck);
       yield () => nearestPlayerDist(m.wreck) < 34;
       combat(true); say('m1_mites'); hud.objective('Clear the Gleaners off the wreck');
@@ -356,12 +356,12 @@ export const MISSIONS = {
       W.hooks.draw = (A, T) => {
         // the wound itself
         for (let i = 0; i < 5; i++) A.add(L.x, L.y, -3, 26 - i * 4 + Math.sin(T * (1 + i * 0.4) + i) * 1.5, 2.0, 0.9 + i * 0.25, 3.8, 0.1 + i * 0.05, T * (0.2 + i * 0.1) * (i % 2 ? 1 : -1), 1, SHAPE.RING, 0.14);
-        A.add(L.x, L.y, -3, 22 + Math.sin(T * 2) * 2, 2.6, 1.6, 4, 0.75); A.add(L.x, L.y, -3, 9, 4, 4, 4, 0.9);
+        A.add(L.x, L.y, -3, 20 + Math.sin(T * 2) * 2, 2.2, 1.2, 3.6, 0.3); A.add(L.x, L.y, -3, 7, 4, 4, 4, 0.75);
         for (const pz of pulses) { A.add(L.x, L.y, 0.5, pz.r * 2, 3.2, 1.2, 4, 0.9, 0, 1, SHAPE.RING, Math.min(0.2, 1.6 / pz.r)); A.add(L.x, L.y, 0.5, pz.r * 2 + 1.2, 2, 0.8, 3.5, 0.35, 0, 1, SHAPE.RING, Math.min(0.3, 3 / pz.r)); }
       };
       W.hooks.step = (dt) => {
         if (Math.random() < 0.5) { const a = rnd(TAU), d = rnd(16, 40); fx.p(L.x + Math.cos(a) * d, L.y + Math.sin(a) * d, { vx: -Math.cos(a) * 9, vy: -Math.sin(a) * 9, life: 1.3, s0: 0.1, s1: 0.5, col: COL.violet, a: 0.7, drag: 0 }); }
-        for (let i = pulses.length - 1; i >= 0; i--) { const pz = pulses[i]; pz.r += 26 * dt; for (const q of W.players) { if (!q || q.down) continue; const d = Math.hypot(q.x - L.x, q.y - L.y); if (Math.abs(d - pz.r) < 1.3 && !pz.hit[q.index]) { pz.hit[q.index] = 1; if (q.iframes <= 0) { W.damage(q, 18, { ang: Math.atan2(L.y - q.y, L.x - q.x) }); } else { fx.sparks(q.x, q.y, 8, COL.violet, 14); W.say('close_call', 0.5); } } } if (pz.r > 150) pulses.splice(i, 1); }
+        for (let i = pulses.length - 1; i >= 0; i--) { const pz = pulses[i]; pz.r += 26 * dt; for (const q of W.players) { if (!q || q.down) continue; const d = Math.hypot(q.x - L.x, q.y - L.y); if (Math.abs(d - pz.r) < 1.3 && !pz.hit[q.index]) { pz.hit[q.index] = 1; if (q.iframes <= 0) { W.damage(q, 14, { ang: Math.atan2(L.y - q.y, L.x - q.x), what: 'lantern pulse' }); } else { fx.sparks(q.x, q.y, 8, COL.violet, 14); W.say('close_call', 0.5); } } } if (pz.r > 150) pulses.splice(i, 1); }
       };
       yield 0.6; say('m6_intro'); hud.objective('Approach the Lantern', L);
       yield () => nearestPlayerDist(L) < 58;

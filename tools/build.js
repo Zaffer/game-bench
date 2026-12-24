@@ -4,12 +4,13 @@ import { join } from 'node:path';
 const root = join(import.meta.dir, '..');
 const dist = join(root, 'dist');
 const dev = process.argv.includes('--dev');
-await rm(dist, { recursive: true, force: true });
-await mkdir(dist, { recursive: true });
-await cp(join(root, 'static'), dist, { recursive: true });
+// bundle first into a staging dir: a failed build must never leave dist/ empty
+const stage = join(root, '.ptsnap', 'stage-' + process.pid);
+await rm(stage, { recursive: true, force: true });
+await mkdir(stage, { recursive: true });
 const res = await Bun.build({
   entrypoints: [join(root, 'src/main.js')],
-  outdir: dist,
+  outdir: stage,
   naming: 'game.js',
   target: 'browser',
   format: 'esm',
@@ -18,6 +19,11 @@ const res = await Bun.build({
   define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
 });
 if (!res.success) { for (const l of res.logs) console.error(l); process.exit(1); }
+await rm(dist, { recursive: true, force: true });
+await mkdir(dist, { recursive: true });
+await cp(join(root, 'static'), dist, { recursive: true });
+await cp(join(stage, 'game.js'), join(dist, 'game.js'));
+await rm(stage, { recursive: true, force: true });
 // stamp service worker cache version
 const swPath = join(dist, 'sw.js');
 try {
