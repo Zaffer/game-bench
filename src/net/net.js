@@ -365,7 +365,7 @@ function snapshot() {
   const K = (s.K = []); for (let i = 0, m = Math.min(W.PK.length, 160); i < m; i++) { const k = W.PK[i]; K.push(r1(k.x), r1(k.y), r1(k.vx), r1(k.vy), k.kind + (k.life < 3 ? 2 : 0)); }
   if (W.beams.length) s.Bm = W.beams.map((b) => [r1(b.x1), r1(b.y1), r1(b.x2), r1(b.y2), b.w, b.col, r2(b.life), b.max]);
   // mission-specific visuals (arc fence, Lantern + its pulse waves, salvage beacon) are drawn by a script hook on the host: ship the sprites
-  if (W.hooks.draw) { const D = []; const cap = { add: (...a) => { if (D.length < 90) D.push(a.map((v) => (typeof v === 'number' ? r2(v) : v))); }, line: (...a) => { if (D.length < 90) D.push(['L', ...a.map((v) => r2(v))]); } }; try { W.hooks.draw(cap, W.time); } catch (e) { /* cosmetic */ } if (D.length) s.Hd = D; }
+  if (W.hooks.draw || W.hooks.sideDraw) { const D = []; const cap = { add: (...a) => { if (D.length < 90) D.push(a.map((v) => (typeof v === 'number' ? r2(v) : v))); }, line: (...a) => { if (D.length < 90) D.push(['L', ...a.map((v) => r2(v))]); } }; try { if (W.hooks.draw) W.hooks.draw(cap, W.time); if (W.hooks.sideDraw) W.hooks.sideDraw(cap, W.time); } catch (e) { /* cosmetic */ } if (D.length) s.Hd = D; }
   if (rec.ev.length) { s.ev = rec.ev; rec.ev = []; }
   return s;
 }
