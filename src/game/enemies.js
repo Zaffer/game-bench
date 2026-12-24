@@ -170,8 +170,9 @@ const AI = {
     const def = e.def, enr = e.hp < e.maxHp * 0.5;
     if (e.stun > 0) { e.body.setLinvel({ x: e.vx * 0.95, y: e.vy * 0.95 }, true); return; }
     if (e.state === 'lungeWind') { face(e, toT, 2.2, dt); e.body.setLinvel({ x: -Math.cos(e.rot) * 3, y: -Math.sin(e.rot) * 3 }, true); if (e.st > 0.9) { e.state = 'lunge'; e.st = 0; e.ramT = 1; audio.sfx('dash', { pitch: 0.5 }); } return; }
-    if (e.state === 'lunge') { e.body.setLinvel({ x: Math.cos(e.rot) * 34, y: Math.sin(e.rot) * 34 }, true); if (Math.random() < 0.6) fx.puff(e.x, e.y, 1, [0.2, 0.3, 0.2], 3, 3, 0.6, 0.4); if (e.st > 0.7) { e.state = 'idle'; e.st = 0; e.ramT = 0; e.lungeT = rnd(6, 9); } return; }
-    face(e, toT, enr ? 1.5 : 1.1, dt);
+    if (e.state === 'lunge') { e.body.setLinvel({ x: Math.cos(e.rot) * 34, y: Math.sin(e.rot) * 34 }, true); if (Math.random() < 0.6) fx.puff(e.x, e.y, 1, [0.2, 0.3, 0.2], 3, 3, 0.6, 0.4); if (e.st > 0.7) { e.state = 'idle'; e.st = 0; e.ramT = 0; e.lungeT = rnd(6, 9); e.tired = 2.6; } return; }
+    e.tired = Math.max(0, (e.tired || 0) - dt);
+    face(e, toT, e.tired > 0 ? 0.3 : enr ? 1.15 : 0.85, dt); // winded after a lunge: kick past her and the rear is yours
     steer(e, tg.x, tg.y, d > 12 ? def.speed : 0, dt);
     const front = Math.abs(angDiff(toT, e.rot)) < 0.9;
     e.spitT -= dt; e.broodT -= dt; e.lungeT -= dt; e.sporeT = (e.sporeT ?? 5) - dt;
@@ -179,7 +180,7 @@ const AI = {
     if (e.sporeT <= 0 && d < 34) { e.sporeT = enr ? 4.2 : 6; const n = 18, o = rnd(TAU); for (let i = 0; i < n; i++) { if (i % 6 === 0) continue; eshoot(W, e, o + (i / n) * TAU, 13, 8, { size: 1.2, quiet: true, off: e.r * 0.9, life: 4 }); } fx.ring(e.x, e.y, 12, COL.green, 0.4, 0.06, 0.7); audio.sfx('shoot_scatter', { vol: 0.5, pitch: 0.5 }); }
     if (e.spitT <= 0 && front && d < 46) { e.spitT = enr ? 1.7 : 2.5; const n = enr ? 11 : 8; for (let i = 0; i < n; i++) eshoot(W, e, e.rot + (i - (n - 1) / 2) * 0.16, 19 + (i % 2) * 5, 9, { size: 1.3, quiet: i > 0, off: e.r }); audio.sfx('shoot_scatter', { vol: 0.5, pitch: 0.6 }); }
     if (e.broodT <= 0) { e.broodT = enr ? 5 : 7.5; let n = 0; for (const o of W.enemies) if (o.kind === 'mite') n++; const make = Math.min(4, (enr ? 11 : 8) - n); for (let i = 0; i < make; i++) W.spawnEnemy('mite', e.x - Math.cos(e.rot) * (e.r + 1) + rnd(-1, 1), e.y - Math.sin(e.rot) * (e.r + 1) + rnd(-1, 1), { quiet: true }); if (make > 0) { fx.puff(e.x - Math.cos(e.rot) * e.r, e.y - Math.sin(e.rot) * e.r, 4, [0.2, 0.5, 0.2], 3, 2, 0.8, 0.5); audio.sfx('warp', { vol: 0.3, pitch: 1.6 }); } }
-    if (enr && e.lungeT <= 0 && front && d < 40 && d > 10) { e.state = 'lungeWind'; e.st = 0; audio.sfx('sniper_charge', { vol: 0.6, pitch: 0.6 }); }
+    if (e.lungeT <= 0 && front && d < 40 && d > 10) { e.state = 'lungeWind'; e.st = 0; audio.sfx('sniper_charge', { vol: 0.6, pitch: 0.6 }); }
   },
   bailiff(e, dt, W, tg, d, toT) {
     const def = e.def;
@@ -358,7 +359,7 @@ export function enemyDamageFilter(e, amount, info, W) {
   if (e.def.attached && e.parent && e.kind === 'turret' && e.parent.immune) return amount * 0.6;
   return amount;
 }
-ENEMIES.matriarch.onSlam = (e, dmg, W) => { if (dmg > 12) { e.stun = 4; e.state = 'idle'; fx.ring(e.x, e.y, 12, COL.white, 0.5, 0.08); audio.sfx('boss_phase', { vol: 0.6, pitch: 1.4 }); if (W.hooks.bossStunned) W.hooks.bossStunned(e); } };
+ENEMIES.matriarch.onSlam = (e, dmg, W) => { if (dmg > 12) { e.stun = 5.5; e.state = 'idle'; e.hp -= e.maxHp * 0.07; if (W.pop) W.pop(e.x, e.y + 6, 'ARMOUR CRACKED  −7%', 'big'); fx.ring(e.x, e.y, 12, COL.white, 0.5, 0.08); audio.sfx('boss_phase', { vol: 0.6, pitch: 1.4 }); if (W.hooks.bossStunned) W.hooks.bossStunned(e); } };
 
 // even Echo staggers when you put a rock through it: shield gone, a beat of helplessness
 ENEMIES.echo.onSlam = (e, dmg, W) => { if (dmg > 14) { e.stun = 1.7; e.shield = 0; e.sT = 5; if (e.cable) { W.world.removeImpulseJoint(e.cable.joint, true); e.cable = null; } fx.ring(e.x, e.y, 7, COL.white, 0.4, 0.1); audio.sfx('boss_phase', { vol: 0.5, pitch: 1.6 }); if (W.pop) W.pop(e.x, e.y + 3, 'STAGGERED', 'big'); } };

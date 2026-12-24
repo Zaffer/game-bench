@@ -118,7 +118,7 @@ async function startMission(id, opts = {}) {
   G.missionId = id; G.missionOpts = opts;
   hud.show(true);
   Mission.onEnd = (r) => endMission(r);
-  Mission.onFail = (reason) => { net.onMissionFail(reason); /* [net] */ G.state = 'fail'; input.setMode('ui'); audio.music('none'); setTimeout(() => showFail(reason, { checkpoint: Mission.cp > 0, canEase: Mission.retries >= 1 && S.settings.difficulty !== 'story', restart: () => startMission(id, { ...opts, cp: Mission.cp, bank: Mission.bank, retries: Mission.retries + 1 }), abandon: () => (S.stage >= 1 ? toHub() : toTitle()) }), 1600); };
+  Mission.onFail = (reason) => { net.onMissionFail(reason); /* [net] */ G.state = 'fail'; input.setMode('ui'); audio.music('none'); setTimeout(() => showFail(reason, { checkpoint: Mission.cp > 0, canEase: S.settings.difficulty !== 'story' && (Mission.retries >= 1 || /^m[56]$/.test(id)), restart: () => startMission(id, { ...opts, cp: Mission.cp, bank: Mission.bank, retries: Mission.retries + 1 }), abandon: () => (S.stage >= 1 ? toHub() : toTitle()) }), 1600); };
   for (const l of ['engine', 'tether', 'beam', 'charge', 'alarm']) audio.loop(l, false);
   Mission.start(id, opts);
   gfx.cam.h = 11; gfx.cam.slowT = 2.2; audio.sfx(opts.cp ? 'warp' : 'launch', { vol: 0.7 }); // hero shot: start tight on the ship, ease back to fighting distance
@@ -130,7 +130,7 @@ async function startMission(id, opts = {}) {
 
 async function endMission(r) {
   net.onMissionEnd(r); // [net]
-  G.state = 'debrief'; input.setMode('ui'); document.body.classList.remove('playing');
+  G.state = 'debrief'; input.setMode('ui'); document.body.classList.remove('playing'); hud.clearBanner();
   for (const l of ['engine', 'tether', 'beam', 'charge', 'alarm']) audio.loop(l, false);
   const id = r.id; let pay = 0, payLabel = '', unlocks = [], title = '', note = '', kind = 'story';
   const story = /^m\d$/.test(id), n = story ? +id[1] : 0;

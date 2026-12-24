@@ -212,9 +212,10 @@ export const MISSIONS = {
       music('none');
       // the hook, staged: back out to the thing you just stripped
       yield* beat('m1_home', { x: (penny.x + P().x) / 2 + 3, y: (penny.y + P().y) / 2, h: 52 }, { pre: 0.9, post: 0.2, keep: true });
-      yield* beat('m1_outro', { x: m.wreck.x, y: m.wreck.y + 2, h: 50 }, { pre: 1.8, keep: true });
-      hud.banner('BAD PENNY', 'registry MC-7714 — the wreck you just stripped', 4200); audio.sfx('boss_phase', { vol: 0.7 });
-      yield 4.2; endBeat();
+      W.camLock = { x: m.wreck.x, y: m.wreck.y + 1, h: 34 }; yield 1.2; W.lightPlate(m.wreck, 2.6); gfx.light(m.wreck.x, m.wreck.y, 0xffe0a0, 120, 2.5, 8); audio.sfx('boss_phase', { vol: 0.5, pitch: 1.3 });
+      yield* beat('m1_outro', { x: m.wreck.x, y: m.wreck.y + 1, h: 34 }, { pre: 1.2, keep: true });
+      hud.banner('BAD PENNY', 'registry MC-7714 — the wreck you just stripped', 3800); audio.sfx('boss_phase', { vol: 0.7 });
+      yield 4.4; hud.clearBanner(); endBeat();
     },
   },
 
@@ -368,7 +369,9 @@ export const MISSIONS = {
         yield () => nearestPlayerDist(m.wrecks[4]) < 30;
         // the reveal: pull the camera way out and let it sit
         music('none'); hud.objective('');
-        yield* beat('m4_wrecks', { x: 0, y: 5, h: 165 }, { pre: 2.6, post: 1.2 });
+        { let i = 0, acc = 0; const order = m.wrecks.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)); W.hooks.step = (dt) => { acc += dt; while (acc > 0.42 && i < order.length) { acc -= 0.42; const wk = order[i++]; W.lightPlate(wk, 3.0); gfx.light(wk.x, wk.y, 0xffd9a0, 60, 1.2, 10); audio.sfx('log_blip', { vol: 0.5, pitch: 0.7 + i * 0.03 }); } }; }
+        yield* beat('m4_wrecks', { x: 0, y: 5, h: 150 }, { pre: 2.6, post: 1.4 });
+        W.hooks.step = null; for (const wk of m.wrecks) W.lightPlate(wk, 1.1);
         yield 0.8;
       }
       Mission.checkpoint(1);
@@ -389,7 +392,7 @@ export const MISSIONS = {
           yield () => { hatch -= W.dt; const live = pods.filter((q) => !q.dead); if (hatch <= 0) { hatch = 6.5; if (W.enemies.length < 14) for (const q of live) { W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true, hpMul: 1.8 }); W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true, hpMul: 1.8 }); fx.puff(q.x, q.y, 3, [0.2, 0.5, 0.2], 3, 1.6, 0.7, 0.5); } }
             let near = null, nd = 1e9; for (const q of live) { const dd = nearestPlayerDist(q); if (dd < nd) { nd = dd; near = q; } }
             hud.objective(`Rip the brood pods off the hulls (${torn}/3)`, near); return torn >= 3; };
-          W.hooks.yanked = prevY; hud.hint(''); hud.objective('Survive the Gleaner harvesters'); yield fieldClear; }
+          W.hooks.yanked = prevY; hud.hint(''); hud.objective('Clear out the hatchlings'); yield fieldClear; }
         say('m4_welders');
         let lat = 0; W.hooks.latched = () => { if (!lat) { lat = 7; hud.hint(G('A WELDER has latched on — {kick} to shake it off')); } };
         W.hooks.step = (dt) => { if (lat > 0) { lat -= dt; if (lat <= 0) { hud.hint(''); lat = 0.0001; } } };
@@ -404,7 +407,7 @@ export const MISSIONS = {
       gfx.addShake(0.9); audio.sfx('boss_phase'); hud.objective('');
       yield* beat('m4_matriarch', { x: boss.x, y: boss.y, h: 54 }, { pre: 1.4 });
       hud.boss(boss); music('boss'); W.zoomBias = 1;
-      hud.objective('Kill the Matriarch', boss); hud.hint(G('Armoured from the front. Get behind her — or {tether} a rock and SLING it into her to stun'));
+      hud.objective('Kill the Matriarch', boss); hud.hint(G('Bulletproof from the front. {tether} a rock and SLING it into her to STUN — then unload into the glowing rear'));
       let half = false, ht = 14;
       W.hooks.step = (dt) => { if (ht > 0) { ht -= dt; if (ht <= 0) hud.hint(''); } };
       W.hooks.bossStunned = () => { hud.hint('STUNNED — her armour is down. Unload!'); ht = 3; if (W.pop) W.pop(boss.x, boss.y + 4, 'STUNNED', 'big'); };

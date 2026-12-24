@@ -76,6 +76,7 @@ export const hud = {
   boss(ent) { this.bossEnt = ent; this.eBoss.classList.toggle('on', !!ent); if (ent) this.eBossN.textContent = ent.def.name || ent.kind; },
   banner(title, sub = '', ms = 3200) { this.eBanT.textContent = title; this.eBanS.textContent = sub; this.eBanner.classList.remove('on'); void this.eBanner.offsetWidth; this.eBanner.classList.add('on'); clearTimeout(this._bt); this._bt = setTimeout(() => this.eBanner.classList.remove('on'), ms); },
 
+  clearBanner() { clearTimeout(this._bt); this.eBanner.classList.remove('on'); },
   /** In-mission dialogue choice. Resolves with the picked option. Sim should be frozen by the caller. */
   choice(id) {
     const def = CHOICES[id]; if (!def) return Promise.resolve(null);
@@ -134,6 +135,7 @@ export const hud = {
   pop(x, y, text, cls = '') {
     if (!this._pops) this._pops = [];
     if (this._pops.length > 7) { const o = this._pops.shift(); o.e.remove(); }
+    for (const o of this._pops) if (o.t < 0.9 && Math.abs(o.x - x) < 7 && Math.abs(o.y - y) < 2.2) y += 2.3; // callouts never print on top of each other
     const e = el('div.hud-pop' + (cls ? '.' + cls : ''), { text }); this.root.append(e);
     this._pops.push({ e, x, y, t: 0 });
   },

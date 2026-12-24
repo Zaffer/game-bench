@@ -13,12 +13,29 @@ import { audio } from '../core/audio.js';
 import { ENEMIES, enemyInit, enemyAI, enemyDamageFilter, enemyDeath, enemyDraw } from './enemies.js';
 
 export const TEAM = { PLAYER: 0, ENEMY: 1, NEUTRAL: 2 };
+let _plateTex = null;
+/** Stencilled registry plate, scorched. One shared texture for every wreck. */
+function plateTexture() {
+  if (_plateTex) return _plateTex;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(18,16,14,0.82)'; g.fillRect(0, 0, 1024, 192);
+  g.strokeStyle = 'rgba(255,240,210,0.9)'; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 172);
+  g.fillStyle = '#fff3d6'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.font = '900 112px "Arial Black", Impact, "Bahnschrift", sans-serif'; g.fillText('BAD PENNY', 34, 100);
+  g.font = '700 46px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'right'; g.fillText('MC-7714', 990, 64); g.font = '700 26px ui-monospace, Menlo, Consolas, monospace'; g.fillText('CLASS-D SALVAGE', 990, 124);
+  // stencil bridges + scorch marks
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,1)'; for (let x = 60; x < 760; x += 97) g.fillRect(x, 30, 7, 140);
+  for (let i = 0; i < 26; i++) { g.globalAlpha = 0.25 + Math.random() * 0.5; g.beginPath(); g.ellipse(Math.random() * 1024, Math.random() * 192, 10 + Math.random() * 46, 4 + Math.random() * 14, Math.random() * 3, 0, 6.3); g.fill(); }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  _plateTex = new THREE.CanvasTexture(c); _plateTex.colorSpace = THREE.SRGBColorSpace; _plateTex.anisotropy = 4;
+  return _plateTex;
+}
 const G_PLAYER = 0x0001, G_ENEMY = 0x0002, G_ROCK = 0x0004, G_PROP = 0x0008, G_STATIC = 0x0010;
 const grp = (member, filter) => ((member << 16) | filter) >>> 0;
 const MAT_FLASH = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) });
 const MAT_FLASH_SOFT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.2, 1.2) }); // big hulls: a blink, not a white-out
 export const MAT_ECHOLING = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a4a9a, roughness: 0.6, metalness: 0.5, flatShading: true, emissive: 0x1a0a30 });
-export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xcbbcae, roughness: 0.9, metalness: 0.1, flatShading: true, emissive: 0x0d0906 });
+export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xd8cabb, roughness: 0.9, metalness: 0.1, flatShading: true, emissive: 0x2a211a });
 const MAXB = 1600;
 const ROCK_VARIANTS = 6, ROCK_CAP = 96;
 const TAU = Math.PI * 2;
@@ -131,7 +148,10 @@ export const W = {
     const e = { type: 'prop', kind, x, y, r: def.r, team: def.team ?? TEAM.NEUTRAL, hp: def.hp || Infinity, maxHp: def.hp || 1, tetherable: kind !== 'lantern', fixed: !!def.fixed, rot: opts.rot || 0, spin: 0, ...opts };
     e.mesh = buildModel(kind, { radius: kind === 'wreck' ? def.r : undefined, seed: opts.seed });
     e.mesh.position.set(x, y, kind === 'penny' ? -2.5 : kind === 'wreck' ? -1.5 : 0); e.mesh.rotation.z = e.rot;
-    if (kind === 'wreck') { const b = e.mesh.getObjectByName('body'); if (b) b.material = MAT_WRECK; const g = e.mesh.getObjectByName('glow'); if (g) g.visible = false; e.mesh.rotation.x = (opts.seed || 0) % 2 ? 0.25 : -0.2; }
+    if (kind === 'wreck') { const b = e.mesh.getObjectByName('body'); if (b) b.material = MAT_WRECK; const g = e.mesh.getObjectByName('glow'); if (g) g.visible = false; e.mesh.rotation.x = (opts.seed || 0) % 2 ? 0.25 : -0.2;
+      // the hull plate: every wreck in the Hollow carries the same name. Dim until the story lights it.
+      const pm = new THREE.MeshBasicMaterial({ map: plateTexture(), transparent: true, depthWrite: false, color: new THREE.Color(0.5, 0.46, 0.4) });
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(def.r * 1.9, def.r * 1.9 * 0.19), pm); plate.position.set(0, 0, def.r * 0.42 + 1.2); plate.rotation.z = -e.rot + ((opts.seed || 0) % 3 - 1) * 0.1; plate.rotation.x = -e.mesh.rotation.x; plate.renderOrder = 5; e.mesh.add(plate); e.plate = plate; }
     if (!def.noCollide) {
       this._body(e, { fixed: !!def.fixed, mass: def.mass || 1, group: def.fixed ? G_STATIC : G_PROP, damping: 0.5 });
       if (kind === 'penny' || kind === 'wreck') { e.col.setRadius ? e.col.setRadius(def.r * 0.82) : 0; }
@@ -326,6 +346,8 @@ export const W = {
     const each = total / n;
     for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(2, 9); this.PK.push({ x: x + Math.cos(a) * rnd(spread * 0.4), y: y + Math.sin(a) * rnd(spread * 0.4), vx: Math.cos(a) * s, vy: Math.sin(a) * s, val: each, life: 22, kind: 0 }); }
   },
+  /** Bring a wreck's registry plate up to a glow (k≈2.4 blooms) or back down. */
+  lightPlate(e, k = 2.4) { if (e && e.plate) e.plateK = k; },
   say(event, chance = 1) { if (this.bark && Math.random() < chance) this.bark(event); },
 
   /** Area damage + radial impulse. */
@@ -859,6 +881,7 @@ export const W = {
       } else if (e.type === 'prop') {
         if (!e.fixed) { m.position.set(x, y, 0); e.rot += (e.spin || 0.3) * dt; m.rotation.z = e.rot; m.rotation.x = Math.sin(T * 0.7 + e.id) * 0.25; }
         else if (e.kind === 'lantern') { m.rotation.z += dt * 0.03; }
+        if (e.plate && e.plateK) { const c = e.plate.material.color, t = Math.min(1, dt * 2.2); c.r += (0.5 * e.plateK * 2 - c.r) * t; c.g += (0.46 * e.plateK * 2 - c.g) * t; c.b += (0.4 * e.plateK * 1.6 - c.b) * t; }
         if (e.kind === 'mine' && e.arm <= 0 && Math.floor(T * 4) % 2 === 0) A.add(x, y, 1, 1.2, ...COL.amber, 0.7);
         if ((e.kind === 'blackbox' || e.kind === 'cell') && !e.tetheredBy) { const pu = 0.5 + 0.5 * Math.sin(T * 4); A.add(x, y, 0.5, 2.4 + pu, ...(e.kind === 'cell' ? COL.cyan : COL.amber), 0.25 + pu * 0.2, 0, 1, SHAPE.RING, 0.08); }
       } else if (e.type === 'pip' || e.type === 'drone') { m.position.set(x, y, 0.6 + Math.sin(T * 3 + e.id) * 0.15); m.rotation.z = e.rot; }

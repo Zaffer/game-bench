@@ -148,7 +148,7 @@ export function showFail(reason, ctx) {
     el('h2.red', { text: 'Sortie failed' }), el('p', { text: reason }),
     el('p.dim', { text: 'Tam: "Better gear is cheaper than a funeral. Hangar. Now." — or change difficulty in Settings.' }),
     el('div.menu-list',
-      el('button.btn.primary', { text: ctx.checkpoint ? 'Retry from checkpoint' : 'Try again', onclick: () => { close(); ctx.restart(); } }),
+      el('button.btn.primary', { text: ctx.checkpoint ? 'Retry from checkpoint' : 'Retry from the start', onclick: () => { close(); ctx.restart(); } }),
       ctx.canEase ? el('button.btn', { text: 'Switch to Story difficulty & retry', onclick: () => { S.settings.difficulty = 'story'; save(); close(); ctx.restart(); } }) : null,
       el('button.btn.back', { text: 'Return to the Penny', onclick: () => { close(); ctx.abandon(); } }))));
   const close = mount(root, {});

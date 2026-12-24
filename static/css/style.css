@@ -112,7 +112,7 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .hud-hint{position:absolute;left:50%;bottom:calc(9.6rem + var(--sab));transform:translate(-50%,1rem);padding:.5rem 1.2rem;background:rgba(10,13,20,.8);border:1px solid var(--line2);border-bottom:2px solid var(--amber);font-size:1.05rem;letter-spacing:.05em;text-align:center;max-width:min(44rem,88vw);opacity:0;transition:opacity .3s,transform .3s;clip-path:var(--chamfer)}
 .hud-hint.on{opacity:1;transform:translate(-50%,0)}
 [data-device=touch] .hud-hint{bottom:calc(.6rem + var(--sab));font-size:.9rem;max-width:44vw;padding:.35rem .8rem}
-[data-device=touch] .hud-banner{top:16%}
+[data-device=touch] .hud-banner{top:58%}
 [data-device=touch] .hud-comms{width:min(30rem,52vw)}
 .hud-boss{position:absolute;left:50%;top:calc(1rem + var(--sat));transform:translateX(-50%);width:min(36rem,46vw);opacity:0;transition:opacity .4s;text-align:center}
 .hud-boss.on{opacity:1}
@@ -141,7 +141,7 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .title{justify-content:flex-end;align-items:flex-start;padding:6vh 7vw;background:linear-gradient(90deg,rgba(5,7,12,.82) 0%,rgba(5,7,12,.35) 45%,rgba(5,7,12,0) 70%)}
 .title-logo{width:min(34rem,70vw)}
 .title-logo svg{width:100%;height:auto;display:block}
-.title-tag{color:var(--ink);opacity:.82;letter-spacing:.2em;text-transform:uppercase;font-size:.85rem;margin:-.4rem 0 .6rem .2rem;max-width:min(34rem,70vw);text-shadow:0 1px 6px #000,0 0 14px #000}
+.title-tag{color:var(--ink);opacity:.82;letter-spacing:.2em;text-transform:uppercase;font-size:.85rem;margin:-.4rem 0 .6rem .2rem;max-width:min(44rem,80vw);letter-spacing:.16em;text-shadow:0 1px 6px #000,0 0 14px #000}
 .title-btns{display:flex;flex-direction:column;gap:.45rem;width:min(18rem,70vw)}
 .title-foot{position:absolute;right:calc(1.2rem + var(--sar));bottom:calc(1rem + var(--sab));color:var(--mute);font-size:.7rem;letter-spacing:.12em;text-align:right;font-family:var(--mono)}
 .menu-panel{width:min(40rem,94vw);max-height:92vh;display:flex;flex-direction:column;gap:.8rem}
@@ -216,4 +216,4 @@ body.cine #touch{opacity:0}
 
 body.cine .hud-choice{left:auto;right:calc(4vw + var(--sar));bottom:22%;transform:none;width:min(27rem,40vw)}
 
-@media (max-height:560px){.hud-banner{top:14%}.hud-ban-t{font-size:1.9rem}}
+@media (max-height:560px){.hud-ban-t{font-size:1.9rem}}

@@ -129,8 +129,8 @@ export const fx = {
   /** Scaled explosion. scale ≈ 1 small drone, 2.5 gunship, 6+ boss chunk. */
   explosion(x, y, scale = 1, col = COL.fire, opts = {}) {
     const s = scale;
-    this.flashDot(x, y, 4.2 * s, COL.white, 0.1, 1);
-    this.flashDot(x, y, 6.5 * s, col, 0.28, 0.7);
+    this.flashDot(x, y, 3.0 * s, COL.white, 0.09, Math.min(1, 0.55 + 0.1 / s));
+    this.flashDot(x, y, 5.5 * s, col, 0.26, 0.42);
     this.ring(x, y, 4.5 * s, col, 0.38 + s * 0.04, 0.1, 0.9);
     this.sparks(x, y, 10 + 9 * s, COL.spark, 16 + 9 * s, null, Math.PI, 0.5 + 0.08 * s, 0.3);
     this.sparks(x, y, 6 + 5 * s, col, 9 + 4 * s, null, Math.PI, 0.9, 0.42);
@@ -147,8 +147,8 @@ export const fx = {
     audio.sfx(s < 1.5 ? 'explode_s' : s < 4 ? 'explode_m' : 'explode_l', { vol: Math.min(1, 0.55 + s * 0.12), pitch: 1.1 - Math.min(0.3, s * 0.04) + Math.random() * 0.1 });
   },
   nova(x, y, radius, col = COL.orange, power = 1) {
-    this.flashDot(x, y, radius * 1.3, COL.white, 0.14, 1);
-    this.ring(x, y, radius * 1.05, col, 0.45, 0.16, 1);
+    this.flashDot(x, y, radius * 0.8, COL.white, 0.1, 0.45); // a pulse, not a white-out: the ship and its targets stay readable
+    this.ring(x, y, radius * 1.05, col, 0.45, 0.16, 0.8);
     this.ring(x, y, radius * 0.7, COL.white, 0.3, 0.06, 0.8);
     const n = Math.round(46 * this.scale * Math.min(2, power));
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + Math.random() * 0.1, sp = radius * (2.4 + Math.random() * 1.2); this.p(x, y, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.25, s0: 0.5, s1: 0.05, col, drag: 2.6, stretch: 0.05 }); }
