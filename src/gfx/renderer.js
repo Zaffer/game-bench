@@ -55,6 +55,20 @@ export const gfx = {
     const sl = (this.shipLight = new THREE.PointLight(0x70ffe0, 0, 26, 1.7)); scene.add(sl);
     for (let i = 0; i < LIGHTS; i++) { const l = new THREE.PointLight(0xffffff, 0, 60, 1.6); l.position.set(0, 0, 4); scene.add(l); this.lights.push({ l, t: 0, dur: 1, i0: 0 }); }
 
+    // image-based light: a tiny procedural "studio in space" so metal hulls catch warm key / cool rim reflections when you zoom in
+    if (this.qName !== 'low' && !/[?&]noenv=1/.test(location.search)) {
+      try {
+        const es = new THREE.Scene(); es.background = new THREE.Color(0x05070c);
+        const card = (col, x, y, z, sx, sy, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+        card(0xfff0dc, -6, 5, 7, 7, 5, 5.0);   // warm key (matches the sun)
+        card(0x3d6bff, 7, -6, 2, 6, 6, 2.2);   // cool rim
+        card(0x30c8c0, 0, -8, -4, 10, 4, 0.8); // teal bounce from below
+        card(0xffffff, 0, 0, 10, 2.5, 2.5, 1.6); // small top highlight
+        const pm = new THREE.PMREMGenerator(renderer);
+        scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.55;
+      } catch (e) { console.warn('env map skipped', e); }
+    }
+
     // ── post chain ────────────────────────────────────────────────────────
     const u = this.u;
     u.aspect = uniform(1);
