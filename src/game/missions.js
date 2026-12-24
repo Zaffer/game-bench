@@ -189,8 +189,10 @@ export const MISSIONS = {
       W.hooks.step = null; W.hooks.heatHigh = null; hud.hint('');
       combat(false); say('m1_cleared'); yield 1.0;
       hud.objective('Tether the black box', m.box); tut('m1_tether'); hud.hint(G('Aim at the black box · {tether} fire the TETHER' + (S.settings.toggleTether || p.inp.device === 'touch' ? '' : ' (hold)')));
-      yield () => !!m.box.tetheredBy || dist(m.box, penny) < 26;
+      yield () => !!m.box.tetheredBy || dist(m.box, penny) < 33;
       hud.objective('Tow the black box to the Bad Penny', penny); tut('m1_tow'); hud.hint(G('Keep holding {tether} · tow it home'));
+      // the crane's reach: get the box inside this ring and Tam does the rest
+      W.hooks.draw = (A, T) => { const n = 40; for (let i = 0; i < n; i++) { if (i % 2) continue; const a0 = (i / n) * TAU + T * 0.05, a1 = ((i + 1) / n) * TAU + T * 0.05; A.line(penny.x + Math.cos(a0) * 33, penny.y + Math.sin(a0) * 33, penny.x + Math.cos(a1) * 33, penny.y + Math.sin(a1) * 33, 0.3, 0.22, ...COL.amber, 0.35 + 0.15 * Math.sin(T * 3)); } };
       const mark = () => { leash(m.box); hud.objTarget = m.box.tetheredBy ? penny : m.box; };
       yield () => { mark(); return dist(m.box, penny) < 62 || W.stats.time > 600; };
       hud.dropTut(); hud.hint(''); combat(true); say('m1_ambush');
@@ -200,7 +202,8 @@ export const MISSIONS = {
       yield () => { mark(); return w2.every((e) => e.dead); };
       hud.dropTut(); hud.hint(''); combat(false);
       hud.objective('Tow the black box to the Bad Penny', penny);
-      yield () => { mark(); hud.hint(m.box.tetheredBy ? '' : G('{tether} re-attach the tether to the black box')); return dist(m.box, penny) < 25; };
+      yield () => { mark(); hud.hint(m.box.tetheredBy ? '' : G('{tether} re-attach the tether to the black box')); return dist(m.box, penny) < 33; };
+      W.hooks.draw = null;
       for (const q of W.players) if (q) W.tetherRelease(q, true);
       fx.ring(m.box.x, m.box.y, 5, COL.amber, 0.6); fx.flare(m.box.x, m.box.y, 5, COL.amber, 0.3); audio.sfx('dock'); W.remove(m.box);
       hud.objective(''); hud.hint(''); hud.dropTut();
@@ -241,10 +244,10 @@ export const MISSIONS = {
       hud.objective('');
       yield* beat('m2_voss_arrives', { x: (p.x + w[0].x) / 2, y: (p.y + w[0].y) / 2, h: 60 });
       music('combat');
-      hud.objective('Repel the Combine — break the Notary\'s shield link first'); tut('m2_notary'); hud.hint(G('The NOTARY shields its friends. Kill it first — or {tether} it and drag it away'));
+      hud.objective('Repel the Combine — break the Notary\'s shield link first'); tut('m2_notary'); hud.hint(G('The NOTARY makes its friends nearly bulletproof. Kill it first — or {tether} it: dragging it CUTS the link'), 16);
       yield 5; w = w.concat(wave([['bailiff', 1]], { rmin: 32, rmax: 38 }));
       yield allDead(w); hud.hint(''); hud.dropTut();
-      tut('m2_sling'); hud.hint(G('{tether} a rock · swing it · release to SLING'));
+      tut('m2_sling'); hud.hint(G('{tether} a rock · swing it · let go when the yellow line finds a target — SLING'));
       w = wave([['bailiff', 2], ['notary', 1], ['mite', 4]], { rmin: 32, rmax: 40, arc: 1.5 });
       let slung = false, yanked = false; W.hooks.released = (pl, e) => { if (e.type === 'rock' && e.thrownT > 0) slung = true; }; W.hooks.yanked = () => { yanked = true; };
       yield () => slung || w.every((e) => e.dead);
@@ -322,10 +325,10 @@ export const MISSIONS = {
         hud.objective('Hold the line — protect the Bad Penny', null);
         combat(true); say('m3_wave1');
         w = wave([['lien', 7]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }).concat(wave([['lien', 4], ['mite', 10]], { rmin: 36, rmax: 46 }));
-        hud.hint(G('LIEN drones explode on contact — shoot them early, or {tether} one and throw it back'));
+        hud.hint(G('LIEN drones explode on contact — shoot them early, or {tether} one and throw it back'), 12);
         yield 9; w = w.concat(wave([['lien', 6], ['welder', 2]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }), wave([['bailiff', 2], ['mite', 6]], { rmin: 36, rmax: 46 }));
         yield allDead(w); hud.hint(''); yield 1.5;
-        say('m3_wave2'); hud.hint('AUDITORS need line of sight. Rocks are cover — tow one with you');
+        say('m3_wave2'); hud.hint('AUDITORS need line of sight. Their lance goes through shields — rocks are cover, tow one with you', 12);
         w = wave([['auditor', 3], ['bailiff', 3]], { rmin: 40, rmax: 50, arc: 2 }).concat(wave([['lien', 5], ['mite', 8]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }));
         yield 10; w = w.concat(wave([['auditor', 2], ['bailiff', 2], ['notary', 1]], { rmin: 40, rmax: 50, arc: 2 }), wave([['lien', 5], ['mite', 6]], { x: 0, y: 0, rmin: 70, rmax: 85, opts: { targetProp: penny } }));
         yield allDead(w); hud.hint(''); yield 1.5;
@@ -366,7 +369,7 @@ export const MISSIONS = {
       Mission.checkpoint(1);
       if (cp < 2) {
         combat(true); say('m4_haulers'); hud.objective('Survive the Gleaner harvesters');
-        hud.hint('HAULERS throw rocks. A glowing rock is coming your way — sidestep, or shoot the Hauler first');
+        hud.hint('HAULERS throw rocks. A glowing rock is coming your way — sidestep, or shoot the Hauler first', 11);
         w = wave([['hauler', 3], ['mite', 12]], { rmin: 30, rmax: 42 });
         yield 8; w = w.concat(wave([['hauler', 1], ['mite', 8]], { rmin: 32, rmax: 44 }));
         yield allDead(w); hud.hint('');

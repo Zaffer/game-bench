@@ -216,7 +216,7 @@ function installRecorders() {
   hud.say = function (k, opts) { if (k) pushEv(['hs', k, opts || 0]); return o.say.call(this, k, opts); };
   hud.bark = function (ev) { pushEv(['hb', ev]); return o.bark.call(this, ev); };
   hud.objective = function (text, target = null) { const tr_ = tref(target), key = text + '|' + JSON.stringify(tr_); if (key !== rec.obj) { rec.obj = key; pushEv(['ho', text || '', tr_]); } rec.depth++; try { return o.objective.call(this, text, target); } finally { rec.depth--; } };
-  hud.hint = function (html) { if (html !== rec.hint) { rec.hint = html; pushEv(['hh', html || '']); } return o.hint.call(this, html); };
+  hud.hint = function (html, ttl) { if (html !== rec.hint) { rec.hint = html; pushEv(['hh', html || '']); } return o.hint.call(this, html, ttl); };
   hud.timer = function (text) { if (text !== rec.timer) { rec.timer = text; pushEv(['ht', text || '']); } return o.timer.call(this, text); };
   hud.boss = function (ent) { const id = ent ? ent.id : 0; if (id !== rec.boss) { rec.boss = id; pushEv(['hB', id, ent && ent.def ? ent.def.name || ent.kind : '']); } return o.boss.call(this, ent); };
   hud.banner = function (title, sub, ms) { rec.banner = { a: [title, sub || '', ms || 3200], t: performance.now() }; pushEv(['hn', title, sub || '', ms || 3200]); return o.banner.call(this, title, sub, ms); };

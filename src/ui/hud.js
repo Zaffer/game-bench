@@ -71,7 +71,7 @@ export const hud = {
     if (text !== this.objText) { this.dropTut(); if (text) { const now = W.time; this.q = this.q.filter((l) => l.keep || l.t >= now - 0.02); if (this.cur && !this.cur.keep && this.cur.t < now - 0.02) this.curT = Math.min(this.curT, 0.9); } this.objText = text || ''; this.eObjT.innerHTML = this.objText; this.eObj.classList.toggle('on', !!text); if (text) { this.eObj.classList.remove('pulse'); void this.eObj.offsetWidth; this.eObj.classList.add('pulse'); audio.sfx('objective', { vol: 0.5 }); } }
     this.objTarget = target;
   },
-  hint(html) { if (html === this.hintHtml) return; this.hintHtml = html || ''; this.eHint.innerHTML = this.hintHtml; this.eHint.classList.toggle('on', !!html); },
+  hint(html, ttl = 0) { this.hintTtl = ttl; if (html === this.hintHtml) return; this.hintHtml = html || ''; this.eHint.innerHTML = this.hintHtml; this.eHint.classList.toggle('on', !!html); },
   timer(text) { if (text !== this.timerText) { this.timerText = text || ''; this.eTimer.textContent = this.timerText; } },
   boss(ent) { this.bossEnt = ent; this.eBoss.classList.toggle('on', !!ent); if (ent) this.eBossN.textContent = ent.def.name || ent.kind; },
   banner(title, sub = '', ms = 3200) { this.eBanT.textContent = title; this.eBanS.textContent = sub; this.eBanner.classList.remove('on'); void this.eBanner.offsetWidth; this.eBanner.classList.add('on'); clearTimeout(this._bt); this._bt = setTimeout(() => this.eBanner.classList.remove('on'), ms); },
@@ -88,6 +88,7 @@ export const hud = {
 
   update(dt) {
     this._popUpdate(dt);
+    if (this.hintTtl > 0 && (this.hintTtl -= dt) <= 0) this.hint('');
     // comms queue
     if (!this.cur && this.q.length) {
       const l = (this.cur = this.q.shift()); this.typed = 0; this.curT = (1.25 + l.text.length * 0.046 + (l.bark ? 0 : 0.3)) * (this.q.length >= 4 ? 0.6 : this.q.length >= 2 ? 0.78 : 1); // a backlog talks faster
