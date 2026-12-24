@@ -27,6 +27,7 @@ const P = {
 export const fx = {
   add: null, alpha: null, // batches
   scale: 1,              // particle count multiplier from quality
+  flashLoad: 0,
   hitstop: 0,
 
   init(scene) {
@@ -55,6 +56,7 @@ export const fx = {
   },
 
   update(dt) {
+    this.flashLoad = Math.max(0, this.flashLoad - dt * 5);
     if (this.bursts) this.bursts.update(dt);
     let n = P.n;
     for (let i = 0; i < n; i++) {
@@ -129,8 +131,10 @@ export const fx = {
   /** Scaled explosion. scale ≈ 1 small drone, 2.5 gunship, 6+ boss chunk. */
   explosion(x, y, scale = 1, col = COL.fire, opts = {}) {
     const s = scale;
-    this.flashDot(x, y, 3.0 * s, COL.white, 0.09, Math.min(1, 0.55 + 0.1 / s));
-    this.flashDot(x, y, 5.5 * s, col, 0.26, 0.42);
+    // flash budget: the first blast of a chain is bright, the rest pile on sparks instead of white — your ship stays visible
+    const fk = 1 / (1 + this.flashLoad * 0.9); this.flashLoad += 0.5 + s * 0.25;
+    this.flashDot(x, y, 3.0 * s, COL.white, 0.09, Math.min(1, 0.55 + 0.1 / s) * fk);
+    this.flashDot(x, y, 5.5 * s, col, 0.26, 0.42 * fk);
     this.ring(x, y, 4.5 * s, col, 0.38 + s * 0.04, 0.1, 0.9);
     this.sparks(x, y, 10 + 9 * s, COL.spark, 16 + 9 * s, null, Math.PI, 0.5 + 0.08 * s, 0.3);
     this.sparks(x, y, 6 + 5 * s, col, 9 + 4 * s, null, Math.PI, 0.9, 0.42);
@@ -139,7 +143,7 @@ export const fx = {
     for (let i = 0; i < ne; i++) { const a = Math.random() * 6.283, sp = (2 + Math.random() * 5) * Math.sqrt(s); this.p(x, y, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1 + Math.random() * 1.6, s0: 0.22, s1: 0.04, col: COL.ember, drag: 0.9 }); }
     this.puff(x, y, 3 + 2 * s, COL.smoke, 2 + s, 1.6 * s, 1.2 + 0.2 * s, 0.55);
     this.debris(x, y, 4 + 3 * s, 7 + 3 * s, opts.debris);
-    if (s >= 1.15) this.burst(x, y, Math.min(3, s * 0.7), col, 4 + s * 3.2);
+    if (s >= 1.15 && this.flashLoad < 3.2) this.burst(x, y, Math.min(3, s * 0.7), col, 4 + s * 3.2);
     gfx.light(x, y, LIGHTCOL[opts.light || 'fire'], 240 * s, 0.34 + 0.07 * s, 3 + s);
     if (s >= 1.6) gfx.shock(x, y, Math.min(1.6, 0.3 * s), 0.11 * s, 0.5 + 0.05 * s);
     gfx.addShake(Math.min(0.9, 0.16 * s));
@@ -147,7 +151,7 @@ export const fx = {
     audio.sfx(s < 1.5 ? 'explode_s' : s < 4 ? 'explode_m' : 'explode_l', { vol: Math.min(1, 0.55 + s * 0.12), pitch: 1.1 - Math.min(0.3, s * 0.04) + Math.random() * 0.1 });
   },
   nova(x, y, radius, col = COL.orange, power = 1) {
-    this.flashDot(x, y, radius * 0.8, COL.white, 0.1, 0.45); // a pulse, not a white-out: the ship and its targets stay readable
+    this.flashDot(x, y, radius * 0.6, COL.white, 0.09, 0.3); // a pulse, not a white-out: the ship and its targets stay readable
     this.ring(x, y, radius * 1.05, col, 0.45, 0.16, 0.8);
     this.ring(x, y, radius * 0.7, COL.white, 0.3, 0.06, 0.8);
     const n = Math.round(46 * this.scale * Math.min(2, power));

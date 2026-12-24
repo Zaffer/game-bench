@@ -10,7 +10,7 @@ export const SLOT_TYPE = { primary: 'primary', secondary: 'secondary', reactor: 
 
 export const FRAMES = {
   runt: {
-    id: 'runt', name: 'Runt', tier: 0, model: 'runt', radius: 1.0, hull: 70, mass: 10, cost: 0, time: 0,
+    id: 'runt', name: 'Runt', tier: 0, model: 'runt', radius: 1.0, hull: 85, mass: 10, cost: 0, time: 0,
     slots: ['primary', 'reactor', 'engine', 'radiator', 'plating', 'tether'],
     desc: 'Class-D harbour tug. Was never meant to leave harbour. Was never meant to have a gun.',
   },

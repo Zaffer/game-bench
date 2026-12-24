@@ -714,7 +714,8 @@ export const W = {
         if (o.type === 'player') { if (o.kicking > 0 || o.st.thorns) this.damage(v, (o.st.thorns || 0) + (o.kicking > 0 ? 8 : 0), { src: o }); return; }
         const slam = (thrower && thrower.st && thrower.st.tether ? thrower.st.tether.slam : 1) * 1.0;
         const mr = o.fixed ? 3 : v.def.boss ? clamp(o.mass / 2.4, 0.9, 4) : clamp(o.mass / v.mass, 0.4, 4);
-        const dmg = base * 2.6 * mr * slam * (thrown ? 1.5 : 0.8);
+        let dmg = base * 2.6 * mr * slam * (thrown ? 1.5 : 0.8);
+        if (thrown && o.type === 'rock' && !v.def.boss) dmg = Math.max(dmg, 34 + o.r * 10); // a rock that connects always matters
         if (v.def.onSlam) v.def.onSlam(v, dmg, this);
         this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: !(o.type === 'prop' && o.kind !== 'mine'), ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
         fx.hitstop = Math.max(fx.hitstop, Math.min(0.07, dmg * 0.001)); gfx.addShake(Math.min(0.5, dmg * 0.006));

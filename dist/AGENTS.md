@@ -63,9 +63,9 @@ World units are metres; +x is right, +y is up; bearings are degrees counter-cloc
   - `enemies[]`: `{ id, kind, x, y, vx, vy, r, hp, hpMax, dist, bearingDeg, facingDeg, doing, linked?, shield?, boss?, phase?, immune? }` — `doing` is the telegraph a player reads off the screen ("winding up a dive", "laser LOCKED", "stunned"…); `linked: true` = currently protected by a Notary.
   - `rocks[]` (nearest, with `vx, vy`; `incoming: true` = thrown at you; while you swing one, releasing the tether throws it along its velocity and the release bends onto a hostile within ~20° — the same aim-line a player sees), `props[]` (black box, power cells, pylons `active`, the Penny…), `bullets[]` (hostile, near you), `missiles[]`, `pickups`.
 
-#`ui()` / `click()` only ever see the top-most layer (a confirm dialog hides what is under it), the same as for a person. In a Scram match the five rods are listed too (focus one to read its ability); the actions are the `ROLL` / `PUSH` / `BANK` buttons.
+`ui()` / `click()` only ever see the top-most layer (a confirm dialog hides what is under it), the same as for a person. In a Scram match the five rods are listed too (focus one to read its ability); the actions are the `ROLL` / `PUSH` / `BANK` buttons.
 
-## A minimal loop
+### A minimal loop
 
 ```js
 let o = badPenny.state();

@@ -444,7 +444,7 @@
 .cat-away{color:var(--pink)!important;opacity:.85}
 
 /* overheard: a caption at the top of the room. Never focusable, never in the way of a tap. */
-.hub-bark{grid-row:2;grid-column:1;align-self:end;justify-self:end;z-index:4;pointer-events:none;max-width:min(38rem,64%);margin:0 1.1rem -1.5rem 0;
+.hub-bark{grid-row:3;grid-column:1;align-self:end;justify-self:center;z-index:4;pointer-events:none;max-width:min(40rem,58%);margin:0 0 .1rem 0;
   display:flex;flex-direction:column;gap:.16rem;padding:.4rem .85rem .5rem .75rem;background:rgba(8,11,17,.93);border:1px solid var(--line);border-left:2px solid var(--line2);
   box-shadow:0 .5rem 1.6rem rgba(0,0,0,.5);animation:bark-box 8s ease both}
 .bark-k{font-size:.52rem;letter-spacing:.3em;color:var(--mute)}

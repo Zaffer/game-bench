@@ -190,12 +190,12 @@ export const MISSIONS = {
       yield allDead(w1);
       // the vent, by doing: a tight pack, and the objective asks for the shockwave
       let vented = false, vt = 0; W.hooks.vented = (pl, forced, kills) => { if (!forced && kills >= 2) { vented = true; hud.dropTut(); } else if (!forced && W.pop) W.pop(pl.x, pl.y + 3, 'TOO FAR — VENT IN THE PACK', 'teal'); };
-      W.hooks.heatHigh = null; gh = 0;
+      W.hooks.heatHigh = null; gh = 0; W.dmgScale = 0.45; // a lesson, not a mugging
       w1 = wave([['mite', 8]], { x: m.wreck.x, y: m.wreck.y, rmin: 14, rmax: 20 });
       hud.objective('Run hot, then VENT in the middle of them — catch two in the blast'); tut('m1_heat');
       hud.hint(G('Hold {fire} to build heat (right arc) · {vent} VENT near enemies: the shockwave is a weapon'));
       yield () => { vt += W.dt; if (w1.every((e) => e.dead) && !vented && vt < 60) w1 = wave([['mite', 5]], { x: P().x, y: P().y, rmin: 16, rmax: 22 }); return vented || vt > 60; };
-      hud.hint(''); hud.objective('Clear the Gleaners off the wreck');
+      hud.hint(''); hud.objective('Clear the Gleaners off the wreck'); W.dmgScale = 1; for (const q of W.players) if (q && !q.down) q.hp = Math.min(q.maxHp, q.hp + 25);
       yield () => W.enemies.length === 0;
       W.hooks.step = null; W.hooks.vented = null; hud.hint('');
       combat(false); say('m1_cleared'); yield 1.0;
@@ -256,7 +256,7 @@ export const MISSIONS = {
       const p = P(), a0 = Math.atan2(p.y - m.wreck.y, p.x - m.wreck.x);
       w = wave([['bailiff', 1], ['notary', 1]], { rmin: 26, rmax: 30, arc: 0.5, dir: a0 });
       hud.objective('');
-      yield* beat('m2_voss_arrives', { x: (p.x + w[0].x) / 2, y: (p.y + w[0].y) / 2, h: 60 });
+      yield* beat('m2_voss_arrives', { x: (p.x + w[0].x) / 2, y: (p.y + w[0].y) / 2, h: 88 });
       music('combat');
       hud.objective('Repel the Combine — break the Notary\'s shield link first'); tut('m2_notary'); hud.hint(G('The NOTARY makes its friends nearly bulletproof. Kill it first — or {tether} it: dragging it CUTS the link'), 16);
       yield 5; w = w.concat(wave([['bailiff', 1]], { rmin: 32, rmax: 38 }));
@@ -395,11 +395,11 @@ export const MISSIONS = {
         // brood pods welded to the dead hulls: bullets do nothing, the cable does. (The tether, required.)
         { const pl = P(); const hosts = m.wrecks.slice().sort((a, b) => dist(a, pl) - dist(b, pl)).slice(0, 3);
           const pods = hosts.map((wk) => { const a = Math.atan2(pl.y - wk.y, pl.x - wk.x), d = wk.r * 0.82 + 1.4; const pod = W.spawnProp('cell', wk.x + Math.cos(a) * d, wk.y + Math.sin(a) * d, { pod: true }); pod.pin = RAPIER_pin(pod, wk); fx.warpIn(pod.x, pod.y, 2, COL.green); return pod; });
-          let torn = 0, hatch = 2.5;
+          let torn = 0, hatch = 2.5; for (const q of pods) for (let k = 0; k < 2; k++) W.spawnEnemy('mite', q.x + rnd(-2, 2), q.y + rnd(-2, 2), { quiet: true });
           hud.say([{ who: 'tam', text: "Brood pods, welded to our hulls. Bullets barely scratch them. TEAR them off — cable and a hard yank." }]);
           hud.hint(G('{tether} a brood pod, then {kick} to YANK it off the hull. Every pod keeps hatching Mites'));
           const prevY = W.hooks.yanked;
-          const tear = (plr, e) => { if (!e.pod || e.dead || e.torn) return; e.torn = true; torn++; unpin(e.pin); fx.explosion(e.x, e.y, 2, COL.green, { light: 'green' }); W.blast(e.x, e.y, 7, 45, TEAM.PLAYER, { src: plr, sling: true }); if (W.pop) W.pop(e.x, e.y + 2, `TORN OFF ${torn}/3`, 'big'); if (plr && plr.tether.target === e) W.tetherRelease(plr, true); W._later.push(() => W.remove(e)); hud.hint(G('{tether} the next pod · {kick} to YANK it off')); };
+          const tear = (plr, e) => { if (!e.pod || e.dead || e.torn) return; e.torn = true; torn++; unpin(e.pin); fx.explosion(e.x, e.y, 2, COL.green, { light: 'green' }); W.blast(e.x, e.y, 7, 45, TEAM.PLAYER, { src: plr, sling: true }); W._later.push(() => { for (let k = 0; k < 3; k++) W.spawnEnemy('mite', e.x + rnd(-2, 2), e.y + rnd(-2, 2), { quiet: true }); }); if (W.pop) W.pop(e.x, e.y + 2, `TORN OFF ${torn}/3`, 'big'); if (plr && plr.tether.target === e) W.tetherRelease(plr, true); W._later.push(() => W.remove(e)); hud.hint(G('{tether} the next pod · {kick} to YANK it off')); };
           W.hooks.yanked = tear;
           // gunfire does chew through a pod eventually (slowly, and it keeps hatching): the cable is the answer, not the only one
           for (const q of pods) { q.hp = q.maxHp = 420; } W.hooks.propDestroyed = (e) => tear(P(), e);
