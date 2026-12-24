@@ -415,7 +415,7 @@ export const W = {
       if (!e.dead) { let sp = Math.hypot(e.vx, e.vy); if (sp > 9) { e.thrownT = 3; e.thrownBy = p; e.wasThrown = true;
           // the throw you meant: if something hostile sits near the line of flight, the release bends onto it and gets a floor on speed
           const tg = !silent && e.body && !e.fixed ? this.slingTarget(e) : null;
-          e.slingAt = null; if (tg) { sp = Math.max(sp, 30); const tt = Math.hypot(tg.x - e.x, tg.y - e.y) / sp, ax = tg.x + tg.vx * tt * 0.7 - e.x, ay = tg.y + tg.vy * tt * 0.7 - e.y, al = Math.hypot(ax, ay) || 1; e.body.setLinvel({ x: (ax / al) * sp, y: (ay / al) * sp }, true); e.vx = (ax / al) * sp; e.vy = (ay / al) * sp; e.slingAt = tg; fx.ring(e.x, e.y, 2.5 + e.r, COL.teal, 0.25, 0.1, 0.8); }
+          e.slingAt = null; if (tg) { sp = Math.max(sp, 30); const tt = Math.hypot(tg.x - e.x, tg.y - e.y) / sp, ax = tg.x + tg.vx * tt * 0.7 - e.x, ay = tg.y + tg.vy * tt * 0.7 - e.y, al = Math.hypot(ax, ay) || 1; e.body.setLinvel({ x: (ax / al) * sp, y: (ay / al) * sp }, true); e.vx = (ax / al) * sp; e.vy = (ay / al) * sp; e.slingAt = tg; e.slingSp = sp; e.slingT = 1.8; fx.ring(e.x, e.y, 2.5 + e.r, COL.teal, 0.25, 0.1, 0.8); }
           if (!silent) audio.sfx('tether_release', { vol: 0.8, pitch: clamp(0.8 + sp / 60, 0.8, 1.6) }); } }
       if (this.hooks.released) this.hooks.released(p, e);
     }
@@ -516,7 +516,7 @@ export const W = {
     const hf = p.heat / st.heatCap;
     // hot guns hit harder: riding the redline is a choice, venting is the release
     p.hot = 1 + 0.45 * clamp((hf - 0.45) / 0.5, 0, 1);
-    if (hf > 0.72 && p.lock <= 0 && this.pop && this.time - (p._hotPop || -9) > 7 && p.noFireT < 0.3) { p._hotPop = this.time; this.pop(p.x, p.y + 2.4, 'RUNNING HOT  +' + Math.round((p.hot - 1) * 100) + '% DMG'); }
+    if (hf > 0.72 && p.lock <= 0 && this.pop && this.time - (p._hotPop || -9) > 7 && p.noFireT < 0.3) { p._hotPop = this.time; this.pop(p.x, p.y - 3.6, 'RUNNING HOT  +' + Math.round((p.hot - 1) * 100) + '% DMG'); }
     if (hf > 0.7) { p._shim = (p._shim || 0) - dt; if (p._shim <= 0) { p._shim = 0.22; gfx.shock(p.x, p.y, 0.22 * hf, 0.035, 0.3); fx.p(p.x + (Math.random() - 0.5) * 2, p.y + (Math.random() - 0.5) * 2, { vx: 0, vy: 0, life: 0.5, s0: 0.25, s1: 1.2, col: COL.fire, a: 0.25, drag: 0 }); } }
     if (hf > 0.8 && !p._hw) { p._hw = true; audio.sfx('heat_warn', { vol: 0.6 }); if (this.hooks.heatHigh) this.hooks.heatHigh(p); } else if (hf < 0.6) p._hw = false;
     if (p.heat >= st.heatCap && p.lock <= 0) { this.vent(p, true); }
@@ -685,9 +685,10 @@ export const W = {
       const tr = e.body.translation(), lv = e.body.linvel(); e.x = tr.x; e.y = tr.y; e.vx = lv.x; e.vy = lv.y;
       if (e.thrownT > 0) e.thrownT -= dt;
       if (e.slingAt) { /* the throw you meant: a released sling curves gently onto the target it was let go at, until it connects or passes */
-        const g = e.slingAt, sp = Math.hypot(e.vx, e.vy), gx = g.x - e.x, gy = g.y - e.y, gd = Math.hypot(gx, gy) || 1;
-        if (e.thrownT <= 0 || g.dead || e.tetheredBy || sp < 8 || gx * e.vx + gy * e.vy <= 0) e.slingAt = null;
-        else { const k = Math.min(1, 5 * dt), nx = e.vx / sp + (gx / gd - e.vx / sp) * k, ny = e.vy / sp + (gy / gd - e.vy / sp) * k, nl = Math.hypot(nx, ny) || 1; e.vx = (nx / nl) * sp; e.vy = (ny / nl) * sp; e.body.setLinvel({ x: e.vx, y: e.vy }, true); }
+        const g = e.slingAt; let sp = Math.hypot(e.vx, e.vy); e.slingT = (e.slingT || 0) - dt;
+        const tt = Math.min(0.8, Math.hypot(g.x - e.x, g.y - e.y) / Math.max(sp, 12)), gx = g.x + (g.vx || 0) * tt - e.x, gy = g.y + (g.vy || 0) * tt - e.y, gd = Math.hypot(gx, gy) || 1; /* lead it: a strafing target is met, not chased */
+        if (!(e.slingT > 0) || e.thrownT <= 0 || g.dead || e.tetheredBy || sp < 6 || gx * e.vx + gy * e.vy <= 0) e.slingAt = null;
+        else { const k = Math.min(1, (8 + 50 / Math.max(gd, 2.5)) * dt), nx = e.vx / sp + (gx / gd - e.vx / sp) * k, ny = e.vy / sp + (gy / gd - e.vy / sp) * k, nl = Math.hypot(nx, ny) || 1; sp = Math.max(sp, (e.slingSp || 0) * 0.92); e.vx = (nx / nl) * sp; e.vy = (ny / nl) * sp; e.body.setLinvel({ x: e.vx, y: e.vy }, true); }
       }
       if (e.type === 'rock') { e.ta += e.tumble * dt; const bd = Math.hypot(e.x, e.y); if (bd > this.bound + 25) e.body.applyImpulse({ x: (-e.x / bd) * e.mass * 0.2, y: (-e.y / bd) * e.mass * 0.2 }, true); }
     }
@@ -702,6 +703,7 @@ export const W = {
 
   _impact(a, b) {
     const rel = Math.hypot(a.vx - b.vx, a.vy - b.vy);
+    if (a.slingAt === b) a.slingAt = null; if (b.slingAt === a) b.slingAt = null; // delivered: the assist lets go
     // kamikazes & mines detonate on touch
     for (const [m, o] of [[a, b], [b, a]]) {
       if (m.type === 'prop' && m.kind === 'mine' && (m.thrownT > 0 || m.tetheredBy) && o.type !== 'player' && rel > 5) { m.wasThrown = true; this.explodeMine(m, m.team); return; }
@@ -855,7 +857,7 @@ export const W = {
     cx = cx / n + lx / n; cy = cy / n + ly / n;
     if (this.focus) { cx += (this.focus.x - cx) * this.focus.w; cy += (this.focus.y - cy) * this.focus.w; }
     // a boss (or duel rival) is a camera subject too: lean toward it and widen so you fight a ship, not a chevron
-    let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.5; const ox = (b.x - cx) * w, oy = (b.y - cy) * w; cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
+    let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.5, my = 84 * S.settings.zoom * 0.3, mx = my * gfx.camera.aspect; /* never lean so far that the pilot leaves the frame */ const ox = clamp((b.x - cx) * w, -mx, mx), oy = clamp((b.y - cy) * w, -my, my); cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
     if (n > 1) cy -= (maxy - miny) * 0.06 + 1.5;
     const k = Math.min(1, dt * 6.5);
     c.x += (cx - c.x) * k; c.y += (cy - c.y) * k;

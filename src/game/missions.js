@@ -218,7 +218,7 @@ export const MISSIONS = {
       yield () => { mark(); return w2.every((e) => e.dead); };
       hud.dropTut(); hud.hint(''); combat(false);
       hud.objective('Tow the black box to the Bad Penny', penny);
-      yield () => { mark(); hud.hint(m.box.tetheredBy ? '' : G('{tether} re-attach the tether to the black box')); return dist(m.box, penny) < 33; };
+      let looseT = 0, onT = 0; yield () => { mark(); if (m.box.tetheredBy) { looseT = 0; onT += W.dt; if (onT > 0.5) hud.hint(''); } else { onT = 0; looseT += W.dt; if (looseT > 0.6) hud.hint(G('{tether} re-attach the tether to the black box')); } return dist(m.box, penny) < 33; };
       W.hooks.draw = null;
       for (const q of W.players) if (q) W.tetherRelease(q, true);
       fx.ring(m.box.x, m.box.y, 5, COL.amber, 0.6); fx.flare(m.box.x, m.box.y, 5, COL.amber, 0.3); audio.sfx('dock'); W.remove(m.box);
