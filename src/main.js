@@ -20,7 +20,7 @@ import { DICE_DEFS } from './ui/dice.js';
 import { installAgent, agentCtl } from './agent.js';
 import { net } from './net/net.js'; // [net]
 
-export const G = { state: 'boot', paused: false, acc: 0, hub: null, missionId: null, missionOpts: null, t: 0, parked: null };
+export const G = { _selfN: 0, _selfBlack: 0, state: 'boot', paused: false, acc: 0, hub: null, missionId: null, missionOpts: null, t: 0, parked: null };
 const bootMsg = (t, p) => { const m = document.getElementById('boot-msg'), b = document.getElementById('boot-bar'); if (m) m.textContent = t; if (b) b.style.width = p + '%'; };
 const fade = (on) => new Promise((r) => { document.getElementById('fade').classList.toggle('on', on); setTimeout(r, on ? 460 : 60); });
 
@@ -42,7 +42,7 @@ async function boot() {
   hud.init(); hud.show(false);
   installAgent(G, { startMission, toTitle });
   net.bind({ G, startMission, toHub, netEnter }); // [net]
-  if (/[?&]probe=1/.test(location.search)) window.__bpProbe = () => gfx.probe();
+  if (/[?&]probe=1/.test(location.search)) { window.__bpProbe = () => gfx.probe(); G._probe = true; }
   bootMsg('counting the wrecks…', 80);
   hubScene();
   // warm the pipeline: draw one frame with representative content so first combat doesn't hitch
@@ -53,6 +53,7 @@ async function boot() {
   setTimeout(() => document.getElementById('boot').remove(), 800);
   if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker && navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
   toTitle(true);
+  if (S.flags.glFallback) { S.flags.glFallback = false; save(); ui.toast('This device\'s WebGPU output check failed — running on the WebGL2 backend (Settings → Renderer).'); }
 }
 
 // ── scenes ───────────────────────────────────────────────────────────────────
@@ -252,6 +253,18 @@ function frame(now) {
   W.draw(G.state === 'net' || G.state === 'netdebrief' ? net.alpha /* [net] */ : agentCtl.enabled ? 1 : Math.min(1, G.acc / W.dt), G.paused ? 0 : rdt);
   fx.add.end(); fx.alpha.end();
   gfx.render(rdt);
+  // Self-check: on the WebGPU backend, sample the presented canvas a few times in the first seconds. The hub scene always has
+  // stars and nebula in it, so a canvas that reads back pure black means this device's WebGPU path is not drawing — switch to the
+  // WebGL2 backend (same renderer, same shaders) and reload once. Also feeds ?probe=1 diagnostics.
+  if (G._probe || G._selfN < 4) {
+    G._probeN = (G._probeN || 0) + 1;
+    if (G._probeN % 30 === 0) {
+      let avg = -1, mx = 0;
+      try { const k = G._pc || (G._pc = Object.assign(document.createElement('canvas'), { width: 64, height: 36 })); const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(gfx.renderer.domElement, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let sum = 0; for (let q = 0; q < d.length; q += 4) { const v = d[q] + d[q + 1] + d[q + 2]; sum += v; if (v > mx) mx = v; } avg = sum / (64 * 36 * 3); } catch (e) { avg = -1; }
+      window.__bpFrame = { backend: gfx.backend, avg: +avg.toFixed(2), max: Math.round(mx / 3), n: G._probeN };
+      if (G._selfN < 4 && !document.hidden) { G._selfN++; if (avg === 0) G._selfBlack++; if (G._selfN === 4 && G._selfBlack === 4 && gfx.backend === 'WebGPU' && S.settings.renderer !== 'webgl') { S.settings.renderer = 'webgl'; S.flags.glFallback = true; save(); console.warn('[BAD PENNY] WebGPU output check failed — reloading with the WebGL2 backend'); location.reload(); } }
+    }
+  }
   gfx.perf(rdt * 1000, now);
 }
 input.uiStart = () => pause();
