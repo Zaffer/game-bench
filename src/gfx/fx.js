@@ -2,6 +2,7 @@
 import { SpriteBatch, SHAPE } from './sprites.js';
 import { gfx } from './renderer.js';
 import { audio } from '../core/audio.js';
+import { Bursts } from './bursts.js';
 
 // HDR colour palette (values > 1 bloom)
 export const COL = {
@@ -32,7 +33,11 @@ export const fx = {
     this.alpha = new SpriteBatch(1400, { additive: false, renderOrder: 8 });
     this.add = new SpriteBatch(11000, { additive: true, renderOrder: 12 });
     scene.add(this.alpha.mesh, this.add.mesh);
+    // GPU bursts: dense spark showers for the big moments, free on the CPU
+    const per = { low: 0, medium: 200, high: 420, ultra: 760 }[gfx.qName] ?? 300;
+    if (per) { try { this.bursts = new Bursts(per); scene.add(this.bursts.mesh); } catch (e) { console.warn('bursts off', e); this.bursts = null; } }
   },
+  burst(x, y, power, col, radius) { if (this.bursts) this.bursts.fire(x, y, power, col, radius); },
   clear() { P.n = 0; },
 
   /** Low-level emit. o: {vx,vy,life,s0,s1,col:[r,g,b],a,drag,shape,rot,spin,stretch,layer(0 add,1 alpha),z,extra} */
@@ -50,6 +55,7 @@ export const fx = {
   },
 
   update(dt) {
+    if (this.bursts) this.bursts.update(dt);
     let n = P.n;
     for (let i = 0; i < n; i++) {
       P.life[i] -= dt;
@@ -133,6 +139,7 @@ export const fx = {
     for (let i = 0; i < ne; i++) { const a = Math.random() * 6.283, sp = (2 + Math.random() * 5) * Math.sqrt(s); this.p(x, y, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1 + Math.random() * 1.6, s0: 0.22, s1: 0.04, col: COL.ember, drag: 0.9 }); }
     this.puff(x, y, 3 + 2 * s, COL.smoke, 2 + s, 1.6 * s, 1.2 + 0.2 * s, 0.55);
     this.debris(x, y, 4 + 3 * s, 7 + 3 * s, opts.debris);
+    if (s >= 1.15) this.burst(x, y, Math.min(3, s * 0.7), col, 4 + s * 3.2);
     gfx.light(x, y, LIGHTCOL[opts.light || 'fire'], 60 * s, 0.3 + 0.06 * s, 3 + s);
     if (s >= 1.6) gfx.shock(x, y, Math.min(1.6, 0.3 * s), 0.11 * s, 0.5 + 0.05 * s);
     gfx.addShake(Math.min(0.9, 0.16 * s));
@@ -146,6 +153,7 @@ export const fx = {
     const n = Math.round(46 * this.scale * Math.min(2, power));
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + Math.random() * 0.1, sp = radius * (2.4 + Math.random() * 1.2); this.p(x, y, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.25, s0: 0.5, s1: 0.05, col, drag: 2.6, stretch: 0.05 }); }
     this.puff(x, y, 8, [0.3, 0.3, 0.34], radius * 1.2, 2.2, 0.8, 0.3);
+    this.burst(x, y, 1.2 + power, col, radius * 1.5);
     gfx.light(x, y, LIGHTCOL.orange, 160 * power, 0.4, 5);
     gfx.shock(x, y, 1.1 * Math.min(1.5, power), radius / 46, 0.5);
     gfx.addShake(0.45 * Math.min(1.5, power)); gfx.chroma(0.5);

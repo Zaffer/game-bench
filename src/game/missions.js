@@ -9,6 +9,7 @@ import { audio } from '../core/audio.js';
 import { S } from '../core/save.js';
 import { MISSION_BRIEFS, COMMS } from '../story/script.js';
 import { ENEMIES } from './enemies.js';
+import { makeVortex } from '../gfx/bursts.js';
 
 const TAU = Math.PI * 2;
 const P = () => W.players[0];
@@ -423,6 +424,7 @@ export const MISSIONS = {
     theme: 'lantern', seed: 21, bound: 118, par: 640, sub: 'The Lantern', music: 'calm', tough: 2.4, dmg: 1.6,
     setup(o) {
       this.lantern = W.spawnProp('lantern', 0, 30, {}); this.lantern.mesh.position.z = -14; this.lantern.noBlock = true;
+      try { const v = makeVortex(gfx.qName === 'low' ? 1200 : gfx.qName === 'medium' ? 3500 : 8000, 36); v.position.set(0, 30, -4); W.root.add(v); this.vortex = v; } catch (e) { this.vortex = null; }
       this.penny = W.spawnProp('penny', -30, -92, { rot: 0.6 });
       const spots = [[60, -30, 7], [-66, 10, 7], [44, 78, 6], [-50, 80, 7]];
       for (const [x, y, r] of spots) W.spawnProp('wreck', x, y, { seed: (x + 100) | 0, rot: rnd(TAU), r });
@@ -440,6 +442,7 @@ export const MISSIONS = {
         for (const pz of pulses) { A.add(L.x, L.y, 0.5, pz.r * 2, 3.2, 1.2, 4, 0.9, 0, 1, SHAPE.RING, Math.min(0.2, 1.6 / pz.r)); A.add(L.x, L.y, 0.5, pz.r * 2 + 1.2, 2, 0.8, 3.5, 0.35, 0, 1, SHAPE.RING, Math.min(0.3, 3 / pz.r)); }
       };
       W.hooks.step = (dt) => {
+        if (m.vortex) m.vortex.userData.tick(dt);
         if (Math.random() < 0.5) { const a = rnd(TAU), d = rnd(16, 40); fx.p(L.x + Math.cos(a) * d, L.y + Math.sin(a) * d, { vx: -Math.cos(a) * 9, vy: -Math.sin(a) * 9, life: 1.3, s0: 0.1, s1: 0.5, col: COL.violet, a: 0.7, drag: 0 }); }
         if (W.hold) return;
         for (let i = pulses.length - 1; i >= 0; i--) { const pz = pulses[i]; pz.r += 26 * dt; for (const q of W.players) { if (!q || q.down) continue; const d = Math.hypot(q.x - L.x, q.y - L.y); if (Math.abs(d - pz.r) < 1.3 && !pz.hit[q.index]) { pz.hit[q.index] = 1; if (q.iframes <= 0) { W.damage(q, 14, { ang: Math.atan2(L.y - q.y, L.x - q.x), what: 'lantern pulse' }); } else { fx.sparks(q.x, q.y, 8, COL.violet, 14); if (W.pop) W.pop(q.x, q.y + 2, 'THREADED', 'teal'); } } } if (pz.r > 150) pulses.splice(i, 1); }
