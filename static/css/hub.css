@@ -484,3 +484,5 @@
   .bark-l,.rv-more,.room-prop .zz,.room-prop .cone,.room-crew .portrait.arriving{animation:none!important}
   .bark-l{opacity:1}
 }
+/* the Sim Pod is tall and narrow: its pod stands mid-room so company (the cat, Pip) fits along the floor */
+.room--sim .room-prop{bottom:auto;top:36%;right:50%;transform:translateX(50%)}

@@ -309,14 +309,15 @@ function wanderStep() {
   const w = CREW.where, moves = [];
   const go = (who, to) => { const from = whereIs(who); if (to && to !== from) { w[who] = to; moves.push({ who, from, to }); } };
   const r = Math.random();
-  if (r < 0.34) {
+  if (whereIs('kettle') === 'mess' && r < 0.3) go('kettle', 'bridge'); // the joke does not outstay its welcome
+  else if (r < 0.34) {
     go('biscuit', pick(ROOMS.map((x) => x.id).filter((id) => id !== whereIs('biscuit'))));
     if (S.stage >= 1 && Math.random() < 0.6) go('pip', whereIs('biscuit'));
   } else if (r < 0.9) {
     const who = pick(Object.keys(ROAM));
     const away = whereIs(who) !== HOME[who];
     go(who, away && Math.random() < 0.65 ? HOME[who] : wpick(ROAM[who].filter((o) => o[0] !== whereIs(who))));
-  } else if (r < 0.95) go('kettle', whereIs('kettle') === 'mess' ? 'bridge' : 'mess');
+  } else if (r < 0.94) go('kettle', whereIs('kettle') === 'mess' ? 'bridge' : 'mess');
   else if (S.stage >= 1) go('pip', whereIs('pip') === 'sim' ? whereIs('biscuit') : 'sim');
   for (const m of moves) { delete CREW.barked[m.from]; delete CREW.barked[m.to]; }
   return moves;
@@ -371,14 +372,15 @@ function pickBanter(room) {
     const key = [here[i], here[j]].sort().join('+'), pool = BANTER[key]; if (!pool) continue;
     const ok = pool.map((x, n) => n).filter((n) => banterOK(pool[n], room)); if (!ok.length) continue;
     const heard = CREW.heard[key] || (CREW.heard[key] = new Set());
-    let fresh = ok.filter((n) => !heard.has(n));
-    if (!fresh.length) { for (const n of ok) heard.delete(n); fresh = ok; }
+    let fresh = ok.filter((n) => !heard.has(n)); const used = !fresh.length;
+    if (used) fresh = ok.length > 1 ? ok.filter((n) => n !== heard.last) : ok; // pool used up: start over, but not with the one just heard
     const guest = HOME[here[i]] !== room || HOME[here[j]] !== room;
-    opts.push({ key, pool, fresh, w: (guest ? 3 : 1) * (fresh.length === ok.length && heard.size ? 0.5 : 1) });
+    opts.push({ pool, ok, fresh, used, heard, w: (guest ? 3 : 1) * (used ? 0.4 : 1) }); // visitors make better gossip; so does anything new
   }
   if (!opts.length) return null;
   const o = wpick(opts.map((x) => [x, x.w])), n = pick(o.fresh);
-  CREW.heard[o.key].add(n);
+  if (o.used) for (const k of o.ok) o.heard.delete(k);
+  o.heard.add(n); o.heard.last = n;
   return o.pool[n];
 }
 

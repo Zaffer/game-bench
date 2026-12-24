@@ -208,7 +208,7 @@ const tref = (t) => (t ? (t.id ? t.id : { x: r1(t.x || 0), y: r1(t.y || 0), r: t
 
 function installRecorders() {
   if (rec.on) return; rec.on = true; rec.depth = 0; rec.ev = [];
-  const o = (rec.orig = { fx: {}, sfx: audio.sfx, music: audio.music, say: hud.say, bark: hud.bark, objective: hud.objective, hint: hud.hint, timer: hud.timer, boss: hud.boss, banner: hud.banner, theme: bg.setTheme });
+  const o = (rec.orig = { fx: {}, sfx: audio.sfx, music: audio.music, say: hud.say, bark: hud.bark, objective: hud.objective, hint: hud.hint, timer: hud.timer, boss: hud.boss, banner: hud.banner, cine: hud.cine, pop: hud.pop, theme: bg.setTheme });
   FXN.forEach((n, i) => { const f = fx[n]; o.fx[n] = f; fx[n] = function (...a) { if (rec.depth === 0) { while (a.length && a[a.length - 1] === undefined) a.pop(); pushEv(['f', i, ...a.map(q)]); } rec.depth++; try { return f.apply(this, a); } finally { rec.depth--; } }; });
   audio.sfx = function (name, opts) { if (rec.depth === 0 && !/^ui_|^comms_/.test(name)) pushEv(opts ? ['s', name, opts] : ['s', name]); return o.sfx.call(this, name, opts); };
   audio.music = function (st) { rec.music = st; pushEv(['m', st]); return o.music.call(this, st); };
@@ -220,12 +220,15 @@ function installRecorders() {
   hud.timer = function (text) { if (text !== rec.timer) { rec.timer = text; pushEv(['ht', text || '']); } return o.timer.call(this, text); };
   hud.boss = function (ent) { const id = ent ? ent.id : 0; if (id !== rec.boss) { rec.boss = id; pushEv(['hB', id, ent && ent.def ? ent.def.name || ent.kind : '']); } return o.boss.call(this, ent); };
   hud.banner = function (title, sub, ms) { rec.banner = { a: [title, sub || '', ms || 3200], t: performance.now() }; pushEv(['hn', title, sub || '', ms || 3200]); return o.banner.call(this, title, sub, ms); };
+  // story beats and arcade callouts reach the guests too
+  hud.cine = function (on) { pushEv(['hc', on ? 1 : 0]); return o.cine.call(this, on); };
+  hud.pop = function (x, y, text, cls) { pushEv(['hp', r1(x), r1(y), text, cls || '']); return o.pop.call(this, x, y, text, cls); };
 }
 function uninstallRecorders() {
   if (!rec.on) return; rec.on = false; const o = rec.orig;
   for (const n of FXN) fx[n] = o.fx[n];
   audio.sfx = o.sfx; audio.music = o.music; bg.setTheme = o.theme;
-  hud.say = o.say; hud.bark = o.bark; hud.objective = o.objective; hud.hint = o.hint; hud.timer = o.timer; hud.boss = o.boss; hud.banner = o.banner;
+  hud.say = o.say; hud.bark = o.bark; hud.objective = o.objective; hud.hint = o.hint; hud.timer = o.timer; hud.boss = o.boss; hud.banner = o.banner; hud.cine = o.cine; hud.pop = o.pop;
   rec.ev = [];
 }
 
@@ -360,6 +363,8 @@ function snapshot() {
   for (let i = 0, j = 0; i < n; i++) { bl[j++] = r1(B.x[i]); bl[j++] = r1(B.y[i]); bl[j++] = r1(B.vx[i]); bl[j++] = r1(B.vy[i]); bl[j++] = B.team[i] + B.col[i] * 4 + Math.min(40, Math.round(B.size[i] * 10)) * 64; }
   const K = (s.K = []); for (let i = 0, m = Math.min(W.PK.length, 160); i < m; i++) { const k = W.PK[i]; K.push(r1(k.x), r1(k.y), r1(k.vx), r1(k.vy), k.kind + (k.life < 3 ? 2 : 0)); }
   if (W.beams.length) s.Bm = W.beams.map((b) => [r1(b.x1), r1(b.y1), r1(b.x2), r1(b.y2), b.w, b.col, r2(b.life), b.max]);
+  // mission-specific visuals (arc fence, Lantern + its pulse waves, salvage beacon) are drawn by a script hook on the host: ship the sprites
+  if (W.hooks.draw) { const D = []; const cap = { add: (...a) => { if (D.length < 90) D.push(a.map((v) => (typeof v === 'number' ? r2(v) : v))); }, line: (...a) => { if (D.length < 90) D.push(['L', ...a.map((v) => r2(v))]); } }; try { W.hooks.draw(cap, W.time); } catch (e) { /* cosmetic */ } if (D.length) s.Hd = D; }
   if (rec.ev.length) { s.ev = rec.ev; rec.ev = []; }
   return s;
 }
@@ -536,6 +541,7 @@ function applySnap(s) {
   B.n = n;
   const K = s.K || [], PK = (W.PK = []); for (let j = 0; j < K.length; j += 5) PK.push({ x: K[j], y: K[j + 1], vx: K[j + 2], vy: K[j + 3], kind: K[j + 4] & 1, life: K[j + 4] & 2 ? 2 : 10, val: 0 });
   W.beams = s.Bm ? s.Bm.map((b) => ({ x1: b[0], y1: b[1], x2: b[2], y2: b[3], w: b[4], col: b[5], life: b[6], max: b[7] })) : [];
+  Gs.hd = s.Hd || null; W.hooks.draw = Gs.hd ? (A) => { const D = Gs.hd; if (D) for (const d of D) { if (d[0] === 'L') A.line(d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10]); else A.add(...d); } } : null;
   net.alpha = 0;
   if (Gs.pendingHud) { const h = Gs.pendingHud; Gs.pendingHud = null; playEv(['ho', h.obj || '', h.target]); if (h.boss) playEv(['hB', h.boss, h.bossName]); }
   if (s.ev) for (const ev of s.ev) { try { playEv(ev); } catch (e) { console.warn('[net] event', ev && ev[0], e); } }
@@ -553,6 +559,8 @@ function playEv(ev) {
     case 'ht': hud.timer(ev[1]); break;
     case 'hB': { const e = ref(ev[1]); if (e && e.def) { if (ev[2] && ev[2] !== e.def.name) e.def = { ...e.def, name: ev[2] }; hud.boss(e); } else hud.boss(null); break; }
     case 'hn': hud.banner(ev[1], ev[2], ev[3]); break;
+    case 'hc': hud.cine(!!ev[1]); break;
+    case 'hp': hud.pop(ev[1], ev[2], ev[3], ev[4]); break;
   }
 }
 
