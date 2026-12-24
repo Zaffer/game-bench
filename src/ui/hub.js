@@ -65,7 +65,7 @@ const PROPS = {
 
 // The Admiral: awake at home in the Mess, a sleeping loaf anywhere else (drawn into that room's prop).
 const CAT_SIT = `<g class="cat"><path class="tail" d="M98 70q14 0 12-14"/><path class="fill" d="M78 72q-2-22 10-22t12 22z"/><path class="fill" d="M79 52l-1-9 6 4q4-2 8 0l6-4-1 9q-1 7-9 7t-9-7z"/><circle class="eye" cx="85" cy="51" r="1.3"/><circle class="eye" cx="93" cy="51" r="1.3"/></g>`;
-const catLoaf = (x, y, k) => `<g class="cat nap" transform="translate(${x} ${y}) scale(${k})"><path class="tail" d="M11 -2q9 1 8 -9"/><path class="cfill" d="M-13 0q-2-11 9-11h7q11 0 10 11z"/><path class="cfill" d="M-17-6l-1-7 5 3q3-1 6 0l5-3-1 7q0 6-7 6t-7-6z"/><path class="lid" d="M-14-6q1 2 3 0M-9-6q1 2 3 0"/><text class="zz" x="-5" y="-16">z</text><text class="zz z2" x="1" y="-22">z</text></g>`;
+const catLoaf = (x, y, k) => `<g class="cat nap" transform="translate(${x} ${y}) scale(${k})"><path class="tail" d="M11 -2q9 1 8 -9"/><path class="cfill" d="M-13 0q-2-11 9-11h7q11 0 10 11z"/><path class="cfill" d="M-17-6l-1-7 5 3q3-1 6 0l5-3-1 7q0 6-7 6t-7-6z"/><path class="lid" d="M-14-6q1 2 3 0M-9-6q1 2 3 0"/><path class="zz" d="M-7-19h4l-4 4h4"/><path class="zz z2" d="M0-25h3l-3 3h3"/></g>`;
 const CAT_AT = { mess: CAT_SIT, bridge: catLoaf(38, 52, 0.9), hangar: catLoaf(24, 76, 1), archive: catLoaf(82, 22, 0.9), sim: catLoaf(52, 19, 0.8) };
 
 // ── who is where ─────────────────────────────────────────────────────────────

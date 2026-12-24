@@ -426,15 +426,15 @@
 .room-prop .cfill{fill:currentColor;opacity:.9}
 .room-prop .lid{fill:none;stroke:#0b0d12;stroke-width:1;stroke-linecap:round}
 .room-prop .cat.nap .tail{stroke-width:3.4;animation-duration:5.6s}
-.room-prop .zz{font:700 7px var(--mono);fill:currentColor;opacity:0;animation:zz 3.8s ease-out infinite}
-.room-prop .zz.z2{font-size:5.5px;animation-delay:-1.9s}
+.room-prop .zz{fill:none;stroke:currentColor;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;opacity:0;animation:zz 3.8s ease-out infinite}
+.room-prop .zz.z2{animation-delay:-1.9s}
 @keyframes zz{0%{opacity:0;transform:translate(0,3px)}25%{opacity:.95}100%{opacity:0;transform:translate(3px,-7px)}}
 
 .rv{position:relative}
 .rv-side{grid-column:1;grid-row:1}.rv-body{grid-column:2;grid-row:1}
 .rv-mate.guest .portrait{border-color:rgba(232,176,74,.75)}
 .rv-mate.guest .rv-mate-t span{color:var(--amber);letter-spacing:.14em;text-transform:uppercase;font-size:.62rem}
-.rv-away{font-size:.74rem;color:var(--dim);letter-spacing:.05em;line-height:1.2}
+.rv-away{width:100%;font-size:.74rem;color:var(--dim);letter-spacing:.05em;line-height:1.2}
 .rv-away b{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
 .rv-talk h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem}
 .talk-away{font-size:.62rem;font-weight:500;letter-spacing:.08em;text-transform:none;color:var(--dim)}
@@ -448,8 +448,8 @@
   display:flex;flex-direction:column;gap:.16rem;padding:.4rem .85rem .5rem .75rem;background:rgba(8,11,17,.93);border:1px solid var(--line);border-left:2px solid var(--line2);
   box-shadow:0 .5rem 1.6rem rgba(0,0,0,.5);animation:bark-box 8s ease both}
 .bark-k{font-size:.52rem;letter-spacing:.3em;color:var(--mute)}
-.bark-l{display:grid;grid-template-columns:4.6rem minmax(0,1fr);column-gap:.6rem;align-items:baseline;font-size:.92rem;line-height:1.3;color:#d9d4c7;opacity:0;animation:bark-line .45s ease .25s forwards}
-.bark-l+.bark-l{animation-delay:1.7s}
+.bark-l{display:grid;grid-template-columns:4.6rem minmax(0,1fr);column-gap:.6rem;align-items:baseline;font-size:.92rem;line-height:1.3;color:#d9d4c7;opacity:0;animation:bark-line .4s ease .08s forwards}
+.bark-l+.bark-l{animation-delay:1.35s}
 .bark-who{font-size:.6rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-align:right;white-space:nowrap}
 .bark-l.sd .bark-t{font-style:italic;color:var(--dim)}
 @keyframes bark-box{0%{opacity:0;transform:translateY(-.4rem)}4%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0}}
@@ -473,7 +473,7 @@
 @media (max-aspect-ratio:1/1){
   .rv-side,.rv-body{grid-column:1;grid-row:auto}
   .rv-more{display:none}
-  .hub-bark{max-width:92%;justify-self:center;margin-right:0}
+  .hub-bark{max-width:92%;justify-self:center;align-self:end;margin:0 0 .5rem}   /* tall screens: the room title owns the top, so the caption sits low */
 }
 @media (pointer:coarse){
   .hub-back,.hub-sys,.btn.talk,.hub .rv-body .btn,.btn.dlg-choice,.hub-modal .btn{min-height:max(2.8rem,44px)}

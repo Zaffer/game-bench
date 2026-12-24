@@ -134,6 +134,7 @@ export function showDebrief(r) {
       ),
       unlocks.length ? el('div.unlocks', { html: `<b>NEW BLUEPRINTS</b> — ${unlocks.join(' · ')}` }) : null,
       r.note ? el('p.dim', { text: r.note }) : null,
+      r.rating && r.rating !== 'S' && r.kind !== 'duel' ? el('p.mute', { style: { fontSize: '.78rem' }, text: r.rating === 'A' ? 'S-rank: no rescues, 3 sling kills, 3 vent kills, hull above 60%.' : 'A-rank: no rescues, plus style — 2 sling/slam kills or 5 vent kills.' }) : null,
       el('button.btn.primary', { text: 'Return to the Bad Penny', onclick: () => { close(); res(); } }),
     ));
     const close = mount(root, {});
