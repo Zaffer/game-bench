@@ -471,7 +471,8 @@ function method(need) {
 export function scoreboard(from) {
   const { need } = from;
   ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
-  if (!games.some((g) => g.released && (g.test || scored(g)))) return [];
+  // A genre with no votes and no play tests yet still has its table, and the chart of the votes says that there are none.
+  if (!games.some((g) => g.released)) return [];
   const several = byModel(games).some((set) => set.length > 1);
   const more = several ? ' A model can have more than one game, each from its own attempt at the prompt.' : '';
   if (plain) {
