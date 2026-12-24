@@ -493,6 +493,8 @@ export const W = {
     if (p.engT <= 0 && (sp > 1.5 || (mx * mx + my * my) > 0.05)) { p.engT = 0.011; const eng = p.mesh.userData.engines; const c = Math.cos(p.aim), s = Math.sin(p.aim); for (const g of eng) fx.engine(p.x + (g.x * c - g.y * s) * VIS, p.y + (g.x * s + g.y * c) * VIS, Math.atan2(vy, vx), sp, p.color, 0.8 + sp * 0.02); }
     // kick
     p.kickT -= dt; if (p.kicks < st.kicks && p.kickT <= 0) { p.kicks++; p.kickT = st.kickCd; if (p.kicks === st.kicks) p.kickT = 0; }
+    // input buffer: a kick pressed a hair before the charge is back still fires the instant it can
+    if (p.kickBuf > 0) { p.kickBuf -= dt; if (!kick && p.kicks > 0) { kick = true; p.kickBuf = 0; } }
     if (kick && !this.frozen) {
       if (p.tether.state === 1 && this.tetherYank(p)) { /* yank instead */ }
       else if (p.kicks > 0) {
@@ -504,7 +506,7 @@ export const W = {
         // shake off welders
         for (const e of this.enemies) if (e.latch === p && !e.dead && e.body) { e.latch = null; e.stun = 1.2; e.body.applyImpulse({ x: -p.kdx * 14 * e.mass, y: -p.kdy * 14 * e.mass }, true); }
         if (this.hooks.kicked) this.hooks.kicked(p);
-      } else audio.sfx('ui_deny', { vol: 0.4 });
+      } else if (p.kickT < 0.22) p.kickBuf = 0.22; else audio.sfx('ui_deny', { vol: 0.4 });
     }
     // heat
     p.noFireT += dt;
