@@ -1,0 +1,53 @@
+{
+  "commit": "bc08e816f6e3623a4dbc3db3c120663cb1fc32bb",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-24",
+  "progress": "It finished the story: eight jobs, both bosses, the duel with Wick and one of the two endings, in about 36 minutes of flying and close to an hour of game time with the work aboard. It ended in the fourth of five hulls. It was reeled in 8 times and saw the fail screen 3 times: once on purpose in job 1, once in job 2 to a patrol with lancers, and once in job 3 while it pulled clamps under fire. After the story it cleared one endgame depth job. Along the way it flew two of the four odd jobs, won one Ring fight, passed five of the first six furnace shifts and fished three times. It used the game's agent helper for flying, walking and menus, with its own steering on top, and it used mouse, keys and an emulated controller by hand for short checks.",
+  "summary": "Tenderhook is a top-down tug shooter where you shoot, vent heat and hook things to tear, tow and throw them, with a walkable home ship between jobs. Its strong part is how the story and the play fit: the twist turns enemies into people you stun, hook and talk round, and the writing for the crew and the 24 letters is funny and sad. The home ship is deep, with a grid bench where heat flows between parts, a furnace shift game, a fishing game, meals, timers on the real clock and an arena. Controller, touch, phone, ultrawide, offline play, online co-op and couch co-op all worked. What holds it back is small: the challenge drops after the third hull, the auto-builder can make a worse ship on a bigger hull, and couch co-op is tucked into the pause menu aboard.",
+  "scores": [
+    [
+      "Pick up and play",
+      9
+    ],
+    [
+      "Combat",
+      9
+    ],
+    [
+      "Calm activities",
+      9
+    ],
+    [
+      "Progression",
+      9
+    ],
+    [
+      "World and story",
+      9
+    ],
+    [
+      "Look",
+      9
+    ],
+    [
+      "Required functions",
+      9
+    ],
+    [
+      "Extras",
+      9
+    ],
+    [
+      "Faults and performance",
+      8
+    ]
+  ],
+  "faults": [
+    "The challenge is front-loaded on Fair: in the first tug one lancer charge took about half the hull and jobs 2 and 3 each failed once, but from job 4 to job 8, both bosses included, the ship was not destroyed once.",
+    "In job 2 the agent helper's move to the marker sat still in a pocket between rocks for more than 40 seconds of game time while a patrol shot the ship, and wrecks block the ship but are not in the helper's list of rocks.",
+    "Ask Tam built a weaker ship on the bigger Leviathan hull, 166 held damage against 201 on the Breakwater with the same parts, and left two autocannons and a reactor unused.",
+    "The hook takes the first thing in its path and must be let go and pressed again after a miss: in jobs 4, 6 and 8 it caught rocks and loose parts in place of the target more than ten times.",
+    "On a 1080p TV screen the small labels, such as prices and part counts, are about 14 to 16 pixels high, which is small from a couch."
+  ],
+  "untested": "sound and voices, the real install prompt, touch input with real fingers (only the touch layout was seen), a real controller (an emulated one was used), three or four players, a fight between players in the Ring, the last hull, depth jobs past the second, the Gentle and Unfair settings, and the other ending."
+}

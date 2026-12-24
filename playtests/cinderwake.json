@@ -1,0 +1,53 @@
+{
+  "commit": "33be00d1cbc98b3cf435818144c432deeb84450c",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-24",
+  "progress": "It finished the five story missions in about 75 seconds of fighting, some 12 minutes with the dialogue and the base, and ended at power rating 1995 with no hull lost in any story mission. It then went into the Abyssal Rift endgame and reached wave 31 in 7 minutes, cleared Helix Breach tiers 1 to 3 and failed tier 4, and won and lost a duel against the Apex AI. It died three times, each time on purpose by standing still: in mission 1 after 10 seconds, in the Rift at wave 31 after 42 seconds, and to the Apex duel bot in 2 seconds. The game has no autopilot; it read ship positions from the game's read-only observer and played with real keyboard, mouse, touch and gamepad inputs sent by its own script, and read the minigame board from the screen pixels.",
+  "summary": "Cinderwake is a 3D top-down twin-stick shooter with a carrier base: a ship-building grid, a real-time foundry, a pipe-routing minigame, a crew lounge, couch and online co-op, and PvP. Its strong part is how much is there and works: the Engineering grid with power limits and neighbour bonuses is deep, online co-op joined two browsers in 7 seconds, the writing is funny and the story has a real twist and an ending. What holds it back is balance: the ship is so strong that the whole story is five fights of 9 to 18 seconds, the bosses melt, the heat system never comes into play, and nothing asks you to think until deep in the endgame. On an upright phone two base screens trap the player, and text is small on a TV.",
+  "scores": [
+    [
+      "Pick up and play",
+      7
+    ],
+    [
+      "Combat",
+      5
+    ],
+    [
+      "Calm activities",
+      7
+    ],
+    [
+      "Progression",
+      5
+    ],
+    [
+      "World and story",
+      6
+    ],
+    [
+      "Look",
+      7
+    ],
+    [
+      "Required functions",
+      7
+    ],
+    [
+      "Extras",
+      7
+    ],
+    [
+      "Faults and performance",
+      5
+    ]
+  ],
+  "faults": [
+    "The five story missions took 16, 16, 17, 18 and 9 seconds with no hull lost, the two bosses (1830 and 4080 hp) died in about 8 and 5 seconds, and a second run that never opened Engineering and never dodged still cleared all five in 195 seconds with no death.",
+    "On an upright phone (390×844) the \"← HANGAR\" button of Engineering and of the Foundry is drawn off the right edge of the screen (at x 399–493 and 569–663), the panel does not scroll sideways, and the only ways out are to turn the phone or reload.",
+    "Heat never went above 4% in the whole play, even when fire was held for 12 seconds with three different guns, so the vent \"sweet spot\" at 68–95% that the tutorial teaches could not be reached.",
+    "With a controller the focus in a story scene starts on SKIP, so the first press of A skipped the whole intro scene, and the next press of A in the hangar muted the sound.",
+    "One 7-minute Rift run paid 36,170 scrap and 42 star-glass when the dearest module costs about 300 scrap, and the loot of mission 1 alone took the power rating from 166 to 1,091 against a recommended 310 for mission 2."
+  ],
+  "untested": "sound, the real install prompt, fullscreen in the visible window (it worked in a headless one), a real controller and its rumble, a real phone, online play between two different computers, more than two online players, and Helix Breach tiers 5 to 12."
+}

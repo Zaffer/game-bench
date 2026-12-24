@@ -1,0 +1,53 @@
+{
+  "commit": "63a35d073d3fd65f132e80edaf4660902c16cbd7",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-24",
+  "progress": "It finished the story, all nine sorties and the ledger choice, in about 9 minutes of flying (26 to 83 seconds a sortie) and did not die once. The game has no levels: the ship ended with guns and drones at 4/4, plating 3/4, afterburner and flux coils 2/4. It then flew endless patrol for 7 minutes to wave 23 with full hull (357 kills, 285,500 points), and tried Ace challenge, couch co-op, local and online duels, and online co-op with a second browser. It died only on purpose by standing still (in 11 to 12 seconds), and once on Veteran with Ace challenge on, at wave 5 of the last sortie. The game has no autopilot, so a script sent real key presses: it held Space for auto-aim, flew a fixed loop, tapped dash and pulse on timers, and found its place from the screen picture. Menus and the puzzle were clicked as a person would.",
+  "summary": "Wakefall is a one-screen arena shooter with nine short sorties, a menu hangar and a pipe puzzle, about a crew that goes back for people left on a dead planet. Its strong part is the finish: painted art, clean menus on every screen shape, tight controls, good short writing with a twist and a choice at the end, and couch co-op, duels and online rooms that all worked. What holds it back is size and challenge. The whole story is about 9 minutes of flying where the memo asks for about an hour, and on Standard it needs no thought, since holding auto-fire and circling wins every fight. The base is a list of menus with one line of talk per crew member, and the endgame repeats the same waves with nothing new to earn.",
+  "scores": [
+    [
+      "Pick up and play",
+      8
+    ],
+    [
+      "Combat",
+      5
+    ],
+    [
+      "Calm activities",
+      4
+    ],
+    [
+      "Progression",
+      5
+    ],
+    [
+      "World and story",
+      5
+    ],
+    [
+      "Look",
+      7
+    ],
+    [
+      "Required functions",
+      8
+    ],
+    [
+      "Extras",
+      6
+    ],
+    [
+      "Faults and performance",
+      8
+    ]
+  ],
+  "faults": [
+    "The story is far shorter than the hour the memo asks for: the nine sorties took 26 to 83 seconds each, about 9 minutes of flying in all.",
+    "Standard difficulty needs no thought: a script that held auto-fire and flew the same loop won all nine sorties with no deaths, lost hull in only two of them, and the two flagships it timed died in about 10 and 12 seconds.",
+    "The base is a list of menus over one painting: each of the three crew has one line that changes four times in the story, all three guns are free from the start, and the only thing to play is one pipe-rotation puzzle.",
+    "The endgame adds nothing new: endless patrol at wave 23 after 7 minutes had still not touched the hull, and salvage piled up to 5,781 with only 1,375 of upgrades left to buy.",
+    "On a 3840x2160 screen the menu text stays at 24 to 30 px, about 1.3% of the screen height, and the hangar menu fills only the left 15% of the screen, which is small for a TV across a room."
+  ],
+  "untested": "sound and music, a real controller in the hand (a simulated one was used), the real install prompt, fullscreen in the visible window (that browser refused it; it worked in a headless one), the second ending, the Story difficulty, the Direct invite link, and online play with three or four pilots or between two networks."
+}
