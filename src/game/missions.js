@@ -340,6 +340,9 @@ export const MISSIONS = {
       yield 12; let w2 = wave([['lien', 6], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } });
       yield 12; w2 = w2.concat(wave([['lien', 6], ['welder', 3], ['bailiff', 2]], { x: 0, y: 0, rmin: 70, rmax: 88, opts: { targetProp: penny } }), wave([['auditor', 2], ['notary', 1], ['mite', 8]], { rmin: 42, rmax: 52 }));
       yield () => w.every((e) => e.dead) && w2.every((e) => e.dead);
+      // the fence dumps what is left of its charge: a quiet field, then three suns
+      yield 0.8; for (const py of m.pylons) { fx.nova(py.x, py.y, 13, COL.cyan, 1.4); fx.burst(py.x, py.y, 2.4, COL.cyan, 18); yield 0.28; }
+      gfx.flash(0x80e0ff, 0.5);
       combat(false); hud.objective(''); W.hooks.step = null; hud.timer('');
       yield* sayWait('m3_outro');
     },
@@ -528,10 +531,17 @@ export const MISSIONS = {
       hud.hint(''); hud.objective(''); music('none'); pulses.length = 0; W.zoomBias = 0;
       for (const e of [...W.enemies]) W.killEnemy(e, {});
       yield 3.2;
-      yield* beat('m6_echo_dead', { x: boss.x, y: boss.y, h: 34 }, { pre: 0.8, post: 1.2 });
+      { const pl = P(); yield* beat('m6_echo_dead', { x: (pl.x * 2 + boss.x) / 3, y: (pl.y * 2 + boss.y) / 3, h: 30 }, { pre: 0.8, post: 1.2 }); } // your ship, alone in the wreckage of yourself
       music('victory');
-      yield* beat('m6_ending', { x: L.x, y: L.y - 10, h: 110 }, { pre: 1.6, post: 1.6, keep: true });
-      hud.banner('TRUST THE PILOT', 'day twenty', 4200); yield 4.4; endBeat();
+      yield* beat('m6_ending', { x: L.x, y: L.y - 10, h: 110 }, { pre: 1.6, post: 0.6, keep: true });
+      // the new recorder goes into the Lantern: a small amber light falling into a very large violet one
+      { const pl = P(), box = W.spawnProp('blackbox', pl.x, pl.y + 2, {}); box.noBlock = true; let t = 0; const sx = box.x, sy = box.y;
+        W.camLock = { x: L.x, y: L.y - 4, h: 78 };
+        yield () => { t += W.dt / 3.4; const k = Math.min(1, t), e = k * k * (3 - 2 * k), sw = Math.sin(k * Math.PI) * 14; box.body.setTranslation({ x: sx + (L.x - sx) * e + sw, y: sy + (L.y - sy) * e }, true); box.body.setLinvel({ x: 0, y: 0 }, true); if (Math.random() < 0.6) fx.p(box.x, box.y, { life: 0.7, s0: 0.5, s1: 0.05, col: COL.amber, a: 0.8, drag: 0 }); return k >= 1; };
+        W.remove(box); fx.nova(L.x, L.y, 26, COL.violet, 2); fx.burst(L.x, L.y, 3, COL.amber, 30); fx.burst(L.x, L.y, 3, COL.white, 22); gfx.flash(0xffffff, 1); gfx.addShake(1); audio.sfx('warp'); audio.sfx('boss_phase', { vol: 0.8, pitch: 0.7 });
+        if (m.vortex) m.vortex.userData.intensity.value = 1.8;
+        yield 1.4; }
+      hud.banner('TRUST THE PILOT', 'day twenty', 4600); yield 4.8; endBeat();
     },
   },
 
