@@ -159,7 +159,7 @@ export const MISSIONS = {
       yield () => nearestPlayerDist(m.wreck) < 34;
       combat(true); say('m1_mites'); hud.objective('Clear the Gleaners off the wreck');
       hud.hint('Your ship wears its gauges: LEFT arc = hull · RIGHT arc = heat'); let gh = 7;
-      let heatSaid = false; W.hooks.heatHigh = () => { if (!heatSaid) { heatSaid = true; tut('m1_heat'); hud.hint(G('Running hot — {vent} VENT: dump heat as a shockwave')); gh = 9; } };
+      let heatSaid = false; W.hooks.heatHigh = () => { if (!heatSaid) { heatSaid = true; tut('m1_heat'); hud.hint(G('Hot guns hit harder — but overheat locks them. {vent} VENT dumps the heat as a shockwave')); gh = 10; } };
       W.hooks.vented = () => { if (heatSaid) { hud.dropTut(); gh = Math.min(gh, 0.5); } };
       W.hooks.step = (dt) => { if (gh > 0) { gh -= dt; if (gh <= 0) hud.hint(''); } };
       let w1 = wave([['mite', 4]], { x: m.wreck.x, y: m.wreck.y, rmin: 8, rmax: 14 });
@@ -551,7 +551,8 @@ export const MISSIONS = {
         W.B.n = 0; for (const mm of [...W.missiles]) W.remove(mm);
         W.revivePlayer(a, 1, -34, 0); if (b) W.revivePlayer(b, 1, 34, 0);
         let foe = null;
-        if (m.vsAI) { for (const e of [...W.enemies]) W.remove(e); foe = W.spawnEnemy('echo', 34, 0, { hpMul: 0.3 + 0.06 * (S.duel.wins || 0) }); foe.def = { ...foe.def, name: 'SIM: ECHO PATTERN' }; hud.boss(foe); }
+        if (m.vsAI) { for (const e of [...W.enemies]) W.remove(e); foe = W.spawnEnemy('echo', 34, 0, { hpMul: 0.3 + 0.06 * (S.duel.wins || 0) }); foe.def = { ...foe.def, name: 'SIM: ECHO PATTERN' }; // the pod builds the pattern to match whatever you flew in with
+          const pst = a.st, wins = S.duel.wins || 0; foe.hp = foe.maxHp = Math.max(520, pst.dps * (17 + 2 * Math.min(8, wins))); foe.shieldMax = Math.max(80, pst.shield * 1.2); foe.shield = foe.shieldMax; W.dmgScale = Math.max(0.8, (pst.hull + pst.shield) / 150) * (1 + 0.05 * Math.min(8, wins)); hud.boss(foe); }
         hud.banner(`ROUND ${m.score[0] + m.score[1] + 1}`, `${m.score[0]} — ${m.score[1]}`, 1800);
         hud.objective(m.vsAI ? 'First to 3 rounds — beat the Echo pattern' : 'First to 3 rounds');
         W.frozen = true; if (foe) foe.stun = 2; yield 1.8; W.frozen = false;

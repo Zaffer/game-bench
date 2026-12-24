@@ -472,6 +472,9 @@ export const W = {
     p.heat = Math.max(0, p.heat - cool * dt);
     if (p.lock > 0) { p.lock -= dt; if (Math.random() < 0.5) fx.puff(p.x, p.y, 1, [0.35, 0.3, 0.3], 3, 1.2, 0.6, 0.35); if (p.lock <= 0) audio.sfx('shield_up', { vol: 0.5 }); }
     const hf = p.heat / st.heatCap;
+    // hot guns hit harder: riding the redline is a choice, venting is the release
+    p.hot = 1 + 0.45 * clamp((hf - 0.45) / 0.5, 0, 1);
+    if (hf > 0.72 && p.lock <= 0 && this.pop && this.time - (p._hotPop || -9) > 7 && p.noFireT < 0.3) { p._hotPop = this.time; this.pop(p.x, p.y + 2.4, 'RUNNING HOT  +' + Math.round((p.hot - 1) * 100) + '% DMG'); }
     if (hf > 0.7) { p._shim = (p._shim || 0) - dt; if (p._shim <= 0) { p._shim = 0.22; gfx.shock(p.x, p.y, 0.22 * hf, 0.035, 0.3); fx.p(p.x + (Math.random() - 0.5) * 2, p.y + (Math.random() - 0.5) * 2, { vx: 0, vy: 0, life: 0.5, s0: 0.25, s1: 1.2, col: COL.fire, a: 0.25, drag: 0 }); } }
     if (hf > 0.8 && !p._hw) { p._hw = true; audio.sfx('heat_warn', { vol: 0.6 }); if (this.hooks.heatHigh) this.hooks.heatHigh(p); } else if (hf < 0.6) p._hw = false;
     if (p.heat >= st.heatCap && p.lock <= 0) { this.vent(p, true); }
@@ -539,7 +542,8 @@ export const W = {
         const fan = w.fan ? (i - (w.count - 1) / 2) * w.fan : 0;
         const a = base + fan + (Math.random() - 0.5) * 2 * w.spread;
         const crit = st.crit > 0 && Math.random() < st.crit;
-        this.shoot(m.x, m.y, a, w.speed * (w.count > 3 ? rnd(0.85, 1.1) : 1), w.dmg * (crit ? st.critMul : 1), p.team, { life: w.life, color: crit ? 'white' : colName, owner: p.id, size: w.size * (crit ? 1.35 : 1), knock: w.knock, crit, ivx: p.vx * 0.25, ivy: p.vy * 0.25 });
+        const hot = isAlt ? 1 : p.hot || 1;
+        this.shoot(m.x, m.y, a, w.speed * (w.count > 3 ? rnd(0.85, 1.1) : 1), w.dmg * hot * (crit ? st.critMul : 1), p.team, { life: w.life, color: crit || hot > 1.34 ? 'white' : colName, owner: p.id, size: w.size * (crit ? 1.35 : 1) * (1 + (hot - 1) * 0.7), knock: w.knock, crit, ivx: p.vx * 0.25, ivy: p.vy * 0.25 });
       }
       fx.muzzle(m.x, m.y, p.aim, col, w.count > 3 ? 1.6 : 1);
       gfx.light(m.x, m.y, LIGHTCOL[colName] || 0xffffff, 14, 0.07, 2);
@@ -557,7 +561,7 @@ export const W = {
           const a = this._aimAssist(p, p.aim, w.range), dx = Math.cos(a), dy = Math.sin(a);
           let hits = 0;
           const stamp = ++this._stamp;
-          for (let t = 0; t < w.range; t += 5) { const cell = this.cellAt(m.x + dx * t, m.y + dy * t); if (!cell) continue; for (const e of cell) { if (e._q === stamp || e.dead || e === p || e.team === p.team) continue; e._q = stamp; const ox = e.x - m.x, oy = e.y - m.y, pr = ox * dx + oy * dy; if (pr < 0 || pr > w.range) continue; if (Math.abs(ox * dy - oy * dx) < e.r + 0.5) { const crit = st.crit > 0 && Math.random() < st.crit; this.damage(e, w.dmg * (crit ? st.critMul : 1) * (e.type === 'rock' ? 0.3 : 1), { src: p, ang: a + Math.PI, rail: true }); fx.hit(m.x + dx * pr, m.y + dy * pr, a, COL.white, true); if (e.body && !e.fixed) e.body.applyImpulse({ x: dx * 10, y: dy * 10 }, true); hits++; } } }
+          for (let t = 0; t < w.range; t += 5) { const cell = this.cellAt(m.x + dx * t, m.y + dy * t); if (!cell) continue; for (const e of cell) { if (e._q === stamp || e.dead || e === p || e.team === p.team) continue; e._q = stamp; const ox = e.x - m.x, oy = e.y - m.y, pr = ox * dx + oy * dy; if (pr < 0 || pr > w.range) continue; if (Math.abs(ox * dy - oy * dx) < e.r + 0.5) { const crit = st.crit > 0 && Math.random() < st.crit; this.damage(e, w.dmg * (p.hot || 1) * (crit ? st.critMul : 1) * (e.type === 'rock' ? 0.3 : 1), { src: p, ang: a + Math.PI, rail: true }); fx.hit(m.x + dx * pr, m.y + dy * pr, a, COL.white, true); if (e.body && !e.fixed) e.body.applyImpulse({ x: dx * 10, y: dy * 10 }, true); hits++; } } }
           this.beams.push({ x1: m.x, y1: m.y, x2: m.x + dx * w.range, y2: m.y + dy * w.range, w: 1.1, col: COL.white, life: 0.28, max: 0.28 });
           this.beams.push({ x1: m.x, y1: m.y, x2: m.x + dx * w.range, y2: m.y + dy * w.range, w: 2.6, col: COL.cyan, life: 0.4, max: 0.4 });
           fx.flare(m.x, m.y, 5, COL.white, 0.15); gfx.light(m.x, m.y, 0xc0e0ff, 80, 0.2); gfx.addShake(0.4); gfx.kick(-dx * 1.2, -dy * 1.2); gfx.chroma(0.4);
@@ -573,7 +577,7 @@ export const W = {
       const m = this._muzzle(p, false), a = this._aimAssist(p, p.aim, w.range), dx = Math.cos(a), dy = Math.sin(a);
       const hit = this.raycast(m.x, m.y, dx, dy, w.range, (e) => e !== p && e.team !== p.team && e.type !== 'pip' && !(e.type === 'prop' && e.noBlock));
       const t = hit ? hit.t : w.range, ex = m.x + dx * t, ey = m.y + dy * t;
-      if (hit) { if (p.beamTarget === hit.e) p.beamT = Math.min(1, p.beamT + dt / 1.5); else { p.beamTarget = hit.e; p.beamT = 0; } this.damage(hit.e, w.dmg * (1 + p.beamT * (w.ramp - 1)) * dt * (hit.e.type === 'rock' ? 0.4 : 1), { src: p, ang: a + Math.PI, beam: true }); if (Math.random() < 0.6) fx.sparks(ex, ey, 1, col, 12, a + Math.PI, 1.2, 0.2, 0.25); }
+      if (hit) { if (p.beamTarget === hit.e) p.beamT = Math.min(1, p.beamT + dt / 1.5); else { p.beamTarget = hit.e; p.beamT = 0; } this.damage(hit.e, w.dmg * (p.hot || 1) * (1 + p.beamT * (w.ramp - 1)) * dt * (hit.e.type === 'rock' ? 0.4 : 1), { src: p, ang: a + Math.PI, beam: true }); if (Math.random() < 0.6) fx.sparks(ex, ey, 1, col, 12, a + Math.PI, 1.2, 0.2, 0.25); }
       p.beam = { x1: m.x, y1: m.y, x2: ex, y2: ey, k: 0.6 + p.beamT * 0.7 + Math.random() * 0.2, col };
       gfx.light(ex, ey, LIGHTCOL[colName], 10, 0.05, 2);
     } else if (kind === 'missile') {
@@ -828,9 +832,11 @@ export const W = {
         m.visible = !(e.iframes > 0 && !e.down && e.kicking <= 0 && !this.hold && Math.floor(T * 20) % 2 === 0);
         if (e.down) { m.rotation.x = T * 2; m.rotation.z = e.rot + T; }
         if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : MAT_BODY;
+        if (dt > 0 && !e.down && e.hp < e.maxHp * 0.35 && Math.random() < 0.3) { fx.puff(x - Math.cos(e.rot) * e.r, y - Math.sin(e.rot) * e.r, 1, COL.smoke, 1.2, 1.1, 0.8, 0.45); if (Math.random() < 0.3) fx.sparks(x, y, 1, COL.spark, 9, null, Math.PI, 0.3, 0.2); }
       } else if (e.type === 'enemy') {
         m.position.set(x, y, e.z || 0); m.rotation.z = e.prot + angDiff(e.rot, e.prot) * alpha; m.rotation.x = e.roll || 0;
         if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? (e.r >= 4 ? MAT_FLASH_SOFT : MAT_FLASH) : e.baseMat || MAT_BODY; e.flashT -= dt;
+        if (dt > 0 && e.hp < e.maxHp * 0.45 && !e.def.attached && Math.random() < (e.def.boss ? 0.5 : 0.16)) { const ox = (Math.random() - 0.5) * e.r * 1.4, oy = (Math.random() - 0.5) * e.r * 1.4; fx.puff(x + ox, y + oy, 1, COL.smoke, 1.5, 0.9 + e.r * 0.25, 0.9, 0.5); if (Math.random() < 0.35) fx.sparks(x + ox, y + oy, 1, COL.fire, 8, null, Math.PI, 0.3, 0.2); }
       } else if (e.type === 'prop') {
         if (!e.fixed) { m.position.set(x, y, 0); e.rot += (e.spin || 0.3) * dt; m.rotation.z = e.rot; m.rotation.x = Math.sin(T * 0.7 + e.id) * 0.25; }
         else if (e.kind === 'lantern') { m.rotation.z += dt * 0.03; }
@@ -887,7 +893,7 @@ export const W = {
       arc(A, x, y, R, Math.PI * 0.62, Math.PI * 0.76, 0.1, [0.25, 0.25, 0.25], 0.5);
       arc(A, x, y, R, Math.PI * 0.62 + Math.PI * 0.76 * (1 - hpF), Math.PI * 0.76 * hpF, 0.16, hc, hpF < 0.25 ? 0.6 + 0.4 * Math.sin(T * 12) : 0.85);
       arc(A, x, y, R, -Math.PI * 0.38, Math.PI * 0.76, 0.1, [0.25, 0.25, 0.25], 0.5);
-      const heatC = p.lock > 0 ? COL.red : heatF > 0.8 ? COL.red : heatF > 0.5 ? COL.orange : COL.amber;
+      const heatC = p.lock > 0 ? COL.red : heatF > 0.88 ? COL.red : heatF > 0.7 ? COL.white : heatF > 0.45 ? COL.orange : COL.amber;
       if (p.lock > 0) arc(A, x, y, R, -Math.PI * 0.38, Math.PI * 0.76 * (p.lock / 2.2), 0.2, COL.red, 0.5 + 0.5 * Math.sin(T * 30));
       else if (heatF > 0.01) arc(A, x, y, R, -Math.PI * 0.38, Math.PI * 0.76 * heatF, 0.16, heatC, heatF > 0.8 ? 0.7 + 0.3 * Math.sin(T * 18) : 0.85);
       if (p.st.shield > 0 && p.shield > 0) A.add(x, y, 0.5, (p.r + 0.75) * 2, ...COL.cyan, 0.12 + 0.3 * (p.shield / p.st.shield), 0, 1, SHAPE.RING, 0.05);

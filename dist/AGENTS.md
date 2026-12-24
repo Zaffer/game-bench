@@ -77,7 +77,7 @@ while (o.scene === 'play') {
 
 ## How the game works (what a human learns in the first ten minutes)
 
-- **Heat** is the only combat resource. Firing builds it. At 100 % you overheat: weapons lock for ~2 s. **VENT**
+- **Heat** is the only combat resource. Firing builds it, and hot guns hit harder (up to +45 % primary damage between 45 % and 95 % heat). At 100 % you overheat: weapons lock for ~2 s. **VENT**
   before that to turn stored heat into a damaging nova that also deletes nearby enemy shots.
 - **KICK** is a short dash with invulnerability frames. It breaks Welder latches and tractor beams and lets you
   pass through bullets and the Lantern's pulse waves.

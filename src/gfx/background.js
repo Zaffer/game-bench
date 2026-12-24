@@ -108,6 +108,17 @@ export const bg = {
     dmat.transparent = true; dmat.depthWrite = false; dmat.depthTest = true; dmat.blending = THREE.AdditiveBlending;
     const dust = new THREE.Mesh(dgeo, dmat); dust.frustumCulled = false; dust.renderOrder = 6;
     g.add(dust);
+    // ── a thin veil of gas ABOVE the play plane: the fight happens inside the nebula, not in front of a painting ──
+    if (gfx.qName !== 'low') {
+      const vm = new THREE.MeshBasicNodeMaterial();
+      const vp = positionWorld.xy.mul(0.012).add(u.cam.mul(0.004)).add(u.seed.mul(1.7));
+      const vn = mx_fractal_noise_float(vp.add(time.mul(0.012)), 3, 2.1, 0.5).mul(0.5).add(0.5);
+      vm.colorNode = mix(u.b, u.c, vn).mul(0.9);
+      vm.opacityNode = smoothstep(0.5, 0.95, vn).mul(0.11);
+      vm.transparent = true; vm.depthWrite = false; vm.depthTest = false; vm.blending = THREE.AdditiveBlending;
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), vm); veil.frustumCulled = false; veil.renderOrder = 14; veil.position.z = 6; veil.scale.set(420, 300, 1);
+      g.add(veil); this.veil = veil;
+    }
     // ── the debris ring itself: tumbling rock far below and a little above the play plane (pure depth cue, never collides) ──
     const FAR = gfx.qName === 'low' ? 60 : 150;
     const fm = new THREE.InstancedMesh(asteroidGeometry(5, gfx.qName === 'low' ? 0 : 1), MAT_ROCK, FAR);
@@ -137,6 +148,7 @@ export const bg = {
     const u = this.u, t = this.theme;
     u.cam.value.set(cx, cy);
     this.neb.position.x = cx; this.neb.position.y = cy;
+    if (this.veil) { this.veil.position.x = cx; this.veil.position.y = cy; }
     // planet sits far away; tiny parallax
     this.planet.position.set(t.px + cx * 0.72, t.py + cy * 0.72, -330);
     this.planet.scale.setScalar(t.ps);

@@ -63,6 +63,156 @@ const PROPS = {
   sim: `<svg viewBox="0 0 100 100"><path class="ln" d="M30 92V40q0-22 20-22t20 22v52z"/><path class="ln" d="M36 56q14-10 28 0"/><circle class="pulse" cx="50" cy="62" r="8"/><circle class="pulse p2" cx="50" cy="62" r="8"/><circle class="dot" cx="50" cy="62" r="2.4"/><path class="ln" d="M22 92h56"/><!--cat--></svg>`,
 };
 
+// The Admiral: awake at home in the Mess, a sleeping loaf anywhere else (drawn into that room's prop).
+const CAT_SIT = `<g class="cat"><path class="tail" d="M98 70q14 0 12-14"/><path class="fill" d="M78 72q-2-22 10-22t12 22z"/><path class="fill" d="M79 52l-1-9 6 4q4-2 8 0l6-4-1 9q-1 7-9 7t-9-7z"/><circle class="eye" cx="85" cy="51" r="1.3"/><circle class="eye" cx="93" cy="51" r="1.3"/></g>`;
+const catLoaf = (x, y, k) => `<g class="cat nap" transform="translate(${x} ${y}) scale(${k})"><path class="tail" d="M11 -2q9 1 8 -9"/><path class="cfill" d="M-13 0q-2-11 9-11h7q11 0 10 11z"/><path class="cfill" d="M-17-6l-1-7 5 3q3-1 6 0l5-3-1 7q0 6-7 6t-7-6z"/><path class="lid" d="M-14-6q1 2 3 0M-9-6q1 2 3 0"/><text class="zz" x="-5" y="-16">z</text><text class="zz z2" x="1" y="-22">z</text></g>`;
+const CAT_AT = { mess: CAT_SIT, bridge: catLoaf(38, 52, 0.9), hangar: catLoaf(24, 76, 1), archive: catLoaf(82, 22, 0.9), sim: catLoaf(52, 19, 0.8) };
+
+// ── who is where ─────────────────────────────────────────────────────────────
+// Presence is flavour only: it lives in memory, never in the save, and no room function depends on it.
+const HOME = { oda: 'bridge', kettle: 'bridge', tam: 'hangar', laz: 'mess', log: 'archive', biscuit: 'mess', pip: 'sim' };
+const CREW_ORDER = ['oda', 'kettle', 'tam', 'laz', 'log', 'biscuit', 'pip'];
+const ROAM = { // weighted haunts: home most of the time
+  oda: [['bridge', 66], ['mess', 28], ['hangar', 6]],
+  tam: [['hangar', 64], ['bridge', 23], ['mess', 13]],
+  laz: [['mess', 62], ['hangar', 27], ['bridge', 11]],
+};
+const CREW = { where: { ...HOME }, barked: {}, heard: {}, opened: 0 };
+const WANDER_NOTE = {
+  'oda>mess': 'THE CAPTAIN IS IN THE MESS · IT IS NOT FRIDAY', 'oda>hangar': 'THE CAPTAIN IS INSPECTING THE HANGAR · TAM IS THRILLED', 'oda>bridge': 'CAPTAIN ON THE BRIDGE',
+  'tam>bridge': 'TAM IS ON THE BRIDGE · VOICES ARE RAISED', 'tam>mess': 'TAM HAS DOWNED TOOLS · SOUP', 'tam>hangar': 'TAM IS BACK IN THE HANGAR · SOMETHING IS BEING HIT',
+  'laz>hangar': 'LAZ HAS GONE TO BOTHER TAM', 'laz>bridge': 'LAZ IS ON THE BRIDGE QUOTING ODDS', 'laz>mess': 'LAZ IS BACK BEHIND THE BAR',
+  'kettle>mess': 'SOMEBODY HAS CARRIED KETTLE TO THE MESS · KETTLE OBJECTS', 'kettle>bridge': 'KETTLE HAS BEEN RETURNED TO THE BRIDGE · NO APOLOGY WAS MADE',
+  'biscuit>*': 'THE ADMIRAL HAS RELOCATED · NO REASON GIVEN', 'pip>sim': 'PIP HAS GONE HOME TO CHARGE', 'pip>*': 'PIP IS FOLLOWING THE CAT AGAIN',
+};
+
+// Overheard exchanges, by pairing: [who, line, who, line, { min, max, in, when }]. Two lines, ≤ 90 chars each.
+// `when`: pre = before the "Don't trust the new pilot" reveal · sus = stage 4, after it · (min/max are S.stage bounds)
+const BANTER = {
+  'oda+tam': [
+    ['tam', "Port coupling's weeping again. I've named the leak. It's called Budget.", 'oda', "Then it's the only thing aboard with a name and no tab."],
+    ['oda', "Tam. Why is there a wrench in my chair?", 'tam', "It's holding the chair together. Sit round it.", { in: 'bridge' }],
+    ['tam', "I need forty scrap for gaskets or the next jump's a surprise.", 'oda', "Take it out of the flask fund. ...No. Take it out of Laz."],
+    ['oda', "Give me a number, Tam. Will she hold?", 'tam', "She'll hold. She'll complain, I'll complain, but she'll bloody hold."],
+    ['tam', "You've been steering with the trim tabs again. I can hear it in the hull.", 'oda', "The hull tells tales. I liked it better when it only leaked."],
+    ['tam', "New hire parked the Runt nose-in. Nose-IN, Captain.", 'oda', "They parked it. That puts them in the top third of our pilots.", { max: 3 }],
+    ['tam', "I've put a cut-out on the Runt's drive. You should hear it from me.", 'oda', "I'd have ordered it. I'm glad I didn't have to.", { when: 'sus' }],
+    ['oda', "You took the cut-out off before I asked.", 'tam', "You were going to ask? Thought you'd gone soft. Welcome back.", { min: 5 }],
+    ['tam', "Nobody's dead and nothing's on fire. I don't know what to do with my hands.", 'oda', "There's a ship, Tam. Swear at it lovingly.", { min: 6 }],
+  ],
+  'laz+oda': [
+    ['laz', "Captain. The usual? Or the usual, but in a clean glass?", 'oda', "Surprise me. Not like last time.", { in: 'mess' }],
+    ['oda', "What are the odds on the next job, Laz?", 'laz', "For you, darling? I never quote odds to people I'd miss."],
+    ['laz', "Your tab has reached a number I only know in theory.", 'oda', "Put it with the Combine's. They can fight over me."],
+    ['oda', "That bottle was full on Tuesday.", 'laz', "Evaporation, Captain. The Hollow is very dry. Ask anyone. Ask me."],
+    ['oda', "It is not Friday.", 'laz', "It's Friday somewhere in the Hollow, Captain. Time's gone funny out here.", { min: 1 }],
+    ['laz', "I've a small book open on the new hire. Care to—", 'oda', "I'm not betting on my own pilot. ...What's the over?", { max: 3 }],
+    ['laz', "Nobody's asked me the odds on Rook. First time my book's gone quiet.", 'oda', "Keep it closed, Laz. That's an order. And a favour.", { when: 'sus' }],
+    ['oda', "You had money on Rook turning Voss down.", 'laz', "I had everything on it. First sure thing I ever lost sleep over.", { min: 5 }],
+    ['laz', "Day twenty-one, Captain. What do we drink to now?", 'oda', "Twenty-two.", { min: 6 }],
+  ],
+  'laz+tam': [
+    ['laz', "Tam, light of my life, what does this lever do?", 'tam', "Removes quartermasters. Pull it and find out.", { in: 'hangar' }],
+    ['laz', "I'm running a book on the fabricator finishing on time.", 'tam', "Put me down for 'when it's bloody done'. And shift, you're on my flux.", { in: 'hangar' }],
+    ['tam', "Who stacked gin crates on my reactor spares?", 'laz', "Those ARE reactor spares, darling. Read the label I put on them."],
+    ['laz', "You look ravishing in that welding mask.", 'tam', "I'm not wearing it. That's just my face, you plum."],
+    ['tam', "You owe me a torque wrench and an apology.", 'laz', "I'll give you three-to-one on the wrench."],
+    ['tam', "This soup's got a rivet in it.", 'laz', "Iron's good for you. That one's on the house.", { in: 'mess' }],
+    ['laz', "You gave them the pen, Tam. That's not nothing.", 'tam', "Thirty-seven of me did. Sod off, Laz. ...Leave the tea.", { when: 'sus' }],
+    ['laz', "You took the cut-out off early. I saw. I see everything.", 'tam', "Tell anyone and I'll weld your till shut.", { min: 5 }],
+    ['laz', "A plaque, Tam. For a coupling.", 'tam', "It's a teabag on a staple and I've never been prouder. Hands off.", { min: 6 }],
+  ],
+  'kettle+laz': [
+    ['laz', "Kettle, sweetheart, what are my chances tonight?", 'kettle', "Of what? I have checked four categories. All of them are low."],
+    ['kettle', "The bar inventory is short by one bottle. I have checked four times.", 'laz', "Check a fifth, darling. I'll be over here. Humming."],
+    ['laz', "Fancy a wager? Loser descales the winner.", 'kettle', "I do not gamble. I calculate. Also: how dare you."],
+    ['kettle', "You have relabelled the coolant as 'gin (strong)'. Again.", 'laz', "And the gin as coolant. It balances, sweetheart. Like a ledger."],
+    ['kettle', "I would like it noted that I was carried here without consent.", 'laz', "Noted, darling. You're the best-looking thing on my counter.", { in: 'mess' }],
+    ['laz', "You ranked yourself sixth on the 'don't trust' list.", 'kettle', "Sixth of four hundred. I have decided that is flattering.", { min: 1, when: 'pre' }],
+    ['kettle', "I have revoked Rook's galley privileges. It felt proportionate.", 'laz', "You'll have them back on the tea rota by Tuesday. Two-to-one.", { when: 'sus' }],
+    ['laz', "Odds on tomorrow, Kettle?", 'kettle', "Unknown. For the first time, genuinely unknown. I am boiling. It is joy.", { min: 6 }],
+  ],
+  'kettle+tam': [
+    ['kettle', "You have exceeded the rated torque on that bolt by a factor of three.", 'tam', "Rated by cowards. She likes it tight."],
+    ['tam', "Kettle, did you reorder my toolbox alphabetically?", 'kettle', "By mass. Alphabetical is for amateurs. You are welcome."],
+    ['kettle', "The fabricator queue is in order. I have checked four times.", 'tam', "Check a fifth and I'm fitting you with a whistle."],
+    ['tam', "Give me the reactor numbers. The real ones.", 'kettle', "The real ones are upsetting. I have prepared some kinder ones."],
+    ['kettle', "There is a sandwich in bay two. Carbon dating suggests March.", 'tam', "That's load-bearing. Leave it."],
+    ['tam', "Who put the AI next to the toaster?", 'kettle', "We have been talking. The toaster has concerns.", { in: 'mess' }],
+    ['kettle', "You installed a cut-out on the Runt. I logged it. I did not flag it.", 'tam', "Ta. ...You boiled when I fitted it, though.", { when: 'sus' }],
+    ['kettle', "I have had a plaque made for the port coupling.", 'tam', "It's a stapled teabag, you daft appliance. ...It stays up.", { min: 6 }],
+  ],
+  'kettle+oda': [
+    ['kettle', "Captain, the chart drawer is clinking. I have checked four times.", 'oda', "Then stop checking, Kettle."],
+    ['oda', "Status.", 'kettle', "Three payments behind, one cat ahead. Otherwise nominal-ish."],
+    ['kettle', "I took the liberty of whistling at oh-six-hundred.", 'oda', "I noticed. The whole deck noticed. The Combine noticed."],
+    ['oda', "Tea, Kettle.", 'kettle', "I am the ship's AI, not a— it is already brewing. Four minutes."],
+    ['kettle', "For the record, it is not Friday. I mention it because of the drawer.", 'oda', "I was looking for a chart."],
+    ['oda', "Run the recording again.", 'kettle', "That would be the twelfth time. It ends the same way. I am sorry.", { min: 1, when: 'pre' }],
+    ['kettle', "I can lock Rook out of the Runt from here, Captain. Say the word.", 'oda', "No. If I'm wrong about them, I'll be wrong to their face.", { when: 'sus' }],
+    ['oda', "What day is it, Kettle?", 'kettle', "Twenty-something. I have stopped counting down. I am counting up.", { min: 6 }],
+  ],
+  'biscuit+oda': [
+    ['oda', "Admiral. That's my chair.", 'biscuit', "*does not move. Has never moved. Will outlive the chair.*", { in: 'bridge' }],
+    ['oda', "Permission to come aboard my own bridge?", 'biscuit', "*one slow blink. Permission pending.*", { in: 'bridge' }],
+    ['biscuit', "*asleep across the nav console, one paw resting on JETTISON*", 'oda', "Nobody breathe. Nobody breathe near that paw.", { in: 'bridge' }],
+    ['oda', "Twelve years navy. Outranked by nine pounds of fur.", 'biscuit', "*purrs. It is not agreement. It is confirmation.*"],
+    ['oda', "That's my glass you're sitting next to.", 'biscuit', "*moves the glass one inch toward the edge. Holds eye contact.*", { in: 'mess' }],
+    ['oda', "Carry on, Admiral.", 'biscuit', "*was going to anyway*"],
+  ],
+  'biscuit+tam': [
+    ['tam', "Oi. Off the Runt. That's fresh sealant.", 'biscuit', "*leaves. Leaves pawprints. Considers the panel signed.*", { in: 'hangar' }],
+    ['biscuit', "*asleep in the parts tray, on the exact part required*", 'tam', "...Fine. I'll machine another. Don't get up, your ladyship."],
+    ['tam', "If my ten-mil socket's gone down that grating again—", 'biscuit', "*looks at the grating. Looks at Tam. Looks at the grating.*"],
+    ['tam', "Who's a good inspector? Who found the warm bit of the reactor?", 'biscuit', "*purring. Radioactive only in spirit.*"],
+    ['tam', "That's my lunch.", 'biscuit', "*was. Past tense. Chews without breaking eye contact.*"],
+  ],
+  'biscuit+laz': [
+    ['laz', "Admiral, the house extends you a line of credit.", 'biscuit', "*knocks a die off the table. Six. It is always six.*"],
+    ['laz', "I'd never bet against you, gorgeous.", 'biscuit', "*accepts this, and also the anchovy*"],
+    ['biscuit', "*sits on the tab ledger. Specifically on Laz's page.*", 'laz', "See? She understands discretion."],
+    ['laz', "Two-to-one she ignores the new hire today.", 'biscuit', "*ignores Laz instead, on principle*"],
+    ['laz', "That's the good cream, darling. That's for paying customers.", 'biscuit', "*is paid for. By everyone. Forever.*"],
+    ['laz', "You're on that recording, you know. Purring, right at the end.", 'biscuit', "*washes one paw, unbothered by causality*", { min: 1 }],
+    ['laz', "You knew the whole time, didn't you, Admiral?", 'biscuit', "*purrs. Declines to comment. Has always declined to comment.*", { min: 6 }],
+  ],
+  'biscuit+kettle': [
+    ['kettle', "Admiral, you are sitting on a heat-exchange surface. That surface is me.", 'biscuit', "*aware. Warm. Staying.*"],
+    ['kettle', "I have asked the Admiral to move. I have asked four times.", 'biscuit', "*a fifth request is received and filed under 'no'*"],
+    ['biscuit', "*bats the kettle lid. It clinks. Bats it again.*", 'kettle', "Assault of an officer, by an officer. I have no form for this."],
+    ['kettle', "For the log: the cat is on the keyboard. Our heading is now 'jjjjjjj'.", 'biscuit', "*stretches. Adds a semicolon.*"],
+  ],
+  'biscuit+pip': [
+    ['pip', "Bweep?", 'biscuit', "*opens one eye. Closes it. Pip is permitted to remain.*"],
+    ['pip', "Bweep-bweep! Bwee—", 'biscuit', "*places one paw on Pip. Pip is now off.*"],
+    ['biscuit', "*asleep on top of Pip, who has not moved in an hour out of respect*", 'pip', "...bweep."],
+    ['pip', "Bwoop. Bweep?", 'biscuit', "*tail flicks left. Pip hovers left. This has been going on a while.*"],
+  ],
+  'oda+pip': [
+    ['oda', "Pip. Is the thing you brought aboard ticking?", 'pip', "Bweep! ...Bweep."],
+    ['pip', "Bweep bweep bwoop!", 'oda', "At ease, Pip. ...That is at ease, is it? Hard to tell."],
+  ],
+  'pip+tam': [
+    ['tam', "Hold still, you daft sprocket. Your antenna's on backwards.", 'pip', "Bweeeee!"],
+    ['pip', "Bweep?", 'tam', "No, you can't have a gun. Ask again when you've stopped eating bolts."],
+    ['tam', "Who's got a dent? Who fought a rock? C'mere.", 'pip', "Bwoop."],
+  ],
+  'laz+pip': [
+    ['laz', "Pip, darling: one beep for red, two for black.", 'pip', "Bweep. ...Bweep-bweep. ...Bweep."],
+    ['pip', "Bweep!", 'laz', "No tab for drones. House rule. ...Fine. One thimble of coolant."],
+  ],
+  'kettle+pip': [
+    ['kettle', "Pip, your salvage report is four beeps long and three of them are 'yay'.", 'pip', "Bweep!"],
+    ['pip', "Bwoop bweep?", 'kettle', "No, you may not be the ship's AI. We discussed it. The answer was a graph."],
+  ],
+  'biscuit+log': [ // the Admiral alone in the Archive, on the warm thing
+    ['log', "[PLAYBACK PAUSED — OBSTRUCTION ON READER: 1 × CAT]", 'biscuit', "*asleep on the black box. It is the warmest thing in the room.*"],
+    ['log', "[RECORDER TEMPERATURE: COSY]", 'biscuit', "*one ear turns toward a voice that is not playing*"],
+    ['biscuit', "*curled on the reader, purring at the exact pitch of the tape hiss*", 'log', "[AUDIO MATCH: 0.4 s — SOURCE: THIS CAT]", { min: 1 }],
+    ['log', "[WARNING: FUR IN TAPE PATH]", 'biscuit', "*is not sorry. Has never been sorry.*"],
+  ],
+};
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 let H = null; // the open hub instance
 const ds = (o) => { const r = {}; for (const k in o) if (o[k] != null && o[k] !== false) r[k] = o[k]; return r; };
@@ -70,7 +220,7 @@ const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const cast = (id) => (CAST && CAST[id]) || FALLBACK_CAST[id] || { name: String(id).toUpperCase(), role: '' };
 const face = (id, mood) => { try { return portrait(id, mood); } catch { return ''; } };
-const pic = (id, cls = '') => el('span.portrait' + cls, { html: face(id), title: cast(id).name });
+const pic = (id, cls = '') => el('span.portrait' + cls, { html: face(id), title: cast(id).name, dataset: { who: id } });
 const sfx = (n, o) => { try { audio.sfx(n, o); } catch { /* noop */ } };
 const power = () => { try { return computeStats(S.frame, S.loadout, S.tune).powerOK !== false; } catch { return true; } };
 const brief = (id) => (MISSION_BRIEFS && MISSION_BRIEFS[id]) || { title: id.toUpperCase(), brief: '' };
@@ -125,15 +275,161 @@ function signature() {
   return JSON.stringify([S.scrap, S.stage, S.frame, S.logs, S.jobs.map((j) => j.id + (jobDone(j) ? 1 : 0)), buffActive('cat'), S.flags.drink, power(), S.storyComplete, input.lastDevice]);
 }
 
+// ── crew presence ────────────────────────────────────────────────────────────
+const wpick = (opts) => { let r = Math.random() * opts.reduce((n, o) => n + o[1], 0); for (const o of opts) { r -= o[1]; if (r < 0) return o[0]; } return opts[0][0]; };
+const whereIs = (c) => CREW.where[c] || HOME[c];
+const occupants = (room) => CREW_ORDER.filter((c) => whereIs(c) === room);
+const visitors = (room) => occupants(room).filter((c) => HOME[c] !== room);
+const roomTag = (id) => (ROOM[id] ? ROOM[id].name.toUpperCase() : '');
+const shortName = (c) => (c === 'oda' ? 'Captain' : c === 'biscuit' ? 'The Admiral' : cast(c).name.split(' ').pop());
+const calmMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const propFor = (id) => PROPS[id].replace('<!--cat-->', whereIs('biscuit') === id ? CAT_AT[id] || '' : '');
+
+/** A fresh, believable arrangement for this visit: home most of the time, a few people where they shouldn't be. */
+function arrange() {
+  const w = CREW.where, first = !CREW.opened++ && S.stage === 0 && !Object.keys(S.talkSeen || {}).length;
+  const catWas = w.biscuit;
+  Object.assign(w, HOME);
+  if (!first) {
+    for (const c in ROAM) w[c] = wpick(ROAM[c]);
+    if (Math.random() < 0.07) w.kettle = 'mess'; // somebody wanted tea and could not be bothered to walk
+    w.biscuit = pick(ROOMS.map((r) => r.id).filter((id) => id !== catWas)); // a different room every visit
+    if (S.stage >= 1 && Math.random() < 0.55) w.pip = w.biscuit;
+    for (const r of ROOMS) { // nobody likes a crowd: at most four to a room, and it is the guests who leave
+      const crowd = () => occupants(r.id).filter((c) => c !== 'log');
+      const guests = crowd().filter((c) => ROAM[c] && HOME[c] !== r.id);
+      while (crowd().length > 4 && guests.length) { const c = guests.pop(); w[c] = HOME[c]; }
+    }
+  }
+  CREW.barked = {};
+}
+
+/** One small move while the player idles on the deck plan. Returns [{ who, from, to }]. */
+function wanderStep() {
+  const w = CREW.where, moves = [];
+  const go = (who, to) => { const from = whereIs(who); if (to && to !== from) { w[who] = to; moves.push({ who, from, to }); } };
+  const r = Math.random();
+  if (r < 0.34) {
+    go('biscuit', pick(ROOMS.map((x) => x.id).filter((id) => id !== whereIs('biscuit'))));
+    if (S.stage >= 1 && Math.random() < 0.6) go('pip', whereIs('biscuit'));
+  } else if (r < 0.9) {
+    const who = pick(Object.keys(ROAM));
+    const away = whereIs(who) !== HOME[who];
+    go(who, away && Math.random() < 0.65 ? HOME[who] : wpick(ROAM[who].filter((o) => o[0] !== whereIs(who))));
+  } else if (r < 0.95) go('kettle', whereIs('kettle') === 'mess' ? 'bridge' : 'mess');
+  else if (S.stage >= 1) go('pip', whereIs('pip') === 'sim' ? whereIs('biscuit') : 'sim');
+  for (const m of moves) { delete CREW.barked[m.from]; delete CREW.barked[m.to]; }
+  return moves;
+}
+
+/** Idle on the deck plan: someone gets up and goes somewhere. The portrait slides across the ship; nothing else changes. */
+function wander() {
+  const h = H; if (!h || h.closed || h.room) return;
+  const rects = {};
+  for (const p of h.main.querySelectorAll('.room-crew .portrait[data-who]')) rects[p.dataset.who] = p.getBoundingClientRect();
+  const moves = wanderStep();
+  if (!moves.length) return;
+  const calm = calmMotion(), now = performance.now();
+  if (!calm) for (const m of moves) h.arrive[m.who] = now + 1150;
+  const lead = moves[0];
+  h.note = { text: WANDER_NOTE[`${lead.who}>${lead.to}`] || WANDER_NOTE[`${lead.who}>*`] || '', until: now + 9000 };
+  render(false);
+  if (calm) return;
+  for (const m of moves) {
+    const a = rects[m.who], dst = h.main.querySelector(`.room-crew .portrait[data-who="${m.who}"]`);
+    if (!a || !dst || !a.width) continue;
+    const b = dst.getBoundingClientRect();
+    const g = el('span.portrait.crew-ghost', { html: face(m.who), 'aria-hidden': 'true', style: { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px' } });
+    h.root.append(g);
+    const lift = Math.min(18, a.width * 0.3);
+    const an = g.animate([
+      { transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: `translate(${(b.left - a.left) * 0.12}px,${(b.top - a.top) * 0.12 - lift}px) scale(1.08)`, opacity: 1, offset: 0.16 },
+      { transform: `translate(${(b.left - a.left) * 0.9}px,${(b.top - a.top) * 0.9 - lift}px) scale(${(1.08 + b.width / a.width) / 2})`, opacity: 1, offset: 0.84 },
+      { transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width})`, opacity: 0.2 },
+    ], { duration: 1250, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
+    const done = () => g.remove();
+    an.onfinish = done; an.oncancel = done; setTimeout(done, 1600);
+  }
+}
+
+// ── overheard ────────────────────────────────────────────────────────────────
+const revealed = () => S.stage > 4 || (S.stage === 4 && S.logs.log4 === 'read');
+function banterOK(x, room) {
+  const o = x[4]; if (!o) return true;
+  if (o.min != null && S.stage < o.min) return false;
+  if (o.max != null && S.stage > o.max) return false;
+  if (o.in && o.in !== room) return false;
+  if (o.when === 'pre' && revealed()) return false;
+  if (o.when === 'sus' && !(S.stage === 4 && revealed())) return false;
+  return true;
+}
+/** Pick an exchange for whoever is in the room right now; a pairing's pool is used up before any of it repeats. */
+function pickBanter(room) {
+  const here = occupants(room), opts = [];
+  for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
+    const key = [here[i], here[j]].sort().join('+'), pool = BANTER[key]; if (!pool) continue;
+    const ok = pool.map((x, n) => n).filter((n) => banterOK(pool[n], room)); if (!ok.length) continue;
+    const heard = CREW.heard[key] || (CREW.heard[key] = new Set());
+    let fresh = ok.filter((n) => !heard.has(n));
+    if (!fresh.length) { for (const n of ok) heard.delete(n); fresh = ok; }
+    const guest = HOME[here[i]] !== room || HOME[here[j]] !== room;
+    opts.push({ key, pool, fresh, w: (guest ? 3 : 1) * (fresh.length === ok.length && heard.size ? 0.5 : 1) });
+  }
+  if (!opts.length) return null;
+  const o = wpick(opts.map((x) => [x, x.w])), n = pick(o.fresh);
+  CREW.heard[o.key].add(n);
+  return o.pool[n];
+}
+
+function killBark() { const h = H; if (!h) return; clearTimeout(h.barkT); h.barkT = 0; if (h.bark) { h.bark.remove(); h.bark = null; } }
+function queueBark(room) {
+  const h = H; if (!h) return;
+  killBark();
+  if (CREW.barked[room]) return;
+  h.barkT = setTimeout(() => {
+    h.barkT = 0;
+    if (H !== h || h.closed || h.room !== room || ui.scopeDepth !== h.depth || h.root.classList.contains('hub--sub') || CREW.barked[room]) return;
+    const x = pickBanter(room); if (!x) return;
+    CREW.barked[room] = true;
+    const line = (who, text) => el('div.bark-l' + (text[0] === '*' || text[0] === '[' ? '.sd' : ''), el('span.bark-who', { text: shortName(who), style: { color: cast(who).color || '' } }), el('span.bark-t', { text }));
+    const b = (h.bark = el('div.hub-bark', { 'aria-hidden': 'true' }, el('span.bark-k.mono', 'OVERHEARD'), line(x[0], x[1]), line(x[2], x[3])));
+    h.frame.append(b);
+    h.barkT = setTimeout(() => { if (h.bark === b) { h.barkT = 0; killBark(); } }, 8200);
+  }, 650);
+}
+
+// ── scroll affordance: panes fade at whichever edge still hides something ────
+function watchScroll(pane, more) {
+  const up = () => {
+    const room = pane.scrollHeight - pane.clientHeight;
+    const dn = room - pane.scrollTop > 6, top = pane.scrollTop > 6;
+    pane.classList.toggle('more-down', dn); pane.classList.toggle('more-up', top);
+    if (more) more.classList.toggle('on', dn);
+  };
+  pane.addEventListener('scroll', up, { passive: true });
+  H.live.push(up);
+  return pane;
+}
+/** Bring an element fully into its scroll pane (with a margin for the edge fade). Only ever scrolls that pane. */
+function reveal(node) {
+  const pane = node && node.closest('.scroll'); if (!pane) return;
+  const p = pane.getBoundingClientRect(), r = node.getBoundingClientRect(), pad = Math.min(56, p.height * 0.18);
+  if (r.bottom > p.bottom - pad) pane.scrollTop += Math.min(r.bottom - (p.bottom - pad), r.top - p.top - 8);
+  else if (r.top < p.top + 8) pane.scrollTop -= p.top + 8 - r.top;
+}
+
 // ── open / close ─────────────────────────────────────────────────────────────
 export function openHub(ctx = {}) {
   if (H) closeHub();
   heal();
   const root = el('div.hub');
   const head = el('header.hub-head'), main = el('main.hub-main'), foot = el('footer.hub-foot'), sub = el('div.hub-sub');
-  root.append(el('div.hub-scrim'), el('div.hub-frame', head, main, foot), sub);
+  const frame = el('div.hub-frame', head, main, foot);
+  root.append(el('div.hub-scrim'), frame, sub);
   ui.root.append(root);
-  const h = (H = { ctx, root, head, main, foot, sub, room: null, lastRoom: null, live: [], flavor: {}, sig: '', closed: false, depth: 0, threat: 0, modals: new Set(), doneSeen: new Set(), subKind: null, sysHold: 0 });
+  arrange();
+  const h = (H = { ctx, root, frame, head, main, foot, sub, bark: null, barkT: 0, arrive: {}, note: null, nextWander: performance.now() + rnd(40, 70) * 1000, room: null, lastRoom: null, live: [], flavor: {}, sig: '', closed: false, depth: 0, threat: 0, modals: new Set(), doneSeen: new Set(), subKind: null, sysHold: 0 });
   h.pop = ui.pushScope(root, { onBack: () => goBack() });
   h.depth = ui.scopeDepth;
   h.timer = setInterval(tick, 500);
@@ -146,7 +442,7 @@ export function openHub(ctx = {}) {
 
 function closeHub() {
   const h = H; if (!h || h.closed) return;
-  closeModals(h);
+  closeModals(h); killBark();
   h.closed = true; clearInterval(h.timer);
   try { h.pop(); } catch { /* noop */ }
   h.root.remove(); H = null;
@@ -156,10 +452,12 @@ function tick() {
   const h = H; if (!h || h.closed) return;
   if (!document.contains(h.root)) { closeHub(); return; }
   closeStrays(h);
+  if ((h.bark || h.barkT) && (ui.scopeDepth !== h.depth || h.root.classList.contains('hub--sub'))) killBark(); // a dialogue / drawer / console opened
   if (h.root.classList.contains('hub--sub')) { settleJobs(); notifyJobs(); return; } // hangar / dice own the screen (jobs still report in)
   const changed = settleJobs();
   notifyJobs();
   if (changed || signature() !== h.sig) { render(false, changed); return; }
+  if (!h.room && !h.modals.size && ui.scopeDepth === h.depth && performance.now() >= h.nextWander) { h.nextWander = performance.now() + rnd(40, 70) * 1000; wander(); return; }
   for (const f of h.live) f();
 }
 
@@ -206,9 +504,10 @@ function closeStrays(h) { // belt and braces: a modal node whose close handle we
 function goBack() {
   const h = H; if (!h) return;
   const had = h.modals.size; closeModals(h);
-  if (h.room) { h.lastRoom = h.room; h.room = null; render(true); } else if (!had && performance.now() > h.sysHold) systemMenu();
+  killBark();
+  if (h.room) { h.lastRoom = h.room; h.room = null; h.nextWander = Math.max(h.nextWander, performance.now() + 8000); render(true); } else if (!had && performance.now() > h.sysHold) systemMenu();
 }
-function enter(id) { const h = H; if (!h) return; closeModals(h); h.room = id; h.lastRoom = id; render(true); }
+function enter(id) { const h = H; if (!h) return; closeModals(h); h.room = id; h.lastRoom = id; render(true); queueBark(id); }
 
 // ── render ───────────────────────────────────────────────────────────────────
 function render(viewChanged, preferFirst) {
@@ -230,7 +529,7 @@ function render(viewChanged, preferFirst) {
   const want = viewChanged
     ? (h.room ? h.main.querySelector('[data-first]') || h.main.querySelector('.rv-body button:not([disabled])') || h.main.querySelector('.rv-side button:not([disabled])') || h.head.querySelector('.hub-back') : h.main.querySelector(`[data-room="${h.lastRoom || nextInfo().room || 'bridge'}"]`))
     : ((preferFirst && (!fid || fid === 'back')) || (hadFocus && !fid) ? h.main.querySelector('[data-first]') : null) || (fid && h.root.querySelector(`[data-fid="${fid}"]:not([disabled])`)) || (hadFocus || !h.root.contains(document.activeElement) ? h.main.querySelector('[data-first]') : null);
-  if (viewChanged) requestAnimationFrame(() => { if (H === h && ui.scopeDepth === h.depth && want && document.contains(want)) want.focus({ preventScroll: true }); });
+  if (viewChanged) requestAnimationFrame(() => { if (H === h && ui.scopeDepth === h.depth && want && document.contains(want)) { want.focus({ preventScroll: true }); if (h.room) { reveal(want); for (const f of h.live) f(); } } });
   else if (top && want) want.focus({ preventScroll: true });
   else if (top && hadFocus) ui.refocus(h.room ? '.rv-body button:not([disabled])' : '.room');
 }
@@ -256,7 +555,8 @@ function buildHead() {
 function buildFoot() {
   const h = H; clear(h.foot);
   const tip = h.room ? `${key('ok')} select &nbsp; ${key('back')} deck plan` : `${key('ok')} enter room &nbsp; ${key('back')} system`;
-  h.foot.append(el('span.hub-foot-keys', { html: tip }), el('span.hub-foot-id.mono', { text: h.room ? `${ROOM[h.room].code} · ${ROOM[h.room].name.toUpperCase()}` : 'ALL DECKS NOMINAL-ISH' }));
+  h.foot.append(el('span.hub-foot-keys', { html: tip }), h.room ? el('span.hub-foot-id.mono', { text: `${ROOM[h.room].code} · ${ROOM[h.room].name.toUpperCase()}` })
+    : liveText('span.hub-foot-id.mono', () => (h.note && h.note.text && performance.now() < h.note.until ? h.note.text : 'ALL DECKS NOMINAL-ISH')));
 }
 
 function liveText(spec, fn) { const e = el(spec); const up = () => { e.textContent = fn(); }; up(); H.live.push(up); return e; }
@@ -288,15 +588,16 @@ function buildDeck() {
   const grid = el('div.deck-grid');
   ROOMS.forEach((r, i) => {
     const { badges, running } = roomBadges(r.id);
-    const b = el('button.room.room--' + r.id + (n.room === r.id ? '.is-next' : '') + (running ? '.is-busy' : ''), {
+    const here = occupants(r.id), tNow = performance.now();
+    const b = el('button.room.room--' + r.id + (n.room === r.id ? '.is-next' : '') + (running ? '.is-busy' : '') + (r.id === 'bridge' && whereIs('kettle') !== 'bridge' ? '.kettle-away' : ''), {
       dataset: { room: r.id, fid: 'room-' + r.id }, style: { animationDelay: 60 + i * 55 + 'ms' }, onclick: () => enter(r.id),
     },
       el('span.room-code.mono', { text: r.code }),
       el('span.room-name', { text: r.name }),
       el('span.room-sub', { text: r.sub }),
-      el('span.room-crew', r.crew.map((c) => pic(c))),
+      el('span.room-crew', { dataset: { n: here.length } }, here.map((c) => { const p = pic(c, HOME[c] !== r.id ? '.guest' : ''); const t = (H.arrive[c] || 0) - tNow; if (t > 0) { p.classList.add('arriving'); p.style.animationDelay = Math.round(t) + 'ms'; } return p; })),
       el('span.room-badges', badges),
-      el('span.room-prop', { html: PROPS[r.id] }),
+      el('span.room-prop', { html: propFor(r.id) }),
       n.room === r.id ? el('span.room-next.mono', 'NEXT ▸') : null,
       running ? liveBar(running, '.room-bar') : null,
     );
@@ -318,28 +619,40 @@ function buildRoom(id) {
   if (!h.flavor[id]) { const fl = (ROOM_FLAVOR && ROOM_FLAVOR[id]) || []; h.flavor[id] = fl.length ? pick(fl) : ''; }
   const side = el('aside.rv-side.scroll',
     el('div.rv-title', el('span.mono.rv-code', { text: r.code }), el('h1', { text: r.name })),
-    el('div.rv-crew', r.crew.map((c) => el('div.rv-mate', pic(c), el('div.rv-mate-t', el('b', { text: cast(c).name, style: { color: cast(c).color || '' } }), el('span', { text: cast(c).role || '' }))))),
+    el('div.rv-crew',
+      occupants(id).map((c) => el('div.rv-mate' + (HOME[c] !== id ? '.guest' : ''), pic(c), el('div.rv-mate-t', el('b', { text: cast(c).name, style: { color: cast(c).color || '' } }), el('span', { text: HOME[c] !== id ? 'Visiting' : cast(c).role || '' })))),
+      r.crew.filter((c) => whereIs(c) !== id).map((c) => el('div.rv-away', el('b', { text: cast(c).name, style: { color: cast(c).color || '' } }), el('span', { text: ` — in the ${roomTag(whereIs(c))}` })))),
     h.flavor[id] ? el('p.rv-flavor', { text: h.flavor[id] }) : null,
     buildTalk(r),
   );
   const body = el('section.rv-body.scroll');
   ({ bridge: bodyBridge, hangar: bodyHangar, mess: bodyMess, archive: bodyArchive, sim: bodySim })[id](body);
   [...body.children].forEach((c, i) => { c.style.animationDelay = 40 + i * 60 + 'ms'; });
-  return el('div.rv.rv--' + id, side, body);
+  const more = el('span.rv-more.mono', { 'aria-hidden': 'true' }, 'MORE ▾');
+  watchScroll(side); watchScroll(body, more);
+  const rv = el('div.rv.rv--' + id, side, body, more);
+  watchScroll(rv);
+  return rv;
 }
 
 function buildTalk(r) {
-  const rows = [];
-  for (const c of r.crew) for (const t of talkList(c)) rows.push({ c, t });
-  if (!rows.length) return null;
-  rows.sort((a, b) => (S.talkSeen[a.t.id] ? 1 : 0) - (S.talkSeen[b.t.id] ? 1 : 0) || (b.t.stage || 0) - (a.t.stage || 0));
-  return el('div.rv-talk', el('h3', 'Talk'),
-    rows.map(({ c, t }) => el('button.btn.talk' + (S.talkSeen[t.id] ? '.seen' : '.new'), { dataset: { fid: 'talk-' + t.id }, onclick: () => playTalk(t) },
-      el('span.talk-mark', { text: S.talkSeen[t.id] ? '·' : '!' }), el('span.talk-who', { text: cast(c).name.split(' ').pop() }), el('span.talk-t', { text: t.title || 'Chat' }))));
+  const list = (crew) => {
+    const rows = [];
+    for (const c of crew) for (const t of talkList(c)) rows.push({ c, t });
+    rows.sort((a, b) => (S.talkSeen[a.t.id] ? 1 : 0) - (S.talkSeen[b.t.id] ? 1 : 0) || (b.t.stage || 0) - (a.t.stage || 0));
+    return rows.map(({ c, t }) => el('button.btn.talk' + (S.talkSeen[t.id] ? '.seen' : '.new'), { dataset: { fid: 'talk-' + t.id }, onclick: () => playTalk(t) },
+      el('span.talk-mark', { text: S.talkSeen[t.id] ? '·' : '!' }), el('span.talk-who', { text: cast(c).name.split(' ').pop() }), el('span.talk-t', { text: t.title || 'Chat' })));
+  };
+  const home = list(r.crew), guests = list(visitors(r.id));
+  if (!home.length && !guests.length) return null;
+  const away = r.crew.filter((c) => whereIs(c) !== r.id && talkList(c).length);
+  return el('div.rv-talk',
+    home.length ? el('h3', 'Talk', away.map((c) => el('span.talk-away', { text: `${cast(c).name.split(' ').pop()} — in the ${roomTag(whereIs(c))}` }))) : null, home,
+    guests.length ? el('h3.talk-visit', 'Talk · dropping by') : null, guests);
 }
 
 async function playTalk(t) {
-  const h = H;
+  const h = H; killBark();
   const i = await playDialogue(t.lines || [], { choices: t.choices });
   if (i != null && t.choices && t.choices[i] && t.choices[i].lines && t.choices[i].lines.length) await playDialogue(t.choices[i].lines);
   S.talkSeen[t.id] = true; save();
@@ -366,7 +679,7 @@ function bodyBridge(body) {
       ),
     ));
   } else {
-    body.append(el('div.sec.panel.job', el('div.job-k.mono', 'CHAPTER COMPLETE'), el('h1.job-title', 'A Bad Penny'), el('p.job-brief', 'The loop is broken. The debt is not. The Hollow is yours to work — take contracts, hunt what is left out there, and keep the kettle on.')));
+    body.append(el('div.sec.panel.job.done', el('div.job-k.mono', 'CHAPTER COMPLETE'), el('h1.job-title', 'A Bad Penny'), el('p.job-brief', 'The loop is broken. The debt is not. The Hollow is yours to work — take contracts, hunt what is left out there, and keep the kettle on.')));
   }
   if (contractsOpen()) {
     const mx = maxThreat();
@@ -380,8 +693,9 @@ function bodyBridge(body) {
         el('button.btn.step', { disabled: t <= 1, dataset: { fid: 'thr-' }, 'aria-label': 'Lower threat', onclick: () => set(-1) }, '−'),
         el('div.threat-v', el('span.k', 'Threat'), el('span.v.mono', { text: String(t).padStart(2, '0') }), el('div.threat-pips', Array.from({ length: Math.min(mx, 12) }, (_, i) => el('i' + (i < t ? '.on' : ''))))),
         el('button.btn.step', { disabled: t >= mx, dataset: { fid: 'thr+' }, 'aria-label': 'Raise threat', onclick: () => set(1) }, '+'),
-        el('div.threat-pay', el('span.k', 'Est. payout'), el('span.v.mono', { text: `≈ ${120 + 90 * t} scrap` })),
+        el('div.threat-pay', el('span.k', 'Est. payout · 120 + 90×threat'), el('span.v.mono', { text: `≈ ${120 + 90 * t} scrap` })),
       ),
+      el('p.dim.small.contract-note', el('b', 'Threat 2+'), ' contracts roll a mutator: Swarm · Armoured · Volatile · Sniper nest · Hunters. ', el('b', 'Threat 3+'), ' ends with an elite. High threat can turn up rare reactor rods.'),
       el('button.btn.primary', { dataset: ds({ fid: 'contract', first: st >= 6 ? '1' : null }), onclick: () => h.ctx.launchContract && h.ctx.launchContract({ threat: t }) }, `Take contract · threat ${t} ▸`),
     ));
   }
@@ -443,7 +757,7 @@ function claimProbe(job) {
 // Hangar ───────────────────────────────────────────────────────────────────────
 function subScreen(open, kind = null) {
   const h = H; if (!h) return;
-  closeModals(h);
+  closeModals(h); killBark();
   clear(h.sub); h.root.classList.add('hub--sub'); h.subKind = kind;
   let closed = false, inst = null;
   const onClose = () => {
@@ -504,7 +818,7 @@ function bodyMess(body) {
   body.append(el('div.sec.panel.cat',
     el('div.sec-h', el('h2', 'Admiral Biscuit'), blessed ? el('span.tag.t1', '♥ ', liveText('span.mono', () => fmtTime((S.buffs.cat - Date.now()) / 1000))) : el('span.tag', 'unblessed')),
     el('div.cat-row', pic('biscuit'),
-      el('div.col.grow', el('p.dim', { text: blessed ? 'The Admiral has acknowledged your existence. +10% scrap from everything while it lasts.' : 'Outranks you. Tolerates tribute. A proper petting earns Biscuit’s Blessing: +10% scrap for 20 minutes.' }),
+      el('div.col.grow', whereIs('biscuit') !== 'mess' ? el('p.dim.small.cat-away', { text: `Currently asleep in the ${roomTag(whereIs('biscuit'))}. Tribute may be left here. She will know.` }) : null, el('p.dim', { text: blessed ? 'The Admiral has acknowledged your existence. +10% scrap from everything while it lasts.' : 'Outranks you. Tolerates tribute. A proper petting earns Biscuit’s Blessing: +10% scrap for 20 minutes.' }),
         el('button.btn', { dataset: { fid: 'pet' }, onclick: petCat }, blessed ? 'Pet the Admiral again' : 'Pet the Admiral'))),
   ));
   const tab = S.flags.drink;

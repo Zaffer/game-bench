@@ -1403,6 +1403,8 @@ export const DICE_BANTER = {
 
 // ───────────────────────── TIPS ─────────────────────────
 export const TIPS = [
+  "TAM: Hot guns hit harder. Ride the heat past the halfway mark, then VENT before the red. That's the whole trick.",
+  "KETTLE: A Notary's link makes its friends nearly bulletproof. Kill it, drag it off, vent, or throw a rock. I have listed these four times.",
   "KETTLE: Heat is your only ammunition. Spend it. Then vent it into someone's face.",
   "TAM: A vent at ninety percent hits like a truck. A vent at ten percent is a sneeze. Run her hot.",
   "KETTLE: You cannot be hit mid-kick. I've checked. Kick through bullets, not away from them.",
