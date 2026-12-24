@@ -242,7 +242,7 @@ function frame(now) {
   } else if (G.state === 'net') { net.guestFrame(rdt); // [net] guest replica: no sim stepping
   } else if (G.state !== 'boot') {
     // ambient scene behind menus
-    if (W.mode === 'hub') { W.camLock = { x: 4 + Math.sin(G.t * 0.05) * 7, y: 2 + Math.cos(G.t * 0.04) * 5, h: 58 + Math.sin(G.t * 0.07) * 6 }; W.step(W.dt); simDt = rdt; if (G.parked) { G.parked.position.z = 1 + Math.sin(G.t * 0.8) * 0.25; if (G.parkedFrame !== S.frame) { const o = G.parked, n = buildModel(S.frame); n.position.copy(o.position); n.rotation.z = o.rotation.z; n.scale.setScalar(1.3); W.root.remove(o); W.root.add(n); G.parked = n; G.parkedFrame = S.frame; } } }
+    if (W.mode === 'hub') { W.camLock = { x: (G.state === 'title' || G.state === 'intro' ? -17 : 4) + Math.sin(G.t * 0.05) * 7, y: 2 + Math.cos(G.t * 0.04) * 5, h: 58 + Math.sin(G.t * 0.07) * 6 }; W.step(W.dt); simDt = rdt; if (G.parked) { G.parked.position.z = 1 + Math.sin(G.t * 0.8) * 0.25; if (G.parkedFrame !== S.frame) { const o = G.parked, n = buildModel(S.frame); n.position.copy(o.position); n.rotation.z = o.rotation.z; n.scale.setScalar(1.3); W.root.remove(o); W.root.add(n); G.parked = n; G.parkedFrame = S.frame; } } }
     else if (G.state === 'debrief' || G.state === 'fail') { W.step(W.dt); simDt = W.dt; }
   }
   if (agentCtl.enabled && agentCtl.resolve && (G.state !== 'play' || G.paused)) agentCtl.done();
