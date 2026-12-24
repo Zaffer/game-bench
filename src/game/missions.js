@@ -382,8 +382,11 @@ export const MISSIONS = {
       const cp = Mission.cp;
       hud.objective('Hold position — incoming hail');
       if (cp < 1) { yield 0.8; yield* sayWait('m5_intro'); }
-      const boss = W.spawnEnemy('frigate', 0, 30, { rot: 0 });
-      gfx.addShake(1); audio.sfx('warp'); audio.sfx('boss_phase'); fx.ring(0, 30, 30, COL.magenta, 0.9, 0.06);
+      // she drops out of warp right on top of you: this is a one-to-one
+      const pl0 = P(), bx = Math.max(-50, Math.min(50, pl0.x)), by = Math.max(-50, Math.min(40, pl0.y + 27));
+      for (const r of [...W.rocks]) if (Math.hypot(r.x - bx, r.y - by) < 14) W.remove(r);
+      const boss = W.spawnEnemy('frigate', bx, by, { rot: 0 });
+      gfx.addShake(1); audio.sfx('warp'); audio.sfx('boss_phase'); fx.ring(bx, by, 30, COL.magenta, 0.9, 0.06);
       hud.objective('');
       if (cp < 1) {
         let pick = null;
@@ -392,7 +395,7 @@ export const MISSIONS = {
             S.flags.signed = true; yield* sayWait('m5_accept_a'); yield 0.6;
             const pl = P(); audio.sfx('overheat'); audio.sfx('alarm', { vol: 0.6 }); gfx.flash(0xffffff, 0.9); gfx.addShake(0.8); fx.nova(pl.x, pl.y, 5, COL.cyan, 0.6); pl.heat = 0; pl.lock = 6; music('none');
             yield 1.4; yield* sayWait('m5_accept_b');
-          } else yield* sayWait(pick.next); }, { x: 0, y: -6, h: 132 }, { pre: 1.6 });
+          } else yield* sayWait(pick.next); }, { x: bx + 9, y: (by + pl0.y) / 2, h: 74 }, { pre: 1.6 });
       } else yield 1.2;
       Mission.checkpoint(1);
       music('boss'); hud.boss(boss); say('m5_boss_start'); W.zoomBias = 1;

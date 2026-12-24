@@ -207,3 +207,5 @@ body.cine #touch{opacity:0}
 .radio-log{max-height:60vh;gap:.25rem;padding-right:.5rem}.radio-log p{margin:0;font-size:.95rem;line-height:1.35}.radio-log b{color:var(--amber);letter-spacing:.06em;font-weight:600}
 
 .toast.crew{display:flex;gap:.7rem;align-items:center;max-width:min(34rem,90vw);font-size:.95rem;letter-spacing:.02em;padding:.4rem .9rem .4rem .4rem}.toast.crew b{letter-spacing:.14em;font-size:.72rem;text-transform:uppercase}.crew-p{width:2.9rem;flex:none;display:block;border:1px solid var(--line2)}.crew-p svg{display:block;width:100%;height:auto}
+
+body.cine .hud-choice{left:auto;right:calc(4vw + var(--sar));bottom:22%;transform:none;width:min(27rem,40vw)}

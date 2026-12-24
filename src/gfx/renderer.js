@@ -65,7 +65,7 @@ export const gfx = {
         card(0x30c8c0, 0, -8, -4, 10, 4, 0.8); // teal bounce from below
         card(0xffffff, 0, 0, 10, 2.5, 2.5, 1.6); // small top highlight
         const pm = new THREE.PMREMGenerator(renderer);
-        scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.55;
+        scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.4;
       } catch (e) { console.warn('env map skipped', e); }
     }
 
@@ -98,7 +98,7 @@ export const gfx = {
     const cg = sceneTex.sample(uvD).g;
     const cb = sceneTex.sample(uvD.sub(cdir)).b;
     let col = vec3(cr, cg, cb);
-    const bloomNode = bloom(sceneTex, 0.85, 0.62, 0.92);
+    const bloomNode = bloom(sceneTex, 0.9, 0.62, 1.3); // threshold above lit-white hulls: only true HDR (emissives, shots, fire) blooms
     this.bloomNode = bloomNode;
     col = col.add(bloomNode.rgb);
     // saturation
@@ -134,7 +134,7 @@ export const gfx = {
     this.camera.fov = w / h < 1 ? 36 * Math.min(1.9, 1 / (w / h)) * 0.72 : 36;
     this.camera.updateProjectionMatrix();
     this.u.aspect.value = w / h;
-    if (this.bloomNode) this.bloomNode.strength.value = 0.85 * this.q.bloom;
+    if (this.bloomNode) this.bloomNode.strength.value = 0.9 * this.q.bloom;
   },
 
   /** Dynamic resolution: nudge render scale to hold frame time. */
