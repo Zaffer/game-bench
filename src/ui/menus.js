@@ -125,6 +125,7 @@ export function showDebrief(r) {
         el('span', { text: 'Kills' }), el('span', { text: r.kills }),
         el('span', { text: 'Sling / slam kills' }), el('span', { text: r.slingKills }),
         el('span', { text: 'Vent kills' }), el('span', { text: r.ventKills }),
+        r.side ? [el('span', { text: 'Side salvage tagged' }), el('span', { text: r.side })] : null,
         el('span', { text: 'Times downed' }), el('span', { text: r.deaths }),
         r.worst ? [el('span', { text: 'Hurt most by' }), el('span', { text: String(r.worst).toUpperCase() })] : null,
         el('span', { text: 'Scrap salvaged' }), el('span', { text: `◈ ${r.scrap}` }),

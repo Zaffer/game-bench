@@ -20,6 +20,23 @@ export const agentCtl = {
   },
   done() { this.budget = 0; if (this.resolve) { const r = this.resolve; this.resolve = null; r(observe()); } },
 };
+/** What an enemy visibly is doing right now (its telegraph), as a person would read it off the screen. */
+function doing(e) {
+  if (e.stun > 0) return 'stunned'; if (e.held > 0) return 'held on your tether';
+  switch (e.kind) {
+    case 'mite': return e.state === 'wind' ? 'winding up a dive (red flash)' : e.state === 'dive' ? 'diving' : 'swarming';
+    case 'welder': return e.latch ? 'latched on, cutting' : 'closing to latch';
+    case 'hauler': return e.state === 'wind' ? 'winding up a rock throw' : e.state === 'seek' ? 'fetching a rock' : 'repositioning';
+    case 'matriarch': return e.state === 'lungeWind' ? 'winding up a lunge' : e.state === 'lunge' ? 'lunging' : 'turning to face you (front is armoured)';
+    case 'bailiff': case 'echoling': return e.burst > 0 ? 'firing a burst' : e._push ? 'rushing you (you are hot)' : 'strafing';
+    case 'notary': return e.linkCut > 0 ? 'link cut' : e.links && e.links.length ? 'shield-linking allies' : 'hiding behind the pack';
+    case 'auditor': return e.state === 'aim' ? (e.st >= 1.05 ? 'laser LOCKED, about to fire' : 'aiming a laser at you') : 'relocating';
+    case 'lien': return 'homing in to explode';
+    case 'frigate': return e.immune ? 'shielded (kill the shield generators)' : e.tractor ? 'holding you in a tractor beam' : e.farT > 3 ? 'pursuing' : 'broadside';
+    case 'echo': return e.dashT > 0 ? 'dashing (untouchable)' : e.novaT > 0 ? 'charging a nova — get clear' : e.lanceT > 0 ? 'lance telegraph' : e.cable ? 'winding up a rock throw' : 'strafing';
+    default: return e.def.attached ? 'mounted on the hull' : 'active';
+  }
+}
 function target(t) { if (t == null) return null; if (typeof t === 'object') return t; const e = W.ents.find((x) => x.id === t && !x.dead); return e || null; }
 const r1 = (v) => Math.round(v * 10) / 10;
 const deg = (dx, dy) => Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
@@ -50,10 +67,10 @@ function observe() {
       tether: p.tether.state === 1 && t ? { id: t.id, kind: t.kind, range: p.st.tether.range } : null, tetherRange: p.st.tether ? p.st.tether.range : 0, weapon: p.st.primary ? p.st.primary.name : null, secondary: p.st.secondary ? p.st.secondary.name : null, maxSpeed: p.st.maxSpeed };
     const ot = hud.objTarget; if (ot && !ot.dead) o.objectiveTarget = { id: ot.id, kind: ot.kind, x: r1(ot.x), y: r1(ot.y), dist: r1(Math.hypot(ot.x - p.x, ot.y - p.y)), bearingDeg: deg(ot.x - p.x, ot.y - p.y) };
     const near = (list, n, f) => list.map((e) => ({ e, d: Math.hypot(e.x - p.x, e.y - p.y) })).filter((k) => k.d < 95).sort((a, b) => a.d - b.d).slice(0, n).map(({ e, d }) => ({ id: e.id, kind: e.kind, x: r1(e.x), y: r1(e.y), dist: r1(d), bearingDeg: deg(e.x - p.x, e.y - p.y), ...f(e) }));
-    o.enemies = near(W.enemies, 24, (e) => ({ vx: r1(e.vx), vy: r1(e.vy), r: e.r, hp: Math.round(e.hp), hpMax: Math.round(e.maxHp), ...(e.shield > 0 ? { shield: Math.round(e.shield) } : {}), ...(e.def.boss ? { boss: true, phase: e.phase } : {}), ...(e.immune ? { immune: true } : {}), ...(e.state && typeof e.state === 'string' ? { state: e.state } : {}), facingDeg: deg(Math.cos(e.rot), Math.sin(e.rot)) }));
+    o.enemies = near(W.enemies, 24, (e) => ({ vx: r1(e.vx), vy: r1(e.vy), r: e.r, hp: Math.round(e.hp), hpMax: Math.round(e.maxHp), ...(e.shield > 0 ? { shield: Math.round(e.shield) } : {}), ...(e.def.boss ? { boss: true, phase: e.phase } : {}), ...(e.immune ? { immune: true } : {}), doing: doing(e), ...(e.linkT > 0 ? { linked: true } : {}), facingDeg: deg(Math.cos(e.rot), Math.sin(e.rot)) }));
     o.enemyCount = W.enemies.length;
     o.perf = { simStepMs: +agentCtl.stepMs.toFixed(3), bullets: W.B.n, entities: W.ents.length };
-    o.rocks = near(W.rocks, 10, (e) => ({ r: r1(e.r), ...(e.hostile > 0 ? { incoming: true } : {}) }));
+    o.rocks = near(W.rocks, 10, (e) => ({ r: r1(e.r), vx: r1(e.vx), vy: r1(e.vy), ...(e.hostile > 0 ? { incoming: true } : {}), ...(e.tetheredBy ? { tethered: true } : {}) }));
     o.props = near(W.props, 12, (e) => ({ r: e.r, ...(e.tetheredBy ? { tethered: true } : {}), ...(e.hp !== Infinity ? { hp: Math.round(e.hp), hpMax: e.maxHp } : {}), ...(e.active !== undefined ? { active: e.active } : {}) }));
     const B = W.B, bl = []; for (let i = 0; i < B.n; i++) { if (B.team[i] !== 1) continue; const d = Math.hypot(B.x[i] - p.x, B.y[i] - p.y); if (d < 26) bl.push({ x: r1(B.x[i]), y: r1(B.y[i]), vx: r1(B.vx[i]), vy: r1(B.vy[i]), dist: r1(d) }); }
     o.bullets = bl.sort((a, b) => a.dist - b.dist).slice(0, 14);

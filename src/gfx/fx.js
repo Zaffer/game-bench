@@ -140,7 +140,7 @@ export const fx = {
     this.puff(x, y, 3 + 2 * s, COL.smoke, 2 + s, 1.6 * s, 1.2 + 0.2 * s, 0.55);
     this.debris(x, y, 4 + 3 * s, 7 + 3 * s, opts.debris);
     if (s >= 1.15) this.burst(x, y, Math.min(3, s * 0.7), col, 4 + s * 3.2);
-    gfx.light(x, y, LIGHTCOL[opts.light || 'fire'], 60 * s, 0.3 + 0.06 * s, 3 + s);
+    gfx.light(x, y, LIGHTCOL[opts.light || 'fire'], 240 * s, 0.34 + 0.07 * s, 3 + s);
     if (s >= 1.6) gfx.shock(x, y, Math.min(1.6, 0.3 * s), 0.11 * s, 0.5 + 0.05 * s);
     gfx.addShake(Math.min(0.9, 0.16 * s));
     if (s >= 2.2) { gfx.chroma(Math.min(1, 0.2 * s)); this.hitstop = Math.max(this.hitstop, Math.min(0.09, 0.02 * s)); }
@@ -154,7 +154,7 @@ export const fx = {
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + Math.random() * 0.1, sp = radius * (2.4 + Math.random() * 1.2); this.p(x, y, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.25, s0: 0.5, s1: 0.05, col, drag: 2.6, stretch: 0.05 }); }
     this.puff(x, y, 8, [0.3, 0.3, 0.34], radius * 1.2, 2.2, 0.8, 0.3);
     this.burst(x, y, 1.2 + power, col, radius * 1.5);
-    gfx.light(x, y, LIGHTCOL.orange, 160 * power, 0.4, 5);
+    gfx.light(x, y, LIGHTCOL.orange, 520 * power, 0.45, 5);
     gfx.shock(x, y, 1.1 * Math.min(1.5, power), radius / 46, 0.5);
     gfx.addShake(0.45 * Math.min(1.5, power)); gfx.chroma(0.5);
   },

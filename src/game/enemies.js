@@ -90,7 +90,9 @@ export function enemyAI(e, dt, W) {
   if (e.thinkT <= 0) { e.thinkT = 0.12 + Math.random() * 0.06; think(e, W); }
   if (def.attached) return attachedAI(e, dt, W);
   if (e.stun > 0) { e.stun -= dt; e.rot += dt * 2 * e.dir; if (e.latch) e.latch = null; if (Math.random() < 0.2) fx.sparks(e.x, e.y, 1, COL.cyan, 4); if (!def.boss) return; }
-  if (e.held > 0) { e.held -= dt; e.rot += dt * 5 * e.dir; if (k === 'lien') e.beep += dt; return; }
+  if (e.held > 0) { e.held -= dt; e.rot += dt * 5 * e.dir; if (k === 'lien') e.beep += dt;
+    if (k === 'notary') { if (!(e.linkCut > 0) && e.links && e.links.length) { for (const o of e.links) if (!o.dead) { o.linkT = 0; o.shield = 0; fx.sparks(o.x, o.y, 6, COL.magenta, 10); } if (W.pop) W.pop(e.x, e.y + 1.5, 'LINK CUT', 'teal'); audio.sfx('shield_down', { vol: 0.6 }); } e.linkCut = 2.6; e.links = null; }
+    return; }
   const tg = e.target; if (!tg) return;
   const d = distTo(e, tg), toT = Math.atan2(tg.y - e.y, tg.x - e.x);
   // off-field enemies hurry back in
@@ -202,7 +204,8 @@ const AI = {
     let gx = tg.x + Math.cos(away + e.dir * 0.2) * 27, gy = tg.y + Math.sin(away + e.dir * 0.2) * 27;
     if (n) { gx = gx * 0.5 + (cx / n + Math.cos(away) * 9) * 0.5; gy = gy * 0.5 + (cy / n + Math.sin(away) * 9) * 0.5; }
     steer(e, gx, gy, d < 14 ? def.speed * 1.3 : def.speed, dt); face(e, e.t * 0.8, 3, dt);
-    if (e.thinkT > 0.1) { // just thought: refresh links
+    if (e.linkCut > 0) { e.linkCut -= dt; e.links = null; }
+    else if (e.thinkT > 0.1) { // just thought: refresh links
       e.links = []; const c = [];
       for (const o of W.enemies) { if (o === e || o.kind === 'notary' || o.dead || o.def.attached || o.kind === 'lien') continue; const dd = distTo(e, o); if (dd < 16) c.push([dd, o]); }
       c.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(3, c.length); i++) e.links.push(c[i][1]);
@@ -267,6 +270,7 @@ const AI = {
   },
   echo(e, dt, W, tg, d, toT) {
     const def = e.def, ph = e.phase;
+    if (e.stun > 0 && e.stun < 100) { e.body.setLinvel({ x: e.vx * 0.94, y: e.vy * 0.94 }, true); return; }
     if (ph === 1 && e.hp < e.maxHp * 0.66) { e.phase = 2; audio.sfx('boss_phase'); if (W.hooks.bossPhase) W.hooks.bossPhase(e, 2); }
     if (ph === 2 && e.hp < e.maxHp * 0.33) { e.phase = 3; audio.sfx('boss_phase'); if (W.hooks.bossPhase) W.hooks.bossPhase(e, 3); }
     const fast = ph === 3 ? 1.25 : 1;
@@ -352,8 +356,10 @@ export function enemyDamageFilter(e, amount, info, W) {
   if (e.def.attached && e.parent && e.kind === 'turret' && e.parent.immune) return amount * 0.6;
   return amount;
 }
-ENEMIES.matriarch.onSlam = (e, dmg, W) => { if (dmg > 25) { e.stun = 4; e.state = 'idle'; fx.ring(e.x, e.y, 12, COL.white, 0.5, 0.08); audio.sfx('boss_phase', { vol: 0.6, pitch: 1.4 }); if (W.hooks.bossStunned) W.hooks.bossStunned(e); } };
+ENEMIES.matriarch.onSlam = (e, dmg, W) => { if (dmg > 12) { e.stun = 4; e.state = 'idle'; fx.ring(e.x, e.y, 12, COL.white, 0.5, 0.08); audio.sfx('boss_phase', { vol: 0.6, pitch: 1.4 }); if (W.hooks.bossStunned) W.hooks.bossStunned(e); } };
 
+// even Echo staggers when you put a rock through it: shield gone, a beat of helplessness
+ENEMIES.echo.onSlam = (e, dmg, W) => { if (dmg > 14) { e.stun = 1.7; e.shield = 0; e.sT = 5; if (e.cable) { W.world.removeImpulseJoint(e.cable.joint, true); e.cable = null; } fx.ring(e.x, e.y, 7, COL.white, 0.4, 0.1); audio.sfx('boss_phase', { vol: 0.5, pitch: 1.6 }); if (W.pop) W.pop(e.x, e.y + 3, 'STAGGERED', 'big'); } };
 export function enemyDeath(e, info, W) {
   const k = e.kind;
   if (k === 'mite' && (e.state === 'wind' || e.state === 'dive')) W._divers = Math.max(0, (W._divers || 1) - 1);

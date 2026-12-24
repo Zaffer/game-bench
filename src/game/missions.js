@@ -10,6 +10,7 @@ import { S } from '../core/save.js';
 import { MISSION_BRIEFS, COMMS } from '../story/script.js';
 import { ENEMIES } from './enemies.js';
 import { makeVortex } from '../gfx/bursts.js';
+import RAPIER from '@dimforge/rapier2d-compat';
 
 const TAU = Math.PI * 2;
 const P = () => W.players[0];
@@ -93,7 +94,7 @@ export const Mission = {
     const rating = ['D', 'C', 'B', 'A', 'S'][Math.max(0, Math.min(4, score))];
     const bonus = rating === 'S' ? 0.5 : rating === 'A' ? 0.25 : 0;
     let worst = '', wv = 0; for (const k in st.by || {}) if (st.by[k] > wv) { wv = st.by[k]; worst = k; }
-    return { id: this.id, worst, time: st.time, kills: st.kills, deaths: st.deaths, retries: this.retries, slingKills: st.slingKills, ventKills: st.ventKills, scrap: Math.round(st.scrap), rating, bonus };
+    return { id: this.id, worst, side: st.side || 0, time: st.time, kills: st.kills, deaths: st.deaths, retries: this.retries, slingKills: st.slingKills, ventKills: st.ventKills, scrap: Math.round(st.scrap), rating, bonus };
   },
 };
 
@@ -139,6 +140,18 @@ export function ensureP2(active) {
 }
 /** Keep a critical tow object from being lost in the void. */
 function leash(obj, max = W.bound - 6) { const d = Math.hypot(obj.x, obj.y); if (d > max && obj.body) { obj.body.setTranslation({ x: (obj.x / d) * (max - 4), y: (obj.y / d) * (max - 4) }, true); obj.body.setLinvel({ x: 0, y: 0 }, true); } }
+/** Weld a prop to a fixed prop until something rips it out. */
+function RAPIER_pin(a, b) { try { return W.world.createImpulseJoint(RAPIER.JointData.fixed({ x: a.x - b.x, y: a.y - b.y }, 0, { x: 0, y: 0 }, 0), b.body, a.body, true); } catch (e) { return null; } }
+function unpin(j) { if (j) { try { W.world.removeImpulseJoint(j, true); } catch (e) { /* already gone with the body */ } } }
+/** Optional salvage: crates hidden off the path. Tether one for a moment and Pip tags it for pickup. Never required. */
+function sideSalvage(spots, each = 70) {
+  const crates = spots.map(([x, y]) => W.spawnProp('cargo', x, y, { side: true })); let got = 0; const hold = new Map();
+  W.hooks.side = (dt) => {
+    for (const c of crates) { if (c.dead) continue; if (c.tetheredBy) { const t = (hold.get(c) || 0) + dt; hold.set(c, t); if (t > 1.1) { for (const q of W.players) if (q && q.tether.target === c) W.tetherRelease(q, true); got++; W.stats.scrap += each; W.stats.side = got; fx.warpIn(c.x, c.y, 2, COL.teal); audio.sfx('pickup_rare'); if (W.pop) W.pop(c.x, c.y + 2, `SALVAGE TAGGED ${got}/${crates.length}  +${each}`, 'teal'); if (got === crates.length) hud.say([{ who: 'pip', text: 'bweep-bweep-BWEEEP!' }, { who: 'kettle', text: 'Pip says that is all of it. Pip is insufferably pleased.' }]); W.remove(c); } } else hold.set(c, 0); }
+  };
+  W.hooks.sideDraw = (A, T) => { for (const c of crates) if (!c.dead && !c.tetheredBy) { const p = W.players[0]; if (p && Math.hypot(c.x - p.x, c.y - p.y) < 60) A.add(c.x, c.y, 0.5, 3.2 + Math.sin(T * 3 + c.id) * 0.5, ...COL.teal, 0.35, T, 1, SHAPE.RING, 0.07); } };
+  return crates;
+}
 function music(m) { audio.music(m); }
 function combat(on) { audio.music(on ? 'combat' : 'calm'); }
 
@@ -207,6 +220,7 @@ export const MISSIONS = {
       this.wreck = W.spawnProp('wreck', 30, 8, { seed: 2, rot: -0.6, r: 8 });
       W.rockField(85, 115, { avoid: [{ x: 30, y: 8, r: 14 }, { x: -70, y: 0, r: 10 }, { x: 6, y: -6, r: 8 }] });
       if (o.cp >= 1) player(6, -6); else player(-70, 0);
+      sideSalvage([[-30, 52], [62, -46]]);
     },
     *script() {
       const m = MISSIONS.m2, cp = Mission.cp;
@@ -241,9 +255,13 @@ export const MISSIONS = {
       }
       Mission.checkpoint(2);
       // the box
-      m.box = W.spawnProp('blackbox', m.wreck.x - 9, m.wreck.y - 6); fx.ring(m.box.x, m.box.y, 4, COL.amber, 0.5);
-      say('m2_box'); hud.objective('Tether the black box fragment', m.box);
-      yield () => !!m.box.tetheredBy;
+      // the fragment is pinned under a hull plate: only a YANK tears it loose (the verb, required once)
+      m.box = W.spawnProp('blackbox', m.wreck.x - 6.2, m.wreck.y - 4.2); fx.ring(m.box.x, m.box.y, 4, COL.amber, 0.5);
+      const pin = RAPIER_pin(m.box, m.wreck);
+      say('m2_box'); hud.objective('Tether the pinned fragment and YANK it free', m.box); hud.hint(G('{tether} the black box, then {kick} to YANK it out of the wreck'));
+      let freed = false; W.hooks.yanked = (pl, e) => { if (e === m.box && !freed) { freed = true; unpin(pin); const a = Math.atan2(pl.y - e.y, pl.x - e.x); e.body.applyImpulse({ x: Math.cos(a) * 30, y: Math.sin(a) * 30 }, true); fx.explosion(e.x, e.y, 1.2, COL.amber, { light: 'amber' }); fx.debris(e.x, e.y, 14, 12); if (W.pop) W.pop(e.x, e.y + 2, 'TORN FREE', 'big'); } };
+      yield () => freed;
+      hud.hint('');
       combat(true); say('m2_wave2'); hud.objective('Protect the fragment until Kettle plots the jump');
       w = wave([['bailiff', 1], ['notary', 1], ['mite', 6]], { rmin: 34, rmax: 42 });
       let t = 40; W.hooks.step = (dt) => { t -= dt; hud.timer(t > 0 ? `JUMP PLOT ${Math.ceil(t)}s` : ''); leash(m.box); };
@@ -270,6 +288,7 @@ export const MISSIONS = {
       if (!(o.cp >= 1)) for (const [x, y] of cp) this.cells.push(W.spawnProp('cell', x, y));
       W.rockField(64, 104, { avoid: [{ x: 0, y: 0, r: 40 }, ...cp.map(([x, y]) => ({ x, y, r: 5 }))] });
       player(12, -26);
+      sideSalvage([[-58, -58], [70, -30]]);
     },
     *script() {
       const m = MISSIONS.m3, penny = m.penny, cp = Mission.cp;
@@ -331,6 +350,7 @@ export const MISSIONS = {
       this.wrecks = spots.map(([x, y, r], i) => W.spawnProp('wreck', x, y, { seed: i + 3, rot: rnd(TAU), r }));
       W.rockField(95, 128, { avoid: [...spots.map(([x, y, r]) => ({ x, y, r: r + 5 })), { x: -112, y: 0, r: 12 }, { x: -62, y: -8, r: 10 }], max: 3.6 });
       if (o.cp >= 1) player(-62, -8); else player(-112, 0);
+      sideSalvage([[-60, 72], [52, -18], [84, 70]]);
     },
     *script() {
       const m = MISSIONS.m4, cp = Mission.cp; let w;
@@ -384,6 +404,7 @@ export const MISSIONS = {
     setup() {
       W.rockField(52, 106, { avoid: [{ x: 0, y: 26, r: 26 }, { x: 0, y: -40, r: 10 }], max: 3.4 });
       player(0, -42); P().aim = Math.PI / 2; P().rot = Math.PI / 2;
+      sideSalvage([[-70, -30], [72, 44]]);
     },
     *script() {
       const cp = Mission.cp;
@@ -409,7 +430,7 @@ export const MISSIONS = {
       hud.objective('Destroy the shield generators on the Fine Print');
       let tip = 0, esc = 14, ph = 1;
       W.hooks.immuneHit = () => { if (++tip === 20) hud.hint('The hull is shielded. Destroy the glowing SHIELD GENERATORS on its flanks first'); };
-      W.hooks.bossPhase = (e, n) => { ph = n; hud.hint(''); if (n === 2) { say('m5_phase2'); hud.objective('Break the Fine Print'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS DOWN', 'big'); } else if (n === 1) { hud.objective('Backup generators — knock them out again'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS RE-ARMED', 'big'); tip = 0; } else { say('m5_phase3'); audio.intensity(1); } };
+      W.hooks.bossPhase = (e, n) => { ph = n; hud.hint(''); if (n === 2) { if (!W._p2said) { W._p2said = true; say('m5_phase2'); } hud.objective('Break the Fine Print'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS DOWN', 'big'); } else if (n === 1) { hud.objective('Backup generators — knock them out again'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS RE-ARMED', 'big'); tip = 0; } else { say('m5_phase3'); audio.intensity(1); } };
       W.hooks.tractor = () => hud.hint(G('REPOSSESSION BEAM — {kick} to break free, or put a rock between you'));
       W.hooks.tractorBroken = () => hud.hint('');
       W.hooks.bossChase = () => { if (W.pop) W.pop(boss.x, boss.y + 6, 'PURSUIT', 'big'); };
@@ -431,6 +452,7 @@ export const MISSIONS = {
       W.rockField(60, 112, { avoid: [{ x: 0, y: 30, r: 20 }, { x: -30, y: -92, r: 24 }, { x: -6, y: -14, r: 9 }, ...spots.map(([x, y, r]) => ({ x, y, r: r + 4 }))], max: 3.4 });
       if (o.cp >= 1) player(-6, -14); else player(-14, -66);
       P().aim = Math.PI / 2; P().rot = Math.PI / 2;
+      sideSalvage([[-78, 52], [80, 0], [30, 96]]);
     },
     *script() {
       const m = MISSIONS.m6, L = m.lantern, cp = Mission.cp;

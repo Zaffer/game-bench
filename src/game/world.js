@@ -363,7 +363,8 @@ export const W = {
       if (mouse && Math.hypot(p.aimX - e.x, p.aimY - e.y) < e.r + 1.2) score = -100 + Math.hypot(p.aimX - e.x, p.aimY - e.y);
       else { const proj = ox * dx + oy * dy; if (proj < 0) continue; const perp = Math.abs(ox * dy - oy * dx); const tol = e.r + (mouse ? 0.9 : 1.6) + proj * (mouse ? 0.02 : 0.07); if (perp > tol) continue; score = proj - e.r + perp * 1.5; }
       // prefer mission-critical things slightly
-      if (e.type === 'prop' && (e.kind === 'blackbox' || e.kind === 'cell')) score -= 4;
+      if (e.type === 'prop' && (e.kind === 'blackbox' || e.kind === 'cell' || e.kind === 'cargo')) score -= 14; // the thing the mission wants is the thing you get
+      else if (e.fixed) score += 7; // hulls and wrecks are anchors of last resort
       if (score < bs) { bs = score; best = e; }
     }
     return best;
@@ -389,10 +390,21 @@ export const W = {
       const e = t.target;
       if (t.joint) this.world.removeImpulseJoint(t.joint, true);
       e.tetheredBy = null;
-      if (!e.dead) { const sp = Math.hypot(e.vx, e.vy); if (sp > 9) { e.thrownT = 3; e.thrownBy = p; e.wasThrown = true; if (!silent) audio.sfx('tether_release', { vol: 0.8, pitch: clamp(0.8 + sp / 60, 0.8, 1.6) }); } }
+      if (!e.dead) { let sp = Math.hypot(e.vx, e.vy); if (sp > 9) { e.thrownT = 3; e.thrownBy = p; e.wasThrown = true;
+          // the throw you meant: if something hostile sits near the line of flight, the release bends onto it and gets a floor on speed
+          const tg = !silent && e.body && !e.fixed ? this.slingTarget(e) : null;
+          if (tg) { sp = Math.max(sp, 26); const tt = Math.hypot(tg.x - e.x, tg.y - e.y) / sp, ax = tg.x + tg.vx * tt * 0.7 - e.x, ay = tg.y + tg.vy * tt * 0.7 - e.y, al = Math.hypot(ax, ay) || 1; e.body.setLinvel({ x: (ax / al) * sp, y: (ay / al) * sp }, true); e.vx = (ax / al) * sp; e.vy = (ay / al) * sp; e.slingAt = tg; fx.ring(e.x, e.y, 2.5 + e.r, COL.teal, 0.25, 0.1, 0.8); }
+          if (!silent) audio.sfx('tether_release', { vol: 0.8, pitch: clamp(0.8 + sp / 60, 0.8, 1.6) }); } }
       if (this.hooks.released) this.hooks.released(p, e);
     }
     t.state = 0; t.target = null; t.joint = null; t.cd = 0.12; t.toggled = false;
+  },
+  /** Hostile nearest the towed object's line of flight (±~20°, 42 m). Used for the release assist and the on-screen cue. */
+  slingTarget(e) {
+    const sp = Math.hypot(e.vx, e.vy); if (sp < 7) return null;
+    const dx = e.vx / sp, dy = e.vy / sp; let best = null, bs = 0.36;
+    for (const o of this.enemies) { if (o.dead || o === e || o.def.attached) continue; const ox = o.x - e.x, oy = o.y - e.y, d = Math.hypot(ox, oy); if (d > 42 || d < 0.5) continue; const a = Math.abs(angDiff(Math.atan2(oy, ox), Math.atan2(dy, dx))) - Math.atan2(o.r, d); const sc = a - (o.def.boss ? 0.1 : 0); if (sc < bs) { bs = sc; best = o; } }
+    return best;
   },
   tetherYank(p) {
     const t = p.tether, e = t.target; if (t.state !== 1 || !e || !e.body) return false;
@@ -455,6 +467,7 @@ export const W = {
     p.roll += (clamp(-lat * 0.012, -0.7, 0.7) - p.roll) * Math.min(1, dt * 9);
     // engines
     p.engT -= dt; const sp = Math.hypot(vx, vy);
+    if (st.sputter && sp > 3 && Math.random() < dt * 1.6) { p.engT = 0.16; fx.puff(p.x - Math.cos(p.aim) * p.r, p.y - Math.sin(p.aim) * p.r, 2, [0.16, 0.14, 0.13], 2.5, 1.3, 0.7, 0.55); if (Math.random() < 0.3) audio.sfx('hit_rock', { vol: 0.12, pitch: 0.5 }); }
     if (p.engT <= 0 && (sp > 1.5 || (mx * mx + my * my) > 0.05)) { p.engT = 0.011; const eng = p.mesh.userData.engines; const c = Math.cos(p.aim), s = Math.sin(p.aim); for (const g of eng) fx.engine(p.x + (g.x * c - g.y * s) * VIS, p.y + (g.x * s + g.y * c) * VIS, Math.atan2(vy, vx), sp, p.color, 0.8 + sp * 0.02); }
     // kick
     p.kickT -= dt; if (p.kicks < st.kicks && p.kickT <= 0) { p.kicks++; p.kickT = st.kickCd; if (p.kicks === st.kicks) p.kickT = 0; }
@@ -551,7 +564,7 @@ export const W = {
         this.shoot(m.x, m.y, a, w.speed * (w.count > 3 ? rnd(0.85, 1.1) : 1), w.dmg * hot * (crit ? st.critMul : 1), p.team, { life: w.life, color: crit || hot > 1.34 ? 'white' : colName, owner: p.id, size: w.size * (crit ? 1.35 : 1) * (1 + (hot - 1) * 0.7), knock: w.knock, crit, ivx: p.vx * 0.25, ivy: p.vy * 0.25 });
       }
       fx.muzzle(m.x, m.y, p.aim, col, w.count > 3 ? 1.6 : 1);
-      gfx.light(m.x, m.y, LIGHTCOL[colName] || 0xffffff, 14, 0.07, 2);
+      gfx.light(m.x, m.y, LIGHTCOL[colName] || 0xffffff, 55, 0.09, 2.2);
       audio.sfx(w.sfx, { vol: 0.75, pitch: 0.94 + Math.random() * 0.12 });
       const k = w.count > 3 ? 0.5 : 0.12 + w.dmg * 0.006; gfx.kick(-Math.cos(p.aim) * k, -Math.sin(p.aim) * k);
       if (w.count > 3) { gfx.addShake(0.2); input.rumble(p.index, 0.5, 0.3, 80); p.body.applyImpulse({ x: -Math.cos(p.aim) * 3 * p.mass, y: -Math.sin(p.aim) * 3 * p.mass }, true); }
@@ -652,6 +665,7 @@ export const W = {
     if (!this.hold) this._bullets(dt); this._pickups(dt);
     if (this._later.length) { const q = this._later; this._later = []; for (const f of q) f(); }
     if (this.hooks.step) this.hooks.step(dt);
+    if (this.hooks.side) this.hooks.side(dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     for (let i = this.beams.length - 1; i >= 0; i--) { this.beams[i].life -= dt; if (this.beams[i].life <= 0) this.beams.splice(i, 1); }
     this._sweep();
@@ -675,7 +689,7 @@ export const W = {
         if (!thrown && !selfThrown && o.type !== 'player') return;
         if (o.type === 'player') { if (o.kicking > 0 || o.st.thorns) this.damage(v, (o.st.thorns || 0) + (o.kicking > 0 ? 8 : 0), { src: o }); return; }
         const slam = (thrower && thrower.st && thrower.st.tether ? thrower.st.tether.slam : 1) * 1.0;
-        const mr = o.fixed ? 3 : clamp(o.mass / v.mass, 0.4, 4);
+        const mr = o.fixed ? 3 : v.def.boss ? clamp(o.mass / 2.4, 0.9, 4) : clamp(o.mass / v.mass, 0.4, 4);
         const dmg = base * 2.6 * mr * slam * (thrown ? 1.5 : 0.8);
         if (v.def.onSlam) v.def.onSlam(v, dmg, this);
         this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: true, ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
@@ -819,7 +833,7 @@ export const W = {
     this._thr = (this._thr || 0) + (Math.min(1, thr / 9) - (this._thr || 0)) * Math.min(1, dt * 0.9);
     let h = (33 + this._thr * 12) * z * (gfx.h < 800 ? 0.9 : 1);
     if (bossFit) h = Math.max(h, Math.min(68 * z, bossFit * 1.45));
-    if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect, maxy - miny) * 1.25 + 26; h = Math.max(h, need * 1.25); }
+    if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect * 1.15, (maxy - miny) * 1.45) + 30; h = Math.max(h, need * 1.3); c.y -= 0; cy -= (maxy - miny) * 0.06 + 1.5; } // margins: the comms box and hint bar live at the bottom
     const p0 = this.players[0]; if (p0) h += Math.min(6, Math.hypot(p0.vx, p0.vy) * 0.12);
     if (this.zoomBias) h *= this.zoomBias;
     c.th = clamp(h, 12, 150);
@@ -886,6 +900,7 @@ export const W = {
         const nx = -(ey - y) / (d || 1), ny = (ex - x) / (d || 1), sag = Math.min(slack * 0.35, 3) * Math.sin(T * 2 + p.index);
         for (let i = 1; i <= N; i++) { const u = i / N, s = Math.sin(u * Math.PI) * sag + (wire ? (Math.random() - 0.5) * 0.35 * Math.sin(u * Math.PI) : 0); const qx = x + (ex - x) * u + nx * s, qy = y + (ey - y) * u + ny * s; A.line(lx, ly, qx, qy, 0.3, wire ? 0.34 : 0.22, c[0], c[1], c[2], slack < 0.3 ? 1 : 0.6); lx = qx; ly = qy; }
         A.add(ex, ey, 0.5, e.r * 2.3 + 0.6, c[0], c[1], c[2], 0.5, 0, 1, SHAPE.RING, 0.06);
+        if (e.body && !e.fixed) { const sv = Math.hypot(e.vx, e.vy); if (sv > 7) { const tgt = this.slingTarget(e), ux = e.vx / sv, uy = e.vy / sv, len = Math.min(30, sv * 0.9); if (tgt) { A.line(ex, ey, tgt.x, tgt.y, 0.45, 0.2, 3.2, 3.0, 1.2, 0.85); A.add(tgt.x, tgt.y, 0.7, tgt.r * 2.4 + 1.6 + Math.sin(T * 14) * 0.25, 3.2, 3.0, 1.2, 0.95, T * 3, 1, SHAPE.RING, 0.1); } else for (let i = 1; i <= 5; i++) A.add(ex + ux * len * (i / 5), ey + uy * len * (i / 5), 0.45, 0.28, c[0], c[1], c[2], 0.5 - i * 0.07); } }
       } else if (t.state === 3) { const k = t.t / 0.16; A.line(x, y, x + (t.ax - x) * (1 - k * 0.5), y + (t.ay - y) * (1 - k * 0.5), 0.3, 0.18, ...COL.teal, k); }
       if (p.down) { // revive ring
         A.add(x, y, 0.5, 4.5 * 2, 3, 0.4, 0.3, 0.35 + 0.2 * Math.sin(T * 6), 0, 1, SHAPE.RING, 0.03);
@@ -921,13 +936,14 @@ export const W = {
         if (e.def.attached) continue; const dx = e.x - c.x, dy = e.y - cy; if (Math.abs(dx) < hw + e.r && Math.abs(dy) < hh + e.r) continue;
         const k = Math.min(hw / Math.abs(dx || 1e-3), hh / Math.abs(dy || 1e-3)), ex = c.x + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx);
         const far = Math.hypot(dx, dy), al0 = Math.max(0.25, 1 - (far - hh) / 70), hot = e.kind === 'auditor' && e.state === 'aim' || e.kind === 'lien' || e.def.boss;
-        const col = hot ? COL.red : e.def.faction === 'gleaner' ? COL.green : e.def.faction === 'echo' ? COL.violet : COL.magenta, sz = e.def.boss ? 2.0 : hot ? 1.25 : 0.85, al = e.def.boss ? 0.95 : hot ? Math.max(0.6, al0) : al0;
+        const col = hot ? COL.red : e.def.faction === 'gleaner' ? COL.green : e.def.faction === 'echo' ? COL.violet : COL.magenta, small = e.kind === 'mite' || e.kind === 'echoling', sz = e.def.boss ? 2.0 : hot ? 1.25 : small ? 0.5 : 0.85, al = e.def.boss ? 0.95 : hot ? Math.max(0.6, al0) : small ? al0 * 0.55 : al0;
         A.add(ex, ey, 0.6, sz * (hot ? 1 + 0.25 * Math.sin(T * 14) : 1), col[0], col[1], col[2], al, a, 1.9, SHAPE.BOLT, 0);
       }
     }
     // the ship's own glow lights nearby rock and hull
     const p0 = this.players[0]; if (p0 && !p0.down && this.mode !== 'hub') { gfx.shipLight.position.set(p0.x - Math.cos(p0.aim) * 1.5, p0.y - Math.sin(p0.aim) * 1.5, 2.6); gfx.shipLight.intensity = 16 + Math.min(14, Math.hypot(p0.vx, p0.vy) * 0.6) + (p0.heat / p0.st.heatCap) * 22; gfx.shipLight.color.setRGB(0.4 + (p0.heat / p0.st.heatCap) * 0.8, 0.9 - (p0.heat / p0.st.heatCap) * 0.4, 0.85 - (p0.heat / p0.st.heatCap) * 0.6); } else gfx.shipLight.intensity = 0;
     if (this.hooks.draw) this.hooks.draw(A, T);
+    if (this.hooks.sideDraw) this.hooks.sideDraw(A, T);
   },
 };
 

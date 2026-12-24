@@ -48,7 +48,7 @@ export const hud = {
     let lines = typeof keyOrLines === 'string' ? COMMS[keyOrLines] : keyOrLines;
     if (!lines || !lines.length) return;
     if (opts.pool) lines = [lines[(Math.random() * lines.length) | 0]];
-    for (const l of lines) this.q.push({ who: l.who, text: l.text, bark: false, tut: !!opts.tut });
+    for (const l of lines) this.q.push({ who: l.who, text: l.text, bark: false, tut: !!opts.tut, keep: !!opts.keep, t: W.time });
   },
   /** The taught thing just happened (or the objective moved on): stale tutorial chatter is dropped, never queued behind the action. */
   dropTut() { if (this.q.length) this.q = this.q.filter((l) => !l.tut); if (this.cur && this.cur.tut) this.curT = Math.min(this.curT, 0.5); },
@@ -65,10 +65,10 @@ export const hud = {
     const pool = BARKS[event]; if (!pool || !pool.length) return;
     const l = pool[(Math.random() * pool.length) | 0];
     this.lastBark = now; this.barkCd[event] = now;
-    this.q.push({ who: l.who, text: l.text, bark: true });
+    this.q.push({ who: l.who, text: l.text, bark: true, t: W.time });
   },
   objective(text, target = null) {
-    if (text !== this.objText) { this.dropTut(); this.objText = text || ''; this.eObjT.innerHTML = this.objText; this.eObj.classList.toggle('on', !!text); if (text) { this.eObj.classList.remove('pulse'); void this.eObj.offsetWidth; this.eObj.classList.add('pulse'); audio.sfx('objective', { vol: 0.5 }); } }
+    if (text !== this.objText) { this.dropTut(); if (text) { const now = W.time; this.q = this.q.filter((l) => l.keep || l.t >= now - 0.02); if (this.cur && !this.cur.keep && this.cur.t < now - 0.02) this.curT = Math.min(this.curT, 0.9); } this.objText = text || ''; this.eObjT.innerHTML = this.objText; this.eObj.classList.toggle('on', !!text); if (text) { this.eObj.classList.remove('pulse'); void this.eObj.offsetWidth; this.eObj.classList.add('pulse'); audio.sfx('objective', { vol: 0.5 }); } }
     this.objTarget = target;
   },
   hint(html) { if (html === this.hintHtml) return; this.hintHtml = html || ''; this.eHint.innerHTML = this.hintHtml; this.eHint.classList.toggle('on', !!html); },

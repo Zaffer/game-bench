@@ -70,7 +70,7 @@ const M = [
   { id: 'heartfire', slot: 'reactor', name: 'Heartfire', tier: 2, mass: 3.2, power: 0, supply: 40, cost: 420, time: 110, desc: 'Military-grade core. The serial numbers have been filed off twice.' },
   { id: 'lanterncore', slot: 'reactor', name: 'Lantern Shard', tier: 3, mass: 2.4, power: 0, supply: 58, cost: 900, time: 240, desc: 'A sliver of the gate itself. It hums a tune you almost remember.' },
   // ── ENGINE ─────────────────────────────────────────────────────────────────
-  { id: 'tug', slot: 'engine', name: 'Tug Thruster', tier: 0, mass: 2.0, power: 2, thrust: 230, kickCd: 1.5, kicks: 1, cost: 0, time: 0, desc: 'Built to push freighters at walking pace. Tries its best.' },
+  { id: 'tug', slot: 'engine', name: 'Tug Thruster', tier: 0, mass: 2.0, power: 2, thrust: 175, kickCd: 1.9, kicks: 1, sputter: 1, cost: 0, time: 0, desc: 'Built to push freighters at walking pace. Coughs. Tries its best.' },
   { id: 'vector', slot: 'engine', name: 'Vector Jets', tier: 1, mass: 2.2, power: 4, thrust: 350, kickCd: 1.25, kicks: 1, cost: 120, time: 35, desc: 'Gimballed nozzles. Snappier turns, shorter kick cooldown.' },
   { id: 'scream', slot: 'engine', name: 'Scream Drive', tier: 2, mass: 2.6, power: 8, thrust: 520, kickCd: 1.05, kicks: 2, cost: 400, time: 100, desc: 'Two kick charges and a top speed that makes Kettle file complaints.' },
   { id: 'slip', slot: 'engine', name: 'Slipstream', tier: 3, mass: 2.4, power: 11, thrust: 700, kickCd: 0.8, kicks: 3, cost: 820, time: 200, desc: 'Three kicks. You are briefly not where physics thinks you are.' },
@@ -147,7 +147,7 @@ export function computeStats(frameId, loadout, tune = {}) {
   // accel in u/s^2, top speed in u/s. Mass matters, with diminishing sting.
   const massF = Math.pow(16 / mass, 0.55);
   const maxSpeed = Math.min(46, 10.5 + thrust * 0.034 * massF);
-  const accel = 40 + thrust * 0.34 * massF;
+  const accel = 62 + thrust * 0.3 * massF; // response stays crisp even on the tug: the rustbucket is slow, never mushy
   const utils = [mods.util1, mods.util2].filter(Boolean);
   const u = (k, d = 0) => utils.reduce((a, m) => Math.max(a, m[k] || 0), d);
   const heatCap = (rad && rad.heatCap) || 100;
@@ -176,7 +176,7 @@ export function computeStats(frameId, loadout, tune = {}) {
     frame, mods, mass: +mass.toFixed(1), powerUse: +powerUse.toFixed(1), powerCap: +powerCap.toFixed(1), powerOK: powerUse <= powerCap + 1e-6,
     hull, armor: pl ? pl.armor || 0 : 0, thorns: pl ? pl.thorns || 0 : 0,
     shield: sh ? Math.round(sh.shield * tOut(T(sh))) : 0, shieldRegen: sh ? sh.regen : 0, shieldDelay: sh ? sh.delay : 0, reflect: sh ? sh.reflect || 0 : 0,
-    accel: +accel.toFixed(1), maxSpeed: +maxSpeed.toFixed(1), kickCd: eng ? eng.kickCd : 1.8, kicks: eng ? eng.kicks : 1,
+    accel: +accel.toFixed(1), maxSpeed: +maxSpeed.toFixed(1), kickCd: eng ? eng.kickCd : 1.8, kicks: eng ? eng.kicks : 1, sputter: eng ? eng.sputter || 0 : 0,
     heatCap, cooling: +cooling.toFixed(1), ventMul: +ventMul.toFixed(2),
     tether: te ? { range: te.range * (1 + 0.06 * T(te)), strength: te.strength * tOut(T(te)), yank: te.yank * tOut(T(te)), wire: (te.wire || 0) * tOut(T(te)), slam: te.slam || 1 } : null,
     primary, secondary,
