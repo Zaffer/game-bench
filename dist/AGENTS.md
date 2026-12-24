@@ -61,7 +61,7 @@ World units are metres; +x is right, +y is up; bearings are degrees counter-cloc
   - `player`: position, velocity, `hull`, `shield`, `heat/heatCap`, `overheated`, `kicks`, `tether` (`{id, kind}` or null), `tetherRange`, `down`, `invulnerable`.
   - `objectiveTarget`: `{ id, kind, x, y, dist, bearingDeg }` when the HUD shows a nav marker.
   - `enemies[]`: `{ id, kind, x, y, vx, vy, r, hp, hpMax, dist, bearingDeg, facingDeg, doing, linked?, shield?, boss?, phase?, immune? }` — `doing` is the telegraph a player reads off the screen ("winding up a dive", "laser LOCKED", "stunned"…); `linked: true` = currently protected by a Notary.
-  - `rocks[]` (nearest, with `vx, vy`; `incoming: true` = thrown at you; while you swing one, releasing the tether throws it along its velocity and the release bends onto a hostile within ~20° — the same aim-line a player sees), `props[]` (black box, power cells, pylons `active`, the Penny…), `bullets[]` (hostile, near you), `missiles[]`, `pickups`.
+  - `rocks[]` (nearest, with `vx, vy`; `incoming: true` = thrown at you; while you swing one, releasing the tether throws it along its velocity and the release bends onto a hostile within ~28° — the same aim-line a player sees), `props[]` (black box, power cells, pylons `active`, the Penny…), `bullets[]` (hostile, near you), `missiles[]`, `pickups`.
 
 `ui()` / `click()` only ever see the top-most layer (a confirm dialog hides what is under it), the same as for a person. In a Scram match the five rods are listed too (focus one to read its ability); the actions are the `ROLL` / `PUSH` / `BANK` buttons.
 
@@ -88,7 +88,7 @@ while (o.scene === 'play') {
   (light things fly to you, you fly to heavy things). Slung rocks/enemies do heavy collision damage, and sling kills usually drop a repair pickup and bleed heat.
   Release while the towed object is moving roughly toward a hostile (within ~28° of its line of flight, 42 m): the throw
   bends onto that target and keeps curving gently until it connects or passes — the same help a human gets from the yellow aim line.
-- Some objectives **need** the tether: in mission 2 the black-box fragment is pinned in the wreck — tether it, then KICK to YANK it free; in mission 4 brood pods (`props` with `kind:"cell"`) are welded to wrecks — tether one and YANK to rip it off (bullets do nothing). Dragging a Notary on your tether cuts its shield link for a few seconds.
+- Some objectives **need** the tether: in mission 2 the black-box fragment is pinned in the wreck — tether it, then KICK to YANK it free; in mission 4 brood pods (`props` with `kind:"cell"`) are welded to wrecks — tether one and YANK to rip it off (bullets barely scratch them). Dragging a Notary on your tether cuts its shield link for a few seconds.
 - **Optional salvage**: story missions hide a few crates (`props` with `kind:"cargo"`). Keep one on your tether for about a second and Pip tags it for pickup (+scrap). Never required.
 - Mission objects are delivered by towing them: black box → the Bad Penny (inside the dashed crane-reach ring, ~33 m from the ship's centre),
   power cells → empty pylons (`props` with `kind:"pylon", active:false`), contract crates → the beacon at (−60, 0).

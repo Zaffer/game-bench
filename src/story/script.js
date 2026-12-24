@@ -353,7 +353,7 @@ export const COMMS = {
     { who: 'kettle', text: "The Runt is now several Runts. Recovering the pilot-shaped one." },
     { who: 'tam', text: "That's coming out of your wages. And my heart. Mostly your wages." },
     { who: 'pip', text: "Bweeeeeoooo..." },
-    { who: 'oda', text: "Thirty-seven wrecks out there, Rook. Don't you dare make it thirty-eight." },
+    { who: 'oda', text: "The Hollow has enough wrecks in it, Rook. Don't you dare add another." },
   ],
   retry: [
     { who: 'tam', text: "Hammered her straight. Ish. Go again." },
