@@ -420,7 +420,7 @@ export const MISSIONS = {
 
   // ═════════════════════════════════════ M5 — TERMS & CONDITIONS ═══════════════════════════
   m5: {
-    theme: 'combine', seed: 15, bound: 112, par: 560, sub: 'An offer, in writing', music: 'none', tough: 2.1, dmg: 1.55,
+    theme: 'combine', seed: 15, bound: 112, par: 560, sub: 'An offer, in writing', music: 'none', tough: 2.4, dmg: 1.55,
     setup() {
       W.rockField(52, 106, { avoid: [{ x: 0, y: 26, r: 26 }, { x: 0, y: -40, r: 10 }], max: 3.4 });
       player(0, -42); P().aim = Math.PI / 2; P().rot = Math.PI / 2;
@@ -471,7 +471,7 @@ export const MISSIONS = {
 
   // ═════════════════════════════════════ M6 — BAD PENNY ════════════════════════════════════
   m6: {
-    theme: 'lantern', seed: 21, bound: 118, par: 640, sub: 'The Lantern', music: 'calm', tough: 2.4, dmg: 1.6,
+    theme: 'lantern', seed: 21, bound: 118, par: 640, sub: 'The Lantern', music: 'calm', tough: 2.7, dmg: 1.6,
     setup(o) {
       this.lantern = W.spawnProp('lantern', 0, 30, {}); this.lantern.mesh.position.z = -14; this.lantern.noBlock = true;
       try { const v = makeVortex(gfx.qName === 'low' ? 1200 : gfx.qName === 'medium' ? 3500 : 8000, 36); v.position.set(0, 30, -4); W.root.add(v); this.vortex = v; } catch (e) { this.vortex = null; }
