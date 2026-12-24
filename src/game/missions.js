@@ -373,6 +373,18 @@ export const MISSIONS = {
         w = wave([['hauler', 3], ['mite', 12]], { rmin: 30, rmax: 42 });
         yield 8; w = w.concat(wave([['hauler', 1], ['mite', 8]], { rmin: 32, rmax: 44 }));
         yield allDead(w); hud.hint('');
+        // brood pods welded to the dead hulls: bullets do nothing, the cable does. (The tether, required.)
+        { const pl = P(); const hosts = m.wrecks.slice().sort((a, b) => dist(a, pl) - dist(b, pl)).slice(0, 3);
+          const pods = hosts.map((wk) => { const a = Math.atan2(pl.y - wk.y, pl.x - wk.x), d = wk.r * 0.82 + 1.4; const pod = W.spawnProp('cell', wk.x + Math.cos(a) * d, wk.y + Math.sin(a) * d, { pod: true }); pod.pin = RAPIER_pin(pod, wk); fx.warpIn(pod.x, pod.y, 2, COL.green); return pod; });
+          let torn = 0, hatch = 2.5;
+          hud.say([{ who: 'tam', text: "Brood pods, welded to our hulls. Don't shoot them. TEAR them off — cable and a hard yank." }]);
+          hud.hint(G('{tether} a brood pod, then {kick} to YANK it off the hull. Every pod keeps hatching Mites'));
+          const prevY = W.hooks.yanked;
+          W.hooks.yanked = (plr, e) => { if (!e.pod || e.dead) return; torn++; unpin(e.pin); fx.explosion(e.x, e.y, 2, COL.green, { light: 'green' }); W.blast(e.x, e.y, 7, 45, TEAM.PLAYER, { src: plr, sling: true }); if (W.pop) W.pop(e.x, e.y + 2, `TORN OFF ${torn}/3`, 'big'); W._later.push(() => W.remove(e)); hud.hint(G('{tether} the next pod · {kick} to YANK it off')); };
+          yield () => { hatch -= W.dt; const live = pods.filter((q) => !q.dead); if (hatch <= 0) { hatch = 6.5; if (W.enemies.length < 14) for (const q of live) { W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true, hpMul: 1.8 }); W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true, hpMul: 1.8 }); fx.puff(q.x, q.y, 3, [0.2, 0.5, 0.2], 3, 1.6, 0.7, 0.5); } }
+            let near = null, nd = 1e9; for (const q of live) { const dd = nearestPlayerDist(q); if (dd < nd) { nd = dd; near = q; } }
+            hud.objective(`Rip the brood pods off the hulls (${torn}/3)`, near); return torn >= 3; };
+          W.hooks.yanked = prevY; hud.hint(''); hud.objective('Survive the Gleaner harvesters'); yield fieldClear; }
         say('m4_welders');
         let lat = 0; W.hooks.latched = () => { if (!lat) { lat = 7; hud.hint(G('A WELDER has latched on — {kick} to shake it off')); } };
         W.hooks.step = (dt) => { if (lat > 0) { lat -= dt; if (lat <= 0) { hud.hint(''); lat = 0.0001; } } };
