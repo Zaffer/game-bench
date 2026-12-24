@@ -188,7 +188,7 @@ export const MISSIONS = {
       // the hook, staged: back out to the thing you just stripped
       yield* beat('m1_home', { x: (penny.x + P().x) / 2 + 3, y: (penny.y + P().y) / 2, h: 52 }, { pre: 0.9, post: 0.2, keep: true });
       yield* beat('m1_outro', { x: m.wreck.x, y: m.wreck.y + 2, h: 50 }, { pre: 1.8, keep: true });
-      hud.banner('BAD PENNY', 'registry plate — recovered wreck MCV-0419', 4200); audio.sfx('boss_phase', { vol: 0.7 });
+      hud.banner('BAD PENNY', 'registry MC-7714 — the wreck you just stripped', 4200); audio.sfx('boss_phase', { vol: 0.7 });
       yield 4.2; endBeat();
     },
   },

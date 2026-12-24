@@ -402,3 +402,85 @@
   .room,.sec,.rv-side,.hub,.dlg-pic.in,.dlg-box.in{animation:none}
   .hub .portrait>svg,.hub .portrait>svg *{animation:none!important}
 }
+
+/* ── an inhabited ship: crew drift between rooms, get overheard, and the rooms notice ───── */
+.hub-head{grid-row:1;grid-column:1}.hub-main{grid-row:2;grid-column:1;min-height:0}.hub-foot{grid-row:3;grid-column:1}
+.room-crew{max-width:100%;min-width:0;align-items:flex-end}
+.room-crew .portrait{flex:0 1 auto;min-width:0}
+.room-crew .portrait.guest{border-color:rgba(232,176,74,.75)}
+.room-crew .portrait.arriving{animation:crew-arrive .45s ease both}
+@keyframes crew-arrive{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
+.crew-ghost{position:fixed;z-index:6;pointer-events:none;transform-origin:0 0;border-color:var(--amber);box-shadow:0 .5rem 1.4rem rgba(0,0,0,.65);will-change:transform,opacity}
+.hub-foot-id{overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+.room-prop .ring{display:none;fill:none;stroke:currentColor;stroke-width:1.2;stroke-dasharray:2 3;opacity:.75}
+.room.kettle-away .room-prop .ring{display:block}
+.room.kettle-away .room-prop .kettle{display:none}
+.room-prop .steam.s4{display:none}
+.room--bridge.is-busy .room-prop .steam{animation-duration:1.25s;stroke-width:2}
+.room--bridge.is-busy .room-prop .steam.s4{display:block;animation-delay:-.5s}
+.room-prop .cone{fill:var(--amber);opacity:.05}
+.room--hangar.is-busy .room-prop .cone{animation:lamp 3.1s steps(1,end) infinite}
+.room--hangar.is-busy .room-prop .arm{animation-duration:2.8s}
+@keyframes lamp{0%{opacity:.2}7%{opacity:.05}10%{opacity:.22}38%{opacity:.18}41%{opacity:.03}44%{opacity:.24}47%{opacity:.08}50%{opacity:.22}78%{opacity:.2}81%{opacity:.06}84%{opacity:.22}}
+.room-prop .cfill{fill:currentColor;opacity:.9}
+.room-prop .lid{fill:none;stroke:#0b0d12;stroke-width:1;stroke-linecap:round}
+.room-prop .cat.nap .tail{stroke-width:3.4;animation-duration:5.6s}
+.room-prop .zz{font:700 7px var(--mono);fill:currentColor;opacity:0;animation:zz 3.8s ease-out infinite}
+.room-prop .zz.z2{font-size:5.5px;animation-delay:-1.9s}
+@keyframes zz{0%{opacity:0;transform:translate(0,3px)}25%{opacity:.95}100%{opacity:0;transform:translate(3px,-7px)}}
+
+.rv{position:relative}
+.rv-side{grid-column:1;grid-row:1}.rv-body{grid-column:2;grid-row:1}
+.rv-mate.guest .portrait{border-color:rgba(232,176,74,.75)}
+.rv-mate.guest .rv-mate-t span{color:var(--amber);letter-spacing:.14em;text-transform:uppercase;font-size:.62rem}
+.rv-away{font-size:.74rem;color:var(--dim);letter-spacing:.05em;line-height:1.2}
+.rv-away b{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.rv-talk h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem}
+.talk-away{font-size:.62rem;font-weight:500;letter-spacing:.08em;text-transform:none;color:var(--dim)}
+.talk-visit{margin-top:.4rem}
+.contract-note{line-height:1.45}.contract-note b{color:var(--ink);font-weight:600}
+.threat-pay .k{white-space:nowrap}
+.cat-away{color:var(--pink)!important;opacity:.85}
+
+/* overheard: a caption at the top of the room. Never focusable, never in the way of a tap. */
+.hub-bark{grid-row:2;grid-column:1;align-self:start;justify-self:end;z-index:4;pointer-events:none;max-width:min(38rem,64%);margin:.3rem 1.1rem 0 0;
+  display:flex;flex-direction:column;gap:.16rem;padding:.4rem .85rem .5rem .75rem;background:rgba(8,11,17,.93);border:1px solid var(--line);border-left:2px solid var(--line2);
+  box-shadow:0 .5rem 1.6rem rgba(0,0,0,.5);animation:bark-box 8s ease both}
+.bark-k{font-size:.52rem;letter-spacing:.3em;color:var(--mute)}
+.bark-l{display:grid;grid-template-columns:4.6rem minmax(0,1fr);column-gap:.6rem;align-items:baseline;font-size:.92rem;line-height:1.3;color:#d9d4c7;opacity:0;animation:bark-line .45s ease .25s forwards}
+.bark-l+.bark-l{animation-delay:1.7s}
+.bark-who{font-size:.6rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-align:right;white-space:nowrap}
+.bark-l.sd .bark-t{font-style:italic;color:var(--dim)}
+@keyframes bark-box{0%{opacity:0;transform:translateY(-.4rem)}4%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0}}
+@keyframes bark-line{from{opacity:0;transform:translateX(.5rem)}to{opacity:1;transform:none}}
+
+/* scroll panes say so: the edge that still hides something fades, and the body gets a MORE tag */
+.rv .scroll{scroll-padding-block:1.6rem 3.4rem}
+.rv .scroll.more-down,.rv.more-down{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 3.2rem),rgba(0,0,0,.06));mask-image:linear-gradient(180deg,#000 calc(100% - 3.2rem),rgba(0,0,0,.06))}
+.rv .scroll.more-up,.rv.more-up{-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.06),#000 1.8rem);mask-image:linear-gradient(180deg,rgba(0,0,0,.06),#000 1.8rem)}
+.rv .scroll.more-up.more-down,.rv.more-up.more-down{-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.06),#000 1.8rem,#000 calc(100% - 3.2rem),rgba(0,0,0,.06));mask-image:linear-gradient(180deg,rgba(0,0,0,.06),#000 1.8rem,#000 calc(100% - 3.2rem),rgba(0,0,0,.06))}
+.rv-more{grid-column:2;grid-row:1;align-self:end;justify-self:center;z-index:2;pointer-events:none;margin-bottom:.3rem;padding:.12rem .65rem;font-size:.6rem;font-weight:700;letter-spacing:.24em;
+  color:#14100a;background:var(--amber);opacity:0;transition:opacity .2s;animation:more-bob 1.5s ease-in-out infinite}
+.rv-more.on{opacity:.95}
+@keyframes more-bob{0%,100%{transform:none}50%{transform:translateY(.22rem)}}
+
+@media (max-height:520px){
+  .rv--bridge .job.done{order:9}               /* phones: the contract desk first, the epilogue after it */
+  .hub-bark{max-width:min(40rem,58%);margin-top:.1rem}
+  .bark-l{font-size:1rem}
+}
+@media (max-aspect-ratio:1/1){
+  .rv-side,.rv-body{grid-column:1;grid-row:auto}
+  .rv-more{display:none}
+  .hub-bark{max-width:92%;justify-self:center;margin-right:0}
+}
+@media (pointer:coarse){
+  .hub-back,.hub-sys,.btn.talk,.hub .rv-body .btn,.btn.dlg-choice,.hub-modal .btn{min-height:max(2.8rem,44px)}
+  .btn.step{width:max(2.9rem,44px);min-height:max(2.9rem,44px)}
+  .btn.code-k{min-height:max(2.8rem,44px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .bark-l,.rv-more,.room-prop .zz,.room-prop .cone,.room-crew .portrait.arriving{animation:none!important}
+  .bark-l{opacity:1}
+}

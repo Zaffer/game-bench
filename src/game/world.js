@@ -165,7 +165,7 @@ export const W = {
       if (dr === 'iron') st.hull += 25;
     }
     const e = { type: 'player', kind: 'player', index, x, y, r: st.radius, team: opts.team ?? TEAM.PLAYER, st, hp: st.hull, maxHp: st.hull, shield: st.shield, shieldT: 0, heat: 0, lock: 0, ventCd: 0,
-      kicks: st.kicks, kickT: 0, kicking: 0, iframes: 1.2, fireT: 0, altT: 0, charge: 0, beamT: 0, beamTarget: null, muz: 0,
+      kicks: st.kicks, kickT: 0, kicking: 0, iframes: 0, fireT: 0, altT: 0, charge: 0, beamT: 0, beamTarget: null, muz: 0,
       aim: 0, aimX: x + 10, aimY: y, rot: 0, roll: 0, down: false, downT: 0, revive: 0, lastHit: 0, noFireT: 0, lastTarget: null, mines: [],
       tether: { state: 0, target: null, joint: null, len: 0, t: 0, cd: 0, ax: 0, ay: 0, toggled: false, ratchet: 0 },
       tetherable: true, inp: input.players[index], bot: opts.bot || null, color: index === 0 ? COL.teal : COL.amber, engT: 0 };

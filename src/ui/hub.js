@@ -330,14 +330,14 @@ function wander() {
   const moves = wanderStep();
   if (!moves.length) return;
   const calm = calmMotion(), now = performance.now();
-  if (!calm) for (const m of moves) h.arrive[m.who] = now + 1150;
+  if (!calm) moves.forEach((m, i) => { h.arrive[m.who] = now + 1150 + i * 380; }); // a follower sets off a beat later
   const lead = moves[0];
   h.note = { text: WANDER_NOTE[`${lead.who}>${lead.to}`] || WANDER_NOTE[`${lead.who}>*`] || '', until: now + 9000 };
   render(false);
   if (calm) return;
-  for (const m of moves) {
+  moves.forEach((m, i) => {
     const a = rects[m.who], dst = h.main.querySelector(`.room-crew .portrait[data-who="${m.who}"]`);
-    if (!a || !dst || !a.width) continue;
+    if (!a || !dst || !a.width) return;
     const b = dst.getBoundingClientRect();
     const g = el('span.portrait.crew-ghost', { html: face(m.who), 'aria-hidden': 'true', style: { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px' } });
     h.root.append(g);
@@ -347,10 +347,10 @@ function wander() {
       { transform: `translate(${(b.left - a.left) * 0.12}px,${(b.top - a.top) * 0.12 - lift}px) scale(1.08)`, opacity: 1, offset: 0.16 },
       { transform: `translate(${(b.left - a.left) * 0.9}px,${(b.top - a.top) * 0.9 - lift}px) scale(${(1.08 + b.width / a.width) / 2})`, opacity: 1, offset: 0.84 },
       { transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width})`, opacity: 0.2 },
-    ], { duration: 1250, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
+    ], { duration: 1250, delay: i * 380, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' });
     const done = () => g.remove();
-    an.onfinish = done; an.oncancel = done; setTimeout(done, 1600);
-  }
+    an.onfinish = done; an.oncancel = done; setTimeout(done, 1700 + i * 380);
+  });
 }
 
 // ── overheard ────────────────────────────────────────────────────────────────
@@ -541,7 +541,7 @@ function buildHead() {
   h.head.append(...[
     h.room
       ? el('button.btn.back.hub-back', { dataset: { fid: 'back' }, onclick: goBack }, el('span.hub-back-a', '◂'), el('span', 'Deck plan'))
-      : el('div.hub-brand', el('b', 'BAD PENNY'), el('span.mono', 'MCV-0419 · DECK PLAN')),
+      : el('div.hub-brand', el('b', 'BAD PENNY'), el('span.mono', 'MC-7714 · DECK PLAN')),
     el('div.hub-next', el('span.hub-next-k.mono', 'NEXT'), el('span.hub-next-t', { text: n.text })),
     el('div.hub-stats',
       el('div.hub-stat', el('span.k', 'Scrap'), el('span.v.mono', { text: S.scrap.toLocaleString('en-US') })),
