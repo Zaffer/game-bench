@@ -13,8 +13,10 @@
 //
 // The browser keeps the numbers the visitor last saw (gb:badges). When they come back with more,
 // each badge that changed counts up from where it was, and a new tier turns the badge over. The
-// effects wait until the page is looked at, and there are none for a visitor who asked for less
-// motion. The plain page has the badges as lines of text, after the steps.
+// effects wait until the badges are on the screen: the page is the one that shows, and it is not
+// scrolled past them (the browser's back button brings the page back where it was left). There are
+// none for a visitor who asked for less motion. The plain page has the badges as lines of text,
+// after the steps.
 
 function h(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
@@ -177,6 +179,18 @@ const latest = {}; // a badge's id → its numbers at the last draw
 const running = new Set(); // the badges whose effect is running
 let list; // the row of badges
 let said; // what a screen reader is told when a tier is reached
+let last; // what the badges were last drawn from
+let inside = null; // most of the row is in the window, from the browser (null: it didn't say yet)
+let held = false; // an effect waits for the badges to be on the screen
+
+// The badges are on the screen: the page is the one that shows, and most of the row is in the window.
+const PART = 0.75;
+function onScreen() {
+  if (document.visibilityState !== 'visible') return false;
+  if (inside !== null) return inside;
+  const box = list.getBoundingClientRect();
+  return box.height > 0 && Math.min(box.bottom, innerHeight) - Math.max(box.top, 0) >= PART * box.height;
+}
 
 function close() {
   for (const el of els.values()) {
@@ -306,6 +320,7 @@ function play(id, from, fromTier) {
 //   need    the seconds of play from which a game counts as played
 //   voting  the site takes votes; known: the visitor's votes have come from the data service
 export function badges(host, data) {
+  last = data;
   const all = numbers(data).filter((b) => !b.off);
   host.hidden = !data.games.length;
   if (data.plain) {
@@ -321,9 +336,15 @@ export function badges(host, data) {
     host.replaceChildren(list, said);
     document.addEventListener('click', (e) => { if (!list.contains(e.target)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    // The row comes into the window, by a scroll: the effects that waited for it.
+    new IntersectionObserver((entries) => {
+      inside = entries[entries.length - 1].isIntersecting;
+      if (inside && held) badges(host, last);
+    }, { threshold: PART }).observe(list);
   }
   const seen = read();
-  const looking = document.visibilityState === 'visible';
+  const looking = onScreen();
+  held = false;
   let turn = 0;
   for (const b of all) {
     latest[b.id] = b;
@@ -333,8 +354,9 @@ export function badges(host, data) {
     const [was = 0, wasTier = 0] = seen[b.id] || [];
     const gained = b.n > was || b.tier > wasTier;
     if (!b.known || (gained && !looking)) {
-      // Not known yet, or nobody is looking: the badge as it was last seen. The effect comes later.
+      // Not known yet, or not on the screen: the badge as it was last seen. The effect comes later.
       set(b, was, wasTier);
+      if (b.known) held = true;
       continue;
     }
     if (!gained || still.matches) {
