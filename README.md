@@ -102,7 +102,7 @@ The first three Space Shooters don't have a `GENRE.md` in their first commit eit
 | Cinderwake | `GENRE-SPACE_SHOOTER.md` of its first commit (the same text as its `GENRE.md`) |
 | Tenderhook | `GENRE.md` of its entry's commit. The genre file was changed before the model was started, so the one in its first commit is an older text |
 
-Their `MEMO.md` is that of the first commit, as for the other games.
+The `MEMO.md` of Wakefall and of Cinderwake is that of the first commit, as for the other games. Tenderhook's is the `MEMO.md` of its entry's commit, like its genre: the memo was changed before the model was started too (a build time of 5 hours in place of 12), so the one in its first commit is an older text. The three games were made from the same two texts.
 
 **The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why its folder holds no git history (a commit message can name the model), and why it is told nothing about the game. The folder is inside this repository, so `games.json` and the history are in the folders above it: the tester's prompt tells it to stay in its own folder and read nothing outside it. An agent that has seen `games.json` can't be the tester.
 
