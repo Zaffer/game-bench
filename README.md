@@ -191,18 +191,25 @@ The time axis has whole months. While all the points of a chart are within 45 da
 
 ## The badges
 
-The top left of the rank page has the visitor's three badges (`site/badges.js`), for fun and to bring people back to play more. Only the visitor sees them. They come from what the page knows already, the visitor's play time and votes, so nothing new is kept for them.
+The top left of the rank page has the visitor's three badges in one line (`site/badges.js`), for fun and to bring people back to play more. Only the visitor sees them. They come from what the page knows already, the visitor's play time and votes, so nothing new is kept for them.
+
+Each badge is a small medal in the metal of its tier, with its number beside it and a bar under the number. The bar shows how far it is to the next tier, cut into parts so that each step shows, and it starts again at each tier.
+
+What a tier takes grows with the site, so that the tiers keep their worth as games are added:
 
 | Badge | Bronze | Silver | Gold | Diamond |
 | --- | --- | --- | --- | --- |
-| Games played, of all the games on the site | 3 | 6 | 10 | every game |
-| Games voted on, of the games the visitor played | 2 | 5 | 9 | every game |
-| Time played, in all the games | 15 min | 1 hour | 3 hours | 10 hours |
+| Games played, of all the games on the site | a quarter | half | three quarters | every game |
+| Games voted on, of the games the visitor played | 15% | 40% | 70% | every game |
+| Time played, for each game on the site | 1 min | 5 min | 15 min | 1 hour |
+
+With 13 games that is 3, 7, 10 and 13 games played, 2, 5, 9 and 13 games voted on, and 13 minutes, 1 hour 5 minutes, 3 hours 15 minutes and 13 hours. The shares and the minutes are `PLAYED`, `VOTED` and `MINUTES` in `site/badges.js`.
 
 - A game is played once the visitor played it for the time a vote needs (`MIN_VOTE`), and voted on once it is in one of their votes.
-- The top tier of the first two is every game, so a new game on the site opens it again.
+- A new game on the site moves the tiers up, so it can take a tier back until the visitor has played it.
 - A badge is a button: the pointer over it, the keyboard on it or a press opens what each tier needs.
-- The browser keeps the numbers the visitor last saw (`gb:badges`). When they come back with more, each badge that changed counts up from there, and a new tier turns the badge over. A visitor who asked their device for less motion gets the new numbers with no effect.
+- The browser keeps the numbers the visitor last saw (`gb:badges`). When they come back with more, each badge that changed plays an effect from there, one badge after the other. A gain is a small effect. A new tier is a large one, and larger with each tier: the bar fills, the medal spins like a coin and stamps down in its new metal, pieces fly, and the name of the tier slides out beside the badges. Gold adds rays, and diamond stars.
+- The effects wait until the badges are in the window. A visitor who asked their device for less motion gets the new numbers with no effect.
 - The plain page has the badges as three lines of text, after the steps.
 
 ## The plain page
