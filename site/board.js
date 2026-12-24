@@ -465,14 +465,14 @@ function method(need) {
     h('p', {}, `The agent play test is apart from the votes: one agent played each game by itself, without knowing which model made it, and scored it against the prompt. A game that got stuck and had to be fixed after its model had finished loses ${fixCost} of that score for each fix.`));
 }
 
-// What the scoreboard section holds, or nothing when there is nothing to show yet.
+// What the scoreboard section holds. It is always on the page, also for a visitor who has played
+// nothing: a genre with no votes and no play tests yet has its table, and the chart of the votes says
+// that there are none.
 //   from  { repo, api, reference, games, stats, need, visible(slug), plain }
 //         games: those of one genre. reference: the game their scores are measured from, if there is one.
 export function scoreboard(from) {
   const { need } = from;
   ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
-  // A genre with no votes and no play tests yet still has its table, and the chart of the votes says that there are none.
-  if (!games.some((g) => g.released)) return [];
   const several = byModel(games).some((set) => set.length > 1);
   const more = several ? ' A model can have more than one game, each from its own attempt at the prompt.' : '';
   if (plain) {

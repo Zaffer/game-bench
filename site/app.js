@@ -595,11 +595,10 @@ const points = (r) => (r && r.score != null ? r.score : -1);
 const place = (r) => (r && r.ranked ? r.place : Infinity);
 
 function ranking() {
+  // Every game of the genre has a row, also one that nobody has played or voted on yet.
   const rows = games
     .map((g) => ({ g, s: stats.games[g.slug], r: stats.ratings[g.slug] }))
-    .filter((x) => x.s || x.r || x.g.test)
     .sort((x, y) => place(x.r) - place(y.r) || points(y.r) - points(x.r) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0));
-  if (!rows.length) return [];
   const need = minVote();
   // more: only with all the numbers. extra: the first to go on a narrow screen.
   const columns = [
