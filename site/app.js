@@ -68,7 +68,7 @@ let notice = { vote: '', pair: '', cloud: '', saves: '' }; // pair: the pair the
 const seen = new Set(json('gb:seen', [])); // games whose play test score this visitor opened
 let used = null; // what the site keeps on this device, from the browser: { bytes, copies }
 let open = null; // the game whose details window is open
-let bare = false; // the visitor asked to see the ranking: until then its table is closed
+let bare = false; // the visitor asked to see the ranking now (step 2), before they have voted
 let wide = false; // the ranking shows all its numbers
 let draft = ''; // what the visitor typed in the code field, kept while the page is drawn again
 let order = 'random'; // how the games are listed: random, high, low, newest or oldest
@@ -79,6 +79,9 @@ const played = (slug) => json(`gb:play:${slug}`, {}).seconds || 0;
 const minVote = () => (stats ? stats.minVote : 10);
 const pairKey = (x, y) => [x, y].sort().join('|');
 const ours = (key) => key.split('|').every((slug) => games.some((g) => g.slug === slug)); // a pair of the genre the page shows
+// The ranking is open: its table shows, and the games can be put in the order of their ranks. It opens
+// with the visitor's first vote in the genre, or when they ask for it, as the models do in step 3.
+const bared = () => bare || Object.keys(votes).some(ours);
 // The game the scores of that genre are measured from: the one the data service worked them out
 // with, else the one in data.json. A genre can have none.
 const fixed = () => (stats && stats.references ? stats.references[genre] : genres.find((x) => x.id === genre).reference) ?? null;
@@ -595,15 +598,16 @@ function ballot() {
 const points = (r) => (r && r.score != null ? r.score : -1);
 const place = (r) => (r && r.ranked ? r.place : Infinity);
 
-// The table is closed until the visitor asks for it, like a play test's score: the order of the games
-// would change what they think of them before they play and vote. The words about the ranking are
-// always there.
+// The table is closed until the visitor has voted in the genre, or asks for it: the order of the
+// games would change what they think of them before they play and vote. The words about the ranking
+// are always there.
 function ranking() {
   // Every game of the genre has a row, also one that nobody has played or voted on yet.
   const rows = games
     .map((g) => ({ g, s: stats.games[g.slug], r: stats.ratings[g.slug] }))
     .sort((x, y) => place(x.r) - place(y.r) || points(y.r) - points(x.r) || (y.s ? y.s.players : 0) - (x.s ? x.s.players : 0));
   const need = minVote();
+  const on = bared();
   // more: only with all the numbers. extra: the first to go on a narrow screen.
   const columns = [
     { name: 'Score', value: ({ r }) => r && r.score != null && num(r.score) },
@@ -626,14 +630,15 @@ function ranking() {
   return [
     h('div', { className: 'bar' },
       h('h2', {}, 'Ranking'),
-      bare ? h('div', { className: 'tools' },
+      on ? h('div', { className: 'tools' },
         rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null,
-        h('button', { type: 'button', className: 'quiet', onclick: () => { bare = false; draw(); } }, 'Hide the ranking')) : null),
-    bare ? null : [
-      h('p', { className: 'note' }, 'The games in the order of their scores from the votes. Play and vote first, so that the ranking doesn\'t change what you think of the games.'),
+        // Only a ranking that was asked for can be closed again: a vote keeps it open.
+        Object.keys(votes).some(ours) ? null : h('button', { type: 'button', className: 'quiet', onclick: () => { bare = false; draw(); } }, 'Hide the ranking')) : null),
+    on ? null : [
+      h('p', { className: 'note' }, `The games in the order of their scores from the votes. It opens with your first vote, so that the order doesn't change what you think of the games: play two games for ${time(need)} each and choose the better one.`),
       h('button', { type: 'button', onclick: () => { bare = true; draw(); } }, 'Show ranking now'),
     ],
-    bare && h('div', { className: 'scroll' },
+    on && h('div', { className: 'scroll' },
       h('table', { className: wide ? 'wide' : '' },
         h('thead', {}, h('tr', {},
           ranked ? h('th', {}) : null, h('th', {}, 'Game'), h('th', {}, 'Made by'),
@@ -643,8 +648,8 @@ function ranking() {
           h('th', { scope: 'row' }, h('a', { href: `#${row.g.slug}` }, row.g.title)),
           h('td', { className: `model${visible(row.g.slug) ? ' known' : ''}` }, visible(row.g.slug) ? row.g.model : 'hidden'),
           columns.map((c) => h('td', { className: kind(c) }, c.value(row) || ''))))))),
-    !bare || voted ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
-    bare && stats.minRank && voted ? h('p', { className: 'note' }, `A game gets a place when it has ${num(stats.minRank)} votes.`) : null,
+    !on || voted ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
+    on && stats.minRank && voted ? h('p', { className: 'note' }, `A game gets a place when it has ${num(stats.minRank)} votes.`) : null,
     all && all.players ? h('p', { className: 'note' },
       `${count(all.players, 'player')} in all, ${num(all.day)} in the last 24 hours and ${num(all.month)} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
     h('details', {},
@@ -875,10 +880,15 @@ function draw() {
   [games.filter((g) => played(g.slug) >= need).length >= 2, voted, voted || showAll]
     .forEach((done, i) => $('steps').children[i].classList.toggle('done', done));
 
-  $('games').replaceChildren(...listed().map(card));
-  // The order by rank can be chosen once there are votes.
-  const ranked = Boolean(stats) && games.some((g) => points(stats.ratings[g.slug]) >= 0);
+  // The order by rank can be chosen when the ranking is open and there are votes.
+  const ranked = bared() && Boolean(stats) && games.some((g) => points(stats.ratings[g.slug]) >= 0);
+  if (!ranked && (order === 'high' || order === 'low')) $('order').value = order = 'random';
   for (const o of $('order').options) if (o.value === 'high' || o.value === 'low') o.disabled = !ranked;
+  $('games').replaceChildren(...listed().map(card));
+  // Step 2's button opens the ranking before a vote. Once the visitor has voted, it is open for good.
+  $('bare').hidden = !api || voted;
+  $('bare').textContent = bare ? 'Hide ranking' : 'Show ranking now';
+  $('bare').setAttribute('aria-pressed', String(bare));
   $('order').parentNode.hidden = games.length < 2;
   $('reveal').textContent = showAll ? 'Hide them' : 'Show them now';
   $('reveal').setAttribute('aria-pressed', String(showAll));
@@ -939,6 +949,8 @@ $('plain').addEventListener('click', () => {
 });
 
 $('reveal').addEventListener('click', () => { showAll = !showAll; draw(); });
+// The ranking, now: the page also goes to its table.
+$('bare').addEventListener('click', () => { bare = !bare; draw(); if (bare) $('rank').scrollIntoView(); });
 $('order').addEventListener('change', () => { order = $('order').value; draw(); });
 $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) $('detail').close(); }); // a click beside the window
 $('detail').addEventListener('close', () => {
@@ -959,6 +971,7 @@ try {
   measure().then(draw);
 } catch (e) {
   $('reveal').hidden = true;
+  $('bare').hidden = true;
   $('error').hidden = false;
 }
 

@@ -499,7 +499,7 @@ input {
 
 /* ------------------------------------------------------------------ the scoreboard */
 
-#scoreboard { scroll-margin-top: 1.25rem; }
+#rank, #scoreboard { scroll-margin-top: 1.25rem; }
 /* One of two: the buttons are one piece, and the chosen one is filled. */
 .choice { display: inline-flex; }
 .choice button { padding: 0.3rem 0.75rem; border-radius: 0; font-size: 0.85rem; color: var(--soft); }
