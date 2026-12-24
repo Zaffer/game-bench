@@ -88,6 +88,11 @@ body,
   pointer-events: none;
 }
 
+body.modal-open #toast-root {
+  top: auto;
+  bottom: 12px;
+}
+
 .toast {
   background: rgba(10, 18, 34, 0.94);
   border: 1px solid var(--accent-cyan);
@@ -401,11 +406,59 @@ button:disabled {
 }
 
 .modal-body {
-  padding: 18px 22px 42px;
+  padding: 18px 22px 28px;
   overflow-y: auto;
   flex: 1;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 94%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 94%, transparent 100%);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(59, 232, 255, 0.5) rgba(10, 16, 30, 0.6);
+}
+
+.modal-body::-webkit-scrollbar,
+.module-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.modal-body::-webkit-scrollbar-track,
+.module-list::-webkit-scrollbar-track {
+  background: rgba(10, 16, 30, 0.55);
+  border-radius: 6px;
+}
+
+.modal-body::-webkit-scrollbar-thumb,
+.module-list::-webkit-scrollbar-thumb {
+  background: rgba(59, 232, 255, 0.45);
+  border-radius: 6px;
+}
+
+.tw-caret {
+  display: inline-block;
+  margin-left: 2px;
+  animation: twBlink 0.72s steps(2, start) infinite;
+}
+
+@keyframes twBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.mod-stock-pill {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #a8eeff;
+  background: rgba(59, 232, 255, 0.12);
+  border: 1px solid rgba(59, 232, 255, 0.25);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.locked-cta:disabled {
+  opacity: 0.72;
+  color: #b7c8e4;
+  border-color: rgba(130, 165, 220, 0.35);
+  background: rgba(24, 34, 56, 0.78);
 }
 
 /* === ENGINEERING GRID === */
@@ -478,9 +531,10 @@ button:disabled {
 }
 
 .eng-cell.inactive {
-  opacity: 0.12;
+  opacity: 0.24;
   pointer-events: none;
-  border: none;
+  border: 1px solid rgba(100, 130, 180, 0.12);
+  background: rgba(8, 13, 24, 0.35);
 }
 
 .eng-cell.filled {
@@ -733,33 +787,33 @@ button:disabled {
 
 .hud-wave-banner {
   position: fixed;
-  top: 28%;
+  top: 15%;
   left: 50%;
   transform: translateX(-50%);
-  font-size: clamp(20px, 3vw, 32px);
+  font-size: clamp(16px, 2.2vw, 24px);
   font-weight: 900;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #fff3d6;
-  text-shadow: 0 0 24px rgba(255, 140, 43, 0.85);
-  background: linear-gradient(90deg, transparent, rgba(12, 18, 34, 0.78), transparent);
-  padding: 8px 44px;
+  text-shadow: 0 0 22px rgba(255, 140, 43, 0.85);
+  background: linear-gradient(90deg, transparent, rgba(12, 18, 34, 0.82), transparent);
+  padding: 6px 36px;
   white-space: nowrap;
 }
 
 .hud-comms-box {
   position: fixed;
-  top: 76px;
+  top: 86px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(92vw, 560px);
+  width: min(88vw, 490px);
   display: flex;
   align-items: center;
-  gap: 12px;
-  background: rgba(8, 14, 28, 0.9);
+  gap: 11px;
+  background: rgba(8, 14, 28, 0.92);
   border: 1px solid var(--accent-cyan);
   border-radius: 14px;
-  padding: 9px 14px;
+  padding: 8px 13px;
   backdrop-filter: blur(8px);
 }
 
@@ -1023,7 +1077,9 @@ button:disabled {
 }
 
 .tier-node.locked {
-  opacity: 0.38;
+  opacity: 0.66;
+  color: #9ab2d4;
+  border-style: dashed;
   cursor: not-allowed;
 }
 
@@ -1100,6 +1156,24 @@ button:disabled {
   pointer-events: none;
 }
 
+.touch-fire-ring {
+  position: absolute;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 158, 61, 0.5);
+  pointer-events: none;
+}
+
+.touch-btn.fire-btn {
+  width: 100%;
+  height: 36px;
+  background: linear-gradient(135deg, rgba(255, 123, 41, 0.86), rgba(255, 170, 59, 0.86));
+  color: #0b0d14;
+  border-color: #ffd180;
+  font-weight: 900;
+}
+
 .touch-action-cluster {
   position: fixed;
   right: 150px;
@@ -1154,9 +1228,18 @@ input[type='range'] {
 }
 
 /* === RESPONSIVE: MOBILE, ULTRAWIDE & 10-FOOT TV === */
+@media (min-width: 961px) {
+  .card-grid.mp-top-grid,
+  .card-grid.campaign-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .eng-layout,
-  .helix-wrap {
+  .helix-wrap,
+  .card-grid.mp-top-grid,
+  .card-grid.campaign-grid {
     grid-template-columns: 1fr;
   }
   .hangar-middle {
@@ -1251,10 +1334,32 @@ input[type='range'] {
   }
 }
 
+@media (max-width: 560px) {
+  .title-overlay {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+  .title-overlay.title-hero {
+    margin-top: 10vh;
+  }
+  .title-grid-2x2 {
+    grid-template-columns: 1fr;
+    max-width: 100%;
+  }
+}
+
 @media (min-width: 2100px) {
-  /* Ultrawide safe-zone margins so HUD feels cinematic */
+  /* Ultrawide safe-zone clamp so combat HUD stays cleanly inside the player's focal cone */
   .hud-top-bar,
-  .hud-bottom-bar,
+  .hud-bottom-bar {
+    max-width: 1760px;
+    left: 0;
+    right: 0;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
   .hangar-shell {
     padding-left: 7vw;
     padding-right: 7vw;

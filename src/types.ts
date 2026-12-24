@@ -97,6 +97,7 @@ export interface ComputedShipStats {
   fireRateMult: number;
   primaryWeapon: WeaponKind;
   secondaryWeapon: WeaponKind;
+  hasMountedSecondary: boolean;
   primaryElement: DamageElement;
   secondaryElement: DamageElement;
   synergyLinks: Array<{ ax: number; ay: number; bx: number; by: number; label: string; color: string }>;

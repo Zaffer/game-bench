@@ -235,11 +235,18 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
   };
 
   const addNavLights = (x: number, zDist: number) => {
-    const port = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3b5c }));
-    port.position.set(x, 0.22, -zDist);
-    const stbd = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: 0x34f5a4 }));
-    stbd.position.set(x, 0.22, zDist);
-    group.add(port, stbd);
+    const bezelGeo = new THREE.BoxGeometry(0.16, 0.08, 0.14);
+    const ledGeo = new THREE.BoxGeometry(0.08, 0.045, 0.08);
+    const portBezel = new THREE.Mesh(bezelGeo, darkFrameMat);
+    portBezel.position.set(x, 0.14, -zDist + 0.06);
+    const port = new THREE.Mesh(ledGeo, new THREE.MeshBasicMaterial({ color: 0xff3b5c }));
+    port.position.set(x + 0.02, 0.16, -zDist + 0.04);
+
+    const stbdBezel = new THREE.Mesh(bezelGeo, darkFrameMat);
+    stbdBezel.position.set(x, 0.14, zDist - 0.06);
+    const stbd = new THREE.Mesh(ledGeo, new THREE.MeshBasicMaterial({ color: 0x34f5a4 }));
+    stbd.position.set(x + 0.02, 0.16, zDist - 0.04);
+    group.add(portBezel, port, stbdBezel, stbd);
   };
 
   let spinRing: THREE.Mesh | undefined;
@@ -476,22 +483,22 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
     const canopyGlass = new THREE.Mesh(
       makeExtrudedHull(
         [
-          [1.92, 0.0],
-          [0.85, 0.36],
-          [0.22, 0.28],
-          [0.22, -0.28],
-          [0.85, -0.36],
+          [2.02, 0.0],
+          [1.02, 0.34],
+          [0.42, 0.26],
+          [0.42, -0.26],
+          [1.02, -0.34],
         ],
-        0.22,
+        0.2,
         0.04
       ),
       glassMat
     );
-    canopyGlass.position.set(0.25, 0.32, 0);
+    canopyGlass.position.set(0.32, 0.31, 0);
     group.add(canopyGlass);
 
     for (const s of [-1, 1]) {
-      // Flush integrated dorsal cowling ribs & glowing vents (embedded into wings, zero floating bars!)
+      // Flush integrated dorsal cowling ribs & glowing vents
       const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.28), darkFrameMat);
       cowl.position.set(0.15, 0.26, s * 1.38);
       cowl.rotation.y = -s * 0.22;
@@ -500,12 +507,20 @@ export function buildPlayerShipMesh(stats: ComputedShipStats, accentOverride?: n
       vent.rotation.y = -s * 0.22;
       group.add(cowl, vent);
 
+      // Armored weapon pylon strut anchoring forward barrels flush into the delta hull (zero floating weapons!)
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.24, 0.42), darkFrameMat);
+      pylon.position.set(0.86, 0.06, s * 1.38);
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.56), hullMat);
+      brace.position.set(0.68, 0.1, s * 1.12);
+      brace.rotation.y = -s * 0.35;
+      group.add(pylon, brace);
+
       const rad = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 0.3), radMat);
       rad.position.set(-1.05, 0.26, s * 1.75);
       rad.rotation.y = s * 0.32;
       group.add(rad);
 
-      addWeaponHardpoint(group, stats.primaryWeapon, 1.25, s * 1.38, radMat, trimMat);
+      addWeaponHardpoint(group, stats.primaryWeapon, 1.05, s * 1.38, radMat, trimMat);
       addPlume(-1.95, 0, s * 1.0, 0.28, 2.25, 0xffffff, 0x3be8ff);
     }
     addPlume(-2.05, 0, 0, 0.42, 2.85, 0xffffff, 0xffb84d);
@@ -595,12 +610,23 @@ export function buildPippinMesh(hat: PippinHatId): THREE.Group {
   rear.position.set(-0.52, -0.07, 0);
   g.add(rear);
 
-  // Recessed brushed-brass segment collar rings between ceramic plates
+  // Recessed brushed-brass segment collar rings + dorsal EVA thruster winglets (distinct top-down silhouette!)
   for (const rx of [-0.02, -0.37]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.036, 8, 24), seamBrassMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.042, 8, 24), seamBrassMat);
     ring.rotation.y = Math.PI / 2;
     ring.position.set(rx, -0.02, 0);
     g.add(ring);
+  }
+  const dorsalPack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.44), darkJointMat);
+  dorsalPack.position.set(-0.24, 0.44, 0);
+  g.add(dorsalPack);
+  for (const s of [-1, 1]) {
+    const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.28), seamBrassMat);
+    winglet.position.set(-0.28, 0.24, s * 0.56);
+    winglet.rotation.y = -s * 0.35;
+    const microGlow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
+    microGlow.position.set(-0.44, 0.24, s * 0.58);
+    g.add(winglet, microGlow);
   }
 
   // Brass side ear-bolts
@@ -787,12 +813,13 @@ export function buildEnemyMesh(type: EnemyArchetype): EnemyMeshBundle {
   };
 
   // Only coreMat is per-instance so hit-flash & primer glow are independent per enemy!
+  // Clamp boss_archon emissive so its faceted core & gold halo never white-out under bloom!
   const coreMat = new THREE.MeshStandardMaterial({
     color: coreColors[type],
     emissive: new THREE.Color(coreColors[type]),
-    emissiveIntensity: 1.65,
-    roughness: 0.2,
-    metalness: 0.5,
+    emissiveIntensity: type === 'boss_archon' ? 0.92 : type === 'boss_hearth' ? 1.2 : 1.45,
+    roughness: 0.24,
+    metalness: 0.45,
   });
 
   let frontShieldMesh: THREE.Mesh | undefined;

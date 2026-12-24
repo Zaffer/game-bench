@@ -127,7 +127,6 @@ export function persistSave(save: SaveData): boolean {
 
 export function clearOwnSave(): void {
   localStorage.removeItem(STORAGE_KEYS.save);
-  localStorage.removeItem(STORAGE_KEYS.bestScores);
 }
 
 export function loadSettings(): GameSettings {

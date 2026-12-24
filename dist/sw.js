@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cinderwake:';
-const CACHE_NAME = 'cinderwake:cache-v3';
+const CACHE_NAME = 'cinderwake:cache-daa156b1';
 
 const PRECACHE_URLS = [
   './',
@@ -9,8 +9,8 @@ const PRECACHE_URLS = [
   './AGENTS.md',
   './icon-192.png',
   './icon-512.png',
-  './assets/index-BiBTe6is.js',
-  './assets/index-DAMNQCvn.css',
+  './assets/index-BMocn7iW.css',
+  './assets/index-CzInN5qE.js',
   './assets/net-JJHPZ_AZ.js',
   './assets/three-BeLeNxYZ.js',
   './portraits/archon.webp',

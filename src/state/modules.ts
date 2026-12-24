@@ -904,6 +904,7 @@ export function computeShipStats(
     fireRateMult: Math.round(fireRateMult * 100) / 100,
     primaryWeapon,
     secondaryWeapon,
+    hasMountedSecondary: bestSecondaryTier > 0,
     primaryElement,
     secondaryElement,
     synergyLinks,

@@ -62,6 +62,7 @@ export class HelixBreachGame {
   private ctx: CanvasRenderingContext2D;
   private audio: AudioEngine;
   private onFinish: (res: HelixResult) => void;
+  public onStateChange?: () => void;
 
   public active = false;
   public previewOnly = true;
@@ -71,7 +72,7 @@ export class HelixBreachGame {
   public cursorX = 1;
   public cursorY = 1;
 
-  private pulseLaunched = false;
+  public pulseLaunched = false;
   private prepTimer = 8.0;
   private pulseTileX = 0;
   private pulseTileY = 0;
@@ -79,7 +80,7 @@ export class HelixBreachGame {
   private pulseExitDir: Dir = 1;
   private pulseProgress = 0;
   private pulseSpeed = 0.72;
-  private boostActive = false;
+  public boostActive = false;
 
   public integrity = 2;
   public maxIntegrity = 2;
@@ -186,6 +187,7 @@ export class HelixBreachGame {
     this.boostActive = false;
     this.empFreezeTimer = 0;
     this.statusMsg = 'ROUTE IN → OUT · [E] EMP ICE · [F] LAUNCH';
+    this.onStateChange?.();
   }
 
   public stop(): void {
@@ -208,6 +210,7 @@ export class HelixBreachGame {
       this.boostActive = !this.boostActive;
       this.audio.playUiClick(this.boostActive ? 1020 : 540);
     }
+    this.onStateChange?.();
   }
 
   public triggerEmpFreeze(): void {
@@ -219,6 +222,7 @@ export class HelixBreachGame {
     this.empFreezeTimer = 4.5;
     this.audio.playParry();
     this.statusMsg = 'EMP FREEZE (4.5s) — ICE & PULSE PAUSED!';
+    this.onStateChange?.();
   }
 
   private spawnSparks(gx: number, gy: number, color: string, count = 10): void {
@@ -243,7 +247,11 @@ export class HelixBreachGame {
 
   public rotateTile(gx: number, gy: number, delta: 1 | -1 = 1): void {
     const t = this.tiles[gy]?.[gx];
-    if (!t || t.locked) return;
+    if (!t) return;
+    if (t.locked) {
+      this.audio.playUiError();
+      return;
+    }
     if (this.pulseLaunched && gx === this.pulseTileX && gy === this.pulseTileY) {
       this.audio.playUiError();
       return;
@@ -837,10 +845,22 @@ export class HelixBreachGame {
         ctx.fill();
 
         if (t.shape === 'source' || t.shape === 'exit') {
+          if (t.shape === 'exit') {
+            const outPulse = 0.25 + 0.15 * Math.sin(this.elapsed * 5.2);
+            ctx.fillStyle = `rgba(52, 245, 164, ${outPulse})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, cell * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.fillStyle = t.shape === 'source' ? '#3be8ff' : '#34f5a4';
           ctx.font = 'bold 10px monospace';
           ctx.textAlign = 'center';
           ctx.fillText(t.shape === 'source' ? 'IN' : 'OUT', cx, ty + 14);
+        } else if (t.locked) {
+          ctx.fillStyle = '#ffd166';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('LOCK', cx, ty + 14);
         }
 
         if (t.hasIceNode) {

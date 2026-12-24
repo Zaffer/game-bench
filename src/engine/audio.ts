@@ -38,8 +38,8 @@ export class AudioEngine {
   private lastHitSfx = 0;
   private lastLowHullPulse = 0;
   private lastVoiceBlip = 0;
-  private activeTransientVoices = 0;
   private readonly maxTransientVoices = 16;
+  private voiceFreeAt = new Float64Array(16);
 
   constructor(settings: GameSettings) {
     this.settings = settings;
@@ -196,6 +196,7 @@ export class AudioEngine {
   }
 
   public setMood(mood: MusicMood, intensity = 0.5, biome?: BiomeTheme): void {
+    const moodChanged = this.mood !== mood;
     this.mood = mood;
     this.intensity = Math.max(0, Math.min(1, intensity));
     if (biome) this.biome = biome;
@@ -205,7 +206,15 @@ export class AudioEngine {
       this.setLaserBeamActive(false);
     }
     if (this.ctx && this.hangarBedGain) {
-      this.hangarBedGain.gain.setTargetAtTime(mood === 'hangar' ? 0.045 : 0.0001, this.ctx.currentTime, 0.25);
+      this.hangarBedGain.gain.setTargetAtTime(mood === 'hangar' ? 0.045 : 0.0001, this.ctx.currentTime, 0.28);
+    }
+    if (moodChanged && this.ctx && this.musicGain) {
+      // Smooth musical swell across mood transitions so abrupt swaps never feel jarring
+      const now = this.ctx.currentTime;
+      const target = this.settings.musicVolume * 0.46;
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setValueAtTime(Math.max(0.001, target * 0.25), now);
+      this.musicGain.gain.linearRampToValueAtTime(target, now + 0.35);
     }
   }
 
@@ -220,13 +229,46 @@ export class AudioEngine {
     if (active) this.laserOsc.frequency.setTargetAtTime(164 + Math.sin(now * 14) * 12, now, 0.05);
   }
 
+  // Zero-GC timestamp ring-buffer voice limiter (zero window.setTimeout churn per shot!)
   private claimVoice(durSec: number): boolean {
-    if (this.activeTransientVoices >= this.maxTransientVoices) return false;
-    this.activeTransientVoices++;
-    window.setTimeout(() => {
-      this.activeTransientVoices = Math.max(0, this.activeTransientVoices - 1);
-    }, Math.max(40, Math.round(durSec * 1000)));
-    return true;
+    if (!this.ctx) return false;
+    const now = this.ctx.currentTime;
+    for (let i = 0; i < this.maxTransientVoices; i++) {
+      if (this.voiceFreeAt[i] <= now) {
+        this.voiceFreeAt[i] = now + Math.max(0.04, durSec);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public playSniperCharge(pan = 0, distAtten = 1): void {
+    if (!this.ctx || !this.sfxGain || !this.claimVoice(0.75)) return;
+    const t = this.ctx.currentTime;
+    const att = Math.max(0.2, Math.min(1, distAtten));
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, t);
+    osc.frequency.exponentialRampToValueAtTime(1180, t + 0.68);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.setValueAtTime(5, t);
+    f.frequency.setValueAtTime(420, t);
+    f.frequency.exponentialRampToValueAtTime(2100, t + 0.68);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.08 * att, t + 0.56);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
+    osc.connect(f);
+    f.connect(g);
+    this.routePanned(g, this.sfxGain, pan);
+    osc.onended = () => {
+      osc.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+    osc.start(t);
+    osc.stop(t + 0.74);
   }
 
   public setBossPhase(phase: 1 | 2 | 3): void {
@@ -315,44 +357,47 @@ export class AudioEngine {
     if (!this.ctx || !this.musicGain || this.mood === 'silent') return;
 
     if (this.mood === 'hangar' || this.mood === 'title') {
-      // Pure diatonic triad + lush 7th pads with dual detuned voices (±5 cents) — zero dissonance!
+      // Distinct harmonic palettes: heroic open 5ths/9ths on Title vs cozy warm Dorian workshop pads in Bay 04!
+      const isTitle = this.mood === 'title';
       if (s % 16 === 0) {
-        const progression = [0, 5, 3, 4]; // i -> VI -> iv -> v in current biome mode
+        const progression = isTitle ? [0, 3, 5, 4] : [0, 5, 3, 4];
         const rootDeg = progression[Math.floor(s / 16) % progression.length];
-        const chordNotes = [
-          this.getScaleNote(rootDeg, 1),
-          this.getScaleNote(rootDeg + 2, 1),
-          this.getScaleNote(rootDeg + 4, 1),
-          this.getScaleNote(rootDeg + 6, 1),
-        ];
+        const chordNotes = isTitle
+          ? [this.getScaleNote(rootDeg, 0), this.getScaleNote(rootDeg + 4, 1), this.getScaleNote(rootDeg + 7, 1), this.getScaleNote(rootDeg + 9, 1)]
+          : [this.getScaleNote(rootDeg, 1), this.getScaleNote(rootDeg + 2, 1), this.getScaleNote(rootDeg + 4, 1), this.getScaleNote(rootDeg + 6, 1)];
         for (const freq of chordNotes) {
           for (const detune of [-5, 5]) {
             const osc = this.ctx.createOscillator();
-            osc.type = 'triangle';
+            osc.type = isTitle ? 'sine' : 'triangle';
             osc.frequency.setValueAtTime(freq, t);
             osc.detune.setValueAtTime(detune, t);
             const f = this.ctx.createBiquadFilter();
             f.type = 'lowpass';
             f.frequency.setValueAtTime(340, t);
-            f.frequency.linearRampToValueAtTime(840, t + 0.95);
+            f.frequency.linearRampToValueAtTime(isTitle ? 1020 : 820, t + 0.95);
             f.frequency.linearRampToValueAtTime(280, t + 2.05);
             const g = this.ctx.createGain();
             g.gain.setValueAtTime(0.0008, t);
-            g.gain.linearRampToValueAtTime(0.032, t + 0.48);
+            g.gain.linearRampToValueAtTime(isTitle ? 0.036 : 0.03, t + 0.48);
             g.gain.exponentialRampToValueAtTime(0.0008, t + 2.08);
             osc.connect(f);
             f.connect(g);
             g.connect(this.musicGain);
+            osc.onended = () => {
+              osc.disconnect();
+              f.disconnect();
+              g.disconnect();
+            };
             osc.start(t);
             osc.stop(t + 2.12);
           }
         }
       }
-      // Gentle arpeggiated starlight bell notes on exact diatonic degrees
-      if (s % 8 === 2 || s % 16 === 10 || s % 16 === 14) {
-        const motif = [0, 2, 4, 6, 4, 2, 3, 4];
+      // Gentle arpeggiated starlight bells (ascending heroic motif on Title, cozy plucked pulse in Hangar)
+      if (isTitle ? s % 8 === 0 || s % 16 === 6 || s % 16 === 12 : s % 8 === 2 || s % 16 === 10 || s % 16 === 14) {
+        const motif = isTitle ? [0, 4, 6, 7, 4, 2, 5, 4] : [0, 2, 4, 6, 4, 2, 3, 4];
         const deg = motif[Math.floor(s / 4) % motif.length];
-        this.playSynthAt(this.getScaleNote(deg, 2), 'sine', 0.038, 0.48, 1500, t);
+        this.playSynthAt(this.getScaleNote(deg, 2), isTitle ? 'triangle' : 'sine', 0.038, 0.52, isTitle ? 1900 : 1450, t);
       }
       return;
     }
@@ -450,6 +495,11 @@ export class AudioEngine {
     osc.connect(filter);
     filter.connect(g);
     g.connect(this.musicGain);
+    osc.onended = () => {
+      osc.disconnect();
+      filter.disconnect();
+      g.disconnect();
+    };
     osc.start(t);
     osc.stop(t + dur + 0.015);
   }
@@ -465,6 +515,10 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
     osc.connect(g);
     g.connect(this.musicGain);
+    osc.onended = () => {
+      osc.disconnect();
+      g.disconnect();
+    };
     osc.start(t);
     osc.stop(t + 0.15);
   }
@@ -490,6 +544,11 @@ export class AudioEngine {
     src.connect(f);
     f.connect(g);
     this.routePanned(g, dest, pan);
+    src.onended = () => {
+      src.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
     src.start(t, Math.random() * 0.4, dur);
   }
 

@@ -94,6 +94,10 @@ export class InputManager {
     this.settings = s;
   }
 
+  public isAutoFireTouch(): boolean {
+    return this.settings.autoFireTouch;
+  }
+
   public setMenuNavHandler(cb: typeof this.navCallback): void {
     this.navCallback = cb;
   }

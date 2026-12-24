@@ -304,9 +304,9 @@ export const ABYSSAL_RIFT_MISSION: MissionDef = {
 export const PVP_ARENA_MISSION: MissionDef = {
   id: 'arena_pvp',
   number: 99,
-  title: 'Caldera Duel Arena',
+  title: 'Caldera Proving Ring',
   subtitle: 'PvP / Build Test Sparring',
-  sectorName: 'Brimstone Proving Ring',
+  sectorName: 'Caldera Proving Ring',
   tagline: 'Test your engineered warship build against a couch friend, an online WebRTC rival, or an Apex AI Duelist!',
   recommendedRating: 180,
   isPvp: true,

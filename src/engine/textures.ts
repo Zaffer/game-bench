@@ -267,11 +267,22 @@ function drawHangarDeckTexture(): THREE.CanvasTexture {
   ctx.arc(512, 512, 224, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 184, 92, 0.48)';
-  ctx.font = 'bold 34px monospace';
+  // Symmetrical industrial alignment ticks around Bay 04 turntable (clean from every camera orbit angle!)
+  ctx.strokeStyle = 'rgba(255, 184, 92, 0.45)';
+  ctx.lineWidth = 6;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const r0 = i % 4 === 0 ? 352 : 364;
+    const r1 = 398;
+    ctx.beginPath();
+    ctx.moveTo(512 + Math.cos(a) * r0, 512 + Math.sin(a) * r0);
+    ctx.lineTo(512 + Math.cos(a) * r1, 512 + Math.sin(a) * r1);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255, 184, 92, 0.36)';
+  ctx.font = 'bold 28px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('DRYDOCK BAY 04 // BRIMSTONE LADY', 512, 118);
-  ctx.fillText('MAG-LOCK ACTIVE · LIVE REACTOR', 512, 928);
+  ctx.fillText('BAY 04 // BRIMSTONE LADY', 512, 92);
 
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 4;
@@ -323,7 +334,7 @@ export function getProceduralTextures(): ProceduralTextureSet {
   cached = {
     hullRust: drawPanelTexture('#58514c', '#665d56', '#c46028', '#e29e38', true),
     hullInterceptor: drawPanelTexture('#34465e', '#405673', '#2cb8e8', '#ff9642', false),
-    hullSovereign: drawPanelTexture('#8b9ab5', '#9aa9c4', '#e89d34', '#2ecbe8', false),
+    hullSovereign: drawPanelTexture('#667794', '#7689a8', '#e59c32', '#2bc2e6', false),
     hullBump: drawBumpTexture(),
     hullRoughness: drawRoughnessTexture(),
     enemyHull: drawPanelTexture('#242230', '#2e2b3d', '#d9264a', '#ff6b35', false),

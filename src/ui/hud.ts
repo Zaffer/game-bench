@@ -73,9 +73,11 @@ export class CombatHUD {
   private elAbSecLbl!: HTMLElement;
   private elAbSecBar!: HTMLElement;
   private elAbVent!: HTMLElement;
+  private elAbVentBar!: HTMLElement;
   private elAbTether!: HTMLElement;
   private elAbPippin!: HTMLElement;
   private elTouchSecBtn: HTMLElement | null = null;
+  private elTouchFireBtn: HTMLElement | null = null;
 
   constructor(hudRoot: HTMLElement, touchRoot: HTMLElement, input: InputManager) {
     this.hudRoot = hudRoot;
@@ -175,9 +177,9 @@ export class CombatHUD {
           <div class="ab-chip ready" id="h-ab-boost"><span class="ab-key">SHIFT/LT</span><span>BOOST</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-boost"></div></div></div>
           <div class="ab-chip ready" id="h-ab-parry"><span class="ab-key">RMB/LB</span><span>PARRY</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-parry"></div></div></div>
           <div class="ab-chip ready" id="h-ab-sec"><span class="ab-key">Q/RB</span><span id="h-ab-sec-lbl">EMP TORP</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-sec"></div></div></div>
-          <div class="ab-chip" id="h-ab-vent"><span class="ab-key">R/X</span><span>VENT</span></div>
+          <div class="ab-chip" id="h-ab-vent"><span class="ab-key">R/X</span><span>VENT</span><div class="ab-cd-bar"><div class="ab-cd-fill" id="h-cd-vent"></div></div></div>
           <div class="ab-chip highlight" id="h-ab-tether" style="display:none;"><span>⚡ TETHER</span></div>
-          <div class="ab-chip ready" id="h-ab-pippin" style="display:none;"><span>🐾 PIPPIN</span></div>
+          <div class="ab-chip ready" id="h-ab-pippin" style="display:none;" title="Pippin Companion & Emergency Revive"><span>♥ PIPPIN</span></div>
         </div>
       </div>
     `;
@@ -215,6 +217,7 @@ export class CombatHUD {
     this.elAbSecLbl = document.getElementById('h-ab-sec-lbl')!;
     this.elAbSecBar = document.getElementById('h-cd-sec')!;
     this.elAbVent = document.getElementById('h-ab-vent')!;
+    this.elAbVentBar = document.getElementById('h-cd-vent')!;
     this.elAbTether = document.getElementById('h-ab-tether')!;
     this.elAbPippin = document.getElementById('h-ab-pippin')!;
 
@@ -284,7 +287,8 @@ export class CombatHUD {
     if (sim.styleMult > 1) this.elStyle.textContent = `CHAIN ×${sim.styleMult}`;
     this.elScrap.textContent = `⚙ ${sim.scrapCollected}`;
 
-    if (sim.waveBannerTimer > 0 && sim.duelCountdown <= 0) {
+    const suppressBannerForBossComms = Boolean((boss || rival) && this.commsTimer > 0);
+    if (sim.waveBannerTimer > 0 && sim.duelCountdown <= 0 && !suppressBannerForBossComms) {
       this.elWaveBanner.style.display = 'block';
       this.elWaveBanner.textContent = sim.waveLabel;
     } else {
@@ -335,32 +339,42 @@ export class CombatHUD {
     this.elAbSecBar.style.width = `${Math.max(0, Math.min(100, (1 - p1.secondaryCd / Math.max(0.5, p1.secondaryCdMax)) * 100))}%`;
 
     this.elAbVent.className = `ab-chip ${p1.sweetSpotActive || p1.overheated ? 'highlight' : ''}`;
+    this.elAbVentBar.style.width = `${Math.max(0, Math.min(100, heatPct))}%`;
     this.elAbTether.style.display = sim.tetherActive ? 'flex' : 'none';
     this.elAbPippin.style.display = sim.pippin.active ? 'flex' : 'none';
+    if (sim.pippin.active) {
+      this.elAbPippin.innerHTML = sim.autoJumpStartUsed
+        ? '<span>🐾 PIPPIN</span>'
+        : '<span>♥ PIPPIN</span>';
+    }
 
     this.ensureTouchControls(p1.stats.secondaryWeapon);
   }
 
   private ensureTouchControls(secKind: WeaponKind): void {
     const show = this.input.shouldShowTouchControls();
+    const manualFire = !this.input.isAutoFireTouch();
     if (!show) {
       if (this.touchMounted) {
         this.touchRoot.innerHTML = '';
         this.touchMounted = false;
         this.elTouchSecBtn = null;
+        this.elTouchFireBtn = null;
       }
       return;
     }
     if (this.touchMounted) {
       if (this.elTouchSecBtn) this.elTouchSecBtn.textContent = TOUCH_SEC_LABEL[secKind] ?? 'EMP';
+      if (this.elTouchFireBtn) this.elTouchFireBtn.style.display = manualFire ? 'block' : 'none';
       return;
     }
     this.touchMounted = true;
 
     this.touchRoot.innerHTML = `
       <div class="touch-stick touch-left" id="touch-left"><span class="touch-stick-lbl">MOVE</span><div class="touch-knob" id="knob-left"></div></div>
-      <div class="touch-stick touch-right" id="touch-right"><span class="touch-stick-lbl">AIM</span><div class="touch-knob" id="knob-right"></div></div>
+      <div class="touch-stick touch-right" id="touch-right"><span class="touch-stick-lbl">AIM</span><div class="touch-fire-ring"></div><div class="touch-knob" id="knob-right"></div></div>
       <div class="touch-action-cluster">
+        <button class="touch-btn fire-btn" id="tbtn-fire" style="display:${manualFire ? 'block' : 'none'};grid-column:span 2;">FIRE</button>
         <button class="touch-btn" id="tbtn-boost">BOOST</button>
         <button class="touch-btn" id="tbtn-parry">PARRY</button>
         <button class="touch-btn" id="tbtn-sec">${TOUCH_SEC_LABEL[secKind] ?? 'EMP'}</button>
@@ -368,6 +382,7 @@ export class CombatHUD {
       </div>
     `;
     this.elTouchSecBtn = document.getElementById('tbtn-sec');
+    this.elTouchFireBtn = document.getElementById('tbtn-fire');
 
     const bindStick = (
       el: HTMLElement,
@@ -421,7 +436,7 @@ export class CombatHUD {
       this.input.touch.aimMag = mag;
     });
 
-    const bindHold = (id: string, key: 'boost' | 'parry' | 'fireSecondary' | 'vent') => {
+    const bindHold = (id: string, key: 'firePrimary' | 'boost' | 'parry' | 'fireSecondary' | 'vent') => {
       const btn = document.getElementById(id)!;
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -436,6 +451,7 @@ export class CombatHUD {
       btn.addEventListener('pointerleave', off);
     };
 
+    bindHold('tbtn-fire', 'firePrimary');
     bindHold('tbtn-boost', 'boost');
     bindHold('tbtn-parry', 'parry');
     bindHold('tbtn-sec', 'fireSecondary');

@@ -254,6 +254,36 @@ export class CombatSimulation {
   // Reusable zero-GC frame render buffers
   private beamsBuf: Array<{ ax: number; ay: number; bx: number; by: number; width: number; color: number; opacity?: number }> = [];
   private lightsBuf: RenderLightRequest[] = [];
+  private playersSyncBuf: Array<{
+    id: string;
+    x: number;
+    y: number;
+    angle: number;
+    vx: number;
+    vy: number;
+    heatRatio: number;
+    shieldRatio: number;
+    shieldHitPulse: number;
+    boosting: boolean;
+    alive: boolean;
+    stats: ComputedShipStats;
+    accent?: number;
+  }> = [];
+  private enemiesSyncBuf: Array<{
+    id: number;
+    type: EnemyArchetype;
+    x: number;
+    y: number;
+    angle: number;
+    hitFlash: number;
+    shieldRatio: number;
+    primed: 'none' | 'arc' | 'thermal';
+  }> = [];
+  private pylonsSyncBuf: Array<{ id: number; x: number; y: number; hpRatio: number; isPod?: boolean }> = [];
+  private pickupsSyncBuf: Array<{ id: number; x: number; y: number; kind: 'scrap' | 'repair' | 'starglass' }> = [];
+  private botParryRolledIds = new Set<number>();
+  private lastPodHintAt = 0;
+  private grazeComboCount = 0;
 
   // Reactive reticle & hitmarker feedback
   private aimWorldX = 0;
@@ -271,7 +301,7 @@ export class CombatSimulation {
   private arenaRadius: number = WORLD_BOUNDS.radius;
   private solarFlareTimer = 8;
   private missionEnded = false;
-  private autoJumpStartUsed = false;
+  public autoJumpStartUsed = false;
   private lastGrazeCalloutAt = 0;
   private smokeTimer = 0;
 
@@ -583,23 +613,33 @@ export class CombatSimulation {
     this.gravWarnTimer = 0;
     this.hitmarkerTimer = 0;
     this.reticleRecoil = 0;
+    this.lastGrazeCalloutAt = 0;
+    this.lastDeflectCalloutAt = 0;
+    this.lastPodHintAt = 0;
+    this.smokeTimer = 0;
+    this.hasMouseReticle = false;
+    this.grazeComboCount = 0;
+    this.botParryRolledIds.clear();
 
     this.renderer.clearCombatScene();
     this.renderer.setViewMode('space');
     this.renderer.setSkyTheme(mission.skyTheme);
     this.renderer.setMissionSetpiece(mission.id);
 
-    // Build tactical asteroid cover
+    // Build tactical asteroid cover (explicitly clear of M1 fractured derelict hauler at (-16, -14)!)
     this.obstacles = [];
     const obsCount = this.isPvp ? 6 : mission.hazardType === 'ice_asteroids' ? 12 : 8;
     for (let i = 0; i < obsCount; i++) {
       const a = (i / obsCount) * Math.PI * 2 + 0.42;
       const dist = this.isPvp ? 17 + (i % 2) * 10 : 20 + (i % 3) * 16;
-      this.obstacles.push({
-        x: Math.cos(a) * dist,
-        y: Math.sin(a) * dist,
-        r: 2.3 + (i % 3) * 0.9,
-      });
+      let ox = Math.cos(a) * dist;
+      let oy = Math.sin(a) * dist;
+      const r = 2.3 + (i % 3) * 0.9;
+      if (mission.id === 'm1_rust_and_debt' && Math.hypot(ox - -16, oy - -14) < 12.5) {
+        ox = Math.cos(a + 0.42) * (dist + 6);
+        oy = Math.sin(a + 0.42) * (dist + 6);
+      }
+      this.obstacles.push({ x: ox, y: oy, r });
     }
     this.renderer.setObstacles(this.obstacles);
 
@@ -725,7 +765,7 @@ export class CombatSimulation {
 
     const biome = mission.skyTheme as BiomeTheme;
     if (this.isPvp) {
-      this.waveLabel = `CALDERA PROVING ARENA // ${this.pvpBotDifficulty.toUpperCase()} DUEL`;
+      this.waveLabel = `CALDERA PROVING RING // ${this.pvpBotDifficulty.toUpperCase()} DUEL`;
       this.waveBannerTimer = 2.4;
       this.audio.setMood('boss', 0.72, biome);
       this.audio.setBossPhase(2);
@@ -938,16 +978,32 @@ export class CombatSimulation {
   }
 
   public addCallout(x: number, y: number, text: string, color: string, scale = 1): void {
-    // Deduplicate rapid repeated utility callouts so screen text never clusters
-    if (text === 'GRAZE +CAP' && this.callouts.some((c) => c.text === 'GRAZE +CAP' && c.life > 0.35)) {
-      return;
+    // Coalesce rapid grazes into one clean rolling GRAZE ×N +CAP badge (zero text pileups!)
+    if (text === 'GRAZE +CAP') {
+      const existing = this.callouts.find((c) => c.text.startsWith('GRAZE'));
+      if (existing) {
+        this.grazeComboCount++;
+        existing.text = `GRAZE ×${this.grazeComboCount} +CAP`;
+        existing.x = x;
+        existing.y = y;
+        existing.life = existing.maxLife;
+        return;
+      }
+      this.grazeComboCount = 1;
     }
     let oy = y;
-    for (const c of this.callouts) {
-      if (Math.hypot(c.x - x, c.y - oy) < 2.6) oy -= 2.4;
+    for (let pass = 0; pass < 4; pass++) {
+      let collided = false;
+      for (const c of this.callouts) {
+        if (Math.abs(c.x - x) < 12 && Math.abs(c.y - oy) < 3.0) {
+          oy -= 3.1;
+          collided = true;
+        }
+      }
+      if (!collided) break;
     }
     this.callouts.push({ x, y: oy, text, color, life: 1.05, maxLife: 1.05, scale });
-    if (this.callouts.length > 10) this.callouts.shift();
+    if (this.callouts.length > 8) this.callouts.shift();
   }
 
   private buildSummary(victory: boolean, pvpWinnerLabel?: string): CombatSummary {
@@ -1347,24 +1403,34 @@ export class CombatSimulation {
       ship.angle += diff * Math.min(1, dt * 12);
     }
 
-    // Split-keyboard P2 smart target tracking cone so keyboard-only P2 feels crisp!
+    // Split-keyboard P2 smart target tracking cone with asteroid LOS check + smooth angular lerp!
     if (ship.id === 'p2' && inp.source === 'kbm') {
       let bestDist = 42;
       let snapAng: number | null = null;
       if (this.isPvp) {
         const opp = this.players.find((p) => p.team !== ship.team && p.alive);
-        if (opp) snapAng = Math.atan2(opp.y - ship.y, opp.x - ship.x);
+        if (opp) {
+          const d = Math.hypot(opp.x - ship.x, opp.y - ship.y);
+          const a = Math.atan2(opp.y - ship.y, opp.x - ship.x);
+          if (this.raycastObstacles(ship.x, ship.y, a, d) >= d - 1.4) snapAng = a;
+        }
       } else {
         for (const e of this.enemies) {
           const d = Math.hypot(e.x - ship.x, e.y - ship.y);
           if (d < bestDist) {
-            bestDist = d;
-            snapAng = Math.atan2(e.y - ship.y, e.x - ship.x);
+            const a = Math.atan2(e.y - ship.y, e.x - ship.x);
+            if (this.raycastObstacles(ship.x, ship.y, a, d) >= d - 1.4) {
+              bestDist = d;
+              snapAng = a;
+            }
           }
         }
       }
       if (snapAng !== null && (inp.firePrimary || inp.fireSecondary || Math.hypot(inp.moveX, inp.moveY) < 0.1)) {
-        ship.angle = snapAng;
+        let diff = snapAng - ship.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ship.angle += diff * Math.min(1, dt * 16);
       }
     }
 
@@ -1465,14 +1531,22 @@ export class CombatSimulation {
 
     let wantBoost = false;
     let wantParry = false;
-    const parryChance = this.pvpBotDifficulty === 'fair' ? 0.35 : this.pvpBotDifficulty === 'veteran' ? 0.65 : 0.92;
+    // Roll parry decision ONCE per incoming projectile ID (fixes 60Hz ~99% parry exploit!)
+    const parryChance = this.pvpBotDifficulty === 'fair' ? 0.32 : this.pvpBotDifficulty === 'veteran' ? 0.58 : 0.84;
     const aimWobble = this.pvpBotDifficulty === 'fair' ? 0.14 : this.pvpBotDifficulty === 'veteran' ? 0.08 : 0.04;
     for (const pr of this.projectiles) {
       if (pr.team === bot.team) continue;
       const pd = Math.hypot(pr.x - bot.x, pr.y - bot.y);
-      if (pd < 7.5 && pr.parryable && Math.random() < parryChance) wantParry = true;
-      else if (pd < 11) wantBoost = true;
+      if (pd < 7.5 && pr.parryable) {
+        if (!this.botParryRolledIds.has(pr.id)) {
+          this.botParryRolledIds.add(pr.id);
+          if (Math.random() < parryChance) wantParry = true;
+        }
+      } else if (pd < 11) {
+        wantBoost = true;
+      }
     }
+    if (this.botParryRolledIds.size > 240) this.botParryRolledIds.clear();
 
     const fakeInput: PlayerInputState = {
       moveX: mx,
@@ -1725,8 +1799,9 @@ export class CombatSimulation {
       this.addCallout(ship.x, ship.y - 2.2, 'OVERHEAT — HIT R/X TO VENT!', '#ff5a36', 1.0);
     }
 
-    ship.vx -= Math.cos(ship.angle) * 1.1;
-    ship.vy -= Math.sin(ship.angle) * 1.1;
+    const recoilPush = kind === 'solaris_beam' ? 0.18 : kind === 'rotary_gatling' ? 0.45 : 1.05;
+    ship.vx -= Math.cos(ship.angle) * recoilPush;
+    ship.vy -= Math.sin(ship.angle) * recoilPush;
     ship.fireRecoil = 1.0;
 
     if (ship.isHuman || ship.team === 'rival') {
@@ -2220,6 +2295,7 @@ export class CombatSimulation {
             if (clearDist >= dist - 1.5) {
               e.telegraphTimer = 1.15;
               e.telegraphAngle = angToP;
+              this.audio.playSniperCharge(this.computePan(e.x), this.computeDistAtten(e.x, e.y));
             } else {
               e.vx += (-dy / dist) * e.strafeDir * e.speed * 2.5 * dt;
               e.vy += (dx / dist) * e.strafeDir * e.speed * 2.5 * dt;
@@ -2395,13 +2471,20 @@ export class CombatSimulation {
         }
 
         if (e.fireCd <= 0) {
-          e.fireCd = e.phase === 3 ? 0.55 : e.phase === 2 ? 0.78 : 0.95;
+          e.fireCd = e.phase === 3 ? 0.55 : e.phase === 2 ? 0.78 : 0.92;
           const petals = e.phase === 3 ? 14 : 10;
           for (let i = 0; i < petals; i++) {
             const a = (i / petals) * Math.PI * 2 + Math.sin(e.aiTimer * 1.4) * 0.6;
             this.spawnEnemyShot(e.x, e.y, a, 21 + e.phase * 3, 15, i % 2 === 0 ? 0xffd166 : 0xff2c55, 1.4);
           }
-          this.spawnEnemyShot(e.x, e.y, angToP, 26, 20, 0xfff0a8, 1.95);
+          // Phase 1 dramatic converging solar lance triad aimed toward player!
+          if (e.phase === 1) {
+            for (const spread of [-0.14, 0, 0.14]) {
+              this.spawnEnemyShot(e.x, e.y, angToP + spread, 27, 18, 0xfff0a8, 1.85);
+            }
+          } else {
+            this.spawnEnemyShot(e.x, e.y, angToP, 26, 20, 0xfff0a8, 1.95);
+          }
         }
       }
 
@@ -2761,6 +2844,16 @@ export class CombatSimulation {
 
     if (e.type.startsWith('boss_') && this.pylons.some((py) => py.orbitBossId === e.id)) {
       dmg *= 0.6;
+      if (attacker?.id === 'p1' && this.elapsedSec - this.lastPodHintAt > 2.8) {
+        this.lastPodHintAt = this.elapsedSec;
+        this.addCallout(
+          e.x,
+          e.y - 4.8,
+          e.type === 'boss_archon' ? 'PETALS SHIELDING (-40%) — SHATTER PODS!' : 'RADIATORS SHIELDING (-40%) — TARGET PODS!',
+          '#ffd166',
+          1.0
+        );
+      }
     }
 
     if (e.type === 'phalanx' && e.shield > 0) {
@@ -2775,7 +2868,7 @@ export class CombatSimulation {
           this.renderer.spawnBurst(e.x + Math.cos(e.angle) * 2.1, e.y + Math.sin(e.angle) * 2.1, 0x39b8ff, 8, 5, 16, 0.7, 0.24);
           if (attacker?.id === 'p1' && this.elapsedSec - this.lastDeflectCalloutAt > 1.4) {
             this.lastDeflectCalloutAt = this.elapsedSec;
-            this.addCallout(e.x, e.y - 2.6, 'FRONT SHIELD — FLANK / EMP!', '#39b8ff', 0.92);
+            this.addCallout(e.x, e.y - 2.6, 'FRONT SHIELD — FLANK / EMP!', '#84e8ff', 0.96);
           }
         }
       } else {
@@ -3122,8 +3215,11 @@ export class CombatSimulation {
   }
 
   private renderFrame(dt: number): void {
-    this.renderer.syncPlayers(
-      this.players.map((p) => ({
+    // Zero-GC reusable frame sync buffers (no per-frame .map() array churn!)
+    this.playersSyncBuf.length = 0;
+    for (let i = 0; i < this.players.length; i++) {
+      const p = this.players[i];
+      this.playersSyncBuf.push({
         id: p.id,
         x: p.x,
         y: p.y,
@@ -3137,14 +3233,16 @@ export class CombatSimulation {
         alive: p.alive,
         stats: p.stats,
         accent: p.accentHex,
-      })),
-      dt
-    );
+      });
+    }
+    this.renderer.syncPlayers(this.playersSyncBuf, dt);
 
     this.renderer.syncPippin(this.pippin.x, this.pippin.y, this.pippin.angle, this.pippin.hat, this.pippin.active);
 
-    this.renderer.syncEnemies(
-      this.enemies.map((e) => ({
+    this.enemiesSyncBuf.length = 0;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      this.enemiesSyncBuf.push({
         id: e.id,
         type: e.type,
         x: e.x,
@@ -3153,12 +3251,23 @@ export class CombatSimulation {
         hitFlash: e.hitFlash,
         shieldRatio: e.maxShield > 0 ? e.shield / e.maxShield : 0,
         primed: e.primed,
-      })),
-      dt
-    );
+      });
+    }
+    this.renderer.syncEnemies(this.enemiesSyncBuf, dt);
 
-    this.renderer.syncPylons(this.pylons.map((p) => ({ id: p.id, x: p.x, y: p.y, hpRatio: p.hp / p.maxHp })));
-    this.renderer.syncPickups(this.pickups.map((p) => ({ id: p.id, x: p.x, y: p.y, kind: p.kind })));
+    this.pylonsSyncBuf.length = 0;
+    for (let i = 0; i < this.pylons.length; i++) {
+      const p = this.pylons[i];
+      this.pylonsSyncBuf.push({ id: p.id, x: p.x, y: p.y, hpRatio: p.hp / p.maxHp, isPod: p.orbitBossId !== undefined });
+    }
+    this.renderer.syncPylons(this.pylonsSyncBuf);
+
+    this.pickupsSyncBuf.length = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      this.pickupsSyncBuf.push({ id: p.id, x: p.x, y: p.y, kind: p.kind });
+    }
+    this.renderer.syncPickups(this.pickupsSyncBuf);
     this.renderer.syncProjectiles(this.projectiles);
 
     this.beamsBuf.length = 0;
@@ -3263,17 +3372,17 @@ export class CombatSimulation {
     const lights = this.lightsBuf;
     for (const p of this.players) {
       if (!p.alive) continue;
-      lights.push({ x: p.x, y: 2.2, z: p.y, color: p.accentHex, intensity: 14, distance: 20 });
+      lights.push({ x: p.x, y: 2.2, z: p.y, color: p.accentHex, intensity: 4.2, distance: 16 });
     }
     for (const gw of this.gravWells) {
-      lights.push({ x: gw.x, y: 2.5, z: gw.y, color: 0xc95bff, intensity: 28, distance: 26 });
+      lights.push({ x: gw.x, y: 2.5, z: gw.y, color: 0xc95bff, intensity: 16, distance: 22 });
     }
     for (const e of this.enemies) {
-      if (e.type.startsWith('boss_')) lights.push({ x: e.x, y: 3.5, z: e.y, color: 0xff7b29, intensity: 36, distance: 34 });
+      if (e.type.startsWith('boss_')) lights.push({ x: e.x, y: 3.5, z: e.y, color: 0xff7b29, intensity: 16, distance: 26 });
     }
     for (let i = 0; i < Math.min(4, this.projectiles.length); i++) {
       const pr = this.projectiles[i];
-      lights.push({ x: pr.x, y: 1.5, z: pr.y, color: pr.color, intensity: 10, distance: 12 });
+      lights.push({ x: pr.x, y: 1.5, z: pr.y, color: pr.color, intensity: 5, distance: 10 });
     }
     this.renderer.applyDynamicLights(lights);
 
@@ -3594,13 +3703,21 @@ export class CombatSimulation {
       const sc = this.renderer.worldToScreen(c.x, c.y);
       if (!sc.visible) continue;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, c.life / (c.maxLife * 0.45));
-      ctx.font = `900 ${Math.round(13 * c.scale)}px "Inter", system-ui, sans-serif`;
+      const alpha = Math.min(1, c.life / (c.maxLife * 0.45));
+      ctx.globalAlpha = alpha;
+      const fontPx = Math.round(12.5 * c.scale);
+      ctx.font = `900 ${fontPx}px "Inter", system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#06080f';
-      ctx.fillText(c.text, sc.x + 1.5, sc.y + 1.5);
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(c.text).width;
+      const padX = 7;
+      const pillH = fontPx + 6;
+      ctx.fillStyle = 'rgba(6, 10, 20, 0.74)';
+      ctx.beginPath();
+      ctx.roundRect(sc.x - tw * 0.5 - padX, sc.y - pillH * 0.5, tw + padX * 2, pillH, 6);
+      ctx.fill();
       ctx.fillStyle = c.color;
-      ctx.fillText(c.text, sc.x, sc.y);
+      ctx.fillText(c.text, sc.x, sc.y + 0.5);
       ctx.restore();
     }
 
@@ -3664,7 +3781,7 @@ export class CombatSimulation {
       ctx.fillText(label, w * 0.5, h * 0.42);
       ctx.font = '800 14px monospace';
       ctx.fillStyle = '#a8eeff';
-      ctx.fillText('CALDERA PROVING ARENA // LOCKING WEAPONS', w * 0.5, h * 0.42 + 54);
+      ctx.fillText('CALDERA PROVING RING // LOCKING WEAPONS', w * 0.5, h * 0.42 + 54);
       ctx.restore();
     }
   }

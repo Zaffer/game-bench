@@ -562,6 +562,27 @@ export const CREW_LOUNGE_CHATTER: Record<'sera' | 'orin' | 'maren' | 'pippin', C
         '*bzz-bzz-chirp!* (Pippin waddles in an excited circle, holding up a shiny titanium bolt he rescued from the floor grate. You can also click him directly in the 3D Hangar to boop him!)',
       ],
     },
+    {
+      speaker: 'pippin',
+      unlockMissionIndex: 2,
+      lines: [
+        '*happy-whirrr-beep!* (Pippin proudly taps the Cinder-II Interceptor’s swept carbon-alloy wing with one tiny brass paw, then offers you a slightly melted coolant gasket as a lucky charm.)',
+      ],
+    },
+    {
+      speaker: 'pippin',
+      unlockMissionIndex: 3,
+      lines: [
+        '*bzz-CHIRP-bzz!* (Pippin stares wide-eyed at the glowing Star-Core hum inside the Solaris Sovereign, his hard-hat vibrating gently to the golden resonance frequency.)',
+      ],
+    },
+    {
+      speaker: 'pippin',
+      unlockMissionIndex: 5,
+      lines: [
+        '*triumphant-trill-CHIRP!!* (Pippin strikes a heroic pose atop the bay console with his tiny paws on his hips. Every salvage tug in the Caldera Ring is broadcasting his hard-hat emblem across open comms!)',
+      ],
+    },
   ],
 };
 

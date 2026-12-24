@@ -53,12 +53,12 @@ const BEAM_POOL_SIZE = 72;
 const RING_POOL_SIZE = 24;
 
 const SKY_THEMES: Record<string, { c1: number; c2: number; star: number; ring: number; ambient: number }> = {
-  ice_ring: { c1: 0x030712, c2: 0x0d2642, star: 0xffa852, ring: 0x5bc8ff, ambient: 0x7cb8e8 },
-  toll_relay: { c1: 0x040614, c2: 0x1a1338, star: 0xff823a, ring: 0x4de8ff, ambient: 0x8ea0dc },
-  crucible: { c1: 0x0e0406, c2: 0x3b110d, star: 0xff5a1f, ring: 0xff9f45, ambient: 0xe88b68 },
-  halo_spire: { c1: 0x040614, c2: 0x150f3a, star: 0x3be8ff, ring: 0x9b6bff, ambient: 0x8d95e8 },
-  vesper_core: { c1: 0x120604, c2: 0x4d1a08, star: 0xffdf8c, ring: 0xff9830, ambient: 0xffb878 },
-  abyssal: { c1: 0x03020d, c2: 0x180936, star: 0x52ffd8, ring: 0xc25bff, ambient: 0x9980e8 },
+  ice_ring: { c1: 0x071224, c2: 0x163861, star: 0xffa852, ring: 0x5bc8ff, ambient: 0x7cb8e8 },
+  toll_relay: { c1: 0x090d22, c2: 0x261d4e, star: 0xff823a, ring: 0x4de8ff, ambient: 0x8ea0dc },
+  crucible: { c1: 0x17080b, c2: 0x4d1a14, star: 0xff5a1f, ring: 0xff9f45, ambient: 0xe88b68 },
+  halo_spire: { c1: 0x090c24, c2: 0x221952, star: 0x3be8ff, ring: 0x9b6bff, ambient: 0x8d95e8 },
+  vesper_core: { c1: 0x1a0b08, c2: 0x5b2410, star: 0xffdf8c, ring: 0xff9830, ambient: 0xffb878 },
+  abyssal: { c1: 0x07061a, c2: 0x24114c, star: 0x52ffd8, ring: 0xc25bff, ambient: 0x9980e8 },
 };
 
 const ShockwavePostShader = {
@@ -180,7 +180,7 @@ export class GameRenderer {
   private obstacleMeshes: THREE.Group[] = [];
   private setpieceGroup = new THREE.Group();
   private pylonMeshes = new Map<number, THREE.Group>();
-  private pickupMeshes = new Map<number, THREE.Mesh>();
+  private pickupMeshes = new Map<number, THREE.Group>();
   private shockRings: ShockRing[] = [];
   private shockRingUnitGeo = new THREE.PlaneGeometry(2, 2);
 
@@ -366,9 +366,10 @@ export class GameRenderer {
           vec2 par = p + uCamOffset * 0.0024;
           float n1 = fbm(par * 2.6 + vec2(uTime * 0.01, -uTime * 0.008));
           float n2 = fbm(par * 5.2 - vec2(uTime * 0.012, uTime * 0.01));
-          float wisp = smoothstep(0.38, 0.88, n1 * 0.68 + n2 * 0.44);
-          vec3 col = mix(uColor1, uColor2, wisp * 0.8);
-          col += uRingColor * smoothstep(0.6, 0.94, n2) * 0.14;
+          float wisp = smoothstep(0.28, 0.85, n1 * 0.72 + n2 * 0.44);
+          vec3 col = mix(uColor1, uColor2, wisp * 0.92);
+          col += uRingColor * smoothstep(0.52, 0.92, n2) * 0.2;
+          col += uStarColor * smoothstep(0.62, 0.96, n1 * n2 * 1.45) * 0.14;
 
           vec2 starPos = vec2(0.56, -0.42) - uCamOffset * 0.0005;
           float sd = length(p - starPos);
@@ -397,37 +398,36 @@ export class GameRenderer {
   }
 
   private setupParallaxMegastructures(): void {
-    // Sweeping curved orbital ring megastructure arcs drifting deep below (epic sci-fi architecture, zero ladders!)
+    // Sweeping continuous orbital ring megastructures drifting deep below (grand scale on 16:9 AND 21:9 ultrawide!)
     const tex = getProceduralTextures();
     const arcMat = new THREE.MeshStandardMaterial({
       map: tex.hangarWall,
-      color: 0x1b2940,
+      color: 0x1e2e47,
       metalness: 0.7,
       roughness: 0.62,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.44,
     });
-    const amberBandMat = new THREE.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0.48 });
-    const cyanBandMat = new THREE.MeshBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.42 });
+    const amberBandMat = new THREE.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0.28 });
+    const cyanBandMat = new THREE.MeshBasicMaterial({ color: 0x3be8ff, transparent: true, opacity: 0.24 });
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const seg = new THREE.Group();
-      const rad = 54 + i * 16;
-      const arcSpan = 0.55 + (i % 2) * 0.28;
-      const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(rad, 1.55, 6, 28, arcSpan), arcMat);
+      const rad = 76 + i * 24;
+      const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(rad, 1.35, 6, 64), arcMat);
       ringMesh.rotation.x = Math.PI / 2;
       seg.add(ringMesh);
 
       const strip = new THREE.Mesh(
-        new THREE.TorusGeometry(rad - 1.3, 0.16, 4, 24, arcSpan * 0.85),
+        new THREE.TorusGeometry(rad - 1.15, 0.16, 4, 64),
         i % 2 === 0 ? amberBandMat : cyanBandMat
       );
       strip.rotation.x = Math.PI / 2;
-      strip.position.y = 0.5;
+      strip.position.y = 0.45;
       seg.add(strip);
 
-      seg.position.set(0, -18 - i * 1.4, 0);
-      seg.rotation.y = (i / 4) * Math.PI * 2 + 0.4;
+      seg.position.set(0, -18.5 - i * 1.6, 0);
+      seg.rotation.y = (i / 3) * Math.PI * 2 + 0.3;
       this.parallaxGroup.add(seg);
     }
   }
@@ -659,6 +659,18 @@ export class GameRenderer {
     const crateMat = new THREE.MeshStandardMaterial({ map: tex.hullRust, color: 0x627084, metalness: 0.52, roughness: 0.55 });
     const lightStripMat = new THREE.MeshBasicMaterial({ color: 0xe69b48 });
 
+    // Soft contact shadow material for grounded crates & docked hull
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x020408,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    });
+    const shipShadow = new THREE.Mesh(new THREE.CircleGeometry(3.4, 28), shadowMat);
+    shipShadow.rotation.x = -Math.PI / 2;
+    shipShadow.position.y = -2.02;
+    this.hangarGroup.add(shipShadow);
+
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.3;
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 11.5, 0.85), gantryMat);
@@ -670,12 +682,18 @@ export class GameRenderer {
       strip.position.set(Math.cos(a) * 11.6, 2.5, Math.sin(a) * 11.6);
       this.hangarGroup.add(strip);
 
-      // Industrial supply crates & fuel drums around bay edge
+      // Industrial supply crates seated flush on deck (floor y=-2.05, crate h=1.3 -> y=-1.40) with contact shadow!
       if (i % 2 === 0) {
+        const cx = Math.cos(a + 0.25) * 9.8;
+        const cz = Math.sin(a + 0.25) * 9.8;
         const crate = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 1.3), crateMat);
-        crate.position.set(Math.cos(a + 0.25) * 9.8, -1.35, Math.sin(a + 0.25) * 9.8);
+        crate.position.set(cx, -1.4, cz);
         crate.rotation.y = a;
-        this.hangarGroup.add(crate);
+        const cShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.8), shadowMat);
+        cShadow.rotation.x = -Math.PI / 2;
+        cShadow.rotation.z = -a;
+        cShadow.position.set(cx, -2.02, cz);
+        this.hangarGroup.add(crate, cShadow);
       }
     }
 
@@ -685,17 +703,20 @@ export class GameRenderer {
     catwalk.position.y = 7.4;
     this.hangarGroup.add(catwalk);
 
-    // Lit brushed-steel overhead drydock crane booms (replaces dark arms with detached floating cyan orb!)
+    // Overhead drydock crane booms bolted directly to the catwalk ring (y=7.4, r=11.8 — zero floating struts!)
     const armSteelMat = new THREE.MeshStandardMaterial({ color: 0x46546a, metalness: 0.78, roughness: 0.35 });
     for (const side of [-1, 1]) {
+      const a = side > 0 ? 0.55 : Math.PI - 0.55;
       const armPivot = new THREE.Group();
-      armPivot.position.set(side * 6.8, 5.4, -4.5);
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.8, 0.42), armSteelMat);
-      upper.position.set(0, -1.2, 0);
-      upper.rotation.z = side * 0.34;
-      const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.36, 0.55), crateMat);
-      clamp.position.set(-side * 0.48, -2.55, 0);
-      armPivot.add(upper, clamp);
+      armPivot.position.set(Math.cos(a) * 11.4, 7.25, Math.sin(a) * 11.4);
+      armPivot.lookAt(0, 7.25, 0);
+      const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 1.1), gantryMat);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.9, 0.38), armSteelMat);
+      upper.position.set(0, -1.45, 0.55);
+      upper.rotation.x = 0.28;
+      const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.62), crateMat);
+      clamp.position.set(0, -2.85, 0.95);
+      armPivot.add(carriage, upper, clamp);
       this.hangarGroup.add(armPivot);
       this.hangarArms.push(armPivot);
     }
@@ -867,12 +888,12 @@ export class GameRenderer {
     this.composer = new EffectComposer(this.renderer, this.renderTarget);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
-    const bloomStrength = this.quality === 'ultra' ? 0.62 : this.quality === 'high' ? 0.5 : 0.38;
+    const bloomStrength = this.viewMode === 'hangar' ? 0.26 : this.quality === 'ultra' ? 0.48 : this.quality === 'high' ? 0.38 : 0.3;
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(64, Math.floor(w * this.bloomScale)), Math.max(64, Math.floor(h * this.bloomScale))),
       bloomStrength,
-      0.36,
-      this.viewMode === 'hangar' ? 1.18 : 0.85
+      0.34,
+      this.viewMode === 'hangar' ? 1.2 : 1.12
     );
     this.composer.addPass(this.bloomPass);
 
@@ -929,9 +950,16 @@ export class GameRenderer {
     this.spaceGroup.visible = mode === 'space' || mode === 'title';
     this.hangarGroup.visible = mode === 'hangar';
     this.titleGroup.visible = mode === 'title';
+    // Clear any residual post-combat distortion wave so Bay 04 & Victory floors are razor-sharp!
+    this.shockProgress = 1.0;
+    this.shockStrength = 0;
+    if (this.shockwavePass) {
+      this.shockwavePass.uniforms.uProgress.value = 1.0;
+      this.shockwavePass.uniforms.uStrength.value = 0.0;
+    }
     if (this.bloomPass) {
-      this.bloomPass.threshold = mode === 'hangar' ? 1.18 : 0.85;
-      this.bloomPass.strength = mode === 'hangar' ? 0.28 : this.quality === 'ultra' ? 0.62 : 0.5;
+      this.bloomPass.threshold = mode === 'hangar' ? 1.2 : 1.12;
+      this.bloomPass.strength = mode === 'hangar' ? 0.26 : this.quality === 'ultra' ? 0.48 : 0.38;
     }
     if (mode === 'hangar' && stats) {
       this.refreshHangarShip(stats, hat ?? 'hardhat');
@@ -951,10 +979,10 @@ export class GameRenderer {
       disposeObject3D(this.titlePippin);
     }
     this.titleShipVisual = buildPlayerShipMesh(stats);
-    this.titleShipVisual.group.scale.setScalar(1.55);
+    this.titleShipVisual.group.scale.setScalar(1.78);
     this.titleGroup.add(this.titleShipVisual.group);
     this.titlePippin = buildPippinMesh(hat);
-    this.titlePippin.scale.setScalar(0.85);
+    this.titlePippin.scale.setScalar(0.95);
     this.titleGroup.add(this.titlePippin);
   }
 
@@ -1270,28 +1298,51 @@ export class GameRenderer {
     }
   }
 
-  public syncPylons(pylons: Array<{ id: number; x: number; y: number; hpRatio: number }>): void {
+  public syncPylons(pylons: Array<{ id: number; x: number; y: number; hpRatio: number; isPod?: boolean }>): void {
     const present = new Set<number>();
     for (const p of pylons) {
       present.add(p.id);
       let grp = this.pylonMeshes.get(p.id);
       if (!grp) {
         grp = new THREE.Group();
-        const col = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.0, 1.3, 3.4, 6),
-          new THREE.MeshStandardMaterial({ color: 0x2a3145, metalness: 0.8, roughness: 0.25 })
-        );
-        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0x3be8ff }));
-        crystal.position.y = 2.2;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0x9b6bff }));
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 1.4;
-        grp.add(col, crystal, ring);
+        if (p.isPod) {
+          // Bespoke armored hexagonal Boss Shield Petal / Radiator Pod (zero raw cyan square look!)
+          const armor = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.18, 1.38, 0.85, 6),
+            new THREE.MeshStandardMaterial({ color: 0x262d42, metalness: 0.85, roughness: 0.28 })
+          );
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(1.52, 0.14, 8, 20),
+            new THREE.MeshBasicMaterial({ color: 0xffb84d })
+          );
+          halo.rotation.x = Math.PI / 2;
+          halo.position.y = 0.25;
+          const emitter = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.52, 0.68, 0.55, 12),
+            new THREE.MeshBasicMaterial({ color: 0x3be8ff })
+          );
+          emitter.position.y = 0.55;
+          grp.add(armor, halo, emitter);
+        } else {
+          const col = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.0, 1.3, 3.4, 6),
+            new THREE.MeshStandardMaterial({ color: 0x2a3145, metalness: 0.8, roughness: 0.25 })
+          );
+          const crystal = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.72, 1.65, 6),
+            new THREE.MeshBasicMaterial({ color: 0x3be8ff })
+          );
+          crystal.position.y = 2.0;
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0x9b6bff }));
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 1.4;
+          grp.add(col, crystal, ring);
+        }
         this.hazardGroup.add(grp);
         this.pylonMeshes.set(p.id, grp);
       }
       grp.position.set(p.x, 0, p.y);
-      grp.rotation.y = this.elapsed * 0.8 + p.id;
+      grp.rotation.y = this.elapsed * (p.isPod ? 1.5 : 0.8) + p.id;
     }
     for (const [id, g] of this.pylonMeshes.entries()) {
       if (!present.has(id)) {
@@ -1304,20 +1355,48 @@ export class GameRenderer {
 
   public syncPickups(pickups: Array<{ id: number; x: number; y: number; kind: 'scrap' | 'repair' | 'starglass' }>): void {
     const present = new Set<number>();
+    const tex = getProceduralTextures();
     for (const pk of pickups) {
       present.add(pk.id);
       let m = this.pickupMeshes.get(pk.id);
       if (!m) {
+        const grp = new THREE.Group();
         const col = pk.kind === 'repair' ? 0x34f5a4 : pk.kind === 'starglass' ? 0x3be8ff : 0xffbe4f;
-        m = new THREE.Mesh(
-          new THREE.OctahedronGeometry(pk.kind === 'starglass' ? 0.65 : 0.45, 0),
-          new THREE.MeshBasicMaterial({ color: col })
+        const body = new THREE.Mesh(
+          pk.kind === 'scrap'
+            ? new THREE.TorusGeometry(0.36, 0.14, 6, 6)
+            : pk.kind === 'repair'
+              ? new THREE.CylinderGeometry(0.36, 0.36, 0.22, 6)
+              : new THREE.IcosahedronGeometry(0.48, 0),
+          new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: new THREE.Color(col),
+            emissiveIntensity: 0.75,
+            metalness: 0.65,
+            roughness: 0.25,
+          })
         );
-        this.entityGroup.add(m);
-        this.pickupMeshes.set(pk.id, m);
+        body.rotation.x = Math.PI * 0.35;
+        const glow = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.55, 1.55),
+          new THREE.MeshBasicMaterial({
+            map: tex.glowSprite,
+            color: col,
+            transparent: true,
+            opacity: 0.45,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        glow.rotation.x = -Math.PI / 2;
+        glow.position.y = -0.15;
+        grp.add(body, glow);
+        this.entityGroup.add(grp);
+        this.pickupMeshes.set(pk.id, grp);
+        m = grp;
       }
-      m.position.set(pk.x, 0.35 + Math.sin(this.elapsed * 5 + pk.id) * 0.22, pk.y);
-      m.rotation.y = this.elapsed * 2.5 + pk.id;
+      m.position.set(pk.x, 0.38 + Math.sin(this.elapsed * 5 + pk.id) * 0.2, pk.y);
+      m.children[0].rotation.y = this.elapsed * 2.8 + pk.id;
     }
     for (const [id, m] of this.pickupMeshes.entries()) {
       if (!present.has(id)) {
@@ -1464,8 +1543,8 @@ export class GameRenderer {
   public triggerShockwave(worldX: number, worldY: number, strength = 0.045, ringColor = 0x3be8ff): void {
     this.spawnShockRing(worldX, worldY, ringColor, 9 + strength * 130, 0.44);
     if (!this.shockwavePass) return;
-    const v = new THREE.Vector3(worldX, 0, worldY).project(this.camera);
-    this.shockwavePass.uniforms.uCenter.value.set((v.x + 1) * 0.5, (v.y + 1) * 0.5);
+    this.tmpVec3.set(worldX, 0, worldY).project(this.camera);
+    this.shockwavePass.uniforms.uCenter.value.set((this.tmpVec3.x + 1) * 0.5, (this.tmpVec3.y + 1) * 0.5);
     this.shockProgress = 0.0;
     this.shockStrength = Math.max(this.shockStrength, strength);
   }
@@ -1510,10 +1589,10 @@ export class GameRenderer {
     if (this.viewMode === 'hangar') {
       if (!this.hangarDragging) this.hangarTargetRot += dt * 0.16;
       this.hangarRot = THREE.MathUtils.lerp(this.hangarRot, this.hangarTargetRot, Math.min(1, dt * 8));
-      const tierZoom = this.hangarShipVisual?.chassisTier === 3 ? 2.7 : this.hangarShipVisual?.chassisTier === 2 ? 1.0 : 0;
-      const dist = (window.innerWidth < 720 ? 11.4 : 9.8) + tierZoom;
+      const tierZoom = this.hangarShipVisual?.chassisTier === 3 ? 4.35 : this.hangarShipVisual?.chassisTier === 2 ? 1.4 : 0;
+      const dist = (window.innerWidth < 720 ? 11.4 : 10.2) + tierZoom;
       const lookY = this.dialogueFraming ? -0.95 : 0.3;
-      this.camera.position.set(Math.cos(this.hangarRot) * dist, 3.85 + tierZoom * 0.35, Math.sin(this.hangarRot) * dist);
+      this.camera.position.set(Math.cos(this.hangarRot) * dist, 4.15 + tierZoom * 0.36, Math.sin(this.hangarRot) * dist);
       this.camera.lookAt(0, lookY, 0);
       if (this.hangarShipVisual) {
         this.hangarShipVisual.group.position.y = 0.35 + Math.sin(this.elapsed * 1.5) * 0.08;
@@ -1579,16 +1658,18 @@ export class GameRenderer {
 
       // Live animated hero ship & Pippin flyby clearly framed in the upper sky above the Title overlay!
       if (this.viewMode === 'title' && this.titleShipVisual) {
-        const sx = this.camTargetX - 1.5 + Math.sin(this.elapsed * 0.55) * 3.5;
-        const sz = this.camTargetZ - 15.8 + Math.cos(this.elapsed * 0.45) * 1.1;
-        this.titleShipVisual.group.position.set(sx, 2.5, sz);
-        this.titleShipVisual.group.rotation.set(Math.sin(this.elapsed * 0.9) * 0.16, 0.08, 0);
-        for (const fl of this.titleShipVisual.thrusterFlames) fl.scale.set(1.35 + Math.sin(this.elapsed * 16) * 0.2, 1, 1);
+        const isPortrait = window.innerWidth < window.innerHeight;
+        const sx = this.camTargetX - (isPortrait ? 0.6 : 2.2) + Math.sin(this.elapsed * 0.55) * (isPortrait ? 1.8 : 3.2);
+        const sz = this.camTargetZ - (isPortrait ? 24.5 : 17.6) + Math.cos(this.elapsed * 0.45) * 0.9;
+        this.titleShipVisual.group.position.set(sx, 2.8, sz);
+        this.titleShipVisual.group.rotation.set(Math.sin(this.elapsed * 0.9) * 0.14, 0.08, 0);
+        for (const fl of this.titleShipVisual.thrusterFlames) fl.scale.set(1.25 + Math.sin(this.elapsed * 16) * 0.18, 1, 1);
         for (const tm of this.titleShipVisual.thrusterMats) tm.uniforms.uTime.value = this.elapsed;
         if (this.titleShipVisual.spinRing) this.titleShipVisual.spinRing.rotation.z += dt * 1.8;
         if (this.titlePippin) {
-          this.titlePippin.position.set(sx - 4.4, 2.8 + Math.sin(this.elapsed * 3.2) * 0.3, sz + 1.8);
-          this.titlePippin.rotation.y = 0.25;
+          // Offset Pippin cleanly ahead-right of Cinder-0, 100% clear of the orange thruster exhaust!
+          this.titlePippin.position.set(sx + 4.9, 3.1 + Math.sin(this.elapsed * 3.2) * 0.28, sz - 0.6);
+          this.titlePippin.rotation.y = 0.38;
         }
       }
 

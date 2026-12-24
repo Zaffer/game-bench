@@ -50,7 +50,12 @@ class CinderwakeApp {
     this.audio = new AudioEngine(this.settings);
     this.input = new InputManager(this.settings);
     this.net = new WebRTCNetManager();
-    this.renderer = new GameRenderer(glCanvas, this.settings);
+    try {
+      this.renderer = new GameRenderer(glCanvas, this.settings);
+    } catch (err) {
+      uiRoot.innerHTML = `<div class="title-overlay"><h2>WEBGL REQUIRED</h2><p style="color:var(--text-dim);">CINDERWAKE requires WebGL hardware or software rendering to display Bay 04 and orbital combat.</p><p style="font-family:var(--font-mono);font-size:12px;color:#ff9fb0;">${String(err)}</p></div>`;
+      throw err;
+    }
     this.hud = new CombatHUD(hudRoot, touchRoot, this.input);
 
     this.combat = new CombatSimulation(
@@ -221,6 +226,8 @@ class CinderwakeApp {
     }
 
     const isModal = ['engineering', 'foundry', 'crew', 'minigame', 'multiplayer', 'pause', 'victory', 'gameover'].includes(next);
+    document.body.classList.toggle('modal-open', isModal);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     this.renderer.setModalOpen(isModal);
     this.renderer.setDialogueFraming(next === 'dialogue');
 
