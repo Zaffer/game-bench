@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { pass, uniform, vec2, vec3, vec4, float, screenUV, length, smoothstep, normalize, abs, max, time, fract, sin, dot, mix } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { anamorphic } from 'three/addons/tsl/display/AnamorphicNode.js';
 import { S } from '../core/save.js';
 
 const QUALITY = {
@@ -101,6 +102,9 @@ export const gfx = {
     const bloomNode = bloom(sceneTex, 0.9, 0.62, 1.3); // threshold above lit-white hulls: only true HDR (emissives, shots, fire) blooms
     this.bloomNode = bloomNode;
     col = col.add(bloomNode.rgb);
+    // anamorphic streaks: the brightest things on screen (shots, novas, the Lantern) throw thin horizontal flares, like a film lens
+    u.flare = uniform(0.0);
+    if (this.qName === 'high' || this.qName === 'ultra') { try { const an = anamorphic(sceneTex, float(3.4), float(2.4), 24); an.resolutionScale = 0.35; this.flareNode = an; col = col.add(an.rgb.mul(vec3(0.55, 0.75, 1.0)).mul(u.flare)); u.flare.value = 0.15; } catch (e) { console.warn('flares off', e); } }
     // saturation
     const lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(lum), col, u.sat);
