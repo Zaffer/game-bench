@@ -165,7 +165,7 @@ While the prompt is at 0.x, a game can also be changed by hand: a small thing th
 
 ## The ranking
 
-People can vote between two games once they have played each for 10 seconds (`MIN_VOTE` in `worker/src/index.js`). The votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it.
+People can vote between two games once they have played each for 10 seconds (`MIN_VOTE` in `worker/src/index.js`). The votes give each game a score (`worker/src/stats.js`). The model behind a game stays hidden until the visitor has voted on it or asks to see it. The ranking's table is closed too, until the visitor selects "Show ranking now", so that the order of the games doesn't change what they think of them before they vote. The choice is for that visit only.
 
 Each genre is ranked by itself. A vote is between two games of one genre: the page asks about no other pair, and the Worker refuses one. The scores and the places of a genre come from the votes between its own games.
 

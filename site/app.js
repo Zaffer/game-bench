@@ -68,6 +68,7 @@ let notice = { vote: '', pair: '', cloud: '', saves: '' }; // pair: the pair the
 const seen = new Set(json('gb:seen', [])); // games whose play test score this visitor opened
 let used = null; // what the site keeps on this device, from the browser: { bytes, copies }
 let open = null; // the game whose details window is open
+let bare = false; // the visitor asked to see the ranking: until then its table is closed
 let wide = false; // the ranking shows all its numbers
 let draft = ''; // what the visitor typed in the code field, kept while the page is drawn again
 let order = 'random'; // how the games are listed: random, high, low, newest or oldest
@@ -594,6 +595,9 @@ function ballot() {
 const points = (r) => (r && r.score != null ? r.score : -1);
 const place = (r) => (r && r.ranked ? r.place : Infinity);
 
+// The table is closed until the visitor asks for it, like a play test's score: the order of the games
+// would change what they think of them before they play and vote. The words about the ranking are
+// always there.
 function ranking() {
   // Every game of the genre has a row, also one that nobody has played or voted on yet.
   const rows = games
@@ -622,8 +626,14 @@ function ranking() {
   return [
     h('div', { className: 'bar' },
       h('h2', {}, 'Ranking'),
-      rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null),
-    h('div', { className: 'scroll' },
+      bare ? h('div', { className: 'tools' },
+        rows.some((row) => row.s) ? h('button', { type: 'button', className: 'quiet', ariaPressed: String(wide), onclick: () => { wide = !wide; draw(); } }, wide ? 'Fewer numbers' : 'All numbers') : null,
+        h('button', { type: 'button', className: 'quiet', onclick: () => { bare = false; draw(); } }, 'Hide the ranking')) : null),
+    bare ? null : [
+      h('p', { className: 'note' }, 'The games in the order of their scores from the votes. Play and vote first, so that the ranking doesn\'t change what you think of the games.'),
+      h('button', { type: 'button', onclick: () => { bare = true; draw(); } }, 'Show ranking now'),
+    ],
+    bare && h('div', { className: 'scroll' },
       h('table', { className: wide ? 'wide' : '' },
         h('thead', {}, h('tr', {},
           ranked ? h('th', {}) : null, h('th', {}, 'Game'), h('th', {}, 'Made by'),
@@ -633,8 +643,8 @@ function ranking() {
           h('th', { scope: 'row' }, h('a', { href: `#${row.g.slug}` }, row.g.title)),
           h('td', { className: `model${visible(row.g.slug) ? ' known' : ''}` }, visible(row.g.slug) ? row.g.model : 'hidden'),
           columns.map((c) => h('td', { className: kind(c) }, c.value(row) || ''))))))),
-    voted ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
-    stats.minRank && voted ? h('p', { className: 'note' }, `A game gets a place when it has ${num(stats.minRank)} votes.`) : null,
+    !bare || voted ? null : h('p', { className: 'note' }, `No votes yet. Play two games for ${time(need)} each, and yours is the first.`),
+    bare && stats.minRank && voted ? h('p', { className: 'note' }, `A game gets a place when it has ${num(stats.minRank)} votes.`) : null,
     all && all.players ? h('p', { className: 'note' },
       `${count(all.players, 'player')} in all, ${num(all.day)} in the last 24 hours and ${num(all.month)} in the last 30 days. Together they played for ${time(all.seconds)}.`) : null,
     h('details', {},

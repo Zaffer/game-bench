@@ -439,6 +439,10 @@ dialog::backdrop { background: rgb(8 6 14 / 0.72); }
 
 /* ------------------------------------------------------------------ the ranking */
 
+/* The ranking's table is closed until the visitor asks for it. */
+.tools { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; }
+#rank > .note + button { margin-top: 0.9rem; }
+
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; white-space: nowrap; }
 th, td { padding: 0.6rem 1.1rem 0.6rem 0; border-bottom: 1px solid var(--line); text-align: left; }
