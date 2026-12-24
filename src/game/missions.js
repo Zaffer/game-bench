@@ -486,20 +486,20 @@ export const MISSIONS = {
     *script(opts) {
       const m = MISSIONS.contract, T = m.T, mod = m.mod;
       W._maxDivers = 3 + Math.min(3, Math.floor(T / 2));
-      W.dmgScale = 1 + 0.07 * (T - 1);
+      W.dmgScale = 1 + 0.1 * (T - 1);
       const cost = { mite: 1, lien: 1, welder: 2, bailiff: 3, hauler: 4, notary: 4, auditor: 4, echoling: 5 };
       const pools = [['mite', 'mite', 'welder', 'hauler'], ['bailiff', 'notary', 'lien', 'auditor', 'mite'], ['mite', 'bailiff', 'lien', 'welder', 'auditor', 'notary', 'hauler']];
       if (T >= 6) pools.push(['echoling', 'bailiff', 'auditor', 'notary', 'mite']);
-      const hpMul = (1 + 0.16 * (T - 1)) * (mod === 'armoured' ? 1.3 : 1);
+      const hpMul = (1 + 0.22 * (T - 1)) * (mod === 'armoured' ? 1.3 : 1);
       const mk = (budget) => { const pool = pools[(Math.random() * pools.length) | 0]; const list = {}; let b = budget, guard = 0; while (b > 0 && guard++ < 80) { const k = pool[(Math.random() * pool.length) | 0]; if (cost[k] > b + 1) continue; if (k === 'notary' && (list.notary || 0) >= 2) continue; list[k] = (list[k] || 0) + 1; b -= cost[k]; }
         if (mod === 'swarm') list.mite = (list.mite || 0) + 8 + T; if (mod === 'volatile') list.lien = (list.lien || 0) + 4 + Math.floor(T / 2); if (mod === 'nest') list.auditor = (list.auditor || 0) + 2; if (mod === 'hunters') list.welder = (list.welder || 0) + 3;
         return wave(Object.entries(list), { rmin: 34, rmax: 46, opts: { hpMul } }); };
-      const elite = () => { const kind = S.storyComplete && T >= 4 && T % 3 === 1 ? 'echo' : T % 2 === 0 ? 'matriarch' : 'frigate'; const p = P(), a = rnd(TAU); const boss = W.spawnEnemy(kind, p.x + Math.cos(a) * 46, p.y + Math.sin(a) * 46, { hpMul: 0.4 + T * 0.1 }); hud.boss(boss); music('boss'); audio.sfx('boss_phase'); gfx.addShake(0.7); hud.objective(kind === 'matriarch' ? 'Kill the Matriarch' : kind === 'echo' ? 'Echo hunt — another loop\'s pilot' : 'Destroy the Combine frigate'); return boss; };
+      const elite = () => { const kind = S.storyComplete && T >= 4 && T % 3 === 1 ? 'echo' : T % 2 === 0 ? 'matriarch' : 'frigate'; const p = P(), a = rnd(TAU); const boss = W.spawnEnemy(kind, p.x + Math.cos(a) * 46, p.y + Math.sin(a) * 46, { hpMul: 0.45 + T * 0.17 }); hud.boss(boss); music('boss'); audio.sfx('boss_phase'); gfx.addShake(0.7); hud.objective(kind === 'matriarch' ? 'Kill the Matriarch' : kind === 'echo' ? 'Echo hunt — another loop\'s pilot' : 'Destroy the Combine frigate'); return boss; };
       yield 0.5; hud.say(COMMS.contract_intro, { pool: true });
       combat(true);
       if (m.type === 'cull') {
         const waves = 4 + Math.min(2, Math.floor(T / 3));
-        for (let i = 0; i < waves; i++) { hud.objective(`Clear the sector — wave ${i + 1}/${waves}`); const w = mk(9 + T * 3.6 + i * 2.5); yield 6; if (i % 2 === 1) w.push(...mk(4 + T * 1.5)); yield allDead(w); if (i === 1) Mission.checkpoint(1); yield 1.2; }
+        for (let i = 0; i < waves; i++) { hud.objective(`Clear the sector — wave ${i + 1}/${waves}`); const w = mk(9 + T * 4.4 + i * 2.5); yield 6; if (i % 2 === 1) w.push(...mk(4 + T * 1.5)); yield allDead(w); if (i === 1) Mission.checkpoint(1); yield 1.2; }
         if (T >= 3) { const boss = elite(); let esc = 18; yield () => { esc -= W.dt; if (esc <= 0) { esc = 22; if (W.enemies.length < 7) mk(4 + T * 1.5); } return boss.dead; }; yield 2.5; }
       } else if (m.type === 'salvage') {
         const crates = []; for (let i = 0; i < 3; i++) crates.push(W.spawnProp('cargo', rnd(-20, 80), rnd(-70, 70)));

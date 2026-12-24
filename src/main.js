@@ -64,7 +64,7 @@ function hubScene() {
   // your ship, parked off the hangar mouth
   const m = buildModel(S.frame); const hg = penny.mesh.userData.hangar; const c = Math.cos(0.3), s = Math.sin(0.3);
   const hx = hg ? hg.x * c - hg.y * s : 8, hy = hg ? hg.x * s + hg.y * c : 14;
-  m.position.set(hx * 1.25, hy * 1.25, 1); m.rotation.z = 0.3 + Math.PI / 2; W.root.add(m); G.parked = m;
+  m.position.set(hx * 1.25, hy * 1.25, 1); m.rotation.z = 0.3 + Math.PI / 2; m.scale.setScalar(1.3); W.root.add(m); G.parked = m; G.parkedFrame = S.frame;
   gfx.cam.x = 4; gfx.cam.y = 2; gfx.cam.h = gfx.cam.th = 60;
   hud.show(false);
 }
@@ -120,6 +120,7 @@ async function startMission(id, opts = {}) {
   Mission.onEnd = (r) => endMission(r);
   Mission.onFail = (reason) => { net.onMissionFail(reason); /* [net] */ G.state = 'fail'; input.setMode('ui'); audio.music('none'); setTimeout(() => showFail(reason, { checkpoint: Mission.cp > 0, canEase: Mission.retries >= 1 && S.settings.difficulty !== 'story', restart: () => startMission(id, { ...opts, cp: Mission.cp, bank: Mission.bank, retries: Mission.retries + 1 }), abandon: () => (S.stage >= 1 ? toHub() : toTitle()) }), 1600); };
   Mission.start(id, opts);
+  gfx.cam.h = 96; audio.sfx(opts.cp ? 'warp' : 'launch', { vol: 0.7 }); // drop in from high: the camera settles onto the ship
   net.onMissionStart(id, opts); // [net] pull linked guests in
   G.state = 'play'; G.paused = false; G.acc = 0; input.setMode('game');
   document.body.classList.add('playing');
@@ -238,7 +239,7 @@ function frame(now) {
   } else if (G.state === 'net') { net.guestFrame(rdt); // [net] guest replica: no sim stepping
   } else if (G.state !== 'boot') {
     // ambient scene behind menus
-    if (W.mode === 'hub') { W.camLock = { x: 4 + Math.sin(G.t * 0.05) * 7, y: 2 + Math.cos(G.t * 0.04) * 5, h: 58 + Math.sin(G.t * 0.07) * 6 }; W.step(W.dt); simDt = rdt; if (G.parked) G.parked.position.z = 1 + Math.sin(G.t * 0.8) * 0.25; }
+    if (W.mode === 'hub') { W.camLock = { x: 4 + Math.sin(G.t * 0.05) * 7, y: 2 + Math.cos(G.t * 0.04) * 5, h: 58 + Math.sin(G.t * 0.07) * 6 }; W.step(W.dt); simDt = rdt; if (G.parked) { G.parked.position.z = 1 + Math.sin(G.t * 0.8) * 0.25; if (G.parkedFrame !== S.frame) { const o = G.parked, n = buildModel(S.frame); n.position.copy(o.position); n.rotation.z = o.rotation.z; n.scale.setScalar(1.3); W.root.remove(o); W.root.add(n); G.parked = n; G.parkedFrame = S.frame; } } }
     else if (G.state === 'debrief' || G.state === 'fail') { W.step(W.dt); simDt = W.dt; }
   }
   if (agentCtl.enabled && agentCtl.resolve && (G.state !== 'play' || G.paused)) agentCtl.done();
