@@ -51,6 +51,8 @@ async function boot() {
   addEventListener('pagehide', () => { G.leaving = true; });
   gfx.renderer.onDeviceLost = (info) => { console.warn('device lost', info && info.message); // 'destroyed' is what a normal tab close looks like: never downgrade on that
     if (gfx.backend === 'WebGPU' && !G.leaving && !(info && info.reason === 'destroyed')) fallbackToWebGL('graphics device lost'); };
+  // WebGPU validation errors mean something is silently not drawing: a few of them and we take the verified WebGL2 path instead
+  try { const dev = gfx.backend === 'WebGPU' && gfx.renderer.backend && gfx.renderer.backend.device; if (dev && dev.addEventListener) dev.addEventListener('uncapturederror', (ev) => { const er = ev && ev.error; if (!er || (typeof GPUValidationError !== 'undefined' && !(er instanceof GPUValidationError))) return; G._gpuErrs = (G._gpuErrs || 0) + 1; if (G._gpuErrs <= 3) console.warn('WebGPU validation: ' + er.message); if (G._gpuErrs === 3 && !G.leaving) fallbackToWebGL('WebGPU validation errors'); }); } catch (e) { /* no device handle: nothing to watch */ }
   bootMsg('ready', 100);
   document.getElementById('boot').classList.add('gone');
   setTimeout(() => document.getElementById('boot').remove(), 800);

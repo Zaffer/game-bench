@@ -1,5 +1,5 @@
 // BAD PENNY service worker — offline-first for the static shell. Cache name is namespaced and versioned per build.
-const CACHE = 'bad-penny:v-my20ggqu';
+const CACHE = 'bad-penny:v-my20m5fc';
 const ASSETS = ['./', 'index.html', 'game.js', 'css/style.css', 'css/hub.css', 'css/hangar.css', 'css/dice.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon.svg', 'game.json'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

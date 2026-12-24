@@ -722,7 +722,7 @@ export const W = {
         let dmg = base * 2.6 * mr * slam * (thrown ? 1.5 : 0.8);
         if (thrown && o.type === 'rock' && !v.def.boss) dmg = Math.max(dmg, 34 + o.r * 10); // a rock that connects always matters
         if (v.def.onSlam) v.def.onSlam(v, dmg, this);
-        this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: !(o.type === 'prop' && o.kind !== 'mine'), ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
+        this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: !(o.type === 'prop' && !o.fixed && o.kind !== 'mine'), ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
         fx.hitstop = Math.max(fx.hitstop, Math.min(0.07, dmg * 0.001)); gfx.addShake(Math.min(0.5, dmg * 0.006));
       } else if (v.type === 'player') {
         if (o.type === 'rock' && o.hostile > 0) { if (o.hostileDmg > 0) { this.damage(v, o.hostileDmg, { ang: Math.atan2(o.y - v.y, o.x - v.x), what: 'thrown rock' }); o.hostile = 0; } }
@@ -856,6 +856,7 @@ export const W = {
     if (this.focus) { cx += (this.focus.x - cx) * this.focus.w; cy += (this.focus.y - cy) * this.focus.w; }
     // a boss (or duel rival) is a camera subject too: lean toward it and widen so you fight a ship, not a chevron
     let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.5; const ox = (b.x - cx) * w, oy = (b.y - cy) * w; cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
+    if (n > 1) cy -= (maxy - miny) * 0.06 + 1.5;
     const k = Math.min(1, dt * 6.5);
     c.x += (cx - c.x) * k; c.y += (cy - c.y) * k;
     const z = S.settings.zoom;
@@ -863,7 +864,7 @@ export const W = {
     this._thr = (this._thr || 0) + (Math.min(1, thr / 9) - (this._thr || 0)) * Math.min(1, dt * 0.9);
     let h = (33 + this._thr * 12) * z * (gfx.h < 800 ? 0.9 : 1);
     if (bossFit) h = Math.max(h, Math.min(84 * z, bossFit * 1.5));
-    if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect * 1.15, (maxy - miny) * 1.45) + 30; h = Math.max(h, need * 1.3); c.y -= 0; cy -= (maxy - miny) * 0.06 + 1.5; } // margins: the comms box and hint bar live at the bottom
+    if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect * 1.15, (maxy - miny) * 1.45) + 30; h = Math.max(h, need * 1.3); } // margins: the comms box and hint bar live at the bottom
     const p0 = this.players[0]; if (p0) h += Math.min(6, Math.hypot(p0.vx, p0.vy) * 0.12);
     if (this.zoomBias) h *= this.zoomBias;
     c.th = clamp(h, 12, 150);

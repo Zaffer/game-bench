@@ -26,6 +26,7 @@ export const Mission = {
   start(id, opts = {}) {
     const def = MISSIONS[id]; this.id = id; this.def = def; this.done = false; this.failed = null; this._reviveAt = 0; this._failAt = 0; this.result = null; this.t = 0; this.opts = opts;
     this.cp = opts.cp || 0; this.bank = opts.bank || 0; this.retries = opts.retries || 0;
+    if (this.cp >= 1) sideDone = new Set(sideBanked); else { sideDone = new Set(); sideBanked = new Set(); }
     W.coopScale = 1;
     W.drink = S.flags.drink || null; if (S.flags.drink) { S.flags.drink = null; }
     W.reset({ bound: def.bound || 120, theme: def.theme, seed: def.seed || 1, mode: def.mode || 'mission' });
@@ -45,7 +46,7 @@ export const Mission = {
   },
   /** Pip can drag you clear a couple of times per checkpoint. Story: always. Brutal: never. The tutorial: always. */
   _refill() { const d = S.settings.difficulty; this.rescues = this.def.mode === 'duel' ? Infinity : this.def.safe || d === 'story' ? Infinity : d === 'brutal' ? 0 : 3; hud.setRescues(this.rescues); },
-  checkpoint(n) { if (n <= this.cp) return; this.cp = n; this.bank = Math.round(W.stats.scrap); this._refill(); for (const p of W.players) if (p && !p.down) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35); } if (W.pop && W.players[0]) W.pop(W.players[0].x, W.players[0].y + 3, 'CHECKPOINT', 'teal'); audio.sfx('objective', { vol: 0.4, pitch: 0.8 }); },
+  checkpoint(n) { if (n <= this.cp) return; this.cp = n; this.bank = Math.round(W.stats.scrap); sideBanked = new Set(sideDone); this._refill(); for (const p of W.players) if (p && !p.down) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35); } if (W.pop && W.players[0]) W.pop(W.players[0].x, W.players[0].y + 3, 'CHECKPOINT', 'teal'); audio.sfx('objective', { vol: 0.4, pitch: 0.8 }); },
 
   _down(p) {
     hud.say(COMMS.player_down, { pool: true });
@@ -148,10 +149,12 @@ function leash(obj, max = W.bound - 6) { const d = Math.hypot(obj.x, obj.y); if 
 function RAPIER_pin(a, b) { try { return W.world.createImpulseJoint(RAPIER.JointData.fixed({ x: a.x - b.x, y: a.y - b.y }, 0, { x: 0, y: 0 }, 0), b.body, a.body, true); } catch (e) { return null; } }
 function unpin(j) { if (j) { try { W.world.removeImpulseJoint(j, true); } catch (e) { /* already gone with the body */ } } }
 /** Optional salvage: crates hidden off the path. Tether one for a moment and Pip tags it for pickup. Never required. */
+/* crates tagged before the last checkpoint are banked with it: they stay gone (and counted) on a checkpoint retry */
+let sideDone = new Set(), sideBanked = new Set();
 function sideSalvage(spots, each = 70) {
-  const crates = spots.map(([x, y]) => W.spawnProp('cargo', x, y, { side: true })); let got = 0; const hold = new Map();
+  const total = spots.length, crates = []; spots.forEach(([x, y], i) => { if (sideDone.has(i)) return; const c = W.spawnProp('cargo', x, y, { side: true }); c.sideI = i; crates.push(c); }); let got = sideDone.size; W.stats.side = got; const hold = new Map();
   W.hooks.side = (dt) => {
-    for (const c of crates) { if (c.dead) continue; if (c.tetheredBy) { const t = (hold.get(c) || 0) + dt; hold.set(c, t); if (t > 1.1) { for (const q of W.players) if (q && q.tether.target === c) W.tetherRelease(q, true); got++; W.stats.scrap += each; W.stats.side = got; fx.warpIn(c.x, c.y, 2, COL.teal); audio.sfx('pickup_rare'); if (W.pop) W.pop(c.x, c.y + 2, `SALVAGE TAGGED ${got}/${crates.length}  +${each}`, 'teal'); if (got === crates.length) hud.say([{ who: 'pip', text: 'bweep-bweep-BWEEEP!' }, { who: 'kettle', text: 'Pip says that is all of it. Pip is insufferably pleased.' }]); W.remove(c); } } else hold.set(c, 0); }
+    for (const c of crates) { if (c.dead) continue; if (c.tetheredBy) { const t = (hold.get(c) || 0) + dt; hold.set(c, t); if (t > 1.1) { for (const q of W.players) if (q && q.tether.target === c) W.tetherRelease(q, true); got++; sideDone.add(c.sideI); W.stats.scrap += each; W.stats.side = got; fx.warpIn(c.x, c.y, 2, COL.teal); audio.sfx('pickup_rare'); if (W.pop) W.pop(c.x, c.y + 2, `SALVAGE TAGGED ${got}/${total}  +${each}`, 'teal'); if (got === total) hud.say([{ who: 'pip', text: 'bweep-bweep-BWEEEP!' }, { who: 'kettle', text: 'Pip says that is all of it. Pip is insufferably pleased.' }]); W.remove(c); } } else hold.set(c, 0); }
   };
   W.hooks.sideDraw = (A, T) => { for (const c of crates) if (!c.dead && !c.tetheredBy) { const p = W.players[0]; if (p && Math.hypot(c.x - p.x, c.y - p.y) < 60) A.add(c.x, c.y, 0.5, 3.2 + Math.sin(T * 3 + c.id) * 0.5, ...COL.teal, 0.35, T, 1, SHAPE.RING, 0.07); } };
   return crates;
@@ -447,7 +450,7 @@ export const MISSIONS = {
       const cp = Mission.cp;
       hud.objective('Hold position — incoming hail');
       if (cp < 1) {
-        yield 0.8; say('m5_intro');
+        yield 0.8; hud.say('m5_intro', { keep: true });
         // the Combine never arrives without paperwork: a picket line first
         yield 2.5; combat(true); hud.objective('Break the Combine picket line');
         let w = wave([['bailiff', 3], ['notary', 1], ['auditor', 2], ['lien', 4]], { rmin: 34, rmax: 44, arc: 1.6 });
@@ -474,9 +477,9 @@ export const MISSIONS = {
       Mission.checkpoint(1);
       music('boss'); hud.boss(boss); say('m5_boss_start'); W.zoomBias = 1;
       hud.objective('Destroy the shield generators on the Fine Print');
-      let tip = 0, esc = 14, ph = 1;
+      let tip = 0, esc = 14, ph = 1, p2said = false;
       W.hooks.immuneHit = () => { if (++tip === 20) hud.hint('The hull is shielded. Destroy the glowing SHIELD GENERATORS on its flanks first'); };
-      W.hooks.bossPhase = (e, n) => { ph = n; hud.hint(''); if (n === 2) { if (!W._p2said) { W._p2said = true; say('m5_phase2'); } hud.objective('Break the Fine Print'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS DOWN', 'big'); } else if (n === 1) { hud.objective('Backup generators — knock them out again'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS RE-ARMED', 'big'); tip = 0; } else { say('m5_phase3'); audio.intensity(1); } };
+      W.hooks.bossPhase = (e, n) => { ph = n; hud.hint(''); if (n === 2) { if (!p2said) { p2said = true; say('m5_phase2'); } hud.objective('Break the Fine Print'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS DOWN', 'big'); } else if (n === 1) { hud.objective('Backup generators — knock them out again'); if (W.pop) W.pop(e.x, e.y + 6, 'SHIELDS RE-ARMED', 'big'); tip = 0; } else { say('m5_phase3'); audio.intensity(1); } };
       W.hooks.tractor = () => hud.hint(G('REPOSSESSION BEAM — {kick} to break free, or put a rock between you'));
       W.hooks.tractorBroken = () => hud.hint('');
       W.hooks.bossChase = () => { if (W.pop) W.pop(boss.x, boss.y + 6, 'PURSUIT', 'big'); };
