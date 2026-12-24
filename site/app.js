@@ -356,7 +356,7 @@ const cast = new Set(); // "a|b" of the pairs voted on in this visit
 let known = false; // the visitor's votes have come from the data service: until then no pair is asked about
 const matches = new Map(); // "a|b" → the pair's element
 const BEAT = 500; // ms a choice shows as on its way at least, so that the page doesn't flicker
-const LINGER = 2000; // ms a pair stays in the big vote once its vote is in, before the vote goes on by itself
+const LINGER = 1500; // ms a pair stays in the big vote once its vote is in, before the vote goes on by itself
 let onward = 0; // the timer of that
 let hush = false; // the visitor closed the games to play next
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
