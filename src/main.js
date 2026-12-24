@@ -210,6 +210,7 @@ function crewReact(r) {
 // ── main loop ────────────────────────────────────────────────────────────────
 let last = performance.now();
 function frame(now) {
+  const _f0 = G._probe ? performance.now() : 0;
   const rdt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now; G.t += rdt;
   input.poll(now);
   let simDt = 0;
@@ -270,6 +271,7 @@ function frame(now) {
     }
   }
   gfx.perf(rdt * 1000, now);
+  if (G._probe) { G._cpu = (G._cpu || 0) * 0.95 + (performance.now() - _f0) * 0.05; if (window.__bpFrame) window.__bpFrame.cpuMs = +G._cpu.toFixed(2); }
 }
 input.uiStart = () => pause();
 const _h = ui.handle.bind(ui);
