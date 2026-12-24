@@ -277,7 +277,7 @@ const AI = {
     if (ph === 2 && e.hp < e.maxHp * 0.33) { e.phase = 3; audio.sfx('boss_phase'); if (W.hooks.bossPhase) W.hooks.bossPhase(e, 3); }
     const fast = ph === 3 ? 1.25 : 1;
     // shield regen (Mirrorfield)
-    e.sT -= dt; if (e.sT <= 0 && e.shield < e.shieldMax) e.shield = Math.min(e.shieldMax, e.shield + 30 * dt);
+    e.sT -= dt; if (e.sT <= 0 && e.shield < e.shieldMax) e.shield = Math.min(e.shieldMax, e.shield + (W.diff.hp < 0.8 ? 10 : 30) * dt);
     e.dashCd -= dt; e.novaCd -= dt; e.misT -= dt; e.slingT -= dt; e.strafeT -= dt;
     if (e.dashT > 0) { e.dashT -= dt; e.body.setLinvel({ x: e.dvx, y: e.dvy }, true); fx.p(e.x, e.y, { life: 0.3, s0: e.r * 2.4, s1: e.r, col: COL.violet, a: 0.4, drag: 0, z: 0.1 }); return; }
     // dodge incoming fire with a kick — the same move you use

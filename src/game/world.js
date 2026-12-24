@@ -73,7 +73,7 @@ export const W = {
     this.bound = opts.bound || 150; this.mode = opts.mode || 'mission';
     this.stats = { kills: 0, scrap: 0, deaths: 0, slingKills: 0, ventKills: 0, time: 0, dmgTaken: 0, shots: 0 };
     const d = S.settings.difficulty;
-    this.diff = d === 'story' ? { dmgIn: 0.55, hp: 0.85 } : d === 'brutal' ? { dmgIn: 1.45, hp: 1.25 } : { dmgIn: 1, hp: 1 };
+    this.diff = d === 'story' ? { dmgIn: 0.55, hp: 0.7 } : d === 'brutal' ? { dmgIn: 1.45, hp: 1.25 } : { dmgIn: 1, hp: 1 };
     this.pip = null; fx.clear();
     bg.setTheme(opts.theme || 'hollow', opts.seed || 1);
     for (const m of this.rockMeshes) m.count = 0;

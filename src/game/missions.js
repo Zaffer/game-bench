@@ -37,6 +37,8 @@ export const Mission = {
     this._refill();
     this.gen = def.script(opts); this.waitFn = null; this.waitT = 0;
     audio.music(def.music || 'calm');
+    // an honest warning beats a wall: if the fit is far below what this job expects, Tam says so before the shooting starts
+    { const need = { m3: 44, m4: 52, m5: 62, m6: 70 }[id], p0 = W.players[0]; if (need && p0 && p0.st.dps < need && !this.cp) { hud.say([{ who: 'tam', text: "Rook. You are flying a stock gun into THIS. You have scrap, I have blueprints." }, { who: 'tam', text: "Pause. Go home. Hangar. I am not scraping you off a rock today." }], { keep: true }); hud.hint('UNDERGUNNED for this job — pause, return to the Penny, build and fit upgrades in the HANGAR', 12); } }
     const b = MISSION_BRIEFS[id];
     if (b && !def.noBanner) hud.banner(b.title, this.cp ? 'checkpoint' : def.sub || '', 3600);
   },
