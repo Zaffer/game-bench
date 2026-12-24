@@ -86,7 +86,7 @@ export const W = {
     while (this.root.children.length) this.root.remove(this.root.children[0]);
     this.ents = []; this.players = []; this.enemies = []; this.rocks = []; this.props = []; this.missiles = []; this.drones = [];
     this.byHandle.clear(); this.B.n = 0; this.PK = []; this.beams = [];
-    this.time = 0; this.timeScale = 1; this.slowT = 0; this.hooks = {}; this.combo = 0; this.camLock = null; this._later = []; this.frozen = false; this.hold = false; this.focus = null; this.zoomBias = 0; this._divers = 0; this._maxDivers = 3;
+    this.time = 0; this.timeScale = 1; this.slowT = 0; this.hooks = {}; this.combo = 0; this.camLock = null; this._later = []; this.frozen = false; this.hold = false; this.bossScale = 1; this.focus = null; this.zoomBias = 0; this._divers = 0; this._maxDivers = 3;
     this.bound = opts.bound || 150; this.mode = opts.mode || 'mission';
     this.stats = { kills: 0, scrap: 0, deaths: 0, slingKills: 0, ventKills: 0, time: 0, dmgTaken: 0, shots: 0 };
     const d = S.settings.difficulty;
@@ -161,7 +161,7 @@ export const W = {
 
   spawnEnemy(kind, x, y, opts = {}) {
     const def = ENEMIES[kind]; if (!def) { console.warn('no enemy', kind); return null; }
-    const hpMul = this.diff.hp * (def.boss ? 1 + 0.6 * (this.coopScale - 1) : this.coopScale) * (opts.hpMul || 1);
+    const hpMul = this.diff.hp * (def.boss ? (1 + 0.6 * (this.coopScale - 1)) * (this.mode === 'duel' ? 1 : this.bossScale || 1) : this.coopScale) * (opts.hpMul || 1);
     const e = { type: 'enemy', kind, def, x, y, r: def.r, team: TEAM.ENEMY, hp: def.hp * hpMul, maxHp: def.hp * hpMul, rot: opts.rot ?? rnd(TAU), t: rnd(1), state: 'spawn', st: 0, tetherable: def.tetherable !== false, shield: 0, stun: 0, slot: rnd(TAU), thinkT: rnd(0.2), fireT: rnd(0.5, 1.5), target: null, ...opts };
     e.mesh = buildModel(def.model || kind, { radius: def.r });
     e.mesh.position.set(x, y, 0); e.mesh.rotation.order = 'ZYX'; if (def.r < 2) e.mesh.scale.setScalar(VIS);

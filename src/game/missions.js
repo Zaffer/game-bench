@@ -31,7 +31,8 @@ export const Mission = {
     W.reset({ bound: def.bound || 120, theme: def.theme, seed: def.seed || 1, mode: def.mode || 'mission' });
     hud.reset();
     def.setup(opts);
-    W.dmgScale = def.dmg || 1 + ((def.tough || 1) - 1) * 0.4; // later missions hit harder as well as soak more
+    W.dmgScale = def.dmg || 1 + ((def.tough || 1) - 1) * 0.4;
+    { const ref = { m4: 75, m5: 95, m6: 105, contract: 115 }[id], p0 = W.players[0]; W.bossScale = ref && p0 ? Math.max(1, Math.min(2.1, p0.st.dps / ref)) : 1; } // a boss is a boss whatever you bolted on: big guns buy speed, not a skip // later missions hit harder as well as soak more
     W.stats.scrap = this.bank;
     W.hooks.playerDown = (p) => this._down(p);
     this._refill();
@@ -133,7 +134,7 @@ function player(x, y) { const p = W.spawnPlayer(0, x, y); W.spawnPip(p); gfx.cam
 export function ensureP2(active) {
   if (W.mode !== 'mission' || !W.players[0]) return;
   const q = W.players[1];
-  if (active && !q) { const p = W.players[0]; W.spawnPlayer(1, p.x + 3, p.y - 3); hud.say(COMMS.coop_join); fx.warpIn(p.x + 3, p.y - 3, 2, COL.amber); }
+  if (active && !q) { const p = W.players[0]; W.spawnPlayer(1, p.x + 3, p.y - 3); hud.say(COMMS.coop_join); fx.warpIn(p.x + 3, p.y - 3, 2, COL.amber); if (!hud.hintHtml) hud.hint('WINGMATES: tether each other — the cable between two ships cuts whatever crosses it. Hover by a downed partner to revive', 12); }
   else if (!active && q && !q.remote && !q.bot) { // their controller went away: the second ship warps out rather than sitting there as a target
     fx.warpIn(q.x, q.y, 2, COL.amber); W.tetherRelease(q, true); W.remove(q);
     W.players[1] = undefined; while (W.players.length && !W.players[W.players.length - 1]) W.players.pop();
@@ -186,9 +187,16 @@ export const MISSIONS = {
       W.hooks.step = (dt) => { if (gh > 0) { gh -= dt; if (gh <= 0) hud.hint(''); } };
       let w1 = wave([['mite', 4]], { x: m.wreck.x, y: m.wreck.y, rmin: 8, rmax: 14 });
       yield allDead(w1);
-      w1 = wave([['mite', 7]], { x: m.wreck.x, y: m.wreck.y, rmin: 18, rmax: 28 });
-      yield allDead(w1);
-      W.hooks.step = null; W.hooks.heatHigh = null; hud.hint('');
+      // the vent, by doing: a tight pack, and the objective asks for the shockwave
+      let vented = false, vt = 0; W.hooks.vented = (pl, forced, kills) => { if (!forced) { vented = true; hud.dropTut(); } };
+      W.hooks.heatHigh = null; gh = 0;
+      w1 = wave([['mite', 8]], { x: m.wreck.x, y: m.wreck.y, rmin: 14, rmax: 20 });
+      hud.objective('Keep firing until you run hot — then VENT in the middle of them'); tut('m1_heat');
+      hud.hint(G('Hold {fire} to build heat (right arc) · {vent} VENT near enemies: the shockwave is a weapon'));
+      yield () => { vt += W.dt; if (w1.every((e) => e.dead) && !vented && vt < 60) w1 = wave([['mite', 5]], { x: P().x, y: P().y, rmin: 16, rmax: 22 }); return vented || vt > 60; };
+      hud.hint(''); hud.objective('Clear the Gleaners off the wreck');
+      yield () => W.enemies.length === 0;
+      W.hooks.step = null; W.hooks.vented = null; hud.hint('');
       combat(false); say('m1_cleared'); yield 1.0;
       hud.objective('Tether the black box', m.box); tut('m1_tether'); hud.hint(G('Aim at the black box · {tether} fire the TETHER' + (S.settings.toggleTether || p.inp.device === 'touch' ? '' : ' (hold)')));
       yield () => !!m.box.tetheredBy || dist(m.box, penny) < 33;
@@ -200,7 +208,9 @@ export const MISSIONS = {
       hud.dropTut(); hud.hint(''); combat(true); say('m1_ambush');
       const w2 = wave([['mite', 8]], { x: m.box.x, y: m.box.y, rmin: 26, rmax: 34 });
       let kicked = false; W.hooks.kicked = () => { kicked = true; hud.dropTut(); if (hud.hintHtml.includes('KICK')) hud.hint(''); };
-      yield 2.0; if (!kicked) { tut('m1_kick'); hud.hint(G('{kick} KICK — a burst of speed that slips through fire')); }
+      yield 1.2; if (!kicked) { tut('m1_kick'); hud.objective('KICK through the ambush'); hud.hint(G('{kick} KICK — a burst of speed; nothing can hit you mid-kick')); }
+      let kt = 0; yield () => { mark(); kt += W.dt; return kicked || kt > 25 || w2.every((e) => e.dead); };
+      hud.hint(''); hud.objective('Fight them off');
       yield () => { mark(); return w2.every((e) => e.dead); };
       hud.dropTut(); hud.hint(''); combat(false);
       hud.objective('Tow the black box to the Bad Penny', penny);

@@ -22,7 +22,7 @@ export const ENEMIES = {
   notary:    { r: 1.0, hp: 46, mass: 1.2, speed: 13.5, accel: 30, faction: 'combine', scrap: 12, heal: 0.2 },
   auditor:   { r: 1.2, hp: 40, mass: 1.4, speed: 13, accel: 30, faction: 'combine', scrap: 12 },
   lien:      { r: 0.6, hp: 13, mass: 0.5, speed: 24, accel: 30, faction: 'combine', scrap: 2, contactBoom: true, boom: 2 },
-  frigate:   { r: 9, capsule: [6.2, 3.0], hp: 4200, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
+  frigate:   { r: 9, capsule: [6.2, 3.0], hp: 5200, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
   turret:    { r: 0.9, hp: 85, mass: 1, speed: 0, faction: 'combine', scrap: 8, sensor: true, tetherable: false, attached: true },
   shieldgen: { r: 1.2, hp: 250, mass: 1, speed: 0, faction: 'combine', scrap: 20, sensor: true, tetherable: false, attached: true, boom: 3 },
   // ── Echo ──
@@ -260,7 +260,7 @@ const AI = {
     face(e, toT + Math.PI / 2, 0.22, dt); e.body.setRotation(e.rot, true);
     if (e.phase >= 2) {
       e.salvoT -= dt; e.lienT -= dt; e.tractorT -= dt;
-      if (e.salvoT <= 0) { e.salvoT = e.phase === 3 ? 4.5 : 6.5; const n = e.phase === 3 ? 7 : 5; for (let i = 0; i < n; i++) { const a = e.rot + Math.PI / 2 * (i % 2 ? 1 : -1) + rnd(-0.5, 0.5); W.missiles.push(W._add({ type: 'missile', kind: 'missile', x: e.x + rnd(-5, 5), y: e.y + rnd(-3, 3), vx: Math.cos(a) * 14, vy: Math.sin(a) * 14, rot: a, r: 0.35, team: TEAM.ENEMY, owner: e, dmg: 14, blastR: 3.4, speed: 21, turn: 2.1, life: 5.5, delay: 0.3 + i * 0.12, target: null, col: COL.magenta, mesh: buildModel('missile') })); } audio.sfx('shoot_missile', { pitch: 0.7 }); }
+      if (e.salvoT <= 0) { e.salvoT = e.phase === 3 ? 4.0 : 5.2; const n = e.phase === 3 ? 7 : 5; for (let i = 0; i < n; i++) { const a = e.rot + Math.PI / 2 * (i % 2 ? 1 : -1) + rnd(-0.5, 0.5); W.missiles.push(W._add({ type: 'missile', kind: 'missile', x: e.x + rnd(-5, 5), y: e.y + rnd(-3, 3), vx: Math.cos(a) * 14, vy: Math.sin(a) * 14, rot: a, r: 0.35, team: TEAM.ENEMY, owner: e, dmg: 14, blastR: 3.4, speed: 21, turn: 2.1, life: 5.5, delay: 0.3 + i * 0.12, target: null, col: COL.magenta, mesh: buildModel('missile') })); } audio.sfx('shoot_missile', { pitch: 0.7 }); }
       if (e.lienT <= 0) { e.lienT = e.phase === 3 ? 8 : 11; for (let i = 0; i < 3; i++) W.spawnEnemy('lien', e.x + rnd(-6, 6), e.y + rnd(-4, 4), { quiet: true }); audio.sfx('warp', { vol: 0.4 }); }
       // repossession beam: drags the player in unless they break line of sight or kick out
       if (e.tractor) {
@@ -333,7 +333,7 @@ function attachedAI(e, dt, W) {
     const tg = e.target; if (!tg) return; const d = distTo(e, tg);
     face(e, lead(e, tg, 34, 0.8), 3.2, dt);
     const fast = p.phase === 3 ? 0.6 : 1;
-    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.16; eshoot(W, e, e.rot + rnd(-0.05, 0.05), 30, 5.5, { off: 1.2 }); } }
+    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.16; eshoot(W, e, e.rot + rnd(-0.05, 0.05), 31, 6.5, { off: 1.2 }); } }
     else if (e.fireT <= 0 && d < 42 && Math.abs(angDiff(Math.atan2(tg.y - e.y, tg.x - e.x), e.rot)) < 0.5) { e.burst = 3; e.burstT = 0; e.fireT = rnd(2.2, 3.2) * fast; }
   } else e.rot += dt;
 }
