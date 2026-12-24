@@ -304,7 +304,7 @@ export const W = {
     fx.ring(e.x, e.y, 2.4 + e.r * 2.2, fcol, 0.32, 0.07, 0.9); fx.sparks(e.x, e.y, 8 + e.r * 6, fcol, 24 + e.r * 6, null, Math.PI, 0.4, 0.34); fx.flare(e.x, e.y, 3 + e.r * 2.5, COL.white, 0.1);
     if (!def.attached && e.r >= 0.8) fx.hitstop = Math.max(fx.hitstop, 0.022);
     gfx.kick((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
-    this.dropScrap(e.x, e.y, (def.scrap || 4) * (1 + Math.min(0.6, this.combo * 0.03)), e.r + 1); // kill chains pay better
+    this.dropScrap(e.x, e.y, (def.scrap || 4) * (1 + Math.min(0.35, this.combo * 0.02)), e.r + 1); // kill chains pay better
     // slams and slings shake repair paste loose far more often than gunfire does: the clever kill is also the one that keeps you alive
     if (Math.random() < (info.sling ? 0.6 : def.heal || 0.05)) this.PK.push({ x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), val: info.sling ? 18 : 14, life: 14, kind: 1 });
     if (info.sling && info.src && info.src.type === 'player') info.src.heat = Math.max(0, info.src.heat - 18);

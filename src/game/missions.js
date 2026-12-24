@@ -412,7 +412,16 @@ export const MISSIONS = {
     *script() {
       const cp = Mission.cp;
       hud.objective('Hold position — incoming hail');
-      if (cp < 1) { yield 0.8; yield* sayWait('m5_intro'); }
+      if (cp < 1) {
+        yield 0.8; say('m5_intro');
+        // the Combine never arrives without paperwork: a picket line first
+        yield 2.5; combat(true); hud.objective('Break the Combine picket line');
+        let w = wave([['bailiff', 3], ['notary', 1], ['auditor', 2], ['lien', 4]], { rmin: 34, rmax: 44, arc: 1.6 });
+        hud.say([{ who: 'kettle', text: 'Picket line. Two Auditors on overwatch, one Notary holding hands. Order of operations, Rook.' }]);
+        yield 16; w = w.concat(wave([['bailiff', 2], ['notary', 1], ['lien', 5], ['auditor', 1]], { rmin: 36, rmax: 46 }));
+        yield allDead(w);
+        music('none'); hud.objective('Hold position — incoming hail'); yield 1.8;
+      }
       // she drops out of warp right on top of you: this is a one-to-one
       const pl0 = P(), bx = Math.max(-50, Math.min(50, pl0.x)), by = Math.max(-50, Math.min(40, pl0.y + 27));
       for (const r of [...W.rocks]) if (Math.hypot(r.x - bx, r.y - by) < 14) W.remove(r);
@@ -486,6 +495,9 @@ export const MISSIONS = {
         w = wave([['mite', 14], ['bailiff', 2], ['welder', 3]], { x: L.x, y: L.y, rmin: 6, rmax: 14 });
         yield allDead(w);
         w = wave([['hauler', 2], ['auditor', 2], ['lien', 6], ['notary', 1], ['mite', 10]], { x: L.x, y: L.y, rmin: 6, rmax: 14 });
+        yield allDead(w);
+        hud.say([{ who: 'kettle', text: 'Those last ones have our transponder codes. Older ones. Thirty-seven sets of them.' }]);
+        w = wave([['echoling', 4], ['bailiff', 2], ['notary', 1], ['welder', 3]], { x: L.x, y: L.y, rmin: 6, rmax: 14 });
         yield allDead(w);
         music('none'); hud.objective(''); yield 1.6;
       }

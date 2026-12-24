@@ -13,15 +13,15 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export const ENEMIES = {
   // ── Gleaners ──
-  mite:      { r: 0.55, hp: 15, mass: 0.5, speed: 20, accel: 70, faction: 'gleaner', scrap: 3, ram: 7 },
-  welder:    { r: 0.8, hp: 40, mass: 1.1, speed: 16.5, accel: 46, faction: 'gleaner', scrap: 8 },
+  mite:      { r: 0.55, hp: 15, mass: 0.5, speed: 20, accel: 70, faction: 'gleaner', scrap: 2, ram: 7 },
+  welder:    { r: 0.8, hp: 40, mass: 1.1, speed: 16.5, accel: 46, faction: 'gleaner', scrap: 5 },
   hauler:    { r: 1.5, hp: 85, mass: 3, speed: 11, accel: 24, faction: 'gleaner', scrap: 14, heal: 0.25 },
   matriarch: { r: 5, hp: 2500, mass: 80, speed: 4.6, accel: 8, faction: 'gleaner', scrap: 160, boss: true, boom: 7, ram: 22, damping: 1.2, name: 'THE MATRIARCH' },
   // ── Combine ──
-  bailiff:   { r: 1.1, hp: 58, mass: 1.6, speed: 15, accel: 38, faction: 'combine', scrap: 10 },
+  bailiff:   { r: 1.1, hp: 58, mass: 1.6, speed: 15, accel: 38, faction: 'combine', scrap: 8 },
   notary:    { r: 1.0, hp: 46, mass: 1.2, speed: 13.5, accel: 30, faction: 'combine', scrap: 12, heal: 0.2 },
   auditor:   { r: 1.2, hp: 40, mass: 1.4, speed: 13, accel: 30, faction: 'combine', scrap: 12 },
-  lien:      { r: 0.6, hp: 13, mass: 0.5, speed: 24, accel: 30, faction: 'combine', scrap: 3, contactBoom: true, boom: 2 },
+  lien:      { r: 0.6, hp: 13, mass: 0.5, speed: 24, accel: 30, faction: 'combine', scrap: 2, contactBoom: true, boom: 2 },
   frigate:   { r: 9, capsule: [6.2, 3.0], hp: 4200, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
   turret:    { r: 0.9, hp: 85, mass: 1, speed: 0, faction: 'combine', scrap: 8, sensor: true, tetherable: false, attached: true },
   shieldgen: { r: 1.2, hp: 250, mass: 1, speed: 0, faction: 'combine', scrap: 20, sensor: true, tetherable: false, attached: true, boom: 3 },
