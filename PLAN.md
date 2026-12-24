@@ -1,0 +1,69 @@
+# BAD PENNY — build plan & design bible
+
+Game id / branch / storage prefix: `bad-penny` (all localStorage keys, caches, channels start `bad-penny:`).
+Tagline: *Every wreck in the Hollow has your ship's name on it.*
+
+Top-down twin-stick space shooter + living home-ship hub. One complete demo chapter (~1 h) then endgame.
+Stack: three.js r180 (`three/webgpu` WebGPURenderer + TSL, automatic WebGL2 fallback), Rapier2D WASM, trystero (WebRTC), bun bundler. Plain JS ES modules in `src/`, static shell in `static/`, `bun run build` → `dist/`.
+
+## 1. Pillars (what the judge scores)
+| # | Pillar | Weight | Target |
+|---|--------|--------|--------|
+| 1 | Game feel & controls (pad / KB+M / touch, latency, juice) | 20 | 9/10 |
+| 2 | Combat depth: heat + tether physics + smart enemies | 15 | 9/10 |
+| 3 | Graphics & audio (HDR bloom, particles, lighting, contrast of quiet/insane) | 15 | 9/10 |
+| 4 | Story & characters (hook, humour, payoff) | 15 | 9/10 |
+| 5 | Base hub: fitting engineering, real-time jobs, dice minigame, crew | 10 | 8/10 |
+| 6 | Progression (rustbucket → god ship, not grindy) + endgame | 10 | 8/10 |
+| 7 | Multiplayer: couch co-op, online co-op, duels | 5 | 7/10 |
+| 8 | Platform: PWA, fullscreen, mobile/ultrawide/TV, perf scaling, agent play | 10 | 9/10 |
+Goal score: weighted ≥ 85/100 from a blind judge comparing against acclaimed indie twin-stick games. Loop: build → automated playthrough → blind judge → fix top 3 issues → repeat until the clock runs out.
+
+## 2. Fiction
+**The Hollow**: debris ring of a moon shattered decades ago by an experimental jump gate, **the Lantern**. Anything that falls into the Lantern is spat back out somewhere in the Hollow *weeks earlier*, wrecked.
+**The Bad Penny**: a clapped-out salvage carrier, three payments behind to the **Meridian Combine**. "A bad penny always turns up."
+**Hook (end of mission 1)**: the wreck you were hired to strip has your own ship's name on the hull, and its black box holds your captain's voice, dated 19 days from now: "…if you're hearing this we're already dead, and you're us. Don't trust the—" (static).
+**Engine of the plot**: each mission recovers a black-box fragment; decrypting it (real time) plays a log from a previous doomed loop that warns about the next mission. Mid-point twist (M4): the Hollow holds *dozens* of Bad Penny wrecks, and the cut-off sentence completes: "Don't trust the new pilot." — that's you. In prior loops the pilot took the Combine's deal and sold the crew.
+**Climax**: M5 the Combine's adjuster offers you that same deal (player chooses how to refuse; no real betrayal path — the refusal *is* the break in the loop). M6 at the Lantern you fight **Echo** — the Rook who took the deal, flying a maxed-out version of your ship, who has been culling loops to "balance the ledger".
+**Ending**: the crew drops their own black box into the Lantern with a better message: "This is Odalys Vane of the Bad Penny. If you're hearing this — we made it. So can you. Trust the pilot." Then the endgame opens (the Hollow is yours to work).
+Tone: gritty working-class salvage noir, gallows humour, mature (debt, drink, grief, flirting), with pockets of cute (the cat, Pip, Kettle).
+
+### Cast (ids are code ids)
+- `rook` **Rook** — the player, new-hire tug pilot. Speaks only through short dialogue choices (dry, capable).
+- `oda` **Capt. Odalys Vane** — ex-navy, charming, tired, flask in the chart drawer. Loyal to crew above law. Warm but lethal sarcasm.
+- `tam` **Tamsin "Tam" Okoro** — engineer. Built her own prosthetic arm. Swears creatively, loves the ship more than people, secretly sentimental. Runs Hangar + Fabricator.
+- `laz` **Lazlo "Laz" Brandt** — quartermaster, barman, ex-card-sharp. Silky, flirtatious with everyone, owes money to worse people than the Combine. Runs the Mess + the dice table.
+- `kettle` **KETTLE** — ship's AI. The mainframe was repossessed, so it runs on the galley's smart kettle. Passive-aggressive, precise, secretly adores the crew. Mission control voice. Boils when anxious.
+- `biscuit` **Admiral Biscuit** — ship's cat. Outranks everyone. Appears in the last seconds of every black box (purring). Petting gives a small real buff.
+- `pip` **Pip** — toaster-sized salvage drone that follows the player, hoovers scrap, speaks in beeps Kettle translates.
+- `voss` **Adjuster Kell Voss** — Meridian Combine recovery agent. Relentlessly polite HR-email voice while trying to kill you. "Per my last broadside."
+- `echo` **Echo** — the other Rook. Calm, exhausted, certain. Thinks they're the hero.
+
+### Missions (story chapter "A Bad Penny")
+1. **First Day** — tutorial. Fly, shoot rivet gun, clear feral **Gleaner** mites off a wreck, tether the black box and tow it home. Tam reads the hull plate.
+2. **Paper Trail** — log 1 gives coordinates. Second wreck. Voss arrives with a repossession notice; Combine Bailiffs + shield-linking Notaries. Teaches sling/yank with the tether.
+3. **Standing Order** — log 2: "they hit us while we were refuelling at the Anvil." So the crew baits the ambush: tow 3 power cells to pylons to arm an arc-fence, then hold the Penny through waves (kamikaze Lien drones, Auditor snipers).
+4. **The Boneyard** — deep field full of Bad Penny wrecks. Gleaner Haulers throw rocks, Welders latch on. Mini-boss: the **Matriarch**. Log 3 completes the sentence: "Don't trust the new pilot."
+5. **Terms & Conditions** — Voss offers Rook the deal. Refuse. Boss: Combine frigate **Fine Print** (shield generators, turrets, missile salvos, repossession tractor beam).
+6. **Bad Penny** — the Lantern. Boss: **Echo** (dash, tether-slung asteroids, vent nova, rail). Ending + credits → endgame.
+Endgame: procedural **Contracts** with rising Threat, **Echo Hunts**, sim-pod **Duels** (couch + online), dice ladder, fabricate T3 gear.
+
+## 3. Core mechanics
+- **Flight**: velocity-target arcade Newtonian (snappy accel, short drift). Ship faces aim. **Kick** = short dash with i-frames.
+- **Heat** is the only combat resource. Firing/abilities add heat; radiators shed it. 100% = forced vent lockout. **Vent** (manual) dumps heat as a damaging nova scaled by current heat → risk/reward rhythm.
+- **Tether**: harpoon cable (Rapier rope joint) latches rocks, wrecks, cargo, mines, enemies, your co-op partner. Swing, tow, sling; **Yank** (kick while tethered) reels by mass ratio — light things come to you, you zip to heavy things. Collision damage scales with impact speed. Upgrades make the cable itself a weapon (Livewire).
+- **Co-op work**: tow heavy cargo together, revive downed partner, Livewire between two ships, shared camera. Solo gets **Pip**.
+- **Enemies** read the fight: slot-based encirclement, shield linkers that flee, snipers that need line of sight (rocks are cover — bring your own), haulers that throw rocks, kamikazes you can tether and return to sender, bailiffs that push when you overheat.
+- **Ship engineering**: frames (Runt → Mongrel → Dreadful) with slots; every module has mass / power / heat; per-module tuning −1…+2; derived stats sheet. Power over budget = Tam won't sign the launch.
+- **Real-time jobs** (keep running while away): Fabricator builds, black-box decryption, Kettle's probe expeditions.
+- **Minigame — Scram**: push-your-luck reactor dice vs crew, with collectible special dice and an opponent ladder.
+- Diegetic UI: hull/shield/heat are rings on the ship itself; comms are a ship panel; menus are the ship's rooms.
+
+## 4. Architecture (src/)
+`main.js` boot + scene state machine · `core/` input, save, audio, events · `gfx/` renderer, post, particles, background, models, fx · `game/` world sim (fixed 120 Hz, Rapier2D), player, enemies/AI, weapons, tether, missions, data · `ui/` hud, base hub, menus, dice · `story/script.js` all text · `net/` trystero co-op/duel · `agent.js` agent API (`?agent=1`).
+Conventions: always `import * as THREE from 'three/webgpu'` (never bare `'three'`), TSL from `'three/tsl'`. World is the XY plane, +Z toward camera, ships' nose = +X at rotation 0. 1 unit ≈ 1 m; player ship radius ≈ 1.
+Save: single JSON in `localStorage['bad-penny:save']` (<500 kB).
+
+## 5. Process
+Timeline (5 h): 0:00 plan+skeleton → 0:30 parallel agents (story, audio, models, portraits, hub, dice) while core combat is built → 1:45 integrate, all 6 missions playable → 2:30 automated full playthrough + blind judge #1 → fix → 3:15 co-op/online/duel → 3:45 judge #2 → polish/perf/bug sweep of every menu → 4:45 final build, commit, push.
+Commit + push after every milestone. dist/ rebuilt each push.
