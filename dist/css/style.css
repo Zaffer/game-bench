@@ -141,7 +141,7 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .title{justify-content:flex-end;align-items:flex-start;padding:6vh 7vw;background:linear-gradient(90deg,rgba(5,7,12,.82) 0%,rgba(5,7,12,.35) 45%,rgba(5,7,12,0) 70%)}
 .title-logo{width:min(34rem,70vw)}
 .title-logo svg{width:100%;height:auto;display:block}
-.title-tag{color:var(--dim);letter-spacing:.2em;text-transform:uppercase;font-size:.85rem;margin:-.4rem 0 .6rem .2rem}
+.title-tag{color:var(--ink);opacity:.82;letter-spacing:.2em;text-transform:uppercase;font-size:.85rem;margin:-.4rem 0 .6rem .2rem;max-width:min(34rem,70vw);text-shadow:0 1px 6px #000,0 0 14px #000}
 .title-btns{display:flex;flex-direction:column;gap:.45rem;width:min(18rem,70vw)}
 .title-foot{position:absolute;right:calc(1.2rem + var(--sar));bottom:calc(1rem + var(--sab));color:var(--mute);font-size:.7rem;letter-spacing:.12em;text-align:right;font-family:var(--mono)}
 .menu-panel{width:min(40rem,94vw);max-height:92vh;display:flex;flex-direction:column;gap:.8rem}

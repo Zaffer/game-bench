@@ -105,13 +105,15 @@ const AI = {
     const def = e.def;
     if (e.state === 'swarm') {
       e.slot += dt * 0.8 * e.dir;
-      const R = 9 + Math.sin(e.t * 1.3 + e.id) * 2.5;
+      // they have learned what a glowing ship does next: the swarm widens when you run hot and waits for you to vent
+      const hotF = tg.type === 'player' && tg.st ? tg.heat / tg.st.heatCap : 0;
+      const R = 9 + Math.sin(e.t * 1.3 + e.id) * 2.5 + (hotF > 0.6 ? 5.5 : 0);
       let gx = tg.x + Math.cos(e.slot) * R, gy = tg.y + Math.sin(e.slot) * R;
       // juke out of the player's line of fire — they feel alive when they refuse to sit in your crosshair
       if (tg.type === 'player' && tg.inp && (tg.inp.fire || tg.bot) && d < 32) { const off = angDiff(Math.atan2(e.y - tg.y, e.x - tg.x), tg.aim); if (Math.abs(off) < 0.16) { const s = off >= 0 ? 1 : -1; gx += -Math.sin(tg.aim) * s * 7; gy += Math.cos(tg.aim) * s * 7; } }
       steer(e, gx, gy, def.speed, dt);
       face(e, Math.atan2(e.vy, e.vx), 10, dt);
-      if (e.st > e.diveAt && d < 20 && (W._divers || 0) < (W._maxDivers || 3)) { e.state = 'wind'; e.st = 0; W._divers = (W._divers || 0) + 1; }
+      if (e.st > e.diveAt && d < 20 && hotF < 0.72 && (W._divers || 0) < (W._maxDivers || 3)) { e.state = 'wind'; e.st = 0; W._divers = (W._divers || 0) + 1; }
     } else if (e.state === 'wind') {
       steer(e, e.x, e.y, 0, dt, 2); face(e, toT, 12, dt);
       if (e.st > 0.38) { e.state = 'dive'; e.st = 0; const a = lead(e, tg, 34, 0.6); e.dvx = Math.cos(a) * 34; e.dvy = Math.sin(a) * 34; e.ramT = 0.8; audio.sfx('dash', { vol: 0.25, pitch: 1.7 }); if (Math.random() < 0.5) eshoot(W, e, a, 26, 5, { size: 0.8 }); }

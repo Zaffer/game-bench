@@ -50,7 +50,7 @@ export const W = {
 
   async initOnce() {
     if (this.ready) return;
-    await RAPIER.init({});
+    { const w = console.warn; console.warn = (...a) => { if (!/deprecated parameters for the initialization/.test(String(a[0]))) w.apply(console, a); }; try { await RAPIER.init({}); } finally { console.warn = w; } } // the compat build warns about its own loader call
     this.root = new THREE.Group(); gfx.scene.add(this.root);
     for (let v = 0; v < ROCK_VARIANTS; v++) {
       const m = new THREE.InstancedMesh(asteroidGeometry(v * 7 + 1, gfx.qName === 'low' ? 0 : 1), MAT_ROCK, ROCK_CAP);
