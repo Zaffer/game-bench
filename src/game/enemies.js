@@ -70,10 +70,11 @@ export function enemyInit(e, W) {
   e.avx = e.avy = 0; e.dir = Math.random() < 0.5 ? 1 : -1; e.roll = 0;
   if (k === 'mite') { e.diveAt = rnd(1.5, 4.5); e.state = 'swarm'; }
   if (k === 'frigate') {
-    const ud = e.mesh.userData; e.parts = [];
-    for (const hp of ud.hardpoints || []) { const t = W.spawnEnemy('turret', e.x, e.y, { parent: e, off: hp, quiet: true }); e.parts.push(t); }
-    for (const sg of ud.shieldgens || []) { const t = W.spawnEnemy('shieldgen', e.x, e.y, { parent: e, off: sg, quiet: true }); e.parts.push(t); }
-    e.phase = 1; e.salvoT = 6; e.lienT = 8; e.ringT = 3; e.tractorT = 10; e.rot = 0;
+    const ud = e.mesh.userData; e.parts = []; e.rot = 0; e.body.setRotation(0, true);
+    const part = (kind, o) => { const t = W.spawnEnemy(kind, e.x + o.x, e.y + o.y, { parent: e, off: o, quiet: true, z: 1.2 }); if (t) e.parts.push(t); };
+    for (const hp of ud.hardpoints || []) part('turret', hp);
+    for (const sg of ud.shieldgens || []) part('shieldgen', sg);
+    e.phase = 1; e.immune = true; e.salvoT = 6; e.lienT = 8; e.ringT = 3; e.tractorT = 10;
   }
   if (k === 'echo') { e.phase = 1; e.shieldMax = 220; e.shield = 220; e.dashCd = 1; e.burstT = 1; e.burstN = 0; e.misT = 5; e.slingT = 6; e.novaT = 0; e.novaCd = 3; e.sT = 0; e.strafe = 1; e.strafeT = 2; }
   if (k === 'matriarch') { e.spitT = 2; e.broodT = 4; e.lungeT = 8; e.rot = Math.PI; }
@@ -139,7 +140,7 @@ const AI = {
   hauler(e, dt, W, tg, d, toT) {
     const def = e.def;
     if (e.state === 'seek') {
-      if (!e.grab || e.grab.dead || e.grab.tetheredBy) { e.grab = null; let bd = 50; for (const r of W.rocks) { if (r.r < 0.9 || r.r > 2.8 || r.hostile > 0 || r.tetheredBy || r.claimed) continue; const dd = distTo(e, r) + distTo(r, tg) * 0.3; if (dd < bd) { bd = dd; e.grab = r; } } if (e.grab) e.grab.claimed = e; }
+      if (!e.grab || e.grab.dead || e.grab.tetheredBy) { e.grab = null; let bd = 50; for (const r of W.rocks) { if (r.r < 0.9 || r.r > 2.8 || r.hostile > 0 || r.tetheredBy || (r.claimed && !r.claimed.dead && r.claimed !== e)) continue; const dd = distTo(e, r) + distTo(r, tg) * 0.3; if (dd < bd) { bd = dd; e.grab = r; } } if (e.grab) e.grab.claimed = e; }
       if (!e.grab) { // no ammo: plink
         steer(e, tg.x - Math.cos(toT) * 20, tg.y - Math.sin(toT) * 20, def.speed, dt); face(e, toT, 4, dt);
         if (e.fireT <= 0 && d < 34) { e.fireT = 2.2; eshoot(W, e, lead(e, tg, 26), 26, 8, { size: 1.2 }); }
@@ -185,7 +186,7 @@ const AI = {
       let n = null; for (const o of W.enemies) if (o.kind === 'notary' && !o.dead) { n = o; break; }
       if (n) { steer(e, n.x, n.y, def.speed * 1.2, dt); face(e, toT, 6, dt); if (distTo(e, n) < 8) e.fled = true; return; } e.fled = true;
     }
-    if (e.st > e.strafeT || 0) { e.st = 0; e.strafeT = rnd(1.5, 3.5); if (Math.random() < 0.5) e.dir *= -1; }
+    if (e.st > (e.strafeT || 0)) { e.st = 0; e.strafeT = rnd(1.5, 3.5); if (Math.random() < 0.5) e.dir *= -1; }
     const a = Math.atan2(e.y - tg.y, e.x - tg.x) + e.dir * 0.55;
     steer(e, tg.x + Math.cos(a) * R, tg.y + Math.sin(a) * R, def.speed * (push ? 1.25 : 1), dt);
     face(e, toT, 7, dt); e.roll += (-e.dir * 0.35 - e.roll) * dt * 3;
@@ -258,7 +259,7 @@ const AI = {
       // repossession beam: drags the player in unless they break line of sight or kick out
       if (e.tractor) {
         const p = e.tractor; e.tractor.t -= dt; const pl = p.p;
-        if (p.t <= 0 || pl.down || pl.kicking > 0 || !W.los(e.x, e.y, pl.x, pl.y) && Math.hypot(pl.x - e.x, pl.y - e.y) > e.r + 3) { e.tractor = null; e.tractorT = e.phase === 3 ? 9 : 13; if (pl.kicking > 0 && W.hooks.tractorBroken) W.hooks.tractorBroken(); }
+        if (p.t <= 0 || pl.dead || !pl.body || pl.down || pl.kicking > 0 || !W.los(e.x, e.y, pl.x, pl.y) && Math.hypot(pl.x - e.x, pl.y - e.y) > e.r + 3) { e.tractor = null; e.tractorT = e.phase === 3 ? 9 : 13; if (pl.kicking > 0 && W.hooks.tractorBroken) W.hooks.tractorBroken(); }
         else { const dx = e.x - pl.x, dy = e.y - pl.y, dd = Math.hypot(dx, dy) || 1; if (dd > e.r + 5) pl.body.applyImpulse({ x: (dx / dd) * 26 * pl.mass * dt, y: (dy / dd) * 26 * pl.mass * dt }, true); pl.latched = 1; }
       } else if (e.tractorT <= 0 && tg.type === 'player' && d < 50 && W.los(e.x, e.y, tg.x, tg.y)) { e.tractor = { p: tg, t: 3.2 }; audio.sfx('sniper_charge', { pitch: 0.5 }); if (W.hooks.tractor) W.hooks.tractor(); }
     }

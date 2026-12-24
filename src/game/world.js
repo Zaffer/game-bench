@@ -92,6 +92,7 @@ export const W = {
   _add(e) { e.id = this.nextId++; e.px = e.x; e.py = e.y; e.prot = e.rot = e.rot || 0; e.vx = e.vx || 0; e.vy = e.vy || 0; e.flashT = 0; e.thrownT = 0; this.ents.push(e); if (e.mesh) this.root.add(e.mesh); return e; },
   remove(e) {
     if (e.dead) return; e.dead = true;
+    if (e.type === 'player' && e.tether && e.tether.state === 1) { e.dead = false; this.tetherRelease(e, true); e.dead = true; }
     // drop any tether holding it
     for (const p of this.players) if (p && /* [net] slots can be empty */ p.tether.target === e) this.tetherRelease(p, true);
     for (const en of this.enemies) if (en.cable && en.cable.target === e) { if (en.cable.joint) this.world.removeImpulseJoint(en.cable.joint, true); en.cable = null; }
@@ -249,7 +250,7 @@ export const W = {
       return amount;
     }
     if (e.type === 'prop') {
-      if (e.kind === 'mine') { this.explodeMine(e); return amount; }
+      if (e.kind === 'mine') { this.explodeMine(e, e.team); return amount; }
       if (e.hp !== Infinity && info.team !== e.team) { e.hp -= amount; e.flashT = 0.05; if (this.hooks.propDamaged) this.hooks.propDamaged(e, amount); if (e.hp <= 0 && this.hooks.propDestroyed) this.hooks.propDestroyed(e); }
       return amount;
     }
@@ -257,7 +258,7 @@ export const W = {
   },
   _damagePlayer(p, amount, info) {
     if (p.iframes > 0 || p.down) return 0;
-    if (p.team === TEAM.PLAYER && this.mode !== 'duel') amount *= this.diff.dmgIn * (this.dmgScale || 1);
+    if (p.team === TEAM.PLAYER) amount *= (this.mode === 'duel' ? 1 : this.diff.dmgIn) * (this.dmgScale || 1);
     amount *= 1 - p.st.armor;
     this.stats.dmgTaken += amount; p.lastHit = this.time; p.shieldT = p.st.shieldDelay;
     { const k = info.src ? (info.src.def && info.src.def.name) || info.src.kind : info.what || 'debris'; const by = this.stats.by || (this.stats.by = {}); by[k] = (by[k] || 0) + amount; }
@@ -280,6 +281,7 @@ export const W = {
   playerDown(p, info) {
     p.down = true; p.downT = 0; p.hp = 0; p.revive = 0; p._lowWarn = false;
     this.tetherRelease(p, true);
+    p.charge = 0; audio.loop('charge', false); if (p._beamOn) { p._beamOn = false; audio.loop('beam', false); }
     fx.explosion(p.x, p.y, 2.4, COL.fire); audio.sfx('player_down');
     this.slowT = 0.9; this.stats.deaths++;
     p.mesh.visible = true;
@@ -411,6 +413,7 @@ export const W = {
     const st = p.st, inp = p.inp, bot = p.bot;
     p.iframes = Math.max(0, p.iframes - dt); p.flashT -= dt; p.fireT -= dt; p.altT -= dt; p.ventCd -= dt; p.tether.cd -= dt;
     if (p.down) {
+      if (bot) bot.kick = bot.vent = bot.tetherPress = false; else inp.kickQ = inp.ventQ = inp.tetherQ = false; // presses made while down must not fire on revive
       p.downT += dt; p.body.setLinvel({ x: p.vx * 0.985, y: p.vy * 0.985 }, true);
       if (Math.random() < 0.2) fx.puff(p.x, p.y, 1, COL.smoke, 1, 1, 1, 0.5);
       // co-op revive: partner hovers close
@@ -464,7 +467,7 @@ export const W = {
         audio.sfx('dash'); fx.ring(p.x, p.y, 2.5, p.color, 0.25, 0.1, 0.7); fx.sparks(p.x, p.y, 8, p.color, 20, Math.atan2(-p.kdy, -p.kdx), 0.5); input.rumble(p.index, 0.3, 0.7, 90);
         gfx.kick(-p.kdx * 0.4, -p.kdy * 0.4);
         // shake off welders
-        for (const e of this.enemies) if (e.latch === p) { e.latch = null; e.stun = 1.2; e.body.applyImpulse({ x: -p.kdx * 14 * e.mass, y: -p.kdy * 14 * e.mass }, true); }
+        for (const e of this.enemies) if (e.latch === p && !e.dead && e.body) { e.latch = null; e.stun = 1.2; e.body.applyImpulse({ x: -p.kdx * 14 * e.mass, y: -p.kdy * 14 * e.mass }, true); }
         if (this.hooks.kicked) this.hooks.kicked(p);
       } else audio.sfx('ui_deny', { vol: 0.4 });
     }
@@ -489,7 +492,7 @@ export const W = {
     const tg = S.settings.toggleTether || inp.device === 'touch' || p.bot;
     if (tPress) { if (p.tether.state === 0) this.tetherFire(p); else if (tg) this.tetherRelease(p); }
     if (!tg && p.tether.state === 1 && !tHeld && p.tether.t > 0.12) this.tetherRelease(p);
-    if (!tg && tHeld && p.tether.state === 0 && p.tether.cd <= 0 && !this.frozen) this.tetherFire(p); // holding the trigger keeps casting
+    if (!tg && tHeld && p.tether.state === 0 && p.tether.cd <= 0 && !this.frozen && !this.hold) this.tetherFire(p); // holding the trigger keeps casting
     this._tetherUpdate(p, dt);
     // regen
     if (st.shield > 0) { p.shieldT -= dt; if (p.shieldT <= 0 && p.shield < st.shield) { if (p.shield <= 0) audio.sfx('shield_up', { vol: 0.5 }); p.shield = Math.min(st.shield, p.shield + st.shieldRegen * dt); } }
@@ -525,7 +528,7 @@ export const W = {
   _aimAssist(p, ang, range) {
     if (!S.settings.aimAssist || p.bot || (p.inp.device !== 'pad' && p.inp.device !== 'touch')) return ang;
     let best = null, bd = 0.2;
-    const pool = this.mode === 'duel' ? this.players : this.enemies;
+    const pool = this.mode === 'duel' && this.players[1] ? this.players : this.enemies;
     for (const e of pool) { if (e === p || e.dead || e.down) continue; const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d > range) continue; const a = Math.abs(angDiff(Math.atan2(dy, dx), ang)); const tol = 0.07 + Math.atan2(e.r, d); if (a < bd && a < tol + 0.1) { bd = a; best = e; } }
     if (!best) return ang;
     const d = Math.hypot(best.x - p.x, best.y - p.y), t = d / 70;
@@ -738,7 +741,7 @@ export const W = {
           let best = null, bd = 60;
           const own = m.owner;
           if (own && own.lastTarget && !own.lastTarget.dead) best = own.lastTarget;
-          else { const pool = m.team === TEAM.ENEMY ? this.players : (this.mode === 'duel' ? this.players : this.enemies); for (const e of pool) { if (!e || e.dead || e.down || e.team === m.team) continue; const d = Math.hypot(e.x - m.x, e.y - m.y); if (d < bd) { bd = d; best = e; } } }
+          else { const pool = m.team === TEAM.ENEMY ? this.players : (this.mode === 'duel' && this.players[1] ? this.players : this.enemies); for (const e of pool) { if (!e || e.dead || e.down || e.team === m.team) continue; const d = Math.hypot(e.x - m.x, e.y - m.y); if (d < bd) { bd = d; best = e; } } }
           m.target = best;
         }
         let ta = m.rot; if (m.target) ta = Math.atan2(m.target.y - m.y, m.target.x - m.x);
@@ -759,7 +762,7 @@ export const W = {
       const a = this.time * 1.6 + d.slot * Math.PI, tx = o.x + Math.cos(a) * 3.4, ty = o.y + Math.sin(a) * 3.4;
       d.x += (tx - d.x) * Math.min(1, dt * 7); d.y += (ty - d.y) * Math.min(1, dt * 7);
       let tg = o.lastTarget && !o.lastTarget.dead ? o.lastTarget : null;
-      if (!tg) { let bd = 26; const pool = this.mode === 'duel' ? this.players : this.enemies; for (const e of pool) { if (!e || e.dead || e.down || e.team === d.team) continue; const dd = Math.hypot(e.x - d.x, e.y - d.y); if (dd < bd) { bd = dd; tg = e; } } }
+      if (!tg) { let bd = 26; const pool = this.mode === 'duel' && this.players[1] ? this.players : this.enemies; for (const e of pool) { if (!e || e.dead || e.down || e.team === d.team) continue; const dd = Math.hypot(e.x - d.x, e.y - d.y); if (dd < bd) { bd = dd; tg = e; } } }
       const w = o.st.secondary;
       if (tg) { d.rot = Math.atan2(tg.y - d.y, tg.x - d.x); d.fireT -= dt; if (d.fireT <= 0 && !o.down && Math.hypot(tg.x - d.x, tg.y - d.y) < 34) { d.fireT = 1 / w.rate; this.shoot(d.x, d.y, d.rot + rnd(-0.04, 0.04), 60, w.dmg, d.team, { life: 0.6, color: 'amber', owner: o.id, size: 0.7 }); fx.muzzle(d.x, d.y, d.rot, COL.amber, 0.6); audio.sfx('shoot_pulse', { vol: 0.25, pitch: 1.5 }); } } else d.rot = o.aim;
     }

@@ -50,7 +50,7 @@ export const input = {
       }
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
-    addEventListener('blur', () => { keys.clear(); mouse.l = mouse.r = false; });
+    addEventListener('blur', () => { keys.clear(); mouse.l = mouse.r = mouse.m = false; });
     addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = performance.now(); if (this.lastDevice !== 'kbm' && (Math.abs(e.movementX) + Math.abs(e.movementY) > 3)) this._dev('kbm'); });
     addEventListener('mousedown', (e) => {
       any(); if (e.pointerType === 'touch') return;
@@ -72,7 +72,7 @@ export const input = {
 
   setMode(m) {
     this.mode = m;
-    if (m !== 'game') { mouse.l = mouse.r = false; for (const p of this.players) { p.fire = p.alt = p.tether = false; p.mx = p.my = 0; p.kickQ = p.ventQ = p.tetherQ = p.interactQ = false; } }
+    if (m !== 'game') { mouse.l = mouse.r = mouse.m = false; for (const p of this.players) { p.fire = p.alt = p.tether = false; p.mx = p.my = 0; p.kickQ = p.ventQ = p.tetherQ = p.interactQ = false; } }
     if (touchRoot) touchRoot.classList.toggle('on', m === 'game' && this.lastDevice === 'touch');
     uiQueue = [];
   },
@@ -91,6 +91,9 @@ export const input = {
     const joined = pads.filter((g) => padJoined.has(g.index));
     if (kbP2) { pad1 = joined[0] || null; } else { pad0 = joined[0] || null; pad1 = joined[1] || null; }
     p1.active = !!pad1;
+    // P1's controller vanished mid-flight: let go of everything and pause instead of flying on with the last stick position
+    if (!pad0 && !kbP2 && this.lastDevice === 'pad' && this.mode === 'game' && !this.agent) { p0.mx = p0.my = 0; p0.fire = p0.alt = p0.tether = false; p0.aimMag = 0; if (this._hadPad0) uiQueue.push(['start', 0]); }
+    this._hadPad0 = !!pad0;
     // UI + game from pads
     if (pad0) this._pad(pad0, p0, 0, now);
     if (pad1) this._pad(pad1, p1, 1, now);

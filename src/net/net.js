@@ -2,7 +2,7 @@
 // the host runs the normal simulation; guests send inputs (~60 Hz) and render replicas from ~20 Hz snapshots.
 // Everything lives here; other files only carry small `// [net]` hooks.
 import * as THREE from 'three/webgpu';
-import { W, TEAM, VIS, angDiff, MAT_WRECK } from '../game/world.js';
+import { W, TEAM, VIS, angDiff, MAT_WRECK, MAT_ECHOLING } from '../game/world.js';
 import { ENEMIES } from '../game/enemies.js';
 import { Mission } from '../game/missions.js';
 import { computeStats, FRAMES } from '../game/data.js';
@@ -309,7 +309,7 @@ function hostPeerLeft(id, timeout) {
 
 function snapshot() {
   const full = H.full; H.full = false;
-  const s = { ep: H.epoch, t: r2(W.time), s: [Math.round(W.stats.scrap), W.combo, W.frozen ? 1 : 0, W.zoomBias || 0] };
+  const s = { ep: H.epoch, t: r2(W.time), s: [Math.round(W.stats.scrap), W.combo, W.frozen ? 1 : 0, W.zoomBias || 0, W.hold ? 1 : 0] };
   if (W.focus) s.fo = [r1(W.focus.x), r1(W.focus.y), r2(W.focus.w)];
   if (W.camLock) s.cl = [r1(W.camLock.x), r1(W.camLock.y), r1(W.camLock.h)];
   // players
@@ -334,6 +334,7 @@ function snapshot() {
     if (e.parts) X().parts = e.parts.filter((o) => o && !o.dead).map((o) => o.id);
     if (e.tractor && e.tractor.p) X().tractor = e.tractor.p.index;
     if (e.novaT > 0) X().novaT = r2(e.novaT); if (e.shieldMax) X().sm = e.shieldMax; if (e.phase) X().ph = e.phase;
+    if (e.linkT > 0) X().lk = 1; if (e.lanceT > 0) { X().lt = r2(e.lanceT); X().la = r2(e.lanceA || 0); } if (e.immune) X().im = 1;
     E.push([e.id, e.kind, r2(e.x), r2(e.y), r2(e.rot), r1(e.hp), r1(e.maxHp), r1(e.shield || 0), typeof e.state === 'string' ? e.state : '', r2(typeof e.st === 'number' ? e.st : 0),
       (e.hurtT > 0 ? 1 : 0) | (e.tetheredBy || e.thrownT > 0 ? 2 : 0) | (e.immune ? 4 : 0) | (e.latch ? 8 : 0) | (e.stun > 0 ? 16 : 0) | (e.held > 0 ? 32 : 0), ex]);
   }
@@ -449,7 +450,7 @@ function mkPlayer(row) {
 function mkEnemy(row) {
   const kind = row[1], def = ENEMIES[kind] || ENEMIES.mite, ex = row[11] || {};
   const e = { type: 'enemy', kind, def, x: row[2], y: row[3], r: ex.r || def.r, team: TEAM.ENEMY, rot: row[4], hp: row[5], maxHp: row[6], shield: 0, state: '', st: 0, stun: 0, hurtT: 0, thrownT: 0, flashT: 0, links: null, parts: [], cable: null };
-  e.mesh = buildModel(def.model || kind, { radius: def.r }); e.mesh.position.set(e.x, e.y, 0); e.mesh.rotation.order = 'ZYX'; if (def.r < 2) e.mesh.scale.setScalar(VIS);
+  e.mesh = buildModel(def.model || kind, { radius: def.r }); e.mesh.position.set(e.x, e.y, 0); e.mesh.rotation.order = 'ZYX'; if (def.r < 2) e.mesh.scale.setScalar(VIS); if (kind === 'echoling') e.baseMat = MAT_ECHOLING;
   e.bodyMesh = e.mesh.getObjectByName('body');
   return e;
 }
@@ -476,7 +477,7 @@ function applySnap(s) {
   const now = performance.now(), a = net.alpha, me0 = Gs.me;
   const gap = now - Gs.lastSnap; Gs.lastSnap = now; Gs.interval = clamp(Gs.interval * 0.8 + (gap / 1000) * 0.2, 0.04, 0.2);
   Gs.stamp++;
-  W.time = s.t; W.stats.scrap = s.s[0]; W.combo = s.s[1]; W.frozen = !!s.s[2]; W.zoomBias = s.s[3] || 0;
+  W.time = s.t; W.stats.scrap = s.s[0]; W.combo = s.s[1]; W.frozen = !!s.s[2]; W.zoomBias = s.s[3] || 0; W.hold = !!s.s[4];
   W.focus = s.fo ? { x: s.fo[0], y: s.fo[1], w: s.fo[2] } : null;
   W.camLock = s.cl ? { x: s.cl[0], y: s.cl[1], h: s.cl[2] } : null;
   // rocks first (things tether to them)
@@ -515,7 +516,7 @@ function applySnap(s) {
     if (k[5] < e.hp - 0.01) e.flashT = 0.07;
     e.hp = k[5]; e.maxHp = k[6]; e.shield = k[7]; e.state = k[8]; e.st = k[9];
     e.hurtT = f & 1 ? 0.6 : 0; e.tetheredBy = f & 2 ? true : null; e.immune = !!(f & 4); e.latch = f & 8 ? true : null; e.stun = f & 16 ? 0.5 : 0; e.held = f & 32 ? 0.25 : 0;
-    e.z = ex.z || 0; e.roll = ex.roll || 0; e.beep = ex.beep || 0; e.novaT = ex.novaT || 0; e.shieldMax = ex.sm || 0; e.phase = ex.ph || 0;
+    e.z = ex.z || 0; e.roll = ex.roll || 0; e.beep = ex.beep || 0; e.novaT = ex.novaT || 0; e.shieldMax = ex.sm || 0; e.phase = ex.ph || 0; e.linkT = ex.lk ? 0.3 : 0; e.lanceT = ex.lt || 0; e.lanceA = ex.la || 0; if (ex.im !== undefined || e.kind === 'frigate') e.immune = !!ex.im;
     e._ex = ex;
   }
   // props / missiles / drones

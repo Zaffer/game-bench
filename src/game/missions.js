@@ -70,7 +70,7 @@ export const Mission = {
     if (this._reviveAt && W.time >= this._reviveAt) this._revive();
     if (this._failAt && W.time >= this._failAt) { this._failAt = 0; if (W.players.every((q) => !q || q.down)) { this.fail('No rescues left. Pip could not reach you in time.'); return; } }
     // co-op: scale as soon as a second pilot is in
-    { const n = W.players.filter((q) => q && !q.dead).length; if (n > 1 && W.mode !== 'duel' ? W.coopScale !== 1 + 0.55 * (n - 1) : false) W.coopScale = 1 + 0.55 * (n - 1); } // [net] 1.55 for two pilots, 2.1 for three
+    { const n = W.players.filter((q) => q && !q.dead).length; const want = W.mode !== 'duel' ? 1 + 0.55 * Math.max(0, n - 1) : 1; if (W.coopScale !== want) W.coopScale = want; } // [net] 1.55 for two pilots, 2.1 for three
     let guard = 0;
     while (guard++ < 20) {
       if (this.waitFn) { if (!this.waitFn()) return; this.waitFn = null; }
@@ -128,7 +128,13 @@ function player(x, y) { const p = W.spawnPlayer(0, x, y); W.spawnPip(p); gfx.cam
 /** Late-join / keep P2 in sync (called from main each frame). */
 export function ensureP2(active) {
   if (W.mode !== 'mission' || !W.players[0]) return;
-  if (active && !W.players[1]) { const p = W.players[0]; W.spawnPlayer(1, p.x + 3, p.y - 3); hud.say(COMMS.coop_join); fx.warpIn(p.x + 3, p.y - 3, 2, COL.amber); }
+  const q = W.players[1];
+  if (active && !q) { const p = W.players[0]; W.spawnPlayer(1, p.x + 3, p.y - 3); hud.say(COMMS.coop_join); fx.warpIn(p.x + 3, p.y - 3, 2, COL.amber); }
+  else if (!active && q && !q.remote && !q.bot) { // their controller went away: the second ship warps out rather than sitting there as a target
+    fx.warpIn(q.x, q.y, 2, COL.amber); W.tetherRelease(q, true); W.remove(q);
+    W.players[1] = undefined; while (W.players.length && !W.players[W.players.length - 1]) W.players.pop();
+    const p = W.players[0]; if (p.down && !Mission._reviveAt && !Mission._failAt) Mission._down(p);
+  }
 }
 /** Keep a critical tow object from being lost in the void. */
 function leash(obj, max = W.bound - 6) { const d = Math.hypot(obj.x, obj.y); if (d > max && obj.body) { obj.body.setTranslation({ x: (obj.x / d) * (max - 4), y: (obj.y / d) * (max - 4) }, true); obj.body.setLinvel({ x: 0, y: 0 }, true); } }
@@ -484,9 +490,11 @@ export const MISSIONS = {
       const T = (this.T = opts.threat || 1);
       const themes = ['hollow', 'combine', 'anvil', 'boneyard'];
       W.reset({ bound: 115, theme: themes[(Math.random() * themes.length) | 0], seed: Math.random() * 50 });
-      this.type = ['cull', 'salvage', 'bounty'][(Math.random() * 3) | 0];
+      // a retry keeps the same contract (type + mutator ride along in opts)
+      this.type = opts.type || ['cull', 'salvage', 'bounty'][(Math.random() * 3) | 0];
       if (T < 2 && this.type === 'bounty') this.type = 'cull';
-      this.mod = T >= 2 ? ['swarm', 'armoured', 'volatile', 'nest', 'hunters'][(Math.random() * 5) | 0] : null;
+      this.mod = opts.mod !== undefined ? opts.mod : (T >= 2 ? ['swarm', 'armoured', 'volatile', 'nest', 'hunters'][(Math.random() * 5) | 0] : null);
+      opts.type = this.type; opts.mod = this.mod;
       const avoid = [{ x: -60, y: 0, r: 10 }];
       if (this.type !== 'cull') for (let i = 0; i < 3; i++) W.spawnProp('wreck', rnd(-60, 70), rnd(-70, 70), { seed: (Math.random() * 12) | 0, rot: rnd(TAU), r: rnd(5, 8) });
       for (const pr of W.props) avoid.push({ x: pr.x, y: pr.y, r: pr.r + 5 });
@@ -511,7 +519,7 @@ export const MISSIONS = {
       combat(true);
       if (m.type === 'cull') {
         const waves = 4 + Math.min(2, Math.floor(T / 3));
-        for (let i = 0; i < waves; i++) { hud.objective(`Clear the sector — wave ${i + 1}/${waves}`); const w = mk(9 + T * 4.4 + i * 2.5); yield 6; if (i % 2 === 1) w.push(...mk(4 + T * 1.5)); yield allDead(w); if (i === 1) Mission.checkpoint(1); yield 1.2; }
+        for (let i = Mission.cp >= 1 ? 2 : 0; i < waves; i++) { hud.objective(`Clear the sector — wave ${i + 1}/${waves}`); const w = mk(9 + T * 4.4 + i * 2.5); yield 6; if (i % 2 === 1) w.push(...mk(4 + T * 1.5)); yield allDead(w); if (i === 1) Mission.checkpoint(1); yield 1.2; }
         if (T >= 3) { const boss = elite(); let esc = 18; yield () => { esc -= W.dt; if (esc <= 0) { esc = 22; if (W.enemies.length < 7) mk(4 + T * 1.5); } return boss.dead; }; yield 2.5; }
       } else if (m.type === 'salvage') {
         const crates = []; for (let i = 0; i < 3; i++) crates.push(W.spawnProp('cargo', rnd(-20, 80), rnd(-70, 70)));

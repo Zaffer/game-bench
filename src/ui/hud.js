@@ -37,6 +37,7 @@ export const hud = {
     this.cine(false); this.setRescues(null);
     this.q = []; this.cur = null; this.objText = ''; this.objTarget = null; this.bossEnt = null; this.hintHtml = ''; this.timerText = ''; this.log = [];
     this.eComms.classList.remove('on'); this.eHint.classList.remove('on'); this.eBoss.classList.remove('on'); this.eObj.classList.remove('on'); this.eBanner.classList.remove('on'); this.eMark.style.display = 'none';
+    this.eTimer.textContent = ''; this.eObjT.innerHTML = ''; this.eHint.innerHTML = '';
     if (this.choiceOpen) { this.choiceOpen.remove(); this.choiceOpen = null; }
     if (this._pops) { for (const o of this._pops) o.e.remove(); this._pops = []; }
   },

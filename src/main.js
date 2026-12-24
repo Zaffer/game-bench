@@ -119,6 +119,7 @@ async function startMission(id, opts = {}) {
   hud.show(true);
   Mission.onEnd = (r) => endMission(r);
   Mission.onFail = (reason) => { net.onMissionFail(reason); /* [net] */ G.state = 'fail'; input.setMode('ui'); audio.music('none'); setTimeout(() => showFail(reason, { checkpoint: Mission.cp > 0, canEase: Mission.retries >= 1 && S.settings.difficulty !== 'story', restart: () => startMission(id, { ...opts, cp: Mission.cp, bank: Mission.bank, retries: Mission.retries + 1 }), abandon: () => (S.stage >= 1 ? toHub() : toTitle()) }), 1600); };
+  for (const l of ['engine', 'tether', 'beam', 'charge', 'alarm']) audio.loop(l, false);
   Mission.start(id, opts);
   gfx.cam.h = 11; gfx.cam.slowT = 2.2; audio.sfx(opts.cp ? 'warp' : 'launch', { vol: 0.7 }); // hero shot: start tight on the ship, ease back to fighting distance
   net.onMissionStart(id, opts); // [net] pull linked guests in
@@ -136,9 +137,10 @@ async function endMission(r) {
   let scrap = r.scrap;
   if (story) {
     title = MISSION_BRIEFS[id].title;
-    if (n > S.stage) { pay = STORY_REWARD[n] || 0; payLabel = 'Crew share'; unlocks = advanceStage(n); }
-    if (n === 5 && S.flags.signed && S.flags.refusal === 'm5_accept') note = 'You reached for the pen. Tam\'s cut-out caught you. The crew will remember — and they kept you anyway.';
+    const first = n > S.stage;
+    if (first) { pay = STORY_REWARD[n] || 0; payLabel = 'Crew share'; unlocks = advanceStage(n); }
     else { scrap = Math.round(scrap * 0.6); note = 'Replay: salvage only.'; }
+    if (n === 5 && S.flags.signed && S.flags.refusal === 'm5_accept') note = 'You reached for the pen. Tam\'s cut-out caught you. The crew will remember — and they kept you anyway.';
   } else if (id === 'contract') {
     kind = 'contract'; const T = G.missionOpts.threat || 1; title = 'Paid in full'; pay = 120 + 90 * T; r.threat = T;
     S.contracts.done++; if (T > S.contracts.bestThreat) { S.contracts.bestThreat = T; note = `New best threat cleared: ${T}. Threat ${T + 1} unlocked.`; }
@@ -174,13 +176,13 @@ async function endMission(r) {
 function pause() {
   if (G.state === 'net') { net.guestMenu(); return; } // [net]
   if (G.state !== 'play' || G.paused) return;
-  G.paused = true; input.setMode('ui'); audio.sfx('ui_back'); for (const l of ['engine', 'tether', 'beam', 'charge']) audio.loop(l, false);
+  G.paused = true; input.setMode('ui'); audio.sfx('ui_back'); for (const l of ['engine', 'tether', 'beam', 'charge']) audio.loop(l, false); for (const q of W.players) if (q) q._beamOn = null;
   showPause({
     canAbandon: S.stage >= 1,
-    resume: () => { G.paused = false; input.setMode('game'); },
+    resume: () => { G.paused = false; input.setMode(hud.choiceOpen ? 'ui' : 'game'); },
     log: hud.log,
     restart: () => { const o = { ...G.missionOpts }; delete o.cp; delete o.bank; startMission(G.missionId, o); },
-    abandon: () => { G.paused = false; document.body.classList.remove('playing'); if (S.stage >= 1) toHub(); else toTitle(); },
+    abandon: () => { G.state = 'leaving'; G.paused = false; document.body.classList.remove('playing'); if (S.stage >= 1) toHub(); else toTitle(); },
   });
 }
 
