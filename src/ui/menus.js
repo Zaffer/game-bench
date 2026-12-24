@@ -32,7 +32,7 @@ export function showTitle(ctx) {
       el('button.btn', { text: 'Install app', id: 'btn-install', onclick: async () => { if (installEvt) { installEvt.prompt(); installEvt = null; } else ui.toast('Use your browser menu → “Install app” / “Add to Home Screen”'); } }),
       el('button.btn.back', { text: 'Exit', onclick: () => { location.href = '/'; } }),
     ),
-    el('div.title-foot', { html: `${gfx.backend} · ${gfx.qName}<br>demo chapter — “A Bad Penny”` }),
+    el('div.title-foot', { html: `couch co-op: a second controller joins in any mission<br>${gfx.backend} · ${gfx.qName} · demo chapter — “A Bad Penny”` }),
   );
   const close = mount(root, {});
   audio.music('title');

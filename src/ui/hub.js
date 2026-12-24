@@ -821,7 +821,7 @@ function bodyMess(body) {
     el('div.sec-h', el('h2', 'Admiral Biscuit'), blessed ? el('span.tag.t1', '♥ ', liveText('span.mono', () => fmtTime((S.buffs.cat - Date.now()) / 1000))) : el('span.tag', 'unblessed')),
     el('div.cat-row', pic('biscuit'),
       el('div.col.grow', whereIs('biscuit') !== 'mess' ? el('p.dim.small.cat-away', { text: `Currently asleep in the ${roomTag(whereIs('biscuit'))}. Tribute may be left here. She will know.` }) : null, el('p.dim', { text: blessed ? 'The Admiral has acknowledged your existence. +10% scrap from everything while it lasts.' : 'Outranks you. Tolerates tribute. A proper petting earns Biscuit’s Blessing: +10% scrap for 20 minutes.' }),
-        el('button.btn', { dataset: { fid: 'pet' }, onclick: petCat }, blessed ? 'Pet the Admiral again' : 'Pet the Admiral'))),
+        el('button.btn', { dataset: { fid: 'pet' }, onclick: petCat }, whereIs('biscuit') !== 'mess' ? (blessed ? 'Leave more tribute' : 'Leave tribute in her bowl') : blessed ? 'Pet the Admiral again' : 'Pet the Admiral'))),
   ));
   const tab = S.flags.drink;
   body.append(sec('Laz’s bar', tab ? `on the tab: ${(DRINKS.find((d) => d.id === tab) || {}).name || tab}` : 'one drink per sortie',

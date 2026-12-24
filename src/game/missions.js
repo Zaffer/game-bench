@@ -94,6 +94,7 @@ export const Mission = {
     const style = st.slingKills >= 2 || st.ventKills >= 5; // A and S are earned with the brain, not just the trigger
     let score = 2; if (clean && style) score++; if (clean && hullF >= 0.6 && st.slingKills >= 3 && st.ventKills >= 3) score++;
     if (st.deaths > 2 || this.retries > 0) score--; if (st.time > par * 1.6) score--;
+    if (this.def.safe) score = Math.min(score, 3); // the tutorial never hands out an S
     const rating = ['D', 'C', 'B', 'A', 'S'][Math.max(0, Math.min(4, score))];
     const bonus = rating === 'S' ? 0.5 : rating === 'A' ? 0.25 : 0;
     let worst = '', wv = 0; for (const k in st.by || {}) if (st.by[k] > wv) { wv = st.by[k]; worst = k; }
@@ -188,10 +189,10 @@ export const MISSIONS = {
       let w1 = wave([['mite', 4]], { x: m.wreck.x, y: m.wreck.y, rmin: 8, rmax: 14 });
       yield allDead(w1);
       // the vent, by doing: a tight pack, and the objective asks for the shockwave
-      let vented = false, vt = 0; W.hooks.vented = (pl, forced, kills) => { if (!forced) { vented = true; hud.dropTut(); } };
+      let vented = false, vt = 0; W.hooks.vented = (pl, forced, kills) => { if (!forced && kills >= 2) { vented = true; hud.dropTut(); } else if (!forced && W.pop) W.pop(pl.x, pl.y + 3, 'TOO FAR — VENT IN THE PACK', 'teal'); };
       W.hooks.heatHigh = null; gh = 0;
       w1 = wave([['mite', 8]], { x: m.wreck.x, y: m.wreck.y, rmin: 14, rmax: 20 });
-      hud.objective('Keep firing until you run hot — then VENT in the middle of them'); tut('m1_heat');
+      hud.objective('Run hot, then VENT in the middle of them — catch two in the blast'); tut('m1_heat');
       hud.hint(G('Hold {fire} to build heat (right arc) · {vent} VENT near enemies: the shockwave is a weapon'));
       yield () => { vt += W.dt; if (w1.every((e) => e.dead) && !vented && vt < 60) w1 = wave([['mite', 5]], { x: P().x, y: P().y, rmin: 16, rmax: 22 }); return vented || vt > 60; };
       hud.hint(''); hud.objective('Clear the Gleaners off the wreck');
@@ -207,8 +208,8 @@ export const MISSIONS = {
       yield () => { mark(); return dist(m.box, penny) < 62 || W.stats.time > 600; };
       hud.dropTut(); hud.hint(''); combat(true); say('m1_ambush');
       const w2 = wave([['mite', 8]], { x: m.box.x, y: m.box.y, rmin: 26, rmax: 34 });
-      let kicked = false; W.hooks.kicked = () => { kicked = true; hud.dropTut(); if (hud.hintHtml.includes('KICK')) hud.hint(''); };
-      yield 1.2; if (!kicked) { tut('m1_kick'); hud.objective('KICK through the ambush'); hud.hint(G('{kick} KICK — a burst of speed; nothing can hit you mid-kick')); }
+      let kicked = false; W.hooks.kicked = () => { kicked = true; hud.dropTut(); if (hud.hintHtml.includes('KICK')) hud.hint(''); }; W.hooks.yanked = W.hooks.kicked; // on the cable the same button yanks: that counts
+      yield 1.2; if (!kicked) { tut('m1_kick'); hud.objective('KICK through the ambush'); hud.hint(G(m.box.tetheredBy ? 'Let go of the cable, then {kick} KICK — a burst of speed; nothing can hit you mid-kick. (On the cable it YANKS instead)' : '{kick} KICK — a burst of speed; nothing can hit you mid-kick')); }
       let kt = 0; yield () => { mark(); kt += W.dt; return kicked || kt > 25 || w2.every((e) => e.dead); };
       hud.hint(''); hud.objective('Fight them off');
       yield () => { mark(); return w2.every((e) => e.dead); };
@@ -395,14 +396,17 @@ export const MISSIONS = {
         { const pl = P(); const hosts = m.wrecks.slice().sort((a, b) => dist(a, pl) - dist(b, pl)).slice(0, 3);
           const pods = hosts.map((wk) => { const a = Math.atan2(pl.y - wk.y, pl.x - wk.x), d = wk.r * 0.82 + 1.4; const pod = W.spawnProp('cell', wk.x + Math.cos(a) * d, wk.y + Math.sin(a) * d, { pod: true }); pod.pin = RAPIER_pin(pod, wk); fx.warpIn(pod.x, pod.y, 2, COL.green); return pod; });
           let torn = 0, hatch = 2.5;
-          hud.say([{ who: 'tam', text: "Brood pods, welded to our hulls. Don't shoot them. TEAR them off — cable and a hard yank." }]);
+          hud.say([{ who: 'tam', text: "Brood pods, welded to our hulls. Bullets barely scratch them. TEAR them off — cable and a hard yank." }]);
           hud.hint(G('{tether} a brood pod, then {kick} to YANK it off the hull. Every pod keeps hatching Mites'));
           const prevY = W.hooks.yanked;
-          W.hooks.yanked = (plr, e) => { if (!e.pod || e.dead) return; torn++; unpin(e.pin); fx.explosion(e.x, e.y, 2, COL.green, { light: 'green' }); W.blast(e.x, e.y, 7, 45, TEAM.PLAYER, { src: plr, sling: true }); if (W.pop) W.pop(e.x, e.y + 2, `TORN OFF ${torn}/3`, 'big'); W._later.push(() => W.remove(e)); hud.hint(G('{tether} the next pod · {kick} to YANK it off')); };
-          yield () => { hatch -= W.dt; const live = pods.filter((q) => !q.dead); if (hatch <= 0) { hatch = 6.5; if (W.enemies.length < 14) for (const q of live) { W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true, hpMul: 1.8 }); W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true, hpMul: 1.8 }); fx.puff(q.x, q.y, 3, [0.2, 0.5, 0.2], 3, 1.6, 0.7, 0.5); } }
+          const tear = (plr, e) => { if (!e.pod || e.dead || e.torn) return; e.torn = true; torn++; unpin(e.pin); fx.explosion(e.x, e.y, 2, COL.green, { light: 'green' }); W.blast(e.x, e.y, 7, 45, TEAM.PLAYER, { src: plr, sling: true }); if (W.pop) W.pop(e.x, e.y + 2, `TORN OFF ${torn}/3`, 'big'); if (plr && plr.tether.target === e) W.tetherRelease(plr, true); W._later.push(() => W.remove(e)); hud.hint(G('{tether} the next pod · {kick} to YANK it off')); };
+          W.hooks.yanked = tear;
+          // gunfire does chew through a pod eventually (slowly, and it keeps hatching): the cable is the answer, not the only one
+          for (const q of pods) { q.hp = q.maxHp = 420; } W.hooks.propDestroyed = (e) => tear(P(), e);
+          yield () => { hatch -= W.dt; const live = pods.filter((q) => !q.dead); if (hatch <= 0) { hatch = 6; for (const q of live) { if (W.enemies.length >= 9) break; W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true }); if (W.enemies.length < 6) W.spawnEnemy('mite', q.x + rnd(-1, 1), q.y + rnd(-1, 1), { quiet: true }); fx.puff(q.x, q.y, 3, [0.2, 0.5, 0.2], 3, 1.6, 0.7, 0.5); } } // hatchlings: pressure, not a wall
             let near = null, nd = 1e9; for (const q of live) { const dd = nearestPlayerDist(q); if (dd < nd) { nd = dd; near = q; } }
             hud.objective(`Rip the brood pods off the hulls (${torn}/3)`, near); return torn >= 3; };
-          W.hooks.yanked = prevY; hud.hint(''); hud.objective('Clear out the hatchlings'); yield fieldClear; }
+          W.hooks.yanked = prevY; W.hooks.propDestroyed = null; hud.hint(''); hud.objective('Clear out the hatchlings'); yield fieldClear; }
         say('m4_welders');
         let lat = 0; W.hooks.latched = () => { if (!lat) { lat = 7; hud.hint(G('A WELDER has latched on — {kick} to shake it off')); } };
         W.hooks.step = (dt) => { if (lat > 0) { lat -= dt; if (lat <= 0) { hud.hint(''); lat = 0.0001; } } };

@@ -383,7 +383,7 @@ export const W = {
       if (d - e.r > range) continue;
       let score;
       if (mouse && Math.hypot(p.aimX - e.x, p.aimY - e.y) < e.r + 1.2) score = -100 + Math.hypot(p.aimX - e.x, p.aimY - e.y);
-      else { const proj = ox * dx + oy * dy; if (proj < 0) continue; const perp = Math.abs(ox * dy - oy * dx); const tol = e.r + (mouse ? 0.9 : 1.6) + proj * (mouse ? 0.02 : 0.07); if (perp > tol) continue; score = proj - e.r + perp * 1.5; }
+      else { const proj = ox * dx + oy * dy; if (proj < 0) continue; const perp = Math.abs(ox * dy - oy * dx); const want = e.type === 'prop' && (e.kind === 'blackbox' || e.kind === 'cell' || e.kind === 'cargo'); const tol = e.r + (mouse ? 0.9 : 1.6) + proj * (mouse ? 0.02 : 0.07) + (want ? 2.6 : 0); if (perp > tol) continue; score = proj - e.r + perp * 1.5; }
       // prefer mission-critical things slightly
       if (e.type === 'prop' && (e.kind === 'blackbox' || e.kind === 'cell' || e.kind === 'cargo')) score -= 14; // the thing the mission wants is the thing you get
       else if (e.fixed) score += 7; // hulls and wrecks are anchors of last resort
@@ -419,7 +419,7 @@ export const W = {
           if (!silent) audio.sfx('tether_release', { vol: 0.8, pitch: clamp(0.8 + sp / 60, 0.8, 1.6) }); } }
       if (this.hooks.released) this.hooks.released(p, e);
     }
-    t.state = 0; t.target = null; t.joint = null; t.cd = 0.12; t.toggled = false;
+    t.state = 0; t.target = null; t.joint = null; t.cd = silent ? 0.75 : 0.12; t.toggled = false;
   },
   /** Hostile nearest the towed object's line of flight (±~20°, 42 m). Used for the release assist and the on-screen cue. */
   slingTarget(e) {
@@ -714,7 +714,7 @@ export const W = {
         const mr = o.fixed ? 3 : v.def.boss ? clamp(o.mass / 2.4, 0.9, 4) : clamp(o.mass / v.mass, 0.4, 4);
         const dmg = base * 2.6 * mr * slam * (thrown ? 1.5 : 0.8);
         if (v.def.onSlam) v.def.onSlam(v, dmg, this);
-        this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: true, ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
+        this.damage(v, dmg, { src: (thrower || v.thrownBy), sling: !(o.type === 'prop' && o.kind !== 'mine'), ang: Math.atan2(o.y - v.y, o.x - v.x), slam: true });
         fx.hitstop = Math.max(fx.hitstop, Math.min(0.07, dmg * 0.001)); gfx.addShake(Math.min(0.5, dmg * 0.006));
       } else if (v.type === 'player') {
         if (o.type === 'rock' && o.hostile > 0) { if (o.hostileDmg > 0) { this.damage(v, o.hostileDmg, { ang: Math.atan2(o.y - v.y, o.x - v.x), what: 'thrown rock' }); o.hostile = 0; } }

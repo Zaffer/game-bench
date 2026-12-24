@@ -45,6 +45,8 @@ await badPenny.wait(ms)     // real-time wait (hub jobs), max 60 s per call
 | `vent: true` | one press of VENT (dump heat as a shockwave; needs ≥ 20 % heat) |
 | `ms` | game time to simulate, 16–2000 (default 250). Use 100–200 in combat |
 
+If one call carries both `move` and `moveTo` (or `aim` and `aimAt`), the tracking form wins. `kick` while a tether is attached is a YANK, not a dash: release the tether first if you want the dash.
+
 ### Observation
 
 World units are metres; +x is right, +y is up; bearings are degrees counter-clockwise from +x.

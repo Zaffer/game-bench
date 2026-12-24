@@ -98,8 +98,8 @@ export function installAgent(G, ctx) {
     act(cmd = {}) {
       return new Promise((res) => {
         const a = input.agent;
-        if (cmd.move) { a.mx = +cmd.move[0] || 0; a.my = +cmd.move[1] || 0; agentCtl.cmd = { ...(agentCtl.cmd || {}), moveTo: null }; }
-        if (cmd.aim) { a.ax = +cmd.aim[0] || 0; a.ay = +cmd.aim[1] || 0; agentCtl.cmd = { ...(agentCtl.cmd || {}), aimAt: null }; }
+        if (cmd.move && cmd.moveTo == null) { a.mx = +cmd.move[0] || 0; a.my = +cmd.move[1] || 0; agentCtl.cmd = { ...(agentCtl.cmd || {}), moveTo: null }; } // a moveTo in the same call wins
+        if (cmd.aim && cmd.aimAt == null) { a.ax = +cmd.aim[0] || 0; a.ay = +cmd.aim[1] || 0; agentCtl.cmd = { ...(agentCtl.cmd || {}), aimAt: null }; }
         const c = (agentCtl.cmd = { ...(agentCtl.cmd || {}) });
         if ('moveTo' in cmd) { c.moveTo = cmd.moveTo; c.stopAt = cmd.stopAt; if (cmd.moveTo == null && !cmd.move) { a.mx = a.my = 0; } }
         if ('aimAt' in cmd) c.aimAt = cmd.aimAt;
