@@ -138,6 +138,9 @@ export const fx = {
     this.ring(x, y, 4.5 * s, col, 0.38 + s * 0.04, 0.1, 0.9);
     this.sparks(x, y, 10 + 9 * s, COL.spark, 16 + 9 * s, null, Math.PI, 0.5 + 0.08 * s, 0.3);
     this.sparks(x, y, 6 + 5 * s, col, 9 + 4 * s, null, Math.PI, 0.9, 0.42);
+    // fireball: a rolling body of colour behind the flash, kept under the bloom threshold so it reads as fire, not white
+    const nf = Math.round((3 + 2 * s) * this.scale);
+    for (let i = 0; i < nf; i++) { const a = Math.random() * 6.283, d = Math.random() * 1.1 * s, sp = 1.5 + Math.random() * 3 * s; this.p(x + Math.cos(a) * d, y + Math.sin(a) * d, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.36 + Math.random() * 0.3 + 0.05 * s, s0: (0.9 + Math.random() * 0.8) * s, s1: (2.1 + Math.random() * 1.2) * s, col: i & 1 ? [col[0] * 0.4, col[1] * 0.3, col[2] * 0.3] : [1.5, 0.42, 0.07], a: 0.3 + 0.4 * fk, drag: 2.5 }); }
     // embers: slow, long-lived — the quiet after the bang
     const ne = Math.round((4 + 4 * s) * this.scale);
     for (let i = 0; i < ne; i++) { const a = Math.random() * 6.283, sp = (2 + Math.random() * 5) * Math.sqrt(s); this.p(x, y, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1 + Math.random() * 1.6, s0: 0.22, s1: 0.04, col: COL.ember, drag: 0.9 }); }
