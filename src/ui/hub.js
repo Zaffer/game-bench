@@ -1,6 +1,6 @@
 // BAD PENNY — the home-ship hub. The menu IS the ship: a cutaway deck plan whose rooms are the screens.
 import { el, ui, key, clear } from './ui.js';
-import { S, save, addScrap, canAfford, startJob, jobDone, jobRemaining, jobProgress, removeJob, jobsOf, fmtTime, buffActive, setBuff } from '../core/save.js';
+import { S, save, addScrap, canAfford, startJob, jobDone, jobRemaining, jobProgress, removeJob, jobsOf, fmtTime, buffActive, setBuff, itemDef } from '../core/save.js';
 import { computeStats, FRAMES } from '../game/data.js';
 import { audio } from '../core/audio.js';
 import { input } from '../core/input.js';
@@ -202,7 +202,7 @@ function buildHead() {
   h.head.append(...[
     h.room
       ? el('button.btn.back.hub-back', { dataset: { fid: 'back' }, onclick: goBack }, el('span.hub-back-a', '◂'), el('span', 'Deck plan'))
-      : el('div.hub-brand', el('b', 'BAD PENNY'), el('span.mono', 'MSV-0419 · DECK PLAN')),
+      : el('div.hub-brand', el('b', 'BAD PENNY'), el('span.mono', 'MCV-0419 · DECK PLAN')),
     el('div.hub-next', el('span.hub-next-k.mono', 'NEXT'), el('span.hub-next-t', { text: n.text })),
     el('div.hub-stats',
       el('div.hub-stat', el('span.k', 'Scrap'), el('span.v.mono', { text: S.scrap.toLocaleString('en-US') })),
@@ -366,12 +366,13 @@ function bodyProbes() {
   return sec('Kettle’s probes', `${jobs.length}/${PROBE_SLOTS} out`,
     el('p.dim', 'Real-time salvage runs. They keep flying while you do — even with the game shut.'),
     el('div.probes', slots),
-    el('div.dests', PROBES.map((d) => el('button.btn.dest', { disabled: free <= 0, dataset: { fid: 'dest-' + d.id }, onclick: () => { startJob('probe', d.id, d.secs, { dest: d.id }); sfx('probe_launch'); ui.toast(`Probe away: <b>${d.name}</b> — back in ${fmtTime(d.secs)}`); render(false); } },
+    el('div.dests', PROBES.map((d) => el('button.btn.dest', { disabled: free <= 0, dataset: { fid: 'dest-' + d.id }, onclick: () => { if (jobsOf('probe').length >= PROBE_SLOTS) return; startJob('probe', d.id, d.secs, { dest: d.id }); sfx('probe_launch'); ui.toast(`Probe away: <b>${d.name}</b> — back in ${fmtTime(d.secs)}`); render(false); } },
       el('span.dest-n', { text: d.name }), el('span.dest-m.mono', { text: `${fmtTime(d.secs)} · ${d.min}–${d.max} scrap${d.bonus ? ' · rare find?' : ''}` }), el('span.dest-d', { text: d.desc })))),
   );
 }
 
 function claimProbe(job) {
+  if (!S.jobs.includes(job) || !jobDone(job)) return; // double-activation: the haul is only unloaded once
   const d = PROBES.find((p) => p.id === job.what) || PROBES[0];
   let scrap = rnd(d.min, d.max); const items = [];
   const blessed = buffActive('cat');
@@ -379,7 +380,7 @@ function claimProbe(job) {
   items.push({ k: `${scrap} scrap`, d: blessed ? 'incl. Biscuit’s Blessing +10%' : 'assorted, mostly not radioactive' });
   if (d.bonus && Math.random() < d.bonus) {
     const pool = BONUS_DICE.filter((x) => !S.dice.owned.includes(x));
-    if (pool.length) { const die = pick(pool); S.dice.owned.push(die); items.push({ k: (dice.DICE_DEFS && dice.DICE_DEFS[die] && dice.DICE_DEFS[die].name) || DIE_NAME[die] || 'Strange die', d: 'a special Scram die — it’s in your dice bag', rare: true }); }
+    if (pool.length) { const die = pick(pool); S.dice.owned.push(die); items.push({ k: (dice.DICE_DEFS && dice.DICE_DEFS[die] && dice.DICE_DEFS[die].name) || DIE_NAME[die] || 'Strange die', d: 'a special Scram rod — it’s in your Rod Locker (Mess → Scram)', rare: true }); }
     else { scrap += 120; items.push({ k: '+120 scrap', d: 'a sealed Combine strongbox. Was sealed.', rare: true }); }
   }
   removeJob(job); addScrap(scrap); save();
@@ -389,7 +390,12 @@ function claimProbe(job) {
     el('div.haul-items', items.map((it, i) => el('div.haul-item' + (it.rare ? '.rare' : ''), { style: { animationDelay: 120 + i * 140 + 'ms' } }, el('b', { text: it.k }), el('span.dim', { text: it.d })))),
     el('div.haul-q', pic('kettle'), el('p', { text: '“' + pick(HAUL_LINES) + '”' })),
     el('button.btn.primary', { onclick: close }, 'Stow it'),
-  ));
+  ), null, () => {
+    // the Unload button is gone: land on the next haul, else a free destination, else the room's main action
+    const h = H; if (!h || ui.scopeDepth !== h.depth) return;
+    const f = h.main.querySelector('[data-fid^="claim-"]') || h.main.querySelector('.dest:not([disabled])') || h.main.querySelector('[data-first]');
+    if (f) requestAnimationFrame(() => { if (H === h && ui.scopeDepth === h.depth && document.contains(f)) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'nearest' }); } });
+  });
   render(false);
 }
 
@@ -434,7 +440,7 @@ function bodyHangar(body) {
       jobDone(j) ? null : liveBar(j))))));
   else body.append(el('div.sec.panel.note', el('p.dim', `Fabricator idle. ${S.blueprints.length} blueprint${S.blueprints.length === 1 ? '' : 's'} on file. Tam is looking at you like that is a personal failing.`)));
 }
-function fabName(what) { const s = String(what || ''); return s.startsWith('frame:') ? (FRAMES[s.slice(6)] || {}).name || s : s.replace(/_/g, ' ').toUpperCase(); }
+function fabName(what) { const s = String(what || ''); if (s.startsWith('frame:')) return (FRAMES[s.slice(6)] || {}).name || s.slice(6); let d = null; try { d = itemDef(s); } catch { /* unknown id */ } return (d && d.name) || s.replace(/_/g, ' ').toUpperCase(); }
 
 // Mess ─────────────────────────────────────────────────────────────────────────
 function bodyMess(body) {
@@ -483,7 +489,7 @@ function petCat() {
   const fresh = talks.filter((t) => !S.talkSeen[t.id]);
   if (talks.length && (S.stats.pets === 1 || Math.random() < 0.3)) {
     const t = pick(fresh.length ? fresh : talks);
-    playDialogue(t.lines || []).then(() => { S.talkSeen[t.id] = true; save(); if (H === h) render(false); });
+    playDialogue(t.lines || []).then(() => { S.talkSeen[t.id] = true; save(); if (H === h) { render(false); setTimeout(() => { if (H === h && ui.scopeDepth === h.depth) ui.refocus('[data-fid="pet"]'); }, 40); } });
   }
   render(false);
 }
@@ -501,7 +507,7 @@ function bodyArchive(body) {
     const mk = (attrs) => { const a = { ...attrs }; if (lg.id === firstId) a.dataset = { ...a.dataset, first: '1' }; return a; };
     if (!st) return el('div.log.none', n, el('div.log-t', el('b.mono', '— no signal —'), el('span', 'fragment not recovered')));
     if (st === 'ready') return el('div.log.ready', n, el('div.log-t', el('b', 'Encrypted fragment'), el('span.mono', { text: `Combine flight-recorder cipher · est. ${fmtTime(DECRYPT_SECS[lg.id] || 60)}` })),
-      el('button.btn.primary', mk({ dataset: { fid: 'dec-' + lg.id }, onclick: () => { startJob('decrypt', lg.id, DECRYPT_SECS[lg.id] || 60); S.logs[lg.id] = 'decrypting'; save(); sfx('decrypt_start'); render(false); } }), 'Begin decryption'));
+      el('button.btn.primary', mk({ dataset: { fid: 'dec-' + lg.id }, onclick: () => { if (S.logs[lg.id] !== 'ready' || S.jobs.some((j) => j.kind === 'decrypt' && j.what === lg.id)) return; startJob('decrypt', lg.id, DECRYPT_SECS[lg.id] || 60); S.logs[lg.id] = 'decrypting'; save(); sfx('decrypt_start'); render(false); } }), 'Begin decryption'));
     if (st === 'decrypting' && job) return el('div.log.busy', n, el('div.log-t', el('b', 'Decrypting…'), liveText('span.mono.cipher', () => cipher(lg.id, jobProgress(job))), liveBar(job)),
       el('span.log-c.mono', '◷ ', liveText('span', () => fmtTime(jobRemaining(job)))));
     const read = st === 'read';
@@ -555,7 +561,11 @@ function codeEntry(title, onCode) {
     const goBtn = el('button.btn.primary.code-go', { disabled: true, onclick: () => { const c = inp.value; if (c.length === 4) { close(); onCode(c); } } }, 'Connect ▸');
     const sync = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); goBtn.disabled = inp.value.length !== 4; };
     inp.addEventListener('input', sync);
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && inp.value.length === 4) { e.preventDefault(); goBtn.click(); } });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && inp.value.length === 4) { e.preventDefault(); goBtn.click(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } // one Esc cancels (not blur-then-Esc)
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); ui.handle(e.key === 'ArrowDown' ? 'down' : 'up', 0); } // reach the letter grid / buttons
+    });
     const add = (ch) => { if (inp.value.length < 4) { inp.value += ch; sync(); if (inp.value.length === 4) goBtn.focus(); } };
     const pad = el('div.code-pad', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => el('button.btn.code-k', { onclick: () => add(ch) }, ch)),
       el('button.btn.code-k.code-del', { 'aria-label': 'Delete', onclick: () => { inp.value = inp.value.slice(0, -1); sync(); } }, '⌫'));
@@ -565,10 +575,10 @@ function codeEntry(title, onCode) {
 }
 
 // ── modals ───────────────────────────────────────────────────────────────────
-function modal(build, initial) {
+function modal(build, initial, onClosed) {
   const h = H; if (!h) return;
   let open = true, pop = null;
-  const close = () => { if (!open) return; open = false; if (pop) pop(); m.remove(); };
+  const close = () => { if (!open) return; open = false; if (pop) pop(); m.remove(); if (onClosed) onClosed(); };
   const m = el('div.modal.hub-modal');
   m.append(build(close));
   m.addEventListener('click', (e) => { if (e.target === m) close(); });

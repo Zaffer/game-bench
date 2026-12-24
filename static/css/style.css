@@ -82,7 +82,7 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .tb{width:4.6rem;height:4.6rem;border-radius:50%;border:2px solid rgba(233,228,216,.4);background:rgba(14,18,26,.45);color:var(--ink);font-size:.72rem;font-weight:700;letter-spacing:.08em;touch-action:none}
 .tb.big{border-color:var(--amber);color:var(--amber)}
 .tb.dn{background:rgba(232,176,74,.55);color:#000}
-.tpause{position:absolute;right:calc(.8rem + var(--sar));top:calc(.8rem + var(--sat));width:3rem;height:3rem}
+.tpause{position:absolute;right:calc(.8rem + var(--sar));top:calc(.8rem + var(--sat));width:3rem;height:3rem;min-width:44px;min-height:44px}
 @media (pointer:fine){ .tbtns,.tpause{display:none} }
 
 /* ── in-mission HUD ───────────────────────────────────────────────────── */
@@ -94,7 +94,7 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .hud-obj-t{font-size:1.05rem;font-weight:600;letter-spacing:.04em;text-shadow:0 1px 3px #000}
 .hud-timer{font-family:var(--mono);color:var(--teal);font-size:.9rem;margin-top:.1rem}
 .hud-scrap{position:absolute;right:calc(1.2rem + var(--sar));top:calc(1rem + var(--sat));font-family:var(--mono);font-size:1.15rem;color:var(--amber);text-shadow:0 1px 3px #000;display:flex;gap:.45rem;align-items:baseline}
-[data-device=touch] .hud-scrap{right:calc(4.6rem + var(--sar))}
+[data-device=touch] .hud-scrap{right:calc(max(3rem,44px) + 1.7rem + var(--sar))}
 .hud-scrap.bump{animation:bump .25s ease}
 @keyframes bump{0%{transform:scale(1.25)}100%{transform:none}}
 .hud-combo{color:var(--ink);font-size:.9rem}
@@ -163,4 +163,47 @@ select:focus{outline:none;border-color:var(--amber);color:var(--amber)}
 .intro p.on{opacity:1}
 .intro small{position:absolute;bottom:2rem;color:var(--mute);letter-spacing:.2em}
 
+/* touch: finger-sized targets whatever the rem scale is (phones in landscape run a small rem) */
+@media (pointer:coarse){
+  .btn{min-height:max(2.4rem,40px)}
+  .btn.small{min-height:max(1.9rem,36px);min-width:44px}
+  .set-row{padding:.25rem 0}
+  input[type=range]{height:.7rem} input[type=range]::-webkit-slider-thumb{width:1.6rem;height:2rem}
+}
+/* phones in landscape: the rem is small there, so lift the in-mission text back to a readable size */
+@media (max-height:520px){
+  .hud-obj-t{font-size:1.18rem} .hud-text{font-size:1.14rem} .hud-name{font-size:.8rem}
+  [data-device=touch] .hud-hint{font-size:1.08rem;max-width:50vw}
+  .hud-scrap{font-size:1.3rem}
+}
+/* short screens: the six title buttons go two-up so the logo is not pushed off the top */
+@media (max-height:520px){
+  .title{padding-top:calc(3vh + var(--sat));padding-bottom:calc(4vh + var(--sab));gap:.7rem}
+  .title-logo{width:min(24rem,46vw)}
+  .title-btns{display:grid;grid-template-columns:1fr 1fr;width:min(36rem,72vw)}
+}
+
 body.aiming,body.aiming #c{cursor:none}
+
+.hud-pop{position:absolute;left:0;top:0;font-weight:800;font-size:1.25rem;letter-spacing:.14em;color:var(--amber);text-shadow:0 0 .6rem rgba(232,176,74,.8),0 2px 2px #000;white-space:nowrap;will-change:transform,opacity;pointer-events:none}
+.hud-pop.big{font-size:1.9rem;color:#fff;text-shadow:0 0 1rem rgba(255,122,69,.9),0 2px 2px #000}
+.hud-pop.teal{color:var(--teal);text-shadow:0 0 .6rem rgba(111,227,214,.8),0 2px 2px #000}
+
+.hud-rescue{position:absolute;right:calc(1.2rem + var(--sar));top:calc(2.7rem + var(--sat));font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;color:var(--green);text-shadow:0 1px 3px #000}
+.hud-rescue.none{color:var(--red)}
+[data-device=touch] .hud-rescue{right:calc(4.6rem + var(--sar))}
+/* cinematic beats */
+#hud::before,#hud::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s cubic-bezier(.3,.7,.2,1);z-index:1}
+#hud::before{top:0} #hud::after{bottom:0}
+#hud.cine::before,#hud.cine::after{height:11vh}
+#hud.cine .hud-obj,#hud.cine .hud-scrap,#hud.cine .hud-hint,#hud.cine .hud-mark,#hud.cine .hud-rescue,#hud.cine .hud-p2,#hud.cine .hud-boss{opacity:0!important}
+#hud.cine .hud-comms{left:50%;bottom:calc(11vh + 1.4rem);top:auto;transform:translate(-50%,.8rem);width:min(46rem,84vw);z-index:2}
+#hud.cine .hud-comms.on{transform:translate(-50%,0)}
+#hud.cine .hud-port{width:6.6rem}
+#hud.cine .hud-text{font-size:1.3rem}
+#hud.cine .hud-banner{z-index:2}
+body.cine #touch{opacity:0}
+
+.radio-log{max-height:60vh;gap:.25rem;padding-right:.5rem}.radio-log p{margin:0;font-size:.95rem;line-height:1.35}.radio-log b{color:var(--amber);letter-spacing:.06em;font-weight:600}
+
+.toast.crew{display:flex;gap:.7rem;align-items:center;max-width:min(34rem,90vw);font-size:.95rem;letter-spacing:.02em;padding:.4rem .9rem .4rem .4rem}.toast.crew b{letter-spacing:.14em;font-size:.72rem;text-transform:uppercase}.crew-p{width:2.9rem;flex:none;display:block;border:1px solid var(--line2)}.crew-p svg{display:block;width:100%;height:auto}

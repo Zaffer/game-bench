@@ -67,3 +67,14 @@ Save: single JSON in `localStorage['bad-penny:save']` (<500 kB).
 ## 5. Process
 Timeline (5 h): 0:00 plan+skeleton → 0:30 parallel agents (story, audio, models, portraits, hub, dice) while core combat is built → 1:45 integrate, all 6 missions playable → 2:30 automated full playthrough + blind judge #1 → fix → 3:15 co-op/online/duel → 3:45 judge #2 → polish/perf/bug sweep of every menu → 4:45 final build, commit, push.
 Commit + push after every milestone. dist/ rebuilt each push.
+
+## 6. Build log (wall clock from 11:22)
+- 0:10 plan, branch claimed, toolchain verified (three r180 WebGPU/WebGL2, Rapier2D, headless Chrome on the 4090).
+- 0:15–0:35 six parallel specialists: story script, procedural audio, procedural ship models, SVG portraits/icons, hub UI, hangar UI, Scram dice. Core engine written in parallel (renderer/post chain, sprite batch, sim, enemies, missions, HUD, agent API).
+- 0:55 first end-to-end run: title → M1 → debrief → hub. Bot (`tools/scn/bot.js`) drives the public agent API.
+- 1:15 full story completed by the bot; fixes from those runs: tether re-cast while held, tow marker follows the box, frigate hit shapes (capsule + parts-first bullets), boss camera, sim-time respawn, heal-on-death decay, heat rebalanced so venting is a rhythm (6–8 s sustained fire), mission toughness tiers.
+- 1:20 online co-op + duels over WebRTC (trystero, nostr + torrent signalling) with BroadcastChannel test transport; verified two-page.
+- 1:30 blind judge #1 + QA sweep of every menu launched; depth layer, off-screen threat chevrons, arcade callouts, engine/tether loops added meanwhile.
+
+## 7. Test tooling
+`bun tools/pt.js tools/scn/<name>.js` — headless playtests (serves a frozen copy of dist/). `full.js` plays the whole story through `window.badPenny`; `mksave.js` makes sealed saves for any stage; `net-test.js` runs host+guest pages.

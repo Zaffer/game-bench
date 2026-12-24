@@ -34,7 +34,7 @@ export const input = {
   init(canvas) {
     const any = () => { if (this.onAnyInput) this.onAnyInput(); };
     addEventListener('keydown', (e) => {
-      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) { if (e.code === 'Escape') e.target.blur(); return; }
+      if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox'))) { if (e.code === 'Escape') e.target.blur(); return; }
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) { const ev = KEY_UI[e.code]; if (ev && this.mode === 'ui' && 'up down left right'.includes(ev)) uiQueue.push([ev, 0]); return; }
       keys.add(e.code); this._dev('kbm'); any();
@@ -64,6 +64,8 @@ export const input = {
     addEventListener('gamepadconnected', () => {});
     addEventListener('gamepaddisconnected', (e) => { padJoined.delete(e.gamepad.index); });
     this._initTouch(any);
+    // phones/tablets: show touch glyphs before the first touch ever lands
+    try { if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) { this.lastDevice = 'touch'; document.documentElement.dataset.device = 'touch'; } } catch {}
   },
 
   _dev(d) { if (this.lastDevice !== d) { this.lastDevice = d; document.documentElement.dataset.device = d; if (this.onDeviceChange) this.onDeviceChange(d); } },
@@ -232,7 +234,7 @@ export const input = {
     const G = {
       kbm: { move: 'WASD', aim: 'MOUSE', fire: 'LMB', tether: 'RMB', kick: 'SPACE', vent: 'F', alt: 'E', zoom: 'WHEEL', pause: 'ESC', ok: 'ENTER', back: 'ESC', tabs: 'Q / E' },
       pad: { move: 'L-STICK', aim: 'R-STICK', fire: 'RT', tether: 'LT', kick: 'LB', vent: 'X', alt: 'RB', zoom: 'D-PAD', pause: 'START', ok: 'A', back: 'B', tabs: 'LB / RB' },
-      touch: { move: 'LEFT THUMB', aim: 'RIGHT THUMB', fire: 'RIGHT THUMB', tether: 'TETHER', kick: 'KICK', vent: 'VENT', alt: 'ALT', zoom: 'PINCH', pause: 'II', ok: 'TAP', back: 'BACK', tabs: 'TAP' },
+      touch: { move: 'LEFT THUMB', aim: 'RIGHT THUMB', fire: 'RIGHT THUMB', tether: 'TETHER', kick: 'KICK', vent: 'VENT', alt: 'ALT', zoom: 'PINCH', pause: 'II', ok: 'TAP', back: '‹ BACK', tabs: 'TAP' },
     };
     return (G[d] || G.kbm)[action] || action;
   },

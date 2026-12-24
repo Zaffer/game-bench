@@ -97,11 +97,12 @@ export function showSettings(onClose) {
 }
 
 export function showPause(ctx) {
-  const root = el('div.menu.scrim', el('div.panel.menu-panel', { style: { width: 'min(24rem,92vw)' } },
+  const root = el('div.menu.scrim', el('div.panel.menu-panel', { style: { width: 'min(30rem,92vw)' } },
     el('h2', { text: 'Paused' }),
     el('p.dim', { text: TIPS[(Math.random() * TIPS.length) | 0] }),
     el('div.menu-list',
       el('button.btn.primary', { text: 'Resume', onclick: () => { close(); ctx.resume(); } }),
+      el('button.btn', { text: 'Radio log', onclick: () => showLog(ctx.log || []) }),
       el('button.btn', { text: 'Settings', onclick: () => showSettings() }),
       el('button.btn', { text: 'Restart mission', onclick: async () => { if (await ui.confirm('Restart this mission from the top?', 'Restart', 'Cancel')) { close(); ctx.restart(); } } }),
       el('button.btn.back', { text: ctx.canAbandon ? 'Abandon — return to the Penny' : 'Quit to title', onclick: async () => { if (await ui.confirm('Leave the mission? Scrap collected this sortie is lost.', 'Leave', 'Stay')) { close(); ctx.abandon(); } } }),
@@ -140,8 +141,20 @@ export function showDebrief(r) {
 }
 
 export function showFail(reason, ctx) {
-  const root = el('div.menu.scrim', el('div.panel.menu-panel', { style: { width: 'min(26rem,92vw)', textAlign: 'center' } },
+  const root = el('div.menu.scrim', el('div.panel.menu-panel', { style: { width: 'min(30rem,92vw)', textAlign: 'center' } },
     el('h2.red', { text: 'Sortie failed' }), el('p', { text: reason }),
-    el('div.menu-list', el('button.btn.primary', { text: 'Try again', onclick: () => { close(); ctx.restart(); } }), el('button.btn.back', { text: 'Return to the Penny', onclick: () => { close(); ctx.abandon(); } }))));
+    el('p.dim', { text: 'Tam: "Better gear is cheaper than a funeral. Hangar. Now." — or change difficulty in Settings.' }),
+    el('div.menu-list',
+      el('button.btn.primary', { text: ctx.checkpoint ? 'Retry from checkpoint' : 'Try again', onclick: () => { close(); ctx.restart(); } }),
+      ctx.canEase ? el('button.btn', { text: 'Switch to Story difficulty & retry', onclick: () => { S.settings.difficulty = 'story'; save(); close(); ctx.restart(); } }) : null,
+      el('button.btn.back', { text: 'Return to the Penny', onclick: () => { close(); ctx.abandon(); } }))));
   const close = mount(root, {});
+}
+
+/** Everything said on the radio this sortie — so a line missed mid-dogfight is never lost. */
+export function showLog(lines) {
+  const body = el('div.scroll.col.radio-log', { tabindex: '0' }, lines.length ? lines.map((t) => { const i = t.indexOf(':'); return el('p', el('b', { text: t.slice(0, i + 1) }), ' ' + t.slice(i + 1).trim()); }) : el('p.dim', { text: 'Nothing on the radio yet.' }));
+  const root = el('div.menu.scrim', el('div.panel.menu-panel', el('h2', { text: 'Radio log' }), body, el('button.btn.back', { text: 'Back', onclick: () => close() })));
+  const close = mount(root, { onBack: () => close(), initial: '.btn.back' });
+  requestAnimationFrame(() => { body.scrollTop = body.scrollHeight; });
 }

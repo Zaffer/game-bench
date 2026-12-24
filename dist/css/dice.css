@@ -215,3 +215,4 @@
   .sc-slots{flex-wrap:wrap;gap:.4rem}.sc-slot{width:4.6rem}.sc-slot small{display:none}
   .sc-big{min-height:5.2rem}
 }
+@media (pointer:coarse){ .sc-ante,.sc-prebtns .btn,.sc-edit,.sc-done,.sc-resbtns .btn{min-height:max(3rem,40px)} }

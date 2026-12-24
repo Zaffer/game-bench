@@ -16,17 +16,17 @@ export const ENEMIES = {
   mite:      { r: 0.55, hp: 15, mass: 0.5, speed: 20, accel: 70, faction: 'gleaner', scrap: 4, ram: 7 },
   welder:    { r: 0.8, hp: 40, mass: 1.1, speed: 16.5, accel: 46, faction: 'gleaner', scrap: 8 },
   hauler:    { r: 1.5, hp: 85, mass: 3, speed: 11, accel: 24, faction: 'gleaner', scrap: 14, heal: 0.25 },
-  matriarch: { r: 5, hp: 1050, mass: 80, speed: 4.6, accel: 8, faction: 'gleaner', scrap: 160, boss: true, boom: 7, ram: 22, damping: 1.2, name: 'THE MATRIARCH' },
+  matriarch: { r: 5, hp: 2500, mass: 80, speed: 4.6, accel: 8, faction: 'gleaner', scrap: 160, boss: true, boom: 7, ram: 22, damping: 1.2, name: 'THE MATRIARCH' },
   // ── Combine ──
   bailiff:   { r: 1.1, hp: 58, mass: 1.6, speed: 15, accel: 38, faction: 'combine', scrap: 10 },
   notary:    { r: 1.0, hp: 46, mass: 1.2, speed: 13.5, accel: 30, faction: 'combine', scrap: 12, heal: 0.2 },
   auditor:   { r: 1.2, hp: 40, mass: 1.4, speed: 13, accel: 30, faction: 'combine', scrap: 12 },
   lien:      { r: 0.6, hp: 13, mass: 0.5, speed: 24, accel: 30, faction: 'combine', scrap: 3, contactBoom: true, boom: 2 },
-  frigate:   { r: 9, capsule: [6.2, 3.0], hp: 2300, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
+  frigate:   { r: 9, capsule: [6.2, 3.0], hp: 2700, mass: 900, speed: 3.2, accel: 3, faction: 'combine', scrap: 300, boss: true, boom: 10, damping: 1.5, name: 'M.C.V. FINE PRINT', tetherable: true },
   turret:    { r: 0.9, hp: 85, mass: 1, speed: 0, faction: 'combine', scrap: 8, sensor: true, tetherable: false, attached: true },
   shieldgen: { r: 1.2, hp: 170, mass: 1, speed: 0, faction: 'combine', scrap: 20, sensor: true, tetherable: false, attached: true, boom: 3 },
   // ── Echo ──
-  echo:      { r: 1.3, hp: 1350, mass: 2.2, speed: 25, accel: 95, faction: 'echo', scrap: 500, boss: true, boom: 8, model: 'echo', name: 'ECHO', tetherable: false },
+  echo:      { r: 1.3, hp: 1750, mass: 2.2, speed: 25, accel: 95, faction: 'echo', scrap: 500, boss: true, boom: 8, model: 'echo', name: 'ECHO', tetherable: false },
   echoling:  { r: 1.0, hp: 80, mass: 1.4, speed: 17, accel: 44, faction: 'echo', scrap: 10, model: 'runt' },
 };
 
@@ -166,12 +166,14 @@ const AI = {
     if (e.stun > 0) { e.body.setLinvel({ x: e.vx * 0.95, y: e.vy * 0.95 }, true); return; }
     if (e.state === 'lungeWind') { face(e, toT, 2.2, dt); e.body.setLinvel({ x: -Math.cos(e.rot) * 3, y: -Math.sin(e.rot) * 3 }, true); if (e.st > 0.9) { e.state = 'lunge'; e.st = 0; e.ramT = 1; audio.sfx('dash', { pitch: 0.5 }); } return; }
     if (e.state === 'lunge') { e.body.setLinvel({ x: Math.cos(e.rot) * 34, y: Math.sin(e.rot) * 34 }, true); if (Math.random() < 0.6) fx.puff(e.x, e.y, 1, [0.2, 0.3, 0.2], 3, 3, 0.6, 0.4); if (e.st > 0.7) { e.state = 'idle'; e.st = 0; e.ramT = 0; e.lungeT = rnd(6, 9); } return; }
-    face(e, toT, enr ? 1.05 : 0.8, dt);
+    face(e, toT, enr ? 1.5 : 1.1, dt);
     steer(e, tg.x, tg.y, d > 12 ? def.speed : 0, dt);
     const front = Math.abs(angDiff(toT, e.rot)) < 0.9;
-    e.spitT -= dt; e.broodT -= dt; e.lungeT -= dt;
+    e.spitT -= dt; e.broodT -= dt; e.lungeT -= dt; e.sporeT = (e.sporeT ?? 5) - dt;
+    // spore ring: punishes camping on her tail — move through the gaps
+    if (e.sporeT <= 0 && d < 34) { e.sporeT = enr ? 4.2 : 6; const n = 18, o = rnd(TAU); for (let i = 0; i < n; i++) { if (i % 6 === 0) continue; eshoot(W, e, o + (i / n) * TAU, 13, 8, { size: 1.2, quiet: true, off: e.r * 0.9, life: 4 }); } fx.ring(e.x, e.y, 12, COL.green, 0.4, 0.06, 0.7); audio.sfx('shoot_scatter', { vol: 0.5, pitch: 0.5 }); }
     if (e.spitT <= 0 && front && d < 46) { e.spitT = enr ? 1.7 : 2.5; const n = enr ? 11 : 8; for (let i = 0; i < n; i++) eshoot(W, e, e.rot + (i - (n - 1) / 2) * 0.16, 19 + (i % 2) * 5, 9, { size: 1.3, quiet: i > 0, off: e.r }); audio.sfx('shoot_scatter', { vol: 0.5, pitch: 0.6 }); }
-    if (e.broodT <= 0) { e.broodT = enr ? 5 : 7.5; let n = 0; for (const o of W.enemies) if (o.kind === 'mite') n++; const make = Math.min(3, (enr ? 7 : 5) - n); for (let i = 0; i < make; i++) W.spawnEnemy('mite', e.x - Math.cos(e.rot) * (e.r + 1) + rnd(-1, 1), e.y - Math.sin(e.rot) * (e.r + 1) + rnd(-1, 1), { quiet: true }); if (make > 0) { fx.puff(e.x - Math.cos(e.rot) * e.r, e.y - Math.sin(e.rot) * e.r, 4, [0.2, 0.5, 0.2], 3, 2, 0.8, 0.5); audio.sfx('warp', { vol: 0.3, pitch: 1.6 }); } }
+    if (e.broodT <= 0) { e.broodT = enr ? 5 : 7.5; let n = 0; for (const o of W.enemies) if (o.kind === 'mite') n++; const make = Math.min(4, (enr ? 11 : 8) - n); for (let i = 0; i < make; i++) W.spawnEnemy('mite', e.x - Math.cos(e.rot) * (e.r + 1) + rnd(-1, 1), e.y - Math.sin(e.rot) * (e.r + 1) + rnd(-1, 1), { quiet: true }); if (make > 0) { fx.puff(e.x - Math.cos(e.rot) * e.r, e.y - Math.sin(e.rot) * e.r, 4, [0.2, 0.5, 0.2], 3, 2, 0.8, 0.5); audio.sfx('warp', { vol: 0.3, pitch: 1.6 }); } }
     if (enr && e.lungeT <= 0 && front && d < 40 && d > 10) { e.state = 'lungeWind'; e.st = 0; audio.sfx('sniper_charge', { vol: 0.6, pitch: 0.6 }); }
   },
   bailiff(e, dt, W, tg, d, toT) {
@@ -187,7 +189,7 @@ const AI = {
     const a = Math.atan2(e.y - tg.y, e.x - tg.x) + e.dir * 0.55;
     steer(e, tg.x + Math.cos(a) * R, tg.y + Math.sin(a) * R, def.speed * (push ? 1.25 : 1), dt);
     face(e, toT, 7, dt); e.roll += (-e.dir * 0.35 - e.roll) * dt * 3;
-    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; eshoot(W, e, e.rot + rnd(-0.05, 0.05), 33, 7); } }
+    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; eshoot(W, e, lead(e, tg, 34, 0.75) + rnd(-0.06, 0.06), 34, 6); } }
     else if (e.fireT <= 0 && d < 30 && Math.abs(angDiff(toT, e.rot)) < 0.4) { if (W.los(e.x, e.y, tg.x, tg.y)) { e.burst = 3; e.burstT = 0; e.fireT = push ? 1.2 : rnd(1.9, 2.6); e.rot = lead(e, tg, 33, 0.7); } else { e.fireT = 0.4; e.dir *= -1; } }
   },
   echoling(e, dt, W, tg, d, toT) { AI.bailiff(e, dt, W, tg, d, toT); },
@@ -239,6 +241,8 @@ const AI = {
     const gens = e.parts.filter((p) => !p.dead && p.kind === 'shieldgen').length;
     if (e.phase === 1 && gens === 0) { e.phase = 2; e.immune = false; fx.ring(e.x, e.y, 26, COL.magenta, 0.8, 0.1); gfx.addShake(0.8); audio.sfx('boss_phase'); if (W.hooks.bossPhase) W.hooks.bossPhase(e, 2); }
     if (e.phase === 2 && e.hp < e.maxHp * 0.42) { e.phase = 3; audio.sfx('boss_phase'); gfx.addShake(0.8); if (W.hooks.bossPhase) W.hooks.bossPhase(e, 3); }
+    // backup generators: once, when the hull is properly hurt
+    if (e.phase === 2 && !e.rearmed && e.hp < e.maxHp * 0.62) { e.rearmed = true; e.phase = 1; for (const sg of e.mesh.userData.shieldgens || []) { const t = W.spawnEnemy('shieldgen', e.x, e.y, { parent: e, off: sg, quiet: true, hpMul: 0.75 }); if (t) e.parts.push(t); } fx.ring(e.x, e.y, 26, COL.magenta, 0.8, 0.1); audio.sfx('shield_up'); audio.sfx('boss_phase', { vol: 0.6, pitch: 1.3 }); if (W.hooks.bossPhase) W.hooks.bossPhase(e, 1); }
     e.immune = e.phase === 1;
     // lumber broadside to the player, orbiting the arena centre
     const oa = Math.atan2(e.y, e.x) + 0.35, R = 26;
@@ -319,7 +323,7 @@ export function enemyDamageFilter(e, amount, info, W) {
   if (k === 'echo') { if (e.dashT > 0) return 0; e.sT = 4; }
   if (k === 'matriarch' && !info.slam && e.stun <= 0 && info.ang !== undefined) {
     const front = Math.abs(angDiff(info.ang, e.rot)) < 1.75;
-    if (front && !info.vent) { if (Math.random() < 0.4) fx.sparks(e.x + Math.cos(info.ang) * e.r, e.y + Math.sin(info.ang) * e.r, 2, COL.white, 14, info.ang, 0.5); if (W.hooks.armorHit) W.hooks.armorHit(e); return amount * 0.1; }
+    if (front && !info.vent) { if (Math.random() < 0.4) fx.sparks(e.x + Math.cos(info.ang) * e.r, e.y + Math.sin(info.ang) * e.r, 2, COL.white, 14, info.ang, 0.5); if (W.hooks.armorHit) W.hooks.armorHit(e); return amount * 0.06; }
     return amount * 1.5;
   }
   if (e.def.attached && e.parent && e.kind === 'turret' && e.parent.immune) return amount * 0.6;

@@ -94,7 +94,7 @@ export const gfx = {
     const vd = length(screenUV.sub(0.5).mul(vec2(1.15, 1.35)));
     const vig = smoothstep(0.35, 1.05, vd);
     col = col.mul(float(1).sub(vig.mul(u.vignette)));
-    col = col.add(u.flash.mul(u.flashAmt).mul(vig.mul(1.6).add(0.12)));
+    col = col.add(u.flash.mul(u.flashAmt).mul(vig.mul(1.5).add(0.025)));
     // film grain
     const n = fract(sin(dot(screenUV.add(fract(time)), vec2(12.9898, 78.233))).mul(43758.5453));
     col = col.add(n.sub(0.5).mul(u.grain).mul(max(float(0.25), float(1).sub(lum))));

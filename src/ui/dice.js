@@ -3,6 +3,7 @@
 import { el, ui } from './ui.js';
 import { S, save, addScrap } from '../core/save.js';
 import { audio } from '../core/audio.js';
+import { input } from '../core/input.js';
 import * as PORT from './portraits.js';
 import * as SCRIPT from '../story/script.js';
 
@@ -215,6 +216,25 @@ function dieEl(id, f, cls = '') {
 const RARITY_TAG = { common: 't0', uncommon: 't1', rare: 't2', legendary: 't3' };
 const FACE_NOTE = { S: 'spike: +1 heat, rod locks', SS: 'double spike: +2 heat', K: 'spent: locks, no heat', C: 'coolant: −1 heat', X: 'doubles the roll', E: 'copies best other rod', B: `+${BOX_VALUE} safe to score`, L: 'foe starts at 1 heat' };
 
+// In-match rod labels. NOTE: the agent API matches buttons by words, so these avoid "roll", "push", "bank", "table".
+const ROD_TAG = { d_heavy: 'LEAD', d_cool: 'COOLANT', d_bank: 'STRONGBOX', d_twin: 'TWIN ×2', d_hot: 'HOT', d_lucky: 'BISCUIT’S', d_echo: 'ECHO', d_kettle: 'KETTLE’S', d_ace: 'NAVY', d_fuse: 'SHORT FUSE', d_lien: 'LIEN' };
+const ROD_NOTE = {
+  d_std: 'Faces 1–5 and one ⚡ spike.',
+  d_heavy: 'Never spikes. Low pips; two faces just go inert and lock.',
+  d_cool: 'The ❄ face takes 1 heat off the core.',
+  d_bank: `The lock face pays +${BOX_VALUE} straight to your score, safe even if the reactor trips.`,
+  d_twin: 'Its pips count double. Two ⚡ faces.',
+  d_hot: 'Four faces of 8s and 9s. ⚡ on the other two.',
+  d_lucky: 'The paw face doubles every pip of this throw.',
+  d_echo: 'Copies the best other rod. With nothing to copy, it spikes.',
+  d_kettle: 'While it is in your bag, Kettle shows the bust odds.',
+  d_ace: 'No low faces: 3–5 and one ⚡.',
+  d_fuse: 'Five faces of 5–9. The sixth is a double ⚡⚡.',
+  d_lien: 'The § face starts your opponent’s next turn at 1 heat.',
+};
+const FACE_SAY = { S: '⚡ spike, locked', SS: '⚡⚡ double spike, locked', K: 'spent, locked', C: '❄ coolant', X: 'paw ×2', E: 'echo', B: `strongbox +${BOX_VALUE}`, L: '§ lien' };
+const RULES_LINE = `Pips go in the pot · <b class="sc-or">⚡</b> = +1 heat and locks that rod · <b class="sc-or">3 heat = SCRAM</b>, pot lost · all five clean = <b>+${CLEAN_BONUS}</b> bonus (+${CLEAN_BONUS * 2}, +${CLEAN_BONUS * 3}… while it stays clean)`;
+
 // ══ UI ══════════════════════════════════════════════════════════════════════
 const ANTES = [0, 20, 60, 150];
 
@@ -224,7 +244,7 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
   const d = D();
   const root = el('div.scram', { dataset: { opp: oid } });
   container.append(root);
-  let closed = false, gen = 0, screen = 'pre', m = null, pending = null, lastAnte = -1, confirming = false;
+  let closed = false, gen = 0, screen = 'pre', m = null, pending = null, lastAnte = -1, confirming = false, skipRoll = false;
   const waits = new Set();
 
   // waits that OK / tap can hurry along, and that die with the screen
@@ -232,12 +252,18 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
     const w = { res, hurry, t: setTimeout(() => { waits.delete(w); res(); }, ms) };
     waits.add(w);
   });
-  const hurryUp = () => { for (const w of [...waits]) if (w.hurry) { clearTimeout(w.t); waits.delete(w); w.res(); } };
+  const hurryUp = () => { skipRoll = true; for (const w of [...waits]) if (w.hurry) { clearTimeout(w.t); waits.delete(w); w.res(); } };
   const flush = () => { for (const w of [...waits]) { clearTimeout(w.t); w.res(); } waits.clear(); if (pending) { const p = pending; pending = null; p(null); } };
 
   const pop = ui.pushScope(root, {
     onBack: () => back(),
-    onEvent: (ev) => { if (ev === 'ok' && screen === 'match' && m && m.phase !== 'you' && m.phase !== 'over') { hurryUp(); return true; } return false; },
+    onEvent: (ev) => {
+      if (ev !== 'ok' || screen !== 'match' || !m || m.phase === 'over') return false;
+      if (m.phase !== 'you') { hurryUp(); return true; } // OK skips the tumble / hurries the other reactor along
+      const a = document.activeElement; // OK on an inspected rod hands focus back to the big buttons
+      if (a && a.classList && a.classList.contains('sc-rod')) { ui.refocus('.sc-push'); return true; }
+      return false;
+    },
   });
   function close() {
     if (closed) return; closed = true; gen++; flush(); pop(); root.remove();
@@ -368,10 +394,12 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
         $.table = el('div.sc-table.panel',
           $.turnlbl = el('div.sc-turnlbl', { text: '' }),
           $.tray = el('div.sc-tray'),
+          $.rodinfo = el('div.sc-rodinfo', { text: '' }),
           el('div.sc-status',
             el('div.sc-heat', el('small', { text: 'HEAT' }), $.lamps = el('div.sc-lamps', el('i'), el('i'), el('i'))),
             el('div.sc-pot', el('small', { text: 'POT' }), $.pot = el('b.mono', { text: '0' })),
-            $.call = el('div.sc-call', { text: '' })),
+            el('div.sc-tally', $.call = el('div.sc-call', { text: '' }), $.math = el('div.sc-math.mono', { text: '' }))),
+          el('div.sc-rules', { html: RULES_LINE }),
           $.stamp = el('div.sc-stamp', { text: 'SCRAM' })),
         el('div.sc-actions',
           $.push = el('button.btn.sc-big.sc-push', { dataset: { silent: 1 }, onclick: () => act('push') }, el('b', { text: 'ROLL' }), el('small', { text: '' })),
@@ -379,17 +407,18 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
           $.odds = el('div.sc-odds.mono', { text: '' }))));
     swap(node, '.sc-push');
     const g = gen, alive = () => g === gen && !closed;
-    const act = (a) => { if (pending && m.phase === 'you') { const p = pending; pending = null; p(a); } };
+    const act = (a) => { if (pending && m.phase === 'you') { const p = pending; pending = null; p(a); } else if (m.phase === 'busy' || m.phase === 'opp') hurryUp(); };
     const nextAction = () => new Promise((res) => { pending = res; });
 
     let moodT = 0;
     const mood = (mo, hold = 2600) => { $.port.innerHTML = portraitSVG(oid, mo); clearTimeout(moodT); if (mo !== 'neutral' && hold) moodT = setTimeout(() => { if (alive()) $.port.innerHTML = portraitSVG(oid, 'neutral'); }, hold); };
     const say = (text, mo) => { if (!text) return; $.bubble.textContent = text; $.bubble.classList.remove('pop'); void $.bubble.offsetWidth; $.bubble.classList.add('pop'); if (mo) mood(mo); };
     const callout = (text, kind = '') => { $.call.textContent = text; $.call.className = 'sc-call ' + kind; void $.call.offsetWidth; $.call.classList.add('show'); };
-    const countTo = (e, from, to, ms = 450) => {
-      const t0 = performance.now();
-      const step = (now) => { if (!alive()) return; const k = Math.min(1, (now - t0) / ms); e.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    const countTo = (e, from, to, ms = 260) => {
+      const t0 = performance.now(), tok = (e._ct = (e._ct | 0) + 1);
+      const step = (now) => { if (!alive() || e._ct !== tok) return; const k = Math.min(1, (now - t0) / ms); e.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
+      setTimeout(() => { if (alive() && e._ct === tok) { e._ct++; e.textContent = to; } }, ms + 60); // never leave a readout mid-count (throttled frames)
     };
     const pct = (v) => Math.min(100, (v / m.target) * 100) + '%';
     const paintGauges = () => {
@@ -414,7 +443,9 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       $.bank.disabled = !mine || first;
       $.push.firstChild.textContent = first || !mine ? 'ROLL' : 'PUSH';
       $.push.lastChild.textContent = !mine ? `${O.name} is at the rods…` : first ? `${live.length} rods${t.heat ? ' · you start HOT' : ''}` : live.length ? `re-roll ${live.length} live rod${live.length > 1 ? 's' : ''}` : 'no live rods';
-      $.bank.lastChild.textContent = mine && !first ? (m.final && m.you + t.pot <= m.opp ? `need ${m.opp - m.you - t.pot + 1} more to win` : `+${t.pot} to score`) : mine ? 'nothing in the pot' : 'tap / OK to hurry';
+      const canBank = mine && !first;
+      $.bank.firstChild.textContent = canBank ? `BANK +${t.pot}` : 'BANK';
+      $.bank.lastChild.textContent = canBank ? (m.final && m.you + t.pot <= m.opp ? `score ${m.you} + ${t.pot} = ${m.you + t.pot} · need ${m.opp - m.you - t.pot + 1} more to win` : `score ${m.you} + ${t.pot} = ${m.you + t.pot}`) : mine ? 'nothing in the pot' : `${input.glyph('ok')} to hurry`;
       node.classList.toggle('waiting', !mine);
       let o = '';
       if (mine && !first && live.length) {
@@ -426,10 +457,32 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
     const buildTray = (who) => {
       m.turn = who; node.dataset.turn = who;
       $.turnlbl.textContent = who === 'you' ? 'YOUR REACTOR' : `${O.name.toUpperCase()}'S REACTOR`;
-      $.tray.replaceChildren(...m.t.dice.map((x) => dieEl(x.id, null, '.big.idle')));
-      $.pot.textContent = '0'; $.pot.parentNode.classList.remove('lost', 'banked', 'bump'); $.call.className = 'sc-call'; $.stamp.classList.remove('show');
+      $.dice = m.t.dice.map((x) => dieEl(x.id, null, '.big.idle'));
+      $.rods = m.t.dice.map((x, i) => el('div.sc-rod', { tabindex: '0', role: 'img', dataset: { tag: ROD_TAG[x.id] || '', silent: 1 },
+        onmouseenter: () => rodInfo(i), onfocus: () => rodInfo(i), onclick: () => rodInfo(i), onmouseleave: () => rodInfo(-1), onblur: () => rodInfo(-1) }, $.dice[i]));
+      $.tray.replaceChildren(...$.rods);
+      m.t.dice.forEach((x, i) => rodLabel(i));
+      rodInfo(-1);
+      $.pot._ct = ($.pot._ct | 0) + 1; $.pot.textContent = '0'; $.pot.parentNode.classList.remove('lost', 'banked', 'bump'); $.call.className = 'sc-call'; $.stamp.classList.remove('show');
+      $.math.innerHTML = who === 'you' ? '<span class="mute">roll to light the rods</span>' : '';
       paintHeat(); paintGauges();
     };
+    // what each rod is and does: shown on hover / focus / tap, and read out to assistive tech + the agent API
+    const rodLabel = (i) => {
+      const x = m.t.dice[i], def = DICE_DEFS[x.id], f = x.face;
+      const shows = f == null ? 'not thrown yet' : typeof f === 'number' ? `shows ${f}${(def.mult || 1) > 1 ? ` ×${def.mult} = ${x.val}` : ''}` : f === 'E' && x.val ? `echo copies ${x.val}` : FACE_SAY[f] || '';
+      $.rods[i].setAttribute('aria-label', `${def.name} (${shows}) — ${ROD_NOTE[x.id] || ''}`);
+    };
+    const rodInfo = (i) => {
+      if (!m.t || !$.rods) return;
+      $.rods.forEach((r, k) => r.classList.toggle('sel', k === i));
+      const x = i >= 0 ? m.t.dice[i] : null;
+      if (x) { $.rodinfo.innerHTML = `<b>${DICE_DEFS[x.id].name}</b> ${ROD_NOTE[x.id] || ''}`; $.rodinfo.classList.add('on'); return; }
+      const sp = [...new Set(m.t.dice.map((y) => y.id).filter((id) => id !== 'd_std'))];
+      $.rodinfo.classList.remove('on');
+      $.rodinfo.innerHTML = sp.length ? `${m.turn === 'you' ? 'Your' : 'Their'} specials: ${sp.map((id) => `<b>${DICE_DEFS[id].name}</b>`).join(' · ')} <span class="mute">— point at a rod to see what it does</span>` : `<span class="mute">Five standard Fuel Rods${m.turn === 'you' ? ' · win special rods off the crew' : ''}</span>`;
+    };
+    const rodPop = (i, text, kind) => { const r = $.rods[i]; if (!text) { delete r.dataset.pop; r.classList.remove('pop', 'good', 'bad'); return; } r.dataset.pop = text; r.classList.remove('pop', 'good', 'bad'); void r.offsetWidth; r.classList.add('pop', kind || 'good'); };
     const steam = () => {
       for (let i = 0; i < 16; i++) {
         const p = el('i.sc-steam', { style: { left: 8 + Math.random() * 84 + '%', '--dx': (Math.random() * 6 - 3).toFixed(2) + 'rem', '--s': (0.8 + Math.random() * 1.6).toFixed(2), animationDelay: (Math.random() * 0.18).toFixed(2) + 's' } });
@@ -438,44 +491,73 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       }
     };
 
-    /** Tumble the rolled rods, settle them one by one, then apply heat/pot. */
+    /** Tumble the rolled rods, settle them one by one, then apply heat/pot. OK / tap skips the tumble. */
     async function showRoll(ev, who) {
-      const t = m.t, els = ev.idx.map((i) => $.tray.children[i]);
+      const t = m.t, els = ev.idx.map((i) => $.dice[i]);
+      const opp = who === 'opp', tense = ev.heatBefore >= MAX_HEAT - 1 && els.length > 1; // one spike from a SCRAM: the last rod hangs
+      skipRoll = false;
       sfx('dice_roll');
       const potBefore = t.bust ? ev.lost : t.pot - ev.pips - ev.bonus;
+      ev.idx.forEach((i) => rodPop(i, ''));
       const timers = els.map((e, k) => {
         const id = t.dice[ev.idx[k]].id, faces = DICE_DEFS[id].faces;
         e.classList.remove('idle', 'land', 'scored'); e.classList.add('rolling'); e.style.setProperty('--r', (ri(2) ? 1 : -1) * (160 + ri(140)) + 'deg');
-        return setInterval(() => setFace(e, id, faces[ri(6)]), 70);
+        return setInterval(() => setFace(e, id, faces[ri(6)]), 60);
       });
+      const coolWorks = ev.heatBefore + ev.spikes > 0;
       for (let k = 0; k < els.length; k++) {
-        await wait(k === 0 ? 430 : 95, false); if (!alive()) { timers.forEach(clearInterval); return; }
+        if (!skipRoll) await wait((k === 0 ? (opp ? 200 : 250) : (opp ? 45 : 60)) + (tense && k === els.length - 1 ? 100 : 0));
+        if (!alive()) { timers.forEach(clearInterval); return; }
         clearInterval(timers[k]);
-        const x = t.dice[ev.idx[k]], e = els[k];
-        setFace(e, x.id, x.face, x.val);
+        const di = ev.idx[k], x = t.dice[di], e = els[k], f = x.face;
+        setFace(e, x.id, f, x.val);
         e.classList.remove('rolling'); e.classList.add('land');
-        if (x.locked) { e.classList.add('locked'); if (x.face !== 'K') { e.classList.add('spiked'); sfx('ui_deny', { vol: 0.5 }); } }
-        else if (x.face === 'C') e.classList.add('cooled');
+        if (x.locked) { e.classList.add('locked'); if (f !== 'K') { e.classList.add('spiked'); sfx('ui_deny', { vol: 0.5 }); } }
+        else if (f === 'C') e.classList.add('cooled');
+        // name the special doing its thing, right on the rod
+        if (typeof f === 'number') { if ((DICE_DEFS[x.id].mult || 1) > 1) rodPop(di, `TWIN ×2 = ${x.val}`); }
+        else if (f === 'C') rodPop(di, coolWorks ? 'COOLANT −1 HEAT' : 'COOLANT · CORE COLD');
+        else if (f === 'X') rodPop(di, 'PAW ×2 ALL PIPS');
+        else if (f === 'B') rodPop(di, `STRONGBOX +${BOX_VALUE} SAFE`);
+        else if (f === 'L') rodPop(di, who === 'you' ? 'LIEN SERVED' : 'LIEN ON YOU', who === 'you' ? 'good' : 'bad');
+        else if (f === 'E') rodPop(di, x.val ? `ECHO COPIES ${x.val}` : 'ECHO · ALARM', x.val ? 'good' : 'bad');
+        else if (f === 'SS') rodPop(di, 'DOUBLE SPIKE +2 HEAT', 'bad');
+        else if (f === 'K') rodPop(di, 'SPENT', 'bad');
+        rodLabel(di);
       }
-      await wait(160, false); if (!alive()) return;
+      if (!skipRoll) await wait(60);
+      if (!alive()) return;
       paintHeat();
       if (ev.safe) { m[who] += ev.safe; }
       if (ev.lien) m.startHeat[who === 'you' ? 'opp' : 'you'] = 1;
+      // the sum, spelled out: rod values, bonus, and what the pot is now
+      const terms = [];
+      ev.idx.forEach((di, k) => { const x = t.dice[di], mult = DICE_DEFS[x.id].mult || 1; if (ev.vals[k]) terms.push(typeof x.face === 'number' && mult > 1 ? `${x.face}×${mult}` : String(ev.vals[k])); });
+      let sum = terms.length ? terms.join(' + ') : '0';
+      if (ev.dbl && terms.length) sum = `(${sum}) ×2`;
+      sum = terms.length > 1 || ev.dbl || /×/.test(sum) ? `${sum} = <b>${ev.pips}</b> pips` : `<b>${ev.pips}</b> pips`;
+      $.pot._ct = ($.pot._ct | 0) + 1; // cancel any running count: the pot readout is always the real pot
       if (t.bust) {
         sfx('dice_bust'); node.classList.remove('shake'); void node.offsetWidth; node.classList.add('shake');
-        $.stamp.classList.add('show'); steam(); countTo($.pot, potBefore, 0, 500); $.pot.parentNode.classList.add('lost');
-        callout(ev.lost ? `−${ev.lost} lost` : 'reactor tripped', 'bad');
+        $.stamp.classList.add('show'); steam(); $.pot.textContent = '0'; $.pot.parentNode.classList.add('lost');
+        callout(ev.lost ? `SCRAM · −${ev.lost} lost` : 'SCRAM · reactor tripped', 'bad');
+        $.math.innerHTML = `<span class="sc-or">${MAX_HEAT} heat</span> · pot ${ev.lost} <span class="arr">→</span> <b>0</b>${ev.safe ? ` · strongbox +${ev.safe} kept` : ''}`;
       } else {
         els.forEach((e, k) => { if (!t.dice[ev.idx[k]].locked) e.classList.add('scored'); });
-        countTo($.pot, potBefore, t.pot, 420); $.pot.parentNode.classList.remove('lost'); $.pot.parentNode.classList.remove('bump'); void $.pot.offsetWidth; $.pot.parentNode.classList.add('bump');
+        $.pot.textContent = String(t.pot); $.pot.parentNode.classList.remove('lost'); $.pot.parentNode.classList.remove('bump'); void $.pot.offsetWidth; $.pot.parentNode.classList.add('bump');
+        const gain = ev.pips + ev.bonus;
+        $.math.innerHTML = `${sum}${ev.bonus ? ` <span class="green">+ ${ev.bonus} clean burn</span>` : ''} <span class="arr">→</span> pot ${potBefore} + ${gain} = <b class="amber">${t.pot}</b>${ev.safe ? ` <span class="green">· +${ev.safe} safe, straight to score</span>` : ''}`;
         const bits = [];
         if (ev.clean) bits.push(`CLEAN BURN${t.chain > 1 ? ' ×' + t.chain : ''} +${ev.bonus}`);
         if (ev.dbl) bits.push('PAW ×2');
-        if (ev.cool && ev.heatBefore + ev.spikes > 0) bits.push('COOLANT −' + Math.min(ev.cool, ev.heatBefore + ev.spikes) + ' HEAT');
+        if (ev.idx.some((di) => typeof t.dice[di].face === 'number' && (DICE_DEFS[t.dice[di].id].mult || 1) > 1)) bits.push('TWIN ×2');
+        if (ev.idx.some((di) => t.dice[di].face === 'E' && t.dice[di].val)) bits.push('ECHO');
+        if (ev.cool && coolWorks) bits.push('COOLANT −' + Math.min(ev.cool, ev.heatBefore + ev.spikes) + ' HEAT');
         if (ev.safe) bits.push(`STRONGBOX +${ev.safe} SAFE`);
         if (ev.lien) bits.push(who === 'you' ? `LIEN · ${O.name} starts hot` : 'LIEN · you start next turn at 1 heat');
+        const heatUp = t.heat - ev.heatBefore;
         if (bits.length) { callout(bits.join(' · '), ev.lien && who === 'opp' ? 'bad' : 'good'); if (ev.clean || ev.dbl) sfx('pickup_rare', { vol: 0.5 }); }
-        else callout(`+${ev.pips}`, '');
+        else callout(`+${ev.pips} pips${heatUp > 0 ? ` · ⚡ +${heatUp} heat` : ''}`, heatUp > 0 ? 'bad' : '');
       }
       paintGauges();
     }
@@ -485,8 +567,9 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       sfx('dice_bank');
       $.pot.parentNode.classList.add('banked'); callout(forced ? `RODS SPENT · banked +${pot}` : `BANKED +${pot}`, 'good');
       $[who + 'Gauge'].classList.remove('chunk'); void $[who + 'Gauge'].offsetWidth; $[who + 'Gauge'].classList.add('chunk');
-      countTo($.pot, pot, 0, 350); paintGauges();
-      await wait(750); $.pot.parentNode.classList.remove('banked');
+      $.math.innerHTML = `score ${m[who] - pot} + ${pot} = <b class="amber">${m[who]}</b>`;
+      countTo($.pot, pot, 0, 240); paintGauges();
+      await wait(450); $.pot.parentNode.classList.remove('banked');
     }
 
     async function playerTurn() {
@@ -503,10 +586,10 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
         m.phase = 'busy'; node.classList.add('rollingnow');
         const ev = rollTurn(t); await showRoll(ev, 'you'); if (!alive()) return;
         node.classList.remove('rollingnow');
-        if (t.bust) { say(line(oid, 'playerBust'), 'happy'); paintButtons(); await wait(1500); return; }
+        if (t.bust) { say(line(oid, 'playerBust'), 'happy'); paintButtons(); await wait(1250); return; }
         if (ev.pips >= 20) say(line(oid, 'bigRoll'), 'worried');
         else if (t.heat === 2 && Math.random() < 0.4) say(line(oid, 'taunt'), 'neutral');
-        if (!liveIds(t).length) { paintButtons(); await wait(500); await doBank('you', true); return; }
+        if (!liveIds(t).length) { paintButtons(); await wait(380); await doBank('you', true); return; }
         m.phase = 'you'; paintButtons();
         if (document.activeElement === document.body || !root.contains(document.activeElement)) ui.refocus('.sc-push');
       }
@@ -516,19 +599,21 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
       m.phase = 'opp'; buildTray('opp'); paintButtons();
       if (m.final && m.you >= m.target) callout(`${O.name} gets one turn to beat ${m.you}`, '');
       const t = m.t;
-      await wait(550); if (!alive()) return;
+      const lbl = `${O.name.toUpperCase()}'S REACTOR`;
+      await wait(260); if (!alive()) return;
       for (;;) {
+        $.turnlbl.textContent = lbl;
         const ev = rollTurn(t); await showRoll(ev, 'opp'); if (!alive()) return;
-        if (t.bust) { say(line(oid, 'selfBust'), 'angry'); await wait(1500); return; }
+        if (t.bust) { say(line(oid, 'selfBust'), 'angry'); await wait(1100); return; } // banter never holds the game up, the SCRAM stamp does
         if (ev.pips >= 20 && Math.random() < 0.7) say(line(oid, 'bigRoll'), 'happy');
-        if (!liveIds(t).length) { await wait(500); await doBank('opp', true); return; }
+        if (!liveIds(t).length) { await wait(350); await doBank('opp', true); return; }
         const dec = aiDecide(oid, t, { my: m.opp, opp: m.you, target: m.target, final: m.final });
         const p = Math.round(dec.pBust * 100);
         if (oid === 'kettle' && Math.random() < 0.75) say(dec.act === 'push' ? [`Bust probability ${p}%. Acceptable. Pushing.`, `${p}% chance of failure. I like those odds. I computed them.`, `Pushing at ${p}%. You would have guessed. I did not.`][ri(3)] : [`Bust probability ${p}%. Banking. Obviously.`, `${p}%. No. Banking, like an adult appliance.`, `At ${p}% I bank. Some of us read the manual.`][ri(3)], p >= 35 && dec.act === 'push' ? 'worried' : 'neutral');
         else if (dec.why === 'must' && Math.random() < 0.5) mood('worried');
         else if (dec.why === 'greed' && p >= 35 && Math.random() < 0.6) say(line(oid, 'taunt'), 'happy');
-        callout(dec.act === 'push' ? `${O.name} pushes…` : `${O.name} banks`, '');
-        await wait(dec.act === 'push' ? 700 : 500); if (!alive()) return;
+        $.turnlbl.textContent = `${lbl} · ${dec.act === 'push' ? 'PUSHES ON…' : 'BANKS'}`; // the roll's own callout + sum stay readable
+        await wait(dec.act === 'push' ? 400 : 340); if (!alive()) return;
         if (dec.act === 'bank') { await doBank('opp'); return; }
       }
     }
@@ -540,13 +625,13 @@ export function openDice(container, { opponent = 'laz', onClose } = {}) {
         m.final = closer === 'opp';
         await playerTurn(); if (!alive()) return;
         if (closer === 'opp') { if (m.you !== m.opp) break; closer = null; } else if (!closer && m.you >= m.target) closer = 'you';
-        await wait(350); if (!alive()) return;
+        await wait(220); if (!alive()) return;
         m.final = closer === 'you' || (!closer && m.round >= ROUND_CAP);
         await oppTurn(); if (!alive()) return;
         if (closer === 'you') { if (m.you !== m.opp) break; closer = null; } else if (!closer && m.opp >= m.target) closer = 'opp';
         if (!closer && m.round >= ROUND_CAP && m.you !== m.opp) break;
         m.round++;
-        await wait(300); if (!alive()) return;
+        await wait(200); if (!alive()) return;
       }
       finish();
     })();

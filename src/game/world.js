@@ -16,8 +16,9 @@ export const TEAM = { PLAYER: 0, ENEMY: 1, NEUTRAL: 2 };
 const G_PLAYER = 0x0001, G_ENEMY = 0x0002, G_ROCK = 0x0004, G_PROP = 0x0008, G_STATIC = 0x0010;
 const grp = (member, filter) => ((member << 16) | filter) >>> 0;
 const MAT_FLASH = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) });
+const MAT_FLASH_SOFT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.2, 1.2) }); // big hulls: a blink, not a white-out
 export const MAT_ECHOLING = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a4a9a, roughness: 0.6, metalness: 0.5, flatShading: true, emissive: 0x1a0a30 });
-export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x4a423c, roughness: 0.95, metalness: 0.2, flatShading: true });
+export /* [net] */ const MAT_WRECK = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xa3958a, roughness: 0.95, metalness: 0.15, flatShading: true });
 const MAXB = 1600;
 const ROCK_VARIANTS = 6, ROCK_CAP = 96;
 const TAU = Math.PI * 2;
@@ -42,7 +43,7 @@ export const W = {
   pip: null, respawn: { x: 0, y: 0 },
   camLock: null, // {x,y,h} cinematic override
   rockMeshes: [], cells: new Map(), cellKeys: [],
-  bark: null, // fn(event) set by HUD
+  bark: null, pop: null, // set by HUD
   _later: [], frozen: false, focus: null, zoomBias: 0, drink: null,
   colList: [COL.amber, COL.cyan, COL.orange, COL.white, COL.violet, COL.red, COL.magenta, COL.green, COL.teal],
   colIdx: { amber: 0, cyan: 1, orange: 2, white: 3, violet: 4, red: 5, magenta: 6, green: 7, teal: 8 },
@@ -68,7 +69,7 @@ export const W = {
     while (this.root.children.length) this.root.remove(this.root.children[0]);
     this.ents = []; this.players = []; this.enemies = []; this.rocks = []; this.props = []; this.missiles = []; this.drones = [];
     this.byHandle.clear(); this.B.n = 0; this.PK = []; this.beams = [];
-    this.time = 0; this.timeScale = 1; this.slowT = 0; this.hooks = {}; this.combo = 0; this.camLock = null; this._later = []; this.frozen = false; this.focus = null; this.zoomBias = 0; this._divers = 0; this._maxDivers = 3;
+    this.time = 0; this.timeScale = 1; this.slowT = 0; this.hooks = {}; this.combo = 0; this.camLock = null; this._later = []; this.frozen = false; this.hold = false; this.focus = null; this.zoomBias = 0; this._divers = 0; this._maxDivers = 3;
     this.bound = opts.bound || 150; this.mode = opts.mode || 'mission';
     this.stats = { kills: 0, scrap: 0, deaths: 0, slingKills: 0, ventKills: 0, time: 0, dmgTaken: 0, shots: 0 };
     const d = S.settings.difficulty;
@@ -238,7 +239,7 @@ export const W = {
     if (e.type === 'enemy') {
       amount = enemyDamageFilter(e, amount, info, this); if (amount <= 0) return 0;
       if (e.shield > 0) { const a = Math.min(e.shield, amount); e.shield -= a; amount -= a; fx.shieldHit(e.x, e.y, e.r, info.ang ?? 0, COL.magenta); if (e.shield <= 0) { audio.sfx('shield_down', { vol: 0.5 }); this.say('shield_break', 0.25); } if (amount <= 0) return a; }
-      e.hp -= amount; e.flashT = 0.07; e.lastHitBy = info.src || null; e.hurtT = 0.6;
+      e.hp -= amount; if (amount > 1.5 || e.flashT < -0.12) e.flashT = e.r >= 4 ? 0.045 : 0.07; e.lastHitBy = info.src || null; e.hurtT = 0.6;
       if (info.src && info.src.type === 'player') info.src.lastTarget = e;
       if (e.hp <= 0) this.killEnemy(e, info);
       return amount;
@@ -256,7 +257,7 @@ export const W = {
   },
   _damagePlayer(p, amount, info) {
     if (p.iframes > 0 || p.down) return 0;
-    if (p.team === TEAM.PLAYER && this.mode !== 'duel') amount *= this.diff.dmgIn;
+    if (p.team === TEAM.PLAYER && this.mode !== 'duel') amount *= this.diff.dmgIn * (this.dmgScale || 1);
     amount *= 1 - p.st.armor;
     this.stats.dmgTaken += amount; p.lastHit = this.time; p.shieldT = p.st.shieldDelay;
     { const k = info.src ? (info.src.def && info.src.def.name) || info.src.kind : info.what || 'debris'; const by = this.stats.by || (this.stats.by = {}); by[k] = (by[k] || 0) + amount; }
@@ -295,13 +296,20 @@ export const W = {
     if (e.dead) return;
     const def = e.def;
     enemyDeath(e, info, this);
-    fx.explosion(e.x, e.y, def.boom || 1 + e.r * 0.8, def.faction === 'gleaner' ? COL.green : def.faction === 'echo' ? COL.violet : COL.fire, { light: def.faction === 'gleaner' ? 'green' : 'fire' });
-    this.dropScrap(e.x, e.y, def.scrap || 4, e.r + 1);
+    const fcol = def.faction === 'gleaner' ? COL.green : def.faction === 'echo' ? COL.violet : COL.magenta;
+    fx.explosion(e.x, e.y, def.boom || 1.25 + e.r * 0.9, def.faction === 'gleaner' ? COL.green : def.faction === 'echo' ? COL.violet : COL.fire, { light: def.faction === 'gleaner' ? 'green' : 'fire' });
+    // a second, faction-coloured beat so every kill reads as a pop, not a fizzle
+    fx.ring(e.x, e.y, 2.4 + e.r * 2.2, fcol, 0.32, 0.07, 0.9); fx.sparks(e.x, e.y, 8 + e.r * 6, fcol, 24 + e.r * 6, null, Math.PI, 0.4, 0.34); fx.flare(e.x, e.y, 3 + e.r * 2.5, COL.white, 0.1);
+    if (!def.attached && e.r >= 0.8) fx.hitstop = Math.max(fx.hitstop, 0.022);
+    gfx.kick((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
+    this.dropScrap(e.x, e.y, (def.scrap || 4) * (1 + Math.min(0.6, this.combo * 0.03)), e.r + 1); // kill chains pay better
     if (Math.random() < (def.heal || 0.05)) this.PK.push({ x: e.x, y: e.y, vx: rnd(-3, 3), vy: rnd(-3, 3), val: 14, life: 14, kind: 1 });
     this.stats.kills++; S.stats.kills++;
     this.combo++; this.comboT = 2.6;
     if (this.combo > 0 && this.combo % 8 === 0) this.say('kill_streak', 0.6);
-    if (info.sling) { this.stats.slingKills++; S.stats.slingKills++; this.say('sling_kill', 0.7); }
+    if (this.pop && this.combo >= 5 && this.combo % 5 === 0) this.pop(e.x, e.y + 1.5, 'CHAIN ×' + this.combo);
+    if (info.sling) { this.stats.slingKills++; S.stats.slingKills++; this.say('sling_kill', 0.7); if (this.pop) this.pop(e.x, e.y, e.kind === 'lien' || info.src && info.src.kind === 'lien' ? 'RETURN TO SENDER' : 'SLAM!', 'big'); }
+    else if (info.wire && this.pop && Math.random() < 0.5) this.pop(e.x, e.y, 'FRIED', 'teal');
     if (info.vent) { this.stats.ventKills++; S.stats.ventKills++; }
     if (info.src && info.src.type === 'player') input.rumble(info.src.index, 0.3, 0.5, 60 + e.r * 40);
     if (this.hooks.enemyKilled) this.hooks.enemyKilled(e, info);
@@ -421,7 +429,7 @@ export const W = {
       const turn = inp.aimScreen ? 34 : 20;
       const d = angDiff(target, p.aim); p.aim += clamp(d, -turn * dt, turn * dt);
     }
-    if (this.frozen) { mx = my = 0; fire = alt = false; kick = vent = tPress = false; }
+    if (this.frozen || this.hold) { mx = my = 0; fire = alt = false; kick = vent = tPress = false; }
     p.rot = p.aim;
     // movement: velocity-target with snappy accel
     const slow = (p.lock > 0 ? 0.8 : 1) * (p.latched > 0 ? 0.6 : 1);
@@ -498,7 +506,7 @@ export const W = {
     input.rumble(p.index, 1, 0.8, forced ? 420 : 240);
     p.heat = 0; p.ventCd = 0.8;
     if (forced) { p.lock = 2.2; this.say('overheat', 0.6); gfx.flash(0xff5020, 0.5); }
-    else { fx.hitstop = Math.max(fx.hitstop, 0.04); if (kills >= 3) this.say('vent_multi', 0.9); }
+    else { fx.hitstop = Math.max(fx.hitstop, 0.04); if (kills >= 3) this.say('vent_multi', 0.9); if (kills >= 2 && this.pop) this.pop(p.x, p.y + 2, 'NOVA ×' + kills, 'big'); }
     if (this.hooks.vented) this.hooks.vented(p, forced, kills);
   },
 
@@ -600,7 +608,7 @@ export const W = {
     if (t.ratchet > 0) { t.ratchet -= dt; const want = Math.max(p.r + e.r + 1.2, d); if (want < t.len - 0.4) { t.len = want; this.world.removeImpulseJoint(t.joint, true); t.joint = this.world.createImpulseJoint(RAPIER.JointData.rope(t.len, { x: 0, y: 0 }, { x: 0, y: 0 }), p.body, e.body, true); } }
     if (e.type === 'enemy' && !e.def.boss) e.held = 0.25;
     // livewire: the cable itself cooks whatever crosses it
-    const wire = p.st.tether.wire;
+    const wire = p.st.tether.wire || (e.type === 'player' && e.team === p.team ? 20 : 0); // two pilots roped together always make a cutting line
     if (wire > 0 && d > 1) {
       const dx = (e.x - p.x) / d, dy = (e.y - p.y) / d; const stamp = ++this._stamp;
       for (let s = 0; s <= d; s += 6) { const cell = this.cellAt(p.x + dx * s, p.y + dy * s); if (!cell) continue; for (const o of cell) { if (o._q === stamp || o.dead || o === e || o.type !== 'enemy') continue; o._q = stamp; const ox = o.x - p.x, oy = o.y - p.y, pr = ox * dx + oy * dy; if (pr < 0 || pr > d) continue; if (Math.abs(ox * dy - oy * dx) < o.r + 0.3) { this.damage(o, wire * dt, { src: p, wire: true }); if (Math.random() < 0.3) fx.sparks(p.x + dx * pr, p.y + dy * pr, 1, COL.cyan, 10); } } }
@@ -614,13 +622,14 @@ export const W = {
     for (const e of ents) { e.px = e.x; e.py = e.y; e.prot = e.rot; }
     this._hash();
     for (const p of this.players) if (p && !p.dead) this._player(p, dt);
-    for (const e of this.enemies) if (!e.dead) enemyAI(e, dt, this);
+    // `hold` = a story beat is on screen: the world waits (enemies idle, shots hang, pilots are untouchable)
+    if (this.hold) { for (const p of this.players) if (p) p.iframes = Math.max(p.iframes, 0.25); } else for (const e of this.enemies) if (!e.dead) enemyAI(e, dt, this);
     // props
     for (const m of this.props) {
       if (m.dead) continue;
       if (m.kind === 'mine') { m.arm -= dt; m.life -= dt; if (m.life <= 0) { this.explodeMine(m, m.team); continue; } if (m.arm <= 0) { let trig = false; this.query(m.x, m.y, 2.2, (e) => { if (e.type === 'enemy' || (e.type === 'player' && e.team !== m.team && !e.down)) trig = true; }); if (trig) this.explodeMine(m, m.team); } }
     }
-    this._missiles(dt); this._drones(dt); this._pip(dt);
+    if (!this.hold) this._missiles(dt); this._drones(dt); this._pip(dt);
     // physics
     this.world.step(this.events);
     this.events.drainCollisionEvents((h1, h2, started) => { if (!started) return; const a = this.byHandle.get(h1), b = this.byHandle.get(h2); if (a && b && !a.dead && !b.dead) this._impact(a, b); });
@@ -630,7 +639,7 @@ export const W = {
       if (e.thrownT > 0) e.thrownT -= dt;
       if (e.type === 'rock') { e.ta += e.tumble * dt; const bd = Math.hypot(e.x, e.y); if (bd > this.bound + 25) e.body.applyImpulse({ x: (-e.x / bd) * e.mass * 0.2, y: (-e.y / bd) * e.mass * 0.2 }, true); }
     }
-    this._bullets(dt); this._pickups(dt);
+    if (!this.hold) this._bullets(dt); this._pickups(dt);
     if (this._later.length) { const q = this._later; this._later = []; for (const f of q) f(); }
     if (this.hooks.step) this.hooks.step(dt);
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
@@ -792,7 +801,9 @@ export const W = {
     const k = Math.min(1, dt * 6.5);
     c.x += (cx - c.x) * k; c.y += (cy - c.y) * k;
     const z = S.settings.zoom;
-    let h = 42 * z;
+    let thr = 0; if (this.mode !== 'hub') for (const e of this.enemies) { if (e.def.attached) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < 55) thr += e.def.boss ? 4 : d < 30 ? 1 : 0.5; }
+    this._thr = (this._thr || 0) + (Math.min(1, thr / 9) - (this._thr || 0)) * Math.min(1, dt * 0.9);
+    let h = (33 + this._thr * 12) * z;
     if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect, maxy - miny) * 1.25 + 26; h = Math.max(h, need * 1.25); }
     const p0 = this.players[0]; if (p0) h += Math.min(6, Math.hypot(p0.vx, p0.vy) * 0.12);
     if (this.zoomBias) h *= this.zoomBias;
@@ -813,7 +824,7 @@ export const W = {
         if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : MAT_BODY;
       } else if (e.type === 'enemy') {
         m.position.set(x, y, e.z || 0); m.rotation.z = e.prot + angDiff(e.rot, e.prot) * alpha; m.rotation.x = e.roll || 0;
-        if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? MAT_FLASH : e.baseMat || MAT_BODY; e.flashT -= dt;
+        if (e.bodyMesh) e.bodyMesh.material = e.flashT > 0 ? (e.r >= 4 ? MAT_FLASH_SOFT : MAT_FLASH) : e.baseMat || MAT_BODY; e.flashT -= dt;
       } else if (e.type === 'prop') {
         if (!e.fixed) { m.position.set(x, y, 0); e.rot += (e.spin || 0.3) * dt; m.rotation.z = e.rot; m.rotation.x = Math.sin(T * 0.7 + e.id) * 0.25; }
         else if (e.kind === 'lantern') { m.rotation.z += dt * 0.03; }
@@ -854,7 +865,7 @@ export const W = {
       if (p.beam) { const b = p.beam; A.line(b.x1, b.y1, b.x2, b.y2, 0.6, 0.5 * b.k, b.col[0], b.col[1], b.col[2], 1); A.line(b.x1, b.y1, b.x2, b.y2, 0.6, 1.5 * b.k, b.col[0], b.col[1], b.col[2], 0.3); A.add(b.x2, b.y2, 0.7, 2 * b.k, b.col[0], b.col[1], b.col[2], 1); p.beam = null; }
       if (t.state === 1 && t.target && !t.target.dead) {
         const e = t.target, ex = L(e.px, e.x), ey = L(e.py, e.y), d = Math.hypot(ex - x, ey - y), slack = Math.max(0, t.len - d);
-        const wire = p.st.tether.wire > 0, c = wire ? COL.cyan : COL.teal; const N = 8; let lx = x, ly = y;
+        const wire = p.st.tether.wire > 0 || (e.type === 'player' && e.team === p.team), c = wire ? COL.cyan : COL.teal; const N = 8; let lx = x, ly = y;
         const nx = -(ey - y) / (d || 1), ny = (ex - x) / (d || 1), sag = Math.min(slack * 0.35, 3) * Math.sin(T * 2 + p.index);
         for (let i = 1; i <= N; i++) { const u = i / N, s = Math.sin(u * Math.PI) * sag + (wire ? (Math.random() - 0.5) * 0.35 * Math.sin(u * Math.PI) : 0); const qx = x + (ex - x) * u + nx * s, qy = y + (ey - y) * u + ny * s; A.line(lx, ly, qx, qy, 0.3, wire ? 0.34 : 0.22, c[0], c[1], c[2], slack < 0.3 ? 1 : 0.6); lx = qx; ly = qy; }
         A.add(ex, ey, 0.5, e.r * 2.3 + 0.6, c[0], c[1], c[2], 0.5, 0, 1, SHAPE.RING, 0.06);
@@ -886,6 +897,17 @@ export const W = {
     }
     // enemy extras (telegraphs, shields, links)
     for (const e of this.enemies) enemyDraw(e, A, alpha, T, this);
+    // off-screen threats: chevrons on the edge of the view (snipers and flankers should never be a surprise)
+    if (this.mode !== 'hub' && this.enemies.length) {
+      const c = gfx.cam, vh = gfx.viewHalf(), hw = vh.hw * 0.93, hh = vh.hh * 0.9, cy = c.y + c.h * c.tilt * 0.12;
+      for (const e of this.enemies) {
+        if (e.def.attached) continue; const dx = e.x - c.x, dy = e.y - cy; if (Math.abs(dx) < hw + e.r && Math.abs(dy) < hh + e.r) continue;
+        const k = Math.min(hw / Math.abs(dx || 1e-3), hh / Math.abs(dy || 1e-3)), ex = c.x + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx);
+        const far = Math.hypot(dx, dy), al = Math.max(0.25, 1 - (far - hh) / 70), hot = e.kind === 'auditor' && e.state === 'aim' || e.kind === 'lien' || e.def.boss;
+        const col = hot ? COL.red : e.def.faction === 'gleaner' ? COL.green : e.def.faction === 'echo' ? COL.violet : COL.magenta, sz = hot ? 1.25 : 0.85;
+        A.add(ex, ey, 0.6, sz * (hot ? 1 + 0.25 * Math.sin(T * 14) : 1), col[0], col[1], col[2], al, a, 1.9, SHAPE.BOLT, 0);
+      }
+    }
     // the ship's own glow lights nearby rock and hull
     const p0 = this.players[0]; if (p0 && !p0.down && this.mode !== 'hub') { gfx.shipLight.position.set(p0.x - Math.cos(p0.aim) * 1.5, p0.y - Math.sin(p0.aim) * 1.5, 2.6); gfx.shipLight.intensity = 16 + Math.min(14, Math.hypot(p0.vx, p0.vy) * 0.6) + (p0.heat / p0.st.heatCap) * 22; gfx.shipLight.color.setRGB(0.4 + (p0.heat / p0.st.heatCap) * 0.8, 0.9 - (p0.heat / p0.st.heatCap) * 0.4, 0.85 - (p0.heat / p0.st.heatCap) * 0.6); } else gfx.shipLight.intensity = 0;
     if (this.hooks.draw) this.hooks.draw(A, T);

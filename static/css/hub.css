@@ -300,6 +300,8 @@
 .dlg-box.typing .dlg-wave i{animation-play-state:running}
 @keyframes wavebar{from{transform:scaleY(.1)}to{transform:scaleY(1)}}
 
+.dlg-skip{cursor:pointer;display:inline-block}
+@media (pointer:coarse){ .dlg-skip{padding:.55rem 0 .55rem .8rem;margin:-.55rem 0} .dlg-skip .key{font-size:.9em;padding:.3em .7em} }
 /* ── credits ───────────────────────────────────────────────────────────── */
 .credits{position:fixed;inset:0;z-index:40;background:radial-gradient(90% 80% at 50% 50%,rgba(6,8,13,.86),rgba(3,4,7,.97));animation:hub-fade .6s ease both;cursor:pointer}
 .credits.out{opacity:0;transition:opacity .5s;animation:none}
@@ -369,6 +371,13 @@
   .dlg-main{width:100%;flex:none}
   .dlg-text{font-size:1.3rem}
   .code-pad{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
+/* touch: finger-sized targets whatever the rem scale is */
+@media (pointer:coarse){
+  .hub-back,.hub-sys,.btn.talk,.hub .rv-body .btn,.btn.dlg-choice{min-height:max(2.8rem,40px)}
+  .btn.step{width:max(2.9rem,42px);min-height:max(2.9rem,42px)}
+  .btn.code-k{min-height:max(2.8rem,38px)}
+  .hub-foot-keys{visibility:hidden} /* key prompts mean nothing on a touchscreen; every action is a visible button */
 }
 .hub-main.still .sec,.hub-main.still .rv-side,.hub-main.still .room{animation:none}
 @media (prefers-reduced-motion:reduce){

@@ -37,10 +37,10 @@ function observe() {
   const G = Gref, p = W.players[0];
   const o = { scene: G.paused ? 'paused' : G.state, storyComplete: !!S.storyComplete, stage: S.stage, scrap: S.scrap, frame: S.frame };
   const items = uiItems(); if (items.length) o.ui = items.map(({ i, text, disabled, focused }) => ({ i, text, ...(disabled ? { disabled } : {}), ...(focused ? { focused } : {}) }));
-  const dlg = document.querySelector('#ui .dlg, #ui [class*=dialog], #ui [class*=dlg]'); if (dlg) o.dialogue = dlg.innerText.replace(/\s+/g, ' ').trim().slice(0, 400);
+  const dlg = document.querySelector('#ui .dlg:not(.out)'); if (dlg) o.dialogue = dlg.innerText.replace(/\s+/g, ' ').trim().slice(0, 400);
   if (G.state === 'hub') o.hub = hubStatus();
   if (G.state === 'play' && p) {
-    o.mission = { id: Mission.id, objective: hud.objText.replace(/<[^>]+>/g, ''), hint: hud.hintHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), timer: hud.timerText, time: r1(W.stats.time), cutscene: !!W.frozen, choiceOpen: !!hud.choiceOpen, bound: W.bound, sortieScrap: Math.round(W.stats.scrap), timesDowned: W.stats.deaths, damageTakenFrom: Object.fromEntries(Object.entries(W.stats.by || {}).map(([k, v]) => [k, Math.round(v)])) };
+    o.mission = { id: Mission.id, objective: hud.objText.replace(/<[^>]+>/g, ''), hint: hud.hintHtml.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(), timer: hud.timerText, time: r1(W.stats.time), cutscene: !!(W.frozen || W.hold), choiceOpen: !!hud.choiceOpen, bound: W.bound, sortieScrap: Math.round(W.stats.scrap), rescuesLeft: Mission.rescues === Infinity ? 'unlimited' : Mission.rescues, checkpoint: Mission.cp, timesDowned: W.stats.deaths, damageTakenFrom: Object.fromEntries(Object.entries(W.stats.by || {}).map(([k, v]) => [k, Math.round(v)])) };
     o.comms = hud.log.slice(-4);
     const t = p.tether.target;
     o.player = { x: r1(p.x), y: r1(p.y), vx: r1(p.vx), vy: r1(p.vy), aimDeg: deg(Math.cos(p.aim), Math.sin(p.aim)), hull: Math.round(p.hp), hullMax: p.maxHp, shield: Math.round(p.shield), heat: Math.round(p.heat), heatCap: p.st.heatCap, overheated: p.lock > 0, kicks: p.kicks, down: p.down, invulnerable: p.iframes > 0,

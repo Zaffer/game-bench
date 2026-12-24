@@ -43,6 +43,14 @@ export const ui = {
       const sc = scopes[scopes.length - 1];
       if (t && sc && sc.root.contains(t) && document.activeElement !== t && t.tagName !== 'INPUT') t.focus({ preventScroll: true });
     });
+    // keyboard on a focused slider: the browser would eat ↑/↓ (changing the value) and core input ignores keys typed
+    // into <input>s, which trapped keyboard users on the first Settings slider. ←/→ stay native (they adjust it).
+    document.addEventListener('keydown', (e) => {
+      const t = e.target; if (!t || t.tagName !== 'INPUT' || t.type !== 'range') return;
+      const ev = { ArrowUp: 'up', ArrowDown: 'down', KeyW: 'up', KeyS: 'down', Escape: 'back', Backspace: 'back' }[e.code];
+      if (!ev || !scopes.length) return;
+      e.preventDefault(); e.stopPropagation(); this.handle(ev, 0);
+    }, true);
     document.addEventListener('focusin', (e) => { const sc = scopes[scopes.length - 1]; if (sc && sc.root.contains(e.target)) { if (sc.last !== e.target && sc.last) audio.sfx('ui_move', { vol: 0.5 }); sc.last = e.target; } });
     document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && !b.dataset.silent) audio.sfx(b.classList.contains('back') ? 'ui_back' : 'ui_ok', { vol: 0.6 }); }, true);
     const fit = () => {
@@ -104,6 +112,9 @@ export const ui = {
     const a = cur.getBoundingClientRect(); const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     const dx = ev === 'left' ? -1 : ev === 'right' ? 1 : 0, dy = ev === 'up' ? -1 : ev === 'down' ? 1 : 0;
     let best = null, bs = 1e9;
+    // moving vertically inside a scroll list: stay in that list while it has something further along (rows that are
+    // scrolled out of view must win over a visible button that merely sits under the list, e.g. Settings → Back)
+    const pane = dy ? cur.closest('.scroll') : null;
     for (const c of list) {
       if (c === cur) continue;
       const r = c.getBoundingClientRect();
@@ -113,7 +124,7 @@ export const ui = {
       if (along < 4) continue;
       const across = dx ? Math.abs(cy - ay) : Math.abs(cx - ax);
       const edge = dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : (dy > 0 ? r.top - a.bottom : a.top - r.bottom);
-      const s = Math.max(0, edge) + across * 2.6 + along * 0.15;
+      const s = Math.max(0, edge) + across * 2.6 + along * 0.15 + (pane && !pane.contains(c) ? 1e5 : 0);
       if (s < bs) { bs = s; best = c; }
     }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }

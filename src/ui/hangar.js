@@ -529,10 +529,14 @@ export function openHangar(container, { onClose } = {}) {
     if (fresh) { sfx('level_up', { vol: 0.6 }); header(); }
     if (flip && tab === 'fab') { const had = document.activeElement && container.contains(document.activeElement); renderQueue(); setTam(tamFab()); if (!had && ui.scopeDepth) ui.refocus('.hg-collect'); }
   }
+  let lastBuild = 0;
   function build(id) {
     const def = itemDef(id); if (!def) return;
+    // a double-click must not queue the same print twice, nor order whatever row slid under the cursor
+    if (owns(id) || jobsOf('fab').some((j) => j.what === id) || performance.now() - lastBuild < 450) return;
     if (jobsOf('fab').length >= FAB_MAX) { sfx('ui_deny'); ui.toast('Both fabricator bays are busy', 'bad'); return; }
     if (S.scrap < def.cost) { sfx('ui_deny'); ui.toast(`Need <b>${def.cost - S.scrap}</b> more scrap`, 'bad'); return; }
+    lastBuild = performance.now();
     addScrap(-def.cost);
     startJob('fab', id, def.time);
     sfx('ui_ok');

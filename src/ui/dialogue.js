@@ -49,7 +49,9 @@ export function playDialogue(lines, opts = {}) {
     ui.root.append(root);
 
     const setHint = () => {
-      hint.innerHTML = choosing ? `${key('ok')} choose` : `${key('ok')} ${idx >= lines.length - 1 && !choices ? 'close' : 'next'}${skippable ? ` &nbsp; ${key('back')} skip` : ''}`;
+      // the skip prompt is itself clickable / tappable (touch has no BACK key)
+      const touch = document.documentElement.dataset.device === 'touch';
+      hint.innerHTML = choosing ? `${key('ok')} choose` : `${key('ok')} ${idx >= lines.length - 1 && !choices ? 'close' : 'next'}${skippable ? ` &nbsp; <span class="dlg-skip" data-skip>${touch ? '<span class="key">SKIP ▸▸</span>' : `${key('back')} skip`}</span>` : ''}`;
     };
     const paint = () => {
       textEl.innerHTML = `<span>${esc(full.slice(0, shown))}</span><span class="dlg-ghost">${esc(full.slice(shown))}</span>`;
@@ -112,7 +114,7 @@ export function playDialogue(lines, opts = {}) {
     };
     const skip = () => { if (done || choosing || !skippable) return; if (lines.length) { idx = lines.length - 1; full = String(lines[idx].text); } end(); };
 
-    root.addEventListener('click', (e) => { if (!choosing) { e.preventDefault(); advance(); } });
+    root.addEventListener('click', (e) => { if (!choosing) { e.preventDefault(); if (e.target.closest && e.target.closest('[data-skip]')) skip(); else advance(); } });
     const pop = ui.pushScope(root, {
       onEvent: (ev) => {
         if (choosing) return ev === 'back'; // swallow back while choosing; let nav + ok through
@@ -143,7 +145,7 @@ export function showCredits(lines) {
         for (const b of [].concat(body || [])) col.append(el('p', { text: b }));
       }
     }
-    const hint = el('div.credits-hint', { html: `${key('back')} skip` });
+    const hint = el('div.credits-hint', { html: `${key('ok')} skip` });
     const root = el('div.credits', el('div.credits-view', col), hint, el('button.dlg-catch', { 'aria-label': 'Skip', dataset: { silent: '1' } }));
     ui.root.append(root);
     const n = col.children.length;

@@ -27,14 +27,18 @@ export const hud = {
     this.eBanner = el('div.hud-banner', (this.eBanT = el('div.hud-ban-t')), (this.eBanS = el('div.hud-ban-s')));
     this.eP2 = el('div.hud-p2');
     this.eWarn = el('div.hud-warn', { text: 'LEAVING SENSOR RANGE — TURN BACK' });
-    r.append(this.eObj, this.eScrap, this.eComms, this.eHint, this.eBoss, this.eMark, this.eBanner, this.eP2, this.eWarn);
+    this.eRescue = el('div.hud-rescue');
+    r.append(this.eObj, this.eScrap, this.eComms, this.eHint, this.eBoss, this.eMark, this.eBanner, this.eP2, this.eWarn, this.eRescue);
     W.bark = (ev) => this.bark(ev);
+    W.pop = (x, y, t, c) => this.pop(x, y, t, c);
     this.reset();
   },
   reset() {
+    this.cine(false); this.setRescues(null);
     this.q = []; this.cur = null; this.objText = ''; this.objTarget = null; this.bossEnt = null; this.hintHtml = ''; this.timerText = ''; this.log = [];
     this.eComms.classList.remove('on'); this.eHint.classList.remove('on'); this.eBoss.classList.remove('on'); this.eObj.classList.remove('on'); this.eBanner.classList.remove('on'); this.eMark.style.display = 'none';
     if (this.choiceOpen) { this.choiceOpen.remove(); this.choiceOpen = null; }
+    if (this._pops) { for (const o of this._pops) o.e.remove(); this._pops = []; }
   },
   show(on) { this.root.style.display = on ? '' : 'none'; },
 
@@ -43,8 +47,15 @@ export const hud = {
     let lines = typeof keyOrLines === 'string' ? COMMS[keyOrLines] : keyOrLines;
     if (!lines || !lines.length) return;
     if (opts.pool) lines = [lines[(Math.random() * lines.length) | 0]];
-    for (const l of lines) this.q.push({ who: l.who, text: l.text, bark: false });
+    for (const l of lines) this.q.push({ who: l.who, text: l.text, bark: false, tut: !!opts.tut });
   },
+  /** The taught thing just happened (or the objective moved on): stale tutorial chatter is dropped, never queued behind the action. */
+  dropTut() { if (this.q.length) this.q = this.q.filter((l) => !l.tut); if (this.cur && this.cur.tut) this.curT = Math.min(this.curT, 0.5); },
+  /** Clear the radio: a story beat never waits behind combat chatter. */
+  flush() { this.q = []; if (this.cur) this.curT = Math.min(this.curT, 0.25); },
+  /** Cinematic framing for the big story beats: letterbox, HUD chrome away, radio centred. */
+  cine(on) { this.root.classList.toggle('cine', !!on); document.body.classList.toggle('cine', !!on); if (on) audio.duck(0.5, 1500); },
+  setRescues(n) { const t = n === Infinity || n == null ? '' : 'PIP RESCUES ' + (n > 0 ? '◆'.repeat(n) : '— NONE'); if (t !== this._rs) { this._rs = t; this.eRescue.textContent = t; this.eRescue.classList.toggle('none', n === 0); } },
   get busy() { return !!this.cur || this.q.length > 0; },
   skip() { if (this.cur) { if (this.typed < this.cur.text.length) this.typed = this.cur.text.length; else this.curT = 0; } },
   bark(event) {
@@ -56,7 +67,7 @@ export const hud = {
     this.q.push({ who: l.who, text: l.text, bark: true });
   },
   objective(text, target = null) {
-    if (text !== this.objText) { this.objText = text || ''; this.eObjT.innerHTML = this.objText; this.eObj.classList.toggle('on', !!text); if (text) { this.eObj.classList.remove('pulse'); void this.eObj.offsetWidth; this.eObj.classList.add('pulse'); audio.sfx('objective', { vol: 0.5 }); } }
+    if (text !== this.objText) { this.dropTut(); this.objText = text || ''; this.eObjT.innerHTML = this.objText; this.eObj.classList.toggle('on', !!text); if (text) { this.eObj.classList.remove('pulse'); void this.eObj.offsetWidth; this.eObj.classList.add('pulse'); audio.sfx('objective', { vol: 0.5 }); } }
     this.objTarget = target;
   },
   hint(html) { if (html === this.hintHtml) return; this.hintHtml = html || ''; this.eHint.innerHTML = this.hintHtml; this.eHint.classList.toggle('on', !!html); },
@@ -75,15 +86,16 @@ export const hud = {
   },
 
   update(dt) {
+    this._popUpdate(dt);
     // comms queue
     if (!this.cur && this.q.length) {
-      const l = (this.cur = this.q.shift()); this.typed = 0; this.curT = 1.25 + l.text.length * 0.046 + (l.bark ? 0 : 0.3);
+      const l = (this.cur = this.q.shift()); this.typed = 0; this.curT = (1.25 + l.text.length * 0.046 + (l.bark ? 0 : 0.3)) * (this.q.length >= 4 ? 0.6 : this.q.length >= 2 ? 0.78 : 1); // a backlog talks faster
       const c = CAST[l.who] || { name: l.who, color: '#fff' };
       if (this.lastWho !== l.who) { this.ePort.innerHTML = portrait(l.who, l.mood || 'neutral'); this.lastWho = l.who; this.eComms.classList.remove('swap'); void this.eComms.offsetWidth; this.eComms.classList.add('swap'); }
       this.eName.textContent = c.name; this.eName.style.color = c.color; this.eComms.style.setProperty('--who', c.color);
       this.eText.textContent = ''; this.eComms.classList.add('on'); this.eComms.classList.toggle('bark', !!l.bark);
       audio.sfx('comms_open', { vol: l.bark ? 0.25 : 0.4 });
-      this.log.push(`${c.name}: ${l.text}`); if (this.log.length > 12) this.log.shift();
+      this.log.push(`${c.name}: ${l.text}`); if (this.log.length > 60) this.log.shift();
     }
     if (this.cur) {
       const l = this.cur;
@@ -115,6 +127,17 @@ export const hud = {
     const want = W.mode === 'mission' && !p2 && input.padCount > (input.lastDevice === 'pad' ? 1 : 0) ? 'P2: press any button to join' : '';
     if (want !== this._p2) { this._p2 = want; this.eP2.textContent = want; }
     const oob = !!(p && p.oob); if (oob !== this._oob) { this._oob = oob; this.eWarn.classList.toggle('on', oob); }
+  },
+  /** Floating arcade callout anchored to a world position ("SLAM!", "NOVA ×4"). */
+  pop(x, y, text, cls = '') {
+    if (!this._pops) this._pops = [];
+    if (this._pops.length > 7) { const o = this._pops.shift(); o.e.remove(); }
+    const e = el('div.hud-pop' + (cls ? '.' + cls : ''), { text }); this.root.append(e);
+    this._pops.push({ e, x, y, t: 0 });
+  },
+  _popUpdate(dt) {
+    const ps = this._pops; if (!ps || !ps.length) return;
+    for (let i = ps.length - 1; i >= 0; i--) { const o = ps[i]; o.t += dt; if (o.t > 1.3) { o.e.remove(); ps.splice(i, 1); continue; } const s = gfx.worldToScreen(o.x, o.y); const k = o.t / 1.3; o.e.style.transform = `translate(${s.x.toFixed(0)}px,${(s.y - 30 - k * 46).toFixed(0)}px) translate(-50%,-50%) scale(${(k < 0.12 ? 0.6 + k * 5 : 1.2 - k * 0.2).toFixed(2)})`; o.e.style.opacity = k < 0.7 ? 1 : (1 - k) / 0.3; }
   },
   /** Fill {tokens} in hint strings with device glyphs: "{fire} to shoot" */
   glyphs(s) { return s.replace(/\{(\w+)\}/g, (_, a) => key(a)); },

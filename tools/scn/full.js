@@ -21,7 +21,7 @@ export default async ({ page, shot, log, sleep }) => {
       continue;
     }
     if (o.scene === 'debrief') { await sleep(1200); await shot('f_debrief_' + o.stage); log(el(), 'debrief', JSON.stringify((o.ui || []).map((u) => u.text))); const rr = await bp('click', 'Return'); if (!rr.ok) { await sleep(3000); await shot('f_credits'); await bp('click', 'Skip'); } await sleep(2500); continue; }
-    if (o.scene === 'fail') { log(el(), 'FAILED'); await sleep(2000); await bp('click', 'Try again'); await sleep(2500); continue; }
+    if (o.scene === 'fail') { log(el(), 'FAILED'); await sleep(2000); const fr = await bp('click', 'Retry'); if (!fr.ok) await bp('click', 'Try again'); await sleep(2500); continue; }
     if (o.scene === 'hub') {
       if (o.dialogue || (o.ui || []).length <= 2 && !o.hub.room) { await bp('press', 'back'); await sleep(400); }
       const next = o.hub.next; 

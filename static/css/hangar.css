@@ -270,7 +270,7 @@
   .hg-bp-row .top{font-size:.95rem} .hg-bp-row .go{padding:.3rem .4rem}
   .hg-bp-group{grid-template-columns:5.4rem minmax(0,1fr)}
 }
-@media (pointer:coarse){ .hg-pick-x{display:block} .hg-opt{min-height:2.9rem} .hg-tabhint{display:none} }
+@media (pointer:coarse){ .hg-pick-x{display:block} .hg-opt{min-height:max(2.9rem,40px)} .hg-tabhint{display:none} .hg-tab,.hg-frame{min-height:38px} .hg-tb{min-width:38px;min-height:38px} .hg-bp-row{min-height:44px} }
 
 /* ── portrait: one scrolling column ─────────────────────────────────────── */
 @media (orientation:portrait){
