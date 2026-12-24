@@ -31,7 +31,7 @@ function fresh() {
       quality: 'auto',    // auto|low|medium|high|ultra
       renderer: 'auto',   // auto (WebGPU when available) | webgl (compatibility)
       master: 0.8, sfx: 0.9, music: 0.6,
-      shake: 1, flash: 1, vibration: true,
+      shake: 1, flash: 1, vibration: true, film: 'subtle', // film grain + lens fringing: full | subtle | off
       aimAssist: true, fireOnAim: false, toggleTether: false,
       difficulty: 'standard', // story|standard|brutal
       zoom: 1,

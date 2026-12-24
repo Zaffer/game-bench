@@ -186,7 +186,7 @@ export const W = {
     B.life[i] = B.max[i] = o.life || 1.2; B.dmg[i] = dmg; B.team[i] = team; B.r[i] = o.r || 0.25; B.col[i] = this.colIdx[o.color] ?? 0;
     B.pierce[i] = o.pierce || 1; B.owner[i] = o.owner || 0; B.last[i] = 0; B.size[i] = o.size || 1; B.flags[i] = (o.knock ? 1 : 0) | (o.crit ? 2 : 0); B.near[i] = 0;
   },
-  _killBullet(i) { const B = this.B, n = --B.n; if (i !== n) { B.x[i] = B.x[n]; B.y[i] = B.y[n]; B.vx[i] = B.vx[n]; B.vy[i] = B.vy[n]; B.life[i] = B.life[n]; B.max[i] = B.max[n]; B.dmg[i] = B.dmg[n]; B.team[i] = B.team[n]; B.r[i] = B.r[n]; B.col[i] = B.col[n]; B.pierce[i] = B.pierce[n]; B.owner[i] = B.owner[n]; B.last[i] = B.last[n]; B.size[i] = B.size[n]; B.flags[i] = B.flags[n]; B.near[i] = B.near[n]; } },
+  _killBullet(i) { const B = this.B; if (B.n <= 0 || i >= B.n) { if (B.n < 0) B.n = 0; return; } const n = --B.n; if (i !== n) { B.x[i] = B.x[n]; B.y[i] = B.y[n]; B.vx[i] = B.vx[n]; B.vy[i] = B.vy[n]; B.life[i] = B.life[n]; B.max[i] = B.max[n]; B.dmg[i] = B.dmg[n]; B.team[i] = B.team[n]; B.r[i] = B.r[n]; B.col[i] = B.col[n]; B.pierce[i] = B.pierce[n]; B.owner[i] = B.owner[n]; B.last[i] = B.last[n]; B.size[i] = B.size[n]; B.flags[i] = B.flags[n]; B.near[i] = B.near[n]; } },
   clearBullets(x, y, radius, team = TEAM.ENEMY) {
     const B = this.B; let c = 0;
     for (let i = B.n - 1; i >= 0; i--) if (B.team[i] === team && (B.x[i] - x) ** 2 + (B.y[i] - y) ** 2 < radius * radius) { fx.sparks(B.x[i], B.y[i], 2, this.colList[B.col[i]], 6); this._killBullet(i); c++; }
@@ -270,7 +270,7 @@ export const W = {
     }
     p.hp -= amount; p.flashT = 0.09;
     audio.sfx('player_hit', { vol: clamp(0.5 + amount / 40, 0.5, 1) });
-    gfx.addShake(clamp(amount / 45, 0.15, 0.6)); gfx.flash(0xff2030, clamp(amount / 30, 0.3, 0.9)); gfx.chroma(0.5);
+    gfx.addShake(clamp(amount / 45, 0.12, 0.6)); gfx.flash(0xff2030, clamp(amount / 55, 0.1, 0.75)); gfx.chroma(clamp(amount / 50, 0.08, 0.5)); // feedback proportional to the hit: a graze is a flicker, not a red-out
     input.rumble(p.index, 0.8, 0.6, 160);
     fx.sparks(p.x, p.y, 8, COL.spark, 16);
     if (p.hp <= 0) this.playerDown(p, info);
@@ -801,12 +801,15 @@ export const W = {
     if (!n) return;
     cx = cx / n + lx / n; cy = cy / n + ly / n;
     if (this.focus) { cx += (this.focus.x - cx) * this.focus.w; cy += (this.focus.y - cy) * this.focus.w; }
+    // a boss (or duel rival) is a camera subject too: lean toward it and widen so you fight a ship, not a chevron
+    let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.42; const ox = (b.x - cx) * w, oy = (b.y - cy) * w; cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
     const k = Math.min(1, dt * 6.5);
     c.x += (cx - c.x) * k; c.y += (cy - c.y) * k;
     const z = S.settings.zoom;
     let thr = 0; if (this.mode !== 'hub') for (const e of this.enemies) { if (e.def.attached) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < 55) thr += e.def.boss ? 4 : d < 30 ? 1 : 0.5; }
     this._thr = (this._thr || 0) + (Math.min(1, thr / 9) - (this._thr || 0)) * Math.min(1, dt * 0.9);
-    let h = (33 + this._thr * 12) * z;
+    let h = (33 + this._thr * 12) * z * (gfx.h < 800 ? 0.9 : 1);
+    if (bossFit) h = Math.max(h, Math.min(68 * z, bossFit * 1.45));
     if (n > 1) { const need = Math.max((maxx - minx) / gfx.camera.aspect, maxy - miny) * 1.25 + 26; h = Math.max(h, need * 1.25); }
     const p0 = this.players[0]; if (p0) h += Math.min(6, Math.hypot(p0.vx, p0.vy) * 0.12);
     if (this.zoomBias) h *= this.zoomBias;
@@ -906,8 +909,8 @@ export const W = {
       for (const e of this.enemies) {
         if (e.def.attached) continue; const dx = e.x - c.x, dy = e.y - cy; if (Math.abs(dx) < hw + e.r && Math.abs(dy) < hh + e.r) continue;
         const k = Math.min(hw / Math.abs(dx || 1e-3), hh / Math.abs(dy || 1e-3)), ex = c.x + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx);
-        const far = Math.hypot(dx, dy), al = Math.max(0.25, 1 - (far - hh) / 70), hot = e.kind === 'auditor' && e.state === 'aim' || e.kind === 'lien' || e.def.boss;
-        const col = hot ? COL.red : e.def.faction === 'gleaner' ? COL.green : e.def.faction === 'echo' ? COL.violet : COL.magenta, sz = hot ? 1.25 : 0.85;
+        const far = Math.hypot(dx, dy), al0 = Math.max(0.25, 1 - (far - hh) / 70), hot = e.kind === 'auditor' && e.state === 'aim' || e.kind === 'lien' || e.def.boss;
+        const col = hot ? COL.red : e.def.faction === 'gleaner' ? COL.green : e.def.faction === 'echo' ? COL.violet : COL.magenta, sz = e.def.boss ? 2.0 : hot ? 1.25 : 0.85, al = e.def.boss ? 0.95 : hot ? Math.max(0.6, al0) : al0;
         A.add(ex, ey, 0.6, sz * (hot ? 1 + 0.25 * Math.sin(T * 14) : 1), col[0], col[1], col[2], al, a, 1.9, SHAPE.BOLT, 0);
       }
     }

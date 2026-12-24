@@ -233,6 +233,17 @@ export const COMMS = {
     { who: 'oda', text: "Enough, Tam. Rook flies. My call, and I've made it." },
     { who: 'kettle', text: "Incoming hail. Private channel. It's addressed to Rook. Only Rook." },
   ],
+  // the road thirty-seven Rooks took. Tam's cut-out (planted in her stage-4 talk) pays off here.
+  m5_accept_a: [
+    { who: 'voss', text: "A sensible signature. Transmitting terms. Please hold for a short satisfaction survey." },
+  ],
+  m5_accept_b: [
+    { who: 'tam', text: "And THAT'S the cut-out. Told you I'd want telling, Rook. So I'm telling you." },
+    { who: 'oda', text: "Thirty-seven of you signed. I did wonder what the thirty-eighth would do." },
+    { who: 'kettle', text: "For the record, the pen was in your hand for 1.4 seconds. I am choosing to round down." },
+    { who: 'oda', text: "You get your drive back because I need a pilot. Not because I've forgiven you. Fly." },
+    { who: 'voss', text: "I see. A countersignature dispute. I'll be opening fire, then. Kind regards." },
+  ],
   m5_offer: [
     { who: 'voss', text: "Rook! Lovely to finally connect one-to-one. I'll be brief." },
     { who: 'voss', text: "Your debts: cleared. A Combine licence. A ship with a working toilet." },
@@ -404,6 +415,7 @@ export const CHOICES = {
       { text: "No.", next: 'm5_refuse_a' },
       { text: "Thirty-seven crews. Come and collect, you bastard.", next: 'm5_refuse_b' },
       { text: "Counter-offer: kiss my entire airlock.", next: 'm5_refuse_c' },
+      { text: "…Send the paperwork across.", next: 'm5_accept' },
     ],
   },
 };

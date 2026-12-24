@@ -68,6 +68,7 @@ export function showSettings(onClose) {
       cycle('Renderer (reloads)', 'renderer', ['auto', 'webgl'], () => { save(); ui.toast('Reloading with ' + (st.renderer === 'webgl' ? 'WebGL2 compatibility' : 'WebGPU when available') + '…'); setTimeout(() => location.reload(), 700); }),
       el('div.set-row', el('label', { text: 'Fullscreen' }), el('button.btn.small', { text: 'Toggle', onclick: toggleFullscreen })),
       range('Camera zoom', 'zoom', 0.5, 2.2, 0.05, (v) => v.toFixed(2) + '×'),
+      cycle('Film effects (grain, fringing)', 'film', ['subtle', 'full', 'off']),
       range('Screen shake', 'shake', 0, 1.5, 0.1, pct),
       range('Flashes & aberration', 'flash', 0, 1, 0.1, pct),
       el('h3', { text: 'Audio' }),

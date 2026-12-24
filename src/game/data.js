@@ -118,7 +118,7 @@ export const UNLOCKS = {
   5: ['lance', 'sink', 'emp', 'drones', 'ventamp', 'pipgun'],
   6: ['hydra', 'swarm', 'lanterncore', 'slip', 'starve', 'bulwark', 'mirror', 'ouroboros', 'overseer'],
 };
-export const STORY_REWARD = { 1: 160, 2: 300, 3: 420, 4: 600, 5: 850, 6: 1500 };
+export const STORY_REWARD = { 1: 160, 2: 280, 3: 360, 4: 440, 5: 560, 6: 900 };
 
 export const DEFAULT_LOADOUT = { primary: 'rivet', secondary: null, reactor: 'lump', engine: 'tug', radiator: 'fins', plating: 'scrapplate', shield: null, tether: 'tow', util1: null, util2: null };
 

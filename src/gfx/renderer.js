@@ -149,7 +149,8 @@ export const gfx = {
   // ── camera ─────────────────────────────────────────────────────────────
   updateCamera(dt) {
     const c = this.cam, cam = this.camera;
-    c.h += (c.th - c.h) * Math.min(1, dt * 5);
+    if (c.slowT > 0) c.slowT -= dt;
+    c.h += (c.th - c.h) * Math.min(1, dt * (c.slowT > 0 ? 1.5 : 5));
     c.shake = Math.max(0, c.shake - dt * 1.9);
     const sh = c.shake * c.shake * S.settings.shake;
     const t = performance.now() * 0.001;
@@ -210,8 +211,8 @@ export const gfx = {
         u.set(sp.x / this.w, this.backendFlipY ? 1 - sp.y / this.h : sp.y / this.h, (worldR / (hh * 2)), s.str * k);
       } else u.w = 0;
     }
-    this._flash = Math.max(0, (this._flash || 0) - dt * 2.2); this.u.flashAmt.value = this._flash;
-    this._chroma = Math.max(0, (this._chroma || 0) - dt * 3.0); this.u.chroma.value = 0.0035 + this._chroma * 0.03;
+    this._flash = Math.max(0, (this._flash || 0) - dt * 4.2); this.u.flashAmt.value = this._flash;
+    this._chroma = Math.max(0, (this._chroma || 0) - dt * 3.0); const film = S.settings.film === 'full' ? 1 : S.settings.film === 'off' ? 0 : 0.42; this.u.chroma.value = 0.0035 * film + this._chroma * 0.022; this.u.grain.value = 0.035 * film;
     this.post.render();
   },
   fade(v) { this.u.fadeAmt.value = v; },
