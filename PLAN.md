@@ -94,5 +94,12 @@ Commit + push after every milestone. dist/ rebuilt each push.
 - 3:24–3:30 response to judge #5: kick lesson counts a yank and says so; pods get a wider grab cone, release the cable on tear and can be chewed through by gunfire as a fallback; silent releases wait before re-casting; vent lesson needs two nova kills (60 s escape); tutorial capped at A; only real slings count as sling kills; agent `moveTo` wins over `move`; callouts stack in screen space; GPU bursts toned so ships stay readable; distant bosses stay in frame; cat tribute label.
 - Scores so far (five independent blind judges, none anchored): 73.5 → 74 → 76.5 → 74.5 → 74. Each fresh judge finds new second-order issues as the first-order ones are closed; consistent verdict: story, hub, platform and verbs are strong, the ceiling is hands-on combat feel and spectacle that cannot be verified headless.
 
+## 6b. Known limits (honest list)
+- **Never played by a human hand.** Feel was tuned from measurements (0→top speed in ~150 ms, stop in ~200 ms, 120 Hz fixed step, input polled at frame top) and from five-plus blind reviews driving the game through its own agent API. Nobody has held a pad.
+- **Audio has never been heard.** The procedural synth was level-checked with a meter only.
+- **WebGPU output was never seen.** Headless Chrome here only offers a software adapter that loses its instance; all screenshots are the WebGL2 backend of the same WebGPURenderer. Shipped mitigations: on WebGPU the game samples its own presented canvas for the first two seconds and reloads on WebGL2 if it reads back black; boot failures, repeated render-loop exceptions and device loss take the same one-time exit; Settings → Renderer can force either.
+- **Online play** passed scripted two-page tests (BroadcastChannel and real WebRTC on one machine). Different networks / NAT without TURN, and a third pilot, are untested; guests have no client-side prediction.
+- **Balance** was tuned against a bot that aims perfectly, dodges badly and never shops. Human difficulty is an estimate; Story / Standard / Brutal, Pip rescues, checkpoints and the fail-screen offer exist to absorb the error.
+
 ## 7. Test tooling
 `bun tools/pt.js tools/scn/<name>.js` — headless playtests (serves a frozen copy of dist/). `full.js` plays the whole story through `window.badPenny`; `mksave.js` makes sealed saves for any stage; `net-test.js` runs host+guest pages.
