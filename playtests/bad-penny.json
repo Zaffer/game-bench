@@ -1,0 +1,26 @@
+{
+  "commit": "0ce3970c0913c490725006a859d98a1a4ba364fe",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-24",
+  "progress": "It finished the six-mission story in about 24 minutes of flight time, plus the hub time for talks, builds and logs, and ended on the second ship frame with a tier 3 gun. It was downed 5 times in the winning runs (3 at the frigate Fine Print, 2 at the last boss Echo) and failed one sortie at the Fine Print for real, and one more on purpose by standing still. In the endgame it won a threat 3 contract, lost the Echo duel 0-3 twice and played 3 dice matches (1 win). It used the game's agent page (?agent=1, a text view of the screen and a virtual gamepad that runs mission time only while an input is held) for most of the play, and real keys, mouse, touch and a simulated controller for the rest.",
+  "summary": "Bad Penny is a twin-stick salvage shooter about a debt-ridden tug crew who keep finding their own wreck, with a ship hub between sorties. Its strong part is the writing: the time-loop story, the twist in log 4 and the ending all land, and the crew are funny and sad in turn. The flying has real tools (heat and vent, kick, a tether that slings rocks), ten kinds of enemy with their own answers, three bosses that can beat you, and a deep fitting screen with a power budget. The hub also has a dice game with 5 opponents and 12 rods to win, real-time builds and probes, couch and online co-op and duels. What holds it back is small: crew talks that give away the twist early, tiny text on an upright phone, and an easy first half before a hard frigate.",
+  "scores": [
+    ["Pick up and play", 9],
+    ["Combat", 8],
+    ["Calm activities", 8],
+    ["Progression", 9],
+    ["World and story", 9],
+    ["Look", 8],
+    ["Required functions", 9],
+    ["Extras", 9],
+    ["Faults and performance", 8]
+  ],
+  "faults": [
+    "After mission 4, four crew talks about the twist are open while log 4 is still decrypting (a wait of 30 to 75 seconds), and the captain's talk told me \"Don't trust the new pilot\" was about me before the log played.",
+    "On an upright phone (390 by 844) much of the hub, settings and fabricator text is only 5.6 to 8 CSS pixels high, and the rescue counter sits under the pause button.",
+    "The first four missions took 1 to 3 minutes each without one rescue, then the 5200 hp frigate in mission 5 downed me 3 times in the winning run and failed the sortie once before that.",
+    "With two controllers, ENTER THE SIM starts the solo Echo duel with no word of why unless the second controller has already pressed a button in the hub.",
+    "The elite at the end of a threat 3 contract is the story's frigate again, still named M.C.V. FINE PRINT in the debrief after that ship was destroyed in mission 5."
+  ],
+  "untested": "sound, the real install prompt, a real phone and a real controller (both were simulated), online play between two computers (it linked in 6 seconds between two browsers on one machine), Story and Brutal difficulty, the dice matches against Kettle, Vane and Voss, and the third ship frame."
+}
