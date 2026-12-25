@@ -859,6 +859,9 @@ export const W = {
     // a boss (or duel rival) is a camera subject too: lean toward it and widen so you fight a ship, not a chevron
     let bossFit = 0; { let b = null, bd = 72; for (const e of this.enemies) { if (!e.def.boss || e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy); if (d < bd) { bd = d; b = e; } } if (b) { const w = 0.5, my = 84 * S.settings.zoom * 0.3, mx = my * gfx.camera.aspect; /* never lean so far that the pilot leaves the frame */ const ox = clamp((b.x - cx) * w, -mx, mx), oy = clamp((b.y - cy) * w, -my, my); cx += ox; cy += oy; bossFit = Math.max(Math.abs(b.x - cx) / gfx.camera.aspect, Math.abs(b.y - cy)) * 2.1 + b.r * 2 + 10; } }
     if (n > 1) cy -= (maxy - miny) * 0.06 + 1.5;
+    // whatever leans the camera (a boss, a focus point), a solo pilot stays inside a safe box — and clear of the radio panel at the bottom
+    const solo = n === 1 ? this.players.find((q) => q && !(this.camSkip && this.camSkip(q))) : null;
+    if (solo) { const hh = Math.min(c.h || 40, c.th || 40), sx = hh * gfx.camera.aspect * 0.36, up = hh * 0.36, dn = hh * 0.24; cx = clamp(cx, solo.x - sx, solo.x + sx); cy = clamp(cy, solo.y - up, solo.y + dn); }
     const k = Math.min(1, dt * 6.5);
     c.x += (cx - c.x) * k; c.y += (cy - c.y) * k;
     const z = S.settings.zoom;
