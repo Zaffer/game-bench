@@ -13,5 +13,7 @@
   { "slug": "coalbearers", "model": "Claude Opus 5.6", "released": "2026-12-21", "started": "2026-12-22T00:01:58-05:00", "genre": "ARPG", "commit": "7a7eff3415b8ed73016c3e2e838ce9f7671eb4f3", "prompt": "0.8" },
   { "slug": "tenderhook", "model": "Claude Opus 5.6", "released": "2026-12-21", "started": "2026-12-22T23:43:22-05:00", "genre": "Space Shooter", "commit": "bc08e816f6e3623a4dbc3db3c120663cb1fc32bb", "prompt": "0.8" },
   { "slug": "wakefall", "model": "GPT-6.3 Astra", "released": "2026-12-11", "genre": "Space Shooter", "commit": "63a35d073d3fd65f132e80edaf4660902c16cbd7", "prompt": "0.8" },
-  { "slug": "cinderwake", "model": "Gemini 4 Neon", "released": "2026-11-18", "genre": "Space Shooter", "commit": "33be00d1cbc98b3cf435818144c432deeb84450c", "prompt": "0.8" }
+  { "slug": "cinderwake", "model": "Gemini 4 Neon", "released": "2026-11-18", "genre": "Space Shooter", "commit": "33be00d1cbc98b3cf435818144c432deeb84450c", "prompt": "0.8" },
+  { "slug": "bad-penny", "model": "Claude Fable 5.2", "released": "2026-11-09", "started": "2026-12-24T11:22:11-05:00", "genre": "Space Shooter", "commit": "0ce3970c0913c490725006a859d98a1a4ba364fe", "prompt": "0.9",
+    "pauses": [["2026-12-24T15:42:00-05:00", "2026-12-24T18:52:00-05:00"]] }
 ]

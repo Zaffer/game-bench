@@ -94,15 +94,16 @@ The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and w
 
 Coalbearers is the one game whose first commit doesn't hold its memo. Its branch began from the commit of MEMO v0.7, and the two files of v0.8 were put into its folder by hand before the model was started. They were committed after the game was finished: its memo is the `MEMO.md` and the `GENRE.md` of the commit `79f5052` on its branch. Leave the `MEMO.md` at the root of its export out of the test folder, since that one is the v0.7 text.
 
-The first three Space Shooters don't have a `GENRE.md` in their first commit either: that commit holds every genre file under its own name, since the choice of the genre was not committed. Take the genre for their test folders from here:
+The first four Space Shooters don't have a `GENRE.md` in their first commit either: that commit holds every genre file under its own name, since the choice of the genre was not committed. Take the genre for their test folders from here:
 
 | Game | `GENRE.md` for the test |
 | --- | --- |
 | Wakefall | `GENRE-SPACE_SHOOTER.md` of its first commit (the branch has no `GENRE.md`) |
 | Cinderwake | `GENRE-SPACE_SHOOTER.md` of its first commit (the same text as its `GENRE.md`) |
 | Tenderhook | `GENRE.md` of its entry's commit. The genre file was changed before the model was started, so the one in its first commit is an older text |
+| Bad Penny | `GENRE.md` of its entry's commit. Its first commit (MEMO v0.9) holds every genre file under its own name, and the genre file was changed before the model was started, so the one there is an older text |
 
-The `MEMO.md` of Wakefall and of Cinderwake is that of the first commit, as for the other games. Tenderhook's is the `MEMO.md` of its entry's commit, like its genre: the memo was changed before the model was started too (a build time of 5 hours in place of 12), so the one in its first commit is an older text. The three games were made from the same two texts.
+The `MEMO.md` of Wakefall and of Cinderwake is that of the first commit, as for the other games. Tenderhook's is the `MEMO.md` of its entry's commit, like its genre: the memo was changed before the model was started too (a build time of 5 hours in place of 12), so the one in its first commit is an older text. The three games were made from the same two texts. Bad Penny's `MEMO.md` is that of its first commit, the v0.9 text.
 
 **The tester doesn't know which model made the game**, and the site says so. That is why it is a new agent for each test, why its folder holds no git history (a commit message can name the model), and why it is told nothing about the game. The folder is inside this repository, so `games.json` and the history are in the folders above it: the tester's prompt tells it to stay in its own folder and read nothing outside it. An agent that has seen `games.json` can't be the tester.
 
