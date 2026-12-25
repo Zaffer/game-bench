@@ -69,6 +69,7 @@ let notice = { vote: '', pair: '', cloud: '', saves: '' }; // pair: the pair the
 const seen = new Set(json('gb:seen', [])); // games whose play test score this visitor opened
 let used = null; // what the site keeps on this device, from the browser: { bytes, copies }
 let open = null; // the game whose details window is open
+let swaps = null; // { slug, at }: the order of that game's pictures after the visitor's swaps, the large one first
 let bare = false; // the visitor asked to see the ranking now (step 2), before they have voted
 let wide = false; // the ranking shows all its numbers
 let draft = ''; // what the visitor typed in the code field, kept while the page is drawn again
@@ -335,6 +336,29 @@ function maker(g) {
       h('li', {}, h('a', { href: `${at}/blob/${g.commit}/MEMO.md` }, `Prompt ${g.prompt}`))));
 }
 
+// The pictures at the top of the details: the first one large, the others small in a row below it.
+// A small picture is a button: a press swaps it with the large one, so each can be seen large in the
+// one place. The order is kept while the window is drawn again, and starts over when the window is
+// closed or shows another game.
+function shots(g, pics, named) {
+  if (!swaps || swaps.slug !== g.slug || swaps.at.length !== pics.length) swaps = { slug: g.slug, at: pics.map((_, i) => i) };
+  const at = swaps.at;
+  const img = (i) => h('img', { src: pics[i], alt: '' });
+  const row = h('div', { className: g.cover ? 'shots covered' : 'shots' }, img(at[0]));
+  const label = (i) => `Show ${named(i).toLowerCase()} large`;
+  at.slice(1).forEach((_, n) => {
+    const b = h('button', { type: 'button', ariaLabel: label(at[n + 1]), onclick: () => {
+      const large = row.firstElementChild;
+      row.prepend(b.firstElementChild);
+      b.append(large);
+      [at[0], at[n + 1]] = [at[n + 1], at[0]];
+      b.ariaLabel = label(at[n + 1]);
+    } }, img(at[n + 1]));
+    row.append(b);
+  });
+  return row;
+}
+
 function details() {
   const box = $('detail');
   if (!open) {
@@ -342,13 +366,13 @@ function details() {
     return;
   }
   const g = open;
-  // The cover first, then the game's own pictures. With a cover the three pictures are one row below it.
+  // The cover first, then the game's own pictures. With a cover the three pictures are one row below it (shots).
   const pics = [g.cover, ...(g.screens.length ? g.screens : [g.shot])].filter(Boolean);
   const named = (i) => (g.cover ? (i ? `Picture ${i}` : 'Cover') : `Picture ${i + 1}`);
   box.replaceChildren(...[
     h('button', { type: 'button', className: 'close', ariaLabel: 'Close', onclick: () => box.close() }, '×'),
     h('div', { className: 'scroller' },
-      pics.length && !plain ? h('div', { className: g.cover ? 'shots covered' : 'shots' }, pics.map((src) => h('img', { src, alt: '' }))) : null,
+      pics.length && !plain ? shots(g, pics, named) : null,
       h('div', { className: 'sheet' },
       h('div', { className: 'head' },
         h('div', {}, h('h2', {}, g.title), g.tagline ? h('p', {}, g.tagline) : null),
@@ -980,6 +1004,7 @@ $('order').addEventListener('change', () => { order = $('order').value; draw(); 
 $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) $('detail').close(); }); // a click beside the window
 $('detail').addEventListener('close', () => {
   open = null;
+  swaps = null;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 });
 window.addEventListener('hashchange', route);

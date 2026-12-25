@@ -384,7 +384,11 @@ dialog::backdrop { background: rgb(8 6 14 / 0.72); }
 }
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--sunk); }
 .shots img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-.shots img:first-child { grid-column: 1 / -1; }
+.shots > :first-child { grid-column: 1 / -1; }
+/* A small picture is a button: a press swaps it with the large one. */
+.shots button { padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
+.shots button:hover img, .shots button:focus-visible img { filter: brightness(1.18); }
+.shots button:focus-visible { z-index: 1; outline-offset: -2px; }
 .shots.covered { grid-template-columns: repeat(3, 1fr); } /* the cover, and the game's three pictures in one row below it */
 .sheet { padding: 1.25rem 1.5rem 1.6rem; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.9rem 1.5rem; }

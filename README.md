@@ -154,7 +154,7 @@ The commit comes after the entry's commit, so it is kept as a direct edit is (th
 
 A game made before MEMO v0.7 has its three pictures already, in the folder that is served, since its memo asked for them there, and its cover went in afterwards as a direct edit. A promo file at the root of a branch takes the place of one of the same name in its `dist/`. `PROMO.md` is one file, with no version in its name, like `PLAYTEST.md`.
 
-The cover is the first picture of the game everywhere on the site: on its card on the rank page, at the top of its details with the game's three pictures in a row below, in a vote, and on its share card. A game with no cover has its own first picture there. The trailer is served at `<slug>/trailer.mp4`, and the site doesn't show it yet.
+The cover is the first picture of the game everywhere on the site: on its card on the rank page, at the top of its details with the game's three pictures in a row below, in a vote, and on its share card. A game with no cover has its own first picture there. In the details a click on a small picture swaps it with the large one, so each picture can be seen large in the same place. The trailer is served at `<slug>/trailer.mp4`, and the site doesn't show it yet.
 
 ## Direct edits
 
