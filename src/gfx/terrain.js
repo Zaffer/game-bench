@@ -105,7 +105,7 @@ export class Terrain {
     const alb = base.rgb.mul(mix(1, 0.55, U.wet)).toVar();
     const n2 = nNode();
     m.colorNode = Fn(() => { const c = alb.toVar(); c.assign(c.mul(clamp(hC.sub(0.5).mul(1.1).add(1), 0.45, 1.3))); c.assign(c.mul(dc.a.oneMinus()).add(dc.rgb)); return vec4(c.mul(cloudShade(w)), 1); })();
-    m.roughnessNode = clamp(mix(base.a, 0.13, wetA.mul(0.92)).sub(dc.a.mul(0.12)).sub(U.wet.mul(0.2)), 0.08, 1);
+    m.roughnessNode = clamp(mix(base.a, 0.27, wetA.mul(0.92)).sub(dc.a.mul(0.12)).sub(U.wet.mul(0.2)), 0.08, 1);
     m.metalnessNode = float(0);
     const geoN = varying(attribute('normal', 'vec3'));
     const nx = n2.x.mul(mix(0.9, 0.08, wetA)).sub(hx.mul(3.2)), nz = n2.y.mul(mix(0.9, 0.08, wetA)).sub(hz.mul(3.2));

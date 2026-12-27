@@ -5,11 +5,11 @@ import { T } from './fx.js';
 import { SUPPORT } from './weapons.js';
 
 export class Support {
-  constructor(g) { this.g = g; this.shells = []; this.jets = []; this.pods = []; this.flights = []; }
+  constructor(g) { this.g = g; this.shells = []; this.jets = []; this.pods = []; this.flights = []; this.zones = []; }
   clear() { this.shells.length = this.jets.length = this.pods.length = this.flights.length = 0; }
   call(id, x, z, a, p) {
-    const g = this.g, S = SUPPORT[id]; g.stats.calls++; g.audio.ui('confirm'); const d = dist(x, z, p.x, p.z); if (S.r > 3 && d < S.r + 1.5) { g.hud?.banner('DANGER CLOSE', 'Kills near you pay triple', 1.5); g.audio.say('danger'); }
-    if (id === 'mortar') { g.radio('HAMMER', 'Shot, over. Nine rounds on the way.'); for (let i = 0; i < 9; i++) { const q = i ? rnd(6.28) : 0, r = i ? Math.sqrt(rnd()) * 5.6 : 0; this.incoming(x + Math.sin(q) * r, z + Math.cos(q) * r, { r: 3.9, dmg: 190, t: 1.5 + i * 0.24, team: 0, owner: p, src: 'support' }); } }
+    const g = this.g, S = SUPPORT[id]; g.stats.calls++; g.audio.ui('confirm'); const d = dist(x, z, p.x, p.z); if (S.r > 3 && d < S.r + 1.5) { g.hud?.callout('DANGER CLOSE', 'Kills near you pay triple'); g.audio.say('danger'); }
+    if (id === 'mortar') { g.radio('HAMMER', 'Shot, over. Nine rounds on the way.'); this.zones.push({ x, z, t: 3.6 }); for (let i = 0; i < 9; i++) { const q = i ? rnd(6.28) : 0, r = i ? Math.sqrt(rnd()) * 5.6 : 0; this.incoming(x + Math.sin(q) * r, z + Math.cos(q) * r, { r: 3.9, dmg: 190, t: 1.5 + i * 0.24, team: 0, owner: p, src: 'support' }); } }
     if (id === 'gunrun') { g.radio('RAPIER', 'Tally target. Guns, guns, guns.'); this.jets.push({ x, z, a, t: -1.15, p, n: 0 }); g.audio.at('jet', x, z); }
     if (id === 'sentry') { g.radio('MULE', 'Sentry away. Mind your head.'); this.pods.push({ x, z, t: 1.0, kind: 'sentry', p, a }); }
     if (id === 'resupply') { g.radio('MULE', 'Resupply coming down on your mark.'); this.pods.push({ x, z, t: 1.0, kind: 'resupply', p, a }); }
@@ -17,8 +17,8 @@ export class Support {
   // One falling round with a ground ring that closes as it lands.
   incoming(x, z, o) { this.shells.push({ x, z, r: o.r, dmg: o.dmg, t: o.t, t0: o.t, team: o.team ?? 1, owner: o.owner, src: o.src ?? 'mortar', fx: o.fromX ?? x + rndS(4), fz: o.fromZ ?? z - 6, fy: o.fromY ?? 26, quiet: o.quiet, low: o.low, wh: 0 }); if (this.shells.length > 90) this.shells.shift(); }
   update(dt) {
-    const g = this.g, w = g.world;
-    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i]; s.t -= dt; const k = clamp(1 - s.t / s.t0), y = w.at(s.x, s.z); g.fx.marks.add(0, s.x, y, s.z, s.r, s.team === 1 ? '#ff2a1a' : '#ffd23f', s.team === 1 ? 0.85 : 0.55, k); if (!s.wh && s.t < 0.75 && !s.quiet) { s.wh = 1; g.audio.at('incoming', s.x, s.z, 0.6); }
+    const g = this.g, w = g.world; for (let i = this.zones.length - 1; i >= 0; i--) { const q = this.zones[i]; q.t -= dt; g.fx.marks.add(2, q.x, w.at(q.x, q.z), q.z, 7.2, '#ffd23f', 0.45); if (q.t <= 0) this.zones.splice(i, 1); }
+    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i]; s.t -= dt; const k = clamp(1 - s.t / s.t0), y = w.at(s.x, s.z); g.fx.marks.add(s.team === 1 ? 0 : 6, s.x, y, s.z, s.team === 1 ? s.r : 1.1, s.team === 1 ? '#ff2a1a' : '#ffd23f', s.team === 1 ? 0.85 : 0.7, k); if (!s.wh && s.t < 0.75 && !s.quiet) { s.wh = 1; g.audio.at('incoming', s.x, s.z, 0.6); }
       const u = clamp(1 - s.t / Math.min(s.t0, s.low ? s.t0 : 0.6)); if (s.t < (s.low ? s.t0 : 0.6)) { s.px = lerp(s.fx, s.x, u); s.pz = lerp(s.fz, s.z, u); s.py = s.low ? lerp(s.fy > 20 ? 8 : s.fy, y, u * u) : lerp(24, y, u); g.fx.trail(s.px, s.py, s.pz, 0.9); }
       if (s.t <= 0) { this.shells.splice(i, 1); g.combat.explode(s.x, s.z, { r: s.r, dmg: s.dmg, team: s.team, src: s.src, owner: s.owner }); } }
     for (let i = this.jets.length - 1; i >= 0; i--) { const j = this.jets[i]; j.t += dt; const dx = Math.sin(j.a), dz = Math.cos(j.a), sp = 52, pos = j.t * sp; j.jx = j.x + dx * (pos - 26); j.jz = j.z + dz * (pos - 26); const len = 24; while (j.n < 34 && j.t > 0.05 + j.n * 0.016) { const u = j.n / 34, s = rndS(2.2), px = j.x + dx * (u - 0.5) * len + dz * s, pz = j.z + dz * (u - 0.5) * len - dx * s; j.n++; const y = w.at(px, pz); g.fx.beams.add(px - dx * 9, y + 13, pz - dz * 9, px, y, pz, 0.12, '#ffd070', 8); if (j.n % 2 === 0) g.combat.explode(px, pz, { r: 2.7, dmg: 120, team: 0, src: 'support', owner: j.p }); if (j.n === 2) g.audio.at('brrt', j.x, j.z); } if (Math.random() < 0.8 && j.t < 0.9) g.fx.p.emit(T.SMOKE, 2, { x: j.jx, y: 14.5, z: j.jz, spread: 0.4, v0: 0, v1: 0.6, l0: 0.5, l1: 1.2, s0: 0.3, s1: 1, color: '#c8c4bc', g: 0 }); g.fx.marks.add(5, j.jx, w.at(j.jx, j.jz), j.jz, 6, '#000000', 0.5); if (j.t < 0.3 && !j.show) g.fx.marks.add(3, j.x, w.at(j.x, j.z), j.z, 12, '#ffd23f', 0.8, 1, j.a, 3.2 / 12); if (j.t > 2.4) this.jets.splice(i, 1); }

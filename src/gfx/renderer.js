@@ -15,7 +15,7 @@ export class Gfx {
     await r.init(); this.webgpu = !!r.backend.isWebGPUBackend; container.append(r.domElement);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 1, 160); this.scene.add(this.cam);
     this.sun = new THREE.DirectionalLight('#ffffff', 3); this.sun.castShadow = true; this.scene.add(this.sun, this.sun.target); this.hemi = new THREE.HemisphereLight('#8899aa', '#554433', 1); this.scene.add(this.hemi);
-    this.torch = new THREE.SpotLight('#dfe9ff', 0, 30, 0.42, 0.55, 1.2); this.torch.position.set(0, -20, 0); this.torch.castShadow = this.settings.quality >= 2; this.torch.shadow.mapSize.set(1024, 1024); this.torch.shadow.camera.near = 0.6; this.torch.shadow.bias = -0.002; this.scene.add(this.torch, this.torch.target);
+    this.torch = new THREE.SpotLight('#dfe9ff', 0, 34, 0.58, 0.6, 1.15); this.torch.position.set(0, -20, 0); this.torch.castShadow = this.settings.quality >= 2; this.torch.shadow.mapSize.set(1024, 1024); this.torch.shadow.camera.near = 0.6; this.torch.shadow.bias = -0.002; this.scene.add(this.torch, this.torch.target);
     this.applyQuality(); this.buildPost(); addEventListener('resize', () => this.resize()); this.resize();
   }
   applyQuality() { const q = this.settings.quality, s = this.sun.shadow, n = q >= 2 ? 3072 : q === 1 ? 2048 : 1024; s.mapSize.set(n, n); const e = 27; Object.assign(s.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 110 }); s.bias = -0.0004; s.normalBias = 0.035; s.radius = 2.2; s.camera.updateProjectionMatrix(); }

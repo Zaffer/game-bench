@@ -74,6 +74,7 @@ h1 .cl{position:relative}h1 svg{position:absolute;left:-7%;top:-22%;width:114%;h
 .hand{font:400 clamp(26px,2.7vw,40px)/1 var(--h);color:#ff7a5c;margin:clamp(12px,2.4vh,26px) 0 0 clamp(150px,25vw,420px);transform:rotate(-3deg);animation:fadein .5s 1.4s both}@keyframes fadein{from{opacity:0}}
 .title nav{margin-top:clamp(18px,4.5vh,54px);display:grid;justify-items:start;gap:2px}
 .title nav button,.title nav a{background:none;border:0;padding:5px 0;font-size:25px;font-weight:500;cursor:pointer;text-decoration:none;text-align:left;color:var(--paper)}
+.title nav .lk{opacity:.55;cursor:default}.title nav .lk small{font-size:17px;margin-left:6px}
 .title nav .big{font-size:36px;font-weight:700;color:var(--sig);padding-bottom:9px}
 .title nav :is(button,a):is(:hover,:focus-visible){color:var(--sig);outline:0;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 .sheet{position:absolute;left:clamp(0px,4vw,70px);top:0;bottom:0;width:min(600px,100vw);padding:30px 40px 0;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);overflow:auto;box-shadow:0 0 60px rgba(0,0,0,.45);animation:sheet .32s cubic-bezier(.2,.9,.2,1);scrollbar-color:var(--rule) transparent}

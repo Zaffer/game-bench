@@ -24,7 +24,7 @@ export class Menu {
   title() {
     const s = this.app.save, any = Object.keys(s.done).length; const next = this.app.missions.findIndex((m) => !s.done[m.id]);
     return `<main class="title"><h1><span>DANGER</span><span class="cl">CLOSE<svg viewBox="0 0 420 150" aria-hidden="true"><path d="M212 11C98 4 14 38 11 80c-3 41 96 62 214 58 112-4 187-34 184-75C406 25 300 6 172 14"/></svg></span></h1><p class="hand">that&rsquo;s us, by the way</p>
-      <nav>${btn('play', any ? (next < 0 ? 'Operations' : 'Continue: ' + this.app.missions[next].title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())) : 'Start operation 1', 'big', 'data-first')}${any ? btn('ops', 'Operations') : ''}${this.app.endless ? btn('endless', 'Final Protective Fire') : ''}${s.done.night || this.app.unlockAll ? btn('gauntlet', 'Named Targets') : ''}${btn('armory', 'Armory')}${btn('controls', 'Controls')}${btn('settings', 'Settings')}<a href="/" class="exit">Exit to site</a></nav></main>`;
+      <nav>${btn('play', any ? (next < 0 ? 'Operations' : 'Continue: ' + this.app.missions[next].title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())) : 'Start operation 1', 'big', 'data-first')}${any ? btn('ops', 'Operations') : ''}${this.app.endless ? btn('endless', 'Final Protective Fire') : ''}${s.done.night || this.app.unlockAll ? btn('gauntlet', 'Named Targets') : '<button disabled class="lk">Named Targets <small>after operation 3</small></button>'}${btn('armory', 'Armory')}${btn('controls', 'Controls')}${btn('settings', 'Settings')}<a href="/" class="exit">Exit to site</a></nav></main>`;
   }
   ops() {
     const s = this.app.save, M = this.app.missions, open = (i) => i === 0 || !!s.done[M[i - 1].id] || this.app.unlockAll; const i = Math.min(this.sel.m, M.length - 1), m = M[i];

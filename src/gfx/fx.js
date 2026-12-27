@@ -259,6 +259,8 @@ export class Markers extends StorageQuads {
       }).ElseIf(ty.equal(4), () => { // objective zone: slow pulse
         const w = fract(U.time.mul(0.45)); al.assign(ring(float(0.97), px).add(ring(w, float(0.03)).mul(w.oneMinus()).mul(0.7)).add(smoothstep(0.2, 1, r).mul(step(r, 0.97)).mul(0.16)));
         const arc = step(an, pr).mul(ring(float(0.88), px.mul(2))); al.assign(al.add(arc));
+      }).ElseIf(ty.equal(6), () => { // friendly shell: a thin closing ring, never a fill
+        al.assign(ring(pr.oneMinus().mul(0.8).add(0.12), px.mul(0.8)).add(smoothstep(0.1, 0.05, r)));
       }).Else(() => { // soft blob shadow
         al.assign(smoothstep(1, 0, r).mul(0.6));
       });

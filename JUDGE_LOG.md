@@ -17,3 +17,18 @@ Combat feel 19/25, look 16/20, readability 9/15, content 13/15, enemies 8/10, au
 12. Results count redeployments wrongly, odd gaps in numerals, player 2 HUD is a debug line.
 
 Keep: grease-pencil identity and map sheets, radio writing, active reload, danger-close scoring, the tank mission, the Behemoth, telegraphs in daylight.
+
+## Round 2: 81.5/100  (build "harrier", 12:45), blind A/B against the round 1 build: preferred the new one, "clear"
+Combat feel 20/25, look 16/20, readability 12/15, content 12.5/15, enemies 8/10, audio 3.5/5, stability 9.5/10.
+
+1. Iron Rain has no pressure; the tank soaks up everything. Force a section on foot, let rockets disable it.
+2. Friendly mortar rings bury the fight. Outline only.
+3. Endless opens too slowly.
+4. Blackout too dark between lamps. 5. Lightning and wet glare white out the lower left.
+6. Danger and scoring continue after "Mission complete".
+7. Tutorial tips turn up in later missions and over bosses.
+8. Roles still alike at play distance.
+9. Too much empty ground.
+10. Objectives repeat: give each mission one rule of its own.
+11. Titles and pickup names cover the middle of the fight.
+12. Mix has little headroom. Also: show Named Targets as locked rather than hiding it.
