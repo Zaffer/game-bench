@@ -1,6 +1,6 @@
 # DANGER CLOSE
 
-A twin-stick military shooter for the browser, in Three.js on WebGPU. Seven operations, an endless mode, a boss time trial, same-screen co-op.
+A twin-stick military shooter for the browser, in Three.js on WebGPU. Seven operations, an endless mode, a boss time trial, a firing range, same-screen co-op.
 Kills made with explosives close to yourself pay triple and refund the support that made them, which is the whole idea.
 
 ## Run it
@@ -17,7 +17,7 @@ All paths are relative, so it works from any sub-path. "Exit to site" on the tit
 | Roll | Space or Shift | A or left bumper |
 | Reload, again in the yellow window for a perfect one | R | X |
 | Frag (hold, release) | right click or G | right bumper |
-| Fire support (hold, release), choose | F, 1 to 4 or wheel | left trigger, d-pad |
+| Fire support (hold, release), choose | F, number keys or wheel | left trigger, d-pad |
 | Swap / use / pause | Q / E / Esc or P | Y / X / Start |
 
 Touch has twin virtual sticks and buttons.

@@ -71,7 +71,7 @@ export class Input {
     const l = Math.hypot(a.mx, a.my); if (l > 1) { a.mx /= l; a.my /= l; }
     a.aim = 'mouse'; a.fire = M.l; a.firePress = P.has('MouseL'); a.reload = P.has(B.reload); a.swap = P.has(B.swap); a.grenade = M.r || K.has(B.grenade); a.roll = P.has(B.roll) || (P.has('ShiftLeft') && !Object.values(B).includes('ShiftLeft'));
     a.use = K.has(B.use); a.usePress = P.has(B.use); a.support = K.has(B.support); a.wheel = M.wheel;
-    for (let i = 1; i <= 4; i++) if (P.has('Digit' + i)) a.slot = i - 1;
+    for (let i = 1; i <= 7; i++) if (P.has('Digit' + i)) a.slot = i - 1;
     a.pause = P.has('Escape') || P.has('KeyP');
     const states = [a];
     const pad = (s, p) => {

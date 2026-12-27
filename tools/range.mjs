@@ -1,0 +1,8 @@
+// bun tools/range.mjs <outprefix> : armory, firing range, rack pickup, pause and back, with real mouse and keys
+import {launch} from './lib.mjs';const h=await launch({width:1600,height:900}),p=h.page;await p.waitForFunction(()=>window.__ready);await p.evaluate(()=>{__app.noBlurPause=true});
+const S=process.argv[2];await p.mouse.click(5,5);await p.evaluate(()=>__app.menu.act('armory'));await p.waitForTimeout(500);await h.shot(S+'0.jpg');await p.click('[data-a=range]');await p.waitForFunction(()=>__app.state==='play');await p.waitForTimeout(2600);
+await p.mouse.move(700,250);await p.mouse.down();await p.waitForTimeout(1500);await h.shot(S+'1.jpg');await p.mouse.up();
+// walk to a rack with real keys and take the minigun
+await p.evaluate(()=>{const g=__app.game,q=g.players[0];q.x=10.5;q.z=9.6});await p.keyboard.down('KeyW');await p.waitForTimeout(200);await p.keyboard.up('KeyW');await p.keyboard.press('KeyE');await p.waitForTimeout(300);console.log(await p.evaluate(()=>{const q=__app.game.players[0];return [q.guns.map(g=>g?.id),q.cur,q.x,q.z,__app.game.drops.items.length]}));
+await p.mouse.move(760,300);await p.mouse.down();await p.waitForTimeout(2600);await h.shot(S+'2.jpg');await p.mouse.up();await p.keyboard.press('Digit7');await p.waitForTimeout(200);console.log(await p.evaluate(()=>[__app.game.players[0].sup,__app.game.waveText,__app.game.enemies.filter(e=>e.alive).length,__app.game.stats.kills]));
+await p.keyboard.press('Escape');await p.waitForTimeout(400);await h.shot(S+'3.jpg');await p.click('[data-a=quit]');await p.waitForFunction(()=>__app.state==='menu');console.log(await p.evaluate(()=>[__app.save.req,__app.state]),h.errors);await h.browser.close();

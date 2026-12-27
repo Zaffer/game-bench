@@ -21,7 +21,7 @@ export class Player {
   }
   costOf(id) { return Math.round(SUPPORT[id].cost * (this.g.perk('cheap') ? 0.75 : 1)); }
   get gun() { return this.guns[this.cur] ?? this.side; }
-  give(id) { this.guns[1] = makeGun(id, 1); this.cur = 1; this.cancelReload(); this.swapT = 0.25; this.g.hud?.weapon(this); }
+  give(id) { const k = W[id].cls === 'primary' ? 0 : 1; this.guns[k] = makeGun(id, 1); this.cur = k; this.cancelReload(); this.swapT = 0.25; this.g.hud?.weapon(this); }
 
   update(dt, c) {
     const g = this.g, w = g.world, fx = g.fx; this.flash = Math.max(0, this.flash - dt * 6); this.inv = Math.max(0, this.inv - dt); this.sinceHit += dt; this.rollCd -= dt; this.cd -= dt; this.swapT -= dt; this.kick = damp(this.kick, 0, 14, dt);

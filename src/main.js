@@ -9,6 +9,8 @@ import { Menu } from './ui/menu.js';
 import { Game } from './game/game.js';
 import { paperMap } from './ui/map.js';
 import { MISSIONS } from './missions/index.js';
+import { RANGE } from './missions/range.js';
+import { SUPPORT_ORDER } from './game/weapons.js';
 import { ENDLESS, GAUNTLET } from './missions/endless.js';
 import { diorama } from './game/diorama.js';
 import { tally } from './game/record.js';
@@ -18,7 +20,7 @@ const $ = (s) => document.querySelector(s), qs = new URLSearchParams(location.se
 const boot = (k, t) => { $('#boot-bar s').style.transform = `scaleX(${k})`; if (t) $('#boot-txt').textContent = t; };
 
 class App {
-  constructor() { this.settings = loadSettings(); this.save = loadSave(); this.state = 'boot'; this.game = null; this.missions = MISSIONS; this.endless = ENDLESS; this.gauntlet = GAUNTLET; }
+  constructor() { this.settings = loadSettings(); this.save = loadSave(); this.state = 'boot'; this.game = null; this.missions = MISSIONS; this.endless = ENDLESS; this.gauntlet = GAUNTLET; this.range = RANGE; }
   async start() {
     if (!navigator.gpu || !(await navigator.gpu.requestAdapter().catch(() => null))) { if (!(await navigator.gpu?.requestAdapter().catch(() => null))) return this.noGpu(); }
     if (qs.has('q')) this.settings.quality = +qs.get('q');
@@ -33,7 +35,8 @@ class App {
   async toTitle(first) { const go = async () => { this.hud.show(false); const g = new Game(this, { demo: true, mission: MISSIONS[Math.floor(Math.random() * Math.min(1, MISSIONS.length))] }); await g.load((k) => first && boot(0.65 + k * 0.33)); diorama(g); this.game = g; this.state = 'menu'; this.menu.open('title'); if (this.audio.ctx.state === 'running') this.audio.music.start('menu'); }; if (first) { PU.fade.value = 0; await go(); this.fade(1, 0.8); } else await this.swap(go); }
   async load(mission, opt) { this.menu.loading(mission); await this.swap(async () => { const g = new Game(this, { ...opt, mission, mode: mission.endless ? 'endless' : 'campaign' }); await g.load((k) => this.menu.progress(k)); this.mapImg = paperMap(g.world, mission); this.game = g; this.state = 'brief'; g.briefing = true; this.audio.music.start(mission.music); this.audio.music.target = 0.3; this.menu.open('brief', { mission }); }); }
   deploy(loadout, supports) { const g = this.game; g.briefing = false; g.deploy(loadout, supports); this.menu.close(); this.hud.reset(g); this.hud.show(true); this.state = 'play'; this.canvasCursor(true); if (!this.save.seen) { this.save.seen = true; store(this.save); } }
-  retry() { const g = this.game, o = { diff: g.diffId, coop: g.coop }; return this.load(g.mission, o); }
+  async shoot() { await this.load(RANGE, { diff: 'regular' }); this.deploy({ ...this.save.loadout }, [...SUPPORT_ORDER]); }
+  retry() { if (this.game.mission.range) return this.shoot(); const g = this.game, o = { diff: g.diffId, coop: g.coop }; return this.load(g.mission, o); }
   pause() { if (this.state !== 'play' || this.game.over) return; this.state = 'pause'; this.input.uiPressed.clear(); this.input.justPaused = true; this.canvasCursor(false); this.audio.quiet(); this.menu.open('pause'); }
   resume() { this.menu.close(); this.state = 'play'; this.canvasCursor(true); this.input.pressed.clear(); }
   offerPerks(g) { if (this.game !== g || g.over) return; import('./missions/endless.js').then(({ perkOffer }) => { const list = perkOffer(g); if (!list.length) return g.runner.nextWave(); this.state = 'perks'; this.canvasCursor(false); this.menu.open('perks_', { list, wave: g.wave }); }); }
