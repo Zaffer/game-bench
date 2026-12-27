@@ -367,7 +367,7 @@ export class Battle {
     }
     if (!e.burst) e.burst = info.burst
     const yaw = e.yaw + this.rng.range(-info.spread, info.spread)
-    this.shoot(e,yaw,info.speedShot*difficulty[this.mode].projectile,info.damage,false)
+    this.shoot(e,yaw,info.speedShot*difficulty[this.mode].projectile*(this.waves?.velocity??1),info.damage,false)
     this.event('enemyShot', e, yaw, info.damage)
     e.recoil = .1
     e.burst--
@@ -529,7 +529,7 @@ export class Battle {
     this.event('blood', e, yaw, damage)
     if (e.hp > 0) return
     this.kills++
-    if(this.player.hp>0 && this.kit.ranks.medic) {
+    if(this.player.hp>0 && this.kit.ranks.medic && this.kills%3===0) {
       this.player.hp=Math.min(this.player.maxHp,this.player.hp+2*this.kit.ranks.medic)
     }
     if (!this.strike && this.support < this.kit.requiredKills) {
@@ -540,13 +540,14 @@ export class Battle {
     this.chainTime = 3.4
     const value = (e.role === 'heavy' ? 250 : e.role === 'sniper' ? 150 : 100) * this.chain
     this.event('kill',e,yaw,this.award(value))
-    if (this.kills % 4 === 0) this.drop(e, this.kills % 8 === 0 ? 'frag' : 'medkit')
+    const supplyInterval=this.waves?6:4
+    if (this.kills%supplyInterval===0) this.drop(e,this.kills%(supplyInterval*2)===0 ? 'frag' : 'medkit')
   }
 
   hurt(damage: number, yaw: number) {
     const p = this.player
     if (p.hp <= 0 || p.invulnerable) return
-    damage = Math.round(damage*difficulty[this.mode].damage)
+    damage = Math.round(damage*difficulty[this.mode].damage*(this.waves?.power??1))
     this.lastDamage = this.elapsed
     p.hp = Math.max(0,p.hp-damage)
     p.flash = .15

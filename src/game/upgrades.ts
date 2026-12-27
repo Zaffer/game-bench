@@ -7,7 +7,7 @@ export const upgrades={
   magazine: {name:'Drum magazine',note:'Add 40% of the original magazine size.',limit:3},
   vest: {name:'Armor plate',note:'Add 25 max HP and recover all health.',limit:4},
   boots: {name:'Light rig',note:'Move 8% faster. Roll again 0.2 seconds sooner.',limit:3},
-  medic: {name:'Combat medic',note:'Recover 2 HP for each enemy killed.',limit:3},
+  medic: {name:'Combat medic',note:'Recover 2 HP every third kill.',limit:3},
   frags: {name:'Blast pack',note:'Carry one extra frag. Increase its damage and radius by 20%.',limit:3},
   radio: {name:'Air control',note:'Earn airstrikes one kill sooner.',limit:3},
   action: {name:'Quick action',note:'Increase firing and reload speed by 15%.',limit:4},

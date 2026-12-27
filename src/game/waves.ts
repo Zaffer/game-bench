@@ -39,7 +39,9 @@ export class Waves implements Orders {
   get canLeave(){return this.choices.length>0 && this.completed%5===0}
   get markers(){return this.armor?.markers ?? []}
   get cycle(){return Math.floor((this.wave-1)/5)}
-  get resistance(){return 1+.092*this.cycle}
+  get resistance(){return 1+.127*this.cycle}
+  get power(){return 1+.163*this.cycle}
+  get velocity(){return 1+Math.min(.88,.104*this.cycle)}
   get speed(){return 1+Math.min(.63,.07*this.cycle)}
 
   private plan() {
@@ -47,7 +49,7 @@ export class Waves implements Orders {
     const roster=formations[i]
     const count=[7,11,13,16,5][i]+Math.min(32,this.cycle*4)
     for (let j=0;j<count;j++) {
-      const specialist=this.cycle && j%6===3
+      const specialist=this.cycle && j%Math.max(3,7-this.cycle)===2
       this.queue.push(specialist ? this.rng.pick(['heavy','sniper']) : roster[j%roster.length])
     }
     this.remaining=count
@@ -82,13 +84,13 @@ export class Waves implements Orders {
     this.waveTime+=dt
     this.deployIn-=dt
     if(this.deployIn<=0 && this.queue.length) {
-      const count=Math.min(4+this.cycle,this.queue.length,Math.max(0,8+this.cycle-b.enemies.length))
+      const count=Math.min(4+this.cycle,this.queue.length,Math.max(0,8+2*this.cycle-b.enemies.length))
       for(let i=0;i<count;i++){
         // Retry a blocked entry later. A failed spawn never counts as a kill.
         if(!b.tryReinforce(this.queue[0])) break
         this.queue.shift()
       }
-      this.deployIn=Math.max(.73,2.59-this.wave*.13)
+      this.deployIn=Math.max(.573,2.59-this.wave*.139)
     }
     this.armor?.advance(b,dt)
     this.remaining=this.queue.length+b.enemies.filter(e=>e.hp>0).length+
