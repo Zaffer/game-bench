@@ -1,7 +1,7 @@
 // Ground: heightfield, four splatted detail layers, and a persistent GPU decal layer (scorch, blood, tracks, snow trails).
 import * as THREE from 'three/webgpu';
 import { Fn, If, texture, uniform, positionWorld, vec2, vec3, vec4, float, mix, smoothstep, clamp, normalize, transformNormalToView, varying, attribute, storage, instanceIndex, step, length, atan, sin, cos, fract, abs, max, min, exp, pow, dot, positionLocal, floor, select, uniformArray } from 'three/tsl';
-import { U, noiseTex } from './materials.js';
+import { U, noiseTex, cloudShade } from './materials.js';
 import { groundArray } from './textures.js';
 import { rgb } from './fx.js';
 
@@ -103,7 +103,7 @@ export class Terrain {
     const base = node(), wetA = clamp(U.wet.mul(1.4).mul(smoothstep(0.42, 0.68, macro2.r.mul(0.7).add(macro.g.mul(0.3)))), 0, 1).add(float(0)).toVar();
     const alb = base.rgb.mul(mix(1, 0.55, U.wet)).toVar();
     const n2 = nNode();
-    m.colorNode = Fn(() => { const c = alb.toVar(); c.assign(c.mul(clamp(hC.sub(0.5).mul(1.1).add(1), 0.45, 1.3))); c.assign(c.mul(dc.a.oneMinus()).add(dc.rgb)); return vec4(c, 1); })();
+    m.colorNode = Fn(() => { const c = alb.toVar(); c.assign(c.mul(clamp(hC.sub(0.5).mul(1.1).add(1), 0.45, 1.3))); c.assign(c.mul(dc.a.oneMinus()).add(dc.rgb)); return vec4(c.mul(cloudShade(w)), 1); })();
     m.roughnessNode = clamp(mix(base.a, 0.13, wetA.mul(0.92)).sub(dc.a.mul(0.12)).sub(U.wet.mul(0.2)), 0.08, 1);
     m.metalnessNode = float(0);
     const geoN = varying(attribute('normal', 'vec3'));
@@ -121,8 +121,8 @@ export class Terrain {
 
 // Wind-blown tufts that lie down around explosions and boots.
 export class Grass {
-  constructor(scene, terrain, { count, density, color, color2, h = 0.5, w = 0.05, blades = 5 }) {
-    const pts = []; const half = terrain.N / 2 - 2; let guard = count * 6;
+  constructor(scene, terrain, { count: base, density, color, color2, h = 0.5, w = 0.05, blades = 5 }) {
+    const count = Math.round(base * (Grass.scale ?? 1)); const pts = []; const half = terrain.N / 2 - 2; let guard = count * 6;
     while (pts.length / 4 < count && guard-- > 0) { const x = (Math.random() * 2 - 1) * half, z = (Math.random() * 2 - 1) * half; if (Math.random() < density(x, z)) pts.push(x, terrain.at(x, z), z, Math.random()); }
     const n = pts.length / 4; if (!n) return; const g = new THREE.InstancedBufferGeometry(), P = [], I = [];
     for (let b = 0; b < blades; b++) { const a = (b / blades) * 6.28 + b, r = 0.05 + 0.13 * ((b * 0.37) % 1), ln = 0.65 + ((b * 0.61) % 1) * 0.5, cx = Math.cos(a), cz = Math.sin(a), o = P.length / 4; const bx = cx * r, bz = cz * r, px = -cz * w, pz = cx * w; P.push(bx - px, 0, bz - pz, 0, bx + px, 0, bz + pz, 0, bx + cx * 0.16 * ln, ln, bz + cz * 0.16 * ln, 1); I.push(o, o + 1, o + 2); }
@@ -137,7 +137,7 @@ export class Grass {
     m.positionNode = i.xyz.add(lp).add(vec3(sway.x, 0, sway.y)).add(bend.mul(p.y).mul(h * 0.8));
     m.normalNode = normalize(transformNormalToView(vec3(0, 1, 0)));
     const t = varying(p.y), v = varying(fract(i.w.mul(7.7)));
-    m.colorNode = vec4(mix(uniform(new THREE.Color(color)).mul(0.45), mix(uniform(new THREE.Color(color)), uniform(new THREE.Color(color2 ?? color)), v), t), 1);
+    m.colorNode = vec4(mix(uniform(new THREE.Color(color)).mul(0.45), mix(uniform(new THREE.Color(color)), uniform(new THREE.Color(color2 ?? color)), v), t).mul(cloudShade(i.xz)), 1);
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
   dispose() { this.mesh?.removeFromParent(); this.mesh?.geometry.dispose(); this.mesh?.material.dispose(); }

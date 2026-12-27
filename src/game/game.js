@@ -13,7 +13,7 @@ import { Hints } from './hints.js';
 import { Weather } from '../gfx/weather.js';
 import { U } from '../gfx/materials.js';
 import { PU } from '../gfx/renderer.js';
-import { clamp, damp, lerp, dist, dist2, rnd, rndS } from '../core/util.js';
+import { fmtNum, clamp, damp, lerp, dist, dist2, rnd, rndS } from '../core/util.js';
 
 export const DIFF = {
   recruit: { name: 'Recruit', hp: 0.8, dmg: 0.6, rest: 1.35, nade: 0.5, lead: 0.2, spread: 1.4, tokens: 3, drop: 1.4, lives: 5, score: 0.7 },
@@ -55,6 +55,11 @@ export class Game {
     const bed = { rain: ['rain', 0.5], snow: ['wind', 0.32], motes: this.mission.id === 'coast' ? ['surf', 0.35] : ['wind', 0.14], ash: ['wind', 0.2] }[L.weather]; if (bed && this.stormT === undefined) this.audio.loop('bed', bed[0], bed[1]);
     if (this.lampPos && this.lamps) { const k = this.lampK = this.lampK ?? 1; const near = this.lampPos.filter((q) => !q.off).sort((a, b) => dist2(a.x, a.z, this.cam.x, this.cam.z) - dist2(b.x, b.z, this.cam.x, this.cam.z)); this.lamps.forEach((l, i) => { const q = near[i], s = q && dist2(q.x, q.z, this.cam.x, this.cam.z) < 900; if (s) { l.position.set(q.x, 5.2, q.z); l.intensity = damp(l.intensity, 150 * k * (k < 0.9 && Math.sin(this.time * 31 + i * 9) > 0.8 ? 0.35 : 1), 9, dt); } else l.intensity = damp(l.intensity, 0, 9, dt); }); }
   }
+  // Smoke columns from anything wrecked near the camera, so the war looks older than the player.
+  plumes(dt) {
+    this.plT = (this.plT ?? 0) - dt; if (this.plT > 0) return; this.plT = 0.1; if (!this.pl) { this.pl = this.world.obs.filter((o) => /reck/.test(o.type)).map((o, i) => ({ x: o.x, z: o.z, k: (i * 0.618) % 1 })).filter((q) => q.k < 0.7); }
+    const all = this.pl.concat(this.wrecks.filter((w) => w.char).map((w) => ({ x: w.x, z: w.z, k: 0.2 }))); for (const q of all) { if (Math.abs(q.x - this.cam.x) > 30 || Math.abs(q.z - this.cam.z) > 26) continue; const g = this.world.at(q.x, q.z); if (Math.random() < 0.55) this.fx.p.emit(T.SMOKE, 1, { x: q.x + rndS(0.5), y: g + 1, z: q.z + rndS(0.5), dy: 1, cone: 0.15, v0: 1, v1: 2.4, l0: 1.8, l1: 3.8, s0: 0.35, s1: 2.3 + q.k, color: '#33302e', em: 0.25, g }); if (q.k < 0.4) { this.fx.p.emit(T.FIRE, 1, { x: q.x + rndS(0.6), y: g + 0.6, z: q.z + rndS(0.8), dy: 1, cone: 0.15, v0: 0.6, v1: 1.8, l0: 0.35, l1: 0.8, s0: 0.25, s1: 0.65, color: '#ff7a22', em: 3.2, g }); if (Math.random() < 0.3) this.fx.lights.flash(q.x, g + 1.8, q.z, '#ff7a2a', 40 * rnd(0.6, 1.1), 11, 0.4, 0.2); } }
+  }
   pickPerk(k) { this.perks[k] = 1; if (k === 'kev') this.players.forEach((p) => { p.maxPlates++; p.plates = p.maxPlates; }); if (k === 'mag') this.players.forEach((p) => { for (const G of [...p.guns, p.side]) if (G) { G.max = Math.round(G.w.mag * 1.4); G.mag = G.max; } }); this.app.perksDone(); this.runner.nextWave(); }
   perk(k) { return !!this.perks[k]; }
   on(e, fn) { (this.handlers[e] ??= []).push(fn); }
@@ -77,8 +82,10 @@ export class Game {
     const s = this.stats, p = i.owner?.isPlayer ? i.owner : this.players[0]; if (!p) return; s.kills++; const near = dist(u.x, u.z, p.x, p.z), blast = i.blast || i.src === 'support' || i.src === 'blast'; const dc = blast && near < 7.5 && !p.vehicle; p.mult = Math.min(12, p.mult + 1); p.multT = 3.4; s.best = Math.max(s.best, p.mult); const base = (u.R?.score ?? 100) * (dc ? 3 : 1), pts = Math.round(base * p.mult * this.diff.score); s.score += pts;
     p.addCharge((u.R?.charge ?? 4) * (dc ? 2.4 : 1) * (i.src === 'support' ? 0.35 : 1)); this.drops.roll(u); if (dc) { s.dc++; this.audio.ui('crit'); this.hud?.float(u.x, u.y + 2.1, u.z, `DANGER CLOSE ×3  +${pts}`, '#ffd23f', 1.4); } else this.hud?.float(u.x, u.y + 1.9, u.z, `+${pts}`, '#efe7cf', 0.8); this.hud?.scorePop(p);
     if (this.perk('vamp') && near < 5) p.heal(6); if (this.perk('dc') && blast) p.heal(2); if (this.perk('shrap') && blast && !u.isVehicle && !i.shrap && Math.random() < 0.6) this.combat.queueBoom(u.x, u.z, { r: 2.4, dmg: 60, team: 0, src: 'gl', owner: p, delay: 0.12 });
-    if (u.scale > 1.1 || i.src === 'tackle') this.hitstop(0.05); this.emit('kill', { u, i, dc }); if (this.players[1]) this.players.forEach((q) => q !== p && q.addCharge((u.R?.charge ?? 4) * 0.5));
+    if (u.scale > 1.1 || i.src === 'tackle') this.hitstop(0.05); this.multi(u, p); this.emit('kill', { u, i, dc }); if (this.players[1]) this.players.forEach((q) => q !== p && q.addCharge((u.R?.charge ?? 4) * 0.5));
   }
+  // Several bodies in one breath earn a beat of slow motion and a callout.
+  multi(u, p) { if (this.time - (this.mkT ?? -9) > 0.55) this.mk = 0; this.mkT = this.time; this.mk++; if (this.mk === 4) { this.hitstop(0.42, 0.28); this.audio.ui('crit', 0.8); } if (this.mk >= 4) { const n = this.mk; this.after(0.3, () => { if (this.mk !== n) return; const b = n * 250; this.stats.score += b; this.hud?.callout(`${['QUAD', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'][n - 4] ?? n} AT ONCE`, `+${fmtNum(b)}`); p.addCharge(6); }); } void u; }
   onPlayerHit(p, dmg, i) { this.shake(clamp(dmg * 0.012, 0.08, 0.5), null); this.audio.ui('hurt', clamp(0.25 + dmg * 0.014, 0.25, 0.8)); PU.hurt.value = Math.min(1, PU.hurt.value + dmg * 0.02); PU.chroma.value = Math.min(1.6, PU.chroma.value + dmg * 0.03); if (i) this.hud?.hitFrom(p, i); p.mult = Math.max(1, p.mult - (dmg > 25 ? 1 : 0)); this.input.rumble(0.5, 0.3, 120); }
   onDodge() { this.stats.dodges++; }
   onPlayerDead(p) {
@@ -97,7 +104,7 @@ export class Game {
     this.combat.update(dt); this.support.update(dt); this.drops.update(dt); this.director.update(dt); if (!this.over) this.runner?.update(dt); this.tick?.(dt); this.hints?.update(raw); if (this.enemies.length > 160) this.enemies.splice(0, 0);
     // draw lists
     const c = this.cast; c.begin(); for (const p of this.players) p.draw(c); for (const e of this.enemies) if (this.vis(e)) e.draw(c); for (const f of this.friends) if (!f.isPlayer && this.vis(f)) f.draw(c); for (const v of this.vehicles) v.draw(c); for (const w of this.wrecks) w.draw(c); for (const b of this.director.bodies) if (!b.alive && !this.enemies.includes(b) && !this.friends.includes(b)) b.draw(c); this.support.draw(c); this.drops.draw(c); this.runner?.draw?.(c); c.end();
-    this.updateCam(raw); this.ambience(dt); this.weather.update(dt, this.cam); this.fx.update(dt, this.gfx.r); this.world.decals.flush(this.gfx.r); if (this.players.length) this.adaptMusic(dt);
+    this.updateCam(raw); this.ambience(dt); if (dt > 0) this.plumes(dt); this.weather.update(dt, this.cam); this.fx.update(dt, this.gfx.r); this.world.decals.flush(this.gfx.r); if (this.players.length) this.adaptMusic(dt);
     const lp = this.players.find((p) => !p.dead) ?? this.players[0]; const hp = lp ? (lp.vehicle ? lp.vehicle.hp / lp.vehicle.maxHp : lp.hp / lp.maxHp) : 1; this.audio.frame(this.cam.x, this.cam.z, hp); PU.hurt.value = damp(PU.hurt.value, 0, 4, raw); PU.chroma.value = damp(PU.chroma.value, 0, 5, raw); PU.low.value = damp(PU.low.value, lp && !lp.dead ? clamp(1 - hp / 0.35) * 0.8 : lp ? 0.9 : 0, 4, raw); if (this.players.length) this.hud?.update(raw, this);
   }
   vis(e) { return Math.abs(e.x - this.cam.x) < 34 && Math.abs(e.z - this.cam.z) < 30; }

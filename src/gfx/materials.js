@@ -9,11 +9,14 @@ export const U = {
   cover: uniform(new THREE.Color('#ffffff')), coverAmt: uniform(0),
   grime: uniform(new THREE.Color('#5a4a38')), grimeAmt: uniform(0.5),
   wet: uniform(0), wind: uniform(new THREE.Vector2(1, 0.3)), windAmt: uniform(0.5), time: uniform(0),
+  cloud: uniform(0),
   sunDir: uniform(new THREE.Vector3(0.5, 1, 0.3)), sunCol: uniform(new THREE.Color('#ffffff')), skyCol: uniform(new THREE.Color('#8899aa')),
 };
 export let noiseTex;
 export function initMaterials() { noiseTex = noiseTexture(); }
 
+// Slow cloud shadows shared by ground, props and units.
+export const cloudShade = (xz) => { const n = texture(noiseTex, xz.mul(0.0075).add(U.wind.mul(U.time.mul(0.0028)))).level(0).r.mul(0.7).add(texture(noiseTex, xz.mul(0.021).add(U.wind.mul(U.time.mul(0.004)))).level(0).r.mul(0.3)); return mix(1, 0.6, smoothstep(0.46, 0.62, n).mul(U.cloud)); };
 // Planar noise projected on the dominant axis of a flat-shaded face.
 export const boxNoise = (p, n, scale) => {
   const a = abs(n);
@@ -46,7 +49,7 @@ function surface(mat, { pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 
   const up = smoothstep(0.55, 0.85, nWorld.y);
   const cov = up.mul(smoothstep(float(1).sub(U.coverAmt), float(1.25).sub(U.coverAmt), nz.r.mul(0.7).add(fine.r.mul(0.3)).add(0.12))).mul(U.coverAmt.greaterThan(0.01).select(1, 0)).mul(top).mul(surf.z.lessThan(0.05).select(1, 0));
   c = mix(c, U.cover.mul(mix(0.88, 1.05, fine.g)), cov);
-  c = c.mul(mix(1, 0.62, U.wet.mul(float(1).sub(surf.y))));
+  c = c.mul(mix(1, 0.62, U.wet.mul(float(1).sub(surf.y)))).mul(cloudShade(positionWorld.xz));
   mat.colorNode = vec4(c, 1);
   mat.roughnessNode = clamp(surf.x.add(fine.g.sub(0.5).mul(0.25)).add(worn.mul(0.1)).sub(U.wet.mul(up.mul(0.45).add(0.2))), 0.12, 1);
   mat.metalnessNode = surf.y.mul(float(1).sub(gr)).mul(float(1).sub(cov));

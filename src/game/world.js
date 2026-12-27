@@ -59,7 +59,7 @@ export class World {
     this.kit = null;
     // cover points around anything big enough to hide behind
     for (const o of this.obs) if (o.h > 0.7 && !o.water && !o.def.passBullets && o.rad > 0.45) this._cover(o);
-    if (this.def.grass) this.grass = new Grass(this.scene, this.terrain, this.def.grass);
+    Grass.scale = [0.6, 1.5, 2.6][this.game.settings.quality] ?? 2; if (this.def.grass) this.grass = new Grass(this.scene, this.terrain, this.def.grass);
     this.updateFlow(0, 0, true);
   }
   _cover(o) {

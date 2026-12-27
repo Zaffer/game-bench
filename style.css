@@ -57,6 +57,7 @@ kbd{font:700 17px/1 var(--m);background:var(--paper);color:var(--ink);padding:7p
 .h-tip{position:absolute;left:50%;top:70%;transform:translateX(-50%);font:400 28px var(--s);color:var(--sig);white-space:nowrap}
 .h-banner{position:absolute;left:0;right:0;top:22%;text-align:center;opacity:0}.h-banner b{display:block;font:400 clamp(38px,5.2vw,74px)/1 var(--s);color:var(--paper)}.h-banner span{font-size:24px;color:var(--sig);font-weight:600}
 .h-banner.on{opacity:1}.h-banner.on b{animation:stamp .28s cubic-bezier(.2,1.2,.4,1)}.h-banner.off{transition:opacity .4s}@keyframes stamp{from{transform:scale(1.7);opacity:0}}
+.h-call{position:absolute;right:236px;top:112px;text-align:right;opacity:0}.h-call b{display:block;font:400 34px/1 var(--s);color:var(--sig)}.h-call span{font-size:24px;font-weight:700}.h-call.on{animation:call 1.7s both}@keyframes call{0%{opacity:0;transform:translateX(50px) scale(1.3)}12%,75%{opacity:1;transform:none}100%{opacity:0}}
 .h-p2{position:absolute;left:28px;bottom:122px;font-weight:600}.h-p2 b{color:#5fd0ff}
 
 /* menus */
