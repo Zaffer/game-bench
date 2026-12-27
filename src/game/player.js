@@ -18,6 +18,7 @@ export class Player {
   }
   spawn(x, z) {
     Object.assign(this, { x, z, y: this.g.world.at(x, z), vx: 0, vz: 0, face: 0, aim: 0, aimX: x, aimZ: z + 5, hp: 100, maxHp: 100, plates: this.maxPlates - (this.g.mode === 'campaign' ? 0 : 0), frags: this.maxFrags, alive: true, dead: false, down: false, rolling: false, rollT: -1, rollCd: 0, rollDir: 0, cd: 0, reloadT: -1, reloadFail: false, hot: 0, bloom: 0, flash: 0, sinceHit: 9, spin: 0, chargeT: 0, holdNade: false, throwT: -1, holdSup: false, swapT: 0, stepD: 0, inv: 1.2, burnT: 0, vehicle: null, kick: 0, shots: 0, useT: 0 }); this.anim.rag = null;
+    if (this.g.conds?.has('paper')) { this.maxPlates = this.plates = 0; this.maxHp = this.hp = 60; }
   }
   costOf(id) { return Math.round(SUPPORT[id].cost * (this.g.perk('cheap') ? 0.75 : 1)); }
   get gun() { return this.guns[this.cur] ?? this.side; }
@@ -71,7 +72,7 @@ export class Player {
     this.supportInput(dt, c);
     this.pose(dt);
   }
-  supportInput(dt, c) {
+  supportInput(dt, c) { if (this.g.conds?.has('silence')) { this.charge = 0; if (c.support && this.g.time > (this.noR ?? 0)) { this.noR = this.g.time + 2; this.g.hud?.tip('RADIO SILENCE', 1); } return; }
     const g = this.g, w = g.world, fx = g.fx;
     if (c.wheel) { this.sup = (this.sup + c.wheel + this.supports.length) % this.supports.length; g.audio.ui('tick'); } if (c.slot >= 0 && c.slot < this.supports.length) { this.sup = c.slot; g.audio.ui('tick'); }
     const S = SUPPORT[this.supports[this.sup]];

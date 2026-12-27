@@ -53,3 +53,11 @@ export const PERKS = {
   first: { name: 'First round', desc: 'The first round of every magazine hits four times as hard' }, split: { name: 'Cluster frags', desc: 'Frags break into three more' }, scav: { name: 'Scavenger', desc: 'One kill in ten hands you a plate' }, calm: { name: 'Steady nerves', desc: 'Close calls last twice as long and refill the magazine' }, cheap: { name: 'Priority net', desc: 'Fire support costs a quarter less' },
   sentry2: { name: 'Battle buddy', desc: 'A sentry deploys free at each wave' }, kev: { name: 'Trauma plates', desc: '+1 plate, refilled each wave' }, tempo: { name: 'Tempo', desc: '+3% fire rate per multiplier step' }, pierce: { name: 'Steel core', desc: 'Rounds pierce one more body' },
 };
+
+// Conditions, offered on any operation already finished. Each adds a quarter to the score and the pay.
+export const CONDITIONS = {
+  dark: { name: 'After dark', desc: 'Lights out. You have a torch' },
+  crowd: { name: 'Full strength', desc: 'Half as many again, everywhere' },
+  silence: { name: 'Radio silence', desc: 'No fire support' },
+  paper: { name: 'Paper armour', desc: 'No plates, sixty health' },
+};
