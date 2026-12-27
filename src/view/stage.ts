@@ -35,13 +35,22 @@ export async function chooseQuality(): Promise<Quality> {
     : {msaa:true, shadows:2048, pixelRatio:Math.min(1.75,devicePixelRatio), maxPixels:3700000}
 }
 
+function makeRenderer(canvas:HTMLCanvasElement,quality:Quality,forceWebGL=false) {
+  const renderer=new WebGPURenderer({
+    canvas,forceWebGL,antialias:quality.msaa,alpha:false,powerPreference:'high-performance',outputBufferType:UnsignedByteType,
+  })
+  renderer.shadowMap.enabled=!!quality.shadows
+  renderer.shadowMap.type=PCFShadowMap
+  return renderer
+}
+
 export class Stage {
   readonly scene = new Scene()
   readonly fx: Effects
   motion = true
   lead = true
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
-  readonly renderer: WebGPURenderer
+  renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
   private wingman?: Wingman
   private strike = new StrikeView()
@@ -66,11 +75,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, public battle: Battle,
     private quality: Quality = {msaa:true, shadows:2048,pixelRatio:Math.min(1.75,devicePixelRatio)},
     public outfit:Outfit='dune') {
-    this.renderer = new WebGPURenderer({
-      canvas, antialias: quality.msaa, alpha: false, powerPreference: 'high-performance', outputBufferType: UnsignedByteType,
-    })
-    this.renderer.shadowMap.enabled = !!quality.shadows
-    this.renderer.shadowMap.type = PCFShadowMap
+    this.renderer=makeRenderer(canvas,quality)
     const { level, player } = battle
     this.center = { x: player.x, z: player.z - 1 }
     this.scene.background = new Color(0xc58a53)
@@ -146,8 +151,18 @@ export class Stage {
 
   async init() {
     await this.renderer.init()
-    this.renderer.domElement.dataset.backend = 'isWebGPUBackend' in this.renderer.backend ? 'webgpu' : 'webgl2'
     this.render(0)
+    this.renderer.domElement.dataset.backend = 'isWebGPUBackend' in this.renderer.backend ? 'webgpu' : 'webgl2'
+  }
+
+  /** Reupload the existing scene, including half-destroyed cover, moving
+   * vehicles and particles. A fresh canvas can switch graphics APIs. */
+  async reconnect(canvas:HTMLCanvasElement,forceWebGL:boolean) {
+    this.renderer.onDeviceLost=()=>{}
+    await this.renderer.dispose()
+    this.renderer=makeRenderer(canvas,this.quality,forceWebGL)
+    this.resize()
+    await this.init()
   }
 
   resize() {

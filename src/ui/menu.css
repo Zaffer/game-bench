@@ -63,6 +63,17 @@ svg { width: 1em; height: 1em; flex-shrink: 0; display: block; }
   background: #101b20 url('/art/dustline.png') center center / cover no-repeat;
   z-index: -2;
 }
+#menu[inert]::after {
+  content:'Restoring graphics…';
+  position:absolute;
+  z-index:10;
+  inset:0;
+  display:grid;
+  place-content:center;
+  background:#101c22ee;
+  font:400 clamp(21px,4vmin,45px) var(--big);
+  letter-spacing:.075em;
+}
 .poster::after {
   content: '';
   background:

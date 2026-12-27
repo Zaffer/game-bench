@@ -16,7 +16,7 @@ import type { Overlay } from './ui/overlay'
 const profile = readProfile()
 const audio = new Mixer(profile)
 const field = document.querySelector<HTMLElement>('#game')!
-const canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
+let canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
 const shell = new Shell(profile,{ deploy, resume, home, settings, select, device:()=>input.device })
 const input = new Input(field,{
@@ -35,16 +35,69 @@ let previous = 0
 let accumulator = 0
 let session = 0
 let ready = false
+let recovering=false
+
+function connected() {
+  stage.renderer.onDeviceLost=()=>void reconnect()
+  shell.renderer=canvas.dataset.backend==='webgpu'?'WebGPU':'WebGL 2'
+  ready=true
+}
+
+function replaceCanvas() {
+  const fresh=canvas.cloneNode(false) as HTMLCanvasElement
+  delete fresh.dataset.backend
+  canvas.remove()
+  field.prepend(fresh)
+  canvas=fresh
+}
+
+async function reconnect() {
+  if(recovering) return
+  if(shell.screen==='live') pause()
+  recovering=true
+  ready=false
+  const menu=document.querySelector<HTMLElement>('#menu')!
+  menu.inert=true
+  shell.renderer='Reconnecting…'
+  try {
+    for(const webgl of [false,true]) {
+      replaceCanvas()
+      try {
+        await stage.reconnect(canvas,webgl)
+      } catch(error) {
+        console.warn('Unable to restore graphics',error)
+        continue
+      }
+      connected()
+      overlay?.resize()
+      overlay?.draw(0)
+      return
+    }
+    shell.renderer='Offline'
+    shell.show('error')
+  } finally {
+    menu.inert=false
+    recovering=false
+  }
+}
 
 async function prepare() {
   const [{Stage,chooseQuality}] = await graphics
   battle = new Battle(operations[profile.mission](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
   stage = new Stage(canvas,battle,await chooseQuality(),profile.outfit)
-  await stage.init()
-  shell.renderer = canvas.dataset.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'
-  ready = true
+  try {
+    await stage.init()
+  } catch (error) {
+    // If a device failed after claiming the canvas, the built-in fallback
+    // may need a fresh surface to initialize a WebGL context.
+    console.warn('Retrying graphics initialization on a fresh canvas',error)
+    replaceCanvas()
+    await stage.reconnect(canvas,true)
+  }
+  connected()
 }
 const boot = prepare().catch(error => {
+  shell.renderer='Offline'
   console.error('Unable to start graphics',error)
 })
 
@@ -106,6 +159,10 @@ function select(choice:number) {
 }
 
 function resume() {
+  if(!ready) {
+    shell.show('error')
+    return
+  }
   previous = performance.now()
   input.activate(stage)
   audio.update('battle')
@@ -113,6 +170,7 @@ function resume() {
 }
 
 function pause() {
+  if(recovering) return
   if (shell.screen === 'live') {
     if(battle.state==='won') {
       reportVictory()
@@ -141,6 +199,7 @@ function home() {
 
 function frame(now:number) {
   requestAnimationFrame(frame)
+  if(recovering) return
   input.poll()
   if (ready && shell.screen==='armory') {
     if (!inspecting) {
@@ -217,6 +276,7 @@ window.addEventListener('resize',()=>{
   }
 })
 window.addEventListener('keydown',e=>{
+  if(recovering) return
   if (shell.screen === 'live') return
   if (shell.screen==='supply' && /^Digit[123]$/.test(e.code) && !e.repeat) select(Number(e.key)-1)
   if (e.code === 'Enter' && document.activeElement === document.body && !e.repeat) {

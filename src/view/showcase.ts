@@ -138,6 +138,10 @@ export class Showcase {
 
   render(renderer:WebGPURenderer,slot:HTMLElement,kind:Loadout,now:number,outfit?:Outfit) {
     if(slot!==this.slot) this.mount(slot,kind,renderer.domElement,outfit)
+    else if(renderer.domElement.parentElement!==slot) {
+      slot.append(renderer.domElement)
+      this.width=0
+    }
     const w=slot.clientWidth,h=slot.clientHeight
     if(!w||!h) return
     const resize=w!==this.width||h!==this.height
