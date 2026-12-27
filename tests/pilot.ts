@@ -2,7 +2,7 @@
 // play through the same movement and trigger inputs as a human player.
 import { Battle, STEP } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
-import { weapons } from '../src/game/equipment'
+import { weapons, SUPPORT_KILLS } from '../src/game/equipment'
 import type { Loadout } from '../src/game/equipment'
 import { outpost } from '../src/game/level'
 import { along, angle, distance, Random } from '../src/game/math'
@@ -67,6 +67,7 @@ export class Pilot {
       const yaw = angle(p,enemy)+this.rng.range(-skill.error,skill.error)
       cmd.target = along(p,yaw,range)
       cmd.fire = true
+      cmd.strike = skill.focus && b.support>=SUPPORT_KILLS && (!!relay || nearby.length>2)
       if (skill.grenade && p.grenades && !p.grenadeTimer) {
         cmd.grenade = !!relay || nearby.filter(e=>distance(e,enemy)<2.9).length>=3
       }

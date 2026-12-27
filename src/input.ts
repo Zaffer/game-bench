@@ -12,7 +12,7 @@ interface Actions {
   activate: () => void
   cycle: (vertical: number, horizontal: number) => void
 }
-type Trigger = 'roll' | 'grenade' | 'reload'
+type Trigger = 'roll' | 'grenade' | 'reload' | 'strike'
 const deadzone = .19
 
 function stick(x: number, z: number, threshold = deadzone) {
@@ -49,6 +49,7 @@ export class Input {
       if (e.code.startsWith('Arrow')) this.device = 'keys'
       if (e.code === 'Space' || e.code === 'ShiftLeft') this.triggers.add('roll')
       if (e.code === 'KeyG' || e.code === 'KeyE') this.triggers.add('grenade')
+      if (e.code === 'KeyQ') this.triggers.add('strike')
       if (e.code === 'KeyR') this.triggers.add('reload')
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     })
@@ -123,6 +124,7 @@ export class Input {
     else if (this.active) {
       if (tapped(0) || tapped(4)) this.triggers.add('roll')
       if (tapped(5) || tapped(6)) this.triggers.add('grenade')
+      if (tapped(3)) this.triggers.add('strike')
       if (tapped(2)) this.triggers.add('reload')
     } else {
       if (tapped(0)) this.actions.activate()
@@ -145,7 +147,7 @@ export class Input {
     const target = mouse ? stage.world(this.pointer.x,this.pointer.y) : undefined
     const command = {
       move: walk, aim, target, fire: this.shots || !!(aim.x || aim.z) || (analog && !!this.buttons[7]),
-      grenade: this.triggers.has('grenade'), reload: this.triggers.has('reload'), roll: this.triggers.has('roll'),
+      strike: this.triggers.has('strike'), grenade: this.triggers.has('grenade'), reload: this.triggers.has('reload'), roll: this.triggers.has('roll'),
     }
     this.triggers.clear()
     stage.aim(target ?? along(battle.player,aim.x || aim.z ? Math.atan2(aim.x, aim.z) : battle.player.yaw, 6))

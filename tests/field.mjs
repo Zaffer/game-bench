@@ -22,7 +22,7 @@ try {
   console.log('renderer',await page.locator('#battlefield').getAttribute('data-backend'))
   await page.evaluate(async ([manner,ordinal])=>{
     const [{Input},{Pilot},{STEP}] = await Promise.all([
-      import('/src/input.ts'), import('/tests/pilot.ts'), import('/src/game/battle.ts'),
+      import(performance.getEntriesByType('resource').find(r=>r.name.includes('/src/input.ts')).name), import('/tests/pilot.ts'), import('/src/game/battle.ts'),
     ])
     const orig = Input.prototype.read
     let pilot, game
@@ -66,6 +66,7 @@ try {
     if(!current.playing || current.elapsed>100) break
     await page.waitForTimeout(150)
   }
+  assert.ok(await page.evaluate(()=>window.report.samples>0),"Pilot did not connect to gameplay")
   assert.deepEqual(errors,[])
 } finally {
   await browser.close()

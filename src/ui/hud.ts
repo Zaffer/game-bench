@@ -1,6 +1,6 @@
 import type { Battle } from '../game/battle'
 import { EXTRACTION_TIME } from '../game/battle'
-import { ROLL_COOLDOWN } from '../game/equipment'
+import { ROLL_COOLDOWN, SUPPORT_KILLS } from '../game/equipment'
 import type { Input } from '../input'
 import { icon } from './icons'
 import { scoreText, timeText } from './shell'
@@ -36,6 +36,9 @@ export class Hud {
       <div class="supplies">
         <button data-trigger="grenade">${icon('frag')}<b data-field="grenades"></b><kbd data-field="fragKey"></kbd></button>
         <button data-trigger="roll">${icon('roll')}<i data-field="cooldown"></i><kbd data-field="rollKey"></kbd></button>
+        <button data-trigger="strike" data-field="strike" aria-label="Airstrike">${icon('jet')}<i data-field="charge"></i>
+          <kbd data-field="strikeKey"></kbd><span data-field="ready"></span>
+        </button>
       </div>
       <div class="tutorial" data-field="tips"></div>`
     for (const item of el.querySelectorAll<HTMLElement>('[data-field]')) this.fields.set(item.dataset.field!,item)
@@ -125,6 +128,11 @@ export class Hud {
     text('fragKey',pad ? 'RB' : 'G')
     text('rollKey',pad ? 'LB' : 'Space')
     bar('cooldown',1-p.rollCooldown/ROLL_COOLDOWN)
+    const charged = b.support>=SUPPORT_KILLS
+    text('strikeKey',pad?'Y':'Q')
+    this.fields.get('strike')!.classList.toggle('ready',charged)
+    text('ready',charged?(mob?'Strike':'Airstrike ready'):b.support+'/'+SUPPORT_KILLS)
+    bar('charge',b.support/SUPPORT_KILLS)
     this.fields.get('tips')!.hidden = mob || b.elapsed > 7
     this.plot(b)
   }

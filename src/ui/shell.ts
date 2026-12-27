@@ -27,15 +27,15 @@ const square = (action: string, ico: Icon, label:string) =>
 const controls = {
   desktop: [
     ['Move','W A S D'], ['Aim & fire','Mouse + LMB'], ['Fire in 8 directions','Arrow keys'],
-    ['Combat roll','Space'], ['Throw frag','RMB / G'], ['Reload','R'], ['Pause','Esc'],
+    ['Combat roll','Space'], ['Throw frag','RMB / G'], ['Airstrike','Q'], ['Reload','R'], ['Pause','Esc'],
   ],
   pad: [
     ['Move','Left stick'], ['Aim & fire','Right stick'], ['Combat roll','LB / A'],
-    ['Throw frag','RB / LT'], ['Reload','X'], ['Pause','Start'], ['Menu','D-pad + A'],
+    ['Throw frag','RB / LT'], ['Airstrike','Y'], ['Reload','X'], ['Pause','Start'], ['Menu','D-pad + A'],
   ],
   touch: [
     ['Move','Drag left side'], ['Aim & fire','Drag right side'], ['Combat roll','Double chevron'],
-    ['Throw frag','Grenade'], ['Reload','Automatic'], ['Pause','Pause button'],
+    ['Throw frag','Grenade'], ['Airstrike','Jet'], ['Reload','Automatic'], ['Pause','Pause button'],
   ],
 }
 
@@ -113,7 +113,7 @@ export class Shell {
       '<button data-action="tab-'+k+'" aria-pressed="'+(this.controls===k)+'">'+['Keyboard','Controller','Touch'][i]+'</button>').join('')
     this.panel('Controls',`<div class="tabs">${tabs}</div><dl class="binds">${controls[this.controls].map(
       ([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')}</dl>
-      <p>Stay mobile. Roll through fire and use red barrels to set off blasts. Break crates for health and grenades.</p>`,'Field manual')
+      <p>Roll through fire and break crates for supplies. Seven kills earn an airstrike. Aim down the lane you want to hit, then call it in.</p>`,'Field manual')
   }
 
   private settingsPanel() {
@@ -138,7 +138,7 @@ export class Shell {
     const w = weapons[this.selected]
     const value = (label: string, stat: string | number) => '<div><dt>'+label+'</dt><dd>'+stat+'</dd></div>'
     this.panel('Armory',`<div class="tabs">${tabs}</div>
-      <div class="weapon-preview">${icon('armory')}<b>${w.name}</b><span>${w.type}</span></div>
+      <div class="weapon-preview">${icon('armory')}<b>${w.name}</b><span>${w.type}</span></div><p class="trait">${w.trait}</p>
       <dl class="binds">
         ${value('Damage',w.pellets>1?w.damage+' × '+w.pellets:w.damage)}
         ${value('Rate of fire',Math.round(60/w.interval)+' RPM')}

@@ -7,6 +7,7 @@ export interface Command {
   aim: Point
   fire: boolean
   grenade: boolean
+  strike: boolean
   roll: boolean
   reload: boolean
 }
@@ -14,6 +15,6 @@ export interface Command {
 export function neutral(): Command {
   return {
     move: { x: 0, z: 0 }, aim: { x: 0, z: 0 },
-    fire: false, grenade: false, roll: false, reload: false,
+    fire: false, grenade: false, strike: false, roll: false, reload: false,
   }
 }

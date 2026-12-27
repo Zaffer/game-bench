@@ -21,6 +21,7 @@ const paths = {
   health: '<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" stroke="none" fill="currentColor"/>',
   frag: '<path fill="currentColor" stroke="none" d="M9 1h7l5 5-1.4 1.5L15 3.2V6H9zm-.5 6h7a7.1 7.1 0 0 1 2.8 3.8H5.7A7.1 7.1 0 0 1 8.5 7ZM5 12h6.4v4H5zm7.6 0H19v4h-6.4zm-7 5.2h5.8V22a7.1 7.1 0 0 1-5.8-4.8zm7 0h5.9a7.1 7.1 0 0 1-5.9 4.8z"/><circle cx="6.4" cy="4.3" r="2.1" stroke-width="1.3"/>',
   roll: '<path d="m3 4 8 8-8 8m9-16 8 8-8 8" stroke-width="3.6"/>',
+  jet: '<path fill="currentColor" stroke="none" d="m12 .25 1.7 2.7.8 5.7 8.6 6.2v2.45l-8.7-2.28-.72 4.15 3.6 2.25v1.88L12 22.1l-5.28 1.2v-1.88l3.6-2.25L9.6 15 .9 17.3v-2.45l8.6-6.2.8-5.7z"/>',
   target: '<path d="M12 2 22 12 12 22 2 12z"/><path d="m12 9 3 3-3 3-3-3z" fill="currentColor"/>',
   time: '<circle cx="12" cy="12" r="9"/><path d="M12 5v7l5 2"/>',
   star: '<path d="m12 1.8 3 6.8 7.3.5-5.5 5 1.9 7.5-6.7-4-6.7 4 1.9-7.5-5.5-5L9 8.6z" fill="currentColor" stroke="none"/>',

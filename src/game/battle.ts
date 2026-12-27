@@ -1,7 +1,10 @@
 import { along, angle, clamp, copy, damp, deltaAngle, distance, hitBox, hitCircle, lerp, pushOutside, Random, TAU } from './math'
 import type { Point } from './math'
 import type { Cover, Level, Role } from './level'
-import { FRAG_RADIUS, MAX_GRENADES, ROLL_COOLDOWN, ROLL_TIME, weapons } from './equipment'
+import {
+  FRAG_RADIUS, MAX_GRENADES, ROLL_COOLDOWN, ROLL_TIME, weapons, SUPPORT_KILLS,
+  STRIKE_COUNT, STRIKE_DELAY, STRIKE_GAP, STRIKE_START, STRIKE_STEP,
+} from './equipment'
 import type { Loadout, Weapon } from './equipment'
 import type { Command } from './controls'
 import { Navigation } from './navigation'
@@ -37,11 +40,17 @@ export interface Enemy extends Actor {
 }
 export interface Round extends Point {
   origin: Point
+  pierced?: Enemy[]
   velocity: Point
   friendly: boolean
   damage: number
   life: number
   heavy: boolean
+}
+export interface Strike extends Point {
+  yaw: number
+  time: number
+  hits: number
 }
 export interface Grenade extends Point {
   from: Point
@@ -53,7 +62,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
-  | 'relay' | 'won' | 'lost' | 'throw' | 'warning'
+  | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready'
 export interface BattleEvent extends Point {
   type: EventType
   yaw: number
@@ -98,6 +107,8 @@ export class Battle {
   elapsed = 0
   score = 0
   kills = 0
+  support = 0
+  strike?: Strike
   shots = 0
   hits = 0
   chain = 0
@@ -146,6 +157,7 @@ export class Battle {
     }
     for (const enemy of this.enemies) if (enemy.hp > 0) this.think(enemy)
     this.projectiles()
+    this.airSupport()
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       if (this.enemies[i].hp <= 0) this.enemies.splice(i, 1)
     }
@@ -186,6 +198,11 @@ export class Battle {
     if (cmd.target && distance(p, cmd.target) > .12) p.yaw = angle(p, cmd.target)
     else if (cmd.aim.x || cmd.aim.z) p.yaw = Math.atan2(cmd.aim.x, cmd.aim.z)
     else if (!cmd.fire && (x || z)) p.yaw = Math.atan2(x, z)
+    if (cmd.strike && this.support >= SUPPORT_KILLS && !this.strike) {
+      this.support = 0
+      this.strike = { ...copy(p), yaw:p.yaw, time:0, hits:0 }
+      this.event('strike',p,p.yaw)
+    }
     if (cmd.roll && !p.rollCooldown) {
       p.rollYaw = x || z ? Math.atan2(x, z) : p.yaw
       p.rollCooldown = ROLL_COOLDOWN
@@ -207,7 +224,7 @@ export class Battle {
       if (p.rolling === 0) p.velocity = { x: 0, z: 0 }
       return
     }
-    const speed = cmd.fire && !p.reload ? 5.45 : 6.15
+    const speed = cmd.fire && !p.reload && this.loadout !== 'smg' ? 5.45 : 6.15
     this.move(p, x / len * speed, z / len * speed, 25)
     if (cmd.grenade && p.grenades && !p.grenadeTimer) {
       const range = cmd.target ? clamp(distance(p, cmd.target), 1, 10) : 7
@@ -315,6 +332,7 @@ export class Battle {
   private shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean) {
     this.rounds.push({
       ...copy(p), origin:copy(p), velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
+      pierced: friendly && this.loadout === 'marksman' ? [] : undefined,
       damage, friendly, life: friendly ? .75 : 1.65, heavy: damage >= 28,
     })
   }
@@ -332,7 +350,7 @@ export class Battle {
       }
       if (r.friendly) {
         for (const e of this.enemies) {
-          if (e.hp <= 0) continue
+          if (e.hp <= 0 || r.pierced?.includes(e)) continue
           const t = hitCircle(r, dx, dz, e, e.radius + .13)
           if (t < time) { time = t; target = e }
         }
@@ -348,10 +366,20 @@ export class Battle {
         if ('kind' in target) {
           this.event('spark', r, yaw)
           if (r.friendly || target.kind !== 'relay') this.damageCover(target, r.damage, r.friendly)
-          if (r.friendly && target.maxHp < Infinity) this.hits++
+          if (r.friendly && target.maxHp < Infinity && !r.pierced?.length) this.hits++
         } else if ('role' in target) {
-          this.hits++
+          if (!r.pierced?.length) this.hits++
           this.damageEnemy(target, r.damage, yaw)
+          if (this.loadout === 'shotgun' && target.hp>0) {
+            const force = target.role === 'heavy' ? .91 : 2.73
+            target.velocity.x += Math.sin(yaw)*force
+            target.velocity.z += Math.cos(yaw)*force
+          }
+          if (r.pierced && r.pierced.length < 2 && r.life>0) {
+            r.pierced.push(target)
+            r.damage *= .83
+            continue
+          }
         } else this.hurt(r.damage, yaw)
       }
       if (target || r.life <= 0) this.rounds.splice(i, 1)
@@ -366,6 +394,18 @@ export class Battle {
         this.grenades.splice(i, 1)
       }
     }
+  }
+
+  private airSupport() {
+    const s = this.strike
+    if (!s) return
+    s.time += STEP
+    while (s.hits < STRIKE_COUNT && s.time >= STRIKE_DELAY + s.hits * STRIKE_STEP) {
+      const at = along(s,s.yaw,STRIKE_START+s.hits*STRIKE_GAP)
+      this.explode(at,3.74,254,true)
+      s.hits++
+    }
+    if (s.time > STRIKE_DELAY + STRIKE_COUNT*STRIKE_STEP + .74) this.strike = undefined
   }
 
   private explode(p: Point, radius: number, power: number, friendly: boolean) {
@@ -407,6 +447,10 @@ export class Battle {
     this.event('blood', e, yaw, damage)
     if (e.hp > 0) return
     this.kills++
+    if (!this.strike && this.support < SUPPORT_KILLS) {
+      this.support++
+      if (this.support === SUPPORT_KILLS) this.event('ready',this.player)
+    }
     this.chain = Math.min(5, this.chain + 1)
     this.chainTime = 3.4
     const value = (e.role === 'heavy' ? 250 : e.role === 'sniper' ? 150 : 100) * this.chain

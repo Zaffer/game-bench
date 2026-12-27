@@ -4,7 +4,7 @@ import type { Profile } from './profile'
 
 const files = {
   carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
-  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3',
+  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3', flyby:'flyby.mp3',
 } as const
 type Clip = keyof typeof files
 type MixState = 'menu' | 'battle' | 'pause' | 'end'
@@ -242,6 +242,15 @@ export class Mixer {
       case 'resupply':
         this.play('bolt',.328,1.44)
         this.tick(903,.167,.14,1733)
+        break
+      case 'ready':
+        this.tick(1736,.116,.12,1708)
+        this.tick(1736,.116,.12,1708,.11)
+        this.play('bolt',.33,1.4,0,.14)
+        break
+      case 'strike':
+        this.play('flyby',.995,1.324)
+        this.wind(543,.577,.61,1573)
         break
       case 'warning':
         this.tick(1274,.154,.154,1488)

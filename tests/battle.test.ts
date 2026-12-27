@@ -106,3 +106,38 @@ describe('objective state', () => {
     expect(b.events.filter(e => e.type === 'lost')).toHaveLength(1)
   })
 })
+
+describe('support and specialist weapons',()=>{
+  test('support is earned, locked to the call direction, and spent only once',()=>{
+    const b = skirmish()
+    const cmd = neutral()
+    cmd.strike = true
+    b.step(cmd)
+    expect(b.strike).toBeUndefined()
+    for (let i=0; i<7; i++) {
+      b.spawn({x:0,z:-3},'rusher')
+      run(b,.28,{...neutral(),fire:true,aim:{x:0,z:-1}})
+    }
+    expect(b.support).toBe(7)
+    expect(b.events.filter(e=>e.type==='ready')).toHaveLength(1)
+    b.spawn({x:0,z:-7},'heavy')
+    b.step(cmd)
+    expect(b.strike).toBeDefined()
+    expect(b.support).toBe(0)
+    run(b,2.35,{...cmd,aim:{x:1,z:0}})
+    expect(b.strike).toBeUndefined()
+    expect(b.events.filter(e=>e.type==='strike')).toHaveLength(1)
+    expect(b.events.filter(e=>e.type==='frag')).toHaveLength(7)
+    expect(b.kills).toBe(8)
+    expect(b.support).toBe(0)
+  })
+
+  test('piercing rounds hit separate targets but count as one hit for accuracy',()=>{
+    const b = new Battle(skirmish().level,'marksman')
+    for(let i=0;i<4;i++) b.spawn({x:0,z:-2-i*2},'rifle')
+    run(b,.2,{...neutral(),fire:true})
+    expect(b.shots).toBe(1)
+    expect(b.hits).toBe(1)
+    expect(b.kills).toBe(3)
+  })
+})
