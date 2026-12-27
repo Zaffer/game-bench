@@ -2,7 +2,7 @@ import {
   BufferGeometry, CircleGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh,
   MeshBasicMaterial, RingGeometry,
 } from 'three/webgpu'
-import { EXTRACT_RADIUS, EXTRACTION_TIME } from '../game/battle'
+import { EXTRACT_RADIUS } from '../game/battle'
 import type { Battle } from '../game/battle'
 import { Supplies } from './supplies'
 import { TAU } from '../game/math'
@@ -95,7 +95,7 @@ export class Markers {
     }
     this.pad.visible = b.exfil
     this.pad.position.set(b.level.extract.x,.044,b.level.extract.z)
-    const completed = Math.round(b.extraction/EXTRACTION_TIME*detail)
+    const completed = Math.round(b.extraction/b.extractionTime*detail)
     this.progress.visible = completed > 0
     this.progress.geometry.setDrawRange(0,completed*6)
     this.glow.opacity = .16+.051*Math.sin(b.elapsed*4)

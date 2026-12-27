@@ -62,7 +62,7 @@ export class Pilot {
     const hasTarget = close || relay || gate || canBomb
     const path = this.nav.steer(p,p.radius,target)
     const repair = b.supplies.filter(s=>s.kind==='medkit' && distance(s,p)<5.5 && b.clear(p,s,p.radius))[0]
-    const holding = b.level.assignment.kind==='capture' && dist<3.28 && !b.exfil
+    const holding = !b.exfil && (b.patrol ? dist<2.42 : b.level.assignment.kind==='capture' && dist<3.28)
     const destination = repair && p.hp < 74 && skill.focus && !holding ? repair : path
     const direction = angle(p,destination)
     if (dist > 1.32 && (!relay || (repair && p.hp<74))) {
@@ -72,7 +72,7 @@ export class Pilot {
         z:Math.cos(direction+strafe)*skill.pace,
       }
     }
-    if (holding && close && skill.focus) {
+    if ((holding || (b.patrol && b.exfil && dist<3.21)) && close && skill.focus) {
       const t=b.elapsed*1.86
       const offset=along(target,t,2.281)
       const heading=angle(p,offset)
@@ -125,7 +125,7 @@ export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mod
     cmd.grenade = false
     cmd.roll = false
     cmd.reload = false
-    if (b.events.some(e=>e.type==='relay'||e.type==='captured'||e.type==='barricade'||e.type==='tank')) resolved++
+    if (b.events.some(e=>e.type==='rescued'||e.type==='relay'||e.type==='captured'||e.type==='barricade'||e.type==='tank')) resolved++
     b.events.length = 0
   }
   return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:b.waves?.completed??resolved,accuracy:b.hits/Math.max(1,b.shots)}

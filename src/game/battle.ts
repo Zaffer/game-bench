@@ -1,3 +1,4 @@
+import { Patrol } from './patrol'
 import { Waves } from './waves'
 import { Armor } from './armor'
 import { Kit } from './upgrades'
@@ -48,7 +49,7 @@ export interface Enemy extends Actor {
 }
 export interface Round extends Point {
   origin: Point
-  owner?: Cover
+  owner?: Cover | 'ally'
   pierced?: Enemy[]
   velocity: Point
   friendly: boolean
@@ -76,6 +77,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number; yaw:number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
+  | 'treat' | 'rescued' | 'covering'
   | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
   | 'relay' | 'roadblock' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'drone' | 'wave' | 'waveClear' | 'cannon' | 'mortar' | 'tank'
 export interface BattleEvent extends Point {
@@ -119,7 +121,7 @@ export class Battle {
   readonly events: BattleEvent[] = []
   readonly relays: Cover[]
   readonly orders: Orders
-  private nav: Navigation
+  readonly nav: Navigation
   private vehicles: Cover[]
   private repath = 0
   private rng: Random
@@ -163,6 +165,8 @@ export class Battle {
     }
   }
 
+  get patrol() {return this.orders instanceof Patrol ? this.orders:undefined}
+  get extractionTime() {return this.patrol?.holdTime??EXTRACTION_TIME}
   get waves(){return this.orders instanceof Waves ? this.orders:undefined}
   get armor(){return this.orders instanceof Armor ? this.orders:this.waves?.armor}
   get score() { return Math.round(this.points*difficulty[this.mode].score) }
@@ -210,6 +214,7 @@ export class Battle {
     }
     for (const enemy of this.enemies) if (this.engaged && enemy.hp > 0) this.think(enemy)
     if (this.kit.ranks.drone) this.wingman()
+    this.patrol?.follow(this,STEP)
     this.projectiles()
     this.airSupport()
     if (!this.exfil && this.player.hp>0) this.orders.advance(this,STEP)
@@ -225,7 +230,7 @@ export class Battle {
     this.objectives()
   }
 
-  private move(a: Actor, vx: number, vz: number, accel: number) {
+  move(a: Point & Pick<Actor,'radius'|'stride'|'velocity'>, vx: number, vz: number, accel: number) {
     const oldX = a.x, oldZ = a.z
     a.velocity.x = damp(a.velocity.x, vx, accel, STEP)
     a.velocity.z = damp(a.velocity.z, vz, accel, STEP)
@@ -388,10 +393,10 @@ export class Battle {
     e.fireTimer = e.burst ? .135 : info.interval * difficulty[this.mode].reload * this.rng.range(.85, 1.2)
   }
 
-  shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean, owner?: Cover) {
+  shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean, owner?: Round['owner']) {
     this.rounds.push({
       ...copy(p), origin:copy(p), owner, velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
-      pierced: friendly && this.loadout === 'marksman' ? [] : undefined,
+      pierced: friendly && !owner && this.loadout === 'marksman' ? [] : undefined,
       damage, friendly, life: friendly ? .75 : 1.65, heavy: damage >= 28,
     })
   }
@@ -435,11 +440,11 @@ export class Battle {
           } else if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank')) {
             this.damageCover(target, r.damage, r.friendly)
           }
-          if (r.friendly && target.maxHp < Infinity && !r.pierced?.length) this.hits++
+          if (r.friendly && !r.owner && target.maxHp < Infinity && !r.pierced?.length) this.hits++
         } else if ('role' in target) {
-          if (!r.pierced?.length) this.hits++
+          if (!r.owner && !r.pierced?.length) this.hits++
           this.damageEnemy(target, r.damage, yaw)
-          if (this.loadout === 'shotgun' && target.hp>0) {
+          if (!r.owner && this.loadout === 'shotgun' && target.hp>0) {
             const force = target.role === 'heavy' ? .91 : 2.73
             target.velocity.x += Math.sin(yaw)*force
             target.velocity.z += Math.cos(yaw)*force
@@ -636,13 +641,13 @@ export class Battle {
       this.event('extract',this.level.extract)
     }
     this.reinforcements -= STEP
-    if (this.reinforcements <= 0 && this.enemies.length < 12) {
+    if (this.reinforcements <= 0 && this.enemies.length < 12 && !(this.patrol && distance(this.player,this.level.extract)<8)) {
       this.reinforcements = 4.25
       this.reinforce(['rifle','rusher','rifle'])
     }
     const inside = distance(this.level.extract, this.player) < EXTRACT_RADIUS
-    this.extraction = clamp(this.extraction + STEP * (inside ? 1 : -.35), 0, EXTRACTION_TIME)
-    if (this.extraction >= EXTRACTION_TIME) {
+    this.extraction = clamp(this.extraction + STEP * (inside ? 1 : -.35), 0, this.extractionTime)
+    if (this.extraction >= this.extractionTime) {
       this.award(2000)
       this.state = 'won'
       this.event('won', this.player)

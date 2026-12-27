@@ -295,6 +295,87 @@ export function summit():Level {
   }
 }
 
+/** Jungle river camp. Two stranded patrols on opposite banks, reached
+ * through fords or over any of the three plank crossings. */
+export function delta():Level {
+  const {cover,guards,add,guard,crate,drum,wall}=layout()
+  const palm=(x:number,z:number)=>add('palm',x,z,.59,.59)
+  const rock=(x:number,z:number,w:number,d:number)=>add('rock',x,z,w,d)
+  const sites=[{x:-15.37,z:7.83},{x:14.14,z:-9.53}]
+  for(const s of [-1,1]){
+    wall(s*5.85,22.19,5.21)
+    crate(s*8.79,23.61)
+    palm(s*10.27,22.8)
+    rock(s*18.16,25.21,7.4,5.2)
+    palm(s*3.44,29.3)
+    guard('rifle',s*2.72,19.73)
+    guard('rusher',s*9.82,17.95)
+    palm(s*21.81,18.76)
+    rock(s*21.52,-2.77,3.56,3.23)
+    palm(s*22.11,-6.2)
+    palm(s*12.27,-25.32)
+    rock(s*17.73,-25.45,7.65,4.81)
+    wall(s*5.72,-20.78,4.46)
+    crate(s*7.97,-19.41)
+    palm(s*20.92,-19.45)
+    guard('rifle',s*6.65,-23.17)
+  }
+  add('truck',-3.48,13.98,2.73,5.21)
+  drum(-1.46,12.44)
+  wall(3.17,10,5.87)
+  crate(5.78,11.48)
+  palm(7.18,12.63)
+  add('hut',14.63,15.48,7.36,5.42)
+  wall(17.1,8.6,4.77)
+  crate(18.54,9.98)
+  guard('sniper',7.54,7.76)
+  guard('rifle',15.47,6.83)
+  // Western camp
+  add('hut',-16.76,15.29,6.72,4.87)
+  palm(-20.54,12.61)
+  wall(-11.33,10.48,1.07,4.59)
+  crate(-10.02,11.81)
+  drum(-9.83,8.97)
+  crate(-19.81,7.92)
+  wall(-18.16,4.88,4.29)
+  guard('heavy',-14.94,11.46,'rifle')
+  guard('rifle',-18.52,6.15)
+  guard('rusher',-8.27,4.66)
+  palm(-5.66,4.82)
+  // Across the river
+  add('container',-15.49,-10.9,2.6,6)
+  wall(-10.33,-12.49,4.71)
+  crate(-11.81,-11.17)
+  palm(-18.78,-14.59)
+  drum(-13.48,-9.52)
+  guard('sniper',-11.95,-6.52)
+  guard('rifle',-5.17,-9.85)
+  rock(-2.1,-7.73,4.2,3.48)
+  palm(-3.52,-4.93)
+  wall(1.97,-15.99,5.67)
+  crate(.21,-14.65)
+  drum(3.79,-14.63)
+  guard('heavy',.33,-18.15)
+  guard('rusher',-7.14,-17.35)
+  // Eastern bivouac
+  add('hut',15.69,-16.31,6.42,5.11)
+  palm(19.84,-13.93)
+  wall(9.28,-10.96,1.07,5.12)
+  crate(7.98,-11.63)
+  drum(7.88,-8.89)
+  wall(17.63,-5.48,4.09)
+  crate(18.57,-6.78)
+  guard('rifle',16.53,-8)
+  guard('heavy',13.48,-12.56,'rifle')
+  guard('rusher',6.12,-6.69)
+  guard('sniper',12.37,-20.76)
+  return {
+    id:'delta',name:'Lost Patrol',assignment:{kind:'rescue',sites},
+    briefing:'Hold each ring to revive a soldier. Your squad will follow you and cover the retreat to the pad.',
+    width:48,depth:62,start:{x:0,z:26.86},extract:{x:0,z:-25.84},cover,guards,
+  }
+}
+
 /** The centre of this flight deck stays clear for armor every fifth wave. */
 export function flightDeck():Level {
   const {cover,guards,add,wall,crate,drum}=layout()

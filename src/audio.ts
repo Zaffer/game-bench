@@ -242,6 +242,13 @@ export class Mixer {
           this.tick(smg?205:171,.119,smg ? .15 : .235,62)
         }
         break
+      case 'covering':
+        this.play('carbine',level*.303,rate*1.233,pan)
+        break
+      case 'rescued':
+        this.play('bolt',.54,1.22,pan)
+        this.tick(616,.17,.18,918)
+        break
       case 'enemyShot':
         if (t - this.lastEnemy > .046 && d < 19) {
           this.play('heavy',level*(e.value>20 ? .722 : .38),rate*(e.value>20 ? .746:1.22),pan,0,e.value>20?.52:.19)

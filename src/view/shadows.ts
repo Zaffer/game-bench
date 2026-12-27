@@ -92,6 +92,9 @@ export class FieldShadows {
     this.mesh.count = 0
     const p = battle.player
     if(battle.state!=='won') this.add(p,1.653,p.rolling ? 2.1 : 3.145,.638)
+    if(battle.patrol && battle.state!=='won') {
+      for(const r of battle.patrol.team) this.add(r,1.49,r.progress===1?2.65:1.99,.48)
+    }
     for (const e of battle.enemies) this.add(e,e.radius*3.323,e.radius*5.981,e.radius*1.453)
     for (const [e,model] of troops) {
       if(e.hp>0 || !e.impact) continue

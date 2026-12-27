@@ -1,3 +1,4 @@
+import type { Ranger } from '../game/patrol'
 import { carriedWeapon } from './arsenal'
 import { Group, Mesh, MeshLambertNodeMaterial } from 'three/webgpu'
 import { interleavedGradientNoise, materialOpacity, screenCoordinate } from 'three/tsl'
@@ -13,7 +14,7 @@ const edge = 0x65727a
 const ink = 0x151924
 const orange = 0xff6b16
 const light = 0xffe19a
-type Team = Role | 'player'
+type Team = Role | 'player' | 'ranger'
 interface Uniform {
   jacket: number
   pants: number
@@ -24,6 +25,7 @@ interface Uniform {
 }
 
 const uniforms: Record<Team, Uniform> = {
+  ranger: { jacket:0x417368, pants:0x355053, vest:0x263d46, helmet:0x268e9a, strap:0x749781, id:0x67ffdf },
   player: { jacket: 0x85765a, pants: 0x645647, vest: 0x34393a, helmet: 0xf6dea8, strap: 0xc09862, id: orange },
   rifle: { jacket: 0x434352, pants: 0x343344, vest: 0x292533, helmet: 0xb72c29, strap: 0x876c67, id: 0xff3327 },
   heavy: { jacket: 0x443846, pants: 0x323043, vest: 0x171b2b, helmet: 0x44414b, strap: 0x776763, id: 0xf42f22 },
@@ -145,6 +147,10 @@ function pieces(team: Team, kind: Loadout) {
 // session so waves never need to upload a new copy for each reinforcement.
 const shared=new Map<Role,ReturnType<typeof pieces>>()
 
+export function ranger() {
+  return assemble('ranger',pieces('ranger','carbine'))
+}
+
 export function operator(kind:Loadout) {
   return assemble('player',pieces('player',kind))
 }
@@ -195,7 +201,7 @@ const coverage=interleavedGradientNoise(screenCoordinate).lessThan(materialOpaci
 
 function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   const mat = new MeshLambertNodeMaterial({ vertexColors: true })
-  if(team!=='player') mat.maskNode=coverage
+  if(team!=='player' && team!=='ranger') mat.maskNode=coverage
   const root = new Group()
   const rig = new Group()
   const torso = new Mesh(parts.torso, mat)
@@ -254,7 +260,7 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
       mat.emissive.setRGB(1,.51,.26).multiplyScalar(clamp(.91-age*9.9,0,1))
       mat.color.setScalar(1-.68*t)
     },
-    sync(a: Soldier | Enemy, time: number) {
+    sync(a: Soldier | Enemy | Ranger, time: number) {
       const speed = Math.hypot(a.velocity.x, a.velocity.z)
       const moving = clamp(speed * .34, 0, 1)
       const cycle = Math.sin(a.stride) * moving
@@ -292,7 +298,15 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
         rig.position.set(0, 0, 0)
         rig.scale.y = 1
       }
-      mat.emissive.setRGB(a.flash * 8, a.flash * 4, a.flash * 2.7)
+      if('progress' in a) {
+        // Wait on one knee with the rifle lowered, then stand to cover the team.
+        const down=clamp((1-a.progress)*7,0,1)
+        torso.position.y-=.371*down
+        torso.rotation.z=.19*down
+        weapon.rotation.x+=.65*down
+        left.rotation.x+=.94*down
+        right.rotation.x-=1.07*down
+      } else mat.emissive.setRGB(a.flash * 8, a.flash * 4, a.flash * 2.7)
     },
   }
 }

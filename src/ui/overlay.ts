@@ -44,6 +44,7 @@ export class Overlay {
   }
 
   event(e: BattleEvent) {
+    if (e.type==='rescued') this.floating.push({...e,age:0,life:1.17})
     if (e.type==='rear') this.floating.push({...e,age:0,life:.67})
     if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade' || e.type==='tank') {
       this.floating.push({...e,age:0,life:.91})
@@ -53,7 +54,7 @@ export class Overlay {
       this.kill = e.type === 'kill'
     }
     if (e.type === 'frag' || e.type === 'blast') this.floating.push({...e,age:0,life:.405})
-    if (e.type === 'shot' || e.type === 'enemyShot' || e.type==='cannon') {
+    if (e.type === 'covering' || e.type === 'shot' || e.type === 'enemyShot' || e.type==='cannon') {
       this.floating.push({...e,age:0,life:.062})
       if (e.type === 'shot') this.recoil = 1
     }
@@ -127,7 +128,10 @@ export class Overlay {
       const time = Math.min(r.friendly ? .039 : .072,(travel-start)/Math.hypot(x,z))
       const tail = stage.screen({x:r.x-x*time,z:r.z-z*time},FIRE_HEIGHT)
       const w = r.heavy ? 1.46 : 1
-      if (r.friendly) {
+      if (r.owner==='ally') {
+        this.line(tail,head,'#12515fb1',4.24)
+        this.line(tail,head,'#86fff1',2.53)
+      } else if (r.friendly) {
         this.line(tail,head,'#9143228c',w * 4.7)
         this.line(tail,head,'#fff5af',w * 2.55)
         this.glow(head,10*w,'#ff6e16',.7)
@@ -200,6 +204,18 @@ export class Overlay {
       this.ctx.fillRect(at.x-w/2-1,at.y-1,w+2,5*ui)
       this.ctx.fillStyle = '#ff4435'
       this.ctx.fillRect(at.x-w/2,at.y,w*e.hp/e.maxHp,3*ui)
+    }
+    if(battle.patrol) {
+      for(const r of battle.patrol.team) {
+        if(r.progress!==1) continue
+        const pos=stage.screen(r,2.94)
+        const left={x:pos.x-6*ui,y:pos.y-3*ui}
+        const right={x:pos.x+6*ui,y:pos.y-3*ui}
+        for(const [tint,width] of [[dark,6],[blue,3]] as const) {
+          this.line(left,pos,tint,width*ui)
+          this.line(right,pos,tint,width*ui)
+        }
+      }
     }
     const radius = stage.scale * .865
     if (p.reload) {
@@ -333,6 +349,10 @@ export class Overlay {
         c.translate(at.x,at.y)
         c.scale(1,Math.sin(TILT))
         this.circle({x:0,y:0},Math.sqrt(t+.01)*f.value*this.stage.scale,'#ffefc289',7*(1-t))
+      } else if (f.type==='rescued') {
+        const pos=this.stage.screen(f,3.56)
+        pos.y-=t*46*this.ui
+        this.text(pos,'SQUAD +1',blue,20)
       } else if (f.type==='rear') {
         const pos=this.stage.screen(f,2.12)
         pos.y-=t*19*this.ui
@@ -343,7 +363,7 @@ export class Overlay {
         this.line(origin,target,'#28d4f798',6)
         this.line(origin,target,'#efffff',2)
         this.glow(origin,16,blue,.82)
-      } else if (f.type === 'shot' || f.type === 'enemyShot' || f.type==='cannon') {
+      } else if (f.type === 'covering' || f.type === 'shot' || f.type === 'enemyShot' || f.type==='cannon') {
         const pos = this.stage.screen(along(f,f.yaw,f.type==='cannon'?1.97:1.72),f.type==='cannon'?2.39:FIRE_HEIGHT)
         this.glow(pos,43*this.ui,orange,.932)
         c.translate(pos.x,pos.y)

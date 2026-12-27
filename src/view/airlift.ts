@@ -173,6 +173,7 @@ export class Airlift {
   private tail = rotor(.798)
   private shade = shadow()
   private cable = winch()
+  private lines=[this.cable,this.cable.clone(),this.cable.clone()]
   private beacon = new MeshBasicMaterial({color:0xff301b})
   private arrival = 0
   private spin = 0
@@ -191,11 +192,13 @@ export class Airlift {
     const k = new Kit()
     k.drum(0,3.721,-7.094,.105,.132,0xffffff)
     k.drum(.714,2.647,-1.484,.105,.132,0xffffff)
-    this.body.add(craft,this.main,this.tail,this.cable,new Mesh(k.build(),this.beacon))
+    this.lines[1].position.z+=1.55
+    this.lines[2].position.x*=-1
+    this.body.add(craft,this.main,this.tail,...this.lines,new Mesh(k.build(),this.beacon))
     this.root.add(this.body,this.shade)
   }
 
-  sync(b:Battle,dt:number,soldier:Group) {
+  sync(b:Battle,dt:number,soldier:Group,patrol:{root:Group}[]) {
     if (!b.exfil) {
       this.root.visible = false
       this.arrival = this.departure = 0
@@ -211,10 +214,14 @@ export class Airlift {
     this.body.position.set(x+29*fly,y+2*fly,z-.76*fly)
     this.body.rotation.set(pitch+.173*exit,yaw,bank-.181*exit,'YXZ')
     const lower=clamp((t-2.14)/1.2,0,1)
-    this.cable.visible=lower>0
-    this.cable.scale.y=(y+.323)*lower
-    this.cable.rotation.set(0,0,.051*Math.sin(t*2.27)-bank)
-    if(b.state==='won') this.board(soldier)
+    for(const [i,line] of this.lines.entries()) {
+      const passenger=i===0?soldier:patrol[i-1]?.root
+      line.visible=!!passenger && lower>0
+      if(!passenger) continue
+      line.scale.y=(y+.323)*lower
+      line.rotation.set(0,0,.051*Math.sin(t*2.27+i)-bank)
+      if(b.state==='won') this.board(passenger,line,i)
+    }
     this.spin = (this.spin + dt*12.83) % TAU
     this.main.rotation.y = this.spin
     this.tail.rotation.y = this.spin*2
@@ -226,19 +233,19 @@ export class Airlift {
 
   /** Only the render rig moves. The soldier's simulation coordinates,
    * extraction time and score stay fixed at the moment of rescue. */
-  private board(soldier:Group) {
-    const t=clamp((this.departure-.08)/1.08,0,1)
+  private board(soldier:Group,line:Mesh,index:number) {
+    const t=clamp((this.departure-.08-index*.049)/(1.08-index*.049),0,1)
     const lift=t*t*(3-2*t)
-    this.body.localToWorld(this.winchTop.copy(this.cable.position))
+    this.body.localToWorld(this.winchTop.copy(line.position))
     soldier.visible=t<.99
-    this.cable.visible=t<.99
+    line.visible=t<.99
     this.winchTop.y-=.42
     soldier.position.lerp(this.winchTop,lift)
     soldier.rotation.z=.143*Math.sin(Math.PI*t)
     this.tether.copy(soldier.position)
     this.tether.y+=Math.min(.98,(1-t)*4)
-    this.body.worldToLocal(this.tether).sub(this.cable.position)
-    this.cable.scale.y=this.tether.length()
-    this.cable.quaternion.setFromUnitVectors(this.down,this.tether.normalize())
+    this.body.worldToLocal(this.tether).sub(line.position)
+    line.scale.y=this.tether.length()
+    line.quaternion.setFromUnitVectors(this.down,this.tether.normalize())
   }
 }

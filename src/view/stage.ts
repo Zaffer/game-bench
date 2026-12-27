@@ -8,7 +8,7 @@ import { clamp, damp, distance, Random } from '../game/math'
 import type { Battle } from '../game/battle'
 import { release, World } from './world'
 import { Platoon } from './platoon'
-import { operator } from './troops'
+import { operator, ranger } from './troops'
 import { StrikeView } from './strike'
 import { Airlift } from './airlift'
 import { Markers } from './markers'
@@ -49,6 +49,7 @@ export class Stage {
   get departed() { return this.airlift.departed }
   private markers = new Markers()
   private decals?: FieldShadows
+  private patrol:ReturnType<typeof ranger>[]=[]
   private operator: ReturnType<typeof operator>
   private platoon=new Platoon(this.scene)
   private world: World
@@ -179,6 +180,13 @@ export class Stage {
   private syncActors() {
     const battle = this.battle
     this.operator.sync(battle.player,battle.elapsed)
+    battle.patrol?.team.forEach((r,i)=>{
+      if(!this.patrol[i]) {
+        this.patrol[i]=ranger()
+        this.scene.add(this.patrol[i].root)
+      }
+      this.patrol[i].sync(r,battle.elapsed)
+    })
     if(battle.drone && !this.wingman) {
       this.wingman=new Wingman()
       this.scene.add(this.wingman.body)
@@ -190,6 +198,8 @@ export class Stage {
   restart(battle: Battle) {
     release(this.operator.root)
     this.platoon.clear()
+    for(const r of this.patrol) release(r.root)
+    this.patrol.length=0
     this.fx.clear()
     if (this.battle.level.id!==battle.level.id) {
       release(this.world.group)
@@ -234,7 +244,7 @@ export class Stage {
     this.strike.sync(p,this.battle.strike)
     this.markers.sync(this.battle)
     this.markers.root.visible=this.battle.state!=='won'
-    this.airlift.sync(this.battle,dt,this.operator.root)
+    this.airlift.sync(this.battle,dt,this.operator.root,this.patrol)
     this.decals?.sync(this.battle,this.world.props,this.platoon.active)
     this.renderer.render(this.scene,this.camera)
   }

@@ -6,6 +6,7 @@ import type { Profile } from '../profile'
 import { icon } from './icons'
 
 const objectives={
+  rescue:{type:'Rescue',par:37},
   raid:{type:'Sabotage',par:35},
   capture:{type:'Capture',par:55},
   escort:{type:'Escort',par:45},
@@ -62,8 +63,9 @@ export function campaign(profile:Profile) {
 }
 
 export function advice(b:Battle) {
-  if (b.exfil) return 'Stay in the landing circle for three seconds. Roll inside it to dodge incoming rounds.'
+  if (b.exfil) return 'Stay in the landing circle for '+b.extractionTime+' seconds. Roll inside it to dodge incoming rounds.'
   if (b.support>=b.kit.requiredKills) return 'Your airstrike was ready. Aim through a group and use the jet to clear a path.'
+  if (b.patrol) return 'Stay in the ring to revive each soldier. Step out to dodge incoming fire. Your team will cover you once they’re up.'
   if (b.armor) return 'Save grenades for the tank. Roll clear of the mortar rings and attack during the gaps between bursts.'
   if (b.waves) return 'Each supply drop restores health and refills your magazine. Spend your ammo and keep moving.'
   if (b.level.assignment.kind==='escort') return 'Stay beside the truck. Throw a grenade over it, then fire from the side of the road to finish the barricade.'

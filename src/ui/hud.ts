@@ -1,6 +1,5 @@
 import type { Rect } from '../game/math'
 import type { Battle } from '../game/battle'
-import { EXTRACTION_TIME } from '../game/battle'
 import type { Input } from '../input'
 import { icon } from './icons'
 import { scoreText, timeText } from './campaign'
@@ -55,7 +54,8 @@ export class Hud {
 
   teach(b:Battle) {
     if(this.lesson) return
-    if(b.events.some(e=>e.type==='online')) this.lesson='Leaving the ring keeps your progress.'
+    if(b.events.some(e=>e.type==='treat')) this.lesson='Hold the ring to bring a rifleman into your squad.'
+    else if(b.events.some(e=>e.type==='online')) this.lesson='Leaving the ring keeps your progress.'
     else if(b.events.some(e=>e.type==='phase')) this.lesson='Shoot the yellow rear grille for double damage.'
     if(this.lesson) this.lessonUntil=b.elapsed+5.1
   }
@@ -92,6 +92,12 @@ export class Hud {
       ctx.beginPath()
       ctx.arc(e.x,e.z,.86,0,Math.PI*2)
       ctx.fill()
+    }
+    if(b.patrol) {
+      ctx.fillStyle='#84ffe8'
+      for(const r of b.patrol.team) {
+        if(r.progress===1) ctx.fillRect(r.x-1.04,r.z-1.04,2.08,2.08)
+      }
     }
     ctx.fillStyle = '#ffd24e'
     for (const r of b.orders.markers) {
@@ -145,8 +151,10 @@ export class Hud {
     this.fields.get('comms')!.hidden=!caption && !lesson
     text('source',caption?'HQ':'Tip')
     text('caption',caption || lesson)
-    text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
-    text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
+    const hold=b.patrol?'Defend pad':'Hold position'
+    text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? hold : 'Reach extraction')
+    text('progress',!b.exfil ? b.orders.status : b.patrol ? Math.ceil(b.extractionTime-b.extraction)+'s' :
+      Math.floor(b.extraction/b.extractionTime*100)+'%')
     const boss=this.fields.get('boss')!
     if (b.armor && !b.armor.cleared && !b.exfil) {
       const t=b.armor.tank

@@ -62,7 +62,10 @@ export class Radio {
       if (b.armor) return play('tank')
       if (b.waves.wave%2===0) return play('wave')
     }
-    if (this.intro && now>.29) return play(b.level.assignment.kind)
+    if (this.intro && now>.29) {
+      this.intro=false
+      if(b.level.assignment.kind!=='rescue') return play(b.level.assignment.kind)
+    }
     if(has('roadblock')) return play('gate')
     if(!b.events.length || now<this.busyUntil+.69) return
     const due=(id:Message,interval:number)=>now-(this.recent.get(id)??-Infinity)>interval
