@@ -1,7 +1,6 @@
 import { Armor } from '../game/armor'
 import type { Battle } from '../game/battle'
 import { EXTRACTION_TIME } from '../game/battle'
-import { ROLL_COOLDOWN, SUPPORT_KILLS } from '../game/equipment'
 import type { Input } from '../input'
 import { icon } from './icons'
 import { scoreText, timeText } from './shell'
@@ -134,12 +133,12 @@ export class Hud {
     text('grenades',p.grenades)
     text('fragKey',pad ? 'RB' : 'G')
     text('rollKey',pad ? 'LB' : 'Space')
-    bar('cooldown',1-p.rollCooldown/ROLL_COOLDOWN)
-    const charged = b.support>=SUPPORT_KILLS
+    bar('cooldown',1-p.rollCooldown/b.kit.cooldown)
+    const charged = b.support>=b.kit.requiredKills
     text('strikeKey',pad?'Y':'Q')
     this.fields.get('strike')!.classList.toggle('ready',charged)
-    text('ready',charged?(mob?'Strike':'Airstrike ready'):b.support+'/'+SUPPORT_KILLS)
-    bar('charge',b.support/SUPPORT_KILLS)
+    text('ready',charged?(mob?'Strike':'Airstrike ready'):b.support+'/'+b.kit.requiredKills)
+    bar('charge',b.support/b.kit.requiredKills)
     this.fields.get('tips')!.hidden = mob || b.elapsed > 7
     this.plot(b)
   }

@@ -1,8 +1,9 @@
+import { Kit } from './upgrades'
 import { along, angle, clamp, copy, damp, deltaAngle, distance, hitBox, hitCircle, lerp, pushOutside, Random, TAU } from './math'
 import type { Point } from './math'
 import type { Cover, Level, Role } from './level'
 import {
-  FRAG_RADIUS, MAX_GRENADES, ROLL_COOLDOWN, ROLL_TIME, weapons, SUPPORT_KILLS,
+  ROLL_TIME,
   STRIKE_COUNT, STRIKE_DELAY, STRIKE_GAP, STRIKE_START, STRIKE_STEP,
 } from './equipment'
 import type { Loadout, Weapon } from './equipment'
@@ -100,6 +101,7 @@ function tickActor(a: Actor) {
 export class Battle {
   readonly player: Soldier
   readonly weapon: Weapon
+  readonly kit:Kit
   readonly enemies: Enemy[] = []
   readonly rounds: Round[] = []
   readonly grenades: Grenade[] = []
@@ -129,10 +131,11 @@ export class Battle {
   constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194, readonly mode: Difficulty = 'regular') {
     this.nav = new Navigation(level)
     this.rng = new Random(seed)
-    this.weapon = weapons[loadout]
+    this.kit=new Kit(loadout)
+    this.weapon = this.kit.weapon
     this.player = {
       ...actor(level.start, 100, .45), ammo: this.weapon.clip, reload: 0, yaw: Math.PI,
-      invulnerable: 0, grenades: MAX_GRENADES, grenadeTimer: 0,
+      invulnerable: 0, grenades: this.kit.capacity, grenadeTimer: 0,
       rolling: 0, rollYaw: 0, rollCooldown: 0,
     }
     this.orders = assign(level)
@@ -229,14 +232,14 @@ export class Battle {
     if (cmd.target && distance(p, cmd.target) > .12) p.yaw = angle(p, cmd.target)
     else if (cmd.aim.x || cmd.aim.z) p.yaw = Math.atan2(cmd.aim.x, cmd.aim.z)
     else if (!cmd.fire && (x || z)) p.yaw = Math.atan2(x, z)
-    if (cmd.strike && this.support >= SUPPORT_KILLS && !this.strike) {
+    if (cmd.strike && this.support >= this.kit.requiredKills && !this.strike) {
       this.support = 0
       this.strike = { ...copy(p), yaw:p.yaw, time:0, hits:0 }
       this.event('strike',p,p.yaw)
     }
     if (cmd.roll && !p.rollCooldown) {
       p.rollYaw = x || z ? Math.atan2(x, z) : p.yaw
-      p.rollCooldown = ROLL_COOLDOWN
+      p.rollCooldown = this.kit.cooldown
       p.invulnerable = ROLL_TIME + .12
       p.rolling = ROLL_TIME
       this.event('roll', p, p.rollYaw)
@@ -255,7 +258,7 @@ export class Battle {
       if (p.rolling === 0) p.velocity = { x: 0, z: 0 }
       return
     }
-    const speed = cmd.fire && !p.reload && this.loadout !== 'smg' ? 5.45 : 6.15
+    const speed = this.kit.speed*(cmd.fire && !p.reload && this.loadout !== 'smg' ? 5.45 : 6.15)
     this.move(p, x / len * speed, z / len * speed, 25)
     if (cmd.grenade && p.grenades && !p.grenadeTimer) {
       const range = cmd.target ? clamp(distance(p, cmd.target), 1, 10) : 7
@@ -421,7 +424,7 @@ export class Battle {
       g.x = lerp(g.from.x, g.to.x, g.time / g.duration)
       g.z = lerp(g.from.z, g.to.z, g.time / g.duration)
       if (g.time >= g.duration) {
-        this.explode(g.to, FRAG_RADIUS, 240, true)
+        this.explode(g.to, this.kit.radius, this.kit.power, true)
         this.grenades.splice(i, 1)
       }
     }
@@ -486,9 +489,12 @@ export class Battle {
     this.event('blood', e, yaw, damage)
     if (e.hp > 0) return
     this.kills++
-    if (!this.strike && this.support < SUPPORT_KILLS) {
+    if(this.player.hp>0 && this.kit.ranks.medic) {
+      this.player.hp=Math.min(this.player.maxHp,this.player.hp+2*this.kit.ranks.medic)
+    }
+    if (!this.strike && this.support < this.kit.requiredKills) {
       this.support++
-      if (this.support === SUPPORT_KILLS) this.event('ready',this.player)
+      if (this.support === this.kit.requiredKills) this.event('ready',this.player)
     }
     this.chain = Math.min(5, this.chain + 1)
     this.chainTime = 3.4
@@ -524,7 +530,7 @@ export class Battle {
           this.event('medkit', p, 0, amount)
           s.time = 0
         }
-        if (s.kind === 'frag' && p.grenades < MAX_GRENADES) {
+        if (s.kind === 'frag' && p.grenades < this.kit.capacity) {
           p.grenades++
           this.event('resupply', p)
           s.time = 0

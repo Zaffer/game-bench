@@ -4,7 +4,6 @@ import {
 } from 'three/webgpu'
 import { EXTRACT_RADIUS, EXTRACTION_TIME } from '../game/battle'
 import type { Battle } from '../game/battle'
-import { ROLL_COOLDOWN } from '../game/equipment'
 import { TAU } from '../game/math'
 
 const detail = 96
@@ -75,7 +74,7 @@ export class Markers {
     this.roll.material.color.copy(color)
     this.arrow.material.color.copy(color)
     this.arrow.rotation.y = p.yaw
-    const rollSteps = Math.round((1 - p.rollCooldown/ROLL_COOLDOWN)*detail)
+    const rollSteps = Math.round((1 - p.rollCooldown/b.kit.cooldown)*detail)
     this.roll.visible = rollSteps > 0
     this.roll.geometry.setDrawRange(0,rollSteps*6)
     const captures=b.orders.markers.filter(m=>m.radius)
