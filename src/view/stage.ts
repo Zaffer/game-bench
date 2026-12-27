@@ -240,7 +240,19 @@ export class Stage {
 
   private syncActors() {
     const battle = this.battle
-    this.operator.sync(battle.player, battle.elapsed)
+    // Boarding continues after the final tick. Reset the visual pose so a
+    // hit, reload or roll at the edge of the pad doesn't last the whole lift.
+    const actor = this.departing
+      ? {
+          ...battle.player,
+          flash: 0,
+          recoil: 0,
+          rolling: 0,
+          reload: 0,
+          velocity: { x: 0, z: 0 },
+        }
+      : battle.player
+    this.operator.sync(actor, battle.elapsed)
     battle.patrol?.team.forEach((r, i) => {
       if (!this.patrol[i]) {
         this.patrol[i] = ranger()

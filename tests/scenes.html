@@ -117,7 +117,7 @@
     if (id === 'boarding') {
       b.exfil = true
       b.extraction = 10
-      Object.assign(p, { x: 1.26, z: level.extract.z + 1.9 })
+      Object.assign(p, { x: 1.26, z: level.extract.z + 1.9, flash: 0.15, rolling: 0.14, recoil: 0.08 })
       for (const r of b.patrol.team) Object.assign(r, { x: r.side * 1.49, z: level.extract.z + 0.04, progress: 1 })
     }
     if (id === 'exfil') {
@@ -153,6 +153,10 @@
     if (id === 'boarding') {
       b.state = 'won'
       stage.render(0.247)
+      stage.operator.root.traverse((obj) => {
+        if (obj.material?.emissive?.r > 0) throw new Error('Hit glow during extraction')
+      })
+      if (p.flash !== 0.15 || p.rolling !== 0.14) throw new Error('Boarding changed the final simulation state')
     }
     stage.render(0.074)
     if (falling) {
