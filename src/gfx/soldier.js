@@ -111,8 +111,13 @@ export class SoldierAnim {
       const x = i ? -1 : 1, sh = v[5].set(x * SHX, SHY, 0).applyMatrix4(m[1]), T = i ? R : L; const pole = v[6].set(x * 0.7, -1, -0.35).transformDirection(root);
       const l1 = UARM * sc, l2 = LARM * sc, el = ik(sh, T, l1, l2, pole, v[7]); limb(m[3 + i * 2], sh, el, v[10].copy(pole).negate()); limb(m[4 + i * 2], el, T, v[10]); if (sc !== 1) { m[3 + i * 2].scale(v[0].set(sc, sc, sc)); m[4 + i * 2].scale(v[0]); }
     }
-    this.muzzle.set(0, 0.04, h.len ?? 0.85).applyMatrix4(this.weapon);
+    this.muzzle.set(0, 0.04, h.len ?? 0.85).applyMatrix4(this.weapon); this._rise(dt);
   }
+  // While floored the weapon stays in the right hand, wherever that hand has ended up.
+  gripInHand() { setTR(tmp[3], 0, -LARM + 0.02, 0.04, 1.35, 0.4, 0); this.weapon.multiplyMatrices(this.m[B.LAR], tmp[3]); }
+  // Getting up: remember where every bone lay and ease each one into the live pose.
+  riseFrom(t) { this.from = this.m.map((x) => x.clone()); this.riseT = this.riseD = t; this.rag = null; }
+  _rise(dt) { if (!(this.riseT > 0)) return; this.riseT -= dt; const u = 1 - Math.max(0, this.riseT / this.riseD), k = u * u * (3 - 2 * u); for (let i = 0; i < BONES; i++) { const a = this.from[i].elements, b = this.m[i].elements; for (let j = 0; j < 16; j++) b[j] = a[j] + (b[j] - a[j]) * k; } }
   write(arr, o) { for (let i = 0; i < BONES; i++) this.m[i].toArray(arr, o + i * 16); }
 
   // Ragdoll --------------------------------------------------------------
