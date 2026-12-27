@@ -193,7 +193,7 @@ both "slight". Nothing reported broken. Three small fixes followed it and were c
 to the rim, a backing for the KIA card, a message when there is no special weapon to swap to.
 
 ## Where it ended
-- 27 blind scores over 17 rounds, all between 77 and 84. **The 90 target was not reached.**
+- 28 blind scores over 17 rounds, all between 77 and 84. **The 90 target was not reached.**
 - Blind A/B against an earlier build: the newer one preferred 21 times out of 27.
 - Scores stayed near 80 while the build changed a great deal. Each judge starts fresh, measures against Helldivers and
   Nex Machina, and finds a new top twelve, so the A/B column says more about progress than the score does.
