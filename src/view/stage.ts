@@ -1,13 +1,14 @@
 import { Wingman } from './wingman'
 import {
-  PCFShadowMap, Color, DirectionalLight, HemisphereLight, Mesh, OrthographicCamera,
+  PCFShadowMap, Color, DirectionalLight, HemisphereLight, OrthographicCamera,
   Scene, UnsignedByteType, WebGPURenderer,
 } from 'three/webgpu'
 import type { Point } from '../game/math'
 import { clamp, damp, distance, Random } from '../game/math'
-import type { Battle, Enemy } from '../game/battle'
+import type { Battle } from '../game/battle'
 import { release, World } from './world'
-import { infantry, operator } from './troops'
+import { Platoon } from './platoon'
+import { operator } from './troops'
 import { StrikeView } from './strike'
 import { Airlift } from './airlift'
 import { Markers } from './markers'
@@ -49,7 +50,7 @@ export class Stage {
   private markers = new Markers()
   private decals?: FieldShadows
   private operator: ReturnType<typeof operator>
-  private troops = new Map<Enemy, ReturnType<typeof infantry>>()
+  private platoon=new Platoon(this.scene)
   private world: World
   private sky = new HemisphereLight()
   private center: Point
@@ -87,9 +88,6 @@ export class Stage {
     this.setLighting()
     this.operator = operator(battle.loadout)
     this.scene.add(this.world.group,this.operator.root)
-    this.operator.root.traverse(o=>{
-      if (o instanceof Mesh) o.castShadow=o.receiveShadow=true
-    })
     this.syncActors()
     if (!quality.shadows) {
       this.decals = new FieldShadows()
@@ -186,30 +184,12 @@ export class Stage {
       this.scene.add(this.wingman.body)
     }
     if(this.wingman) this.wingman.sync(battle.drone,battle.elapsed)
-    for (const e of battle.enemies) {
-      let model = this.troops.get(e)
-      if (!model) {
-        model = infantry(e.role)
-        model.root.traverse(o => {
-          if (o instanceof Mesh) o.castShadow = o.receiveShadow = true
-        })
-        this.scene.add(model.root)
-        this.troops.set(e, model)
-      }
-      model.sync(e,battle.elapsed)
-    }
-    for (const [e, model] of this.troops) {
-      if (e.hp <= 0) {
-        model.retire()
-        this.troops.delete(e)
-      }
-    }
+    this.platoon.sync(battle)
   }
 
   restart(battle: Battle) {
     release(this.operator.root)
-    for (const model of this.troops.values()) model.retire()
-    this.troops.clear()
+    this.platoon.clear()
     this.fx.clear()
     if (this.battle.level.id!==battle.level.id) {
       release(this.world.group)
@@ -219,9 +199,6 @@ export class Stage {
     this.battle = battle
     this.setLighting()
     this.operator = operator(battle.loadout)
-    this.operator.root.traverse(o => {
-      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true
-    })
     this.scene.add(this.operator.root)
     this.center = { x:battle.player.x, z:battle.player.z-1 }
     this.focus = { x:0,z:-1 }
@@ -258,7 +235,7 @@ export class Stage {
     this.markers.sync(this.battle)
     this.markers.root.visible=this.battle.state!=='won'
     this.airlift.sync(this.battle,dt,this.operator.root)
-    this.decals?.sync(this.battle,this.world.props)
+    this.decals?.sync(this.battle,this.world.props,this.platoon.active)
     this.renderer.render(this.scene,this.camera)
   }
 }

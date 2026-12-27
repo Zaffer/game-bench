@@ -32,6 +32,15 @@ window.scene=async(id,index)=>{
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
+  const falling=id.startsWith('fall')
+  if(falling) {
+    Object.assign(p,{x:0,z:1})
+    for(let i=0;i<4;i++){
+      const x=i%2===0 ? 3.73 : -3.73
+      const z=i<2 ? -2.23 : 2.32
+      b.spawn({x,z},['heavy','rifle','sniper','rusher'][i],true)
+    }
+  }
   if(id==='uplink') {
     const {x,z}=b.orders.markers[0]
     Object.assign(p,{x,z})
@@ -63,6 +72,15 @@ window.scene=async(id,index)=>{
     stage=new Stage(document.querySelector('#battlefield'),b,quality)
     await stage.init()
   }else stage.restart(b)
+  if(falling) {
+    for(const [i,e] of b.enemies.entries()) {
+      const yaw=i===3?e.yaw:e.yaw+Math.PI
+      e.hp=0
+      e.impact={yaw,force:i===0?.6:1.15,time:b.elapsed}
+    }
+    b.enemies.length=0
+    b.elapsed+=Number(id.slice(4))*.001
+  }
   const overlay=new Overlay(document.querySelector('#overlay'),stage,input,hud)
   for(const e of b.events) overlay.event(e)
   hud.teach(b)
@@ -70,6 +88,10 @@ window.scene=async(id,index)=>{
   stage.aim(stage.unproject(input.pointer.x,input.pointer.y))
   if(id==='exfil') stage.render(3.74)
   stage.render(.074)
+  if(falling) {
+    await new Promise(requestAnimationFrame)
+    stage.render(0)
+  }
   hud.update(b,input)
   overlay.draw(0)
 }

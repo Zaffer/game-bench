@@ -1,10 +1,11 @@
 import { carriedWeapon } from './arsenal'
-import { Group, Mesh, MeshLambertMaterial } from 'three/webgpu'
+import { Group, Mesh, MeshLambertNodeMaterial } from 'three/webgpu'
+import { interleavedGradientNoise, materialOpacity, screenCoordinate } from 'three/tsl'
 import type { Enemy, Soldier } from '../game/battle'
 import { ROLL_TIME } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
-import type { Role } from '../game/level'
-import { clamp, TAU } from '../game/math'
+import type { Level, Role } from '../game/level'
+import { clamp, deltaAngle, hitBox, TAU } from '../game/math'
 import { Kit } from './geometry'
 
 const steel = 0x35404a
@@ -155,8 +156,34 @@ export function infantry(role:Role) {
     shared.set(role,parts)
   }
   const unit=assemble(role,parts)
+  let slide:number|undefined
   return {
     ...unit,
+    fall(e:Enemy,time:number,level:Level) {
+      const impact=e.impact
+      if(!impact || time-impact.time>.68) return false
+      // Keep recoil out of the simulation. The actor is already retired, so
+      // no collision or AI queries can target a fallen soldier.
+      const {yaw,force}=impact
+      const dx=Math.sin(yaw), dz=Math.cos(yaw)
+      if(slide===undefined) {
+        slide=force
+        for(const c of level.cover) {
+          if(c.hp<=0) continue
+          const t=hitBox(e,dx*force,dz*force,c,e.radius)
+          slide=Math.min(slide,t*force)
+        }
+      }
+      const age=time-impact.time
+      const offset=slide*(1-Math.pow(1-clamp(age/.41,0,1),3))
+      unit.root.position.set(e.x+dx*offset,0,e.z+dz*offset)
+      unit.topple(e,yaw,force,age)
+      return true
+    },
+    reset() {
+      slide=undefined
+      unit.stand()
+    },
     retire() {
       unit.root.removeFromParent()
       unit.material.dispose()
@@ -164,8 +191,11 @@ export function infantry(role:Role) {
   }
 }
 
+const coverage=interleavedGradientNoise(screenCoordinate).lessThan(materialOpacity)
+
 function assemble(team: Team, parts:ReturnType<typeof pieces>) {
-  const mat = new MeshLambertMaterial({ vertexColors: true })
+  const mat = new MeshLambertNodeMaterial({ vertexColors: true })
+  if(team!=='player') mat.maskNode=coverage
   const root = new Group()
   const rig = new Group()
   const torso = new Mesh(parts.torso, mat)
@@ -189,9 +219,41 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   }
   rig.add(torso, legs)
   root.add(rig)
+  root.traverse(child=>{
+    if(child instanceof Mesh) child.castShadow=child.receiveShadow=true
+  })
   root.scale.setScalar(team === 'heavy' ? 1.241 : team === 'player' ? 1.04 : .935)
   return {
     root, material:mat,
+    stand() {
+      mat.color.setScalar(1)
+      mat.opacity=1
+      torso.position.set(0,0,0)
+      weapon.rotation.set(0,.098,0,'XYZ')
+      root.visible=true
+    },
+    topple(e:Enemy,yaw:number,force:number,age:number) {
+      // Rotate about the hips, with a short ballistic lift and a smaller
+      // rebound on landing. Dither the model out as a whole at rest.
+      const t=clamp(age/.29,0,1)
+      mat.opacity=1-clamp((age-.41)/.27,0,1)
+      const bounce=Math.sin(Math.PI*clamp((age-.29)/.117,0,1))
+      const pitch=1.535*t*(1.3-.3*t)-.113*bounce
+      const retreat=-.854*Math.sin(pitch)
+      const lift=.51*Math.sin(pitch)+force*.847*t*(1-t)+.044*bounce
+      rig.rotation.set(pitch,yaw,0,'YXZ')
+      rig.position.set(retreat*Math.sin(yaw),lift,retreat*Math.cos(yaw))
+      const dir=deltaAngle(yaw,e.yaw)
+      const side=dir<0?-1:1
+      torso.rotation.y=side*Math.max(Math.abs(dir),1.52*t)
+      torso.position.set(0,0,0)
+      weapon.rotation.set(-.37*Math.sin(t*Math.PI),.098+t*(side*1.39-torso.rotation.y),0,'YXZ')
+      legs.rotation.y=Math.PI
+      left.rotation.x=.26*t+.39*Math.sin(t*Math.PI)
+      right.rotation.x=.39*t-.45*Math.sin(t*Math.PI)
+      mat.emissive.setRGB(1,.51,.26).multiplyScalar(clamp(.91-age*9.9,0,1))
+      mat.color.setScalar(1-.68*t)
+    },
     sync(a: Soldier | Enemy, time: number) {
       const speed = Math.hypot(a.velocity.x, a.velocity.z)
       const moving = clamp(speed * .34, 0, 1)
@@ -200,6 +262,11 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
       root.position.set(a.x, 0, a.z)
       torso.rotation.y = a.yaw
       torso.position.y = .045 * Math.abs(cycle) + .016 * Math.sin(time * 4 + a.x)
+      if('impact' in a && a.impact) {
+        const jolt=a.flash*1.39*a.impact.force
+        torso.position.x=jolt*Math.sin(a.impact.yaw)
+        torso.position.z=jolt*Math.cos(a.impact.yaw)
+      }
       if (moving > .1) legs.rotation.y = Math.atan2(a.velocity.x, a.velocity.z)
       else legs.rotation.y = a.yaw
       left.rotation.x = -.59 * cycle

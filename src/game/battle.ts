@@ -39,6 +39,7 @@ export interface Soldier extends Actor {
 }
 export interface Enemy extends Actor {
   role: Role
+  impact?: { time:number; yaw:number; force:number }
   awake: boolean
   strafe: number
   turn: number
@@ -545,6 +546,7 @@ export class Battle {
     e.hp -= damage
     e.awake = true
     e.flash = .09
+    e.impact={ time:this.elapsed, yaw, force:clamp(damage*.008+.53,.53,1.41)/(e.role==='heavy'?1.4:1) }
     this.event('blood', e, yaw, damage)
     if (e.hp > 0) return
     this.kills++

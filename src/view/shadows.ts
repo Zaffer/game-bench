@@ -1,9 +1,9 @@
 import {
   CanvasTexture, InstancedMesh, MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace,
 } from 'three/webgpu'
-import type { Mesh } from 'three/webgpu'
+import type { Group, Mesh } from 'three/webgpu'
 import type { Point } from '../game/math'
-import type { Battle } from '../game/battle'
+import type { Battle, Enemy } from '../game/battle'
 import type { Cover } from '../game/level'
 
 /**
@@ -77,21 +77,26 @@ export class FieldShadows {
     this.mesh.frustumCulled = false
   }
 
-  private add(pos: Point, size:number, length:number, shift:number) {
+  private add(pos: Point, size:number, length:number, shift:number, yaw=Math.atan2(26,16)) {
     if (this.mesh.count >= this.mesh.instanceMatrix.count) return
     const target = this.placement
     target.position.set(pos.x + shift*.852,.026,pos.z + shift*.524)
-    target.rotation.y = Math.atan2(26,16)
+    target.rotation.y = yaw
     target.scale.set(size,1,length)
     target.updateMatrix()
     this.mesh.setMatrixAt(this.mesh.count++,target.matrix)
   }
 
-  sync(battle: Battle, objects: Map<Cover, Mesh>) {
+  sync(battle: Battle, objects: Map<Cover, Mesh>, troops:ReadonlyMap<Enemy,{root:Group}>) {
     this.mesh.count = 0
     const p = battle.player
     if(battle.state!=='won') this.add(p,1.653,p.rolling ? 2.1 : 3.145,.638)
     for (const e of battle.enemies) this.add(e,e.radius*3.323,e.radius*5.981,e.radius*1.453)
+    for (const [e,model] of troops) {
+      if(e.hp>0 || !e.impact) continue
+      const scale=e.radius*Math.min(1,(e.impact.time+.68-battle.elapsed)*5)
+      this.add(model.root.position,scale*3.25,scale*5.84,.059,e.impact.yaw)
+    }
     for (const [b,m] of objects) {
       if (b.kind==='carrier') this.add(b,4.624,7.257,.927)
       else if (b.kind==='tank' && m.visible) this.add(b,6.02,8.077,.874)
