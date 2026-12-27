@@ -37,3 +37,29 @@ test('each collidable object has a nonempty render mesh with matching vertex col
     }
   }
 })
+
+import { infantry } from '../src/view/troops'
+import { Mesh } from 'three/webgpu'
+
+test('infantry share parts but keep their own flash state and lifetime',()=>{
+  const a=infantry('heavy'), b=infantry('heavy'), c=infantry('sniper')
+  function parts(unit:typeof a) {
+    const meshes:Mesh[]=[]
+    unit.root.traverse(node=>{ if(node instanceof Mesh) meshes.push(node) })
+    return meshes
+  }
+  const first=parts(a),second=parts(b),last=parts(c)
+  expect(first.length).toBeGreaterThan(0)
+  let disposed=0
+  for(const [i,mesh] of first.entries()) {
+    expect(mesh.geometry).toBe(second[i].geometry)
+    expect(mesh.geometry).not.toBe(last[i].geometry)
+    expect(mesh.material).not.toBe(second[i].material)
+    mesh.geometry.addEventListener('dispose',()=>disposed++)
+  }
+  a.material.addEventListener('dispose',()=>disposed++)
+  a.retire()
+  expect(disposed).toBe(1)
+  b.retire()
+  c.retire()
+})

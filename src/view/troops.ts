@@ -132,33 +132,66 @@ export function gun(kind: Loadout | 'heavy') {
   return k.build()
 }
 
-export function makeTrooper(team: Team, kind: Loadout) {
-  const u = uniforms[team]
+function pieces(team: Team, kind: Loadout) {
+  return {
+    torso:body(team), leg:leg(uniforms[team]),
+    gun:team==='player'?carriedWeapon(kind):gun(team==='heavy'?'heavy':kind),
+  }
+}
+
+// Only the model parts are immutable. Per-soldier transforms and the material
+// (hit flash) belong to a single rig. The four infantry sets live for the
+// session so waves never need to upload a new copy for each reinforcement.
+const shared=new Map<Role,ReturnType<typeof pieces>>()
+
+export function operator(kind:Loadout) {
+  return assemble('player',pieces('player',kind))
+}
+
+export function infantry(role:Role) {
+  let parts=shared.get(role)
+  if(!parts) {
+    parts=pieces(role,role==='sniper'?'marksman':role==='rusher'?'smg':'carbine')
+    shared.set(role,parts)
+  }
+  const unit=assemble(role,parts)
+  return {
+    ...unit,
+    retire() {
+      unit.root.removeFromParent()
+      unit.material.dispose()
+    },
+  }
+}
+
+function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   const root = new Group()
   const rig = new Group()
-  const torso = new Mesh(body(team), mat)
-  const weapon = new Mesh(team==='player'?carriedWeapon(kind):gun(team === 'heavy' ? 'heavy' : kind), mat)
+  const torso = new Mesh(parts.torso, mat)
+  const weapon = new Mesh(parts.gun, mat)
   const legs = new Group()
-  const boot = leg(u)
-  const left = new Mesh(boot, mat), right = new Mesh(boot, mat)
+  const left = new Mesh(parts.leg, mat), right = new Mesh(parts.leg, mat)
   left.position.set(.209, .854, 0)
   right.position.set(-.209, .854, 0)
   legs.add(left, right)
   weapon.position.set(-.165, 1.345, .252)
   weapon.rotation.y = .098
   torso.add(weapon)
-  const fabric = new Kit()
-  fabric.box(0, 0, -.455, .233, .062, .91, orange, .026)
-  fabric.box(-.061, 0, -.803, .111, .064, .331, orange)
-  const scarf = new Mesh(fabric.build(), mat)
-  scarf.position.set(.218, 1.555, -.335)
-  if (team === 'player') torso.add(scarf)
+  let scarf:Mesh|undefined
+  if(team==='player') {
+    const fabric = new Kit()
+    fabric.box(0, 0, -.455, .233, .062, .91, orange, .026)
+    fabric.box(-.061, 0, -.803, .111, .064, .331, orange)
+    scarf = new Mesh(fabric.build(), mat)
+    scarf.position.set(.218, 1.555, -.335)
+    torso.add(scarf)
+  }
   rig.add(torso, legs)
   root.add(rig)
   root.scale.setScalar(team === 'heavy' ? 1.241 : team === 'player' ? 1.04 : .935)
   return {
-    root,
+    root, material:mat,
     sync(a: Soldier | Enemy, time: number) {
       const speed = Math.hypot(a.velocity.x, a.velocity.z)
       const moving = clamp(speed * .34, 0, 1)
@@ -174,8 +207,10 @@ export function makeTrooper(team: Team, kind: Loadout) {
       const reload = 'reload' in a && a.reload ? 1 : 0
       weapon.position.z = .252 - a.recoil * 1.13
       weapon.rotation.x = -a.recoil * .81 - reload * .91
-      scarf.rotation.x = -.52 + .31 * moving + .105 * Math.cos(time * 10)
-      scarf.rotation.y = -.175 + .176 * Math.sin(time * 7.6)
+      if (scarf) {
+        scarf.rotation.x = -.52 + .31 * moving + .105 * Math.cos(time * 10)
+        scarf.rotation.y = -.175 + .176 * Math.sin(time * 7.6)
+      }
       if (roll && 'rollYaw' in a) {
         rig.rotation.set(roll * TAU, a.rollYaw, 0, 'YXZ')
         torso.rotation.y = legs.rotation.y = 0

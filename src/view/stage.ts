@@ -7,7 +7,7 @@ import type { Point } from '../game/math'
 import { clamp, damp, distance, Random } from '../game/math'
 import type { Battle, Enemy } from '../game/battle'
 import { release, World } from './world'
-import { makeTrooper } from './troops'
+import { infantry, operator } from './troops'
 import { StrikeView } from './strike'
 import { Airlift } from './airlift'
 import { Markers } from './markers'
@@ -16,7 +16,6 @@ import { Effects } from './effects'
 import { TILT, FIRE_HEIGHT } from './projection'
 
 const SIN = Math.sin(TILT), COS = Math.cos(TILT)
-type Model = ReturnType<typeof makeTrooper>
 
 export interface Quality {
   msaa: boolean
@@ -49,8 +48,8 @@ export class Stage {
   get departed() { return this.airlift.departed }
   private markers = new Markers()
   private decals?: FieldShadows
-  private operator: Model
-  private troops = new Map<Enemy, Model>()
+  private operator: ReturnType<typeof operator>
+  private troops = new Map<Enemy, ReturnType<typeof infantry>>()
   private world: World
   private sky = new HemisphereLight()
   private center: Point
@@ -86,7 +85,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target)
     this.world = new World(level,!!quality.shadows)
     this.setLighting()
-    this.operator = makeTrooper('player',battle.loadout)
+    this.operator = operator(battle.loadout)
     this.scene.add(this.world.group,this.operator.root)
     this.operator.root.traverse(o=>{
       if (o instanceof Mesh) o.castShadow=o.receiveShadow=true
@@ -190,7 +189,7 @@ export class Stage {
     for (const e of battle.enemies) {
       let model = this.troops.get(e)
       if (!model) {
-        model = makeTrooper(e.role, e.role === 'sniper' ? 'marksman' : e.role === 'rusher' ? 'smg' : 'carbine')
+        model = infantry(e.role)
         model.root.traverse(o => {
           if (o instanceof Mesh) o.castShadow = o.receiveShadow = true
         })
@@ -201,7 +200,7 @@ export class Stage {
     }
     for (const [e, model] of this.troops) {
       if (e.hp <= 0) {
-        release(model.root)
+        model.retire()
         this.troops.delete(e)
       }
     }
@@ -209,7 +208,7 @@ export class Stage {
 
   restart(battle: Battle) {
     release(this.operator.root)
-    for (const model of this.troops.values()) release(model.root)
+    for (const model of this.troops.values()) model.retire()
     this.troops.clear()
     this.fx.clear()
     if (this.battle.level.id!==battle.level.id) {
@@ -219,7 +218,7 @@ export class Stage {
     } else this.world.rebind(battle.level)
     this.battle = battle
     this.setLighting()
-    this.operator = makeTrooper('player',battle.loadout)
+    this.operator = operator(battle.loadout)
     this.operator.root.traverse(o => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true
     })
