@@ -32,6 +32,8 @@ export interface Profile {
   rumble: boolean
   swapTouch: boolean
   swapPad: boolean
+  autoFire: boolean
+  deadzone: number
   keys: Bindings
   graphics: Graphics
 }
@@ -61,6 +63,8 @@ const initial: Profile = {
   rumble: true,
   swapTouch: false,
   swapPad: false,
+  autoFire: true,
+  deadzone: 0.19,
   keys: defaultKeys,
   graphics: 'auto',
 }
@@ -92,6 +96,7 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
     for (const k of ['music', 'effects', 'radio'] as const) {
       if (!(profile[k] >= 0 && profile[k] <= 1)) profile[k] = initial[k]
     }
+    if (!(profile.deadzone >= 0.05 && profile.deadzone <= 0.4)) profile.deadzone = initial.deadzone
     if (!Object.hasOwn(difficulty, profile.mode)) profile.mode = 'regular'
     if (!Number.isInteger(profile.mission) || !missions[profile.mission]) profile.mission = 0
     for (const create of operations) {

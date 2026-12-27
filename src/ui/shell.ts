@@ -196,7 +196,7 @@ export class Shell {
       const input = e.target
       if (
         input instanceof HTMLInputElement &&
-        (input.name === 'music' || input.name === 'effects' || input.name === 'radio')
+        (input.name === 'music' || input.name === 'effects' || input.name === 'radio' || input.name === 'deadzone')
       ) {
         this.profile[input.name] = Number(input.value) / 100
         input.nextElementSibling!.textContent = input.value + '%'
@@ -265,10 +265,24 @@ export class Shell {
     )
   }
 
+  sticks(left: number, right: number) {
+    if (this.controls !== 'pad') return
+    const label = this.content.querySelector<HTMLElement>('[data-tilt]')
+    if (!label) return
+    const text = left < 0 ? 'Press a controller button to connect' : 'Left ' + left + '%   /   Right ' + right + '%'
+    if (label.textContent !== text) label.textContent = text
+  }
+
   private controlPanel() {
-    const { swapPad, swapTouch } = this.profile
+    const { swapPad, swapTouch, autoFire, deadzone } = this.profile
     const swapped = this.controls === 'pad' ? swapPad : this.controls === 'touch' && swapTouch
+    const manual = this.controls === 'pad' && !autoFire
     const bindings = controls[this.controls]
+      .map(([label, value, alternate]) =>
+        manual && label === 'Aim & fire'
+          ? ['Aim & fire', 'Right stick + RT', 'Left stick + RT']
+          : [label, value, alternate],
+      )
       .map(
         ([label, value, alternate]) =>
           '<div><dt>' + label + '</dt><dd>' + (swapped && alternate ? alternate : value) + '</dd></div>',
@@ -280,6 +294,14 @@ export class Shell {
         ? ''
         : `<button class="option" data-action="swap-${this.controls}" aria-pressed="${swapped}">
       Swap sticks<span>${swapped ? 'On' : 'Off'}<i></i></span></button>`
+    const percent = Math.round(deadzone * 100)
+    const tuning =
+      this.controls !== 'pad'
+        ? swap
+        : `<div class="controller-pair">${swap}
+    <button class="option" data-action="auto-fire" aria-pressed="${autoFire}">Fire on aim<span>${autoFire ? 'On' : 'Off'}<i></i></span></button></div>
+    <label class="option">Dead zone<input type="range" min="5" max="40" name="deadzone" value="${percent}"><b>${percent}%</b></label>
+    <div class="meter"><span>Stick input</span><output data-tilt></output></div>`
     const tabs = (Object.keys(controls) as ControlPage[])
       .map(
         (k, i) =>
@@ -294,7 +316,7 @@ export class Shell {
       .join('')
     this.panel(
       'Controls',
-      `<div class="tabs">${tabs}</div>${swap}${this.controls === 'desktop' ? keyboard(this.profile.keys) : '<dl class="binds">' + bindings + '</dl>'}
+      `<div class="tabs">${tabs}</div>${tuning}${this.controls === 'desktop' ? keyboard(this.profile.keys) : '<dl class="binds">' + bindings + '</dl>'}
       <p>${tip}</p>`,
       'Field manual',
     )
@@ -648,8 +670,8 @@ export class Shell {
     } else if (name.startsWith('gun-')) {
       this.selected = name.slice(4) as Loadout
       this.armoryPanel()
-    } else if (name === 'swap-pad' || name === 'swap-touch') {
-      const key = name === 'swap-touch' ? 'swapTouch' : 'swapPad'
+    } else if (name === 'swap-pad' || name === 'swap-touch' || name === 'auto-fire') {
+      const key = name === 'auto-fire' ? 'autoFire' : name === 'swap-touch' ? 'swapTouch' : 'swapPad'
       this.profile[key] = !this.profile[key]
       this.callbacks.settings()
       this.controlPanel()

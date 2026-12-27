@@ -1802,3 +1802,38 @@ h1:has(.printed) span {
   color: var(--ink);
   border-color: #bc5215;
 }
+
+.controller-pair,
+.meter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5em;
+}
+.controller-pair > button {
+  flex: 1;
+}
+.meter {
+  padding: 0.54em 0;
+  color: var(--muted);
+  font-size: 0.8em;
+  border-bottom: 1px solid #d1cbbb29;
+}
+.meter output {
+  font: 500 0.87em var(--mono);
+  text-align: right;
+  color: #8adecb;
+  white-space: pre-wrap;
+}
+.meter + .binds > div {
+  padding: 0.36em 0;
+}
+@media (max-width: 490px) {
+  .controller-pair {
+    gap: 0.9em;
+    font-size: 0.89em;
+  }
+  .controller-pair .option span {
+    gap: 0.36em;
+  }
+}

@@ -76,6 +76,10 @@ export class Input {
   assist = true
   swapTouch = false
   swapPad = false
+  autoFire = true
+  threshold = deadzone
+  leftTilt = -1
+  rightTilt = -1
 
   constructor(
     el: HTMLElement,
@@ -213,6 +217,7 @@ export class Input {
     }
     this.actuator = pad?.vibrationActuator
     if (!pad) {
+      this.leftTilt = this.rightTilt = -1
       if (this.order && !this.order.touch) this.order = undefined
       if (this.device === 'pad') {
         this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'
@@ -226,8 +231,10 @@ export class Input {
     const tapped = (i: number) => held[i] && !this.buttons[i]
     // Menu navigation always uses the physical left stick or the D-pad.
     const swap = this.active && this.swapPad
-    const left = stick(pad.axes[0], pad.axes[1]),
-      right = stick(pad.axes[2], pad.axes[3])
+    this.leftTilt = Math.min(100, Math.round(100 * Math.hypot(pad.axes[0], pad.axes[1])))
+    this.rightTilt = Math.min(100, Math.round(100 * Math.hypot(pad.axes[2], pad.axes[3])))
+    const left = stick(pad.axes[0], pad.axes[1], this.threshold),
+      right = stick(pad.axes[2], pad.axes[3], this.threshold)
     this.padMove = swap ? right : left
     this.padAim = swap ? left : right
     if (this.padMove.x || this.padMove.z || this.padAim.x || this.padAim.z || held.some(Boolean)) this.device = 'pad'
@@ -369,7 +376,9 @@ export class Input {
       move: walk,
       aim: retain ? { x: Math.sin(yaw), z: Math.cos(yaw) } : aim,
       target,
-      fire: !manual && (this.shots || this.tap || aiming || (analog && !!this.buttons[7])),
+      fire:
+        !manual &&
+        (this.shots || this.tap || (aiming && (!analog || this.autoFire)) || (analog && !!this.buttons[7])),
       strike: this.triggers.has('strike'),
       grenade: this.triggers.has('grenade'),
       reload: this.triggers.has('reload'),

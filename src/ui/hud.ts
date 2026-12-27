@@ -13,6 +13,7 @@ export class Hud {
   private lessonUntil = 0
   private lesson = ''
   private layout?: Bindings
+  private autoFire = true
   private radar: CanvasRenderingContext2D
   constructor(private el: HTMLElement) {
     el.innerHTML = `
@@ -193,10 +194,12 @@ export class Hud {
     const keys = input.keys
     if (
       this.layout !== keys ||
+      this.autoFire !== input.autoFire ||
       this.el.dataset.device !== input.device ||
       this.el.classList.contains('swapped') !== swap
     ) {
       this.layout = keys
+      this.autoFire = input.autoFire
       const move = moveKeys.map((k) => keyName(keys[k])).join('')
       const fire = fireKeys.map((k) => keyName(keys[k])).join('')
       const roll = keyName(keys.roll)
@@ -208,6 +211,7 @@ export class Hud {
           (swap ? 'RS' : 'LS') +
           '</kbd> Move <kbd>' +
           (swap ? 'LS' : 'RS') +
+          (input.autoFire ? '' : '</kbd> Aim <kbd>RT') +
           '</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag'
         : input.device === 'keys'
           ? `<kbd>${move}</kbd> Move <kbd>${fire === '↑←↓→' ? 'Arrows' : fire}</kbd> Fire <kbd>${roll}</kbd> Roll <kbd>${keyName(keys.grenade)}</kbd> Frag`

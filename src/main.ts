@@ -41,6 +41,7 @@ const input = new Input(field, {
   activate: () => (review ? review.toggle() : shell.navigate(0, 0)),
   cycle: (v, h) => (review ? review.move(v, h) : shell.navigate(v, h)),
 })
+input.threshold = profile.deadzone
 const graphics = Promise.all([import('./view/stage'), import('./ui/overlay')])
 let stage: Stage
 let overlay: Overlay
@@ -130,6 +131,8 @@ function settings() {
   input.bind(profile.keys)
   input.assist = profile.assist
   input.swapPad = profile.swapPad
+  input.autoFire = profile.autoFire
+  input.threshold = profile.deadzone
   input.swapTouch = profile.swapTouch
   if (stage) {
     stage.motion = profile.shake
@@ -270,6 +273,7 @@ function frame(now: number) {
   requestAnimationFrame(frame)
   if (recovering) return
   input.poll()
+  if (shell.screen === 'controls') shell.sticks(input.leftTilt, input.rightTilt)
   if (ready && shell.screen === 'armory') {
     if (!inspecting) {
       inspecting = true
