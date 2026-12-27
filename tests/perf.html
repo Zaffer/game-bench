@@ -1,24 +1,30 @@
 <!doctype html>
 <meta charset="utf-8" />
-<style>html,body{margin:0;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}</style>
+<link rel="icon" href="/mark.svg" />
+<main id="game">
 <canvas id="battlefield"></canvas>
 <div id="shade"></div><div id="wound"></div>
 <canvas id="overlay"></canvas>
+<div id="hud"></div>
+</main>
 <script type="module">
+  import "../src/ui/menu.css"
   import "../src/ui/hud.css"
   import { Stage } from '../src/view/stage'
   import { Overlay } from '../src/ui/overlay'
+  import { Hud } from '../src/ui/hud'
   import { Input } from '../src/input'
   import { Battle, STEP } from '../src/game/battle'
   import { neutral } from '../src/game/controls'
-  import { outpost } from '../src/game/level'
+  import { operations } from '../src/game/level'
   const options = new URLSearchParams(location.search)
-  const battle = new Battle(outpost())
+  const battle = new Battle(operations[Number(options.get('map') || 0)]())
   const stage = new Stage(document.querySelector('#battlefield'),battle,{
     msaa:options.get('msaa')==='1', shadows:Number(options.get('shadow')), pixelRatio:Number(options.get('ratio') || 1)
   })
   const input = new Input(document.body,{})
-  const overlay = new Overlay(document.querySelector('#overlay'),stage,input)
+  const hud = new Hud(document.querySelector('#hud'))
+  const overlay = new Overlay(document.querySelector('#overlay'),stage,input,hud)
   if (options.get('hide')) {
     const threshold = Number(options.get('hide'))
     stage.scene.children.forEach(o=>{
@@ -46,7 +52,10 @@
     }
     battle.events.length=0
     stage.render(dt)
-    if(!options.get('nohud')) overlay.draw(dt)
+    if(!options.get('nohud')) {
+      overlay.draw(dt)
+      hud.update(battle,input)
+    }
     if(t < Number(options.get('duration')||5000)) requestAnimationFrame(frame)
     else {
       results.sort((a,b)=>a-b)

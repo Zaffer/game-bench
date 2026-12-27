@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="/mark.svg">
+<title>Dustline location stills</title>
+<canvas></canvas>
+<script type="module">
+import { Color, DirectionalLight, Fog, PerspectiveCamera } from 'three/webgpu'
+import { Battle } from '../src/game/battle'
+import { operations } from '../src/game/level'
+import { Stage } from '../src/view/stage'
+
+// Key art for each deployment card, captured directly from the playable map.
+const shots = {
+  relay:  { eye:[-5.1,5.76,7.9], look:[-11.7,1.86,-3], fov:28.6, fog:0xffba85 },
+  harbor: { eye:[3.5,8.22,4.28], look:[18.9,2.17,-6.61], fov:28, fog:0x87bdd5 },
+  canyon: { eye:[-9.36,4.97,19.2], look:[-.09,1.325,24.7], fov:29, fog:0xeb8044 },
+  summit: { eye:[7.6,5.01,7.23], look:[-.14,1.347,-1.78], fov:29, fog:0xc6e1ff },
+  deck:   { eye:[-20.1,6.07,-16.2], look:[-9.35,1.148,-20.98], fov:32, fog:0x538cba },
+}
+const canvas=document.querySelector('canvas')
+let stage
+window.still=async index=>{
+  const level=operations[index]()
+  const b=new Battle(level)
+  const {eye,look,fov,fog}=shots[level.id]
+  if(b.armor) b.armor.yaw=-.119
+  b.elapsed=1.18
+  if(!stage) {
+    stage=new Stage(canvas,b,{msaa:true,shadows:2048,pixelRatio:1})
+    await stage.init()
+  } else stage.restart(b)
+  stage.render(0)
+  const scene=stage.scene
+  const camera=new PerspectiveCamera(fov,innerWidth/innerHeight,.1,143)
+  camera.position.set(...eye)
+  camera.lookAt(...look)
+  camera.rotateZ([-.038,.024,.057,-.041,-.086][index])
+  const sun=scene.children.find(o=>o instanceof DirectionalLight)
+  sun.position.set(look[0]-21,25,look[2]+28)
+  sun.target.position.set(...look)
+  const range=Math.hypot(...eye.map((n,i)=>n-look[i]))
+  scene.background=new Color(fog)
+  scene.fog=new Fog(fog,range+.15,range+18.5)
+  stage.renderer.render(scene,camera)
+  return [level.id,canvas.toDataURL('image/webp',.93).split(',')[1]]
+}
+</script>
