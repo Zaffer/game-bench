@@ -2,13 +2,15 @@ import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace
 import type { Level } from '../game/level'
 import { Random, TAU } from '../game/math'
 import { bakeShadows } from './shadows'
+import { dockside, paintPort } from './harbor'
 import { scrub } from './planting'
 import { Kit } from './geometry'
 import { boulder } from './scenery'
 
 /** Paint the earth once, at map scale, including tracks and contact shading. */
-export function desert(level: Level, fixed: Mesh[]) {
-  const size = Math.max(level.depth, level.width) + 32
+export function surface(level: Level, fixed: Mesh[]) {
+  const port = level.id === 'harbor'
+  const size = Math.max(level.depth, level.width) + (port?2:42)
   const canvas = document.createElement('canvas')
   const pixels = canvas.width = canvas.height = 2048
   const c = canvas.getContext('2d')!
@@ -31,87 +33,91 @@ export function desert(level: Level, fixed: Mesh[]) {
     c.fillRect(-1,-1,2,2)
     c.restore()
   }
-  for (let i = 0; i < 470; i++) {
-    patch(spot(),spot(),rng.range(1,11),rng.range(1,7),
-      rng.pick(['#642f1837','#ffc88270','#ffe6ab46','#9a542d36','#b14f2014']))
-  }
-  for (let i = 0; i < 3600; i++) {
-    const x = spot(), z = spot(), radius = rng.range(.064, 1.963)
-    c.fillStyle = rng.pick(['#7e48200d','#ffeda113','#7e452209','#fff3c412'])
-    c.beginPath()
-    for (let j = 0; j < 8; j++) {
-      const t = TAU * j / 8
-      c.lineTo(x + Math.sin(t) * radius * rng.range(.4,1),z + Math.cos(t) * radius * rng.range(.25,.68))
+  if (port) {
+    paintPort(c,level)
+  } else {
+    for (let i = 0; i < 470; i++) {
+      patch(spot(),spot(),rng.range(1,11),rng.range(1,7),
+        rng.pick(['#642f1837','#ffc88270','#ffe6ab46','#9a542d36','#b14f2014']))
     }
-    c.fill()
-  }
-  // A weathered service road running north through the site.
-  function road(x: number, z: number, yaw: number, length: number) {
-    c.save()
-    c.translate(x,z)
-    c.rotate(yaw)
-    c.fillStyle = '#70493238'
-    c.fillRect(-3.7,0,7.4,length)
-    c.fillStyle = '#563e384f'
-    c.fillRect(-3.3,0,6.6,length)
-    for (const side of [-1,1]) {
-      c.fillStyle = '#ffe6a6a0'
-      c.fillRect(side * 3.15,0,.11,length)
-      for (let i = 0; i < 750; i++) {
-        c.fillStyle = rng.pick(['#68351b1a','#ffd48c63','#ffc78149'])
-        c.fillRect(side * rng.range(2.8,3.9), rng.range(0,length), rng.range(.04,.45), rng.range(.02,.55))
+    for (let i = 0; i < 3600; i++) {
+      const x = spot(), z = spot(), radius = rng.range(.064, 1.963)
+      c.fillStyle = rng.pick(['#7e48200d','#ffeda113','#7e452209','#fff3c412'])
+      c.beginPath()
+      for (let j = 0; j < 8; j++) {
+        const t = TAU * j / 8
+        c.lineTo(x + Math.sin(t) * radius * rng.range(.4,1),z + Math.cos(t) * radius * rng.range(.25,.68))
       }
+      c.fill()
     }
-    for (let i = 0; i < length; i += 3.4) {
-      c.fillStyle = '#ffe49988'
-      c.fillRect(-.076,i,.152,1.7)
-    }
-    c.restore()
-  }
-  road(-1.2,8,.094,25)
-  road(-19,-.6,-1.63,35)
-  function track(x: number, z: number, yaw: number, length: number, curve: number) {
-    c.save()
-    c.translate(x,z)
-    c.rotate(yaw)
-    for (let i = 0; i < length; i += .218) {
-      c.rotate(curve * .218)
+    // A weathered service road running north through the site.
+    function road(x: number, z: number, yaw: number, length: number) {
+      c.save()
+      c.translate(x,z)
+      c.rotate(yaw)
+      c.fillStyle = '#70493238'
+      c.fillRect(-3.7,0,7.4,length)
+      c.fillStyle = '#563e384f'
+      c.fillRect(-3.3,0,6.6,length)
       for (const side of [-1,1]) {
-        c.fillStyle = '#4a261b20'
-        c.fillRect(side * 1.166 - .212,0,.424,.222)
-        if (rng.next() > .09) {
-          c.fillStyle = '#54281937'
-          c.fillRect(side * 1.166 - .22,0,.44,.085)
-          c.fillStyle = '#ffe3a61f'
-          c.fillRect(side * 1.166 - .223,.133,.446,.058)
+        c.fillStyle = '#ffe6a6a0'
+        c.fillRect(side * 3.15,0,.11,length)
+        for (let i = 0; i < 750; i++) {
+          c.fillStyle = rng.pick(['#68351b1a','#ffd48c63','#ffc78149'])
+          c.fillRect(side * rng.range(2.8,3.9), rng.range(0,length), rng.range(.04,.45), rng.range(.02,.55))
         }
       }
-      c.translate(0,.218)
+      for (let i = 0; i < length; i += 3.4) {
+        c.fillStyle = '#ffe49988'
+        c.fillRect(-.076,i,.152,1.7)
+      }
+      c.restore()
     }
-    c.restore()
-  }
-  track(-.7,9,.105,19,.001)
-  track(13,-1,1.503,31,.004)
-  track(-12.3,9,-1.426,21,.105)
-  track(7,-22,.08,23,.001)
-  track(-16,-6,-.074,26,-.016)
-  track(10.24,18.75,-.22,13,-.012)
-  // Mark the approach to the checkpoint. Distress the paint with short chips.
-  c.save()
-  c.translate(-1.762,16.572)
-  c.rotate(.094)
-  c.fillStyle = '#ffe4a593'
-  c.fillRect(-3.06,0,6.12,.254)
-  for(let i=-2;i<=2;i++) {
+    road(-1.2,8,.094,25)
+    road(-19,-.6,-1.63,35)
+    function track(x: number, z: number, yaw: number, length: number, curve: number) {
+      c.save()
+      c.translate(x,z)
+      c.rotate(yaw)
+      for (let i = 0; i < length; i += .218) {
+        c.rotate(curve * .218)
+        for (const side of [-1,1]) {
+          c.fillStyle = '#4a261b20'
+          c.fillRect(side * 1.166 - .212,0,.424,.222)
+          if (rng.next() > .09) {
+            c.fillStyle = '#54281937'
+            c.fillRect(side * 1.166 - .22,0,.44,.085)
+            c.fillStyle = '#ffe3a61f'
+            c.fillRect(side * 1.166 - .223,.133,.446,.058)
+          }
+        }
+        c.translate(0,.218)
+      }
+      c.restore()
+    }
+    track(-.7,9,.105,19,.001)
+    track(13,-1,1.503,31,.004)
+    track(-12.3,9,-1.426,21,.105)
+    track(7,-22,.08,23,.001)
+    track(-16,-6,-.074,26,-.016)
+    track(10.24,18.75,-.22,13,-.012)
+    // Mark the approach to the checkpoint. Distress the paint with short chips.
     c.save()
-    c.translate(i*.851,.698)
-    c.rotate(.554)
-    c.fillRect(-.179,-.351,.358,.702)
+    c.translate(-1.762,16.572)
+    c.rotate(.094)
+    c.fillStyle = '#ffe4a593'
+    c.fillRect(-3.06,0,6.12,.254)
+    for(let i=-2;i<=2;i++) {
+      c.save()
+      c.translate(i*.851,.698)
+      c.rotate(.554)
+      c.fillRect(-.179,-.351,.358,.702)
+      c.restore()
+    }
+    c.fillStyle='#98704e91'
+    for(let i=0;i<145;i++) c.fillRect(rng.range(-3.25,3.25),rng.range(-.055,1.027),rng.range(.017,.179),.028)
     c.restore()
   }
-  c.fillStyle='#98704e91'
-  for(let i=0;i<145;i++) c.fillRect(rng.range(-3.25,3.25),rng.range(-.055,1.027),rng.range(.017,.179),.028)
-  c.restore()
   // Landing pad
   c.save()
   c.translate(level.extract.x,level.extract.z)
@@ -127,14 +133,14 @@ export function desert(level: Level, fixed: Mesh[]) {
   c.fillRect(-1.25,-.242,2.5,.484)
   c.restore()
   // Dirt over the pavement and gravel exposed by wind
-  for (let i = 0; i < 33000; i++) {
+  for (let i = 0; !port && i < 33000; i++) {
     const x = spot(), z = spot()
     c.fillStyle = rng.pick(['#7e482030','#ffeda529','#763a2027','#fff3c434'])
     c.fillRect(x,z,rng.range(.022,.25),rng.range(.027,.097))
   }
   for (const b of level.cover) {
-    patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,'#572a1c86')
-    patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,'#38241db6')
+    patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port?'#12182ca1':'#572a1c86')
+    patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port?'#0b1835af':'#38241db6')
   }
   if (fixed.length) bakeShadows(c,fixed)
   const img = c.getImageData(0,0,pixels,pixels)
@@ -148,6 +154,12 @@ export function desert(level: Level, fixed: Mesh[]) {
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   const floor = new Mesh(new PlaneGeometry(size,size), new MeshLambertMaterial({ map: texture }))
+  if (port) floor.scale.set((level.width+.35)/size,(level.depth+.35)/size,1)
+  if (port) {
+    const sx=(level.width+.35)/size, sy=(level.depth+.35)/size
+    texture.repeat.set(sx,sy)
+    texture.offset.set((1-sx)/2,(1-sy)/2)
+  }
   floor.rotation.x = -Math.PI / 2
   return floor
 }
@@ -177,6 +189,7 @@ function perimeter(k: Kit, length: number) {
 }
 
 export function dressing(level: Level) {
+  if (level.id==='harbor') return dockside(level)
   const rng = new Random(713)
   const k = new Kit()
   const w = level.width / 2, d = level.depth / 2

@@ -4,7 +4,7 @@ import { Battle, STEP } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
 import { weapons, SUPPORT_KILLS } from '../src/game/equipment'
 import type { Loadout } from '../src/game/equipment'
-import { outpost } from '../src/game/level'
+import { operations, outpost } from '../src/game/level'
 import { along, angle, distance, Random } from '../src/game/math'
 import type { Point } from '../src/game/math'
 import { Navigation } from '../src/game/navigation'
@@ -35,8 +35,9 @@ export class Pilot {
     this.reaction -= dt
     if (this.reaction>0) return this.cmd
     this.reaction = skill.reaction * this.rng.range(.7,1.3)
-    const target = b.remaining[this.order] ?? b.remaining[0] ?? b.level.extract
-    if (this.target !== target) {
+    const objectives=b.level.assignment.kind==='raid'?b.remaining:b.orders.markers
+    const target = objectives[this.order] ?? objectives[0] ?? b.level.extract
+    if (!this.target || distance(this.target,target)>.67) {
       this.nav.invalidate()
       this.nav.update(target)
       this.target = target
@@ -52,7 +53,8 @@ export class Pilot {
     const hasTarget = close || relay
     const path = this.nav.steer(p,p.radius,target)
     const repair = b.supplies.filter(s=>s.kind==='medkit' && distance(s,p)<5.5 && b.clear(p,s,p.radius))[0]
-    const destination = repair && p.hp < 74 && skill.focus ? repair : path
+    const holding = b.level.assignment.kind==='capture' && dist<3.28 && !b.exfil
+    const destination = repair && p.hp < 74 && skill.focus && !holding ? repair : path
     const direction = angle(p,destination)
     if (dist > 1.32 && (!relay || (repair && p.hp<74))) {
       const strafe = close && skill.focus && dist>5 ? Math.sin(b.elapsed*3.45)*.55 : 0
@@ -60,6 +62,12 @@ export class Pilot {
         x:Math.sin(direction+strafe)*skill.pace,
         z:Math.cos(direction+strafe)*skill.pace,
       }
+    }
+    if (holding && close && skill.focus) {
+      const t=b.elapsed*1.86
+      const offset=along(target,t,2.281)
+      const heading=angle(p,offset)
+      cmd.move={x:Math.sin(heading)*skill.pace,z:Math.cos(heading)*skill.pace}
     }
     if (hasTarget) {
       const enemy = close && (!relay || distance(p,close) < 6) ? close : target
@@ -79,8 +87,8 @@ export class Pilot {
   }
 }
 
-export function trial(loadout:Loadout,habit:Habit,seed:number) {
-  const b = new Battle(outpost(),loadout,seed*23)
+export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost) {
+  const b = new Battle(create(),loadout,seed*23)
   const pilot = new Pilot(b,habit,seed)
   let resolved = 0
   while (b.elapsed<100 && b.state==='active') {
@@ -89,7 +97,7 @@ export function trial(loadout:Loadout,habit:Habit,seed:number) {
     cmd.grenade = false
     cmd.roll = false
     cmd.reload = false
-    if (b.events.some(e=>e.type==='relay')) resolved++
+    if (b.events.some(e=>e.type==='relay'||e.type==='captured')) resolved++
     b.events.length = 0
   }
   return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:resolved,accuracy:b.hits/Math.max(1,b.shots)}
@@ -97,9 +105,10 @@ export function trial(loadout:Loadout,habit:Habit,seed:number) {
 
 if (import.meta.main) {
   const n = Math.max(1,Number(process.argv[2])||10)
+  const create=operations[Number(process.argv[3]||0)]
   for (const habit of Object.keys(habits) as Habit[]) {
     for (const gun of Object.keys(weapons) as Loadout[]) {
-      const results = Array.from({length:n},(_,seed)=>trial(gun,habit,seed+1))
+      const results = Array.from({length:n},(_,seed)=>trial(gun,habit,seed+1,create))
       const wins=results.filter(r=>r.result==='won').length
       const stuck=results.filter(r=>r.result==='active').length
       const average = (key:'time'|'hp'|'kills'|'relays'|'accuracy')=>

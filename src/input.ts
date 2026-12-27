@@ -144,7 +144,7 @@ export class Input {
     const direction = this.right?.value ?? (analog ? this.padAim : arrow)
     const mouse = this.device === 'mouse' && !(arrow.x || arrow.z)
     const aim = this.assist && !mouse ? this.correct(direction,battle) : direction
-    const target = mouse ? stage.world(this.pointer.x,this.pointer.y) : undefined
+    const target = mouse ? stage.unproject(this.pointer.x,this.pointer.y) : undefined
     const command = {
       move: walk, aim, target, fire: this.shots || !!(aim.x || aim.z) || (analog && !!this.buttons[7]),
       strike: this.triggers.has('strike'), grenade: this.triggers.has('grenade'), reload: this.triggers.has('reload'), roll: this.triggers.has('roll'),

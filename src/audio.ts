@@ -243,6 +243,7 @@ export class Mixer {
         this.play('bolt',.328,1.44)
         this.tick(903,.167,.14,1733)
         break
+      case 'online':
       case 'ready':
         this.tick(1736,.116,.12,1708)
         this.tick(1736,.116,.12,1708,.11)
@@ -256,6 +257,7 @@ export class Mixer {
         this.tick(1274,.154,.154,1488)
         this.tick(1274,.154,.154,1488,.153)
         break
+      case 'captured':
       case 'relay':
       case 'won':
         this.play('bolt',.54,1.118,0,.322)

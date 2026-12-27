@@ -326,3 +326,32 @@ h1:has(.printed) span { opacity: 0; }
   .embers i { animation:none; display:none; }
   button { transition:none; }
 }
+.roster { display:grid; gap:.55em; }
+.mission {
+  display:flex;
+  width:100%;
+  align-items:center;
+  text-align:left;
+  gap:.86em;
+  border-left:3px solid #9b998774;
+  padding:.93em;
+  background:linear-gradient(97deg,#233139,#1d292e);
+}
+.mission .number { color:var(--accent); font:400 1.63em var(--big); }
+.mission b { font-size:1.194em; letter-spacing:.055em; }
+.mission div { flex:1; }
+.mission p { margin-top:.313em; font-size:.836em; }
+.mission small { margin:.557em 0 0; color:#ffcc75; }
+.mission svg { color:#c4bc9d; }
+.mission:hover, .mission:focus-visible { border-color:var(--accent); background:#314049; }
+.mission:hover svg { color:var(--accent); }
+@media (min-aspect-ratio:1/1) {
+  #menu { --btn:clamp(39px,4.214 * var(--unit),81px); --gutter:calc(var(--btn)*.145); }
+  .mast { margin-bottom:calc(var(--unit)*3.04); }
+}
+@media (max-height:595px) and (orientation:landscape) {
+  #menu { --btn:8.141dvh; }
+}
+@media (max-height:700px) and (orientation:portrait) {
+  #menu { --btn:5.86dvh; }
+}

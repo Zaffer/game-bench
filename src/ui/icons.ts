@@ -1,6 +1,7 @@
 // Icons share a 24-unit square with a two-unit optical margin.
 const paths = {
   play: '<path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z"/>',
+  map: '<path d="M2 5 8.5 2l7 3L22 2v17l-6.5 3-7-3L2 22V5ZM8.5 2v17m7-14v17"/>',
   crosshair: '<circle cx="12" cy="12" r="8.5"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   armory: '<path stroke="none" fill="currentColor" d="M.2 9h5.1l1.6-1.3h3V6.4h.9l.4.4h3.1l.4-.4h1.2v2.1H18V7.4h1v1.1h1v.9h2.8v-.6H24v2h-1.2v-.4H20v1.2h-5.9l1.7 3.8-2.5.9-1.6-4.1H9.4l-.4 1H7.8l-1 3H4.5l1.7-5.1-2-.1-.6 1.3-3.4 1.5z"/>',
   controls: '<path d="M7.3 5.5h9.4c2 0 3.2 1.2 3.9 3.6l1.5 6.9c.6 3.2-2 4.6-4 2.5l-2.5-2.8H8.4l-2.5 2.8c-2 2.1-4.6.7-4-2.5L3.4 9c.7-2.3 1.9-3.5 3.9-3.5Z"/><path d="M5.5 10.5h5m-2.5-2.4v4.8M15 11.6h.5m2-2.4h.5"/>',

@@ -159,6 +159,22 @@ export function boulder(k: Kit, rng: Random, w: number, d: number, h: number) {
   })
 }
 
+function mast(k:Kit) {
+  k.box(0,.78,0,1.65,1.56,1.65,iron,.121)
+  k.box(0,1.52,0,1.74,.19,1.74,stripe,.121)
+  k.box(0,1.12,.855,1.125,.621,.093,coal)
+  k.box(0,1.12,.903,.881,.431,.048,0x35e5df)
+  k.drum(0,1.693,0,.628,.284,coal)
+  k.drum(0,3.058,0,.181,2.74,edge)
+  for(const s of [-1,1]) {
+    k.beam([0,2.977,0],[s*.756,3.938,0],.068,.073,iron)
+    k.box(s*.744,4.031,0,.268,1.433,.186,ivory,.031)
+    k.box(s*.744,3.462,0,.284,.097,.197,stripe)
+  }
+  k.drum(0,4.491,0,.166,.191,coal)
+  k.drum(0,4.683,0,.122,.241,0xff5634)
+}
+
 export function buildCover(b: Cover, rng: Random) {
   const k = new Kit()
   switch (b.kind) {
@@ -182,6 +198,7 @@ export function buildCover(b: Cover, rng: Random) {
       k.transform([0,0,0],[0,b.z>12 ? 2.926 : -.095,0],()=>patrolTruck(k))
       break
     case 'palm': palm(k,rng,rng.range(4.557,5.43)); break
+    case 'mast': mast(k); break
     case 'relay': relay(k); break
   }
   return k.build()

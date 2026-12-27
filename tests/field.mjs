@@ -9,7 +9,7 @@ const browser = await chromium.launch({
   channel:process.env.CHANNEL || 'chrome',
   args:process.env.DEFAULT_GPU ? [] : ['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader'],
 })
-const [gun='carbine', manner='regular', ordinal='1', every='2.5'] = process.argv.slice(2)
+const [gun='carbine', manner='regular', ordinal='1', every='2.5',mission='0'] = process.argv.slice(2)
 const folder = 'test-results/'+(process.env.RUN || 'field')
 const errors = []
 try {
@@ -51,7 +51,11 @@ try {
   await click('armory')
   await click('gun-'+gun)
   await click('equip')
-  await click('deploy')
+  if (mission==='0') await click('deploy')
+  else {
+    await click('missions')
+    await click('launch-'+mission)
+  }
   await page.waitForSelector('[data-view=loading]',{state:'hidden'})
   let next=0, frame=0
   while(true){

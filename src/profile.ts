@@ -1,8 +1,11 @@
+import { operations } from './game/level'
 import { weapons } from './game/equipment'
 import type { Loadout } from './game/equipment'
 
 export interface Profile {
   best: number
+  mission: number
+  records: Record<string,number>
   loadout: Loadout
   muted: boolean
   music: number
@@ -11,7 +14,7 @@ export interface Profile {
   assist: boolean
 }
 const key = 'dustline.v1'
-const initial: Profile = {best:0, loadout:'carbine', muted:false, music:.56, effects:.78, shake:true, assist:true}
+const initial: Profile = {best:0, mission:0, records:{}, loadout:'carbine', muted:false, music:.56, effects:.78, shake:true, assist:true}
 
 export function readProfile(): Profile {
   const profile = { ...initial }
@@ -20,6 +23,12 @@ export function readProfile(): Profile {
     for (const [k,v] of Object.entries(initial)) {
       if (typeof raw[k] === typeof v) Object.assign(profile,{[k]:raw[k]})
     }
+    if (!Number.isInteger(profile.mission) || !operations[profile.mission]) profile.mission=0
+    profile.records = Object.fromEntries(operations.map(create=>{
+      const id=create().id
+      const score=profile.records?.[id]
+      return [id,Number.isSafeInteger(score) && score>0 ? score : 0]
+    }))
     if (!Object.hasOwn(weapons,profile.loadout)) profile.loadout = 'carbine'
   } catch { /* Local progress is optional. */ }
   return profile

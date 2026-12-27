@@ -160,7 +160,7 @@ export class Airlift {
   }
 
   sync(b:Battle,dt:number) {
-    if (b.remaining.length>0) {
+    if (!b.exfil) {
       this.root.visible = false
       this.arrival = 0
       return

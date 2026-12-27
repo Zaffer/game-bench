@@ -112,7 +112,7 @@ export class Effects {
       this.dustTime = p.rolling ? .016 : .092
       this.scatter(p,.091,'dust',p.rolling ? 4 : 2,.13,1.3,.33,[0xe6ac71,0xfac27a,0xbc8656])
     }
-    if (battle.remaining.length===0) {
+    if (battle.exfil) {
       this.washTime -= dt
       if (this.washTime<=0) {
         this.washTime = .048

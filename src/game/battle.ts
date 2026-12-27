@@ -6,6 +6,8 @@ import {
   STRIKE_COUNT, STRIKE_DELAY, STRIKE_GAP, STRIKE_START, STRIKE_STEP,
 } from './equipment'
 import type { Loadout, Weapon } from './equipment'
+import { assign } from './orders'
+import type { Orders } from './orders'
 import type { Command } from './controls'
 import { Navigation } from './navigation'
 
@@ -62,6 +64,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
+  | 'online' | 'captured' | 'extract'
   | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready'
 export interface BattleEvent extends Point {
   type: EventType
@@ -100,6 +103,7 @@ export class Battle {
   readonly supplies: Pickup[] = []
   readonly events: BattleEvent[] = []
   readonly relays: Cover[]
+  readonly orders: Orders
   private nav: Navigation
   private repath = 0
   private rng: Random
@@ -115,6 +119,7 @@ export class Battle {
   chainTime = 0
   extraction = 0
   private reinforcements = 0
+  exfil = false
 
   constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194) {
     this.nav = new Navigation(level)
@@ -125,6 +130,7 @@ export class Battle {
       invulnerable: 0, grenades: MAX_GRENADES, grenadeTimer: 0,
       rolling: 0, rollYaw: 0, rollCooldown: 0,
     }
+    this.orders = assign(level)
     this.relays = level.cover.filter(b => b.kind === 'relay')
     for (const guard of level.guards) this.spawn(guard, guard.role)
   }
@@ -139,7 +145,7 @@ export class Battle {
     })
   }
 
-  private event(type: EventType, p: Point, yaw = 0, value = 0) {
+  event(type: EventType, p: Point, yaw = 0, value = 0) {
     this.events.push({ type, ...copy(p), yaw, value })
   }
 
@@ -468,7 +474,7 @@ export class Battle {
     this.event('hurt', p, yaw, damage)
   }
 
-  private drop(p: Point, kind: Supply) {
+  drop(p: Point, kind: Supply) {
     this.supplies.push({ ...copy(p), kind, time: 24 })
   }
 
@@ -494,19 +500,33 @@ export class Battle {
     }
   }
 
+  reinforce(roles:Role[]) {
+    const {width,depth} = this.level
+    for (const role of roles) {
+      if (this.enemies.length >= 18) break
+      for (let attempt=0; attempt<14; attempt++) {
+        const pos = along(this.player,this.rng.range(0,TAU),this.rng.range(12,15))
+        pos.x = clamp(pos.x,-width/2+1,width/2-1)
+        pos.z = clamp(pos.z,-depth/2+1,depth/2-1)
+        if (distance(pos,this.player)<10.2 || !this.clear(pos,pos,.73)) continue
+        if (this.enemies.some(e=>distance(pos,e)<1.37)) continue
+        this.spawn(pos,role,true)
+        break
+      }
+    }
+  }
+
   private objectives() {
-    if (this.remaining.length) return
+    if (!this.exfil) {
+      this.orders.advance(this,STEP)
+      if (!this.orders.cleared) return
+      this.exfil = true
+      this.event('extract',this.level.extract)
+    }
     this.reinforcements -= STEP
     if (this.reinforcements <= 0 && this.enemies.length < 12) {
       this.reinforcements = 4.25
-      for (let i = 0; i < 3; i++) {
-        const pos = along(this.player, this.rng.range(0, TAU), 13)
-        pos.x = clamp(pos.x, -18, 18)
-        pos.z = clamp(pos.z, -24, 24)
-        if (distance(pos, this.player) > 9 && this.clear(pos, pos, .6)) {
-          this.spawn(pos, i ? 'rifle' : 'rusher', true)
-        }
-      }
+      this.reinforce(['rifle','rusher','rifle'])
     }
     const inside = distance(this.level.extract, this.player) < EXTRACT_RADIUS
     this.extraction = clamp(this.extraction + STEP * (inside ? 1 : -.35), 0, EXTRACTION_TIME)

@@ -186,10 +186,10 @@ export class Overlay {
     }
   }
 
-  private indicator(p: Point, label: string, color: string, hp?: number) {
+  private indicator(p: Point, label: string, color: string, hp?: number, height=0) {
     const { stage, ui } = this
     const c = this.ctx
-    const target = stage.screen(p,hp === undefined ? 0 : 4.42)
+    const target = stage.screen(p,height)
     const mid = { x:stage.width/2,y:stage.height/2 }
     const dx = target.x-mid.x, dy = target.y-mid.y
     const inset = Math.min(1,(mid.x-49*ui) / Math.abs(dx),(mid.y-97*ui) / Math.abs(dy))
@@ -239,10 +239,11 @@ export class Overlay {
   private objectives() {
     const { stage } = this
     const { battle } = stage
-    if (battle.remaining.length) {
-      battle.relays.forEach((r,i) => {
-        if (r.hp > 0) this.indicator(r,String.fromCharCode(65 + i),gold,r.hp/r.maxHp)
-      })
+    if (!battle.exfil) {
+      for (const m of battle.orders.markers) {
+        if (m.radius && distance(m,battle.player)<m.radius) continue
+        this.indicator(m,m.id,gold,m.progress,m.height)
+      }
     } else {
       const field = battle.level.extract
       if (distance(field,battle.player)>EXTRACT_RADIUS) this.indicator(field,'H',blue)

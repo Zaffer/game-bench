@@ -1,6 +1,7 @@
+import type { Assignment } from './orders'
 import type { Point, Rect } from './math'
 
-export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm'
+export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast'
 export interface Cover extends Rect {
   kind: CoverKind
   hp: number
@@ -10,7 +11,10 @@ export interface Cover extends Rect {
 export type Role = 'rifle' | 'rusher' | 'heavy' | 'sniper'
 export interface Guard extends Point { role: Role }
 export interface Level {
+  id: string
   name: string
+  assignment: Assignment
+  briefing: string
   width: number
   depth: number
   start: Point
@@ -19,7 +23,7 @@ export interface Level {
   guards: Guard[]
 }
 
-export function outpost(): Level {
+function layout() {
   const cover: Cover[] = []
   const guards: Guard[] = []
   function add(kind: CoverKind, x: number, z: number, w: number, d: number, hp = Infinity) {
@@ -30,6 +34,11 @@ export function outpost(): Level {
   const drum = (x: number, z: number) => add('barrel', x, z, .88, .88, 20)
   const wall = (x: number, z: number, w = 3.8, d = .95) => add('sandbags', x, z, w, d)
 
+  return {cover,guards,add,guard,crate,drum,wall}
+}
+
+export function outpost():Level {
+  const {cover,guards,add,guard,crate,drum,wall} = layout()
   // South gate. An open centre lane and two flanking routes.
   wall(-5.5, 16)
   wall(5.5, 16)
@@ -99,7 +108,85 @@ export function outpost(): Level {
   guard('rifle', -6, -17)
   guard('rifle', 6.1, -17)
   return {
+    id: 'relay', assignment:{kind:'raid'},
+    briefing: 'Destroy both satellite relays, then hold the northern landing pad for pickup.',
     name: 'Black Relay', width: 38, depth: 50, start: { x: 0, z: 20.2 },
     extract: { x: 0, z: -20 }, cover, guards,
   }
 }
+
+export function harbor(): Level {
+  const {cover,guards,add,guard,crate,drum,wall} = layout()
+  const stacks = (x:number,z:number,vertical=false) => {
+    add('container',x,z,vertical?2.64:6.1,vertical?6.1:2.64)
+  }
+  const stations = [{x:-15,z:3},{x:15,z:-7}]
+  // Each uplink has a protected landward side and an open quay.
+  for (const p of stations) {
+    const s = Math.sign(p.x)
+    add('mast',p.x+s*4.3,p.z-.7,1.56,1.56)
+    stacks(p.x+s*.9,p.z-6.66)
+    stacks(p.x-s*2.5,p.z+6.45)
+    crate(p.x+s*.6,p.z+4.34)
+    crate(p.x-s*3.8,p.z-3.36)
+    wall(p.x-s*4.43,p.z+.94,.95,3.66)
+    drum(p.x-s*6.15,p.z+1.6)
+    guard('rifle',p.x-s*1.55,p.z-2.4)
+    guard('heavy',p.x+s*.5,p.z-.24)
+    guard('rifle',p.x+s*3.16,p.z+4.16)
+    guard('rusher',p.x-s*5.25,p.z-1.8)
+    guard('sniper',p.x+s*6.2,p.z-5.3)
+  }
+  // Entry lane
+  wall(-4.68,16.3)
+  wall(5.57,16.3)
+  stacks(-11.72,18.37,true)
+  stacks(-15.38,17.4,true)
+  stacks(11.5,17.9,true)
+  add('truck',17.5,13.63,2.91,5.28)
+  crate(6.4,17.78)
+  drum(-2.32,15.9)
+  crate(-6.07,14.8)
+  guard('rifle',2.5,13.36)
+  guard('rifle',-1.44,12.1)
+  guard('rusher',7.46,13.63)
+  guard('rusher',-8.45,11.94)
+  stacks(1.72,9.64)
+  crate(-2.62,9.57)
+  guard('sniper',-5.05,7.1)
+  // Cross-dock container maze
+  stacks(-5.38,1.48,true)
+  stacks(-2.24,.84,true)
+  stacks(5.75,-2.91,true)
+  wall(3.1,4.56)
+  drum(6.15,3.9)
+  crate(8.07,5.31)
+  add('truck',12.88,6.29,2.91,5.28)
+  guard('heavy',8.32,7.46)
+  guard('rifle',2.63,.92)
+  guard('rifle',-4.64,-4.01)
+  guard('rusher',-6.97,-5.5)
+  // Security checkpoint, with the helo berth just beyond it.
+  stacks(-13.8,-12.58,true)
+  stacks(-10.77,-13.77,true)
+  stacks(-18.52,-17.78)
+  wall(1.63,-9.73,5.08)
+  drum(3.56,-11.02)
+  crate(-1.4,-11.5)
+  stacks(9.81,-17.17,true)
+  stacks(16.76,-19.37)
+  crate(-6.45,-16.62)
+  drum(-4.72,-15.31)
+  guard('sniper',5.05,-14.47)
+  guard('rifle',-4.06,-12.38)
+  guard('heavy',-6.87,-18.98)
+  guard('rusher',7.64,-19.13)
+  return {
+    id:'harbor', name:'Ghost Harbor',
+    assignment:{kind:'capture',stations},
+    briefing:'Secure both uplinks. Hold each yellow zone for eight seconds to upload the data, then extract.',
+    width:46, depth:50, start:{x:0,z:20.55}, extract:{x:0,z:-19.32}, cover, guards,
+  }
+}
+
+export const operations = [outpost,harbor]

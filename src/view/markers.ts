@@ -30,7 +30,20 @@ export class Markers {
   private arrow: Mesh<BufferGeometry,MeshBasicMaterial>
   private white = new Color(0xfffadc)
   private cyan = new Color(0x8affed)
+  private zones = [this.zone(),this.zone()]
   private glow = material(0x41e4c3,.22)
+
+  private zone() {
+    const g=new Group()
+    const disk=new Mesh(new CircleGeometry(1,detail),material(0xffab2e,.164))
+    disk.rotation.x = -Math.PI/2
+    g.add(disk)
+    ring(g,1,.019,0xffce52)
+    const meter=ring(g,1,.047,0x65ffde)
+    meter.renderOrder=4
+    this.root.add(g)
+    return {g,meter}
+  }
 
   constructor() {
     const border = ring(this.player,.91,.11,0x171824,.72)
@@ -65,7 +78,20 @@ export class Markers {
     const rollSteps = Math.round((1 - p.rollCooldown/ROLL_COOLDOWN)*detail)
     this.roll.visible = rollSteps > 0
     this.roll.geometry.setDrawRange(0,rollSteps*6)
-    this.pad.visible = b.remaining.length===0
+    const captures=b.orders.markers.filter(m=>m.radius)
+    for (let i=0;i<this.zones.length;i++){
+      const {g,meter}=this.zones[i]
+      const at=captures[i]
+      g.visible=!!at
+      if(at && at.radius){
+        g.position.set(at.x,.041,at.z)
+        g.scale.setScalar(at.radius)
+        const ticks=Math.round(at.progress*detail)
+        meter.visible=ticks>0
+        meter.geometry.setDrawRange(0,ticks*6)
+      }
+    }
+    this.pad.visible = b.exfil
     this.pad.position.set(b.level.extract.x,.044,b.level.extract.z)
     const completed = Math.round(b.extraction/EXTRACTION_TIME*detail)
     this.progress.visible = completed > 0

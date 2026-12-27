@@ -1,13 +1,11 @@
 import {
-  PCFShadowMap, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, OrthographicCamera,
+  PCFShadowMap, Color, DirectionalLight, HemisphereLight, Mesh, OrthographicCamera,
   Scene, UnsignedByteType, WebGPURenderer,
 } from 'three/webgpu'
 import type { Point } from '../game/math'
 import { clamp, damp, Random } from '../game/math'
 import type { Battle, Enemy } from '../game/battle'
-import type { Cover } from '../game/level'
-import { buildCover } from './scenery'
-import { desert, dressing } from './terrain'
+import { release, World } from './world'
 import { makeTrooper } from './troops'
 import { StrikeView } from './strike'
 import { Airlift } from './airlift'
@@ -49,7 +47,8 @@ export class Stage {
   private decals?: FieldShadows
   private operator: Model
   private troops = new Map<Enemy, Model>()
-  private props = new Map<Cover, Mesh>()
+  private world: World
+  private sky = new HemisphereLight()
   private center: Point
   private focus: Point = {x: 0, z: -1}
   private rng = new Random(685)
@@ -67,7 +66,7 @@ export class Stage {
     const { level, player } = battle
     this.center = { x: player.x, z: player.z - 1 }
     this.scene.background = new Color(0xc58a53)
-    this.scene.add(new HemisphereLight(0xfffaff, 0xe2b29c, 1.72))
+    this.scene.add(this.sky)
     this.sun.position.set(-13, 18, -8)
     this.sun.castShadow = !!quality.shadows
     this.sun.shadow.mapSize.set(quality.shadows,quality.shadows)
@@ -80,28 +79,14 @@ export class Stage {
     cam.far = 83
     cam.updateProjectionMatrix()
     this.scene.add(this.sun, this.sun.target)
-    const extras = new Mesh(dressing(level), new MeshLambertMaterial({vertexColors: true}))
-    this.scene.add(extras)
-    const fixed: Mesh[] = [extras]
-    for (const b of level.cover) {
-      const mesh = new Mesh(buildCover(b, this.rng), new MeshLambertMaterial({vertexColors: true}))
-      mesh.position.set(b.x,0,b.z)
-      this.props.set(b,mesh)
-      if (!isFinite(b.maxHp)) fixed.push(mesh)
-      this.scene.add(mesh)
-    }
-    const floor = desert(level,quality.shadows ? [] : fixed)
-    floor.receiveShadow = true
-    this.scene.add(floor)
+    this.world = new World(level,!!quality.shadows)
+    this.setLighting()
     this.operator = makeTrooper('player',battle.loadout)
-    this.scene.add(this.operator.root)
-    this.syncActors()
-    this.scene.traverse(o => {
-      if (o instanceof Mesh && o !== floor) {
-        o.castShadow = true
-        o.receiveShadow = true
-      }
+    this.scene.add(this.world.group,this.operator.root)
+    this.operator.root.traverse(o=>{
+      if (o instanceof Mesh) o.castShadow=o.receiveShadow=true
     })
+    this.syncActors()
     if (!quality.shadows) {
       this.decals = new FieldShadows()
       this.scene.add(this.decals.mesh)
@@ -109,6 +94,15 @@ export class Stage {
     this.scene.add(this.markers.root,this.airlift.root,this.strike.root)
     this.fx = new Effects(this.scene)
     this.resize()
+  }
+
+  private setLighting() {
+    const port=this.battle.level.id==='harbor'
+    this.sky.color.setHex(port ? 0xc1dcff : 0xfffaff)
+    this.sky.groundColor.setHex(port ? 0x8294cb : 0xe2b29c)
+    this.sky.intensity=port ? 1.53 : 1.72
+    this.sun.color.setHex(port ? 0xffd0ba : 0xffe2b9)
+    this.sun.intensity=port ? 2.49 : 2.86
   }
 
   async init() {
@@ -131,7 +125,7 @@ export class Stage {
   }
 
   // Project input on the same horizontal plane as the weapon muzzle.
-  world(x: number, y: number): Point {
+  unproject(x: number, y: number): Point {
     return {
       x: this.center.x + (x - this.width / 2) / this.scale,
       z: this.center.z + ((y - this.height / 2) / this.scale + FIRE_HEIGHT * COS) / SIN,
@@ -169,36 +163,29 @@ export class Stage {
     }
     for (const [e, model] of this.troops) {
       if (e.hp <= 0) {
-        this.discard(model)
+        release(model.root)
         this.troops.delete(e)
       }
     }
   }
 
-  private discard(model: Model) {
-    this.scene.remove(model.root)
-    model.root.traverse(o => {
-      if (o instanceof Mesh) {
-        o.geometry.dispose()
-        o.material.dispose()
-      }
-    })
-  }
-
   restart(battle: Battle) {
-    this.discard(this.operator)
-    for (const model of this.troops.values()) this.discard(model)
+    release(this.operator.root)
+    for (const model of this.troops.values()) release(model.root)
     this.troops.clear()
     this.fx.clear()
+    if (this.battle.level.id!==battle.level.id) {
+      release(this.world.group)
+      this.world = new World(battle.level,!!this.quality.shadows)
+      this.scene.add(this.world.group)
+    } else this.world.rebind(battle.level)
     this.battle = battle
+    this.setLighting()
     this.operator = makeTrooper('player',battle.loadout)
     this.operator.root.traverse(o => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true
     })
     this.scene.add(this.operator.root)
-    const meshes = [...this.props.values()]
-    this.props.clear()
-    battle.level.cover.forEach((b,i) => this.props.set(b,meshes[i]))
     this.center = { x:battle.player.x, z:battle.player.z-1 }
     this.focus = { x:0,z:-1 }
     this.render(0)
@@ -219,28 +206,11 @@ export class Stage {
     this.sun.position.set(c.x - 26,36,c.z - 16)
     this.sun.target.position.set(c.x,0,c.z)
     this.syncActors()
-    for (const [b, mesh] of this.props) {
-      mesh.visible = b.hp > 0
-      if (mesh.material instanceof MeshLambertMaterial) {
-        const mat = mesh.material
-        mat.emissive.setRGB(b.flash * 8,b.flash * 4,b.flash * 2)
-        const edge = b.z - b.d/2 - p.z
-        const tall = b.kind === 'hut' || b.kind === 'container' || b.kind === 'relay' || b.kind === 'rock' || b.kind === 'truck'
-        const occluded = b.kind === 'palm' ? Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1 :
-          tall && Math.abs(p.x-b.x) < b.w/2+.36 &&
-          edge > 0 && edge < (b.kind === 'hut' || b.kind === 'relay' ? 2.91 : 1.87)
-        if (mat.transparent !== occluded) {
-          mat.transparent = occluded
-          mat.depthWrite = !occluded
-          mat.opacity = occluded ? (b.kind === 'palm' ? .129 : .16) : 1
-          mat.needsUpdate = true
-        }
-      }
-    }
+    this.world.sync(p,this.battle.elapsed)
     this.strike.sync(this.battle.strike)
     this.markers.sync(this.battle)
     this.airlift.sync(this.battle,dt)
-    this.decals?.sync(this.battle,this.props)
+    this.decals?.sync(this.battle,this.world.props)
     this.renderer.render(this.scene,this.camera)
   }
 }

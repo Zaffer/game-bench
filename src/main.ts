@@ -7,7 +7,7 @@ import { Mixer } from './audio'
 import { Input } from './input'
 import { clamp, distance } from './game/math'
 import { Battle, STEP } from './game/battle'
-import { outpost } from './game/level'
+import { operations } from './game/level'
 import type { Stage } from './view/stage'
 import type { Overlay } from './ui/overlay'
 
@@ -33,7 +33,7 @@ let ready = false
 
 async function prepare() {
   const [{Stage,chooseQuality}] = await graphics
-  battle = new Battle(outpost(),profile.loadout)
+  battle = new Battle(operations[profile.mission](),profile.loadout)
   stage = new Stage(canvas,battle,await chooseQuality())
   await stage.init()
   shell.renderer = canvas.dataset.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'
@@ -50,7 +50,8 @@ function settings() {
   if (stage) stage.motion = profile.shake
 }
 
-async function deploy() {
+async function deploy(index=profile.mission) {
+  profile.mission=index
   const id = ++session
   shell.show('loading')
   await boot
@@ -60,8 +61,8 @@ async function deploy() {
     return
   }
   const [, {Overlay}] = await graphics
-  if (overlay || battle.loadout !== profile.loadout) {
-    battle = new Battle(outpost(),profile.loadout)
+  if (overlay || battle.loadout !== profile.loadout || battle.level.id!==operations[index]().id) {
+    battle = new Battle(operations[profile.mission](),profile.loadout)
     stage.restart(battle)
   }
   settings()
@@ -119,7 +120,7 @@ function frame(now:number) {
     overlay.event(e)
   }
   battle.events.length = 0
-  audio.hover(battle.remaining.length ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
+  audio.hover(!battle.exfil ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
   stage.render(dt)
   overlay.draw(dt)
   hud.update(battle,input)
@@ -127,6 +128,10 @@ function frame(now:number) {
     input.active = false
     input.reset()
     profile.best = Math.max(battle.score,profile.best)
+    if (battle.state==='won') {
+      const id=battle.level.id
+      profile.records[id]=Math.max(battle.score,profile.records[id]||0)
+    }
     saveProfile(profile)
     audio.update('end')
     shell.show(battle.state,battle)

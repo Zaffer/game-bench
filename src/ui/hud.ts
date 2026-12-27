@@ -69,14 +69,14 @@ export class Hud {
       ctx.fill()
     }
     ctx.fillStyle = '#ffd24e'
-    for (const r of b.remaining) {
+    for (const r of b.orders.markers) {
       ctx.save()
       ctx.translate(r.x,r.z)
       ctx.rotate(Math.PI*.25)
       ctx.fillRect(-1.58,-1.58,3.16,3.16)
       ctx.restore()
     }
-    if (!b.remaining.length) {
+    if (b.exfil) {
       ctx.strokeStyle = '#58f3d9'
       ctx.lineWidth = .915
       ctx.beginPath()
@@ -110,10 +110,9 @@ export class Hud {
       if (node.textContent !== String(value)) node.textContent = String(value)
     }
     const bar = (key:string,n:number) => this.fields.get(key)!.style.transform = 'scaleX('+n+')'
-    const left = b.remaining.length
     text('mission',b.level.name)
-    text('task',left ? 'Destroy relays' : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
-    text('progress',left ? (b.relays.length-left)+' / '+b.relays.length : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
+    text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
+    text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
     text('score',scoreText(b.score))
     text('timer',timeText(b.elapsed))
     text('combo',b.chain>1 ? '×'+b.chain+' streak' : '')
