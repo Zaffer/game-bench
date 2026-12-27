@@ -35,6 +35,7 @@ export class Mixer {
   private radio!: GainNode
   private speaker?: AudioBufferSourceNode
   private effects!: GainNode
+  private gunfire!: GainNode
   private music!: GainNode
   private score: Score = 'score'
   private requested = false
@@ -49,6 +50,7 @@ export class Mixer {
   private mode: MixState = 'menu'
   private rng = new Random(34)
   private lastImpact = 0
+  private lastConfirm = -1
   private lastMetal = -1
   private lastEnemy = 0
 
@@ -97,6 +99,8 @@ export class Mixer {
     this.radio.connect(this.master)
     this.effects = ctx.createGain()
     this.effects.connect(this.bed)
+    this.gunfire = ctx.createGain()
+    this.gunfire.connect(this.effects)
     this.rotors = ctx.createGain()
     this.rotors.gain.value = 0
     this.rotors.connect(this.effects)
@@ -267,7 +271,7 @@ export class Mixer {
       stereo.pan.value = clamp(pan, -1, 1)
       source.connect(stereo).connect(gain)
     } else source.connect(gain)
-    gain.connect(this.effects)
+    gain.connect(clip === 'carbine' || clip === 'heavy' ? this.gunfire : this.effects)
     const start = ctx.currentTime + delay
     source.start(start)
     // Keep the initial transient. Taper longer samples into a gap for
@@ -338,7 +342,7 @@ export class Mixer {
           this.tick(158, 0.169, 0.442, 43)
         } else {
           const smg = battle.loadout === 'smg'
-          this.play('carbine', smg ? 0.499 : 0.628, rate * (smg ? 1.32 : 1))
+          this.play('carbine', smg ? 0.499 : 0.628, rate * (smg ? 1.32 : 1), 0, 0, smg ? 0.136 : 0.192)
           this.tick(smg ? 205 : 171, 0.119, smg ? 0.15 : 0.235, 62)
         }
         break
@@ -385,6 +389,20 @@ export class Mixer {
           this.wind(4021, 0.104, level * 0.263, 1395)
           if (this.rng.next() < 0.16) this.tick(2094, 0.148, level * 0.082, 531)
           this.lastImpact = t
+        }
+        break
+      case 'confirm':
+        // Keep the hit marker centered even when the enemy is far off to
+        // one side. Group pellets into one cue and briefly lower gun tails.
+        if (!battle.practice && t - this.lastConfirm > 0.038) {
+          this.lastConfirm = t
+          const level = this.gunfire.gain
+          level.cancelScheduledValues(t)
+          level.setTargetAtTime(0.68, t, 0.003)
+          level.setTargetAtTime(1, t + 0.026, 0.017)
+          this.wind(3981, 0.098, 0.488, 1960)
+          this.tick(1773, 0.113, 0.193, 913, 0.006)
+          this.tick(2591, 0.069, 0.098, 1841, 0.008)
         }
         break
       case 'blood':
