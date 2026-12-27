@@ -38,6 +38,7 @@ export class Mixer {
       if (this.ctx?.state === 'suspended') void this.ctx.resume()
     }
     window.addEventListener('pointerdown',unlock,{capture:true})
+    window.addEventListener('pointerup',unlock,{capture:true})
     window.addEventListener('keydown',unlock,{capture:true})
     document.addEventListener('visibilitychange',()=>this.update())
     document.addEventListener('pointerover', e => {
@@ -154,7 +155,7 @@ export class Mixer {
     this.rotors.gain.setTargetAtTime(volume,this.ctx.currentTime,.245)
   }
 
-  private play(clip:Clip, volume:number, rate=1, pan=0, delay=0) {
+  private play(clip:Clip, volume:number, rate=1, pan=0, delay=0, release=0) {
     const ctx = this.ctx, buffer = this.clips.get(clip)
     if (!ctx || !buffer || volume<.006) return
     const source = ctx.createBufferSource(), gain = ctx.createGain()
@@ -167,7 +168,15 @@ export class Mixer {
       source.connect(stereo).connect(gain)
     } else source.connect(gain)
     gain.connect(this.effects)
-    source.start(ctx.currentTime + delay)
+    const start=ctx.currentTime+delay
+    source.start(start)
+    // Keep the initial transient. Taper longer samples into a gap for
+    // impact, hit confirmation and action sounds between consecutive shots.
+    if(release) {
+      gain.gain.setValueAtTime(volume,start+release*.36)
+      gain.gain.exponentialRampToValueAtTime(.0001,start+release)
+      source.stop(start+release)
+    }
   }
 
   // Short pitch envelopes signal hit confirmation, warnings and equipment feedback.
@@ -217,12 +226,16 @@ export class Mixer {
     const rate = this.rng.range(.952,1.054)
     switch (e.type) {
       case 'shot':
-        if (battle.loadout === 'shotgun' || battle.loadout === 'marksman') {
-          const slug = battle.loadout==='marksman'
-          this.play('heavy',.825,rate*(slug ? .85 : .74))
-          this.play('blast',.468,rate*(slug?1.72:1.49))
-          this.play('bolt',.45,.72,0,.16)
-          this.tick(178,.168,.51,44)
+        if (battle.loadout === 'marksman') {
+          this.play('heavy',.755,rate*.956,0,0,.234)
+          this.play('carbine',.203,rate*.811,0,.011,.136)
+          this.play('bolt',.461,1.086,.119,.145)
+          this.tick(186,.133,.347,58)
+        } else if (battle.loadout==='shotgun') {
+          this.play('heavy',.783,rate*.723,0,0,.383)
+          this.play('blast',.346,rate*1.58,0,0,.421)
+          this.play('bolt',.527,.73,.114,.252)
+          this.tick(158,.169,.442,43)
         } else {
           const smg = battle.loadout === 'smg'
           this.play('carbine',smg ? .499 : .628,rate*(smg?1.32:1))
@@ -231,7 +244,7 @@ export class Mixer {
         break
       case 'enemyShot':
         if (t - this.lastEnemy > .046 && d < 19) {
-          this.play('heavy',level*(e.value>20 ? .722 : .38),rate*(e.value>20 ? .746:1.22),pan)
+          this.play('heavy',level*(e.value>20 ? .722 : .38),rate*(e.value>20 ? .746:1.22),pan,0,e.value>20?.52:.19)
           this.lastEnemy = t
         }
         break
