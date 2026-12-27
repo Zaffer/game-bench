@@ -50,6 +50,20 @@ try {
         assert.equal(await page.locator('.brief.overlap').count(), 0)
       }
       if (id === 'cursor') assert.equal(await page.locator('.brief.overlap').count(), 1)
+      if (id === 'close') {
+        const masks = await page
+          .locator('.brief,.comms,.vitals,.mag')
+          .evaluateAll((panels) =>
+            panels.map((p) => [
+              getComputedStyle(p).opacity,
+              getComputedStyle(p).maskImage.startsWith('radial-gradient'),
+            ]),
+          )
+        assert.deepEqual(
+          masks,
+          Array.from({ length: 4 }, () => ['1', true]),
+        )
+      }
       if (id === 'palm') assert.equal(await page.locator('.map.overlap,.points.overlap').count(), 0)
     }
     await page.screenshot({ path: dir + '/' + spec + '.png' })

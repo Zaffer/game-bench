@@ -7,7 +7,7 @@ import { contact, trailColor } from './chart'
 
 export class Hud {
   private fields = new Map<string, HTMLElement>()
-  private bounds?: (Rect & { element: Element })[]
+  private bounds?: (Rect & { element: HTMLElement; selective: boolean })[]
   private lessonUntil = 0
   private lesson = ''
   private radar: CanvasRenderingContext2D
@@ -72,9 +72,19 @@ export class Hud {
   get reserved() {
     if (!this.bounds) {
       this.bounds = [...this.el.children].flatMap((panel) => {
+        if (!(panel instanceof HTMLElement)) return []
         const r = panel.getBoundingClientRect()
         return r.width
-          ? [{ element: panel, x: r.left + r.width * 0.5, z: r.top + r.height * 0.5, w: r.width, d: r.height }]
+          ? [
+              {
+                element: panel,
+                selective: panel.matches('.plate,.comms'),
+                x: r.left + r.width * 0.5,
+                z: r.top + r.height * 0.5,
+                w: r.width,
+                d: r.height,
+              },
+            ]
           : []
       })
     }
@@ -82,10 +92,22 @@ export class Hud {
   }
 
   reveal(points: { x: number; y: number }[], padding: number) {
+    const radius = Math.round(Math.max(padding * 1.91, 24))
     for (const r of this.reserved) {
-      const overlap = points.some(
-        (p) => Math.abs(p.x - r.x) < r.w * 0.5 + padding && Math.abs(p.y - r.z) < r.d * 0.5 + padding,
-      )
+      let overlap = false,
+        masks = ''
+      for (const p of points) {
+        if (Math.abs(p.x - r.x) >= r.w * 0.5 + padding || Math.abs(p.y - r.z) >= r.d * 0.5 + padding) continue
+        overlap = true
+        if (!r.selective) break
+        // Cut away only the area a player is trying to track. Leave
+        // the rest of the objective, radio line or health plate legible.
+        const x = Math.round(p.x - r.x + r.w * 0.5),
+          y = Math.round(p.y - r.z + r.d * 0.5)
+        if (masks) masks += ','
+        masks += 'radial-gradient(circle ' + radius + 'px at ' + x + 'px ' + y + 'px, #0009 29%, #000 100%)'
+      }
+      if (r.selective && (masks || r.element.style.maskImage)) r.element.style.maskImage = masks
       r.element.classList.toggle('overlap', overlap)
     }
   }

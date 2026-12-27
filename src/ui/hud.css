@@ -19,14 +19,18 @@
 .map canvas {
   transition: opacity 0.217s;
 }
-#game:not(.airborne) #hud .overlap:not(.map),
+#game:not(.airborne) #hud .overlap:not(.map, .comms, .plate),
 #hud .map.overlap canvas {
   opacity: 0.23;
   transition-duration: 0.045s;
 }
-#game:not(.airborne) #hud .vitals.overlap,
-#game:not(.airborne) #hud .mag.overlap {
-  opacity: 0.45;
+#hud .plate.overlap,
+#hud .comms.overlap {
+  background: #0d171ca1;
+  text-shadow:
+    0 1px 2px #070e12,
+    0 0 3px #070e12;
+  mask-composite: intersect;
 }
 #game:not(.airborne) #hud[data-device='touch'] .supplies.overlap {
   opacity: 0.78;

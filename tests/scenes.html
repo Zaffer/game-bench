@@ -161,5 +161,9 @@
     }
     hud.update(b, input, id === 'close' ? 'Shoot the yellow rear grille for double damage.' : '')
     overlay.draw(0)
+    if (id === 'close') {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      overlay.draw(0)
+    }
   }
 </script>
