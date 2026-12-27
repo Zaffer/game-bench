@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { makeNoise, mulberry, rnd, rndS } from '../core/util.js';
 import { hills, road, blob, rect, scatter } from '../game/mission.js';
 import { houseKit } from '../gfx/props.js';
+import { Apc } from '../game/armor.js';
 import { waterMesh } from '../gfx/water.js';
 
 const n = makeNoise(41), B = [-40, -90, 40, 82], base = hills(n, [-44, -94, 44, 200], 0.2);
@@ -11,7 +12,7 @@ const H = (x, z) => { let h = base(x, z); if (z > 62) h -= Math.min(1, (z - 66 +
 export const coast = {
   id: 'coast', num: 1, title: 'FIRST LIGHT', place: 'Grey Shore, 54th parallel', clock: '05:42', theatre: 'coast', music: 'coast',
   brief: 'Nobody has a beachhead until somebody has this one. Take the shore bunkers, push through the village, and kill the three guns keeping our aircraft out. A bird will meet you at the far field if there is still a sky for it.',
-  outro: 'The beach is ours. Everyone else can stop getting wet.', par: 480, intel: 2,
+  outro: 'The beach is ours. Everyone else can stop getting wet.', par: 270, intel: 2,
   bet: { text: 'Five danger-close kills', now: (g) => Math.min(5, g.stats.dc) + ' of 5', won: (g) => g.stats.dc >= 5 },
   foes: ['grunt', 'rusher', 'grenadier', 'heavy', 'sniper', 'kami'],
   look: { cloud: 0.75, sun: [-0.72, 0.42, 0.42], sunCol: '#ffb877', sunI: 5.6, sky: '#8fb0cf', bounce: '#6b5a46', fill: 1.9, envI: 0.8, fog: ['#c9b6a6', 38, 105], exposure: 1.42, tintLo: '#e3ecff', tintHi: '#fff3e2', sat: 1.12, dust: '#b39a76', grime: '#6e5b42', weather: 'motes', wind: [0.9, -0.3], windAmt: 0.7, bloom: 0.4 },
@@ -45,11 +46,12 @@ export const coast = {
     m.squad(['grunt', 'grunt', 'shield'], 0, -28, { spread: 4, face: 0 }); m.squad(['grenadier', 'grunt'], -18, -33, { spread: 2.5 }); m.squad(['grunt', 'officer', 'grunt'], 8, -40, { spread: 3 }); m.squad(['sniper'], 30, -37); m.gate(-16, () => { D.wave(['rusher', 'rusher', 'grunt', 'grunt'], 0, -40, 9); g.radio('OVERLORD', 'Village is occupied. The residents left. The garrison did not.'); });
     m.squad(['grunt', 'grunt', 'heavy'], -22, -72, { spread: 4 }); m.squad(['grunt', 'grenadier', 'grunt'], 24, -72, { spread: 4 }); m.squad(['grunt', 'shield', 'grunt'], 0, -65, { spread: 4 }); m.gate(-50, () => D.wave(['rusher', 'rusher', 'kami', 'kami'], 0, -70, 12)); g.drops.add('intel', -33, -28.5, { keep: 1 }); g.drops.add('intel', 32, 26, { keep: 1 }); g.drops.add('gun', 0, 50, { id: 'launcher', keep: 1 }); g.drops.add('med', 0, 36, { keep: 1 }); g.drops.add('plate', 5, -8, { keep: 1 }); g.drops.add('gun', -11, -30, { id: 'rocket', keep: 1 }); g.drops.add('med', 2, -47, { keep: 1 });
   },
-  ease: 1,
   objectives: [
     { kind: 'kill', tag: 'nest', text: 'Silence the shore bunkers', sub: 'Get close, flank, or put a frag through the slit', radio: [['OVERLORD', 'Spade, you are on the beach. Two machine guns, one of you.']], checkpoint: [2, 36] },
     { kind: 'reach', at: [0, -6], r: 4.5, text: 'Push inland to the village', radio: [['OVERLORD', 'Good effect on the bunkers. Follow the cart track north.']], checkpoint: [0, -6] },
     { kind: 'destroy', tag: 'aa', text: 'Destroy the anti-air guns', sub: 'Frags, rockets or patience', radio: [['RAPIER', 'We are stacked up out here, Spade. Those three guns are the only reason.']], checkpoint: [2, -56] },
+    { kind: 'kill', tag: 'counter', text: 'Break the counter-attack', sub: 'They want the village back. Hold it or lose the way home', pin: [[0, -30]], radio: [['OVERLORD', 'Guns are down, but there is a carrier coming up the cart track behind you. Turn around.']], checkpoint: [2, -48],
+      onStart: (g) => { const a = new Apc(g, 1, 12, { tag: 'counter', face: Math.PI, troops: 5 }); a.route = [[0, -4], [0, -20]]; g.director.wave(['grunt', 'grunt', 'rusher', 'rusher', 'grenadier', 'heavy'], 0, -14, 9, { angle: 0, arc: 1, tag: 'counter' }); g.after(11, () => !g.over && g.director.wave(['rusher', 'rusher', 'shield', 'grunt'], 0, -30, 20, { angle: 1.57, tag: 'counter' })); g.drops.add('gun', 3, -46, { id: 'rocket', keep: 1 }); g.drops.add('plate', -2, -46, { keep: 1 }); } },
     { kind: 'hold', at: [8, -77], r: 9, time: 55, text: 'Hold the landing zone', radio: [['MULE', 'Inbound, one minute. Keep the field warm for me.']], waves: [{ t: 1, types: ['grunt', 'grunt', 'rusher'] }, { t: 11, types: ['rusher', 'rusher', 'shield', 'grunt'] }, { t: 22, types: ['technical'], r: 26, radio: ['OVERLORD', 'Vehicle on the track. That is a gun truck.'] }, { t: 32, types: ['grunt', 'grenadier', 'heavy', 'grunt'] }, { t: 43, types: ['kami', 'kami', 'rusher', 'rusher', 'rusher'] }], onStart: (g) => g.after(42, () => g.support.flight({ x: 8, z: -77, leave: () => g.over && g.win })) , checkpoint: [8, -77] },
     { kind: 'reach', at: [8, -77], r: 4, text: 'Get aboard', radio: [['MULE', 'Skids down. Anyone not a tree, get in.']] },
   ],

@@ -44,3 +44,12 @@ Combat feel 20/25, look 16/20, readability 12/15, content 13/15, enemies 8/10, a
 7. Shotgun kills lack force. 8. Friendly jet model covers the player.
 9. Boss bar sits on the boss. 10. Combat audio flat in operation 1.
 11. Night hides enemies; alarm text too small. 12. Late hints; gauntlet and endless share an arena.
+
+## Round 4: 80/100  (build "sparrow", 13:12), blind A/B against the build of 13:00: preferred the new one, "slight"
+Combat feel 20/25, look 17/20, readability 11/15, content 12/15, enemies 7/10, audio 3/5, stability 10/10.
+
+1. Boss fights pay nothing and drain the multiplier. 2. Multiplier saturates at x12 in 14 seconds.
+3. Par times ask nothing; missions short; wants a mid-mission reversal. 4. Difficulty is a step, not a curve.
+5. Endless pays far more requisition than the campaign. 6. Callouts print over the player; blowing snow hides him.
+7. Threats start at the frame edge. 8. Infantry silhouettes still alike. 9. Blackout vehicles navy on navy, bare roofs.
+10. Dust Line opens slowly. 11. Mix flat. 12. Menu finish: faint cards, Enter on Operations, hidden upgrades.

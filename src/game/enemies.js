@@ -6,7 +6,7 @@ import { T, D } from './fx.js';
 const out = { x: 0, z: 0, slow: 0 }, fd = { x: 0, z: 0 };
 export const ROLES = {
   grunt: { hp: 42, speed: 3.9, near: 7, far: 16, arm: 'ak', skin: 'grunt', burst: [3, 5], rate: 0.115, rest: [1.1, 2.1], bs: 20, dmg: 8, spread: 0.075, cover: 0.8, nade: 0.22, score: 100, charge: 4 },
-  rusher: { hp: 36, speed: 5.7, near: 0, far: 6.5, arm: 'shotgun', skin: 'rusher', burst: [1, 1], rate: 0.5, rest: [0.9, 1.3], bs: 19, dmg: 8, spread: 0.2, pellets: 5, tell: 0.34, cover: 0, score: 130, charge: 4, zig: 1 },
+  rusher: { hunch: 0.42, hp: 36, speed: 5.7, near: 0, far: 6.5, arm: 'shotgun', skin: 'rusher', burst: [1, 1], rate: 0.5, rest: [0.9, 1.3], bs: 19, dmg: 8, spread: 0.2, pellets: 5, tell: 0.34, cover: 0, score: 130, charge: 4, zig: 1 },
   heavy: { hp: 290, speed: 2.1, near: 5, far: 17, arm: 'lmg', skin: 'heavy', burst: [20, 28], rate: 0.075, rest: [1.5, 2.2], bs: 21, dmg: 8, spread: 0.1, tell: 0.75, sweep: 1, cover: 0, score: 400, charge: 12, scale: 1.34, r: 0.6, knockRes: 0.25, hold: 'hip', noTackle: 1, turn: 2.0 },
   sniper: { hp: 44, speed: 3.3, near: 14, far: 30, arm: 'dmr', skin: 'sniper', burst: [1, 1], rate: 1, rest: [2.0, 3.0], bs: 62, dmg: 44, spread: 0, tell: 1.35, laser: 1, cover: 1, score: 250, charge: 7, crouchy: 1 },
   shield: { hp: 80, speed: 2.7, near: 2.5, far: 9, arm: 'shield', skin: 'shield', burst: [2, 3], rate: 0.28, rest: [1.2, 1.9], bs: 19, dmg: 9, spread: 0.06, shield: 1, cover: 0, score: 250, charge: 7, hold: 'pistol', turn: 3.0 },
@@ -120,7 +120,7 @@ export class Soldier {
   }
   // Fire control: wait for a token, telegraph, burst. Returns 'hold' when the unit must stand still.
   shoot(dt, t, los) {
-    const g = this.g, R = this.R, rate = this.buff > 0 ? 0.75 : 1; this.firing = false; if (this.crouched && this.hide > 0) return; const vis = g.onScreen(this.x, this.z, R.laser ? 6 : 1.5);
+    const g = this.g, R = this.R, rate = this.buff > 0 ? 0.75 : 1; this.firing = false; if (this.crouched && this.hide > 0) return; const vis = g.onScreen(this.x, this.z, R.laser ? 5 : -2);
     if (this.burst > 0) {
       this.firing = true; this.shotT -= dt; if (R.sweep) this.turn(Math.atan2(t.x - this.x, t.z - this.z), dt, 0.55); else if (!R.shield) this.aimAt(t, dt, 5);
       if (this.shotT <= 0) { this.shotT += R.rate * rate; this.fireOne(t); if (--this.burst <= 0) { this.fireT = rnd(...R.rest) * rate * g.diff.rest; g.director.release(this); this.hide = this.cover?.low ? rnd(0.5, 1.3) : 0; if (Math.random() < 0.4) this.reload = 0; } } return R.sweep || R.flame ? undefined : R.zig ? undefined : 'hold';
@@ -175,7 +175,7 @@ export class Soldier {
     this.char = i.src === 'fire' || i.blast ? 0.75 : 0; g.audio.at('death', this.x, this.z, 0.7);
     if (this.team) { g.director.corpse(this); if (R.arm) g.drops.gun(R.arm, this.anim.weapon, i.dx ?? 0, i.dz ?? 0); if (R.tanks) g.combat.queueBoom(this.x, this.z, { r: 4.2, dmg: 110, fire: 1, team: 0, src: 'barrel', owner: i.owner, delay: 0.25 }); g.onKill(this, i); } else { g.stats.lost = (g.stats.lost ?? 0) + 1; g.radio('OVERLORD', `We lost ${this.name ?? 'one of ours'}.`); g.director.corpse(this); }
   }
-  pose(dt) { const R = this.R; if (this.reload >= 0) { this.reload += dt / 1.1; if (this.reload > 1) this.reload = -1; } if (this.throwT >= 0) { this.throwT += dt / 0.4; if (this.throwT > 1) this.throwT = -1; } this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.vx, vz: this.vz, crouch: this.crouched ? 1.25 : R.crouchy && this.tellT >= 0 ? 0.6 : 0, reload: this.reload, roll: -1, throwT: this.throwT ?? -1, low: this.state === 'patrol' || this.state === 'idle' || this.stag > 0.3 ? 1 : 0, hold: { type: R.hold ?? 'rifle', len: 0.9, fz: R.hold === 'pistol' ? 0.02 : 0.36 } }, dt); }
+  pose(dt) { const R = this.R; if (this.reload >= 0) { this.reload += dt / 1.1; if (this.reload > 1) this.reload = -1; } if (this.throwT >= 0) { this.throwT += dt / 0.4; if (this.throwT > 1) this.throwT = -1; } this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.vx, vz: this.vz, crouch: this.crouched ? 1.25 : R.hunch ? R.hunch : R.crouchy && this.tellT >= 0 ? 0.6 : 0, reload: this.reload, roll: -1, throwT: this.throwT ?? -1, low: this.state === 'patrol' || this.state === 'idle' || this.stag > 0.3 ? 1 : 0, hold: { type: R.hold ?? 'rifle', len: 0.9, fz: R.hold === 'pistol' ? 0.02 : 0.36 } }, dt); }
   draw(cast) { cast.soldier(this.R.skin, this.anim, this.flash, this.char ?? (this.burnT > 0 ? 0.35 : 0), this.seed, this.alive ? 0 : 0.92); if (this.alive && this.R.arm) cast.arm(this.broken ? 'pistol' : this.R.arm, this.anim.weapon, this.crack ? Math.max(this.flash * 0.5, this.crack * 0.16) : this.flash * 0.5); }
 }
 const l1 = (a, b) => Math.abs(a) + Math.abs(b);

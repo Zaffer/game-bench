@@ -88,10 +88,10 @@ export class Player {
   updateReload(dt, press) {
     const G = this.gun, g = this.g, t = G.w.reload * (1 - 0.12 * (g.save.up.hands ?? 0)) * (this.reloadFail ? 1.35 : 1); this.reloadT += dt / t; const [a, b] = this.window();
     if (G.w.shells) { if (this.reloadT >= 1) { const fast = press; G.mag++; this.hot = 0; g.audio.at('magin', this.x, this.z, 0.8); void fast; this.reloadT = G.mag < G.max ? 0 : -1; } return; }
-    if (press && !this.reloadFail && this.reloadT > 0.08) { if (this.reloadT >= a && this.reloadT <= b) { this.reloadT = 1; this.hot = 1; this.g.stats.perfect++; g.audio.ui('perfect'); g.hud?.float(this.x, this.y + 2.3, this.z, 'PERFECT', '#ffd23f', 1.1); this.flash = 0.35; } else { this.reloadFail = true; g.audio.ui('jam'); g.hud?.float(this.x, this.y + 2.3, this.z, 'FUMBLED', '#c9c2b2', 0.9); } } else if (this.reloadT >= 1) this.hot = 0;
+    if (press && !this.reloadFail && this.reloadT > 0.08) { if (this.reloadT >= a && this.reloadT <= b) { this.reloadT = 1; this.hot = 1; this.g.stats.perfect++; g.feed(this, 'style'); g.audio.ui('perfect'); g.hud?.float(this.x, this.y + 3.1, this.z, 'PERFECT', '#ffd23f', 1.1); this.flash = 0.35; } else { this.reloadFail = true; g.audio.ui('jam'); g.hud?.float(this.x, this.y + 2.3, this.z, 'FUMBLED', '#c9c2b2', 0.9); } } else if (this.reloadT >= 1) this.hot = 0;
     if (this.reloadT >= 1) { const n = Math.min(G.max - G.mag, G.res); G.mag += n; if (G.res !== Infinity) G.res -= n; this.reloadT = -1; g.audio.at('magin', this.x, this.z); }
   }
-  swap() { if (!this.guns[1] && this.cur === 0) { return; } this.cancelReload(); this.cur = this.cur ? 0 : 1; if (!this.guns[this.cur]) this.cur = 0; this.swapT = 0.22; this.chargeT = 0; this.spin = 0; this.hot = 0; this.g.audio.at('swap', this.x, this.z); this.g.hud?.weapon(this); }
+  swap() { if (!this.guns[1] && this.cur === 0) { return; } this.cancelReload(); this.cur = this.cur ? 0 : 1; if (!this.guns[this.cur]) this.cur = 0; this.swapT = 0.22; this.swapped = this.g.time; this.chargeT = 0; this.spin = 0; this.hot = 0; this.g.audio.at('swap', this.x, this.z); this.g.hud?.weapon(this); }
   dryOut() { if (this.cur === 1) { this.swap(); this.g.hud?.tip('SPECIAL DRY', 1); } }
 
   shoot(G) {

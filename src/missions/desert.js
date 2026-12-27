@@ -11,7 +11,7 @@ const cages = [[-50, 4], [50, 4], [-17, -46]];
 export const desert = {
   id: 'desert', num: 2, title: 'DUST LINE', place: 'Tel Ashar, dry season', clock: '12:20', theatre: 'desert', music: 'desert',
   brief: 'A transport went down short of the town and the garrison has the crew in three separate cages. Cut them loose and they will fight for you. Weather gives you about ten minutes before the sky lands on everybody.',
-  outro: 'Three sets of dog tags, all still attached to people.', par: 540, intel: 2,
+  outro: 'Three sets of dog tags, all still attached to people.', par: 330, intel: 2,
   bet: { text: 'Bring all three crew home', now: (g) => (g.stats.lost ? 'Someone is lost' : 'None lost'), won: (g) => !g.stats.lost },
   foes: ['shield', 'flamer', 'medic', 'rpg', 'officer', 'technical'],
   look: { cloud: 0.55, sun: [0.45, 1.0, 0.38], sunCol: '#fff0d2', sunI: 5.2, sky: '#9cc3dc', bounce: '#c79a62', fill: 1.5, envI: 0.7, fog: ['#e2c69a', 46, 125], exposure: 1.02, tintLo: '#e6efff', tintHi: '#fff6e6', sat: 1.14, contrast: 1.09, dust: '#cfae7c', grime: '#b58f5e', grimeAmt: 0.75, cover: '#d8b887', coverAmt: 0.28, weather: 'motes', wind: [1, 0.35], windAmt: 0.9, bloom: 0.36, vig: 0.34 },
@@ -35,6 +35,7 @@ export const desert = {
   setup(g, m) {
     m.crew = 0; m.squad(['grunt', 'grunt'], -3, 38, { patrol: [[-4, 46], [-4, 28]] }); m.squad(['grunt', 'rusher', 'rusher'], 4, 24, { spread: 3 }); m.squad(['rpg'], -25, 27); m.squad(['grunt', 'grunt', 'grenadier'], -33, 18, { patrol: [[-34, 30], [-34, 0]] }); m.squad(['grunt', 'grunt', 'shield'], 33, 18, { patrol: [[33, 30], [33, -4]] });
     m.squad(['grunt', 'grunt', 'heavy'], -46, 3, { spread: 4 }); m.squad(['grunt', 'shield', 'grunt', 'medic'], 46, 3, { spread: 4 }); m.squad(['grunt', 'officer', 'grunt', 'grenadier', 'medic'], -15, -43, { spread: 5 }); m.squad(['sniper'], 28, -34, { face: 0 }); m.squad(['sniper'], -40, 52, { face: 1.5 }); m.squad(['flamer'], 13, -15); m.squad(['grunt', 'grunt'], 0, -26, { patrol: [[0, -20], [2, -52]] }); g.director.make('technical', 34, -22, { asleep: true }); g.director.make('technical', -36, -8, { asleep: true, face: 1 });
+    m.gate(53, () => { g.director.wave(['rusher', 'rusher', 'grunt'], -4, 38, 9, { angle: 3.14, gap: 0.2 }); const t = g.director.make('technical', -30, 24, { face: 1.5 }); t.fireT = 2.5; g.radio('OVERLORD', 'Gun truck, left side. They heard you park.'); });
     m.zone(-34, 4, 9, () => g.director.wave(['rusher', 'rusher'], -34, -16, 9)); m.zone(34, 4, 9, () => g.director.wave(['kami', 'kami'], 34, -14, 9)); g.drops.add('intel', 56, 53, { keep: 1 }); g.drops.add('intel', -56, -56, { keep: 1 }); g.drops.add('gun', -13, 41, { id: 'flamer', keep: 1 }); g.drops.add('gun', 13, 9, { id: 'rocket', keep: 1 }); g.drops.add('med', -40, 20, { keep: 1 }); g.drops.add('med', 40, -8, { keep: 1 }); g.drops.add('plate', -10, -14, { keep: 1 });
   },
   objectives: [

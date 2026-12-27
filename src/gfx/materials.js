@@ -9,7 +9,7 @@ export const U = {
   cover: uniform(new THREE.Color('#ffffff')), coverAmt: uniform(0),
   grime: uniform(new THREE.Color('#5a4a38')), grimeAmt: uniform(0.5),
   wet: uniform(0), wind: uniform(new THREE.Vector2(1, 0.3)), windAmt: uniform(0.5), time: uniform(0),
-  cloud: uniform(0), rim: uniform(1), fxK: uniform(1),
+  cloud: uniform(0), rim: uniform(1), edge: uniform(0), fxK: uniform(1),
   sunDir: uniform(new THREE.Vector3(0.5, 1, 0.3)), sunCol: uniform(new THREE.Color('#ffffff')), skyCol: uniform(new THREE.Color('#8899aa')),
 };
 export let noiseTex;
@@ -55,6 +55,8 @@ function surface(mat, { pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 
   mat.metalnessNode = surf.y.mul(float(1).sub(gr)).mul(float(1).sub(cov));
   let em = col.mul(surf.z);
   if (flash) em = em.add(vec3(1.0, 0.86, 0.7).mul(flash));
+  // moonlit edges on scenery, only where a theatre asks for them
+  em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
   mat.emissiveNode = em;
   if (cut) { mat.maskNode = cutout(); mat.maskShadowNode = float(1).greaterThan(0); }
   return mat;

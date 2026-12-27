@@ -22,7 +22,7 @@ export function skins(th) {
     hostage: { cloth: '#c9803c', cloth2: '#b87234', vest: '#c9803c', skin: '#b98560', accent: '#e8d9b0', bulk: 0.92, boots: '#2a2522', gloves: '#b98560' },
     grunt: { ...e, cloth: a, cloth2: b, vest: c, helmet: b, mask: '#1b1c1d', visor: '#d8402a', visorGlow: 0.5 },
     rusher: { ...e, cloth: '#7a241a', cloth2: b, vest: '#2a1512', hood: RED, mask: '#141414', bulk: 0.94 },
-    heavy: { ...e, cloth: c, cloth2: c, vest: a, helmet: a, faceplate: b, pads: 1, bulk: 1.28, pack: 'ammo', visor: '#ff4a2e', visorGlow: 1.6 },
+    heavy: { ...e, cloth: c, cloth2: c, vest: th === 'snow' ? '#5b636a' : '#8f979b', helmet: th === 'snow' ? '#5b636a' : '#9aa2a6', faceplate: '#2a2e31', pads: 1, bulk: 1.42, pack: 'ammo', visor: '#ff4a2e', visorGlow: 2.2 },
     sniper: { ...e, cloth: th === 'snow' ? '#aeb7bd' : '#5b5a3c', cloth2: th === 'snow' ? '#98a2a9' : '#4a4a32', vest: c, hood: th === 'snow' ? '#c5cdd2' : '#55563a', cape: th === 'snow' ? '#dfe6ea' : '#6b6a45', visor: '#ff4a2e', visorGlow: 1.2 },
     shield: { ...e, cloth: a, cloth2: b, vest: '#1c1f22', helmet: '#1c1f22', faceplate: '#2c3338', pads: 1, bulk: 1.1 },
     grenadier: { ...e, cloth: th === 'snow' ? '#a8873a' : '#94742c', cloth2: '#5b4a24', vest: '#33302a', helmet: '#7d6426', mask: '#1b1c1d', pack: 'drum', visor: '#ffb43c', visorGlow: 1.2, bulk: 1.12, pads: 1 },
