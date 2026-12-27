@@ -118,6 +118,20 @@ export class Kit {
     return this;
   }
 
+  // Leaves over an ellipsoid. Every leaf is lit by the crown's shape, not its own angle, so a crown shades as one soft mass.
+  leaves(rx, ry, rz, n, len, cols, rand, opt = {}) {
+    const o = this._o({ r: 1, w: 0, ...opt }), M = this._local(o), NM = new THREE.Matrix3().getNormalMatrix(M), cx = o.cx ?? 0, cy = o.cy ?? 0, cz = o.cz ?? 0;
+    for (let i = 0; i < n; i++) {
+      const u = 1 - ((i + 0.5) / n) * 1.62, a = i * 2.39996 + rand() * 0.7, s = Math.sqrt(Math.max(0, 1 - u * u)), k = 0.84 + rand() * 0.24, N = [s * Math.sin(a), u, s * Math.cos(a)], P = [N[0] * rx * k, N[1] * ry * k, N[2] * rz * k];
+      const nr = [N[0] * 0.6 + cx, N[1] * 0.6 + cy + 0.25, N[2] * 0.6 + cz]; // blob direction blended with crown direction
+      _n.set(N[0] + (rand() - 0.5) * 0.9, N[1] + 0.25 + (rand() - 0.5) * 0.5, N[2] + (rand() - 0.5) * 0.9).normalize(); _a.set(rand() - 0.5, (rand() - 0.5) * 0.6 - 0.15, rand() - 0.5).cross(_n).normalize(); _b.copy(_n).cross(_a);
+      const L = len * (0.7 + rand() * 0.6), W = L * (0.27 + rand() * 0.1), at = (p, q, h) => [P[0] + _a.x * p + _b.x * q + _n.x * h, P[1] + _a.y * p + _b.y * q + _n.y * h, P[2] + _a.z * p + _b.z * q + _n.z * h];
+      const A = at(-L * 0.5, 0, 0), B = at(-L * 0.06, -W, 0.05 * L), C = at(L * 0.55, 0, -0.1 * L), D = at(-L * 0.06, W, 0.05 * L), col = lin(cols[(rand() * cols.length) | 0]), t = (0.72 + 0.42 * (u * 0.5 + 0.5)) * (0.86 + rand() * 0.3) * (k > 0.96 ? 1.1 : 1);
+      this._tri(M, NM, A, B, C, nr, nr, nr, col, o, t); this._tri(M, NM, A, C, D, nr, nr, nr, col, o, t * 0.92);
+    }
+    return this;
+  }
+
   // Extrude a convex-ish CCW outline [[x,y]...] along z, centred.
   prism(outline, depth, opt = {}) {
     const o = this._o(opt), M = this._local(o), NM = new THREE.Matrix3().getNormalMatrix(M), col = lin(o.c), Z = depth / 2;
