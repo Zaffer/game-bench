@@ -63,7 +63,7 @@ export class World {
     const H = this.N / 2; for (let j = 0; j < this.N; j++) for (let i = 0; i < this.N; i++) if (!this.inBounds(i + 0.5 - H, j + 0.5 - H, 0.55)) this.block[j * this.N + i] = 200;
     // cover points around anything big enough to hide behind
     for (const o of this.obs) if (o.h > 0.7 && !o.water && !o.def.passBullets && o.rad > 0.45) this._cover(o);
-    Grass.scale = [0.6, 1.5, 2.6][this.game.settings.quality] ?? 2; if (this.def.grass) this.grass = new Grass(this.scene, this.terrain, this.decals, this.def.grass);
+    Grass.scale = [0.6, 1.5, 2.6, 3.6][this.game.settings.quality] ?? 2; if (this.def.grass) this.grass = new Grass(this.scene, this.terrain, this.decals, this.def.grass);
     this.updateFlow(0, 0, true);
   }
   _cover(o) {

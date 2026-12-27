@@ -43,8 +43,10 @@ class App {
   quality() { this.gfx.applyQuality(); this.gfx.sun.shadow.map?.dispose(); this.gfx.sun.shadow.map = null; this.gfx.buildPost(); if (this.game) this.gfx.look(this.game.mission.look); this.gfx.resize(); }
 
   frame(t) {
-    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (this.manual) return; this.step(dt); this.ft = this.ft * 0.95 + dt * 1000 * 0.05;
+    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (this.manual) return; this.step(dt); this.ft = this.ft * 0.95 + dt * 1000 * 0.05; this.adapt(dt);
   }
+  // Two seconds of slow frames in a fight costs one step of resolution, never detail that affects play.
+  adapt(dt) { if (!this.settings.adapt || this.state !== 'play' || document.hidden) { this.slowT = 0; return; } this.slowT = dt > 0.0205 ? (this.slowT ?? 0) + dt : Math.max(0, (this.slowT ?? 0) - dt * 0.6); if (this.slowT > 2 && (this.gfx.auto ?? 1) > 0.56) { this.gfx.auto = (this.gfx.auto ?? 1) - 0.12; this.slowT = -1; this.gfx.resize(); } }
   step(dt) {
     const g = this.game; if (this.ftar !== undefined) { const d = this.fspd * dt; PU.fade.value = this.ftar > PU.fade.value ? Math.min(this.ftar, PU.fade.value + d) : Math.max(this.ftar, PU.fade.value - d); }
     if (this.state === 'play' && g) g.update(dt); else if ((this.state === 'menu' || this.state === 'brief') && g) { this.input.poll(); g.update(dt); } else if (this.state === 'perks' && g) { this.input.poll(); this.gfx.follow(g.cam.x, g.cam.y, g.cam.z); } else if (this.state === 'results' && g) { this.input.poll(); g.update(dt * 0.35); } else this.input.poll();
