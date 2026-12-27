@@ -24,7 +24,29 @@ try {
     const [action,value] = arg.split('=')
     if (action === 'snap') await page.screenshot({path:'test-results/' + value + '.png'})
     if (action === 'wait') await page.waitForTimeout(Number(value))
-    if (action === 'click') await page.locator(value).click()
+    if (action === 'click') await page.locator(value).click({timeout:4500})
+    if (action === 'choose') await page.locator('[data-action="'+value+'"]:visible').click({timeout:4500})
+    if (action === 'move') await page.mouse.move(...value.split(',').map(Number))
+    if (action === 'down') await page.mouse.down({button:value||'left'})
+    if (action === 'up') await page.mouse.up({button:value||'left'})
+    if (action === 'hold') await page.keyboard.down(value)
+    if (action === 'release') await page.keyboard.up(value)
+    if (action === 'view') {
+      const [width,height] = value.split('x').map(Number)
+      await page.setViewportSize({width,height})
+    }
+    if (action === 'fps') {
+      console.log(await page.evaluate((length)=>new Promise(resolve=>{
+        const start = performance.now()
+        const entries=[]
+        const frame=(now)=>{
+          entries.push(now)
+          if(now-start<length) requestAnimationFrame(frame)
+          else resolve({frames:entries.length,dt:now-start,fps:1000*entries.length/(now-start),timer:document.querySelector('[data-field=timer]').textContent})
+        }
+        requestAnimationFrame(frame)
+      }),Number(value)))
+    }
     if (action === 'press') await page.keyboard.press(value)
   }
 } finally {

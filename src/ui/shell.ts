@@ -1,0 +1,243 @@
+import type { Battle } from '../game/battle'
+import { weapons } from '../game/equipment'
+import type { Loadout } from '../game/equipment'
+import type { Profile } from '../profile'
+import { icon } from './icons'
+import type { Icon } from './icons'
+import { printTitle } from './brand'
+
+export type Screen = 'home' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error'
+type ControlPage = 'desktop' | 'pad' | 'touch'
+interface Callbacks {
+  deploy: () => void
+  resume: () => void
+  home: () => void
+  settings: () => void
+}
+
+export const scoreText = (n:number) => String(n).padStart(6,'0')
+export function timeText(t:number) {
+  return [Math.floor(t/60), Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':')
+}
+const button = (action: string, ico: Icon, label: string, primary = false) =>
+  '<button class="choice ' + (primary?'primary':'') + '" data-action="' + action + '">' +
+    icon(ico)+'<span>'+label+'</span>'+(primary?'<i></i>':'')+'</button>'
+const square = (action: string, ico: Icon, label:string) =>
+  '<button class="square" data-action="'+action+'" aria-label="'+label+'" title="'+label+'">'+icon(ico)+'</button>'
+const controls = {
+  desktop: [
+    ['Move','W A S D'], ['Aim & fire','Mouse + LMB'], ['Fire in 8 directions','Arrow keys'],
+    ['Combat roll','Space'], ['Throw frag','RMB / G'], ['Reload','R'], ['Pause','Esc'],
+  ],
+  pad: [
+    ['Move','Left stick'], ['Aim & fire','Right stick'], ['Combat roll','LB / A'],
+    ['Throw frag','RB / LT'], ['Reload','X'], ['Pause','Start'], ['Menu','D-pad + A'],
+  ],
+  touch: [
+    ['Move','Drag left side'], ['Aim & fire','Drag right side'], ['Combat roll','Double chevron'],
+    ['Throw frag','Grenade'], ['Reload','Automatic'], ['Pause','Pause button'],
+  ],
+}
+
+export class Shell {
+  private menu: HTMLElement
+  private content: HTMLElement
+  private controls: ControlPage = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'
+  private parent: 'home' | 'paused' = 'home'
+  private selected: Loadout
+  screen: Screen = 'home'
+  renderer = 'Detecting…'
+
+  constructor(private profile: Profile, private callbacks: Callbacks) {
+    this.selected = profile.loadout
+    this.menu = document.querySelector('#menu')!
+    this.menu.innerHTML = `
+      <div class="poster"></div>
+      <div class="embers" aria-hidden="true"></div>
+      <div class="utility"></div>
+      <section class="home">
+        <div class="mast">
+          <div class="operation"><i></i><span>Operation</span><i></i></div>
+          <h1><span>Dustline</span><canvas id="logo" aria-hidden="true"></canvas></h1>
+        </div>
+        <nav class="choices" aria-label="Main">
+          ${button('deploy','play','Deploy',true)}
+          ${button('armory','armory','Armory')}
+          ${button('controls','controls','Controls')}
+          ${button('settings','settings','Settings')}
+        </nav>
+      </section>
+      <div class="record">${icon('trophy')}<span>Best score</span><b></b></div>
+      <div class="panel-slot"></div>`
+    void printTitle(document.querySelector('#logo')!)
+    this.content = this.menu.querySelector('.panel-slot')!
+    const sparks = this.menu.querySelector('.embers')!
+    for (let i = 0; i < 34; i++) {
+      const ember = document.createElement('i')
+      ember.style.cssText = 'left:'+ Math.random()*100 +'%;top:'+ (36+Math.random()*71) +'%;animation-delay:-'+(Math.random()*8)+'s;animation-duration:'+(4+Math.random()*5)+'s'
+      sparks.append(ember)
+    }
+    this.menu.addEventListener('click', e => {
+      if (!(e.target instanceof Element)) return
+      const target = e.target.closest<HTMLElement>('[data-action]')
+      if (target) this.action(target.dataset.action!)
+    })
+    this.menu.addEventListener('input', e => {
+      const input = e.target
+      if (input instanceof HTMLInputElement && (input.name === 'music' || input.name === 'effects')) {
+        this.profile[input.name] = Number(input.value)/100
+        input.nextElementSibling!.textContent = input.value+'%'
+        this.callbacks.settings()
+      }
+    })
+    document.addEventListener('fullscreenchange',()=>this.utility())
+    this.show('home')
+  }
+
+  private utility() {
+    const muted = this.profile.muted
+    const expanded = !!document.fullscreenElement
+    this.menu.querySelector('.utility')!.innerHTML =
+      square('mute',muted?'muted':'speaker',muted?'Enable sound':'Mute sound') +
+      (document.fullscreenEnabled ? square('fullscreen',expanded?'shrink':'expand',expanded?'Exit fullscreen':'Fullscreen'):'')
+  }
+
+  private panel(title:string, body:string, tag = 'Field kit') {
+    this.content.innerHTML = `<section class="panel">
+      <header><div><small>${tag}</small><h2>${title}</h2></div>${square('back','close','Back')}</header>
+      ${body}</section>`
+  }
+
+  private controlPanel() {
+    const tabs = (Object.keys(controls) as ControlPage[]).map((k,i) =>
+      '<button data-action="tab-'+k+'" aria-pressed="'+(this.controls===k)+'">'+['Keyboard','Controller','Touch'][i]+'</button>').join('')
+    this.panel('Controls',`<div class="tabs">${tabs}</div><dl class="binds">${controls[this.controls].map(
+      ([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')}</dl>
+      <p>Stay mobile. Roll through fire and use red barrels to set off blasts. Break crates for health and grenades.</p>`,'Field manual')
+  }
+
+  private settingsPanel() {
+    const toggle = (key: 'shake' | 'assist' | 'muted', label:string) => {
+      const enabled = key === 'muted' ? !this.profile.muted : this.profile[key]
+      return `<button class="option" data-action="switch-${key}" aria-pressed="${enabled}">
+        ${label}<span>${enabled?'On':'Off'}<i></i></span></button>`
+    }
+    const slider = (key: 'effects'|'music', label:string) => {
+      const value = Math.round(this.profile[key]*100)
+      return `<label class="option">${label}<input name="${key}" type="range" min="0" max="100" value="${value}"/><b>${value}%</b></label>`
+    }
+    this.panel('Settings',`<div class="options">
+      ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
+      ${toggle('shake','Camera shake')}${toggle('assist','Stick aim assist')}
+      </div><div class="backend">Renderer <b>${this.renderer}</b></div>`,'System')
+  }
+
+  private armoryPanel() {
+    const tabs = (Object.keys(weapons) as Loadout[]).map(k =>
+      '<button data-action="gun-'+k+'" aria-pressed="'+(this.selected===k)+'">'+weapons[k].name+'</button>').join('')
+    const w = weapons[this.selected]
+    const value = (label: string, stat: string | number) => '<div><dt>'+label+'</dt><dd>'+stat+'</dd></div>'
+    this.panel('Armory',`<div class="tabs">${tabs}</div>
+      <div class="weapon-preview">${icon('armory')}<b>${w.name}</b><span>${w.type}</span></div>
+      <dl class="binds">
+        ${value('Damage',w.pellets>1?w.damage+' × '+w.pellets:w.damage)}
+        ${value('Rate of fire',Math.round(60/w.interval)+' RPM')}
+        ${value('Magazine',w.clip+' RDS')}
+        ${value('Reload',w.reload+' S')}
+      </dl>${button('equip','check',this.profile.loadout===this.selected?'Equipped':'Equip weapon',true)}`,'Primary weapon')
+  }
+
+  private result(battle:Battle) {
+    const won = battle.state === 'won'
+    const fields = [
+      ['Score',scoreText(battle.score)], ['Kills',battle.kills],
+      ['Accuracy', Math.round(battle.hits/Math.max(1,battle.shots)*100)+'%'], ['Time',timeText(battle.elapsed)],
+    ]
+    this.content.innerHTML = `<section class="panel result">
+      <small>After action report &nbsp; // &nbsp; ${battle.level.name}</small>
+      <h2>${won?'Extracted':'Mission failed'}</h2>
+      <dl class="summary">${fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')}</dl>
+      <nav class="choices">${button('deploy','reset',won?'Play again':'Retry',true)}${button('home','home','Main menu')}</nav>
+      </section>`
+  }
+
+  show(screen: Screen, battle?:Battle) {
+    this.screen = screen
+    this.menu.hidden = screen === 'live'
+    if (screen === 'live') {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      return
+    }
+    this.menu.dataset.view = screen
+    if (screen === 'paused' || screen === 'home') this.parent = screen
+    this.menu.classList.toggle('in-game',this.parent === 'paused' || screen === 'lost' || screen === 'won')
+    this.content.innerHTML = ''
+    this.utility()
+    this.menu.querySelector('.record b')!.textContent = scoreText(this.profile.best)
+    if (screen === 'controls') this.controlPanel()
+    if (screen === 'settings') this.settingsPanel()
+    if (screen === 'armory') this.armoryPanel()
+    if (screen === 'paused') this.content.innerHTML = `<section class="panel pause">
+      <small>Operation Dustline</small><h2>Paused</h2><nav class="choices">
+      ${button('resume','play','Resume',true)}
+      ${button('controls','controls','Controls')}${button('settings','settings','Settings')}
+      ${button('home','home','Main menu')}</nav></section>`
+    if ((screen === 'won' || screen === 'lost') && battle) this.result(battle)
+    if (screen === 'loading') this.content.innerHTML = '<div class="loading">Deploying<i></i></div>'
+    if (screen === 'error') this.panel('Renderer offline','<p>Enable hardware acceleration and reload in a browser with WebGPU or WebGL 2 support.</p>','Graphics')
+  }
+
+  private action(name: string) {
+    if (name === 'deploy') this.callbacks.deploy()
+    else if (name === 'home') this.callbacks.home()
+    else if (name === 'resume') this.callbacks.resume()
+    else if (name === 'back') this.show(this.parent)
+    else if (name === 'mute') {
+      this.profile.muted = !this.profile.muted
+      this.callbacks.settings()
+      this.utility()
+      if (this.screen === 'settings') this.settingsPanel()
+    } else if (name === 'fullscreen') {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{})
+      else void document.documentElement.requestFullscreen().catch(()=>{})
+    } else if (name === 'equip') {
+      this.profile.loadout = this.selected
+      this.callbacks.settings()
+      this.show('home')
+    } else if (name.startsWith('gun-')) {
+      this.selected = name.slice(4) as Loadout
+      this.armoryPanel()
+    } else if (name.startsWith('tab-')) {
+      this.controls = name.slice(4) as ControlPage
+      this.controlPanel()
+    } else if (name.startsWith('switch-')) {
+      const key = name.slice(7) as 'shake'|'assist'|'muted'
+      this.profile[key] = !this.profile[key]
+      this.callbacks.settings()
+      this.show('settings')
+    } else this.show(name as Screen)
+  }
+
+  back() {
+    if (this.screen === 'paused') this.callbacks.resume()
+    else if (['controls','settings','armory','error'].includes(this.screen)) this.show(this.parent)
+    else if (this.screen === 'won' || this.screen === 'lost') this.callbacks.home()
+  }
+
+  navigate(offset: number, adjust: number) {
+    const items = [...this.menu.querySelectorAll<HTMLElement>('.choices button, .panel button, .panel input, .utility button')]
+      .filter(el=>el.offsetWidth > 0)
+      .sort((a,b)=> Number(!!a.closest('.utility,header')) - Number(!!b.closest('.utility,header')))
+    if (!items.length) return
+    const current = items.indexOf(document.activeElement as HTMLElement)
+    const el = items[current]
+    if (adjust && el instanceof HTMLInputElement) {
+      el.value = String(Number(el.value) + adjust*5)
+      el.dispatchEvent(new Event('input',{bubbles:true}))
+    } else {
+      const i = current < 0 ? 0 : (current+offset+adjust+items.length)%items.length
+      items[i].focus()
+      if (!offset && !adjust) items[i].click()
+    }
+  }
+}

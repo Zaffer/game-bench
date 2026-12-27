@@ -9,6 +9,7 @@ import type { Cover } from '../game/level'
 import { buildCover } from './scenery'
 import { desert, dressing } from './terrain'
 import { makeTrooper } from './troops'
+import { Effects } from './effects'
 
 export const TILT = Math.PI * .307
 const SIN = Math.sin(TILT), COS = Math.cos(TILT)
@@ -17,6 +18,8 @@ type Model = ReturnType<typeof makeTrooper>
 
 export class Stage {
   readonly scene = new Scene()
+  readonly fx: Effects
+  motion = true
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
   readonly renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
@@ -30,7 +33,7 @@ export class Stage {
   width = 1
   height = 1
 
-  constructor(canvas: HTMLCanvasElement, readonly battle: Battle) {
+  constructor(canvas: HTMLCanvasElement, public battle: Battle) {
     this.renderer = new WebGPURenderer({
       canvas, antialias: true, alpha: false, powerPreference: 'high-performance', outputBufferType: UnsignedByteType,
     })
@@ -71,6 +74,7 @@ export class Stage {
         o.receiveShadow = true
       }
     })
+    this.fx = new Effects(this.scene)
     this.resize()
   }
 
@@ -130,10 +134,39 @@ export class Stage {
     }
     for (const [e, model] of this.troops) {
       if (e.hp <= 0) {
-        this.scene.remove(model.root)
+        this.discard(model)
         this.troops.delete(e)
       }
     }
+  }
+
+  private discard(model: Model) {
+    this.scene.remove(model.root)
+    model.root.traverse(o => {
+      if (o instanceof Mesh) {
+        o.geometry.dispose()
+        o.material.dispose()
+      }
+    })
+  }
+
+  restart(battle: Battle) {
+    this.discard(this.operator)
+    for (const model of this.troops.values()) this.discard(model)
+    this.troops.clear()
+    this.fx.clear()
+    this.battle = battle
+    this.operator = makeTrooper('player',battle.loadout)
+    this.operator.root.traverse(o => {
+      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true
+    })
+    this.scene.add(this.operator.root)
+    const meshes = [...this.props.values()]
+    this.props.clear()
+    battle.level.cover.forEach((b,i) => this.props.set(b,meshes[i]))
+    this.center = { x:battle.player.x, z:battle.player.z-1 }
+    this.focus = { x:0,z:-1 }
+    this.render(0)
   }
 
   render(dt: number) {
@@ -143,6 +176,11 @@ export class Stage {
     c.z = damp(c.z, p.z - .8 + this.focus.z, 8, dt)
     this.camera.position.set(c.x, 45 * SIN, c.z + 45 * COS)
     this.camera.lookAt(c.x,0,c.z)
+    this.fx.step(this.battle,dt)
+    if (this.motion && this.fx.shake > .002) {
+      this.camera.position.x += this.rng.range(-1,1) * this.fx.shake
+      this.camera.position.z += this.rng.range(-1,1) * this.fx.shake
+    }
     this.sun.position.set(c.x - 26,36,c.z - 16)
     this.sun.target.position.set(c.x,0,c.z)
     this.syncActors()

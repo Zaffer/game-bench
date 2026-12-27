@@ -1,11 +1,146 @@
-import { Stage } from './view/stage'
-import { Battle } from './game/battle'
+import './ui/menu.css'
+import './ui/hud.css'
+import { Shell } from './ui/shell'
+import { Hud } from './ui/hud'
+import { readProfile, saveProfile } from './profile'
+import { Input } from './input'
+import { Battle, STEP } from './game/battle'
 import { outpost } from './game/level'
+import type { Stage } from './view/stage'
+import type { Overlay } from './ui/overlay'
 
-const game = new Battle(outpost())
-const stage = new Stage(document.querySelector('canvas')!, game)
-void stage.init()
-window.addEventListener('resize', () => {
+const profile = readProfile()
+const field = document.querySelector<HTMLElement>('#game')!
+const canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
+const hud = new Hud(document.querySelector('#hud')!)
+const shell = new Shell(profile,{ deploy, resume, home, settings })
+const input = new Input(field,{
+  pause,
+  activate:()=>shell.navigate(0,0),
+  cycle:(v,h)=>shell.navigate(v,h),
+})
+const graphics = Promise.all([import('./view/stage'),import('./ui/overlay')])
+let stage: Stage
+let overlay: Overlay
+let battle: Battle
+let previous = 0
+let accumulator = 0
+let session = 0
+let ready = false
+
+async function prepare() {
+  const [{Stage}] = await graphics
+  battle = new Battle(outpost(),profile.loadout)
+  stage = new Stage(canvas,battle)
+  await stage.init()
+  shell.renderer = canvas.dataset.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'
+  ready = true
+}
+const boot = prepare().catch(error => {
+  console.error('Unable to start graphics',error)
+})
+
+function settings() {
+  saveProfile(profile)
+  input.assist = profile.assist
+  if (stage) stage.motion = profile.shake
+}
+
+async function deploy() {
+  const id = ++session
+  shell.show('loading')
+  await boot
+  if (id !== session) return
+  if (!ready) {
+    shell.show('error')
+    return
+  }
+  const [, {Overlay}] = await graphics
+  if (overlay || battle.loadout !== profile.loadout) {
+    battle = new Battle(outpost(),profile.loadout)
+    stage.restart(battle)
+  }
+  settings()
+  field.hidden = false
+  overlay = new Overlay(document.querySelector('#overlay')!, stage,input)
+  input.pointer = {x:innerWidth/2,y:innerHeight*.273}
   stage.resize()
   stage.render(0)
+  overlay.draw(0)
+  hud.update(battle,input)
+  accumulator = 0
+  resume()
+}
+
+function resume() {
+  previous = performance.now()
+  input.reset()
+  input.active = true
+  shell.show('live')
+}
+
+function pause() {
+  if (shell.screen === 'live') {
+    input.active = false
+    input.reset()
+    shell.show('paused')
+  } else shell.back()
+}
+
+function home() {
+  session++
+  input.reset()
+  input.active = false
+  field.hidden = true
+  shell.show('home')
+}
+
+function frame(now:number) {
+  requestAnimationFrame(frame)
+  input.poll()
+  if (shell.screen !== 'live') return
+  const dt = Math.max(0,Math.min(.1,(now-previous)/1000))
+  previous = now
+  accumulator += dt
+  while (accumulator >= STEP) {
+    battle.step(input.read(stage,battle))
+    accumulator -= STEP
+  }
+  for (const e of battle.events) {
+    stage.fx.event(e)
+    overlay.event(e)
+  }
+  battle.events.length = 0
+  stage.render(dt)
+  overlay.draw(dt)
+  hud.update(battle,input)
+  if (battle.state !== 'active') {
+    input.active = false
+    input.reset()
+    profile.best = Math.max(battle.score,profile.best)
+    saveProfile(profile)
+    shell.show(battle.state,battle)
+  }
+}
+
+document.querySelector('#pause')!.addEventListener('click',pause)
+window.addEventListener('blur',()=>{ if (input.active) pause() })
+document.addEventListener('visibilitychange',()=>{ if (document.hidden && input.active) pause() })
+window.addEventListener('resize',()=>{
+  if (!ready) return
+  stage.resize()
+  overlay?.resize()
+  if (!field.hidden) {
+    stage.render(0)
+    overlay.draw(0)
+  }
 })
+window.addEventListener('keydown',e=>{
+  if (shell.screen === 'live') return
+  if (e.code === 'Enter' && document.activeElement === document.body) shell.navigate(0,0)
+  if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+    e.preventDefault()
+    shell.navigate(e.code === 'ArrowUp' ? -1 : 1,0)
+  }
+})
+requestAnimationFrame(frame)

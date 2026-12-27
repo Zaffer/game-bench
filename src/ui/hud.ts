@@ -1,0 +1,131 @@
+import type { Battle } from '../game/battle'
+import { EXTRACTION_TIME } from '../game/battle'
+import { ROLL_COOLDOWN } from '../game/equipment'
+import type { Input } from '../input'
+import { icon } from './icons'
+import { scoreText, timeText } from './shell'
+
+export class Hud {
+  private fields = new Map<string, HTMLElement>()
+  private radar: CanvasRenderingContext2D
+  constructor(private el: HTMLElement) {
+    el.innerHTML = `
+      <div class="brief plate">
+        ${icon('target')}<div><small data-field="mission"></small>
+          <b data-field="task"></b></div>
+        <strong data-field="progress"></strong>
+      </div>
+      <div class="points">
+        <span data-field="timer"></span>
+        <b data-field="score"></b>
+        <em data-field="combo"></em>
+      </div>
+      <div class="map">
+        <canvas width="272" height="272" aria-label="Radar"></canvas>
+        <button aria-label="Pause" class="square" id="pause">${icon('pause')}</button>
+      </div>
+      <div class="vitals plate">
+        <div>${icon('health')}<b data-field="hp"></b></div>
+        <div class="segments"><div data-field="hpBar"></div></div>
+      </div>
+      <div class="mag plate">
+        <div class="gun">${icon('armory')}<small data-field="name"></small></div>
+        <div><b data-field="ammo"></b><span data-field="clip"></span></div>
+        <div class="segments"><div data-field="rounds"></div></div>
+      </div>
+      <div class="supplies">
+        <button data-trigger="grenade">${icon('frag')}<b data-field="grenades"></b><kbd data-field="fragKey"></kbd></button>
+        <button data-trigger="roll">${icon('roll')}<i data-field="cooldown"></i><kbd data-field="rollKey"></kbd></button>
+      </div>
+      <div class="tutorial" data-field="tips"></div>`
+    for (const item of el.querySelectorAll<HTMLElement>('[data-field]')) this.fields.set(item.dataset.field!,item)
+    this.radar = el.querySelector('canvas')!.getContext('2d')!
+  }
+
+  private plot(b:Battle) {
+    const ctx = this.radar
+    const {width:w,depth:h} = b.level
+    const s = 240 / Math.max(w,h)
+    ctx.clearRect(0,0,272,272)
+    ctx.save()
+    ctx.translate(136,136)
+    ctx.scale(s,s)
+    ctx.lineWidth = .27
+    ctx.strokeStyle = '#f8eab02b'
+    ctx.strokeRect(-w/2,-h/2,w,h)
+    ctx.fillStyle = '#b9bcb142'
+    for (const item of b.level.cover) {
+      if (item.hp > 0) ctx.fillRect(item.x-item.w/2,item.z-item.d/2,item.w,item.d)
+    }
+    const p = b.player
+    ctx.fillStyle = '#ff5542'
+    for (const e of b.enemies) {
+      if (!e.awake && Math.hypot(p.x-e.x,p.z-e.z)>13) continue
+      ctx.beginPath()
+      ctx.arc(e.x,e.z,.86,0,Math.PI*2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#ffd24e'
+    for (const r of b.remaining) {
+      ctx.save()
+      ctx.translate(r.x,r.z)
+      ctx.rotate(Math.PI*.25)
+      ctx.fillRect(-1.58,-1.58,3.16,3.16)
+      ctx.restore()
+    }
+    if (!b.remaining.length) {
+      ctx.strokeStyle = '#58f3d9'
+      ctx.lineWidth = .915
+      ctx.beginPath()
+      ctx.arc(b.level.extract.x,b.level.extract.z,3.25,0,Math.PI*2)
+      ctx.stroke()
+    }
+    ctx.translate(p.x,p.z)
+    ctx.rotate(Math.PI-p.yaw)
+    ctx.fillStyle='#fff6d4'
+    ctx.beginPath()
+    ctx.moveTo(0,-2.85)
+    ctx.lineTo(2.16,2.16)
+    ctx.lineTo(0,1.42)
+    ctx.lineTo(-2.16,2.16)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+
+  update(b: Battle,input:Input) {
+    const mob = input.device === 'touch', pad = input.device === 'pad'
+    if (this.el.dataset.device !== input.device) {
+      this.el.dataset.device = input.device
+      this.fields.get('tips')!.innerHTML = pad ?
+        '<kbd>LS</kbd> Move <kbd>RS</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag' :
+        '<kbd>WASD</kbd> Move <kbd>LMB</kbd> Fire <kbd>Space</kbd> Roll <kbd>RMB</kbd> Frag'
+    }
+    const p = b.player
+    const text = (key:string,value:string|number) => {
+      const node = this.fields.get(key)!
+      if (node.textContent !== String(value)) node.textContent = String(value)
+    }
+    const bar = (key:string,n:number) => this.fields.get(key)!.style.transform = 'scaleX('+n+')'
+    const left = b.remaining.length
+    text('mission',b.level.name)
+    text('task',left ? 'Destroy relays' : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
+    text('progress',left ? (b.relays.length-left)+' / '+b.relays.length : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
+    text('score',scoreText(b.score))
+    text('timer',timeText(b.elapsed))
+    text('combo',b.chain>1 ? '×'+b.chain+' streak' : '')
+    text('hp',p.hp)
+    bar('hpBar',p.hp/p.maxHp)
+    this.fields.get('hpBar')!.classList.toggle('danger',p.hp<=25)
+    text('name',b.weapon.name)
+    text('ammo',String(p.ammo).padStart(2,'0'))
+    text('clip',' / '+b.weapon.clip)
+    bar('rounds',p.reload ? 1-p.reload/b.weapon.reload : p.ammo/b.weapon.clip)
+    text('grenades',p.grenades)
+    text('fragKey',pad ? 'RB' : 'G')
+    text('rollKey',pad ? 'LB' : 'Space')
+    bar('cooldown',1-p.rollCooldown/ROLL_COOLDOWN)
+    this.fields.get('tips')!.hidden = mob || b.elapsed > 7
+    this.plot(b)
+  }
+}

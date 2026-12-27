@@ -1,0 +1,160 @@
+import {
+  BoxGeometry, Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh,
+  MeshBasicMaterial, Object3D, Scene,
+} from 'three/webgpu'
+import type { Battle, BattleEvent } from '../game/battle'
+import { along, clamp, Random } from '../game/math'
+import type { Point } from '../game/math'
+
+interface Fragment extends Point {
+  vx: number; vy: number; vz: number; y: number
+  life: number; duration: number; size: number; spin: number; color: number
+  type: 'smoke' | 'flame' | 'spark' | 'wood' | 'shell' | 'chip' | 'dust'
+}
+
+const colors = new Color()
+const temp = new Object3D()
+const golden = 0xffb223, hot = 0xfff59b, ember = 0xf34615, smoke = 0x564943
+const poolSize = 620
+
+export class Effects {
+  private debris: Fragment[] = []
+  private rng = new Random(972)
+  private chips: InstancedMesh
+  private puffs: InstancedMesh
+  private dustTime = 0
+  shake = 0
+
+  constructor(scene: Scene) {
+    this.chips = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), poolSize)
+    this.puffs = new InstancedMesh(new IcosahedronGeometry(1,0), new MeshBasicMaterial(), poolSize)
+    for (const mesh of [this.chips,this.puffs]) {
+      mesh.count = 0
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+      mesh.frustumCulled = false
+      mesh.setColorAt(0, new Color())
+      scene.add(mesh)
+    }
+  }
+
+  private scatter(p: Point, y: number, type: Fragment['type'], n: number, size: number, speed: number,
+    duration: number, palette: number[], yaw = 0, spread = Math.PI) {
+    const rng = this.rng
+    for (let i = 0; i < n; i++) {
+      const a = yaw + rng.range(-spread,spread)
+      const v = speed * rng.range(.28,1)
+      const life = duration * rng.range(.55,1.12)
+      this.debris.push({
+        x:p.x,y,z:p.z, vx: Math.sin(a) * v, vy:rng.range(.16, .96) * speed, vz:Math.cos(a) * v,
+        type, life, duration:life, size:size * rng.range(.55,1.42), spin:rng.range(-14,14),
+        color:rng.pick(palette),
+      })
+    }
+  }
+
+  event(e: BattleEvent) {
+    switch (e.type) {
+      case 'shot':
+        this.scatter(along(e,e.yaw,.94),1.435,'shell',1,.039,3.9,1.21,[0xc98024,0xffbd55],e.yaw - 1.61,.33)
+        this.scatter(along(e,e.yaw,1.74),1.41,'spark',3,.042,4.121,.12,[golden,hot],e.yaw,.55)
+        this.shake = Math.max(this.shake,.033)
+        break
+      case 'spark':
+        this.scatter(e,1.149,'spark',6,.052,6,.229,[hot,golden,0xfdf5cd],e.yaw+Math.PI,1.26)
+        this.scatter(e,1.187,'chip',4,.061,3.5,.621,[0x6f533e,0x382d31,0x997753])
+        break
+      case 'shatter':
+        this.scatter(e,.886,'wood',22,.116,4.55,1.22,[0x95502d,0xd99c62,0x512f26])
+        this.scatter(e,.44,'dust',7,.29,2,.44,[0xcd9162,0xe9b374])
+        break
+      case 'kill':
+        this.scatter(e,1.276,'chip',14,.116,5.72,.814,[0x3f2830,0x444045,0x312634,0x86352d])
+        this.scatter(e,.314,'dust',6,.28,2.31,.43,[0xd19a64,0xd5955a])
+        break
+      case 'blood':
+        this.scatter(e,1.31,'spark',7,.071,4.713,.225,[0xc23420,0x8a2824,0x632427],e.yaw,1.135)
+        break
+      case 'frag':
+      case 'blast':
+        this.scatter(e,.377,'smoke',17,.792,2.46,.955,[smoke,0x776055,0x42393a])
+        this.scatter(e,.697,'flame',23,.653,5.716,.481,[0xff6721,ember,0xff9124,golden,hot])
+        this.scatter(e,1.013,'spark',34,.064,10.8,.59,[golden,0xfffba1,0xff481e])
+        this.scatter(e,1.124,'chip',17,.134,9.1,1.624,[0x221e28,0x734330,0x4b3e37])
+        this.shake = Math.max(this.shake,.263)
+        break
+      case 'hurt':
+        this.shake = Math.max(this.shake,.23)
+        break
+      case 'roll':
+        this.scatter(e,.156,'dust',9,.246,2.4,.441,[0xdda567,0xffcf8a,0xd39759],e.yaw+Math.PI,1.12)
+        break
+    }
+  }
+
+  private instance(mesh: InstancedMesh, color: number) {
+    if (mesh.count >= poolSize) return
+    temp.updateMatrix()
+    mesh.setMatrixAt(mesh.count,temp.matrix)
+    mesh.setColorAt(mesh.count++,colors.setHex(color))
+  }
+
+  clear() {
+    this.debris = []
+    this.shake = this.dustTime = 0
+  }
+
+  step(battle: Battle, dt: number) {
+    const p = battle.player
+    this.shake *= Math.exp(-dt * 13)
+    this.dustTime -= dt
+    if (this.dustTime <= 0 && Math.hypot(p.velocity.x,p.velocity.z) > 2.2) {
+      this.dustTime = p.rolling ? .016 : .092
+      this.scatter(p,.091,'dust',p.rolling ? 4 : 2,.13,1.3,.33,[0xe6ac71,0xfac27a,0xbc8656])
+    }
+    this.chips.count = this.puffs.count = 0
+    if (this.debris.length > poolSize) this.debris.splice(0,this.debris.length-poolSize)
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const f = this.debris[i]
+      f.life -= dt
+      if (f.life <= 0) {
+        this.debris.splice(i,1)
+        continue
+      }
+      const puff = f.type === 'smoke' || f.type === 'dust' || f.type === 'flame'
+      f.vy -= dt * (puff ? .6 : 13.8)
+      f.x += f.vx * dt
+      f.z += f.vz * dt
+      f.y += f.vy * dt
+      if (f.y < .031) {
+        f.y = .031
+        f.vy *= -.36
+        f.vx *= .49
+        f.vz *= .49
+        f.spin *= .49
+      }
+      const t = f.life / f.duration
+      const s = f.size * clamp(t * 3.7,0,1)
+      temp.position.set(f.x,f.y,f.z)
+      temp.rotation.set(f.spin * f.life,f.life * 7 + f.spin,f.spin * f.life * .5)
+      if (puff) {
+        temp.scale.setScalar(s * (1.19 - t * .72))
+        this.instance(this.puffs,f.color)
+      } else {
+        temp.scale.set(s,s * .691,s * (f.type === 'chip' ? 1.35 : 2.613))
+        this.instance(this.chips,f.color)
+      }
+    }
+    for (const g of battle.grenades) {
+      const t = g.time / g.duration
+      const y = (1 - t) * 1.4 + Math.sin(Math.PI * t) * 3.25
+      temp.position.set(g.x,y,g.z)
+      temp.rotation.set(t * 9,t * 3,0)
+      temp.scale.set(.193,.231,.193)
+      this.instance(this.puffs,0x2e3733)
+    }
+    for (const m of [this.chips,this.puffs]) {
+      m.instanceMatrix.needsUpdate = true
+      m.instanceColor!.needsUpdate = true
+    }
+  }
+}

@@ -5,10 +5,16 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <meta name="theme-color" content="#0c171b" />
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="preload" href="/art/dustline.png" as="image" />
     <title>Operation Dustline</title>
   </head>
-  <body style="margin:0;background:#0c171b;overflow:hidden">
-    <canvas id="battlefield" style="width:100vw;height:100dvh"></canvas>
+  <body>
+    <main id="game" hidden>
+      <canvas id="battlefield" aria-label="Battlefield"></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <div id="hud"></div>
+    </main>
+    <div id="menu"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

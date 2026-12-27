@@ -1,0 +1,378 @@
+import { EXTRACTION_TIME, EXTRACT_RADIUS } from '../game/battle'
+import type { BattleEvent } from '../game/battle'
+import { ROLL_COOLDOWN } from '../game/equipment'
+import { along, clamp, distance, TAU } from '../game/math'
+import type { Point } from '../game/math'
+import type { Input } from '../input'
+import { FIRE_HEIGHT, TILT } from '../view/stage'
+import type { Stage } from '../view/stage'
+
+const white = '#fff7df', orange = '#ff8a23', gold = '#ffd349'
+const dark = '#121d22', danger = '#ff412f', blue = '#5ee6ef'
+const up = -Math.PI / 2
+type Screen = { x:number; y:number }
+type Fleck = BattleEvent & { age:number; life:number }
+
+export class Overlay {
+  private ctx: CanvasRenderingContext2D
+  private floating: Fleck[] = []
+  private hit = 0
+  private kill = false
+  private recoil = 0
+  private hurt = 0
+  private hurtDir = 0
+  private ui = 1
+  constructor(private canvas: HTMLCanvasElement, private stage: Stage, private input: Input) {
+    this.ctx = canvas.getContext('2d')!
+    this.resize()
+  }
+
+  resize() {
+    const ratio = Math.min(2,window.devicePixelRatio)
+    this.canvas.width = innerWidth * ratio
+    this.canvas.height = innerHeight * ratio
+    this.ctx.setTransform(ratio,0,0,ratio,0,0)
+    this.ui = clamp(Math.min(innerWidth / 1366,innerHeight / 820),.78,1.41)
+  }
+
+  event(e: BattleEvent) {
+    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay') {
+      this.floating.push({...e,age:0,life:.91})
+    }
+    if (e.type === 'kill' || e.type === 'blood') {
+      this.hit = .157
+      this.kill = e.type === 'kill'
+    }
+    if (e.type === 'frag' || e.type === 'blast') this.floating.push({...e,age:0,life:.405})
+    if (e.type === 'shot' || e.type === 'enemyShot') {
+      this.floating.push({...e,age:0,life:.062})
+      if (e.type === 'shot') this.recoil = 1
+    }
+    if (e.type === 'hurt') {
+      this.hurt = 1
+      this.hurtDir = e.yaw + Math.PI
+    }
+  }
+
+  private circle(pos: Screen, r: number, color: string, width = 0, part = 1) {
+    const c = this.ctx
+    c.beginPath()
+    c.arc(pos.x,pos.y,r,up,up + TAU * part)
+    if (width) {
+      c.strokeStyle = color
+      c.lineWidth = width
+      c.stroke()
+    } else {
+      c.fillStyle = color
+      c.fill()
+    }
+  }
+
+  private line(a: Screen, b: Screen, color: string, width: number) {
+    const c = this.ctx
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.beginPath()
+    c.moveTo(a.x,a.y)
+    c.lineTo(b.x,b.y)
+    c.stroke()
+  }
+
+  private glow(pos: Screen, r: number, tint: string, alpha: number) {
+    const c = this.ctx
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    c.globalAlpha *= alpha
+    const grad = c.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,r)
+    grad.addColorStop(0,tint)
+    grad.addColorStop(1,tint+'00')
+    c.fillStyle = grad
+    c.fillRect(pos.x-r,pos.y-r,r*2,r*2)
+    c.restore()
+  }
+
+  private text(pos: Screen, value: string, color: string, size: number) {
+    const c = this.ctx
+    c.font = '700 ' + (size * this.ui) + 'px "Barlow Condensed", sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.lineWidth = 3.5 * this.ui
+    c.strokeStyle = '#0f1b20db'
+    c.strokeText(value,pos.x,pos.y)
+    c.fillStyle = color
+    c.fillText(value,pos.x,pos.y)
+  }
+
+  private tracer() {
+    const { stage } = this
+    const c = this.ctx
+    c.lineCap = 'round'
+    for (const r of stage.battle.rounds) {
+      const {x,z} = r.velocity
+      const head = stage.screen(r,FIRE_HEIGHT)
+      const time = r.friendly ? .039 : .072
+      const tail = stage.screen({x:r.x-x*time,z:r.z-z*time},FIRE_HEIGHT)
+      const w = r.heavy ? 1.46 : 1
+      if (r.friendly) {
+        this.line(tail,head,'#9143228c',w * 4.7)
+        this.line(tail,head,'#fff5af',w * 2.55)
+        this.glow(head,10*w,'#ff6e16',.7)
+      } else {
+        this.glow(head,18*w,'#ff1c0c',.77)
+        this.line(tail,head,'#90132f',w * 9.1)
+        this.line(tail,head,'#ff4322',w * 6.76)
+        this.circle(head,4*w,'#fff8ad')
+        this.line(tail,head,'#ffd674',w * 2.2)
+      }
+    }
+    c.lineCap = 'butt'
+    for (const g of stage.battle.grenades) {
+      const at = stage.screen(g.to,0)
+      const t = g.time / g.duration
+      this.circle(at,16*this.ui,dark,5)
+      this.circle(at,16*this.ui,gold,3,t)
+      this.circle(at,3*this.ui,gold)
+      const h = stage.screen(g,(1-t)*1.4 + Math.sin(Math.PI*t)*3.25)
+      this.glow(h,10,gold,.75)
+    }
+  }
+
+  private status() {
+    const {stage, ui} = this, {battle} = stage
+    const p = battle.player
+    for (const e of battle.enemies) {
+      if (e.warning > 0) {
+        const start = stage.screen(e,FIRE_HEIGHT)
+        const end = stage.screen(along(e,e.yaw,21),FIRE_HEIGHT)
+        this.line(start,end,'#95102a77',4)
+        this.line(start,end,e.warning < .36 ? '#fff2ba' : '#ff253e',1.8)
+        this.glow(start,34,danger,.8)
+      }
+      if (!e.awake && distance(e,p)>12) continue
+      const at = stage.screen(e,e.role === 'heavy' ? 3.34 : 2.72)
+      const w = (e.role === 'heavy' ? 51 : 29) * ui
+      this.ctx.fillStyle = '#15131be6'
+      this.ctx.fillRect(at.x-w/2-1,at.y-1,w+2,5*ui)
+      this.ctx.fillStyle = '#ff4435'
+      this.ctx.fillRect(at.x-w/2,at.y,w*e.hp/e.maxHp,3*ui)
+    }
+    const at = stage.screen(p,0)
+    const radius = stage.scale * .865
+    const c = this.ctx
+    c.save()
+    c.translate(at.x,at.y)
+    c.scale(1,Math.sin(TILT))
+    const zero = {x:0,y:0}
+    this.circle(zero,radius,'#16202f99',4)
+    this.circle(zero,radius,p.invulnerable ? blue : white,2,1 - p.rollCooldown / ROLL_COOLDOWN)
+    c.rotate(Math.PI - p.yaw)
+    c.fillStyle = white
+    c.strokeStyle = dark
+    c.lineWidth = 1.6
+    c.beginPath()
+    c.moveTo(0,-radius-12)
+    c.lineTo(7,-radius)
+    c.lineTo(-7,-radius)
+    c.closePath()
+    c.stroke()
+    c.fill()
+    c.restore()
+    if (p.reload) {
+      const mid = stage.screen(p,1.43)
+      this.text({x:mid.x,y:mid.y+radius*1.8},'RELOADING',white,15)
+      this.circle(mid,radius * 1.29,'#14151888',5)
+      this.circle(mid,radius * 1.29,gold,3,1-p.reload/battle.weapon.reload)
+    }
+    for (const item of battle.supplies) {
+      if (item.time < 3 && item.time % .4 < .17) continue
+      const pos = stage.screen(item,.791 + .131 * Math.sin(battle.elapsed * 4))
+      const health = item.kind === 'medkit'
+      const color = health ? '#81ed9b' : gold
+      const base = stage.screen(item,0)
+      this.glow(base,32 * ui,color,.67)
+      this.circle(pos,15 * ui,dark)
+      this.circle(pos,15 * ui,color,2)
+      this.text(pos,health ? '+' : 'G',color,health ? 25 : 18)
+    }
+  }
+
+  private indicator(p: Point, label: string, color: string, hp?: number) {
+    const { stage, ui } = this
+    const c = this.ctx
+    const target = stage.screen(p,hp === undefined ? 0 : 4.42)
+    const mid = { x:stage.width/2,y:stage.height/2 }
+    const dx = target.x-mid.x, dy = target.y-mid.y
+    const inset = Math.min(1,(mid.x-49*ui) / Math.abs(dx),(mid.y-97*ui) / Math.abs(dy))
+    const x = mid.x + dx * inset, y = mid.y + dy * inset
+    c.save()
+    c.translate(x,y)
+    c.scale(ui,ui)
+    c.lineWidth = 2.2
+    c.strokeStyle = color
+    c.fillStyle = '#13212bee'
+    c.beginPath()
+    c.moveTo(0,-18)
+    c.lineTo(18,0)
+    c.lineTo(0,18)
+    c.lineTo(-18,0)
+    c.closePath()
+    c.fill()
+    c.stroke()
+    if (inset < 1) {
+      c.save()
+      c.rotate(Math.atan2(dy,dx))
+      c.fillStyle = color
+      c.strokeStyle = '#2a2323b3'
+      c.beginPath()
+      c.moveTo(20,-7); c.lineTo(30,0); c.lineTo(20,7); c.closePath()
+      c.stroke()
+      c.fill()
+      c.restore()
+    }
+    c.font = '700 19px "Barlow Condensed", sans-serif'
+    c.textBaseline = 'middle'
+    c.textAlign = 'center'
+    c.fillStyle = white
+    c.fillText(label,0,-.5)
+    if (inset === 1 && hp !== undefined) {
+      c.fillStyle = dark
+      c.fillRect(-34,22,68,7)
+      c.fillStyle = color
+      c.fillRect(-32,24,64 * hp,3)
+    }
+    c.restore()
+    if (inset < 1) {
+      this.text({x,y:y+31*ui}, Math.round(distance(stage.battle.player,p))+' M',white,15)
+    }
+  }
+
+  private objectives() {
+    const { stage } = this
+    const { battle } = stage
+    if (battle.remaining.length) {
+      battle.relays.forEach((r,i) => {
+        if (r.hp > 0) this.indicator(r,String.fromCharCode(65 + i),gold,r.hp/r.maxHp)
+      })
+    } else {
+      const field = battle.level.extract
+      const c = this.ctx, at = stage.screen(field,0)
+      c.save()
+      c.translate(at.x,at.y)
+      c.scale(1,Math.sin(TILT))
+      const zero = {x:0,y:0}
+      this.circle(zero,EXTRACT_RADIUS * stage.scale,'#42fbcd3a')
+      this.circle(zero,EXTRACT_RADIUS * stage.scale,blue,2)
+      this.circle(zero,EXTRACT_RADIUS * stage.scale,white,6,battle.extraction / EXTRACTION_TIME)
+      c.restore()
+      if (distance(field,battle.player)>EXTRACT_RADIUS) this.indicator(field,'H',blue)
+    }
+  }
+
+  private flashes(dt: number) {
+    for (let i = this.floating.length-1; i>=0; i--) {
+      const f = this.floating[i]
+      const t = f.age / f.life
+      if (t >= 1) {
+        this.floating.splice(i,1)
+        continue
+      }
+      f.age += dt
+      const c = this.ctx
+      c.save()
+      c.globalAlpha = 1 - t*t
+      if (f.type === 'frag' || f.type === 'blast') {
+        const at = this.stage.screen(f,.69)
+        this.glow(at,(.65+t)*f.value*this.stage.scale,orange,.47*(1-t))
+        c.translate(at.x,at.y)
+        c.scale(1,Math.sin(TILT))
+        this.circle({x:0,y:0},Math.sqrt(t+.01)*f.value*this.stage.scale,'#ffefc289',7*(1-t))
+      } else if (f.type === 'shot' || f.type === 'enemyShot') {
+        const pos = this.stage.screen(along(f,f.yaw,1.72),FIRE_HEIGHT)
+        this.glow(pos,43*this.ui,orange,.932)
+        c.translate(pos.x,pos.y)
+        c.rotate(Math.atan2(Math.sin(f.yaw),-Math.cos(f.yaw)*Math.sin(TILT)))
+        c.beginPath()
+        c.moveTo(0,-26*this.ui)
+        c.lineTo(6,2)
+        c.lineTo(-6,2)
+        c.fillStyle = '#ffffbd'
+        c.fill()
+      } else {
+        const at = this.stage.screen(f,2.49)
+        at.y -= t*45*this.ui
+        const message = f.type === 'medkit' ? '+'+f.value+' HP' :
+          f.type === 'resupply' ? '+1 FRAG' : f.type === 'relay' ? '+1000' : '+'+f.value
+        this.text(at,message,f.type === 'medkit' ? '#a2ffbc' : gold,22)
+      }
+      c.restore()
+    }
+  }
+
+  private reticle() {
+    const { input, ui, stage } = this
+    const p = stage.battle.player
+    const cursor = input.device === 'mouse' ? input.pointer : stage.screen(along(p,p.yaw,4.35),FIRE_HEIGHT)
+    const c = this.ctx
+    const gap = 6 + this.recoil * 4
+    c.save()
+    c.translate(cursor.x,cursor.y)
+    c.scale(ui,ui)
+    c.lineCap = 'square'
+    if (this.hit) c.rotate(Math.PI/4)
+    const tint = this.hit ? (this.kill ? danger : gold) : white
+    for (let i = 0; i < 4; i++) {
+      this.line({x:gap,y:0},{x:gap+8,y:0},'#13161cdd',4)
+      this.line({x:gap,y:0},{x:gap+8,y:0},tint,2.153)
+      c.rotate(Math.PI/2)
+    }
+    this.circle({x:0,y:0},2.714,dark)
+    this.circle({x:0,y:0},1.7,tint)
+    c.restore()
+  }
+
+  private touch() {
+    const radius = this.input.stickSize
+    for (const i of [0,1]) {
+      const s = i ? this.input.right : this.input.left
+      const at = s ? {x:s.cx,y:s.cy} : { x:i ? innerWidth - 1.72*radius : 1.72*radius, y:innerHeight - radius*2.166 }
+      this.circle(at,radius,'#1320274f')
+      this.circle(at,radius,'#fff6d89a',2)
+      if (s) {
+        this.circle({x:at.x+s.value.x*radius,y:at.y+s.value.z*radius},radius*.438,'#ffebbbd9')
+      } else this.text(at,i ? 'FIRE' : 'MOVE',white,17)
+    }
+  }
+
+  draw(dt: number) {
+    const {ctx:c, stage} = this
+    const {width:w, height:h} = stage
+    c.clearRect(0,0,w,h)
+    this.hit = Math.max(0,this.hit-dt)
+    this.recoil *= Math.exp(-dt*14)
+    this.hurt *= Math.exp(-dt*4)
+    const low = stage.battle.player.hp <= 25
+    const tint = low ? '#8d0e1a' : '#1c1722'
+    const vignette = c.createRadialGradient(w/2,h/2,h*.31,w/2,h/2,Math.hypot(w,h)*.583)
+    vignette.addColorStop(0,tint+'00')
+    vignette.addColorStop(1,tint+(low ? 'c6' : '94'))
+    c.fillStyle = vignette
+    c.fillRect(0,0,w,h)
+    if (this.hurt > .024) {
+      const dx = Math.sin(this.hurtDir)*w/2, dy = Math.cos(this.hurtDir)*h/2
+      const grad = c.createLinearGradient(w/2,h/2,w/2+dx,h/2+dy)
+      grad.addColorStop(0,'#de061500')
+      grad.addColorStop(1,'#e80b13b4')
+      c.globalAlpha = this.hurt
+      c.fillStyle = grad
+      c.fillRect(0,0,w,h)
+      c.globalAlpha = 1
+    }
+    this.status()
+    this.tracer()
+    this.objectives()
+    this.flashes(dt)
+    this.reticle()
+    if (this.input.device === 'touch') this.touch()
+  }
+}
