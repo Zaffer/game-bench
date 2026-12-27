@@ -116,11 +116,14 @@ test('direct shots into the rear hit twice as hard even while the cannon faces b
     b.shoot({x:t.x+x,z:t.z+z},yaw,76,10,true)
     b.step(neutral())
     expect(hp-t.hp).toBe(expected)
+    expect(b.events.filter(e=>e.type==='spark').at(-1)?.value).toBe(expected)
   }
   const hp=t.hp
   b.shoot({x:t.x,z:t.z-3},0,76,10,false)
   b.step(neutral())
   expect(hp-t.hp).toBe(0)
+  expect(b.events.filter(e=>e.type==='confirm')).toHaveLength(5)
+  expect(b.events.filter(e=>e.type==='spark').at(-1)?.value).toBe(0)
   expect(b.events.filter(e=>e.type==='rear')).toHaveLength(1)
 })
 

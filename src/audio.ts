@@ -30,6 +30,7 @@ export class Mixer {
   private mode: MixState = 'menu'
   private rng = new Random(34)
   private lastImpact = 0
+  private lastMetal = -1
   private lastEnemy = 0
 
   constructor(private profile: Profile) {
@@ -298,7 +299,12 @@ export class Mixer {
         this.wind(1312,.277,level*.293,425)
         break
       case 'spark':
-        if (t-this.lastImpact > .066) {
+        if (e.value && t-this.lastMetal>.054) {
+          this.tick(1876*rate,.103,.138,1422)
+          this.tick(2814*rate,.151,.089,2465)
+          this.wind(3927,.079,.362,1083)
+          this.lastMetal=t
+        } else if (!e.value && t-this.lastImpact > .066) {
           this.wind(4021,.104,level*.263,1395)
           if (this.rng.next()<.16) this.tick(2094,.148,level*.082,531)
           this.lastImpact = t

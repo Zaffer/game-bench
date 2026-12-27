@@ -50,9 +50,9 @@ export class Overlay {
     if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade' || e.type==='disabled' || e.type==='tank') {
       this.floating.push({...e,age:0,life:.91})
     }
-    if (e.type === 'kill' || e.type === 'blood') {
-      this.hit = .157
-      this.kill = e.type === 'kill'
+    if (e.type === 'confirm' && (!this.hit || !this.kill || e.value)) {
+      this.hit = e.value ? .207 : .157
+      this.kill = !!e.value
     }
     if (e.type === 'frag' || e.type === 'blast') this.floating.push({...e,age:0,life:.405})
     if (e.type === 'covering' || e.type === 'shot' || e.type === 'enemyShot' || e.type==='cannon') {

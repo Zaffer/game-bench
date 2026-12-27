@@ -70,6 +70,11 @@ export class Effects {
         this.shake = Math.max(this.shake,.033)
         break
       case 'spark':
+        if(e.value) {
+          this.scatter(e,1.307,'spark',9,.063,8,.275,[0xffffff,hot,golden],e.yaw+Math.PI,1.48)
+          this.scatter(e,1.281,'chip',3,.076,4,.496,[0x89999a,0x203244,0x525d65])
+          break
+        }
         this.scatter(e,1.149,'spark',6,.052,6,.229,[hot,golden,0xfdf5cd],e.yaw+Math.PI,1.26)
         this.scatter(e,1.187,'chip',4,.061,3.5,.621,[0x6f533e,0x382d31,0x997753])
         break

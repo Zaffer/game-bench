@@ -78,7 +78,7 @@ export interface Grenade extends Point {
 export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number; yaw:number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
-  | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
+  | 'spark' | 'confirm' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
   | 'disabled' | 'derail' | 'artillery'
   | 'ambush' | 'treat' | 'rescued' | 'covering'
   | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
@@ -448,22 +448,29 @@ export class Battle {
       r.life -= STEP
       if (target) {
         const yaw = Math.atan2(dx, dz)
+        // The reticle confirms direct hits by the operator only. A piercing
+        // round can confirm multiple contacts but counts once for accuracy.
+        const direct=r.friendly && !r.owner && Number.isFinite(target.hp)
+        const rear='kind' in target && target.kind==='tank' && dz>0 && r.z<=target.z-target.d/2
+        const damage=rear ? r.damage*2 : r.damage
+        if(direct) {
+          this.event('confirm',r,yaw,Number(damage>=target.hp))
+          if(!r.pierced?.length) this.hits++
+        }
         if ('kind' in target) {
-          this.event('spark', r, yaw)
-          if (r.friendly && !r.owner && target.maxHp < Infinity && !r.pierced?.length) this.hits++
-          if (r.friendly && target.kind==='tank' && dz>0 && r.z<=target.z-target.d/2) {
+          this.event('spark', r, yaw, direct && target.kind!=='crate' ? damage : 0)
+          if (r.friendly && rear) {
             // Only direct fire into the engine deck. Rate-limit the callout,
             // but apply damage from every pellet in a shotgun volley.
             if (this.elapsed-this.lastRearHit>.68) {
               this.event('rear',target,yaw)
               this.lastRearHit=this.elapsed
             }
-            this.damageCover(target,2*r.damage,true)
+            this.damageCover(target,damage,true)
           } else if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank' && target.kind !== 'railgun')) {
             this.damageCover(target, r.damage, r.friendly)
           }
         } else if ('role' in target) {
-          if (!r.owner && !r.pierced?.length) this.hits++
           this.damageEnemy(target, r.damage, yaw)
           if (!r.owner && this.loadout === 'shotgun' && target.hp>0) {
             const force = target.role === 'heavy' ? .91 : 2.73
