@@ -1,16 +1,21 @@
 import type { Battle } from './game/battle'
 
 export interface Call {
+  bank: 'radio'|'orders'
   start: number
   duration: number
   caption: string
 }
 
 function line(start:number,end:number,caption:string):Call {
-  return {start,duration:end-start,caption}
+  return {bank:'radio',start,duration:end-start,caption}
 }
 
-// All speech shares one mono buffer, with a silent lead and tail on each take.
+function order(start:number,end:number,caption:string):Call {
+  return {bank:'orders',start,duration:end-start,caption}
+}
+
+// Short silent leads and tails keep each transmission independent.
 export const calls = {
   raid: line(.27,2.46,'Dust One, destroy both relays.'),
   capture: line(3.23,5.61,'Hold those uplinks until we’re in.'),
@@ -30,6 +35,14 @@ export const calls = {
   won: line(41.15,43.85,'You’re clear. Let’s go home.'),
   tank: line(44.57,46.45,'Heavy armor moving in!'),
   wave: line(47.19,49.38,'Another wave incoming.'),
+  rescue: order(.04,2.79,'Dust One, get that patrol back on its feet.'),
+  found: order(2.88,4.97,'Good work. Find the other man.'),
+  defend: order(5.06,7.56,'Here they come! Defend that pad!'),
+  train: order(7.65,10.72,'Dust One, knock out the guns on that train.'),
+  twoGuns: order(10.81,12.92,'One gun down. Two to go.'),
+  lastGun: order(13.01,14.62,'One gun left!'),
+  artillery: order(14.71,16.44,'Artillery! Move!'),
+  clear: order(16.53,18.49,'That’s it! Get to the chopper!'),
 }
 
 type Message = keyof typeof calls
@@ -56,16 +69,15 @@ export class Radio {
     if (has('lost')) return play('lost')
     if (has('won')) return play('won')
     if (has('extract')) return play('pad')
+    if (has('rescued')) return play('found')
+    if (has('ambush')) return play('defend')
     if (has('relay') && b.remaining.length===1) return play('one')
     if (has('captured') && !b.exfil) return play('secure')
     if (has('wave') && b.waves && b.waves.wave>1) {
       if (b.armor) return play('tank')
       if (b.waves.wave%2===0) return play('wave')
     }
-    if (this.intro && now>.29) {
-      this.intro=false
-      if(b.level.assignment.kind!=='rescue') return play(b.level.assignment.kind)
-    }
+    if (this.intro && now>.29) return play(b.level.assignment.kind)
     if(has('roadblock')) return play('gate')
     if(!b.events.length || now<this.busyUntil+.69) return
     const due=(id:Message,interval:number)=>now-(this.recent.get(id)??-Infinity)>interval

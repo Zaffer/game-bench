@@ -5,7 +5,7 @@ import type { Profile } from './profile'
 import type { Call } from './radio'
 
 const files = {
-  radio: 'radio.mp3',
+  radio: 'radio.mp3', orders:'orders.mp3',
   carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
   eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3', flyby:'flyby.mp3',
 } as const
@@ -129,7 +129,7 @@ export class Mixer {
   }
 
   transmit(call:Call) {
-    const ctx=this.ctx, buffer=this.clips.get('radio')
+    const ctx=this.ctx, buffer=this.clips.get(call.bank)
     if (!ctx || !buffer || this.profile.radio===0 || this.profile.muted) return
     this.stopRadio()
     const now=ctx.currentTime

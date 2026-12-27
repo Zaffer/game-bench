@@ -1,3 +1,4 @@
+import { SURVIVAL } from '../src/game/level.ts'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
@@ -34,7 +35,7 @@ try {
   await page.screenshot({path:'test-results/offline/home.png'})
   await click('missions')
   await page.waitForFunction(()=>[...document.querySelectorAll('.mission img')].every(img=>img.naturalWidth))
-  await page.waitForFunction(()=>window.loaded.length>=9)
+  await page.waitForFunction(()=>window.loaded.length>=10)
   console.log(renderer,await page.evaluate(()=>window.loaded.length),'clips')
   await click('launch-3')
   await page.waitForSelector('#menu[hidden]',{state:'attached'})
@@ -52,7 +53,7 @@ try {
   await click('equip')
   await click('survival')
   await page.waitForFunction(()=>document.querySelector('.recon img').naturalWidth)
-  await click('launch-4')
+  await click('launch-'+SURVIVAL)
   await page.waitForSelector('#menu[hidden]',{state:'attached'})
   assert.equal(await page.locator('[data-field=name]').textContent(),'Breach 12')
   await page.keyboard.press('Escape')

@@ -1,3 +1,4 @@
+import { wading } from './river'
 import { Patrol } from './patrol'
 import { Waves } from './waves'
 import { Armor } from './armor'
@@ -77,7 +78,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number; yaw:number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
-  | 'treat' | 'rescued' | 'covering'
+  | 'ambush' | 'treat' | 'rescued' | 'covering'
   | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
   | 'relay' | 'roadblock' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'drone' | 'wave' | 'waveClear' | 'cannon' | 'mortar' | 'tank'
 export interface BattleEvent extends Point {
@@ -232,6 +233,10 @@ export class Battle {
 
   move(a: Point & Pick<Actor,'radius'|'stride'|'velocity'>, vx: number, vz: number, accel: number) {
     const oldX = a.x, oldZ = a.z
+    if(this.patrol && !(a===this.player && this.player.rolling) && wading(a)) {
+      vx*=.798
+      vz*=.798
+    }
     a.velocity.x = damp(a.velocity.x, vx, accel, STEP)
     a.velocity.z = damp(a.velocity.z, vz, accel, STEP)
     a.x += a.velocity.x * STEP

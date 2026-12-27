@@ -99,6 +99,7 @@ export class Patrol implements Orders {
   private counterattack(b:Battle,dt:number) {
     this.ambushIn-=dt
     if(this.ambushIn>0 || b.enemies.length>=13) return
+    if(!this.ambush) b.event('ambush',b.player)
     this.ambushIn=b.mode==='veteran'?2.54:3.42
     if(b.mode==='recruit') b.reinforce(['rifle','rusher','rifle'])
     else if(this.ambush%2===0) b.reinforce(['rifle','sniper','rusher','rifle'])

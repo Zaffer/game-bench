@@ -42,14 +42,15 @@ test('radio discards stale warnings, limits repetition and gives priority to ext
 })
 
 test('the audio ranges lie within the recording and have separate captions',()=>{
-  let end=0
+  const end={radio:0,orders:0}
   const spoken=new Set<string>()
   for(const line of Object.values(calls)) {
-    expect(line.start).toBeGreaterThan(end)
+    expect(line.start).toBeGreaterThan(end[line.bank])
     expect(line.duration).toBeGreaterThan(1)
     expect(spoken.has(line.caption)).toBe(false)
     spoken.add(line.caption)
-    end=line.start+line.duration
+    end[line.bank]=line.start+line.duration
   }
-  expect(end).toBeLessThan(50)
+  expect(end.radio).toBeLessThan(50)
+  expect(end.orders).toBeLessThan(18.54)
 })
