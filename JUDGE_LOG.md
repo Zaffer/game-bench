@@ -117,3 +117,16 @@ This build also still darkened the objective title: a menu style with the same c
 11. Boss bars do not count the guns; Maul a sponge in the trial. 12. "PERFECT" on everything; dead walk after the bunkers.
 
 Acted on: all of these. Nothing in the HUD fades any more, the yard has its own overcast again, and roofs lift off furnished rooms.
+
+## Round 11: 80.5/100, mean of two judges  (81 on "gadwall", 80 on "redshank", same build, 14:51)
+Opposite A/B orders against the round 10 build: both preferred the new one, both "slight".
+Judges now contradict each other on the HUD: three marked it down for thinning out over the action, these two want it back.
+Settled on: text never fades, the minimap's paper thins while its contacts stay solid, the support bar thins over a live ring.
+
+1. Killed men stay upright and red for half a second. Filmed it: true, and the likely root of "kills lack weight" since
+   round 3. The ragdoll pushed every joint equally, so bodies slid standing up. 2. Rail rifle burns the Behemoth down
+   through its armour and skips the last phase. 3. Fights at the top edge. 4. HUD over enemies. 5. Red wash on riflemen.
+6. Own blasts hide the player. 7. Same room under every roof, dunes on the carpet. 8. First ten seconds. 9. Bonus scores
+   trivial. 10. Two-player starts with no second pad. 11. Bare ground. 12. Rifle thin next to blasts.
+
+Acted on: all of these.

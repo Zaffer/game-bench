@@ -35,7 +35,7 @@ const cutout = Fn(() => {
   return keep.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.92).add(0.04));
 });
 
-function surface(mat, { roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
+function surface(mat, { dead, roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
   const col = attribute('color', 'vec3'), surf = attribute('surf', 'vec4');
   const nz = boxNoise(pLocal, nWorld, 0.31), fine = boxNoise(pLocal, nWorld, 1.7);
   let c = col.mul(mix(0.78, 1.16, nz.r)).mul(mix(0.9, 1.08, fine.g));
@@ -48,13 +48,13 @@ function surface(mat, { roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1,
   const gr = smoothstep(grimeH, 0.0, h.add(nz.r.mul(0.6).sub(0.3))).mul(U.grimeAmt).mul(surf.z.lessThan(0.05).select(1, 0));
   c = mix(c, U.grime.mul(mix(0.7, 1.1, nz.r)), gr.mul(0.7));
   const up = smoothstep(0.55, 0.85, nWorld.y);
-  const cov = up.mul(smoothstep(float(1).sub(U.coverAmt), float(1.25).sub(U.coverAmt), nz.r.mul(0.7).add(fine.r.mul(0.3)).add(0.12))).mul(U.coverAmt.greaterThan(0.01).select(1, 0)).mul(top).mul(surf.z.lessThan(0.05).select(1, 0));
+  const cov = up.mul(smoothstep(float(1).sub(U.coverAmt), float(1.25).sub(U.coverAmt), nz.r.mul(0.7).add(fine.r.mul(0.3)).add(0.12))).mul(U.coverAmt.greaterThan(0.01).select(1, 0)).mul(top).mul(surf.z.lessThan(0.05).select(1, 0)).mul(surf.w.greaterThan(0.001).select(1, 0));
   c = mix(c, U.cover.mul(mix(0.88, 1.05, fine.g)), cov);
   c = c.mul(mix(1, 0.62, U.wet.mul(float(1).sub(surf.y)))).mul(cloudShade(positionWorld.xz)).mul(mix(1, 0.62, U.wet.mul(up)));
   mat.colorNode = vec4(c, 1);
   mat.roughnessNode = clamp(surf.x.add(fine.g.sub(0.5).mul(0.25)).add(worn.mul(0.1)).sub(U.wet.mul(up.mul(0.45).add(0.2))), 0.12, 1);
   mat.metalnessNode = surf.y.mul(float(1).sub(gr)).mul(float(1).sub(cov));
-  let em = col.mul(surf.z);
+  let em = col.mul(surf.z); if (dead) em = em.mul(float(1).sub(dead.clamp(0, 1)));
   if (flash) em = em.add(vec3(1.0, 0.86, 0.7).mul(flash));
   // moonlit edges on scenery, only where a theatre asks for them
   if (!rigged) em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
@@ -91,7 +91,7 @@ export class RigBatch {
     const nn = normalize(nw);
     m.normalNode = normalize(transformNormalToView(nn));
     const info = varying(I.element(instanceIndex));
-    surface(m, { rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(mix(vec3(1), vec3(0.62, 0.58, 0.54), info.z.clamp(0, 1)), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
+    surface(m, { dead: info.z, rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(mix(vec3(1), vec3(0.5, 0.47, 0.44), info.z.clamp(0, 1)), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
     // a coloured fresnel edge keeps each side readable against any ground, day or night
     if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f.add(rimBase)).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;

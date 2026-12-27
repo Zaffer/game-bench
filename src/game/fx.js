@@ -62,9 +62,9 @@ export class Fx {
 
   // Strings of blasts share one flash: each that follows within a third of a second burns dimmer.
   explosion(x, y, z, r, { big = false, color = '#ff8a2e', smoke = 1, ground = true, fire = false } = {}) {
-    const g = this.gy(x, z), s = r / 4, n = clamp(s, 0.5, 2.6);
+    const g = this.gy(x, z), s = r / 4, pl = this.g.players.find((q) => !q.dead), nearK = pl ? clamp((dist(pl.x, pl.z, x, z) - 2) / 8, 0.42, 1) : 1, n = clamp(s, 0.5, 2.6) * nearK;
     if (this.g.time - (this.flT ?? -9) > 0.2) this.p.emit(T.GLOW, 1, { x, y: y + 0.4, z, dy: 0, v0: 0, v1: 0, l0: 0.07, l1: 0.08, s0: r * 0.7, s1: r * 1.05, color: '#ffb468', em: 1.5 });
-    this.p.emit(T.FIRE, 16 * n, { x, y: y + 0.4, z, spread: 0.3 * s, dy: 0.7, cone: 0.8, v0: 2 * s, v1: 10 * s, l0: 0.25, l1: 0.65, s0: 0.45 * s, s1: 1.5 * s, color, em: 4.2, g });
+    this.p.emit(T.FIRE, 16 * n, { x, y: y + 0.4, z, spread: 0.3 * s, dy: 0.7, cone: 0.8, v0: 2 * s, v1: 10 * s, l0: 0.25, l1: 0.65, s0: 0.45 * s, s1: 1.5 * s, color, em: 4.2 * (0.5 + nearK * 0.5), g });
     this.p.emit(T.FIRE, 8 * n, { x, y: y + 0.6, z, spread: 0.4 * s, dy: 1, cone: 0.4, v0: 3 * s, v1: 8 * s, l0: 0.4, l1: 0.9, s0: 0.5 * s, s1: 1.8 * s, color: '#ff6a1e', em: 3.5, g });
     this.p.emit(T.SPARK, 34 * n, { x, y: y + 0.3, z, dy: 0.7, cone: 0.75, v0: 5, v1: 24 * Math.sqrt(s), l0: 0.3, l1: 1.0, s0: 0.03, s1: 0.012, color: '#ffb04a', em: 10, g });
     this.p.emit(T.EMBER, 12 * n, { x, y: y + 0.6, z, spread: s, dy: 1, cone: 0.7, v0: 1, v1: 5, l0: 0.9, l1: 2.6, s0: 0.035, s1: 0.02, color: '#ff8a3a', em: 9, g });

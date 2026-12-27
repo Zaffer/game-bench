@@ -130,8 +130,8 @@ export class SoldierAnim {
     add(0, 0, 0, 0); add(1, 0, 0.5, 0); add(2, 0, 0.18, 0); add(3, 0, -UARM, 0); add(4, 0, -LARM, 0); add(5, 0, -UARM, 0); add(6, 0, -LARM, 0); add(7, 0, -THIGH, 0); add(8, 0, -SHIN + 0.05, 0); add(9, 0, -THIGH, 0); add(10, 0, -SHIN + 0.05, 0);
     add(1, SHX, SHY, 0); add(1, -SHX, SHY, 0); add(0, 0.115, 0, 0); add(0, -0.115, 0, 0);
     const con = [[0, 1], [1, 2], [11, 3], [3, 4], [12, 5], [5, 6], [13, 7], [7, 8], [14, 9], [9, 10], [1, 11], [1, 12], [11, 12], [0, 13], [0, 14], [13, 14], [11, 13], [12, 14], [11, 14], [12, 13], [2, 11], [2, 12], [2, 0]].map(([a, b]) => [a, b, p[a].p.distanceTo(p[b].p)]);
-    const dt = 1 / 60;
-    for (let i = 0; i < p.length; i++) { const h = clamp((p[i].p.y - ground) / 1.7), k = 0.55 + h * 0.75; p[i].o.x -= (ix * k + rndS(0.8)) * dt; p[i].o.y -= (iy * k + rndS(0.6)) * dt; p[i].o.z -= (iz * k + rndS(0.8)) * dt; }
+    const dt = 1 / 60; // the round lands high: chest and head go with it, the feet come out from under
+    for (let i = 0; i < p.length; i++) { const h = clamp((p[i].p.y - ground) / 1.7), k = -0.55 + h * 2.15, u = 1.25 - h * 0.85; p[i].o.x -= (ix * k + rndS(0.8)) * dt; p[i].o.y -= (iy * u + rndS(0.6)) * dt; p[i].o.z -= (iz * k + rndS(0.8)) * dt; }
     if (spin) { const c = p[0].p; for (const a of p) { a.o.x -= (a.p.z - c.z) * spin * dt; a.o.z += (a.p.x - c.x) * spin * dt; } }
     this.rag = { p, con, t: 0, ground, still: 0, acc: 0 };
   }
@@ -140,7 +140,7 @@ export class SoldierAnim {
     while (r.acc >= h) {
       r.acc -= h; let mv = 0;
       for (const a of r.p) {
-        let vx = (a.p.x - a.o.x) * 0.985, vy = (a.p.y - a.o.y) * 0.985, vz = (a.p.z - a.o.z) * 0.985; a.o.copy(a.p); a.p.x += vx; a.p.y += vy - 17 * h * h; a.p.z += vz; const g = r.ground + 0.09 * this.scale;
+        let vx = (a.p.x - a.o.x) * 0.985, vy = (a.p.y - a.o.y) * 0.985, vz = (a.p.z - a.o.z) * 0.985; a.o.copy(a.p); a.p.x += vx; a.p.y += vy - 25 * h * h; a.p.z += vz; const g = r.ground + 0.09 * this.scale;
         if (a.p.y < g) { a.p.y = g; a.o.x = a.p.x - vx * 0.45; a.o.z = a.p.z - vz * 0.45; a.o.y = a.p.y + vy * 0.15; } mv += Math.abs(vx) + Math.abs(vz) + Math.abs(vy);
       }
       for (let it = 0; it < 5; it++) for (const [a, b, L] of r.con) { const A = r.p[a].p, C = r.p[b].p, dx = C.x - A.x, dy = C.y - A.y, dz = C.z - A.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-4, k = ((d - L) / d) * 0.5; A.x += dx * k; A.y += dy * k; A.z += dz * k; C.x -= dx * k; C.y -= dy * k; C.z -= dz * k; }
