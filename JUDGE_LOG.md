@@ -105,3 +105,15 @@ caught it hiding the one line they needed.
 10. Fire support always ready. 11. Pars slack, operations short, want a reversal. 12. Snowy firs like torn paper; rail yard drab.
 
 Acted on: all of these. First Light now loses its landing zone halfway through the hold.
+
+## Round 10: 79.8/100, mean of two judges  (80.5 on "pintail", 79 on "turnstone", same build, 14:37)
+Opposite A/B orders against the round 9 build. First split: "turnstone" was preferred slightly, "pintail" lost slightly
+to the older build. The reason given: my recolour of the rail yard made it look like the city, and the old one did not.
+This build also still darkened the objective title: a menu style with the same class name was catching it.
+
+1. HUD text and minimap fading in fights (both). 2. Trees hide the player. 3. Enemies fire from behind the readouts.
+4. Riflemen sink into dark ground. 5. Rail yard and city look alike. 6. Explosions lack a second half.
+7. Kills need more body. 8. KIA card does not say who. 9. Drop rings bury the floor. 10. Lifted roofs show a flat slab.
+11. Boss bars do not count the guns; Maul a sponge in the trial. 12. "PERFECT" on everything; dead walk after the bunkers.
+
+Acted on: all of these. Nothing in the HUD fades any more, the yard has its own overcast again, and roofs lift off furnished rooms.

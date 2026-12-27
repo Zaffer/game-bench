@@ -107,6 +107,10 @@ export const PROPS = {
 export function houseKit(k, { w, d, h, wall = '#c8b28a', trim = '#a88f66', door = '#3f6f72', lit = 0, seed = 1, roof = 'flat', snow }) {
   const r = mulberry(seed * 977 + 13);
   k.box(w, h, d, { c: wall, y: h / 2, r: 0.95, bevel: 0.06, w: 0.5 }); k.box(w + 0.12, 0.45, d + 0.12, { c: trim, y: 0.22, r: 1, w: 0.7 });
+  { // what you see when the roof lifts off: floorboards, wall tops, a room divided, furniture shoved about
+    k.box(w - 0.3, 0.05, d - 0.3, { c: '#7d6447', y: 0.47, r: 1, bevel: 0, w: 0 }); for (let i = 1; i < d / 0.7 - 1; i++) k.box(w - 0.4, 0.012, 0.04, { c: '#584632', y: 0.5, z: -d / 2 + i * 0.7, bevel: 0 }); for (const s of [-1, 1]) { k.box(w - 0.06, 1.1, 0.24, { c: wall, y: 0.58, z: s * (d / 2 - 0.15), bevel: 0, w: 0 }); k.box(0.24, 1.1, d - 0.06, { c: wall, y: 0.58, x: s * (w / 2 - 0.15), bevel: 0, w: 0 }); }
+    const px = (r() - 0.5) * w * 0.3; k.box(0.18, 1.05, d * 0.52, { c: trim, x: px, y: 0.58, z: -d * 0.2, bevel: 0, w: 0 }); k.box(Math.min(3, w * 0.34), 0.02, Math.min(2.2, d * 0.3), { c: '#8a3b2c', x: -w * 0.24, y: 0.505, z: d * 0.18, bevel: 0, r: 1 }); k.box(1.5, 0.07, 0.8, { c: '#a27c50', x: -w * 0.24, y: 0.98, z: d * 0.18, ry: r() }); k.box(1.3, 0.45, 0.65, { c: '#6b4f34', x: -w * 0.24, y: 0.72, z: d * 0.18, ry: 0.1 }); k.box(1.0, 0.35, 2.0, { c: '#5d6b74', x: w * 0.3, y: 0.68, z: -d * 0.2 }); k.box(0.9, 0.14, 0.45, { c: '#cfc6b2', x: w * 0.3, y: 0.9, z: -d * 0.2 - 0.7 }); k.box(0.8, 0.6, 0.8, { c: WOOD, x: w * 0.3, y: 0.8, z: d * 0.26, ry: 0.4 }); k.box(0.55, 0.45, 0.55, { c: '#59654a', x: w * 0.3 - 0.8, y: 0.72, z: d * 0.28, ry: 1 }); k.box(0.45, 0.6, 1.6, { c: '#7a5a3a', x: -w * 0.42, y: 0.8, z: -d * 0.22 });
+  }
   if (roof === 'flat') {
     for (const s of [-1, 1]) { k.box(w + 0.1, 0.55, 0.28, { c: wall, y: h + 0.2, z: s * (d / 2 - 0.1), w: 0.8 }); k.box(0.28, 0.55, d + 0.1, { c: wall, y: h + 0.2, x: s * (w / 2 - 0.1), w: 0.8 }); }
     k.box(w - 0.4, 0.06, d - 0.4, { c: trim, y: h + 0.02, r: 1, bevel: 0 });

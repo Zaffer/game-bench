@@ -27,12 +27,12 @@ export class Ministry {
   // o: { front, centre, wings: [house, house], doorW }
   constructor(g, o) {
     Object.assign(this, { g, ...o, x: 0, z: o.front + 1.1, y: g.world.at(0, o.front + 1), team: 1, r: 2.5, h: 4, face: 0, vx: 0, vz: 0, alive: true, isBoss: true, isVehicle: true, state: 'fight', role: 'ministry', kind: 'ministry', name: 'THE MINISTRY', title: 'OF DEFENCE, TECHNICALLY', R: { score: 30000, charge: 100 }, flash: 0, scale: 1, mode: 'idle', mt: 0, k: 0, pat: 0, open: 0, wantOpen: 0, introD: 47, introZ: 1, introY: 3 });
-    this.maxHp = this.hp = 4600 * g.diff.hp; g.enemies.push(this);
+    this.maxHp = this.hp = 5600 * g.diff.hp; g.enemies.push(this);
     this.mounts = []; o.wings.forEach((w, s) => { for (const lx of [-3.4, 3.4]) { const m = new RoofGun(g, w.x + lx, w.z + w.hd + 0.9, w.tall, { hp: 520, r: 1, name: 'mount', armor: 0.8 }); m.wing = s; m.mounted = 1; const die = m.die.bind(m); m.die = (i) => { if (!m.alive) return; die(i); this.lost(s, i); }; this.mounts.push(m); } });
   }
   alert() {}
   lost(s, i) {
-    if (!this.alive) return; const g = this.g, w = this.wings[s], up = this.mounts.filter((m) => m.alive && m.wing === s).length; this.hp -= this.maxHp * 0.05; if (up) return; g.hitstop(0.12); g.shake(0.9, w.x, w.z);
+    if (!this.alive) return; const g = this.g, w = this.wings[s], up = this.mounts.filter((m) => m.alive && m.wing === s).length; this.hp -= this.maxHp * 0.1; if (up) return; g.hitstop(0.12); g.shake(0.9, w.x, w.z);
     for (let n = 0; n < 5; n++) g.after(0.15 + n * 0.16, () => g.combat.explode(w.x + rndS(w.hw), w.z + w.hd + 0.4, { r: 3, dmg: 0, team: 0, src: 'wreck', y: rnd(1, 5) })); g.after(0.8, () => w.alive && g.world.destroy(w, 0, 1, true)); void i;
     if (this.mounts.some((m) => m.alive)) { g.hud?.callout('ONE WING DOWN', 'That was Procurement.'); g.radio('OVERLORD', 'West or east, I do not mind which. One more.'); if (!g.noSortie) g.director.wave(['rusher', 'rusher', 'shield', 'grunt'], 0, this.z + 14, 12); }
     else { g.hud?.callout('BLAST DOORS', 'They have to open them to shoot.'); g.audio.ui('alarm', 0.6); g.radio('OVERLORD', 'Only the middle is left. It fires through those doors. So can you.'); this.go('salvo'); }

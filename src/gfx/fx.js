@@ -245,7 +245,7 @@ export class Markers extends StorageQuads {
       const an = atan(vq.x, vq.y).div(6.2832).add(0.5);
       const al = float(0).toVar();
       If(ty.equal(0), () => { // threat: outline plus filling disc
-        al.assign(ring(float(0.96), px).add(smoothstep(pr.add(px), pr, r).mul(0.32)).add(ring(pr, px).mul(0.6)));
+        al.assign(ring(float(0.96), px).add(smoothstep(pr.add(px), pr, r).mul(0.44)).add(ring(pr, px).mul(0.6)));
       }).ElseIf(ty.equal(1), () => { // player ring with a facing tick; pr = health arc
         const arc = step(an, pr); al.assign(ring(float(0.86), px.mul(1.1)).mul(mix(0.18, 1, arc)));
         const tick = smoothstep(0.1, 0.05, abs(vq.x)).mul(step(0.9, vq.y)); al.assign(al.add(tick));
@@ -265,7 +265,8 @@ export class Markers extends StorageQuads {
         al.assign(smoothstep(1, 0, r).mul(0.6));
       });
       const o = clamp(al, 0, 1.4).mul(vc.w);
-      return vec4(vc.xyz.mul(o).mul(select(ty.equal(5), 0, 1.5)), o.mul(0.85).min(1));
+      const hot = select(ty.equal(0), ring(float(0.905), px.mul(0.45)), 0); const bed = select(ty.equal(0), step(r, 0.97).mul(0.3).mul(vc.w), 0);
+      return vec4(mix(vc.xyz, vec3(1, 0.93, 0.85), hot.clamp(0, 1)).mul(o.add(hot.mul(vc.w))).mul(select(ty.equal(5), 0, 1.5)), o.mul(0.85).add(bed).min(1));
     })();
   }
   add(type, x, y, z, radius, color, alpha = 1, progress = 1, rot = 0, aspect = 1) { const c = rgb(color); this.put([x, y, z, radius, type, progress, rot, aspect, c[0], c[1], c[2], alpha]); }

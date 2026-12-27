@@ -5,7 +5,7 @@ import { Fn, uniform, texture, attribute, positionWorld, positionLocal, normalWo
 import { noiseTexture } from './textures.js';
 
 export const U = {
-  focus: uniform(new THREE.Vector3()), focus2: uniform(new THREE.Vector3(0, -999, 0)), cutR: uniform(3.0),
+  focus: uniform(new THREE.Vector3()), focus2: uniform(new THREE.Vector3(0, -999, 0)), cutR: uniform(3.5),
   cover: uniform(new THREE.Color('#ffffff')), coverAmt: uniform(0),
   grime: uniform(new THREE.Color('#5a4a38')), grimeAmt: uniform(0.5),
   wet: uniform(0), wind: uniform(new THREE.Vector2(1, 0.3)), windAmt: uniform(0.5), time: uniform(0),
@@ -29,7 +29,7 @@ const cutout = Fn(() => {
     const d = f.sub(cameraPosition), t = dot(positionWorld.sub(cameraPosition), d).div(dot(d, d));
     const near = length(positionWorld.sub(cameraPosition.add(d.mul(t))));
     const a = smoothstep(U.cutR.mul(0.84), U.cutR, near);
-    const applies = t.lessThan(0.965).and(positionWorld.y.greaterThan(f.y.add(0.35)));
+    const applies = t.lessThan(0.965).and(positionWorld.y.greaterThan(f.y.sub(0.1)));
     keep.assign(keep.min(select(applies, a, float(1))));
   }
   return keep.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.92).add(0.04));
@@ -42,6 +42,7 @@ function surface(mat, { roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1,
   // chipped paint and streaks
   const worn = smoothstep(0.62, 0.78, fine.r.mul(0.55).add(nz.b.mul(0.55))).mul(surf.w).mul(0.45);
   c = mix(c, c.mul(1.5).add(0.03), worn);
+  if (rigged) { const cu = vec2(pLocal.x.add(pLocal.z.mul(0.8)), pLocal.y.add(pLocal.z.mul(0.35))), n1 = texture(noiseTex, cu.mul(0.62)).r, n2 = texture(noiseTex, cu.mul(0.95).add(0.37)).g; const cam = mix(float(1), 0.58, smoothstep(0.52, 0.56, n1)).mul(mix(float(1), 1.28, smoothstep(0.58, 0.62, n2))); c = c.mul(select(abs(surf.w.sub(0.07)).lessThan(0.012), cam, float(1))); }
   if (tint) c = c.mul(tint);
   const h = positionWorld.y;
   const gr = smoothstep(grimeH, 0.0, h.add(nz.r.mul(0.6).sub(0.3))).mul(U.grimeAmt).mul(surf.z.lessThan(0.05).select(1, 0));
@@ -58,7 +59,8 @@ function surface(mat, { roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1,
   // moonlit edges on scenery, only where a theatre asks for them
   if (!rigged) em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
   mat.emissiveNode = em;
-  if (cut) { mat.maskNode = roof ? cutout().and(roof) : cutout(); mat.maskShadowNode = float(1).greaterThan(0); }
+  if (roof) mat.maskShadowNode = roof; else if (cut) mat.maskShadowNode = float(1).greaterThan(0);
+  if (cut) { mat.maskNode = roof ? cutout().and(roof) : cutout(); }
   return mat;
 }
 
@@ -75,7 +77,7 @@ export function staticMaterial({ cut = true, local = false, tint = null, top = 1
 
 // Storage-buffer driven instanced rig: every instance owns `bones` matrices, one draw call per unit type.
 export class RigBatch {
-  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimK = 0.5, rimFixed = false, xray = null } = {}) {
+  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimBase = 0, rimK = 0.5, rimFixed = false, xray = null } = {}) {
     this.bones = bones; this.cap = cap; this.n = 0;
     this.mats = new Float32Array(cap * bones * 16); this.info = new Float32Array(cap * 4);
     this.attr = new THREE.StorageBufferAttribute(this.mats, 16); this.iattr = new THREE.StorageBufferAttribute(this.info, 4);
@@ -91,7 +93,7 @@ export class RigBatch {
     const info = varying(I.element(instanceIndex));
     surface(m, { rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(mix(vec3(1), vec3(0.62, 0.58, 0.54), info.z.clamp(0, 1)), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
     // a coloured fresnel edge keeps each side readable against any ground, day or night
-    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
+    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f.add(rimBase)).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;
     scene.add(this.mesh);
     if (xray) { // flat silhouette wherever something else is in front, so you never lose yourself

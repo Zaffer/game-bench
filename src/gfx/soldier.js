@@ -10,7 +10,7 @@ const HIP = 0.93, THIGH = 0.43, SHIN = 0.45, UARM = 0.29, LARM = 0.29, SHX = 0.2
 // style: cloth, cloth2, vest, helmet, boots, skin, accent, gear flags
 export function soldierGeometry(s) {
   const k = new Kit(), bulk = s.bulk ?? 1;
-  const cl = { c: s.cloth, r: 0.95, w: 0.2 }, c2 = { c: s.cloth2 ?? s.cloth, r: 0.95, w: 0.2 }, ve = { c: s.vest, r: 0.85, w: 0.5 }, bk = { c: s.boots ?? '#1e1a17', r: 0.8, w: 0.6 }, sk = { c: s.skin ?? '#c08a64', r: 0.7, w: 0 }, ac = { c: s.accent, r: 0.6, e: s.accentGlow ?? 0, w: 0 };
+  const cl = { c: s.cloth, r: 0.95, w: 0.07 }, c2 = { c: s.cloth2 ?? s.cloth, r: 0.95, w: 0.07 }, ve = { c: s.vest, r: 0.85, w: 0.5 }, bk = { c: s.boots ?? '#1e1a17', r: 0.8, w: 0.6 }, sk = { c: s.skin ?? '#c08a64', r: 0.7, w: 0 }, ac = { c: s.accent, r: 0.6, e: s.accentGlow ?? 0, w: 0 };
   // limbs are tapered tubes with a joint cap, so sleeves and trousers read as cloth rather than planks
   const limb = (r0, r1, len, y, o) => { k.push().move(0, y, 0).scale(1, 1, 1.12); k.cyl(r0, r1, len, 9, { ...o, y: 0 }); k.ball(r1, r1 * 0.9, r1, 9, 4, { ...o, y: len / 2, cut: 0.5 }); k.ball(r0, r0 * 0.7, r0, 9, 5, { ...o, y: -len / 2 }); k.pop(); };
   k.setBone(B.PELVIS);
@@ -22,6 +22,7 @@ export function soldierGeometry(s) {
   k.box(0.13, 0.1, 0.05, { ...ve, x: 0.12, y: 0.39, z: 0.17 * bulk, edge: 1.5 });
   for (const x of [-1, 1]) k.ball((s.pads ? 0.125 : 0.1) * bulk, 0.1, 0.125 * bulk, 9, 5, { ...(s.pads ? ve : cl), x: x * 0.265 * bulk, y: 0.485 });
   k.box(0.2, 0.09, 0.2, { ...cl, y: 0.56, bevel: 0.04 });
+  if (s.helmetMark) { for (const x of [-0.13, 0.13]) { k.box(0.055, 0.05, 0.34, { ...ve, x: x * bulk, y: 0.515, z: 0, edge: 1.4 }); k.box(0.055, 0.2, 0.03, { ...ve, x: x * bulk, y: 0.42, z: 0.185 * bulk, edge: 1.4 }); } k.cyl(0.1, 0.13, 0.075, 10, { c: s.scarf ?? '#a8925c', y: 0.565, r: 1, w: 0.07 }); k.box(0.12, 0.09, 0.05, { c: s.scarf ?? '#a8925c', y: 0.5, z: 0.15 * bulk, rx: 0.3, rz: 0.2, r: 1, w: 0.07 }); for (const x of [-0.13, 0, 0.13]) k.box(0.07, 0.035, 0.04, { c: '#1b1c1b', x: x * bulk, y: 0.3, z: 0.185 * bulk }); k.box(0.07, 0.12, 0.045, { c: '#23272a', x: -0.15 * bulk, y: 0.43, z: 0.19 * bulk }); k.cyl(0.006, 0.004, 0.18, 4, { c: '#111', x: -0.17 * bulk, y: 0.56, z: 0.19 * bulk }); }
   if (s.pack === 'ruck') { k.box(0.36, 0.42, 0.2, { ...ve, y: 0.3, z: -0.25 * bulk, bevel: 0.06 }); k.box(0.3, 0.12, 0.15, { ...c2, y: 0.55, z: -0.25 * bulk, bevel: 0.055 }); k.box(0.26, 0.2, 0.02, { ...ac, y: 0.36, z: -0.36 * bulk, bevel: 0.005 }); k.cyl(0.008, 0.005, 0.55, 5, { c: '#111', x: 0.15, y: 0.72, z: -0.27 }); }
   if (s.pack === 'radio') { k.box(0.28, 0.34, 0.15, { c: '#2c332c', y: 0.32, z: -0.23 * bulk }); k.cyl(0.01, 0.005, 0.9, 5, { c: '#111', x: 0.1, y: 0.85, z: -0.25 }); k.box(0.05, 0.03, 0.02, { ...ac, x: -0.08, y: 0.46, z: -0.31 * bulk }); }
   if (s.pack === 'tanks') for (const x of [-0.11, 0.11]) { k.cyl(0.1, 0.1, 0.44, 10, { c: '#8a2f1c', r: 0.45, m: 0.4, x, y: 0.32, z: -0.27 * bulk, bevel: 0.03 }); k.cyl(0.03, 0.03, 0.1, 8, { c: '#777', m: 0.8, r: 0.4, x, y: 0.58, z: -0.27 * bulk }); }
@@ -33,7 +34,7 @@ export function soldierGeometry(s) {
   k.setBone(B.HEAD);
   k.ball(0.1, 0.135, 0.115, 11, 8, { ...sk, y: 0.125 }); k.cyl(0.06, 0.055, 0.1, 8, { ...sk, y: 0.0 });
   if (s.mask) { k.ball(0.108, 0.1, 0.122, 11, 6, { c: s.mask, y: 0.07 }); }
-  if (s.helmet) { k.ball(0.155, 0.17, 0.175, 12, 6, { c: s.helmet, r: 0.8, y: 0.15, cut: 0.42, w: 0.6 }); k.cyl(0.16, 0.157, 0.05, 12, { c: s.helmet, y: 0.13, r: 0.8 }); k.box(0.07, 0.05, 0.05, { c: '#1b1d1c', y: 0.24, z: 0.16 }); for (const x of [-1, 1]) k.box(0.045, 0.11, 0.09, { c: '#1f2220', x: x * 0.15, y: 0.1 }); if (s.helmetMark) k.box(0.13, 0.02, 0.1, { ...ac, y: 0.325, z: -0.02, bevel: 0.004 }); }
+  if (s.helmet) { k.ball(0.155, 0.17, 0.175, 12, 6, { c: s.helmet, r: 0.8, y: 0.15, cut: 0.42, w: s.helmetMark ? 0.07 : 0.6 }); k.cyl(0.16, 0.157, 0.05, 12, { c: s.helmet, y: 0.13, r: 0.8 }); k.cyl(0.166, 0.163, 0.034, 14, { c: '#26241f', y: 0.185, r: 0.9 }); if (!s.faceplate && !s.visorGlow) { k.box(0.2, 0.075, 0.05, { c: '#24221e', y: 0.215, z: 0.15, rx: -0.25, bevel: 0.02 }); for (const x of [-0.048, 0.048]) k.box(0.078, 0.05, 0.03, { c: '#7d96a0', r: 0.08, m: 0.75, x, y: 0.218, z: 0.172, rx: -0.25, bevel: 0.012 }); } k.box(0.06, 0.045, 0.04, { c: '#1b1d1c', y: 0.285, z: 0.13 }); for (const x of [-1, 1]) k.box(0.012, 0.13, 0.02, { c: '#26241f', x: x * 0.108, y: 0.045, z: 0.06, rx: 0.35 }); k.box(0.1, 0.03, 0.03, { c: '#26241f', y: -0.012, z: 0.1 }); for (const x of [-1, 1]) k.box(0.045, 0.11, 0.09, { c: '#1f2220', x: x * 0.15, y: 0.1 }); if (s.helmetMark) k.box(0.13, 0.02, 0.1, { ...ac, y: 0.325, z: -0.02, bevel: 0.004 }); }
   if (s.cap) { k.cyl(0.14, 0.17, 0.09, 12, { c: s.cap, y: 0.27, bevel: 0.02 }); k.box(0.18, 0.02, 0.1, { c: '#111', y: 0.22, z: 0.15 }); k.box(0.05, 0.05, 0.02, { ...ac, y: 0.27, z: 0.165 }); }
   if (s.hood) k.ball(0.17, 0.19, 0.19, 9, 6, { c: s.hood, y: 0.12, z: -0.02, cut: 0.35, flat: true });
   if (s.visor) k.box(0.17, 0.065, 0.07, { c: s.visor, y: 0.135, z: 0.115, r: 0.15, m: 0.2, e: s.visorGlow ?? 0, bevel: 0.02 });

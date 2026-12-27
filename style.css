@@ -25,12 +25,12 @@ button,a,select,input{font:inherit;color:inherit}
 /* in-mission readouts */
 #hud{zoom:var(--z,1);position:fixed;inset:0;pointer-events:none;text-shadow:0 0 2px rgba(20,18,13,1),0 1px 3px rgba(20,18,13,.95),0 0 14px rgba(20,18,13,.8);font-variant-numeric:tabular-nums}
 #hud svg{width:1.25em;height:1.25em;vertical-align:-.22em;filter:drop-shadow(0 1px 1px rgba(20,18,13,.9))}
-.h-obj{position:absolute;left:28px;top:22px;max-width:360px}
+.h-obj{position:absolute;left:28px;top:22px;max-width:410px}.h-sub{text-wrap:pretty}
 .h-num{color:var(--sig);font-weight:600;font-size:16px}
 .h-txt{font-size:27px;line-height:1.1;font-weight:600;text-wrap:balance}.h-txt em{font:700 27px var(--m);color:var(--sig);white-space:nowrap}
 .h-sub{font-size:19px;font-weight:500;color:#efe6c8;margin-top:3px}
 .h-sub.hot{font-size:25px;font-weight:700;color:#ff8a6c}
-.h-sub,.h-side,.h-map,.h-sup{transition:opacity .25s}.h-obj.crowded :is(.h-sub,.h-side){opacity:.35}.h-map.thin,.h-sup.thin{opacity:.5}.h-side{text-shadow:0 0 3px #10140f,0 1px 5px #10140f,0 0 12px rgba(16,20,15,.8);font-size:18px;font-weight:600;color:#8df2cf;margin-top:7px;max-width:340px;line-height:1.15}.h-side.done{opacity:.7}
+.h-side{text-shadow:0 0 3px #10140f,0 1px 5px #10140f,0 0 12px rgba(16,20,15,.8);font-size:18px;font-weight:600;color:#8df2cf;margin-top:7px;max-width:340px;line-height:1.15}.h-side.done{opacity:.7}
 .h-obj.in{animation:slam .45s cubic-bezier(.2,.9,.2,1)}@keyframes slam{from{transform:translateX(-46px);opacity:0}}
 .h-score{position:absolute;right:236px;top:20px;text-align:right}
 .h-score b{font:700 34px/1 var(--t);display:block;transform-origin:100% 50%}.h-score b.pop{animation:pop .22s}@keyframes pop{from{transform:scale(1.18);color:var(--sig)}}
