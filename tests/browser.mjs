@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 
 const args = process.argv.slice(2)
 const [width, height] = (process.env.VIEW || '1440x900').split('x').map(Number)
@@ -12,6 +12,28 @@ try {
   const page = await browser.newPage({viewport:{width,height}})
   page.on('console', m => console.log(m.type(), m.text().slice(0,720)))
   page.on('pageerror', error => console.error('Page error',error.message,error.stack))
+  if (args.includes('record')) await page.addInitScript(()=>{
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function(...args) {
+      if(args[0] === this.context.destination && !window.capture) {
+        const dest=this.context.createMediaStreamDestination()
+        const recorder=new MediaRecorder(dest.stream)
+        const chunks=[]
+        recorder.ondataavailable = event=>chunks.push(event.data)
+        connect.call(this,dest)
+        window.capture=()=>new Promise(resolve=>{
+          recorder.onstop=async()=>{
+            const reader=new FileReader()
+            reader.onload=()=>resolve(reader.result.split(',')[1])
+            reader.readAsDataURL(new Blob(chunks))
+          }
+          recorder.stop()
+        })
+        recorder.start()
+      }
+      return connect.apply(this,args)
+    }
+  })
   await page.goto(process.env.URL || 'http://127.0.0.1:5173/')
   console.log(await page.evaluate(async () => {const a = await navigator.gpu?.requestAdapter(); return [a?.info.vendor,a?.info.architecture,a?.info.device,a?.info.description,a?.info.isFallbackAdapter]}))
   if (!args.length) {
@@ -48,6 +70,10 @@ try {
       }),Number(value)))
     }
     if (action === 'press') await page.keyboard.press(value)
+  }
+  if (args.includes('record')) {
+    const data = await page.evaluate(()=>window.capture())
+    await writeFile('test-results/mix.webm',Buffer.from(data,'base64'))
   }
 } finally {
   await browser.close()

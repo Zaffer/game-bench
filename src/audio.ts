@@ -1,0 +1,249 @@
+import type { Battle, BattleEvent } from './game/battle'
+import { clamp, distance, Random } from './game/math'
+import type { Profile } from './profile'
+
+const files = {
+  carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
+  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3',
+} as const
+type Clip = keyof typeof files
+type MixState = 'menu' | 'battle' | 'pause' | 'end'
+
+/** Shared buses for one-shots, score and master mute. The score stays in phase across pauses. */
+export class Mixer {
+  private ctx?: AudioContext
+  private master!: GainNode
+  private effects!: GainNode
+  private music!: GainNode
+  private filter!: BiquadFilterNode
+  private clips = new Map<Clip,AudioBuffer>()
+  private noise!: AudioBuffer
+  private mode: MixState = 'menu'
+  private rng = new Random(34)
+  private lastImpact = 0
+  private lastEnemy = 0
+
+  constructor(private profile: Profile) {
+    const unlock = () => {
+      if (!window.AudioContext) return
+      if (!this.ctx) this.start()
+      if (this.ctx?.state === 'suspended') void this.ctx.resume()
+    }
+    window.addEventListener('pointerdown',unlock,{capture:true})
+    window.addEventListener('keydown',unlock,{capture:true})
+    document.addEventListener('visibilitychange',()=>this.update())
+    document.addEventListener('pointerover', e => {
+      if (e.target instanceof Element && e.target.matches('button') && e.pointerType==='mouse') {
+        this.tick(1380,.022,.032)
+      }
+    })
+    document.addEventListener('click', e => {
+      if (e.target instanceof Element && e.target.closest('button')) {
+        this.tick(741,.05,.044)
+        this.play('eject',.127,1.48)
+      }
+    },true)
+  }
+
+  private start() {
+    const ctx = this.ctx = new AudioContext({latencyHint:'interactive'})
+    const ceiling = ctx.createDynamicsCompressor()
+    ceiling.threshold.value = -11
+    ceiling.knee.value = 11
+    ceiling.ratio.value = 5
+    ceiling.attack.value = .004
+    ceiling.release.value = .18
+    this.master = ctx.createGain()
+    this.master.gain.value = 0
+    this.master.connect(ceiling).connect(ctx.destination)
+    this.effects = ctx.createGain()
+    this.effects.connect(this.master)
+    this.music = ctx.createGain()
+    this.filter = ctx.createBiquadFilter()
+    this.filter.type = 'lowpass'
+    this.filter.Q.value = .25
+    this.music.connect(this.filter).connect(this.master)
+    this.noise = ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+    const data = this.noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = this.rng.range(-1,1)
+    this.update()
+    for (const name of Object.keys(files) as Clip[]) {
+      this.load(name).catch(()=>console.warn('Sound unavailable:',name))
+    }
+  }
+
+  private async load(name:Clip) {
+    const ctx = this.ctx!
+    const url = import.meta.env.BASE_URL+'audio/'+files[name]
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(res.statusText)
+    const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+    this.clips.set(name,buffer)
+    if (name === 'score') {
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      source.connect(this.music)
+      source.start()
+    }
+  }
+
+  update(state: MixState = this.mode) {
+    this.mode = state
+    if (!this.ctx) return
+    const now = this.ctx.currentTime
+    const live = state === 'battle'
+    const silence = this.profile.muted || document.hidden
+    this.master.gain.setTargetAtTime(silence ? 0 : .887,now,.019)
+    this.effects.gain.setTargetAtTime(this.profile.effects,now,.021)
+    this.music.gain.setTargetAtTime(this.profile.music * (live ? .74 : state==='menu' ? .37 : .245),now,.23)
+    this.filter.frequency.setTargetAtTime(live ? 17200 : state==='menu' ? 3400 : 884,now,.19)
+  }
+
+  private play(clip:Clip, volume:number, rate=1, pan=0, delay=0) {
+    const ctx = this.ctx, buffer = this.clips.get(clip)
+    if (!ctx || !buffer || volume<.006) return
+    const source = ctx.createBufferSource(), gain = ctx.createGain()
+    source.buffer = buffer
+    source.playbackRate.value = rate
+    gain.gain.value = volume
+    if (pan) {
+      const stereo = ctx.createStereoPanner()
+      stereo.pan.value = clamp(pan,-1,1)
+      source.connect(stereo).connect(gain)
+    } else source.connect(gain)
+    gain.connect(this.effects)
+    source.start(ctx.currentTime + delay)
+  }
+
+  // Short pitch envelopes signal hit confirmation, warnings and equipment feedback.
+  private tick(frequency:number, duration:number, volume:number, end=frequency, delay=0) {
+    const ctx = this.ctx
+    if (!ctx) return
+    const t = ctx.currentTime + delay
+    const osc = ctx.createOscillator()
+    osc.type = frequency < 280 ? 'sine' : 'triangle'
+    osc.frequency.value = frequency
+    osc.frequency.exponentialRampToValueAtTime(end,t + duration)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0,t)
+    g.gain.linearRampToValueAtTime(volume,t+.003)
+    g.gain.exponentialRampToValueAtTime(.0001,t+duration)
+    osc.connect(g).connect(this.effects)
+    osc.start(t)
+    osc.stop(t+duration)
+  }
+
+  private wind(frequency:number, duration:number, volume:number, end=frequency) {
+    const ctx = this.ctx!
+    const t = ctx.currentTime
+    const noise = ctx.createBufferSource()
+    noise.buffer = this.noise
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = 1.34
+    filter.frequency.value = frequency
+    filter.frequency.exponentialRampToValueAtTime(end,t+duration)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(.0001,t)
+    g.gain.linearRampToValueAtTime(volume,t+.006)
+    g.gain.exponentialRampToValueAtTime(.0001,t+duration)
+    noise.connect(filter).connect(g).connect(this.effects)
+    noise.start(t,this.rng.range(0,.33))
+    noise.stop(t+duration)
+  }
+
+  event(e: BattleEvent, battle: Battle) {
+    if (!this.ctx || this.profile.muted) return
+    const t = this.ctx.currentTime
+    const p = battle.player
+    const d = distance(e,p)
+    const pan = clamp((e.x - p.x)*.082,-.82,.82)
+    const level = clamp(1 - d*.046,.01,1)
+    const rate = this.rng.range(.952,1.054)
+    switch (e.type) {
+      case 'shot':
+        if (battle.loadout === 'shotgun' || battle.loadout === 'marksman') {
+          const slug = battle.loadout==='marksman'
+          this.play('heavy',.825,rate*(slug ? .85 : .74))
+          this.play('blast',.468,rate*(slug?1.72:1.49))
+          this.play('bolt',.45,.72,0,.16)
+          this.tick(178,.168,.51,44)
+        } else {
+          const smg = battle.loadout === 'smg'
+          this.play('carbine',smg ? .499 : .628,rate*(smg?1.32:1))
+          this.tick(smg?205:171,.119,smg ? .15 : .235,62)
+        }
+        break
+      case 'enemyShot':
+        if (t - this.lastEnemy > .046 && d < 19) {
+          this.play('heavy',level*(e.value>20 ? .722 : .38),rate*(e.value>20 ? .746:1.22),pan)
+          this.lastEnemy = t
+        }
+        break
+      case 'shatter':
+        this.play('eject',level*.63,.41,pan)
+        this.wind(1312,.277,level*.293,425)
+        break
+      case 'spark':
+        if (t-this.lastImpact > .066) {
+          this.wind(4021,.104,level*.263,1395)
+          if (this.rng.next()<.16) this.tick(2094,.148,level*.082,531)
+          this.lastImpact = t
+        }
+        break
+      case 'blood':
+        if (t-this.lastImpact > .034) {
+          this.wind(1530,.073,.32,731)
+          this.tick(364,.094,.118,188)
+          this.lastImpact = t
+        }
+        break
+      case 'kill':
+        this.tick(1169,.154,.172,309)
+        this.play('eject',.368,.92,pan)
+        break
+      case 'frag':
+      case 'blast':
+        this.play('blast',level*1.35,rate*.843,pan)
+        this.play('heavy',level*.91,rate*.54,pan,.021)
+        this.wind(951,.539,level*.683,170)
+        this.tick(142,.464,level*.568,31)
+        break
+      case 'reload': this.play('eject',.727,.861); break
+      case 'loaded': this.play('bolt',.798,1); break
+      case 'throw':
+        this.play('eject',.526,1.21)
+        this.wind(847,.413,.383,237)
+        break
+      case 'roll':
+        this.wind(385,.358,.62,1374)
+        this.play('eject',.146,.482)
+        this.tick(115,.182,.241,59,.159)
+        break
+      case 'hurt':
+        this.wind(270,.217,.861,87)
+        this.tick(223,.242,.412,56)
+        this.play('blast',.285,1.723)
+        break
+      case 'medkit':
+      case 'resupply':
+        this.play('bolt',.328,1.44)
+        this.tick(903,.167,.14,1733)
+        break
+      case 'warning':
+        this.tick(1274,.154,.154,1488)
+        this.tick(1274,.154,.154,1488,.153)
+        break
+      case 'relay':
+      case 'won':
+        this.play('bolt',.54,1.118,0,.322)
+        this.tick(797,.349,.264,1466,.493)
+        break
+      case 'lost':
+        this.play('blast',.716,.482)
+        this.tick(174,.927,.548,27)
+        break
+    }
+  }
+}

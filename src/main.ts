@@ -3,6 +3,7 @@ import './ui/hud.css'
 import { Shell } from './ui/shell'
 import { Hud } from './ui/hud'
 import { readProfile, saveProfile } from './profile'
+import { Mixer } from './audio'
 import { Input } from './input'
 import { Battle, STEP } from './game/battle'
 import { outpost } from './game/level'
@@ -10,6 +11,7 @@ import type { Stage } from './view/stage'
 import type { Overlay } from './ui/overlay'
 
 const profile = readProfile()
+const audio = new Mixer(profile)
 const field = document.querySelector<HTMLElement>('#game')!
 const canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
@@ -42,6 +44,7 @@ const boot = prepare().catch(error => {
 
 function settings() {
   saveProfile(profile)
+  audio.update()
   input.assist = profile.assist
   if (stage) stage.motion = profile.shake
 }
@@ -76,6 +79,7 @@ function resume() {
   previous = performance.now()
   input.reset()
   input.active = true
+  audio.update('battle')
   shell.show('live')
 }
 
@@ -83,6 +87,7 @@ function pause() {
   if (shell.screen === 'live') {
     input.active = false
     input.reset()
+    audio.update('pause')
     shell.show('paused')
   } else shell.back()
 }
@@ -92,6 +97,7 @@ function home() {
   input.reset()
   input.active = false
   field.hidden = true
+  audio.update('menu')
   shell.show('home')
 }
 
@@ -107,6 +113,7 @@ function frame(now:number) {
     accumulator -= STEP
   }
   for (const e of battle.events) {
+    audio.event(e,battle)
     stage.fx.event(e)
     overlay.event(e)
   }
@@ -119,6 +126,7 @@ function frame(now:number) {
     input.reset()
     profile.best = Math.max(battle.score,profile.best)
     saveProfile(profile)
+    audio.update('end')
     shell.show(battle.state,battle)
   }
 }
