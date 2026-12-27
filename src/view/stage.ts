@@ -9,6 +9,7 @@ import type { Cover } from '../game/level'
 import { buildCover } from './scenery'
 import { desert, dressing } from './terrain'
 import { makeTrooper } from './troops'
+import { Markers } from './markers'
 import { FieldShadows } from './shadows'
 import { Effects } from './effects'
 
@@ -40,6 +41,7 @@ export class Stage {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
   readonly renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
+  private markers = new Markers()
   private decals?: FieldShadows
   private operator: Model
   private troops = new Map<Enemy, Model>()
@@ -100,6 +102,7 @@ export class Stage {
       this.decals = new FieldShadows()
       this.scene.add(this.decals.mesh)
     }
+    this.scene.add(this.markers.root)
     this.fx = new Effects(this.scene)
     this.resize()
   }
@@ -215,9 +218,21 @@ export class Stage {
     for (const [b, mesh] of this.props) {
       mesh.visible = b.hp > 0
       if (mesh.material instanceof MeshLambertMaterial) {
-        mesh.material.emissive.setRGB(b.flash * 8,b.flash * 4,b.flash * 2)
+        const mat = mesh.material
+        mat.emissive.setRGB(b.flash * 8,b.flash * 4,b.flash * 2)
+        const edge = b.z - b.d/2 - p.z
+        const tall = b.kind === 'hut' || b.kind === 'container' || b.kind === 'relay' || b.kind === 'rock'
+        const occluded = tall && Math.abs(p.x-b.x) < b.w/2+.36 &&
+          edge > 0 && edge < (b.kind === 'hut' || b.kind === 'relay' ? 2.91 : 1.87)
+        if (mat.transparent !== occluded) {
+          mat.transparent = occluded
+          mat.depthWrite = !occluded
+          mat.opacity = occluded ? .16 : 1
+          mat.needsUpdate = true
+        }
       }
     }
+    this.markers.sync(this.battle)
     this.decals?.sync(this.battle,this.props)
     this.renderer.render(this.scene,this.camera)
   }

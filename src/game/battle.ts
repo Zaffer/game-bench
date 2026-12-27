@@ -36,6 +36,7 @@ export interface Enemy extends Actor {
   warning: number
 }
 export interface Round extends Point {
+  origin: Point
   velocity: Point
   friendly: boolean
   damage: number
@@ -313,7 +314,7 @@ export class Battle {
 
   private shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean) {
     this.rounds.push({
-      ...copy(p), velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
+      ...copy(p), origin:copy(p), velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
       damage, friendly, life: friendly ? .75 : 1.65, heavy: damage >= 28,
     })
   }

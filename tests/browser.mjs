@@ -37,7 +37,7 @@ try {
   await page.goto(process.env.URL || 'http://127.0.0.1:5173/')
   console.log(await page.evaluate(async () => {const a = await navigator.gpu?.requestAdapter(); return [a?.info.vendor,a?.info.architecture,a?.info.device,a?.info.description,a?.info.isFallbackAdapter]}))
   if (!args.length) {
-    await page.waitForSelector('[data-backend]',{timeout:10000})
+    await page.waitForSelector('[data-backend]',{state:'attached',timeout:10000})
     console.log(await page.locator('canvas#battlefield').getAttribute('data-backend'))
     await page.waitForTimeout(1700)
     await page.screenshot({path:'test-results/scene.png'})

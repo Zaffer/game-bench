@@ -1,7 +1,6 @@
-import { EXTRACTION_TIME, EXTRACT_RADIUS } from '../game/battle'
+import { EXTRACT_RADIUS } from '../game/battle'
 import type { BattleEvent } from '../game/battle'
-import { ROLL_COOLDOWN } from '../game/equipment'
-import { along, clamp, distance, TAU } from '../game/math'
+import { along, clamp, distance, hitBox, TAU } from '../game/math'
 import type { Point } from '../game/math'
 import type { Input } from '../input'
 import { FIRE_HEIGHT, TILT } from '../view/stage'
@@ -113,7 +112,10 @@ export class Overlay {
     for (const r of stage.battle.rounds) {
       const {x,z} = r.velocity
       const head = stage.screen(r,FIRE_HEIGHT)
-      const time = r.friendly ? .039 : .072
+      const travel = distance(r,r.origin)
+      const start = r.friendly ? 1.53 : .813
+      if (travel < start) continue
+      const time = Math.min(r.friendly ? .039 : .072,(travel-start)/Math.hypot(x,z))
       const tail = stage.screen({x:r.x-x*time,z:r.z-z*time},FIRE_HEIGHT)
       const w = r.heavy ? 1.46 : 1
       if (r.friendly) {
@@ -146,7 +148,12 @@ export class Overlay {
     for (const e of battle.enemies) {
       if (e.warning > 0) {
         const start = stage.screen(e,FIRE_HEIGHT)
-        const end = stage.screen(along(e,e.yaw,21),FIRE_HEIGHT)
+        const path = along(e,e.yaw,21)
+        let limit = 1
+        for (const b of battle.level.cover) if (b.hp > 0) {
+          limit = Math.min(limit,hitBox(e,path.x-e.x,path.z-e.z,b))
+        }
+        const end = stage.screen(along(e,e.yaw,21*limit),FIRE_HEIGHT)
         this.line(start,end,'#95102a77',4)
         this.line(start,end,e.warning < .36 ? '#fff2ba' : '#ff253e',1.8)
         this.glow(start,34,danger,.8)
@@ -159,27 +166,7 @@ export class Overlay {
       this.ctx.fillStyle = '#ff4435'
       this.ctx.fillRect(at.x-w/2,at.y,w*e.hp/e.maxHp,3*ui)
     }
-    const at = stage.screen(p,0)
     const radius = stage.scale * .865
-    const c = this.ctx
-    c.save()
-    c.translate(at.x,at.y)
-    c.scale(1,Math.sin(TILT))
-    const zero = {x:0,y:0}
-    this.circle(zero,radius,'#16202f99',4)
-    this.circle(zero,radius,p.invulnerable ? blue : white,2,1 - p.rollCooldown / ROLL_COOLDOWN)
-    c.rotate(Math.PI - p.yaw)
-    c.fillStyle = white
-    c.strokeStyle = dark
-    c.lineWidth = 1.6
-    c.beginPath()
-    c.moveTo(0,-radius-12)
-    c.lineTo(7,-radius)
-    c.lineTo(-7,-radius)
-    c.closePath()
-    c.stroke()
-    c.fill()
-    c.restore()
     if (p.reload) {
       const mid = stage.screen(p,1.43)
       this.text({x:mid.x,y:mid.y+radius*1.8},'RELOADING',white,15)
@@ -258,15 +245,6 @@ export class Overlay {
       })
     } else {
       const field = battle.level.extract
-      const c = this.ctx, at = stage.screen(field,0)
-      c.save()
-      c.translate(at.x,at.y)
-      c.scale(1,Math.sin(TILT))
-      const zero = {x:0,y:0}
-      this.circle(zero,EXTRACT_RADIUS * stage.scale,'#42fbcd3a')
-      this.circle(zero,EXTRACT_RADIUS * stage.scale,blue,2)
-      this.circle(zero,EXTRACT_RADIUS * stage.scale,white,6,battle.extraction / EXTRACTION_TIME)
-      c.restore()
       if (distance(field,battle.player)>EXTRACT_RADIUS) this.indicator(field,'H',blue)
     }
   }
