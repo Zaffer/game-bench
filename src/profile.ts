@@ -4,7 +4,7 @@ import { operations, missions } from './game/level'
 import { weapons } from './game/equipment'
 import type { Loadout } from './game/equipment'
 import type { Battle } from './game/battle'
-import { available, progress, uniforms } from './progress'
+import { available, beatsPar, objectives, progress, uniforms } from './progress'
 import type { Outfit } from './progress'
 
 export interface Profile {
@@ -14,6 +14,7 @@ export interface Profile {
   mode: Difficulty
   records: Record<string, number>
   fastest: Record<string, number>
+  speed: Record<string, boolean>
   range: Partial<Record<Loadout, number>>
   veteran: Record<string, boolean>
   loadout: Loadout
@@ -41,6 +42,7 @@ const initial: Profile = {
   mode: 'regular',
   records: {},
   fastest: {},
+  speed: {},
   range: {},
   veteran: {},
   loadout: 'carbine',
@@ -59,12 +61,15 @@ const initial: Profile = {
   graphics: 'auto',
 }
 
-export function readProfile(): Profile {
-  const profile: Profile = { ...initial, records: {}, fastest: {}, range: {}, veteran: {} }
+// Preserve speed stars and the uniforms they unlocked before the par times changed.
+const originalPars = { train: 55, rescue: 37, raid: 35, capture: 55, escort: 45, armor: 50 }
+
+export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
+  const profile: Profile = { ...initial, records: {}, fastest: {}, speed: {}, range: {}, veteran: {} }
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
     profile.lead = profile.shake = profile.rumble = false
   try {
-    const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
+    const raw = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
     for (const [k, v] of Object.entries(initial)) {
       if (typeof v !== 'object' && typeof raw[k] === typeof v) Object.assign(profile, { [k]: raw[k] })
     }
@@ -77,12 +82,21 @@ export function readProfile(): Profile {
     if (!Object.hasOwn(difficulty, profile.mode)) profile.mode = 'regular'
     if (!Number.isInteger(profile.mission) || !missions[profile.mission]) profile.mission = 0
     for (const create of operations) {
-      const id = create().id
+      const {
+        id,
+        assignment: { kind },
+      } = create()
       const score = raw.records?.[id]
       const time = raw.fastest?.[id]
       profile.records[id] = Number.isSafeInteger(score) && score > 0 ? score : 0
       if (!profile.records[id]) continue
       if (Number.isFinite(time) && time > 0) profile.fastest[id] = time
+      if (kind !== 'waves' && kind !== 'practice') {
+        profile.speed[id] =
+          raw.speed === undefined
+            ? beatsPar(profile.fastest[id], originalPars[kind])
+            : raw.speed?.[id] === true || beatsPar(profile.fastest[id], objectives[kind].par)
+      }
       profile.veteran[id] = raw.veteran?.[id] === true
     }
     if (!Object.hasOwn(weapons, profile.loadout)) profile.loadout = 'carbine'
@@ -123,6 +137,8 @@ export function recordRun(profile: Profile, b: Battle) {
   else if (b.state !== 'won') return
   else {
     profile.fastest[id] = Math.min(profile.fastest[id] ?? Infinity, b.elapsed)
+    const kind = b.level.assignment.kind
+    if (kind !== 'waves' && kind !== 'practice' && beatsPar(b.elapsed, objectives[kind].par)) profile.speed[id] = true
     if (b.mode === 'veteran') profile.veteran[id] = true
   }
   profile.records[id] = Math.max(profile.records[id] || 0, score)

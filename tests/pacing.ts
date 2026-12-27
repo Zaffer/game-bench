@@ -7,6 +7,7 @@ import type { Loadout } from '../src/game/equipment'
 
 const count = Math.max(1, Number(process.argv[2]) || 8)
 for (const create of missions) {
+  if (process.argv[3] && create().id !== process.argv[3]) continue
   for (const [mode, habit] of [
     ['recruit', 'rookie'],
     ['recruit', 'regular'],

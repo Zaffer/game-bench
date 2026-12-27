@@ -37,7 +37,7 @@ export function campaign(profile: Profile) {
     if (kind === 'waves' || kind === 'practice') return ''
     const score = profile.records[id],
       time = profile.fastest[id]
-    const list = awards(level, !!score, time, profile.veteran[id])
+    const list = awards(level, !!score, time, profile.veteran[id], profile.speed[id])
     earned += list.filter((a) => a.earned).length
     return `<button class="mission" data-action="launch-${index}">
       <span class="recon">${photo(id)}

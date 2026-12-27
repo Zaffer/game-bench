@@ -84,3 +84,32 @@ test('cosmetics are permanent and use prior records without a reset', () => {
   expect(earnedSince(survivor, progress(p))).toEqual(['honor'])
   expect(outfits.every((k) => available(k, progress(p)))).toBe(true)
 })
+
+test('old speed medals persist through reload without granting new runs the old targets', () => {
+  const read = (data: object) => readProfile({ getItem: () => JSON.stringify(data) })
+  const old = read({ records: { relay: 1000 }, fastest: { relay: 30 } })
+  expect(progress(old).stars).toBe(2)
+  expect(progress(read(old)).stars).toBe(2)
+  const profile = read({})
+  const run = new Battle(outpost())
+  run.state = 'won'
+  run.award(1000)
+  run.elapsed = 30
+  recordRun(profile, run)
+  expect(progress(read(profile)).stars).toBe(1)
+  expect(awards(run.level, true, 30, false, old.speed.relay)[1]).toEqual({ label: 'Speed', earned: true })
+  run.elapsed = 24
+  recordRun(profile, run)
+  expect(profile.speed.relay).toBe(true)
+  expect(progress(read(profile)).stars).toBe(2)
+})
+
+test('speed stars require beating each target by at least one simulation tick', () => {
+  const targets = [25, 38, 30, 26, 37, 34]
+  missions.forEach((create, index) => {
+    let elapsed = 0
+    for (let i = 0; i < targets[index] * 120; i++) elapsed += 1 / 120
+    expect(awards(create(), true, elapsed, false)[1].earned).toBe(false)
+    expect(awards(create(), true, elapsed - 1 / 120, false)[1].earned).toBe(true)
+  })
+})

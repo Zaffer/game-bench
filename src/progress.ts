@@ -3,25 +3,31 @@ import type { Level } from './game/level'
 import type { Profile } from './profile'
 
 export const objectives = {
-  train: { type: 'Interdiction', par: 55 },
+  train: { type: 'Interdiction', par: 34 },
   rescue: { type: 'Rescue', par: 37 },
-  raid: { type: 'Sabotage', par: 35 },
-  capture: { type: 'Capture', par: 55 },
-  escort: { type: 'Escort', par: 45 },
-  armor: { type: 'Siege', par: 50 },
+  raid: { type: 'Sabotage', par: 25 },
+  capture: { type: 'Capture', par: 38 },
+  escort: { type: 'Escort', par: 30 },
+  armor: { type: 'Siege', par: 26 },
 }
 
 export function timeText(t: number) {
+  t += 1e-7 // Ignore accumulated fixed-step roundoff at whole seconds.
   return [Math.floor(t / 60), Math.floor(t % 60)].map((v) => String(v).padStart(2, '0')).join(':')
 }
 
-export function awards(level: Level, complete: boolean, time: number, veteran: boolean) {
+export function beatsPar(time: number, par: number) {
+  return time > 0 && time + 1e-7 < par
+}
+
+export function awards(level: Level, complete: boolean, time: number, veteran: boolean, credited = false) {
   const kind = level.assignment.kind
   if (kind === 'waves' || kind === 'practice') return []
   const { par } = objectives[kind]
+  const fast = beatsPar(time, par)
   return [
     { label: 'Extract', earned: complete },
-    { label: 'Under ' + timeText(par), earned: complete && time > 0 && time < par },
+    { label: credited && !fast ? 'Speed' : 'Under ' + timeText(par), earned: complete && (credited || fast) },
     { label: 'Veteran', earned: complete && veteran },
   ]
 }
@@ -56,7 +62,7 @@ export function progress(p: Profile) {
     const id = level.id
     if (!p.records[id]) continue
     clears++
-    stars += awards(level, true, p.fastest[id], p.veteran[id]).filter((a) => a.earned).length
+    stars += awards(level, true, p.fastest[id], p.veteran[id], p.speed[id]).filter((a) => a.earned).length
   }
   return { clears, stars, waves: p.bestWave }
 }
