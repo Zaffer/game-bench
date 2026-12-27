@@ -1,5 +1,8 @@
 // Icons share a 24-unit square with a two-unit optical margin.
 const paths = {
+  defense: '<path d="M3 3.8 12 1l9 2.8V12c-.1 3.5-4 8-9 10-5-2-8.9-6.5-9-10V3.8Z"/><path d="m6.7 11 5.3-3.6 5.3 3.6m-10.6 4 5.3-3.6 5.3 3.6"/>',
+  drone: '<circle cx="5" cy="5" r="4"/><circle cx="19" cy="5" r="4"/><circle cx="5" cy="19" r="4"/><circle cx="19" cy="19" r="4"/><path d="M5 5l14 14M5 19 19 5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+  magazine:'<path d="M5 4h14M6 6l2 15h12L17 6Zm4 2 1.5 10M14 8l1.5 10"/>',
   play: '<path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z"/>',
   map: '<path d="M2 5 8.5 2l7 3L22 2v17l-6.5 3-7-3L2 22V5ZM8.5 2v17m7-14v17"/>',
   crosshair: '<circle cx="12" cy="12" r="8.5"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',

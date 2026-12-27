@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 
 const [width,height] = (process.env.VIEW || '1366x768').split('x').map(Number)
 const { browser, url, close } = await harness()
-const [gun='carbine', manner='regular', ordinal='1', every='2.5',mission='0'] = process.argv.slice(2)
+const [gun='carbine', manner='regular', ordinal='1', every='2.5',mission='0',lastWave='5',mode='regular'] = process.argv.slice(2)
 const folder = 'test-results/'+(process.env.RUN || 'field')
 const errors = []
 try {
@@ -17,8 +17,8 @@ try {
   await page.goto(url)
   await page.waitForSelector('canvas[data-backend]',{state:'attached',timeout:10000})
   console.log('renderer',await page.locator('#battlefield').getAttribute('data-backend'))
-  await page.evaluate(async ([manner,ordinal])=>{
-    const [{Input},{Pilot},{STEP}] = await Promise.all([
+  await page.evaluate(async ([manner,ordinal,lastWave])=>{
+    const [{Input},{Pilot,resupply},{STEP}] = await Promise.all([
       import(performance.getEntriesByType('resource').find(r=>r.name.includes('/src/input.ts')).name), import('/tests/pilot.ts'), import('/src/game/battle.ts'),
     ])
     const orig = Input.prototype.read
@@ -29,42 +29,53 @@ try {
         game=battle
         pilot=new Pilot(battle,manner,Number(ordinal))
         log.samples=0
+        window.snapshot=()=>({elapsed:game.elapsed,hp:game.player.hp,kills:game.kills,points:game.score,wave:game.waves?.wave})
+        window.pick=()=>{
+          const w=game.waves
+          const option=resupply(game,Number(lastWave))
+          return [option,option==='extract'?3:w.choices.indexOf(option)]
+        }
       }
       const cmd=pilot.update(STEP)
       const at=cmd.target
       if(at) this.pointer=stage.screen(at,1.35)
       orig.call(this,stage,battle)
       log.samples++
-      log.elapsed=battle.elapsed
-      log.hp=battle.player.hp
-      log.kills=battle.kills
-      log.points=battle.score
       if (cmd===this.previous) return {...cmd,roll:false,reload:false,grenade:false}
       this.previous=cmd
       return cmd
     }
-  },[manner,ordinal])
+  },[manner,ordinal,lastWave])
   const click = name => page.locator('[data-action="'+name+'"]:visible').click({timeout:3000})
   await click('armory')
   await click('gun-'+gun)
   await click('equip')
-  if (mission==='0') await click('deploy')
+  if (mission==='0' && mode==='regular') await click('deploy')
   else {
-    await click('missions')
+    await click(mission==='4'?'survival':'missions')
+    if (mode!=='regular') await click('mode-'+mode)
     await click('launch-'+mission)
   }
   await page.waitForSelector('[data-view=loading]',{state:'hidden'})
-  let next=0, frame=0
+  let next=0,frame=0,prevTime=-1,stalled=0
   while(true){
-    const current=await page.evaluate(()=>({...window.report,screen:document.querySelector('#menu').dataset.view,
+    const current=await page.evaluate(()=>({...window.report,...window.snapshot?.(),screen:document.querySelector('#menu').dataset.view,
       playing:document.querySelector('#menu').hidden}))
+    if (current.elapsed===prevTime) stalled++
+    else stalled=0
+    assert.ok(stalled<60,'Gameplay clock stopped')
+    prevTime=current.elapsed
     if (current.elapsed >= next || !current.playing) {
       const name = String(++frame).padStart(2,'0')
       console.log(name,current.elapsed.toFixed(1),'s',current.hp,'hp',current.kills,'kills',current.points,'score',current.playing?'active':current.screen)
       await page.screenshot({path:folder+'/'+name+'.png'})
-      next+=Number(every)
+      if(current.playing) next+=Number(every)
     }
-    if(!current.playing || current.elapsed>100) break
+    if(!current.playing && current.screen==='supply'){
+      const [option,index]=await page.evaluate(()=>window.pick())
+      console.log('wave',current.wave,'selected',option)
+      await click('pick-'+index)
+    } else if (!current.playing || current.elapsed>(mission==='4'?60*Number(lastWave):100)) break
     await page.waitForTimeout(150)
   }
   assert.ok(await page.evaluate(()=>window.report.samples>0),"Pilot did not connect to gameplay")

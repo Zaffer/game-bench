@@ -114,7 +114,7 @@ export class Hud {
     text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
     text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
     const boss=this.fields.get('boss')!
-    if (b.armor && !b.exfil) {
+    if (b.armor && !b.armor.cleared && !b.exfil) {
       const t=b.armor.tank
       boss.hidden=false
       bar('armor',t.hp/t.maxHp)

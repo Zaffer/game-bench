@@ -7,7 +7,7 @@ import { Mixer } from './audio'
 import { Input } from './input'
 import { clamp, distance } from './game/math'
 import { Battle, STEP } from './game/battle'
-import { operations } from './game/level'
+import { operations, SURVIVAL } from './game/level'
 import type { Stage } from './view/stage'
 import type { Overlay } from './ui/overlay'
 
@@ -16,7 +16,7 @@ const audio = new Mixer(profile)
 const field = document.querySelector<HTMLElement>('#game')!
 const canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
-const shell = new Shell(profile,{ deploy, resume, home, settings })
+const shell = new Shell(profile,{ deploy, resume, home, settings, select })
 const input = new Input(field,{
   pause,
   activate:()=>shell.navigate(0,0),
@@ -51,7 +51,7 @@ function settings() {
 }
 
 async function deploy(index=profile.mission) {
-  profile.mission=index
+  if (index!==SURVIVAL) profile.mission=index
   const id = ++session
   shell.show('loading')
   await boot
@@ -62,7 +62,7 @@ async function deploy(index=profile.mission) {
   }
   const [, {Overlay}] = await graphics
   if (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || battle.level.id!==operations[index]().id) {
-    battle = new Battle(operations[profile.mission](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
+    battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
     stage.restart(battle)
   }
   settings()
@@ -75,6 +75,25 @@ async function deploy(index=profile.mission) {
   hud.update(battle,input)
   accumulator = 0
   resume()
+}
+
+function select(choice:number) {
+  const w=battle.waves
+  if(!w || shell.screen!=='supply') return
+  const key=choice===3?'extract':w.choices[choice]
+  if(key && w.choose(battle,key)) {
+    accumulator=0
+    resume()
+  }
+}
+
+function recordWaves() {
+  const w=battle.waves
+  if(!w) return
+  profile.bestWave=Math.max(profile.bestWave,w.completed)
+  profile.records.deck=Math.max(profile.records.deck||0,battle.score)
+  profile.best=Math.max(profile.best,battle.score)
+  saveProfile(profile)
 }
 
 function resume() {
@@ -124,9 +143,16 @@ function frame(now:number) {
   stage.render(dt)
   overlay.draw(dt)
   hud.update(battle,input)
-  if (battle.state !== 'active') {
+  if (battle.waves?.choices.length) {
+    input.active=false
+    input.reset()
+    recordWaves()
+    audio.update('pause')
+    shell.show('supply',battle)
+  } else if (battle.state !== 'active') {
     input.active = false
     input.reset()
+    recordWaves()
     profile.best = Math.max(battle.score,profile.best)
     if (battle.state==='won') {
       const id=battle.level.id
@@ -152,6 +178,7 @@ window.addEventListener('resize',()=>{
 })
 window.addEventListener('keydown',e=>{
   if (shell.screen === 'live') return
+  if (shell.screen==='supply' && /^Digit[123]$/.test(e.code) && !e.repeat) select(Number(e.key)-1)
   if (e.code === 'Enter' && document.activeElement === document.body) shell.navigate(0,0)
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
     e.preventDefault()

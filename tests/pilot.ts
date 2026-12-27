@@ -114,12 +114,12 @@ export class Pilot {
   }
 }
 
-export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mode:Difficulty='regular') {
+export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mode:Difficulty='regular',lastWave=5) {
   const b = new Battle(create(),loadout,seed*23,mode)
   const pilot = new Pilot(b,habit,seed)
   let resolved = 0
-  while (b.elapsed<(b.waves?240:100) && b.state==='active') {
-    if(b.waves?.choices.length) b.waves.choose(b,resupply(b))
+  while (b.elapsed<(b.waves?lastWave*60:100) && b.state==='active') {
+    if(b.waves?.choices.length) b.waves.choose(b,resupply(b,lastWave))
     const cmd = pilot.update(STEP)
     b.step(cmd)
     cmd.grenade = false
@@ -131,10 +131,10 @@ export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mod
   return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:b.waves?.completed??resolved,accuracy:b.hits/Math.max(1,b.shots)}
 }
 
-export function resupply(b:Battle) {
+export function resupply(b:Battle, lastWave=5) {
   const w=b.waves!
   const pick=['medic','rounds','drone','vest','action','radio','boots','magazine','frags']
-  return w.canLeave?'extract':w.choices.slice().sort((a,c)=>pick.indexOf(a)-pick.indexOf(c))[0]
+  return w.canLeave && w.completed>=lastWave?'extract':w.choices.slice().sort((a,c)=>pick.indexOf(a)-pick.indexOf(c))[0]
 }
 
 if (import.meta.main) {
@@ -142,7 +142,7 @@ if (import.meta.main) {
   const create=operations[Number(process.argv[3]||0)]
   for (const habit of Object.keys(habits) as Habit[]) {
     for (const gun of Object.keys(weapons) as Loadout[]) {
-      const results = Array.from({length:n},(_,seed)=>trial(gun,habit,seed+1,create,process.argv[4] as Difficulty))
+      const results = Array.from({length:n},(_,seed)=>trial(gun,habit,seed+1,create,process.argv[4] as Difficulty,Number(process.argv[5])||5))
       const wins=results.filter(r=>r.result==='won').length
       const stuck=results.filter(r=>r.result==='active').length
       const average = (key:'time'|'hp'|'kills'|'relays'|'accuracy')=>

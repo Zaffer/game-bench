@@ -1,7 +1,8 @@
+import { refit } from './refit'
 import type { Battle } from '../game/battle'
 import { difficulty } from '../game/difficulty'
 import type { Difficulty } from '../game/difficulty'
-import { missions } from '../game/level'
+import { missions, SURVIVAL } from '../game/level'
 import { weapons } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
 import type { Profile } from '../profile'
@@ -9,9 +10,10 @@ import { icon } from './icons'
 import type { Icon } from './icons'
 import { printTitle } from './brand'
 
-export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error'
+export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error' | 'survival' | 'supply'
 type ControlPage = 'desktop' | 'pad' | 'touch'
 interface Callbacks {
+  select: (option:number)=>void
   deploy: (index?:number) => void
   resume: () => void
   home: () => void
@@ -47,6 +49,7 @@ export class Shell {
   private content: HTMLElement
   private controls: ControlPage = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'
   private parent: 'home' | 'paused' = 'home'
+  private retry?:number
   private selected: Loadout
   screen: Screen = 'home'
   renderer = 'Detecting…'
@@ -66,6 +69,7 @@ export class Shell {
         <nav class="choices" aria-label="Main">
           ${button('deploy','play','Deploy',true)}
           ${button('missions','map','Missions')}
+          ${button('survival','defense','Survival')}
           ${button('armory','armory','Armory')}
           ${button('controls','controls','Controls')}
           ${button('settings','settings','Settings')}
@@ -131,6 +135,21 @@ export class Shell {
     this.panel('Missions',this.difficultyTabs()+'<div class="roster">'+rows.join('')+'</div>','Select a deployment')
   }
 
+  private survivalPanel() {
+    this.panel('Last Stand',`
+      ${this.difficultyTabs()}
+      <div class="stand">
+        ${icon('defense')}
+        <div><b>Flight deck</b>
+        <p>Fight endless waves and take an upgrade after each one. Destroy a tank every fifth wave to earn the option to extract.</p></div>
+      </div>
+      <dl class="summary">
+        <div><dt>Waves cleared</dt><dd>${this.profile.bestWave}</dd></div>
+        <div><dt>Best score</dt><dd>${scoreText(this.profile.records.deck||0)}</dd></div>
+      </dl>
+      ${button('launch-'+SURVIVAL,'play','Deploy',true)}`,'Survival')
+  }
+
   private controlPanel() {
     const tabs = (Object.keys(controls) as ControlPage[]).map((k,i) =>
       '<button data-action="tab-'+k+'" aria-pressed="'+(this.controls===k)+'">'+['Keyboard','Controller','Touch'][i]+'</button>').join('')
@@ -172,14 +191,14 @@ export class Shell {
 
   private result(battle:Battle) {
     const won = battle.state === 'won'
-    const next=won && this.profile.mission+1 < missions.length
+    const next=won && !battle.waves && this.profile.mission+1 < missions.length
     const fields = [
       ['Score',scoreText(battle.score)], ['Kills',battle.kills],
       ['Accuracy', Math.round(battle.hits/Math.max(1,battle.shots)*100)+'%'], ['Time',timeText(battle.elapsed)],
     ]
     this.content.innerHTML = `<section class="panel result">
       <small>After action report &nbsp; // &nbsp; ${battle.level.name}</small>
-      <h2>${won?'Extracted':'Mission failed'}</h2><p class="result-mode">${battle.mode} • ${battle.weapon.name}</p>
+      <h2>${won?'Extracted':battle.waves?'Overrun':'Mission failed'}</h2><p class="result-mode">${battle.mode} • ${battle.weapon.name}${battle.waves?' • Waves cleared '+battle.waves.completed:''}</p>
       <dl class="summary">${fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')}</dl>
       <nav class="choices">${next?button('launch-'+(this.profile.mission+1),'play','Next mission',true):''}
         ${button('deploy','reset',won?'Play again':'Retry',!next)}
@@ -195,13 +214,17 @@ export class Shell {
       return
     }
     this.menu.dataset.view = screen
+    if(screen==='home') this.retry=undefined
+    if(battle) this.retry=battle.waves?SURVIVAL:this.profile.mission
     if (screen === 'paused' || screen === 'home') this.parent = screen
-    this.menu.classList.toggle('in-game',this.parent === 'paused' || screen === 'lost' || screen === 'won')
+    this.menu.classList.toggle('in-game',this.parent === 'paused' || screen === 'lost' || screen === 'won' || screen==='supply')
     this.content.innerHTML = ''
     this.utility()
     this.menu.querySelector('.record b')!.textContent = scoreText(this.profile.best)
     if (screen === 'controls') this.controlPanel()
     if (screen === 'missions') this.missionPanel()
+    if (screen === 'survival') this.survivalPanel()
+    if (screen === 'supply' && battle) this.content.innerHTML=refit(battle)
     if (screen === 'settings') this.settingsPanel()
     if (screen === 'armory') this.armoryPanel()
     if (screen === 'paused') this.content.innerHTML = `<section class="panel pause">
@@ -215,14 +238,16 @@ export class Shell {
   }
 
   private action(name: string) {
-    if (name === 'deploy') this.callbacks.deploy()
+    if (name.startsWith('pick-')) this.callbacks.select(Number(name.slice(5)))
+    else if (name === 'deploy') this.callbacks.deploy(this.retry)
     else if (name==='ease') {
       this.profile.mode='recruit'
-      this.callbacks.deploy()
+      this.callbacks.deploy(this.retry)
     } else if (name.startsWith('mode-')) {
       this.profile.mode=name.slice(5) as Difficulty
       this.callbacks.settings()
       if (this.screen==='missions') this.missionPanel()
+      else if(this.screen==='survival') this.survivalPanel()
       else this.settingsPanel()
     } else if (name.startsWith('launch-')) this.callbacks.deploy(Number(name.slice(7)))
     else if (name === 'home') this.callbacks.home()
@@ -256,7 +281,7 @@ export class Shell {
 
   back() {
     if (this.screen === 'paused') this.callbacks.resume()
-    else if (['controls','settings','armory','missions','error'].includes(this.screen)) this.show(this.parent)
+    else if (['controls','settings','armory','missions','survival','error'].includes(this.screen)) this.show(this.parent)
     else if (this.screen === 'won' || this.screen === 'lost') this.callbacks.home()
   }
 
