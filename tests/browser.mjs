@@ -1,12 +1,9 @@
-import { chromium } from 'playwright'
+import { harness } from './harness.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const args = process.argv.slice(2)
 const [width, height] = (process.env.VIEW || '1440x900').split('x').map(Number)
-const browser = await chromium.launch({
-  channel: process.env.CHANNEL || 'chrome',
-  args: process.env.DEFAULT_GPU ? [] : ['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader'],
-})
+const { browser, url, close } = await harness()
 try {
   await mkdir('test-results',{recursive:true})
   const page = await browser.newPage({viewport:{width,height}})
@@ -34,7 +31,7 @@ try {
       return connect.apply(this,args)
     }
   })
-  await page.goto(process.env.URL || 'http://127.0.0.1:5173/')
+  await page.goto(url)
   console.log(await page.evaluate(async () => {const a = await navigator.gpu?.requestAdapter(); return [a?.info.vendor,a?.info.architecture,a?.info.device,a?.info.description,a?.info.isFallbackAdapter]}))
   if (!args.length) {
     await page.waitForSelector('[data-backend]',{state:'attached',timeout:10000})
@@ -76,5 +73,5 @@ try {
     await writeFile('test-results/mix.webm',Buffer.from(data,'base64'))
   }
 } finally {
-  await browser.close()
+  await close()
 }

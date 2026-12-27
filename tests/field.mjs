@@ -1,14 +1,11 @@
 // Record a real-time combat session under the development server. The pilot
 // hooks the input adapter in the test page only. Gameplay code remains intact.
-import { chromium } from 'playwright'
+import { harness } from './harness.mjs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const [width,height] = (process.env.VIEW || '1366x768').split('x').map(Number)
-const browser = await chromium.launch({
-  channel:process.env.CHANNEL || 'chrome',
-  args:process.env.DEFAULT_GPU ? [] : ['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader'],
-})
+const { browser, url, close } = await harness()
 const [gun='carbine', manner='regular', ordinal='1', every='2.5',mission='0'] = process.argv.slice(2)
 const folder = 'test-results/'+(process.env.RUN || 'field')
 const errors = []
@@ -17,7 +14,7 @@ try {
   const page = await browser.newPage({viewport:{width,height}})
   page.on('console',m=>{if (m.type()==='error'||m.type()==='warning') console.log(m.type(),m.text().slice(0,270))})
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(process.env.URL || 'http://127.0.0.1:5173/')
+  await page.goto(url)
   await page.waitForSelector('canvas[data-backend]',{state:'attached',timeout:10000})
   console.log('renderer',await page.locator('#battlefield').getAttribute('data-backend'))
   await page.evaluate(async ([manner,ordinal])=>{
@@ -73,5 +70,5 @@ try {
   assert.ok(await page.evaluate(()=>window.report.samples>0),"Pilot did not connect to gameplay")
   assert.deepEqual(errors,[])
 } finally {
-  await browser.close()
+  await close()
 }
