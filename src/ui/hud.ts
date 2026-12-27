@@ -38,6 +38,7 @@ export class Hud {
         <div class="gun">${icon('armory')}<small data-field="name"></small></div>
         <div><b data-field="ammo"></b><span data-field="clip"></span></div>
         <div class="segments"><div data-field="rounds"></div></div>
+        <button data-trigger="reload" title="Reload" aria-label="Reload">${icon('reset')}</button>
       </div>
       <div class="supplies">
         <button data-trigger="grenade">${icon('frag')}<b data-field="grenades"></b><kbd data-field="fragKey"></kbd></button>
@@ -185,11 +186,17 @@ export class Hud {
   update(b: Battle, input: Input, caption = '') {
     const mob = input.device === 'touch',
       pad = input.device === 'pad'
-    if (this.el.dataset.device !== input.device) {
+    const swap = pad ? input.swapPad : mob && input.swapTouch
+    if (this.el.dataset.device !== input.device || this.el.classList.contains('swapped') !== swap) {
+      this.el.classList.toggle('swapped', swap)
       this.bounds = undefined
       this.el.dataset.device = input.device
       this.fields.get('tips')!.innerHTML = pad
-        ? '<kbd>LS</kbd> Move <kbd>RS</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag'
+        ? '<kbd>' +
+          (swap ? 'RS' : 'LS') +
+          '</kbd> Move <kbd>' +
+          (swap ? 'LS' : 'RS') +
+          '</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag'
         : input.device === 'keys'
           ? '<kbd>WASD</kbd> Move <kbd>Arrows</kbd> Fire <kbd>Space</kbd> Roll <kbd>G</kbd> Frag'
           : '<kbd>WASD</kbd> Move <kbd>LMB</kbd> Fire <kbd>Space</kbd> Roll <kbd>RMB</kbd> Frag'
@@ -210,6 +217,9 @@ export class Hud {
     const disarmed = b.train?.guns[1].car.kind === 'wreck'
     const lesson =
       range && !b.shots ? b.level.briefing : b.elapsed < this.lessonUntil && !b.exfil && !disarmed ? this.lesson : ''
+    // A new caption can be taller than the last one. Reserve its space
+    // on this frame, before ResizeObserver delivers the next callback.
+    if (this.fields.get('caption')!.textContent !== (caption || lesson)) this.bounds = undefined
     this.fields.get('comms')!.hidden = !caption && !lesson
     text('source', caption ? 'HQ' : 'Tip')
     text('caption', caption || lesson)

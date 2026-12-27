@@ -127,6 +127,8 @@ function settings() {
   saveProfile(profile)
   audio.update()
   input.assist = profile.assist
+  input.swapPad = profile.swapPad
+  input.swapTouch = profile.swapTouch
   if (stage) {
     stage.motion = profile.shake
     stage.lead = profile.lead
@@ -305,8 +307,8 @@ function frame(now: number) {
   if (battle.train) audio.railway(battle)
   audio.hover(!battle.exfil ? 0 : clamp(1 - distance(battle.player, battle.level.extract) / 28, 0.125, 1) * 0.827)
   stage.render(dt)
-  overlay.draw(dt)
   hud.update(battle, input, profile.captions ? radio.caption(battle.elapsed) : '')
+  overlay.draw(dt)
   if (battle.waves?.choices.length) {
     input.active = false
     input.reset()

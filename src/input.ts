@@ -44,8 +44,8 @@ export class Input {
   device: Device = 'mouse'
   active = false
   pointer = { x: innerWidth * 0.5, y: innerHeight * 0.3 }
-  left?: Stick
-  right?: Stick
+  moveStick?: Stick
+  fireStick?: Stick
   order?: AimOrder
   private down = new Set<string>()
   private shots = false
@@ -64,6 +64,8 @@ export class Input {
   private padMove: Point = { x: 0, z: 0 }
   private padAim: Point = { x: 0, z: 0 }
   assist = true
+  swapTouch = false
+  swapPad = false
 
   constructor(
     el: HTMLElement,
@@ -116,7 +118,7 @@ export class Input {
       if (e.pointerType === 'touch') {
         e.preventDefault()
         this.device = 'touch'
-        const side = e.clientX < innerWidth * 0.5 ? 'left' : 'right'
+        const side = e.clientX < innerWidth * 0.5 !== this.swapTouch ? 'moveStick' : 'fireStick'
         if (!this[side]) {
           this[side] = { id: e.pointerId, cx: e.clientX, cy: e.clientY, value: { x: 0, z: 0 } }
           el.setPointerCapture(e.pointerId)
@@ -127,7 +129,7 @@ export class Input {
       if (!this.active) return
       if (e.pointerType === 'touch') {
         if (e.pointerId === this.order?.touch?.id) this.dragOrder(e, this.order)
-        for (const s of [this.left, this.right])
+        for (const s of [this.moveStick, this.fireStick])
           if (s?.id === e.pointerId) {
             const r = this.stickSize
             s.value = stick((e.clientX - s.cx) / r, (e.clientY - s.cy) / r, 0.115)
@@ -139,8 +141,8 @@ export class Input {
     })
     const release = (e: PointerEvent) => {
       if (this.order?.touch?.id === e.pointerId) this.finishOrder(e.type === 'pointerup')
-      if (this.left?.id === e.pointerId) this.left = undefined
-      if (this.right?.id === e.pointerId) this.right = undefined
+      if (this.moveStick?.id === e.pointerId) this.moveStick = undefined
+      if (this.fireStick?.id === e.pointerId) this.fireStick = undefined
       if (e.pointerType !== 'touch' && (e.type === 'pointercancel' || !(e.buttons & 1))) this.shots = false
     }
     window.addEventListener('pointerup', release)
@@ -171,7 +173,7 @@ export class Input {
   reset() {
     this.haptics.stop()
     this.order = undefined
-    this.left = this.right = undefined
+    this.moveStick = this.fireStick = undefined
     this.shots = this.tap = false
     this.keyAim = undefined
     this.keepAimUntil = 0
@@ -206,8 +208,12 @@ export class Input {
     }
     const held = pad.buttons.map((b) => b.pressed)
     const tapped = (i: number) => held[i] && !this.buttons[i]
-    this.padMove = stick(pad.axes[0], pad.axes[1])
-    this.padAim = stick(pad.axes[2], pad.axes[3])
+    // Menu navigation always uses the physical left stick or the D-pad.
+    const swap = this.active && this.swapPad
+    const left = stick(pad.axes[0], pad.axes[1]),
+      right = stick(pad.axes[2], pad.axes[3])
+    this.padMove = swap ? right : left
+    this.padAim = swap ? left : right
     if (this.padMove.x || this.padMove.z || this.padAim.x || this.padAim.z || held.some(Boolean)) this.device = 'pad'
     if (tapped(9) || tapped(1) || tapped(8)) this.actions.pause()
     else if (this.active) {
@@ -245,8 +251,12 @@ export class Input {
     const key = (code: string) => Number(this.down.has(code))
     const move = { x: key('KeyD') - key('KeyA'), z: key('KeyS') - key('KeyW') }
     const analog = this.device === 'pad'
-    const walk = this.left ? unprojectStick(this.left.value) : analog ? unprojectStick(this.padMove) : move
-    const direction = this.right ? unprojectStick(this.right.value) : analog ? unprojectStick(this.padAim) : arrow
+    const walk = this.moveStick ? unprojectStick(this.moveStick.value) : analog ? unprojectStick(this.padMove) : move
+    const direction = this.fireStick
+      ? unprojectStick(this.fireStick.value)
+      : analog
+        ? unprojectStick(this.padAim)
+        : arrow
     const mouse = this.device === 'mouse' && !(arrow.x || arrow.z)
     const manual = analog && this.order && !this.order.touch
     const aim = this.assist && !mouse && !manual ? assistShot(direction, battle, this.device === 'keys') : direction

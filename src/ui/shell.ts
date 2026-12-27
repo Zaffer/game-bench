@@ -81,23 +81,23 @@ const controls = {
     ['Pause & map', 'Esc / M'],
   ],
   pad: [
-    ['Move', 'Left stick'],
-    ['Aim & fire', 'Right stick'],
+    ['Move', 'Left stick', 'Right stick'],
+    ['Aim & fire', 'Right stick', 'Left stick'],
     ['Combat roll', 'LB / A'],
     ['Quick frag', 'RB'],
-    ['Aim frag', 'LT + right stick'],
+    ['Aim frag', 'LT + right stick', 'LT + left stick'],
     ['Airstrike', 'Y'],
     ['Reload', 'X'],
     ['Pause & map', 'Start'],
     ['Menu', 'D-pad + A'],
   ],
   touch: [
-    ['Move', 'Drag left side'],
-    ['Aim & fire', 'Drag right side'],
+    ['Move', 'Drag left side', 'Drag right side'],
+    ['Aim & fire', 'Drag right side', 'Drag left side'],
     ['Combat roll', 'Double chevron'],
     ['Throw frag', 'Tap or drag grenade'],
     ['Airstrike', 'Tap or drag jet'],
-    ['Reload', 'Automatic'],
+    ['Reload', 'Tap ammo / Auto'],
     ['Pause & map', 'Pause button'],
   ],
 }
@@ -264,6 +264,20 @@ export class Shell {
   }
 
   private controlPanel() {
+    const { swapPad, swapTouch } = this.profile
+    const swapped = this.controls === 'pad' ? swapPad : this.controls === 'touch' && swapTouch
+    const bindings = controls[this.controls]
+      .map(
+        ([label, value, alternate]) =>
+          '<div><dt>' + label + '</dt><dd>' + (swapped && alternate ? alternate : value) + '</dd></div>',
+      )
+      .join('')
+    const tip = swapped ? tips[this.controls].replace('right stick', 'left stick') : tips[this.controls]
+    const swap =
+      this.controls === 'desktop'
+        ? ''
+        : `<button class="option" data-action="swap-${this.controls}" aria-pressed="${swapped}">
+      Swap sticks<span>${swapped ? 'On' : 'Off'}<i></i></span></button>`
     const tabs = (Object.keys(controls) as ControlPage[])
       .map(
         (k, i) =>
@@ -278,10 +292,8 @@ export class Shell {
       .join('')
     this.panel(
       'Controls',
-      `<div class="tabs">${tabs}</div><dl class="binds">${controls[this.controls]
-        .map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>')
-        .join('')}</dl>
-      <p>${tips[this.controls]}</p>`,
+      `<div class="tabs">${tabs}</div>${swap}<dl class="binds">${bindings}</dl>
+      <p>${tip}</p>`,
       'Field manual',
     )
   }
@@ -625,6 +637,11 @@ export class Shell {
     } else if (name.startsWith('gun-')) {
       this.selected = name.slice(4) as Loadout
       this.armoryPanel()
+    } else if (name === 'swap-pad' || name === 'swap-touch') {
+      const key = name === 'swap-touch' ? 'swapTouch' : 'swapPad'
+      this.profile[key] = !this.profile[key]
+      this.callbacks.settings()
+      this.controlPanel()
     } else if (name.startsWith('tab-')) {
       this.controls = name.slice(4) as ControlPage
       this.controlPanel()

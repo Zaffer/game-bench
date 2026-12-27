@@ -508,7 +508,7 @@ export class Overlay {
 
   private reticle() {
     const { input, ui, stage } = this
-    if (input.order?.dragged && !input.right) return
+    if (input.order?.dragged && !input.fireStick) return
     const p = stage.battle.player
     const cursor = this.replay
       ? stage.screen(this.replay.command?.target ?? along(p, p.yaw, 4.35), FIRE_HEIGHT)
@@ -534,17 +534,17 @@ export class Overlay {
   }
 
   private stickCenter(i: number) {
-    const s = i ? this.input.right : this.input.left
+    const s = i ? this.input.fireStick : this.input.moveStick
     const radius = this.input.stickSize
     const x = Math.min(innerWidth * 0.25, radius * 1.74)
     const y = innerHeight - Math.min(innerHeight * 0.428, radius * 1.104 + Math.max(74, innerHeight * 0.137))
-    return s ? { x: s.cx, y: s.cy } : { x: i ? innerWidth - x : x, y }
+    return s ? { x: s.cx, y: s.cy } : { x: !!i !== this.input.swapTouch ? innerWidth - x : x, y }
   }
 
   private touch() {
     const radius = this.input.stickSize
     for (const i of [0, 1]) {
-      const s = i ? this.input.right : this.input.left
+      const s = i ? this.input.fireStick : this.input.moveStick
       const at = this.stickCenter(i)
       this.circle(at, radius, '#1320274f')
       this.circle(at, radius, '#fff6d89a', 2)

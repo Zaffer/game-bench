@@ -27,6 +27,8 @@ export interface Profile {
   lead: boolean
   assist: boolean
   rumble: boolean
+  swapTouch: boolean
+  swapPad: boolean
   graphics: Graphics
 }
 export const presets = ['auto', 'performance', 'high'] as const
@@ -52,6 +54,8 @@ const initial: Profile = {
   lead: true,
   assist: true,
   rumble: true,
+  swapTouch: false,
+  swapPad: false,
   graphics: 'auto',
 }
 

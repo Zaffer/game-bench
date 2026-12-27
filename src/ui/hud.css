@@ -543,3 +543,45 @@ kbd {
     max-width: 67%;
   }
 }
+
+.mag [data-trigger='reload'] {
+  display: none;
+}
+#hud[data-device='touch'] .mag [data-trigger='reload'] {
+  display: flex;
+  align-items: center;
+  color: #ffcb85;
+  font-size: 1.13em;
+  position: absolute;
+  inset: 0;
+  padding: 0 0 0.66em 4.8em;
+}
+#hud[data-device='touch'].swapped .vitals,
+#hud[data-device='touch'].swapped .personal-time {
+  left: auto;
+  right: 0;
+}
+#hud[data-device='touch'].swapped .mag {
+  left: 0;
+  right: auto;
+}
+#hud[data-device='touch'].swapped .supplies {
+  flex-direction: row-reverse;
+}
+@media (min-width: 596px) {
+  #hud[data-device='touch'].swapped .supplies {
+    right: auto;
+    left: 12.88em;
+  }
+}
+@media (max-width: 595px) {
+  #hud[data-device='touch'] .mag [data-trigger='reload'] {
+    padding-left: 0.615em;
+  }
+}
+@media (max-width: 364px) {
+  #hud[data-device='touch'] .mag [data-trigger='reload'] {
+    padding-left: 0.427em;
+    font-size: 0.98em;
+  }
+}
