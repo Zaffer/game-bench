@@ -1,4 +1,5 @@
 import { Train } from './train'
+import { line, Practice } from './range'
 import { wading } from './river'
 import { Patrol } from './patrol'
 import { Waves } from './waves'
@@ -78,7 +79,7 @@ export interface Grenade extends Point {
 export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number; yaw:number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
-  | 'spark' | 'confirm' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
+  | 'spark' | 'confirm' | 'plate' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
   | 'disabled' | 'derail' | 'artillery'
   | 'ambush' | 'treat' | 'rescued' | 'covering'
   | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
@@ -162,6 +163,7 @@ export class Battle {
       rolling: 0, rollYaw: 0, rollCooldown: 0,
     }
     this.orders = assign(level,seed,mode)
+    if(this.practice) this.player.grenades=0
     if (this.orders instanceof Armor && this.mode==='recruit') {
       const t=this.orders.tank
       t.hp=t.maxHp=Math.round(t.maxHp*.78)
@@ -173,6 +175,7 @@ export class Battle {
   }
 
   get train() {return this.orders instanceof Train ? this.orders:undefined}
+  get practice() {return this.orders instanceof Practice ? this.orders:undefined}
   get salvos() {return this.armor?.salvos??this.train?.salvos}
   get patrol() {return this.orders instanceof Patrol ? this.orders:undefined}
   get extractionTime() {return this.patrol?.holdTime??EXTRACTION_TIME}
@@ -185,7 +188,7 @@ export class Battle {
     return this.score - old
   }
 
-  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate' || b.kind==='tank' || b.kind==='railgun')) }
+  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate' || b.kind==='tank' || b.kind==='railgun'||b.kind==='plate')) }
 
   refreshRoutes() {
     this.nav.invalidate()
@@ -274,6 +277,7 @@ export class Battle {
     for (const b of cover) if (b.hp > 0) pushOutside(a, radius, b)
     a.x = clamp(a.x, -width / 2 + radius, width / 2 - radius)
     a.z = clamp(a.z, -depth / 2 + radius, depth / 2 - radius)
+    if(this.practice) a.z=Math.max(a.z,line+radius)
   }
 
   private control(cmd: Command) {
@@ -336,7 +340,7 @@ export class Battle {
       this.event('throw', p, yaw)
     }
     const w = this.weapon
-    if (cmd.fire && p.fireTimer <= 0 && p.ammo && !p.reload) {
+    if (cmd.fire && !this.practice?.finished && p.fireTimer <= 0 && p.ammo && !p.reload) {
       const yaw=cmd.atPress?.shotYaw??p.yaw
       for (let i = 0; i < w.pellets; i++) {
         const spread = w.pellets === 1 ? this.rng.range(-w.spread, w.spread)
@@ -575,6 +579,11 @@ export class Battle {
     b.hp -= damage
     b.flash = .09
     if (b.hp > 0) return
+    if(b.kind==='plate' && this.practice) {
+      this.practice.down++
+      this.event('plate',b)
+      return
+    }
     this.refreshRoutes()
     if (b.kind === 'barrel') this.explode(b, 4, 180, false)
     else if (b.kind==='railgun' && this.train) {
@@ -684,6 +693,10 @@ export class Battle {
   }
 
   private objectives() {
+    if(this.practice) {
+      if(this.practice.cleared) this.state='won'
+      return
+    }
     if (!this.exfil) {
       if (!this.orders.cleared) return
       this.exfil = true

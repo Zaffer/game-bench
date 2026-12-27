@@ -12,6 +12,10 @@ function predict(b:Battle, target:Enemy|Cover, seconds:number):Point {
     }
   }
   if(target.kind==='railgun' && b.train) return {x:target.x+b.train.speed*seconds,z:target.z}
+  if(target.kind==='plate' && b.practice) {
+    const speed=b.practice.targets.get(target)!.velocity
+    return {x:target.x+speed*seconds,z:target.z}
+  }
   return target
 }
 

@@ -339,6 +339,11 @@ export class Mixer {
         this.play('eject',.483,1.31,pan)
         this.tick(1729,.139,.136,866)
         break
+      case 'plate':
+        this.tick(1464,.29,.198,1428)
+        this.tick(3700,.156,.094,3516)
+        this.play('bolt',.465,.761,pan,.07)
+        break
       case 'shatter':
         this.play('eject',level*.63,.41,pan)
         this.wind(1312,.277,level*.293,425)

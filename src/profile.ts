@@ -14,6 +14,7 @@ export interface Profile {
   mode: Difficulty
   records: Record<string,number>
   fastest: Record<string,number>
+  range: Partial<Record<Loadout,number>>
   veteran: Record<string,boolean>
   loadout: Loadout
   outfit: Outfit
@@ -31,10 +32,10 @@ export interface Profile {
 export const presets=['auto','performance','high'] as const
 export type Graphics=typeof presets[number]
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', outfit:'dune', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true,rumble:true,graphics:'auto'}
+const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, range:{}, veteran:{}, loadout:'carbine', outfit:'dune', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true,rumble:true,graphics:'auto'}
 
 export function readProfile(): Profile {
-  const profile:Profile = { ...initial,records:{},fastest:{},veteran:{} }
+  const profile:Profile = { ...initial,records:{},fastest:{},range:{},veteran:{} }
   if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) profile.lead=profile.shake=profile.rumble=false
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
@@ -59,6 +60,10 @@ export function readProfile(): Profile {
       profile.veteran[id]=raw.veteran?.[id]===true
     }
     if (!Object.hasOwn(weapons,profile.loadout)) profile.loadout = 'carbine'
+    for(const k of Object.keys(weapons) as Loadout[]) {
+      const time=raw.range?.[k]
+      if(Number.isFinite(time) && time>0) profile.range[k]=time
+    }
     if (!presets.includes(profile.graphics)) profile.graphics='auto'
     if (!Object.hasOwn(uniforms,profile.outfit) || !available(profile.outfit,progress(profile))) profile.outfit='dune'
   } catch { /* Local progress is optional. */ }
@@ -72,6 +77,12 @@ export function saveProfile(data: Profile) {
 /** Preserve campaign personal bests across replays. Last Stand banks each
  * cleared wave immediately, even if the player never makes it to the pad. */
 export function recordRun(profile:Profile,b:Battle) {
+  if(b.practice) {
+    if(b.state==='won' && b.practice.time>0) {
+      profile.range[b.loadout]=Math.min(profile.range[b.loadout]??Infinity,b.practice.time)
+    }
+    return
+  }
   const {id}=b.level
   const score=b.score
   profile.best=Math.max(profile.best,score)

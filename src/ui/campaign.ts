@@ -23,7 +23,7 @@ export function campaign(profile:Profile) {
   let earned=0
   const rows=missions.map((create,index)=>{
     const level=create(), id=level.id, kind=level.assignment.kind
-    if (kind==='waves') return ''
+    if (kind==='waves'||kind==='practice') return ''
     const score=profile.records[id], time=profile.fastest[id]
     const list=awards(level,!!score,time,profile.veteran[id])
     earned+=list.filter(a=>a.earned).length

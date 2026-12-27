@@ -2,7 +2,7 @@ import { rollingStock } from './train'
 import type { Assignment } from './orders'
 import type { Point, Rect } from './math'
 
-export type CoverKind = 'engine' | 'railgun' | 'wreck' | 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate' | 'tank' | 'pine'
+export type CoverKind = 'plate' | 'engine' | 'railgun' | 'wreck' | 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate' | 'tank' | 'pine'
 export interface Cover extends Rect {
   kind: CoverKind
   hp: number

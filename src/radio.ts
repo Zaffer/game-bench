@@ -56,6 +56,7 @@ export class Radio {
   private current?: Call
 
   update(b:Battle):Call|undefined {
+    if(b.level.assignment.kind==='practice') return
     const now=b.elapsed
     const play=(id:Message)=>{
       const clip=calls[id]

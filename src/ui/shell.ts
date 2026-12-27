@@ -277,7 +277,7 @@ export class Shell {
     const text=b.exfil?'Reach the landing pad and hold the ring for '+b.extractionTime+' seconds while the helicopter boards.':b.level.briefing
     const task=b.exfil?'Extract':b.orders.task
     const status=b.exfil?Math.floor(100*b.extraction/b.extractionTime)+'%':b.orders.status
-    const target=kind==='waves'?b.waves!.name:'Under '+timeText(objectives[kind].par)
+    const target=kind==='waves'?b.waves!.name:kind==='practice'?b.weapon.name:'Under '+timeText(objectives[kind].par)
     this.content.innerHTML=`<section class="panel pause">
       <div class="pause-menu">
         <small>${b.level.name} &nbsp; / &nbsp; ${b.mode}</small>

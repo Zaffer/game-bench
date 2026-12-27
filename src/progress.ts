@@ -17,7 +17,7 @@ export function timeText(t:number) {
 
 export function awards(level:Level,complete:boolean,time:number,veteran:boolean) {
   const kind=level.assignment.kind
-  if(kind==='waves') return []
+  if(kind==='waves'||kind==='practice') return []
   const {par}=objectives[kind]
   return [
     {label:'Extract',earned:complete},
