@@ -40,13 +40,15 @@ export class Pilot {
     const objectives=b.level.assignment.kind==='raid'?b.remaining:b.orders.markers
     const escort=b.orders instanceof Escort && !b.exfil ? b.orders : null
     const gate=escort?.gates.find(g=>g.hp>0 && distance(p,g)<10.4)
+    const rail=b.train?.guns.filter(g=>g.car.kind==='railgun')
+    const gun=rail && (rail[this.order]??rail[0])?.car
     const hostiles=b.waves && !b.exfil ? b.enemies.filter(e=>e.hp>0)
       .sort((a,c)=>distance(p,a)-distance(p,c)) : []
-    const target=escort ? {x:3.1,z:escort.truck.z-2.93} :
-      objectives[this.order] ?? objectives[0] ?? hostiles[0] ?? (b.waves&&!b.exfil ? {x:0,z:2} : b.level.extract)
+    const target=gun??(escort ? {x:3.1,z:escort.truck.z-2.93} :
+      objectives[this.order] ?? objectives[0] ?? hostiles[0] ?? (b.waves&&!b.exfil ? {x:0,z:2} : b.level.extract))
     if (!this.target || distance(this.target,target)>.67) {
       this.nav.invalidate()
-      this.nav.update(target)
+      this.nav.update(gun?{x:gun.x,z:gun.z+(skill.focus?7.26:3.19)}:target)
       this.target = {x:target.x,z:target.z}
     }
     const cmd = neutral()
@@ -55,7 +57,8 @@ export class Pilot {
     const relay = b.remaining.length && dist<9 &&
       b.clear(p,along(p,dir,Math.max(.5,dist-1.93)))
     const armor=b.armor && !b.armor.cleared && !b.exfil ? b.armor : null
-    const canBomb=armor && dist<12 && b.clear(p,along(p,dir,Math.max(.5,dist-3.57)))
+    const hitRail=gun && dist<15 && b.clear(p,gun,.05,gun)
+    const canBomb=hitRail || armor && dist<12 && b.clear(p,along(p,dir,Math.max(.5,dist-3.57)))
     const nearby = b.enemies.filter(e=>e.hp>0 && distance(p,e)<10.3 && b.clear(p,e))
       .sort((a,c)=>distance(p,a)-distance(p,c))
     const close = nearby[0]
@@ -91,7 +94,12 @@ export class Pilot {
       if(!b.clear(p,next,.58)||Math.abs(next.x)>17||Math.abs(next.z)>16) this.order=1-this.order
       cmd.move={x:Math.sin(theta)*skill.pace,z:Math.cos(theta)*skill.pace}
     }
-    if(canBomb && skill.focus && dist<9.5) {
+    if(gun && skill.focus && p.z<9.4) {
+      const offset={x:gun.x+Math.sin(b.elapsed*3)*2.16,z:gun.z+7.1+Math.sin(b.elapsed*2.19)*1.6}
+      const theta=angle(p,offset)
+      cmd.move={x:Math.sin(theta)*skill.pace,z:Math.cos(theta)*skill.pace}
+    }
+    if(!gun && canBomb && skill.focus && dist<9.5) {
       const offset=along(target,dir+Math.PI+(this.order?.96:-.96),6.9)
       const theta=angle(p,offset)
       cmd.move={x:Math.sin(theta)*skill.pace,z:Math.cos(theta)*skill.pace}
@@ -125,7 +133,7 @@ export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mod
     cmd.grenade = false
     cmd.roll = false
     cmd.reload = false
-    if (b.events.some(e=>e.type==='rescued'||e.type==='relay'||e.type==='captured'||e.type==='barricade'||e.type==='tank')) resolved++
+    if (b.events.some(e=>e.type==='disabled'||e.type==='rescued'||e.type==='relay'||e.type==='captured'||e.type==='barricade'||e.type==='tank')) resolved++
     b.events.length = 0
   }
   return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:b.waves?.completed??resolved,accuracy:b.hits/Math.max(1,b.shots)}

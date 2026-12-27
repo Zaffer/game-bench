@@ -68,7 +68,8 @@ export class Radio {
     const has=(type:Battle['events'][number]['type'])=>b.events.some(e=>e.type===type)
     if (has('lost')) return play('lost')
     if (has('won')) return play('won')
-    if (has('extract')) return play('pad')
+    if (has('extract')) return play(b.train?'clear':'pad')
+    if (has('disabled') && b.train?.remaining) return play(b.train.remaining===2?'twoGuns':'lastGun')
     if (has('rescued')) return play('found')
     if (has('ambush')) return play('defend')
     if (has('relay') && b.remaining.length===1) return play('one')
@@ -81,6 +82,7 @@ export class Radio {
     if(has('roadblock')) return play('gate')
     if(!b.events.length || now<this.busyUntil+.69) return
     const due=(id:Message,interval:number)=>now-(this.recent.get(id)??-Infinity)>interval
+    if(has('artillery') && due('artillery',14)) return play('artillery')
     if(has('mortar') && due('mortar',15)) return play('mortar')
     if(has('warning') && due('sniper',19)) return play('sniper')
     if(has('hurt') && b.player.hp<=32 && due('hurt',31)) return play('hurt')

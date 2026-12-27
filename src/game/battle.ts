@@ -1,3 +1,4 @@
+import { Train } from './train'
 import { wading } from './river'
 import { Patrol } from './patrol'
 import { Waves } from './waves'
@@ -78,6 +79,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number; yaw:number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
+  | 'disabled' | 'derail' | 'artillery'
   | 'ambush' | 'treat' | 'rescued' | 'covering'
   | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
   | 'relay' | 'roadblock' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'drone' | 'wave' | 'waveClear' | 'cannon' | 'mortar' | 'tank'
@@ -146,7 +148,7 @@ export class Battle {
 
   constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194, readonly mode: Difficulty = 'regular') {
     this.nav = new Navigation(level)
-    this.vehicles=level.cover.filter(c=>c.kind==='carrier'||c.kind==='tank')
+    this.vehicles=level.cover.filter(c=>c.kind==='carrier'||c.kind==='tank'||c.kind==='engine'||c.kind==='railgun')
     this.rng = new Random(seed)
     this.kit=new Kit(loadout)
     this.weapon = this.kit.weapon
@@ -155,7 +157,7 @@ export class Battle {
       invulnerable: 0, grenades: this.kit.capacity, grenadeTimer: 0,
       rolling: 0, rollYaw: 0, rollCooldown: 0,
     }
-    this.orders = assign(level,seed)
+    this.orders = assign(level,seed,mode)
     if (this.orders instanceof Armor && this.mode==='recruit') {
       const t=this.orders.tank
       t.hp=t.maxHp=Math.round(t.maxHp*.78)
@@ -166,6 +168,8 @@ export class Battle {
     }
   }
 
+  get train() {return this.orders instanceof Train ? this.orders:undefined}
+  get salvos() {return this.armor?.salvos??this.train?.salvos}
   get patrol() {return this.orders instanceof Patrol ? this.orders:undefined}
   get extractionTime() {return this.patrol?.holdTime??EXTRACTION_TIME}
   get waves(){return this.orders instanceof Waves ? this.orders:undefined}
@@ -177,7 +181,7 @@ export class Battle {
     return this.score - old
   }
 
-  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate' || b.kind==='tank')) }
+  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate' || b.kind==='tank' || b.kind==='railgun')) }
 
   refreshRoutes() {
     this.nav.invalidate()
@@ -434,6 +438,7 @@ export class Battle {
         const yaw = Math.atan2(dx, dz)
         if ('kind' in target) {
           this.event('spark', r, yaw)
+          if (r.friendly && !r.owner && target.maxHp < Infinity && !r.pierced?.length) this.hits++
           if (r.friendly && target.kind==='tank' && dz>0 && r.z<=target.z-target.d/2) {
             // Only direct fire into the engine deck. Rate-limit the callout,
             // but apply damage from every pellet in a shotgun volley.
@@ -442,10 +447,9 @@ export class Battle {
               this.lastRearHit=this.elapsed
             }
             this.damageCover(target,2*r.damage,true)
-          } else if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank')) {
+          } else if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank' && target.kind !== 'railgun')) {
             this.damageCover(target, r.damage, r.friendly)
           }
-          if (r.friendly && !r.owner && target.maxHp < Infinity && !r.pierced?.length) this.hits++
         } else if ('role' in target) {
           if (!r.owner && !r.pierced?.length) this.hits++
           this.damageEnemy(target, r.damage, yaw)
@@ -536,7 +540,10 @@ export class Battle {
     if (b.hp > 0) return
     this.refreshRoutes()
     if (b.kind === 'barrel') this.explode(b, 4, 180, false)
-    else if (b.kind==='tank') {
+    else if (b.kind==='railgun' && this.train) {
+      this.train.disable(this,b)
+      this.explode(b,4.74,243,true)
+    } else if (b.kind==='tank') {
       this.event('tank',b,0,this.award(5000))
       this.explode(b,5.9,425,true)
       this.drop(b,'medkit')

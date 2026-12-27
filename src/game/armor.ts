@@ -98,13 +98,17 @@ export class Armor implements Orders {
         this.salvos.push({...center,time:0,duration:(training?2.07:1.63)+i*.175,radius:2.663})
       }
     }
-    for(let i=this.salvos.length-1;i>=0;i--){
-      const impact=this.salvos[i]
-      impact.time+=dt
-      if(impact.time<impact.duration) continue
-      b.event('blast',impact,0,impact.radius)
-      if(distance(impact,b.player)<impact.radius) b.hurt(34,angle(impact,b.player))
-      this.salvos.splice(i,1)
-    }
+    advanceSalvos(b,this.salvos,dt)
+  }
+}
+
+export function advanceSalvos(b:Battle,salvos:Salvo[],dt:number) {
+  for(let i=salvos.length-1;i>=0;i--){
+    const impact=salvos[i]
+    impact.time+=dt
+    if(impact.time<impact.duration) continue
+    b.event('blast',impact,0,impact.radius)
+    if(distance(impact,b.player)<impact.radius) b.hurt(34,angle(impact,b.player))
+    salvos.splice(i,1)
   }
 }

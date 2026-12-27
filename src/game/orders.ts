@@ -1,3 +1,4 @@
+import { Train } from './train'
 import { Patrol } from './patrol'
 import { Waves } from './waves'
 import { Armor } from './armor'
@@ -8,6 +9,7 @@ import { clamp, distance } from './math'
 import type { Point } from './math'
 
 export type Assignment =
+  | { kind:'train' }
   | { kind:'rescue'; sites:Point[] }
   | { kind:'waves' }
   | { kind:'raid' }
@@ -157,8 +159,9 @@ export class Escort implements Orders {
   }
 }
 
-export function assign(level:Level,seed:number):Orders {
+export function assign(level:Level,seed:number,mode:Difficulty):Orders {
   switch(level.assignment.kind) {
+    case 'train': return new Train(level,mode)
     case 'rescue': return new Patrol(level.assignment.sites)
     case 'waves': return new Waves(level,seed)
     case 'armor': return new Armor(level)

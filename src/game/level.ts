@@ -1,7 +1,8 @@
+import { rollingStock } from './train'
 import type { Assignment } from './orders'
 import type { Point, Rect } from './math'
 
-export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate' | 'tank' | 'pine'
+export type CoverKind = 'engine' | 'railgun' | 'wreck' | 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate' | 'tank' | 'pine'
 export interface Cover extends Rect {
   kind: CoverKind
   hp: number
@@ -373,6 +374,62 @@ export function delta():Level {
     id:'delta',name:'Lost Patrol',assignment:{kind:'rescue',sites},
     briefing:'Hold each ring to revive a soldier. Your squad will follow you and cover the retreat to the pad.',
     width:48,depth:62,start:{x:0,z:26.86},extract:{x:0,z:-25.84},cover,guards,
+  }
+}
+
+/** The train occupies a clear right of way. Open approaches on both ends
+ * let players get behind the guns or aim a strike along the moving cars. */
+export function terminal():Level {
+  const {cover,guards,add,guard,crate,drum,wall}=layout()
+  cover.push(...rollingStock())
+  for(const s of [-1,1]) {
+    const boxcar=(x:number,z:number)=>add('container',x*s,z,6.24,2.643)
+    boxcar(14.25,23.87)
+    boxcar(23.63,22.6)
+    wall(s*6.57,20.85,5.16)
+    crate(s*8.47,22.19)
+    add('mast',s*4.84,26.17,1.46,1.46)
+    drum(s*5.14,19.46)
+    add('truck',s*22.67,14.63,2.73,5.21)
+    add('hut',s*12.62,14.72,6.67,5.47)
+    wall(s*4.86,10.21,5.71)
+    crate(s*7.85,11.53)
+    drum(s*6.46,8.91)
+    boxcar(28.18,7.41)
+    wall(s*17.56,6.1,4.35)
+    crate(s*16.13,7.41)
+    add('mast',s*11.18,4.34,1.46,1.46)
+    guard('rifle',s*2.34,18.16)
+    guard('rusher',s*7.19,15.22)
+    guard('rifle',s*3.59,7.6)
+    guard('heavy',s*14.09,7.5,'rifle')
+    guard('sniper',s*18.63,4.13)
+    guard('rusher',s*24.55,9.61)
+    // Goods yard and switching station across the tracks.
+    boxcar(24.08,-12.4)
+    wall(s*8.44,-10.4,4.77)
+    crate(s*7.25,-11.78)
+    drum(s*9.97,-9.17)
+    add('mast',s*15.1,-9.32,1.46,1.46)
+    add('hut',s*17.86,-18.02,7.25,5.31)
+    boxcar(10.89,-25.26)
+    boxcar(19.54,-24.93)
+    add('truck',s*27.94,-21.17,2.73,5.21)
+    guard('rifle',s*4.27,-14.81)
+    guard('rifle',s*11.46,-19.18)
+    guard('rusher',s*14.52,-13.87)
+  }
+  wall(.17,15.49,4.37)
+  crate(-2.04,14.14)
+  wall(-1.07,-17.81,6.74)
+  crate(2.64,-19.21)
+  drum(-1.96,-16.42)
+  guard('heavy',-.42,-19.51,'rifle')
+  guard('sniper',6.94,-22.95)
+  return {
+    id:'terminal',name:'Midnight Rail',assignment:{kind:'train'},
+    briefing:'Destroy all three rail guns. The center gun calls artillery. Aim airstrikes along the tracks.',
+    width:64,depth:58,start:{x:0,z:24.58},extract:{x:0,z:-23.912},cover,guards,
   }
 }
 
