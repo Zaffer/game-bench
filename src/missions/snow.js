@@ -9,7 +9,7 @@ const terms = [[-33, 6], [32, 0], [0, -26]], sams = [[-30, -34], [30, -36], [0, 
 export const snow = {
   id: 'snow', num: 5, title: 'WHITEOUT', place: 'Station Kestrel, 2,900 m', clock: '07:31', theatre: 'snow', music: 'snow',
   brief: 'Everything so far was on the way here. Station Kestrel has three launchers on the pad and one on tracks. Lock the terminals, wreck the launchers, and do not let the crawler reach the ridge. There is no second attempt at this one.',
-  outro: 'Nothing left the ground today except you.', par: 600, intel: 2,
+  outro: 'Nothing left the ground today except you.', epilogue: 'That was the last of them. If your hands are still steady: the wire at Firebase Anvil needs holding, five machines with names need finding, and there is always Veteran.', par: 600, intel: 2,
   foes: ['heavy', 'shield', 'flamer', 'sniper', 'apc', 'behemoth'],
   look: { cloud: 0.5, sun: [0.62, 0.5, 0.5], sunCol: '#ffe0bd', sunI: 5.0, sky: '#bcd4ee', bounce: '#b9c7d8', fill: 1.55, envI: 0.7, fog: ['#cfdbe6', 36, 100], exposure: 0.88, tintLo: '#d4e4ff', tintHi: '#fffaf0', sat: 1.1, contrast: 1.12, dust: '#eef4f8', grime: '#8b97a3', grimeAmt: 0.35, cover: '#cfdae4', coverAmt: 0.72, weather: 'snow', wind: [1, 0.25], windAmt: 0.9, rim: 1.3, bloom: 0.2, vig: 0.36 },
   level: { size: 200, bounds: B, printCol: '#7f93a8', printA: 0.7, trackCol: '#63738a', trackA: 0.8,

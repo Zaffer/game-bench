@@ -7,7 +7,7 @@ export class Director {
   constructor(g) { this.g = g; this.tokens = new Map(); this.bodies = []; this.queue = []; }
   clear() { this.tokens.clear(); this.bodies.length = 0; this.queue.length = 0; }
   // Only a few enemies may be shooting at once, so a crowd is pressure rather than a coin toss.
-  token(u) { const now = this.g.time; for (const [k, t] of this.tokens) if (!k.alive || now > t) this.tokens.delete(k); if (this.tokens.has(u)) return true; if (this.tokens.size >= this.g.diff.tokens + (this.g.tokenBonus ?? 0)) return false; this.tokens.set(u, now + 3.2); return true; }
+  token(u) { if (this.g.over && this.g.win) return false; const now = this.g.time; for (const [k, t] of this.tokens) if (!k.alive || now > t) this.tokens.delete(k); if (this.tokens.has(u)) return true; if (this.tokens.size >= this.g.diff.tokens + (this.g.tokenBonus ?? 0)) return false; this.tokens.set(u, now + 3.2); return true; }
   release(u) { this.tokens.delete(u); }
   make(type, x, z, o = {}) { const g = this.g; if (ROLES[type]) return new Soldier(g, type, x, z, o); return { kami: () => new Drone(g, 'kami', x, z, o), gun: () => new Drone(g, 'gun', x, z, o), technical: () => new Technical(g, x, z, o), apc: () => new Apc(g, x, z, o), tank: () => new Tank(g, x, z, o), basilisk: () => new Basilisk(g, x, z, o), gunship: () => new Gunship(g, x, z, o), turret: () => new Turret(g, x, z, o) }[type](); }
   // Spawn a group just out of sight around a point, arriving over time.

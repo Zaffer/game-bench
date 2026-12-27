@@ -42,7 +42,7 @@ export class Hud {
   weapon(p) { this.cache.gn = null; void p; }
   deny() { this.o.sup.classList.remove('no'); void this.o.sup.offsetWidth; this.o.sup.classList.add('no'); }
   scorePop() { this.o.score.classList.remove('pop'); void this.o.score.offsetWidth; this.o.score.classList.add('pop'); }
-  bossIntro(u) { this.bossU = u; this.o.bn.textContent = u.name; this.o.bt.textContent = u.title ?? ''; this.o.boss.hidden = false; this.bg = 1; this.banner(u.name, u.title ?? '', 2.6); }
+  bossIntro(u) { this.bossU = u; this.o.bn.textContent = u.name; this.o.bt.textContent = u.title ?? ''; this.o.boss.hidden = false; this.bg = 1; this.banner(u.name, u.title ?? '', 2.6); this.g?.cinema('boss', { u }); }
   boss(u) { if (u.isBoss) { this.bossU = u; } }
   hitmark(k) { this.hm = 0.13; if (k) this.hk = 0.24; }
   hitFrom(p, i) { const a = i.owner && i.owner.x !== undefined ? Math.atan2(i.owner.x - p.x, i.owner.z - p.z) : i.dx || i.dz ? Math.atan2(-i.dx, -i.dz) : null; if (a !== null) this.dirs.push({ a, t: 1 }); if (this.dirs.length > 6) this.dirs.shift(); }

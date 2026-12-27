@@ -70,7 +70,7 @@ export class AudioEngine {
   volumes() { if (!this.ready) return; const s = this.s, t = this.ctx.currentTime; this.master.gain.setTargetAtTime(s.master, t, 0.03); this.sfx.gain.setTargetAtTime(s.sfx, t, 0.03); this.uiBus.gain.setTargetAtTime(s.sfx * 0.9, t, 0.03); this.mus.gain.setTargetAtTime(s.music * 1.25, t, 0.03); }
   resume() { if (this.ctx?.state === 'suspended') this.ctx.resume(); }
   _play(name, vol, pan, rate, bus, send) {
-    const v = this.b[name]; if (!v || !this.ready || this.ctx.state !== 'running') return; const now = this.ctx.currentTime; const lim = name === 'step' ? 0.05 : 0.022; if (now - (this.last[name] ?? 0) < lim) return; this.last[name] = now; if ((this.live ?? 0) > 56 && vol < 0.35) return;
+    const v = this.b[name]; if (!v || !Number.isFinite(vol + pan + rate) || !this.ready || this.ctx.state !== 'running') return; const now = this.ctx.currentTime; const lim = name === 'step' ? 0.05 : 0.022; if (now - (this.last[name] ?? 0) < lim) return; this.last[name] = now; if ((this.live ?? 0) > 56 && vol < 0.35) return;
     const s = this.ctx.createBufferSource(); s.buffer = pick(v); s.playbackRate.value = rate; const g = this.ctx.createGain(); g.gain.value = vol; let node = g; if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.85, 0.85); g.connect(p); node = p; } s.connect(g); node.connect(bus); if (send) { const q = this.ctx.createGain(); q.gain.value = send; node.connect(q); q.connect(this.rev); } this.live = (this.live ?? 0) + 1; s.onended = () => { this.live--; }; s.start();
   }
   at(name, x, z, vol = 1) { const dx = x - this.lx, dz = z - this.lz, d = Math.hypot(dx, dz), a = 1 / (1 + (d / 13) ** 2); if (a * vol < 0.03) return; const big = name.startsWith('explode') || name === 'tankgun'; this._play(name, vol * a * (big ? 1.15 : 0.75), dx / 17, rnd(0.93, 1.07), this.sfx, big ? 0.5 : 0.12); if (big) this.dip(name === 'explodeBig' ? 0.45 : 0.7); }
@@ -81,7 +81,7 @@ export class AudioEngine {
   loop(id, name, vol, rate = 1) { this.want[id] = { name, vol, rate, pan: 0 }; }
   loopAt(name, x, z, vol) { const dx = x - this.lx, d = Math.hypot(dx, z - this.lz), v = vol / (1 + (d / 12) ** 2), w = this.want[name]; if (!w || v > w.vol) this.want[name] = { name, vol: v, rate: 1, pan: dx / 20 }; }
   frame(x, z, hp) {
-    this.lx = x; this.lz = z; if (!this.ready) return; const t = this.ctx.currentTime;
+    if (!Number.isFinite(x + z)) return; this.lx = x; this.lz = z; if (!this.ready) return; const t = this.ctx.currentTime;
     for (const id in this.want) { const w = this.want[id]; let l = this.loops[id]; if (!l) { if (w.vol < 0.01) continue; const s = this.ctx.createBufferSource(); s.buffer = this.b['L_' + w.name][0]; s.loop = true; const g = this.ctx.createGain(); g.gain.value = 0; const p = this.ctx.createStereoPanner(); s.connect(g); g.connect(p); p.connect(this.sfx); s.start(); l = this.loops[id] = { s, g, p, idle: 0 }; } l.g.gain.setTargetAtTime(w.vol * 0.55, t, 0.06); l.s.playbackRate.setTargetAtTime(w.rate, t, 0.05); l.p.pan.setTargetAtTime(clamp(w.pan, -0.8, 0.8), t, 0.05); l.idle = 0; }
     for (const id in this.loops) if (!this.want[id]) { const l = this.loops[id]; l.g.gain.setTargetAtTime(0, t, 0.1); if (++l.idle > 90) { l.s.stop(); delete this.loops[id]; } } this.want = {};
     const f = hp < 0.3 ? lerp(700, 5000, hp / 0.3) : 20000; if (Math.abs((this._f ?? 0) - f) > 50) { this._f = f; this.lp.frequency.setTargetAtTime(f, t, 0.12); }

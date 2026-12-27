@@ -115,7 +115,7 @@ export class Player {
   airTarget(a) { let best = null, bd = 0.22; for (const e of this.g.enemies) if (e.alive && e.air) { const q = Math.abs(wrapAngle(Math.atan2(e.x - this.x, e.z - this.z) - a)); if (q < bd) { bd = q; best = e; } } return best; }
 
   takeHit(dmg, i) {
-    if (!this.alive || this.dead || this.inv > 0) return; if (this.rolling && i.src === 'bullet') return; if (this.vehicle) return this.vehicle.takeHit(dmg, i); if (this.down) return;
+    if (!this.alive || this.dead || this.inv > 0 || (this.g.over && this.g.win)) return; if (this.rolling && i.src === 'bullet') return; if (this.vehicle) return this.vehicle.takeHit(dmg, i); if (this.down) return;
     if (i.team === 1 || i.team === 2) dmg *= i.src === 'bullet' ? this.g.diff.dmg : 1; if (i.burn && !this.rolling) this.burnT = Math.max(this.burnT, 1.1);
     this.vx += (i.dx ?? 0) * (i.knock ?? 0) * 0.5; this.vz += (i.dz ?? 0) * (i.knock ?? 0) * 0.5; this.hurt(dmg, i);
   }
@@ -134,7 +134,7 @@ export class Player {
   pose(dt) { const w = this.gun.w; this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.down ? 0 : this.vx, vz: this.down ? 0 : this.vz, crouch: this.down ? 1.6 : this.holdSup ? 0.5 : 0, reload: this.reloadT, roll: this.rollT >= 0 ? Math.min(1, this.rollT) : -1, rollDir: this.rollDir, throwT: this.throwT, low: this.swapT > 0 ? 1 : 0, hold: { type: w.hold ?? 'rifle', len: w.len, fz: w.hold === 'pistol' ? 0.02 : 0.36 }, down: this.down ? 1 : 0 }, dt); }
   draw(cast) {
     if (this.vehicle || (this.inv > 0 && this.inv < 1.1 && !this.dead && Math.sin(this.inv * 50) > 0.4)) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.7, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
-    if (!this.dead) { const c = this.idx ? '#5fd0ff' : '#ffd23f'; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
+    if (!this.dead && !(this.g.over && this.g.win)) { const c = this.idx ? '#5fd0ff' : '#ffd23f'; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
   }
   addCharge(n) { this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }

@@ -58,7 +58,7 @@ export async function launch({ url = 'http://127.0.0.1:47811/', width = 1280, he
     await page.waitForTimeout(150);
   }
   page.on('console', (m) => { const t = m.text(); if (/GPU stall/.test(t)) return; if (m.type() === 'error' || m.type() === 'warning') errors.push(t); if (verbose) console.log(`[${m.type()}]`, t.slice(0, 1200)); });
-  page.on('pageerror', (e) => { errors.push('PAGEERROR ' + e.message); console.log('PAGEERROR', e.message, (e.stack ?? '').split('\n').slice(1, 4).join(' | ')); });
+  page.on('pageerror', (e) => { const dup = errors.includes('PAGEERROR ' + e.message); errors.push('PAGEERROR ' + e.message); if (!dup) console.log('PAGEERROR', e.message, (e.stack ?? '').split('\n').slice(1, 4).join(' | ')); });
   await page.addInitScript(inject);
   await page.goto(url);
   const shot = async (path, opts = {}) => {
