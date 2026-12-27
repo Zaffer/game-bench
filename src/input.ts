@@ -99,7 +99,7 @@ export class Input {
     }
   }
 
-  get stickSize() { return clamp(innerWidth / 11, 47, 76) }
+  get stickSize() { return clamp(Math.min(innerWidth / 9, innerHeight / 6.2), 43, 75) }
 
   reset() {
     this.left = this.right = undefined

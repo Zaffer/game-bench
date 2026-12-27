@@ -511,3 +511,7 @@ h1:has(.printed) span { opacity: 0; }
   [data-view=armory] .panel>.choice { margin:0; height:100%; font-size:.931em; }
   [data-view=armory] .choice i { display:none; }
 }
+@media (max-aspect-ratio:7/10) {
+  .poster::after { background:linear-gradient(0deg,#091519 8%,#091519f5 26%,#081517b8 42%,#05131793 66%,transparent 78%); }
+  .operation { text-shadow:0 1px 5px #381700b5; color:#ff8f36; }
+}

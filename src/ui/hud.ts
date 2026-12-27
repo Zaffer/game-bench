@@ -1,3 +1,4 @@
+import type { Rect } from '../game/math'
 import type { Battle } from '../game/battle'
 import { EXTRACTION_TIME } from '../game/battle'
 import type { Input } from '../input'
@@ -6,6 +7,7 @@ import { scoreText, timeText } from './shell'
 
 export class Hud {
   private fields = new Map<string, HTMLElement>()
+  private bounds?:Rect[]
   private radar: CanvasRenderingContext2D
   constructor(private el: HTMLElement) {
     el.innerHTML = `
@@ -43,6 +45,19 @@ export class Hud {
       <div class="tutorial" data-field="tips"></div>`
     for (const item of el.querySelectorAll<HTMLElement>('[data-field]')) this.fields.set(item.dataset.field!,item)
     this.radar = el.querySelector('canvas')!.getContext('2d')!
+    const invalidate=new ResizeObserver(()=>{this.bounds=undefined})
+    invalidate.observe(el)
+    for (const panel of el.children) invalidate.observe(panel)
+  }
+
+  get reserved():Rect[] {
+    if(!this.bounds) {
+      this.bounds=[...this.el.children].flatMap(panel=>{
+        const r=panel.getBoundingClientRect()
+        return r.width?[{x:r.left+r.width*.5,z:r.top+r.height*.5,w:r.width,d:r.height}]:[]
+      })
+    }
+    return this.bounds
   }
 
   private plot(b:Battle) {
@@ -99,6 +114,7 @@ export class Hud {
   update(b: Battle,input:Input) {
     const mob = input.device === 'touch', pad = input.device === 'pad'
     if (this.el.dataset.device !== input.device) {
+      this.bounds=undefined
       this.el.dataset.device = input.device
       this.fields.get('tips')!.innerHTML = pad ?
         '<kbd>LS</kbd> Move <kbd>RS</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag' :

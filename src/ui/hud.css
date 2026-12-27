@@ -98,14 +98,13 @@ kbd { font:500 .64em/1 var(--mono); }
 .tutorial kbd { display:inline-block; background:#fff0ce; color:#131c21; font-size:.827em; padding:.249em .43em; }
 .tutorial kbd:not(:first-child) { margin-left:.601em; }
 #hud[data-device=touch] .tutorial, #hud[data-device=touch] kbd { display:none; }
-#hud[data-device=touch] .supplies { left:auto; right:0; flex-direction:column; bottom:5.3em; }
+#hud[data-device=touch] .supplies { left:auto; right:12.88em; bottom:0; }
 #hud[data-device=touch] .supplies button { padding:0; width:3.58em; height:3.58em; border-radius:50%; background:#111b22b0; overflow:hidden; }
 #hud[data-device=touch] .supplies i { bottom:.437em; left:20%; right:20%; }
 @media (max-width:900px), (max-height:540px) {
   #hud { --u:13px; }
   .brief svg { display:none; }
   .tutorial { bottom:21%; }
-  #hud[data-device=touch] .supplies { right:29%; bottom:0; flex-direction:row; }
 }
 @media (max-width:595px) {
   #hud { --u:12px; }
@@ -115,7 +114,6 @@ kbd { font:500 .64em/1 var(--mono); }
   .map { flex-direction:column-reverse; align-items:flex-end; }
   .vitals,.mag { width:10.41em; }
   .points { left:59%; }
-  #hud[data-device=touch] .supplies { right:0; bottom:17.9em; }
 }
 #shade, #wound {
   position:absolute;
@@ -158,7 +156,6 @@ kbd { font:500 .64em/1 var(--mono); }
 #hud[data-device=touch] .supplies [data-trigger=strike].ready { background:#ff9827; }
 @media (max-width:660px) {
   #hud:not([data-device=touch]) .supplies { bottom:5em; left:0; }
-  #hud[data-device=touch] .supplies { bottom:5em; right:0; flex-direction:column; }
 }
 .brief:has(.boss:not([hidden])) { padding-bottom:1.4em; }
 .boss {
@@ -185,3 +182,15 @@ kbd { font:500 .64em/1 var(--mono); }
   background:#070e18;
 }
 .boss::after { left:67%; }
+@media(max-width:595px) {
+  #hud[data-device=touch] .supplies { right:50%; transform:translateX(50%); gap:.36em; }
+  #hud[data-device=touch] .vitals,#hud[data-device=touch] .mag { width:min(25vw,10.4em); padding:.69em; }
+  #hud[data-device=touch] .gun { display:none; }
+  #hud[data-device=touch] .mag { justify-items:end; grid-template-columns:1fr; }
+}
+@media(max-width:364px) {
+  #hud[data-device=touch] .vitals,#hud[data-device=touch] .mag { width:22.5vw; padding:.61em .45em; }
+  #hud[data-device=touch] .supplies button { width:3.33em; height:3.33em; }
+  #hud .points { left:62%; }
+  .brief { padding:.55em .431em; }
+}

@@ -77,12 +77,12 @@ async function deploy(index=profile.mission) {
   }
   settings()
   field.hidden = false
-  overlay = new Overlay(document.querySelector('#overlay')!, stage,input)
+  overlay = new Overlay(document.querySelector('#overlay')!, stage,input,hud)
   input.pointer = {x:innerWidth/2,y:innerHeight*.273}
   stage.resize()
   stage.render(0)
-  overlay.draw(0)
   hud.update(battle,input)
+  overlay.draw(0)
   accumulator = 0
   resume()
 }

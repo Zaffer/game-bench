@@ -1,8 +1,10 @@
+import type { Hud } from './hud'
+import { placePin } from './placement'
 import type { Armor } from '../game/armor'
 import { EXTRACT_RADIUS } from '../game/battle'
 import type { BattleEvent } from '../game/battle'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
-import type { Point } from '../game/math'
+import type { Point, Rect } from '../game/math'
 import type { Input } from '../input'
 import { FIRE_HEIGHT, TILT } from '../view/stage'
 import type { Stage } from '../view/stage'
@@ -23,7 +25,8 @@ export class Overlay {
   private shade = document.getElementById('shade')!
   private wound = document.getElementById('wound')!
   private ui = 1
-  constructor(private canvas: HTMLCanvasElement, private stage: Stage, private input: Input) {
+  private panels:Rect[]=[]
+  constructor(private canvas: HTMLCanvasElement, private stage: Stage, private input: Input, private hud:Hud) {
     this.ctx = canvas.getContext('2d')!
     this.wound.style.opacity = '0'
     this.resize()
@@ -220,8 +223,8 @@ export class Overlay {
     const target = stage.screen(p,height)
     const mid = { x:stage.width/2,y:stage.height/2 }
     const dx = target.x-mid.x, dy = target.y-mid.y
-    const inset = Math.min(1,(mid.x-49*ui) / Math.abs(dx),(mid.y-97*ui) / Math.abs(dy))
-    const x = mid.x + dx * inset, y = mid.y + dy * inset
+    const {inset,x,y}=placePin(stage.width,stage.height,ui,target,this.panels)
+    this.panels.push({x,z:y+8*ui,w:37*ui,d:61*ui})
     c.save()
     c.translate(x,y)
     c.scale(ui,ui)
@@ -267,6 +270,13 @@ export class Overlay {
   private objectives() {
     const { stage } = this
     const { battle } = stage
+    this.panels=[...this.hud.reserved]
+    if(this.input.device==='touch') {
+      for(const i of [0,1]) {
+        const at=this.stickCenter(i)
+        this.panels.push({x:at.x,z:at.y,w:this.input.stickSize*1.96,d:this.input.stickSize*1.96})
+      }
+    }
     if (!battle.exfil) {
       for (const m of battle.orders.markers) {
         if (m.radius && distance(m,battle.player)<m.radius) continue
@@ -350,11 +360,19 @@ export class Overlay {
     c.restore()
   }
 
+  private stickCenter(i:number) {
+    const s=i?this.input.right:this.input.left
+    const radius=this.input.stickSize
+    const x=Math.min(innerWidth*.25,radius*1.74)
+    const y=innerHeight-Math.min(innerHeight*.428,radius*1.104+Math.max(74,innerHeight*.137))
+    return s?{x:s.cx,y:s.cy}:{x:i?innerWidth-x:x,y}
+  }
+
   private touch() {
     const radius = this.input.stickSize
     for (const i of [0,1]) {
       const s = i ? this.input.right : this.input.left
-      const at = s ? {x:s.cx,y:s.cy} : { x:i ? innerWidth - 1.72*radius : 1.72*radius, y:innerHeight - radius*2.166 }
+      const at=this.stickCenter(i)
       this.circle(at,radius,'#1320274f')
       this.circle(at,radius,'#fff6d89a',2)
       if (s) {
