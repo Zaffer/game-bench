@@ -502,7 +502,7 @@ h1:has(.printed) span { opacity: 0; }
 
 /* Deployment board */
 [data-view="missions"] .panel {
-  width:min(962px,100%);
+  width:min(70em,100%);
   font-size:clamp(16px,2.08vmin,22px);
 }
 .roster { display:grid; gap:.84em; grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -570,6 +570,12 @@ h1:has(.printed) span { opacity: 0; }
   [data-view="missions"] .difficulty .tabs { margin-bottom:.37em; }
   .mission .recon img { height:clamp(90px,14dvh,116px); }
 }
+@media (min-width:980px) {
+  .roster { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (min-width:721px) and (max-width:979px) {
+  .mission .recon img { height:clamp(92px,11.4dvh,143px); }
+}
 @media (max-width:720px) {
   .roster { grid-template-columns:1fr; gap:.717em; }
   [data-view="missions"] .panel { width:min(495px,100%); padding:1em; font-size:17px; }
@@ -583,6 +589,6 @@ h1:has(.printed) span { opacity: 0; }
 @media (prefers-reduced-motion:reduce) {
   .mission .recon img { transition:none; }
 }
-@media (max-width:1220px) {
+@media (max-width:1490px), (max-aspect-ratio: 3/2) {
   #menu[data-view=missions] .utility { display:none; }
 }

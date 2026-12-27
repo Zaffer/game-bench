@@ -15,6 +15,7 @@ const shots = {
   harbor: { eye:[3.5,8.22,4.28], look:[18.9,2.17,-6.61], fov:28, fog:0x87bdd5 },
   canyon: { eye:[-9.36,4.97,19.2], look:[-.09,1.325,24.7], fov:29, fog:0xeb8044 },
   summit: { eye:[7.6,5.01,7.23], look:[-.14,1.347,-1.78], fov:29, fog:0xc6e1ff },
+  delta:  { eye:[-9.41,4.72,.663], look:[-15.24,1.22,8.16], fov:34, fog:0xb6d892 },
   deck:   { eye:[-20.1,6.07,-16.2], look:[-9.35,1.148,-20.98], fov:32, fog:0x538cba },
 }
 const canvas=document.querySelector('canvas')
@@ -34,7 +35,7 @@ window.still=async index=>{
   const camera=new PerspectiveCamera(fov,innerWidth/innerHeight,.1,143)
   camera.position.set(...eye)
   camera.lookAt(...look)
-  camera.rotateZ([-.038,.024,.057,-.041,-.086][index])
+  camera.rotateZ([-.038,.024,.057,-.041,.041][index]??-.086)
   const sun=scene.children.find(o=>o instanceof DirectionalLight)
   sun.position.set(look[0]-21,25,look[2]+28)
   sun.target.position.set(...look)

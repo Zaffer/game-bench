@@ -3,8 +3,9 @@ import {
 } from 'three/webgpu'
 import type { Battle } from '../game/battle'
 import type { Level } from '../game/level'
+import type { Point } from '../game/math'
 import { TILT } from './projection'
-import { clamp, TAU } from '../game/math'
+import { clamp, distance, TAU } from '../game/math'
 import { Kit } from './geometry'
 
 const hull = 0x45504c
@@ -166,6 +167,27 @@ function winch() {
   return cable
 }
 
+/** With three lines there are six ways to hook up the squad. In projection
+ * a crossing is always longer than swapping the two crossed endpoints. */
+export function rigLines(anchors:Point[],people:Point[]) {
+  let best=Infinity
+  let match=[0,1,2]
+  for(const a of [0,1,2]) for(const b of [0,1,2]) {
+    if(a===b) continue
+    const route=[a,b,3-a-b]
+    const length=route.reduce((total,j,i)=>total+distance(anchors[i],people[j]),0)
+    if(length<best) {
+      best=length
+      match=route
+    }
+  }
+  return match
+}
+
+function project(v:Vector3,y=0) {
+  return {x:v.x,z:v.z*Math.sin(TILT)-(v.y+y)*Math.cos(TILT)}
+}
+
 export class Airlift {
   readonly root = new Group()
   private body = new Group()
@@ -174,6 +196,7 @@ export class Airlift {
   private shade = shadow()
   private cable = winch()
   private lines=[this.cable,this.cable.clone(),this.cable.clone()]
+  private passengers?:Group[]
   private beacon = new MeshBasicMaterial({color:0xff301b})
   private arrival = 0
   private spin = 0
@@ -192,8 +215,8 @@ export class Airlift {
     const k = new Kit()
     k.drum(0,3.721,-7.094,.105,.132,0xffffff)
     k.drum(.714,2.647,-1.484,.105,.132,0xffffff)
-    this.lines[1].position.z+=1.55
-    this.lines[2].position.x*=-1
+    this.lines[1].position.z-=1.14
+    this.lines[2].position.z+=1.66
     this.body.add(craft,this.main,this.tail,...this.lines,new Mesh(k.build(),this.beacon))
     this.root.add(this.body,this.shade)
   }
@@ -201,6 +224,7 @@ export class Airlift {
   sync(b:Battle,dt:number,soldier:Group,patrol:{root:Group}[]) {
     if (!b.exfil) {
       this.root.visible = false
+      this.passengers=undefined
       this.arrival = this.departure = 0
       return
     }
@@ -213,9 +237,14 @@ export class Airlift {
     const fly=exit*exit
     this.body.position.set(x+29*fly,y+2*fly,z-.76*fly)
     this.body.rotation.set(pitch+.173*exit,yaw,bank-.181*exit,'YXZ')
-    const lower=clamp((t-2.14)/1.2,0,1)
+    const lower=clamp((t-2.14)/1.2,0,1)*(patrol.length?clamp((b.extraction-b.extractionTime+2)*.71,0,1):1)
+    if(patrol.length && b.state==='won' && !this.passengers) {
+      const crew=[soldier,...patrol.map(m=>m.root)]
+      const anchors=this.lines.map(line=>project(this.body.localToWorld(line.position.clone())))
+      this.passengers=rigLines(anchors,crew.map(r=>project(r.position,.98))).map(i=>crew[i])
+    }
     for(const [i,line] of this.lines.entries()) {
-      const passenger=i===0?soldier:patrol[i-1]?.root
+      const passenger=this.passengers?.[i]??(i===0?soldier:patrol[i-1]?.root)
       line.visible=!!passenger && lower>0
       if(!passenger) continue
       line.scale.y=(y+.323)*lower

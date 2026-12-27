@@ -1,3 +1,4 @@
+import { operations, SURVIVAL } from '../src/game/level.ts'
 import { harness } from './harness.mjs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -15,7 +16,10 @@ try {
   })
   await page.goto(url+'tests/scenes.html'+(process.env.HIGH?'?high':''))
   const args=process.argv.slice(2)
-  for(const spec of args.length?args:['jet-4','fall290-4','fall590-4','supply-4','supply-3','tank-3','rear-3','uplink-1','exfil-0','exfil-1','exfil-2','exfil-3','exfil-4']){
+  const fixtures=['jet-'+SURVIVAL,'fall290-'+SURVIVAL,'fall590-'+SURVIVAL,
+    'supply-'+SURVIVAL,'supply-3','tank-3','rear-3','uplink-1','river-4','rescue-4','boarding-4',
+    ...operations.map((_,i)=>'exfil-'+i)]
+  for(const spec of args.length?args:fixtures){
     const [id,index]=spec.split('-')
     await page.evaluate(([id,index])=>window.scene(id,index),[id,Number(index)])
     console.log(spec,await page.locator('#battlefield').getAttribute('data-backend'))

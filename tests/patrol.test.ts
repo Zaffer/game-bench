@@ -73,3 +73,20 @@ test('the squad navigates both rescue orders and meets the operator at the helic
     for(const r of b.patrol!.team) expect(distance(r,b.level.extract)).toBeLessThan(3.3)
   }
 })
+
+import { bridges, stream, wading } from '../src/game/river'
+
+test('wading slows a crossing, while bridge travel and rolls stay at full speed',()=>{
+  const speed=(x:number,roll=false)=>{
+    const {b}=camp()
+    Object.assign(b.player,{x,z:stream(x)})
+    for(let step=0;step<24;step++) b.step({...neutral(),move:{x:0,z:1},roll})
+    return b.player.velocity.z
+  }
+  expect(wading({x:6,z:stream(6)})).toBe(true)
+  for(const x of bridges) {
+    expect(wading({x,z:stream(x)})).toBe(false)
+    expect(speed(x)).toBeGreaterThan(speed(6)+1.1)
+    expect(speed(x,true)).toBeCloseTo(speed(6,true),4)
+  }
+})

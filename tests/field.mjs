@@ -1,3 +1,4 @@
+import { SURVIVAL } from '../src/game/level.ts'
 // Record a real-time combat session under the development server. The pilot
 // hooks the input adapter in the test page only. Gameplay code remains intact.
 import { harness } from './harness.mjs'
@@ -52,7 +53,7 @@ try {
   await click('equip')
   if (mission==='0' && mode==='regular') await click('deploy')
   else {
-    await click(mission==='4'?'survival':'missions')
+    await click(Number(mission)===SURVIVAL?'survival':'missions')
     if (mode!=='regular') await click('mode-'+mode)
     await click('launch-'+mission)
   }
@@ -78,7 +79,7 @@ try {
       const [option,index]=await page.evaluate(()=>window.pick())
       console.log('wave',current.wave,'selected',option)
       await click('pick-'+index)
-    } else if (!current.playing || current.elapsed>(mission==='4'?60*Number(lastWave):100)) break
+    } else if (!current.playing || current.elapsed>(Number(mission)===SURVIVAL?60*Number(lastWave):100)) break
     await page.waitForTimeout(150)
   }
   assert.ok(await page.evaluate(()=>window.report.samples>0),"Pilot did not connect to gameplay")

@@ -1,3 +1,4 @@
+import { operations } from '../src/game/level.ts'
 import { harness } from './harness.mjs'
 import { mkdir,writeFile } from 'node:fs/promises'
 const { browser, url, close } = await harness()
@@ -9,7 +10,7 @@ try {
   await mkdir(folder,{recursive:true})
   await page.goto(url+'tests/stills.html')
   const numbers=process.argv.slice(2).map(Number)
-  for(const i of numbers.length?numbers:[0,1,2,3,4]) {
+  for(const i of numbers.length?numbers:operations.keys()) {
     const [slug,data]=await page.evaluate(i=>window.still(i),i)
     console.log(slug,data.length)
     await writeFile(folder+'/'+slug+'.webp',Buffer.from(data,'base64'))

@@ -1,3 +1,4 @@
+import { operations, SURVIVAL } from '../src/game/level.ts'
 // Exercise scene teardown, canvas reparenting and GPU lifetimes under real
 // browser input. A production URL disables dev-only renderer introspection.
 import { harness } from './harness.mjs'
@@ -8,7 +9,7 @@ const { browser, url, close }=await harness()
 const loops=Number(process.argv[2]||3)
 const run=process.env.RUN || 'cycles'
 const modes=['carbine','smg','shotgun','marksman','carbine']
-const missions=['Black Relay','Ghost Harbor','Copper Run','Iron Crown','Last Stand']
+const missions=operations.map(create=>create().name)
 const errors=[]
 const report=[]
 try {
@@ -42,11 +43,11 @@ try {
   for(let index=0;index<loops*missions.length;index++) {
     const i=index%missions.length
     await click('armory')
-    await click('gun-'+modes[i])
+    await click('gun-'+modes[i%modes.length])
     await page.waitForSelector('.weapon-model #battlefield')
     await page.waitForTimeout(90)
     await click('equip')
-    await click(i===4?'survival':'missions')
+    await click(i===SURVIVAL?'survival':'missions')
     const t=Date.now()
     await click('launch-'+i)
     await page.waitForSelector('#menu[hidden]',{state:'attached'})

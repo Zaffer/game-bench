@@ -148,7 +148,7 @@ if (import.meta.main) {
       const average = (key:'time'|'hp'|'kills'|'relays'|'accuracy')=>
         Math.round(100*results.reduce((total,r)=>total+r[key],0)/n)/100
       console.log(habit,gun,'wins',wins+'/'+n,'timeouts',stuck,'seconds',average('time'),
-        'hp',average('hp'),'kills',average('kills'),process.argv[3]==='4'?'waves':'relays',average('relays'),'accuracy',average('accuracy'))
+        'hp',average('hp'),'kills',average('kills'),create().assignment.kind==='waves'?'waves':'objectives',average('relays'),'accuracy',average('accuracy'))
     }
   }
 }

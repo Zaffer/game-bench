@@ -1,3 +1,4 @@
+import { tent } from './delta'
 import { hull } from './tank'
 import { pine, glacier } from './summit'
 import type { Cover } from '../game/level'
@@ -177,7 +178,7 @@ function mast(k:Kit) {
   k.drum(0,4.683,0,.122,.241,0xff5634)
 }
 
-export function buildCover(b: Cover, rng: Random, winter=false) {
+export function buildCover(b: Cover, rng: Random, winter=false, camp=false) {
   const k = new Kit()
   switch (b.kind) {
     case 'crate': crate(k); break
@@ -191,6 +192,7 @@ export function buildCover(b: Cover, rng: Random, winter=false) {
       break
     case 'barrel': barrel(k); break
     case 'hut':
+      if(camp) { tent(k,b.w,b.d); break }
       hut(k,b.w,b.d,rng)
       if(winter) {
         k.box(0,2.912,0,b.w-.1,.071,b.d-.093,0xd1e4f6,.131)

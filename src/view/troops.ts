@@ -102,14 +102,19 @@ function body(team: Team) {
   return k.build()
 }
 
-function leg(u: Uniform) {
+function leg(u: Uniform, jointed:boolean) {
   const k = new Kit()
   k.box(0, -.247, 0, .335, .54, .35, u.pants, .052, 1.08)
   k.box(0, -.343, .05, .371, .14, .35, u.vest, .033)
   k.box(0, -.462, .151, .281, .24, .131, u.strap, .037)
+  if(jointed) return k.build()
+  shin(k,u)
+  return k.build()
+}
+
+function shin(k:Kit,u:Uniform) {
   k.box(0, -.618, -.044, .29, .325, .323, u.pants, .038)
   k.box(0, -.756, .036, .325, .24, .507, ink, .052, .91)
-  return k.build()
 }
 
 export function gun(kind: Loadout | 'heavy') {
@@ -137,7 +142,7 @@ export function gun(kind: Loadout | 'heavy') {
 
 function pieces(team: Team, kind: Loadout) {
   return {
-    torso:body(team), leg:leg(uniforms[team]),
+    torso:body(team), leg:leg(uniforms[team],team==='ranger'),
     gun:team==='player'?carriedWeapon(kind):gun(team==='heavy'?'heavy':kind),
   }
 }
@@ -211,6 +216,23 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   left.position.set(.209, .854, 0)
   right.position.set(-.209, .854, 0)
   legs.add(left, right)
+  let kneel:((progress:number)=>void)|undefined
+  if(team==='ranger'){
+    const k=new Kit()
+    k.transform([0,.401,0],[0,0,0],()=>shin(k,uniforms.ranger))
+    const geometry=k.build()
+    const forward=new Mesh(geometry,mat),rear=new Mesh(geometry,mat)
+    forward.position.y=rear.position.y=-.401
+    left.add(forward)
+    right.add(rear)
+    kneel=down=>{
+      legs.position.y=-.323*down
+      left.rotation.x-=1.397*down
+      forward.rotation.x=1.397*down
+      right.rotation.x-=.432*down
+      rear.rotation.x=1.948*down
+    }
+  }
   weapon.position.set(-.165, 1.345, .252)
   weapon.rotation.y = .098
   torso.add(weapon)
@@ -301,11 +323,10 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
       if('progress' in a) {
         // Wait on one knee with the rifle lowered, then stand to cover the team.
         const down=clamp((1-a.progress)*7,0,1)
-        torso.position.y-=.371*down
+        torso.position.y-=.323*down
         torso.rotation.z=.19*down
-        weapon.rotation.x+=.65*down
-        left.rotation.x+=.94*down
-        right.rotation.x-=1.07*down
+        weapon.rotation.x+=.318*down
+        kneel?.(down)
       } else mat.emissive.setRGB(a.flash * 8, a.flash * 4, a.flash * 2.7)
     },
   }

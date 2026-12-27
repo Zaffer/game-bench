@@ -32,6 +32,12 @@ window.scene=async(id,index)=>{
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
+  if(id==='river') Object.assign(p,{x:0,z:1})
+  if(id==='bivouac') Object.assign(p,{x:-14.87,z:10.3})
+  if(id==='rescue') {
+    Object.assign(p,{x:13.67,z:-7.62})
+    b.orders.advance(b,1.13)
+  }
   if(id==='supply') {
     Object.assign(p,{x:0,z:1,hp:72,grenades:1})
     b.drop({x:2.57,z:2.3},'medkit')
@@ -69,6 +75,12 @@ window.scene=async(id,index)=>{
     Object.assign(p,{x:0,z:4.75,yaw:0})
     b.strike={x:p.x,z:p.z,time:.81,hits:0,yaw:0}
   }
+  if(id==='boarding'){
+    b.exfil=true
+    b.extraction=10
+    Object.assign(p,{x:1.26,z:level.extract.z+1.9})
+    for(const r of b.patrol.team) Object.assign(r,{x:r.side*1.49,z:level.extract.z+.04,progress:1})
+  }
   if(id==='exfil'){
     b.exfil=true
     b.extraction=1
@@ -93,7 +105,11 @@ window.scene=async(id,index)=>{
   hud.teach(b)
   input.pointer={x:innerWidth*.22,y:innerHeight*.33}
   stage.aim(stage.unproject(input.pointer.x,input.pointer.y))
-  if(id==='exfil') stage.render(3.74)
+  if(id==='exfil'||id==='boarding') stage.render(3.74)
+  if(id==='boarding'){
+    b.state='won'
+    stage.render(.247)
+  }
   stage.render(.074)
   if(falling) {
     await new Promise(requestAnimationFrame)

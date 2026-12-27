@@ -120,6 +120,13 @@ export class Stage {
       this.sun.color.setHex(0xffedd4)
       this.sun.intensity=2.36
     }
+    if(this.battle.level.id==='delta') {
+      this.sky.color.setHex(0xd8faff)
+      this.sky.groundColor.setHex(0x6fb487)
+      this.sky.intensity=1.61
+      this.sun.color.setHex(0xffedaf)
+      this.sun.intensity=2.927
+    }
     if (this.battle.level.id==='canyon') {
       this.sky.color.setHex(0xfad5c9)
       this.sky.groundColor.setHex(0xf99c71)

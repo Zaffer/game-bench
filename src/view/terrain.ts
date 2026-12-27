@@ -1,3 +1,4 @@
+import { jungle, earth } from './delta'
 import { hull, paintDeck } from './deck'
 import { paintSummit, ridgeline } from './summit'
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three/webgpu'
@@ -38,7 +39,9 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.fillRect(-1,-1,2,2)
     c.restore()
   }
-  if(level.id==='deck') {
+  if(level.id==='delta') {
+    earth(c)
+  } else if(level.id==='deck') {
     paintDeck(c,level)
   } else if (port) {
     paintPort(c,level)
@@ -209,6 +212,10 @@ export function dressing(level: Level) {
   for (const s of [-1,1]) {
     k.transform([0,0,s * (d + .42)],[0,0,0], () => perimeter(k, level.width))
     k.transform([s * (w + .42),0,0],[0,Math.PI / 2,0], () => perimeter(k,level.depth + .5))
+  }
+  if(level.id==='delta') {
+    jungle(k,level,rng)
+    return k.build()
   }
   if(level.id==='summit') {
     ridgeline(k,rng,level)

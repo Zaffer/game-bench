@@ -1,3 +1,4 @@
+import { shallows } from './delta'
 import { cutaway } from './cutaway'
 import { deckJets } from './deck'
 import { precipitation } from './weather'
@@ -31,7 +32,7 @@ export class World {
   private rig?:TankRig
   private armorSkin?:ReturnType<typeof cutaway>
   private weather?:ReturnType<typeof precipitation>
-  private sea?: ReturnType<typeof water>
+  private sea?: ReturnType<typeof water | typeof shallows>
 
   constructor(level:Level, dynamicShadows:boolean) {
     const rng = new Random(685)
@@ -41,7 +42,7 @@ export class World {
     const fixed:Mesh[]=[extras]
     for (const b of level.cover) {
       const material=b.kind==='tank'?(this.armorSkin=cutaway()).material:new MeshLambertMaterial({vertexColors:true})
-      const mesh = new Mesh(buildCover(b,rng,level.id==='summit'),material)
+      const mesh = new Mesh(buildCover(b,rng,level.id==='summit',level.id==='delta'),material)
       mesh.position.set(b.x,0,b.z)
       mesh.castShadow=mesh.receiveShadow=true
       if(b.kind==='tank') this.rig=new TankRig(mesh)
@@ -57,8 +58,8 @@ export class World {
       this.group.add(this.weather.mesh)
     }
     if(level.id==='deck') this.group.add(deckJets(level))
-    if(level.id==='harbor'||level.id==='deck') {
-      this.sea=water(level)
+    if(level.id==='harbor'||level.id==='deck'||level.id==='delta') {
+      this.sea=level.id==='delta'?shallows(level):water(level)
       this.group.add(this.sea.surface)
     }
   }

@@ -1,3 +1,4 @@
+import { wading } from '../game/river'
 import { Escort } from '../game/orders'
 import { Scorch } from './scorch'
 import type { Level } from '../game/level'
@@ -91,8 +92,13 @@ export class Effects {
         break
       case 'frag':
       case 'blast':
-        this.marks.mark(e,e.value,level)
-        this.scatter(e,.377,'smoke',17,.792,2.46,.955,[smoke,0x776055,0x42393a])
+        if(level.id==='delta' && wading(e)) {
+          this.scatter(e,.157,'spark',38,.096,7.93,.846,[0xbafdf3,0x56dcb5,0x85dfd1])
+          this.scatter(e,.162,'smoke',17,.463,3.49,.716,[0x82bdb3,0x548e87,0xeaffdc])
+        } else {
+          this.marks.mark(e,e.value,level)
+          this.scatter(e,.377,'smoke',17,.792,2.46,.955,[smoke,0x776055,0x42393a])
+        }
         this.scatter(e,.697,'flame',23,.653,5.716,.481,[0xff6721,ember,0xff9124,golden,hot])
         this.scatter(e,1.013,'spark',34,.064,10.8,.59,[golden,0xfffba1,0xff481e])
         this.scatter(e,1.124,'chip',17,.134,9.1,1.624,[0x221e28,0x734330,0x4b3e37])
@@ -122,7 +128,7 @@ export class Effects {
 
   step(battle: Battle, dt: number) {
     const p = battle.player
-    this.footprint=battle.level.id==='summit' ? [0xd8fbff,0xa4b7cf,0x93a6b6]
+    this.footprint=battle.patrol?(wading(p)?[0x93feea,0xd5fff8,0x51dfc7]:[0x92845c,0x91a170,0x7a6341]):battle.level.id==='summit' ? [0xd8fbff,0xa4b7cf,0x93a6b6]
       : battle.level.id==='deck'||battle.level.id==='harbor' ? [0x7191b3,0x587184,0x6e7f90] : undefined
     this.exhaust-=dt
     if (this.exhaust<=0) {

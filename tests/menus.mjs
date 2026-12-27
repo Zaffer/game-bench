@@ -37,7 +37,7 @@ try {
   await key('Escape')
   await click('missions')
   await button('mode-recruit').focus()
-  for(const [direction,where] of [['Down',0],['Right',1],['Down',3],['Left',2],['Up',0]]) {
+  for(const [direction,where] of [['Down',0],['Right',1],['Down',4],['Left',3],['Up',0]]) {
     await key('Arrow'+direction)
     assert.equal(await focus(),'launch-'+where)
   }
