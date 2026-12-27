@@ -1,5 +1,6 @@
 // OP 3: BLACKOUT. Rain, a torch, a sleeping airbase, and what wakes up when the lights go out.
 import { makeNoise, mulberry, rnd, rndS } from '../core/util.js';
+import { T } from '../game/fx.js';
 import { hills, road, blob, rect, scatter } from '../game/mission.js';
 import { houseKit, hangarKit } from '../gfx/props.js';
 import { Gunship } from '../game/armor.js';
@@ -40,9 +41,21 @@ export const night = {
       onStart: (g, m) => { g.hush = true; m.seen = 0; }, onDone: (g, m) => { if (g.hush) { g.stats.score += 6000; g.hud?.callout('NEVER SAW YOU', '+6,000'); } g.hush = false; },
       // one guard left alive and angry for a few seconds is all it takes
       tick: (g, m, dt) => { if (g.hush) { let hot = 0; for (const e of g.enemies) if (e.alive && e.state === 'fight') hot = 1; m.seen = hot ? m.seen + dt : Math.max(0, m.seen - dt); g.hud?.sub(m.seen > 0.3 ? `Spotted. Alarm in ${Math.max(0, 9 - m.seen).toFixed(0)}` : 'Unseen. Drop them quickly and it stays that way', m.seen > 0.3); if (m.seen > 9) { g.hush = false; m.aw = 1; g.audio.ui('alarm', 0.9); g.radio('OVERLORD', 'There goes the siren. Every generator you cut thins what they can send.'); } } else { m.aw = (m.aw ?? 20) - dt; const n = g.world.obs.filter((o) => o.tag === 'gen').length; g.hud?.sub(`Alarm raised. Next patrol in ${Math.max(0, m.aw).toFixed(0)}`, true); if (m.aw < 0) { m.aw = 24; const p = g.players.find((q) => !q.dead); if (p) g.director.wave(['grunt', 'rusher', 'grunt', 'shield', 'rusher', 'grenadier'].slice(0, 1 + n * 2), p.x, p.z, 19, { tag: 'patrol' }); g.audio.ui('alarm', 0.45); } } }, radio: [['OVERLORD', 'You are through the wire. Nobody is looking your way. Enjoy it while it is true.']], checkpoint: [-4, 21] },
-    { kind: 'destroy', tag: 'jet', text: 'Destroy the strike jets', radio: [['OVERLORD', 'That woke the neighbourhood. Jets are on the apron, noses to the runway.']], onStart: (g) => { g.audio.ui('alarm', 0.5); g.director.wave(['grunt', 'grunt', 'rusher', 'rusher', 'shield'], -4, 6, 18, { angle: 3.14 }); }, checkpoint: [10, 5] },
+    { kind: 'destroy', tag: 'jet', text: 'Destroy the strike jets', sub: 'Hit one and the next will run for it', tick: scramble, radio: [['OVERLORD', 'That woke the neighbourhood. Jets are on the apron, noses to the runway.']], onStart: (g) => { g.audio.ui('alarm', 0.5); g.director.wave(['grunt', 'grunt', 'rusher', 'rusher', 'shield'], -4, 6, 18, { angle: 3.14 }); }, checkpoint: [10, 5] },
     { kind: 'destroy', tag: 'fuel', text: 'Burn the fuel depot', sub: 'Stand well back from this one', radio: [['OVERLORD', 'Fuel farm, east side. One is enough if you are patient. Do all three.']], onStart: (g) => g.director.wave(['kami', 'kami', 'kami', 'grunt', 'grunt'], 44, -6, 16), checkpoint: [20, -20] },
     { kind: 'boss', text: 'Bring down the Vulture', sub: 'Everything you own reaches it. Watch the lanes.', pin: [[0, -34]], radio: [['OVERLORD', 'Rotor noise, hangar two. Spade, that is a gunship. Find some room.']], spawn: (g) => { const t = new Gunship(g, 0, -60, g.radarDown ? { hp: 3900 } : {}); if (g.radarDown) g.radio('OVERLORD', 'It is flying blind without the dish. Enjoy that.'); g.drops.add('gun', 12, -22, { id: 'rocket', keep: 1 }); g.drops.add('med', -14, -20, { keep: 1 }); g.drops.add('plate', 0, -21, { keep: 1 }); g.after(26, () => t.alive && g.director.wave(['rusher', 'rusher', 'grunt', 'grunt'], 0, -30, 18)); return t; }, checkpoint: [0, -34] },
     { kind: 'reach', at: [-62, -34], r: 5, text: 'Exfiltrate west along the runway', radio: [['MULE', 'Touching down west end. No lights, for which I blame you.']], onStart: (g) => g.support.flight({ x: -64, z: -34, leave: () => g.over && g.win }) },
   ],
 };
+// Burn one jet and another lights its engines. Twenty seconds later it is in the air, and it has your position.
+function scramble(g, m, dt) {
+  const L = g.world.obs.filter((o) => o.tag === 'jet'); m.j0 ??= L.length; const p = g.players.find((q) => !q.dead) ?? g.players[0], R = m.run;
+  if (!R && L.length && L.length < (m.j1 ?? m.j0)) { m.j1 = L.length; const o = L.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) > Math.hypot(a.x - p.x, a.z - p.z) ? b : a)); m.run = { o, t: 20 }; g.audio.ui('alarm', 0.5); g.radio('OVERLORD', m.said ? 'There goes another one. Engines lit.' : 'One of them has its engines lit. If it gets up, it is coming back for you.'); m.said = 1; }
+  if (!m.run) return; const { o } = m.run;
+  if (!o.alive) { m.run = null; m.j1 = L.length + 1; g.stats.score += 3000; g.hud?.callout('GROUNDED', '+3,000'); g.hud?.sub(m.obj.sub); return; }
+  m.run.t -= dt; const s = Math.sin(o.rot), c = Math.cos(o.rot); g.hud?.sub(`Jet airborne in ${Math.max(0, m.run.t).toFixed(0)}`, true); g.audio.loopAt('engine', o.x, o.z, 1.4); g.fx.marks.add(4, o.x, o.y, o.z, o.rad + 1.8, '#ff6a12', 0.6 + 0.3 * Math.sin(g.time * 9), 1 - m.run.t / 20);
+  g.fx.p.emit(T.FIRE, 2, { x: o.x - s * 5.5, y: o.y + 1.5, z: o.z - c * 5.5, dx: -s, dz: -c, dy: 0.02, cone: 0.08, v0: 7, v1: 16, l0: 0.1, l1: 0.3, s0: 0.25, s1: 0.5, color: '#7fb4ff', em: 6 }); if (Math.random() < 0.4) g.fx.lights.flash(o.x - s * 6, o.y + 1.6, o.z - c * 6, '#8fb8ff', 80, 12, 0.12, 1);
+  if (m.run.t > 0) return; m.run = null; m.j1 = L.length; g.world._remove(o); g.world.batches[o.type]?.remove(o.idx); g.support.flyers.push({ x: o.x, z: o.z, a: o.rot, v: 3, alt: 1.2, t: 0 }); g.audio.at('jet', o.x, o.z, 1.4); g.shake(0.4, o.x, o.z); g.hud?.callout('ONE GOT AWAY', 'Listen for it'); 
+  for (const [d, n] of [[6.5, 0], [12.5, 1]]) g.after(d, () => { const q = g.players.find((u) => !u.dead); if (!q || g.over) return; if (!n) g.radio('OVERLORD', 'It is lining up on you. Get off the line.'); g.audio.at('jet', q.x, q.z, 1.2); const a = n ? 1.9 : 0.5, X = q.x + q.vx * 0.6, Z = q.z + q.vz * 0.6; for (let i = 0; i < 13; i++) g.after(i * 0.07, () => g.support.incoming(X + Math.sin(a) * (i - 6) * 2.3, Z + Math.cos(a) * (i - 6) * 2.3, { r: 1.9, dmg: 34, t: 1.25, team: 1 })); });
+}
+
