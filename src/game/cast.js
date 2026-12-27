@@ -21,8 +21,8 @@ export function skins(th) {
     squad: { cloth: '#7d7c58', cloth2: '#6d6c4c', vest: '#4c5236', helmet: '#767a50', skin: '#c08a64', accent: '#79c96a', accentGlow: 0.5, helmetMark: 1, pack: 'radio', bulk: 1, boots: '#3b2f25' },
     hostage: { cloth: '#c9803c', cloth2: '#b87234', vest: '#c9803c', skin: '#b98560', accent: '#e8d9b0', bulk: 0.92, boots: '#2a2522', gloves: '#b98560' },
     grunt: { ...e, cloth: a, cloth2: b, vest: c, helmet: b, mask: '#1b1c1d', visor: '#d8402a', visorGlow: 0.5 },
-    rusher: { ...e, cloth: '#7a241a', cloth2: b, vest: '#2a1512', hood: RED, mask: '#141414', bulk: 0.94 },
-    heavy: { ...e, cloth: c, cloth2: c, vest: th === 'snow' ? '#5b636a' : '#8f979b', helmet: th === 'snow' ? '#5b636a' : '#9aa2a6', faceplate: '#2a2e31', pads: 1, bulk: 1.42, pack: 'ammo', visor: '#ff4a2e', visorGlow: 2.2 },
+    rusher: { ...e, cloth: '#7a241a', cloth2: b, vest: '#2a1512', hood: RED, mask: '#141414', bulk: 1.16, pads: 1 },
+    heavy: { ...e, cloth: c, cloth2: c, vest: '#474e55', helmet: '#50585f', faceplate: '#2a2e31', pads: 1, bulk: 1.42, pack: 'ammo', visor: '#ff4a2e', visorGlow: 2.2 },
     sniper: { ...e, cloth: th === 'snow' ? '#aeb7bd' : '#5b5a3c', cloth2: th === 'snow' ? '#98a2a9' : '#4a4a32', vest: c, hood: th === 'snow' ? '#c5cdd2' : '#55563a', cape: th === 'snow' ? '#dfe6ea' : '#6b6a45', visor: '#ff4a2e', visorGlow: 1.2 },
     shield: { ...e, cloth: a, cloth2: b, vest: '#1c1f22', helmet: '#1c1f22', faceplate: '#2c3338', pads: 1, bulk: 1.1 },
     grenadier: { ...e, cloth: th === 'snow' ? '#a8873a' : '#94742c', cloth2: '#5b4a24', vest: '#33302a', helmet: '#7d6426', mask: '#1b1c1d', pack: 'drum', visor: '#ffb43c', visorGlow: 1.2, bulk: 1.12, pads: 1 },
@@ -33,7 +33,7 @@ export function skins(th) {
   };
 }
 // Each role's outline light: the colour you learn before you can make out the kit.
-export const EDGE = { grunt: '#ff5a34', rusher: '#ff2a1a', heavy: '#e8eef2', sniper: '#ff5fa8', shield: '#7fb4d8', grenadier: '#ffb42e', rpg: '#ffe9c0', flamer: '#ff8a1e', medic: '#6dff9a', officer: '#c48aff' };
+export const EDGE = { grunt: '#ff5a34', rusher: '#ff2a1a', heavy: '#b8c6d4', sniper: '#ff5fa8', shield: '#7fb4d8', grenadier: '#ffb42e', rpg: '#ffe9c0', flamer: '#ff8a1e', medic: '#6dff9a', officer: '#c48aff' };
 const E = new THREE.Euler(), A = new THREE.Matrix4(), R = new THREE.Matrix4(), Bm = new THREE.Matrix4(), C = new THREE.Matrix4(), S = new THREE.Vector3();
 const tr = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { E.set(rx, ry, rz, 'YXZ'); m.makeRotationFromEuler(E); m.setPosition(x, y, z); return m; };
 
@@ -41,7 +41,7 @@ export class Cast {
   constructor(scene, theatre) {
     this.b = {}; const sk = skins(theatre); const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
     const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 80, rusher: 56, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
-    for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? EDGE[k] ?? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimBase: foe ? 0.05 : 0, rimK: foe ? (k === 'grunt' ? 1.1 : k === 'rusher' ? 1.15 : 0.85) : 0.45, xray: k === 'player' ? '#ffd23f' : k === 'player2' ? '#5fd0ff' : k === 'squad' ? '#79c96a' : null }); }
+    for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? EDGE[k] ?? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimBase: foe && k !== 'heavy' ? 0.05 : 0, rimK: foe ? (k === 'grunt' ? 1.1 : k === 'rusher' ? 1.15 : 0.85) : 0.45, xray: k === 'player' ? '#ffd23f' : k === 'player2' ? '#5fd0ff' : k === 'squad' ? '#79c96a' : null }); }
     for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 110 : k === 'shotgun' ? 70 : 40);
     const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';
     const fv = { rim: '#ff5a3a', rimK: 0.4, rimFixed: true }; add('technical', V.technical(c), 7, 8, fv); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6, fv); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2, fv); add('apc', V.apc(c), 11, 5, fv);

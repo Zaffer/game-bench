@@ -17,7 +17,7 @@ export const rail = {
     ground: { size: 200, height: (() => { const h = hills(n, [-68, -62, 68, 64], 0.18); return (x, z) => h(x, z) * (z > -31 && z < 31 && Math.abs(x) < 70 ? 0.15 : 1); })(), layers: [{ id: 3, tint: '#a5a598', scale: 3.4 }, { id: 0, tint: '#7d7461', scale: 4 }, { id: 5, tint: '#92968f', scale: 6 }, { id: 1, tint: '#78825a', scale: 4.5 }],
       splat: (c) => { rect(c, 0, 44, 140, 22, '#f00'); rect(c, 0, -46, 140, 24, '#f00'); rect(c, -30, 16, 26, 10, '#0f0'); rect(c, 28, 14, 30, 11, '#0f0'); rect(c, 0, -11, 52, 11, '#0f0'); road(c, [[0, 64], [0, 34], [-6, 12]], 6, '#0f0'); for (let i = 0; i < 22; i++) blob(c, -62 + ((i * 47) % 124), i % 2 ? 50 + (i % 5) : -52 + (i % 6), 7, '#00f'); } },
     grass: { count: 9000, density: (x, z) => (Math.abs(z) < 33 ? 0.02 : 0.5 * n(x * 0.12, z * 0.12)), color: '#77804e', color2: '#a39a60', h: 0.5 } },
-  start: [0, 54], map: { roads: [[[0, 64], [0, 34], [-6, 12]]], rails: [...TR, ...SID] },
+  start: [0, 54], map: { names: [['Depot', 24, 52], ['Main line', -44, 3], ['North sidings', 34, -30], ['West sheds', -48, -4]], roads: [[[0, 64], [0, 34], [-6, 12]]], rails: [...TR, ...SID] },
   build(w, g) {
     const r = mulberry(91); w.floor((k) => { for (const z of [...TR, ...SID]) { const main = TR.includes(z); for (let x = -92; x < 92; x += 1.05) k.box(0.34, 0.1, 2.5, { c: (x * 7 | 0) % 3 ? '#4d4338' : '#5b5044', x, y: 0.06, z, bevel: 0.02, r: 1 }); for (const s of [-0.78, 0.78]) { k.box(184, 0.13, 0.1, { c: main ? '#b9bfc0' : '#7a5a48', ...{ r: main ? 0.25 : 0.8, m: main ? 0.9 : 0.3 }, y: 0.16, z: z + s, bevel: 0 }); } } 
       // four-foot and yard clutter, all low enough to walk over: cable troughs, board crossings, spare rail, dropped sleepers, oil trays

@@ -142,3 +142,14 @@ ground. 4. Riflemen the weakest read. 5. Boss cards and KIA over the action. 6. 
 12. Rail rifle too strong; intel worthless; missions short.
 
 Acted on: all of these. Dead Freight gained a troop train, and intel now marks every enemy on the map for a while.
+
+## Round 13: 80/100, mean of two judges  (81 on "merlin", 79 on "osprey", same build, 15:19)
+Opposite A/B orders against the round 12 build: both preferred the new one, both "slight".
+
+1. Enemies fire from under the HUD and screen edge. 2. Air support outshines the guns. 3. Bosses a slog with the
+starting rifle; the Behemoth's rear turrets out of frame. 4. Own gun run hides you. 5. A failed run pays nearly as much
+as a win. 6. Gun houses look like any house. 7. Cutaway ragged, opens when you are not hidden. 8. Stray shadow in the
+torch beam. 9. Automatics look alike in the air. 10. Troop train flatter than its text. 11. Map edge shows; briefing
+numbers collide. 12. Corpses red among the living; gunner the same white as a hit flash.
+
+Acted on: all of these.

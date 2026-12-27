@@ -14,12 +14,12 @@ export const city = {
   side: { fx: 'Van down. The Ministry has nobody to call', kind: 'destroy', text: 'Wreck the broadcast van', at: [36, 44], props: [['truck', 38, 45, 1.5], ['radar', 32, 46, 0, 0.7]], guard: ['officer', 'grunt', 'shield'], line: 'Broadcast van on the east cross street. It is how the Ministry calls for help.', prize: 'minigun', win: (g) => { g.noSortie = true; } },
   bet: { text: 'Bring down ten buildings', now: (g) => Math.min(10, g.stats.razed ?? 0) + ' of 10', won: (g) => (g.stats.razed ?? 0) >= 10 },
   foes: ['shield', 'rpg', 'flamer', 'sniper', 'technical', 'apc'],
-  look: { lamps: 4, cloud: 0.55, sun: [-0.7, 0.44, 0.5], sunCol: '#ffb27c', sunI: 5.4, sky: '#8ea2c2', bounce: '#5a5450', fill: 2.3, envI: 0.8, fog: ['#a88a84', 40, 108], rim: 2.2, exposure: 1.52, tintLo: '#e6e6ff', tintHi: '#ffe9d4', sat: 1.12, contrast: 1.07, dust: '#a8988a', grime: '#3f3833', grimeAmt: 0.6, weather: 'ash', wind: [0.6, 0.3], windAmt: 0.6, bloom: 0.42 },
+  look: { lamps: 4, cloud: 0.55, sun: [-0.7, 0.44, 0.5], sunCol: '#ffb27c', sunI: 5.4, sky: '#8ea2c2', bounce: '#5a5450', fill: 2.3, envI: 0.8, fog: ['#a88a84', 40, 108], rim: 2.8, exposure: 1.52, tintLo: '#e6e6ff', tintHi: '#ffe9d4', sat: 1.12, contrast: 1.07, dust: '#a8988a', grime: '#3f3833', grimeAmt: 0.6, weather: 'ash', wind: [0.6, 0.3], windAmt: 0.6, bloom: 0.42 },
   level: { size: 200, bounds: B, printCol: '#2a2624', printA: 0.3, trackCol: '#242120', trackA: 0.5,
     ground: { size: 200, height: hills(n, [-48, -92, 48, 86], 0.06), layers: [{ id: 5, tint: '#a39b90', scale: 5 }, { id: 4, tint: '#626a74', scale: 5 }, { id: 3, tint: '#8c8378', scale: 3 }, { id: 0, tint: '#7d6d58', scale: 4 }],
       splat: (c) => { rect(c, 0, 24, 13, 122, '#f00'); for (const [[, z]] of streets) rect(c, 0, z, 100, 9, '#f00'); for (let i = 0; i < 26; i++) blob(c, -42 + ((i * 37) % 84), -80 + ((i * 61) % 160), 3 + (i % 4), i % 2 ? '#0f0' : '#00f'); } },
     grass: { count: 5000, density: (x, z) => (Math.abs(x) < 9 || streets.some(([[, s]]) => Math.abs(z - s) < 6) ? 0.004 : 0.06 * n(x * 0.2, z * 0.2)), color: '#7d8054', color2: '#a89a62', h: 0.5 } },
-  start: [0, 77], map: { roads: [ave, ...streets] },
+  start: [0, 77], map: { names: [['Barricade', 24, 58], ['The avenue', 14, 14], ['Parade square', 0, -40], ['Ministry', 0, -90]], roads: [ave, ...streets] },
   build(w, g) {
     const r = mulberry(303), P = ['#a5937c', '#8d6f5c', '#97968e', '#b09a82', '#7f7a78'], H = (x, z, a, b, h, i, o = {}) => w.building(houseKit, { w: a, d: b, h, wall: P[i % 5], trim: '#5d554d', door: ['#39545a', '#6d3b30', '#4a4f3c'][i % 3], roof: 'flat', lit: 1.7, seed: 700 + i, ...o }, x, z, 0);
     w.floor((k) => { // road paint, kerbs, manholes
@@ -28,7 +28,7 @@ export const city = {
       for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) if ((i + j) % 2) k.box(3.6, 0.04, 3.6, { c: (i * 3 + j) % 4 ? '#77705f' : '#847b69', x: -14.8 + i * 3.7, y: 0.02, z: -42 - j * 3.7, bevel: 0.01, r: 1 });
     });
     [[-18, 64, 11, 14, 5], [18, 65, 11, 13, 5.6], [-35, 64, 12, 14, 6.4], [35, 64, 12, 14, 5.2], [-18, 37, 11, 9, 4.6], [18, 36, 11, 11, 5.8], [18, 20, 11, 12, 4.8], [-36, 30, 11, 20, 6.2], [36, 24, 11, 20, 6], [-18, -5, 11, 12, 5.8], [18, -21, 11, 10, 4.8], [-36, -13, 11, 22, 5.6], [36, -13, 11, 22, 6.4], [-36, -52, 11, 20, 5.6], [36, -52, 11, 20, 5.6]].forEach(([x, z, a, b, h], i) => H(x, z, a, b, h, i));
-    guns.forEach((q, i) => { const o = H(...q.b, 20 + i, { wall: '#8c8c84', trim: '#3c3c38' }); o.tag = 'gunhouse'; o.y = 0.05; o.hp = o.maxHp = 1500; o.door = { x: q.d[0], z: q.d[1] }; q.o = o; });
+    guns.forEach((q, i) => { const o = H(...q.b, 20 + i, { wall: '#8e4236', trim: '#e0d6bd', banner: 1 }); o.tag = 'gunhouse'; o.y = 0.05; o.hp = o.maxHp = 1500; o.door = { x: q.d[0], z: q.d[1] }; q.o = o; });
     // The Ministry: three blocks, each able to fall on its own
     const wing = (x) => { const o = w.building(ministryKit, { w: 12, d: 9, h: 6.4 }, x, -80); o.hp = Infinity; return o; }; w.min = { front: -74.5, wings: [wing(-15.4), wing(15.4)], centre: w.building(ministryKit, { w: 18, d: 11, h: 9, main: 1 }, 0, -80) }; w.min.centre.hp = Infinity;
     w.line('jersey', -12, 53, -3, 54.5, 3); w.line('jersey', 3, 55, 12, 53, 3); w.line('sandbagL', -10, 45, 10, 45, 4.5, { gaps: [2] }); w.line('wire', -6, 58, 5, 58, 3.4, { gaps: [1] });

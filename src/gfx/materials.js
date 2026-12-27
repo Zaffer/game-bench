@@ -32,7 +32,7 @@ const cutout = Fn(() => {
     const applies = t.lessThan(0.986).and(positionWorld.y.greaterThan(f.y.sub(0.1)));
     keep.assign(keep.min(select(applies, a, float(1))));
   }
-  return keep.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.92).add(0.04));
+  return keep.greaterThan(0.5);
 });
 
 function surface(mat, { dead, roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
@@ -43,6 +43,7 @@ function surface(mat, { dead, roof, rigged, pLocal, nWorld, flash, tint, cut, to
   const worn = smoothstep(0.62, 0.78, fine.r.mul(0.55).add(nz.b.mul(0.55))).mul(surf.w.max(0)).mul(0.45);
   c = mix(c, c.mul(1.5).add(0.03), worn);
   if (rigged) { const cu = vec2(pLocal.x.add(pLocal.z.mul(0.8)), pLocal.y.add(pLocal.z.mul(0.35))), n1 = texture(noiseTex, cu.mul(0.62)).r, n2 = texture(noiseTex, cu.mul(0.95).add(0.37)).g; const cam = mix(float(1), 0.58, smoothstep(0.52, 0.56, n1)).mul(mix(float(1), 1.28, smoothstep(0.58, 0.62, n2))); c = c.mul(select(abs(surf.w.sub(0.07)).lessThan(0.012), cam, float(1))); }
+  if (dead) c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))).mul(0.95), dead.clamp(0, 1).mul(0.85));
   if (tint) c = c.mul(tint);
   const h = positionWorld.y;
   const gr = smoothstep(grimeH, 0.0, h.add(nz.r.mul(0.6).sub(0.3))).mul(U.grimeAmt).mul(surf.z.lessThan(0.05).select(1, 0));
@@ -60,7 +61,7 @@ function surface(mat, { dead, roof, rigged, pLocal, nWorld, flash, tint, cut, to
   if (!rigged) em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
   mat.emissiveNode = em;
   if (roof) mat.maskShadowNode = roof; else if (cut) mat.maskShadowNode = float(1).greaterThan(0);
-  if (cut) { mat.maskNode = roof ? cutout().and(roof) : cutout(); }
+  if (cut) { mat.maskNode = roof ?? cutout(); }
   return mat;
 }
 

@@ -148,6 +148,6 @@ export class Player {
     if (this.vehicle || (this.inv > 0 && this.inv < 1.1 && !this.g.cine && !this.dead && Math.sin(this.inv * 50) > 0.4)) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.22, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
     if (!this.dead && !(this.g.over && this.g.win)) { const c = this.idx ? '#5fd0ff' : '#ffd23f'; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
   }
-  addCharge(n) { n *= this.g.mode === 'endless' ? 0.7 : 0.82; this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }
+  addCharge(n) { n *= this.g.mode === 'endless' ? 0.64 : 0.7; this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
 }

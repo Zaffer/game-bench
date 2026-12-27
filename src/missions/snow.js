@@ -17,7 +17,7 @@ export const snow = {
   level: { size: 200, bounds: B, printCol: '#7f93a8', printA: 0.7, trackCol: '#63738a', trackA: 0.8,
     ground: { size: 200, height: hills(n, [-56, -96, 56, 88], 0.4), layers: [{ id: 6, tint: '#d9e3ec', scale: 7 }, { id: 0, tint: '#77706a', scale: 4 }, { id: 5, tint: '#a5abb0', scale: 6 }, { id: 3, tint: '#8e949a', scale: 3 }],
       splat: (c) => { road(c, rd, 5, '#900'); road(c, [[-50, 4], [50, 0]], 4, '#900'); rect(c, 0, -28, 38, 40, '#0f0'); for (const [x, z] of [...terms, ...sams]) blob(c, x, z, 8, '#0f0'); for (let i = 0; i < 14; i++) blob(c, -48 + ((i * 41) % 96), -86 + ((i * 67) % 160), 4, '#00f'); } } },
-  start: [0, 79], map: { roads: [rd, [[-50, 4], [50, 0]]] },
+  start: [0, 79], map: { names: [['Forest road', 18, 70], ['Station wall', 32, 34], ['Launch pad', 20, -20], ['Ridge', 0, -84]], roads: [rd, [[-50, 4], [50, 0]]] },
   build(w, g) {
     const r = mulberry(55), rdd = (x, z) => { let m = 99; for (let i = 1; i < rd.length; i++) { const a = rd[i - 1], b = rd[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; };
     w.line('wallCon', -52, 30, -5, 30, 3); w.line('wallCon', 7, 30, 52, 30, 3); w.prop('jersey', -2, 34, 0.2); w.prop('jersey', 3, 36, -0.2); w.prop('tower', -9, 26); w.prop('tower', 11, 26); w.prop('radar', 26, 48, 0.4, { tag: 'radar' }); w.prop('generator', 21, 51, 0.3); w.prop('container', 32, 42, 0.3);

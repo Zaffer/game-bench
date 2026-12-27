@@ -1,9 +1,9 @@
 // Arsenal data. Primaries have endless reserves and live on reload discipline; specials spend found ammunition.
 export const W = {
   carbine: { name: 'KR-4 CARBINE', cls: 'primary', arm: 'carbine', dmg: 21, rpm: 690, spread: 0.03, bloom: 0.012, mag: 32, reload: 1.45, speed: 82, range: 27, kick: 0.55, shake: 0.05, knock: 2.2, len: 0.85, w: 0.055, snd: 'carbine', color: '#ffc56a', flash: 1, desc: 'Balanced. Tight when tapped.', trait: ['Drilled', 'Perfect reloads hit 45% harder instead of 20%'], stats: [5, 7, 6, 7] },
-  smg: { name: 'WASP SMG', cls: 'primary', arm: 'smg', dmg: 14, rpm: 1050, spread: 0.065, bloom: 0.006, mag: 40, reload: 1.15, speed: 70, range: 19, kick: 0.35, shake: 0.035, knock: 1.4, len: 0.6, w: 0.045, snd: 'smg', color: '#ffd27a', flash: 0.75, move: 1.1, desc: 'Fast hands, fast feet. Close work.', trait: ['Skirmisher', 'Rolling loads 12 rounds on the move'], stats: [3, 10, 3, 9] },
+  smg: { name: 'WASP SMG', cls: 'primary', arm: 'smg', dmg: 14, rpm: 1050, spread: 0.065, bloom: 0.006, mag: 40, reload: 1.15, speed: 70, range: 19, kick: 0.35, shake: 0.035, knock: 1.4, len: 0.6, w: 0.036, snd: 'smg', color: '#fff3c4', flash: 0.75, move: 1.1, desc: 'Fast hands, fast feet. Close work.', trait: ['Skirmisher', 'Rolling loads 12 rounds on the move'], stats: [3, 10, 3, 9] },
   shotgun: { name: 'BREACHER 12', cls: 'primary', arm: 'shotgun', dmg: 15, pellets: 9, rpm: 118, spread: 0.17, bloom: 0, mag: 7, reload: 0.42, shells: 1, speed: 66, range: 13, kick: 1.5, shake: 0.2, knock: 8, len: 0.85, w: 0.05, snd: 'shotgun', color: '#ffb050', flash: 1.7, semi: 0, desc: 'Moves people. Turns doors into weather.', trait: ['Shell by shell', 'Firing cuts the reload short. Floors anyone inside 5 m'], stats: [10, 2, 2, 5] },
-  lmg: { name: 'M91 SAW', cls: 'primary', arm: 'lmg', dmg: 23, rpm: 780, spread: 0.055, bloom: 0.004, mag: 110, reload: 3.1, speed: 80, range: 27, kick: 0.6, shake: 0.065, knock: 2.8, len: 0.95, w: 0.065, snd: 'lmg', color: '#ffb050', flash: 1.2, move: 0.84, hold: 'hip', desc: 'A long sentence. Reload behind something.', trait: ['Suppression', 'Pins riflemen in cover. Tightens the longer it runs'], stats: [6, 8, 6, 2] },
+  lmg: { name: 'M91 SAW', cls: 'primary', arm: 'lmg', dmg: 23, rpm: 780, spread: 0.055, bloom: 0.004, mag: 110, reload: 3.1, speed: 80, range: 27, kick: 0.6, shake: 0.065, knock: 2.8, len: 0.95, w: 0.092, snd: 'lmg', color: '#ff8a2a', flash: 1.2, move: 0.84, hold: 'hip', desc: 'A long sentence. Reload behind something.', trait: ['Suppression', 'Pins riflemen in cover. Tightens the longer it runs'], stats: [6, 8, 6, 2] },
   dmr: { name: 'LONGBOW DMR', cls: 'primary', arm: 'dmr', dmg: 88, rpm: 175, spread: 0.006, bloom: 0.03, mag: 10, reload: 1.7, speed: 120, range: 38, kick: 1.2, shake: 0.14, knock: 6, pierce: 2, len: 1.1, w: 0.06, snd: 'dmr', color: '#cfe8ff', flash: 1.3, desc: 'One round, one line of men.', trait: ['Held breath', 'Stand still half a second for double damage'], stats: [9, 2, 10, 5] },
   launcher: { name: 'M32 THUMPER', cls: 'special', arm: 'launcher', dmg: 105, splash: 3.6, rpm: 165, spread: 0.02, mag: 6, ammo: 18, reload: 2.5, speed: 24, range: 22, kick: 1.3, shake: 0.12, len: 0.7, kind: 'gl', snd: 'thump', color: '#ffb050', flash: 1.1, desc: 'Bounces round corners.', stats: [9, 3, 5, 4] },
   rocket: { name: 'RPG-9 HAMMER', cls: 'special', arm: 'rocket', dmg: 340, splash: 4.4, rpm: 60, spread: 0.008, mag: 1, ammo: 6, reload: 1.7, speed: 34, range: 42, kick: 2, shake: 0.3, len: 0.95, kind: 'rocket', snd: 'rocket', color: '#ffa04a', flash: 2, hold: 'shoulder', desc: 'For things with engines.', stats: [10, 1, 9, 2] },
@@ -18,9 +18,9 @@ export const SPECIALS = ['launcher', 'rocket', 'flamer', 'minigun', 'rail'];
 
 // Fire support. Charge fills from kills; danger-close kills refund it.
 export const SUPPORT = {
-  mortar: { name: 'MORTAR FIRE MISSION', short: 'MORTAR', cost: 38, icon: 'mortar', r: 6.5, desc: 'Nine rounds, six metres, three seconds out.' },
-  gunrun: { name: 'GUN RUN', short: 'GUN RUN', cost: 55, icon: 'gunrun', r: 3.2, strip: 20, desc: 'A strafing pass along your line of aim.' },
-  sentry: { name: 'SENTRY GUN', short: 'SENTRY', cost: 42, icon: 'sentry', r: 1.2, desc: 'Drops in, holds a corner for 35 seconds.' },
+  mortar: { name: 'MORTAR FIRE MISSION', short: 'MORTAR', cost: 44, icon: 'mortar', r: 6.5, desc: 'Nine rounds, six metres, three seconds out.' },
+  gunrun: { name: 'GUN RUN', short: 'GUN RUN', cost: 72, icon: 'gunrun', r: 3.2, strip: 20, desc: 'A strafing pass along your line of aim.' },
+  sentry: { name: 'SENTRY GUN', short: 'SENTRY', cost: 48, icon: 'sentry', r: 1.2, desc: 'Drops in, holds a corner for 35 seconds.' },
   resupply: { name: 'RESUPPLY DROP', short: 'RESUPPLY', cost: 34, icon: 'resupply', r: 1.4, desc: 'Plates, a medkit and special ammunition.' },
 };
 export const SUPPORT_ORDER = ['mortar', 'gunrun', 'sentry', 'resupply', 'smoke', 'mines', 'fpv'];

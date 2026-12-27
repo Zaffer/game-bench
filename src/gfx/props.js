@@ -104,7 +104,7 @@ export const PROPS = {
 };
 
 // One-off buildings, baked in world space so each can differ.
-export function houseKit(k, { w, d, h, wall = '#c8b28a', trim = '#a88f66', door = '#3f6f72', lit = 0, seed = 1, roof = 'flat', snow }) {
+export function houseKit(k, { w, d, h, wall = '#c8b28a', trim = '#a88f66', door = '#3f6f72', lit = 0, seed = 1, roof = 'flat', snow, banner }) {
   const r = mulberry(seed * 977 + 13);
   k.box(w, h, d, { c: wall, y: h / 2, r: 0.95, bevel: 0.06, w: 0.5 }); k.box(w + 0.12, 0.45, d + 0.12, { c: trim, y: 0.22, r: 1, w: 0.7 });
   { // what you see when the roof lifts off: floorboards, wall tops, a room divided, furniture shoved about
@@ -124,6 +124,7 @@ export function houseKit(k, { w, d, h, wall = '#c8b28a', trim = '#a88f66', door 
     k.push().move(0, h, 0); if (lx) k.rot(0, Math.PI / 2, 0); const W = (lx ? d : w) / 2 + 0.35, L = (lx ? w : d) + 0.6; k.prism([[-W, -0.05], [W, -0.05], [0, rh]], L, { c: rc, r: 0.8 }); const sl = Math.hypot(W, rh), an = Math.atan2(rh, W); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6; k.box(sl / 6 + 0.06, 0.09, L + 0.06, { c: i % 2 ? rc : rc2, x: s * W * (1 - t), y: rh * t + 0.03, rz: -s * an, bevel: 0.02, r: 0.85 }); } if (snow) for (const s of [-1, 1]) k.box(sl * 0.92, 0.2, L - 0.1, { c: '#a9b8c5', x: s * W * 0.5, y: rh * 0.5 + 0.12, rz: -s * an, bevel: 0.08, w: 0 }); k.pop();
     if (lx ? w > 5 : d > 5) k.box(0.6, 1.3, 0.6, { c: '#7a5a48', x: lx ? w * 0.28 : 0.4, z: lx ? 0.4 : d * 0.28, y: h + rh * 0.8 });
   }
+  if (banner) for (const [x, z, ry] of [[0, d / 2 + 0.14, 0], [0, -d / 2 - 0.14, 0], [w / 2 + 0.14, 0, 1.571], [-w / 2 - 0.14, 0, 1.571]]) for (const q of [-1, 1]) { const o = q * (ry ? d : w) * 0.36; k.box(1.0, h * 0.72, 0.05, { c: '#16181a', x: x + (ry ? 0 : o), z: z + (ry ? o : 0), y: h * 0.58, ry, bevel: 0 }); k.box(0.62, 0.62, 0.07, { c: '#e8b52c', x: x + (ry ? 0 : o), z: z + (ry ? o : 0), y: h * 0.66, ry, bevel: 0 }); }
   const sides = [[0, d / 2, 0, w], [0, -d / 2, Math.PI, w], [w / 2, 0, Math.PI / 2, d], [-w / 2, 0, -Math.PI / 2, d]]; const ds = (r() * 4) | 0;
   sides.forEach(([x, z, ry, len], i) => {
     const n = Math.max(1, Math.floor(len / 2.2)); for (let j = 0; j < n; j++) { const u = (j - (n - 1) / 2) * 2.2, X = x + Math.cos(ry) * u, Z = z - Math.sin(ry) * u; const isLit = lit && r() < 0.5 ? lit : 0;

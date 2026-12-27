@@ -58,6 +58,9 @@ export class World {
   _inside(o, x, z, pad) { const dx = x - o.x, dz = z - o.z; if (o.c) return dx * dx + dz * dz < (o.r + pad) ** 2; const lx = dx * o.cos - dz * o.sin, lz = dx * o.sin + dz * o.cos; return Math.abs(lx) < o.hw + pad && Math.abs(lz) < o.hd + pad; }
 
   matrix(o, m = M) { Q.setFromAxisAngle(UP, o.rot); if (o.fall) { AX.set(Math.cos(o.fallDir), 0, -Math.sin(o.fallDir)); Q2.setFromAxisAngle(AX, o.fall); Q.premultiply(Q2); } return m.compose(P.set(o.x, o.y, o.z), Q, S.set(o.s, o.s, o.s)); }
+  skirt(def) { // plateau beyond the modelled ground, so no camera ever finds the end of the world
+    const H = def.size / 2, c = def.ground?.layers?.[0]?.tint ?? '#7a6a50', k = new Kit(), W = 160; for (const [x, z, w, d] of [[0, -H - W / 2, def.size + W * 2, W], [0, H + W / 2, def.size + W * 2, W], [-H - W / 2, 0, W, def.size], [H + W / 2, 0, W, def.size]]) k.box(w, 1, d, { c, x, z, y: this.at(0, Math.sign(z) * (H - 1.5)) * 0.8 - 0.4, r: 1, w: 0, bevel: 0 }); const m = new THREE.Mesh(k.build(), staticMaterial({ cut: false })); m.receiveShadow = false; this.scene.add(m); this.meshes.push(m);
+  }
   finalize() {
     const cap = {}; for (const t in this.pending) cap[t] = (cap[t] ?? 0) + this.pending[t].length;
     for (let pass = 0; pass < 2; pass++) for (const t in { ...cap }) { const b = PROPS[t].becomes; if (b && pass === 0) cap[b] = (cap[b] ?? 0) + (this.pending[t]?.length ?? 0); if (PROPS[t].falls && pass === 0) cap.stump = (cap.stump ?? 0) + (this.pending[t]?.length ?? 0); }

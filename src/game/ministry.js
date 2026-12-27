@@ -7,6 +7,7 @@ const PROOF = 'TOO HIGH. DROP THE BUILDING';
 // Anchored just outside the wall it overlooks, so sight and fire work in plan; drawn up on the parapet.
 export class RoofGun extends Turret {
   constructor(g, x, z, h, o = {}) { super(g, x, z, { arc: 7, R: { score: 900, charge: 14 }, boomR: 3, ...o }); this.roof = h; this.y = h; }
+  draw(cast) { const x = this.x, z = this.z, h = this.house; if (h) { const dx = h.x - x, dz = h.z - z, d = Math.hypot(dx, dz) || 1; this.x += (dx / d) * 2.1; this.z += (dz / d) * 2.1; } else this.z -= 1.9; super.draw(cast); this.x = x; this.z = z; } // stands on the roof, fires from its edge
   update(dt) { super.update(dt); this.y = this.roof; if (this.house && !this.house.alive) this.die({ src: 'blast', blast: 1, team: 0, owner: this.g.players[0], x: this.x, z: this.z, dx: 0, dz: 0 }); }
   shot(sp, dmg, color, t) {
     const g = this.g, a = this.tface + rndS(0.07), x = this.x + Math.sin(a) * 1.1, z = this.z + Math.cos(a) * 1.1, y = this.y + 1; this.recoil = 0.5; const fly = Math.max(0.12, dist(x, z, t.x, t.z) / sp);
@@ -28,7 +29,7 @@ export class Ministry {
   constructor(g, o) {
     Object.assign(this, { g, ...o, x: 0, z: o.front + 1.1, y: g.world.at(0, o.front + 1), team: 1, r: 2.5, h: 4, face: 0, vx: 0, vz: 0, alive: true, isBoss: true, isVehicle: true, state: 'fight', role: 'ministry', kind: 'ministry', name: 'THE MINISTRY', title: 'OF DEFENCE, TECHNICALLY', R: { score: 30000, charge: 100 }, flash: 0, scale: 1, mode: 'idle', mt: 0, k: 0, pat: 0, open: 0, wantOpen: 0, introD: 47, introZ: 1, introY: 3 });
     this.maxHp = this.hp = 5600 * g.diff.hp; g.enemies.push(this);
-    this.mounts = []; o.wings.forEach((w, s) => { for (const lx of [-3.4, 3.4]) { const m = new RoofGun(g, w.x + lx, w.z + w.hd + 0.9, w.tall, { hp: 520, r: 1, name: 'mount', armor: 0.8 }); m.wing = s; m.mounted = 1; const die = m.die.bind(m); m.die = (i) => { if (!m.alive) return; die(i); this.lost(s, i); }; this.mounts.push(m); } });
+    this.mounts = []; o.wings.forEach((w, s) => { for (const lx of [-3.4, 3.4]) { const m = new RoofGun(g, w.x + lx, w.z + w.hd + 0.9, w.tall, { hp: 420, r: 1, name: 'mount', armor: 0.8 }); m.wing = s; m.mounted = 1; const die = m.die.bind(m); m.die = (i) => { if (!m.alive) return; die(i); this.lost(s, i); }; this.mounts.push(m); } });
   }
   alert() {}
   lost(s, i) {
@@ -57,7 +58,7 @@ export class Ministry {
   takeHit(dmg, i) {
     if (!this.alive) return; const g = this.g, no = !this.bare ? 'KILL THE ROOF GUNS' : this.open < 0.5 ? 'DOORS SHUT' : null;
     if (no) { if (i.src === 'bullet') { g.fx.ping(i.x, this.y + 1.5, i.z, -i.dx, -i.dz); g.audio.at('plate', this.x, this.z, 0.5); } if (g.time > (this.proofT ?? 0)) { this.proofT = g.time + 0.8; g.hud?.float(this.x, this.y + 3.6, this.z, no, '#cfc8b4', 0.6); } if (!this.bare) return 'block'; dmg *= 0.12; }
-    dmg = Math.min(dmg * (i.src === 'bullet' ? 0.7 : 0.8), this.maxHp * 0.06); dmg = ration(this, dmg); this.hp -= dmg; this.flash = Math.min(0.6, 0.2 + dmg * 0.003); if (i.src === 'bullet') g.fx.impact('metal', i.x, this.y + 1.4, i.z, -i.dx, -i.dz, 0.8); if (i.team === 0) g.onHit(this, dmg, i); if (this.hp <= 0) this.die(i); return 'block';
+    dmg = Math.min(dmg * (i.src === 'bullet' ? 0.85 : 0.8), this.maxHp * 0.06); dmg = ration(this, dmg); this.hp -= dmg; this.flash = Math.min(0.6, 0.2 + dmg * 0.003); if (i.src === 'bullet') g.fx.impact('metal', i.x, this.y + 1.4, i.z, -i.dx, -i.dz, 0.8); if (i.team === 0) g.onHit(this, dmg, i); if (this.hp <= 0) this.die(i); return 'block';
   }
   die(i) {
     if (!this.alive) return; this.alive = false; const g = this.g, c = this.centre, k = g.enemies.indexOf(this); if (k >= 0) g.enemies.splice(k, 1); for (const m of this.mounts) if (m.alive) m.die(i); g.hitstop(0.5, 0.18); g.onKill(this, i);

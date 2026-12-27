@@ -62,7 +62,7 @@ export class Fx {
 
   // Strings of blasts share one flash: each that follows within a third of a second burns dimmer.
   explosion(x, y, z, r, { big = false, color = '#ff8a2e', smoke = 1, ground = true, fire = false } = {}) {
-    const g = this.gy(x, z), s = r / 4, pl = this.g.players.find((q) => !q.dead), nearK = pl ? clamp((dist(pl.x, pl.z, x, z) - 2) / 8, 0.42, 1) : 1, n = clamp(s, 0.5, 2.6) * nearK;
+    const g = this.gy(x, z), s = r / 4, pl = this.g.players.find((q) => !q.dead), nearK = pl ? clamp((dist(pl.x, pl.z, x, z) - 2) / 8, 0.28, 1) : 1, n = clamp(s, 0.5, 2.6) * nearK;
     if (this.g.time - (this.flT ?? -9) > 0.2) this.p.emit(T.GLOW, 1, { x, y: y + 0.4, z, dy: 0, v0: 0, v1: 0, l0: 0.07, l1: 0.08, s0: r * 0.7, s1: r * 1.05, color: '#ffb468', em: 1.5 });
     this.p.emit(T.FIRE, 16 * n, { x, y: y + 0.4, z, spread: 0.3 * s, dy: 0.7, cone: 0.8, v0: 2 * s, v1: 10 * s, l0: 0.25, l1: 0.65, s0: 0.45 * s, s1: 1.5 * s, color, em: 4.2 * (0.5 + nearK * 0.5), g });
     this.p.emit(T.FIRE, 8 * n, { x, y: y + 0.6, z, spread: 0.4 * s, dy: 1, cone: 0.4, v0: 3 * s, v1: 8 * s, l0: 0.4, l1: 0.9, s0: 0.5 * s, s1: 1.8 * s, color: '#ff6a1e', em: 3.5, g });
@@ -72,7 +72,7 @@ export class Fx {
     if (smoke && r > 2.4) for (let q = 0; q < 3; q++) this.g.after(0.12 + q * 0.16, () => this.p.emit(T.SMOKE, 5 * n * smoke, { x: x + rndS(0.4 * s), y: y + 0.8 + q * 0.7 * s, z: z + rndS(0.4 * s), spread: 0.45 * s, dy: 1, cone: 0.35, v0: 1.4 * s, v1: 4.2 * s, l0: 1.3, l1: 3.2, s0: 0.35 * s, s1: 1.5 * s, color: ['#1d1a18', '#2b2724', '#3b3632'][q], em: 0.25, g }));
     if (ground) {
       this.p.emit(T.DUST, 22 * n, { x, y: g + 0.2, z, spread: 0.3 * s, sy: 0.05, dy: 0.12, cone: 0.85, v0: 5 * s, v1: 13 * s, l0: 0.5, l1: 1.6, s0: 0.35 * s, s1: 1.7 * s, color: this.dustCol, g });
-      this.p.emit(T.RING, 1, { x, y: g + 0.18, z, dy: 0, v0: 0, v1: 0, l0: 0.28, l1: 0.3, s0: r * 0.3, s1: r * 1.55, color: '#ffe2b8', em: 0.55 });
+      if (nearK > 0.7 && this.g.time - (this.rgT ?? -9) > 0.12 && (this.rgT = this.g.time)) this.p.emit(T.RING, 1, { x, y: g + 0.18, z, dy: 0, v0: 0, v1: 0, l0: 0.28, l1: 0.3, s0: r * 0.3, s1: r * 1.55, color: '#ffe2b8', em: 0.55 });
       this.chunks.emit(16 * n, { x, y: g + 0.3, z, spread: 0.4 * s, dy: 1.2, cone: 0.55, v0: 5, v1: 17, l0: 6, l1: 16, s0: 0.04, s1: 0.17, color: this.debrisCol ?? this.dustCol, em: 0, g }); this.chunks.emit(5 * n, { x, y: g + 0.4, z, dy: 1.2, cone: 0.6, v0: 6, v1: 15, l0: 7, l1: 12, s0: 0.05, s1: 0.16, color: '#2a2522', em: 6, g });
       this.scorch(x, z, r); this.bend(x, z, r * 2.6, 1.6, 0.9);
     }

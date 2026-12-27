@@ -16,13 +16,13 @@ export const coast = {
   side: { kind: 'kill', text: 'Kill the signals officer, east yard', at: [33, -30], guard: ['officer', 'grunt', 'grunt', 'grunt'], line: 'Their signals man is in the yard east of the village. If you happen to be passing.', prize: 'launcher' },
   bet: { text: 'Five danger-close kills', now: (g) => Math.min(5, g.stats.dc) + ' of 5', won: (g) => g.stats.dc >= 5 },
   foes: ['grunt', 'rusher', 'grenadier', 'heavy', 'sniper', 'kami'],
-  look: { cloud: 0.75, sun: [-0.72, 0.42, 0.42], sunCol: '#ffb877', sunI: 5.6, sky: '#8fb0cf', bounce: '#6b5a46', fill: 1.9, envI: 0.8, fog: ['#c9b6a6', 38, 105], exposure: 1.42, tintLo: '#e3ecff', tintHi: '#fff3e2', sat: 1.12, dust: '#b39a76', grime: '#6e5b42', weather: 'motes', wind: [0.9, -0.3], windAmt: 0.7, bloom: 0.4 },
+  look: { rim: 1.5, cloud: 0.75, sun: [-0.72, 0.42, 0.42], sunCol: '#ffb877', sunI: 5.6, sky: '#8fb0cf', bounce: '#6b5a46', fill: 1.9, envI: 0.8, fog: ['#c9b6a6', 38, 105], exposure: 1.42, tintLo: '#e3ecff', tintHi: '#fff3e2', sat: 1.12, dust: '#b39a76', grime: '#6e5b42', weather: 'motes', wind: [0.9, -0.3], windAmt: 0.7, bloom: 0.4 },
   level: { size: 200, bounds: B, printCol: '#4a3a28', printA: 0.35, trackA: 0.5,
     ground: { size: 200, height: H, layers: [{ id: 1, tint: '#94a15c', scale: 4.5 }, { id: 2, tint: '#ecd3a6', scale: 6 }, { id: 0, tint: '#b8966a', scale: 4 }, { id: 3, tint: '#9a958b', scale: 3 }],
       splat: (c) => { const g = c.createLinearGradient(0, 40, 0, 54); g.addColorStop(0, '#000'); g.addColorStop(1, '#f00'); c.fillStyle = g; c.fillRect(-100, 40, 200, 60); road(c, path.slice(1), 5, '#0f0'); road(c, [[-34, -22], [-12, -20], [12, -22], [36, -18]], 4, '#0f0'); for (const [x, z, r] of [[-22, -70, 9], [0, -62, 9], [24, -70, 9], [8, -78, 13], [-24, 33, 6], [22, 33, 6], [14, 12, 5], [-16, 6, 6]]) blob(c, x, z, r, '#0f0'); rect(c, 0, -30, 26, 12, '#00f'); } },
     grass: { count: 26000, density: (x, z) => (z > 45 ? (z < 50 ? 0.25 : 0) : Math.min(...path.map(([a, b], i) => (i ? seg(x, z, path[i - 1], path[i]) : 9))) < 2.6 ? 0.02 : Math.abs(x) < 13 && Math.abs(z + 30) < 6 ? 0.03 : 0.25 + 0.75 * n(x * 0.12, z * 0.12)), color: '#8a9350', color2: '#c2b468', h: 0.52 } },
   start: [0, 76],
-  map: { roads: [path.slice(1), [[-34, -22], [-12, -20], [12, -22], [36, -18]]], sea: 80 },
+  map: { names: [['Landing beach', 0, 70], ['Shore bunkers', 26, 38], ['Village', -34, -18], ['Gun line', 30, -56], ['Landing field', 24, -84]], roads: [path.slice(1), [[-34, -22], [-12, -20], [12, -22], [36, -18]]], sea: 80 },
   build(w, g) {
     const r = mulberry(7); w.meshes.push(waterMesh(w.scene, 200, 66, 0, 101, -0.72, '#2f5b66', '#e6dcc8', 74.6)); w.solid(0, 86, 100, 6, 0, 1, { low: 1, water: 1 });
     w.prop('landing', -0.5, 83.5, Math.PI, { nohit: 1, y: 0.95 }); w.prop('landing', -24, 84, Math.PI + 0.1, { y: 0.95 }); w.prop('landing', 23, 84.5, Math.PI - 0.12, { y: 0.95 });

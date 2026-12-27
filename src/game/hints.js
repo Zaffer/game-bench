@@ -3,12 +3,12 @@ import { store, KEYS, keyName } from '../core/save.js';
 import { dist2 } from '../core/util.js';
 const H = [
   { id: 'move', keys: ['W A S D', 'Left stick'], text: 'to move', when: () => true, done: (g, p, s) => s.moved > 5 },
-  { id: 'cover', keys: ['Sandbags'], text: 'stop their rounds, not yours. Get close to one', when: (g) => g.mission.num === 1 && g.stats.shots > 3, done: (g) => g.time > 13 },
+  { id: 'cover', keys: ['Sandbags'], text: 'stop their rounds, not yours. Get close to one', when: (g) => g.mission.num === 1 && g.stats.shots > 3, done: (g) => g.time > 13, max: 4 },
   { id: 'fire', keys: ['Mouse', 'Right stick'], text: 'to aim, hold to fire', pad: 'aims, push it all the way to fire', when: () => true, done: (g) => g.stats.shots > 6 },
   { id: 'roll', keys: ['Space', 'A'], text: 'to roll. Bullets pass straight through a roll', when: (g, p) => g.combat.bullets.some((b) => b.team === 1 && dist2(b.x, b.z, p.x, p.z) < 60), done: (g) => g.stats.rolls > 0 },
   { id: 'reload', keys: ['R', 'X'], text: 'again as the marker crosses yellow: instant reload, hotter rounds', when: (g, p) => p.reloadT >= 0 && !p.gun.w.shells, done: (g) => g.stats.perfect > 0, hold: 3 },
   { id: 'frag', keys: ['Right click', 'Right bumper'], text: 'hold to aim a frag, release to throw', when: (g, p) => p.frags > 0 && g.time > 14 && g.enemies.filter((e) => e.alive && dist2(e.x, e.z, p.x, p.z) < 260).length > 2, done: (g) => g.stats.frags > 0 },
-  { id: 'support', keys: ['F', 'Left trigger'], text: 'hold to mark fire support, release to call it', when: (g, p) => p.charge >= 38 && g.time > 7 && g.enemies.filter((e) => e.alive && e.state === 'fight' && dist2(e.x, e.z, p.x, p.z) < 330).length > 1, done: (g) => g.stats.calls > 0 },
+  { id: 'support', keys: ['F', 'Left trigger'], text: 'hold to mark fire support, release to call it', when: (g, p) => p.charge >= 44 && g.time > 7 && g.enemies.filter((e) => e.alive && e.state === 'fight' && dist2(e.x, e.z, p.x, p.z) < 330).length > 1, done: (g) => g.stats.calls > 0 },
   { id: 'close', keys: ['Danger close'], text: 'Blasts that kill within eight metres of you pay triple', when: (g) => g.stats.frags + g.stats.calls > 1, done: (g) => g.stats.dc > 0, max: 7 },
 ];
 export class Hints {
