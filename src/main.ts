@@ -104,8 +104,7 @@ function select(choice:number) {
 
 function resume() {
   previous = performance.now()
-  input.reset()
-  input.active = true
+  input.activate(stage)
   audio.update('battle')
   shell.show('live')
 }

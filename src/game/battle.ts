@@ -245,11 +245,11 @@ export class Battle {
     else if (!cmd.fire && (x || z)) p.yaw = Math.atan2(x, z)
     if (cmd.strike && this.support >= this.kit.requiredKills && !this.strike) {
       this.support = 0
-      this.strike = { ...copy(p), yaw:p.yaw, time:0, hits:0 }
-      this.event('strike',p,p.yaw)
+      this.strike = { ...copy(p), yaw:cmd.atPress?.strikeYaw??p.yaw, time:0, hits:0 }
+      this.event('strike',p,this.strike.yaw)
     }
     if (cmd.roll && !p.rollCooldown) {
-      p.rollYaw = x || z ? Math.atan2(x, z) : p.yaw
+      p.rollYaw = cmd.atPress?.rollYaw ?? (x || z ? Math.atan2(x, z) : p.yaw)
       p.rollCooldown = this.kit.cooldown
       p.invulnerable = ROLL_TIME + .12
       p.rolling = ROLL_TIME
@@ -272,12 +272,14 @@ export class Battle {
     const speed = this.kit.speed*(cmd.fire && !p.reload && this.loadout !== 'smg' ? 5.45 : 6.15)
     this.move(p, x / len * speed, z / len * speed, 25)
     if (cmd.grenade && p.grenades && !p.grenadeTimer) {
-      const range = cmd.target ? clamp(distance(p, cmd.target), 1, 10) : 7
-      const to = along(p, p.yaw, range)
+      const snapshot=cmd.atPress?.grenade
+      const range=clamp(snapshot?.range??(cmd.target?distance(p,cmd.target):7),1,10)
+      const yaw=snapshot?.yaw??p.yaw
+      const to = along(p,yaw,range)
       this.grenades.push({ ...copy(p), from: copy(p), to, time: 0, duration: .43 + range * .035 })
       p.grenades--
       p.grenadeTimer = .62
-      this.event('throw', p)
+      this.event('throw', p, yaw)
     }
     const w = this.weapon
     if (cmd.fire && p.fireTimer <= 0 && p.ammo && !p.reload) {

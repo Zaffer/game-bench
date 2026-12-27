@@ -35,6 +35,8 @@ export class Input {
   private padBlocked=false
   private repeatIn=0
   private direction=0
+  private stage?:Stage
+  private atPress?:Command['atPress']
   private triggers = new Set<Trigger>()
   private buttons: boolean[] = []
   private padMove: Point = { x:0, z:0 }
@@ -55,10 +57,10 @@ export class Input {
         this.device = 'keys'
         this.keyAim=this.arrow()
       } else if (/^Key[WASD]$/.test(e.code) && this.device!=='mouse') this.device='keys'
-      if (e.code === 'Space' || e.code === 'ShiftLeft') this.triggers.add('roll')
-      if (e.code === 'KeyG' || e.code === 'KeyE') this.triggers.add('grenade')
-      if (e.code === 'KeyQ') this.triggers.add('strike')
-      if (e.code === 'KeyR') this.triggers.add('reload')
+      if (e.code === 'Space' || e.code === 'ShiftLeft') this.press('roll')
+      if (e.code === 'KeyG' || e.code === 'KeyE') this.press('grenade')
+      if (e.code === 'KeyQ') this.press('strike')
+      if (e.code === 'KeyR') this.press('reload')
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     })
     window.addEventListener('keyup',e => this.down.delete(e.code))
@@ -71,7 +73,7 @@ export class Input {
       this.device='mouse'
       this.pointer={x:e.clientX,y:e.clientY}
       if (e.button===0) this.shots=this.tap=true
-      if (e.button===2) this.triggers.add('grenade')
+      if (e.button===2) this.press('grenade')
     })
     window.addEventListener('mouseup',e=>{if(e.button===0) this.shots=false})
     el.addEventListener('pointerdown',e => {
@@ -108,12 +110,18 @@ export class Input {
     for (const b of el.querySelectorAll<HTMLElement>('[data-trigger]')) {
       b.addEventListener('pointerdown',e => {
         e.preventDefault()
-        if (this.active) this.triggers.add(b.dataset.trigger as Trigger)
+        if (this.active) this.press(b.dataset.trigger as Trigger)
       })
     }
   }
 
   get stickSize() { return clamp(Math.min(innerWidth / 9, innerHeight / 6.2), 43, 75) }
+
+  activate(stage:Stage) {
+    this.reset()
+    this.stage=stage
+    this.active=true
+  }
 
   reset() {
     this.left = this.right = undefined
@@ -121,6 +129,7 @@ export class Input {
     this.keyAim=undefined
     this.down.clear()
     this.triggers.clear()
+    this.atPress=undefined
   }
 
   poll() {
@@ -149,10 +158,10 @@ export class Input {
     if (tapped(9) || tapped(1)) this.actions.pause()
     else if (this.active) {
       this.direction=0
-      if (tapped(0) || tapped(4)) this.triggers.add('roll')
-      if (tapped(5) || tapped(6)) this.triggers.add('grenade')
-      if (tapped(3)) this.triggers.add('strike')
-      if (tapped(2)) this.triggers.add('reload')
+      if (tapped(0) || tapped(4)) this.press('roll')
+      if (tapped(5) || tapped(6)) this.press('grenade')
+      if (tapped(3)) this.press('strike')
+      if (tapped(2)) this.press('reload')
     } else {
       const vertical=Number(!!held[13])-Number(!!held[12]) || (Math.abs(this.padMove.z)>.6?Math.sign(this.padMove.z):0)
       const horizontal=Number(!!held[15])-Number(!!held[14]) || (Math.abs(this.padMove.x)>.6?Math.sign(this.padMove.x):0)
@@ -172,23 +181,43 @@ export class Input {
     return {x:key('ArrowRight')-key('ArrowLeft'),z:key('ArrowDown')-key('ArrowUp')}
   }
 
-  read(stage: Stage, battle: Battle): Command {
+  private sample(stage:Stage,battle:Battle,arrow:Point) {
     const key = (code: string) => Number(this.down.has(code))
     const move = { x:key('KeyD') - key('KeyA'), z:key('KeyS') - key('KeyW') }
-    const arrow=this.keyAim??this.arrow()
-    this.keyAim=undefined
     const analog = this.device === 'pad'
     const walk = this.left?.value ?? (analog ? this.padMove : move)
     const direction = this.right?.value ?? (analog ? this.padAim : arrow)
     const mouse = this.device === 'mouse' && !(arrow.x || arrow.z)
     const aim = this.assist && !mouse ? this.correct(direction,battle) : direction
     const target = mouse ? stage.unproject(this.pointer.x,this.pointer.y) : undefined
+    return {walk,aim,target,analog}
+  }
+
+  private press(action:Trigger) {
+    this.triggers.add(action)
+    const stage=this.stage
+    if(!stage || action==='reload') return
+    const {walk,aim,target}=this.sample(stage,stage.battle,this.arrow())
+    const p=stage.battle.player
+    const range=target?distance(p,target):7
+    const yaw=target && range>.12 ? angle(p,target) : (aim.x||aim.z) ? Math.atan2(aim.x,aim.z) : p.yaw
+    this.atPress??={}
+    if(action==='grenade') this.atPress.grenade={yaw,range}
+    if(action==='strike') this.atPress.strikeYaw=yaw
+    if(action==='roll') this.atPress.rollYaw=walk.x||walk.z ? Math.atan2(walk.x,walk.z):yaw
+  }
+
+  read(stage:Stage,battle:Battle): Command {
+    const {walk,aim,target,analog}=this.sample(stage,battle,this.keyAim??this.arrow())
+    this.keyAim=undefined
     const command = {
+      atPress:this.atPress,
       move: walk, aim, target, fire: this.shots || this.tap || !!(aim.x || aim.z) || (analog && !!this.buttons[7]),
       strike: this.triggers.has('strike'), grenade: this.triggers.has('grenade'), reload: this.triggers.has('reload'), roll: this.triggers.has('roll'),
     }
     this.tap=false
     this.triggers.clear()
+    this.atPress=undefined
     stage.aim(target ?? along(battle.player,aim.x || aim.z ? Math.atan2(aim.x, aim.z) : battle.player.yaw, 6))
     return command
   }
