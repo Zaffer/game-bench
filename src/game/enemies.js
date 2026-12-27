@@ -6,14 +6,14 @@ import { T, D } from './fx.js';
 const out = { x: 0, z: 0, slow: 0 }, fd = { x: 0, z: 0 };
 export const ROLES = {
   grunt: { hp: 42, speed: 3.9, near: 7, far: 16, arm: 'ak', skin: 'grunt', burst: [3, 5], rate: 0.115, rest: [1.1, 2.1], bs: 20, dmg: 8, spread: 0.075, cover: 0.8, nade: 0.22, score: 100, charge: 4 },
-  rusher: { hunch: 0.42, hp: 36, speed: 5.7, near: 0, far: 6.5, arm: 'shotgun', skin: 'rusher', burst: [1, 1], rate: 0.5, rest: [0.9, 1.3], bs: 19, dmg: 8, spread: 0.2, pellets: 5, tell: 0.34, cover: 0, score: 130, charge: 4, zig: 1 },
+  rusher: { hunch: 0.5, scale: 0.94, hp: 36, speed: 5.7, near: 0, far: 6.5, arm: 'shotgun', skin: 'rusher', burst: [1, 1], rate: 0.5, rest: [0.9, 1.3], bs: 19, dmg: 8, spread: 0.2, pellets: 5, tell: 0.34, cover: 0, score: 130, charge: 4, zig: 1 },
   heavy: { hp: 290, speed: 2.1, near: 5, far: 17, arm: 'lmg', skin: 'heavy', burst: [20, 28], rate: 0.075, rest: [1.5, 2.2], bs: 21, dmg: 8, spread: 0.1, tell: 0.75, sweep: 1, cover: 0, score: 400, charge: 12, scale: 1.34, r: 0.6, knockRes: 0.25, hold: 'hip', noTackle: 1, turn: 2.0 },
   sniper: { hp: 44, speed: 3.3, near: 14, far: 30, arm: 'dmr', skin: 'sniper', burst: [1, 1], rate: 1, rest: [2.0, 3.0], bs: 62, dmg: 44, spread: 0, tell: 1.35, laser: 1, cover: 1, score: 250, charge: 7, crouchy: 1 },
-  shield: { hp: 80, speed: 2.7, near: 2.5, far: 9, arm: 'shield', skin: 'shield', burst: [2, 3], rate: 0.28, rest: [1.2, 1.9], bs: 19, dmg: 9, spread: 0.06, shield: 1, cover: 0, score: 250, charge: 7, hold: 'pistol', turn: 3.0 },
-  grenadier: { hp: 58, speed: 3.4, near: 8, far: 17, arm: 'launcher', skin: 'grenadier', burst: [2, 3], rate: 0.55, rest: [2.4, 3.4], lob: 1, dmg: 60, cover: 0.7, score: 220, charge: 7 },
+  shield: { scale: 1.12, hp: 80, speed: 2.7, near: 2.5, far: 9, arm: 'shield', skin: 'shield', burst: [2, 3], rate: 0.28, rest: [1.2, 1.9], bs: 19, dmg: 9, spread: 0.06, shield: 1, cover: 0, score: 250, charge: 7, hold: 'pistol', turn: 3.0 },
+  grenadier: { scale: 1.09, hp: 58, speed: 3.4, near: 8, far: 17, arm: 'launcher', skin: 'grenadier', burst: [2, 3], rate: 0.55, rest: [2.4, 3.4], lob: 1, dmg: 60, cover: 0.7, score: 220, charge: 7 },
   rpg: { hp: 50, speed: 3.4, near: 9, far: 22, arm: 'rocket', skin: 'rpg', burst: [1, 1], rate: 1, rest: [3.2, 4.2], bs: 17, dmg: 85, splash: 3.2, tell: 0.95, laser: 2, cover: 0.7, score: 260, charge: 8, hold: 'shoulder' },
-  flamer: { hp: 190, speed: 3.0, near: 0, far: 6.2, arm: 'flamer', skin: 'flamer', burst: [26, 34], rate: 0.05, rest: [1.0, 1.6], flame: 1, dmg: 4, tell: 0.4, cover: 0, score: 380, charge: 11, scale: 1.12, r: 0.5, knockRes: 0.5, hold: 'hip', tanks: 1, turn: 2.6 },
-  officer: { hp: 120, speed: 4.0, near: 11, far: 22, arm: 'pistol', skin: 'officer', burst: [3, 4], rate: 0.2, rest: [1.2, 1.8], bs: 22, dmg: 9, spread: 0.05, cover: 1, aura: 1, score: 500, charge: 15, hold: 'pistol' },
+  flamer: { hp: 190, speed: 3.0, near: 0, far: 6.2, arm: 'flamer', skin: 'flamer', burst: [26, 34], rate: 0.05, rest: [1.0, 1.6], flame: 1, dmg: 4, tell: 0.4, cover: 0, score: 380, charge: 11, scale: 1.2, r: 0.5, knockRes: 0.5, hold: 'hip', tanks: 1, turn: 2.6 },
+  officer: { scale: 1.08, hp: 120, speed: 4.0, near: 11, far: 22, arm: 'pistol', skin: 'officer', burst: [3, 4], rate: 0.2, rest: [1.2, 1.8], bs: 22, dmg: 9, spread: 0.05, cover: 1, aura: 1, score: 500, charge: 15, hold: 'pistol' },
   medic: { hp: 60, speed: 4.6, near: 10, far: 20, arm: 'pistol', skin: 'medic', burst: [2, 3], rate: 0.2, rest: [1.6, 2.4], bs: 20, dmg: 6, spread: 0.08, cover: 1, medic: 1, score: 350, charge: 9, hold: 'pistol' },
   // friendly
   squad: { hp: 170, speed: 5.4, near: 5, far: 18, arm: 'carbine', skin: 'squad', burst: [3, 5], rate: 0.1, rest: [0.5, 1.1], bs: 62, dmg: 11, spread: 0.05, cover: 0.4, ally: 1 },

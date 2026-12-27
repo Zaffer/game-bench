@@ -32,6 +32,8 @@ export function skins(th) {
     officer: { ...e, cloth: '#1b1d21', cloth2: '#1b1d21', vest: '#1b1d21', cap: '#d8d2c0', bulk: 1.05, cape: '#a3241a', pack: 'radio' },
   };
 }
+// Each role's outline light: the colour you learn before you can make out the kit.
+export const EDGE = { grunt: '#ff6a4a', rusher: '#ff2a1a', heavy: '#e8eef2', sniper: '#ff5fa8', shield: '#7fb4d8', grenadier: '#ffb42e', rpg: '#ffe9c0', flamer: '#ff8a1e', medic: '#6dff9a', officer: '#c48aff' };
 const E = new THREE.Euler(), A = new THREE.Matrix4(), R = new THREE.Matrix4(), Bm = new THREE.Matrix4(), C = new THREE.Matrix4(), S = new THREE.Vector3();
 const tr = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { E.set(rx, ry, rz, 'YXZ'); m.makeRotationFromEuler(E); m.setPosition(x, y, z); return m; };
 
@@ -39,7 +41,7 @@ export class Cast {
   constructor(scene, theatre) {
     this.b = {}; const sk = skins(theatre); const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
     const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 80, rusher: 56, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
-    for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimK: foe ? 0.75 : 0.45, xray: k === 'player' ? '#ffd23f' : k === 'player2' ? '#5fd0ff' : k === 'squad' ? '#79c96a' : null }); }
+    for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? EDGE[k] ?? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimK: foe ? 0.75 : 0.45, xray: k === 'player' ? '#ffd23f' : k === 'player2' ? '#5fd0ff' : k === 'squad' ? '#79c96a' : null }); }
     for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 110 : k === 'shotgun' ? 70 : 40);
     const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';
     const fv = { rim: '#ff5a3a', rimK: 0.4, rimFixed: true }; add('technical', V.technical(c), 7, 8, fv); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6, fv); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2, fv); add('apc', V.apc(c), 11, 5, fv);
