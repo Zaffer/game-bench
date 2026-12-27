@@ -13,7 +13,7 @@ export class MissionRunner {
   next() {
     const g = this.g, done = this.obj; if (done) { done.onDone?.(g, this); g.stats.score += 1000; g.audio.ui('objective', 0.8); g.players.forEach((p) => p.addCharge(20)); if (done.checkpoint) this.setCp(done.checkpoint); } this.i++; const o = (this.obj = this.m.objectives[this.i] ? { ...this.m.objectives[this.i] } : null); this.t = 0; if (!o) { g.end(true); return; }
     o.onStart?.(g, this); if (o.radio) for (let i = 0; i < o.radio.length; i++) g.after(0.4 + i * 3.6, () => { if (this.obj === o) g.radio(...o.radio[i]); });
-    if (o.kind === 'use') o.pts = o.at.map(([x, z]) => ({ x, z, k: 0, done: false })); if (o.kind === 'hold') { o.left = o.time; o.wi = 0; } if (o.kind === 'boss') { o.unit = o.spawn(g, this); g.hud?.bossIntro(o.unit); g.audio.ui('alarm', 0.7); }
+    if (o.kind === 'use') o.pts = o.at.map(([x, z]) => ({ x, z, k: 0, done: false })); if (o.kind === 'hold') { o.left = o.time; o.wi = 0; } if (o.kind === 'boss') { for (const p of g.players) if (!p.dead && !p.down) { p.hp = p.maxHp; p.plates = p.maxPlates; p.plateHp = 30; p.frags = Math.max(p.frags, 2); } o.unit = o.spawn(g, this); g.hud?.bossIntro(o.unit); g.audio.ui('alarm', 0.7); }
     g.hud?.objective(o, this.i + 1, this.m.objectives.length); g.emit('objective', o);
   }
   setCp([x, z]) { this.g.checkpoint = [x, z]; this.g.hud?.tip('CHECKPOINT', 1.4); for (const p of this.g.players) { if (p.dead && this.g.players.some((q) => !q.dead)) { p.spawn(this.g.players.find((q) => !q.dead).x + 1, this.g.players.find((q) => !q.dead).z); if (!this.g.friends.includes(p)) this.g.friends.push(p); } } }

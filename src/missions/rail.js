@@ -2,14 +2,14 @@
 import { makeNoise, mulberry, rnd, rndS } from '../core/util.js';
 import { hills, road, blob, rect, scatter } from '../game/mission.js';
 import { houseKit, hangarKit } from '../gfx/props.js';
-import { ThroughTrain, IronMare } from '../game/train.js';
+import { ThroughTrain, TroopTrain, IronMare } from '../game/train.js';
 
 const n = makeNoise(121), B = [-64, -58, 64, 60], TR = [6, 0], SID = [-20, -26, 26];
 const levers = [[-40, 11], [38, -7]], ammo = [[-30, -20], [4, -26], [34, -20]];
 export const rail = {
   id: 'rail', num: 5, title: 'DEAD FREIGHT', place: 'Marshalling yard 9', clock: '18:20', theatre: 'coast', music: 'rail',
   brief: 'Everything the front line shoots passes through this yard, and the trains are not stopping for a battle. Mind the main line. Throw the points, burn the ammunition cars, and then meet the thing they keep for guarding it.',
-  outro: 'Services on this line are suspended.', par: 240, intel: 2,
+  outro: 'Services on this line are suspended.', par: 285, intel: 2,
   side: { kind: 'kill', text: 'The yardmaster, in the west sheds', at: [-52, -12], guard: ['officer', 'heavy', 'grunt', 'medic'], line: 'The yardmaster is dug in by the west sheds. He has the keys to something.', prize: 'minigun' },
   bet: { text: 'Let the trains kill eight', now: (g) => Math.min(8, g.stats.rail ?? 0) + ' of 8', won: (g) => (g.stats.rail ?? 0) >= 8 }, foes: ['grenadier', 'shield', 'medic', 'heavy', 'flamer', 'mare'],
   look: { cloud: 0.6, sun: [-0.62, 0.6, 0.5], sunCol: '#ffd9a4', sunI: 5.2, sky: '#9ab6ac', bounce: '#4d5a4b', fill: 2.5, envI: 0.75, fog: ['#8ba396', 32, 92], exposure: 1.3, tintLo: '#d6efe4', tintHi: '#fff2dc', sat: 1.02, contrast: 1.12, lift: '#060d0b', dust: '#7f857a', grime: '#3f3a30', grimeAmt: 0.85, weather: 'ash', wind: [0.7, 0.2], windAmt: 0.7, bloom: 0.42, wet: 0.1, rim: 1.3, edge: 0.05 },
@@ -40,6 +40,9 @@ export const rail = {
   objectives: [
     { kind: 'use', at: levers.map(([x, z]) => [x, z + 1.6]), time: 2.6, label: 'HOLD TO THROW THE POINTS', text: 'Throw both sets of points', sub: 'Stay off the main line when the horn goes. They will not', radio: [['OVERLORD', 'That is a live main line, Spade. When you hear the horn, be somewhere else.']], onUse: (g, q, m) => { m.lv = (m.lv ?? 0) + 1; g.checkpoint = [q.x, q.z + (q.z > 3 ? 3 : -3)]; g.director.wave(m.lv === 1 ? ['grunt', 'grunt', 'rusher', 'rusher', 'medic'] : ['shield', 'grunt', 'grunt', 'grenadier', 'rusher'], q.x, 3, 14); g.radio('OVERLORD', m.lv === 1 ? 'One set over. The other is across the line. Look both ways.' : 'Points are set. Sidings are cut off, nothing gets out of there now.'); }, checkpoint: [0, -10] },
     { kind: 'destroy', tag: 'ammo', text: 'Burn the ammunition cars', sub: 'They go up like the thing they are full of', radio: [['OVERLORD', 'Three wagons in the north sidings, yellow stripe. Distance is your friend.']], onStart: (g) => g.director.wave(['kami', 'kami', 'kami', 'grunt', 'grunt'], 0, -24, 16, { angle: 3.14 }), checkpoint: [4, -14] },
-    { kind: 'boss', text: 'Stop the Iron Mare', sub: 'Break the gun cars, then the engine. Do not stand on the rails', pin: [[0, 3]], radio: [['OVERLORD', 'New horn. That is not on the timetable. Armoured train, both lines are live.']], spawn: (g, m) => { m.trains.stop = true; m.trains.c = null; for (const [t, x, z, o] of [['gun', -4, -11, { id: 'rocket' }], ['ammo', 2, -13], ['ammo', 8, 14], ['med', -10, 14], ['plate', 6, -10], ['plate', -14, 14], ['frag', 12, -9]]) g.drops.add(t, x, z, { keep: 1, ...(o ?? {}) }); const b = new IronMare(g, TR); g.after(24, () => b.alive && g.director.wave(['rusher', 'rusher', 'shield', 'grunt'], 0, 14, 18)); return b; } },
+    { kind: 'custom', pin: [[4, 0]], text: 'Burn the troop train', sub: 'They keep climbing out until the wagons are on fire', radio: [['OVERLORD', 'That one is not on the timetable. Troop train, main line, and it is stopping for you.'], ['MULE', 'Wooden wagons. I only mention it.']], checkpoint: [4, 12],
+      onStart: (g, m) => { m.troop = g.trains = new TroopTrain(g, TR[1], m.trains); const p = g.players.find((q) => !q.dead) ?? g.players[0]; for (const [t, dx] of [['ammo', -2], ['frag', 0], ['plate', 2]]) g.drops.add(t, p.x + dx, p.z + 2, { keep: 1 }); },
+      marker: (g, m) => { const p = g.players.find((q) => !q.dead) ?? g.players[0]; return [...(m.troop?.boxes ?? [])].sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0] ?? null; }, check: (g, m) => { if (m.troop.boxes.length) return `${3 - m.troop.boxes.length}/3`; if (g.trains !== m.troop) return true; g.hud?.sub('Let what is left of it go'); return '3/3'; } },
+    { kind: 'boss', text: 'Stop the Iron Mare', sub: 'Break the gun cars, then the engine. Do not stand on the rails', pin: [[0, 3]], radio: [['OVERLORD', 'New horn, lower. Armoured train this time, and both lines are live.']], spawn: (g, m) => { m.trains.stop = true; m.trains.c = null; for (const [t, x, z, o] of [['gun', -4, -11, { id: 'rocket' }], ['ammo', 2, -13], ['ammo', 8, 14], ['med', -10, 14], ['plate', 6, -10], ['plate', -14, 14], ['frag', 12, -9]]) g.drops.add(t, x, z, { keep: 1, ...(o ?? {}) }); const b = new IronMare(g, TR); g.after(24, () => b.alive && g.director.wave(['rusher', 'rusher', 'shield', 'grunt'], 0, 14, 18)); return b; } },
   ],
 };
