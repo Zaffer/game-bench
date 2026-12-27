@@ -8,7 +8,7 @@ export const COMMENDATIONS = [
   { id: 'kills', name: 'Regular employment', desc: 'One thousand kills', pay: 1500, of: (s) => [s.life.kills ?? 0, 1000] },
   { id: 'perfect', name: 'Muscle memory', desc: 'One hundred and fifty perfect reloads', pay: 1200, of: (s) => [s.life.perfect ?? 0, 150] },
   { id: 'close', name: 'Close calls', desc: 'Forty rolls at the last moment', pay: 1200, of: (s) => [s.life.close ?? 0, 40] },
-  { id: 'bets', name: 'Gambling man', desc: 'Win every side bet', pay: 2500, of: (s, n) => [Object.keys(s.life.bets ?? {}).length, n] },
+  { id: 'bets', name: 'House money', desc: 'Win every side bet', pay: 2500, of: (s, n) => [Object.keys(s.life.bets ?? {}).length, n] },
   { id: 'intel', name: 'Light fingers', desc: 'Find all the intel', pay: 1500, of: (s, n) => [Object.values(s.life.intel ?? {}).reduce((a, b) => a + b, 0), n * 2] },
   { id: 'chain', name: 'Twenty deep', desc: 'Take the multiplier to twenty', pay: 1500, of: (s) => [s.life.chain ?? 0, 20] },
   { id: 'wave', name: 'Still here', desc: 'Hold the wire to wave ten', pay: 1500, of: (s) => [s.bestWave, 10] },

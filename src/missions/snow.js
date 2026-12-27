@@ -10,7 +10,7 @@ export const snow = {
   id: 'snow', num: 6, title: 'WHITEOUT', place: 'Station Kestrel, 2,900 m', clock: '07:31', theatre: 'snow', music: 'snow',
   brief: 'Everything so far was on the way here. Station Kestrel has three launchers on the pad and one on tracks. Lock the terminals, wreck the launchers, and do not let the crawler reach the ridge. There is no second attempt at this one.',
   outro: 'Nothing left the ground today except you.', epilogue: 'That was the last of them. If your hands are still steady: the wire at Firebase Anvil needs holding, five machines with names need finding, and there is always Veteran.', par: 330, intel: 2,
-  bet: { text: 'Six men at once, twice', now: (g) => Math.min(2, g.stats.six ?? 0) + ' of 2', won: (g) => (g.stats.six ?? 0) >= 2 },
+  bet: { text: 'Six down at once, twice', now: (g) => Math.min(2, g.stats.six ?? 0) + ' of 2', won: (g) => (g.stats.six ?? 0) >= 2 },
   foes: ['heavy', 'shield', 'flamer', 'sniper', 'apc', 'behemoth'],
   look: { cloud: 0.5, sun: [0.62, 0.5, 0.5], sunCol: '#ffe0bd', sunI: 4.5, sky: '#bcd4ee', bounce: '#b9c7d8', fill: 1.55, envI: 0.7, fog: ['#cfdbe6', 36, 100], exposure: 0.88, tintLo: '#d4e4ff', tintHi: '#fffaf0', sat: 1.1, contrast: 1.12, dust: '#eef4f8', grime: '#8b97a3', grimeAmt: 0.35, cover: '#a9b8c5', coverAmt: 0.72, weather: 'snow', wind: [1, 0.25], windAmt: 0.9, rim: 1.3, fx: 0.42, bloom: 0.2, vig: 0.36 },
   level: { size: 200, bounds: B, printCol: '#7f93a8', printA: 0.7, trackCol: '#63738a', trackA: 0.8,
