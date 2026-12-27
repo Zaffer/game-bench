@@ -1,6 +1,6 @@
 // Guns that live on roofs, and THE MINISTRY: a boss that is a building. Kill the guns on a wing and the wing comes down.
 import { clamp, dist, dist2, rnd, rndS, turnTo } from '../core/util.js';
-import { Turret } from './armor.js';
+import { Turret, ration } from './armor.js';
 import { T } from './fx.js';
 
 const PROOF = 'TOO HIGH. DROP THE BUILDING';
@@ -55,7 +55,7 @@ export class Ministry {
   takeHit(dmg, i) {
     if (!this.alive) return; const g = this.g, no = !this.bare ? 'KILL THE ROOF GUNS' : this.open < 0.5 ? 'DOORS SHUT' : null;
     if (no) { if (i.src === 'bullet') { g.fx.ping(i.x, this.y + 1.5, i.z, -i.dx, -i.dz); g.audio.at('plate', this.x, this.z, 0.5); } if (g.time > (this.proofT ?? 0)) { this.proofT = g.time + 0.8; g.hud?.float(this.x, this.y + 3.6, this.z, no, '#cfc8b4', 0.6); } if (!this.bare) return 'block'; dmg *= 0.12; }
-    dmg = Math.min(dmg * (i.src === 'bullet' ? 0.7 : 0.8), this.maxHp * 0.06); this.hp -= dmg; this.flash = Math.min(0.6, 0.2 + dmg * 0.003); if (i.src === 'bullet') g.fx.impact('metal', i.x, this.y + 1.4, i.z, -i.dx, -i.dz, 0.8); if (i.team === 0) g.onHit(this, dmg, i); if (this.hp <= 0) this.die(i); return 'block';
+    dmg = Math.min(dmg * (i.src === 'bullet' ? 0.7 : 0.8), this.maxHp * 0.06); dmg = ration(this, dmg); this.hp -= dmg; this.flash = Math.min(0.6, 0.2 + dmg * 0.003); if (i.src === 'bullet') g.fx.impact('metal', i.x, this.y + 1.4, i.z, -i.dx, -i.dz, 0.8); if (i.team === 0) g.onHit(this, dmg, i); if (this.hp <= 0) this.die(i); return 'block';
   }
   die(i) {
     if (!this.alive) return; this.alive = false; const g = this.g, c = this.centre, k = g.enemies.indexOf(this); if (k >= 0) g.enemies.splice(k, 1); for (const m of this.mounts) if (m.alive) m.die(i); g.hitstop(0.5, 0.18); g.onKill(this, i);

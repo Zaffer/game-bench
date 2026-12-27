@@ -6,11 +6,17 @@ import { rnd, rndS, clamp, dist } from '../core/util.js';
 
 const MATS = { wood: ['#7d5f3f', '#9a7a50'], metal: ['#4c5256', '#2c2f31'], concrete: ['#8b8a84', '#6e6d67'], brick: ['#b89c72', '#8f7250'], sand: ['#a8966f', '#8f7a55'], hay: ['#b8963e', '#8a6f2c'], cloth: ['#6b6f50', '#4d513a'] };
 
+// A cube with its corners knocked about: reads as broken stone, not a toy block.
+function shard() {
+  const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), p = g.attributes.position, K = {}, J = [0.35, -0.3, 0.22, -0.42, 0.1, -0.15, 0.4, -0.25, 0.3, -0.38, 0.18, -0.08]; let n = 0;
+  for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.sign(v)).join(); const o = (K[k] ??= [J[n++ % 12], J[(n * 5 + 3) % 12], J[(n * 7 + 1) % 12]]); p.setXYZ(i, p.getX(i) * (1 - Math.abs(o[0])) + o[0] * 0.3, p.getY(i) * (1 - Math.abs(o[1])), p.getZ(i) * (1 - Math.abs(o[2])) + o[2] * 0.3); }
+  g.computeVertexNormals(); return g;
+}
 export class Fx {
   constructor(game, scene) {
     this.g = game; const q = game.settings.quality;
     this.p = new Particles(scene, q >= 2 ? 32000 : q === 1 ? 18000 : 9000);
-    this.chunks = new Debris(scene, new THREE.BoxGeometry(1, 1, 1), q >= 1 ? 5000 : 2000, { bounce: 0.3 });
+    this.chunks = new Debris(scene, shard(), q >= 1 ? 5000 : 2000, { bounce: 0.3 });
     this.brass = new Debris(scene, new THREE.CylinderGeometry(0.17, 0.17, 1, 6), q >= 1 ? 1600 : 600, { bounce: 0.42, metal: 0.8, rough: 0.35 });
     this.beams = new Beams(scene); this.marks = new Markers(scene); this.lights = new LightPool(scene, q >= 2 ? 10 : q === 1 ? 7 : 4);
     this.dustCol = '#a08a68'; this.bends = []; this.lingers = []; this.shockT = 0;
@@ -56,8 +62,8 @@ export class Fx {
 
   explosion(x, y, z, r, { big = false, color = '#ff8a2e', smoke = 1, ground = true, fire = false } = {}) {
     const g = this.gy(x, z), s = r / 4, n = clamp(s, 0.5, 2.6);
-    this.p.emit(T.GLOW, 1, { x, y: y + 0.4, z, dy: 0, v0: 0, v1: 0, l0: 0.07, l1: 0.08, s0: r * 0.7, s1: r * 1.05, color: '#ffc27a', em: 2.6 });
-    this.p.emit(T.FIRE, 16 * n, { x, y: y + 0.4, z, spread: 0.3 * s, dy: 0.7, cone: 0.8, v0: 2 * s, v1: 10 * s, l0: 0.25, l1: 0.65, s0: 0.45 * s, s1: 1.5 * s, color, em: 5.5, g });
+    this.p.emit(T.GLOW, 1, { x, y: y + 0.4, z, dy: 0, v0: 0, v1: 0, l0: 0.07, l1: 0.08, s0: r * 0.7, s1: r * 1.05, color: '#ffb468', em: 1.5 });
+    this.p.emit(T.FIRE, 16 * n, { x, y: y + 0.4, z, spread: 0.3 * s, dy: 0.7, cone: 0.8, v0: 2 * s, v1: 10 * s, l0: 0.25, l1: 0.65, s0: 0.45 * s, s1: 1.5 * s, color, em: 4.2, g });
     this.p.emit(T.FIRE, 8 * n, { x, y: y + 0.6, z, spread: 0.4 * s, dy: 1, cone: 0.4, v0: 3 * s, v1: 8 * s, l0: 0.4, l1: 0.9, s0: 0.5 * s, s1: 1.8 * s, color: '#ff6a1e', em: 3.5, g });
     this.p.emit(T.SPARK, 34 * n, { x, y: y + 0.3, z, dy: 0.7, cone: 0.75, v0: 5, v1: 24 * Math.sqrt(s), l0: 0.3, l1: 1.0, s0: 0.03, s1: 0.012, color: '#ffb04a', em: 10, g });
     this.p.emit(T.EMBER, 12 * n, { x, y: y + 0.6, z, spread: s, dy: 1, cone: 0.7, v0: 1, v1: 5, l0: 0.9, l1: 2.6, s0: 0.035, s1: 0.02, color: '#ff8a3a', em: 9, g });
@@ -65,10 +71,10 @@ export class Fx {
     if (ground) {
       this.p.emit(T.DUST, 22 * n, { x, y: g + 0.2, z, spread: 0.3 * s, sy: 0.05, dy: 0.12, cone: 0.85, v0: 5 * s, v1: 13 * s, l0: 0.5, l1: 1.6, s0: 0.35 * s, s1: 1.7 * s, color: this.dustCol, g });
       this.p.emit(T.RING, 1, { x, y: g + 0.18, z, dy: 0, v0: 0, v1: 0, l0: 0.28, l1: 0.3, s0: r * 0.3, s1: r * 1.55, color: '#ffe2b8', em: 0.55 });
-      this.chunks.emit(16 * n, { x, y: g + 0.3, z, spread: 0.4 * s, dy: 1.2, cone: 0.55, v0: 4, v1: 13, l0: 6, l1: 16, s0: 0.05, s1: 0.22, color: this.dustCol, em: 0, g }); this.chunks.emit(5 * n, { x, y: g + 0.4, z, dy: 1.2, cone: 0.6, v0: 6, v1: 15, l0: 7, l1: 12, s0: 0.05, s1: 0.16, color: '#2a2522', em: 6, g });
+      this.chunks.emit(16 * n, { x, y: g + 0.3, z, spread: 0.4 * s, dy: 1.2, cone: 0.55, v0: 4, v1: 13, l0: 6, l1: 16, s0: 0.04, s1: 0.17, color: this.debrisCol ?? this.dustCol, em: 0, g }); this.chunks.emit(5 * n, { x, y: g + 0.4, z, dy: 1.2, cone: 0.6, v0: 6, v1: 15, l0: 7, l1: 12, s0: 0.05, s1: 0.16, color: '#2a2522', em: 6, g });
       this.scorch(x, z, r); this.bend(x, z, r * 2.6, 1.6, 0.9);
     }
-    this.lights.flash(x, y + 2.2, z, '#ffab5e', 260 * s * (big ? 1.6 : 1), 14 + r * 3.2, big ? 0.6 : 0.36, 4 * s);
+    this.lights.flash(x, y + 2.2, z, '#ffab5e', 185 * s * (big ? 1.6 : 1), 14 + r * 3.2, big ? 0.6 : 0.36, 4 * s);
     if (big) { this.linger(4.5, 9, (f) => this.p.emit(T.SMOKE, 1, { x: x + rndS(1), y: g + 1.2, z: z + rndS(1), spread: 0.6, dy: 1, cone: 0.25, v0: 1.4, v1: 3.6, l0: 2, l1: 4.4, s0: 1.2, s1: 4.2, color: '#1f1c1b', em: 0.6, g })); }
     if (fire || big) this.fire(x, z, r * 0.35, big ? 7 : 3.5);
   }

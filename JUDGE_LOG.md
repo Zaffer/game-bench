@@ -70,3 +70,15 @@ Combat feel 19/25, look 16/20, readability 12/15, content 13/15, enemies 8/10, a
 3. Whiteout finale loses contrast. 4. Player lost behind trees, roofs, glare and blasts. 5. Night corpses look alive.
 6. Iron Mare has dead air between passes. 7. Operations short. 8. Regular soft early on. 9. Text collisions.
 10. Flamer underwhelms. 11. Small-arms kills lack weight. 12. Bare arenas, riflemen in the open.
+
+## Round 7: 81/100, mean of two independent judges  (83 on "curlew", 79 on "knot", same build, 13:48)
+Opposite A/B orders against the round 6 build: both preferred the new one, both "slight".
+One judge noted that its session context showed it the original request, so it was not fully blind to the brief. It still did not know which build was newer.
+
+1. Boss trial par score is nonsense (225 billion). 2. Boss damage swamps the score; bonuses mean nothing.
+3. Red on red on brown in the worst firefights; pickup rings share the danger colour. 4. Bosses melt to the rail gun.
+5. Whiteout finale washed out. 6. First landing hurts before it teaches; middle missions soft.
+7. Late objectives run out of enemies. 8. Explosions white out the target. 9. Damage numbers weak against score pops.
+10. Fire support and special ammo over-supplied. 11. Missions short, shared skeleton. 12. Radio lines repeat, cube debris.
+
+Acted on: all twelve. The largest change is operation 7, Last Light, plus an optional side job on every operation.

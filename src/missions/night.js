@@ -7,7 +7,7 @@ import { Gunship } from '../game/armor.js';
 const n = makeNoise(5), B = [-72, -56, 72, 58];
 const jets = [[-34, -2, 0.1], [-17, -3, 0], [1, -2, -0.08], [19, -3, 0.05]], gens = [[-52, 22], [-4, 27], [44, 30]], tanks = [[52, -4], [59, -10], [52, -16]];
 export const night = {
-  id: 'night', num: 3, title: 'BLACKOUT', place: 'Orlov airfield, storm front', clock: '02:55', theatre: 'night', music: 'night',
+  id: 'night', num: 3, title: 'BLACKOUT', place: 'Orlov airfield, storm front', clock: '02:55', theatre: 'night', music: 'night', press: 1,
   brief: 'Four strike jets are fuelled for dawn and the base is asleep in the rain. Kill the generators first: guards are only as good as their floodlights. Then the jets, then the fuel. Something with a rotor lives in hangar two.',
   outro: 'Dawn strike cancelled due to weather and you.', par: 300, intel: 2,
   side: { kind: 'destroy', text: 'Knock out the radar', at: [22, 46], props: [['radar', 22, 47, 0]], guard: ['grunt', 'shield', 'grunt'], line: 'That dish behind the barracks is what the gunship flies on. Up to you.', prize: 'rail', win: (g) => { g.radarDown = true; } },

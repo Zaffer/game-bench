@@ -8,13 +8,13 @@ const n = makeNoise(177), B = [-44, -88, 44, 82], ave = [[0, 82], [0, -70]], str
 // x, z, w, d, h; a gun house also carries the roof edge its gun sits on and the back door for the charge
 const guns = [{ b: [-18, 22, 11, 12, 5.4], g: [-11.6, 24], d: [-25, 22] }, { b: [18, -5, 11, 12, 5.4], g: [11.6, -2], d: [25, -5] }, { b: [-18, -21, 11, 10, 5.4], g: [-11.6, -19], d: [-25, -21] }];
 export const city = {
-  id: 'city', num: 7, title: 'LAST LIGHT', place: 'Government quarter', clock: '19:44', theatre: 'field', music: 'city',
+  id: 'city', num: 7, title: 'LAST LIGHT', place: 'Government quarter', clock: '19:44', theatre: 'field', music: 'city', press: 1,
   brief: 'One city, one avenue, one building at the end of it. There are machine guns on the roofs and nothing you carry will reach them, so take the roofs away. Then knock at the Ministry. They know you are coming; the lights are on.',
   outro: 'The Ministry is closed until further notice.', epilogue: 'That was the last of them. If your hands are still steady: the wire at Firebase Anvil needs holding, five machines with names need finding, and there is always Veteran.', par: 360, intel: 2,
   side: { kind: 'destroy', text: 'Wreck the broadcast van', at: [36, 44], props: [['truck', 38, 45, 1.5], ['radar', 32, 46, 0, 0.7]], guard: ['officer', 'grunt', 'shield'], line: 'Broadcast van on the east cross street. It is how the Ministry calls for help.', prize: 'minigun', win: (g) => { g.noSortie = true; } },
   bet: { text: 'Bring down ten buildings', now: (g) => Math.min(10, g.stats.razed ?? 0) + ' of 10', won: (g) => (g.stats.razed ?? 0) >= 10 },
   foes: ['shield', 'rpg', 'flamer', 'sniper', 'technical', 'apc'],
-  look: { cloud: 0.55, sun: [-0.7, 0.44, 0.5], sunCol: '#ff9d62', sunI: 5.6, sky: '#9298b8', bounce: '#6a5148', fill: 2.3, envI: 0.8, fog: ['#b88677', 40, 108], exposure: 1.34, tintLo: '#dfe2ff', tintHi: '#ffe9d4', sat: 1.12, contrast: 1.07, dust: '#a8988a', grime: '#3f3833', grimeAmt: 0.6, weather: 'ash', wind: [0.6, 0.3], windAmt: 0.6, bloom: 0.42 },
+  look: { cloud: 0.55, sun: [-0.7, 0.44, 0.5], sunCol: '#ff9d62', sunI: 5.6, sky: '#9298b8', bounce: '#6a5148', fill: 2.3, envI: 0.8, fog: ['#b88677', 40, 108], rim: 2.2, exposure: 1.52, tintLo: '#e6e6ff', tintHi: '#ffe9d4', sat: 1.12, contrast: 1.07, dust: '#a8988a', grime: '#3f3833', grimeAmt: 0.6, weather: 'ash', wind: [0.6, 0.3], windAmt: 0.6, bloom: 0.42 },
   level: { size: 200, bounds: B, printCol: '#2a2624', printA: 0.3, trackCol: '#242120', trackA: 0.5,
     ground: { size: 200, height: hills(n, [-48, -92, 48, 86], 0.06), layers: [{ id: 5, tint: '#a39b90', scale: 5 }, { id: 4, tint: '#6a6a70', scale: 5 }, { id: 3, tint: '#8c8378', scale: 3 }, { id: 0, tint: '#7d6d58', scale: 4 }],
       splat: (c) => { rect(c, 0, 24, 13, 122, '#f00'); for (const [[, z]] of streets) rect(c, 0, z, 100, 9, '#f00'); for (let i = 0; i < 26; i++) blob(c, -42 + ((i * 37) % 84), -80 + ((i * 61) % 160), 3 + (i % 4), i % 2 ? '#0f0' : '#00f'); } },

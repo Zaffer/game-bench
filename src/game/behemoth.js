@@ -1,6 +1,6 @@
 // BEHEMOTH: tracked missile crawler. Four gun turrets shield it; once they are gone the vents open and it burns.
 import { clamp, damp, turnTo, wrapAngle, dist, dist2, rnd, rndS } from '../core/util.js';
-import { Turret } from './armor.js';
+import { Turret, ration } from './armor.js';
 import { T, D } from './fx.js';
 
 const out = { x: 0, z: 0 };
@@ -35,7 +35,7 @@ export class Behemoth {
     if (this.vent > 0.3) for (const lz of [-1.2, 1.6]) { const x = this.x + Math.sin(this.face) * lz, z = this.z + Math.cos(this.face) * lz; if (Math.random() < 0.6) { g.fx.p.emit(T.FIRE, 1, { x: x + rndS(1), y: this.y + 3, z: z + rndS(0.6), dy: 1, cone: 0.2, v0: 2, v1: 5, l0: 0.3, l1: 0.8, s0: 0.4, s1: 1.2, color: '#ff7a22', em: 4.5 }); g.fx.p.emit(T.SMOKE, 1, { x, y: this.y + 4, z, dy: 1, cone: 0.3, v0: 2, v1: 5, l0: 1, l1: 2.4, s0: 0.7, s1: 2.6, color: '#2a2524', em: 1.5 }); } if (Math.random() < 0.3) g.fx.lights.flash(x, this.y + 4.2, z, '#ff6a2a', 90, 14, 0.2, 1); }
   }
   takeHit(dmg, i, part) {
-    if (!this.alive) return; const g = this.g; if (!this.open) { if (i.src === 'bullet' || i.src === 'fire') { if (i.src === 'bullet') { g.fx.ping(i.x, this.y + 1.6, i.z, -i.dx, -i.dz); g.audio.at('plate', this.x, this.z, 0.5); if (g.time > (this.proofT ?? 0)) { this.proofT = g.time + 0.35; g.hud?.float(i.x, this.y + 2.4, i.z, 'NO EFFECT', '#aab0b2', 0.55); } } this.tipT = (this.tipT ?? 0) + 1; if (this.tipT % 40 === 5) g.hud?.tip('HULL IS PROOF. KILL THE TURRETS', 1.6); return 'block'; } dmg *= 0.22; } else dmg *= i.src === 'bullet' ? 0.62 : i.blast ? 0.75 : 0.6; void part;
+    if (!this.alive) return; const g = this.g; if (!this.open) { if (i.src === 'bullet' || i.src === 'fire') { if (i.src === 'bullet') { g.fx.ping(i.x, this.y + 1.6, i.z, -i.dx, -i.dz); g.audio.at('plate', this.x, this.z, 0.5); if (g.time > (this.proofT ?? 0)) { this.proofT = g.time + 0.35; g.hud?.float(i.x, this.y + 2.4, i.z, 'NO EFFECT', '#aab0b2', 0.55); } } this.tipT = (this.tipT ?? 0) + 1; if (this.tipT % 40 === 5) g.hud?.tip('HULL IS PROOF. KILL THE TURRETS', 1.6); return 'block'; } dmg *= 0.22; } else dmg *= i.src === 'bullet' ? 0.62 : i.blast ? 0.75 : 0.6; void part; dmg = ration(this, dmg);
     this.hp -= dmg; this.flash = Math.min(0.6, 0.2 + dmg * 0.003); if (i.src === 'bullet') g.fx.impact('metal', i.x, this.y + 1.5, i.z, -i.dx, -i.dz, 0.8); if (i.team === 0) g.onHit(this, dmg, i); if (this.hp <= 0) this.die(i); return 'block';
   }
   die(i) {
