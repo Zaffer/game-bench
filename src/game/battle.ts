@@ -73,6 +73,7 @@ export interface Enemy extends Actor {
 }
 export interface Round extends Point {
   origin: Point
+  shooter?: Role
   owner?: Cover | 'ally'
   pierced?: Enemy[]
   velocity: Point
@@ -80,6 +81,14 @@ export interface Round extends Point {
   damage: number
   life: number
   heavy: boolean
+}
+type Source = Role | 'tank' | 'railgun' | 'mortar' | 'artillery' | 'barrel'
+interface Hit {
+  time: number
+  damage: number
+  from: Point
+  at: Point
+  source: Source
 }
 export interface Strike extends Point {
   yaw: number
@@ -245,7 +254,7 @@ export class Battle {
   state: 'active' | 'won' | 'lost' = 'active'
   elapsed = 0
   private points = 0
-  private lastDamage = -10
+  lastHit?: Hit
   private lastRearHit = -1
   private queuedThrow?: { yaw: number; range: number }
   private queuedReload = false
@@ -443,7 +452,7 @@ export class Battle {
     if (
       this.mode === 'recruit' &&
       p.hp < 60 &&
-      this.elapsed - this.lastDamage > 6 &&
+      this.elapsed - (this.lastHit?.time ?? -10) > 6 &&
       Math.floor(this.elapsed * 6) > Math.floor((this.elapsed - STEP) * 6)
     )
       p.hp++
@@ -610,10 +619,18 @@ export class Battle {
     e.fireTimer = e.burst ? 0.135 : info.interval * difficulty[this.mode].reload * this.rng.range(0.85, 1.2)
   }
 
-  shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean, owner?: Round['owner']) {
+  shoot(
+    p: Point & { role?: Role },
+    yaw: number,
+    speed: number,
+    damage: number,
+    friendly: boolean,
+    owner?: Round['owner'],
+  ) {
     this.rounds.push({
       ...copy(p),
       origin: copy(p),
+      shooter: p.role,
       owner,
       velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
       pierced: friendly && !owner && this.loadout === 'marksman' ? [] : undefined,
@@ -702,7 +719,11 @@ export class Battle {
             r.damage *= 0.83
             continue
           }
-        } else this.hurt(r.damage, yaw)
+        } else {
+          const source =
+            r.owner && r.owner !== 'ally' ? (r.owner.kind === 'tank' ? 'tank' : 'railgun') : (r.shooter ?? 'rifle')
+          this.hurt(r.damage, yaw, r.origin, source)
+        }
       }
       if (target || r.life <= 0) this.rounds.splice(i, 1)
     }
@@ -769,7 +790,8 @@ export class Battle {
       if (b.hp <= 0 || b.hp === Infinity || !damage(b)) continue
       this.damageCover(b, damage(b), friendly)
     }
-    if (!friendly && damage(this.player)) this.hurt(Math.ceil(damage(this.player) * 0.16), angle(p, this.player))
+    if (!friendly && damage(this.player))
+      this.hurt(Math.ceil(damage(this.player) * 0.16), angle(p, this.player), p, 'barrel')
   }
 
   private damageCover(b: Cover, damage: number, friendly: boolean) {
@@ -834,11 +856,11 @@ export class Battle {
     if (this.kills % supplyInterval === 0) this.drop(e, this.kills % (supplyInterval * 2) === 0 ? 'frag' : 'medkit')
   }
 
-  hurt(damage: number, yaw: number) {
+  hurt(damage: number, yaw: number, origin: Point = this.player, source: Source = 'rifle') {
     const p = this.player
     if (p.hp <= 0 || p.invulnerable) return
     damage = Math.round(damage * difficulty[this.mode].damage * (this.waves?.power ?? 1))
-    this.lastDamage = this.elapsed
+    this.lastHit = { time: this.elapsed, damage: Math.min(p.hp, damage), source, from: copy(origin), at: copy(p) }
     p.hp = Math.max(0, p.hp - damage)
     p.flash = 0.15
     p.invulnerable = 0.32

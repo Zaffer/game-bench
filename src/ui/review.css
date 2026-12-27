@@ -48,6 +48,26 @@
   width: 100%;
   align-items: flex-start;
 }
+.hit-source {
+  position: absolute;
+  top: calc(clamp(41px, 2.65em, 62px) + 0.48em);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.614em;
+  color: #fff2e6;
+  background: var(--panel);
+  border-left: 3px solid var(--red);
+  padding: 0.385em 0.738em;
+}
+.hit-source span {
+  font-size: 0.87em;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+.hit-source svg {
+  color: #ff6950;
+}
 .review-head div,
 .review-head strong,
 .readout strong {

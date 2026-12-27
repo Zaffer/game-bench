@@ -6,6 +6,18 @@ import { STEP } from '../game/battle'
 import { timeText } from '../progress'
 import { icon } from './icons'
 
+const labels = {
+  rifle: 'Rifleman',
+  sniper: 'Sniper',
+  heavy: 'Heavy gunner',
+  rusher: 'Rusher',
+  tank: 'Tank',
+  railgun: 'Train gun',
+  mortar: 'Mortar',
+  artillery: 'Artillery',
+  barrel: 'Fuel drum',
+}
+
 // The report keeps the real battle. Only this player can step the copy.
 export class Review {
   private panel = document.createElement('section')
@@ -18,6 +30,7 @@ export class Review {
   private timer: HTMLElement
   private hp: HTMLElement
   private clock: HTMLElement
+  private source: HTMLElement
 
   constructor(
     private clip: Playback,
@@ -37,6 +50,7 @@ export class Review {
         <div><strong>${icon('play')}Replay</strong><b>${clip.battle.level.name}</b><time></time></div>
         <button aria-label="Back to report" title="Back to report (Esc)" data-review="exit">${icon('close')}</button>
       </div>
+      <div class="hit-source" hidden>${icon('crosshair')}<span></span></div>
       <div class="transport">
         <div class="readout"><strong>${icon('health')}<span></span></strong>
           <span class="legend"><i class="loss"></i>Hit taken<i class="kill"></i>Kill</span>
@@ -53,6 +67,7 @@ export class Review {
         </div>
       </div>`
     this.timer = this.panel.querySelector('output')!
+    this.source = this.panel.querySelector('.hit-source span')!
     this.clock = this.panel.querySelector('time')!
     this.hp = this.panel.querySelector('.readout strong span')!
     this.bar = this.panel.querySelector('input')!
@@ -84,6 +99,12 @@ export class Review {
       this.hp.classList.toggle('low', battle.player.hp <= 25)
     }
     const label = timeText(battle.elapsed)
+    const hit = battle.lastHit
+    const cause = hit && battle.elapsed - hit.time < 1.31 ? labels[hit.source] + '   −' + hit.damage + ' HP' : ''
+    if (this.source.textContent !== cause) {
+      this.source.textContent = cause
+      this.source.parentElement!.hidden = !cause
+    }
     if (this.clock.textContent !== label) this.clock.textContent = label
     this.timer.textContent = (tick * STEP).toFixed(2) + ' / ' + (frames * STEP).toFixed(2)
     this.bar.value = String(tick)

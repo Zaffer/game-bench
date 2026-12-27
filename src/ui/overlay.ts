@@ -485,6 +485,27 @@ export class Overlay {
     }
   }
 
+  private damagePath() {
+    const { ctx, stage, ui } = this
+    const hit = stage.battle.lastHit
+    if (!hit) return
+    const age = stage.battle.elapsed - hit.time
+    if (age > 0.71) return
+    const area = hit.source === 'artillery' || hit.source === 'mortar' || hit.source === 'barrel'
+    const origin = stage.screen(hit.from, area ? 0.21 : FIRE_HEIGHT)
+    const end = stage.screen(hit.at, FIRE_HEIGHT)
+    ctx.save()
+    ctx.globalAlpha = clamp((0.71 - age) / 0.24, 0, 1)
+    ctx.setLineDash([6 * ui, 5 * ui])
+    this.line(origin, end, '#3b0b0e', 4 * ui)
+    this.line(origin, end, '#ff785d', 2 * ui)
+    ctx.setLineDash([])
+    this.circle(origin, 8 * ui, '#390d12', 4 * ui)
+    this.circle(origin, 8 * ui, '#ffb591', 2 * ui)
+    this.circle(end, 3 * ui, '#fff6ca')
+    ctx.restore()
+  }
+
   private reticle() {
     const { input, ui, stage } = this
     if (input.order?.dragged && !input.right) return
@@ -606,6 +627,7 @@ export class Overlay {
     this.tracer()
     if (!this.replay) this.objectives()
     this.flashes(dt)
+    if (this.replay) this.damagePath()
     this.reticle()
     if (this.replay) return
     if (this.input.device === 'touch') this.touch()

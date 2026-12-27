@@ -112,7 +112,8 @@ export function advanceSalvos(b: Battle, salvos: Salvo[], dt: number) {
     impact.time += dt
     if (impact.time < impact.duration) continue
     b.event('blast', impact, 0, impact.radius)
-    if (distance(impact, b.player) < impact.radius) b.hurt(34, angle(impact, b.player))
+    if (distance(impact, b.player) < impact.radius)
+      b.hurt(34, angle(impact, b.player), impact, b.train ? 'artillery' : 'mortar')
     salvos.splice(i, 1)
   }
 }

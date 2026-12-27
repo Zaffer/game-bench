@@ -63,6 +63,14 @@ export async function verifyReplay(page, folder, hp) {
   const value = await page.locator('.readout strong span').textContent()
   console.log('end hp', value, 'length', await max(), 'marks', await page.locator('.track i').count())
   assert.equal(Number(value), hp)
+  if (hp === 0) {
+    const cause = await page.locator('.hit-source').innerText()
+    assert.match(cause, /−\d+ HP/)
+    await bar.fill('0')
+    await bar.fill(String(await max()))
+    assert.equal(await page.locator('.hit-source').innerText(), cause)
+    console.log('fatal hit', cause)
+  }
   await key('Escape')
   assert.deepEqual([await report(), await saved()], original)
   await watch()
