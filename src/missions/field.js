@@ -10,6 +10,7 @@ export const field = {
   id: 'field', num: 4, title: 'IRON RAIN', place: 'Varna river line', clock: '16:10', theatre: 'field', music: 'field',
   brief: 'The river line has held four attacks. None of them had you in a tank. Break the bunkers, take the bridge intact, and expect company on the far bank: they have been saving something large.',
   outro: 'River line, past tense.', par: 540, intel: 2,
+  bet: { text: 'Finish in the tank you started in', now: (g) => (g.stats.hulls ? 'Lost it' : 'Still rolling'), won: (g) => !g.stats.hulls },
   foes: ['rpg', 'grenadier', 'technical', 'apc', 'tank', 'basilisk'],
   look: { cloud: 0.9, sun: [-0.85, 0.52, -0.25], sunCol: '#ffc98a', sunI: 5.4, sky: '#a9b6bd', bounce: '#7a5c36', fill: 1.7, envI: 0.7, fog: ['#cdb795', 42, 112], exposure: 1.18, tintLo: '#e8edff', tintHi: '#fff0d8', sat: 1.1, contrast: 1.07, dust: '#a88a5c', grime: '#5a4229', grimeAmt: 0.8, weather: 'ash', wind: [0.8, 0.5], windAmt: 0.9, bloom: 0.42 },
   level: { size: 200, bounds: B, printCol: '#3a2816', printA: 0.4, trackCol: '#33210f', trackA: 0.75,

@@ -12,6 +12,7 @@ export const coast = {
   id: 'coast', num: 1, title: 'FIRST LIGHT', place: 'Grey Shore, 54th parallel', clock: '05:42', theatre: 'coast', music: 'coast',
   brief: 'Nobody has a beachhead until somebody has this one. Take the shore bunkers, push through the village, and kill the three guns keeping our aircraft out. A bird will meet you at the far field if there is still a sky for it.',
   outro: 'The beach is ours. Everyone else can stop getting wet.', par: 480, intel: 2,
+  bet: { text: 'Five danger-close kills', now: (g) => Math.min(5, g.stats.dc) + ' of 5', won: (g) => g.stats.dc >= 5 },
   foes: ['grunt', 'rusher', 'grenadier', 'heavy', 'sniper', 'kami'],
   look: { cloud: 0.75, sun: [-0.72, 0.42, 0.42], sunCol: '#ffb877', sunI: 5.6, sky: '#8fb0cf', bounce: '#6b5a46', fill: 1.9, envI: 0.8, fog: ['#c9b6a6', 38, 105], exposure: 1.42, tintLo: '#e3ecff', tintHi: '#fff3e2', sat: 1.12, dust: '#b39a76', grime: '#6e5b42', weather: 'motes', wind: [0.9, -0.3], windAmt: 0.7, bloom: 0.4 },
   level: { size: 200, bounds: B, printCol: '#4a3a28', printA: 0.35, trackA: 0.5,
