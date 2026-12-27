@@ -114,7 +114,7 @@
 }
 .readout,
 .transport-controls,
-.legend {
+.replay-key {
   display: flex;
   align-items: center;
 }
@@ -137,17 +137,17 @@
 .readout strong:has(.low) svg {
   color: var(--red);
 }
-.legend {
+.replay-key {
   gap: 0.51em;
   font-size: 0.756em;
   letter-spacing: 0.121em;
   color: #dedacc;
 }
-.legend i {
+.replay-key i {
   width: 0.53em;
   height: 0.79em;
 }
-.legend i + i {
+.replay-key i + i {
   margin-left: 0.65em;
 }
 .review .loss {
@@ -230,7 +230,7 @@
   .review-head time {
     display: none;
   }
-  .legend {
+  .replay-key {
     font-size: 0.711em;
     letter-spacing: 0.06em;
   }

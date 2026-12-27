@@ -159,6 +159,7 @@ export class Shell {
       <div class="record">${icon('trophy')}<span>Best score</span><b></b></div>
       <div class="panel-slot"></div>`
     void printTitle(document.querySelector('#logo')!)
+    this.menu.querySelector('.home .primary')!.append(document.createElement('small'))
     this.content = this.menu.querySelector('.panel-slot')!
     const sparks = this.menu.querySelector('.embers')!
     for (let i = 0; i < 34; i++) {
@@ -524,7 +525,14 @@ export class Shell {
     this.menu.dataset.view = screen
     if (screen === 'home' || screen === 'loading') this.last = undefined
     if (screen === 'loading') this.before = baseline(this.profile)
-    if (screen === 'home') this.retry = undefined
+    if (screen === 'home') {
+      this.retry = undefined
+      const { mission, mode, loadout, best } = this.profile
+      const name = missions[mission]().name
+      const deploy = this.menu.querySelector<HTMLButtonElement>('.home .primary')!
+      deploy.title = name + ' • ' + mode + ' • ' + weapons[loadout].name
+      deploy.querySelector('small')!.textContent = mission || best ? name : ''
+    }
     if (battle) this.retry = battle.waves ? SURVIVAL : this.profile.mission
     if (screen === 'paused' || screen === 'home') this.parent = screen
     this.menu.classList.toggle(

@@ -53,7 +53,7 @@ export class Review {
       <div class="hit-source" hidden>${icon('crosshair')}<span></span></div>
       <div class="transport">
         <div class="readout"><strong>${icon('health')}<span></span></strong>
-          <span class="legend"><i class="loss"></i>Hit taken<i class="kill"></i>Kill</span>
+          <span class="replay-key"><i class="loss"></i>Hit taken<i class="kill"></i>Kill</span>
           <output></output>
         </div>
         <div class="transport-controls">

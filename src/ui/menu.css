@@ -230,8 +230,27 @@ h1:has(.printed) span {
   gap: var(--gutter);
 }
 .home .choices {
+  container-type: inline-size;
   width: calc(var(--brand) * 0.654);
   margin-left: calc(var(--brand) * 0.014);
+}
+.home .primary small:empty {
+  display: none;
+}
+.home .primary small {
+  margin-left: auto;
+  margin-right: 2.8em;
+  font-size: clamp(9px, 4.62cqw, 0.775em);
+  letter-spacing: 0.043em;
+  white-space: nowrap;
+}
+.home .primary:has(small:not(:empty)) {
+  gap: 0.59em;
+  padding-right: 0.46em;
+}
+.home .primary:has(small:not(:empty)) i {
+  right: 0.53em;
+  width: 1em;
 }
 .choice {
   position: relative;
@@ -645,6 +664,10 @@ h1:has(.printed) span {
 @media (max-height: 595px) and (orientation: landscape) {
   #menu {
     --btn: 7.98dvh;
+  }
+  .home .choices {
+    width: clamp(175px, 47dvh, 94%);
+    --size: max(13px, 3.66dvh);
   }
 }
 @media (max-height: 700px) and (orientation: portrait) {

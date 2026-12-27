@@ -190,7 +190,9 @@ export class Hud {
       this.el.dataset.device = input.device
       this.fields.get('tips')!.innerHTML = pad
         ? '<kbd>LS</kbd> Move <kbd>RS</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag'
-        : '<kbd>WASD</kbd> Move <kbd>LMB</kbd> Fire <kbd>Space</kbd> Roll <kbd>RMB</kbd> Frag'
+        : input.device === 'keys'
+          ? '<kbd>WASD</kbd> Move <kbd>Arrows</kbd> Fire <kbd>Space</kbd> Roll <kbd>G</kbd> Frag'
+          : '<kbd>WASD</kbd> Move <kbd>LMB</kbd> Fire <kbd>Space</kbd> Roll <kbd>RMB</kbd> Frag'
     }
     const p = b.player
     const text = (key: string, value: string | number) => {

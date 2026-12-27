@@ -94,6 +94,25 @@ try {
   assert.equal(await button('mode-recruit').count(), 0, 'Mid-run difficulty change unavailable')
   await key('Escape')
   await click('home')
+  assert.equal(await button('deploy').locator('small').textContent(), 'Ghost Harbor')
+  assert.match(await button('deploy').getAttribute('title'), /SR-7/)
+  for (const [width, height] of [
+    [1280, 720],
+    [1024, 768],
+    [844, 390],
+    [390, 844],
+    [320, 568],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const room = await button('deploy').evaluate(
+      (el) =>
+        el.querySelector('i').getBoundingClientRect().left - el.querySelector('small').getBoundingClientRect().right,
+    )
+    assert.ok(room > 0, 'Mission shortcut should fit at ' + width + 'x' + height + ', margin ' + room)
+    await shot('shortcut-' + width)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   await click('deploy')
   await page.waitForSelector('#menu[hidden]', { state: 'attached' })
   assert.equal(await page.locator('[data-field="mission"]').textContent(), 'Ghost Harbor')
