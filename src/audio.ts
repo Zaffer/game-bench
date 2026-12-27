@@ -248,6 +248,10 @@ export class Mixer {
           this.lastEnemy = t
         }
         break
+      case 'rear':
+        this.play('eject',.483,1.31,pan)
+        this.tick(1729,.139,.136,866)
+        break
       case 'shatter':
         this.play('eject',level*.63,.41,pan)
         this.wind(1312,.277,level*.293,425)

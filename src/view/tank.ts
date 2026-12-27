@@ -14,8 +14,11 @@ export function hull(k:Kit) {
   k.box(0,1.76,2.333,.95,.074,.15,vent)
   k.drum(0,1.67,0,1.45,.24,dark,16)
   k.drum(0,1.743,0,1.396,.21,edge,16)
-  k.box(0,1.671,-1.938,2.83,.105,1.126,vent,.075)
-  for(let j=0;j<7;j++) k.box(0,1.742,-2.391+j*.146,2.74,.074,.069,steel)
+  // The yellow cooling grille stays on the north end even as the turret turns.
+  const caution=0xffb614
+  k.box(0,1.699,-2.097,3.2,.192,1.253,vent,.106)
+  k.box(0,1.813,-2.594,3.066,.121,.262,caution,.069)
+  for(let i=0;i<4;i++) k.box(0,1.809,-2.34+i*.211,2.826,.087,.101,caution)
   for(const s of [-1,1]) {
     k.box(s*1.793,.68,0,.816,1.32,5.638,tread,.173,.964)
     k.box(s*1.848,1.34,0,.617,.14,5.46,dark,.103)
@@ -36,6 +39,8 @@ export function hull(k:Kit) {
     k.box(s*1.121,1.48,2.625,.557,.224,.216,dark,.057)
     k.box(s*1.103,1.484,2.759,.389,.152,.088,warm)
     k.box(s*1.239,1.308,-2.553,.446,.157,.32,red)
+    k.box(s*1.702,1.697,-2.342,.462,.223,.698,caution,.084)
+    k.box(s*1.702,1.824,-2.342,.423,.056,.16,vent)
     k.box(s*.583,.988,2.714,.698,.481,.296,steel,.118,.9)
     k.box(s*.583,.988,2.866,.386,.216,.057,dark)
   }

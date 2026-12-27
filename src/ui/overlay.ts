@@ -41,6 +41,7 @@ export class Overlay {
   }
 
   event(e: BattleEvent) {
+    if (e.type==='rear') this.floating.push({...e,age:0,life:.67})
     if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade' || e.type==='tank') {
       this.floating.push({...e,age:0,life:.91})
     }
@@ -310,6 +311,10 @@ export class Overlay {
         c.translate(at.x,at.y)
         c.scale(1,Math.sin(TILT))
         this.circle({x:0,y:0},Math.sqrt(t+.01)*f.value*this.stage.scale,'#ffefc289',7*(1-t))
+      } else if (f.type==='rear') {
+        const pos=this.stage.screen(f,2.12)
+        pos.y-=t*19*this.ui
+        this.text(pos,'REAR HIT ×2',gold,18)
       } else if (f.type==='drone') {
         const origin=this.stage.screen(f,2.79)
         const target=this.stage.screen(along(f,f.yaw,f.value),FIRE_HEIGHT)

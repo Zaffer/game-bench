@@ -15,7 +15,7 @@ try {
   })
   await page.goto(url+'tests/scenes.html'+(process.env.HIGH?'?high':''))
   const args=process.argv.slice(2)
-  for(const spec of args.length?args:['jet-4','tank-3','uplink-1','exfil-0','exfil-1','exfil-2','exfil-3','exfil-4']){
+  for(const spec of args.length?args:['jet-4','tank-3','rear-3','uplink-1','exfil-0','exfil-1','exfil-2','exfil-3','exfil-4']){
     const [id,index]=spec.split('-')
     await page.evaluate(([id,index])=>window.scene(id,index),[id,Number(index)])
     console.log(spec,await page.locator('#battlefield').getAttribute('data-backend'))

@@ -75,7 +75,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
-  | 'online' | 'barricade' | 'captured' | 'extract'
+  | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
   | 'relay' | 'roadblock' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'drone' | 'wave' | 'waveClear' | 'cannon' | 'mortar' | 'tank'
 export interface BattleEvent extends Point {
   type: EventType
@@ -123,6 +123,7 @@ export class Battle {
   elapsed = 0
   private points = 0
   private lastDamage = -10
+  private lastRearHit = -1
   private engaged = false
   kills = 0
   support = 0
@@ -418,7 +419,17 @@ export class Battle {
         const yaw = Math.atan2(dx, dz)
         if ('kind' in target) {
           this.event('spark', r, yaw)
-          if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank')) this.damageCover(target, r.damage, r.friendly)
+          if (r.friendly && target.kind==='tank' && dz>0 && r.z<=target.z-target.d/2) {
+            // Only direct fire into the engine deck. Rate-limit the callout,
+            // but apply damage from every pellet in a shotgun volley.
+            if (this.elapsed-this.lastRearHit>.68) {
+              this.event('rear',target,yaw)
+              this.lastRearHit=this.elapsed
+            }
+            this.damageCover(target,2*r.damage,true)
+          } else if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank')) {
+            this.damageCover(target, r.damage, r.friendly)
+          }
           if (r.friendly && target.maxHp < Infinity && !r.pierced?.length) this.hits++
         } else if ('role' in target) {
           if (!r.pierced?.length) this.hits++

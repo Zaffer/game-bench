@@ -290,7 +290,7 @@ export function summit():Level {
   return {
     id:'summit',name:'Iron Crown',
     assignment:{kind:'armor'},
-    briefing:'Bring down the siege tank. Evade red mortar circles and call an airstrike on the armor.',
+    briefing:'Evade red mortar circles. Flank the tank and shoot the yellow rear grille for double damage.',
     width:38,depth:48,start:{x:0,z:20.91},extract:{x:0,z:-18.745},cover,guards,
   }
 }

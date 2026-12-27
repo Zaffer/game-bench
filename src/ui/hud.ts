@@ -54,10 +54,10 @@ export class Hud {
   }
 
   teach(b:Battle) {
-    if(!this.lesson && b.events.some(e=>e.type==='online')) {
-      this.lesson='Leaving the ring keeps your progress.'
-      this.lessonUntil=b.elapsed+5.1
-    }
+    if(this.lesson) return
+    if(b.events.some(e=>e.type==='online')) this.lesson='Leaving the ring keeps your progress.'
+    else if(b.events.some(e=>e.type==='phase')) this.lesson='Shoot the yellow rear grille for double damage.'
+    if(this.lesson) this.lessonUntil=b.elapsed+5.1
   }
 
   get reserved():Rect[] {

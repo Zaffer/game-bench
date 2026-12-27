@@ -17,6 +17,7 @@ import { Hud } from '../src/ui/hud'
 import { Overlay } from '../src/ui/overlay'
 import { Input } from '../src/input'
 import { Battle } from '../src/game/battle'
+import { neutral } from '../src/game/controls'
 import { operations } from '../src/game/level'
 const hud=new Hud(document.querySelector('#hud'))
 const input=new Input(document.querySelector('#game'),{})
@@ -27,6 +28,7 @@ await document.fonts.ready
 window.scene=async(id,index)=>{
   const level=operations[index]()
   const b=new Battle(level)
+  hud.update(b,input)
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
@@ -34,7 +36,12 @@ window.scene=async(id,index)=>{
     const {x,z}=b.orders.markers[0]
     Object.assign(p,{x,z})
     b.orders.advance(b,1.1)
-    hud.teach(b)
+  }
+  if(id==='rear') {
+    const t=b.armor.tank
+    Object.assign(p,{x:-.87,z:t.z-6.7,yaw:.11})
+    b.shoot({x:.14,z:t.z-3},0,76,42,true)
+    b.step(neutral())
   }
   if(id==='tank') {
     const tank=b.armor.tank
@@ -57,6 +64,8 @@ window.scene=async(id,index)=>{
     await stage.init()
   }else stage.restart(b)
   const overlay=new Overlay(document.querySelector('#overlay'),stage,input,hud)
+  for(const e of b.events) overlay.event(e)
+  hud.teach(b)
   input.pointer={x:innerWidth*.22,y:innerHeight*.33}
   stage.aim(stage.unproject(input.pointer.x,input.pointer.y))
   if(id==='exfil') stage.render(3.74)

@@ -103,3 +103,36 @@ test('Recruit tank pauses its burst and releases a medkit at each new damage pha
   expect(a.salvos).toHaveLength(2)
   expect(a.salvos.every(s=>s.duration>2)).toBe(true)
 })
+
+test('direct shots into the rear hit twice as hard even while the cannon faces back',()=>{
+  const {b,orders}=arena()
+  const t=orders.tank
+  orders.yaw=Math.PI
+  for (const [x,z,yaw,expected] of [
+    [0,3,Math.PI,10],[-2.6,-1.2,Math.PI/2,10],[2.6,1.2,-Math.PI/2,10],
+    [0,-3,0,20],[1.5,-3,-.45,20],
+  ]) {
+    const hp=t.hp
+    b.shoot({x:t.x+x,z:t.z+z},yaw,76,10,true)
+    b.step(neutral())
+    expect(hp-t.hp).toBe(expected)
+  }
+  const hp=t.hp
+  b.shoot({x:t.x,z:t.z-3},0,76,10,false)
+  b.step(neutral())
+  expect(hp-t.hp).toBe(0)
+  expect(b.events.filter(e=>e.type==='rear')).toHaveLength(1)
+})
+
+test('rear bonuses stack per pellet with one cue per volley',()=>{
+  const {b,orders,run}=arena()
+  const t=orders.tank
+  for(let i=1;i<=2;i++) {
+    const hp=t.hp
+    for(let j=-4;j<=4;j++) b.shoot({x:0,z:t.z-3},j*.031,76,12,true)
+    b.step(neutral())
+    expect(hp-t.hp).toBe(9*24)
+    expect(b.events.filter(e=>e.type==='rear')).toHaveLength(i)
+    run(.82)
+  }
+})
