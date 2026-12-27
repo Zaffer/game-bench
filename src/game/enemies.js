@@ -149,7 +149,7 @@ export class Soldier {
     this.hp -= dmg; if (!i.tick) this.flash = Math.min(1, 0.55 + dmg * 0.006); this.anim.flinch = Math.min(1, this.anim.flinch + dmg * 0.012);
     const kr = R.knockRes ?? 1; if (i.knock) { this.kx = (this.kx ?? 0) + i.dx * i.knock * kr * 0.8; this.kz = (this.kz ?? 0) + i.dz * i.knock * kr * 0.8; }
     if (i.burn) { this.burnT = Math.max(this.burnT, 2.2); this.burnBy = i.owner; } if (g.perk('hot') && i.src === 'bullet' && i.team === 0) { this.hotN = (this.hotN ?? 0) + 1; if (this.hotN >= 5) { this.burnT = 2.2; this.burnBy = i.owner; } }
-    if (dmg > 30 && kr > 0.6 && !i.tick) this.stag = Math.max(this.stag, i.stagger ?? 0.28); if (i.stagger) this.stag = Math.max(this.stag, i.stagger * kr); if (this.cover) this.supp = Math.max(this.supp, 0.35);
+    if (i.weapon === 'shotgun' && i.d0 < 5 && !R.noTackle) { this.stag = Math.max(this.stag, 0.9); if (R.shield) this.shieldUp = false; } if (dmg > 30 && kr > 0.6 && !i.tick) this.stag = Math.max(this.stag, i.stagger ?? 0.28); if (i.stagger) this.stag = Math.max(this.stag, i.stagger * kr); if (this.cover) this.supp = Math.max(this.supp, 0.35);
     if (this.state !== 'fight' && this.team) this.alert(i.owner?.x ?? this.x, i.owner?.z ?? this.z, 0.12);
     if (i.src === 'bullet' || i.src === 'rail') { g.fx.blood(i.x, this.y + 1.15, i.z, i.dx, i.dz, this.scale > 1.1 ? 0.6 : 1); if (R.scale > 1.1 && Math.random() < 0.5) g.fx.impact('metal', i.x, this.y + 1.2, i.z, -i.dx, -i.dz, 0.5); }
     if (this.team && i.team === 0) g.onHit(this, dmg, i); if (this.hp <= 0) this.die(i);

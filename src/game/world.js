@@ -148,7 +148,7 @@ export class World {
 
   // -- damage --------------------------------------------------------------
   hit(o, dmg, x, y, z, dx, dz, explosive) {
-    if (!o.alive || o.nohit) return; if (o.hp === Infinity) return; const k = explosive ? 2.2 : o.mat === 'concrete' ? 0.25 : o.mat === 'sand' ? 0.35 : 1; o.hp -= dmg * k; if (o.hp <= 0) this.destroy(o, dx, dz, explosive);
+    if (!o.alive || o.nohit) return; if (o.hp === Infinity) return; const k = explosive ? 2.2 : o.mat === 'concrete' ? 0.5 : o.mat === 'sand' ? 0.35 : 1; o.hp -= dmg * k; if (o.hp <= 0) this.destroy(o, dx, dz, explosive);
   }
   destroy(o, dx = 0, dz = 0, explosive = false) {
     if (!o.alive) return; const g = this.game, d = o.def; this._remove(o);

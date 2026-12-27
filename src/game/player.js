@@ -35,7 +35,7 @@ export class Player {
     }
     const up = g.save.up, G = this.gun, W_ = G.w;
     // roll
-    if (c.roll && this.rollCd <= 0 && this.rollT < 0 && !this.lock) { const m = Math.hypot(c.mx, c.my); this.rollDir = m > 0.2 ? Math.atan2(c.mx, c.my) : this.aim; this.rollT = 0; this.rolling = true; this.rollHits = []; g.stats.rolls = (g.stats.rolls ?? 0) + 1; this.holdNade = this.holdSup = false; g.audio.at('roll', this.x, this.z); fx.dust(this.x, this.z, 6, 0.8); if (g.perk('spring') && G.res > 0) { G.mag = Math.min(G.max, G.mag + Math.ceil(G.max * 0.25)); } }
+    if (c.roll && this.rollCd <= 0 && this.rollT < 0 && !this.lock) { const m = Math.hypot(c.mx, c.my); this.rollDir = m > 0.2 ? Math.atan2(c.mx, c.my) : this.aim; this.rollT = 0; this.rolling = true; this.rollHits = []; if (W_.id === 'smg') { G.mag = Math.min(G.max, G.mag + 12); this.cancelReload(); } g.stats.rolls = (g.stats.rolls ?? 0) + 1; this.holdNade = this.holdSup = false; g.audio.at('roll', this.x, this.z); fx.dust(this.x, this.z, 6, 0.8); if (g.perk('spring') && G.res > 0) { G.mag = Math.min(G.max, G.mag + Math.ceil(G.max * 0.25)); } }
     let tx, tz;
     if (this.rollT >= 0) {
       this.rollT += dt / 0.46; const s = lerp(13.2, 6.5, this.rollT); tx = Math.sin(this.rollDir) * s; tz = Math.cos(this.rollDir) * s; this.vx = tx; this.vz = tz; this.rolling = this.rollT < 0.82;
@@ -46,6 +46,8 @@ export class Player {
     }
     out.slow = 0; w.push(this.x + this.vx * dt, this.z + this.vz * dt, this.r, out); this.slowed = out.slow && this.rollT < 0; if (dt > 0) { const rx = (out.x - this.x) / dt, rz = (out.z - this.z) / dt; if (this.rollT < 0) { this.vx = rx; this.vz = rz; } } this.x = out.x; this.z = out.z; this.y = w.at(this.x, this.z);
     const spd = Math.hypot(this.vx, this.vz); this.stepD += spd * dt; if (this.stepD > 1.65 && this.rollT < 0) { this.stepD = 0; this.foot = -(this.foot ?? 1); g.audio.at('step', this.x, this.z, 0.5); fx.step(this.x, this.z, spd); const a = Math.atan2(this.vx, this.vz); w.decals.add(D.PRINT, this.x + Math.cos(a) * 0.13 * this.foot, this.z - Math.sin(a) * 0.13 * this.foot, 0.09, 0.17, a, w.def.printCol ?? '#1d1610', w.def.printA ?? 0.3); }
+    this.still = spd < 0.6 && this.rollT < 0 ? (this.still ?? 0) + dt : 0; this.run = this.wasFiring ? Math.min(3, (this.run ?? 0) + dt) : Math.max(0, (this.run ?? 0) - dt * 3);
+    if (this.gun.w.id === 'dmr' && this.still > 0.12 && this.swapT <= 0) { const m = this.anim.muzzle, L = 26, k = clamp(this.still / 0.5), h = w.ray(this.x, this.z, this.x + Math.sin(this.aim) * L, this.z + Math.cos(this.aim) * L, (o) => o.low || o.def.passBullets || o.water, {}), q = (h ? h.t : 1) * L; fx.beams.add(m.x, m.y, m.z, this.x + Math.sin(this.aim) * q, m.y, this.z + Math.cos(this.aim) * q, 0.02 + (k >= 1 ? 0.02 : 0), '#7fd8ff', k >= 1 ? 3 : 0.8 * k, 0); }
     this.face = this.rollT >= 0 ? this.face : dampAngle(this.face, this.aim, 30, dt);
     if (this.burnT > 0) { this.burnT -= dt; this.hurt(9 * dt, null, true); if (Math.random() < 0.5) fx.p.emit(T.FIRE, 1, { x: this.x, y: this.y + 1, z: this.z, spread: 0.3, dy: 1, cone: 0.3, v0: 1, v1: 2, l0: 0.2, l1: 0.4, s0: 0.15, s1: 0.4, color: '#ff7a22', em: 4 }); if (this.rolling) this.burnT = 0; }
     // health climbs back to half on its own; the rest takes a medkit
@@ -57,7 +59,7 @@ export class Player {
     const busy = this.rollT >= 0 || this.swapT > 0 || this.holdNade || this.throwT >= 0 || this.holdSup || this.lock;
     this.bloom = damp(this.bloom, 0, 7, dt);
     if (W_.spin) { this.spin = clamp(this.spin + (c.fire && !busy ? dt / W_.spin : -dt * 1.6)); g.audio.loop('spin' + this.idx, 'spin', this.spin, 0.5 + this.spin); }
-    if (c.fire && !busy) { if (G.mag <= 0) { if (this.reloadT < 0) { if (G.res > 0) this.startReload(); else { if (c.firePress) g.audio.at('dry', this.x, this.z); this.dryOut(); } } } else { if (this.reloadT >= 0) this.cancelReload(); if (!W_.spin || this.spin > 0.9) { if (W_.charge) { this.chargeT += dt; if (this.chargeT >= W_.charge && this.cd <= 0) { this.chargeT = 0; this.shoot(G); } } else { let n = 0; if (this.cd < -0.05) this.cd = 0; while (this.cd <= 0 && G.mag > 0 && n++ < 4) this.shoot(G); } } this.firing = true; } } else this.chargeT = 0;
+    if (c.fire && !busy) { if (G.mag <= 0 || (this.reloadT >= 0 && W_.shells && G.mag < 1)) { if (this.reloadT < 0) { if (G.res > 0) this.startReload(); else { if (c.firePress) g.audio.at('dry', this.x, this.z); this.dryOut(); } } } else { if (this.reloadT >= 0) this.cancelReload(); if (!W_.spin || this.spin > 0.9) { if (W_.charge) { this.chargeT += dt; if (this.chargeT >= W_.charge && this.cd <= 0) { this.chargeT = 0; this.shoot(G); } } else { let n = 0; if (this.cd < -0.05) this.cd = 0; while (this.cd <= 0 && G.mag > 0 && n++ < 4) this.shoot(G); } } this.firing = true; } } else this.chargeT = 0; this.wasFiring = this.firing;
     g.audio.loop('flame' + this.idx, 'flameloop', this.firing && W_.kind === 'flame' ? 1 : 0);
     // grenade
     if (this.throwT >= 0) { this.throwT += dt / 0.34; if (this.throwT >= 1) this.throwT = -1; }
@@ -85,6 +87,7 @@ export class Player {
   window() { const w = 0.13 + 0.03 * (this.g.save.up.hands ?? 0); return [0.46, 0.46 + w]; }
   updateReload(dt, press) {
     const G = this.gun, g = this.g, t = G.w.reload * (1 - 0.12 * (g.save.up.hands ?? 0)) * (this.reloadFail ? 1.35 : 1); this.reloadT += dt / t; const [a, b] = this.window();
+    if (G.w.shells) { if (this.reloadT >= 1) { const fast = press; G.mag++; this.hot = 0; g.audio.at('magin', this.x, this.z, 0.8); void fast; this.reloadT = G.mag < G.max ? 0 : -1; } return; }
     if (press && !this.reloadFail && this.reloadT > 0.08) { if (this.reloadT >= a && this.reloadT <= b) { this.reloadT = 1; this.hot = 1; this.g.stats.perfect++; g.audio.ui('perfect'); g.hud?.float(this.x, this.y + 2.3, this.z, 'PERFECT', '#ffd23f', 1.1); this.flash = 0.35; } else { this.reloadFail = true; g.audio.ui('jam'); g.hud?.float(this.x, this.y + 2.3, this.z, 'FUMBLED', '#c9c2b2', 0.9); } } else if (this.reloadT >= 1) this.hot = 0;
     if (this.reloadT >= 1) { const n = Math.min(G.max - G.mag, G.res); G.mag += n; if (G.res !== Infinity) G.res -= n; this.reloadT = -1; g.audio.at('magin', this.x, this.z); }
   }
@@ -93,15 +96,15 @@ export class Player {
 
   shoot(G) {
     const g = this.g, w = G.w, fx = g.fx, m = this.anim.muzzle; G.mag--; this.cd += 60 / (w.rpm * (g.perk('tempo') ? 1 + 0.03 * this.mult : 1)); g.stats.shots++; this.shots++;
-    const dmg = w.dmg * (1 + 0.08 * (g.save.up.load ?? 0)) * (this.hot ? 1.2 : 1) * (this.idx ? 1 : 1);
+    const dmg = w.dmg * (1 + 0.08 * (g.save.up.load ?? 0)) * (this.hot ? (w.id === 'carbine' ? 1.45 : 1.2) : 1) * (this.still >= 0.5 && w.id === 'dmr' ? 2 : 1); const held = this.still >= 0.5 && w.id === 'dmr'; if (held) this.g.audio.at('crit', this.x, this.z, 0.5);
     // converge from the offset muzzle onto the aim point so rounds land where the cursor is
     const d = Math.max(3.5, dist(this.x, this.z, this.aimX, this.aimZ)), tx = this.x + Math.sin(this.aim) * d, tz = this.z + Math.cos(this.aim) * d; let a = Math.atan2(tx - m.x, tz - m.z); if (Math.abs(wrapAngle(a - this.aim)) > 0.3) a = this.aim;
     // a barrel poked through a wall fires from the body instead
     let ox = m.x, oz = m.z; const blk = g.world.ray(this.x, this.z, m.x, m.z, (o) => o.low || o.def.passBullets || o.water, {}); if (blk) { ox = this.x; oz = this.z; a = this.aim; }
-    const spread = w.spread + this.bloom, y = m.y; const air = this.airTarget(a);
+    const spread = w.id === 'lmg' ? Math.max(0.018, 0.075 - (this.run ?? 0) * 0.022) : w.spread + this.bloom, y = m.y; const air = this.airTarget(a);
     if (w.kind === 'rail') { g.combat.rail(ox, oz, a, { range: w.range, dmg, owner: this, weapon: w.id }); fx.muzzle(m.x, m.y, m.z, a, w); } else if (w.kind === 'flame') { const s = a + rndS(w.spread); g.combat.bullet({ x: ox, y, z: oz, a: s, speed: w.speed, range: w.range, dmg, team: 0, kind: 'f', owner: this, weapon: w.id, knock: 0.2 }); if (this.shots % 2) fx.flame(m.x, m.y, m.z, s); } else if (w.kind === 'gl') { const [gx, gz] = this.reach(w.range), t = clamp(dist(ox, oz, gx, gz) / w.speed, 0.22, 1); g.combat.lob({ x: ox, y, z: oz, team: 0, dmg, r: w.splash, fuse: 2.2, impact: 1, src: 'gl', owner: this }, gx, gz, t); fx.muzzle(m.x, m.y, m.z, a, w); } else {
       const n = w.pellets ?? 1, dbl = g.perk('double') && this.shots % 4 === 0 ? 2 : 1;
-      for (let i = 0; i < n * dbl; i++) { const s = a + (n > 1 ? ((i / (n * dbl - 1)) * 2 - 1) * w.spread + rndS(0.03) : rndS(spread)); const vy = air ? clamp((air.y + (air.alt ?? 0) - y) / Math.max(0.12, dist(ox, oz, air.x, air.z) / w.speed), -40, 60) : 0; g.combat.bullet({ x: ox, y, z: oz, vy, a: s, speed: w.speed * (n > 1 ? rnd(0.88, 1.08) : 1), range: w.range * (n > 1 ? rnd(0.85, 1.1) : 1), dmg, team: 0, kind: w.kind === 'rocket' ? 'r' : 'b', splash: w.splash ?? 0, speedUp: w.kind === 'rocket', owner: this, weapon: w.id, knock: w.knock ?? 1, pierce: (w.pierce ?? 0) + (g.perk('pierce') ? 1 : 0), bounce: g.perk('rico') ? 1 : 0, w: w.w ?? 0.05, color: this.hot ? '#fff0a0' : w.color, crit: this.hot }); }
+      for (let i = 0; i < n * dbl; i++) { const s = a + (n > 1 ? ((i / (n * dbl - 1)) * 2 - 1) * w.spread + rndS(0.03) : rndS(spread)); const vy = air ? clamp((air.y + (air.alt ?? 0) - y) / Math.max(0.12, dist(ox, oz, air.x, air.z) / w.speed), -40, 60) : 0; g.combat.bullet({ x: ox, y, z: oz, vy, a: s, speed: w.speed * (n > 1 ? rnd(0.88, 1.08) : 1), range: w.range * (n > 1 ? rnd(0.85, 1.1) : 1), dmg, team: 0, kind: w.kind === 'rocket' ? 'r' : 'b', splash: w.splash ?? 0, speedUp: w.kind === 'rocket', owner: this, weapon: w.id, knock: w.knock ?? 1, pierce: (w.pierce ?? 0) + (g.perk('pierce') ? 1 : 0), bounce: g.perk('rico') ? 1 : 0, w: w.w ?? 0.05, color: held ? '#9fe3ff' : this.hot ? '#fff0a0' : w.color, crit: this.hot || held, supp: w.id === 'lmg' }); }
       fx.muzzle(m.x, m.y, m.z, a, w); if (w.kind !== 'rocket') fx.casing(m.x - Math.sin(a) * 0.7, m.y - 0.02, m.z - Math.cos(a) * 0.7, a, w.pellets ? 1.8 : w.dmg > 60 ? 1.5 : 1);
       if (w.kind === 'rocket') { const bx = this.x - Math.sin(a) * 1.1, bz = this.z - Math.cos(a) * 1.1; fx.p.emit(T.SMOKE, 14, { x: bx, y: this.y + 1.4, z: bz, dx: -Math.sin(a), dz: -Math.cos(a), dy: 0.1, cone: 0.3, v0: 3, v1: 11, l0: 0.5, l1: 1.4, s0: 0.3, s1: 1.5, color: '#b0aaa0' }); }
     }
