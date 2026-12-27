@@ -32,3 +32,15 @@ Combat feel 20/25, look 16/20, readability 12/15, content 12.5/15, enemies 8/10,
 10. Objectives repeat: give each mission one rule of its own.
 11. Titles and pickup names cover the middle of the fight.
 12. Mix has little headroom. Also: show Named Targets as locked rather than hiding it.
+
+## Round 3: 81/100  (build "osprey", 13:00), blind A/B against the build after round 1: preferred the new one, "clear"
+Combat feel 20/25, look 16/20, readability 12/15, content 13/15, enemies 8/10, audio 3/5, stability 9/10.
+
+1. Smoke and dust end in hard straight lines (sprite quads showing).
+2. Explosions white out the snow mission.
+3. Behemoth does not show which turrets to shoot.
+4. First gauntlet boss dies in six seconds; phases skipped by burst damage.
+5. Endless too gentle on Regular. 6. Basilisk is a spike by comparison.
+7. Shotgun kills lack force. 8. Friendly jet model covers the player.
+9. Boss bar sits on the boss. 10. Combat audio flat in operation 1.
+11. Night hides enemies; alarm text too small. 12. Late hints; gauntlet and endless share an arena.

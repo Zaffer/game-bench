@@ -108,23 +108,23 @@ export class Particles extends Emitter {
       const soft = smoothstep(0, 1, vW.x.div(vW.y.mul(0.55).max(0.02)).add(0.25));
       const out = vec4(0).toVar();
       If(t.equal(0).or(t.equal(3)).or(t.equal(6)), () => {
-        const den = smoothstep(1.0, 0.25, r.add(n.sub(0.5).mul(1.5)).add(ag.mul(0.35)));
+        const den = smoothstep(1.0, 0.25, r.add(n.sub(0.5).mul(1.5)).add(ag.mul(0.35))).mul(smoothstep(1.0, 0.62, r)); // the last factor keeps every sprite inside its own quad
         const fadeA = smoothstep(0, 0.06, ag).mul(smoothstep(1, 0.35, ag));
         const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), 0.62, select(t.equal(3), 0.4, 0.75))).mul(select(t.equal(6), 1, mix(0.12, 1, clearV))).toVar();
         const nn = normalize(vec3(vUv.add(n.sub(0.5).mul(0.9)), r.mul(r).oneMinus().max(0.05).sqrt()));
         const li = clamp(dot(nn, sunV).mul(0.65).add(0.35), 0, 1);
-        const lit = vC.mul(U.sunCol.mul(li).mul(0.85).add(U.skyCol.mul(0.75)));
+        const lit = vC.mul(mix(0.5, 1, U.fxK)).mul(U.sunCol.mul(li).mul(0.85).add(U.skyCol.mul(0.75)));
         const hot = vec3(1.0, 0.3, 0.06).mul(em).mul(smoothstep(0.45, 0, ag)).mul(n);
         out.assign(vec4(lit.add(hot).mul(al), al));
       }).ElseIf(t.equal(1), () => {
-        const den = smoothstep(1.0, 0.15, r.add(n.sub(0.45).mul(1.7)).add(ag.mul(0.55)));
+        const den = smoothstep(1.0, 0.15, r.add(n.sub(0.45).mul(1.7)).add(ag.mul(0.55))).mul(smoothstep(1.0, 0.66, r));
         const heat = den.mul(ag.oneMinus()).toVar();
         const colr = mix(vC.mul(0.35), vC, smoothstep(0, 0.4, heat)).toVar(); colr.assign(mix(colr, vec3(1.0, 0.82, 0.5), smoothstep(0.45, 0.95, heat)));
         const al = den.mul(smoothstep(1, 0.55, ag)).mul(mix(0.45, 1, clearV));
-        out.assign(vec4(colr.mul(em).mul(al).mul(heat.mul(1.4).add(0.12)), al.mul(0.55)));
+        out.assign(vec4(colr.mul(em).mul(U.fxK).mul(al).mul(heat.mul(1.4).add(0.12)), al.mul(mix(0.8, 0.55, U.fxK))));
       }).ElseIf(t.equal(7), () => {
         const w = smoothstep(0.8, 0.96, r).mul(smoothstep(1, 0.97, r)).mul(ag.oneMinus().pow(1.8)).mul(mix(0.35, 1, n));
-        out.assign(vec4(vC.mul(em).mul(w), w.mul(0.12)));
+        out.assign(vec4(vC.mul(em).mul(U.fxK).mul(w), w.mul(0.12)));
       }).ElseIf(t.equal(8), () => {
         const an = atan(vUv.y, vUv.x), sp = pow(abs(sin(an.mul(2.5).add(sd.mul(6.28)))), 6).mul(0.75).add(0.25);
         const w = smoothstep(1, 0, r.div(sp)).pow(1.5).add(exp(r.mul(r).mul(-14))).mul(ag.oneMinus());
@@ -132,7 +132,7 @@ export class Particles extends Emitter {
       }).Else(() => {
         const core = exp(r.mul(select(t.equal(5), -5.2, -4.5)).mul(select(t.equal(5), float(1), r))).sub(0.012).max(0).mul(smoothstep(1, 0.35, r));
         const fl = select(t.equal(4), sin(U.time.mul(22).add(sd.mul(40))).mul(0.4).add(0.8), 1);
-        out.assign(vec4(vC.mul(em).mul(core).mul(smoothstep(1, select(t.equal(5), 0, 0.5), ag)).mul(fl), 0));
+        out.assign(vec4(vC.mul(em).mul(select(t.equal(5), U.fxK, 1)).mul(core).mul(smoothstep(1, select(t.equal(5), 0, 0.5), ag)).mul(fl), 0));
       });
       return out;
     })();
@@ -278,7 +278,7 @@ export class LightPool {
   flash(x, y, z, color, intensity, range, dur, priority = 1) {
     let best = null; for (const s of this.l) { if (s.t <= 0) { best = s; break; } const k = s.pr * (s.t / s.d); if (!best || k < best.pr * (best.t / best.d)) best = s; }
     if (best.t > 0 && best.pr * (best.t / best.d) > priority) return;
-    best.p.position.set(x, y, z); best.p.color.set(color); best.i = intensity; best.d = best.t = dur; best.p.distance = range; best.pr = priority;
+    best.p.position.set(x, y, z); best.p.color.set(color); best.i = intensity * U.fxK.value; best.d = best.t = dur; best.p.distance = range; best.pr = priority;
   }
   update(dt) { for (const s of this.l) { if (s.t > 0) { s.t -= dt; const k = cl(s.t / s.d); s.p.intensity = s.i * k * k; } else s.p.intensity = 0; } }
   clear() { for (const s of this.l) s.t = 0; }
