@@ -61,15 +61,15 @@ export class Navigation {
     this.goal = -1
   }
 
-  private nearest(p: Point) {
+  private nearest(p: Point, ring = 3) {
     const { columns, rows, origin } = this
     const x = clamp(Math.round((p.x - origin.x) / size),0,columns-1)
     const z = clamp(Math.round((p.z - origin.z) / size),0,rows-1)
     const index = z*columns + x
     if (this.open[index]) return index
     let nearest = -1, d = Infinity
-    for (let j = Math.max(z-3,0); j <= Math.min(z+3,rows-1); j++) {
-      for (let i = Math.max(x-3,0); i <= Math.min(x+3,columns-1); i++) {
+    for (let j = Math.max(z-ring,0); j <= Math.min(z+ring,rows-1); j++) {
+      for (let i = Math.max(x-ring,0); i <= Math.min(x+ring,columns-1); i++) {
         const candidate = j*columns + i
         if (!this.open[candidate]) continue
         const dist = distance(p,this.cells[candidate])
@@ -84,7 +84,7 @@ export class Navigation {
 
   update(goal: Point) {
     if (this.dirty) this.rasterize()
-    const index = this.nearest(goal)
+    const index = this.nearest(goal,6)
     if (index === this.goal) return
     this.goal = index
     const {link, queue, open, columns, rows} = this
