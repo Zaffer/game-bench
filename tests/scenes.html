@@ -41,6 +41,22 @@
       b.spawn({ x: -9.35, z: 26.89 }, 'heavy', true)
       b.enemies[0].warning = 0.278
     }
+    if (id === 'close') {
+      b.spawn({ x: -8.75, z: 11.77 }, 'rusher', true)
+      b.spawn({ x: -9.82, z: 27.73 }, 'rifle', true)
+      b.spawn({ x: 9.69, z: 27.77 }, 'heavy', true)
+      p.hp = 53
+      p.ammo = 6
+    }
+    if (id.startsWith('smoke')) {
+      const tank = b.armor.tank
+      Object.assign(p, { x: tank.x - 1.3, z: tank.z - 2.2, yaw: -0.81, hp: 59 })
+      tank.hp = 0
+      b.event('tank', tank, 0, 5000)
+      b.event('frag', tank, 0, 5.9)
+      b.exfil = true
+      for (const dx of [-5, 4]) b.spawn({ x: tank.x + dx, z: tank.z - 3.61 }, 'rusher', true)
+    }
     if (id === 'palm') {
       Object.assign(p, { x: 7.61, z: 11.693 })
       b.spawn({ x: 12.24, z: 11.95 }, 'rifle', true)
@@ -124,9 +140,14 @@
       b.elapsed += Number(id.slice(4)) * 0.001
     }
     const overlay = new Overlay(document.querySelector('#overlay'), stage, input, hud)
+    if (id.startsWith('smoke')) {
+      for (const e of b.events) stage.fx.event(e, b.level)
+      for (let i = 0; i < Number(id.slice(5)); i++) stage.render(1 / 60)
+    }
     for (const e of b.events) overlay.event(e)
     hud.teach(b)
     if (id !== 'cursor') input.pointer = { x: innerWidth * 0.22, y: innerHeight * 0.33 }
+    if (id === 'close') input.pointer = { x: 215, y: 105 }
     stage.aim(stage.unproject(input.pointer.x, input.pointer.y))
     if (id === 'exfil' || id === 'boarding') stage.render(3.74)
     if (id === 'boarding') {
@@ -138,7 +159,7 @@
       await new Promise(requestAnimationFrame)
       stage.render(0)
     }
-    hud.update(b, input)
+    hud.update(b, input, id === 'close' ? 'Shoot the yellow rear grille for double damage.' : '')
     overlay.draw(0)
   }
 </script>

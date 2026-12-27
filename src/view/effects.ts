@@ -1,6 +1,8 @@
 import { wading } from '../game/river'
 import { Escort } from '../game/orders'
 import { Scorch } from './scorch'
+import { revealOperator } from './cutaway'
+import { normalWorld } from 'three/tsl'
 import type { Level } from '../game/level'
 import {
   BoxGeometry,
@@ -9,6 +11,7 @@ import {
   IcosahedronGeometry,
   InstancedMesh,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   Object3D,
   Scene,
 } from 'three/webgpu'
@@ -42,6 +45,10 @@ export class Effects {
   private rng = new Random(972)
   private chips: InstancedMesh
   private puffs: InstancedMesh
+  private vapor: InstancedMesh
+  private ordnance: InstancedMesh
+  private trackSmoke: (p: Point) => void
+  private trackFlame: (p: Point) => void
   private dustTime = 0
   private washTime = 0
   private exhaust = 0
@@ -52,8 +59,20 @@ export class Effects {
   constructor(scene: Scene) {
     scene.add(this.marks.mesh)
     this.chips = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), poolSize)
-    this.puffs = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshBasicMaterial(), poolSize)
-    for (const mesh of [this.chips, this.puffs]) {
+    const geometry = new IcosahedronGeometry(1, 0)
+    const flame = new MeshBasicNodeMaterial()
+    flame.colorNode = normalWorld.y.mul(0.52).add(1.07)
+    // A live grenade or falling shell must remain visible up to impact.
+    this.ordnance = new InstancedMesh(geometry, new MeshBasicMaterial(), 64)
+    this.puffs = new InstancedMesh(geometry, flame, poolSize)
+    this.trackFlame = revealOperator(flame, 0.84, 1.87)
+    const soot = new MeshBasicNodeMaterial()
+    // Lighter upper edges and shaded sides keep dense plumes legible.
+    // Dither overlapping layers together so a large blast never becomes a wall.
+    soot.colorNode = normalWorld.y.mul(0.39).add(0.932)
+    this.vapor = new InstancedMesh(geometry, soot, poolSize)
+    this.trackSmoke = revealOperator(soot, 1.01, 2.47, 0.79)
+    for (const mesh of [this.chips, this.puffs, this.vapor, this.ordnance]) {
       mesh.count = 0
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
       mesh.frustumCulled = false
@@ -171,7 +190,7 @@ export class Effects {
   }
 
   private instance(mesh: InstancedMesh, color: number) {
-    if (mesh.count >= poolSize) return
+    if (mesh.count >= mesh.instanceMatrix.count) return
     temp.updateMatrix()
     mesh.setMatrixAt(mesh.count, temp.matrix)
     mesh.setColorAt(mesh.count++, colors.setHex(color))
@@ -185,6 +204,8 @@ export class Effects {
 
   step(battle: Battle, dt: number) {
     const p = battle.player
+    this.trackSmoke(p)
+    this.trackFlame(p)
     this.footprint = battle.patrol
       ? wading(p)
         ? [0x93feea, 0xd5fff8, 0x51dfc7]
@@ -266,7 +287,7 @@ export class Effects {
         )
       }
     }
-    this.chips.count = this.puffs.count = 0
+    this.chips.count = this.puffs.count = this.vapor.count = this.ordnance.count = 0
     if (this.debris.length > poolSize) this.debris.splice(0, this.debris.length - poolSize)
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const f = this.debris[i]
@@ -293,7 +314,7 @@ export class Effects {
       temp.rotation.set(f.spin * f.life, f.life * 7 + f.spin, f.spin * f.life * 0.5)
       if (puff) {
         temp.scale.setScalar(s * (1.19 - t * 0.72))
-        this.instance(this.puffs, f.color)
+        this.instance(f.type === 'smoke' ? this.vapor : this.puffs, f.color)
       } else {
         temp.scale.set(s, s * 0.691, s * (f.type === 'chip' ? 1.35 : 2.613))
         this.instance(this.chips, f.color)
@@ -306,10 +327,10 @@ export class Effects {
         temp.position.set(drop.x, y, drop.z)
         temp.scale.set(0.167, 1.025, 0.167)
         temp.rotation.set(0, 0, 0)
-        this.instance(this.puffs, ember)
+        this.instance(this.ordnance, ember)
         temp.position.y += 0.57
         temp.scale.set(0.104, 0.753, 0.104)
-        this.instance(this.puffs, golden)
+        this.instance(this.ordnance, golden)
       }
     }
     for (const g of battle.grenades) {
@@ -318,9 +339,9 @@ export class Effects {
       temp.position.set(g.x, y, g.z)
       temp.rotation.set(t * 9, t * 3, 0)
       temp.scale.set(0.193, 0.231, 0.193)
-      this.instance(this.puffs, 0x2e3733)
+      this.instance(this.ordnance, 0x2e3733)
     }
-    for (const m of [this.chips, this.puffs]) {
+    for (const m of [this.chips, this.puffs, this.vapor, this.ordnance]) {
       m.instanceMatrix.needsUpdate = true
       m.instanceColor!.needsUpdate = true
     }

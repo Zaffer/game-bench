@@ -35,13 +35,15 @@ try {
     'palm-0',
     'threat-0',
     'cursor-0',
+    'close-0',
+    'smoke49-3',
     ...operations.map((_, i) => 'exfil-' + i),
   ]
   for (const spec of args.length ? args : fixtures) {
     const [id, index] = spec.split('-')
     await page.evaluate(([id, index]) => window.scene(id, index), [id, Number(index)])
     console.log(spec, await page.locator('#battlefield').getAttribute('data-backend'))
-    if (id === 'cursor' || id === 'threat') await page.waitForTimeout(97)
+    if (id === 'cursor' || id === 'threat' || id === 'close') await page.waitForTimeout(155)
     if (width === 960 && height === 640) {
       if (id === 'threat') {
         assert.equal(await page.locator('.map.overlap,.points.overlap').count(), 2)
