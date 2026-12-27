@@ -17,7 +17,7 @@ import { mulberry, fmtNum, clamp, damp, lerp, dist, dist2, rnd, rndS } from '../
 
 export const DIFF = {
   recruit: { name: 'Recruit', hp: 0.8, dmg: 0.6, rest: 1.35, nade: 0.5, lead: 0.2, spread: 1.4, tokens: 3, drop: 1.4, lives: 5, score: 0.7 },
-  regular: { name: 'Regular', hp: 1, dmg: 1, rest: 1, nade: 1, lead: 0.45, spread: 1, tokens: 4, drop: 1, lives: 3, score: 1 },
+  regular: { name: 'Regular', hp: 1, dmg: 1, rest: 1, nade: 1.1, lead: 0.5, spread: 0.92, tokens: 5, drop: 1, lives: 3, score: 1 },
   veteran: { name: 'Veteran', hp: 1.2, dmg: 1.4, rest: 0.78, nade: 1.6, lead: 0.75, spread: 0.7, tokens: 6, drop: 0.8, lives: 2, score: 1.6 },
 };
 const V3C = new THREE.Color(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), RAY = new THREE.Raycaster(), N2 = new THREE.Vector2();
@@ -49,7 +49,7 @@ export class Game {
   flashWhite(k) { PU.white.value = Math.max(PU.white.value, k); }
   ambience(dt) {
     const L = this.mission.look, f = this.gfx.scene.fog; PU.white.value = damp(PU.white.value, 0, 3.2, dt);
-    if (this.stormT !== undefined) { this.stormK = damp(this.stormK ?? 0, this.stormT, 0.55, dt); const k = this.stormK; f.near = lerp(L.fog[1], 25, k); f.far = lerp(L.fog[2], 58, k); this.gfx.sun.intensity = L.sunI * lerp(1, 0.42, k); this.gfx.hemi.intensity = L.fill * lerp(1, 0.86, k); U.windAmt.value = lerp(L.windAmt, 2.4, k); this.audio.loop('wind', 'wind', 0.2 + k * 1.1); if (!this.front && k > 0.12) { this.front = new Weather(this.scene, L.weather === 'snow' ? 'blizzard' : 'sand', this.settings.quality); } this.front?.update(dt, this.cam);
+    if (this.stormT !== undefined) { this.stormK = damp(this.stormK ?? 0, this.stormT, 0.55, dt); const k = this.stormK; const sno = L.weather === 'snow'; f.near = lerp(L.fog[1], sno ? 32 : 25, k); f.far = lerp(L.fog[2], sno ? 84 : 58, k); this.gfx.sun.intensity = L.sunI * lerp(1, sno ? 0.74 : 0.42, k); U.rim.value = lerp(L.rim ?? 1, sno ? 2.2 : 1.5, k); this.gfx.hemi.intensity = L.fill * lerp(1, 0.86, k); U.windAmt.value = lerp(L.windAmt, 2.4, k); this.audio.loop('wind', 'wind', 0.2 + k * 1.1); if (!this.front && k > 0.12) { this.front = new Weather(this.scene, L.weather === 'snow' ? 'blizzard' : 'sand', this.settings.quality); } this.front?.update(dt, this.cam);
       // the sky goes the colour of what is in it, and sheets of it blow through the frame
       const sand = L.weather !== 'snow'; this.gfx.hemi.color.set(L.sky).lerp(V3C.set(sand ? '#e08a3c' : '#c3d3e4'), k * 0.75); f.color.set(L.fog[0]).lerp(V3C.set(sand ? '#c07a3a' : '#b9c8d6'), k * 0.8); this.gfx.scene.background.copy(f.color); PU.contrast.value = lerp(L.contrast ?? 1.06, sand ? 1.22 : 1.14, k); if (sand) PU.sat.value = lerp(L.sat ?? 1.08, 1.28, k); if (Math.random() < k * 0.32) { const w = L.wind, gust = 0.75 + 0.25 * Math.sin(this.time * 0.7); this.fx.p.emit(T.DUST, 1, { x: this.cam.x - w[0] * 26 + rndS(8), y: this.cam.y + rnd(0.5, 2.5), z: this.cam.z + rndS(20), dx: w[0], dz: w[1], dy: 0.02, cone: 0.05, v0: 26 * gust, v1: 40 * gust, l0: 1.4, l1: 2.2, s0: 2.5, s1: 6.5, color: sand ? '#d98d48' : '#8ea2b6', g: this.cam.y - 3 }); } }
     if (this.nightT !== undefined) { this.nightK = damp(this.nightK ?? 0, this.nightT, 0.3, dt); const k = this.nightK; this.gfx.sun.intensity = L.sunI * lerp(1, 0.2, k); this.gfx.hemi.intensity = L.fill * lerp(1, 0.5, k); this.gfx.sun.color.set(L.sunCol).lerp(V3C.set('#6f8fd0'), k); f.color.set(L.fog[0]).lerp(V3C.set('#141a26'), k); this.gfx.scene.background.copy(f.color); PU.exposure.value = L.exposure * lerp(1, 1.25, k); this.torchK = k; }

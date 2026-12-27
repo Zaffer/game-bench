@@ -62,3 +62,11 @@ Combat feel 20/25, look 17/20, readability 12/15, content 13/15, enemies 8/10, a
 4. Co-op loses a player off screen. 5. Campaign short. 6. Black smoke discs on snow. 7. Yellow means too much.
 8. Panels clipped at 1600x900. 9. Floating text collides. 10. Lamp blobs, blizzard washout.
 11. Accuracy bonus nonsense on failure; say what killed you. 12. Peaks above 0 dBFS, plain debris cubes, hedgehog collision.
+
+## Round 6: 79/100  (build "wigeon", 13:38), blind A/B against the build after round 4: preferred the new one, "clear"
+Combat feel 19/25, look 16/20, readability 12/15, content 13/15, enemies 8/10, audio 3/5, stability 8/10.
+
+1. Boss trial stalls: Behemoth pinned on the Basilisk's wreck. 2. Immune hull teaches too little.
+3. Whiteout finale loses contrast. 4. Player lost behind trees, roofs, glare and blasts. 5. Night corpses look alive.
+6. Iron Mare has dead air between passes. 7. Operations short. 8. Regular soft early on. 9. Text collisions.
+10. Flamer underwhelms. 11. Small-arms kills lack weight. 12. Bare arenas, riflemen in the open.

@@ -120,7 +120,7 @@ export class Particles extends Emitter {
         const den = smoothstep(1.0, 0.15, r.add(n.sub(0.45).mul(1.7)).add(ag.mul(0.55))).mul(smoothstep(1.0, 0.66, r));
         const heat = den.mul(ag.oneMinus()).toVar();
         const colr = mix(vC.mul(0.35), vC, smoothstep(0, 0.4, heat)).toVar(); colr.assign(mix(colr, vec3(1.0, 0.82, 0.5), smoothstep(0.45, 0.95, heat)));
-        const al = den.mul(smoothstep(1, 0.55, ag)).mul(mix(0.45, 1, clearV));
+        const al = den.mul(smoothstep(1, 0.55, ag)).mul(mix(0.24, 1, clearV));
         out.assign(vec4(colr.mul(em).mul(U.fxK).mul(al).mul(heat.mul(1.4).add(0.12)), al.mul(mix(0.8, 0.55, U.fxK))));
       }).ElseIf(t.equal(7), () => {
         const w = smoothstep(0.8, 0.96, r).mul(smoothstep(1, 0.97, r)).mul(ag.oneMinus().pow(1.8)).mul(mix(0.35, 1, n));
@@ -132,7 +132,7 @@ export class Particles extends Emitter {
       }).Else(() => {
         const core = exp(r.mul(select(t.equal(5), -5.2, -4.5)).mul(select(t.equal(5), float(1), r))).sub(0.012).max(0).mul(smoothstep(1, 0.35, r));
         const fl = select(t.equal(4), sin(U.time.mul(22).add(sd.mul(40))).mul(0.4).add(0.8), 1);
-        out.assign(vec4(vC.mul(em).mul(select(t.equal(5), U.fxK, 1)).mul(core).mul(smoothstep(1, select(t.equal(5), 0, 0.5), ag)).mul(fl), 0));
+        out.assign(vec4(vC.mul(em).mul(select(t.equal(5), U.fxK.mul(mix(0.3, 1, clearV)), 1)).mul(core).mul(smoothstep(1, select(t.equal(5), 0, 0.5), ag)).mul(fl), 0));
       });
       return out;
     })();

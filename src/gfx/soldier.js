@@ -76,7 +76,7 @@ export class SoldierAnim {
     if (Math.abs(rel) > 1.75) { rel = wrapAngle(rel + Math.PI); back = -1; }
     this.hip = damp(this.hip, clamp(rel, -1.15, 1.15) * moving, 12, dt);
     this.phase += (this.speed / sc) * dt * lerp(3.4, 2.35, run) * back;
-    this.recoil = damp(this.recoil, 0, 16, dt); this.flinch = damp(this.flinch, 0, 9, dt); this.crouch = damp(this.crouch, s.crouch ?? 0, 10, dt);
+    this.recoil = damp(this.recoil, 0, 16, dt); this.flinch = damp(this.flinch, 0, 9, dt); this.jolt = damp(this.jolt ?? 0, 0, 7, dt); this.joltP = damp(this.joltP ?? 0, 0, 7, dt); this.crouch = damp(this.crouch, s.crouch ?? 0, 10, dt);
     const ph = this.phase, cr = this.crouch, bob = Math.abs(Math.sin(ph)) * 0.055 * moving * (0.6 + run * 0.7), breathe = Math.sin(this.idle * 2.1) * 0.012;
     const root = tmp[0]; setTR(root, s.x, s.y, s.z, 0, s.face, 0); if (sc !== 1) { root.scale(v[0].set(sc, sc, sc)); }
     const hipY = HIP - 0.06 * moving - cr * 0.33 + bob;
@@ -90,7 +90,7 @@ export class SoldierAnim {
     // hips swing toward travel; the torso keeps facing the aim
     setTR(m[0], 0, hipY, 0, run * 0.12 * back + cr * 0.1, this.hip, Math.sin(ph) * 0.05 * moving); m[0].premultiply(root);
     const down = s.down ?? 0;
-    setTR(m[1], 0, 0.1, 0, 0.1 + run * 0.16 * back + cr * 0.3 + down * 0.5 - this.flinch * 0.35 - this.recoil * 0.06, -this.hip + (s.twist ?? -0.42) + Math.sin(ph) * 0.05 * moving, Math.sin(ph) * -0.04 * moving); m[1].premultiply(m[0]);
+    setTR(m[1], 0, 0.1, 0, 0.1 + run * 0.16 * back + cr * 0.3 + down * 0.5 - this.flinch * 0.35 + this.joltP * 1.2 - this.recoil * 0.06, -this.hip + (s.twist ?? -0.42) + this.jolt + Math.sin(ph) * 0.05 * moving, Math.sin(ph) * -0.04 * moving); m[1].premultiply(m[0]);
     setTR(m[2], 0, 0.55 + breathe, 0.01, -0.02 - run * 0.1 - cr * 0.2 + this.flinch * 0.4 + down * 0.5, -(s.twist ?? -0.42), 0); m[2].premultiply(m[1]);
     // legs
     for (const i of [0, 1]) {

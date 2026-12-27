@@ -1,7 +1,7 @@
 // Shared surface model. One node graph covers props, buildings and rigged units: vertex colour, grime near the
 // ground, sand/snow settling on upward faces, rain wetness, edge wear and a dithered cut-out around the player.
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, texture, attribute, positionWorld, positionLocal, normalWorld, normalLocal, cameraPosition, vec2, vec3, vec4, float, mix, smoothstep, clamp, abs, dot, length, select, screenCoordinate, interleavedGradientNoise, storage, instanceIndex, transformNormalToView, varying, mat3, normalize, max, step, sin, time, fract } from 'three/tsl';
+import { Fn, uniform, texture, attribute, positionWorld, positionLocal, normalWorld, normalLocal, cameraPosition, vec2, vec3, vec4, float, mix, smoothstep, clamp, abs, dot, length, select, screenCoordinate, interleavedGradientNoise, storage, instanceIndex, transformNormalToView, cameraViewMatrix, cameraProjectionMatrix, varying, mat3, normalize, max, step, sin, time, fract } from 'three/tsl';
 import { noiseTexture } from './textures.js';
 
 export const U = {
@@ -35,7 +35,7 @@ const cutout = Fn(() => {
   return keep.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.92).add(0.04));
 });
 
-function surface(mat, { pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
+function surface(mat, { rigged, pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
   const col = attribute('color', 'vec3'), surf = attribute('surf', 'vec4');
   const nz = boxNoise(pLocal, nWorld, 0.31), fine = boxNoise(pLocal, nWorld, 1.7);
   let c = col.mul(mix(0.78, 1.16, nz.r)).mul(mix(0.9, 1.08, fine.g));
@@ -56,7 +56,7 @@ function surface(mat, { pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 
   let em = col.mul(surf.z);
   if (flash) em = em.add(vec3(1.0, 0.86, 0.7).mul(flash));
   // moonlit edges on scenery, only where a theatre asks for them
-  em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
+  if (!rigged) em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
   mat.emissiveNode = em;
   if (cut) { mat.maskNode = cutout(); mat.maskShadowNode = float(1).greaterThan(0); }
   return mat;
@@ -69,7 +69,7 @@ export function staticMaterial({ cut = true, local = false, tint = null, top = 1
 
 // Storage-buffer driven instanced rig: every instance owns `bones` matrices, one draw call per unit type.
 export class RigBatch {
-  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimK = 0.5, rimFixed = false } = {}) {
+  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimK = 0.5, rimFixed = false, xray = null } = {}) {
     this.bones = bones; this.cap = cap; this.n = 0;
     this.mats = new Float32Array(cap * bones * 16); this.info = new Float32Array(cap * 4);
     this.attr = new THREE.StorageBufferAttribute(this.mats, 16); this.iattr = new THREE.StorageBufferAttribute(this.info, 4);
@@ -83,21 +83,25 @@ export class RigBatch {
     const nn = normalize(nw);
     m.normalNode = normalize(transformNormalToView(nn));
     const info = varying(I.element(instanceIndex));
-    surface(m, { pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(vec3(1), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
+    surface(m, { rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(vec3(1), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
     // a coloured fresnel edge keeps each side readable against any ground, day or night
     if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;
     scene.add(this.mesh);
+    if (xray) { // flat silhouette wherever something else is in front, so you never lose yourself
+      const x = new THREE.MeshBasicNodeMaterial(); x.vertexNode = Fn(() => { const p = bm.mul(vec4(attribute('position', 'vec3'), 1)).xyz.toVar(), vp = cameraProjectionMatrix.mul(cameraViewMatrix), c = vp.mul(vec4(p, 1)).toVar(), n = vp.mul(vec4(p.add(normalize(cameraPosition.sub(p)).mul(1.7)), 1)).toVar(); return vec4(c.xy, n.z.div(n.w).mul(c.w), c.w); })(); // depth is taken 1.7 m nearer the lens, so the body never hides itself
+      x.colorNode = vec4(uniform(new THREE.Color(xray)).mul(0.9), 1); x.opacityNode = float(0.62); x.transparent = true; x.depthWrite = false; x.depthFunc = THREE.GreaterDepth; x.fog = false; const q = (this.ghost = new THREE.Mesh(g, x)); q.frustumCulled = false; q.renderOrder = 26; scene.add(q);
+    }
   }
   begin() { this.n = 0; }
   // Returns the float offset of the instance's first matrix, or -1 when full.
   alloc(flash = 0, char = 0, seed = 0, dead = 0) { if (this.n >= this.cap) return -1; const i = this.n++; const o = i * 4; this.info[o] = flash; this.info[o + 1] = char; this.info[o + 2] = dead; this.info[o + 3] = seed; return i * this.bones * 16; }
   end() {
-    this.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; if (!this.n) return;
+    this.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.ghost) this.ghost.visible = this.n > 0; if (!this.n) return;
     this.attr.clearUpdateRanges(); this.attr.addUpdateRange(0, this.n * this.bones * 16); this.attr.needsUpdate = true;
     this.iattr.clearUpdateRanges(); this.iattr.addUpdateRange(0, this.n * 4); this.iattr.needsUpdate = true;
   }
-  dispose() { this.mesh.removeFromParent(); this.geometry.dispose(); this.material.dispose(); }
+  dispose() { this.mesh.removeFromParent(); this.ghost?.removeFromParent(); this.geometry.dispose(); this.material.dispose(); }
 }
 
 // Instanced static props with O(1) add/remove.
