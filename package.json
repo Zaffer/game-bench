@@ -1,0 +1,25 @@
+{
+  "name": "operation-dustline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "0.188.0",
+    "@fontsource/anton": "^5.2.0",
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/jetbrains-mono": "^5.2.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "@webgpu/types": "^0.1.74",
+    "playwright": "1.66.1",
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
+  }
+}
