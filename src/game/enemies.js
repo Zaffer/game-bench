@@ -14,6 +14,7 @@ export const ROLES = {
   rpg: { hp: 50, speed: 3.4, near: 9, far: 22, arm: 'rocket', skin: 'rpg', burst: [1, 1], rate: 1, rest: [3.2, 4.2], bs: 17, dmg: 85, splash: 3.2, tell: 0.95, laser: 2, cover: 0.7, score: 260, charge: 8, hold: 'shoulder' },
   flamer: { hp: 190, speed: 3.0, near: 0, far: 6.2, arm: 'flamer', skin: 'flamer', burst: [26, 34], rate: 0.05, rest: [1.0, 1.6], flame: 1, dmg: 4, tell: 0.4, cover: 0, score: 380, charge: 11, scale: 1.12, r: 0.5, knockRes: 0.5, hold: 'hip', tanks: 1, turn: 2.6 },
   officer: { hp: 120, speed: 4.0, near: 11, far: 22, arm: 'pistol', skin: 'officer', burst: [3, 4], rate: 0.2, rest: [1.2, 1.8], bs: 22, dmg: 9, spread: 0.05, cover: 1, aura: 1, score: 500, charge: 15, hold: 'pistol' },
+  medic: { hp: 60, speed: 4.6, near: 10, far: 20, arm: 'pistol', skin: 'medic', burst: [2, 3], rate: 0.2, rest: [1.6, 2.4], bs: 20, dmg: 6, spread: 0.08, cover: 1, medic: 1, score: 350, charge: 9, hold: 'pistol' },
   // friendly
   squad: { hp: 170, speed: 5.4, near: 5, far: 18, arm: 'carbine', skin: 'squad', burst: [3, 5], rate: 0.1, rest: [0.5, 1.1], bs: 62, dmg: 11, spread: 0.05, cover: 0.4, ally: 1 },
   hostage: { hp: 120, speed: 5.0, near: 0, far: 0, arm: null, skin: 'hostage', burst: [0, 0], rate: 1, rest: [9, 9], ally: 1, cover: 0 },
@@ -81,6 +82,7 @@ export class Soldier {
     const seenNow = los && g.onScreen(this.x, this.z, -0.6); this.offT = seenNow ? 0 : (this.offT ?? 0) + dt; if (this.offT > (R.laser === 1 ? 9 : 4)) { if (!this.press && this.cover) { this.cover.used = null; this.cover = null; } this.press = true; } else if (seenNow && this.td < R.far) this.press = false;
     // run from live grenades
     for (const n of g.combat.nades) if (n.team === 0 && n.src !== 'gl' && dist2(n.x, n.z, this.x, this.z) < (n.r + 0.6) ** 2 && n.bounces > 0 && !R.shield && this.scale < 1.1) { if (!this.fled) { this.fled = 1; if (Math.random() < 0.6) this.bark('GRENADE!'); } this.firing = false; this.burst = 0; this.tellT = -1; const a = Math.atan2(this.x - n.x, this.z - n.z); this.turn(a, dt, 12); return [Math.sin(a), Math.cos(a)]; } this.fled = 0;
+    if (R.medic) { const m = this.tend(dt); if (m) return m === true ? null : m; }
     const shootOk = this.shoot(dt, t, los);
     if (shootOk === 'hold') return null;
     if (R.shield) this.aimAt(t, dt, 1);
@@ -94,6 +96,9 @@ export class Soldier {
         const bad = this.cover && (this.td < R.near * 0.6 || this.td > R.far + 5 || !coverHolds(this.cover, t)); const stale = this.cover && (this.coverT ?? 0) > rnd(5, 11);
         if (!this.cover || bad || stale) { if (Math.random() < R.cover || bad) { const fl = Math.random() < 0.45, c = this.findCover(t, fl); if (fl && c && Math.abs(wrapAngle(Math.atan2(c.x - t.x, c.z - t.z) - Math.atan2(this.x - t.x, this.z - t.z))) > 0.7 && this.g.time > (this.g.flankT ?? 0)) { this.g.flankT = this.g.time + 7; this.bark('FLANKING'); } if (this.cover) this.cover.used = null; this.cover = c; if (c) { c.used = this; this.path = null; this.coverT = 0; } } }
       }
+      // stack up behind a shield carrier when there is one to walk behind
+      const sh = !this.cover && this.role === 'grunt' ? g.enemies.find((e) => e.R?.shield && e.alive && e.shieldUp && e.state === 'fight' && dist2(e.x, e.z, this.x, this.z) < 110 && ((e.tail ??= new Set()).has(this) || [...e.tail].filter((q) => q.alive).length < 3)) : null;
+      if (sh) { sh.tail.add(this); const n = [...sh.tail].indexOf(this), l = Math.max(1, dist(sh.x, sh.z, t.x, t.z)), bx = (sh.x - t.x) / l, bz = (sh.z - t.z) / l, off = (n % 3) - 1, x = sh.x + bx * 1.7 - bz * off * 1.0, z = sh.z + bz * 1.7 + bx * off * 1.0; if (w.walkable(x, z)) { this.spot = [x, z]; this.path = null; } } else
       if (!this.cover) { if (R.far < 8) this.spot = null; else if (!this.spot || dist2(this.spot[0], this.spot[1], this.x, this.z) < 2 || this.td < R.near || !los) { const a = Math.atan2(this.x - t.x, this.z - t.z) + rndS(0.9), d = lerp(R.near, R.far, rnd(0.25, 0.7)); const x = t.x + Math.sin(a) * d, z = t.z + Math.cos(a) * d; if (w.walkable(x, z) && w.los(x, z, t.x, t.z)) { this.spot = [x, z]; this.path = null; } } }
     }
     if (this.cover) {
@@ -106,6 +111,12 @@ export class Soldier {
     } else if (this.spot) { move = this.goTo(this.spot[0], this.spot[1], dt); if (!move && !this.path) this.spot = null; }
     if (!R.shield && !(this.path && this.cover && this.td > 14)) this.aimAt(t, dt, los ? 9 : 5); if (R.shield && this.stag <= 0 && !this.broken) this.shieldUp = true;
     return move;
+  }
+  // Medic: find the nearest man down, kneel by him, put him back in the fight. Once per casualty.
+  tend(dt) {
+    const g = this.g; if (!this.pat || this.pat.alive || this.pat.revived) { this.pat = null; let bd = 220; for (const b of g.enemies) { if (b.alive || !b.anim || b.revived || b.isVehicle || b.char || b.deadT < 0.8 || b.deadT > 22 || b.claimed) continue; const p = b.anim.rag?.p[0].p; if (!p) continue; const d = dist2(p.x, p.z, this.x, this.z); if (d < bd) { bd = d; this.pat = b; } } if (this.pat) { this.pat.claimed = this; this.heal = 0; this.path = null; } }
+    const b = this.pat; if (!b) return null; const p = b.anim.rag.p[0].p; if (b.claimed !== this) { this.pat = null; return null; } if (dist2(p.x, p.z, this.x, this.z) > 1.7) return this.goTo(p.x, p.z, dt, true) ?? null; this.crouched = true; this.turn(Math.atan2(p.x - this.x, p.z - this.z), dt, 8); this.heal += dt / 2.4; g.fx.marks.add(4, p.x, this.y, p.z, 1.3, '#7dff9a', 0.9, this.heal); if (Math.random() < dt * 5) g.fx.p.emit(T.EMBER, 1, { x: p.x, y: this.y + 0.3, z: p.z, spread: 0.5, dy: 1, cone: 0.2, v0: 0.6, v1: 1.4, l0: 0.5, l1: 1, s0: 0.05, s1: 0.03, color: '#7dff9a', em: 6 });
+    if (this.heal >= 1) { b.x = p.x; b.z = p.z; b.y = g.world.at(p.x, p.z); b.alive = true; b.revived = true; b.hp = b.maxHp * 0.6; b.char = undefined; b.floorT = 0; b.stag = 0.7; b.burnT = 0; b.path = null; b.cover = null; b.state = 'fight'; b.vx = b.vz = b.kx = b.kz = 0; b.anim.riseFrom(0.8); const k = g.director.bodies.indexOf(b); if (k >= 0) g.director.bodies.splice(k, 1); this.pat = null; b.bark('BACK UP'); g.audio.at('swap', b.x, b.z); } return true;
   }
   // Fire control: wait for a token, telegraph, burst. Returns 'hold' when the unit must stand still.
   shoot(dt, t, los) {
@@ -159,7 +170,7 @@ export class Soldier {
   }
   floor(i, t) { if (this.floorT > 0 || !this.alive || this.R.noTackle || this.dropIn > 0) return; const k = clamp((i.knock ?? 6) * 0.5, 2.5, 6.5); this.pose(0); this.anim.startRag((i.dx ?? 0) * k, i.lift ? 3.2 : 1.6, (i.dz ?? 0) * k, this.y, rndS(2)); this.floorT = t; this.burst = 0; this.tellT = -1; this.firing = false; this.shieldUp = false; if (this.cover) { this.cover.used = null; this.cover = null; } this.g.director.release(this); }
   die(i) {
-    const g = this.g, R = this.R; this.alive = false; this.deadT = 0; if (this.cover) this.cover.used = null; g.director.release(this); const k = clamp((i.knock ?? 2) * 0.62, 0.8, 9), up = i.lift ?? (i.src === 'tackle' ? 3 : 1.1); if (!(this.floorT > 0)) this.pose(0);
+    const g = this.g, R = this.R; this.alive = false; this.deadT = 0; this.claimed = null; if (this.pat) { this.pat.claimed = null; this.pat = null; } if (this.cover) this.cover.used = null; g.director.release(this); const k = clamp((i.knock ?? 2) * 0.62, 0.8, 9), up = i.lift ?? (i.src === 'tackle' ? 3 : 1.1); if (!(this.floorT > 0)) this.pose(0);
     this.anim.startRag((i.dx ?? 0) * k + this.vx * 0.5, up, (i.dz ?? 0) * k + this.vz * 0.5, this.y, rndS(k * 0.5)); if (i.src !== 'fire') g.after(0.7, () => { const p = this.anim.rag?.p[1].p; if (p) g.fx.pool(p.x, p.z); });
     this.char = i.src === 'fire' || i.blast ? 0.75 : 0; g.audio.at('death', this.x, this.z, 0.7);
     if (this.team) { g.director.corpse(this); if (R.arm) g.drops.gun(R.arm, this.anim.weapon, i.dx ?? 0, i.dz ?? 0); if (R.tanks) g.combat.queueBoom(this.x, this.z, { r: 4.2, dmg: 110, fire: 1, team: 0, src: 'barrel', owner: i.owner, delay: 0.25 }); g.onKill(this, i); } else { g.stats.lost = (g.stats.lost ?? 0) + 1; g.radio('OVERLORD', `We lost ${this.name ?? 'one of ours'}.`); g.director.corpse(this); }

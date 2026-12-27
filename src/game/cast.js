@@ -28,6 +28,7 @@ export function skins(th) {
     grenadier: { ...e, cloth: th === 'snow' ? '#a8873a' : '#94742c', cloth2: '#5b4a24', vest: '#33302a', helmet: '#7d6426', mask: '#1b1c1d', pack: 'drum', visor: '#ffb43c', visorGlow: 1.2, bulk: 1.12, pads: 1 },
     rpg: { ...e, cloth: '#5f6f62', cloth2: '#4a574d', vest: '#2b302c', mask: '#c9c2ae', cap: '#c9c2ae', pack: 'rockets' },
     flamer: { ...e, cloth: '#b5662a', cloth2: '#8a4a20', vest: '#2a211b', helmet: '#3a2a1e', faceplate: '#1a1a1a', visor: '#ff9a2e', visorGlow: 1.8, pads: 1, bulk: 1.18, pack: 'tanks' },
+    medic: { ...e, cloth: '#c9c4b2', cloth2: b, vest: '#8f8b7c', helmet: '#d8d2c0', mask: '#1b1c1d', accent: '#3fbf62', accentGlow: 0.8, pack: 'med', visor: '#7dff9a', visorGlow: 0.8 },
     officer: { ...e, cloth: '#1b1d21', cloth2: '#1b1d21', vest: '#1b1d21', cap: '#d8d2c0', bulk: 1.05, cape: '#a3241a', pack: 'radio' },
   };
 }
@@ -37,7 +38,7 @@ const tr = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { E.set(rx, ry, rz, 'YXZ'); m
 export class Cast {
   constructor(scene, theatre) {
     this.b = {}; const sk = skins(theatre); const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
-    const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 60, rusher: 40, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6 };
+    const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 60, rusher: 40, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
     for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimK: foe ? 0.75 : 0.45 }); }
     for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 90 : 40);
     const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';

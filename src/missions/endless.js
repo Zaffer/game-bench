@@ -5,11 +5,11 @@ import { PERKS } from '../game/weapons.js';
 import { Turret } from '../game/armor.js';
 
 const n = makeNoise(17), B = [-46, -44, 46, 44];
-const COST = { grunt: 1, rusher: 1.2, kami: 1, grenadier: 2, shield: 2.2, gun: 2, rpg: 2.4, sniper: 2.4, flamer: 3.6, heavy: 4, officer: 4, technical: 6, apc: 12, tank: 18 }, FROM = { grunt: 1, rusher: 1, kami: 2, grenadier: 3, shield: 3, gun: 4, rpg: 5, sniper: 4, flamer: 6, heavy: 5, officer: 7, technical: 4, apc: 8, tank: 11 };
+const COST = { medic: 2.2, grunt: 1, rusher: 1.2, kami: 1, grenadier: 2, shield: 2.2, gun: 2, rpg: 2.4, sniper: 2.4, flamer: 3.6, heavy: 4, officer: 4, technical: 6, apc: 12, tank: 18 }, FROM = { medic: 3, grunt: 1, rusher: 1, kami: 2, grenadier: 3, shield: 3, gun: 4, rpg: 5, sniper: 4, flamer: 6, heavy: 5, officer: 7, technical: 4, apc: 8, tank: 11 };
 const BOSS = { 5: 'tank', 10: 'gunship', 15: 'basilisk', 20: 'behemoth' };
 export const ENDLESS = {
   id: 'endless', endless: true, title: 'FINAL PROTECTIVE FIRE', place: 'Firebase Anvil', clock: 'dusk to whenever', theatre: 'field', music: 'field', brief: 'The last order a position gives: every gun, every direction, until it stops. Between waves you choose one field perk. Every fifth wave brings something with a name.', par: 9e9,
-  foes: ['rusher', 'gun', 'shield', 'flamer', 'officer', 'tank'],
+  foes: ['medic', 'gun', 'shield', 'flamer', 'officer', 'tank'],
   look: { cloud: 0.7, sun: [-0.8, 0.4, 0.3], sunCol: '#ffbe8c', sunI: 5.0, sky: '#a9a89c', bounce: '#75624a', fill: 1.9, envI: 0.65, fog: ['#a98a78', 38, 100], exposure: 1.22, tintLo: '#dfe2ff', tintHi: '#ffeeda', sat: 1.12, contrast: 1.08, dust: '#a07c58', grime: '#5a4028', grimeAmt: 0.7, weather: 'ash', wind: [0.8, -0.4], windAmt: 0.7, bloom: 0.5 },
   level: { size: 160, bounds: B, printCol: '#2e1d10', printA: 0.4, trackCol: '#2a1a0e', trackA: 0.6,
     ground: { size: 160, height: hills(n, [-50, -48, 50, 48], 0.24), layers: [{ id: 0, tint: '#b39d74', scale: 4 }, { id: 1, tint: '#8f8550', scale: 4.5 }, { id: 5, tint: '#a59c8a', scale: 6 }, { id: 7, tint: '#8f7a5a', scale: 6 }], splat: (c) => { for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 24 + (i % 5) * 7; blob(c, Math.sin(a) * r, Math.cos(a) * r, 9, '#f00'); } rect(c, 0, 0, 17, 15, '#0f0'); road(c, [[0, 60], [0, 8]], 5, '#00f'); road(c, [[-60, 4], [-9, 0]], 5, '#00f'); road(c, [[60, -6], [9, 0]], 5, '#00f'); road(c, [[4, -60], [0, -8]], 5, '#00f'); } },
