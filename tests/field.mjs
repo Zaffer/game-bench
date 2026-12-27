@@ -57,14 +57,17 @@ try {
     await click('launch-'+mission)
   }
   await page.waitForSelector('[data-view=loading]',{state:'hidden'})
-  let next=0,frame=0,prevTime=-1,stalled=0
+  let next=0,frame=0,prevTime=-1,stalled=0,shot=0
   while(true){
     const current=await page.evaluate(()=>({...window.report,...window.snapshot?.(),screen:document.querySelector('#menu').dataset.view,
-      playing:document.querySelector('#menu').hidden}))
+      playing:document.querySelector('#menu').hidden,airborne:document.querySelector('#game').classList.contains('airborne')}))
     if (current.elapsed===prevTime) stalled++
     else stalled=0
     assert.ok(stalled<60,'Gameplay clock stopped')
     prevTime=current.elapsed
+    if(current.playing && current.airborne && shot<6) {
+      await page.screenshot({path:folder+'/pickup-'+(++shot)+'.png'})
+    }
     if (current.elapsed >= next || !current.playing) {
       const name = String(++frame).padStart(2,'0')
       console.log(name,current.elapsed.toFixed(1),'s',current.hp,'hp',current.kills,'kills',current.points,'score',current.playing?'active':current.screen)

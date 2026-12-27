@@ -90,7 +90,7 @@ export class FieldShadows {
   sync(battle: Battle, objects: Map<Cover, Mesh>) {
     this.mesh.count = 0
     const p = battle.player
-    this.add(p,1.653,p.rolling ? 2.1 : 3.145,.638)
+    if(battle.state!=='won') this.add(p,1.653,p.rolling ? 2.1 : 3.145,.638)
     for (const e of battle.enemies) this.add(e,e.radius*3.323,e.radius*5.981,e.radius*1.453)
     for (const [b,m] of objects) {
       if (b.kind==='carrier') this.add(b,4.624,7.257,.927)

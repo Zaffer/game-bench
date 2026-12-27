@@ -44,6 +44,8 @@ export class Stage {
   private wingman?: Wingman
   private strike = new StrikeView()
   private airlift = new Airlift()
+  get departing() { return this.battle.state==='won' }
+  get departed() { return this.airlift.departed }
   private markers = new Markers()
   private decals?: FieldShadows
   private operator: Model
@@ -250,7 +252,8 @@ export class Stage {
     this.world.sync(this.battle)
     this.strike.sync(this.battle.strike)
     this.markers.sync(this.battle)
-    this.airlift.sync(this.battle,dt)
+    this.markers.root.visible=this.battle.state!=='won'
+    this.airlift.sync(this.battle,dt,this.operator.root)
     this.decals?.sync(this.battle,this.world.props)
     this.renderer.render(this.scene,this.camera)
   }

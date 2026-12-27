@@ -63,6 +63,7 @@ function restoreCanvas() {
 
 async function deploy(index=profile.mission) {
   audio.stopRadio()
+  field.classList.remove('airborne')
   radio=new Radio()
   if (index!==SURVIVAL) profile.mission=index
   const id = ++session
@@ -111,11 +112,20 @@ function resume() {
 
 function pause() {
   if (shell.screen === 'live') {
+    if(battle.state==='won') {
+      reportVictory()
+      return
+    }
     input.active = false
     input.reset()
     audio.update('pause')
     shell.show('paused')
   } else shell.back()
+}
+
+function reportVictory() {
+  audio.update('end')
+  shell.show('won',battle)
 }
 
 function home() {
@@ -143,6 +153,11 @@ function frame(now:number) {
   if (shell.screen !== 'live') return
   const dt = Math.max(0,Math.min(.1,(now-previous)/1000))
   previous = now
+  if (stage.departing) {
+    stage.render(dt)
+    if(stage.departed) reportVictory()
+    return
+  }
   accumulator += dt
   while (accumulator >= STEP) {
     battle.step(input.read(stage,battle))
@@ -172,12 +187,20 @@ function frame(now:number) {
     input.reset()
     recordRun(profile,battle)
     saveProfile(profile)
-    audio.update('end')
-    shell.show(battle.state,battle)
+    if(battle.state==='won') {
+      field.classList.add('airborne')
+      audio.hover(1.26)
+    } else {
+      audio.update('end')
+      shell.show('lost',battle)
+    }
   }
 }
 
 document.querySelector('#pause')!.addEventListener('click',pause)
+field.addEventListener('pointerdown',()=>{
+  if(shell.screen==='live' && battle.state==='won') reportVictory()
+})
 window.addEventListener('blur',()=>{ if (input.active) pause() })
 document.addEventListener('visibilitychange',()=>{ if (document.hidden && input.active) pause() })
 window.addEventListener('resize',()=>{

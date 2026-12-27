@@ -141,6 +141,16 @@ kbd { font:500 .64em/1 var(--mono); }
 #shade { background:radial-gradient(ellipse farthest-corner at center, transparent 28%,#26152672 105%); }
 #shade.critical { background:radial-gradient(ellipse farthest-corner at center, transparent 18%,#a70719ba 105%); }
 #wound { opacity:0; }
+.airborne #hud > div:not(.comms),.airborne #overlay,.airborne #wound { display:none; }
+.airborne #shade { background:radial-gradient(ellipse farthest-corner at center,transparent 32%,#12191ac2); }
+.airborne #hud .comms {
+  top:auto;
+  bottom:4%;
+  left:50%;
+  transform:translateX(-50%);
+  max-width:100%;
+  width:max-content;
+}
 .supplies [data-trigger="strike"] { color:#e4d7bf; }
 .supplies [data-trigger="strike"] svg { transform:translateX(-.48em) rotate(25deg); font-size:1.295em; }
 .supplies [data-trigger="strike"] span {

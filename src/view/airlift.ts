@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace,
+  CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
 } from 'three/webgpu'
 import type { Battle } from '../game/battle'
 import type { Level } from '../game/level'
@@ -176,6 +176,11 @@ export class Airlift {
   private beacon = new MeshBasicMaterial({color:0xff301b})
   private arrival = 0
   private spin = 0
+  private winchTop = new Vector3()
+  private tether = new Vector3()
+  private down = new Vector3(0,-1,0)
+  private departure=0
+  get departed() { return this.departure>=2.12 }
 
   constructor() {
     const craft = new Mesh(fuselage(),new MeshLambertMaterial({vertexColors:true}))
@@ -190,28 +195,50 @@ export class Airlift {
     this.root.add(this.body,this.shade)
   }
 
-  sync(b:Battle,dt:number) {
+  sync(b:Battle,dt:number,soldier:Group) {
     if (!b.exfil) {
       this.root.visible = false
-      this.arrival = 0
+      this.arrival = this.departure = 0
       return
     }
     this.root.visible = true
     this.arrival += dt
+    if(b.state==='won') this.departure+=dt
     const t = this.arrival
     const {x,y,z,pitch,yaw,bank,distance}=approach(b.level,t)
-    this.body.position.set(x,y,z)
-    this.body.rotation.set(pitch,yaw,bank,'YXZ')
+    const exit=clamp(this.departure-1.12,0,1)
+    const fly=exit*exit
+    this.body.position.set(x+29*fly,y+2*fly,z-.76*fly)
+    this.body.rotation.set(pitch+.173*exit,yaw,bank-.181*exit,'YXZ')
     const lower=clamp((t-2.14)/1.2,0,1)
     this.cable.visible=lower>0
     this.cable.scale.y=(y+.323)*lower
-    this.cable.rotation.z=.051*Math.sin(t*2.27)-bank
+    this.cable.rotation.set(0,0,.051*Math.sin(t*2.27)-bank)
+    if(b.state==='won') this.board(soldier)
     this.spin = (this.spin + dt*12.83) % TAU
     this.main.rotation.y = this.spin
     this.tail.rotation.y = this.spin*2
-    this.shade.position.set(x+y*.18,.029,z+y*.16)
+    this.shade.position.set(this.body.position.x+y*.18,.029,z+y*.16)
     this.shade.rotation.y = this.body.rotation.y
     this.shade.material.opacity = (1-distance)*.713
     this.beacon.color.setHex(t%.94<.176 ? 0xffe392 : 0xed3024)
+  }
+
+  /** Only the render rig moves. The soldier's simulation coordinates,
+   * extraction time and score stay fixed at the moment of rescue. */
+  private board(soldier:Group) {
+    const t=clamp((this.departure-.08)/1.08,0,1)
+    const lift=t*t*(3-2*t)
+    this.body.localToWorld(this.winchTop.copy(this.cable.position))
+    soldier.visible=t<.99
+    this.cable.visible=t<.99
+    this.winchTop.y-=.42
+    soldier.position.lerp(this.winchTop,lift)
+    soldier.rotation.z=.143*Math.sin(Math.PI*t)
+    this.tether.copy(soldier.position)
+    this.tether.y+=Math.min(.98,(1-t)*4)
+    this.body.worldToLocal(this.tether).sub(this.cable.position)
+    this.cable.scale.y=this.tether.length()
+    this.cable.quaternion.setFromUnitVectors(this.down,this.tether.normalize())
   }
 }
