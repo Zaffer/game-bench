@@ -1,3 +1,5 @@
+import { mounts } from '../game/train'
+import { RailRig } from './rail'
 import { shallows } from './delta'
 import { cutaway } from './cutaway'
 import { deckJets } from './deck'
@@ -30,6 +32,7 @@ export class World {
   readonly group = new Group()
   readonly props = new Map<Cover, Mesh>()
   private rig?:TankRig
+  private stock=new Map<Mesh,{skin:ReturnType<typeof cutaway>,turret?:RailRig,slot:number}>()
   private armorSkin?:ReturnType<typeof cutaway>
   private weather?:ReturnType<typeof precipitation>
   private sea?: ReturnType<typeof water | typeof shallows>
@@ -40,14 +43,21 @@ export class World {
     extras.castShadow=extras.receiveShadow=true
     this.group.add(extras)
     const fixed:Mesh[]=[extras]
+    let slot=0
     for (const b of level.cover) {
-      const material=b.kind==='tank'?(this.armorSkin=cutaway()).material:new MeshLambertMaterial({vertexColors:true})
-      const mesh = new Mesh(buildCover(b,rng,level.id==='summit',level.id==='delta'),material)
+      const skin=b.kind==='engine'||b.kind==='railgun'?cutaway():null
+      const material=skin?skin.material:b.kind==='tank'?(this.armorSkin=cutaway()).material:new MeshLambertMaterial({vertexColors:true})
+      const mesh = new Mesh(buildCover(b,rng,level.id),material)
       mesh.position.set(b.x,0,b.z)
       mesh.castShadow=mesh.receiveShadow=true
+      if(skin) {
+        const turret=b.kind==='railgun'?new RailRig(mesh,mounts[slot]):undefined
+        this.stock.set(mesh,{skin,turret,slot})
+        if(turret) slot++
+      }
       if(b.kind==='tank') this.rig=new TankRig(mesh)
       this.props.set(b,mesh)
-      if (b.maxHp===Infinity && b.kind!=='carrier') fixed.push(mesh)
+      if (!skin && b.maxHp===Infinity && b.kind!=='carrier') fixed.push(mesh)
       this.group.add(mesh)
     }
     const ground=surface(level,dynamicShadows ? []:fixed)
@@ -77,6 +87,15 @@ export class World {
     if(this.sea) this.sea.clock.value=time
     for (const [b,mesh] of this.props) {
       mesh.visible=b.hp>0
+      const vehicle=this.stock.get(mesh)
+      if(vehicle && battle.train) {
+        vehicle.skin.track(p)
+        const hit=Math.max(b.flash-.038,0)
+        vehicle.skin.material.emissive.setRGB(hit*4.6,hit*1.87,hit)
+        mesh.position.set(b.x,0,b.z)
+        vehicle.turret?.sync(battle.train.guns[vehicle.slot],time)
+        continue
+      }
       if(b.kind==='tank' && this.armorSkin) {
         mesh.position.set(b.x,0,b.z)
         this.armorSkin.track(p)

@@ -1,3 +1,5 @@
+import { signal } from './terminal'
+import { carriage } from './rail'
 import { tent } from './delta'
 import { hull } from './tank'
 import { pine, glacier } from './summit'
@@ -178,8 +180,9 @@ function mast(k:Kit) {
   k.drum(0,4.683,0,.122,.241,0xff5634)
 }
 
-export function buildCover(b: Cover, rng: Random, winter=false, camp=false) {
+export function buildCover(b: Cover, rng: Random, site='relay') {
   const k = new Kit()
+  const winter=site==='summit'
   switch (b.kind) {
     case 'crate': crate(k); break
     case 'sandbags':
@@ -192,13 +195,16 @@ export function buildCover(b: Cover, rng: Random, winter=false, camp=false) {
       break
     case 'barrel': barrel(k); break
     case 'hut':
-      if(camp) { tent(k,b.w,b.d); break }
+      if(site==='delta') { tent(k,b.w,b.d); break }
       hut(k,b.w,b.d,rng)
       if(winter) {
         k.box(0,2.912,0,b.w-.1,.071,b.d-.093,0xd1e4f6,.131)
         k.box(0,3.121,b.d/2-.077,b.w,.084,.257,0xe9ffff,.071)
       }
       break
+    case 'railgun':
+    case 'wreck':
+    case 'engine': carriage(k,b.kind==='engine'); break
     case 'tank': hull(k); break
     case 'pine': pine(k,rng,rng.range(4.243,5.4)); break
     case 'rock':
@@ -213,7 +219,7 @@ export function buildCover(b: Cover, rng: Random, winter=false, camp=false) {
     case 'palm': palm(k,rng,rng.range(4.557,5.43)); break
     case 'carrier': carrier(k); break
     case 'gate': barricade(k); break
-    case 'mast': mast(k); break
+    case 'mast': if(site==='terminal') signal(k); else mast(k); break
     case 'relay': relay(k); break
   }
   return k.build()

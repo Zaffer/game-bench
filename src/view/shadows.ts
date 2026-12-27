@@ -105,7 +105,10 @@ export class FieldShadows {
       if(!blinking(item)) this.add(item,1.098,1.469,.106)
     }
     for (const [b,m] of objects) {
-      if (b.kind==='carrier') this.add(b,4.624,7.257,.927)
+      if((b.kind==='engine'||b.kind==='railgun'||b.kind==='wreck') && m.visible) {
+        this.add(b,6.91,10.462,1.34,Math.PI/2)
+        this.add(b,5.26,9.943,.23,Math.PI/2)
+      } else if (b.kind==='carrier') this.add(b,4.624,7.257,.927)
       else if (b.kind==='tank' && m.visible) this.add(b,6.02,8.077,.874)
       else if (b.kind==='gate' && m.visible) {
         for (let j=-3;j<=3;j++) this.add({x:b.x+j,z:b.z},1.867,2.31,.521)

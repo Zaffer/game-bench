@@ -29,7 +29,7 @@ test('each collidable object has a nonempty render mesh with matching vertex col
   for(const create of operations) {
     const level=create()
     for(const b of level.cover){
-      const geometry=buildCover(b,rng,level.id==='summit')
+      const geometry=buildCover(b,rng,level.id)
       const count=geometry.getAttribute('position').count
       expect(count).toBeGreaterThan(0)
       expect(geometry.getAttribute('color').count).toBe(count)

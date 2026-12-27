@@ -18,7 +18,7 @@ import { Overlay } from '../src/ui/overlay'
 import { Input } from '../src/input'
 import { Battle } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
-import { operations } from '../src/game/level'
+import { operations, terminal } from '../src/game/level'
 const hud=new Hud(document.querySelector('#hud'))
 const input=new Input(document.querySelector('#game'),{})
 const high=location.search.includes('high')
@@ -26,12 +26,20 @@ const quality={pixelRatio:1,msaa:high,shadows:high?2048:0}
 let stage
 await document.fonts.ready
 window.scene=async(id,index)=>{
-  const level=operations[index]()
+  const level=index===7?terminal():operations[index]()
   const b=new Battle(level)
   hud.update(b,input)
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
+  if(id==='train'||id==='engine'||id==='damage'){
+    for(const [i,g] of b.train.guns.entries()) g.yaw=[.68,-.29,-.87][i]
+    if(id==='train'){
+      for(const g of b.train.guns) g.warning=.26
+    }
+    if(id==='damage') b.train.disable(b,b.train.guns[0].car)
+    Object.assign(p,{x:id==='engine'?-8:1,z:1.613})
+  }
   if(id==='river') Object.assign(p,{x:0,z:1})
   if(id==='bivouac') Object.assign(p,{x:-14.87,z:10.3})
   if(id==='rescue') {

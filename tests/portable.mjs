@@ -35,7 +35,7 @@ try {
   await page.screenshot({path:'test-results/offline/home.png'})
   await click('missions')
   await page.waitForFunction(()=>[...document.querySelectorAll('.mission img')].every(img=>img.naturalWidth))
-  await page.waitForFunction(()=>window.loaded.length>=10)
+  await page.waitForFunction(()=>window.loaded.length>=11)
   console.log(renderer,await page.evaluate(()=>window.loaded.length),'clips')
   await click('launch-3')
   await page.waitForSelector('#menu[hidden]',{state:'attached'})

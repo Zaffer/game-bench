@@ -1,3 +1,4 @@
+import { paintTerminal, freight } from './terminal'
 import { jungle, earth } from './delta'
 import { hull, paintDeck } from './deck'
 import { paintSummit, ridgeline } from './summit'
@@ -39,7 +40,9 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.fillRect(-1,-1,2,2)
     c.restore()
   }
-  if(level.id==='delta') {
+  if(level.id==='terminal') {
+    paintTerminal(c,level)
+  } else if(level.id==='delta') {
     earth(c)
   } else if(level.id==='deck') {
     paintDeck(c,level)
@@ -147,15 +150,15 @@ export function surface(level: Level, fixed: Mesh[]) {
   c.fillRect(-1.25,-.242,2.5,.484)
   c.restore()
   // Dirt over the pavement and gravel exposed by wind
-  for (let i = 0; !port && !winter && i < 33000; i++) {
+  for (let i = 0; !port && !winter && level.id!=='terminal' && i < 33000; i++) {
     const x = spot(), z = spot()
     c.fillStyle = rng.pick(['#7e482030','#ffeda529','#763a2027','#fff3c434'])
     c.fillRect(x,z,rng.range(.022,.25),rng.range(.027,.097))
   }
   for (const b of level.cover) {
-    if (b.kind==='carrier'||b.kind==='tank') continue
-    patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port||winter?'#12182ca1':'#572a1c86')
-    patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port||winter?'#0b1835af':'#38241db6')
+    if (b.kind==='carrier'||b.kind==='tank'||b.kind==='engine'||b.kind==='railgun') continue
+    patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port||winter||level.id==='terminal'?'#12182ca1':'#572a1c86')
+    patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port||winter||level.id==='terminal'?'#0b1835af':'#38241db6')
   }
   if (fixed.length) bakeShadows(c,fixed)
   const img = c.getImageData(0,0,pixels,pixels)
@@ -211,7 +214,11 @@ export function dressing(level: Level) {
   const w = level.width / 2, d = level.depth / 2
   for (const s of [-1,1]) {
     k.transform([0,0,s * (d + .42)],[0,0,0], () => perimeter(k, level.width))
-    k.transform([s * (w + .42),0,0],[0,Math.PI / 2,0], () => perimeter(k,level.depth + .5))
+    if(level.id!=='terminal') k.transform([s * (w + .42),0,0],[0,Math.PI / 2,0], () => perimeter(k,level.depth + .5))
+  }
+  if(level.id==='terminal') {
+    freight(k,level,rng)
+    return k.build()
   }
   if(level.id==='delta') {
     jungle(k,level,rng)

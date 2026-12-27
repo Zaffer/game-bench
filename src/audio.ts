@@ -5,7 +5,7 @@ import type { Profile } from './profile'
 import type { Call } from './radio'
 
 const files = {
-  radio: 'radio.mp3', orders:'orders.mp3',
+  radio: 'radio.mp3', orders:'orders.mp3', rail:'rail.mp3',
   carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
   eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3', flyby:'flyby.mp3',
 } as const
@@ -23,6 +23,7 @@ export class Mixer {
   private music!: GainNode
   private rotors!: GainNode
   private rotorLevel = 0
+  private rail?:{source:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode}
   private filter!: BiquadFilterNode
   private clips = new Map<Clip,AudioBuffer>()
   private noise!: AudioBuffer
@@ -110,7 +111,10 @@ export class Mixer {
     if (!this.ctx) return
     const now = this.ctx.currentTime
     const live = state === 'battle'
-    if (!live) this.hover(0)
+    if (!live) {
+      this.hover(0)
+      this.railway()
+    }
     const silence = this.profile.muted || document.hidden
     this.master.gain.setTargetAtTime(silence ? 0 : .887,now,.019)
     this.effects.gain.setTargetAtTime(this.profile.effects,now,.021)
@@ -153,6 +157,36 @@ export class Mixer {
     if (!this.ctx || volume === this.rotorLevel) return
     this.rotorLevel = volume
     this.rotors.gain.setTargetAtTime(volume,this.ctx.currentTime,.245)
+  }
+
+  railway(b?:Battle) {
+    const ctx=this.ctx, clip=this.clips.get('rail')
+    if(!ctx || !clip) return
+    const now=ctx.currentTime
+    if(!b?.train || !b.train.remaining) {
+      if(this.rail) {
+        this.rail.gain.gain.setTargetAtTime(0,now,.045)
+        this.rail.source.stop(now+.28)
+        this.rail=undefined
+      }
+      return
+    }
+    if(!this.rail) {
+      const gain=ctx.createGain(), source=ctx.createBufferSource(), pan=ctx.createStereoPanner()
+      source.buffer=clip
+      source.loop=true
+      gain.gain.value=0
+      source.connect(pan).connect(gain).connect(this.effects)
+      source.start()
+      this.rail={source,gain,pan}
+    }
+    const {pan,gain,source}=this.rail
+    const engine=b.train.cars[0]
+    const {x,z}=b.player
+    const proximity=1-clamp(Math.hypot(x-engine.x,z-engine.z)/40,0,1)
+    pan.pan.setTargetAtTime(clamp((engine.x-x)*.064,-.78,.78),now,.117)
+    source.playbackRate.setTargetAtTime(.673+Math.abs(b.train.speed)*.13,now,.164)
+    gain.gain.setTargetAtTime(.063+.934*proximity,now,.146)
   }
 
   private play(clip:Clip, volume:number, rate=1, pan=0, delay=0, release=0) {
@@ -334,6 +368,7 @@ export class Mixer {
         this.play('heavy',level*.752,rate*.68,pan)
         this.tick(114,.144,level*.252,44)
         break
+      case 'artillery':
       case 'mortar':
         for (let i=0;i<3;i++) this.tick(1411,.115,.192,691,.219*i)
         this.wind(1771,.982,.413,622,.57)
@@ -341,6 +376,14 @@ export class Mixer {
       case 'phase':
         this.play('bolt',.745,.619)
         this.wind(275,.612,.542,76)
+        break
+      case 'derail':
+        this.play('bolt',.67*level,.54,pan,.12)
+        this.wind(2112,.246,.436*level,513)
+        break
+      case 'disabled':
+        this.play('blast',.762,.637,pan,.147)
+        this.play('eject',.596,.673,pan,.226)
         break
       case 'tank':
         this.play('blast',1.22,.586,pan,.197)

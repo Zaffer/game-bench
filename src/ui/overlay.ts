@@ -2,7 +2,7 @@ import { blinking, hop } from '../view/supplies'
 import { fragPath, healthPath } from './icons'
 import type { Hud } from './hud'
 import { placePin } from './placement'
-import type { Armor } from '../game/armor'
+import type { Salvo } from '../game/armor'
 import { EXTRACT_RADIUS } from '../game/battle'
 import type { BattleEvent } from '../game/battle'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
@@ -46,7 +46,7 @@ export class Overlay {
   event(e: BattleEvent) {
     if (e.type==='rescued') this.floating.push({...e,age:0,life:1.17})
     if (e.type==='rear') this.floating.push({...e,age:0,life:.67})
-    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade' || e.type==='tank') {
+    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade' || e.type==='disabled' || e.type==='tank') {
       this.floating.push({...e,age:0,life:.91})
     }
     if (e.type === 'kill' || e.type === 'blood') {
@@ -155,9 +155,9 @@ export class Overlay {
     }
   }
 
-  private incoming(a:Armor) {
+  private incoming(salvos:Salvo[]) {
     const c=this.ctx
-    for (const drop of a.salvos) {
+    for (const drop of salvos) {
       const base=this.stage.screen(drop,0)
       const t=drop.time/drop.duration
       const r=this.stage.scale*drop.radius
@@ -178,6 +178,57 @@ export class Overlay {
       c.restore()
       this.glow(base,r*.71,danger,.39+.37*Math.sin(39*t))
       this.text(base,'!',white,28)
+    }
+  }
+
+  private railway() {
+    const {stage,ui,ctx:c}=this
+    const {battle:b}=stage
+    const train=b.train
+    if(!train) return
+    for(const m of b.level.cover) {
+      if(m.kind!=='mast') continue
+      const light=stage.screen({x:m.x,z:m.z+.56},4.011)
+      const intensity=.62+.253*Math.sin(b.elapsed*5.1+m.x)
+      this.glow(light,19*ui,'#ff3316',intensity)
+      this.circle(light,3*ui,'#ff813c')
+    }
+    const engine=train.cars[0]
+    if(engine.hp>0) {
+      for(const s of [-1,1]){
+        const light=stage.screen({x:engine.x-3.46,z:engine.z+s*1.018},1.812)
+        this.glow(light,37*ui,'#ffac3b',.846)
+        this.circle(light,3.72*ui,white)
+      }
+    }
+    // Telegraph the actual trajectories. End at the first obstacle, so
+    // guards behind walls never appear to be in the line of fire.
+    for(const g of train.guns) {
+      if(!g.warning || g.car.kind!=='railgun') continue
+      if(g.type==='howitzer') {
+        this.glow(stage.screen(along(g.car,g.yaw,1.77),4.34),33*ui,orange,.814)
+        continue
+      }
+      const fan=g.type==='fan'?(b.mode==='recruit'?2:3):0
+      const muzzle=stage.screen(along(g.car,g.yaw,3.648),2.57)
+      this.glow(muzzle,37*ui,danger,.79)
+      c.save()
+      c.setLineDash([7*ui,5*ui])
+      c.lineDashOffset=-b.elapsed*32
+      for(let i=-fan;i<=fan;i++) {
+        const yaw=g.yaw+.218*i
+        const end=along(g.car,yaw,17.44)
+        let frac=1
+        for(const obj of b.level.cover) {
+          if(obj===g.car || obj.hp<=0) continue
+          frac=Math.min(frac,hitBox(g.car,end.x-g.car.x,end.z-g.car.z,obj,.035))
+        }
+        if(frac*17.44<=2.27) continue
+        const start=stage.screen(along(g.car,yaw,2.27),FIRE_HEIGHT)
+        const target=stage.screen(along(g.car,yaw,frac*17.44),FIRE_HEIGHT)
+        this.line(start,target,g.warning<.28?'#ffe196c7':'#ff695184',fan?1.4:2.198)
+      }
+      c.restore()
     }
   }
 
@@ -263,7 +314,10 @@ export class Overlay {
     const mid = { x:stage.width/2,y:stage.height/2 }
     const dx = target.x-mid.x, dy = target.y-mid.y
     const {inset,x,y}=placePin(stage.width,stage.height,ui,target,this.panels)
-    this.panels.push({x,z:y+8*ui,w:37*ui,d:61*ui})
+    const body=stage.screen(p,1.61)
+    const showHealth=hp!==undefined && (inset===1 || (stage.battle.train &&
+      body.x>=0 && body.x<=stage.width && body.y>=0 && body.y<=stage.height))
+    this.panels.push({x,z:y+8*ui,w:(showHealth?68:37)*ui,d:61*ui})
     c.save()
     c.translate(x,y)
     c.scale(ui,ui)
@@ -294,14 +348,14 @@ export class Overlay {
     c.textAlign = 'center'
     c.fillStyle = white
     c.fillText(label,0,-.5)
-    if (inset === 1 && hp !== undefined) {
+    if (showHealth) {
       c.fillStyle = dark
       c.fillRect(-34,22,68,7)
       c.fillStyle = color
       c.fillRect(-32,24,64 * hp,3)
     }
     c.restore()
-    if (inset < 1) {
+    if (inset < 1 && !showHealth) {
       this.text({x,y:y+31*ui}, Math.round(distance(stage.battle.player,p))+' M',white,15)
     }
   }
@@ -441,7 +495,8 @@ export class Overlay {
       this.wound.style.opacity = String(this.hurt)
     }
     this.supplies()
-    if(stage.battle.armor) this.incoming(stage.battle.armor)
+    if(stage.battle.train) this.railway()
+    if(stage.battle.salvos) this.incoming(stage.battle.salvos)
     this.status()
     this.tracer()
     this.objectives()

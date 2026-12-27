@@ -174,6 +174,7 @@ function frame(now:number) {
   if(call) audio.transmit(call)
   hud.teach(battle)
   battle.events.length = 0
+  if(battle.train) audio.railway(battle)
   audio.hover(!battle.exfil ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
   stage.render(dt)
   overlay.draw(dt)

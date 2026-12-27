@@ -84,6 +84,12 @@ export class Effects {
       case 'blood':
         this.scatter(e,1.31,'spark',7,.071,4.713,.225,[0xc23420,0x8a2824,0x632427],e.yaw,1.135)
         break
+      case 'derail':
+      case 'disabled':
+        this.scatter(e,1.58,'chip',23,.305,8.73,1.65,[0x212c35,0x4c565d,0x873c29,0xea561c])
+        this.scatter(e,1.87,'smoke',14,1.217,3.62,1.583,[0x161d2c,0x354050,0x372e36])
+        this.scatter(e,1.12,'flame',21,.759,7,.803,[ember,0xffac21,0xf83a17])
+        break
       case 'tank':
         this.scatter(e,2,'chip',47,.354,11.31,2.87,[0x181f2a,0x475466,0x515e72,0xe52b25])
         this.scatter(e,1.28,'smoke',39,1.615,4.67,2.14,[0x201927,0x3c3c43,0x423a44])
@@ -138,6 +144,19 @@ export class Effects {
         const pt={x:a.tank.x+.62,z:a.tank.z-1.95}
         this.scatter(pt,1.93,'smoke',2,.49,1.83,1.189,[0x22272d,0x3f4150,0x535362])
         if(a.phase===3) this.scatter(pt,1.98,'flame',2,.397,1.93,.461,[0xff6127,0xff9c27])
+      } else if(battle.train) {
+        for(const car of battle.train.cars) {
+          if(car.hp<=0) continue
+          if(car.kind==='engine') {
+            for(const s of [-1,1]) {
+              this.scatter({x:car.x-.35,z:car.z+s*.531},3.54,'smoke',1,.303,1.35,.89,[0x485869,0x687b8b])
+            }
+          } else if(car.kind==='wreck') {
+            this.scatter(car,1.99,'smoke',2,.522,1.82,1.31,[0x22272d,0x3f4150,0x535362])
+            this.scatter(car,1.978,'flame',2,.443,2.31,.549,[0xff6127,0xff9c27])
+            this.scatter(car,2.125,'spark',1,.067,5.3,.659,[golden,ember])
+          }
+        }
       } else if (battle.orders instanceof Escort && battle.orders.moving) {
         const a=battle.orders
         for(const s of [-1,1]) this.scatter({x:a.truck.x+s*1.265,z:a.truck.z+2},.194,'dust',2,.273,1.374,.62,[0xb49a79,0x96785c],0,.56)
@@ -191,8 +210,8 @@ export class Effects {
         this.instance(this.chips,f.color)
       }
     }
-    if (battle.armor) {
-      for(const drop of battle.armor.salvos){
+    if (battle.salvos) {
+      for(const drop of battle.salvos){
         const y=(drop.duration-drop.time)*37
         if(y>25) continue
         temp.position.set(drop.x,y,drop.z)
