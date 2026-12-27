@@ -638,13 +638,13 @@ h1:has(.printed) span { opacity: 0; }
   text-transform:none;
   margin-top:.114em;
 }
-.uniforms i {
-  width:1em;
-  height:1.46em;
-  background:linear-gradient(143deg,var(--swatch) 63%,#0004 64%),var(--swatch);
-  transform:skew(-13deg);
+.portrait {
+  width:2.36em;
+  height:2.36em;
+  background:linear-gradient(36deg,var(--swatch),#101d22 105%);
   flex-shrink:0;
 }
+.uniforms button { padding:.339em .622em; }
 .uniforms svg { margin-left:auto; color:#a4aaab; }
 .uniforms button:hover { background:#35484e; }
 .uniforms button[aria-pressed=true] { background:#39454a; border-color:var(--accent); }
@@ -671,7 +671,7 @@ h1:has(.printed) span { opacity: 0; }
   .uniforms { grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(3,1fr); }
   .uniforms button { font-size:.918em; padding:.49em .551em; gap:.512em; }
   .uniforms svg { display:none; }
-  .uniforms i { width:.737em; }
+  .uniforms .portrait { width:1.978em; height:1.978em; }
   .locked { font-size:.905em; }
 }
 @media(max-width:366px) {
@@ -690,4 +690,90 @@ h1:has(.printed) span { opacity: 0; }
   .uniforms button { padding:.445em .551em; font-size:.913em; gap:.51em; }
   .uniforms svg { display:none; }
   .locker .choice,.locker .locked { grid-column:2; font-size:.938em; }
+}
+
+/* After action report */
+.victory {
+  position:relative;
+  isolation:isolate;
+  padding:1.021em 0;
+  display:grid;
+  align-content:center;
+  min-height:6.2em;
+}
+.victory img,.victory::after {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  z-index:-2;
+}
+.victory::after {
+  content:'';
+  z-index:-1;
+  background:linear-gradient(90deg,#101d22 3%,#101d22ee 24%,#101d2247 74%,#101d2222);
+}
+.victory h2 { text-shadow:0 .055em .223em #070b0f; }
+.result .summary dt { display:flex; align-items:center; justify-content:space-between; gap:.26em; }
+.pb { font-size:.869em; font-weight:700; color:#ffbe4c; letter-spacing:.072em; }
+.unlock {
+  margin-top:.576em;
+  border:1px solid #dfa24b88;
+  background:linear-gradient(104deg,#47341c,#262b28 69%);
+  padding:.386em .727em .386em .442em;
+  display:flex;
+  align-items:center;
+  width:100%;
+  gap:.824em;
+  letter-spacing:.06em;
+  text-align:left;
+  font-size:1.04em;
+  font-weight:700;
+}
+.unlock .portrait { width:2.514em; height:2.514em; }
+.unlock:hover { border-color:var(--accent); background:#393d36; }
+.unlock em { display:block; color:#ffc75c; font-size:.648em; font-style:normal; letter-spacing:.124em; }
+.unlock b { font-size:.748em; color:#ffb335; display:flex; gap:.375em; margin-left:auto; }
+.unlock[aria-pressed=true] b { color:#ceebb3; }
+@media (prefers-reduced-motion:no-preference) {
+  .result .earned svg { animation:award .384s both; }
+  .result .earned:nth-child(2) svg { animation-delay:.116s; }
+  .result .earned:nth-child(3) svg { animation-delay:.232s; }
+  @keyframes award {
+    0% { transform:scale(.2) rotate(-65deg); opacity:0; }
+    60% { transform:scale(1.48) rotate(12deg); opacity:1; }
+    100% { transform:scale(1) rotate(0deg); }
+  }
+}
+@media(max-height:825px) {
+  .result { font-size:clamp(16px,2.25vmin,19px); padding:1.12em 1.27em; }
+  .result .summary { margin-top:.741em; gap:.39em; }
+  .result .summary div { padding:.531em .691em; }
+  .result .stars { padding:.715em 0; margin-top:.71em; }
+  .result .choices { margin-top:.737em; }
+}
+@media(max-width:496px) {
+  .result h2 { font-size:2.023em; }
+  .unlock { font-size:.936em; }
+  .result .stars { font-size:.762em; gap:.59em; }
+}
+@media(max-width:365px) {
+  .result { padding:.819em; --btn:42px; --gutter:6px; }
+  .victory { min-height:5em; }
+  .victory h2 { font-size:1.74em; }
+  .result .stars { font-size:.705em; }
+  .unlock { gap:.591em; padding:.262em; }
+  .unlock em { letter-spacing:.067em; }
+  .result .summary dt { font-size:.65em; }
+}
+@media (max-height:488px) and (orientation:landscape) {
+  .result { width:min(834px,100%); display:grid; grid-template-columns:1fr 1fr; column-gap:1.1em; align-items:center; }
+  .debrief-actions > :first-child { margin-top:0; }
+  .result .unlock { font-size:.963em; }
+  .result .victory { min-height:3.91em; padding:.55em 0; }
+  .result h2 { font-size:1.82em; }
+  .result .stars { gap:.5em; font-size:.72em; }
+  .result .summary { margin-top:.5em; }
+  .result .result-mode { font-size:.72em; }
 }

@@ -1,4 +1,5 @@
-import { campaign, resultStars, advice, photo, scoreText, timeText } from './campaign'
+import { campaign, photo, scoreText } from './campaign'
+import { baseline, portrait, report } from './report'
 import { refit } from './refit'
 import type { Battle } from '../game/battle'
 import { difficulty } from '../game/difficulty'
@@ -58,6 +59,8 @@ export class Shell {
   private controls: ControlPage = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'
   private parent: 'home' | 'paused' = 'home'
   private retry?:number
+  private last?: Battle
+  private before:ReturnType<typeof baseline>
   private selected: Loadout
   private preview?:Outfit
   screen: Screen = 'home'
@@ -70,6 +73,7 @@ export class Shell {
   }
 
   constructor(private profile: Profile, private callbacks: Callbacks) {
+    this.before=baseline(profile)
     this.selected = profile.loadout
     this.menu = document.querySelector('#menu')!
     this.menu.innerHTML = `
@@ -204,7 +208,7 @@ export class Shell {
       const equipped=key===this.profile.outfit
       const status=equipped?'Equipped':unlocked?'Unlocked':u.goal
       return `<button data-action="wear-${key}" aria-pressed="${key===outfit}">
-        <i style="--swatch:${u.hue}"></i><span>${u.name}<em>${status}</em></span>
+        ${portrait(key)}<span>${u.name}<em>${status}</em></span>
         ${equipped?icon('check'):unlocked?'':icon('lock')}</button>`
     }).join('')
     const u=uniforms[outfit]
@@ -246,19 +250,14 @@ export class Shell {
   private result(battle:Battle) {
     const won = battle.state === 'won'
     const next=won && !battle.waves && this.profile.mission+1 < missions.length
-    const fields = [
-      ['Score',scoreText(battle.score)], ['Kills',battle.kills],
-      ['Accuracy', Math.round(battle.hits/Math.max(1,battle.shots)*100)+'%'], ['Time',timeText(battle.elapsed)],
-    ]
+    this.last=battle
+    const {stats,rewards}=report(battle,this.profile,this.before)
     this.content.innerHTML = `<section class="panel result">
-      <small>After action report &nbsp; // &nbsp; ${battle.level.name}</small>
-      <h2>${won?'Extracted':battle.waves?'Overrun':'Mission failed'}</h2><p class="result-mode">${battle.mode} • ${battle.weapon.name}${battle.waves?' • Waves cleared '+battle.waves.completed:''}</p>
-      <dl class="summary">${fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')}</dl>
-      ${won?(battle.waves?'':resultStars(battle)):'<p class="advice">'+advice(battle)+'</p>'}
+      <div>${stats}</div><div class="debrief-actions">${rewards}
       <nav class="choices">${next?button('launch-'+(this.profile.mission+1),'play','Next mission',true):''}
         ${button('deploy','reset',won?'Play again':'Retry',!next)}
         ${!won && this.profile.mode!=='recruit'?button('ease','medal','Retry on Recruit'):''}${button('home','home','Main menu')}</nav>
-      </section>`
+      </div></section>`
   }
 
   show(screen: Screen, battle?:Battle) {
@@ -269,6 +268,8 @@ export class Shell {
       return
     }
     this.menu.dataset.view = screen
+    if(screen==='home' || screen==='loading') this.last=undefined
+    if(screen==='loading') this.before=baseline(this.profile)
     if(screen==='home') this.retry=undefined
     if(battle) this.retry=battle.waves?SURVIVAL:this.profile.mission
     if (screen === 'paused' || screen === 'home') this.parent = screen
@@ -293,7 +294,13 @@ export class Shell {
   }
 
   private action(name: string) {
-    if (name.startsWith('pick-')) this.callbacks.select(Number(name.slice(5)))
+    if(name.startsWith('issue-') && this.last) {
+      const key=name.slice(6) as Outfit
+      if(!available(key,progress(this.profile))) return
+      this.profile.outfit=key
+      this.callbacks.settings()
+      this.result(this.last)
+    } else if (name.startsWith('pick-')) this.callbacks.select(Number(name.slice(5)))
     else if (name === 'deploy') this.callbacks.deploy(this.retry)
     else if (name==='ease') {
       this.profile.mode='recruit'
@@ -358,7 +365,7 @@ export class Shell {
     this.menu.classList.add('navigating')
     const items = [...this.menu.querySelectorAll<HTMLElement>('.choices button, .panel button, .panel input, .utility button')]
       .filter(el=>el.offsetWidth > 0 && !el.matches(':disabled'))
-      .sort((a,b)=> Number(!!a.closest('.utility,header')) - Number(!!b.closest('.utility,header')))
+      .sort((a,b)=> Number(!!a.closest('.utility,header,.unlock')) - Number(!!b.closest('.utility,header,.unlock')))
     if (!items.length) return
     const current = items.indexOf(document.activeElement as HTMLElement)
     const el = items[current]

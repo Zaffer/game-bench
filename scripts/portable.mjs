@@ -16,7 +16,7 @@ async function asData(path) {
   return 'data:'+type+';base64,'+bytes.toString('base64')
 }
 const files={}
-for (const folder of ['audio','art/sites']) {
+for (const folder of ['audio','art/sites','art/portraits']) {
   for (const name of (await readdir('public/'+folder)).sort()) {
     const path=folder+'/'+name
     files[path]=await asData(path)

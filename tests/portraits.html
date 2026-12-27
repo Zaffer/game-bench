@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="/mark.svg">
+<title>Dustline uniform portraits</title>
+<canvas></canvas>
+<script type="module">
+import { DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGPURenderer } from 'three/webgpu'
+import { operator } from '../src/view/troops'
+
+// The debriefing badge is a high-resolution crop of the actual gear.
+const renderer=new WebGPURenderer({canvas:document.querySelector('canvas'),antialias:true,alpha:true})
+await renderer.init()
+renderer.setSize(256,256,false)
+renderer.setClearColor(0x000000,0)
+const camera=new OrthographicCamera(-.747,.747,.747,-.747,.1,40)
+camera.position.set(0,2.919,5)
+camera.lookAt(0,1.739,0)
+const scene=new Scene()
+const key=new DirectionalLight(0xffe4bd,2.68)
+const rim=new DirectionalLight(0xff7b36,4.03)
+const fill=new DirectionalLight(0xaadaff,1.117)
+key.position.set(3,5,4)
+rim.position.set(-1,2,-3)
+fill.position.set(-3,.5,2)
+scene.add(new HemisphereLight(0xe1faff,0xac978c,1.712),key,rim,fill)
+window.portrait=outfit=>{
+  const unit=operator('carbine',outfit)
+  unit.inspect(0)
+  unit.root.rotation.y=.735
+  unit.root.position.set(outfit==='night'?-.21:-.128,0,0)
+  scene.add(unit.root)
+  renderer.render(scene,camera)
+  scene.remove(unit.root)
+  return renderer.domElement.toDataURL('image/webp',.94).split(',')[1]
+}
+</script>
