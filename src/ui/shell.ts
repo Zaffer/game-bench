@@ -15,6 +15,8 @@ import type { Outfit } from '../progress'
 import { icon } from './icons'
 import type { Icon } from './icons'
 import { printTitle } from './brand'
+import { chart } from './chart'
+import { timeText, objectives } from '../progress'
 
 export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error' | 'survival' | 'supply'
 type ControlPage = 'desktop' | 'pad' | 'touch'
@@ -36,15 +38,15 @@ const square = (action: string, ico: Icon, label:string) =>
 const controls = {
   desktop: [
     ['Move','W A S D'], ['Aim & fire','Mouse + LMB'], ['Fire in 8 directions','Arrow keys'],
-    ['Combat roll','Space'], ['Throw frag','RMB / G'], ['Airstrike','Q'], ['Reload','R'], ['Pause','Esc'],
+    ['Combat roll','Space'], ['Throw frag','RMB / G'], ['Airstrike','Q'], ['Reload','R'], ['Pause & map','Esc / M'],
   ],
   pad: [
     ['Move','Left stick'], ['Aim & fire','Right stick'], ['Combat roll','LB / A'],
-    ['Quick frag','RB'], ['Aim frag','LT + right stick'], ['Airstrike','Y'], ['Reload','X'], ['Pause','Start'], ['Menu','D-pad + A'],
+    ['Quick frag','RB'], ['Aim frag','LT + right stick'], ['Airstrike','Y'], ['Reload','X'], ['Pause & map','Start'], ['Menu','D-pad + A'],
   ],
   touch: [
     ['Move','Drag left side'], ['Aim & fire','Drag right side'], ['Combat roll','Double chevron'],
-    ['Throw frag','Tap or drag grenade'], ['Airstrike','Tap or drag jet'], ['Reload','Automatic'], ['Pause','Pause button'],
+    ['Throw frag','Tap or drag grenade'], ['Airstrike','Tap or drag jet'], ['Reload','Automatic'], ['Pause & map','Pause button'],
   ],
 }
 
@@ -266,6 +268,41 @@ export class Shell {
       </div></section>`
   }
 
+  private pausePanel(b:Battle) {
+    const {kind}=b.level.assignment
+    const text=b.exfil?'Reach the landing pad and hold the ring for '+b.extractionTime+' seconds while the helicopter boards.':b.level.briefing
+    const task=b.exfil?'Extract':b.orders.task
+    const status=b.exfil?Math.floor(100*b.extraction/b.extractionTime)+'%':b.orders.status
+    const target=kind==='waves'?b.waves!.name:'Under '+timeText(objectives[kind].par)
+    this.content.innerHTML=`<section class="panel pause">
+      <div class="pause-menu">
+        <small>${b.level.name} &nbsp; / &nbsp; ${b.mode}</small>
+        <h2>Paused</h2>
+        <div class="clock">${icon('time')}${timeText(b.elapsed)}
+          <span>${kind==='waves'?icon('defense'):icon('star')}${target}</span>
+        </div>
+        <div class="orders">
+          <div>${icon('target')}${task}<b>${status}</b></div>
+          <p>${text}</p>
+        </div>
+        <nav class="choices">
+          ${button('resume','play','Resume',true)}
+          ${button('controls','controls','Controls')}${button('settings','settings','Settings')}
+          ${button('home','home','Main menu')}
+        </nav>
+      </div>
+      <div class="chart">
+        <canvas aria-label="Tactical map of ${b.level.name}"></canvas>
+        <div class="legend">
+          <span><i></i>You</span><span><i></i>Enemy</span>
+          <span>${icon('health')}Aid</span><span>${icon('frag')}Frag</span>
+          ${b.waves&&!b.exfil?'':'<span><b>H</b>Evac</span>'}
+        </div>
+      </div>
+    </section>`
+    chart(this.content.querySelector('canvas')!,b)
+  }
+
   show(screen: Screen, battle?:Battle) {
     this.screen = screen
     this.menu.hidden = screen === 'live'
@@ -289,11 +326,10 @@ export class Shell {
     if (screen === 'supply' && battle) this.content.innerHTML=refit(battle)
     if (screen === 'settings') this.settingsPanel()
     if (screen === 'armory') this.armoryPanel()
-    if (screen === 'paused') this.content.innerHTML = `<section class="panel pause">
-      <small>Operation Dustline</small><h2>Paused</h2><nav class="choices">
-      ${button('resume','play','Resume',true)}
-      ${button('controls','controls','Controls')}${button('settings','settings','Settings')}
-      ${button('home','home','Main menu')}</nav></section>`
+    if (screen === 'paused') {
+      if(battle) this.last=battle
+      this.pausePanel(this.last!)
+    }
     if ((screen === 'won' || screen === 'lost') && battle) this.result(battle)
     if (screen === 'loading') this.content.innerHTML = '<div class="loading">Deploying<i></i></div>'
     if (screen === 'error') this.panel('Renderer offline','<p>Enable hardware acceleration and reload in a browser with WebGPU or WebGL 2 support.</p>','Graphics')

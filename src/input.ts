@@ -61,7 +61,7 @@ export class Input {
     if (matchMedia('(pointer: coarse)').matches) this.device = 'touch'
     window.addEventListener('keydown', e => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.code === 'Escape' || e.code === 'KeyP' || e.code==='KeyM') {
         actions.pause()
         return
       }
@@ -187,7 +187,7 @@ export class Input {
     this.padMove = stick(pad.axes[0],pad.axes[1])
     this.padAim = stick(pad.axes[2],pad.axes[3])
     if (this.padMove.x || this.padMove.z || this.padAim.x || this.padAim.z || held.some(Boolean)) this.device = 'pad'
-    if (tapped(9) || tapped(1)) this.actions.pause()
+    if (tapped(9) || tapped(1) || tapped(8)) this.actions.pause()
     else if (this.active) {
       this.direction=0
       if (tapped(0) || tapped(4)) this.press('roll')

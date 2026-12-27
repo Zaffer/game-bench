@@ -1,5 +1,6 @@
 import './ui/menu.css'
 import './ui/hud.css'
+import './ui/chart.css'
 import { Shell } from './ui/shell'
 import { Hud } from './ui/hud'
 import { readProfile, recordRun, saveProfile } from './profile'
@@ -192,7 +193,7 @@ function pause() {
     input.active = false
     input.reset()
     audio.update('pause')
-    shell.show('paused')
+    shell.show('paused',battle)
   } else shell.back()
 }
 

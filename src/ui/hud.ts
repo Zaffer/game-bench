@@ -3,6 +3,7 @@ import type { Battle } from '../game/battle'
 import type { Input } from '../input'
 import { icon } from './icons'
 import { scoreText, timeText } from './campaign'
+import { contact } from './chart'
 
 export class Hud {
   private fields = new Map<string, HTMLElement>()
@@ -26,7 +27,7 @@ export class Hud {
       </div>
       <div class="map">
         <canvas width="272" height="272" aria-label="Radar"></canvas>
-        <button aria-label="Pause" class="square" id="pause">${icon('pause')}</button>
+        <button aria-label="Pause" title="Pause and view tactical map" class="square" id="pause">${icon('pause')}</button>
       </div>
       <div class="vitals plate">
         <div>${icon('health')}<b data-field="hp"></b></div>
@@ -96,7 +97,7 @@ export class Hud {
     const p = b.player
     ctx.fillStyle = '#ff5542'
     for (const e of b.enemies) {
-      if (!e.awake && Math.hypot(p.x-e.x,p.z-e.z)>13) continue
+      if (!contact(p,e)) continue
       ctx.beginPath()
       ctx.arc(e.x,e.z,.86,0,Math.PI*2)
       ctx.fill()
