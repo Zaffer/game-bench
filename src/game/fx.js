@@ -49,7 +49,7 @@ export class Fx {
   impact(mat, x, y, z, nx, nz, k = 1) {
     const g = this.gy(x, z), c = MATS[mat] ?? MATS.concrete;
     if (mat === 'metal') { this.p.emit(T.SPARK, 7 * k, { x, y, z, dx: nx, dz: nz, dy: 0.5, cone: 0.45, v0: 3, v1: 13, l0: 0.12, l1: 0.42, s0: 0.022, s1: 0.012, color: '#ffc46b', em: 9, g }); this.p.emit(T.GLOW, 1, { x, y, z, dy: 0, v0: 0, v1: 0, l0: 0.05, l1: 0.07, s0: 0.22, s1: 0.3, color: '#ffb860', em: 4 }); } else {
-      this.p.emit(T.DUST, 3 * k, { x, y, z, dx: nx, dz: nz, dy: 0.5, cone: 0.45, v0: 0.8, v1: 3.4, l0: 0.35, l1: 0.9, s0: 0.12, s1: 0.65, color: c[0], g }); this.chunks.emit(2 * k, { x, y, z, dx: nx, dz: nz, dy: 0.9, cone: 0.35, v0: 1.5, v1: 5, l0: 4, l1: 9, s0: 0.03, s1: 0.1, color: c[0], g });
+      this.p.emit(T.DUST, 3 * k, { x, y, z, dx: nx, dz: nz, dy: 0.5, cone: 0.45, v0: 0.8, v1: 3.4, l0: 0.35, l1: 0.9, s0: 0.14, s1: 0.85, color: c[0], g }); this.chunks.emit(4 * k, { x, y, z, dx: nx, dz: nz, dy: 0.9, cone: 0.35, v0: 1.5, v1: 5, l0: 4, l1: 9, s0: 0.03, s1: 0.1, color: c[0], g });
       if (Math.random() < 0.35) this.p.emit(T.SPARK, 2, { x, y, z, dx: nx, dz: nz, dy: 0.5, cone: 0.45, v0: 3, v1: 9, l0: 0.08, l1: 0.2, s0: 0.016, s1: 0.01, color: '#ffc46b', em: 6, g });
     }
   }
