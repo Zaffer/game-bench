@@ -30,6 +30,12 @@ window.scene=async(id,index)=>{
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
+  if(id==='uplink') {
+    const {x,z}=b.orders.markers[0]
+    Object.assign(p,{x,z})
+    b.orders.advance(b,1.1)
+    hud.teach(b)
+  }
   if(id==='tank') {
     const tank=b.armor.tank
     b.armor.yaw=1.38

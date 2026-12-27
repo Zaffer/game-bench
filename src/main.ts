@@ -172,6 +172,7 @@ function frame(now:number) {
   }
   const call=radio.update(battle)
   if(call) audio.transmit(call)
+  hud.teach(battle)
   battle.events.length = 0
   audio.hover(!battle.exfil ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
   stage.render(dt)

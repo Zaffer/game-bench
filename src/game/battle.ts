@@ -147,8 +147,14 @@ export class Battle {
       rolling: 0, rollYaw: 0, rollCooldown: 0,
     }
     this.orders = assign(level,seed)
+    if (this.orders instanceof Armor && this.mode==='recruit') {
+      const t=this.orders.tank
+      t.hp=t.maxHp=Math.round(t.maxHp*.78)
+    }
     this.relays = level.cover.filter(b => b.kind === 'relay')
-    for (const guard of level.guards) this.spawn(guard, guard.role)
+    for (const guard of level.guards) {
+      this.spawn(guard, mode==='recruit' ? guard.recruitRole ?? guard.role : guard.role)
+    }
   }
 
   get waves(){return this.orders instanceof Waves ? this.orders:undefined}

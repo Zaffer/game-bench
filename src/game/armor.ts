@@ -49,12 +49,21 @@ export class Armor implements Orders {
     if(!this.phase && distance(t,b.player)>13.75 && t.hp===t.maxHp) return
     const phase=t.hp>t.maxHp*.67 ? 1 : t.hp>t.maxHp*.33 ? 2 : 3
     const profile=difficulty[b.mode]
+    const training=b.mode==='recruit' && !b.waves
     if(this.phase<phase) {
       this.phase=phase
       this.phaseTime=0
       b.event('phase',t,0,phase)
-      if(phase===2) b.reinforce(['rifle','rusher','rusher','rifle'])
-      if(phase===3) b.reinforce(['sniper','heavy','rusher'])
+      if (phase>1 && training) {
+        // Damage to each section buys a short opportunity to reload,
+        // collect a field kit or break contact with the new infantry.
+        this.burst=0
+        this.fireIn=2.4
+        this.mortarIn=3.75
+        b.reinforce(phase===2 ? ['rifle','rusher']:['rifle','rifle'])
+        b.drop({x:b.player.x<0?-5:5,z:t.z},'medkit')
+      } else if(phase===2) b.reinforce(['rifle','rusher','rusher','rifle'])
+      else if(phase===3) b.reinforce(['sniper','heavy','rusher'])
     }
     this.phaseTime+=dt
     // Reverse slowly at the ends of the open strip. Leave both flanks free.
@@ -65,11 +74,11 @@ export class Armor implements Orders {
     }
     this.recoil=Math.max(0,this.recoil-dt)
     const error=deltaAngle(this.yaw,angle(t,b.player))
-    const rate=this.burst ? (this.burst<4?0:.32) : 1.91
+    const rate=this.burst ? (this.burst<4?0:.32) : training?1.38:1.91
     this.yaw+=clamp(error,-rate*dt,rate*dt)
     this.fireIn-=dt
     if(this.fireIn<=0 && (this.burst || (Math.abs(error)<.18 && distance(t,b.player)<18))) {
-      if(!this.burst) this.burst=5+this.phase*2
+      if(!this.burst) this.burst=training?4+this.phase:5+this.phase*2
       const yaw=this.yaw+Math.sin(this.burst*5+this.phaseTime)*.153
       b.shoot(t,yaw,12.43*profile.projectile,13,false,t)
       b.event('cannon',along(t,yaw,2.83),yaw,13)
@@ -83,9 +92,10 @@ export class Armor implements Orders {
       this.mortarIn=(4.13-phase*.35)*profile.reload
       b.event('mortar',b.player)
       const heading=angle({x:0,z:0},b.player.velocity)
-      for(let i=0;i<phase;i++) {
+      const count=training ? Math.min(phase,2) : phase
+      for(let i=0;i<count;i++) {
         const center=along(b.player,heading,[0,4.42,-4.42][i])
-        this.salvos.push({...center,time:0,duration:1.63+i*.175,radius:2.663})
+        this.salvos.push({...center,time:0,duration:(training?2.07:1.63)+i*.175,radius:2.663})
       }
     }
     for(let i=this.salvos.length-1;i>=0;i--){

@@ -85,3 +85,29 @@ test('convoy stops for separation and gates and finishes only on delivery',()=>{
   expect(b.exfil).toBe(true)
   expect(distance(route.truck,b.player)).toBeLessThan(CONVOY_RANGE)
 })
+
+test('each uplink counterattack clock pauses outside its ring and varies with difficulty',()=>{
+  for(const mode of ['recruit','regular','veteran'] as const) {
+    const b=new Battle(harbor(),'carbine',91,mode)
+    const waves:string[][]=[]
+    b.reinforce=roles=>waves.push(roles.slice())
+    const [one,two]=b.orders.markers
+    const hold=({x,z}:{x:number;z:number},seconds:number)=>{
+      Object.assign(b.player,{x,z})
+      for(let step=0;step<Math.round(seconds/STEP);step++) b.orders.advance(b,STEP)
+    }
+    hold(one,1.4)
+    hold(b.level.start,10)
+    hold(two,1.4)
+    expect(waves).toHaveLength(mode==='veteran'?2:0)
+    hold(one,1)
+    expect(waves).toHaveLength(mode==='veteran'?2:1)
+    hold(one,5.7)
+    hold(two,6.7)
+    expect(waves.map(w=>w.length)).toEqual({
+      recruit:[2,2,2,2],
+      regular:[3,3,3,3],
+      veteran:[4,4,4,4,4,4],
+    }[mode])
+  }
+})

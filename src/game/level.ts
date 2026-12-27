@@ -9,7 +9,7 @@ export interface Cover extends Rect {
   flash: number
 }
 export type Role = 'rifle' | 'rusher' | 'heavy' | 'sniper'
-export interface Guard extends Point { role: Role }
+export interface Guard extends Point { role: Role; recruitRole?: Role }
 export interface Level {
   id: string
   name: string
@@ -29,7 +29,9 @@ function layout() {
   function add(kind: CoverKind, x: number, z: number, w: number, d: number, hp = Infinity) {
     cover.push({ kind, x, z, w, d, hp, maxHp: hp, flash: 0 })
   }
-  function guard(role: Role, x: number, z: number) { guards.push({ role, x, z }) }
+  function guard(role: Role, x: number, z: number, recruitRole?: Role) {
+    guards.push({ role, x, z, recruitRole })
+  }
   const crate = (x: number, z: number) => add('crate', x, z, 1.35, 1.35, 54)
   const drum = (x: number, z: number) => add('barrel', x, z, .88, .88, 20)
   const wall = (x: number, z: number, w = 3.8, d = .95) => add('sandbags', x, z, w, d)
@@ -184,7 +186,7 @@ export function harbor(): Level {
   return {
     id:'harbor', name:'Ghost Harbor',
     assignment:{kind:'capture',stations},
-    briefing:'Stay mobile inside each yellow ring. Hold both uplinks for eight seconds each, then extract.',
+    briefing:'Hold each uplink for eight seconds. Step out to heal without losing progress, then extract.',
     width:46, depth:50, start:{x:0,z:20.55}, extract:{x:0,z:-19.32}, cover, guards,
   }
 }
@@ -268,7 +270,7 @@ export function summit():Level {
     crate(s*10,2)
     drum(s*10,-.87)
     add('mast',s*14.7,-6.7,1.56,1.56)
-    guard('heavy',s*11.2,-2.5)
+    guard('heavy',s*11.2,-2.5,'rifle')
     wall(s*8.17,-8.47,4.08)
     crate(s*8.11,-9.91)
     drum(s*5.47,-8.1)

@@ -1,7 +1,8 @@
 import { Waves } from './waves'
 import { Armor } from './armor'
 import type { Battle } from './battle'
-import type { Cover, Level } from './level'
+import type { Cover, Level, Role } from './level'
+import type { Difficulty } from './difficulty'
 import { clamp, distance } from './math'
 import type { Point } from './math'
 
@@ -47,10 +48,15 @@ class Sabotage implements Orders {
 export const CAPTURE_TIME = 8
 export const CAPTURE_RADIUS = 3.63
 
+const counterattacks:Record<Difficulty,{delay:number; interval:number; roles:Role[]}>={
+  recruit:{delay:2.34, interval:4.15, roles:['rifle','rusher']},
+  regular:{delay:1.61, interval:3.52, roles:['rifle','rifle','rusher']},
+  veteran:{delay:0, interval:3.08, roles:['rifle','rifle','rusher','rusher']},
+}
+
 class Capture implements Orders {
-  private points: Waypoint[]
+  private points: (Waypoint & {counterattack?:number})[]
   private transmitting?: Waypoint
-  private counterattack = 0
   constructor(stations:Point[]) {
     this.points = stations.map(({x,z},i)=>({
       x,z, id:String.fromCharCode(65+i), height:.5, radius:CAPTURE_RADIUS, progress:0,
@@ -70,15 +76,18 @@ class Capture implements Orders {
     this.transmitting = current
     if (!current) return
     current.progress = clamp(current.progress+dt/CAPTURE_TIME,0,1)
-    this.counterattack -= dt
-    if (this.counterattack<=0) {
-      this.counterattack=3.08
-      b.reinforce(['rifle','rifle','rusher','rusher'])
+    // Let a new operator learn the ring before the first counterattack.
+    // Leaving pauses the same timer, so re-entering can't skip the wave.
+    const attack=counterattacks[b.mode]
+    current.counterattack ??= attack.delay
+    current.counterattack -= dt
+    if (current.counterattack<=0) {
+      current.counterattack=attack.interval
+      b.reinforce(attack.roles)
     }
     if (current.progress===1) {
       b.event('captured',current,0,b.award(1250))
       this.transmitting=undefined
-      this.counterattack=0
       b.drop(current,'medkit')
       b.drop({x:current.x+1.4,z:current.z},'frag')
     }

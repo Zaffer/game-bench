@@ -8,6 +8,8 @@ import { scoreText, timeText } from './campaign'
 export class Hud {
   private fields = new Map<string, HTMLElement>()
   private bounds?:Rect[]
+  private lessonUntil=0
+  private lesson=''
   private radar: CanvasRenderingContext2D
   constructor(private el: HTMLElement) {
     el.innerHTML = `
@@ -17,7 +19,7 @@ export class Hud {
         <strong data-field="progress"></strong>
         <div class="boss" data-field="boss" hidden><div data-field="armor"></div></div>
       </div>
-      <div class="comms" data-field="comms" hidden><strong>HQ</strong><span data-field="caption" role="status"></span></div>
+      <div class="comms" data-field="comms" hidden><strong data-field="source"></strong><span data-field="caption" role="status"></span></div>
       <div class="points">
         <span data-field="timer"></span>
         <b data-field="score"></b>
@@ -49,6 +51,13 @@ export class Hud {
     const invalidate=new ResizeObserver(()=>{this.bounds=undefined})
     invalidate.observe(el)
     for (const panel of el.children) invalidate.observe(panel)
+  }
+
+  teach(b:Battle) {
+    if(!this.lesson && b.events.some(e=>e.type==='online')) {
+      this.lesson='Leaving the ring keeps your progress.'
+      this.lessonUntil=b.elapsed+5.1
+    }
   }
 
   get reserved():Rect[] {
@@ -128,8 +137,14 @@ export class Hud {
     }
     const bar = (key:string,n:number) => this.fields.get(key)!.style.transform = 'scaleX('+n+')'
     text('mission',b.level.name)
-    this.fields.get('comms')!.hidden=!caption
-    text('caption',caption)
+    if(b.elapsed===0) {
+      this.lesson=''
+      this.lessonUntil=0
+    }
+    const lesson=b.elapsed<this.lessonUntil && !b.exfil ? this.lesson : ''
+    this.fields.get('comms')!.hidden=!caption && !lesson
+    text('source',caption?'HQ':'Tip')
+    text('caption',caption || lesson)
     text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
     text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
     const boss=this.fields.get('boss')!

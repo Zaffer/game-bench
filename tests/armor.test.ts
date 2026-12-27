@@ -68,3 +68,38 @@ test('damage triggers successive support waves, destruction cancels mortars and 
   expect(b.events.filter(e=>e.type==='tank')).toHaveLength(1)
   expect(b.score).toBeGreaterThanOrEqual(5000)
 })
+
+test('Recruit keeps the rear sentry but replaces the flanking heavy gunners',()=>{
+  for(const mode of ['recruit','regular','veteran'] as const) {
+    const b=new Battle(summit(),'carbine',34,mode)
+    const heavies=b.enemies.filter(e=>e.role==='heavy')
+    expect(heavies).toHaveLength(mode==='recruit'?1:3)
+    expect(heavies.some(e=>e.z<-10)).toBe(true)
+    expect(b.armor!.tank.maxHp).toBe(mode==='recruit'?2457:3150)
+  }
+})
+
+test('Recruit tank pauses its burst and releases a medkit at each new damage phase',()=>{
+  const b=new Battle(summit(),'carbine',34,'recruit')
+  const a=b.armor!
+  const run=(t:number)=>{
+    for(let n=0;n<Math.round(t/STEP);n++) a.advance(b,STEP)
+  }
+  const cannons=()=>b.events.filter(e=>e.type==='cannon').length
+  b.player.z=6
+  run(1.33)
+  expect(cannons()).toBe(1)
+  for(const phase of [2,3]) {
+    const shots=cannons()
+    a.tank.hp=a.tank.maxHp*(phase===2?.6:.3)
+    run(2)
+    expect(a.phase).toBe(phase)
+    expect(b.supplies.filter(s=>s.kind==='medkit')).toHaveLength(phase-1)
+    expect(cannons()).toBe(shots)
+    run(1.21)
+    expect(cannons()-shots).toBe(4+phase)
+  }
+  run(.8)
+  expect(a.salvos).toHaveLength(2)
+  expect(a.salvos.every(s=>s.duration>2)).toBe(true)
+})
