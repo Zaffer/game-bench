@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="/mark.svg">
+<title>Dustline visual regression fixtures</title>
+<main id="game">
+  <canvas id="battlefield"></canvas>
+  <div id="shade"></div>
+  <div id="wound"></div>
+  <canvas id="overlay"></canvas>
+  <div id="hud"></div>
+</main>
+<script type="module">
+import '../src/ui/menu.css'
+import '../src/ui/hud.css'
+import { Stage } from '../src/view/stage'
+import { Hud } from '../src/ui/hud'
+import { Overlay } from '../src/ui/overlay'
+import { Input } from '../src/input'
+import { Battle } from '../src/game/battle'
+import { operations } from '../src/game/level'
+const hud=new Hud(document.querySelector('#hud'))
+const input=new Input(document.querySelector('#game'),{})
+const high=location.search.includes('high')
+const quality={pixelRatio:1,msaa:high,shadows:high?2048:0}
+let stage
+await document.fonts.ready
+window.scene=async(id,index)=>{
+  const level=operations[index]()
+  const b=new Battle(level)
+  b.elapsed=26.3
+  b.enemies.length=0
+  const p=b.player
+  if(id==='tank') {
+    const tank=b.armor.tank
+    b.armor.yaw=1.38
+    b.armor.phase=2
+    Object.assign(p,{x:tank.x+2.75,z:tank.z,yaw:-Math.PI/2,reload:.74})
+  }
+  if(id==='jet') {
+    Object.assign(p,{x:0,z:4.75,yaw:0})
+    b.strike={x:p.x,z:p.z,time:.81,hits:0,yaw:0}
+  }
+  if(id==='exfil'){
+    b.exfil=true
+    b.extraction=1
+    Object.assign(p,{x:1,z:level.extract.z+.3,yaw:Math.PI})
+    b.spawn({x:-.62,z:.65-level.depth/2},'heavy',true)
+  }
+  if(!stage){
+    stage=new Stage(document.querySelector('#battlefield'),b,quality)
+    await stage.init()
+  }else stage.restart(b)
+  const overlay=new Overlay(document.querySelector('#overlay'),stage,input,hud)
+  input.pointer={x:innerWidth*.22,y:innerHeight*.33}
+  stage.aim(stage.unproject(input.pointer.x,input.pointer.y))
+  if(id==='exfil') stage.render(3.74)
+  stage.render(.074)
+  hud.update(b,input)
+  overlay.draw(0)
+}
+</script>

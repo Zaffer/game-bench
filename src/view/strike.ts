@@ -1,4 +1,6 @@
-import { Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, RingGeometry } from 'three/webgpu'
+import { cutaway } from './cutaway'
+import type { Point } from '../game/math'
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry } from 'three/webgpu'
 import { STRIKE_COUNT, STRIKE_GAP, STRIKE_START } from '../game/equipment'
 import type { Strike } from '../game/battle'
 import { Kit } from './geometry'
@@ -43,10 +45,11 @@ export function attackJet() {
 export class StrikeView {
   readonly root = new Group()
   private craft: Mesh
+  private skin=cutaway(true)
   private spots: Mesh[] = []
   private beams: Mesh[] = []
   constructor() {
-    this.craft = new Mesh(attackJet(),new MeshLambertMaterial({vertexColors:true,side:2}))
+    this.craft = new Mesh(attackJet(),this.skin.material)
     this.craft.castShadow = true
     this.root.add(this.craft)
     const count = STRIKE_COUNT
@@ -67,9 +70,10 @@ export class StrikeView {
     }
   }
 
-  sync(pass?:Strike) {
+  sync(player:Point,pass?:Strike) {
     this.root.visible = !!pass
     if (!pass) return
+    this.skin.track(player)
     this.root.position.set(pass.x,0,pass.z)
     this.root.rotation.y = pass.yaw
     for (const [i,spot] of this.spots.entries()) {

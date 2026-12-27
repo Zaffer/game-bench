@@ -255,7 +255,7 @@ export class Stage {
     this.sun.target.position.set(c.x,0,c.z)
     this.syncActors()
     this.world.sync(this.battle)
-    this.strike.sync(this.battle.strike)
+    this.strike.sync(p,this.battle.strike)
     this.markers.sync(this.battle)
     this.markers.root.visible=this.battle.state!=='won'
     this.airlift.sync(this.battle,dt,this.operator.root)
