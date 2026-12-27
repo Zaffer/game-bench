@@ -29,9 +29,9 @@ let session = 0
 let ready = false
 
 async function prepare() {
-  const [{Stage}] = await graphics
+  const [{Stage,chooseQuality}] = await graphics
   battle = new Battle(outpost(),profile.loadout)
-  stage = new Stage(canvas,battle)
+  stage = new Stage(canvas,battle,await chooseQuality())
   await stage.init()
   shell.renderer = canvas.dataset.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'
   ready = true

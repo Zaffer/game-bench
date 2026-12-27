@@ -1,5 +1,5 @@
 import {
-  BasicShadowMap, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, OrthographicCamera,
+  PCFShadowMap, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, OrthographicCamera,
   Scene, UnsignedByteType, WebGPURenderer,
 } from 'three/webgpu'
 import type { Point } from '../game/math'
@@ -9,12 +9,29 @@ import type { Cover } from '../game/level'
 import { buildCover } from './scenery'
 import { desert, dressing } from './terrain'
 import { makeTrooper } from './troops'
+import { FieldShadows } from './shadows'
 import { Effects } from './effects'
 
 export const TILT = Math.PI * .307
 const SIN = Math.sin(TILT), COS = Math.cos(TILT)
 export const FIRE_HEIGHT = 1.35
 type Model = ReturnType<typeof makeTrooper>
+
+export interface Quality {
+  msaa: boolean
+  shadows: number
+  pixelRatio: number
+  maxPixels?: number
+}
+
+export async function chooseQuality(): Promise<Quality> {
+  // Probe before creating the canvas context so software adapters never pay for MSAA.
+  const adapter = await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}).catch(()=>null)
+  const software = !adapter || adapter.info?.isFallbackAdapter || adapter.info?.architecture === 'swiftshader'
+  return software
+    ? {msaa:false, shadows:0, pixelRatio:1, maxPixels:690000}
+    : {msaa:true, shadows:2048, pixelRatio:Math.min(1.75,devicePixelRatio), maxPixels:3700000}
+}
 
 export class Stage {
   readonly scene = new Scene()
@@ -23,6 +40,7 @@ export class Stage {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
   readonly renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
+  private decals?: FieldShadows
   private operator: Model
   private troops = new Map<Enemy, Model>()
   private props = new Map<Cover, Mesh>()
@@ -33,19 +51,20 @@ export class Stage {
   width = 1
   height = 1
 
-  constructor(canvas: HTMLCanvasElement, public battle: Battle) {
+  constructor(canvas: HTMLCanvasElement, public battle: Battle,
+    private quality: Quality = {msaa:true, shadows:2048,pixelRatio:Math.min(1.75,devicePixelRatio)}) {
     this.renderer = new WebGPURenderer({
-      canvas, antialias: true, alpha: false, powerPreference: 'high-performance', outputBufferType: UnsignedByteType,
+      canvas, antialias: quality.msaa, alpha: false, powerPreference: 'high-performance', outputBufferType: UnsignedByteType,
     })
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = BasicShadowMap
+    this.renderer.shadowMap.enabled = !!quality.shadows
+    this.renderer.shadowMap.type = PCFShadowMap
     const { level, player } = battle
     this.center = { x: player.x, z: player.z - 1 }
     this.scene.background = new Color(0xc58a53)
     this.scene.add(new HemisphereLight(0xfffaff, 0xe2b29c, 1.72))
     this.sun.position.set(-13, 18, -8)
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048,2048)
+    this.sun.castShadow = !!quality.shadows
+    this.sun.shadow.mapSize.set(quality.shadows,quality.shadows)
     this.sun.shadow.bias = -.00034
     this.sun.shadow.normalBias = .037
     const cam = this.sun.shadow.camera
@@ -55,16 +74,19 @@ export class Stage {
     cam.far = 83
     cam.updateProjectionMatrix()
     this.scene.add(this.sun, this.sun.target)
-    const floor = desert(level)
-    floor.receiveShadow = true
-    this.scene.add(floor)
-    this.scene.add(new Mesh(dressing(level), new MeshLambertMaterial({vertexColors: true})))
+    const extras = new Mesh(dressing(level), new MeshLambertMaterial({vertexColors: true}))
+    this.scene.add(extras)
+    const fixed: Mesh[] = [extras]
     for (const b of level.cover) {
       const mesh = new Mesh(buildCover(b, this.rng), new MeshLambertMaterial({vertexColors: true}))
       mesh.position.set(b.x,0,b.z)
       this.props.set(b,mesh)
+      if (!isFinite(b.maxHp)) fixed.push(mesh)
       this.scene.add(mesh)
     }
+    const floor = desert(level,quality.shadows ? [] : fixed)
+    floor.receiveShadow = true
+    this.scene.add(floor)
     this.operator = makeTrooper('player',battle.loadout)
     this.scene.add(this.operator.root)
     this.syncActors()
@@ -74,6 +96,10 @@ export class Stage {
         o.receiveShadow = true
       }
     })
+    if (!quality.shadows) {
+      this.decals = new FieldShadows()
+      this.scene.add(this.decals.mesh)
+    }
     this.fx = new Effects(this.scene)
     this.resize()
   }
@@ -87,7 +113,9 @@ export class Stage {
   resize() {
     this.width = window.innerWidth
     this.height = window.innerHeight
-    this.renderer.setPixelRatio(Math.min(1.75,window.devicePixelRatio))
+    const limit = this.quality.maxPixels ?? Infinity
+    const maxRatio = Math.sqrt(limit / (this.width * this.height))
+    this.renderer.setPixelRatio(Math.min(maxRatio,this.quality.pixelRatio))
     this.renderer.setSize(this.width,this.height,false)
     this.scale = Math.min(this.width / 18, this.height / 16)
     const halfW = this.width * .5 / this.scale, halfH = this.height * .5 / this.scale
@@ -190,6 +218,7 @@ export class Stage {
         mesh.material.emissive.setRGB(b.flash * 8,b.flash * 4,b.flash * 2)
       }
     }
+    this.decals?.sync(this.battle,this.props)
     this.renderer.render(this.scene,this.camera)
   }
 }

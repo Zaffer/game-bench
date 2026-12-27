@@ -20,10 +20,12 @@ export class Overlay {
   private kill = false
   private recoil = 0
   private hurt = 0
-  private hurtDir = 0
+  private shade = document.getElementById('shade')!
+  private wound = document.getElementById('wound')!
   private ui = 1
   constructor(private canvas: HTMLCanvasElement, private stage: Stage, private input: Input) {
     this.ctx = canvas.getContext('2d')!
+    this.wound.style.opacity = '0'
     this.resize()
   }
 
@@ -50,7 +52,7 @@ export class Overlay {
     }
     if (e.type === 'hurt') {
       this.hurt = 1
-      this.hurtDir = e.yaw + Math.PI
+      this.wound.style.background = 'linear-gradient(' + (-e.yaw) + 'rad, transparent 46%, #ef0a1bc2)' 
     }
   }
 
@@ -351,22 +353,10 @@ export class Overlay {
     this.hit = Math.max(0,this.hit-dt)
     this.recoil *= Math.exp(-dt*14)
     this.hurt *= Math.exp(-dt*4)
-    const low = stage.battle.player.hp <= 25
-    const tint = low ? '#8d0e1a' : '#1c1722'
-    const vignette = c.createRadialGradient(w/2,h/2,h*.31,w/2,h/2,Math.hypot(w,h)*.583)
-    vignette.addColorStop(0,tint+'00')
-    vignette.addColorStop(1,tint+(low ? 'c6' : '94'))
-    c.fillStyle = vignette
-    c.fillRect(0,0,w,h)
-    if (this.hurt > .024) {
-      const dx = Math.sin(this.hurtDir)*w/2, dy = Math.cos(this.hurtDir)*h/2
-      const grad = c.createLinearGradient(w/2,h/2,w/2+dx,h/2+dy)
-      grad.addColorStop(0,'#de061500')
-      grad.addColorStop(1,'#e80b13b4')
-      c.globalAlpha = this.hurt
-      c.fillStyle = grad
-      c.fillRect(0,0,w,h)
-      c.globalAlpha = 1
+    this.shade.classList.toggle('critical',stage.battle.player.hp<=25)
+    if (this.hurt>0) {
+      if (this.hurt < .024) this.hurt = 0
+      this.wound.style.opacity = String(this.hurt)
     }
     this.status()
     this.tracer()

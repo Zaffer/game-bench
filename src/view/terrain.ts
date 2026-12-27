@@ -1,11 +1,12 @@
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three/webgpu'
 import type { Level } from '../game/level'
 import { Random, TAU } from '../game/math'
+import { bakeShadows } from './shadows'
 import { Kit } from './geometry'
 import { boulder } from './scenery'
 
 /** Paint the earth once, at map scale, including tracks and contact shading. */
-export function desert(level: Level) {
+export function desert(level: Level, fixed: Mesh[]) {
   const size = Math.max(level.depth, level.width) + 32
   const canvas = document.createElement('canvas')
   const pixels = canvas.width = canvas.height = 2048
@@ -117,6 +118,7 @@ export function desert(level: Level) {
     patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,'#572a1c86')
     patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,'#38241db6')
   }
+  if (fixed.length) bakeShadows(c,fixed)
   const img = c.getImageData(0,0,pixels,pixels)
   for (let i = 0; i < img.data.length; i += 4) {
     const n = (rng.next() + rng.next() - 1) * 18

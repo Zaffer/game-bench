@@ -117,3 +117,11 @@ kbd { font:500 .64em/1 var(--mono); }
   .points { left:59%; }
   #hud[data-device=touch] .supplies { right:0; bottom:17.9em; }
 }
+#shade, #wound {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+#shade { background:radial-gradient(ellipse farthest-corner at center, transparent 28%,#26152672 105%); }
+#shade.critical { background:radial-gradient(ellipse farthest-corner at center, transparent 18%,#a70719ba 105%); }
+#wound { opacity:0; }
