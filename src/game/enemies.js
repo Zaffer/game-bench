@@ -52,7 +52,7 @@ export class Soldier {
   }
   turn(a, dt, k) { this.face = this.R.turn ? turnTo(this.face, a, this.R.turn * dt * (k ?? 1)) : dampAngle(this.face, a, k ?? 9, dt); }
   idle(dt) {
-    const g = this.g; const t = this.target(); if (t && this.td < 24 && (this.td < 5 || (Math.abs(wrapAngle(Math.atan2(t.x - this.x, t.z - this.z) - this.face)) < 1.2 && this.td < 19)) && g.world.los(this.x, this.z, t.x, t.z)) { this.seeT = (this.seeT ?? 0) + dt * (this.td < 10 ? 2.5 : 1); if (this.seeT > 0.45) { this.alert(t.x, t.z); g.alertNear(this.x, this.z, 13, t); } } else this.seeT = 0;
+    const g = this.g; const t = this.target(), S = g.hush ? 0.6 : 1; if (t && this.td < 24 * S && (this.td < 5 || (Math.abs(wrapAngle(Math.atan2(t.x - this.x, t.z - this.z) - this.face)) < 1.2 && this.td < 19 * S)) && g.world.los(this.x, this.z, t.x, t.z)) { this.seeT = (this.seeT ?? 0) + dt * (this.td < 10 ? 2.5 : 1); if (this.seeT > 0.45) { this.alert(t.x, t.z); g.alertNear(this.x, this.z, 13, t); } } else this.seeT = 0;
     if (!this.patrol) { this.think -= dt; if (this.think < 0) { this.think = rnd(1.5, 4); this.lookA = this.face + rndS(1.2); } if (this.lookA !== undefined) this.turn(this.lookA, dt, 3); return null; }
     const p = this.patrol[this.pi % this.patrol.length]; if (dist2(p[0], p[1], this.x, this.z) < 1) { this.pi++; this.path = null; } return this.goTo(p[0], p[1], dt, true);
   }

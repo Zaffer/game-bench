@@ -109,7 +109,7 @@ export class Player {
       if (w.kind === 'rocket') { const bx = this.x - Math.sin(a) * 1.1, bz = this.z - Math.cos(a) * 1.1; fx.p.emit(T.SMOKE, 14, { x: bx, y: this.y + 1.4, z: bz, dx: -Math.sin(a), dz: -Math.cos(a), dy: 0.1, cone: 0.3, v0: 3, v1: 11, l0: 0.5, l1: 1.4, s0: 0.3, s1: 1.5, color: '#b0aaa0' }); }
     }
     this.bloom = Math.min(0.12, this.bloom + (w.bloom ?? 0)); this.anim.recoil = Math.min(1.6, this.anim.recoil + w.kick); this.kick = Math.min(1, this.kick + w.kick * 0.4); this.vx -= Math.sin(a) * w.kick * 0.25; this.vz -= Math.cos(a) * w.kick * 0.25;
-    g.shake(w.shake, null, null, a); g.audio.shot(w.snd, this.x, this.z, G.mag / G.max); g.input.rumble(w.shake * 1.6, w.shake * 3, 40); g.alertNear(this.x, this.z, 22);
+    g.shake(w.shake, null, null, a); g.audio.shot(w.snd, this.x, this.z, G.mag / G.max); g.input.rumble(w.shake * 1.6, w.shake * 3, 40); g.alertNear(this.x, this.z, g.hush ? 9 : 22);
     if (G.mag <= 0 && G.res <= 0) this.g.after(0.35, () => this.gun === G && this.dryOut());
   }
   airTarget(a) { let best = null, bd = 0.22; for (const e of this.g.enemies) if (e.alive && e.air) { const q = Math.abs(wrapAngle(Math.atan2(e.x - this.x, e.z - this.z) - a)); if (q < bd) { bd = q; best = e; } } return best; }

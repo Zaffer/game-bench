@@ -8,12 +8,12 @@ import { Player } from './player.js';
 import { Support } from './support.js';
 import { Drops } from './drops.js';
 import { Director } from './director.js';
-import { MissionRunner } from './mission.js';
+import { MissionRunner, dress } from './mission.js';
 import { Hints } from './hints.js';
 import { Weather } from '../gfx/weather.js';
 import { U } from '../gfx/materials.js';
 import { PU } from '../gfx/renderer.js';
-import { fmtNum, clamp, damp, lerp, dist, dist2, rnd, rndS } from '../core/util.js';
+import { mulberry, fmtNum, clamp, damp, lerp, dist, dist2, rnd, rndS } from '../core/util.js';
 
 export const DIFF = {
   recruit: { name: 'Recruit', hp: 0.8, dmg: 0.6, rest: 1.35, nade: 0.5, lead: 0.2, spread: 1.4, tokens: 3, drop: 1.4, lives: 5, score: 0.7 },
@@ -31,7 +31,7 @@ export class Game {
   }
   async load(progress) {
     const m = this.mission, L = m.look; this.gfx.look(L); progress?.(0.1); await tick(); this.fx = new Fx(this, this.scene); this.fx.dustCol = L.dust ?? '#a08a68'; this.combat = new Combat(this); this.support = new Support(this); this.drops = new Drops(this); this.director = new Director(this); progress?.(0.25); await tick();
-    this.world = new World(this, m.level); progress?.(0.45); await tick(); m.build(this.world, this); this.world.finalize(); progress?.(0.65); await tick(); this.cast = new Cast(this.scene, m.theatre); this.weather = new Weather(this.scene, L.weather, this.settings.quality); if (L.lamps) this.lamps = Array.from({ length: Math.max(2, L.lamps - (this.settings.quality < 2 ? 3 : 0)) }, () => { const l = new THREE.PointLight('#ffc27a', 0, 17, 1.5); this.scene.add(l); return l; }); progress?.(0.8); await tick();
+    this.world = new World(this, m.level); progress?.(0.45); await tick(); m.build(this.world, this); dress(this.world, m, mulberry(1234 + (m.num ?? 9))); this.world.finalize(); progress?.(0.65); await tick(); this.cast = new Cast(this.scene, m.theatre); this.weather = new Weather(this.scene, L.weather, this.settings.quality); if (L.lamps) this.lamps = Array.from({ length: Math.max(2, L.lamps - (this.settings.quality < 2 ? 3 : 0)) }, () => { const l = new THREE.PointLight('#ffc27a', 0, 17, 1.5); this.scene.add(l); return l; }); progress?.(0.8); await tick();
     const [sx, sz] = m.start; this.cam.x = sx; this.cam.z = sz; this.checkpoint = [sx, sz]; if (!this.demo) this.camOverride = this.flyover();
     // warm every pipeline once so the first explosion does not hitch
     for (const k in this.cast.b) { this.cast.b[k].alloc(); this.cast.b[k].end(); this.cast.b[k].mesh.visible = true; } this.fx.begin(); this.fx.beams.add(0, -9, 0, 0, -9, 1, 0.1, '#fff'); this.fx.marks.add(0, 0, -9, 0, 1, '#fff'); this.fx.update(0.016, this.gfx.r); this.world.decals.flush(this.gfx.r); this.updateCam(0.016, true); await this.gfx.r.compileAsync(this.gfx.scene, this.gfx.cam); this.gfx.render(); progress?.(1); await tick();
@@ -93,7 +93,7 @@ export class Game {
   // A roll started just as the round arrives buys a moment to think.
   onDodge(p) { this.stats.dodges++; if (p.rollT > 0.42 || this.time < (this.ccT ?? 0)) return; this.ccT = this.time + 2.5; this.stats.close = (this.stats.close ?? 0) + 1; this.hitstop(0.3, 0.25); p.addCharge(6); this.audio.ui('perfect', 0.5); this.hud?.float(p.x, p.y + 2.3, p.z, 'CLOSE CALL', '#bfe3f0', 1.1); PU.chroma.value = 0.9; }
   onPlayerDead(p) {
-    this.stats.deaths++; this.hitstop(0.5, 0.25); this.shake(0.8, null); if (this.players.some((q) => !q.dead)) return; if (this.mode === 'endless') return this.end(false); this.lives--; if (this.lives < 0) return this.end(false); this.hud?.banner('K I A', this.lives === 1 ? 'One redeployment left' : `${this.lives} redeployments left`, 2.6);
+    this.stats.deaths++; this.hitstop(0.5, 0.25); this.shake(0.8, null); if (this.players.some((q) => !q.dead)) return; const G = this.mission.gauntlet; if (this.mode === 'endless' && !G) return this.end(false); if (G) { if (this.lives > 2) this.lives = 2; this.stats.time += 20; } this.lives--; if (this.lives < 0) return this.end(false); this.hud?.banner('K I A', G ? `Twenty seconds on the clock. ${this.lives ? 'One more try' : 'Last try'}` : this.lives === 1 ? 'One redeployment left' : `${this.lives} redeployments left`, 2.6);
     this.after(2.8, () => { const [x, z] = this.checkpoint; this.combat.bullets.length = 0; this.combat.nades.length = 0; this.support.shells = this.support.shells.filter((s) => s.team === 0); for (const e of this.enemies) if (e.alive && !e.isBoss && dist2(e.x, e.z, x, z) < 120) { const s = this.world.spot(x, z, 14, 24, (a, b) => !this.world.los(a, b, x, z)); if (s) { e.x = s[0]; e.z = s[1]; e.path = null; } } this.players.forEach((q, i) => { q.spawn(x + i * 1.4, z); q.plates = q.maxPlates; q.inv = 2.6; q.frags = Math.max(2, q.frags); }); this.players.forEach((q) => { if (!this.friends.includes(q)) this.friends.push(q); }); this.fx.dust(x, z, 18, 1.4); });
   }
   onIntel() { this.stats.intel++; this.stats.score += 1500; this.radio('OVERLORD', 'Good find. Somebody will want to read that.'); }

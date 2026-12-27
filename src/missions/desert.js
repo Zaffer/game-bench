@@ -3,7 +3,7 @@ import { makeNoise, mulberry, rnd, rndS } from '../core/util.js';
 import { hills, road, blob, rect, scatter } from '../game/mission.js';
 import { houseKit } from '../gfx/props.js';
 import { Soldier } from '../game/enemies.js';
-import { Tank } from '../game/armor.js';
+import { Tank, Convoy } from '../game/armor.js';
 
 const n = makeNoise(77), B = [-62, -64, 62, 62];
 const ST = { a: [[-4, 62], [-4, 26], [0, 0], [0, -30], [4, -64]], b: [[-62, 24], [62, 22]], c: [[-62, -14], [62, -16]], d: [[-34, 62], [-34, -60]], e: [[34, 60], [32, -60]] };
@@ -12,7 +12,7 @@ export const desert = {
   id: 'desert', num: 2, title: 'DUST LINE', place: 'Tel Ashar, dry season', clock: '12:20', theatre: 'desert', music: 'desert',
   brief: 'A transport went down short of the town and the garrison has the crew in three separate cages. Cut them loose and they will fight for you. Weather gives you about ten minutes before the sky lands on everybody.',
   outro: 'Three sets of dog tags, all still attached to people.', par: 540, intel: 2,
-  bet: { text: 'Bring all three crew home', now: (g) => (g.stats.lost ? g.stats.lost + ' lost' : 'None lost'), won: (g) => !g.stats.lost },
+  bet: { text: 'Bring all three crew home', now: (g) => (g.stats.lost ? 'Someone is lost' : 'None lost'), won: (g) => !g.stats.lost },
   foes: ['shield', 'flamer', 'rpg', 'officer', 'technical', 'tank'],
   look: { cloud: 0.55, sun: [0.45, 1.0, 0.38], sunCol: '#fff0d2', sunI: 5.2, sky: '#9cc3dc', bounce: '#c79a62', fill: 1.5, envI: 0.7, fog: ['#e2c69a', 46, 125], exposure: 1.02, tintLo: '#e6efff', tintHi: '#fff6e6', sat: 1.14, contrast: 1.09, dust: '#cfae7c', grime: '#b58f5e', grimeAmt: 0.75, cover: '#d8b887', coverAmt: 0.28, weather: 'motes', wind: [1, 0.35], windAmt: 0.9, bloom: 0.36, vig: 0.34 },
   level: { size: 200, bounds: B, printCol: '#7a5a34', printA: 0.3, trackCol: '#6d4f2c', trackA: 0.5,
@@ -42,6 +42,10 @@ export const desert = {
       onUse(g, q, m) { const names = ['PIKE', 'MORROW', 'OKAFOR'], lines = ['Took you long enough. Where do you want me?', 'Give me something with a trigger.', 'I counted eleven of them. Nine now.']; const s = new Soldier(g, 'squad', q.x + 1, q.z + 0.6, {}); s.state = 'follow'; s.name = names[m.crew]; g.radio(names[m.crew], lines[m.crew]); m.crew++; g.checkpoint = [q.x, q.z + 3]; g.director.wave(['grunt', 'rusher', 'grunt', m.crew > 1 ? 'shield' : 'rusher'], q.x, q.z, 17); if (m.crew === 2) { g.radio('OVERLORD', 'Wall of brown on the horizon. That is weather, and it is quick.'); g.storm(1); } } },
     { kind: 'reach', at: [0, 9], r: 5, text: 'Regroup at the market', radio: [['OVERLORD', 'You are losing the light and so are they. Form up on the well.']], checkpoint: [0, 14] },
     { kind: 'boss', text: 'Kill the tank in the market', sub: 'Thin armour at the back. Keep it turning.', pin: [[0, -12]], radio: [['PIKE', 'That sound. That is not the wind.']], spawn: (g) => { for (const o of g.world.obs.filter((o) => Math.hypot(o.x, o.z + 34) < 4 && o.hp !== Infinity)) g.world.destroy(o, 0, 1, true); const t = new Tank(g, 1, -33, { hp: 4600, blastMul: 0.95, name: 'MAUL', title: 'MAIN BATTLE TANK', isBoss: true, face: 0, wake: 99, R: { score: 8000, charge: 100 } }); g.director.wave(['grunt', 'grunt', 'rpg'], 0, -30, 6, { delay: 4 }); g.after(18, () => t.alive && g.director.wave(['rusher', 'rusher', 'grunt', 'grenadier'], 0, 0, 19)); g.after(40, () => t.alive && g.director.wave(['kami', 'kami', 'kami', 'shield'], 0, 0, 19)); g.drops.add('ammo', -8, 9, { keep: 1 }); g.drops.add('ammo', 9, 10, { keep: 1 }); return t; }, checkpoint: [0, -14] },
-    { kind: 'reach', at: [4, -58], r: 5, text: 'Get the crew to the north road', radio: [['MULE', 'Trucks at the north gate, engines on. I am not parking in that.']], onStart: (g) => { g.storm(0.55); g.director.wave(['rusher', 'rusher', 'grunt', 'grunt', 'rusher'], 0, -20, 17, { angle: 0, gap: 0.8 }); g.after(9, () => g.director.wave(['rusher', 'kami', 'kami', 'rusher'], 2, -40, 16, { angle: 0 })); } },
+    { kind: 'custom', pin: [[4, -58]], text: 'Walk the truck to the north road', sub: 'It only rolls while you are beside it', radio: [['MULE', 'I have the truck. You have the gun. I drive at the speed you walk.']],
+      onStart: (g, m) => { g.storm(0.55); const T = g.director, t = (m.truck = new Convoy(g, -2, 13, [[0, -14], [0, -30], [2, -44], [4, -57]])); t.face = Math.PI; for (const o of [...g.world.obs]) if (o.hp !== Infinity && Math.hypot(o.x + 2, o.z - 13) < 4) g.world.destroy(o, 0, 1); T.wave(['rusher', 'rusher', 'grunt', 'grunt'], 0, 6, 17, { angle: 0, gap: 0.6 });
+        t.onLeg = (left) => { if (left === 3) { g.radio('MULE', 'Rockets, right side. I would like fewer of those.'); T.wave(['rpg', 'grunt', 'grunt', 'rusher'], 0, -22, 14, { angle: 1.6 }); } if (left === 2) T.wave(['shield', 'rusher', 'rusher', 'grenadier', 'kami', 'kami'], 0, -36, 15, { angle: 3.14, arc: 0.9 }); if (left === 1) { g.radio('MULE', 'I can see the gate. So can they.'); T.wave(['heavy', 'rpg', 'grunt', 'grunt', 'rusher', 'rusher'], 3, -52, 14, { angle: 3.14, arc: 1.2 }); } }; m.at = [4, -58]; },
+      marker: (g, m) => (m.truck?.alive ? m.truck : { x: 4, z: -58 }),
+      check: (g, m) => { const t = m.truck; if (t.alive) return t.done ? true : `${Math.round((t.hp / t.maxHp) * 100)}%`; if (!m.onfoot) { m.onfoot = 1; g.stats.lost = (g.stats.lost ?? 0) + 1; g.radio('MULE', 'Truck is gone. We walk. North gate, all of us.'); g.hud?.sub('Reach the north gate on foot'); } g.fx.marks.add(4, 4, g.world.at(4, -58), -58, 5, '#ffd23f', 0.8, 0); return g.players.some((p) => !p.dead && Math.hypot(p.x - 4, p.z + 58) < 5) ? true : 'ON FOOT'; } },
   ],
 };

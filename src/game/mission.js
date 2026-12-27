@@ -1,6 +1,7 @@
 // Objective sequencer shared by every operation.
 import { dist, dist2, rnd, rndS, clamp, pick } from '../core/util.js';
 import { World } from './world.js';
+import { D } from '../gfx/terrain.js';
 
 export class MissionRunner {
   constructor(g, m) { this.g = g; this.m = m; this.i = -1; this.zones = []; this.lamps = []; this.obj = null; g.runner = this; m.setup?.(g, this); this.t = 0; if (!g.demo) g.after(1.2, () => this.next()); }
@@ -17,7 +18,8 @@ export class MissionRunner {
   }
   setCp([x, z]) { this.g.checkpoint = [x, z]; this.g.hud?.tip('CHECKPOINT', 1.4); for (const p of this.g.players) { if (p.dead && this.g.players.some((q) => !q.dead)) { p.spawn(this.g.players.find((q) => !q.dead).x + 1, this.g.players.find((q) => !q.dead).z); if (!this.g.friends.includes(p)) this.g.friends.push(p); } } }
   // where the objective arrow should point
-  marker() { const o = this.obj; if (!o) return null; const p = this.g.players.find((q) => !q.dead) ?? this.g.players[0]; const near = (l) => { let b = null, bd = 1e9; for (const q of l) { const d = dist2(q.x, q.z, p.x, p.z); if (d < bd) { bd = d; b = q; } } const c = this.mk; if (c && c !== b && l.includes(c) && Math.sqrt(dist2(c.x, c.z, p.x, p.z)) < Math.sqrt(bd) + 16) return c; this.mk = b; return b; }; if (o.kind === 'kill') return near(this.g.enemies.filter((e) => e.alive && e.tag === o.tag)); if (o.kind === 'destroy') return near(this.g.world.obs.filter((q) => q.tag === o.tag)); if (o.kind === 'use') return near(o.pts.filter((q) => !q.done)); if (o.kind === 'boss') return o.unit; if (o.hunt) { const l = this.g.enemies.filter((e) => e.alive && !e.plate); return l.length && l.length < 5 ? near(l) : null; } if (o.at) return { x: o.at[0], z: o.at[1] }; return null; }
+  marker() { const o = this.obj; if (!o) return null; if (o.marker) return o.marker(this.g, this); const p = this.g.players.find((q) => !q.dead) ?? this.g.players[0]; const near = (l) => { let b = null, bd = 1e9; for (const q of l) { const d = dist2(q.x, q.z, p.x, p.z); if (d < bd) { bd = d; b = q; } } const c = this.mk; if (c && c !== b && l.includes(c) && Math.sqrt(dist2(c.x, c.z, p.x, p.z)) < Math.sqrt(bd) + 16) return c; this.mk = b; return b; }; if (o.kind === 'kill') return near(this.g.enemies.filter((e) => e.alive && e.tag === o.tag)); if (o.kind === 'destroy') return near(this.g.world.obs.filter((q) => q.tag === o.tag)); if (o.kind === 'use') return near(o.pts.filter((q) => !q.done)); if (o.kind === 'boss') return o.unit; if (o.hunt) { const l = this.g.enemies.filter((e) => e.alive && !e.plate); return l.length && l.length < 5 ? near(l) : null; } if (o.at) return { x: o.at[0], z: o.at[1] }; return null; }
+  draw(cast) { const o = this.obj; if (o?.kind === 'use' && o.prop) for (const q of o.pts) if (!q.done) cast.one(o.prop, q.x, this.g.world.at(q.x, q.z) + 0.1, q.z, 0, q.x, 0, 1); }
   update(dt) {
     const g = this.g, P = g.players.filter((p) => !p.dead && !p.down); for (let i = this.zones.length - 1; i >= 0; i--) { const z = this.zones[i]; if (P.some((p) => (z.gate !== undefined ? p.z < z.gate : dist2(p.x, p.z, z.x, z.z) < z.r * z.r))) { this.zones.splice(i, 1); z.fn(g, this); } }
     const o = this.obj; if (!o) return; this.t += dt; const fx = g.fx, w = g.world; o.tick?.(g, this, dt); let done = false, prog = '';
@@ -32,6 +34,15 @@ export class MissionRunner {
   }
 }
 
+// Everything an army leaves behind: litter, extra cover and old marks, so open ground still shapes a fight.
+const DRESS = { coast: { l: ['pebbles', 'planks', 'pebbles'], c: ['log', 'foxhole', 'rockS'], n: 46, m: 16 }, desert: { l: ['pebbles', 'scrap', 'planks', 'pebbles'], c: ['sandbag', 'tires', 'wallLow'], n: 64, m: 16 }, night: { l: ['scrap', 'planks'], c: ['jersey', 'crate', 'sandbag'], n: 26, m: 14 }, field: { l: ['pebbles', 'planks', 'scrap'], c: ['foxhole', 'log', 'hay'], n: 50, m: 18 }, snow: { l: ['drift', 'drift', 'pebbles', 'scrap'], c: ['log', 'foxhole', 'rockM'], n: 80, m: 22 }, endless: { l: ['pebbles', 'scrap', 'planks'], c: ['foxhole', 'log', 'tires'], n: 44, m: 16 } };
+export function dress(w, m, r) {
+  const d = DRESS[m.id === 'gauntlet' ? 'endless' : m.id], b = m.level.bounds, roads = m.map?.roads ?? [], sg = (x, z, a, c) => { const dx = c[0] - a[0], dz = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }, rd = (x, z) => { let k = 99; for (const q of roads) for (let i = 1; i < q.length; i++) k = Math.min(k, sg(x, z, q[i - 1], q[i])); return k; }; const s = m.start;
+  const wet = (x, z) => (m.map?.sea !== undefined && z > m.map.sea - 12) || (m.map?.river ?? []).some((q) => Math.abs(z - q.pts[0][1]) < 10);
+  scatter(w, r, d.c, d.m, b, { gap: 3.4, s0: 0.95, s1: 0.15, avoid: (x, z) => rd(x, z) < 3.2 || wet(x, z) || Math.hypot(x - s[0], z - s[1]) < 7 || (m.endless && Math.hypot(x, z) < 22) }); scatter(w, r, d.l, d.n, b, { gap: 0.9, s0: 0.75, s1: 0.6, avoid: (x, z) => wet(x, z) });
+  const rr = (a, c) => a + r() * (c - a); for (const q of roads) for (let i = 1; i < q.length; i++) { const [a, c] = [q[i - 1], q[i]], L = Math.hypot(c[0] - a[0], c[1] - a[1]), h = Math.atan2(c[0] - a[0], c[1] - a[1]); for (const off of [-0.7, 0.5]) for (let t = 0; t < L; t += 1.15) { if (r() < 0.1) continue; const u = t / L, wb = off + Math.sin(t * 0.12 + i) * 0.35, x = a[0] + (c[0] - a[0]) * u + Math.cos(h) * wb, z = a[1] + (c[1] - a[1]) * u - Math.sin(h) * wb; if (!wet(x, z)) w.decals.add(D.TRACK, x, z, 0.95, 0.64, h, m.level.trackCol ?? '#33261a', rr(0.45, 0.75)); } }
+  for (let i = 0; i < 26; i++) { const x = rr(b[0], b[2]), z = rr(b[1], b[3]); if (!wet(x, z)) w.decals.add(D.SCORCH, x, z, rr(1.2, 3.4), rr(1.2, 3.4), r() * 6.28, '#1c1610', rr(0.25, 0.6)); } for (let i = 0; i < 24; i++) { const q = roads[(r() * roads.length) | 0]; if (!q) break; const k = 1 + ((r() * (q.length - 1)) | 0), u = r(); w.decals.add(D.OIL, q[k - 1][0] + (q[k][0] - q[k - 1][0]) * u + rr(-2, 2), q[k - 1][1] + (q[k][1] - q[k - 1][1]) * u + rr(-2, 2), rr(0.4, 1.3), rr(0.4, 1.1), r() * 6.28, '#15110d', rr(0.2, 0.45)); }
+}
 // Layout helpers used by the operations ---------------------------------------
 export const hills = (n, b, amp = 0.22) => (x, z) => { const e = Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3], 0); return (n.fbm(x * 0.05 + 50, z * 0.05 + 50, 3) - 0.5) * amp * 2 + (e > 0 ? Math.min(1, e / 9) ** 1.5 * (4.5 + n.fbm(x * 0.09, z * 0.09, 3) * 6) : 0); };
 export const road = (ctx, pts, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); ctx.stroke(); };
