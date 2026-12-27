@@ -1,6 +1,9 @@
 const KEY = 'danger-close.v1';
 const DEF = { req: 0, done: {}, up: {}, guns: ['carbine'], best: 0, bestWave: 0, loadout: { primary: 'carbine', special: null }, seen: false, diff: 'regular', supports: ['mortar', 'gunrun', 'sentry', 'resupply'] };
-const SET = { quality: 2, scale: 1, master: 0.8, sfx: 0.9, music: 0.6, shake: 1, assist: true, stickFire: true, rumble: true, blood: true, numbers: true, cb: false, zoom: 1 };
+const SET = { quality: 2, scale: 1, master: 0.8, sfx: 0.9, music: 0.6, shake: 1, assist: true, stickFire: true, rumble: true, blood: true, numbers: true, cb: false, zoom: 1, binds: {} };
+// Default keys; anything in settings.binds overrides one entry.
+export const KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', reload: 'KeyR', swap: 'KeyQ', roll: 'Space', use: 'KeyE', support: 'KeyF', grenade: 'KeyG' };
+export const keyName = (c) => c.replace(/^Key|^Digit/, '').replace('ArrowUp', 'Up').replace('ArrowDown', 'Down').replace('ArrowLeft', 'Left').replace('ArrowRight', 'Right').replace('ShiftLeft', 'Left Shift').replace('ControlLeft', 'Left Ctrl').replace('AltLeft', 'Left Alt').replace(/([a-z])([A-Z])/g, '$1 $2');
 const read = (k, d) => { try { return { ...structuredClone(d), ...JSON.parse(localStorage.getItem(k) ?? '{}') }; } catch { return structuredClone(d); } };
 export const loadSave = () => read(KEY, DEF);
 export const store = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };

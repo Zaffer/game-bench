@@ -1,5 +1,5 @@
 // First-run coaching. Each hint waits for the moment it matters and leaves once the player has done the thing.
-import { store } from '../core/save.js';
+import { store, KEYS, keyName } from '../core/save.js';
 import { dist2 } from '../core/util.js';
 const H = [
   { id: 'move', keys: ['W A S D', 'Left stick'], text: 'to move', when: () => true, done: (g, p, s) => (s.moved = (s.moved ?? 0) + Math.hypot(p.vx, p.vz) * g.dt) > 5 },
@@ -14,7 +14,7 @@ export class Hints {
   constructor(g) { this.g = g; this.seen = g.save.hints ?? (g.save.hints = {}); this.cur = null; this.gap = 1.5; this.s = {}; this.left = H.filter((h) => !this.seen[h.id]); }
   update(dt) {
     const g = this.g, p = g.players[0]; if (!this.left.length || !p || p.dead || p.vehicle || g.coop || g.over || g.cine || (g.mission.num ?? 1) > 1 || g.enemies.some((e) => e.isBoss && e.alive)) { this.cur = null; g.hud?.hint(null); return; } this.gap -= dt; if (!this.cur) { if (this.gap > 0) return; for (const h of this.left) { if (h.done(g, p, this.s)) { this.finish(h); return; } if (h.when(g, p)) { this.cur = h; this.t = 0; break; } } if (!this.cur) return; }
-    this.t += dt; const h = this.cur, dv = g.input.device, pad = dv === 'pad', T = { move: 'Left thumb', fire: 'Right thumb', roll: 'Roll', reload: 'Load', frag: 'Frag', support: 'Call' }; g.hud?.hint((dv === 'touch' && T[h.id]) || (h.keys[pad ? 1 : 0] ?? h.keys[0]), pad && h.pad ? h.pad : h.text); if (this.t > 0.7 && h.done(g, p, this.s)) this.finish(h, true); else if (this.t > (h.max ?? 7)) { this.n = this.n ?? {}; this.n[h.id] = (this.n[h.id] ?? 0) + 1; if (this.n[h.id] >= 2) this.finish(h); this.cur = null; this.gap = 20; g.hud?.hint(null); if (h.max) this.finish(h); }
+    this.t += dt; const h = this.cur, dv = g.input.device, pad = dv === 'pad', KN = (k) => keyName(g.settings.binds?.[k] ?? KEYS[k]), T = { move: 'Left thumb', fire: 'Right thumb', roll: 'Roll', reload: 'Load', frag: 'Frag', support: 'Call' }; g.hud?.hint((dv === 'touch' && T[h.id]) || (dv === 'kb' && { roll: KN('roll'), reload: KN('reload'), support: KN('support'), move: ['up', 'left', 'down', 'right'].map(KN).join(' ') }[h.id]) || (h.keys[pad ? 1 : 0] ?? h.keys[0]), pad && h.pad ? h.pad : h.text); if (this.t > 0.7 && h.done(g, p, this.s)) this.finish(h, true); else if (this.t > (h.max ?? 7)) { this.n = this.n ?? {}; this.n[h.id] = (this.n[h.id] ?? 0) + 1; if (this.n[h.id] >= 2) this.finish(h); this.cur = null; this.gap = 20; g.hud?.hint(null); if (h.max) this.finish(h); }
   }
   finish(h, chime) { this.seen[h.id] = 1; this.left = this.left.filter((q) => q !== h); this.cur = null; this.gap = 1.2; this.g.hud?.hint(null); if (chime) this.g.audio.ui('confirm', 0.4); store(this.g.save); }
 }

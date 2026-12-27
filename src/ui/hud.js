@@ -1,6 +1,7 @@
 // In-mission display. Static readouts are DOM; everything anchored to the world or the cursor is drawn on one 2D canvas.
 import { clamp, damp, fmtNum, wrapAngle, dist, lerp } from '../core/util.js';
 import { W, SUPPORT } from '../game/weapons.js';
+import { KEYS, keyName } from '../core/save.js';
 import { icon, GLYPH } from './icons.js';
 const PATHS = Object.fromEntries(Object.entries(GLYPH).map(([k, d]) => [k, new Path2D(d)]));
 
@@ -39,7 +40,7 @@ export class Hud {
   callout(t, s) { const b = this.o.call; b.children[0].textContent = t; b.children[1].textContent = s; b.className = 'h-call'; void b.offsetWidth; b.className = 'h-call on'; }
   tip(t, dur = 1) { this.o.tip.textContent = t; this.tipT = dur; }
   hint(k, t) { this.o.hint.hidden = !k; if (k) { this.set('hk', this.o.hk, k); this.set('ht', this.o.ht, t); } }
-  prompt(k, t) { const d = this.app.input.device; this.pr = { k: d === 'pad' ? 'X' : d === 'touch' ? 'USE' : k, t }; }
+  prompt(k, t) { const d = this.app.input.device; this.pr = { k: d === 'pad' ? 'X' : d === 'touch' ? 'USE' : keyName(this.app.settings.binds?.use ?? KEYS.use), t }; }
   weapon(p) { this.cache.gn = null; void p; }
   deny() { this.o.sup.classList.remove('no'); void this.o.sup.offsetWidth; this.o.sup.classList.add('no'); }
   scorePop() { this.o.score.classList.remove('pop'); void this.o.score.offsetWidth; this.o.score.classList.add('pop'); }

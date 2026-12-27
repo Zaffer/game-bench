@@ -1,5 +1,6 @@
 // One merged control state per player from keyboard+mouse, gamepad or touch.
 import { clamp } from './util.js';
+import { KEYS } from './save.js';
 
 const DZ = 0.18;
 const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DZ) return [0, 0, 0]; const k = (Math.min(1, m) - DZ) / (1 - DZ); return [(x / m) * k, (y / m) * k, k]; };
@@ -13,6 +14,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.target?.tagName === 'INPUT') return;
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (this.capture) { const f = this.capture; this.capture = null; e.preventDefault(); f(e.code); return; }
       if (!e.repeat) { this.pressed.add(e.code); this.uiPressed.add(e.code); }
       this.keys.add(e.code); this.setDevice('kb');
     });
@@ -63,12 +65,12 @@ export class Input {
   poll(coop = false) {
     const K = this.keys, P = this.pressed, M = this.mouse, pads = this._pads();
     const blank = () => ({ mx: 0, my: 0, ax: 0, ay: 0, aim: 'none', fire: false, firePress: false, reload: false, swap: false, grenade: false, grenadeUp: false, roll: false, use: false, usePress: false, support: false, slot: -1, wheel: 0, pause: false });
-    const a = blank();
-    a.mx = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0);
-    a.my = (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0) - (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0);
+    const B = { ...KEYS, ...this.settings.binds }; const a = blank();
+    a.mx = (K.has(B.right) || K.has('ArrowRight') ? 1 : 0) - (K.has(B.left) || K.has('ArrowLeft') ? 1 : 0);
+    a.my = (K.has(B.down) || K.has('ArrowDown') ? 1 : 0) - (K.has(B.up) || K.has('ArrowUp') ? 1 : 0);
     const l = Math.hypot(a.mx, a.my); if (l > 1) { a.mx /= l; a.my /= l; }
-    a.aim = 'mouse'; a.fire = M.l; a.firePress = P.has('MouseL'); a.reload = P.has('KeyR'); a.swap = P.has('KeyQ'); a.grenade = M.r || K.has('KeyG'); a.roll = P.has('Space') || P.has('ShiftLeft');
-    a.use = K.has('KeyE'); a.usePress = P.has('KeyE'); a.support = K.has('KeyF'); a.wheel = M.wheel;
+    a.aim = 'mouse'; a.fire = M.l; a.firePress = P.has('MouseL'); a.reload = P.has(B.reload); a.swap = P.has(B.swap); a.grenade = M.r || K.has(B.grenade); a.roll = P.has(B.roll) || (P.has('ShiftLeft') && !Object.values(B).includes('ShiftLeft'));
+    a.use = K.has(B.use); a.usePress = P.has(B.use); a.support = K.has(B.support); a.wheel = M.wheel;
     for (let i = 1; i <= 4; i++) if (P.has('Digit' + i)) a.slot = i - 1;
     a.pause = P.has('Escape') || P.has('KeyP');
     const states = [a];
