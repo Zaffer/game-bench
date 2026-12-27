@@ -17,7 +17,8 @@ export function surface(level: Level, fixed: Mesh[]) {
   const size = Math.max(level.depth, level.width) + (port?2:42)
   const canvas = document.createElement('canvas')
   const pixels = canvas.width = canvas.height = 2048
-  const c = canvas.getContext('2d')!
+  // This canvas is a texture generator. The grain pass must read every pixel.
+  const c = canvas.getContext('2d',{willReadFrequently:true})!
   const rng = new Random(4477)
   c.scale(pixels / size, pixels / size)
   c.translate(size / 2, size / 2)

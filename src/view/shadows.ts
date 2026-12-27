@@ -15,7 +15,7 @@ export function bakeShadows(c: CanvasRenderingContext2D, meshes: Mesh[]) {
   const mask = document.createElement('canvas')
   mask.width = c.canvas.width
   mask.height = c.canvas.height
-  const ctx = mask.getContext('2d')!
+  const ctx = mask.getContext('2d',{willReadFrequently:true})!
   ctx.setTransform(c.getTransform())
   for (const mesh of meshes) {
     const pos = mesh.geometry.getAttribute('position')
@@ -23,6 +23,12 @@ export function bakeShadows(c: CanvasRenderingContext2D, meshes: Mesh[]) {
     ctx.fillStyle = '#1e263e'
     ctx.beginPath()
     for (let i = 0; i < pos.count; i += 3) {
+      // The scenery is a single mesh. Limit path complexity so the canvas
+      // rasterizer never has to intersect a whole valley of overlapping faces.
+      if(i && i%384===0) {
+        ctx.fill()
+        ctx.beginPath()
+      }
       for (let j = 0; j < 3; j++) {
         const height = pos.getY(i+j) + mesh.position.y
         points[j*2] = mesh.position.x + pos.getX(i+j) + height * 26/36
