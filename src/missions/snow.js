@@ -1,4 +1,4 @@
-// OP 5: WHITEOUT. A missile field in a blizzard, and the crawler that carries the last one.
+// OP 6: WHITEOUT. A missile field in a blizzard, and the crawler that carries the last one.
 import { makeNoise, mulberry, rnd, rndS } from '../core/util.js';
 import { hills, road, blob, rect, scatter } from '../game/mission.js';
 import { houseKit } from '../gfx/props.js';
@@ -7,7 +7,7 @@ import { Behemoth } from '../game/behemoth.js';
 const n = makeNoise(99), B = [-52, -92, 52, 84], rd = [[0, 84], [-6, 60], [4, 40], [0, 18], [0, -20], [0, -46], [0, -90]];
 const terms = [[-33, 6], [32, 0], [0, -26]], sams = [[-30, -34], [30, -36], [0, -50]];
 export const snow = {
-  id: 'snow', num: 5, title: 'WHITEOUT', place: 'Station Kestrel, 2,900 m', clock: '07:31', theatre: 'snow', music: 'snow',
+  id: 'snow', num: 6, title: 'WHITEOUT', place: 'Station Kestrel, 2,900 m', clock: '07:31', theatre: 'snow', music: 'snow',
   brief: 'Everything so far was on the way here. Station Kestrel has three launchers on the pad and one on tracks. Lock the terminals, wreck the launchers, and do not let the crawler reach the ridge. There is no second attempt at this one.',
   outro: 'Nothing left the ground today except you.', epilogue: 'That was the last of them. If your hands are still steady: the wire at Firebase Anvil needs holding, five machines with names need finding, and there is always Veteran.', par: 330, intel: 2,
   bet: { text: 'Six men at once, twice', now: (g) => Math.min(2, g.stats.six ?? 0) + ' of 2', won: (g) => (g.stats.six ?? 0) >= 2 },

@@ -2,6 +2,7 @@
 // h the height used for shots, low = can be fired over, hp = destructible.
 import { Kit } from './kit.js';
 import { mulberry } from '../core/util.js';
+import { railcar } from './vehicles.js';
 
 const g = (fn, seed = 7) => () => { const k = new Kit(); fn(k, mulberry(seed)); return k.build(); };
 const CON = '#8b8a84', CON2 = '#75746f', STEEL = '#5d6468', RUST = '#7a4a30', WOOD = '#7d5f3f', OD = '#565d3f', TAN = '#a89672', SAND = '#a8966f', BLK = '#1c1d1e', RED = '#b5311f', YEL = '#e0b030';
@@ -96,6 +97,9 @@ export const PROPS = {
   drift: { geo: g((k, r) => { k.ball(2.1, 0.46, 1.1, 11, 5, { c: '#b4c2ce', y: -0.06, cut: 0.5, r: 0.95, w: 0 }); k.ball(1.2, 0.36, 0.8, 10, 5, { c: '#b4c2ce', x: 1.3, y: -0.05, z: 0.6, cut: 0.5, r: 0.95, w: 0 }); void r; }), ghost: 1, r: 1.8, h: 0.4 },
   log: { geo: g((k) => { k.cyl(0.36, 0.3, 3.4, 9, { c: '#5b4632', axis: 'x', y: 0.36, w: 0.1, top: 1.7 }); for (const [x, a] of [[-0.6, 0.6], [0.5, -0.7]]) k.cyl(0.09, 0.05, 0.6, 6, { c: '#4b3826', x, y: 0.7, rz: a, w: 0 }); }), w: 1.7, d: 0.34, h: 0.9, low: 1, hp: 200, mat: 'wood' },
   foxhole: { geo: g((k, r) => { k.cyl(1.0, 1.0, 0.03, 16, { c: '#2b2119', y: 0.03 }); for (let i = 0; i < 9; i++) { const a = -1.5 + i * 0.375; for (let y = 0; y < 3; y++) k.box(0.52, 0.2, 0.34, { c: SAND, r: 1, w: 0.1, bevel: 0.085, x: Math.sin(a) * 1.35, z: Math.cos(a) * 1.35 - 0.95, y: 0.1 + y * 0.18, ry: a + (r() - 0.5) * 0.2 }); } }, 61), w: 1.35, d: 0.45, h: 0.75, low: 1, hp: 240, mat: 'sand' },
+  boxcar: { geo: () => railcar('box'), w: 1.4, d: 5.3, h: 3.6, mat: 'metal' },
+  flatcar: { geo: () => railcar('flat'), w: 1.4, d: 5.3, h: 2.2, mat: 'metal' },
+  ammocar: { geo: g((k) => { for (const z of [-3.4, 3.4]) { k.box(1.9, 0.35, 2.6, { c: '#26282a', y: 0.62, z }); for (const x of [-0.82, 0.82]) for (const o of [-0.85, 0.85]) k.cyl(0.46, 0.46, 0.16, 14, { c: '#5a5d5e', ...metal, axis: 'x', x, y: 0.46, z: z + o }); } k.box(2.7, 2.3, 10, { c: '#59604a', ...paint, y: 2.2, bevel: 0.08 }); for (const s of [-1, 1]) { k.box(0.06, 0.5, 9.8, { c: YEL, x: s * 1.37, y: 2.3, bevel: 0 }); for (const z of [-3, 0, 3]) k.prism([[-0.5, 0], [0.5, 0], [0, 0.9]], 0.05, { c: '#1c1c1a', x: s * 1.4, y: 2.0, z, ry: Math.PI / 2 }); } k.box(2.72, 0.08, 1.2, { c: YEL, y: 3.36, z: -2.5, bevel: 0 }); k.box(2.72, 0.08, 1.2, { c: YEL, y: 3.36, z: 2.5, bevel: 0 }); }), w: 1.4, d: 5.2, h: 3.4, hp: 420, mat: 'metal', boom: { r: 10, dmg: 260, fire: 1, big: 1 }, becomes: 'truckWreck' },
   sign: { geo: g((k) => { k.box(0.08, 1.7, 0.08, { c: STEEL, ...metal, y: 0.85 }); k.prism([[-0.4, 0], [0.4, 0], [0, 0.7]], 0.04, { c: YEL, y: 1.35 }); k.box(0.07, 0.25, 0.06, { c: BLK, y: 1.66, bevel: 0 }); }), ghost: 1, r: 0.1, h: 1.8 },
 };
 
