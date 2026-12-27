@@ -95,7 +95,7 @@ export class Particles extends Emitter {
       const up = vec3(cameraViewMatrix.element(0).y, cameraViewMatrix.element(1).y, cameraViewMatrix.element(2).y);
       vW.assign(vec2(a.y.add(off.y.mul(up.y)).sub(c.w), s));
       const flat = cameraViewMatrix.mul(vec4(a.xyz.add(vec3(q.x, 0, q.y).mul(s)), 1)).xyz;
-      const pull = select(ty.equal(5).or(ty.equal(8)), s.mul(0.95).min(7), select(ty.equal(1), s.mul(0.5), 0)); const vp = vc.mul(vc.z.negate().sub(pull).div(vc.z.negate())); // glows are drawn nearer the lens so the ground cannot slice them
+      const pull = select(ty.equal(5).or(ty.equal(8)), s.mul(0.95).min(7), select(ty.equal(1), s.mul(0.5), select(ty.equal(0).or(ty.equal(3)).or(ty.equal(6)), s.mul(0.62).min(5), 0))); const vp = vc.mul(vc.z.negate().sub(pull).div(vc.z.negate())); // glows are drawn nearer the lens so the ground cannot slice them
       const pos = select(ty.equal(7), flat, vp.add(vec3(off, 0)));
       const clip = cameraProjectionMatrix.mul(vec4(pos, 1));
       return select(a.w.greaterThan(0), clip, vec4(2, 2, 2, 1));
@@ -105,12 +105,12 @@ export class Particles extends Emitter {
       const ag = vA.x, t = vA.y.add(0.5).floor(), sd = vA.z, em = vA.w, r = length(vUv).toVar();
       const nUv = vUv.mul(0.23).add(vec2(sd.mul(7.3), sd.mul(3.1).add(ag.mul(0.1))));
       const n = texture(noiseTex, nUv).r.mul(0.65).add(texture(noiseTex, nUv.mul(2.7)).r.mul(0.35));
-      const soft = smoothstep(0, 1, vW.x.div(vW.y.mul(0.55).max(0.02)).add(0.25));
+      const soft = smoothstep(0, 1, vW.x.div(vW.y.mul(0.55).max(0.02)).add(0.1));
       const out = vec4(0).toVar();
       If(t.equal(0).or(t.equal(3)).or(t.equal(6)), () => {
         const den = smoothstep(1.0, 0.25, r.add(n.sub(0.5).mul(1.5)).add(ag.mul(0.35))).mul(smoothstep(1.0, 0.62, r)); // the last factor keeps every sprite inside its own quad
         const fadeA = smoothstep(0, 0.06, ag).mul(smoothstep(1, 0.35, ag));
-        const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), mix(0.4, 0.62, U.fxK), select(t.equal(3), 0.4, 0.75))).mul(select(t.equal(6), 1, mix(0.12, 1, clearV))).toVar();
+        const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), mix(0.4, 0.62, U.fxK), select(t.equal(3), 0.4, 0.52))).mul(select(t.equal(6), 1, mix(0.12, 1, clearV))).toVar();
         const nn = normalize(vec3(vUv.add(n.sub(0.5).mul(0.9)), r.mul(r).oneMinus().max(0.05).sqrt()));
         const li = clamp(dot(nn, sunV).mul(0.65).add(0.35), 0, 1);
         const lit = mix(vec3(0.36, 0.38, 0.41), vC.mul(mix(0.5, 1, U.fxK)), mix(0.35, 1, U.fxK)).mul(U.sunCol.mul(li).mul(0.85).add(U.skyCol.mul(0.75)));

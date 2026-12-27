@@ -29,7 +29,7 @@ const cutout = Fn(() => {
     const d = f.sub(cameraPosition), t = dot(positionWorld.sub(cameraPosition), d).div(dot(d, d));
     const near = length(positionWorld.sub(cameraPosition.add(d.mul(t))));
     const a = smoothstep(U.cutR.mul(0.84), U.cutR, near);
-    const applies = t.lessThan(0.965).and(positionWorld.y.greaterThan(f.y.sub(0.1)));
+    const applies = t.lessThan(0.986).and(positionWorld.y.greaterThan(f.y.sub(0.1)));
     keep.assign(keep.min(select(applies, a, float(1))));
   }
   return keep.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.92).add(0.04));
@@ -40,7 +40,7 @@ function surface(mat, { dead, roof, rigged, pLocal, nWorld, flash, tint, cut, to
   const nz = boxNoise(pLocal, nWorld, 0.31), fine = boxNoise(pLocal, nWorld, 1.7);
   let c = col.mul(mix(0.78, 1.16, nz.r)).mul(mix(0.9, 1.08, fine.g));
   // chipped paint and streaks
-  const worn = smoothstep(0.62, 0.78, fine.r.mul(0.55).add(nz.b.mul(0.55))).mul(surf.w).mul(0.45);
+  const worn = smoothstep(0.62, 0.78, fine.r.mul(0.55).add(nz.b.mul(0.55))).mul(surf.w.max(0)).mul(0.45);
   c = mix(c, c.mul(1.5).add(0.03), worn);
   if (rigged) { const cu = vec2(pLocal.x.add(pLocal.z.mul(0.8)), pLocal.y.add(pLocal.z.mul(0.35))), n1 = texture(noiseTex, cu.mul(0.62)).r, n2 = texture(noiseTex, cu.mul(0.95).add(0.37)).g; const cam = mix(float(1), 0.58, smoothstep(0.52, 0.56, n1)).mul(mix(float(1), 1.28, smoothstep(0.58, 0.62, n2))); c = c.mul(select(abs(surf.w.sub(0.07)).lessThan(0.012), cam, float(1))); }
   if (tint) c = c.mul(tint);
@@ -48,7 +48,7 @@ function surface(mat, { dead, roof, rigged, pLocal, nWorld, flash, tint, cut, to
   const gr = smoothstep(grimeH, 0.0, h.add(nz.r.mul(0.6).sub(0.3))).mul(U.grimeAmt).mul(surf.z.lessThan(0.05).select(1, 0));
   c = mix(c, U.grime.mul(mix(0.7, 1.1, nz.r)), gr.mul(0.7));
   const up = smoothstep(0.55, 0.85, nWorld.y);
-  const cov = up.mul(smoothstep(float(1).sub(U.coverAmt), float(1.25).sub(U.coverAmt), nz.r.mul(0.7).add(fine.r.mul(0.3)).add(0.12))).mul(U.coverAmt.greaterThan(0.01).select(1, 0)).mul(top).mul(surf.z.lessThan(0.05).select(1, 0)).mul(surf.w.greaterThan(0.001).select(1, 0));
+  const cov = up.mul(smoothstep(float(1).sub(U.coverAmt), float(1.25).sub(U.coverAmt), nz.r.mul(0.7).add(fine.r.mul(0.3)).add(0.12))).mul(U.coverAmt.greaterThan(0.01).select(1, 0)).mul(top).mul(surf.z.lessThan(0.05).select(1, 0)).mul(surf.w.greaterThan(-0.5).select(1, 0));
   c = mix(c, U.cover.mul(mix(0.88, 1.05, fine.g)), cov);
   c = c.mul(mix(1, 0.62, U.wet.mul(float(1).sub(surf.y)))).mul(cloudShade(positionWorld.xz)).mul(mix(1, 0.62, U.wet.mul(up)));
   mat.colorNode = vec4(c, 1);

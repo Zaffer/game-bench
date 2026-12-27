@@ -130,3 +130,15 @@ Settled on: text never fades, the minimap's paper thins while its contacts stay 
    trivial. 10. Two-player starts with no second pad. 11. Bare ground. 12. Rifle thin next to blasts.
 
 Acted on: all of these.
+
+## Round 12: 81.5/100, mean of two judges  (82 on "sanderling", 81 on "dotterel", same build, 15:05)
+Opposite A/B orders against the round 11 build. Split: "dotterel" preferred slightly, "sanderling" lost slightly.
+Three of my own changes were the reason: a new cover wall straight in front of the landing ramp, riflemen turned salmon,
+and a switch meant to keep sand off carpets that also took the snow off the trees.
+
+1. First step of the game walks into a wall. 2. Player hidden behind containers. 3. Smoke sliced in straight lines by the
+ground. 4. Riflemen the weakest read. 5. Boss cards and KIA over the action. 6. Roofs flicker. 7. Red overload at dusk.
+8. Heavies shrug off fire. 9. Vulture parks on the player. 10. Clumping. 11. "RETURN TO ZONE" before arriving.
+12. Rail rifle too strong; intel worthless; missions short.
+
+Acted on: all of these. Dead Freight gained a troop train, and intel now marks every enemy on the map for a while.
