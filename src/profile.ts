@@ -3,6 +3,7 @@ import type { Difficulty } from './game/difficulty'
 import { operations,missions } from './game/level'
 import { weapons } from './game/equipment'
 import type { Loadout } from './game/equipment'
+import type { Battle } from './game/battle'
 
 export interface Profile {
   best: number
@@ -10,6 +11,8 @@ export interface Profile {
   mission: number
   mode: Difficulty
   records: Record<string,number>
+  fastest: Record<string,number>
+  veteran: Record<string,boolean>
   loadout: Loadout
   muted: boolean
   music: number
@@ -20,14 +23,14 @@ export interface Profile {
   assist: boolean
 }
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, loadout:'carbine', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, assist:true}
+const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, assist:true}
 
 export function readProfile(): Profile {
-  const profile = { ...initial }
+  const profile:Profile = { ...initial,records:{},fastest:{},veteran:{} }
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
     for (const [k,v] of Object.entries(initial)) {
-      if (typeof raw[k] === typeof v) Object.assign(profile,{[k]:raw[k]})
+      if (typeof v!=='object' && typeof raw[k] === typeof v) Object.assign(profile,{[k]:raw[k]})
     }
     for(const k of ['best','bestWave'] as const) {
       if(!Number.isSafeInteger(profile[k]) || profile[k]<0) profile[k]=0
@@ -37,11 +40,15 @@ export function readProfile(): Profile {
     }
     if (!Object.hasOwn(difficulty,profile.mode)) profile.mode='regular'
     if (!Number.isInteger(profile.mission) || !missions[profile.mission]) profile.mission=0
-    profile.records = Object.fromEntries(operations.map(create=>{
+    for(const create of operations) {
       const id=create().id
-      const score=profile.records?.[id]
-      return [id,Number.isSafeInteger(score) && score>0 ? score : 0]
-    }))
+      const score=raw.records?.[id]
+      const time=raw.fastest?.[id]
+      profile.records[id]=Number.isSafeInteger(score) && score>0 ? score : 0
+      if (!profile.records[id]) continue
+      if (Number.isFinite(time) && time>0) profile.fastest[id]=time
+      profile.veteran[id]=raw.veteran?.[id]===true
+    }
     if (!Object.hasOwn(weapons,profile.loadout)) profile.loadout = 'carbine'
   } catch { /* Local progress is optional. */ }
   return profile
@@ -49,4 +56,19 @@ export function readProfile(): Profile {
 
 export function saveProfile(data: Profile) {
   try { localStorage.setItem(key,JSON.stringify(data)) } catch { /* Private mode may deny storage. */ }
+}
+
+/** Preserve campaign personal bests across replays. Last Stand banks each
+ * cleared wave immediately, even if the player never makes it to the pad. */
+export function recordRun(profile:Profile,b:Battle) {
+  const {id}=b.level
+  const score=b.score
+  profile.best=Math.max(profile.best,score)
+  if (b.waves) profile.bestWave=Math.max(profile.bestWave,b.waves.completed)
+  else if (b.state!=='won') return
+  else {
+    profile.fastest[id]=Math.min(profile.fastest[id]??Infinity,b.elapsed)
+    if(b.mode==='veteran') profile.veteran[id]=true
+  }
+  profile.records[id]=Math.max(profile.records[id]||0,score)
 }

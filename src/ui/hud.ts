@@ -3,7 +3,7 @@ import type { Battle } from '../game/battle'
 import { EXTRACTION_TIME } from '../game/battle'
 import type { Input } from '../input'
 import { icon } from './icons'
-import { scoreText, timeText } from './shell'
+import { scoreText, timeText } from './campaign'
 
 export class Hud {
   private fields = new Map<string, HTMLElement>()

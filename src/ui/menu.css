@@ -322,25 +322,6 @@ h1:has(.printed) span { opacity: 0; }
   .embers i { animation:none; display:none; }
   button { transition:none; }
 }
-.roster { display:grid; gap:.55em; }
-.mission {
-  display:flex;
-  width:100%;
-  align-items:center;
-  text-align:left;
-  gap:.86em;
-  border-left:3px solid #9b998774;
-  padding:.93em;
-  background:linear-gradient(97deg,#233139,#1d292e);
-}
-.mission .number { color:var(--accent); font:400 1.63em var(--big); }
-.mission b { font-size:1.194em; letter-spacing:.055em; }
-.mission div { flex:1; }
-.mission p { margin-top:.313em; font-size:.836em; }
-.mission small { margin:.557em 0 0; color:#ffcc75; }
-.mission svg { color:#c4bc9d; }
-.mission:hover, .mission:focus-visible { border-color:var(--accent); background:#314049; }
-.mission:hover svg { color:var(--accent); }
 @media (min-aspect-ratio:1/1) {
   #menu { --btn:clamp(39px,3.835 * var(--unit),78px); --gutter:calc(var(--btn)*.145); }
   .mast { margin-bottom:calc(var(--unit)*3.04); }
@@ -518,3 +499,90 @@ h1:has(.printed) span { opacity: 0; }
 #menu.navigating :is(button,input):focus { outline:2px solid #ffb15c; outline-offset:1px; }
 #menu.navigating .choice:focus { box-shadow:inset 0 0 0 3px #ffb15c; color:#ffd28a; }
 #menu.navigating .choice.primary:focus { box-shadow:inset 0 0 0 3px #ffe39f; color:var(--ink); }
+
+/* Deployment board */
+[data-view="missions"] .panel {
+  width:min(962px,100%);
+  font-size:clamp(16px,2.08vmin,22px);
+}
+.roster { display:grid; gap:.84em; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.mission {
+  display:flex;
+  flex-direction:column;
+  text-align:left;
+  background:#1f3037;
+  border:1px solid #899c9e38;
+  padding:0 1em;
+}
+.recon {
+  position:relative;
+  display:block;
+  overflow:hidden;
+}
+.mission .recon { margin:0 -1em; width:calc(100% + 2em); }
+.recon img { display:block; width:100%; height:100%; object-fit:cover; }
+.mission .recon img { height:clamp(88px,15dvh,174px); transition:transform .32s; }
+.recon .number,.recon .personal {
+  position:absolute;
+  background:#0f1b21e8;
+  line-height:1;
+  letter-spacing:.091em;
+  padding:.57em .822em;
+  font:700 .724em var(--bar);
+}
+.recon .number { top:.84em; left:1.04em; color:#ffd271; }
+.recon .personal { bottom:0; right:0; font-family:var(--mono); font-size:.655em; }
+.mission-title {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font:400 1.25em var(--big);
+  letter-spacing:.053em;
+  width:100%;
+  margin:.536em 0 .221em;
+}
+.mission-title svg { color:var(--accent); font-size:.59em; }
+.briefing { color:#d4d3c4; font-size:.873em; line-height:1.23; font-weight:500; text-transform:none; margin-bottom:.86em; }
+.stars {
+  display:flex;
+  gap:1em;
+  border-top:1px solid #9caa9f35;
+  width:100%;
+  margin-top:auto;
+  padding:.913em 0;
+  font-size:.78em;
+  font-weight:600;
+  letter-spacing:.039em;
+}
+.stars span { display:inline-flex; align-items:center; gap:.332em; color:#c1c9c5; white-space:nowrap; }
+.stars svg { color:#788386; }
+.stars span.earned,.stars .earned svg { color:#ffd573; }
+.mission:hover,.mission:focus-visible { background:#304148; border-color:var(--accent); }
+.mission:hover img,.mission:focus-visible img { transform:scale(1.054); }
+[data-view="missions"] .difficulty p { min-height:0; }
+[data-view="survival"] .stand { margin-top:0; }
+[data-view="survival"] .recon img { max-height:18vh; }
+.result .stars { margin-top:1em; justify-content:center; background:#13242c; border-bottom:1px solid #9caa9f35; }
+.result .advice { border-left:2px solid var(--accent); padding-left:.937em; font-size:.856em; }
+@media (max-height:815px) {
+  [data-view="missions"] .panel { padding:1.17em 1.36em; }
+  [data-view="missions"] .panel header { margin-bottom:.828em; }
+  [data-view="missions"] .difficulty .tabs { margin-bottom:.37em; }
+  .mission .recon img { height:clamp(90px,14dvh,116px); }
+}
+@media (max-width:720px) {
+  .roster { grid-template-columns:1fr; gap:.717em; }
+  [data-view="missions"] .panel { width:min(495px,100%); padding:1em; font-size:17px; }
+  .mission .recon img { height:auto; aspect-ratio:3.2; }
+}
+@media (max-width:370px) {
+  .mission { padding:0 .75em; }
+  .mission .recon { margin:0 -.75em; width:calc(100% + 1.5em); }
+  .stars { gap:.672em; letter-spacing:0; font-size:.732em; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mission .recon img { transition:none; }
+}
+@media (max-width:1220px) {
+  #menu[data-view=missions] .utility { display:none; }
+}

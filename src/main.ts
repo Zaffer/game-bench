@@ -2,7 +2,7 @@ import './ui/menu.css'
 import './ui/hud.css'
 import { Shell } from './ui/shell'
 import { Hud } from './ui/hud'
-import { readProfile, saveProfile } from './profile'
+import { readProfile, recordRun, saveProfile } from './profile'
 import { Mixer } from './audio'
 import { Radio } from './radio'
 import { Input } from './input'
@@ -101,15 +101,6 @@ function select(choice:number) {
   }
 }
 
-function recordWaves() {
-  const w=battle.waves
-  if(!w) return
-  profile.bestWave=Math.max(profile.bestWave,w.completed)
-  profile.records.deck=Math.max(profile.records.deck||0,battle.score)
-  profile.best=Math.max(profile.best,battle.score)
-  saveProfile(profile)
-}
-
 function resume() {
   previous = performance.now()
   input.reset()
@@ -172,18 +163,14 @@ function frame(now:number) {
   if (battle.waves?.choices.length) {
     input.active=false
     input.reset()
-    recordWaves()
+    recordRun(profile,battle)
+    saveProfile(profile)
     audio.update('pause')
     shell.show('supply',battle)
   } else if (battle.state !== 'active') {
     input.active = false
     input.reset()
-    recordWaves()
-    profile.best = Math.max(battle.score,profile.best)
-    if (battle.state==='won') {
-      const id=battle.level.id
-      profile.records[id]=Math.max(battle.score,profile.records[id]||0)
-    }
+    recordRun(profile,battle)
     saveProfile(profile)
     audio.update('end')
     shell.show(battle.state,battle)

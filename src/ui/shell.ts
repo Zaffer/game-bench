@@ -1,3 +1,4 @@
+import { campaign, resultStars, advice, photo, scoreText, timeText } from './campaign'
 import { refit } from './refit'
 import type { Battle } from '../game/battle'
 import { difficulty } from '../game/difficulty'
@@ -20,10 +21,6 @@ interface Callbacks {
   settings: () => void
 }
 
-export const scoreText = (n:number) => String(n).padStart(6,'0')
-export function timeText(t:number) {
-  return [Math.floor(t/60), Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':')
-}
 const button = (action: string, ico: Icon, label: string, primary = false) =>
   '<button class="choice ' + (primary?'primary':'') + '" data-action="' + action + '">' +
     icon(ico)+'<span>'+label+'</span>'+(primary?'<i></i>':'')+'</button>'
@@ -52,7 +49,13 @@ export class Shell {
   private retry?:number
   private selected: Loadout
   screen: Screen = 'home'
-  renderer = 'Detecting…'
+  private backend = 'Detecting…'
+
+  set renderer(label:string) {
+    this.backend=label
+    const field=this.content.querySelector('.backend b')
+    if(field) field.textContent=label
+  }
 
   constructor(private profile: Profile, private callbacks: Callbacks) {
     this.selected = profile.loadout
@@ -133,20 +136,14 @@ export class Shell {
   }
 
   private missionPanel() {
-    const rows=missions.map((create,index)=>{
-      const level=create(), best=this.profile.records[level.id]
-      return `<button class="mission" data-action="launch-${index}">
-        <span class="number">0${index+1}</span>
-        <div><b>${level.name}</b><p>${level.briefing}</p>
-        ${best?'<small>Best '+scoreText(best)+'</small>':''}</div>
-        ${icon('play')}</button>`
-    })
-    this.panel('Missions',this.difficultyTabs()+'<div class="roster">'+rows.join('')+'</div>','Select a deployment')
+    const {tag,cards}=campaign(this.profile)
+    this.panel('Missions',this.difficultyTabs()+cards,tag)
   }
 
   private survivalPanel() {
     this.panel('Last Stand',`
       ${this.difficultyTabs()}
+      <div class="recon">${photo('deck')}</div>
       <div class="stand">
         ${icon('defense')}
         <div><b>Flight deck</b>
@@ -181,7 +178,7 @@ export class Shell {
       ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
       ${slider('radio','Radio')}${toggle('captions','Radio captions')}
       ${toggle('shake','Camera shake')}${toggle('assist','Stick aim assist')}
-      </div><div class="backend">Renderer <b>${this.renderer}</b></div>`,'System')
+      </div><div class="backend">Renderer <b>${this.backend}</b></div>`,'System')
   }
 
   get selection() { return this.selected }
@@ -216,6 +213,7 @@ export class Shell {
       <small>After action report &nbsp; // &nbsp; ${battle.level.name}</small>
       <h2>${won?'Extracted':battle.waves?'Overrun':'Mission failed'}</h2><p class="result-mode">${battle.mode} • ${battle.weapon.name}${battle.waves?' • Waves cleared '+battle.waves.completed:''}</p>
       <dl class="summary">${fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')}</dl>
+      ${won?(battle.waves?'':resultStars(battle)):'<p class="advice">'+advice(battle)+'</p>'}
       <nav class="choices">${next?button('launch-'+(this.profile.mission+1),'play','Next mission',true):''}
         ${button('deploy','reset',won?'Play again':'Retry',!next)}
         ${!won && this.profile.mode!=='recruit'?button('ease','medal','Retry on Recruit'):''}${button('home','home','Main menu')}</nav>
@@ -315,6 +313,17 @@ export class Shell {
     if (adjust && el instanceof HTMLInputElement) {
       el.value = String(Number(el.value) + adjust*5)
       el.dispatchEvent(new Event('input',{bubbles:true}))
+    } else if(this.screen==='missions' && offset && el && !el.closest('.utility,header')) {
+      // Follow the actual rows. The phone layout uses a single column.
+      const here=el.getBoundingClientRect()
+      const candidates=items.filter(item=>!item.closest('.utility,header')).map(item=>{
+        const there=item.getBoundingClientRect()
+        const dx=Math.abs(here.left+here.width/2-there.left-there.width/2)
+        const dy=(there.top-here.top)*offset
+        return {item,dx,dy}
+      }).filter(v=>v.dy>1).sort((a,b)=>a.dy-b.dy || a.dx-b.dx)
+      const next=candidates[0]?.item ?? this.menu.querySelector<HTMLElement>('.panel header button')
+      next?.focus()
     } else {
       const i = current < 0 ? 0 : (current+offset+adjust+items.length)%items.length
       items[i].focus()
