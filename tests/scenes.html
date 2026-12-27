@@ -104,6 +104,18 @@
       b.shoot({ x: 0.14, z: t.z - 3 }, 0, 76, 42, true)
       b.step(neutral())
     }
+    if (id === 'artillery') {
+      const t = b.armor.tank
+      Object.assign(p, { x: t.x + 0.73, z: t.z - 3.33, yaw: 1 })
+      b.armor.phase = 3
+      for (const [x, z, time] of [
+        [1, -0.85, 1.08],
+        [0.05, -0.24, 0.89],
+        [-2.36, 0.73, 0.76],
+      ])
+        b.salvos.push({ x: p.x + x, z: p.z + z, time, duration: 1.63, radius: 2.663 })
+      b.spawn({ x: p.x + 3.47, z: p.z - 1.7 }, 'rifle', true)
+    }
     if (id === 'tank') {
       const tank = b.armor.tank
       b.armor.yaw = 1.38
@@ -165,6 +177,15 @@
     }
     hud.update(b, input, id === 'close' ? 'Shoot the yellow rear grille for double damage.' : '')
     overlay.draw(0)
+    if (id === 'artillery') {
+      const center = stage.screen(p, 1.39)
+      const ctx = document.getElementById('overlay').getContext('2d')
+      const ratio = ctx.getTransform().a
+      const span = Math.round(1.6 * stage.scale * ratio)
+      const line = ctx.getImageData(center.x * ratio, center.y * ratio, span + 1, 1).data
+      if (line[3] > 10 || line[span * 4 + 3] < 40)
+        throw new Error('Mortar warnings should surround the operator without covering the helmet')
+    }
     if (id === 'close') {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       overlay.draw(0)

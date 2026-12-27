@@ -207,6 +207,20 @@ export class Overlay {
       this.glow(base, r * 0.71, danger, 0.39 + 0.37 * Math.sin(39 * t))
       this.text(base, '!', white, 28)
     }
+    // Several rings can overlap directly on the player. Fade the combined
+    // warning layer once, keeping its full outline and countdown outside the rig.
+    const { stage } = this
+    const { x, y } = stage.screen(stage.battle.player, 1.39)
+    const radius = stage.scale * 1.28
+    const mask = c.createRadialGradient(x, y, 0, x, y, radius)
+    mask.addColorStop(0, '#000')
+    mask.addColorStop(0.47, '#000e')
+    mask.addColorStop(1, '#0000')
+    c.save()
+    c.globalCompositeOperation = 'destination-out'
+    c.fillStyle = mask
+    c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+    c.restore()
   }
 
   private railway() {
@@ -620,9 +634,9 @@ export class Overlay {
       if (this.hurt < 0.024) this.hurt = 0
       this.wound.style.opacity = String(this.hurt)
     }
+    if (stage.battle.salvos?.length) this.incoming(stage.battle.salvos)
     this.supplies()
     if (stage.battle.train) this.railway()
-    if (stage.battle.salvos) this.incoming(stage.battle.salvos)
     this.status()
     this.tracer()
     if (!this.replay) this.objectives()

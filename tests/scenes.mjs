@@ -24,6 +24,7 @@ try {
     'supply-' + SURVIVAL,
     'supply-3',
     'tank-3',
+    'artillery-3',
     'rear-3',
     'uplink-1',
     'river-4',
