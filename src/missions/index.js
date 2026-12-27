@@ -4,4 +4,5 @@ import { night } from './night.js';
 import { field } from './field.js';
 import { rail } from './rail.js';
 import { snow } from './snow.js';
-export const MISSIONS = [coast, desert, night, field, rail, snow];
+import { city } from './city.js';
+export const MISSIONS = [coast, desert, night, field, rail, snow, city];

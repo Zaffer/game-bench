@@ -100,7 +100,7 @@ export class AudioEngine {
 
 // Adaptive score. Four layers over a two-bar cell; intensity 0..3 opens layers and filters, theatre picks key and tempo.
 const SCORES = {
-  menu: { bpm: 76, root: 38, prog: [0, 0, -4, -2], scale: [0, 3, 5, 7, 10] }, coast: { bpm: 112, root: 38, prog: [0, 0, 3, -2], scale: [0, 3, 5, 7, 10] }, desert: { bpm: 118, root: 40, prog: [0, 1, 0, -2], scale: [0, 1, 4, 5, 7] }, night: { bpm: 124, root: 36, prog: [0, 0, -2, 1], scale: [0, 3, 6, 7, 10] }, field: { bpm: 108, root: 41, prog: [0, -4, 3, -2], scale: [0, 3, 5, 7, 8] }, boss: { bpm: 138, root: 36, prog: [0, 0, 1, -1], scale: [0, 1, 3, 6, 7], riff: [0, 0, 12, 0, 0, 10, 0, 0, 7, 0, 0, 6, 0, 3, 1, 0] }, rail: { bpm: 120, root: 39, prog: [0, 0, 1, -4], scale: [0, 1, 3, 7, 8] }, snow: { bpm: 128, root: 37, prog: [0, 3, -4, -2], scale: [0, 2, 3, 7, 10] },
+  menu: { bpm: 76, root: 38, prog: [0, 0, -4, -2], scale: [0, 3, 5, 7, 10] }, coast: { bpm: 112, root: 38, prog: [0, 0, 3, -2], scale: [0, 3, 5, 7, 10] }, desert: { bpm: 118, root: 40, prog: [0, 1, 0, -2], scale: [0, 1, 4, 5, 7] }, night: { bpm: 124, root: 36, prog: [0, 0, -2, 1], scale: [0, 3, 6, 7, 10] }, field: { bpm: 108, root: 41, prog: [0, -4, 3, -2], scale: [0, 3, 5, 7, 8] }, boss: { bpm: 138, root: 36, prog: [0, 0, 1, -1], scale: [0, 1, 3, 6, 7], riff: [0, 0, 12, 0, 0, 10, 0, 0, 7, 0, 0, 6, 0, 3, 1, 0] }, city: { bpm: 116, root: 40, prog: [0, -4, -2, 3], scale: [0, 2, 3, 7, 8] }, rail: { bpm: 120, root: 39, prog: [0, 0, 1, -4], scale: [0, 1, 3, 7, 8] }, snow: { bpm: 128, root: 37, prog: [0, 3, -4, -2], scale: [0, 2, 3, 7, 10] },
 };
 class Music {
   constructor(a) { this.a = a; this.step = 0; this.next = 0; this.i = 0; this.target = 0; this.on = false; this.set('menu'); setInterval(() => this.tick(), 40); }

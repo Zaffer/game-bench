@@ -1,7 +1,7 @@
 // Lifetime tallies and commendations. Checked once at every debrief; each pays requisition the first time.
 export const COMMENDATIONS = [
   { id: 'first', name: 'Wet boots', desc: 'Finish First Light', pay: 300, of: (s) => [s.done.coast ? 1 : 0, 1] },
-  { id: 'all', name: 'Tour complete', desc: 'Finish all six operations', pay: 2500, of: (s, n) => [Object.keys(s.done).length, n] },
+  { id: 'all', name: 'Tour complete', desc: 'Finish all seven operations', pay: 2500, of: (s, n) => [Object.keys(s.done).length, n] },
   { id: 'stars', name: 'Highly decorated', desc: 'Three stars on every operation', pay: 4000, of: (s, n) => [Object.values(s.done).reduce((a, d) => a + d.stars, 0), n * 3] },
   { id: 'vet', name: 'Asked for it', desc: 'Finish any operation on Veteran', pay: 1500, of: (s) => [s.life.vet ?? 0, 1] },
   { id: 'dc', name: 'That was us', desc: 'One hundred danger-close kills', pay: 1500, of: (s) => [s.life.dc ?? 0, 100] },
