@@ -93,7 +93,7 @@ export class FieldShadows {
     this.mesh.setMatrixAt(this.mesh.count++, target.matrix)
   }
 
-  sync(battle: Battle, objects: Map<Cover, Mesh>, troops: ReadonlyMap<Enemy, { root: Group }>) {
+  sync(battle: Battle, objects: Map<Cover, Mesh>, troops: ReadonlyMap<Enemy, { root: Group }>, boarding = 0) {
     this.mesh.count = 0
     const p = battle.player
     if (battle.state !== 'won') this.add(p, 1.653, p.rolling ? 2.1 : 3.145, 0.638)
@@ -103,7 +103,7 @@ export class FieldShadows {
     for (const e of battle.enemies) this.add(e, e.radius * 3.323, e.radius * 5.981, e.radius * 1.453)
     for (const [e, model] of troops) {
       if (e.hp > 0 || !e.impact) continue
-      const scale = e.radius * Math.min(1, (e.impact.time + 0.68 - battle.elapsed) * 5)
+      const scale = e.radius * Math.min(1, (e.impact.time + 0.68 - battle.elapsed - boarding) * 5)
       this.add(model.root.position, scale * 3.25, scale * 5.84, 0.059, e.impact.yaw)
     }
     for (const item of battle.supplies) {

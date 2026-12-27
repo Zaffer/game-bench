@@ -123,7 +123,7 @@ export class Stage {
     this.setLighting()
     this.operator = operator(battle.loadout, outfit)
     this.scene.add(this.world.group, this.operator.root)
-    this.syncActors()
+    this.syncActors(0)
     if (!quality.shadows) {
       this.decals = new FieldShadows()
       this.scene.add(this.decals.mesh)
@@ -238,7 +238,7 @@ export class Stage {
     this.focus.z = this.lead ? clamp(dz * 0.093, -zLimit, zLimit) : 0
   }
 
-  private syncActors() {
+  private syncActors(boarding: number) {
     const battle = this.battle
     // Boarding continues after the final tick. Reset the visual pose so a
     // hit, reload or roll at the edge of the pad doesn't last the whole lift.
@@ -252,20 +252,21 @@ export class Stage {
           velocity: { x: 0, z: 0 },
         }
       : battle.player
-    this.operator.sync(actor, battle.elapsed)
+    const time = battle.elapsed + boarding
+    this.operator.sync(actor, time)
     battle.patrol?.team.forEach((r, i) => {
       if (!this.patrol[i]) {
         this.patrol[i] = ranger()
         this.scene.add(this.patrol[i].root)
       }
-      this.patrol[i].sync(r, battle.elapsed)
+      this.patrol[i].sync(boarding ? { ...r, recoil: 0, velocity: { x: 0, z: 0 } } : r, time)
     })
     if (battle.drone && !this.wingman) {
       this.wingman = new Wingman()
       this.scene.add(this.wingman.body)
     }
-    if (this.wingman) this.wingman.sync(battle.drone, battle.elapsed)
-    this.platoon.sync(battle)
+    if (this.wingman) this.wingman.sync(battle.drone, time)
+    this.platoon.sync(battle, boarding)
   }
 
   restart(battle: Battle, outfit = this.outfit) {
@@ -332,13 +333,16 @@ export class Stage {
     }
     this.sun.position.set(c.x - 26, 36, c.z - 16)
     this.sun.target.position.set(c.x, 0, c.z)
-    this.syncActors()
-    this.world.sync(this.battle)
-    this.strike.sync(p, this.battle.strike)
+    // The run is over, but in-flight effects, falling troops and weather
+    // finish in real time without advancing the score, AI or replay.
+    const boarding = this.departing ? this.airlift.boardingTime + dt : 0
+    this.syncActors(boarding)
+    this.world.sync(this.battle, boarding)
+    this.strike.sync(p, this.battle.strike, boarding)
     this.markers.sync(this.battle)
     this.markers.root.visible = this.battle.state !== 'won'
     this.airlift.sync(this.battle, dt, this.operator.root, this.patrol)
-    this.decals?.sync(this.battle, this.world.props, this.platoon.active)
+    this.decals?.sync(this.battle, this.world.props, this.platoon.active, boarding)
     this.renderer.render(this.scene, this.camera)
   }
 }

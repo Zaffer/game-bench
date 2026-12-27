@@ -241,6 +241,9 @@ export class Airlift {
   private tether = new Vector3()
   private down = new Vector3(0, -1, 0)
   private departure = 0
+  get boardingTime() {
+    return this.departure
+  }
   get departed() {
     return this.departure >= 2.12
   }

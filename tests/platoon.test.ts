@@ -79,3 +79,28 @@ test('the reserve remains bounded over mixed attacks, restarts and simultaneous 
   }
   expect(scene.children.length).toBeLessThanOrEqual(30)
 })
+
+test('boarding clears fallen units and hit flashes without changing the final combat tick', () => {
+  const b = new Battle(flightDeck())
+  const squad = new Platoon(new Scene())
+  b.spawn({ x: 0, z: -4 }, 'rifle')
+  b.spawn({ x: 7, z: -4 }, 'heavy')
+  squad.sync(b)
+  b.shoot({ x: 0, z: -3 }, Math.PI, 78, 100, true)
+  b.step(neutral())
+  expect(b.enemies.length).toBe(1)
+  const enemy = b.enemies[0]
+  enemy.flash = 0.1
+  b.state = 'won'
+  const before = JSON.stringify(enemy)
+  const end = b.elapsed
+  squad.sync(b)
+  const unit = squad.active.get(enemy)!
+  expect(unit.material.emissive.r).toBeGreaterThan(0)
+  expect(squad.active.size).toBe(2)
+  squad.sync(b, 1)
+  expect(squad.active.size).toBe(1)
+  expect(unit.material.emissive.r).toBe(0)
+  expect(b.elapsed).toBe(end)
+  expect(JSON.stringify(enemy)).toBe(before)
+})

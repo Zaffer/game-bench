@@ -264,7 +264,7 @@ export class Effects {
     }
     this.shake *= Math.exp(-dt * 13)
     this.dustTime -= dt
-    if (this.dustTime <= 0 && Math.hypot(p.velocity.x, p.velocity.z) > 2.2) {
+    if (battle.state !== 'won' && this.dustTime <= 0 && Math.hypot(p.velocity.x, p.velocity.z) > 2.2) {
       this.dustTime = p.rolling ? 0.016 : 0.092
       this.scatter(p, 0.091, 'dust', p.rolling ? 4 : 2, 0.13, 1.3, 0.33, [0xe6ac71, 0xfac27a, 0xbc8656])
     }
@@ -320,6 +320,7 @@ export class Effects {
         this.instance(this.chips, f.color)
       }
     }
+    this.ordnance.visible = battle.state !== 'won'
     if (battle.salvos) {
       for (const drop of battle.salvos) {
         const y = (drop.duration - drop.time) * 37

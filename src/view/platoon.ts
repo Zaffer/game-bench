@@ -1,3 +1,4 @@
+import { angle, clamp, deltaAngle } from '../game/math'
 import type { Scene } from 'three/webgpu'
 import type { Battle, Enemy } from '../game/battle'
 import type { Role } from '../game/level'
@@ -37,13 +38,29 @@ export class Platoon {
     for (const [e, unit] of this.active) this.release(e, unit)
   }
 
-  sync(b: Battle) {
+  sync(b: Battle, boarding = 0) {
+    const time = b.elapsed + boarding
     for (const [e, unit] of this.active) {
-      if (e.hp <= 0 && !unit.fall(e, b.elapsed, b.level)) this.release(e, unit)
+      if (e.hp <= 0 && !unit.fall(e, time, b.level)) this.release(e, unit)
     }
     for (const e of b.enemies) {
       const unit = this.active.get(e) ?? this.deploy(e)
-      unit.sync(e, b.elapsed)
+      if (!boarding) {
+        unit.sync(e, time)
+        continue
+      }
+      const stop = clamp(1 - boarding * 5, 0, 1)
+      const aim = angle(e, b.level.extract)
+      unit.sync(
+        {
+          ...e,
+          flash: Math.max(0, e.flash - boarding),
+          recoil: Math.max(0, e.recoil - boarding),
+          velocity: { x: e.velocity.x * stop, z: e.velocity.z * stop },
+          yaw: e.yaw + deltaAngle(e.yaw, aim) * clamp(boarding - 0.24, 0, 1),
+        },
+        time,
+      )
     }
   }
 }

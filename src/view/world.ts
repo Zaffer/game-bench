@@ -92,8 +92,9 @@ export class World {
     level.cover.forEach((b, i) => this.props.set(b, meshes[i]))
   }
 
-  sync(battle: Battle) {
-    const { player: p, elapsed: time } = battle
+  sync(battle: Battle, boarding = 0) {
+    const p = battle.player,
+      time = battle.elapsed + boarding
     // Fade foreground scenery only for a real open firing lane. Leave
     // walls between the player and a hidden defender fully opaque.
     const exposed = battle.enemies.filter((e) => e.awake && distance(p, e) < 14 && battle.clear(p, e))
@@ -111,7 +112,7 @@ export class World {
       const vehicle = this.stock.get(mesh)
       if (vehicle && battle.train) {
         vehicle.skin.track(p)
-        const hit = Math.max(b.flash - 0.038, 0)
+        const hit = Math.max(b.flash - boarding - 0.038, 0)
         vehicle.skin.material.emissive.setRGB(hit * 4.6, hit * 1.87, hit)
         mesh.position.set(b.x, 0, b.z)
         vehicle.turret?.sync(battle.train.guns[vehicle.slot], time)
@@ -120,14 +121,14 @@ export class World {
       if (b.kind === 'tank' && this.armorSkin) {
         mesh.position.set(b.x, 0, b.z)
         this.armorSkin.track(p)
-        const hit = Math.max(b.flash - 0.044, 0) * 0.37
+        const hit = Math.max(b.flash - boarding - 0.044, 0) * 0.37
         this.armorSkin.material.emissive.setRGB(hit * 8, hit * 4, hit * 2)
         continue
       }
       if (b.kind === 'carrier') mesh.position.set(b.x, 0.017 * Math.sin(time * 25), b.z)
       if (!(mesh.material instanceof MeshLambertMaterial)) continue
       const mat = mesh.material
-      const hit = b.flash
+      const hit = Math.max(0, b.flash - boarding)
       mat.emissive.setRGB(hit * 8, hit * 4, hit * 2)
       const tall =
         b.kind === 'hut' ||

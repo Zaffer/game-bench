@@ -114,18 +114,19 @@ export class StrikeView {
     }
   }
 
-  sync(player: Point, pass?: Strike) {
+  sync(player: Point, pass?: Strike, boarding = 0) {
     this.root.visible = !!pass
     if (!pass) return
+    const time = pass.time + boarding
     this.skin.track(player)
     this.root.position.set(pass.x, 0, pass.z)
     this.root.rotation.y = pass.yaw
     for (const [i, spot] of this.spots.entries()) {
-      spot.visible = i >= pass.hits && pass.time > i * 0.047
+      spot.visible = !boarding && i >= pass.hits && pass.time > i * 0.047
       spot.scale.setScalar(0.816 + 0.146 * Math.sin(pass.time * 12 - 2 * i))
     }
-    for (const bar of this.beams) bar.visible = pass.hits === 0
-    this.craft.position.set(0.46, 7.68, (pass.time - 0.71) * 46)
-    this.craft.rotation.z = -0.144 + pass.time * 0.13
+    for (const bar of this.beams) bar.visible = !boarding && pass.hits === 0
+    this.craft.position.set(0.46, 7.68, (time - 0.71) * 46)
+    this.craft.rotation.z = -0.144 + time * 0.13
   }
 }
