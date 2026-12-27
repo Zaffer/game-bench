@@ -105,6 +105,13 @@ export class Stage {
     this.sky.intensity=port ? 1.53 : 1.72
     this.sun.color.setHex(port ? 0xffd0ba : 0xffe2b9)
     this.sun.intensity=port ? 2.49 : 2.86
+    if (this.battle.level.id==='deck') {
+      this.sky.color.setHex(0xa5cefc)
+      this.sky.groundColor.setHex(0x758abd)
+      this.sky.intensity=1.89
+      this.sun.color.setHex(0xffc59b)
+      this.sun.intensity=2.195
+    }
     if (this.battle.level.id==='summit') {
       this.sky.color.setHex(0xcdedff)
       this.sky.groundColor.setHex(0x879ec7)

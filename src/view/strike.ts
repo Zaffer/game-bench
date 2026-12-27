@@ -3,7 +3,7 @@ import { STRIKE_COUNT, STRIKE_GAP, STRIKE_START } from '../game/equipment'
 import type { Strike } from '../game/battle'
 import { Kit } from './geometry'
 
-function attackJet() {
+export function attackJet() {
   const kit = new Kit()
   const light = 0xb5c3c6
   const gray = 0x839598

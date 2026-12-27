@@ -1,4 +1,5 @@
-import { snowfield } from './weather'
+import { deckJets } from './deck'
+import { precipitation } from './weather'
 import type { Battle } from '../game/battle'
 import { TankRig } from './tank'
 import { Group, Mesh, MeshLambertMaterial } from 'three/webgpu'
@@ -27,7 +28,7 @@ export class World {
   readonly group = new Group()
   readonly props = new Map<Cover, Mesh>()
   private rig?:TankRig
-  private snow?:ReturnType<typeof snowfield>
+  private weather?:ReturnType<typeof precipitation>
   private sea?: ReturnType<typeof water>
 
   constructor(level:Level, dynamicShadows:boolean) {
@@ -48,11 +49,12 @@ export class World {
     const ground=surface(level,dynamicShadows ? []:fixed)
     ground.receiveShadow=true
     this.group.add(ground)
-    if(level.id==='summit') {
-      this.snow=snowfield()
-      this.group.add(this.snow.mesh)
+    if(level.id==='summit'||level.id==='deck') {
+      this.weather=precipitation(level.id==='deck'?'rain':'snow')
+      this.group.add(this.weather.mesh)
     }
-    if(level.id==='harbor') {
+    if(level.id==='deck') this.group.add(deckJets(level))
+    if(level.id==='harbor'||level.id==='deck') {
       this.sea=water(level)
       this.group.add(this.sea.surface)
     }
@@ -67,7 +69,7 @@ export class World {
   sync(battle:Battle) {
     const {player:p,elapsed:time}=battle
     if (battle.armor) this.rig?.sync(battle.armor)
-    if(this.snow) this.snow.clock.value=time
+    if(this.weather) this.weather.clock.value=time
     if(this.sea) this.sea.clock.value=time
     for (const [b,mesh] of this.props) {
       mesh.visible=b.hp>0

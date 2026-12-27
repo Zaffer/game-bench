@@ -26,7 +26,7 @@ export class Effects {
   private dustTime = 0
   private washTime = 0
   private exhaust=0
-  private winter=false
+  private footprint?:number[]
   shake = 0
 
   constructor(scene: Scene) {
@@ -43,7 +43,7 @@ export class Effects {
 
   private scatter(p: Point, y: number, type: Fragment['type'], n: number, size: number, speed: number,
     duration: number, palette: number[], yaw = 0, spread = Math.PI) {
-    if(this.winter && type==='dust') palette=[0xd8fbff,0xa4b7cf,0x93a6b6]
+    if(this.footprint && type==='dust') palette=this.footprint
     const rng = this.rng
     for (let i = 0; i < n; i++) {
       const a = yaw + rng.range(-spread,spread)
@@ -116,7 +116,8 @@ export class Effects {
 
   step(battle: Battle, dt: number) {
     const p = battle.player
-    this.winter=battle.level.id==='summit'
+    this.footprint=battle.level.id==='summit' ? [0xd8fbff,0xa4b7cf,0x93a6b6]
+      : battle.level.id==='deck'||battle.level.id==='harbor' ? [0x7191b3,0x587184,0x6e7f90] : undefined
     this.exhaust-=dt
     if (this.exhaust<=0) {
       const a=battle.armor

@@ -1,3 +1,4 @@
+import { hull, paintDeck } from './deck'
 import { paintSummit, ridgeline } from './summit'
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three/webgpu'
 import type { Level } from '../game/level'
@@ -12,7 +13,7 @@ import { boulder } from './scenery'
 /** Paint the earth once, at map scale, including tracks and contact shading. */
 export function surface(level: Level, fixed: Mesh[]) {
   const winter = level.id === 'summit'
-  const port = level.id === 'harbor'
+  const port = level.id === 'harbor'||level.id==='deck'
   const size = Math.max(level.depth, level.width) + (port?2:42)
   const canvas = document.createElement('canvas')
   const pixels = canvas.width = canvas.height = 2048
@@ -36,7 +37,9 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.fillRect(-1,-1,2,2)
     c.restore()
   }
-  if (port) {
+  if(level.id==='deck') {
+    paintDeck(c,level)
+  } else if (port) {
     paintPort(c,level)
   } else if(winter) {
     paintSummit(c)
@@ -198,6 +201,7 @@ function perimeter(k: Kit, length: number) {
 
 export function dressing(level: Level) {
   if (level.id==='harbor') return dockside(level)
+  if(level.id==='deck') return hull(level)
   const rng = new Random(713)
   const k = new Kit()
   const w = level.width / 2, d = level.depth / 2
