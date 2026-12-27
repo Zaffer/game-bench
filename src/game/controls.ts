@@ -13,16 +13,21 @@ export interface Command {
   // One-shot actions keep the bearing at press time, independently of
   // continuous movement and rifle aim sampled on the next simulation tick.
   atPress?: {
-    shotYaw?:number
-    rollYaw?:number
-    strikeYaw?:number
-    grenade?:{yaw:number; range:number}
+    shotYaw?: number
+    rollYaw?: number
+    strikeYaw?: number
+    grenade?: { yaw: number; range: number }
   }
 }
 
 export function neutral(): Command {
   return {
-    move: { x: 0, z: 0 }, aim: { x: 0, z: 0 },
-    fire: false, grenade: false, strike: false, roll: false, reload: false,
+    move: { x: 0, z: 0 },
+    aim: { x: 0, z: 0 },
+    fire: false,
+    grenade: false,
+    strike: false,
+    roll: false,
+    reload: false,
   }
 }

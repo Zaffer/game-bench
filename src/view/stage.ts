@@ -1,7 +1,13 @@
 import { Wingman } from './wingman'
 import {
-  PCFShadowMap, Color, DirectionalLight, HemisphereLight, OrthographicCamera,
-  Scene, UnsignedByteType, WebGPURenderer,
+  PCFShadowMap,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  OrthographicCamera,
+  Scene,
+  UnsignedByteType,
+  WebGPURenderer,
 } from 'three/webgpu'
 import type { Point } from '../game/math'
 import type { Outfit } from '../progress'
@@ -18,7 +24,8 @@ import { FieldShadows } from './shadows'
 import { Effects } from './effects'
 import { TILT, FIRE_HEIGHT } from './projection'
 
-const SIN = Math.sin(TILT), COS = Math.cos(TILT)
+const SIN = Math.sin(TILT),
+  COS = Math.cos(TILT)
 
 export interface Quality {
   msaa: boolean
@@ -27,27 +34,33 @@ export interface Quality {
   maxPixels?: number
 }
 
-export async function chooseQuality(preset:Graphics='auto'): Promise<Quality> {
+export async function chooseQuality(preset: Graphics = 'auto'): Promise<Quality> {
   // The DOM, reticle and hit feedback stay at native resolution for all
   // presets. Only the WebGPU scene pays the cost of a high sample count.
-  const high={msaa:true, shadows:2048, pixelRatio:Math.min(1.75,devicePixelRatio), maxPixels:3700000}
-  if(preset==='high') return high
-  const adapter = await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}).catch(()=>null)
+  const high = { msaa: true, shadows: 2048, pixelRatio: Math.min(1.75, devicePixelRatio), maxPixels: 3700000 }
+  if (preset === 'high') return high
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null)
   const software = !adapter || adapter.info?.isFallbackAdapter || adapter.info?.architecture === 'swiftshader'
-  if(preset==='performance') return {msaa:false,shadows:0,pixelRatio:1,maxPixels:software?465000:1150000}
-  if(software) return {msaa:false,shadows:0,pixelRatio:1,maxPixels:690000}
-  if(matchMedia('(pointer:coarse)').matches) {
-    return {msaa:true,shadows:0,pixelRatio:Math.min(1.55,devicePixelRatio),maxPixels:1490000}
+  if (preset === 'performance')
+    return { msaa: false, shadows: 0, pixelRatio: 1, maxPixels: software ? 465000 : 1150000 }
+  if (software) return { msaa: false, shadows: 0, pixelRatio: 1, maxPixels: 690000 }
+  if (matchMedia('(pointer:coarse)').matches) {
+    return { msaa: true, shadows: 0, pixelRatio: Math.min(1.55, devicePixelRatio), maxPixels: 1490000 }
   }
   return high
 }
 
-function makeRenderer(canvas:HTMLCanvasElement,quality:Quality,forceWebGL=false) {
-  const renderer=new WebGPURenderer({
-    canvas,forceWebGL,antialias:quality.msaa,alpha:false,powerPreference:'high-performance',outputBufferType:UnsignedByteType,
+function makeRenderer(canvas: HTMLCanvasElement, quality: Quality, forceWebGL = false) {
+  const renderer = new WebGPURenderer({
+    canvas,
+    forceWebGL,
+    antialias: quality.msaa,
+    alpha: false,
+    powerPreference: 'high-performance',
+    outputBufferType: UnsignedByteType,
   })
-  renderer.shadowMap.enabled=!!quality.shadows
-  renderer.shadowMap.type=PCFShadowMap
+  renderer.shadowMap.enabled = !!quality.shadows
+  renderer.shadowMap.type = PCFShadowMap
   return renderer
 }
 
@@ -56,103 +69,110 @@ export class Stage {
   readonly fx: Effects
   motion = true
   lead = true
-  readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
+  readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 150)
   renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
   private wingman?: Wingman
   private strike = new StrikeView()
   private airlift = new Airlift()
-  get departing() { return this.battle.state==='won' && !this.battle.practice }
-  get departed() { return this.airlift.departed }
+  get departing() {
+    return this.battle.state === 'won' && !this.battle.practice
+  }
+  get departed() {
+    return this.airlift.departed
+  }
   private markers = new Markers()
   private decals?: FieldShadows
-  private patrol:ReturnType<typeof ranger>[]=[]
+  private patrol: ReturnType<typeof ranger>[] = []
   private operator: ReturnType<typeof operator>
-  private platoon=new Platoon(this.scene)
+  private platoon = new Platoon(this.scene)
   private world: World
   private sky = new HemisphereLight()
   private center: Point
-  private focus: Point = {x: 0, z: -1}
+  private focus: Point = { x: 0, z: -1 }
   private rng = new Random(685)
   private wide = 0
   scale = 1
   width = 1
   height = 1
 
-  constructor(canvas: HTMLCanvasElement, public battle: Battle,
-    private quality: Quality = {msaa:true, shadows:2048,pixelRatio:Math.min(1.75,devicePixelRatio)},
-    public outfit:Outfit='dune') {
-    this.renderer=makeRenderer(canvas,quality)
+  constructor(
+    canvas: HTMLCanvasElement,
+    public battle: Battle,
+    private quality: Quality = { msaa: true, shadows: 2048, pixelRatio: Math.min(1.75, devicePixelRatio) },
+    public outfit: Outfit = 'dune',
+  ) {
+    this.renderer = makeRenderer(canvas, quality)
     const { level, player } = battle
     this.center = { x: player.x, z: player.z - 1 }
     this.scene.background = new Color(0xc58a53)
     this.scene.add(this.sky)
     this.sun.position.set(-13, 18, -8)
     this.sun.castShadow = !!quality.shadows
-    this.sun.shadow.mapSize.set(quality.shadows,quality.shadows)
-    this.sun.shadow.bias = -.00034
-    this.sun.shadow.normalBias = .037
+    this.sun.shadow.mapSize.set(quality.shadows, quality.shadows)
+    this.sun.shadow.bias = -0.00034
+    this.sun.shadow.normalBias = 0.037
     const cam = this.sun.shadow.camera
     cam.left = cam.bottom = -19
     cam.right = cam.top = 19
-    cam.near = .5
+    cam.near = 0.5
     cam.far = 83
     cam.updateProjectionMatrix()
     this.scene.add(this.sun, this.sun.target)
-    this.world = new World(level,!!quality.shadows)
+    this.world = new World(level, !!quality.shadows)
     this.setLighting()
-    this.operator = operator(battle.loadout,outfit)
-    this.scene.add(this.world.group,this.operator.root)
+    this.operator = operator(battle.loadout, outfit)
+    this.scene.add(this.world.group, this.operator.root)
     this.syncActors()
     if (!quality.shadows) {
       this.decals = new FieldShadows()
       this.scene.add(this.decals.mesh)
     }
-    this.scene.add(this.markers.root,this.airlift.root,this.strike.root)
+    this.scene.add(this.markers.root, this.airlift.root, this.strike.root)
     this.fx = new Effects(this.scene)
     this.resize()
   }
 
   private setLighting() {
-    const port=this.battle.level.id==='harbor'
+    const port = this.battle.level.id === 'harbor'
     this.sky.color.setHex(port ? 0xc1dcff : 0xfffaff)
     this.sky.groundColor.setHex(port ? 0x8294cb : 0xe2b29c)
-    this.sky.intensity=port ? 1.53 : 1.72
+    this.sky.intensity = port ? 1.53 : 1.72
     this.sun.color.setHex(port ? 0xffd0ba : 0xffe2b9)
-    this.sun.intensity=port ? 2.49 : 2.86
-    if (this.battle.level.id==='deck') {
+    this.sun.intensity = port ? 2.49 : 2.86
+    if (this.battle.level.id === 'deck') {
       this.sky.color.setHex(0xa5cefc)
       this.sky.groundColor.setHex(0x758abd)
-      this.sky.intensity=1.89
+      this.sky.intensity = 1.89
       this.sun.color.setHex(0xffc59b)
-      this.sun.intensity=2.195
+      this.sun.intensity = 2.195
     }
-    if (this.battle.level.id==='summit') {
+    if (this.battle.level.id === 'summit') {
       this.sky.color.setHex(0xcdedff)
       this.sky.groundColor.setHex(0x879ec7)
-      this.sky.intensity=1.51
+      this.sky.intensity = 1.51
       this.sun.color.setHex(0xffedd4)
-      this.sun.intensity=2.36
+      this.sun.intensity = 2.36
     }
-    if(this.battle.level.id==='terminal') {
+    if (this.battle.level.id === 'terminal') {
       this.sky.color.setHex(0xc0ceff)
       this.sky.groundColor.setHex(0x686794)
-      this.sky.intensity=1.39
+      this.sky.intensity = 1.39
       this.sun.color.setHex(0xacd6ff)
-      this.sun.intensity=2.12
+      this.sun.intensity = 2.12
     }
-    if(this.battle.level.id==='delta') {
+    if (this.battle.level.id === 'delta') {
       this.sky.color.setHex(0xd8faff)
       this.sky.groundColor.setHex(0x6fb487)
-      this.sky.intensity=1.61
+      this.sky.intensity = 1.61
       this.sun.color.setHex(0xffedaf)
-      this.sun.intensity=2.927
+      this.sun.intensity = 2.927
     }
-    if (this.battle.level.id==='canyon') {
+    if (this.battle.level.id === 'canyon') {
       this.sky.color.setHex(0xfad5c9)
       this.sky.groundColor.setHex(0xf99c71)
       this.sun.color.setHex(0xffd19e)
-      this.sun.intensity=3.75
+      this.sun.intensity = 3.75
     }
   }
 
@@ -164,10 +184,10 @@ export class Stage {
 
   /** Reupload the existing scene, including half-destroyed cover, moving
    * vehicles and particles. A fresh canvas can switch graphics APIs. */
-  async reconnect(canvas:HTMLCanvasElement,forceWebGL:boolean) {
-    this.renderer.onDeviceLost=()=>{}
+  async reconnect(canvas: HTMLCanvasElement, forceWebGL: boolean) {
+    this.renderer.onDeviceLost = () => {}
     await this.renderer.dispose()
-    this.renderer=makeRenderer(canvas,this.quality,forceWebGL)
+    this.renderer = makeRenderer(canvas, this.quality, forceWebGL)
     this.resize()
     await this.init()
   }
@@ -177,16 +197,17 @@ export class Stage {
     this.height = window.innerHeight
     const limit = this.quality.maxPixels ?? Infinity
     const maxRatio = Math.sqrt(limit / (this.width * this.height))
-    this.renderer.setPixelRatio(Math.min(maxRatio,this.quality.pixelRatio))
-    this.renderer.setSize(this.width,this.height,false)
+    this.renderer.setPixelRatio(Math.min(maxRatio, this.quality.pixelRatio))
+    this.renderer.setSize(this.width, this.height, false)
     this.frameView()
   }
 
   private frameView() {
-    this.scale = Math.min(this.width / 18, this.height / 16)*(1-.226*this.wide)
-    if(this.battle.practice) this.scale=Math.min(this.width/21.51,this.height/18.22)
-    const halfW = this.width * .5 / this.scale, halfH = this.height * .5 / this.scale
-    Object.assign(this.camera,{left: -halfW, right: halfW, top: halfH, bottom: -halfH})
+    this.scale = Math.min(this.width / 18, this.height / 16) * (1 - 0.226 * this.wide)
+    if (this.battle.practice) this.scale = Math.min(this.width / 21.51, this.height / 18.22)
+    const halfW = (this.width * 0.5) / this.scale,
+      halfH = (this.height * 0.5) / this.scale
+    Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH })
     this.camera.updateProjectionMatrix()
   }
 
@@ -207,51 +228,52 @@ export class Stage {
 
   aim(at: Point) {
     const p = this.battle.player
-    const dx = at.x - p.x, dz = at.z - p.z
+    const dx = at.x - p.x,
+      dz = at.z - p.z
     // Keep the camera close to the operator even on rapid aim reversals.
     // Screen-space caps also bound movement on narrow portrait displays.
-    const xLimit=Math.min(.95,this.width/(24*this.scale))
-    const zLimit=Math.min(.803,this.height/(24*this.scale*SIN))
-    this.focus.x = this.lead ? clamp(dx*.093,-xLimit,xLimit) : 0
-    this.focus.z = this.lead ? clamp(dz*.093,-zLimit,zLimit) : 0
+    const xLimit = Math.min(0.95, this.width / (24 * this.scale))
+    const zLimit = Math.min(0.803, this.height / (24 * this.scale * SIN))
+    this.focus.x = this.lead ? clamp(dx * 0.093, -xLimit, xLimit) : 0
+    this.focus.z = this.lead ? clamp(dz * 0.093, -zLimit, zLimit) : 0
   }
 
   private syncActors() {
     const battle = this.battle
-    this.operator.sync(battle.player,battle.elapsed)
-    battle.patrol?.team.forEach((r,i)=>{
-      if(!this.patrol[i]) {
-        this.patrol[i]=ranger()
+    this.operator.sync(battle.player, battle.elapsed)
+    battle.patrol?.team.forEach((r, i) => {
+      if (!this.patrol[i]) {
+        this.patrol[i] = ranger()
         this.scene.add(this.patrol[i].root)
       }
-      this.patrol[i].sync(r,battle.elapsed)
+      this.patrol[i].sync(r, battle.elapsed)
     })
-    if(battle.drone && !this.wingman) {
-      this.wingman=new Wingman()
+    if (battle.drone && !this.wingman) {
+      this.wingman = new Wingman()
       this.scene.add(this.wingman.body)
     }
-    if(this.wingman) this.wingman.sync(battle.drone,battle.elapsed)
+    if (this.wingman) this.wingman.sync(battle.drone, battle.elapsed)
     this.platoon.sync(battle)
   }
 
-  restart(battle: Battle,outfit=this.outfit) {
-    this.outfit=outfit
+  restart(battle: Battle, outfit = this.outfit) {
+    this.outfit = outfit
     release(this.operator.root)
     this.platoon.clear()
-    for(const r of this.patrol) release(r.root)
-    this.patrol.length=0
+    for (const r of this.patrol) release(r.root)
+    this.patrol.length = 0
     this.fx.clear()
-    if (this.battle.level.id!==battle.level.id) {
+    if (this.battle.level.id !== battle.level.id) {
       release(this.world.group)
-      this.world = new World(battle.level,!!this.quality.shadows)
+      this.world = new World(battle.level, !!this.quality.shadows)
       this.scene.add(this.world.group)
     } else this.world.rebind(battle.level)
     this.battle = battle
     this.setLighting()
-    this.operator = operator(battle.loadout,outfit)
+    this.operator = operator(battle.loadout, outfit)
     this.scene.add(this.operator.root)
-    this.center = { x:battle.player.x, z:battle.player.z-1 }
-    this.focus = { x:0,z:-1 }
+    this.center = { x: battle.player.x, z: battle.player.z - 1 }
+    this.focus = { x: 0, z: -1 }
     this.wide = 0
     this.frameView()
     this.render(0)
@@ -262,31 +284,31 @@ export class Stage {
     const c = this.center
     // Widen the view on approach so defenders and the arriving transport
     // stay in frame. Leave the normal field of view alone during the raid.
-    const approach = this.battle.exfil ? clamp((12-distance(p,this.battle.level.extract))/7,0,1):0
-    if (this.wide!==approach) {
-      this.wide=damp(this.wide,approach,4.21,dt)
-      if(Math.abs(this.wide-approach)<.001) this.wide=approach
+    const approach = this.battle.exfil ? clamp((12 - distance(p, this.battle.level.extract)) / 7, 0, 1) : 0
+    if (this.wide !== approach) {
+      this.wide = damp(this.wide, approach, 4.21, dt)
+      if (Math.abs(this.wide - approach) < 0.001) this.wide = approach
       this.frameView()
     }
     c.x = damp(c.x, p.x + this.focus.x, 8, dt)
-    c.z = damp(c.z, p.z - .8 + this.focus.z*(1-this.wide*.65)-this.wide*1.74, 8, dt)
-    if(this.battle.practice) c.x=c.z=0
+    c.z = damp(c.z, p.z - 0.8 + this.focus.z * (1 - this.wide * 0.65) - this.wide * 1.74, 8, dt)
+    if (this.battle.practice) c.x = c.z = 0
     this.camera.position.set(c.x, 45 * SIN, c.z + 45 * COS)
-    this.camera.lookAt(c.x,0,c.z)
-    this.fx.step(this.battle,dt)
-    if (this.motion && this.fx.shake > .002) {
-      this.camera.position.x += this.rng.range(-1,1) * this.fx.shake
-      this.camera.position.z += this.rng.range(-1,1) * this.fx.shake
+    this.camera.lookAt(c.x, 0, c.z)
+    this.fx.step(this.battle, dt)
+    if (this.motion && this.fx.shake > 0.002) {
+      this.camera.position.x += this.rng.range(-1, 1) * this.fx.shake
+      this.camera.position.z += this.rng.range(-1, 1) * this.fx.shake
     }
-    this.sun.position.set(c.x - 26,36,c.z - 16)
-    this.sun.target.position.set(c.x,0,c.z)
+    this.sun.position.set(c.x - 26, 36, c.z - 16)
+    this.sun.target.position.set(c.x, 0, c.z)
     this.syncActors()
     this.world.sync(this.battle)
-    this.strike.sync(p,this.battle.strike)
+    this.strike.sync(p, this.battle.strike)
     this.markers.sync(this.battle)
-    this.markers.root.visible=this.battle.state!=='won'
-    this.airlift.sync(this.battle,dt,this.operator.root,this.patrol)
-    this.decals?.sync(this.battle,this.world.props,this.platoon.active)
-    this.renderer.render(this.scene,this.camera)
+    this.markers.root.visible = this.battle.state !== 'won'
+    this.airlift.sync(this.battle, dt, this.operator.root, this.patrol)
+    this.decals?.sync(this.battle, this.world.props, this.platoon.active)
+    this.renderer.render(this.scene, this.camera)
   }
 }

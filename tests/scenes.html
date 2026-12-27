@@ -1,6 +1,6 @@
 <!doctype html>
-<meta charset="utf-8">
-<link rel="icon" href="/mark.svg">
+<meta charset="utf-8" />
+<link rel="icon" href="/mark.svg" />
 <title>Dustline visual regression fixtures</title>
 <main id="game">
   <canvas id="battlefield"></canvas>
@@ -10,135 +10,135 @@
   <div id="hud"></div>
 </main>
 <script type="module">
-import '../src/ui/menu.css'
-import '../src/ui/hud.css'
-import { Stage } from '../src/view/stage'
-import { Hud } from '../src/ui/hud'
-import { Overlay } from '../src/ui/overlay'
-import { Input } from '../src/input'
-import { Battle } from '../src/game/battle'
-import { neutral } from '../src/game/controls'
-import { operations } from '../src/game/level'
-import { rangeSite } from '../src/game/range'
-const hud=new Hud(document.querySelector('#hud'))
-const input=new Input(document.querySelector('#game'),{})
-const high=location.search.includes('high')
-const quality={pixelRatio:1,msaa:high,shadows:high?2048:0}
-let stage
-await document.fonts.ready
-window.scene=async(id,index)=>{
-  const level=id==='practice'?rangeSite():operations[index]()
-  const b=new Battle(level)
-  const outfit=id.startsWith('gear')?id.slice(4):'dune'
-  hud.update(b,input)
-  b.elapsed=26.3
-  b.enemies.length=0
-  const p=b.player
-  if(id.startsWith('gear')) p.yaw=-.68
-  if(id==='threat'){
-    b.spawn({x:0,z:11.71},'sniper',true)
-    b.spawn({x:9.23,z:11.67},'rusher',true)
-    b.spawn({x:-9.35,z:26.89},'heavy',true)
-    b.enemies[0].warning=.278
-  }
-  if(id==='palm'){
-    Object.assign(p,{x:7.61,z:11.693})
-    b.spawn({x:12.24,z:11.95},'rifle',true)
-    b.enemies[0].recoil=.116
-  }
-  if(id==='cursor') input.pointer={x:120,y:43}
-  if(id==='train'||id==='engine'||id==='damage'){
-    for(const [i,g] of b.train.guns.entries()) g.yaw=[.68,-.29,-.87][i]
-    if(id==='train'){
-      for(const g of b.train.guns) g.warning=.26
+  import '../src/ui/menu.css'
+  import '../src/ui/hud.css'
+  import { Stage } from '../src/view/stage'
+  import { Hud } from '../src/ui/hud'
+  import { Overlay } from '../src/ui/overlay'
+  import { Input } from '../src/input'
+  import { Battle } from '../src/game/battle'
+  import { neutral } from '../src/game/controls'
+  import { operations } from '../src/game/level'
+  import { rangeSite } from '../src/game/range'
+  const hud = new Hud(document.querySelector('#hud'))
+  const input = new Input(document.querySelector('#game'), {})
+  const high = location.search.includes('high')
+  const quality = { pixelRatio: 1, msaa: high, shadows: high ? 2048 : 0 }
+  let stage
+  await document.fonts.ready
+  window.scene = async (id, index) => {
+    const level = id === 'practice' ? rangeSite() : operations[index]()
+    const b = new Battle(level)
+    const outfit = id.startsWith('gear') ? id.slice(4) : 'dune'
+    hud.update(b, input)
+    b.elapsed = 26.3
+    b.enemies.length = 0
+    const p = b.player
+    if (id.startsWith('gear')) p.yaw = -0.68
+    if (id === 'threat') {
+      b.spawn({ x: 0, z: 11.71 }, 'sniper', true)
+      b.spawn({ x: 9.23, z: 11.67 }, 'rusher', true)
+      b.spawn({ x: -9.35, z: 26.89 }, 'heavy', true)
+      b.enemies[0].warning = 0.278
     }
-    if(id==='damage') b.train.disable(b,b.train.guns[0].car)
-    Object.assign(p,{x:id==='engine'?-8:1,z:1.613})
-  }
-  if(id==='river') Object.assign(p,{x:0,z:1})
-  if(id==='bivouac') Object.assign(p,{x:-14.87,z:10.3})
-  if(id==='rescue') {
-    Object.assign(p,{x:13.67,z:-7.62})
-    b.orders.advance(b,1.13)
-  }
-  if(id==='supply') {
-    Object.assign(p,{x:0,z:1,hp:72,grenades:1})
-    b.drop({x:2.57,z:2.3},'medkit')
-    b.drop({x:-2.71,z:1.83},'frag')
-    b.drop({x:-1.5,z:-1.14},'medkit')
-    b.supplies[2].time-=.18
-  }
-  const falling=id.startsWith('fall')
-  if(falling) {
-    Object.assign(p,{x:0,z:1})
-    for(let i=0;i<4;i++){
-      const x=i%2===0 ? 3.73 : -3.73
-      const z=i<2 ? -2.23 : 2.32
-      b.spawn({x,z},['heavy','rifle','sniper','rusher'][i],true)
+    if (id === 'palm') {
+      Object.assign(p, { x: 7.61, z: 11.693 })
+      b.spawn({ x: 12.24, z: 11.95 }, 'rifle', true)
+      b.enemies[0].recoil = 0.116
     }
-  }
-  if(id==='uplink') {
-    const {x,z}=b.orders.markers[0]
-    Object.assign(p,{x,z})
-    b.orders.advance(b,1.1)
-  }
-  if(id==='rear') {
-    const t=b.armor.tank
-    Object.assign(p,{x:-.87,z:t.z-6.7,yaw:.11})
-    b.shoot({x:.14,z:t.z-3},0,76,42,true)
-    b.step(neutral())
-  }
-  if(id==='tank') {
-    const tank=b.armor.tank
-    b.armor.yaw=1.38
-    b.armor.phase=2
-    Object.assign(p,{x:tank.x+2.75,z:tank.z,yaw:-Math.PI/2,reload:.74})
-  }
-  if(id==='jet') {
-    Object.assign(p,{x:0,z:4.75,yaw:0})
-    b.strike={x:p.x,z:p.z,time:.81,hits:0,yaw:0}
-  }
-  if(id==='boarding'){
-    b.exfil=true
-    b.extraction=10
-    Object.assign(p,{x:1.26,z:level.extract.z+1.9})
-    for(const r of b.patrol.team) Object.assign(r,{x:r.side*1.49,z:level.extract.z+.04,progress:1})
-  }
-  if(id==='exfil'){
-    b.exfil=true
-    b.extraction=1
-    Object.assign(p,{x:1,z:level.extract.z+.3,yaw:Math.PI})
-    b.spawn({x:-.62,z:.65-level.depth/2},'heavy',true)
-  }
-  if(!stage){
-    stage=new Stage(document.querySelector('#battlefield'),b,quality,outfit)
-    await stage.init()
-  }else stage.restart(b,outfit)
-  if(falling) {
-    for(const [i,e] of b.enemies.entries()) {
-      const yaw=i===3?e.yaw:e.yaw+Math.PI
-      e.hp=0
-      e.impact={yaw,force:i===0?.6:1.15,time:b.elapsed}
+    if (id === 'cursor') input.pointer = { x: 120, y: 43 }
+    if (id === 'train' || id === 'engine' || id === 'damage') {
+      for (const [i, g] of b.train.guns.entries()) g.yaw = [0.68, -0.29, -0.87][i]
+      if (id === 'train') {
+        for (const g of b.train.guns) g.warning = 0.26
+      }
+      if (id === 'damage') b.train.disable(b, b.train.guns[0].car)
+      Object.assign(p, { x: id === 'engine' ? -8 : 1, z: 1.613 })
     }
-    b.enemies.length=0
-    b.elapsed+=Number(id.slice(4))*.001
+    if (id === 'river') Object.assign(p, { x: 0, z: 1 })
+    if (id === 'bivouac') Object.assign(p, { x: -14.87, z: 10.3 })
+    if (id === 'rescue') {
+      Object.assign(p, { x: 13.67, z: -7.62 })
+      b.orders.advance(b, 1.13)
+    }
+    if (id === 'supply') {
+      Object.assign(p, { x: 0, z: 1, hp: 72, grenades: 1 })
+      b.drop({ x: 2.57, z: 2.3 }, 'medkit')
+      b.drop({ x: -2.71, z: 1.83 }, 'frag')
+      b.drop({ x: -1.5, z: -1.14 }, 'medkit')
+      b.supplies[2].time -= 0.18
+    }
+    const falling = id.startsWith('fall')
+    if (falling) {
+      Object.assign(p, { x: 0, z: 1 })
+      for (let i = 0; i < 4; i++) {
+        const x = i % 2 === 0 ? 3.73 : -3.73
+        const z = i < 2 ? -2.23 : 2.32
+        b.spawn({ x, z }, ['heavy', 'rifle', 'sniper', 'rusher'][i], true)
+      }
+    }
+    if (id === 'uplink') {
+      const { x, z } = b.orders.markers[0]
+      Object.assign(p, { x, z })
+      b.orders.advance(b, 1.1)
+    }
+    if (id === 'rear') {
+      const t = b.armor.tank
+      Object.assign(p, { x: -0.87, z: t.z - 6.7, yaw: 0.11 })
+      b.shoot({ x: 0.14, z: t.z - 3 }, 0, 76, 42, true)
+      b.step(neutral())
+    }
+    if (id === 'tank') {
+      const tank = b.armor.tank
+      b.armor.yaw = 1.38
+      b.armor.phase = 2
+      Object.assign(p, { x: tank.x + 2.75, z: tank.z, yaw: -Math.PI / 2, reload: 0.74 })
+    }
+    if (id === 'jet') {
+      Object.assign(p, { x: 0, z: 4.75, yaw: 0 })
+      b.strike = { x: p.x, z: p.z, time: 0.81, hits: 0, yaw: 0 }
+    }
+    if (id === 'boarding') {
+      b.exfil = true
+      b.extraction = 10
+      Object.assign(p, { x: 1.26, z: level.extract.z + 1.9 })
+      for (const r of b.patrol.team) Object.assign(r, { x: r.side * 1.49, z: level.extract.z + 0.04, progress: 1 })
+    }
+    if (id === 'exfil') {
+      b.exfil = true
+      b.extraction = 1
+      Object.assign(p, { x: 1, z: level.extract.z + 0.3, yaw: Math.PI })
+      b.spawn({ x: -0.62, z: 0.65 - level.depth / 2 }, 'heavy', true)
+    }
+    if (!stage) {
+      stage = new Stage(document.querySelector('#battlefield'), b, quality, outfit)
+      await stage.init()
+    } else stage.restart(b, outfit)
+    if (falling) {
+      for (const [i, e] of b.enemies.entries()) {
+        const yaw = i === 3 ? e.yaw : e.yaw + Math.PI
+        e.hp = 0
+        e.impact = { yaw, force: i === 0 ? 0.6 : 1.15, time: b.elapsed }
+      }
+      b.enemies.length = 0
+      b.elapsed += Number(id.slice(4)) * 0.001
+    }
+    const overlay = new Overlay(document.querySelector('#overlay'), stage, input, hud)
+    for (const e of b.events) overlay.event(e)
+    hud.teach(b)
+    if (id !== 'cursor') input.pointer = { x: innerWidth * 0.22, y: innerHeight * 0.33 }
+    stage.aim(stage.unproject(input.pointer.x, input.pointer.y))
+    if (id === 'exfil' || id === 'boarding') stage.render(3.74)
+    if (id === 'boarding') {
+      b.state = 'won'
+      stage.render(0.247)
+    }
+    stage.render(0.074)
+    if (falling) {
+      await new Promise(requestAnimationFrame)
+      stage.render(0)
+    }
+    hud.update(b, input)
+    overlay.draw(0)
   }
-  const overlay=new Overlay(document.querySelector('#overlay'),stage,input,hud)
-  for(const e of b.events) overlay.event(e)
-  hud.teach(b)
-  if(id!=='cursor') input.pointer={x:innerWidth*.22,y:innerHeight*.33}
-  stage.aim(stage.unproject(input.pointer.x,input.pointer.y))
-  if(id==='exfil'||id==='boarding') stage.render(3.74)
-  if(id==='boarding'){
-    b.state='won'
-    stage.render(.247)
-  }
-  stage.render(.074)
-  if(falling) {
-    await new Promise(requestAnimationFrame)
-    stage.render(0)
-  }
-  hud.update(b,input)
-  overlay.draw(0)
-}
 </script>

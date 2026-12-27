@@ -21,55 +21,55 @@ const audio = new Mixer(profile)
 const field = document.querySelector<HTMLElement>('#game')!
 let canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
-const shell = new Shell(profile,{ deploy, resume, home, settings, select, device:()=>input.device })
-const input = new Input(field,{
+const shell = new Shell(profile, { deploy, resume, home, settings, select, device: () => input.device })
+const input = new Input(field, {
   pause,
-  activate:()=>shell.navigate(0,0),
-  cycle:(v,h)=>shell.navigate(v,h),
+  activate: () => shell.navigate(0, 0),
+  cycle: (v, h) => shell.navigate(v, h),
 })
-const graphics = Promise.all([import('./view/stage'),import('./ui/overlay')])
+const graphics = Promise.all([import('./view/stage'), import('./ui/overlay')])
 let stage: Stage
 let overlay: Overlay
-let bench:Showcase|undefined
-let inspecting=false
+let bench: Showcase | undefined
+let inspecting = false
 let battle: Battle
 let radio: Radio
 let previous = 0
 let accumulator = 0
 let session = 0
 let ready = false
-let recovering=false
-let preset=profile.graphics
+let recovering = false
+let preset = profile.graphics
 
 function connected() {
-  stage.renderer.onDeviceLost=()=>void reconnect()
-  shell.renderer=canvas.dataset.backend==='webgpu'?'WebGPU':'WebGL 2'
-  ready=true
+  stage.renderer.onDeviceLost = () => void reconnect()
+  shell.renderer = canvas.dataset.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'
+  ready = true
 }
 
 function replaceCanvas() {
-  const fresh=canvas.cloneNode(false) as HTMLCanvasElement
+  const fresh = canvas.cloneNode(false) as HTMLCanvasElement
   delete fresh.dataset.backend
   canvas.remove()
   field.prepend(fresh)
-  canvas=fresh
+  canvas = fresh
 }
 
 async function reconnect() {
-  if(recovering) return
-  if(shell.screen==='live') pause()
-  recovering=true
-  ready=false
-  const menu=document.querySelector<HTMLElement>('#menu')!
-  menu.inert=true
-  shell.renderer='Reconnecting…'
+  if (recovering) return
+  if (shell.screen === 'live') pause()
+  recovering = true
+  ready = false
+  const menu = document.querySelector<HTMLElement>('#menu')!
+  menu.inert = true
+  shell.renderer = 'Reconnecting…'
   try {
-    for(const webgl of [false,true]) {
+    for (const webgl of [false, true]) {
       replaceCanvas()
       try {
-        await stage.reconnect(canvas,webgl)
-      } catch(error) {
-        console.warn('Unable to restore graphics',error)
+        await stage.reconnect(canvas, webgl)
+      } catch (error) {
+        console.warn('Unable to restore graphics', error)
         continue
       }
       connected()
@@ -77,35 +77,35 @@ async function reconnect() {
       overlay?.draw(0)
       return
     }
-    shell.renderer='Offline'
+    shell.renderer = 'Offline'
     shell.show('error')
   } finally {
-    menu.inert=false
-    recovering=false
+    menu.inert = false
+    recovering = false
   }
 }
 
-const site=(index:number|'range')=>index==='range'?rangeSite():operations[index]()
+const site = (index: number | 'range') => (index === 'range' ? rangeSite() : operations[index]())
 
-async function prepare(index:number|'range'=profile.mission, weapon=profile.loadout) {
-  const [{Stage,chooseQuality}] = await graphics
-  preset=profile.graphics
-  battle = new Battle(site(index),weapon,Math.floor(Math.random()*1e9),profile.mode)
-  stage = new Stage(canvas,battle,await chooseQuality(preset),profile.outfit)
+async function prepare(index: number | 'range' = profile.mission, weapon = profile.loadout) {
+  const [{ Stage, chooseQuality }] = await graphics
+  preset = profile.graphics
+  battle = new Battle(site(index), weapon, Math.floor(Math.random() * 1e9), profile.mode)
+  stage = new Stage(canvas, battle, await chooseQuality(preset), profile.outfit)
   try {
     await stage.init()
   } catch (error) {
     // If a device failed after claiming the canvas, the built-in fallback
     // may need a fresh surface to initialize a WebGL context.
-    console.warn('Retrying graphics initialization on a fresh canvas',error)
+    console.warn('Retrying graphics initialization on a fresh canvas', error)
     replaceCanvas()
-    await stage.reconnect(canvas,true)
+    await stage.reconnect(canvas, true)
   }
   connected()
 }
-function failed(error:unknown) {
-  shell.renderer='Offline'
-  console.error('Unable to start graphics',error)
+function failed(error: unknown) {
+  shell.renderer = 'Offline'
+  console.error('Unable to start graphics', error)
 }
 const boot = prepare().catch(failed)
 
@@ -120,91 +120,98 @@ function settings() {
 }
 
 function restoreCanvas() {
-  if (canvas.parentElement===field) return
+  if (canvas.parentElement === field) return
   field.prepend(canvas)
   stage.resize()
 }
 
-async function deploy(index:number|'range'=profile.mission,weapon:Loadout=profile.loadout) {
+async function deploy(index: number | 'range' = profile.mission, weapon: Loadout = profile.loadout) {
   audio.stopRadio()
   field.classList.remove('airborne')
-  radio=new Radio()
-  if (index!=='range' && index!==SURVIVAL) profile.mission=index
+  radio = new Radio()
+  if (index !== 'range' && index !== SURVIVAL) profile.mission = index
   const id = ++session
   shell.show('loading')
   await boot
   if (id !== session) return
-  const changed=profile.graphics!==preset
-  if(changed) {
-    ready=false
-    if(stage) {
-      stage.renderer.onDeviceLost=()=>{}
+  const changed = profile.graphics !== preset
+  if (changed) {
+    ready = false
+    if (stage) {
+      stage.renderer.onDeviceLost = () => {}
       await stage.renderer.dispose()
     }
     replaceCanvas()
-    await prepare(index,weapon).catch(failed)
+    await prepare(index, weapon).catch(failed)
   }
   if (!ready) {
     shell.show('error')
     return
   }
   restoreCanvas()
-  const [, {Overlay}] = await graphics
-  if (!changed && (overlay || battle.mode!==profile.mode || battle.loadout !== weapon || stage.outfit!==profile.outfit || battle.level.id!==site(index).id)) {
-    battle = new Battle(site(index),weapon,Math.floor(Math.random()*1e9),profile.mode)
-    stage.restart(battle,profile.outfit)
+  const [, { Overlay }] = await graphics
+  if (
+    !changed &&
+    (overlay ||
+      battle.mode !== profile.mode ||
+      battle.loadout !== weapon ||
+      stage.outfit !== profile.outfit ||
+      battle.level.id !== site(index).id)
+  ) {
+    battle = new Battle(site(index), weapon, Math.floor(Math.random() * 1e9), profile.mode)
+    stage.restart(battle, profile.outfit)
   }
   settings()
   field.hidden = false
-  overlay = new Overlay(document.querySelector('#overlay')!, stage,input,hud)
-  input.pointer = {x:innerWidth/2,y:innerHeight*.273}
+  overlay = new Overlay(document.querySelector('#overlay')!, stage, input, hud)
+  input.pointer = { x: innerWidth / 2, y: innerHeight * 0.273 }
   stage.resize()
   stage.render(0)
-  if(battle.practice) hud.rangeRecord(profile.range[weapon])
-  hud.update(battle,input)
+  if (battle.practice) hud.rangeRecord(profile.range[weapon])
+  hud.update(battle, input)
   overlay.draw(0)
   accumulator = 0
   resume()
 }
 
-function select(choice:number) {
-  const w=battle.waves
-  if(!w || shell.screen!=='supply') return
-  const key=choice===3?'extract':w.choices[choice]
-  if(key && w.choose(battle,key)) {
-    accumulator=0
+function select(choice: number) {
+  const w = battle.waves
+  if (!w || shell.screen !== 'supply') return
+  const key = choice === 3 ? 'extract' : w.choices[choice]
+  if (key && w.choose(battle, key)) {
+    accumulator = 0
     resume()
   }
 }
 
 function resume() {
-  if(!ready) {
+  if (!ready) {
     shell.show('error')
     return
   }
   previous = performance.now()
   input.activate(stage)
-  audio.update('battle',battle)
+  audio.update('battle', battle)
   shell.show('live')
 }
 
 function pause() {
-  if(recovering) return
+  if (recovering) return
   if (shell.screen === 'live') {
-    if(battle.state==='won') {
+    if (battle.state === 'won') {
       reportVictory()
       return
     }
     input.active = false
     input.reset()
     audio.update('pause')
-    shell.show('paused',battle)
+    shell.show('paused', battle)
   } else shell.back()
 }
 
 function reportVictory() {
   audio.update('end')
-  shell.show('won',battle)
+  shell.show('won', battle)
 }
 
 function home() {
@@ -216,78 +223,84 @@ function home() {
   shell.show('home')
 }
 
-function frame(now:number) {
+function frame(now: number) {
   requestAnimationFrame(frame)
-  if(recovering) return
+  if (recovering) return
   input.poll()
-  if (ready && shell.screen==='armory') {
+  if (ready && shell.screen === 'armory') {
     if (!inspecting) {
-      inspecting=true
-      void import('./view/showcase').then(({Showcase})=>{bench=new Showcase()})
+      inspecting = true
+      void import('./view/showcase').then(({ Showcase }) => {
+        bench = new Showcase()
+      })
     }
-    const slot=document.querySelector<HTMLElement>('.weapon-model')
-    if(slot && bench) bench.render(stage.renderer,slot,shell.selection,now,shell.uniform)
+    const slot = document.querySelector<HTMLElement>('.weapon-model')
+    if (slot && bench) bench.render(stage.renderer, slot, shell.selection, now, shell.uniform)
     return
   }
   if (ready) restoreCanvas()
   if (shell.screen !== 'live') return
-  const dt = Math.max(0,Math.min(.1,(now-previous)/1000))
+  const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000))
   previous = now
   if (stage.departing) {
     stage.render(dt)
-    if(stage.departed) reportVictory()
+    if (stage.departed) reportVictory()
     return
   }
   accumulator += dt
   while (accumulator >= STEP) {
-    battle.step(input.read(stage,battle))
+    battle.step(input.read(stage, battle))
     accumulator -= STEP
   }
   for (const e of battle.events) {
-    audio.event(e,battle)
-    stage.fx.event(e,battle.level)
+    audio.event(e, battle)
+    stage.fx.event(e, battle.level)
     overlay.event(e)
   }
-  if(profile.rumble && battle.events.length) input.feedback(battle)
-  const call=radio.update(battle)
-  if(call) audio.transmit(call)
+  if (profile.rumble && battle.events.length) input.feedback(battle)
+  const call = radio.update(battle)
+  if (call) audio.transmit(call)
   hud.teach(battle)
   battle.events.length = 0
-  if(battle.train) audio.railway(battle)
-  audio.hover(!battle.exfil ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
+  if (battle.train) audio.railway(battle)
+  audio.hover(!battle.exfil ? 0 : clamp(1 - distance(battle.player, battle.level.extract) / 28, 0.125, 1) * 0.827)
   stage.render(dt)
   overlay.draw(dt)
-  hud.update(battle,input,profile.captions ? radio.caption(battle.elapsed) : '')
+  hud.update(battle, input, profile.captions ? radio.caption(battle.elapsed) : '')
   if (battle.waves?.choices.length) {
-    input.active=false
+    input.active = false
     input.reset()
-    recordRun(profile,battle)
+    recordRun(profile, battle)
     saveProfile(profile)
     audio.update('pause')
-    shell.show('supply',battle)
+    shell.show('supply', battle)
   } else if (battle.state !== 'active') {
     input.active = false
     input.reset()
-    recordRun(profile,battle)
+    recordRun(profile, battle)
     saveProfile(profile)
-    if(battle.state==='won' && !battle.practice) {
+    if (battle.state === 'won' && !battle.practice) {
       field.classList.add('airborne')
       audio.hover(1.26)
     } else {
       audio.update('end')
-      shell.show(battle.state,battle)
+      shell.show(battle.state, battle)
     }
   }
 }
 
-document.querySelector('#pause')!.addEventListener('click',pause)
-field.addEventListener('pointerdown',()=>{
-  if(shell.screen==='live' && battle.state==='won') reportVictory()
+document.querySelector('#pause')!.addEventListener('click', pause)
+field.addEventListener('pointerdown', () => {
+  if (shell.screen === 'live' && battle.state === 'won') reportVictory()
 })
-window.addEventListener('blur',()=>{ if (input.active) pause() })
-document.addEventListener('visibilitychange',()=>{ if (document.hidden && input.active) pause() })
-window.addEventListener('resize',()=>{
-  if (!ready || canvas.parentElement!==field) return
+window.addEventListener('blur', () => {
+  if (input.active) pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && input.active) pause()
+})
+window.addEventListener('resize', () => {
+  if (!ready || canvas.parentElement !== field) return
   stage.resize()
   overlay?.resize()
   if (!field.hidden) {
@@ -295,21 +308,21 @@ window.addEventListener('resize',()=>{
     overlay.draw(0)
   }
 })
-window.addEventListener('keydown',e=>{
-  if(recovering) return
+window.addEventListener('keydown', (e) => {
+  if (recovering) return
   if (shell.screen === 'live') return
-  if (shell.screen==='supply' && /^Digit[123]$/.test(e.code) && !e.repeat) select(Number(e.key)-1)
+  if (shell.screen === 'supply' && /^Digit[123]$/.test(e.code) && !e.repeat) select(Number(e.key) - 1)
   if (e.code === 'Enter' && document.activeElement === document.body && !e.repeat) {
     e.preventDefault()
-    shell.navigate(0,0)
+    shell.navigate(0, 0)
   }
-  if ((e.code==='ArrowLeft'||e.code==='ArrowRight') && !(document.activeElement instanceof HTMLInputElement)) {
+  if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !(document.activeElement instanceof HTMLInputElement)) {
     e.preventDefault()
-    shell.navigate(0,e.code==='ArrowLeft'?-1:1)
+    shell.navigate(0, e.code === 'ArrowLeft' ? -1 : 1)
   }
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
     e.preventDefault()
-    shell.navigate(e.code === 'ArrowUp' ? -1 : 1,0)
+    shell.navigate(e.code === 'ArrowUp' ? -1 : 1, 0)
   }
 })
 requestAnimationFrame(frame)

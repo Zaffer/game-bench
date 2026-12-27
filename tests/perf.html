@@ -2,14 +2,15 @@
 <meta charset="utf-8" />
 <link rel="icon" href="/mark.svg" />
 <main id="game">
-<canvas id="battlefield"></canvas>
-<div id="shade"></div><div id="wound"></div>
-<canvas id="overlay"></canvas>
-<div id="hud"></div>
+  <canvas id="battlefield"></canvas>
+  <div id="shade"></div>
+  <div id="wound"></div>
+  <canvas id="overlay"></canvas>
+  <div id="hud"></div>
 </main>
 <script type="module">
-  import "../src/ui/menu.css"
-  import "../src/ui/hud.css"
+  import '../src/ui/menu.css'
+  import '../src/ui/hud.css'
   import { Stage } from '../src/view/stage'
   import { Overlay } from '../src/ui/overlay'
   import { Hud } from '../src/ui/hud'
@@ -19,48 +20,56 @@
   import { operations } from '../src/game/level'
   const options = new URLSearchParams(location.search)
   const battle = new Battle(operations[Number(options.get('map') || 0)]())
-  const stage = new Stage(document.querySelector('#battlefield'),battle,{
-    msaa:options.get('msaa')==='1', shadows:Number(options.get('shadow')), pixelRatio:Number(options.get('ratio') || 1)
+  const stage = new Stage(document.querySelector('#battlefield'), battle, {
+    msaa: options.get('msaa') === '1',
+    shadows: Number(options.get('shadow')),
+    pixelRatio: Number(options.get('ratio') || 1),
   })
-  const input = new Input(document.body,{})
+  const input = new Input(document.body, {})
   const hud = new Hud(document.querySelector('#hud'))
-  const overlay = new Overlay(document.querySelector('#overlay'),stage,input,hud)
+  const overlay = new Overlay(document.querySelector('#overlay'), stage, input, hud)
   if (options.get('hide')) {
     const threshold = Number(options.get('hide'))
-    stage.scene.children.forEach(o=>{
-      if(o.isMesh && o.geometry.attributes.position.count > threshold) o.visible = false
+    stage.scene.children.forEach((o) => {
+      if (o.isMesh && o.geometry.attributes.position.count > threshold) o.visible = false
     })
   }
   await stage.init()
   const results = []
   const cmd = neutral()
   let start, last
-  function frame(ts){
-    if(!start) start = last = ts
-    const dt = Math.min((ts-last)*.001,.1)
-    const t = ts-start
-    if(t>1000) results.push(ts-last)
+  function frame(ts) {
+    if (!start) start = last = ts
+    const dt = Math.min((ts - last) * 0.001, 0.1)
+    const t = ts - start
+    if (t > 1000) results.push(ts - last)
     last = ts
-    cmd.fire=true
-    cmd.aim.x = Math.sin(t*.0025)*.55
+    cmd.fire = true
+    cmd.aim.x = Math.sin(t * 0.0025) * 0.55
     cmd.aim.z = -1
-    battle.player.hp=100
-    for(let i=0;i<Math.round(dt/STEP);i++) battle.step(cmd)
-    for(const e of battle.events){
-      stage.fx.event(e,battle.level)
+    battle.player.hp = 100
+    for (let i = 0; i < Math.round(dt / STEP); i++) battle.step(cmd)
+    for (const e of battle.events) {
+      stage.fx.event(e, battle.level)
       overlay.event(e)
     }
-    battle.events.length=0
+    battle.events.length = 0
     stage.render(dt)
-    if(!options.get('nohud')) {
+    if (!options.get('nohud')) {
       overlay.draw(dt)
-      hud.update(battle,input)
+      hud.update(battle, input)
     }
-    if(t < Number(options.get('duration')||5000)) requestAnimationFrame(frame)
+    if (t < Number(options.get('duration') || 5000)) requestAnimationFrame(frame)
     else {
-      results.sort((a,b)=>a-b)
-      const info=stage.renderer.info.render
-      document.body.dataset.result=JSON.stringify({fps:Math.round(10000*results.length/results.reduce((a,b)=>a+b,0))/10,p50: Math.round(results[Math.floor(results.length*.5)]),p95:Math.round(results[Math.floor(results.length*.95)]),draws:info.drawCalls,tris:info.triangles})
+      results.sort((a, b) => a - b)
+      const info = stage.renderer.info.render
+      document.body.dataset.result = JSON.stringify({
+        fps: Math.round((10000 * results.length) / results.reduce((a, b) => a + b, 0)) / 10,
+        p50: Math.round(results[Math.floor(results.length * 0.5)]),
+        p95: Math.round(results[Math.floor(results.length * 0.95)]),
+        draws: info.drawCalls,
+        tris: info.triangles,
+      })
     }
   }
   requestAnimationFrame(frame)

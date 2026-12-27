@@ -1,6 +1,6 @@
 import { difficulty } from './game/difficulty'
 import type { Difficulty } from './game/difficulty'
-import { operations,missions } from './game/level'
+import { operations, missions } from './game/level'
 import { weapons } from './game/equipment'
 import type { Loadout } from './game/equipment'
 import type { Battle } from './game/battle'
@@ -9,13 +9,13 @@ import type { Outfit } from './progress'
 
 export interface Profile {
   best: number
-  bestWave:number
+  bestWave: number
   mission: number
   mode: Difficulty
-  records: Record<string,number>
-  fastest: Record<string,number>
-  range: Partial<Record<Loadout,number>>
-  veteran: Record<string,boolean>
+  records: Record<string, number>
+  fastest: Record<string, number>
+  range: Partial<Record<Loadout, number>>
+  veteran: Record<string, boolean>
   loadout: Loadout
   outfit: Outfit
   muted: boolean
@@ -24,73 +24,102 @@ export interface Profile {
   radio: number
   captions: boolean
   shake: boolean
-  lead:boolean
+  lead: boolean
   assist: boolean
   rumble: boolean
   graphics: Graphics
 }
-export const presets=['auto','performance','high'] as const
-export type Graphics=typeof presets[number]
+export const presets = ['auto', 'performance', 'high'] as const
+export type Graphics = (typeof presets)[number]
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, range:{}, veteran:{}, loadout:'carbine', outfit:'dune', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true,rumble:true,graphics:'auto'}
+const initial: Profile = {
+  best: 0,
+  bestWave: 0,
+  mission: 0,
+  mode: 'regular',
+  records: {},
+  fastest: {},
+  range: {},
+  veteran: {},
+  loadout: 'carbine',
+  outfit: 'dune',
+  muted: false,
+  music: 0.56,
+  effects: 0.78,
+  radio: 0.86,
+  captions: true,
+  shake: true,
+  lead: true,
+  assist: true,
+  rumble: true,
+  graphics: 'auto',
+}
 
 export function readProfile(): Profile {
-  const profile:Profile = { ...initial,records:{},fastest:{},range:{},veteran:{} }
-  if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) profile.lead=profile.shake=profile.rumble=false
+  const profile: Profile = { ...initial, records: {}, fastest: {}, range: {}, veteran: {} }
+  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    profile.lead = profile.shake = profile.rumble = false
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
-    for (const [k,v] of Object.entries(initial)) {
-      if (typeof v!=='object' && typeof raw[k] === typeof v) Object.assign(profile,{[k]:raw[k]})
+    for (const [k, v] of Object.entries(initial)) {
+      if (typeof v !== 'object' && typeof raw[k] === typeof v) Object.assign(profile, { [k]: raw[k] })
     }
-    for(const k of ['best','bestWave'] as const) {
-      if(!Number.isSafeInteger(profile[k]) || profile[k]<0) profile[k]=0
+    for (const k of ['best', 'bestWave'] as const) {
+      if (!Number.isSafeInteger(profile[k]) || profile[k] < 0) profile[k] = 0
     }
-    for(const k of ['music','effects','radio'] as const) {
-      if(!(profile[k]>=0&&profile[k]<=1)) profile[k]=initial[k]
+    for (const k of ['music', 'effects', 'radio'] as const) {
+      if (!(profile[k] >= 0 && profile[k] <= 1)) profile[k] = initial[k]
     }
-    if (!Object.hasOwn(difficulty,profile.mode)) profile.mode='regular'
-    if (!Number.isInteger(profile.mission) || !missions[profile.mission]) profile.mission=0
-    for(const create of operations) {
-      const id=create().id
-      const score=raw.records?.[id]
-      const time=raw.fastest?.[id]
-      profile.records[id]=Number.isSafeInteger(score) && score>0 ? score : 0
+    if (!Object.hasOwn(difficulty, profile.mode)) profile.mode = 'regular'
+    if (!Number.isInteger(profile.mission) || !missions[profile.mission]) profile.mission = 0
+    for (const create of operations) {
+      const id = create().id
+      const score = raw.records?.[id]
+      const time = raw.fastest?.[id]
+      profile.records[id] = Number.isSafeInteger(score) && score > 0 ? score : 0
       if (!profile.records[id]) continue
-      if (Number.isFinite(time) && time>0) profile.fastest[id]=time
-      profile.veteran[id]=raw.veteran?.[id]===true
+      if (Number.isFinite(time) && time > 0) profile.fastest[id] = time
+      profile.veteran[id] = raw.veteran?.[id] === true
     }
-    if (!Object.hasOwn(weapons,profile.loadout)) profile.loadout = 'carbine'
-    for(const k of Object.keys(weapons) as Loadout[]) {
-      const time=raw.range?.[k]
-      if(Number.isFinite(time) && time>0) profile.range[k]=time
+    if (!Object.hasOwn(weapons, profile.loadout)) profile.loadout = 'carbine'
+    for (const k of Object.keys(weapons) as Loadout[]) {
+      const time = raw.range?.[k]
+      if (Number.isFinite(time) && time > 0) profile.range[k] = time
     }
-    if (!presets.includes(profile.graphics)) profile.graphics='auto'
-    if (!Object.hasOwn(uniforms,profile.outfit) || !available(profile.outfit,progress(profile))) profile.outfit='dune'
-  } catch { /* Local progress is optional. */ }
+    if (!presets.includes(profile.graphics)) profile.graphics = 'auto'
+    if (!Object.hasOwn(uniforms, profile.outfit) || !available(profile.outfit, progress(profile)))
+      profile.outfit = 'dune'
+  } catch {
+    /* Local progress is optional. */
+  }
   return profile
 }
 
 export function saveProfile(data: Profile) {
-  try { localStorage.setItem(key,JSON.stringify(data)) } catch { /* Private mode may deny storage. */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(data))
+  } catch {
+    /* Private mode may deny storage. */
+  }
 }
 
 /** Preserve campaign personal bests across replays. Last Stand banks each
  * cleared wave immediately, even if the player never makes it to the pad. */
-export function recordRun(profile:Profile,b:Battle) {
-  if(b.practice) {
-    if(b.state==='won' && b.practice.time>0) {
-      profile.range[b.loadout]=Math.min(profile.range[b.loadout]??Infinity,b.practice.time)
+export function recordRun(profile: Profile, b: Battle) {
+  if (b.practice) {
+    if (b.state === 'won' && b.practice.time > 0) {
+      profile.range[b.loadout] = Math.min(profile.range[b.loadout] ?? Infinity, b.practice.time)
     }
     return
   }
-  const {id}=b.level
-  const score=b.score
-  profile.best=Math.max(profile.best,score)
-  if (b.waves) profile.bestWave=Math.max(profile.bestWave,b.waves.completed)
-  else if (b.state!=='won') return
+  const { id } = b.level
+  const score = b.score
+  profile.best = Math.max(profile.best, score)
+  if (b.waves) profile.bestWave = Math.max(profile.bestWave, b.waves.completed)
+  else if (b.state !== 'won') return
   else {
-    profile.fastest[id]=Math.min(profile.fastest[id]??Infinity,b.elapsed)
-    if(b.mode==='veteran') profile.veteran[id]=true
+    profile.fastest[id] = Math.min(profile.fastest[id] ?? Infinity, b.elapsed)
+    if (b.mode === 'veteran') profile.veteran[id] = true
   }
-  profile.records[id]=Math.max(profile.records[id]||0,score)
+  profile.records[id] = Math.max(profile.records[id] || 0, score)
 }

@@ -16,8 +16,9 @@ export class Kit {
   transform(position: XYZ, rotation: XYZ, draw: () => void, scale: XYZ = [1, 1, 1]) {
     const old = this.matrix
     const orientation = new Quaternion().setFromEuler(new Euler(...rotation, 'YXZ'))
-    this.matrix = old.clone().multiply(new Matrix4().compose(
-      new Vector3(...position), orientation, new Vector3(...scale)))
+    this.matrix = old
+      .clone()
+      .multiply(new Matrix4().compose(new Vector3(...position), orientation, new Vector3(...scale)))
     draw()
     this.matrix = old
   }
@@ -72,48 +73,107 @@ export class Kit {
   }
 
   /** A convex side plate in the x/y plane, with a narrow bevel on each face. */
-  plate(contour:Loop, z:number, thickness:number, color:number, edge=.047) {
-    let x=0,y=0,area=0
-    for(const [i,[a,b]] of contour.entries()) {
-      x+=a
-      y+=b
-      const next=contour[(i+1)%contour.length]
-      area+=a*next[1]-b*next[0]
+  plate(contour: Loop, z: number, thickness: number, color: number, edge = 0.047) {
+    let x = 0,
+      y = 0,
+      area = 0
+    for (const [i, [a, b]] of contour.entries()) {
+      x += a
+      y += b
+      const next = contour[(i + 1) % contour.length]
+      area += a * next[1] - b * next[0]
     }
-    x/=contour.length
-    y/=contour.length
-    const points=contour.map(([a,b]):[number,number]=>[a-x,b-y])
-    if(area>0) points.reverse()
-    const half=thickness*.5, bevel=Math.min(.68*half,edge)
-    this.transform([x,y,z],[-Math.PI/2,0,0],()=>{
-      this.profile(0,0,0,points,[
-        [-half,1-edge,1],[-half+bevel,1,1],[half-bevel,1,.92],[half,1-edge,1],
-      ],color)
+    x /= contour.length
+    y /= contour.length
+    const points = contour.map(([a, b]): [number, number] => [a - x, b - y])
+    if (area > 0) points.reverse()
+    const half = thickness * 0.5,
+      bevel = Math.min(0.68 * half, edge)
+    this.transform([x, y, z], [-Math.PI / 2, 0, 0], () => {
+      this.profile(
+        0,
+        0,
+        0,
+        points,
+        [
+          [-half, 1 - edge, 1],
+          [-half + bevel, 1, 1],
+          [half - bevel, 1, 0.92],
+          [half, 1 - edge, 1],
+        ],
+        color,
+      )
     })
   }
 
-  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: number,
-    corner = 0, top = 1, shade = .83) {
-    const w = width / 2, d = depth / 2, h = height / 2
+  box(
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    color: number,
+    corner = 0,
+    top = 1,
+    shade = 0.83,
+  ) {
+    const w = width / 2,
+      d = depth / 2,
+      h = height / 2
     const c = Math.min(w, d, corner)
-    const loop: Loop = c > 0 ? [
-      [w - c, d], [w, d - c], [w, -d + c], [w - c, -d],
-      [-w + c, -d], [-w, -d + c], [-w, d - c], [-w + c, d],
-    ] : [[w, d], [w, -d], [-w, -d], [-w, d]]
-    this.profile(x, y, z, loop, [[-h, 1, shade], [h, top, 1]], color)
+    const loop: Loop =
+      c > 0
+        ? [
+            [w - c, d],
+            [w, d - c],
+            [w, -d + c],
+            [w - c, -d],
+            [-w + c, -d],
+            [-w, -d + c],
+            [-w, d - c],
+            [-w + c, d],
+          ]
+        : [
+            [w, d],
+            [w, -d],
+            [-w, -d],
+            [-w, d],
+          ]
+    this.profile(
+      x,
+      y,
+      z,
+      loop,
+      [
+        [-h, 1, shade],
+        [h, top, 1],
+      ],
+      color,
+    )
   }
 
   lathe(x: number, y: number, z: number, color: number, rings: XYZ[], sides = 10, elongation = 1) {
     const loop: Loop = []
     for (let i = 0; i < sides; i++) {
-      const t = TAU * (i + .5) / sides
+      const t = (TAU * (i + 0.5)) / sides
       loop.push([Math.sin(t), Math.cos(t) * elongation])
     }
     this.profile(x, y, z, loop, rings, color)
   }
 
   drum(x: number, y: number, z: number, r: number, h: number, color: number, sides = 10, top = 1) {
-    this.lathe(x, y, z, color, [[-h / 2, r, .78], [h / 2, r * top, 1]], sides)
+    this.lathe(
+      x,
+      y,
+      z,
+      color,
+      [
+        [-h / 2, r, 0.78],
+        [h / 2, r * top, 1],
+      ],
+      sides,
+    )
   }
 
   /** A beam between endpoints, rectangular by default or circular when sides are specified. */
@@ -122,7 +182,7 @@ export class Kit {
     const from = new Vector3(...a)
     const axis = new Vector3(...b).sub(from)
     const length = axis.length()
-    const center = from.addScaledVector(axis, .5)
+    const center = from.addScaledVector(axis, 0.5)
     const rot = new Quaternion().setFromUnitVectors(up, axis.normalize())
     this.matrix = old.clone().multiply(new Matrix4().makeRotationFromQuaternion(rot).setPosition(center))
     if (sides) this.drum(0, 0, 0, w / 2, length, color, sides)
