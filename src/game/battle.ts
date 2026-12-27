@@ -4,6 +4,7 @@ import type { Cover, Level, Role } from './level'
 import { FRAG_RADIUS, MAX_GRENADES, ROLL_COOLDOWN, ROLL_TIME, weapons } from './equipment'
 import type { Loadout, Weapon } from './equipment'
 import type { Command } from './controls'
+import { Navigation } from './navigation'
 
 interface Actor extends Point {
   hp: number
@@ -89,6 +90,8 @@ export class Battle {
   readonly supplies: Pickup[] = []
   readonly events: BattleEvent[] = []
   readonly relays: Cover[]
+  private nav: Navigation
+  private repath = 0
   private rng: Random
   state: 'active' | 'won' | 'lost' = 'active'
   elapsed = 0
@@ -102,6 +105,7 @@ export class Battle {
   private reinforcements = 0
 
   constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194) {
+    this.nav = new Navigation(level)
     this.rng = new Random(seed)
     this.weapon = weapons[loadout]
     this.player = {
@@ -134,6 +138,11 @@ export class Battle {
     if (this.chainTime === 0) this.chain = 0
     for (const b of this.level.cover) b.flash = Math.max(0, b.flash - STEP)
     this.control(cmd)
+    this.repath -= STEP
+    if (this.repath <= 0) {
+      this.nav.update(this.player)
+      this.repath = .19
+    }
     for (const enemy of this.enemies) if (enemy.hp > 0) this.think(enemy)
     this.projectiles()
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -255,8 +264,10 @@ export class Battle {
     let forward = visible ? clamp((dist - info.range) * .75, -.6, 1) : 1
     let side = e.strafe * (visible && !sniper ? .48 : 0)
     if (locking || e.burst) forward = side = 0
-    let vx = Math.sin(target) * forward + Math.cos(target) * side
-    let vz = Math.cos(target) * forward - Math.sin(target) * side
+    const steer = visible && (dist < info.range + 1 || this.clear(e,p,e.radius)) ? target :
+      angle(e,this.nav.steer(e,e.radius,p))
+    let vx = Math.sin(steer) * forward + Math.cos(steer) * side
+    let vz = Math.cos(steer) * forward - Math.sin(steer) * side
     for (const other of this.enemies) {
       if (other === e || other.hp <= 0) continue
       const d = distance(e, other)
@@ -268,6 +279,14 @@ export class Battle {
     }
     const speed = info.speed / Math.max(1, Math.hypot(vx, vz))
     this.move(e, vx * speed, vz * speed, 9)
+    // Actors yield to the player. Never pin the operator to a wall.
+    const gap = distance(p,e)
+    if (gap < p.radius + e.radius && !p.rolling) {
+      const away = gap > .001 ? angle(p,e) : e.yaw + Math.PI
+      e.x = p.x + Math.sin(away)*(p.radius + e.radius)
+      e.z = p.z + Math.cos(away)*(p.radius + e.radius)
+      this.constrain(e)
+    }
     if (e.fireTimer > 0) return
     if (locking) {
       e.warning = Math.max(0, e.warning - STEP)
@@ -366,6 +385,8 @@ export class Battle {
     b.hp -= damage
     b.flash = .09
     if (b.hp > 0) return
+    this.nav.invalidate()
+    this.repath = 0
     if (b.kind === 'barrel') this.explode(b, 4, 180, false)
     else if (b.kind === 'relay') {
       this.score += 1000
