@@ -18,6 +18,6 @@ export class Director {
   corpse(u) { this.bodies.push(u); if (this.bodies.length > 38) { const b = this.bodies.shift(); const L = b.team ? this.g.enemies : this.g.friends, k = L.indexOf(b); if (k >= 0) L.splice(k, 1); } }
   wreck(v) { v.char = 1; v.flash = 0; v.recoil = 0; this.g.wrecks.push(v); v.ob = this.g.world.solid(v.x, v.z, v.r * 1.3, v.r * 2, v.face, 1.6, { mat: 'metal' }); v.ob.wreckOf = v; }
   // Something heavier has arrived, or is driving over it.
-  clearWreck(v) { const g = this.g, k = g.wrecks.indexOf(v); if (k < 0) return; g.wrecks.splice(k, 1); if (v.ob?.alive) g.world._remove(v.ob); g.fx.explosion(v.x, v.y ?? 0, v.z, 3.4, { smoke: 0.5 }); g.fx.chunks.emit(30, { x: v.x, y: 1.2, z: v.z, spread: 1.4, dy: 0.9, cone: 0.7, v0: 3, v1: 10, l0: 9, l1: 18, s0: 0.12, s1: 0.6, color: '#25221f', g: 0 }); g.audio.at('metalbreak', v.x, v.z); }
+  clearWreck(v, quiet) { const g = this.g, k = g.wrecks.indexOf(v); if (k < 0) return; g.wrecks.splice(k, 1); if (v.ob?.alive) g.world._remove(v.ob); if (quiet) { g.fx.dust(v.x, v.z, 16, 2.2); return; } g.fx.explosion(v.x, v.y ?? 0, v.z, 3.4, { smoke: 0.5 }); g.fx.chunks.emit(30, { x: v.x, y: 1.2, z: v.z, spread: 1.4, dy: 0.9, cone: 0.7, v0: 3, v1: 10, l0: 9, l1: 18, s0: 0.12, s1: 0.6, color: '#25221f', g: 0 }); g.audio.at('metalbreak', v.x, v.z); }
   update(dt) { for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t <= 0 && this.g.aliveEnemies < this.g.maxAlive + 14) { this.queue.splice(i, 1); q.go(); } } }
 }

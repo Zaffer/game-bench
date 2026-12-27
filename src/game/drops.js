@@ -8,7 +8,7 @@ const COL = { med: '#8dffb0', plate: '#bfe3f0', ammo: '#6fb8ff', frag: '#d8f08a'
 export class Drops {
   constructor(g) { this.g = g; this.items = []; this.guns = []; }
   clear() { this.items.length = 0; this.guns.length = 0; }
-  add(type, x, z, o = {}) { const s = this.g.world.walkable(x, z) ? [x, z] : this.g.world.spot(x, z, 0.5, 2) ?? [x, z]; const it = { type, x: s[0], z: s[1], y: this.g.world.at(s[0], s[1]), t: rnd(6), life: o.life ?? 45, pop: 0, ...o }; this.items.push(it); return it; }
+  add(type, x, z, o = {}) { const s = this.g.world.walkable(x, z) ? [x, z] : this.g.world.spot(x, z, 0.5, 2) ?? [x, z]; const it = { type, x: s[0], z: s[1], y: this.g.world.at(s[0], s[1]), t: rnd(6), life: o.life ?? 45, pop: 0, ...o }; this.items.push(it); const loose = this.items.filter((q) => !q.keep); if (loose.length > 7) loose[0].life = Math.min(loose[0].life, 1.5); return it; }
   // enemies always drop something the player is short of, on a pity timer
   roll(e) {
     const g = this.g, p = g.players.find((q) => !q.dead); if (!p) return; this.pity = (this.pity ?? 0) + (e.R.charge ?? 4) * 0.032; const need = []; if (p.hp < 60) need.push('med', 'med'); if (p.plates < p.maxPlates) need.push('plate', 'plate'); if (p.guns[1] && p.guns[1].res < p.guns[1].w.ammo * 0.5) need.push('ammo', 'ammo'); if (p.frags < p.maxFrags) need.push('frag'); if (!need.length) need.push('ammo'); if (Math.random() < this.pity * (p.hp < 40 ? 1.7 : 1) * (g.diff.drop ?? 1)) { this.pity = 0; this.add(need[(Math.random() * need.length) | 0], e.x, e.z); }

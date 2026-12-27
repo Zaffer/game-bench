@@ -11,7 +11,7 @@ const cages = [[-50, 4], [50, 4], [-17, -46]];
 export const desert = {
   id: 'desert', num: 2, title: 'DUST LINE', place: 'Tel Ashar, dry season', clock: '12:20', theatre: 'desert', music: 'desert', press: 1,
   brief: 'A transport went down short of the town and the garrison has the crew in three separate cages. Cut them loose and they will fight for you. Weather gives you about ten minutes before the sky lands on everybody.',
-  outro: 'Three sets of dog tags, all still attached to people.', par: 330, intel: 2,
+  outro: 'Three sets of dog tags, all still attached to people.', par: 225, intel: 2,
   side: { kind: 'destroy', text: 'Burn the motor pool', at: [-46, -14], props: [['truck', -51, -15, 0.2], ['truck', -46, -15, 0.1], ['truck', -41, -14, -0.1]], guard: ['grunt', 'heavy', 'grunt'], line: 'Three trucks parked up on the west side. They would look better on fire.', prize: 'launcher' },
   bet: { text: 'Bring all three crew home', now: (g) => (g.stats.lost ? 'Someone is lost' : 'None lost'), won: (g) => !g.stats.lost },
   foes: ['shield', 'flamer', 'medic', 'rpg', 'officer', 'technical'],

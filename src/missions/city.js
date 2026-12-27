@@ -10,7 +10,7 @@ const guns = [{ b: [-18, 22, 11, 12, 5.4], g: [-11.6, 24], d: [-25, 22] }, { b: 
 export const city = {
   id: 'city', num: 7, title: 'LAST LIGHT', place: 'Government quarter', clock: '19:44', theatre: 'field', music: 'city', press: 1,
   brief: 'One city, one avenue, one building at the end of it. There are machine guns on the roofs and nothing you carry will reach them, so take the roofs away. Then knock at the Ministry. They know you are coming; the lights are on.',
-  outro: 'The Ministry is closed until further notice.', epilogue: 'That was the last of them. If your hands are still steady: the wire at Firebase Anvil needs holding, five machines with names need finding, and there is always Veteran.', par: 360, intel: 2,
+  outro: 'The Ministry is closed until further notice.', epilogue: 'That was the last of them. If your hands are still steady: the wire at Firebase Anvil needs holding, five machines with names need finding, and there is always Veteran.', par: 255, intel: 2,
   side: { fx: 'Van down. The Ministry has nobody to call', kind: 'destroy', text: 'Wreck the broadcast van', at: [36, 44], props: [['truck', 38, 45, 1.5], ['radar', 32, 46, 0, 0.7]], guard: ['officer', 'grunt', 'shield'], line: 'Broadcast van on the east cross street. It is how the Ministry calls for help.', prize: 'minigun', win: (g) => { g.noSortie = true; } },
   bet: { text: 'Bring down ten buildings', now: (g) => Math.min(10, g.stats.razed ?? 0) + ' of 10', won: (g) => (g.stats.razed ?? 0) >= 10 },
   foes: ['shield', 'rpg', 'flamer', 'sniper', 'technical', 'apc'],

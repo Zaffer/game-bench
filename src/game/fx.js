@@ -56,7 +56,7 @@ export class Fx {
   groundHit(x, z) { const g = this.gy(x, z); this.p.emit(T.DUST, 3, { x, y: g + 0.05, z, dy: 1, cone: 0.35, v0: 1, v1: 4, l0: 0.3, l1: 0.8, s0: 0.1, s1: 0.6, color: this.dustCol, g }); this.g.world?.decals.add(D.CHIP, x, z, 0.16, 0.16, 0, '#1c1712', 0.7); }
   blood(x, y, z, dx, dz, k = 1) {
     const g = this.gy(x, z); if (!this.g.settings.blood) { this.dust(x, z, 2, 0.5, y); return; }
-    this.p.emit(T.MIST, 4 * k, { x, y, z, dx, dz, dy: 0.25, cone: 0.35, v0: 1.5, v1: 6, l0: 0.18, l1: 0.42, s0: 0.08, s1: 0.42, color: '#7a120c', g }); if (Math.random() < 0.6) this.g.world?.decals.add(D.SPLAT, x + dx * rnd(0.5, 1.6), z + dz * rnd(0.5, 1.6), rnd(0.3, 0.8), rnd(0.3, 0.9), rnd(6.28), '#3a0805', 0.85);
+    this.p.emit(T.MIST, 4 * k, { x, y, z, dx, dz, dy: 0.25, cone: 0.35, v0: 1.5, v1: 6, l0: 0.18, l1: 0.42, s0: 0.08, s1: 0.5, color: '#7a120c', g }); this.chunks.emit(3 * k, { x, y, z, dx, dz, dy: 0.5, cone: 0.3, v0: 3, v1: 8, l0: 1.2, l1: 2.6, s0: 0.03, s1: 0.09, color: '#5a0d08', g }); if (Math.random() < 0.6) this.g.world?.decals.add(D.SPLAT, x + dx * rnd(0.5, 1.6), z + dz * rnd(0.5, 1.6), rnd(0.3, 0.8), rnd(0.3, 0.9), rnd(6.28), '#3a0805', 0.85);
   }
   pool(x, z) { if (this.g.settings.blood) this.g.world?.decals.add(D.BLOOD, x, z, rnd(0.6, 1.0), rnd(0.6, 1.0), rnd(6.28), '#2e0604', 0.85); }
 

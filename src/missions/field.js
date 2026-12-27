@@ -9,7 +9,7 @@ const n = makeNoise(63), B = [-46, -92, 46, 88], RZ = -14, rd = [[-6, 88], [-4, 
 export const field = {
   id: 'field', num: 4, title: 'IRON RAIN', place: 'Varna river line', clock: '16:10', theatre: 'field', music: 'field', press: 2,
   brief: 'The river line has held four attacks. None of them had you in a tank. Break the bunkers, take the bridge intact, and expect company on the far bank: they have been saving something large.',
-  outro: 'River line, past tense.', par: 330, intel: 2,
+  outro: 'River line, past tense.', par: 240, intel: 2,
   side: { kind: 'destroy', text: 'Shell the fuel dump', at: [38, 74], props: [['fuelTank', 38, 76, 0, 0.7], ['fuelTank', 34, 70, 0, 0.6]], guard: ['rpg', 'grunt', 'grunt', 'turret'], line: 'Fuel dump on your right as you roll out. It is not on the orders. It is very large.', prize: 'rocket' },
   bet: { text: 'Finish in the tank you started in', now: (g) => (g.stats.hulls ? 'Lost it' : 'Still rolling'), won: (g) => !g.stats.hulls },
   foes: ['rpg', 'grenadier', 'technical', 'apc', 'tank', 'basilisk'],

@@ -28,7 +28,7 @@ const cutout = Fn(() => {
   for (const f of [U.focus, U.focus2]) {
     const d = f.sub(cameraPosition), t = dot(positionWorld.sub(cameraPosition), d).div(dot(d, d));
     const near = length(positionWorld.sub(cameraPosition.add(d.mul(t))));
-    const a = smoothstep(U.cutR.mul(0.55), U.cutR, near);
+    const a = smoothstep(U.cutR.mul(0.84), U.cutR, near);
     const applies = t.lessThan(0.965).and(positionWorld.y.greaterThan(f.y.add(0.35)));
     keep.assign(keep.min(select(applies, a, float(1))));
   }
@@ -65,7 +65,7 @@ function surface(mat, { roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1,
 // Buildings carry their own fade in userData: everything above door height dissolves together.
 export function houseMaterial() {
   const m = new THREE.MeshStandardNodeMaterial(), f = uniform(0).onObjectUpdate(({ object }) => object?.userData.fade ?? 0);
-  const roof = positionLocal.y.lessThan(1.15).or(interleavedGradientNoise(screenCoordinate.xy).greaterThan(f.mul(0.93)));
+  const roof = positionLocal.y.lessThan(1.15).or(interleavedGradientNoise(screenCoordinate.xy).greaterThan(f.mul(1.04)));
   return surface(m, { roof, pLocal: positionWorld, nWorld: normalWorld, cut: true });
 }
 export function staticMaterial({ cut = true, local = false, tint = null, top = 1 } = {}) {

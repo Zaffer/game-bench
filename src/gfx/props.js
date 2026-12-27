@@ -13,7 +13,7 @@ function sandbags(k, r, len, rows, c = SAND) {
 }
 function pine(k, r, h, c, snow) {
   k.cyl(0.16, 0.05, h * 0.9, 7, { c: '#4b3826', y: h * 0.45, w: 0 }); const n = 6;
-  for (let i = 0; i < n; i++) { const t = i / (n - 1), y = h * (0.2 + t * 0.68), R = (1 - t * 0.82) * h * 0.24; const seg = 9; const pts = []; for (let j = 0; j < seg; j++) pts.push(j); for (let j = 0; j < seg; j++) { const a = (j / seg) * 6.283 + i * 0.7 + r() * 0.25, L = R * (0.8 + r() * 0.4); k.push().move(0, y, 0).rot(0, a, 0).rot(0.42 + r() * 0.16, 0, 0); k.box(L * 0.4, 0.05, L * 0.9, { c, r: 1, w: 0, z: L * 0.44, tx: 0.7, bevel: 0, edge: 0.8 }); k.leaves(L * 0.27, 0.09, L * 0.52, 16, h * 0.062, snow ? ['#b3c1cd', '#a4b4c2', c] : [c, '#3f5836', '#2c4029'], r, { z: L * 0.5, y: 0.05, cy: 0.5, cz: 0.35 }); k.pop(); } }
+  for (let i = 0; i < n; i++) { const t = i / (n - 1), y = h * (0.2 + t * 0.68), R = (1 - t * 0.82) * h * 0.24; const seg = 9; const pts = []; for (let j = 0; j < seg; j++) pts.push(j); for (let j = 0; j < seg; j++) { const a = (j / seg) * 6.283 + i * 0.7 + r() * 0.25, L = R * (0.8 + r() * 0.4); k.push().move(0, y, 0).rot(0, a, 0).rot(0.42 + r() * 0.16, 0, 0); k.box(L * 0.4, 0.05, L * 0.9, { c, r: 1, w: 0, z: L * 0.44, tx: 0.7, bevel: 0, edge: 0.8 }); k.leaves(L * 0.25, 0.08, L * 0.52, snow ? 30 : 24, h * 0.042, snow ? ['#a3b3bf', '#93a5b2', '#a9b7c2', '#56695f'] : [c, '#3f5836', '#2c4029'], r, { z: L * 0.5, y: 0.05, cy: 0.5, cz: 0.35 }); k.pop(); } }
   k.cyl(0.18, 0, 0.7, 6, { c, y: h * 0.96, r: 1, w: 0 });
 }
 function broadleaf(k, r, h, cols) {

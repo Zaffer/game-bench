@@ -93,3 +93,15 @@ Opposite A/B orders against the round 7 build: both preferred the new one, both 
 9. Iron Mare spike. 10. Yellow highlight stuck on in a results shot. 11. Paper pines. 12. Roofs hide the fight; no out of range cue.
 
 Acted on: all of these. Pines, crowns, role outlines and the main theme were already done when the reports arrived.
+
+## Round 9: 79/100, mean of two judges  (80 on "avocet", 78 on "whimbrel", same build, 14:21)
+Opposite A/B orders against the round 8 build: both preferred the new one ("clear" on looks, "slight" on play).
+The score fell. The cause was mine: the objective panel faded out whenever an enemy stood behind it, and both judges
+caught it hiding the one line they needed.
+
+1. Objective title vanishes. 2. Endless can wait for ever on a last man who cannot reach you. 3. Roll nearly free.
+4. Rifle hits and kills polite next to explosions. 5. Boss cards play over empty ground. 6. Iron Mare is a wall of red.
+7. First beach can kill in four seconds. 8. Dissolved buildings leave windows floating. 9. Behemoth's orange prow lies.
+10. Fire support always ready. 11. Pars slack, operations short, want a reversal. 12. Snowy firs like torn paper; rail yard drab.
+
+Acted on: all of these. First Light now loses its landing zone halfway through the hold.

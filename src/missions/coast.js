@@ -12,7 +12,7 @@ const H = (x, z) => { let h = base(x, z); if (z > 62) h -= Math.min(1, (z - 66 +
 export const coast = {
   id: 'coast', num: 1, title: 'FIRST LIGHT', place: 'Grey Shore, 54th parallel', clock: '05:42', theatre: 'coast', music: 'coast',
   brief: 'Nobody has a beachhead until somebody has this one. Take the shore bunkers, push through the village, and kill the three guns keeping our aircraft out. A bird will meet you at the far field if there is still a sky for it.',
-  outro: 'The beach is ours. Everyone else can stop getting wet.', par: 270, intel: 2,
+  outro: 'The beach is ours. Everyone else can stop getting wet.', par: 210, intel: 2,
   side: { kind: 'kill', text: 'Kill the signals officer, east yard', at: [33, -30], guard: ['officer', 'grunt', 'grunt', 'grunt'], line: 'Their signals man is in the yard east of the village. If you happen to be passing.', prize: 'launcher' },
   bet: { text: 'Five danger-close kills', now: (g) => Math.min(5, g.stats.dc) + ' of 5', won: (g) => g.stats.dc >= 5 },
   foes: ['grunt', 'rusher', 'grenadier', 'heavy', 'sniper', 'kami'],
@@ -54,9 +54,18 @@ export const coast = {
     { kind: 'destroy', tag: 'aa', text: 'Destroy the anti-air guns', sub: 'Frags, rockets or patience', radio: [['RAPIER', 'We are stacked up out here, Spade. Those three guns are the only reason.']], checkpoint: [2, -56] },
     { kind: 'kill', tag: 'counter', text: 'Break the counter-attack', sub: 'They want the village back. Hold it or lose the way home', pin: [[0, -30]], radio: [['OVERLORD', 'Guns are down, but there is a carrier coming up the cart track behind you. Turn around.']], checkpoint: [2, -48],
       onStart: (g) => { const a = new Apc(g, 1, 12, { tag: 'counter', face: Math.PI, troops: 5 }); a.route = [[0, -4], [0, -20]]; g.director.wave(['grunt', 'grunt', 'rusher', 'rusher', 'grenadier', 'heavy'], 0, -14, 9, { angle: 0, arc: 1, tag: 'counter' }); g.after(11, () => !g.over && g.runner.obj?.tag === 'counter' && g.director.wave(['rusher', 'rusher', 'shield', 'grunt'], 0, -30, 20, { angle: 1.57, tag: 'counter' })); g.drops.add('gun', 3, -46, { id: 'rocket', keep: 1 }); g.drops.add('plate', -2, -46, { keep: 1 }); } },
-    { kind: 'hold', at: [8, -77], r: 9, time: 55, text: 'Hold the landing zone', radio: [['MULE', 'Inbound, one minute. Keep the field warm for me.']], waves: [{ t: 1, types: ['grunt', 'grunt', 'grunt', 'rusher', 'rusher'] }, { t: 10, types: ['rusher', 'rusher', 'shield', 'grunt', 'grunt', 'medic'] }, { t: 17, types: ['kami', 'kami', 'kami', 'grunt', 'grunt'] }, { t: 22, types: ['technical'], r: 26, radio: ['OVERLORD', 'Vehicle on the track. That is a gun truck.'] }, { t: 30, types: ['grunt', 'grunt', 'grenadier', 'heavy', 'grunt', 'rusher'] }, { t: 41, types: ['kami', 'kami', 'kami', 'rusher', 'rusher', 'rusher', 'rusher', 'shield'], radio: ['MULE', 'I can see the field. I can see everybody on it.'] }], onStart: (g) => g.after(42, () => g.support.flight({ x: 8, z: -77, leave: () => g.over && g.win })) , checkpoint: [8, -77] },
-    { kind: 'reach', at: [8, -77], r: 4, text: 'Get aboard', radio: [['MULE', 'Skids down. Anyone not a tree, get in.']] },
+    { kind: 'hold', at: [8, -77], r: 9, time: 55, text: 'Hold the landing zone', radio: [['MULE', 'Inbound, one minute. Keep the field warm for me.']], waves: [{ t: 1, types: ['grunt', 'grunt', 'grunt', 'rusher', 'rusher'] }, { t: 10, types: ['rusher', 'rusher', 'shield', 'grunt', 'grunt', 'medic'] }, { t: 17, types: ['kami', 'kami', 'kami', 'grunt', 'grunt'] }, { t: 22, types: ['technical'], r: 26, radio: ['OVERLORD', 'Vehicle on the track. That is a gun truck.'] }, { t: 30, types: ['grunt', 'grunt', 'grenadier', 'heavy', 'grunt', 'rusher'] }, { t: 41, types: ['kami', 'kami', 'kami', 'rusher', 'rusher', 'rusher', 'rusher', 'shield'], radio: ['MULE', 'I can see the field. I can see everybody on it.'] }], tick: relocate, checkpoint: [-20, -64] },
+    { kind: 'reach', at: [-20, -64], r: 4, text: 'Get aboard', radio: [['MULE', 'Skids down. Anyone not a tree, get in.']] },
   ],
 };
+// Halfway through the wait the field gets ranged in. The bird goes somewhere else, and so do you.
+function relocate(g, m) {
+  const o = m.obj, B = [-20, -64]; if (!o.moved && o.left < 33) {
+    o.moved = 1; o.at = B; g.checkpoint = [...B]; g.audio.ui('alarm', 0.6); g.hud?.callout('LANDING ZONE BLOWN', 'New one is west. Go.'); g.radio('OVERLORD', 'They have that field ranged in. Move, Spade. West clearing, green side of the road.'); g.after(3.4, () => g.radio('MULE', 'West clearing. I was not attached to the other one.'));
+    for (const q of [...g.world.obs]) if ((q.hp !== Infinity || q.type === 'burntBox') && !q.house && q.tag !== 'sideprop' && Math.hypot(q.x - B[0], q.z - B[1]) < 5.5) g.world.destroy(q, 0.3, 1);
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26) * 13; g.after(1.4 + i * 0.13, () => g.support.incoming(8 + Math.sin(a) * r, -77 + Math.cos(a) * r, { r: 2.6, dmg: 45, t: 1.7, team: 1 })); } g.director.wave(['rusher', 'rusher', 'grunt', 'grunt', 'shield'], -6, -70, 12);
+  }
+  if (o.moved && !o.bird && o.left < 13) { o.bird = 1; g.support.flight({ x: B[0], z: B[1], leave: () => g.over && g.win }); }
+}
 function seg(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
 export { seg };

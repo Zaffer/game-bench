@@ -9,7 +9,7 @@ const terms = [[-33, 6], [32, 0], [0, -26]], sams = [[-30, -34], [30, -36], [0, 
 export const snow = {
   id: 'snow', num: 6, title: 'WHITEOUT', place: 'Station Kestrel, 2,900 m', clock: '07:31', theatre: 'snow', music: 'snow',
   brief: 'Station Kestrel has three launchers on the pad and one on tracks. Lock the terminals, wreck the launchers, and do not let the crawler reach the ridge. There is no second attempt at a missile.',
-  outro: 'Nothing left the ground today except you.', par: 330, intel: 2,
+  outro: 'Nothing left the ground today except you.', par: 240, intel: 2,
   side: { fx: 'Fuel burnt. The crawler starts weaker', kind: 'destroy', text: 'Destroy the fuel sledges', at: [-40, -72], props: [['truck', -43, -72, 0.4], ['truck', -37, -74, 0.2], ['generator', -40, -68, 0]], guard: ['heavy', 'grunt', 'grunt', 'flamer'], line: 'Crawler fuel, north-west corner. Burn it and the big one starts its day short.', prize: 'rail', win: (g) => { g.fuelBurnt = true; } },
   bet: { text: 'Six down at once, twice', now: (g) => Math.min(2, g.stats.six ?? 0) + ' of 2', won: (g) => (g.stats.six ?? 0) >= 2 },
   foes: ['heavy', 'shield', 'flamer', 'sniper', 'apc', 'behemoth'],

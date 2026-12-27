@@ -15,7 +15,7 @@ class Plate { constructor(g, p, lz, r) { Object.assign(this, { g, p, lz, r, team
 
 export class Behemoth {
   constructor(g, x, z) {
-    Object.assign(this, { g, x, z, y: g.world.at(x, z), team: 1, r: 2.4, h: 4, face: 0, vx: 0, vz: 0, speed: 0, alive: true, isBoss: true, isVehicle: true, state: 'fight', role: 'behemoth', kind: 'behemoth', name: 'BEHEMOTH', title: 'MISSILE CRAWLER', R: { score: 25000, charge: 100 }, flash: 0, rack: 0, mode: 'crawl', mt: 0, trackD: 0, scale: 1, pat: 0, noTargetBot: 0 }); this.maxHp = this.hp = 5200 * g.diff.hp; g.enemies.push(this);
+    Object.assign(this, { g, x, z, y: g.world.at(x, z), team: 1, r: 2.4, h: 4, face: 0, vx: 0, vz: 0, speed: 0, alive: true, isBoss: true, isVehicle: true, state: 'fight', role: 'behemoth', kind: 'behemoth', name: 'BEHEMOTH', title: 'MISSILE CRAWLER', R: { score: 25000, charge: 100 }, flash: 0, rack: 0, mode: 'crawl', mt: 0, trackD: 0, scale: 1, pat: 0, introD: 32, introY: 1 }); this.maxHp = this.hp = 5200 * g.diff.hp; g.enemies.push(this);
     this.mounts = [[-2.2, 4.4], [2.2, 4.4], [-2.2, -4.4], [2.2, -4.4]].map(([a, b]) => new Mount(g, this, a, b)); this.plates = [new Plate(g, this, 4.6, 2.6), new Plate(g, this, -4.6, 2.6)]; this.vent = 0; this.x0 = x; g.after(0.1, () => { this.name = 'BEHEMOTH'; });
   }
   alert() {}

@@ -9,7 +9,7 @@ const jets = [[-34, -2, 0.1], [-17, -3, 0], [1, -2, -0.08], [19, -3, 0.05]], gen
 export const night = {
   id: 'night', num: 3, title: 'BLACKOUT', place: 'Orlov airfield, storm front', clock: '02:55', theatre: 'night', music: 'night', press: 1,
   brief: 'Four strike jets are fuelled for dawn and the base is asleep in the rain. Kill the generators first: guards are only as good as their floodlights. Then the jets, then the fuel. Something with a rotor lives in hangar two.',
-  outro: 'Dawn strike cancelled due to weather and you.', par: 300, intel: 2,
+  outro: 'Dawn strike cancelled due to weather and you.', par: 220, intel: 2,
   side: { fx: 'Dish down. The gunship flies blind', kind: 'destroy', text: 'Knock out the radar', at: [22, 46], props: [['radar', 22, 47, 0]], guard: ['grunt', 'shield', 'grunt'], line: 'That dish behind the barracks is what the gunship flies on. Up to you.', prize: 'rail', win: (g) => { g.radarDown = true; } },
   bet: { text: 'Ten perfect reloads', now: (g) => Math.min(10, g.stats.perfect) + ' of 10', won: (g) => g.stats.perfect >= 10 },
   foes: ['grunt', 'heavy', 'sniper', 'kami', 'technical', 'gunship'],
