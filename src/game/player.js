@@ -133,7 +133,7 @@ export class Player {
 
   pose(dt) { const w = this.gun.w; this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.down ? 0 : this.vx, vz: this.down ? 0 : this.vz, crouch: this.down ? 1.6 : this.holdSup ? 0.5 : 0, reload: this.reloadT, roll: this.rollT >= 0 ? Math.min(1, this.rollT) : -1, rollDir: this.rollDir, throwT: this.throwT, low: this.swapT > 0 ? 1 : 0, hold: { type: w.hold ?? 'rifle', len: w.len, fz: w.hold === 'pistol' ? 0.02 : 0.36 }, down: this.down ? 1 : 0 }, dt); }
   draw(cast) {
-    if (this.vehicle || (this.inv > 0 && this.inv < 1.1 && !this.dead && Math.sin(this.inv * 50) > 0.4)) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.7, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
+    if (this.vehicle || (this.inv > 0 && this.inv < 1.1 && !this.g.cine && !this.dead && Math.sin(this.inv * 50) > 0.4)) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.7, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
     if (!this.dead && !(this.g.over && this.g.win)) { const c = this.idx ? '#5fd0ff' : '#ffd23f'; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
   }
   addCharge(n) { this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }

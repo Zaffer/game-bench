@@ -50,7 +50,7 @@ export class Cast {
   }
   begin() { for (const k in this.b) this.b[k].begin(); }
   end() { for (const k in this.b) this.b[k].end(); }
-  soldier(skin, anim, flash, char, seed) { const b = this.b['s_' + skin], o = b.alloc(flash, char, seed); if (o >= 0) anim.write(b.mats, o); }
+  soldier(skin, anim, flash, char, seed, dead = 0) { const b = this.b['s_' + skin], o = b.alloc(flash, char, seed, dead); if (o >= 0) anim.write(b.mats, o); }
   arm(id, m, flash = 0, spin = 0) { const b = this.b['a_' + id]; if (!b) return; const o = b.alloc(flash, 0, 1); if (o < 0) return; if (spin) { E.set(0, 0, spin, 'YXZ'); C.makeRotationFromEuler(E); Bm.multiplyMatrices(m, C).toArray(b.mats, o); } else m.toArray(b.mats, o); }
   one(key, x, y, z, rx = 0, ry = 0, rz = 0, s = 1, flash = 0, char = 0) { const b = this.b[key], o = b.alloc(flash, char, 2); if (o < 0) return; tr(A, x, y, z, rx, ry, rz); if (s !== 1) A.scale(S.set(s, s, s)); A.toArray(b.mats, o); }
   _root(v, y = 0) { return tr(R, v.x, v.y + y, v.z, v.pitch ?? 0, v.face, v.roll ?? 0); }
