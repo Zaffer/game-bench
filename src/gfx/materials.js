@@ -89,7 +89,7 @@ export class RigBatch {
     const nn = normalize(nw);
     m.normalNode = normalize(transformNormalToView(nn));
     const info = varying(I.element(instanceIndex));
-    surface(m, { rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(vec3(1), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
+    surface(m, { rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(mix(vec3(1), vec3(0.62, 0.58, 0.54), info.z.clamp(0, 1)), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
     // a coloured fresnel edge keeps each side readable against any ground, day or night
     if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;
@@ -103,7 +103,7 @@ export class RigBatch {
   // Returns the float offset of the instance's first matrix, or -1 when full.
   alloc(flash = 0, char = 0, seed = 0, dead = 0) { if (this.n >= this.cap) return -1; const i = this.n++; const o = i * 4; this.info[o] = flash; this.info[o + 1] = char; this.info[o + 2] = dead; this.info[o + 3] = seed; return i * this.bones * 16; }
   end() {
-    this.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.ghost) this.ghost.visible = this.n > 0; if (!this.n) return;
+    this.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.ghost) this.ghost.visible = this.n > 0 && !this.noGhost; if (!this.n) return;
     this.attr.clearUpdateRanges(); this.attr.addUpdateRange(0, this.n * this.bones * 16); this.attr.needsUpdate = true;
     this.iattr.clearUpdateRanges(); this.iattr.addUpdateRange(0, this.n * 4); this.iattr.needsUpdate = true;
   }

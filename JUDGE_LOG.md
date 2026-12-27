@@ -82,3 +82,14 @@ One judge noted that its session context showed it the original request, so it w
 10. Fire support and special ammo over-supplied. 11. Missions short, shared skeleton. 12. Radio lines repeat, cube debris.
 
 Acted on: all twelve. The largest change is operation 7, Last Light, plus an optional side job on every operation.
+
+## Round 8: 81.5/100, mean of two judges  (82 on "plover", 81 on "siskin", same build, 14:05)
+Opposite A/B orders against the round 7 build: both preferred the new one, both "clear".
+
+1. Boss text piles up over the one instruction that matters; immune parts absorb fire with weak direction.
+2. Fights sit at the top edge of the screen, under the HUD. 3. Waypoint drawn over HUD text.
+4. Endless promises redeployments it does not give; trial lives unclear. 5. Chain can be farmed by reloading.
+6. Dark enemies on dark ground, bodies and live men alike. 7. Tank hulls merge. 8. Danger rings stack into one mass.
+9. Iron Mare spike. 10. Yellow highlight stuck on in a results shot. 11. Paper pines. 12. Roofs hide the fight; no out of range cue.
+
+Acted on: all of these. Pines, crowns, role outlines and the main theme were already done when the reports arrived.
