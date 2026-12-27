@@ -47,7 +47,7 @@
     battle.player.hp=100
     for(let i=0;i<Math.round(dt/STEP);i++) battle.step(cmd)
     for(const e of battle.events){
-      stage.fx.event(e)
+      stage.fx.event(e,battle.level)
       overlay.event(e)
     }
     battle.events.length=0

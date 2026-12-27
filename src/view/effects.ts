@@ -1,4 +1,6 @@
 import { Escort } from '../game/orders'
+import { Scorch } from './scorch'
+import type { Level } from '../game/level'
 import {
   BoxGeometry, Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh,
   MeshBasicMaterial, Object3D, Scene,
@@ -26,10 +28,12 @@ export class Effects {
   private dustTime = 0
   private washTime = 0
   private exhaust=0
+  private marks=new Scorch()
   private footprint?:number[]
   shake = 0
 
   constructor(scene: Scene) {
+    scene.add(this.marks.mesh)
     this.chips = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), poolSize)
     this.puffs = new InstancedMesh(new IcosahedronGeometry(1,0), new MeshBasicMaterial(), poolSize)
     for (const mesh of [this.chips,this.puffs]) {
@@ -57,7 +61,7 @@ export class Effects {
     }
   }
 
-  event(e: BattleEvent) {
+  event(e: BattleEvent,level:Level) {
     switch (e.type) {
       case 'shot':
         this.scatter(along(e,e.yaw,.94),1.435,'shell',1,.039,3.9,1.21,[0xc98024,0xffbd55],e.yaw - 1.61,.33)
@@ -87,6 +91,7 @@ export class Effects {
         break
       case 'frag':
       case 'blast':
+        this.marks.mark(e,e.value,level)
         this.scatter(e,.377,'smoke',17,.792,2.46,.955,[smoke,0x776055,0x42393a])
         this.scatter(e,.697,'flame',23,.653,5.716,.481,[0xff6721,ember,0xff9124,golden,hot])
         this.scatter(e,1.013,'spark',34,.064,10.8,.59,[golden,0xfffba1,0xff481e])
@@ -111,6 +116,7 @@ export class Effects {
 
   clear() {
     this.debris = []
+    this.marks.clear()
     this.shake = this.dustTime = this.washTime = this.exhaust = 0
   }
 

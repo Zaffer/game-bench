@@ -150,7 +150,7 @@ function frame(now:number) {
   }
   for (const e of battle.events) {
     audio.event(e,battle)
-    stage.fx.event(e)
+    stage.fx.event(e,battle.level)
     overlay.event(e)
   }
   const call=radio.update(battle)
