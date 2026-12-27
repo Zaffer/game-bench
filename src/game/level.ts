@@ -293,4 +293,31 @@ export function summit():Level {
   }
 }
 
-export const operations = [outpost,harbor,canyon,summit]
+/** The centre of this flight deck stays clear for armor every fifth wave. */
+export function flightDeck():Level {
+  const {cover,guards,add,wall,crate,drum}=layout()
+  add('tank',0,0,4.42,5.34,0)
+  for(const s of [-1,1]) {
+    for (const t of [-1,1]) {
+      wall(7.76*s,5.12*t,4.26)
+      add('container',13.22*s,9.66*t,2.65,6.03)
+      crate(10.64*s,10.83*t)
+      drum(8.36*s,6.426*t)
+      wall(4.96*s,12.24*t,1.06,3.68)
+    }
+    wall(s*11.7,0,.95,4.77)
+    crate(s*13.28,1.217*s)
+    crate(s*6.74,-6.47*s)
+    drum(s*12.95,-1.63*s)
+    add('truck',s*16.04,s*3.06,2.74,5.25)
+  }
+  return {
+    id:'deck',name:'Last Stand',assignment:{kind:'waves'},
+    briefing:'Survive escalating waves and upgrade your kit. A tank attacks every fifth wave.',
+    width:36,depth:34,start:{x:0,z:4.75},extract:{x:0,z:-12.42},cover,guards,
+  }
+}
+
+export const missions = [outpost,harbor,canyon,summit]
+export const operations = [...missions,flightDeck]
+export const SURVIVAL = operations.length-1

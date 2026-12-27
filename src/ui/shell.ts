@@ -1,7 +1,7 @@
 import type { Battle } from '../game/battle'
 import { difficulty } from '../game/difficulty'
 import type { Difficulty } from '../game/difficulty'
-import { operations } from '../game/level'
+import { missions } from '../game/level'
 import { weapons } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
 import type { Profile } from '../profile'
@@ -120,7 +120,7 @@ export class Shell {
   }
 
   private missionPanel() {
-    const rows=operations.map((create,index)=>{
+    const rows=missions.map((create,index)=>{
       const level=create(), best=this.profile.records[level.id]
       return `<button class="mission" data-action="launch-${index}">
         <span class="number">0${index+1}</span>
@@ -172,7 +172,7 @@ export class Shell {
 
   private result(battle:Battle) {
     const won = battle.state === 'won'
-    const next=won && this.profile.mission+1 < operations.length
+    const next=won && this.profile.mission+1 < missions.length
     const fields = [
       ['Score',scoreText(battle.score)], ['Kills',battle.kills],
       ['Accuracy', Math.round(battle.hits/Math.max(1,battle.shots)*100)+'%'], ['Time',timeText(battle.elapsed)],

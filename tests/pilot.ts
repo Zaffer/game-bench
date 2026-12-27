@@ -2,13 +2,12 @@
 // play through the same movement and trigger inputs as a human player.
 import { Battle, STEP } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
-import { weapons, SUPPORT_KILLS } from '../src/game/equipment'
+import { weapons } from '../src/game/equipment'
 import type { Difficulty } from '../src/game/difficulty'
 import type { Loadout } from '../src/game/equipment'
 import { operations, outpost } from '../src/game/level'
 import { along, angle, distance, Random } from '../src/game/math'
 import type { Point } from '../src/game/math'
-import { Armor } from '../src/game/armor'
 import { Escort } from '../src/game/orders'
 import { Navigation } from '../src/game/navigation'
 
@@ -41,19 +40,21 @@ export class Pilot {
     const objectives=b.level.assignment.kind==='raid'?b.remaining:b.orders.markers
     const escort=b.orders instanceof Escort && !b.exfil ? b.orders : null
     const gate=escort?.gates.find(g=>g.hp>0 && distance(p,g)<10.4)
+    const hostiles=b.waves && !b.exfil ? b.enemies.filter(e=>e.hp>0)
+      .sort((a,c)=>distance(p,a)-distance(p,c)) : []
     const target=escort ? {x:3.1,z:escort.truck.z-2.93} :
-      objectives[this.order] ?? objectives[0] ?? b.level.extract
+      objectives[this.order] ?? objectives[0] ?? hostiles[0] ?? (b.waves&&!b.exfil ? {x:0,z:2} : b.level.extract)
     if (!this.target || distance(this.target,target)>.67) {
       this.nav.invalidate()
       this.nav.update(target)
-      this.target = target
+      this.target = {x:target.x,z:target.z}
     }
     const cmd = neutral()
     const dist = distance(p,target)
     const dir = angle(p,target)
     const relay = b.remaining.length && dist<9 &&
       b.clear(p,along(p,dir,Math.max(.5,dist-1.93)))
-    const armor=b.orders instanceof Armor && !b.exfil ? b.orders : null
+    const armor=b.armor && !b.armor.cleared && !b.exfil ? b.armor : null
     const canBomb=armor && dist<12 && b.clear(p,along(p,dir,Math.max(.5,dist-3.57)))
     const nearby = b.enemies.filter(e=>e.hp>0 && distance(p,e)<10.3 && b.clear(p,e))
       .sort((a,c)=>distance(p,a)-distance(p,c))
@@ -82,6 +83,14 @@ export class Pilot {
       const theta=angle(p,offset)
       cmd.move={x:Math.sin(theta)*skill.pace,z:Math.cos(theta)*skill.pace}
     }
+    if(b.waves && !armor && !b.exfil && close && !repair && skill.focus) {
+      const d=distance(p,close)
+      const yaw=angle(p,close)
+      const theta=yaw+(this.order?1:-1)*(d<4.5?2.03:d<7.8?1.51:.98)
+      const next=along(p,theta,1.6)
+      if(!b.clear(p,next,.58)||Math.abs(next.x)>17||Math.abs(next.z)>16) this.order=1-this.order
+      cmd.move={x:Math.sin(theta)*skill.pace,z:Math.cos(theta)*skill.pace}
+    }
     if(canBomb && skill.focus && dist<9.5) {
       const offset=along(target,dir+Math.PI+(this.order?.96:-.96),6.9)
       const theta=angle(p,offset)
@@ -93,7 +102,7 @@ export class Pilot {
       const yaw = angle(p,enemy)+this.rng.range(-skill.error,skill.error)
       cmd.target = along(p,yaw,range)
       cmd.fire = true
-      cmd.strike = skill.focus && b.support>=SUPPORT_KILLS && (!!relay || !!gate || !!canBomb || nearby.length>2)
+      cmd.strike = skill.focus && b.support>=b.kit.requiredKills && (!!relay || !!gate || !!canBomb || nearby.length>2 || (!!b.waves && nearby.length>1))
       if (skill.grenade && p.grenades && !p.grenadeTimer) {
         cmd.grenade = !!relay || !!gate || !!canBomb || nearby.filter(e=>distance(e,enemy)<2.9).length>=3
       }
@@ -109,7 +118,8 @@ export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mod
   const b = new Battle(create(),loadout,seed*23,mode)
   const pilot = new Pilot(b,habit,seed)
   let resolved = 0
-  while (b.elapsed<100 && b.state==='active') {
+  while (b.elapsed<(b.waves?240:100) && b.state==='active') {
+    if(b.waves?.choices.length) b.waves.choose(b,resupply(b))
     const cmd = pilot.update(STEP)
     b.step(cmd)
     cmd.grenade = false
@@ -118,7 +128,13 @@ export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mod
     if (b.events.some(e=>e.type==='relay'||e.type==='captured'||e.type==='barricade'||e.type==='tank')) resolved++
     b.events.length = 0
   }
-  return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:resolved,accuracy:b.hits/Math.max(1,b.shots)}
+  return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:b.waves?.completed??resolved,accuracy:b.hits/Math.max(1,b.shots)}
+}
+
+export function resupply(b:Battle) {
+  const w=b.waves!
+  const pick=['medic','rounds','drone','vest','action','radio','boots','magazine','frags']
+  return w.canLeave?'extract':w.choices.slice().sort((a,c)=>pick.indexOf(a)-pick.indexOf(c))[0]
 }
 
 if (import.meta.main) {
@@ -132,7 +148,7 @@ if (import.meta.main) {
       const average = (key:'time'|'hp'|'kills'|'relays'|'accuracy')=>
         Math.round(100*results.reduce((total,r)=>total+r[key],0)/n)/100
       console.log(habit,gun,'wins',wins+'/'+n,'timeouts',stuck,'seconds',average('time'),
-        'hp',average('hp'),'kills',average('kills'),'relays',average('relays'),'accuracy',average('accuracy'))
+        'hp',average('hp'),'kills',average('kills'),process.argv[3]==='4'?'waves':'relays',average('relays'),'accuracy',average('accuracy'))
     }
   }
 }

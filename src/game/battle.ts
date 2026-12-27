@@ -1,3 +1,5 @@
+import { Waves } from './waves'
+import { Armor } from './armor'
 import { Kit } from './upgrades'
 import { along, angle, clamp, copy, damp, deltaAngle, distance, hitBox, hitCircle, lerp, pushOutside, Random, TAU } from './math'
 import type { Point } from './math'
@@ -58,6 +60,11 @@ export interface Strike extends Point {
   time: number
   hits: number
 }
+export interface Drone extends Point {
+  yaw:number
+  height:number
+  cooldown:number
+}
 export interface Grenade extends Point {
   from: Point
   to: Point
@@ -69,7 +76,7 @@ export interface Pickup extends Point { kind: Supply; time: number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
   | 'online' | 'barricade' | 'captured' | 'extract'
-  | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'cannon' | 'mortar' | 'tank'
+  | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'drone' | 'wave' | 'waveClear' | 'cannon' | 'mortar' | 'tank'
 export interface BattleEvent extends Point {
   type: EventType
   yaw: number
@@ -120,6 +127,7 @@ export class Battle {
   kills = 0
   support = 0
   strike?: Strike
+  drone?: Drone
   shots = 0
   hits = 0
   chain = 0
@@ -138,11 +146,13 @@ export class Battle {
       invulnerable: 0, grenades: this.kit.capacity, grenadeTimer: 0,
       rolling: 0, rollYaw: 0, rollCooldown: 0,
     }
-    this.orders = assign(level)
+    this.orders = assign(level,seed)
     this.relays = level.cover.filter(b => b.kind === 'relay')
     for (const guard of level.guards) this.spawn(guard, guard.role)
   }
 
+  get waves(){return this.orders instanceof Waves ? this.orders:undefined}
+  get armor(){return this.orders instanceof Armor ? this.orders:this.waves?.armor}
   get score() { return Math.round(this.points*difficulty[this.mode].score) }
   award(points:number) {
     const old = this.score
@@ -162,7 +172,7 @@ export class Battle {
   spawn(p: Point, role: Role, awake = false) {
     const { hp, radius } = infantry[role]
     this.enemies.push({
-      ...actor(p, hp, radius), role, awake, yaw: angle(p, this.player), fireTimer: this.rng.range(.55, 1.32),
+      ...actor(p, Math.round(hp*(this.waves?.resistance??1)), radius), role, awake, yaw: angle(p, this.player), fireTimer: this.rng.range(.55, 1.32),
       turn: this.rng.range(.5, 2.7), strafe: this.rng.pick([1, -1]), burst: 0, warning: 0,
     })
   }
@@ -172,7 +182,7 @@ export class Battle {
   }
 
   step(cmd: Command) {
-    if (this.state !== 'active') return
+    if (this.state !== 'active' || this.waves?.choices.length) return
     this.elapsed += STEP
     this.chainTime = Math.max(0, this.chainTime - STEP)
     if (this.chainTime === 0) this.chain = 0
@@ -187,6 +197,7 @@ export class Battle {
       this.repath = .19
     }
     for (const enemy of this.enemies) if (this.engaged && enemy.hp > 0) this.think(enemy)
+    if (this.kit.ranks.drone) this.wingman()
     this.projectiles()
     this.airSupport()
     if (!this.exfil && this.player.hp>0) this.orders.advance(this,STEP)
@@ -329,7 +340,7 @@ export class Battle {
         vz += (e.z - other.z) * push
       }
     }
-    const speed = info.speed / Math.max(1, Math.hypot(vx, vz))
+    const speed = info.speed * (this.waves?.speed??1) / Math.max(1, Math.hypot(vx, vz))
     this.move(e, vx * speed, vz * speed, 9)
     // Actors yield to the player. Never pin the operator to a wall.
     const gap = distance(p,e)
@@ -428,6 +439,35 @@ export class Battle {
         this.grenades.splice(i, 1)
       }
     }
+  }
+
+  private wingman() {
+    const p=this.player
+    const bob=Math.sin(this.elapsed*2.91)
+    const d=this.drone??={...copy(p),yaw:p.yaw,height:2.7,cooldown:.2}
+    d.x=damp(d.x,p.x-1.46+.23*bob,6,STEP)
+    d.z=damp(d.z,p.z+.75,6,STEP)
+    d.height=2.821+.117*bob
+    d.cooldown-=STEP
+    if(d.cooldown>0) return
+    let target:Enemy|undefined
+    let nearest=9.88
+    for(const e of this.enemies){
+      if(e.hp<=0) continue
+      const dist=distance(d,e)
+      if(dist>=nearest || !this.clear(d,e)) continue
+      nearest=dist
+      target=e
+    }
+    if(!target) {
+      d.cooldown=.09
+      d.yaw=p.yaw
+      return
+    }
+    d.yaw=angle(d,target)
+    d.cooldown=.52/(1+(this.kit.ranks.drone-1)*.57)
+    this.event('drone',d,d.yaw,nearest)
+    this.damageEnemy(target,22,d.yaw)
   }
 
   private airSupport() {
@@ -541,19 +581,22 @@ export class Battle {
   }
 
   reinforce(roles:Role[]) {
+    for (const role of roles) this.tryReinforce(role)
+  }
+
+  tryReinforce(role:Role) {
     const {width,depth} = this.level
-    for (const role of roles) {
-      if (this.enemies.length >= 18) break
-      for (let attempt=0; attempt<14; attempt++) {
-        const pos = along(this.player,this.rng.range(0,TAU),this.rng.range(12,15))
-        pos.x = clamp(pos.x,-width/2+1,width/2-1)
-        pos.z = clamp(pos.z,-depth/2+1,depth/2-1)
-        if (distance(pos,this.player)<10.2 || !this.clear(pos,pos,.73)) continue
-        if (this.enemies.some(e=>distance(pos,e)<1.37)) continue
-        this.spawn(pos,role,true)
-        break
-      }
+    if (this.enemies.length >= 18) return false
+    for (let attempt=0; attempt<14; attempt++) {
+      const pos = along(this.player,this.rng.range(0,TAU),this.rng.range(12,15))
+      pos.x = clamp(pos.x,-width/2+1,width/2-1)
+      pos.z = clamp(pos.z,-depth/2+1,depth/2-1)
+      if (distance(pos,this.player)<10.2 || !this.clear(pos,pos,.73)) continue
+      if (this.enemies.some(e=>distance(pos,e)<1.37)) continue
+      this.spawn(pos,role,true)
+      return true
     }
+    return false
   }
 
   private objectives() {

@@ -1,4 +1,3 @@
-import { Armor } from '../game/armor'
 import type { Battle } from '../game/battle'
 import { EXTRACTION_TIME } from '../game/battle'
 import type { Input } from '../input'
@@ -115,8 +114,8 @@ export class Hud {
     text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
     text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
     const boss=this.fields.get('boss')!
-    if (b.orders instanceof Armor && !b.exfil) {
-      const t=b.orders.tank
+    if (b.armor && !b.exfil) {
+      const t=b.armor.tank
       boss.hidden=false
       bar('armor',t.hp/t.maxHp)
     } else boss.hidden=true

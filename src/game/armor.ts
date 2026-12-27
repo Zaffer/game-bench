@@ -27,9 +27,9 @@ export class Armor implements Orders {
   yaw=0
   recoil=0
 
-  constructor(level:Level) {
+  constructor(level:Level,patrol?:Point) {
     this.tank=level.cover.find(b=>b.kind==='tank')!
-    this.origin=copy(this.tank)
+    this.origin=patrol??copy(this.tank)
     this.routedAt=this.tank.z
   }
 

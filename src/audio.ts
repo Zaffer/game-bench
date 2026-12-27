@@ -253,6 +253,17 @@ export class Mixer {
         this.play('flyby',.995,1.324)
         this.wind(543,.577,.61,1573)
         break
+      case 'drone':
+        this.tick(1443,.116,.086,447)
+        this.play('carbine',.241,1.61,pan)
+        break
+      case 'waveClear':
+        this.play('bolt',.594,.881)
+        this.tick(736,.233,.23,1168,.14)
+        break
+      case 'wave':
+        this.play('bolt',.531,1.158)
+        break
       case 'cannon':
         this.play('heavy',level*.752,rate*.68,pan)
         this.tick(114,.144,level*.252,44)

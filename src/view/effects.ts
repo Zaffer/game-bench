@@ -1,4 +1,3 @@
-import { Armor } from '../game/armor'
 import { Escort } from '../game/orders'
 import {
   BoxGeometry, Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh,
@@ -120,13 +119,14 @@ export class Effects {
     this.winter=battle.level.id==='summit'
     this.exhaust-=dt
     if (this.exhaust<=0) {
-      const a=battle.orders
+      const a=battle.armor
       this.exhaust=.088
-      if(a instanceof Armor && !a.cleared && a.phase>1) {
+      if(a && !a.cleared && a.phase>1) {
         const pt={x:a.tank.x+.62,z:a.tank.z-1.95}
         this.scatter(pt,1.93,'smoke',2,.49,1.83,1.189,[0x22272d,0x3f4150,0x535362])
         if(a.phase===3) this.scatter(pt,1.98,'flame',2,.397,1.93,.461,[0xff6127,0xff9c27])
-      } else if (a instanceof Escort && a.moving) {
+      } else if (battle.orders instanceof Escort && battle.orders.moving) {
+        const a=battle.orders
         for(const s of [-1,1]) this.scatter({x:a.truck.x+s*1.265,z:a.truck.z+2},.194,'dust',2,.273,1.374,.62,[0xb49a79,0x96785c],0,.56)
       }
     }
@@ -178,8 +178,8 @@ export class Effects {
         this.instance(this.chips,f.color)
       }
     }
-    if (battle.orders instanceof Armor) {
-      for(const drop of battle.orders.salvos){
+    if (battle.armor) {
+      for(const drop of battle.armor.salvos){
         const y=(drop.duration-drop.time)*37
         if(y>25) continue
         temp.position.set(drop.x,y,drop.z)

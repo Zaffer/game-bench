@@ -1,4 +1,4 @@
-import { Armor } from '../game/armor'
+import type { Armor } from '../game/armor'
 import { EXTRACT_RADIUS } from '../game/battle'
 import type { BattleEvent } from '../game/battle'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
@@ -50,6 +50,7 @@ export class Overlay {
       this.floating.push({...e,age:0,life:.062})
       if (e.type === 'shot') this.recoil = 1
     }
+    if (e.type==='drone') this.floating.push({...e,age:0,life:.129})
     if (e.type === 'hurt') {
       this.hurt = 1
       this.wound.style.background = 'linear-gradient(' + (-e.yaw) + 'rad, transparent 46%, #ef0a1bc2)' 
@@ -269,7 +270,7 @@ export class Overlay {
     if (!battle.exfil) {
       for (const m of battle.orders.markers) {
         if (m.radius && distance(m,battle.player)<m.radius) continue
-        if (battle.orders instanceof Armor) {
+        if (battle.armor) {
           const at=stage.screen(m,1.35)
           if (at.x>0 && at.y>0 && at.x<stage.width && at.y<stage.height) continue
         }
@@ -299,6 +300,12 @@ export class Overlay {
         c.translate(at.x,at.y)
         c.scale(1,Math.sin(TILT))
         this.circle({x:0,y:0},Math.sqrt(t+.01)*f.value*this.stage.scale,'#ffefc289',7*(1-t))
+      } else if (f.type==='drone') {
+        const origin=this.stage.screen(f,2.79)
+        const target=this.stage.screen(along(f,f.yaw,f.value),FIRE_HEIGHT)
+        this.line(origin,target,'#28d4f798',6)
+        this.line(origin,target,'#efffff',2)
+        this.glow(origin,16,blue,.82)
       } else if (f.type === 'shot' || f.type === 'enemyShot' || f.type==='cannon') {
         const pos = this.stage.screen(along(f,f.yaw,f.type==='cannon'?1.97:1.72),f.type==='cannon'?2.39:FIRE_HEIGHT)
         this.glow(pos,43*this.ui,orange,.932)
@@ -368,7 +375,7 @@ export class Overlay {
       if (this.hurt < .024) this.hurt = 0
       this.wound.style.opacity = String(this.hurt)
     }
-    if(stage.battle.orders instanceof Armor) this.incoming(stage.battle.orders)
+    if(stage.battle.armor) this.incoming(stage.battle.armor)
     this.status()
     this.tracer()
     this.objectives()

@@ -1,6 +1,5 @@
 import { snowfield } from './weather'
 import type { Battle } from '../game/battle'
-import { Armor } from '../game/armor'
 import { TankRig } from './tank'
 import { Group, Mesh, MeshLambertMaterial } from 'three/webgpu'
 import type { Object3D } from 'three/webgpu'
@@ -67,7 +66,7 @@ export class World {
 
   sync(battle:Battle) {
     const {player:p,elapsed:time}=battle
-    if (battle.orders instanceof Armor) this.rig?.sync(battle.orders)
+    if (battle.armor) this.rig?.sync(battle.armor)
     if(this.snow) this.snow.clock.value=time
     if(this.sea) this.sea.clock.value=time
     for (const [b,mesh] of this.props) {

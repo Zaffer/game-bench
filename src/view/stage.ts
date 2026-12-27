@@ -1,3 +1,4 @@
+import { Wingman } from './wingman'
 import {
   PCFShadowMap, Color, DirectionalLight, HemisphereLight, Mesh, OrthographicCamera,
   Scene, UnsignedByteType, WebGPURenderer,
@@ -41,6 +42,7 @@ export class Stage {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
   readonly renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
+  private wingman?: Wingman
   private strike = new StrikeView()
   private airlift = new Airlift()
   private markers = new Markers()
@@ -162,6 +164,11 @@ export class Stage {
   private syncActors() {
     const battle = this.battle
     this.operator.sync(battle.player,battle.elapsed)
+    if(battle.drone && !this.wingman) {
+      this.wingman=new Wingman()
+      this.scene.add(this.wingman.body)
+    }
+    if(this.wingman) this.wingman.sync(battle.drone,battle.elapsed)
     for (const e of battle.enemies) {
       let model = this.troops.get(e)
       if (!model) {
