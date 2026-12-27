@@ -39,7 +39,7 @@ let ready = false
 async function prepare() {
   const [{Stage,chooseQuality}] = await graphics
   battle = new Battle(operations[profile.mission](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
-  stage = new Stage(canvas,battle,await chooseQuality())
+  stage = new Stage(canvas,battle,await chooseQuality(),profile.outfit)
   await stage.init()
   shell.renderer = canvas.dataset.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'
   ready = true
@@ -79,9 +79,9 @@ async function deploy(index=profile.mission) {
   }
   restoreCanvas()
   const [, {Overlay}] = await graphics
-  if (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || battle.level.id!==operations[index]().id) {
+  if (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || stage.outfit!==profile.outfit || battle.level.id!==operations[index]().id) {
     battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
-    stage.restart(battle)
+    stage.restart(battle,profile.outfit)
   }
   settings()
   field.hidden = false

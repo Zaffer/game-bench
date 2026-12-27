@@ -28,10 +28,12 @@ await document.fonts.ready
 window.scene=async(id,index)=>{
   const level=operations[index]()
   const b=new Battle(level)
+  const outfit=id.startsWith('gear')?id.slice(4):'dune'
   hud.update(b,input)
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
+  if(id.startsWith('gear')) p.yaw=-.68
   if(id==='train'||id==='engine'||id==='damage'){
     for(const [i,g] of b.train.guns.entries()) g.yaw=[.68,-.29,-.87][i]
     if(id==='train'){
@@ -96,9 +98,9 @@ window.scene=async(id,index)=>{
     b.spawn({x:-.62,z:.65-level.depth/2},'heavy',true)
   }
   if(!stage){
-    stage=new Stage(document.querySelector('#battlefield'),b,quality)
+    stage=new Stage(document.querySelector('#battlefield'),b,quality,outfit)
     await stage.init()
-  }else stage.restart(b)
+  }else stage.restart(b,outfit)
   if(falling) {
     for(const [i,e] of b.enemies.entries()) {
       const yaw=i===3?e.yaw:e.yaw+Math.PI

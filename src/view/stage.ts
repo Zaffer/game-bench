@@ -4,6 +4,7 @@ import {
   Scene, UnsignedByteType, WebGPURenderer,
 } from 'three/webgpu'
 import type { Point } from '../game/math'
+import type { Outfit } from '../progress'
 import { clamp, damp, distance, Random } from '../game/math'
 import type { Battle } from '../game/battle'
 import { release, World } from './world'
@@ -63,7 +64,8 @@ export class Stage {
   height = 1
 
   constructor(canvas: HTMLCanvasElement, public battle: Battle,
-    private quality: Quality = {msaa:true, shadows:2048,pixelRatio:Math.min(1.75,devicePixelRatio)}) {
+    private quality: Quality = {msaa:true, shadows:2048,pixelRatio:Math.min(1.75,devicePixelRatio)},
+    public outfit:Outfit='dune') {
     this.renderer = new WebGPURenderer({
       canvas, antialias: quality.msaa, alpha: false, powerPreference: 'high-performance', outputBufferType: UnsignedByteType,
     })
@@ -87,7 +89,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target)
     this.world = new World(level,!!quality.shadows)
     this.setLighting()
-    this.operator = operator(battle.loadout)
+    this.operator = operator(battle.loadout,outfit)
     this.scene.add(this.world.group,this.operator.root)
     this.syncActors()
     if (!quality.shadows) {
@@ -209,7 +211,8 @@ export class Stage {
     this.platoon.sync(battle)
   }
 
-  restart(battle: Battle) {
+  restart(battle: Battle,outfit=this.outfit) {
+    this.outfit=outfit
     release(this.operator.root)
     this.platoon.clear()
     for(const r of this.patrol) release(r.root)
@@ -222,7 +225,7 @@ export class Stage {
     } else this.world.rebind(battle.level)
     this.battle = battle
     this.setLighting()
-    this.operator = operator(battle.loadout)
+    this.operator = operator(battle.loadout,outfit)
     this.scene.add(this.operator.root)
     this.center = { x:battle.player.x, z:battle.player.z-1 }
     this.focus = { x:0,z:-1 }

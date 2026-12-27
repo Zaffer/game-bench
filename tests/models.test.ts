@@ -38,8 +38,25 @@ test('each collidable object has a nonempty render mesh with matching vertex col
   }
 })
 
-import { infantry } from '../src/view/troops'
-import { Mesh } from 'three/webgpu'
+import { infantry, operator } from '../src/view/troops'
+import { Box3, Mesh } from 'three/webgpu'
+import { outfits } from '../src/progress'
+
+test('all issued outfits fit the player rig, carry each weapon and have valid mesh attributes',()=>{
+  for(const outfit of outfits) for(const loadout of Object.keys(weapons) as Loadout[]) {
+    const {root}=operator(loadout,outfit)
+    const size=new Box3().setFromObject(root).getSize(new Vector3())
+    expect(size.y).toBeGreaterThan(2.1)
+    expect(size.y).toBeLessThan(2.5)
+    expect(size.x).toBeLessThan(1.6)
+    root.traverse(mesh=>{
+      if(!(mesh instanceof Mesh)) return
+      for(const attr of ['normal','position','color']) {
+        expect([...mesh.geometry.getAttribute(attr).array].every(Number.isFinite)).toBe(true)
+      }
+    })
+  }
+})
 
 test('infantry share parts but keep their own flash state and lifetime',()=>{
   const a=infantry('heavy'), b=infantry('heavy'), c=infantry('sniper')

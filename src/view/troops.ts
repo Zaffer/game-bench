@@ -8,32 +8,25 @@ import type { Loadout } from '../game/equipment'
 import type { Level, Role } from '../game/level'
 import { clamp, deltaAngle, hitBox, TAU } from '../game/math'
 import { Kit } from './geometry'
+import type { Outfit } from '../progress'
+import { wardrobe, insignia } from './uniforms'
+import type { Uniform } from './uniforms'
 
 const steel = 0x35404a
 const edge = 0x65727a
 const ink = 0x151924
-const orange = 0xff6b16
 const light = 0xffe19a
 type Team = Role | 'player' | 'ranger'
-interface Uniform {
-  jacket: number
-  pants: number
-  vest: number
-  helmet: number
-  strap: number
-  id: number
-}
-
 const uniforms: Record<Team, Uniform> = {
   ranger: { jacket:0x417368, pants:0x355053, vest:0x263d46, helmet:0x268e9a, strap:0x749781, id:0x67ffdf },
-  player: { jacket: 0x85765a, pants: 0x645647, vest: 0x34393a, helmet: 0xf6dea8, strap: 0xc09862, id: orange },
+  player: wardrobe.dune,
   rifle: { jacket: 0x434352, pants: 0x343344, vest: 0x292533, helmet: 0xb72c29, strap: 0x876c67, id: 0xff3327 },
   heavy: { jacket: 0x443846, pants: 0x323043, vest: 0x171b2b, helmet: 0x44414b, strap: 0x776763, id: 0xf42f22 },
   rusher: { jacket: 0xc4432e, pants: 0x372937, vest: 0x443039, helmet: 0x36303a, strap: 0x78514c, id: 0xff4833 },
   sniper: { jacket: 0x59455e, pants: 0x473a49, vest: 0x292639, helmet: 0x6e4155, strap: 0x895765, id: 0xff3150 },
 }
 
-function helmet(k: Kit, team: Team, u: Uniform) {
+function helmet(k: Kit, team: Team, u: Uniform, outfit:Outfit) {
   k.drum(0, 1.65, .17, .29, .49, ink, 8, 1.06)
   // Mask, side comms and a continuous tinted visor
   k.box(0, 1.61, .41, .42, .27, .21, 0x26252c, .06, 1.06)
@@ -49,6 +42,7 @@ function helmet(k: Kit, team: Team, u: Uniform) {
     k.drum(0, 1.91, .13, .36, .115, u.id)
     return
   }
+  if(team==='player' && outfit!=='dune' && outfit!=='night') return
   k.lathe(0, 1.9, .135, u.helmet, [
     [-.08, .39, .57], [.055, .405, .87], [.196, .336, 1], [.249, .2, 1],
   ], 10, 1.15)
@@ -68,8 +62,8 @@ function helmet(k: Kit, team: Team, u: Uniform) {
   } else k.box(0, 2.148, .11, .14, .045, .43, u.id)
 }
 
-function body(team: Team) {
-  const k = new Kit(), u = uniforms[team]
+function body(team: Team, u:Uniform, outfit:Outfit) {
+  const k = new Kit()
   const heavy = team === 'heavy'
   k.box(0, 1.035, 0, .73, .78, .54, u.jacket, .125, 1.12)
   k.box(0, 1.147, .005, .845, .6, .66, u.vest, .106, .93)
@@ -98,7 +92,8 @@ function body(team: Team) {
   k.box(-.206, 1.241, .668, .211, .22, .234, ink, .045)
   k.box(.088, 1.274, .958, .199, .212, .212, ink, .05)
   k.lathe(0, 1.535, .03, u.id, [[-.098,.366,.55],[.005,.47,.98],[.117,.363,1]], 9, 1.055)
-  helmet(k, team, u)
+  helmet(k, team, u, outfit)
+  if(team==='player') insignia(k,outfit)
   return k.build()
 }
 
@@ -140,9 +135,10 @@ export function gun(kind: Loadout | 'heavy') {
   return k.build()
 }
 
-function pieces(team: Team, kind: Loadout) {
+function pieces(team: Team, kind: Loadout, outfit:Outfit='dune') {
+  const u=team==='player'?wardrobe[outfit]:uniforms[team]
   return {
-    torso:body(team), leg:leg(uniforms[team],team==='ranger'),
+    torso:body(team,u,outfit), leg:leg(u,team==='ranger'), accent:u.id,
     gun:team==='player'?carriedWeapon(kind):gun(team==='heavy'?'heavy':kind),
   }
 }
@@ -156,8 +152,8 @@ export function ranger() {
   return assemble('ranger',pieces('ranger','carbine'))
 }
 
-export function operator(kind:Loadout) {
-  return assemble('player',pieces('player',kind))
+export function operator(kind:Loadout,outfit:Outfit='dune') {
+  return assemble('player',pieces('player',kind,outfit))
 }
 
 export function infantry(role:Role) {
@@ -239,8 +235,8 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   let scarf:Mesh|undefined
   if(team==='player') {
     const fabric = new Kit()
-    fabric.box(0, 0, -.455, .233, .062, .91, orange, .026)
-    fabric.box(-.061, 0, -.803, .111, .064, .331, orange)
+    fabric.box(0, 0, -.455, .233, .062, .91, parts.accent, .026)
+    fabric.box(-.061, 0, -.803, .111, .064, .331, parts.accent)
     scarf = new Mesh(fabric.build(), mat)
     scarf.position.set(.218, 1.555, -.335)
     torso.add(scarf)
