@@ -1,11 +1,11 @@
 import {
   BufferGeometry, CircleGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh,
-  MeshBasicMaterial, RingGeometry,
+  MeshBasicMaterial, RingGeometry, InstancedMesh, Object3D, DynamicDrawUsage,
 } from 'three/webgpu'
 import { EXTRACT_RADIUS } from '../game/battle'
 import type { Battle } from '../game/battle'
 import { Supplies } from './supplies'
-import { TAU } from '../game/math'
+import { TAU, distance, angle, lerp } from '../game/math'
 
 const detail = 96
 function material(color: number, opacity: number) {
@@ -20,10 +20,64 @@ function ring(group:Group, radius:number, width:number, color:number, opacity=1)
   return obj
 }
 
+/** March the chevrons from a fixed endpoint. Measuring from the moving
+ * operator would make every turn slide back and forth as they walk. */
+class Trail {
+  readonly root=new Group()
+  private destination=ring(this.root,.52,.078,0x82f3ff)
+  private instance=new Object3D()
+  private steps:InstancedMesh<BufferGeometry,MeshBasicMaterial>
+
+  constructor() {
+    const geometry=new BufferGeometry()
+    geometry.setAttribute('position',new Float32BufferAttribute([
+      -.238,0,-.19, 0,0,.024, .238,0,-.19,
+      -.238,0,-.006, 0,0,.215, .238,0,-.006,
+    ],3))
+    geometry.setIndex([0,1,3,3,1,4,1,2,4,4,2,5])
+    this.steps=new InstancedMesh(geometry,material(0x82f3ff,.825),100)
+    this.steps.frustumCulled=false
+    this.steps.instanceMatrix.setUsage(DynamicDrawUsage)
+    this.steps.renderOrder=2
+    this.root.add(this.steps)
+  }
+
+  sync(b:Battle) {
+    const end=b.trail.at(-1)
+    this.root.visible=!!end
+    if(!end) return
+    const tint=b.level.id==='summit' ? 0x08617e : 0x82f3ff
+    this.steps.material.color.setHex(tint)
+    this.destination.material.color.setHex(tint)
+    this.destination.position.set(end.x,.061,end.z)
+    this.destination.scale.setScalar(1+.133*Math.sin(b.elapsed*4))
+    const mesh=this.steps,step=this.instance
+    let offset=1.68-(b.elapsed*1.491)%1.28
+    mesh.count=0
+    for(let i=b.trail.length-1;i>=0;i--) {
+      const from=i ? b.trail[i-1] : b.player, to=b.trail[i]
+      const length=distance(from,to)
+      step.rotation.y=angle(from,to)
+      while(offset<length && mesh.count<mesh.instanceMatrix.count) {
+        const x=lerp(to.x,from.x,offset/length),z=lerp(to.z,from.z,offset/length)
+        if(distance(b.player,{x,z})>1.31) {
+          step.position.set(x,.06,z)
+          step.updateMatrix()
+          mesh.setMatrixAt(mesh.count++,step.matrix)
+        }
+        offset+=1.28
+      }
+      offset-=length
+    }
+    mesh.instanceMatrix.needsUpdate=true
+  }
+}
+
 /** World-space decals share the depth buffer with boots, cover and effects. */
 export class Markers {
   readonly root = new Group()
   private supplies = new Supplies()
+  private trail=new Trail()
   private player = new Group()
   private pad = new Group()
   private roll: ReturnType<typeof ring>
@@ -65,11 +119,12 @@ export class Markers {
     line.renderOrder = 1
     this.progress = ring(this.pad,EXTRACT_RADIUS,.142,0xffface)
     this.progress.renderOrder = 2
-    this.root.add(this.player,this.pad,this.supplies.root)
+    this.root.add(this.player,this.pad,this.supplies.root,this.trail.root)
   }
 
   sync(b: Battle) {
     this.supplies.sync(b.supplies)
+    this.trail.sync(b)
     const p = b.player
     this.player.position.set(p.x,.056,p.z)
     this.player.visible = !p.reload

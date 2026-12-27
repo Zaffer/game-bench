@@ -3,7 +3,7 @@ import type { Battle } from '../game/battle'
 import type { Input } from '../input'
 import { icon } from './icons'
 import { scoreText, timeText } from './campaign'
-import { contact } from './chart'
+import { contact, trailColor } from './chart'
 
 export class Hud {
   private fields = new Map<string, HTMLElement>()
@@ -121,6 +121,19 @@ export class Hud {
       ctx.lineWidth = .915
       ctx.beginPath()
       ctx.arc(b.level.extract.x,b.level.extract.z,3.25,0,Math.PI*2)
+      ctx.stroke()
+    }
+    const end=b.trail.at(-1)
+    if(end) {
+      ctx.strokeStyle=trailColor
+      ctx.lineWidth=.472
+      ctx.beginPath()
+      ctx.moveTo(p.x,p.z)
+      for(const m of b.trail) ctx.lineTo(m.x,m.z)
+      ctx.stroke()
+      ctx.lineWidth=.78
+      ctx.beginPath()
+      ctx.arc(end.x,end.z,1.31,0,Math.PI*2)
       ctx.stroke()
     }
     ctx.translate(p.x,p.z)

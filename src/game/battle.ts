@@ -125,6 +125,8 @@ export class Battle {
   readonly relays: Cover[]
   readonly orders: Orders
   readonly nav: Navigation
+  trail:Point[]=[]
+  private waypoint?:Point
   private vehicles: Cover[]
   private repath = 0
   private rng: Random
@@ -190,6 +192,18 @@ export class Battle {
     this.repath=0
   }
 
+  plot(mark?:Point) {
+    this.trail=[]
+    this.waypoint=undefined
+    if(!mark) return
+    // Planning a route during a tactical pause must not update the
+    // enemies' pursuit field or advance the simulation.
+    const map=new Navigation(this.level)
+    map.update(this.player)
+    this.trail=map.trail(this.player,mark)
+    this.waypoint=this.trail.at(-1)
+  }
+
   get remaining() { return this.relays.filter(b => b.hp > 0) }
 
   spawn(p: Point, role: Role, awake = false) {
@@ -217,6 +231,10 @@ export class Battle {
     this.repath -= STEP
     if (this.repath <= 0) {
       this.nav.update(this.player)
+      if(this.waypoint) {
+        if(distance(this.player,this.waypoint)<1.48) this.plot()
+        else this.trail=this.nav.trail(this.player,this.waypoint)
+      }
       this.repath = .19
     }
     for (const enemy of this.enemies) if (this.engaged && enemy.hp > 0) this.think(enemy)

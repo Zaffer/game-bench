@@ -15,7 +15,9 @@ import type { Outfit } from '../progress'
 import { icon } from './icons'
 import type { Icon } from './icons'
 import { printTitle } from './brand'
-import { chart } from './chart'
+import { chart, chartPoint, locate } from './chart'
+import { copy, distance } from '../game/math'
+import type { Point } from '../game/math'
 import { timeText, objectives } from '../progress'
 
 export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error' | 'survival' | 'supply'
@@ -63,6 +65,7 @@ export class Shell {
   private parent: 'home' | 'paused' = 'home'
   private retry?:number
   private last?: Battle
+  private cursor?:Point
   private before:ReturnType<typeof baseline>
   private selected: Loadout
   private preview?:Outfit
@@ -277,7 +280,7 @@ export class Shell {
     this.content.innerHTML=`<section class="panel pause">
       <div class="pause-menu">
         <small>${b.level.name} &nbsp; / &nbsp; ${b.mode}</small>
-        <h2>Paused</h2>
+        <div class="pause-title"><h2>Paused</h2><button class="plot" data-action="plot"></button></div>
         <div class="clock">${icon('time')}${timeText(b.elapsed)}
           <span>${kind==='waves'?icon('defense'):icon('star')}${target}</span>
         </div>
@@ -292,7 +295,7 @@ export class Shell {
         </nav>
       </div>
       <div class="chart">
-        <canvas aria-label="Tactical map of ${b.level.name}"></canvas>
+        <canvas aria-label="Tactical map of ${b.level.name}. Select a location to mark a route."></canvas>
         <div class="legend">
           <span><i></i>You</span><span><i></i>Enemy</span>
           <span>${icon('health')}Aid</span><span>${icon('frag')}Frag</span>
@@ -300,10 +303,29 @@ export class Shell {
         </div>
       </div>
     </section>`
-    chart(this.content.querySelector('canvas')!,b)
+    const canvas=this.content.querySelector('canvas')!
+    canvas.addEventListener('click',e=>{
+      b.plot(locate(canvas,b.level,e))
+      this.cursor=undefined
+      this.drawMap()
+    })
+    this.drawMap()
+  }
+
+  private drawMap() {
+    const b=this.last!
+    chart(this.content.querySelector('canvas')!,b,this.cursor)
+    const button=this.content.querySelector<HTMLButtonElement>('.plot')!
+    const meters=b.trail.reduce((total,p,i)=>total+distance(p,b.trail[i-1]??b.player),0)
+    const label=meters?'Clear '+Math.ceil(meters)+' m':this.cursor?'Set mark':'Plot route'
+    button.innerHTML=icon(meters?'close':this.cursor?'crosshair':'map')+label
+    button.title=meters?'Remove route':'Select any point on the map or use the arrow keys'
+    button.classList.toggle('editing',!!this.cursor)
+    button.classList.toggle('marked',!!meters)
   }
 
   show(screen: Screen, battle?:Battle) {
+    this.cursor=undefined
     this.screen = screen
     this.menu.hidden = screen === 'live'
     if (screen === 'live') {
@@ -336,7 +358,16 @@ export class Shell {
   }
 
   private action(name: string) {
-    if(name.startsWith('issue-') && this.last) {
+    if(name==='plot' && this.last) {
+      if(this.cursor || this.last.trail.length) {
+        this.last.plot(this.cursor)
+        this.cursor=undefined
+      } else {
+        const b=this.last
+        this.cursor=copy(b.orders.markers[0]??(b.exfil?b.level.extract:{x:0,z:0}))
+      }
+      this.drawMap()
+    } else if(name.startsWith('issue-') && this.last) {
       const key=name.slice(6) as Outfit
       if(!available(key,progress(this.profile))) return
       this.profile.outfit=key
@@ -402,16 +433,27 @@ export class Shell {
   }
 
   back() {
-    if (this.screen === 'paused') this.callbacks.resume()
+    if(this.cursor) {
+      this.cursor=undefined
+      this.drawMap()
+    } else if (this.screen === 'paused') this.callbacks.resume()
     else if (['controls','settings','armory','missions','survival','error'].includes(this.screen)) this.show(this.parent)
     else if (this.screen === 'won' || this.screen === 'lost') this.callbacks.home()
   }
 
   navigate(offset: number, adjust: number) {
     this.menu.classList.add('navigating')
+    if(this.cursor && this.last) {
+      if(!offset && !adjust) this.action('plot')
+      else {
+        this.cursor=chartPoint(this.last.level,this.cursor.x+adjust*2,this.cursor.z+offset*2)
+        this.drawMap()
+      }
+      return
+    }
     const items = [...this.menu.querySelectorAll<HTMLElement>('.choices button, .panel button, .panel input, .utility button')]
       .filter(el=>el.offsetWidth > 0 && !el.matches(':disabled'))
-      .sort((a,b)=> Number(!!a.closest('.utility,header,.unlock')) - Number(!!b.closest('.utility,header,.unlock')))
+      .sort((a,b)=> Number(!!a.closest('.utility,header,.unlock,.plot')) - Number(!!b.closest('.utility,header,.unlock,.plot')))
     if (!items.length) return
     const current = items.indexOf(document.activeElement as HTMLElement)
     const el = items[current]

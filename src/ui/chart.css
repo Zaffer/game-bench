@@ -104,3 +104,27 @@
   .pause .choice { font-size:14px; height:39px; }
   .pause .legend { gap:.29em; margin-top:.61em; letter-spacing:.048em; }
 }
+.chart canvas { cursor:crosshair; }
+.pause-title { display:flex; align-items:center; justify-content:space-between; }
+.plot {
+  height:2.76em;
+  display:flex;
+  gap:.56em;
+  align-items:center;
+  padding:0 .78em;
+  font-size:.808em;
+  font-weight:700;
+  letter-spacing:.064em;
+  color:#e7e4d3;
+  border:1px solid #90b9b777;
+}
+.plot svg { font-size:1.22em; }
+.plot.marked { color:#82f3ff; }
+.plot:hover, .plot.editing { background:#384b4b; border-color:#ff9239; color:#ffb85b; }
+@media (max-width:565px) and (max-height:660px), (max-height:360px) {
+  .pause-title { float:left; }
+  .pause-title .plot { height:2.3em; }
+  .pause-title h2 { display:none; }
+  .pause .orders { clear:both; margin-top:2.91em; }
+  .pause small::before { content:'Paused  /  '; }
+}

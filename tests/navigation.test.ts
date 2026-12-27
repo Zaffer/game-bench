@@ -53,3 +53,32 @@ test('guards can reach a firing position from every spawn on the raid',()=>{
     expect(battle.events.some(e=>e.type==='enemyShot'),JSON.stringify(guard)).toBe(true)
   }
 })
+
+test('a map route avoids unbroken cover and updates without changing enemy AI',()=>{
+  const level=blocked(), b=new Battle(level)
+  const point={x:0,z:-4}
+  b.step(neutral())
+  const before=b.nav.steer(point,.48,b.player)
+  b.plot(point)
+  expect(b.nav.steer(point,.48,b.player)).toEqual(before)
+  expect(b.trail.length).toBeGreaterThan(1)
+  expect(b.trail.some(p=>Math.abs(p.x)>5)).toBe(true)
+  expect(distance(b.trail.at(-1)!,point)).toBeLessThan(.47)
+  level.cover.at(-1)!.hp=0
+  b.refreshRoutes()
+  b.step(neutral())
+  expect(b.trail.length).toBe(1)
+  Object.assign(b.player,point)
+  for(let i=0;i<30;i++) b.step(neutral())
+  expect(b.trail).toHaveLength(0)
+})
+
+test('waypoints in obstacles snap to reachable ground and can be removed manually',()=>{
+  const b=new Battle(blocked())
+  b.plot({x:0,z:0})
+  const end=b.trail.at(-1)!
+  expect(Math.abs(end.z)).toBeGreaterThan(1.5)
+  expect(b.clear(end,end,b.player.radius)).toBe(true)
+  b.plot()
+  expect(b.trail).toHaveLength(0)
+})

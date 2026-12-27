@@ -1,7 +1,8 @@
 import { EXTRACT_RADIUS } from '../game/battle'
 import type { Battle, Enemy } from '../game/battle'
 import type { Point } from '../game/math'
-import { distance, TAU } from '../game/math'
+import { clamp, distance, TAU } from '../game/math'
+import type { Level } from '../game/level'
 import { bank, stream, bridges, bridgeWidth } from '../game/river'
 import { TRACK } from '../game/train'
 import { fragPath, healthPath } from './icons'
@@ -11,13 +12,25 @@ export const contact=(p:Point,e:Enemy)=>e.awake || distance(p,e)<=13
 const gold='#ffd259', white='#fff5d7', ink='#0d1c21', aqua='#6de7e6'
 const width=540
 const half=width/2
+export const trailColor='#82f3ff'
+const scaleFor=(level:Level)=>(width-63)/Math.max(level.width,level.depth)
+
+export function chartPoint(level:Level,x:number,z:number) {
+  return {x:clamp(x,1-level.width/2,level.width/2-1),z:clamp(z,1-level.depth/2,level.depth/2-1)}
+}
+
+export function locate(canvas:HTMLCanvasElement,level:Level,e:MouseEvent) {
+  const r=canvas.getBoundingClientRect()
+  const s=r.width/width*scaleFor(level)
+  return chartPoint(level,(e.clientX-r.left-r.width/2)/s,(e.clientY-r.top-r.height/2)/s)
+}
 
 /** The chart and radar are both north-up and share the same contact rules.
  * Draw in map metres, scaling unit symbols separately so they stay legible. */
-export function chart(canvas:HTMLCanvasElement,b:Battle) {
+export function chart(canvas:HTMLCanvasElement,b:Battle,cursor?:Point) {
   const ctx=canvas.getContext('2d')!
   const {width:w,depth:d,assignment:order}=b.level
-  const s=(width-63)/Math.max(w,d)
+  const s=scaleFor(b.level)
   const p=b.player
   canvas.width=canvas.height=width*2
   ctx.scale(2,2)
@@ -186,11 +199,32 @@ export function chart(canvas:HTMLCanvasElement,b:Battle) {
     }
   })
   for(const m of b.salvos??[]) ring(m.x*s,m.z*s,m.radius*s,'#fc594f57','#ff6955',2)
+  const end=b.trail.at(-1)
+  if(end) {
+    const line=[p,...b.trail].map(pt=>[pt.x*s,pt.z*s])
+    path(line,'#061c2291',5.8)
+    ctx.setLineDash([7,4])
+    path(line,trailColor,3.1)
+    ctx.setLineDash([])
+    symbol(end,()=>{
+      ring(0,0,12.5,'',ink,5)
+      ring(0,0,12.5,'',trailColor,3)
+      ring(0,0,4.4,trailColor,ink,2)
+    })
+  }
   symbol(p,()=>{
     ctx.rotate(Math.PI-p.yaw)
     const arrow=[[0,-17],[11,11],[0,7],[-11,11],[0,-17]]
     ring(0,0,20,'#fff5d732',white,1.36)
     path(arrow,ink,5)
     path(arrow,white)
+  })
+  if(cursor) symbol(cursor,()=>{
+    ring(0,0,15,'#ff912038','#ff8f31',2)
+    for(let i=0;i<4;i++) {
+      rect(0,-13,6,17,ink)
+      rect(0,-13,2.9,14,'#ff9b37')
+      ctx.rotate(Math.PI/2)
+    }
   })
 }

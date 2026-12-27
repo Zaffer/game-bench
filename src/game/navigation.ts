@@ -61,17 +61,17 @@ export class Navigation {
     this.goal = -1
   }
 
-  private nearest(p: Point, ring = 3) {
+  private nearest(p: Point, ring = 3, reachable = false) {
     const { columns, rows, origin } = this
     const x = clamp(Math.round((p.x - origin.x) / size),0,columns-1)
     const z = clamp(Math.round((p.z - origin.z) / size),0,rows-1)
     const index = z*columns + x
-    if (this.open[index]) return index
+    if (this.open[index] && (!reachable || this.link[index]>=0)) return index
     let nearest = -1, d = Infinity
     for (let j = Math.max(z-ring,0); j <= Math.min(z+ring,rows-1); j++) {
       for (let i = Math.max(x-ring,0); i <= Math.min(x+ring,columns-1); i++) {
         const candidate = j*columns + i
-        if (!this.open[candidate]) continue
+        if (!this.open[candidate] || (reachable && this.link[candidate]<0)) continue
         const dist = distance(p,this.cells[candidate])
         if (dist < d) {
           nearest = candidate
@@ -80,6 +80,34 @@ export class Navigation {
       }
     }
     return nearest
+  }
+
+  /** Trace the existing field backwards, from the operator to their mark.
+   * Snap marks inside buildings to reachable ground. Skip intermediate
+   * corners only if the operator can walk the entire segment. */
+  trail(from:Point,mark:Point) {
+    if(this.goal<0) return []
+    let index=this.nearest(mark,9,true)
+    if(index<0) return []
+    const cells:Point[]=[]
+    while(index!==this.goal) {
+      cells.push(this.cells[index])
+      index=this.link[index]
+    }
+    const path:Point[]=[]
+    let start=from
+    for(let i=cells.length-1;i>=0;) {
+      let next=i
+      for(let j=i-1;j>=0;j--) {
+        const dx=cells[j].x-start.x,dz=cells[j].z-start.z
+        if(this.level.cover.some(b=>b.hp>0 && hitBox(start,dx,dz,b,.449)<=1)) break
+        next=j
+      }
+      start=cells[next]
+      path.push(start)
+      i=next-1
+    }
+    return path
   }
 
   update(goal: Point) {
