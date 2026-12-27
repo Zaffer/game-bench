@@ -24,7 +24,7 @@ export const coast = {
   map: { roads: [path.slice(1), [[-34, -22], [-12, -20], [12, -22], [36, -18]]], sea: 80 },
   build(w, g) {
     const r = mulberry(7); w.meshes.push(waterMesh(w.scene, 200, 66, 0, 101, -0.72, '#2f5b66', '#e6dcc8', 74.6)); w.solid(0, 86, 100, 6, 0, 1, { low: 1, water: 1 });
-    w.prop('landing', -0.5, 83.5, Math.PI, { nohit: 1 }); w.prop('landing', -24, 84, Math.PI + 0.1); w.prop('landing', 23, 84.5, Math.PI - 0.12);
+    w.prop('landing', -0.5, 83.5, Math.PI, { nohit: 1, y: 0.95 }); w.prop('landing', -24, 84, Math.PI + 0.1, { y: 0.95 }); w.prop('landing', 23, 84.5, Math.PI - 0.12, { y: 0.95 });
     for (const [x, z] of [[-12, 70], [-6, 66], [8, 70], [14, 65], [-20, 66], [20, 71], [-28, 70], [30, 66], [2, 62], [-15, 60], [25, 60], [-33, 61]]) w.prop('hedgehog', x + r() * 2, z, r() * 6);
     for (const x of [-32, -13, 14, 34]) w.prop('wire', x, 54, 0); w.line('wire', -30, 56, -16, 55, 3.2); w.line('wire', 12, 55, 22, 56, 3.2);
     for (const [x, z, a] of [[-7, 58, 0.1], [7, 57, -0.2], [-20, 58, 0], [20, 59, 0.1]]) w.prop('sandbag', x, z, a); for (const [x, z] of [[-3, 68], [10, 62], [-10, 63]]) w.prop('rockS', x, z, r() * 6);
