@@ -178,3 +178,11 @@ vanishes for a frame: an invulnerability blink. 4. Bosses under the HUD. 5. Text
 too many "destroy N"; trial leans on tanks.
 
 Acted on: 1 to 11. The first boss tank now charges. Length and objective variety remain the honest weak spots.
+
+## Round 16: 81/100, mean of two judges  (83 on "nuthatch", 79 on "kestrel", same build, 16:01)
+Opposite A/B orders against the round 15 build, and the only round where both judges preferred the OLDER build,
+both "slight", for the same two reasons: I had thinned the support tray's backing and shrunk the muzzle flash. Both were
+answers to round 15. Both are undone: a solid tray that clears only its plate over a live warning, and a full flash.
+
+Also raised: campaign short and objectives alike underneath, top of the screen busy, common infantry alike at range,
+shotgun soft at range, reload bonus near constant. Acted on the last two; conditions for replay were added while it ran.

@@ -37,7 +37,7 @@ export class Fx {
   step(x, z, speed) { const g = this.gy(x, z); this.p.emit(T.DUST, 1, { x, y: g + 0.08, z, spread: 0.08, sy: 0.03, dy: 0.6, cone: 0.7, v0: 0.2, v1: 0.9, l0: 0.4, l1: 0.9, s0: 0.1, s1: 0.4 + speed * 0.04, color: this.dustCol, g }); }
 
   muzzle(x, y, z, a, w = {}) {
-    const c = w.color ?? '#ffb347', k = (w.flash ?? 1) * rnd(0.55, 0.8), dx = Math.sin(a), dz = Math.cos(a), g = this.gy(x, z);
+    const c = w.color ?? '#ffb347', k = (w.flash ?? 1) * rnd(0.88, 1.12), dx = Math.sin(a), dz = Math.cos(a), g = this.gy(x, z);
     this.p.emit(T.STAR, 1, { x: x + dx * 0.12, y, z: z + dz * 0.12, dy: 0, v0: 0, v1: 0, l0: 0.055, l1: 0.08, s0: 0.55 * k, s1: 0.85 * k, color: c, em: 8 });
     this.p.emit(T.FIRE, 2, { x: x + dx * 0.15, y, z: z + dz * 0.15, dx, dz, dy: 0.05, cone: 0.12, v0: 3, v1: 9, l0: 0.05, l1: 0.1, s0: 0.12 * k, s1: 0.3 * k, color: c, em: 6 });
     this.p.emit(T.SMOKE, 1, { x: x + dx * 0.2, y, z: z + dz * 0.2, dx, dz, dy: 0.3, cone: 0.25, v0: 0.8, v1: 2.4, l0: 0.35, l1: 0.8, s0: 0.1, s1: 0.45 * k, color: '#8c8a86', g });
