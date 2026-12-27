@@ -145,6 +145,14 @@ export class Kit {
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const up = b[0] - a[0] < 0; this._poly(M, NM, [[a[0], a[1], -Z], [b[0], b[1], -Z], [b[0], b[1], Z], [a[0], a[1], Z]], col, o, up ? 1.05 : 0.92); }
     return this;
   }
+  // Boulder: a fine sphere sliced by random planes, so faces meet in broken edges, then roughened.
+  boulder(r, h, rand = Math.random, opt = {}) {
+    const o = this._o({ r: 0.95, w: 0.35, ...opt }), M = this._local(o), NM = new THREE.Matrix3().getNormalMatrix(M), col = lin(o.c), g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, C = [];
+    for (let i = 0; i < 17; i++) { const u = rand() * 1.7 - 0.7, a = i * 2.4 + rand(), q = Math.sqrt(Math.max(0, 1 - u * u)); C.push([q * Math.sin(a), u, q * Math.cos(a), 0.62 + rand() * 0.3]); } const j = [rand() * 9, rand() * 9, rand() * 9], memo = new Map();
+    const at = (i) => { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`; let v = memo.get(key); if (v) return v; let k = 1; for (const c of C) { const d = x * c[0] + y * c[1] + z * c[2]; if (d > 0.05) k = Math.min(k, c[3] / d); } k += 0.022 * Math.sin(x * 13 + j[0]) * Math.sin(y * 11 + j[1]) * Math.sin(z * 12 + j[2]) + (rand() - 0.5) * 0.014; v = [x * k * r, Math.max(-0.05, (y * k + 0.42) * h * 0.76), z * k * r]; memo.set(key, v); return v; };
+    for (let i = 0; i < p.count; i += 3) { const A = at(i), B = at(i + 1), D = at(i + 2); if (A[1] < 0 && B[1] < 0 && D[1] < 0) continue; this._poly(M, NM, [A, B, D], col, o, 0.9 + rand() * 0.12 + Math.max(0, (A[1] / h) * 0.14)); }
+    g.dispose(); return this;
+  }
   // Rough rock / rubble lump.
   rock(r, h, seg = 7, rand = Math.random, opt = {}) {
     const o = this._o(opt), M = this._local(o), NM = new THREE.Matrix3().getNormalMatrix(M), col = lin(o.c), R = [];
