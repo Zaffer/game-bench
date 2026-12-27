@@ -1,0 +1,68 @@
+// Turns game objects into instance matrices. One RigBatch per silhouette, rebuilt every frame.
+import * as THREE from 'three/webgpu';
+import { RigBatch } from '../gfx/materials.js';
+import { soldierGeometry, BONES } from '../gfx/soldier.js';
+import { armGeometry, ARMS } from '../gfx/arms.js';
+import * as V from '../gfx/vehicles.js';
+import { Kit } from '../gfx/kit.js';
+
+const RED = '#c4301f';
+const YEL = '#f5c829';
+// Enemy cloth changes with the theatre so silhouettes stay darker than the ground they stand on.
+const THEATRE = {
+  coast: ['#3a4148', '#2f353b', '#23282c'], desert: ['#4a3c33', '#3b302a', '#2a2320'], night: ['#39434c', '#2d353d', '#1f262c'], field: ['#454238', '#38362f', '#282621'], snow: ['#5d666e', '#4a525a', '#2e353b'],
+};
+function skins(th) {
+  const [a, b, c] = THEATRE[th] ?? THEATRE.coast; const e = { accent: RED, accentGlow: 0.35, boots: '#171513' };
+  return {
+    player: { cloth: '#8c8560', cloth2: '#7b7553', vest: '#5a5e3e', helmet: '#8b8458', skin: '#b98560', accent: YEL, accentGlow: 0.5, helmetMark: 1, pack: 'ruck', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#3b2f25', gloves: '#3a3226' },
+    player2: { cloth: '#6f8088', cloth2: '#5f6f77', vest: '#3f5058', helmet: '#647882', skin: '#8a5c40', accent: '#4fc6ff', accentGlow: 0.6, helmetMark: 1, pack: 'radio', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#2a2a2c', gloves: '#26282a' },
+    squad: { cloth: '#7d7c58', cloth2: '#6d6c4c', vest: '#4c5236', helmet: '#767a50', skin: '#c08a64', accent: '#79c96a', accentGlow: 0.5, helmetMark: 1, pack: 'radio', bulk: 1, boots: '#3b2f25' },
+    hostage: { cloth: '#c9803c', cloth2: '#b87234', vest: '#c9803c', skin: '#b98560', accent: '#e8d9b0', bulk: 0.92, boots: '#2a2522', gloves: '#b98560' },
+    grunt: { ...e, cloth: a, cloth2: b, vest: c, helmet: b, mask: '#1b1c1d', visor: '#d8402a', visorGlow: 0.5 },
+    rusher: { ...e, cloth: b, cloth2: a, vest: '#5c241b', hood: RED, mask: '#141414', bulk: 0.94 },
+    heavy: { ...e, cloth: c, cloth2: c, vest: a, helmet: a, faceplate: b, pads: 1, bulk: 1.28, pack: 'ammo', visor: '#ff4a2e', visorGlow: 1.6 },
+    sniper: { ...e, cloth: th === 'snow' ? '#aeb7bd' : '#5b5a3c', cloth2: th === 'snow' ? '#98a2a9' : '#4a4a32', vest: c, hood: th === 'snow' ? '#c5cdd2' : '#55563a', cape: th === 'snow' ? '#dfe6ea' : '#6b6a45', visor: '#ff4a2e', visorGlow: 1.2 },
+    shield: { ...e, cloth: a, cloth2: b, vest: '#1c1f22', helmet: '#1c1f22', faceplate: '#2c3338', pads: 1, bulk: 1.1 },
+    grenadier: { ...e, cloth: a, cloth2: b, vest: '#6a5a2c', helmet: b, mask: '#1b1c1d', pack: 'ammo', visor: '#d8402a', visorGlow: 0.5 },
+    rpg: { ...e, cloth: b, cloth2: b, vest: c, mask: '#7a241a', cap: '#2a2c2c', pack: 'rockets' },
+    flamer: { ...e, cloth: '#5a3a22', cloth2: '#4a301e', vest: '#2a211b', helmet: '#4a301e', faceplate: '#1a1a1a', visor: '#ff9a2e', visorGlow: 1.8, pads: 1, bulk: 1.18, pack: 'tanks' },
+    officer: { ...e, cloth: '#24272b', cloth2: '#24272b', vest: '#3a1512', cap: '#7a1c14', bulk: 1.02, cape: '#5a1812', pack: 'radio' },
+  };
+}
+const E = new THREE.Euler(), A = new THREE.Matrix4(), R = new THREE.Matrix4(), Bm = new THREE.Matrix4(), C = new THREE.Matrix4(), S = new THREE.Vector3();
+const tr = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { E.set(rx, ry, rz, 'YXZ'); m.makeRotationFromEuler(E); m.setPosition(x, y, z); return m; };
+
+export class Cast {
+  constructor(scene, theatre) {
+    this.b = {}; const sk = skins(theatre); const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
+    const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 60, rusher: 40, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6 };
+    for (const k in sk) add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k]);
+    for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 90 : 40);
+    const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';
+    add('technical', V.technical(c), 7, 8); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2); add('apc', V.apc(c), 11, 5);
+    add('gunship', V.gunship({}), 4, 2); add('cargo', V.gunship({ c: '#6d7050', c2: '#5a5d42', acc: YEL, cargo: 1 }), 4, 3); add('kami', V.drone('#ff3b2a', 0), 5, 24); add('gun', V.drone('#ff3b2a', 1), 5, 16); add('turret', V.turret({}), 3, 14); add('sentry', V.turret({ c: '#7a7850', acc: YEL, small: 1 }), 3, 5); add('striker', V.striker(), 1, 3);
+    const k = new Kit(); k.cyl(0.16, 0.16, 0.9, 10, { c: '#4b5238', y: 0.1, axis: 'y' }); k.cyl(0.16, 0.0, 0.35, 10, { c: '#8a2f1c', y: -0.52, rx: Math.PI }); for (let i = 0; i < 4; i++) k.box(0.02, 0.26, 0.22, { c: '#33372a', x: Math.sin(i * 1.57) * 0.18, z: Math.cos(i * 1.57) * 0.18, y: 0.46, ry: i * 1.57 + 1.57 }); add('shell', k.build(), 1, 60);
+    const d = new Kit(); d.box(1.2, 0.9, 1.2, { c: '#5a5e3e', y: 0.5 }); for (const s of [-1, 1]) d.box(0.14, 0.95, 1.24, { c: YEL, y: 0.5, x: s * 0.35 }); add('pod', d.build(), 1, 4);
+    const pk = { med: ['#e8e4d8', '#c4301f'], plate: ['#4a565c', '#cfd8dc'], ammo: ['#565d3f', YEL], frag: ['#3d4a2c', '#e0b030'], intel: ['#c9a86a', '#2a2a2a'] };
+    for (const t in pk) { const q = new Kit(), [c1, c2] = pk[t]; if (t === 'med') { q.box(0.6, 0.36, 0.46, { c: c1, y: 0.2 }); q.box(0.3, 0.02, 0.1, { c: c2, y: 0.39, e: 0.6, bevel: 0 }); q.box(0.1, 0.02, 0.3, { c: c2, y: 0.39, e: 0.6, bevel: 0 }); } else if (t === 'plate') { q.box(0.5, 0.62, 0.12, { c: c1, m: 0.6, r: 0.4, y: 0.34, rx: -0.5, tx: 0.7 }); q.box(0.34, 0.06, 0.13, { c: c2, y: 0.4, rx: -0.5, e: 0.3 }); } else if (t === 'ammo') { q.box(0.62, 0.36, 0.34, { c: c1, y: 0.2 }); q.box(0.64, 0.07, 0.36, { c: c2, y: 0.26, e: 0.3 }); for (let i = 0; i < 4; i++) q.cyl(0.04, 0.02, 0.24, 6, { c: '#d6a545', m: 0.7, r: 0.3, x: -0.2 + i * 0.13, y: 0.48 }); } else if (t === 'frag') { for (const x of [-0.13, 0.13]) { q.ball(0.13, 0.16, 0.13, 8, 6, { c: c1, x, y: 0.18 }); q.box(0.06, 0.12, 0.05, { c: c2, x, y: 0.36, e: 0.4 }); } } else { q.box(0.6, 0.12, 0.44, { c: c1, y: 0.1 }); q.box(0.4, 0.02, 0.2, { c: c2, y: 0.17, bevel: 0 }); } add('p_' + t, q.build(), 1, 24); }
+    const post = new Kit(); post.cyl(0.05, 0.05, 0.3, 6, { c: RED, e: 3 }); add('charge', post.build(), 1, 4);
+  }
+  begin() { for (const k in this.b) this.b[k].begin(); }
+  end() { for (const k in this.b) this.b[k].end(); }
+  soldier(skin, anim, flash, char, seed) { const b = this.b['s_' + skin], o = b.alloc(flash, char, seed); if (o >= 0) anim.write(b.mats, o); }
+  arm(id, m, flash = 0, spin = 0) { const b = this.b['a_' + id]; if (!b) return; const o = b.alloc(flash, 0, 1); if (o < 0) return; if (spin) { E.set(0, 0, spin, 'YXZ'); C.makeRotationFromEuler(E); Bm.multiplyMatrices(m, C).toArray(b.mats, o); } else m.toArray(b.mats, o); }
+  one(key, x, y, z, rx = 0, ry = 0, rz = 0, s = 1, flash = 0, char = 0) { const b = this.b[key], o = b.alloc(flash, char, 2); if (o < 0) return; tr(A, x, y, z, rx, ry, rz); if (s !== 1) A.scale(S.set(s, s, s)); A.toArray(b.mats, o); }
+  _root(v, y = 0) { return tr(R, v.x, v.y + y, v.z, v.pitch ?? 0, v.face, v.roll ?? 0); }
+  _child(b, o, i, m) { Bm.multiplyMatrices(R, m).toArray(b.mats, o + i * 16); }
+  technical(v) {
+    const b = this.b.technical, o = b.alloc(v.flash, v.char ?? 0, 1); if (o < 0) return; this._root(v).toArray(b.mats, o); const ty = v.tface - v.face; tr(A, 0, 1.75, -1.3, 0, ty, 0); this._child(b, o, 1, A); tr(C, 0, 0.32, -v.recoil * 0.12, 0, 0, 0); A.multiply(C); this._child(b, o, 2, A);
+    V.technicalWheels.forEach(([x, y, z], i) => { tr(A, x, y, z, v.wheel, z > 0 ? (v.lean ?? 0) * 0.5 : 0, 0); this._child(b, o, 3 + i, A); });
+  }
+  apc(v) { const b = this.b.apc, o = b.alloc(v.flash, v.char ?? 0, 1); if (o < 0) return; this._root(v).toArray(b.mats, o); tr(A, 0, 2.15, -0.2, 0, v.tface - v.face, 0); this._child(b, o, 1, A); tr(C, 0, 0.3, 0.3 - v.recoil * 0.25, 0, 0, 0); A.multiply(C); this._child(b, o, 2, A); V.apcWheels.forEach(([x, y, z], i) => { tr(A, x, y, z, v.wheel, 0, 0); this._child(b, o, 3 + i, A); }); }
+  tank(v, mine) { const b = this.b[mine ? 'ptank' : v.heavy ? 'heavy' : 'tank'], s = v.heavy ? 1.28 : 1, o = b.alloc(v.flash, v.char ?? 0, 1); if (o < 0) return; this._root(v).toArray(b.mats, o); tr(A, 0, 1.33 * s, 0, 0, v.tface - v.face, 0); this._child(b, o, 1, A); const T = Bm.copy(A).clone(); tr(C, 0, 0.36 * s, 1.2 * s - v.recoil * 0.42, 0, 0, 0); A.multiply(C); this._child(b, o, 2, A); tr(C, 0.45 * s, 0.95 * s, -0.2 * s, 0, 0, 0); T.multiply(C); this._child(b, o, 3, T); }
+  gunship(v) { const b = this.b[v.cargo ? 'cargo' : 'gunship'], o = b.alloc(v.flash, v.char ?? 0, 1); if (o < 0) return; this._root(v, v.alt).toArray(b.mats, o); tr(A, 0, v.cargo ? 2.25 : 1.55, 0, 0, v.rotor, 0); this._child(b, o, 1, A); tr(A, 0.16, 1.1, v.cargo ? -7.9 : -6.8, v.rotor * 1.4, 0, 0); this._child(b, o, 2, A); tr(A, 0, v.cargo ? -9 : -0.75, 3.3, 0.45, 0, 0); this._child(b, o, 3, A); }
+  drone(v) { const b = this.b[v.kind], o = b.alloc(v.flash, 0, 1); if (o < 0) return; const sp = Math.hypot(v.vx, v.vz); tr(R, v.x, v.y + v.alt, v.z, Math.min(0.5, sp * 0.035), v.face, 0).scale(S.set(1.35, 1.35, 1.35)); R.toArray(b.mats, o); V.droneRotors.forEach(([x, y, z], i) => { tr(A, x, y, z, 0, v.t * 60 * (i % 3 ? 1 : -1), 0); this._child(b, o, 1 + i, A); }); }
+  turret(v) { const mine = v.team === 0, b = this.b[mine ? 'sentry' : 'turret'], o = b.alloc(v.flash, v.char ?? 0, 1); if (o < 0) return; tr(R, v.x, v.y, v.z, 0, 0, 0).toArray(b.mats, o); tr(A, 0, mine ? 0.55 : 0.62, 0, 0, v.tface, 0); this._child(b, o, 1, A); tr(C, 0, 0.3, 0.2 - v.recoil * 0.1, 0, 0, 0); A.multiply(C); this._child(b, o, 2, A); }
+  dispose() { for (const k in this.b) this.b[k].dispose(); }
+}

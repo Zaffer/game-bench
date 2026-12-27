@@ -1,0 +1,102 @@
+// One running operation: owns the world, everyone in it, the camera and the scoreboard.
+import * as THREE from 'three/webgpu';
+import { World } from './world.js';
+import { Combat } from './combat.js';
+import { Fx, T, D } from './fx.js';
+import { Cast } from './cast.js';
+import { Player } from './player.js';
+import { Support } from './support.js';
+import { Drops } from './drops.js';
+import { Director } from './director.js';
+import { MissionRunner } from './mission.js';
+import { Weather } from '../gfx/weather.js';
+import { U } from '../gfx/materials.js';
+import { PU } from '../gfx/renderer.js';
+import { clamp, damp, lerp, dist, dist2, rnd, rndS } from '../core/util.js';
+
+export const DIFF = {
+  recruit: { name: 'Recruit', hp: 0.8, dmg: 0.6, rest: 1.35, nade: 0.5, lead: 0.2, spread: 1.4, tokens: 3, drop: 1.4, lives: 5, score: 0.7 },
+  regular: { name: 'Regular', hp: 1, dmg: 1, rest: 1, nade: 1, lead: 0.45, spread: 1, tokens: 4, drop: 1, lives: 3, score: 1 },
+  veteran: { name: 'Veteran', hp: 1.2, dmg: 1.4, rest: 0.78, nade: 1.6, lead: 0.75, spread: 0.7, tokens: 6, drop: 0.8, lives: 2, score: 1.6 },
+};
+const V = new THREE.Vector3(), V2 = new THREE.Vector3(), RAY = new THREE.Raycaster(), N2 = new THREE.Vector2();
+let clipT = 0;
+
+export class Game {
+  constructor(app, opt) {
+    Object.assign(this, { app, gfx: app.gfx, scene: new THREE.Group(), audio: app.audio, input: app.input, settings: app.settings, save: app.save, hud: opt.demo ? null : app.hud, demo: opt.demo });
+    this.gfx.scene.add(this.scene); this.mode = opt.mode ?? 'campaign'; this.mission = opt.mission; this.diffId = opt.diff ?? 'regular'; this.diff = { ...DIFF[this.diffId] }; this.loadout = opt.loadout ?? { primary: 'carbine', special: null }; this.supports = opt.supports; this.coop = !!opt.coop; this.perks = {}; this.time = 0; this.players = []; this.friends = []; this.enemies = []; this.vehicles = []; this.wrecks = []; this.timers = []; this.handlers = {}; this.tr = 0; this.kx = this.kz = 0; this.hsT = 0; this.hsK = 1; this.budget = 0; this.cam = { x: 0, z: 0, y: 0, d: 29, want: 29 }; this.over = false; this.maxAlive = 34; this.lives = this.diff.lives;
+    this.stats = { kills: 0, score: 0, shots: 0, hits: 0, taken: 0, perfect: 0, frags: 0, calls: 0, dc: 0, best: 1, deaths: 0, time: 0, dodges: 0, intel: 0 };
+  }
+  async load(progress) {
+    const m = this.mission, L = m.look; this.gfx.look(L); progress?.(0.1); await tick(); this.fx = new Fx(this, this.scene); this.fx.dustCol = L.dust ?? '#a08a68'; this.combat = new Combat(this); this.support = new Support(this); this.drops = new Drops(this); this.director = new Director(this); progress?.(0.25); await tick();
+    this.world = new World(this, m.level); progress?.(0.45); await tick(); m.build(this.world, this); this.world.finalize(); progress?.(0.65); await tick(); this.cast = new Cast(this.scene, m.theatre); this.weather = new Weather(this.scene, L.weather, this.settings.quality); progress?.(0.8); await tick();
+    const [sx, sz] = m.start; this.cam.x = sx; this.cam.z = sz; this.checkpoint = [sx, sz]; if (!this.demo) this.camOverride = this.flyover();
+    // warm every pipeline once so the first explosion does not hitch
+    for (const k in this.cast.b) { this.cast.b[k].alloc(); this.cast.b[k].end(); this.cast.b[k].mesh.visible = true; } this.fx.begin(); this.fx.beams.add(0, -9, 0, 0, -9, 1, 0.1, '#fff'); this.fx.marks.add(0, 0, -9, 0, 1, '#fff'); this.fx.update(0.016, this.gfx.r); this.world.decals.flush(this.gfx.r); this.updateCam(0.016, true); await this.gfx.r.compileAsync(this.gfx.scene, this.gfx.cam); this.gfx.render(); progress?.(1); await tick();
+  }
+  // Slow pass over the ground while the briefing sheet is up.
+  flyover() { const b = this.mission.level.bounds, zs = [this.mission.start[1], b[1] + 22]; let t = 0; return (dt) => { t += dt; const k = 0.5 - 0.5 * Math.cos(Math.min(t, 1e4) * 0.045); return [lerp(this.mission.start[0], (b[0] + b[2]) / 2, k) + Math.sin(t * 0.09) * 9, lerp(zs[0] - 6, zs[1], k), 40]; }; }
+  deploy(loadout, supports) {
+    this.loadout = loadout; this.supports = supports; this.camOverride = null; const m = this.mission, [sx, sz] = m.start; this.players.push(new Player(this, 0, sx, sz)); if (this.coop) this.players.push(new Player(this, 1, sx + 1.4, sz)); this.friends.push(...this.players); this.time = 0; this.hud?.reset(this); new MissionRunner(this, m); this.world.updateFlow(0, 0, true); this.updateCam(0.016, true);
+  }
+  score(win) { const s = this.stats, t = s.time, par = this.mission.par ?? 480, bonus = []; if (win) { bonus.push(['Under par', t < par ? Math.round((par - t) * 25) : 0]); bonus.push(['No redeployments', s.deaths ? 0 : 5000]); } bonus.push(['Accuracy', Math.round(clamp(s.hits / Math.max(1, s.shots)) * 3000)]); const score = s.score + bonus.reduce((a, b) => a + b[1], 0); const stars = win ? 1 + (s.deaths === 0 ? 1 : 0) + (t < par ? 1 : 0) : 0; return { score, stars, time: t, bonus, req: Math.round(score / 90) + stars * 150 + s.intel * 100 }; }
+  perk(k) { return !!this.perks[k]; }
+  on(e, fn) { (this.handlers[e] ??= []).push(fn); }
+  emit(e, d) { this.handlers[e]?.forEach((f) => f(d)); }
+  after(t, fn) { this.timers.push({ t, fn }); }
+  radio(who, text, dur) { this.hud?.radio(who, text, dur); this.audio.say('radio'); }
+  hitstop(t, k = 0.06) { if (this.settings.shake <= 0.01) return; this.hsT = Math.max(this.hsT, t); this.hsK = k; }
+  shake(k, x, z, a) { let f = 1; if (x != null) f = clamp(1.25 - dist(x, z, this.cam.x, this.cam.z) / 26); this.tr = Math.min(1, this.tr + k * f * this.settings.shake); if (a !== undefined) { this.kx -= Math.sin(a) * k * 1.7 * this.settings.shake; this.kz -= Math.cos(a) * k * 1.7 * this.settings.shake; } if (k > 0.25 && f > 0.3) this.input.rumble(k * f, k * f, 180); }
+  onScreen(x, z, pad = 0) { V.set(x, (this.world?.at(x, z) ?? 0) + 1, z).project(this.gfx.cam); const p = 1 + pad * 0.06; return Math.abs(V.x) < p && Math.abs(V.y) < p; }
+  project(x, y, z) { V.set(x, y, z).project(this.gfx.cam); return [(V.x * 0.5 + 0.5) * innerWidth, (-V.y * 0.5 + 0.5) * innerHeight, V.z]; }
+  mouseGround(y) { const m = this.input.mouse; N2.set((m.x / innerWidth) * 2 - 1, -(m.y / innerHeight) * 2 + 1); RAY.setFromCamera(N2, this.gfx.cam); const o = RAY.ray.origin, d = RAY.ray.direction, t = (y - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t }; }
+  pathBudget() { if (this.budget <= 0) return false; this.budget--; return true; }
+  alertNear(x, z, r) { const t = this.time; if (t - (this.lastAlert ?? -9) < 0.25) return; this.lastAlert = t; for (const e of this.enemies) if (e.alive && e.state !== 'fight' && dist2(e.x, e.z, x, z) < r * r) e.alert(x, z); else if (e.asleep && dist2(e.x, e.z, x, z) < r * r) e.asleep = false; }
+  get aliveEnemies() { let n = 0; for (const e of this.enemies) if (e.alive) n++; return n; }
+
+  onHit(u, dmg, i) {
+    this.stats.hits++; const big = u.isBoss || u.isVehicle; if (i.tick) return; if (i.owner?.isPlayer || i.src !== 'fire') { this.hud?.hitmark(u.hp <= 0); this.audio.ui(u.hp <= 0 ? 'kill' : 'hit', u.hp <= 0 ? 0.62 : 0.34); } if (this.settings.numbers) this.hud?.damage(u, dmg, i); if (big) this.hud?.boss(u);
+  }
+  onKill(u, i) {
+    const s = this.stats, p = i.owner?.isPlayer ? i.owner : this.players[0]; if (!p) return; s.kills++; const near = dist(u.x, u.z, p.x, p.z), blast = i.blast || i.src === 'support' || i.src === 'blast'; const dc = blast && near < 7.5 && !p.vehicle; p.mult = Math.min(12, p.mult + 1); p.multT = 3.4; s.best = Math.max(s.best, p.mult); const base = (u.R?.score ?? 100) * (dc ? 3 : 1), pts = Math.round(base * p.mult * this.diff.score); s.score += pts;
+    p.addCharge((u.R?.charge ?? 4) * (dc ? 2.4 : 1) * (i.src === 'support' ? 0.35 : 1)); this.drops.roll(u); if (dc) { s.dc++; this.audio.ui('crit'); this.hud?.float(u.x, u.y + 2.1, u.z, `DANGER CLOSE ×3  +${pts}`, '#ffd23f', 1.4); } else this.hud?.float(u.x, u.y + 1.9, u.z, `+${pts}`, '#efe7cf', 0.8); this.hud?.scorePop(p);
+    if (this.perk('vamp') && near < 5) p.heal(6); if (this.perk('dc') && blast) p.heal(2); if (this.perk('shrap') && blast && !u.isVehicle && !i.shrap && Math.random() < 0.6) this.combat.queueBoom(u.x, u.z, { r: 2.4, dmg: 60, team: 0, src: 'gl', owner: p, delay: 0.12 });
+    if (u.scale > 1.1 || i.src === 'tackle') this.hitstop(0.05); this.emit('kill', { u, i, dc }); if (this.players[1]) this.players.forEach((q) => q !== p && q.addCharge((u.R?.charge ?? 4) * 0.5));
+  }
+  onPlayerHit(p, dmg, i) { this.shake(clamp(dmg * 0.012, 0.08, 0.5), null); this.audio.ui('hurt', clamp(0.25 + dmg * 0.014, 0.25, 0.8)); PU.hurt.value = Math.min(1, PU.hurt.value + dmg * 0.02); PU.chroma.value = Math.min(1.6, PU.chroma.value + dmg * 0.03); if (i) this.hud?.hitFrom(p, i); p.mult = Math.max(1, p.mult - (dmg > 25 ? 1 : 0)); this.input.rumble(0.5, 0.3, 120); }
+  onDodge() { this.stats.dodges++; }
+  onPlayerDead(p) {
+    this.stats.deaths++; this.hitstop(0.5, 0.25); this.shake(0.8, null); if (this.players.some((q) => !q.dead)) return; if (this.mode === 'endless') return this.end(false); this.lives--; if (this.lives < 0) return this.end(false); this.hud?.banner('K I A', this.lives === 1 ? 'One redeployment left' : `${this.lives} redeployments left`, 2.6);
+    this.after(2.8, () => { const [x, z] = this.checkpoint; this.combat.bullets.length = 0; this.combat.nades.length = 0; this.support.shells = this.support.shells.filter((s) => s.team === 0); for (const e of this.enemies) if (e.alive && !e.isBoss && dist2(e.x, e.z, x, z) < 120) { const s = this.world.spot(x, z, 14, 24, (a, b) => !this.world.los(a, b, x, z)); if (s) { e.x = s[0]; e.z = s[1]; e.path = null; } } this.players.forEach((q, i) => { q.spawn(x + i * 1.4, z); q.plates = q.maxPlates; q.inv = 2.6; q.frags = Math.max(2, q.frags); }); this.players.forEach((q) => { if (!this.friends.includes(q)) this.friends.push(q); }); this.fx.dust(x, z, 18, 1.4); });
+  }
+  onIntel() { this.stats.intel++; this.stats.score += 1500; this.radio('OVERLORD', 'Good find. Somebody will want to read that.'); }
+  end(win) { if (this.over) return; this.over = true; this.win = win; this.audio.ui(win ? 'rankup' : 'fail', 0.9); this.hud?.banner(win ? 'MISSION COMPLETE' : 'MISSION FAILED', win ? this.mission.outro ?? '' : 'Command is pulling the plug.', 3.6); this.after(3.6, () => this.app.results(this, win)); }
+
+  update(raw) {
+    raw = Math.min(raw, 0.05); let k = 1; if (this.hsT > 0) { this.hsT -= raw; k = this.hsK; } const dt = raw * k * (this.slow ?? 1); this.dt = dt; this.time += dt; this.budget = 5; U.time.value = this.time; if (!this.over && this.players.length) this.stats.time += dt;
+    this.fx.begin(); const cs = this.players.length ? this.input.poll(this.coop) : [];
+    for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
+    this.players.forEach((p, i) => { const c = cs[i]; if (this.bot) this.bot(p, c, dt); p.wantUse = c.use; p.usePress = c.usePress; if (this.over && this.win) { c.fire = c.grenade = false; } p.update(dt, c); }); if (cs[0]?.pause || cs[1]?.pause) this.app.pause();
+    this.world.update(dt); for (const e of this.enemies.slice()) e.update(dt); for (const f of this.friends.slice()) if (!f.isPlayer) f.update(dt); for (const v of this.vehicles.slice()) if (!v.driver) v.update(dt); for (const w of this.wrecks) if (w.crash !== undefined && !w.crashed) w.crashed = w.crashUpdate(dt);
+    this.combat.update(dt); this.support.update(dt); this.drops.update(dt); this.director.update(dt); if (!this.over) this.runner?.update(dt); this.tick?.(dt); if (this.enemies.length > 160) this.enemies.splice(0, 0);
+    // draw lists
+    const c = this.cast; c.begin(); for (const p of this.players) p.draw(c); for (const e of this.enemies) if (this.vis(e)) e.draw(c); for (const f of this.friends) if (!f.isPlayer && this.vis(f)) f.draw(c); for (const v of this.vehicles) v.draw(c); for (const w of this.wrecks) w.draw(c); for (const b of this.director.bodies) if (!b.alive && !this.enemies.includes(b) && !this.friends.includes(b)) b.draw(c); this.support.draw(c); this.drops.draw(c); this.runner?.draw?.(c); c.end();
+    this.updateCam(raw); this.weather.update(dt, this.cam); this.fx.update(dt, this.gfx.r); this.world.decals.flush(this.gfx.r); if (this.players.length) this.adaptMusic(dt);
+    const lp = this.players.find((p) => !p.dead) ?? this.players[0]; const hp = lp ? (lp.vehicle ? lp.vehicle.hp / lp.vehicle.maxHp : lp.hp / lp.maxHp) : 1; this.audio.frame(this.cam.x, this.cam.z, hp); PU.hurt.value = damp(PU.hurt.value, 0, 4, raw); PU.chroma.value = damp(PU.chroma.value, 0, 5, raw); PU.low.value = damp(PU.low.value, lp && !lp.dead ? clamp(1 - hp / 0.35) * 0.8 : lp ? 0.9 : 0, 4, raw); if (this.players.length) this.hud?.update(raw, this);
+  }
+  vis(e) { return Math.abs(e.x - this.cam.x) < 34 && Math.abs(e.z - this.cam.z) < 30; }
+  adaptMusic(dt) { let n = 0; for (const e of this.enemies) if (e.alive && e.state === 'fight' && !e.asleep && dist2(e.x, e.z, this.cam.x, this.cam.z) < 900) n += e.isVehicle ? 4 : 1; const boss = this.enemies.some((e) => e.alive && e.isBoss); if (this.audio.music) this.audio.music.target = boss ? 3 : clamp(n * 0.28 + 0.5, 0.5, 2.6); void dt; }
+  updateCam(dt, snap) {
+    const c = this.cam, P = this.players.filter((p) => !p.dead || this.players.every((q) => q.dead)); let tx = 0, tz = 0, want = 29; if (this.camOverride) { [tx, tz, want] = this.camOverride(dt); } else if (P.length) { for (const p of P) { const lk = Math.min(1, dist(p.aimX, p.aimZ, p.x, p.z) / 16) * (p.vehicle ? 6 : 4.2); tx += p.x + Math.sin(p.aim) * lk * (p.dead ? 0 : 1) * (this.coop ? 0.4 : 1); tz += p.z + Math.cos(p.aim) * lk * (p.dead ? 0 : 1) * (this.coop ? 0.4 : 1); } tx /= P.length; tz /= P.length; if (P[0].vehicle) want = 35; if (P.length > 1) want = clamp(24 + dist(P[0].x, P[0].z, P[1].x, P[1].z) * 0.75, 29, 42); if (this.enemies.some((e) => e.isBoss && e.alive)) want = Math.max(want, 34); }
+    want *= this.settings.zoom ?? 1; c.d = snap ? want : damp(c.d, want, 2.2, dt); c.x = snap ? tx : damp(c.x, tx, 5.5, dt); c.z = snap ? tz : damp(c.z, tz, 5.5, dt); const gy = this.world.at(c.x, c.z); c.y = snap ? gy : damp(c.y, gy, 4, dt);
+    this.tr = Math.max(0, this.tr - dt * 1.7); this.kx = damp(this.kx, 0, 13, dt); this.kz = damp(this.kz, 0, 13, dt); clipT += dt * 24; const s = this.tr * this.tr, ox = s * 0.85 * wob(clipT, 1), oz = s * 0.85 * wob(clipT, 7), rz = s * 0.045 * wob(clipT, 13); const pit = this.pitch ?? 0.98, cam = this.gfx.cam, X = c.x + this.kx + ox, Z = c.z + this.kz + oz;
+    cam.position.set(X, c.y + Math.sin(pit) * c.d + s * 0.4 * wob(clipT, 19), Z + Math.cos(pit) * c.d); cam.up.set(0, 1, 0); cam.lookAt(X, c.y + 0.8, Z); cam.rotateZ(rz); cam.updateMatrixWorld(); this.gfx.follow(c.x, c.y, c.z - 1.5);
+    const f0 = P[0]; if (f0) U.focus.value.set(f0.x, f0.y + 0.9, f0.z); else U.focus.value.set(0, -999, 0); if (P[1]) U.focus2.value.set(P[1].x, P[1].y + 0.9, P[1].z); else U.focus2.value.set(c.x, -999, c.z);
+    const t = this.gfx.torch, L = this.mission.look; if (L.torch && f0 && !f0.dead) { t.intensity = L.torch; t.position.set(f0.x + Math.sin(f0.aim) * 0.4, f0.y + 1.75, f0.z + Math.cos(f0.aim) * 0.4); t.target.position.set(f0.x + Math.sin(f0.aim) * 9, f0.y + 0.4, f0.z + Math.cos(f0.aim) * 9); t.target.updateMatrixWorld(); } else t.intensity = 0;
+  }
+  dispose() { this.audio.quiet(); this.world?.dispose(); this.cast?.dispose(); this.weather?.dispose(); this.gfx.scene.remove(this.scene); this.scene.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); PU.hurt.value = PU.low.value = PU.chroma.value = 0; }
+}
+const wob = (t, s) => Math.sin(t * 1.1 + s * 3.1) * 0.5 + Math.sin(t * 2.3 + s * 7.7) * 0.35 + Math.sin(t * 3.7 + s) * 0.15;
+const tick = () => new Promise((r) => setTimeout(r));
+export { T, D };

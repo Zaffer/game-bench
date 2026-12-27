@@ -1,0 +1,54 @@
+import * as THREE from 'three/webgpu';
+import { Gfx, PU } from './gfx/renderer.js';
+import { initMaterials } from './gfx/materials.js';
+import { AudioEngine } from './core/audio.js';
+import { Input } from './core/input.js';
+import { loadSave, loadSettings, store, storeSettings } from './core/save.js';
+import { Hud } from './ui/hud.js';
+import { Menu } from './ui/menu.js';
+import { Game } from './game/game.js';
+import { paperMap } from './ui/map.js';
+import { MISSIONS } from './missions/index.js';
+import { ENDLESS } from './missions/endless.js';
+import { diorama } from './game/diorama.js';
+import { clamp, damp } from './core/util.js';
+
+const $ = (s) => document.querySelector(s), qs = new URLSearchParams(location.search);
+const boot = (k, t) => { $('#boot-bar s').style.transform = `scaleX(${k})`; if (t) $('#boot-txt').textContent = t; };
+
+class App {
+  constructor() { this.settings = loadSettings(); this.save = loadSave(); this.state = 'boot'; this.game = null; this.missions = MISSIONS; this.endless = ENDLESS; }
+  async start() {
+    if (!navigator.gpu || !(await navigator.gpu.requestAdapter().catch(() => null))) { if (!(await navigator.gpu?.requestAdapter().catch(() => null))) return this.noGpu(); }
+    if (qs.has('q')) this.settings.quality = +qs.get('q');
+    this.gfx = new Gfx(this.settings); this.audio = new AudioEngine(this.settings); boot(0.1, 'Starting the GPU'); await this.gfx.init($('#view')); if (!this.gfx.webgpu) return this.noGpu(); initMaterials(); this.input = new Input(this.gfx.r.domElement, this.settings); this.input.touchActive = matchMedia('(pointer:coarse)').matches; this.input.onBlur = () => { if (this.state === 'play' && !this.noBlurPause) this.pause(); };
+    await document.fonts.ready.catch(() => {}); this.hud = new Hud(this); this.menu = new Menu(this); boot(0.2, 'Loading live ammunition'); await this.audio.init((k) => boot(0.2 + k * 0.4)); boot(0.65, 'Digging in'); const wake = () => { this.audio.resume(); if (this.state === 'menu' && !this.audio.music.on) this.audio.music.start('menu'); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake);
+    this.last = performance.now(); this.ft = 16; this.gfx.r.setAnimationLoop((t) => this.frame(t)); await this.toTitle(true); boot(1); $('#boot').classList.add('gone'); setTimeout(() => $('#boot').remove(), 700); window.__ready = true;
+  }
+  noGpu() { $('#boot').innerHTML = `<div class="boot-in nogpu"><b>DANGER CLOSE</b><p>This game renders with WebGPU, and this browser has not offered one. Current Chrome or Edge on desktop works, as does Safari 26. If you are on Linux, WebGPU may need switching on in chrome://flags.</p><a href="/">Back to site</a></div>`; window.__ready = 'nogpu'; }
+  // Black curtain between scenes, so level builds never show half-finished.
+  async swap(fn) { this.busy = true; await this.fade(0, 0.25); this.state = 'load'; this.game?.dispose(); this.game = null; try { await fn(); } finally { this.busy = false; } this.fade(1, 0.5); }
+  fade(to, t) { this.ftar = to; this.fspd = 1 / t; return new Promise((r) => setTimeout(r, t * 1000 + 30)); }
+  async toTitle(first) { const go = async () => { this.hud.show(false); const g = new Game(this, { demo: true, mission: MISSIONS[Math.floor(Math.random() * Math.min(1, MISSIONS.length))] }); await g.load((k) => first && boot(0.65 + k * 0.33)); diorama(g); this.game = g; this.state = 'menu'; this.menu.open('title'); if (this.audio.ctx.state === 'running') this.audio.music.start('menu'); }; if (first) { PU.fade.value = 0; await go(); this.fade(1, 0.8); } else await this.swap(go); }
+  async load(mission, opt) { this.menu.loading(mission); await this.swap(async () => { const g = new Game(this, { ...opt, mission, mode: mission.endless ? 'endless' : 'campaign' }); await g.load((k) => this.menu.progress(k)); this.mapImg = paperMap(g.world, mission); this.game = g; this.state = 'brief'; g.briefing = true; this.audio.music.start(mission.music); this.audio.music.target = 0.3; this.menu.open('brief', { mission }); }); }
+  deploy(loadout, supports) { const g = this.game; g.briefing = false; g.deploy(loadout, supports); this.menu.close(); this.hud.reset(g); this.hud.show(true); this.state = 'play'; this.canvasCursor(true); if (!this.save.seen) { this.save.seen = true; store(this.save); } }
+  retry() { const g = this.game, o = { diff: g.diffId, coop: g.coop }; return this.load(g.mission, o); }
+  pause() { if (this.state !== 'play' || this.game.over) return; this.state = 'pause'; this.canvasCursor(false); this.audio.quiet(); this.menu.open('pause'); }
+  resume() { this.menu.close(); this.state = 'play'; this.canvasCursor(true); this.input.pressed.clear(); }
+  canvasCursor(play) { document.body.classList.toggle('playing', play); }
+  results(g, win) { if (this.game !== g) return; this.state = 'results'; this.canvasCursor(false); this.hud.show(false); this.audio.quiet(); this.audio.music.target = 0.2; const r = g.score(win); const s = this.save; s.req += r.req; if (g.mode === 'endless') { s.best = Math.max(s.best, r.score); s.bestWave = Math.max(s.bestWave, g.wave ?? 0); } else if (win) { const o = s.done[g.mission.id]; s.done[g.mission.id] = { stars: Math.max(o?.stars ?? 0, r.stars), score: Math.max(o?.score ?? 0, r.score), time: Math.min(o?.time ?? 1e9, r.time) }; } store(s); this.menu.open('results', { r, win, mission: g.mission, g }); }
+  saveSettings() { storeSettings(this.settings); this.audio.volumes(); }
+  quality() { this.gfx.applyQuality(); this.gfx.sun.shadow.map?.dispose(); this.gfx.sun.shadow.map = null; this.gfx.buildPost(); if (this.game) this.gfx.look(this.game.mission.look); this.gfx.resize(); }
+
+  frame(t) {
+    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (this.manual) return; this.step(dt); this.ft = this.ft * 0.95 + dt * 1000 * 0.05;
+  }
+  step(dt) {
+    const g = this.game; if (this.ftar !== undefined) { const d = this.fspd * dt; PU.fade.value = this.ftar > PU.fade.value ? Math.min(this.ftar, PU.fade.value + d) : Math.max(this.ftar, PU.fade.value - d); }
+    if (this.state === 'play' && g) g.update(dt); else if ((this.state === 'menu' || this.state === 'brief') && g) { this.input.poll(); g.update(dt); } else if (this.state === 'results' && g) { this.input.poll(); g.update(dt * 0.35); } else this.input.poll();
+    this.menu?.nav(this.input.uiPoll()); if (g && this.state !== 'load') this.gfx.render();
+  }
+}
+const app = (window.__app = new App()); window.THREE_ = THREE;
+app.start().catch((e) => { console.error(e); const t = $('#boot-txt'); if (t) t.innerHTML = `Failed to start: ${String(e.message ?? e)}. <a href="/">Back to site</a>`; });
+void clamp; void damp;
