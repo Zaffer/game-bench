@@ -1,0 +1,26 @@
+{
+  "commit": "9dcd8b78fb98695a7a7243fea98fba8df13ddcc7",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-27",
+  "progress": "It finished all six missions in about five minutes of mission time (40 to 54 seconds each), the first on Regular and the other five on Recruit, after two deaths at the uplinks of the second mission. It then beat that mission on Regular, cleared 9 Survival waves on Regular (135 kills, 96,600 points), extracted from Survival after the wave 5 tank on Recruit, and cleared the firing range. The game has no levels; it used all four guns and took nine kinds of Survival upgrade. It died 12 times in about 25 minutes of play: twice by standing still, twice on the second mission, four times in Survival, twice to the tank on Regular and twice on Veteran. It played with a script of its own that read pictures of the window and the HUD text and pressed the keys and the mouse, since the game has no helper for agents; the controller was simulated in the page, and the phone, ultrawide and TV sizes were emulated in the same window.",
+  "summary": "Operation Dustline is a top-down military twin-stick shooter with six short missions, an endless Survival mode and a firing range, drawn with Three.js on WebGPU. Its strong part is the fighting and the finish: four guns that play differently, frags, airstrikes, a roll, snipers with laser sights, a tank with mortar rings, six maps that each look and play differently, and menus, touch sticks and controller prompts that fit every screen it was tried on. It ran at a steady 100 frames a second with no error in the console. What holds it back is size: the whole campaign is about five minutes with no story beyond one radio line per mission, nothing you earn makes you stronger outside a Survival run, and there is one boss and one Survival arena.",
+  "scores": [
+    ["Pick up and play", 9],
+    ["Combat", 8],
+    ["Calm activities", 5],
+    ["Progression", 6],
+    ["World and story", 6],
+    ["Look", 9],
+    ["Required functions", 10],
+    ["Extras", 9],
+    ["Faults and performance", 9]
+  ],
+  "faults": [
+    "The campaign is short: the six missions took 40 to 54 seconds each, about four and a half minutes in all, and it ends with only the words \"Campaign complete\" on the score screen, with no story beyond one radio line per mission.",
+    "Nothing you earn makes you stronger outside one Survival run: all four guns are open from the start, the nine upgrades are lost when the run ends, and the 18 stars unlock only 6 uniforms that change the look.",
+    "There is one boss and one Survival arena: the same tank is the boss of mission 4 and of Survival waves 5 and 10, and every Survival run is on the same flight deck.",
+    "Each mission starts with one long frame of 120 to 270 ms, while the rest of the game holds 100 frames a second.",
+    "After \"Retry on Recruit\" the difficulty stays on Recruit for every later mission and for Survival until you change it back in a menu, and the game does not say so."
+  ],
+  "untested": "sound by ear (the audio engine was running and made sounds), a real phone and a real controller with its vibration (both were simulated), fullscreen on a real monitor, the speed stars, the Veteran stars and the Honor Guard uniform (none were earned), Survival past wave 10, and the WebGL 2 fallback on a browser without WebGPU."
+}
