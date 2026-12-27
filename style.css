@@ -30,6 +30,7 @@ button,a,select,input{font:inherit;color:inherit}
 .h-txt{font-size:27px;line-height:1.1;font-weight:600;text-wrap:balance}.h-txt em{font:700 27px var(--m);color:var(--sig);white-space:nowrap}
 .h-sub{font-size:17px;color:#d9cfaf;margin-top:3px}
 .h-sub.hot{font-size:25px;font-weight:700;color:#ff8a6c}
+.h-side{font-size:18px;font-weight:600;color:#8df2cf;margin-top:7px;max-width:340px;line-height:1.15}.h-side.done{opacity:.7}
 .h-obj.in{animation:slam .45s cubic-bezier(.2,.9,.2,1)}@keyframes slam{from{transform:translateX(-46px);opacity:0}}
 .h-score{position:absolute;right:236px;top:20px;text-align:right}
 .h-score b{font:700 34px/1 var(--t);display:block;transform-origin:100% 50%}.h-score b.pop{animation:pop .22s}@keyframes pop{from{transform:scale(1.18);color:var(--sig)}}
@@ -108,7 +109,7 @@ h1 .cl{position:relative}h1 svg{position:absolute;left:-7%;top:-22%;width:114%;h
 .carry{display:flex;gap:26px;align-items:center;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px 0}.carry strong{display:block;font-size:20px;line-height:1.1}.carry button{margin-left:auto}
 .col{display:grid;justify-items:start;gap:4px}.col button:not(.big),.col a{font-size:23px;font-weight:600;padding:6px 0!important}.col .big{margin-bottom:10px}.col :is(button:not(.big),a):is(:hover,:focus-visible){color:var(--red);outline:0;text-decoration:underline;text-underline-offset:5px}.now{margin-bottom:18px;font-size:21px;font-weight:600}.now small{display:block}
 table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600}td,tbody th{padding:6px 10px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top}thead th{color:var(--ink2);padding-bottom:4px;font-size:16px}.aar td{text-align:right;font:700 21px var(--m);padding-right:0}.tot :is(th,td){font-size:25px;border-bottom:3px solid var(--ink)}.sheet .key{background:var(--paper2);font-weight:700;padding:2px 9px;min-width:30px}.sheet .key:is(:hover,:focus-visible),.sheet .key.on{background:var(--ink);color:var(--paper);outline:0}#ui.s-controls .sheet{width:min(720px,100vw)}#ui.s-controls tbody th{width:36%}#ui.s-controls td:nth-child(2){width:37%}.sheet button.q[data-a=unbind]{align-self:flex-start}.dim{color:var(--ink2);margin-top:8px}
-.bet{margin:-4px 0 2px}.bet b{color:var(--red);font-weight:600}.now em{font-style:normal;color:var(--red)}.sheet.order h3{margin:14px 0 6px}
+.bet{margin:-4px 0 2px}.bet.side b{color:#0e7a57}.bet b{color:var(--red);font-weight:600}.now em{font-style:normal;color:var(--red)}.sheet.order h3{margin:14px 0 6px}
 .comms{list-style:none;padding:0 0 30px}.comms li{display:flex;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}.comms svg{color:var(--rule);flex:none}.comms .on svg{color:#b57a00;fill:currentColor}.comms div{flex:1}.comms strong{display:block;font-size:20px;line-height:1.1}.comms em{font-style:normal;color:var(--ink2);font-size:17px}.comms u{text-decoration:none;font-weight:700}.comm{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:19px}.comm svg{color:#b57a00;fill:currentColor;flex:none}.comm b{margin-left:auto;color:var(--red)}
 .epi{font:400 27px/1.15 var(--h);color:var(--red);margin:12px 0}
 .earn{font-size:25px;font-weight:700}.earn em{font-style:normal;font-weight:500;color:var(--ink2);font-size:19px;margin-left:10px}

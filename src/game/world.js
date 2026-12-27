@@ -31,6 +31,8 @@ export class World {
     (this.pending[type] ??= []).push(o); if (!def.ghost) this._insert(o);
     return o;
   }
+  // drop a queued prop again before finalize
+  unprop(o) { const L = this.pending[o.type], i = L?.indexOf(o) ?? -1; if (i < 0) return; L.splice(i, 1); if (!o.def.ghost) this._remove(o); }
   line(type, x0, z0, x1, z1, step, opt = {}) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / step)), a = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2; const out = []; for (let i = 0; i < n; i++) { if (opt.gaps?.includes(i)) continue; const t = (i + 0.5) / n; out.push(this.prop(type, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, a + (opt.flip ? Math.PI : 0) + (opt.jit ? rndS(opt.jit) : 0), opt)); } return out; }
   // Solid block without a prop (buildings, water, cliffs).
   solid(x, z, w, d, rot = 0, h = 4, opt = {}) { const o = { type: 'solid', def: {}, x, z, rot, hw: w / 2, hd: d / 2, h, low: !!opt.low, mat: opt.mat ?? 'concrete', alive: true, hp: Infinity, idx: -1, water: opt.water }; this._insert(o); return o; }

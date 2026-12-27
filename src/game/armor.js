@@ -8,6 +8,7 @@ const near = (list, x, z) => { let b = null, bd = 1e9; for (const u of list) { i
 
 // Long barrels reach past walls they are touching; start the round on this side of the wall instead.
 const clipMuzzle = (g, x0, z0, x, z) => { const h = g.world.ray(x0, z0, x, z, (o) => o.low || o.def.passBullets || o.water, {}); if (!h) return [x, z]; const t = Math.max(0, h.t - 0.06); return [x0 + (x - x0) * t, z0 + (z - z0) * t]; };
+const FLAT = new Set(['wreck', 'truckWreck', 'stump']); // indestructible to guns, not to sixty tons
 class Vehicle {
   constructor(g, o) { Object.assign(this, { g, team: 1, vx: 0, vz: 0, face: 0, tface: 0, speed: 0, alive: true, flash: 0, state: 'fight', roll: 0, pitch: 0, wheel: 0, recoil: 0, smokeT: 0, isVehicle: true, y: 0, trackD: 0, canTackle: false, scale: 1 }, o); this.maxHp = this.hp *= this.team ? g.diff.hp : 1; this.y = g.world.at(this.x, this.z); this.tface = this.face; if (this.team) g.enemies.push(this); }
   alert() { this.asleep = false; }
@@ -18,7 +19,7 @@ class Vehicle {
   }
   move(dt, crushLow, tread) {
     const g = this.g, w = g.world; this.vx = Math.sin(this.face) * this.speed; this.vz = Math.cos(this.face) * this.speed; let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-    if (crushLow && Math.abs(this.speed) > 0.25) { const c = []; w.near(nx, nz, this.r + 0.5, (o) => { if (o.hp !== Infinity && !o.water && dist2(o.x, o.z, nx, nz) < (this.r + o.rad * 0.7) ** 2 && (o.low || crushLow > 1)) c.push(o); }); for (const o of c) { w.destroy(o, Math.sin(this.face), Math.cos(this.face)); this.speed *= 0.85; if (this.isPlayerTank) g.shake(0.18, this.x, this.z); } }
+    if (crushLow && Math.abs(this.speed) > 0.25) { const c = []; w.near(nx, nz, this.r + 0.5, (o) => { if ((o.hp !== Infinity || (crushLow > 1 && FLAT.has(o.type))) && !o.water && dist2(o.x, o.z, nx, nz) < (this.r + o.rad * 0.7) ** 2 && (o.low || crushLow > 1)) c.push(o); }); for (const o of c) { w.destroy(o, Math.sin(this.face), Math.cos(this.face)); this.speed *= 0.85; if (this.isPlayerTank) g.shake(0.18, this.x, this.z); } }
     const ox = nx, oz = nz; w.push(nx, nz, this.r * 0.85, out, { solidWire: 0 }); const step = Math.hypot(this.vx, this.vz) * dt, got = Math.hypot(out.x - this.x, out.z - this.z); if (step > 0.002 && got < step * 0.55) { this.speed *= 0.93; this.bump = (this.bump ?? 0) + dt; } else this.bump = Math.max(0, (this.bump ?? 0) - dt * 2); this.x = out.x; this.z = out.z; this.y = damp(this.y, w.at(this.x, this.z), 14, dt);
     this.pitch = damp(this.pitch, clamp((this.prevS ?? 0) - this.speed, -1, 1) * 0.09, 6, dt); this.prevS = damp(this.prevS ?? 0, this.speed, 5, dt); this.roll = damp(this.roll, clamp(this.lean ?? 0, -1, 1) * this.speed * -0.012, 5, dt); this.wheel += this.speed * dt * 2.3; this.trackD += Math.abs(this.speed) * dt;
     if (this.trackD > 1.1) { this.trackD = 0; w.decals.add(D.TRACK, this.x, this.z, tread, 0.62, this.face, w.def.trackCol ?? '#231a12', w.def.trackA ?? 0.55); g.fx.dust(this.x - Math.sin(this.face) * this.r, this.z - Math.cos(this.face) * this.r, 2, 0.9); }

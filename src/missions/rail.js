@@ -9,7 +9,9 @@ const levers = [[-40, 11], [38, -7]], ammo = [[-30, -20], [4, -26], [34, -20]];
 export const rail = {
   id: 'rail', num: 5, title: 'DEAD FREIGHT', place: 'Marshalling yard 9', clock: '18:20', theatre: 'coast', music: 'rail',
   brief: 'Everything the front line shoots passes through this yard, and the trains are not stopping for a battle. Mind the main line. Throw the points, burn the ammunition cars, and then meet the thing they keep for guarding it.',
-  outro: 'Services on this line are suspended.', par: 330, intel: 2, bet: { text: 'Let the trains kill eight', now: (g) => Math.min(8, g.stats.rail ?? 0) + ' of 8', won: (g) => (g.stats.rail ?? 0) >= 8 }, foes: ['grenadier', 'shield', 'medic', 'heavy', 'flamer', 'mare'],
+  outro: 'Services on this line are suspended.', par: 330, intel: 2,
+  side: { kind: 'kill', text: 'The yardmaster, in the west sheds', at: [-52, -12], guard: ['officer', 'heavy', 'grunt', 'medic'], line: 'The yardmaster is dug in by the west sheds. He has the keys to something.', prize: 'minigun' },
+  bet: { text: 'Let the trains kill eight', now: (g) => Math.min(8, g.stats.rail ?? 0) + ' of 8', won: (g) => (g.stats.rail ?? 0) >= 8 }, foes: ['grenadier', 'shield', 'medic', 'heavy', 'flamer', 'mare'],
   look: { cloud: 0.6, sun: [-0.62, 0.6, 0.5], sunCol: '#ffcf9a', sunI: 5.2, sky: '#9db8ae', bounce: '#4f5a4c', fill: 2.5, envI: 0.75, fog: ['#8fa396', 32, 92], exposure: 1.3, tintLo: '#dcefe6', tintHi: '#fff2dc', sat: 1.02, contrast: 1.12, lift: '#060d0b', dust: '#7f857a', grime: '#3f3a30', grimeAmt: 0.85, weather: 'ash', wind: [0.7, 0.2], windAmt: 0.7, bloom: 0.42, wet: 0.1, rim: 1.3, edge: 0.05 },
   level: { size: 200, bounds: B, printCol: '#23221e', printA: 0.35, trackCol: '#23211c', trackA: 0.55,
     ground: { size: 200, height: (() => { const h = hills(n, [-68, -62, 68, 64], 0.18); return (x, z) => h(x, z) * (z > -31 && z < 31 && Math.abs(x) < 70 ? 0.15 : 1); })(), layers: [{ id: 3, tint: '#aaa79c', scale: 3.4 }, { id: 0, tint: '#7d7461', scale: 4 }, { id: 5, tint: '#92968f', scale: 6 }, { id: 1, tint: '#78825a', scale: 4.5 }],

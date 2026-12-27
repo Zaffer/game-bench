@@ -12,6 +12,7 @@ export const desert = {
   id: 'desert', num: 2, title: 'DUST LINE', place: 'Tel Ashar, dry season', clock: '12:20', theatre: 'desert', music: 'desert',
   brief: 'A transport went down short of the town and the garrison has the crew in three separate cages. Cut them loose and they will fight for you. Weather gives you about ten minutes before the sky lands on everybody.',
   outro: 'Three sets of dog tags, all still attached to people.', par: 330, intel: 2,
+  side: { kind: 'destroy', text: 'Burn the motor pool', at: [-46, -14], props: [['truck', -51, -15, 0.2], ['truck', -46, -15, 0.1], ['truck', -41, -14, -0.1]], guard: ['grunt', 'heavy', 'grunt'], line: 'Three trucks parked up on the west side. They would look better on fire.', prize: 'launcher' },
   bet: { text: 'Bring all three crew home', now: (g) => (g.stats.lost ? 'Someone is lost' : 'None lost'), won: (g) => !g.stats.lost },
   foes: ['shield', 'flamer', 'medic', 'rpg', 'officer', 'technical'],
   look: { cloud: 0.55, sun: [0.45, 1.0, 0.38], sunCol: '#fff0d2', sunI: 5.2, sky: '#9cc3dc', bounce: '#c79a62', fill: 1.5, envI: 0.7, fog: ['#e2c69a', 46, 125], exposure: 1.02, tintLo: '#e6efff', tintHi: '#fff6e6', sat: 1.14, contrast: 1.09, dust: '#cfae7c', grime: '#b58f5e', grimeAmt: 0.75, cover: '#d8b887', coverAmt: 0.28, weather: 'motes', wind: [1, 0.35], windAmt: 0.9, bloom: 0.36, vig: 0.34 },
