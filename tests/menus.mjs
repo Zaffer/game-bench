@@ -118,6 +118,17 @@ try {
   assert.equal(await page.locator('[data-field="mission"]').textContent(), 'Ghost Harbor')
   await key('Escape')
   await click('home')
+  const exit = page.getByRole('link', { name: 'Exit game' })
+  assert.equal(await exit.getAttribute('href'), '/')
+  const root = new URL('/', url).href
+  await page.route(root, (route) => route.fulfill({ contentType: 'text/html', body: '<title>Site home</title>' }))
+  await button('deploy').focus()
+  await key('ArrowUp')
+  assert.ok(await exit.evaluate((link) => link === document.activeElement))
+  await key('Enter')
+  await page.waitForFunction(() => document.title === 'Site home')
+  assert.equal(page.url(), root)
+  assert.equal(await page.title(), 'Site home')
   assert.deepEqual(errors, [])
   console.log('PASS settings, navigation, responsive mission cards, deployment and replay')
 } finally {

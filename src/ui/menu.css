@@ -174,6 +174,19 @@ svg {
   border-color: var(--accent);
   background: #0d1619f8;
 }
+.exit-game {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  width: auto;
+  aspect-ratio: auto;
+  padding: 0 0.8em;
+  font-size: clamp(16px, 1.26vw, 22px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: inherit;
+  text-decoration: none;
+}
 .home {
   position: absolute;
   left: var(--left);
@@ -1007,7 +1020,7 @@ h1:has(.printed) span {
     color: #ff8f36;
   }
 }
-#menu.navigating :is(button, input):focus {
+#menu.navigating :is(button, input, a):focus {
   outline: 2px solid #ffb15c;
   outline-offset: 1px;
 }

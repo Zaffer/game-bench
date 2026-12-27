@@ -226,6 +226,9 @@ export class Shell {
       square('mute', muted ? 'muted' : 'speaker', muted ? 'Enable sound' : 'Mute sound') +
       (document.fullscreenEnabled
         ? square('fullscreen', expanded ? 'shrink' : 'expand', expanded ? 'Exit fullscreen' : 'Fullscreen')
+        : '') +
+      (this.screen === 'home'
+        ? `<a class="square exit-game" href="/" target="_top" title="Return to site home">${icon('back')}Exit game</a>`
         : '')
   }
 
@@ -731,7 +734,9 @@ export class Shell {
       return
     }
     const items = [
-      ...this.menu.querySelectorAll<HTMLElement>('.choices button, .panel button, .panel input, .utility button'),
+      ...this.menu.querySelectorAll<HTMLElement>(
+        '.choices button, .panel button, .panel input, .utility button, .utility a',
+      ),
     ]
       .filter((el) => el.offsetWidth > 0 && !el.matches(':disabled'))
       .sort(
