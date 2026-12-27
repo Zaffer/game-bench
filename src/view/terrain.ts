@@ -2,6 +2,7 @@ import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace
 import type { Level } from '../game/level'
 import { Random, TAU } from '../game/math'
 import { bakeShadows } from './shadows'
+import { scrub } from './planting'
 import { Kit } from './geometry'
 import { boulder } from './scenery'
 
@@ -49,9 +50,9 @@ export function desert(level: Level, fixed: Mesh[]) {
     c.save()
     c.translate(x,z)
     c.rotate(yaw)
-    c.fillStyle = '#7c49282b'
+    c.fillStyle = '#70493238'
     c.fillRect(-3.7,0,7.4,length)
-    c.fillStyle = '#763b2021'
+    c.fillStyle = '#563e384f'
     c.fillRect(-3.3,0,6.6,length)
     for (const side of [-1,1]) {
       c.fillStyle = '#ffe6a6a0'
@@ -94,6 +95,23 @@ export function desert(level: Level, fixed: Mesh[]) {
   track(-12.3,9,-1.426,21,.105)
   track(7,-22,.08,23,.001)
   track(-16,-6,-.074,26,-.016)
+  track(10.24,18.75,-.22,13,-.012)
+  // Mark the approach to the checkpoint. Distress the paint with short chips.
+  c.save()
+  c.translate(-1.762,16.572)
+  c.rotate(.094)
+  c.fillStyle = '#ffe4a593'
+  c.fillRect(-3.06,0,6.12,.254)
+  for(let i=-2;i<=2;i++) {
+    c.save()
+    c.translate(i*.851,.698)
+    c.rotate(.554)
+    c.fillRect(-.179,-.351,.358,.702)
+    c.restore()
+  }
+  c.fillStyle='#98704e91'
+  for(let i=0;i<145;i++) c.fillRect(rng.range(-3.25,3.25),rng.range(-.055,1.027),rng.range(.017,.179),.028)
+  c.restore()
   // Landing pad
   c.save()
   c.translate(level.extract.x,level.extract.z)
@@ -174,7 +192,7 @@ export function dressing(level: Level) {
   }
   for (let i = 0; i < 170; i++) {
     const x = rng.range(-w-5,w+5), z = rng.range(-d-5,d+5)
-    if (Math.abs(x) < 3.2 && z > 4) continue
+    if (Math.abs(x)<4.56 && (z > 4 || z < -15)) continue
     k.transform([x,0,z],[0,rng.range(-.6,.6),0], () => {
       if (rng.next() < .51) grass(k, rng, rng.range(.18,.51))
       for (let j = 0; j < 5; j++) {
@@ -183,6 +201,15 @@ export function dressing(level: Level) {
           rng.pick([0x916147,0xb4885a,0xb48254,0xd8ad6f]),5,.73)
       }
     })
+  }
+  for (const b of level.cover) {
+    if (b.kind === 'palm' || b.kind === 'rock') {
+      for (let i=0;i<4;i++) {
+        const a = i*TAU/4 + rng.range(-.4,.4)
+        k.transform([b.x + Math.cos(a)*b.w*.483,0,b.z + Math.sin(a)*b.d*.434],[0,a,0],
+          ()=>scrub(k,rng,rng.range(.46,.891)))
+      }
+    }
   }
   return k.build()
 }

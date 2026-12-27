@@ -1,5 +1,7 @@
 import type { Cover } from '../game/level'
 import { Random } from '../game/math'
+import { patrolTruck } from './vehicles'
+import { palm } from './planting'
 import { Kit } from './geometry'
 
 const coal = 0x212933, iron = 0x485560, edge = 0x728083, stripe = 0xffb029, ivory = 0xffe3b0
@@ -146,9 +148,15 @@ function relay(k: Kit) {
 }
 
 export function boulder(k: Kit, rng: Random, w: number, d: number, h: number) {
-  k.lathe(0,0,0,rng.pick([0xa96b47,0xb87a51,0xc08a5b,0x9f6245]),
-    [[-.14,w * .532,.45],[h * .44,w * .498,.81],[h * .838,w * .38,1],[h,w * .29,1.14]],
-    rng.pick([6,7,8]),d/w)
+  const n = rng.pick([6,7,8])
+  const base = rng.pick([0x955638,0xad633e,0xbb7845,0xa25e38])
+  const ledge = rng.pick([0xd39667,0xd38a52,0xc67849])
+  k.transform([0,-.12,0],[rng.range(-.081,.091),0,rng.range(-.062,.064)],()=>{
+    k.lathe(0,0,0,base,[[-.21,w*.522,.581],[h*.341,w*.501,.758],[h*.49,w*.462,.971]],n,d/w)
+    k.lathe(.002*w,0,.027*d,ledge,[[h*.4,w*.467,.55],[h*.585,w*.479,.844],[h*.681,w*.436,1]],n,d/w)
+    k.lathe(.02*w,0,.018*d,base,[[h*.626,w*.41,.581],[h*.789,w*.428,.981],[h*.852,w*.391,1]],n,d/w)
+    k.lathe(.014*w,0,.036*d,ledge,[[h*.8,w*.414,.61],[h*.942,w*.414,.92],[h,w*.346,1]],n,d/w)
+  })
 }
 
 export function buildCover(b: Cover, rng: Random) {
@@ -165,7 +173,15 @@ export function buildCover(b: Cover, rng: Random) {
       break
     case 'barrel': barrel(k); break
     case 'hut': hut(k,b.w,b.d,rng); break
-    case 'rock': boulder(k,rng,b.w,b.d,2.2); break
+    case 'rock':
+      boulder(k,rng,b.w,b.d,2.062)
+      k.transform([b.w*.32,0,b.d*.281],[0,.6,0],()=>boulder(k,rng,b.w*.568,b.d*.471,1.338))
+      k.transform([-b.w*.326,0,-b.d*.214],[0,-.5,0],()=>boulder(k,rng,b.w*.5,b.d*.521,1.729))
+      break
+    case 'truck':
+      k.transform([0,0,0],[0,b.z>12 ? 2.926 : -.095,0],()=>patrolTruck(k))
+      break
+    case 'palm': palm(k,rng,rng.range(4.557,5.43)); break
     case 'relay': relay(k); break
   }
   return k.build()

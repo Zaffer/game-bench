@@ -221,13 +221,14 @@ export class Stage {
         const mat = mesh.material
         mat.emissive.setRGB(b.flash * 8,b.flash * 4,b.flash * 2)
         const edge = b.z - b.d/2 - p.z
-        const tall = b.kind === 'hut' || b.kind === 'container' || b.kind === 'relay' || b.kind === 'rock'
-        const occluded = tall && Math.abs(p.x-b.x) < b.w/2+.36 &&
+        const tall = b.kind === 'hut' || b.kind === 'container' || b.kind === 'relay' || b.kind === 'rock' || b.kind === 'truck'
+        const occluded = b.kind === 'palm' ? Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1 :
+          tall && Math.abs(p.x-b.x) < b.w/2+.36 &&
           edge > 0 && edge < (b.kind === 'hut' || b.kind === 'relay' ? 2.91 : 1.87)
         if (mat.transparent !== occluded) {
           mat.transparent = occluded
           mat.depthWrite = !occluded
-          mat.opacity = occluded ? .16 : 1
+          mat.opacity = occluded ? (b.kind === 'palm' ? .129 : .16) : 1
           mat.needsUpdate = true
         }
       }

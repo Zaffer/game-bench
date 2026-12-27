@@ -1,6 +1,6 @@
 import type { Point, Rect } from './math'
 
-export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay'
+export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm'
 export interface Cover extends Rect {
   kind: CoverKind
   hp: number
@@ -37,7 +37,18 @@ export function outpost(): Level {
   crate(6.5, 14.6)
   drum(4.6, 14.8)
   add('container', -10.8, 16.7, 2.6, 6)
-  add('rock', 11, 19, 4, 3.4)
+  add('truck', 10.42, 19.1, 3.1, 5.39)
+  add('palm', -8.58, 14.26, .58, .58)
+  add('palm', 12.22, 14.1, .61, .61)
+  add('palm', -12.26, 21.15, .61, .61)
+  add('palm', 14.64, 7.312, .59, .59)
+  add('palm', -10.1, 4.59, .62, .62)
+  add('palm', -15.37, -.36, .62, .62)
+  add('palm', -13.51, -14.21, .62, .62)
+  add('palm', 4.9, -15.7, .62, .62)
+  add('palm', 16.5, -12.9, .62, .62)
+  add('truck', -6.38, -6.85, 2.87, 5.23)
+  add('truck', 8.53, .63, 2.87, 5.23)
   add('rock', -5, 23, 4, 2.7)
   add('rock', 5.8, 23.6, 2.5, 2.8)
   guard('rifle', -2.7, 13.7)
