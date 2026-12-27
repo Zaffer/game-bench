@@ -1,0 +1,453 @@
+import { along, angle, clamp, copy, damp, deltaAngle, distance, hitBox, hitCircle, lerp, pushOutside, Random, TAU } from './math'
+import type { Point } from './math'
+import type { Cover, Level, Role } from './level'
+import { FRAG_RADIUS, MAX_GRENADES, ROLL_COOLDOWN, ROLL_TIME, weapons } from './equipment'
+import type { Loadout, Weapon } from './equipment'
+import type { Command } from './controls'
+
+interface Actor extends Point {
+  hp: number
+  maxHp: number
+  velocity: Point
+  yaw: number
+  radius: number
+  recoil: number
+  flash: number
+  fireTimer: number
+  stride: number
+}
+export interface Soldier extends Actor {
+  ammo: number
+  reload: number
+  invulnerable: number
+  grenades: number
+  grenadeTimer: number
+  rolling: number
+  rollYaw: number
+  rollCooldown: number
+}
+export interface Enemy extends Actor {
+  role: Role
+  awake: boolean
+  strafe: number
+  turn: number
+  burst: number
+  warning: number
+}
+export interface Round extends Point {
+  velocity: Point
+  friendly: boolean
+  damage: number
+  life: number
+  heavy: boolean
+}
+export interface Grenade extends Point {
+  from: Point
+  to: Point
+  time: number
+  duration: number
+}
+export type Supply = 'medkit' | 'frag'
+export interface Pickup extends Point { kind: Supply; time: number }
+type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
+  | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
+  | 'relay' | 'won' | 'lost' | 'throw' | 'warning'
+export interface BattleEvent extends Point {
+  type: EventType
+  yaw: number
+  value: number
+}
+
+export const STEP = 1 / 120
+export const EXTRACTION_TIME = 3
+export const EXTRACT_RADIUS = 3.3
+const infantry = {
+  rifle:  { hp: 58,  radius: .48, range: 7.0, speed: 2.45, damage: 9,  interval: 1.6,  speedShot: 10, burst: 3, spread: .078 },
+  rusher: { hp: 40,  radius: .45, range: 2.1, speed: 4.6,  damage: 8,  interval: 1.15, speedShot: 11, burst: 2, spread: .14 },
+  heavy:  { hp: 204, radius: .64, range: 6.5, speed: 1.7,  damage: 10, interval: 2.1,  speedShot: 10, burst: 8, spread: .12 },
+  sniper: { hp: 64,  radius: .45, range: 11,  speed: 2.2,  damage: 28, interval: 2.3,  speedShot: 27, burst: 1, spread: 0 },
+}
+
+function actor(p: Point, hp: number, radius: number): Actor {
+  return {
+    ...copy(p), hp, maxHp: hp, velocity: { x: 0, z: 0 }, yaw: 0, radius, recoil: 0,
+    fireTimer: 0, stride: 0, flash: 0,
+  }
+}
+function tickActor(a: Actor) {
+  a.flash = Math.max(0, a.flash - STEP)
+  a.recoil = Math.max(0, a.recoil - STEP)
+  a.fireTimer = Math.max(-STEP, a.fireTimer - STEP)
+}
+
+export class Battle {
+  readonly player: Soldier
+  readonly weapon: Weapon
+  readonly enemies: Enemy[] = []
+  readonly rounds: Round[] = []
+  readonly grenades: Grenade[] = []
+  readonly supplies: Pickup[] = []
+  readonly events: BattleEvent[] = []
+  readonly relays: Cover[]
+  private rng: Random
+  state: 'active' | 'won' | 'lost' = 'active'
+  elapsed = 0
+  score = 0
+  kills = 0
+  shots = 0
+  hits = 0
+  chain = 0
+  chainTime = 0
+  extraction = 0
+  private reinforcements = 0
+
+  constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194) {
+    this.rng = new Random(seed)
+    this.weapon = weapons[loadout]
+    this.player = {
+      ...actor(level.start, 100, .45), ammo: this.weapon.clip, reload: 0, yaw: Math.PI,
+      invulnerable: 0, grenades: MAX_GRENADES, grenadeTimer: 0,
+      rolling: 0, rollYaw: 0, rollCooldown: 0,
+    }
+    this.relays = level.cover.filter(b => b.kind === 'relay')
+    for (const guard of level.guards) this.spawn(guard, guard.role)
+  }
+
+  get remaining() { return this.relays.filter(b => b.hp > 0) }
+
+  spawn(p: Point, role: Role, awake = false) {
+    const { hp, radius } = infantry[role]
+    this.enemies.push({
+      ...actor(p, hp, radius), role, awake, yaw: angle(p, this.player), fireTimer: this.rng.range(.55, 1.32),
+      turn: this.rng.range(.5, 2.7), strafe: this.rng.pick([1, -1]), burst: 0, warning: 0,
+    })
+  }
+
+  private event(type: EventType, p: Point, yaw = 0, value = 0) {
+    this.events.push({ type, ...copy(p), yaw, value })
+  }
+
+  step(cmd: Command) {
+    if (this.state !== 'active') return
+    this.elapsed += STEP
+    this.chainTime = Math.max(0, this.chainTime - STEP)
+    if (this.chainTime === 0) this.chain = 0
+    for (const b of this.level.cover) b.flash = Math.max(0, b.flash - STEP)
+    this.control(cmd)
+    for (const enemy of this.enemies) if (enemy.hp > 0) this.think(enemy)
+    this.projectiles()
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      if (this.enemies[i].hp <= 0) this.enemies.splice(i, 1)
+    }
+    if (this.player.hp <= 0) {
+      this.state = 'lost'
+      this.event('lost', this.player)
+      return
+    }
+    this.collect()
+    this.objectives()
+  }
+
+  private move(a: Actor, vx: number, vz: number, accel: number) {
+    const oldX = a.x, oldZ = a.z
+    a.velocity.x = damp(a.velocity.x, vx, accel, STEP)
+    a.velocity.z = damp(a.velocity.z, vz, accel, STEP)
+    a.x += a.velocity.x * STEP
+    a.z += a.velocity.z * STEP
+    this.constrain(a)
+    a.stride += Math.hypot(a.x - oldX, a.z - oldZ) * 2.9
+  }
+
+  private constrain(a: Actor) {
+    const { width, depth, cover } = this.level
+    for (const b of cover) if (b.hp > 0) pushOutside(a, a.radius, b)
+    a.x = clamp(a.x, -width / 2 + a.radius, width / 2 - a.radius)
+    a.z = clamp(a.z, -depth / 2 + a.radius, depth / 2 - a.radius)
+  }
+
+  private control(cmd: Command) {
+    const p = this.player
+    tickActor(p)
+    p.invulnerable = Math.max(0, p.invulnerable - STEP)
+    p.grenadeTimer = Math.max(0, p.grenadeTimer - STEP)
+    p.rollCooldown = Math.max(0, p.rollCooldown - STEP)
+    const { x, z } = cmd.move
+    const len = Math.max(1, Math.hypot(x, z))
+    if (cmd.target && distance(p, cmd.target) > .12) p.yaw = angle(p, cmd.target)
+    else if (cmd.aim.x || cmd.aim.z) p.yaw = Math.atan2(cmd.aim.x, cmd.aim.z)
+    else if (!cmd.fire && (x || z)) p.yaw = Math.atan2(x, z)
+    if (cmd.roll && !p.rollCooldown) {
+      p.rollYaw = x || z ? Math.atan2(x, z) : p.yaw
+      p.rollCooldown = ROLL_COOLDOWN
+      p.invulnerable = ROLL_TIME + .12
+      p.rolling = ROLL_TIME
+      this.event('roll', p, p.rollYaw)
+    }
+    if (p.reload > 0) {
+      p.reload = Math.max(0, p.reload - STEP)
+      if (p.reload === 0) {
+        p.ammo = this.weapon.clip
+        this.event('loaded', p)
+      }
+    }
+    if (p.rolling > 0) {
+      const speed = lerp(8, 17, p.rolling / ROLL_TIME)
+      this.move(p, Math.sin(p.rollYaw) * speed, Math.cos(p.rollYaw) * speed, 120)
+      p.rolling = Math.max(0, p.rolling - STEP)
+      if (p.rolling === 0) p.velocity = { x: 0, z: 0 }
+      return
+    }
+    const speed = cmd.fire && !p.reload ? 5.45 : 6.15
+    this.move(p, x / len * speed, z / len * speed, 25)
+    if (cmd.grenade && p.grenades && !p.grenadeTimer) {
+      const range = cmd.target ? clamp(distance(p, cmd.target), 1, 10) : 7
+      const to = along(p, p.yaw, range)
+      this.grenades.push({ ...copy(p), from: copy(p), to, time: 0, duration: .43 + range * .035 })
+      p.grenades--
+      p.grenadeTimer = .62
+      this.event('throw', p)
+    }
+    const w = this.weapon
+    if (cmd.fire && p.fireTimer <= 0 && p.ammo && !p.reload) {
+      for (let i = 0; i < w.pellets; i++) {
+        const spread = w.pellets === 1 ? this.rng.range(-w.spread, w.spread)
+          : ((i + this.rng.next()) / w.pellets * 2 - 1) * w.spread
+        this.shoot(p, p.yaw + spread, w.speed, w.damage, true)
+        this.shots++
+      }
+      p.ammo--
+      p.fireTimer += w.interval
+      p.recoil = .09
+      this.event('shot', p, p.yaw)
+    }
+    if ((!p.ammo || cmd.reload) && p.ammo < w.clip && !p.reload) {
+      p.reload = w.reload
+      this.event('reload', p)
+    }
+  }
+
+  clear(from: Point, to: Point, pad = .05) {
+    return !this.level.cover.some(b => b.hp > 0 &&
+      hitBox(from, to.x - from.x, to.z - from.z, b, pad) <= 1)
+  }
+
+  private think(e: Enemy) {
+    const p = this.player
+    const dist = distance(e, p)
+    if (!e.awake) {
+      if (dist > 10.5 && (dist > 14 || !p.recoil)) return
+      e.awake = true
+    }
+    tickActor(e)
+    const info = infantry[e.role]
+    const target = angle(e, p)
+    const visible = dist < 14 && this.clear(e, p)
+    const sniper = e.role === 'sniper'
+    const locking = sniper && e.warning > 0
+    if (!locking || e.warning > .36) {
+      e.yaw += deltaAngle(e.yaw, target) * (1 - Math.exp(-STEP * 9))
+    }
+    e.turn -= STEP
+    if (e.turn <= 0) {
+      e.turn = this.rng.range(.7, 2.2)
+      e.strafe *= -1
+    }
+    let forward = visible ? clamp((dist - info.range) * .75, -.6, 1) : 1
+    let side = e.strafe * (visible && !sniper ? .48 : 0)
+    if (locking || e.burst) forward = side = 0
+    let vx = Math.sin(target) * forward + Math.cos(target) * side
+    let vz = Math.cos(target) * forward - Math.sin(target) * side
+    for (const other of this.enemies) {
+      if (other === e || other.hp <= 0) continue
+      const d = distance(e, other)
+      if (d > 0 && d < 1.65) {
+        const push = (1.65 - d) / d
+        vx += (e.x - other.x) * push
+        vz += (e.z - other.z) * push
+      }
+    }
+    const speed = info.speed / Math.max(1, Math.hypot(vx, vz))
+    this.move(e, vx * speed, vz * speed, 9)
+    if (e.fireTimer > 0) return
+    if (locking) {
+      e.warning = Math.max(0, e.warning - STEP)
+      if (e.warning) return
+    } else {
+      if (!visible || dist > info.range + 3.3) {
+        e.burst = 0
+        return
+      }
+      if (sniper) {
+        this.event('warning', e)
+        e.warning = 1.2
+        return
+      }
+    }
+    if (!e.burst) e.burst = info.burst
+    const yaw = e.yaw + this.rng.range(-info.spread, info.spread)
+    this.shoot(e, yaw, info.speedShot, info.damage, false)
+    this.event('enemyShot', e, yaw, info.damage)
+    e.recoil = .1
+    e.burst--
+    e.fireTimer = e.burst ? .135 : info.interval * this.rng.range(.85, 1.2)
+  }
+
+  private shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean) {
+    this.rounds.push({
+      ...copy(p), velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
+      damage, friendly, life: friendly ? .75 : 1.65, heavy: damage >= 28,
+    })
+  }
+
+  private projectiles() {
+    for (let i = this.rounds.length - 1; i >= 0; i--) {
+      const r = this.rounds[i]
+      const dx = r.velocity.x * STEP, dz = r.velocity.z * STEP
+      let time = Infinity
+      let target: Enemy | Cover | Soldier | undefined
+      for (const b of this.level.cover) {
+        if (b.hp <= 0) continue
+        const t = hitBox(r, dx, dz, b, .035)
+        if (t < time) { time = t; target = b }
+      }
+      if (r.friendly) {
+        for (const e of this.enemies) {
+          if (e.hp <= 0) continue
+          const t = hitCircle(r, dx, dz, e, e.radius + .13)
+          if (t < time) { time = t; target = e }
+        }
+      } else if (!this.player.rolling) {
+        const t = hitCircle(r, dx, dz, this.player, .43)
+        if (t < time) { time = t; target = this.player }
+      }
+      r.x += dx * Math.min(1, time)
+      r.z += dz * Math.min(1, time)
+      r.life -= STEP
+      if (target) {
+        const yaw = Math.atan2(dx, dz)
+        if ('kind' in target) {
+          this.event('spark', r, yaw)
+          if (r.friendly || target.kind !== 'relay') this.damageCover(target, r.damage, r.friendly)
+          if (r.friendly && target.maxHp < Infinity) this.hits++
+        } else if ('role' in target) {
+          this.hits++
+          this.damageEnemy(target, r.damage, yaw)
+        } else this.hurt(r.damage, yaw)
+      }
+      if (target || r.life <= 0) this.rounds.splice(i, 1)
+    }
+    for (let i = this.grenades.length - 1; i >= 0; i--) {
+      const g = this.grenades[i]
+      g.time += STEP
+      g.x = lerp(g.from.x, g.to.x, g.time / g.duration)
+      g.z = lerp(g.from.z, g.to.z, g.time / g.duration)
+      if (g.time >= g.duration) {
+        this.explode(g.to, FRAG_RADIUS, 240, true)
+        this.grenades.splice(i, 1)
+      }
+    }
+  }
+
+  private explode(p: Point, radius: number, power: number, friendly: boolean) {
+    this.event(friendly ? 'frag' : 'blast', p, 0, radius)
+    const damage = (a: Point) => Math.round(power * clamp(1.35 - distance(p, a) / radius * 1.35, 0, 1))
+    for (const e of this.enemies) {
+      if (e.hp > 0 && damage(e)) this.damageEnemy(e, damage(e), angle(p, e))
+    }
+    for (const b of this.level.cover) {
+      if (b.hp <= 0 || b.hp === Infinity || !damage(b)) continue
+      this.damageCover(b, damage(b), friendly)
+    }
+    if (!friendly && damage(this.player)) this.hurt(Math.ceil(damage(this.player) * .16), angle(p, this.player))
+  }
+
+  private damageCover(b: Cover, damage: number, friendly: boolean) {
+    if (b.hp === Infinity || b.hp <= 0) return
+    b.hp -= damage
+    b.flash = .09
+    if (b.hp > 0) return
+    if (b.kind === 'barrel') this.explode(b, 4, 180, false)
+    else if (b.kind === 'relay') {
+      this.score += 1000
+      this.event('relay', b)
+      this.explode(b, 3.5, 140, true)
+      this.drop(b, 'medkit')
+    } else {
+      this.event('shatter', b)
+      if (friendly) this.drop(b, this.rng.pick(['medkit', 'frag']))
+    }
+  }
+
+  private damageEnemy(e: Enemy, damage: number, yaw: number) {
+    e.hp -= damage
+    e.awake = true
+    e.flash = .09
+    this.event('blood', e, yaw, damage)
+    if (e.hp > 0) return
+    this.kills++
+    this.chain = Math.min(5, this.chain + 1)
+    this.chainTime = 3.4
+    const value = (e.role === 'heavy' ? 250 : e.role === 'sniper' ? 150 : 100) * this.chain
+    this.score += value
+    this.event('kill', e, yaw, value)
+    if (this.kills % 4 === 0) this.drop(e, this.kills % 8 === 0 ? 'frag' : 'medkit')
+  }
+
+  private hurt(damage: number, yaw: number) {
+    const p = this.player
+    if (p.hp <= 0 || p.invulnerable) return
+    p.hp = Math.max(0, p.hp - damage)
+    p.flash = .15
+    p.invulnerable = .32
+    this.event('hurt', p, yaw, damage)
+  }
+
+  private drop(p: Point, kind: Supply) {
+    this.supplies.push({ ...copy(p), kind, time: 24 })
+  }
+
+  private collect() {
+    const p = this.player
+    for (let i = this.supplies.length - 1; i >= 0; i--) {
+      const s = this.supplies[i]
+      s.time -= STEP
+      if (distance(s, p) < 1.45) {
+        if (s.kind === 'medkit' && p.hp < p.maxHp) {
+          const amount = Math.min(35, p.maxHp - p.hp)
+          p.hp += amount
+          this.event('medkit', p, 0, amount)
+          s.time = 0
+        }
+        if (s.kind === 'frag' && p.grenades < MAX_GRENADES) {
+          p.grenades++
+          this.event('resupply', p)
+          s.time = 0
+        }
+      }
+      if (s.time <= 0) this.supplies.splice(i, 1)
+    }
+  }
+
+  private objectives() {
+    if (this.remaining.length) return
+    this.reinforcements -= STEP
+    if (this.reinforcements <= 0 && this.enemies.length < 12) {
+      this.reinforcements = 4.25
+      for (let i = 0; i < 3; i++) {
+        const pos = along(this.player, this.rng.range(0, TAU), 13)
+        pos.x = clamp(pos.x, -18, 18)
+        pos.z = clamp(pos.z, -24, 24)
+        if (distance(pos, this.player) > 9 && this.clear(pos, pos, .6)) {
+          this.spawn(pos, i ? 'rifle' : 'rusher', true)
+        }
+      }
+    }
+    const inside = distance(this.level.extract, this.player) < EXTRACT_RADIUS
+    this.extraction = clamp(this.extraction + STEP * (inside ? 1 : -.35), 0, EXTRACTION_TIME)
+    if (this.extraction >= EXTRACTION_TIME) {
+      this.score += 2000
+      this.state = 'won'
+      this.event('won', this.player)
+    }
+  }
+}

@@ -1,0 +1,108 @@
+import { describe, expect, test } from 'bun:test'
+import { Battle, EXTRACTION_TIME, STEP } from '../src/game/battle'
+import { neutral } from '../src/game/controls'
+import { outpost } from '../src/game/level'
+import { hitBox, hitCircle } from '../src/game/math'
+
+function skirmish() {
+  const level = outpost()
+  level.guards = []
+  level.cover = level.cover.filter(b => b.kind === 'relay')
+  level.start = {x:0, z:0}
+  return new Battle(level)
+}
+
+function run(game: Battle, seconds: number, command = neutral()) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++) game.step(command)
+}
+
+describe('swept projectiles', () => {
+  test('fast bullets do not skip thin barriers', () => {
+    const box = { x: 5, z: 0, w: .4, d: .1 }
+    expect(hitBox({x: 0, z: 0}, 10, 0, box)).toBeCloseTo(.48)
+    expect(hitBox({x: 10, z: 0}, -10, 0, box)).toBeCloseTo(.48)
+    expect(hitBox({x: 5, z: 0}, 0, 0, box)).toBe(0)
+    expect(hitBox({x: 5, z: 2}, 0, 0, box)).toBe(Infinity)
+    expect(hitCircle({x: 0, z: 0}, 10, 0, box, .5)).toBeCloseTo(.45)
+    expect(hitCircle({x: 0, z: 0}, -10, 0, box, .5)).toBe(Infinity)
+  })
+  test('hits closest enemy, even when inserted last', () => {
+    const b = skirmish()
+    b.spawn({x: 0, z: 6}, 'rifle')
+    b.spawn({x: 0, z: 3}, 'rifle')
+    const cmd = neutral()
+    cmd.fire = true
+    cmd.aim.z = 1
+    run(b, .26, cmd)
+    expect(b.kills).toBe(1)
+    expect(b.hits).toBe(3)
+    expect(b.enemies.length).toBe(1)
+    expect(b.enemies[0].hp).toBe(b.enemies[0].maxHp)
+  })
+})
+
+describe('operator', () => {
+  test('moves diagonally at normal speed and keeps aim independent', () => {
+    const b = skirmish(), cmd = neutral()
+    cmd.aim.x = 1
+    cmd.move.x = -1
+    cmd.move.z = 1
+    run(b, 1, cmd)
+    expect(b.player.x).toBeCloseTo(-b.player.z)
+    expect(Math.hypot(b.player.x, b.player.z)).toBeLessThan(6.15)
+    expect(b.player.yaw).toBe(Math.PI / 2)
+  })
+  test('automatic reload has a finite lockout and automatically resumes', () => {
+    const b = skirmish()
+    const cmd = { ...neutral(), fire: true }
+    run(b, 3, cmd)
+    expect(b.player.ammo).toBe(0)
+    expect(b.player.reload).toBeGreaterThan(0)
+    expect(b.shots).toBe(b.weapon.clip)
+    run(b, 1.5, cmd)
+    expect(b.shots).toBeGreaterThan(b.weapon.clip)
+    expect(b.player.reload).toBe(0)
+  })
+  test('roll cannot be chained through solid cover', () => {
+    const b = skirmish()
+    b.level.cover.push({kind: 'sandbags', hp: Infinity, maxHp: Infinity, flash: 0, x: 0, z: -2, w: 5, d: 1})
+    run(b, 1, { ...neutral(), roll: true })
+    expect(b.player.z).toBeCloseTo(-1.05)
+    expect(b.events.filter(e => e.type === 'roll').length).toBe(1)
+  })
+  test('a frag goes over cover and has limited supply', () => {
+    const b = skirmish()
+    b.spawn({x: 0, z: -7}, 'rifle')
+    b.level.cover.push({kind: 'sandbags', hp: Infinity, maxHp: Infinity, flash: 0, x: 0, z: -2, w: 5, d: 1})
+    b.step({...neutral(), grenade:true})
+    run(b, 1)
+    expect(b.player.grenades).toBe(2)
+    expect(b.kills).toBe(1)
+    expect(b.level.cover.at(-1)?.hp).toBe(Infinity)
+  })
+})
+
+describe('objective state', () => {
+  test('requires all relays and a sustained hold, only awards extraction once', () => {
+    const b = skirmish()
+    Object.assign(b.player, b.level.extract)
+    run(b, EXTRACTION_TIME + .1)
+    expect(b.state).toBe('active')
+    expect(b.extraction).toBe(0)
+    b.relays.forEach(r => r.hp = 0)
+    run(b, EXTRACTION_TIME - .1)
+    expect(b.state).toBe('active')
+    run(b, .2)
+    expect(b.state).toBe('won')
+    const score = b.score
+    run(b, 10)
+    expect(b.score).toBe(score)
+  })
+  test('an idle player is vulnerable on the starting map', () => {
+    const b = new Battle(outpost())
+    run(b, 45)
+    expect(b.state).toBe('lost')
+    expect(b.player.hp).toBe(0)
+    expect(b.events.filter(e => e.type === 'lost')).toHaveLength(1)
+  })
+})
