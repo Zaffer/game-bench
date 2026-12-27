@@ -7,10 +7,16 @@ import type { Call } from './radio'
 const files = {
   radio: 'radio.mp3', orders:'orders.mp3', rail:'rail.mp3',
   carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
-  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3', flyby:'flyby.mp3',
+  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', siege:'siege.mp3', rotors:'rotors.mp3', flyby:'flyby.mp3',
 } as const
 type Clip = keyof typeof files
 type MixState = 'menu' | 'battle' | 'pause' | 'end'
+type Score='score'|'siege'
+
+export function scoreFor(b:Battle):Score {
+  if(b.waves) return b.waves.wave%5===0 || b.waves.wave%5>=3 ? 'siege':'score'
+  return b.armor || b.train || b.level.id==='harbor' ? 'siege':'score'
+}
 
 /** Shared buses for one-shots, score and master mute. The score stays in phase across pauses. */
 export class Mixer {
@@ -21,6 +27,10 @@ export class Mixer {
   private speaker?:AudioBufferSourceNode
   private effects!: GainNode
   private music!: GainNode
+  private score:Score='score'
+  private requested=false
+  private track?:{name:Score;source:AudioBufferSourceNode;volume:GainNode}
+  private cueStart:Partial<Record<Score,number>>={}
   private rotors!: GainNode
   private rotorLevel = 0
   private rail?:{source:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode}
@@ -42,6 +52,7 @@ export class Mixer {
     window.addEventListener('pointerdown',unlock,{capture:true})
     window.addEventListener('pointerup',unlock,{capture:true})
     window.addEventListener('keydown',unlock,{capture:true})
+    window.addEventListener('click',unlock,{capture:true})
     document.addEventListener('visibilitychange',()=>this.update())
     document.addEventListener('pointerover', e => {
       if (e.target instanceof Element && e.target.matches('button') && e.pointerType==='mouse') {
@@ -86,8 +97,10 @@ export class Mixer {
     for (let i = 0; i < data.length; i++) data[i] = this.rng.range(-1,1)
     this.update()
     for (const name of Object.keys(files) as Clip[]) {
+      if(name==='siege') continue
       this.load(name).catch(()=>console.warn('Sound unavailable:',name))
     }
+    this.cue()
   }
 
   private async load(name:Clip) {
@@ -97,16 +110,48 @@ export class Mixer {
     if (!res.ok) throw new Error(res.statusText)
     const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
     this.clips.set(name,buffer)
-    if (name === 'score' || name === 'rotors') {
+    if(name==='score' || name==='siege') this.cue()
+    if (name === 'rotors') {
       const source = ctx.createBufferSource()
       source.buffer = buffer
       source.loop = true
-      source.connect(name === 'score' ? this.music : this.rotors)
+      source.connect(this.rotors)
       source.start()
     }
   }
 
-  update(state: MixState = this.mode) {
+  /** Defer the second score until its first deployment. Transitions out
+   * of the briefing and between waves keep just one active music loop. */
+  private cue() {
+    const ctx=this.ctx
+    if(!ctx) return
+    if(this.score==='siege' && !this.requested) {
+      this.requested=true
+      this.load('siege').catch(()=>console.warn('Sound unavailable: siege'))
+    }
+    const name=this.clips.has(this.score)?this.score:'score'
+    const buffer=this.clips.get(name)
+    if(!buffer || this.track?.name===name) return
+    const now=ctx.currentTime
+    if(this.track) {
+      this.track.volume.gain.setTargetAtTime(0,now,.081)
+      this.track.source.stop(now+.53)
+    }
+    const source=ctx.createBufferSource(),volume=ctx.createGain()
+    source.buffer=buffer
+    source.loop=true
+    volume.gain.value=0
+    volume.gain.setTargetAtTime(1,now,.184)
+    source.connect(volume).connect(this.music)
+    this.cueStart[name]??=now
+    source.start(now,(now-this.cueStart[name])%buffer.duration)
+    this.track={name,source,volume}
+  }
+
+  update(state: MixState = this.mode,battle?:Battle) {
+    if(state==='menu') this.score='score'
+    if(battle) this.score=scoreFor(battle)
+    this.cue()
     if (state==='pause' || state==='menu') this.stopRadio()
     this.mode = state
     if (!this.ctx) return

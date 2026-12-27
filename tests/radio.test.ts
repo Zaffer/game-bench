@@ -54,3 +54,14 @@ test('the audio ranges lie within the recording and have separate captions',()=>
   expect(end.radio).toBeLessThan(50)
   expect(end.orders).toBeLessThan(18.54)
 })
+
+test('the score follows operation type and rises into the armored waves',async()=>{
+  const {scoreFor}=await import('../src/audio')
+  const battles=operations.map(create=>new Battle(create()))
+  expect(battles.map(scoreFor)).toEqual(['score','siege','score','siege','score','siege','score'])
+  const survival=battles.at(-1)!
+  for(let i=1;i<=15;i++) {
+    survival.waves!.wave=i
+    expect(scoreFor(survival)).toBe((i-1)%5<2?'score':'siege')
+  }
+})

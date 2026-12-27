@@ -179,7 +179,7 @@ function resume() {
   }
   previous = performance.now()
   input.activate(stage)
-  audio.update('battle')
+  audio.update('battle',battle)
   shell.show('live')
 }
 
