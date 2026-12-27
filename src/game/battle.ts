@@ -44,6 +44,7 @@ export interface Enemy extends Actor {
 }
 export interface Round extends Point {
   origin: Point
+  owner?: Cover
   pierced?: Enemy[]
   velocity: Point
   friendly: boolean
@@ -67,7 +68,7 @@ export interface Pickup extends Point { kind: Supply; time: number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
   | 'online' | 'barricade' | 'captured' | 'extract'
-  | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready'
+  | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready' | 'phase' | 'cannon' | 'mortar' | 'tank'
 export interface BattleEvent extends Point {
   type: EventType
   yaw: number
@@ -146,7 +147,7 @@ export class Battle {
     return this.score - old
   }
 
-  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate')) }
+  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate' || b.kind==='tank')) }
 
   refreshRoutes() {
     this.nav.invalidate()
@@ -185,6 +186,7 @@ export class Battle {
     for (const enemy of this.enemies) if (this.engaged && enemy.hp > 0) this.think(enemy)
     this.projectiles()
     this.airSupport()
+    if (!this.exfil && this.player.hp>0) this.orders.advance(this,STEP)
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       if (this.enemies[i].hp <= 0) this.enemies.splice(i, 1)
     }
@@ -358,9 +360,9 @@ export class Battle {
     e.fireTimer = e.burst ? .135 : info.interval * difficulty[this.mode].reload * this.rng.range(.85, 1.2)
   }
 
-  private shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean) {
+  shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean, owner?: Cover) {
     this.rounds.push({
-      ...copy(p), origin:copy(p), velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
+      ...copy(p), origin:copy(p), owner, velocity: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
       pierced: friendly && this.loadout === 'marksman' ? [] : undefined,
       damage, friendly, life: friendly ? .75 : 1.65, heavy: damage >= 28,
     })
@@ -373,7 +375,7 @@ export class Battle {
       let time = Infinity
       let target: Enemy | Cover | Soldier | undefined
       for (const b of this.level.cover) {
-        if (b.hp <= 0) continue
+        if (b.hp <= 0 || r.owner===b) continue
         const t = hitBox(r, dx, dz, b, .035)
         if (t < time) { time = t; target = b }
       }
@@ -394,7 +396,7 @@ export class Battle {
         const yaw = Math.atan2(dx, dz)
         if ('kind' in target) {
           this.event('spark', r, yaw)
-          if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate')) this.damageCover(target, r.damage, r.friendly)
+          if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate' && target.kind !== 'tank')) this.damageCover(target, r.damage, r.friendly)
           if (r.friendly && target.maxHp < Infinity && !r.pierced?.length) this.hits++
         } else if ('role' in target) {
           if (!r.pierced?.length) this.hits++
@@ -457,7 +459,12 @@ export class Battle {
     if (b.hp > 0) return
     this.refreshRoutes()
     if (b.kind === 'barrel') this.explode(b, 4, 180, false)
-    else if (b.kind==='gate') {
+    else if (b.kind==='tank') {
+      this.event('tank',b,0,this.award(5000))
+      this.explode(b,5.9,425,true)
+      this.drop(b,'medkit')
+      this.drop({x:b.x+1.7,z:b.z},'frag')
+    } else if (b.kind==='gate') {
       this.event('barricade',b,0,this.award(750))
       this.explode(b,3.3,139,true)
       this.drop({x:b.x+3.15,z:b.z},'medkit')
@@ -490,7 +497,7 @@ export class Battle {
     if (this.kills % 4 === 0) this.drop(e, this.kills % 8 === 0 ? 'frag' : 'medkit')
   }
 
-  private hurt(damage: number, yaw: number) {
+  hurt(damage: number, yaw: number) {
     const p = this.player
     if (p.hp <= 0 || p.invulnerable) return
     damage = Math.round(damage*difficulty[this.mode].damage)
@@ -545,7 +552,6 @@ export class Battle {
 
   private objectives() {
     if (!this.exfil) {
-      this.orders.advance(this,STEP)
       if (!this.orders.cleared) return
       this.exfil = true
       this.event('extract',this.level.extract)

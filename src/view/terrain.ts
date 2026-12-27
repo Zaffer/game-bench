@@ -1,3 +1,4 @@
+import { paintSummit, ridgeline } from './summit'
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three/webgpu'
 import type { Level } from '../game/level'
 import { Random, TAU } from '../game/math'
@@ -10,6 +11,7 @@ import { boulder } from './scenery'
 
 /** Paint the earth once, at map scale, including tracks and contact shading. */
 export function surface(level: Level, fixed: Mesh[]) {
+  const winter = level.id === 'summit'
   const port = level.id === 'harbor'
   const size = Math.max(level.depth, level.width) + (port?2:42)
   const canvas = document.createElement('canvas')
@@ -36,6 +38,8 @@ export function surface(level: Level, fixed: Mesh[]) {
   }
   if (port) {
     paintPort(c,level)
+  } else if(winter) {
+    paintSummit(c)
   } else if(level.id==='canyon') {
     paintRoad(c,level)
   } else {
@@ -136,15 +140,15 @@ export function surface(level: Level, fixed: Mesh[]) {
   c.fillRect(-1.25,-.242,2.5,.484)
   c.restore()
   // Dirt over the pavement and gravel exposed by wind
-  for (let i = 0; !port && i < 33000; i++) {
+  for (let i = 0; !port && !winter && i < 33000; i++) {
     const x = spot(), z = spot()
     c.fillStyle = rng.pick(['#7e482030','#ffeda529','#763a2027','#fff3c434'])
     c.fillRect(x,z,rng.range(.022,.25),rng.range(.027,.097))
   }
   for (const b of level.cover) {
-    if (b.kind==='carrier') continue
-    patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port?'#12182ca1':'#572a1c86')
-    patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port?'#0b1835af':'#38241db6')
+    if (b.kind==='carrier'||b.kind==='tank') continue
+    patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port||winter?'#12182ca1':'#572a1c86')
+    patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port||winter?'#0b1835af':'#38241db6')
   }
   if (fixed.length) bakeShadows(c,fixed)
   const img = c.getImageData(0,0,pixels,pixels)
@@ -200,6 +204,10 @@ export function dressing(level: Level) {
   for (const s of [-1,1]) {
     k.transform([0,0,s * (d + .42)],[0,0,0], () => perimeter(k, level.width))
     k.transform([s * (w + .42),0,0],[0,Math.PI / 2,0], () => perimeter(k,level.depth + .5))
+  }
+  if(level.id==='summit') {
+    ridgeline(k,rng,level)
+    return k.build()
   }
   if(level.id==='canyon') cliffs(k,level,rng)
   for (let i = 0; i < 140; i++) {

@@ -1,3 +1,4 @@
+import { Armor } from '../game/armor'
 import type { Battle } from '../game/battle'
 import { EXTRACTION_TIME } from '../game/battle'
 import { ROLL_COOLDOWN, SUPPORT_KILLS } from '../game/equipment'
@@ -14,6 +15,7 @@ export class Hud {
         ${icon('target')}<div><small data-field="mission"></small>
           <b data-field="task"></b></div>
         <strong data-field="progress"></strong>
+        <div class="boss" data-field="boss" hidden><div data-field="armor"></div></div>
       </div>
       <div class="points">
         <span data-field="timer"></span>
@@ -113,6 +115,12 @@ export class Hud {
     text('mission',b.level.name)
     text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
     text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
+    const boss=this.fields.get('boss')!
+    if (b.orders instanceof Armor && !b.exfil) {
+      const t=b.orders.tank
+      boss.hidden=false
+      bar('armor',t.hp/t.maxHp)
+    } else boss.hidden=true
     text('score',scoreText(b.score))
     text('timer',timeText(b.elapsed))
     text('combo',b.chain>1 ? '×'+b.chain+' streak' : '')

@@ -1,3 +1,5 @@
+import { Armor } from '../game/armor'
+import { Escort } from '../game/orders'
 import {
   BoxGeometry, Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh,
   MeshBasicMaterial, Object3D, Scene,
@@ -24,6 +26,8 @@ export class Effects {
   private puffs: InstancedMesh
   private dustTime = 0
   private washTime = 0
+  private exhaust=0
+  private winter=false
   shake = 0
 
   constructor(scene: Scene) {
@@ -40,6 +44,7 @@ export class Effects {
 
   private scatter(p: Point, y: number, type: Fragment['type'], n: number, size: number, speed: number,
     duration: number, palette: number[], yaw = 0, spread = Math.PI) {
+    if(this.winter && type==='dust') palette=[0xd8fbff,0xa4b7cf,0x93a6b6]
     const rng = this.rng
     for (let i = 0; i < n; i++) {
       const a = yaw + rng.range(-spread,spread)
@@ -75,6 +80,12 @@ export class Effects {
       case 'blood':
         this.scatter(e,1.31,'spark',7,.071,4.713,.225,[0xc23420,0x8a2824,0x632427],e.yaw,1.135)
         break
+      case 'tank':
+        this.scatter(e,2,'chip',47,.354,11.31,2.87,[0x181f2a,0x475466,0x515e72,0xe52b25])
+        this.scatter(e,1.28,'smoke',39,1.615,4.67,2.14,[0x201927,0x3c3c43,0x423a44])
+        this.scatter(e,1.34,'flame',46,1.31,8.08,1.09,[0xff6721,ember,0xff9046])
+        this.shake=Math.max(this.shake,.473)
+        break
       case 'frag':
       case 'blast':
         this.scatter(e,.377,'smoke',17,.792,2.46,.955,[smoke,0x776055,0x42393a])
@@ -101,11 +112,24 @@ export class Effects {
 
   clear() {
     this.debris = []
-    this.shake = this.dustTime = 0
+    this.shake = this.dustTime = this.washTime = this.exhaust = 0
   }
 
   step(battle: Battle, dt: number) {
     const p = battle.player
+    this.winter=battle.level.id==='summit'
+    this.exhaust-=dt
+    if (this.exhaust<=0) {
+      const a=battle.orders
+      this.exhaust=.088
+      if(a instanceof Armor && !a.cleared && a.phase>1) {
+        const pt={x:a.tank.x+.62,z:a.tank.z-1.95}
+        this.scatter(pt,1.93,'smoke',2,.49,1.83,1.189,[0x22272d,0x3f4150,0x535362])
+        if(a.phase===3) this.scatter(pt,1.98,'flame',2,.397,1.93,.461,[0xff6127,0xff9c27])
+      } else if (a instanceof Escort && a.moving) {
+        for(const s of [-1,1]) this.scatter({x:a.truck.x+s*1.265,z:a.truck.z+2},.194,'dust',2,.273,1.374,.62,[0xb49a79,0x96785c],0,.56)
+      }
+    }
     this.shake *= Math.exp(-dt * 13)
     this.dustTime -= dt
     if (this.dustTime <= 0 && Math.hypot(p.velocity.x,p.velocity.z) > 2.2) {
@@ -152,6 +176,19 @@ export class Effects {
       } else {
         temp.scale.set(s,s * .691,s * (f.type === 'chip' ? 1.35 : 2.613))
         this.instance(this.chips,f.color)
+      }
+    }
+    if (battle.orders instanceof Armor) {
+      for(const drop of battle.orders.salvos){
+        const y=(drop.duration-drop.time)*37
+        if(y>25) continue
+        temp.position.set(drop.x,y,drop.z)
+        temp.scale.set(.167,1.025,.167)
+        temp.rotation.set(0,0,0)
+        this.instance(this.puffs,ember)
+        temp.position.y+=.57
+        temp.scale.set(.104,.753,.104)
+        this.instance(this.puffs,golden)
       }
     }
     for (const g of battle.grenades) {

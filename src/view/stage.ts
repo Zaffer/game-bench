@@ -103,6 +103,13 @@ export class Stage {
     this.sky.intensity=port ? 1.53 : 1.72
     this.sun.color.setHex(port ? 0xffd0ba : 0xffe2b9)
     this.sun.intensity=port ? 2.49 : 2.86
+    if (this.battle.level.id==='summit') {
+      this.sky.color.setHex(0xcdedff)
+      this.sky.groundColor.setHex(0x879ec7)
+      this.sky.intensity=1.51
+      this.sun.color.setHex(0xffedd4)
+      this.sun.intensity=2.36
+    }
     if (this.battle.level.id==='canyon') {
       this.sky.color.setHex(0xfad5c9)
       this.sky.groundColor.setHex(0xf99c71)
@@ -212,7 +219,7 @@ export class Stage {
     this.sun.position.set(c.x - 26,36,c.z - 16)
     this.sun.target.position.set(c.x,0,c.z)
     this.syncActors()
-    this.world.sync(p,this.battle.elapsed)
+    this.world.sync(this.battle)
     this.strike.sync(this.battle.strike)
     this.markers.sync(this.battle)
     this.airlift.sync(this.battle,dt)

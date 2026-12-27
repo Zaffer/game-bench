@@ -160,3 +160,28 @@ kbd { font:500 .64em/1 var(--mono); }
   #hud:not([data-device=touch]) .supplies { bottom:5em; left:0; }
   #hud[data-device=touch] .supplies { bottom:5em; right:0; flex-direction:column; }
 }
+.brief:has(.boss:not([hidden])) { padding-bottom:1.4em; }
+.boss {
+  position:absolute;
+  left:.85em;
+  bottom:.456em;
+  right:1.15em;
+  height:.412em;
+  background:#070e18;
+}
+.boss div {
+  background:#ff493c;
+  transform-origin:left;
+  height:100%;
+}
+.boss::before,.boss::after {
+  content:'';
+  position:absolute;
+  z-index:1;
+  top:0;
+  bottom:0;
+  left:33%;
+  width:3px;
+  background:#070e18;
+}
+.boss::after { left:67%; }

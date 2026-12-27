@@ -1,8 +1,11 @@
+import { snowfield } from './weather'
+import type { Battle } from '../game/battle'
+import { Armor } from '../game/armor'
+import { TankRig } from './tank'
 import { Group, Mesh, MeshLambertMaterial } from 'three/webgpu'
 import type { Object3D } from 'three/webgpu'
 import type { Cover, Level } from '../game/level'
 import { Random } from '../game/math'
-import type { Point } from '../game/math'
 import { buildCover } from './scenery'
 import { surface, dressing } from './terrain'
 import { water } from './harbor'
@@ -24,6 +27,8 @@ export function release(root:Object3D) {
 export class World {
   readonly group = new Group()
   readonly props = new Map<Cover, Mesh>()
+  private rig?:TankRig
+  private snow?:ReturnType<typeof snowfield>
   private sea?: ReturnType<typeof water>
 
   constructor(level:Level, dynamicShadows:boolean) {
@@ -33,9 +38,10 @@ export class World {
     this.group.add(extras)
     const fixed:Mesh[]=[extras]
     for (const b of level.cover) {
-      const mesh = new Mesh(buildCover(b,rng),new MeshLambertMaterial({vertexColors:true}))
+      const mesh = new Mesh(buildCover(b,rng,level.id==='summit'),new MeshLambertMaterial({vertexColors:true}))
       mesh.position.set(b.x,0,b.z)
       mesh.castShadow=mesh.receiveShadow=true
+      if(b.kind==='tank') this.rig=new TankRig(mesh)
       this.props.set(b,mesh)
       if (b.maxHp===Infinity && b.kind!=='carrier') fixed.push(mesh)
       this.group.add(mesh)
@@ -43,6 +49,10 @@ export class World {
     const ground=surface(level,dynamicShadows ? []:fixed)
     ground.receiveShadow=true
     this.group.add(ground)
+    if(level.id==='summit') {
+      this.snow=snowfield()
+      this.group.add(this.snow.mesh)
+    }
     if(level.id==='harbor') {
       this.sea=water(level)
       this.group.add(this.sea.surface)
@@ -55,17 +65,22 @@ export class World {
     level.cover.forEach((b,i)=>this.props.set(b,meshes[i]))
   }
 
-  sync(p:Point, time:number) {
+  sync(battle:Battle) {
+    const {player:p,elapsed:time}=battle
+    if (battle.orders instanceof Armor) this.rig?.sync(battle.orders)
+    if(this.snow) this.snow.clock.value=time
     if(this.sea) this.sea.clock.value=time
     for (const [b,mesh] of this.props) {
       mesh.visible=b.hp>0
+      if(b.kind==='tank') mesh.position.set(b.x,0,b.z)
       if (b.kind==='carrier') mesh.position.set(b.x,.017*Math.sin(time*25),b.z)
       if (!(mesh.material instanceof MeshLambertMaterial)) continue
       const mat=mesh.material
-      mat.emissive.setRGB(b.flash*8,b.flash*4,b.flash*2)
+      const hit=b.kind==='tank' ? Math.max(b.flash-.044,0)*.37 : b.flash
+      mat.emissive.setRGB(hit*8,hit*4,hit*2)
       const edge=b.z-b.d/2-p.z
-      const tall=b.kind==='hut'||b.kind==='container'||b.kind==='relay'||b.kind==='rock'||b.kind==='truck'||b.kind==='carrier'||b.kind==='mast'
-      const occluded=b.kind==='palm' ? Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1 :
+      const tall=b.kind==='hut'||b.kind==='container'||b.kind==='relay'||b.kind==='rock'||b.kind==='truck'||b.kind==='carrier'||b.kind==='mast'||b.kind==='tank'
+      const occluded=b.kind==='palm'||b.kind==='pine' ? Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1 :
         tall && Math.abs(p.x-b.x)<b.w/2+.36 &&
         edge>0 && edge<(b.kind==='hut'||b.kind==='relay'||b.kind==='mast'?2.91:1.87)
       if (mat.transparent!==occluded) {

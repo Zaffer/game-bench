@@ -1,7 +1,7 @@
 import type { Assignment } from './orders'
 import type { Point, Rect } from './math'
 
-export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate'
+export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate' | 'tank' | 'pine'
 export interface Cover extends Rect {
   kind: CoverKind
   hp: number
@@ -242,4 +242,55 @@ export function canyon(): Level {
   }
 }
 
-export const operations = [outpost,harbor,canyon]
+export function summit():Level {
+  const {cover,guards,add,guard,crate,drum,wall}=layout()
+  add('tank',0,-2,4.42,5.34,3150)
+  for (const s of [-1,1]) {
+    const pine=(x:number,z:number)=>add('pine',x*s,z,.75,.75)
+    pine(4.5,22)
+    pine(9.6,19.2)
+    pine(14.15,20.18)
+    pine(16.7,10)
+    pine(16.11,-1.49)
+    pine(13.1,-13.8)
+    pine(16.7,-14.81)
+    pine(8.37,-20.36)
+    add('rock',13.8*s,15.4,4.74,4.08)
+    wall(s*5.24,16.48,4.44)
+    crate(s*8.25,16)
+    drum(s*3.21,15.06)
+    guard('rifle',s*1.71,13.47)
+    guard('rusher',s*9,12.6)
+    guard('rifle',s*7.32,9.83)
+    // Split retaining walls around a broad central basin.
+    add('hut',s*13.98,6.4,5.89,4.7)
+    wall(s*8.59,1.21,1,4.1)
+    crate(s*10,2)
+    drum(s*10,-.87)
+    add('mast',s*14.7,-6.7,1.56,1.56)
+    guard('heavy',s*11.2,-2.5)
+    wall(s*8.17,-8.47,4.08)
+    crate(s*8.11,-9.91)
+    drum(s*5.47,-8.1)
+    guard('rifle',s*6.7,-9.99)
+    guard('rusher',s*13.21,-12.83)
+    add('container',s*8.22,-15.2,2.64,6.14)
+    add('rock',s*13.83,-19.8,7.4,4.25)
+  }
+  wall(-.8,9.23,6.06)
+  crate(-2.82,10.56)
+  drum(.1,8.05)
+  guard('sniper',-4.91,6.5)
+  guard('heavy',.1,-13.4)
+  guard('sniper',3.32,-18.43)
+  wall(1.3,-12.17,4.36)
+  crate(4.29,-12.14)
+  return {
+    id:'summit',name:'Iron Crown',
+    assignment:{kind:'armor'},
+    briefing:'Bring down the siege tank. Evade red mortar circles and call an airstrike on the armor.',
+    width:38,depth:48,start:{x:0,z:20.91},extract:{x:0,z:-18.745},cover,guards,
+  }
+}
+
+export const operations = [outpost,harbor,canyon,summit]

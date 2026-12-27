@@ -1,3 +1,5 @@
+import { hull } from './tank'
+import { pine, glacier } from './summit'
 import type { Cover } from '../game/level'
 import { Random } from '../game/math'
 import { barricade, carrier, patrolTruck } from './vehicles'
@@ -175,7 +177,7 @@ function mast(k:Kit) {
   k.drum(0,4.683,0,.122,.241,0xff5634)
 }
 
-export function buildCover(b: Cover, rng: Random) {
+export function buildCover(b: Cover, rng: Random, winter=false) {
   const k = new Kit()
   switch (b.kind) {
     case 'crate': crate(k); break
@@ -188,8 +190,17 @@ export function buildCover(b: Cover, rng: Random) {
       })
       break
     case 'barrel': barrel(k); break
-    case 'hut': hut(k,b.w,b.d,rng); break
+    case 'hut':
+      hut(k,b.w,b.d,rng)
+      if(winter) {
+        k.box(0,2.912,0,b.w-.1,.071,b.d-.093,0xd1e4f6,.131)
+        k.box(0,3.121,b.d/2-.077,b.w,.084,.257,0xe9ffff,.071)
+      }
+      break
+    case 'tank': hull(k); break
+    case 'pine': pine(k,rng,rng.range(4.243,5.4)); break
     case 'rock':
+      if(winter) { glacier(k,rng,b.w,b.d,2.49); break }
       boulder(k,rng,b.w,b.d,2.062)
       k.transform([b.w*.32,0,b.d*.281],[0,.6,0],()=>boulder(k,rng,b.w*.568,b.d*.471,1.338))
       k.transform([-b.w*.326,0,-b.d*.214],[0,-.5,0],()=>boulder(k,rng,b.w*.5,b.d*.521,1.729))

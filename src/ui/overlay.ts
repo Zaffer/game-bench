@@ -1,3 +1,4 @@
+import { Armor } from '../game/armor'
 import { EXTRACT_RADIUS } from '../game/battle'
 import type { BattleEvent } from '../game/battle'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
@@ -37,7 +38,7 @@ export class Overlay {
   }
 
   event(e: BattleEvent) {
-    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade') {
+    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade' || e.type==='tank') {
       this.floating.push({...e,age:0,life:.91})
     }
     if (e.type === 'kill' || e.type === 'blood') {
@@ -45,7 +46,7 @@ export class Overlay {
       this.kill = e.type === 'kill'
     }
     if (e.type === 'frag' || e.type === 'blast') this.floating.push({...e,age:0,life:.405})
-    if (e.type === 'shot' || e.type === 'enemyShot') {
+    if (e.type === 'shot' || e.type === 'enemyShot' || e.type==='cannon') {
       this.floating.push({...e,age:0,life:.062})
       if (e.type === 'shot') this.recoil = 1
     }
@@ -113,7 +114,7 @@ export class Overlay {
       const {x,z} = r.velocity
       const head = stage.screen(r,FIRE_HEIGHT)
       const travel = distance(r,r.origin)
-      const start = r.friendly ? 1.53 : .813
+      const start = r.friendly ? 1.53 : r.owner ? 2.27 : .813
       if (travel < start) continue
       const time = Math.min(r.friendly ? .039 : .072,(travel-start)/Math.hypot(x,z))
       const tail = stage.screen({x:r.x-x*time,z:r.z-z*time},FIRE_HEIGHT)
@@ -139,6 +140,32 @@ export class Overlay {
       this.circle(at,3*this.ui,gold)
       const h = stage.screen(g,(1-t)*1.4 + Math.sin(Math.PI*t)*3.25)
       this.glow(h,10,gold,.75)
+    }
+  }
+
+  private incoming(a:Armor) {
+    const c=this.ctx
+    for (const drop of a.salvos) {
+      const base=this.stage.screen(drop,0)
+      const t=drop.time/drop.duration
+      const r=this.stage.scale*drop.radius
+      const at={x:0,y:0}
+      c.save()
+      c.translate(base.x,base.y)
+      c.scale(1,Math.sin(TILT))
+      this.circle(at,r,'#fe1d1d39')
+      this.circle(at,r,'#460d25c7',4)
+      this.circle(at,r,danger,2.5)
+      this.circle(at,r*(1-t),t>.76?'#fff7b4':'#ff8562',2.44)
+      c.rotate(t*2.56)
+      for(let i=0;i<4;i++){
+        this.line({x:r*.79,y:0},{x:r*1.1,y:0},'#931031',6)
+        this.line({x:r*.79,y:0},{x:r*1.1,y:0},'#ff734e',3.25)
+        c.rotate(Math.PI/2)
+      }
+      c.restore()
+      this.glow(base,r*.71,danger,.39+.37*Math.sin(39*t))
+      this.text(base,'!',white,28)
     }
   }
 
@@ -242,6 +269,10 @@ export class Overlay {
     if (!battle.exfil) {
       for (const m of battle.orders.markers) {
         if (m.radius && distance(m,battle.player)<m.radius) continue
+        if (battle.orders instanceof Armor) {
+          const at=stage.screen(m,1.35)
+          if (at.x>0 && at.y>0 && at.x<stage.width && at.y<stage.height) continue
+        }
         this.indicator(m,m.id,gold,m.progress,m.height)
       }
     } else {
@@ -268,8 +299,8 @@ export class Overlay {
         c.translate(at.x,at.y)
         c.scale(1,Math.sin(TILT))
         this.circle({x:0,y:0},Math.sqrt(t+.01)*f.value*this.stage.scale,'#ffefc289',7*(1-t))
-      } else if (f.type === 'shot' || f.type === 'enemyShot') {
-        const pos = this.stage.screen(along(f,f.yaw,1.72),FIRE_HEIGHT)
+      } else if (f.type === 'shot' || f.type === 'enemyShot' || f.type==='cannon') {
+        const pos = this.stage.screen(along(f,f.yaw,f.type==='cannon'?1.97:1.72),f.type==='cannon'?2.39:FIRE_HEIGHT)
         this.glow(pos,43*this.ui,orange,.932)
         c.translate(pos.x,pos.y)
         c.rotate(Math.atan2(Math.sin(f.yaw),-Math.cos(f.yaw)*Math.sin(TILT)))
@@ -337,6 +368,7 @@ export class Overlay {
       if (this.hurt < .024) this.hurt = 0
       this.wound.style.opacity = String(this.hurt)
     }
+    if(stage.battle.orders instanceof Armor) this.incoming(stage.battle.orders)
     this.status()
     this.tracer()
     this.objectives()

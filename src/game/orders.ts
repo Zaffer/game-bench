@@ -1,3 +1,4 @@
+import { Armor } from './armor'
 import type { Battle } from './battle'
 import type { Cover, Level } from './level'
 import { clamp, distance } from './math'
@@ -5,6 +6,7 @@ import type { Point } from './math'
 
 export type Assignment =
   | { kind:'raid' }
+  | { kind:'armor' }
   | { kind:'capture'; stations:Point[] }
   | { kind:'escort'; destination:number }
 
@@ -142,6 +144,7 @@ export class Escort implements Orders {
 
 export function assign(level:Level):Orders {
   switch(level.assignment.kind) {
+    case 'armor': return new Armor(level)
     case 'escort': return new Escort(level,level.assignment.destination)
     case 'raid': return new Sabotage(level)
     case 'capture': return new Capture(level.assignment.stations)

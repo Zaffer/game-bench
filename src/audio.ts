@@ -146,9 +146,9 @@ export class Mixer {
     osc.stop(t+duration)
   }
 
-  private wind(frequency:number, duration:number, volume:number, end=frequency) {
+  private wind(frequency:number, duration:number, volume:number, end=frequency, delay=0) {
     const ctx = this.ctx!
-    const t = ctx.currentTime
+    const t = ctx.currentTime + delay
     const noise = ctx.createBufferSource()
     noise.buffer = this.noise
     const filter = ctx.createBiquadFilter()
@@ -252,6 +252,22 @@ export class Mixer {
       case 'strike':
         this.play('flyby',.995,1.324)
         this.wind(543,.577,.61,1573)
+        break
+      case 'cannon':
+        this.play('heavy',level*.752,rate*.68,pan)
+        this.tick(114,.144,level*.252,44)
+        break
+      case 'mortar':
+        for (let i=0;i<3;i++) this.tick(1411,.115,.192,691,.219*i)
+        this.wind(1771,.982,.413,622,.57)
+        break
+      case 'phase':
+        this.play('bolt',.745,.619)
+        this.wind(275,.612,.542,76)
+        break
+      case 'tank':
+        this.play('blast',1.22,.586,pan,.197)
+        this.play('blast',.873,.91,pan,.49)
         break
       case 'warning':
         this.tick(1274,.154,.154,1488)

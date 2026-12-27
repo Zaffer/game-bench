@@ -88,6 +88,7 @@ export class FieldShadows {
     for (const e of battle.enemies) this.add(e,e.radius*3.323,e.radius*5.981,e.radius*1.453)
     for (const [b,m] of objects) {
       if (b.kind==='carrier') this.add(b,4.624,7.257,.927)
+      else if (b.kind==='tank' && m.visible) this.add(b,6.02,8.077,.874)
       else if (b.kind==='gate' && m.visible) {
         for (let j=-3;j<=3;j++) this.add({x:b.x+j,z:b.z},1.867,2.31,.521)
       } else if (m.visible && b.maxHp < Infinity) this.add(b,b.w*1.861,b.d*2.293,b.w*.496)
