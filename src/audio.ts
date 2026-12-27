@@ -1,3 +1,4 @@
+import { assetURL } from './asset'
 import type { Battle, BattleEvent } from './game/battle'
 import { clamp, distance, Random } from './game/math'
 import type { Profile } from './profile'
@@ -88,7 +89,7 @@ export class Mixer {
 
   private async load(name:Clip) {
     const ctx = this.ctx!
-    const url = import.meta.env.BASE_URL+'audio/'+files[name]
+    const url = assetURL('audio/'+files[name])
     const res = await fetch(url)
     if (!res.ok) throw new Error(res.statusText)
     const buffer = await ctx.decodeAudioData(await res.arrayBuffer())

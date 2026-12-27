@@ -22,7 +22,7 @@ try {
   await page.goto(url)
   await page.waitForSelector('[data-backend]',{state:'attached'})
   console.log('backend',await page.getAttribute('#battlefield','data-backend'))
-  if(!process.env.URL) {
+  if(!process.env.URL && !process.env.HOSTED) {
     await page.evaluate(async()=>{
       const module=performance.getEntriesByType('resource').find(r=>r.name.includes('/src/view/stage.ts'))
       const {Stage}=await import(module.name)

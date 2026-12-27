@@ -1,3 +1,4 @@
+import { assetURL } from '../asset'
 import type { Battle } from '../game/battle'
 import type { Level } from '../game/level'
 import { missions } from '../game/level'
@@ -36,7 +37,7 @@ export function resultStars(b:Battle) {
 }
 
 export function photo(id:string) {
-  return `<img src="${import.meta.env.BASE_URL}art/sites/${id}.webp" width="848" height="300" alt="">`
+  return `<img src="${assetURL('art/sites/'+id+'.webp')}" width="848" height="300" alt="">`
 }
 
 export function campaign(profile:Profile) {
