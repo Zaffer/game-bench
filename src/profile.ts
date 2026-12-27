@@ -20,13 +20,15 @@ export interface Profile {
   radio: number
   captions: boolean
   shake: boolean
+  lead:boolean
   assist: boolean
 }
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, assist:true}
+const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true}
 
 export function readProfile(): Profile {
   const profile:Profile = { ...initial,records:{},fastest:{},veteran:{} }
+  if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) profile.lead=profile.shake=false
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '{}')
     for (const [k,v] of Object.entries(initial)) {

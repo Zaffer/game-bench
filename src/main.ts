@@ -52,7 +52,10 @@ function settings() {
   saveProfile(profile)
   audio.update()
   input.assist = profile.assist
-  if (stage) stage.motion = profile.shake
+  if (stage) {
+    stage.motion = profile.shake
+    stage.lead = profile.lead
+  }
 }
 
 function restoreCanvas() {

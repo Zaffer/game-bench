@@ -13,6 +13,7 @@ import { printTitle } from './brand'
 
 export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error' | 'survival' | 'supply'
 type ControlPage = 'desktop' | 'pad' | 'touch'
+type Toggle = 'shake'|'lead'|'assist'|'muted'|'captions'
 interface Callbacks {
   select: (option:number)=>void
   deploy: (index?:number) => void
@@ -165,7 +166,7 @@ export class Shell {
   }
 
   private settingsPanel() {
-    const toggle = (key: 'shake' | 'assist' | 'muted' | 'captions', label:string) => {
+    const toggle = (key:Toggle, label:string) => {
       const enabled = key === 'muted' ? !this.profile.muted : this.profile[key]
       return `<button class="option" data-action="switch-${key}" aria-pressed="${enabled}">
         ${label}<span>${enabled?'On':'Off'}<i></i></span></button>`
@@ -177,7 +178,7 @@ export class Shell {
     this.panel('Settings',`${this.parent==='home'?this.difficultyTabs():''}<div class="options">
       ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
       ${slider('radio','Radio')}${toggle('captions','Radio captions')}
-      ${toggle('shake','Camera shake')}${toggle('assist','Stick aim assist')}
+      ${toggle('shake','Camera shake')}${toggle('lead','Camera follows aim')}${toggle('assist','Stick aim assist')}
       </div><div class="backend">Renderer <b>${this.backend}</b></div>`,'System')
   }
 
@@ -286,7 +287,7 @@ export class Shell {
       this.controls = name.slice(4) as ControlPage
       this.controlPanel()
     } else if (name.startsWith('switch-')) {
-      const key = name.slice(7) as 'shake'|'assist'|'muted'|'captions'
+      const key = name.slice(7) as Toggle
       this.profile[key] = !this.profile[key]
       this.callbacks.settings()
       this.show('settings')

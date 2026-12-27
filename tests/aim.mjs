@@ -64,5 +64,25 @@ try{
   assert.ok(heading.rifle<-1.05,'Aim remains independent')
   assert.ok(second>6,'Mouse button locks its own grenade')
   assert.ok(Math.abs(roll-Math.PI/2)<.03,'Roll follows the movement held at keydown')
+  const swing=()=>page.evaluate(async()=>{
+    const aim=async x=>{
+      move(x,320)
+      const end=game.elapsed+.76
+      while(game.elapsed<end) await step()
+      return view.screen(game.player,1.35).x
+    }
+    return (await aim(10))-(await aim(950))
+  })
+  const travel=await swing()
+  console.log('Horizontal camera travel',travel.toFixed(2),'CSS pixels at 960x640')
+  assert.ok(travel>=0 && travel<=80,'Fast aim reversal should displace the scene by less than one twelfth of the viewport')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-action=settings]:visible').click()
+  await page.locator('[data-action=switch-lead]:visible').click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  const off=await swing()
+  console.log('Camera follows aim off',off.toFixed(2),'CSS pixels')
+  assert.ok(Math.abs(off)<.5)
   assert.deepEqual(errors,[])
 } finally {await close()}

@@ -38,6 +38,7 @@ export class Stage {
   readonly scene = new Scene()
   readonly fx: Effects
   motion = true
+  lead = true
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
   readonly renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
@@ -170,8 +171,12 @@ export class Stage {
   aim(at: Point) {
     const p = this.battle.player
     const dx = at.x - p.x, dz = at.z - p.z
-    this.focus.x = clamp(dx * .215, -2.45, 2.45)
-    this.focus.z = clamp(dz * .215, -2.1, 2.1)
+    // Keep the camera close to the operator even on rapid aim reversals.
+    // Screen-space caps also bound movement on narrow portrait displays.
+    const xLimit=Math.min(.95,this.width/(24*this.scale))
+    const zLimit=Math.min(.803,this.height/(24*this.scale*SIN))
+    this.focus.x = this.lead ? clamp(dx*.093,-xLimit,xLimit) : 0
+    this.focus.z = this.lead ? clamp(dz*.093,-zLimit,zLimit) : 0
   }
 
   private syncActors() {
