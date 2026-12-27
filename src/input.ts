@@ -9,11 +9,9 @@ import type { Stage } from './view/stage'
 
 export type Device = 'mouse' | 'keys' | 'touch' | 'pad'
 interface Stick { id: number; cx: number; cy: number; value: Point }
-interface TouchOrder {
-  id:number
+interface AimOrder {
+  touch?:{id:number; cx:number; cy:number}
   action:'grenade'|'strike'
-  cx:number
-  cy:number
   yaw:number
   range:number
   start:number
@@ -42,7 +40,7 @@ export class Input {
   pointer = {x: innerWidth * .5, y: innerHeight * .3}
   left?: Stick
   right?: Stick
-  order?:TouchOrder
+  order?:AimOrder
   private down = new Set<string>()
   private shots = false
   private tap=false
@@ -115,7 +113,7 @@ export class Input {
     window.addEventListener('pointermove',e => {
       if (!this.active) return
       if (e.pointerType === 'touch') {
-        if (e.pointerId === this.order?.id) this.dragOrder(e,this.order)
+        if (e.pointerId === this.order?.touch?.id) this.dragOrder(e,this.order)
         for (const s of [this.left, this.right]) if (s?.id === e.pointerId) {
           const r = this.stickSize
           s.value = stick((e.clientX - s.cx) / r, (e.clientY - s.cy) / r, .115)
@@ -126,16 +124,7 @@ export class Input {
       }
     })
     const release = (e: PointerEvent) => {
-      if (this.order?.id === e.pointerId) {
-        if(e.type==='pointerup' && this.active && !this.order.cancel) {
-          const {action,yaw,range}=this.order
-          this.triggers.add(action)
-          this.atPress??={}
-          if(action==='grenade') this.atPress.grenade={yaw,range}
-          else this.atPress.strikeYaw=yaw
-        }
-        this.order=undefined
-      }
+      if (this.order?.touch?.id === e.pointerId) this.finishOrder(e.type==='pointerup')
       if (this.left?.id === e.pointerId) this.left = undefined
       if (this.right?.id === e.pointerId) this.right = undefined
       if (e.pointerType !== 'touch' && (e.type==='pointercancel' || !(e.buttons&1))) this.shots = false
@@ -149,7 +138,7 @@ export class Input {
         if (!this.active) return
         const action=b.dataset.trigger as Trigger
         if(e.pointerType==='touch' && (action==='grenade'||action==='strike')) {
-          if(!this.order && this.beginOrder(e,action)) el.setPointerCapture(e.pointerId)
+          if(this.beginOrder(action,e)) el.setPointerCapture(e.pointerId)
         } else this.press(action)
       })
     }
@@ -184,6 +173,7 @@ export class Input {
       this.padBlocked=true
     }
     if (!pad) {
+      if(this.order && !this.order.touch) this.order=undefined
       if (this.device==='pad') {
         this.device=matchMedia('(pointer: coarse)').matches?'touch':'mouse'
         if(this.active) this.actions.pause()
@@ -201,7 +191,11 @@ export class Input {
     else if (this.active) {
       this.direction=0
       if (tapped(0) || tapped(4)) this.press('roll')
-      if (tapped(5) || tapped(6)) this.press('grenade')
+      if (tapped(6)) this.beginOrder('grenade')
+      if(this.order && !this.order.touch) {
+        if(held[6]) this.aimWithPad(this.order)
+        else this.finishOrder(true)
+      } else if (tapped(5)) this.press('grenade')
       if (tapped(3)) this.press('strike')
       if (tapped(2)) this.press('reload')
     } else {
@@ -230,9 +224,10 @@ export class Input {
     const walk = this.left?.value ?? (analog ? this.padMove : move)
     const direction = this.right?.value ?? (analog ? this.padAim : arrow)
     const mouse = this.device === 'mouse' && !(arrow.x || arrow.z)
-    const aim = this.assist && !mouse ? assistShot(direction,battle,this.device==='keys') : direction
+    const manual=analog && this.order && !this.order.touch
+    const aim = this.assist && !mouse && !manual ? assistShot(direction,battle,this.device==='keys') : direction
     const target = mouse ? stage.unproject(this.pointer.x,this.pointer.y) : undefined
-    return {walk,aim,target,analog}
+    return {walk,aim,target,analog,manual}
   }
 
   private bearing(stage:Stage,action:Trigger) {
@@ -255,34 +250,57 @@ export class Input {
     if(action==='roll') this.atPress.rollYaw=yaw
   }
 
-  private beginOrder(e:PointerEvent,action:TouchOrder['action']) {
-    if(!this.stage) return false
+  private beginOrder(action:AimOrder['action'],e?:PointerEvent) {
+    if(!this.stage || this.order) return false
     const b=this.stage.battle
     if(action==='strike'? b.support<b.kit.requiredKills : !b.player.grenades) return false
-    this.device='touch'
+    if(e) this.device='touch'
     this.order={
-      id:e.pointerId,action,cx:e.clientX,cy:e.clientY,start:b.elapsed,
+      touch:e?{id:e.pointerId,cx:e.clientX,cy:e.clientY}:undefined,action,start:b.elapsed,
       ...this.bearing(this.stage,action),dragged:false,cancel:false,
     }
     return true
   }
 
+  private finishOrder(released:boolean) {
+    if(!this.order) return
+    const {action,yaw,range,cancel}=this.order
+    this.order=undefined
+    if(!released || !this.active || cancel) return
+    this.triggers.add(action)
+    this.atPress??={}
+    if(action==='grenade') this.atPress.grenade={yaw,range}
+    else this.atPress.strikeYaw=yaw
+  }
+
+  private aimWithPad(order:AimOrder) {
+    const {x,z}=this.padAim
+    const magnitude=Math.hypot(x,z)
+    order.cancel=order.dragged && magnitude<.09
+    if(magnitude<.09) return
+    order.dragged=true
+    order.yaw=Math.atan2(x,z)
+    order.range=clamp(magnitude,.1,1)*FRAG_RANGE
+  }
+
   // Tap for a quick throw. Drag away from the button for manual aim,
   // then drag back to cancel. Preserve full reach near the bottom edge.
-  private dragOrder(e:PointerEvent,order:TouchOrder) {
-    const dx=e.clientX-order.cx,dy=e.clientY-order.cy
+  private dragOrder(e:PointerEvent,order:AimOrder) {
+    if(!order.touch) return
+    const {cx,cy}=order.touch
+    const dx=e.clientX-cx,dy=e.clientY-cy
     const r=Math.hypot(dx,dy)
     order.cancel=order.dragged && r<8
     if(r<8) return
     order.dragged=true
     order.yaw=Math.atan2(dx,dy/Math.sin(TILT))
-    const available=dy>0?(innerHeight-order.cy-3)*r/dy:Infinity
+    const available=dy>0?(innerHeight-cy-3)*r/dy:Infinity
     const reach=clamp(available,16,this.stickSize)
     order.range=clamp((r-5)/(reach-5),.1,1)*FRAG_RANGE
   }
 
   read(stage:Stage,battle:Battle): Command {
-    const {walk,aim,target,analog}=this.sample(stage,battle,this.keyAim??this.arrow())
+    const {walk,aim,target,analog,manual}=this.sample(stage,battle,this.keyAim??this.arrow())
     this.keyAim=undefined
     // Allow a thumb to leave the aim stick and tap a button without
     // snapping the throw across the arena in the walking direction.
@@ -294,7 +312,7 @@ export class Input {
     const command = {
       atPress:this.atPress,
       move:walk, aim:retain?{x:Math.sin(yaw),z:Math.cos(yaw)}:aim, target,
-      fire:this.shots || this.tap || aiming || (analog && !!this.buttons[7]),
+      fire:!manual && (this.shots || this.tap || aiming || (analog && !!this.buttons[7])),
       strike: this.triggers.has('strike'), grenade: this.triggers.has('grenade'), reload: this.triggers.has('reload'), roll: this.triggers.has('roll'),
     }
     this.tap=false

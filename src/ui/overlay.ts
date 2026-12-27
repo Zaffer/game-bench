@@ -482,7 +482,6 @@ export class Overlay {
         this.circle({x:at.x+s.value.x*radius,y:at.y+s.value.z*radius},radius*.438,'#ffebbbd9')
       } else this.text(at,i ? 'FIRE' : 'MOVE',white,17)
     }
-    this.preview()
   }
 
   private preview() {
@@ -490,14 +489,13 @@ export class Overlay {
     const order=this.input.order
     const b=stage.battle
     if(!order || (!order.dragged && b.elapsed-order.start<.15)) return
-    const {yaw,range,action,cancel,cx,cy}=order
-    const ring={x:cx,y:cy}
-    this.circle(ring,31*ui,cancel?danger:gold,2.2)
+    const {yaw,range,action,cancel,touch}=order
+    const p=b.player
+    if(touch) this.circle({x:touch.cx,y:touch.cy},31*ui,cancel?danger:gold,2.2)
     if(cancel) {
-      this.text({x:cx,y:cy-52*ui},'RELEASE TO CANCEL',white,16)
+      this.text(touch?{x:touch.cx,y:touch.cy-52*ui}:stage.screen(p,4.6),'RELEASE TO CANCEL',white,16)
       return
     }
-    const p=b.player
     c.save()
     const guide=(a:Point,d:Point)=>{
       const from=stage.screen(a,0),to=stage.screen(d,0)
@@ -559,5 +557,6 @@ export class Overlay {
     this.flashes(dt)
     this.reticle()
     if (this.input.device === 'touch') this.touch()
+    this.preview()
   }
 }

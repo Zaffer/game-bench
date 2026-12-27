@@ -7,6 +7,7 @@ import { missions, SURVIVAL } from '../game/level'
 import { weapons } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
 import type { Profile } from '../profile'
+import type { Device } from '../input'
 import { icon } from './icons'
 import type { Icon } from './icons'
 import { printTitle } from './brand'
@@ -15,6 +16,7 @@ export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 
 type ControlPage = 'desktop' | 'pad' | 'touch'
 type Toggle = 'shake'|'lead'|'assist'|'muted'|'captions'
 interface Callbacks {
+  device:()=>Device
   select: (option:number)=>void
   deploy: (index?:number) => void
   resume: () => void
@@ -34,12 +36,18 @@ const controls = {
   ],
   pad: [
     ['Move','Left stick'], ['Aim & fire','Right stick'], ['Combat roll','LB / A'],
-    ['Throw frag','RB / LT'], ['Airstrike','Y'], ['Reload','X'], ['Pause','Start'], ['Menu','D-pad + A'],
+    ['Quick frag','RB'], ['Aim frag','LT + right stick'], ['Airstrike','Y'], ['Reload','X'], ['Pause','Start'], ['Menu','D-pad + A'],
   ],
   touch: [
     ['Move','Drag left side'], ['Aim & fire','Drag right side'], ['Combat roll','Double chevron'],
     ['Throw frag','Tap or drag grenade'], ['Airstrike','Tap or drag jet'], ['Reload','Automatic'], ['Pause','Pause button'],
   ],
+}
+
+const tips:Record<ControlPage,string>={
+  desktop:'Roll through fire and break crates for supplies. Seven kills earn an airstrike. Aim down the lane you want to hit, then call it in.',
+  pad:'Hold LT and tilt the right stick to set throw distance. Release LT to throw, or center the stick first to cancel. Seven kills earn an airstrike.',
+  touch:'Tap to use your last aim. Drag from the grenade or jet to line up a strike. Release to fire, or drag back to cancel. Seven kills earn an airstrike.',
 }
 
 export class Shell {
@@ -162,7 +170,7 @@ export class Shell {
       '<button data-action="tab-'+k+'" aria-pressed="'+(this.controls===k)+'">'+['Keyboard','Controller','Touch'][i]+'</button>').join('')
     this.panel('Controls',`<div class="tabs">${tabs}</div><dl class="binds">${controls[this.controls].map(
       ([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')}</dl>
-      <p>${this.controls==='touch'?'Tap to use your last aim. Drag from the grenade or jet to line up a strike. Release to fire, or drag back to cancel. Seven kills earn an airstrike.':'Roll through fire and break crates for supplies. Seven kills earn an airstrike. Aim down the lane you want to hit, then call it in.'}</p>`,'Field manual')
+      <p>${tips[this.controls]}</p>`,'Field manual')
   }
 
   private settingsPanel() {
@@ -293,6 +301,10 @@ export class Shell {
       this.show('settings')
     } else {
       if(name==='armory') this.selected=this.profile.loadout
+      if(name==='controls') {
+        const device=this.callbacks.device()
+        this.controls=device==='pad'||device==='touch'?device:'desktop'
+      }
       this.show(name as Screen)
     }
   }

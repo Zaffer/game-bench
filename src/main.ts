@@ -18,7 +18,7 @@ const audio = new Mixer(profile)
 const field = document.querySelector<HTMLElement>('#game')!
 const canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
-const shell = new Shell(profile,{ deploy, resume, home, settings, select })
+const shell = new Shell(profile,{ deploy, resume, home, settings, select, device:()=>input.device })
 const input = new Input(field,{
   pause,
   activate:()=>shell.navigate(0,0),
