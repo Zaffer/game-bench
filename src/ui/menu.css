@@ -1755,3 +1755,50 @@ h1:has(.printed) span {
     letter-spacing: 0.032em;
   }
 }
+
+.key-tools,
+.key-tools button,
+.keyboard dd {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.key-tools {
+  color: var(--muted);
+  justify-content: space-between;
+  font-size: 0.886em;
+  margin: 0.6em 0;
+  text-transform: none;
+}
+.key-tools button {
+  color: var(--accent);
+  padding: 0.35em 0.1em;
+  font-weight: 700;
+}
+.key-tools button:hover {
+  color: var(--paper);
+}
+.keyboard > div {
+  min-height: 2.49em;
+  padding: 0.25em 0;
+}
+.keyboard dd {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 75%;
+}
+.keycap {
+  min-width: 2.65em;
+  height: 2.77em;
+  padding: 0 0.6em;
+  background: #28383e;
+  border-bottom: 2px solid #465458;
+  color: var(--paper);
+  font-weight: 500;
+}
+.keycap:hover,
+.keycap.listening {
+  background: var(--accent);
+  color: var(--ink);
+  border-color: #bc5215;
+}

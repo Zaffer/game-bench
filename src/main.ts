@@ -26,7 +26,7 @@ let canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
 let tape = new ReplayTape()
 let review: Review | undefined
-const shell = new Shell(profile, {
+const shell: Shell = new Shell(profile, {
   deploy,
   resume,
   home,
@@ -37,6 +37,7 @@ const shell = new Shell(profile, {
 })
 const input = new Input(field, {
   pause,
+  mapOpen: () => shell.screen === 'paused',
   activate: () => (review ? review.toggle() : shell.navigate(0, 0)),
   cycle: (v, h) => (review ? review.move(v, h) : shell.navigate(v, h)),
 })
@@ -126,6 +127,7 @@ const boot = prepare().catch(failed)
 function settings() {
   saveProfile(profile)
   audio.update()
+  input.bind(profile.keys)
   input.assist = profile.assist
   input.swapPad = profile.swapPad
   input.swapTouch = profile.swapTouch

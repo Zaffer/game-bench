@@ -1,3 +1,5 @@
+import { keyboard, KeyEditor } from './keyboard'
+import { assignKey, defaultKeys } from '../bindings'
 import { campaign, photo, scoreText } from './campaign'
 import { baseline, portrait, report } from './report'
 import { refit } from './refit'
@@ -70,16 +72,7 @@ const square = (action: string, ico: Icon, label: string) =>
   icon(ico) +
   '</button>'
 const controls = {
-  desktop: [
-    ['Move', 'W A S D'],
-    ['Aim & fire', 'Mouse + LMB'],
-    ['Fire in 8 directions', 'Arrow keys'],
-    ['Combat roll', 'Space'],
-    ['Throw frag', 'RMB / G'],
-    ['Airstrike', 'Q'],
-    ['Reload', 'R'],
-    ['Pause & map', 'Esc / M'],
-  ],
+  desktop: [] as string[][],
   pad: [
     ['Move', 'Left stick', 'Right stick'],
     ['Aim & fire', 'Right stick', 'Left stick'],
@@ -113,6 +106,7 @@ const tips: Record<ControlPage, string> = {
 export class Shell {
   private menu: HTMLElement
   private content: HTMLElement
+  private editor: KeyEditor
   private controls: ControlPage = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop'
   private parent: 'home' | 'paused' = 'home'
   private retry?: number
@@ -161,6 +155,14 @@ export class Shell {
     void printTitle(document.querySelector('#logo')!)
     this.menu.querySelector('.home .primary')!.append(document.createElement('small'))
     this.content = this.menu.querySelector('.panel-slot')!
+    this.editor = new KeyEditor(this.content, (action, code) => {
+      this.profile.keys = assignKey(this.profile.keys, action, code)
+      this.callbacks.settings()
+      const panel = this.content.querySelector('.panel')!
+      const scroll = panel.scrollTop
+      this.controlPanel()
+      this.content.querySelector('.panel')!.scrollTop = scroll
+    })
     const sparks = this.menu.querySelector('.embers')!
     for (let i = 0; i < 34; i++) {
       const ember = document.createElement('i')
@@ -292,7 +294,7 @@ export class Shell {
       .join('')
     this.panel(
       'Controls',
-      `<div class="tabs">${tabs}</div>${swap}<dl class="binds">${bindings}</dl>
+      `<div class="tabs">${tabs}</div>${swap}${this.controls === 'desktop' ? keyboard(this.profile.keys) : '<dl class="binds">' + bindings + '</dl>'}
       <p>${tip}</p>`,
       'Field manual',
     )
@@ -527,6 +529,7 @@ export class Shell {
   }
 
   show(screen: Screen, battle?: Battle) {
+    this.editor.cancel()
     this.cursor = undefined
     this.screen = screen
     this.menu.hidden = screen === 'live' || screen === 'review'
@@ -575,6 +578,14 @@ export class Shell {
   }
 
   private action(name: string) {
+    if (name.startsWith('key-')) return this.editor.listen(name)
+    this.editor.cancel()
+    if (name === 'defaults') {
+      this.profile.keys = { ...defaultKeys }
+      this.callbacks.settings()
+      this.controlPanel()
+      return
+    }
     if (name === 'plot' && this.last) {
       if (this.cursor || this.last.trail.length) {
         this.last.plot(this.cursor)

@@ -1,3 +1,5 @@
+import { keyName, fireKeys, moveKeys } from '../bindings'
+import type { Bindings } from '../bindings'
 import type { Rect } from '../game/math'
 import type { Battle } from '../game/battle'
 import type { Input } from '../input'
@@ -10,6 +12,7 @@ export class Hud {
   private bounds?: (Rect & { element: HTMLElement; selective: boolean })[]
   private lessonUntil = 0
   private lesson = ''
+  private layout?: Bindings
   private radar: CanvasRenderingContext2D
   constructor(private el: HTMLElement) {
     el.innerHTML = `
@@ -187,7 +190,16 @@ export class Hud {
     const mob = input.device === 'touch',
       pad = input.device === 'pad'
     const swap = pad ? input.swapPad : mob && input.swapTouch
-    if (this.el.dataset.device !== input.device || this.el.classList.contains('swapped') !== swap) {
+    const keys = input.keys
+    if (
+      this.layout !== keys ||
+      this.el.dataset.device !== input.device ||
+      this.el.classList.contains('swapped') !== swap
+    ) {
+      this.layout = keys
+      const move = moveKeys.map((k) => keyName(keys[k])).join('')
+      const fire = fireKeys.map((k) => keyName(keys[k])).join('')
+      const roll = keyName(keys.roll)
       this.el.classList.toggle('swapped', swap)
       this.bounds = undefined
       this.el.dataset.device = input.device
@@ -198,8 +210,8 @@ export class Hud {
           (swap ? 'LS' : 'RS') +
           '</kbd> Fire <kbd>LB</kbd> Roll <kbd>RB</kbd> Frag'
         : input.device === 'keys'
-          ? '<kbd>WASD</kbd> Move <kbd>Arrows</kbd> Fire <kbd>Space</kbd> Roll <kbd>G</kbd> Frag'
-          : '<kbd>WASD</kbd> Move <kbd>LMB</kbd> Fire <kbd>Space</kbd> Roll <kbd>RMB</kbd> Frag'
+          ? `<kbd>${move}</kbd> Move <kbd>${fire === '↑←↓→' ? 'Arrows' : fire}</kbd> Fire <kbd>${roll}</kbd> Roll <kbd>${keyName(keys.grenade)}</kbd> Frag`
+          : `<kbd>${move}</kbd> Move <kbd>LMB</kbd> Fire <kbd>${roll}</kbd> Roll <kbd>RMB</kbd> Frag`
     }
     const p = b.player
     const text = (key: string, value: string | number) => {
@@ -250,11 +262,11 @@ export class Hud {
     text('clip', ' / ' + b.weapon.clip)
     bar('rounds', p.reload ? 1 - p.reload / b.weapon.reload : p.ammo / b.weapon.clip)
     text('grenades', p.grenades)
-    text('fragKey', pad ? 'RB' : 'G')
-    text('rollKey', pad ? 'LB' : 'Space')
+    text('fragKey', pad ? 'RB' : keyName(keys.grenade))
+    text('rollKey', pad ? 'LB' : keyName(keys.roll))
     bar('cooldown', 1 - p.rollCooldown / b.kit.cooldown)
     const charged = b.support >= b.kit.requiredKills
-    text('strikeKey', pad ? 'Y' : 'Q')
+    text('strikeKey', pad ? 'Y' : keyName(keys.strike))
     this.fields.get('strike')!.classList.toggle('ready', charged)
     text('ready', charged ? (mob ? 'Strike' : 'Airstrike ready') : b.support + '/' + b.kit.requiredKills)
     bar('charge', b.support / b.kit.requiredKills)

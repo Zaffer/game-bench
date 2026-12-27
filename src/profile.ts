@@ -1,3 +1,5 @@
+import { defaultKeys, readKeys } from './bindings'
+import type { Bindings } from './bindings'
 import { difficulty } from './game/difficulty'
 import type { Difficulty } from './game/difficulty'
 import { operations, missions } from './game/level'
@@ -30,6 +32,7 @@ export interface Profile {
   rumble: boolean
   swapTouch: boolean
   swapPad: boolean
+  keys: Bindings
   graphics: Graphics
 }
 export const presets = ['auto', 'performance', 'high'] as const
@@ -58,6 +61,7 @@ const initial: Profile = {
   rumble: true,
   swapTouch: false,
   swapPad: false,
+  keys: defaultKeys,
   graphics: 'auto',
 }
 
@@ -65,11 +69,20 @@ const initial: Profile = {
 const originalPars = { train: 55, rescue: 37, raid: 35, capture: 55, escort: 45, armor: 50 }
 
 export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
-  const profile: Profile = { ...initial, records: {}, fastest: {}, speed: {}, range: {}, veteran: {} }
+  const profile: Profile = {
+    ...initial,
+    keys: { ...defaultKeys },
+    records: {},
+    fastest: {},
+    speed: {},
+    range: {},
+    veteran: {},
+  }
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
     profile.lead = profile.shake = profile.rumble = false
   try {
     const raw = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
+    profile.keys = readKeys(raw.keys)
     for (const [k, v] of Object.entries(initial)) {
       if (typeof v !== 'object' && typeof raw[k] === typeof v) Object.assign(profile, { [k]: raw[k] })
     }

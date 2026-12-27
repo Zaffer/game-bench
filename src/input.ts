@@ -1,3 +1,5 @@
+import { actionsByCode, defaultKeys, fireKeys, moveKeys } from './bindings'
+import type { Bindings, KeyAction } from './bindings'
 import type { Battle } from './game/battle'
 import type { Command } from './game/controls'
 import { angle, along, clamp, distance } from './game/math'
@@ -27,6 +29,7 @@ interface AimOrder {
 
 interface Actions {
   pause: () => void
+  mapOpen?: () => boolean
   activate: () => void
   cycle: (vertical: number, horizontal: number) => void
 }
@@ -47,7 +50,14 @@ export class Input {
   moveStick?: Stick
   fireStick?: Stick
   order?: AimOrder
-  private down = new Set<string>()
+  private down = new Set<KeyAction>()
+  private keyMap = actionsByCode(defaultKeys)
+  keys = defaultKeys
+
+  bind(keys: Bindings) {
+    this.keys = keys
+    this.keyMap = actionsByCode(keys)
+  }
   private shots = false
   private tap = false
   private keyAim?: Point
@@ -74,23 +84,29 @@ export class Input {
     if (matchMedia('(pointer: coarse)').matches) this.device = 'touch'
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyM') {
+      const action = this.keyMap.get(e.code)
+      if (
+        e.code === 'Escape' ||
+        (action === 'map' &&
+          (this.active || (actions.mapOpen?.() && !e.code.startsWith('Arrow') && e.code !== 'Space')))
+      ) {
         actions.pause()
         return
       }
-      if (!this.active) return
-      this.down.add(e.code)
-      if (e.code.startsWith('Arrow')) {
+      if (!this.active || !action) return
+      e.preventDefault()
+      this.down.add(action)
+      if (fireKeys.includes(action)) {
         this.device = 'keys'
         this.keyAim = this.arrow()
-      } else if (/^Key[WASD]$/.test(e.code) && this.device !== 'mouse') this.device = 'keys'
-      if (e.code === 'Space' || e.code === 'ShiftLeft') this.press('roll')
-      if (e.code === 'KeyG' || e.code === 'KeyE') this.press('grenade')
-      if (e.code === 'KeyQ') this.press('strike')
-      if (e.code === 'KeyR') this.press('reload')
-      if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+      } else if (moveKeys.includes(action) && this.device !== 'mouse') this.device = 'keys'
+      else if (action === 'roll' || action === 'grenade' || action === 'strike' || action === 'reload')
+        this.press(action)
     })
-    window.addEventListener('keyup', (e) => this.down.delete(e.code))
+    window.addEventListener('keyup', (e) => {
+      const action = this.keyMap.get(e.code)
+      if (action) this.down.delete(action)
+    })
     el.addEventListener('contextmenu', (e) => e.preventDefault())
     // Pointer down/up only represent the *first* button pressed and the
     // *last* released. Mouse events preserve each button in a chord.
@@ -243,13 +259,13 @@ export class Input {
   }
 
   private arrow() {
-    const key = (code: string) => Number(this.down.has(code))
-    return { x: key('ArrowRight') - key('ArrowLeft'), z: key('ArrowDown') - key('ArrowUp') }
+    const key = (code: KeyAction) => Number(this.down.has(code))
+    return { x: key('fireRight') - key('fireLeft'), z: key('fireDown') - key('fireUp') }
   }
 
   private sample(stage: Stage, battle: Battle, arrow: Point) {
-    const key = (code: string) => Number(this.down.has(code))
-    const move = { x: key('KeyD') - key('KeyA'), z: key('KeyS') - key('KeyW') }
+    const key = (code: KeyAction) => Number(this.down.has(code))
+    const move = { x: key('east') - key('west'), z: key('south') - key('north') }
     const analog = this.device === 'pad'
     const walk = this.moveStick ? unprojectStick(this.moveStick.value) : analog ? unprojectStick(this.padMove) : move
     const direction = this.fireStick
