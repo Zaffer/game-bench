@@ -127,7 +127,7 @@ export class Particles extends Emitter {
         const w = smoothstep(1, 0, r.div(sp)).pow(1.5).add(exp(r.mul(r).mul(-14))).mul(ag.oneMinus());
         out.assign(vec4(vC.mul(em).mul(w), 0));
       }).Else(() => {
-        const core = exp(r.mul(r).mul(select(t.equal(5), -3.2, -4.5))).sub(0.03).max(0).mul(smoothstep(1, 0.6, r));
+        const core = exp(r.mul(select(t.equal(5), -5.2, -4.5)).mul(select(t.equal(5), float(1), r))).sub(0.012).max(0).mul(smoothstep(1, 0.35, r));
         const fl = select(t.equal(4), sin(U.time.mul(22).add(sd.mul(40))).mul(0.4).add(0.8), 1);
         out.assign(vec4(vC.mul(em).mul(core).mul(smoothstep(1, select(t.equal(5), 0, 0.5), ag)).mul(fl), 0));
       });

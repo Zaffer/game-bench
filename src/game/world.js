@@ -35,6 +35,8 @@ export class World {
   solid(x, z, w, d, rot = 0, h = 4, opt = {}) { const o = { type: 'solid', def: {}, x, z, rot, hw: w / 2, hd: d / 2, h, low: !!opt.low, mat: opt.mat ?? 'concrete', alive: true, hp: Infinity, idx: -1, water: opt.water }; this._insert(o); return o; }
   building(fn, opt, x, z, rot = 0, h = opt.h) { this.kit ??= new Kit(); const y = this.at(x, z) - 0.05; this.kit.push().move(x, y, z).rot(0, rot, 0); fn(this.kit, opt); this.kit.pop(); return this.solid(x, z, opt.w, opt.d, rot, h); }
   bake(fn) { this.kit ??= new Kit(); fn(this.kit); }
+  // Walkable surfaces (bridges, runway paint) are drawn with the ground, under the markers.
+  floor(fn) { const k = new Kit(); fn(k); const m = new THREE.Mesh(k.build(), staticMaterial({ cut: false })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = -2; this.scene.add(m); this.meshes.push(m); }
 
   _insert(o) { o.cos = Math.cos(o.rot); o.sin = Math.sin(o.rot); o.rad = o.c ? o.r : Math.hypot(o.hw, o.hd); this.obs.push(o); this._cells(o, (k) => { let a = this.hash.get(k); if (!a) this.hash.set(k, (a = [])); a.push(o); }); this._nav(o, 1); }
   _remove(o) { o.alive = false; this._cells(o, (k) => { const a = this.hash.get(k), i = a.indexOf(o); if (i >= 0) a.splice(i, 1); }); const i = this.obs.indexOf(o); if (i >= 0) this.obs.splice(i, 1); this._nav(o, 0); }
