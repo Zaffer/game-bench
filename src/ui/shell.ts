@@ -174,14 +174,20 @@ export class Shell {
       </div><div class="backend">Renderer <b>${this.renderer}</b></div>`,'System')
   }
 
+  get selection() { return this.selected }
+
   private armoryPanel() {
     const tabs = (Object.keys(weapons) as Loadout[]).map(k =>
       '<button data-action="gun-'+k+'" aria-pressed="'+(this.selected===k)+'">'+weapons[k].name+'</button>').join('')
     const w = weapons[this.selected]
     const value = (label: string, stat: string | number) => '<div><dt>'+label+'</dt><dd>'+stat+'</dd></div>'
     this.panel('Armory',`<div class="tabs">${tabs}</div>
-      <div class="weapon-preview">${icon('armory')}<b>${w.name}</b><span>${w.type}</span></div><p class="trait">${w.trait}</p>
-      <dl class="binds">
+      <div class="weapon-model" role="img" aria-label="3D model of ${w.name}">
+        <span>${icon('reset')}Drag to rotate</span>
+      </div>
+      <div class="weapon-label"><div><b>${w.name}</b><span>${w.type}</span></div>
+        <p>${w.trait}</p></div>
+      <dl class="stats">
         ${value('Damage',w.pellets>1?w.damage+' × '+w.pellets:w.damage)}
         ${value('Rate of fire',Math.round(60/w.interval)+' RPM')}
         ${value('Magazine',w.clip+' RDS')}
@@ -276,7 +282,10 @@ export class Shell {
       this.profile[key] = !this.profile[key]
       this.callbacks.settings()
       this.show('settings')
-    } else this.show(name as Screen)
+    } else {
+      if(name==='armory') this.selected=this.profile.loadout
+      this.show(name as Screen)
+    }
   }
 
   back() {

@@ -278,10 +278,6 @@ h1:has(.printed) span { opacity: 0; }
 .option:hover { color:#ffb251; }
 .backend { margin-top:1em; border:0; color:var(--muted); font-size:.818em; }
 .backend b { font-size:.85em; }
-.weapon-preview { display:grid; grid-template-columns:54% auto; align-items:end; padding:1em; background:#07151985; }
-.weapon-preview svg { grid-row:span 2; width:88%; height:4.54em; transform:rotate(-16deg); color:#b4b3a3; }
-.weapon-preview b { font:400 1.29em var(--big); }
-.weapon-preview span { align-self:start; font-size:.751em; color:var(--muted); letter-spacing:.04em; }
 .summary { display:grid; grid-template-columns:repeat(2,1fr); gap:.6em; margin-top:1em; }
 .summary div { padding:.7em; background:#1d2b30; }
 .summary dt { color:#b8b9ad; font-size:.74em; letter-spacing:.12em; }
@@ -426,4 +422,92 @@ h1:has(.printed) span { opacity: 0; }
   .offers svg { font-size:1.621em; margin:0 0 .33em; }
   .offers p { font-size:.77em; }
   .evac { margin-top:.46em; }
+}
+
+/* Armory */
+[data-view="armory"] .panel { width:min(690px,100%); }
+.weapon-model {
+  position:relative;
+  height:clamp(152px,26.5dvh,258px);
+  background:#17292f;
+  border:1px solid #82939433;
+  touch-action:none;
+  cursor:grab;
+}
+.weapon-model:active { cursor:grabbing; }
+.weapon-model::before,.weapon-model::after {
+  content:'';
+  position:absolute;
+  inset:.56em;
+  z-index:1;
+  pointer-events:none;
+  background:
+    linear-gradient(currentColor 0 0) left top / .631em 2px,
+    linear-gradient(currentColor 0 0) left top / 2px .631em;
+  background-repeat:no-repeat;
+  color:#eaf6ef96;
+}
+.weapon-model::after { transform:rotate(180deg); }
+.weapon-model span {
+  position:absolute;
+  left:1em;
+  bottom:.84em;
+  display:flex;
+  align-items:center;
+  gap:.412em;
+  font-size:.634em;
+  letter-spacing:.123em;
+  z-index:1;
+  pointer-events:none;
+  color:#e1e0caaf;
+}
+.weapon-model canvas { pointer-events:none; }
+.weapon-label {
+  margin:1em 0 .92em;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.661em;
+}
+.weapon-label div { display:flex; flex-direction:column; gap:.219em; }
+.weapon-label b { font:400 1.31em var(--big); letter-spacing:.041em; }
+.weapon-label span { font-size:.676em; color:#b6bcb3; letter-spacing:.116em; }
+.weapon-label p {
+  color:#ffe3ac;
+  padding-left:.823em;
+  font-size:.852em;
+  margin:0;
+  text-align:right;
+}
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:.21em; }
+.stats>div { background:#1d2d32; padding:.648em .693em; }
+.stats dt { color:#b7b7a6; font-size:.7em; letter-spacing:.082em; }
+.stats dd { font:500 .921em var(--mono); margin-top:.239em; color:#ffab52; }
+@media (max-width:536px) {
+  .stats { grid-template-columns:1fr 1fr; }
+  .weapon-label { flex-direction:column; align-items:start; }
+  .weapon-label p { padding:0; text-align:left; }
+  .weapon-label div { display:flex; flex-direction:row; align-items:center; gap:.767em; }
+  .weapon-model { height:clamp(138px,42vw,190px); }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  [data-view=armory] .panel {
+    display:grid;
+    grid-template-columns:1fr 32%;
+    gap:.51em 1em;
+    padding:.866em;
+    width:min(96%,880px);
+  }
+  [data-view=armory] header { grid-column:span 2; margin:0; }
+  [data-view=armory] h2 { font-size:1.76em; }
+  [data-view=armory] header small { display:none; }
+  [data-view=armory] .tabs { grid-column:span 2; margin:0; }
+  .weapon-label { margin:.197em 0; flex-direction:row; align-items:center; }
+  .weapon-label div { flex-direction:column; align-items:start; gap:.098em; }
+  .weapon-model { height:clamp(108px,34dvh,161px); }
+  .stats { grid-column:2; grid-row:3; grid-template-columns:1fr 1fr; }
+  .stats>div { padding:.46em; display:flex; flex-direction:column; justify-content:center; }
+  .stats dd { font-size:.814em; }
+  [data-view=armory] .panel>.choice { margin:0; height:100%; font-size:.931em; }
+  [data-view=armory] .choice i { display:none; }
 }

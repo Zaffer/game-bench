@@ -71,6 +71,27 @@ export class Kit {
     }
   }
 
+  /** A convex side plate in the x/y plane, with a narrow bevel on each face. */
+  plate(contour:Loop, z:number, thickness:number, color:number, edge=.047) {
+    let x=0,y=0,area=0
+    for(const [i,[a,b]] of contour.entries()) {
+      x+=a
+      y+=b
+      const next=contour[(i+1)%contour.length]
+      area+=a*next[1]-b*next[0]
+    }
+    x/=contour.length
+    y/=contour.length
+    const points=contour.map(([a,b]):[number,number]=>[a-x,b-y])
+    if(area>0) points.reverse()
+    const half=thickness*.5, bevel=Math.min(.68*half,edge)
+    this.transform([x,y,z],[-Math.PI/2,0,0],()=>{
+      this.profile(0,0,0,points,[
+        [-half,1-edge,1],[-half+bevel,1,1],[half-bevel,1,.92],[half,1-edge,1],
+      ],color)
+    })
+  }
+
   box(x: number, y: number, z: number, width: number, height: number, depth: number, color: number,
     corner = 0, top = 1, shade = .83) {
     const w = width / 2, d = depth / 2, h = height / 2

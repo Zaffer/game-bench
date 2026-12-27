@@ -1,3 +1,4 @@
+import { carriedWeapon } from './arsenal'
 import { Group, Mesh, MeshLambertMaterial } from 'three/webgpu'
 import type { Enemy, Soldier } from '../game/battle'
 import { ROLL_TIME } from '../game/equipment'
@@ -137,7 +138,7 @@ export function makeTrooper(team: Team, kind: Loadout) {
   const root = new Group()
   const rig = new Group()
   const torso = new Mesh(body(team), mat)
-  const weapon = new Mesh(gun(team === 'heavy' ? 'heavy' : kind), mat)
+  const weapon = new Mesh(team==='player'?carriedWeapon(kind):gun(team === 'heavy' ? 'heavy' : kind), mat)
   const legs = new Group()
   const boot = leg(u)
   const left = new Mesh(boot, mat), right = new Mesh(boot, mat)

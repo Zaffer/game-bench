@@ -8,6 +8,7 @@ import { Input } from './input'
 import { clamp, distance } from './game/math'
 import { Battle, STEP } from './game/battle'
 import { operations, SURVIVAL } from './game/level'
+import type { Showcase } from './view/showcase'
 import type { Stage } from './view/stage'
 import type { Overlay } from './ui/overlay'
 
@@ -25,6 +26,8 @@ const input = new Input(field,{
 const graphics = Promise.all([import('./view/stage'),import('./ui/overlay')])
 let stage: Stage
 let overlay: Overlay
+let bench:Showcase|undefined
+let inspecting=false
 let battle: Battle
 let previous = 0
 let accumulator = 0
@@ -50,6 +53,12 @@ function settings() {
   if (stage) stage.motion = profile.shake
 }
 
+function restoreCanvas() {
+  if (canvas.parentElement===field) return
+  field.prepend(canvas)
+  stage.resize()
+}
+
 async function deploy(index=profile.mission) {
   if (index!==SURVIVAL) profile.mission=index
   const id = ++session
@@ -60,6 +69,7 @@ async function deploy(index=profile.mission) {
     shell.show('error')
     return
   }
+  restoreCanvas()
   const [, {Overlay}] = await graphics
   if (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || battle.level.id!==operations[index]().id) {
     battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
@@ -125,6 +135,16 @@ function home() {
 function frame(now:number) {
   requestAnimationFrame(frame)
   input.poll()
+  if (ready && shell.screen==='armory') {
+    if (!inspecting) {
+      inspecting=true
+      void import('./view/showcase').then(({Showcase})=>{bench=new Showcase()})
+    }
+    const slot=document.querySelector<HTMLElement>('.weapon-model')
+    if(slot && bench) bench.render(stage.renderer,slot,shell.selection,now)
+    return
+  }
+  if (ready) restoreCanvas()
   if (shell.screen !== 'live') return
   const dt = Math.max(0,Math.min(.1,(now-previous)/1000))
   previous = now
@@ -168,7 +188,7 @@ document.querySelector('#pause')!.addEventListener('click',pause)
 window.addEventListener('blur',()=>{ if (input.active) pause() })
 document.addEventListener('visibilitychange',()=>{ if (document.hidden && input.active) pause() })
 window.addEventListener('resize',()=>{
-  if (!ready) return
+  if (!ready || canvas.parentElement!==field) return
   stage.resize()
   overlay?.resize()
   if (!field.hidden) {
