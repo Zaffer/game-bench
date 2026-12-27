@@ -236,6 +236,7 @@ export class Overlay {
   private status() {
     const {stage, ui} = this, {battle} = stage
     const p = battle.player
+    const threats:Screen[]=[]
     for (const e of battle.enemies) {
       if (e.warning > 0) {
         const start = stage.screen(e,FIRE_HEIGHT)
@@ -250,6 +251,7 @@ export class Overlay {
         this.glow(start,34,danger,.8)
       }
       if (!e.awake && distance(e,p)>12) continue
+      if(e.awake) threats.push(stage.screen(e,FIRE_HEIGHT))
       const at = stage.screen(e,e.role === 'heavy' ? 3.34 : 2.72)
       const w = (e.role === 'heavy' ? 51 : 29) * ui
       this.ctx.fillStyle = '#15131be6'
@@ -257,6 +259,8 @@ export class Overlay {
       this.ctx.fillStyle = '#ff4435'
       this.ctx.fillRect(at.x-w/2,at.y,w*e.hp/e.maxHp,3*ui)
     }
+    if(this.input.device==='mouse') threats.push(this.input.pointer)
+    this.hud.reveal(threats,stage.scale*.56)
     if(battle.patrol) {
       for(const r of battle.patrol.team) {
         if(r.progress!==1) continue

@@ -9,10 +9,18 @@ import { TankRig } from './tank'
 import { Group, Mesh, MeshLambertMaterial } from 'three/webgpu'
 import type { Object3D } from 'three/webgpu'
 import type { Cover, Level } from '../game/level'
-import { Random } from '../game/math'
+import { distance, Random } from '../game/math'
+import type { Point } from '../game/math'
 import { buildCover } from './scenery'
 import { surface, dressing } from './terrain'
 import { water } from './harbor'
+
+function overlaps(b:Cover,p:Point) {
+  if(b.kind==='palm'||b.kind==='pine') return Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1
+  if(Math.abs(p.x-b.x)>=b.w/2+.48) return false
+  const edge=b.z-b.d/2-p.z
+  return edge>0 && edge<(b.kind==='hut'||b.kind==='relay'||b.kind==='mast'?2.91:1.87)
+}
 
 /** Only use for self-contained model trees. Materials may be shared within the tree. */
 export function release(root:Object3D) {
@@ -82,6 +90,9 @@ export class World {
 
   sync(battle:Battle) {
     const {player:p,elapsed:time}=battle
+    // Fade foreground scenery only for a real open firing lane. Leave
+    // walls between the player and a hidden defender fully opaque.
+    const exposed=battle.enemies.filter(e=>e.awake && distance(p,e)<14 && battle.clear(p,e))
     if (battle.armor) this.rig?.sync(battle.armor)
     if(this.weather) this.weather.clock.value=time
     if(this.sea) this.sea.clock.value=time
@@ -108,11 +119,8 @@ export class World {
       const mat=mesh.material
       const hit=b.flash
       mat.emissive.setRGB(hit*8,hit*4,hit*2)
-      const edge=b.z-b.d/2-p.z
-      const tall=b.kind==='hut'||b.kind==='container'||b.kind==='relay'||b.kind==='rock'||b.kind==='truck'||b.kind==='carrier'||b.kind==='mast'
-      const occluded=b.kind==='palm'||b.kind==='pine' ? Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1 :
-        tall && Math.abs(p.x-b.x)<b.w/2+.36 &&
-        edge>0 && edge<(b.kind==='hut'||b.kind==='relay'||b.kind==='mast'?2.91:1.87)
+      const tall=b.kind==='hut'||b.kind==='container'||b.kind==='relay'||b.kind==='rock'||b.kind==='truck'||b.kind==='carrier'||b.kind==='mast'||b.kind==='palm'||b.kind==='pine'
+      const occluded=tall && (overlaps(b,p) || exposed.some(e=>overlaps(b,e)))
       if (mat.transparent!==occluded) {
         mat.transparent=occluded
         mat.depthWrite=!occluded

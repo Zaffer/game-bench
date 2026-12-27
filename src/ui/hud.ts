@@ -6,7 +6,7 @@ import { scoreText, timeText } from './campaign'
 
 export class Hud {
   private fields = new Map<string, HTMLElement>()
-  private bounds?:Rect[]
+  private bounds?:(Rect & {element:Element})[]
   private lessonUntil=0
   private lesson=''
   private radar: CanvasRenderingContext2D
@@ -61,14 +61,21 @@ export class Hud {
     if(this.lesson) this.lessonUntil=b.elapsed+5.1
   }
 
-  get reserved():Rect[] {
+  get reserved() {
     if(!this.bounds) {
       this.bounds=[...this.el.children].flatMap(panel=>{
         const r=panel.getBoundingClientRect()
-        return r.width?[{x:r.left+r.width*.5,z:r.top+r.height*.5,w:r.width,d:r.height}]:[]
+        return r.width?[{element:panel,x:r.left+r.width*.5,z:r.top+r.height*.5,w:r.width,d:r.height}]:[]
       })
     }
     return this.bounds
+  }
+
+  reveal(points:{x:number;y:number}[],padding:number) {
+    for(const r of this.reserved) {
+      const overlap=points.some(p=>Math.abs(p.x-r.x)<r.w*.5+padding && Math.abs(p.y-r.z)<r.d*.5+padding)
+      r.element.classList.toggle('overlap',overlap)
+    }
   }
 
   private plot(b:Battle) {

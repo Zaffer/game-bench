@@ -13,6 +13,12 @@
   line-height:1;
 }
 #hud > div { position:absolute; }
+#hud > :not(.map), .map canvas { transition:opacity .217s; }
+#game:not(.airborne) #hud .overlap:not(.map),
+#hud .map.overlap canvas { opacity:.23; transition-duration:.045s; }
+#game:not(.airborne) #hud .vitals.overlap,
+#game:not(.airborne) #hud .mag.overlap { opacity:.45; }
+#game:not(.airborne) #hud[data-device=touch] .supplies.overlap { opacity:.78; }
 #hud small { font-size:.739em; letter-spacing:.14em; font-weight:700; }
 #hud button { pointer-events:auto; }
 .plate {

@@ -34,6 +34,18 @@ window.scene=async(id,index)=>{
   b.enemies.length=0
   const p=b.player
   if(id.startsWith('gear')) p.yaw=-.68
+  if(id==='threat'){
+    b.spawn({x:0,z:11.71},'sniper',true)
+    b.spawn({x:9.23,z:11.67},'rusher',true)
+    b.spawn({x:-9.35,z:26.89},'heavy',true)
+    b.enemies[0].warning=.278
+  }
+  if(id==='palm'){
+    Object.assign(p,{x:7.61,z:11.693})
+    b.spawn({x:12.24,z:11.95},'rifle',true)
+    b.enemies[0].recoil=.116
+  }
+  if(id==='cursor') input.pointer={x:120,y:43}
   if(id==='train'||id==='engine'||id==='damage'){
     for(const [i,g] of b.train.guns.entries()) g.yaw=[.68,-.29,-.87][i]
     if(id==='train'){
@@ -113,7 +125,7 @@ window.scene=async(id,index)=>{
   const overlay=new Overlay(document.querySelector('#overlay'),stage,input,hud)
   for(const e of b.events) overlay.event(e)
   hud.teach(b)
-  input.pointer={x:innerWidth*.22,y:innerHeight*.33}
+  if(id!=='cursor') input.pointer={x:innerWidth*.22,y:innerHeight*.33}
   stage.aim(stage.unproject(input.pointer.x,input.pointer.y))
   if(id==='exfil'||id==='boarding') stage.render(3.74)
   if(id==='boarding'){
