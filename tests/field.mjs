@@ -1,3 +1,4 @@
+import { verifyReplay } from './review.mjs'
 import { SURVIVAL } from '../src/game/level.ts'
 // Record a real-time combat session under the development server. The pilot
 // hooks the input adapter in the test page only. Gameplay code remains intact.
@@ -125,6 +126,7 @@ try {
     await page.waitForTimeout(150)
   }
   assert.ok(await page.evaluate(() => window.report.samples > 0), 'Pilot did not connect to gameplay')
+  if (process.env.REVIEW) await verifyReplay(page, folder, await page.evaluate(() => window.snapshot().hp))
   assert.deepEqual(errors, [])
 } finally {
   await close()

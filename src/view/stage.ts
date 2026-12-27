@@ -279,6 +279,24 @@ export class Stage {
     this.render(0)
   }
 
+  /** Rewind a finished battle without rebuilding terrain or uploading new rigs. */
+  review(battle: Battle, airTime: number) {
+    this.platoon.clear()
+    this.fx.clear()
+    this.world.rebind(battle.level)
+    this.battle = battle
+    this.airlift.rewind(airTime)
+    for (const { root } of [this.operator, ...this.patrol]) {
+      root.visible = true
+      root.rotation.set(0, 0, 0)
+    }
+    this.center = { x: battle.player.x, z: battle.player.z - 0.8 }
+    this.focus = { x: 0, z: 0 }
+    this.wide = battle.exfil ? clamp((12 - distance(battle.player, battle.level.extract)) / 7, 0, 1) : 0
+    this.frameView()
+    this.render(0)
+  }
+
   render(dt: number) {
     const p = this.battle.player
     const c = this.center

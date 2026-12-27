@@ -6,6 +6,7 @@ import type { Salvo } from '../game/armor'
 import { EXTRACT_RADIUS } from '../game/battle'
 import { STRIKE_COUNT, STRIKE_GAP, STRIKE_START } from '../game/equipment'
 import type { BattleEvent } from '../game/battle'
+import type { Playback } from '../game/replay'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
 import type { Point, Rect } from '../game/math'
 import type { Input } from '../input'
@@ -24,6 +25,7 @@ type Screen = { x: number; y: number }
 type Fleck = BattleEvent & { age: number; life: number }
 
 export class Overlay {
+  replay?: Playback
   private ctx: CanvasRenderingContext2D
   private floating: Fleck[] = []
   private hit = 0
@@ -51,6 +53,13 @@ export class Overlay {
     this.canvas.height = innerHeight * ratio
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     this.ui = clamp(Math.min(innerWidth / 1366, innerHeight / 820), 0.78, 1.41)
+  }
+
+  rewind(clip: Playback) {
+    this.replay = clip
+    this.floating.length = 0
+    this.hit = this.hurt = this.recoil = 0
+    this.wound.style.opacity = '0'
   }
 
   event(e: BattleEvent) {
@@ -480,7 +489,11 @@ export class Overlay {
     const { input, ui, stage } = this
     if (input.order?.dragged && !input.right) return
     const p = stage.battle.player
-    const cursor = input.device === 'mouse' ? input.pointer : stage.screen(along(p, p.yaw, 4.35), FIRE_HEIGHT)
+    const cursor = this.replay
+      ? stage.screen(this.replay.command?.target ?? along(p, p.yaw, 4.35), FIRE_HEIGHT)
+      : input.device === 'mouse'
+        ? input.pointer
+        : stage.screen(along(p, p.yaw, 4.35), FIRE_HEIGHT)
     const c = this.ctx
     const gap = 6 + this.recoil * 4
     c.save()
@@ -591,9 +604,10 @@ export class Overlay {
     if (stage.battle.salvos) this.incoming(stage.battle.salvos)
     this.status()
     this.tracer()
-    this.objectives()
+    if (!this.replay) this.objectives()
     this.flashes(dt)
     this.reticle()
+    if (this.replay) return
     if (this.input.device === 'touch') this.touch()
     this.preview()
   }

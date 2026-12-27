@@ -1,6 +1,9 @@
 import './ui/menu.css'
 import './ui/hud.css'
 import './ui/chart.css'
+import './ui/review.css'
+import { Review } from './ui/review'
+import { ReplayTape } from './game/replay'
 import { Shell } from './ui/shell'
 import { Hud } from './ui/hud'
 import { readProfile, recordRun, saveProfile } from './profile'
@@ -21,11 +24,21 @@ const audio = new Mixer(profile)
 const field = document.querySelector<HTMLElement>('#game')!
 let canvas = document.querySelector<HTMLCanvasElement>('#battlefield')!
 const hud = new Hud(document.querySelector('#hud')!)
-const shell = new Shell(profile, { deploy, resume, home, settings, select, device: () => input.device })
+let tape = new ReplayTape()
+let review: Review | undefined
+const shell = new Shell(profile, {
+  deploy,
+  resume,
+  home,
+  settings,
+  select,
+  review: watch,
+  device: () => input.device,
+})
 const input = new Input(field, {
   pause,
-  activate: () => shell.navigate(0, 0),
-  cycle: (v, h) => shell.navigate(v, h),
+  activate: () => (review ? review.toggle() : shell.navigate(0, 0)),
+  cycle: (v, h) => (review ? review.move(v, h) : shell.navigate(v, h)),
 })
 const graphics = Promise.all([import('./view/stage'), import('./ui/overlay')])
 let stage: Stage
@@ -57,6 +70,7 @@ function replaceCanvas() {
 
 async function reconnect() {
   if (recovering) return
+  if (review) closeReview()
   if (shell.screen === 'live') pause()
   recovering = true
   ready = false
@@ -126,6 +140,7 @@ function restoreCanvas() {
 }
 
 async function deploy(index: number | 'range' = profile.mission, weapon: Loadout = profile.loadout) {
+  tape = new ReplayTape()
   audio.stopRadio()
   field.classList.remove('airborne')
   radio = new Radio()
@@ -179,6 +194,7 @@ function select(choice: number) {
   if (!w || shell.screen !== 'supply') return
   const key = choice === 3 ? 'extract' : w.choices[choice]
   if (key && w.choose(battle, key)) {
+    tape.select(key)
     accumulator = 0
     resume()
   }
@@ -197,6 +213,7 @@ function resume() {
 
 function pause() {
   if (recovering) return
+  if (review) return closeReview()
   if (shell.screen === 'live') {
     if (battle.state === 'won') {
       reportVictory()
@@ -209,12 +226,34 @@ function pause() {
   } else shell.back()
 }
 
+function watch() {
+  if (!ready || !tape.length || review) return
+  shell.show('review')
+  field.classList.remove('airborne')
+  field.classList.add('reviewing')
+  audio.stopRadio()
+  review = new Review(tape.view(), stage, overlay, audio, closeReview)
+  previous = performance.now()
+}
+
+function closeReview() {
+  review?.close()
+  review = undefined
+  overlay.replay = undefined
+  field.classList.remove('reviewing')
+  field.classList.toggle('airborne', battle.state === 'won')
+  // Restore the original result. There is no active input or simulation
+  // until deploy builds a new battle.
+  shell.show(battle.state === 'won' ? 'won' : 'lost', battle)
+}
+
 function reportVictory() {
   audio.update('end')
   shell.show('won', battle)
 }
 
 function home() {
+  tape = new ReplayTape()
   session++
   input.reset()
   input.active = false
@@ -239,9 +278,10 @@ function frame(now: number) {
     return
   }
   if (ready) restoreCanvas()
-  if (shell.screen !== 'live') return
+  if (shell.screen !== 'live' && !review) return
   const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000))
   previous = now
+  if (review) return review.advance(dt)
   if (stage.departing) {
     stage.render(dt)
     if (stage.departed) reportVictory()
@@ -249,7 +289,7 @@ function frame(now: number) {
   }
   accumulator += dt
   while (accumulator >= STEP) {
-    battle.step(input.read(stage, battle))
+    tape.step(battle, input.read(stage, battle))
     accumulator -= STEP
   }
   for (const e of battle.events) {
@@ -294,9 +334,11 @@ field.addEventListener('pointerdown', () => {
   if (shell.screen === 'live' && battle.state === 'won') reportVictory()
 })
 window.addEventListener('blur', () => {
+  review?.pause()
   if (input.active) pause()
 })
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) review?.pause()
   if (document.hidden && input.active) pause()
 })
 window.addEventListener('resize', () => {
@@ -310,6 +352,7 @@ window.addEventListener('resize', () => {
 })
 window.addEventListener('keydown', (e) => {
   if (recovering) return
+  if (review) return review.key(e)
   if (shell.screen === 'live') return
   if (shell.screen === 'supply' && /^Digit[123]$/.test(e.code) && !e.repeat) select(Number(e.key) - 1)
   if (e.code === 'Enter' && document.activeElement === document.body && !e.repeat) {

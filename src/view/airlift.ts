@@ -260,6 +260,12 @@ export class Airlift {
     this.root.add(this.body, this.shade)
   }
 
+  rewind(arrival: number) {
+    this.arrival = arrival
+    this.departure = 0
+    this.passengers = undefined
+  }
+
   sync(b: Battle, dt: number, soldier: Group, patrol: { root: Group }[]) {
     if (!b.exfil) {
       this.root.visible = false

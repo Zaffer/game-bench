@@ -30,6 +30,7 @@ export type Screen =
   | 'won'
   | 'lost'
   | 'live'
+  | 'review'
   | 'loading'
   | 'error'
   | 'survival'
@@ -41,6 +42,7 @@ interface Callbacks {
   select: (option: number) => void
   deploy: (index?: number | 'range', weapon?: Loadout) => void
   resume: () => void
+  review: () => void
   home: () => void
   settings: () => void
 }
@@ -514,8 +516,8 @@ export class Shell {
   show(screen: Screen, battle?: Battle) {
     this.cursor = undefined
     this.screen = screen
-    this.menu.hidden = screen === 'live'
-    if (screen === 'live') {
+    this.menu.hidden = screen === 'live' || screen === 'review'
+    if (this.menu.hidden) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       return
     }
@@ -568,7 +570,8 @@ export class Shell {
       this.profile.outfit = key
       this.callbacks.settings()
       this.result(this.last)
-    } else if (name === 'practice') {
+    } else if (name === 'review') this.callbacks.review()
+    else if (name === 'practice') {
       this.previousTime = this.profile.range[this.selected]
       this.callbacks.deploy('range', this.selected)
     } else if (name === 'return') {
@@ -661,7 +664,8 @@ export class Shell {
       .filter((el) => el.offsetWidth > 0 && !el.matches(':disabled'))
       .sort(
         (a, b) =>
-          Number(!!a.closest('.utility,header,.unlock,.plot')) - Number(!!b.closest('.utility,header,.unlock,.plot')),
+          Number(!!a.closest('.utility,header,.unlock,.plot,.watch')) -
+          Number(!!b.closest('.utility,header,.unlock,.plot,.watch')),
       )
     if (!items.length) return
     const current = items.indexOf(document.activeElement as HTMLElement)

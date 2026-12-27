@@ -77,7 +77,17 @@ export function report(b: Battle, p: Profile, before: ReturnType<typeof baseline
   const stars = won && !b.waves ? resultStars(b) : ''
   const tip = won ? '' : '<p class="advice">' + advice(b) + '</p>'
   return {
-    stats: banner + '<p class="result-mode">' + info + '</p><dl class="summary">' + records + '</dl>' + stars + tip,
+    stats:
+      banner +
+      '<p class="result-mode"><span>' +
+      info +
+      '</span><button class="watch" data-action="review" title="Watch the final seconds">' +
+      icon('play') +
+      ' Replay</button></p><dl class="summary">' +
+      records +
+      '</dl>' +
+      stars +
+      tip,
     rewards,
   }
 }
