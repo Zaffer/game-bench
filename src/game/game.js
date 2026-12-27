@@ -67,7 +67,7 @@ export class Game {
   on(e, fn) { (this.handlers[e] ??= []).push(fn); }
   emit(e, d) { this.handlers[e]?.forEach((f) => f(d)); }
   after(t, fn) { this.timers.push({ t, fn }); }
-  radio(who, text, dur) { this.hud?.radio(who, text, dur); this.audio.say('radio'); }
+  radio(who, text, dur) { this.hud?.radio(who, text, dur); this.audio.say('radio'); if (this.hud) this.audio.murmur(who, text); }
   hitstop(t, k = 0.06) { if (this.settings.shake <= 0.01) return; this.hsT = Math.max(this.hsT, t); this.hsK = k; }
   shake(k, x, z, a) { let f = 1; if (x != null) f = clamp(1.25 - dist(x, z, this.cam.x, this.cam.z) / 26); this.tr = Math.min(1, this.tr + k * f * this.settings.shake); if (a !== undefined) { this.kx -= Math.sin(a) * k * 1.7 * this.settings.shake; this.kz -= Math.cos(a) * k * 1.7 * this.settings.shake; } if (k > 0.25 && f > 0.3) this.input.rumble(k * f, k * f, 180); }
   onScreen(x, z, pad = 0) { V.set(x, (this.world?.at(x, z) ?? 0) + 1, z).project(this.gfx.cam); const p = 1 + pad * 0.06; return Math.abs(V.x) < p && Math.abs(V.y) < p; }
