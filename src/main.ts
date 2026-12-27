@@ -148,7 +148,7 @@ function frame(now:number) {
       void import('./view/showcase').then(({Showcase})=>{bench=new Showcase()})
     }
     const slot=document.querySelector<HTMLElement>('.weapon-model')
-    if(slot && bench) bench.render(stage.renderer,slot,shell.selection,now)
+    if(slot && bench) bench.render(stage.renderer,slot,shell.selection,now,shell.uniform)
     return
   }
   if (ready) restoreCanvas()

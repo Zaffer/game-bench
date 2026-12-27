@@ -2,6 +2,8 @@
 export const healthPath='M9 2h6v7h7v6h-7v7H9v-7H2V9h7z'
 export const fragPath='M9 1h7l5 5-1.4 1.5L15 3.2V6H9zm-.5 6h7a7.1 7.1 0 0 1 2.8 3.8H5.7A7.1 7.1 0 0 1 8.5 7ZM5 12h6.4v4H5zm7.6 0H19v4h-6.4zm-7 5.2h5.8V22a7.1 7.1 0 0 1-5.8-4.8zm7 0h5.9a7.1 7.1 0 0 1-5.9 4.8z'
 const paths = {
+  jacket: '<path d="m9 2-6 3-2 10 3 1 2-6v11h12V10l2 6 3-1-2-10-6-3-3 5-3-5ZM12 7v14m-5-8h3m4 0h3"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
   defense: '<path d="M3 3.8 12 1l9 2.8V12c-.1 3.5-4 8-9 10-5-2-8.9-6.5-9-10V3.8Z"/><path d="m6.7 11 5.3-3.6 5.3 3.6m-10.6 4 5.3-3.6 5.3 3.6"/>',
   drone: '<circle cx="5" cy="5" r="4"/><circle cx="19" cy="5" r="4"/><circle cx="5" cy="19" r="4"/><circle cx="19" cy="19" r="4"/><path d="M5 5l14 14M5 19 19 5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
   magazine:'<path d="M5 4h14M6 6l2 15h12L17 6Zm4 2 1.5 10M14 8l1.5 10"/>',

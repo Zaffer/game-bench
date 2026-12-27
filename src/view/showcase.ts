@@ -1,11 +1,30 @@
 import {
   CanvasTexture, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, OrthographicCamera, PlaneGeometry,
-  Scene, SRGBColorSpace, Vector3,
+  Box3, Group, Scene, SRGBColorSpace, Vector3,
 } from 'three/webgpu'
 import type { WebGPURenderer } from 'three/webgpu'
 import type { Loadout } from '../game/equipment'
 import { clamp, damp } from '../game/math'
 import { displayWeapon } from './arsenal'
+import type { Outfit } from '../progress'
+import { operator } from './troops'
+import { Kit } from './geometry'
+import { release } from './world'
+
+function displayOperator(kind:Loadout,outfit:Outfit) {
+  const pivot=new Group()
+  const {root,material,inspect}=operator(kind,outfit)
+  root.position.y=-1.08
+  root.position.z=-.122
+  const k=new Kit()
+  k.drum(0,-1.153,-.122,1.069,.086,0x131f27,24)
+  k.drum(0,-1.103,-.122,1.063,.025,0xff851e,24)
+  k.drum(0,-1.066,-.122,1.055,.06,0x3b515b,24,.947)
+  k.drum(0,-1.032,-.122,.957,.013,0x25353e,24)
+  k.drum(0,-1.023,-.122,.523,.013,0x16252c,16)
+  pivot.add(root,new Mesh(k.build(),material))
+  return {pivot,inspect}
+}
 
 function backdrop() {
   const c=document.createElement('canvas')
@@ -43,7 +62,9 @@ export class Showcase {
   private camera=new OrthographicCamera(-5,5,2,-2,.1,50)
   private material=new MeshPhongMaterial({vertexColors:true,specular:0x424747,shininess:17})
   private models=new Map<Loadout,Mesh>()
-  private model?:Mesh
+  private model?:Mesh|Group
+  private animate?:(time:number)=>void
+  private bounds=new Box3()
   private slot?:HTMLElement
   private width=0
   private height=0
@@ -68,22 +89,34 @@ export class Showcase {
     this.scene.add(key,rim,fill)
   }
 
-  private mount(slot:HTMLElement,kind:Loadout,canvas:HTMLCanvasElement) {
-    if (this.model) this.scene.remove(this.model)
-    let model=this.models.get(kind)
-    if (!model) {
-      model=new Mesh(displayWeapon(kind),this.material)
-      this.models.set(kind,model)
+  private mount(slot:HTMLElement,kind:Loadout,canvas:HTMLCanvasElement,outfit?:Outfit) {
+    if (this.model instanceof Group) release(this.model)
+    else if(this.model) this.scene.remove(this.model)
+    this.animate=undefined
+    if(outfit) {
+      const display=displayOperator(kind,outfit)
+      this.model=display.pivot
+      this.animate=display.inspect
     }
-    this.model=model
-    this.scene.add(model)
+    else {
+      let model=this.models.get(kind)
+      if (!model) {
+        model=new Mesh(displayWeapon(kind),this.material)
+        this.models.set(kind,model)
+      }
+      this.model=model
+    }
+    this.scene.add(this.model)
     this.drag=undefined
     this.slot=slot
     this.width=0
     this.last=0
-    this.pitch=.284
-    this.yaw=-.326
-    this.handled=false
+    const reset=()=>{
+      this.pitch=outfit?.188:.284
+      this.yaw=outfit?-.804:-.326
+      this.handled=false
+    }
+    reset()
     slot.append(canvas)
     slot.addEventListener('pointerdown',e=>{
       if(this.drag || e.button!==0) return
@@ -100,15 +133,11 @@ export class Showcase {
       drag.y=e.clientY
     })
     slot.addEventListener('lostpointercapture',e=>{if(this.drag?.id===e.pointerId) this.drag=undefined})
-    slot.addEventListener('dblclick',()=>{
-      this.handled=false
-      this.pitch=.284
-      this.yaw=-.326
-    })
+    slot.addEventListener('dblclick',reset)
   }
 
-  render(renderer:WebGPURenderer,slot:HTMLElement,kind:Loadout,now:number) {
-    if(slot!==this.slot) this.mount(slot,kind,renderer.domElement)
+  render(renderer:WebGPURenderer,slot:HTMLElement,kind:Loadout,now:number,outfit?:Outfit) {
+    if(slot!==this.slot) this.mount(slot,kind,renderer.domElement,outfit)
     const w=slot.clientWidth,h=slot.clientHeight
     if(!w||!h) return
     const resize=w!==this.width||h!==this.height
@@ -119,21 +148,25 @@ export class Showcase {
       this.height=h
       renderer.setPixelRatio(Math.min(2,Math.max(1.65,devicePixelRatio)))
       renderer.setSize(w,h,false)
-      const size=model.geometry.boundingBox!.getSize(new Vector3())
-      const aspect=w/h
-      const width=Math.max(size.x*1.148,size.y*1.225*aspect)
-      this.board.scale.set(width,width/aspect,1)
-      this.camera.left=-width*.5
-      this.camera.right=width*.5
-      this.camera.top=width*.5/aspect
-      this.camera.bottom=-this.camera.top
-      this.camera.updateProjectionMatrix()
     }
     const dt=this.last?(now-this.last)/1000:1
     const drift=this.motion.matches||this.handled?0:Math.sin(now*.001146)*.13
     const pitch=damp(model.rotation.x,(this.pitch+drift*.372),25,dt)
     const yaw=damp(model.rotation.y,this.yaw+drift,25,dt)
-    model.rotation.set(pitch,yaw,.076,'ZYX')
+    model.rotation.set(pitch,yaw,outfit?0:.076,outfit?'ZXY':'ZYX')
+    this.animate?.(this.motion.matches?0:now*.001)
+    // A barrel that fits in profile can swing out of frame at another
+    // angle. Preserve a steady minimum scale, widening only if needed.
+    const aspect=w/h
+    const size=model instanceof Mesh?model.geometry.boundingBox!.getSize(new Vector3()):new Vector3(2.858,2.455,0)
+    const {min,max}=this.bounds.setFromObject(model)
+    const width=Math.max(size.x*1.148,size.y*1.225*aspect,2.09*Math.max(-min.x,max.x,-min.y*aspect,max.y*aspect))
+    this.board.scale.set(width,width/aspect,1)
+    this.camera.left=-width*.5
+    this.camera.right=width*.5
+    this.camera.top=width*.5/aspect
+    this.camera.bottom=-this.camera.top
+    this.camera.updateProjectionMatrix()
     renderer.render(this.scene,this.camera)
     this.last=now
   }

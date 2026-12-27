@@ -8,6 +8,8 @@ import { weapons } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
 import type { Profile } from '../profile'
 import type { Device } from '../input'
+import { available, outfits, progress, uniforms } from '../progress'
+import type { Outfit } from '../progress'
 import { icon } from './icons'
 import type { Icon } from './icons'
 import { printTitle } from './brand'
@@ -57,6 +59,7 @@ export class Shell {
   private parent: 'home' | 'paused' = 'home'
   private retry?:number
   private selected: Loadout
+  private preview?:Outfit
   screen: Screen = 'home'
   private backend = 'Detecting…'
 
@@ -131,9 +134,9 @@ export class Shell {
       (document.fullscreenEnabled ? square('fullscreen',expanded?'shrink':'expand',expanded?'Exit fullscreen':'Fullscreen'):'')
   }
 
-  private panel(title:string, body:string, tag = 'Field kit') {
+  private panel(title:string, body:string, tag = 'Field kit', action='') {
     this.content.innerHTML = `<section class="panel">
-      <header><div><small>${tag}</small><h2>${title}</h2></div>${square('back','close','Back')}</header>
+      <header><div><small>${tag}</small><h2>${title}</h2></div>${action}${square('back','close','Back')}</header>
       ${body}</section>`
   }
 
@@ -191,8 +194,36 @@ export class Shell {
   }
 
   get selection() { return this.selected }
+  get uniform() { return this.preview }
+
+  private uniformPanel(outfit:Outfit) {
+    const stats=progress(this.profile)
+    const options=outfits.map(key=>{
+      const u=uniforms[key]
+      const unlocked=available(key,stats)
+      const equipped=key===this.profile.outfit
+      const status=equipped?'Equipped':unlocked?'Unlocked':u.goal
+      return `<button data-action="wear-${key}" aria-pressed="${key===outfit}">
+        <i style="--swatch:${u.hue}"></i><span>${u.name}<em>${status}</em></span>
+        ${equipped?icon('check'):unlocked?'':icon('lock')}</button>`
+    }).join('')
+    const u=uniforms[outfit]
+    const count=stats[u.metric]
+    const changed=this.profile.loadout!==this.selected
+    const equip=available(outfit,stats)
+      ?button('issue','check',changed?'Equip loadout':this.profile.outfit===outfit?'Equipped':'Equip uniform',true)
+      :`<div class="locked">${icon('lock')}<span>${u.goal}</span><b>${count} / ${u.needed}</b></div>`
+    this.panel('Armory',`<div class="locker">
+      <div class="weapon-model" role="img" aria-label="Operator wearing ${u.name} with ${weapons[this.selected].name}">
+        <span>${icon('reset')}Drag to rotate</span>
+      </div>
+      <div class="uniforms">${options}</div>
+      ${equip}
+      </div>`,'Uniforms',`<button class="inspect" data-action="weapons">${icon('armory')}Weapons</button>`)
+  }
 
   private armoryPanel() {
+    if(this.preview) return this.uniformPanel(this.preview)
     const tabs = (Object.keys(weapons) as Loadout[]).map(k =>
       '<button data-action="gun-'+k+'" aria-pressed="'+(this.selected===k)+'">'+weapons[k].name+'</button>').join('')
     const w = weapons[this.selected]
@@ -208,7 +239,8 @@ export class Shell {
         ${value('Rate of fire',Math.round(60/w.interval)+' RPM')}
         ${value('Magazine',w.clip+' RDS')}
         ${value('Reload',w.reload+' S')}
-      </dl>${button('equip','check',this.profile.loadout===this.selected?'Equipped':'Equip weapon',true)}`,'Primary weapon')
+      </dl>${button('equip','check',this.profile.loadout===this.selected?'Equipped':'Equip weapon',true)}`,'Primary weapon',
+      `<button class="inspect" data-action="uniforms">${icon('jacket')}Uniforms</button>`)
   }
 
   private result(battle:Battle) {
@@ -284,7 +316,11 @@ export class Shell {
     } else if (name === 'fullscreen') {
       if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{})
       else void document.documentElement.requestFullscreen().catch(()=>{})
-    } else if (name === 'equip') {
+    } else if(name==='uniforms' || name==='weapons' || name.startsWith('wear-')) {
+      this.preview=name==='weapons'?undefined:name==='uniforms'?this.profile.outfit:name.slice(5) as Outfit
+      this.armoryPanel()
+    } else if (name === 'equip' || name==='issue') {
+      if(name==='issue' && this.preview && available(this.preview,progress(this.profile))) this.profile.outfit=this.preview
       this.profile.loadout = this.selected
       this.callbacks.settings()
       this.show('home')
@@ -300,7 +336,10 @@ export class Shell {
       this.callbacks.settings()
       this.show('settings')
     } else {
-      if(name==='armory') this.selected=this.profile.loadout
+      if(name==='armory') {
+        this.selected=this.profile.loadout
+        this.preview=undefined
+      }
       if(name==='controls') {
         const device=this.callbacks.device()
         this.controls=device==='pad'||device==='touch'?device:'desktop'
@@ -318,7 +357,7 @@ export class Shell {
   navigate(offset: number, adjust: number) {
     this.menu.classList.add('navigating')
     const items = [...this.menu.querySelectorAll<HTMLElement>('.choices button, .panel button, .panel input, .utility button')]
-      .filter(el=>el.offsetWidth > 0)
+      .filter(el=>el.offsetWidth > 0 && !el.matches(':disabled'))
       .sort((a,b)=> Number(!!a.closest('.utility,header')) - Number(!!b.closest('.utility,header')))
     if (!items.length) return
     const current = items.indexOf(document.activeElement as HTMLElement)

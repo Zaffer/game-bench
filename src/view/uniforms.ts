@@ -121,7 +121,12 @@ function dress(k:Kit,u:Uniform) {
     k.box(.28*s,1.337,.337,.096,.41,.115,gold,.013)
   }
   k.drum(0,2.242,.118,.254,.061,black,10)
-  k.drum(0,2.282,.118,.17,.027,gold,5)
+  const point=(i:number):XYZ=>{
+    const angle=i*Math.PI/5
+    const r=i%2?.091:.204
+    return [r*Math.sin(angle),2.277,.118+r*Math.cos(angle)]
+  }
+  for(let i=0;i<10;i++) k.face(point(i),point(i+1),[0,2.31,.118],i%2?gold:brass)
 }
 
 export function insignia(k:Kit,outfit:Outfit) {

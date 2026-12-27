@@ -46,17 +46,18 @@ function helmet(k: Kit, team: Team, u: Uniform, outfit:Outfit) {
   k.lathe(0, 1.9, .135, u.helmet, [
     [-.08, .39, .57], [.055, .405, .87], [.196, .336, 1], [.249, .2, 1],
   ], 10, 1.15)
-  k.drum(0, 1.896, .133, .427, .085, team === 'player' ? 0x574c3a : ink, 10)
+  const sand=team==='player' && outfit==='dune'
+  k.drum(0, 1.896, .133, .427, .085, sand ? 0x574c3a : ink, 10)
   k.box(0, 1.884, .46, .51, .086, .34, u.helmet, .06)
   k.box(0, 2.031, .5, .189, .212, .117, steel, .027)
   k.box(0, 2.104, .523, .12, .075, .1, ink)
   for (const s of [-1, 1]) {
-    k.box(.32 * s, 2.015, .11, .11, .08, .32, team === 'player' ? 0x77654b : ink, .03)
-    k.box(.18 * s, 2.12, .09, .095, .048, .28, team === 'player' ? 0xae8f64 : u.id, .015)
+    k.box(.32 * s, 2.015, .11, .11, .08, .32, sand ? 0x77654b : ink, .03)
+    k.box(.18 * s, 2.12, .09, .095, .048, .28, sand ? 0xae8f64 : outfit==='night'?u.strap:u.id, .015)
   }
   if (team === 'player') {
     k.box(0, 2.148, -.075, .2, .04, .183, 0x3b3d3a, .028)
-    k.box(0, 2.172, -.075, .1, .017, .14, 0xffd693)
+    k.box(0, 2.172, -.075, .1, .017, .14, sand?0xffd693:u.id)
     k.beam([.36,1.67,.21], [.26,1.604,.52], .036, .036, ink)
     k.box(.24, 1.604, .53, .105, .07, .065, ink)
   } else k.box(0, 2.148, .11, .14, .045, .43, u.id)
@@ -235,8 +236,14 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   let scarf:Mesh|undefined
   if(team==='player') {
     const fabric = new Kit()
-    fabric.box(0, 0, -.455, .233, .062, .91, parts.accent, .026)
-    fabric.box(-.061, 0, -.803, .111, .064, .331, parts.accent)
+    fabric.box(0, 0, -.211, .233, .062, .451, parts.accent, .026)
+    fabric.transform([0,0,-.409],[-.298,.045,0],()=>{
+      fabric.box(0,0,-.146,.235,.061,.313,parts.accent)
+      fabric.transform([0,0,-.291],[-.315,.121,.11],()=>{
+        fabric.box(.056,0,-.113,.117,.059,.241,parts.accent)
+        fabric.box(-.058,0,-.161,.117,.059,.332,parts.accent)
+      })
+    })
     scarf = new Mesh(fabric.build(), mat)
     scarf.position.set(.218, 1.555, -.335)
     torso.add(scarf)
@@ -249,6 +256,18 @@ function assemble(team: Team, parts:ReturnType<typeof pieces>) {
   root.scale.setScalar(team === 'heavy' ? 1.241 : team === 'player' ? 1.04 : .935)
   return {
     root, material:mat,
+    inspect(time:number) {
+      torso.position.y=.012*Math.sin(time*3.16)
+      torso.rotation.y=-.07+.022*Math.sin(time*1.56)
+      legs.rotation.y=.247
+      left.rotation.x=.121
+      right.rotation.x=-.137
+      if(scarf) {
+        scarf.rotation.x=-.858+.056*Math.sin(time*3.612)
+        scarf.rotation.z=.202
+        scarf.rotation.y=-.256+.071*Math.cos(time*3.28)
+      }
+    },
     stand() {
       mat.color.setScalar(1)
       mat.opacity=1

@@ -592,3 +592,102 @@ h1:has(.printed) span { opacity: 0; }
 @media (max-width:1490px), (max-aspect-ratio: 3/2) {
   #menu[data-view=missions] .utility { display:none; }
 }
+
+/* Operator inspection */
+.inspect {
+  margin:0 .68em 0 auto;
+  padding:0 1em;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.58em;
+  height:41px;
+  background:#213137;
+  border:1px solid #f7e9ca42;
+  font-size:.84em;
+  letter-spacing:.061em;
+  font-weight:700;
+}
+.inspect svg { font-size:1.3em; color:#ff9d38; }
+.inspect:hover { border-color:var(--accent); }
+.locker {
+  display:grid;
+  grid-template-columns: minmax(0,1.42fr) minmax(0,1fr);
+  gap:.91em;
+}
+.locker .weapon-model { height:auto; min-height:19em; }
+.uniforms { display:grid; gap:.26em; grid-template-rows:repeat(6,1fr); }
+.uniforms button {
+  display:flex;
+  text-align:left;
+  align-items:center;
+  gap:.7em;
+  background:#203037;
+  letter-spacing:.055em;
+  font-size:.967em;
+  line-height:1.115;
+  padding:.52em .731em;
+  font-weight:700;
+  border:1px solid transparent;
+}
+.uniforms em {
+  display:block;
+  color:#c5c6c1;
+  font:500 .813em/1.2 var(--bar);
+  letter-spacing:.011em;
+  text-transform:none;
+  margin-top:.114em;
+}
+.uniforms i {
+  width:1em;
+  height:1.46em;
+  background:linear-gradient(143deg,var(--swatch) 63%,#0004 64%),var(--swatch);
+  transform:skew(-13deg);
+  flex-shrink:0;
+}
+.uniforms svg { margin-left:auto; color:#a4aaab; }
+.uniforms button:hover { background:#35484e; }
+.uniforms button[aria-pressed=true] { background:#39454a; border-color:var(--accent); }
+.uniforms button[aria-pressed=true] svg { color:#ffb753; }
+.locker .choice, .locker .locked { grid-column:1/-1; }
+.locked {
+  background:#213237;
+  color:#eadaba;
+  font-weight:700;
+  letter-spacing:.049em;
+  display:flex;
+  gap:.64em;
+  padding:0 1em;
+  align-items:center;
+  height:var(--btn);
+}
+.locked b { font:.808em var(--mono); margin-left:auto; color:#ffba5c; white-space:nowrap; }
+@media (max-width:575px) {
+  [data-view=armory] .panel { padding:1em; }
+  [data-view=armory] h2 { font-size:1.88em; }
+  .inspect { padding:0 .7em; gap:.43em; }
+  .locker { grid-template-columns:1fr; gap:.757em; }
+  .locker .weapon-model { min-height:0; height:clamp(156px,32dvh,264px); }
+  .uniforms { grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(3,1fr); }
+  .uniforms button { font-size:.918em; padding:.49em .551em; gap:.512em; }
+  .uniforms svg { display:none; }
+  .uniforms i { width:.737em; }
+  .locked { font-size:.905em; }
+}
+@media(max-width:366px) {
+  [data-view=armory] .panel { padding:.79em; }
+  .locker { gap:.58em; }
+  [data-view=armory] header small { display:none; }
+  .inspect { font-size:.788em; }
+  .inspect svg { display:none; }
+  .locked { gap:.399em; font-size:.797em; }
+  .uniforms button { font-size:.811em; }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .locker { grid-column:1/-1; grid-template-columns:42% 1fr; gap:.65em; }
+  .locker .weapon-model { min-height:11.1em; grid-row:1/3; height:auto; }
+  .uniforms { grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(3,1fr); }
+  .uniforms button { padding:.445em .551em; font-size:.913em; gap:.51em; }
+  .uniforms svg { display:none; }
+  .locker .choice,.locker .locked { grid-column:2; font-size:.938em; }
+}
