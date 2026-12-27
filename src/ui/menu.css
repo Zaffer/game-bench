@@ -355,3 +355,5 @@ h1:has(.printed) span { opacity: 0; }
 @media (max-height:700px) and (orientation:portrait) {
   #menu { --btn:5.86dvh; }
 }
+.difficulty p { font-size:.836em; margin:.5em 0 1em; min-height:2.65em; }
+.panel .result-mode { text-transform:uppercase; margin-top:.53em; font-weight:600; font-size:.86em; letter-spacing:.091em; }

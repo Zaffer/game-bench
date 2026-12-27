@@ -37,7 +37,7 @@ export class Overlay {
   }
 
   event(e: BattleEvent) {
-    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay') {
+    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured') {
       this.floating.push({...e,age:0,life:.91})
     }
     if (e.type === 'kill' || e.type === 'blood') {
@@ -283,7 +283,7 @@ export class Overlay {
         const at = this.stage.screen(f,2.49)
         at.y -= t*45*this.ui
         const message = f.type === 'medkit' ? '+'+f.value+' HP' :
-          f.type === 'resupply' ? '+1 FRAG' : f.type === 'relay' ? '+1000' : '+'+f.value
+          f.type === 'resupply' ? '+1 FRAG' : '+'+f.value
         this.text(at,message,f.type === 'medkit' ? '#a2ffbc' : gold,22)
       }
       c.restore()

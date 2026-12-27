@@ -184,7 +184,7 @@ export function harbor(): Level {
   return {
     id:'harbor', name:'Ghost Harbor',
     assignment:{kind:'capture',stations},
-    briefing:'Secure both uplinks. Hold each yellow zone for eight seconds to upload the data, then extract.',
+    briefing:'Stay mobile inside each yellow ring. Hold both uplinks for eight seconds each, then extract.',
     width:46, depth:50, start:{x:0,z:20.55}, extract:{x:0,z:-19.32}, cover, guards,
   }
 }

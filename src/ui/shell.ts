@@ -1,4 +1,6 @@
 import type { Battle } from '../game/battle'
+import { difficulty } from '../game/difficulty'
+import type { Difficulty } from '../game/difficulty'
 import { operations } from '../game/level'
 import { weapons } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
@@ -110,6 +112,13 @@ export class Shell {
       ${body}</section>`
   }
 
+  private difficultyTabs() {
+    const tabs=(Object.keys(difficulty) as Difficulty[]).map(mode=>
+      '<button data-action="mode-'+mode+'" aria-pressed="'+(mode===this.profile.mode)+'">'+mode+'</button>').join('')
+    return `<div class="difficulty"><div class="tabs" aria-label="Difficulty">${tabs}</div>
+    <p>${difficulty[this.profile.mode].note}</p></div>`
+  }
+
   private missionPanel() {
     const rows=operations.map((create,index)=>{
       const level=create(), best=this.profile.records[level.id]
@@ -119,7 +128,7 @@ export class Shell {
         ${best?'<small>Best '+scoreText(best)+'</small>':''}</div>
         ${icon('play')}</button>`
     })
-    this.panel('Missions','<div class="roster">'+rows.join('')+'</div>','Select a deployment')
+    this.panel('Missions',this.difficultyTabs()+'<div class="roster">'+rows.join('')+'</div>','Select a deployment')
   }
 
   private controlPanel() {
@@ -140,7 +149,7 @@ export class Shell {
       const value = Math.round(this.profile[key]*100)
       return `<label class="option">${label}<input name="${key}" type="range" min="0" max="100" value="${value}"/><b>${value}%</b></label>`
     }
-    this.panel('Settings',`<div class="options">
+    this.panel('Settings',`${this.parent==='home'?this.difficultyTabs():''}<div class="options">
       ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
       ${toggle('shake','Camera shake')}${toggle('assist','Stick aim assist')}
       </div><div class="backend">Renderer <b>${this.renderer}</b></div>`,'System')
@@ -170,10 +179,11 @@ export class Shell {
     ]
     this.content.innerHTML = `<section class="panel result">
       <small>After action report &nbsp; // &nbsp; ${battle.level.name}</small>
-      <h2>${won?'Extracted':'Mission failed'}</h2>
+      <h2>${won?'Extracted':'Mission failed'}</h2><p class="result-mode">${battle.mode} • ${battle.weapon.name}</p>
       <dl class="summary">${fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')}</dl>
       <nav class="choices">${next?button('launch-'+(this.profile.mission+1),'play','Next mission',true):''}
-        ${button('deploy','reset',won?'Play again':'Retry',!next)}${button('home','home','Main menu')}</nav>
+        ${button('deploy','reset',won?'Play again':'Retry',!next)}
+        ${!won && this.profile.mode!=='recruit'?button('ease','medal','Retry on Recruit'):''}${button('home','home','Main menu')}</nav>
       </section>`
   }
 
@@ -206,7 +216,15 @@ export class Shell {
 
   private action(name: string) {
     if (name === 'deploy') this.callbacks.deploy()
-    else if (name.startsWith('launch-')) this.callbacks.deploy(Number(name.slice(7)))
+    else if (name==='ease') {
+      this.profile.mode='recruit'
+      this.callbacks.deploy()
+    } else if (name.startsWith('mode-')) {
+      this.profile.mode=name.slice(5) as Difficulty
+      this.callbacks.settings()
+      if (this.screen==='missions') this.missionPanel()
+      else this.settingsPanel()
+    } else if (name.startsWith('launch-')) this.callbacks.deploy(Number(name.slice(7)))
     else if (name === 'home') this.callbacks.home()
     else if (name === 'resume') this.callbacks.resume()
     else if (name === 'back') this.show(this.parent)

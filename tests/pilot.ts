@@ -3,6 +3,7 @@
 import { Battle, STEP } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
 import { weapons, SUPPORT_KILLS } from '../src/game/equipment'
+import type { Difficulty } from '../src/game/difficulty'
 import type { Loadout } from '../src/game/equipment'
 import { operations, outpost } from '../src/game/level'
 import { along, angle, distance, Random } from '../src/game/math'
@@ -87,8 +88,8 @@ export class Pilot {
   }
 }
 
-export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost) {
-  const b = new Battle(create(),loadout,seed*23)
+export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mode:Difficulty='regular') {
+  const b = new Battle(create(),loadout,seed*23,mode)
   const pilot = new Pilot(b,habit,seed)
   let resolved = 0
   while (b.elapsed<100 && b.state==='active') {
@@ -108,7 +109,7 @@ if (import.meta.main) {
   const create=operations[Number(process.argv[3]||0)]
   for (const habit of Object.keys(habits) as Habit[]) {
     for (const gun of Object.keys(weapons) as Loadout[]) {
-      const results = Array.from({length:n},(_,seed)=>trial(gun,habit,seed+1,create))
+      const results = Array.from({length:n},(_,seed)=>trial(gun,habit,seed+1,create,process.argv[4] as Difficulty))
       const wins=results.filter(r=>r.result==='won').length
       const stuck=results.filter(r=>r.result==='active').length
       const average = (key:'time'|'hp'|'kills'|'relays'|'accuracy')=>

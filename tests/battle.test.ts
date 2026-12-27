@@ -141,3 +141,24 @@ describe('support and specialist weapons',()=>{
     expect(b.kills).toBe(3)
   })
 })
+
+describe('difficulty',()=>{
+  test('recruit regenerates only to 60 health and only after a quiet interval',()=>{
+    const b=new Battle(skirmish().level,'carbine',1,'recruit')
+    b.player.hp=54
+    b.rounds.push({origin:{x:0,z:-.51},x:0,z:-.51,velocity:{x:0,z:13},friendly:false,damage:10,life:1,heavy:false})
+    run(b,1)
+    expect(b.player.hp).toBe(48)
+    run(b,4)
+    expect(b.player.hp).toBe(48)
+    run(b,5)
+    expect(b.player.hp).toBe(60)
+  })
+  test('difficulty bonuses apply to kills and mission rewards equally',()=>{
+    for (const [mode,reward] of [['recruit',75],['regular',100],['veteran',150]] as const) {
+      const b=new Battle(skirmish().level,'carbine',1,mode)
+      expect(b.award(100)).toBe(reward)
+      expect(b.score).toBe(reward)
+    }
+  })
+})

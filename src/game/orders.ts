@@ -71,8 +71,7 @@ class Capture implements Orders {
       b.reinforce(['rifle','rifle','rusher','rusher'])
     }
     if (current.progress===1) {
-      b.score+=1250
-      b.event('captured',current)
+      b.event('captured',current,0,b.award(1250))
       this.transmitting=undefined
       this.counterattack=0
       b.drop(current,'medkit')

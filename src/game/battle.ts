@@ -6,6 +6,8 @@ import {
   STRIKE_COUNT, STRIKE_DELAY, STRIKE_GAP, STRIKE_START, STRIKE_STEP,
 } from './equipment'
 import type { Loadout, Weapon } from './equipment'
+import { difficulty } from './difficulty'
+import type { Difficulty } from './difficulty'
 import { assign } from './orders'
 import type { Orders } from './orders'
 import type { Command } from './controls'
@@ -109,7 +111,9 @@ export class Battle {
   private rng: Random
   state: 'active' | 'won' | 'lost' = 'active'
   elapsed = 0
-  score = 0
+  private points = 0
+  private lastDamage = -10
+  private engaged = false
   kills = 0
   support = 0
   strike?: Strike
@@ -121,7 +125,7 @@ export class Battle {
   private reinforcements = 0
   exfil = false
 
-  constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194) {
+  constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194, readonly mode: Difficulty = 'regular') {
     this.nav = new Navigation(level)
     this.rng = new Random(seed)
     this.weapon = weapons[loadout]
@@ -133,6 +137,13 @@ export class Battle {
     this.orders = assign(level)
     this.relays = level.cover.filter(b => b.kind === 'relay')
     for (const guard of level.guards) this.spawn(guard, guard.role)
+  }
+
+  get score() { return Math.round(this.points*difficulty[this.mode].score) }
+  award(points:number) {
+    const old = this.score
+    this.points += points
+    return this.score - old
   }
 
   get remaining() { return this.relays.filter(b => b.hp > 0) }
@@ -156,12 +167,15 @@ export class Battle {
     if (this.chainTime === 0) this.chain = 0
     for (const b of this.level.cover) b.flash = Math.max(0, b.flash - STEP)
     this.control(cmd)
+    if (!this.engaged) {
+      this.engaged=!!(cmd.move.x || cmd.move.z || cmd.fire || cmd.grenade || cmd.roll || this.elapsed>=2.25)
+    }
     this.repath -= STEP
     if (this.repath <= 0) {
       this.nav.update(this.player)
       this.repath = .19
     }
-    for (const enemy of this.enemies) if (enemy.hp > 0) this.think(enemy)
+    for (const enemy of this.enemies) if (this.engaged && enemy.hp > 0) this.think(enemy)
     this.projectiles()
     this.airSupport()
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -196,6 +210,8 @@ export class Battle {
   private control(cmd: Command) {
     const p = this.player
     tickActor(p)
+    if (this.mode==='recruit' && p.hp<60 && this.elapsed-this.lastDamage>6 &&
+        Math.floor(this.elapsed*6)>Math.floor((this.elapsed-STEP)*6)) p.hp++
     p.invulnerable = Math.max(0, p.invulnerable - STEP)
     p.grenadeTimer = Math.max(0, p.grenadeTimer - STEP)
     p.rollCooldown = Math.max(0, p.rollCooldown - STEP)
@@ -328,11 +344,11 @@ export class Battle {
     }
     if (!e.burst) e.burst = info.burst
     const yaw = e.yaw + this.rng.range(-info.spread, info.spread)
-    this.shoot(e, yaw, info.speedShot, info.damage, false)
+    this.shoot(e,yaw,info.speedShot*difficulty[this.mode].projectile,info.damage,false)
     this.event('enemyShot', e, yaw, info.damage)
     e.recoil = .1
     e.burst--
-    e.fireTimer = e.burst ? .135 : info.interval * this.rng.range(.85, 1.2)
+    e.fireTimer = e.burst ? .135 : info.interval * difficulty[this.mode].reload * this.rng.range(.85, 1.2)
   }
 
   private shoot(p: Point, yaw: number, speed: number, damage: number, friendly: boolean) {
@@ -436,8 +452,7 @@ export class Battle {
     this.repath = 0
     if (b.kind === 'barrel') this.explode(b, 4, 180, false)
     else if (b.kind === 'relay') {
-      this.score += 1000
-      this.event('relay', b)
+      this.event('relay',b,0,this.award(1000))
       this.explode(b, 3.5, 140, true)
       this.drop(b, 'medkit')
     } else {
@@ -460,15 +475,16 @@ export class Battle {
     this.chain = Math.min(5, this.chain + 1)
     this.chainTime = 3.4
     const value = (e.role === 'heavy' ? 250 : e.role === 'sniper' ? 150 : 100) * this.chain
-    this.score += value
-    this.event('kill', e, yaw, value)
+    this.event('kill',e,yaw,this.award(value))
     if (this.kills % 4 === 0) this.drop(e, this.kills % 8 === 0 ? 'frag' : 'medkit')
   }
 
   private hurt(damage: number, yaw: number) {
     const p = this.player
     if (p.hp <= 0 || p.invulnerable) return
-    p.hp = Math.max(0, p.hp - damage)
+    damage = Math.round(damage*difficulty[this.mode].damage)
+    this.lastDamage = this.elapsed
+    p.hp = Math.max(0,p.hp-damage)
     p.flash = .15
     p.invulnerable = .32
     this.event('hurt', p, yaw, damage)
@@ -531,7 +547,7 @@ export class Battle {
     const inside = distance(this.level.extract, this.player) < EXTRACT_RADIUS
     this.extraction = clamp(this.extraction + STEP * (inside ? 1 : -.35), 0, EXTRACTION_TIME)
     if (this.extraction >= EXTRACTION_TIME) {
-      this.score += 2000
+      this.award(2000)
       this.state = 'won'
       this.event('won', this.player)
     }
