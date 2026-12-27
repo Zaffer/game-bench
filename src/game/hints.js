@@ -5,7 +5,7 @@ const H = [
   { id: 'move', keys: ['W A S D', 'Left stick'], text: 'to move', when: () => true, done: (g, p, s) => (s.moved = (s.moved ?? 0) + Math.hypot(p.vx, p.vz) * g.dt) > 5 },
   { id: 'fire', keys: ['Mouse', 'Right stick'], text: 'to aim, hold to fire', pad: 'aims, push it all the way to fire', when: () => true, done: (g) => g.stats.shots > 6 },
   { id: 'roll', keys: ['Space', 'A'], text: 'to roll. Bullets pass straight through a roll', when: (g, p) => g.combat.bullets.some((b) => b.team === 1 && dist2(b.x, b.z, p.x, p.z) < 60), done: (g) => g.stats.rolls > 0 },
-  { id: 'reload', keys: ['R', 'X'], text: 'again as the marker crosses yellow: instant reload, hotter rounds', when: (g, p) => p.reloadT >= 0, done: (g) => g.stats.perfect > 0, hold: 3 },
+  { id: 'reload', keys: ['R', 'X'], text: 'again as the marker crosses yellow: instant reload, hotter rounds', when: (g, p) => p.reloadT >= 0 && !p.gun.w.shells, done: (g) => g.stats.perfect > 0, hold: 3 },
   { id: 'frag', keys: ['Right click', 'Right bumper'], text: 'hold to aim a frag, release to throw', when: (g, p) => p.frags > 0 && g.time > 14 && g.enemies.filter((e) => e.alive && dist2(e.x, e.z, p.x, p.z) < 260).length > 2, done: (g) => g.stats.frags > 0 },
   { id: 'support', keys: ['F', 'Left trigger'], text: 'hold to mark a mortar strike, release to call it', when: (g, p) => p.charge >= 38, done: (g) => g.stats.calls > 0 },
   { id: 'close', keys: ['Danger close'], text: 'Blasts that kill within eight metres of you pay triple', when: (g) => g.stats.frags + g.stats.calls > 1, done: (g) => g.stats.dc > 0, max: 7 },
