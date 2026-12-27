@@ -43,4 +43,7 @@ Graphics:
 - one of the technical milestones I want the game to achieve is new level of graphical impressiveness for the top-down shooting scenes
 - the idea is to see how much you can push the bounderies of the browser based graphics within the confines of a relatively simple game scene
 - look online for impressive techinques in lighting, particles, physics, effects, and other cutting edge concepts
-- the stack you decide to use here is important because at the advanced end we want to fully utilise high-end gaming machine, so the choice is really between custom, babylon.js, three.js and rapier, and using WebGPU renderers and WASM etc. don't relegate your ability to make bleeding edge graphics simply because of what has been done before, push the bleeding edge and make sure it look fanstastic
+- the stack should be three.js with rapier, and use WebGPU and WASM for maximum performance and optimization and latest available technology
+- remember to balance insance eye candy with subtle quick scenes to create that contrast and build up experience
+- allow the player to have zoom abillity to get close up and appreciate their ship but can also zoom way out to gandar at the epicness of the whole scene
+- it must be fun to play because of how cool it looks too, so research what makes games nice visually for this; colors, pacing, movement, feel, shading, reaction etc.
