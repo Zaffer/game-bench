@@ -1,0 +1,34 @@
+# DANGER CLOSE
+
+A twin-stick military shooter for the browser, in Three.js on WebGPU. Five operations, an endless mode, a boss time trial, same-screen co-op.
+Kills made with explosives close to yourself pay triple and refund the support that made them, which is the whole idea.
+
+## Run it
+There is no build step. Serve the folder with anything static and open it in a browser with WebGPU (current Chrome or Edge, Safari 26):
+
+    bun tools/serve.ts        # http://127.0.0.1:47811/
+
+All paths are relative, so it works from any sub-path. "Exit to site" on the title and pause screens goes to `/`.
+
+## Controls
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Move / aim / fire | WASD / mouse / left click | left stick / right stick / right trigger or full stick |
+| Roll | Space or Shift | A or left bumper |
+| Reload, again in the yellow window for a perfect one | R | X |
+| Frag (hold, release) | right click or G | right bumper |
+| Fire support (hold, release), choose | F, 1 to 4 or wheel | left trigger, d-pad |
+| Swap / use / pause | Q / E / Esc or P | Y / X / Start |
+
+Touch has twin virtual sticks and buttons.
+
+## Where things are
+- `src/gfx`: renderer and post, storage-buffer rigs, compute particles and debris, decal terrain, procedural models
+- `src/game`: combat, player, infantry AI, vehicles and bosses, fire support, mission runner
+- `src/missions`: one file per operation, plus the endless and time-trial modes
+- `src/ui`, `src/core`: menus, HUD, generated map sheets, input, synthesised audio, saves
+- `tools`: headless WebGPU harness, a bot that plays through the normal control struct, survival and performance probes
+
+Every model, texture, sound and note of music is generated in code. Third-party: Three.js r188 (MIT) and three OFL fonts, licences in `vendor/`.
+
+`GOAL.md` has the target and the blind-judge protocol, `JUDGE_LOG.md` the verdicts.
