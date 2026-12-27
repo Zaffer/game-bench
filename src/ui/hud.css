@@ -26,6 +26,22 @@
 .brief small { display:block; margin-bottom:.26em; color:#ff9a34; }
 .brief b { font-size:1.134em; letter-spacing:.04em; }
 .brief strong { font-size:1.22em; color:#ffdf8a; margin-left:.4em; }
+.comms {
+  top:4.9em;
+  display:flex;
+  align-items:baseline;
+  gap:.56em;
+  font-size:.92em;
+  line-height:1.26;
+  font-weight:600;
+  background:#0d171ce3;
+  padding:.39em .76em;
+  max-width:min(45vw,23em);
+  border-left:3px solid #95d6c7;
+}
+.brief:has(.boss:not([hidden])) + .comms { top:5.72em; }
+.comms strong { font:500 .833em var(--mono); color:#95e3cf; }
+.comms span { text-transform:none; letter-spacing:.024em; }
 .points { left:50%; transform:translateX(-50%); text-align:center; text-shadow:0 2px 3px #000a; }
 .points span {
   display:inline-block;
@@ -111,6 +127,8 @@ kbd { font:500 .64em/1 var(--mono); }
   .brief { padding:.622em; gap:.426em; }
   .brief strong { margin:0; font-size:1em; }
   .brief b { font-size:.95em; }
+  .comms { font-size:1.08em; top:3.4em; max-width:54vw; }
+  .brief:has(.boss:not([hidden])) + .comms { top:4.1em; }
   .map { flex-direction:column-reverse; align-items:flex-end; }
   .vitals,.mag { width:10.41em; }
   .points { left:59%; }

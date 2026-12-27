@@ -122,7 +122,9 @@ export class Escort implements Orders {
 
   advance(b:Battle,dt:number) {
     const truck=this.truck
-    this.blocked=this.gates.find(g=>g.hp>0 && truck.z>g.z && truck.z-g.z < 5.84)
+    const gate=this.gates.find(g=>g.hp>0 && truck.z>g.z && truck.z-g.z < 5.84)
+    if (gate && gate!==this.blocked) b.event('roadblock',gate)
+    this.blocked=gate
     this.moving=!this.blocked && distance(truck,b.player)<CONVOY_RANGE
     if (this.moving) {
       truck.z=Math.max(truck.z-CONVOY_SPEED*dt,this.destination)

@@ -4,6 +4,7 @@ import { Shell } from './ui/shell'
 import { Hud } from './ui/hud'
 import { readProfile, saveProfile } from './profile'
 import { Mixer } from './audio'
+import { Radio } from './radio'
 import { Input } from './input'
 import { clamp, distance } from './game/math'
 import { Battle, STEP } from './game/battle'
@@ -29,6 +30,7 @@ let overlay: Overlay
 let bench:Showcase|undefined
 let inspecting=false
 let battle: Battle
+let radio: Radio
 let previous = 0
 let accumulator = 0
 let session = 0
@@ -60,6 +62,8 @@ function restoreCanvas() {
 }
 
 async function deploy(index=profile.mission) {
+  audio.stopRadio()
+  radio=new Radio()
   if (index!==SURVIVAL) profile.mission=index
   const id = ++session
   shell.show('loading')
@@ -158,11 +162,13 @@ function frame(now:number) {
     stage.fx.event(e)
     overlay.event(e)
   }
+  const call=radio.update(battle)
+  if(call) audio.transmit(call)
   battle.events.length = 0
   audio.hover(!battle.exfil ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
   stage.render(dt)
   overlay.draw(dt)
-  hud.update(battle,input)
+  hud.update(battle,input,profile.captions ? radio.caption(battle.elapsed) : '')
   if (battle.waves?.choices.length) {
     input.active=false
     input.reset()

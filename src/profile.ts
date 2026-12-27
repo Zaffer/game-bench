@@ -14,11 +14,13 @@ export interface Profile {
   muted: boolean
   music: number
   effects: number
+  radio: number
+  captions: boolean
   shake: boolean
   assist: boolean
 }
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, loadout:'carbine', muted:false, music:.56, effects:.78, shake:true, assist:true}
+const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, loadout:'carbine', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, assist:true}
 
 export function readProfile(): Profile {
   const profile = { ...initial }
@@ -30,7 +32,7 @@ export function readProfile(): Profile {
     for(const k of ['best','bestWave'] as const) {
       if(!Number.isSafeInteger(profile[k]) || profile[k]<0) profile[k]=0
     }
-    for(const k of ['music','effects'] as const) {
+    for(const k of ['music','effects','radio'] as const) {
       if(!(profile[k]>=0&&profile[k]<=1)) profile[k]=initial[k]
     }
     if (!Object.hasOwn(difficulty,profile.mode)) profile.mode='regular'

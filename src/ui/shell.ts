@@ -101,7 +101,7 @@ export class Shell {
     })
     this.menu.addEventListener('input', e => {
       const input = e.target
-      if (input instanceof HTMLInputElement && (input.name === 'music' || input.name === 'effects')) {
+      if (input instanceof HTMLInputElement && (input.name === 'music' || input.name === 'effects' || input.name === 'radio')) {
         this.profile[input.name] = Number(input.value)/100
         input.nextElementSibling!.textContent = input.value+'%'
         this.callbacks.settings()
@@ -168,17 +168,18 @@ export class Shell {
   }
 
   private settingsPanel() {
-    const toggle = (key: 'shake' | 'assist' | 'muted', label:string) => {
+    const toggle = (key: 'shake' | 'assist' | 'muted' | 'captions', label:string) => {
       const enabled = key === 'muted' ? !this.profile.muted : this.profile[key]
       return `<button class="option" data-action="switch-${key}" aria-pressed="${enabled}">
         ${label}<span>${enabled?'On':'Off'}<i></i></span></button>`
     }
-    const slider = (key: 'effects'|'music', label:string) => {
+    const slider = (key: 'effects'|'music'|'radio', label:string) => {
       const value = Math.round(this.profile[key]*100)
       return `<label class="option">${label}<input name="${key}" type="range" min="0" max="100" value="${value}"/><b>${value}%</b></label>`
     }
     this.panel('Settings',`${this.parent==='home'?this.difficultyTabs():''}<div class="options">
       ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
+      ${slider('radio','Radio')}${toggle('captions','Radio captions')}
       ${toggle('shake','Camera shake')}${toggle('assist','Stick aim assist')}
       </div><div class="backend">Renderer <b>${this.renderer}</b></div>`,'System')
   }
@@ -287,7 +288,7 @@ export class Shell {
       this.controls = name.slice(4) as ControlPage
       this.controlPanel()
     } else if (name.startsWith('switch-')) {
-      const key = name.slice(7) as 'shake'|'assist'|'muted'
+      const key = name.slice(7) as 'shake'|'assist'|'muted'|'captions'
       this.profile[key] = !this.profile[key]
       this.callbacks.settings()
       this.show('settings')

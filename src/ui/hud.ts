@@ -17,6 +17,7 @@ export class Hud {
         <strong data-field="progress"></strong>
         <div class="boss" data-field="boss" hidden><div data-field="armor"></div></div>
       </div>
+      <div class="comms" data-field="comms" hidden><strong>HQ</strong><span data-field="caption" role="status"></span></div>
       <div class="points">
         <span data-field="timer"></span>
         <b data-field="score"></b>
@@ -111,7 +112,7 @@ export class Hud {
     ctx.restore()
   }
 
-  update(b: Battle,input:Input) {
+  update(b: Battle,input:Input,caption='') {
     const mob = input.device === 'touch', pad = input.device === 'pad'
     if (this.el.dataset.device !== input.device) {
       this.bounds=undefined
@@ -127,6 +128,8 @@ export class Hud {
     }
     const bar = (key:string,n:number) => this.fields.get(key)!.style.transform = 'scaleX('+n+')'
     text('mission',b.level.name)
+    this.fields.get('comms')!.hidden=!caption
+    text('caption',caption)
     text('task',!b.exfil ? b.orders.task : b.extraction > 0 ? 'Hold position' : 'Reach extraction')
     text('progress',!b.exfil ? b.orders.status : Math.floor(b.extraction/EXTRACTION_TIME*100)+'%')
     const boss=this.fields.get('boss')!

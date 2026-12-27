@@ -1,8 +1,10 @@
 import type { Battle, BattleEvent } from './game/battle'
 import { clamp, distance, Random } from './game/math'
 import type { Profile } from './profile'
+import type { Call } from './radio'
 
 const files = {
+  radio: 'radio.mp3',
   carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
   eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3', flyby:'flyby.mp3',
 } as const
@@ -13,6 +15,9 @@ type MixState = 'menu' | 'battle' | 'pause' | 'end'
 export class Mixer {
   private ctx?: AudioContext
   private master!: GainNode
+  private bed!: GainNode
+  private radio!: GainNode
+  private speaker?:AudioBufferSourceNode
   private effects!: GainNode
   private music!: GainNode
   private rotors!: GainNode
@@ -58,8 +63,12 @@ export class Mixer {
     this.master = ctx.createGain()
     this.master.gain.value = 0
     this.master.connect(ceiling).connect(ctx.destination)
+    this.bed = ctx.createGain()
+    this.bed.connect(this.master)
+    this.radio = ctx.createGain()
+    this.radio.connect(this.master)
     this.effects = ctx.createGain()
-    this.effects.connect(this.master)
+    this.effects.connect(this.bed)
     this.rotors = ctx.createGain()
     this.rotors.gain.value = 0
     this.rotors.connect(this.effects)
@@ -67,7 +76,7 @@ export class Mixer {
     this.filter = ctx.createBiquadFilter()
     this.filter.type = 'lowpass'
     this.filter.Q.value = .25
-    this.music.connect(this.filter).connect(this.master)
+    this.music.connect(this.filter).connect(this.bed)
     this.noise = ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
     const data = this.noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = this.rng.range(-1,1)
@@ -94,6 +103,7 @@ export class Mixer {
   }
 
   update(state: MixState = this.mode) {
+    if (state==='pause' || state==='menu') this.stopRadio()
     this.mode = state
     if (!this.ctx) return
     const now = this.ctx.currentTime
@@ -102,8 +112,39 @@ export class Mixer {
     const silence = this.profile.muted || document.hidden
     this.master.gain.setTargetAtTime(silence ? 0 : .887,now,.019)
     this.effects.gain.setTargetAtTime(this.profile.effects,now,.021)
+    this.radio.gain.setTargetAtTime(this.profile.radio,now,.021)
     this.music.gain.setTargetAtTime(this.profile.music * (live ? .74 : state==='menu' ? .37 : .245),now,.23)
     this.filter.frequency.setTargetAtTime(live ? 17200 : state==='menu' ? 3400 : 884,now,.19)
+  }
+
+  stopRadio() {
+    if (!this.ctx || !this.speaker) return
+    const now=this.ctx.currentTime
+    this.speaker.stop(now)
+    this.speaker=undefined
+    this.bed.gain.cancelScheduledValues(now)
+    this.bed.gain.setTargetAtTime(1,now,.04)
+  }
+
+  transmit(call:Call) {
+    const ctx=this.ctx, buffer=this.clips.get('radio')
+    if (!ctx || !buffer || this.profile.radio===0 || this.profile.muted) return
+    this.stopRadio()
+    const now=ctx.currentTime
+    const source=this.speaker=ctx.createBufferSource()
+    source.buffer=buffer
+    source.connect(this.radio)
+    // Lower the score and effects before the first syllable.
+    this.bed.gain.setTargetAtTime(.54,now,.036)
+    this.bed.gain.setTargetAtTime(1,now+call.duration-.13,.128)
+    this.wind(2518,.105,.39,865)
+    this.tick(1783,.071,.11,1783)
+    source.start(now,call.start,call.duration)
+    source.onended=()=>{
+      if (this.speaker!==source) return
+      this.speaker=undefined
+      this.wind(1379,.123,.247,714)
+    }
   }
 
   hover(volume:number) {

@@ -1,0 +1,79 @@
+import type { Battle } from './game/battle'
+
+export interface Call {
+  start: number
+  duration: number
+  caption: string
+}
+
+function line(start:number,end:number,caption:string):Call {
+  return {start,duration:end-start,caption}
+}
+
+// All speech shares one mono buffer, with a silent lead and tail on each take.
+export const calls = {
+  raid: line(.27,2.46,'Dust One, destroy both relays.'),
+  capture: line(3.23,5.61,'Hold those uplinks until we’re in.'),
+  escort: line(6.31,8.96,'Stay with the truck. Clear the road.'),
+  armor: line(9.51,12.08,'Find that tank and take it out.'),
+  waves: line(12.75,15.08,'They’re boarding! Hold the deck!'),
+  one: line(15.79,17.96,'One down. One to go.'),
+  secure: line(18.62,20.48,'First uplink secured.'),
+  gate: line(21.15,22.72,'Roadblock ahead!'),
+  sniper: line(23.32,24.48,'Sniper!'),
+  ready: line(25.18,26.67,'Airstrike ready.'),
+  pad: line(27.28,30.16,'Bird’s inbound. Get to the pad!'),
+  mortar: line(30.77,32.05,'Mortars! Move!'),
+  troops: line(32.8,34.77,'Reinforcements inbound!'),
+  hurt: line(35.55,37.91,'You’re hit. Find cover!'),
+  lost: line(38.63,40.42,'We’ve lost contact.'),
+  won: line(41.15,43.85,'You’re clear. Let’s go home.'),
+  tank: line(44.57,46.45,'Heavy armor moving in!'),
+  wave: line(47.19,49.38,'Another wave incoming.'),
+}
+
+type Message = keyof typeof calls
+
+/** Campaign orders override warnings. Never queue a late warning for a threat
+ * the player may already have dealt with. Use game time so pausing is safe. */
+export class Radio {
+  private intro = true
+  private busyUntil = 0
+  private recent = new Map<Message,number>()
+  private current?: Call
+
+  update(b:Battle):Call|undefined {
+    const now=b.elapsed
+    const play=(id:Message)=>{
+      const clip=calls[id]
+      this.recent.set(id,now)
+      this.busyUntil=now+clip.duration
+      this.current=clip
+      this.intro=false
+      return clip
+    }
+    const has=(type:Battle['events'][number]['type'])=>b.events.some(e=>e.type===type)
+    if (has('lost')) return play('lost')
+    if (has('won')) return play('won')
+    if (has('extract')) return play('pad')
+    if (has('relay') && b.remaining.length===1) return play('one')
+    if (has('captured') && !b.exfil) return play('secure')
+    if (has('wave') && b.waves && b.waves.wave>1) {
+      if (b.armor) return play('tank')
+      if (b.waves.wave%2===0) return play('wave')
+    }
+    if (this.intro && now>.29) return play(b.level.assignment.kind)
+    if(has('roadblock')) return play('gate')
+    if(!b.events.length || now<this.busyUntil+.69) return
+    const due=(id:Message,interval:number)=>now-(this.recent.get(id)??-Infinity)>interval
+    if(has('mortar') && due('mortar',15)) return play('mortar')
+    if(has('warning') && due('sniper',19)) return play('sniper')
+    if(has('hurt') && b.player.hp<=32 && due('hurt',31)) return play('hurt')
+    if(has('ready') && due('ready',12)) return play('ready')
+    if(b.events.some(e=>e.type==='phase'&&e.value>1) && due('troops',16)) return play('troops')
+  }
+
+  caption(time:number) {
+    return time<this.busyUntil+.37 ? this.current?.caption??'' : ''
+  }
+}
