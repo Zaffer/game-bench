@@ -1,0 +1,7 @@
+{
+  "name": "danger-close",
+  "private": true,
+  "type": "module",
+  "scripts": { "serve": "bun tools/serve.ts" },
+  "devDependencies": { "playwright-core": "1.66.1", "three": "0.188.0" }
+}
