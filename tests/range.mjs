@@ -3,19 +3,34 @@ import { harness } from './harness.mjs'
 import { mkdir } from 'node:fs/promises'
 
 const { browser, url, close } = await harness()
-const dir = 'test-results/range'
+const device = process.argv[3] || 'mouse'
+const touch = device === 'touch'
+const [width, height] = (process.argv[4] || (touch ? '844x390' : '960x640')).split('x').map(Number)
+const dir = 'test-results/range' + (device === 'mouse' ? '' : '-' + device + '-' + width)
 await mkdir(dir, { recursive: true })
 const errors = []
 try {
-  const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch })
+  const client = await page.context().newCDPSession(page)
+  if (device === 'pad')
+    await page.addInitScript(() => {
+      window.testPad = {
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+      }
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [window.testPad] })
+    })
   const action = (k) => page.locator('[data-action="' + k + '"]:visible')
   const shot = (k) => page.screenshot({ path: dir + '/' + k + '.png' })
-  const click = (k) => action(k).click()
+  const click = (k) => (touch ? action(k).tap() : action(k).click())
   const active = () => page.waitForSelector('#menu[hidden]', { state: 'attached' })
-  const pause = () => page.keyboard.press('Escape')
+  const pause = () => (touch ? page.locator('#pause').tap() : page.keyboard.press('Escape'))
   const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('dustline.v1')))
   let overflow = false
   const layouts = async (name, selector) => {
+    if (device !== 'mouse') return shot(name)
     for (const [width, height] of [
       [1280, 720],
       [844, 390],
@@ -39,8 +54,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
   await page.waitForSelector('[data-backend]', { state: 'attached' })
-  // Read the true camera projection for the selected plate. The only
-  // actions used by the pilot are moving the mouse and holding fire.
+  // Read the camera projection to steer real inputs. Only the mouse
+  // pilot leads targets. Sticks and arrows rely on in-game aim assist.
   await page.evaluate(async () => {
     const module = performance.getEntriesByType('resource').find((r) => r.name.includes('/src/view/stage.ts'))
     const { Stage } = await import(module.name)
@@ -49,11 +64,21 @@ try {
       window.stage = this
       return render.call(this, dt)
     }
-    window.aimAtPlate = () => {
+    window.aimAtPlate = (device) => {
       const b = stage.battle,
         plate = b.targets[0]
       if (b.state !== 'active') return 'done'
       if (!plate) return
+      if (device !== 'mouse') {
+        const p = stage.screen(b.player, 1.35),
+          t = stage.screen(plate, 1.35)
+        const length = Math.hypot(t.x - p.x, t.y - p.y)
+        return {
+          x: (t.x - p.x) / length,
+          y: (t.y - p.y) / length,
+          diagonal: Math.abs(plate.x - b.player.x) > (b.player.z - plate.z) * Math.tan(Math.PI / 8),
+        }
+      }
       const delay = Math.hypot(plate.x - b.player.x, plate.z - b.player.z) / b.weapon.speed + 0.037
       const x = plate.x + b.practice.targets.get(plate).velocity * delay
       return stage.screen({ x, z: plate.z }, 1.35)
@@ -69,23 +94,49 @@ try {
   await layouts('first', '#game')
   assert.equal((await save()).loadout, 'carbine')
   assert.equal(await page.evaluate(() => stage.battle.practice.time), 0)
-  await page.mouse.move(480, 250)
-  await page.mouse.down()
-  let firing = true
-  const start = Date.now()
-  let photos = 0
-  while (Date.now() - start < 42000) {
-    const hit = await page.evaluate(() => window.aimAtPlate())
-    if (hit === 'done') break
-    if (hit) {
+  let firing = false
+  const held = new Set()
+  const steer = async (hit) => {
+    if (touch) {
+      const x = width - 76,
+        y = height - 121
+      const send = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+      if (hit) {
+        if (!firing) await send('touchStart', [{ id: 1, x, y }])
+        await send('touchMove', [{ id: 1, x: x + hit.x * 58, y: y + hit.y * 58 }])
+      } else if (firing) await send('touchEnd', [])
+    } else if (device === 'pad') {
+      await page.evaluate(({ x, y }) => (window.testPad.axes = [0, 0, x, y]), hit || { x: 0, y: 0 })
+    } else if (device === 'keys') {
+      const desired = new Set(hit ? ['ArrowUp'] : [])
+      if (hit?.diagonal) desired.add(hit.x > 0 ? 'ArrowRight' : 'ArrowLeft')
+      for (const key of held)
+        if (!desired.has(key)) {
+          await page.keyboard.up(key)
+          held.delete(key)
+        }
+      for (const key of desired)
+        if (!held.has(key)) {
+          await page.keyboard.down(key)
+          held.add(key)
+        }
+    } else if (hit) {
       await page.mouse.move(hit.x, hit.y)
       if (!firing) await page.mouse.down()
     } else if (firing) await page.mouse.up()
     firing = !!hit
+  }
+  const start = Date.now()
+  let photos = 0
+  while (Date.now() - start < 42000) {
+    const hit = await page.evaluate((device) => window.aimAtPlate(device), device)
+    if (hit === 'done') break
+    await steer(hit)
     if (Date.now() - start > 2200 * (photos + 1)) await shot('test-' + ++photos)
     await page.waitForTimeout(19)
   }
-  await page.mouse.up()
+  await steer()
+  assert.equal(await page.locator('#hud').getAttribute('data-device'), device)
   await page.waitForSelector('[data-view=won] .drill')
   const stored = await save()
   console.log(weapon, stored.range, await page.locator('.summary').innerText())
