@@ -7,11 +7,12 @@ import { waterMesh } from '../gfx/water.js';
 
 const n = makeNoise(41), B = [-40, -90, 40, 82], base = hills(n, [-44, -94, 44, 200], 0.2);
 const path = [[0, 82], [-3, 60], [4, 44], [-6, 24], [2, 4], [0, -18], [0, -48], [6, -76]];
-const H = (x, z) => { let h = base(x, z); if (z > 66) h -= Math.min(1, (z - 66) / 16) * 1.15; if (z > 82) h -= Math.min(1, (z - 82) / 10) * 1.6; const ridge = Math.exp(-(((z - 47) / 4.5) ** 2)); const gap = Math.min(1, Math.min(Math.abs(x - 4), Math.abs(x + 22), Math.abs(x - 26)) / 6); return h + ridge * gap * 0.95; };
+const H = (x, z) => { let h = base(x, z); if (z > 62) h -= Math.min(1, (z - 66 + (n.fbm(x * 0.13, z * 0.13, 3) - 0.5) * 11) / 16) * 1.15 * Math.min(1, (z - 62) / 5); if (z > 82) h -= Math.min(1, (z - 82) / 10) * 1.6; const ridge = Math.exp(-(((z - 47) / 4.5) ** 2)); const gap = Math.min(1, Math.min(Math.abs(x - 4), Math.abs(x + 22), Math.abs(x - 26)) / 6); return h + ridge * gap * 0.95; };
 export const coast = {
   id: 'coast', num: 1, title: 'FIRST LIGHT', place: 'Grey Shore, 54th parallel', clock: '05:42', theatre: 'coast', music: 'coast',
   brief: 'Nobody has a beachhead until somebody has this one. Take the shore bunkers, push through the village, and kill the three guns keeping our aircraft out. A bird will meet you at the far field if there is still a sky for it.',
   outro: 'The beach is ours. Everyone else can stop getting wet.', par: 480, intel: 2,
+  foes: ['grunt', 'rusher', 'grenadier', 'heavy', 'sniper', 'kami'],
   look: { sun: [-0.72, 0.42, 0.42], sunCol: '#ffb877', sunI: 5.6, sky: '#8fb0cf', bounce: '#6b5a46', fill: 1.9, envI: 0.8, fog: ['#c9b6a6', 38, 105], exposure: 1.42, tintLo: '#e3ecff', tintHi: '#fff3e2', sat: 1.12, dust: '#b39a76', grime: '#6e5b42', weather: 'motes', wind: [0.9, -0.3], windAmt: 0.7, bloom: 0.4 },
   level: { size: 200, bounds: B, printCol: '#4a3a28', printA: 0.35, trackA: 0.5,
     ground: { size: 200, height: H, layers: [{ id: 1, tint: '#94a15c', scale: 4.5 }, { id: 2, tint: '#ecd3a6', scale: 6 }, { id: 0, tint: '#b8966a', scale: 4 }, { id: 3, tint: '#9a958b', scale: 3 }],
@@ -20,7 +21,7 @@ export const coast = {
   start: [0, 76],
   map: { roads: [path.slice(1), [[-34, -22], [-12, -20], [12, -22], [36, -18]]], sea: 80 },
   build(w, g) {
-    const r = mulberry(7); w.meshes.push(waterMesh(w.scene, 200, 60, 0, 106, -0.72, '#2f5b66', '#d8ccb8')); w.solid(0, 86, 100, 6, 0, 1, { low: 1, water: 1 });
+    const r = mulberry(7); w.meshes.push(waterMesh(w.scene, 200, 66, 0, 101, -0.72, '#2f5b66', '#e6dcc8', 74.6)); w.solid(0, 86, 100, 6, 0, 1, { low: 1, water: 1 });
     w.prop('landing', -0.5, 83.5, Math.PI, { nohit: 1 }); w.prop('landing', -24, 84, Math.PI + 0.1); w.prop('landing', 23, 84.5, Math.PI - 0.12);
     for (const [x, z] of [[-12, 70], [-6, 66], [8, 70], [14, 65], [-20, 66], [20, 71], [-28, 70], [30, 66], [2, 62], [-15, 60], [25, 60], [-33, 61]]) w.prop('hedgehog', x + r() * 2, z, r() * 6);
     for (const x of [-32, -13, 14, 34]) w.prop('wire', x, 54, 0); w.line('wire', -30, 56, -16, 55, 3.2); w.line('wire', 12, 55, 22, 56, 3.2);
@@ -43,6 +44,7 @@ export const coast = {
     m.squad(['grunt', 'grunt', 'shield'], 0, -28, { spread: 4, face: 0 }); m.squad(['grenadier', 'grunt'], -18, -33, { spread: 2.5 }); m.squad(['grunt', 'officer', 'grunt'], 8, -40, { spread: 3 }); m.squad(['sniper'], 30, -37); m.gate(-16, () => { D.wave(['rusher', 'rusher', 'grunt', 'grunt'], 0, -40, 9); g.radio('OVERLORD', 'Village is occupied. The residents left. The garrison did not.'); });
     m.squad(['grunt', 'grunt', 'heavy'], -22, -72, { spread: 4 }); m.squad(['grunt', 'grenadier', 'grunt'], 24, -72, { spread: 4 }); m.squad(['grunt', 'shield', 'grunt'], 0, -65, { spread: 4 }); m.gate(-50, () => D.wave(['rusher', 'rusher', 'kami', 'kami'], 0, -70, 12)); g.drops.add('intel', -33, -28.5, { keep: 1 }); g.drops.add('intel', 32, 26, { keep: 1 }); g.drops.add('gun', 0, 50, { id: 'launcher', keep: 1 }); g.drops.add('med', 0, 36, { keep: 1 }); g.drops.add('plate', 5, -8, { keep: 1 }); g.drops.add('gun', -11, -30, { id: 'rocket', keep: 1 }); g.drops.add('med', 2, -47, { keep: 1 });
   },
+  ease: 1,
   objectives: [
     { kind: 'kill', tag: 'nest', text: 'Silence the shore bunkers', sub: 'Get close, flank, or put a frag through the slit', radio: [['OVERLORD', 'Spade, you are on the beach. Two machine guns, one of you.']], checkpoint: [2, 36] },
     { kind: 'reach', at: [0, -6], r: 4.5, text: 'Push inland to the village', radio: [['OVERLORD', 'Good effect on the bunkers. Follow the cart track north.']], checkpoint: [0, -6] },

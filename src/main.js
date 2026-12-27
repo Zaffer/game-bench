@@ -33,7 +33,7 @@ class App {
   async load(mission, opt) { this.menu.loading(mission); await this.swap(async () => { const g = new Game(this, { ...opt, mission, mode: mission.endless ? 'endless' : 'campaign' }); await g.load((k) => this.menu.progress(k)); this.mapImg = paperMap(g.world, mission); this.game = g; this.state = 'brief'; g.briefing = true; this.audio.music.start(mission.music); this.audio.music.target = 0.3; this.menu.open('brief', { mission }); }); }
   deploy(loadout, supports) { const g = this.game; g.briefing = false; g.deploy(loadout, supports); this.menu.close(); this.hud.reset(g); this.hud.show(true); this.state = 'play'; this.canvasCursor(true); if (!this.save.seen) { this.save.seen = true; store(this.save); } }
   retry() { const g = this.game, o = { diff: g.diffId, coop: g.coop }; return this.load(g.mission, o); }
-  pause() { if (this.state !== 'play' || this.game.over) return; this.state = 'pause'; this.canvasCursor(false); this.audio.quiet(); this.menu.open('pause'); }
+  pause() { if (this.state !== 'play' || this.game.over) return; this.state = 'pause'; this.input.uiPressed.clear(); this.input.justPaused = true; this.canvasCursor(false); this.audio.quiet(); this.menu.open('pause'); }
   resume() { this.menu.close(); this.state = 'play'; this.canvasCursor(true); this.input.pressed.clear(); }
   offerPerks(g) { if (this.game !== g || g.over) return; import('./missions/endless.js').then(({ perkOffer }) => { const list = perkOffer(g); if (!list.length) return g.runner.nextWave(); this.state = 'perks'; this.canvasCursor(false); this.menu.open('perks_', { list, wave: g.wave }); }); }
   perksDone() { this.menu.close(); this.state = 'play'; this.canvasCursor(true); this.input.pressed.clear(); }
@@ -48,7 +48,7 @@ class App {
   step(dt) {
     const g = this.game; if (this.ftar !== undefined) { const d = this.fspd * dt; PU.fade.value = this.ftar > PU.fade.value ? Math.min(this.ftar, PU.fade.value + d) : Math.max(this.ftar, PU.fade.value - d); }
     if (this.state === 'play' && g) g.update(dt); else if ((this.state === 'menu' || this.state === 'brief') && g) { this.input.poll(); g.update(dt); } else if (this.state === 'perks' && g) { this.input.poll(); this.gfx.follow(g.cam.x, g.cam.y, g.cam.z); } else if (this.state === 'results' && g) { this.input.poll(); g.update(dt * 0.35); } else this.input.poll();
-    this.menu?.nav(this.input.uiPoll()); if (g && this.state !== 'load') this.gfx.render();
+    const u = this.input.uiPoll(); if (this.input.justPaused) this.input.justPaused = false; else this.menu?.nav(u); if (g && this.state !== 'load') this.gfx.render();
   }
 }
 const app = (window.__app = new App()); window.THREE_ = THREE;

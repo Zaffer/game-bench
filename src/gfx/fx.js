@@ -233,7 +233,8 @@ export class Markers extends StorageQuads {
     const a = this.el(0), b = this.el(1), c = this.el(2), q = attribute('position', 'vec3').xy;
     const cs = cos(b.z), sn = sin(b.z), p = q.mul(vec2(b.w, 1)).mul(a.w);
     this.mat.positionNode = a.xyz.add(vec3(p.x.mul(cs).add(p.y.mul(sn)), 0.06, p.y.mul(cs).sub(p.x.mul(sn))));
-    this.mat.depthTest = true; this.mat.polygonOffset = true; this.mat.polygonOffsetFactor = -4; this.mat.polygonOffsetUnits = -4;
+    // painted straight after the terrain and before anything standing on it, so slopes never bury a warning
+    this.mat.depthTest = false; this.mat.transparent = false; this.mesh.renderOrder = -1;
     const vq = varying(q), vb = varying(b), vc = varying(c), vr = varying(a.w);
     this.mat.fragmentNode = Fn(() => {
       const ty = vb.x.add(0.5).floor(), r = length(vq), pr = vb.y, px = float(0.05).div(vr.max(0.2)).add(0.008);

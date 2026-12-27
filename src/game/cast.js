@@ -12,7 +12,7 @@ const YEL = '#f5c829';
 const THEATRE = {
   coast: ['#3a4148', '#2f353b', '#23282c'], desert: ['#4a3c33', '#3b302a', '#2a2320'], night: ['#39434c', '#2d353d', '#1f262c'], field: ['#454238', '#38362f', '#282621'], snow: ['#5d666e', '#4a525a', '#2e353b'],
 };
-function skins(th) {
+export function skins(th) {
   const [a, b, c] = THEATRE[th] ?? THEATRE.coast; const e = { accent: RED, accentGlow: 0.35, boots: '#171513' };
   return {
     player: { cloth: '#8c8560', cloth2: '#7b7553', vest: '#5a5e3e', helmet: '#8b8458', skin: '#b98560', accent: YEL, accentGlow: 0.5, helmetMark: 1, pack: 'ruck', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#3b2f25', gloves: '#3a3226' },

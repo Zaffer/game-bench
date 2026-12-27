@@ -10,6 +10,7 @@ export const night = {
   id: 'night', num: 3, title: 'BLACKOUT', place: 'Orlov airfield, storm front', clock: '02:55', theatre: 'night', music: 'night',
   brief: 'Four strike jets are fuelled for dawn and the base is asleep in the rain. Kill the generators first: guards are only as good as their floodlights. Then the jets, then the fuel. Something with a rotor lives in hangar two.',
   outro: 'Dawn strike cancelled due to weather and you.', par: 540, intel: 2,
+  foes: ['grunt', 'heavy', 'sniper', 'kami', 'technical', 'gunship'],
   look: { sun: [-0.5, 0.95, -0.35], sunCol: '#7f9fd6', sunI: 1.15, sky: '#3a5576', bounce: '#1c2430', fill: 1.0, envI: 0.42, fog: ['#141d29', 34, 92], exposure: 1.45, tintLo: '#c6dcff', tintHi: '#fff1dc', sat: 1.12, contrast: 1.08, lift: '#0a1424', dust: '#59636c', grime: '#262b2e', wet: 1, weather: 'rain', wind: [0.6, 0.4], windAmt: 0.8, bloom: 0.62, vig: 0.5, torch: 130, lamps: 6 },
   level: { size: 200, bounds: B, printCol: '#0c1014', printA: 0.25, trackCol: '#0a0d10', trackA: 0.5,
     ground: { size: 200, height: (() => { const h = hills(n, [-76, -60, 76, 62], 0.14); return (x, z) => (z < 14 && z > -52 && Math.abs(x) < 70 ? 0 : h(x, z) * Math.min(1, Math.abs(z - 14) / 6 + (z > 14 ? 0 : 1))); })(), layers: [{ id: 1, tint: '#5e6f4c', scale: 4.5 }, { id: 4, tint: '#5b6166', scale: 4, rough: 0.8 }, { id: 5, tint: '#878d8c', scale: 6, rough: 0.75 }, { id: 0, tint: '#5f5040', scale: 4 }],

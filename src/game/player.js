@@ -35,7 +35,7 @@ export class Player {
     }
     const up = g.save.up, G = this.gun, W_ = G.w;
     // roll
-    if (c.roll && this.rollCd <= 0 && this.rollT < 0 && !this.lock) { const m = Math.hypot(c.mx, c.my); this.rollDir = m > 0.2 ? Math.atan2(c.mx, c.my) : this.aim; this.rollT = 0; this.rolling = true; this.rollHits = []; this.holdNade = this.holdSup = false; g.audio.at('roll', this.x, this.z); fx.dust(this.x, this.z, 6, 0.8); if (g.perk('spring') && G.res > 0) { G.mag = Math.min(G.max, G.mag + Math.ceil(G.max * 0.25)); } }
+    if (c.roll && this.rollCd <= 0 && this.rollT < 0 && !this.lock) { const m = Math.hypot(c.mx, c.my); this.rollDir = m > 0.2 ? Math.atan2(c.mx, c.my) : this.aim; this.rollT = 0; this.rolling = true; this.rollHits = []; g.stats.rolls = (g.stats.rolls ?? 0) + 1; this.holdNade = this.holdSup = false; g.audio.at('roll', this.x, this.z); fx.dust(this.x, this.z, 6, 0.8); if (g.perk('spring') && G.res > 0) { G.mag = Math.min(G.max, G.mag + Math.ceil(G.max * 0.25)); } }
     let tx, tz;
     if (this.rollT >= 0) {
       this.rollT += dt / 0.46; const s = lerp(13.2, 6.5, this.rollT); tx = Math.sin(this.rollDir) * s; tz = Math.cos(this.rollDir) * s; this.vx = tx; this.vz = tz; this.rolling = this.rollT < 0.82;

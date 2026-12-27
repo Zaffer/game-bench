@@ -9,6 +9,7 @@ import { Support } from './support.js';
 import { Drops } from './drops.js';
 import { Director } from './director.js';
 import { MissionRunner } from './mission.js';
+import { Hints } from './hints.js';
 import { Weather } from '../gfx/weather.js';
 import { U } from '../gfx/materials.js';
 import { PU } from '../gfx/renderer.js';
@@ -25,7 +26,7 @@ let clipT = 0;
 export class Game {
   constructor(app, opt) {
     Object.assign(this, { app, gfx: app.gfx, scene: new THREE.Group(), audio: app.audio, input: app.input, settings: app.settings, save: app.save, hud: opt.demo ? null : app.hud, demo: opt.demo });
-    this.gfx.scene.add(this.scene); this.mode = opt.mode ?? 'campaign'; this.mission = opt.mission; this.diffId = opt.diff ?? 'regular'; this.diff = { ...DIFF[this.diffId] }; this.loadout = opt.loadout ?? { primary: 'carbine', special: null }; this.supports = opt.supports; this.coop = !!opt.coop; this.perks = {}; this.time = 0; this.players = []; this.friends = []; this.enemies = []; this.vehicles = []; this.wrecks = []; this.timers = []; this.handlers = {}; this.tr = 0; this.kx = this.kz = 0; this.hsT = 0; this.hsK = 1; this.budget = 0; this.cam = { x: 0, z: 0, y: 0, d: 29, want: 29 }; this.over = false; this.maxAlive = 34; this.lives = this.diff.lives;
+    this.gfx.scene.add(this.scene); this.mode = opt.mode ?? 'campaign'; this.mission = opt.mission; this.diffId = opt.diff ?? 'regular'; this.diff = { ...DIFF[this.diffId] }; this.tokenBonus = -(opt.mission?.ease ?? 0); this.loadout = opt.loadout ?? { primary: 'carbine', special: null }; this.supports = opt.supports; this.coop = !!opt.coop; this.perks = {}; this.time = 0; this.players = []; this.friends = []; this.enemies = []; this.vehicles = []; this.wrecks = []; this.timers = []; this.handlers = {}; this.tr = 0; this.kx = this.kz = 0; this.hsT = 0; this.hsK = 1; this.budget = 0; this.cam = { x: 0, z: 0, y: 0, d: 29, want: 29 }; this.over = false; this.maxAlive = 34; this.lives = this.diff.lives;
     this.stats = { kills: 0, score: 0, shots: 0, hits: 0, taken: 0, perfect: 0, frags: 0, calls: 0, dc: 0, best: 1, deaths: 0, time: 0, dodges: 0, intel: 0 };
   }
   async load(progress) {
@@ -38,7 +39,7 @@ export class Game {
   // Slow pass over the ground while the briefing sheet is up.
   flyover() { const b = this.mission.level.bounds, zs = [this.mission.start[1], b[1] + 22]; let t = 0; return (dt) => { t += dt; const k = 0.5 - 0.5 * Math.cos(Math.min(t, 1e4) * 0.045); return [lerp(this.mission.start[0], (b[0] + b[2]) / 2, k) + Math.sin(t * 0.09) * 9, lerp(zs[0] - 6, zs[1], k), 40]; }; }
   deploy(loadout, supports) {
-    this.loadout = loadout; this.supports = supports; this.camOverride = null; const m = this.mission, [sx, sz] = m.start; this.players.push(new Player(this, 0, sx, sz)); if (this.coop) this.players.push(new Player(this, 1, sx + 1.4, sz)); this.friends.push(...this.players); this.time = 0; this.hud?.reset(this); new MissionRunner(this, m); this.world.updateFlow(0, 0, true); this.updateCam(0.016, true);
+    this.loadout = loadout; this.supports = supports; this.camOverride = null; const m = this.mission, [sx, sz] = m.start; this.players.push(new Player(this, 0, sx, sz)); if (this.coop) this.players.push(new Player(this, 1, sx + 1.4, sz)); this.friends.push(...this.players); this.time = 0; this.hud?.reset(this); new MissionRunner(this, m); this.hints = new Hints(this); this.world.updateFlow(0, 0, true); this.updateCam(0.016, true);
   }
   score(win) { const s = this.stats, t = s.time, par = this.mission.par ?? 480, bonus = []; if (win) { bonus.push(['Under par', t < par ? Math.round((par - t) * 25) : 0]); bonus.push(['No redeployments', s.deaths ? 0 : 5000]); } bonus.push(['Accuracy', Math.round(clamp(s.hits / Math.max(1, s.shots)) * 3000)]); const score = s.score + bonus.reduce((a, b) => a + b[1], 0); const stars = win ? 1 + (s.deaths === 0 ? 1 : 0) + (t < par ? 1 : 0) : 0; return { score, stars, time: t, bonus, req: Math.round(score / 90) + stars * 150 + s.intel * 100 }; }
   // Weather front rolling over the level: k 0 clear, 1 can barely see the end of the street.
@@ -93,7 +94,7 @@ export class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     this.players.forEach((p, i) => { const c = cs[i]; if (this.bot) this.bot(p, c, dt); p.wantUse = c.use; p.usePress = c.usePress; if (this.over && this.win) { c.fire = c.grenade = false; } p.update(dt, c); }); if (cs[0]?.pause || cs[1]?.pause) this.app.pause();
     this.world.update(dt); for (const e of this.enemies.slice()) e.update(dt); for (const f of this.friends.slice()) if (!f.isPlayer) f.update(dt); for (const v of this.vehicles.slice()) if (!v.driver) v.update(dt); for (const w of this.wrecks) if (w.crash !== undefined && !w.crashed) w.crashed = w.crashUpdate(dt);
-    this.combat.update(dt); this.support.update(dt); this.drops.update(dt); this.director.update(dt); if (!this.over) this.runner?.update(dt); this.tick?.(dt); if (this.enemies.length > 160) this.enemies.splice(0, 0);
+    this.combat.update(dt); this.support.update(dt); this.drops.update(dt); this.director.update(dt); if (!this.over) this.runner?.update(dt); this.tick?.(dt); this.hints?.update(raw); if (this.enemies.length > 160) this.enemies.splice(0, 0);
     // draw lists
     const c = this.cast; c.begin(); for (const p of this.players) p.draw(c); for (const e of this.enemies) if (this.vis(e)) e.draw(c); for (const f of this.friends) if (!f.isPlayer && this.vis(f)) f.draw(c); for (const v of this.vehicles) v.draw(c); for (const w of this.wrecks) w.draw(c); for (const b of this.director.bodies) if (!b.alive && !this.enemies.includes(b) && !this.friends.includes(b)) b.draw(c); this.support.draw(c); this.drops.draw(c); this.runner?.draw?.(c); c.end();
     this.updateCam(raw); this.ambience(dt); this.weather.update(dt, this.cam); this.fx.update(dt, this.gfx.r); this.world.decals.flush(this.gfx.r); if (this.players.length) this.adaptMusic(dt);

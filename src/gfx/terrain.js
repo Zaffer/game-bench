@@ -109,7 +109,7 @@ export class Terrain {
     const geoN = varying(attribute('normal', 'vec3'));
     const nx = n2.x.mul(mix(0.9, 0.08, wetA)).sub(hx.mul(3.2)), nz = n2.y.mul(mix(0.9, 0.08, wetA)).sub(hz.mul(3.2));
     m.normalNode = normalize(transformNormalToView(normalize(geoN.add(vec3(nx, 0, nz)))));
-    this.mesh = new THREE.Mesh(g, m); this.mesh.receiveShadow = true; this.mesh.castShadow = false; this.mesh.frustumCulled = false; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(g, m); this.mesh.receiveShadow = true; this.mesh.castShadow = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = -2; scene.add(this.mesh);
   }
   at(x, z) {
     const N = this.N, fx = Math.max(0, Math.min(N - 0.001, x + N / 2)), fz = Math.max(0, Math.min(N - 0.001, z + N / 2)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, w = N + 1, h = this.h, k = j * w + i;

@@ -32,11 +32,11 @@ export class Fx {
 
   muzzle(x, y, z, a, w = {}) {
     const c = w.color ?? '#ffb347', k = w.flash ?? 1, dx = Math.sin(a), dz = Math.cos(a), g = this.gy(x, z);
-    this.p.emit(T.STAR, 1, { x: x + dx * 0.12, y, z: z + dz * 0.12, dy: 0, v0: 0, v1: 0, l0: 0.04, l1: 0.06, s0: 0.42 * k, s1: 0.6 * k, color: c, em: 7 });
+    this.p.emit(T.STAR, 1, { x: x + dx * 0.12, y, z: z + dz * 0.12, dy: 0, v0: 0, v1: 0, l0: 0.055, l1: 0.08, s0: 0.55 * k, s1: 0.85 * k, color: c, em: 8 });
     this.p.emit(T.FIRE, 2, { x: x + dx * 0.15, y, z: z + dz * 0.15, dx, dz, dy: 0.05, cone: 0.12, v0: 3, v1: 9, l0: 0.05, l1: 0.1, s0: 0.12 * k, s1: 0.3 * k, color: c, em: 6 });
     this.p.emit(T.SMOKE, 1, { x: x + dx * 0.2, y, z: z + dz * 0.2, dx, dz, dy: 0.3, cone: 0.25, v0: 0.8, v1: 2.4, l0: 0.35, l1: 0.8, s0: 0.1, s1: 0.45 * k, color: '#8c8a86', g });
     if (Math.random() < 0.5) this.p.emit(T.SPARK, 2, { x, y, z, dx, dz, dy: 0.1, cone: 0.3, v0: 5, v1: 14, l0: 0.08, l1: 0.2, s0: 0.015, s1: 0.01, color: c, em: 8, g });
-    this.lights.flash(x + dx * 0.5, y + 0.4, z + dz * 0.5, c, 26 * k, 9 * Math.sqrt(k), 0.07, 0.5 * k);
+    this.lights.flash(x + dx * 0.5, y + 0.4, z + dz * 0.5, c, 34 * k, 10 * Math.sqrt(k), 0.08, 0.5 * k);
   }
   casing(x, y, z, a, big = 1) { const r = a - 1.5; this.brass.emit(1, { x, y, z, dx: Math.sin(r), dy: 1.1, dz: Math.cos(r), cone: 0.22, v0: 1.8, v1: 3.6, l0: 14, l1: 22, s0: 0.075 * big, s1: 0.095 * big, color: big > 1.5 ? '#b43a24' : '#d6a545', g: this.gy(x, z), flat: 0.4 }); }
 

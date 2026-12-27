@@ -47,6 +47,7 @@ export async function launch({ url = 'http://127.0.0.1:47811/', width = 1280, he
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ARGS, env });
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(9000);
   const errors = [];
   const origin = new URL(url).origin;
   // The first adapter request in a fresh headless GPU process fails; warm it up on a blank page.
