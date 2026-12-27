@@ -25,7 +25,7 @@ export class Fx {
   }
   bend(x, z, r, s, t) { this.bends.unshift({ x, z, r, s, t, d: t }); if (this.bends.length > 6) this.bends.pop(); }
   linger(t, rate, fn, data) { this.lingers.push({ t, rate, a: 0, fn, ...data }); }
-  clear() { this.lingers.length = 0; this.bends.length = 0; this.lights.clear(); }
+  clear() { this.burns = []; this.lingers.length = 0; this.bends.length = 0; this.lights.clear(); }
 
   dust(x, z, n = 8, s = 1, y) { const g = this.gy(x, z); this.p.emit(T.DUST, n, { x, y: (y ?? 0.25) + g, z, spread: 0.4 * s, sy: 0.15, dy: 0.5, cone: 0.8, v0: 0.8 * s, v1: 3.2 * s, l0: 0.6, l1: 1.7, s0: 0.25 * s, s1: 1.25 * s, color: this.dustCol, g }); }
   step(x, z, speed) { const g = this.gy(x, z); this.p.emit(T.DUST, 1, { x, y: g + 0.08, z, spread: 0.08, sy: 0.03, dy: 0.6, cone: 0.7, v0: 0.2, v1: 0.9, l0: 0.4, l1: 0.9, s0: 0.1, s1: 0.4 + speed * 0.04, color: this.dustCol, g }); }
@@ -56,22 +56,24 @@ export class Fx {
 
   explosion(x, y, z, r, { big = false, color = '#ff8a2e', smoke = 1, ground = true, fire = false } = {}) {
     const g = this.gy(x, z), s = r / 4, n = clamp(s, 0.5, 2.6);
-    this.p.emit(T.GLOW, 1, { x, y: y + 0.4, z, dy: 0, v0: 0, v1: 0, l0: 0.09, l1: 0.1, s0: r * 1.0, s1: r * 1.5, color: '#ffd9a0', em: 6 });
+    this.p.emit(T.GLOW, 1, { x, y: y + 0.4, z, dy: 0, v0: 0, v1: 0, l0: 0.07, l1: 0.08, s0: r * 0.7, s1: r * 1.05, color: '#ffc27a', em: 2.6 });
     this.p.emit(T.FIRE, 16 * n, { x, y: y + 0.4, z, spread: 0.3 * s, dy: 0.7, cone: 0.8, v0: 2 * s, v1: 10 * s, l0: 0.25, l1: 0.65, s0: 0.45 * s, s1: 1.5 * s, color, em: 5.5, g });
     this.p.emit(T.FIRE, 8 * n, { x, y: y + 0.6, z, spread: 0.4 * s, dy: 1, cone: 0.4, v0: 3 * s, v1: 8 * s, l0: 0.4, l1: 0.9, s0: 0.5 * s, s1: 1.8 * s, color: '#ff6a1e', em: 3.5, g });
     this.p.emit(T.SPARK, 34 * n, { x, y: y + 0.3, z, dy: 0.7, cone: 0.75, v0: 5, v1: 24 * Math.sqrt(s), l0: 0.3, l1: 1.0, s0: 0.03, s1: 0.012, color: '#ffb04a', em: 10, g });
     this.p.emit(T.EMBER, 12 * n, { x, y: y + 0.6, z, spread: s, dy: 1, cone: 0.7, v0: 1, v1: 5, l0: 0.9, l1: 2.6, s0: 0.035, s1: 0.02, color: '#ff8a3a', em: 9, g });
-    this.p.emit(T.SMOKE, 13 * n * smoke, { x, y: y + 0.5, z, spread: 0.6 * s, dy: 0.9, cone: 0.7, v0: 1 * s, v1: 5 * s, l0: 1.1, l1: 3.0, s0: 0.6 * s, s1: 2.7 * s, color: '#3a3430', em: 1.4, g });
+    this.p.emit(T.SMOKE, 13 * n * smoke, { x, y: y + 0.5, z, spread: 0.6 * s, dy: 0.9, cone: 0.7, v0: 1 * s, v1: 5 * s, l0: 1.1, l1: 3.0, s0: 0.5 * s, s1: 2.2 * s, color: '#3a3430', em: 1.4, g });
     if (ground) {
       this.p.emit(T.DUST, 22 * n, { x, y: g + 0.2, z, spread: 0.3 * s, sy: 0.05, dy: 0.12, cone: 0.85, v0: 5 * s, v1: 13 * s, l0: 0.5, l1: 1.6, s0: 0.35 * s, s1: 1.7 * s, color: this.dustCol, g });
-      this.p.emit(T.RING, 1, { x, y: g + 0.18, z, dy: 0, v0: 0, v1: 0, l0: 0.28, l1: 0.3, s0: r * 0.3, s1: r * 1.7, color: '#ffe2b8', em: 1.2 });
+      this.p.emit(T.RING, 1, { x, y: g + 0.18, z, dy: 0, v0: 0, v1: 0, l0: 0.28, l1: 0.3, s0: r * 0.3, s1: r * 1.55, color: '#ffe2b8', em: 0.55 });
       this.chunks.emit(16 * n, { x, y: g + 0.3, z, spread: 0.4 * s, dy: 1.2, cone: 0.55, v0: 4, v1: 13, l0: 6, l1: 16, s0: 0.05, s1: 0.22, color: this.dustCol, em: 0, g }); this.chunks.emit(5 * n, { x, y: g + 0.4, z, dy: 1.2, cone: 0.6, v0: 6, v1: 15, l0: 7, l1: 12, s0: 0.05, s1: 0.16, color: '#2a2522', em: 6, g });
-      this.g.world?.decals.add(D.SCORCH, x, z, r * 0.85, r * 0.85, rnd(6.28), '#0d0a08', 1); this.bend(x, z, r * 2.6, 1.6, 0.9);
+      this.scorch(x, z, r); this.bend(x, z, r * 2.6, 1.6, 0.9);
     }
     this.lights.flash(x, y + 2.2, z, '#ffab5e', 260 * s * (big ? 1.6 : 1), 14 + r * 3.2, big ? 0.6 : 0.36, 4 * s);
     if (big) { this.linger(4.5, 9, (f) => this.p.emit(T.SMOKE, 1, { x: x + rndS(1), y: g + 1.2, z: z + rndS(1), spread: 0.6, dy: 1, cone: 0.25, v0: 1.4, v1: 3.6, l0: 2, l1: 4.4, s0: 1.2, s1: 4.2, color: '#1f1c1b', em: 0.6, g })); }
     if (fire || big) this.fire(x, z, r * 0.35, big ? 7 : 3.5);
   }
+  // Overlapping craters share one burn instead of stacking to black.
+  scorch(x, z, r) { const L = this.burns ??= []; let k = 1; for (const b of L) { const d = dist(b.x, b.z, x, z); if (d < b.r * 0.9) k *= 0.35 + 0.5 * (d / b.r); } if (k > 0.3) { L.push({ x, z, r }); if (L.length > 90) L.shift(); } const w = r * rnd(0.62, 0.95); this.g.world?.decals.add(D.SCORCH, x + rndS(0.2), z + rndS(0.2), w, w * rnd(0.8, 1.15), rnd(6.28), this.scorchCol ?? '#14100c', k); }
   fire(x, z, r, t) { const g = this.gy(x, z); this.linger(t, 22, (f) => { const k = clamp(f.t / 1.5, 0.15, 1), px = x + rndS(r), pz = z + rndS(r); this.p.emit(T.FIRE, 1, { x: px, y: g + 0.15, z: pz, dy: 1, cone: 0.15, v0: 0.6, v1: 2, l0: 0.4, l1: 0.9, s0: 0.35 * k, s1: 0.75 * k, color: '#ff7a22', em: 3.4, g }); if (Math.random() < 0.25) this.p.emit(T.SMOKE, 1, { x: px, y: g + 1.2, z: pz, dy: 1, cone: 0.2, v0: 0.8, v1: 2, l0: 1.2, l1: 2.6, s0: 0.4, s1: 1.8, color: '#282422', g }); if (Math.random() < 0.2) { this.p.emit(T.EMBER, 1, { x: px, y: g + 0.6, z: pz, dy: 1, cone: 0.4, v0: 1, v1: 3, l0: 0.8, l1: 1.8, s0: 0.03, s1: 0.02, color: '#ff9a4a', em: 8, g }); this.lights.flash(x, g + 1.6, z, '#ff7a2a', 34 * k * rnd(0.7, 1.1), 11, 0.28, 0.3); } }); }
   flame(x, y, z, a, enemy) { const dx = Math.sin(a), dz = Math.cos(a), g = this.gy(x, z); this.p.emit(T.FIRE, 5, { x, y, z, dx, dz, dy: 0.02, cone: 0.09, v0: 13, v1: 20, l0: 0.35, l1: 0.62, s0: 0.12, s1: 1.15, color: enemy ? '#ff4a1a' : '#ff8a26', em: 4.2, g }); if (Math.random() < 0.3) this.p.emit(T.SMOKE, 1, { x: x + dx * 4, y: y + 0.6, z: z + dz * 4, dx, dz, dy: 0.6, cone: 0.3, v0: 2, v1: 5, l0: 0.8, l1: 1.6, s0: 0.5, s1: 1.7, color: '#2c2725', g }); this.lights.flash(x + dx * 3, y + 0.8, z + dz * 3, '#ff7a2a', 60, 12, 0.12, 1); }
   trail(x, y, z, k = 1) { this.p.emit(T.SMOKE, 1, { x, y, z, spread: 0.05, dy: 0.2, cone: 1, v0: 0.1, v1: 0.5, l0: 0.5, l1: 1.2, s0: 0.12 * k, s1: 0.6 * k, color: '#b8b2aa', g: 0 }); this.p.emit(T.FIRE, 1, { x, y, z, dy: 0, cone: 1, v0: 0, v1: 0.6, l0: 0.06, l1: 0.14, s0: 0.2 * k, s1: 0.1 * k, color: '#ff9a3a', em: 6, g: 0 }); }

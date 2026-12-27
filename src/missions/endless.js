@@ -27,3 +27,18 @@ export const ENDLESS = {
   },
 };
 export const perkOffer = (g) => shuffle(Object.entries(PERKS).filter(([k]) => !g.perks[k])).slice(0, 3);
+
+// NAMED TARGETS: the five bosses back to back against the clock, one perk between each.
+export const GAUNTLET = {
+  ...ENDLESS, id: 'gauntlet', gauntlet: true, title: 'NAMED TARGETS', place: 'Proving ground, sector nine', clock: 'against yours', theatre: 'snow', music: 'snow', foes: ['tank', 'gunship', 'basilisk', 'behemoth'],
+  brief: 'Five machines with names, one after another, and a clock. You get a perk and a resupply between each. Nobody has asked you to do this.',
+  look: { cloud: 0.5, sun: [0.7, 0.62, 0.2], sunCol: '#fff0dc', sunI: 5.0, sky: '#a8c2dc', bounce: '#8b8a80', fill: 1.7, envI: 0.7, fog: ['#b9c3c9', 40, 108], exposure: 1.05, tintLo: '#dfe9ff', tintHi: '#fff8ea', sat: 1.08, contrast: 1.1, dust: '#b5aa98', grime: '#6e6a60', grimeAmt: 0.6, weather: 'motes', wind: [0.8, -0.4], windAmt: 0.8, bloom: 0.36 },
+  level: { ...ENDLESS.level, printCol: '#2b2a28', ground: { ...ENDLESS.level.ground, layers: [{ id: 0, tint: '#9d9484', scale: 4 }, { id: 1, tint: '#7f8a62', scale: 4.5 }, { id: 5, tint: '#a9aba6', scale: 6 }, { id: 4, tint: '#6d6f70', scale: 4 }] } },
+  objectives: [{ kind: 'custom', hunt: 1, text: 'Bring down the named targets', check: (g) => g.waveText ?? '' }],
+  setup(g, m) {
+    g.wave = 0; const L = [['tank', { isBoss: true, name: 'MAUL', title: 'MAIN BATTLE TANK', hp: 3000, wake: 99 }], ['gunship', {}], ['tank2', {}], ['basilisk', {}], ['behemoth', {}]]; let live = [];
+    const next = () => { const [t, o] = L[g.wave++]; g.audio.ui('alarm', 0.5); m.active = true; if (t === 'behemoth') import('../game/behemoth.js').then(({ Behemoth }) => { const b = new Behemoth(g, 0, -36); live = [b]; g.hud?.bossIntro(b); }); else if (t === 'tank2') { live = [g.director.make('tank', -20, -34, { isBoss: true, name: 'THE TWINS', title: 'TANK HUNTER PAIR', hp: 2300, wake: 99, maxS: 4.6 }), g.director.make('tank', 20, -34, { hp: 2300, wake: 99, maxS: 4.6 })]; live[0].group = live[1].group = live; g.hud?.bossIntro(live[0]); } else { const b = g.director.make(t, 0, -36, o); live = [b]; g.hud?.bossIntro(b); } g.after(10, () => m.active && g.director.wave(['grunt', 'rusher', 'grunt'], 0, 0, 32)); g.after(26, () => m.active && g.director.wave(['rusher', 'rusher', 'grenadier'], 0, 0, 32)); };
+    m.nextWave = next; g.after(2.5, next); for (const [x, z, id] of [[0, -4, 'rocket'], [-9, 6, 'launcher'], [9, 6, 'rail']]) g.drops.add('gun', x, z, { id, keep: 1 });
+    g.tick = () => { if (g.over || !m.active) return; g.waveText = `${g.wave} of 5`; if (!live.length || live.some((b) => b.alive)) return; m.active = false; live = []; if (g.wave >= 5) { g.end(true); return; } g.players.forEach((p) => { p.hp = 100; p.plates = p.maxPlates; p.frags = p.maxFrags; if (p.guns[1]) p.guns[1].res = Math.max(p.guns[1].res, p.guns[1].w.ammo); if (p.dead) { p.spawn(1, 3); if (!g.friends.includes(p)) g.friends.push(p); } }); g.after(2.6, () => { for (const e of g.enemies) if (e.alive && !e.isVehicle) e.takeHit(999, { src: 'blast', dx: 0, dz: 1, knock: 3, team: 0 }); g.app.offerPerks(g); }); };
+  },
+};

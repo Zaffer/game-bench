@@ -32,8 +32,9 @@ export class DecalLayer {
         const al = float(0).toVar(), dep = float(0).toVar();
         If(ty.equal(0), () => {
           const ray = texture(noiseTex, vec2(an.mul(0.55), r.mul(0.08).add(sd))).level(0).b;
-          al.assign(smoothstep(1, 0.15, r.add(ray.sub(0.5).mul(0.9)).add(n2.r.sub(0.5).mul(0.3))).mul(0.92));
-          dep.assign(smoothstep(0.55, 0.1, r).negate().add(smoothstep(0.35, 0.55, r).mul(smoothstep(0.8, 0.55, r)).mul(0.6)));
+          const kind = floor(sd.mul(4)); const rayK = select(kind.equal(0), 0.75, select(kind.equal(1), 0.12, select(kind.equal(2), 0.3, 0.05))), lump = select(kind.equal(0), 0.3, select(kind.equal(1), 1.0, select(kind.equal(2), 0.7, 1.35)));
+          al.assign(smoothstep(0.98, select(kind.equal(1), 0.35, 0.12), r.add(ray.sub(0.5).mul(rayK)).add(n.r.sub(0.5).mul(lump)).add(n2.r.sub(0.5).mul(0.35))).mul(smoothstep(1, 0.85, r)).mul(mix(0.62, 0.86, fract(sd.mul(17)))));
+          const rr = r.add(n.r.sub(0.5).mul(0.5)); dep.assign(smoothstep(0.5, 0.05, rr).negate().mul(0.6).add(smoothstep(0.35, 0.5, rr).mul(smoothstep(0.75, 0.5, rr)).mul(0.28)));
         }).ElseIf(ty.equal(1).or(ty.equal(6)), () => { al.assign(smoothstep(0.62, 0.5, r.add(n.r.sub(0.5).mul(1.1)).add(n2.r.sub(0.5).mul(0.3))).mul(0.85)); }).ElseIf(ty.equal(5), () => {
           const sp = texture(noiseTex, vq.mul(1.1).add(sd.mul(9))).level(0).g; al.assign(smoothstep(0.62, 0.72, sp.sub(r.mul(0.45)).add(0.14)).mul(0.85));
         }).ElseIf(ty.equal(2), () => { // two tread lines, lugs across
@@ -121,7 +122,7 @@ export class Terrain {
 
 // Wind-blown tufts that lie down around explosions and boots.
 export class Grass {
-  constructor(scene, terrain, { count: base, density, color, color2, h = 0.5, w = 0.05, blades = 5 }) {
+  constructor(scene, terrain, decals, { count: base, density, color, color2, h = 0.5, w = 0.05, blades = 5 }) {
     const count = Math.round(base * (Grass.scale ?? 1)); const pts = []; const half = terrain.N / 2 - 2; let guard = count * 6;
     while (pts.length / 4 < count && guard-- > 0) { const x = (Math.random() * 2 - 1) * half, z = (Math.random() * 2 - 1) * half; if (Math.random() < density(x, z)) pts.push(x, terrain.at(x, z), z, Math.random()); }
     const n = pts.length / 4; if (!n) return; const g = new THREE.InstancedBufferGeometry(), P = [], I = [];
@@ -134,10 +135,12 @@ export class Grass {
     const gust = texture(noiseTex, i.xz.mul(0.012).sub(U.wind.mul(U.time.mul(0.03)))).level(0).r;
     const sway = U.wind.mul(gust.mul(1.5).sub(0.2).mul(U.windAmt).add(sin(U.time.mul(4).add(i.x.mul(2)).add(i.z)).mul(0.08))).mul(p.y.mul(p.y)).mul(h * 0.9);
     const push = vec3(0).toVar(); const bend = Fn(() => { const s = vec3(0).toVar(); for (let k = 0; k < 6; k++) { const b = Grass.bend.element(k), d = i.xz.sub(b.xy), l = length(d).max(0.05), f = smoothstep(b.z, 0, l).mul(b.w); s.addAssign(vec3(d.x.div(l), -0.8, d.y.div(l)).mul(f)); } return s; })();
-    m.positionNode = i.xyz.add(lp).add(vec3(sway.x, 0, sway.y)).add(bend.mul(p.y).mul(h * 0.8));
+    // blasts and tracks burn or flatten whatever grew there
+    const burn = texture(decals.color.texture, i.xz.div(decals.size).add(0.5)).level(1).a, keep = smoothstep(0.75, 0.2, burn);
+    m.positionNode = i.xyz.add(lp.mul(vec3(1, keep, 1))).add(vec3(sway.x, 0, sway.y).mul(keep)).add(bend.mul(p.y).mul(h * 0.8).mul(keep));
     m.normalNode = normalize(transformNormalToView(vec3(0, 1, 0)));
     const t = varying(p.y), v = varying(fract(i.w.mul(7.7)));
-    m.colorNode = vec4(mix(uniform(new THREE.Color(color)).mul(0.45), mix(uniform(new THREE.Color(color)), uniform(new THREE.Color(color2 ?? color)), v), t).mul(cloudShade(i.xz)), 1);
+    m.colorNode = vec4(mix(uniform(new THREE.Color(color)).mul(0.45), mix(uniform(new THREE.Color(color)), uniform(new THREE.Color(color2 ?? color)), v), t).mul(cloudShade(i.xz)).mul(varying(mix(0.25, 1, keep))), 1);
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
   dispose() { this.mesh?.removeFromParent(); this.mesh?.geometry.dispose(); this.mesh?.material.dispose(); }

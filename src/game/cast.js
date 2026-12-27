@@ -20,14 +20,14 @@ export function skins(th) {
     squad: { cloth: '#7d7c58', cloth2: '#6d6c4c', vest: '#4c5236', helmet: '#767a50', skin: '#c08a64', accent: '#79c96a', accentGlow: 0.5, helmetMark: 1, pack: 'radio', bulk: 1, boots: '#3b2f25' },
     hostage: { cloth: '#c9803c', cloth2: '#b87234', vest: '#c9803c', skin: '#b98560', accent: '#e8d9b0', bulk: 0.92, boots: '#2a2522', gloves: '#b98560' },
     grunt: { ...e, cloth: a, cloth2: b, vest: c, helmet: b, mask: '#1b1c1d', visor: '#d8402a', visorGlow: 0.5 },
-    rusher: { ...e, cloth: b, cloth2: a, vest: '#5c241b', hood: RED, mask: '#141414', bulk: 0.94 },
+    rusher: { ...e, cloth: '#7a241a', cloth2: b, vest: '#2a1512', hood: RED, mask: '#141414', bulk: 0.94 },
     heavy: { ...e, cloth: c, cloth2: c, vest: a, helmet: a, faceplate: b, pads: 1, bulk: 1.28, pack: 'ammo', visor: '#ff4a2e', visorGlow: 1.6 },
     sniper: { ...e, cloth: th === 'snow' ? '#aeb7bd' : '#5b5a3c', cloth2: th === 'snow' ? '#98a2a9' : '#4a4a32', vest: c, hood: th === 'snow' ? '#c5cdd2' : '#55563a', cape: th === 'snow' ? '#dfe6ea' : '#6b6a45', visor: '#ff4a2e', visorGlow: 1.2 },
     shield: { ...e, cloth: a, cloth2: b, vest: '#1c1f22', helmet: '#1c1f22', faceplate: '#2c3338', pads: 1, bulk: 1.1 },
-    grenadier: { ...e, cloth: a, cloth2: b, vest: '#6a5a2c', helmet: b, mask: '#1b1c1d', pack: 'ammo', visor: '#d8402a', visorGlow: 0.5 },
-    rpg: { ...e, cloth: b, cloth2: b, vest: c, mask: '#7a241a', cap: '#2a2c2c', pack: 'rockets' },
-    flamer: { ...e, cloth: '#5a3a22', cloth2: '#4a301e', vest: '#2a211b', helmet: '#4a301e', faceplate: '#1a1a1a', visor: '#ff9a2e', visorGlow: 1.8, pads: 1, bulk: 1.18, pack: 'tanks' },
-    officer: { ...e, cloth: '#24272b', cloth2: '#24272b', vest: '#3a1512', cap: '#7a1c14', bulk: 1.02, cape: '#5a1812', pack: 'radio' },
+    grenadier: { ...e, cloth: th === 'snow' ? '#a8873a' : '#94742c', cloth2: '#5b4a24', vest: '#33302a', helmet: '#7d6426', mask: '#1b1c1d', pack: 'drum', visor: '#ffb43c', visorGlow: 1.2, bulk: 1.12, pads: 1 },
+    rpg: { ...e, cloth: '#5f6f62', cloth2: '#4a574d', vest: '#2b302c', mask: '#c9c2ae', cap: '#c9c2ae', pack: 'rockets' },
+    flamer: { ...e, cloth: '#b5662a', cloth2: '#8a4a20', vest: '#2a211b', helmet: '#3a2a1e', faceplate: '#1a1a1a', visor: '#ff9a2e', visorGlow: 1.8, pads: 1, bulk: 1.18, pack: 'tanks' },
+    officer: { ...e, cloth: '#1b1d21', cloth2: '#1b1d21', vest: '#1b1d21', cap: '#d8d2c0', bulk: 1.05, cape: '#a3241a', pack: 'radio' },
   };
 }
 const E = new THREE.Euler(), A = new THREE.Matrix4(), R = new THREE.Matrix4(), Bm = new THREE.Matrix4(), C = new THREE.Matrix4(), S = new THREE.Vector3();
@@ -40,7 +40,7 @@ export class Cast {
     for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimK: foe ? 0.75 : 0.45 }); }
     for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 90 : 40);
     const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';
-    const fv = { rim: '#ff5a3a', rimK: 0.4 }; add('technical', V.technical(c), 7, 8, fv); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6, fv); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2, fv); add('apc', V.apc(c), 11, 5, fv);
+    const fv = { rim: '#ff5a3a', rimK: 0.4, rimFixed: true }; add('technical', V.technical(c), 7, 8, fv); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6, fv); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2, fv); add('apc', V.apc(c), 11, 5, fv);
     add('gunship', V.gunship({}), 4, 2, fv); add('cargo', V.gunship({ c: '#6d7050', c2: '#5a5d42', acc: YEL, cargo: 1 }), 4, 3); add('kami', V.drone('#ff3b2a', 0), 5, 24, fv); add('gun', V.drone('#ff3b2a', 1), 5, 16, fv); add('turret', V.turret({}), 3, 14, fv); add('sentry', V.turret({ c: '#7a7850', acc: YEL, small: 1 }), 3, 5); add('striker', V.striker(), 1, 3); add('behemoth', V.behemoth(), 3, 1, fv);
     const k = new Kit(); k.cyl(0.16, 0.16, 0.9, 10, { c: '#4b5238', y: 0.1, axis: 'y' }); k.cyl(0.16, 0.0, 0.35, 10, { c: '#8a2f1c', y: -0.52, rx: Math.PI }); for (let i = 0; i < 4; i++) k.box(0.02, 0.26, 0.22, { c: '#33372a', x: Math.sin(i * 1.57) * 0.18, z: Math.cos(i * 1.57) * 0.18, y: 0.46, ry: i * 1.57 + 1.57 }); add('shell', k.build(), 1, 60);
     const d = new Kit(); d.box(1.2, 0.9, 1.2, { c: '#5a5e3e', y: 0.5 }); for (const s of [-1, 1]) d.box(0.14, 0.95, 1.24, { c: YEL, y: 0.5, x: s * 0.35 }); add('pod', d.build(), 1, 4);

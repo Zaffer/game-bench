@@ -11,9 +11,9 @@ export const snow = {
   brief: 'Everything so far was on the way here. Station Kestrel has three launchers on the pad and one on tracks. Lock the terminals, wreck the launchers, and do not let the crawler reach the ridge. There is no second attempt at this one.',
   outro: 'Nothing left the ground today except you.', par: 600, intel: 2,
   foes: ['heavy', 'shield', 'flamer', 'sniper', 'apc', 'behemoth'],
-  look: { cloud: 0.5, sun: [0.62, 0.5, 0.5], sunCol: '#ffe0bd', sunI: 5.0, sky: '#bcd4ee', bounce: '#b9c7d8', fill: 1.55, envI: 0.7, fog: ['#cfdbe6', 36, 100], exposure: 1.02, tintLo: '#d4e4ff', tintHi: '#fffaf0', sat: 1.1, contrast: 1.12, dust: '#eef4f8', grime: '#8b97a3', grimeAmt: 0.35, cover: '#f0f5f9', coverAmt: 0.72, weather: 'snow', wind: [1, 0.25], windAmt: 0.9, bloom: 0.32, vig: 0.36 },
+  look: { cloud: 0.5, sun: [0.62, 0.5, 0.5], sunCol: '#ffe0bd', sunI: 5.0, sky: '#bcd4ee', bounce: '#b9c7d8', fill: 1.55, envI: 0.7, fog: ['#cfdbe6', 36, 100], exposure: 0.88, tintLo: '#d4e4ff', tintHi: '#fffaf0', sat: 1.1, contrast: 1.12, dust: '#eef4f8', grime: '#8b97a3', grimeAmt: 0.35, cover: '#cfdae4', coverAmt: 0.72, weather: 'snow', wind: [1, 0.25], windAmt: 0.9, rim: 1.3, bloom: 0.2, vig: 0.36 },
   level: { size: 200, bounds: B, printCol: '#7f93a8', printA: 0.7, trackCol: '#63738a', trackA: 0.8,
-    ground: { size: 200, height: hills(n, [-56, -96, 56, 88], 0.4), layers: [{ id: 6, tint: '#f1f6fb', scale: 7 }, { id: 0, tint: '#77706a', scale: 4 }, { id: 5, tint: '#a5abb0', scale: 6 }, { id: 3, tint: '#8e949a', scale: 3 }],
+    ground: { size: 200, height: hills(n, [-56, -96, 56, 88], 0.4), layers: [{ id: 6, tint: '#d9e3ec', scale: 7 }, { id: 0, tint: '#77706a', scale: 4 }, { id: 5, tint: '#a5abb0', scale: 6 }, { id: 3, tint: '#8e949a', scale: 3 }],
       splat: (c) => { road(c, rd, 5, '#900'); road(c, [[-50, 4], [50, 0]], 4, '#900'); rect(c, 0, -28, 38, 40, '#0f0'); for (const [x, z] of [...terms, ...sams]) blob(c, x, z, 8, '#0f0'); for (let i = 0; i < 14; i++) blob(c, -48 + ((i * 41) % 96), -86 + ((i * 67) % 160), 4, '#00f'); } } },
   start: [0, 79], map: { roads: [rd, [[-50, 4], [50, 0]]] },
   build(w, g) {

@@ -79,6 +79,9 @@ export class Particles extends Emitter {
     m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
     const a = ro(A), b = ro(B), c = ro(C), d = ro(D);
     const q = attribute('position', 'vec3').xy, ty = floor(c.z), age = clamp(a.w.div(b.w).oneMinus(), 0, 1), seed = fract(c.z);
+    // how close this particle is to the sight line between the lens and either player
+    const lineD = (f) => { const d = f.sub(cameraPosition), t = clamp(dot(a.xyz.sub(cameraPosition), d).div(dot(d, d)), 0, 1.02); return length(a.xyz.sub(cameraPosition.add(d.mul(t)))); };
+    const clearV = varying(smoothstep(1.2, 6.5, min(lineD(U.focus), lineD(U.focus2))));
     const vUv = varying(q), vA = varying(vec4(age, ty, seed, d.w)), vC = varying(d.xyz), vW = varying(vec2(0));
     m.vertexNode = Fn(() => {
       const grow = age.oneMinus().pow(2.2).oneMinus();
@@ -107,7 +110,7 @@ export class Particles extends Emitter {
       If(t.equal(0).or(t.equal(3)).or(t.equal(6)), () => {
         const den = smoothstep(1.0, 0.25, r.add(n.sub(0.5).mul(1.5)).add(ag.mul(0.35)));
         const fadeA = smoothstep(0, 0.06, ag).mul(smoothstep(1, 0.35, ag));
-        const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), 0.8, select(t.equal(3), 0.5, 0.75))).toVar();
+        const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), 0.62, select(t.equal(3), 0.4, 0.75))).mul(select(t.equal(6), 1, mix(0.12, 1, clearV))).toVar();
         const nn = normalize(vec3(vUv.add(n.sub(0.5).mul(0.9)), r.mul(r).oneMinus().max(0.05).sqrt()));
         const li = clamp(dot(nn, sunV).mul(0.65).add(0.35), 0, 1);
         const lit = vC.mul(U.sunCol.mul(li).mul(0.85).add(U.skyCol.mul(0.75)));
@@ -117,10 +120,10 @@ export class Particles extends Emitter {
         const den = smoothstep(1.0, 0.15, r.add(n.sub(0.45).mul(1.7)).add(ag.mul(0.55)));
         const heat = den.mul(ag.oneMinus()).toVar();
         const colr = mix(vC.mul(0.35), vC, smoothstep(0, 0.4, heat)).toVar(); colr.assign(mix(colr, vec3(1.0, 0.82, 0.5), smoothstep(0.45, 0.95, heat)));
-        const al = den.mul(smoothstep(1, 0.55, ag));
+        const al = den.mul(smoothstep(1, 0.55, ag)).mul(mix(0.45, 1, clearV));
         out.assign(vec4(colr.mul(em).mul(al).mul(heat.mul(1.4).add(0.12)), al.mul(0.55)));
       }).ElseIf(t.equal(7), () => {
-        const w = smoothstep(0.72, 0.93, r).mul(smoothstep(1, 0.95, r)).mul(ag.oneMinus().pow(1.6));
+        const w = smoothstep(0.8, 0.96, r).mul(smoothstep(1, 0.97, r)).mul(ag.oneMinus().pow(1.8)).mul(mix(0.35, 1, n));
         out.assign(vec4(vC.mul(em).mul(w), w.mul(0.12)));
       }).ElseIf(t.equal(8), () => {
         const an = atan(vUv.y, vUv.x), sp = pow(abs(sin(an.mul(2.5).add(sd.mul(6.28)))), 6).mul(0.75).add(0.25);

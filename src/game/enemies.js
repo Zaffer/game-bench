@@ -7,7 +7,7 @@ const out = { x: 0, z: 0, slow: 0 }, fd = { x: 0, z: 0 };
 export const ROLES = {
   grunt: { hp: 42, speed: 3.9, near: 7, far: 16, arm: 'ak', skin: 'grunt', burst: [3, 5], rate: 0.115, rest: [1.1, 2.1], bs: 20, dmg: 8, spread: 0.075, cover: 0.8, nade: 0.22, score: 100, charge: 4 },
   rusher: { hp: 36, speed: 5.7, near: 0, far: 6.5, arm: 'shotgun', skin: 'rusher', burst: [1, 1], rate: 0.5, rest: [0.9, 1.3], bs: 19, dmg: 8, spread: 0.2, pellets: 5, tell: 0.34, cover: 0, score: 130, charge: 4, zig: 1 },
-  heavy: { hp: 290, speed: 2.1, near: 5, far: 17, arm: 'lmg', skin: 'heavy', burst: [20, 28], rate: 0.075, rest: [1.5, 2.2], bs: 21, dmg: 8, spread: 0.1, tell: 0.75, sweep: 1, cover: 0, score: 400, charge: 12, scale: 1.24, r: 0.55, knockRes: 0.25, hold: 'hip', noTackle: 1, turn: 2.0 },
+  heavy: { hp: 290, speed: 2.1, near: 5, far: 17, arm: 'lmg', skin: 'heavy', burst: [20, 28], rate: 0.075, rest: [1.5, 2.2], bs: 21, dmg: 8, spread: 0.1, tell: 0.75, sweep: 1, cover: 0, score: 400, charge: 12, scale: 1.34, r: 0.6, knockRes: 0.25, hold: 'hip', noTackle: 1, turn: 2.0 },
   sniper: { hp: 44, speed: 3.3, near: 14, far: 30, arm: 'dmr', skin: 'sniper', burst: [1, 1], rate: 1, rest: [2.0, 3.0], bs: 62, dmg: 44, spread: 0, tell: 1.35, laser: 1, cover: 1, score: 250, charge: 7, crouchy: 1 },
   shield: { hp: 80, speed: 2.7, near: 2.5, far: 9, arm: 'shield', skin: 'shield', burst: [2, 3], rate: 0.28, rest: [1.2, 1.9], bs: 19, dmg: 9, spread: 0.06, shield: 1, cover: 0, score: 250, charge: 7, hold: 'pistol', turn: 3.0 },
   grenadier: { hp: 58, speed: 3.4, near: 8, far: 17, arm: 'launcher', skin: 'grenadier', burst: [2, 3], rate: 0.55, rest: [2.4, 3.4], lob: 1, dmg: 60, cover: 0.7, score: 220, charge: 7 },
@@ -89,7 +89,7 @@ export class Soldier {
       this.think = rnd(0.35, 0.7);
       if (R.cover) {
         const bad = this.cover && (this.td < R.near * 0.6 || this.td > R.far + 5 || !coverHolds(this.cover, t)); const stale = this.cover && (this.coverT ?? 0) > rnd(5, 11);
-        if (!this.cover || bad || stale) { if (Math.random() < R.cover || bad) { const c = this.findCover(t, Math.random() < 0.4); if (this.cover) this.cover.used = null; this.cover = c; if (c) { c.used = this; this.path = null; this.coverT = 0; } } }
+        if (!this.cover || bad || stale) { if (Math.random() < R.cover || bad) { const fl = Math.random() < 0.45, c = this.findCover(t, fl); if (fl && c && Math.abs(wrapAngle(Math.atan2(c.x - t.x, c.z - t.z) - Math.atan2(this.x - t.x, this.z - t.z))) > 0.7 && this.g.time > (this.g.flankT ?? 0)) { this.g.flankT = this.g.time + 7; this.bark('FLANKING'); } if (this.cover) this.cover.used = null; this.cover = c; if (c) { c.used = this; this.path = null; this.coverT = 0; } } }
       }
       if (!this.cover) { if (R.far < 8) this.spot = null; else if (!this.spot || dist2(this.spot[0], this.spot[1], this.x, this.z) < 2 || this.td < R.near || !los) { const a = Math.atan2(this.x - t.x, this.z - t.z) + rndS(0.9), d = lerp(R.near, R.far, rnd(0.25, 0.7)); const x = t.x + Math.sin(a) * d, z = t.z + Math.cos(a) * d; if (w.walkable(x, z) && w.los(x, z, t.x, t.z)) { this.spot = [x, z]; this.path = null; } } }
     }
@@ -101,7 +101,7 @@ export class Soldier {
     } else if (R.far < 8 || (this.noLos > 1.6 && !this.spot)) {
       if (this.td > (R.near || 1.1) + 0.2 || !los) { if (los && this.td < 9) { const a = Math.atan2(t.x - this.x, t.z - this.z) + (R.zig ? Math.sin(g.time * 3.4 + this.seed * 5) * 0.75 : 0); move = [Math.sin(a), Math.cos(a)]; } else { const f = w.flowDir(this.x, this.z, fd); if (f < 1e8 && (fd.x || fd.z)) { const off = R.zig ? Math.sin(g.time * 2.6 + this.seed * 5) * 0.5 : 0; move = [fd.x + fd.z * off, fd.z - fd.x * off]; } else move = this.goTo(t.x, t.z, dt); } }
     } else if (this.spot) { move = this.goTo(this.spot[0], this.spot[1], dt); if (!move && !this.path) this.spot = null; }
-    if (!R.shield && !(this.path && this.cover && this.td > 14)) this.aimAt(t, dt, los ? 9 : 5); if (R.shield && this.stag <= 0) this.shieldUp = true;
+    if (!R.shield && !(this.path && this.cover && this.td > 14)) this.aimAt(t, dt, los ? 9 : 5); if (R.shield && this.stag <= 0 && !this.broken) this.shieldUp = true;
     return move;
   }
   // Fire control: wait for a token, telegraph, burst. Returns 'hold' when the unit must stand still.
@@ -143,7 +143,7 @@ export class Soldier {
   takeHit(dmg, i) {
     if (!this.alive) return; const g = this.g, R = this.R; if (this.team === 0 && i.team === 0) { return; } if (this.team === 0) dmg *= 0.5 * g.diff.dmg;
     const from = Math.atan2(-(i.dx ?? 0), -(i.dz ?? 0)), front = Math.abs(wrapAngle(from - this.face));
-    if (R.shield && this.shieldUp && this.stag <= 0 && front < 1.05 && (i.src === 'bullet' || i.src === 'fire')) { g.fx.ping(i.x, 1.2 + this.y, i.z, -i.dx, -i.dz); g.audio.at('ricochet', this.x, this.z, 0.7); this.kx = (this.kx ?? 0) + i.dx * 0.7; this.kz = (this.kz ?? 0) + i.dz * 0.7; this.flash = 0.25; if (i.weapon === 'shotgun' || i.weapon === 'dmr') { this.sh = (this.sh ?? 0) + (i.weapon === 'dmr' ? 5 : 1); if (this.sh > 6) { this.sh = 0; this.stag = 1.2; this.bark('!!'); } } return 'block'; }
+    if (R.shield && this.shieldUp && this.stag <= 0 && front < 1.05 && (i.src === 'bullet' || i.src === 'fire')) { g.fx.ping(i.x, 1.2 + this.y, i.z, -i.dx, -i.dz); g.audio.at('ricochet', this.x, this.z, 0.7); this.kx = (this.kx ?? 0) + i.dx * 0.7; this.kz = (this.kz ?? 0) + i.dz * 0.7; this.flash = 0.25; this.shieldHp = (this.shieldHp ?? 230) - dmg * (i.weapon === 'dmr' ? 1.6 : i.weapon === 'shotgun' ? 1.3 : 1); this.crack = 1 - this.shieldHp / 230; if (this.shieldHp <= 0) { this.broken = 1; this.shieldUp = false; this.stag = 1.6; g.fx.chunks.emit(16, { x: i.x, y: this.y + 1.1, z: i.z, dx: i.dx, dz: i.dz, dy: 0.8, cone: 0.5, v0: 2, v1: 7, s0: 0.08, s1: 0.4, color: '#2d3238', g: this.y }); g.audio.at('metalbreak', this.x, this.z); g.hud?.float(this.x, this.y + 2.4, this.z, 'SHIELD BROKEN', '#ffd23f', 1.1, this); return 'block'; } if (this.crack > 0.5 && !this.warned) { this.warned = 1; g.hud?.float(this.x, this.y + 2.4, this.z, 'SHIELD CRACKING', '#e9e0c6', 0.9, this); } if (i.weapon === 'shotgun' || i.weapon === 'dmr') { this.sh = (this.sh ?? 0) + (i.weapon === 'dmr' ? 5 : 1); if (this.sh > 6) { this.sh = 0; this.stag = 1.2; this.bark('!!'); } } return 'block'; }
     if (R.shield && (i.blast || i.src === 'tackle' || i.src === 'rail')) { this.stag = 1.5; this.shieldUp = false; }
     if (R.tanks && i.src === 'bullet' && front > 2.0) { dmg *= 2.4; }
     this.hp -= dmg; if (!i.tick) this.flash = Math.min(1, 0.55 + dmg * 0.006); this.anim.flinch = Math.min(1, this.anim.flinch + dmg * 0.012);
@@ -161,7 +161,7 @@ export class Soldier {
     if (this.team) { g.director.corpse(this); if (R.arm) g.drops.gun(R.arm, this.anim.weapon, i.dx ?? 0, i.dz ?? 0); if (R.tanks) g.combat.queueBoom(this.x, this.z, { r: 4.2, dmg: 110, fire: 1, team: 0, src: 'barrel', owner: i.owner, delay: 0.25 }); g.onKill(this, i); } else { g.onAllyDown?.(this); g.director.corpse(this); }
   }
   pose(dt) { const R = this.R; if (this.reload >= 0) { this.reload += dt / 1.1; if (this.reload > 1) this.reload = -1; } if (this.throwT >= 0) { this.throwT += dt / 0.4; if (this.throwT > 1) this.throwT = -1; } this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.vx, vz: this.vz, crouch: this.crouched ? 1.25 : R.crouchy && this.tellT >= 0 ? 0.6 : 0, reload: this.reload, roll: -1, throwT: this.throwT ?? -1, low: this.state === 'patrol' || this.state === 'idle' || this.stag > 0.3 ? 1 : 0, hold: { type: R.hold ?? 'rifle', len: 0.9, fz: R.hold === 'pistol' ? 0.02 : 0.36 } }, dt); }
-  draw(cast) { cast.soldier(this.R.skin, this.anim, this.flash, this.char ?? (this.burnT > 0 ? 0.35 : 0), this.seed); if (this.alive && this.R.arm) cast.arm(this.R.arm, this.anim.weapon, this.flash * 0.5); }
+  draw(cast) { cast.soldier(this.R.skin, this.anim, this.flash, this.char ?? (this.burnT > 0 ? 0.35 : 0), this.seed); if (this.alive && this.R.arm) cast.arm(this.broken ? 'pistol' : this.R.arm, this.anim.weapon, this.crack ? Math.max(this.flash * 0.5, this.crack * 0.16) : this.flash * 0.5); }
 }
 const l1 = (a, b) => Math.abs(a) + Math.abs(b);
 const coverHolds = (c, t) => { const d = dist(c.x, c.z, t.x, t.z), ox = c.o.x - c.x, oz = c.o.z - c.z, l = Math.hypot(ox, oz) || 1; return ((ox / l) * (t.x - c.x) + (oz / l) * (t.z - c.z)) / d > (c.o.c ? 0.5 : 0.15); };

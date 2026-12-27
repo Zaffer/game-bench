@@ -9,7 +9,7 @@ export const U = {
   cover: uniform(new THREE.Color('#ffffff')), coverAmt: uniform(0),
   grime: uniform(new THREE.Color('#5a4a38')), grimeAmt: uniform(0.5),
   wet: uniform(0), wind: uniform(new THREE.Vector2(1, 0.3)), windAmt: uniform(0.5), time: uniform(0),
-  cloud: uniform(0),
+  cloud: uniform(0), rim: uniform(1),
   sunDir: uniform(new THREE.Vector3(0.5, 1, 0.3)), sunCol: uniform(new THREE.Color('#ffffff')), skyCol: uniform(new THREE.Color('#8899aa')),
 };
 export let noiseTex;
@@ -67,7 +67,7 @@ export function staticMaterial({ cut = true, local = false, tint = null, top = 1
 
 // Storage-buffer driven instanced rig: every instance owns `bones` matrices, one draw call per unit type.
 export class RigBatch {
-  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimK = 0.5 } = {}) {
+  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimK = 0.5, rimFixed = false } = {}) {
     this.bones = bones; this.cap = cap; this.n = 0;
     this.mats = new Float32Array(cap * bones * 16); this.info = new Float32Array(cap * 4);
     this.attr = new THREE.StorageBufferAttribute(this.mats, 16); this.iattr = new THREE.StorageBufferAttribute(this.info, 4);
@@ -83,7 +83,7 @@ export class RigBatch {
     const info = varying(I.element(instanceIndex));
     surface(m, { pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(vec3(1), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
     // a coloured fresnel edge keeps each side readable against any ground, day or night
-    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f).mul(rimK).mul(float(1).sub(info.y))); }
+    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;
     scene.add(this.mesh);
   }

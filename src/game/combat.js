@@ -83,7 +83,7 @@ export class Combat {
 
   explode(x, z, o) {
     const g = this.g, w = g.world; const mul = o.team === 0 && g.perk('big') ? 1.3 : 1, r = o.r * mul, team = o.team ?? 2; const y = w.at(x, z);
-    g.fx.explosion(x, y + (o.y ?? 0), z, r, { big: o.big || r > 6, fire: o.fire, color: o.color, ground: (o.y ?? 0) < 2.5 }); g.audio.at(o.big || r > 6 ? 'explodeBig' : 'explode', x, z, clamp(r / 4, 0.6, 1.4)); g.shake(clamp(0.09 * r, 0.18, 0.9), x, z);
+    g.fx.explosion(x, y + (o.y ?? 0), z, r, { big: o.big || r > 6, fire: o.fire, color: o.color, smoke: o.src === 'support' ? 0.35 : 1, ground: (o.y ?? 0) < 2.5 }); g.audio.at(o.big || r > 6 ? 'explodeBig' : 'explode', x, z, clamp(r / 4, 0.6, 1.4)); g.shake(clamp(0.09 * r, 0.18, 0.9), x, z);
     if (o.fire) this.fires.push({ x, z, r: r * 0.42, t: 3.4, tick: 0.2, team: 2 });
     const hitU = (u, k, foe) => {
       const d = Math.max(0, dist(u.x, u.z, x, z) - u.r); if (d > r) return; if (u !== o.direct && d > 1.2) { const h = w.ray(x, z, u.x, u.z, (q) => q.low || q.def.passBullets || q.water || q === o.ob || q.rad < 0.5, {}); if (h && h.t < 0.92) k *= 0.3; }

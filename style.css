@@ -58,8 +58,10 @@ kbd{font:700 17px/1 var(--m);background:var(--paper);color:var(--ink);padding:7p
 .h-banner{position:absolute;left:0;right:0;top:22%;text-align:center;opacity:0}.h-banner b{display:block;font:400 clamp(38px,5.2vw,74px)/1 var(--s);color:var(--paper)}.h-banner span{font-size:24px;color:var(--sig);font-weight:600}
 .h-banner.on{opacity:1}.h-banner.on b{animation:stamp .28s cubic-bezier(.2,1.2,.4,1)}.h-banner.off{transition:opacity .4s}@keyframes stamp{from{transform:scale(1.7);opacity:0}}
 .h-call{position:absolute;right:236px;top:112px;text-align:right;opacity:0}.h-call b{display:block;font:400 34px/1 var(--s);color:var(--sig)}.h-call span{font-size:24px;font-weight:700}.h-call.on{animation:call 1.7s both}@keyframes call{0%{opacity:0;transform:translateX(50px) scale(1.3)}12%,75%{opacity:1;transform:none}100%{opacity:0}}
-.h-p2{position:absolute;left:28px;bottom:122px;font-weight:600}.h-p2 b{color:#5fd0ff}
 
+.h-p2{position:absolute;right:28px;top:232px;width:190px;text-align:right;color:#bfe6ff}.h-p2 strong{display:block;font-size:20px}.h-p2 .h-plates{justify-content:flex-end;margin:3px 0 5px}.h-p2 .h-hp{border-color:#7fd4ff;height:11px}.h-p2 .h-hp s{background:#7fd4ff}.h-p2 span{display:block;font-size:19px;font-weight:600;margin-top:3px}.h-p2 em{font-style:normal;margin-left:8px;opacity:.6}.h-p2 em.rdy{opacity:1;color:var(--sig)}
+/* soft shade behind each cluster so type survives snow and smoke */
+:is(.h-obj,.h-life,.h-gun,.h-sup,.h-score,.h-boss,.h-radio p,.h-prompt,.h-hint)::before{content:"";position:absolute;inset:-22px -46px;z-index:-1;background:radial-gradient(closest-side,rgba(20,18,13,.5),rgba(20,18,13,.32) 55%,transparent);pointer-events:none}.h-radio p{position:relative}.h-gun::before,.h-score::before{inset:-26px -30px -26px -56px}
 /* menus */
 #ui{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}#ui.on{opacity:1}#ui.still *{animation:none!important}#ui>*{pointer-events:auto}
 #ui:not(.on)>*{pointer-events:none}
