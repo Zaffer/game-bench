@@ -4,7 +4,7 @@ import { dist2, rnd, rndS, clamp } from '../core/util.js';
 import { W } from './weapons.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1);
-const COL = { med: '#ff6a5a', plate: '#bfe3f0', ammo: '#ffd23f', frag: '#9fcf5a', intel: '#ffc56a', gun: '#7fe9ff' };
+const COL = { med: '#ff6a5a', plate: '#bfe3f0', ammo: '#ff9d3a', frag: '#9fcf5a', intel: '#ffc56a', gun: '#7fe9ff' };
 export class Drops {
   constructor(g) { this.g = g; this.items = []; this.guns = []; }
   clear() { this.items.length = 0; this.guns.length = 0; }
@@ -22,6 +22,6 @@ export class Drops {
         if (d < 7 && this.can(p, it)) { const l = Math.sqrt(d) || 1; it.x += ((p.x - it.x) / l) * dt * 9; it.z += ((p.z - it.z) / l) * dt * 9; } if (d < 0.8 && this.can(p, it)) { this.take(p, it); this.items.splice(i, 1); break; } } }
   }
   can(p, it) { return { med: p.hp < p.maxHp, plate: p.plates < p.maxPlates, ammo: !!p.guns[1] && p.guns[1].res < p.guns[1].w.ammo * 2, frag: p.frags < p.maxFrags, intel: true }[it.type]; }
-  take(p, it) { const g = this.g; g.audio.ui('pickup'); const f = (t) => g.hud?.float(p.x, p.y + 2.3, p.z, t, COL[it.type], 0.9); if (it.type === 'med') { p.heal(50); f('+50 HEALTH'); } if (it.type === 'plate') { p.plates++; p.plateHp = 30; f('+1 PLATE'); } if (it.type === 'ammo') { const G = p.guns[1]; G.res += Math.ceil(G.w.ammo * 0.5); f('SPECIAL AMMO'); } if (it.type === 'frag') { p.frags++; f('+1 FRAG'); } if (it.type === 'intel') { f('INTEL'); g.onIntel?.(it); } }
+  take(p, it) { const g = this.g; g.audio.ui('pickup'); const f = (t) => g.hud?.float(p.x, p.y + 3.1, p.z, t, COL[it.type], 0.9); if (it.type === 'med') { p.heal(50); f('+50 HEALTH'); } if (it.type === 'plate') { p.plates++; p.plateHp = 30; f('+1 PLATE'); } if (it.type === 'ammo') { const G = p.guns[1]; G.res += Math.ceil(G.w.ammo * 0.5); f('SPECIAL AMMO'); } if (it.type === 'frag') { p.frags++; f('+1 FRAG'); } if (it.type === 'intel') { f('INTEL'); g.onIntel?.(it); } }
   draw(cast) { for (const q of this.guns) cast.arm(q.arm, M.compose(P.set(q.x, q.y, q.z), Q.setFromEuler(E.set(q.rx, q.ry, q.rz, 'YXZ')), S.set(1, 1, 1))); for (const it of this.items) { const y = it.y + 0.15 + Math.sin(it.t * 2.6) * 0.07, s = it.pop * 1.15; if (it.type === 'gun') cast.arm(W[it.id].arm, M.compose(P.set(it.x, y + 0.7, it.z), Q.setFromEuler(E.set(-0.2, it.t * 1.2, 0, 'YXZ')), S.set(s * 1.2, s * 1.2, s * 1.2))); else cast.one('p_' + it.type, it.x, y, it.z, 0, it.t * 1.3, 0, s); } }
 }

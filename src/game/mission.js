@@ -6,7 +6,7 @@ import { D } from '../gfx/terrain.js';
 export class MissionRunner {
   constructor(g, m) { this.g = g; this.m = m; this.i = -1; this.zones = []; this.lamps = []; this.obj = null; g.runner = this; m.setup?.(g, this); this.t = 0; if (!g.demo) g.after(1.2, () => this.next()); }
   // spawn a sleeping or patrolling group
-  squad(types, x, z, o = {}) { const g = this.g, out = []; types.forEach((t, i) => { const s = types.length === 1 && !o.spread ? [x, z] : g.world.spot(x, z, 0.3, o.spread ?? 3.5) ?? [x, z]; const u = g.director.make(t, s[0], s[1], { state: o.state ?? 'idle', tag: o.tag, face: o.face ?? rnd(6.28), asleep: o.awake ? false : true, patrol: o.patrol?.map(([a, b]) => [a + (i % 2) * 1.2, b + (i >> 1) * 1.2]), ...(o.opt ?? {}) }); out.push(u); }); return out; }
+  squad(types, x, z, o = {}) { const g = this.g, out = []; if (types.length > 2 && !o.exact) types = types.concat(g.diffId === 'recruit' ? ['grunt'] : g.diffId === 'veteran' ? ['grunt', 'rusher', 'grunt'] : ['grunt', 'rusher']); types.forEach((t, i) => { const s = types.length === 1 && !o.spread ? [x, z] : g.world.spot(x, z, 0.3, o.spread ?? 3.5) ?? [x, z]; const u = g.director.make(t, s[0], s[1], { state: o.state ?? 'idle', tag: o.tag, face: o.face ?? rnd(6.28), asleep: o.awake ? false : true, patrol: o.patrol?.map(([a, b]) => [a + (i % 2) * 1.2, b + (i >> 1) * 1.2]), ...(o.opt ?? {}) }); out.push(u); }); return out; }
   zone(x, z, r, fn) { this.zones.push({ x, z, r, fn }); }
   // rectangular gate line: fires when any player passes north of z
   gate(z, fn) { this.zones.push({ gate: z, fn }); }

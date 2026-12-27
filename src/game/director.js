@@ -17,5 +17,5 @@ export class Director {
   flare(u) { const g = this.g; g.fx.linger(1.2, 30, (f) => { const k = 1 - f.t / 1.2; g.fx.p.emit(4, 2, { x: u.x, y: u.y + 2 + k * 14, z: u.z, spread: 0.1, v0: 0, v1: 1, l0: 0.5, l1: 1.4, s0: 0.12, s1: 0.04, color: '#ff4a2a', em: 12 }); g.fx.lights.flash(u.x, u.y + 2 + k * 10, u.z, '#ff3a1a', 160, 30, 0.1, 2); }); g.audio.at('flare', u.x, u.z); this.wave(g.reinforce ?? ['rusher', 'grunt', 'grunt'], u.x, u.z, 17, { tag: u.tag, delay: 1.2 }); }
   corpse(u) { this.bodies.push(u); if (this.bodies.length > 38) { const b = this.bodies.shift(); const L = b.team ? this.g.enemies : this.g.friends, k = L.indexOf(b); if (k >= 0) L.splice(k, 1); } }
   wreck(v) { v.char = 1; v.flash = 0; v.recoil = 0; this.g.wrecks.push(v); v.ob = this.g.world.solid(v.x, v.z, v.r * 1.3, v.r * 2, v.face, 1.6, { mat: 'metal' }); }
-  update(dt) { for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t <= 0 && this.g.aliveEnemies < this.g.maxAlive) { this.queue.splice(i, 1); q.go(); } } }
+  update(dt) { for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; q.t -= dt; if (q.t <= 0 && this.g.aliveEnemies < this.g.maxAlive + 14) { this.queue.splice(i, 1); q.go(); } } }
 }

@@ -53,3 +53,12 @@ Combat feel 20/25, look 17/20, readability 11/15, content 12/15, enemies 7/10, a
 5. Endless pays far more requisition than the campaign. 6. Callouts print over the player; blowing snow hides him.
 7. Threats start at the frame edge. 8. Infantry silhouettes still alike. 9. Blackout vehicles navy on navy, bare roofs.
 10. Dust Line opens slowly. 11. Mix flat. 12. Menu finish: faint cards, Enter on Operations, hidden upgrades.
+
+## Round 5: 82/100  (build "tern", 13:24), blind A/B against the build after round 3: preferred the new one, "slight"
+Combat feel 20/25, look 17/20, readability 12/15, content 13/15, enemies 8/10, audio 3/5, stability 9/10.
+(Played before the rail yard, FPV drone, attachments and service record existed.)
+
+1. Maul's entrance frames an empty road. 2. Fights feel thinner than they are. 3. Carbine a chore on bosses.
+4. Co-op loses a player off screen. 5. Campaign short. 6. Black smoke discs on snow. 7. Yellow means too much.
+8. Panels clipped at 1600x900. 9. Floating text collides. 10. Lamp blobs, blizzard washout.
+11. Accuracy bonus nonsense on failure; say what killed you. 12. Peaks above 0 dBFS, plain debris cubes, hedgehog collision.

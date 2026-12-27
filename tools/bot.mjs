@@ -5,7 +5,7 @@ export function installBot(opts = {}) {
   window.__bot = { t: 0, log: [], stuck: 0, lx: 0, lz: 0 };
   const bot = (p, c, dt) => {
     const g = G(), S = window.__bot; S.t += dt; c.aim = 'stick'; c.mx = c.my = 0; c.fire = false; c.pause = false; if (p.dead) return; const w = g.world;
-    let t = null, bd = 1e9; for (const e of g.enemies) { if (!e.alive || e.noTarget) continue; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d > 24 || !w.los(p.x, p.z, e.x, e.z)) continue; const s = d + (e.R?.shield ? 6 : 0); if (s < bd) { bd = s; t = e; } }
+    let t = null, bd = 1e9; for (const e of g.enemies) { if (!e.alive || e.noTarget) continue; const d = Math.hypot(e.x - p.x, e.z - p.z); if (d > 24 || !g.onScreen(e.x, e.z, -0.5) || !w.los(p.x, p.z, e.x, e.z)) continue; const s = d + (e.R?.shield ? 6 : 0); if (s < bd) { bd = s; t = e; } }
     const m = g.runner.marker(); const o = g.runner.obj; let obT = null; if (o?.kind === 'destroy' && m && Math.hypot(m.x - p.x, m.z - p.z) < 14) obT = m;
     const tg = t ?? obT; if (tg) { const lead = t ? Math.min(0.5, bd / 80) : 0, a = Math.atan2(tg.x + (tg.vx ?? 0) * lead - p.x, tg.z + (tg.vz ?? 0) * lead - p.z) + Math.sin(S.t * 3) * 0.02; c.ax = Math.sin(a); c.ay = Math.cos(a); c.fire = Math.abs(wrap(a - p.aim)) < 0.2; } else if (m) { const a = Math.atan2(m.x - p.x, m.z - p.z); c.ax = Math.sin(a) * 0.5; c.ay = Math.cos(a) * 0.5; }
     if (p.gun.mag === 0 && p.reloadT < 0) c.reload = true; if (p.reloadT >= 0 && !p.gun.w.shells) { const [a, b] = p.window(); if (p.reloadT > a + 0.02 && p.reloadT < b && !S.pr) { c.reload = true; S.pr = 1; } } else S.pr = 0;

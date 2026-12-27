@@ -8,7 +8,7 @@ export class Combat {
   constructor(game) { this.g = game; this.bullets = []; this.nades = []; this.booms = []; this.fires = []; this.pool = []; }
   clear() { this.bullets.length = this.nades.length = this.booms.length = this.fires.length = 0; }
 
-  bullet(o) { const b = this.pool.pop() ?? {}; b.hits = null; b.pierce = 0; b.kind = 'b'; b.splash = 0; b.bounce = 0; b.owner = null; b.knock = 1; b.vy = 0; b.burn = 0; b.w = 0.05; b.weapon = null; b.near = null; b.supp = false; b.quiet = false; b.age = 0; b.trail = 0; Object.assign(b, o); b.vx = Math.sin(o.a) * o.speed; b.vz = Math.cos(o.a) * o.speed; b.life = o.range / o.speed; b.x0 = b.x; b.z0 = b.z; this.bullets.push(b); return b; }
+  bullet(o) { const b = this.pool.pop() ?? {}; b.hits = null; b.pierce = 0; b.kind = 'b'; b.splash = 0; b.bounce = 0; b.owner = null; b.knock = 1; b.vy = 0; b.burn = 0; b.w = 0.05; b.weapon = null; b.near = null; b.supp = false; b.quiet = false; b.sid = 0; b.age = 0; b.trail = 0; Object.assign(b, o); b.vx = Math.sin(o.a) * o.speed; b.vz = Math.cos(o.a) * o.speed; b.life = o.range / o.speed; b.x0 = b.x; b.z0 = b.z; this.bullets.push(b); return b; }
   grenade(o) { this.nades.push({ x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, t: o.fuse ?? 1.6, team: o.team, dmg: o.dmg, r: o.r, kind: o.kind ?? 'frag', owner: o.owner, impact: o.impact, spin: 0, src: o.src ?? 'grenade', bounces: 0, tx: o.tx, tz: o.tz, t0: o.fuse ?? 1.6 }); }
   // Lob to a point: solves for launch velocity given flight time.
   lob(o, tx, tz, time, peakG = 18) { const ty = this.g.world.at(tx, tz) + 0.1; const dx = tx - o.x, dz = tz - o.z; this.grenade({ ...o, vx: dx / time, vz: dz / time, vy: (ty - o.y + 0.5 * peakG * time * time) / time, tx, tz }); }
@@ -39,7 +39,7 @@ export class Combat {
       if (best) {
         hx = b.x + dx * bt; hz = b.z + dz * bt; const l = Math.sqrt(dd), ndx = dx / l, ndz = dz / l;
         if (b.splash) { this.explode(hx, hz, { r: b.splash, dmg: b.dmg, team: b.team, src: b.src ?? 'rocket', direct: best, owner: b.owner, weapon: b.weapon }); dead = true; } else {
-          const stop = best.takeHit(b.dmg, { src: flame ? 'fire' : 'bullet', x: hx, z: hz, y: b.y, dx: ndx, dz: ndz, knock: b.knock, owner: b.owner, weapon: b.weapon, burn: b.burn || (flame ? 1 : 0), team: b.team, crit: b.crit, quiet: b.quiet, d0: Math.hypot(b.x0 - hx, b.z0 - hz) });
+          const stop = best.takeHit(b.dmg, { src: flame ? 'fire' : 'bullet', x: hx, z: hz, y: b.y, dx: ndx, dz: ndz, knock: b.knock, owner: b.owner, weapon: b.weapon, burn: b.burn || (flame ? 1 : 0), team: b.team, crit: b.crit, quiet: b.quiet, sid: b.sid, d0: Math.hypot(b.x0 - hx, b.z0 - hz) });
           if (flame) { (b.hits ??= []).push(best); if (b.hits.length > 3) dead = true; } else if (b.pierce > 0 && stop !== 'block') { b.pierce--; b.dmg *= 0.75; (b.hits ??= []).push(best); hx = nx; hz = nz; } else dead = true;
         }
       } else if (hit) {
@@ -77,7 +77,7 @@ export class Combat {
   rail(x, z, a, o) {
     const g = this.g, w = g.world, dx = Math.sin(a), dz = Math.cos(a); let L = o.range; const h = w.ray(x, z, x + dx * L, z + dz * L, (q) => q.low || q.def.passBullets || q.water || q.hp !== Infinity, {}); if (h) L *= h.t;
     w.near(x + dx * L / 2, z + dz * L / 2, L / 2 + 2, (q) => { if (q.hp === Infinity) return; const t = (q.x - x) * dx + (q.z - z) * dz; if (t < 0 || t > L) return; const px = x + dx * t - q.x, pz = z + dz * t - q.z; if (px * px + pz * pz < (q.rad * 0.75) ** 2) { const X = q.x, Z = q.z; w.hit(q, o.dmg, X, 1, Z, dx, dz, true); } });
-    for (const u of [...g.enemies]) { if (!u.alive) continue; const ox = u.x - x, oz = u.z - z, t = ox * dx + oz * dz; if (t < 0 || t > L) continue; const p = Math.abs(ox * dz - oz * dx); if (p < u.r + 0.3) u.takeHit(o.dmg, { src: 'rail', x: x + dx * t, z: z + dz * t, y: 1.2, dx, dz, knock: 14, owner: o.owner, weapon: o.weapon, team: 0 }); }
+    for (const u of [...g.enemies]) { if (!u.alive) continue; const ox = u.x - x, oz = u.z - z, t = ox * dx + oz * dz; if (t < 0 || t > L) continue; const p = Math.abs(ox * dz - oz * dx); if (p < u.r + 0.3) u.takeHit(o.dmg, { src: 'rail', x: x + dx * t, z: z + dz * t, y: 1.2, dx, dz, knock: 14, owner: o.owner, weapon: o.weapon, team: 0, sid: o.sid }); }
     g.fx.linger(0.35, 60, (f) => { const k = f.t / 0.35; g.fx.beams.add(x, 1.25, z, x + dx * L, 1.25, z + dz * L, 0.14 * k + 0.02, '#7fe9ff', 10 * k, 0); }); for (let t = 0.5; t < L; t += 1.1) g.fx.p.emit(T.EMBER, 2, { x: x + dx * t, y: 1.25, z: z + dz * t, spread: 0.12, dy: 0.3, cone: 1, v0: 0.4, v1: 2, l0: 0.3, l1: 0.9, s0: 0.05, s1: 0.02, color: '#7fe9ff', em: 7 });
     g.fx.impact('metal', x + dx * L, 1.25, z + dz * L, -dx, -dz, 2); g.fx.lights.flash(x + dx * Math.min(6, L / 2), 2, z + dz * Math.min(6, L / 2), '#7fe9ff', 160, 20, 0.25, 3);
   }

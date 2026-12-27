@@ -38,9 +38,9 @@ const tr = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { E.set(rx, ry, rz, 'YXZ'); m
 export class Cast {
   constructor(scene, theatre) {
     this.b = {}; const sk = skins(theatre); const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
-    const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 60, rusher: 40, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
+    const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 80, rusher: 56, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
     for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimK: foe ? 0.75 : 0.45 }); }
-    for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 90 : 40);
+    for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 110 : k === 'shotgun' ? 70 : 40);
     const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';
     const fv = { rim: '#ff5a3a', rimK: 0.4, rimFixed: true }; add('technical', V.technical(c), 7, 8, fv); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6, fv); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2, fv); add('apc', V.apc(c), 11, 5, fv);
     add('gunship', V.gunship({}), 4, 2, fv); add('cargo', V.gunship({ c: '#6d7050', c2: '#5a5d42', acc: YEL, cargo: 1 }), 4, 3); add('kami', V.drone('#ff3b2a', 0), 5, 24, fv); add('gun', V.drone('#ff3b2a', 1), 5, 16, fv); add('turret', V.turret({}), 3, 14, fv); add('sentry', V.turret({ c: '#7a7850', acc: YEL, small: 1 }), 3, 5); add('striker', V.striker(), 1, 3); this.b.striker.material.colorWrite = false; this.b.striker.material.depthWrite = false; add('truck', PROPS.truck.geo(), 1, 2); for (const q of ['box', 'flat', 'gun', 'eng']) add('rc_' + q, V.railcar(q), 1, 6); add('behemoth', V.behemoth(), 3, 1, fv);

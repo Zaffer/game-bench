@@ -110,10 +110,10 @@ export class Particles extends Emitter {
       If(t.equal(0).or(t.equal(3)).or(t.equal(6)), () => {
         const den = smoothstep(1.0, 0.25, r.add(n.sub(0.5).mul(1.5)).add(ag.mul(0.35))).mul(smoothstep(1.0, 0.62, r)); // the last factor keeps every sprite inside its own quad
         const fadeA = smoothstep(0, 0.06, ag).mul(smoothstep(1, 0.35, ag));
-        const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), 0.62, select(t.equal(3), 0.4, 0.75))).mul(select(t.equal(6), 1, mix(0.12, 1, clearV))).toVar();
+        const al = den.mul(fadeA).mul(soft).mul(select(t.equal(0), mix(0.4, 0.62, U.fxK), select(t.equal(3), 0.4, 0.75))).mul(select(t.equal(6), 1, mix(0.12, 1, clearV))).toVar();
         const nn = normalize(vec3(vUv.add(n.sub(0.5).mul(0.9)), r.mul(r).oneMinus().max(0.05).sqrt()));
         const li = clamp(dot(nn, sunV).mul(0.65).add(0.35), 0, 1);
-        const lit = vC.mul(mix(0.5, 1, U.fxK)).mul(U.sunCol.mul(li).mul(0.85).add(U.skyCol.mul(0.75)));
+        const lit = mix(vec3(0.36, 0.38, 0.41), vC.mul(mix(0.5, 1, U.fxK)), mix(0.35, 1, U.fxK)).mul(U.sunCol.mul(li).mul(0.85).add(U.skyCol.mul(0.75)));
         const hot = vec3(1.0, 0.3, 0.06).mul(em).mul(smoothstep(0.45, 0, ag)).mul(n);
         out.assign(vec4(lit.add(hot).mul(al), al));
       }).ElseIf(t.equal(1), () => {
@@ -257,7 +257,7 @@ export class Markers extends StorageQuads {
         const ed = smoothstep(0.93, 0.97, abs(vq.x)).add(smoothstep(0.985, 0.995, abs(vq.y)));
         const ch = step(0.62, fract(vq.y.mul(7).sub(abs(vq.x).mul(1.3)).sub(U.time.mul(1.4)))); al.assign(ed.mul(0.9).add(ch.mul(0.28)).mul(step(abs(vq.x), 1)));
       }).ElseIf(ty.equal(4), () => { // objective zone: slow pulse
-        const w = fract(U.time.mul(0.45)); al.assign(ring(float(0.97), px).add(ring(w, float(0.03)).mul(w.oneMinus()).mul(0.7)).add(smoothstep(0.2, 1, r).mul(step(r, 0.97)).mul(0.16)));
+        const w = fract(U.time.mul(0.45)); al.assign(ring(float(0.97), px).add(ring(w, float(0.03)).mul(w.oneMinus()).mul(0.7)).add(smoothstep(0.55, 1, r).mul(step(r, 0.97)).mul(0.1)));
         const arc = step(an, pr).mul(ring(float(0.88), px.mul(2))); al.assign(al.add(arc));
       }).ElseIf(ty.equal(6), () => { // friendly shell: a thin closing ring, never a fill
         al.assign(ring(pr.oneMinus().mul(0.8).add(0.12), px.mul(0.8)).add(smoothstep(0.1, 0.05, r)));
