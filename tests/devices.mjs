@@ -78,11 +78,126 @@ async function touch(width,height) {
   } finally { await page.close() }
 }
 
+async function controls() {
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  monitor(page)
+  try {
+    await page.goto(url)
+    await action(page,'deploy').click()
+    await waitActive(page)
+    await page.mouse.move(611,191)
+    await page.mouse.down()
+    await page.waitForTimeout(245)
+    await page.mouse.down({button:'right'})
+    await page.waitForTimeout(112)
+    await page.mouse.up({button:'left'})
+    await page.waitForTimeout(182)
+    await page.mouse.up({button:'right'})
+    await page.waitForTimeout(207)
+    const ammo=await field(page,'ammo').innerText()
+    await page.waitForTimeout(248)
+    const after=await field(page,'ammo').innerText()
+    const frag=await field(page,'grenades').innerText()
+    console.log('chord',ammo,after,frag)
+    assert.equal(after,ammo,'Releasing LMB first must stop fire')
+    assert.equal(frag,'2','Throw a frag while holding fire')
+    await page.keyboard.down('d')
+    await page.keyboard.down('ArrowUp')
+    await page.waitForTimeout(261)
+    await page.keyboard.up('ArrowUp')
+    await page.keyboard.up('d')
+    assert.ok(Number(await field(page,'ammo').innerText())<Number(after))
+    await page.keyboard.press('r')
+    await page.waitForFunction(()=>{
+      const bar=document.querySelector('[data-field=rounds]')
+      return parseFloat(bar.style.transform.slice(7))<.48
+    })
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-view=paused]')
+    await page.keyboard.press('Escape')
+    await waitActive(page)
+    await page.waitForFunction(()=>document.querySelector('[data-field=ammo]').innerText==='32')
+    assert.equal(await field(page,'ammo').innerText(),'32')
+    await page.mouse.click(591,156)
+    await page.waitForTimeout(223)
+    assert.ok(Number(await field(page,'ammo').innerText())<32,'Quick clicks can fire between frames')
+  } finally {await page.close()}
+}
+
+async function controller() {
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  monitor(page)
+  await page.addInitScript(()=>{
+    const pad=window.pad={index:0,id:'Standard controller',connected:true,mapping:'standard',
+      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[pad.connected?pad:null]})
+  })
+  const press=async key=>page.evaluate(async key=>{
+    const twoFrames=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+    window.pad.buttons[key].pressed=true
+    await twoFrames()
+    window.pad.buttons[key].pressed=false
+    await twoFrames()
+  },key)
+  const focused=async()=>page.evaluate(()=>document.activeElement?.dataset.action)
+  const focus=async action=>{
+    for(let i=0;i<13;i++){
+      if(await focused()===action) return
+      await press(13)
+    }
+    assert.fail('D-pad could not focus '+action)
+  }
+  const sticks=async(...axes)=>page.evaluate(axes=>{window.pad.axes=axes},axes)
+  try {
+    await page.goto(url)
+    await page.waitForSelector('[data-backend]',{state:'attached',timeout:14000})
+    await focus('armory')
+    await press(0)
+    await focus('gun-smg')
+    await press(0)
+    await capture(page,'pad-armory')
+    assert.equal(await focused(),'gun-smg','Selection retains controller focus')
+    await focus('equip')
+    await press(0)
+    await page.waitForSelector('[data-view=home]')
+    await focus('deploy')
+    await press(0)
+    await waitActive(page)
+    await sticks(.76,-.23,0,-1)
+    await page.waitForTimeout(426)
+    await capture(page,'pad-play')
+    assert.equal(await page.locator('#hud').getAttribute('data-device'),'pad')
+    const ammo=Number(await field(page,'ammo').innerText())
+    assert.ok(ammo>0&&ammo<42,'Independent right stick fire')
+    await press(5)
+    await press(4)
+    assert.equal(await field(page,'grenades').innerText(),'2')
+    await sticks(0,0,.003,-.108)
+    await page.waitForTimeout(226)
+    const released=await field(page,'ammo').innerText()
+    await page.waitForTimeout(216)
+    assert.equal(await field(page,'ammo').innerText(),released,'Dead zone ignores stick drift')
+    await press(9)
+    await page.waitForSelector('[data-view=paused]')
+    await press(0)
+    await waitActive(page)
+    await page.evaluate(()=>{window.pad.connected=false})
+    await page.waitForSelector('[data-view=paused]:visible')
+    await action(page,'resume').click()
+    await waitActive(page)
+    await page.keyboard.down('ArrowUp')
+    await page.waitForTimeout(253)
+    assert.equal(await page.locator('#hud').getAttribute('data-device'),'keys')
+    await page.keyboard.up('ArrowUp')
+  } finally {await page.close()}
+}
+
 try {
-  for(const spec of (args.length?args:['390x844','844x390','768x1024','1024x768'])){
+  for(const spec of (args.length?args:['390x844','844x390','768x1024','1024x768','320x568','667x375','controller','controls'])){
     try {
-      const [width,height]=spec.split('x').map(Number)
-      await touch(width,height)
+      if(spec==='controller') await controller()
+      else if(spec==='controls') await controls()
+      else await touch(...spec.split('x').map(Number))
       console.log('PASS',spec)
     }catch(e){
       console.error('FAIL',spec,e.message)

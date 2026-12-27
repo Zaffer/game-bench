@@ -199,7 +199,14 @@ window.addEventListener('resize',()=>{
 window.addEventListener('keydown',e=>{
   if (shell.screen === 'live') return
   if (shell.screen==='supply' && /^Digit[123]$/.test(e.code) && !e.repeat) select(Number(e.key)-1)
-  if (e.code === 'Enter' && document.activeElement === document.body) shell.navigate(0,0)
+  if (e.code === 'Enter' && document.activeElement === document.body && !e.repeat) {
+    e.preventDefault()
+    shell.navigate(0,0)
+  }
+  if ((e.code==='ArrowLeft'||e.code==='ArrowRight') && !(document.activeElement instanceof HTMLInputElement)) {
+    e.preventDefault()
+    shell.navigate(0,e.code==='ArrowLeft'?-1:1)
+  }
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
     e.preventDefault()
     shell.navigate(e.code === 'ArrowUp' ? -1 : 1,0)

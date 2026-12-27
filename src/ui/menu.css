@@ -515,3 +515,6 @@ h1:has(.printed) span { opacity: 0; }
   .poster::after { background:linear-gradient(0deg,#091519 8%,#091519f5 26%,#081517b8 42%,#05131793 66%,transparent 78%); }
   .operation { text-shadow:0 1px 5px #381700b5; color:#ff8f36; }
 }
+#menu.navigating :is(button,input):focus { outline:2px solid #ffb15c; outline-offset:1px; }
+#menu.navigating .choice:focus { box-shadow:inset 0 0 0 3px #ffb15c; color:#ffd28a; }
+#menu.navigating .choice.primary:focus { box-shadow:inset 0 0 0 3px #ffe39f; color:var(--ink); }

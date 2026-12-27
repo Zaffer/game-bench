@@ -298,8 +298,8 @@ export class Battle {
     }
   }
 
-  clear(from: Point, to: Point, pad = .05) {
-    return !this.level.cover.some(b => b.hp > 0 &&
+  clear(from: Point, to: Point, pad = .05, except?:Cover) {
+    return !this.level.cover.some(b => b!==except && b.hp > 0 &&
       hitBox(from, to.x - from.x, to.z - from.z, b, pad) <= 1)
   }
 

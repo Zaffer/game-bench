@@ -85,10 +85,19 @@ export class Shell {
       ember.style.cssText = 'left:'+ Math.random()*100 +'%;top:'+ (36+Math.random()*71) +'%;animation-delay:-'+(Math.random()*8)+'s;animation-duration:'+(4+Math.random()*5)+'s'
       sparks.append(ember)
     }
+    this.menu.addEventListener('pointerdown',()=>this.menu.classList.remove('navigating'))
     this.menu.addEventListener('click', e => {
       if (!(e.target instanceof Element)) return
       const target = e.target.closest<HTMLElement>('[data-action]')
-      if (target) this.action(target.dataset.action!)
+      if(!target) return
+      const name=target.dataset.action!
+      const screen=this.screen
+      this.action(name)
+      // Tab, mode and toggle changes replace their own panel. Transfer
+      // keyboard/controller focus to the new control in the same position.
+      if(e.detail===0 && this.screen===screen && !target.isConnected) {
+        this.menu.querySelector<HTMLElement>('[data-action="'+name+'"]')?.focus()
+      }
     })
     this.menu.addEventListener('input', e => {
       const input = e.target
@@ -295,6 +304,7 @@ export class Shell {
   }
 
   navigate(offset: number, adjust: number) {
+    this.menu.classList.add('navigating')
     const items = [...this.menu.querySelectorAll<HTMLElement>('.choices button, .panel button, .panel input, .utility button')]
       .filter(el=>el.offsetWidth > 0)
       .sort((a,b)=> Number(!!a.closest('.utility,header')) - Number(!!b.closest('.utility,header')))
