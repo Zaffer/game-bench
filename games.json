@@ -15,5 +15,7 @@
   { "slug": "wakefall", "model": "GPT-6.3 Astra", "released": "2026-12-11", "genre": "Space Shooter", "commit": "63a35d073d3fd65f132e80edaf4660902c16cbd7", "prompt": "0.8" },
   { "slug": "cinderwake", "model": "Gemini 4 Neon", "released": "2026-11-18", "genre": "Space Shooter", "commit": "33be00d1cbc98b3cf435818144c432deeb84450c", "prompt": "0.8" },
   { "slug": "bad-penny", "model": "Claude Fable 5.2", "released": "2026-11-09", "started": "2026-12-24T11:22:11-05:00", "genre": "Space Shooter", "commit": "0ce3970c0913c490725006a859d98a1a4ba364fe", "prompt": "0.9",
-    "pauses": [["2026-12-24T15:42:00-05:00", "2026-12-24T18:52:00-05:00"]] }
+    "pauses": [["2026-12-24T15:42:00-05:00", "2026-12-24T18:52:00-05:00"]] },
+  { "slug": "operation-dustline", "model": "GPT-6.3 Astra", "released": "2026-12-11", "started": "2026-12-26T23:35:02-05:00", "genre": "Military Shooter", "commit": "9dcd8b78fb98695a7a7243fea98fba8df13ddcc7", "prompt": "0.91",
+    "title": "Operation Dustline", "tagline": "Move independently of your aim, break cover with grenades, line up airstrikes and make it to the helicopter." }
 ]
