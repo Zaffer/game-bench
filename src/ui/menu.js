@@ -1,7 +1,7 @@
 // Menus as issued paperwork: orders, map sheets and a kit list laid over the live scene.
 import { icon } from './icons.js';
 import { briefingMap } from './map.js';
-import { W, PRIMARIES, SPECIALS, UPGRADES, SUPPORT, SUPPORT_ORDER } from '../game/weapons.js';
+import { W, PRIMARIES, SPECIALS, UPGRADES, SUPPORT, SUPPORT_ORDER, PERKS } from '../game/weapons.js';
 import { PRICE, store, wipe, loadSave } from '../core/save.js';
 import { DIFF } from '../game/game.js';
 import { fmtNum, fmtTime } from '../core/util.js';
@@ -60,7 +60,7 @@ export class Menu {
     }
   }
   push(n) { this.stack.push([this.name, this.arg]); this.open(n); } pop() { const p = this.stack.pop(); if (p) this.open(p[0], p[1]); else if (this.app.state === 'pause') this.app.resume(); }
-  perks_({ list, wave }) { const G = this.app.game?.mission.gauntlet; return `<section class="perks"><h2>${G ? `${wave} down, ${5 - wave} to go` : `Wave ${wave} held`}</h2><p>Take one. The next ${G ? 'one' : 'wave'} starts when you do.</p><div>${list.map(([k, p], i) => `<button data-a="perk" data-v="${k}" ${i ? '' : 'data-first'}><strong>${p.name}</strong><em>${p.desc}</em></button>`).join('')}</div></section>`; }
+  perks_({ list, wave }) { const G = this.app.game?.mission.gauntlet; return `<section class="perks"><h2>${G ? `${wave} down, ${5 - wave} to go` : `Wave ${wave} held`}</h2><p>Take one. The next ${G ? 'one' : 'wave'} starts when you do.</p><div>${list.map(([k, p], i) => `<button data-a="perk" data-v="${k}" ${i ? '' : 'data-first'}>${icon('p_' + k)}<strong>${p.name}</strong><em>${p.desc}</em></button>`).join('')}</div>${Object.keys(this.app.game?.perks ?? {}).length ? `<p class="have">${Object.keys(this.app.game.perks).map((k) => `<span title="${PERKS[k].name}">${icon('p_' + k)}</span>`).join('')}</p>` : ''}</section>`; }
   // Keyboard and pad navigation by screen position, so every layout works without a hand-kept order.
   nav(u) {
     if (!this.name || this.name === 'loading') return; if (u.back) { if (this.stack.length) this.pop(); else if (this.name === 'pause') this.app.resume(); return; } const f = [...this.el.querySelectorAll('button:not(:disabled),a,select,input')], c = document.activeElement; if (u.ok && f.includes(c)) { c.click(); return; } const d = u.up ? [0, -1] : u.down ? [0, 1] : u.left ? [-1, 0] : u.right ? [1, 0] : null; if (!d) return; if (c?.type === 'range' && d[0]) { if (this.app.input.device === 'pad') { c.value = +c.value + d[0] * 0.05; c.dispatchEvent(new Event('input', { bubbles: true })); } return; } if (!f.includes(c)) { f[0]?.focus(); return; } const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; let best = null, bs = 1e9; for (const e of f) { if (e === c) continue; const q = e.getBoundingClientRect(), dx = q.left + q.width / 2 - x, dy = q.top + q.height / 2 - y, al = dx * d[0] + dy * d[1], ac = Math.abs(dx * d[1]) + Math.abs(dy * d[0]); if (al < 4) continue; const s = al + ac * 2.2; if (s < bs) { bs = s; best = e; } } if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); this.app.audio.ui('over'); }
