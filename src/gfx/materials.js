@@ -94,7 +94,7 @@ export class RigBatch {
     const info = varying(I.element(instanceIndex));
     surface(m, { dead: info.z, rigged: true, pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(mix(vec3(1), vec3(0.5, 0.47, 0.44), info.z.clamp(0, 1)), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
     // a coloured fresnel edge keeps each side readable against any ground, day or night
-    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f.add(rimBase)).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
+    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(3.3); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f.add(rimBase)).mul(rimK).mul(rimFixed ? 1 : U.rim).mul(float(1).sub(info.y)).mul(float(1).sub(info.z))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;
     scene.add(this.mesh);
     if (xray) { // flat silhouette wherever something else is in front, so you never lose yourself

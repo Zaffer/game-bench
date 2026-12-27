@@ -153,3 +153,15 @@ torch beam. 9. Automatics look alike in the air. 10. Troop train flatter than it
 numbers collide. 12. Corpses red among the living; gunner the same white as a hit flash.
 
 Acted on: all of these.
+
+## Round 14: 80/100, mean of two judges  (82 on "bittern", 78 on "egret", same build, 15:35)
+Opposite A/B orders against the round 13 build. Split: "egret" preferred slightly; "bittern" lost "close to a coin toss",
+decided by the minimap, which I had shrunk.
+
+1. Iron Rain lets you climb back into the tank during the on-foot objective, with nothing telling you to get out.
+2. Riflemen bunch up in the open. 3. Hits and numbers quiet; own shots weaker than theirs. 4. Text piles on fighters.
+5. Red wash hides good models. 6. Briefing map numbers off by one: objective 1 had no mark. 7. Support bar has no backing.
+8. Rings merge. 9. Blackout too dark between lights. 10. Escort shows a bare "100%". 11. Results do not explain the stars.
+12. Beaded fir shadows; endless hunts stragglers.
+
+Acted on: all of these.

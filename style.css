@@ -37,7 +37,7 @@ button,a,select,input{font:inherit;color:inherit}
 .h-mult{font:400 34px/1.05 var(--s);color:var(--sig)}
 .h-mult{display:inline-block;transform-origin:100% 50%}.h-mult.hot{animation:hotm .4s}@keyframes hotm{0%{transform:scale(1.9);color:#fff}}
 .h-mbar{display:block;height:4px;width:92px;margin:3px 0 0 auto}.h-mbar s{display:block;height:100%;background:var(--sig);transform-origin:100% 0}
-.h-map{position:absolute;right:20px;top:16px;width:172px;height:172px;filter:drop-shadow(0 2px 5px rgba(20,18,13,.6))}
+.h-map{position:absolute;right:20px;top:16px;width:196px;height:196px;filter:drop-shadow(0 2px 5px rgba(20,18,13,.6))}
 .h-life{position:absolute;left:28px;bottom:26px;width:250px}
 .h-plates{display:flex;gap:5px;height:14px;margin-bottom:6px}.h-plates i{width:34px;height:13px;background:#cfe0e4;clip-path:polygon(0 0,100% 0,84% 100%,16% 100%)}.h-plates i.x{background:rgba(233,224,198,.22)}.tank{color:var(--sig);font-weight:700}
 .h-hp{display:block;height:15px;background:rgba(28,26,21,.72);border:2px solid var(--paper)}.h-hp s{display:block;height:100%;background:var(--paper);transform-origin:0 0;transition:transform .12s}.h-hp.low{border-color:var(--hot)}.h-hp.low s{background:var(--hot);animation:blink .5s steps(2) infinite}@keyframes blink{50%{opacity:.45}}
@@ -124,3 +124,5 @@ table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600}td,
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 .h-ammo span{margin-left:6px}
 .h-radio{transition:opacity .2s}.h-radio.thin{opacity:.25}
+.why{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:17px;color:var(--ink2)}.why span{display:inline-flex;align-items:center;gap:4px}.why svg{width:16px;height:16px;opacity:.35}.why .y{color:var(--ink);font-weight:600}.why .y svg{opacity:1;color:#b57a00;fill:currentColor}
+.h-sup{background:linear-gradient(rgba(20,18,13,.72),rgba(20,18,13,.72));padding:6px 10px 12px;border-radius:3px;bottom:14px}.h-sup::before{display:none}.h-sup div.rdy{animation:rdy .5s}@keyframes rdy{0%{background:rgba(255,210,63,.55)}100%{background:transparent}}
