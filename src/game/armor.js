@@ -109,7 +109,7 @@ export class Gunship extends Vehicle {
 
 // Static guns: enemy nests, and the player's sentry.
 export class Turret extends Vehicle {
-  constructor(g, x, z, o = {}) { super(g, { role: 'turret', kind: 'turret', x, z, hp: 260, r: 0.75, h: 1.4, R: { score: 350, charge: 10 }, armor: 0.7, boomR: 3.4, fireT: 1, burst: 0, arc: 7, ...o }); if (this.team === 0) { this.life = 35; this.noTarget = false; g.friends.push(this); } this.home = this.face; }
+  constructor(g, x, z, o = {}) { super(g, { role: 'turret', kind: 'turret', x, z, hp: 260, r: 0.75, h: 1.4, R: { score: 350, charge: 10 }, armor: 0.7, boomR: 3.4, fireT: 1, burst: 0, arc: 7, ...o }); if (this.team === 0) { this.life = o.life ?? 35; this.noTarget = false; g.friends.push(this); } this.home = this.face; }
   update(dt) {
     this.damageFx(dt); const g = this.g, w = g.world; if (this.team === 0) { this.life -= dt; if (this.life <= 0) { this.alive = false; g.fx.explosion(this.x, this.y, this.z, 1.5, { smoke: 0.6 }); g.friends.splice(g.friends.indexOf(this), 1); return; } }
     let t = null, bd = this.team ? 21 * 21 : 17 * 17; for (const u of this.team ? g.friends : g.enemies) { if (!u.alive || u.down || u.noTarget || (this.team === 0 && u.state !== 'fight' && !u.air)) continue; const d = dist2(u.x, u.z, this.x, this.z); if (d < bd && w.los(this.x, this.z, u.x, u.z)) { bd = d; t = u; } } this.fireT -= dt; if (!t) { this.tface = turnTo(this.tface, this.home + Math.sin(g.time * 0.8 + this.x) * 0.9, 0.9 * dt); this.burst = 0; return; }

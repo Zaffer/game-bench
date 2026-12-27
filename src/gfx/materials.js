@@ -64,7 +64,7 @@ export function staticMaterial({ cut = true, local = false, tint = null, top = 1
 
 // Storage-buffer driven instanced rig: every instance owns `bones` matrices, one draw call per unit type.
 export class RigBatch {
-  constructor(scene, geometry, bones, cap, { shadow = true, cut = false } = {}) {
+  constructor(scene, geometry, bones, cap, { shadow = true, cut = false, rim = null, rimK = 0.5 } = {}) {
     this.bones = bones; this.cap = cap; this.n = 0;
     this.mats = new Float32Array(cap * bones * 16); this.info = new Float32Array(cap * 4);
     this.attr = new THREE.StorageBufferAttribute(this.mats, 16); this.iattr = new THREE.StorageBufferAttribute(this.info, 4);
@@ -79,6 +79,8 @@ export class RigBatch {
     m.normalNode = normalize(transformNormalToView(nn));
     const info = varying(I.element(instanceIndex));
     surface(m, { pLocal: varying(attribute('position', 'vec3').add(info.w)), nWorld: nn, flash: info.x, tint: mix(vec3(1), vec3(0.16, 0.13, 0.11), info.y), cut, top: 0.35, grimeH: 0.55 });
+    // a coloured fresnel edge keeps each side readable against any ground, day or night
+    if (rim) { const f = float(1).sub(clamp(dot(nn, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2.6); m.emissiveNode = m.emissiveNode.add(uniform(new THREE.Color(rim)).mul(f).mul(rimK).mul(float(1).sub(info.y))); }
     this.material = m; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.geometry = g;
     scene.add(this.mesh);
   }

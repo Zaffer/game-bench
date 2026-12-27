@@ -31,7 +31,7 @@ button,a,select,input{font:inherit;color:inherit}
 .h-sub{font-size:17px;color:#d9cfaf;margin-top:3px}
 .h-obj.in{animation:slam .45s cubic-bezier(.2,.9,.2,1)}@keyframes slam{from{transform:translateX(-46px);opacity:0}}
 .h-score{position:absolute;right:236px;top:20px;text-align:right}
-.h-score b{font:700 28px/1 var(--m);display:block;transform-origin:100% 50%}.h-score b.pop{animation:pop .22s}@keyframes pop{from{transform:scale(1.18);color:var(--sig)}}
+.h-score b{font:700 34px/1 var(--t);display:block;transform-origin:100% 50%}.h-score b.pop{animation:pop .22s}@keyframes pop{from{transform:scale(1.18);color:var(--sig)}}
 .h-mult{font:400 34px/1.05 var(--s);color:var(--sig)}
 .h-mbar{display:block;height:4px;width:92px;margin:3px 0 0 auto}.h-mbar s{display:block;height:100%;background:var(--sig);transform-origin:100% 0}
 .h-map{position:absolute;right:22px;top:18px;width:190px;height:190px;filter:drop-shadow(0 2px 5px rgba(20,18,13,.6))}

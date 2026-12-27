@@ -19,7 +19,7 @@ export const DIFF = {
   regular: { name: 'Regular', hp: 1, dmg: 1, rest: 1, nade: 1, lead: 0.45, spread: 1, tokens: 4, drop: 1, lives: 3, score: 1 },
   veteran: { name: 'Veteran', hp: 1.2, dmg: 1.4, rest: 0.78, nade: 1.6, lead: 0.75, spread: 0.7, tokens: 6, drop: 0.8, lives: 2, score: 1.6 },
 };
-const V = new THREE.Vector3(), V2 = new THREE.Vector3(), RAY = new THREE.Raycaster(), N2 = new THREE.Vector2();
+const V3C = new THREE.Color(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), RAY = new THREE.Raycaster(), N2 = new THREE.Vector2();
 let clipT = 0;
 
 export class Game {
@@ -30,7 +30,7 @@ export class Game {
   }
   async load(progress) {
     const m = this.mission, L = m.look; this.gfx.look(L); progress?.(0.1); await tick(); this.fx = new Fx(this, this.scene); this.fx.dustCol = L.dust ?? '#a08a68'; this.combat = new Combat(this); this.support = new Support(this); this.drops = new Drops(this); this.director = new Director(this); progress?.(0.25); await tick();
-    this.world = new World(this, m.level); progress?.(0.45); await tick(); m.build(this.world, this); this.world.finalize(); progress?.(0.65); await tick(); this.cast = new Cast(this.scene, m.theatre); this.weather = new Weather(this.scene, L.weather, this.settings.quality); progress?.(0.8); await tick();
+    this.world = new World(this, m.level); progress?.(0.45); await tick(); m.build(this.world, this); this.world.finalize(); progress?.(0.65); await tick(); this.cast = new Cast(this.scene, m.theatre); this.weather = new Weather(this.scene, L.weather, this.settings.quality); if (L.lamps) this.lamps = Array.from({ length: Math.max(2, L.lamps - (this.settings.quality < 2 ? 3 : 0)) }, () => { const l = new THREE.PointLight('#ffc27a', 0, 17, 1.5); this.scene.add(l); return l; }); progress?.(0.8); await tick();
     const [sx, sz] = m.start; this.cam.x = sx; this.cam.z = sz; this.checkpoint = [sx, sz]; if (!this.demo) this.camOverride = this.flyover();
     // warm every pipeline once so the first explosion does not hitch
     for (const k in this.cast.b) { this.cast.b[k].alloc(); this.cast.b[k].end(); this.cast.b[k].mesh.visible = true; } this.fx.begin(); this.fx.beams.add(0, -9, 0, 0, -9, 1, 0.1, '#fff'); this.fx.marks.add(0, 0, -9, 0, 1, '#fff'); this.fx.update(0.016, this.gfx.r); this.world.decals.flush(this.gfx.r); this.updateCam(0.016, true); await this.gfx.r.compileAsync(this.gfx.scene, this.gfx.cam); this.gfx.render(); progress?.(1); await tick();
@@ -41,6 +41,20 @@ export class Game {
     this.loadout = loadout; this.supports = supports; this.camOverride = null; const m = this.mission, [sx, sz] = m.start; this.players.push(new Player(this, 0, sx, sz)); if (this.coop) this.players.push(new Player(this, 1, sx + 1.4, sz)); this.friends.push(...this.players); this.time = 0; this.hud?.reset(this); new MissionRunner(this, m); this.world.updateFlow(0, 0, true); this.updateCam(0.016, true);
   }
   score(win) { const s = this.stats, t = s.time, par = this.mission.par ?? 480, bonus = []; if (win) { bonus.push(['Under par', t < par ? Math.round((par - t) * 25) : 0]); bonus.push(['No redeployments', s.deaths ? 0 : 5000]); } bonus.push(['Accuracy', Math.round(clamp(s.hits / Math.max(1, s.shots)) * 3000)]); const score = s.score + bonus.reduce((a, b) => a + b[1], 0); const stars = win ? 1 + (s.deaths === 0 ? 1 : 0) + (t < par ? 1 : 0) : 0; return { score, stars, time: t, bonus, req: Math.round(score / 90) + stars * 150 + s.intel * 100 }; }
+  // Weather front rolling over the level: k 0 clear, 1 can barely see the end of the street.
+  storm(k) { this.stormT = k; }
+  // Endless mode slides from dusk into night as the waves climb.
+  night(k) { this.nightT = k; }
+  flashWhite(k) { PU.white.value = Math.max(PU.white.value, k); }
+  ambience(dt) {
+    const L = this.mission.look, f = this.gfx.scene.fog; PU.white.value = damp(PU.white.value, 0, 3.2, dt);
+    if (this.stormT !== undefined) { this.stormK = damp(this.stormK ?? 0, this.stormT, 0.55, dt); const k = this.stormK; f.near = lerp(L.fog[1], 25, k); f.far = lerp(L.fog[2], 58, k); this.gfx.sun.intensity = L.sunI * lerp(1, 0.42, k); this.gfx.hemi.intensity = L.fill * lerp(1, 0.86, k); U.windAmt.value = lerp(L.windAmt, 2.4, k); this.audio.loop('wind', 'wind', 0.2 + k * 1.1); if (!this.front && k > 0.12) { this.front = new Weather(this.scene, L.weather === 'snow' ? 'blizzard' : 'sand', this.settings.quality); } this.front?.update(dt, this.cam); }
+    if (this.nightT !== undefined) { this.nightK = damp(this.nightK ?? 0, this.nightT, 0.3, dt); const k = this.nightK; this.gfx.sun.intensity = L.sunI * lerp(1, 0.2, k); this.gfx.hemi.intensity = L.fill * lerp(1, 0.5, k); this.gfx.sun.color.set(L.sunCol).lerp(V3C.set('#6f8fd0'), k); f.color.set(L.fog[0]).lerp(V3C.set('#141a26'), k); this.gfx.scene.background.copy(f.color); PU.exposure.value = L.exposure * lerp(1, 1.25, k); this.torchK = k; }
+    if (this.lightning > 0) { this.lightning -= dt * 2.2; const k = Math.max(0, this.lightning), fl = k > 0.82 || (k > 0.45 && k < 0.62) ? 1 : k * 0.35; this.gfx.sun.intensity = L.sunI + fl * 7; this.gfx.hemi.intensity = L.fill + fl * 1.6; }
+    const bed = { rain: ['rain', 0.5], snow: ['wind', 0.32], motes: this.mission.id === 'coast' ? ['surf', 0.35] : ['wind', 0.14], ash: ['wind', 0.2] }[L.weather]; if (bed && this.stormT === undefined) this.audio.loop('bed', bed[0], bed[1]);
+    if (this.lampPos && this.lamps) { const k = this.lampK = this.lampK ?? 1; const near = this.lampPos.filter((q) => !q.off).sort((a, b) => dist2(a.x, a.z, this.cam.x, this.cam.z) - dist2(b.x, b.z, this.cam.x, this.cam.z)); this.lamps.forEach((l, i) => { const q = near[i], s = q && dist2(q.x, q.z, this.cam.x, this.cam.z) < 900; if (s) { l.position.set(q.x, 5.2, q.z); l.intensity = damp(l.intensity, 150 * k * (k < 0.9 && Math.sin(this.time * 31 + i * 9) > 0.8 ? 0.35 : 1), 9, dt); } else l.intensity = damp(l.intensity, 0, 9, dt); }); }
+  }
+  pickPerk(k) { this.perks[k] = 1; if (k === 'kev') this.players.forEach((p) => { p.maxPlates++; p.plates = p.maxPlates; }); if (k === 'mag') this.players.forEach((p) => { for (const G of [...p.guns, p.side]) if (G) { G.max = Math.round(G.w.mag * 1.4); G.mag = G.max; } }); this.app.perksDone(); this.runner.nextWave(); }
   perk(k) { return !!this.perks[k]; }
   on(e, fn) { (this.handlers[e] ??= []).push(fn); }
   emit(e, d) { this.handlers[e]?.forEach((f) => f(d)); }
@@ -82,7 +96,7 @@ export class Game {
     this.combat.update(dt); this.support.update(dt); this.drops.update(dt); this.director.update(dt); if (!this.over) this.runner?.update(dt); this.tick?.(dt); if (this.enemies.length > 160) this.enemies.splice(0, 0);
     // draw lists
     const c = this.cast; c.begin(); for (const p of this.players) p.draw(c); for (const e of this.enemies) if (this.vis(e)) e.draw(c); for (const f of this.friends) if (!f.isPlayer && this.vis(f)) f.draw(c); for (const v of this.vehicles) v.draw(c); for (const w of this.wrecks) w.draw(c); for (const b of this.director.bodies) if (!b.alive && !this.enemies.includes(b) && !this.friends.includes(b)) b.draw(c); this.support.draw(c); this.drops.draw(c); this.runner?.draw?.(c); c.end();
-    this.updateCam(raw); this.weather.update(dt, this.cam); this.fx.update(dt, this.gfx.r); this.world.decals.flush(this.gfx.r); if (this.players.length) this.adaptMusic(dt);
+    this.updateCam(raw); this.ambience(dt); this.weather.update(dt, this.cam); this.fx.update(dt, this.gfx.r); this.world.decals.flush(this.gfx.r); if (this.players.length) this.adaptMusic(dt);
     const lp = this.players.find((p) => !p.dead) ?? this.players[0]; const hp = lp ? (lp.vehicle ? lp.vehicle.hp / lp.vehicle.maxHp : lp.hp / lp.maxHp) : 1; this.audio.frame(this.cam.x, this.cam.z, hp); PU.hurt.value = damp(PU.hurt.value, 0, 4, raw); PU.chroma.value = damp(PU.chroma.value, 0, 5, raw); PU.low.value = damp(PU.low.value, lp && !lp.dead ? clamp(1 - hp / 0.35) * 0.8 : lp ? 0.9 : 0, 4, raw); if (this.players.length) this.hud?.update(raw, this);
   }
   vis(e) { return Math.abs(e.x - this.cam.x) < 34 && Math.abs(e.z - this.cam.z) < 30; }
@@ -93,7 +107,7 @@ export class Game {
     this.tr = Math.max(0, this.tr - dt * 1.7); this.kx = damp(this.kx, 0, 13, dt); this.kz = damp(this.kz, 0, 13, dt); clipT += dt * 24; const s = this.tr * this.tr, ox = s * 0.85 * wob(clipT, 1), oz = s * 0.85 * wob(clipT, 7), rz = s * 0.045 * wob(clipT, 13); const pit = this.pitch ?? 0.98, cam = this.gfx.cam, X = c.x + this.kx + ox, Z = c.z + this.kz + oz;
     cam.position.set(X, c.y + Math.sin(pit) * c.d + s * 0.4 * wob(clipT, 19), Z + Math.cos(pit) * c.d); cam.up.set(0, 1, 0); cam.lookAt(X, c.y + 0.8, Z); cam.rotateZ(rz); cam.updateMatrixWorld(); this.gfx.follow(c.x, c.y, c.z - 1.5);
     const f0 = P[0]; if (f0) U.focus.value.set(f0.x, f0.y + 0.9, f0.z); else U.focus.value.set(0, -999, 0); if (P[1]) U.focus2.value.set(P[1].x, P[1].y + 0.9, P[1].z); else U.focus2.value.set(c.x, -999, c.z);
-    const t = this.gfx.torch, L = this.mission.look; if (L.torch && f0 && !f0.dead) { t.intensity = L.torch; t.position.set(f0.x + Math.sin(f0.aim) * 0.4, f0.y + 1.75, f0.z + Math.cos(f0.aim) * 0.4); t.target.position.set(f0.x + Math.sin(f0.aim) * 9, f0.y + 0.4, f0.z + Math.cos(f0.aim) * 9); t.target.updateMatrixWorld(); } else t.intensity = 0;
+    const t = this.gfx.torch, L = this.mission.look; const tk = L.torch ?? (this.torchK ?? 0) * 90; if (tk && f0 && !f0.dead) { t.intensity = tk; t.position.set(f0.x + Math.sin(f0.aim) * 0.4, f0.y + 1.75, f0.z + Math.cos(f0.aim) * 0.4); t.target.position.set(f0.x + Math.sin(f0.aim) * 9, f0.y + 0.4, f0.z + Math.cos(f0.aim) * 9); t.target.updateMatrixWorld(); } else t.intensity = 0;
   }
   dispose() { this.audio.quiet(); this.world?.dispose(); this.cast?.dispose(); this.weather?.dispose(); this.gfx.scene.remove(this.scene); this.scene.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); PU.hurt.value = PU.low.value = PU.chroma.value = 0; }
 }

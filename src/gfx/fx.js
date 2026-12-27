@@ -218,7 +218,7 @@ export class Beams extends StorageQuads {
       const e = abs(vq.x), core = smoothstep(0.42, 0.1, e), halo = e.oneMinus().max(0).pow(2.4);
       const tail = mix(1, smoothstep(-1, 0.9, vq.y).pow(1.6), vk);
       const w = tail.mul(smoothstep(1, 0.94, abs(vq.y)));
-      return vec4(vc.xyz.mul(halo.mul(0.55)).add(mix(vc.xyz, vec3(1), 0.7).mul(core)).mul(vc.w).mul(w), 0);
+      const hostile = step(vc.y.add(vc.z), vc.x.mul(0.9)); return vec4(vc.xyz.mul(halo.mul(0.7)).add(mix(vc.xyz, vec3(1), mix(0.7, 0.1, hostile)).mul(core)).mul(vc.w).mul(w), core.mul(w).mul(hostile).mul(0.6));
     })();
   }
   add(x0, y0, z0, x1, y1, z1, w, color, em = 4, tail = 1) { const c = typeof color === 'string' ? rgb(color) : color; this.put([x0, y0, z0, w, x1, y1, z1, em, c[0], c[1], c[2], tail]); }

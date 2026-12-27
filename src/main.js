@@ -35,6 +35,8 @@ class App {
   retry() { const g = this.game, o = { diff: g.diffId, coop: g.coop }; return this.load(g.mission, o); }
   pause() { if (this.state !== 'play' || this.game.over) return; this.state = 'pause'; this.canvasCursor(false); this.audio.quiet(); this.menu.open('pause'); }
   resume() { this.menu.close(); this.state = 'play'; this.canvasCursor(true); this.input.pressed.clear(); }
+  offerPerks(g) { if (this.game !== g || g.over) return; import('./missions/endless.js').then(({ perkOffer }) => { const list = perkOffer(g); if (!list.length) return g.runner.nextWave(); this.state = 'perks'; this.canvasCursor(false); this.menu.open('perks_', { list, wave: g.wave }); }); }
+  perksDone() { this.menu.close(); this.state = 'play'; this.canvasCursor(true); this.input.pressed.clear(); }
   canvasCursor(play) { document.body.classList.toggle('playing', play); }
   results(g, win) { if (this.game !== g) return; this.state = 'results'; this.canvasCursor(false); this.hud.show(false); this.audio.quiet(); this.audio.music.target = 0.2; const r = g.score(win); const s = this.save; s.req += r.req; if (g.mode === 'endless') { s.best = Math.max(s.best, r.score); s.bestWave = Math.max(s.bestWave, g.wave ?? 0); } else if (win) { const o = s.done[g.mission.id]; s.done[g.mission.id] = { stars: Math.max(o?.stars ?? 0, r.stars), score: Math.max(o?.score ?? 0, r.score), time: Math.min(o?.time ?? 1e9, r.time) }; } store(s); this.menu.open('results', { r, win, mission: g.mission, g }); }
   saveSettings() { storeSettings(this.settings); this.audio.volumes(); }
@@ -45,7 +47,7 @@ class App {
   }
   step(dt) {
     const g = this.game; if (this.ftar !== undefined) { const d = this.fspd * dt; PU.fade.value = this.ftar > PU.fade.value ? Math.min(this.ftar, PU.fade.value + d) : Math.max(this.ftar, PU.fade.value - d); }
-    if (this.state === 'play' && g) g.update(dt); else if ((this.state === 'menu' || this.state === 'brief') && g) { this.input.poll(); g.update(dt); } else if (this.state === 'results' && g) { this.input.poll(); g.update(dt * 0.35); } else this.input.poll();
+    if (this.state === 'play' && g) g.update(dt); else if ((this.state === 'menu' || this.state === 'brief') && g) { this.input.poll(); g.update(dt); } else if (this.state === 'perks' && g) { this.input.poll(); this.gfx.follow(g.cam.x, g.cam.y, g.cam.z); } else if (this.state === 'results' && g) { this.input.poll(); g.update(dt * 0.35); } else this.input.poll();
     this.menu?.nav(this.input.uiPoll()); if (g && this.state !== 'load') this.gfx.render();
   }
 }
